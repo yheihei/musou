@@ -1422,6 +1422,7 @@ export type HojuTempoSection = {
 -- 軍団の帳簿（#181。全ステージの共通の仕様）。開始時の予備兵の倍率と、上忍の再編・再起の仮の値
 export type GundanSection = {
 	YobiheiRate: number,
+	KyotenHojuMugen: boolean,
 	SaihenInterval: number,
 	SaihenHeisu: number,
 	SaikiDelay: number,
@@ -6807,6 +6808,10 @@ local Config: Config = {
 		-- 1 + 倍率を掛ける（上限まで埋める分を足す）。2 は通常版の守備の補充（10 秒に 2）で 5 分減らされ続けた分（60）に当たる。
 		-- ステージの倍率（Butai 節の HeisuBairitsu）は、部隊の開始時の兵数と部隊の無い守備の軍団の予備兵に掛かる
 		YobiheiRate = 2,
+		-- 拠点の補充と守備の部隊を、予備兵が尽きても出すか（本人 2026-11-14「そもそも拠点は無限に兵が出て良い」）。true なら予備兵を
+		-- 先に使い、足りない分は拠点が無償で出す（Gundan.kyotenHoju・kyotenShubi）。孤立した拠点は今までどおり補充しない。
+		-- 増援・再起・伏兵は予備兵からだけ。false なら前の「予備兵 0 なら補充しない」
+		KyotenHojuMugen = true,
 		-- 再編で、予備兵から率いる部隊へ兵を移す間隔（秒）と1回に移す兵数。30 の部隊を 30 秒で立て直す。今の帳簿は再編に入らないので
 		-- 使われない（#181 の PM判断 2026-10-23 00:38 で補充の帰還を、2026-10-23 20:00 で再起の後の再編をやめ、どちらも Zoen 節の
 		-- 増援で立て直す。旧仕様の窓口と記録の互換のために残す）

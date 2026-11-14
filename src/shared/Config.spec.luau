@@ -2536,6 +2536,7 @@ local SNAPSHOT = {
 	},
 	Gundan = {
 		YobiheiRate = 2,
+		KyotenHojuMugen = true,
 		SaihenInterval = 5,
 		SaihenHeisu = 5,
 		SaikiDelay = 45,

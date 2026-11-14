@@ -325,6 +325,7 @@ test(
 -- 再起の帳簿（Gundan 節。Config.luau の値を調整しても変わらないよう決まった値。損耗は最大 10、待ちは 45 秒）
 local GUNDAN_PARAMS: Gundan.Params = {
 	YobiheiRate = 2,
+	KyotenHojuMugen = false,
 	SaihenInterval = 5,
 	SaihenHeisu = 5,
 	SaikiDelay = 45,

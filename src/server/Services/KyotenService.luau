@@ -1133,10 +1133,11 @@ local function hojuMotoOf(entry: Entry): (number?, string?)
 	return yobihei, gundan
 end
 
--- 守備を補充できない理由（孤立か、補充に使う帳簿の予備兵が尽きたか。補充できれば nil。#134 の窓口の確認用）
+-- 守備を補充できない理由（孤立か、補充に使う帳簿の予備兵が尽きたか。補充できれば nil。#134 の窓口の確認用）。
+-- 拠点が無償で兵を出す間（Gundan 節の KyotenHojuMugen）は、予備兵が尽きても補充できるので、理由は孤立だけ
 local function hojuFunoOf(entry: Entry): Kyoten.HojuFuno?
 	local koritsu = koritsuOf(entry.state.id)
-	local yobihei = if koritsu then nil else (hojuMotoOf(entry))
+	local yobihei = if koritsu or Config.Gundan.KyotenHojuMugen then nil else (hojuMotoOf(entry))
 	return Kyoten.hojuFunoOf(koritsu, yobihei)
 end
 

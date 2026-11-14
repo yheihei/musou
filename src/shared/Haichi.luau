@@ -176,9 +176,11 @@ local definitions: { [string]: Haichi } = {
 			{ id = "Teki4", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Gakeshita" },
 			{ id = "Teki5", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Kawakami" },
 			{ id = "Teki7", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Gakeue" },
-			-- 左に足した敵の将（仮配役。人選は #14）。崖上を守る。崖下に置くと味方の将 36 が崖下の 113 に当たって 3 分半で消えた
-			-- （2026-11-04 のプレイヤーなしの測定）。崖上の所属の拠点兵は先に書いた Teki7 のまま
-			{ id = "Teki6", gun = "Tekigun", jonin = "ShikenJonin4", hoshin = "Boei", kyoten = "Gakeue" },
+			-- 左に足した敵の将（仮配役。人選は #14）。崖上から攻めに出る（本人 2026-11-14「敵上忍が攻めてこない。カルマやアウン
+			-- みたいに積極的に攻めてきてほしい」。前は崖上の防衛で、120 以内に相手が来るまで動かなかった）。道のりが一番近い相手の
+			-- 拠点へ向かう（開始時は崖下を通って竹林）。崖下に置くと味方の将 36 が崖下の 113 に当たって 3 分半で消えたので
+			-- （2026-11-04 のプレイヤーなしの測定）、置く拠点は崖上のまま。崖上の所属の拠点兵は先に書いた Teki7 のまま
+			{ id = "Teki6", gun = "Tekigun", jonin = "ShikenJonin4", hoshin = "Koryaku", kyoten = "Gakeue" },
 			{ id = "Teki8", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Chufuku" },
 			{ id = "Teki9", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Suigen" },
 		},
