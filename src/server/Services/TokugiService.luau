@@ -1,4 +1,8 @@
 --!strict
+-- 2026-11-16 から（#150 の PM判断「成長要素を撤去し、ステージ開放だけを残す」）、通常の遊び方では使わない。
+-- 覚える要求を受け付けず、能力値に補正を足さず、決着で巻物を渡さず、キャラクターの選択を記録の読み込みで待たせない。
+-- 保存した記録は読むだけで、消さず書き換えない（窓口の AddMakimono・LearnTokugi・ResetTokugi を呼んだときを除く）。下は前の仕組みの説明。
+--
 -- 特技ツリーによる成長。キャラクターごとの巻物と覚えた特技をプレイヤーごとに保存し（PlayerStore。DataStore の名前は Tokugi）、
 -- 覚える要求（Remotes.LearnTokugi）を受け付け、出撃したときに覚えた特技の補正を固定して能力値に足す。
 -- 計算は ReplicatedStorage.Shared.Tokugi、ツリーの定義と値は Config.luau の Tokugi 節にある。
@@ -67,7 +71,6 @@ local kariYomikomi: { [Player]: "Loading" | "Failed" } = {}
 -- 窓口 SetTokugiMihozon が作る未保存の様子。保存そのものには触らない
 local kariMihozon: { [Player]: boolean } = {}
 local stateRemote: RemoteEvent
-local rejectedRemote: RemoteEvent
 
 -- 読み込みを終えたか（失敗も含む）と、保存済みの記録を読めたか
 local function yomikomiOf(player: Player): (boolean, boolean)
@@ -168,26 +171,6 @@ local function sendState(player: Player)
 		data = store.get(player),
 	}
 	stateRemote:FireClient(player, state)
-end
-
--- キャラクターを選ぶ本人の準備。読み込みを待つ上限を過ぎて選ばせるときは、読めていないことを本人に伝える
-local function characterGuard(player: Player): RemoteSchema.RejectReason?
-	local ready, loaded = yomikomiOf(player)
-	local reject = Tokugi.checkYomikomi(ready, os.clock() - (nyushitsuAt[player] or 0))
-	if not reject and not ready and not loaded then
-		sendState(player)
-	end
-	return reject
-end
-
-local function onLearnTokugi(player: Player, characterId: unknown, tokugiId: unknown)
-	if not RemoteSchema.validate.LearnTokugi(characterId, tokugiId) then
-		return
-	end
-	local reason = TokugiService.learn(player, characterId :: string, tokugiId :: string)
-	if reason then
-		rejectedRemote:FireClient(player, reason)
-	end
 end
 
 -- 窓口のキャラクターの引数を読む。省くと特技ツリーの画面に出すキャラクター
@@ -327,17 +310,7 @@ end
 function TokugiService.start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	stateRemote = remotes:WaitForChild("TokugiState") :: RemoteEvent
-	rejectedRemote = remotes:WaitForChild("SelectionRejected") :: RemoteEvent
-	local learnRemote = remotes:WaitForChild("LearnTokugi") :: RemoteEvent
-	learnRemote.OnServerEvent:Connect(onLearnTokugi)
 	store.changed:Connect(sendState)
-	PlayerService.addModifierProvider(function(player: Player): { Stats.Modifier }
-		local lock = locks[player]
-		if lock and PlayerService.getCharacterId(player) == lock.characterId then
-			return lock.modifiers
-		end
-		return {}
-	end)
 	Players.PlayerRemoving:Connect(function(player)
 		locks[player] = nil
 		nyushitsuAt[player] = nil
@@ -351,7 +324,6 @@ function TokugiService.start()
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
 	end
-	SelectionService.setCharacterGuard(characterGuard)
 	registerDebugCommands()
 	store.start()
 end

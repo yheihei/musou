@@ -12,7 +12,7 @@
 --   Remotes.TaishutsuKumi を送る退出、主のパーティーでは画面を閉じるだけでサーバーへ何も送らず、閉じている間は開き直す入口
 --   （SelectionIriguchi.Hiraku「出撃の準備」。ゲームパッドは Y）を出す（#185 の PM判断 2026-11-13・11-14。出し分けは
 --   ReplicatedStorage.Shared.SentakuHiraki）。閉じた直後（Ui.MENU_SWITCH_GUARD 秒）は入口を受けない
--- - 特技ツリーの習得の入口は、× の左の「特技」（Zenmen.Tokugi）。特技ツリーの窓（TokugiWindow）を開く
+-- - 特技ツリーの入口（Zenmen.Tokugi）は出さない（#150 の 2026-11-16 の PM判断）
 -- - ゲームパッドの段は、公開ロビーへ戻る → （人数）→ ストーリー → ステージ → キャラクター → （特技）→ 秘計 → 出撃。
 --   かっこの段は進むときと戻るときに飛ばす。B で前の段へ戻し、Y で出撃ボタンへ移す。タブの配置では、選ぶ前にその段の
 --   タブへ切り替える
@@ -48,7 +48,6 @@ local TitleController = require(script.Parent.TitleController)
 local SelectionFolder = script.Parent.Parent:WaitForChild("Selection")
 local SectionKit = require(SelectionFolder:WaitForChild("SectionKit"))
 local KikanSection = require(SelectionFolder:WaitForChild("KikanSection"))
-local TokugiWindow = require(SelectionFolder:WaitForChild("TokugiWindow"))
 local ZenmenCharacter = require(SelectionFolder:WaitForChild("ZenmenCharacter"))
 local ZenmenHikei = require(SelectionFolder:WaitForChild("ZenmenHikei"))
 local ZenmenMado = require(SelectionFolder:WaitForChild("ZenmenMado"))
@@ -167,16 +166,12 @@ function SelectionZenmenController.start()
 		kikan = kikan,
 	})
 	mado = gamen
-	local tokugiWindow = TokugiWindow.build(context)
-	gamen.tokugi.Activated:Connect(function()
-		SoundPlayer.playUi("Confirm")
-		tokugiWindow.open()
-	end)
+	-- 特技ツリーの入口は出さない（#150 の 2026-11-16 の PM判断。ZenmenMado がボタンを隠す）
 
-	-- PartyState を映す欄と、画面を開いたときに最初に選ぶボタンを探す順（特技の入口は最初に選ばない）
+	-- PartyState を映す欄と、画面を開いたときに最初に選ぶボタンを探す順
 	local sections: { SectionKit.Section } = { kikan, ninzu, stage, character, hikei, obi }
 
-	-- 段を上から順に並べたもの。特技の入口は、キャラクターと秘計の間の飛ばす段
+	-- 段を上から順に並べたもの
 	local steps: { SectionKit.Step } = {}
 	local function tasu(list: { SectionKit.Step })
 		for _, step in list do
@@ -187,16 +182,6 @@ function SelectionZenmenController.start()
 	tasu(ninzu.steps)
 	tasu(stage.steps)
 	tasu(character.steps)
-	table.insert(steps, {
-		name = "Tokugi",
-		focus = function(): GuiObject?
-			return gamen.tokugi
-		end,
-		owns = function(object: GuiObject): boolean
-			return object == gamen.tokugi or object:IsDescendantOf(gamen.tokugi)
-		end,
-		optional = true,
-	})
 	tasu(hikei.steps)
 	tasu(obi.steps)
 

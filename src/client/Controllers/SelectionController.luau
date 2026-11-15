@@ -1,7 +1,7 @@
 --!strict
 -- 出撃前の画面。ロビーのフェーズで、待機中でない人に、画面の右側へ選択の欄を縦に並べて出す。
 -- 上からストーリーとステージ・キャラクター・特技・秘計の欄（スクロール）、下にメンバーの準備状況と出撃ボタンの帯を置く。
--- 特技の欄からは特技ツリーの画面（Selection/TokugiWindow）を開く。
+-- 特技の欄は出さない（#150 の 2026-11-16 の PM判断）。
 -- 選択は Remotes で送り、受け付けるかはサーバーが決める。画面は届いた PartyState（PartyClient）だけを映し、
 -- 先回りして変えない。拒否の理由は SelectionRejected で届き、パネルの下に出す。
 -- 欄は src/client/Selection の下にある。
@@ -65,7 +65,6 @@ local SectionKit = require(SelectionFolder:WaitForChild("SectionKit"))
 local NinzuSection = require(SelectionFolder:WaitForChild("NinzuSection"))
 local StageSection = require(SelectionFolder:WaitForChild("StageSection"))
 local CharacterSection = require(SelectionFolder:WaitForChild("CharacterSection"))
-local TokugiSection = require(SelectionFolder:WaitForChild("TokugiSection"))
 local HikeiSection = require(SelectionFolder:WaitForChild("HikeiSection"))
 local KikanSection = require(SelectionFolder:WaitForChild("KikanSection"))
 local ShutsugekiBar = require(SelectionFolder:WaitForChild("ShutsugekiBar"))
@@ -439,7 +438,6 @@ function SelectionController.start()
 		NinzuSection.build(context),
 		StageSection.build(context),
 		CharacterSection.build(context),
-		TokugiSection.build(context),
 		HikeiSection.build(context),
 		bar,
 	}

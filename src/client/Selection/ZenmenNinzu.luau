@@ -20,8 +20,6 @@ local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SentakuZenmen = require(ReplicatedStorage.Shared.SentakuZenmen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
-local Tokugi = require(ReplicatedStorage.Shared.Tokugi)
-local TokugiClient = require(script.Parent.Parent.TokugiClient)
 local Ui = require(script.Parent.Parent.Ui)
 local SectionKit = require(script.Parent.SectionKit)
 local ZenmenKit = require(script.Parent.ZenmenKit)
@@ -320,10 +318,6 @@ function ZenmenNinzu.build(context: SectionKit.Context): ZenmenKit.Bubun
 		end
 		if member.hikeiFusoku then
 			table.insert(parts, "秘計なし")
-		end
-		local tokugi = TokugiClient.get()
-		if member.userId == Players.LocalPlayer.UserId and tokugi ~= nil and not tokugi.loaded then
-			table.insert(parts, Tokugi.NASHI_TEXT)
 		end
 		return table.concat(parts, "　")
 	end

@@ -222,6 +222,9 @@ local function buildGui(): Gui
 	local makimono, makimonoList = section("Makimono", MAKIMONO_TITLE, 5)
 	local jukurendo, jukurendoList = section("Jukurendo", JUKURENDO_TITLE, 6)
 	local learned, learnedList = section("NewlyLearned", "新しく覚えた秘計", 7)
+	-- 巻物と熟練度の報酬は無い（#150・#151 の 2026-11-16 の PM判断）。欄は作るが出さない
+	makimono.Visible = false
+	jukurendo.Visible = false
 	local unlocked, unlockedList = section("NewlyUnlocked", ResultMessage.unlockedTitleOf(false, false), 8)
 	-- 撃破数の行の名前と頭をそろえる
 	for _, list in { makimonoList, jukurendoList, learnedList, unlockedList } do

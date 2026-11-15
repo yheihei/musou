@@ -700,27 +700,55 @@ test(
 	end
 )
 
-test("選択の断りと補正の固定が TokugiService につながっている（#150）", function()
-	local tokugi = testkit.readFile("src/server/Services/TokugiService.luau") :: string
-	local selection = testkit.readFile("src/server/Services/SelectionService.luau") :: string
-	expect(string.find(tokugi, "SelectionService.setCharacterGuard(characterGuard)", 1, true) ~= nil).toBe(true)
-	expect(string.find(tokugi, "Tokugi.koteiOf(loaded, store.get(player), characterId)", 1, true) ~= nil).toBe(true)
-	expect(string.find(selection, "reject = characterGuard(player)", 1, true) ~= nil).toBe(true)
-end)
+-- 2026-11-16 の PM判断（#150・#151）で、特技・巻物・熟練度を通常の遊び方から外した。外した配線が戻っていないことと、
+-- 保存の仕組み（記録を読む・サーバーを移る前の検査が見る）が動いたままであることを確かめる
+local function aru(source: string, needle: string): boolean
+	return string.find(source, needle, 1, true) ~= nil
+end
 
-test("未保存の様子と「特技なし」の置き場が画面につながっている（#150）", function()
-	local tokugi = testkit.readFile("src/server/Services/TokugiService.luau") :: string
-	local jukurendo = testkit.readFile("src/server/Services/JukurendoService.luau") :: string
+test(
+	"特技の補正・選択の待ち・習得の受け口・巻物の付与が通常の経路から外れている（#150）",
+	function()
+		local tokugi = testkit.readFile("src/server/Services/TokugiService.luau") :: string
+		local stage = testkit.readFile("src/server/Services/StageService.luau") :: string
+		expect(aru(tokugi, "PlayerService.addModifierProvider(")).toBe(false)
+		expect(aru(tokugi, "SelectionService.setCharacterGuard(")).toBe(false)
+		expect(aru(tokugi, "OnServerEvent")).toBe(false)
+		expect(aru(stage, "TokugiService.awardMakimono(")).toBe(false)
+		expect(aru(stage, "makimono = 0,")).toBe(true)
+		-- 記録は読むだけで残す
+		expect(aru(tokugi, "store.start()")).toBe(true)
+	end
+)
+
+test(
+	"熟練度の加算・M1 の確かめ・習得の条件が通常の経路から外れている（#151）",
+	function()
+		local jukurendo = testkit.readFile("src/server/Services/JukurendoService.luau") :: string
+		local stage = testkit.readFile("src/server/Services/StageService.luau") :: string
+		expect(aru(stage, "JukurendoService")).toBe(false)
+		expect(aru(stage, "jukurendo = {},")).toBe(true)
+		expect(aru(stage, "newlyLearned = {},")).toBe(true)
+		expect(aru(jukurendo, "ProgressService.changed:Connect(checkM1)")).toBe(false)
+		expect(aru(jukurendo, "\tsendState(player)\n\tcheckM1(player)")).toBe(false)
+		expect(aru(jukurendo, "return Hikei.selectable()")).toBe(true)
+		expect(aru(jukurendo, "store.start()")).toBe(true)
+	end
+)
+
+test("出撃前の画面とリザルトに特技・巻物・熟練度が出ない（#150・#151）", function()
 	local result = testkit.readFile("src/client/Controllers/ResultController.luau") :: string
-	local window = testkit.readFile("src/client/Selection/TokugiWindow.luau") :: string
 	local bar = testkit.readFile("src/client/Selection/ShutsugekiBar.luau") :: string
-	expect(string.find(tokugi, "store.isUnsaved(player)", 1, true) ~= nil).toBe(true)
-	expect(string.find(jukurendo, "unsaved = store.isUnsaved(player)", 1, true) ~= nil).toBe(true)
-	-- 読めていない間の熟練度で「新しく覚えた」と言わない
-	expect(string.find(jukurendo, "if not store.isLoaded(player) then\n\t\treturn true, {}", 1, true) ~= nil).toBe(true)
-	expect(string.find(result, "ResultMessage.titleOf(MAKIMONO_TITLE", 1, true) ~= nil).toBe(true)
-	expect(string.find(result, "ResultMessage.titleOf(JUKURENDO_TITLE", 1, true) ~= nil).toBe(true)
-	expect(string.find(window, "Tokugi.HOZON_SHIPPAI_TEXT", 1, true) ~= nil).toBe(true)
-	expect(string.find(bar, "Enum.TextTruncate.AtEnd", 1, true) ~= nil).toBe(true)
-	expect(string.find(bar, 'Name = "TokugiNashi"', 1, true) ~= nil).toBe(true)
+	local kyu = testkit.readFile("src/client/Controllers/SelectionController.luau") :: string
+	local zenmen = testkit.readFile("src/client/Controllers/SelectionZenmenController.luau") :: string
+	expect(aru(result, "makimono.Visible = false")).toBe(true)
+	expect(aru(result, "jukurendo.Visible = false")).toBe(true)
+	expect(aru(bar, "TokugiNashi")).toBe(false)
+	expect(aru(kyu, "TokugiSection")).toBe(false)
+	expect(aru(zenmen, "TokugiWindow")).toBe(false)
+	for _, path in { "src/client/Selection/HikeiSection.luau", "src/client/Selection/ZenmenHikei.luau" } do
+		local hikei = testkit.readFile(path) :: string
+		expect(aru(hikei, "local learned = Hikei.selectable()")).toBe(true)
+		expect(aru(hikei, "JukurendoClient")).toBe(false)
+	end
 end)

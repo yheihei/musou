@@ -30,9 +30,7 @@ local SentakuZenmen = require(ReplicatedStorage.Shared.SentakuZenmen)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Stages = require(ReplicatedStorage.Shared.Stages)
-local Tokugi = require(ReplicatedStorage.Shared.Tokugi)
 local MenuHint = require(script.Parent.Parent.MenuHint)
-local TokugiClient = require(script.Parent.Parent.TokugiClient)
 local Ui = require(script.Parent.Parent.Ui)
 local SectionKit = require(script.Parent.SectionKit)
 local ZenmenKit = require(script.Parent.ZenmenKit)
@@ -289,10 +287,6 @@ function ZenmenObi.build(context: SectionKit.Context, onCancel: () -> ()): Zenme
 			local parts: { string } = {}
 			if me.hikeiFusoku then
 				table.insert(parts, "秘計なし")
-			end
-			local tokugi = TokugiClient.get()
-			if tokugi ~= nil and not tokugi.loaded then
-				table.insert(parts, Tokugi.NASHI_TEXT)
 			end
 			if #parts > 0 then
 				bun = table.concat(parts, "　")

@@ -5,10 +5,10 @@
 -- サーバーが判定する（決まりは HikeiSection と同じ）。
 --
 -- - 本人が選んだ秘計は、金の太枠と塗りと、右上の選んだ順の番号で見せる
--- - 覚えていない秘計は、暗い札に名前と錠だけ（押せない）。熟練度と習得の条件は出さない（本人 2026-11-13）
+-- - 熟練度と習得の条件は無く、最初から全種類を選べる（#151 の 2026-11-16 の PM判断。錠の札は出なくなった）
 -- - 他のメンバーが選んだ秘計は暗くし、説明の代わりに選んだ人の名前を出す
 -- - 札の説明は短い方（Hikei.tanbunOf。墨帯のカットインと同じ文）
--- - 系統の名前の行に、熟練度の記録を読み込んでいる間・読めなかったとき・今のまま出撃すると本人の秘計が 0 枚になるとき
+-- - 系統の名前の行に、今のまま出撃すると本人の秘計が 0 枚になるとき
 --   （サーバーの hikeiFusoku。#97）だけ、その旨を出す（その間は系統の名前を出さない）
 -- - 3 列の配置では見出しと「選んだ数/上限」を出す。タブの配置ではタブが見出しの代わり
 -- - ゲームパッドでこの欄へ移ったら、最初に選んだ秘計、無ければ最初の覚えた秘計を選ぶ。持ち込みの上限まで選んだら出撃ボタンへ進める
@@ -21,7 +21,6 @@ local Jukurendo = require(ReplicatedStorage.Shared.Jukurendo)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SentakuZenmen = require(ReplicatedStorage.Shared.SentakuZenmen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
-local JukurendoClient = require(script.Parent.Parent.JukurendoClient)
 local Ui = require(script.Parent.Parent.Ui)
 local SectionKit = require(script.Parent.SectionKit)
 local ZenmenKit = require(script.Parent.ZenmenKit)
@@ -273,20 +272,13 @@ function ZenmenHikei.build(context: SectionKit.Context): ZenmenKit.Bubun
 
 	local lastState: RemoteSchema.PartyState? = nil
 	local function render()
-		local received = JukurendoClient.get()
-		local data = if received then received.data else Jukurendo.new()
-		local learned = if received then Jukurendo.learned(data) else {}
+		-- 熟練度と習得の条件は無い（#151 の 2026-11-16 の PM判断）。記録を待たず、プレイヤーが使える秘計を全部選べる
+		local learned = Hikei.selectable()
 		local me = if lastState then SectionKit.me(lastState) else nil
 		mine = if me then me.hikei else {}
 		kazu.Text = `{#mine}/{Hikei.MOCHIKOMI_MAX}`
 		local riyu = if me then me.hikeiFusoku else nil
-		jotai.Text = if not received
-			then "秘計の記録を読み込んでいます"
-			elseif
-				not received.loaded
-			then "秘計の記録を読み込めませんでした。覚えた秘計の一部が出ていないことがあります"
-			elseif riyu then Hikei.fusokuTextOf(riyu)
-			else ""
+		jotai.Text = if riyu then Hikei.fusokuTextOf(riyu) else ""
 		jotai.Visible = jotai.Text ~= ""
 		-- 他のメンバーが選んだ秘計と、選んだ人の名前
 		local ownerOf: { [string]: string } = {}
@@ -307,7 +299,7 @@ function ZenmenHikei.build(context: SectionKit.Context): ZenmenKit.Bubun
 				local owner = ownerOf[card.id]
 				local dimmed = owner ~= nil or not oboeta
 				card.oboeta = oboeta
-				card.button.Visible = received ~= nil
+				card.button.Visible = true
 				card.button.Active = oboeta
 				card.button.Selectable = oboeta
 				card.button.AutoButtonColor = oboeta
@@ -330,7 +322,6 @@ function ZenmenHikei.build(context: SectionKit.Context): ZenmenKit.Bubun
 		end
 	end
 
-	JukurendoClient.changed:Connect(render)
 	narabu()
 	render()
 

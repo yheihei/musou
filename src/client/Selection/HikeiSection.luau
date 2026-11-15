@@ -1,13 +1,12 @@
 --!strict
--- 出撃前の画面の秘計の欄。系統（Jukurendo.keitoList の順）ごとに、見出し（系統の名前と熟練度を上げる戦い方、熟練度、
--- 次に覚える秘計まであといくつか）と、本人が覚えた秘計の名前と効果を2列に並べ、押すと選ぶ・外す（Remotes.SelectHikei）。
--- 覚えていない秘計は出さない（次に覚える秘計の名前は見出しに出す）。熟練度と覚えた秘計は JukurendoClient から読む。
--- 覚えた秘計か、持ち込みの上限、パーティーで重ならないかはサーバーが判定する。
+-- 出撃前の画面の秘計の欄。系統（Jukurendo.keitoList の順）ごとに、見出し（系統の名前）と、プレイヤーが使える秘計の
+-- 名前と効果を2列に並べ、押すと選ぶ・外す（Remotes.SelectHikei）。
+-- 熟練度と習得の条件は無く、最初から全種類を出す（#151 の 2026-11-16 の PM判断。Hikei.selectable）。
+-- 持ち込みの上限と、パーティーで重ならないかはサーバーが判定する。
 --
--- - 系統の中の秘計は、覚える順（Config.luau の Jukurendo 節の並び）に並べる
+-- - 系統の中の秘計は、Config.luau の Jukurendo 節の並びに並べる
 -- - 本人が選んだ秘計は枠を光らせ、選んだ順に戦闘中のボタン（1〜3、十字キーの左・上・右）を添える
 -- - 他のメンバーが選んだ秘計は暗くし、選んだ人の名前を添える
--- - 熟練度の記録が届くまでは、読み込んでいる旨だけを出す。保存済みの記録を読めなかったときは、その旨を添える
 -- - ボタン表記は入力の種類（キーボードかゲームパッド）で切り替える。タッチで遊んでいる間（Ui.isTouchInput。戦闘では
 --   タッチの操作ボタンの枚を押し、キーの札を出さない）は、案内と枚にボタン表記を添えない（タイトル画面とスキップと同じ）
 -- - 本人が選んだ秘計は金色の枠と背景にする（SectionKit.paintChoice。ゲームパッドで選んでいる水色の枠と見分ける）
@@ -23,7 +22,6 @@ local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local Jukurendo = require(ReplicatedStorage.Shared.Jukurendo)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
-local JukurendoClient = require(script.Parent.Parent.JukurendoClient)
 local SectionKit = require(script.Parent.SectionKit)
 local Ui = require(script.Parent.Parent.Ui)
 
@@ -130,7 +128,7 @@ local function buildKeito(keito: string, order: number, onPress: (string) -> ())
 		Font = Ui.Font.Bold,
 		TextSize = Ui.TextSize.Small,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		Text = Jukurendo.titleOf(keito),
+		Text = Jukurendo.names[keito] or keito,
 	})
 	local progress = Ui.text({
 		Name = "Progress",
@@ -252,16 +250,9 @@ function HikeiSection.build(context: SectionKit.Context): SectionKit.Section
 
 	local lastState: RemoteSchema.PartyState? = nil
 	local function render()
-		local received = JukurendoClient.get()
-		local data = if received then received.data else Jukurendo.new()
-		local learned = if received then Jukurendo.learned(data) else {}
-		if not received then
-			status.Text = "秘計の記録を読み込んでいます"
-		elseif not received.loaded then
-			status.Text =
-				"秘計の記録を読み込めませんでした。覚えた秘計の一部が出ていないことがあります"
-		end
-		status.Visible = received == nil or not received.loaded
+		-- 熟練度と習得の条件は無い（#151 の 2026-11-16 の PM判断）。記録を待たず、プレイヤーが使える秘計を全部出す
+		local learned = Hikei.selectable()
+		status.Visible = false
 		local me = if lastState then SectionKit.me(lastState) else nil
 		mine = if me then me.hikei else {}
 		local riyu = if me then me.hikeiFusoku else nil
@@ -279,8 +270,8 @@ function HikeiSection.build(context: SectionKit.Context): SectionKit.Section
 			end
 		end
 		for _, block in blocks do
-			block.frame.Visible = received ~= nil
-			block.progress.Text = Jukurendo.progressOf(data, block.keito)
+			block.frame.Visible = true
+			block.progress.Text = ""
 			for _, card in block.cards do
 				card.button.Visible = table.find(learned, card.id) ~= nil
 				local slot = table.find(mine, card.id)
@@ -303,7 +294,6 @@ function HikeiSection.build(context: SectionKit.Context): SectionKit.Section
 		end
 	end
 
-	JukurendoClient.changed:Connect(render)
 	local function refreshLabels()
 		hint.Text = hintText()
 		render()

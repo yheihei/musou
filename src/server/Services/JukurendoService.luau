@@ -1,4 +1,8 @@
 --!strict
+-- 2026-11-16 から（#151 の PM判断「熟練度を廃止し、秘計を初回から選べるようにする」）、通常の遊び方では使わない。
+-- 決着で熟練度を足さず、M1 から遊ぶ人の確かめもせず、選べる秘計は記録によらず全種類（getLearned・isReady）。
+-- 保存した記録は読むだけで、消さず書き換えない（窓口の AddJukurendo・ResetJukurendo を呼んだときを除く）。下は前の仕組みの説明。
+--
 -- 秘計の系統ごとの熟練度と、覚えた秘計。プレイヤーごとに保存し（PlayerStore。DataStore の名前は Jukurendo）、
 -- 決着したときに戦い方の数から熟練度を足す。出撃前に選べる秘計は、ここで引く覚えた秘計だけ（SelectionService）。
 -- 計算は ReplicatedStorage.Shared.Jukurendo、系統と値は Config.luau の Jukurendo 節にある。
@@ -80,8 +84,8 @@ local battleRecords: { [Player]: { BattleRecord } } = {}
 local stateRemote: RemoteEvent
 
 -- 熟練度の記録を読み終えたか（読み込めなかったときも true）。読み終える前は秘計を選べない
-function JukurendoService.isReady(player: Player): boolean
-	return store.isReady(player)
+function JukurendoService.isReady(_player: Player): boolean
+	return true
 end
 
 -- 今の記録。記録を読む前は、読む前に受けた変更だけの記録
@@ -89,9 +93,9 @@ function JukurendoService.getData(player: Player): Jukurendo.Data
 	return store.get(player)
 end
 
--- 覚えた秘計（設計の表の順）。記録を読む前は最初から覚えている秘計
-function JukurendoService.getLearned(player: Player): { string }
-	return Jukurendo.learned(store.get(player))
+-- 選べる秘計。記録によらず、プレイヤーが使える秘計の全種類（#151）
+function JukurendoService.getLearned(_player: Player): { string }
+	return Hikei.selectable()
 end
 
 -- 1回のステージの戦い方の数（Player の Attribute。出撃するときに PlayerService が 0 に戻す）
@@ -234,7 +238,6 @@ end
 
 local function onStoreChanged(player: Player)
 	sendState(player)
-	checkM1(player)
 end
 
 -- 窓口の系統の引数を読む
@@ -341,8 +344,6 @@ end
 function JukurendoService.start()
 	stateRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("JukurendoState") :: RemoteEvent
 	store.changed:Connect(onStoreChanged)
-	-- 進行を読み終えたとき（M1 から遊ぶ人かを確かめられるようになる）
-	ProgressService.changed:Connect(checkM1)
 	Players.PlayerRemoving:Connect(function(player)
 		m1Done[player] = nil
 		battleRecords[player] = nil

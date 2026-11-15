@@ -5,8 +5,7 @@
 --
 -- - 出撃ボタンを押せるのはリーダーだけ。リーダー以外には暗いボタンと「リーダーの出撃を待つ」を出す
 -- - メンバーは入った順に、リーダーの印と選んだキャラクター（未選択なら「未選択」）を並べる。待機中の人は「待機中」
--- - 特技の記録を読めていない本人の行には、本人の画面にだけ「特技なし」を添える（#150 の PM判断 2026-11-05 15:45。Tokugi.NASHI_TEXT）。
---   行の右端に幅を取って置き、長い名前は左の文を省略する（小さい画面でも切れない。#150 の PM判断 2026-11-05 17:45）
+-- - 「特技なし」は出さない（#150 の 2026-11-16 の PM判断で、特技を通常の遊び方から外した）
 -- - 今のまま出撃すると秘計が 0 枚になる人の行には「秘計なし」を添える（ほかのメンバーが選択を調整できるように。#97 の PM判断 2026-11-04 17:43）
 -- - このまま出撃したらソロの初回死亡敗北が効くとき（出撃するメンバーが1人で、次の出撃の切り替えが入っている。
 --   Shohai.soloShiboSetsumeiOf）だけ、メンバーの行の下に「1人の出撃は、倒れたら敗北」を出す（#109・#182 の PM判断 10/21。
@@ -22,7 +21,6 @@
 --   PM判断 2026-11-14）。中止の後は横の理由を出さない（理由と帰還の入口は、欄の上のスクロールしない帯に常設している。
 --   KikanSection）。確認用に帯の Attribute の Tome（断る理由。断らない間は無い）で読める
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Boshu = require(ReplicatedStorage.Shared.Boshu)
@@ -36,9 +34,7 @@ local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
 local Shohai = require(ReplicatedStorage.Shared.Shohai)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
-local Tokugi = require(ReplicatedStorage.Shared.Tokugi)
 local SectionKit = require(script.Parent.SectionKit)
-local TokugiClient = require(script.Parent.Parent.TokugiClient)
 local Ui = require(script.Parent.Parent.Ui)
 
 local ShutsugekiBar = {}
@@ -48,8 +44,6 @@ ShutsugekiBar.HEIGHT = 104
 local BUTTON_WIDTH = 132
 local BUTTON_HEIGHT = 48
 local MEMBER_ROW = 20
--- 行の右端の「特技なし」の幅（小さい文字の 4 字と間）
-local NASHI_WIDTH = 60
 
 -- 出撃するメンバー（待機中でない人）が全員キャラクターを選んでいるか
 local function allReady(state: RemoteSchema.PartyState): boolean
@@ -204,34 +198,19 @@ function ShutsugekiBar.build(context: SectionKit.Context): SectionKit.Section
 			label:Destroy()
 		end
 		table.clear(memberLabels)
-		local tokugi = TokugiClient.get()
 		for index, member in state.members do
 			local leaderMark = if member.userId == state.leader then "（リーダー）" else ""
 			local status = if member.waiting then "待機中" else characterName(member.character)
 			local ready = member.waiting or member.character ~= nil
-			local tokugiNashi = member.userId == Players.LocalPlayer.UserId and tokugi ~= nil and not tokugi.loaded
 			local label = Ui.text({
 				Name = `Member{index}`,
 				LayoutOrder = index,
-				Size = UDim2.new(1, if tokugiNashi then -NASHI_WIDTH else 0, 0, MEMBER_ROW),
+				Size = UDim2.new(1, 0, 0, MEMBER_ROW),
 				TextSize = Ui.TextSize.Small,
 				TextColor3 = if ready then Ui.Color.Text else Ui.Color.HealthLow,
-				TextTruncate = if tokugiNashi then Enum.TextTruncate.AtEnd else Enum.TextTruncate.None,
 				Text = `{member.name}{leaderMark}　{status}{if member.hikeiFusoku then "　秘計なし" else ""}`,
 				Parent = members,
 			})
-			if tokugiNashi then
-				Ui.text({
-					Name = "TokugiNashi",
-					Position = UDim2.fromScale(1, 0),
-					Size = UDim2.fromOffset(NASHI_WIDTH, MEMBER_ROW),
-					TextSize = Ui.TextSize.Small,
-					TextColor3 = label.TextColor3,
-					TextXAlignment = Enum.TextXAlignment.Right,
-					Text = Tokugi.NASHI_TEXT,
-					Parent = label,
-				})
-			end
 			table.insert(memberLabels, label)
 		end
 		refreshSoloShibo(state)

@@ -31,12 +31,8 @@
 --   受け付けるのは戦闘のフェーズの間の最初の1回だけ。時間切れはここで決め、ほかの勝敗は ShohaiService が判定して呼ぶ
 -- - 勝ったら、出撃して残っている全員にクリアを記録し（対象は Progress.clearTargets。抜けた人と待機中の人は入れない）、
 --   新しく開放したステージを StageResult のメンバーごとに書く
--- - 出撃するときに、出撃するメンバーの覚えた特技の補正を、使うキャラクターで固定する（TokugiService.lock）。
---   体力の最大は出現したときに当てるので、出撃地点へ出現し直させる前に固定する。ロビーのフェーズに戻ったら固定を外す
--- - 決着したら、勝ち負けによらず出撃して残っている全員（Progress.remaining）に、そのとき使っているキャラクターの巻物を渡し
---   （TokugiService.awardMakimono）、渡したキャラクターと数を StageResult のメンバーごとに書く
--- - 決着したら、同じ人に、撃破数・制圧数・救援数から系統ごとの熟練度を足し（JukurendoService.award。ステージ・勝敗・経過時間を渡して
---   1戦の記録も残す）、制圧数・救援数・足した熟練度・新しく覚えた秘計を StageResult のメンバーごとに書く
+-- - 巻物と熟練度は渡さない（#150・#151 の 2026-11-16 の PM判断）。StageResult の character・makimono・jukurendo・newlyLearned は
+--   形を保ち、今のキャラクターと 0 と空を書く。特技の補正の固定（TokugiService.lock）は呼ぶが、能力値には足されない
 -- - リザルトのフェーズでリーダーが Remotes.ReturnToLobby を送ると、ストーリー以外の選択を外して全員をロビーへ戻す
 -- - 戦闘のサーバーのロビーのフェーズ（帰還に失敗して残ったとき）でリーダーが Remotes.ReturnToLobby を送ると、
 --   再戦なしで公開ロビーへの帰還をやり直す（modoruKokai。#187）
@@ -70,7 +66,6 @@ local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
-local JukurendoService = require(script.Parent.JukurendoService)
 local KukakuService = require(script.Parent.KukakuService)
 local PartyService = require(script.Parent.PartyService)
 local PlayerService = require(script.Parent.PlayerService)
@@ -719,11 +714,7 @@ function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason
 	current.elapsed = elapsed
 	local participants = participantsOf(current)
 	local newlyUnlocked, unlockedMikakunin = recordClear(current, participants, victory)
-	-- 巻物と熟練度は勝ち負けによらず、出撃して残っている全員に渡す
-	local remaining = playersOf(current, Progress.remaining(participants))
-	local awards = TokugiService.awardMakimono(remaining, victory)
-	local jukurendoAwards =
-		JukurendoService.award(remaining, { stageId = current.stageId, victory = victory, elapsed = elapsed })
+	-- 巻物と熟練度は渡さない（#150・#151。進行の報酬はステージの開放だけ）。リザルトの欄は形を保って 0 と空を送る
 	local members = StageService.getMembers()
 	local result: RemoteSchema.StageResult = {
 		victory = victory,
@@ -732,8 +723,6 @@ function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason
 		members = {},
 	}
 	for _, member in members do
-		local award = awards[member]
-		local jukurendo = jukurendoAwards[member]
 		table.insert(result.members, {
 			userId = member.UserId,
 			name = member.Name,
@@ -742,10 +731,10 @@ function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason
 			kyuensu = member:GetAttribute("Kyuensu") :: number? or 0,
 			newlyUnlocked = newlyUnlocked[member] or {},
 			unlockedMikakunin = unlockedMikakunin[member],
-			character = if award then award.characterId else PlayerService.getCharacterId(member),
-			makimono = if award then award.makimono else 0,
-			jukurendo = if jukurendo then jukurendo.jukurendo else {},
-			newlyLearned = if jukurendo then jukurendo.newlyLearned else {},
+			character = PlayerService.getCharacterId(member),
+			makimono = 0,
+			jukurendo = {},
+			newlyLearned = {},
 		})
 	end
 	current.result = result
