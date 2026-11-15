@@ -859,6 +859,16 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `SeiatsuNotice.DetailNi` | 拠点制圧の知らせの下の文（まとめた2か所） | {kyoten1}・{kyoten2}を制圧した | Captured {kyoten1} and {kyoten2} | `{kyoten1}`・`{kyoten2}` 制圧した順の拠点の名前（日本語は「・」でつなぐ） | `src/shared/DaiEnshutsu.luau:146,150` | 訳案 | 用語 制圧、区切りの「・」は文の中なので and にした、推定超過（3つの幅とも。14px で末尾を切る、英語は Captured Foot of the Pass and Fuma Main Camp で約319px）、日本語の推定超過（560×320 の約210px だけ。日本語は約224px） |
 | `SeiatsuNotice.DetailHoka` | 拠点制圧の知らせの下の文（まとめた3か所から） | {kyoten1}・{kyoten2}ほか{count}か所を制圧した | Captured {kyoten1}, {kyoten2}, and {count} more | `{kyoten1}`・`{kyoten2}` 最初に制圧した2か所の名前、`{count}` 名前を並べなかった残りの数（1から） | `src/shared/DaiEnshutsu.luau:146,148,150` | 訳案 | 用語 制圧、「ほか{count}か所」は数で形を変えない {count} more にした、推定超過（3つの幅とも。14px で末尾を切る、英語は Captured Foot of the Pass, Fuma Main Camp, and 1 more で約374px）、日本語の推定超過（667×375 の約263px から。日本語は峠のふもと・風魔の本陣ほか1か所を制圧したで約288px で、約294px では9割を超えるだけ） |
 
+### 拠点の危機の案内
+
+#134 の `827cf7bb`（PM判断 2026-11-15 11:45）から、味方の前線の拠点が陥落する前に、秘計の知らせと同じ並びへ見出しだけの案内を出す比較案がある（既定は出さない。窓口の `SetKyotenKiki on`）。
+文は共有のモジュール `KyotenKiki.luau` にあり、`HikeiNoticeController.luau` が出す。伊賀1の対象は竹林と川辺だけ。
+コードを読んで書いた。英語の表示は入れていない。幅は見積もっていない。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `KyotenKiki.Title` | 拠点の危機の案内の見出し | {kyoten}が危ない！ 救援を | {kyoten} is in danger! Send help | `{kyoten}` 危険な拠点の名前（names.md の `Kyoten.*.Name`） | `src/shared/KyotenKiki.luau:103`（出すのは `src/client/Controllers/HikeiNoticeController.luau` の `showKyotenKiki`） | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #134 |
+
 ### 士気の知らせ
 
 #184 の `3dc7659`（PM判断追記 2026-11-10、本人の「敵の士気が上昇ってメッセージも出してね」）から、途中で着く将（伊賀1と伊賀1・軍団の帳簿（試作）のアトザ）が戦場に着いて、その将の軍全体の士気に倍率を掛けたら、出撃メンバー全員に1回だけ知らせる（`Remotes.NotifyShiki`）。
