@@ -763,3 +763,31 @@ test(
 		expect(Kata.timelineOf(ATOZA.AtozaHarai, hayasa).Startup < ATOZA.AtozaHarai.YobiDosa).toBe(true)
 	end
 )
+
+test("先に狙う相手を狙える間は、その相手だけに絞る（#102）", function()
+	local zone = Kata.circle({ x = 0, z = 0 }, 40)
+	local here = { x = 0, z = 0 }
+	local function isPlayer(key: string): boolean
+		return string.sub(key, 1, 1) == "P"
+	end
+	local genin = Kata.candidateOf("G1", here, { x = 4, z = 0 }, zone)
+	local chikai = Kata.candidateOf("P1", here, { x = 30, z = 0 }, zone)
+	local toi = Kata.candidateOf("P2", here, { x = 60, z = 0 }, zone)
+	-- 狙えるプレイヤーがいれば、近い下忍の体を外してプレイヤーだけにする
+	local shibori = Kata.yusenKoho({ genin, chikai, toi }, isPlayer, PARAMS)
+	expect(#shibori).toBe(1)
+	expect(Kata.chooseTarget(shibori, "G1", nil, 0, PARAMS)).toBe("P1")
+	-- プレイヤーが狙えない距離なら、候補のまま（下忍の体を狙う）
+	local mama = Kata.yusenKoho({ genin, toi }, isPlayer, PARAMS)
+	expect(#mama).toBe(2)
+	expect(Kata.chooseTarget(mama, nil, nil, 0, PARAMS)).toBe("G1")
+	-- プレイヤーがいなければ候補のまま、候補が空なら空
+	expect(#Kata.yusenKoho({ genin }, isPlayer, PARAMS)).toBe(1)
+	expect(#Kata.yusenKoho({}, isPlayer, PARAMS)).toBe(0)
+	-- 迎え撃ちの間（uchi）は、範囲の中の遠いプレイヤーも先に狙う
+	local naka = Kata.candidateOf("P3", here, { x = 0, z = 39 }, Kata.circle({ x = 0, z = 60 }, 40))
+	local geninNaka = Kata.candidateOf("G2", here, { x = 3, z = 0 }, zone)
+	local geigeki = Kata.yusenKoho({ geninNaka, naka }, isPlayer, { AggroRange = 10 } :: any, math.huge)
+	expect(#geigeki).toBe(1)
+	expect(geigeki[1].key).toBe("P3")
+end)

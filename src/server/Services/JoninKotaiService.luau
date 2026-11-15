@@ -98,6 +98,10 @@
 --   挑発で誘い出されている上忍には登録した関数が false を返し、挑発の決まりのまま戦う。撤退か突破で行き先へ歩く単騎の上忍
 --   （#102 の PM判断 2026-10-28 09:45 の2。HoshinService.isTankiTettaiIdo）にも true を返し、個体は戻る位置（歩いている道筋の
 --   先の点）へ下がる。帰り道を塞ぐ前の相手と戦う間は false を返し、今までどおり戦う
+-- - 敵軍の上忍と首領の個体は、出撃メンバーを狙えない間、追いかける範囲の中の味方軍の下忍の体を狙って型で戦う（#102 の PM判断
+--   2026-11-15。味方軍の上忍と同じ当て方 hitKarada。倒れた体は部隊の兵数を 1 減らす。部隊どうしのデータの交戦は今までどおり
+--   別に進む）。出撃メンバーを狙える間は、近くに体がいても出撃メンバーだけを狙う（Kata.yusenKoho）。無双とはめは今までどおり
+--   プレイヤーにだけ出す。体がいない所（実体化圏の外・交戦していない間）では今までどおり戻る位置にとどまる
 -- - 単騎で戦う上忍（#181。JoninService.isTanki）の個体は、近くの相手の軍の下忍の体と実際に斬り合う（#102 の PM判断
 --   2026-10-23 13:45「近くに実体のある将と兵が互いを攻撃できる形へ」。両軍同じ）。敵軍の単騎の上忍も、出撃メンバーに加えて
 --   味方軍の下忍の体を狙って型を当てる（当てた体は倒れたら部隊の兵数を1減らす。誰の撃破数にも数えない）。体は、追いかける
@@ -512,6 +516,9 @@ local noFlinchProviders: { (id: string) -> boolean } = {}
 local aiEnabled = true
 -- 部隊の交戦で上忍どうしが戦う間の見た目だけの型を出すか（窓口の SetKosenFuri で切り替える。#102）
 local kosenFuriEnabled = Config.KosenFuri.Enabled
+-- 部隊を率いる敵軍の上忍と首領が、味方軍の下忍の体を狙うか（#102 の PM判断 2026-11-15。窓口の SetTekiHeiNerai で前の動きと比べる。
+-- 確認用で、サーバーを立て直すと true に戻る）
+local tekiHeiNerai = true
 -- 敵軍の上忍と首領が考えるたびに呼ぶ、秘計を使う判断（#128 が登録する）
 local hikeiDecider: ((situation: Situation) -> ())? = nil
 -- 上忍か首領が迎え撃ちの間かを返す関数（#134 の比べる設定。HonjinBunriService が登録する）
@@ -779,11 +786,13 @@ local function isTettai(id: string): boolean
 	return ok and result == true
 end
 
--- 個体の戦う相手。単騎で戦う上忍（#102 の PM判断 2026-10-23 13:45）は、軍の相手（aiteByGun）に相手の軍の下忍の体を足す
--- （味方軍の相手はもともと敵軍の下忍の体）。当て方は、プレイヤーには軍の相手の当て方、体には hitKarada
+-- 個体の戦う相手。敵軍の上忍と首領は、軍の相手（aiteByGun。出撃メンバー）に味方軍の下忍の体を足す（味方軍の相手はもともと
+-- 敵軍の下忍の体）。単騎で戦う上忍（#102 の PM判断 2026-10-23 13:45）だけだったのを、部隊を率いる上忍と首領にも広げた
+-- （#102 の PM判断 2026-11-15。本人「ちゃんと敵兵と戦うようにしてほしい。ちょうど、味方上忍のように」）。当て方は、プレイヤーには
+-- 軍の相手の当て方、体には hitKarada（味方軍の上忍と同じ。倒れた体は部隊の兵数を 1 減らし、誰の撃破数にも数えない）
 local function aiteOf(kotai: Kotai): Aite?
 	local base = aiteByGun[kotai.gun]
-	if not base or kotai.gun == "Mikatagun" or not JoninService.isTanki(kotai.id) then
+	if not base or kotai.gun == "Mikatagun" or not (tekiHeiNerai or JoninService.isTanki(kotai.id)) then
 		return base
 	end
 	return {
@@ -2437,7 +2446,14 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	-- 迎え撃ちの間は、追いかける範囲の中の相手を距離によらず狙う（範囲の外へは追わない）
 	local geigeki = isGeigeki(jonin.id)
 	local uchi = if geigeki then math.huge else nil
-	local chosen = Kata.chooseTarget(candidates, kotai.target, remembered, now, nil, uchi)
+	-- 部隊を率いる上忍と首領は、出撃メンバーを狙える間は下忍の体より先に狙う（プレイヤーとの戦いを今までどおり先にする。
+	-- #102 の PM判断 2026-11-15 の keep）。単騎の上忍は今までどおり、近い相手と最後に攻撃してきた相手で選ぶ
+	local neraiKoho = if JoninService.isTanki(kotai.id)
+		then candidates
+		else Kata.yusenKoho(candidates, function(ref: Instance): boolean
+			return ref:IsA("Player")
+		end, nil, uchi)
+	local chosen = Kata.chooseTarget(neraiKoho, kotai.target, remembered, now, nil, uchi)
 	setTarget(kotai, chosen, geigeki)
 	local targetPosition = if chosen then positionOf[chosen] else nil
 	if not targetPosition then
@@ -3354,6 +3370,19 @@ local function registerDebugCommands()
 			kamaeWoYameru(kotai, now)
 			kamaeWoHajimeru(kotai, now, byo)
 			return `{kotai.id} が {byo} 秒構えた`
+		end
+	)
+	DebugCommand.register(
+		"SetTekiHeiNerai",
+		"<on|off>",
+		"部隊を率いる敵軍の上忍と首領の個体が、出撃メンバーを狙えない間に味方軍の下忍の体を狙って型で戦うか（#102 の PM判断 2026-11-15。"
+			.. "既定は on）。off で前の動き（出撃メンバーだけを狙い、いなければ戻る位置に立つ）に戻して比べる。単騎の上忍は on でも off でも"
+			.. "下忍の体を狙う。DumpJoninKotai の target と kata で確かめる（確認用）",
+		function(value)
+			tekiHeiNerai = value == true or value == "true" or value == "on"
+			return `部隊を率いる敵軍の上忍と首領は、味方軍の下忍の体を{if tekiHeiNerai
+				then "狙う"
+				else "狙わない"}`
 		end
 	)
 	DebugCommand.register(

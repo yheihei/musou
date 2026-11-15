@@ -101,6 +101,23 @@ function Kata.canTarget<K>(candidate: Candidate<K>, params: Params?, uchi: numbe
 	return candidate.distance <= p.AggroRange and candidate.beyond <= p.Maai
 end
 
+-- 先に狙う相手（yusen が true を返す相手）に狙える相手がいれば、その相手だけに絞った候補を返す。いなければ candidates のまま。
+-- 敵軍の上忍と首領が、出撃メンバーを狙える間は下忍の体より先に狙うのに使う（#102 の PM判断 2026-11-15）
+function Kata.yusenKoho<K>(
+	candidates: { Candidate<K> },
+	yusen: (key: K) -> boolean,
+	params: Params?,
+	uchi: number?
+): { Candidate<K> }
+	local shibori: { Candidate<K> } = {}
+	for _, candidate in candidates do
+		if yusen(candidate.key) and Kata.canTarget(candidate, params, uchi) then
+			table.insert(shibori, candidate)
+		end
+	end
+	return if #shibori > 0 then shibori else candidates
+end
+
 -- 狙う相手を選ぶ。current は今狙っている相手、attacker は最後に攻撃してきた相手、uchi は追いかける範囲の中の相手を狙える
 -- 距離（canTarget。迎え撃ちの間だけ渡す）。狙える相手がいなければ nil
 function Kata.chooseTarget<K>(
