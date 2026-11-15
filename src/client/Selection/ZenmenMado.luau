@@ -8,8 +8,11 @@
 -- - 画面の大きさ（窓口の SetScreenSize の仮の大きさも）とタッチで遊んでいるかが変わったら、型と倍率を決め直して組み直す
 -- - 右上に ×（Zenmen.Tojiru）、その左に特技ツリーの入口（Zenmen.Tokugi）。特技の欄は出さないが、習得の入口は残す
 --   （#185 の PM判断 2026-11-15）
--- - 「公開ロビーへ戻る」（KikanSection。戦闘のサーバーのロビーに残った人にだけ出る）は、3 列では左の列の下（人数の欄を
---   その分だけ低くする）、タブでは左に常設して欄を右へ縮める（どのタブでも理由と帰還の入口が見えるように。#190）
+-- - 「公開ロビーへ戻る」（KikanSection。戦闘のサーバーのロビーに残った人にだけ出る）は、人数の欄の列の下（人数の欄を
+--   その分だけ低くする。タブでは 1 つ目のタブ）。タブの配置で、着いたサーバーが出撃を中止した後（欄の Attribute の Kotei）
+--   だけは、左に常設して欄を右へ縮める（どのタブでも理由と帰還の入口が見えるように。#190）
+-- - ゲームパッドでタブを選んでいる間の B は、そのタブの最初の段（Story・Character・Hikei）にいるものとして前の段へ戻す
+--   （tabDan。タブはどの段にも入らないので、そのままだと閉じる＝募集の組では退出になる）
 -- - 拒否の理由などの知らせ（Zenmen.Shirase）は、下の帯のすぐ上に浮かせて出す
 -- - 確認用に、根（Zenmen）の Attribute で読める。Kata は配置の型、Bairitsu は倍率、Tab は今のタブの番号
 
@@ -22,6 +25,7 @@ local SentakuZenmen = require(ReplicatedStorage.Shared.SentakuZenmen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local Ui = require(script.Parent.Parent.Ui)
+local KikanSection = require(script.Parent.KikanSection)
 local SectionKit = require(script.Parent.SectionKit)
 local ZenmenKit = require(script.Parent.ZenmenKit)
 
@@ -33,6 +37,8 @@ local SHIRASE_TIME = 4
 local TAB_IMA = Color3.fromRGB(52, 48, 40)
 -- タブの名前（3 つ目には選んだ秘計の数を添える）
 local TAB_NAMAE = { "人数・ステージ", "キャラクター", "秘計" }
+-- タブの最初の段の名前（SectionKit.Step の name）
+local TAB_DAN = { "Story", "Character", "Hikei" }
 
 -- 窓に置く欄
 export type Bubun = {
@@ -54,6 +60,8 @@ export type Mado = {
 	narabu: () -> (),
 	-- object のある欄のタブへ切り替える（ゲームパッドで選ぶ前に呼ぶ。3 列の配置では何もしない）
 	miseru: (object: GuiObject) -> (),
+	-- object がタブなら、そのタブの最初の段の名前（B で前の段へ戻すのに使う）。タブでなければ nil
+	tabDan: (object: GuiObject) -> string?,
 	-- 知らせを出す（seconds を省くと SHIRASE_TIME 秒）と、消す
 	shirase: (text: string, seconds: number?) -> (),
 	kesu: () -> (),
@@ -177,6 +185,8 @@ function ZenmenMado.build(bubun: Bubun): Mado
 	local kata: SentakuZenmen.Kata? = nil
 	local ima = 1
 	local tojiruShita = 0
+	-- 「公開ロビーへ戻る」を、タブに関係なく左に常設しているか（SentakuZenmen.wakuOf）
+	local kikanJosetsu = false
 
 	-- タブと欄の出し分け。erabinaosu は、隠した欄のボタンを選んでいたら、今のタブのボタンへ選び直すか
 	local function applyTab(erabinaosu: boolean)
@@ -193,6 +203,8 @@ function ZenmenMado.build(bubun: Bubun): Mado
 			item.stroke.Transparency = 0.55
 			item.sen.Visible = sentaku
 		end
+		-- 「公開ロビーへ戻る」は、タブの配置では 1 つ目のタブと一緒に出す（左に常設している間はいつも）
+		kikanWaku.Visible = not tab or kikanJosetsu or ima == 1
 		root:SetAttribute("Tab", if tab then ima else nil)
 		-- 隠した欄のボタンを選んだままにしない
 		local selected = GuiService.SelectedObject
@@ -216,7 +228,9 @@ function ZenmenMado.build(bubun: Bubun): Mado
 		if bubun.kikan.frame.Visible then
 			kikan = math.max(math.ceil(bubun.kikan.frame.AbsoluteSize.Y / math.max(scaler.Scale, 0.01)), 1)
 		end
-		local w = SentakuZenmen.wakuOf(h.kata, kikan)
+		local kotei = bubun.kikan.frame:GetAttribute(KikanSection.KOTEI_ATTRIBUTE) == true
+		local w = SentakuZenmen.wakuOf(h.kata, kikan, kotei)
+		kikanJosetsu = w.kikanJosetsu
 		scaler.Scale = h.scale
 		root.Size = UDim2.fromOffset(h.width, h.height)
 		local x = math.floor((size.X - h.width * h.scale) / 2)
@@ -234,10 +248,10 @@ function ZenmenMado.build(bubun: Bubun): Mado
 		ZenmenKit.oku(bubun.hikei.frame, w.hikei)
 		ZenmenKit.oku(bubun.obi.frame, w.obi)
 		ZenmenKit.oku(kikanWaku, w.kikan)
-		-- 3 列は列の下に寄せ、タブは上に寄せる（高さは中身で決まる）
+		-- 列の下に寄せる。左に常設している間は上に寄せる（高さは中身で決まる）
 		local pc = h.kata == "Pc"
-		bubun.kikan.frame.AnchorPoint = if pc then Vector2.new(0, 1) else Vector2.zero
-		bubun.kikan.frame.Position = if pc then UDim2.fromScale(0, 1) else UDim2.new()
+		bubun.kikan.frame.AnchorPoint = if kikanJosetsu then Vector2.zero else Vector2.new(0, 1)
+		bubun.kikan.frame.Position = if kikanJosetsu then UDim2.new() else UDim2.fromScale(0, 1)
 		ZenmenKit.oku(tojiru, w.tojiru)
 		ZenmenKit.oku(tokugi, w.tokugi)
 		tabRow.Visible = not pc
@@ -277,6 +291,7 @@ function ZenmenMado.build(bubun: Bubun): Mado
 	end
 	bubun.kikan.frame:GetPropertyChangedSignal("Visible"):Connect(narabuAto)
 	bubun.kikan.frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(narabuAto)
+	bubun.kikan.frame:GetAttributeChangedSignal(KikanSection.KOTEI_ATTRIBUTE):Connect(narabuAto)
 	Ui.onSafeAreaChanged(narabu)
 	narabu()
 
@@ -314,6 +329,14 @@ function ZenmenMado.build(bubun: Bubun): Mado
 				-- この後すぐ、呼び出し元が object を選ぶ
 				applyTab(false)
 			end
+		end,
+		tabDan = function(object: GuiObject): string?
+			for index, item in tabs do
+				if object == item.button or object:IsDescendantOf(item.button) then
+					return TAB_DAN[index]
+				end
+			end
+			return nil
 		end,
 		shirase = function(text: string, seconds: number?)
 			shiraseToken += 1

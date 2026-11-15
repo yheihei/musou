@@ -19,6 +19,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Characters = require(ReplicatedStorage.Shared.Characters)
+local PanelYohaku = require(ReplicatedStorage.Shared.PanelYohaku)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
@@ -48,6 +49,8 @@ local GAZO_SHITA = Color3.fromRGB(30, 27, 23)
 local CAP_DAI = 76
 local CAP_SHO = 58
 local YOKO_GAZO = 250
+-- 名前の帯の中の「第Nステージ」の行の高さ
+local ORD_TAKASA = 20
 -- 開発確認用の行のボタンの間
 local SHIKEN_AIDA = 8
 
@@ -249,18 +252,25 @@ local function okuFuda(fuda: Fuda, katachi: Katachi)
 	local dai = katachi == "Dai"
 	local capTakasa = if dai then CAP_DAI else CAP_SHO
 	local x = if dai then 14 else 10
-	local ue = if dai then 8 else 6
+	local ttlTakasa = if dai then 38 else 24
+	local ttlMoji = if dai then 30 else Ui.TextSize.Body
+	-- 帯の上下の余白は、先頭の「第Nステージ」の字の上と、末尾の名前の字の下の空きを引いて、見た目でそろえる（panel-padding）
+	local ue = PanelYohaku.jogeOf(
+		(capTakasa - ORD_TAKASA - ttlTakasa) / 2,
+		PanelYohaku.jiUeOf(ORD_TAKASA, Ui.TextSize.Small),
+		PanelYohaku.jiShitaOf(ttlTakasa, ttlMoji)
+	)
 	fuda.gazo.Position = UDim2.fromOffset(3, 3)
 	fuda.gazo.Size = UDim2.new(1, -6, 1, -(capTakasa + 6))
 	fuda.cap.Position = UDim2.new(0, 3, 1, -(capTakasa + 3))
 	fuda.cap.Size = UDim2.new(1, -6, 0, capTakasa)
 	fuda.ord.AnchorPoint = Vector2.zero
 	fuda.ord.Position = UDim2.fromOffset(x, ue)
-	fuda.ord.Size = UDim2.new(1, -(x + 44), 0, 20)
+	fuda.ord.Size = UDim2.new(1, -(x + 44), 0, ORD_TAKASA)
 	fuda.ttl.AnchorPoint = Vector2.zero
-	fuda.ttl.Position = UDim2.fromOffset(x, ue + 20)
-	fuda.ttl.Size = UDim2.new(1, -(x + 44), 0, if dai then 38 else 24)
-	fuda.ttl.TextSize = if dai then 30 else Ui.TextSize.Body
+	fuda.ttl.Position = UDim2.fromOffset(x, ue + ORD_TAKASA)
+	fuda.ttl.Size = UDim2.new(1, -(x + 44), 0, ttlTakasa)
+	fuda.ttl.TextSize = ttlMoji
 	fuda.mark.AnchorPoint = Vector2.new(1, 0.5)
 	fuda.mark.Position = UDim2.new(1, -12, 0.5, 0)
 	fuda.toji.Position = UDim2.new(0.5, 0, 0.5, -capTakasa / 2)

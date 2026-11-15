@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
+local PanelYohaku = require(ReplicatedStorage.Shared.PanelYohaku)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
 local SentakuZenmen = require(ReplicatedStorage.Shared.SentakuZenmen)
@@ -39,9 +40,10 @@ local SUNPO: { [SentakuZenmen.Kata]: Sunpo } = {
 	Pc = { ue = SentakuZenmen.MIDASHI.Pc, takasa = 200, aida = 10, kao = 126, kaoShita = 4, namae = 34 },
 	Tab = { ue = 6, takasa = 220, aida = 8, kao = 150, kaoShita = 2, namae = 32 },
 }
--- 札の上の余白、名前の字の大きさ、名前と印の間、印の大きさ、名前の下の 1 行の高さ
-local FUDA_UE = 8
+-- 顔の左右にあける幅の下限、名前の字の大きさと測った幅に足す余裕、名前と印の間、印の大きさ、名前の下の 1 行の高さ
+local FUDA_YOKO = 8
 local NAMAE_MOJI = 22
+local NAMAE_YOYU = 6
 local MARK_AIDA = 8
 local MARK = 26
 local SOE_TAKASA = 18
@@ -84,7 +86,6 @@ local function buildCard(character: Characters.Character, onPress: (string) -> (
 		Font = Ui.Font.Bold,
 		TextSize = NAMAE_MOJI,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		TextTruncate = Enum.TextTruncate.AtEnd,
 		Text = character.displayName,
 		Parent = button,
 	})
@@ -144,6 +145,8 @@ function ZenmenCharacter.build(context: SectionKit.Context): ZenmenKit.Bubun
 	local mineId: string? = nil
 	local selectable: { [string]: boolean } = {}
 	local kata: SentakuZenmen.Kata = "Pc"
+	-- 名前の下の 1 行（選んだ人の名前か、選べない理由）を出している札があるか
+	local soeAri = false
 
 	-- 見出しと札を、今の配置の型に合わせて置く
 	local function narabu()
@@ -155,16 +158,27 @@ function ZenmenCharacter.build(context: SectionKit.Context): ZenmenKit.Bubun
 		cardRow.Size = UDim2.fromOffset(waku.width, s.takasa)
 		local kazu = math.max(#cards, NARABI)
 		local haba = (waku.width - s.aida * (kazu - 1)) / kazu
-		local kao = math.min(s.kao, haba - FUDA_UE * 2)
-		local namaeY = FUDA_UE + kao + s.kaoShita
+		local kao = math.min(s.kao, haba - FUDA_YOKO * 2)
+		-- 札の上下の余白は、見た目でそろえる（panel-padding）。先頭は顔（中の空きなし）、末尾は名前の下の 1 行を出している
+		-- 札があればその字、無ければ名前の字。札ごとに変えると顔の高さがずれるので、並びで 1 つに決める
+		local naka = kao + s.kaoShita + s.namae + (if soeAri then SOE_TAKASA else 0)
+		local shitaAki = if soeAri
+			then PanelYohaku.jiShitaOf(SOE_TAKASA, Ui.TextSize.Small)
+			else PanelYohaku.jiShitaOf(s.namae, NAMAE_MOJI)
+		local ue = PanelYohaku.jogeOf(math.max(s.takasa - naka, 0) / 2, 0, shitaAki)
+		local namaeY = ue + kao + s.kaoShita
 		for index, card in cards do
 			card.button.Position = UDim2.fromOffset((index - 1) * (haba + s.aida), 0)
 			card.button.Size = UDim2.fromOffset(haba, s.takasa)
-			card.kao.frame.Position = UDim2.new(0.5, 0, 0, FUDA_UE)
+			card.kao.frame.Position = UDim2.new(0.5, 0, 0, ue)
 			card.kao.frame.Size = UDim2.fromOffset(kao, kao)
 			-- 名前と印を、合わせて札の中央に置く（印は選んだ札だけ）
 			local markHaba = if card.mine then MARK_AIDA + MARK else 0
-			local nameHaba = math.min(card.nameHaba, haba - 8 - markHaba)
+			-- 測った幅に余裕を足す（測った値が少し短くても字を切らない）。札に入らない長い名前だけ、切って省略する
+			local nameMax = haba - 8 - markHaba
+			local nagai = card.nameHaba + NAMAE_YOYU > nameMax
+			local nameHaba = if nagai then nameMax else card.nameHaba + NAMAE_YOYU
+			card.name.TextTruncate = if nagai then Enum.TextTruncate.AtEnd else Enum.TextTruncate.None
 			local x = (haba - nameHaba - markHaba) / 2
 			card.name.Position = UDim2.fromOffset(x, namaeY)
 			card.name.Size = UDim2.fromOffset(nameHaba, s.namae)
@@ -212,6 +226,7 @@ function ZenmenCharacter.build(context: SectionKit.Context): ZenmenKit.Bubun
 		end
 
 		mineId = if me then me.character else nil
+		soeAri = false
 		table.clear(selectable)
 		for _, card in cards do
 			local mine = me ~= nil and me.character == card.id
@@ -224,6 +239,7 @@ function ZenmenCharacter.build(context: SectionKit.Context): ZenmenKit.Bubun
 			card.kao.kurai(dimmed)
 			local owner = ownerOf[card.id]
 			card.soe.Text = if mine then "" elseif owner then owner elseif reject then SHORT_REASONS[reject] or "" else ""
+			soeAri = soeAri or card.soe.Text ~= ""
 			card.button:SetAttribute("Sentaku", mine)
 		end
 		narabu()

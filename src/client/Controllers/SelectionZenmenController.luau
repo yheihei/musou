@@ -253,6 +253,15 @@ function SelectionZenmenController.start()
 				return index
 			end
 		end
+		-- タブを選んでいる間は、そのタブの最初の段にいるものとする（B で閉じずに、前の段へ戻す）
+		local tabDan = gamen.tabDan(selected)
+		if tabDan then
+			for index, step in steps do
+				if step.name == tabDan then
+					return index
+				end
+			end
+		end
 		return nil
 	end
 

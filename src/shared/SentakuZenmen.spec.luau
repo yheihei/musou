@@ -219,10 +219,38 @@ test(
 )
 
 test(
-	"タブで「公開ロビーへ戻る」を出している間は、左に常設し、欄の枠を右へ縮めて重ねない",
+	"タブで「公開ロビーへ戻る」を出している間は、欄を縮めずに、1 つ目のタブの人数の欄を低くして同じ列の下に置く",
 	function()
-		local w = SentakuZenmen.wakuOf("Tab", 80)
+		-- もう一度挑むで戻ったロビーでも出るので、文字と押せる部品を下限より小さくしない
+		local w = SentakuZenmen.wakuOf("Tab", 70)
+		local moto = SentakuZenmen.wakuOf("Tab")
+		expect(w.pageScale).toBe(1)
+		expect(w.kikanJosetsu).toBe(false)
+		expect(w.pages.x).toBe(moto.pages.x)
+		expect(w.pages.y).toBe(moto.pages.y)
+		expect(w.ninzu.height).toBe(232 - 70 - 8)
+		expect(w.stage.height).toBe(232)
+		-- 置き場は人数の欄と同じ列。中身（高さ 70）を下に寄せると、人数の欄・下の帯と重ならない
+		expect(w.kikan.x).toBe(w.pages.x + w.ninzu.x)
+		expect(w.kikan.width).toBe(w.ninzu.width)
+		local nakami: SentakuZenmen.Rect =
+			{ x = w.kikan.x, y = w.kikan.y + w.kikan.height - 70, width = w.kikan.width, height = 70 }
+		local ninzu: SentakuZenmen.Rect =
+			{ x = w.pages.x + w.ninzu.x, y = w.pages.y + w.ninzu.y, width = w.ninzu.width, height = w.ninzu.height }
+		expect(kasanaru(nakami, ninzu)).toBe(false)
+		expect(kasanaru(nakami, w.obi)).toBe(false)
+		-- 中止の後でなければ kotei を false で渡しても同じ
+		expect(SentakuZenmen.wakuOf("Tab", 70, false).pageScale).toBe(1)
+		expect(SentakuZenmen.wakuOf("Tab", 900).ninzu.height).toBe(0)
+	end
+)
+
+test(
+	"タブで出撃を中止した後だけは、「公開ロビーへ戻る」を左に常設し、欄の枠を右へ縮めて重ねない",
+	function()
+		local w = SentakuZenmen.wakuOf("Tab", 80, true)
 		local base = SentakuZenmen.TAB
+		expect(w.kikanJosetsu).toBe(true)
 		expect(w.pageScale < 1).toBe(true)
 		local mieru: SentakuZenmen.Rect = {
 			x = w.pages.x,
@@ -238,6 +266,11 @@ test(
 		for _, tab in w.tabs do
 			expect(kasanaru(w.kikan, tab)).toBe(false)
 		end
+		-- 出していなければ、中止の後でも常設しない。3 列は中止の後でも列の下
+		expect(SentakuZenmen.wakuOf("Tab", 0, true).kikanJosetsu).toBe(false)
+		expect(SentakuZenmen.wakuOf("Tab", 0, true).pageScale).toBe(1)
+		expect(SentakuZenmen.wakuOf("Pc", 80, true).kikanJosetsu).toBe(false)
+		expect(SentakuZenmen.wakuOf("Pc", 80, true).pageScale).toBe(1)
 	end
 )
 

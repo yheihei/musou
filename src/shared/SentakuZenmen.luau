@@ -120,8 +120,11 @@ export type Waku = {
 	stage: Rect,
 	character: Rect,
 	hikei: Rect,
-	-- 「公開ロビーへ戻る」（戦闘のサーバーのロビーに残った人にだけ出る）の置き場。3 列は中身を下に寄せ、タブは上に寄せる
+	-- 「公開ロビーへ戻る」（戦闘のサーバーのロビーに残った人にだけ出る）の置き場。中身は下に寄せる（kikanJosetsu の間は上）
 	kikan: Rect,
+	-- 「公開ロビーへ戻る」を、タブに関係なく左に常設しているか（タブの配置で、着いたサーバーが出撃を中止した後だけ）。
+	-- false の間、タブの配置では 1 つ目のタブと一緒に出す
+	kikanJosetsu: boolean,
 	-- タブ 3 つ（人数・ステージ / キャラクター / 秘計）。3 列の配置では空
 	tabs: { Rect },
 	-- 右上の × と、その左の特技ツリーの入口
@@ -155,10 +158,12 @@ local TAB_NINZU = 240
 local TAB_RETSU = 12
 local TAB_OBI = 60
 
--- 配置の型ごとの置き場所。kikan は「公開ロビーへ戻る」の今の高さ（出していなければ 0 か nil）。
--- 出している間、3 列は人数の欄をその分だけ低くして左の列の下に置く。タブは左に常設し、欄の枠を右へ寄せて縮める
--- （どのタブでも理由と帰還の入口が見えるように。#190）
-function SentakuZenmen.wakuOf(kata: Kata, kikan: number?): Waku
+-- 配置の型ごとの置き場所。kikan は「公開ロビーへ戻る」の今の高さ（出していなければ 0 か nil）、kotei は着いたサーバーが
+-- 出撃を中止した後か（理由と帰還の入口を常設する間。KikanSection の Kotei）。
+-- 出している間は、人数の欄をその分だけ低くして、同じ列の下に置く（タブの配置では 1 つ目のタブ。もう一度挑むで戻った
+-- ロビーでも出るので、欄は縮めない）。タブの配置で中止の後だけは、左に常設し、欄の枠を右へ寄せて縮める
+-- （どのタブでも理由と帰還の入口が見えるように。#190。その間はサーバーが出撃を断る）
+function SentakuZenmen.wakuOf(kata: Kata, kikan: number?, kotei: boolean?): Waku
 	local k = math.max(kikan or 0, 0)
 	if kata == "Pc" then
 		local w, h = SentakuZenmen.PC.width, SentakuZenmen.PC.height
@@ -177,6 +182,7 @@ function SentakuZenmen.wakuOf(kata: Kata, kikan: number?): Waku
 			character = rect(cX, PC_UE, cW, PC_CHARACTER),
 			hikei = rect(cX, hikeiY, cW, PC_UE + main - hikeiY),
 			kikan = rect(PC_HASHI, PC_UE, PC_NINZU, main),
+			kikanJosetsu = false,
 			tabs = {},
 			tojiru = tojiru,
 			tokugi = rect(tojiru.x - 8 - 88, PC_UE, 88, 44),
@@ -193,7 +199,9 @@ function SentakuZenmen.wakuOf(kata: Kata, kikan: number?): Waku
 	local tojiru = rect(w - 12 - 48, TAB_UE, 48, TAB_TAKASA)
 	local pages = rect(TAB_HASHI, TAB_PAGE_UE, pageW, TAB_PAGE_TAKASA)
 	local scale = 1
-	if k > 0 then
+	local josetsu = k > 0 and kotei == true
+	local ninzu = TAB_PAGE_TAKASA
+	if josetsu then
 		scale = (pageW - stageX) / pageW
 		pages = rect(
 			TAB_HASHI + stageX,
@@ -201,15 +209,18 @@ function SentakuZenmen.wakuOf(kata: Kata, kikan: number?): Waku
 			pageW,
 			TAB_PAGE_TAKASA
 		)
+	elseif k > 0 then
+		ninzu = math.max(TAB_PAGE_TAKASA - k - KIKAN_AIDA, 0)
 	end
 	return {
 		pages = pages,
 		pageScale = scale,
-		ninzu = rect(0, 0, TAB_NINZU, TAB_PAGE_TAKASA),
+		ninzu = rect(0, 0, TAB_NINZU, ninzu),
 		stage = rect(stageX, 0, pageW - stageX, TAB_PAGE_TAKASA),
 		character = rect(0, 0, pageW, TAB_PAGE_TAKASA),
 		hikei = rect(0, 0, pageW, TAB_PAGE_TAKASA),
 		kikan = rect(TAB_HASHI, TAB_PAGE_UE, TAB_NINZU, TAB_PAGE_TAKASA),
+		kikanJosetsu = josetsu,
 		tabs = tabs,
 		tojiru = tojiru,
 		tokugi = rect(tojiru.x - 8 - 64, TAB_UE, 64, TAB_TAKASA),
