@@ -3303,6 +3303,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Ido = Config.Ido
 	-- ロビーの募集（#188）
 	SNAPSHOT.Boshu = Config.Boshu
+	-- 出撃前の画面の全画面の配置（#185）
+	SNAPSHOT.SentakuZenmen = Config.SentakuZenmen
 	SNAPSHOT.MutoDoriMitame = Config.MutoDoriMitame
 	SNAPSHOT.KintonMitame = Config.KintonMitame
 	SNAPSHOT.Kamae = Config.Kamae

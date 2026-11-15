@@ -81,6 +81,14 @@ export type IdoSection = {
 }
 
 -- ロビーの募集（複数の組と募集エリア。Boshu、PartyService、BoshuService）
+-- 出撃前の画面の全画面の配置（#185）
+export type SentakuZenmenSection = {
+	Yukou: boolean,
+	YukouStudio: boolean,
+	SaishoMoji: number,
+	SaishoOsu: number,
+}
+
 export type BoshuSection = {
 	Yukou: boolean,
 	YukouStudio: boolean,
@@ -2340,6 +2348,7 @@ export type Config = {
 	PlayerStore: PlayerStoreSection,
 	Ido: IdoSection,
 	Boshu: BoshuSection,
+	SentakuZenmen: SentakuZenmenSection,
 	Combo: ComboSection,
 	Bukishu: BukishuSection,
 	Ougi: OugiSection,
@@ -2679,6 +2688,15 @@ local Config: Config = {
 			Kyori = 26, -- ロビーの出現位置からエリアの列までの距離（スタッド）
 			Aida = 20, -- 隣のエリアとの中心の間隔（スタッド）
 		},
+	},
+
+	-- 出撃前の画面の全画面の配置（#185。本人 2026-11-13「全画面でもいいぐらい」「PCは一画面で全部見通せるように」）。
+	-- 左から人数と組の枠・ストーリーとステージ・キャラクターと秘計の 3 列、狭い画面はタブ 3 つ。配置の計算は SentakuZenmen.luau
+	SentakuZenmen = {
+		Yukou = false, -- 本番のサーバーで全画面の配置を使うか。false なら今までの右寄せのパネル（Studio・スマホ・ゲームパッドの確認が済むまで無効）
+		YukouStudio = true, -- Studio のテストで全画面の配置を使うか
+		SaishoMoji = 12, -- 3 列の配置を縮めてよい下限の、いちばん小さい文字（基準 14）の大きさ。下回る画面はタブの配置にする
+		SaishoOsu = 44, -- タッチで 3 列の配置を使ってよい下限の、いちばん小さい押せる部品（基準 44）の大きさ
 	},
 
 	-- 通常攻撃のコンボ。1段ずつ順に出て、前の段のキャンセル受付が始まってから
