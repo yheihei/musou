@@ -1775,7 +1775,7 @@ local function fightTanki(dt: number)
 	for _, item in butaiList do
 		local loss = result.loss[item.id]
 		if loss then
-			ButaiService.changeHeisu(item.id, -loss)
+			ButaiService.changeHeisu(item.id, -loss, nil, nil, { shurui = "Tanki" })
 		end
 	end
 	for _, item in list do

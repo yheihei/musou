@@ -19,6 +19,13 @@
 -- - 出撃ごとに、拠点の耐久が減った理由（個体の撃破・部隊の位置の兵数の減少・窓口で出した下忍・守備のいない拠点）ごとの合計と、
 --   倒れた位置と部隊の位置で選ぶ拠点が違った撃破の兵数と、制圧された時刻を記録する（#134 の比べる記録）。
 --   窓口の DumpGensho で読み（決着の後も次の出撃まで残す）、LogGensho で減るたびに出力に出す
+-- - 個体の撃破と交戦の計算の重なり（#102 の PM判断 2026-11-15 15:45。決まりは ReplicatedStorage.Shared.KyotenJufuku、値は
+--   Kyoten 節の Jufuku）。兵数の減少の出どころ（heisuLost の dedokoro。交戦の計算 Kosen・単騎の将とのデータの戦い Tanki・
+--   個体戦の撃破 Kotaisen・将の型の撃破 Sho・プレイヤーの撃破 Player・そのほか Hoka）ごとの兵数を拠点ごとに記録する。
+--   守備の部隊の個体が、交戦の相手の部隊の個体（Kotaisen）か、交戦の相手の部隊を率いる将（Sho）に倒された撃破を、拠点と
+--   部隊ごとの帳簿に積み、同じ部隊の交戦の計算の損害（Kosen）と突き合わせて、重なりの兵数を記録する（切でも記録する）。
+--   窓口の SetKyotenJufuku on の間だけ、味方軍の拠点で、重なりの分の計算の損害を耐久に数えない（個体の撃破はいつも全部数える。
+--   既定は切で、切の間の耐久の減りは今までどおり）。帳簿は出撃ごとに作り直し、拠点が制圧されたら消す
 -- - 実体化圏の下忍の個体は、撃破で部隊の兵数を減らす（GeninKotaiService）ので、撃破（EnemyService.gekiha）では数えない。
 --   部隊に属さない窓口で出した下忍（SpawnEnemy・SpawnEnemies）の撃破だけ、gekiha で数える
 -- - 守備の部隊は、拠点の軍の部隊のうち範囲の中にいるもの。配置の部隊は方針（HoshinService）に沿って拠点を出入りする。
@@ -137,6 +144,7 @@ local HojuTempo = require(ReplicatedStorage.Shared.HojuTempo)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
+local KyotenJufuku = require(ReplicatedStorage.Shared.KyotenJufuku)
 local KyotenKogeki = require(ReplicatedStorage.Shared.KyotenKogeki)
 local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
@@ -310,10 +318,19 @@ type Kiroku = {
 	seiatsu: { { at: number, gun: Gun.Gun, machi: number?, riyu: GenshoRiyu? } },
 	-- 上忍のキャラクター ID から引く、近方でこの拠点を攻撃した当たりの数と、当たりで減った耐久（制圧で余った分は数えない。#134）
 	joninKogeki: { [string]: { ataru: number, gensho: number } },
+	-- 出どころごとの、この拠点の耐久に数える位置で減った兵数（#102。重なりで数えなかった分も含む。制圧で余った分も含む）
+	dedokoro: { [KyotenJufuku.Shurui]: number },
+	-- 個体の撃破と交戦の計算の重なり（#102。兵数）。tsumi は同じ攻防の個体の側として帳簿に積んだ撃破、kasanari はそれと
+	-- 重なった交戦の計算の損害（切でも数える）、kazoenai は実際に耐久に数えなかった分（入の間の味方軍の拠点だけ）
+	jufuku: { tsumi: number, kasanari: number, kazoenai: number },
 }
 
 -- 下忍の個体の撃破を、個体が倒れた位置で拠点の耐久に数えるか（#134）。窓口の SetShiboIchi で切り替える（次の出撃も続く）
 local shiboIchi = Config.Kyoten.ShiboIchi
+-- 個体の撃破と交戦の計算の重なりを、個体側へ寄せるか（#102）。窓口の SetKyotenJufuku で切り替える（次の出撃も続く）
+local jufukuEnabled = Config.Kyoten.Jufuku.Enabled
+-- 拠点 ID から引く、重なりの帳簿（守備の部隊ごとの、個体の側で数えた兵数。出撃ごとに作り直し、制圧されたら消す）
+local jufukuChobo: { [string]: KyotenJufuku.Chobo } = {}
 -- 拠点 ID から引く、この出撃の耐久の減りの記録（次の出撃まで残す）
 local kiroku: { [string]: Kiroku } = {}
 -- この出撃を始めた時刻（os.clock）。記録の時刻の起点
@@ -333,6 +350,8 @@ local function kirokuOf(id: string): Kiroku
 		butaiNomi = 0,
 		seiatsu = {},
 		joninKogeki = {},
+		dedokoro = { Kosen = 0, Tanki = 0, Kotaisen = 0, Sho = 0, Player = 0, Hoka = 0 },
+		jufuku = { tsumi = 0, kasanari = 0, kazoenai = 0 },
 	}
 	kiroku[id] = created
 	return created
@@ -1230,6 +1249,8 @@ local function afterChange(entry: Entry, previous: Gun.Gun, captured: boolean, r
 			machi = if zeroAt then math.round((now - zeroAt) * 100) / 100 else nil,
 			riyu = riyu,
 		})
+		-- 前の軍の守備の部隊の重なりの帳簿は、取った軍の守備へ持ち越さない（#102）
+		jufukuChobo[entry.state.id] = nil
 		afterSeiatsu(entry, previous)
 	end
 end
@@ -1322,9 +1343,65 @@ local function onGeninLost(gun: Gun.Gun, count: number, point: Kyoten.Point, riy
 	end
 end
 
+-- 部隊 id（軍 gun）の兵数の減少 loss 人のうち、位置 point で選ぶ拠点の耐久に数える兵数（#102。KyotenJufuku）。出どころ
+-- dedokoro ごとの兵数を記録し、同じ攻防の個体の側の撃破（守備の部隊の個体が、交戦の相手の部隊の個体か、交戦の相手の部隊を
+-- 率いる将に倒された）は帳簿に積み、交戦の計算の損害は帳簿と突き合わせて重なりを記録する。重なりを数えないのは
+-- SetKyotenJufuku on の間の味方軍の拠点だけで、ほかは loss のまま（今までどおり）。数える拠点が無ければ何もせず loss
+local function jufukuKazoeru(
+	id: string,
+	gun: Gun.Gun,
+	loss: number,
+	point: Kyoten.Point,
+	dedokoro: KyotenJufuku.Dedokoro?
+): number
+	local entry = genshoSakiOf(gun, point)
+	if not entry then
+		return loss
+	end
+	local kyotenId = entry.state.id
+	local record = kirokuOf(kyotenId)
+	local shurui = KyotenJufuku.shuruiOf(dedokoro)
+	record.dedokoro[shurui] += loss
+	local chobo = jufukuChobo[kyotenId]
+	if not chobo then
+		chobo = KyotenJufuku.new()
+		jufukuChobo[kyotenId] = chobo
+	end
+	local now = os.clock()
+	if KyotenJufuku.butaiGawa(shurui) then
+		local kasanari = KyotenJufuku.sousai(chobo, id, loss, now)
+		local tekiyo = KyotenJufuku.tekiyoOf(jufukuEnabled, entry.state.gun)
+		local kazoeru = KyotenJufuku.kazoeruOf(loss, kasanari, tekiyo)
+		record.jufuku.kasanari += kasanari
+		record.jufuku.kazoenai += loss - kazoeru
+		if genshoLog and kasanari > 0 then
+			local text = if tekiyo then "数えない" else "記録だけで、今までどおり数える"
+			print(
+				`[Kyoten] {kyotenId} の部隊 {id} の交戦の計算の損害 {loss} のうち {round(kasanari)} は、`
+					.. `個体の撃破でもう数えた攻防と重なる（{text}）`
+			)
+		end
+		return kazoeru
+	end
+	local sho = if dedokoro then dedokoro.sho else nil
+	local jonin = if sho then JoninService.get(sho) else nil
+	if KyotenJufuku.kotaiGawa(shurui, ButaiService.aiteListOf(id), if jonin then jonin.butai else nil) then
+		KyotenJufuku.tsumu(chobo, id, loss, now)
+		record.jufuku.tsumi += loss
+	end
+	return loss
+end
+
 -- 部隊の兵数が減ったら、下忍の個体が倒れた位置（shibo。個体の撃破のときだけ）か部隊の位置で、範囲の中の拠点の耐久を減らす
--- （#134）。個体の撃破は、倒れた位置と部隊の位置で選ぶ拠点が違えば、比べる記録に数える
-local function onHeisuLost(id: string, gun: Gun.Gun, loss: number, position: Butai.Point, shibo: Butai.Point?)
+-- （#134）。個体の撃破は、倒れた位置と部隊の位置で選ぶ拠点が違えば、比べる記録に数える。dedokoro は減少の出どころ（#102）
+local function onHeisuLost(
+	id: string,
+	gun: Gun.Gun,
+	loss: number,
+	position: Butai.Point,
+	shibo: Butai.Point?,
+	dedokoro: KyotenJufuku.Dedokoro?
+)
 	if StageService.getPhase() ~= "Battle" then
 		return
 	end
@@ -1334,7 +1411,7 @@ local function onHeisuLost(id: string, gun: Gun.Gun, loss: number, position: But
 		markShubiZero(shubiSaki.state.id, shubiHeisuOf(shubiSaki))
 	end
 	local point, ichi = Kyoten.genshoIchi(position, shibo, shiboIchi)
-	onGeninLost(gun, loss, point, ichi)
+	onGeninLost(gun, jufukuKazoeru(id, gun, loss, point, dedokoro), point, ichi)
 	if not shibo then
 		return
 	end
@@ -1512,6 +1589,7 @@ local function onStarted(info: StageService.StartInfo)
 	clear()
 	-- 耐久の減りの記録は、決着の後も読めるよう、次の出撃で数え直す
 	table.clear(kiroku)
+	table.clear(jufukuChobo)
 	startedAt = os.clock()
 	if not Haichi.get(info.stageId) then
 		return
@@ -1589,6 +1667,12 @@ local function describeGensho(record: Kiroku): { [string]: any }
 		butaiNomi = record.butaiNomi,
 		seiatsu = record.seiatsu,
 		joninKogeki = describeJoninKogeki(record),
+		dedokoro = table.clone(record.dedokoro),
+		jufuku = {
+			tsumi = round(record.jufuku.tsumi),
+			kasanari = round(record.jufuku.kasanari),
+			kazoenai = round(record.jufuku.kazoenai),
+		},
 	}
 end
 
@@ -1737,6 +1821,25 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"SetKyotenJufuku",
+		"<on|off|default>",
+		"拠点の耐久の減りの、個体の撃破と交戦の計算の重なりを個体側へ寄せるか（#102 の PM判断 2026-11-15 15:45 の比較）。on の間は、"
+			.. "味方軍の拠点で、守備の部隊の個体が交戦の相手の部隊の個体か相手を率いる将に倒された兵数だけ、同じ部隊の交戦の計算の"
+			.. "損害を耐久に数えない（個体の撃破は全部数える。Kyoten 節の Jufuku の Mado 秒で引ける分は消える）。off は今までどおり"
+			.. "全部数える。default で Config.luau の Kyoten 節の Jufuku の Enabled（切）に戻す。すぐ効き、サーバーを止めるまで続く。"
+			.. "重なりの量は off でも DumpGensho の jufuku に出る",
+		function(value)
+			if value == "default" then
+				jufukuEnabled = Config.Kyoten.Jufuku.Enabled
+			else
+				jufukuEnabled = value == true or value == "true" or value == "on"
+			end
+			return `拠点の耐久の、個体の撃破と交戦の計算の重なりを{if jufukuEnabled
+				then "個体側へ寄せる（味方軍の拠点で、重なる交戦の計算の損害を数えない）"
+				else "寄せない（今までどおり全部数える。重なりは記録だけ）"}`
+		end
+	)
+	DebugCommand.register(
 		"DumpGensho",
 		"",
 		"この出撃（決着の後は最後の出撃）の拠点ごとの耐久の減りの記録を JSON で返す。gensho は理由ごとの減った耐久"
@@ -1746,7 +1849,11 @@ local function registerDebugCommands()
 			.. "kotaiNomi・butaiNomi は倒れた位置だけ・部隊の位置だけでその拠点に数える撃破の兵数、seiatsu は制圧された時刻"
 			.. "（出撃からの秒）と制圧した軍と、守備（データ）が 0 になってから制圧までの秒 machi（守備が残るうちに制圧したら無し）と"
 			.. "制圧した減りの理由 riyu（窓口で制圧させたら無し）、joninKogeki は近方で拠点を攻撃した将ごとの id・当たりの数 ataru・"
-			.. "当たりで減った耐久 gensho（#134 の比べる確認用）",
+			.. "当たりで減った耐久 gensho（#134 の比べる確認用）。dedokoro は出どころごとの、この拠点の耐久に数える位置で減った兵数"
+			.. "（Kosen 交戦の計算・Tanki 単騎の将とのデータの戦い・Kotaisen 個体戦・Sho 将の型・Player プレイヤー・Hoka そのほか。"
+			.. "重なりで数えなかった分も含む）、jufuku は個体の撃破と交戦の計算の重なりの兵数（tsumi 同じ攻防の個体の側の撃破・"
+			.. "kasanari それと重なった交戦の計算の損害（off でも数える）・kazoenai 実際に耐久に数えなかった分）、"
+			.. "先頭の jufuku は SetKyotenJufuku の今の値（#102）",
 		function()
 			local ids = {}
 			for id in kiroku do
@@ -1759,6 +1866,7 @@ local function registerDebugCommands()
 			end
 			return HttpService:JSONEncode({
 				shiboIchi = shiboIchi,
+				jufuku = jufukuEnabled,
 				elapsed = round(os.clock() - startedAt),
 				kyoten = result,
 			})

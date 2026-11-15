@@ -31,6 +31,7 @@
 --   相手を持たない出ている個体を倒れさせる。受け持ちの分け方と二重に減らさない決まりは ReplicatedStorage.Shared.Kotaisen にある
 -- - 兵数が減ったら（交戦と changeHeisu）、heisuLost で部隊 ID・軍・減った兵数・その時の部隊の位置を知らせる。
 --   下忍の個体が倒れて減ったとき（changeHeisu に倒れた位置を渡したとき）は、倒れた位置も添える。
+--   減少の出どころ（KyotenJufuku.Dedokoro。交戦の計算は Kosen、ほかは changeHeisu に渡されたもの。#102）も添える。
 --   拠点の耐久（KyotenService）はこれを受けて、倒れた位置か部隊の位置で減る（#134）
 -- - 交戦の計算で減った兵数のうち、出ていない兵で受けきれずに出ている個体が受ける分は、個体の撃破・秘計・changeHeisu の
 --   減少と分けて、addKosenLostListener で登録した関数を兵数を減らした同じ処理の中で呼んで知らせる（GeninKotaiService が
@@ -110,6 +111,7 @@ local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
 local Kosen = require(ReplicatedStorage.Shared.Kosen)
 local KosenKumi = require(ReplicatedStorage.Shared.KosenKumi)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
+local KyotenJufuku = require(ReplicatedStorage.Shared.KyotenJufuku)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -733,10 +735,11 @@ function ButaiService.list(): { Butai.Butai }
 	return table.clone(butaiList)
 end
 
--- 兵数が減ったことを知らせる。shibo は下忍の個体が倒れた位置（個体の撃破で減ったときだけ）
-local function notifyLost(butai: Butai.Butai, loss: number, shibo: Butai.Point?)
+-- 兵数が減ったことを知らせる。shibo は下忍の個体が倒れた位置（個体の撃破で減ったときだけ）、dedokoro は減少の出どころ
+-- （#102。拠点の耐久の重なりの記録と比較に KyotenService が使う。添えなければそのほか）
+local function notifyLost(butai: Butai.Butai, loss: number, shibo: Butai.Point?, dedokoro: KyotenJufuku.Dedokoro?)
 	if loss > 0 then
-		heisuLostEvent:Fire(butai.id, butai.gun, loss, { x = butai.position.x, z = butai.position.z }, shibo)
+		heisuLostEvent:Fire(butai.id, butai.gun, loss, { x = butai.position.x, z = butai.position.z }, shibo, dedokoro)
 	end
 end
 
@@ -756,8 +759,15 @@ end
 -- 兵数を delta だけ増減する。増減した後の兵数を返す。部隊がいなければ nil。減ったら heisuLost で知らせる。
 -- silent なら heisuLost で知らせない（拠点の耐久に数えない。爆破罠の爆発）。
 -- shibo は下忍の個体が倒れて減ったときの倒れた位置（GeninKotaiService が渡す）。heisuLost に添え、拠点の耐久を倒れた位置で
--- 数えさせる（#134）。渡さなければ部隊の位置だけ（個体の出ていない分を減らす秘計など）
-function ButaiService.changeHeisu(id: string, delta: number, silent: boolean?, shibo: Butai.Point?): number?
+-- 数えさせる（#134）。渡さなければ部隊の位置だけ（個体の出ていない分を減らす秘計など）。dedokoro は減少の出どころ（#102。
+-- heisuLost に添える。個体の撃破は GeninKotaiService、単騎の将とのデータの戦いは JoninService が渡す）
+function ButaiService.changeHeisu(
+	id: string,
+	delta: number,
+	silent: boolean?,
+	shibo: Butai.Point?,
+	dedokoro: KyotenJufuku.Dedokoro?
+): number?
 	local butai = find(id)
 	if not butai then
 		return nil
@@ -766,7 +776,7 @@ function ButaiService.changeHeisu(id: string, delta: number, silent: boolean?, s
 	local heisu = Butai.changeHeisu(butai, delta)
 	publish(butai)
 	if not silent then
-		notifyLost(butai, before - heisu, shibo)
+		notifyLost(butai, before - heisu, shibo, dedokoro)
 	end
 	return heisu
 end
@@ -1260,7 +1270,7 @@ local function fightAll(dt: number)
 		publish(butai)
 	end
 	for _, item in losses do
-		notifyLost(item.butai, item.loss)
+		notifyLost(item.butai, item.loss, nil, { shurui = "Kosen" })
 		notifyKosenLost(item.butai, item.kotai, item.aite)
 	end
 	for _, item in settled do

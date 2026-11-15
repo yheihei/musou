@@ -143,7 +143,8 @@
 -- 倒れたとき
 -- - プレイヤーが倒した体は、撃破数を足し、gekiha で種類・軍（倒れた体の軍）・倒れた位置・倒したプレイヤー・部隊 ID を知らせる
 -- - 部隊の下忍の個体が倒れたら（倒した人によらず）、kotaiDefeated で知らせる（GeninKotaiService が部隊の兵数を1減らす）
--- - 個体戦で倒れた個体は、倒した人がいないので gekiha で知らせず、kotaiDefeated に個体戦で倒れたこと（kotaisen）を添える
+-- - 個体戦で倒れた個体は、倒した人がいないので gekiha で知らせず、kotaiDefeated に個体戦で倒れたこと（kotaisen）を添える。
+--   将（上忍・首領）の型で倒れた個体は、その将のキャラクター ID（sho）を添える（#102）
 -- - 交戦の計算の損害で倒れさせた個体（defeatKotai）は、部隊の兵数を交戦の計算で減らし終えているので、撃破数・兵数・
 --   拠点の耐久・救援数に数えない（gekiha でも kotaiDefeated でも知らせない。倒れたことだけを zensenDefeated で知らせる）
 -- - 個体を消す（remove。部隊へ戻す）ときは、倒れたことにしない（撃破数・兵数・知らせは動かない）
@@ -328,6 +329,8 @@ type Enemy = {
 	kosenSongai: boolean?,
 	-- 最後に受けた攻撃が個体戦の相手の個体の攻撃か（倒れたら kotaiDefeated に添え、交戦の損害に数えさせる）
 	kotaisenHit: boolean?,
+	-- 最後に受けた攻撃が将（上忍・首領）の型なら、そのキャラクター ID（倒れたら kotaiDefeated に添える。#102 の拠点の耐久の出どころ）
+	lastHitSho: string?,
 	-- 追跡を絞る部隊の個体の、追跡の様子（追っている・戻っている。とどまっていれば nil）
 	tsuiseki: HonjinBunri.TsuisekiJotai?,
 	-- 部隊のいる地点が自軍の兵站切断の区域か（#101。syncHeitanSetsudan）。切断の間はタグ HeitanSetsudan.TAG も付ける。切断でなければ nil
@@ -1402,6 +1405,7 @@ local function hitByKotai(target: Enemy, amount: number, origin: Vector3, now: n
 	target.lastHitBy = nil
 	target.lastHitSilent = false
 	target.kotaisenHit = true
+	target.lastHitSho = nil
 	local downed = isDowned(target)
 	Vfx.hit(target.model)
 	target.humanoid:TakeDamage(amount)
@@ -2366,7 +2370,8 @@ local function onEnemyDied(enemy: Enemy)
 			position,
 			living,
 			enemy.lastHitSilent,
-			living == nil and enemy.kotaisenHit == true
+			living == nil and enemy.kotaisenHit == true,
+			if living == nil and enemy.kotaisenHit ~= true then enemy.lastHitSho else nil
 		)
 	elseif enemy.butai then
 		zensenDefeatedEvent:Fire(enemy.model, enemy.butai, enemy.gun, position)
@@ -3078,8 +3083,16 @@ end
 
 -- 攻撃側から呼ばれる被ダメージ処理。撃破数はとどめを刺したプレイヤーに付く。
 -- hit を渡すと、反応（のけぞり・吹き飛び・打ち上げ）を始める。当てたら true。
--- silent なら、とどめになったときの部隊の兵数の減少を拠点の耐久に数えない（秘計の爆破罠。ButaiService.changeHeisu の silent）
-function EnemyService.damage(model: Model, amount: number, attacker: Player?, hit: Hit?, silent: boolean?): boolean
+-- silent なら、とどめになったときの部隊の兵数の減少を拠点の耐久に数えない（秘計の爆破罠。ButaiService.changeHeisu の silent）。
+-- sho は攻撃した将（上忍・首領）のキャラクター ID（JoninKotaiService の型。とどめになったら kotaiDefeated に添える。#102）
+function EnemyService.damage(
+	model: Model,
+	amount: number,
+	attacker: Player?,
+	hit: Hit?,
+	silent: boolean?,
+	sho: string?
+): boolean
 	local enemy = enemies[model]
 	if not enemy or enemy.humanoid.Health <= 0 or StageService.getPhase() == "Ketchaku" then
 		return false
@@ -3090,6 +3103,7 @@ function EnemyService.damage(model: Model, amount: number, attacker: Player?, hi
 	enemy.lastHitBy = attacker
 	enemy.lastHitSilent = silent == true
 	enemy.kotaisenHit = false
+	enemy.lastHitSho = sho
 	enemy.hits += 1
 	enemy.firstHitAt = enemy.firstHitAt or os.clock()
 	enemy.humanoid:TakeDamage(amount)

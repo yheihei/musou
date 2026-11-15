@@ -7,7 +7,8 @@
 -- 兵数と個体（両軍で同じ）
 -- - 兵数は部隊の下忍の全体の数のまま。個体はそのうちの何人かを姿として出したもの（借り出し）で、兵数を超えない
 -- - 消した個体は部隊に戻る（兵数は変わらない。返却）
--- - 個体が倒れたら（倒した人によらず）、部隊の兵数を1減らす（ButaiService.changeHeisu）。減った兵数は拠点の耐久にも数える
+-- - 個体が倒れたら（倒した人によらず）、部隊の兵数を1減らす（ButaiService.changeHeisu。減少の出どころ（プレイヤー・個体戦・
+--   将の型・そのほか）を添える。#102）。減った兵数は拠点の耐久にも数える
 --   （ButaiService.heisuLost を KyotenService が受ける）。倒れた位置を渡し、部隊の位置でなく倒れた位置が範囲の中の拠点を
 --   減らさせる（#134）。秘計の爆破罠のとどめは、拠点の耐久に数えない（silent）
 -- - 交戦中の部隊の出ている個体は、交戦の相手の部隊の個体と個体戦をする（#89 の PM判断 2026-10-21。動かすのは EnemyService、
@@ -192,6 +193,7 @@ local HeitanHoju = require(ReplicatedStorage.Shared.HeitanHoju)
 local KotaiFuka = require(ReplicatedStorage.Shared.KotaiFuka)
 local KotaiHaibun = require(ReplicatedStorage.Shared.KotaiHaibun)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
+local KyotenJufuku = require(ReplicatedStorage.Shared.KyotenJufuku)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
@@ -2735,9 +2737,10 @@ function GeninKotaiService.start()
 			butaiId: string,
 			gun: Gun.Gun,
 			position: Vector3,
-			_attacker: Player?,
+			attacker: Player?,
 			silent: boolean,
-			kotaisen: boolean?
+			kotaisen: boolean?,
+			sho: string?
 		)
 			local list = kotai[butaiId]
 			if list then
@@ -2748,8 +2751,14 @@ function GeninKotaiService.start()
 			end
 			local butai = ButaiService.get(butaiId)
 			local shibo = { x = position.X, z = position.Z }
+			-- 減少の出どころ（#102。拠点の耐久の重なりの記録と比較に KyotenService が使う）
+			local dedokoro: KyotenJufuku.Dedokoro = if attacker
+				then { shurui = "Player" }
+				elseif kotaisen then { shurui = "Kotaisen" }
+				elseif sho then { shurui = "Sho", sho = sho }
+				else { shurui = "Hoka" }
 			local heisu = if butai and butai.gun == gun
-				then ButaiService.changeHeisu(butaiId, -1, silent, shibo)
+				then ButaiService.changeHeisu(butaiId, -1, silent, shibo, dedokoro)
 				else nil
 			if heisu and kotaisen and ButaiService.noteKotaisen(butaiId) then
 				log(

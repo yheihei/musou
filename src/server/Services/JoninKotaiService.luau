@@ -262,8 +262,9 @@ export type HitResult = {
 export type Aite = {
 	-- 狙う相手と、判定を当てる相手の候補（位置と体の水平の半径）。ref は相手を見分ける値（プレイヤーは Player）
 	list: () -> { HitShape.Target<Instance> },
-	-- 相手 ref に、攻撃元の位置 origin・防御で軽減する前の威力 power・判定 hit の攻撃を当てる。当てられなければ nil
-	hit: (ref: Instance, origin: Vector3, power: number, hit: Config.HitDef) -> HitResult?,
+	-- 相手 ref に、攻撃元の位置 origin・防御で軽減する前の威力 power・判定 hit の攻撃を当てる。当てられなければ nil。
+	-- sho は攻撃した将のキャラクター ID（下忍の体へ当てるときだけ使う。倒れた体の兵数の減少の出どころ。#102）
+	hit: (ref: Instance, origin: Vector3, power: number, hit: Config.HitDef, sho: string?) -> HitResult?,
 	-- 相手 ref が気絶して動けないか（はめの無双を、明けて逃げる時間を残すまで待つ。#108）。無ければ見ない
 	kizetsu: ((ref: Instance) -> boolean)?,
 }
@@ -701,15 +702,16 @@ local function playHitSound(position: Vector3)
 end
 
 -- 下忍の個体（EnemyService の体）に型の判定を当てる。下忍の個体は防御を持たないので、与ダメージは威力のまま（Stats.damage の
--- 防御 0）。攻撃したプレイヤーを渡さないので、倒しても誰の撃破数にも数えない（倒れた個体は部隊の兵数を1減らす）
-local function hitKarada(ref: Instance, origin: Vector3, power: number, hit: Config.HitDef): HitResult?
+-- 防御 0）。攻撃したプレイヤーを渡さないので、倒しても誰の撃破数にも数えない（倒れた個体は部隊の兵数を1減らす）。
+-- sho は攻撃した将のキャラクター ID（倒れた個体の兵数の減少の出どころに添える。#102）
+local function hitKarada(ref: Instance, origin: Vector3, power: number, hit: Config.HitDef, sho: string?): HitResult?
 	if not ref:IsA("Model") then
 		return nil
 	end
 	local model = ref :: Model
 	local amount = Stats.damage(1, power, 0)
 	local reaction = { reaction = hit.Reaction, origin = origin, force = hit.Knockback, futtobi = hit.Futtobi }
-	if not EnemyService.damage(model, amount, nil, reaction) then
+	if not EnemyService.damage(model, amount, nil, reaction, nil, sho) then
 		return nil
 	end
 	Vfx.hit(model)
@@ -803,11 +805,11 @@ local function aiteOf(kotai: Kotai): Aite?
 			end
 			return targets
 		end,
-		hit = function(ref: Instance, origin: Vector3, power: number, hit: Config.HitDef): HitResult?
+		hit = function(ref: Instance, origin: Vector3, power: number, hit: Config.HitDef, sho: string?): HitResult?
 			if ref:IsA("Player") then
 				return base.hit(ref, origin, power, hit)
 			end
-			return hitKarada(ref, origin, power, hit)
+			return hitKarada(ref, origin, power, hit, sho)
 		end,
 		kizetsu = base.kizetsu,
 	}
@@ -1544,7 +1546,7 @@ local function applyHit(
 	if StageService.getPhase() ~= "Battle" or JoninService.isAtozusari(kotai.id) then
 		return nil
 	end
-	local result = aite.hit(ref, origin, power, hit)
+	local result = aite.hit(ref, origin, power, hit, kotai.id)
 	-- プレイヤーに当たった音（#138）。下忍への当たりは hitKarada が鳴らす。続けて当たっても鳴らしすぎない
 	-- 上忍どうしの見た目だけの型の最中に届いた当たりは、型を出していないときと同じ音にする（#102 の PM判断 2026-11-13 09:42）
 	local ima = kotai.run

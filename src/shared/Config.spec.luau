@@ -3310,6 +3310,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Kamae = Config.Kamae
 	SNAPSHOT.KuchuUde = Config.KuchuUde
 	SNAPSHOT.Kyoten.YukaSage = Config.Kyoten.YukaSage
+	-- 個体の撃破と交戦の計算の重なりを寄せる比較（#102。既定は切）
+	SNAPSHOT.Kyoten.Jufuku = Config.Kyoten.Jufuku
 	SNAPSHOT.Sound.FuriMae = Config.Sound.FuriMae
 	SNAPSHOT.Sound.Hajime = Config.Sound.Hajime
 	SNAPSHOT.TemaeTomei = Config.TemaeTomei
