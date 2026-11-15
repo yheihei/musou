@@ -1,4 +1,5 @@
 --!strict
+local Config = require("./Config")
 local HikeiNoticeKoma = require("./HikeiNoticeKoma")
 local testkit = require("@testkit")
 
@@ -127,3 +128,22 @@ test("消えた知らせは最後の記録を残して忘れる。同時の 2 �
 	HikeiNoticeKoma.owaru(j, 9)
 	expect(HikeiNoticeKoma.kazoeru(j, {}, FUDA_UE, { KAIWA })).toBe(false)
 end)
+
+test(
+	"コマ単位の見張りを動かすのは比較・診断の間だけ: 決め打ちの on・off が先、自動は既定か比較中。既定は off",
+	function()
+		expect(Config.TouchControls.HikeiNoticeKomaShindan).toBe(false)
+		local kitei = Config.TouchControls.HikeiNoticeKomaShindan
+		-- 全部既定: 動かさない
+		expect(HikeiNoticeKoma.shindanOf(nil, kitei, false)).toBe(false)
+		-- 比較用の切り替えのどれかが既定と違う間は動かす
+		expect(HikeiNoticeKoma.shindanOf(nil, kitei, true)).toBe(true)
+		-- 診断の決め打ち: on は比較していなくても動かす、off は比較中でも動かさない
+		expect(HikeiNoticeKoma.shindanOf("On", kitei, false)).toBe(true)
+		expect(HikeiNoticeKoma.shindanOf("Off", kitei, true)).toBe(false)
+		expect(HikeiNoticeKoma.shindanOf("Off", true, true)).toBe(false)
+		-- 既定を on にすれば、自動でいつも動かす
+		expect(HikeiNoticeKoma.shindanOf(nil, true, false)).toBe(true)
+		expect(HikeiNoticeKoma.shindanOf("nani", false, false)).toBe(false)
+	end
+)

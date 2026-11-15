@@ -214,6 +214,24 @@ test(
 		name, value = HikeiNotice.parseShiken("sage", "on")
 		expect(name).toBe("HikeiNoticeKeizokuSage")
 		expect(value).toBe("On")
+		name, value = HikeiNotice.parseShiken("mamoru", "on")
+		expect(name).toBe("HikeiNoticeSousaMamoru")
+		expect(value).toBe("On")
+		name, value = HikeiNotice.parseShiken("jun", "off")
+		expect(name).toBe("HikeiNoticeYusenJun")
+		expect(value).toBe("Off")
+		name, value = HikeiNotice.parseShiken("koma", "auto")
+		expect(name).toBe("HikeiNoticeKomaShindan")
+		expect(value).toBe(nil)
+		-- 窓口が説明に書く項目は、Attribute の表とそろっている
+		local kazu = 0
+		for _ in HikeiNotice.SHIKEN_ATTRIBUTE do
+			kazu += 1
+		end
+		expect(#HikeiNotice.SHIKEN_KOMOKU).toBe(kazu)
+		for _, komoku in HikeiNotice.SHIKEN_KOMOKU do
+			expect(HikeiNotice.SHIKEN_ATTRIBUTE[komoku] ~= nil).toBe(true)
+		end
 		-- hoshu はジャンプだけ。知らない項目・値は受け付けない
 		expect((HikeiNotice.parseShiken("bunrui", "hoshu"))).toBe(nil)
 		expect((HikeiNotice.parseShiken("nani", "on"))).toBe(nil)
@@ -264,5 +282,21 @@ test(
 		kigen.kind = "Kigengire"
 		expect(HikeiNotice.uketaDetailOf(kigen)).toBe(nil)
 		expect(HikeiNotice.uketaKugiriOf(kigen)).toBe(nil)
+	end
+)
+
+test(
+	"比較中か: 比較用の切り替えのどれかが既定と違う値で効いているときだけ。既定と同じ向きの決め打ちは数えない",
+	function()
+		local kitei = { bunrui = false, sage = false, jun = false }
+		expect(HikeiNotice.hikakuChuOf({}, kitei)).toBe(false)
+		expect(HikeiNotice.hikakuChuOf({ bunrui = "Off", sage = "Off" }, kitei)).toBe(false)
+		expect(HikeiNotice.hikakuChuOf({ jun = "On" }, kitei)).toBe(true)
+		expect(HikeiNotice.hikakuChuOf({ bunrui = "Off", sage = "On" }, kitei)).toBe(true)
+		-- 既定が on の項目は、off にしたときが比較中
+		expect(HikeiNotice.hikakuChuOf({ bunrui = "On" }, { bunrui = true })).toBe(false)
+		expect(HikeiNotice.hikakuChuOf({ bunrui = "Off" }, { bunrui = true })).toBe(true)
+		-- 見る項目（kitei）に無い切り替え（koma そのもの）は数えない
+		expect(HikeiNotice.hikakuChuOf({ koma = "On" }, kitei)).toBe(false)
 	end
 )

@@ -124,14 +124,22 @@ end
 -- 対応づけで別の操作の結果をまとめない・古い結果を出さないか（HikeiNoticeSousaYokushi）、jump は候補 E・F が避けるジャンプを
 -- 保守的な大きい範囲にするか（HikeiNoticeJumpHoshu）、fuda は拠点の固定札を出している間だけ知らせの配置が固定札の場所を
 -- 避けるか（HikeiNoticeFudaMieruDake）、sage は保持している間に本人が受けた効果が終わった知らせの優先を下げるか
--- （HikeiNoticeKeizokuSage。分類を効かせている間だけ効く）
+-- （HikeiNoticeKeizokuSage。分類を効かせている間だけ効く）、mamoru は見えている本人の操作の結果を、後から届いた低い知らせに
+-- 押し出させないか（HikeiNoticeSousaMamoru。分類を効かせている間だけ効く）、jun は新しく届いた知らせを、保持している
+-- 知らせと同じ優先順で選ぶか（HikeiNoticeYusenJun）、koma はコマ単位の見張り（HikeiNoticeKoma）を動かすか
+-- （HikeiNoticeKomaShindan。on・off は決め打ち、auto は既定と、比較用の切り替えのどれかが既定と違う間）
 HikeiNotice.SHIKEN_ATTRIBUTE = {
 	bunrui = "HikeiNoticeBunrui",
 	sousa = "HikeiNoticeSousa",
 	jump = "HikeiNoticeJump",
 	fuda = "HikeiNoticeFudaMieruDake",
 	sage = "HikeiNoticeKeizokuSage",
+	mamoru = "HikeiNoticeSousaMamoru",
+	jun = "HikeiNoticeYusenJun",
+	koma = "HikeiNoticeKomaShindan",
 } :: { [string]: string }
+-- 窓口の SetHikeiNoticeShiken の項目（説明と断りの文に書く順）
+HikeiNotice.SHIKEN_KOMOKU = { "bunrui", "sousa", "jump", "fuda", "sage", "mamoru", "jun", "koma" }
 
 -- 窓口の SetHikeiNoticeShiken の項目と値（on・off・auto。jump は hoshu も on と同じ。大文字と小文字は問わない）から、書く
 -- Attribute の名前と値（"On"・"Off"。auto は消すので値は nil）。項目か値が違えば名前が nil
@@ -159,6 +167,18 @@ function HikeiNotice.shikenOf(value: unknown, kitei: boolean): boolean
 		return false
 	end
 	return kitei
+end
+
+-- 比較用の切り替えのどれかが、既定と違う値で効いているか（コマ単位の見張りを動かす条件。#144 の PM判断 2026-11-15 13:45
+-- 「毎フレームの詳細計測は比較・診断中に限る」）。atai は項目ごとの SHIKEN_ATTRIBUTE の値、kitei は項目ごとの既定。
+-- 既定と同じ向きの決め打ち（既定 off の項目の "Off"）は数えない。kitei に無い項目は見ない
+function HikeiNotice.hikakuChuOf(atai: { [string]: unknown }, kitei: { [string]: boolean }): boolean
+	for komoku, moto in kitei do
+		if HikeiNotice.shikenOf(atai[komoku], moto) ~= moto then
+			return true
+		end
+	end
+	return false
 end
 
 -- 届いた値を知らせとして受け付けるか（dare・sousa・eikyo・uketa は無くてもよい。あれば型を確かめる）

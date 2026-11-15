@@ -190,11 +190,22 @@ end
 -- 見えている古い知らせ furui が、受け取ったばかりの知らせ shin に表示枠をゆずるか（分類が無ければ今までどおりゆずる）。
 -- 本人が受けた結果（UketaIma・UketaSumi）は、見えている本人の操作の結果（Sousa）にゆずらせない（読ませる時間が終わるまで
 -- 保持で待つ。受けた結果が本人の操作の結果を押し出さない）
-function HikeiNoticeHoji.yuzuruOf(shin: Bunrui?, furui: Bunrui?): boolean
+--
+-- mamoru（切り替え HikeiNoticeSousaMamoru。#144 の PM判断 2026-11-15 13:45。省くと今までどおり）なら、見えている本人の操作の
+-- 結果は、出す順が本人の操作の結果より後ろの知らせ（未確定 Mikakutei・種類の表のまま Shurui。期限切れなど）にもゆずらない
+-- （低い知らせは保持で待つ）。ゆずるのは、即時の危険（Kiken）と、本人の新しい操作の結果（Sousa）だけ。分類の理由で比べる
+-- （優先順の数は種類の端数を含むので、本人の新しい発動が古い失敗を置き換えられなくなる）
+function HikeiNoticeHoji.yuzuruOf(shin: Bunrui?, furui: Bunrui?, mamoru: boolean?): boolean
 	if not shin or not furui then
 		return true
 	end
-	return not ((shin.riyu == "UketaIma" or shin.riyu == "UketaSumi") and furui.riyu == "Sousa")
+	if furui.riyu ~= "Sousa" then
+		return true
+	end
+	if mamoru then
+		return shin.riyu == "Kiken" or shin.riyu == "Sousa"
+	end
+	return not (shin.riyu == "UketaIma" or shin.riyu == "UketaSumi")
 end
 
 -- 本人が受けた効果が今も続いているかの見張り（#144 の PM判断 2026-11-15 11:45「保持中に効果が終われば優先を下げる」）。
@@ -520,6 +531,69 @@ function HikeiNoticeHoji.tsugiOf(j: Jotai, kazu: number): { number }
 		tsugi[i] = ids[i]
 	end
 	return tsugi
+end
+
+-- 受け取ったばかりで、まだ保持していない知らせ（優先順で選ぶ切り替え HikeiNoticeYusenJun のときに、保持している知らせと
+-- 並べて比べる。#144 の PM判断 2026-11-15 13:45「新着は空き枠を直接取らず、表示可能な保持中の通知と同じ優先順で選ぶ」）
+export type Shin = {
+	id: number,
+	shurui: string,
+	bunrui: Bunrui?,
+}
+
+local function yusenShin(shin: Shin): number
+	local bunrui = shin.bunrui
+	if bunrui then
+		return bunrui.yusen
+	end
+	return HikeiNoticeHoji.yusenOf(shin.shurui)
+end
+
+-- 表示枠が kazu 件空いたときに出してみる知らせを、保持している知らせと受け取ったばかりの知らせ shin を合わせた中から選ぶ
+-- （tsugiOf と同じ順: 優先順の前が先、同じ優先なら古い id が先。保持している知らせの分類は、下げた後（sageru）の今の値）。
+-- nozoku は、もう試して置けなかった知らせ（とばして次の知らせを選ぶ。置けない先頭が枠を占有しない）。shin が空なら
+-- tsugiOf と同じ
+function HikeiNoticeHoji.junOf(j: Jotai, shin: { Shin }, kazu: number, nozoku: { [number]: boolean }?): { number }
+	local yusen: { [number]: number } = {}
+	local ids: { number } = {}
+	for id, ken in j.ken do
+		if ken.kara and not (nozoku and nozoku[id]) then
+			yusen[id] = yusenKen(ken)
+			table.insert(ids, id)
+		end
+	end
+	for _, each in shin do
+		if yusen[each.id] == nil and not (nozoku and nozoku[each.id]) then
+			yusen[each.id] = yusenShin(each)
+			table.insert(ids, each.id)
+		end
+	end
+	table.sort(ids, function(a: number, b: number): boolean
+		if yusen[a] ~= yusen[b] then
+			return yusen[a] < yusen[b]
+		end
+		return a < b
+	end)
+	local tsugi: { number } = {}
+	for i = 1, math.min(math.max(kazu, 0), #ids) do
+		tsugi[i] = ids[i]
+	end
+	return tsugi
+end
+
+-- 受け取ったばかりの知らせ shin より先に出す知らせを保持しているか（優先順が前か、同じ優先で古い）。保持していれば、
+-- shin は見えている知らせと入れ替わらずに保持で待つ（待っていた知らせが、後から届いた知らせに抜かれない）
+function HikeiNoticeHoji.sakiAriOf(j: Jotai, shin: Shin): boolean
+	local jibun = yusenShin(shin)
+	for id, ken in j.ken do
+		if ken.kara and id ~= shin.id then
+			local yusen = yusenKen(ken)
+			if yusen < jibun or (yusen == jibun and id < shin.id) then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 -- 決着・イベントシーン・帰還。保持している知らせをぜんぶ捨てる。捨てた知らせ（id の小さい順）を返す

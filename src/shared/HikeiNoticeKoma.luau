@@ -1,6 +1,7 @@
 --!strict
 -- 秘計の知らせの、コマ（フレーム）単位の見張りの記録（#144 の PM判断 2026-11-15 11:45「入場時の一瞬の重なりと計測漏れを先に
--- 切り分ける」）。Roblox の API は使わない。記録だけで、置き場所も表示も変えない（切り替えに関係なく数える）
+-- 切り分ける」）。Roblox の API は使わない。記録だけで、置き場所も表示も変えない。動かすのは比較・診断の間だけ（shindanOf。
+-- #144 の PM判断 2026-11-15 13:45「毎フレームの詳細計測は比較・診断中に限る」）
 --
 -- - HikeiNoticeController が毎コマ、秘計の知らせ 1 件ごとの実描画（本物の枠の範囲・画面に出ているか・画素が出ているか・
 --   計測の間に出している写しの範囲）と、出している固定札・会話の枠の実描画の範囲を渡す（kazoeru）
@@ -68,6 +69,18 @@ export type Jotai = {
 	saigo: string,
 	saigoHojiMae: string,
 }
+
+-- コマ単位の見張りを動かすか。atai は本人の切り替え（HikeiNotice.SHIKEN_ATTRIBUTE の koma の値。"On" は動かす、"Off" は
+-- 動かさない、ほかは自動）、kitei は既定（Config.luau の TouchControls 節の HikeiNoticeKomaShindan）、hikakuChu は比較用の
+-- 切り替え・候補のどれかが既定と違う値で効いているか。自動のときは、既定が on か、比較中の間だけ動かす
+function HikeiNoticeKoma.shindanOf(atai: unknown, kitei: boolean, hikakuChu: boolean): boolean
+	if atai == "On" then
+		return true
+	elseif atai == "Off" then
+		return false
+	end
+	return kitei or hikakuChu
+end
 
 function HikeiNoticeKoma.new(): Jotai
 	return {

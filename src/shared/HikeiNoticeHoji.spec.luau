@@ -627,3 +627,170 @@ test("優先を下げる切り替えは既定 off（分類と同じく比較用�
 	expect(HikeiNotice.shikenOf(nil, Config.TouchControls.HikeiNoticeKeizokuSage)).toBe(false)
 	expect(HikeiNotice.SHIKEN_ATTRIBUTE.sage).toBe("HikeiNoticeKeizokuSage")
 end)
+
+-- #144 の PM判断 2026-11-15 13:45: 表示中の本人の操作の結果を低い知らせが押し出さない・新着も保持と同じ優先順で選ぶ
+local function bunruiTachi(): { [string]: HikeiNoticeHoji.Bunrui }
+	return {
+		Kiken = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki", kiken = true }),
+		Ima = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki", uketa = "Tsuzuku" }),
+		Shippai = HikeiNoticeHoji.bunruiOf({ shurui = "Shippai", dare = "Honnin" }),
+		Sousa = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Honnin", sousaKekka = true }),
+		Mikakutei = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki", mikakutei = true }),
+		Sumi = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki", uketa = "Owari" }),
+		Kigengire = HikeiNoticeHoji.bunruiOf({ shurui = "Kigengire", dare = "Teki" }),
+		Hikui = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki" }),
+	}
+end
+
+test(
+	"切り替え mamoru: 見えている本人の操作の結果は、後から届いた低い知らせ（期限切れ・敵の発動・未確定）にゆずらない。即時の危険と本人の新しい操作の結果にはゆずる",
+	function()
+		local b = bunruiTachi()
+		for _, furui in { b.Shippai, b.Sousa } do
+			-- 低い知らせは押し出さずに待つ
+			expect(HikeiNoticeHoji.yuzuruOf(b.Kigengire, furui, true)).toBe(false)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Hikui, furui, true)).toBe(false)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Mikakutei, furui, true)).toBe(false)
+			-- 受けた結果は今までどおりゆずらせない
+			expect(HikeiNoticeHoji.yuzuruOf(b.Ima, furui, true)).toBe(false)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Sumi, furui, true)).toBe(false)
+			-- 即時の危険と、本人の新しい操作の結果（古い失敗の後の発動も）は入れ替わる
+			expect(HikeiNoticeHoji.yuzuruOf(b.Kiken, furui, true)).toBe(true)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Sousa, furui, true)).toBe(true)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Shippai, furui, true)).toBe(true)
+		end
+		-- 見えているのが本人の操作の結果でなければ、切り替えでも今までどおりゆずる
+		for _, furui in { b.Kiken, b.Ima, b.Mikakutei, b.Sumi, b.Kigengire, b.Hikui } do
+			for _, shin in b do
+				expect(HikeiNoticeHoji.yuzuruOf(shin, furui, true)).toBe(true)
+			end
+		end
+		-- 分類が付いていない（分類の切り替えが off）なら効かない
+		expect(HikeiNoticeHoji.yuzuruOf(nil, b.Sousa, true)).toBe(true)
+		expect(HikeiNoticeHoji.yuzuruOf(b.Hikui, nil, true)).toBe(true)
+	end
+)
+
+test(
+	"切り替え mamoru が off（省く・false）なら今までと同じ: 低い知らせは見えている本人の操作の結果を押し出す",
+	function()
+		local b = bunruiTachi()
+		for _, furui in { b.Shippai, b.Sousa } do
+			-- false を渡す
+			expect(HikeiNoticeHoji.yuzuruOf(b.Kigengire, furui, false)).toBe(true)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Hikui, furui, false)).toBe(true)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Mikakutei, furui, false)).toBe(true)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Kiken, furui, false)).toBe(true)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Sousa, furui, false)).toBe(true)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Ima, furui, false)).toBe(false)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Sumi, furui, false)).toBe(false)
+			-- 省く（今までの呼び方）
+			expect(HikeiNoticeHoji.yuzuruOf(b.Kigengire, furui)).toBe(true)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Hikui, furui)).toBe(true)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Mikakutei, furui)).toBe(true)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Kiken, furui)).toBe(true)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Sousa, furui)).toBe(true)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Ima, furui)).toBe(false)
+			expect(HikeiNoticeHoji.yuzuruOf(b.Sumi, furui)).toBe(false)
+		end
+		expect(Config.TouchControls.HikeiNoticeSousaMamoru).toBe(false)
+		expect(Config.TouchControls.HikeiNoticeYusenJun).toBe(false)
+		expect(HikeiNotice.SHIKEN_ATTRIBUTE.mamoru).toBe("HikeiNoticeSousaMamoru")
+		expect(HikeiNotice.SHIKEN_ATTRIBUTE.jun).toBe("HikeiNoticeYusenJun")
+	end
+)
+
+test(
+	"切り替え jun: 保持している継続中の結果（UketaIma）は、後から届いた低い知らせより先に選ぶ。同じ優先は古い順",
+	function()
+		local b = bunruiTachi()
+		local j = HikeiNoticeHoji.new()
+		HikeiNoticeHoji.hajimeru(j, 3, "Hatsudo", 200, 48, "Waku", 0, nil, b.Ima)
+		local hikui: HikeiNoticeHoji.Shin = { id = 4, shurui = "Kigengire", bunrui = b.Kigengire }
+		expect(HikeiNoticeHoji.junOf(j, { hikui }, 1)[1]).toBe(3)
+		expect(table.concat(HikeiNoticeHoji.junOf(j, { hikui }, math.huge), ">")).toBe("3>4")
+		expect(HikeiNoticeHoji.sakiAriOf(j, hikui)).toBe(true)
+		-- 新しく届いた知らせのほうが優先が高ければ、新しい知らせが先（保持が後ろ）
+		local sousa: HikeiNoticeHoji.Shin = { id = 5, shurui = "Shippai", bunrui = b.Shippai }
+		local k = HikeiNoticeHoji.new()
+		HikeiNoticeHoji.hajimeru(k, 2, "Hatsudo", 200, 48, "Waku", 0, nil, b.Hikui)
+		expect(table.concat(HikeiNoticeHoji.junOf(k, { sousa }, math.huge), ">")).toBe("5>2")
+		expect(HikeiNoticeHoji.sakiAriOf(k, sousa)).toBe(false)
+		-- 同じ優先は古い順（保持している 2 が、後から届いた 6 より先）
+		local onaji: HikeiNoticeHoji.Shin = { id = 6, shurui = "Hatsudo", bunrui = b.Hikui }
+		expect(table.concat(HikeiNoticeHoji.junOf(k, { onaji }, math.huge), ">")).toBe("2>6")
+		expect(HikeiNoticeHoji.sakiAriOf(k, onaji)).toBe(true)
+		-- 新しく届いた知らせどうしも同じ順
+		expect(table.concat(HikeiNoticeHoji.junOf(k, { onaji, sousa }, math.huge), ">")).toBe("5>2>6")
+		-- 保持が無ければ、待つ相手はいない
+		expect(HikeiNoticeHoji.sakiAriOf(HikeiNoticeHoji.new(), hikui)).toBe(false)
+		expect(table.concat(HikeiNoticeHoji.junOf(HikeiNoticeHoji.new(), { hikui }, 1), ">")).toBe("4")
+	end
+)
+
+test(
+	"切り替え jun: 置けなかった先頭の知らせはとばして、次の知らせを選ぶ（置けない知らせが枠を占有しない）",
+	function()
+		local b = bunruiTachi()
+		local j = HikeiNoticeHoji.new()
+		HikeiNoticeHoji.hajimeru(j, 1, "Hatsudo", 200, 48, "Fuda", 0, nil, b.Ima)
+		HikeiNoticeHoji.hajimeru(j, 2, "Shippai", 200, 48, "Fuda", 0, nil, b.Shippai)
+		local hikui: HikeiNoticeHoji.Shin = { id = 3, shurui = "Hatsudo", bunrui = b.Hikui }
+		-- 空いた枠 1 件を、置けるまで順に試す
+		local tameshita: { [number]: boolean } = {}
+		local jun: { number } = {}
+		for _ = 1, 4 do
+			local id = HikeiNoticeHoji.junOf(j, { hikui }, 1, tameshita)[1]
+			if not id then
+				break
+			end
+			table.insert(jun, id)
+			tameshita[id] = true
+		end
+		expect(table.concat(jun, ">")).toBe("1>2>3")
+		-- 先頭 2 件が置けなければ、新しく届いた低い知らせが枠を使う
+		expect(HikeiNoticeHoji.junOf(j, { hikui }, 1, { [1] = true, [2] = true })[1]).toBe(3)
+		-- とばした知らせは保持のまま残る（捨てない）
+		expect(HikeiNoticeHoji.hojiChu(j, 1)).toBe(true)
+		expect(HikeiNoticeHoji.kazuOf(j)).toBe(2)
+	end
+)
+
+test(
+	"切り替え jun: 継続中の効果が終わって下げた知らせ（UketaSumi）は、下げた後の順で選ぶ（本人の操作の結果の後ろ、低い知らせの前）",
+	function()
+		local b = bunruiTachi()
+		local j = HikeiNoticeHoji.new()
+		HikeiNoticeHoji.hajimeru(j, 1, "Hatsudo", 200, 48, "Waku", 0, nil, b.Ima)
+		local sousa: HikeiNoticeHoji.Shin = { id = 2, shurui = "Hatsudo", bunrui = b.Sousa }
+		local hikui: HikeiNoticeHoji.Shin = { id = 3, shurui = "Kigengire", bunrui = b.Kigengire }
+		-- 続いている間は先頭
+		expect(table.concat(HikeiNoticeHoji.junOf(j, { sousa, hikui }, math.huge), ">")).toBe("1>2>3")
+		expect(HikeiNoticeHoji.sakiAriOf(j, sousa)).toBe(true)
+		-- 終わって下げた後は、本人の操作の結果が先、低い知らせよりは先のまま
+		expect(HikeiNoticeHoji.sageru(j, 1) ~= nil).toBe(true)
+		expect(table.concat(HikeiNoticeHoji.junOf(j, { sousa, hikui }, math.huge), ">")).toBe("2>1>3")
+		expect(HikeiNoticeHoji.sakiAriOf(j, sousa)).toBe(false)
+		expect(HikeiNoticeHoji.sakiAriOf(j, hikui)).toBe(true)
+	end
+)
+
+test(
+	"切り替え jun: 新しく届いた知らせが無ければ tsugiOf と同じ。分類が無い知らせは種類の表の順で比べる",
+	function()
+		local j = machiretsu()
+		local moto = HikeiNoticeHoji.tsugiOf(j, math.huge)
+		expect(table.concat(HikeiNoticeHoji.junOf(j, {}, math.huge), ">")).toBe(table.concat(moto, ">"))
+		expect(table.concat(HikeiNoticeHoji.junOf(j, {}, 2), ">")).toBe(
+			table.concat(HikeiNoticeHoji.tsugiOf(j, 2), ">")
+		)
+		-- 分類なし（分類の切り替えが off）: 失敗 → 打ち消し → 期限切れ → 発動、同じ種類は古い順
+		local k = HikeiNoticeHoji.new()
+		HikeiNoticeHoji.hajimeru(k, 1, "Hatsudo", 200, 48, "Waku", 0)
+		HikeiNoticeHoji.hajimeru(k, 2, "Kigengire", 200, 48, "Waku", 0)
+		local shin: { HikeiNoticeHoji.Shin } = { { id = 3, shurui = "Shippai" }, { id = 4, shurui = "Hatsudo" } }
+		expect(table.concat(HikeiNoticeHoji.junOf(k, shin, math.huge), ">")).toBe("3>2>1>4")
+		expect(HikeiNoticeHoji.sakiAriOf(k, shin[1])).toBe(false)
+		expect(HikeiNoticeHoji.sakiAriOf(k, shin[2])).toBe(true)
+	end
+)

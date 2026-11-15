@@ -96,9 +96,15 @@
 --     HikeiNoticeFudaMieruDake のときは、固定札を出している間だけ）、重なりを決め直した回数と理由（固定札が出た・消えた・
 --     会話の枠が出た・端末の区分が変わった）、見えている知らせのうち出している固定札に重なっている数、重なりが始まった回数
 --   - WakuSakidashi: まだ見せていない秘計の知らせの枠の地が、透明でないまま出ていたコマの数（枠の先出しの見張り）
---   - KomaKiroku・SaigoKoma・SaigoHojiMae: コマ単位の見張り（HikeiNoticeKoma。#144 の PM判断 2026-11-15 11:45。記録だけで、
---     切り替えに関係なく数える）。見えていたかは控え（mieru）でなく画素（透明でない部品があるか）と写しで決め、固定札・
---     会話の枠の実描画に重なって見えていたコマ、初めて見えたコマの重なり、保持に入る直前に見えていたコマを残す
+--   - KomaKiroku・SaigoKoma・SaigoHojiMae: コマ単位の見張り（HikeiNoticeKoma。#144 の PM判断 2026-11-15 11:45。記録だけ）。
+--     見えていたかは控え（mieru）でなく画素（透明でない部品があるか）と写しで決め、固定札・会話の枠の実描画に重なって
+--     見えていたコマ、初めて見えたコマの重なり、保持に入る直前に見えていたコマを残す。動かすのは比較・診断の間だけ
+--     （#144 の PM判断 2026-11-15 13:45。切り替え HikeiNoticeKomaShindan か、比較用の切り替え・候補のどれかが既定と違う間。
+--     KomaShindan に動かしているかを書く。false の間は 3 つの値は進まない）
+--   - OshidashiTome: 見えている本人の操作の結果を、後から届いた低い知らせに押し出させなかった回数（切り替え
+--     HikeiNoticeSousaMamoru と分類のときだけ。「n=回数 saigo=待たせた知らせの番号」）
+--   - JunMachi: 新しく届いた知らせを、保持している知らせの優先順の後ろで待たせた回数（切り替え HikeiNoticeYusenJun の
+--     ときだけ。「n=回数 saigo=待たせた知らせの番号」。待たせた知らせの保持の理由は Jun）
 --   - KeizokuSage: 保持している間に本人が受けた効果が終わって、優先を下げた知らせ（切り替え HikeiNoticeKeizokuSage と分類の
 --     ときだけ。「n=下げた数 saigo=番号」）
 --   - SaigoMieta: 最後に初めて見せた知らせ（HikeiNoticeHoji.shiraseOf）。「番号:種類 basho=置き場所 machi=受け取ってから
@@ -373,8 +379,12 @@ local betsu: Frame
 local betsuScale: UIScale
 -- 保持の記録と、秘計の知らせに振る番号
 local hojiJotai = HikeiNoticeHoji.new()
--- コマ単位の見張りの記録（HikeiNoticeKoma。記録だけ）
+-- コマ単位の見張りの記録（HikeiNoticeKoma。記録だけ）と、動かしているか（比較・診断の間だけ。komaShindanWoMiru が決める）
 local komaJotai = HikeiNoticeKoma.new()
+local komaShindan = false
+-- 押し出しを止めた回数（切り替え HikeiNoticeSousaMamoru）と、優先順で新しい知らせを待たせた回数（HikeiNoticeYusenJun）
+local oshidashiTome = 0
+local junMachi = 0
 local hikeiId = 0
 -- 本人の操作との対応づけの記録（HikeiNoticeSousa。切り替えが off の間は進めない）
 local sousaJotai = HikeiNoticeSousa.new()
@@ -1133,7 +1143,7 @@ local function horyuNi(
 	labels.shin = false
 	labels.token += 1
 	local hajimete = not labels.hoji
-	if hajimete then
+	if hajimete and komaShindan then
 		HikeiNoticeKoma.hojiNi(komaJotai, labels.id, labels.shurui)
 		kakuKoma()
 	end
@@ -1217,6 +1227,11 @@ end
 --     枠を使っている）保持する（理由は Waku）
 --   - 保持している知らせは、空いた表示枠の数だけ、優先順（HikeiNoticeHoji.tsugiOf）に置けるかを確かめる。置けない知らせは
 --     とばして次の知らせを確かめる。見えている知らせとは入れ替えない
+--   - 切り替え HikeiNoticeSousaMamoru（分類のときだけ）: 見えている本人の操作の結果は、低い知らせにゆずらない（低い
+--     知らせは保持で待つ。#144 の PM判断 2026-11-15 13:45）
+--   - 切り替え HikeiNoticeYusenJun: 受け取ったばかりの知らせは、空いた表示枠を直接取らずに、保持している知らせと合わせた
+--     優先順（HikeiNoticeHoji.junOf。同じ優先は古い順）で選ぶ。選ばれなかった知らせと、先に出す知らせを保持している間に
+--     見えている知らせと入れ替わろうとした知らせは、保持で待つ（理由は Jun）。置けない知らせはとばす（同じ PM判断）
 -- - dashita は、今出したばかりの秘計の知らせ（絞らない結果 Nashi は、出したときだけ書く）
 local function haichiIkkai(dashita: Frame?): boolean
 	local layout = Ui.touchLayout()
@@ -1373,18 +1388,42 @@ local function haichiIkkai(dashita: Frame?): boolean
 	-- 並びに入れて置けるかを確かめる知らせ（受け取ったばかり・保持）と、新しい知らせに枠をゆずる候補（古い知らせ → 新しい知らせ）
 	local kouho: { [Frame]: boolean } = {}
 	local yuzuru: { [Frame]: Frame } = {}
+	local mamoruOn = shikenOf("mamoru", Config.TouchControls.HikeiNoticeSousaMamoru)
+	local junOn = shikenOf("jun", Config.TouchControls.HikeiNoticeYusenJun)
+	-- 優先順で選ぶ切り替えのとき、空いた表示枠を保持している知らせと比べて取り合う、受け取ったばかりの知らせ
+	local shinMachi: { Frame } = {}
+	local shinJoho: { HikeiNoticeHoji.Shin } = {}
+	local function junDeMatsu(panel: Frame, labels: HikeiWaku)
+		horyuNi(panel, labels, width * scale, HEIGHT * scale, "Jun", now)
+		junMachi += 1
+		kaku("JunMachi", `n={junMachi} saigo={labels.id}`)
+		kawatta = true
+	end
 	for index = #shown, 1, -1 do
 		local panel = shown[index]
 		local labels = orikaeshiOf[panel]
 		if not (labels and labels.shin) then
 			continue
 		end
+		local joho: HikeiNoticeHoji.Shin = { id = labels.id, shurui = labels.shurui, bunrui = labels.bunrui }
 		if hyoji < max then
+			if junOn then
+				table.insert(shinMachi, panel)
+				table.insert(shinJoho, joho)
+				continue
+			end
 			hyoji += 1
 			kouho[panel] = true
 			continue
 		end
+		-- 先に出す知らせを保持しているなら、見えている知らせと入れ替わらずに待つ（待っていた知らせを抜かない）
+		if junOn and HikeiNoticeHoji.sakiAriOf(hojiJotai, joho) then
+			junDeMatsu(panel, labels)
+			continue
+		end
 		local furui: Frame? = nil
+		-- 今までの決まりならゆずっていた、見えている本人の操作の結果があったか
+		local tometa = false
 		for j = #shown, 1, -1 do
 			local each = shown[j]
 			local eachLabels = orikaeshiOf[each]
@@ -1393,11 +1432,16 @@ local function haichiIkkai(dashita: Frame?): boolean
 				and not mokuhyoOf[each]
 				and not yuzuru[each]
 				and (eachLabels == nil or eachLabels.mietaKoto)
-				-- 受けた結果は、見えている本人の操作の結果にゆずらせない（分類を効かせる切り替えのときだけ分類が付く）
-				and HikeiNoticeHoji.yuzuruOf(labels.bunrui, if eachLabels then eachLabels.bunrui else nil)
 			then
-				furui = each
-				break
+				-- 受けた結果は、見えている本人の操作の結果にゆずらせない（分類を効かせる切り替えのときだけ分類が付く）。
+				-- 切り替え HikeiNoticeSousaMamoru なら、低い知らせにもゆずらせない
+				local furuiBunrui = if eachLabels then eachLabels.bunrui else nil
+				if HikeiNoticeHoji.yuzuruOf(labels.bunrui, furuiBunrui, mamoruOn) then
+					furui = each
+					break
+				elseif mamoruOn and HikeiNoticeHoji.yuzuruOf(labels.bunrui, furuiBunrui) then
+					tometa = true
+				end
 			end
 		end
 		if furui then
@@ -1406,6 +1450,10 @@ local function haichiIkkai(dashita: Frame?): boolean
 		else
 			horyuNi(panel, labels, width * scale, HEIGHT * scale, "Waku", now)
 			kawatta = true
+			if tometa then
+				oshidashiTome += 1
+				kaku("OshidashiTome", `n={oshidashiTome} saigo={labels.id}`)
+			end
 		end
 	end
 
@@ -1647,9 +1695,13 @@ local function haichiIkkai(dashita: Frame?): boolean
 	local gekihaAri = gekiha.panel.Visible
 	local narabi: { Frame }, kekka: HikeiNoticeOrikaeshi.HaichiKekka
 	local fudaIdo: TouchLayout.Rect? = nil
-	for _ = 1, Config.TouchControls.HikeiNoticeHoryuMax + 2 do
+	for _ = 1, Config.TouchControls.HikeiNoticeHoryuMax + 2 + #shinMachi do
 		if hojiKouho < aki then
-			for _, id in HikeiNoticeHoji.tsugiOf(hojiJotai, math.huge) do
+			-- 優先順で選ぶ切り替えのときは、受け取ったばかりの知らせも同じ並びに入れて選ぶ（shinJoho が空なら tsugiOf と同じ）
+			local jun = if #shinJoho > 0
+				then HikeiNoticeHoji.junOf(hojiJotai, shinJoho, math.huge, tameshita)
+				else HikeiNoticeHoji.tsugiOf(hojiJotai, math.huge)
+			for _, id in jun do
 				local panel = panelOf[id]
 				if hojiKouho < aki and panel and not tameshita[id] then
 					tameshita[id] = true
@@ -1722,6 +1774,13 @@ local function haichiIkkai(dashita: Frame?): boolean
 		yoryoWoMiru()
 		haichiMouIchido = true
 		return true
+	end
+	-- 優先順で選ぶ切り替えで、空いた表示枠に選ばれなかった受け取ったばかりの知らせは、保持で待つ（枠は先の知らせが使う）
+	for _, panel in shinMachi do
+		local labels = orikaeshiOf[panel]
+		if labels and labels.shin and not kouho[panel] then
+			junDeMatsu(panel, labels)
+		end
 	end
 	-- 置ける新しい知らせに、古い知らせの表示枠をゆずらせる（隠すだけ。新しい知らせを実際に見せたときに消す）
 	for _, panel in narabi do
@@ -2144,7 +2203,43 @@ local function gasoOf(panel: Frame): boolean
 	end
 	return false
 end
+-- コマ単位の見張りを動かすか決め直す（比較・診断の間だけ。#144 の PM判断 2026-11-15 13:45）: 切り替え koma の決め打ちか、
+-- 既定（HikeiNoticeKomaShindan）か、比較用の切り替え・候補（E・F・固定札と同居させる配置）のどれかが既定と違う間。
+-- 本人の Attribute が変わったときだけ決め直し、毎コマは読まない。List の Attribute の KomaShindan に書く
+local KOMA_HIKAKU: { [string]: boolean } = {
+	bunrui = Config.TouchControls.HikeiNoticeBunrui,
+	sousa = Config.TouchControls.HikeiNoticeSousaYokushi,
+	jump = Config.TouchControls.HikeiNoticeJumpHoshu,
+	fuda = Config.TouchControls.HikeiNoticeFudaMieruDake,
+	sage = Config.TouchControls.HikeiNoticeKeizokuSage,
+	mamoru = Config.TouchControls.HikeiNoticeSousaMamoru,
+	jun = Config.TouchControls.HikeiNoticeYusenJun,
+}
+local function komaShindanWoMiru()
+	local player = Players.LocalPlayer
+	local atai: { [string]: unknown } = {}
+	for komoku in KOMA_HIKAKU do
+		atai[komoku] = player:GetAttribute(HikeiNotice.SHIKEN_ATTRIBUTE[komoku])
+	end
+	local koho = player:GetAttribute(HikeiNotice.KOHO_ATTRIBUTE)
+	local eKitei, fKitei = Config.TouchControls.HikeiNoticeEKoho, Config.TouchControls.HikeiNoticeFKoho
+	local fudaKitei = Config.TouchControls.HikeiNoticeFudaKoho
+	local hikakuChu = HikeiNotice.hikakuChuOf(atai, KOMA_HIKAKU)
+		or HikeiNotice.eKohoOf(koho, eKitei) ~= eKitei
+		or HikeiNotice.fKohoOf(koho, fKitei) ~= fKitei
+		or HikeiNoticeFuda.kohoOf(player:GetAttribute(HikeiNoticeFuda.ATTRIBUTE), fudaKitei)
+			~= HikeiNoticeFuda.kohoOf(nil, fudaKitei)
+	komaShindan = HikeiNoticeKoma.shindanOf(
+		player:GetAttribute(HikeiNotice.SHIKEN_ATTRIBUTE.koma),
+		Config.TouchControls.HikeiNoticeKomaShindan,
+		hikakuChu
+	)
+	kaku("KomaShindan", komaShindan)
+end
 local function komaWoMiru()
+	if not komaShindan then
+		return
+	end
 	local ken: { HikeiNoticeKoma.Ken } = {}
 	for _, panel in shown do
 		local labels = orikaeshiOf[panel]
@@ -3200,6 +3295,13 @@ function HikeiNoticeController.start()
 	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNoticeFuda.ATTRIBUTE):Connect(applyLayout)
 	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNotice.SHIKEN_ATTRIBUTE.jump):Connect(applyLayout)
 	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNotice.SHIKEN_ATTRIBUTE.fuda):Connect(applyLayout)
+	-- コマ単位の見張りを動かすかは、切り替え・候補が変わったときだけ決め直す
+	komaShindanWoMiru()
+	for _, attribute in HikeiNotice.SHIKEN_ATTRIBUTE do
+		Players.LocalPlayer:GetAttributeChangedSignal(attribute):Connect(komaShindanWoMiru)
+	end
+	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNotice.KOHO_ATTRIBUTE):Connect(komaShindanWoMiru)
+	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNoticeFuda.ATTRIBUTE):Connect(komaShindanWoMiru)
 	-- 固定札が出た・消えたら、出ている知らせとの重なりを決め直す
 	Players.LocalPlayer:GetAttributeChangedSignal(LabelSentaku.KOTEI_RESULT_ATTRIBUTE):Connect(function()
 		fudaJokenWoMiru(true)

@@ -2218,6 +2218,9 @@ export type TouchControlsSection = {
 	HikeiNoticeFudaKoho: string,
 	HikeiNoticeFudaMieruDake: boolean,
 	HikeiNoticeKeizokuSage: boolean,
+	HikeiNoticeSousaMamoru: boolean,
+	HikeiNoticeYusenJun: boolean,
+	HikeiNoticeKomaShindan: boolean,
 }
 
 export type SmallScreenSection = {
@@ -8316,6 +8319,18 @@ local Config: Config = {
 		-- HikeiNoticeHoji.sageru。分類 HikeiNoticeBunrui を効かせている間だけ効く。既定は off）。窓口の SetHikeiNoticeShiken の
 		-- sage で本人ごとに切り替えられる
 		HikeiNoticeKeizokuSage = false,
+		-- 見えている本人の操作の結果を、後から届いた低い知らせ（期限切れなど。出す順が本人の操作の結果より後ろ）に押し出させ
+		-- ないか（#144 の PM判断 2026-11-15 13:45。HikeiNoticeHoji.yuzuruOf。低い知らせは保持で待つ。分類 HikeiNoticeBunrui を
+		-- 効かせている間だけ効く。既定は off）。窓口の SetHikeiNoticeShiken の mamoru で本人ごとに切り替えられる
+		HikeiNoticeSousaMamoru = false,
+		-- 新しく届いた知らせが空いた表示枠を直接取らず、保持している知らせと同じ優先順（同じ優先は古い順）で選ぶか（同じ
+		-- PM判断。HikeiNoticeHoji.junOf・sakiAriOf。置けない知らせはとばす。既定は off）。窓口の SetHikeiNoticeShiken の jun で
+		-- 本人ごとに切り替えられる
+		HikeiNoticeYusenJun = false,
+		-- コマ単位の見張り（HikeiNoticeKoma。毎コマ知らせの部品の透明度を読む）をいつも動かすか（同じ PM判断「毎フレームの
+		-- 詳細計測は比較・診断中に限る」。既定は off で、比較用の切り替え・候補のどれかが既定と違う間だけ動く）。窓口の
+		-- SetHikeiNoticeShiken の koma（on・off は決め打ち、auto はこの既定）で本人ごとに切り替えられる
+		HikeiNoticeKomaShindan = false,
 	},
 
 	-- 小さい画面（スマホ横画面）の配置と、読める文字の大きさ。計算は SmallScreen.luau にある。
