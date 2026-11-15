@@ -123,12 +123,14 @@ end
 -- TouchControls 節の既定）。bunrui は分類を保留の容量と落とす順へ効かせるか（HikeiNoticeBunrui）、sousa は本人の操作との
 -- 対応づけで別の操作の結果をまとめない・古い結果を出さないか（HikeiNoticeSousaYokushi）、jump は候補 E・F が避けるジャンプを
 -- 保守的な大きい範囲にするか（HikeiNoticeJumpHoshu）、fuda は拠点の固定札を出している間だけ知らせの配置が固定札の場所を
--- 避けるか（HikeiNoticeFudaMieruDake）
+-- 避けるか（HikeiNoticeFudaMieruDake）、sage は保持している間に本人が受けた効果が終わった知らせの優先を下げるか
+-- （HikeiNoticeKeizokuSage。分類を効かせている間だけ効く）
 HikeiNotice.SHIKEN_ATTRIBUTE = {
 	bunrui = "HikeiNoticeBunrui",
 	sousa = "HikeiNoticeSousa",
 	jump = "HikeiNoticeJump",
 	fuda = "HikeiNoticeFudaMieruDake",
+	sage = "HikeiNoticeKeizokuSage",
 } :: { [string]: string }
 
 -- 窓口の SetHikeiNoticeShiken の項目と値（on・off・auto。jump は hoshu も on と同じ。大文字と小文字は問わない）から、書く

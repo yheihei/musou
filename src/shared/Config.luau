@@ -2215,6 +2215,7 @@ export type TouchControlsSection = {
 	HikeiNoticeSousaYokushi: boolean,
 	HikeiNoticeFudaKoho: string,
 	HikeiNoticeFudaMieruDake: boolean,
+	HikeiNoticeKeizokuSage: boolean,
 }
 
 export type SmallScreenSection = {
@@ -8303,6 +8304,10 @@ local Config: Config = {
 		-- 見えていない間は空きを予約しない。既定は off で、off の間は固定札を出していなくても避ける）。窓口の
 		-- SetHikeiNoticeShiken の fuda で本人ごとに切り替えられる
 		HikeiNoticeFudaMieruDake = false,
+		-- 保持している間に、本人が受けた効果（大喝の動揺）が終わった知らせの優先を下げるか（#144 の PM判断 2026-11-15 11:45。
+		-- HikeiNoticeHoji.sageru。分類 HikeiNoticeBunrui を効かせている間だけ効く。既定は off）。窓口の SetHikeiNoticeShiken の
+		-- sage で本人ごとに切り替えられる
+		HikeiNoticeKeizokuSage = false,
 	},
 
 	-- 小さい画面（スマホ横画面）の配置と、読める文字の大きさ。計算は SmallScreen.luau にある。

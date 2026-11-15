@@ -944,16 +944,16 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"SetHikeiNoticeShiken",
-		"<プレイヤー名> <bunrui|sousa|jump|fuda> <on|off|auto>",
-		"本人の秘計の知らせの、比較用の切り替えを決める（bunrui は分類（本人の操作の結果・即時の危険・未確定）を保留の容量と落とす順・出す順へ効かせる、sousa は本人の操作の連番で別の操作の結果をまとめず、同じ秘計の新しい操作の結果が置き換えた本人の古い失敗を出さない（発動・打ち消し・期限切れは捨てない）、jump は候補 E・F が避けるジャンプを保守的な大きい範囲にする（hoshu でも同じ）、fuda は拠点の固定札を出している間だけ知らせの配置が固定札の場所を避ける（出していない間は空きを予約しない）。auto で Config.luau の TouchControls 節の既定（どれも off）に戻す）",
+		"<プレイヤー名> <bunrui|sousa|jump|fuda|sage> <on|off|auto>",
+		"本人の秘計の知らせの、比較用の切り替えを決める（bunrui は分類（本人の操作の結果・即時の危険・未確定）を保留の容量と落とす順・出す順へ効かせる、sousa は本人の操作の連番で別の操作の結果をまとめず、同じ秘計の新しい操作の結果が置き換えた本人の古い失敗を出さない（発動・打ち消し・期限切れは捨てない）、jump は候補 E・F が避けるジャンプを保守的な大きい範囲にする（hoshu でも同じ）、fuda は拠点の固定札を出している間だけ知らせの配置が固定札の場所を避ける（出していない間は空きを予約しない）、sage は保持している間に本人が受けた効果が終わった知らせの優先を下げる（bunrui が on の間だけ効く）。auto で Config.luau の TouchControls 節の既定（どれも off）に戻す）",
 		function(name, komoku, value)
 			local player = DebugCommand.findPlayer(name)
 			local attribute, atai = HikeiNotice.parseShiken(komoku, value)
 			if not attribute then
 				error(
-					`項目は bunrui・sousa・jump・fuda、値は on・off・auto で指定する（{tostring(komoku)} {tostring(
-						value
-					)}）`,
+					`項目は bunrui・sousa・jump・fuda・sage、値は on・off・auto で指定する（{tostring(
+						komoku
+					)} {tostring(value)}）`,
 					0
 				)
 			end

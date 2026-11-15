@@ -211,6 +211,9 @@ test(
 		name, value = HikeiNotice.parseShiken("jump", "auto")
 		expect(name).toBe("HikeiNoticeJump")
 		expect(value).toBe(nil)
+		name, value = HikeiNotice.parseShiken("sage", "on")
+		expect(name).toBe("HikeiNoticeKeizokuSage")
+		expect(value).toBe("On")
 		-- hoshu はジャンプだけ。知らない項目・値は受け付けない
 		expect((HikeiNotice.parseShiken("bunrui", "hoshu"))).toBe(nil)
 		expect((HikeiNotice.parseShiken("nani", "on"))).toBe(nil)

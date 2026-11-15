@@ -76,6 +76,8 @@ export type Jotai = {
 	matome: number,
 	-- 分類を付けて保持した知らせの、決めた理由ごとの数（Kiken・Sousa・Mikakutei・Shurui。分類を付けたことが無ければ空）
 	bunrui: { [string]: number },
+	-- 保持している間に効果が終わって、優先を下げた知らせの数（sageru）
+	sage: number,
 }
 
 -- 捨てた理由（記録に書く順）。Yoryo（保持の容量を超えた）は記録の末尾に別の欄で書く
@@ -107,6 +109,7 @@ function HikeiNoticeHoji.new(): Jotai
 		mikaiketsu = {},
 		matome = 0,
 		bunrui = {},
+		sage = 0,
 	}
 end
 
@@ -192,6 +195,17 @@ function HikeiNoticeHoji.yuzuruOf(shin: Bunrui?, furui: Bunrui?): boolean
 		return true
 	end
 	return not ((shin.riyu == "UketaIma" or shin.riyu == "UketaSumi") and furui.riyu == "Sousa")
+end
+
+-- 本人が受けた効果が今も続いているかの見張り（#144 の PM判断 2026-11-15 11:45「保持中に効果が終われば優先を下げる」）。
+-- mita は続いているのを 1 回でも確かめたか、ima は今の事実（true は続いている、false は続いていない、nil は分からない）。
+-- 新しい mita と、終わったと分かったか（続いているのを確かめた後で、続いていないと確かめたときだけ。分からない間と、
+-- 1 回も確かめていない間は終わったことにしない。経った秒数やほかの知らせからは決めない）を返す
+function HikeiNoticeHoji.owariOf(mita: boolean, ima: boolean?): (boolean, boolean)
+	if ima == true then
+		return true, false
+	end
+	return mita, mita and ima == false
 end
 
 -- 集約の鍵。種類・秘計・発動者の軍・失敗の理由・発動者の名前がぜんぶ同じ知らせだけが同じ鍵になる
@@ -427,6 +441,30 @@ end
 function HikeiNoticeHoji.kasaneOf(j: Jotai, id: number): number
 	local ken = j.ken[id]
 	return if ken then ken.kasane else 0
+end
+
+-- 保持している知らせ id の、本人が受けた効果が終わった。受けて今も続いている結果（UketaIma）の分類を、受けてもう終わった
+-- 結果（UketaSumi）へ下げる（出す順は本人の操作の結果・未確定の後ろ、落とす順は本人の操作の結果・未確定・続いている結果より
+-- 先。重要のままで、保持の秒では捨てない）。下げた後の分類を返す（呼ぶ側の控えも同じ値に書き換える）。保持していない・
+-- 分類が UketaIma でない知らせは何もせず nil
+function HikeiNoticeHoji.sageru(j: Jotai, id: number): Bunrui?
+	local ken = j.ken[id]
+	if not ken or not ken.kara then
+		return nil
+	end
+	local mae = ken.bunrui
+	if not mae or mae.riyu ~= "UketaIma" then
+		return nil
+	end
+	local ato = HikeiNoticeHoji.bunruiOf({ shurui = ken.shurui, uketa = "Owari" })
+	ken.bunrui = ato
+	j.sage += 1
+	return ato
+end
+
+-- 保持している間に優先を下げた知らせの数（今までの合計）
+function HikeiNoticeHoji.sageKazuOf(j: Jotai): number
+	return j.sage
 end
 
 -- 保持している知らせを、落とす順に並べる（低い知らせが先、同じなら落とす順（otosuKen）の大きい知らせが先、同じなら古い id が先）

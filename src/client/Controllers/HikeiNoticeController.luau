@@ -95,6 +95,11 @@
 --     HikeiNoticeFudaMieruDake のときは、固定札を出している間だけ）、重なりを決め直した回数と理由（固定札が出た・消えた・
 --     会話の枠が出た・端末の区分が変わった）、見えている知らせのうち出している固定札に重なっている数、重なりが始まった回数
 --   - WakuSakidashi: まだ見せていない秘計の知らせの枠の地が、透明でないまま出ていたコマの数（枠の先出しの見張り）
+--   - KomaKiroku・SaigoKoma・SaigoHojiMae: コマ単位の見張り（HikeiNoticeKoma。#144 の PM判断 2026-11-15 11:45。記録だけで、
+--     切り替えに関係なく数える）。見えていたかは控え（mieru）でなく画素（透明でない部品があるか）と写しで決め、固定札・
+--     会話の枠の実描画に重なって見えていたコマ、初めて見えたコマの重なり、保持に入る直前に見えていたコマを残す
+--   - KeizokuSage: 保持している間に本人が受けた効果が終わって、優先を下げた知らせ（切り替え HikeiNoticeKeizokuSage と分類の
+--     ときだけ。「n=下げた数 saigo=番号」）
 --   - SaigoMieta: 最後に初めて見せた知らせ（HikeiNoticeHoji.shiraseOf）。「番号:種類 basho=置き場所 machi=受け取ってから
 --     見えるまでの秒 mk=未解決に数えた理由（Jikan・Yoryo。無ければ -） matome=まとめた重複の数 yuko=その時に戦闘の出撃
 --     メンバーの間か（1・0）」
@@ -145,6 +150,7 @@ local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DaiEnshutsu = require(ReplicatedStorage.Shared.DaiEnshutsu)
@@ -155,6 +161,7 @@ local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
 local HikeiNoticeBunrui = require(ReplicatedStorage.Shared.HikeiNoticeBunrui)
 local HikeiNoticeFuda = require(ReplicatedStorage.Shared.HikeiNoticeFuda)
 local HikeiNoticeHoji = require(ReplicatedStorage.Shared.HikeiNoticeHoji)
+local HikeiNoticeKoma = require(ReplicatedStorage.Shared.HikeiNoticeKoma)
 local HikeiNoticeOrikaeshi = require(ReplicatedStorage.Shared.HikeiNoticeOrikaeshi)
 local HikeiNoticeShikai = require(ReplicatedStorage.Shared.HikeiNoticeShikai)
 local HikeiNoticeSousa = require(ReplicatedStorage.Shared.HikeiNoticeSousa)
@@ -335,6 +342,9 @@ type HikeiWaku = {
 	-- 抑止の単位（HikeiNoticeSousa.taniOf。同じ発動者の同じ秘計）
 	tani: string?,
 	bunrui: HikeiNoticeHoji.Bunrui?,
+	-- 秘計 ID と、本人が受けた効果が続いているのを 1 回でも確かめたか（HikeiNoticeHoji.owariOf）
+	hikei: string?,
+	keizokuMita: boolean,
 	-- 記録（HikeiNoticeHoji.shiraseOf）。受け取った時刻、置き場所、1 回でも見せたか、受け取ってから初めて見えるまでの秒、
 	-- 見えていた秒（隠した間は入れない）、未解決に数えた理由、終わり方（省くと消え方から決める）
 	uketa: number,
@@ -362,6 +372,8 @@ local betsu: Frame
 local betsuScale: UIScale
 -- 保持の記録と、秘計の知らせに振る番号
 local hojiJotai = HikeiNoticeHoji.new()
+-- コマ単位の見張りの記録（HikeiNoticeKoma。記録だけ）
+local komaJotai = HikeiNoticeKoma.new()
 local hikeiId = 0
 -- 本人の操作との対応づけの記録（HikeiNoticeSousa。切り替えが off の間は進めない）
 local sousaJotai = HikeiNoticeSousa.new()
@@ -406,6 +418,12 @@ end
 local function kakuHoji()
 	kaku("SaigoHoji", HikeiNoticeHoji.kirokuOf(hojiJotai, os.clock()))
 	kaku("BunruiKiroku", HikeiNoticeHoji.bunruiKirokuOf(hojiJotai))
+end
+
+local function kakuKoma()
+	kaku("KomaKiroku", HikeiNoticeKoma.kirokuOf(komaJotai))
+	kaku("SaigoKoma", komaJotai.saigo)
+	kaku("SaigoHojiMae", komaJotai.saigoHojiMae)
 end
 
 -- 拠点の固定札を今出しているか（LabelSentakuController が LocalPlayer の Attribute に書く、出している拠点 ID。出していなければ空）
@@ -1114,6 +1132,10 @@ local function horyuNi(
 	labels.shin = false
 	labels.token += 1
 	local hajimete = not labels.hoji
+	if hajimete then
+		HikeiNoticeKoma.hojiNi(komaJotai, labels.id, labels.shurui)
+		kakuKoma()
+	end
 	labels.hoji = true
 	HikeiNoticeHoji.hajimeru(
 		hojiJotai,
@@ -1956,6 +1978,8 @@ remove = function(panel: Frame)
 		if HikeiNoticeHoji.suteru(hojiJotai, labels.id, riyu, os.clock()) then
 			kakuHoji()
 		end
+		HikeiNoticeKoma.owaru(komaJotai, labels.id)
+		kakuKoma()
 	end
 	-- この知らせに表示枠をゆずって隠していた古い知らせは、見せ直す
 	yuzuriOf[panel] = nil
@@ -2089,6 +2113,102 @@ local function wakuSakidashiWoMiru()
 			wakuSakidashi += 1
 			kaku("WakuSakidashi", wakuSakidashi)
 			return
+		end
+	end
+end
+
+-- コマ単位の見張り（記録だけ。HikeiNoticeKoma）: 秘計の知らせごとに、本物の枠の実描画・画素が出ているか・出している写しの
+-- 範囲を、出している固定札と会話の枠の実描画（koteiFudaJitsuOf・kaiwaJitsuOf）と比べて数える
+local function gasoOf(panel: Frame): boolean
+	if not panel.Visible then
+		return false
+	end
+	if panel.BackgroundTransparency < 1 then
+		return true
+	end
+	for _, child in panel:GetDescendants() do
+		if child:IsA("TextLabel") then
+			if child.TextTransparency < 1 or child.TextStrokeTransparency < 1 or child.BackgroundTransparency < 1 then
+				return true
+			end
+		elseif child:IsA("Frame") then
+			if child.BackgroundTransparency < 1 then
+				return true
+			end
+		elseif child:IsA("UIStroke") then
+			if child.Transparency < 1 then
+				return true
+			end
+		end
+	end
+	return false
+end
+local function komaWoMiru()
+	local ken: { HikeiNoticeKoma.Ken } = {}
+	for _, panel in shown do
+		local labels = orikaeshiOf[panel]
+		if not labels then
+			continue
+		end
+		local p, z = panel.AbsolutePosition, panel.AbsoluteSize
+		local utsushi: TouchLayout.Rect? = nil
+		local waku = utsushiOf[panel]
+		local naka = if waku then waku:FindFirstChild("Naka") else nil
+		if naka and naka:IsA("GuiObject") then
+			local up, uz = naka.AbsolutePosition, naka.AbsoluteSize
+			utsushi = { x = up.X, y = up.Y, width = uz.X, height = uz.Y }
+		end
+		table.insert(ken, {
+			id = labels.id,
+			shurui = labels.shurui,
+			miseteiru = labels.mieru,
+			deteiru = panel.Visible,
+			gaso = gasoOf(panel),
+			hani = { x = p.X, y = p.Y, width = z.X, height = z.Y },
+			utsushi = utsushi,
+		})
+	end
+	if #ken > 0 and HikeiNoticeKoma.kazoeru(komaJotai, ken, koteiFudaJitsuOf(), kaiwaJitsuOf()) then
+		kakuKoma()
+	end
+end
+
+-- 保持している間に、本人が受けた効果が終わった知らせの優先を下げる（切り替え HikeiNoticeKeizokuSage と分類のときだけ。
+-- #144 の PM判断 2026-11-15 11:45）。続いているかは、サーバーが本人について置いた事実だけで決める: 大喝の動揺は、サーバーが
+-- 本人の頭に付ける「動揺」の札（DaikatsuService の Doyo。動揺が解けたら外す）。札を 1 回も見ていない間・体が無い間は
+-- 分からない（下げない）。経った秒数や、対象の載っていない期限切れの知らせからは決めない
+local DOYO_LABEL = "Doyo"
+local KEIZOKU: { [string]: () -> boolean? } = {
+	Daikatsu = function(): boolean?
+		local character = Players.LocalPlayer.Character
+		local head = if character then Appearance.headOf(character) else nil
+		if not head then
+			return nil
+		end
+		return head:FindFirstChild(DOYO_LABEL) ~= nil
+	end,
+}
+local function keizokuWoMiru()
+	if not shikenOf("sage", Config.TouchControls.HikeiNoticeKeizokuSage) then
+		return
+	end
+	for _, labels in orikaeshiOf do
+		local bunrui = labels.bunrui
+		local miru = if labels.hikei then KEIZOKU[labels.hikei] else nil
+		if not bunrui or bunrui.riyu ~= "UketaIma" or not miru then
+			continue
+		end
+		local owatta: boolean
+		labels.keizokuMita, owatta = HikeiNoticeHoji.owariOf(labels.keizokuMita, miru())
+		if not owatta then
+			continue
+		end
+		-- 下げた後の分類を、保持の記録（出す順・落とす順）と枠の控え（ゆずる判断・記録）の両方に同じ値で持たせる
+		local ato = HikeiNoticeHoji.sageru(hojiJotai, labels.id)
+		if ato then
+			labels.bunrui = ato
+			kaku("KeizokuSage", `n={HikeiNoticeHoji.sageKazuOf(hojiJotai)} saigo={labels.id}`)
+			kakuHoji()
 		end
 	end
 end
@@ -2363,6 +2483,8 @@ local function show(notice: HikeiNotice.Notice)
 		dare = notice.dare,
 		tani = HikeiNoticeSousa.taniOf(notice),
 		bunrui = if bunruiOn then HikeiNoticeBunrui.bunruiOf(notice) else nil,
+		hikei = notice.hikei,
+		keizokuMita = false,
 		uketa = now,
 		basho = "-",
 		mietaKoto = false,
@@ -3079,6 +3201,8 @@ function HikeiNoticeController.start()
 		end
 		fudaKasanariWoMiru()
 		wakuSakidashiWoMiru()
+		komaWoMiru()
+		keizokuWoMiru()
 	end)
 	Ui.onKaiwaWakuChanged(function()
 		fudaJokenWoMiru(false)

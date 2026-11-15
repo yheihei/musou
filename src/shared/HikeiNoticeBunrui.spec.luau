@@ -345,3 +345,78 @@ test(
 		expect(table.concat(HikeiNoticeHoji.mikaiketsuOf(j, MAX, MAX), ",")).toBe("2,3,4")
 	end
 )
+
+test(
+	"知らせの中身から作った分類（画面と同じ入口）で: 敵の大喝を受けた知らせは待ち列の先頭、保持中に動揺が解けたら下げて、最初から終わっていた結果（打ち消されただけ）と同じ優先になる",
+	function()
+		local function shirase(kind: HikeiNotice.Kind, hikei: string, dare: HikeiNotice.Dare): HikeiNotice.Notice
+			return {
+				kind = kind,
+				hikei = hikei,
+				userName = if dare == "Honnin" then "Player1" else "敵将",
+				gun = if dare == "Teki" then "Tekigun" else "Mikatagun",
+				dare = dare,
+			}
+		end
+		local daikatsu = shirase("Hatsudo", "Daikatsu", "Teki")
+		daikatsu.eikyo = "Jibun"
+		local uchikesare = table.clone(daikatsu)
+		uchikesare.uketa = "Owari"
+		local daikakei = shirase("Hatsudo", "Daikakei", "Teki")
+		daikakei.eikyo = "Jibun"
+		local muteki = shirase("Hatsudo", "Daikakei", "Teki")
+		muteki.eikyo = "Nashi"
+		local shippai = shirase("Shippai", "Hyoroko", "Honnin")
+		shippai.reason = "NoTarget"
+		local kigengire = shirase("Kigengire", "Daikatsu", "Teki")
+		expect(HikeiNoticeBunrui.bunruiOf(daikatsu).riyu).toBe("UketaIma")
+		expect(HikeiNoticeBunrui.bunruiOf(uchikesare).riyu).toBe("UketaSumi")
+		expect(HikeiNoticeBunrui.bunruiOf(daikakei).riyu).toBe("UketaSumi")
+		-- 無敵で受けなかった大火計は種類の表のまま（低い）、敵の大喝の期限切れも種類の表（重要）
+		expect(HikeiNoticeBunrui.bunruiOf(muteki).riyu).toBe("Shurui")
+		expect(HikeiNoticeBunrui.bunruiOf(muteki).juyo).toBe(false)
+		expect(HikeiNoticeBunrui.bunruiOf(kigengire).riyu).toBe("Shurui")
+		expect(HikeiNoticeBunrui.bunruiOf(kigengire).juyo).toBe(true)
+		expect(HikeiNoticeBunrui.bunruiOf(shippai).riyu).toBe("Sousa")
+
+		local j = HikeiNoticeHoji.new()
+		for id, n in { shippai, muteki, daikakei, daikatsu } do
+			HikeiNoticeHoji.hajimeru(j, id, n.kind, 200, 48, "Waku", 0, nil, HikeiNoticeBunrui.bunruiOf(n))
+		end
+		-- 出す順: 大喝（続いている）→ 本人の失敗 → 大火計（終わった結果）→ 無敵の大火計（低い）
+		local tsugi = HikeiNoticeHoji.tsugiOf(j, math.huge)
+		expect(table.concat(tsugi, ",")).toBe("4,1,3,2")
+		-- 落とす順: 無敵の大火計 → 大火計 → 大喝 → 本人の失敗
+		local ochita: { number } = {}
+		local k = HikeiNoticeHoji.new()
+		for id, n in { shippai, muteki, daikakei, daikatsu } do
+			HikeiNoticeHoji.hajimeru(k, id, n.kind, 200, 48, "Waku", 0, nil, HikeiNoticeBunrui.bunruiOf(n))
+		end
+		for _ = 1, 4 do
+			local id = HikeiNoticeHoji.afureOf(k, 0)
+			if id then
+				table.insert(ochita, id)
+				HikeiNoticeHoji.suteru(k, id, "Yoryo", 1)
+			end
+		end
+		expect(table.concat(ochita, ",")).toBe("2,3,4,1")
+
+		-- 保持中に動揺が解けた: 下げた後は、打ち消されただけの知らせ（最初から Owari）と同じ値
+		local ato = HikeiNoticeHoji.sageru(j, 4)
+		local onaji = HikeiNoticeBunrui.bunruiOf(uchikesare)
+		expect(ato ~= nil).toBe(true)
+		if ato then
+			expect(ato.riyu).toBe(onaji.riyu)
+			expect(ato.juyo).toBe(onaji.juyo)
+			expect(ato.yusen).toBe(onaji.yusen)
+			expect(ato.otosu).toBe(onaji.otosu)
+		end
+		-- 出す順: 本人の失敗 → 大火計（id 3）→ 下げた大喝（id 4。同じ優先は古い順）→ 無敵の大火計
+		expect(table.concat(HikeiNoticeHoji.tsugiOf(j, math.huge), ",")).toBe("1,3,4,2")
+		-- 見えている本人の操作の結果には、下げる前も後も枠をゆずらせない。敵の期限切れ（種類の表）にはゆずる（今までどおり）
+		local sousa = HikeiNoticeBunrui.bunruiOf(shippai)
+		expect(HikeiNoticeHoji.yuzuruOf(HikeiNoticeBunrui.bunruiOf(daikatsu), sousa)).toBe(false)
+		expect(HikeiNoticeHoji.yuzuruOf(ato, sousa)).toBe(false)
+		expect(HikeiNoticeHoji.yuzuruOf(HikeiNoticeBunrui.bunruiOf(kigengire), sousa)).toBe(true)
+	end
+)

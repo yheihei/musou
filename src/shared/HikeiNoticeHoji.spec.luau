@@ -438,3 +438,192 @@ test(
 		)
 	end
 )
+
+-- #144 の PM判断 2026-11-15 11:45 の待ち列の決まり。分類の入力はここで手で作る（知らせの中身から作る実際の入口
+-- HikeiNoticeBunrui.bunruiOf を通した検査は HikeiNoticeBunrui.spec.luau）
+local function machiretsu(): (HikeiNoticeHoji.Jotai, { [string]: number })
+	local j = HikeiNoticeHoji.new()
+	local bunrui: { [string]: HikeiNoticeHoji.BunruiInput } = {
+		-- 敵の発動（種類の表のまま。低い）
+		Hikui = { shurui = "Hatsudo", dare = "Teki", sousaKekka = false, kiken = false },
+		-- 本人が受けてもう終わった結果（大火計）
+		Sumi = { shurui = "Hatsudo", dare = "Teki", uketa = "Owari" },
+		-- 元データが無くて未確定
+		Mikakutei = { shurui = "Hatsudo", dare = "Teki", mikakutei = true },
+		-- 本人が受けて今も続いている結果（大喝の動揺）
+		Ima = { shurui = "Hatsudo", dare = "Teki", uketa = "Tsuzuku" },
+		-- 本人の操作の結果（発動・失敗）
+		Sousa = { shurui = "Hatsudo", dare = "Honnin", sousaKekka = true },
+		Shippai = { shurui = "Shippai", dare = "Honnin", sousaKekka = true },
+	}
+	local idOf: { [string]: number } = {}
+	-- 受け取った順（id の小さい順）は、決まりの順と逆にしておく
+	for id, name in { "Sousa", "Shippai", "Ima", "Mikakutei", "Sumi", "Hikui" } do
+		idOf[name] = id
+		local b = HikeiNoticeHoji.bunruiOf(bunrui[name])
+		HikeiNoticeHoji.hajimeru(j, id, bunrui[name].shurui, 200, 48, "Waku", 0, nil, b)
+	end
+	return j, idOf
+end
+
+local function namaeOf(idOf: { [string]: number }, ids: { number }): string
+	local namae: { string } = {}
+	for _, id in ids do
+		for name, each in idOf do
+			if each == id then
+				table.insert(namae, name)
+			end
+		end
+	end
+	return table.concat(namae, ">")
+end
+
+test(
+	"待ち列の出す順: 対応が要る継続中の効果 → 本人の操作の結果 → 未確定 → 済んだ結果 → 低い知らせ（#144 の PM判断 2026-11-15 11:45）",
+	function()
+		local j, idOf = machiretsu()
+		expect(namaeOf(idOf, HikeiNoticeHoji.tsugiOf(j, math.huge))).toBe("Ima>Shippai>Sousa>Mikakutei>Sumi>Hikui")
+		-- 表示枠はタッチでは 1 件: 空いた 1 件へ出すのは継続中の効果
+		expect(namaeOf(idOf, HikeiNoticeHoji.tsugiOf(j, Config.TouchControls.HikeiNoticeMax))).toBe("Ima")
+	end
+)
+
+test(
+	"容量を超えたら、低い知らせ → 済んだ結果 → 未確定 → 継続中の効果の順に落とし、本人の操作の結果は最後まで残す。継続中の効果は本人の操作の結果より先に落とす",
+	function()
+		local j, idOf = machiretsu()
+		-- 6 件を容量（4 件）まで落とす: 低い知らせと済んだ結果
+		local ochita: { number } = {}
+		for _ = 1, 8 do
+			local id = HikeiNoticeHoji.afureOf(j, YORYO)
+			if not id then
+				break
+			end
+			table.insert(ochita, id)
+			HikeiNoticeHoji.suteru(j, id, "Yoryo", 1)
+		end
+		expect(namaeOf(idOf, ochita)).toBe("Hikui>Sumi")
+		expect(HikeiNoticeHoji.kazuOf(j)).toBe(YORYO)
+		-- それでも入らない（容量がもっと小さい）ときの続き: 未確定 → 継続中の効果 → 本人の操作の結果（発動 → 失敗）
+		ochita = {}
+		for _ = 1, 8 do
+			local id = HikeiNoticeHoji.afureOf(j, 0)
+			if not id then
+				break
+			end
+			table.insert(ochita, id)
+			HikeiNoticeHoji.suteru(j, id, "Yoryo", 1)
+		end
+		expect(namaeOf(idOf, ochita)).toBe("Mikakutei>Ima>Sousa>Shippai")
+		-- 低い知らせ（重要でない）は未解決に数えず、重要な 5 件は数える（黙って捨てない）
+		expect(j.mikaiketsu.Yoryo).toBe(5)
+	end
+)
+
+test(
+	"容量いっぱいの待ち列に本人の操作の結果が来ても、落ちるのは継続中の効果まで。本人の操作の結果だけで容量を超えたときは、古い発動から落とす",
+	function()
+		local j = HikeiNoticeHoji.new()
+		local sousa = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Honnin", sousaKekka = true })
+		local ima = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki", uketa = "Tsuzuku" })
+		HikeiNoticeHoji.hajimeru(j, 1, "Hatsudo", 200, 48, "Waku", 0, nil, ima)
+		for id = 2, YORYO do
+			HikeiNoticeHoji.hajimeru(j, id, "Hatsudo", 200, 48, "Waku", 0, nil, sousa)
+		end
+		expect(HikeiNoticeHoji.afureOf(j, YORYO)).toBe(nil)
+		HikeiNoticeHoji.hajimeru(j, YORYO + 1, "Hatsudo", 200, 48, "Waku", 0, nil, sousa)
+		expect(HikeiNoticeHoji.afureOf(j, YORYO)).toBe(1)
+		HikeiNoticeHoji.suteru(j, 1, "Yoryo", 1)
+		HikeiNoticeHoji.hajimeru(j, YORYO + 2, "Hatsudo", 200, 48, "Waku", 0, nil, sousa)
+		expect(HikeiNoticeHoji.afureOf(j, YORYO)).toBe(2)
+	end
+)
+
+test(
+	"保持している間に効果が終わった知らせは、優先を下げる: 出す順は本人の操作の結果・未確定の後ろ、落とす順は低い知らせの次。重要のまま",
+	function()
+		local j, idOf = machiretsu()
+		local mae = HikeiNoticeHoji.bunruiRiyuOf(j, idOf.Ima)
+		expect(mae).toBe("UketaIma")
+		local ato = HikeiNoticeHoji.sageru(j, idOf.Ima)
+		expect(ato ~= nil).toBe(true)
+		if ato then
+			expect(ato.riyu).toBe("UketaSumi")
+			expect(ato.juyo).toBe(true)
+			-- 最初から済んだ結果だった知らせと同じ値
+			local sumi = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki", uketa = "Owari" })
+			expect(ato.yusen).toBe(sumi.yusen)
+			expect(ato.otosu).toBe(sumi.otosu)
+		end
+		expect(HikeiNoticeHoji.bunruiRiyuOf(j, idOf.Ima)).toBe("UketaSumi")
+		expect(HikeiNoticeHoji.sageKazuOf(j)).toBe(1)
+		-- 同じ優先どうしは古い順（Ima は id 3、Sumi は id 5）
+		expect(namaeOf(idOf, HikeiNoticeHoji.tsugiOf(j, math.huge))).toBe("Shippai>Sousa>Mikakutei>Ima>Sumi>Hikui")
+		local ochita: { number } = {}
+		for _ = 1, 8 do
+			local id = HikeiNoticeHoji.afureOf(j, 0)
+			if not id then
+				break
+			end
+			table.insert(ochita, id)
+			HikeiNoticeHoji.suteru(j, id, "Yoryo", 1)
+		end
+		expect(namaeOf(idOf, ochita)).toBe("Hikui>Ima>Sumi>Mikakutei>Sousa>Shippai")
+		-- 分類を付けて保持した数の記録（最初に付けた分類）は書き換えない
+		expect(HikeiNoticeHoji.bunruiKirokuOf(j)).toBe("Kiken:0,UketaIma:1,Sousa:2,UketaSumi:1,Mikakutei:1,Shurui:1")
+	end
+)
+
+test(
+	"優先を下げるのは、保持している UketaIma だけ。もう下げた・ほかの分類・分類なし・出した後・無い知らせは何もしない",
+	function()
+		local j, idOf = machiretsu()
+		expect(HikeiNoticeHoji.sageru(j, idOf.Sousa)).toBe(nil)
+		expect(HikeiNoticeHoji.sageru(j, idOf.Sumi)).toBe(nil)
+		expect(HikeiNoticeHoji.sageru(j, 99)).toBe(nil)
+		HikeiNoticeHoji.hajimeru(j, 7, "Hatsudo", 200, 48, "Waku", 0)
+		expect(HikeiNoticeHoji.sageru(j, 7)).toBe(nil)
+		expect(HikeiNoticeHoji.sageru(j, idOf.Ima) ~= nil).toBe(true)
+		expect(HikeiNoticeHoji.sageru(j, idOf.Ima)).toBe(nil)
+		expect(HikeiNoticeHoji.sageKazuOf(j)).toBe(1)
+		-- 保持から出した後は下げない（見えている知らせの分類は変えない）
+		local k = HikeiNoticeHoji.new()
+		local ima = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki", uketa = "Tsuzuku" })
+		HikeiNoticeHoji.hajimeru(k, 1, "Hatsudo", 200, 48, "Waku", 0, nil, ima)
+		HikeiNoticeHoji.dasu(k, 1, 2)
+		expect(HikeiNoticeHoji.sageru(k, 1)).toBe(nil)
+		expect(HikeiNoticeHoji.bunruiRiyuOf(k, 1)).toBe("UketaIma")
+		expect(HikeiNoticeHoji.sageKazuOf(k)).toBe(0)
+	end
+)
+
+test(
+	"効果が終わったと決めるのは、続いているのを 1 回でも確かめた後で、続いていないと確かめたときだけ。分からない間は決めない",
+	function()
+		-- 届いたばかりで、まだ続いている事実が見えていない（false）・分からない（nil）: 終わったことにしない
+		local mita, owatta = HikeiNoticeHoji.owariOf(false, false)
+		expect(mita).toBe(false)
+		expect(owatta).toBe(false)
+		mita, owatta = HikeiNoticeHoji.owariOf(false, nil)
+		expect(mita).toBe(false)
+		expect(owatta).toBe(false)
+		-- 続いているのを確かめた
+		mita, owatta = HikeiNoticeHoji.owariOf(false, true)
+		expect(mita).toBe(true)
+		expect(owatta).toBe(false)
+		-- 確かめた後で分からなくなった（体が無い間）: 決めない。続いていないと確かめたら終わった
+		mita, owatta = HikeiNoticeHoji.owariOf(true, nil)
+		expect(mita).toBe(true)
+		expect(owatta).toBe(false)
+		mita, owatta = HikeiNoticeHoji.owariOf(true, false)
+		expect(mita).toBe(true)
+		expect(owatta).toBe(true)
+	end
+)
+
+test("優先を下げる切り替えは既定 off（分類と同じく比較用）", function()
+	expect(Config.TouchControls.HikeiNoticeKeizokuSage).toBe(false)
+	expect(Config.TouchControls.HikeiNoticeBunrui).toBe(false)
+	expect(HikeiNotice.shikenOf(nil, Config.TouchControls.HikeiNoticeKeizokuSage)).toBe(false)
+	expect(HikeiNotice.SHIKEN_ATTRIBUTE.sage).toBe("HikeiNoticeKeizokuSage")
+end)
