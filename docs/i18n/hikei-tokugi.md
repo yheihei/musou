@@ -4,6 +4,7 @@
 秘計の知らせと戦場の札は [hud.md](hud.md) にある。
 出典の行は `210076b` の時点のもの。
 列と状態の意味は [README](README.md) にある。
+`bda9337c`（#150・#151 の PM判断 2026-11-16）から、成長要素（特技ツリー・巻物・熟練度・秘計の習得条件）を通常の遊び方から外したので、系統の見出しの `Keito.Title`・`Keito.ProgressAll`・`Keito.ProgressNext`、`Selection.Hikei.Loading` と読めなかったときの文、特技の欄と特技ツリーの窓（`TokugiWindow.*`）の行 は画面に出ない（行と訳は残す。コードに文が残っているものもある）。
 
 ## 秘計の名前と効果の説明
 

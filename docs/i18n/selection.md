@@ -5,6 +5,7 @@
 キャラクター・クラン・ステージの名前は [names.md](names.md) にある。
 出典の行は `210076b` の時点のもの。
 列と状態の意味は [README](README.md) にある。
+`bda9337c`（#150・#151 の PM判断 2026-11-16）から、成長要素（特技ツリー・巻物・熟練度・秘計の習得条件）を通常の遊び方から外したので、`Selection.Shutsugeki.TokugiNashi`・`Reject.HikeiNotLoaded`・`Reject.HikeiNotLearned`・`Reject.TokugiNotLoaded` と特技の欄の行 は画面に出ない（行と訳は残す。コードに文が残っているものもある）。
 
 ## 見出しと操作の案内
 
