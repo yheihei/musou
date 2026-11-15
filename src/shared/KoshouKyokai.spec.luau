@@ -214,7 +214,7 @@ test(
 			end).toThrow(riyu)
 			kotowatta += 3
 		end
-		expect(kazu).toEqual({ kotowatta = kotowatta, koshou = 0 })
+		expect(kazu).toEqual({ kotowatta = kotowatta, koshou = 0, okure = 0 })
 		expect(sekai.gokei).toBe(0)
 		expect(daihon).toEqual({ yomiMae = 9, kakiMae = 9, kakiAto = 9 })
 	end
@@ -260,8 +260,8 @@ test(
 		daihon.yomiMae, daihon.kakiMae, daihon.kakiAto = 1, 1, 1
 		tsutsumi:RemoveAsync(key)
 		expect(sekai.atai[SHIKEN][key]).toBe(nil)
-		expect(daihon).toEqual({ yomiMae = 1, kakiMae = 1, kakiAto = 1 })
-		expect(kazu).toEqual({ kotowatta = 0, koshou = 4 })
+		expect(daihon).toEqual({ yomiMae = 1, kakiMae = 1, kakiAto = 1, yomiOkure = 0, kakiOkure = 0 })
+		expect(kazu).toEqual({ kotowatta = 0, koshou = 4, okure = 0 })
 	end
 )
 
@@ -417,5 +417,143 @@ test(
 				expect(string.find(source, ":GetDataStore(", 1, true)).toBe(nil)
 			end
 		end
+	end
+)
+
+-- 遅れの台本（#190 の PM判断 2026-11-15 09:45「接続・遅延シナリオはまず合成データの設計と検証のみ」）。
+-- 作り物の保存先と合成の時計だけで動かす。待つ関数は時計を進め、待つ間に割り込む動きを 1 つ挟める
+local function newTokei()
+	local tokei = { ima = 0, matta = {} :: { number }, aida = nil :: (() -> ())? }
+	function tokei.matsu(byou: number)
+		table.insert(tokei.matta, byou)
+		local aida = tokei.aida
+		tokei.aida = nil
+		if aida then
+			aida()
+		end
+		tokei.ima += byou
+	end
+	return tokei
+end
+
+test(
+	"遅れの台本（読み）: 下の結果を持ったまま待ち、待つ間の書き込みを知らない古い読みを返す。効くのは次の 1 回だけ",
+	function()
+		local sekai, tokei, daihon = newSekai(), newTokei(), KoshouKyokai.daihon()
+		local tsutsumi, _, kazu = KoshouKyokai.tsutsumu(SHIKEN, sekai.hiraku(SHIKEN), daihon, tokei.matsu)
+		assert(tsutsumi and kazu, "包めるはず")
+		local kagi = KoshouKyokai.kagi("Okure", 1) :: string
+		tsutsumi:UpdateAsync(kagi, tasu)
+		daihon.yomiOkure = 3
+		-- 待つ間に、同じ鍵へもう 1 回書く
+		tokei.aida = function()
+			tsutsumi:UpdateAsync(kagi, tasu)
+		end
+		expect(tsutsumi:GetAsync(kagi)).toBe(1)
+		expect(sekai.atai[SHIKEN][kagi]).toBe(2)
+		expect(tokei.ima).toBe(3)
+		expect(daihon.yomiOkure).toBe(0)
+		-- 次の読みは待たず、今の値を返す
+		expect(tsutsumi:GetAsync(kagi)).toBe(2)
+		expect(tokei.matta).toEqual({ 3 })
+		expect(kazu).toEqual({ kotowatta = 0, koshou = 0, okure = 1 })
+	end
+)
+
+test(
+	"遅れの台本（書き）: 下を呼ぶ前に待ち、待つ間の読みには前の値が返る。待った後に値が入る",
+	function()
+		local sekai, tokei, daihon = newSekai(), newTokei(), KoshouKyokai.daihon()
+		local tsutsumi, _, kazu = KoshouKyokai.tsutsumu(SHIKEN, sekai.hiraku(SHIKEN), daihon, tokei.matsu)
+		assert(tsutsumi and kazu, "包めるはず")
+		local kagi = KoshouKyokai.kagi("Okure", 2) :: string
+		tsutsumi:UpdateAsync(kagi, tasu)
+		daihon.kakiOkure = 2
+		local aidaNoYomi: any = nil
+		local aidaNoKaki = -1
+		tokei.aida = function()
+			aidaNoYomi = tsutsumi:GetAsync(kagi)
+			aidaNoKaki = sekai.yobidashi[`{SHIKEN}/Update/{kagi}`]
+		end
+		expect(tsutsumi:UpdateAsync(kagi, tasu)).toBe(2)
+		expect(aidaNoYomi).toBe(1)
+		-- 待つ間は、下の書き込みを呼んでいない（最初の 1 回のまま）
+		expect(aidaNoKaki).toBe(1)
+		expect(sekai.atai[SHIKEN][kagi]).toBe(2)
+		expect(tokei.ima).toBe(2)
+		expect(daihon.kakiOkure).toBe(0)
+		expect(kazu).toEqual({ kotowatta = 0, koshou = 0, okure = 1 })
+	end
+)
+
+test(
+	"遅れの台本: 帰還の待ち（HozonMachi）より長い読みの遅れを、合成の時計で作れる",
+	function()
+		local Config = require("./Config")
+		local sekai, tokei, daihon = newSekai(), newTokei(), KoshouKyokai.daihon()
+		local tsutsumi = KoshouKyokai.tsutsumu(SHIKEN, sekai.hiraku(SHIKEN), daihon, tokei.matsu)
+		assert(tsutsumi, "包めるはず")
+		local kagi = KoshouKyokai.kagi("Kigen", 1) :: string
+		tsutsumi:UpdateAsync(kagi, tasu)
+		daihon.yomiOkure = Config.Ido.HozonMachi + 1
+		-- 待ちの途中（期限の時刻）では、読みはまだ返っていない
+		local kaetta = false
+		local kigenDeKaetta: boolean? = nil
+		tokei.aida = function()
+			kigenDeKaetta = kaetta
+		end
+		local yonda = tsutsumi:GetAsync(kagi)
+		kaetta = true
+		expect(kigenDeKaetta).toBe(false)
+		expect(yonda).toBe(1)
+		expect(tokei.ima > Config.Ido.HozonMachi).toBe(true)
+	end
+)
+
+test(
+	"遅れの台本: 待つ関数を渡していない包みは、遅れを黙って飛ばさずに断る（下を呼ばず、台本も減らない）",
+	function()
+		local sekai, daihon = newSekai(), KoshouKyokai.daihon()
+		local tsutsumi, _, kazu = KoshouKyokai.tsutsumu(SHIKEN, sekai.hiraku(SHIKEN), daihon)
+		assert(tsutsumi and kazu, "包めるはず")
+		local kagi = KoshouKyokai.kagi("Okure", 3) :: string
+		daihon.yomiOkure = 1
+		daihon.kakiOkure = 1
+		expect(pcall(tsutsumi.GetAsync, tsutsumi, kagi)).toBe(false)
+		expect(pcall(tsutsumi.UpdateAsync, tsutsumi, kagi, tasu)).toBe(false)
+		expect(sekai.gokei).toBe(0)
+		expect(daihon.yomiOkure).toBe(1)
+		expect(daihon.kakiOkure).toBe(1)
+		expect(kazu).toEqual({ kotowatta = 0, koshou = 0, okure = 0 })
+	end
+)
+
+test(
+	"遅れの台本: 専用でない鍵は待つ前に断り、遅れは別の包みと包んでいない保存先に効かない",
+	function()
+		local sekai, tokei, daihon = newSekai(), newTokei(), KoshouKyokai.daihon()
+		local shita = sekai.hiraku(SHIKEN)
+		local tsutsumi, _, kazu = KoshouKyokai.tsutsumu(SHIKEN, shita, daihon, tokei.matsu)
+		local betsuTokei = newTokei()
+		local betsu = KoshouKyokai.tsutsumu(SHIKEN, shita, KoshouKyokai.daihon(), betsuTokei.matsu)
+		assert(tsutsumi and kazu and betsu, "包めるはず")
+		local kagi = KoshouKyokai.kagi("Okure", 4) :: string
+		daihon.yomiOkure = 5
+		daihon.kakiOkure = 5
+		for _, warui in { "Player_1", "Probe", "Shiken_Player_1", "Hoka" } do
+			expect(pcall(tsutsumi.GetAsync, tsutsumi, warui)).toBe(false)
+			expect(pcall(tsutsumi.UpdateAsync, tsutsumi, warui, tasu)).toBe(false)
+		end
+		expect(sekai.gokei).toBe(0)
+		expect(tokei.matta).toEqual({})
+		expect(daihon.yomiOkure).toBe(5)
+		-- 別の包みと、包んでいない保存先は待たない
+		betsu:UpdateAsync(kagi, tasu)
+		expect(betsu:GetAsync(kagi)).toBe(1)
+		expect(shita:GetAsync(kagi)).toBe(1)
+		expect(betsuTokei.matta).toEqual({})
+		expect(tokei.matta).toEqual({})
+		expect(kazu.kotowatta).toBe(8)
+		expect(kazu.okure).toBe(0)
 	end
 )

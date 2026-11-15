@@ -42,20 +42,30 @@ export type Hozonsaki = {
 -- - yomiMae: 読みを、下を呼ぶ前に失敗させる
 -- - kakiMae: 書きを、下を呼ぶ前に失敗させる（値は入らない）
 -- - kakiAto: 書きを、下が返った後に失敗させる（値は入っている）
+-- 遅れは秒で、次の 1 回だけに効いて 0 に戻る（包みに渡した待つ関数で待つ。合成の時計で確かめるためのもの）
+-- - yomiOkure: 読みを、下が返した結果を持ったまま待たせてから返す（古い読み）
+-- - kakiOkure: 書きを、下を呼ぶ前に待たせる（待つ間は値が入らない）
 export type Daihon = {
 	yomiMae: number,
 	kakiMae: number,
 	kakiAto: number,
+	yomiOkure: number?,
+	kakiOkure: number?,
 }
 
+-- 遅れの台本で待つ関数（秒）。本物の時計には触れず、呼ぶ側が渡す
+export type Matsu = (byou: number) -> ()
+
 -- 包みが数えたもの。kotowatta は境界で断った数（下を呼んでいない）、koshou は台本で起こした失敗の数
+-- okure は台本で待たせた数
 export type Kazu = {
 	kotowatta: number,
 	koshou: number,
+	okure: number,
 }
 
 function KoshouKyokai.daihon(): Daihon
-	return { yomiMae = 0, kakiMae = 0, kakiAto = 0 }
+	return { yomiMae = 0, kakiMae = 0, kakiAto = 0, yomiOkure = 0, kakiOkure = 0 }
 end
 
 -- ストアの名前が試験専用か。名前は丸ごと一致で見る（頭や後ろが同じだけの名前は通さない）
@@ -138,13 +148,19 @@ end
 
 -- 保存先を、台本のとおりに失敗する包みで包む。名前が試験専用でなければ包まずに nil と理由を返す（下は呼ばない）。
 -- 包みは、鍵が試験専用の形でない読み書きを、台本を見る前・下を呼ぶ前にエラーで断る。
--- 3 つ目は数（台本は呼んだ側が持つ表をそのまま見るので、途中で書き換えられる）
-function KoshouKyokai.tsutsumu(name: unknown, shita: Hozonsaki, daihon: Daihon): (Hozonsaki?, Riyu, Kazu?)
+-- 3 つ目は数（台本は呼んだ側が持つ表をそのまま見るので、途中で書き換えられる）。
+-- matsu は遅れの台本で待つ関数。渡さないまま遅れの台本を使うと、下を呼ぶ前にエラーにする（黙って遅れなしで通さない）
+function KoshouKyokai.tsutsumu(
+	name: unknown,
+	shita: Hozonsaki,
+	daihon: Daihon,
+	matsu: Matsu?
+): (Hozonsaki?, Riyu, Kazu?)
 	local riyu = KoshouKyokai.storeHantei(name)
 	if riyu ~= "Ok" then
 		return nil, riyu, nil
 	end
-	local kazu: Kazu = { kotowatta = 0, koshou = 0 }
+	local kazu: Kazu = { kotowatta = 0, koshou = 0, okure = 0 }
 	local function kagiWoMiru(key: string)
 		local kagiRiyu = KoshouKyokai.kagiHantei(key)
 		if kagiRiyu ~= "Ok" then
@@ -158,15 +174,37 @@ function KoshouKyokai.tsutsumu(name: unknown, shita: Hozonsaki, daihon: Daihon):
 			error(`故障試験の台本: {bun}`, 0)
 		end
 	end
+	-- 遅れの秒を取り出して 0 に戻す（次の 1 回だけ）。待つ関数が無ければエラー
+	local function okureWoToru(basho: "yomiOkure" | "kakiOkure"): number
+		local byou = daihon[basho] or 0
+		if byou <= 0 then
+			return 0
+		end
+		if matsu == nil then
+			error(`故障試験の台本: 遅れ（{basho}）には待つ関数が要る`, 0)
+		end
+		daihon[basho] = 0
+		kazu.okure += 1
+		return byou
+	end
 	local tsutsumi = {}
 	function tsutsumi.GetAsync(_: any, key: string): any
 		kagiWoMiru(key)
 		okosu("yomiMae", "読みの失敗")
-		return shita:GetAsync(key)
+		local byou = okureWoToru("yomiOkure")
+		local yonda = shita:GetAsync(key)
+		if byou > 0 and matsu ~= nil then
+			matsu(byou)
+		end
+		return yonda
 	end
 	function tsutsumi.UpdateAsync(_: any, key: string, update: (old: any) -> any): any
 		kagiWoMiru(key)
 		okosu("kakiMae", "書く前の失敗")
+		local byou = okureWoToru("kakiOkure")
+		if byou > 0 and matsu ~= nil then
+			matsu(byou)
+		end
 		local kaita = shita:UpdateAsync(key, update)
 		okosu("kakiAto", "書いた後の応答の失敗")
 		return kaita
