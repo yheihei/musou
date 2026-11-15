@@ -565,6 +565,15 @@ function GekihaEnshutsu.fudaOkibaOf(basho: Basho): FudaOkiba
 	return if basho.renzoku then "Fuda" else "Shirase"
 end
 
+-- 札の中身 fuda を出すか（#182 の PM判断 2026-11-15。本人「スマホ表示時の連続撃破数表示やめて欲しい。邪魔だから。」）。sumaho は
+-- スマホの小さい画面か（SmallScreen.isSumaho。クライアントの Ui.isSumaho）で、スマホでは「連続撃破 N」を、撃破の表示の札にも
+-- 知らせの並びの先頭の枠（fudaOkibaOf の Shirase）にも出さない（置き場所で決めないので、スマホにゲームパッドをつないで札を
+-- 置ける配置になっても出さない）。端に縮めた節目の文（fuda.fushime）は今までどおり出す。タブレットと PC は変えない。
+-- 連続撃破の数え方・段階・斬線・音（flush・otoOf）はここを通さず、今までどおり
+function GekihaEnshutsu.fudaDasuOf(fuda: Fuda, sumaho: boolean): boolean
+	return fuda.fushime ~= nil or not sumaho
+end
+
 -- 札の中身 fuda を出し直すとき（段階が上がったか節目）に、数（か節目の文）を広げる倍率。連続撃破は資料の A の 1.5 倍、
 -- 端に縮めた節目の文は少しだけ（RENZOKU_FUSHIME_POP）
 function GekihaEnshutsu.fudaPopOf(fuda: Fuda): number

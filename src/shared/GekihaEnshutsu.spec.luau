@@ -4,6 +4,7 @@ local Config = require("./Config")
 local GekihaEnshutsu = require("./GekihaEnshutsu")
 local HudKankaku = require("./HudKankaku")
 local Kanki = require("./Kanki")
+local SmallScreen = require("./SmallScreen")
 local Sounds = require("./Sounds")
 local Sumiobi = require("./Sumiobi")
 local TouchLayout = require("./TouchLayout")
@@ -1914,5 +1915,70 @@ test(
 			expect(basho.fushime).toBe(nil)
 			expect(basho.renzoku).toBe(nil)
 		end
+	end
+)
+
+test(
+	"スマホの小さい画面では連続撃破の札を出さない（札にも知らせの並びの枠にも）。節目の文とタブレット・PC は今までどおり",
+	function()
+		local renzoku: { GekihaEnshutsu.Fuda } = {}
+		for _, count in { 3, 9, 10, 20, 57 } do
+			table.insert(renzoku, { renzoku = count, dankai = GekihaEnshutsu.dankaiOf(count), made = 12 })
+		end
+		local fushime: GekihaEnshutsu.Fuda = { fushime = GekihaEnshutsu.fushimeText(100, 1), dankai = 3 }
+
+		-- スマホの横画面（タッチの端末で短い辺が SumahoShortSide 未満）。置き場所が札でも知らせの並びの枠でも出さない
+		for _, size in { { 667, 375 }, { 844, 390 }, { 932, 430 }, { 560, 240 } } do
+			local sumaho = SmallScreen.isSumaho(size[1], size[2], true)
+			expect(sumaho).toBe(true)
+			local touch = GekihaEnshutsu.touchBashoOf(TouchLayout.compute(size[1], size[2], nil, sumaho), 0)
+			-- スマホにゲームパッドをつないだとき（タッチの配置でなく PC の配置。札の場所がある）
+			local pad = GekihaEnshutsu.pcBashoOf(size[1], size[2], 0, 0, sumaho)
+			expect(GekihaEnshutsu.fudaOkibaOf(pad)).toBe("Fuda")
+			for _, basho in { touch, pad } do
+				local okiba = GekihaEnshutsu.fudaOkibaOf(basho)
+				expect(okiba == "Fuda" or okiba == "Shirase").toBe(true)
+				for _, fuda in renzoku do
+					expect(GekihaEnshutsu.fudaDasuOf(fuda, sumaho)).toBe(false)
+				end
+				-- 端に縮めた節目の文は、同じ札・同じ枠に今までどおり出す
+				expect(GekihaEnshutsu.fudaDasuOf(fushime, sumaho)).toBe(true)
+			end
+		end
+		-- 窓口の SetSumaho On（PC の窓でも）は出さず、Off（スマホの大きさでも）は出す
+		expect(GekihaEnshutsu.fudaDasuOf(renzoku[1], SmallScreen.isSumaho(1920, 1080, false, "On"))).toBe(false)
+		expect(GekihaEnshutsu.fudaDasuOf(renzoku[1], SmallScreen.isSumaho(844, 390, true, "Off"))).toBe(true)
+
+		-- タブレット（タッチの端末で短い辺が SumahoShortSide 以上）と PC（タッチの端末でない。狭い窓も）は今までどおり
+		local hoka = {
+			{ 1024, 768, true },
+			{ 1180, 820, true },
+			{ 1366, 1024, true },
+			{ 1920, 1080, false },
+			{ 1280, 720, false },
+			{ 800, 400, false },
+		}
+		for _, case in hoka do
+			local sumaho = SmallScreen.isSumaho(case[1], case[2], case[3])
+			expect(sumaho).toBe(false)
+			for _, fuda in renzoku do
+				expect(GekihaEnshutsu.fudaDasuOf(fuda, sumaho)).toBe(true)
+			end
+			expect(GekihaEnshutsu.fudaDasuOf(fushime, sumaho)).toBe(true)
+		end
+
+		-- 出さないのは札だけ。連続撃破の数え方・段階・節目は、スマホかを読まずに同じ結果になる
+		local state = activeAt(98)
+		local flush = addAt(state, 101, 1)
+		assert(flush, "窓を閉じた飾り")
+		expect(flush.renzoku.count).toBe(3)
+		expect(flush.renzoku.dankai).toBe(1)
+		expect(flush.renzoku.agatta).toBe(true)
+		local fushimeFlush = flush.fushime
+		assert(fushimeFlush, "100 の節目")
+		expect(fushimeFlush.value).toBe(100)
+		expect(GekihaEnshutsu.fudaDasuOf({ fushime = fushimeFlush.text, dankai = flush.renzoku.dankai }, true)).toBe(
+			true
+		)
 	end
 )

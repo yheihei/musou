@@ -17,7 +17,10 @@
 --   札を置けない画面（タッチの配置の多く。GekihaEnshutsu.fudaOkibaOf）では、連続撃破と端に縮めた節目の文を、知らせの並び
 --   （右上、ミニマップの左）の先頭の枠に一時に出す（#182 の PM判断 2026-10-22 09:45。枠は HikeiNoticeController が
 --   setShiraseWaku で渡す。危機の知らせを先にし、ほかの知らせを消さない決まりは DaiEnshutsu.gekihaWakuOf。枠でも見出しと数を
---   分け、段階が上がったら数だけを広げて、払い・朱の斬線・飛沫を枠の中に出す）
+--   分け、段階が上がったら数だけを広げて、払い・朱の斬線・飛沫を枠の中に出す）。
+--   スマホの小さい画面（Ui.isSumaho）では「連続撃破 N」を札にも知らせの並びの枠にも出さない（#182 の PM判断 2026-11-15。
+--   GekihaEnshutsu.fudaDasuOf。出している間にスマホになったらすぐ消し、スマホでなくなったら次の飾りから出す）。数え方・
+--   斬線・数字の残像・音と、端に縮めた節目の文は今までどおり
 -- - 節目：画面の上寄りを横切る墨帯のカットイン（SumiobiHyoji。#182 の PM判断 2026-10-22 15:37・15:47。本人提供の見本の A の
 --   千人撃破と GIF）に大見出しを出す。墨の払いが左から伸び、白から薄い金の大見出しが現れて金の飛沫が広がり、格の秒数
 --   （FushimeTime）の後に DaiEnshutsu 節の Kieru 秒で消す（100ごと・500ごとは千人撃破より小さく出す）。撃破の数字の加算は
@@ -612,6 +615,10 @@ end
 -- （HikeiNoticeController が渡す setShiraseWaku）に出す。どちらにも出せなければ false。pop なら（軽減の間を除いて）少し広げて
 -- から戻す
 local function showTag(fuda: GekihaEnshutsu.Fuda, pop: boolean): boolean
+	-- スマホの小さい画面では、連続撃破の数を札にも知らせの並びの枠にも出さない（消すのは呼ぶ側）
+	if not GekihaEnshutsu.fudaDasuOf(fuda, Ui.isSumaho()) then
+		return false
+	end
 	local g = getGui()
 	local current = currentBasho()
 	local r = current.renzoku
@@ -824,6 +831,26 @@ local function renzokuKazari(mie: GekihaEnshutsu.RenzokuMie)
 	)
 end
 
+-- 札と、知らせの並びの先頭の枠の連続撃破の数を、飾り（墨の払い・朱の斬線・飛沫）と窓の残りの細線ごとすぐ消す（スマホの
+-- 小さい画面になったとき）。消している途中の札も残さない。連続撃破の数え方（renzokuCount・GekihaEnshutsu の状態）は変えない
+local function kakusuRenzoku()
+	local g = getGui()
+	cancel(renzokuTweens)
+	cancel(renzokuKazariTweens)
+	renzokuToken += 1
+	renzokuKazariToken += 1
+	g.renzokuObi.Size = UDim2.fromScale(1, 1)
+	g.renzokuShu.Visible = false
+	for _, dot in g.renzokuShibuki do
+		dot.Visible = false
+	end
+	g.renzoku.Visible = false
+	if shiraseWaku then
+		shiraseWaku.kesu(false)
+	end
+	fudaOkiba = nil
+end
+
 -- 札に連続撃破の数を出す（節目の文を出している間は、節目の後に出す）。文字の色は段階 dankai で白→薄い金→金にし、段階が
 -- 上がったとき（agatta）は数を広げて飾りを足す（知らせの並びの枠では、枠が数を広げて枠の中に飾りを出す）
 local function showRenzoku(count: number, dankai: number, agatta: boolean)
@@ -834,6 +861,10 @@ local function showRenzoku(count: number, dankai: number, agatta: boolean)
 	end
 	local mie = GekihaEnshutsu.renzokuMieOf(dankai)
 	local fuda: GekihaEnshutsu.Fuda = { renzoku = count, dankai = dankai, made = GekihaEnshutsu.renzokuDeadline(state) }
+	if not GekihaEnshutsu.fudaDasuOf(fuda, Ui.isSumaho()) then
+		kakusuRenzoku()
+		return
+	end
 	if showTag(fuda, agatta) and fudaOkiba == "Fuda" and agatta and not isKeigen() then
 		renzokuKazari(mie)
 	end
@@ -861,8 +892,12 @@ local function showFushimeOnTag(fushime: GekihaEnshutsu.Fushime)
 		end
 		renzokuFushime = false
 		local count = renzokuCount
-		if count then
-			showTag({ renzoku = count, dankai = renzokuDankai, made = GekihaEnshutsu.renzokuDeadline(state) }, false)
+		local fuda: GekihaEnshutsu.Fuda? = if count
+			then { renzoku = count, dankai = renzokuDankai, made = GekihaEnshutsu.renzokuDeadline(state) }
+			else nil
+		-- スマホの小さい画面では連続撃破の数に戻さず、節目の文を消す
+		if fuda and GekihaEnshutsu.fudaDasuOf(fuda, Ui.isSumaho()) then
+			showTag(fuda, false)
 		else
 			fadeTag()
 		end
@@ -1157,6 +1192,19 @@ local function applyTouchLayout(layout: Ui.TouchLayout)
 	stopAll()
 	layoutFrame()
 	refreshBasho()
+end
+
+-- 安全な範囲・スマホの小さい画面か・タブレットかが変わった（Ui.setSumaho は onSafeAreaChanged で知らせる）。置き場所を決め直し、
+-- スマホの小さい画面になっていたら、出している連続撃破の数をすぐ消す（節目の文を出している間は節目の後。スマホでなく
+-- なったときは何も出さず、次の飾りから今までどおり出す）
+local function onSafeArea()
+	refreshBasho()
+	if gui and not renzokuFushime then
+		local fuda: GekihaEnshutsu.Fuda = { renzoku = renzokuCount or 0, dankai = renzokuDankai }
+		if not GekihaEnshutsu.fudaDasuOf(fuda, Ui.isSumaho()) then
+			kakusuRenzoku()
+		end
+	end
 end
 
 -- 飾ってよいかを決め直す（戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間）。外れたら飾りを止め、
@@ -1479,7 +1527,7 @@ function GekihaHyoji.start(isEventVisible: () -> boolean)
 	end)
 	PartyClient.changed:Connect(GekihaHyoji.refreshActive)
 	Ui.onTouchLayoutChanged(applyTouchLayout)
-	Ui.onSafeAreaChanged(refreshBasho)
+	Ui.onSafeAreaChanged(onSafeArea)
 	Ui.onTopbarChanged(refreshBasho)
 	-- 自分の秘計の帯か拠点の制圧の払いか危機が始まったら、出している節目の帯を打ち切る（大演出は同時に1件）
 	DaiEnshutsuKanri.onUchikiri("Fushime", uchikiriMidashi)

@@ -140,7 +140,8 @@
 --   （知らせを積まない）、連続撃破が途切れたら静かに消す。危機の知らせ（自分の軍の上忍の一時退避・再出撃不可・撤退）が出ている
 --   間と、ほかの知らせで並びが埋まっている間は出さない（DaiEnshutsu.gekihaWakuOf。撃破の札でほかの知らせを消さず、知らせが
 --   来たら隠して、空いたら連続撃破が続いていればまた出す）。確認用に、List の Attribute に出した回数（GekihaWakuKaisu）・
---   最後の文（SaigoGekihaWaku）・今見えているか（GekihaWakuMieru）を書く
+--   最後の文（SaigoGekihaWaku）・今見えているか（GekihaWakuMieru）を書く。スマホの小さい画面（Ui.isSumaho）では連続撃破を
+--   枠に出さず、端に縮めた節目の文だけを出す（#182 の PM判断 2026-11-15。GekihaEnshutsu.fudaDasuOf）
 -- - 撃破の札の枠も、撃破の表示の札と同じく小さい「連続撃破」の見出し（Midashi）と段階ごとに大きくする数（Suuji）に分け、段階が
 --   上がったら数だけを 1.5 倍から 0.25 秒で戻す（端に縮めた節目の文は少しだけ広げる。広げた数が枠からはみ出す倍率は下げる。
 --   並びは GekihaEnshutsu.shiraseNarabiOf）。段階が上がったときは、撃破の表示の札の墨の払い・短い朱の斬線（10 体から）・金の飛沫
@@ -734,7 +735,11 @@ local function gekihaMieruOf(): boolean
 			table.insert(shurui, shuruiOf[panel] or "Tsujo")
 		end
 	end
-	return gekiha.fuda ~= nil and DaiEnshutsu.gekihaWakuOf(shurui, maxNotices())
+	local fuda = gekiha.fuda
+	-- スマホの小さい画面では、連続撃破の数を枠に出さない（端に縮めた節目の文は出す。GekihaEnshutsu.fudaDasuOf）
+	return fuda ~= nil
+		and GekihaEnshutsu.fudaDasuOf(fuda, Ui.isSumaho())
+		and DaiEnshutsu.gekihaWakuOf(shurui, maxNotices())
 end
 
 local haichi: (dashita: Frame?) -> ()
