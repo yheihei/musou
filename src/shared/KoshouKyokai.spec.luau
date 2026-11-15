@@ -557,3 +557,303 @@ test(
 		expect(kazu.okure).toBe(0)
 	end
 )
+
+-- 接続の合成の比較（#190 の PM判断 2026-11-15 11:45）。PlayerStore の縫い目は足さず、1 つの作り物の世界を、
+-- 包みを通る試験の側と、包まない通常の側（TokugiStudio の Player_1 と Probe）の両方から使う。
+-- 通常の側は、試験の側の呼び出しの合間と、遅れの台本で待っている最中に読み書きする。
+-- 名前ごとに中身が分かれるのは作り物の作りで、本物の DataStore の根拠にはしない
+local TSUJO = "TokugiStudio"
+local TSUJO_KAGI = "Player_1"
+
+-- 名前が name の呼び出しの札だけを取り出す
+local function fudaNo(sekai: any, name: string): { [string]: number }
+	local fuda: { [string]: number } = {}
+	for ichi, kazu in sekai.yobidashi do
+		if string.sub(ichi, 1, #name + 1) == `{name}/` then
+			fuda[ichi] = kazu
+		end
+	end
+	return fuda
+end
+
+-- daihonAri: 試験の側に失敗 3 つと遅れ 2 つの台本を掛ける。tsujoAri: 通常の側を動かす。
+-- 試験の側の呼び出しは 7 回、通常の側は 5 回（確認の読み・読み・書きを 1 回ずつ）で、どちらも台本と相手の有無で数を変えない
+local function narabete(daihonAri: boolean, tsujoAri: boolean)
+	local sekai, tokei, daihon = newSekai(), newTokei(), KoshouKyokai.daihon()
+	local tsujo = sekai.hiraku(TSUJO)
+	local tsutsumi, _, kazu = KoshouKyokai.tsutsumu(SHIKEN, sekai.hiraku(SHIKEN), daihon, tokei.matsu)
+	assert(tsutsumi and kazu, "包めるはず")
+	local kagi = KoshouKyokai.kagi("Narabe", 1) :: string
+	local tsujoKekka: { any } = {}
+	local shikenKekka: { any } = {}
+	local machiNoAida = 0
+	local function tsujoWoYobu()
+		if not tsujoAri then
+			return
+		end
+		table.insert(tsujoKekka, tsujo:GetAsync("Probe") == nil)
+		table.insert(tsujoKekka, tsujo:GetAsync(TSUJO_KAGI) or 0)
+		table.insert(tsujoKekka, tsujo:UpdateAsync(TSUJO_KAGI, tasu))
+	end
+	-- 失敗は "x" で残す
+	local function shikenWoYomu()
+		local ok, yonda = pcall(tsutsumi.GetAsync, tsutsumi, kagi)
+		table.insert(shikenKekka, if ok then yonda else "x")
+	end
+	local function shikenWoKaku()
+		local ok, kaita = pcall(tsutsumi.UpdateAsync, tsutsumi, kagi, tasu)
+		table.insert(shikenKekka, if ok then kaita else "x")
+	end
+	-- 通常の側を、試験の側が待っている最中に動かす。待たなかったとき（台本なし）は、返った直後に動かす
+	local function machiNiHasamu(shiken: () -> ())
+		local hasanda = false
+		tokei.aida = function()
+			hasanda = true
+			machiNoAida += 1
+			tsujoWoYobu()
+		end
+		shiken()
+		tokei.aida = nil
+		if not hasanda then
+			tsujoWoYobu()
+		end
+	end
+
+	tsujoWoYobu()
+	shikenWoKaku()
+	if daihonAri then
+		daihon.yomiMae, daihon.kakiMae, daihon.kakiAto = 1, 1, 1
+	end
+	shikenWoYomu()
+	tsujoWoYobu()
+	shikenWoKaku()
+	tsujoWoYobu()
+	shikenWoKaku()
+	if daihonAri then
+		daihon.yomiOkure = 3
+	end
+	machiNiHasamu(shikenWoYomu)
+	if daihonAri then
+		daihon.kakiOkure = 2
+	end
+	machiNiHasamu(shikenWoKaku)
+	shikenWoYomu()
+	return {
+		tsujo = { kekka = tsujoKekka, fuda = fudaNo(sekai, TSUJO), atai = sekai.atai[TSUJO] },
+		shiken = {
+			kekka = shikenKekka,
+			fuda = fudaNo(sekai, SHIKEN),
+			atai = sekai.atai[SHIKEN],
+			kazu = kazu,
+			daihon = daihon,
+			matta = tokei.matta,
+		},
+		kagi = kagi,
+		machiNoAida = machiNoAida,
+		sekai = sekai,
+		tsutsumi = tsutsumi,
+	}
+end
+
+test(
+	"並べる（通常の側）: 試験の側の失敗と遅れの台本で、包まない通常の保存先の呼び出しの数・返った値・中身が変わらない",
+	function()
+		local kijun = narabete(false, true)
+		local daihonAri = narabete(true, true)
+		-- 基準: 確認の読み・読み・書きを 5 回ずつ。読みは前の値、書きは 1 ずつ増える
+		expect(kijun.tsujo.kekka).toEqual({ true, 0, 1, true, 1, 2, true, 2, 3, true, 3, 4, true, 4, 5 })
+		expect(kijun.tsujo.fuda).toEqual({
+			[`{TSUJO}/Get/Probe`] = 5,
+			[`{TSUJO}/Get/{TSUJO_KAGI}`] = 5,
+			[`{TSUJO}/Update/{TSUJO_KAGI}`] = 5,
+		})
+		expect(kijun.tsujo.atai).toEqual({ [TSUJO_KAGI] = 5 })
+		expect(kijun.shiken.kazu).toEqual({ kotowatta = 0, koshou = 0, okure = 0 })
+		expect(kijun.machiNoAida).toBe(0)
+		-- 台本ありでも、通常の側は基準と同じ
+		expect(daihonAri.tsujo).toEqual(kijun.tsujo)
+		-- 台本は起きている（失敗 3・遅れ 2）。通常の側の 2 回は、試験の側が待っている最中に動いた
+		expect(daihonAri.shiken.kazu).toEqual({ kotowatta = 0, koshou = 3, okure = 2 })
+		expect(daihonAri.shiken.matta).toEqual({ 3, 2 })
+		expect(daihonAri.machiNoAida).toBe(2)
+		-- 通常の側は待つ関数を 1 回も呼ばない（待ちは試験の側の 2 回だけ）
+		expect(kijun.shiken.matta).toEqual({})
+	end
+)
+
+test(
+	"並べる（試験の側）: 通常の側の読み書きの有無で、包みを通る呼び出しの数・返った値・中身・台本の残りが変わらない",
+	function()
+		for _, daihonAri in { true, false } do
+			local hitori = narabete(daihonAri, false)
+			local narabi = narabete(daihonAri, true)
+			expect(narabi.shiken).toEqual(hitori.shiken)
+			expect(hitori.tsujo).toEqual({ kekka = {}, fuda = {}, atai = {} })
+			expect(narabi.tsujo.atai).toEqual({ [TSUJO_KAGI] = 5 })
+		end
+		-- 台本あり: 書き 1／読みの失敗／書く前の失敗（入らない）／書いた後の失敗（入る）／遅れた読み 2／遅れた書き 3／読み 3
+		local ari = narabete(true, true).shiken
+		expect(ari.kekka).toEqual({ 1, "x", "x", "x", 2, 3, 3 })
+		expect(ari.fuda).toEqual({
+			[`{SHIKEN}/Update/Shiken_Narabe_1`] = 3,
+			[`{SHIKEN}/Get/Shiken_Narabe_1`] = 2,
+		})
+		expect(ari.atai).toEqual({ Shiken_Narabe_1 = 3 })
+		expect(ari.daihon).toEqual({ yomiMae = 0, kakiMae = 0, kakiAto = 0, yomiOkure = 0, kakiOkure = 0 })
+		-- 台本なし: 7 回とも通る
+		local nashi = narabete(false, true).shiken
+		expect(nashi.kekka).toEqual({ 1, 1, 2, 3, 3, 4, 4 })
+		expect(nashi.atai).toEqual({ Shiken_Narabe_1 = 4 })
+	end
+)
+
+test(
+	"並べる（混同）: 試験の名前には試験の鍵だけ、通常の名前には本人の鍵と確認の読みだけが届き、試行の名前と鍵は入れ替えられない",
+	function()
+		local narabi = narabete(true, true)
+		local sekai, tsutsumi = narabi.sekai, narabi.tsutsumi
+		-- 届いた呼び出しを全部見る
+		local mita = 0
+		for fuda in sekai.yobidashi do
+			local name, key = string.match(fuda, "^(%w+)/%a+/(.+)$")
+			assert(name and key, fuda)
+			local riyu = KoshouKyokai.kagiHantei(key)
+			if name == SHIKEN then
+				expect(riyu).toBe("Ok")
+			else
+				expect(name).toBe(TSUJO)
+				expect(riyu == "PlayerKagi" or riyu == "ProbeKagi").toBe(true)
+			end
+			mita += 1
+		end
+		expect(mita).toBe(5)
+		expect(narabi.shiken.kazu.kotowatta).toBe(0)
+		expect(sekai.atai[SHIKEN][TSUJO_KAGI]).toBe(nil)
+		expect(sekai.atai[TSUJO][narabi.kagi]).toBe(nil)
+
+		local mae = sekai.gokei
+		-- 試行の名前をそのまま鍵にしても、鍵を試行の名前にしても通らない
+		expect(KoshouKyokai.kagiHantei("Narabe")).toBe("HokaKagi")
+		expect(pcall(tsutsumi.GetAsync, tsutsumi, "Narabe")).toBe(false)
+		expect(pcall(tsutsumi.UpdateAsync, tsutsumi, "Narabe", tasu)).toBe(false)
+		expect(KoshouKyokai.kagi(narabi.kagi, 1)).toBe(nil)
+		expect(KoshouKyokai.kagi(TSUJO_KAGI, 1)).toBe(nil)
+		-- 鍵と試行の名前は、ストアの名前の代わりにもならない（包まない）。ストアの名前は鍵にならない
+		expect((KoshouKyokai.tsutsumu(narabi.kagi, sekai.hiraku(SHIKEN), KoshouKyokai.daihon()))).toBe(nil)
+		expect((KoshouKyokai.tsutsumu("Narabe", sekai.hiraku(SHIKEN), KoshouKyokai.daihon()))).toBe(nil)
+		expect(KoshouKyokai.kagiHantei(SHIKEN)).toBe("HokaKagi")
+		expect(pcall(tsutsumi.GetAsync, tsutsumi, SHIKEN)).toBe(false)
+		expect(sekai.gokei).toBe(mae)
+		expect(narabi.shiken.kazu.kotowatta).toBe(3)
+
+		-- 試行の名前か番号が違えば別の鍵で、値は別。Player・Probe を含むだけの試行の名前も、通常の鍵と交わらない
+		local betsu = {
+			KoshouKyokai.kagi("Narabe", 2) :: string,
+			KoshouKyokai.kagi("Narabe2", 1) :: string,
+			KoshouKyokai.kagi("Player1", 1) :: string,
+			KoshouKyokai.kagi("Probe2", 1) :: string,
+		}
+		expect(betsu).toEqual({ "Shiken_Narabe_2", "Shiken_Narabe2_1", "Shiken_Player1_1", "Shiken_Probe2_1" })
+		for ban, kagi in betsu do
+			for _ = 1, ban do
+				tsutsumi:UpdateAsync(kagi, tasu)
+			end
+		end
+		expect(sekai.atai[SHIKEN]).toEqual({
+			Shiken_Narabe_1 = 3,
+			Shiken_Narabe_2 = 1,
+			Shiken_Narabe2_1 = 2,
+			Shiken_Player1_1 = 3,
+			Shiken_Probe2_1 = 4,
+		})
+		expect(sekai.atai[TSUJO]).toEqual({ [TSUJO_KAGI] = 5 })
+		expect(fudaNo(sekai, TSUJO)).toEqual(narabi.tsujo.fuda)
+	end
+)
+
+-- 本物の PlayerStore（通常の Tokugi）を動かしながら、試験の側の包みを遅れの台本で待たせる。待つ関数は作り物の世界の時計を
+-- 進めるので、試験の側が待つ間に通常の読み込みと保存が進む。okure が false のときは、包みを呼ばずに同じ秒だけ時計を進める。
+-- 包みの下は別の作り物の保存先で、PlayerStore にはつないでいない（縫い目は未実装）
+local function tsujoToOkure(okure: boolean)
+	local Config = require("./Config")
+	local world = DataStoreWorld.newWorld(oboeta(5), { studio = true })
+	local PlayerStore = world.loadPlayerStore()
+	local store = PlayerStore.new(SPEC)
+	local sekai, daihon = newSekai(), KoshouKyokai.daihon()
+	local matta: { number } = {}
+	local tsutsumi, _, kazu = KoshouKyokai.tsutsumu(SHIKEN, sekai.hiraku(SHIKEN), daihon, function(byou: number)
+		table.insert(matta, byou)
+		world.clock.advance(byou)
+	end)
+	assert(tsutsumi and kazu, "包めるはず")
+	local key = KoshouKyokai.kagi("Okure", 9) :: string
+	local shikenKekka: { any } = {}
+	local function matsu(yomi: boolean, byou: number)
+		if not okure then
+			world.clock.advance(byou)
+		elseif yomi then
+			daihon.yomiOkure = byou
+			table.insert(shikenKekka, tsutsumi:GetAsync(key) or 0)
+		else
+			daihon.kakiOkure = byou
+			table.insert(shikenKekka, tsutsumi:UpdateAsync(key, tasu))
+		end
+	end
+	store.start()
+	world.added.fire(PLAYER)
+	-- 通常の読み込みは、試験の側の読みが待っている間に済む
+	matsu(true, 1)
+	local yomi = PlayerStore.yomiBun(PLAYER)
+	store.change(PLAYER, YONHON)
+	-- 通常の保存は、試験の側の書きが待っている間に済む
+	matsu(false, 1)
+	local ichidome = { unsaved = store.isUnsaved(PLAYER), maki = maki(world.saved), yomi = yomi }
+	store.change(PLAYER, YONHON)
+	-- 帰還の待ちより長い遅れの間も同じ
+	matsu(true, Config.Ido.HozonMachi + 1)
+	local nidome =
+		{ unsaved = store.isUnsaved(PLAYER), maki = maki(world.saved), pending = store.describe(PLAYER).pending }
+	return {
+		tsujo = {
+			namae = world.namae,
+			kagi = world.kagi,
+			reads = world.reads,
+			attempts = world.attempts,
+			writes = world.writes,
+			probes = world.probes,
+			warnings = #world.warnings,
+			ichidome = ichidome,
+			nidome = nidome,
+		},
+		shiken = { kekka = shikenKekka, fuda = sekai.yobidashi, kazu = kazu, matta = matta },
+		nagai = Config.Ido.HozonMachi + 1,
+	}
+end
+
+test(
+	"通常の経路（遅れ）: 試験の側が合成の時計で待つ間に本物の PlayerStore の読み込みと保存が進み、数と値は包みを呼ばないときと同じ",
+	function()
+		local kijun = tsujoToOkure(false)
+		local okure = tsujoToOkure(true)
+		-- 基準: 読み込み 1・保存 2 と確認の読み 1
+		expect(kijun.tsujo.kagi).toEqual({ Player_1 = 3, Probe = 1 })
+		expect(kijun.tsujo.reads).toBe(1)
+		expect(kijun.tsujo.writes).toBe(2)
+		expect(kijun.tsujo.ichidome).toEqual({ unsaved = false, maki = 9, yomi = "TokugiStudio:Atta/1/0/0" })
+		expect(kijun.tsujo.nidome).toEqual({ unsaved = false, maki = 13, pending = 0 })
+		expect(kijun.tsujo.warnings).toBe(0)
+		expect(kijun.shiken.fuda).toEqual({})
+		expect(okure.tsujo).toEqual(kijun.tsujo)
+		for _, name in okure.tsujo.namae do
+			expect(name).toBe("TokugiStudio")
+		end
+		-- 試験の側は 3 回待ち、古い読み（書く前の 0、書いた後の 1）と書き 1 が返っている
+		expect(okure.shiken.kazu).toEqual({ kotowatta = 0, koshou = 0, okure = 3 })
+		expect(okure.shiken.matta).toEqual({ 1, 1, okure.nagai })
+		expect(okure.shiken.kekka).toEqual({ 0, 1, 1 })
+		expect(okure.shiken.fuda).toEqual({
+			[`{SHIKEN}/Get/Shiken_Okure_9`] = 2,
+			[`{SHIKEN}/Update/Shiken_Okure_9`] = 1,
+		})
+	end
+)
