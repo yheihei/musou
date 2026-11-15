@@ -799,11 +799,13 @@ function HonjinBunriService.start()
 			Shuryosen.seiatsu(record, os.clock())
 		end
 	end)
-	-- 首領が狙う相手のいない状態から出撃メンバーを狙った（向かって動き始めた）・型を出し始めた
+	-- 首領が狙う相手のいない状態から出撃メンバーを狙った（向かって動き始めた）・型を出し始めた。味方軍の下忍の個体を狙っていた
+	-- 状態（#102 の PM判断 2026-11-15）からの切り替えも、出撃メンバーを狙っていなかった状態として数える
 	JoninKotaiService.targetChanged:Connect(
 		function(id: string, target: Instance?, previous: Instance?, geigeki: boolean)
 			local record = current()
-			if record and id == shuryoId and target ~= nil and previous == nil and target:IsA("Player") then
+			local maeNashi = previous == nil or not previous:IsA("Player")
+			if record and id == shuryoId and target ~= nil and maeNashi and target:IsA("Player") then
 				Shuryosen.shuryoTarget(record, os.clock(), geigeki)
 			end
 		end
