@@ -760,6 +760,25 @@ PM判断（2026-10-22 13:45）で、狭まる幅で超える英語は、短い�
 | `HikeiNotice.Kigengire` | 知らせの下の文（効果が切れた） | {user}の効果が切れた | {user}'s effect wore off | `{user}` 発動者の名前 | `src/shared/HikeiNotice.luau:77` | 訳案 | 推定超過（667×375 の約263px から。14px で末尾を切る、20字の名前で英語は約277px で、約294px では9割を超えるだけ。前の見積もりの約288px では約294px のぎりぎりにしていた）、日本語の推定超過（667×375 から。日本語は約266px） |
 | `HikeiNotice.DetailFallback` | 知らせの下の文（理由の無い失敗） | 使えません | Can't use | なし | `src/shared/HikeiNotice.luau:80` | 訳案 | 英語は約64px |
 
+### 失敗の短い文（比較案）
+
+#144 の `cc0d56a5`（PM判断 2026-11-15 15:45）から、全文が拠点の固定札に掛かって置けない本人の失敗を、同じ理由の短い文で出す比較案がある（既定は出さない。窓口の `SetHikeiNoticeShiken <名前> tanbun on`）。
+文は `HikeiNotice.luau` の `failureTanbun` にあり、見出しは全文のときと同じ（秘計の名前か「秘計」）。
+コードを読んで書いた。英語の表示は入れていない。幅は見積もっていない。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `HikeiNotice.FailureTanbun.NoSlot` | 知らせの下の文（失敗の理由の短い文） | その番号は空き | Slot is empty | なし | `src/shared/HikeiNotice.luau:87` | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #144 |
+| `HikeiNotice.FailureTanbun.Used` | 知らせの下の文（失敗の理由の短い文） | 使用済み | Already used | なし | `src/shared/HikeiNotice.luau:88` | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #144 |
+| `HikeiNotice.FailureTanbun.NotBattle` | 知らせの下の文（失敗の理由の短い文） | 戦闘中のみ | Battle only | なし | `src/shared/HikeiNotice.luau:89` | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #144 |
+| `HikeiNotice.FailureTanbun.Down` | 知らせの下の文（失敗の理由の短い文） | 倒れていて不可 | Can't while down | なし | `src/shared/HikeiNotice.luau:90` | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #144 |
+| `HikeiNotice.FailureTanbun.NotReady` | 知らせの下の文（失敗の理由の短い文） | まだ使えない | Not ready yet | なし | `src/shared/HikeiNotice.luau:91` | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #144 |
+| `HikeiNotice.FailureTanbun.NoTarget` | 知らせの下の文（失敗の理由の短い文） | 近くに対象なし | No target nearby | なし | `src/shared/HikeiNotice.luau:92` | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #144。英語は全文（`HikeiNotice.Failure.NoTarget`）と同じ |
+| `HikeiNotice.FailureTanbun.AlreadyActive` | 知らせの下の文（失敗の理由の短い文） | すでに効果中 | Already in effect | なし | `src/shared/HikeiNotice.luau:93` | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #144。英語は全文（`HikeiNotice.Failure.AlreadyActive`）と同じ |
+| `HikeiNotice.FailureTanbun.LowTaikyu` | 知らせの下の文（失敗の理由の短い文） | 拠点の耐久不足 | Base durability too low | なし | `src/shared/HikeiNotice.luau:94` | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #144 |
+| `HikeiNotice.FailureTanbun.NoYobihei` | 知らせの下の文（失敗の理由の短い文） | 予備兵なし | No reserve troops | なし | `src/shared/HikeiNotice.luau:95` | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #144。英語は全文（`HikeiNotice.Failure.NoYobihei`）と同じ |
+| `HikeiNotice.FailureTanbun.NearTeki` | 知らせの下の文（失敗の理由の短い文） | 敵が近すぎる | Enemies too close | なし | `src/shared/HikeiNotice.luau:96` | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #144 |
+
 ### 上忍の一時退避と再出撃の知らせ
 
 #181 の `ed7399d`（PM判断 2026-10-21 20:14、本人の「退避したことが分かる表示」）から、上忍の軍団の様子が移ったら、出撃メンバー全員に1回だけ知らせる（`Remotes.NotifyGundan`）。
