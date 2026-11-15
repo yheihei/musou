@@ -3348,6 +3348,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Kaishi = Config.Kaishi
 	-- 目標の指示の丸い強調（#184。見た目だけ。値は Mokuhyo.spec.luau が確かめる）
 	SNAPSHOT.Mokuhyo = Config.Mokuhyo
+	-- 味方軍の前線の拠点の危機の案内（#134。値は KyotenKiki.spec.luau が確かめる）
+	SNAPSHOT.KyotenKiki = Config.KyotenKiki
 	expect(Config).toEqual(SNAPSHOT)
 	-- 確かめるために消した毒を戻す
 	for _, index in { 4, 5, 6 } do

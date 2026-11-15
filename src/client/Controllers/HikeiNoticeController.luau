@@ -13,6 +13,10 @@
 -- 途中で着いた将の鼓舞の士気の知らせ（Remotes.NotifyShiki。「敵の士気が上昇！」。#184 の PM判断追記 2026-11-10）も、同じ並びに
 -- 同じ枠と秒数で、士気を上げた軍の色の帯を付けて見出しだけで出す（文は ReplicatedStorage.Shared.ShikiNotice。到着の台詞の
 -- 順番待ちとは別の場所）。確認用に、List の Attribute に出した回数（ShikiShiraseKaisu）と最後の文（SaigoShikiShirase）を書く
+-- 味方軍の前線の拠点の危機の案内（#134 の PM判断 2026-11-15 11:45。「竹林が危ない！ 救援を」）も、同じ並びに同じ枠と秒数で、
+-- 自分の軍の色の帯を付けて見出しだけで出す（危機の知らせ。文は ReplicatedStorage.Shared.KyotenKiki）。サーバーの
+-- KyotenKikiService が拠点の Configuration の Attribute（KyotenKiki.ATTRIBUTE）に書く連番の変化を見る（拠点の制圧の知らせと
+-- 同じく、新しい Remote は作らない）。確認用に、List の Attribute に出した回数（KyotenKikiKaisu）と最後の文（SaigoKyotenKiki）を書く
 -- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」「アトザを撃破せよ！」。MokuhyoKanri の teijiSareta）も、同じ並びに
 -- 同じ枠と秒数で、金の帯と見出しだけで出し、効果音（Mokuhyo.OTO）を添える。ほかの知らせが続いても押し出さず（件数に数えない）、
 -- 戦闘の出撃メンバーの間から外れたら（決着・リザルト）、枠をすぐ消して音を止め、ミニマップの丸い強調もやめさせる。
@@ -157,6 +161,7 @@ local HikeiNoticeSousa = require(ReplicatedStorage.Shared.HikeiNoticeSousa)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
+local KyotenKiki = require(ReplicatedStorage.Shared.KyotenKiki)
 local ShikiNotice = require(ReplicatedStorage.Shared.ShikiNotice)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
@@ -268,6 +273,8 @@ local seiatsuKaisu = 0
 local seiatsuUchikiriKaisu = 0
 -- 出した士気の知らせの回数（確認用の Attribute に書く）
 local shikiKaisu = 0
+-- 出した拠点の危機の案内の数（確認用。List の Attribute の KyotenKikiKaisu）
+local kyotenKikiKaisu = 0
 -- 並びにある目標の指示の枠（#184。ほかの知らせで押し出さない。戦闘の外に出たらまとめて消す）と、出した回数（確認用の Attribute に書く）
 local mokuhyoOf: { [Frame]: boolean } = {}
 local mokuhyoKaisu = 0
@@ -2402,6 +2409,18 @@ local function showShiki(notice: ShikiNotice.Notice)
 	list:SetAttribute("SaigoShikiShirase", text)
 end
 
+-- 味方軍の前線の拠点の危機の案内（#134 の PM判断 2026-11-15 11:45。文は ReplicatedStorage.Shared.KyotenKiki）。帯は自分の軍の色。
+-- 危機の知らせ（撃破の札の枠より先にする）で、添える文は無いので、見出しを枠の高さの真ん中に置く
+local function showKyotenKiki(name: string)
+	local text = KyotenKiki.titleOf(name)
+	local _, title, detailLabel = showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true, "Kiki")
+	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
+	detailLabel.Visible = false
+	kyotenKikiKaisu += 1
+	list:SetAttribute("KyotenKikiKaisu", kyotenKikiKaisu)
+	list:SetAttribute("SaigoKyotenKiki", text)
+end
+
 -- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」など）。金の帯と見出しだけで出し、効果音を添える。ほかの知らせで
 -- 押し出さない（showPanel）。音は少しの間、良報・悪報の音を重ねない（秘計の発動の音と同じ扱い）
 local function showMokuhyo(taisho: string, text: string)
@@ -2985,6 +3004,22 @@ local function watchKyoten(kyoten: Instance)
 		if scene == "Seiatsu" and GekihaHyoji.isActive() then
 			local name = kyoten:GetAttribute("DisplayName")
 			showSeiatsu(if type(name) == "string" and name ~= "" then name else kyoten.Name)
+		end
+	end)
+	-- 危機の案内（サーバーの KyotenKikiService が連番を書く）。最初に見た値は覚えるだけで、自分の軍の拠点の間だけ出す
+	local kiki = kyoten:GetAttribute(KyotenKiki.ATTRIBUTE)
+	kyoten:GetAttributeChangedSignal(KyotenKiki.ATTRIBUTE):Connect(function()
+		local ima = kyoten:GetAttribute(KyotenKiki.ATTRIBUTE)
+		local kawatta = ima ~= kiki
+		kiki = ima
+		if
+			kawatta
+			and type(ima) == "number"
+			and kyoten:GetAttribute("Gun") == PLAYER_GUN
+			and GekihaHyoji.isActive()
+		then
+			local name = kyoten:GetAttribute("DisplayName")
+			showKyotenKiki(if type(name) == "string" and name ~= "" then name else kyoten.Name)
 		end
 	end)
 end

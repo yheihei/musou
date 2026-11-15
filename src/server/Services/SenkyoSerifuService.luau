@@ -135,6 +135,10 @@ local kaishiNagashita: { string } = {}
 local kaishiHidame: { at: number, player: string }? = nil
 local hidameConnections: { RBXScriptConnection } = {}
 
+-- 味方軍の拠点への接近の台詞（伊賀1は門前の B41・B42）を最後に送った時刻（os.clock）。この出撃で送っていなければ nil。
+-- 拠点の危機の案内（KyotenKikiService）が、台詞と重ねないために引く（#134 の PM判断 2026-11-15 11:45）
+local mikataSekkinAt: number? = nil
+
 local function log(message: string)
 	if logEnabled then
 		print(`[SenkyoSerifu] {message}`)
@@ -282,6 +286,9 @@ local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 		end
 		if SerifuService.play(entry.speaker, entry.hyojo, entry.id, members) then
 			log(`{describe(henka)} で、{entry.speaker} の台詞 {entry.id} を出した`)
+			if entry.kikkake == "Sekkin" and entry.gun == "Mikatagun" then
+				mikataSekkinAt = os.clock()
+			end
 			if henka.kikkake == "Kaishi" then
 				kaishiKiroku(entry.id)
 			end
@@ -447,6 +454,7 @@ local function stop()
 	lastHeiryoku = nil
 	taihi = TaihiSerifu.new()
 	table.clear(habukuJonin)
+	mikataSekkinAt = nil
 end
 
 local function onPhaseChanged(phase: StagePhase.Phase)
@@ -822,6 +830,12 @@ local function registerDebugCommands()
 			})
 		end
 	)
+end
+
+-- 味方軍の拠点への接近の台詞を最後に送ってからの秒。この出撃で送っていなければ nil
+function SenkyoSerifuService.mikataSekkinKara(): number?
+	local at = mikataSekkinAt
+	return if at then os.clock() - at else nil
 end
 
 function SenkyoSerifuService.start()

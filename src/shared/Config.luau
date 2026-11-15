@@ -1833,6 +1833,15 @@ export type MokuhyoSection = {
 	MaruFutosa: number,
 }
 
+export type KyotenKikiSection = {
+	Dasu: boolean,
+	CheckInterval: number,
+	Tsuzuku: number,
+	TaikyuRate: number,
+	SerifuMachi: number,
+	Taisho: { [string]: { string } },
+}
+
 export type SenkyoSerifuSection = {
 	CheckInterval: number,
 	SekkinRange: number,
@@ -2396,6 +2405,7 @@ export type Config = {
 	Ketchaku: KetchakuSection,
 	Kaishi: KaishiSection,
 	Mokuhyo: MokuhyoSection,
+	KyotenKiki: KyotenKikiSection,
 	SenkyoSerifu: SenkyoSerifuSection,
 	TaihiSerifu: TaihiSerifuSection,
 	Keshiki: KeshikiSection,
@@ -7644,6 +7654,22 @@ local Config: Config = {
 		MaruShuki = 1.2, -- 輪が1回広がって消えるまでの秒数（MaruTime の間くり返す）
 		MaruBairitsu = { 1, 3.4 }, -- 輪の大きさ（将の丸に対する倍率。広がり始めと終わり）
 		MaruFutosa = 2, -- 輪の線の太さ（ピクセル）
+	},
+
+	-- 味方軍の前線の拠点の危機の案内（#134 の PM判断 2026-11-15 11:45。判断と文は KyotenKiki.luau）。陥落の前に、右上の知らせの
+	-- 並びへ「{拠点}が危ない！ 救援を」を拠点ごとに1回だけ出す。既存の表示と比べるための案で、値は遊んで決めた値でない
+	KyotenKiki = {
+		Dasu = false, -- 案内を出すか（既定は出さない。窓口の SetKyotenKiki で切り替える。判断と記録は出さない間も続ける）
+		CheckInterval = 0.5, -- 拠点を見る間隔（秒）
+		-- 危険（攻める軍が範囲の中にいて、耐久が TaikyuRate 以下）がこの秒数続いたら出す。切れたら 0 から数え直す
+		Tsuzuku = 4,
+		TaikyuRate = 0.75, -- 危険とみなす、耐久の上限に対する割合（味方軍の通常拠点は上限 60 で 45 以下）
+		-- 味方軍の拠点への接近の台詞（伊賀1は門前の B41・B42）を出してからこの秒数は、案内を保留する（2本分の BattleTime）
+		SerifuMachi = 11,
+		-- ステージ ID から引く、対象の拠点 ID。表に無いステージは出さない（伊賀1は右筋の前線の竹林と川辺だけ）
+		Taisho = {
+			Iga1 = { "Chikurin", "Kawabe" },
+		},
 	},
 
 	-- 戦況の台詞。戦況の変化をきっかけに戦闘中の台詞を出す（発火の表は SenkyoSerifu.luau、文は Serifu.luau）
