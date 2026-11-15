@@ -16,7 +16,8 @@
 -- 味方軍の前線の拠点の危機の案内（#134 の PM判断 2026-11-15 11:45。「竹林が危ない！ 救援を」）も、同じ並びに同じ枠と秒数で、
 -- 自分の軍の色の帯を付けて見出しだけで出す（危機の知らせ。文は ReplicatedStorage.Shared.KyotenKiki）。サーバーの
 -- KyotenKikiService が拠点の Configuration の Attribute（KyotenKiki.ATTRIBUTE）に書く連番の変化を見る（拠点の制圧の知らせと
--- 同じく、新しい Remote は作らない）。確認用に、List の Attribute に出した回数（KyotenKikiKaisu）と最後の文（SaigoKyotenKiki）を書く
+-- 同じく、新しい Remote は作らない）。まとめた案内（「竹林・川辺が危ない！ 救援を」。既定は切の比較案）は、連番を書いた拠点の
+-- Attribute（KyotenKiki.ATTRIBUTE_ISSHO）にある拠点の名前も並べて 1 件で出す。確認用に、List の Attribute に出した回数（KyotenKikiKaisu）と最後の文（SaigoKyotenKiki）を書く
 -- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」「アトザを撃破せよ！」。MokuhyoKanri の teijiSareta）も、同じ並びに
 -- 同じ枠と秒数で、金の帯と見出しだけで出し、効果音（Mokuhyo.OTO）を添える。ほかの知らせが続いても押し出さず（件数に数えない）、
 -- 戦闘の出撃メンバーの間から外れたら（決着・リザルト）、枠をすぐ消して音を止め、ミニマップの丸い強調もやめさせる。
@@ -2533,8 +2534,9 @@ end
 
 -- 味方軍の前線の拠点の危機の案内（#134 の PM判断 2026-11-15 11:45。文は ReplicatedStorage.Shared.KyotenKiki）。帯は自分の軍の色。
 -- 危機の知らせ（撃破の札の枠より先にする）で、添える文は無いので、見出しを枠の高さの真ん中に置く
-local function showKyotenKiki(name: string)
-	local text = KyotenKiki.titleOf(name)
+-- names は危険な拠点の名前（まとめた案内は 2 つ以上。#134 の PM判断 2026-11-15 13:45 の比較案）
+local function showKyotenKiki(names: { string })
+	local text = KyotenKiki.matomeTitleOf(names)
 	local _, title, detailLabel = showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true, "Kiki")
 	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 	detailLabel.Visible = false
@@ -3140,8 +3142,20 @@ local function watchKyoten(kyoten: Instance)
 			and kyoten:GetAttribute("Gun") == PLAYER_GUN
 			and GekihaHyoji.isActive()
 		then
-			local name = kyoten:GetAttribute("DisplayName")
-			showKyotenKiki(if type(name) == "string" and name ~= "" then name else kyoten.Name)
+			-- まとめた案内は、一緒に出す拠点（サーバーが連番より先に書く）の名前も並べる
+			local names = {}
+			local narabi: { Instance } = { kyoten }
+			for _, id in KyotenKiki.isshoFromText(kyoten:GetAttribute(KyotenKiki.ATTRIBUTE_ISSHO)) do
+				local issho = kyoten.Parent and kyoten.Parent:FindFirstChild(id)
+				if issho then
+					table.insert(narabi, issho)
+				end
+			end
+			for _, each in narabi do
+				local name = each:GetAttribute("DisplayName")
+				table.insert(names, if type(name) == "string" and name ~= "" then name else each.Name)
+			end
+			showKyotenKiki(names)
 		end
 	end)
 end

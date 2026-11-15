@@ -867,7 +867,8 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `KyotenKiki.Title` | 拠点の危機の案内の見出し | {kyoten}が危ない！ 救援を | {kyoten} is in danger! Send help | `{kyoten}` 危険な拠点の名前（names.md の `Kyoten.*.Name`） | `src/shared/KyotenKiki.luau:103`（出すのは `src/client/Controllers/HikeiNoticeController.luau` の `showKyotenKiki`） | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #134 |
+| `KyotenKiki.Title` | 拠点の危機の案内の見出し | {kyoten}が危ない！ 救援を | {kyoten} is in danger! Send help | `{kyoten}` 危険な拠点の名前（names.md の `Kyoten.*.Name`） | `src/shared/KyotenKiki.luau:209`（出すのは `src/client/Controllers/HikeiNoticeController.luau` の `showKyotenKiki`） | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #134 |
+| `KyotenKiki.TitleMatome` | 拠点の危機の案内の見出し（短い間隔で危険になった拠点を1件にまとめたとき） | {kyoten1}・{kyoten2}が危ない！ 救援を | {kyoten1} and {kyoten2} are in danger! Send help | `{kyoten1}`・`{kyoten2}` 危険な拠点の名前（対象の表の順。伊賀1は竹林・川辺） | `src/shared/KyotenKiki.luau:213`（`matomeTitleOf`。名前を「・」でつないで `KyotenKiki.Title` に入れる） | 訳案 | まとめる比較案（既定は切。窓口の `SetKyotenKiki matome on`。PM判断 2026-11-15 13:45）。英語は主語が複数になり動詞の形が変わるので、ID を分けた。3つ以上の形は今の対象（2拠点）では出ない。幅は見積もっていない（見出しは幅に入らなければ縮む） |
 
 ### 士気の知らせ
 

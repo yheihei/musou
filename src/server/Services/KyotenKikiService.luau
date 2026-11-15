@@ -11,6 +11,9 @@
 --   間は、出さずに保留する（危険が続いていれば明けてから出す）
 -- - 案内を出すか（Dasu）の既定は出さない。出さない間も判断は続け、出すはずだった時刻を記録する（okutta が false。
 --   既存の表示と比べる用）。窓口の SetKyotenKiki で切り替える（サーバーを止めるまで続く）
+-- - まとめる比較案（Matomeru。既定は切。#134 の PM判断 2026-11-15 13:45）が入の間は、短い間隔で危険になった拠点を1件の案内に
+--   まとめる（判断は KyotenKiki.susumeruMina）。連番は一緒に出す拠点のうち表で最初の拠点にだけ書き、ほかの拠点の ID を
+--   その拠点の Attribute（KyotenKiki.ATTRIBUTE_ISSHO）に先に書く（単独の案内では空にする）。記録は一緒に出した拠点の全部に残す
 -- - 記録の時刻は、この出撃で最初に戦闘のフェーズに入ってからの秒。対象の拠点が相手の軍に取られた時刻も同じ時計で記録する
 --   （窓口の DumpKyotenKiki。決着の後も次の出撃まで残す）
 
@@ -45,6 +48,10 @@ type Annai = {
 	kogeki: number,
 	tsuzuki: number,
 	horyu: number,
+	-- ほかの拠点とまとめた案内か、集め待ちで待った秒、一緒に出したほかの拠点の ID（単独なら空）
+	matome: boolean,
+	machi: number,
+	issho: { string },
 	-- そのときの出撃メンバーの位置と、拠点の中心までの水平の距離
 	members: { { name: string, x: number, z: number, kyori: number } },
 }
@@ -56,13 +63,15 @@ type Kiroku = {
 	kanraku: number?,
 }
 
--- 今の設定（Config.luau の KyotenKiki 節の写し。窓口で Dasu・Tsuzuku・TaikyuRate を上書きする）
+-- 今の設定（Config.luau の KyotenKiki 節の写し。窓口で Dasu・Tsuzuku・TaikyuRate・Matomeru・MatomeMachi を上書きする）
 local settei: KyotenKiki.Params = table.clone(Config.KyotenKiki)
 -- この出撃のステージと、対象の拠点 ID（配置の順でなく表の順）
 local stageId: string? = nil
 local taisho: { string } = {}
 -- 拠点 ID から引く記録（次の出撃まで残す）
 local kiroku: { [string]: Kiroku } = {}
+-- まとめる比較案の集め待ちの状態（この出撃）
+local matome: KyotenKiki.Matome = KyotenKiki.newMatome()
 -- この出撃で最初に戦闘のフェーズに入った時刻（os.clock）
 local battleAt: number? = nil
 -- 案内の連番（サーバーを止めるまで増やす）
@@ -132,32 +141,57 @@ local function tick(dt: number)
 		battleAt = os.clock()
 	end
 	local kasanaru = KyotenKiki.kasanaruKa(SenkyoSerifuService.mikataSekkinKara(), settei)
+	local jotaiOf: { [string]: KyotenKiki.Jotai } = {}
+	local hyohonMap: { [string]: KyotenKiki.Hyohon } = {}
+	local kogekiOf: { [string]: number } = {}
 	for _, id in taisho do
 		local kyoten = KyotenService.get(id)
-		if not kyoten then
-			continue
+		if kyoten then
+			jotaiOf[id] = kirokuOf(id).jotai
+			hyohonMap[id], kogekiOf[id] = hyohonOf(kyoten)
 		end
-		local record = kirokuOf(id)
-		local hyohon, kogeki = hyohonOf(kyoten)
-		if not KyotenKiki.susumeru(record.jotai, hyohon, dt, kasanaru, PLAYER_GUN, settei) then
-			continue
+	end
+	local folder = ReplicatedStorage:FindFirstChild(KyotenService.FOLDER)
+	for _, annai in KyotenKiki.susumeruMina(matome, taisho, jotaiOf, hyohonMap, dt, kasanaru, PLAYER_GUN, settei) do
+		local names = {}
+		for _, id in annai.ids do
+			table.insert(names, nameOf(id))
 		end
-		local title = KyotenKiki.titleOf(nameOf(id))
-		record.annai = {
-			at = keika() or 0,
-			okutta = settei.Dasu,
-			title = title,
-			taikyu = Kyoten.displayTaikyu(kyoten.taikyu),
-			maxTaikyu = Kyoten.maxTaikyu(kyoten),
-			kogeki = kogeki,
-			tsuzuki = round(record.jotai.tsuzuki),
-			horyu = round(record.jotai.horyu),
-			members = membersOf(id),
-		}
+		local title = KyotenKiki.matomeTitleOf(names)
+		for _, id in annai.ids do
+			local kyoten = KyotenService.get(id)
+			if not kyoten then
+				continue
+			end
+			local record = kirokuOf(id)
+			local issho = {}
+			for _, other in annai.ids do
+				if other ~= id then
+					table.insert(issho, other)
+				end
+			end
+			record.annai = {
+				at = keika() or 0,
+				okutta = settei.Dasu,
+				title = title,
+				taikyu = Kyoten.displayTaikyu(kyoten.taikyu),
+				maxTaikyu = Kyoten.maxTaikyu(kyoten),
+				kogeki = kogekiOf[id] or 0,
+				tsuzuki = round(record.jotai.tsuzuki),
+				horyu = round(record.jotai.horyu),
+				matome = #annai.ids > 1,
+				machi = round(annai.machi),
+				issho = issho,
+				members = membersOf(id),
+			}
+		end
 		if settei.Dasu then
-			local folder = ReplicatedStorage:FindFirstChild(KyotenService.FOLDER)
-			local config = folder and folder:FindFirstChild(id)
+			-- 連番は最初の拠点にだけ書く（クライアントは連番の変化 1 回で 1 件を出す）。一緒に出す拠点は先に書く
+			local config = folder and folder:FindFirstChild(annai.ids[1])
 			if config then
+				local issho = table.clone(annai.ids)
+				table.remove(issho, 1)
+				config:SetAttribute(KyotenKiki.ATTRIBUTE_ISSHO, KyotenKiki.isshoToText(issho))
 				renban += 1
 				config:SetAttribute(KyotenKiki.ATTRIBUTE, renban)
 			end
@@ -169,6 +203,7 @@ local function onStarted(info: StageService.StartInfo)
 	stageId = info.stageId
 	taisho = KyotenKiki.taishoOf(info.stageId, settei)
 	table.clear(kiroku)
+	matome = KyotenKiki.newMatome()
 	battleAt = nil
 end
 
@@ -217,13 +252,28 @@ end
 local function registerDebugCommands()
 	DebugCommand.register(
 		"SetKyotenKiki",
-		"<on|off|default|reset> [続く秒] [耐久の割合]",
+		"<on|off|default|reset> [続く秒] [耐久の割合] | matome <on|off|default> [集め待ちの秒]",
 		"味方軍の前線の拠点の危機の案内（#134。伊賀1の竹林・川辺）を出すかを切り替える。on・off は続く秒（Tsuzuku）と"
 			.. "耐久の割合（TaikyuRate）も上書きできる。default は Config.luau の KyotenKiki 節の値に戻す。reset はこの出撃の"
-			.. "判断と記録を空にする（同じ出撃でもう一度確かめる用）。すぐ効き、サーバーを止めるまで続く（比べる確認用）",
+			.. "判断と記録を空にする（同じ出撃でもう一度確かめる用）。matome は、短い間隔で危険になった拠点を1件の案内に"
+			.. "まとめるか（Matomeru。#134 の PM判断 2026-11-15 13:45 の比較案）だけを切り替え、集め待ちの秒（MatomeMachi）も"
+			.. "上書きできる（出すか・続く秒・耐久の割合は変えない。matome default はこの 2 つだけ Config の値に戻す）。"
+			.. "すぐ効き、サーバーを止めるまで続く（比べる確認用）",
 		function(value, tsuzuku, rate)
-			if value == "reset" then
+			if value == "matome" then
+				if tsuzuku == "default" then
+					settei.Matomeru = Config.KyotenKiki.Matomeru
+					settei.MatomeMachi = Config.KyotenKiki.MatomeMachi
+				else
+					settei.Matomeru = tsuzuku == true or tsuzuku == "on" or tsuzuku == "true"
+					if rate ~= nil then
+						settei.MatomeMachi = DebugCommand.toNumber(rate, "集め待ちの秒")
+					end
+				end
+				matome = KyotenKiki.newMatome()
+			elseif value == "reset" then
 				table.clear(kiroku)
+				matome = KyotenKiki.newMatome()
 			elseif value == "default" then
 				settei = table.clone(Config.KyotenKiki)
 			else
@@ -237,6 +287,11 @@ local function registerDebugCommands()
 			end
 			return `拠点の危機の案内を{if settei.Dasu then "出す" else "出さない"}`
 				.. `（危険が {settei.Tsuzuku} 秒続き、耐久が上限の {settei.TaikyuRate} 以下）`
+				.. (
+					if settei.Matomeru
+						then `、短い間隔はまとめる（集め待ち {settei.MatomeMachi} 秒まで）`
+						else "、まとめない"
+				)
 		end
 	)
 	DebugCommand.register(
@@ -246,7 +301,9 @@ local function registerDebugCommands()
 			.. "経過秒、serifuKara は味方軍の拠点への接近の台詞を送ってからの秒。kyoten の sunda は出したか、kiken・tsuzuki・horyu は"
 			.. "今の危険と続いた秒と台詞で保留した秒、annai は出した（Dasu が切なら出すはずだった。okutta）時刻 at・文・耐久・"
 			.. "攻める軍の数・続いた秒・出撃メンバーの位置と拠点までの距離、kanraku は相手の軍に取られた時刻、yuyo は案内から"
-			.. "陥落までの秒（#134 の比べる確認用）",
+			.. "陥落までの秒。matomeru・matomeMachi はまとめる比較案の旗と集め待ちの上限、machi は今の集め待ちの秒（待って"
+			.. "いなければ無し）、annai の matome はほかの拠点とまとめた案内か、machi は集め待ちで待った秒、issho は一緒に出した"
+			.. "ほかの拠点の ID（#134 の比べる確認用）",
 		function()
 			local list = {}
 			for _, id in taisho do
@@ -258,6 +315,9 @@ local function registerDebugCommands()
 				tsuzuku = settei.Tsuzuku,
 				taikyuRate = settei.TaikyuRate,
 				serifuMachi = settei.SerifuMachi,
+				matomeru = settei.Matomeru,
+				matomeMachi = settei.MatomeMachi,
+				machi = if matome.machi then round(matome.machi) else nil,
 				stage = stageId,
 				elapsed = keika(),
 				serifuKara = if serifuKara then round(serifuKara) else nil,

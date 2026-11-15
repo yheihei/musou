@@ -1839,6 +1839,8 @@ export type KyotenKikiSection = {
 	Tsuzuku: number,
 	TaikyuRate: number,
 	SerifuMachi: number,
+	Matomeru: boolean,
+	MatomeMachi: number,
 	Taisho: { [string]: { string } },
 }
 
@@ -7667,6 +7669,12 @@ local Config: Config = {
 		TaikyuRate = 0.75, -- 危険とみなす、耐久の上限に対する割合（味方軍の通常拠点は上限 60 で 45 以下）
 		-- 味方軍の拠点への接近の台詞（伊賀1は門前の B41・B42）を出してからこの秒数は、案内を保留する（2本分の BattleTime）
 		SerifuMachi = 11,
+		-- 短い間隔で危険になった拠点を1件の案内（「竹林・川辺が危ない！ 救援を」）にまとめるか（#134 の PM判断 2026-11-15 13:45 の
+		-- 比較案。既定はまとめない。窓口の SetKyotenKiki matome で切り替える）
+		Matomeru = false,
+		-- まとめるとき、1件目が出せるようになってから、危険の数え中のほかの拠点を待つ上限（秒。仮）。数え中の拠点がこの秒数の
+		-- 中に続く秒へ届かないなら待たない（実測の2件の差は 2.1 秒、見る間隔は 0.5 秒）
+		MatomeMachi = 2.5,
 		-- ステージ ID から引く、対象の拠点 ID。表に無いステージは出さない（伊賀1は右筋の前線の竹林と川辺だけ）
 		Taisho = {
 			Iga1 = { "Chikurin", "Kawabe" },
