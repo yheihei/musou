@@ -105,6 +105,11 @@
 --     HikeiNoticeSousaMamoru と分類のときだけ。「n=回数 saigo=待たせた知らせの番号」）
 --   - JunMachi: 新しく届いた知らせを、保持している知らせの優先順の後ろで待たせた回数（切り替え HikeiNoticeYusenJun の
 --     ときだけ。「n=回数 saigo=待たせた知らせの番号」。待たせた知らせの保持の理由は Jun）
+--   - KeizokuTome: 見えている「本人が受けて今も続いている結果」を、効果が続いている間に届いた低い知らせに押し出させ
+--     なかった回数（切り替え HikeiNoticeKeizokuMamoru と分類のときだけ。「n=回数 saigo=待たせた知らせの番号」）
+--   - ShippaiTanbun: 固定札に掛かって全文が置けない本人の失敗を、短い文で出した記録（切り替え HikeiNoticeShippaiTanbun の
+--     ときだけ。「n=短い文で見せた数 kae=短い文へ替えた数 modoshi=短い文をやめて全文へ戻した数 saigo=番号」）。読めた秒は
+--     ShiraseKiroku の末尾の tb=（短い文で見えていた秒。yomi の内数）
 --   - KeizokuSage: 保持している間に本人が受けた効果が終わって、優先を下げた知らせ（切り替え HikeiNoticeKeizokuSage と分類の
 --     ときだけ。「n=下げた数 saigo=番号」）
 --   - SaigoMieta: 最後に初めて見せた知らせ（HikeiNoticeHoji.shiraseOf）。「番号:種類 basho=置き場所 machi=受け取ってから
@@ -298,6 +303,22 @@ local MOKUHYO_COLOR = Color3.fromRGB(255, 226, 120)
 
 -- 秘計の知らせ（発動・打ち消し・期限切れ・失敗）の見出しと添える文と、置き場所の状態（置き場所は HikeiNoticeOrikaeshi.haichiOf が
 -- 並びごと決める。#144 の PM判断 2026-11-14 11:00）
+-- 知らせ 1 件の実描画の結果（文ごとに持つ。HikeiWaku の同じ名前の欄）
+type Hakari = {
+	ueTashi: number,
+	ueNg: boolean,
+	shiboriNg: { [number]: boolean },
+	shiboriNgSubete: boolean,
+	hakatta: number,
+	motoNg: boolean,
+	shiboriTashi: number,
+	motoKagi: string?,
+	akirame: boolean,
+	eNg: boolean,
+	eTashi: number,
+	fNg: boolean,
+	fTashi: number,
+}
 type HikeiWaku = {
 	-- 保持の記録（HikeiNoticeHoji）の番号と、知らせの種類（HikeiNotice の kind）
 	id: number,
@@ -353,6 +374,19 @@ type HikeiWaku = {
 	-- 秘計 ID と、本人が受けた効果が続いているのを 1 回でも確かめたか（HikeiNoticeHoji.owariOf）
 	hikei: string?,
 	keizokuMita: boolean,
+	-- 本人の失敗の短い文（HikeiNotice.tanbunOf。無ければ nil）とその区切り、全文とその区切り、いま短い文にしているか
+	-- （bun が tanbun。測っている・見えている間だけ。保持は全文で持つ）、短い文でも置けなかったか（配置か会話の枠が変わる
+	-- まで試さない）、短い文へ替える前の全文の実描画の結果（全文へ戻すときに返す）、短い文で 1 回でも見せたか、短い文で
+	-- 見えていた秒
+	tanbun: string?,
+	tanKugiri: { string }?,
+	zenbun: string,
+	zenKugiri: { string }?,
+	tanbunChu: boolean,
+	tanbunNg: boolean,
+	zenJotai: Hakari?,
+	tanMieta: boolean,
+	tanYomi: number,
 	-- 記録（HikeiNoticeHoji.shiraseOf）。受け取った時刻、置き場所、1 回でも見せたか、受け取ってから初めて見えるまでの秒、
 	-- 見えていた秒（隠した間は入れない）、未解決に数えた理由、終わり方（省くと消え方から決める）
 	uketa: number,
@@ -386,6 +420,12 @@ local komaShindan = false
 -- 押し出しを止めた回数（切り替え HikeiNoticeSousaMamoru）と、優先順で新しい知らせを待たせた回数（HikeiNoticeYusenJun）
 local oshidashiTome = 0
 local junMachi = 0
+-- 見えている続いている結果の押し出しを止めた回数（切り替え HikeiNoticeKeizokuMamoru）と、本人の失敗を短い文で見せた数・
+-- 短い文へ替えた数・全文へ戻した数（HikeiNoticeShippaiTanbun）
+local keizokuTome = 0
+local tanbunMiseta = 0
+local tanbunKae = 0
+local tanbunModoshi = 0
 local hikeiId = 0
 -- 本人の操作との対応づけの記録（HikeiNoticeSousa。切り替えが off の間は進めない）
 local sousaJotai = HikeiNoticeSousa.new()
@@ -425,6 +465,10 @@ local function kaku(name: string, value: any)
 	if list:GetAttribute(name) ~= value then
 		list:SetAttribute(name, value)
 	end
+end
+
+local function kakuTanbun(id: number)
+	kaku("ShippaiTanbun", `n={tanbunMiseta} kae={tanbunKae} modoshi={tanbunModoshi} saigo={id}`)
 end
 
 local function kakuHoji()
@@ -611,6 +655,9 @@ local function kakusu(panel: Frame, labels: HikeiWaku)
 		local now = os.clock()
 		labels.nokori = HikeiNoticeHoji.yomuNokoriOf(labels.nokori, labels.miseta, now)
 		labels.yomi += math.max(now - labels.miseta, 0)
+		if labels.tanbunChu then
+			labels.tanYomi += math.max(now - labels.miseta, 0)
+		end
 		labels.mieru = false
 		panel:SetAttribute("KieruJikoku", nil)
 	end
@@ -655,6 +702,9 @@ local function shiraseOf(labels: HikeiWaku, owari: string?): string
 		yuko = GekihaHyoji.isActive(),
 		sousa = labels.sousa,
 		bunrui = if labels.bunrui then labels.bunrui.riyu else nil,
+		tanbun = if labels.tanMieta
+			then labels.tanYomi + (if labels.mieru and labels.tanbunChu then math.max(now - labels.miseta, 0) else 0)
+			else nil,
 	})
 end
 
@@ -678,6 +728,11 @@ local function miseru(panel: Frame, labels: HikeiWaku)
 		labels.mieru = true
 		labels.miseta = os.clock()
 		scheduleFade(panel, labels.nokori)
+	end
+	if labels.tanbunChu and not labels.tanMieta then
+		labels.tanMieta = true
+		tanbunMiseta += 1
+		kakuTanbun(labels.id)
 	end
 	if not labels.mietaKoto then
 		labels.mietaKoto = true
@@ -1128,6 +1183,80 @@ local function hojiTokei(panel: Frame, labels: HikeiWaku)
 	end)
 end
 
+-- 知らせの実描画の結果を取り出す・入れる（全文と短い文で別々に持つ。HikeiNoticeShippaiTanbun）
+local function hakariOf(labels: HikeiWaku): Hakari
+	return {
+		ueTashi = labels.ueTashi,
+		ueNg = labels.ueNg,
+		shiboriNg = labels.shiboriNg,
+		shiboriNgSubete = labels.shiboriNgSubete,
+		hakatta = labels.hakatta,
+		motoNg = labels.motoNg,
+		shiboriTashi = labels.shiboriTashi,
+		motoKagi = labels.motoKagi,
+		akirame = labels.akirame,
+		eNg = labels.eNg,
+		eTashi = labels.eTashi,
+		fNg = labels.fNg,
+		fTashi = labels.fTashi,
+	}
+end
+local function hakariNashi(): Hakari
+	return {
+		ueTashi = 0,
+		ueNg = false,
+		shiboriNg = {},
+		shiboriNgSubete = false,
+		hakatta = 0,
+		motoNg = false,
+		shiboriTashi = 0,
+		motoKagi = nil,
+		akirame = false,
+		eNg = false,
+		eTashi = 0,
+		fNg = false,
+		fTashi = 0,
+	}
+end
+local function hakariWoAteru(labels: HikeiWaku, h: Hakari)
+	labels.ueTashi, labels.ueNg, labels.shiboriNg, labels.shiboriNgSubete =
+		h.ueTashi, h.ueNg, h.shiboriNg, h.shiboriNgSubete
+	labels.hakatta, labels.motoNg, labels.shiboriTashi, labels.motoKagi =
+		h.hakatta, h.motoNg, h.shiboriTashi, h.motoKagi
+	labels.akirame, labels.eNg, labels.eTashi, labels.fNg, labels.fTashi = h.akirame, h.eNg, h.eTashi, h.fNg, h.fTashi
+end
+
+-- 本人の失敗の知らせを短い文へ替える（見えていない間だけ呼ぶ。置き場所は、呼んだ側が短い文で決めた結果を当てる）。全文の
+-- 実描画の結果は控えて、短い文は測っていない状態から始める
+local function tanbunNi(labels: HikeiWaku)
+	local tanbun = labels.tanbun
+	if not tanbun or labels.tanbunChu then
+		return
+	end
+	labels.zenJotai = hakariOf(labels)
+	hakariWoAteru(labels, hakariNashi())
+	labels.bun, labels.kugiri = tanbun, labels.tanKugiri
+	labels.tanbunChu = true
+	labels.kagi = nil
+	tanbunKae += 1
+	kakuTanbun(labels.id)
+end
+
+-- 短い文をやめて全文へ戻す（保持は全文で持つ。空きができたら全文から確かめ直す）。ng は、短い文でも置けなかったか
+-- （配置か会話の枠が変わるまで、短い文を試さない）
+local function tanbunModosu(labels: HikeiWaku, ng: boolean)
+	if not labels.tanbunChu then
+		return
+	end
+	hakariWoAteru(labels, labels.zenJotai or hakariNashi())
+	labels.zenJotai = nil
+	labels.bun, labels.kugiri = labels.zenbun, labels.zenKugiri
+	labels.tanbunChu = false
+	labels.tanbunNg = labels.tanbunNg or ng
+	tanbunModoshi += 1
+	kakuTanbun(labels.id)
+end
+
 -- 秘計の知らせを出さずに保持する（隠して並びから外す。元の幅でボタンを覆う形でも、切れた字でも出さない）。保持を始めたか
 local function horyuNi(
 	panel: Frame,
@@ -1138,6 +1267,8 @@ local function horyuNi(
 	now: number
 ): boolean
 	kakusu(panel, labels)
+	-- 短い文にしていた知らせは、全文へ戻して保持する。表示枠の空き待ち（Waku・Jun）でなければ、短い文でも置けなかった
+	tanbunModosu(labels, riyu ~= "Waku" and riyu ~= "Jun")
 	panel.Visible = false
 	utsushiKesu(panel)
 	if panel.Parent == betsu then
@@ -1219,6 +1350,20 @@ local function yuzuriModosu(saki: Frame): boolean
 	end
 	return modoshita
 end
+
+-- 本人が受けた効果が今も続いているかの事実（秘計ごと。keizokuWoMiru の説明。true は続いている、false は続いていない、
+-- nil は分からない）。見えている続いている結果を守る切り替え（HikeiNoticeKeizokuMamoru）も同じ事実を読む
+local DOYO_LABEL = "Doyo"
+local KEIZOKU: { [string]: () -> boolean? } = {
+	Daikatsu = function(): boolean?
+		local character = Players.LocalPlayer.Character
+		local head = if character then Appearance.headOf(character) else nil
+		if not head then
+			return nil
+		end
+		return head:FindFirstChild(DOYO_LABEL) ~= nil
+	end,
+}
 
 -- 並びの知らせの置き場所を 1 回決めて当てる。保持を始めた・出した知らせがあったかを返す
 -- - 並びの中身を会話の枠の下へ寄せるか（UIPadding の KaiwaOshi。#125 の PM判断 2026-11-10 18:03）は、出している件数と高さで決める
@@ -1395,6 +1540,17 @@ local function haichiIkkai(dashita: Frame?): boolean
 	local yuzuru: { [Frame]: Frame } = {}
 	local mamoruOn = shikenOf("mamoru", Config.TouchControls.HikeiNoticeSousaMamoru)
 	local junOn = shikenOf("jun", Config.TouchControls.HikeiNoticeYusenJun)
+	local keizokuOn = shikenOf("keizoku", Config.TouchControls.HikeiNoticeKeizokuMamoru)
+	local tanbunOn = shikenOf("tanbun", Config.TouchControls.HikeiNoticeShippaiTanbun)
+	-- 見えている知らせが「本人が受けて今も続いている結果」で、その効果が今も続いていると確かめられるか（切り替え
+	-- HikeiNoticeKeizokuMamoru のときだけ。続いているかは、サーバーが本人について置いた事実 KEIZOKU を今読む）
+	local function tsuzukuChu(l: HikeiWaku?): boolean
+		if not keizokuOn or not l or not l.bunrui or l.bunrui.riyu ~= "UketaIma" then
+			return false
+		end
+		local miru = if l.hikei then KEIZOKU[l.hikei] else nil
+		return HikeiNoticeHoji.tsuzukuOf(keizokuOn, if miru then miru() else nil)
+	end
 	-- 優先順で選ぶ切り替えのとき、空いた表示枠を保持している知らせと比べて取り合う、受け取ったばかりの知らせ
 	local shinMachi: { Frame } = {}
 	local shinJoho: { HikeiNoticeHoji.Shin } = {}
@@ -1427,8 +1583,9 @@ local function haichiIkkai(dashita: Frame?): boolean
 			continue
 		end
 		local furui: Frame? = nil
-		-- 今までの決まりならゆずっていた、見えている本人の操作の結果があったか
+		-- 今までの決まりならゆずっていた、見えている本人の操作の結果・続いている結果があったか
 		local tometa = false
+		local keizokuTometa = false
 		for j = #shown, 1, -1 do
 			local each = shown[j]
 			local eachLabels = orikaeshiOf[each]
@@ -1441,9 +1598,12 @@ local function haichiIkkai(dashita: Frame?): boolean
 				-- 受けた結果は、見えている本人の操作の結果にゆずらせない（分類を効かせる切り替えのときだけ分類が付く）。
 				-- 切り替え HikeiNoticeSousaMamoru なら、低い知らせにもゆずらせない
 				local furuiBunrui = if eachLabels then eachLabels.bunrui else nil
-				if HikeiNoticeHoji.yuzuruOf(labels.bunrui, furuiBunrui, mamoruOn) then
+				local tsuzuku = tsuzukuChu(eachLabels)
+				if HikeiNoticeHoji.yuzuruOf(labels.bunrui, furuiBunrui, mamoruOn, tsuzuku) then
 					furui = each
 					break
+				elseif tsuzuku and HikeiNoticeHoji.yuzuruOf(labels.bunrui, furuiBunrui, mamoruOn) then
+					keizokuTometa = true
 				elseif mamoruOn and HikeiNoticeHoji.yuzuruOf(labels.bunrui, furuiBunrui) then
 					tometa = true
 				end
@@ -1459,12 +1619,19 @@ local function haichiIkkai(dashita: Frame?): boolean
 				oshidashiTome += 1
 				kaku("OshidashiTome", `n={oshidashiTome} saigo={labels.id}`)
 			end
+			if keizokuTometa then
+				keizokuTome += 1
+				kaku("KeizokuTome", `n={keizokuTome} saigo={labels.id}`)
+			end
 		end
 	end
 
 	-- gekihaAri は、撃破の札の枠を並びに数えるか。3 つ目は、固定札と同居させる比較用の配置で固定札を動かす先（実際の
-	-- ピクセル。動かさなければ nil）
-	local function kimeru(gekihaAri: boolean): ({ Frame }, HikeiNoticeOrikaeshi.HaichiKekka, TouchLayout.Rect?)
+	-- ピクセル。動かさなければ nil）。4 つ目は、短い文なら置けると決めた本人の失敗の知らせ（切り替え HikeiNoticeShippaiTanbun。
+	-- 返した置き場所は短い文で決めてある。呼んだ側が、この結果を使うと決めてから文を替える）
+	local function kimeru(
+		gekihaAri: boolean
+	): ({ Frame }, HikeiNoticeOrikaeshi.HaichiKekka, TouchLayout.Rect?, { Frame })
 		local narabi: { Frame } = {}
 		if gekihaAri then
 			table.insert(narabi, gekiha.panel)
@@ -1535,8 +1702,67 @@ local function haichiIkkai(dashita: Frame?): boolean
 			})
 		end
 		local kekka = yobu(botan, hoka, eSakeru, fKoho, nil)
+		-- 固定札に掛かって全文が保持になる本人の失敗は、短い文で置けるかを 1 件ずつ確かめる（HikeiNoticeHoji.tanbunNiOf。
+		-- 置き場所は今までの決まりのまま。その知らせが保持から出て、保持が減るときだけ使う。置けなければ全文のまま保持）
+		local tanbunKouho: { Frame } = {}
+		if tanbunOn then
+			local function hojiKazuOf(k: HikeiNoticeOrikaeshi.HaichiKekka): number
+				local kazu = 0
+				for i, each in k.ken do
+					if ken[i].hikei and each.basho == "Hoji" then
+						kazu += 1
+					end
+				end
+				return kazu
+			end
+			for i, panel in narabi do
+				local labels = orikaeshiOf[panel]
+				local tanbun = if labels then labels.tanbun else nil
+				if
+					not labels
+					or not tanbun
+					or kekka.ken[i].basho ~= "Hoji"
+					or not HikeiNoticeHoji.tanbunNiOf({
+						on = tanbunOn,
+						shurui = labels.shurui,
+						riyu = kekka.ken[i].riyu,
+						ari = true,
+						chu = labels.tanbunChu,
+						ng = labels.tanbunNg,
+						mieru = labels.mieru,
+					})
+				then
+					continue
+				end
+				local mae = ken[i]
+				ken[i] = {
+					hikei = true,
+					title = labels.title.Text,
+					detail = tanbun,
+					detailKugiri = labels.tanKugiri,
+					kieru = labels.kieru,
+					ueTashi = 0,
+					ueNg = false,
+					shiboriNg = {},
+					shiboriNgSubete = false,
+					motoNg = false,
+					shiboriTashi = 0,
+					eNg = false,
+					eTashi = 0,
+					fNg = false,
+					fTashi = 0,
+				}
+				local ato = yobu(botan, hoka, eSakeru, fKoho, nil)
+				if ato.ken[i].basho ~= "Hoji" and hojiKazuOf(ato) < hojiKazuOf(kekka) then
+					kekka = ato
+					table.insert(tanbunKouho, panel)
+				else
+					ken[i] = mae
+				end
+			end
+		end
 		if not fudaKoho or not placement then
-			return narabi, kekka, nil
+			return narabi, kekka, nil, tanbunKouho
 		end
 		-- 固定札と同居させる比較用の配置（HikeiNoticeFuda）。保持になる秘計の知らせのいちばん上の 1 件に、候補が成立するかを
 		-- 計算で確かめ（SaigoFudaKoho に前後の占める範囲と不足を書く）、成立するなら固定札を動かした先の範囲で置き場所を
@@ -1551,7 +1777,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 		end
 		local labels = if saisho then orikaeshiOf[narabi[saisho]] else nil
 		if not saisho or not labels then
-			return narabi, kekka, nil
+			return narabi, kekka, nil, tanbunKouho
 		end
 		-- 並びで、この知らせより上に出しているほかの枠の高さ。下にも枠が出ているなら試さない（動かした固定札を、下の枠に
 		-- 重ねない）
@@ -1562,7 +1788,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 			end
 			if i > saisho then
 				kaku("SaigoFudaKoho", `{fudaKoho} Michi kakaru=NarabiShita`)
-				return narabi, kekka, nil
+				return narabi, kekka, nil, tanbunKouho
 			end
 			table.insert(ue, each.takasa)
 		end
@@ -1590,7 +1816,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 		kaku("SaigoFudaKoho", HikeiNoticeFuda.kirokuOf(hikaku))
 		local maeFuda, atoFuda = hikaku.mae.fuda, hikaku.ato.fuda
 		if fudaKoho == "FudaYoko" or hikaku.fuyo or not hikaku.hairu or not maeFuda or not atoFuda then
-			return narabi, kekka, nil
+			return narabi, kekka, nil, tanbunKouho
 		end
 		local irekae = fudaKoho == "Irekae"
 		local botanAto = botan
@@ -1612,9 +1838,9 @@ local function haichiIkkai(dashita: Frame?): boolean
 			end
 		end
 		if atoHoji >= hojiKazu then
-			return narabi, kekka, nil
+			return narabi, kekka, nil, tanbunKouho
 		end
-		return narabi, ato, atoFuda
+		return narabi, ato, atoFuda, tanbunKouho
 	end
 
 	-- 確認用の文字（SaigoHaichi・SaigoOkiba・SaigoOrikaeshi）
@@ -1700,6 +1926,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 	local gekihaAri = gekiha.panel.Visible
 	local narabi: { Frame }, kekka: HikeiNoticeOrikaeshi.HaichiKekka
 	local fudaIdo: TouchLayout.Rect? = nil
+	local tanbunKouho: { Frame } = {}
 	for _ = 1, Config.TouchControls.HikeiNoticeHoryuMax + 2 + #shinMachi do
 		if hojiKouho < aki then
 			-- 優先順で選ぶ切り替えのときは、受け取ったばかりの知らせも同じ並びに入れて選ぶ（shinJoho が空なら tsugiOf と同じ）
@@ -1715,7 +1942,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 				end
 			end
 		end
-		narabi, kekka, fudaIdo = kimeru(gekihaAri)
+		narabi, kekka, fudaIdo, tanbunKouho = kimeru(gekihaAri)
 		if gekihaAri and hojiKouho > 0 then
 			-- 撃破の札の枠は、秘計の知らせを保持している間だけ出ていることがある。枠が無ければ出せる知らせがあるなら、枠を隠して
 			-- 知らせを出す（撃破の札で知らせを止めない）
@@ -1727,7 +1954,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 				end
 			end
 			if not deru then
-				local nashiNarabi, nashiKekka, nashiFuda = kimeru(false)
+				local nashiNarabi, nashiKekka, nashiFuda, nashiTanbun = kimeru(false)
 				for i, panel in nashiNarabi do
 					local labels = orikaeshiOf[panel]
 					if labels and labels.hoji and nashiKekka.ken[i].basho ~= "Hoji" then
@@ -1738,7 +1965,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 					gekihaAri = false
 					gekiha.panel.Visible = false
 					list:SetAttribute("GekihaWakuMieru", false)
-					narabi, kekka, fudaIdo = nashiNarabi, nashiKekka, nashiFuda
+					narabi, kekka, fudaIdo, tanbunKouho = nashiNarabi, nashiKekka, nashiFuda, nashiTanbun
 				end
 			end
 		end
@@ -1757,6 +1984,13 @@ local function haichiIkkai(dashita: Frame?): boolean
 		end
 		if not ochita then
 			break
+		end
+	end
+	-- 短い文なら置けると決めた本人の失敗の知らせは、ここで文を替える（この後の置き場所は、短い文で決めた結果）
+	for _, panel in tanbunKouho do
+		local labels = orikaeshiOf[panel]
+		if labels then
+			tanbunNi(labels)
 		end
 	end
 	kakuHoji()
@@ -2219,6 +2453,8 @@ local KOMA_HIKAKU: { [string]: boolean } = {
 	sage = Config.TouchControls.HikeiNoticeKeizokuSage,
 	mamoru = Config.TouchControls.HikeiNoticeSousaMamoru,
 	jun = Config.TouchControls.HikeiNoticeYusenJun,
+	keizoku = Config.TouchControls.HikeiNoticeKeizokuMamoru,
+	tanbun = Config.TouchControls.HikeiNoticeShippaiTanbun,
 }
 local function komaShindanWoMiru()
 	local player = Players.LocalPlayer
@@ -2278,17 +2514,6 @@ end
 -- #144 の PM判断 2026-11-15 11:45）。続いているかは、サーバーが本人について置いた事実だけで決める: 大喝の動揺は、サーバーが
 -- 本人の頭に付ける「動揺」の札（DaikatsuService の Doyo。動揺が解けたら外す）。札を 1 回も見ていない間・体が無い間は
 -- 分からない（下げない）。経った秒数や、対象の載っていない期限切れの知らせからは決めない
-local DOYO_LABEL = "Doyo"
-local KEIZOKU: { [string]: () -> boolean? } = {
-	Daikatsu = function(): boolean?
-		local character = Players.LocalPlayer.Character
-		local head = if character then Appearance.headOf(character) else nil
-		if not head then
-			return nil
-		end
-		return head:FindFirstChild(DOYO_LABEL) ~= nil
-	end,
-}
 local function keizokuWoMiru()
 	if not shikenOf("sage", Config.TouchControls.HikeiNoticeKeizokuSage) then
 		return
@@ -2332,6 +2557,8 @@ local function applyLayout()
 			labels.motoNg, labels.shiboriTashi, labels.motoKagi = false, 0, nil
 			labels.akirame = false
 			labels.hakatta = 0
+			-- 短い文でも置けなかった印と、控えていた全文の実描画の結果も忘れる（新しい配置で確かめ直す）
+			labels.tanbunNg, labels.zenJotai = false, nil
 		else
 			panel.Size = UDim2.fromOffset(width, HEIGHT)
 		end
@@ -2549,13 +2776,16 @@ local function show(notice: HikeiNotice.Notice)
 		true
 	)
 	hikeiId += 1
+	local zenKugiri = uketaKugiri or HikeiNotice.detailKugiriOf(notice)
+	-- 本人の失敗の短い文（切り替え HikeiNoticeShippaiTanbun のときに、全文が固定札に掛かって置けなければ使う）
+	local tanbun, tanKugiri = HikeiNotice.tanbunOf(notice)
 	local labels: HikeiWaku = {
 		id = hikeiId,
 		shurui = notice.kind,
 		title = title,
 		detail = detail,
 		bun = detail.Text,
-		kugiri = uketaKugiri or HikeiNotice.detailKugiriOf(notice),
+		kugiri = zenKugiri,
 		mieru = false,
 		kieru = false,
 		hoji = false,
@@ -2586,6 +2816,15 @@ local function show(notice: HikeiNotice.Notice)
 		bunrui = if bunruiOn then HikeiNoticeBunrui.bunruiOf(notice) else nil,
 		hikei = notice.hikei,
 		keizokuMita = false,
+		tanbun = tanbun,
+		tanKugiri = tanKugiri,
+		zenbun = detail.Text,
+		zenKugiri = zenKugiri,
+		tanbunChu = false,
+		tanbunNg = false,
+		zenJotai = nil,
+		tanMieta = false,
+		tanYomi = 0,
 		uketa = now,
 		basho = "-",
 		mietaKoto = false,
@@ -3338,6 +3577,7 @@ function HikeiNoticeController.start()
 			if labels.akirame then
 				labels.motoNg, labels.akirame = false, false
 			end
+			labels.tanbunNg, labels.zenJotai = false, nil
 		end
 		haichi()
 	end)

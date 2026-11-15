@@ -300,3 +300,48 @@ test(
 		expect(HikeiNotice.hikakuChuOf({ koma = "On" }, kitei)).toBe(false)
 	end
 )
+
+test(
+	"失敗の短い文: 理由のすべてにあり、全文より短く、理由ごとに違い、区切りをつなぐと短い文になる。元の幅の 1 行に入る全角 7 字まで",
+	function()
+		local mita: { [string]: string } = {}
+		for _, failure in Hikei.useFailures do
+			local tanbun, kugiri = HikeiNotice.tanbunOf(notice("Shippai", nil, failure))
+			assert(tanbun and kugiri, failure)
+			expect(tanbun).toBe(HikeiNotice.failureTanbun[failure])
+			expect(table.concat(kugiri)).toBe(tanbun)
+			local nagasa = utf8.len(tanbun) :: number
+			expect(nagasa > 0 and nagasa <= 7).toBe(true)
+			expect(nagasa < (utf8.len(HikeiNotice.failureMessages[failure]) :: number)).toBe(true)
+			-- 別の理由と同じ文にしない（理由を取り違えない）
+			expect(mita[tanbun]).toBe(nil)
+			mita[tanbun] = failure
+		end
+		-- 理由の決め手の語を残す（番号・近く・戦闘中・倒れ・拠点の耐久・予備兵・敵が近い）
+		expect(HikeiNotice.failureTanbun.NoSlot).toBe("その番号は空き")
+		expect(HikeiNotice.failureTanbun.NoTarget).toBe("近くに対象なし")
+		expect(HikeiNotice.failureTanbun.NotBattle).toBe("戦闘中のみ")
+		expect(HikeiNotice.failureTanbun.Down).toBe("倒れていて不可")
+		expect(HikeiNotice.failureTanbun.LowTaikyu).toBe("拠点の耐久不足")
+		expect(HikeiNotice.failureTanbun.NoYobihei).toBe("予備兵なし")
+		expect(HikeiNotice.failureTanbun.NearTeki).toBe("敵が近すぎる")
+		-- 失敗でない知らせ・理由の無い失敗には無い
+		expect((HikeiNotice.tanbunOf(notice("Hatsudo", "Kishinka")))).toBe(nil)
+		expect((HikeiNotice.tanbunOf(notice("Kigengire", "Kishinka")))).toBe(nil)
+		expect((HikeiNotice.tanbunOf(notice("Shippai", nil, nil)))).toBe(nil)
+	end
+)
+
+test("比較用の切り替え keizoku・tanbun: 窓口の項目から Attribute の名前と値", function()
+	local name, value = HikeiNotice.parseShiken("keizoku", "on")
+	expect(name).toBe("HikeiNoticeKeizokuMamoru")
+	expect(value).toBe("On")
+	name, value = HikeiNotice.parseShiken("TANBUN", "off")
+	expect(name).toBe("HikeiNoticeShippaiTanbun")
+	expect(value).toBe("Off")
+	name, value = HikeiNotice.parseShiken("tanbun", "auto")
+	expect(name).toBe("HikeiNoticeShippaiTanbun")
+	expect(value).toBe(nil)
+	expect(table.find(HikeiNotice.SHIKEN_KOMOKU, "keizoku") ~= nil).toBe(true)
+	expect(table.find(HikeiNotice.SHIKEN_KOMOKU, "tanbun") ~= nil).toBe(true)
+end)

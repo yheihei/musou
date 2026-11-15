@@ -195,9 +195,19 @@ end
 -- 結果は、出す順が本人の操作の結果より後ろの知らせ（未確定 Mikakutei・種類の表のまま Shurui。期限切れなど）にもゆずらない
 -- （低い知らせは保持で待つ）。ゆずるのは、即時の危険（Kiken）と、本人の新しい操作の結果（Sousa）だけ。分類の理由で比べる
 -- （優先順の数は種類の端数を含むので、本人の新しい発動が古い失敗を置き換えられなくなる）
-function HikeiNoticeHoji.yuzuruOf(shin: Bunrui?, furui: Bunrui?, mamoru: boolean?): boolean
+--
+-- tsuzuku（切り替え HikeiNoticeKeizokuMamoru が入っていて、見えている furui の効果が今も続いていると確かめられたときだけ
+-- true。#144 の PM判断 2026-11-15 15:45「表示中で対処が必要な継続効果も、期限切れ等の低優先の新着では押し出さない」。省くと
+-- 今までどおり）なら、見えている「本人が受けて今も続いている結果」（UketaIma）も、低い知らせ（未確定・受けて終わった結果・
+-- 種類の表のまま）にゆずらない。ゆずるのは、即時の危険（Kiken）・新しく受けた続いている結果（UketaIma）・本人の操作の
+-- 結果（Sousa。本人の操作の結果を待たせない）だけ。効果が終わった・続いているか分からない知らせは守らない（呼ぶ側が
+-- tsuzuku を false にする。予約枠を作らない）
+function HikeiNoticeHoji.yuzuruOf(shin: Bunrui?, furui: Bunrui?, mamoru: boolean?, tsuzuku: boolean?): boolean
 	if not shin or not furui then
 		return true
+	end
+	if tsuzuku and furui.riyu == "UketaIma" then
+		return shin.riyu == "Kiken" or shin.riyu == "UketaIma" or shin.riyu == "Sousa"
 	end
 	if furui.riyu ~= "Sousa" then
 		return true
@@ -217,6 +227,41 @@ function HikeiNoticeHoji.owariOf(mita: boolean, ima: boolean?): (boolean, boolea
 		return true, false
 	end
 	return mita, mita and ima == false
+end
+
+-- 見えている「本人が受けて今も続いている結果」を守るか（yuzuruOf の tsuzuku）。on は切り替え HikeiNoticeKeizokuMamoru、
+-- ima は今の事実（true は続いている、false は続いていない、nil は分からない: 見張りの無い秘計・体が無い間）。続いていると
+-- 確かめられた間だけ守る（分からない間・終わった後は守らない。経った秒数からは決めない）
+function HikeiNoticeHoji.tsuzukuOf(on: boolean, ima: boolean?): boolean
+	return on and ima == true
+end
+
+-- 置けない本人の失敗を、短い文で置けるか確かめるか（切り替え HikeiNoticeShippaiTanbun。#144 の PM判断 2026-11-15 15:45
+-- 「小画面で全文が置けない時は、同じ失敗理由が分かる短文を既存の空きに出す比較から。空きがなければ保持」）
+export type TanbunInput = {
+	-- 切り替えが入っているか
+	on: boolean,
+	-- 知らせの種類と、全文が保持になった理由（HikeiNoticeOrikaeshi の Haichi の riyu。「絞れない理由/上に置けない理由」）
+	shurui: string,
+	riyu: string,
+	-- 短い文があるか（HikeiNotice.tanbunOf）、いま短い文にしているか、短い文でも置けなかったか（実描画で入らなかった・
+	-- 置いた後で置けなくなった。配置か会話の枠が変わるまで試さない）、いま見えているか（見えている知らせの文は替えない）
+	ari: boolean,
+	chu: boolean,
+	ng: boolean,
+	mieru: boolean,
+}
+
+-- 短い文を試すのは、失敗（本人にしか届かない。本人の操作の結果）で、全文が固定札に掛かって保持になるときだけ。表示枠の
+-- 空き待ち（Waku・Jun）や、ほかの理由だけの保持には使わない
+function HikeiNoticeHoji.tanbunNiOf(input: TanbunInput): boolean
+	if not input.on or input.shurui ~= "Shippai" or not input.ari then
+		return false
+	end
+	if input.chu or input.ng or input.mieru then
+		return false
+	end
+	return string.find(input.riyu, "KoteiFuda", 1, true) ~= nil
 end
 
 -- 集約の鍵。種類・秘計・発動者の軍・失敗の理由・発動者の名前がぜんぶ同じ知らせだけが同じ鍵になる
@@ -717,10 +762,13 @@ export type Shirase = {
 	-- 本人の操作の連番（サーバーが付けた知らせだけ）と、分類の理由（分類を付けた知らせだけ）
 	sousa: number?,
 	bunrui: string?,
+	-- 短い文で見えていた秒（短い文で 1 回でも見せた知らせだけ。yomi の内数）
+	tanbun: number?,
 }
 
 -- 「id:種類 basho=置き場所 machi=見えるまでの秒 [yomi=見えていた秒 owari=終わり方] mk=未解決の理由（無ければ -）
--- matome=まとめた数 yuko=1|0 [op=本人の操作の連番] [bn=分類の理由]」（op・bn はあるときだけ末尾に付く。2026-11-14）
+-- matome=まとめた数 yuko=1|0 [op=本人の操作の連番] [bn=分類の理由] [tb=短い文で見えていた秒]」（op・bn はあるときだけ
+-- 末尾に付く。2026-11-14。tb は短い文で見せた知らせだけ。2026-11-15）
 function HikeiNoticeHoji.shiraseOf(k: Shirase): string
 	local owari = ""
 	if k.owari then
@@ -732,6 +780,9 @@ function HikeiNoticeHoji.shiraseOf(k: Shirase): string
 	end
 	if k.bunrui then
 		ato ..= ` bn={k.bunrui}`
+	end
+	if k.tanbun then
+		ato ..= string.format(" tb=%.2f", k.tanbun)
 	end
 	return string.format(
 		"%d:%s basho=%s machi=%.2f%s mk=%s matome=%d yuko=%d%s",

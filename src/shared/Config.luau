@@ -2239,6 +2239,8 @@ export type TouchControlsSection = {
 	HikeiNoticeSousaMamoru: boolean,
 	HikeiNoticeYusenJun: boolean,
 	HikeiNoticeKomaShindan: boolean,
+	HikeiNoticeKeizokuMamoru: boolean,
+	HikeiNoticeShippaiTanbun: boolean,
 }
 
 export type SmallScreenSection = {
@@ -8369,6 +8371,15 @@ local Config: Config = {
 		-- 詳細計測は比較・診断中に限る」。既定は off で、比較用の切り替え・候補のどれかが既定と違う間だけ動く）。窓口の
 		-- SetHikeiNoticeShiken の koma（on・off は決め打ち、auto はこの既定）で本人ごとに切り替えられる
 		HikeiNoticeKomaShindan = false,
+		-- 見えている「本人が受けて今も続いている結果」（大喝の動揺）を、効果が続いている間だけ、後から届いた低い知らせ
+		-- （期限切れなど）に押し出させないか（#144 の PM判断 2026-11-15 15:45。HikeiNoticeHoji.yuzuruOf・tsuzukuOf。低い知らせは
+		-- 保持で待つ。効果が終わったら守らない。分類 HikeiNoticeBunrui を効かせている間だけ効く。既定は off）。窓口の
+		-- SetHikeiNoticeShiken の keizoku で本人ごとに切り替えられる
+		HikeiNoticeKeizokuMamoru = false,
+		-- 固定札に掛かって全文が置けない本人の失敗の知らせを、同じ理由の短い文（HikeiNotice.failureTanbun）で既存の置き場所に
+		-- 出すか（同じ PM判断。HikeiNoticeHoji.tanbunNiOf。短い文でも置けなければ今までどおり全文のまま保持。新しい札・場所は
+		-- 作らない。既定は off）。窓口の SetHikeiNoticeShiken の tanbun で本人ごとに切り替えられる
+		HikeiNoticeShippaiTanbun = false,
 	},
 
 	-- 小さい画面（スマホ横画面）の配置と、読める文字の大きさ。計算は SmallScreen.luau にある。

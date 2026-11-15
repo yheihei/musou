@@ -3238,6 +3238,8 @@ local SNAPSHOT = {
 		HikeiNoticeSousaMamoru = false,
 		HikeiNoticeYusenJun = false,
 		HikeiNoticeKomaShindan = false,
+		HikeiNoticeKeizokuMamoru = false,
+		HikeiNoticeShippaiTanbun = false,
 	},
 	SmallScreen = {
 		Width = 1000,

@@ -79,6 +79,41 @@ local failureKugiri: { [Hikei.UseFailure]: { string } } = {
 
 HikeiNotice.failureKugiri = failureKugiri
 
+-- 失敗の理由の短い文（#144 の PM判断 2026-11-15 15:45「小画面で全文が置けない時は、同じ失敗理由が分かる短文を既存の空きに
+-- 出す比較から」。切り替え HikeiNoticeShippaiTanbun のときだけ、固定札に掛かって全文が置けない本人の失敗に使う）。
+-- 理由ごとに違う文にし、全文の決め手の語（番号・近く・戦闘中・倒れ・拠点の耐久など）を残す。どれも元の幅の 1 行に入る長さ
+-- （全角 7 字まで）。英訳案は docs/i18n/hud.md の「失敗の短い文（比較案）」（英語の表示の切り替えはまだ無い）
+local failureTanbun: { [Hikei.UseFailure]: string } = {
+	NoSlot = "その番号は空き",
+	Used = "使用済み",
+	NotBattle = "戦闘中のみ",
+	Down = "倒れていて不可",
+	NotReady = "まだ使えない",
+	NoTarget = "近くに対象なし",
+	AlreadyActive = "すでに効果中",
+	LowTaikyu = "拠点の耐久不足",
+	NoYobihei = "予備兵なし",
+	NearTeki = "敵が近すぎる",
+}
+
+HikeiNotice.failureTanbun = failureTanbun
+
+-- 短い文の区切り（つなぐと failureTanbun の文になる）
+local failureTanbunKugiri: { [Hikei.UseFailure]: { string } } = {
+	NoSlot = { "その番号は", "空き" },
+	Used = { "使用済み" },
+	NotBattle = { "戦闘中のみ" },
+	Down = { "倒れていて", "不可" },
+	NotReady = { "まだ", "使えない" },
+	NoTarget = { "近くに", "対象なし" },
+	AlreadyActive = { "すでに", "効果中" },
+	LowTaikyu = { "拠点の", "耐久不足" },
+	NoYobihei = { "予備兵なし" },
+	NearTeki = { "敵が", "近すぎる" },
+}
+
+HikeiNotice.failureTanbunKugiri = failureTanbunKugiri
+
 -- 比較用の置き場所の候補を本人ごとに切り替える Player の Attribute（窓口の SetHikeiNoticeKoho が書く。"E" は候補 E（攻撃
 -- ボタンの下）、"F" は候補 F（固定札の下・画面の中央）、"EF" は両方（E が先）を試す、"Off" は試さない、無ければ Config.luau の
 -- TouchControls 節の HikeiNoticeEKoho・HikeiNoticeFKoho）
@@ -127,7 +162,10 @@ end
 -- （HikeiNoticeKeizokuSage。分類を効かせている間だけ効く）、mamoru は見えている本人の操作の結果を、後から届いた低い知らせに
 -- 押し出させないか（HikeiNoticeSousaMamoru。分類を効かせている間だけ効く）、jun は新しく届いた知らせを、保持している
 -- 知らせと同じ優先順で選ぶか（HikeiNoticeYusenJun）、koma はコマ単位の見張り（HikeiNoticeKoma）を動かすか
--- （HikeiNoticeKomaShindan。on・off は決め打ち、auto は既定と、比較用の切り替えのどれかが既定と違う間）
+-- （HikeiNoticeKomaShindan。on・off は決め打ち、auto は既定と、比較用の切り替えのどれかが既定と違う間）、keizoku は見えている
+-- 「本人が受けて今も続いている結果」を、効果が続いている間だけ、後から届いた低い知らせに押し出させないか
+-- （HikeiNoticeKeizokuMamoru。分類を効かせている間だけ効く）、tanbun は固定札に掛かって全文が置けない本人の失敗を、同じ理由の
+-- 短い文で既存の置き場所に出すか（HikeiNoticeShippaiTanbun）
 HikeiNotice.SHIKEN_ATTRIBUTE = {
 	bunrui = "HikeiNoticeBunrui",
 	sousa = "HikeiNoticeSousa",
@@ -137,9 +175,11 @@ HikeiNotice.SHIKEN_ATTRIBUTE = {
 	mamoru = "HikeiNoticeSousaMamoru",
 	jun = "HikeiNoticeYusenJun",
 	koma = "HikeiNoticeKomaShindan",
+	keizoku = "HikeiNoticeKeizokuMamoru",
+	tanbun = "HikeiNoticeShippaiTanbun",
 } :: { [string]: string }
 -- 窓口の SetHikeiNoticeShiken の項目（説明と断りの文に書く順）
-HikeiNotice.SHIKEN_KOMOKU = { "bunrui", "sousa", "jump", "fuda", "sage", "mamoru", "jun", "koma" }
+HikeiNotice.SHIKEN_KOMOKU = { "bunrui", "sousa", "jump", "fuda", "sage", "mamoru", "jun", "koma", "keizoku", "tanbun" }
 
 -- 窓口の SetHikeiNoticeShiken の項目と値（on・off・auto。jump は hoshu も on と同じ。大文字と小文字は問わない）から、書く
 -- Attribute の名前と値（"On"・"Off"。auto は消すので値は nil）。項目か値が違えば名前が nil
@@ -231,6 +271,21 @@ function HikeiNotice.detailOf(notice: Notice): string
 	end
 	local reason = notice.reason
 	return if reason then failureMessages[reason] or reason else "使えません"
+end
+
+-- 失敗の知らせの短い文と区切り（failureTanbun・failureTanbunKugiri）。失敗でない知らせ・理由の無い失敗・短い文の無い理由・
+-- 短い文が全文より短くない理由は nil（短い文へ替えない）
+function HikeiNotice.tanbunOf(notice: Notice): (string?, { string }?)
+	local reason = notice.reason
+	if notice.kind ~= "Shippai" or not reason then
+		return nil, nil
+	end
+	local tanbun = failureTanbun[reason]
+	local zenbun = failureMessages[reason]
+	if not tanbun or not zenbun or (utf8.len(tanbun) or 0) >= (utf8.len(zenbun) or 0) then
+		return nil, nil
+	end
+	return tanbun, failureTanbunKugiri[reason] or { tanbun }
 end
 
 -- 本人が敵の効果を実際に受けたか（敵の発動で、サーバーが「受け取る本人に効果がかかった」と載せた知らせだけ。#144 の PM判断

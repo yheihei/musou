@@ -781,3 +781,37 @@ test(
 		})).toBe(1)
 	end
 )
+
+test(
+	"失敗の短い文（HikeiNotice.failureTanbun）: 480x410・会話なし・通常の形の固定札で、全文が固定札に掛かって保持になる失敗（持ち込んでいない番号。実描画で 1 行に入らなかった文も）は、短い文なら元の場所の 1 行（高さ 48。固定札の上）に置ける",
+	function()
+		-- 全文: 見積もりで 2 行になる「持ち込んでいません」は保持（KoteiFuda）
+		local zen = HikeiNoticeFuda.hikakuOf(shippai(480, 410, "NoSlot"), "FudaYoke")
+		expect(zen.fuyo).toBe(false)
+		expect(zen.maeBasho).toBe("Hoji")
+		expect(string.find(zen.maeRiyu, "KoteiFuda", 1, true) ~= nil).toBe(true)
+		for _, riyu in Hikei.useFailures do
+			local input = shippai(480, 410, riyu)
+			input.detail = HikeiNotice.failureTanbun[riyu]
+			input.detailKugiri = HikeiNotice.failureTanbunKugiri[riyu]
+			local k = HikeiNoticeFuda.hikakuOf(input, "FudaYoke")
+			-- 元の決まりで置ける（比べる候補は要らない）。固定札は動かない
+			expect(k.fuyo).toBe(true)
+			expect(k.maeBasho).toBe("Moto")
+			expect(haniChikai(k.mae.shirase, 205.7, 36, 173.1, 48)).toBe(true)
+			expect(haniChikai(k.mae.fuda, 197.1, 94.3, 171.4, 42.9)).toBe(true)
+			local shirase = k.mae.shirase :: Rect
+			local fuda = k.mae.fuda :: Rect
+			expect(shirase.y + shirase.height <= fuda.y).toBe(true)
+		end
+		-- 全文は 1 行と見積もれても実描画で入らなかった（motoNg）失敗: 全文は保持、短い文（測っていない状態から）は置ける
+		local jitsu = shippai(480, 410, "NoTarget")
+		jitsu.jitsuKen = { hikei = true, motoNg = true, shiboriTashi = 0, fTashi = 0 }
+		jitsu.haichiRiyu = "KoteiFuda/KaiwaNashi"
+		expect(HikeiNoticeFuda.hikakuOf(jitsu, "FudaYoke").maeBasho).toBe("Hoji")
+		local tan = shippai(480, 410, "NoTarget")
+		tan.detail = HikeiNotice.failureTanbun.NoTarget
+		tan.detailKugiri = HikeiNotice.failureTanbunKugiri.NoTarget
+		expect(HikeiNoticeFuda.hikakuOf(tan, "FudaYoke").maeBasho).toBe("Moto")
+	end
+)

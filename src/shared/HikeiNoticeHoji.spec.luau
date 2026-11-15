@@ -794,3 +794,128 @@ test(
 		expect(HikeiNoticeHoji.sakiAriOf(k, shin[2])).toBe(true)
 	end
 )
+
+test(
+	"切り替え keizoku: 見えている続いている結果（UketaIma）は、効果が続いている間だけ、低い知らせにゆずらない。ゆずるのは即時の危険・新しく受けた続いている結果・本人の操作の結果",
+	function()
+		local ima = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki", uketa = "Tsuzuku" })
+		local sumi = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki", uketa = "Owari" })
+		local kiken = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki", kiken = true })
+		local sousa = HikeiNoticeHoji.bunruiOf({ shurui = "Shippai", dare = "Honnin", sousaKekka = true })
+		local mikakutei = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki", mikakutei = true })
+		local kigen =
+			HikeiNoticeHoji.bunruiOf({ shurui = "Kigengire", dare = "Teki", sousaKekka = false, kiken = false })
+		local hikui = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki", sousaKekka = false, kiken = false })
+		expect(ima.riyu).toBe("UketaIma")
+		expect(kigen.riyu).toBe("Shurui")
+		for _, mamoru in { false, true } do
+			-- 続いている間: 低い知らせ（期限切れ・敵の発動・未確定・受けて終わった結果）は待つ
+			expect(HikeiNoticeHoji.yuzuruOf(kigen, ima, mamoru, true)).toBe(false)
+			expect(HikeiNoticeHoji.yuzuruOf(hikui, ima, mamoru, true)).toBe(false)
+			expect(HikeiNoticeHoji.yuzuruOf(mikakutei, ima, mamoru, true)).toBe(false)
+			expect(HikeiNoticeHoji.yuzuruOf(sumi, ima, mamoru, true)).toBe(false)
+			-- 即時の危険・新しく受けた続いている結果・本人の操作の結果にはゆずる（本人の操作の結果を待たせない）
+			expect(HikeiNoticeHoji.yuzuruOf(kiken, ima, mamoru, true)).toBe(true)
+			expect(HikeiNoticeHoji.yuzuruOf(ima, ima, mamoru, true)).toBe(true)
+			expect(HikeiNoticeHoji.yuzuruOf(sousa, ima, mamoru, true)).toBe(true)
+			-- 効果が終わった・分からない・切り替えが off（tsuzuku が false・nil）なら、今までどおりゆずる（予約枠を作らない）
+			for _, shin in { kigen, hikui, mikakutei, sumi, kiken, ima, sousa } do
+				expect(HikeiNoticeHoji.yuzuruOf(shin, ima, mamoru, false)).toBe(true)
+				expect(HikeiNoticeHoji.yuzuruOf(shin, ima, mamoru)).toBe(true)
+			end
+			-- 見えているのが続いている結果でなければ、tsuzuku を渡しても今までと同じ（本人の操作の結果は mamoru の決まり）
+			for _, furui in { sumi, sousa, kigen, mikakutei, kiken } do
+				for _, shin in { kigen, hikui, mikakutei, sumi, kiken, ima, sousa } do
+					expect(HikeiNoticeHoji.yuzuruOf(shin, furui, mamoru, true)).toBe(
+						HikeiNoticeHoji.yuzuruOf(shin, furui, mamoru)
+					)
+				end
+			end
+		end
+		-- 分類が無い（分類の切り替えが off）なら、いつもゆずる
+		expect(HikeiNoticeHoji.yuzuruOf(nil, ima, false, true)).toBe(true)
+		expect(HikeiNoticeHoji.yuzuruOf(kigen, nil, false, true)).toBe(true)
+	end
+)
+
+test(
+	"切り替え keizoku: 守るのは、切り替えが入っていて、効果が今も続いていると確かめられた間だけ（分からない・終わった・off は守らない）",
+	function()
+		expect(Config.TouchControls.HikeiNoticeKeizokuMamoru).toBe(false)
+		expect(HikeiNoticeHoji.tsuzukuOf(true, true)).toBe(true)
+		expect(HikeiNoticeHoji.tsuzukuOf(true, false)).toBe(false)
+		expect(HikeiNoticeHoji.tsuzukuOf(true, nil)).toBe(false)
+		expect(HikeiNoticeHoji.tsuzukuOf(false, true)).toBe(false)
+		-- 効果が終わった後の待っている知らせは、既決どおり優先を下げる（sageru。守る決まりと別）
+		local j = HikeiNoticeHoji.new()
+		local ima = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki", uketa = "Tsuzuku" })
+		HikeiNoticeHoji.hajimeru(j, 1, "Hatsudo", 200, 48, "Waku", 0, nil, ima)
+		local ato = HikeiNoticeHoji.sageru(j, 1)
+		expect(ato ~= nil and ato.riyu == "UketaSumi").toBe(true)
+		-- 下げた後の分類は、tsuzuku を渡しても守らない
+		local kigen =
+			HikeiNoticeHoji.bunruiOf({ shurui = "Kigengire", dare = "Teki", sousaKekka = false, kiken = false })
+		expect(HikeiNoticeHoji.yuzuruOf(kigen, ato, false, true)).toBe(true)
+	end
+)
+
+test(
+	"切り替え tanbun: 短い文を試すのは、固定札に掛かって全文が保持になる本人の失敗だけ。表示枠の空き待ち・ほかの理由・見えている知らせ・もう試した知らせには使わない",
+	function()
+		expect(Config.TouchControls.HikeiNoticeShippaiTanbun).toBe(false)
+		local function input(kae: { [string]: any }?): HikeiNoticeHoji.TanbunInput
+			local i: HikeiNoticeHoji.TanbunInput = {
+				on = true,
+				shurui = "Shippai",
+				riyu = "KoteiFuda/KaiwaNashi",
+				ari = true,
+				chu = false,
+				ng = false,
+				mieru = false,
+			}
+			for k, v in kae or {} do
+				(i :: any)[k] = v
+			end
+			return i
+		end
+		expect(HikeiNoticeHoji.tanbunNiOf(input())).toBe(true)
+		expect(HikeiNoticeHoji.tanbunNiOf(input({ riyu = "Haba,KoteiFuda/Takasa" }))).toBe(true)
+		-- 切り替えが off・失敗でない・短い文が無い
+		expect(HikeiNoticeHoji.tanbunNiOf(input({ on = false }))).toBe(false)
+		expect(HikeiNoticeHoji.tanbunNiOf(input({ shurui = "Kigengire" }))).toBe(false)
+		expect(HikeiNoticeHoji.tanbunNiOf(input({ shurui = "Hatsudo" }))).toBe(false)
+		expect(HikeiNoticeHoji.tanbunNiOf(input({ ari = false }))).toBe(false)
+		-- もう短い文にしている・短い文でも置けなかった・見えている（見えている知らせの文は替えない）
+		expect(HikeiNoticeHoji.tanbunNiOf(input({ chu = true }))).toBe(false)
+		expect(HikeiNoticeHoji.tanbunNiOf(input({ ng = true }))).toBe(false)
+		expect(HikeiNoticeHoji.tanbunNiOf(input({ mieru = true }))).toBe(false)
+		-- 表示枠の空き待ち・固定札でない理由の保持
+		expect(HikeiNoticeHoji.tanbunNiOf(input({ riyu = "Waku" }))).toBe(false)
+		expect(HikeiNoticeHoji.tanbunNiOf(input({ riyu = "Jun" }))).toBe(false)
+		expect(HikeiNoticeHoji.tanbunNiOf(input({ riyu = "Haba/Takasa,Kaiwa" }))).toBe(false)
+	end
+)
+
+test(
+	"知らせの記録: 短い文で見せた知らせだけ、末尾に tb=短い文で見えていた秒 が付く。付かない知らせの文字は今までと同じ",
+	function()
+		local moto: HikeiNoticeHoji.Shirase = {
+			id = 7,
+			shurui = "Shippai",
+			basho = "Moto",
+			machi = 0.02,
+			yomi = 4.3,
+			owari = "Kieta",
+			mikaiketsu = "",
+			kasane = 0,
+			yuko = true,
+			sousa = 3,
+			bunrui = "Sousa",
+		}
+		local nashi = HikeiNoticeHoji.shiraseOf(moto)
+		expect(nashi).toBe("7:Shippai basho=Moto machi=0.02 yomi=4.30 owari=Kieta mk=- matome=0 yuko=1 op=3 bn=Sousa")
+		local ari = table.clone(moto)
+		ari.tanbun = 4.3
+		expect(HikeiNoticeHoji.shiraseOf(ari)).toBe(nashi .. " tb=4.30")
+	end
+)

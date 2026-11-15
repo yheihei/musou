@@ -944,8 +944,8 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"SetHikeiNoticeShiken",
-		"<プレイヤー名> <bunrui|sousa|jump|fuda|sage|mamoru|jun|koma> <on|off|auto>",
-		"本人の秘計の知らせの、比較用の切り替えを決める（bunrui は分類（本人の操作の結果・即時の危険・未確定）を保留の容量と落とす順・出す順へ効かせる、sousa は本人の操作の連番で別の操作の結果をまとめず、同じ秘計の新しい操作の結果が置き換えた本人の古い失敗を出さない（発動・打ち消し・期限切れは捨てない）、jump は候補 E・F が避けるジャンプを保守的な大きい範囲にする（hoshu でも同じ）、fuda は拠点の固定札を出している間だけ知らせの配置が固定札の場所を避ける（出していない間は空きを予約しない）、sage は保持している間に本人が受けた効果が終わった知らせの優先を下げる（bunrui が on の間だけ効く）、mamoru は見えている本人の操作の結果を、後から届いた低い知らせ（期限切れなど）に押し出させない（低い知らせは保持で待つ。bunrui が on の間だけ効く）、jun は新しく届いた知らせが空いた表示枠を直接取らず、保持している知らせと同じ優先順（同じ優先は古い順。置けない知らせはとばす）で選ぶ、koma はコマ単位の見張り（KomaKiroku・SaigoKoma・SaigoHojiMae）を動かす（on・off は決め打ち。auto は、ほかの切り替え・候補のどれかが既定と違う間だけ動く）。auto で Config.luau の TouchControls 節の既定（どれも off）に戻す）",
+		"<プレイヤー名> <bunrui|sousa|jump|fuda|sage|mamoru|jun|koma|keizoku|tanbun> <on|off|auto>",
+		"本人の秘計の知らせの、比較用の切り替えを決める（bunrui は分類（本人の操作の結果・即時の危険・未確定）を保留の容量と落とす順・出す順へ効かせる、sousa は本人の操作の連番で別の操作の結果をまとめず、同じ秘計の新しい操作の結果が置き換えた本人の古い失敗を出さない（発動・打ち消し・期限切れは捨てない）、jump は候補 E・F が避けるジャンプを保守的な大きい範囲にする（hoshu でも同じ）、fuda は拠点の固定札を出している間だけ知らせの配置が固定札の場所を避ける（出していない間は空きを予約しない）、sage は保持している間に本人が受けた効果が終わった知らせの優先を下げる（bunrui が on の間だけ効く）、mamoru は見えている本人の操作の結果を、後から届いた低い知らせ（期限切れなど）に押し出させない（低い知らせは保持で待つ。bunrui が on の間だけ効く）、jun は新しく届いた知らせが空いた表示枠を直接取らず、保持している知らせと同じ優先順（同じ優先は古い順。置けない知らせはとばす）で選ぶ、koma はコマ単位の見張り（KomaKiroku・SaigoKoma・SaigoHojiMae）を動かす（on・off は決め打ち。auto は、ほかの切り替え・候補のどれかが既定と違う間だけ動く）、keizoku は見えている「本人が受けて今も続いている結果」（大喝の動揺）を、効果が続いている間だけ、後から届いた低い知らせ（期限切れなど）に押し出させない（効果が終わったら守らない。bunrui が on の間だけ効く）、tanbun は固定札に掛かって全文が置けない本人の失敗を、同じ理由の短い文で今までの置き場所に出す（短い文でも置けなければ全文のまま保持）。auto で Config.luau の TouchControls 節の既定（どれも off）に戻す）",
 		function(name, komoku, value)
 			local player = DebugCommand.findPlayer(name)
 			local attribute, atai = HikeiNotice.parseShiken(komoku, value)
