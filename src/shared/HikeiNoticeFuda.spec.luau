@@ -671,3 +671,113 @@ test(
 		expect(table.concat(ng.kakaru, ",")).toBe("Shirase:Haba/KaiwaNashi/F:Jitsu")
 	end
 )
+
+test(
+	"固定札を出していない間は空きを予約しない: 既定は off でいつも避け、切り替えのときは出している間だけ避ける",
+	function()
+		expect(Config.TouchControls.HikeiNoticeFudaMieruDake).toBe(false)
+		expect(HikeiNoticeFuda.sakeruOf(false, false)).toBe(true)
+		expect(HikeiNoticeFuda.sakeruOf(false, true)).toBe(true)
+		expect(HikeiNoticeFuda.sakeruOf(true, true)).toBe(true)
+		expect(HikeiNoticeFuda.sakeruOf(true, false)).toBe(false)
+		local name, value = HikeiNotice.parseShiken("fuda", "on")
+		expect(name).toBe("HikeiNoticeFudaMieruDake")
+		expect(value).toBe("On")
+
+		-- buhinOf: 省くと今までどおり固定札が入る。fudaNashi なら固定札だけが抜け、ほかの部品は同じ
+		local layout = TouchLayout.compute(480, 410)
+		local botan, hoka = HikeiNoticeOrikaeshi.buhinOf(layout, nil)
+		local botanNashi, hokaNashi = HikeiNoticeOrikaeshi.buhinOf(layout, nil, true)
+		local _, hokaAri = HikeiNoticeOrikaeshi.buhinOf(layout, nil, false)
+		expect(#hokaAri).toBe(#hoka)
+		expect(#botanNashi).toBe(#botan)
+		expect(#hokaNashi).toBe(#hoka - 1)
+		local function ari(buhin: { HikeiNoticeFuda.Buhin }): boolean
+			for _, b in buhin do
+				if b.name == "KoteiFuda" then
+					return true
+				end
+			end
+			return false
+		end
+		expect(ari(hoka)).toBe(true)
+		expect(ari(hokaNashi)).toBe(false)
+		expect(ari(HikeiNoticeOrikaeshi.eSakeruOf(layout, nil, nil))).toBe(true)
+		expect(ari(HikeiNoticeOrikaeshi.eSakeruOf(layout, nil, nil, true))).toBe(false)
+	end
+)
+
+test(
+	"480x410: 固定札を出していない間（拠点の外）は、保持にならず元の場所に全文が出る。通常の形の固定札・スマホの省スペース版とは別の計測",
+	function()
+		-- 通常の形の固定札: 固定札が理由で保持。拠点の外は置ける
+		local tsujo = HikeiNoticeFuda.hikakuOf(shippai(480, 410), "Irekae")
+		expect(tsujo.fuyo).toBe(false)
+		expect(tsujo.maeBasho).toBe("Hoji")
+		expect(string.find(tsujo.maeRiyu, "KoteiFuda", 1, true) ~= nil).toBe(true)
+		expect(tsujo.fudaCompact).toBe(false)
+		expect(tsujo.soto.basho ~= "Hoji").toBe(true)
+		expect(tsujo.soto.riyu).toBe("")
+		local soto = tsujo.soto.shirase :: Rect
+		-- 並びの元の場所に 2 行（実 173.1x60）。通常の形の固定札の範囲に掛かる高さ（だから中にいる間は保持になる）
+		expect(chikai(soto.width, 173.1) and chikai(soto.height, 60)).toBe(true)
+		local fuda = tsujo.mae.fuda :: Rect
+		expect(TouchLayout.overlaps(soto, fuda, 0)).toBe(true)
+		expect(HikeiNoticeFuda.kasanariOf(fuda, { soto })).toBe(1)
+		-- スマホの省スペース版: 中にいても置ける。拠点の外も同じ場所
+		local input = shippai(480, 410)
+		input.sumaho = true
+		local sumaho = HikeiNoticeFuda.hikakuOf(input, "Irekae")
+		expect(sumaho.fuyo).toBe(true)
+		expect(sumaho.fudaCompact).toBe(true)
+		expect(sumaho.soto.basho).toBe(sumaho.maeBasho)
+		-- 窓口の返り値にも、別の計測として出る
+		local dump = HikeiNoticeFuda.dumpOf(480, 410, { shikai = {} }) :: any
+		expect(dump.soto.basho).toBe(tsujo.soto.basho)
+		expect(dump.soto.riyu).toBe("")
+		expect(#dump.soto.shirase).toBe(4)
+	end
+)
+
+test(
+	"重なりを決め直すきっかけ: 固定札の再表示・消えた・会話の開始・端末の区分の変更。出している拠点が替わっただけ・会話が終わっただけでは決め直さない",
+	function()
+		local function joken(fuda: string, kaiwa: boolean, kubun: string): HikeiNoticeFuda.Joken
+			return { fuda = fuda, kaiwa = kaiwa, kubun = kubun }
+		end
+		local function riyu(mae: HikeiNoticeFuda.Joken?, ato: HikeiNoticeFuda.Joken): string
+			return table.concat(HikeiNoticeFuda.saihanteiOf(mae, ato), ",")
+		end
+		expect(HikeiNoticeFuda.kubunOf(false, true, true)).toBe("PC")
+		expect(HikeiNoticeFuda.kubunOf(true, false, false)).toBe("Touch")
+		expect(HikeiNoticeFuda.kubunOf(true, true, false)).toBe("Sumaho")
+		expect(HikeiNoticeFuda.kubunOf(true, false, true)).toBe("Tablet")
+		expect(riyu(nil, joken("Nishi", true, "Touch"))).toBe("")
+		expect(riyu(joken("", false, "Touch"), joken("", false, "Touch"))).toBe("")
+		expect(riyu(joken("", false, "Touch"), joken("Nishi", false, "Touch"))).toBe("Fuda")
+		expect(riyu(joken("Nishi", false, "Touch"), joken("", false, "Touch"))).toBe("FudaKie")
+		expect(riyu(joken("Nishi", false, "Touch"), joken("Higashi", false, "Touch"))).toBe("")
+		expect(riyu(joken("Nishi", false, "Touch"), joken("Nishi", true, "Touch"))).toBe("Kaiwa")
+		expect(riyu(joken("Nishi", true, "Touch"), joken("Nishi", false, "Touch"))).toBe("")
+		expect(riyu(joken("Nishi", false, "Touch"), joken("Nishi", false, "Sumaho"))).toBe("Kubun")
+		expect(riyu(joken("", false, "PC"), joken("Nishi", true, "Touch"))).toBe("Fuda,Kaiwa,Kubun")
+	end
+)
+
+test(
+	"固定札に重なっている知らせの数: 接するだけ・固定札が出ていなければ数えない",
+	function()
+		local fuda: Rect = { x = 200, y = 94, width = 170, height = 43 }
+		expect(HikeiNoticeFuda.kasanariOf(nil, { fuda })).toBe(0)
+		expect(HikeiNoticeFuda.kasanariOf(fuda, {})).toBe(0)
+		-- 下端が固定札の上端に接する・1.7px 越える
+		expect(HikeiNoticeFuda.kasanariOf(fuda, { { x = 200, y = 34, width = 173, height = 60 } })).toBe(0)
+		expect(HikeiNoticeFuda.kasanariOf(fuda, { { x = 200, y = 35.7, width = 173, height = 60 } })).toBe(1)
+		-- 横にずれて掛からない知らせと、掛かる知らせ
+		expect(HikeiNoticeFuda.kasanariOf(fuda, {
+			{ x = 0, y = 90, width = 190, height = 60 },
+			{ x = 360, y = 100, width = 100, height = 10 },
+			{ x = 370, y = 100, width = 100, height = 10 },
+		})).toBe(1)
+	end
+)

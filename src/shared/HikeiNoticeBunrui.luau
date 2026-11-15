@@ -9,14 +9,15 @@
 --   HikeiNoticeBunrui（既定は off）のときだけ（HikeiNoticeController）
 --
 -- 秘計ごとの、敵が発動したときに判定に使えるデータ（HYO。docs/design.md の「秘計の知らせの分類」の表と同じ内容）
--- - Hokoku: 発動した瞬間に効果を直接受けたプレイヤーをサーバーが知っている（eikyo が Jibun なら本人が受けた結果、Nashi なら
---   種類の表のまま）。知らせは効果の後に届くので、回避の予告ではない（#144 の PM判断 2026-11-14 23:00 の 5）。受けた状態が
+-- - Hokoku: 発動した瞬間に実際に効果がかかったプレイヤーをサーバーが知っている（eikyo が Jibun なら本人が受けた結果、
+--   Nashi なら種類の表のまま。範囲にいても無敵などでかからなかった人は Nashi。kakattaOf。#144 の PM判断 2026-11-15 09:45）。知らせは効果の後に届くので、回避の予告ではない（#144 の PM判断 2026-11-14 23:00 の 5）。受けた状態が
 --   今も続くか（uketa）で即時性を分ける: 大喝は動揺が効果時間のあいだ続く（Tsuzuku。今も対応が要る）、大火計は受けた瞬間の
 --   ダメージと吹き飛びで終わる（Owari。今から避けられる危険として扱わない）
 -- - Kakushi: 置いた場所が相手に隠す情報で、効くのは後の引き金（位置から決めた値を送ると場所が漏れる。未確定）
 -- - Kijun: 対象と位置はあるが、プレイヤーには直接効かず、だれに対応が要るかの基準が無い（未確定）
 -- - Nashi: 対象が上忍・発動者の軍の拠点で、プレイヤーには効かない（危険でない）
 
+local HikeiNotice = require("./HikeiNotice")
 local HikeiNoticeHoji = require("./HikeiNoticeHoji")
 
 local HikeiNoticeBunrui = {}
@@ -84,6 +85,8 @@ export type Nakami = {
 	hikei: string?,
 	dare: string?,
 	eikyo: string?,
+	-- サーバーが載せた、本人が受けた効果の続き方（HikeiNotice.Notice の uketa。無ければ秘計の表）
+	uketa: string?,
 }
 
 -- 知らせの中身から、分類の入力（HikeiNoticeHoji.bunruiOf へ渡す）
@@ -113,7 +116,11 @@ function HikeiNoticeBunrui.nyuryokuOf(n: Nakami): HikeiNoticeHoji.BunruiInput
 	-- サーバーが「効果を直接受けた」と載せた知らせは、どの秘計でも本人が受けた結果。受けた状態が続くか分からない秘計
 	-- （表に無い・表に続き方が無い）は、続いている扱い（低へ落とさない）
 	if n.eikyo == "Jibun" then
-		input.uketa = if gyo and gyo.uketa then gyo.uketa else "Tsuzuku"
+		if n.uketa == "Tsuzuku" or n.uketa == "Owari" then
+			input.uketa = n.uketa
+		else
+			input.uketa = if gyo and gyo.uketa then gyo.uketa else "Tsuzuku"
+		end
 		return input
 	end
 	-- 危険でないと決められるのは、だれの発動か分かっていて、プレイヤーが対象にならない秘計か、サーバーが「受けていない」と
@@ -155,6 +162,57 @@ function HikeiNoticeBunrui.dareOf(
 		return "Honnin"
 	end
 	return if gun == uketeGun then "Mikata" else "Teki"
+end
+
+-- 発動した瞬間に効果を直接受けたプレイヤーの報告（HikeiService の Context の eikyo。サーバーだけが持つ）。hokoku は処理が
+-- 報告したか、uketa は実際に効果がかかったプレイヤー（発動者の ID と同じ UserId の文字列）、owari はそのうち、受けた効果が
+-- その瞬間に終わったプレイヤー（省くと秘計の表のまま）
+export type Hokoku = {
+	hokoku: boolean,
+	uketa: { [string]: boolean },
+	owari: { [string]: boolean }?,
+}
+
+-- 被ダメージの結果（DamageService.damage の返り値）から、その攻撃の効果が実際にかかったか。受けなかった（倒れている・決着の
+-- 演出の間で nil）・無敵（再出撃の保護・緊急回避・ダウン中など）・体力が減らず反応も始まらなかった当たりは、かかっていない
+function HikeiNoticeBunrui.kakattaOf(kekka: { result: string, amount: number, action: string? }?): boolean
+	if not kekka or kekka.result == "Invulnerable" then
+		return false
+	end
+	return kekka.amount > 0 or kekka.action ~= nil
+end
+
+-- サーバーが受け取る人 ukete へ送る知らせ（#144 の PM判断 2026-11-15 09:45）。notice は全員に共通の中身（種類・秘計・発動者の
+-- 名前と軍・失敗の理由）、hatsudosha は発動者の ID、uketeGun は受け取る人の軍、sousa は本人の操作の連番、hokoku は効果を
+-- 直接受けたプレイヤーの報告。受け取る人ごとに足すのは、だれの発動か（dare）・本人の操作の連番（本人の知らせだけ）・その人に
+-- 効果がかかったか（eikyo。発動で、処理が報告したときだけ）・かかった効果の続き方（uketa。かかった人で、報告があるときだけ）。
+-- どれも受け取る本人についての値 1 つで、対象の一覧・ほかの人の ID・位置（仕掛けの場所を含む）は入れない
+function HikeiNoticeBunrui.okuruOf(
+	notice: HikeiNotice.Notice,
+	hatsudosha: string,
+	ukete: string,
+	uketeGun: string,
+	sousa: number?,
+	hokoku: Hokoku?
+): HikeiNotice.Notice
+	local okuru: HikeiNotice.Notice = {
+		kind = notice.kind,
+		hikei = notice.hikei,
+		userName = notice.userName,
+		gun = notice.gun,
+		reason = notice.reason,
+	}
+	okuru.dare = HikeiNoticeBunrui.dareOf(hatsudosha, notice.gun, ukete, uketeGun)
+	if okuru.dare == "Honnin" then
+		okuru.sousa = sousa
+	end
+	if notice.kind == "Hatsudo" and hokoku then
+		okuru.eikyo = HikeiNoticeBunrui.eikyoOf(hokoku.hokoku, hokoku.uketa[ukete] == true)
+		if okuru.eikyo == "Jibun" and hokoku.owari and hokoku.owari[ukete] then
+			okuru.uketa = "Owari"
+		end
+	end
+	return okuru
 end
 
 return HikeiNoticeBunrui

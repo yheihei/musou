@@ -78,6 +78,69 @@ function HikeiNoticeFuda.kohoOf(value: unknown, kitei: string): Koho?
 	return nil
 end
 
+-- 知らせの配置が固定札の場所を避けるか（空きを予約するか。#144 の PM判断 2026-11-15 09:45）。mieruDake は切り替え
+-- （Config.luau の TouchControls 節の HikeiNoticeFudaMieruDake。既定は off）、deteiru は固定札を今出しているか。切り替えが
+-- off なら今までどおりいつも避け、on なら固定札を出している間だけ避ける
+function HikeiNoticeFuda.sakeruOf(mieruDake: boolean, deteiru: boolean): boolean
+	return not mieruDake or deteiru
+end
+
+-- 知らせと固定札の重なりを決め直すきっかけになる状態。fuda は固定札に出している拠点 ID（出していなければ空）、kaiwa は会話の
+-- 枠を出しているか、kubun は端末の区分（kubunOf）
+export type Joken = {
+	fuda: string,
+	kaiwa: boolean,
+	kubun: string,
+}
+
+-- 端末の区分。タッチの配置でなければ PC、タッチの配置はスマホの小さい画面（Sumaho）・タブレット（Tablet）・ほか（Touch）
+function HikeiNoticeFuda.kubunOf(touch: boolean, sumaho: boolean, tablet: boolean): string
+	if not touch then
+		return "PC"
+	end
+	return if sumaho then "Sumaho" elseif tablet then "Tablet" else "Touch"
+end
+
+-- 状態が mae から ato へ変わったときに、出ている知らせと固定札の重なりを決め直す理由（無ければ空。記録に書く順）。
+-- Fuda は固定札が出た（再表示）、FudaKie は固定札が消えた（空いた場所へ保持している知らせを出せる・動かしていた固定札の位置を
+-- 忘れる）、Kaiwa は会話の枠が出た、Kubun は端末の区分が変わった。出している拠点が替わっただけ・会話の枠が消えただけでは
+-- 決め直さない（ほかの決まりが見る）。mae が無い（最初）なら空
+function HikeiNoticeFuda.saihanteiOf(mae: Joken?, ato: Joken): { string }
+	local riyu: { string } = {}
+	if not mae then
+		return riyu
+	end
+	if mae.fuda == "" and ato.fuda ~= "" then
+		table.insert(riyu, "Fuda")
+	elseif mae.fuda ~= "" and ato.fuda == "" then
+		table.insert(riyu, "FudaKie")
+	end
+	if not mae.kaiwa and ato.kaiwa then
+		table.insert(riyu, "Kaiwa")
+	end
+	if mae.kubun ~= ato.kubun then
+		table.insert(riyu, "Kubun")
+	end
+	return riyu
+end
+
+-- 固定札（実描画の範囲。出していなければ nil）に重なっている知らせの数（shirase は見えている知らせの実描画の範囲。辺が
+-- 接するだけ・0.5px 未満の重なりは数えない）
+function HikeiNoticeFuda.kasanariOf(fuda: Rect?, shirase: { Rect }): number
+	if not fuda then
+		return 0
+	end
+	local kazu = 0
+	for _, r in shirase do
+		local yoko = math.min(r.x + r.width, fuda.x + fuda.width) - math.max(r.x, fuda.x)
+		local tate = math.min(r.y + r.height, fuda.y + fuda.height) - math.max(r.y, fuda.y)
+		if yoko >= 0.5 and tate >= 0.5 then
+			kazu += 1
+		end
+	end
+	return kazu
+end
+
 -- 文の高さの見積もり（文字数から。1 行の高さは文字の大きさ moji、全角は zenkaku 倍・半角は hankaku 倍の幅）。実際の行数は
 -- Roblox の描画で決まる
 function HikeiNoticeFuda.mitsumoriOf(moji: number, zenkaku: number, hankaku: number): HikeiNoticeOrikaeshi.Hakaru
@@ -166,6 +229,9 @@ export type Kekka = {
 	mae: Senyu,
 	ato: Senyu,
 	iru: Rect,
+	-- 固定札を出していない間（拠点の外）に、固定札の場所を避けない元の決まりで置いた結果（別の計測。#144 の PM判断
+	-- 2026-11-15 09:45。置き場所・保持の理由・占める範囲。Config.luau の TouchControls 節の HikeiNoticeFudaMieruDake のとき）
+	soto: { basho: string, riyu: string, shirase: Rect? },
 	-- 動かした後の固定札・知らせに掛かる部品の名前（操作ボタン・ほかの HUD・会話の枠 Kaiwa・移動スティックを出す範囲 Stick・
 	-- 並びに残る知らせ Narabi・安全な範囲の外側 Anzen。間は見ない重なりだけ）
 	kasanariFuda: { string },
@@ -424,6 +490,7 @@ local function hikakuIkkai(input: Input, koho: Koho): Kekka
 	end
 
 	local maeH = haichiOf(hoka, false, nil)
+	local sotoH = haichiOf(HikeiNoticeFuda.hokaOf(hokaKeisan, nil), false, nil)
 	-- 元の場所に元の幅で全文を出すのに要る範囲（折り返した実際の行数の高さ。実描画で測った大きさがあればその大きさ）
 	local gyo = HikeiNoticeOrikaeshi.gyoOf(haba, input.title, input.detail, input.detailKugiri, titleH, detailH)
 	-- haichiOf と同じ決め方: 元の幅の 1 行に全文が入り、実描画でも入っていたなら 1 行の高さ。入らなければ折り返した高さに、
@@ -495,6 +562,7 @@ local function hikakuIkkai(input: Input, koho: Koho): Kekka
 		mae = { shirase = haniOf(maeH), fuda = maeFuda },
 		ato = { shirase = haniOf(maeH), fuda = maeFuda },
 		iru = iru,
+		soto = { basho = sotoH.basho, riyu = sotoH.riyu, shirase = haniOf(sotoH) },
 		kasanariFuda = {},
 		kasanariShirase = {},
 		fusokuNani = "-",
@@ -956,7 +1024,8 @@ end
 -- 窓口の DumpHikeiNoticeFuda の返り値（JSON にする表）。画面の大きさ haba x takasa と settei（parseDump）から、失敗の知らせ
 -- （見出し「秘計」・理由 settei.riyu。省くと NoSlot）1 件の、全部の候補の結果。文の高さは文字数からの見積もり
 -- （hakari = "Mitsumori"。実描画の行数は tashi と shirase で渡す）。範囲は { x, y, 幅, 高さ }（実際のピクセル。小数 1 桁）。
--- 理由が違えば nil
+-- soto は、固定札を出していない間（拠点の外）に固定札の場所を避けずに置いた結果（通常の形の固定札・スマホの省スペース版
+-- （sumaho）の候補とは別の計測）。理由が違えば nil
 function HikeiNoticeFuda.dumpOf(haba: number, takasa: number, settei: DumpSettei): { [string]: any }?
 	local riyu = settei.riyu or "NoSlot"
 	local detail = (HikeiNotice.failureMessages :: { [string]: string })[riyu]
@@ -985,7 +1054,9 @@ function HikeiNoticeFuda.dumpOf(haba: number, takasa: number, settei: DumpSettei
 	}
 	local koho: { any } = {}
 	local kiroku: { string } = {}
+	local soto: { [string]: any }? = nil
 	for _, k in HikeiNoticeFuda.subeteOf(input) do
+		soto = soto or { basho = k.soto.basho, riyu = k.soto.riyu, shirase = haniHyo(k.soto.shirase) }
 		table.insert(koho, {
 			namae = k.namae,
 			kekka = if k.fuyo then "Fuyo" elseif k.hairu then "Oku" else "Michi",
@@ -1019,6 +1090,8 @@ function HikeiNoticeFuda.dumpOf(haba: number, takasa: number, settei: DumpSettei
 		riyu = riyu,
 		bun = detail,
 		hakari = "Mitsumori",
+		-- 固定札を出していない間（拠点の外）の、固定札の場所を避けない置き場所（候補とは別の計測）
+		soto = soto,
 		koho = koho,
 		kiroku = kiroku,
 	}

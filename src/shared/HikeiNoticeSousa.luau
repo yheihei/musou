@@ -7,22 +7,18 @@
 -- - 画面（HikeiNoticeController）は、連番を知らせの記録（ShiraseKiroku の op=）に残す。Config.luau の TouchControls 節の
 --   HikeiNoticeSousaYokushi（既定は off）のときだけ、下の抑止と、集約の鍵への連番（HikeiNoticeHoji.kagiOf の sousa。種類・
 --   秘計・理由が同じでも別の操作の結果をまとめない）を効かせる
--- - 抑止（uketaOf が届いた知らせ、furuiOf がまだ見せていない知らせ。#144 の PM判断 2026-11-14 23:00 の 2）
---   - 「本人の新しい操作が来た」だけでは捨てない。同じ単位（同じ発動者の同じ秘計。taniOf）で、新しい状態が古い状態を
---     置き換えた証拠があるときだけ出さない。別の秘計の操作の結果・他人の打ち消しと期限切れ・単位の分からない知らせ
---     （秘計の無い失敗）は、後からどんな知らせが届いても残す。経った秒数は理由にしない（uketa は届いた順を比べるだけ）
+-- - 抑止（uketaOf が届いた知らせ、furuiOf がまだ見せていない知らせ。#144 の PM判断 2026-11-14 23:00 の 2、2026-11-15 09:45）
+--   - 対象と効果が同じだと確かめられる置き換えだけ出さない。確かめられるのは本人の失敗だけ: サーバーが本人の操作ごとに
+--     振った連番で「同じ本人の同じ秘計の、もっと新しい操作の結果」と分かる（失敗には対象も効果も無い）
+--   - 発動・打ち消し・期限切れは、どの知らせが届いても捨てない。知らせに対象（だれに・どの効果か）が載っていないので、
+--     同じ発動者の同じ秘計でも同じ効果だとは確かめられない（大喝の 1 人ぶんの効果切れは、発動の効果がぜんぶ消えた証拠に
+--     ならない。他人の発動者は軍と表示名でしか分けられない）
+--   - 別の秘計の操作の結果・単位の分からない知らせ（秘計の無い失敗）・連番の無い失敗・他人の失敗も捨てない。経った秒数は
+--     理由にしない
 --   - FuruiSousa: 本人の失敗の知らせで、同じ秘計のもっと新しい操作の結果がもう届いている（遅れた失敗の理由を、同じ秘計の
 --     新しい操作の結果の後に出さない）
---   - Okikae: まだ見せていない知らせで、受け取った後に同じ単位の新しい状態が届いた
---     - 失敗: 同じ秘計の、連番の新しい本人の操作の結果（発動・失敗）
---     - 発動: その発動の効果の打ち消し・期限切れ（本人の分は、同じ連番か新しい連番の効果。古い発動の効果切れでは
---       置き換えない）か、同じ単位の新しい発動
---       本人が効果を直接受けた発動（eikyo が Jibun）は、効果が消えても置き換えない（受けた結果は残る）
---     - 打ち消し・期限切れ: 同じ単位の新しい発動（効果が出直した）。ほかでは置き換えない
---   - 届いたばかりの発動・打ち消し・期限切れは抑止しない（今の出来事）
+--   - Okikae: まだ見せていない本人の失敗で、受け取った後に同じ秘計の、連番の新しい本人の操作の結果（発動・失敗）が届いた
 --   - 抑止した知らせは、対応する連番と、置き換えた側の種類・連番を記録に残す（okikaeOf）
--- - 1 回の戦いで同じ発動者が同じ秘計を発動できるのは 1 回（Hikei の Used）なので、戦いの中で起きる置き換えは「保持して
---   いる発動 ← その効果の打ち消し・期限切れ」と「保持している失敗 ← 同じ秘計の次の操作の結果」。保持は決着で捨てる
 local HikeiNoticeSousa = {}
 
 -- 単位ごとの、届いたいちばん新しい状態
@@ -30,13 +26,6 @@ export type Tani = {
 	-- 本人の操作の結果（発動・失敗）のいちばん新しい連番（無ければ 0）と、その種類
 	sousa: number,
 	sousaShurui: string?,
-	-- いちばん新しい発動の、届いた時刻と連番
-	hatsudo: number?,
-	hatsudoSousa: number?,
-	-- いちばん新しい打ち消し・期限切れの、届いた時刻・種類・連番
-	owari: number?,
-	owariShurui: string?,
-	owariSousa: number?,
 }
 
 export type Jotai = {
@@ -57,9 +46,6 @@ export type Ken = {
 	uketa: number,
 	-- 単位（taniOf。分からなければ nil で、抑止しない）
 	tani: string?,
-	-- 発動の知らせで、受け取る本人がその効果を直接受けたか（HikeiNotice.Notice の eikyo が Jibun）。本人が受けた結果は、
-	-- 効果が後で消えても置き換わらない（受けた事実は残る）
-	uketaKekka: boolean?,
 }
 
 -- 抑止の理由（記録に書く順）
@@ -91,45 +77,16 @@ function HikeiNoticeSousa.taniOf(n: { hikei: string?, dare: string?, gun: string
 	return `{n.gun}:{n.userName}|{hikei}`
 end
 
-local function owariKa(shurui: string): boolean
-	return shurui == "Kigengire" or shurui == "Uchikeshi"
-end
-
--- まだ見せていない知らせ ken を置き換えた、同じ単位の新しい状態（「種類」か「種類#連番」。置き換えられていなければ nil）
+-- まだ見せていない知らせ ken を置き換えた、同じ単位の新しい状態（「種類#連番」。置き換えられていなければ nil）。置き換わるのは
+-- 本人の失敗だけ（同じ秘計の、連番の新しい本人の操作の結果）。発動・打ち消し・期限切れは対象と効果が同じだと確かめられない
+-- ので、置き換えない
 function HikeiNoticeSousa.okikaeOf(j: Jotai, ken: Ken): string?
 	local t = if ken.tani then j.tani[ken.tani] else nil
-	if not t then
+	if not t or ken.shurui ~= "Shippai" or ken.dare ~= "Honnin" then
 		return nil
 	end
-	local honnin = ken.dare == "Honnin"
-	local function namae(shurui: string?, sousa: number?): string
-		return if sousa then `{shurui or "-"}#{sousa}` else shurui or "-"
-	end
-	if ken.shurui == "Shippai" then
-		if honnin and ken.sousa and t.sousa > ken.sousa then
-			return namae(t.sousaShurui, t.sousa)
-		end
-		return nil
-	end
-	-- 同じ単位の新しい発動（本人の分は、連番が新しい発動）
-	local hatsudo = t.hatsudo
-	local atoHatsudo = hatsudo ~= nil and hatsudo > ken.uketa
-	if atoHatsudo and honnin then
-		atoHatsudo = ken.sousa ~= nil and t.hatsudoSousa ~= nil and t.hatsudoSousa > ken.sousa
-	end
-	if atoHatsudo then
-		return namae("Hatsudo", t.hatsudoSousa)
-	end
-	if ken.shurui == "Hatsudo" and not ken.uketaKekka then
-		local owari = t.owari
-		local atoOwari = owari ~= nil and owari > ken.uketa
-		if atoOwari and honnin then
-			-- 本人の分: この発動（か、もっと新しい発動）の効果が消えた証拠があるときだけ
-			atoOwari = ken.sousa ~= nil and t.owariSousa ~= nil and t.owariSousa >= ken.sousa
-		end
-		if atoOwari then
-			return namae(t.owariShurui, t.owariSousa)
-		end
+	if ken.sousa and t.sousa > ken.sousa then
+		return `{t.sousaShurui or "-"}#{t.sousa}`
 	end
 	return nil
 end
@@ -149,17 +106,13 @@ function HikeiNoticeSousa.uketaOf(j: Jotai, ken: Ken): string?
 	if not tani then
 		return nil
 	end
-	local ima: Tani = t or { sousa = 0 }
-	j.tani[tani] = ima
-	if owariKa(ken.shurui) then
-		ima.owari, ima.owariShurui, ima.owariSousa = ken.uketa, ken.shurui, ken.sousa
-		return nil
-	end
-	if ken.shurui == "Hatsudo" then
-		ima.hatsudo, ima.hatsudoSousa = ken.uketa, ken.sousa
-	end
-	if honnin and ken.sousa and ken.sousa > ima.sousa then
-		ima.sousa, ima.sousaShurui = ken.sousa, ken.shurui
+	-- 単位の状態を進めるのは、本人の操作の結果（発動・失敗）だけ
+	if honnin and ken.sousa and (ken.shurui == "Hatsudo" or ken.shurui == "Shippai") then
+		local ima: Tani = t or { sousa = 0 }
+		j.tani[tani] = ima
+		if ken.sousa > ima.sousa then
+			ima.sousa, ima.sousaShurui = ken.sousa, ken.shurui
+		end
 	end
 	return nil
 end

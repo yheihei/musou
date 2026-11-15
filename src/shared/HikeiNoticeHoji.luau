@@ -144,37 +144,54 @@ export type Bunrui = {
 	juyo: boolean,
 	yusen: number,
 	riyu: "Kiken" | "UketaIma" | "Sousa" | "UketaSumi" | "Mikakutei" | "Shurui",
+	-- 容量を超えたときに落とす順（大きいほど先に落とす。省くと yusen）。出す順と違う分類だけ持つ: 本人が受けて今も続いている
+	-- 結果は、出すのは先頭でも、落とすのは本人の操作の結果より先（受けた結果が本人の操作の結果を押し出さない。#144 の
+	-- PM判断 2026-11-15 09:45）
+	otosu: number?,
 }
 
 -- 分類の理由（記録に書く順）
 HikeiNoticeHoji.BUNRUI = { "Kiken", "UketaIma", "Sousa", "UketaSumi", "Mikakutei", "Shurui" }
 
--- 知らせの分類（仮。まだ保持の容量と落とす順には使っていない。juyoOf・yusenOf を置き換える候補）。即時の危険がいちばん先、
--- 次が本人の操作の結果（発動でも重要にする）で、どちらも種類の表より先（優先順は -2・-1 に種類の順の小数を足す）。
--- どちらでもなければ種類の表のまま（敵・味方の他人の発動は今までどおり低い）
+-- 知らせの分類（分類を保留の容量と落とす順へ効かせる切り替えのときだけ使う）
+-- - 出す順（yusen）: 即時の危険・本人が受けて今も続いている結果（対応が要る）→ 本人の操作の結果（発動でも重要）→ 未確定 →
+--   本人が受けてもう終わった結果（緊急として扱わない）→ 種類の表（敵・味方の他人の発動は今までどおり低い）
+-- - 落とす順（otosu。先に落とすほうから）: 種類の表 → 受けて終わった結果 → 未確定 → 受けて続いている結果 → 本人の操作の
+--   結果 → 即時の危険。受けた結果は、本人の操作の結果を押し出さない（#144 の PM判断 2026-11-15 09:45）
 function HikeiNoticeHoji.bunruiOf(input: BunruiInput): Bunrui
 	local shurui = HikeiNoticeHoji.yusenOf(input.shurui)
 	local sukoshi = shurui / (#HikeiNoticeHoji.YUSEN + 1)
 	if input.kiken then
 		return { juyo = true, yusen = -2 + sukoshi, riyu = "Kiken" }
 	end
-	-- 本人が受けて今も続いている結果は、即時の危険と同じ先頭（今も対応が要る）
+	-- 本人が受けて今も続いている結果は、即時の危険と同じ先頭に出す（今も対応が要る）。落とすのは、本人の操作の結果の
+	-- いちばん後ろ（発動の -0.2）より先、未確定（発動は -0.1）より後
 	if input.uketa == "Tsuzuku" then
-		return { juyo = true, yusen = -2 + sukoshi, riyu = "UketaIma" }
+		return { juyo = true, yusen = -2 + sukoshi, riyu = "UketaIma", otosu = -0.15 + sukoshi / 100 }
 	end
 	if input.sousaKekka or (input.sousaKekka == nil and input.dare == "Honnin" and input.shurui == "Shippai") then
 		return { juyo = true, yusen = -1 + sukoshi, riyu = "Sousa" }
 	end
-	-- 本人が受けてもう終わった結果は、重要として残すが、即時の危険には数えない（本人の操作の結果のいちばん後ろ（発動の
-	-- -0.2）の次、未確定（発動は -0.1）より先）
+	-- 本人が受けてもう終わった結果は、重要として残す（受けた事実を秒で捨てない）が、緊急として扱わない: 未確定（発動は -0.1）
+	-- より後ろ、種類の表（0 以上）より先
 	if input.uketa == "Owari" then
-		return { juyo = true, yusen = -0.2 + sukoshi / 16, riyu = "UketaSumi" }
+		return { juyo = true, yusen = -0.06 + sukoshi / 16, riyu = "UketaSumi" }
 	end
 	-- 未確定は低へ落とさない（重要として保持の秒で捨てず、落とすのは種類の表の知らせより後。出す順は危険・操作の結果の次）
 	if input.mikakutei then
 		return { juyo = true, yusen = -0.5 + sukoshi / 2, riyu = "Mikakutei" }
 	end
 	return { juyo = HikeiNoticeHoji.juyoOf(input.shurui), yusen = shurui, riyu = "Shurui" }
+end
+
+-- 見えている古い知らせ furui が、受け取ったばかりの知らせ shin に表示枠をゆずるか（分類が無ければ今までどおりゆずる）。
+-- 本人が受けた結果（UketaIma・UketaSumi）は、見えている本人の操作の結果（Sousa）にゆずらせない（読ませる時間が終わるまで
+-- 保持で待つ。受けた結果が本人の操作の結果を押し出さない）
+function HikeiNoticeHoji.yuzuruOf(shin: Bunrui?, furui: Bunrui?): boolean
+	if not shin or not furui then
+		return true
+	end
+	return not ((shin.riyu == "UketaIma" or shin.riyu == "UketaSumi") and furui.riyu == "Sousa")
 end
 
 -- 集約の鍵。種類・秘計・発動者の軍・失敗の理由・発動者の名前がぜんぶ同じ知らせだけが同じ鍵になる
@@ -202,6 +219,15 @@ local function yusenKen(ken: Ken): number
 		return bunrui.yusen
 	end
 	return HikeiNoticeHoji.yusenOf(ken.shurui)
+end
+
+-- 保持している知らせの、容量を超えたときに落とす順（分類の otosu、無ければ出す順と同じ）
+local function otosuKen(ken: Ken): number
+	local bunrui = ken.bunrui
+	if bunrui and bunrui.otosu then
+		return bunrui.otosu
+	end
+	return yusenKen(ken)
 end
 
 -- 知らせ id の今までに保持した秒（保持したことが無ければ 0）
@@ -403,7 +429,7 @@ function HikeiNoticeHoji.kasaneOf(j: Jotai, id: number): number
 	return if ken then ken.kasane else 0
 end
 
--- 保持している知らせを、落とす順に並べる（低い知らせが先、同じなら優先順の後ろの種類が先、同じ種類なら古い id が先）
+-- 保持している知らせを、落とす順に並べる（低い知らせが先、同じなら落とす順（otosuKen）の大きい知らせが先、同じなら古い id が先）
 local function otosuJun(j: Jotai): { number }
 	local ids: { number } = {}
 	for id, ken in j.ken do
@@ -417,7 +443,7 @@ local function otosuJun(j: Jotai): { number }
 		if ja ~= jb then
 			return not ja
 		end
-		local ya, yb = yusenKen(ka), yusenKen(kb)
+		local ya, yb = otosuKen(ka), otosuKen(kb)
 		if ya ~= yb then
 			return ya > yb
 		end

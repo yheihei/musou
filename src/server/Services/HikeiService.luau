@@ -69,15 +69,13 @@ export type Context = {
 	position: Vector3,
 	now: number,
 	-- 発動した瞬間に効果を直接受けたプレイヤー（#144 の PM判断 2026-11-14 19:54。秘計の知らせの分類の元データ）。処理が
-	-- 分かるときだけ書く: hokoku を true にし、受けたプレイヤーの発動者の ID（UserId の文字列）を uketa に入れる。書かなければ
+	-- 分かるときだけ書く: hokoku を true にし、実際に効果がかかったプレイヤーの発動者の ID（UserId の文字列）を uketa に入れる
+	-- （範囲にいても無敵などでかからなかった人は入れない。受けた効果がその瞬間に終わった人は owari にも入れる）。書かなければ
 	-- 知らせには載らない（分からない扱い）
 	eikyo: Eikyo?,
 }
 
-export type Eikyo = {
-	hokoku: boolean,
-	uketa: { [string]: boolean },
-}
+export type Eikyo = HikeiNoticeBunrui.Hokoku
 
 -- 効果が終わった理由。Expired は期限切れ、Dispelled は打ち消し、StageEnd はステージの終わり、Ended は処理が自分で終えた
 export type FinishReason = "Expired" | "Dispelled" | "StageEnd" | "Ended"
@@ -508,16 +506,11 @@ local function notifyMembers(notice: HikeiNotice.Notice, user: string, merge: bo
 		lastNotice[key] = now
 	end
 	for _, member in StageService.getMembers() do
-		local ukete = userIdOf(member)
-		local okuru = table.clone(notice)
-		okuru.dare = HikeiNoticeBunrui.dareOf(user, notice.gun, ukete, "Mikatagun")
-		if okuru.dare == "Honnin" then
-			okuru.sousa = sousa
-		end
-		if notice.kind == "Hatsudo" and eikyo then
-			okuru.eikyo = HikeiNoticeBunrui.eikyoOf(eikyo.hokoku, eikyo.uketa[ukete] == true)
-		end
-		noticeRemote:FireClient(member, okuru)
+		-- 受け取る本人についての値だけを足す（対象の一覧・位置は送らない。HikeiNoticeBunrui.okuruOf）
+		noticeRemote:FireClient(
+			member,
+			HikeiNoticeBunrui.okuruOf(notice, user, userIdOf(member), "Mikatagun", sousa, eikyo)
+		)
 	end
 end
 

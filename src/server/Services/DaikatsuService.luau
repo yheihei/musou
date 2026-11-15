@@ -261,10 +261,13 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 			table.insert(dispelTargets, target.id)
 		end
 	end
-	-- 効果を直接受けたプレイヤー（強化を打ち消された・動揺した）を知らせる（秘計の知らせの分類の元データ。#144）
+	-- 効果を直接受けたプレイヤー（強化を打ち消された・動揺した）を知らせる（秘計の知らせの分類の元データ。#144）。強化を
+	-- 打ち消されただけで動揺しなかった人は、受けた効果がその瞬間に終わっている（owari。今も続く結果として優先しない）
 	local eikyo = context.eikyo
+	local owari: { [string]: boolean } = {}
 	if eikyo then
 		eikyo.hokoku = true
+		eikyo.owari = owari
 	end
 	local kesareta = if #dispelTargets > 0 then HikeiService.dispelKyoka(context.gun, dispelTargets) else {}
 	local dispelled = #kesareta
@@ -272,6 +275,7 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		for _, effect in kesareta do
 			if playerOf(effect.target) then
 				eikyo.uketa[effect.target] = true
+				owari[effect.target] = true
 			end
 		end
 	end
@@ -281,6 +285,7 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 			shaken += 1
 			if eikyo and target.kind == "Player" then
 				eikyo.uketa[target.id] = true
+				owari[target.id] = nil
 			end
 		end
 	end

@@ -136,63 +136,59 @@ test(
 )
 
 test(
-	"保持している発動は、その効果の打ち消し・期限切れが届いたら置き換わる。本人の分は、その発動（か新しい発動）の効果切れのときだけ",
+	"保持している発動は、同じ単位の打ち消し・期限切れ・新しい発動が届いても置き換わらない（対象と効果が同じだと確かめられない）",
 	function()
 		local j = HikeiNoticeSousa.new()
 		-- 敵の落石: 発動を保持している間に期限切れが届いた
 		local teki = ken("Hatsudo", "Teki", nil, 10, TEKI_RAKUSEKI)
 		expect(HikeiNoticeSousa.uketaOf(j, teki)).toBe(nil)
-		expect(HikeiNoticeSousa.furuiOf(j, teki)).toBe(nil)
 		local kigen = ken("Kigengire", "Teki", nil, 40, TEKI_RAKUSEKI)
 		expect(HikeiNoticeSousa.uketaOf(j, kigen)).toBe(nil)
-		expect(HikeiNoticeSousa.okikaeOf(j, teki)).toBe("Kigengire")
-		-- 期限切れそのものは残る（他人の効果切れを捨てない）
+		expect(HikeiNoticeSousa.okikaeOf(j, teki)).toBe(nil)
+		expect(HikeiNoticeSousa.furuiOf(j, teki)).toBe(nil)
 		expect(HikeiNoticeSousa.furuiOf(j, kigen)).toBe(nil)
-		-- 別の発動者の同じ秘計・同じ発動者の別の秘計の発動は置き換わらない
-		expect(HikeiNoticeSousa.furuiOf(j, ken("Hatsudo", "Teki", nil, 10, "Tekigun:カルマ|Rakuseki"))).toBe(nil)
-		expect(HikeiNoticeSousa.furuiOf(j, ken("Hatsudo", "Teki", nil, 10, "Tekigun:敵首領|Daikatsu"))).toBe(nil)
-		-- 効果切れより後に届いた発動（発動し直し）は、その効果切れでは置き換わらない
-		expect(HikeiNoticeSousa.furuiOf(j, ken("Hatsudo", "Teki", nil, 41, TEKI_RAKUSEKI))).toBe(nil)
+		-- 同じ軍・同じ表示名の発動者の同じ秘計の発動がもう 1 回届いても、前の発動も期限切れも残る
+		expect(HikeiNoticeSousa.uketaOf(j, ken("Hatsudo", "Teki", nil, 41, TEKI_RAKUSEKI))).toBe(nil)
+		expect(HikeiNoticeSousa.furuiOf(j, teki)).toBe(nil)
+		expect(HikeiNoticeSousa.furuiOf(j, kigen)).toBe(nil)
 
-		-- 本人の鬼神化: 連番 2 の発動を保持。連番 1（古い発動）の効果切れでは置き換わらず、連番 2 の打ち消しで置き換わる
-		local hatsudo = ken("Hatsudo", "Honnin", 2, 50, KISHINKA)
+		-- 敵の大喝: 1 人ぶんの効果切れが届いても、発動の知らせは残る（だれの効果が切れたかは載っていない）
+		local daikatsu = ken("Hatsudo", "Teki", nil, 50, "Tekigun:敵首領|Daikatsu")
+		expect(HikeiNoticeSousa.uketaOf(j, daikatsu)).toBe(nil)
+		expect(HikeiNoticeSousa.uketaOf(j, ken("Kigengire", "Teki", nil, 55, "Tekigun:敵首領|Daikatsu"))).toBe(nil)
+		expect(HikeiNoticeSousa.furuiOf(j, daikatsu)).toBe(nil)
+
+		-- 本人の鬼神化: 連番 2 の発動を保持。同じ連番の打ち消し・期限切れが届いても置き換わらない
+		local hatsudo = ken("Hatsudo", "Honnin", 2, 60, KISHINKA)
 		expect(HikeiNoticeSousa.uketaOf(j, hatsudo)).toBe(nil)
-		expect(HikeiNoticeSousa.uketaOf(j, ken("Kigengire", "Honnin", 1, 51, KISHINKA))).toBe(nil)
+		expect(HikeiNoticeSousa.uketaOf(j, ken("Kigengire", "Honnin", 1, 61, KISHINKA))).toBe(nil)
+		expect(HikeiNoticeSousa.uketaOf(j, ken("Uchikeshi", "Honnin", 2, 62, KISHINKA))).toBe(nil)
+		expect(HikeiNoticeSousa.okikaeOf(j, hatsudo)).toBe(nil)
+		-- 連番の新しい発動が届いても、前の発動は残る（対象が同じとは限らない）
+		expect(HikeiNoticeSousa.uketaOf(j, ken("Hatsudo", "Honnin", 4, 63, KISHINKA))).toBe(nil)
 		expect(HikeiNoticeSousa.furuiOf(j, hatsudo)).toBe(nil)
-		expect(HikeiNoticeSousa.uketaOf(j, ken("Uchikeshi", "Honnin", 2, 52, KISHINKA))).toBe(nil)
-		expect(HikeiNoticeSousa.okikaeOf(j, hatsudo)).toBe("Uchikeshi#2")
+		expect(HikeiNoticeSousa.kazuOf(j)).toBe(0)
 	end
 )
 
 test(
-	"本人が効果を直接受けた発動（eikyo が Jibun）は、効果が消えても置き換わらない（受けた結果は残る）",
-	function()
-		local j = HikeiNoticeSousa.new()
-		local uketa = ken("Hatsudo", "Teki", nil, 10, "Tekigun:敵首領|Daikatsu")
-		uketa.uketaKekka = true
-		expect(HikeiNoticeSousa.uketaOf(j, uketa)).toBe(nil)
-		expect(HikeiNoticeSousa.uketaOf(j, ken("Kigengire", "Teki", nil, 20, "Tekigun:敵首領|Daikatsu"))).toBe(nil)
-		expect(HikeiNoticeSousa.furuiOf(j, uketa)).toBe(nil)
-		-- 受けていない同じ発動の知らせは置き換わる
-		expect(HikeiNoticeSousa.furuiOf(j, ken("Hatsudo", "Teki", nil, 10, "Tekigun:敵首領|Daikatsu"))).toBe(
-			"Okikae"
-		)
-	end
-)
-
-test(
-	"保持している打ち消し・期限切れは、同じ単位の新しい発動が届いたときだけ置き換わる",
+	"保持している打ち消し・期限切れは、同じ単位の新しい発動が届いても置き換わらない。打ち消し・期限切れは失敗も置き換えない",
 	function()
 		local j = HikeiNoticeSousa.new()
 		local kigen = ken("Kigengire", "Honnin", 1, 10, KISHINKA)
 		expect(HikeiNoticeSousa.uketaOf(j, kigen)).toBe(nil)
-		-- 別の秘計の発動・同じ秘計の失敗では置き換わらない
 		expect(HikeiNoticeSousa.uketaOf(j, ken("Hatsudo", "Honnin", 2, 11, DAIKATSU))).toBe(nil)
-		expect(HikeiNoticeSousa.uketaOf(j, ken("Shippai", "Honnin", 3, 12, KISHINKA))).toBe(nil)
-		expect(HikeiNoticeSousa.furuiOf(j, kigen)).toBe(nil)
-		-- 同じ秘計の新しい発動（次の戦いなど）で、効果が出直した
 		expect(HikeiNoticeSousa.uketaOf(j, ken("Hatsudo", "Honnin", 4, 13, KISHINKA))).toBe(nil)
-		expect(HikeiNoticeSousa.okikaeOf(j, kigen)).toBe("Hatsudo#4")
+		expect(HikeiNoticeSousa.okikaeOf(j, kigen)).toBe(nil)
+		expect(HikeiNoticeSousa.furuiOf(j, kigen)).toBe(nil)
+		-- 連番の付いた効果切れ（その発動の連番）は、本人の操作の結果ではないので、保持している失敗を置き換えず、遅れた失敗も
+		-- 止めない
+		local k = HikeiNoticeSousa.new()
+		local shippai = ken("Shippai", "Honnin", 1, 20, DAIKATSU)
+		expect(HikeiNoticeSousa.uketaOf(k, shippai)).toBe(nil)
+		expect(HikeiNoticeSousa.uketaOf(k, ken("Kigengire", "Honnin", 3, 21, DAIKATSU))).toBe(nil)
+		expect(HikeiNoticeSousa.furuiOf(k, shippai)).toBe(nil)
+		expect(HikeiNoticeSousa.uketaOf(k, ken("Shippai", "Honnin", 2, 22, DAIKATSU))).toBe(nil)
 	end
 )
 

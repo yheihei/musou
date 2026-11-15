@@ -29,16 +29,22 @@ export type Notice = {
 	-- 発動した瞬間に、受け取る本人がその秘計の効果を直接受けたか（Jibun は受けた、Nashi は受けていない。サーバーが効果を受けた
 	-- プレイヤーを知っている秘計の発動にだけ付く。無ければ分からない。HikeiNoticeBunrui）
 	eikyo: Eikyo?,
+	-- 本人が受けた効果が、知らせが届いた後も続くか（Tsuzuku）、受けた瞬間に終わったか（Owari）。eikyo が Jibun で、サーバーが
+	-- 受け取る本人の分を知っているときだけ付く（大喝で強化を打ち消されただけなら Owari）。無ければ秘計の表
+	-- （HikeiNoticeBunrui.HYO の uketa）で決める
+	uketa: Uketa?,
 }
 
 export type Dare = "Honnin" | "Mikata" | "Teki"
 export type Eikyo = "Jibun" | "Nashi"
+export type Uketa = "Tsuzuku" | "Owari"
 
 local HikeiNotice = {}
 
 HikeiNotice.kinds = { "Hatsudo", "Uchikeshi", "Kigengire", "Shippai" } :: { Kind }
 HikeiNotice.dare = { "Honnin", "Mikata", "Teki" } :: { Dare }
 HikeiNotice.eikyo = { "Jibun", "Nashi" } :: { Eikyo }
+HikeiNotice.uketa = { "Tsuzuku", "Owari" } :: { Uketa }
 
 -- 失敗の理由の文
 local failureMessages: { [Hikei.UseFailure]: string } = {
@@ -116,11 +122,13 @@ end
 -- 比較用の切り替えを本人ごとに決める Player の Attribute（窓口の SetHikeiNoticeShiken が書く。無ければ Config.luau の
 -- TouchControls 節の既定）。bunrui は分類を保留の容量と落とす順へ効かせるか（HikeiNoticeBunrui）、sousa は本人の操作との
 -- 対応づけで別の操作の結果をまとめない・古い結果を出さないか（HikeiNoticeSousaYokushi）、jump は候補 E・F が避けるジャンプを
--- 保守的な大きい範囲にするか（HikeiNoticeJumpHoshu）
+-- 保守的な大きい範囲にするか（HikeiNoticeJumpHoshu）、fuda は拠点の固定札を出している間だけ知らせの配置が固定札の場所を
+-- 避けるか（HikeiNoticeFudaMieruDake）
 HikeiNotice.SHIKEN_ATTRIBUTE = {
 	bunrui = "HikeiNoticeBunrui",
 	sousa = "HikeiNoticeSousa",
 	jump = "HikeiNoticeJump",
+	fuda = "HikeiNoticeFudaMieruDake",
 } :: { [string]: string }
 
 -- 窓口の SetHikeiNoticeShiken の項目と値（on・off・auto。jump は hoshu も on と同じ。大文字と小文字は問わない）から、書く
@@ -151,7 +159,7 @@ function HikeiNotice.shikenOf(value: unknown, kitei: boolean): boolean
 	return kitei
 end
 
--- 届いた値を知らせとして受け付けるか（dare・sousa・eikyo は無くてもよい。あれば型を確かめる）
+-- 届いた値を知らせとして受け付けるか（dare・sousa・eikyo・uketa は無くてもよい。あれば型を確かめる）
 function HikeiNotice.isNotice(value: unknown): boolean
 	if type(value) ~= "table" then
 		return false
@@ -170,6 +178,9 @@ function HikeiNotice.isNotice(value: unknown): boolean
 		return false
 	end
 	if notice.eikyo ~= nil and not table.find(HikeiNotice.eikyo, notice.eikyo :: any) then
+		return false
+	end
+	if notice.uketa ~= nil and not table.find(HikeiNotice.uketa, notice.uketa :: any) then
 		return false
 	end
 	if notice.hikei ~= nil and (type(notice.hikei) ~= "string" or not Hikei.get(notice.hikei :: string)) then
@@ -200,19 +211,25 @@ function HikeiNotice.detailOf(notice: Notice): string
 	return if reason then failureMessages[reason] or reason else "使えません"
 end
 
--- 本人が効果を直接受けた発動の知らせ（eikyo が Jibun）の添える文と区切り（#144 の PM判断 2026-11-14 23:00 の 5。「発動」
+-- 本人が敵の効果を実際に受けたか（敵の発動で、サーバーが「受け取る本人に効果がかかった」と載せた知らせだけ。#144 の PM判断
+-- 2026-11-15 09:45。だれの発動か分からない・本人や味方の発動・かかっていない（Nashi）・載っていない知らせは受けていない）
+function HikeiNotice.uketaKa(notice: Notice): boolean
+	return notice.kind == "Hatsudo" and notice.dare == "Teki" and notice.eikyo == "Jibun"
+end
+
+-- 本人が敵の効果を実際に受けた発動の知らせ（uketaKa）の添える文と区切り（#144 の PM判断 2026-11-14 23:00 の 5。「発動」
 -- だけでは本人が受けたことが分からないので、受けた結果として書く。回避の予告・今も続く危険とは書かない: 受けた事実だけで、
 -- 効果が終わった後に出しても状態と食い違わない）。見出しが秘計の名前なので、文には繰り返さない。当たらない知らせは nil。
 -- 分類を効かせる切り替え（Config.luau の TouchControls 節の HikeiNoticeBunrui。既定は off）のときだけ使う
 function HikeiNotice.uketaDetailOf(notice: Notice): string?
-	if notice.kind ~= "Hatsudo" or notice.eikyo ~= "Jibun" then
+	if not HikeiNotice.uketaKa(notice) then
 		return nil
 	end
 	return `{notice.userName}から受けた`
 end
 
 function HikeiNotice.uketaKugiriOf(notice: Notice): { string }?
-	if notice.kind ~= "Hatsudo" or notice.eikyo ~= "Jibun" then
+	if not HikeiNotice.uketaKa(notice) then
 		return nil
 	end
 	return { `{notice.userName}から`, "受けた" }

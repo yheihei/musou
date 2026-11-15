@@ -31,6 +31,7 @@ local Daikakei = require(ReplicatedStorage.Shared.Daikakei)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local HikeiNoticeBunrui = require(ReplicatedStorage.Shared.HikeiNoticeBunrui)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Stats = require(ReplicatedStorage.Shared.Stats)
@@ -171,15 +172,17 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 			local character = member.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root and insideOf(chiiki, root.Position.X, root.Position.Z) then
-				if eikyo then
-					eikyo.uketa[tostring(member.UserId)] = true
-				end
-				DamageService.damage(member, {
+				local kekka = DamageService.damage(member, {
 					origin = root.Position,
 					power = power,
 					reaction = "Knockback",
 					guardable = false,
 				})
+				-- 「受けた」と知らせるのは、実際に傷ついた・吹き飛んだ人だけ（地域の中にいても、再出撃の保護などの無敵で
+				-- かからなかった人には知らせない。#144 の PM判断 2026-11-15 09:45）
+				if eikyo and HikeiNoticeBunrui.kakattaOf(kekka) then
+					eikyo.uketa[tostring(member.UserId)] = true
+				end
 			end
 		end
 	end

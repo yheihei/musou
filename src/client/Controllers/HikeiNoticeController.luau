@@ -87,6 +87,10 @@
 --     種類:要る幅x高さ t=保持した秒 riyu=理由 | ima=今保持している数 saicho=いちばん長い保持の秒 種類:要る幅x高さ
 --     deta=出した数 suteta=Kigen:数,Afure:数,Kecchaku:数 yoryo=容量で落とした数 mikaiketsu=Jikan:数,Yoryo:数
 --     mi=未解決のまま今保持している数 matome=まとめた重複の数」
+--   - FudaSakeru・FudaSaihantei・FudaKasanari・FudaKasanariKaisu: 固定札の場所を避けているか（切り替え
+--     HikeiNoticeFudaMieruDake のときは、固定札を出している間だけ）、重なりを決め直した回数と理由（固定札が出た・消えた・
+--     会話の枠が出た・端末の区分が変わった）、見えている知らせのうち出している固定札に重なっている数、重なりが始まった回数
+--   - WakuSakidashi: まだ見せていない秘計の知らせの枠の地が、透明でないまま出ていたコマの数（枠の先出しの見張り）
 --   - SaigoMieta: 最後に初めて見せた知らせ（HikeiNoticeHoji.shiraseOf）。「番号:種類 basho=置き場所 machi=受け取ってから
 --     見えるまでの秒 mk=未解決に数えた理由（Jikan・Yoryo。無ければ -） matome=まとめた重複の数 yuko=その時に戦闘の出撃
 --     メンバーの間か（1・0）」
@@ -151,6 +155,7 @@ local HikeiNoticeOrikaeshi = require(ReplicatedStorage.Shared.HikeiNoticeOrikaes
 local HikeiNoticeShikai = require(ReplicatedStorage.Shared.HikeiNoticeShikai)
 local HikeiNoticeSousa = require(ReplicatedStorage.Shared.HikeiNoticeSousa)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
+local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local ShikiNotice = require(ReplicatedStorage.Shared.ShikiNotice)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
@@ -320,9 +325,8 @@ type HikeiWaku = {
 	-- 本人の操作の連番（サーバーが付けた知らせだけ）、だれの発動か、分類（分類を効かせる切り替えのときだけ）
 	sousa: number?,
 	dare: string?,
-	-- 抑止の単位（HikeiNoticeSousa.taniOf。同じ発動者の同じ秘計）と、本人が効果を直接受けた発動か
+	-- 抑止の単位（HikeiNoticeSousa.taniOf。同じ発動者の同じ秘計）
 	tani: string?,
-	uketaKekka: boolean?,
 	bunrui: HikeiNoticeHoji.Bunrui?,
 	-- 記録（HikeiNoticeHoji.shiraseOf）。受け取った時刻、置き場所、1 回でも見せたか、受け取ってから初めて見えるまでの秒、
 	-- 見えていた秒（隠した間は入れない）、未解決に数えた理由、終わり方（省くと消え方から決める）
@@ -395,6 +399,27 @@ end
 local function kakuHoji()
 	kaku("SaigoHoji", HikeiNoticeHoji.kirokuOf(hojiJotai, os.clock()))
 	kaku("BunruiKiroku", HikeiNoticeHoji.bunruiKirokuOf(hojiJotai))
+end
+
+-- 拠点の固定札を今出しているか（LabelSentakuController が LocalPlayer の Attribute に書く、出している拠点 ID。出していなければ空）
+local function koteiFudaOf(): string
+	local id = Players.LocalPlayer:GetAttribute(LabelSentaku.KOTEI_RESULT_ATTRIBUTE)
+	return if type(id) == "string" then id else ""
+end
+
+-- 出している固定札の実描画の範囲（PlayerGui.KoteiFuda.Panel。出していなければ nil）
+local function koteiFudaJitsuOf(): TouchLayout.Rect?
+	local gui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	local screen = gui and gui:FindFirstChild("KoteiFuda")
+	if not screen or not screen:IsA("ScreenGui") or not screen.Enabled then
+		return nil
+	end
+	local panel = screen:FindFirstChild("Panel")
+	if not panel or not panel:IsA("GuiObject") or not panel.Visible then
+		return nil
+	end
+	local p, z = panel.AbsolutePosition, panel.AbsoluteSize
+	return { x = p.X, y = p.Y, width = z.X, height = z.Y }
 end
 
 -- 固定札と同居させる比較用の配置（HikeiNoticeFuda）で、固定札を動かす先（実際のピクセルの左上。nil なら動かさない）を
@@ -1175,8 +1200,14 @@ local function haichiIkkai(dashita: Frame?): boolean
 	local ueHoka: { HikeiNoticeOrikaeshi.Buhin } = {}
 	local senkyo: TouchLayout.Rect? = nil
 	local gamenHaba, gamenTakasa, gap = 0, 0, 0
+	-- 固定札の場所を避けるか（切り替え HikeiNoticeFudaMieruDake のときは、固定札を出している間だけ。既定は off でいつも避ける。
+	-- #144 の PM判断 2026-11-15 09:45）
+	local fudaDeteiru = koteiFudaOf() ~= ""
+	local fudaSakeru =
+		HikeiNoticeFuda.sakeruOf(shikenOf("fuda", Config.TouchControls.HikeiNoticeFudaMieruDake), fudaDeteiru)
+	kaku("FudaSakeru", if fudaSakeru then "Sakeru" else "Mienai")
 	if placement then
-		botan, hoka = HikeiNoticeOrikaeshi.buhinOf(placement, kaiwa)
+		botan, hoka = HikeiNoticeOrikaeshi.buhinOf(placement, kaiwa, not fudaSakeru)
 		ueHoka = { HikeiNoticeOrikaeshi.stickOf(placement) }
 		senkyo = HikeiNoticeOrikaeshi.senkyoOf(placement)
 		gamenHaba, gamenTakasa = placement.width * placement.scale, placement.height * placement.scale
@@ -1199,9 +1230,10 @@ local function haichiIkkai(dashita: Frame?): boolean
 		)
 	kaku("FKoho", fKoho)
 	-- 固定札と同居させる比較用の配置の候補を試すか（既定は試さない。窓口の SetHikeiNoticeFuda。会話の枠を出している間は
-	-- 試さない: 480x410 の会話なしの比較用で、会話の枠の下へ寄せた固定札は動かさない）
+	-- 試さない: 480x410 の会話なしの比較用で、会話の枠の下へ寄せた固定札は動かさない）。固定札を出していない間も試さない
+	-- （見えていない固定札を動かさない。動かした先を残して、再表示のときに古い位置へ出さない）
 	local fudaKoho: HikeiNoticeFuda.Koho? = nil
-	if placement and not kaiwa then
+	if placement and not kaiwa and fudaDeteiru then
 		fudaKoho = HikeiNoticeFuda.kohoOf(
 			Players.LocalPlayer:GetAttribute(HikeiNoticeFuda.ATTRIBUTE),
 			Config.TouchControls.HikeiNoticeFudaKoho
@@ -1260,7 +1292,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 				elseif jump then "Jitsu"
 				else `Keisan({yomenai})`
 		)
-		local sakeru = HikeiNoticeOrikaeshi.eSakeruOf(placement, kaiwa, if hoshu then eJump else jump)
+		local sakeru = HikeiNoticeOrikaeshi.eSakeruOf(placement, kaiwa, if hoshu then eJump else jump, not fudaSakeru)
 		-- 安全な範囲。HUD の座標は安全な範囲（Roblox のトップバーと端末のノッチ・ホームバーを除いた範囲）の左上が原点なので、
 		-- 画面の大きさ（gamenHaba x gamenTakasa）のうち、実際の安全な範囲からはみ出す部分だけが外側になる（模擬の画面が
 		-- 実際の窓より大きいとき）。Anzen は「安全な範囲 inset=左上/右下 giji=模擬の画面か soto=外側の部品の数」
@@ -1331,6 +1363,8 @@ local function haichiIkkai(dashita: Frame?): boolean
 				and not mokuhyoOf[each]
 				and not yuzuru[each]
 				and (eachLabels == nil or eachLabels.mietaKoto)
+				-- 受けた結果は、見えている本人の操作の結果にゆずらせない（分類を効かせる切り替えのときだけ分類が付く）
+				and HikeiNoticeHoji.yuzuruOf(labels.bunrui, if eachLabels then eachLabels.bunrui else nil)
 			then
 				furui = each
 				break
@@ -1987,7 +2021,73 @@ end
 
 -- 並びの幅と、出している知らせの幅と件数を、今の配置に合わせる。秘計の知らせは、実描画の結果を忘れて置き場所を決め直す
 -- （並びの枠 List の大きさは 4 件ぶんのまま。会話の枠の下へ寄せるかは haichi が出している件数で決める）
+-- 出ている知らせと固定札の重なりを決め直すきっかけ（固定札の再表示・消えた・会話の開始・端末の区分の変更。
+-- HikeiNoticeFuda.saihanteiOf。#144 の PM判断 2026-11-15 09:45）を見て、記録する（List の Attribute の FudaSaihantei
+-- 「n=決め直した回数 riyu=理由」）。yobu なら、固定札が出た・消えたときに置き場所を決め直す（固定札を出している間だけ避ける
+-- 切り替えのときと、比較用の配置で固定札を動かしているとき。会話の枠と配置の変更は、呼んだ側が決め直す）
+local fudaJoken: HikeiNoticeFuda.Joken? = nil
+local fudaSaihanteiKazu = 0
+local function fudaJokenWoMiru(yobu: boolean)
+	local ato: HikeiNoticeFuda.Joken = {
+		fuda = koteiFudaOf(),
+		kaiwa = Ui.kaiwaWaku() ~= nil,
+		kubun = HikeiNoticeFuda.kubunOf(Ui.touchLayout().active, Ui.isSumaho(), Ui.isTablet()),
+	}
+	local riyu = HikeiNoticeFuda.saihanteiOf(fudaJoken, ato)
+	fudaJoken = ato
+	if #riyu == 0 then
+		return
+	end
+	fudaSaihanteiKazu += 1
+	kaku("FudaSaihantei", `n={fudaSaihanteiKazu} riyu={table.concat(riyu, ",")}`)
+	if not yobu or not (table.find(riyu, "Fuda") or table.find(riyu, "FudaKie")) then
+		return
+	end
+	local ugokashita = Players.LocalPlayer:GetAttribute(HikeiNoticeFuda.IDO_ATTRIBUTE) ~= nil
+	if ugokashita or shikenOf("fuda", Config.TouchControls.HikeiNoticeFudaMieruDake) then
+		haichi()
+	end
+end
+
+-- 見えている知らせのうち、出している固定札（実描画の範囲）に重なっている数を記録する（List の Attribute の FudaKasanari は
+-- 今の数、FudaKasanariKaisu は重なりが始まった回数）。置き場所は変えない（見張りだけ）
+local fudaKasanariKaisu = 0
+local function fudaKasanariWoMiru()
+	local fuda = koteiFudaJitsuOf()
+	local shirase: { TouchLayout.Rect } = {}
+	if fuda then
+		for _, panel in shown do
+			local labels = orikaeshiOf[panel]
+			if labels and labels.mieru and panel.Visible and not yuzuriOf[panel] then
+				local p, z = panel.AbsolutePosition, panel.AbsoluteSize
+				table.insert(shirase, { x = p.X, y = p.Y, width = z.X, height = z.Y })
+			end
+		end
+	end
+	local kazu = HikeiNoticeFuda.kasanariOf(fuda, shirase)
+	if kazu > 0 and (list:GetAttribute("FudaKasanari") or 0) == 0 then
+		fudaKasanariKaisu += 1
+		kaku("FudaKasanariKaisu", fudaKasanariKaisu)
+	end
+	kaku("FudaKasanari", kazu)
+end
+
+-- 枠の先出しの見張り（記録だけ）: 秘計の知らせで、まだ見せていない（置いて測っている・保持している）のに、枠の地が透明で
+-- ないまま画面に出ているコマを数える（List の Attribute の WakuSakidashi。0 のままなら、文字より先に枠だけが出ていない）
+local wakuSakidashi = 0
+local function wakuSakidashiWoMiru()
+	for _, panel in shown do
+		local labels = orikaeshiOf[panel]
+		if labels and not labels.mieru and panel.Visible and panel.BackgroundTransparency < 1 then
+			wakuSakidashi += 1
+			kaku("WakuSakidashi", wakuSakidashi)
+			return
+		end
+	end
+end
+
 local function applyLayout()
+	fudaJokenWoMiru(false)
 	local width = noticeWidth()
 	list.Size = UDim2.fromOffset(width, (HEIGHT + GAP) * MAX_NOTICES)
 	kaiwaOsu, kaiwaTashi = false, 0
@@ -2121,10 +2221,9 @@ end
 local function show(notice: HikeiNotice.Notice)
 	-- 同じ操作・同じ結果の重複は、保持している（まだ見せていない）知らせへまとめる（保持を増やさない。違う結果は別の知らせ）
 	local now = os.clock()
-	-- 本人の操作との対応づけ（切り替えのときだけ。HikeiNoticeSousa）。同じ単位（同じ発動者の同じ秘計）の新しい状態が古い
-	-- 状態を置き換えた知らせだけ出さない: 遅れて届いた失敗は同じ秘計の新しい操作の結果が届いているとき、まだ見せていない
-	-- 知らせは受け取った後に同じ単位の新しい状態が届いたとき（数は SousaKiroku。本人の新しい操作が来ただけ・経った秒数では
-	-- 捨てない。#144 の PM判断 2026-11-14 23:00 の 2）。
+	-- 本人の操作との対応づけ（切り替えのときだけ。HikeiNoticeSousa）。対象と効果が同じだと確かめられる置き換えだけ出さない:
+	-- 本人の失敗で、同じ秘計のもっと新しい本人の操作の結果が届いているもの（遅れて届いた失敗・まだ見せていない失敗。数は
+	-- SousaKiroku）。発動・打ち消し・期限切れは、対象が知らせに載っていないので捨てない（#144 の PM判断 2026-11-15 09:45）。
 	-- 集約の鍵にも連番を入れる（種類・秘計・理由が同じでも、別の操作の結果はまとめない）
 	local sousaOn = shikenOf("sousa", Config.TouchControls.HikeiNoticeSousaYokushi)
 	if sousaOn then
@@ -2134,7 +2233,6 @@ local function show(notice: HikeiNotice.Notice)
 			sousa = notice.sousa,
 			uketa = now,
 			tani = HikeiNoticeSousa.taniOf(notice),
-			uketaKekka = notice.eikyo == "Jibun",
 		})
 		if yokushi then
 			HikeiNoticeSousa.kazoeru(sousaJotai, yokushi)
@@ -2162,7 +2260,6 @@ local function show(notice: HikeiNotice.Notice)
 				sousa = labels.sousa,
 				uketa = labels.uketa,
 				tani = labels.tani,
-				uketaKekka = labels.uketaKekka,
 			}
 			local riyu = HikeiNoticeSousa.furuiOf(sousaJotai, furuiKen)
 			if riyu then
@@ -2258,7 +2355,6 @@ local function show(notice: HikeiNotice.Notice)
 		sousa = notice.sousa,
 		dare = notice.dare,
 		tani = HikeiNoticeSousa.taniOf(notice),
-		uketaKekka = notice.eikyo == "Jibun",
 		bunrui = if bunruiOn then HikeiNoticeBunrui.bunruiOf(notice) else nil,
 		uketa = now,
 		basho = "-",
@@ -2932,6 +3028,11 @@ function HikeiNoticeController.start()
 	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNotice.KOHO_ATTRIBUTE):Connect(applyLayout)
 	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNoticeFuda.ATTRIBUTE):Connect(applyLayout)
 	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNotice.SHIKEN_ATTRIBUTE.jump):Connect(applyLayout)
+	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNotice.SHIKEN_ATTRIBUTE.fuda):Connect(applyLayout)
+	-- 固定札が出た・消えたら、出ている知らせとの重なりを決め直す
+	Players.LocalPlayer:GetAttributeChangedSignal(LabelSentaku.KOTEI_RESULT_ATTRIBUTE):Connect(function()
+		fudaJokenWoMiru(true)
+	end)
 	-- 見えている知らせの範囲を毎コマ控える（描画の後。次のコマに並びが動いても、写しは見えていたコマの位置に出せる）
 	RunService.Heartbeat:Connect(function()
 		for _, panel in shown do
@@ -2941,8 +3042,11 @@ function HikeiNoticeController.start()
 				mietaHani[panel] = { x = p.X, y = p.Y, width = z.X, height = z.Y }
 			end
 		end
+		fudaKasanariWoMiru()
+		wakuSakidashiWoMiru()
 	end)
 	Ui.onKaiwaWakuChanged(function()
+		fudaJokenWoMiru(false)
 		-- 会話の枠が変わったら、実描画の結果（会話の枠との間の直し・入らなかった置き場所）を忘れて決め直す
 		kaiwaOsu, kaiwaTashi = false, 0
 		for _, labels in orikaeshiOf do

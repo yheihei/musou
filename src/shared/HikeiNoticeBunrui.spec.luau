@@ -1,6 +1,7 @@
 --!strict
 local Config = require("./Config")
 local Hikei = require("./Hikei")
+local HikeiNotice = require("./HikeiNotice")
 local HikeiNoticeBunrui = require("./HikeiNoticeBunrui")
 local HikeiNoticeHoji = require("./HikeiNoticeHoji")
 local testkit = require("@testkit")
@@ -54,7 +55,8 @@ test(
 test(
 	"敵の発動: 効果を受けたプレイヤーをサーバーが知らせる秘計（大火計・大喝）は、本人が受けたら「受けた結果」（即時の危険の予告ではない）、受けていなければ種類の表のまま（低い）。知らせが無ければ未確定",
 	function()
-		-- 大喝は動揺が続くので今も対応が要る（先頭）。大火計は受けた瞬間に終わるので、本人の操作の結果の次
+		-- 大喝は動揺が続くので今も対応が要る（先頭）。大火計は受けた瞬間に終わるので緊急として扱わず、未確定より後ろ
+		-- （種類の表よりは先）
 		local daikatsu = bunrui("Hatsudo", "Daikatsu", "Teki", "Jibun")
 		local daikakei = bunrui("Hatsudo", "Daikakei", "Teki", "Jibun")
 		local sousa = bunrui("Hatsudo", "Kishinka", "Honnin", nil)
@@ -62,7 +64,9 @@ test(
 		expect(daikakei.riyu).toBe("UketaSumi")
 		expect(daikatsu.yusen < sousa.yusen).toBe(true)
 		expect(sousa.yusen < daikakei.yusen).toBe(true)
-		expect(daikakei.yusen < bunrui("Hatsudo", "Fukuhei", "Teki", nil).yusen).toBe(true)
+		expect(bunrui("Hatsudo", "Fukuhei", "Teki", nil).yusen < daikakei.yusen).toBe(true)
+		expect(daikakei.yusen < HikeiNoticeHoji.yusenOf("Shiranai")).toBe(true)
+		expect(daikakei.yusen < HikeiNoticeHoji.yusenOf("Shippai")).toBe(true)
 		expect(HikeiNoticeBunrui.HYO.Daikatsu.uketa).toBe("Tsuzuku")
 		expect(HikeiNoticeBunrui.HYO.Daikakei.uketa).toBe("Owari")
 		for _, id in { "Daikakei", "Daikatsu" } do
@@ -86,7 +90,9 @@ test(
 			expect(b.juyo).toBe(true)
 			-- 危険・本人の操作の結果より後、種類の表より先
 			expect(b.yusen > bunrui("Hatsudo", "Kishinka", "Honnin", nil).yusen).toBe(true)
-			expect(b.yusen > bunrui("Hatsudo", "Daikakei", "Teki", "Jibun").yusen).toBe(true)
+			-- 受けてもう終わった結果（大火計）は、未確定より後ろ
+			expect(b.yusen < bunrui("Hatsudo", "Daikakei", "Teki", "Jibun").yusen).toBe(true)
+			expect(b.yusen > bunrui("Hatsudo", "Daikatsu", "Teki", "Jibun").yusen).toBe(true)
 			expect(b.yusen < HikeiNoticeHoji.yusenOf("Shippai")).toBe(true)
 			-- 「受けていない」が載っていても、表が決められない秘計は未確定のまま
 			expect(bunrui("Hatsudo", id, "Teki", "Nashi").riyu).toBe("Mikakutei")
@@ -132,7 +138,7 @@ test("サーバーが載せる値: だれの発動かと、効果を直接受け
 end)
 
 test(
-	"分類を付けない保持（切り替え off）は今までと同じ。付けた保持は、容量を超えたとき 種類の表の低い知らせ → 種類の表の重要 → 未確定 → 受けて終わった結果 → 本人の操作の結果 → 受けて続いている結果 の順に落とす",
+	"分類を付けない保持（切り替え off）は今までと同じ。付けた保持は、容量を超えたとき 種類の表の低い知らせ → 種類の表の重要 → 受けて終わった結果 → 未確定 → 受けて続いている結果 → 本人の操作の結果 の順に落とす（受けた結果は本人の操作の結果を押し出さない）",
 	function()
 		-- off: 敵の発動（低）と本人の発動（低）は同じ扱いで、古いほうから落ちる
 		local off = HikeiNoticeHoji.new()
@@ -152,19 +158,167 @@ test(
 		tasu(3, "Hatsudo", "Fukuhei", "Teki", nil)
 		tasu(4, "Uchikeshi", "Kishinka", "Teki", nil)
 		tasu(5, "Hatsudo", "Hyoroko", "Teki", nil)
-		expect(HikeiNoticeHoji.bunruiKirokuOf(j)).toBe("Kiken:0,UketaIma:1,Sousa:1,UketaSumi:0,Mikakutei:1,Shurui:2")
+		tasu(6, "Hatsudo", "Daikakei", "Teki", "Jibun")
+		expect(HikeiNoticeHoji.bunruiKirokuOf(j)).toBe("Kiken:0,UketaIma:1,Sousa:1,UketaSumi:1,Mikakutei:1,Shurui:2")
 		expect(HikeiNoticeHoji.bunruiRiyuOf(j, 3)).toBe("Mikakutei")
 		local ochita: { number } = {}
-		for max = 4, 1, -1 do
+		for max = 5, 1, -1 do
 			local id = HikeiNoticeHoji.afureOf(j, max) :: number
 			table.insert(ochita, id)
 			HikeiNoticeHoji.suteru(j, id, "Yoryo", 10)
 		end
-		expect(table.concat(ochita, ",")).toBe("5,4,3,2")
-		-- 低い知らせ 1 件のほかは重要として落としたので、未解決（Yoryo）に 3 件
-		expect(j.mikaiketsu.Yoryo).toBe(3)
+		-- 最後まで残るのは本人の操作の結果（2）。受けて続いている大喝（1）も、その前に落ちる
+		expect(table.concat(ochita, ",")).toBe("5,4,6,3,1")
+		-- 低い知らせ 1 件のほかは重要として落としたので、未解決（Yoryo）に 4 件
+		expect(j.mikaiketsu.Yoryo).toBe(4)
 		expect(HikeiNoticeHoji.kazuOf(j)).toBe(1)
-		expect(HikeiNoticeHoji.hojiChu(j, 1)).toBe(true)
+		expect(HikeiNoticeHoji.hojiChu(j, 2)).toBe(true)
+	end
+)
+
+test(
+	"受けた結果は本人の操作の結果を押し出さない: 容量 4 に本人の失敗と発動が入っていて、敵の大喝・大火計を続けて受けても、落ちるのは受けた結果のほう。見えている本人の操作の結果は表示枠をゆずらない",
+	function()
+		local j = HikeiNoticeHoji.new()
+		local function tasu(id: number, kind: string, hikei: string, dare: string, eikyo: string?)
+			HikeiNoticeHoji.hajimeru(j, id, kind, 213, 48, "x/y", id, nil, bunrui(kind, hikei, dare, eikyo))
+		end
+		tasu(1, "Shippai", "Kishinka", "Honnin", nil)
+		tasu(2, "Hatsudo", "Hyoroko", "Honnin", nil)
+		tasu(3, "Hatsudo", "Daikatsu", "Teki", "Jibun")
+		tasu(4, "Hatsudo", "Daikakei", "Teki", "Jibun")
+		expect(HikeiNoticeHoji.afureOf(j, YORYO)).toBe(nil)
+		tasu(5, "Hatsudo", "Daikatsu", "Teki", "Jibun")
+		-- 済んだ大火計が先に落ち、次は古い大喝。本人の失敗と発動は残る
+		local ichi = HikeiNoticeHoji.afureOf(j, YORYO) :: number
+		expect(ichi).toBe(4)
+		HikeiNoticeHoji.suteru(j, ichi, "Yoryo", 10)
+		expect(HikeiNoticeHoji.afureOf(j, YORYO - 1)).toBe(3)
+		expect(HikeiNoticeHoji.afureOf(j, 2)).toBe(3)
+		-- 出す順は、続いている大喝が先頭のまま（待っている中での優先）
+		expect(table.concat(HikeiNoticeHoji.tsugiOf(j, 4), ",")).toBe("3,5,1,2")
+
+		local sousa = bunrui("Hatsudo", "Kishinka", "Honnin", nil)
+		local shippai = bunrui("Shippai", "Kishinka", "Honnin", nil)
+		local ima = bunrui("Hatsudo", "Daikatsu", "Teki", "Jibun")
+		local sumi = bunrui("Hatsudo", "Daikakei", "Teki", "Jibun")
+		local mikakutei = bunrui("Hatsudo", "Fukuhei", "Teki", nil)
+		-- 受けた結果は、見えている本人の操作の結果（発動・失敗）にゆずらせない
+		expect(HikeiNoticeHoji.yuzuruOf(ima, sousa)).toBe(false)
+		expect(HikeiNoticeHoji.yuzuruOf(sumi, sousa)).toBe(false)
+		expect(HikeiNoticeHoji.yuzuruOf(ima, shippai)).toBe(false)
+		-- ほかは今までどおりゆずる（本人の次の操作の結果・受けた結果どうし・未確定・分類なし）
+		expect(HikeiNoticeHoji.yuzuruOf(sousa, sousa)).toBe(true)
+		expect(HikeiNoticeHoji.yuzuruOf(sousa, ima)).toBe(true)
+		expect(HikeiNoticeHoji.yuzuruOf(ima, sumi)).toBe(true)
+		expect(HikeiNoticeHoji.yuzuruOf(mikakutei, sousa)).toBe(true)
+		expect(HikeiNoticeHoji.yuzuruOf(ima, mikakutei)).toBe(true)
+		expect(HikeiNoticeHoji.yuzuruOf(nil, sousa)).toBe(true)
+		expect(HikeiNoticeHoji.yuzuruOf(ima, nil)).toBe(true)
+	end
+)
+
+test(
+	"サーバーが受け取る人ごとに送る知らせ: 足すのは本人についての値だけ。対象の一覧・ほかの人の ID・位置は入らない",
+	function()
+		local kyotsu: HikeiNotice.Notice =
+			{ kind = "Hatsudo", hikei = "Daikatsu", userName = "敵首領", gun = "Tekigun" }
+		-- 12 は動揺した、13 は強化を打ち消されただけ、14 は半径の外（かかっていない）
+		local hokoku: HikeiNoticeBunrui.Hokoku = {
+			hokoku = true,
+			uketa = { ["12"] = true, ["13"] = true },
+			owari = { ["13"] = true },
+		}
+		local yurusu = { "kind", "hikei", "userName", "gun", "reason", "dare", "sousa", "eikyo", "uketa" }
+		local function okuru(ukete: string): HikeiNotice.Notice
+			local n = HikeiNoticeBunrui.okuruOf(kyotsu, "Shuryo", ukete, "Mikatagun", nil, hokoku)
+			for kagi, atai in n :: any do
+				-- 許した欄だけで、値は文字列か数（表・位置・ほかの人の ID を入れない）
+				expect(table.find(yurusu, kagi) ~= nil).toBe(true)
+				expect(type(atai) == "string" or type(atai) == "number").toBe(true)
+				for _, hoka in { "12", "13", "14" } do
+					expect(atai == hoka).toBe(false)
+				end
+			end
+			expect(HikeiNotice.isNotice(n)).toBe(true)
+			return n
+		end
+		local doyo, kesareta, soto = okuru("12"), okuru("13"), okuru("14")
+		expect(doyo.dare).toBe("Teki")
+		expect(doyo.eikyo).toBe("Jibun")
+		expect(doyo.uketa).toBe(nil)
+		expect(HikeiNotice.uketaDetailOf(doyo)).toBe("敵首領から受けた")
+		expect(HikeiNoticeBunrui.bunruiOf(doyo).riyu).toBe("UketaIma")
+		-- 強化を打ち消されただけ: 受けたが、もう終わっている（優先しない）
+		expect(kesareta.eikyo).toBe("Jibun")
+		expect(kesareta.uketa).toBe("Owari")
+		expect(HikeiNotice.uketaDetailOf(kesareta)).toBe("敵首領から受けた")
+		expect(HikeiNoticeBunrui.bunruiOf(kesareta).riyu).toBe("UketaSumi")
+		-- かかっていない人: 「受けた」にならず、今までの文と種類の表のまま
+		expect(soto.eikyo).toBe("Nashi")
+		expect(soto.uketa).toBe(nil)
+		expect(HikeiNotice.uketaKa(soto)).toBe(false)
+		expect(HikeiNotice.uketaDetailOf(soto)).toBe(nil)
+		expect(HikeiNotice.uketaKugiriOf(soto)).toBe(nil)
+		expect(HikeiNoticeBunrui.bunruiOf(soto).riyu).toBe("Shurui")
+		-- 共通の中身は書き換えない（受け取る人ごとの写し）
+		expect(kyotsu.dare).toBe(nil)
+		expect(kyotsu.eikyo).toBe(nil)
+
+		-- 処理が報告しない秘計・発動でない知らせには、かかったかを載せない（分からない）
+		local rakuseki: HikeiNotice.Notice =
+			{ kind = "Hatsudo", hikei = "Rakuseki", userName = "敵首領", gun = "Tekigun" }
+		local nashi =
+			HikeiNoticeBunrui.okuruOf(rakuseki, "Shuryo", "12", "Mikatagun", nil, { hokoku = false, uketa = {} })
+		expect(nashi.eikyo).toBe(nil)
+		expect(HikeiNotice.uketaDetailOf(nashi)).toBe(nil)
+		local kigen: HikeiNotice.Notice =
+			{ kind = "Kigengire", hikei = "Daikatsu", userName = "敵首領", gun = "Tekigun" }
+		expect(HikeiNoticeBunrui.okuruOf(kigen, "Shuryo", "12", "Mikatagun", nil, hokoku).eikyo).toBe(nil)
+		-- 本人の発動: 連番が付く。他人には付かない
+		local jibun: HikeiNotice.Notice = { kind = "Hatsudo", hikei = "Kishinka", userName = "P1", gun = "Mikatagun" }
+		local honnin = HikeiNoticeBunrui.okuruOf(jibun, "12", "12", "Mikatagun", 7, nil)
+		expect(honnin.dare).toBe("Honnin")
+		expect(honnin.sousa).toBe(7)
+		local mikata = HikeiNoticeBunrui.okuruOf(jibun, "12", "13", "Mikatagun", 7, nil)
+		expect(mikata.dare).toBe("Mikata")
+		expect(mikata.sousa).toBe(nil)
+	end
+)
+
+test(
+	"「受けた」は実際に効果がかかったときだけ: 無敵・受けなかった当たりはかかっていない。本人や味方の発動・だれの発動か分からない知らせは「受けた」にしない",
+	function()
+		expect(HikeiNoticeBunrui.kakattaOf(nil)).toBe(false)
+		expect(HikeiNoticeBunrui.kakattaOf({ result = "Invulnerable", amount = 0, action = nil })).toBe(false)
+		expect(HikeiNoticeBunrui.kakattaOf({ result = "Hit", amount = 0, action = nil })).toBe(false)
+		expect(HikeiNoticeBunrui.kakattaOf({ result = "Hit", amount = 120, action = "Down" })).toBe(true)
+		expect(HikeiNoticeBunrui.kakattaOf({ result = "Hit", amount = 0, action = "Down" })).toBe(true)
+		expect(HikeiNoticeBunrui.kakattaOf({ result = "Guard", amount = 12, action = "GuardHit" })).toBe(true)
+		local n: HikeiNotice.Notice = {
+			kind = "Hatsudo",
+			hikei = "Daikakei",
+			userName = "敵首領",
+			gun = "Tekigun",
+			dare = "Teki",
+			eikyo = "Jibun",
+		}
+		expect(HikeiNotice.uketaKa(n)).toBe(true)
+		for _, dare in { "Honnin", "Mikata" } do
+			local hoka = table.clone(n)
+			hoka.dare = dare :: any
+			expect(HikeiNotice.uketaKa(hoka)).toBe(false)
+			expect(HikeiNotice.uketaDetailOf(hoka)).toBe(nil)
+		end
+		local fumei = table.clone(n)
+		fumei.dare = nil
+		expect(HikeiNotice.uketaDetailOf(fumei)).toBe(nil)
+		-- 知らせの uketa は型を確かめる
+		local warui = table.clone(n) :: any
+		warui.uketa = "Zutto"
+		expect(HikeiNotice.isNotice(warui)).toBe(false)
+		warui.uketa = "Owari"
+		expect(HikeiNotice.isNotice(warui)).toBe(true)
 	end
 )
 

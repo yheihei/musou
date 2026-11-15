@@ -2205,6 +2205,7 @@ export type TouchControlsSection = {
 	HikeiNoticeBunrui: boolean,
 	HikeiNoticeSousaYokushi: boolean,
 	HikeiNoticeFudaKoho: string,
+	HikeiNoticeFudaMieruDake: boolean,
 }
 
 export type SmallScreenSection = {
@@ -8262,8 +8263,9 @@ local Config: Config = {
 		-- 保持の秒の目安へ効かせるか（同じ PM判断の 3。既定は効かせない。off の間は種類の表のまま）。窓口の
 		-- SetHikeiNoticeShiken の bunrui で本人ごとに切り替えられる
 		HikeiNoticeBunrui = false,
-		-- 本人の操作の連番（HikeiNoticeSousa）で、別の操作の結果をまとめない・同じ発動者の同じ秘計の新しい状態が置き換えた
-		-- 古い知らせを出さないか（同じ PM判断の 4 と、2026-11-14 23:00 の 2。既定は off。off の間も連番は記録に残す）。窓口の
+		-- 本人の操作の連番（HikeiNoticeSousa）で、別の操作の結果をまとめない・同じ秘計の新しい操作の結果が置き換えた本人の
+		-- 古い失敗を出さないか（同じ PM判断の 4 と、2026-11-14 23:00 の 2、2026-11-15 09:45。発動・打ち消し・期限切れは
+		-- 捨てない。既定は off。off の間も連番は記録に残す）。窓口の
 		-- SetHikeiNoticeShiken の sousa で本人ごとに切り替えられる
 		HikeiNoticeSousaYokushi = false,
 		-- 固定札が理由で保持になる秘計の知らせに試す、固定札と同居させる比較用の配置の候補（HikeiNoticeFuda。#144 の PM判断
@@ -8271,6 +8273,10 @@ local Config: Config = {
 		-- 固定札を知らせの段へ上げて知らせをその下へ、"FudaYoko" は知らせを固定札の横へ（記録だけ）。窓口の SetHikeiNoticeFuda で
 		-- 本人ごとに切り替えられる
 		HikeiNoticeFudaKoho = "Off",
+		-- 拠点の固定札を出している間だけ、秘計の知らせの配置が固定札の場所を避けるか（#144 の PM判断 2026-11-15 09:45。固定札が
+		-- 見えていない間は空きを予約しない。既定は off で、off の間は固定札を出していなくても避ける）。窓口の
+		-- SetHikeiNoticeShiken の fuda で本人ごとに切り替えられる
+		HikeiNoticeFudaMieruDake = false,
 	},
 
 	-- 小さい画面（スマホ横画面）の配置と、読める文字の大きさ。計算は SmallScreen.luau にある。

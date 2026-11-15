@@ -169,8 +169,13 @@ end
 
 -- タッチの配置（TouchLayout.compute の結果）の操作ボタンと、ほかの HUD（実際のピクセル）。kaiwa は出している会話の枠
 -- （実際のピクセル。出していなければ省く）。ジャンプは右下の角まで（Sumiobi.touchObstaclesOf と同じ）。拠点の固定札は、
--- 会話の枠の下へ寄せた位置（LabelSentakuController と同じ KaiwaWaku.oshiOf）
-function HikeiNoticeOrikaeshi.buhinOf(layout: TouchLayout.Layout, kaiwa: Rect?): ({ Buhin }, { Buhin })
+-- 会話の枠の下へ寄せた位置（LabelSentakuController と同じ KaiwaWaku.oshiOf）。fudaNashi なら、固定札を入れない（固定札を
+-- 出していない間は空きを予約しない。HikeiNoticeFuda.sakeruOf。省くと今までどおり入れる）
+function HikeiNoticeOrikaeshi.buhinOf(
+	layout: TouchLayout.Layout,
+	kaiwa: Rect?,
+	fudaNashi: boolean?
+): ({ Buhin }, { Buhin })
 	local s = layout.scale
 	local jump = layout.jump
 	local botan: { Buhin } = {
@@ -197,7 +202,7 @@ function HikeiNoticeOrikaeshi.buhinOf(layout: TouchLayout.Layout, kaiwa: Rect?):
 	if layout.butaiShosai then
 		table.insert(hoka, { name = "ButaiShosai", rect = scaled(layout.butaiShosai, s) })
 	end
-	if layout.koteiFuda then
+	if layout.koteiFuda and not fudaNashi then
 		local fuda = scaled(layout.koteiFuda, s)
 		fuda.y += KaiwaWaku.oshiOf(kaiwa, fuda)
 		table.insert(hoka, { name = "KoteiFuda", rect = fuda })
@@ -755,8 +760,13 @@ function HikeiNoticeOrikaeshi.eJumpOf(layout: TouchLayout.Layout): Rect
 	return TouchLayout.jumpHitotsuOf(layout.width * layout.scale, layout.height * layout.scale)
 end
 
-function HikeiNoticeOrikaeshi.eSakeruOf(layout: TouchLayout.Layout, kaiwa: Rect?, jump: Rect?): { Buhin }
-	local botan, hoka = HikeiNoticeOrikaeshi.buhinOf(layout, kaiwa)
+function HikeiNoticeOrikaeshi.eSakeruOf(
+	layout: TouchLayout.Layout,
+	kaiwa: Rect?,
+	jump: Rect?,
+	fudaNashi: boolean?
+): { Buhin }
+	local botan, hoka = HikeiNoticeOrikaeshi.buhinOf(layout, kaiwa, fudaNashi)
 	local sakeru: { Buhin } = {}
 	for _, b in botan do
 		if b.name == "Jump" then

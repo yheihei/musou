@@ -944,14 +944,14 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"SetHikeiNoticeShiken",
-		"<プレイヤー名> <bunrui|sousa|jump> <on|off|auto>",
-		"本人の秘計の知らせの、比較用の切り替えを決める（bunrui は分類（本人の操作の結果・即時の危険・未確定）を保留の容量と落とす順・出す順へ効かせる、sousa は本人の操作の連番で別の操作の結果をまとめず、同じ発動者の同じ秘計の新しい状態が置き換えた古い知らせを出さない、jump は候補 E・F が避けるジャンプを保守的な大きい範囲にする（hoshu でも同じ）。auto で Config.luau の TouchControls 節の既定（どれも off）に戻す）",
+		"<プレイヤー名> <bunrui|sousa|jump|fuda> <on|off|auto>",
+		"本人の秘計の知らせの、比較用の切り替えを決める（bunrui は分類（本人の操作の結果・即時の危険・未確定）を保留の容量と落とす順・出す順へ効かせる、sousa は本人の操作の連番で別の操作の結果をまとめず、同じ秘計の新しい操作の結果が置き換えた本人の古い失敗を出さない（発動・打ち消し・期限切れは捨てない）、jump は候補 E・F が避けるジャンプを保守的な大きい範囲にする（hoshu でも同じ）、fuda は拠点の固定札を出している間だけ知らせの配置が固定札の場所を避ける（出していない間は空きを予約しない）。auto で Config.luau の TouchControls 節の既定（どれも off）に戻す）",
 		function(name, komoku, value)
 			local player = DebugCommand.findPlayer(name)
 			local attribute, atai = HikeiNotice.parseShiken(komoku, value)
 			if not attribute then
 				error(
-					`項目は bunrui・sousa・jump、値は on・off・auto で指定する（{tostring(komoku)} {tostring(
+					`項目は bunrui・sousa・jump・fuda、値は on・off・auto で指定する（{tostring(komoku)} {tostring(
 						value
 					)}）`,
 					0
@@ -982,7 +982,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpHikeiNoticeFuda",
 		"<幅> <高さ> [sumaho] [tablet] [motong] [riyu=<失敗の理由>] [tashi=<行>] [ue=<高さ,…>] [kaiwa=x,y,幅,高さ] [fuda=x,y,幅,高さ] [shirase=幅,高さ] [jump=x,y,幅,高さ] [anzen=x,y,幅,高さ] [shikai=nashi|名前:x,y,幅,高さ;…]",
-		"タッチの配置の画面の大きさ（実際のピクセル）で、失敗の秘計の知らせ 1 件（既定は「その番号の秘計は持ち込んでいません」）と拠点の固定札を同居させる比較用の配置の候補（FudaYoke・Irekae・FudaYoko）の、前後の占める範囲（mae・ato。{x,y,幅,高さ}）・掛かる部品（kasanari・kakaru）・成立しないときの不足（fusoku。要る幅と高さ iru・空き aki）を JSON で返す（計算だけ。画面は動かさない）。文の高さは文字数からの見積もり（hakari）で、実描画の値は引数で渡す（fuda は固定札の範囲、shirase は知らせ 1 件の大きさ、jump は標準のジャンプボタン、anzen は安全な範囲、tashi は見積もりより多かった行数、motong は元の場所に 1 行で出したら実描画で入らなかった（クライアントの motoNg）、shirase を渡すと行数もその高さに合わせる、ue は並びで上に出ているほかの枠の高さ、shikai は戦闘の視界の障害物。shikai を省くと取れていない扱いで、どの候補も成立にしない）。sumaho・tablet は TouchLayout.compute へ渡す画面の種類",
+		"タッチの配置の画面の大きさ（実際のピクセル）で、失敗の秘計の知らせ 1 件（既定は「その番号の秘計は持ち込んでいません」）と拠点の固定札を同居させる比較用の配置の候補（FudaYoke・Irekae・FudaYoko）の、前後の占める範囲（mae・ato。{x,y,幅,高さ}）・掛かる部品（kasanari・kakaru）・成立しないときの不足（fusoku。要る幅と高さ iru・空き aki）を JSON で返す（計算だけ。画面は動かさない）。文の高さは文字数からの見積もり（hakari）で、実描画の値は引数で渡す（fuda は固定札の範囲、shirase は知らせ 1 件の大きさ、jump は標準のジャンプボタン、anzen は安全な範囲、tashi は見積もりより多かった行数、motong は元の場所に 1 行で出したら実描画で入らなかった（クライアントの motoNg）、shirase を渡すと行数もその高さに合わせる、ue は並びで上に出ているほかの枠の高さ、shikai は戦闘の視界の障害物。shikai を省くと取れていない扱いで、どの候補も成立にしない）。sumaho・tablet は TouchLayout.compute へ渡す画面の種類。soto は、固定札を出していない間（拠点の外）に固定札の場所を避けずに置いた結果（候補とは別の計測）",
 		function(haba, takasa, ...)
 			local width = DebugCommand.toNumber(haba, "幅")
 			local height = DebugCommand.toNumber(takasa, "高さ")
