@@ -33,10 +33,12 @@
 --   着いたサーバーが出撃を中止した後は、帰還の欄（KikanSection）が同じ文を常設するので、ここには出さない（#190）。
 --   その間、帰還の欄は見出しと欄の間のスクロールしない帯（Panel.Josetsu）へ移し、欄（Body）はその高さだけ低くする
 -- - 確認用に、今ゲームパッドで移れる段の名前（上から順）を ScreenGui の Attribute の Dan にコンマ区切りで置く
+-- - 全画面の配置（#185 の v2。SelectionZenmenController）の旗が立っている間は、この画面を作らずにそちらを始める
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
@@ -46,6 +48,7 @@ local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SentakuDan = require(ReplicatedStorage.Shared.SentakuDan)
 local SentakuWaku = require(ReplicatedStorage.Shared.SentakuWaku)
 local SentakuHiraki = require(ReplicatedStorage.Shared.SentakuHiraki)
+local SentakuZenmen = require(ReplicatedStorage.Shared.SentakuZenmen)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
@@ -334,6 +337,13 @@ local function applyLayout(gui: Gui, small: boolean)
 end
 
 function SelectionController.start()
+	-- 全画面の配置（#185 の v2）の旗が立っていれば、この画面の代わりにそちらを出す（Config.luau の SentakuZenmen 節。
+	-- Studio のテストで有効、本番のサーバーは確認が済むまで無効）。旗が無効なら、ここから下は今までどおり
+	if SentakuZenmen.hata(RunService:IsStudio()) then
+		local zenmen = require(script.Parent:WaitForChild("SelectionZenmenController")) :: any
+		zenmen.start()
+		return
+	end
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local gui = buildGui()
 	local small = Ui.isSmallScreen()

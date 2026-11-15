@@ -3,14 +3,18 @@
 -- 画面の隅へ非公式ファンゲームの表記を出す。待機中の人には待機中であることも出す。
 -- 文言は ReplicatedStorage.Shared.Notice にある。
 -- タイトル画面（TitleController）を出している間は、どちらも出さない（タイトル画面に同じ表記を出す）。
+-- 出撃前の画面の全画面の配置（#185。SelectionZenmenController）を出している間は、非公式の表記を出さない
+-- （幕の下に隠れるので、その画面の下の帯に同じ表記を出す）。
 --
 -- - 小さい画面（スマホ横画面。Ui.isSmallScreen）では、文字を縮めずに、表記をロビーの左上（出撃前の画面の左）に、
 --   待機中の表示を出撃前の画面の場所（右）に置く（ReplicatedStorage.Shared.SmallScreen の lobbyOf）。
 --   高さに収まらなければ、文字が読める下限を下回らない範囲で縮める（Ui.fitHeight）
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Notice = require(ReplicatedStorage.Shared.Notice)
+local SentakuZenmen = require(ReplicatedStorage.Shared.SentakuZenmen)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
@@ -172,12 +176,16 @@ function NoticeController.start()
 		-- PartyState が届く前はロビーにいるものとして表記を出す
 		local inLobby = state == nil or state.phase == "Lobby"
 		local titleOpen = TitleController.isOpen()
-		unofficial.Enabled = (inLobby or isWaiting) and not titleOpen
+		-- 出撃前の画面の全画面の配置（#185）を出している間は、幕の下に隠れるので消す（同じ表記を、その画面の下の帯に出す）。
+		-- 今までの画面では、この Attribute は書かれない
+		local zenmen = Players.LocalPlayer:GetAttribute(SentakuZenmen.HIRAKI_ATTRIBUTE) == true
+		unofficial.Enabled = (inLobby or isWaiting) and not titleOpen and not zenmen
 		waiting.Enabled = isWaiting and not titleOpen
 	end
 
 	PartyClient.changed:Connect(refresh)
 	TitleController.changed:Connect(refresh)
+	Players.LocalPlayer:GetAttributeChangedSignal(SentakuZenmen.HIRAKI_ATTRIBUTE):Connect(refresh)
 	refresh()
 end
 

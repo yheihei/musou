@@ -4,6 +4,7 @@
 -- 「選択中の文字はなくしてほしい」）。
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 
 local SentakuZenmen = require(ReplicatedStorage.Shared.SentakuZenmen)
 local SectionKit = require(script.Parent.SectionKit)
@@ -50,7 +51,7 @@ end
 
 -- 見出しの行の高さ。3 列は右上の × と同じ高さ、タブは詰める
 function ZenmenKit.midashiTakasa(kata: SentakuZenmen.Kata): number
-	return if kata == "Pc" then 44 else 22
+	return SentakuZenmen.MIDASHI[kata]
 end
 
 function ZenmenKit.midashiHaichi(row: Frame, kata: SentakuZenmen.Kata)
@@ -138,6 +139,8 @@ end
 export type Kao = {
 	frame: Frame,
 	set: (image: string?) -> (),
+	-- 選べないキャラクターの顔を暗くする
+	kurai: (value: boolean) -> (),
 }
 
 function ZenmenKit.kao(name: string): Kao
@@ -163,7 +166,21 @@ function ZenmenKit.kao(name: string): Kao
 			aki.Visible = value == nil
 			frame:SetAttribute("Aki", value == nil)
 		end,
+		kurai = function(value: boolean)
+			image.ImageTransparency = if value then 0.65 else 0
+		end,
 	}
+end
+
+-- 部品を、基準の大きさの場所と大きさ（SentakuZenmen.Rect）に置く
+function ZenmenKit.oku(object: GuiObject, rect: SentakuZenmen.Rect)
+	object.Position = UDim2.fromOffset(rect.x, rect.y)
+	object.Size = UDim2.fromOffset(rect.width, rect.height)
+end
+
+-- 文字の幅（基準の大きさのピクセル）。UIScale の下でも縮める前の値で並べるために、AutomaticSize を使わずに測る
+function ZenmenKit.mojiHaba(text: string, size: number, font: Enum.Font): number
+	return math.ceil(TextService:GetTextSize(text, size, font, Vector2.new(4096, 4096)).X) + 2
 end
 
 return ZenmenKit

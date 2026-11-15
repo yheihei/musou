@@ -111,6 +111,8 @@ local function buildWaku(index: number): Waku
 	Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = ban })
 	local kao = ZenmenKit.kao("Kao")
 	kao.frame.AnchorPoint = Vector2.new(0, 0.5)
+	-- 枠が低いとき（「公開ロビーへ戻る」が同じ列に出ている間など）は、正方形のまま枠に収まる大きさへ縮める
+	Ui.create("UIAspectRatioConstraint", { AspectRatio = 1, Parent = kao.frame })
 	local namae = Ui.text({
 		Name = "Namae",
 		Font = Ui.Font.Bold,
@@ -135,7 +137,13 @@ local function buildWaku(index: number): Waku
 		Visible = false,
 	})
 	Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = fuda })
-	Ui.create("UIStroke", { Color = Ui.Color.Accent, Thickness = 1, Parent = fuda })
+	-- 字でなく札の枠に線を引く（TextLabel の UIStroke は、何もしないと字の縁取りになる）
+	Ui.create("UIStroke", {
+		Color = Ui.Color.Accent,
+		Thickness = 1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Parent = fuda,
+	})
 	local frame = Ui.create("Frame", {
 		Name = `Waku{index}`,
 		LayoutOrder = index,
@@ -253,7 +261,7 @@ function ZenmenNinzu.build(context: SectionKit.Context): ZenmenKit.Bubun
 			waku.ban.Size = UDim2.fromOffset(s.ban, s.ban)
 			waku.ban.TextSize = if kata == "Pc" then 16 else Ui.TextSize.Small
 			waku.kao.frame.Position = UDim2.new(0, s.kaoX, 0.5, 0)
-			waku.kao.frame.Size = UDim2.fromOffset(s.kao, s.kao)
+			waku.kao.frame.Size = UDim2.new(0, s.kao, 1, -4)
 			waku.namae.TextSize = s.namae
 			if kata == "Pc" then
 				-- 名前・選んだ内容・札を縦に 3 行

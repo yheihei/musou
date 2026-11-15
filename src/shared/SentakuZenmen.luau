@@ -9,6 +9,8 @@
 -- - ステージの札は本数で並べ方を変える（1〜2 本は大きな札、3〜6 本は 2 列の格子、7 本以上と狭い画面の 3 本以上は送る）
 
 local Config = require("./Config")
+local NinzuHyoji = require("./NinzuHyoji")
+local RejectMessage = require("./RejectMessage")
 
 local SentakuZenmen = {}
 
@@ -37,6 +39,23 @@ SentakuZenmen.KIJUN_MOJI = 14
 SentakuZenmen.KIJUN_OSU = 44
 -- 3 列の配置で、スクロールせずに並べるステージの本数の上限
 SentakuZenmen.KOSHI_MAX = 6
+-- 欄の見出しの行の高さ。3 列は右上の × と同じ高さ、タブは詰める
+SentakuZenmen.MIDASHI = { Pc = 44, Tab = 22 }
+-- 全画面の配置を出している間だけ true にする、Player の Attribute。幕の下に隠れる左上の非公式の表記（NoticeController）を
+-- 消すのに使う（同じ表記は下の帯に出す）
+SentakuZenmen.HIRAKI_ATTRIBUTE = "SentakuZenmenHiraki"
+
+-- 場所と大きさ（基準の大きさのピクセル）
+export type Rect = {
+	x: number,
+	y: number,
+	width: number,
+	height: number,
+}
+
+local function rect(x: number, y: number, width: number, height: number): Rect
+	return { x = x, y = y, width = width, height = height }
+end
 
 -- 全画面の配置を使うか（Studio と本番で別の旗）
 function SentakuZenmen.hata(isStudio: boolean): boolean
@@ -89,6 +108,282 @@ function SentakuZenmen.narabiOf(kazu: number, kata: Kata): Narabi
 		return { katachi = "Narabu", cols = 2, rows = rows }
 	end
 	return { katachi = "OkuriTate", cols = 2, rows = rows }
+end
+
+-- 画面の部品の置き場所。tabs・tojiru・tokugi・kikan・obi は画面（基準の大きさ）の左上から。
+-- ninzu・stage・character・hikei は欄の枠（pages）の左上からで、枠は pageScale 倍に縮めて pages の x・y に置く
+-- （pages の width・height は縮める前の大きさ）
+export type Waku = {
+	pages: Rect,
+	pageScale: number,
+	ninzu: Rect,
+	stage: Rect,
+	character: Rect,
+	hikei: Rect,
+	-- 「公開ロビーへ戻る」（戦闘のサーバーのロビーに残った人にだけ出る）の置き場。3 列は中身を下に寄せ、タブは上に寄せる
+	kikan: Rect,
+	-- タブ 3 つ（人数・ステージ / キャラクター / 秘計）。3 列の配置では空
+	tabs: { Rect },
+	-- 右上の × と、その左の特技ツリーの入口
+	tojiru: Rect,
+	tokugi: Rect,
+	-- 下の帯
+	obi: Rect,
+}
+
+-- 3 列の配置の寸法
+local PC_HASHI = 24
+local PC_UE = 8
+local PC_RETSU = 16
+local PC_NINZU = 280
+local PC_STAGE = 400
+local PC_OBI = 88
+-- キャラクターの欄の高さ（見出し 44 と札 200）と、秘計の欄との間
+local PC_CHARACTER = 244
+local PC_CHARACTER_AIDA = 14
+-- 「公開ロビーへ戻る」と人数の欄の間
+local KIKAN_AIDA = 8
+-- タブの配置の寸法
+local TAB_HASHI = 16
+local TAB_UE = 4
+local TAB_TAKASA = 44
+local TAB_HABA = 152
+local TAB_AIDA = 6
+local TAB_PAGE_UE = 60
+local TAB_PAGE_TAKASA = 232
+local TAB_NINZU = 240
+local TAB_RETSU = 12
+local TAB_OBI = 60
+
+-- 配置の型ごとの置き場所。kikan は「公開ロビーへ戻る」の今の高さ（出していなければ 0 か nil）。
+-- 出している間、3 列は人数の欄をその分だけ低くして左の列の下に置く。タブは左に常設し、欄の枠を右へ寄せて縮める
+-- （どのタブでも理由と帰還の入口が見えるように。#190）
+function SentakuZenmen.wakuOf(kata: Kata, kikan: number?): Waku
+	local k = math.max(kikan or 0, 0)
+	if kata == "Pc" then
+		local w, h = SentakuZenmen.PC.width, SentakuZenmen.PC.height
+		local main = h - PC_UE * 2 - PC_OBI
+		local stageX = PC_HASHI + PC_NINZU + PC_RETSU
+		local cX = stageX + PC_STAGE + PC_RETSU
+		local cW = w - PC_HASHI - cX
+		local hikeiY = PC_UE + PC_CHARACTER + PC_CHARACTER_AIDA
+		local ninzu = if k > 0 then math.max(main - k - KIKAN_AIDA, 0) else main
+		local tojiru = rect(w - 16 - 44, PC_UE, 44, 44)
+		return {
+			pages = rect(0, 0, w, h),
+			pageScale = 1,
+			ninzu = rect(PC_HASHI, PC_UE, PC_NINZU, ninzu),
+			stage = rect(stageX, PC_UE, PC_STAGE, main),
+			character = rect(cX, PC_UE, cW, PC_CHARACTER),
+			hikei = rect(cX, hikeiY, cW, PC_UE + main - hikeiY),
+			kikan = rect(PC_HASHI, PC_UE, PC_NINZU, main),
+			tabs = {},
+			tojiru = tojiru,
+			tokugi = rect(tojiru.x - 8 - 88, PC_UE, 88, 44),
+			obi = rect(0, h - PC_OBI, w, PC_OBI),
+		}
+	end
+	local w, h = SentakuZenmen.TAB.width, SentakuZenmen.TAB.height
+	local pageW = w - TAB_HASHI * 2
+	local stageX = TAB_NINZU + TAB_RETSU
+	local tabs: { Rect } = {}
+	for index = 1, 3 do
+		tabs[index] = rect(TAB_HASHI + (index - 1) * (TAB_HABA + TAB_AIDA), TAB_UE, TAB_HABA, TAB_TAKASA)
+	end
+	local tojiru = rect(w - 12 - 48, TAB_UE, 48, TAB_TAKASA)
+	local pages = rect(TAB_HASHI, TAB_PAGE_UE, pageW, TAB_PAGE_TAKASA)
+	local scale = 1
+	if k > 0 then
+		scale = (pageW - stageX) / pageW
+		pages = rect(
+			TAB_HASHI + stageX,
+			TAB_PAGE_UE + (TAB_PAGE_TAKASA - TAB_PAGE_TAKASA * scale) / 2,
+			pageW,
+			TAB_PAGE_TAKASA
+		)
+	end
+	return {
+		pages = pages,
+		pageScale = scale,
+		ninzu = rect(0, 0, TAB_NINZU, TAB_PAGE_TAKASA),
+		stage = rect(stageX, 0, pageW - stageX, TAB_PAGE_TAKASA),
+		character = rect(0, 0, pageW, TAB_PAGE_TAKASA),
+		hikei = rect(0, 0, pageW, TAB_PAGE_TAKASA),
+		kikan = rect(TAB_HASHI, TAB_PAGE_UE, TAB_NINZU, TAB_PAGE_TAKASA),
+		tabs = tabs,
+		tojiru = tojiru,
+		tokugi = rect(tojiru.x - 8 - 64, TAB_UE, 64, TAB_TAKASA),
+		obi = rect(0, h - TAB_OBI, w, TAB_OBI),
+	}
+end
+
+-- ストーリーとステージの欄の中の置き場所（欄の左上から）。高さ 0 の部品は出さない
+export type StageUchi = {
+	-- リーダーでない人への 1 行と、保存の失敗の 1 行
+	note: Rect,
+	stories: Rect,
+	-- ステージの札を並べる範囲
+	fuda: Rect,
+	-- 開発確認用（試験用ステージ）の行
+	shiken: Rect,
+}
+
+-- note は 1 行を出すか、shiken は開発確認用の行を出すか
+function SentakuZenmen.stageUchiOf(kata: Kata, width: number, height: number, note: boolean, shiken: boolean): StageUchi
+	local pc = kata == "Pc"
+	local y = SentakuZenmen.MIDASHI[kata] + (if pc then 0 else 4)
+	local noteRect = rect(0, y, width, if note then 20 else 0)
+	if note then
+		y += if pc then 22 else 20
+	end
+	local storyTakasa = if pc then 52 else 44
+	local stories = rect(0, y, width, storyTakasa)
+	y += storyTakasa + (if pc then 12 else 8)
+	local bottom = height
+	local shikenRect = rect(0, height, width, 0)
+	if shiken then
+		shikenRect = rect(0, height - 44, width, 44)
+		bottom = height - 44 - (if pc then 8 else 6)
+	end
+	return {
+		note = noteRect,
+		stories = stories,
+		fuda = rect(0, y, width, math.max(bottom - y, 0)),
+		shiken = shikenRect,
+	}
+end
+
+-- ステージの札の置き場所（札を並べる範囲の左上から）。送る並べ方では、送る中身の大きさ（canvas）が範囲より大きい
+export type Fuda = {
+	narabi: Narabi,
+	rects: { Rect },
+	canvasWidth: number,
+	canvasHeight: number,
+}
+
+-- 送る並べ方の、札の高さ（縦送り）と幅（横送り）、範囲のふちにあける幅（選んだ札の太い枠が切れないように）
+local OKURI_TATE_TAKASA = 158
+local OKURI_YOKO_HABA = 196
+local OKURI_FUCHI = 4
+-- 縦送りのスクロールバーの分
+local OKURI_BAR = 8
+
+-- ステージの札 kazu 本を、width × height の範囲に並べる
+function SentakuZenmen.fudaOf(kazu: number, kata: Kata, width: number, height: number): Fuda
+	local narabi = SentakuZenmen.narabiOf(kazu, kata)
+	local aida = if kata == "Pc" then 10 else 8
+	local rects: { Rect } = {}
+	if kazu <= 0 then
+		return { narabi = narabi, rects = rects, canvasWidth = 0, canvasHeight = 0 }
+	end
+	if narabi.katachi == "OkuriTate" then
+		local w = (width - OKURI_FUCHI * 2 - OKURI_BAR - aida) / 2
+		for index = 1, kazu do
+			local col = (index - 1) % 2
+			local row = math.floor((index - 1) / 2)
+			rects[index] = rect(
+				OKURI_FUCHI + col * (w + aida),
+				OKURI_FUCHI + row * (OKURI_TATE_TAKASA + aida),
+				w,
+				OKURI_TATE_TAKASA
+			)
+		end
+		local rows = narabi.rows
+		return {
+			narabi = narabi,
+			rects = rects,
+			canvasWidth = 0,
+			canvasHeight = OKURI_FUCHI * 2 + rows * OKURI_TATE_TAKASA + (rows - 1) * aida,
+		}
+	end
+	if narabi.katachi == "OkuriYoko" then
+		local h = math.max(height - OKURI_FUCHI * 2 - OKURI_BAR, 0)
+		for index = 1, kazu do
+			rects[index] = rect(OKURI_FUCHI + (index - 1) * (OKURI_YOKO_HABA + aida), OKURI_FUCHI, OKURI_YOKO_HABA, h)
+		end
+		return {
+			narabi = narabi,
+			rects = rects,
+			canvasWidth = OKURI_FUCHI * 2 + kazu * OKURI_YOKO_HABA + (kazu - 1) * aida,
+			canvasHeight = 0,
+		}
+	end
+	local w = (width - aida * (narabi.cols - 1)) / narabi.cols
+	local h = (height - aida * (narabi.rows - 1)) / narabi.rows
+	for index = 1, kazu do
+		local col = (index - 1) % narabi.cols
+		local row = math.floor((index - 1) / narabi.cols)
+		rects[index] = rect(col * (w + aida), row * (h + aida), w, h)
+	end
+	return { narabi = narabi, rects = rects, canvasWidth = 0, canvasHeight = 0 }
+end
+
+-- 下の帯の中の置き場所（帯の左上から）
+export type Obi = {
+	-- キャンセル（3 列だけ）
+	cancel: Rect?,
+	go: Rect,
+	-- 待ちの文。3 列は出撃ボタンの左に右寄せ、タブは選んだ内容の下
+	machi: Rect,
+	-- 選んだ内容の小さな並び（タブだけ）。待ちの文を出している間は sumNidan の高さへ上げる
+	sum: Rect,
+	sumNidan: number,
+	-- 非公式の表記
+	notice: Rect,
+}
+
+function SentakuZenmen.obiOf(kata: Kata): Obi
+	if kata == "Pc" then
+		local w = SentakuZenmen.PC.width
+		local go = rect(w - PC_HASHI - 240, 14, 240, 60)
+		return {
+			cancel = rect(PC_HASHI, 18, 168, 52),
+			go = go,
+			machi = rect(go.x - 20 - 420, 0, 420, PC_OBI),
+			sum = rect(0, 0, 0, 0),
+			sumNidan = 0,
+			notice = rect(PC_HASHI + 168 + 16, 8, 440, 72),
+		}
+	end
+	local w = SentakuZenmen.TAB.width
+	local go = rect(w - 12 - 164, 6, 164, 48)
+	return {
+		cancel = nil,
+		go = go,
+		machi = rect(TAB_HASHI, 35, 322, 20),
+		sum = rect(TAB_HASHI, 15, 322, 30),
+		sumNidan = 3,
+		notice = rect(TAB_HASHI + 322 + 8, 0, go.x - 12 - (TAB_HASHI + 322 + 8), TAB_OBI),
+	}
+end
+
+-- 下の帯に出す待ちの文。自分では変えられない待ちだけを出し、次に選ぶものの案内は出さない（本人 2026-11-13）
+export type Machi = {
+	-- 着いたサーバーが出撃を断っている理由（ShutsugekiIdo.shutsugekiTome）
+	tome: string?,
+	leader: boolean,
+	-- 設定人数まであと何人か（人数の検査が無効なら 0）
+	fusoku: number,
+	-- 本人のほかに、キャラクターを選んでいないメンバーがいるか
+	hokaMisentaku: boolean,
+}
+
+SentakuZenmen.LEADER_MACHI = "リーダーの出撃を待つ"
+
+function SentakuZenmen.machiOf(v: Machi): string?
+	if v.tome == "TochakuChushi" then
+		-- 理由と帰還の入口を常設している（KikanSection）
+		return nil
+	elseif v.tome then
+		return RejectMessage.of(v.tome)
+	elseif not v.leader then
+		return SentakuZenmen.LEADER_MACHI
+	elseif v.fusoku > 0 then
+		return NinzuHyoji.machiText(v.fusoku)
+	elseif v.hokaMisentaku then
+		return RejectMessage.of("MembersNotReady")
+	end
+	return nil
 end
 
 return SentakuZenmen
