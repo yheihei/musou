@@ -23,7 +23,8 @@ Buki.HANDLE = "Handle"
 Buki.GRIP = "Grip"
 
 -- 武器のモデルの ID。NINJAMCP の武器の英名にする（酉花の毒の手裏剣と、下忍の忍者刀と、刃のクナイは NINJAMCP に無いので、ここで決めた名前）
-Buki.ids = { "Shuriken", "DokuShuriken", "Oodenta", "Gyuto", "Ninjato", "Kunai", "Kama", "Fundo", "Club" }
+Buki.ids =
+	{ "Shuriken", "DokuShuriken", "Oodenta", "Gyuto", "Ninjato", "Kunai", "Kama", "Fundo", "Club", "KohakuKatana" }
 
 -- 下忍の体が持つ武器のモデルの ID（#142）。軍とクランによらず同じ。試験の上忍と首領も持つ（#143）。武器種（bukishuOf）は無い
 Buki.GENIN = "Ninjato"
@@ -51,6 +52,9 @@ Buki.names = {
 	Fundo = "分銅",
 	-- アトザとアウンの棍棒（NINJAMCP の Club）。公式の絵のとおり、とげの付いた太い棒で、柄の端に輪がある（#108）
 	Club = "棍棒",
+	-- 狐白の刀の試作（#193 の PM判断 2026-11-16）。下忍の忍者刀と同じ柄・握り・刃（長さ 1.85）に、公式の絵の鍔・金のはばき・
+	-- 金の柄頭を足した見た目だけのモデル。まだどのキャラクターも持たず、武器種（bukishuOf）も無い
+	KohakuKatana = "刀",
 } :: { [string]: string }
 
 -- 武器の武器種。同じ武器種の武器を持つキャラクターは技を共有する

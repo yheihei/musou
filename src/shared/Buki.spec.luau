@@ -118,6 +118,46 @@ test("下忍の武器は武器の ID の1つで、部品は2つ（#142。同時�
 end)
 
 test(
+	"狐白の刀の試作は、下忍の忍者刀と同じ柄・握り・刃に、鍔・はばき・柄頭を足しただけ（#193）",
+	function()
+		local moto = load(Buki.GENIN)
+		local kohaku = load("KohakuKatana")
+		expect(Buki.isBuki("KohakuKatana")).toBe(true)
+		-- 技とリーチは変えない（武器種を持たず、まだどのキャラクターも持たない）
+		expect(Buki.bukishuOf.KohakuKatana).toBe(nil)
+		for _, name in { Buki.HANDLE, "Blade" } do
+			local a = (childNamed(moto, name) :: Node).Properties :: { [string]: any }
+			local b = (childNamed(kohaku, name) :: Node).Properties :: { [string]: any }
+			for i = 1, 3 do
+				expect(b.Size[i]).toBe(a.Size[i])
+				expect(b.CFrame.CFrame.position[i]).toBe(a.CFrame.CFrame.position[i])
+			end
+		end
+		local ga = childNamed(childNamed(moto, Buki.HANDLE) :: Node, Buki.GRIP) :: Node
+		local gb = childNamed(childNamed(kohaku, Buki.HANDLE) :: Node, Buki.GRIP) :: Node
+		for i = 1, 3 do
+			expect((gb.Properties :: any).CFrame.CFrame.position[i]).toBe(
+				(ga.Properties :: any).CFrame.CFrame.position[i]
+			)
+		end
+		-- 足した部品は 3 つで、切っ先（z の負の側の端）より先へ出ない
+		local blade = (childNamed(kohaku, "Blade") :: Node).Properties :: { [string]: any }
+		local saki = blade.CFrame.CFrame.position[3] - blade.Size[3] / 2
+		local count = 0
+		for _, part in kohaku.Children or {} do
+			count += 1
+			local p = part.Properties :: { [string]: any }
+			expect(p.CFrame.CFrame.position[3] - p.Size[3] / 2 >= saki - 1e-6).toBe(true)
+			expect((part.attributes :: any).Rojo_Id).toBe(`KohakuKatana.{part.Name}`)
+		end
+		expect(count).toBe(5)
+		for _, name in { "Tsuba", "Habaki", "Kashira" } do
+			expect(childNamed(kohaku, name) ~= nil).toBe(true)
+		end
+	end
+)
+
+test(
 	"刀の握りは切っ先を指の向きから親指の向きへ倒し、肘へ向けず、刃が指の側に来る（#141）",
 	function()
 		local mount = Buki.boneMountOf("Oodenta") :: Buki.BoneMount
