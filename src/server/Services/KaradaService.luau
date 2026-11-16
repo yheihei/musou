@@ -17,6 +17,8 @@
 --   試験の上忍と首領の個体は、見た目を大きくした写しで出す（scaleBody）
 -- - 組めなかった型紙（メッシュを読めない・骨が足りないなど）は warn して、そのキャラクターは R15 の体で出す
 -- - 型紙の無いキャラクターは R15 の体のまま
+-- - 飾りの型紙（Attribute の Moto がある型紙。Karada.luau。#193）は、借りる型紙の組んだ体の写しに、飾りの部品を骨で付けて組む
+--   （assembleKazari）。狐白の仮の体（GeninFuma の体に面と髪）を窓口 SetKaradaDaiyaku で試験の上忍に着せて試す用
 -- - 倒れた骨の体は、HumanoidRootPart が地面まで下りる分だけ、HumanoidRootPart と char1 の Weld を HipHeight まで持ち上げ、
 --   立っていた高さに残す（keepHeightOnDeath）。倒れた姿はクライアントの MotionController がダウンのモーションで作り、
 --   寝姿の沈みはクライアントの KaradaDownController が生きたままのダウンと同じく直す
@@ -136,6 +138,62 @@ local function assemble(template: Model): Model
 	end
 	description.Parent = model
 	model.PrimaryPart = root
+	return model
+end
+
+-- 飾りの型紙 template（Attribute の Moto がある型紙。Karada.luau。#193）から、借りる型紙 moto の組んだ体の写しに、
+-- 子の部品を Attribute の Hone の骨へ RigidConstraint で付けた体を組む（武器の mountOnBone と同じく、骨と部品の
+-- Attachment をつなぐので、モーションで動く骨に付いていく）。部品は質量・当たり・判定を持たせない（立つ高さと攻撃の判定を変えない）。
+-- 借りる体が組み終わるまで待つ。借りる体が無いか、部品を付ける骨が無ければ error
+local function assembleKazari(template: Model, moto: string): Model
+	if moto == template.Name then
+		error("自分の型紙の体は借りられない", 0)
+	end
+	local started = os.clock()
+	while pending[moto] and os.clock() - started < WAIT_TIMEOUT do
+		task.wait()
+	end
+	local base = bodies[moto]
+	if not base then
+		error(`借りる {moto} の骨の体が無い（{failures[moto] or "型紙が無い"}）`, 0)
+	end
+	local model = base:Clone()
+	model.Name = template.Name
+	local bones: { [string]: Bone } = {}
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("Bone") then
+			bones[descendant.Name] = descendant
+		end
+	end
+	local kazari = Instance.new("Model")
+	kazari.Name = Karada.KAZARI
+	for _, source in template:GetChildren() do
+		if not source:IsA("BasePart") then
+			continue
+		end
+		local name = source:GetAttribute(Karada.HONE_ATTRIBUTE)
+		local bone = if type(name) == "string" then bones[name] else nil
+		if not bone then
+			error(`{source.Name} を付ける骨 {tostring(name)} が無い`, 0)
+		end
+		local part = source:Clone()
+		part.Anchored = false
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Massless = true
+		part.CFrame = bone.WorldCFrame * source.CFrame
+		local attachment = Instance.new("Attachment")
+		attachment.Name = Karada.HONE_ATTRIBUTE
+		attachment.CFrame = source.CFrame:Inverse()
+		attachment.Parent = part
+		local rigid = Instance.new("RigidConstraint")
+		rigid.Attachment0 = bone
+		rigid.Attachment1 = attachment
+		rigid.Parent = part
+		part.Parent = kazari
+	end
+	kazari.Parent = model
 	return model
 end
 
@@ -272,7 +330,10 @@ local function registerDebugCommands()
 					entry.scale = body:GetScale()
 					entry.size = if part then { part.Size.X, part.Size.Y, part.Size.Z } else nil
 					entry.hipHeight = if humanoid then humanoid.HipHeight else nil
+					local kazari = body:FindFirstChild(Karada.KAZARI)
+					entry.kazari = if kazari then #kazari:GetChildren() else nil
 				end
+				entry.moto = template:GetAttribute(Karada.MOTO_ATTRIBUTE)
 				result[id] = entry
 			end
 			for id, source in daiyaku do
@@ -339,14 +400,24 @@ function KaradaService.start()
 	local ready = ServerStorage:FindFirstChild(READY_FOLDER) or Instance.new("Folder")
 	ready.Name = READY_FOLDER
 	ready.Parent = ServerStorage
+	-- 飾りの型紙が借りる体の組み終わりを待てるよう、先に全部を組んでいる途中にしてから組む
+	local templates: { Model } = {}
 	for _, template in folder:GetChildren() do
-		if not template:IsA("Model") then
-			continue
+		if template:IsA("Model") then
+			table.insert(templates, template)
+			pending[template.Name] = true
 		end
+	end
+	for _, template in templates do
 		local id = template.Name
-		pending[id] = true
 		task.spawn(function()
-			local ok, result = pcall(assemble, template)
+			local moto = template:GetAttribute(Karada.MOTO_ATTRIBUTE)
+			local ok, result
+			if type(moto) == "string" and moto ~= "" then
+				ok, result = pcall(assembleKazari, template, moto)
+			else
+				ok, result = pcall(assemble, template)
+			end
 			if ok then
 				result.Parent = ready
 				bodies[id] = result

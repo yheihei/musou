@@ -1,0 +1,1299 @@
+{
+  "ClassName": "Model",
+  "attributes": {
+    "Moto": "GeninFuma"
+  },
+  "Children": [
+    {
+      "Name": "Men",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          1.45,
+          1.3,
+          0.56
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.6,
+              -0.62
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.95,
+          0.94,
+          0.92
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "MenHana",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.34,
+          0.22,
+          0.24
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.36,
+              -0.86
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.95,
+          0.94,
+          0.92
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "MimiLA",
+      "ClassName": "WedgePart",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.1,
+          0.62,
+          0.26
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.5736,
+              1.2298,
+              -0.6
+            ],
+            "orientation": [
+              [
+                0.0,
+                -0.309,
+                0.9511
+              ],
+              [
+                0.0,
+                0.9511,
+                0.309
+              ],
+              [
+                -1.0,
+                0,
+                0.0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.95,
+          0.94,
+          0.92
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "Name": "MimiLB",
+      "ClassName": "WedgePart",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.1,
+          0.62,
+          0.26
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.3264,
+              1.3102,
+              -0.6
+            ],
+            "orientation": [
+              [
+                0.0,
+                -0.309,
+                -0.9511
+              ],
+              [
+                0.0,
+                0.9511,
+                -0.309
+              ],
+              [
+                1.0,
+                0,
+                0.0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.95,
+          0.94,
+          0.92
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "Name": "MimiLAkaA",
+      "ClassName": "WedgePart",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.04,
+          0.38,
+          0.15
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.4966,
+              1.1707,
+              -0.66
+            ],
+            "orientation": [
+              [
+                0.0,
+                -0.309,
+                0.9511
+              ],
+              [
+                0.0,
+                0.9511,
+                0.309
+              ],
+              [
+                -1.0,
+                0,
+                0.0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.78,
+          0.07,
+          0.09
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "Name": "MimiLAkaB",
+      "ClassName": "WedgePart",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.04,
+          0.38,
+          0.15
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.3539,
+              1.2171,
+              -0.66
+            ],
+            "orientation": [
+              [
+                0.0,
+                -0.309,
+                -0.9511
+              ],
+              [
+                0.0,
+                0.9511,
+                -0.309
+              ],
+              [
+                1.0,
+                0,
+                0.0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.78,
+          0.07,
+          0.09
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "Name": "MimiRA",
+      "ClassName": "WedgePart",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.1,
+          0.62,
+          0.26
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.3264,
+              1.3102,
+              -0.6
+            ],
+            "orientation": [
+              [
+                0.0,
+                0.309,
+                0.9511
+              ],
+              [
+                -0.0,
+                0.9511,
+                -0.309
+              ],
+              [
+                -1.0,
+                0,
+                0.0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.95,
+          0.94,
+          0.92
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "Name": "MimiRB",
+      "ClassName": "WedgePart",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.1,
+          0.62,
+          0.26
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.5736,
+              1.2298,
+              -0.6
+            ],
+            "orientation": [
+              [
+                0.0,
+                0.309,
+                -0.9511
+              ],
+              [
+                -0.0,
+                0.9511,
+                0.309
+              ],
+              [
+                1.0,
+                0,
+                0.0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.95,
+          0.94,
+          0.92
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "Name": "MimiRAkaA",
+      "ClassName": "WedgePart",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.04,
+          0.38,
+          0.15
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.3539,
+              1.2171,
+              -0.66
+            ],
+            "orientation": [
+              [
+                0.0,
+                0.309,
+                0.9511
+              ],
+              [
+                -0.0,
+                0.9511,
+                -0.309
+              ],
+              [
+                -1.0,
+                0,
+                0.0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.78,
+          0.07,
+          0.09
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "Name": "MimiRAkaB",
+      "ClassName": "WedgePart",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.04,
+          0.38,
+          0.15
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.4966,
+              1.1707,
+              -0.66
+            ],
+            "orientation": [
+              [
+                0.0,
+                0.309,
+                -0.9511
+              ],
+              [
+                -0.0,
+                0.9511,
+                0.309
+              ],
+              [
+                1.0,
+                0,
+                0.0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.78,
+          0.07,
+          0.09
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "Name": "Suji",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.09,
+          0.5,
+          0.05
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.8,
+              -0.86
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0.9659,
+                -0.2588
+              ],
+              [
+                0,
+                0.2588,
+                0.9659
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.07,
+          0.62,
+          0.66
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "Name": "SujiL",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.06,
+          0.12,
+          0.04
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.3,
+              0.86,
+              -0.8
+            ],
+            "orientation": [
+              [
+                0.9397,
+                0.0711,
+                0.3345
+              ],
+              [
+                0,
+                0.9781,
+                -0.2079
+              ],
+              [
+                -0.342,
+                0.1954,
+                0.9192
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.07,
+          0.62,
+          0.66
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "Name": "SujiR",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.06,
+          0.12,
+          0.04
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.3,
+              0.86,
+              -0.8
+            ],
+            "orientation": [
+              [
+                0.9397,
+                -0.0711,
+                -0.3345
+              ],
+              [
+                0,
+                0.9781,
+                -0.2079
+              ],
+              [
+                0.342,
+                0.1954,
+                0.9192
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.07,
+          0.62,
+          0.66
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "Name": "MeL",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.26,
+          0.05,
+          0.04
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.26,
+              0.6,
+              -0.86
+            ],
+            "orientation": [
+              [
+                0.9077,
+                0.2432,
+                0.342
+              ],
+              [
+                -0.2588,
+                0.9659,
+                0
+              ],
+              [
+                -0.3304,
+                -0.0885,
+                0.9397
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.07,
+          0.07,
+          0.08
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "Name": "MeR",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.26,
+          0.05,
+          0.04
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.26,
+              0.6,
+              -0.86
+            ],
+            "orientation": [
+              [
+                0.9077,
+                -0.2432,
+                -0.342
+              ],
+              [
+                0.2588,
+                0.9659,
+                0
+              ],
+              [
+                0.3304,
+                -0.0885,
+                0.9397
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.07,
+          0.07,
+          0.08
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "Name": "Kuchi",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.42,
+          0.05,
+          0.04
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.2,
+              -0.84
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.07,
+          0.07,
+          0.08
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "Name": "Kami",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          1.72,
+          1.36,
+          1.7
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.86,
+              0.1
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Musubi",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.5,
+          0.18,
+          0.3
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              1.42,
+              0.45
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0.8192,
+                0.5736
+              ],
+              [
+                0,
+                -0.5736,
+                0.8192
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.08,
+          0.5,
+          0.48
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "Name": "MusubiL",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.34,
+          0.2,
+          0.16
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.2,
+              1.48,
+              0.45
+            ],
+            "orientation": [
+              [
+                0.9397,
+                -0.342,
+                0
+              ],
+              [
+                0.342,
+                0.9397,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.08,
+          0.5,
+          0.48
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "MusubiR",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.34,
+          0.2,
+          0.16
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2,
+              1.48,
+              0.45
+            ],
+            "orientation": [
+              [
+                0.9397,
+                0.342,
+                0
+              ],
+              [
+                -0.342,
+                0.9397,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.08,
+          0.5,
+          0.48
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.5,
+          0.9,
+          0.5
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              1.6,
+              0.6
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0.8192,
+                -0.5736
+              ],
+              [
+                0,
+                0.5736,
+                0.8192
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "TabaneNaka",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.46,
+          0.9,
+          0.44
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.14,
+              1.88,
+              0.98
+            ],
+            "orientation": [
+              [
+                0.9397,
+                0.1445,
+                -0.31
+              ],
+              [
+                -0.342,
+                0.3971,
+                -0.8517
+              ],
+              [
+                0,
+                0.9063,
+                0.4226
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "TabaneSaki",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.34,
+          0.8,
+          0.3
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.32,
+              1.84,
+              1.36
+            ],
+            "orientation": [
+              [
+                0.866,
+                -0.1294,
+                -0.483
+              ],
+              [
+                -0.5,
+                -0.2241,
+                -0.8365
+              ],
+              [
+                0,
+                0.9659,
+                -0.2588
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    }
+  ]
+}

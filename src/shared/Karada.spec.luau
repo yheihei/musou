@@ -1,4 +1,5 @@
 --!strict
+local Config = require("./Config")
 local Karada = require("./Karada")
 local testkit = require("@testkit")
 
@@ -179,5 +180,50 @@ test(
 		-- ひな形だけに付ける（複製するたびに付けない）
 		local _, count = string.gsub(enemy, "Appearance%.attachGeninBuki%(", "")
 		expect(count).toBe(1)
+	end
+)
+
+test(
+	"狐白の仮の体は GeninFuma の組んだ体を借り、面と髪の部品を頭の骨に付ける（判定と質量を持たない部品だけ。#193）",
+	function()
+		local node = testkit.readJson("assets/karada/Kohaku.model.json")
+		expect(node.ClassName).toBe("Model")
+		local moto = node.attributes[Karada.MOTO_ATTRIBUTE]
+		expect(moto).toBe("GeninFuma")
+		local rbxmx = testkit.readFile(`assets/karada/{moto}.rbxmx`) :: string
+		expect(rbxmx ~= nil).toBe(true)
+		-- 寝姿も借りる体と同じ
+		local ne = Config.EnemyReaction.Seni.Ne
+		expect(ne.Kohaku.Takasa).toBe(ne[moto].Takasa)
+		expect(ne.Kohaku.Katamuki).toBe(ne[moto].Katamuki)
+		local parts: { [string]: { [string]: any } } = {}
+		local count = 0
+		for _, child in node.Children do
+			count += 1
+			expect(child.ClassName == "Part" or child.ClassName == "WedgePart").toBe(true)
+			local hone = child.attributes[Karada.HONE_ATTRIBUTE]
+			expect(hone).toBe("Head")
+			expect(string.find(rbxmx, `<string name="Name">{hone}</string>`, 1, true) ~= nil).toBe(true)
+			local p = child.Properties
+			expect(p.CanCollide).toBe(false)
+			expect(p.CanQuery).toBe(false)
+			expect(p.CanTouch).toBe(false)
+			expect(p.Massless).toBe(true)
+			-- 頭の骨の近くだけ（首は頭の骨の 0.24 下、肩は 0.35 下。頭の天辺は 1.47 上。髪の束の先まで 2.8）
+			local pos = p.CFrame.CFrame.position
+			local half = math.max(p.Size[1], p.Size[2], p.Size[3]) / 2
+			expect(pos[2] - half >= -0.25).toBe(true)
+			expect(math.sqrt(pos[1] ^ 2 + pos[2] ^ 2 + pos[3] ^ 2) + half <= 2.8).toBe(true)
+			parts[child.Name] = p
+		end
+		expect(count).toBe(23)
+		-- 面は顔の前（-Z。顔の前の面は頭の骨から約 0.73）、髪の束は頭の後ろの上
+		local men = parts.Men
+		expect(men.CFrame.CFrame.position[3] - men.Size[3] / 2 < -0.73).toBe(true)
+		for _, name in { "Tabane", "TabaneNaka", "TabaneSaki" } do
+			local position = parts[name].CFrame.CFrame.position
+			expect(position[2] > 1.47).toBe(true)
+			expect(position[3] > 0).toBe(true)
+		end
 	end
 )

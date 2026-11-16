@@ -8,6 +8,9 @@
 --   ScaleTo で縮め、HumanoidRootPart・Humanoid・HumanoidRigDescription を足して出現に使う（KaradaService）。
 --   MeshPart のメッシュと Model.Scale は Rojo の同期で書けるか確かでないので、型紙には持たせない
 -- - 型紙の無いキャラクターは、今までどおり R15 の体（Appearance の仮の見た目）で出る
+-- - 飾りの型紙（assets/karada/<ID>.model.json。#193）は、Attribute の Moto の型紙の組んだ体を借り、子の部品（飾り）を
+--   それぞれ Attribute の Hone の骨に RigidConstraint で付けた体を <ID> の体にする。部品の CFrame は、借りる体を組んだ大きさで
+--   その骨から見た位置と向き。メッシュをアップロードせずに、公式の面や髪の輪郭を足した仮の体を作る用（狐白の仮の体）
 
 local Karada = {}
 
@@ -19,6 +22,11 @@ Karada.PART = "char1"
 Karada.MESH_ATTRIBUTE = "MeshUri"
 Karada.TEXTURE_ATTRIBUTE = "TextureUri"
 Karada.SCALE_ATTRIBUTE = "ImportScale"
+-- 飾りの型紙の Attribute。体を借りる型紙の ID と、飾りの部品を付ける骨の名前（#193）
+Karada.MOTO_ATTRIBUTE = "Moto"
+Karada.HONE_ATTRIBUTE = "Hone"
+-- 組んだ体の中で飾りの部品をまとめるモデルの名前
+Karada.KAZARI = "Kazari"
 
 -- R15 の関節（HumanoidRigDescription のプロパティ）と、Meshy のリグの骨の名前。R15 のモーション（待機・走りの Ninja パック）を
 -- 骨へ移すのに使う（kensho/meshy-rig の MeshyRig.JOINTS と同じ）

@@ -5601,6 +5601,7 @@ local Config: Config = {
 				Hayate = { Takasa = 0.42, Katamuki = 10 },
 				GeninIga = { Takasa = 0.68, Katamuki = 10 },
 				GeninFuma = { Takasa = 0.68, Katamuki = 10 },
+				Kohaku = { Takasa = 0.68, Katamuki = 10 }, -- 狐白の仮の体は GeninFuma の体を借りる（#193）
 			},
 		},
 		JoninScale = 0.5, -- 上忍の吹き飛び・打ち上げ・浮かせ直しの初速に掛ける倍率（飛ぶ距離は下忍の 0.25 倍）
