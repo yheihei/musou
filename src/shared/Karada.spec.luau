@@ -187,6 +187,8 @@ test(
 	"狐白の仮の体は GeninFuma の組んだ体を借り、面・髪・鉢巻・帯・袖・裾・鞘の部品を骨に付ける（判定と質量を持たない部品だけ。#193）",
 	function()
 		local node = testkit.readJson("assets/karada/Kohaku.model.json")
+		-- 髪の束（Tabane01〜）の部品の数
+		local TABANE = 48
 		expect(node.ClassName).toBe("Model")
 		local moto = node.attributes[Karada.MOTO_ATTRIBUTE]
 		expect(moto).toBe("GeninFuma")
@@ -221,8 +223,8 @@ test(
 			end
 			parts[child.Name] = p
 		end
-		expect(count).toBe(115)
-		expect(hones.Head).toBe(60)
+		expect(count).toBe(141)
+		expect(hones.Head).toBe(86)
 		expect(hones.Hips).toBe(48)
 		expect(hones.Spine).toBe(3)
 		expect(hones.LeftArm).toBe(2)
@@ -232,14 +234,27 @@ test(
 		expect(men.CFrame.CFrame.position[3] - men.Size[3] / 2 < -0.73).toBe(true)
 		-- 髪の束は頭の後ろ（+Z）にあり、根もとは頭の天辺（1.47）の近く、途中は天辺より高く、先は下がる
 		local top = -math.huge
-		for i = 1, 22 do
+		for i = 1, TABANE do
 			local position = parts[string.format("Tabane%02d", i)].CFrame.CFrame.position
 			expect(position[3] > 0).toBe(true)
 			top = math.max(top, position[2])
 		end
+		expect(parts[string.format("Tabane%02d", TABANE + 1)]).toBe(nil)
 		expect(parts.Tabane01.CFrame.CFrame.position[2] > 1.2).toBe(true)
 		expect(top > 1.47).toBe(true)
-		expect(parts.Tabane22.CFrame.CFrame.position[2] < top - 0.5).toBe(true)
+		expect(parts[string.format("Tabane%02d", TABANE)].CFrame.CFrame.position[2] < top - 0.5).toBe(true)
+		-- 束は長い楕円を重ねて横筋を出さない（#193 PM確認 2026-11-16）。どれも接線の向き（Y）が太さより長く、
+		-- 隣どうしの間隔は長さの半分（Y の 1/4）より狭い
+		for i = 1, TABANE do
+			local p = parts[string.format("Tabane%02d", i)]
+			expect(p.Size[2] > math.max(p.Size[1], p.Size[3])).toBe(true)
+			if i < TABANE then
+				local a = p.CFrame.CFrame.position
+				local b = parts[string.format("Tabane%02d", i + 1)].CFrame.CFrame.position
+				local gap = math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2 + (a[3] - b[3]) ^ 2)
+				expect(gap < p.Size[2] / 4).toBe(true)
+			end
+		end
 		-- 黒髪は頭の後ろを襟足まで覆う（襟足の膨らみは頭の骨の高さより下まで、後ろへ頭の面 0.4 より外）
 		local eri = parts.KamiEriashi
 		expect(eri.CFrame.CFrame.position[2] - eri.Size[2] / 2 < 0).toBe(true)

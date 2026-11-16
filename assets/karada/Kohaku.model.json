@@ -1126,32 +1126,32 @@
       },
       "Properties": {
         "Size": [
-          0.487,
-          0.3683,
-          0.5565
+          0.4,
+          0.88,
+          0.448
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0603,
-              1.2899,
-              0.6006
+              0.0587,
+              1.2413,
+              0.5926
             ],
             "orientation": [
               [
                 0.999,
-                0.0418,
-                0.0183
+                0.0378,
+                0.0256
               ],
               [
                 -0.0314,
-                0.9206,
-                -0.3892
+                0.9758,
+                -0.216
               ],
               [
                 -0.0331,
-                0.3882,
-                0.9209
+                0.2149,
+                0.976
               ]
             ]
           }
@@ -1188,32 +1188,32 @@
       },
       "Properties": {
         "Size": [
-          0.5159,
-          0.3683,
-          0.5896
+          0.4678,
+          0.7204,
+          0.5239
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0647,
-              1.3803,
-              0.6481
+              0.0628,
+              1.3426,
+              0.6218
             ],
             "orientation": [
               [
                 0.999,
-                0.0443,
-                0.0108
+                0.041,
+                0.0199
               ],
               [
                 -0.0314,
-                0.8396,
-                -0.5423
+                0.9351,
+                -0.3529
               ],
               [
                 -0.0331,
-                0.5414,
-                0.8401
+                0.3518,
+                0.9354
               ]
             ]
           }
@@ -1250,32 +1250,32 @@
       },
       "Properties": {
         "Size": [
-          0.5448,
-          0.3683,
-          0.6226
+          0.5075,
+          0.7436,
+          0.5684
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0693,
-              1.4602,
-              0.7114
+              0.0655,
+              1.401,
+              0.6471
             ],
             "orientation": [
               [
                 0.999,
-                0.0456,
-                0.0013
+                0.0428,
+                0.0158
               ],
               [
                 -0.0314,
-                0.708,
-                -0.7055
+                0.8961,
+                -0.4427
               ],
               [
                 -0.0331,
-                0.7047,
-                0.7087
+                0.4417,
+                0.8965
               ]
             ]
           }
@@ -1312,32 +1312,32 @@
       },
       "Properties": {
         "Size": [
-          0.5737,
-          0.3683,
-          0.6557
+          0.5458,
+          0.7622,
+          0.6113
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.074,
-              1.5235,
-              0.7913
+              0.0683,
+              1.4568,
+              0.6781
             ],
             "orientation": [
               [
                 0.999,
-                0.0446,
-                -0.0092
+                0.0442,
+                0.0115
               ],
               [
                 -0.0314,
-                0.526,
-                -0.85
+                0.8475,
+                -0.5298
               ],
               [
                 -0.0331,
-                0.8494,
-                0.5269
+                0.5289,
+                0.848
               ]
             ]
           }
@@ -1374,32 +1374,32 @@
       },
       "Properties": {
         "Size": [
-          0.6027,
-          0.3683,
-          0.6888
+          0.5819,
+          0.7871,
+          0.6517
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0784,
-              1.5662,
-              0.8839
+              0.0711,
+              1.5091,
+              0.7146
             ],
             "orientation": [
               [
                 0.999,
-                0.0412,
-                -0.0195
+                0.0451,
+                0.0069
               ],
               [
                 -0.0314,
-                0.31,
-                -0.9502
+                0.789,
+                -0.6136
               ],
               [
                 -0.0331,
-                0.9499,
-                0.3109
+                0.6127,
+                0.7896
               ]
             ]
           }
@@ -1436,32 +1436,32 @@
       },
       "Properties": {
         "Size": [
-          0.6467,
-          0.3683,
-          0.7391
+          0.6157,
+          0.8082,
+          0.6895
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0823,
-              1.5863,
-              0.9838
+              0.074,
+              1.5579,
+              0.7567
             ],
             "orientation": [
               [
                 0.999,
-                0.0358,
-                -0.0283
+                0.0456,
+                0.0023
               ],
               [
                 -0.0314,
-                0.0887,
-                -0.9956
+                0.722,
+                -0.6911
               ],
               [
                 -0.0331,
-                0.9954,
-                0.0897
+                0.6902,
+                0.7228
               ]
             ]
           }
@@ -1498,32 +1498,32 @@
       },
       "Properties": {
         "Size": [
-          0.6061,
-          0.3683,
-          0.6927
+          0.6464,
+          0.8282,
+          0.724
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0857,
-              1.5851,
-              1.086
+              0.077,
+              1.6024,
+              0.804
             ],
             "orientation": [
               [
                 0.999,
-                0.0295,
-                -0.0347
+                0.0456,
+                -0.0025
               ],
               [
                 -0.0314,
-                -0.1083,
-                -0.9936
+                0.6455,
+                -0.7631
               ],
               [
                 -0.0331,
-                0.9937,
-                -0.1073
+                0.7623,
+                0.6463
               ]
             ]
           }
@@ -1560,32 +1560,32 @@
       },
       "Properties": {
         "Size": [
-          0.5659,
-          0.3683,
-          0.6467
+          0.6736,
+          0.8471,
+          0.7544
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0884,
-              1.5655,
-              1.1862
+              0.08,
+              1.6421,
+              0.8561
             ],
             "orientation": [
               [
                 0.999,
-                0.0233,
-                -0.0392
+                0.045,
+                -0.0072
               ],
               [
                 -0.0314,
-                -0.2727,
-                -0.9616
+                0.5628,
+                -0.8259
               ],
               [
                 -0.0331,
-                0.9618,
-                -0.2717
+                0.8253,
+                0.5637
               ]
             ]
           }
@@ -1622,32 +1622,32 @@
       },
       "Properties": {
         "Size": [
-          0.5261,
-          0.3683,
-          0.6012
+          0.6968,
+          0.8658,
+          0.7804
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0906,
-              1.5297,
-              1.2819
+              0.0829,
+              1.6764,
+              0.9126
             ],
             "orientation": [
               [
                 0.999,
-                0.0171,
-                -0.0423
+                0.044,
+                -0.012
               ],
               [
                 -0.0314,
-                -0.4154,
-                -0.9091
+                0.4724,
+                -0.8808
               ],
               [
                 -0.0331,
-                0.9094,
-                -0.4144
+                0.8802,
+                0.4733
               ]
             ]
           }
@@ -1684,32 +1684,32 @@
       },
       "Properties": {
         "Size": [
-          0.4867,
-          0.3683,
-          0.5562
+          0.7155,
+          0.8828,
+          0.8013
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.092,
-              1.4812,
-              1.3719
+              0.0858,
+              1.7049,
+              0.9732
             ],
             "orientation": [
               [
                 0.999,
-                0.0113,
-                -0.0442
+                0.0425,
+                -0.0165
               ],
               [
                 -0.0314,
-                -0.532,
-                -0.8462
+                0.3779,
+                -0.9253
               ],
               [
                 -0.0331,
-                0.8467,
-                -0.5311
+                0.9248,
+                0.3789
               ]
             ]
           }
@@ -1746,32 +1746,32 @@
       },
       "Properties": {
         "Size": [
-          0.4478,
-          0.3683,
-          0.5118
+          0.7292,
+          0.9013,
+          0.8167
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0928,
-              1.4212,
-              1.4547
+              0.0887,
+              1.7273,
+              1.0374
             ],
             "orientation": [
               [
                 0.999,
-                0.0056,
-                -0.0452
+                0.0406,
+                -0.0209
               ],
               [
                 -0.0314,
-                -0.6353,
-                -0.7716
+                0.2786,
+                -0.9599
               ],
               [
                 -0.0331,
-                0.7722,
-                -0.6344
+                0.9595,
+                0.2796
               ]
             ]
           }
@@ -1808,32 +1808,32 @@
       },
       "Properties": {
         "Size": [
-          0.4094,
-          0.3683,
-          0.4679
+          0.7375,
+          0.9177,
+          0.826
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.093,
-              1.3517,
-              1.5296
+              0.0914,
+              1.7431,
+              1.1051
             ],
             "orientation": [
               [
                 0.999,
-                0.0004,
-                -0.0456
+                0.0382,
+                -0.025
               ],
               [
                 -0.0314,
-                -0.7197,
-                -0.6935
+                0.1771,
+                -0.9837
               ],
               [
                 -0.0331,
-                0.6943,
-                -0.719
+                0.9834,
+                0.1782
               ]
             ]
           }
@@ -1870,32 +1870,32 @@
       },
       "Properties": {
         "Size": [
-          0.3716,
-          0.3683,
-          0.4246
+          0.7723,
+          0.9581,
+          0.865
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0928,
-              1.2743,
-              1.5965
+              0.094,
+              1.752,
+              1.1756
             ],
             "orientation": [
               [
                 0.999,
-                -0.0046,
-                -0.0454
+                0.0354,
+                -0.0288
               ],
               [
                 -0.0314,
-                -0.792,
-                -0.6097
+                0.0745,
+                -0.9967
               ],
               [
                 -0.0331,
-                0.6105,
-                -0.7914
+                0.9965,
+                0.0756
               ]
             ]
           }
@@ -1932,32 +1932,32 @@
       },
       "Properties": {
         "Size": [
-          0.3343,
-          0.3683,
-          0.3821
+          0.737,
+          0.9563,
+          0.8254
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.092,
-              1.1901,
-              1.6545
+              0.0965,
+              1.7537,
+              1.2497
             ],
             "orientation": [
               [
                 0.999,
-                -0.0095,
-                -0.0446
+                0.0322,
+                -0.0323
               ],
               [
                 -0.0314,
-                -0.8528,
-                -0.5214
+                -0.0296,
+                -0.999
               ],
               [
                 -0.0331,
-                0.5222,
-                -0.8522
+                0.999,
+                -0.0285
               ]
             ]
           }
@@ -1994,32 +1994,32 @@
       },
       "Properties": {
         "Size": [
-          0.2977,
-          0.3683,
-          0.3402
+          0.701,
+          0.9632,
+          0.7851
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0911,
-              1.1003,
-              1.7032
+              0.0989,
+              1.7476,
+              1.3257
             ],
             "orientation": [
               [
                 0.999,
-                -0.0141,
-                -0.0434
+                0.0288,
+                -0.0354
               ],
               [
                 -0.0314,
-                -0.9024,
-                -0.4298
+                -0.1299,
+                -0.991
               ],
               [
                 -0.0331,
-                0.4307,
-                -0.9019
+                0.9911,
+                -0.1288
               ]
             ]
           }
@@ -2056,32 +2056,32 @@
       },
       "Properties": {
         "Size": [
-          0.2618,
-          0.3683,
-          0.2992
+          0.6637,
+          0.9512,
+          0.7434
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0891,
-              1.0059,
-              1.7426
+              0.101,
+              1.7333,
+              1.4042
             ],
             "orientation": [
               [
                 0.999,
-                -0.0184,
-                -0.0417
+                0.0251,
+                -0.0381
               ],
               [
                 -0.0314,
-                -0.9411,
-                -0.3367
+                -0.2278,
+                -0.9732
               ],
               [
                 -0.0331,
-                0.3377,
-                -0.9407
+                0.9734,
+                -0.2267
               ]
             ]
           }
@@ -2118,32 +2118,32 @@
       },
       "Properties": {
         "Size": [
-          0.2268,
-          0.3683,
-          0.2592
+          0.6265,
+          0.9877,
+          0.7016
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0872,
-              0.9081,
-              1.7724
+              0.1029,
+              1.7111,
+              1.4818
             ],
             "orientation": [
               [
                 0.999,
-                -0.0199,
-                -0.041
+                0.0214,
+                -0.0403
               ],
               [
                 -0.0314,
-                -0.9529,
-                -0.3015
+                -0.3187,
+                -0.9473
               ],
               [
                 -0.0331,
-                0.3025,
-                -0.9525
+                0.9476,
+                -0.3176
               ]
             ]
           }
@@ -2180,32 +2180,32 @@
       },
       "Properties": {
         "Size": [
-          0.1927,
-          0.3683,
-          0.2202
+          0.5862,
+          0.8801,
+          0.6566
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0857,
-              0.8132,
-              1.8104
+              0.1047,
+              1.6787,
+              1.5641
             ],
             "orientation": [
               [
-                0.999,
-                -0.0135,
-                -0.0435
+                0.9989,
+                0.0215,
+                -0.0423
               ],
               [
-                -0.0314,
-                -0.8971,
-                -0.4408
+                -0.0296,
+                -0.4156,
+                -0.909
               ],
               [
-                -0.0331,
-                0.4417,
-                -0.8966
+                -0.0371,
+                0.9093,
+                -0.4144
               ]
             ]
           }
@@ -2242,32 +2242,32 @@
       },
       "Properties": {
         "Size": [
-          0.1597,
-          0.3683,
-          0.1825
+          0.5517,
+          0.8558,
+          0.618
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0845,
-              0.7259,
-              1.8634
+              0.1066,
+              1.6435,
+              1.6322
             ],
             "orientation": [
               [
-                0.999,
-                -0.005,
-                -0.0453
+                0.9987,
+                0.0289,
+                -0.0438
               ],
               [
-                -0.0314,
-                -0.7966,
-                -0.6037
+                -0.0233,
+                -0.5031,
+                -0.8639
               ],
               [
-                -0.0331,
-                0.6045,
-                -0.7959
+                -0.047,
+                0.8637,
+                -0.5017
               ]
             ]
           }
@@ -2304,32 +2304,32 @@
       },
       "Properties": {
         "Size": [
-          0.1281,
-          0.3683,
-          0.1464
+          0.5181,
+          0.8499,
+          0.5803
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0847,
-              0.6549,
-              1.9362
+              0.1091,
+              1.6021,
+              1.6959
             ],
             "orientation": [
               [
-                0.999,
-                0.0112,
-                -0.0442
+                0.9984,
+                0.0364,
+                -0.0448
               ],
               [
-                -0.0314,
-                -0.5356,
-                -0.8439
+                -0.0153,
+                -0.5827,
+                -0.8125
               ],
               [
-                -0.0331,
-                0.8444,
-                -0.5347
+                -0.0556,
+                0.8119,
+                -0.5811
               ]
             ]
           }
@@ -2366,32 +2366,32 @@
       },
       "Properties": {
         "Size": [
-          0.0984,
-          0.3683,
-          0.1125
+          0.4842,
+          0.8504,
+          0.5423
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0869,
-              0.6262,
-              2.0323
+              0.1122,
+              1.5541,
+              1.7567
             ],
             "orientation": [
               [
-                0.999,
-                0.0344,
-                -0.0299
+                0.998,
+                0.0439,
+                -0.0454
               ],
               [
-                -0.0314,
-                0.0423,
-                -0.9986
+                -0.0057,
+                -0.6538,
+                -0.7566
               ],
               [
-                -0.0331,
-                0.9985,
-                0.0433
+                -0.0629,
+                0.7554,
+                -0.6522
               ]
             ]
           }
@@ -2428,32 +2428,1644 @@
       },
       "Properties": {
         "Size": [
-          0.0718,
-          0.3683,
-          0.082
+          0.4497,
+          0.8569,
+          0.5037
         ],
         "CFrame": {
           "CFrame": {
             "position": [
-              0.0911,
-              0.6626,
-              2.1263
+              0.116,
+              1.4992,
+              1.8148
             ],
             "orientation": [
               [
-                0.999,
-                0.0451,
-                -0.0065
+                0.9977,
+                0.0515,
+                -0.0456
               ],
               [
-                -0.0314,
-                0.5767,
+                0.005,
+                -0.7165,
+                -0.6975
+              ],
+              [
+                -0.0686,
+                0.6957,
+                -0.715
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane23",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.4145,
+          0.8673,
+          0.4642
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.1206,
+              1.4371,
+              1.8702
+            ],
+            "orientation": [
+              [
+                0.9972,
+                0.0592,
+                -0.0455
+              ],
+              [
+                0.0166,
+                -0.7707,
+                -0.6369
+              ],
+              [
+                -0.0728,
+                0.6344,
+                -0.7695
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane24",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.3782,
+          0.8321,
+          0.4236
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.1262,
+              1.3678,
+              1.9229
+            ],
+            "orientation": [
+              [
+                0.9968,
+                0.0671,
+                -0.0452
+              ],
+              [
+                0.0288,
+                -0.8165,
+                -0.5765
+              ],
+              [
+                -0.0755,
+                0.5734,
+                -0.8157
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane25",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.3432,
+          0.755,
+          0.3843
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.1323,
+              1.2957,
+              1.9699
+            ],
+            "orientation": [
+              [
+                0.9962,
+                0.075,
+                -0.0446
+              ],
+              [
+                0.0408,
+                -0.8526,
+                -0.5209
+              ],
+              [
+                -0.0771,
+                0.5171,
+                -0.8524
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane26",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.3112,
+          0.6846,
+          0.3485
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.1386,
+              1.226,
+              2.0095
+            ],
+            "orientation": [
+              [
+                0.9957,
+                0.0825,
+                -0.044
+              ],
+              [
+                0.0519,
+                -0.8796,
+                -0.4729
+              ],
+              [
+                -0.0777,
+                0.4686,
+                -0.88
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane27",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.2822,
+          0.6208,
+          0.316
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.145,
+              1.1597,
+              2.0428
+            ],
+            "orientation": [
+              [
+                0.9951,
+                0.0898,
+                -0.0434
+              ],
+              [
+                0.0623,
+                -0.8998,
+                -0.4317
+              ],
+              [
+                -0.0778,
+                0.4269,
+                -0.9009
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane28",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.256,
+          0.5633,
+          0.2868
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.1514,
+              1.0974,
+              2.0709
+            ],
+            "orientation": [
+              [
+                0.9944,
+                0.097,
+                -0.0429
+              ],
+              [
+                0.0721,
+                -0.9151,
+                -0.3966
+              ],
+              [
+                -0.0777,
+                0.3913,
+                -0.9169
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane29",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.2326,
+          0.5116,
+          0.2605
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.1578,
+              1.0392,
+              2.0946
+            ],
+            "orientation": [
+              [
+                0.9937,
+                0.1041,
+                -0.0423
+              ],
+              [
+                0.0815,
+                -0.9268,
+                -0.3665
+              ],
+              [
+                -0.0774,
+                0.3608,
+                -0.9294
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane30",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.2115,
+          0.4653,
+          0.2369
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.164,
+              0.9852,
+              2.1147
+            ],
+            "orientation": [
+              [
+                0.9929,
+                0.1113,
+                -0.0418
+              ],
+              [
+                0.0905,
+                -0.9358,
+                -0.3406
+              ],
+              [
+                -0.077,
+                0.3344,
+                -0.9392
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane31",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.1926,
+          0.4237,
+          0.2157
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.1701,
+              0.9353,
+              2.1319
+            ],
+            "orientation": [
+              [
+                0.9921,
+                0.1185,
+                -0.0414
+              ],
+              [
+                0.0993,
+                -0.9428,
+                -0.3181
+              ],
+              [
+                -0.0767,
+                0.3115,
+                -0.9471
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane32",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.1757,
+          0.3865,
+          0.1968
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.1761,
+              0.8893,
+              2.1466
+            ],
+            "orientation": [
+              [
+                0.9913,
+                0.1258,
+                -0.041
+              ],
+              [
+                0.1079,
+                -0.9482,
+                -0.2988
+              ],
+              [
+                -0.0764,
+                0.2918,
+                -0.9534
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane33",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.1605,
+          0.3531,
+          0.1798
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.1819,
+              0.8468,
+              2.1592
+            ],
+            "orientation": [
+              [
+                0.9903,
+                0.1335,
+                -0.0406
+              ],
+              [
+                0.1168,
+                -0.9524,
+                -0.2815
+              ],
+              [
+                -0.0762,
+                0.274,
+                -0.9587
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane34",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.1469,
+          0.3232,
+          0.1646
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.1875,
+              0.8078,
+              2.1701
+            ],
+            "orientation": [
+              [
+                0.9892,
+                0.1411,
+                -0.0403
+              ],
+              [
+                0.1254,
+                -0.9556,
+                -0.2666
+              ],
+              [
+                -0.0761,
+                0.2588,
+                -0.9629
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane35",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.1347,
+          0.2964,
+          0.1509
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.1929,
+              0.7718,
+              2.1796
+            ],
+            "orientation": [
+              [
+                0.9881,
+                0.149,
+                -0.04
+              ],
+              [
+                0.1342,
+                -0.9579,
+                -0.2535
+              ],
+              [
+                -0.0761,
+                0.2452,
+                -0.9664
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane36",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.1236,
+          0.2719,
+          0.1384
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.1983,
+              0.7382,
+              2.1882
+            ],
+            "orientation": [
+              [
+                0.9871,
+                0.1551,
+                -0.0404
+              ],
+              [
+                0.1386,
+                -0.9528,
+                -0.27
+              ],
+              [
+                -0.0803,
+                0.261,
+                -0.962
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane37",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.1142,
+          0.2512,
+          0.1279
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2031,
+              0.7094,
+              2.1969
+            ],
+            "orientation": [
+              [
+                0.9866,
+                0.1581,
+                -0.0415
+              ],
+              [
+                0.1366,
+                -0.9369,
+                -0.3217
+              ],
+              [
+                -0.0897,
+                0.3118,
+                -0.9459
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane38",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.1051,
+          0.2312,
+          0.1177
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2078,
+              0.6815,
+              2.207
+            ],
+            "orientation": [
+              [
+                0.9861,
+                0.1608,
+                -0.0425
+              ],
+              [
+                0.1331,
+                -0.9162,
+                -0.3778
+              ],
+              [
+                -0.0997,
+                0.367,
+                -0.9248
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane39",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.0963,
+          0.2118,
+          0.1078
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2127,
+              0.6544,
+              2.2189
+            ],
+            "orientation": [
+              [
+                0.9856,
+                0.1636,
+                -0.0435
+              ],
+              [
+                0.1282,
+                -0.8895,
+                -0.4386
+              ],
+              [
+                -0.1104,
+                0.4267,
+                -0.8976
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane40",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.0877,
+          0.1929,
+          0.0982
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2177,
+              0.6282,
+              2.2327
+            ],
+            "orientation": [
+              [
+                0.9851,
+                0.1663,
+                -0.0444
+              ],
+              [
+                0.1215,
+                -0.8547,
+                -0.5046
+              ],
+              [
+                -0.1219,
+                0.4917,
+                -0.8622
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane41",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.0794,
+          0.1747,
+          0.0889
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2227,
+              0.6032,
+              2.2484
+            ],
+            "orientation": [
+              [
+                0.9846,
+                0.1689,
+                -0.0452
+              ],
+              [
+                0.1125,
+                -0.8099,
+                -0.5757
+              ],
+              [
+                -0.1338,
+                0.5618,
                 -0.8164
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane42",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.0714,
+          0.1571,
+          0.08
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2278,
+              0.5797,
+              2.2663
+            ],
+            "orientation": [
+              [
+                0.9842,
+                0.1711,
+                -0.0456
               ],
               [
-                -0.0331,
-                0.8157,
-                0.5775
+                0.1005,
+                -0.7519,
+                -0.6515
+              ],
+              [
+                -0.1457,
+                0.6367,
+                -0.7572
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane43",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.0637,
+          0.1402,
+          0.0714
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2329,
+              0.5582,
+              2.2866
+            ],
+            "orientation": [
+              [
+                0.984,
+                0.1726,
+                -0.0455
+              ],
+              [
+                0.0846,
+                -0.6759,
+                -0.7321
+              ],
+              [
+                -0.1571,
+                0.7165,
+                -0.6796
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane44",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.057,
+          0.1253,
+          0.0638
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2378,
+              0.5405,
+              2.3078
+            ],
+            "orientation": [
+              [
+                0.984,
+                0.1728,
+                -0.0448
+              ],
+              [
+                0.0656,
+                -0.5839,
+                -0.8092
+              ],
+              [
+                -0.166,
+                0.7932,
+                -0.5858
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane45",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.0512,
+          0.1127,
+          0.0574
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2421,
+              0.5271,
+              2.3285
+            ],
+            "orientation": [
+              [
+                0.9843,
+                0.1715,
+                -0.0434
+              ],
+              [
+                0.0449,
+                -0.4797,
+                -0.8763
+              ],
+              [
+                -0.171,
+                0.8605,
+                -0.4797
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane46",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.0464,
+          0.1022,
+          0.052
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2459,
+              0.5175,
+              2.3485
+            ],
+            "orientation": [
+              [
+                0.9849,
+                0.1684,
+                -0.0413
+              ],
+              [
+                0.0235,
+                -0.366,
+                -0.9303
+              ],
+              [
+                -0.1717,
+                0.9153,
+                -0.3643
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane47",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.0424,
+          0.0934,
+          0.0475
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2493,
+              0.5112,
+              2.3676
+            ],
+            "orientation": [
+              [
+                0.9858,
+                0.1634,
+                -0.0385
+              ],
+              [
+                0.0029,
+                -0.2459,
+                -0.9693
+              ],
+              [
+                -0.1678,
+                0.9554,
+                -0.2428
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "Material": "SmoothPlastic",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "Children": [
+        {
+          "Name": "Mesh",
+          "ClassName": "SpecialMesh",
+          "Properties": {
+            "MeshType": "Sphere"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tabane48",
+      "ClassName": "Part",
+      "attributes": {
+        "Hone": "Head"
+      },
+      "Properties": {
+        "Size": [
+          0.0392,
+          0.0862,
+          0.0439
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2523,
+              0.5077,
+              2.3857
+            ],
+            "orientation": [
+              [
+                0.9871,
+                0.1567,
+                -0.0351
+              ],
+              [
+                -0.0158,
+                -0.1229,
+                -0.9923
+              ],
+              [
+                -0.1598,
+                0.9799,
+                -0.1188
               ]
             ]
           }
