@@ -118,7 +118,7 @@ test("下忍の武器は武器の ID の1つで、部品は2つ（#142。同時�
 end)
 
 test(
-	"狐白の刀の試作は、下忍の忍者刀と同じ柄・握り・刃に、鍔・はばき・柄頭を足しただけ（#193）",
+	"狐白の刀の試作は、下忍の忍者刀と同じ柄・握り・刃に、鍔・鍔の縁・はばき・柄頭を足しただけ（#193）",
 	function()
 		local moto = load(Buki.GENIN)
 		local kohaku = load("KohakuKatana")
@@ -140,7 +140,7 @@ test(
 				(ga.Properties :: any).CFrame.CFrame.position[i]
 			)
 		end
-		-- 足した部品は 3 つで、切っ先（z の負の側の端）より先へ出ない
+		-- 足した部品は 4 つで、切っ先（z の負の側の端）より先へ出ない
 		local blade = (childNamed(kohaku, "Blade") :: Node).Properties :: { [string]: any }
 		local saki = blade.CFrame.CFrame.position[3] - blade.Size[3] / 2
 		local count = 0
@@ -150,10 +150,21 @@ test(
 			expect(p.CFrame.CFrame.position[3] - p.Size[3] / 2 >= saki - 1e-6).toBe(true)
 			expect((part.attributes :: any).Rojo_Id).toBe(`KohakuKatana.{part.Name}`)
 		end
-		expect(count).toBe(5)
-		for _, name in { "Tsuba", "Habaki", "Kashira" } do
+		expect(count).toBe(6)
+		for _, name in { "Tsuba", "Fuchi", "Habaki", "Kashira" } do
 			expect(childNamed(kohaku, name) ~= nil).toBe(true)
 		end
+		-- 鍔の縁は鍔と同じ中心で、鍔より薄く大きい（両面の中央は黒い鍔、外周だけ金）。色ははばきと同じ
+		local tsuba = (childNamed(kohaku, "Tsuba") :: Node).Properties :: { [string]: any }
+		local fuchi = (childNamed(kohaku, "Fuchi") :: Node).Properties :: { [string]: any }
+		local habaki = (childNamed(kohaku, "Habaki") :: Node).Properties :: { [string]: any }
+		for i = 1, 3 do
+			expect(fuchi.CFrame.CFrame.position[i]).toBe(tsuba.CFrame.CFrame.position[i])
+			expect(fuchi.Color[i]).toBe(habaki.Color[i])
+		end
+		expect(fuchi.Size[1] > tsuba.Size[1]).toBe(true)
+		expect(fuchi.Size[2] > tsuba.Size[2]).toBe(true)
+		expect(fuchi.Size[3] < tsuba.Size[3]).toBe(true)
 	end
 )
 
