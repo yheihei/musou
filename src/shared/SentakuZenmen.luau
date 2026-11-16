@@ -368,6 +368,21 @@ function SentakuZenmen.obiOf(kata: Kata): Obi
 	}
 end
 
+-- 断りの知らせ（「リーダーだけができます」など）の置き場所（画面の基準の大きさの左上から）。押せる部品に掛けないよう、
+-- 下の帯の待ちの文の場所に重ねる（3 列は待ちの文の枠、タブは選んだ内容と待ちの文の枠。出している間だけ待ちの文を隠す）。
+-- キャンセル・出撃・非公式の表記・欄・タブ・× には掛からない（#185 の 2026-11-16 の PM判断）
+local PC_SHIRASE_UE = 12
+local TAB_SHIRASE_UE = 4
+
+function SentakuZenmen.shiraseOf(kata: Kata): Rect
+	local obi = SentakuZenmen.wakuOf(kata).obi
+	local o = SentakuZenmen.obiOf(kata)
+	if kata == "Pc" then
+		return rect(obi.x + o.machi.x, obi.y + PC_SHIRASE_UE, o.machi.width, obi.height - PC_SHIRASE_UE * 2)
+	end
+	return rect(obi.x + o.machi.x, obi.y + TAB_SHIRASE_UE, o.machi.width, obi.height - TAB_SHIRASE_UE * 2)
+end
+
 -- 下の帯に出す待ちの文。自分では変えられない待ちだけを出し、次に選ぶものの案内は出さない（本人 2026-11-13）
 export type Machi = {
 	-- 着いたサーバーが出撃を断っている理由（ShutsugekiIdo.shutsugekiTome）

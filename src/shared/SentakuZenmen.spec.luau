@@ -1,5 +1,6 @@
 --!strict
 local Config = require("./Config")
+local RejectMessage = require("./RejectMessage")
 local SentakuZenmen = require("./SentakuZenmen")
 local testkit = require("@testkit")
 
@@ -391,6 +392,59 @@ test(
 		-- 待ちの文（14 の字で 20 字）と、非公式の表記の見出し（14 の字で 9 字）が入る
 		expect(tab.machi.width >= 14 * 20).toBe(true)
 		expect(tab.notice.width >= 14 * 9).toBe(true)
+	end
+)
+
+test(
+	"断りの知らせは、下の帯の待ちの文の場所に収まり、押せる部品と非公式の表記に掛からない",
+	function()
+		for _, kata in { "Pc" :: SentakuZenmen.Kata, "Tab" :: SentakuZenmen.Kata } do
+			local s = SentakuZenmen.shiraseOf(kata)
+			local o = SentakuZenmen.obiOf(kata)
+			-- 帰還の入口を出している配置・左に常設している配置でも同じ
+			for _, w in
+				{ SentakuZenmen.wakuOf(kata), SentakuZenmen.wakuOf(kata, 80), SentakuZenmen.wakuOf(kata, 80, true) }
+			do
+				local function gamen(r: SentakuZenmen.Rect): SentakuZenmen.Rect
+					return { x = w.obi.x + r.x, y = w.obi.y + r.y, width = r.width, height = r.height }
+				end
+				-- 帯の中
+				expect(s.x >= w.obi.x and s.x + s.width <= w.obi.x + w.obi.width).toBe(true)
+				expect(s.y >= w.obi.y and s.y + s.height <= w.obi.y + w.obi.height).toBe(true)
+				local osu = { gamen(o.go), gamen(o.notice), w.tojiru, w.tokugi }
+				if o.cancel then
+					table.insert(osu, gamen(o.cancel))
+				end
+				for _, t in w.tabs do
+					table.insert(osu, t)
+				end
+				-- 欄（人数・ステージ・キャラクター・秘計）と帰還の入口の枠
+				local p = w.pages
+				for _, r in { w.ninzu, w.stage, w.character, w.hikei } do
+					table.insert(osu, {
+						x = p.x + r.x * w.pageScale,
+						y = p.y + r.y * w.pageScale,
+						width = r.width * w.pageScale,
+						height = r.height * w.pageScale,
+					})
+				end
+				table.insert(osu, w.kikan)
+				for _, b in osu do
+					expect(kasanaru(s, b)).toBe(false)
+				end
+				-- 待ちの文を覆う（出している間は知らせだけが読める）
+				local m = gamen(o.machi)
+				expect(s.x <= m.x and s.x + s.width >= m.x + m.width).toBe(true)
+			end
+			-- いちばん長い断りの文が 2 行で入る（3 列は 18 の字、タブは 14 の字。左右の余白 12 ずつ）
+			local ji = if kata == "Pc" then 18 else 14
+			local nagai = 0
+			for _, bun in RejectMessage.messages do
+				nagai = math.max(nagai, utf8.len(bun) :: number)
+			end
+			expect(math.floor((s.width - 24) / ji) * 2 >= nagai).toBe(true)
+			expect(s.height >= ji * 2 + 8).toBe(true)
+		end
 	end
 )
 

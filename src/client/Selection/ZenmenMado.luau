@@ -155,10 +155,10 @@ function ZenmenMado.build(bubun: Bubun): Mado
 	})
 	local shirase = Ui.text({
 		Name = "Shirase",
-		AnchorPoint = Vector2.new(0.5, 1),
 		ZIndex = 10,
+		-- 下の待ちの文が透けて字が重ならないよう、塗りつぶす
 		BackgroundColor3 = Ui.Color.Panel,
-		BackgroundTransparency = 0.05,
+		BackgroundTransparency = 0,
 		Font = Ui.Font.Bold,
 		TextColor3 = Ui.Color.HealthLow,
 		TextWrapped = true,
@@ -264,8 +264,8 @@ function ZenmenMado.build(bubun: Bubun): Mado
 				ZenmenKit.oku(item.button, rect)
 			end
 		end
-		shirase.Position = UDim2.new(0.5, 0, 0, w.obi.y - 8)
-		shirase.Size = if pc then UDim2.fromOffset(600, 56) else UDim2.fromOffset(540, 44)
+		-- 押せる部品に掛けない場所（下の帯の待ちの文の上。SentakuZenmen.shiraseOf）
+		ZenmenKit.oku(shirase, SentakuZenmen.shiraseOf(h.kata))
 		shirase.TextSize = if pc then Ui.TextSize.Body else Ui.TextSize.Small
 		applyTab(true)
 	end
