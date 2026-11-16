@@ -184,7 +184,7 @@ test(
 )
 
 test(
-	"狐白の仮の体は GeninFuma の組んだ体を借り、面と髪の部品を頭の骨に付ける（判定と質量を持たない部品だけ。#193）",
+	"狐白の仮の体は GeninFuma の組んだ体を借り、面・髪・鉢巻・帯・袖・裾・鞘の部品を骨に付ける（判定と質量を持たない部品だけ。#193）",
 	function()
 		local node = testkit.readJson("assets/karada/Kohaku.model.json")
 		expect(node.ClassName).toBe("Model")
@@ -197,33 +197,52 @@ test(
 		expect(ne.Kohaku.Takasa).toBe(ne[moto].Takasa)
 		expect(ne.Kohaku.Katamuki).toBe(ne[moto].Katamuki)
 		local parts: { [string]: { [string]: any } } = {}
+		local hones: { [string]: number } = {}
 		local count = 0
 		for _, child in node.Children do
 			count += 1
 			expect(child.ClassName == "Part" or child.ClassName == "WedgePart").toBe(true)
 			local hone = child.attributes[Karada.HONE_ATTRIBUTE]
-			expect(hone).toBe("Head")
+			expect(type(hone)).toBe("string")
 			expect(string.find(rbxmx, `<string name="Name">{hone}</string>`, 1, true) ~= nil).toBe(true)
+			hones[hone] = (hones[hone] or 0) + 1
 			local p = child.Properties
 			expect(p.CanCollide).toBe(false)
 			expect(p.CanQuery).toBe(false)
 			expect(p.CanTouch).toBe(false)
 			expect(p.Massless).toBe(true)
-			-- 頭の骨の近くだけ（首は頭の骨の 0.24 下、肩は 0.35 下。頭の天辺は 1.47 上。髪の束の先まで 2.8）
+			-- 付ける骨の近くだけ（髪の束の先まで頭の骨から 2.8）
 			local pos = p.CFrame.CFrame.position
 			local half = math.max(p.Size[1], p.Size[2], p.Size[3]) / 2
-			expect(pos[2] - half >= -0.25).toBe(true)
 			expect(math.sqrt(pos[1] ^ 2 + pos[2] ^ 2 + pos[3] ^ 2) + half <= 2.8).toBe(true)
+			-- 頭の骨の部品は首より下へ出ない（首は頭の骨の 0.24 下、肩は 0.35 下。襟足の膨らみの大きい辺の半分でも 0.6 まで）
+			if hone == "Head" then
+				expect(pos[2] - half >= -0.6).toBe(true)
+			end
 			parts[child.Name] = p
 		end
-		expect(count).toBe(23)
-		-- 面は顔の前（-Z。顔の前の面は頭の骨から約 0.73）、髪の束は頭の後ろの上
+		expect(count).toBe(115)
+		expect(hones.Head).toBe(60)
+		expect(hones.Hips).toBe(48)
+		expect(hones.Spine).toBe(3)
+		expect(hones.LeftArm).toBe(2)
+		expect(hones.RightArm).toBe(2)
+		-- 面は顔の前（-Z。顔の前の面は頭の骨から約 0.73）
 		local men = parts.Men
 		expect(men.CFrame.CFrame.position[3] - men.Size[3] / 2 < -0.73).toBe(true)
-		for _, name in { "Tabane", "TabaneNaka", "TabaneSaki" } do
-			local position = parts[name].CFrame.CFrame.position
-			expect(position[2] > 1.47).toBe(true)
+		-- 髪の束は頭の後ろ（+Z）にあり、根もとは頭の天辺（1.47）の近く、途中は天辺より高く、先は下がる
+		local top = -math.huge
+		for i = 1, 22 do
+			local position = parts[string.format("Tabane%02d", i)].CFrame.CFrame.position
 			expect(position[3] > 0).toBe(true)
+			top = math.max(top, position[2])
 		end
+		expect(parts.Tabane01.CFrame.CFrame.position[2] > 1.2).toBe(true)
+		expect(top > 1.47).toBe(true)
+		expect(parts.Tabane22.CFrame.CFrame.position[2] < top - 0.5).toBe(true)
+		-- 黒髪は頭の後ろを襟足まで覆う（襟足の膨らみは頭の骨の高さより下まで、後ろへ頭の面 0.4 より外）
+		local eri = parts.KamiEriashi
+		expect(eri.CFrame.CFrame.position[2] - eri.Size[2] / 2 < 0).toBe(true)
+		expect(eri.CFrame.CFrame.position[3] + eri.Size[3] / 2 > 0.4).toBe(true)
 	end
 )

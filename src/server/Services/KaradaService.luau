@@ -18,7 +18,7 @@
 -- - 組めなかった型紙（メッシュを読めない・骨が足りないなど）は warn して、そのキャラクターは R15 の体で出す
 -- - 型紙の無いキャラクターは R15 の体のまま
 -- - 飾りの型紙（Attribute の Moto がある型紙。Karada.luau。#193）は、借りる型紙の組んだ体の写しに、飾りの部品を骨で付けて組む
---   （assembleKazari）。狐白の仮の体（GeninFuma の体に面と髪）を窓口 SetKaradaDaiyaku で試験の上忍に着せて試す用
+--   （assembleKazari）。狐白の仮の体（GeninFuma の体に面・髪・鉢巻・帯・袖・裾・鞘）を窓口 SetKaradaDaiyaku で試験の上忍に着せて試す用
 -- - 倒れた骨の体は、HumanoidRootPart が地面まで下りる分だけ、HumanoidRootPart と char1 の Weld を HipHeight まで持ち上げ、
 --   立っていた高さに残す（keepHeightOnDeath）。倒れた姿はクライアントの MotionController がダウンのモーションで作り、
 --   寝姿の沈みはクライアントの KaradaDownController が生きたままのダウンと同じく直す
