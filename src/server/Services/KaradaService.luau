@@ -18,7 +18,8 @@
 -- - 組めなかった型紙（メッシュを読めない・骨が足りないなど）は warn して、そのキャラクターは R15 の体で出す
 -- - 型紙の無いキャラクターは R15 の体のまま
 -- - 飾りの型紙（Attribute の Moto がある型紙。Karada.luau。#193）は、借りる型紙の組んだ体の写しに、飾りの部品を骨で付けて組む
---   （assembleKazari）。狐白の仮の体（GeninFuma の体に面・髪・鉢巻・帯・袖・裾・鞘）を窓口 SetKaradaDaiyaku で試験の上忍に着せて試す用
+--   （assembleKazari）。型紙にテクスチャがあれば借りた体の絵を差し替え、部品にメッシュがあればその MeshPart を作る。
+--   狐白の体（咲耶の体の絵を狐白の色にし、Meshy で別に作った狐面を頭の骨に付ける）を窓口 SetKaradaDaiyaku で試験の上忍に着せて試す用
 -- - 倒れた骨の体は、HumanoidRootPart が地面まで下りる分だけ、HumanoidRootPart と char1 の Weld を HipHeight まで持ち上げ、
 --   立っていた高さに残す（keepHeightOnDeath）。倒れた姿はクライアントの MotionController がダウンのモーションで作り、
 --   寝姿の沈みはクライアントの KaradaDownController が生きたままのダウンと同じく直す
@@ -159,6 +160,12 @@ local function assembleKazari(template: Model, moto: string): Model
 	end
 	local model = base:Clone()
 	model.Name = template.Name
+	-- 飾りの型紙にテクスチャがあれば、借りた体の絵だけを差し替える（同じメッシュの色違い。狐白は咲耶の体）
+	local texture = template:GetAttribute(Karada.TEXTURE_ATTRIBUTE)
+	local body = model:FindFirstChild(Karada.PART)
+	if type(texture) == "string" and texture ~= "" and body and body:IsA("MeshPart") then
+		body.TextureContent = Content.fromUri(texture)
+	end
 	local bones: { [string]: Bone } = {}
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("Bone") then
@@ -176,7 +183,24 @@ local function assembleKazari(template: Model, moto: string): Model
 		if not bone then
 			error(`{source.Name} を付ける骨 {tostring(name)} が無い`, 0)
 		end
-		local part = source:Clone()
+		-- 部品にメッシュがあれば、その MeshPart を部品の大きさで作る（Meshy で別に作った狐面）。無ければ部品をそのまま写す
+		local mesh = source:GetAttribute(Karada.MESH_ATTRIBUTE)
+		local part: BasePart
+		if type(mesh) == "string" and mesh ~= "" then
+			local meshPart = AssetService:CreateMeshPartAsync(Content.fromUri(mesh), {
+				CollisionFidelity = Enum.CollisionFidelity.Box,
+				RenderFidelity = Enum.RenderFidelity.Precise,
+			})
+			meshPart.Name = source.Name
+			meshPart.Size = source.Size
+			local partTexture = source:GetAttribute(Karada.TEXTURE_ATTRIBUTE)
+			if type(partTexture) == "string" and partTexture ~= "" then
+				meshPart.TextureContent = Content.fromUri(partTexture)
+			end
+			part = meshPart
+		else
+			part = source:Clone()
+		end
 		part.Anchored = false
 		part.CanCollide = false
 		part.CanQuery = false

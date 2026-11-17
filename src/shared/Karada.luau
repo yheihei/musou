@@ -10,7 +10,8 @@
 -- - 型紙の無いキャラクターは、今までどおり R15 の体（Appearance の仮の見た目）で出る
 -- - 飾りの型紙（assets/karada/<ID>.model.json。#193）は、Attribute の Moto の型紙の組んだ体を借り、子の部品（飾り）を
 --   それぞれ Attribute の Hone の骨に RigidConstraint で付けた体を <ID> の体にする。部品の CFrame は、借りる体を組んだ大きさで
---   その骨から見た位置と向き。メッシュをアップロードせずに、公式の面や髪の輪郭を足した仮の体を作る用（狐白の仮の体）
+--   その骨から見た位置と向き。型紙の TextureUri は借りた体の絵の差し替え、部品の MeshUri・TextureUri はその部品を
+--   MeshPart で作るときのメッシュと絵（部品の Size がそのまま大きさ）。狐白は咲耶の体を借り、絵を狐白の色にして狐面を付ける
 
 local Karada = {}
 
