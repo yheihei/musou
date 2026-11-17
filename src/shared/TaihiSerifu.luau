@@ -125,6 +125,9 @@ local KUMI_OF: { [string]: string } = {
 	ShikenJonin4 = "Fuma",
 	ShikenJonin5 = "Fuma",
 	ShikenJonin6 = "Iga",
+	-- 伊賀2の灰箱の仮の役（#159）。台本ができるまで、名の無い風魔の上忍の組を借りる
+	KariKohaku = "Fuma",
+	KariSakuya = "Fuma",
 }
 
 TaihiSerifu.kumi = KUMI

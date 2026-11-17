@@ -168,6 +168,33 @@ local definitions: { [string]: Stage } = {
 		senkyoSerifu = "Iga1",
 		gundan = true,
 	},
+	-- 伊賀2「伊賀の城 炎上」の灰箱（#159・#154 の PM判断 2026-11-17 17:48）。伊賀1の直後に狐白・岩爺・咲耶が城を襲い、城内の
+	-- 令・結・紫苑・餡音を救い出して、ハヤテと城を落ちのびる筋を、今ある操作と戦闘でひととおり通すための仮の定義。
+	-- - 正式な地形・目印（#154）と台本・人選・本番の体（#159・#193・#194）ができるまでの灰箱なので、ストーリーには並べず
+	--   （試験用ステージ。順番 0、伊賀1の next は nil のまま）、開発確認用の欄か窓口の Shutsugeki <名前> Iga2 で出撃する。
+	--   勝っても進行（開放とクリア）に記録しない。通しで遊べると確かめてから、順番 2 のストーリーのステージへ替えて伊賀1とつなぐ
+	-- - 区画はプレースにまだ無い。目印の位置は配置の構成（Haichi.luau の shikenMejirushi）に持ち、区画の床と範囲は
+	--   サーバーがテストプレイと本番の起動のたびに作る（KukakuService の灰箱の区画。プレースには保存しない）
+	-- - 襲来側の3人とアトザは本番の体が無いので、仮の役（Characters.luau の kari）に軍の下忍の型紙を着せる
+	Iga2 = {
+		id = "Iga2",
+		displayName = "伊賀2・伊賀の城 炎上（灰箱）",
+		clan = "Iga",
+		order = 0,
+		next = nil,
+		tekigun = "Fuma",
+		shuryo = {
+			mikatagun = "Hayate",
+			tekigun = "KariGanzi",
+		},
+		npcs = { "KariKohaku", "KariSakuya" },
+		kukaku = "Iga2",
+		eventScenes = {},
+		shiken = true,
+		-- 区画は平らな床だけなので、拠点の範囲を板で見せる
+		kyotenBan = true,
+		gundan = true,
+	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。
 	-- 出撃前の画面の開発確認用の欄（SHIKEN_ENTRY）か、窓口の Shutsugeki で出撃する
 	Test = {

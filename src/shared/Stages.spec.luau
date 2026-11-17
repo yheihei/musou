@@ -199,7 +199,7 @@ test(
 		for _, stage in Stages.shikenOf("Iga") do
 			table.insert(shiken, stage.id)
 		end
-		expect(shiken).toEqual({ "Iga1Gundan", "Iga1Haiboku", "Test" })
+		expect(shiken).toEqual({ "Iga1Gundan", "Iga1Haiboku", "Iga2", "Test" })
 		for _, stage in Stages.storyOf("Iga") do
 			expect(stage.id).toBe("Iga1")
 		end

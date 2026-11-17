@@ -3,6 +3,9 @@
 -- Git では管理しない（ADR 0006）。区画や目印が欠けていたら警告を出す。
 -- 目印の名前と検証は ReplicatedStorage.Shared.Mejirushi にある。
 --
+-- - 起動時に、灰箱の区画（配置の構成の shikenMejirushi.kariKukaku。#159）がプレースに無ければ、平らな床と範囲の目印だけの
+--   区画を作る（プレースには保存しない。拠点などの目印は HaichiService が構成の位置から作る）。プレースに同じ名前の区画が
+--   あれば何もしない
 -- - 起動時にタグ Mejirushi のパーツを透明にする（プレースには編集しやすいよう半透明で保存する）
 -- - 起動時に、ロビーの SpawnLocation がプレースで唯一か、ステージの定義表の区画に出撃地点がそろっているかを確かめる
 
@@ -11,6 +14,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -19,6 +23,16 @@ local KukakuService = {}
 
 -- 目印を見せるか。窓口の ShowMejirushi で切り替える
 local showMejirushi = false
+
+-- サーバーが作った灰箱の区画（区画名 → ステージ ID）
+local kariKukaku: { [string]: string } = {}
+-- 灰箱の区画に付ける Attribute（作ったステージ ID）
+local KARI_ATTRIBUTE = "KariKukaku"
+-- 灰箱の区画の床の厚みと色、範囲の目印の高さ（プレースの試験用ステージの区画と同じ）
+local KARI_YUKA_ATSUMI = 4
+local KARI_YUKA_COLOR = Color3.fromRGB(107, 140, 71)
+local KARI_BOUNDS_TAKASA = 100
+local KARI_BOUNDS_COLOR = Color3.fromRGB(120, 180, 255)
 
 local function hide(instance: Instance)
 	if instance:IsA("BasePart") then
@@ -133,6 +147,69 @@ function KukakuService.kyotenMejirushiCount(name: string): number
 	return count
 end
 
+-- 灰箱の区画（#159）を作る。配置の構成に kariKukaku があり、プレースにその区画が無いステージだけ。作った区画名を返す
+function KukakuService.tsukuruKariKukaku(): { string }
+	local stages = workspace:FindFirstChild(Mejirushi.STAGES)
+	if not stages then
+		warn(`KukakuService: Workspace.{Mejirushi.STAGES} が無いので、灰箱の区画を作れない`)
+		return {}
+	end
+	local stageIds = {}
+	for stageId in Haichi.definitions do
+		table.insert(stageIds, stageId)
+	end
+	table.sort(stageIds)
+	local made = {}
+	for _, stageId in stageIds do
+		local stage = Stages.get(stageId)
+		local mejirushi = Haichi.definitions[stageId].shikenMejirushi
+		local chushin = if mejirushi then mejirushi.kariKukaku else nil
+		if not stage or not mejirushi or not chushin or stages:FindFirstChild(stage.kukaku) then
+			continue
+		end
+		local kukaku = Instance.new("Folder")
+		kukaku.Name = stage.kukaku
+		kukaku:SetAttribute(KARI_ATTRIBUTE, stageId)
+		local yuka = Instance.new("Part")
+		yuka.Name = "Floor"
+		yuka.Anchored = true
+		yuka.Size = Vector3.new(mejirushi.kukakuSizeX, KARI_YUKA_ATSUMI, mejirushi.kukakuSizeZ)
+		yuka.Position = Vector3.new(chushin.x, -KARI_YUKA_ATSUMI / 2, chushin.z)
+		yuka.Material = Enum.Material.Grass
+		yuka.Color = KARI_YUKA_COLOR
+		yuka.TopSurface = Enum.SurfaceType.Smooth
+		yuka.BottomSurface = Enum.SurfaceType.Smooth
+		yuka.Parent = kukaku
+		local folder = Instance.new("Folder")
+		folder.Name = Mejirushi.FOLDER
+		local bounds = Instance.new("Part")
+		bounds.Name = Mejirushi.BOUNDS
+		bounds.Anchored = true
+		bounds.CanCollide = false
+		bounds.CanTouch = false
+		bounds.CanQuery = false
+		bounds.CastShadow = false
+		bounds.Locked = true
+		bounds.Size = Vector3.new(mejirushi.kukakuSizeX, KARI_BOUNDS_TAKASA, mejirushi.kukakuSizeZ)
+		bounds.Position = Vector3.new(chushin.x, KARI_BOUNDS_TAKASA / 4, chushin.z)
+		bounds.Material = Enum.Material.SmoothPlastic
+		bounds.Color = KARI_BOUNDS_COLOR
+		bounds.Transparency = 0.9
+		CollectionService:AddTag(bounds, Mejirushi.TAG)
+		bounds.Parent = folder
+		folder.Parent = kukaku
+		kukaku.Parent = stages
+		kariKukaku[stage.kukaku] = stageId
+		table.insert(made, stage.kukaku)
+	end
+	return made
+end
+
+-- 区画 name がサーバーの作った灰箱の区画か
+function KukakuService.isKariKukaku(name: string): boolean
+	return kariKukaku[name] ~= nil
+end
+
 -- ロビーと、ステージの定義表の全区画の目印を確かめる。欠けていれば警告を出す
 function KukakuService.validate()
 	local lobby = KukakuService.lobbySpawn()
@@ -156,7 +233,10 @@ function KukakuService.validate()
 	table.sort(names)
 	for _, name in names do
 		KukakuService.bounds(name)
-		KukakuService.shutsugekiChiten(name)
+		-- 灰箱の区画の出撃地点は、この後に HaichiService が構成の位置から作る
+		if not kariKukaku[name] then
+			KukakuService.shutsugekiChiten(name)
+		end
 	end
 end
 
@@ -172,7 +252,7 @@ local function describe(name: string): { [string]: any }
 			look = { math.round(look.X * 100) / 100, math.round(look.Z * 100) / 100 },
 		})
 	end
-	local result: { [string]: any } = { kukaku = name, shutsugekiChiten = chiten }
+	local result: { [string]: any } = { kukaku = name, shutsugekiChiten = chiten, kari = kariKukaku[name] }
 	if bounds then
 		local position = bounds.Position
 		result.bounds = {
@@ -227,6 +307,10 @@ local function registerDebugCommands()
 end
 
 function KukakuService.start()
+	local made = KukakuService.tsukuruKariKukaku()
+	if #made > 0 then
+		print(`[Kukaku] 灰箱の区画を作った（{table.concat(made, "、")}）`)
+	end
 	for _, instance in CollectionService:GetTagged(Mejirushi.TAG) do
 		hide(instance)
 	end

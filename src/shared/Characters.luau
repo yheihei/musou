@@ -33,6 +33,9 @@ export type Character = {
 	hidariBuki: string?,
 	-- 試験用ステージにだけ出る試験用の NPC か
 	shiken: boolean?,
+	-- 本番の体（型紙）がまだ無い人物の仮の役か（#159 の灰箱）。体は試験用の NPC と同じく軍の下忍の型紙を借りる（JoninKarada.luau）。
+	-- 戦場の名前は試験用の NPC のように縮めず、表示名（「仮狐白」）のまま出す
+	kari: boolean?,
 	-- ミニマップで上忍と首領に添える頭文字。省くと表示名の1文字目
 	initial: string?,
 	-- 試験用の NPC の番号。戦場の名前で「試験の上忍」を縮めた「上忍」へすぐ続けて書く（「上忍1」）。
@@ -245,6 +248,40 @@ local definitions: { [string]: Character } = {
 		shiken = true,
 		initial = "九",
 		bango = "9",
+	},
+	-- 伊賀2「伊賀の城 炎上」の灰箱（#159 の PM判断 2026-11-17 17:48「Use existing stand-ins only」「clearly marked placeholders」）の
+	-- 仮の役。本番の体（#193）とモーション（#194）ができるまで、軍の下忍の型紙を借りて名前だけを付ける（kari）。本番の人物の ID
+	-- （Kohaku・Ganzi・Sakuya）は体ができたときに足し、この 3 つは消す。
+	-- 表示名は頭に「仮」を付けた 3 文字にする（首領の表記を付けた「敵首領 仮岩爺」が、今の一番長い名前「味方首領 石舟斎」と
+	-- 同じ幅で名札と会話の枠に入る。「岩爺（仮）」は名札の幅 160 を超える）。
+	-- クランは灰箱の敵軍のクランに合わせた仮の値（1つの軍は1クラン。Haichi.validate）。公式は、狐白が風魔、岩爺と咲耶が甲賀。
+	-- 敵軍に甲賀と風魔が混ざることと、最後に助けに来るアトザ（風魔）が伊賀の側に付くことの持ち方は未決（#159 の ask）
+	KariKohaku = {
+		id = "KariKohaku",
+		displayName = "仮狐白",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "狐",
+	},
+	KariGanzi = {
+		id = "KariGanzi",
+		displayName = "仮岩爺",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "岩",
+	},
+	KariSakuya = {
+		id = "KariSakuya",
+		displayName = "仮咲耶",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "咲",
 	},
 }
 

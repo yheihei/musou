@@ -225,6 +225,28 @@ test(
 )
 
 test(
+	"灰箱の区画（kariKukaku。#159）を持つ配置は、出撃地点もコードに持ち、区画の名前はプレースの区画（Iga1・Test）と重ならない",
+	function()
+		local count = 0
+		for stageId, haichi in Haichi.definitions do
+			local mejirushi = haichi.shikenMejirushi
+			if mejirushi and mejirushi.kariKukaku then
+				count += 1
+				local stage = Stages.get(stageId) :: Stages.Stage
+				-- サーバーが作る区画には出撃地点が無いので、構成の位置から作れること（KukakuService は起動時の検査を省く）
+				expect(mejirushi.shutsugekiChiten ~= nil).toBe(true)
+				expect(stage.kukaku ~= "Iga1" and stage.kukaku ~= "Test").toBe(true)
+				-- 通しで遊べると確かめるまでは、ストーリーに並べない（#159 の PM判断 2026-11-17 17:48）
+				expect(stage.shiken).toBe(true)
+			end
+		end
+		expect(count).toBe(1)
+		local iga2 = (Haichi.get("Iga2") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi
+		expect(iga2.kariKukaku).toEqual({ x = 0, z = -3000 })
+	end
+)
+
+test(
 	"敵軍が秘計を持ち込む試験用ステージと伊賀1・敗北確認では、同じ秘計を2人が持たず、7種を持つ（同じ秘計はパーティーで1人だけ、の決まりを敵軍にも当てる。#135 の PM判断 10/20 11:45）",
 	function()
 		local stageIds = {}

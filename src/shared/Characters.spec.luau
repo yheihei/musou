@@ -302,3 +302,22 @@ test(
 		end
 	end
 )
+
+test(
+	"仮の役（kari。#159）は NPC で、試験用の NPC とは別。戦場の名前は表示名のまま出し、頭に「仮」が付く",
+	function()
+		local count = 0
+		for id, character in Characters.definitions do
+			if character.kari then
+				count += 1
+				expect(character.playable).toBe(false)
+				expect(character.shiken).toBe(nil)
+				expect(string.sub(id, 1, 4)).toBe("Kari")
+				expect(string.sub(character.displayName, 1, #"仮")).toBe("仮")
+				expect(Characters.senjoNameOf(id, "Tekigun", false)).toBe(character.displayName)
+			end
+		end
+		expect(count).toBe(3)
+		expect(Characters.senjoNameOf("KariGanzi", "Tekigun", true)).toBe("敵首領 仮岩爺")
+	end
+)
