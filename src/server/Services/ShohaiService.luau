@@ -10,6 +10,9 @@
 --   判定が動いても、判定の時点で戦闘のフェーズに倒れて横たわっている体があれば（SaishutsugekiService.soloShiboDown）
 --   同じ時に起きた負けとして入れる（倒れた後に勝ちの条件が来ても、負けを先にする）
 -- - 時間切れは StageService が制限時間の処理で決める（ここを通さない）
+-- - 段階の目標のあるステージ（Dankai.luau。#159。伊賀2「伊賀の城 炎上」の灰箱）では、首領の撃破と本陣の制圧を勝ちにしない
+--   （襲来 → 救出 → 脱出の段を飛ばして終わらないように。判定の前に外す）。勝ちは、DankaiService が最後の段が済んだときに
+--   hokoku で知らせる表の理由（脱出）だけ。負けの条件はふだんどおり
 -- - 条件は戦闘のフェーズの間だけ受け付ける。受けたら溜めて、task.defer で今の再開の終わりにまとめて判定する。
 --   同じ再開の中で起きた条件（同じ間隔の中で両軍の本陣が落ちたときなど）は同時とみなし、負けを優先する。
 --   先に時間切れなどで決着していれば、finish は受け付けられず、先の勝敗が残る
@@ -17,6 +20,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Shohai = require(ReplicatedStorage.Shared.Shohai)
@@ -40,6 +44,20 @@ local function judge()
 	-- ソロの初回死亡敗北。倒れた知らせがまだ届いていなくても、倒れて横たわっている体があれば負けの条件に入れる
 	if not table.find(conditions, "SoloShibo") and SaishutsugekiService.soloShiboDown() then
 		table.insert(conditions, "SoloShibo")
+	end
+	-- 段階の目標のあるステージは、ふだんの勝ちを外す（表の勝ちの理由だけ残す）
+	local teigi = Dankai.get(StageService.getStage())
+	if teigi then
+		local nokotta = Shohai.kachiNozoku(conditions, teigi.shori)
+		if #nokotta < #conditions then
+			print(
+				`[Shohai] 段階の目標のあるステージなので、勝ちの条件を外した（受けた条件 {table.concat(
+					conditions,
+					"、"
+				)}）`
+			)
+		end
+		conditions = nokotta
 	end
 	local shohai = Shohai.judge(conditions)
 	if shohai and StageService.finish(shohai.victory, shohai.reason) then
@@ -84,6 +102,12 @@ end
 
 local function onSoloShibo()
 	report("SoloShibo")
+end
+
+-- 勝ち負けの条件を知らせる（DankaiService が、段階の目標の最後の段が済んだときの勝ちの理由を知らせる）。
+-- ほかの条件と同じく溜めて、今の再開の終わりにまとめて判定する
+function ShohaiService.hokoku(condition: RemoteSchema.ResultReason)
+	report(condition)
 end
 
 function ShohaiService.start()

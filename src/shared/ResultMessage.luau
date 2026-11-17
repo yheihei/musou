@@ -18,6 +18,7 @@ local ResultMessage = {}
 local reasons: { [RemoteSchema.ResultReason]: string } = {
 	TekigunShuryoGekiha = "敵軍の首領を討ち取った",
 	TekigunHonjinSeiatsu = "敵軍の本陣を制圧した",
+	Dasshutsu = "城を脱出した",
 	MikatagunHonjinKanraku = "味方軍の本陣が陥落した",
 	MikatagunShuryoGekiha = "味方軍の首領が敗走した",
 	SoloShibo = "力尽きた",

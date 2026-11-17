@@ -3,7 +3,8 @@
 -- 条件は勝敗の理由（RemoteSchema.ResultReason）と同じ値で表す（敵軍の首領の撃破なら TekigunShuryoGekiha）。
 -- Roblox の API は使わない。
 --
--- - 勝ちは敵軍の首領の撃破（TekigunShuryoGekiha）と、敵軍の本陣の制圧（TekigunHonjinSeiatsu）
+-- - 勝ちは敵軍の首領の撃破（TekigunShuryoGekiha）と、敵軍の本陣の制圧（TekigunHonjinSeiatsu）。段階の目標のあるステージ
+--   （Dankai.luau。#159）は、この2つを勝ちにせず（kachiNozoku）、最後の段の脱出（Dasshutsu）で勝つ
 -- - 負けは味方軍の首領の撃破（MikatagunShuryoGekiha）、味方軍の本陣の陥落（MikatagunHonjinKanraku）、
 --   ソロの戦いでプレイヤーが倒れたこと（SoloShibo）、兵力0の状態でプレイヤーが倒れたこと（HeiryokuZero）、時間切れ（TimeUp）
 -- - 勝ちと負けが同時に起きたら負けを優先する
@@ -49,6 +50,7 @@ Shohai.reasonOrder = {
 	"MikatagunShuryoGekiha",
 	"TekigunHonjinSeiatsu",
 	"MikatagunHonjinKanraku",
+	"Dasshutsu",
 	"SoloShibo",
 	"HeiryokuZero",
 	"TimeUp",
@@ -58,6 +60,7 @@ Shohai.reasonOrder = {
 local VICTORY: { [RemoteSchema.ResultReason]: boolean } = {
 	TekigunShuryoGekiha = true,
 	TekigunHonjinSeiatsu = true,
+	Dasshutsu = true,
 }
 
 -- 理由が勝ちか
@@ -75,6 +78,21 @@ function Shohai.reasonsOf(victory: boolean): { RemoteSchema.ResultReason }
 		end
 	end
 	return reasons
+end
+
+-- 条件の集まりから勝ちの条件を除く（順はそのまま。表は写し）。nokosu の理由だけは勝ちでも残す。
+-- 段階の目標のあるステージ（Dankai.kachiTomeru。#159）で、首領の撃破と本陣の制圧を勝ちにしないのに使う
+function Shohai.kachiNozoku(
+	conditions: { RemoteSchema.ResultReason },
+	nokosu: RemoteSchema.ResultReason?
+): { RemoteSchema.ResultReason }
+	local result = {}
+	for _, condition in conditions do
+		if not VICTORY[condition] or condition == nokosu then
+			table.insert(result, condition)
+		end
+	end
+	return result
 end
 
 -- 首領が倒れたときの条件。gun は倒れた首領の軍

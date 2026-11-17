@@ -8,7 +8,7 @@ local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
-local VICTORIES = { "TekigunShuryoGekiha", "TekigunHonjinSeiatsu" } :: { RemoteSchema.ResultReason }
+local VICTORIES = { "TekigunShuryoGekiha", "TekigunHonjinSeiatsu", "Dasshutsu" } :: { RemoteSchema.ResultReason }
 local DEFEATS =
 	{ "MikatagunHonjinKanraku", "MikatagunShuryoGekiha", "SoloShibo", "HeiryokuZero" } :: { RemoteSchema.ResultReason }
 
@@ -186,11 +186,14 @@ test("理由を選ぶ順は、勝敗の理由をすべて1回ずつ含む", func
 	expect(order).toEqual(reasons)
 end)
 
-test("勝ちは敵軍の首領の撃破と敵軍の本陣の制圧だけ", function()
-	for _, reason in RemoteSchema.resultReasons do
-		expect(Shohai.isVictory(reason)).toBe(table.find(VICTORIES, reason) ~= nil)
+test(
+	"勝ちは敵軍の首領の撃破と敵軍の本陣の制圧と、段階の目標の脱出（#159）だけ",
+	function()
+		for _, reason in RemoteSchema.resultReasons do
+			expect(Shohai.isVictory(reason)).toBe(table.find(VICTORIES, reason) ~= nil)
+		end
 	end
-end)
+)
 
 test(
 	"窓口の Finish に渡せる理由は、勝利なら勝ちの理由だけ、敗北なら負けの理由だけ",

@@ -169,6 +169,7 @@ export type PartyState = {
 export type ResultReason =
 	"TekigunShuryoGekiha" -- 勝利。敵軍の首領の撃破
 	| "TekigunHonjinSeiatsu" -- 勝利。敵軍の本陣の制圧
+	| "Dasshutsu" -- 勝利。段階の目標（Dankai.luau。#159）の最後の脱出
 	| "MikatagunHonjinKanraku" -- 敗北。味方軍の本陣の陥落
 	| "MikatagunShuryoGekiha" -- 敗北。味方軍の首領の撃破
 	| "SoloShibo" -- 敗北。ソロ（1人で出撃した戦い）で、戦闘中にプレイヤーが倒れた
@@ -177,6 +178,7 @@ export type ResultReason =
 RemoteSchema.resultReasons = {
 	"TekigunShuryoGekiha",
 	"TekigunHonjinSeiatsu",
+	"Dasshutsu",
 	"MikatagunHonjinKanraku",
 	"MikatagunShuryoGekiha",
 	"SoloShibo",

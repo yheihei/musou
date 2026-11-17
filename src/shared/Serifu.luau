@@ -79,6 +79,10 @@ local definitions: { [string]: string } = {
 	-- 音とミニマップの丸い強調と一緒に知らせの並びへ出す（表と出し方は Mokuhyo.luau）
 	MokuhyoAun = "アウンを撃破せよ！",
 	MokuhyoAtoza = "アトザを撃破せよ！",
+	-- 伊賀2「伊賀の城 炎上」の灰箱の段階の目標（#159。Dankai.luau。台本ができるまでの仮の文。人物の名は仮の役の表示名）
+	DankaiIga2Shurai = "大手門の仮狐白を撃破せよ！",
+	DankaiIga2Kyushutsu = "奥御殿の仮咲耶を撃破し、令たちを救出せよ！",
+	DankaiIga2Dasshutsu = "搦手門から城を脱出せよ！",
 
 	-- 上忍の一時退避と最終離脱（TaihiSerifu.luau。#125 の PM判断 2026-11-05 21:22 の仮案。本人の確定前）。
 	-- アウンとカルマの最終離脱は上の Iga1B12・Iga1B13。名の無い上忍は所属ごとの短い汎用文で、最終離脱は死を断定しない

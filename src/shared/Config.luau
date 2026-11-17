@@ -1851,6 +1851,11 @@ export type MokuhyoSection = {
 	MaruFutosa: number,
 }
 
+export type DankaiSection = {
+	Interval: number,
+	TotatsuHankei: number,
+}
+
 export type KyotenKikiSection = {
 	Dasu: boolean,
 	CheckInterval: number,
@@ -2432,6 +2437,7 @@ export type Config = {
 	Ketchaku: KetchakuSection,
 	Kaishi: KaishiSection,
 	Mokuhyo: MokuhyoSection,
+	Dankai: DankaiSection,
 	KyotenKiki: KyotenKikiSection,
 	SenkyoSerifu: SenkyoSerifuSection,
 	TaihiSerifu: TaihiSerifuSection,
@@ -7710,6 +7716,14 @@ local Config: Config = {
 		MaruShuki = 1.2, -- 輪が1回広がって消えるまでの秒数（MaruTime の間くり返す）
 		MaruBairitsu = { 1, 3.4 }, -- 輪の大きさ（将の丸に対する倍率。広がり始めと終わり）
 		MaruFutosa = 2, -- 輪の線の太さ（ピクセル）
+	},
+
+	-- 段階の目標（#159。伊賀2「伊賀の城 炎上」の襲来 → 救出 → 脱出。表と判断は Dankai.luau）。灰箱の仮の値
+	Dankai = {
+		Interval = 0.5, -- 到達の段を調べる間隔（秒）
+		-- 到達の段で、拠点の中心からこの距離（スタッド）以内に出撃メンバーの誰かがいたら済む。通常拠点の内寸（80 × 80）に
+		-- 収まり、拠点の縁を通っただけでは済まない
+		TotatsuHankei = 30,
 	},
 
 	-- 味方軍の前線の拠点の危機の案内（#134 の PM判断 2026-11-15 11:45。判断と文は KyotenKiki.luau）。陥落の前に、右上の知らせの

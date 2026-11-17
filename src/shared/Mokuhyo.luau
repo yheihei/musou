@@ -73,6 +73,7 @@
 -- - 門前の危機・瞳術の警告・討ち取りなど、印の無い行は待たせない
 
 local Config = require("./Config")
+local Dankai = require("./Dankai")
 local Serifu = require("./Serifu")
 local Stages = require("./Stages")
 
@@ -211,6 +212,12 @@ for _, entries in definitions do
 	for _, entry in entries do
 		taishoOfId[entry.id] = entry.jonin
 	end
+end
+-- 段階の目標（Dankai.luau。#159）の指示も、同じ知らせの並び・効果音で出す。対象が上忍の段はミニマップの丸い強調も出て、
+-- 拠点へたどり着く段は対象が拠点 ID なので丸い強調は出ない（将の丸と合わない）。送るのは DankaiService で、この表の
+-- きっかけと先に済ませる段階は通らない
+for id, taisho in Dankai.taishoOfMokuhyo() do
+	taishoOfId[id] = taisho
 end
 
 -- ステージ stageId の目標の表。戦況の台詞と同じく、ステージの定義に senkyoSerifu があればそのステージの表を引く。
