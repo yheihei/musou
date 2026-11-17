@@ -894,8 +894,11 @@ end
 function HaichiService.start()
 	registerDebugCommands()
 	-- 出撃地点を構成に持つ試験用ステージは、出撃する前に出撃地点を引けるよう、今のうちに目印を作る
+	-- （作らなかった灰箱の区画のステージは、区画が無いので飛ばす。本番のサーバー）
 	for stageId, haichi in Haichi.definitions do
-		if haichi.shikenMejirushi and haichi.shikenMejirushi.shutsugekiChiten then
+		local stage = Stages.get(stageId)
+		local nashi = stage ~= nil and KukakuService.isKariNashi(stage.kukaku)
+		if haichi.shikenMejirushi and haichi.shikenMejirushi.shutsugekiChiten and not nashi then
 			HaichiService.placeShikenMejirushi(stageId)
 		end
 	end

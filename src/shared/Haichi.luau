@@ -92,7 +92,8 @@ export type ShikenMejirushi = {
 	-- シーン ID から引くイベントシーンの目印
 	eventScene: { [string]: EventSceneIchi }?,
 	-- 灰箱の区画の中心（ワールドのスタッド。#159）。プレースにこのステージの区画がまだ無いとき、サーバーが起動のたびに
-	-- 平らな床と範囲の目印だけの区画をここに作る（KukakuService。プレースには保存しない）。プレースに区画ができたら
+	-- 平らな床と範囲の目印だけの区画をここに作る（KukakuService。プレースには保存しない）。作るのは開発確認用の欄を
+	-- 出している間（Studio。Haichi.kariKukakuWake）だけで、本番のサーバーには作らない。プレースに区画ができたら
 	-- （#154）そちらを使うので、目印をプレースへ移すときにこの項目ごと外す。省くと作らない（区画はプレースに要る）
 	kariKukaku: { x: number, z: number }?,
 }
@@ -876,6 +877,28 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 		checkShikenMejirushi(haichi, mejirushi, problems)
 	end
 	return problems
+end
+
+export type KariKukakuWake = {
+	-- サーバーが灰箱の区画を作るステージ
+	tsukuru: { string },
+	-- 灰箱の区画を持つが、作らないステージ
+	tsukuranai: { string },
+}
+
+-- 灰箱の区画（shikenMejirushi.kariKukaku。#159）を持つステージを、サーバーが区画を作るものと作らないものに分ける。ID の順。
+-- shikenEntry は開発確認用の欄を出しているか（Stages.SHIKEN_ENTRY。Studio では true、本番では Stages.SHIKEN_HONBAN）。
+-- 灰箱は開発確認用なので、欄を出していない本番のサーバーには床を作らない（#159 の PM判断 2026-11-17 19:54）。
+-- プレースに区画があるステージはどちらでもプレースの区画を使う（その判断は KukakuService）
+function Haichi.kariKukakuWake(shikenEntry: boolean): KariKukakuWake
+	local ids = {}
+	for stageId, haichi in definitions do
+		if haichi.shikenMejirushi and haichi.shikenMejirushi.kariKukaku then
+			table.insert(ids, stageId)
+		end
+	end
+	table.sort(ids)
+	return if shikenEntry then { tsukuru = ids, tsukuranai = {} } else { tsukuru = {}, tsukuranai = ids }
 end
 
 -- 構成とプレースの目印を突き合わせ、食い違いを日本語の文で返す。

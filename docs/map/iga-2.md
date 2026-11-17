@@ -10,6 +10,7 @@
 - ステージの定義は `src/shared/Stages.luau` の `Iga2`。試験用ステージの扱い（順番 0、伊賀1の `next` は nil）で、出撃前の画面の開発確認用の欄か、窓口の `Shutsugeki <名前> Iga2` で出撃する。勝っても進行に記録しない
 - 構成と位置は `src/shared/Haichi.luau` の `Iga2`、兵数は `Config.luau` の `Butai.Heisu.Iga2`
 - 区画 `Workspace.Stages.Iga2` はプレースに無い。サーバーが起動のたびに、平らな床（800 × 800、上の面は y = 0）と範囲の目印だけの区画をワールドの (0, -3000) に作る（`KukakuService.tsukuruKariKukaku`。プレースには保存しない）。拠点・つながり・出撃地点の目印は `HaichiService` が構成の位置から作る
+- 床を作るのは、開発確認用の欄を出している間（Studio のテストプレイ。`Stages.SHIKEN_ENTRY`）だけ。本番のサーバーには作らず、区画の検査を省き、`Iga2` への出撃は `KukakuMissing` で断る（`Haichi.kariKukakuWake`。#159 の PM判断 2026-11-17 19:54）
 - プレースに `Workspace.Stages.Iga2` を置くと、サーバーは区画を作らずそれを使う。そのときに目印をプレースへ移し、`Haichi.luau` の `shikenMejirushi`（`kariKukaku` を含む）を外す
 - 段の表と進み方は `src/shared/Dankai.luau`、数値は `Config.luau` の `Dankai` 節
 

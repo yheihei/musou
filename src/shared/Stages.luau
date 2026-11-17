@@ -174,7 +174,8 @@ local definitions: { [string]: Stage } = {
 	--   （試験用ステージ。順番 0、伊賀1の next は nil のまま）、開発確認用の欄か窓口の Shutsugeki <名前> Iga2 で出撃する。
 	--   勝っても進行（開放とクリア）に記録しない。通しで遊べると確かめてから、順番 2 のストーリーのステージへ替えて伊賀1とつなぐ
 	-- - 区画はプレースにまだ無い。目印の位置は配置の構成（Haichi.luau の shikenMejirushi）に持ち、区画の床と範囲は
-	--   サーバーがテストプレイと本番の起動のたびに作る（KukakuService の灰箱の区画。プレースには保存しない）
+	--   サーバーがテストプレイの起動のたびに作る（KukakuService の灰箱の区画。プレースには保存しない）。本番のサーバーには
+	--   作らず（開発確認用の欄を出していない間。Haichi.kariKukakuWake）、窓口の Shutsugeki <名前> Iga2 も断る
 	-- - 襲来側の3人とアトザは本番の体が無いので、仮の役（Characters.luau の kari）に軍の下忍の型紙を着せる
 	Iga2 = {
 		id = "Iga2",

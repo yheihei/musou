@@ -5,7 +5,8 @@
 --
 -- - 起動時に、灰箱の区画（配置の構成の shikenMejirushi.kariKukaku。#159）がプレースに無ければ、平らな床と範囲の目印だけの
 --   区画を作る（プレースには保存しない。拠点などの目印は HaichiService が構成の位置から作る）。プレースに同じ名前の区画が
---   あれば何もしない
+--   あれば何もしない。作るのは開発確認用の欄を出している間（Studio。Stages.SHIKEN_ENTRY）だけで、本番のサーバーには
+--   床を作らず、その区画の検査を省き、そのステージへの出撃を断る（#159 の PM判断 2026-11-17 19:54）
 -- - 起動時にタグ Mejirushi のパーツを透明にする（プレースには編集しやすいよう半透明で保存する）
 -- - 起動時に、ロビーの SpawnLocation がプレースで唯一か、ステージの定義表の区画に出撃地点がそろっているかを確かめる
 
@@ -26,6 +27,8 @@ local showMejirushi = false
 
 -- サーバーが作った灰箱の区画（区画名 → ステージ ID）
 local kariKukaku: { [string]: string } = {}
+-- 開発確認用の欄を出していないので作らなかった灰箱の区画（区画名 → ステージ ID）
+local kariNashi: { [string]: string } = {}
 -- 灰箱の区画に付ける Attribute（作ったステージ ID）
 local KARI_ATTRIBUTE = "KariKukaku"
 -- 灰箱の区画の床の厚みと色、範囲の目印の高さ（プレースの試験用ステージの区画と同じ）
@@ -147,20 +150,23 @@ function KukakuService.kyotenMejirushiCount(name: string): number
 	return count
 end
 
--- 灰箱の区画（#159）を作る。配置の構成に kariKukaku があり、プレースにその区画が無いステージだけ。作った区画名を返す
+-- 灰箱の区画（#159）を作る。配置の構成に kariKukaku があり、プレースにその区画が無いステージだけ。作った区画名を返す。
+-- 開発確認用の欄を出していない間（本番のサーバー。Haichi.kariKukakuWake）は作らず、作らなかった区画を覚える
 function KukakuService.tsukuruKariKukaku(): { string }
 	local stages = workspace:FindFirstChild(Mejirushi.STAGES)
 	if not stages then
 		warn(`KukakuService: Workspace.{Mejirushi.STAGES} が無いので、灰箱の区画を作れない`)
 		return {}
 	end
-	local stageIds = {}
-	for stageId in Haichi.definitions do
-		table.insert(stageIds, stageId)
+	local wake = Haichi.kariKukakuWake(Stages.SHIKEN_ENTRY)
+	for _, stageId in wake.tsukuranai do
+		local stage = Stages.get(stageId)
+		if stage and not stages:FindFirstChild(stage.kukaku) then
+			kariNashi[stage.kukaku] = stageId
+		end
 	end
-	table.sort(stageIds)
 	local made = {}
-	for _, stageId in stageIds do
+	for _, stageId in wake.tsukuru do
 		local stage = Stages.get(stageId)
 		local mejirushi = Haichi.definitions[stageId].shikenMejirushi
 		local chushin = if mejirushi then mejirushi.kariKukaku else nil
@@ -210,6 +216,12 @@ function KukakuService.isKariKukaku(name: string): boolean
 	return kariKukaku[name] ~= nil
 end
 
+-- 区画 name が、開発確認用の欄を出していないので作らなかった灰箱の区画か（本番のサーバー）。
+-- この区画は無いのが正しいので、目印を探さない（警告を出さない）。出撃は StageService が断る
+function KukakuService.isKariNashi(name: string): boolean
+	return kariNashi[name] ~= nil
+end
+
 -- ロビーと、ステージの定義表の全区画の目印を確かめる。欠けていれば警告を出す
 function KukakuService.validate()
 	local lobby = KukakuService.lobbySpawn()
@@ -232,6 +244,10 @@ function KukakuService.validate()
 	end
 	table.sort(names)
 	for _, name in names do
+		-- 作らなかった灰箱の区画は、無いのが正しい
+		if kariNashi[name] then
+			continue
+		end
 		KukakuService.bounds(name)
 		-- 灰箱の区画の出撃地点は、この後に HaichiService が構成の位置から作る
 		if not kariKukaku[name] then
@@ -241,6 +257,9 @@ function KukakuService.validate()
 end
 
 local function describe(name: string): { [string]: any }
+	if kariNashi[name] then
+		return { kukaku = name, kariNashi = kariNashi[name] }
+	end
 	local bounds = KukakuService.bounds(name)
 	local chiten = {}
 	for _, point in KukakuService.shutsugekiChiten(name) do
@@ -284,6 +303,9 @@ local function registerDebugCommands()
 		"区画の範囲と出撃地点を JSON で返す（区画名を省くと、ロビーと区画の一覧）",
 		function(name)
 			if name ~= nil then
+				if type(name) == "string" and kariNashi[name] then
+					return HttpService:JSONEncode(describe(name))
+				end
 				if type(name) ~= "string" or not KukakuService.get(name) then
 					return `区画 {tostring(name)} が Workspace.{Mejirushi.STAGES} に無い（警告を出した）`
 				end
@@ -310,6 +332,16 @@ function KukakuService.start()
 	local made = KukakuService.tsukuruKariKukaku()
 	if #made > 0 then
 		print(`[Kukaku] 灰箱の区画を作った（{table.concat(made, "、")}）`)
+	end
+	local nashi = {}
+	for name in kariNashi do
+		table.insert(nashi, name)
+	end
+	if #nashi > 0 then
+		table.sort(nashi)
+		print(
+			`[Kukaku] 灰箱の区画を作らなかった（{table.concat(nashi, "、")}。開発確認用の欄を出していないサーバー）`
+		)
 	end
 	for _, instance in CollectionService:GetTagged(Mejirushi.TAG) do
 		hide(instance)

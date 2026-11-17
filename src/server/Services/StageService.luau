@@ -488,6 +488,10 @@ end
 
 -- ステージの場所と配置が出撃できる状態か。出撃できなければ理由を返す
 local function basho(stage: Stages.Stage): SelectionRules.Reject?
+	-- 灰箱の区画を作らなかったサーバー（本番）では、床が無いので断る（#159。区画を探さず、警告も出さない）
+	if KukakuService.isKariNashi(stage.kukaku) then
+		return "KukakuMissing"
+	end
 	if #KukakuService.shutsugekiChiten(stage.kukaku) == 0 then
 		return "KukakuMissing"
 	end
