@@ -225,3 +225,44 @@ test("目標の指示の ID は Mokuhyo の目標として扱われ、対象は�
 	-- 伊賀1の目標の表（きっかけと先に済ませる段階）には入れない
 	expect(#Mokuhyo.entriesOf("Iga2")).toBe(0)
 end)
+
+test("今の段の目標は、戦闘の出撃メンバーの間だけ残して出す", function()
+	expect(Dankai.nokosuBunOf("大手門の仮狐白を撃破せよ！", true)).toBe(
+		"大手門の仮狐白を撃破せよ！"
+	)
+	-- 決着・イベントシーン・リザルト・待機中は残さない
+	expect(Dankai.nokosuBunOf("大手門の仮狐白を撃破せよ！", false)).toBe(nil)
+	-- 段階の目標の無いステージ（伊賀1など）と、全部済んだ後は Attribute が空
+	expect(Dankai.nokosuBunOf("", true)).toBe(nil)
+	expect(Dankai.nokosuBunOf(nil, true)).toBe(nil)
+	expect(Dankai.nokosuBunOf(1, true)).toBe(nil)
+end)
+
+test(
+	"届いた目標の指示は、残している文と同じなら音だけ、前の段なら出さず、段階の目標でなければ今までどおり",
+	function()
+		local ima = "奥御殿の仮咲耶を撃破し、令たちを救出せよ！"
+		expect(Dankai.todokiOf(true, ima, ima)).toBe("Oto")
+		-- 遅れて届いた前の段
+		expect(Dankai.todokiOf(true, "大手門の仮狐白を撃破せよ！", ima)).toBe("Suteru")
+		-- 残していない間（戦闘の出撃メンバーでない・全部済んだ後）に届いた段階の目標
+		expect(Dankai.todokiOf(true, ima, nil)).toBe("Suteru")
+		-- 伊賀1の目標は、残している文があっても無くても今までどおり
+		expect(Dankai.todokiOf(false, "アウンを撃破せよ！", nil)).toBe("Ichiji")
+		expect(Dankai.todokiOf(false, "アウンを撃破せよ！", ima)).toBe("Ichiji")
+		-- 段階の目標の文は、どれも Serifu にあって空でない（残して出す文になる）
+		for id in Dankai.taishoOfMokuhyo() do
+			local text = Serifu.textOf(id)
+			expect(type(text) == "string" and text ~= "").toBe(true)
+		end
+	end
+)
+
+test(
+	"目標を残して出している間は、知らせの件数の上限を1つ減らす（1 より下げない）",
+	function()
+		expect(Dankai.shiraseJogenOf(4, false)).toBe(4)
+		expect(Dankai.shiraseJogenOf(4, true)).toBe(3)
+		expect(Dankai.shiraseJogenOf(1, true)).toBe(1)
+	end
+)

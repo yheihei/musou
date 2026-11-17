@@ -466,3 +466,20 @@ test(
 		expect(of("TochakuChushi", true, 1, true)).toBe(nil)
 	end
 )
+
+test(
+	"札が 1 枚のストーリーで試験用ステージを選んだら、札の名前を選んだステージに替える",
+	function()
+		local iga1 = { id = "Iga1", clan = "Iga" }
+		local iga2 = { id = "Iga2", clan = "Iga", shiken = true }
+		-- ストーリーのステージを選んでいる間と、何も選んでいない間は札のステージのまま
+		expect(SentakuZenmen.fudaHyojiOf("Iga1", "Iga", 1, iga1)).toBe("Iga1")
+		expect(SentakuZenmen.fudaHyojiOf("Iga1", "Iga", 1, nil)).toBe("Iga1")
+		-- 同じストーリーの試験用ステージ
+		expect(SentakuZenmen.fudaHyojiOf("Iga1", "Iga", 1, iga2)).toBe("Iga2")
+		-- 札が 2 枚以上なら替えない（どの札の名前を替えるか決まらない）
+		expect(SentakuZenmen.fudaHyojiOf("Iga1", "Iga", 2, iga2)).toBe("Iga1")
+		-- ほかのストーリーの札は替えない
+		expect(SentakuZenmen.fudaHyojiOf("Koga1", "Koga", 1, iga2)).toBe("Koga1")
+	end
+)

@@ -8,7 +8,8 @@
 --   対象が上忍ならミニマップの丸い強調も出る）。話者は味方軍の首領の ID を借りる（会話の枠には出ない）
 -- - 最後の段が済んだら、表の勝ちの理由を ShohaiService へ知らせる（同じ時に起きた負けがあれば、負けが先）
 -- - 段階の目標のあるステージでは、ShohaiService がふだんの勝ち（敵軍の首領の撃破・敵軍の本陣の制圧）を外す
--- - 確認用に、今の段の ID と目標の文を workspace の Attribute（DankaiIma・DankaiMokuhyo）に書く（無いステージと全部済んだ後は空）
+-- - 今の段の ID と目標の文を workspace の Attribute（DankaiIma・DankaiMokuhyo）に書く（無いステージと全部済んだ後は空）。
+--   クライアント（HikeiNoticeController）は、この文を戦闘の出撃メンバーの間、知らせの並びに残して出す
 --
 -- 窓口
 -- - DumpDankai で、今の段・覚えた撃破・済んだ段の記録・到達の段の拠点と各メンバーの距離を JSON で返す
@@ -31,8 +32,8 @@ local StageService = require(script.Parent.StageService)
 
 local DankaiService = {}
 
-local IMA_ATTRIBUTE = "DankaiIma"
-local MOKUHYO_ATTRIBUTE = "DankaiMokuhyo"
+local IMA_ATTRIBUTE = Dankai.IMA_ATTRIBUTE
+local MOKUHYO_ATTRIBUTE = Dankai.MOKUHYO_ATTRIBUTE
 
 -- この出撃の記録。段階の目標の無いステージとロビーでは nil
 local state: Dankai.State? = nil
@@ -91,14 +92,15 @@ local function hyoka()
 		print(`[Dankai] {current.stageId} の段 {id} が済んだ`)
 	end
 	local tsugi = kekka.tsugi
+	-- 今の段の Attribute を先に書く（クライアントは残して出す文を Attribute で決め、届いた指示が同じ文なら音だけを足す）
+	if #kekka.sunda > 0 or tsugi then
+		publish()
+	end
 	if tsugi then
 		local stage = Stages.get(current.stageId)
 		local washa = if stage and stage.shuryo.mikatagun then stage.shuryo.mikatagun else Dankai.taishoOf(tsugi)
 		local okutta = SerifuService.play(washa, Mokuhyo.HYOJO :: any, tsugi.mokuhyo, StageService.getMembers())
 		nokosu(if okutta then "Mokuhyo" else "MokuhyoShippai", tsugi.id)
-	end
-	if #kekka.sunda > 0 or tsugi then
-		publish()
 	end
 	if kekka.owari and not shirase then
 		shirase = true

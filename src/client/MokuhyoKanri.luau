@@ -21,7 +21,7 @@ local MokuhyoKanri = {}
 local player = Players.LocalPlayer
 
 local teijiEvent = Instance.new("BindableEvent")
--- 目標の指示を出した（対象の将のキャラクター ID、文）
+-- 目標の指示を出した（対象の将のキャラクター ID、文、目標の ID）
 MokuhyoKanri.teijiSareta = teijiEvent.Event
 
 -- 出している丸い強調の対象と、出し始めた時刻（os.clock）
@@ -50,7 +50,7 @@ function MokuhyoKanri.teiji(serifuId: string): boolean
 	kaisu += 1
 	player:SetAttribute("SaigoMokuhyo", taisho)
 	player:SetAttribute("MokuhyoKaisu", kaisu)
-	teijiEvent:Fire(taisho, text)
+	teijiEvent:Fire(taisho, text, serifuId)
 	return true
 end
 

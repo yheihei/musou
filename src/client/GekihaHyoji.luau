@@ -203,6 +203,8 @@ local state = GekihaEnshutsu.new()
 local shiraseWaku: ShiraseWaku? = nil
 -- 戦闘の出撃メンバーの間から外れたときに呼ぶ関数（HikeiNoticeController が拠点の制圧の知らせを枠ごと消す）
 local hazureta: { () -> () } = {}
+-- 戦闘の出撃メンバーの間に入ったときに呼ぶ関数（onHairu）
+local haitta: { () -> () } = {}
 -- HUD を出しているか（イベントシーンの再生中でないか。HUDController が渡す）
 local eventVisibleOf: () -> boolean = function(): boolean
 	return true
@@ -1232,6 +1234,10 @@ function GekihaHyoji.refreshActive()
 			for _, callback in hazureta do
 				callback()
 			end
+		else
+			for _, callback in haitta do
+				callback()
+			end
 		end
 	end
 end
@@ -1240,6 +1246,12 @@ end
 -- HikeiNoticeController.start が、拠点の制圧の知らせを枠ごと消すのに使う
 function GekihaHyoji.onHazureru(callback: () -> ())
 	table.insert(hazureta, callback)
+end
+
+-- 戦闘の出撃メンバーの間（isActive）に入ったときに呼ぶ関数を渡す。HikeiNoticeController.start が、段階の目標（#159）を
+-- 残して出す枠を出し直すのに使う
+function GekihaHyoji.onHairu(callback: () -> ())
+	table.insert(haitta, callback)
 end
 
 -- 飾ってよいか（戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間）。HUDController が自分の秘計の払いを

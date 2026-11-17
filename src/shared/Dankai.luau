@@ -16,6 +16,8 @@
 --   （先に奥御殿の将を倒してから大手門の将を倒しても、救出の段は倒し直さずに済む。倒す数は変わらない）
 -- - 到達は、その段の番の間にいるかだけを見る（覚えない）。脱出の段の前に搦手門を通っても、済んだことにならない
 -- - 目標の指示は、段の番が来たときに1回出す（Mokuhyo と同じ知らせの並び。対象が上忍ならミニマップの丸い強調も出る）
+-- - 今の段の目標の文は、戦闘の出撃メンバーの間、知らせの並びに1枠だけ残して出す（nokosuBunOf。段が進んだら同じ枠の文を
+--   替える。届いた指示は効果音と丸い強調だけを足す。todokiOf）
 --
 -- 流れ
 -- - サーバー（DankaiService）が出撃のたびに new し、上忍の撃破を okiru で覚え、間隔ごとに到達を調べて susumu を呼ぶ
@@ -117,6 +119,41 @@ function Dankai.taishoOfMokuhyo(): { [string]: string }
 		end
 	end
 	return result
+end
+
+-- 今の段の ID と目標の文を、サーバー（DankaiService）が workspace に書く Attribute。無いステージと全部済んだ後は空
+Dankai.IMA_ATTRIBUTE = "DankaiIma"
+Dankai.MOKUHYO_ATTRIBUTE = "DankaiMokuhyo"
+
+-- 今の段の目標を、知らせの並びに残して出す文（#159 の PM判断 2026-11-17 22:58。知らせが消えた後も今の目標を読めるように）。
+-- attribute は workspace の MOKUHYO_ATTRIBUTE の値、active は戦闘の出撃メンバーの間か。残さないなら nil
+-- （段階の目標の無いステージは Attribute が空なので、伊賀1などは今までどおり何も残らない）
+function Dankai.nokosuBunOf(attribute: unknown, active: boolean): string?
+	if not active or type(attribute) ~= "string" or attribute == "" then
+		return nil
+	end
+	return attribute
+end
+
+export type Todoki = "Oto" | "Suteru" | "Ichiji"
+
+-- 届いた目標の指示（知らせ）の出し方。dankai は段階の目標の指示か（ID が taishoOfMokuhyo にある）、text は届いた文、
+-- nokoshi は今残して出している文（nokosuBunOf。無ければ nil）
+-- | 返り値 | 出し方 |
+-- |---|---|
+-- | Oto | 残している枠と同じ文。枠は増やさず、効果音と丸い強調だけ |
+-- | Suteru | 段階の目標だが今の段の文ではない（遅れて届いた前の段）。出さない |
+-- | Ichiji | 段階の目標でない（伊賀1の「〜を撃破せよ！」など）。今までどおり、決まった秒数だけ出す |
+function Dankai.todokiOf(dankai: boolean, text: string, nokoshi: string?): Todoki
+	if not dankai then
+		return "Ichiji"
+	end
+	return if nokoshi ~= nil and text == nokoshi then "Oto" else "Suteru"
+end
+
+-- 知らせの並びに出しておける件数の上限。目標を残して出している間は、その1枠ぶん減らす（並びの高さを今までより伸ばさない）
+function Dankai.shiraseJogenOf(jogen: number, nokoshiAri: boolean): number
+	return if nokoshiAri then math.max(jogen - 1, 1) else jogen
 end
 
 -- 出撃ごとの記録を新しく作る。段階の目標の無いステージは nil

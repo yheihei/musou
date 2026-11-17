@@ -22,6 +22,10 @@
 -- 同じ枠と秒数で、金の帯と見出しだけで出し、効果音（Mokuhyo.OTO）を添える。ほかの知らせが続いても押し出さず（件数に数えない）、
 -- 戦闘の出撃メンバーの間から外れたら（決着・リザルト）、枠をすぐ消して音を止め、ミニマップの丸い強調もやめさせる。
 -- 確認用に、List の Attribute に出した回数（MokuhyoKaisu）と最後の文（SaigoMokuhyo）を、枠の Attribute の Mokuhyo に対象の将を書く
+-- 段階の目標（#159。伊賀2 など Dankai.luau の表のあるステージ）の今の段の文は、戦闘の出撃メンバーの間、同じ金の帯の枠を1つ
+-- 並びに残して出す（PM判断 2026-11-17 22:58。知らせが消えた後も今の目標を読めるように。nokoshiKimeru）。段が進んだら同じ枠の
+-- 文を替え、届いた指示は枠を増やさずに音と丸い強調だけを足す。残している間は、出しておける件数を1つ減らす。
+-- 段階の目標の無いステージ（伊賀1など）は今までどおり
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、戦闘中の台詞と同じ系統に
 --   そろえる（HUD 監査の 17）。消すときは地・帯・文字と一緒に縁も薄くする
@@ -180,6 +184,7 @@ local HikeiNoticeShikai = require(ReplicatedStorage.Shared.HikeiNoticeShikai)
 local HikeiNoticeSousa = require(ReplicatedStorage.Shared.HikeiNoticeSousa)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
+local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local KyotenKiki = require(ReplicatedStorage.Shared.KyotenKiki)
 local ShikiNotice = require(ReplicatedStorage.Shared.ShikiNotice)
@@ -297,6 +302,12 @@ local shikiKaisu = 0
 local kyotenKikiKaisu = 0
 -- 並びにある目標の指示の枠（#184。ほかの知らせで押し出さない。戦闘の外に出たらまとめて消す）と、出した回数（確認用の Attribute に書く）
 local mokuhyoOf: { [Frame]: boolean } = {}
+-- 今の段の目標を残して出している枠（#159 の PM判断 2026-11-17 22:58。段階の目標のあるステージの、戦闘の出撃メンバーの間だけ。
+-- 1枠だけで、段が進んだら同じ枠の文を替える。mokuhyoOf にも入れる）
+local nokoshi: { panel: Frame, title: TextLabel, text: string }? = nil
+local mokuhyoSuteta = 0
+-- 段階の目標の指示の ID（Dankai.luau の表）
+local DANKAI_MOKUHYO = Dankai.taishoOfMokuhyo()
 local mokuhyoKaisu = 0
 -- 目標の指示の見出しの色（明るい金。ミニマップの丸い強調と同じ系統）
 local MOKUHYO_COLOR = Color3.fromRGB(255, 226, 120)
@@ -443,7 +454,11 @@ local fadeOut: (panel: Frame) -> ()
 
 -- 出しておける件数と、知らせ1件の幅。タッチの配置では読める大きさで出すので、件数を減らし、狭い画面では幅も狭める
 local function maxNotices(): number
-	return if Ui.touchLayout().active then Config.TouchControls.HikeiNoticeMax else MAX_NOTICES
+	-- 目標を残して出している間は、その1枠ぶん減らす（並びの高さを今までより伸ばさない）
+	return Dankai.shiraseJogenOf(
+		if Ui.touchLayout().active then Config.TouchControls.HikeiNoticeMax else MAX_NOTICES,
+		nokoshi ~= nil
+	)
 end
 
 local function noticeWidth(): number
@@ -2884,13 +2899,64 @@ local function showKyotenKiki(names: { string })
 	list:SetAttribute("SaigoKyotenKiki", text)
 end
 
+-- 今の段の目標（#159。workspace の Attribute の Dankai.MOKUHYO_ATTRIBUTE）を、知らせの並びに残して出すかを決め直す。
+-- 段階の目標のあるステージの、戦闘の出撃メンバーの間だけ、目標の指示と同じ金の帯の枠を1つ出しておく（消す予約をしない）。
+-- 段が進んだら同じ枠の文を替え、全部済むか戦闘の出撃メンバーの間から外れたら消す。音は鳴らさない（届いた指示が鳴らす）。
+-- 確認用に、List の Attribute の NokoshiMokuhyo に残している文（無ければ空）、枠の Attribute の Nokoshi に true を書く
+local function nokoshiKimeru()
+	local current = nokoshi
+	if current and not current.panel.Parent then
+		current = nil
+		nokoshi = nil
+	end
+	local text = Dankai.nokosuBunOf(workspace:GetAttribute(Dankai.MOKUHYO_ATTRIBUTE), GekihaHyoji.isActive())
+	if not text then
+		if current then
+			nokoshi = nil
+			remove(current.panel)
+		end
+	elseif current then
+		if current.text ~= text then
+			current.text = text
+			current.title.Text = text
+		end
+	else
+		local panel, title, detailLabel = showPanel(text, "", MOKUHYO_COLOR, false, true, "Tsujo", true)
+		panel:SetAttribute("KieruJikoku", nil)
+		panel:SetAttribute("Nokoshi", true)
+		title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
+		detailLabel.Visible = false
+		nokoshi = { panel = panel, title = title, text = text }
+		-- 残す枠の分、出しておける件数が1つ減る
+		afureWoKesu()
+	end
+	list:SetAttribute("NokoshiMokuhyo", text or "")
+end
+
 -- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」など）。金の帯と見出しだけで出し、効果音を添える。ほかの知らせで
--- 押し出さない（showPanel）。音は少しの間、良報・悪報の音を重ねない（秘計の発動の音と同じ扱い）
-local function showMokuhyo(taisho: string, text: string)
-	local panel, title, detailLabel = showPanel(text, "", MOKUHYO_COLOR, false, true, "Tsujo", true)
-	panel:SetAttribute("Mokuhyo", taisho)
-	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
-	detailLabel.Visible = false
+-- 押し出さない（showPanel）。音は少しの間、良報・悪報の音を重ねない（秘計の発動の音と同じ扱い）。
+-- 段階の目標の指示（#159。serifuId が Dankai.luau の表の ID）は、残して出している枠と同じ文なら枠を増やさずに音だけを足し、
+-- 今の段の文でなければ（遅れて届いた前の段）出さない（Dankai.todokiOf。出さなかった回数は List の Attribute の MokuhyoSuteta）
+local function showMokuhyo(taisho: string, text: string, serifuId: string?)
+	local todoki: Dankai.Todoki = "Ichiji"
+	if serifuId and DANKAI_MOKUHYO[serifuId] then
+		nokoshiKimeru()
+		todoki = Dankai.todokiOf(true, text, if nokoshi then nokoshi.text else nil)
+	end
+	if todoki == "Suteru" then
+		MokuhyoKanri.kesu()
+		mokuhyoSuteta += 1
+		list:SetAttribute("MokuhyoSuteta", mokuhyoSuteta)
+		return
+	end
+	if todoki == "Oto" and nokoshi then
+		nokoshi.panel:SetAttribute("Mokuhyo", taisho)
+	else
+		local panel, title, detailLabel = showPanel(text, "", MOKUHYO_COLOR, false, true, "Tsujo", true)
+		panel:SetAttribute("Mokuhyo", taisho)
+		title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
+		detailLabel.Visible = false
+	end
 	SoundPlayer.playUi(Mokuhyo.OTO, true)
 	HokokuOtoKanri.hikeiHatsudo()
 	mokuhyoKaisu += 1
@@ -2899,14 +2965,17 @@ local function showMokuhyo(taisho: string, text: string)
 end
 
 -- 戦闘の出撃メンバーの間から外れた（決着・イベントシーン・リザルトへ）。目標の指示の文・音・ミニマップの丸い強調を残さない
+-- （残して出している今の段の目標も消す。戦闘の出撃メンバーの間に戻ったら nokoshiKimeru が出し直す）
 local function mokuhyoKesu()
 	local panels: { Frame } = {}
 	for panel in mokuhyoOf do
 		table.insert(panels, panel)
 	end
+	nokoshi = nil
 	for _, panel in panels do
 		remove(panel)
 	end
+	list:SetAttribute("NokoshiMokuhyo", "")
 	SoundPlayer.stopUi(Mokuhyo.OTO)
 	MokuhyoKanri.kesu()
 end
@@ -3595,6 +3664,10 @@ function HikeiNoticeController.start()
 	-- 目標の指示（#184）。順番の来た目標を並びに出し、戦闘の出撃メンバーの間から外れたら文・音・丸い強調を片付ける
 	MokuhyoKanri.teijiSareta:Connect(showMokuhyo)
 	GekihaHyoji.onHazureru(mokuhyoKesu)
+	-- 段階の目標（#159）の今の段の文を、戦闘の出撃メンバーの間、並びに残して出す
+	workspace:GetAttributeChangedSignal(Dankai.MOKUHYO_ATTRIBUTE):Connect(nokoshiKimeru)
+	GekihaHyoji.onHairu(nokoshiKimeru)
+	nokoshiKimeru()
 	-- 保持している秘計の知らせ（安全な置き場所が無くて出していない知らせ）を、次の場面へ持ち越さない
 	GekihaHyoji.onHazureru(hojiKesu)
 

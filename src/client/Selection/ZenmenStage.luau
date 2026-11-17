@@ -67,12 +67,18 @@ type Story = {
 
 type Fuda = {
 	id: string,
+	-- 札のステージの名前（試験用ステージの名前に替えた後、戻すのに使う）
+	namae: string,
 	clan: Characters.ClanId,
 	button: TextButton,
 	stroke: UIStroke,
 	gazo: Frame,
 	cap: Frame,
 	ord: TextLabel,
+	-- 名前を幅に合わせて縮めるときの上限（試験用ステージの名前に替えている間だけ縮める）
+	seigen: UITextSizeConstraint,
+	-- 名前を選んだ試験用ステージに替えているか（SentakuZenmen.fudaHyojiOf。「第Nステージ」の行を出さない）
+	kari: boolean,
 	ttl: TextLabel,
 	mark: Frame,
 	toji: Frame,
@@ -149,6 +155,11 @@ local function buildFuda(stage: Stages.Stage, onPress: (string) -> ()): Fuda
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Text = stage.displayName,
 	})
+	local seigen: UITextSizeConstraint = Ui.create("UITextSizeConstraint", {
+		MinTextSize = Ui.TextSize.Small,
+		MaxTextSize = Ui.TextSize.Large,
+		Parent = ttl,
+	})
 	local mark = ZenmenKit.mark()
 	local cap: Frame = Ui.create("Frame", {
 		Name = "Cap",
@@ -192,12 +203,15 @@ local function buildFuda(stage: Stages.Stage, onPress: (string) -> ()): Fuda
 	end)
 	return {
 		id = stage.id,
+		namae = stage.displayName,
 		clan = stage.clan,
 		button = button,
 		stroke = button:FindFirstChildOfClass("UIStroke") :: UIStroke,
 		gazo = gazo,
 		cap = cap,
 		ord = ord,
+		seigen = seigen,
+		kari = false,
 		ttl = ttl,
 		mark = mark,
 		toji = toji,
@@ -244,6 +258,7 @@ local function okuFuda(fuda: Fuda, katachi: Katachi)
 		fuda.ttl.Position = UDim2.new(0, 14, 1, -10)
 		fuda.ttl.Size = UDim2.new(1, -62, 0, 30)
 		fuda.ttl.TextSize = Ui.TextSize.Large
+		fuda.seigen.MaxTextSize = Ui.TextSize.Large
 		fuda.mark.AnchorPoint = Vector2.new(1, 1)
 		fuda.mark.Position = UDim2.new(1, -12, 1, -12)
 		fuda.toji.Position = UDim2.new(0, 3 + YOKO_GAZO / 2, 0.5, 0)
@@ -255,9 +270,11 @@ local function okuFuda(fuda: Fuda, katachi: Katachi)
 	local ttlTakasa = if dai then 38 else 24
 	local ttlMoji = if dai then 30 else Ui.TextSize.Body
 	-- 帯の上下の余白は、先頭の「第Nステージ」の字の上と、末尾の名前の字の下の空きを引いて、見た目でそろえる（panel-padding）
+	-- 「第Nステージ」の行を出さない札（試験用ステージの名前に替えている間）は、名前の行だけを帯の上下の真ん中に置く
+	local ordTakasa = if fuda.kari then 0 else ORD_TAKASA
 	local ue = PanelYohaku.jogeOf(
-		(capTakasa - ORD_TAKASA - ttlTakasa) / 2,
-		PanelYohaku.jiUeOf(ORD_TAKASA, Ui.TextSize.Small),
+		(capTakasa - ordTakasa - ttlTakasa) / 2,
+		if fuda.kari then PanelYohaku.jiUeOf(ttlTakasa, ttlMoji) else PanelYohaku.jiUeOf(ORD_TAKASA, Ui.TextSize.Small),
 		PanelYohaku.jiShitaOf(ttlTakasa, ttlMoji)
 	)
 	fuda.gazo.Position = UDim2.fromOffset(3, 3)
@@ -268,9 +285,10 @@ local function okuFuda(fuda: Fuda, katachi: Katachi)
 	fuda.ord.Position = UDim2.fromOffset(x, ue)
 	fuda.ord.Size = UDim2.new(1, -(x + 44), 0, ORD_TAKASA)
 	fuda.ttl.AnchorPoint = Vector2.zero
-	fuda.ttl.Position = UDim2.fromOffset(x, ue + ORD_TAKASA)
+	fuda.ttl.Position = UDim2.fromOffset(x, ue + ordTakasa)
 	fuda.ttl.Size = UDim2.new(1, -(x + 44), 0, ttlTakasa)
 	fuda.ttl.TextSize = ttlMoji
+	fuda.seigen.MaxTextSize = ttlMoji
 	fuda.mark.AnchorPoint = Vector2.new(1, 0.5)
 	fuda.mark.Position = UDim2.new(1, -12, 0.5, 0)
 	fuda.toji.Position = UDim2.new(0.5, 0, 0.5, -capTakasa / 2)
@@ -366,8 +384,11 @@ function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
 	local fudas: { Fuda } = {}
 	local shikens: { Shiken } = {}
 	local stageButtons: { GuiObject } = {}
+	-- ストーリーごとの札の枚数
+	local maisuOf: { [string]: number } = {}
 	for _, clan in Characters.clanIds do
 		for _, stage in Stages.storyOf(clan) do
+			maisuOf[clan] = (maisuOf[clan] or 0) + 1
 			local fuda = buildFuda(stage, onPressStage)
 			fuda.button.Parent = narabe
 			table.insert(fudas, fuda)
@@ -501,7 +522,25 @@ function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
 		end
 		for _, fuda in fudas do
 			local closed = SelectionRules.checkStageId(fuda.id, state.unlockedStages)
-			local selected = state.stage == fuda.id
+			-- 札が 1 枚のストーリーで試験用ステージを選んでいる間は、札の名前を選んだステージに替え、選んだ見た目にする
+			-- （押して選ぶのは札のステージのまま。Attribute の Sentaku も札のステージが選ばれているかのまま）
+			local hyojiId = SentakuZenmen.fudaHyojiOf(
+				fuda.id,
+				fuda.clan,
+				maisuOf[fuda.clan] or 0,
+				if stage then { id = stage.id, clan = stage.clan :: string, shiken = stage.shiken } else nil
+			)
+			local hyoji = if hyojiId ~= fuda.id then Stages.get(hyojiId) else nil
+			fuda.kari = hyoji ~= nil
+			fuda.ttl.Text = if hyoji then hyoji.displayName else fuda.namae
+			fuda.ttl.TextScaled = fuda.kari
+			fuda.ord.Visible = not fuda.kari
+			fuda.button:SetAttribute("Hyoji", hyojiId)
+			if hyoji then
+				closed = SelectionRules.checkStageId(hyojiId, state.unlockedStages)
+			end
+			local sentakuChu = state.stage == fuda.id
+			local selected = sentakuChu or hyoji ~= nil
 			local usui = closed ~= nil and not selected
 			stageRejects[fuda.id] = SelectionRules.checkStage(requester, fuda.id, state.unlockedStages)
 			fuda.stroke.Color = if selected then Ui.Color.Selected else Ui.Color.Accent
@@ -514,7 +553,7 @@ function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
 			fuda.mark.Visible = selected
 			fuda.tojiMoji.Text = if closed then CLOSED_LABELS[closed] or "" else ""
 			fuda.toji.Visible = fuda.tojiMoji.Text ~= ""
-			fuda.button:SetAttribute("Sentaku", selected)
+			fuda.button:SetAttribute("Sentaku", sentakuChu)
 			fuda.button:SetAttribute("Toji", closed)
 		end
 		for _, shiken in shikens do

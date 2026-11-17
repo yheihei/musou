@@ -279,6 +279,22 @@ local OKURI_FUCHI = 4
 -- 縦送りのスクロールバーの分
 local OKURI_BAR = 8
 
+-- 札に出すステージの ID（#159 の PM判断 2026-11-17 22:58）。fudaId・fudaClan は札のステージとそのストーリー、maisu はその
+-- ストーリーの札の枚数、sentaku は選んでいるステージ。ストーリーの札が 1 枚だけで、選んでいるのが同じストーリーの試験用
+-- ステージ（開発確認用の行。Studio だけ）なら、札の名前を選んだ試験用ステージに替える（選んだものと違う名前を大きく出したままに
+-- しない）。それ以外は札のステージのまま。替えている間も、札を押して選ぶのは札のステージ
+function SentakuZenmen.fudaHyojiOf(
+	fudaId: string,
+	fudaClan: string,
+	maisu: number,
+	sentaku: { id: string, clan: string, shiken: boolean? }?
+): string
+	if maisu == 1 and sentaku and sentaku.shiken == true and sentaku.clan == fudaClan then
+		return sentaku.id
+	end
+	return fudaId
+end
+
 -- ステージの札 kazu 本を、width × height の範囲に並べる
 function SentakuZenmen.fudaOf(kazu: number, kata: Kata, width: number, height: number): Fuda
 	local narabi = SentakuZenmen.narabiOf(kazu, kata)
