@@ -243,6 +243,7 @@
 | `Selection.Shutsugeki.Button`（出撃） | `src/client/Selection/ZenmenObi.luau:113,119` |
 | `Selection.Shutsugeki.WaitLeader`（リーダーの出撃を待つ） | `src/shared/SentakuZenmen.luau:413` |
 
-全画面の配置が出さない文は、左上の見出し（`Selection.Header`）と、ストーリー・ステージ・キャラクターの「選択中」（`Selection.Stage.Selected`・`Selection.Character.Selected`。金の太枠と印で見せる）である（`SelectionZenmenController.luau`・`ZenmenStage.luau`・`ZenmenCharacter.luau` の先頭の注釈）。
+全画面の配置は、左上の見出し（`Selection.Header`）と、ストーリー・ステージ・キャラクターの「選択中」（`Selection.Stage.Selected`・`Selection.Character.Selected`。金の太枠と印で見せる）と、「未選択」（`Selection.Shutsugeki.NotChosen`。空き枠で見せる）と、「全員の準備ができた」「1人の出撃は、倒れたら敗北」（`Selection.Shutsugeki.AllReady`・`Selection.Shutsugeki.SoloShibo`）を出さない（`SelectionZenmenController.luau`・`ZenmenStage.luau`・`ZenmenCharacter.luau`・`ZenmenKit.luau`・`ZenmenObi.luau` の先頭の注釈）。
+欄の案内（`Selection.Stage.HintLeader`・`Selection.Character.HintStage`・`Selection.Character.HintNoStage`・`Selection.Hikei.Hint`・`Selection.Hikei.HintTouch`）とストーリーの名前（`Selection.Stage.StoryName`）の文も、`Zenmen` で始まるモジュールと `SelectionZenmenController.luau`・`SentakuZenmen.luau` に無い（`8e4a5454` の時点を文で検索した。画面では確かめていない）。ここに挙げていない今までの行が全画面の配置に出るかは、確かめていない。
 ほかの人が選んだキャラクターの札は、「{owner} が選択」（`Selection.Character.PickedBy`）でなく名前だけを添える（`ZenmenCharacter.luau:241`）。
 右上の「×」（`ZenmenMado.luau:144`）は記号だけで、行にしていない。「特技」のボタン（`ZenmenMado.luau:151`）は隠したままで、画面に出ない（#150 の PM判断 2026-11-16）。
