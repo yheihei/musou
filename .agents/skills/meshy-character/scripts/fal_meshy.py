@@ -7,6 +7,7 @@
   python3 fal_meshy.py views --source src.png --out DIR [--side]
   python3 fal_meshy.py model --front f.png --side s.png --back b.png --out DIR [--polycount 3000] [--pose t-pose]
   python3 fal_meshy.py rig --out DIR [--model-url URL] [--height 1.7] --anims 0,4,92
+  python3 fal_meshy.py resume --out DIR --stage model --request-id ID
 
 各コマンドは DIR に <段階>.json（fal の応答）と、応答に含まれるファイルを保存する。
 """
@@ -74,6 +75,24 @@ def run(endpoint: str, payload: dict, timeout: int = 1200) -> dict:
         time.sleep(10)
     print(f"{endpoint}: {int(time.time() - started)} 秒で完了", file=sys.stderr)
     return request("GET", submitted["response_url"])
+
+
+def resume(args) -> None:
+    """投入済みのジョブを request_id で待って保存する。投入し直さないので費用は増えない。"""
+    endpoint = {"model": MODEL_ENDPOINT, "rig": RIG_ENDPOINT, "view": VIEWS_ENDPOINT}[args.stage.split("_")[0]]
+    base = f"{QUEUE}/{'/'.join(endpoint.split('/')[:2])}/requests/{args.request_id}"
+    started = time.time()
+    while True:
+        state = request("GET", f"{base}/status").get("status")
+        if state == "COMPLETED":
+            break
+        if state not in ("IN_QUEUE", "IN_PROGRESS"):
+            die(f"{args.request_id}: {state}")
+        if time.time() - started > 3000:
+            die(f"{args.request_id}: 3000 秒たっても終わりません")
+        time.sleep(10)
+    print(f"{endpoint}: request_id={args.request_id} を待ち直して完了", file=sys.stderr)
+    save(request("GET", base), Path(args.out), args.stage)
 
 
 def data_uri(path: str) -> str:
@@ -189,6 +208,12 @@ def main() -> None:
     p.add_argument("--height", type=float, default=1.7)
     p.add_argument("--anims", required=True, help="カンマ区切りの Meshy のモーション ID（最大10個）")
     p.set_defaults(func=rig)
+
+    p = sub.add_parser("resume", help="待ちが切れたジョブを request_id で待ち直して保存する（投入し直さない）")
+    p.add_argument("--out", required=True)
+    p.add_argument("--stage", required=True, help="model・rig・view_front など。保存するファイル名の頭になる")
+    p.add_argument("--request-id", required=True)
+    p.set_defaults(func=resume)
 
     args = parser.parse_args()
     args.func(args)
