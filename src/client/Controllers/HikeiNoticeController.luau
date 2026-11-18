@@ -237,6 +237,8 @@ local SHIBUKI_MUKI = { Vector2.new(30, -14), Vector2.new(46, 4), Vector2.new(20,
 local UCHIKIRI_FADE = 0.15
 -- 撃破の札の枠。並びの一番上に置く LayoutOrder（知らせの LayoutOrder より小さい）、静かに消す秒数（撃破の表示の札と同じ）
 local GEKIHA_ORDER = -2 ^ 30
+-- 残して出す目標の枠（#159）。作った順に関係なく、並びの一番下に置く LayoutOrder（知らせの LayoutOrder より大きい）
+local NOKOSHI_ORDER = 2 ^ 30
 local GEKIHA_FADE = 0.4
 
 -- 出している拠点の制圧の知らせ。消し始めたら nil にし、出している間の次の制圧はこの知らせにまとめる
@@ -2703,7 +2705,9 @@ local function showPanel(
 	scaled: boolean,
 	shurui: DaiEnshutsu.ShiraseShurui,
 	mokuhyo: boolean?,
-	hikei: boolean?
+	hikei: boolean?,
+	-- 並びの一番下に置く（残して出す目標の枠。省くと一番上）
+	saigo: boolean?
 ): (Frame, TextLabel, TextLabel)
 	order -= 1
 	local titleLabel = Ui.text({
@@ -2737,7 +2741,7 @@ local function showPanel(
 	-- 枠は HUD の一時の知らせの意匠（墨の地・薄い金属の縁。HudIsho.shirase）。左端の帯で発動者の軍（失敗は灰色）を示す
 	local panel = HudIsho.shirase({
 		Name = "Notice",
-		LayoutOrder = order,
+		LayoutOrder = if saigo then NOKOSHI_ORDER else order,
 		Size = UDim2.fromOffset(noticeWidth(), HEIGHT),
 	}, {
 		Ui.create("Frame", {
@@ -2750,7 +2754,12 @@ local function showPanel(
 		detailLabel,
 	})
 	panel.Parent = list
-	table.insert(shown, 1, panel)
+	-- shown は並びの上から順（置き場所の計算 haichi が、この順で段を数える）
+	if saigo then
+		table.insert(shown, panel)
+	else
+		table.insert(shown, 1, panel)
+	end
 	shuruiOf[panel] = shurui
 	if mokuhyo then
 		mokuhyoOf[panel] = true
@@ -2978,7 +2987,10 @@ end
 -- 今の段の目標（#159。workspace の Attribute の Dankai.MOKUHYO_ATTRIBUTE）を、知らせの並びに残して出すかを決め直す。
 -- 段階の目標のあるステージの、戦闘の出撃メンバーの間だけ、目標の指示と同じ金の帯の枠を1つ出しておく（消す予約をしない）。
 -- 段が進んだら同じ枠の文を替え、全部済むか戦闘の出撃メンバーの間から外れたら消す。音は鳴らさない（届いた指示が鳴らす）。
--- 確認用に、List の Attribute の NokoshiMokuhyo に残している文（無ければ空）、枠の Attribute の Nokoshi に true を書く
+-- 確認用に、List の Attribute の NokoshiMokuhyo に残している文（無ければ空）、枠の Attribute の Nokoshi に true を書く。
+-- 枠は、作った順に関係なく並びの一番下に置く（上が知らせ・札、下が目標）。イベントシーンの後など、知らせが見えている間に
+-- 作り直した枠が知らせより上に入ると、スマホの小さい画面で隠した枠を置き場所の計算が 1 段と数え、下の秘計の知らせを 2 段目
+-- とみなして絞っていた（844×390 で会話の枠の下の知らせの幅が 274 → 236px。2026-11-19 の Studio）
 local function nokoshiKimeru()
 	local current = nokoshi
 	if current and not current.panel.Parent then
@@ -2997,7 +3009,7 @@ local function nokoshiKimeru()
 			current.title.Text = text
 		end
 	else
-		local panel, title, detailLabel = showPanel(text, "", MOKUHYO_COLOR, false, true, "Tsujo", true)
+		local panel, title, detailLabel = showPanel(text, "", MOKUHYO_COLOR, false, true, "Tsujo", true, false, true)
 		panel:SetAttribute("KieruJikoku", nil)
 		panel:SetAttribute("Nokoshi", true)
 		title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)

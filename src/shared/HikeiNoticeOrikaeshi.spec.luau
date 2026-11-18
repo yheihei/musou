@@ -2350,3 +2350,56 @@ test(
 		expect(hairanai > 0).toBe(true)
 	end
 )
+
+-- 残して出す目標の枠は並びの一番下に置く（HikeiNoticeController の NOKOSHI_ORDER。#159）。スマホの小さい画面で隠している間も、
+-- 置き場所の計算は枠を 1 段と数える。下にある分には知らせの置き場所を変えないが、上にあると知らせを 2 段目とみなして絞るか
+-- 保持にする（2026-11-19 の Studio。844×390 で会話の枠の下の伏兵の知らせの幅が 274 → 236px）
+test(
+	"残す枠が知らせの下なら、知らせの置き場所は 1 件だけのときと同じ。上にあると会話の枠の下で絞られるか保持になる",
+	function()
+		local fukuhei = hikeiKen({ "伏兵", "Player1が発動" })
+		local shiboru, onaji = 0, 0
+		for _, c in
+			{
+				{ 844, 390, true, nil },
+				{ 844, 390, nil, true },
+				{ 740, 360, true, nil },
+				{ 667, 375, true, nil },
+				{ 932, 430, true, nil },
+				{ 1024, 768, nil, true },
+			} :: { { any } }
+		do
+			for _, gyo in { 0, 1, 2 } do
+				local b = bamenOf(c[1], c[2], c[3], c[4], gyo, 3)
+				local hitori = haichiOf(b, { fukuhei })
+				local shita = haichiOf(b, { fukuhei, { hikei = false } })
+				local ue = haichiOf(b, { { hikei = false }, fukuhei })
+				local moto, a, u = hitori.ken[1], shita.ken[1], ue.ken[2]
+				-- 下にある残す枠は、知らせの置き場所を変えない
+				expect(a.basho).toBe(moto.basho)
+				expect(a.x).toBe(moto.x)
+				expect(a.y).toBe(moto.y)
+				expect(a.haba).toBe(moto.haba)
+				expect(a.takasa).toBe(moto.takasa)
+				expect(shita.oshi).toBe(hitori.oshi)
+				if moto.basho == "Moto" then
+					if u.basho == "Moto" then
+						-- 上にあっても入る画面は、1 段ぶん下がるだけ
+						expect(u.y > moto.y).toBe(true)
+						onaji += 1
+					else
+						shiboru += 1
+					end
+				end
+			end
+		end
+		-- 上にあると置き場所が変わる場面（直す前の Studio の再現）と、変わらない場面の両方を通っている
+		expect(shiboru > 0).toBe(true)
+		expect(onaji > 0).toBe(true)
+		-- Studio で再現した場面: スマホ 844×390・会話の枠あり。1 件なら元の幅、上に 1 段あると絞る
+		local b = bamenOf(844, 390, true, nil, 1, 3)
+		expect(haichiOf(b, { fukuhei }).ken[1].basho).toBe("Moto")
+		expect(haichiOf(b, { fukuhei, { hikei = false } }).ken[1].basho).toBe("Moto")
+		expect(haichiOf(b, { { hikei = false }, fukuhei }).ken[2].basho).toBe("Shiboru")
+	end
+)
