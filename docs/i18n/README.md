@@ -1137,10 +1137,15 @@ PM判断（2026-11-18 13:48）で、幅の確認はまず出撃前の札・段�
 | `Mokuhyo.Dankai.Iga2.Kyushutsu` | Defeat Temp Sakuya, rescue Rei's group! | 448px | 15.8px | 14.1px | 入らない（11.3px） | 場所（奥御殿） |
 | `Mokuhyo.Dankai.Iga2.Kyushutsu` | Defeat Temp Sakuya at the Inner Palace! | 447px | 15.8px | 14.1px | 入らない（11.3px） | 救出 |
 | `Mokuhyo.Dankai.Iga2.Kyushutsu` | Inner Palace: defeat Temp Sakuya and save Rei! | 525px | 入らない（13.4px） | 入らない（12.0px） | 入らない（9.6px） | なし |
+| `Mokuhyo.Dankai.Iga2.Kyushutsu` | Defeat Sakuya. Rescue Rei! | 299px | 23.6px | 21.1px | 16.9px | 場所（奥御殿）・「仮」の Temp・「たち」（PM判断 2026-11-18 15:44 の仮の候補） |
+| `Mokuhyo.Dankai.Iga2.Kyushutsu` | Defeat Temp Sakuya. Rescue Rei! | 365px | 19.3px | 17.3px | 入らない（13.8px） | 場所（奥御殿）・「たち」 |
 | `Mokuhyo.Dankai.Iga2.Dasshutsu` | Escape through the Rear Gate! | 336px | 21.0px | 18.8px | 15.0px | 城（the castle） |
 
 救出の文は、場所と救出の両方を残す英語では、今の1行の枠のどの幅にも入らない。
-210px の幅では、救出の短い案も入らない。2行の枠にするか、さらに短くするかは、コードの変更になるので今回は決めていない。
+PM判断（2026-11-18 15:44）の仮の候補 `Defeat Sakuya. Rescue Rei!` は、場所を外した短い1行で、3つの幅のどれにも下限の 14px より大きく入る（一番狭い 210px で 16.9px。14px での幅は 185px）。場所はミニマップと先の案内で分かる前提である（同じ PM判断）。
+「仮」の Temp を残した `Defeat Temp Sakuya. Rescue Rei!` は、294px と 263px には入り、210px は下限にわずかに届かない（14px で 226px）。3つの幅に入ったので、さらに短い案は比べていない。
+2行は、2026-11-18 の午後に Studio の編集中の画面で同じ字体（GothamSSm の Heavy）の字の幅を測った値で、テストプレイの部品を読んだ値でも、部品に英語を入れた実測でもない（前の表の `Defeat Temp Sakuya, rescue Rei's group!` の 448px と日本語の 357px が同じ値で出ることを確かめてから測った）。
+対訳の表（hud.md）の仮訳、2行の枠、コードは変えていない（同じ PM判断で、今回の灰箱では進めない）。「見積もり」の表と印の数（76か所）も変えていない。
 
 ### 対処案
 
@@ -4856,7 +4861,7 @@ LocalizationTable と表示の切り替えは、この下書きとは別の作�
 | 増援の英語 | `a02297d`・`c62fef9`（#181 の PM判断 2026-10-23 00:38）の増援の部隊名「{上忍の名前}の増援」（hud.md の `Minimap.Shosai.ButaiName.Zoen`）は、上忍の部隊名（{jonin}'s Unit）と同じ形の {jonin}'s Reinforcements にした（開発の訳案。glossary.md の増援。`62fd618` から上忍の部隊名は名前だけになったが、増援の部隊名は日本語も英語も変えていない）。救援（Relief）・予備兵（Reserves）・再編（Regroup）とは別の語にし、援軍・援兵（`CONTEXT.md` の増援の _Avoid_）に当たる語は採らない。英語は「◆ 」付きで約250px で、札が無くても詳細の1行（約184px）を超える見込みである（推定）。上忍の名前を省いた ◆ Reinforcements（約129px）にするか（走る間は2行目の Joining → {jonin} で合流先が読めるが、上忍の撃破の後は誰の増援か読めない）、札を部隊名の行から外して上忍の名前の末尾を切るかを決める。`31b71bc`（#119）から走る間の増援の部隊は詳細の段に出ないので、1行目の幅の課題は無くなり、増援の印を外した部隊の名前が交戦と迎え撃ちの相手に入るときの長さだけが残る |
 | 敵将の撃破の知らせの英語 | `fb600bc`（#138 の PM判断 2026-10-23 20:10）の「{name}を撃破！」（hud.md の `GundanNotice.Uchitori.Title`）は、数の KOs でなく、勝敗の理由の討ち取るの defeat で Defeated {name}! にした（開発の訳案）。ほかの軍団の知らせ（{name} withdrew・{name} retreated）と語順が違う（名前が先の {name} defeated! は、名前が撃破した側にも読める）。見出しの語順をそろえるか（Jonin 1 Defeated! のような見出しの形など）を決める。台詞の「敵将、討ち取った！！」は台詞の表（#14）で訳す |
 | 本番に出ない開発確認用の文 | `213025a`（#185）から、開発確認用の欄の見出し（selection.md の `Selection.Stage.ShikenTitle`）と試験用ステージの名前（names.md の `Stage.Iga1Haiboku.Name`・`Stage.Iga1Gundan.Name`・`Stage.Test.Name`）は、Studio のテストだけに出て、本番のサーバーの画面に出ない。コードに文があり Studio では出るので、今は行と件数に残している。一覧から外して「範囲」の表の開発確認用に移すか、英語にしない行として残すかを決める（試験用ステージの拠点の名前の `Kyoten.Test.*` の5行も、本番では窓口の出撃でしか出ない） |
-| 伊賀2の灰箱の英語の目標 | 救出の文（hud.md の `Mokuhyo.Dankai.Iga2.Kyushutsu`）の英訳案は、今の1行の枠（14〜24px）のどの幅にも入らない。襲来と脱出の英訳案も、狭い幅（263px・210px）で入らないものがある（上の「伊賀2の灰箱の札・段階の目標・脱出の理由の幅」）。台本と正式マップが決まって再照合するときに、短い案を採るか、英語は2行の枠にするかを決める。今は仮訳のまま変えない（PM判断 2026-11-18 13:48） |
+| 伊賀2の灰箱の英語の目標 | 救出の文（hud.md の `Mokuhyo.Dankai.Iga2.Kyushutsu`）の英訳案は、今の1行の枠（14〜24px）のどの幅にも入らない。襲来と脱出の英訳案も、狭い幅（263px・210px）で入らないものがある（上の「伊賀2の灰箱の札・段階の目標・脱出の理由の幅」）。台本と正式マップが決まって再照合するときに、短い案を採るか、英語は2行の枠にするかを決める。救出の短い1行の候補 `Defeat Sakuya. Rescue Rei!` は 294px・263px・210px のどれにも入る（PM判断 2026-11-18 15:44。字の幅を測った値で、英語を表示した確認ではない）。今は仮訳のまま変えない（PM判断 2026-11-18 13:48） |
 
 ## 判断の記録
 
