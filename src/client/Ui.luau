@@ -483,7 +483,8 @@ end
 -- スマホの小さい画面のタッチの配置で、上部の戦況をトップバーの空きへ寄せるか（TouchLayout.sumahoJokyoYOf）を決めるための、
 -- 狭く見積もったトップバーの値（#182 の PM判断 2026-11-18）。ノッチのある端末で GuiService.TopbarInset の横の値が画面の左端
 -- からか安全な範囲の左端からかを実機で測っていないので、どちらでも Roblox の操作とノッチに掛からない範囲にする（左は値の
--- まま、右は安全な範囲の左端のずれ origin を引く）。高さは、安全な範囲より上の高さとトップバーの空きの高さの小さいほう
+-- まま、右は安全な範囲に入らない左右の幅の合計 origin（Ui.safeAreaYohakuX）を引く）。高さは、安全な範囲より上の高さと
+-- トップバーの空きの高さの小さいほう
 function Ui.sumahoTopbar(origin: number): TouchLayout.Topbar
 	local inset = GuiService:GetGuiInset()
 	local band = GuiService.TopbarInset
@@ -674,9 +675,15 @@ function Ui.realSafeAreaSize(): Vector2
 	return getSafeAreaProbe().AbsoluteSize
 end
 
--- 安全な範囲の左端の、画面の左端からのずれ（ノッチのある端末の横画面で 0 より大きい。Ui.sumahoTopbar に渡す）
-function Ui.safeAreaOriginX(): number
-	return getSafeAreaProbe().AbsolutePosition.X
+-- 画面の幅のうち、安全な範囲に入らない左右の幅の合計（ノッチのある端末の横画面で 0 より大きい。Ui.sumahoTopbar に渡す）。
+-- ScreenGui の AbsolutePosition は安全な範囲の左上が 0 なので、左だけのずれは読めない（2026-11-18 の Studio）。左右の合計を
+-- 左のずれとして使う（実際の左のずれ以上なので、狭く見積もる側）
+function Ui.safeAreaYohakuX(): number
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return 0
+	end
+	return math.max(camera.ViewportSize.X - getSafeAreaProbe().AbsoluteSize.X, 0)
 end
 
 -- 小さい画面でタッチを使っているか（スマホ横画面の配置にするか）

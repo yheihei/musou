@@ -302,7 +302,7 @@ local function buildGui(): Gui
 		if not Ui.isSumaho() then
 			return nil
 		end
-		local y = TouchLayout.sumahoJokyoYOf(Ui.safeAreaSize().X, scale, Ui.sumahoTopbar(Ui.safeAreaOriginX()))
+		local y = TouchLayout.sumahoJokyoYOf(Ui.safeAreaSize().X, scale, Ui.sumahoTopbar(Ui.safeAreaYohakuX()))
 		return UDim2.new(0.5, 0, 0, y)
 	end)
 	Ui.onSafeAreaChanged(refreshPanel)
