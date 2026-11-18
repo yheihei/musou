@@ -204,3 +204,45 @@
 | `Reject.TochakuChushi` | 下の文 | 全員がそろわなかったため、ここでは出撃できません。公開ロビーへ戻ってください | Not everyone arrived, so you can't deploy here. Return to the public lobby | なし | `src/shared/RejectMessage.luau:44` | 訳案 | 仮訳、#190 の PM判断 2026-11-14 で足した、着いた戦闘のサーバーが期待メンバーがそろわずに出撃を中止した後（`ShutsugekiTochaku` が `Chushi`）に出撃を押したとき、用語 出撃、公開ロビーは `Selection.Kikan.*` と同じ public lobby、幅は見積もっていない |
 | `Reject.KikanFuka` | 下の文 | 今は公開ロビーへ戻れません | You can't return to the public lobby right now | なし | `src/shared/RejectMessage.luau:46` | 訳案 | 仮訳、#190 の PM判断 2026-11-14（中止後は各自の帰還）で足した、着いた戦闘のサーバーが出撃を中止した後の本人だけの帰還（`Remotes.KobetsuKikan`）をサーバーが受け付けなかったとき（中止の状態でない、本人の前の試行が終わった直後など。画面のボタンは同じ条件で暗いので、ふつうは出ない見込み）、公開ロビーは `Selection.Kikan.*` と同じ public lobby、幅は見積もっていない |
 | `Reject.TochakuMachi` | 下の文 | メンバーの到着を待っています | Waiting for your party to arrive | なし | `src/shared/RejectMessage.luau:45` | 訳案 | 仮訳、#190 で足した、着いた戦闘のサーバーが期待メンバーの到着を待っている間の出撃（その間は覆いが出ているので、画面からは押せない見込み） |
+
+## 全画面の配置（v2）
+
+#185 の `b9ea4207`・`456a4138`（本人 2026-11-13 の採用案）から、出撃前の画面に全画面の配置がある（`SelectionZenmenController.luau` と `src/client/Selection` の `Zenmen` で始まるモジュール）。
+旗（`Config.luau` の SentakuZenmen 節。`YukouStudio` は true、`Yukou` は false）で、Studio のテストは全画面の配置、本番のサーバーは今までの右寄せのパネルを出す。
+左から人数と組の枠・ストーリーとステージ・キャラクターと秘計の3列で、狭い画面はタブ3つになる。
+下の表は、全画面の配置にだけある文である。出典は `8e4a5454` の時点の行である。
+コードを読んで書いた。英語の表示は入れていない。幅は見積もっていない。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `SelectionV2.Tab.NinzuStage` | タブの名前（タブの配置の1つ目） | 人数・ステージ | Party & Stage | なし | `src/client/Selection/ZenmenMado.luau:39`（出すのは 82） | 訳案 | 仮訳、Studio のテストだけ（全画面の配置の旗）、人数は `Selection.Ninzu.Title` の Party Size を縮めた |
+| `SelectionV2.Tab.Character` | タブの名前（タブの配置の2つ目） | キャラクター | Character | なし | `src/client/Selection/ZenmenMado.luau:39`（出すのは 82） | 訳案 | 仮訳、Studio のテストだけ（全画面の配置の旗）、英語は `Selection.Character.Title` と同じ |
+| `SelectionV2.Tab.Hikei` | タブの名前（タブの配置の3つ目） | 秘計 {n}/{max} | Stratagems {n}/{max} | `{n}` 本人が選んだ秘計の数、`{max}` 持ち込みの上限（3） | `src/client/Selection/ZenmenMado.luau:39`（出すのは 316。選択が届く前は「秘計」だけ） | 訳案 | 仮訳、Studio のテストだけ（全画面の配置の旗）、用語 秘計 |
+| `SelectionV2.Obi.Cancel` | 下の帯の左のボタン（右上の × と同じ「閉じる」） | キャンセル | Cancel | なし | `src/client/Selection/ZenmenObi.luau:104,107` | 訳案 | 仮訳、Studio のテストだけ（全画面の配置の旗） |
+| `SelectionV2.Obi.NinzuChip` | 下の帯の札（組の人数） | {n}人 | Party {n} | `{n}` 人数の上限（募集の組にいないときは今のメンバーの数） | `src/client/Selection/ZenmenObi.luau:298` | 訳案 | 仮訳、Studio のテストだけ（全画面の配置の旗）、英語はラベルを前に置く（glossary.md の「数と並べるラベル」） |
+| `SelectionV2.Obi.HikeiChip` | 下の帯の札（本人の秘計の数） | 秘計 {n} | Stratagems {n} | `{n}` 本人が選んだ秘計の数 | `src/client/Selection/ZenmenObi.luau:303` | 訳案 | 仮訳、Studio のテストだけ（全画面の配置の旗）、用語 秘計 |
+| `SelectionV2.Ninzu.LeaderFuda` | 人数と組の枠のリーダーの札 | リーダー | Leader | なし | `src/client/Selection/ZenmenNinzu.luau:134` | 訳案 | 仮訳、Studio のテストだけ（全画面の配置の旗）、用語 リーダー。右寄せのパネルの `Selection.Shutsugeki.LeaderMark`（かっこ付き）に当たる |
+| `SelectionV2.Ninzu.Soe` | 人数と組の枠の名前の下に添える文 | {character}　秘計 {n} | {character}  Stratagems {n} | `{character}` 選んだキャラクターの名前（names.md の `Character.*.Name`）、`{n}` その人が選んだ秘計の数 | `src/client/Selection/ZenmenNinzu.luau:317` | 訳案 | 仮訳、Studio のテストだけ（全画面の配置の旗）、後ろに全角の空白で「秘計なし」（`Selection.Shutsugeki.HikeiNashi`）が続くことがある |
+| `SelectionV2.Stage.Ord` | ステージの札の名前の上の行 | 第{order}ステージ | Stage {order} | `{order}` ストーリーの中の順番 | `src/client/Selection/ZenmenStage.luau:150` | 訳案 | 仮訳、Studio のテストだけ（全画面の配置の旗）、右寄せのパネルの `Selection.Stage.RowName` を2行に分けた形。札の名前を試験用ステージに替えている間は出さない |
+| `SelectionV2.Stage.HintMember` | ストーリーとステージの欄の1行（リーダー以外） | 人数とステージはリーダーの {leader} が決める | Leader {leader} sets the party size and stage | `{leader}` リーダーの名前（`Player.Name`、分からなければ `Selection.Stage.LeaderFallback`） | `src/client/Selection/ZenmenStage.luau:501` | 訳案 | 仮訳、Studio のテストだけ（全画面の配置の旗）、用語 リーダー（名前の前は Leader {leader}） |
+
+全画面の配置は、次の文を今までの行と同じ文で出す（文を写して持つ。行は足していない）。
+
+| 今までの行 | 全画面の配置の出典（`8e4a5454` の時点） |
+|---|---|
+| `Selection.Iriguchi.Hiraku`（出撃の準備） | `src/client/Controllers/SelectionZenmenController.luau:98,101` |
+| `Selection.Ninzu.Title`（人数） | `src/client/Selection/ZenmenNinzu.luau:164` |
+| `Selection.Stage.Title`（ストーリーとステージ） | `src/client/Selection/ZenmenStage.luau:298` |
+| `Selection.Stage.Closed.*`（準備中・未開放の4つ） | `src/client/Selection/ZenmenStage.luau:38-41` |
+| `Selection.Stage.LeaderFallback`（リーダー） | `src/client/Selection/ZenmenStage.luau:491` |
+| `Selection.Character.Title`（キャラクター） | `src/client/Selection/ZenmenCharacter.luau:122` |
+| `Selection.Character.Reason.*`（選べない理由の5つ） | `src/client/Selection/ZenmenCharacter.luau:55-59` |
+| `Selection.Hikei.Title`（秘計。hikei-tokugi.md） | `src/client/Selection/ZenmenHikei.luau:157` |
+| `Selection.Shutsugeki.Waiting`（待機中） | `src/client/Selection/ZenmenNinzu.luau:312` |
+| `Selection.Shutsugeki.HikeiNashi`（秘計なし） | `src/client/Selection/ZenmenNinzu.luau:320`・`src/client/Selection/ZenmenObi.luau:289`（タブの配置は下の帯の待ちの文の場所） |
+| `Selection.Shutsugeki.Button`（出撃） | `src/client/Selection/ZenmenObi.luau:113,119` |
+| `Selection.Shutsugeki.WaitLeader`（リーダーの出撃を待つ） | `src/shared/SentakuZenmen.luau:413` |
+
+全画面の配置が出さない文は、左上の見出し（`Selection.Header`）と、ストーリー・ステージ・キャラクターの「選択中」（`Selection.Stage.Selected`・`Selection.Character.Selected`。金の太枠と印で見せる）である（`SelectionZenmenController.luau`・`ZenmenStage.luau`・`ZenmenCharacter.luau` の先頭の注釈）。
+ほかの人が選んだキャラクターの札は、「{owner} が選択」（`Selection.Character.PickedBy`）でなく名前だけを添える（`ZenmenCharacter.luau:241`）。
+右上の「×」（`ZenmenMado.luau:144`）は記号だけで、行にしていない。「特技」のボタン（`ZenmenMado.luau:151`）は隠したままで、画面に出ない（#150 の PM判断 2026-11-16）。

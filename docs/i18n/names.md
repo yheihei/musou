@@ -295,3 +295,28 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 | `Kyoten.Test.Chuo.Name` | 拠点の名前（試験用ステージ） | 中央 | Center | なし | `src/shared/Haichi.luau:164` | 訳案 | `dddeaa4` で足した |
 | `Kyoten.Test.Higashi.Name` | 拠点の名前（試験用ステージ） | 東 | East | なし | `src/shared/Haichi.luau:165` | 訳案 | `dddeaa4` で足した |
 | `Kyoten.Test.TekiHonjin.Name` | 拠点の名前（試験用ステージ） | 敵本陣 | Enemy Main Camp | なし | `src/shared/Haichi.luau:166` | 訳案 | `dddeaa4` で足した、用語 本陣、英語の拠点の名前で一番長い、推定超過（省スペース版の固定札の1行目 124px で、名前は 16px から 14px まで縮め、14px でも入らなければ末尾を切る。札が無くても 14px で約128px（余裕 2px を含む）で末尾が切れる見込み。日本語は約44px） |
+
+## 伊賀2の灰箱（開発確認用）
+
+#159 #154 の `f332aa21`（PM判断 2026-11-17 17:48）から、伊賀2「伊賀の城 炎上」の灰箱がある（`Stages.luau` の `Iga2`。試験用ステージで、ストーリーには並べない）。
+出撃は、Studio のテストの開発確認用の欄か窓口の `Shutsugeki <名前> Iga2` からで、本番のサーバーでは出撃を断る（`744a0f10`）。
+襲来する3人は本番の体と台本ができるまでの仮の役（`Characters.luau` の `kari`）で、表示名の頭に「仮」を付けている。
+戦場の名前は、上忍の仮狐白・仮咲耶が名前だけ、首領の仮岩爺が `Senjo.Name` の形の「敵首領 仮岩爺」になる（上の「戦場の上忍と首領の名前」）。
+ステージの名前は、`a5f70d96` から、全画面の配置で伊賀2を選んでいる間の大きな札の名前にも出る（`SentakuZenmen.fudaHyojiOf`）。
+英名の Kohaku・Ganzi・Sakuya は、NINJAMCP の #003・#016・#002 を 2026-11-18 に `get_character` で照合した。「仮」の Temp と、拠点の名前の英訳案は開発の仮訳である。
+出典は `8e4a5454` の時点の行である。コードを読んで書いた。英語の表示は入れていない。幅は見積もっていない。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Stage.Iga2.Name` | ステージの名前 | 伊賀2・伊賀の城 炎上（灰箱） | Iga 2, Iga Castle Ablaze (Graybox) | なし | `src/shared/Stages.luau:182` | 未照合 | `f332aa21`（#159 #154）で足した、開発確認用の灰箱、伊賀は暫定表示の Iga（未照合）、形は `Stage.Iga1Gundan.Name` にそろえた |
+| `Kyoten.Iga2.Honmaru.Name` | 拠点の名前（伊賀2の灰箱。味方軍の本陣） | 本丸 | Inner Keep | なし | `src/shared/Haichi.luau:314` | 訳案 | `f332aa21`（#159 #154）で足した、開発確認用の灰箱 |
+| `Kyoten.Iga2.Karamete.Name` | 拠点の名前（伊賀2の灰箱） | 搦手門 | Rear Gate | なし | `src/shared/Haichi.luau:315` | 訳案 | `f332aa21`（#159 #154）で足した、開発確認用の灰箱、最後の段の脱出の場所 |
+| `Kyoten.Iga2.Otemon.Name` | 拠点の名前（伊賀2の灰箱） | 大手門 | Main Gate | なし | `src/shared/Haichi.luau:316` | 訳案 | `f332aa21`（#159 #154）で足した、開発確認用の灰箱 |
+| `Kyoten.Iga2.Okugoten.Name` | 拠点の名前（伊賀2の灰箱） | 奥御殿 | Inner Palace | なし | `src/shared/Haichi.luau:317` | 訳案 | `f332aa21`（#159 #154）で足した、開発確認用の灰箱 |
+| `Kyoten.Iga2.YoseteJin.Name` | 拠点の名前（伊賀2の灰箱。敵軍の本陣） | 寄せ手の陣 | Besiegers' Camp | なし | `src/shared/Haichi.luau:318` | 訳案 | `f332aa21`（#159 #154）で足した、開発確認用の灰箱 |
+| `Character.KariKohaku.Name` | キャラクターの名前（仮の役） | 仮狐白 | Temp Kohaku | なし | `src/shared/Characters.luau:261` | 訳案 | `f332aa21`（#159 #154）で足した、開発確認用の灰箱の敵軍の上忍（Teki1。大手門の防衛）、NINJAMCP #003（公式のクランは風魔） |
+| `Character.KariGanzi.Name` | キャラクターの名前（仮の役） | 仮岩爺 | Temp Ganzi | なし | `src/shared/Characters.luau:270` | 訳案 | `f332aa21`（#159 #154）で足した、開発確認用の灰箱の敵軍の首領、NINJAMCP #016（公式のクランは甲賀。灰箱では敵軍のクランに合わせた仮の値） |
+| `Character.KariSakuya.Name` | キャラクターの名前（仮の役） | 仮咲耶 | Temp Sakuya | なし | `src/shared/Characters.luau:279` | 訳案 | `f332aa21`（#159 #154）で足した、開発確認用の灰箱の敵軍の上忍（奥御殿の防衛）、NINJAMCP #002（公式のクランは甲賀。灰箱では仮の値） |
+| `Character.KariKohaku.Initial` | ミニマップの頭文字 | 狐 | K | なし | `src/shared/Characters.luau:266` | 訳案 | `f332aa21`（#159 #154）で足した、開発確認用の灰箱、表示名の1字目が3人とも「仮」なので `initial` で2字目を持つ。英語も Temp の T でなく英名の頭の1字 |
+| `Character.KariGanzi.Initial` | ミニマップの頭文字 | 岩 | G | なし | `src/shared/Characters.luau:275` | 訳案 | `f332aa21`（#159 #154）で足した、開発確認用の灰箱、上と同じ |
+| `Character.KariSakuya.Initial` | ミニマップの頭文字 | 咲 | S | なし | `src/shared/Characters.luau:284` | 訳案 | `f332aa21`（#159 #154）で足した、開発確認用の灰箱、上と同じ |

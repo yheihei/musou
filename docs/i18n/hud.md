@@ -762,7 +762,7 @@ PM判断（2026-10-22 13:45）で、狭まる幅で超える英語は、短い�
 
 ### 失敗の短い文（比較案）
 
-#144 の `cc0d56a5`（PM判断 2026-11-15 15:45）から、全文が拠点の固定札に掛かって置けない本人の失敗を、同じ理由の短い文で出す比較案がある（既定は出さない。窓口の `SetHikeiNoticeShiken <名前> tanbun on`）。
+#144 の `6d79c0f5`（PM判断 2026-11-15 15:45）から、全文が拠点の固定札に掛かって置けない本人の失敗を、同じ理由の短い文で出す比較案がある（既定は出さない。窓口の `SetHikeiNoticeShiken <名前> tanbun on`）。
 文は `HikeiNotice.luau` の `failureTanbun` にあり、見出しは全文のときと同じ（秘計の名前か「秘計」）。
 コードを読んで書いた。英語の表示は入れていない。幅は見積もっていない。
 
@@ -888,6 +888,29 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 |---|---|---|---|---|---|---|---|
 | `KyotenKiki.Title` | 拠点の危機の案内の見出し | {kyoten}が危ない！ 救援を | {kyoten} is in danger! Send help | `{kyoten}` 危険な拠点の名前（names.md の `Kyoten.*.Name`） | `src/shared/KyotenKiki.luau:209`（出すのは `src/client/Controllers/HikeiNoticeController.luau` の `showKyotenKiki`） | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #134 |
 | `KyotenKiki.TitleMatome` | 拠点の危機の案内の見出し（短い間隔で危険になった拠点を1件にまとめたとき） | {kyoten1}・{kyoten2}が危ない！ 救援を | {kyoten1} and {kyoten2} are in danger! Send help | `{kyoten1}`・`{kyoten2}` 危険な拠点の名前（対象の表の順。伊賀1は竹林・川辺） | `src/shared/KyotenKiki.luau:213`（`matomeTitleOf`。名前を「・」でつないで `KyotenKiki.Title` に入れる） | 訳案 | まとめる比較案（既定は切。窓口の `SetKyotenKiki matome on`。PM判断 2026-11-15 13:45）。英語は主語が複数になり動詞の形が変わるので、ID を分けた。3つ以上の形は今の対象（2拠点）では出ない。幅は見積もっていない（見出しは幅に入らなければ縮む） |
+
+### 段階の目標（伊賀2の灰箱）
+
+#159 の `fb23b785`（PM判断 2026-11-17 17:48）から、伊賀2の灰箱（開発確認用。names.md の「伊賀2の灰箱」）は、段階の目標（襲来 → 救出 → 脱出）を順に出す。
+文は `Serifu.luau` の表（ID は `Dankai.luau` の段の `mokuhyo`）にあり、段が進むたびに、目標の指示（上の `Mokuhyo.*`）と同じ金の帯と見出しで知らせの並びへ出す。
+`a5f70d96`（PM判断 2026-11-17 22:58）から、今の段の文は、戦闘の出撃メンバーの間、同じ並びの枠1つに残して出す（`HikeiNoticeController.luau` の `nokoshiKimeru`。伊賀1の `Mokuhyo.*` は今までどおり約4秒で消える）。
+文は台本ができるまでの開発の仮で、人物の名は仮の役の表示名である。
+出典は `8e4a5454` の時点の行である。コードを読んで書いた。英語の表示は入れていない。幅は見積もっていない。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Mokuhyo.Dankai.Iga2.Shurai` | 目標の指示の見出しと、知らせの並びに残す今の段の目標（出撃の直後） | 大手門の仮狐白を撃破せよ！ | Defeat Temp Kohaku at the Main Gate! | なし | `src/shared/Serifu.luau:83`（段の表は `src/shared/Dankai.luau`。出すのは `src/client/Controllers/HikeiNoticeController.luau` の `showMokuhyo`・`nokoshiKimeru`） | 訳案 | 仮訳、開発確認用の灰箱、撃破の訳は `Mokuhyo.Aun` と同じ、名前と拠点は names.md の `Character.KariKohaku.Name`・`Kyoten.Iga2.Otemon.Name` |
+| `Mokuhyo.Dankai.Iga2.Kyushutsu` | 同じ（仮狐白を倒した後） | 奥御殿の仮咲耶を撃破し、令たちを救出せよ！ | Defeat Temp Sakuya at the Inner Palace and rescue Rei and the others! | なし | `src/shared/Serifu.luau:84`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用の灰箱、令の英名 Rei は NINJAMCP #019（2026-11-18 に `get_character` で照合） |
+| `Mokuhyo.Dankai.Iga2.Dasshutsu` | 同じ（仮咲耶を倒した後） | 搦手門から城を脱出せよ！ | Escape the castle through the Rear Gate! | なし | `src/shared/Serifu.luau:85`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用の灰箱、着くと `Result.Reason.Dasshutsu`（result.md）の勝ち |
+
+### 受けた結果の文（比較案）
+
+#144 の `fb2b2efb`（PM判断 2026-11-15 09:45）から、敵の発動の効果を本人が実際に受けた知らせの添える文を、「{user}が発動」（`HikeiNotice.Hatsudo`）でなく受けた結果として書く比較案がある（既定は出さない。`Config.luau` の TouchControls 節の `HikeiNoticeBunrui`）。
+コードを読んで書いた。英語の表示は入れていない。幅は見積もっていない。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `HikeiNotice.Uketa` | 知らせの下の文（敵の発動の効果を本人が受けたとき） | {user}から受けた | Hit by {user} | `{user}` 発動者の名前（`HikeiNotice.Hatsudo` と同じ） | `src/shared/HikeiNotice.luau:305`（狭い知らせの区切りは 312。`8e4a5454` の時点） | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #144 |
 
 ### 士気の知らせ
 
