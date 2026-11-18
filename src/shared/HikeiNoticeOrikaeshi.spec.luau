@@ -2220,8 +2220,9 @@ end)
 
 -- 残して出す目標の枠ともう 1 段が入るか（#159 の PM判断 2026-11-19）。並びの元の場所と会話の枠は、2026-11-19 の Studio の読み。
 -- - 広いタブレット 1179×819: 並び (623,84)・知らせの幅 320・会話の枠 (320,84 627×116)・ガード (999,571 68×68。実物の GuiButton)
--- - 狭い 844×390: 並び (425,51)・幅 274（並びの単位 320 × 0.857）・ガード (670,225 57×57。TouchLayout.compute の範囲)。会話の
---   枠は、スマホの判断 off で (293,54 406×79)、on で (412,54 286×76)
+-- - 狭い 844×390: 並び (425,51)・幅 274（並びの単位 320 × 0.857）。スマホの判断 off はタブレットの詰めたボタンで、ガード
+--   (673,209 68×68)・会話の枠 (293,54 406×79)。on はガード (670,225 57×57)・会話の枠 (412,54 286×76)。どちらも実物の
+--   GuiButton と TouchLayout.compute（off は tablet、on は sumaho を渡す）で同じ値（2026-11-19 の Studio と lune）
 local function danAkiOf(
 	x: number,
 	y: number,
@@ -2261,14 +2262,16 @@ test(
 test(
 	"狭い 844×390 のタッチの配置は、会話の枠が無ければ 2 段が入り、会話の枠の下へ寄せると 2 段目がガードのボタンに掛かる（1 段なら掛からない）",
 	function()
-		local guard: Rect = { x = 670, y = 225, width = 57, height = 57 }
+		-- スマホの判断 off（タブレットの詰めたボタン）
+		local guard: Rect = { x = 673, y = 209, width = 68, height = 68 }
 		local kaiwa: Rect = { x = 293, y = 54, width = 406, height = 79 }
 		local scale = 274 / 320
 		expect(danAkiOf(425, 51, 320, scale, 2, nil, guard)).toBe(true)
 		expect(danAkiOf(425, 51, 320, scale, 2, kaiwa, guard)).toBe(false)
 		expect(danAkiOf(425, 51, 320, scale, 1, kaiwa, guard)).toBe(true)
 		-- 2026-11-18 の 844×390 のスマホの実測（会話の枠 (412,54 286×76)。寄せた 2 段目 y192〜240 がガードに 29×15px）
-		expect(danAkiOf(425, 51, 320, scale, 2, { x = 412, y = 54, width = 286, height = 76 }, guard)).toBe(false)
+		local sumahoGuard: Rect = { x = 670, y = 225, width = 57, height = 57 }
+		expect(danAkiOf(425, 51, 320, scale, 2, { x = 412, y = 54, width = 286, height = 76 }, sumahoGuard)).toBe(false)
 	end
 )
 
@@ -2303,6 +2306,12 @@ test(
 			{
 				{ 844, 390, true, nil },
 				{ 844, 390, nil, nil },
+				-- 狭いタッチの画面でスマホの判断が off の実物（タブレットの詰めたボタン。844×300 から下は会話の枠が無くても入らない）
+				{ 844, 390, nil, true },
+				{ 844, 340, nil, true },
+				{ 844, 300, nil, true },
+				{ 700, 330, nil, true },
+				{ 640, 300, nil, true },
 				{ 740, 360, true, nil },
 				{ 667, 375, true, nil },
 				{ 1024, 768, nil, true },
@@ -2401,5 +2410,35 @@ test(
 		expect(haichiOf(b, { fukuhei }).ken[1].basho).toBe("Moto")
 		expect(haichiOf(b, { fukuhei, { hikei = false } }).ken[1].basho).toBe("Moto")
 		expect(haichiOf(b, { { hikei = false }, fukuhei }).ken[2].basho).toBe("Shiboru")
+	end
+)
+
+-- 2026-11-19 の Studio の読み（スマホの判断 off の狭いタッチの画面。仮の大きさごとの List の Attribute の NiDanAki）。会話の枠が
+-- 無いとき、844×390・844×340・700×330 は入り、844×300・640×300 は 2 段目がガードのボタンに掛かって入らない
+test(
+	"狭いタッチの画面（タブレットの詰めたボタン）で会話の枠が無いとき、2 段が入るかは Studio の読みと同じ",
+	function()
+		for _, c in
+			{
+				{ 844, 390, true },
+				{ 844, 340, true },
+				{ 700, 330, true },
+				{ 844, 300, false },
+				{ 640, 300, false },
+			} :: { { any } }
+		do
+			local b = bamenOf(c[1], c[2], nil, true, 0, 3)
+			local narabi = scaled(b.layout.hikeiNotice, b.layout.scale)
+			expect(HikeiNoticeOrikaeshi.danAkiOf({
+				x = narabi.x,
+				y = narabi.y,
+				haba = b.layout.hikeiNoticeWidth,
+				scale = b.layout.hikeiNoticeScale,
+				narabiAida = HudKankaku.Narabi,
+				dan = 2,
+				aida = Config.KaiwaWaku.Aida,
+				botan = b.botan,
+			})).toBe(c[3])
+		end
 	end
 )
