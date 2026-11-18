@@ -4,7 +4,8 @@
 秘計の知らせと戦場の札は [hud.md](hud.md) にある。
 出典の行は `210076b` の時点のもの。
 列と状態の意味は [README](README.md) にある。
-`bda9337c`（#150・#151 の PM判断 2026-11-16）から、成長要素（特技ツリー・巻物・熟練度・秘計の習得条件）を通常の遊び方から外したので、系統の見出しの `Keito.Title`・`Keito.ProgressAll`・`Keito.ProgressNext`、`Selection.Hikei.Loading` と読めなかったときの文、特技の欄と特技ツリーの窓（`TokugiWindow.*`）の行 は画面に出ない（行と訳は残す。コードに文が残っているものもある）。
+`bda9337c`（#150・#151 の PM判断 2026-11-16）から、成長要素（特技ツリー・巻物・熟練度・秘計の習得条件）を通常の遊び方から外したので、系統の見出しの `Keito.Title`・`Keito.ProgressAll`・`Keito.ProgressNext`、特技の欄と特技ツリーの窓（`TokugiWindow.*`）の行 は画面に出ない（行と訳は残す。コードに文が残っているものもある）。
+秘計の記録の読み込み中と読めなかったときの文（`Selection.Hikei.Loading`・`Selection.Hikei.LoadFailed`）の2行は、文が `HikeiSection.luau` から消えているので、PM判断（2026-11-18 13:48）で表から外した（README の「消した文言」）。
 
 ## 秘計の名前と効果の説明
 
@@ -111,8 +112,6 @@ Taunt は約60px（欄の約84%）で、印を付けていない。
 | `Selection.Hikei.Title` | 欄の見出し | 秘計 | Stratagems | なし | `src/client/Selection/HikeiSection.luau:182` | 訳案 | 用語 秘計 |
 | `Selection.Hikei.Hint` | 欄の案内（キーボードとゲームパッド） | {max}枚まで。選んだ順に、戦闘中は {keys} で使う | Up to {max}. In battle, use them in the order picked with {keys} | `{max}` 持ち込みの上限（3）、`{keys}` 枚ごとのボタン表記を「・」でつないだもの（英語は「/」） | `src/client/Selection/HikeiSection.luau:63` | 訳案 | 推定超過（432px・14px で折り返さない、英語はキーボードで約407px、ゲームパッドで約606px、日本語もゲームパッドで約493px） |
 | `Selection.Hikei.HintTouch` | 欄の案内（タッチ） | {max}枚まで | Up to {max} | `{max}` 持ち込みの上限（3） | `src/client/Selection/HikeiSection.luau:64` | 訳案 | `3f05891` で足した、キーボードとゲームパッドの `Selection.Hikei.Hint` の前半と同じ語なので、英訳案も同じ Up to {max} にした、英語は約48px・日本語は約50px で、432px・14px の9割に届かない（推定） |
-| `Selection.Hikei.Loading` | 欄の文（熟練度の記録を待つ間） | 秘計の記録を読み込んでいます | Loading your stratagem records | なし | `src/client/Selection/HikeiSection.luau:236` | 訳案 | 用語 秘計 |
-| `Selection.Hikei.LoadFailed` | 欄の文（記録を読めなかった） | 秘計の記録を読み込めませんでした。覚えた秘計の一部が出ていないことがあります | Couldn't load your stratagem records. Some learned stratagems may be missing | なし | `src/client/Selection/HikeiSection.luau:239` | 訳案 | 用語 秘計 |
 | `Selection.Hikei.Fusoku.Nokori` | 欄の文（本人が 0 枚になるとき。覚えた秘計がほかのメンバーに渡る） | 覚えた秘計がほかのメンバーに渡り、秘計なしで出撃します。選び直すと調整できます | Your stratagems go to other members, so you deploy without one. Change picks to adjust | なし | `src/shared/Hikei.luau:326` | 訳案 | 用語 秘計、`97a6c55` で足し `7b8ec28` で文を直した（#97 の PM判断 2026-11-04 17:43）。折り返す欄 |
 | `Selection.Hikei.Fusoku.Oboe` | 欄の文（本人が 0 枚になるとき。覚えた秘計が無い） | 覚えた秘計がないので、秘計なしで出撃します | You have no learned stratagems, so you deploy without one | なし | `src/shared/Hikei.luau:324` | 訳案 | 用語 秘計、`97a6c55` で足した。折り返す欄 |
 | `Selection.Hikei.BadgeMine` | 札の右上（本人が選んだ。キーボードとゲームパッド） | {slot}枚目  {key} | Slot {slot}  {key} | `{slot}` 選んだ順の番号、`{key}` その枚を使うボタン表記（`Input.Label.*`） | `src/client/Selection/HikeiSection.luau:275`（`3f05891` の時点。タッチの形と同じ行） | 訳案 | 推定超過（札の右上 約127px・14px で名前の行に重ねる、ゲームパッドの英語は約129px で名前とも重なる） |
