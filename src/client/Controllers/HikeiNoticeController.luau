@@ -796,12 +796,20 @@ local function katachiWoAteru(
 end
 
 -- 撃破の札の枠を出すか。中身があり、危機の知らせが無く、ほかの知らせで並びが埋まっていなければ出す（保持している秘計の
--- 知らせは見えていないので数えない）
+-- 知らせは見えていないので数えない。残して出している目標の枠も数えない。その分は maxNotices が上限から引いてあり、ここでも
+-- 数えると二重になって、上限 1 件のタッチの配置では伊賀2の戦闘の間ずっと札が出なかった。#159）
 local function gekihaMieruOf(): boolean
 	local shurui: { DaiEnshutsu.ShiraseShurui } = {}
+	local nokoshiPanel = if nokoshi then nokoshi.panel else nil
 	for _, panel in shown do
 		local labels = orikaeshiOf[panel]
-		if not (labels and labels.hoji) and not yuzuriOf[panel] then
+		if
+			DaiEnshutsu.gekihaKazoeruOf(
+				labels ~= nil and labels.hoji == true,
+				yuzuriOf[panel] == true,
+				panel == nokoshiPanel
+			)
+		then
 			table.insert(shurui, shuruiOf[panel] or "Tsujo")
 		end
 	end

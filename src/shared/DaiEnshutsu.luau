@@ -239,6 +239,13 @@ function DaiEnshutsu.gekihaWakuOf(shirase: { ShiraseShurui }, max: number): bool
 	return table.find(shirase, "Kiki") == nil
 end
 
+-- 知らせの並びの枠を、撃破の札の空きの判定（gekihaWakuOf の shirase）に数えるか。保持している（見えていない）秘計の知らせ、
+-- 撃破の札に先頭を譲っている枠、残して出している段階の目標の枠（#159）は数えない。残す枠の分は、並びに積める数の側で
+-- 引いてある（Dankai.shiraseJogenOf）ので、ここでも数えると二重になる
+function DaiEnshutsu.gekihaKazoeruOf(hoji: boolean, yuzuri: boolean, nokoshi: boolean): boolean
+	return not hoji and not yuzuri and not nokoshi
+end
+
 -- 秘計の使用済みの一覧が mae から ima に変わったときに、新しく使った秘計（ima にあって mae に無い ID）。初めて読んだとき
 -- （mae が nil）は無し（出撃の初期化・途中参加・使用記録を空にしたときに大演出を出さない）
 function DaiEnshutsu.shinkiShiyoOf(mae: { string }?, ima: { string }): { string }

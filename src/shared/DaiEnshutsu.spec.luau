@@ -1,6 +1,7 @@
 --!strict
 local Config = require("./Config")
 local DaiEnshutsu = require("./DaiEnshutsu")
+local Dankai = require("./Dankai")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -218,6 +219,41 @@ test(
 		expect(DaiEnshutsu.gekihaWakuOf({ "Tsujo" }, 4)).toBe(true)
 		expect(DaiEnshutsu.gekihaWakuOf({ "Tsujo", "Kiki" }, 4)).toBe(false)
 		expect(DaiEnshutsu.gekihaWakuOf({ "Tsujo", "Tsujo", "Tsujo", "Tsujo" }, 4)).toBe(false)
+	end
+)
+
+test(
+	"撃破の札の空きの判定は、保持している知らせ・先頭を譲っている枠・残して出している目標の枠を数えない（残す枠は上限の側で引いてある）",
+	function()
+		expect(DaiEnshutsu.gekihaKazoeruOf(false, false, false)).toBe(true)
+		expect(DaiEnshutsu.gekihaKazoeruOf(true, false, false)).toBe(false)
+		expect(DaiEnshutsu.gekihaKazoeruOf(false, true, false)).toBe(false)
+		expect(DaiEnshutsu.gekihaKazoeruOf(false, false, true)).toBe(false)
+
+		-- 伊賀2のタッチの配置（上限 1 件）。残す目標の枠だけが出ている間は札を出す。#159 で残す枠を足したときは、残す枠も
+		-- 数えていたので、戦闘の間ずっと出なかった
+		local touchMax = Dankai.shiraseJogenOf(Config.TouchControls.HikeiNoticeMax, true)
+		expect(touchMax).toBe(1)
+		local function shuruiOf(
+			waku: { { hoji: boolean, yuzuri: boolean, nokoshi: boolean } }
+		): { DaiEnshutsu.ShiraseShurui }
+			local shurui: { DaiEnshutsu.ShiraseShurui } = {}
+			for _, w in waku do
+				if DaiEnshutsu.gekihaKazoeruOf(w.hoji, w.yuzuri, w.nokoshi) then
+					table.insert(shurui, "Tsujo")
+				end
+			end
+			return shurui
+		end
+		local nokoshi = { hoji = false, yuzuri = false, nokoshi = true }
+		local shirase = { hoji = false, yuzuri = false, nokoshi = false }
+		expect(DaiEnshutsu.gekihaWakuOf(shuruiOf({ nokoshi }), touchMax)).toBe(true)
+		-- ほかの知らせが来たら隠す（知らせを消さない）のは今までどおり
+		expect(DaiEnshutsu.gekihaWakuOf(shuruiOf({ nokoshi, shirase }), touchMax)).toBe(false)
+		-- PC の並び（上限 4 → 残す枠で 3）。残す枠のほかに 2 件までは出し、3 件で埋まる
+		local pcMax = Dankai.shiraseJogenOf(4, true)
+		expect(DaiEnshutsu.gekihaWakuOf(shuruiOf({ nokoshi, shirase, shirase }), pcMax)).toBe(true)
+		expect(DaiEnshutsu.gekihaWakuOf(shuruiOf({ nokoshi, shirase, shirase, shirase }), pcMax)).toBe(false)
 	end
 )
 
