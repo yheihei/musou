@@ -230,6 +230,9 @@ local PC_GEKIHASU_HEIGHT = 96
 -- 上部の戦況と撃破数の枠の間の幅と、撃破数の枠を縮める下限（これより小さくなる窓では右上に置かず、右下のままにする）
 local PC_TOP_YOSE = 6
 local PC_GEKIHASU_STATUS_GAP = 10
+-- スマホの小さい画面のタッチの配置で、上部の戦況をトップバーの空きへ寄せるときの、空きの左右の端（Roblox の操作・ノッチ）
+-- からあける幅（実際のピクセル。#182 の PM判断 2026-11-18）
+local SUMAHO_JOKYO_GAP = 8
 local PC_GEKIHASU_SCALE_MIN = 0.65
 -- GuiService の値を渡さないとき（テストと、窓の大きさだけの判断）に使うトップバーの高さと、左の Roblox のボタンの右端
 local PC_TOPBAR_HEIGHT = 58
@@ -427,6 +430,27 @@ function TouchLayout.pcJokyoYOf(width: number, topbar: Topbar?): number
 		return PC_TOP_YOSE - bar.height
 	end
 	return BATTLE_STATUS_TOP
+end
+
+-- スマホの小さい画面のタッチの配置での、上部の戦況の枠の上端の y（安全な範囲の座標。実際のピクセル）。#182 の PM判断
+-- 2026-11-18（本人の「兵数と士気の表示のUIを上の画面のギリギリのとこまで」「目的はスマホ時の視認性」）。width は安全な範囲の
+-- 幅（実際のピクセル）、scale は戦闘の画面を縮める倍率、topbar は狭く見積もったトップバーの値（Ui.sumahoTopbar）。
+-- 縮めた枠が、トップバーの空きに左右とも SUMAHO_JOKYO_GAP をあけて入れば、トップバーの空きの中（画面の上端から
+-- PC_TOP_YOSE。y は負）。入らないか、トップバーの値が無ければ、今までどおりトップバーの下（BATTLE_STATUS_TOP × scale）。
+-- 入れるために枠を縮めない（文字の大きさは変えない）。枠は上へ動くだけなので、今までの範囲を避けている部品とは重ならない
+function TouchLayout.sumahoJokyoYOf(width: number, scale: number, topbar: Topbar?): number
+	local shita = BATTLE_STATUS_TOP * scale
+	if not topbar or topbar.height <= 0 then
+		return shita
+	end
+	local placed = BATTLE_STATUS_WIDTH * scale
+	local left = (width - placed) / 2
+	local akiLeft = math.max(topbar.left, 0)
+	local akiRight = math.min(topbar.right, width)
+	if left - SUMAHO_JOKYO_GAP < akiLeft or left + placed + SUMAHO_JOKYO_GAP > akiRight then
+		return shita
+	end
+	return math.min(PC_TOP_YOSE - topbar.height, shita)
 end
 
 -- PC の撃破数を右上に置けないときの右下の枠の範囲（今までの大きさ。連続撃破の帯と秘計の枚はこの上に積む）

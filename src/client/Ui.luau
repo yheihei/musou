@@ -411,13 +411,16 @@ end
 -- touchPosition と touchAnchor を渡すと、タッチの配置の間はその位置（縮める前の値）と AnchorPoint に移す。
 -- scaleOf を渡すと、タッチの配置の間の部品の倍率を、戦闘の画面の倍率から scaleOf で決める（読ませる部品を読める下限で止めるとき）。
 -- 元の位置と AnchorPoint は、呼んだときの値を覚えておき、タッチの配置をやめたら戻す。pcPlace を渡すと、タッチの配置でない間の
--- 位置と AnchorPoint と倍率を pcPlace で決める（窓の大きさとトップバーで変わる部品。返り値の関数を呼ぶと置き直す）
+-- 位置と AnchorPoint と倍率を pcPlace で決める（窓の大きさとトップバーで変わる部品。返り値の関数を呼ぶと置き直す）。
+-- touchPlace を渡すと、タッチの配置の間の位置を touchPlace で決める（倍率を受け取り、実際のピクセルの位置を返す。nil を
+-- 返したら今までどおり。スマホの小さい画面でトップバーの空きへ寄せる上部の戦況。倍率と AnchorPoint は変えない）
 function Ui.fitTouchLayout(
 	object: GuiObject,
 	touchPosition: UDim2?,
 	touchAnchor: Vector2?,
 	scaleOf: ((scale: number) -> number)?,
-	pcPlace: (() -> (UDim2, Vector2?, number?))?
+	pcPlace: (() -> (UDim2, Vector2?, number?))?,
+	touchPlace: ((scale: number) -> UDim2?)?
 ): () -> ()
 	local basePosition = object.Position
 	local baseAnchor = object.AnchorPoint
@@ -438,6 +441,16 @@ function Ui.fitTouchLayout(
 		-- 大きさの割合に直す（上部の戦況・ミニマップ・秘計の知らせ・左下の枠が、仮の大きさの中に並ぶ。#125。前は実際の窓の
 		-- 右端・真ん中・下端に並び、仮の大きさで決めた操作ボタンや会話の枠と画で重なって見えた）。仮の大きさが無ければ今までどおり
 		local giji = Players.LocalPlayer:GetAttribute(SmallScreen.SIZE_ATTRIBUTE)
+		local placed = if layout.active and touchPlace then touchPlace(scale) else nil
+		if placed then
+			object.Position = if typeof(giji) == "Vector2"
+				then UDim2.fromOffset(
+					placed.X.Scale * giji.X + placed.X.Offset,
+					placed.Y.Scale * giji.Y + placed.Y.Offset
+				)
+				else placed
+			return
+		end
 		if layout.active and typeof(giji) == "Vector2" then
 			object.Position = UDim2.fromOffset(
 				position.X.Scale * giji.X + position.X.Offset * scale,
@@ -465,6 +478,20 @@ function Ui.topbar(): TouchLayout.Topbar
 	local inset = GuiService:GetGuiInset()
 	local band = GuiService.TopbarInset
 	return { height = inset.Y, left = band.Min.X, right = band.Max.X }
+end
+
+-- スマホの小さい画面のタッチの配置で、上部の戦況をトップバーの空きへ寄せるか（TouchLayout.sumahoJokyoYOf）を決めるための、
+-- 狭く見積もったトップバーの値（#182 の PM判断 2026-11-18）。ノッチのある端末で GuiService.TopbarInset の横の値が画面の左端
+-- からか安全な範囲の左端からかを実機で測っていないので、どちらでも Roblox の操作とノッチに掛からない範囲にする（左は値の
+-- まま、右は安全な範囲の左端のずれ origin を引く）。高さは、安全な範囲より上の高さとトップバーの空きの高さの小さいほう
+function Ui.sumahoTopbar(origin: number): TouchLayout.Topbar
+	local inset = GuiService:GetGuiInset()
+	local band = GuiService.TopbarInset
+	return {
+		height = math.min(inset.Y, band.Height),
+		left = band.Min.X,
+		right = band.Max.X - math.max(origin, 0),
+	}
 end
 
 -- トップバーの空きが変わったときに呼ぶ
@@ -645,6 +672,11 @@ end
 -- 仮の大きさでなく実際の画面に並ぶので、PC の配置で部品が重なるかはこの大きさで決める
 function Ui.realSafeAreaSize(): Vector2
 	return getSafeAreaProbe().AbsoluteSize
+end
+
+-- 安全な範囲の左端の、画面の左端からのずれ（ノッチのある端末の横画面で 0 より大きい。Ui.sumahoTopbar に渡す）
+function Ui.safeAreaOriginX(): number
+	return getSafeAreaProbe().AbsolutePosition.X
 end
 
 -- 小さい画面でタッチを使っているか（スマホ横画面の配置にするか）

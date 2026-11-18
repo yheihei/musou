@@ -294,8 +294,16 @@ local function buildGui(): Gui
 	local screen = Ui.screenGui("BattleStatus", Ui.Layer.BattleStatus, { panel })
 	screen.Enabled = false
 	-- PC はトップバーの空きの中へ寄せる（入らない窓はトップバーの下）
+	-- スマホの小さい画面のタッチの配置も、縮めた枠がトップバーの空きに入ればその中へ寄せる（#182 の PM判断 2026-11-18。
+	-- 入らなければトップバーの下のまま。タブレットのタッチの配置は変えない）
 	local refreshPanel = Ui.fitTouchLayout(panel, nil, nil, nil, function()
 		return UDim2.new(0.5, 0, 0, TouchLayout.pcJokyoYOf(Ui.realSafeAreaSize().X, Ui.topbar()))
+	end, function(scale: number): UDim2?
+		if not Ui.isSumaho() then
+			return nil
+		end
+		local y = TouchLayout.sumahoJokyoYOf(Ui.safeAreaSize().X, scale, Ui.sumahoTopbar(Ui.safeAreaOriginX()))
+		return UDim2.new(0.5, 0, 0, y)
 	end)
 	Ui.onSafeAreaChanged(refreshPanel)
 	Ui.onTopbarChanged(refreshPanel)

@@ -863,6 +863,45 @@ test("PC の狭い窓では、左下の台詞の枠と重なるなら詳細を�
 end)
 
 test(
+	"スマホの戦況は、縮めた枠がトップバーの空きに入れば空きの中へ寄せる（#182）",
+	function()
+		-- 844×390 の端末の横画面（安全な範囲 750×332 を想定）。倍率 0.55 で枠の幅は 308、左端 221・右端 529
+		local topbar = { height = 58, left = 150, right = 750 }
+		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, topbar)).toBe(6 - 58)
+		-- トップバーの高さが違っても、画面の上端からの余白は同じ
+		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, { height = 36, left = 150, right = 750 })).toBe(6 - 36)
+		-- 広い端末（932×430、安全な範囲 814）でも同じ
+		expect(TouchLayout.sumahoJokyoYOf(814, 0.6, { height = 58, left = 150, right = 814 })).toBe(6 - 58)
+	end
+)
+
+test(
+	"スマホの戦況は、トップバーの空きが左右どちらかで足りなければトップバーの下のまま（#182）",
+	function()
+		-- 左の Roblox の操作が広い（枠の左端 221 から 8 あけられない）
+		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, { height = 58, left = 214, right = 750 })).toBe(8 * 0.55)
+		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, { height = 58, left = 213, right = 750 })).toBe(6 - 58)
+		-- 右が狭い（枠の右端 529 から 8 あけられない。ノッチの側のずれを引いた値）
+		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, { height = 58, left = 150, right = 536 })).toBe(8 * 0.55)
+		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, { height = 58, left = 150, right = 537 })).toBe(6 - 58)
+		-- 空きの右端が安全な範囲の幅を超えていても、幅までで数える
+		expect(TouchLayout.sumahoJokyoYOf(320, 0.55, { height = 58, left = 0, right = 9999 })).toBe(8 * 0.55)
+		-- 倍率が大きく枠が広いと入らない（枠は縮めない）
+		expect(TouchLayout.sumahoJokyoYOf(750, 1, { height = 58, left = 150, right = 750 })).toBe(8)
+	end
+)
+
+test(
+	"スマホの戦況は、トップバーの値が無いか高さが無ければトップバーの下のまま（#182）",
+	function()
+		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, nil)).toBe(8 * 0.55)
+		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, { height = 0, left = 150, right = 750 })).toBe(8 * 0.55)
+		-- トップバーがごく低いときも、今までの位置より下げない
+		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, { height = 2, left = 150, right = 750 })).toBe(4)
+	end
+)
+
+test(
 	"PC のどの大きさの窓でも、詳細は置けたら画面に収まり、ほかの PC の部品と重ならない",
 	function()
 		local failures = {}
