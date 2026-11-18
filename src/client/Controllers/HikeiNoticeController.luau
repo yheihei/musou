@@ -820,6 +820,35 @@ local function gekihaMieruOf(): boolean
 		and DaiEnshutsu.gekihaWakuOf(shurui, maxNotices())
 end
 
+-- 残して出している目標の枠を、今見せるか決め直す（Dankai.nokoshiMieruOf。#159）。タッチの配置では、ほかの知らせか撃破の札が
+-- 見えている間は隠し（並びを 1 段で使う。2 段目が操作ボタンに掛からないように）、消えたら戻す。隠しても枠は消さない（文と
+-- 段の進みは今までどおり）。確認用に List の Attribute の NokoshiMieru に書く
+local function nokoshiMieruKimeru()
+	local current = nokoshi
+	if not current or not current.panel.Parent then
+		list:SetAttribute("NokoshiMieru", false)
+		return
+	end
+	local hoka = if gekiha.panel.Visible then 1 else 0
+	for _, panel in shown do
+		local labels = orikaeshiOf[panel]
+		if
+			DaiEnshutsu.gekihaKazoeruOf(
+				labels ~= nil and labels.hoji == true,
+				yuzuriOf[panel] == true,
+				panel == current.panel
+			)
+		then
+			hoka += 1
+		end
+	end
+	local mieru = Dankai.nokoshiMieruOf(Ui.touchLayout().active, hoka)
+	if current.panel.Visible ~= mieru then
+		current.panel.Visible = mieru
+	end
+	list:SetAttribute("NokoshiMieru", mieru)
+end
+
 local haichi: (dashita: Frame?) -> ()
 
 -- 見えている会話の枠の実物（PlayerGui.BattleSerifu.Panel・PlayerGui.Dialogue.Panel。KaiwaMado の枠）の範囲（AbsolutePosition・
@@ -2262,6 +2291,7 @@ haichi = function(dashita: Frame?)
 	if not ok then
 		warn("HikeiNoticeController: 知らせの置き場所を決められない", err)
 	end
+	nokoshiMieruKimeru()
 end
 
 -- 撃破の札の枠を出すか決め直す
@@ -2939,6 +2969,7 @@ local function nokoshiKimeru()
 		afureWoKesu()
 	end
 	list:SetAttribute("NokoshiMokuhyo", text or "")
+	nokoshiMieruKimeru()
 end
 
 -- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」など）。金の帯と見出しだけで出し、効果音を添える。ほかの知らせで
@@ -2984,6 +3015,7 @@ local function mokuhyoKesu()
 		remove(panel)
 	end
 	list:SetAttribute("NokoshiMokuhyo", "")
+	list:SetAttribute("NokoshiMieru", false)
 	SoundPlayer.stopUi(Mokuhyo.OTO)
 	MokuhyoKanri.kesu()
 end

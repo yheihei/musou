@@ -266,3 +266,14 @@ test(
 		expect(Dankai.shiraseJogenOf(1, true)).toBe(1)
 	end
 )
+
+test(
+	"残して出している目標の枠は、タッチの配置ではほかの枠が見えている間だけ隠す（並びを 1 段で使う）。PC はいつも見せる",
+	function()
+		expect(Dankai.nokoshiMieruOf(false, 0)).toBe(true)
+		expect(Dankai.nokoshiMieruOf(false, 3)).toBe(true)
+		expect(Dankai.nokoshiMieruOf(true, 0)).toBe(true)
+		expect(Dankai.nokoshiMieruOf(true, 1)).toBe(false)
+		expect(Dankai.nokoshiMieruOf(true, 2)).toBe(false)
+	end
+)

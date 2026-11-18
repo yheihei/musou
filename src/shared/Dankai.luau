@@ -156,6 +156,14 @@ function Dankai.shiraseJogenOf(jogen: number, nokoshiAri: boolean): number
 	return if nokoshiAri then math.max(jogen - 1, 1) else jogen
 end
 
+-- 残して出している目標の枠を、今見せるか。タッチの配置は知らせの並びを 1 段で使う前提（見えている知らせの上限が 1 件。会話の
+-- 枠の下へ寄せた並びが 2 段になると、スマホの 844×390 で 2 段目がガードのボタンに掛かった。2026-11-18 の Studio）なので、
+-- ほかの知らせか撃破の札が見えている間は隠し、消えたら戻す。hoka は並びに見えているほかの枠の数。タッチの配置でなければ
+-- いつも見せる
+function Dankai.nokoshiMieruOf(touch: boolean, hoka: number): boolean
+	return not touch or hoka <= 0
+end
+
 -- 出撃ごとの記録を新しく作る。段階の目標の無いステージは nil
 function Dankai.new(stageId: string): State?
 	if not definitions[stageId] then
