@@ -235,6 +235,7 @@
 | `Selection.Stage.Title`（ストーリーとステージ） | `src/client/Selection/ZenmenStage.luau:298` |
 | `Selection.Stage.Closed.*`（準備中・未開放の4つ） | `src/client/Selection/ZenmenStage.luau:38-41` |
 | `Selection.Stage.LeaderFallback`（リーダー） | `src/client/Selection/ZenmenStage.luau:491` |
+| `Selection.Stage.HintUnsaved`（クリアの記録を保存できていない。文は `Progress.luau`） | `src/client/Selection/ZenmenStage.luau:499`（リーダーにも、リーダー以外にも、同じ1行に出す） |
 | `Selection.Character.Title`（キャラクター） | `src/client/Selection/ZenmenCharacter.luau:122` |
 | `Selection.Character.Reason.*`（選べない理由の5つ） | `src/client/Selection/ZenmenCharacter.luau:55-59` |
 | `Selection.Hikei.Title`（秘計。hikei-tokugi.md） | `src/client/Selection/ZenmenHikei.luau:157` |
