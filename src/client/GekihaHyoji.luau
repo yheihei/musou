@@ -1224,6 +1224,9 @@ function GekihaHyoji.refreshActive()
 		me == nil or me.waiting,
 		not eventVisibleOf()
 	)
+	-- 撃破数の枠はロビーと途中参加の待機の間は隠す（前の戦闘の数をロビーへ持ち越さない。#159）
+	getGui().frame.Visible =
+		BattleStatus.gekihasuDasuOf(if partyState then partyState.phase else nil, me == nil or me.waiting)
 	if active ~= state.active then
 		GekihaEnshutsu.setActive(state, active, player:GetAttribute("Gekihasu"))
 		if not active then

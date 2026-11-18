@@ -82,6 +82,13 @@ function BattleStatus.isVisible(phase: RemoteSchema.Phase?, waiting: boolean, pl
 	return phase == "Battle" and not waiting and not playing
 end
 
+-- HUD の撃破数の枠（GekihaHyoji の Gekihasu）を出すか。ロビー（出撃前・帰還の後）と途中参加の待機の間は出さない
+-- （#159 の PM判断 2026-11-18。前の戦闘の撃破数が、ロビーへ戻った後の出撃前の画面の右上に残って見えた）。イベントシーン・
+-- 戦闘・決着・リザルトの間は今までどおり出す（撃破数の数え方と出撃の初期化は変えない。再出撃は戦闘のフェーズのまま）
+function BattleStatus.gekihasuDasuOf(phase: RemoteSchema.Phase?, waiting: boolean): boolean
+	return phase ~= nil and phase ~= "Lobby" and not waiting
+end
+
 -- 残り時間（秒）を「分:秒」で書く。分は桁をそろえず、60 分を超えても分で数える。残り時間が無ければ NO_REMAINING
 function BattleStatus.formatRemaining(seconds: number?): string
 	if seconds == nil then

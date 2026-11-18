@@ -27,6 +27,26 @@ test("イベントシーンの再生中は出さない", function()
 	expect(BattleStatus.isVisible("Battle", false, true)).toBe(false)
 end)
 
+test(
+	"撃破数の枠は、ロビーと待機の間とパーティーの状態が届く前は出さない（#159）",
+	function()
+		expect(BattleStatus.gekihasuDasuOf("Lobby", false)).toBe(false)
+		expect(BattleStatus.gekihasuDasuOf(nil, false)).toBe(false)
+		for _, phase in RemoteSchema.phases do
+			expect(BattleStatus.gekihasuDasuOf(phase, true)).toBe(false)
+		end
+	end
+)
+
+test(
+	"撃破数の枠は、イベントシーン・戦闘・決着・リザルトの出撃メンバーには出す（#159）",
+	function()
+		for _, phase in { "EventScene", "Battle", "Ketchaku", "Result" } :: { RemoteSchema.Phase } do
+			expect(BattleStatus.gekihasuDasuOf(phase, false)).toBe(true)
+		end
+	end
+)
+
 test("残り時間は分:秒で書き、分の桁はそろえない", function()
 	expect(BattleStatus.formatRemaining(2400)).toBe("40:00")
 	expect(BattleStatus.formatRemaining(754)).toBe("12:34")
