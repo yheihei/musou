@@ -2217,3 +2217,79 @@ test("候補 F は固定札の無い配置では置かない（FudaNashi）", fu
 	expect(f.kakaru[1]).toBe("FudaNashi")
 	expect(f.shikai).toBe("-")
 end)
+
+-- 残して出す目標の枠ともう 1 段が入るか（#159 の PM判断 2026-11-19）。並びの元の場所と会話の枠は、2026-11-19 の Studio の
+-- 実測（タブレット 1179×819 = 並び (623,84)・知らせの幅 320・会話の枠 (320,84 627×116)・ガード (999,571 68×68)、
+-- 狭い 844×390 = 並び (425,51)・幅 274（並びの単位 320 × 0.857）・会話の枠 (293,54 406×79)・ガード (670,225 57×57)）
+local function danAkiOf(
+	x: number,
+	y: number,
+	haba: number,
+	scale: number,
+	dan: number,
+	kaiwa: Rect?,
+	guard: Rect,
+	kaiwaOsu: boolean?,
+	kaiwaTashi: number?
+): boolean
+	return HikeiNoticeOrikaeshi.danAkiOf({
+		x = x,
+		y = y,
+		haba = haba,
+		scale = scale,
+		narabiAida = HudKankaku.Narabi,
+		dan = dan,
+		kaiwa = kaiwa,
+		aida = Config.KaiwaWaku.Aida,
+		kaiwaOsu = kaiwaOsu,
+		kaiwaTashi = kaiwaTashi,
+		botan = { { name = "Guard", rect = guard } },
+	})
+end
+
+test(
+	"広いタブレットのタッチの配置は、会話の枠の下へ寄せても 2 段が操作ボタンに掛からない",
+	function()
+		local guard: Rect = { x = 999, y = 571, width = 68, height = 68 }
+		local kaiwa: Rect = { x = 320, y = 84, width = 627, height = 116 }
+		expect(danAkiOf(623, 84, 320, 1, 2, nil, guard)).toBe(true)
+		expect(danAkiOf(623, 84, 320, 1, 2, kaiwa, guard)).toBe(true)
+	end
+)
+
+test(
+	"狭い 844×390 のタッチの配置は、会話の枠が無ければ 2 段が入り、会話の枠の下へ寄せると 2 段目がガードのボタンに掛かる（1 段なら掛からない）",
+	function()
+		local guard: Rect = { x = 670, y = 225, width = 57, height = 57 }
+		local kaiwa: Rect = { x = 293, y = 54, width = 406, height = 79 }
+		local scale = 274 / 320
+		expect(danAkiOf(425, 51, 320, scale, 2, nil, guard)).toBe(true)
+		expect(danAkiOf(425, 51, 320, scale, 2, kaiwa, guard)).toBe(false)
+		expect(danAkiOf(425, 51, 320, scale, 1, kaiwa, guard)).toBe(true)
+		-- 2026-11-18 の 844×390 のスマホの実測（会話の枠 (412,54 286×76)。寄せた 2 段目 y192〜240 がガードに 29×15px）
+		expect(danAkiOf(425, 51, 320, scale, 2, { x = 412, y = 54, width = 286, height = 76 }, guard)).toBe(false)
+	end
+)
+
+test(
+	"2 段が入るかは、会話の枠と横に離れていれば寄せずに決め、0 段はいつも入る",
+	function()
+		local guard: Rect = { x = 670, y = 225, width = 57, height = 57 }
+		local scale = 274 / 320
+		-- 枠が並びの左に aida 以上離れている: 寄せない（並びは元の場所のまま 2 段が入る）
+		local hanareta: Rect = { x = 100, y = 54, width = 425 - 100 - Config.KaiwaWaku.Aida, height = 79 }
+		expect(danAkiOf(425, 51, 320, scale, 2, hanareta, guard)).toBe(true)
+		-- 並びがもう枠の下にある: 寄せない
+		expect(danAkiOf(425, 51, 320, scale, 2, { x = 293, y = 0, width = 406, height = 40 }, guard)).toBe(true)
+		-- 並びが枠の上に aida 以上あけて収まる: 寄せない。実描画の直し（kaiwaOsu）が付いたら寄せる
+		local shita: Rect = { x = 293, y = 51 + 104 + Config.KaiwaWaku.Aida + 2, width = 406, height = 30 }
+		expect(danAkiOf(425, 51, 320, scale, 2, shita, { x = 670, y = 300, width = 57, height = 57 })).toBe(true)
+		expect(danAkiOf(425, 51, 320, scale, 2, shita, { x = 670, y = 300, width = 57, height = 57 }, true)).toBe(false)
+		expect(danAkiOf(425, 51, 320, scale, 0, nil, guard)).toBe(true)
+		-- 足すピクセル（kaiwaTashi）の分だけ下がる
+		local kaiwa: Rect = { x = 293, y = 54, width = 406, height = 79 }
+		local hikui: Rect = { x = 670, y = 133 + Config.KaiwaWaku.Aida + 104, width = 57, height = 57 }
+		expect(danAkiOf(425, 51, 320, scale, 2, kaiwa, hikui)).toBe(true)
+		expect(danAkiOf(425, 51, 320, scale, 2, kaiwa, hikui, nil, 3)).toBe(false)
+	end
+)

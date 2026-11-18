@@ -1732,6 +1732,54 @@ function HikeiNoticeOrikaeshi.haichiOf(input: HaichiInput): HaichiKekka
 	error("HikeiNoticeOrikaeshi.haichiOf: 置き場所が決まらない")
 end
 
+export type DanAkiInput = {
+	-- 並びの左上（実際のピクセル。会話の枠の下へ寄せる前）、知らせ1件の幅（並びの単位）、並びを縮める倍率、知らせどうしの間
+	x: number,
+	y: number,
+	haba: number,
+	scale: number,
+	narabiAida: number,
+	-- 置く段の数（元の高さ HEIGHT の枠）
+	dan: number,
+	-- 出している会話の枠（実際のピクセル）と、枠との間。kaiwaOsu・kaiwaTashi は haichiOf と同じ実描画の直し
+	kaiwa: Rect?,
+	aida: number,
+	kaiwaOsu: boolean?,
+	kaiwaTashi: number?,
+	-- 操作ボタン（buhinOf の botan）
+	botan: { Buhin },
+}
+
+-- 並びの元の場所に、元の幅・元の高さの枠を dan 段置いたとき、操作ボタンに掛からないか（#159 の PM判断 2026-11-19。残して出す
+-- 目標の枠ともう 1 段を、タッチの配置で並べてよいかを決める）。今出している件数ではなく、dan 段を置いたと仮定した範囲で
+-- 決める（出し分けの結果で答えが変わらないように。会話の枠の下へ寄せる高さも、その範囲で haichiOf と同じ決まりで出す）。
+-- 掛かるかは Moto と同じく、ボタンの範囲との重なりだけを見る
+function HikeiNoticeOrikaeshi.danAkiOf(input: DanAkiInput): boolean
+	local takasa = HikeiNoticeOrikaeshi.narabiTakasaOf(
+		table.create(math.max(input.dan, 0), HikeiNoticeOrikaeshi.HEIGHT),
+		input.narabiAida
+	)
+	local rect: Rect = { x = input.x, y = input.y, width = input.haba * input.scale, height = takasa * input.scale }
+	if rect.height <= 0 then
+		return true
+	end
+	if input.kaiwa then
+		local kaiwa = HikeiNoticeOrikaeshi.marumeOf(input.kaiwa)
+		local r = HikeiNoticeOrikaeshi.marumeOf(rect)
+		local shita = kaiwa.y + kaiwa.height + input.aida + math.max(input.kaiwaTashi or 0, 0)
+		local yoko = r.x < kaiwa.x + kaiwa.width + input.aida and kaiwa.x < r.x + r.width + input.aida
+		if yoko and r.y < shita and (input.kaiwaOsu or aidaOf(r, kaiwa) < input.aida - 1e-6) then
+			rect.y = math.max(shita, rect.y)
+		end
+	end
+	for _, b in input.botan do
+		if TouchLayout.overlaps(rect, b.rect) then
+			return false
+		end
+	end
+	return true
+end
+
 -- 並びの範囲（実際のピクセル）と会話の枠から、並びの先頭の知らせの左上（実際のピクセル）。会話の枠の下へ寄せた位置
 function HikeiNoticeOrikaeshi.hidariueOf(narabi: Rect, kaiwa: Rect?): (number, number)
 	return narabi.x, narabi.y + KaiwaWaku.oshiOf(kaiwa, narabi)

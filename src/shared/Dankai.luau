@@ -156,12 +156,29 @@ function Dankai.shiraseJogenOf(jogen: number, nokoshiAri: boolean): number
 	return if nokoshiAri then math.max(jogen - 1, 1) else jogen
 end
 
--- 残して出している目標の枠を、今見せるか。タッチの配置は知らせの並びを 1 段で使う前提（見えている知らせの上限が 1 件。会話の
--- 枠の下へ寄せた並びが 2 段になると、スマホの 844×390 で 2 段目がガードのボタンに掛かった。2026-11-18 の Studio）なので、
--- ほかの知らせか撃破の札が見えている間は隠し、消えたら戻す。hoka は並びに見えているほかの枠の数。タッチの配置でなければ
--- いつも見せる
-function Dankai.nokoshiMieruOf(touch: boolean, hoka: number): boolean
-	return not touch or hoka <= 0
+-- 残して出している目標の枠を、今見せるか（#159 の PM判断 2026-11-19）。
+-- - タッチの配置でなければ、いつも見せる
+-- - スマホの小さい画面は、並びを 1 段で使う（会話の枠の下へ寄せた並びが 2 段になると、844×390 で 2 段目がガードのボタンに
+--   掛かった。2026-11-18 の Studio）。ほかの知らせか撃破の札が見えている間は隠し、消えたら戻す
+-- - タブレットのタッチの配置は、残す枠ともう 1 段が操作ボタンに掛からずに入る（niDan。HikeiNoticeOrikaeshi.danAkiOf）なら
+--   2 段で見せたままにする。入らない間は、ほかの知らせが見えている間だけ隠す。撃破の札では隠さない（札の側を出さない。
+--   fudaNaraberuOf。連続撃破が続く間、今の目標が読めなくならないように）
+-- shirase は並びに見えているほかの知らせの数（撃破の札を除く）、fuda は撃破の札が並びに見えているか
+function Dankai.nokoshiMieruOf(touch: boolean, sumaho: boolean, niDan: boolean, shirase: number, fuda: boolean): boolean
+	if not touch then
+		return true
+	end
+	if sumaho then
+		return shirase <= 0 and not fuda
+	end
+	return niDan or shirase <= 0
+end
+
+-- 撃破の札を、知らせの並びに出してよいか（#159 の PM判断 2026-11-19）。タブレットのタッチの配置で、目標を残して出していて、
+-- 残す枠ともう 1 段が操作ボタンに掛からずに入らない間は出さない（狭いときは今の目標を先に残し、連続撃破の札を見送る）。
+-- スマホの小さい画面と PC は今までどおり（スマホは連続撃破の札をもともと出さない。GekihaEnshutsu.fudaDasuOf）
+function Dankai.fudaNaraberuOf(touch: boolean, sumaho: boolean, niDan: boolean, nokoshiAri: boolean): boolean
+	return not (touch and not sumaho and nokoshiAri and not niDan)
 end
 
 -- 出撃ごとの記録を新しく作る。段階の目標の無いステージは nil

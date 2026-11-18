@@ -795,6 +795,38 @@ local function katachiWoAteru(
 	labels.detail.TextTruncate = Enum.TextTruncate.None
 end
 
+-- 残して出す目標の枠ともう 1 段が、今の並びの場所に操作ボタンへ掛からずに入るか（#159 の PM判断 2026-11-19。
+-- HikeiNoticeOrikaeshi.danAkiOf。今出している件数に関係なく、2 段を置いたと仮定した範囲で決める）。タッチの配置でなければ
+-- 入る。確認用に List の Attribute の NiDanAki に書く（スマホの小さい画面では決まりに使わず、値だけ書く）
+local niDanAki = true
+-- 決め直して、変わったかを返す
+local function niDanKimeru(): boolean
+	local layout = Ui.touchLayout()
+	local placement = if layout.active then layout.placement else nil
+	local aki = true
+	if placement then
+		local scaler = list:FindFirstChild("TouchScale")
+		local position = list.AbsolutePosition
+		aki = HikeiNoticeOrikaeshi.danAkiOf({
+			x = position.X,
+			y = position.Y,
+			haba = noticeWidth(),
+			scale = if scaler and scaler:IsA("UIScale") then scaler.Scale else 1,
+			narabiAida = GAP,
+			dan = 2,
+			kaiwa = Ui.kaiwaWaku(),
+			aida = Config.KaiwaWaku.Aida,
+			kaiwaOsu = kaiwaOsu,
+			kaiwaTashi = kaiwaTashi,
+			botan = (HikeiNoticeOrikaeshi.buhinOf(placement, nil, true)),
+		})
+	end
+	local kawatta = aki ~= niDanAki
+	niDanAki = aki
+	list:SetAttribute("NiDanAki", aki)
+	return kawatta
+end
+
 -- 撃破の札の枠を出すか。中身があり、危機の知らせが無く、ほかの知らせで並びが埋まっていなければ出す（保持している秘計の
 -- 知らせは見えていないので数えない。残して出している目標の枠も数えない。その分は maxNotices が上限から引いてあり、ここでも
 -- 数えると二重になって、上限 1 件のタッチの配置では伊賀2の戦闘の間ずっと札が出なかった。#159）
@@ -815,21 +847,24 @@ local function gekihaMieruOf(): boolean
 	end
 	local fuda = gekiha.fuda
 	-- スマホの小さい画面では、連続撃破の数を枠に出さない（端に縮めた節目の文は出す。GekihaEnshutsu.fudaDasuOf）
+	-- タブレットのタッチの配置で、目標を残して出していて 2 段が入らない間は、札を見送る（Dankai.fudaNaraberuOf。#159）
 	return fuda ~= nil
 		and GekihaEnshutsu.fudaDasuOf(fuda, Ui.isSumaho())
+		and Dankai.fudaNaraberuOf(Ui.touchLayout().active, Ui.isSumaho(), niDanAki, nokoshi ~= nil)
 		and DaiEnshutsu.gekihaWakuOf(shurui, maxNotices())
 end
 
--- 残して出している目標の枠を、今見せるか決め直す（Dankai.nokoshiMieruOf。#159）。タッチの配置では、ほかの知らせか撃破の札が
--- 見えている間は隠し（並びを 1 段で使う。2 段目が操作ボタンに掛からないように）、消えたら戻す。隠しても枠は消さない（文と
--- 段の進みは今までどおり）。確認用に List の Attribute の NokoshiMieru に書く
+-- 残して出している目標の枠を、今見せるか決め直す（Dankai.nokoshiMieruOf。#159）。スマホの小さい画面のタッチの配置では、ほかの
+-- 知らせか撃破の札が見えている間は隠し（並びを 1 段で使う。2 段目が操作ボタンに掛からないように）、消えたら戻す。タブレットの
+-- タッチの配置では、2 段が操作ボタンに掛からずに入る（niDanAki）なら見せたままにし、入らない間はほかの知らせが見えている間だけ
+-- 隠す（PM判断 2026-11-19）。隠しても枠は消さない（文と段の進みは今までどおり）。確認用に List の Attribute の NokoshiMieru に書く
 local function nokoshiMieruKimeru()
 	local current = nokoshi
 	if not current or not current.panel.Parent then
 		list:SetAttribute("NokoshiMieru", false)
 		return
 	end
-	local hoka = if gekiha.panel.Visible then 1 else 0
+	local hoka = 0
 	for _, panel in shown do
 		local labels = orikaeshiOf[panel]
 		if
@@ -842,7 +877,7 @@ local function nokoshiMieruKimeru()
 			hoka += 1
 		end
 	end
-	local mieru = Dankai.nokoshiMieruOf(Ui.touchLayout().active, hoka)
+	local mieru = Dankai.nokoshiMieruOf(Ui.touchLayout().active, Ui.isSumaho(), niDanAki, hoka, gekiha.panel.Visible)
 	if current.panel.Visible ~= mieru then
 		current.panel.Visible = mieru
 	end
@@ -2273,7 +2308,9 @@ haichi = function(dashita: Frame?)
 		local saki = dashita
 		for _ = 1, 8 do
 			haichiMouIchido = false
-			if haichiIkkai(saki) then
+			-- 2 段が入るかが変わったとき（会話の枠が出た・消えた、配置が変わった）も、撃破の札の枠を決め直す（#159）
+			local niDanKawatta = niDanKimeru()
+			if haichiIkkai(saki) or niDanKawatta then
 				local mieru = gekihaMieruOf()
 				if gekiha.panel.Visible ~= mieru then
 					gekiha.panel.Visible = mieru
@@ -2296,6 +2333,7 @@ end
 
 -- 撃破の札の枠を出すか決め直す
 local function refreshGekiha()
+	niDanKimeru()
 	local mieru = gekihaMieruOf()
 	gekiha.panel.Visible = mieru
 	list:SetAttribute("GekihaWakuMieru", mieru)
@@ -2967,6 +3005,8 @@ local function nokoshiKimeru()
 		nokoshi = { panel = panel, title = title, text = text }
 		-- 残す枠の分、出しておける件数が1つ減る
 		afureWoKesu()
+		-- 残す枠ができたので、撃破の札の枠を決め直す（showPanel の中の決め直しは、残す枠を覚える前。#159）
+		refreshGekiha()
 	end
 	list:SetAttribute("NokoshiMokuhyo", text or "")
 	nokoshiMieruKimeru()
