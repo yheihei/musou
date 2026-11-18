@@ -2218,9 +2218,10 @@ test("候補 F は固定札の無い配置では置かない（FudaNashi）", fu
 	expect(f.shikai).toBe("-")
 end)
 
--- 残して出す目標の枠ともう 1 段が入るか（#159 の PM判断 2026-11-19）。並びの元の場所と会話の枠は、2026-11-19 の Studio の
--- 実測（タブレット 1179×819 = 並び (623,84)・知らせの幅 320・会話の枠 (320,84 627×116)・ガード (999,571 68×68)、
--- 狭い 844×390 = 並び (425,51)・幅 274（並びの単位 320 × 0.857）・会話の枠 (293,54 406×79)・ガード (670,225 57×57)）
+-- 残して出す目標の枠ともう 1 段が入るか（#159 の PM判断 2026-11-19）。並びの元の場所と会話の枠は、2026-11-19 の Studio の読み。
+-- - 広いタブレット 1179×819: 並び (623,84)・知らせの幅 320・会話の枠 (320,84 627×116)・ガード (999,571 68×68。実物の GuiButton)
+-- - 狭い 844×390: 並び (425,51)・幅 274（並びの単位 320 × 0.857）・ガード (670,225 57×57。TouchLayout.compute の範囲)。会話の
+--   枠は、スマホの判断 off で (293,54 406×79)、on で (412,54 286×76)
 local function danAkiOf(
 	x: number,
 	y: number,
@@ -2291,5 +2292,61 @@ test(
 		local hikui: Rect = { x = 670, y = 133 + Config.KaiwaWaku.Aida + 104, width = 57, height = 57 }
 		expect(danAkiOf(425, 51, 320, scale, 2, kaiwa, hikui)).toBe(true)
 		expect(danAkiOf(425, 51, 320, scale, 2, kaiwa, hikui, nil, 3)).toBe(false)
+	end
+)
+
+test(
+	"2 段が入るかは、同じ場面に枠を 2 つ並べた haichiOf の寄せる高さと、buhinOf の操作ボタンで数えた結果と同じ",
+	function()
+		local hairu, hairanai = 0, 0
+		for _, c in
+			{
+				{ 844, 390, true, nil },
+				{ 844, 390, nil, nil },
+				{ 740, 360, true, nil },
+				{ 667, 375, true, nil },
+				{ 1024, 768, nil, true },
+				{ 1179, 761, nil, true },
+			} :: { { any } }
+		do
+			for _, gyo in { 0, 1, 2, 3 } do
+				local b = bamenOf(c[1], c[2], c[3], c[4], gyo, 3)
+				local narabi = scaled(b.layout.hikeiNotice, b.layout.scale)
+				local s = b.layout.hikeiNoticeScale
+				local k = haichiOf(b, { { hikei = false }, { hikei = false } })
+				local rect: Rect = {
+					x = narabi.x,
+					y = narabi.y + k.oshi,
+					width = b.layout.hikeiNoticeWidth * s,
+					height = (HikeiNoticeOrikaeshi.HEIGHT * 2 + HudKankaku.Narabi) * s,
+				}
+				local kakaru = false
+				for _, each in b.botan do
+					if TouchLayout.overlaps(rect, each.rect) then
+						kakaru = true
+					end
+				end
+				local aki = HikeiNoticeOrikaeshi.danAkiOf({
+					x = narabi.x,
+					y = narabi.y,
+					haba = b.layout.hikeiNoticeWidth,
+					scale = s,
+					narabiAida = HudKankaku.Narabi,
+					dan = 2,
+					kaiwa = b.kaiwa,
+					aida = Config.KaiwaWaku.Aida,
+					botan = b.botan,
+				})
+				expect(aki).toBe(not kakaru)
+				if aki then
+					hairu += 1
+				else
+					hairanai += 1
+				end
+			end
+		end
+		-- 入る場面と入らない場面の両方を通っている
+		expect(hairu > 0).toBe(true)
+		expect(hairanai > 0).toBe(true)
 	end
 )
