@@ -806,7 +806,7 @@ local function gekihaMieruOf(): boolean
 		if
 			DaiEnshutsu.gekihaKazoeruOf(
 				labels ~= nil and labels.hoji == true,
-				yuzuriOf[panel] == true,
+				yuzuriOf[panel] ~= nil,
 				panel == nokoshiPanel
 			)
 		then
@@ -835,7 +835,7 @@ local function nokoshiMieruKimeru()
 		if
 			DaiEnshutsu.gekihaKazoeruOf(
 				labels ~= nil and labels.hoji == true,
-				yuzuriOf[panel] == true,
+				yuzuriOf[panel] ~= nil,
 				panel == current.panel
 			)
 		then
