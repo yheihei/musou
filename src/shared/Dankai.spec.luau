@@ -7,6 +7,7 @@ local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
 local Shohai = require("./Shohai")
 local Stages = require("./Stages")
+local TaihiSerifu = require("./TaihiSerifu")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -316,16 +317,89 @@ test(
 )
 
 test(
-	"ゆずれる退避の知らせは、相手の軍の上忍の一時退避（予備兵なしを含む）だけ。危機の知らせとほかの種類はゆずらない",
+	"ゆずれる退避の知らせは、相手の軍の上忍の予備兵のある一時退避だけ。予備兵なし・危機の知らせ・ほかの種類はゆずらない",
 	function()
 		expect(Dankai.taihiShiraseOf("Taihi", false)).toBe(true)
-		expect(Dankai.taihiShiraseOf("Fuka", false)).toBe(true)
+		-- 予備兵なしの一時退避は、会話が予備兵の無いことを伝えないので隠さない（#159 の PM判断 2026-11-19 11:45）
+		expect(Dankai.taihiShiraseOf("Fuka", false)).toBe(false)
 		-- 自分の軍の上忍の一時退避は危機の知らせ（DaiEnshutsu.isKikiGundan）
 		expect(Dankai.taihiShiraseOf("Taihi", true)).toBe(false)
 		expect(Dankai.taihiShiraseOf("Fuka", true)).toBe(false)
 		for _, kind in { "Saishutsugeki", "Tettai", "Kikan", "Uchitori" } do
 			expect(Dankai.taihiShiraseOf(kind, false)).toBe(false)
 		end
+	end
+)
+
+test(
+	"予備兵なしの一時退避の台詞の候補は、予備兵が無いとは言わない（知らせを隠すと伝わらない）",
+	function()
+		for _, kumi in TaihiSerifu.kumi do
+			for _, line in kumi.taihi do
+				local text = Serifu.textOf(line.id)
+				expect(text ~= nil).toBe(true)
+				expect(string.find(text :: string, "予備兵", 1, true)).toBe(nil)
+			end
+		end
+	end
+)
+
+test(
+	"退避の知らせは、その上忍の退避の台詞が順番を待っている間、ゆずる場面と同じ条件で出さずに持つ（2 人を同時に倒したときの 2 人目）",
+	function()
+		local byo = Config.Dankai.TaihiYuzuriByo
+		-- スマホの小さい画面と、2 段が入らないタブレットのタッチの配置
+		expect(Dankai.taihiMotsuOf(true, true, false, true, 0.2, true)).toBe(true)
+		expect(Dankai.taihiMotsuOf(true, false, false, true, 0.2, true)).toBe(true)
+		-- 台詞が順番を待っていなければ持たない（今までどおり出す）
+		expect(Dankai.taihiMotsuOf(true, true, false, true, 0.2, false)).toBe(false)
+		-- 2 段が入る・PC・目標を残して出していない・段が進んでいない・進んでから時間がたった
+		expect(Dankai.taihiMotsuOf(true, false, true, true, 0.2, true)).toBe(false)
+		expect(Dankai.taihiMotsuOf(false, false, false, true, 0.2, true)).toBe(false)
+		expect(Dankai.taihiMotsuOf(true, true, false, false, 0.2, true)).toBe(false)
+		expect(Dankai.taihiMotsuOf(true, true, false, true, nil, true)).toBe(false)
+		expect(Dankai.taihiMotsuOf(true, true, false, true, byo + 0.01, true)).toBe(false)
+		-- 持つ場面は、同じ値でゆずる場面と同じ（台詞が出ているか待っているかだけが違う）
+		for _, touch in { true, false } do
+			for _, sumaho in { true, false } do
+				for _, niDan in { true, false } do
+					for _, nokoshiAri in { true, false } do
+						for _, keika in { 0, 0.2, byo, byo + 1 } do
+							expect(Dankai.taihiMotsuOf(touch, sumaho, niDan, nokoshiAri, keika, true)).toBe(
+								Dankai.taihiYuzuruOf(touch, sumaho, niDan, nokoshiAri, keika, true)
+							)
+						end
+					end
+				end
+			end
+		end
+	end
+)
+
+test(
+	"持っている退避の知らせは、台詞の番が来たらゆずり、待っている間は持ち、台詞が出ないまま外れたら出す。戦闘の外では出さない",
+	function()
+		expect(Dankai.taihiMotsuOwariOf(true, false, true)).toBe("Yuzuru")
+		expect(Dankai.taihiMotsuOwariOf(false, true, true)).toBe("Motsu")
+		-- 期限切れ・押し出し・矛盾の整理で、出ないまま順番待ちから外れた（会話が説明しない。黙って隠さない）
+		expect(Dankai.taihiMotsuOwariOf(false, false, true)).toBe("Dasu")
+		-- 同じ上忍の次の退避の台詞が待っていても、今出ている台詞が説明していればゆずる
+		expect(Dankai.taihiMotsuOwariOf(true, true, true)).toBe("Yuzuru")
+		-- 決着・リザルトへ進んだ後は、どの場合も出さない
+		for _, setsumei in { true, false } do
+			for _, machiSerifu in { true, false } do
+				expect(Dankai.taihiMotsuOwariOf(setsumei, machiSerifu, false)).toBe("Suteru")
+			end
+		end
+	end
+)
+
+test(
+	"持っている退避の知らせは、台詞の順番待ちの期限までに出すかが決まる（再起より前）",
+	function()
+		-- 待っている一時退避の台詞は MachiMax 秒で期限切れになり、その時点で知らせを出すか決まる。再起（再出撃の知らせ）は
+		-- SaikiDelay 秒後なので、持っている知らせが再出撃より後に出ることは無い
+		expect(Config.TaihiSerifu.MachiMax + Config.Dankai.TaihiMachiByo + 0.1 < Config.Gundan.SaikiDelay).toBe(true)
 	end
 )
 

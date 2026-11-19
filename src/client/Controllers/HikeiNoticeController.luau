@@ -27,7 +27,11 @@
 -- 文を替え、届いた指示は枠を増やさずに音と丸い強調だけを足す。残している間は、出しておける件数を1つ減らす。
 -- 残す枠ともう 1 段が入らないタッチの配置では、段が進んだ直後、会話の枠が説明している相手の軍の上忍の一時退避の知らせを
 -- 出さずに、新しい目標を先に見せる（PM判断 2026-11-19 09:45。Dankai.taihiYuzuruOf・taihiYuzuriMiru。危機と秘計の知らせは
--- 今までどおり）。確認用に、List の Attribute の TaihiYuzuri（ゆずった数）と SaigoTaihiYuzuri（最後にゆずった上忍の名前）
+-- 今までどおり）。確認用に、List の Attribute の TaihiYuzuri（ゆずった数）と SaigoTaihiYuzuri（最後にゆずった上忍の名前）。
+-- その上忍の退避の台詞が会話の枠の順番を待っている間（2 人を同時に倒したときの 2 人目）も、知らせを出さずに持っておき、
+-- 台詞の番が来たらゆずる。台詞が出ないまま順番待ちから外れたら、知らせを出す（PM判断 2026-11-19 11:45。Dankai.taihiMotsuOf・
+-- taihiMotsuOwariOf。確認用に TaihiMotsu（持った数）と TaihiMotsuDashita（台詞が出ずに知らせを出した数））。予備兵なしの
+-- 一時退避（添える文「予備兵なし」）はゆずらず、今までどおり出す（同じ PM判断。Dankai.taihiShiraseOf）
 -- 段階の目標の無いステージ（伊賀1など）は今までどおり
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、戦闘中の台詞と同じ系統に
@@ -321,8 +325,13 @@ local taihiOf: { [Frame]: string } = {}
 local taihiYuzuri = 0
 -- ゆずるかを決めるまで出すのを待った退避の知らせの数（確認用。List の Attribute の TaihiMachi）
 local taihiMachi = 0
--- 出すのを待っている退避の知らせ（上忍の表示名と、ゆずるか出すかを決める処理。決めたら dasu を nil にする）
-local taihiMachiChu: { { name: string, dasu: (() -> ())? } } = {}
+-- 出すのを待っている退避の知らせ（上忍の表示名と、ゆずるか出すかを決める処理。決めたら dasu を nil にする）。
+-- motsu は、待つ秒が過ぎた後も、その上忍の退避の台詞が順番を待っているので出さずに持っている（Dankai.taihiMotsuOf）
+local taihiMachiChu: { { name: string, dasu: (() -> ())?, motsu: boolean } } = {}
+-- 退避の台詞の順番待ちの間、出さずに持った退避の知らせの数と、台詞が出ないまま順番待ちから外れて出した数（確認用。
+-- List の Attribute の TaihiMotsu と TaihiMotsuDashita）
+local taihiMotsu = 0
+local taihiMotsuDashita = 0
 -- 待つ間に後から出た知らせで並びが埋まり、出さなかった退避の知らせの数（確認用。List の Attribute の TaihiOsare）
 local taihiOsare = 0
 local mokuhyoSuteta = 0
@@ -924,25 +933,91 @@ local function taihiYuzuruIma(name: string): boolean
 	)
 end
 
--- 出すのを待っている退避の知らせを、ゆずらないと決まったらすぐ出す（Dankai.taihiSuguOf。退避の台詞の枠が置かれた後に
--- 2 段が入るタブレットのタッチの配置。並びを置き直した後に確かめる）
-local function taihiMachiMiru()
-	if #taihiMachiChu == 0 then
-		return
-	end
-	for _, machi in table.clone(taihiMachiChu) do
-		local dasu = machi.dasu
-		if dasu and Dankai.taihiSuguOf(Ui.isSumaho(), niDanAki, taihiSetsumeiIma(machi.name)) then
-			machi.dasu = nil
-			dasu()
+-- 表示名 name の上忍の一時退避の台詞が、会話の枠の順番を待っているか（SerifuIma の順番待ち）。待ちの期限を過ぎた台詞は、
+-- 番が来ても出ない（TaihiSerifu.kigenGire）ので数えない
+local function taihiSerifuMachiIma(name: string): boolean
+	local now = os.clock()
+	for _, each in SerifuIma.machi() do
+		if
+			Dankai.taihiSetsumeiOf(TaihiSerifu.isTaihi(each.id), each.name, name)
+			and not TaihiSerifu.kigenGire(each.id, each.at, now)
+		then
+			return true
 		end
 	end
+	return false
+end
+
+-- 待っていた退避の知らせを、待つ秒が過ぎても出さずに持っておくか（Dankai.taihiMotsuOf。#159 の PM判断 2026-11-19 11:45）
+local function taihiMotsuIma(name: string): boolean
+	local susunda = nokoshiSusunda
+	return Dankai.taihiMotsuOf(
+		Ui.touchLayout().active,
+		Ui.isSumaho(),
+		niDanAki,
+		nokoshi ~= nil,
+		if susunda then os.clock() - susunda else nil,
+		taihiSerifuMachiIma(name)
+	)
 end
 
 local function taihiYuzuriKaku(name: string)
 	taihiYuzuri += 1
 	list:SetAttribute("TaihiYuzuri", taihiYuzuri)
 	list:SetAttribute("SaigoTaihiYuzuri", name)
+end
+
+-- 出すのを待っている退避の知らせを確かめる（台詞が替わった・順番待ちが変わった・並びを置き直した後）。
+-- - 待つ秒の間: ゆずらないと決まったらすぐ出す（Dankai.taihiSuguOf。退避の台詞の枠が置かれた後に 2 段が入るタブレットの
+--   タッチの配置）
+-- - 持っている間（motsu）: 台詞の番が来たらゆずり、台詞が出ないまま順番待ちから外れたら出す（Dankai.taihiMotsuOwariOf）
+local function taihiMachiMiru()
+	if #taihiMachiChu == 0 then
+		return
+	end
+	for _, machi in table.clone(taihiMachiChu) do
+		local dasu = machi.dasu
+		if not dasu then
+			continue
+		end
+		if machi.motsu then
+			local owari = Dankai.taihiMotsuOwariOf(
+				taihiSetsumeiIma(machi.name),
+				taihiSerifuMachiIma(machi.name),
+				GekihaHyoji.isActive()
+			)
+			if owari == "Motsu" then
+				continue
+			end
+			machi.dasu = nil
+			local index = table.find(taihiMachiChu, machi)
+			if index then
+				table.remove(taihiMachiChu, index)
+			end
+			if owari == "Yuzuru" then
+				taihiYuzuriKaku(machi.name)
+			elseif owari == "Dasu" then
+				taihiMotsuDashita += 1
+				list:SetAttribute("TaihiMotsuDashita", taihiMotsuDashita)
+				dasu()
+			end
+		elseif Dankai.taihiSuguOf(Ui.isSumaho(), niDanAki, taihiSetsumeiIma(machi.name)) then
+			machi.dasu = nil
+			dasu()
+		end
+	end
+end
+
+-- 持っている退避の知らせ（motsu）を出さずに捨てる。name を渡すとその上忍の分だけ（同じ上忍の後の知らせが届いた。再出撃・
+-- 予備兵なし・撤退・撃破が今の様子を伝える）、渡さなければ全部（戦闘の出撃メンバーの間から外れた）
+local function taihiMotsuSuteru(name: string?)
+	for index = #taihiMachiChu, 1, -1 do
+		local machi = taihiMachiChu[index]
+		if machi.motsu and (name == nil or machi.name == name) then
+			machi.dasu = nil
+			table.remove(taihiMachiChu, index)
+		end
+	end
 end
 
 -- 並びに出している退避の知らせを、ゆずるなら消す（薄くせずにすぐ消す。消える途中の知らせと目標が 2 段で並ばないように）。
@@ -3032,6 +3107,8 @@ local function showGundan(notice: GundanNotice.Notice)
 	-- 相手の軍の上忍の一時退避は、1 段しか入らない間、進んだばかりの段の新しい目標へゆずる（出さない。#159 の PM判断
 	-- 2026-11-19 09:45。効果音は呼ぶ側が今までどおり鳴らす）。後から段が進んだ・台詞が出たときは taihiYuzuriMiru が消す
 	local yuzureru = Dankai.taihiShiraseOf(notice.kind, shurui == "Kiki")
+	-- 同じ上忍の前の退避の知らせを、台詞の順番待ちで持ったままなら捨てる（この知らせが今の様子を伝える）
+	taihiMotsuSuteru(notice.name)
 	-- 待ち始めたときの知らせの番号（待たなければ nil。番号は新しいほど小さい）
 	local machiOrder: number? = nil
 	local function dasu()
@@ -3083,9 +3160,20 @@ local function showGundan(notice: GundanNotice.Notice)
 		machiOrder = order
 		taihiMachi += 1
 		list:SetAttribute("TaihiMachi", taihiMachi)
-		local machi = { name = notice.name, dasu = dasu :: (() -> ())? }
+		local machi = { name = notice.name, dasu = dasu :: (() -> ())?, motsu = false }
 		table.insert(taihiMachiChu, machi)
 		task.delay(Config.Dankai.TaihiMachiByo, function()
+			-- その上忍の退避の台詞が会話の枠の順番を待っているなら、出さずに持っておく（2 人を同時に倒したときの 2 人目。
+			-- 台詞の番が来たらゆずり、出ないまま順番待ちから外れたら出す。taihiMachiMiru。#159 の PM判断 2026-11-19 11:45）。
+			-- 台詞がもう出ていてゆずる場面は、下の dasu がゆずる
+			if machi.dasu and not taihiYuzuruIma(notice.name) and taihiMotsuIma(notice.name) then
+				machi.motsu = true
+				taihiMotsu += 1
+				list:SetAttribute("TaihiMotsu", taihiMotsu)
+				-- 前の台詞が長く続いて、待っている退避の台詞が期限切れになったら（番が来ても出ない）、その時点で知らせを出す
+				task.delay(Config.TaihiSerifu.MachiMax + 0.1, taihiMachiMiru)
+				return
+			end
 			local index = table.find(taihiMachiChu, machi)
 			if index then
 				table.remove(taihiMachiChu, index)
@@ -3910,6 +3998,10 @@ function HikeiNoticeController.start()
 		taihiYuzuriMiru()
 		-- 台詞の枠の範囲が前の台詞と同じだと並びの置き直しが走らないので、待っている知らせもここで確かめる
 		taihiMachiMiru()
+	end)
+	-- 戦闘の出撃メンバーの間から外れたら、台詞の順番待ちで持っている退避の知らせを捨てる（次の場面へ持ち越さない）
+	GekihaHyoji.onHazureru(function()
+		taihiMotsuSuteru(nil)
 	end)
 	nokoshiKimeru()
 	-- 保持している秘計の知らせ（安全な置き場所が無くて出していない知らせ）を、次の場面へ持ち越さない

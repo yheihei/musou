@@ -81,12 +81,28 @@ local function buildGui(): Gui
 	return { screen = screen, mado = mado }
 end
 
-local function display(gui: Gui, line: Line)
+-- 枠に出す話者の表示名
+local function nameOf(line: Line): string
 	local character = Characters.get(line.speaker)
-	local name = if line.name then line.name elseif character then character.displayName else line.speaker
+	return if line.name then line.name elseif character then character.displayName else line.speaker
+end
+
+-- 順番を待っている台詞（SerifuIma に渡す形）
+local function machiOf(items: { Line }): { SerifuIma.Machi }
+	local narabi: { SerifuIma.Machi } = {}
+	for _, line in items do
+		table.insert(narabi, { id = line.id, name = nameOf(line), at = line.at })
+	end
+	return narabi
+end
+
+-- machi は、line を取り出した後の順番待ち
+local function display(gui: Gui, line: Line, machi: { Line })
+	local name = nameOf(line)
 	KaiwaMado.dasu(gui.mado, line.speaker, name, line.hyojo, line.text)
-	-- 枠を置いた後に知らせる（知らせの並びは、台詞の枠の下へ寄せた後の置き場所で、退避の知らせをゆずるかを決める）
-	SerifuIma.dasu(line.id, name)
+	-- 枠を置いた後に知らせる（知らせの並びは、台詞の枠の下へ寄せた後の置き場所で、退避の知らせをゆずるかを決める）。
+	-- 出している 1 本と順番待ちを一度に書き換える
+	SerifuIma.dasu(line.id, name, machiOf(machi))
 end
 
 function SerifuController.start()
@@ -135,7 +151,7 @@ function SerifuController.start()
 				continue
 			end
 			current = line
-			display(gui, line)
+			display(gui, line, queue.items)
 			gui.screen:SetAttribute("SaigoId", line.id)
 			gui.screen:SetAttribute("Dashita", (gui.screen:GetAttribute("Dashita") :: number? or 0) + 1)
 			-- 枠に収まらず分けた文（スマホの小さい枠）は、この秒数を部分で分けて順に出す
@@ -218,6 +234,9 @@ function SerifuController.start()
 		addSeiri(TaihiSerifu.harau(queue, mujun))
 		local generation, removed = TaihiSerifu.ireru(queue, line)
 		addSeiri(removed)
+		-- 順番待ちが変わった（知らせの並びが、待っている退避の台詞を見る。#159 の PM判断 2026-11-19 11:45）。すぐ出る台詞は、
+		-- 下の showAll が取り出して枠に出すときにもう一度書き換える
+		SerifuIma.narabu(machiOf(queue.items))
 		if generation then
 			task.spawn(showAll, generation)
 		end

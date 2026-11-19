@@ -182,10 +182,12 @@ function Dankai.fudaNaraberuOf(touch: boolean, sumaho: boolean, niDan: boolean, 
 end
 
 -- 上忍の軍団の知らせ（GundanNotice の kind）が、新しい目標へゆずれる退避の知らせか（#159 の PM判断 2026-11-19 09:45）。
--- 相手の軍の上忍の一時退避（予備兵なしを含む。見出しはどちらも「一時退避」）だけ。危機の知らせ（kiki。自分の軍の上忍の
--- 一時退避など）はゆずらない。再出撃・撤退・敵将の撃破・補充の帰還もゆずらない
+-- 相手の軍の上忍の一時退避（予備兵がある）だけ。予備兵なしの一時退避（Fuka。見出しは同じ「一時退避」で、添える文が
+-- 「予備兵なし」）はゆずらない（#159 の PM判断 2026-11-19 11:45「予備兵が無いことを会話が伝えていなければ、黙って隠さない」。
+-- 退避の台詞は戻ると約束する文を外すだけで、予備兵が無いとは言わない。TaihiSerifu.erabu）。危機の知らせ（kiki。自分の軍の
+-- 上忍の一時退避など）もゆずらない。再出撃・撤退・敵将の撃破・補充の帰還もゆずらない
 function Dankai.taihiShiraseOf(kind: string, kiki: boolean): boolean
-	return not kiki and (kind == "Taihi" or kind == "Fuka")
+	return not kiki and kind == "Taihi"
 end
 
 -- 会話の枠に出している台詞が、表示名 name の上忍の一時退避を説明しているか。taihi は出している台詞が倒れた本人の
@@ -238,6 +240,42 @@ function Dankai.taihiYuzuruOf(
 		return false
 	end
 	return keika ~= nil and keika >= 0 and keika <= Config.Dankai.TaihiYuzuriByo
+end
+
+-- 待っていた退避の知らせ（taihiMatsuOf）を、待つ秒が過ぎても出さずに持っておくか（#159 の PM判断 2026-11-19 11:45
+-- 「順番待ちの、重なるだけの退避の知らせが目標を隠すならゆずらせる」）。その上忍本人の一時退避の台詞が会話の枠の順番を
+-- 待っている間（machiSerifu。2 人を同時に倒すと、台詞は 1 本ずつ出るので 2 人目は数秒待つ）。ほかの条件は taihiYuzuruOf と
+-- 同じで、段が進んでからの秒（keika）は持ち始めるときに 1 回だけ見る（台詞の番が来るのが TaihiYuzuriByo 秒より後でも、
+-- 持っている間は出さない。持った後の決め方は taihiMotsuOwariOf）
+function Dankai.taihiMotsuOf(
+	touch: boolean,
+	sumaho: boolean,
+	niDan: boolean,
+	nokoshiAri: boolean,
+	keika: number?,
+	machiSerifu: boolean
+): boolean
+	return Dankai.taihiYuzuruOf(touch, sumaho, niDan, nokoshiAri, keika, machiSerifu)
+end
+
+-- 持っている退避の知らせ（taihiMotsuOf）をどうするか
+-- - Yuzuru: その上忍の一時退避の台詞の番が来て会話の枠に出た（setsumei）。知らせは出さずに終える（会話が説明している）
+-- - Motsu: 台詞がまだ順番を待っている（machiSerifu）。持ったまま
+-- - Suteru: 戦闘の出撃メンバーの間から外れた（sentoChu でない。決着・リザルト）。出さない
+-- - Dasu: 台詞が出ないまま順番待ちから外れた（押し出し・矛盾の整理）か、待ちの期限（Config.luau の TaihiSerifu 節の
+--   MachiMax 秒）を過ぎて番が来ても出ない。会話が説明しないので、知らせを出す（黙って隠さない。その時に後の知らせで
+--   並びが埋まっていれば出さない。taihiOsareOf）
+export type MotsuOwari = "Yuzuru" | "Motsu" | "Suteru" | "Dasu"
+
+function Dankai.taihiMotsuOwariOf(setsumei: boolean, machiSerifu: boolean, sentoChu: boolean): MotsuOwari
+	if not sentoChu then
+		return "Suteru"
+	elseif setsumei then
+		return "Yuzuru"
+	elseif machiSerifu then
+		return "Motsu"
+	end
+	return "Dasu"
 end
 
 -- 出撃ごとの記録を新しく作る。段階の目標の無いステージは nil
