@@ -181,6 +181,43 @@ function Dankai.fudaNaraberuOf(touch: boolean, sumaho: boolean, niDan: boolean, 
 	return not (touch and not sumaho and nokoshiAri and not niDan)
 end
 
+-- 上忍の軍団の知らせ（GundanNotice の kind）が、新しい目標へゆずれる退避の知らせか（#159 の PM判断 2026-11-19 09:45）。
+-- 相手の軍の上忍の一時退避（予備兵なしを含む。見出しはどちらも「一時退避」）だけ。危機の知らせ（kiki。自分の軍の上忍の
+-- 一時退避など）はゆずらない。再出撃・撤退・敵将の撃破・補充の帰還もゆずらない
+function Dankai.taihiShiraseOf(kind: string, kiki: boolean): boolean
+	return not kiki and (kind == "Taihi" or kind == "Fuka")
+end
+
+-- 会話の枠に出している台詞が、表示名 name の上忍の一時退避を説明しているか。taihi は出している台詞が倒れた本人の
+-- 一時退避の文か（TaihiSerifu.isTaihi）、washa はその話者の表示名（台詞を出していなければ nil）
+function Dankai.taihiSetsumeiOf(taihi: boolean, washa: string?, name: string): boolean
+	return taihi and washa ~= nil and washa == name
+end
+
+-- 退避の知らせ（taihiShiraseOf）を並びに出さず、進んだばかりの段の新しい目標を先に見せるか（#159 の PM判断 2026-11-19 09:45
+-- 「段が進んで 1 段しか入らないときは、次にやることを先に。退避の様子は会話が説明していればゆずってよい」）。
+-- - 目標を残して出していて、残す枠ともう 1 段が入らない間だけ（スマホの小さい画面はいつも 1 段。タブレットのタッチの配置は
+--   niDan でない間）。PC と 2 段が入る間は、今までどおり知らせと目標を並べる
+-- - 段が進んでから Config.luau の Dankai 節の TaihiYuzuriByo 秒まで（keika は進んでからの秒。この出撃でまだ進んでいなければ nil）
+-- - 会話の枠がその退避を説明している間だけ（setsumei。taihiSetsumeiOf）。説明の無い退避の知らせは今までどおり出す
+-- ゆずった知らせは出し直さない（効果音は今までどおり鳴る）
+function Dankai.taihiYuzuruOf(
+	touch: boolean,
+	sumaho: boolean,
+	niDan: boolean,
+	nokoshiAri: boolean,
+	keika: number?,
+	setsumei: boolean
+): boolean
+	if not touch or not nokoshiAri or not setsumei then
+		return false
+	end
+	if not sumaho and niDan then
+		return false
+	end
+	return keika ~= nil and keika >= 0 and keika <= Config.Dankai.TaihiYuzuriByo
+end
+
 -- 出撃ごとの記録を新しく作る。段階の目標の無いステージは nil
 function Dankai.new(stageId: string): State?
 	if not definitions[stageId] then

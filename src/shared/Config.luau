@@ -1854,6 +1854,7 @@ export type MokuhyoSection = {
 export type DankaiSection = {
 	Interval: number,
 	TotatsuHankei: number,
+	TaihiYuzuriByo: number,
 }
 
 export type KyotenKikiSection = {
@@ -7724,6 +7725,10 @@ local Config: Config = {
 		-- 到達の段で、拠点の中心からこの距離（スタッド）以内に出撃メンバーの誰かがいたら済む。通常拠点の内寸（80 × 80）に
 		-- 収まり、拠点の縁を通っただけでは済まない
 		TotatsuHankei = 30,
+		-- 残す目標の枠ともう 1 段が入らないタッチの配置で、段が進んでからこの秒数までは、会話の枠が説明している相手の軍の
+		-- 上忍の一時退避の知らせを出さず、新しい目標を先に見せる（#159 の PM判断 2026-11-19 09:45。Dankai.taihiYuzuruOf）。
+		-- 退避の知らせが出ている秒（4.4）より長く、退避の台詞 1 本を読む間。遊んで決めた値でない
+		TaihiYuzuriByo = 6,
 	},
 
 	-- 味方軍の前線の拠点の危機の案内（#134 の PM判断 2026-11-15 11:45。判断と文は KyotenKiki.luau）。陥落の前に、右上の知らせの

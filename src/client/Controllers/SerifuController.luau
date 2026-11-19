@@ -52,6 +52,7 @@ local TaihiSerifu = require(ReplicatedStorage.Shared.TaihiSerifu)
 local KaiwaMado = require(script.Parent.Parent.KaiwaMado)
 local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
 local PartyClient = require(script.Parent.Parent.PartyClient)
+local SerifuIma = require(script.Parent.Parent.SerifuIma)
 local Ui = require(script.Parent.Parent.Ui)
 local KetchakuController = require(script.Parent.KetchakuController)
 
@@ -83,6 +84,7 @@ end
 local function display(gui: Gui, line: Line)
 	local character = Characters.get(line.speaker)
 	local name = if line.name then line.name elseif character then character.displayName else line.speaker
+	SerifuIma.dasu(line.id, name)
 	KaiwaMado.dasu(gui.mado, line.speaker, name, line.hyojo, line.text)
 end
 
@@ -141,6 +143,7 @@ function SerifuController.start()
 		-- 待っている間に捨てられていたら、枠に触らない（捨てたときに隠した。次の台詞は新しい処理が出している）
 		if Serifu.isCurrent(queue, generation) then
 			current = nil
+			SerifuIma.kesu()
 			KaiwaMado.kesu(gui.mado)
 		end
 	end
@@ -149,6 +152,7 @@ function SerifuController.start()
 	local function discard()
 		local count = Serifu.discard(queue) + (if current then 1 else 0)
 		current = nil
+		SerifuIma.kesu()
 		KaiwaMado.kesu(gui.mado)
 		if count > 0 then
 			gui.screen:SetAttribute("SaigoSuteKazu", count)

@@ -314,3 +314,62 @@ test(
 		expect(Dankai.fudaNaraberuOf(false, false, true, true)).toBe(true)
 	end
 )
+
+test(
+	"ゆずれる退避の知らせは、相手の軍の上忍の一時退避（予備兵なしを含む）だけ。危機の知らせとほかの種類はゆずらない",
+	function()
+		expect(Dankai.taihiShiraseOf("Taihi", false)).toBe(true)
+		expect(Dankai.taihiShiraseOf("Fuka", false)).toBe(true)
+		-- 自分の軍の上忍の一時退避は危機の知らせ（DaiEnshutsu.isKikiGundan）
+		expect(Dankai.taihiShiraseOf("Taihi", true)).toBe(false)
+		expect(Dankai.taihiShiraseOf("Fuka", true)).toBe(false)
+		for _, kind in { "Saishutsugeki", "Tettai", "Kikan", "Uchitori" } do
+			expect(Dankai.taihiShiraseOf(kind, false)).toBe(false)
+		end
+	end
+)
+
+test(
+	"会話の枠が退避を説明しているのは、同じ表示名の上忍の一時退避の台詞を出している間だけ",
+	function()
+		expect(Dankai.taihiSetsumeiOf(true, "仮狐白", "仮狐白")).toBe(true)
+		-- 別の上忍の一時退避の台詞
+		expect(Dankai.taihiSetsumeiOf(true, "仮咲耶", "仮狐白")).toBe(false)
+		-- 同じ上忍の、一時退避でない台詞
+		expect(Dankai.taihiSetsumeiOf(false, "仮狐白", "仮狐白")).toBe(false)
+		-- 台詞を出していない
+		expect(Dankai.taihiSetsumeiOf(false, nil, "仮狐白")).toBe(false)
+		expect(Dankai.taihiSetsumeiOf(true, nil, "仮狐白")).toBe(false)
+	end
+)
+
+test(
+	"退避の知らせは、1 段しか入らないタッチの配置で段が進んだ直後、会話の枠が説明している間だけ新しい目標へゆずる",
+	function()
+		local byo = Config.Dankai.TaihiYuzuriByo
+		-- スマホの小さい画面（いつも 1 段。2 段が入る値でも変えない）
+		expect(Dankai.taihiYuzuruOf(true, true, false, true, 0, true)).toBe(true)
+		expect(Dankai.taihiYuzuruOf(true, true, true, true, 0.3, true)).toBe(true)
+		-- タブレットのタッチの配置は、2 段が入らない間だけ
+		expect(Dankai.taihiYuzuruOf(true, false, false, true, 0, true)).toBe(true)
+		expect(Dankai.taihiYuzuruOf(true, false, true, true, 0, true)).toBe(false)
+		-- PC は今までどおり並べる
+		expect(Dankai.taihiYuzuruOf(false, false, true, true, 0, true)).toBe(false)
+		expect(Dankai.taihiYuzuruOf(false, false, false, true, 0, true)).toBe(false)
+		-- 目標を残して出していないステージ（伊賀1・試験用ステージ）
+		expect(Dankai.taihiYuzuruOf(true, true, false, false, 0, true)).toBe(false)
+		-- 会話の枠が説明していない退避は、今までどおり出す
+		expect(Dankai.taihiYuzuruOf(true, true, false, true, 0, false)).toBe(false)
+		expect(Dankai.taihiYuzuruOf(true, false, false, true, 0, false)).toBe(false)
+		-- 段が進んでいない・進んでから時間がたった（同じ上忍の再起の後の退避など）
+		expect(Dankai.taihiYuzuruOf(true, true, false, true, nil, true)).toBe(false)
+		expect(Dankai.taihiYuzuruOf(true, true, false, true, byo, true)).toBe(true)
+		expect(Dankai.taihiYuzuruOf(true, true, false, true, byo + 0.01, true)).toBe(false)
+		expect(Dankai.taihiYuzuruOf(true, false, false, true, byo + 0.01, true)).toBe(false)
+		expect(Dankai.taihiYuzuruOf(true, true, false, true, -0.01, true)).toBe(false)
+	end
+)
+
+test("ゆずる秒は、知らせを出しておく秒より長い", function()
+	expect(Config.Dankai.TaihiYuzuriByo > Config.Hikei.NoticeTime).toBe(true)
+end)

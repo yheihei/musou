@@ -25,6 +25,9 @@
 -- 段階の目標（#159。伊賀2 など Dankai.luau の表のあるステージ）の今の段の文は、戦闘の出撃メンバーの間、同じ金の帯の枠を1つ
 -- 並びに残して出す（PM判断 2026-11-17 22:58。知らせが消えた後も今の目標を読めるように。nokoshiKimeru）。段が進んだら同じ枠の
 -- 文を替え、届いた指示は枠を増やさずに音と丸い強調だけを足す。残している間は、出しておける件数を1つ減らす。
+-- 残す枠ともう 1 段が入らないタッチの配置では、段が進んだ直後、会話の枠が説明している相手の軍の上忍の一時退避の知らせを
+-- 出さずに、新しい目標を先に見せる（PM判断 2026-11-19 09:45。Dankai.taihiYuzuruOf・taihiYuzuriMiru。危機と秘計の知らせは
+-- 今までどおり）。確認用に、List の Attribute の TaihiYuzuri（ゆずった数）と SaigoTaihiYuzuri（最後にゆずった上忍の名前）
 -- 段階の目標の無いステージ（伊賀1など）は今までどおり
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、戦闘中の台詞と同じ系統に
@@ -191,12 +194,14 @@ local ShikiNotice = require(ReplicatedStorage.Shared.ShikiNotice)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local TaihiSerifu = require(ReplicatedStorage.Shared.TaihiSerifu)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local HokokuOtoKanri = require(script.Parent.Parent.HokokuOtoKanri)
 local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
+local SerifuIma = require(script.Parent.Parent.SerifuIma)
 local Ui = require(script.Parent.Parent.Ui)
 
 local HikeiNoticeController = {}
@@ -307,6 +312,13 @@ local mokuhyoOf: { [Frame]: boolean } = {}
 -- 今の段の目標を残して出している枠（#159 の PM判断 2026-11-17 22:58。段階の目標のあるステージの、戦闘の出撃メンバーの間だけ。
 -- 1枠だけで、段が進んだら同じ枠の文を替える。mokuhyoOf にも入れる）
 local nokoshi: { panel: Frame, title: TextLabel, text: string }? = nil
+-- 残して出している目標の文が次の段の文に替わった時刻（os.clock。#159 の PM判断 2026-11-19 09:45。この出撃でまだ替わって
+-- いなければ nil。戦闘の出撃メンバーの間から外れたら忘れる）
+local nokoshiSusunda: number? = nil
+-- 並びに出している、新しい目標へゆずれる退避の知らせ（枠 → 上忍の表示名。Dankai.taihiShiraseOf）
+local taihiOf: { [Frame]: string } = {}
+-- 新しい目標へゆずって、出さなかった・消した退避の知らせの数（確認用。List の Attribute の TaihiYuzuri と SaigoTaihiYuzuri）
+local taihiYuzuri = 0
 local mokuhyoSuteta = 0
 -- 段階の目標の指示の ID（Dankai.luau の表）
 local DANKAI_MOKUHYO = Dankai.taishoOfMokuhyo()
@@ -884,6 +896,47 @@ local function nokoshiMieruKimeru()
 		current.panel.Visible = mieru
 	end
 	list:SetAttribute("NokoshiMieru", mieru)
+end
+
+-- 表示名 name の上忍の退避の知らせを、今、進んだばかりの段の新しい目標へゆずるか（Dankai.taihiYuzuruOf。#159 の PM判断
+-- 2026-11-19 09:45）。残す枠ともう 1 段が入らないタッチの配置で、段が進んでから少しの間、会話の枠がその退避を説明している間だけ
+local function taihiYuzuruIma(name: string): boolean
+	local ima = SerifuIma.get()
+	local susunda = nokoshiSusunda
+	return Dankai.taihiYuzuruOf(
+		Ui.touchLayout().active,
+		Ui.isSumaho(),
+		niDanAki,
+		nokoshi ~= nil,
+		if susunda then os.clock() - susunda else nil,
+		Dankai.taihiSetsumeiOf(ima ~= nil and TaihiSerifu.isTaihi(ima.id), if ima then ima.name else nil, name)
+	)
+end
+
+local function taihiYuzuriKaku(name: string)
+	taihiYuzuri += 1
+	list:SetAttribute("TaihiYuzuri", taihiYuzuri)
+	list:SetAttribute("SaigoTaihiYuzuri", name)
+end
+
+-- 並びに出している退避の知らせを、ゆずるなら消す（薄くせずにすぐ消す。消える途中の知らせと目標が 2 段で並ばないように）。
+-- 知らせ・段の進み・退避の台詞は届く順が決まっていないので、段が進んだ・台詞が替わった・並びを置き直した後に毎回確かめる
+local function taihiYuzuriMiru()
+	local kesu: { Frame } = {}
+	for panel, name in taihiOf do
+		if panel.Parent and taihiYuzuruIma(name) then
+			table.insert(kesu, panel)
+		end
+	end
+	for _, panel in kesu do
+		-- 消す途中の並べ直しが先に消していたら数えない
+		local name = taihiOf[panel]
+		if name then
+			taihiOf[panel] = nil
+			taihiYuzuriKaku(name)
+			remove(panel)
+		end
+	end
 end
 
 local haichi: (dashita: Frame?) -> ()
@@ -2331,6 +2384,7 @@ haichi = function(dashita: Frame?)
 		warn("HikeiNoticeController: 知らせの置き場所を決められない", err)
 	end
 	nokoshiMieruKimeru()
+	taihiYuzuriMiru()
 end
 
 -- 撃破の札の枠を出すか決め直す
@@ -2380,6 +2434,7 @@ remove = function(panel: Frame)
 	orikaeshiOf[panel] = nil
 	seiatsuOf[panel] = nil
 	mokuhyoOf[panel] = nil
+	taihiOf[panel] = nil
 	mietaHani[panel] = nil
 	utsushiKesu(panel)
 	panel:Destroy()
@@ -2946,14 +3001,19 @@ end
 -- 危機の知らせ（撃破の札の枠より先にする）。添える文の無い知らせ（敵将の撃破）は、見出しを枠の高さの真ん中に置く
 local function showGundan(notice: GundanNotice.Notice)
 	local detail = GundanNotice.detailOf(notice)
-	local _, title, detailLabel = showPanel(
-		GundanNotice.titleOf(notice),
-		detail,
-		Colors.Gun[notice.gun],
-		false,
-		true,
-		DaiEnshutsu.shiraseShuruiOfGundan(notice.kind, notice.gun, PLAYER_GUN)
-	)
+	local shurui = DaiEnshutsu.shiraseShuruiOfGundan(notice.kind, notice.gun, PLAYER_GUN)
+	-- 相手の軍の上忍の一時退避は、1 段しか入らない間、進んだばかりの段の新しい目標へゆずる（出さない。#159 の PM判断
+	-- 2026-11-19 09:45。効果音は呼ぶ側が今までどおり鳴らす）。後から段が進んだ・台詞が出たときは taihiYuzuriMiru が消す
+	local yuzureru = Dankai.taihiShiraseOf(notice.kind, shurui == "Kiki")
+	if yuzureru and taihiYuzuruIma(notice.name) then
+		taihiYuzuriKaku(notice.name)
+		return
+	end
+	local panel, title, detailLabel =
+		showPanel(GundanNotice.titleOf(notice), detail, Colors.Gun[notice.gun], false, true, shurui)
+	if yuzureru then
+		taihiOf[panel] = notice.name
+	end
 	if detail == "" then
 		title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 		detailLabel.Visible = false
@@ -2999,6 +3059,7 @@ local function nokoshiKimeru()
 	end
 	local text = Dankai.nokosuBunOf(workspace:GetAttribute(Dankai.MOKUHYO_ATTRIBUTE), GekihaHyoji.isActive())
 	if not text then
+		nokoshiSusunda = nil
 		if current then
 			nokoshi = nil
 			remove(current.panel)
@@ -3007,6 +3068,8 @@ local function nokoshiKimeru()
 		if current.text ~= text then
 			current.text = text
 			current.title.Text = text
+			-- 段が進んだ（次の段の文に替わった）。少しの間、会話の枠が説明している退避の知らせより新しい目標を先に見せる
+			nokoshiSusunda = os.clock()
 		end
 	else
 		local panel, title, detailLabel = showPanel(text, "", MOKUHYO_COLOR, false, true, "Tsujo", true, false, true)
@@ -3022,6 +3085,7 @@ local function nokoshiKimeru()
 	end
 	list:SetAttribute("NokoshiMokuhyo", text or "")
 	nokoshiMieruKimeru()
+	taihiYuzuriMiru()
 end
 
 -- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」など）。金の帯と見出しだけで出し、効果音を添える。ほかの知らせで
@@ -3063,6 +3127,7 @@ local function mokuhyoKesu()
 		table.insert(panels, panel)
 	end
 	nokoshi = nil
+	nokoshiSusunda = nil
 	for _, panel in panels do
 		remove(panel)
 	end
@@ -3759,6 +3824,8 @@ function HikeiNoticeController.start()
 	-- 段階の目標（#159）の今の段の文を、戦闘の出撃メンバーの間、並びに残して出す
 	workspace:GetAttributeChangedSignal(Dankai.MOKUHYO_ATTRIBUTE):Connect(nokoshiKimeru)
 	GekihaHyoji.onHairu(nokoshiKimeru)
+	-- 退避の台詞が出た・替わったら、並びに出している退避の知らせをゆずるか確かめる（#159 の PM判断 2026-11-19 09:45）
+	SerifuIma.kawatta:Connect(taihiYuzuriMiru)
 	nokoshiKimeru()
 	-- 保持している秘計の知らせ（安全な置き場所が無くて出していない知らせ）を、次の場面へ持ち越さない
 	GekihaHyoji.onHazureru(hojiKesu)
