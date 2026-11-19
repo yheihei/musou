@@ -209,6 +209,13 @@ function Dankai.taihiSuguOf(sumaho: boolean, niDan: boolean, setsumei: boolean):
 	return setsumei and not sumaho and niDan
 end
 
+-- 待っていた退避の知らせ（taihiMatsuOf）を、出さずに終えるか。待つ間に後から出た知らせ（ato 件。目標の枠・保持・ゆずって
+-- いる枠は数えない）だけで、並びに出しておける件数（jogen）が埋まっているとき。待たずに出していれば、後の知らせに押し出されて
+-- いた（古い順に消す）ので、同じ結果にする（遅れて出して、後から届いた危機の知らせを押し出さない）
+function Dankai.taihiOsareOf(ato: number, jogen: number): boolean
+	return ato >= jogen
+end
+
 -- 退避の知らせ（taihiShiraseOf）を並びに出さず、進んだばかりの段の新しい目標を先に見せるか（#159 の PM判断 2026-11-19 09:45
 -- 「段が進んで 1 段しか入らないときは、次にやることを先に。退避の様子は会話が説明していればゆずってよい」）。
 -- - 目標を残して出していて、残す枠ともう 1 段が入らない間だけ（スマホの小さい画面はいつも 1 段。タブレットのタッチの配置は

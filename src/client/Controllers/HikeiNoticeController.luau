@@ -323,6 +323,8 @@ local taihiYuzuri = 0
 local taihiMachi = 0
 -- 出すのを待っている退避の知らせ（上忍の表示名と、ゆずるか出すかを決める処理。決めたら dasu を nil にする）
 local taihiMachiChu: { { name: string, dasu: (() -> ())? } } = {}
+-- 待つ間に後から出た知らせで並びが埋まり、出さなかった退避の知らせの数（確認用。List の Attribute の TaihiOsare）
+local taihiOsare = 0
 local mokuhyoSuteta = 0
 -- 段階の目標の指示の ID（Dankai.luau の表）
 local DANKAI_MOKUHYO = Dankai.taishoOfMokuhyo()
@@ -3030,14 +3032,38 @@ local function showGundan(notice: GundanNotice.Notice)
 	-- 相手の軍の上忍の一時退避は、1 段しか入らない間、進んだばかりの段の新しい目標へゆずる（出さない。#159 の PM判断
 	-- 2026-11-19 09:45。効果音は呼ぶ側が今までどおり鳴らす）。後から段が進んだ・台詞が出たときは taihiYuzuriMiru が消す
 	local yuzureru = Dankai.taihiShiraseOf(notice.kind, shurui == "Kiki")
+	-- 待ち始めたときの知らせの番号（待たなければ nil。番号は新しいほど小さい）
+	local machiOrder: number? = nil
 	local function dasu()
 		if yuzureru and taihiYuzuruIma(notice.name) then
 			taihiYuzuriKaku(notice.name)
 			return
 		end
+		-- 待つ間に後から出た知らせで並びが埋まっていたら、出さない（Dankai.taihiOsareOf。待たずに出していれば、後の知らせに
+		-- 押し出されていた。待った分だけ遅れて出すと、後から届いた危機の知らせを 1 コマで押し出した。2026-11-19 の Studio）
+		if machiOrder then
+			local ato = 0
+			for _, each in shown do
+				local labels = orikaeshiOf[each]
+				if
+					each.LayoutOrder < machiOrder
+					and not mokuhyoOf[each]
+					and not yuzuriOf[each]
+					and not (labels and (labels.hoji or labels.shin))
+				then
+					ato += 1
+				end
+			end
+			if Dankai.taihiOsareOf(ato, maxNotices()) then
+				taihiOsare += 1
+				list:SetAttribute("TaihiOsare", taihiOsare)
+				return
+			end
+		end
 		local panel, title, detailLabel =
 			showPanel(GundanNotice.titleOf(notice), detail, Colors.Gun[notice.gun], false, true, shurui)
-		if yuzureru then
+		-- 出す途中の並べ直しが、待っていた別の知らせを出してこの枠を押し出していたら覚えない
+		if yuzureru and panel.Parent then
 			taihiOf[panel] = notice.name
 		end
 		if detail == "" then
@@ -3051,7 +3077,10 @@ local function showGundan(notice: GundanNotice.Notice)
 		yuzureru
 		and not taihiYuzuruIma(notice.name)
 		and Dankai.taihiMatsuOf(Ui.touchLayout().active, nokoshi ~= nil)
+		-- 退避の台詞の枠がもう置かれていて 2 段が入るなら、ゆずらないと決まっているので待たない
+		and not Dankai.taihiSuguOf(Ui.isSumaho(), niDanAki, taihiSetsumeiIma(notice.name))
 	then
+		machiOrder = order
 		taihiMachi += 1
 		list:SetAttribute("TaihiMachi", taihiMachi)
 		local machi = { name = notice.name, dasu = dasu :: (() -> ())? }
@@ -3877,7 +3906,11 @@ function HikeiNoticeController.start()
 	workspace:GetAttributeChangedSignal(Dankai.MOKUHYO_ATTRIBUTE):Connect(nokoshiKimeru)
 	GekihaHyoji.onHairu(nokoshiKimeru)
 	-- 退避の台詞が出た・替わったら、並びに出している退避の知らせをゆずるか確かめる（#159 の PM判断 2026-11-19 09:45）
-	SerifuIma.kawatta:Connect(taihiYuzuriMiru)
+	SerifuIma.kawatta:Connect(function()
+		taihiYuzuriMiru()
+		-- 台詞の枠の範囲が前の台詞と同じだと並びの置き直しが走らないので、待っている知らせもここで確かめる
+		taihiMachiMiru()
+	end)
 	nokoshiKimeru()
 	-- 保持している秘計の知らせ（安全な置き場所が無くて出していない知らせ）を、次の場面へ持ち越さない
 	GekihaHyoji.onHazureru(hojiKesu)

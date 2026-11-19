@@ -403,6 +403,20 @@ test(
 	end
 )
 
+test(
+	"待っていた退避の知らせは、待つ間に後から出た知らせで並びが埋まっていたら出さない（後から届いた知らせを押し出さない）",
+	function()
+		-- タッチの配置で目標を残して出している間は 1 件（Config の TouchControls.HikeiNoticeMax から残す枠の分を引いて 1 より下げない）
+		local jogen = Dankai.shiraseJogenOf(Config.TouchControls.HikeiNoticeMax, true)
+		expect(Dankai.taihiOsareOf(0, jogen)).toBe(false)
+		expect(Dankai.taihiOsareOf(jogen, jogen)).toBe(true)
+		expect(Dankai.taihiOsareOf(jogen + 1, jogen)).toBe(true)
+		-- 上限が 2 件なら、後の 1 件だけでは押し出されない
+		expect(Dankai.taihiOsareOf(1, 2)).toBe(false)
+		expect(Dankai.taihiOsareOf(2, 2)).toBe(true)
+	end
+)
+
 test("ゆずる秒は、知らせを出しておく秒より長い", function()
 	expect(Config.Dankai.TaihiYuzuriByo > Config.Hikei.NoticeTime).toBe(true)
 end)

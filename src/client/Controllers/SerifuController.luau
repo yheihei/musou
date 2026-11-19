@@ -84,8 +84,9 @@ end
 local function display(gui: Gui, line: Line)
 	local character = Characters.get(line.speaker)
 	local name = if line.name then line.name elseif character then character.displayName else line.speaker
-	SerifuIma.dasu(line.id, name)
 	KaiwaMado.dasu(gui.mado, line.speaker, name, line.hyojo, line.text)
+	-- 枠を置いた後に知らせる（知らせの並びは、台詞の枠の下へ寄せた後の置き場所で、退避の知らせをゆずるかを決める）
+	SerifuIma.dasu(line.id, name)
 end
 
 function SerifuController.start()
