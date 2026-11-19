@@ -201,6 +201,14 @@ function Dankai.taihiMatsuOf(touch: boolean, nokoshiAri: boolean): boolean
 	return touch and nokoshiAri
 end
 
+-- 待っている退避の知らせ（taihiMatsuOf）を、待つ秒が過ぎる前にすぐ出すか。会話の枠がその退避を説明していて（setsumei。
+-- 退避の台詞の枠が置かれた後）、タブレットのタッチの配置で残す枠ともう 1 段が入る（niDan）なら、ゆずらないと決まるので
+-- すぐ出す（待つと、広い画面で新しい目標が上の段に一度出てから下の段へ動いた。2026-11-19 の Studio）。
+-- スマホの小さい画面と 2 段が入らない間は、段の進みが届くのを待つ
+function Dankai.taihiSuguOf(sumaho: boolean, niDan: boolean, setsumei: boolean): boolean
+	return setsumei and not sumaho and niDan
+end
+
 -- 退避の知らせ（taihiShiraseOf）を並びに出さず、進んだばかりの段の新しい目標を先に見せるか（#159 の PM判断 2026-11-19 09:45
 -- 「段が進んで 1 段しか入らないときは、次にやることを先に。退避の様子は会話が説明していればゆずってよい」）。
 -- - 目標を残して出していて、残す枠ともう 1 段が入らない間だけ（スマホの小さい画面はいつも 1 段。タブレットのタッチの配置は

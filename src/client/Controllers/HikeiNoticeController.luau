@@ -321,6 +321,8 @@ local taihiOf: { [Frame]: string } = {}
 local taihiYuzuri = 0
 -- ゆずるかを決めるまで出すのを待った退避の知らせの数（確認用。List の Attribute の TaihiMachi）
 local taihiMachi = 0
+-- 出すのを待っている退避の知らせ（上忍の表示名と、ゆずるか出すかを決める処理。決めたら dasu を nil にする）
+local taihiMachiChu: { { name: string, dasu: (() -> ())? } } = {}
 local mokuhyoSuteta = 0
 -- 段階の目標の指示の ID（Dankai.luau の表）
 local DANKAI_MOKUHYO = Dankai.taishoOfMokuhyo()
@@ -902,8 +904,13 @@ end
 
 -- 表示名 name の上忍の退避の知らせを、今、進んだばかりの段の新しい目標へゆずるか（Dankai.taihiYuzuruOf。#159 の PM判断
 -- 2026-11-19 09:45）。残す枠ともう 1 段が入らないタッチの配置で、段が進んでから少しの間、会話の枠がその退避を説明している間だけ
-local function taihiYuzuruIma(name: string): boolean
+-- 会話の枠が、表示名 name の上忍の一時退避を今説明しているか（Dankai.taihiSetsumeiOf。出している台詞は SerifuIma）
+local function taihiSetsumeiIma(name: string): boolean
 	local ima = SerifuIma.get()
+	return Dankai.taihiSetsumeiOf(ima ~= nil and TaihiSerifu.isTaihi(ima.id), if ima then ima.name else nil, name)
+end
+
+local function taihiYuzuruIma(name: string): boolean
 	local susunda = nokoshiSusunda
 	return Dankai.taihiYuzuruOf(
 		Ui.touchLayout().active,
@@ -911,8 +918,23 @@ local function taihiYuzuruIma(name: string): boolean
 		niDanAki,
 		nokoshi ~= nil,
 		if susunda then os.clock() - susunda else nil,
-		Dankai.taihiSetsumeiOf(ima ~= nil and TaihiSerifu.isTaihi(ima.id), if ima then ima.name else nil, name)
+		taihiSetsumeiIma(name)
 	)
+end
+
+-- 出すのを待っている退避の知らせを、ゆずらないと決まったらすぐ出す（Dankai.taihiSuguOf。退避の台詞の枠が置かれた後に
+-- 2 段が入るタブレットのタッチの配置。並びを置き直した後に確かめる）
+local function taihiMachiMiru()
+	if #taihiMachiChu == 0 then
+		return
+	end
+	for _, machi in table.clone(taihiMachiChu) do
+		local dasu = machi.dasu
+		if dasu and Dankai.taihiSuguOf(Ui.isSumaho(), niDanAki, taihiSetsumeiIma(machi.name)) then
+			machi.dasu = nil
+			dasu()
+		end
+	end
 end
 
 local function taihiYuzuriKaku(name: string)
@@ -2387,6 +2409,7 @@ haichi = function(dashita: Frame?)
 	end
 	nokoshiMieruKimeru()
 	taihiYuzuriMiru()
+	taihiMachiMiru()
 end
 
 -- 撃破の札の枠を出すか決め直す
@@ -3031,7 +3054,19 @@ local function showGundan(notice: GundanNotice.Notice)
 	then
 		taihiMachi += 1
 		list:SetAttribute("TaihiMachi", taihiMachi)
-		task.delay(Config.Dankai.TaihiMachiByo, dasu)
+		local machi = { name = notice.name, dasu = dasu :: (() -> ())? }
+		table.insert(taihiMachiChu, machi)
+		task.delay(Config.Dankai.TaihiMachiByo, function()
+			local index = table.find(taihiMachiChu, machi)
+			if index then
+				table.remove(taihiMachiChu, index)
+			end
+			-- 待つ間にすぐ出していたら（taihiMachiMiru）、何もしない
+			if machi.dasu then
+				machi.dasu = nil
+				dasu()
+			end
+		end)
 		return
 	end
 	dasu()

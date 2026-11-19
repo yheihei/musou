@@ -382,6 +382,27 @@ test(
 	end
 )
 
+test(
+	"待っている退避の知らせは、会話の枠が説明していて 2 段が入るタブレットのタッチの配置ならすぐ出す（ゆずる場面ではすぐ出さない）",
+	function()
+		expect(Dankai.taihiSuguOf(false, true, true)).toBe(true)
+		-- 退避の台詞の枠がまだ無い（2 段が入るかが決まっていない）
+		expect(Dankai.taihiSuguOf(false, true, false)).toBe(false)
+		-- 1 段しか入らない間は、段の進みが届くのを待つ
+		expect(Dankai.taihiSuguOf(false, false, true)).toBe(false)
+		expect(Dankai.taihiSuguOf(true, true, true)).toBe(false)
+		expect(Dankai.taihiSuguOf(true, false, true)).toBe(false)
+		-- すぐ出す場面は、ゆずる場面と重ならない
+		for _, sumaho in { true, false } do
+			for _, niDan in { true, false } do
+				if Dankai.taihiSuguOf(sumaho, niDan, true) then
+					expect(Dankai.taihiYuzuruOf(true, sumaho, niDan, true, 0, true)).toBe(false)
+				end
+			end
+		end
+	end
+)
+
 test("ゆずる秒は、知らせを出しておく秒より長い", function()
 	expect(Config.Dankai.TaihiYuzuriByo > Config.Hikei.NoticeTime).toBe(true)
 end)
