@@ -10,9 +10,17 @@
 -- - 段階の目標のあるステージでは、ShohaiService がふだんの勝ち（敵軍の首領の撃破・敵軍の本陣の制圧）を外す
 -- - 今の段の ID と目標の文を workspace の Attribute（DankaiIma・DankaiMokuhyo）に書く（無いステージと全部済んだ後は空）。
 --   クライアント（HikeiNoticeController）は、この文を戦闘の出撃メンバーの間、知らせの並びに残して出す
+-- - 味方軍の拠点の制圧（KyotenService.seiatsu）も覚える（制圧の段。#159 の PM判断 2026-11-20）
+-- - 段が済んだら、表の効果（koka）を済んだ順に起こす。門の開け閉めは MonService、待っている部隊の出現は
+--   ButaiService.dasuMachi → GundanService.dasuMachi（帳簿）→ JoninService.tochaku（率いる上忍）の順。起こした後に
+--   sunda（ステージ ID、段 ID）で知らせる（TsuijuService が付いてくる人物を動かす）
+-- - 効果は出撃の通し番号（kai）ごと。前の出撃の段の進みが、次の出撃の門や部隊を動かさない（出撃のたびに記録を作り直し、
+--   効果は記録を作った出撃の間だけ起こす）
 --
 -- 窓口
--- - DumpDankai で、今の段・覚えた撃破・済んだ段の記録・到達の段の拠点と各メンバーの距離を JSON で返す
+-- - DumpDankai で、今の段・覚えた撃破と制圧・今の段の残りの対象・済んだ段の記録・到達の段の拠点と各メンバーの距離・
+--   出撃の通し番号・まだ出していない待つ部隊を JSON で返す
+-- - SusumeDankai で、今の段を条件を満たしたことにして 1 つ進める（効果も起こす。確認用）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,13 +32,20 @@ local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local ButaiService = require(script.Parent.ButaiService)
+local GundanService = require(script.Parent.GundanService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
+local MonService = require(script.Parent.MonService)
 local SerifuService = require(script.Parent.SerifuService)
 local ShohaiService = require(script.Parent.ShohaiService)
 local StageService = require(script.Parent.StageService)
 
 local DankaiService = {}
+
+local sundaEvent = Instance.new("BindableEvent")
+-- 段が済んで、効果を起こし終えた（ステージ ID、段 ID）
+DankaiService.sunda = sundaEvent.Event
 
 local IMA_ATTRIBUTE = Dankai.IMA_ATTRIBUTE
 local MOKUHYO_ATTRIBUTE = Dankai.MOKUHYO_ATTRIBUTE
@@ -41,6 +56,10 @@ local state: Dankai.State? = nil
 local kiroku: { { at: number, dekigoto: string, id: string } } = {}
 -- 勝ちの理由を知らせたか（1回の出撃で1回だけ）
 local shirase = false
+-- 出撃の通し番号（出撃のたびに 1 増やす。窓口と、効果がどの出撃のものかの記録に使う）
+local kai = 0
+-- 出撃したときの人数（待つ部隊の兵数の倍率に使う）
+local partySize = 1
 
 local function publish()
 	local current = state
@@ -80,16 +99,54 @@ local function totatsu(current: Dankai.State): boolean
 	return false
 end
 
--- 済んだ段を進め、番の来た段の目標の指示を送り、全部済んだら勝ちの理由を知らせる。戦闘のフェーズの間だけ
-local function hyoka()
+-- 効果 1 件を起こす
+local function okosuKoka(koka: Dankai.Koka)
+	if koka.shurui == "MonAkeru" or koka.shurui == "MonShimeru" then
+		local mon = koka.mon :: string
+		local ok = if koka.shurui == "MonAkeru" then MonService.akeru(mon) else MonService.shimeru(mon)
+		nokosu(if ok then koka.shurui else `{koka.shurui}Shippai`, mon)
+	elseif koka.shurui == "Shutsugen" then
+		for _, butaiId in koka.butai or {} do
+			local butai = ButaiService.dasuMachi(butaiId)
+			if not butai then
+				nokosu("ShutsugenShippai", butaiId)
+				warn(`[Dankai] 待つ部隊 {butaiId} を出せなかった`)
+				continue
+			end
+			GundanService.dasuMachi(butaiId, partySize)
+			if butai.jonin then
+				JoninService.tochaku(butai.jonin)
+			end
+			nokosu("Shutsugen", butaiId)
+		end
+	end
+end
+
+-- 段 danId が済んだときの効果を、表の順に起こす。1 件が失敗しても、残りの効果と段の進み（目標の指示・勝ち）は止めない
+local function okosu(current: Dankai.State, danId: string)
+	local dan = Dankai.danOf(current.stageId, danId)
+	for _, koka in if dan then dan.koka or {} else {} do
+		local ok, problem = pcall(okosuKoka, koka)
+		if not ok then
+			nokosu("KokaShippai", `{danId}:{koka.shurui}`)
+			warn(`[Dankai] 段 {danId} の効果 {koka.shurui} が失敗した: {problem}`)
+		end
+	end
+	sundaEvent:Fire(current.stageId, danId)
+end
+
+-- 済んだ段を進め、番の来た段の目標の指示を送り、全部済んだら勝ちの理由を知らせる。戦闘のフェーズの間だけ。
+-- kyosei が true なら、今の段を条件を満たしたことにして 1 つ進める（窓口の SusumeDankai）
+local function hyoka(kyosei: boolean?)
 	local current = state
 	if not current or StageService.getPhase() ~= "Battle" then
 		return
 	end
-	local kekka = Dankai.susumu(current, totatsu(current))
+	local kekka = if kyosei then Dankai.tobasu(current) else Dankai.susumu(current, totatsu(current))
 	for _, id in kekka.sunda do
 		nokosu("Sunda", id)
-		print(`[Dankai] {current.stageId} の段 {id} が済んだ`)
+		print(`[Dankai] {current.stageId} の段 {id} が済んだ（出撃 {kai}）`)
+		okosu(current, id)
 	end
 	local tsugi = kekka.tsugi
 	-- 今の段の Attribute を先に書く（クライアントは残して出す文を Attribute で決め、届いた指示が同じ文なら音だけを足す）
@@ -126,6 +183,11 @@ local function registerDebugCommands()
 				table.insert(gekiha, id)
 			end
 			table.sort(gekiha)
+			local seiatsu = {}
+			for id in current.seiatsu do
+				table.insert(seiatsu, id)
+			end
+			table.sort(seiatsu)
 			local kyoten = Dankai.totatsuOf(current)
 			local center = if kyoten then KyotenService.centerOf(kyoten) else nil
 			local kyori = {}
@@ -152,6 +214,10 @@ local function registerDebugCommands()
 				mokuhyo = if dan then Serifu.textOf(dan.mokuhyo) else nil,
 				owari = Dankai.owatta(current),
 				gekiha = gekiha,
+				seiatsu = seiatsu,
+				nokori = Dankai.nokoriOf(current),
+				kai = kai,
+				machi = ButaiService.machiList(),
 				totatsuKyoten = kyoten,
 				hankei = Config.Dankai.TotatsuHankei,
 				kyori = kyori,
@@ -163,12 +229,39 @@ end
 
 function DankaiService.start()
 	registerDebugCommands()
+	DebugCommand.register(
+		"SusumeDankai",
+		"",
+		"段階の目標（#159）の今の段を、条件を満たしたことにして 1 つ進める（門・待つ部隊の効果も起こす）。進めた段の ID を返す",
+		function()
+			local current = state
+			if not current or StageService.getPhase() ~= "Battle" then
+				return "NoDankai"
+			end
+			local dan = Dankai.imaOf(current)
+			if not dan then
+				return "Owari"
+			end
+			hyoka(true)
+			return dan.id
+		end
+	)
 	publish()
 	StageService.started:Connect(function(info: StageService.StartInfo)
 		state = Dankai.new(info.stageId)
 		kiroku = {}
 		shirase = false
+		kai += 1
+		partySize = info.partySize
 		publish()
+	end)
+	KyotenService.seiatsu:Connect(function(kyotenId: string, gun: string)
+		local current = state
+		if current and gun == "Mikatagun" then
+			Dankai.seiatsu(current, kyotenId)
+			nokosu("Seiatsu", kyotenId)
+			hyoka()
+		end
 	end)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then
@@ -187,7 +280,11 @@ function DankaiService.start()
 	task.spawn(function()
 		while true do
 			task.wait(Config.Dankai.Interval)
-			hyoka()
+			-- 1 回の失敗で、到達の段を調べる繰り返しを止めない
+			local ok, problem = pcall(hyoka)
+			if not ok then
+				warn(`[Dankai] 段の評価が失敗した: {problem}`)
+			end
 		end
 	end)
 end

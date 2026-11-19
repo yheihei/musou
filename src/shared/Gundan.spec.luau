@@ -381,6 +381,15 @@ test(
 			-- 全軍団を数える総兵力を確かめる（拠点の兵を切り離す間は上忍の軍団だけ。下の「切り離した帳簿の総兵力」）
 			state.kyotenMugen = false
 			for _, butai in haichi.butai do
+				-- 段の効果で後から出す部隊（machi。#159）は、出るまで帳簿に無く、出たときに上忍の軍団として足す
+				if butai.machi then
+					expect(Gundan.ofButai(state, butai.id)).toBe(nil)
+					local mae = Gundan.soheiryokuOf(state, butai.gun)
+					expect(Gundan.dasuMachi(state, haichi, butai.id)).toBe(nil)
+					expect(Gundan.soheiryokuOf(state, butai.gun) > mae).toBe(true)
+					-- 2 度は足せない
+					expect(Gundan.dasuMachi(state, haichi, butai.id) ~= nil).toBe(true)
+				end
 				local gundan = Gundan.ofButai(state, butai.id)
 				assert(gundan, `{stageId} の部隊 {butai.id} が帳簿に無い`)
 				expect(gundan.gun).toBe(butai.gun)

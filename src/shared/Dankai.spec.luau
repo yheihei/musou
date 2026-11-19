@@ -1,4 +1,5 @@
 --!strict
+local Characters = require("./Characters")
 local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Haichi = require("./Haichi")
@@ -38,6 +39,26 @@ local function kyotenOf(stageId: string): { [string]: boolean }?
 	return result
 end
 
+local function monOf(stageId: string): { [string]: boolean }
+	local haichi = Haichi.get(stageId)
+	local result = {}
+	for _, mon in if haichi and haichi.shikenMejirushi then haichi.shikenMejirushi.mon or {} else {} do
+		result[mon.id] = true
+	end
+	return result
+end
+
+local function machiOf(stageId: string): { [string]: string }
+	local haichi = Haichi.get(stageId)
+	local result = {}
+	for _, butai in if haichi then haichi.butai else {} do
+		if butai.machi then
+			result[butai.id] = butai.jonin or ""
+		end
+	end
+	return result
+end
+
 local function new(): Dankai.State
 	return Dankai.new("Iga2") :: Dankai.State
 end
@@ -45,9 +66,19 @@ end
 test(
 	"表に誤りが無い（上忍・拠点は配置にあり、目標の文があり、勝ちの理由は勝ち）",
 	function()
-		expect(Dankai.check(joninOf, kyotenOf, function(id)
-			return Serifu.textOf(id) ~= nil
-		end, Shohai.isVictory)).toEqual({})
+		expect(Dankai.check(
+			joninOf,
+			kyotenOf,
+			function(id)
+				return Serifu.textOf(id) ~= nil
+			end,
+			Shohai.isVictory,
+			monOf,
+			machiOf,
+			function(id)
+				return Characters.get(id) ~= nil
+			end
+		)).toEqual({})
 	end
 )
 
@@ -60,7 +91,7 @@ test(
 			expect(Stages.get(stageId) ~= nil).toBe(true)
 			expect(Dankai.kachiTomeru(stageId)).toBe(true)
 		end
-		expect(count).toBe(1)
+		expect(count).toBe(2)
 		for stageId in Stages.definitions do
 			if not Dankai.definitions[stageId] then
 				expect(Dankai.kachiTomeru(stageId)).toBe(false)
@@ -471,3 +502,140 @@ test(
 test("ゆずる秒は、知らせを出しておく秒より長い", function()
 	expect(Config.Dankai.TaihiYuzuriByo > Config.Hikei.NoticeTime).toBe(true)
 end)
+
+-- 伊賀2 の新しい配置（#159 の PM判断 2026-11-20）
+local function shin(): Dankai.State
+	local state = Dankai.new("Iga2Shin") :: Dankai.State
+	Dankai.susumu(state, false)
+	return state
+end
+
+test("新しい配置は 7 段で、最後は脱出地点への到達で勝つ", function()
+	local teigi = Dankai.get("Iga2Shin") :: Dankai.Teigi
+	local ids = {}
+	for _, dan in teigi.dan do
+		table.insert(ids, dan.id)
+	end
+	expect(ids).toEqual({ "Shurai", "Kyushutsu", "Goban", "GobanGekiha", "Nanaban", "NanabanGekiha", "Dasshutsu" })
+	expect(teigi.shori).toBe("Dasshutsu")
+	expect(teigi.dan[7].joken).toEqual({ shurui = "Totatsu", kyoten = "DasshutsuChi" })
+end)
+
+test("全員撃破の段は、全員が倒れるまで済まず、順は問わない", function()
+	local state = shin()
+	Dankai.okiru(state, "KariKohaku")
+	expect(Dankai.susumu(state, false).sunda).toEqual({})
+	expect(Dankai.nokoriOf(state)).toEqual({ "KariSakuya" })
+	Dankai.okiru(state, "KariSakuya")
+	local kekka = Dankai.susumu(state, false)
+	expect(kekka.sunda).toEqual({ "Shurai" })
+	expect((kekka.tsugi :: Dankai.Dan).id).toBe("Kyushutsu")
+end)
+
+test(
+	"制圧の段は、どちらの順でも両方を落とすと済み、先に落としても覚えている",
+	function()
+		for _, jun in { { "Toride3", "Toride4" }, { "Toride4", "Toride3" } } do
+			local state = shin()
+			-- 襲来の段の前に落とした砦も覚える
+			Dankai.seiatsu(state, jun[1])
+			Dankai.okiru(state, "KariSakuya")
+			Dankai.okiru(state, "KariKohaku")
+			expect(Dankai.susumu(state, false).sunda).toEqual({ "Shurai" })
+			expect(Dankai.nokoriOf(state)).toEqual({ jun[2] })
+			Dankai.seiatsu(state, jun[2])
+			expect(Dankai.susumu(state, false).sunda).toEqual({ "Kyushutsu" })
+			expect(Dankai.totatsuOf(state)).toBe("Toride5")
+		end
+	end
+)
+
+test(
+	"前の出会いの撃破では、後の出会いの段は済まない（同じ人物でも ID が別）",
+	function()
+		local state = shin()
+		for _, id in { "KariSakuya", "KariKohaku" } do
+			Dankai.okiru(state, id)
+		end
+		Dankai.seiatsu(state, "Toride3")
+		Dankai.seiatsu(state, "Toride4")
+		expect(Dankai.susumu(state, false).sunda).toEqual({ "Shurai", "Kyushutsu" })
+		-- 五の砦に入るまで、岩爺の撃破の段は番が来ない
+		expect(Dankai.susumu(state, true).sunda).toEqual({ "Goban" })
+		for _, id in { "KariGanzi", "KariGoei1", "KariGoei2" } do
+			Dankai.okiru(state, id)
+		end
+		expect(Dankai.susumu(state, false).sunda).toEqual({ "GobanGekiha" })
+		-- 七の砦へ入っても、前の出会いの 3 人の撃破では済まない
+		expect(Dankai.susumu(state, true).sunda).toEqual({ "Nanaban" })
+		expect(Dankai.susumu(state, false).sunda).toEqual({})
+		expect(Dankai.nokoriOf(state)).toEqual({ "KariGanziAto", "KariSakuyaAto", "KariKohakuAto" })
+		for _, id in { "KariGanziAto", "KariSakuyaAto", "KariKohakuAto" } do
+			Dankai.okiru(state, id)
+		end
+		expect(Dankai.susumu(state, false).sunda).toEqual({ "NanabanGekiha" })
+		-- 脱出は、最後の段の番の間に着いたときだけ
+		local kekka = Dankai.susumu(state, true)
+		expect(kekka.sunda).toEqual({ "Dasshutsu" })
+		expect(kekka.owari).toBe(true)
+	end
+)
+
+test(
+	"到達の段は、続けて番が来ても同じ位置では済まない（五の砦に入った位置で撃破の段を飛ばさない）",
+	function()
+		local state = shin()
+		for _, id in { "KariSakuya", "KariKohaku" } do
+			Dankai.okiru(state, id)
+		end
+		Dankai.seiatsu(state, "Toride3")
+		Dankai.seiatsu(state, "Toride4")
+		-- 2 段が続けて済み、到達の段の番が来た呼び出しでは、到達を使わない
+		expect(Dankai.susumu(state, true).sunda).toEqual({ "Shurai", "Kyushutsu" })
+		expect((Dankai.imaOf(state) :: Dankai.Dan).id).toBe("Goban")
+	end
+)
+
+test("段の効果は、門の開け閉めと待つ部隊の出現で、門と部隊は配置にある", function()
+	local teigi = Dankai.get("Iga2Shin") :: Dankai.Teigi
+	local mon = monOf("Iga2Shin")
+	local machi = machiOf("Iga2Shin")
+	local akeru, shimeru, dasu = {}, {}, 0
+	for _, dan in teigi.dan do
+		for _, koka in dan.koka or {} do
+			if koka.shurui == "MonAkeru" then
+				table.insert(akeru, koka.mon :: string)
+				expect(mon[koka.mon :: string]).toBe(true)
+			elseif koka.shurui == "MonShimeru" then
+				table.insert(shimeru, koka.mon :: string)
+			else
+				for _, id in koka.butai :: { string } do
+					expect(machi[id] ~= nil).toBe(true)
+					dasu += 1
+				end
+			end
+		end
+	end
+	expect(akeru).toEqual({ "Mon2", "Mon3", "Mon4" })
+	expect(shimeru).toEqual({ "Mon1" })
+	expect(dasu).toBe(9)
+	-- 開始時に開いているのは一の門だけ
+	local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+	for _, item in (haichi.shikenMejirushi :: Haichi.ShikenMejirushi).mon :: { Haichi.MonIchi } do
+		expect(item.aki).toBe(item.id == "Mon1")
+	end
+end)
+
+test(
+	"付いてくる 4 人は、令と結が襲来の段、餡音と紫苑がそれぞれの砦の制圧で付く",
+	function()
+		local teigi = Dankai.get("Iga2Shin") :: Dankai.Teigi
+		expect(teigi.tsuiju).toEqual({
+			{ id = "KariRei", kyoten = "MikataKyoten", dan = "Shurai" },
+			{ id = "KariYui", kyoten = "MikataKyoten", dan = "Shurai" },
+			{ id = "KariAnne", kyoten = "Toride3", seiatsu = "Toride3" },
+			{ id = "KariShion", kyoten = "Toride4", seiatsu = "Toride4" },
+		})
+		expect((Dankai.get("Iga2") :: Dankai.Teigi).tsuiju).toBe(nil)
+	end
+)

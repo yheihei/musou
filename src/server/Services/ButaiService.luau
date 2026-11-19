@@ -120,6 +120,11 @@ local HaichiService = require(script.Parent.HaichiService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local StageService = require(script.Parent.StageService)
 
+-- 段の効果で後から出す部隊（Haichi.luau の machi）で、まだ出していないもの。部隊 ID から引く
+local machiOf: { [string]: { entry: Haichi.Butai, stageId: string, partySize: number } } = {}
+-- 拠点ごとの、待つ部隊を出した数（位置をずらすのに使う）
+local machiDashita: { [string]: number } = {}
+
 -- 部隊を足すときの中身
 export type AddSpec = {
 	-- 部隊 ID。省くと Tsuika1、Tsuika2… を振る
@@ -1100,9 +1105,56 @@ local function kaseiIchiOf(
 	return position
 end
 
+-- 待っている部隊 id（Haichi.luau の machi。#159 の PM判断 2026-11-20）を、配置の拠点に出す。待っていなければ nil。
+-- 同じ拠点に続けて出す部隊が重ならないよう、出すたびに中心から少しずらす
+function ButaiService.dasuMachi(id: string): Butai.Butai?
+	local machi = machiOf[id]
+	if not machi then
+		return nil
+	end
+	local entry = machi.entry
+	local center = ButaiService.kyotenPosition(entry.kyoten)
+	local heisu = Haichi.heisuOf(machi.stageId, entry.id, machi.partySize)
+	if not center or not heisu or heisu <= 0 then
+		warn(`ButaiService: 待つ部隊 {id} の拠点 {entry.kyoten} の目印か兵数が無いので出さない`)
+		return nil
+	end
+	local zure = Config.Dankai.ShutsugenZure
+	local bango = machiDashita[entry.kyoten] or 0
+	-- 0 番は中心、1 番からは東西へ交互に zure ずつ
+	local dx = if bango == 0 then 0 else (if bango % 2 == 1 then 1 else -1) * math.ceil(bango / 2) * zure
+	local butai = ButaiService.add({
+		id = entry.id,
+		gun = entry.gun,
+		heisu = heisu,
+		position = { x = center.x + dx, z = center.z },
+		jonin = entry.jonin,
+		kyoten = entry.kyoten,
+		shubi = entry.hoshin == "Boei",
+	})
+	-- 足せたときだけ、待ちから外す（足せなければ、次にもう 1 度出せる）
+	if butai then
+		machiOf[id] = nil
+		machiDashita[entry.kyoten] = bango + 1
+	end
+	return butai
+end
+
+-- まだ出していない待つ部隊の ID（順は決めない）
+function ButaiService.machiList(): { string }
+	local result = {}
+	for id in machiOf do
+		table.insert(result, id)
+	end
+	table.sort(result)
+	return result
+end
+
 -- 出撃したステージの配置から部隊を作る。配置の構成が無いステージでは作らない
 local function onStarted(info: StageService.StartInfo)
 	clear()
+	table.clear(machiOf)
+	table.clear(machiDashita)
 	local definition = Haichi.get(info.stageId)
 	if not definition then
 		return
@@ -1122,6 +1174,11 @@ local function onStarted(info: StageService.StartInfo)
 	end
 	local kaseiIchi: { Butai.Point } = {}
 	for _, entry in loaded.butai do
+		-- 段の効果で後から出す部隊（Haichi.luau の machi。#159）は、出るまで作らない（dasuMachi）
+		if entry.machi then
+			machiOf[entry.id] = { entry = entry, stageId = info.stageId, partySize = info.partySize }
+			continue
+		end
 		local position = ButaiService.kyotenPosition(entry.kyoten)
 		if not position then
 			warn(

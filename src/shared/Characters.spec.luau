@@ -317,7 +317,7 @@ test(
 				expect(Characters.senjoNameOf(id, "Tekigun", false)).toBe(character.displayName)
 			end
 		end
-		expect(count).toBe(3)
+		expect(count).toBe(15)
 		expect(Characters.senjoNameOf("KariGanzi", "Tekigun", true)).toBe("敵首領 仮岩爺")
 	end
 )

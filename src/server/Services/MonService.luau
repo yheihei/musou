@@ -1,0 +1,449 @@
+--!strict
+-- 門（#159 の PM判断 2026-11-20。伊賀2 の新しい配置）。区画を仕切る壁と扉を置き、段の進み（DankaiService）で開け閉めする。
+-- 位置は ReplicatedStorage.Shared.Haichi の shikenMejirushi.mon、計算は Shared.Mon、数値は Config.luau の Mon 節。
+--
+-- - 門のある配置のステージへ出撃したら（StageService.started）、Workspace.Mon に壁と扉を置く。前の出撃の門が残っていれば
+--   先に片付ける（やり直しはロビーを通らない）。ロビーのフェーズへ戻ったら片付ける。プレースには保存しない
+-- - 区画の中心は区画の範囲の目印（KukakuService.bounds）の位置、床の高さは口の中心の地面（Ground.heightAt）
+-- - 壁は門ごとに口の左右の 2 枚（<門 ID>Nishi・<門 ID>Higashi）で、区画を東西に端から端まで仕切る。扉（<門 ID>Tobira）は
+--   口を塞ぐ 1 枚。どれも上が平らな板で、跳び越えられない高さ（Takasa）。両軍の個体も止める（衝突のグループは既定）
+-- - 扉は、閉じている間は当たり判定のある赤い板、開いている間は当たり判定の無い薄い緑の板。扉の Attribute の Aki にも書く
+-- - 壁と閉じた扉は、道の障壁と同じく地面の高さの計算（Ground）から外さない（吹き飛んだ個体が Ground.raycast で当たって止まる。
+--   タグ NotGround を付けると Combat/Hanno が落石の岩として扱う）。開いた扉は CanQuery を切り、光線に当てない
+-- - 開始時の状態は配置の aki。akeru・shimeru で変わったときだけ changed（id, aki）を出す
+-- - shimeru で開いている門を閉じたら「後から閉じた門」になる（開始時から閉じている門は、開けてから閉じるまでならない）。
+--   後から閉じた門は、閉じている間:
+--   - 戦闘のフェーズの間、Kankaku 秒おきに、倒れていない出撃メンバーのうち kyotenA の側（扉の中も）にいる人を、kyotenB の側の
+--     口のすぐ内側へ移す（置き去りの防止。閉じた後に外へ再出撃した人も拾う）。閉じた時にも 1 回調べる。体力と兵力は変えない
+--   - 敵軍の兵站線のつながり kyotenA-kyotenB を止める（HeitansenService.block。敵軍の部隊が外の陣へ歩いて行かないように）。
+--     味方軍の兵站線は止めない。開けたら戻す（unblock）。開始時から閉じている門は兵站線を触らない
+--
+-- 窓口
+-- - SetMon <門 ID> <true|false> で開け閉め（true で開ける）
+-- - DumpMon で、門ごとの aki・位置・後から閉じたか・兵站線を止めているか・移した記録を JSON で返す
+
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Ground = require(ReplicatedStorage.Shared.Ground)
+local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local Mon = require(ReplicatedStorage.Shared.Mon)
+local Stages = require(ReplicatedStorage.Shared.Stages)
+local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local Push = require(script.Parent.Parent.Combat.Push)
+local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local HeitansenService = require(script.Parent.HeitansenService)
+local KukakuService = require(script.Parent.KukakuService)
+local StageService = require(script.Parent.StageService)
+
+local MonService = {}
+
+-- 壁と扉を置くフォルダー（Workspace の下）
+MonService.FOLDER = "Mon"
+-- 扉の開閉を書く Attribute
+MonService.AKI_ATTRIBUTE = "Aki"
+
+-- 兵站線を止める軍（敵軍だけ）
+local TOMERU_GUN = "Tekigun" :: "Tekigun"
+
+type Jotai = {
+	ichi: Haichi.MonIchi,
+	-- 門の線から見た kyotenA の側の Z の向き（Mon.mukiOf）
+	muki: number,
+	aki: boolean,
+	-- shimeru で後から閉じたか（開けたら false に戻る）
+	atoKara: boolean,
+	-- 敵軍の兵站線を止めているか
+	tometa: boolean,
+	tobira: Part,
+}
+
+type Kiroku = {
+	at: number,
+	mon: string,
+	name: string,
+	fromX: number,
+	fromZ: number,
+	toX: number,
+	toZ: number,
+}
+
+type Current = {
+	stageId: string,
+	-- 区画の中心（ワールド）
+	chushinX: number,
+	chushinZ: number,
+	yuka: number,
+	folder: Folder,
+	-- 配置の順
+	narabi: { Jotai },
+	mon: { [string]: Jotai },
+}
+
+-- 置いている門。門の無いステージとロビーでは nil
+local current: Current? = nil
+-- この出撃で移した記録（古いものから捨てる）
+local kiroku: { Kiroku } = {}
+local utsushita = 0
+local startedAt = os.clock()
+
+local changedEvent = Instance.new("BindableEvent")
+-- 門が開いたか閉じたとき（id: string, aki: boolean）
+MonService.changed = changedEvent.Event
+
+local function round(value: number): number
+	return math.round(value * 10) / 10
+end
+
+local function colorOf(rgb: { number }): Color3
+	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
+
+-- 区画の中心からの四角 shikaku の板を、床 yuka から Takasa の高さまで立てる
+local function newPart(name: string, shikaku: Mon.Shikaku, placed: Current): Part
+	local settei = Config.Mon
+	local takasa = settei.Takasa + settei.Shizumi
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = true
+	part.CanTouch = false
+	part.Size = Vector3.new(shikaku.sizeX, takasa, shikaku.sizeZ)
+	part.Position =
+		Vector3.new(placed.chushinX + shikaku.x, placed.yuka - settei.Shizumi + takasa / 2, placed.chushinZ + shikaku.z)
+	part.Material = Enum.Material.Concrete
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = placed.folder
+	return part
+end
+
+-- 扉の見た目と当たり判定を、開閉に合わせる
+local function nuru(jotai: Jotai)
+	local settei = Config.Mon
+	local tobira = jotai.tobira
+	tobira.CanCollide = not jotai.aki
+	tobira.CanQuery = not jotai.aki
+	tobira.CastShadow = not jotai.aki
+	tobira.Transparency = if jotai.aki then settei.TobiraAkiTransparency else 0
+	tobira.Color = colorOf(if jotai.aki then settei.TobiraAkiColor else settei.TobiraShimeColor)
+	tobira:SetAttribute(MonService.AKI_ATTRIBUTE, jotai.aki)
+end
+
+-- 置いている門を片付ける（兵站線は触らない。出撃とロビーへの戻りで HeitansenService が作り直す）
+local function remove()
+	local placed = current
+	current = nil
+	if placed then
+		placed.folder:Destroy()
+	end
+	local stray = workspace:FindFirstChild(MonService.FOLDER)
+	if stray then
+		stray:Destroy()
+	end
+end
+
+-- ステージ stageId の配置に門があれば、壁と扉を置く
+local function build(stageId: string)
+	remove()
+	kiroku = {}
+	utsushita = 0
+	startedAt = os.clock()
+	local stage = Stages.get(stageId)
+	local haichi = Haichi.get(stageId)
+	local mejirushi = if haichi then haichi.shikenMejirushi else nil
+	local list = if mejirushi then mejirushi.mon else nil
+	if not stage or not mejirushi or not list or #list == 0 then
+		return
+	end
+	local bounds = KukakuService.bounds(stage.kukaku)
+	if not bounds then
+		warn(
+			`MonService: 区画 {stage.kukaku} の範囲が無いので、ステージ {stageId} の門を置けない`
+		)
+		return
+	end
+	local chushin = bounds.Position
+	local folder = Instance.new("Folder")
+	folder.Name = MonService.FOLDER
+	folder:SetAttribute("Stage", stageId)
+	local placed: Current = {
+		stageId = stageId,
+		chushinX = chushin.X,
+		chushinZ = chushin.Z,
+		yuka = 0,
+		folder = folder,
+		narabi = {},
+		mon = {},
+	}
+	for _, ichi in list do
+		if placed.mon[ichi.id] then
+			warn(`MonService: ステージ {stageId} の門 {ichi.id} が2つ以上ある`)
+			continue
+		end
+		-- 床の高さは口の中心の地面。見つからなければ灰箱の床の高さ（0）
+		placed.yuka = Ground.heightAt(chushin.X + ichi.x, chushin.Z + ichi.z) or 0
+		local kabe = Mon.kabeOf(ichi, mejirushi.kukakuSizeX)
+		for index, shikaku in kabe do
+			local nishi = shikaku.x < ichi.x
+			local part = newPart(`{ichi.id}{if nishi then "Nishi" else "Higashi"}`, shikaku, placed)
+			part.Color = colorOf(Config.Mon.KabeColor)
+			part:SetAttribute("Mon", ichi.id)
+			part:SetAttribute("Bango", index)
+		end
+		local tobira = newPart(`{ichi.id}Tobira`, Mon.tobiraOf(ichi), placed)
+		tobira:SetAttribute("Mon", ichi.id)
+		local jotai: Jotai = {
+			ichi = ichi,
+			muki = Mon.mukiOf(ichi, mejirushi.kyoten),
+			aki = ichi.aki,
+			atoKara = false,
+			tometa = false,
+			tobira = tobira,
+		}
+		nuru(jotai)
+		placed.mon[ichi.id] = jotai
+		table.insert(placed.narabi, jotai)
+	end
+	folder.Parent = workspace
+	current = placed
+	print(`[Mon] ステージ {stageId} に門を {#placed.narabi} つ置いた`)
+end
+
+-- 後から閉じた門 jotai の kyotenA の側にいる、倒れていない出撃メンバーを、kyotenB の側の口のすぐ内側へ移す
+local function utsusu(placed: Current, jotai: Jotai)
+	local ichi = jotai.ichi
+	for bango, member in StageService.getMembers() do
+		local character = member.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not character or not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
+			continue
+		end
+		local position = root.Position
+		if Mon.gawaOf(ichi, jotai.muki, position.Z - placed.chushinZ) ~= "A" then
+			continue
+		end
+		local x, z = Mon.utsusuSakiOf(ichi, jotai.muki, bango)
+		local toX, toZ = placed.chushinX + x, placed.chushinZ + z
+		Push.stop(root)
+		if not Ground.placeCharacter(character, toX, toZ) then
+			continue
+		end
+		root.AssemblyLinearVelocity = Vector3.zero
+		utsushita += 1
+		table.insert(kiroku, {
+			at = os.clock() - startedAt,
+			mon = ichi.id,
+			name = member.Name,
+			fromX = position.X,
+			fromZ = position.Z,
+			toX = toX,
+			toZ = toZ,
+		})
+		while #kiroku > Config.Mon.KirokuMax do
+			table.remove(kiroku, 1)
+		end
+		print(`[Mon] {member.Name} を門 {ichi.id} の外から中へ移した`)
+	end
+end
+
+-- 後から閉じて今も閉じている門の外に残った出撃メンバーを移す。戦闘のフェーズの間だけ
+local function shiraberu()
+	local placed = current
+	if not placed or StageService.getPhase() ~= "Battle" then
+		return
+	end
+	for _, jotai in placed.narabi do
+		if jotai.atoKara and not jotai.aki then
+			utsusu(placed, jotai)
+		end
+	end
+end
+
+-- 門 id を開ける。出撃しているステージにその門があれば true（もう開いていても true。changed は変わったときだけ出す）。
+-- 無ければ false
+function MonService.akeru(id: string): boolean
+	local placed = current
+	local jotai = if placed then placed.mon[id] else nil
+	if not jotai then
+		return false
+	end
+	if jotai.aki then
+		return true
+	end
+	jotai.aki = true
+	jotai.atoKara = false
+	nuru(jotai)
+	if jotai.tometa then
+		jotai.tometa = false
+		HeitansenService.unblock(jotai.ichi.kyotenA, jotai.ichi.kyotenB, TOMERU_GUN)
+	end
+	print(`[Mon] 門 {id} を開けた`)
+	changedEvent:Fire(id, true)
+	return true
+end
+
+-- 門 id を閉じる。出撃しているステージにその門があれば true（もう閉じていても true。changed は変わったときだけ出す）。
+-- 無ければ false。開いている門を閉じたら後から閉じた門になり、敵軍の兵站線を止め、外に残った出撃メンバーを中へ移す
+function MonService.shimeru(id: string): boolean
+	local placed = current
+	local jotai = if placed then placed.mon[id] else nil
+	if not placed or not jotai then
+		return false
+	end
+	if not jotai.aki then
+		return true
+	end
+	jotai.aki = false
+	jotai.atoKara = true
+	nuru(jotai)
+	local ichi = jotai.ichi
+	jotai.tometa = HeitansenService.block(ichi.kyotenA, ichi.kyotenB, TOMERU_GUN, {
+		id = ichi.id,
+		x = placed.chushinX + ichi.x,
+		z = placed.chushinZ + ichi.z,
+	})
+	print(`[Mon] 門 {id} を閉じた`)
+	changedEvent:Fire(id, false)
+	shiraberu()
+	return true
+end
+
+-- 門 id が開いているか。出撃しているステージにその門が無ければ nil
+function MonService.isAki(id: string): boolean?
+	local placed = current
+	local jotai = if placed then placed.mon[id] else nil
+	if not jotai then
+		return nil
+	end
+	return jotai.aki
+end
+
+local function describe(): { [string]: any }
+	local placed = current
+	if not placed then
+		return { stage = StageService.getStage(), mon = {}, utsushita = 0, kiroku = {} }
+	end
+	local list = {}
+	for _, jotai in placed.narabi do
+		local ichi = jotai.ichi
+		local gawa = {}
+		for _, member in StageService.getMembers() do
+			local character = member.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				table.insert(gawa, {
+					name = member.Name,
+					gawa = Mon.gawaOf(ichi, jotai.muki, root.Position.Z - placed.chushinZ),
+				})
+			end
+		end
+		table.insert(list, {
+			id = ichi.id,
+			aki = jotai.aki,
+			kaishiAki = ichi.aki,
+			atoKara = jotai.atoKara,
+			tometa = jotai.tometa,
+			x = round(placed.chushinX + ichi.x),
+			z = round(placed.chushinZ + ichi.z),
+			haba = ichi.haba,
+			muki = jotai.muki,
+			kyotenA = ichi.kyotenA,
+			kyotenB = ichi.kyotenB,
+			tobira = {
+				canCollide = jotai.tobira.CanCollide,
+				transparency = round(jotai.tobira.Transparency),
+				y = round(jotai.tobira.Position.Y),
+				takasa = round(jotai.tobira.Size.Y),
+			},
+			gawa = gawa,
+		})
+	end
+	local utsushi = {}
+	for _, item in kiroku do
+		table.insert(utsushi, {
+			at = round(item.at),
+			mon = item.mon,
+			name = item.name,
+			from = { round(item.fromX), round(item.fromZ) },
+			to = { round(item.toX), round(item.toZ) },
+		})
+	end
+	return {
+		stage = placed.stageId,
+		chushin = { round(placed.chushinX), round(placed.chushinZ) },
+		buhin = #placed.folder:GetChildren(),
+		mon = list,
+		utsushita = utsushita,
+		kiroku = utsushi,
+	}
+end
+
+local function registerDebugCommands()
+	DebugCommand.register(
+		"SetMon",
+		"<門 ID> <true|false>",
+		"門（#159）を開ける（true）・閉じる（false）。開いている門を閉じると、敵軍の兵站線を止め、外に残った出撃メンバーを中へ移す",
+		function(id: unknown, aki: unknown)
+			if type(id) ~= "string" then
+				error("門 ID を指定する", 0)
+			end
+			local akeru: boolean
+			if aki == true or aki == "true" then
+				akeru = true
+			elseif aki == false or aki == "false" then
+				akeru = false
+			else
+				error("true（開ける）か false（閉じる）を指定する", 0)
+			end
+			local mae = MonService.isAki(id)
+			if mae == nil then
+				return `門 {id} が出撃したステージに無い`
+			end
+			if akeru then
+				MonService.akeru(id)
+			else
+				MonService.shimeru(id)
+			end
+			local kotoba = if akeru then "開けた" else "閉じた"
+			return if mae == akeru
+				then `門 {id} はもう{if akeru then "開いている" else "閉じている"}`
+				else `門 {id} を{kotoba}`
+		end
+	)
+	DebugCommand.register(
+		"DumpMon",
+		"",
+		"門（#159）ごとの開閉（aki）・位置・後から閉じたか（atoKara）・敵軍の兵站線を止めているか（tometa）・各メンバーの側と、"
+			.. "外から中へ移した記録を JSON で返す",
+		function()
+			return HttpService:JSONEncode(describe())
+		end
+	)
+end
+
+function MonService.start()
+	registerDebugCommands()
+	remove()
+	StageService.started:Connect(function(info: StageService.StartInfo)
+		build(info.stageId)
+	end)
+	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
+		if next == "Lobby" then
+			remove()
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(Config.Mon.Kankaku)
+			local ok, err = pcall(shiraberu)
+			if not ok then
+				warn(`MonService: 門の外に残った人を調べられなかった: {err}`)
+			end
+		end
+	end)
+end
+
+return MonService

@@ -75,6 +75,11 @@ export type Stage = {
 	gundan: boolean?,
 	-- 戦の途中で着く将（#184）。省くと全員が開始時に戦場にいる
 	tochaku: Tochaku?,
+	-- このステージで一言も喋らせない人物のキャラクター ID（#159 の PM判断 2026-11-20「咲耶と狐白は開始では完全に無言」）。
+	-- 倒れた本人の一時退避・最終離脱の台詞（TaihiSerifu.luau）を出さず、戦況の台詞の表（SenkyoSerifu.luau）と決着の締め台詞
+	-- （Ketchaku.luau）の話者にも置けない（mugonKa。検査は SenkyoSerifu.check と Ketchaku.spec）。軍団の知らせ（一時退避・
+	-- 撤退の札）は台詞ではないので今までどおり出す。省くと誰も黙らせない
+	mugon: { string }?,
 }
 
 local Stages = {}
@@ -196,6 +201,44 @@ local definitions: { [string]: Stage } = {
 		kyotenBan = true,
 		gundan = true,
 	},
+	-- 伊賀2「伊賀の城 炎上」の新しい配置の灰箱（#159・#154 の PM判断 2026-11-20。本人の手描きの地図の写し）。前の 5 拠点の
+	-- 灰箱（Iga2）は見比べるために残し、こちらを次の通しの対象にする。
+	-- - 外のハヤテの陣から一の門をくぐり、味方拠点で令と結を、三の砦・四の砦で餡音と紫苑を助け、二の門 → 五の砦 →
+	--   三の門 → 六の砦 → 七の砦 → 最後の門 → 外の脱出地点とたどる。段と門は Dankai.luau・Haichi.luau の mon
+	-- - 敵軍の首領は置かない（岩爺は五の砦と七の砦で、部隊を率いる将として 2 回出る。勝ちは脱出だけ）
+	-- - 区画・仮の役の扱いは Iga2 と同じ（区画はサーバーが起動のたびに作る。本番のサーバーには作らない）
+	Iga2Shin = {
+		id = "Iga2Shin",
+		displayName = "伊賀2・炎上（新配置・灰箱）",
+		clan = "Iga",
+		order = 0,
+		next = nil,
+		tekigun = "Fuma",
+		shuryo = {
+			mikatagun = "Hayate",
+			tekigun = nil,
+		},
+		npcs = {
+			"KariKohaku",
+			"KariSakuya",
+			"KariOite1",
+			"KariOite2",
+			"KariOite3",
+			"KariGanzi",
+			"KariGoei1",
+			"KariGoei2",
+			"KariGanziAto",
+			"KariSakuyaAto",
+			"KariKohakuAto",
+		},
+		kukaku = "Iga2Shin",
+		eventScenes = {},
+		shiken = true,
+		kyotenBan = true,
+		gundan = true,
+		-- 味方拠点を攻める最初の出会いの 2 人は一言も喋らない（七の砦の 2 度目の出会い KariSakuyaAto・KariKohakuAto は別の ID）
+		mugon = { "KariSakuya", "KariKohaku" },
+	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。
 	-- 出撃前の画面の開発確認用の欄（SHIKEN_ENTRY）か、窓口の Shutsugeki で出撃する
 	Test = {
@@ -243,6 +286,13 @@ end
 
 function Stages.get(id: string): Stage?
 	return definitions[id]
+end
+
+-- キャラクター characterId が、ステージ stageId で一言も喋らせない人物か（ステージの定義の mugon）。ステージが無ければ false
+function Stages.mugonKa(stageId: string?, characterId: string): boolean
+	local stage = if stageId then definitions[stageId] else nil
+	local mugon = if stage then stage.mugon else nil
+	return mugon ~= nil and table.find(mugon, characterId) ~= nil
 end
 
 -- ステージの軍のクラン。味方軍はストーリーのクラン、敵軍は敵軍のクラン

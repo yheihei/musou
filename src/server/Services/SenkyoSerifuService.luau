@@ -10,7 +10,11 @@
 --     すぐには拾わず、開始のイベントシーンの台本の行を計画（ReplicatedStorage.Shared.KaishiKaiwa の planOf）の時刻に合わせて
 --     1本ずつ送り、最後の行を出しきった後に Kaishi の行を続ける。戦闘のフェーズを抜けるか出撃し直したら、残りは送らない
 --     （出撃の番号 kaishiBan で見分ける）。窓口で止めている間の行は送らずに飛ばす
--- - Seiatsu は KyotenService.seiatsu、TaikyuHanbun は耐久を書き換える前（KyotenService.addTaikyuListener）。
+-- - Seiatsu は KyotenService.seiatsu（拠点 ID を添える。表の行は kyoten で拠点を絞れる）、Dankai は DankaiService.sunda
+--   （段階の目標の段が済んで効果を起こした後。#159 の PM判断 2026-11-20。同じ制圧で済んだ段の行が、制圧の行の後ろに並ぶよう
+--   次の順番へ送る。最後の段はすぐ決着に入るので、送る前に戦闘のフェーズを抜けて出ない。締めは Ketchaku.luau の stageShime）。
+--   DankaiService は GundanService を通してこのサービスを読むので、start の中で読む（上で読むと循環する）
+-- - TaikyuHanbun は耐久を書き換える前（KyotenService.addTaikyuListener）。
 --   拠点の担当の上忍（shubi）は、出撃したステージの配置で、その拠点から始まる部隊を率いる上忍
 -- - Koritsu は兵站線を求め直したとき（HeitansenService.changed）に、新しく孤立した拠点ごとに拾う
 -- - Hikei は HikeiService.activated（上忍と首領が使ったときだけ）、Kishu は FukuheiService.kishu（上忍と首領の伏兵だけ）
@@ -46,6 +50,11 @@
 --   - Nokori は残り時間（workspace の BattleDeadline）、Heiryoku は兵力（SaishutsugekiService）の、前に見たときからの変化
 -- - 差し込みの判断に使う出撃したキャラクターは、台詞を選ぶときの出撃メンバーのキャラクター（PlayerService.getCharacterId）
 -- - 戦闘のフェーズを抜けたら、出した台詞の記録と見回りの前の値を空にする
+-- - ステージで黙らせる人物（Stages.luau の mugon。伊賀2 の新しい配置の咲耶と狐白の最初の出会い）は、倒れた本人の一時退避・
+--   最終離脱の台詞を選ばない（yosuChanged。最終離脱の進行 TochakuService.taijo・MokuhyoService.taijo・ridatsu と、それを受ける
+--   Saigo の行は今までどおり）。台詞を送らないので、クライアントの退避の知らせは会話にはゆずらない（Dankai.taihiYuzuruOf・
+--   taihiMotsuOf は、その上忍の退避の台詞が出ているか待っている間だけゆずる。タッチの配置で待つ間に、後の知らせで並びが
+--   埋まれば出ないのは今までどおり。Dankai.taihiOsareOf）
 -- - 倒れた上忍本人の台詞は発火の表を使わず、軍団の帳簿の様子の移りで GundanService が yosuChanged を呼ぶ（#125 の PM判断
 --   2026-11-05 21:22。一時退避と最終離脱の文の選び方は ReplicatedStorage.Shared.TaihiSerifu）。HP0 の知らせを直接見ないので、
 --   重なった知らせ・再起・個体のモデルの消失では出ない。撃破数・士気・報酬には触らない。送るのは戦闘のフェーズの間だけで待たない
@@ -75,6 +84,7 @@ local SenkyoSerifu = require(ReplicatedStorage.Shared.SenkyoSerifu)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local SerifuMujun = require(ReplicatedStorage.Shared.SerifuMujun)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local Stages = require(ReplicatedStorage.Shared.Stages)
 local TaihiSerifu = require(ReplicatedStorage.Shared.TaihiSerifu)
 local Uchitori = require(ReplicatedStorage.Shared.Uchitori)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -158,6 +168,7 @@ local function describe(henka: SenkyoSerifu.Henka): string
 			"hikei",
 			"by",
 			"kyoten",
+			"dan",
 			"kyori",
 			"songai",
 			"aiteSongai",
@@ -531,9 +542,16 @@ function SenkyoSerifuService.yosuChanged(joninId: string, mae: GundanNotice.Yosu
 	if not active or not enabled or StageService.getPhase() ~= "Battle" then
 		return
 	end
+	-- このステージで黙らせる人物は、本人の台詞を選ばない（選んだ記憶も残さない）
+	local mugon = Stages.mugonKa(stageId, joninId)
+	if mugon and TaihiSerifu.kikkakeOf(mae, ima) then
+		log(
+			`上忍 {joninId} の {mae} から {ima} への移りは、このステージで黙らせているので台詞を出さない`
+		)
+	end
 	local line = TaihiSerifu.erabu(taihi, joninId, mae, ima, function(n: number): number
 		return taihiRandom:NextInteger(1, n)
-	end)
+	end, mugon)
 	local function kiroku(id: string)
 		table.insert(taihiKiroku, { at = os.clock(), jonin = joninId, mae = mae, ima = ima, id = id })
 		while #taihiKiroku > TAIHI_KIROKU_MAX do
@@ -841,8 +859,17 @@ end
 function SenkyoSerifuService.start()
 	MokuhyoService.start()
 	StageService.phaseChanged:Connect(onPhaseChanged)
-	KyotenService.seiatsu:Connect(function(_id: string, gun, _previous)
-		handle({ kikkake = "Seiatsu", gun = gun })
+	KyotenService.seiatsu:Connect(function(id: string, gun, _previous)
+		handle({ kikkake = "Seiatsu", gun = gun, kyoten = id })
+	end)
+	-- 段階の目標の段が済んだ。DankaiService は GundanService を通してこのサービスを読むので、ここで読む（循環を避ける）
+	local DankaiService = require(script.Parent.DankaiService) :: any
+	DankaiService.sunda:Connect(function(sundaStage: string, danId: string)
+		if sundaStage ~= stageId then
+			return
+		end
+		-- 同じ制圧で済んだ段の行を、その制圧の行の後ろに並べる
+		task.defer(handle, { kikkake = "Dankai", dan = danId })
 	end)
 	KyotenService.addTaikyuListener(onTaikyuChanging)
 	HeitansenService.changed:Connect(onHeitansenChanged)

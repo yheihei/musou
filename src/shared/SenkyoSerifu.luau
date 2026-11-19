@@ -17,7 +17,7 @@
 -- | kikkake | 戦況の変化 | 条件に使うフィールド |
 -- |---|---|---|
 -- | Kaishi | 戦闘のフェーズが始まった（開始のイベントシーンを見終えたか、スキップした後） | なし |
--- | Seiatsu | 軍 gun が拠点を制圧した | gun |
+-- | Seiatsu | 軍 gun が拠点を制圧した | gun、kyoten（省くとどの拠点でも） |
 -- | Koritsu | 軍 gun の拠点が孤立した | gun |
 -- | Sekkin | 相手の軍の部隊が、軍 gun の拠点に近づいた（中心から SekkinRange 以内） | gun、honjin か shubi か kyoten、butaiJonin（省くとどの部隊でも） |
 -- | TaikyuHanbun | 軍 gun の拠点の耐久が上限の HanbunRate を切った | gun、honjin か shubi か kyoten |
@@ -32,6 +32,7 @@
 -- | TairyokuHanbun | 上忍か首領 jonin の体力が上限の HanbunRate を切った（倒れたときは除く） | jonin |
 -- | Nokori | 戦闘の残り時間が seconds 秒を切った | seconds |
 -- | Heiryoku | 兵力が value まで減った | value |
+-- | Dankai | 段階の目標（Dankai.luau）の段 dan が済んだ（効果を起こした後。最後の段は、すぐ決着に入って戦闘中の台詞が捨てられるので置かない。締めは Ketchaku.luau の stageShime） | dan |
 --
 -- - 拠点は、honjin を true にすると軍 gun の本陣、shubi に上忍のキャラクター ID を置くと、配置でその上忍の部隊が始まる拠点
 --   （担当の拠点。令の守る拠点など）、kyoten に拠点 ID を置くとその拠点を指す
@@ -42,9 +43,13 @@
 --   （#184 の PM判断 2026-11-13 09:42。伊賀1の B25・B26。開始の問答と台本の待ちへ割り込ませない。atoHeMawasu）。
 --   門前の危機・瞳術の警告など判断に要る行と、討ち取りには付けない（遅らせない）。待たせる並びと破棄は Mokuhyo.luau の
 --   「後へ回す台詞の順番待ち」
+-- - 話者にできるのは、ステージの NPC（首領と npcs）、そのストーリーのクランの操作キャラクター、段階の目標の付いてくる人物
+--   （Dankai.luau の tsuiju。伊賀2 の新しい配置の令・結・餡音・紫苑の仮の姿）。ステージで黙らせる人物（Stages.luau の mugon）は
+--   話者にできない（check）
 
 local Characters = require("./Characters")
 local Config = require("./Config")
+local Dankai = require("./Dankai")
 local Gun = require("./Gun")
 local Hikei = require("./Hikei")
 local RemoteSchema = require("./RemoteSchema")
@@ -68,6 +73,7 @@ export type Kikkake =
 	| "TairyokuHanbun"
 	| "Nokori"
 	| "Heiryoku"
+	| "Dankai"
 
 -- 発火の表の1行
 export type Entry = {
@@ -92,6 +98,8 @@ export type Entry = {
 	by: string?,
 	seconds: number?,
 	value: number?,
+	-- 済んだ段の ID（Dankai。Dankai.luau の段の id）
+	dan: string?,
 	-- 開始のイベントシーン（Stages.luau の eventScenes の start）がこの ID のステージでだけ流れる行（シーンの続きの言葉）
 	kaishiScene: string?,
 	-- true なら、jonin と zaisen と taijo の将が出るステージでだけ流れる行。表を引くステージにその将がいなくても誤りにしない（伊賀1の敵将の台詞。#108）
@@ -115,8 +123,10 @@ export type Henka = {
 	honjin: boolean?,
 	-- 拠点を担当する上忍（配置でその拠点から始まる部隊を率いる上忍）のキャラクター ID（Sekkin・TaikyuHanbun）
 	shubi: { string }?,
-	-- 拠点 ID（Sekkin・TaikyuHanbun）
+	-- 拠点 ID（Sekkin・TaikyuHanbun・Seiatsu）
 	kyoten: string?,
+	-- 済んだ段の ID（Dankai）
+	dan: string?,
 	-- 近づいた部隊を率いる上忍（Sekkin）。率いる上忍のいない部隊は nil
 	butaiJonin: string?,
 	-- 上忍か首領のキャラクター ID（Oshi・Hikei・Kishu・Gekiha・Shutsugen・TairyokuHanbun）
@@ -161,6 +171,7 @@ SenkyoSerifu.kikkakeList = {
 	"TairyokuHanbun",
 	"Nokori",
 	"Heiryoku",
+	"Dankai",
 } :: { Kikkake }
 
 local definitions: { [string]: { Entry } } = {
@@ -270,6 +281,108 @@ local definitions: { [string]: { Entry } } = {
 			kyoten = "Monzen",
 			zaisen = "Aun",
 			speaker = "Aun",
+			hyojo = "Yorokobi",
+		},
+	},
+	-- 伊賀2 の新しい配置の灰箱（#159 の PM判断 2026-11-20）。どれも台本に無い仮の行（kari。本人未承認の案。写しは
+	-- docs/map/iga-2.md）。何度も遊ぶので出来事ごとに 1〜2 行。話者は付いてくる 4 人の仮の姿（Dankai.luau の tsuiju）
+	-- - 咲耶と狐白の最初の出会い（KariSakuya・KariKohaku）は一言も喋らない（Stages.luau の mugon）。行を置かない
+	-- - 三の砦・四の砦はどちらが先でも成り立つ文にする（もう 1 人がいる前提にしない）。受ける結と令の行は、まだ味方拠点で
+	--   戦っている間（襲来の段の前に砦を落としたとき）は離れた所からの声になる
+	-- - 脱出の成功の一言は、最後の段が済むとすぐ決着に入るのでここに置かない（Ketchaku.luau の stageShime の Iga2ShinDasshutsu）
+	-- - 目標は知らせの並びに残して出ている（Dankai.luau）ので、台詞は行き先を短く言うだけにする
+	Iga2Shin = {
+		-- 開始: 味方拠点で令と結が、無言の 2 人に押されている
+		{ id = "Iga2ShinKaishi1", kari = true, kikkake = "Kaishi", speaker = "KariRei", hyojo = "Kumon" },
+		{ id = "Iga2ShinKaishi2", kari = true, kikkake = "Kaishi", speaker = "KariYui", hyojo = "Ikari" },
+		-- 襲来の段が済んだ（咲耶と狐白を倒した）: 令と結が付いてくる。次は餡音と紫苑
+		{
+			id = "Iga2ShinShurai1",
+			kari = true,
+			kikkake = "Dankai",
+			dan = "Shurai",
+			speaker = "KariRei",
+			hyojo = "Tsujo",
+		},
+		{
+			id = "Iga2ShinShurai2",
+			kari = true,
+			kikkake = "Dankai",
+			dan = "Shurai",
+			speaker = "KariYui",
+			hyojo = "Ikari",
+		},
+		-- 三の砦を落とした: 餡音が付いてくる
+		{
+			id = "Iga2ShinAnne1",
+			kari = true,
+			kikkake = "Seiatsu",
+			gun = "Mikatagun",
+			kyoten = "Toride3",
+			speaker = "KariAnne",
+			hyojo = "Yorokobi",
+		},
+		{
+			id = "Iga2ShinAnne2",
+			kari = true,
+			kikkake = "Seiatsu",
+			gun = "Mikatagun",
+			kyoten = "Toride3",
+			speaker = "KariYui",
+			hyojo = "Ikari",
+		},
+		-- 四の砦を落とした: 紫苑が付いてくる
+		{
+			id = "Iga2ShinShion1",
+			kari = true,
+			kikkake = "Seiatsu",
+			gun = "Mikatagun",
+			kyoten = "Toride4",
+			speaker = "KariShion",
+			hyojo = "Kumon",
+		},
+		{
+			id = "Iga2ShinShion2",
+			kari = true,
+			kikkake = "Seiatsu",
+			gun = "Mikatagun",
+			kyoten = "Toride4",
+			speaker = "KariRei",
+			hyojo = "Tsujo",
+		},
+		-- 救出の段が済んだ（両方落とした。二の門が開く）
+		{
+			id = "Iga2ShinKyushutsu",
+			kari = true,
+			kikkake = "Dankai",
+			dan = "Kyushutsu",
+			speaker = "KariRei",
+			hyojo = "Yorokobi",
+		},
+		-- 五の砦へ入った（岩爺と上忍 2 人が出る）・七の砦へ入った（岩爺・咲耶・狐白が出る）。敵の 3 人には喋らせない
+		{
+			id = "Iga2ShinGoban",
+			kari = true,
+			kikkake = "Dankai",
+			dan = "Goban",
+			speaker = "KariShion",
+			hyojo = "Odoroki",
+		},
+		{
+			id = "Iga2ShinNanaban",
+			kari = true,
+			kikkake = "Dankai",
+			dan = "Nanaban",
+			speaker = "KariYui",
+			hyojo = "Ikari",
+		},
+		-- 七の砦の 3 人を倒した（最後の門が開く）
+		{
+			id = "Iga2ShinMon4",
+			kari = true,
+			kikkake = "Dankai",
+			dan = "NanabanGekiha",
+			speaker = "KariAnne",
 			hyojo = "Yorokobi",
 		},
 	},
@@ -437,7 +550,9 @@ function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): bool
 	end
 	if kikkake == "Kaishi" then
 		return true
-	elseif kikkake == "Seiatsu" or kikkake == "Koritsu" then
+	elseif kikkake == "Seiatsu" then
+		return entry.gun == henka.gun and (entry.kyoten == nil or entry.kyoten == henka.kyoten)
+	elseif kikkake == "Koritsu" then
 		return entry.gun == henka.gun
 	elseif kikkake == "Sekkin" then
 		if entry.gun ~= henka.gun or not kyotenMatches(entry, henka) then
@@ -482,6 +597,8 @@ function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): bool
 	elseif kikkake == "Heiryoku" then
 		local value, before = entry.value, henka.before
 		return value ~= nil and before ~= nil and before > value and henka.after == value
+	elseif kikkake == "Dankai" then
+		return entry.dan ~= nil and entry.dan == henka.dan
 	end
 	return false
 end
@@ -572,7 +689,18 @@ local REQUIRED: { [Kikkake]: { string } } = {
 	TairyokuHanbun = { "jonin" },
 	Nokori = { "seconds" },
 	Heiryoku = { "value" },
+	Dankai = { "dan" },
 }
+
+-- ステージの、段階の目標の付いてくる人物（Dankai.luau の tsuiju）のキャラクター ID。戦場に仮の姿で出て、台詞の話者になれる
+local function tsuijuOf(stage: Stages.Stage): { [string]: boolean }
+	local result: { [string]: boolean } = {}
+	local teigi = Dankai.get(stage.id)
+	for _, hito in if teigi then teigi.tsuiju or {} else {} do
+		result[hito.id] = true
+	end
+	return result
+end
 
 -- ステージの NPC（首領と NPC の上忍）のキャラクター ID
 local function npcsOf(stage: Stages.Stage): { [string]: boolean }
@@ -593,13 +721,14 @@ end
 -- 台詞 ID の重なりは見ない（表をまたいで check が見る）
 local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry }, problems: { string })
 	local npcs = npcsOf(stage)
-	-- ステージに出る人（NPC と、そのストーリーのクランの操作キャラクター）か
+	local tsuiju = tsuijuOf(stage)
+	-- ステージに出る人（NPC と、そのストーリーのクランの操作キャラクターと、付いてくる人物）か
 	local function appears(id: string): boolean
 		local character = Characters.get(id)
 		if not character then
 			return false
 		end
-		return npcs[id] == true or (character.playable and character.clan == stage.clan)
+		return npcs[id] == true or tsuiju[id] == true or (character.playable and character.clan == stage.clan)
 	end
 	for index, entry in entries do
 		local where = `{label} の {index} 行目（{entry.id}）`
@@ -612,6 +741,15 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 		end
 		if not appears(entry.speaker) then
 			table.insert(problems, `{where} の話者 {entry.speaker} はこのステージに出ない`)
+		end
+		if Stages.mugonKa(stage.id, entry.speaker) then
+			table.insert(
+				problems,
+				`{where} の話者 {entry.speaker} は、このステージで黙らせている（Stages.luau の mugon）`
+			)
+		end
+		if entry.dan ~= nil and not Dankai.danOf(stage.id, entry.dan) then
+			table.insert(problems, `{where} の段 {entry.dan} はこのステージの段階の目標に無い`)
 		end
 		if not table.find(RemoteSchema.hyojo, entry.hyojo) then
 			table.insert(problems, `{where} の表情 {tostring(entry.hyojo)} は無い`)

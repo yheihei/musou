@@ -83,6 +83,30 @@ local definitions: { [string]: string } = {
 	DankaiIga2Shurai = "大手門の仮狐白を撃破せよ！",
 	DankaiIga2Kyushutsu = "奥御殿の仮咲耶を撃破し、令たちを救出せよ！",
 	DankaiIga2Dasshutsu = "搦手門から城を脱出せよ！",
+	-- 伊賀2 の新しい配置の灰箱の段階の目標（#159 の PM判断 2026-11-20。Dankai.luau の Iga2Shin。仮の文）
+	DankaiIga2ShinShurai = "味方拠点の仮咲耶と仮狐白を撃破せよ！",
+	DankaiIga2ShinKyushutsu = "三の砦と四の砦を落とし、餡音と紫苑を救え！",
+	DankaiIga2ShinGoban = "二の門を抜けて五の砦へ進め！",
+	DankaiIga2ShinGobanGekiha = "五の砦の仮岩爺と上忍2人を撃破せよ！",
+	DankaiIga2ShinNanaban = "三の門を抜けて七の砦へ進め！",
+	DankaiIga2ShinNanabanGekiha = "仮岩二・仮咲二・仮狐二を撃破せよ！",
+	DankaiIga2ShinDasshutsu = "最後の門を抜けて脱出せよ！",
+	-- 伊賀2 の新しい配置の灰箱の戦闘中の仮の台詞（#159 の PM判断 2026-11-20。本人未承認の案。きっかけは SenkyoSerifu.luau の
+	-- Iga2Shin、脱出の締めは Ketchaku.luau の stageShime、写しは docs/map/iga-2.md）。苦戦は消さず、4 人の反応の違いで笑わせる
+	-- （令 = 面倒見がいい、結 = 突っ込む、餡音 = 調子に乗る、紫苑 = 恥ずかしがり）。咲耶と狐白の最初の出会いは一言も喋らない
+	Iga2ShinKaishi1 = "結、私の後ろに！ この二人、まだ一言も喋らない…",
+	Iga2ShinKaishi2 = "黙って押してくるのが一番怖いのよ！ もう腕が…！",
+	Iga2ShinShurai1 = "助かったよ、ありがとう。…最後まで無言だったね",
+	Iga2ShinShurai2 = "考えるのは後！ 餡音が三の砦、紫苑が四の砦で囲まれてる！",
+	Iga2ShinAnne1 = "危なかった〜…なーんて！ ここからは餡音の独り舞台！",
+	Iga2ShinAnne2 = "調子に乗るのは城を出てから！ はぐれないでよ！",
+	Iga2ShinShion1 = "み、見ないでください…ぼろぼろで恥ずかしい…",
+	Iga2ShinShion2 = "見てないよ。怪我はない？ 紫苑、離れないでね",
+	Iga2ShinKyushutsu = "これで四人そろったね。二の門が開いた、五の砦へ！",
+	Iga2ShinGoban = "ひっ…三人も…！ こ、こっちを見てます…！",
+	Iga2ShinNanaban = "ちょっと、さっき倒した顔ばっかり！ しつこい！",
+	Iga2ShinMon4 = "門が開いた！ 一番乗りは餡音がいただき〜！",
+	Iga2ShinDasshutsu = "全員いるね、よかった…。餡音、勝ち名乗りは後！",
 
 	-- 上忍の一時退避と最終離脱（TaihiSerifu.luau。#125 の PM判断 2026-11-05 21:22 の仮案。本人の確定前）。
 	-- アウンとカルマの最終離脱は上の Iga1B12・Iga1B13。名の無い上忍は所属ごとの短い汎用文で、最終離脱は死を断定しない

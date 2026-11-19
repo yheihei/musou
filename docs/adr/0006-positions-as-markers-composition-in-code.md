@@ -21,11 +21,13 @@
 | 落石地点 | `<区画>.Mejirushi.RakusekiChiten` | 地点 ID | 岩を落とす位置 | `KyotenA`・`KyotenB` |
 | 大火計地域 | `<区画>.Mejirushi.DaikakeiChiiki` | 地域 ID | 範囲の中心・大きさ・向き | なし |
 | 再出撃の退避地点 | `<区画>.Mejirushi.TaihiChiten` | 地点 ID | 立つ位置と向き（下の面を地面に合わせる） | `Kyoten`（退避先の本陣の拠点 ID） |
+| 門 | `<区画>.Mejirushi.Mon` | 門 ID | 口の中心と幅（X の大きさ）。壁は口の左右へ、区画の端まで延ばす | `KyotenA`・`KyotenB`（くぐるつながりの両端）、`Aki`（開始時に開いているか） |
 | イベントシーンのカメラ | `<区画>.Mejirushi.EventScene.<シーン ID>.Camera` | ショットの名前 | カメラの位置と向き | なし |
 | イベントシーンの役者 | `<区画>.Mejirushi.EventScene.<シーン ID>.Yakusha` | NPC はキャラクター ID、出撃したプレイヤーは `Player1`〜`Player4` | 立ち位置と向き | なし |
 
 - `KyotenA`・`KyotenB` は、つながりや落石地点の両端の拠点 ID（文字列）
 - つながりの経由点は `KyotenA` から `KyotenB` へ名前の順にたどり、逆向きは逆順にたどる
+- 門の目印は形式だけを先に決めた（#154 の PM判断 2026-11-20）。プレースから読む処理はまだ無く、今は灰箱の位置（`Haichi.luau` の `shikenMejirushi.mon`）だけを使う。伊賀2 の区画をプレースに作るときに、読む処理と一緒に置く
 - つながりのフォルダ名は読みやすさのためだけに付ける（`IgaHonjin-Monzen` など）。照合には使わない
 - 目印のパーツにはタグ `Mejirushi` を付け、`Anchored` を true、`CanCollide`・`CanTouch`・`CanQuery` を false にする
 - 保存時は編集しやすいよう半透明にしておき、サーバーが起動時にタグ `Mejirushi` のパーツを透明にする

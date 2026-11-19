@@ -2357,7 +2357,24 @@ export type NarukamiSection = {
 	MaxBank: number,
 }
 
+-- 助けた後にリーダーへ付いてくる人物（TsuijuService。値の説明は下の Tsuiju 節）
+export type TsuijuSection = {
+	Kankaku: number,
+	WalkSpeed: number,
+	TachiKankaku: number,
+	Narabi: { { Ushiro: number, Yoko: number } },
+	Retsu: number,
+	Torinaoshi: number,
+	Tochaku: number,
+	UtsusuKyori: number,
+	UtsusuTakasa: number,
+	OkureKyori: number,
+	OkureByo: number,
+	YarinaoshiMachi: number,
+}
+
 export type Config = {
+	Tsuiju: TsuijuSection,
 	Party: PartySection,
 	PartySize: PartySizeSection,
 	KaseiJonin: KaseiJoninSection,
@@ -6682,6 +6699,31 @@ local Config: Config = {
 				Teki2 = 30,
 				Teki3 = 40,
 			},
+			-- 伊賀2 の新しい配置の灰箱（#159 の PM判断 2026-11-20。Haichi.luau の Iga2Shin）。仮の数で、通しで遊んでから決め直す。
+			-- 砦の守備は 20〜30、将の部隊は 20〜30、追手は 1 隊 20、五の砦の護衛は 15
+			Iga2Shin = {
+				Mikata1 = 20,
+				Mikata2 = 40,
+				TekiSakuya = 30,
+				TekiKohaku = 30,
+				Teki1 = 20,
+				Teki2 = 20,
+				Teki3 = 30,
+				Teki4 = 30,
+				Teki5 = 20,
+				Teki6 = 30,
+				Teki7 = 30,
+				Teki8 = 20,
+				TekiOite1 = 20,
+				TekiOite2 = 20,
+				TekiOite3 = 20,
+				TekiGanzi = 30,
+				TekiGoei1 = 15,
+				TekiGoei2 = 15,
+				TekiGanziAto = 30,
+				TekiSakuyaAto = 20,
+				TekiKohakuAto = 20,
+			},
 			-- 試験用ステージ。率いる上忍のいる部隊は 30、本陣の守備は 40
 			Test = {
 				Mikata1 = 30,
@@ -7733,6 +7775,31 @@ local Config: Config = {
 		-- 目標を残して出しているタッチの配置で、相手の軍の上忍の一時退避の知らせを出すのを待つ秒。段の進み（Attribute）が
 		-- 知らせの次のコマに届くことがあるので、ゆずるかを決めてから出す（2026-11-19 の Studio で 1 コマ後。遊んで決めた値でない）
 		TaihiMachiByo = 0.2,
+		-- 段の効果で同じ拠点へ続けて出す部隊（Haichi.luau の machi）を、中心から東西へずらす幅（スタッド。#159 の
+		-- PM判断 2026-11-20。五の砦と七の砦に 3 隊ずつ出るので、将が 1 点に重ならないように）。遊んで決めた値でない
+		ShutsugenZure = 14,
+	},
+
+	-- 門（#159 の PM判断 2026-11-20。伊賀2 の新しい配置の区画を仕切る壁と扉。位置は Haichi.luau の mon、計算は Mon.luau、
+	-- 置くのは MonService）。灰箱の仮の値
+	Mon = {
+		-- 壁と扉の地面からの高さ。上が平らなので、プレイヤーのジャンプ（Jump 節の Height 7.2）と、ほかのプレイヤーの頭の上からの
+		-- ジャンプ（MichiShoheki 節の Takasa の記録で、体の中心の一番上が 16.99）で上に乗れない高さにする
+		Takasa = 24,
+		Atsusa = 4, -- 壁と扉の厚み（南北）
+		Shizumi = 3, -- 壁と扉を地面の下へ沈める深さ
+		KabeColor = { 96, 96, 104 }, -- 壁の色
+		TobiraShimeColor = { 170, 60, 40 }, -- 閉じた扉の色（赤。遠目に壁と見分ける）
+		TobiraAkiColor = { 90, 210, 120 }, -- 開いた扉の色（緑。薄く透かして、通れる口を見せる）
+		TobiraAkiTransparency = 0.8, -- 開いた扉の透かし（閉じた扉は 0）
+		Kankaku = 0.5, -- 後から閉じた門の外に残った出撃メンバーを調べる間隔（秒）
+		-- 門の線からこの距離より先（kyotenB の側）にいなければ、kyotenA の側とみなす（扉の厚みの半分に足す余裕。扉に
+		-- 埋まった人も移す。扉の内側の面に体を付けて立つ人（体の中心は面から約 1）は移さない）
+		GawaYoyu = 0.5,
+		UtsusuKyori = 10, -- 移す先の、門の線から kyotenB の側への距離（スタッド）
+		UtsusuKankaku = 5, -- 移す先を、出撃の順番ごとに東西へずらす間隔（プレイヤーどうしはぶつかるので重ねない）
+		UtsusuFuchi = 4, -- 移す先を、口の端からこの距離より内側にする
+		KirokuMax = 20, -- 移した記録を残す件数（古いものから捨てる）
 	},
 
 	-- 味方軍の前線の拠点の危機の案内（#134 の PM判断 2026-11-15 11:45。判断と文は KyotenKiki.luau）。陥落の前に、右上の知らせの
@@ -8448,6 +8515,40 @@ local Config: Config = {
 		-- タッチの端末のイベントシーンのスキップのボタンの幅と高さ。安全な範囲の右上に置く
 		SkipWidth = 220,
 		SkipHeight = 52,
+	},
+
+	-- 助けた後にパーティのリーダーへ付いてくる人物（#159 の PM判断 2026-11-20。Dankai.luau の tsuiju、TsuijuService。
+	-- 計算は Tsuiju.luau）。どれも仮の値で、Studio で未確認
+	Tsuiju = {
+		-- 追う相手と向かう位置を決め直す間隔（秒）
+		Kankaku = 0.3,
+		-- 歩く速さ（スタッド/秒）。プレイヤーの走り（Stats 節の Characters の WalkSpeed の最大 26 に特技の 1.03 倍で約 26.8）に
+		-- 置いていかれない値
+		WalkSpeed = 30,
+		-- 付いてくる前に拠点の中心の近くに立つとき、同じ拠点の人物どうしを離す間隔（スタッド）
+		TachiKankaku = 5,
+		-- 相手の後ろの並び。並びの番号（段の表に書いた順）ごとの、相手の向きの後ろへの距離 Ushiro と右への距離 Yoko
+		-- （スタッド。左は負）。Narabi の数より多い人物は、1 巡ごとに Retsu だけ後ろへ下げて同じ並びをくり返す
+		Narabi = {
+			{ Ushiro = 6, Yoko = -3 },
+			{ Ushiro = 6, Yoko = 3 },
+			{ Ushiro = 10, Yoko = -6 },
+			{ Ushiro = 10, Yoko = 6 },
+		},
+		Retsu = 8,
+		-- 相手がこの距離（スタッド）より動いたら、向かう位置を取り直す（その場で向きを変えただけでは取り直さない）
+		Torinaoshi = 2,
+		-- 向かう位置までこの距離（スタッド）より近ければ着いたとみなして歩かない
+		Tochaku = 1.5,
+		-- 相手までの水平の距離がこれ（スタッド）を超えるか、高さの差がこれ（スタッド）を超えたら、相手の近くへ直接移す
+		-- （門が閉じて壁の向こうになったとき、相手が崖の上下へ行ったとき）
+		UtsusuKyori = 80,
+		UtsusuTakasa = 30,
+		-- 向かう位置までこの距離（スタッド）より遠いまま、この秒数が続いたら直接移す（壁や段差に引っかかって進めないとき）
+		OkureKyori = 25,
+		OkureByo = 6,
+		-- 体を出せなかった（地面が無い、拠点がまだ読めない）ときに、次に試すまでの秒数
+		YarinaoshiMachi = 1,
 	},
 }
 

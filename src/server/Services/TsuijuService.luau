@@ -1,0 +1,618 @@
+--!strict
+-- 助けた人物がパーティのリーダーへ付いてくる（#159 の PM判断 2026-11-20。段の表 Dankai.luau の tsuiju）。
+-- 決まりの計算は ReplicatedStorage.Shared.Tsuiju、数値は Config.luau の Tsuiju 節。挙動は仮（リーダーの切断、護衛のダメージは未定）。
+--
+-- - 出撃（StageService.started）で、ステージの段の表に tsuiju があれば人物の記録を作り、体を「付いてくる前の拠点」の中心の近くに
+--   立たせる（同じ拠点の人物は横へずらす）。ロビーへ戻ったら片付ける。記録は出撃の中で待たずに作り、体は間隔ごとの見直しで
+--   出す（拠点がまだ読めない・地面が無い・型紙を組んでいる途中なら次の見直しで試す）ので、きっかけが体より先に来ても取りこぼさない
+-- - きっかけは、段が済む（DankaiService.sunda）か、拠点が味方軍に制圧される（KyotenService.seiatsu）。付いてくる状態は、体の
+--   Attribute の Tsuiju（true・false）にも書く（クライアントや台詞が読む）
+-- - 体は、本番の体が無い仮の役（Characters.luau の kari）なので、上忍の個体と同じく味方軍の下忍の型紙を借りる
+--   （JoninKarada.kariKaradaOf・scaleOf、KaradaService.readyBodyOf・scaleBody）。武器は持たせず、頭上に表示名の名札を付ける
+--   （Appearance.attachNameTag）。型紙を組めていなければ R15 の仮の見た目（Appearance.createModel）
+-- - 戦わない・倒れない。体は workspace.Tsuiju に置き、EnemyService・JoninKotaiService・CombatService のどの表にも入れず、
+--   軍の Attribute（Gun）も付けないので、攻撃の的にも当たり判定の対象にもならない。衝突は味方軍の個体のグループ
+--   （CollisionGroups.MIKATAGUN）で、プレイヤーにも両軍の個体にもぶつからない（落石の岩には止まる）
+-- - 追う相手はパーティのリーダー（出撃メンバーの中にいて、生きている）。いない・倒れている間は生きている出撃メンバーの先頭。
+--   誰もいなければその場で待つ。間隔ごとに、相手の後ろの人物ごとの位置へ Humanoid:MoveTo で歩く。離れすぎ・高さの違いすぎ・
+--   遅れたままのときは、相手の近くへ直接移す
+-- - NPC の体では Animate が動かないので、骨の体には待機と走りをサーバーが流し、歩きの加速と減速を寄せる（上忍の個体と同じ。
+--   JoninKarada.idoOf・yoseSakiOf、KaradaIdo.yose）
+-- - 奈落へ落ちた体は消して、次の見直しで出し直す
+--
+-- 窓口
+-- - DumpTsuiju で、人物ごとの状態・位置・追っている相手・直接移した回数を JSON で返す
+-- - SetTsuiju で、付いてくる状態を手で切り替える
+
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Appearance = require(ReplicatedStorage.Shared.Appearance)
+local Characters = require(ReplicatedStorage.Shared.Characters)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Dankai = require(ReplicatedStorage.Shared.Dankai)
+local Ground = require(ReplicatedStorage.Shared.Ground)
+local JoninKarada = require(ReplicatedStorage.Shared.JoninKarada)
+local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
+local Motions = require(ReplicatedStorage.Shared.Motions)
+local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
+local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
+local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local DankaiService = require(script.Parent.DankaiService)
+local KaradaService = require(script.Parent.KaradaService)
+local KyotenService = require(script.Parent.KyotenService)
+local PartyService = require(script.Parent.PartyService)
+local StageService = require(script.Parent.StageService)
+
+local TsuijuService = {}
+
+-- 体を置くフォルダ（workspace の下）
+TsuijuService.FOLDER = "Tsuiju"
+-- 体の Attribute。付いてくる状態か（true・false）
+TsuijuService.ATTRIBUTE = "Tsuiju"
+
+-- 借りる下忍の型紙の軍（付いてくる人物は味方軍）
+local GUN = "Mikatagun"
+
+-- 出している体
+type Karada = {
+	model: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	-- 骨の体か（待機と走りを流し、歩きを寄せる）
+	hone: boolean,
+	tracks: { [string]: AnimationTrack },
+	-- 流している待機と移動のモーションの項目（Idle・Run）とそのトラック
+	ido: string?,
+	idoTrack: AnimationTrack?,
+	stillSince: number?,
+}
+
+type Kiroku = {
+	hito: Tsuiju.Hito,
+	-- 付いてくる状態か
+	tsuiju: boolean,
+	-- 付いてくる状態にした理由（Dan・Seiatsu・Madoguchi）
+	riyu: string?,
+	karada: Karada?,
+	-- 体を出せなかった時刻（間を空けて試す）
+	shippaiAt: number?,
+	-- 追っている相手の名前
+	aite: string?,
+	-- 向かう位置と、それを決めたときの相手の位置
+	saki: Vector3?,
+	sakiMoto: Vector3?,
+	-- 向かう位置から遅れ始めた時刻
+	okureSince: number?,
+	-- 相手の近くへ直接移した回数と、体を出し直した回数
+	utsushita: number,
+	dashinaoshi: number,
+}
+
+local stageId: string? = nil
+local kirokuList: { Kiroku } = {}
+-- 出撃の通し番号（待つ間に次の出撃へ移った処理を捨てる）
+local kai = 0
+local folder: Folder? = nil
+
+local function folderOf(): Folder
+	local current = folder
+	if current and current.Parent == workspace then
+		return current
+	end
+	local created = Instance.new("Folder")
+	created.Name = TsuijuService.FOLDER
+	created.Parent = workspace
+	folder = created
+	return created
+end
+
+local function kesu(kiroku: Kiroku)
+	local karada = kiroku.karada
+	kiroku.karada = nil
+	if karada then
+		karada.model:Destroy()
+	end
+end
+
+-- 全員の体を消して、記録を空にする
+local function katazukeru()
+	for _, kiroku in kirokuList do
+		kesu(kiroku)
+	end
+	kirokuList = {}
+	stageId = nil
+end
+
+-- 付いてくる状態を切り替え、体の Attribute に書く
+local function kirikaeru(kiroku: Kiroku, tsuiju: boolean, riyu: string?)
+	if kiroku.tsuiju == tsuiju then
+		return
+	end
+	kiroku.tsuiju = tsuiju
+	kiroku.riyu = if tsuiju then riyu else nil
+	kiroku.saki = nil
+	kiroku.sakiMoto = nil
+	kiroku.okureSince = nil
+	kiroku.aite = nil
+	local karada = kiroku.karada
+	if karada then
+		karada.model:SetAttribute(TsuijuService.ATTRIBUTE, tsuiju)
+		if not tsuiju then
+			-- その場で待つ
+			karada.humanoid:MoveTo(karada.root.Position)
+		end
+	end
+end
+
+-- 体のモデルを作る。骨の体（借りた下忍の型紙の写し）か、組めていなければ R15 の仮の見た目。R15 の作成は待つことがあり、
+-- 失敗することもある（呼び出し側が pcall で包む）
+local function tsukuru(id: string): (Model, boolean)
+	local kari = JoninKarada.kariKaradaOf(id, GUN)
+	local body = KaradaService.readyBodyOf(id) or (if kari then KaradaService.readyBodyOf(kari) else nil)
+	if not body then
+		return Appearance.createModel(id), false
+	end
+	local model = body:Clone()
+	model.Name = id
+	model:SetAttribute("CharacterId", id)
+	local scale = JoninKarada.scaleOf(id)
+	if scale ~= 1 then
+		KaradaService.scaleBody(model, scale)
+	end
+	-- 名札は大きくした後に付ける（JoninKotaiService の雛形と同じ）
+	Appearance.attachNameTag(model, id)
+	return model, true
+end
+
+-- 出す位置に model を置く。付いてくる人物は相手 aite の近く、ほかは拠点の中心の近く。置けなければ false
+local function oku(kiroku: Kiroku, model: Model, aite: BasePart?): boolean
+	if kiroku.tsuiju and aite then
+		local here = aite.Position
+		local look = aite.CFrame.LookVector
+		local x, z = Tsuiju.sakiOf(here.X, here.Z, look.X, look.Z, kiroku.hito.ban)
+		-- 相手の足もとの高さの近くの地面にだけ置く（真上の門や屋根の上に置かない。再出撃の足場と同じ幅）
+		local ue = Config.Stage.SaishutsugekiAshibaStep
+		local shita = Config.Tsuiju.UtsusuTakasa
+		return Ground.placeCharacterNear(model, x, z, here.Y, ue, shita)
+			or Ground.placeCharacterNear(model, here.X, here.Z, here.Y, ue, shita)
+	end
+	local center = KyotenService.centerOf(kiroku.hito.teigi.kyoten)
+	if not center then
+		return false
+	end
+	local x, z = Tsuiju.tachiOf(center.x, center.z, kiroku.hito.tachiBan, kiroku.hito.tachiKazu)
+	return Ground.placeCharacter(model, x, z) or Ground.placeCharacter(model, center.x, center.z)
+end
+
+-- 体が無ければ出す。出せなければ、間を空けて次の見直しで試す
+local function dasu(kiroku: Kiroku, aite: BasePart?, now: number)
+	if kiroku.karada then
+		return
+	end
+	local shippaiAt = kiroku.shippaiAt
+	if shippaiAt and now - shippaiAt < Config.Tsuiju.YarinaoshiMachi then
+		return
+	end
+	local ban = kai
+	local id = kiroku.hito.id
+	local ok, model, hone = pcall(tsukuru, id)
+	if not ok then
+		warn(`TsuijuService: {id} の体を作れなかった: {model}`)
+		kiroku.shippaiAt = os.clock()
+		return
+	end
+	-- 作る間に次の出撃へ移ったか、片付けた
+	if ban ~= kai or kiroku.karada or not table.find(kirokuList, kiroku) then
+		model:Destroy()
+		return
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root or not root:IsA("BasePart") or not oku(kiroku, model, aite) then
+		model:Destroy()
+		kiroku.shippaiAt = os.clock()
+		return
+	end
+	kiroku.shippaiAt = nil
+	humanoid.WalkSpeed = Config.Tsuiju.WalkSpeed
+	humanoid.BreakJointsOnDeath = false
+	-- 倒れない（誰も体力を減らさないが、落下などで倒れた状態にもしない）
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+	model:SetAttribute(TsuijuService.ATTRIBUTE, kiroku.tsuiju)
+	CollisionGroups.apply(model, CollisionGroups.MIKATAGUN)
+	model.Parent = folderOf()
+	-- 歩きと直接の移動はサーバーが決める
+	root:SetNetworkOwner(nil)
+	-- 歩いて向かう先を今の位置にする（決めないと WalkToPoint が原点のままで、骨の体の歩きの寄せが原点へ引く）
+	humanoid:MoveTo(root.Position)
+	kiroku.karada = {
+		model = model,
+		humanoid = humanoid,
+		root = root,
+		hone = hone,
+		tracks = {},
+		ido = nil,
+		idoTrack = nil,
+		stillSince = nil,
+	}
+	kiroku.saki = nil
+	kiroku.sakiMoto = nil
+	kiroku.okureSince = nil
+end
+
+-- 奈落へ落ちたか、エンジンに外された体か（JoninKotaiService の ochita と同じ決まり）
+local function ochita(karada: Karada): boolean
+	return karada.root.Parent ~= karada.model
+		or karada.humanoid.Parent ~= karada.model
+		or not karada.model:IsDescendantOf(workspace)
+		or karada.root.Position.Y < workspace.FallenPartsDestroyHeight
+end
+
+-- 追う相手の HumanoidRootPart と名前。リーダー（出撃メンバーの中にいて生きている）、いなければ生きている出撃メンバーの先頭
+local function aiteOf(): (BasePart?, string?)
+	local members = StageService.getMembers()
+	local first = members[1]
+	if not first then
+		return nil, nil
+	end
+	local leader = PartyService.leaderOf(PartyService.scopeOf(first) or PartyService.MAIN)
+	local kouho: { Tsuiju.Kouho } = {}
+	local roots: { BasePart? } = {}
+	for index, player in members do
+		local character = player.Character
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		local ikiteiru = player.Parent ~= nil
+			and humanoid ~= nil
+			and humanoid.Health > 0
+			and root ~= nil
+			and root:IsA("BasePart")
+		kouho[index] = { leader = player == leader, ikiteiru = ikiteiru }
+		roots[index] = if ikiteiru then root :: BasePart else nil
+	end
+	local index = Tsuiju.aiteOf(kouho)
+	if not index then
+		return nil, nil
+	end
+	return roots[index], members[index].Name
+end
+
+-- 相手の近く（向かう位置。置けなければ相手の位置）へ直接移す
+local function utsusu(kiroku: Kiroku, karada: Karada, aite: BasePart, saki: Vector3)
+	local here = aite.Position
+	-- 相手の足もとの高さの近くの地面にだけ置く（真上の門や屋根の上に置かない）
+	local ue = Config.Stage.SaishutsugekiAshibaStep
+	local shita = Config.Tsuiju.UtsusuTakasa
+	local ok = Ground.placeCharacterNear(karada.model, saki.X, saki.Z, here.Y, ue, shita)
+		or Ground.placeCharacterNear(karada.model, here.X, here.Z, here.Y, ue, shita)
+	if not ok then
+		return
+	end
+	karada.root.AssemblyLinearVelocity = Vector3.zero
+	karada.root.AssemblyAngularVelocity = Vector3.zero
+	karada.humanoid:MoveTo(karada.root.Position)
+	kiroku.utsushita += 1
+	kiroku.okureSince = nil
+end
+
+-- 付いてくる人物を 1 回進める。相手の後ろの位置へ歩くか、直接移す
+local function ou(kiroku: Kiroku, karada: Karada, aite: BasePart?, aiteName: string?, now: number)
+	kiroku.aite = aiteName
+	if not aite then
+		-- 追う相手がいない間はその場で待つ
+		if kiroku.saki then
+			karada.humanoid:MoveTo(karada.root.Position)
+		end
+		kiroku.saki = nil
+		kiroku.sakiMoto = nil
+		kiroku.okureSince = nil
+		return
+	end
+	local there = aite.Position
+	local moto = kiroku.sakiMoto
+	local saki = kiroku.saki
+	if not saki or not moto or Tsuiju.torinaosuka(there.X - moto.X, there.Z - moto.Z) then
+		local look = aite.CFrame.LookVector
+		local x, z = Tsuiju.sakiOf(there.X, there.Z, look.X, look.Z, kiroku.hito.ban)
+		saki = Vector3.new(x, there.Y, z)
+		kiroku.saki = saki
+		kiroku.sakiMoto = there
+	end
+	local here = karada.root.Position
+	local dx, dz = saki.X - here.X, saki.Z - here.Z
+	local okure = math.sqrt(dx * dx + dz * dz)
+	if not Tsuiju.okureteiru(okure) then
+		kiroku.okureSince = nil
+	elseif not kiroku.okureSince then
+		kiroku.okureSince = now
+	end
+	local okureSince = kiroku.okureSince
+	local ax, az = there.X - here.X, there.Z - here.Z
+	if Tsuiju.utsusuka(math.sqrt(ax * ax + az * az), there.Y - here.Y, if okureSince then now - okureSince else 0) then
+		utsusu(kiroku, karada, aite, saki)
+	elseif Tsuiju.arukuka(dx, dz) then
+		karada.humanoid:MoveTo(Vector3.new(saki.X, here.Y, saki.Z))
+	end
+end
+
+-- 間隔ごとの見直し。体を出し、落ちた体を消し、付いてくる人物を進める（片付けはロビーへ戻った知らせで行う）
+local function minaosu(now: number)
+	if #kirokuList == 0 then
+		return
+	end
+	local aite, aiteName = aiteOf()
+	for _, kiroku in kirokuList do
+		local karada = kiroku.karada
+		if karada and ochita(karada) then
+			kesu(kiroku)
+			kiroku.dashinaoshi += 1
+			karada = nil
+		end
+		if not karada then
+			dasu(kiroku, aite, now)
+			karada = kiroku.karada
+		end
+		if karada and kiroku.tsuiju then
+			ou(kiroku, karada, aite, aiteName, now)
+		end
+	end
+end
+
+local function trackOf(karada: Karada, content: string): AnimationTrack
+	local track = karada.tracks[content]
+	if track then
+		return track
+	end
+	local animator = karada.humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		local created = Instance.new("Animator")
+		created.Parent = karada.humanoid
+		animator = created
+	end
+	local animation = Instance.new("Animation")
+	animation.AnimationId = content
+	local loaded = (animator :: Animator):LoadAnimation(animation)
+	karada.tracks[content] = loaded
+	return loaded
+end
+
+-- 骨の体に、待機か移動のモーション item（Idle・Run）をくり返し流す（JoninKotaiService の setIdo と同じ）
+local function setIdo(karada: Karada, item: string)
+	if karada.ido == item then
+		return
+	end
+	local params = Config.Appearance.BoneKotaiIdo
+	local previous = karada.idoTrack
+	karada.ido = item
+	karada.idoTrack = nil
+	if previous then
+		previous:Stop(params.Fade)
+	end
+	local content = Motions.locomotionContentOf(item, nil)
+	if not content then
+		return
+	end
+	local track = trackOf(karada, content)
+	track.Priority = if item == "Run" then Enum.AnimationPriority.Movement else Enum.AnimationPriority.Idle
+	track.Looped = true
+	local speed = if item == "Run" then Motions.geninRunPlaybackOf(karada.humanoid.WalkSpeed, params.RunSpeed) else 1
+	track:Play(params.Fade, 1, speed)
+	karada.idoTrack = track
+end
+
+-- 骨の体を、物理を進める前に 1 フレーム進める。歩きの加速と減速を寄せ、体の水平の速さで待機と走りを選び直す
+-- （JoninKotaiService の honeStep と同じ決まり。反応と型は無い）
+local function honeStep(karada: Karada, dt: number, now: number)
+	local humanoid, root = karada.humanoid, karada.root
+	local params = Config.Appearance.BoneKotaiIdo
+	local speed = 0
+	if not root.Anchored then
+		local velocity = root.AssemblyLinearVelocity
+		if KaradaIdo.yoseruka(humanoid:GetState().Name, humanoid.Health, false) then
+			local here = root.Position
+			local walkTo = humanoid.WalkToPoint
+			local move = humanoid.MoveDirection
+			local tx, tz = JoninKarada.yoseSakiOf(
+				move.X,
+				move.Z,
+				humanoid.WalkSpeed,
+				false,
+				walkTo.X - here.X,
+				walkTo.Z - here.Z,
+				params.Tochaku
+			)
+			local x, z = KaradaIdo.yose(velocity.X, velocity.Z, tx, tz, Config.Appearance.BoneIdoKasoku * dt)
+			velocity = Vector3.new(x, velocity.Y, z)
+			root.AssemblyLinearVelocity = velocity
+		end
+		speed = math.sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z)
+	end
+	if speed > params.MoveThreshold then
+		karada.stillSince = nil
+	elseif not karada.stillSince then
+		karada.stillSince = now
+	end
+	local stillSince = karada.stillSince
+	local stillFor = if stillSince then now - stillSince else 0
+	setIdo(karada, JoninKarada.idoOf(karada.ido, nil, true, speed, stillFor, params.MoveThreshold, params.IdleDelay))
+end
+
+local function honeStepAll(dt: number)
+	local now = os.clock()
+	for _, kiroku in kirokuList do
+		local karada = kiroku.karada
+		if karada and karada.hone and not ochita(karada) then
+			honeStep(karada, dt, now)
+		end
+	end
+end
+
+local function find(id: unknown): Kiroku?
+	for _, kiroku in kirokuList do
+		if kiroku.hito.id == id then
+			return kiroku
+		end
+	end
+	return nil
+end
+
+-- 出撃。前の出撃の体を片付け、段の表の tsuiju から人物の記録を作る（待たない。体は見直しで出す）
+local function onStarted(info: StageService.StartInfo)
+	katazukeru()
+	kai += 1
+	stageId = info.stageId
+	local teigi = Dankai.get(info.stageId)
+	for _, hito in Tsuiju.narabu(if teigi then teigi.tsuiju else nil) do
+		table.insert(kirokuList, {
+			hito = hito,
+			tsuiju = false,
+			riyu = nil,
+			karada = nil,
+			shippaiAt = nil,
+			aite = nil,
+			saki = nil,
+			sakiMoto = nil,
+			okureSince = nil,
+			utsushita = 0,
+			dashinaoshi = 0,
+		})
+	end
+end
+
+-- 人物 characterId が付いてくる状態か。出撃していないか、付いてくる人物でなければ false
+function TsuijuService.isTsuiju(characterId: string): boolean
+	local kiroku = find(characterId)
+	return kiroku ~= nil and kiroku.tsuiju
+end
+
+-- 人物 characterId の体。出ていなければ nil
+function TsuijuService.modelOf(characterId: string): Model?
+	local kiroku = find(characterId)
+	local karada = if kiroku then kiroku.karada else nil
+	return if karada then karada.model else nil
+end
+
+local function maru(value: number): number
+	return math.round(value * 10) / 10
+end
+
+local function registerDebugCommands()
+	DebugCommand.register(
+		"DumpTsuiju",
+		"",
+		"助けた後にリーダーへ付いてくる人物（#159）を JSON で返す。ステージ stage、今の追う相手 aite、人物ごとに"
+			.. "キャラクター ID id・表示名 name・付いてくる状態か tsuiju・その理由 riyu（Dan・Seiatsu・Madoguchi）・付いてくる前の"
+			.. "拠点 kyoten・きっかけの段 dan か拠点 seiatsu・体の種類 karada（Bone・R15。出ていなければ無い）・位置 ichi・"
+			.. "追っている相手 aite・向かう位置 saki・相手までの水平の距離 kyori・流しているモーション ido・相手の近くへ直接移した"
+			.. "回数 utsushita・体を出し直した回数 dashinaoshi",
+		function()
+			local aite, aiteName = aiteOf()
+			local hitobito = {}
+			for _, kiroku in kirokuList do
+				local karada = kiroku.karada
+				local here = if karada and not ochita(karada) then karada.root.Position else nil
+				local saki = kiroku.saki
+				local character = Characters.get(kiroku.hito.id)
+				local kyori: number? = nil
+				if here and aite then
+					local dx, dz = aite.Position.X - here.X, aite.Position.Z - here.Z
+					kyori = maru(math.sqrt(dx * dx + dz * dz))
+				end
+				table.insert(hitobito, {
+					id = kiroku.hito.id,
+					name = if character then character.displayName else nil,
+					tsuiju = kiroku.tsuiju,
+					riyu = kiroku.riyu,
+					kyoten = kiroku.hito.teigi.kyoten,
+					dan = kiroku.hito.teigi.dan,
+					seiatsu = kiroku.hito.teigi.seiatsu,
+					karada = if karada then (if karada.hone then "Bone" else "R15") else nil,
+					ichi = if here then { x = maru(here.X), y = maru(here.Y), z = maru(here.Z) } else nil,
+					aite = kiroku.aite,
+					saki = if saki then { x = maru(saki.X), z = maru(saki.Z) } else nil,
+					kyori = kyori,
+					ido = if karada then karada.ido else nil,
+					utsushita = kiroku.utsushita,
+					dashinaoshi = kiroku.dashinaoshi,
+				})
+			end
+			return HttpService:JSONEncode({ stage = stageId, aite = aiteName, hito = hitobito })
+		end
+	)
+
+	DebugCommand.register(
+		"SetTsuiju",
+		"<キャラクター ID> <true|false>",
+		"助けた後にリーダーへ付いてくる人物（#159）の付いてくる状態を手で切り替える（true で付いてくる、false でその場で待つ）",
+		function(characterId, value)
+			local kiroku = find(characterId)
+			if not kiroku then
+				local ids = {}
+				for _, other in kirokuList do
+					table.insert(ids, other.hito.id)
+				end
+				error(
+					`付いてくる人物 {tostring(characterId)} がいない（いるのは {table.concat(ids, "、")}）`,
+					0
+				)
+			end
+			local tsuiju: boolean
+			if value == true or value == "true" then
+				tsuiju = true
+			elseif value == false or value == "false" then
+				tsuiju = false
+			else
+				error(`状態は true か false で指定する（{tostring(value)}）`, 0)
+			end
+			kirikaeru(kiroku :: Kiroku, tsuiju, "Madoguchi")
+			return `{(kiroku :: Kiroku).hito.id} を{if tsuiju then "付いてくる" else "待つ"}状態にした`
+		end
+	)
+end
+
+function TsuijuService.start()
+	StageService.started:Connect(onStarted)
+	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
+		if next == "Lobby" then
+			katazukeru()
+		end
+	end)
+	DankaiService.sunda:Connect(function(sundaStage: string, danId: string)
+		if sundaStage ~= stageId then
+			return
+		end
+		for _, kiroku in kirokuList do
+			if Tsuiju.danDeTsuku(kiroku.hito.teigi, danId) then
+				kirikaeru(kiroku, true, "Dan")
+			end
+		end
+	end)
+	KyotenService.seiatsu:Connect(function(kyotenId: string, gun: string)
+		for _, kiroku in kirokuList do
+			if Tsuiju.seiatsuDeTsuku(kiroku.hito.teigi, kyotenId, gun) then
+				kirikaeru(kiroku, true, "Seiatsu")
+			end
+		end
+	end)
+
+	-- 間隔ごとに見直す（1回の失敗で止まらないよう、失敗は警告にする）
+	task.spawn(function()
+		while true do
+			task.wait(Config.Tsuiju.Kankaku)
+			local ok, err = pcall(minaosu, os.clock())
+			if not ok then
+				warn(`TsuijuService: 付いてくる人物を進められなかった: {err}`)
+			end
+		end
+	end)
+
+	-- 骨の体の歩きの速さを、物理を進める前に毎フレーム寄せる
+	RunService.PreSimulation:Connect(honeStepAll)
+
+	registerDebugCommands()
+end
+
+return TsuijuService

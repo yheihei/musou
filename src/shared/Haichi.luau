@@ -47,6 +47,9 @@ export type Butai = {
 	-- 一番近い相手の拠点の代わりに、この拠点を最初に攻める（Hoshin.luau の「優先の攻略目標」。相手の軍の拠点でなくなるか、
 	-- たどれなくなったら外れて、ふだんの攻略の判断へ戻る）。省くと今までどおり
 	yusen: string?,
+	-- 開始時は戦場に出さず、段階の目標の効果（Dankai.luau の koka の Shutsugen）で出す部隊か（#159 の PM判断 2026-11-20）。
+	-- 率いる上忍も一緒に待ち、出すときに配置の拠点へ現れる。省くと開始時からいる
+	machi: boolean?,
 }
 
 -- 試験用ステージの目印の位置。区画の中心からのスタッドで、X は東、Z は南が +
@@ -76,6 +79,10 @@ export type EventSceneIchi = {
 }
 -- 出撃地点の位置と向き。facing は北から時計回りの度（北は z の -）
 export type ShutsugekiIchi = { x: number, z: number, facing: number }
+-- 門（#159 の PM判断 2026-11-20）。区画を東西に端から端まで仕切る壁を z の位置に立て、x を中心に幅 haba の口を開ける。
+-- 口は閉じている間、扉で塞ぐ（プレイヤーは通れない。MonService）。kyotenA と kyotenB は門をくぐるつながりの両端、
+-- aki は開始時に開いているか。開け閉めは段階の目標の効果（Dankai.luau の koka）と窓口の SetMon
+export type MonIchi = { id: string, x: number, z: number, haba: number, kyotenA: string, kyotenB: string, aki: boolean }
 export type ShikenMejirushi = {
 	-- 区画の大きさ（プレースの区画の範囲の目印と同じ値にする）
 	kukakuSizeX: number,
@@ -96,6 +103,8 @@ export type ShikenMejirushi = {
 	-- 出している間（Studio。Haichi.kariKukakuWake）だけで、本番のサーバーには作らない。プレースに区画ができたら
 	-- （#154）そちらを使うので、目印をプレースへ移すときにこの項目ごと外す。省くと作らない（区画はプレースに要る）
 	kariKukaku: { x: number, z: number }?,
+	-- 門と、門のある壁（#159）。無ければ置かない
+	mon: { MonIchi }?,
 }
 
 -- プレースから読んだ落石地点の目印。Attribute の KyotenA・KyotenB が無ければ nil
@@ -111,6 +120,9 @@ export type Haichi = {
 	butai: { Butai },
 	-- 敵軍の上忍と首領が持ち込む秘計（枚の順）。キャラクター ID から引く。持ち込まない上忍と首領は入れない
 	mochikomi: { [string]: { string } }?,
+	-- 開始時に孤立していてよい拠点 ID（#159 の PM判断 2026-11-20。城の中で囲まれた味方拠点と、その先で切り離された敵の砦）。
+	-- 省くと、開始時に孤立している拠点はどれも誤りにする
+	koritsuKa: { string }?,
 	-- 目印の位置をコードに持つ試験用ステージだけにある
 	shikenMejirushi: ShikenMejirushi?,
 }
@@ -363,6 +375,180 @@ definitions.Iga2 = {
 	},
 }
 
+-- 伊賀2「伊賀の城 炎上」の新しい配置の灰箱（#159・#154 の PM判断 2026-11-20。Stages.luau の Iga2Shin）。本人の手描きの地図の
+-- つながりをそのまま写す（南が外、北が脱出）:
+--   ハヤテの陣（外）— 一の門 — 一の砦 — 二の砦 — 味方拠点 ┬ 三の砦
+--                                                        └ 四の砦 — 二の門 — 五の砦 ┬ 八の砦
+--                                                                                   └ 三の門 — 六の砦 — 七の砦 — 最後の門 — 脱出地点（外）
+-- - 門のある壁（mon）が区画を東西に端から端まで仕切るので、門の口のほかは通れない。一の門だけ開始時に開いている
+-- - 味方軍の本陣は外のハヤテの陣（首領ハヤテ）。味方拠点は一の砦・二の砦を挟むので開始時は孤立している（koritsuKa）。
+--   敵軍の本陣は七の砦（首領は置かない）。一〜三の砦は味方拠点を挟むので開始時は孤立している
+-- - 咲耶と狐白の仮の役は二の砦から味方拠点を攻める（敵軍の部隊は敵軍の拠点から始める決まりなので、隣から寄せる）
+-- - machi の部隊は段の効果で出す。追手 3 隊（一の砦）、岩爺と上忍 2 人（五の砦）、岩爺・咲耶・狐白（七の砦）
+-- - 脱出地点は味方軍の通常拠点として置く（到達の段の的。最後の門の先で、敵は来ない）
+-- - 八の砦は地図にあるが、この回の段には使わない（PM判断「E8 has no required trigger」）
+-- - 位置・兵数・追手の数は仮の値。区画がプレースにできたら（#154）目印へ移し、shikenMejirushi を外す
+definitions.Iga2Shin = {
+	stageId = "Iga2Shin",
+	kyoten = {
+		{ id = "HayateJin", honjin = true, gun = "Mikatagun", name = "ハヤテの陣" },
+		{ id = "MikataKyoten", honjin = false, gun = "Mikatagun", name = "味方拠点" },
+		{ id = "DasshutsuChi", honjin = false, gun = "Mikatagun", name = "脱出地点" },
+		{ id = "Toride1", honjin = false, gun = "Tekigun", name = "一の砦" },
+		{ id = "Toride2", honjin = false, gun = "Tekigun", name = "二の砦" },
+		{ id = "Toride3", honjin = false, gun = "Tekigun", name = "三の砦" },
+		{ id = "Toride4", honjin = false, gun = "Tekigun", name = "四の砦" },
+		{ id = "Toride5", honjin = false, gun = "Tekigun", name = "五の砦" },
+		{ id = "Toride6", honjin = false, gun = "Tekigun", name = "六の砦" },
+		{ id = "Toride7", honjin = true, gun = "Tekigun", name = "七の砦" },
+		{ id = "Toride8", honjin = false, gun = "Tekigun", name = "八の砦" },
+	},
+	tsunagari = {
+		{ kyotenA = "HayateJin", kyotenB = "Toride1" },
+		{ kyotenA = "Toride1", kyotenB = "Toride2" },
+		{ kyotenA = "Toride2", kyotenB = "MikataKyoten" },
+		{ kyotenA = "MikataKyoten", kyotenB = "Toride3" },
+		{ kyotenA = "MikataKyoten", kyotenB = "Toride4" },
+		{ kyotenA = "Toride4", kyotenB = "Toride5" },
+		{ kyotenA = "Toride5", kyotenB = "Toride8" },
+		{ kyotenA = "Toride5", kyotenB = "Toride6" },
+		{ kyotenA = "Toride6", kyotenB = "Toride7" },
+		{ kyotenA = "Toride7", kyotenB = "DasshutsuChi" },
+	},
+	butai = {
+		{ id = "Mikata1", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "HayateJin" },
+		{ id = "Mikata2", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "MikataKyoten" },
+		{
+			id = "TekiSakuya",
+			gun = "Tekigun",
+			jonin = "KariSakuya",
+			hoshin = "Koryaku",
+			kyoten = "Toride2",
+			yusen = "MikataKyoten",
+		},
+		{
+			id = "TekiKohaku",
+			gun = "Tekigun",
+			jonin = "KariKohaku",
+			hoshin = "Koryaku",
+			kyoten = "Toride2",
+			yusen = "MikataKyoten",
+		},
+		{ id = "Teki1", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride1" },
+		{ id = "Teki2", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride2" },
+		{ id = "Teki3", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride3" },
+		{ id = "Teki4", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride4" },
+		{ id = "Teki5", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride5" },
+		{ id = "Teki6", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride6" },
+		{ id = "Teki7", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride7" },
+		{ id = "Teki8", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride8" },
+		-- 追手（襲来の段が済んだら一の砦から湧く。味方拠点を攻めに来る）
+		{
+			id = "TekiOite1",
+			gun = "Tekigun",
+			jonin = "KariOite1",
+			hoshin = "Koryaku",
+			kyoten = "Toride1",
+			yusen = "MikataKyoten",
+			machi = true,
+		},
+		{
+			id = "TekiOite2",
+			gun = "Tekigun",
+			jonin = "KariOite2",
+			hoshin = "Koryaku",
+			kyoten = "Toride1",
+			yusen = "MikataKyoten",
+			machi = true,
+		},
+		{
+			id = "TekiOite3",
+			gun = "Tekigun",
+			jonin = "KariOite3",
+			hoshin = "Koryaku",
+			kyoten = "Toride1",
+			yusen = "MikataKyoten",
+			machi = true,
+		},
+		-- 五の砦の出会い（五の砦へ入ったら出る）
+		{ id = "TekiGanzi", gun = "Tekigun", jonin = "KariGanzi", hoshin = "Boei", kyoten = "Toride5", machi = true },
+		{ id = "TekiGoei1", gun = "Tekigun", jonin = "KariGoei1", hoshin = "Boei", kyoten = "Toride5", machi = true },
+		{ id = "TekiGoei2", gun = "Tekigun", jonin = "KariGoei2", hoshin = "Boei", kyoten = "Toride5", machi = true },
+		-- 七の砦の出会い（七の砦へ入ったら出る。前の段で倒した人物も別の出会いとして出る）
+		{
+			id = "TekiGanziAto",
+			gun = "Tekigun",
+			jonin = "KariGanziAto",
+			hoshin = "Boei",
+			kyoten = "Toride7",
+			machi = true,
+		},
+		{
+			id = "TekiSakuyaAto",
+			gun = "Tekigun",
+			jonin = "KariSakuyaAto",
+			hoshin = "Boei",
+			kyoten = "Toride7",
+			machi = true,
+		},
+		{
+			id = "TekiKohakuAto",
+			gun = "Tekigun",
+			jonin = "KariKohakuAto",
+			hoshin = "Boei",
+			kyoten = "Toride7",
+			machi = true,
+		},
+	},
+	koritsuKa = { "MikataKyoten", "DasshutsuChi", "Toride1", "Toride2", "Toride3" },
+	shikenMejirushi = {
+		kukakuSizeX = 800,
+		kukakuSizeZ = 1300,
+		-- 前の灰箱（z -3000、南北 800）の北に、間を空けて置く
+		kariKukaku = { x = 0, z = -4500 },
+		-- 出撃地点はハヤテの陣の中に、北（一の門）を向けて並べる
+		shutsugekiChiten = {
+			{ x = -18, z = 560, facing = 0 },
+			{ x = -6, z = 560, facing = 0 },
+			{ x = 6, z = 560, facing = 0 },
+			{ x = 18, z = 560, facing = 0 },
+		},
+		kyoten = {
+			HayateJin = { x = 0, z = 540, sizeX = 100, sizeZ = 100 },
+			Toride1 = { x = 0, z = 350, sizeX = 90, sizeZ = 90 },
+			Toride2 = { x = 0, z = 230, sizeX = 90, sizeZ = 90 },
+			MikataKyoten = { x = 0, z = 100, sizeX = 100, sizeZ = 100 },
+			Toride3 = { x = -230, z = 100, sizeX = 90, sizeZ = 90 },
+			Toride4 = { x = 230, z = 100, sizeX = 90, sizeZ = 90 },
+			Toride5 = { x = 230, z = -100, sizeX = 90, sizeZ = 90 },
+			Toride8 = { x = -100, z = -100, sizeX = 90, sizeZ = 90 },
+			Toride6 = { x = 100, z = -290, sizeX = 90, sizeZ = 90 },
+			Toride7 = { x = -120, z = -370, sizeX = 100, sizeZ = 100 },
+			DasshutsuChi = { x = -120, z = -560, sizeX = 80, sizeZ = 80 },
+		},
+		tsunagari = {
+			{ kyotenA = "HayateJin", kyotenB = "Toride1", keiyuten = {} },
+			{ kyotenA = "Toride1", kyotenB = "Toride2", keiyuten = {} },
+			{ kyotenA = "Toride2", kyotenB = "MikataKyoten", keiyuten = {} },
+			{ kyotenA = "MikataKyoten", kyotenB = "Toride3", keiyuten = {} },
+			{ kyotenA = "MikataKyoten", kyotenB = "Toride4", keiyuten = {} },
+			{ kyotenA = "Toride4", kyotenB = "Toride5", keiyuten = {} },
+			{ kyotenA = "Toride5", kyotenB = "Toride8", keiyuten = {} },
+			{ kyotenA = "Toride5", kyotenB = "Toride6", keiyuten = { { x = 100, z = -200 } } },
+			{ kyotenA = "Toride6", kyotenB = "Toride7", keiyuten = {} },
+			{ kyotenA = "Toride7", kyotenB = "DasshutsuChi", keiyuten = {} },
+		},
+		rakusekiChiten = {},
+		daikakeiChiiki = {},
+		mon = {
+			{ id = "Mon1", x = 0, z = 440, haba = 40, kyotenA = "HayateJin", kyotenB = "Toride1", aki = true },
+			{ id = "Mon2", x = 230, z = 0, haba = 40, kyotenA = "Toride4", kyotenB = "Toride5", aki = false },
+			{ id = "Mon3", x = 100, z = -200, haba = 40, kyotenA = "Toride5", kyotenB = "Toride6", aki = false },
+			{ id = "Mon4", x = -120, z = -470, haba = 40, kyotenA = "Toride7", kyotenB = "DasshutsuChi", aki = false },
+		},
+	},
+}
+
 -- 伊賀1・敗北確認（#134）。伊賀第1ステージの仮版と同じ区画の目印を使うので、拠点とつながりは仮版の表をそのまま引く
 -- （#117 で足した崖上・峠の中腹・水源は部隊が始まらず、補充の守備で守る）。
 -- 部隊と兵数は仮版の前の顔ぶれ（#117 で足す前の7部隊。Config.luau の Butai 節の Heisu.Iga1Haiboku）で、上忍のいない守備だった
@@ -499,7 +685,7 @@ end
 function Haichi.shozokuButaiOf(butai: { Butai }): { [string]: string }
 	local result: { [string]: string } = {}
 	for _, item in butai do
-		if item.hoshin == "Boei" and not result[item.kyoten] then
+		if item.hoshin == "Boei" and not item.machi and not result[item.kyoten] then
 			result[item.kyoten] = item.id
 		end
 	end
@@ -556,6 +742,44 @@ local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, 
 	for key in defined do
 		if not seen[key] then
 			table.insert(problems, `つながり {key} の目印の位置が無い`)
+		end
+	end
+	local monIds: { [string]: boolean } = {}
+	for _, mon in mejirushi.mon or {} do
+		if monIds[mon.id] then
+			table.insert(problems, `門 {mon.id} が2つある`)
+		end
+		monIds[mon.id] = true
+		if not defined[Haichi.pairKey(mon.kyotenA, mon.kyotenB)] then
+			table.insert(problems, `門 {mon.id} のつながり {mon.kyotenA}・{mon.kyotenB} は構成に無い`)
+		end
+		if mon.haba <= 0 or not inside(mon.x, mon.z, mon.haba, 0) then
+			table.insert(problems, `門 {mon.id} が区画の範囲からはみ出す`)
+		end
+		-- 壁は区画を東西に仕切るので、つながりの両端の拠点は壁の南北に分かれ、どの拠点の範囲も壁に掛からない
+		local a, b = mejirushi.kyoten[mon.kyotenA], mejirushi.kyoten[mon.kyotenB]
+		if a and b and (a.z - mon.z) * (b.z - mon.z) >= 0 then
+			table.insert(problems, `門 {mon.id} の両端の拠点が壁の同じ側にある`)
+		end
+		for id, ichi in mejirushi.kyoten do
+			if math.abs(ichi.z - mon.z) <= ichi.sizeZ / 2 then
+				table.insert(problems, `門 {mon.id} の壁が拠点 {id} の範囲に掛かる`)
+			end
+		end
+		-- 壁をまたぐつながりは、この門をくぐるつながりだけ（ほかのつながりが壁を抜けない）
+		for _, tsunagari in haichi.tsunagari do
+			local ta, tb = mejirushi.kyoten[tsunagari.kyotenA], mejirushi.kyoten[tsunagari.kyotenB]
+			if
+				ta
+				and tb
+				and (ta.z - mon.z) * (tb.z - mon.z) < 0
+				and Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB) ~= Haichi.pairKey(mon.kyotenA, mon.kyotenB)
+			then
+				table.insert(
+					problems,
+					`つながり {tsunagari.kyotenA}・{tsunagari.kyotenB} が門 {mon.id} の壁を門の外で抜ける`
+				)
+			end
 		end
 	end
 	local rakuseki: { RakusekiMejirushi } = {}
@@ -795,6 +1019,12 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 				)
 			end
 		end
+		if butai.machi and not butai.jonin then
+			table.insert(
+				problems,
+				`待つ部隊 {butai.id} に率いる上忍がいない（待つのは上忍の部隊だけ）`
+			)
+		end
 		local heisu = Haichi.heisuOf(haichi.stageId, butai.id)
 		if not heisu or heisu <= 0 then
 			table.insert(problems, `部隊 {butai.id} の兵数が Config.Butai.Heisu.{haichi.stageId} に無い`)
@@ -868,7 +1098,17 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 		end
 		table.sort(isolated)
 		for _, id in isolated do
-			table.insert(problems, `開始時に {gun} の拠点 {id} が孤立している`)
+			if not table.find(haichi.koritsuKa or {}, id) then
+				table.insert(problems, `開始時に {gun} の拠点 {id} が孤立している`)
+			end
+		end
+	end
+	for _, id in haichi.koritsuKa or {} do
+		local kyoten = byId[id]
+		if not kyoten then
+			table.insert(problems, `孤立していてよい拠点 {id} が無い`)
+		elseif not result[kyoten.gun].isolated[id] then
+			table.insert(problems, `孤立していてよい拠点 {id} は開始時に孤立していない`)
 		end
 	end
 

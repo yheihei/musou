@@ -1169,6 +1169,13 @@ local function onStarted(info: StageService.StartInfo)
 		ranges[kyoten.id] = { cframe = kyoten.cframe, size = kyoten.size }
 	end
 	local tochaku = stage.tochaku
+	-- 段の効果で後から出す部隊（Haichi.luau の machi。#159）を率いる上忍。部隊と一緒に、出るまで戦場に出さない
+	local machiButai: { [string]: boolean } = {}
+	for _, butai in haichi.butai do
+		if butai.machi then
+			machiButai[butai.id] = true
+		end
+	end
 	-- 顔ぶれに、出撃したときの人数ぶんの加勢の上忍を足す（#134。KaseiJonin.luau。配置の表は書き換えない）
 	for _, entry in Jonin.entriesOf(KaseiJonin.haichiOf(haichi, info.partySize, nil, stage), stage) do
 		local position = centers[entry.kyoten]
@@ -1183,7 +1190,7 @@ local function onStarted(info: StageService.StartInfo)
 			position = { x = kaseiButai.position.x, z = kaseiButai.position.z }
 		end
 		-- 途中で着く将は、着くまで戦場に出さない（#184。TochakuService が着かせる）
-		if tochaku and tochaku.jonin == entry.id then
+		if (tochaku and tochaku.jonin == entry.id) or (entry.butai and machiButai[entry.butai]) then
 			tochakuMachi[entry.id] =
 				{ entry = entry, position = position, partySize = info.partySize, range = ranges[entry.kyoten] }
 			continue
@@ -1218,7 +1225,10 @@ function JoninService.tochaku(id: string): boolean
 		return false
 	end
 	tochakuMachi[id] = nil
-	local jonin = Jonin.new(machi.entry, machi.position, machi.partySize)
+	-- 率いる部隊が先に出ていれば、その位置から始める（待つ部隊は拠点の中心からずらして出す。ButaiService.dasuMachi）
+	local butai = if machi.entry.butai then ButaiService.get(machi.entry.butai) else nil
+	local position = if butai then { x = butai.position.x, z = butai.position.z } else machi.position
+	local jonin = Jonin.new(machi.entry, position, machi.partySize)
 	table.insert(joninList, jonin)
 	if machi.entry.shuryo then
 		honjinRangeOf[machi.entry.id] = machi.range

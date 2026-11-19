@@ -1,6 +1,7 @@
 --!strict
 local Characters = require("./Characters")
 local Config = require("./Config")
+local Dankai = require("./Dankai")
 local Haichi = require("./Haichi")
 local Serifu = require("./Serifu")
 local Stages = require("./Stages")
@@ -55,6 +56,71 @@ test("配置される敵味方の上忍は全員、自分のクランの組を�
 	end
 	expect(count > 0).toBe(true)
 end)
+
+test(
+	"ステージで黙らせる人物は、一時退避も最終離脱も選ばず、記憶も残さない（#159 の PM判断 2026-11-20）",
+	function()
+		-- 伊賀2 の新しい配置は、味方拠点を攻める咲耶と狐白の最初の出会いだけを黙らせる。前の灰箱と 2 度目の出会いは黙らせない
+		expect(Stages.mugonKa("Iga2Shin", "KariSakuya")).toBe(true)
+		expect(Stages.mugonKa("Iga2Shin", "KariKohaku")).toBe(true)
+		expect(Stages.mugonKa("Iga2Shin", "KariSakuyaAto")).toBe(false)
+		expect(Stages.mugonKa("Iga2Shin", "KariKohakuAto")).toBe(false)
+		expect(Stages.mugonKa("Iga2Shin", "KariGanzi")).toBe(false)
+		expect(Stages.mugonKa("Iga2", "KariSakuya")).toBe(false)
+		expect(Stages.mugonKa("Iga2", "KariKohaku")).toBe(false)
+		expect(Stages.mugonKa("Iga1", "Aun")).toBe(false)
+		expect(Stages.mugonKa("Nowhere", "KariSakuya")).toBe(false)
+		expect(Stages.mugonKa(nil, "KariSakuya")).toBe(false)
+		for stageId, stage in Stages.definitions do
+			expect(stage.mugon == nil or stageId == "Iga2Shin").toBe(true)
+		end
+		-- 黙らせる 2 人は組を持つ（黙らせなければ喋る）。黙らせると、どの移りでも選ばない
+		expect(TaihiSerifu.kumiOfJonin.KariSakuya).toBe("Fuma")
+		expect(TaihiSerifu.kumiOfJonin.KariKohaku).toBe("Fuma")
+		local state = TaihiSerifu.new()
+		for _, id in { "KariSakuya", "KariKohaku" } do
+			local mugon = Stages.mugonKa("Iga2Shin", id)
+			expect(TaihiSerifu.erabu(state, id, "Ikiteru", "Taihi", first, mugon)).toBe(nil)
+			expect(TaihiSerifu.erabu(state, id, "Ikiteru", "Fuka", first, mugon)).toBe(nil)
+			expect(TaihiSerifu.erabu(state, id, "Taihi", "Tettai", first, mugon)).toBe(nil)
+			expect(TaihiSerifu.erabu(state, id, "Ikiteru", "Tettai", first, mugon)).toBe(nil)
+		end
+		expect(state).toEqual(TaihiSerifu.new())
+		-- 同じ組のほかの上忍（追手）の選び方は、黙らせた 2 人がいなかったときと同じ
+		local hikaku = TaihiSerifu.new()
+		expect(idOf(TaihiSerifu.erabu(state, "KariOite1", "Ikiteru", "Taihi", first, false))).toBe(
+			idOf(TaihiSerifu.erabu(hikaku, "KariOite1", "Ikiteru", "Taihi", first))
+		)
+		-- 前の灰箱では今までどおり喋る
+		local iga2 = TaihiSerifu.new()
+		local mae = Stages.mugonKa("Iga2", "KariSakuya")
+		expect(idOf(TaihiSerifu.erabu(iga2, "KariSakuya", "Ikiteru", "Taihi", first, mae))).toBe("TaihiFuma1")
+		expect(
+			TaihiSerifu.isSaigo(idOf(TaihiSerifu.erabu(iga2, "KariSakuya", "Taihi", "Tettai", first, mae)) :: string)
+		).toBe(true)
+	end
+)
+
+test(
+	"黙らせた上忍の退避の知らせは、会話にはゆずらない（台詞が出ても待ってもいないので。#159）",
+	function()
+		-- クライアント（HikeiNoticeController）は、その上忍の一時退避の台詞が会話の枠に出ているか（setsumei）、順番を待っている
+		-- か（machiSerifu）のときだけ知らせをゆずる。黙らせた上忍は台詞が届かないので、どちらも false
+		for _, touch in { true, false } do
+			for _, sumaho in { true, false } do
+				for _, niDan in { true, false } do
+					expect(Dankai.taihiYuzuruOf(touch, sumaho, niDan, true, 0, false)).toBe(false)
+					expect(Dankai.taihiMotsuOf(touch, sumaho, niDan, true, 0, false)).toBe(false)
+					expect(Dankai.taihiSuguOf(sumaho, niDan, false)).toBe(false)
+				end
+			end
+		end
+		expect(Dankai.taihiMotsuOwariOf(false, false, true)).toBe("Dasu")
+		-- 同じ時に喋っているほかの人（令の台詞）は、黙らせた上忍の退避を説明しない
+		expect(Dankai.taihiSetsumeiOf(false, "仮令", "仮咲耶")).toBe(false)
+		expect(Dankai.taihiSetsumeiOf(true, "仮狐白", "仮咲耶")).toBe(false)
+	end
+)
 
 test("B12・B13 の文はそのまま最終離脱にあり、一時退避に混ざらない", function()
 	expect(Serifu.textOf("Iga1B12")).toBe("兄者、すまねえ…！")

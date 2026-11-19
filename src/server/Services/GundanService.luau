@@ -1617,6 +1617,23 @@ local function registerDebugCommands()
 	)
 end
 
+-- 段の効果で後から出た部隊 butaiId（Haichi.luau の machi。#159）を、上忍の軍団として帳簿へ足す。帳簿を使わないステージでは
+-- 何もしない。足したら true
+function GundanService.dasuMachi(butaiId: string, partySize: number?): boolean
+	local current = state
+	local haichi = if stageId then Haichi.get(stageId) else nil
+	if not current or not haichi then
+		return false
+	end
+	local problem = Gundan.dasuMachi(current, haichi, butaiId, nil, partySize)
+	if problem then
+		addMondai(problem)
+		return false
+	end
+	log(`待っていた部隊 {butaiId} を帳簿へ足した（敵軍 {Gundan.soheiryokuOf(current, "Tekigun")}）`)
+	return true
+end
+
 function GundanService.start()
 	StageService.started:Connect(onStarted)
 	-- 決着の瞬間に、終わっていない経路なしの待ちを打ち切る（再開の成功に数えない。決着の演出の秒を記録に入れない。#126）

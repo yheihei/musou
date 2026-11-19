@@ -12,6 +12,16 @@
 --   |---|---|
 --   | JoninGekiha | 上忍 jonin が1度撃破された（軍団の予備兵で再起しても済んだまま。誰が倒してもよい） |
 --   | Totatsu | 出撃メンバーの誰かが、拠点 kyoten の中心から TotatsuHankei スタッド以内にいる |
+--   | JoninZenin | 上忍 joninList の全員が1度ずつ撃破された（順は問わない。#159 の PM判断 2026-11-20） |
+--   | Seiatsu | 拠点 kyotenList の全部が、1度ずつ味方軍に制圧された（順は問わない。取り返されても済んだまま） |
+-- - 同じ人物が別の段でもう1度出るときは、出会いごとにキャラクター ID を分ける（撃破の記録は ID ごと。Characters.luau の
+--   KariGanzi と KariGanziAto）。前の出会いの撃破で、後の出会いの段は済まない
+-- - 段が済んだときの効果（koka。#159 の PM判断 2026-11-20）。サーバー（DankaiService）が済んだ順に1回ずつ起こす
+--   | shurui | 起きること |
+--   |---|---|
+--   | MonAkeru・MonShimeru | 門 mon を開ける・閉じる（Haichi.luau の mon。MonService） |
+--   | Shutsugen | 待っている部隊 butai（Haichi.luau の machi）を、率いる上忍と一緒に配置の拠点へ出す |
+-- - 助けた後にリーダーへ付いてくる人物（tsuiju）。段 dan が済むか、拠点 seiatsu が味方軍に制圧されたら付いてくる（TsuijuService）
 -- - 撃破は、その段の番が来る前に起きても覚えておく（okiru）。番が来たときに済んでいれば、すぐ次の段へ進む
 --   （先に奥御殿の将を倒してから大手門の将を倒しても、救出の段は倒し直さずに済む。倒す数は変わらない）
 -- - 到達は、その段の番の間にいるかだけを見る（覚えない）。脱出の段の前に搦手門を通っても、済んだことにならない
@@ -27,11 +37,24 @@ local Config = require("./Config")
 local RemoteSchema = require("./RemoteSchema")
 
 export type Joken = {
-	shurui: "JoninGekiha" | "Totatsu",
+	shurui: "JoninGekiha" | "Totatsu" | "JoninZenin" | "Seiatsu",
 	-- JoninGekiha: 撃破する上忍のキャラクター ID
 	jonin: string?,
 	-- Totatsu: たどり着く拠点 ID（半径は Config.luau の Dankai 節の TotatsuHankei）
 	kyoten: string?,
+	-- JoninZenin: 全員を撃破する上忍のキャラクター ID（1人以上）
+	joninList: { string }?,
+	-- Seiatsu: 全部を制圧する拠点 ID（1つ以上）
+	kyotenList: { string }?,
+}
+
+-- 段が済んだときの効果
+export type Koka = {
+	shurui: "MonAkeru" | "MonShimeru" | "Shutsugen",
+	-- MonAkeru・MonShimeru: 門 ID
+	mon: string?,
+	-- Shutsugen: 出す部隊 ID（配置の machi の部隊）
+	butai: { string }?,
 }
 
 export type Dan = {
@@ -39,12 +62,27 @@ export type Dan = {
 	-- 番が来たときに出す目標の指示の ID（Serifu.luau の表）
 	mokuhyo: string,
 	joken: Joken,
+	-- 済んだときの効果（並べた順に起こす）。省くと何も起こさない
+	koka: { Koka }?,
+}
+
+-- 助けた後にリーダーへ付いてくる人物。dan か seiatsu のどちらか 1 つを書く
+export type Tsuiju = {
+	-- キャラクター ID
+	id: string,
+	-- 付いてくる前に立っている拠点
+	kyoten: string,
+	-- この段が済んだら付いてくる
+	dan: string?,
+	-- この拠点が味方軍に制圧されたら付いてくる
+	seiatsu: string?,
 }
 
 export type Teigi = {
 	dan: { Dan },
 	-- 最後の段が済んだときの勝ちの理由
 	shori: RemoteSchema.ResultReason,
+	tsuiju: { Tsuiju }?,
 }
 
 -- 1回の出撃の記録
@@ -54,6 +92,8 @@ export type State = {
 	ima: number,
 	-- 1度撃破された上忍
 	gekiha: { [string]: boolean },
+	-- 1度味方軍に制圧された拠点
+	seiatsu: { [string]: boolean },
 	-- 目標の指示を出した段の ID
 	dashita: { [string]: boolean },
 }
@@ -91,6 +131,72 @@ local definitions: { [string]: Teigi } = {
 		},
 		shori = "Dasshutsu",
 	},
+	-- 伊賀2 の新しい配置の灰箱（#159 の PM判断 2026-11-20 の p0〜p5。Stages.luau・Haichi.luau の Iga2Shin）。文は仮
+	Iga2Shin = {
+		dan = {
+			-- p1: 味方拠点を攻める咲耶と狐白を倒す → 一の門が閉じ、一の砦から追手が湧き、令と結が付いてくる
+			{
+				id = "Shurai",
+				mokuhyo = "DankaiIga2ShinShurai",
+				joken = { shurui = "JoninZenin", joninList = { "KariSakuya", "KariKohaku" } },
+				koka = {
+					{ shurui = "MonShimeru", mon = "Mon1" },
+					{ shurui = "Shutsugen", butai = { "TekiOite1", "TekiOite2", "TekiOite3" } },
+				},
+			},
+			-- p2: 三の砦と四の砦を落として餡音と紫苑を助ける（順は問わない）→ 二の門が開く
+			{
+				id = "Kyushutsu",
+				mokuhyo = "DankaiIga2ShinKyushutsu",
+				joken = { shurui = "Seiatsu", kyotenList = { "Toride3", "Toride4" } },
+				koka = { { shurui = "MonAkeru", mon = "Mon2" } },
+			},
+			-- p3: 五の砦へ入る → 岩爺と上忍 2 人が出る
+			{
+				id = "Goban",
+				mokuhyo = "DankaiIga2ShinGoban",
+				joken = { shurui = "Totatsu", kyoten = "Toride5" },
+				koka = { { shurui = "Shutsugen", butai = { "TekiGanzi", "TekiGoei1", "TekiGoei2" } } },
+			},
+			-- p3: 3 人を倒す → 三の門が開く
+			{
+				id = "GobanGekiha",
+				mokuhyo = "DankaiIga2ShinGobanGekiha",
+				joken = { shurui = "JoninZenin", joninList = { "KariGanzi", "KariGoei1", "KariGoei2" } },
+				koka = { { shurui = "MonAkeru", mon = "Mon3" } },
+			},
+			-- p4: 七の砦へ入る → 岩爺・咲耶・狐白が別の出会いとして出る
+			{
+				id = "Nanaban",
+				mokuhyo = "DankaiIga2ShinNanaban",
+				joken = { shurui = "Totatsu", kyoten = "Toride7" },
+				koka = { { shurui = "Shutsugen", butai = { "TekiGanziAto", "TekiSakuyaAto", "TekiKohakuAto" } } },
+			},
+			-- p4: 3 人を倒す → 最後の門が開く
+			{
+				id = "NanabanGekiha",
+				mokuhyo = "DankaiIga2ShinNanabanGekiha",
+				joken = {
+					shurui = "JoninZenin",
+					joninList = { "KariGanziAto", "KariSakuyaAto", "KariKohakuAto" },
+				},
+				koka = { { shurui = "MonAkeru", mon = "Mon4" } },
+			},
+			-- p5: 最後の門を抜けて脱出地点へ着く → 勝ち
+			{
+				id = "Dasshutsu",
+				mokuhyo = "DankaiIga2ShinDasshutsu",
+				joken = { shurui = "Totatsu", kyoten = "DasshutsuChi" },
+			},
+		},
+		shori = "Dasshutsu",
+		tsuiju = {
+			{ id = "KariRei", kyoten = "MikataKyoten", dan = "Shurai" },
+			{ id = "KariYui", kyoten = "MikataKyoten", dan = "Shurai" },
+			{ id = "KariAnne", kyoten = "Toride3", seiatsu = "Toride3" },
+			{ id = "KariShion", kyoten = "Toride4", seiatsu = "Toride4" },
+		},
+	},
 }
 
 Dankai.definitions = definitions
@@ -107,7 +213,12 @@ end
 
 -- 段の対象（目標の指示の丸い強調と、出すかの判断に使う名前）。上忍の撃破は上忍のキャラクター ID、到達は拠点 ID
 function Dankai.taishoOf(dan: Dan): string
-	return dan.joken.jonin or dan.joken.kyoten or dan.id
+	local joken = dan.joken
+	return joken.jonin
+		or joken.kyoten
+		or (if joken.joninList then joken.joninList[1] else nil)
+		or (if joken.kyotenList then joken.kyotenList[1] else nil)
+		or dan.id
 end
 
 -- 目標の指示の ID から引く対象（全ステージ）。Mokuhyo.luau が、目標の ID かの判断と文と丸い強調に使う
@@ -284,7 +395,7 @@ function Dankai.new(stageId: string): State?
 	if not definitions[stageId] then
 		return nil
 	end
-	return { stageId = stageId, ima = 1, gekiha = {}, dashita = {} }
+	return { stageId = stageId, ima = 1, gekiha = {}, seiatsu = {}, dashita = {} }
 end
 
 -- 今の番の段。全部済んでいれば nil
@@ -302,6 +413,46 @@ function Dankai.okiru(state: State, jonin: string)
 	state.gekiha[jonin] = true
 end
 
+-- 拠点 kyoten が味方軍に制圧されたことを覚える（今の番の段でなくても覚える。取り返されても消さない）
+function Dankai.seiatsu(state: State, kyoten: string)
+	state.seiatsu[kyoten] = true
+end
+
+-- 段 id の定義。無ければ nil
+function Dankai.danOf(stageId: string, id: string): Dan?
+	local teigi = definitions[stageId]
+	for _, dan in if teigi then teigi.dan else {} do
+		if dan.id == id then
+			return dan
+		end
+	end
+	return nil
+end
+
+-- 今の番の段の条件のうち、まだ済んでいない対象（上忍か拠点の ID。表の順）。到達の段と全部済んだ後は空
+function Dankai.nokoriOf(state: State): { string }
+	local dan = Dankai.imaOf(state)
+	local result = {}
+	if not dan then
+		return result
+	end
+	local joken = dan.joken
+	if joken.shurui == "JoninGekiha" and joken.jonin and not state.gekiha[joken.jonin] then
+		table.insert(result, joken.jonin)
+	end
+	for _, id in if joken.shurui == "JoninZenin" then joken.joninList or {} else {} do
+		if not state.gekiha[id] then
+			table.insert(result, id)
+		end
+	end
+	for _, id in if joken.shurui == "Seiatsu" then joken.kyotenList or {} else {} do
+		if not state.seiatsu[id] then
+			table.insert(result, id)
+		end
+	end
+	return result
+end
+
 -- 今の番の段が到達の段なら、調べる拠点 ID。ほかは nil
 function Dankai.totatsuOf(state: State): string?
 	local dan = Dankai.imaOf(state)
@@ -315,6 +466,22 @@ local function sundaKa(state: State, dan: Dan, totatsu: boolean): boolean
 	local joken = dan.joken
 	if joken.shurui == "JoninGekiha" then
 		return joken.jonin ~= nil and state.gekiha[joken.jonin] == true
+	elseif joken.shurui == "JoninZenin" then
+		local list = joken.joninList or {}
+		for _, id in list do
+			if not state.gekiha[id] then
+				return false
+			end
+		end
+		return #list > 0
+	elseif joken.shurui == "Seiatsu" then
+		local list = joken.kyotenList or {}
+		for _, id in list do
+			if not state.seiatsu[id] then
+				return false
+			end
+		end
+		return #list > 0
 	end
 	return totatsu
 end
@@ -343,6 +510,25 @@ function Dankai.susumu(state: State, totatsu: boolean): Kekka
 	return { sunda = sunda, tsugi = tsugi, owari = state.ima > #teigi.dan }
 end
 
+-- 今の番の段を、条件を満たしたことにして 1 つだけ進める（窓口の確認用。撃破と制圧の記録は書き換えない）。
+-- 続く段は調べない（次の評価で、済んでいれば進む）
+function Dankai.tobasu(state: State): Kekka
+	local teigi = definitions[state.stageId]
+	local sunda = {}
+	local dan = teigi.dan[state.ima]
+	if dan then
+		table.insert(sunda, dan.id)
+		state.ima += 1
+	end
+	local ima = teigi.dan[state.ima]
+	local tsugi: Dan? = nil
+	if ima and not state.dashita[ima.id] then
+		state.dashita[ima.id] = true
+		tsugi = ima
+	end
+	return { sunda = sunda, tsugi = tsugi, owari = state.ima > #teigi.dan }
+end
+
 -- 点 (x, z) が、到達の段の拠点の中心 (cx, cz) から TotatsuHankei 以内か（縁を含む）
 function Dankai.totatsuNai(x: number, z: number, cx: number, cz: number): boolean
 	local hankei = Config.Dankai.TotatsuHankei
@@ -351,12 +537,16 @@ function Dankai.totatsuNai(x: number, z: number, cx: number, cz: number): boolea
 end
 
 -- 表の誤りを日本語の文で返す。jonin は stageId から引く、配置の上忍のキャラクター ID の集合、kyoten は拠点 ID の集合、
--- serifu は目標の指示の文があるか、victory は勝ちの理由か
+-- serifu は目標の指示の文があるか、victory は勝ちの理由か、monOf は門 ID の集合、machiOf は待っている部隊の ID から引く
+-- 率いる上忍（上忍のいない部隊は空の文字列）、character はキャラクターの定義があるか
 function Dankai.check(
 	joninOf: (stageId: string) -> { [string]: boolean }?,
 	kyotenOf: (stageId: string) -> { [string]: boolean }?,
 	serifu: (id: string) -> boolean,
-	victory: (reason: RemoteSchema.ResultReason) -> boolean
+	victory: (reason: RemoteSchema.ResultReason) -> boolean,
+	monOf: (stageId: string) -> { [string]: boolean },
+	machiOf: (stageId: string) -> { [string]: string },
+	character: (id: string) -> boolean
 ): { string }
 	local problems = {}
 	local mokuhyoIds: { [string]: string } = {}
@@ -379,6 +569,11 @@ function Dankai.check(
 		if not victory(teigi.shori) then
 			table.insert(problems, `{stageId} の勝ちの理由 {teigi.shori} は勝ちの理由でない`)
 		end
+		local mon = monOf(stageId)
+		local machi = machiOf(stageId)
+		-- 上忍 ID → 撃破の段、部隊 ID → 出す段
+		local joninDan: { [string]: string } = {}
+		local dasu: { [string]: string } = {}
 		local ids: { [string]: boolean } = {}
 		for _, dan in teigi.dan do
 			if ids[dan.id] then
@@ -399,6 +594,13 @@ function Dankai.check(
 						problems,
 						`{stageId} の段 {dan.id} の上忍 {tostring(joken.jonin)} が配置の部隊の上忍に無い`
 					)
+				elseif joninDan[joken.jonin] then
+					table.insert(
+						problems,
+						`{stageId} の上忍 {joken.jonin} が段 {joninDan[joken.jonin]} と {dan.id} にある`
+					)
+				else
+					joninDan[joken.jonin] = dan.id
 				end
 			elseif joken.shurui == "Totatsu" then
 				if not joken.kyoten or not kyoten[joken.kyoten] then
@@ -407,8 +609,116 @@ function Dankai.check(
 						`{stageId} の段 {dan.id} の拠点 {tostring(joken.kyoten)} が配置に無い`
 					)
 				end
+			elseif joken.shurui == "JoninZenin" then
+				if not joken.joninList or #joken.joninList == 0 then
+					table.insert(problems, `{stageId} の段 {dan.id} の上忍が無い`)
+				end
+				for _, id in joken.joninList or {} do
+					if not jonin[id] then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の上忍 {id} が配置の部隊の上忍に無い`
+						)
+					end
+					if joninDan[id] then
+						table.insert(problems, `{stageId} の上忍 {id} が段 {joninDan[id]} と {dan.id} にある`)
+					end
+					joninDan[id] = dan.id
+				end
+			elseif joken.shurui == "Seiatsu" then
+				if not joken.kyotenList or #joken.kyotenList == 0 then
+					table.insert(problems, `{stageId} の段 {dan.id} の拠点が無い`)
+				end
+				for _, id in joken.kyotenList or {} do
+					if not kyoten[id] then
+						table.insert(problems, `{stageId} の段 {dan.id} の拠点 {id} が配置に無い`)
+					end
+				end
 			else
 				table.insert(problems, `{stageId} の段 {dan.id} の条件 {tostring(joken.shurui)} は無い`)
+			end
+			for _, koka in dan.koka or {} do
+				if koka.shurui == "MonAkeru" or koka.shurui == "MonShimeru" then
+					if not koka.mon or not mon[koka.mon] then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の門 {tostring(koka.mon)} が配置に無い`
+						)
+					end
+				elseif koka.shurui == "Shutsugen" then
+					if not koka.butai or #koka.butai == 0 then
+						table.insert(problems, `{stageId} の段 {dan.id} の出す部隊が無い`)
+					end
+					for _, id in koka.butai or {} do
+						if machi[id] == nil then
+							table.insert(
+								problems,
+								`{stageId} の段 {dan.id} の出す部隊 {id} は配置の待つ部隊に無い`
+							)
+						elseif dasu[id] then
+							table.insert(problems, `{stageId} の部隊 {id} を段 {dasu[id]} と {dan.id} で出す`)
+						end
+						dasu[id] = dan.id
+					end
+				else
+					table.insert(problems, `{stageId} の段 {dan.id} の効果 {tostring(koka.shurui)} は無い`)
+				end
+			end
+		end
+		-- 待つ部隊は、どれかの段で出す。待つ上忍の撃破の段は、その上忍を出す段より後
+		local machiIds = {}
+		for id in machi do
+			table.insert(machiIds, id)
+		end
+		table.sort(machiIds)
+		local bango: { [string]: number } = {}
+		for index, dan in teigi.dan do
+			bango[dan.id] = index
+		end
+		for _, id in machiIds do
+			if not dasu[id] then
+				table.insert(problems, `{stageId} の待つ部隊 {id} を出す段が無い`)
+			else
+				local leader = machi[id]
+				local gekihaDan = joninDan[leader]
+				if gekihaDan and bango[gekihaDan] <= bango[dasu[id]] then
+					table.insert(
+						problems,
+						`{stageId} の上忍 {leader} を倒す段 {gekihaDan} が、出す段より後でない`
+					)
+				end
+			end
+		end
+		local tsuijuIds: { [string]: boolean } = {}
+		for _, tsuiju in teigi.tsuiju or {} do
+			if tsuijuIds[tsuiju.id] then
+				table.insert(problems, `{stageId} の付いてくる人物 {tsuiju.id} が2つある`)
+			end
+			tsuijuIds[tsuiju.id] = true
+			if not character(tsuiju.id) then
+				table.insert(
+					problems,
+					`{stageId} の付いてくる人物 {tsuiju.id} はキャラクターの定義表に無い`
+				)
+			end
+			if not kyoten[tsuiju.kyoten] then
+				table.insert(
+					problems,
+					`{stageId} の付いてくる人物 {tsuiju.id} の拠点 {tsuiju.kyoten} が配置に無い`
+				)
+			end
+			if (tsuiju.dan == nil) == (tsuiju.seiatsu == nil) then
+				table.insert(
+					problems,
+					`{stageId} の付いてくる人物 {tsuiju.id} は dan か seiatsu のどちらか 1 つを書く`
+				)
+			elseif tsuiju.dan and not ids[tsuiju.dan] then
+				table.insert(problems, `{stageId} の付いてくる人物 {tsuiju.id} の段 {tsuiju.dan} が無い`)
+			elseif tsuiju.seiatsu and not kyoten[tsuiju.seiatsu] then
+				table.insert(
+					problems,
+					`{stageId} の付いてくる人物 {tsuiju.id} の拠点 {tsuiju.seiatsu} が配置に無い`
+				)
 			end
 		end
 	end

@@ -1,0 +1,186 @@
+--!strict
+local Characters = require("./Characters")
+local Config = require("./Config")
+local Dankai = require("./Dankai")
+local Tsuiju = require("./Tsuiju")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+local teigi = Dankai.get("Iga2Shin") :: Dankai.Teigi
+local params = Config.Tsuiju
+
+local function chikai(a: number, b: number)
+	expect(math.abs(a - b) < 1e-6).toBe(true)
+end
+
+test(
+	"伊賀2 の新しい配置の 4 人は、書いた順に並び、同じ拠点の 2 人は拠点での順番が分かれる（#159）",
+	function()
+		local hitobito = Tsuiju.narabu(teigi.tsuiju)
+		local ids = {}
+		for _, hito in hitobito do
+			table.insert(ids, hito.id)
+			expect(Characters.get(hito.id) ~= nil).toBe(true)
+		end
+		expect(ids).toEqual({ "KariRei", "KariYui", "KariAnne", "KariShion" })
+		expect({ hitobito[1].ban, hitobito[2].ban, hitobito[3].ban, hitobito[4].ban }).toEqual({ 1, 2, 3, 4 })
+		expect({ hitobito[1].tachiBan, hitobito[1].tachiKazu }).toEqual({ 1, 2 })
+		expect({ hitobito[2].tachiBan, hitobito[2].tachiKazu }).toEqual({ 2, 2 })
+		expect({ hitobito[3].tachiBan, hitobito[3].tachiKazu }).toEqual({ 1, 1 })
+		expect({ hitobito[4].tachiBan, hitobito[4].tachiKazu }).toEqual({ 1, 1 })
+	end
+)
+
+test("付いてくる人物の無いステージは空の並び", function()
+	expect(Tsuiju.narabu(nil)).toEqual({})
+	expect(Tsuiju.narabu((Dankai.get("Iga2") :: Dankai.Teigi).tsuiju)).toEqual({})
+end)
+
+test(
+	"拠点に立つ位置は、1 人なら中心、2 人なら中心をはさんで TachiKankaku 離れる",
+	function()
+		local x, z = Tsuiju.tachiOf(100, 50, 1, 1)
+		expect({ x, z }).toEqual({ 100, 50 })
+		local x1, z1 = Tsuiju.tachiOf(100, 50, 1, 2)
+		local x2, z2 = Tsuiju.tachiOf(100, 50, 2, 2)
+		chikai(x2 - x1, params.TachiKankaku)
+		chikai((x1 + x2) / 2, 100)
+		expect({ z1, z2 }).toEqual({ 50, 50 })
+	end
+)
+
+test("段が済んで付く人物は、その段でだけ付く", function()
+	local rei = (teigi.tsuiju :: { Dankai.Tsuiju })[1]
+	local anne = (teigi.tsuiju :: { Dankai.Tsuiju })[3]
+	expect(Tsuiju.danDeTsuku(rei, "Shurai")).toBe(true)
+	expect(Tsuiju.danDeTsuku(rei, "Dasshutsu")).toBe(false)
+	expect(Tsuiju.danDeTsuku(anne, "Shurai")).toBe(false)
+end)
+
+test("拠点の制圧で付く人物は、その拠点の味方軍の制圧でだけ付く", function()
+	local rei = (teigi.tsuiju :: { Dankai.Tsuiju })[1]
+	local anne = (teigi.tsuiju :: { Dankai.Tsuiju })[3]
+	local shion = (teigi.tsuiju :: { Dankai.Tsuiju })[4]
+	expect(Tsuiju.seiatsuDeTsuku(anne, "Toride3", "Mikatagun")).toBe(true)
+	expect(Tsuiju.seiatsuDeTsuku(anne, "Toride3", "Tekigun")).toBe(false)
+	expect(Tsuiju.seiatsuDeTsuku(anne, "Toride4", "Mikatagun")).toBe(false)
+	expect(Tsuiju.seiatsuDeTsuku(shion, "Toride4", "Mikatagun")).toBe(true)
+	expect(Tsuiju.seiatsuDeTsuku(rei, "MikataKyoten", "Mikatagun")).toBe(false)
+end)
+
+test(
+	"追う相手は生きているリーダー。いなければ生きている先頭、誰もいなければ待つ",
+	function()
+		expect(Tsuiju.aiteOf({
+			{ leader = false, ikiteiru = true },
+			{ leader = true, ikiteiru = true },
+		})).toBe(2)
+		-- リーダーが倒れている
+		expect(Tsuiju.aiteOf({
+			{ leader = true, ikiteiru = false },
+			{ leader = false, ikiteiru = false },
+			{ leader = false, ikiteiru = true },
+		})).toBe(3)
+		-- リーダーが抜けた（出撃メンバーの中にいない）
+		expect(Tsuiju.aiteOf({
+			{ leader = false, ikiteiru = true },
+			{ leader = false, ikiteiru = true },
+		})).toBe(1)
+		expect(Tsuiju.aiteOf({ { leader = true, ikiteiru = false } })).toBe(nil)
+		expect(Tsuiju.aiteOf({})).toBe(nil)
+	end
+)
+
+test("並びは人物ごとに違い、どれも相手の後ろ", function()
+	local seen: { [string]: boolean } = {}
+	for ban = 1, #params.Narabi do
+		local ushiro, yoko = Tsuiju.narabiOf(ban)
+		expect(ushiro > 0).toBe(true)
+		local key = `{ushiro}/{yoko}`
+		expect(seen[key]).toBe(nil)
+		seen[key] = true
+	end
+	-- 並びの数より後の番号は、同じ横の位置で Retsu だけ後ろ
+	local ushiro1, yoko1 = Tsuiju.narabiOf(1)
+	local ushiroN, yokoN = Tsuiju.narabiOf(#params.Narabi + 1)
+	expect(yokoN).toBe(yoko1)
+	chikai(ushiroN - ushiro1, params.Retsu)
+end)
+
+test("向かう位置は相手の向きの後ろで、右への距離は相手の右に出る", function()
+	local ushiro, yoko = Tsuiju.narabiOf(1)
+	-- -z を向いた相手（右は +x）
+	local x, z = Tsuiju.sakiOf(10, 20, 0, -1, 1)
+	chikai(x, 10 + yoko)
+	chikai(z, 20 + ushiro)
+	-- +x を向いた相手（右は +z）。向きの長さは問わない
+	x, z = Tsuiju.sakiOf(10, 20, 5, 0, 1)
+	chikai(x, 10 - ushiro)
+	chikai(z, 20 + yoko)
+	-- 向きが取れなければ -z を向いているとみなす
+	x, z = Tsuiju.sakiOf(10, 20, 0, 0, 1)
+	chikai(x, 10 + yoko)
+	chikai(z, 20 + ushiro)
+end)
+
+test("4 人の向かう位置は互いに TachiKankaku の半分より離れる", function()
+	local saki = {}
+	for ban = 1, 4 do
+		local x, z = Tsuiju.sakiOf(0, 0, 0.6, 0.8, ban)
+		table.insert(saki, { x = x, z = z })
+	end
+	for i = 1, 4 do
+		for j = i + 1, 4 do
+			local dx, dz = saki[i].x - saki[j].x, saki[i].z - saki[j].z
+			expect(math.sqrt(dx * dx + dz * dz) > params.TachiKankaku / 2).toBe(true)
+		end
+	end
+end)
+
+test(
+	"相手がその場で向きを変えただけでは位置を取り直さず、Torinaoshi より動いたら取り直す",
+	function()
+		expect(Tsuiju.torinaosuka(0, 0)).toBe(false)
+		expect(Tsuiju.torinaosuka(params.Torinaoshi, 0)).toBe(false)
+		expect(Tsuiju.torinaosuka(params.Torinaoshi + 0.1, 0)).toBe(true)
+		expect(Tsuiju.torinaosuka(0, -(params.Torinaoshi + 0.1))).toBe(true)
+	end
+)
+
+test("向かう位置に着いていれば歩かない", function()
+	expect(Tsuiju.arukuka(0, 0)).toBe(false)
+	expect(Tsuiju.arukuka(params.Tochaku, 0)).toBe(false)
+	expect(Tsuiju.arukuka(params.Tochaku + 0.1, 0)).toBe(true)
+end)
+
+test("離れすぎ・高さの違いすぎ・遅れたままのどれかで直接移す", function()
+	expect(Tsuiju.utsusuka(0, 0, 0)).toBe(false)
+	expect(Tsuiju.utsusuka(params.UtsusuKyori, params.UtsusuTakasa, 0)).toBe(false)
+	expect(Tsuiju.utsusuka(params.UtsusuKyori + 1, 0, 0)).toBe(true)
+	expect(Tsuiju.utsusuka(0, params.UtsusuTakasa + 1, 0)).toBe(true)
+	expect(Tsuiju.utsusuka(0, -(params.UtsusuTakasa + 1), 0)).toBe(true)
+	expect(Tsuiju.utsusuka(0, 0, params.OkureByo)).toBe(true)
+	expect(Tsuiju.okureteiru(params.OkureKyori)).toBe(false)
+	expect(Tsuiju.okureteiru(params.OkureKyori + 1)).toBe(true)
+end)
+
+test(
+	"数値の関係: プレイヤーの走りに置いていかれず、並びは遅れとみなす距離と直接移す距離の内側",
+	function()
+		local hayai = 0
+		for _, stats in Config.Stats.Characters do
+			hayai = math.max(hayai, stats.WalkSpeed)
+		end
+		expect(params.WalkSpeed > hayai).toBe(true)
+		expect(params.Kankaku > 0).toBe(true)
+		expect(params.Tochaku < params.Torinaoshi + params.TachiKankaku).toBe(true)
+		for ban = 1, #params.Narabi do
+			local ushiro, yoko = Tsuiju.narabiOf(ban)
+			local kyori = math.sqrt(ushiro * ushiro + yoko * yoko)
+			expect(kyori < params.OkureKyori).toBe(true)
+			expect(kyori < params.UtsusuKyori).toBe(true)
+		end
+		expect(params.OkureKyori < params.UtsusuKyori).toBe(true)
+	end
+)

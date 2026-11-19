@@ -763,6 +763,49 @@ local function mugenMotoOf(state: State, kyotenId: string, gun: Gun.Gun): Gundan
 	return if moto and moto.gun == gun then state.gundan[moto.gundan] else Gundan.shubiOf(state, kyotenId, gun)
 end
 
+-- 上忍が率いる配置の部隊 butai（兵数 heisu）の、上忍の軍団の中身
+local function joninSpecOf(butai: Haichi.Butai, heisu: number, p: Params): AddSpec
+	return {
+		id = butai.id,
+		gun = butai.gun,
+		kind = "Jonin",
+		jonin = butai.jonin,
+		kyoten = nil,
+		saihenMax = heisu,
+		heisu = { [butai.id] = heisu },
+		butai = butai.id,
+		-- 加勢の上忍の軍団（#134）の予備兵は、Config.luau の KaseiJonin 節の割合で出す
+		yobihei = count(
+			heisu * (if Haichi.isKaseiButai(butai.id) then Config.KaseiJonin.YobiheiRate else p.YobiheiRate)
+		),
+	}
+end
+
+-- 段の効果で後から出す部隊 butaiId（Haichi.luau の machi。#159 の PM判断 2026-11-20）を、出たときに上忍の軍団として帳簿へ足す
+-- （兵数・定員・予備兵は開始時からいる上忍の軍団と同じ決まり）。足せなければ理由の文を返す
+function Gundan.dasuMachi(
+	state: State,
+	haichi: Haichi.Haichi,
+	butaiId: string,
+	params: Params?,
+	partySize: number?
+): string?
+	for _, butai in haichi.butai do
+		if butai.id == butaiId then
+			if not butai.machi or not butai.jonin then
+				return `部隊 {butaiId} は上忍の率いる待つ部隊でない`
+			end
+			local value = Haichi.heisuOf(haichi.stageId, butai.id, partySize)
+			if not value or value <= 0 then
+				return `部隊 {butaiId} の兵数が Config.Butai.Heisu に無い`
+			end
+			local _, problem = Gundan.add(state, joninSpecOf(butai, count(value), paramsOf(params)))
+			return problem
+		end
+	end
+	return `部隊 {butaiId} が配置に無い`
+end
+
 -- ステージの配置から開始時の帳簿を作る（所属の決まりは先頭のコメント）。shuryo は両軍の首領のキャラクター ID。
 -- 部隊の兵数は Config.luau の Butai 節（Haichi.heisuOf）で引き、無い部隊は入れずに問題として返す。
 -- partySize（出撃したときの人数）を渡すと、敵将の部隊の兵数に人数の倍率が掛かる（Haichi.heisuOf。定員と予備兵もその兵数から出す）
@@ -803,22 +846,13 @@ function Gundan.fromHaichi(
 			table.insert(problems, `部隊 {butai.id} の兵数が Config.Butai.Heisu に無い`)
 			continue
 		end
+		-- 段の効果で後から出す部隊（Haichi.luau の machi。#159）は、出るまで帳簿に入れない（dasuMachi で足す）
+		if butai.machi then
+			continue
+		end
 		local heisu = count(value)
 		if butai.jonin then
-			addOrReport({
-				id = butai.id,
-				gun = butai.gun,
-				kind = "Jonin",
-				jonin = butai.jonin,
-				kyoten = nil,
-				saihenMax = heisu,
-				heisu = { [butai.id] = heisu },
-				butai = butai.id,
-				-- 加勢の上忍の軍団（#134）の予備兵は、Config.luau の KaseiJonin 節の割合で出す
-				yobihei = count(
-					heisu * (if Haichi.isKaseiButai(butai.id) then Config.KaseiJonin.YobiheiRate else p.YobiheiRate)
-				),
-			})
+			addOrReport(joninSpecOf(butai, heisu, p))
 		else
 			local honjin = isHonjinOf(butai.kyoten, butai.gun)
 			addOrReport({

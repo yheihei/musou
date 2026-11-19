@@ -1,0 +1,137 @@
+--!strict
+local Config = require("./Config")
+local Haichi = require("./Haichi")
+local Mon = require("./Mon")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+local MON1: Mon.Ichi = { id = "Mon1", x = 0, z = 440, haba = 40, kyotenA = "HayateJin", kyotenB = "Toride1" }
+local KYOTEN = {
+	HayateJin = { x = 0, z = 540 },
+	Toride1 = { x = 0, z = 350 },
+}
+
+test("Mon: 節の値は、跳び越えられない高さと、移した先が B の側になる距離", function()
+	local settei = Config.Mon
+	-- ほかのプレイヤーの頭の上から跳んだ体の中心の一番上（MichiShoheki 節の記録で 16.99）より高い
+	expect(settei.Takasa > Config.MichiShoheki.Takasa).toBe(true)
+	expect(settei.Takasa > Config.Jump.Height * 2).toBe(true)
+	expect(settei.Atsusa >= 4).toBe(true)
+	expect(settei.UtsusuKyori > settei.Atsusa / 2 + settei.GawaYoyu + 2).toBe(true)
+	expect(settei.Kankaku).toBe(0.5)
+	expect(settei.UtsusuKankaku > 2).toBe(true)
+	expect(settei.TobiraAkiTransparency > 0.5).toBe(true)
+	expect(settei.KirokuMax >= 1).toBe(true)
+end)
+
+test("Mon: 向きは kyotenA の拠点のある側。無いか線の上なら kyotenB の反対", function()
+	expect(Mon.mukiOf(MON1, KYOTEN)).toBe(1)
+	local gyaku: Mon.Ichi = { id = "M", x = 0, z = 440, haba = 40, kyotenA = "Toride1", kyotenB = "HayateJin" }
+	expect(Mon.mukiOf(gyaku, KYOTEN)).toBe(-1)
+	expect(Mon.mukiOf(MON1, { Toride1 = { x = 0, z = 350 } })).toBe(1)
+	expect(Mon.mukiOf(MON1, { HayateJin = { x = 0, z = 440 }, Toride1 = { x = 0, z = 500 } })).toBe(-1)
+	expect(Mon.mukiOf(MON1, {})).toBe(1)
+end)
+
+test("Mon: 壁は口の左右の 2 枚で、区画の端から口の端まで", function()
+	local kabe = Mon.kabeOf(MON1, 800)
+	expect(kabe).toEqual({
+		{ x = -210, z = 440, sizeX = 380, sizeZ = Config.Mon.Atsusa },
+		{ x = 210, z = 440, sizeX = 380, sizeZ = Config.Mon.Atsusa },
+	})
+	-- 口が中心から外れていても、壁と口で区画の東西を端から端まで埋める
+	local mon2: Mon.Ichi = { id = "Mon2", x = 230, z = 0, haba = 40, kyotenA = "Toride4", kyotenB = "Toride5" }
+	local kabe2 = Mon.kabeOf(mon2, 800)
+	expect(kabe2).toEqual({
+		{ x = -95, z = 0, sizeX = 610, sizeZ = Config.Mon.Atsusa },
+		{ x = 325, z = 0, sizeX = 150, sizeZ = Config.Mon.Atsusa },
+	})
+	expect(kabe2[1].x - kabe2[1].sizeX / 2).toBe(-400)
+	expect(kabe2[1].x + kabe2[1].sizeX / 2).toBe(210)
+	expect(kabe2[2].x - kabe2[2].sizeX / 2).toBe(250)
+	expect(kabe2[2].x + kabe2[2].sizeX / 2).toBe(400)
+	-- 口が区画の端に届く側には置かない
+	local hashi: Mon.Ichi = { id = "M", x = 380, z = 0, haba = 40, kyotenA = "A", kyotenB = "B" }
+	expect(#Mon.kabeOf(hashi, 800)).toBe(1)
+end)
+
+test("Mon: 扉は口と同じ幅で、壁と同じ厚み", function()
+	expect(Mon.tobiraOf(MON1)).toEqual({ x = 0, z = 440, sizeX = 40, sizeZ = Config.Mon.Atsusa })
+end)
+
+test(
+	"Mon: 門の線と扉の中は kyotenA の側、扉の内側の面に付いて立つ人は kyotenB の側",
+	function()
+		local settei = Config.Mon
+		expect(Mon.gawaOf(MON1, 1, 540)).toBe("A")
+		expect(Mon.gawaOf(MON1, 1, 440)).toBe("A")
+		expect(Mon.gawaOf(MON1, 1, 440 - settei.Atsusa / 2)).toBe("A")
+		-- 体の中心は扉の面から約 1
+		expect(Mon.gawaOf(MON1, 1, 440 - settei.Atsusa / 2 - 1)).toBe("B")
+		expect(Mon.gawaOf(MON1, 1, 350)).toBe("B")
+		-- 向きが逆の門
+		expect(Mon.gawaOf(MON1, -1, 350)).toBe("A")
+		expect(Mon.gawaOf(MON1, -1, 540)).toBe("B")
+	end
+)
+
+test("Mon: 移す先は kyotenB の側の口の内側で、出撃の順番ごとに重ならない", function()
+	local settei = Config.Mon
+	local mita: { [string]: boolean } = {}
+	for bango = 1, Config.Party.MaxMembers do
+		for _, muki in { 1, -1 } do
+			local x, z = Mon.utsusuSakiOf(MON1, muki, bango)
+			-- 移した先でもう一度移さない
+			expect(Mon.gawaOf(MON1, muki, z)).toBe("B")
+			expect(math.abs(z - MON1.z)).toBe(settei.UtsusuKyori)
+			expect(math.abs(x - MON1.x) <= MON1.haba / 2 - settei.UtsusuFuchi).toBe(true)
+			if muki == 1 then
+				expect(mita[tostring(x)]).toBe(nil)
+				mita[tostring(x)] = true
+			end
+		end
+	end
+	local x1, z1 = Mon.utsusuSakiOf(MON1, 1, 1)
+	expect(x1).toBe(0)
+	expect(z1).toBe(440 - settei.UtsusuKyori)
+	-- 口が狭ければ、口の内側に収める
+	local semai: Mon.Ichi = { id = "M", x = 10, z = 0, haba = 10, kyotenA = "A", kyotenB = "B" }
+	local x4 = Mon.utsusuSakiOf(semai, 1, 4)
+	expect(math.abs(x4 - 10) <= 1).toBe(true)
+end)
+
+test(
+	"Mon: 配置の門は、両端の拠点が門の線を挟み、移す先が kyotenB の側の口の内側",
+	function()
+		local kazu = 0
+		for stageId, haichi in Haichi.definitions do
+			local mejirushi = haichi.shikenMejirushi
+			local mon = if mejirushi then mejirushi.mon else nil
+			if not mejirushi or not mon then
+				continue
+			end
+			local ids: { [string]: boolean } = {}
+			for _, ichi in mon do
+				kazu += 1
+				expect(ids[ichi.id]).toBe(nil)
+				ids[ichi.id] = true
+				local a, b = mejirushi.kyoten[ichi.kyotenA], mejirushi.kyoten[ichi.kyotenB]
+				if not a or not b then
+					error(`{stageId} の門 {ichi.id} の両端の拠点が配置に無い`)
+				end
+				local muki = Mon.mukiOf(ichi, mejirushi.kyoten)
+				expect(Mon.gawaOf(ichi, muki, a.z)).toBe("A")
+				expect(Mon.gawaOf(ichi, muki, b.z)).toBe("B")
+				-- 口は区画の中にあり、壁は 2 枚
+				expect(#Mon.kabeOf(ichi, mejirushi.kukakuSizeX)).toBe(2)
+				expect(math.abs(ichi.z) < mejirushi.kukakuSizeZ / 2).toBe(true)
+				for bango = 1, Config.Party.MaxMembers do
+					local _, z = Mon.utsusuSakiOf(ichi, muki, bango)
+					expect(Mon.gawaOf(ichi, muki, z)).toBe("B")
+				end
+			end
+		end
+		expect(kazu >= 4).toBe(true)
+	end
+)

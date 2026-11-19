@@ -9,6 +9,8 @@
 -- - SenkyoSerifu の「1回のステージで1回だけ」は使わない。再起の後の次の退避でも1本出し、話者の直前の文を避けて別の候補を出す。
 --   同じ組を使う上忍が続いても同じ文が続かないよう、組で最後に出た文もできれば避ける
 -- - 予備兵なしの一時退避（Fuka）は戻れるとは限らないので、戻ると約束する文（modoru）を選ばない（GundanNotice の Fuka と同じ扱い）
+-- - ステージで黙らせる人物（Stages.luau の mugon。伊賀2 の新しい配置の咲耶と狐白の最初の出会い）は、組があっても出さない
+--   （erabu の mugon。軍団の知らせは台詞ではないので出る）
 -- - 最終離脱は物語の上の死と断定しない。上忍を増やしたら KUMI_OF に足す（check が配置の上忍の漏れを見つける）。首領は再起しないので
 --   置かない（決着の台詞は #126）
 --
@@ -128,6 +130,16 @@ local KUMI_OF: { [string]: string } = {
 	-- 伊賀2の灰箱の仮の役（#159）。台本ができるまで、名の無い風魔の上忍の組を借りる
 	KariKohaku = "Fuma",
 	KariSakuya = "Fuma",
+	-- 伊賀2 の新しい配置の灰箱の仮の役（#159 の PM判断 2026-11-20）
+	KariGanzi = "Fuma",
+	KariGanziAto = "Fuma",
+	KariSakuyaAto = "Fuma",
+	KariKohakuAto = "Fuma",
+	KariGoei1 = "Fuma",
+	KariGoei2 = "Fuma",
+	KariOite1 = "Fuma",
+	KariOite2 = "Fuma",
+	KariOite3 = "Fuma",
 }
 
 TaihiSerifu.kumi = KUMI
@@ -204,17 +216,20 @@ local function pick(lines: { Line }, hanashiMae: string?, kumiMae: string?, rand
 end
 
 -- 上忍 characterId の様子が mae から ima へ移ったときに出す1本を選び、state に覚える。出さなければ nil。
--- rand(n) は 1 から n の整数を返す。組の無い上忍は nil
+-- rand(n) は 1 から n の整数を返す。組の無い上忍は nil。
+-- mugon が true なら（ステージで黙らせる人物。Stages.mugonKa。#159 の PM判断 2026-11-20）、組があっても選ばず、state にも
+-- 覚えない（同じ組を使うほかの上忍の文の選び方を変えない）
 function TaihiSerifu.erabu(
 	state: State,
 	characterId: string,
 	mae: GundanNotice.Yosu,
 	ima: GundanNotice.Yosu,
-	rand: (number) -> number
+	rand: (number) -> number,
+	mugon: boolean?
 ): Line?
 	local kikkake = TaihiSerifu.kikkakeOf(mae, ima)
 	local kumiName = KUMI_OF[characterId]
-	if not kikkake or not kumiName or state.saigo[characterId] then
+	if mugon or not kikkake or not kumiName or state.saigo[characterId] then
 		return nil
 	end
 	local kumi = KUMI[kumiName]

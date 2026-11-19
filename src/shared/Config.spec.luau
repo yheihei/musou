@@ -2470,6 +2470,29 @@ local SNAPSHOT = {
 				Teki2 = 30,
 				Teki3 = 40,
 			},
+			Iga2Shin = {
+				Mikata1 = 20,
+				Mikata2 = 40,
+				TekiSakuya = 30,
+				TekiKohaku = 30,
+				Teki1 = 20,
+				Teki2 = 20,
+				Teki3 = 30,
+				Teki4 = 30,
+				Teki5 = 20,
+				Teki6 = 30,
+				Teki7 = 30,
+				Teki8 = 20,
+				TekiOite1 = 20,
+				TekiOite2 = 20,
+				TekiOite3 = 20,
+				TekiGanzi = 30,
+				TekiGoei1 = 15,
+				TekiGoei2 = 15,
+				TekiGanziAto = 30,
+				TekiSakuyaAto = 20,
+				TekiKohakuAto = 20,
+			},
 			Test = {
 				Mikata1 = 30,
 				Mikata2 = 40,
@@ -3264,6 +3287,25 @@ local SNAPSHOT = {
 		SkipWidth = 220,
 		SkipHeight = 52,
 	},
+	Tsuiju = {
+		Kankaku = 0.3,
+		WalkSpeed = 30,
+		TachiKankaku = 5,
+		Narabi = {
+			{ Ushiro = 6, Yoko = -3 },
+			{ Ushiro = 6, Yoko = 3 },
+			{ Ushiro = 10, Yoko = -6 },
+			{ Ushiro = 10, Yoko = 6 },
+		},
+		Retsu = 8,
+		Torinaoshi = 2,
+		Tochaku = 1.5,
+		UtsusuKyori = 80,
+		UtsusuTakasa = 30,
+		OkureKyori = 25,
+		OkureByo = 6,
+		YarinaoshiMachi = 1,
+	},
 }
 
 local ALLOWED_TYPES = { number = true, string = true, boolean = true, table = true }
@@ -3367,6 +3409,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Mokuhyo = Config.Mokuhyo
 	-- 段階の目標（#159。灰箱の仮の値。値は Dankai.spec.luau が確かめる）
 	SNAPSHOT.Dankai = Config.Dankai
+	-- 門（#159。灰箱の仮の値。値は Mon.spec.luau が確かめる）
+	SNAPSHOT.Mon = Config.Mon
 	-- 味方軍の前線の拠点の危機の案内（#134。値は KyotenKiki.spec.luau が確かめる）
 	SNAPSHOT.KyotenKiki = Config.KyotenKiki
 	expect(Config).toEqual(SNAPSHOT)

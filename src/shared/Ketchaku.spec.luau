@@ -247,3 +247,54 @@ test(
 		expect(Ketchaku.kaiwaBgmRateOf("EventScene")).toBe(1)
 	end
 )
+
+test(
+	"伊賀2 の新しい配置の脱出の勝ちは、令の締めの一言 → 勝敗の表示 → リザルトの順（#159 の PM判断 2026-11-20）",
+	function()
+		local shin = Stages.get("Iga2Shin") :: Stages.Stage
+		local plan = Ketchaku.planOf(shin, true, "Dasshutsu")
+		expect(plan.speaker).toBe("KariRei")
+		expect(plan.serifu).toBe("Iga2ShinDasshutsu")
+		expect(Serifu.textOf(plan.serifu :: string) ~= nil).toBe(true)
+		expect(plan.kaiwa).toBe(nil)
+		expect(plan.title).toBe("伊賀軍勝利！")
+		expect(plan.serifuSeconds).toBe(Config.Ketchaku.SerifuSeconds)
+		local junjo = Ketchaku.junjoOf(plan)
+		expect(junjo[1].nani).toBe("Serifu")
+		expect(junjo[1].id).toBe("Iga2ShinDasshutsu")
+		expect(junjo[1].speaker).toBe("KariRei")
+		expect(junjo[2].nani).toBe("Obi")
+		expect(junjo[3].nani).toBe("Result")
+		-- 負けと、ほかの理由の勝ちには出さない（敵軍の首領がいないので締め台詞なし）
+		for _, reason in { "SoloShibo", "HeiryokuZero", "TimeUp", "MikatagunHonjinKanraku" } do
+			local make = Ketchaku.planOf(shin, false, reason :: RemoteSchema.ResultReason)
+			expect(make.serifu).toBe(nil)
+			expect(make.speaker).toBe(nil)
+			expect(make.serifuSeconds).toBe(Config.Ketchaku.NoSerifuSeconds)
+		end
+		-- 前の灰箱（Iga2）の脱出の勝ちは今までどおり締め台詞なし
+		local iga2 = Ketchaku.planOf(Stages.get("Iga2") :: Stages.Stage, true, "Dasshutsu")
+		expect(iga2.serifu).toBe(nil)
+		expect(iga2.serifuSeconds).toBe(Config.Ketchaku.NoSerifuSeconds)
+	end
+)
+
+test(
+	"ステージごとの締め台詞は、文があり、勝利の会話の無いステージに置き、話者はそのステージで黙らせていない",
+	function()
+		local kazu = 0
+		for stageId, hyo in Ketchaku.stageShime do
+			local stage = Stages.get(stageId) :: Stages.Stage
+			expect(stage ~= nil).toBe(true)
+			expect(stage.eventScenes.kachiKaiwa).toBe(nil)
+			for reason, shime in hyo do
+				expect(table.find(RemoteSchema.resultReasons, reason) ~= nil).toBe(true)
+				expect(Serifu.textOf(shime.id) ~= nil).toBe(true)
+				expect(table.find(RemoteSchema.hyojo, shime.hyojo) ~= nil).toBe(true)
+				expect(Stages.mugonKa(stageId, shime.speaker)).toBe(false)
+				kazu += 1
+			end
+		end
+		expect(kazu).toBe(1)
+	end
+)

@@ -42,6 +42,8 @@ export type Plan = {
 }
 
 export type Stage = {
+	-- ステージ ID（ステージごとの締め台詞 stageShime を引く。省くと引かない）
+	id: string?,
 	clan: Characters.ClanId,
 	tekigun: Characters.ClanId,
 	shuryo: {
@@ -75,6 +77,18 @@ Ketchaku.shime = {
 		TimeUp = { id = "KetchakuAtozaJikan", hyojo = "Yorokobi" },
 	},
 } :: { [string]: { [RemoteSchema.ResultReason]: Shime } }
+
+-- ステージごとの、勝敗の理由ごとの締め台詞（話者は敵軍の首領に限らない）。敵軍の首領の締め台詞（shime）より先に引く。
+-- 段階の目標の最後の段（Dankai.luau）で勝つステージは、最後の段が済むとすぐ決着に入り、戦闘中の台詞は決着で捨てられるので、
+-- 脱出の成功の一言はここに置く（伊賀2 の新しい配置の灰箱。#159 の PM判断 2026-11-20。本人未承認の仮の文）。
+-- 勝利の会話（kachiKaiwa）のあるステージには置かない（会話が先に決まる）
+export type StageShime = { speaker: string, id: string, hyojo: RemoteSchema.Hyojo }
+
+Ketchaku.stageShime = {
+	Iga2Shin = {
+		Dasshutsu = { speaker = "KariRei", id = "Iga2ShinDasshutsu", hyojo = "Yorokobi" },
+	},
+} :: { [string]: { [RemoteSchema.ResultReason]: StageShime } }
 
 local function gunName(clan: Characters.ClanId): string
 	return `{Characters.clanNames[clan]}軍`
@@ -127,6 +141,10 @@ function Ketchaku.planOf(
 	local boss = stage.shuryo.tekigun
 	local table_ = if boss then Ketchaku.shime[boss] else nil
 	local shime = if table_ then table_[reason] else nil
+	local stageTable = if stage.id then Ketchaku.stageShime[stage.id] else nil
+	local stageShime = if stageTable then stageTable[reason] else nil
+	local speaker = if stageShime then stageShime.speaker elseif shime then boss else nil
+	local serifu = stageShime or shime
 	local kaiwa = kaiwaOf(stage, victory)
 	if kaiwa then
 		local seconds = Ketchaku.kaiwaSecondsOf(kaiwa, joken)
@@ -145,12 +163,12 @@ function Ketchaku.planOf(
 	return {
 		victory = victory,
 		reason = reason,
-		speaker = if shime then boss else nil,
-		hyojo = if shime then shime.hyojo else nil,
-		serifu = if shime then shime.id else nil,
+		speaker = speaker,
+		hyojo = if serifu then serifu.hyojo else nil,
+		serifu = if serifu then serifu.id else nil,
 		title = if victory then `{gunName(stage.clan)}勝利！` else haibokuTitle(stage, reason, soloCharacterId),
 		sub = if victory then nil else `{gunName(stage.tekigun)}勝利`,
-		serifuSeconds = if shime then params.SerifuSeconds else params.NoSerifuSeconds,
+		serifuSeconds = if serifu then params.SerifuSeconds else params.NoSerifuSeconds,
 		yoinSeconds = params.YoinSeconds,
 	}
 end
