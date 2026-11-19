@@ -1311,3 +1311,160 @@ test(
 		expect(ActionState.nobashitaOwari(ActionState.new(), "Flinch", 10.2, HIRUMI)).toBe(nil)
 	end
 )
+
+-- 押しっぱなしの送り直しと、離した知らせ（#88 の PM判断 2026-11-19 15:45）。攻撃は 0.3 秒から次を受け付ける
+local function saisouStep(state: ActionState.State, now: number): (ActionState.State, string?)
+	return ActionState.step(state, now, "Attack", timelineOf, BUFFER_TIME, true)
+end
+
+test("短く押した1回は、離したら送り直しの先行入力を捨てて1段で終わる", function()
+	local state = step(ActionState.new(), 0, "Attack")
+	-- 0.1 秒後の送り直しは、受付の前なので先行入力に入る
+	state = saisouStep(state, 0.1)
+	expect(state.buffered).toBe("Attack")
+	expect(state.bufferedSaisou).toBe(true)
+	-- 0.13 秒で離す
+	local released = ActionState.hanasu(state, "Attack")
+	expect(released.buffered).toBe(nil)
+	expect(released.bufferedSaisou).toBe(nil)
+	expect(released.action).toBe("Attack")
+	-- 受付が始まっても次の段は始まらない
+	local started: string?
+	released, started = step(released, 0.3, nil)
+	expect(started).toBe(nil)
+	released, started = step(released, 0.5, nil)
+	expect(started).toBe(nil)
+	expect(released.action).toBe(nil)
+	-- 離さなかった元の状態は、今までどおり受付で次の段が始まる
+	local _, held = step(state, 0.3, nil)
+	expect(held).toBe("Attack")
+end)
+
+test("押したまま段の受付が来れば、送り直しの先行入力で今までどおり続く", function()
+	-- 2進で割り切れる時刻で進める。1 コマ 1/16 秒、送り直しは 2 コマ（0.125 秒）ごと
+	local state = step(ActionState.new(), 0, "Attack")
+	local hajimari = { 0 }
+	for tick = 1, 32 do
+		local now = tick / 16
+		local started: string?
+		state, started = step(state, now, nil)
+		if started then
+			table.insert(hajimari, now)
+		end
+		if tick % 2 == 0 then
+			state, started = saisouStep(state, now)
+			if started then
+				table.insert(hajimari, now)
+			end
+		end
+	end
+	-- 受付の 0.3 秒を過ぎた最初のコマ（0.3125 秒後）ごとに次の段
+	expect(#hajimari).toBe(7)
+	for index, at in hajimari do
+		expect(at).toBe((index - 1) * 0.3125)
+	end
+end)
+
+test("続きの行動（Next）へ持ち越した送り直しの先行入力も、離したら捨てる", function()
+	local timelinesNext: { [string]: ActionState.Timeline } = {
+		Attack = ATTACK,
+		Down = { Startup = 0, Active = 0, Recovery = 0.5, CancelFrom = 0.5, Advance = 0, Next = "GetUp" },
+		GetUp = { Startup = 0, Active = 0, Recovery = 0.5, CancelFrom = 0.5, Advance = 0 },
+	}
+	local function timelineOfNext(action: string): ActionState.Timeline?
+		return timelinesNext[action]
+	end
+	local down = ActionState.interrupt("Down", 0, timelinesNext.Down)
+	-- ダウンの終わりぎわの送り直しは先行入力に入り、起き上がりへ持ち越す
+	local buffered = ActionState.step(down, 0.4, "Attack", timelineOfNext, BUFFER_TIME, true)
+	expect(buffered.bufferedSaisou).toBe(true)
+	local getUp, started = ActionState.step(buffered, 0.5, nil, timelineOfNext, BUFFER_TIME)
+	expect(started).toBe("GetUp")
+	expect(getUp.buffered).toBe("Attack")
+	expect(getUp.bufferedSaisou).toBe(true)
+	local released = ActionState.hanasu(getUp, "Attack")
+	expect(released.buffered).toBe(nil)
+	expect(released.action).toBe("GetUp")
+end)
+
+test("押し直して入れた先行入力は、送り直しが重なっても離したときに残る", function()
+	local state = step(ActionState.new(), 0, "Attack")
+	state = ActionState.hanasu(state, "Attack")
+	-- 0.12 秒に押し直す（印の無い送り）。受付の前なので先行入力
+	state = step(state, 0.12, "Attack")
+	expect(state.buffered).toBe("Attack")
+	expect(state.bufferedSaisou).toBe(nil)
+	-- 押したままの送り直しが重なる。期限は今までどおり入れ直した時刻から
+	state = saisouStep(state, 0.22)
+	expect(state.bufferedSaisou).toBe(nil)
+	expect(state.bufferedAt).toBe(0.22)
+	local released = ActionState.hanasu(state, "Attack")
+	expect(released).toBe(state)
+	local _, started = step(released, 0.3, nil)
+	expect(started).toBe("Attack")
+end)
+
+test("離してすぐ押し直せば、送り直しを捨てた後の押し直しで次の段が出る", function()
+	local state = step(ActionState.new(), 0, "Attack")
+	state = saisouStep(state, 0.1)
+	state = ActionState.hanasu(state, "Attack")
+	expect(state.buffered).toBe(nil)
+	state = step(state, 0.16, "Attack")
+	expect(state.buffered).toBe("Attack")
+	state = ActionState.hanasu(state, "Attack")
+	local started: string?
+	state, started = step(state, 0.3, nil)
+	expect(started).toBe("Attack")
+	-- 2段目の後は続かない
+	state, started = step(state, 0.6, nil)
+	expect(started).toBe(nil)
+end)
+
+test("ほかの行動の最中に押し始めた通常攻撃の先行入力は、離しても残る", function()
+	-- チャージ攻撃は 1 秒から次を受け付ける。先行入力は 0.4 秒で切れるので、0.7 秒に押す
+	local state = step(ActionState.new(), 0, "ChargeKogeki")
+	state = step(state, 0.7, "Attack")
+	expect(state.bufferedSaisou).toBe(nil)
+	state = saisouStep(state, 0.8)
+	state = ActionState.hanasu(state, "Attack")
+	expect(state.buffered).toBe("Attack")
+	local _, started = step(state, 1, nil)
+	expect(started).toBe("Attack")
+end)
+
+test("送り直しだけで入った先行入力は、押し直しが届いたら押し直しになる", function()
+	local state = step(ActionState.new(), 0, "Attack")
+	state = saisouStep(state, 0.1)
+	expect(state.bufferedSaisou).toBe(true)
+	state = step(state, 0.2, "Attack")
+	expect(state.bufferedSaisou).toBe(nil)
+	expect(ActionState.hanasu(state, "Attack")).toBe(state)
+end)
+
+test("hanasu は、ほかの行動の先行入力と、先行入力の無い状態を変えない", function()
+	local state = step(ActionState.new(), 0, "Attack")
+	expect(ActionState.hanasu(state, "Attack")).toBe(state)
+	-- 送り直しがチャージ攻撃の先行入力を上書きしない決まり（Actions.isSaisouMushi）の後も、チャージ攻撃は残る
+	local charge = step(state, 0.1, "ChargeKogeki")
+	expect(ActionState.hanasu(charge, "Attack")).toBe(charge)
+	-- 送り直しの先行入力を、後から押したチャージ攻撃が上書きしたら、送り直しの印は消える
+	local overwritten = step(saisouStep(state, 0.1), 0.15, "ChargeKogeki")
+	expect(overwritten.buffered).toBe("ChargeKogeki")
+	expect(overwritten.bufferedSaisou).toBe(nil)
+	expect(ActionState.hanasu(overwritten, "Attack")).toBe(overwritten)
+	expect(ActionState.hanasu(overwritten, "ChargeKogeki")).toBe(overwritten)
+end)
+
+test("期限切れと discard は、送り直しの印も一緒に消す", function()
+	local state = saisouStep(step(ActionState.new(), 0, "Attack"), 0.1)
+	local dropped = ActionState.discard(state, "Attack")
+	expect(dropped.buffered).toBe(nil)
+	expect(dropped.bufferedSaisou).toBe(nil)
+	-- 攻撃より長い行動の最中の送り直しは 0.4 秒で切れる
+	local long =
+		ActionState.step(step(ActionState.new(), 0, "ChargeKogeki"), 0.1, "Attack", timelineOf, BUFFER_TIME, true)
+	expect(long.bufferedSaisou).toBe(true)
+	local expired = step(long, 0.6, nil)
+	expect(expired.buffered).toBe(nil)
+	expect(expired.bufferedSaisou).toBe(nil)
+end)

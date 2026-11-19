@@ -5,10 +5,19 @@ local testkit = require("@testkit")
 local test, expect = testkit.test, testkit.expect
 
 test("定義した行動は正しい値として受け付ける", function()
-	for _, action in { "Attack", "ChargeKogeki", "Guard", "KinkyuKaihi", "Ougi", "Hikei" } do
+	for _, action in { "Attack", "AttackHanasu", "ChargeKogeki", "Guard", "KinkyuKaihi", "Ougi", "Hikei" } do
 		expect(Actions.isValid(action)).toBe(true)
 	end
 end)
+
+test(
+	"通常攻撃を離した知らせは引数なしで受け付け、送り直しにはしない（#88 の PM判断 2026-11-19 15:45）",
+	function()
+		expect(Actions.validate("AttackHanasu")).toBe(true)
+		expect(Actions.validate("AttackHanasu", true)).toBe(true)
+		expect(Actions.isSaisou("AttackHanasu", true)).toBe(false)
+	end
+)
 
 test("定義にない文字列は拒否する", function()
 	expect(Actions.isValid("Jump")).toBe(false)

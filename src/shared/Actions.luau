@@ -6,15 +6,17 @@
 -- |---|---|
 -- | Attack・ChargeKogeki | 省いてよい。送ったときの移動の入力の水平の方向（vector）。段の始めの向きに使う（#99）。不正な値は読まない |
 -- | Attack（2つ目の引数） | 省いてよい。押しっぱなしの送り直し（押し始めの後の2回目から）なら true（isSaisou。#56。捨てるかは isSaisouMushi。#137）。ほかの値は読まない |
+-- | AttackHanasu | なし。押していた通常攻撃の入力を全部離したときに1回。押しっぱなしの送り直しだけで入った先行入力の通常攻撃を捨てる（#88） |
 -- | Ougi | なし |
 -- | Guard | 押したら true、離したら false |
 -- | KinkyuKaihi | 水平の方向（vector、長さ0は不可、上下の成分は読まない） |
 -- | Hikei | 秘計の枚の番号（正の整数。持ち込みの範囲かは秘計の処理で判定する） |
 
-export type Action = "Attack" | "ChargeKogeki" | "Guard" | "KinkyuKaihi" | "Ougi" | "Hikei"
+export type Action = "Attack" | "AttackHanasu" | "ChargeKogeki" | "Guard" | "KinkyuKaihi" | "Ougi" | "Hikei"
 
 local Actions = {
 	Attack = "Attack" :: Action,
+	AttackHanasu = "AttackHanasu" :: Action,
 	ChargeKogeki = "ChargeKogeki" :: Action,
 	Guard = "Guard" :: Action,
 	KinkyuKaihi = "KinkyuKaihi" :: Action,
@@ -31,6 +33,7 @@ end
 
 function Actions.isValid(value: unknown): boolean
 	return value == Actions.Attack
+		or value == Actions.AttackHanasu
 		or value == Actions.ChargeKogeki
 		or value == Actions.Guard
 		or value == Actions.KinkyuKaihi
@@ -85,7 +88,12 @@ end
 -- 行動と引数の組を受け付けるか。引数の無い行動は、余分な引数が来ても受け付ける（読まないだけ）。
 -- 攻撃とチャージ攻撃の方向は省けて、不正でも行動は受け付ける（方向を読まないだけ。kogekiDirection）
 function Actions.validate(action: unknown, argument: unknown): boolean
-	if action == Actions.Attack or action == Actions.ChargeKogeki or action == Actions.Ougi then
+	if
+		action == Actions.Attack
+		or action == Actions.AttackHanasu
+		or action == Actions.ChargeKogeki
+		or action == Actions.Ougi
+	then
 		return true
 	elseif action == Actions.Guard then
 		return type(argument) == "boolean"

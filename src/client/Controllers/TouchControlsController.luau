@@ -121,6 +121,8 @@ type View = {
 	round: boolean,
 	-- 離したときに呼ぶ（押している間続く操作だけ）
 	onRelease: (() -> ())?,
+	-- 押している間の2本目の指でも onPress を呼ぶか（攻撃のボタンだけ。重ねて押した通常攻撃を別の押しにする。#88）
+	kasane: boolean?,
 }
 
 -- 秘計の枚1つ
@@ -217,7 +219,8 @@ local function bind(view: View, onPress: () -> ())
 		end
 		local first = next(view.touches) == nil
 		view.touches[input] = true
-		if first then
+		-- 攻撃のボタンは、押している間の2本目の指も別の押しとして知らせる（kasane。#88）
+		if first or view.kasane then
 			onPress()
 		end
 		refreshLook(view)
@@ -358,6 +361,7 @@ local function buildGui()
 	end, function()
 		InputController.releaseAttack(SOURCE)
 	end)
+	attack.kasane = true
 	chargeKogeki = newView("ChargeKogeki", "チャージ", Ui.TextSize.Large, true, InputController.chargeKogeki)
 	guard = newView("Guard", "ガード", Ui.TextSize.Large, true, function()
 		InputController.pressGuard(SOURCE)

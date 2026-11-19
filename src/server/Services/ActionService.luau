@@ -38,6 +38,10 @@
 --   持っている間（#56 の PM判断 2026-10-27 15:48）と、地上で先行入力にチャージ攻撃を持っている間（#137 の PM判断 2026-10-30）は
 --   捨て、先行入力を上書きしない（Actions.isSaisouMushi）。印の無い通常攻撃（押し始め・押し直し・印を送らないクライアント）と、ほかの先行入力（ガード・
 --   奥義など）は今までどおり1つの枠で後の入力が勝ち、期限切れ・被弾の中断・戦闘のフェーズの外で捨てるのも今までどおり
+-- - 通常攻撃を離した知らせ（Actions.AttackHanasu。クライアントが押していた入力を全部離したときに1回送る）が届いたら、
+--   押しっぱなしの送り直しだけで入った先行入力の通常攻撃を捨てる（ActionState.hanasu。#88 の PM判断 2026-11-19 15:45。
+--   短く押した1回で、離した後に次の段まで出さない）。押し始め・押し直しで入れた先行入力（送り直しが重なっても）と、
+--   ほかの行動の先行入力は残す。押したまま段の受付が来れば今までどおり続く。捨てるだけなので戦闘の外でも受ける
 -- - イベントシーンのフェーズの間は行動を受け付けない。ガードを離す入力だけは受け、押したままにならないようにする。
 --   受けておいた先行入力も捨て、ガードを押したままでもガードに戻さない（始まっていた行動は最後まで進める）
 -- - ロビーとリザルトのフェーズの間と、待機中の人（出撃中に入ってロビーで待つ人）からも、ガードを離す入力のほかは受け付けない。
@@ -157,7 +161,8 @@ local RECEIVED_MAX = 20
 local RECEIVED_NAME_MAX = 32
 
 -- 受け取った行動1件。argument は JSON にできる形に直した引数。saisou は押しっぱなしの通常攻撃の送り直しか、
--- mushi は先行入力の緊急回避かチャージ攻撃を上書きしないよう捨てた送り直しか
+-- mushi は先行入力の緊急回避かチャージ攻撃を上書きしないよう捨てた送り直しか、
+-- suteta は通常攻撃を離した知らせ（AttackHanasu）で、送り直しだけで入った先行入力の通常攻撃を捨てたか
 type Received = {
 	action: string,
 	argument: any,
@@ -165,6 +170,7 @@ type Received = {
 	valid: boolean,
 	saisou: boolean,
 	mushi: boolean,
+	suteta: boolean,
 }
 
 -- 受け取った行動（古い順）
@@ -469,15 +475,15 @@ local function timelineFor(player: Player, t: number): ActionState.TimelineOf
 	end
 end
 
--- 入力（無ければ nil）で状態を1つ進める
-local function advance(player: Player, input: string?)
+-- 入力（無ければ nil）で状態を1つ進める。saisou は入力が押しっぱなしの通常攻撃の送り直しか
+local function advance(player: Player, input: string?, saisou: boolean?)
 	local machine = machines[player]
 	if not machine then
 		return
 	end
 	local t = ActionService.now()
 	local before = machine.action
-	local next, startedAction = ActionState.step(machine, t, input, timelineFor(player, t))
+	local next, startedAction = ActionState.step(machine, t, input, timelineFor(player, t), nil, saisou)
 	machines[player] = next
 	if startedAction and next.timeline then
 		onStarted(player, startedAction, t, next.timeline)
@@ -674,6 +680,7 @@ local function remember(player: Player, action: unknown, argument: unknown, vali
 		valid = valid,
 		saisou = saisou,
 		mushi = false,
+		suteta = false,
 	}
 	table.insert(list, entry)
 	while #list > RECEIVED_MAX do
@@ -701,6 +708,16 @@ local function onAction(player: Player, action: unknown, argument: unknown, mark
 	end
 	if not valid then
 		return false
+	end
+	if action == Actions.AttackHanasu then
+		-- 通常攻撃を離した。押しっぱなしの送り直しだけで入った先行入力の通常攻撃を捨てる（#88 の PM判断 2026-11-19 15:45）
+		local machine = machines[player]
+		if machine then
+			local next = ActionState.hanasu(machine, Actions.Attack)
+			entry.suteta = next ~= machine
+			machines[player] = next
+		end
+		return true
 	end
 	local releasing = action == Actions.Guard and argument == false
 	if not releasing and not acceptsBattleInput(player) then
@@ -743,7 +760,7 @@ local function onAction(player: Player, action: unknown, argument: unknown, mark
 	if (input == Actions.Attack or input == Actions.ChargeKogeki) and ActionService.isAirborne(player) then
 		return true
 	end
-	advance(player, input)
+	advance(player, input, saisou)
 	return true
 end
 
@@ -772,6 +789,8 @@ local function registerDebugCommands()
 			.. "Attack と ChargeKogeki は x と z で、入力に添える移動の方向を渡せる（省くと方向なし）。"
 			.. "Attack の最後（方向の後か、方向を省くなら行動の直後）に Saisou を足すと、押しっぱなしの送り直しの印を付けて渡す"
 			.. "（先行入力の緊急回避と地上のチャージ攻撃を上書きしない。#56・#137。DumpAction の received の saisou と mushi で読む）。"
+			.. "AttackHanasu は通常攻撃を離した知らせで、送り直し（Saisou）だけで入った先行入力の通常攻撃を捨てる（#88。"
+			.. "DumpAction の bufferedSaisou と received の suteta で読む）。"
 			.. "Guard true の後の ChargeKogeki は、Guard false までガードカウンターの試行になる（#56。DumpGuardCounter で結果を読む））",
 		function(name, action, first, second, third)
 			local player = DebugCommand.findPlayer(name)
@@ -806,6 +825,8 @@ local function registerDebugCommands()
 				local machine = machines[player]
 				local kept = tostring(if machine then machine.buffered else nil)
 				return `{player.Name} の {tostring(action)}（送り直し）を受け付けて、先行入力の {kept} を残すために捨てた`
+			elseif accepted and last and last.suteta then
+				return `{player.Name} の {tostring(action)} を受け付けて、送り直しだけで入った先行入力の Attack を捨てた`
 			elseif accepted then
 				return `{player.Name} の {tostring(action)}{if last and last.saisou then "（送り直し）" else ""} を受け付けた`
 			elseif Actions.validate(action, argument) then
@@ -826,10 +847,12 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpAction",
 		"<プレイヤー名>",
-		`今の行動・先行入力（buffered。持っていなければ省く。bufferedAgo は持ってからの秒数。bufferedReadyIn は、ガードで受け直して`
+		`今の行動・先行入力（buffered。持っていなければ省く。bufferedAgo は持ってからの秒数。bufferedSaisou は押しっぱなしの`
+			.. `送り直しだけで入った先行入力で、当たるときだけ書く。bufferedReadyIn は、ガードで受け直して`
 			.. `持ち越した緊急回避を出す時刻までの秒数で、過ぎていれば負。持ち越していなければ省く）・ガードを押しているか・`
 			.. `受け取った行動（新しい順に {RECEIVED_MAX} 件まで。ago は受け取ってからの秒数。saisou は押しっぱなしの通常攻撃の`
-			.. `送り直し、mushi は先行入力の緊急回避かチャージ攻撃を上書きしないよう捨てた送り直しで、どちらも当たるときだけ書く）を`
+			.. `送り直し、mushi は先行入力の緊急回避かチャージ攻撃を上書きしないよう捨てた送り直し、suteta は離した知らせ`
+			.. `（AttackHanasu）で送り直しだけの先行入力の通常攻撃を捨てた、で、どれも当たるときだけ書く）を`
 			.. ` JSON で返す`,
 		function(name)
 			local player = DebugCommand.findPlayer(name)
@@ -845,6 +868,7 @@ local function registerDebugCommands()
 					valid = entry.valid,
 					saisou = if entry.saisou then true else nil,
 					mushi = if entry.mushi then true else nil,
+					suteta = if entry.suteta then true else nil,
 				})
 			end
 			local machine = machines[player]
@@ -854,6 +878,7 @@ local function registerDebugCommands()
 				action = ActionService.current(player),
 				buffered = buffered,
 				bufferedAgo = if machine and buffered then round2(ActionService.now() - machine.bufferedAt) else nil,
+				bufferedSaisou = if machine and buffered and machine.bufferedSaisou then true else nil,
 				bufferedReadyIn = if readyAt then round2(readyAt - ActionService.now()) else nil,
 				guardHeld = guardHeld[player] == true,
 				received = list,

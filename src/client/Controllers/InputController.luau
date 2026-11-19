@@ -8,6 +8,12 @@
 --   送り直しには送り直しの印（FireServer(Attack, 方向, true) の true。Actions.isSaisou）を付ける。サーバーは先行入力の緊急回避と
 --   地上のチャージ攻撃を送り直しで上書きしない（Actions.isSaisouMushi。#56 の PM判断 2026-10-27 15:48・#137 の
 --   PM判断 2026-10-30）。通常攻撃を押したままチャージ攻撃を押したときも、チャージ攻撃は1回だけ送り、送り直しは続ける
+-- - 通常攻撃の入力を全部離したら、離した知らせ（Actions.AttackHanasu）を1回送る。サーバーは送り直しだけで入った先行入力の
+--   通常攻撃を捨てる（#88 の PM判断 2026-11-19 15:45。0.1 秒より長く押した1回で、離した後に次の段まで出さない）。
+--   離した知らせが来ない場面で離したことにしたとき・割り当ての取り消しでも送る。
+--   ほかの入力を押している間に重ねて押した通常攻撃（Z を押したまま左クリック、タッチの攻撃のボタンの2本目の指）は、
+--   送り直しではない別の押しとして1回送る（離したときに捨てられず、押した回数だけ段が出る）。1回の押しが2つの入口から
+--   同時に届いたとき（KASANE_MIN 秒の内）は送らない
 -- - 通常攻撃とチャージ攻撃には、送ったときの移動の入力の水平の方向（Humanoid.MoveDirection）を添える。大きさが
 --   KogekiHosei.INPUT_MIN に届かなければ添えない。サーバーが段の始めの向きに使う（#99 の PM判断 2026-10-23）
 -- - 通常攻撃とガードは、押している入力を、キーとゲームパッドは入力ごと（入力の種類とキー。LeftShift と RightShift、Shift と
@@ -30,7 +36,7 @@
 -- - テストプレイでの確認用に、このモジュール（PlayerScripts.Client.Controllers.InputController）の Attribute に、押している
 --   入力（GuardOshite・KogekiOshite。入力の名前を空白でつなぐ。キーとゲームパッドは「入力の種類.キー」、タッチの操作ボタンは
 --   Touch）と、最後の KIROKU_MAX 件の押す・離すの記録（OshiteKiroku。1行に「{workspace:GetServerTimeNow の時刻} {操作}
---   {押す・離す・取り消し・まとめて離す} {入力（まとめて離したときは理由）} [→ 送った Guard] [ガード {数} 攻撃 {数}]」）を書く
+--   {押す・離す・取り消し・まとめて離す} {入力（まとめて離したときは理由）} [→ 送った Guard・AttackHanasu] [ガード {数} 攻撃 {数}]」）を書く
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
@@ -50,6 +56,8 @@ local InputController = {}
 
 -- 押しっぱなしの通常攻撃を送り直す間隔（秒）
 local HOLD_REPEAT_INTERVAL = 0.1
+-- 重ねて押した通常攻撃を別の押しとして送る、前の押しからの間隔の下限（秒）
+local KASANE_MIN = 0.03
 -- 右クリックとみなすマウスの移動量（ピクセル）と押している時間（秒）の上限
 local CLICK_MAX_MOVE = 6
 local CLICK_MAX_TIME = 0.35
@@ -71,6 +79,8 @@ local guardHolders = InputHolders.new()
 local kiroku: { string } = {}
 -- 押しっぱなしの通常攻撃を送り直すループの番号。押し直したら前のループを止める
 local attackLoop = 0
+-- 最後に通常攻撃を押した時刻（os.clock）
+local attackOshitaAt = 0
 -- 入力を送るか。イベントシーンの再生中は false
 local enabled = true
 -- 戦闘の操作を割り当てて受け付けているか（戦闘のフェーズの出撃メンバーの間だけ true）
@@ -152,11 +162,18 @@ local function nyuryokuOf(source: Source, input: InputObject?): InputHolders.Nyu
 end
 
 -- 通常攻撃を押す。どれかの入力を押している間、HOLD_REPEAT_INTERVAL ごとに送り直す（2回目からは送り直しの印を付ける）。
+-- ほかの入力を押している間に重ねて押したら、印の無い通常攻撃を1回送る（別の押し。#88）。
 -- input はキーとゲームパッドの入力（タッチの操作ボタンは渡さない）
 function InputController.pressAttack(source: Source, input: InputObject?)
 	local nyuryoku = nyuryokuOf(source, input)
 	local hajime = InputHolders.press(attackHolders, nyuryoku)
-	kaku("Attack", "押す", InputHolders.nameOf(nyuryoku))
+	local now = os.clock()
+	local kasane = not hajime and now - attackOshitaAt >= KASANE_MIN
+	attackOshitaAt = now
+	kaku("Attack", "押す", InputHolders.nameOf(nyuryoku), if kasane then "Attack（重ねて押した）" else nil)
+	if kasane then
+		send(Actions.Attack, kogekiDirection())
+	end
 	if not hajime then
 		return
 	end
@@ -172,11 +189,20 @@ function InputController.pressAttack(source: Source, input: InputObject?)
 	end)
 end
 
--- 通常攻撃を離す。全部の入力を離したら送り直すのをやめる
+-- 通常攻撃の離し終わり（全部の入力を離した）を送る。サーバーに残った送り直しの先行入力を捨てさせる（#88）。
+-- 入力の反応の記録（soshinListener）には知らせない（行動を始める入力ではない）
+local function endAttack()
+	remote:FireServer(Actions.AttackHanasu)
+end
+
+-- 通常攻撃を離す。全部の入力を離したら送り直すのをやめ、離した知らせを送る
 function InputController.releaseAttack(source: Source, input: InputObject?)
 	local nyuryoku = nyuryokuOf(source, input)
-	InputHolders.release(attackHolders, nyuryoku)
-	kaku("Attack", "離す", InputHolders.nameOf(nyuryoku))
+	local owari = InputHolders.release(attackHolders, nyuryoku)
+	if owari then
+		endAttack()
+	end
+	kaku("Attack", "離す", InputHolders.nameOf(nyuryoku), if owari then "AttackHanasu" else nil)
 end
 
 -- ガードを押す。何も押していなかったところへ押したときに送る
@@ -225,18 +251,29 @@ function InputController.hikei(slot: number)
 end
 
 -- 押している通常攻撃とガードの入力を hanasu で離したことにする（離した知らせが来ない場面と、割り当てを外すとき）。
--- ガードを全部離したら Guard false を送る（入力を送らない間・戦闘の操作を受け付けていない間も送り、サーバーにガードを残さない）
+-- ガードを全部離したら Guard false を送る（入力を送らない間・戦闘の操作を受け付けていない間も送り、サーバーにガードを残さない）。
+-- 通常攻撃を全部離したら離した知らせを送る
 local function releaseBy(riyu: string, hanasu: (holders: InputHolders.Holders) -> boolean)
 	local attackHeld = InputHolders.isHeld(attackHolders)
 	local guardHeld = InputHolders.isHeld(guardHolders)
-	hanasu(attackHolders)
+	local attackOwari = hanasu(attackHolders)
+	if attackOwari then
+		endAttack()
+	end
 	local owari = hanasu(guardHolders)
 	if owari then
 		remote:FireServer(Actions.Guard, false)
 		guardChanged:Fire(false)
 	end
 	if attackHeld or guardHeld then
-		kaku("Guard・Attack", "まとめて離す", riyu, if owari then "Guard false" else nil)
+		local okutta: { string } = {}
+		if owari then
+			table.insert(okutta, "Guard false")
+		end
+		if attackOwari then
+			table.insert(okutta, "AttackHanasu")
+		end
+		kaku("Guard・Attack", "まとめて離す", riyu, if #okutta > 0 then table.concat(okutta, "・") else nil)
 	end
 end
 
@@ -335,8 +372,11 @@ local function bindAttack()
 			InputController.releaseAttack("Key", input)
 		elseif state == Enum.UserInputState.Cancel then
 			local nyuryoku = nyuryokuOf("Key", input)
-			InputHolders.cancel(attackHolders, nyuryoku)
-			kaku("Attack", "取り消し", InputHolders.nameOf(nyuryoku))
+			local owari = InputHolders.cancel(attackHolders, nyuryoku)
+			if owari then
+				endAttack()
+			end
+			kaku("Attack", "取り消し", InputHolders.nameOf(nyuryoku), if owari then "AttackHanasu" else nil)
 		end
 		-- マウスの左ボタンは画面の操作にも渡す
 		return Enum.ContextActionResult.Pass

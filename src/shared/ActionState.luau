@@ -19,6 +19,9 @@
 --   （終わった行動を待機に戻し、続きの行動を始めた後）も渡す。今の行動の最中だけ受ける入力（ガードの最中の緊急回避など）は、
 --   先行入力を始める時点の行動でも確かめられる（ガードで受けた硬直の間の緊急回避を、ガードへ戻ってから出す。#56）
 -- - 先行入力だけを捨てるときは discard を使う（ガードを離したときの先行入力の緊急回避など）
+-- - 押しっぱなしの送り直し（step の saisou）だけで入った先行入力は、その入力を離したら捨てる（hanasu。#88 の PM判断
+--   2026-11-19 15:45。短く押した1回で次の段まで出さない）。押し始め・押し直しで入れた先行入力は、後から送り直しが
+--   重なっても押し直しのまま残す。押したままなら送り直しの先行入力で今までどおり続く
 
 local Config = require("./Config")
 
@@ -34,6 +37,8 @@ export type State = {
 	bufferedAt: number,
 	-- 受け直しで持ち越した先行入力を、今の行動の受付の前でも始める時刻（interruptKeeping）。持ち越していなければ nil
 	bufferedReadyAt: number?,
+	-- 先行入力が、押しっぱなしの送り直しだけで入ったものなら true（離したら捨てる。hanasu）
+	bufferedSaisou: boolean?,
 }
 
 -- 行動を始めるときにタイムラインを引く関数。始められないなら nil を返す。
@@ -77,6 +82,7 @@ local function expire(state: State, now: number, bufferTime: number): State
 		next = if next == state then table.clone(next) else next
 		next.buffered = nil
 		next.bufferedReadyAt = nil
+		next.bufferedSaisou = nil
 	end
 	return next
 end
@@ -95,13 +101,15 @@ local function finishedAt(state: State, now: number, timelineOf: TimelineOf): St
 end
 
 -- 時刻 now に入力 input が届いた（または届かなかった）ときの次の状態と、始めた行動を返す。
--- 入力が無くても毎フレーム呼び、終わった行動を待機に戻して先行入力を始める。引数の状態は書き換えない
+-- 入力が無くても毎フレーム呼び、終わった行動を待機に戻して先行入力を始める。引数の状態は書き換えない。
+-- saisou は、input が押しっぱなしの送り直しか（省くと押し始め・押し直し）。先行入力に入るときだけ読む
 function ActionState.step(
 	state: State,
 	now: number,
 	input: string?,
 	timelineOf: TimelineOf,
-	bufferTime: number?
+	bufferTime: number?,
+	saisou: boolean?
 ): (State, string?)
 	local next = expire(state, now, bufferTime or Config.Action.BufferTime)
 
@@ -112,11 +120,12 @@ function ActionState.step(
 		local timeline = timelineOf(finished.Next, next)
 		if timeline then
 			chained = finished.Next
-			local buffered, bufferedAt = next.buffered, next.bufferedAt
+			local buffered, bufferedAt, bufferedSaisou = next.buffered, next.bufferedAt, next.bufferedSaisou
 			next = start(finished.Next, timeline, now)
 			if buffered ~= nil and buffered ~= chained then
 				next.buffered = buffered
 				next.bufferedAt = bufferedAt
+				next.bufferedSaisou = bufferedSaisou
 			end
 		end
 	end
@@ -133,6 +142,9 @@ function ActionState.step(
 		next = table.clone(next)
 		-- 持ち越した先行入力と同じ行動を入れ直しても、始める時刻は遅らせない（期限は入れ直した時刻から数える）
 		next.bufferedReadyAt = if next.buffered == input then next.bufferedReadyAt else nil
+		-- 送り直しだけで入った先行入力か。押し始め・押し直しで入れた同じ行動の先行入力に送り直しが重なっても、押し直しのまま
+		local oshinaoshi = next.buffered == input and next.bufferedSaisou ~= true
+		next.bufferedSaisou = if saisou == true and not oshinaoshi then true else nil
 		next.buffered = input
 		next.bufferedAt = now
 		return next, chained
@@ -160,6 +172,7 @@ function ActionState.step(
 		next = table.clone(next)
 		next.buffered = nil
 		next.bufferedReadyAt = nil
+		next.bufferedSaisou = nil
 		return next, nil
 	end
 	return start(buffered, timeline, now), buffered
@@ -203,6 +216,7 @@ function ActionState.interruptKeeping(
 	next.buffered = keep
 	next.bufferedAt = state.bufferedAt
 	next.bufferedReadyAt = readyAt
+	next.bufferedSaisou = state.bufferedSaisou
 	return next
 end
 
@@ -226,7 +240,17 @@ function ActionState.discard(state: State, action: string): State
 	local next = table.clone(state)
 	next.buffered = nil
 	next.bufferedReadyAt = nil
+	next.bufferedSaisou = nil
 	return next
+end
+
+-- 押していた action の入力を離した。先行入力が、押しっぱなしの送り直しだけで入った action なら捨てる（#88 の PM判断
+-- 2026-11-19 15:45）。押し始め・押し直しで入れた先行入力と、ほかの行動の先行入力、今の行動はそのまま。引数の状態は書き換えない
+function ActionState.hanasu(state: State, action: string): State
+	if state.bufferedSaisou ~= true then
+		return state
+	end
+	return ActionState.discard(state, action)
 end
 
 -- 攻撃の速さの倍率 speed で時間を割ったタイムライン。1 より小さいと遅くなる。前進量は変えない
