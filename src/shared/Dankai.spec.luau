@@ -370,6 +370,18 @@ test(
 	end
 )
 
+test(
+	"退避の知らせを出す前に待つのは、目標を残して出しているタッチの配置の間だけ（待つ秒は読むのを妨げない短さ）",
+	function()
+		expect(Dankai.taihiMatsuOf(true, true)).toBe(true)
+		expect(Dankai.taihiMatsuOf(true, false)).toBe(false)
+		expect(Dankai.taihiMatsuOf(false, true)).toBe(false)
+		expect(Dankai.taihiMatsuOf(false, false)).toBe(false)
+		expect(Config.Dankai.TaihiMachiByo > 0).toBe(true)
+		expect(Config.Dankai.TaihiMachiByo <= 0.5).toBe(true)
+	end
+)
+
 test("ゆずる秒は、知らせを出しておく秒より長い", function()
 	expect(Config.Dankai.TaihiYuzuriByo > Config.Hikei.NoticeTime).toBe(true)
 end)

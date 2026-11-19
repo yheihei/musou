@@ -1855,6 +1855,7 @@ export type DankaiSection = {
 	Interval: number,
 	TotatsuHankei: number,
 	TaihiYuzuriByo: number,
+	TaihiMachiByo: number,
 }
 
 export type KyotenKikiSection = {
@@ -7729,6 +7730,9 @@ local Config: Config = {
 		-- 上忍の一時退避の知らせを出さず、新しい目標を先に見せる（#159 の PM判断 2026-11-19 09:45。Dankai.taihiYuzuruOf）。
 		-- 退避の知らせが出ている秒（4.4）より長く、退避の台詞 1 本を読む間。遊んで決めた値でない
 		TaihiYuzuriByo = 6,
+		-- 目標を残して出しているタッチの配置で、相手の軍の上忍の一時退避の知らせを出すのを待つ秒。段の進み（Attribute）が
+		-- 知らせの次のコマに届くことがあるので、ゆずるかを決めてから出す（2026-11-19 の Studio で 1 コマ後。遊んで決めた値でない）
+		TaihiMachiByo = 0.2,
 	},
 
 	-- 味方軍の前線の拠点の危機の案内（#134 の PM判断 2026-11-15 11:45。判断と文は KyotenKiki.luau）。陥落の前に、右上の知らせの

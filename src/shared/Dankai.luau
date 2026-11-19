@@ -194,6 +194,13 @@ function Dankai.taihiSetsumeiOf(taihi: boolean, washa: string?, name: string): b
 	return taihi and washa ~= nil and washa == name
 end
 
+-- 退避の知らせ（taihiShiraseOf）を出す前に、ゆずるかが決まるまで少し待つか（Config.luau の Dankai 節の TaihiMachiByo 秒）。
+-- 目標を残して出しているタッチの配置の間だけ（1 段しか入らないかは、退避の台詞の枠が出てから決まるので、ここでは見ない）。
+-- PC と、目標を残して出していないステージは待たない
+function Dankai.taihiMatsuOf(touch: boolean, nokoshiAri: boolean): boolean
+	return touch and nokoshiAri
+end
+
 -- 退避の知らせ（taihiShiraseOf）を並びに出さず、進んだばかりの段の新しい目標を先に見せるか（#159 の PM判断 2026-11-19 09:45
 -- 「段が進んで 1 段しか入らないときは、次にやることを先に。退避の様子は会話が説明していればゆずってよい」）。
 -- - 目標を残して出していて、残す枠ともう 1 段が入らない間だけ（スマホの小さい画面はいつも 1 段。タブレットのタッチの配置は

@@ -319,6 +319,8 @@ local nokoshiSusunda: number? = nil
 local taihiOf: { [Frame]: string } = {}
 -- 新しい目標へゆずって、出さなかった・消した退避の知らせの数（確認用。List の Attribute の TaihiYuzuri と SaigoTaihiYuzuri）
 local taihiYuzuri = 0
+-- ゆずるかを決めるまで出すのを待った退避の知らせの数（確認用。List の Attribute の TaihiMachi）
+local taihiMachi = 0
 local mokuhyoSuteta = 0
 -- 段階の目標の指示の ID（Dankai.luau の表）
 local DANKAI_MOKUHYO = Dankai.taishoOfMokuhyo()
@@ -3005,19 +3007,34 @@ local function showGundan(notice: GundanNotice.Notice)
 	-- 相手の軍の上忍の一時退避は、1 段しか入らない間、進んだばかりの段の新しい目標へゆずる（出さない。#159 の PM判断
 	-- 2026-11-19 09:45。効果音は呼ぶ側が今までどおり鳴らす）。後から段が進んだ・台詞が出たときは taihiYuzuriMiru が消す
 	local yuzureru = Dankai.taihiShiraseOf(notice.kind, shurui == "Kiki")
-	if yuzureru and taihiYuzuruIma(notice.name) then
-		taihiYuzuriKaku(notice.name)
+	local function dasu()
+		if yuzureru and taihiYuzuruIma(notice.name) then
+			taihiYuzuriKaku(notice.name)
+			return
+		end
+		local panel, title, detailLabel =
+			showPanel(GundanNotice.titleOf(notice), detail, Colors.Gun[notice.gun], false, true, shurui)
+		if yuzureru then
+			taihiOf[panel] = notice.name
+		end
+		if detail == "" then
+			title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
+			detailLabel.Visible = false
+		end
+	end
+	-- 段の進み（workspace の Attribute）は、知らせの次のコマに届くことがある（2026-11-19 の Studio。待たずに出すと、退避の
+	-- 知らせが 1 コマだけ出て消え、先に出ていたほかの知らせも押し出した）。ゆずるかもしれない間は、少し待ってから決める
+	if
+		yuzureru
+		and not taihiYuzuruIma(notice.name)
+		and Dankai.taihiMatsuOf(Ui.touchLayout().active, nokoshi ~= nil)
+	then
+		taihiMachi += 1
+		list:SetAttribute("TaihiMachi", taihiMachi)
+		task.delay(Config.Dankai.TaihiMachiByo, dasu)
 		return
 	end
-	local panel, title, detailLabel =
-		showPanel(GundanNotice.titleOf(notice), detail, Colors.Gun[notice.gun], false, true, shurui)
-	if yuzureru then
-		taihiOf[panel] = notice.name
-	end
-	if detail == "" then
-		title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
-		detailLabel.Visible = false
-	end
+	dasu()
 end
 
 -- 途中で着いた将の鼓舞の士気の知らせ。帯は士気を上げた軍の色。添える文は無いので、見出しを枠の高さの真ん中に置く
