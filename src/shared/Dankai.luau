@@ -245,8 +245,9 @@ end
 -- 待っていた退避の知らせ（taihiMatsuOf）を、待つ秒が過ぎても出さずに持っておくか（#159 の PM判断 2026-11-19 11:45
 -- 「順番待ちの、重なるだけの退避の知らせが目標を隠すならゆずらせる」）。その上忍本人の一時退避の台詞が会話の枠の順番を
 -- 待っている間（machiSerifu。2 人を同時に倒すと、台詞は 1 本ずつ出るので 2 人目は数秒待つ）。ほかの条件は taihiYuzuruOf と
--- 同じで、段が進んでからの秒（keika）は持ち始めるときに 1 回だけ見る（台詞の番が来るのが TaihiYuzuriByo 秒より後でも、
--- 持っている間は出さない。持った後の決め方は taihiMotsuOwariOf）
+-- 同じで、段が進んでからの秒（keika）と画面の形（touch・sumaho・niDan）は持ち始めるときに 1 回だけ見る（台詞の番が
+-- 来るのが TaihiYuzuriByo 秒より後でも、持っている間に画面の形が変わっても、持っている間は出さない。持った後の
+-- 決め方は taihiMotsuOwariOf）
 function Dankai.taihiMotsuOf(
 	touch: boolean,
 	sumaho: boolean,

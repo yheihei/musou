@@ -162,6 +162,9 @@ function SerifuController.start()
 			current = nil
 			SerifuIma.kesu()
 			KaiwaMado.kesu(gui.mado)
+		else
+			-- 捨てられた後の古い処理でも、上の harau は今の順番待ちから矛盾した台詞を外す。外した後の順番待ちを伝える
+			SerifuIma.narabu(machiOf(queue.items))
 		end
 	end
 

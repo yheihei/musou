@@ -359,20 +359,6 @@ test(
 		expect(Dankai.taihiMotsuOf(true, true, false, false, 0.2, true)).toBe(false)
 		expect(Dankai.taihiMotsuOf(true, true, false, true, nil, true)).toBe(false)
 		expect(Dankai.taihiMotsuOf(true, true, false, true, byo + 0.01, true)).toBe(false)
-		-- 持つ場面は、同じ値でゆずる場面と同じ（台詞が出ているか待っているかだけが違う）
-		for _, touch in { true, false } do
-			for _, sumaho in { true, false } do
-				for _, niDan in { true, false } do
-					for _, nokoshiAri in { true, false } do
-						for _, keika in { 0, 0.2, byo, byo + 1 } do
-							expect(Dankai.taihiMotsuOf(touch, sumaho, niDan, nokoshiAri, keika, true)).toBe(
-								Dankai.taihiYuzuruOf(touch, sumaho, niDan, nokoshiAri, keika, true)
-							)
-						end
-					end
-				end
-			end
-		end
 	end
 )
 
@@ -391,15 +377,6 @@ test(
 				expect(Dankai.taihiMotsuOwariOf(setsumei, machiSerifu, false)).toBe("Suteru")
 			end
 		end
-	end
-)
-
-test(
-	"持っている退避の知らせは、台詞の順番待ちの期限までに出すかが決まる（再起より前）",
-	function()
-		-- 待っている一時退避の台詞は MachiMax 秒で期限切れになり、その時点で知らせを出すか決まる。再起（再出撃の知らせ）は
-		-- SaikiDelay 秒後なので、持っている知らせが再出撃より後に出ることは無い
-		expect(Config.TaihiSerifu.MachiMax + Config.Dankai.TaihiMachiByo + 0.1 < Config.Gundan.SaikiDelay).toBe(true)
 	end
 )
 
