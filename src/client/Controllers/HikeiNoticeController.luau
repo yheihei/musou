@@ -3077,9 +3077,9 @@ local function showGundan(notice: GundanNotice.Notice)
 		yuzureru
 		and not taihiYuzuruIma(notice.name)
 		and Dankai.taihiMatsuOf(Ui.touchLayout().active, nokoshi ~= nil)
-		-- 退避の台詞の枠がもう置かれていて 2 段が入るなら、ゆずらないと決まっているので待たない
-		and not Dankai.taihiSuguOf(Ui.isSumaho(), niDanAki, taihiSetsumeiIma(notice.name))
 	then
+		-- ここでは「すぐ出す」（Dankai.taihiSuguOf）を見ない。退避の台詞が同じ回に先に届いていると、並びの置き直しがまだで
+		-- niDanAki が台詞の枠を置く前の値のまま（狭い画面でも 2 段が入る値）になる。置き直した後の taihiMachiMiru が決める
 		machiOrder = order
 		taihiMachi += 1
 		list:SetAttribute("TaihiMachi", taihiMachi)
