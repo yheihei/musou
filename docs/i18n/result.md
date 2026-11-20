@@ -21,7 +21,7 @@
 | `Result.Headline.Defeat` | 勝敗の見出し | 敗北 | Defeat | なし | `src/shared/ResultMessage.luau:31` | 訳案 |  |
 | `Result.Reason.TekigunShuryoGekiha` | 勝敗の理由 | 敵軍の首領を討ち取った | Defeated the enemy commander | なし | `src/shared/ResultMessage.luau:19` | 訳案 | 用語 首領 |
 | `Result.Reason.TekigunHonjinSeiatsu` | 勝敗の理由 | 敵軍の本陣を制圧した | Captured the enemy main camp | なし | `src/shared/ResultMessage.luau:20` | 訳案 |  |
-| `Result.Reason.Dasshutsu` | 勝敗の理由 | 城を脱出した | Escaped the castle | なし | `src/shared/ResultMessage.luau:21`（`8e4a5454` の時点） | 訳案 | 仮訳、`fb23b785`（#159）で足した、段階の目標のあるステージ（伊賀2の灰箱。開発確認用）の最後の段の脱出の勝ち。文は台本ができるまでの開発の仮、幅は字の幅を測った（英語 203px、欄 480px。README の「伊賀2の灰箱の札・段階の目標・脱出の理由の幅」） |
+| `Result.Reason.Dasshutsu` | 勝敗の理由 | 城を脱出した | Escaped the castle | なし | `src/shared/ResultMessage.luau:21`（`8e4a5454` の時点） | 訳案 | 仮訳、`fb23b785`（#159）で足した、段階の目標のあるステージ（伊賀2の灰箱。開発確認用）の最後の段の脱出の勝ち。`977bdb1b` から、伊賀2の新しい配置の灰箱（開発確認用）の最後の段の勝ちにも出る。文は台本ができるまでの開発の仮、幅は字の幅を測った（英語 203px、欄 480px。README の「伊賀2の灰箱の札・段階の目標・脱出の理由の幅」） |
 | `Result.Reason.MikatagunHonjinKanraku` | 勝敗の理由 | 味方軍の本陣が陥落した | Our main camp has fallen | なし | `src/shared/ResultMessage.luau:21` | 訳案 |  |
 | `Result.Reason.MikatagunShuryoGekiha` | 勝敗の理由 | 味方軍の首領が敗走した | Our commander was routed | なし | `src/shared/ResultMessage.luau:22` | 訳案 | 用語 首領 |
 | `Result.Reason.SoloShibo` | 勝敗の理由 | 力尽きた | You went down | なし | `src/shared/ResultMessage.luau:23` | 訳案 | ソロの戦いで戦闘中に倒れたときの負け、倒れるは秘計の知らせの down（`HikeiNotice.Failure.Down`）と、出撃前の画面の `Selection.Shutsugeki.SoloShibo`（`2a0f0a5` の前は戦況の `BattleStatus.SoloShibo`）の downed にそろえた |

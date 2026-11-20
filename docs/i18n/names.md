@@ -320,3 +320,56 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 | `Character.KariKohaku.Initial` | ミニマップの頭文字 | 狐 | K | なし | `src/shared/Characters.luau:266` | 訳案 | `f332aa21`（#159 #154）で足した、開発確認用の灰箱、表示名の1字目が3人とも「仮」なので `initial` で2字目を持つ。英語も Temp の T でなく英名の頭の1字 |
 | `Character.KariGanzi.Initial` | ミニマップの頭文字 | 岩 | G | なし | `src/shared/Characters.luau:275` | 訳案 | `f332aa21`（#159 #154）で足した、開発確認用の灰箱、上と同じ |
 | `Character.KariSakuya.Initial` | ミニマップの頭文字 | 咲 | S | なし | `src/shared/Characters.luau:284` | 訳案 | `f332aa21`（#159 #154）で足した、開発確認用の灰箱、上と同じ |
+
+## 伊賀2の新しい配置の灰箱（開発確認用）
+
+#159 #154 の `977bdb1b`（PM判断 2026-11-20）から、伊賀2の新しい配置の灰箱がある（`Stages.luau` の `Iga2Shin`。本人の手描きの地図の写しで、試験用ステージ。ストーリーには並べない）。
+前の5拠点の灰箱（上の `Iga2`）は、見比べるために残っている。
+出撃のしかたと、本番のサーバーで出撃を断ることは、上の伊賀2の灰箱と同じである（`Stages.luau` の注釈による）。ステージの名前の出る場所も `Stage.Iga2.Name` と同じである（ステージの ID で分ける所は無い）。
+拠点は11で、味方軍の本陣は城の外のハヤテの陣、敵軍の本陣は七の砦である。敵軍の首領は置かないので、このステージに「敵首領」の表記（`Senjo.Hyoki.Tekigun.Shuryo`）は出ない。
+門のある壁が4つあるが、門の名前は表示用の表に無く（`Haichi.luau` の `mon` は ID だけ）、段階の目標と台詞の文の中にだけ出る（hud.md の `Mokuhyo.Dankai.Iga2Shin.*`）。
+仮の役は、同じ人物が段ごとに別の出会いとして出るので、出会いごとに ID を分け、2度目の出会い（七の砦）は表示名の末尾に「二」を付けている（`Characters.luau` の注釈）。
+敵軍の8人（七の砦の3人、五の砦で仮岩爺に付く2人、一の砦から出る追手の3人）は部隊を率いる上忍で、戦場の名前は名前だけになる（上の「戦場の上忍と首領の名前」。頭上の名札・ミニマップの頭文字と詳細・知らせ・戦闘中の台詞の話者）。
+上の表の仮狐白・仮咲耶・仮岩爺も、このステージに上忍として出る（仮咲耶と仮狐白は味方拠点を攻める最初の出会いで、このステージでは喋らない。仮岩爺は五の砦で、首領でないので「敵首領 仮岩爺」でなく名前だけの「仮岩爺」）。
+味方の4人（仮令・仮結・仮餡・仮紫）は、助けた後にリーダーへ付いてくる人物で（`TsuijuService.luau`）、表示名は頭上の名札（`Appearance.attachNameTag`）と戦闘中の台詞の話者に出る。
+この4人は上忍の表に入らず、ミニマップは頭文字を上忍と首領にだけ添えるので、4人の頭文字（`Characters.luau` の `initial` の令・結・餡・紫）は画面に出ない。行にしていない（README の「範囲」）。
+日本語の表示名には、名前を縮めたものがある（岩爺の2度目 → 仮岩二、餡音 → 仮餡、紫苑 → 仮紫）。英語は縮めず、英名をそのまま付けた。
+英名の Rei・Yui・Anne・Shion は、NINJAMCP の #019・#017・#009・#031 を 2026-11-21 に `list_characters`（伊賀）で照合した。Ganzi・Sakuya・Kohaku は上の表と同じである。
+「仮」の Temp、2度目の出会いの 2、護衛の Escort、近習の Retainer、追手の Pursuer と、拠点の名前の英訳案は開発の仮訳である（PM判断は受けていない）。砦は Fort に番号、陣は寄せ手の陣と同じ Camp、地点は落石地点（Rockfall Point）と同じ Point にした。
+英語の頭文字は、このステージの敵軍の上忍11人と味方首領 ハヤテ（`initial` が無く、英語は英名の頭の H。上の「ミニマップの頭文字」）で重ならないように置いた（1度目の出会いが G・S・K、2度目の出会いが Z・Y・U、護衛と近習が E・R、追手が A・B・C）。
+出典は `616a1ad4` の時点の行である。コードを読んで書いた。画面では確かめていない。英語の表示は入れていない。幅は32行とも見積もっていない。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Stage.Iga2Shin.Name` | ステージの名前 | 伊賀2・炎上（新配置・灰箱） | Iga 2, Ablaze (New Layout, Graybox) | なし | `src/shared/Stages.luau:217` | 未照合 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、伊賀は暫定表示の Iga（未照合）、形は `Stage.Iga2.Name` にそろえた |
+| `Kyoten.Iga2Shin.HayateJin.Name` | 拠点の名前（伊賀2の新しい配置の灰箱。味方軍の本陣） | ハヤテの陣 | Hayate's Camp | なし | `src/shared/Haichi.luau:411` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、ハヤテは `Character.Hayate.Name`、陣は `Kyoten.Iga2.YoseteJin.Name` と同じ Camp、城の外 |
+| `Kyoten.Iga2Shin.MikataKyoten.Name` | 拠点の名前（伊賀2の新しい配置の灰箱） | 味方拠点 | Allied Base | なし | `src/shared/Haichi.luau:412` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、用語 拠点、味方は `Kyoten.Test.MikataHonjin.Name` と同じ Allied、城の中で開始時は孤立している |
+| `Kyoten.Iga2Shin.DasshutsuChi.Name` | 拠点の名前（伊賀2の新しい配置の灰箱） | 脱出地点 | Escape Point | なし | `src/shared/Haichi.luau:413` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、地点は落石地点（hud.md の `Label.Rakuseki.Title`）と同じ Point、最後の段の脱出の場所 |
+| `Kyoten.Iga2Shin.Toride1.Name` | 拠点の名前（伊賀2の新しい配置の灰箱） | 一の砦 | Fort 1 | なし | `src/shared/Haichi.luau:414` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、砦は Fort に番号（番号の前に半角の空白） |
+| `Kyoten.Iga2Shin.Toride2.Name` | 拠点の名前（伊賀2の新しい配置の灰箱） | 二の砦 | Fort 2 | なし | `src/shared/Haichi.luau:415` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、上と同じ |
+| `Kyoten.Iga2Shin.Toride3.Name` | 拠点の名前（伊賀2の新しい配置の灰箱） | 三の砦 | Fort 3 | なし | `src/shared/Haichi.luau:416` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、上と同じ |
+| `Kyoten.Iga2Shin.Toride4.Name` | 拠点の名前（伊賀2の新しい配置の灰箱） | 四の砦 | Fort 4 | なし | `src/shared/Haichi.luau:417` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、上と同じ |
+| `Kyoten.Iga2Shin.Toride5.Name` | 拠点の名前（伊賀2の新しい配置の灰箱） | 五の砦 | Fort 5 | なし | `src/shared/Haichi.luau:418` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、上と同じ |
+| `Kyoten.Iga2Shin.Toride6.Name` | 拠点の名前（伊賀2の新しい配置の灰箱） | 六の砦 | Fort 6 | なし | `src/shared/Haichi.luau:419` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、上と同じ |
+| `Kyoten.Iga2Shin.Toride7.Name` | 拠点の名前（伊賀2の新しい配置の灰箱。敵軍の本陣） | 七の砦 | Fort 7 | なし | `src/shared/Haichi.luau:420` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、敵軍の本陣（首領は置かない） |
+| `Kyoten.Iga2Shin.Toride8.Name` | 拠点の名前（伊賀2の新しい配置の灰箱） | 八の砦 | Fort 8 | なし | `src/shared/Haichi.luau:421` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、今の段階の目標には使わない砦 |
+| `Character.KariGanziAto.Name` | キャラクターの名前（仮の役） | 仮岩二 | Temp Ganzi 2 | なし | `src/shared/Characters.luau:294` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱の七の砦の上忍（岩爺の2度目の出会い）、末尾の「二」は 2、NINJAMCP #016 |
+| `Character.KariSakuyaAto.Name` | キャラクターの名前（仮の役） | 仮咲二 | Temp Sakuya 2 | なし | `src/shared/Characters.luau:303` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱の七の砦の上忍（咲耶の2度目の出会い）、NINJAMCP #002 |
+| `Character.KariKohakuAto.Name` | キャラクターの名前（仮の役） | 仮狐二 | Temp Kohaku 2 | なし | `src/shared/Characters.luau:312` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱の七の砦の上忍（狐白の2度目の出会い）、NINJAMCP #003 |
+| `Character.KariGoei1.Name` | キャラクターの名前（仮の役） | 仮護衛 | Temp Escort | なし | `src/shared/Characters.luau:321` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱の五の砦で仮岩爺に付く上忍、固有の人物でない仮の名前、Guard にすると頭文字が仮岩爺の G と重なる |
+| `Character.KariGoei2.Name` | キャラクターの名前（仮の役） | 仮近習 | Temp Retainer | なし | `src/shared/Characters.luau:330` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱の五の砦で仮岩爺に付く上忍、固有の人物でない仮の名前 |
+| `Character.KariOite1.Name` | キャラクターの名前（仮の役） | 仮追甲 | Temp Pursuer A | なし | `src/shared/Characters.luau:339` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱の一の砦から出る追手の上忍（襲来の段が済むと出る）、固有の人物でない仮の名前、甲・乙・丙は A・B・C |
+| `Character.KariOite2.Name` | キャラクターの名前（仮の役） | 仮追乙 | Temp Pursuer B | なし | `src/shared/Characters.luau:348` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱の追手の上忍、上と同じ |
+| `Character.KariOite3.Name` | キャラクターの名前（仮の役） | 仮追丙 | Temp Pursuer C | なし | `src/shared/Characters.luau:357` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱の追手の上忍、上と同じ |
+| `Character.KariRei.Name` | キャラクターの名前（仮の役） | 仮令 | Temp Rei | なし | `src/shared/Characters.luau:366` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱の付いてくる人物（味方拠点。襲来の段が済むと付く）、頭上の名札と台詞の話者に出る、NINJAMCP #019 |
+| `Character.KariYui.Name` | キャラクターの名前（仮の役） | 仮結 | Temp Yui | なし | `src/shared/Characters.luau:375` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱の付いてくる人物（味方拠点。襲来の段が済むと付く）、NINJAMCP #017 |
+| `Character.KariAnne.Name` | キャラクターの名前（仮の役） | 仮餡 | Temp Anne | なし | `src/shared/Characters.luau:384` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱の付いてくる人物（三の砦を味方軍が制圧すると付く）、日本語は餡音を1字に縮めている、NINJAMCP #009 |
+| `Character.KariShion.Name` | キャラクターの名前（仮の役） | 仮紫 | Temp Shion | なし | `src/shared/Characters.luau:393` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱の付いてくる人物（四の砦を味方軍が制圧すると付く）、日本語は紫苑を1字に縮めている、NINJAMCP #031 |
+| `Character.KariGanziAto.Initial` | ミニマップの頭文字 | 爺 | Z | なし | `src/shared/Characters.luau:299` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、日本語は岩爺の2字目（1度目の出会いの「岩」と分ける）、英語も Ganzi のうち2字目に当たる zi の頭の1字 |
+| `Character.KariSakuyaAto.Initial` | ミニマップの頭文字 | 耶 | Y | なし | `src/shared/Characters.luau:308` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、日本語は咲耶の2字目、英語も Sakuya のうち2字目に当たる ya の頭の1字 |
+| `Character.KariKohakuAto.Initial` | ミニマップの頭文字 | 白 | U | なし | `src/shared/Characters.luau:317` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、日本語は狐白の2字目、英語は Kohaku の末尾の1字（2字目に当たる haku の頭の H は、味方首領 ハヤテの H と重なる） |
+| `Character.KariGoei1.Initial` | ミニマップの頭文字 | 護 | E | なし | `src/shared/Characters.luau:326` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、Escort の E |
+| `Character.KariGoei2.Initial` | ミニマップの頭文字 | 近 | R | なし | `src/shared/Characters.luau:335` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、Retainer の R |
+| `Character.KariOite1.Initial` | ミニマップの頭文字 | 甲 | A | なし | `src/shared/Characters.luau:344` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、甲・乙・丙は A・B・C |
+| `Character.KariOite2.Initial` | ミニマップの頭文字 | 乙 | B | なし | `src/shared/Characters.luau:353` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、上と同じ |
+| `Character.KariOite3.Initial` | ミニマップの頭文字 | 丙 | C | なし | `src/shared/Characters.luau:362` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、上と同じ |
