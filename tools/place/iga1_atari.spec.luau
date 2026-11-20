@@ -3,6 +3,10 @@
 -- KariSenjo.Saku。版は Iga1Kura 2026-11-10.1・Iga1Kari 2026-11-04.1）で、置物の当たり（#129 の PM判断 2026-11-20。
 -- src/shared/OkimonoAtari.luau）を作り、確認条件のうち位置だけで決まるものを確かめる。
 -- 門の脇の柵と蔵を通り抜けられず、出撃地点から 11 拠点と 3 つの退避地点へ歩いて行けること。Studio の歩きの確かめの代わりにはしない
+--
+-- 柵の表は 2 つ持つ。SAKU は、伊賀の本陣の南・東・西の柵に退避の口を切った後の 65 部品（道具 iga1_kari.luau の版 2026-11-20.1 の
+-- 形。MODE の mon で切るか、置き直した後。本陣の 4 部品は道具の形から書いた値で、切った後のプレースからはまだ読んでいない）。
+-- SAKU_MAE は、切る前に読んだ 64 部品（本陣の南・東・西が 1 部品ずつ）で、実行時に見える柵を切る処理（kittaSaku）を確かめる
 local Config = require("../../src/shared/Config")
 local MichiShoheki = require("../../src/shared/MichiShoheki")
 local OkimonoAtari = require("../../src/shared/OkimonoAtari")
@@ -20,11 +24,12 @@ local KARADA = 1
 
 -- 低い柵の部品（名前、長さ、中心のワールドの x・z、長さの向き）。厚さ 0.8・高さ 3、下の端は床
 local SAKU: { { any } } = {
-	{ "IgaHonjin-Higashi-1", 112.0, 3056.0, 520.0, "Z" },
+	{ "IgaHonjin-Higashi-1", 101.0, 3056.0, 514.5, "Z" },
 	{ "IgaHonjin-Kita-1", 46.0, 2967.0, 464.0, "X" },
 	{ "IgaHonjin-Kita-2", 46.0, 3033.0, 464.0, "X" },
-	{ "IgaHonjin-Minami-1", 112.0, 3000.0, 576.0, "X" },
-	{ "IgaHonjin-Nishi-1", 112.0, 2944.0, 520.0, "Z" },
+	{ "IgaHonjin-Minami-1", 33.0, 2971.5, 576.0, "X" },
+	{ "IgaHonjin-Minami-2", 33.0, 3028.5, 576.0, "X" },
+	{ "IgaHonjin-Nishi-1", 101.0, 2944.0, 514.5, "Z" },
 	{ "Monzen-Higashi-1", 11.7, 3041.0, 264.9, "Z" },
 	{ "Monzen-Higashi-2", 50.3, 3041.0, 315.9, "Z" },
 	{ "Monzen-Kita-1", 82.0, 3000.0, 259.0, "X" },
@@ -86,6 +91,35 @@ local SAKU: { { any } } = {
 	{ "FumaHonjin-Nishi-2", 16.4, 2944.0, -712.2, "Z" },
 }
 
+-- 退避の口を切る前の、伊賀の本陣の南・東・西の柵（2026-11-20 12:30 に Edit で読んだ 3 部品。ほかの 61 部品は SAKU と同じ）
+local HONJIN_MAE: { { any } } = {
+	{ "IgaHonjin-Higashi-1", 112.0, 3056.0, 520.0, "Z" },
+	{ "IgaHonjin-Minami-1", 112.0, 3000.0, 576.0, "X" },
+	{ "IgaHonjin-Nishi-1", 112.0, 2944.0, 520.0, "Z" },
+}
+-- 切った後の、同じ辺の 4 部品の名前
+local HONJIN_ATO = {
+	["IgaHonjin-Higashi-1"] = true,
+	["IgaHonjin-Minami-1"] = true,
+	["IgaHonjin-Minami-2"] = true,
+	["IgaHonjin-Nishi-1"] = true,
+}
+
+local function sakuMaeTable(): { { any } }
+	local list: { { any } } = {}
+	for _, item in SAKU do
+		if not HONJIN_ATO[item[1]] then
+			table.insert(list, item)
+		end
+	end
+	for _, item in HONJIN_MAE do
+		table.insert(list, item)
+	end
+	return list
+end
+
+local SAKU_MAE = sakuMaeTable()
+
 -- 蔵の胴（白壁 Do の中心のワールドの x・z。0.1 の丸めで読んだ値。戸は南北のどちらかを向き、胴の形は向きで変わらない）
 local KURA: { { any } } = {
 	{ "Monzen", 2972.5, 326.5 },
@@ -144,9 +178,9 @@ local function naka(x: number, z: number): boolean
 	return MichiShoheki.contains(HANI, x - CENTER_X, z, 0)
 end
 
-local function sakuBuhin(): { OkimonoAtari.Saku }
+local function buhinOf(hyo: { { any } }): { OkimonoAtari.Saku }
 	local list: { OkimonoAtari.Saku } = {}
-	for _, item in SAKU do
+	for _, item in hyo do
 		local nagasa, x, z = item[2], item[3], item[4]
 		table.insert(list, {
 			name = item[1],
@@ -154,6 +188,15 @@ local function sakuBuhin(): { OkimonoAtari.Saku }
 		})
 	end
 	return list
+end
+
+-- 今のプレースの柵（退避の口を切った後）と、切る前の柵
+local function sakuBuhin(): { OkimonoAtari.Saku }
+	return buhinOf(SAKU)
+end
+
+local function sakuBuhinMae(): { OkimonoAtari.Saku }
+	return buhinOf(SAKU_MAE)
 end
 
 local function kyotenList(): { OkimonoAtari.Kyoten }
@@ -165,8 +208,9 @@ local function kyotenList(): { OkimonoAtari.Kyoten }
 end
 
 local KEKKA = OkimonoAtari.sakuKukan(sakuBuhin(), kyotenList(), naka, Config.OkimonoAtari.Saku)
--- 口の区間で切る見える柵（#129 の PM判断 2026-11-20 11:45）
-local KITTA = OkimonoAtari.kittaSaku(sakuBuhin(), KEKKA)
+-- 切る前の柵の結果と、口の区間で切る見える柵（#129 の PM判断 2026-11-20 11:45。切った後のプレースでは切る物が無い）
+local KEKKA_MAE = OkimonoAtari.sakuKukan(sakuBuhinMae(), kyotenList(), naka, Config.OkimonoAtari.Saku)
+local KITTA_MAE = OkimonoAtari.kittaSaku(sakuBuhinMae(), KEKKA_MAE)
 
 -- 蔵の胴の箱（腰板 12.5 × 3.4 × 14.5 と白壁 12 × 7.2 × 14 をまとめる）
 local function kuraHako(): { OkimonoAtari.Hako }
@@ -201,8 +245,8 @@ local function kyoriOf(x: number, z: number): number
 	return kyori
 end
 
-local function kekkaOf(name: string): OkimonoAtari.SakuKekka
-	for _, item in KEKKA.saku do
+local function kekkaOf(name: string, kekka: OkimonoAtari.Kekka?): OkimonoAtari.SakuKekka
+	for _, item in (kekka or KEKKA).saku do
 		if item.name == name then
 			return item
 		end
@@ -214,8 +258,9 @@ local function round1(value: number): number
 	return math.round(value * 10) / 10
 end
 
-test("柵の 64 部品は、どれも 11 拠点のどれかを囲む柵として読める", function()
-	expect(#KEKKA.saku).toBe(64)
+test("柵の 65 部品は、どれも 11 拠点のどれかを囲む柵として読める", function()
+	expect(#KEKKA.saku).toBe(65)
+	expect(#KEKKA_MAE.saku).toBe(64)
 	local kazu: { [string]: number } = {}
 	for _, item in KEKKA.saku do
 		expect(item.kyoten ~= nil).toBe(true)
@@ -231,10 +276,10 @@ test("柵の 64 部品は、どれも 11 拠点のどれかを囲む柵として
 end)
 
 test(
-	"当たりにしないのは、伊賀の本陣の退避地点への通路 3 本が柵を横切る所だけ（柵に門が無い）",
+	"切る前の柵で当たりにしないのは、伊賀の本陣の退避地点への通路 3 本が柵を横切る所だけ（柵に門が無い）。道具の退避の口と同じ区間",
 	function()
 		local nuke: { [string]: { { number } } } = {}
-		for _, item in KEKKA.saku do
+		for _, item in KEKKA_MAE.saku do
 			for _, kukan in item.nuke do
 				nuke[item.name] = nuke[item.name] or {}
 				table.insert(nuke[item.name], { round1(kukan.a), round1(kukan.b) })
@@ -248,7 +293,7 @@ test(
 			["IgaHonjin-Nishi-1"] = { { 565, 576 } },
 		})
 		local nukeKuchi = 0
-		for _, kuchi in KEKKA.kuchi do
+		for _, kuchi in KEKKA_MAE.kuchi do
 			if kuchi.nuke then
 				nukeKuchi += 1
 				expect(kuchi.kyoten).toBe("IgaHonjin")
@@ -260,18 +305,48 @@ test(
 		end
 		expect(nukeKuchi).toBe(3)
 		-- 口は、13 本のつながりの両端 26 と、出撃・退避の通路
-		expect(#KEKKA.kuchi).toBe(26 + 3)
+		expect(#KEKKA_MAE.kuchi).toBe(26 + 3)
+
+		-- 道具（iga1_kari.luau）が柵を切る退避の口は、この当たりにしない区間をワールドの座標に直したものと同じ
+		-- （道具は数値を書き写して持つ。Config の MichiShoheki・OkimonoAtari か退避地点を変えたら、ここで食い違う）
+		local dogu: { [string]: { { number } } } = {}
+		local taihi: { [string]: boolean } = {}
+		for _, item in Iga1Kari.HAICHI.taihiKuchi do
+			local kyoten
+			for _, kyo in Iga1Kari.HAICHI.kyoten do
+				if kyo.id == item.kyoten then
+					kyoten = kyo
+				end
+			end
+			local moto = if item.hen == "Minami" or item.hen == "Kita" then kyoten.x + CENTER_X else kyoten.z
+			local name = `{item.kyoten}-{item.hen}-1`
+			dogu[name] = dogu[name] or {}
+			table.insert(dogu[name], { moto + item.from, moto + item.to })
+			taihi[item.taihi] = true
+		end
+		for _, list in dogu do
+			table.sort(list, function(p, q)
+				return p[1] < q[1]
+			end)
+		end
+		expect(dogu).toEqual(nuke)
+		-- 退避の口は、退避地点 3 つのどれかへの通路
+		local kitai: { [string]: boolean } = {}
+		for _, item in Iga1Kari.HAICHI.taihi do
+			kitai[item.id] = true
+		end
+		expect(taihi).toEqual(kitai)
 	end
 )
 
--- 出撃の間に見える柵の箱（切った柵は残した区間、ほかは元の部品）
+-- 切る前の柵で、出撃の間に見える柵の箱（切った柵は残した区間、ほかは元の部品）
 local function mieruAll(): { OkimonoAtari.Hako }
 	local kitta: { [number]: OkimonoAtari.Kitta } = {}
-	for _, item in KITTA do
+	for _, item in KITTA_MAE do
 		kitta[item.index] = item
 	end
 	local list = {}
-	for index, item in sakuBuhin() do
+	for index, item in sakuBuhinMae() do
 		if kitta[index] then
 			for _, hako in kitta[index].mieru do
 				table.insert(list, hako)
@@ -291,13 +366,13 @@ local function hanniOf(hako: OkimonoAtari.Hako, jiku: "X" | "Z"): { number }
 end
 
 test(
-	"見える柵は、本陣の南と東西の 3 部品を 4 つに切り、口を 3 本の退避の通路に合わせる（南の真ん中・南西の角・南東の角）",
+	"切る前の柵なら、見える柵は本陣の南と東西の 3 部品を 4 つに切り、口を 3 本の退避の通路に合わせる（南の真ん中・南西の角・南東の角）",
 	function()
 		local mieru: { [string]: { { number } } } = {}
 		local oku = 0
-		for _, item in KITTA do
+		for _, item in KITTA_MAE do
 			mieru[item.name] = {}
-			local atari = kekkaOf(item.name).atari
+			local atari = kekkaOf(item.name, KEKKA_MAE).atari
 			expect(#item.mieru).toBe(#atari)
 			for index, hako in item.mieru do
 				oku += 1
@@ -315,7 +390,7 @@ test(
 			end
 		end
 		-- 隠す元の部品は 3、置く見える部品は 4。ほかの 61 部品は切らない
-		expect(#KITTA).toBe(3)
+		expect(#KITTA_MAE).toBe(3)
 		expect(oku).toBe(4)
 		expect(mieru).toEqual({
 			["IgaHonjin-Minami-1"] = { { 2955, 2988 }, { 3012, 3045 } },
@@ -362,7 +437,7 @@ test(
 			expect({ item[1], saishou >= KARADA, nakaDa } :: { any }).toEqual({ item[1], true, true } :: { any })
 		end
 		-- 切らなければ（Config の Saku の Kiru が false）、同じ線は見える柵を横切る
-		local moto = sakuBuhin()
+		local moto = sakuBuhinMae()
 		for _, item in michi do
 			local ten = item[2]
 			local yokogiru = false
@@ -381,52 +456,27 @@ test(
 )
 
 test(
-	"プレースの本陣の柵 3 部品を 4 部品に置き換えて恒久の門にすると、実行時は何も切らず、当たりは今と同じ",
+	"プレースの本陣の柵に退避の口を切った後（3 部品 → 4 部品。恒久の門）は、実行時は何も切らず、当たりと見える柵は切る前の柵を実行時に切ったときと同じ",
 	function()
-		-- 置き換える部品（名前、長さ、中心のワールドの x・z、長さの向き。厚さ 0.8・高さ 3・中心の高さ 1.5 は今のまま）
-		local OKIKAE: { { any } } = {
-			{ "IgaHonjin-Higashi-1", 101.0, 3056.0, 514.5, "Z" },
-			{ "IgaHonjin-Minami-1", 33.0, 2971.5, 576.0, "X" },
-			{ "IgaHonjin-Minami-2", 33.0, 3028.5, 576.0, "X" },
-			{ "IgaHonjin-Nishi-1", 101.0, 2944.0, 514.5, "Z" },
-		}
-		local list: { OkimonoAtari.Saku } = {}
-		for _, item in sakuBuhin() do
-			if
-				item.name ~= "IgaHonjin-Higashi-1"
-				and item.name ~= "IgaHonjin-Minami-1"
-				and item.name ~= "IgaHonjin-Nishi-1"
-			then
-				table.insert(list, item)
-			end
-		end
-		expect(#list).toBe(61)
-		for _, item in OKIKAE do
-			local nagasa, x, z = item[2], item[3], item[4]
-			table.insert(list, {
-				name = item[1],
-				hako = if item[5] == "X" then hakoOf(x, 1.5, z, nagasa, 3, 0.8) else hakoOf(x, 1.5, z, 0.8, 3, nagasa),
-			})
-		end
-		expect(#list).toBe(65)
-		local kekka = OkimonoAtari.sakuKukan(list, kyotenList(), naka, Config.OkimonoAtari.Saku)
 		-- 当たりにしない区間は無く、見える柵も切らない（元の部品をそのまま見せる）
-		for _, item in kekka.saku do
+		for _, item in KEKKA.saku do
 			expect({ item.name, #item.nuke, #item.atari } :: { any }).toEqual({ item.name, 0, 1 } :: { any })
 		end
-		expect(OkimonoAtari.kittaSaku(list, kekka)).toEqual({})
+		expect(OkimonoAtari.kittaSaku(sakuBuhin(), KEKKA)).toEqual({})
 		-- 本陣の退避の通路の 3 つの口は、門のある口になる（真ん中は幅 24、角は 11 + 11）
 		local aki = {}
-		for _, kuchi in kekka.kuchi do
+		for _, kuchi in KEKKA.kuchi do
 			expect(kuchi.nuke).toBe(false)
+			-- 門のある口は、今の門（柱の間で幅 12.7〜20）と退避の口
+			expect(kuchi.aki >= 12).toBe(true)
 			if kuchi.kyoten == "IgaHonjin" and kuchi.kara.z > 500 then
 				table.insert(aki, round1(kuchi.aki))
 			end
 		end
 		table.sort(aki)
 		expect(aki).toEqual({ 22, 22, 24 })
-		expect(#kekka.kuchi).toBe(#KEKKA.kuchi)
-		-- 当たりの箱は、今（実行時に切る）と同じ並び（歩ける所も同じ）
+		expect(#KEKKA.kuchi).toBe(#KEKKA_MAE.kuchi)
+		-- 当たりの箱は、切る前の柵を実行時に切ったときと同じ並び（歩ける所も同じ）
 		local function narabi(saku: { OkimonoAtari.SakuKekka }): { string }
 			local out = {}
 			for _, item in saku do
@@ -442,12 +492,46 @@ test(
 			table.sort(out)
 			return out
 		end
-		expect(narabi(kekka.saku)).toEqual(narabi(KEKKA.saku))
+		expect(narabi(KEKKA.saku)).toEqual(narabi(KEKKA_MAE.saku))
+		-- プレースの見える柵（65 部品そのまま）は、切る前の柵を実行時に切って見せていた箱と同じ並び
+		local function hakoNarabi(list: { OkimonoAtari.Hako }): { string }
+			local out = {}
+			for _, hako in list do
+				table.insert(
+					out,
+					`{round1(hako.c.x)},{round1(hako.c.y)},{round1(hako.c.z)},{round1(hako.h.x)},{round1(hako.h.y)},{round1(
+						hako.h.z
+					)}`
+				)
+			end
+			table.sort(out)
+			return out
+		end
+		local ima = {}
+		for _, item in sakuBuhin() do
+			table.insert(ima, item.hako)
+		end
+		expect(#ima).toBe(65)
+		expect(hakoNarabi(ima)).toEqual(hakoNarabi(mieruAll()))
+		-- 切った後の本陣の 4 部品の区間（南は x、東西は z）
+		local honjin: { [string]: { number } } = {}
+		for _, item in sakuBuhin() do
+			if HONJIN_ATO[item.name] then
+				local jiku = OkimonoAtari.nagateOf(item.hako)
+				honjin[item.name] = hanniOf(item.hako, jiku :: "X" | "Z")
+			end
+		end
+		expect(honjin).toEqual({
+			["IgaHonjin-Minami-1"] = { 2955, 2988 },
+			["IgaHonjin-Minami-2"] = { 3012, 3045 },
+			["IgaHonjin-Higashi-1"] = { 464, 565 },
+			["IgaHonjin-Nishi-1"] = { 464, 565 },
+		})
 	end
 )
 
 test(
-	"当たりは蔵 11 と柵 65（切った柵は本陣の南が 2 つ）で、厚みは下限、高さは見える柵のまま",
+	"当たりは蔵 11 と柵 65（部品 1 つに当たり 1 つ。本陣の南は 2 部品）で、厚みは下限、高さは見える柵のまま",
 	function()
 		local saku = 0
 		for _, item in KEKKA.saku do
@@ -460,9 +544,12 @@ test(
 			end
 		end
 		expect(saku).toBe(65)
-		expect(#kekkaOf("IgaHonjin-Minami-1").atari).toBe(2)
+		expect(#kekkaOf("IgaHonjin-Minami-1").atari).toBe(1)
+		expect(#kekkaOf("IgaHonjin-Minami-2").atari).toBe(1)
 		expect(#kekkaOf("IgaHonjin-Higashi-1").atari).toBe(1)
 		expect(#kekkaOf("IgaHonjin-Nishi-1").atari).toBe(1)
+		-- 切る前の柵でも、当たりの数は同じ（南の 1 部品に当たり 2 つ）
+		expect(#kekkaOf("IgaHonjin-Minami-1", KEKKA_MAE).atari).toBe(2)
 		expect(#kuraHako()).toBe(11)
 		expect(#ATARI).toBe(76)
 	end
@@ -591,9 +678,9 @@ test(
 		expect(todoita(2984, 340)).toBe(false)
 		expect(todoita(2972, 326)).toBe(false)
 
-		-- 比べる: 本陣の柵をそのまま全部当たりにすると、退避地点へ行けなくなる
+		-- 比べる: 切る前の本陣の柵をそのまま全部当たりにすると、退避地点へ行けなくなる
 		local zenbu = kuraHako()
-		for _, item in sakuBuhin() do
+		for _, item in sakuBuhinMae() do
 			table.insert(zenbu, item.hako)
 		end
 		local function fusagu(x: number, z: number): boolean

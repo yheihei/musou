@@ -10,6 +10,7 @@
 -- 置くもの（位置は配置図の座標のスタッド。X は東（区画の中心から）、Z は南が + でワールドの Z のまま。配置図は docs/map/iga-1.md の「仮版」）
 -- - 目印（ADR 0006）: 拠点 11・つながり 16・退避地点 3・落石地点 5・大火計地域 3
 -- - 装飾（KariSenjo の下）: 道・拠点の広場・低い柵・門・旗・木箱。基本の Part だけで、スクリプトは入れない
+-- - 低い柵は、道が着く所（出入り口。柱を立てる）と、伊賀の本陣の退避地点への通路が横切る所（退避の口。柱は立てない）で切る
 -- - 装飾は当たり判定・接触・空間クエリを切る（通れなくなる・挟まる・地面の高さや足場を読み違えるのを避ける）
 -- - 旗の布はタグ KyotenIro と Attribute の Kyoten（拠点 ID）を付け、出撃している間はサーバーが今の所属の軍の色に塗る
 --
@@ -28,12 +29,22 @@
 -- - MODE を "remove" にすると、この道具が置いた物を ServerStorage.Iga1KariHokan へ移すだけにする（消さない）
 -- - MODE を "encho" にすると、床（Floor）と範囲（Bounds）を北へ延ばすだけにする（#117 の PM判断 2026-11-04 09:02）。今の形が
 --   延ばす前か延ばした後のどちらでもなければ何も変えずに止まる。置く前に 1 回流す（床を延ばすのはこの MODE だけ）
+-- - MODE を "mon" にすると、前の版（2026-11-04.1 まで）で置いた KariSenjo の伊賀の本陣の南・東・西の柵 3 部品を、退避の口で
+--   切った 4 部品にするだけにする（#129 の PM判断 2026-11-20 11:45 と、同じ日の本人の了承「プレースの本陣の柵に恒久の門を
+--   切ってよい」。了承は本陣の柵の 3 部品だけ）。目印とほかの装飾は置き直さず、保管へも移さない
+--   - 1 の確かめのうち、プレース ID・編集中か・区画・前に置いた物の印（手で直した跡があれば止まる）を通す。構成・床は見ない
+--   - 3 部品が切る前の形のときだけ変える。もう切ってあれば何も変えない。どちらでもなければ何も変えずに止まる
+--   - 南の 1 と東西は同じインスタンスの長さと位置を変え、南の 2 は南の 1 の写し（Clone）。途中で失敗したら元の形へ戻す
+--   - 変えた後、KariSenjo の印（中身の印と子孫の数）を今の中身に合わせて付け直し、版をこの道具の版にする（置いた回は
+--     変えない。目印の版は置いたときのまま）。印が今の中身に合うので、"check" と "place" は手で直した物として止まらない
+--     （Lune の検査の区画では、切った後の KariSenjo は、この版で初めて置いた物と中身の印も同じ）。前の版の道具は、
+--     切った KariSenjo を知らない版として止まる（口の無い柵へ置き戻さない）
 
 -- 流す人が変える値
-local MODE: "place" | "check" | "remove" | "encho" = "place"
+local MODE: "place" | "check" | "remove" | "encho" | "mon" = "place"
 -- テストプレイのサーバーで保存せずに試すときだけ true にする（編集中に true のままだと止まる）
 local TAMESHI = false
--- 検査用。置き換えの途中で失敗させる段（"build"・"backup"・"parent"・"verify"）。ふだんは nil
+-- 検査用。置き換えの途中で失敗させる段（"build"・"backup"・"parent"・"verify"。MODE の mon は "mon"）。ふだんは nil
 local SHIKEN_SHIPPAI: string? = nil
 
 -- Lune の検査から読むときは game が無いので、Roblox の型と Instance を @lune/roblox から借りる
@@ -48,7 +59,7 @@ local Iga1Kari = {}
 
 -- 置いてよいプレース（クリプト忍者バトルロイヤル）と、この道具の版
 Iga1Kari.PLACE_ID = 115094692564083
-Iga1Kari.VERSION = "2026-11-04.1"
+Iga1Kari.VERSION = "2026-11-20.1"
 
 local KUKAKU = "Iga1"
 local KAZARI = "KariSenjo"
@@ -63,8 +74,14 @@ local MOTO = "Iga1KariMoto"
 local HOKAN = "Iga1KariHokan"
 -- 置いたときの中身の印を持つ版。ほかの版の物は置き直さずに止まる（2026-10-18 の版は中身の印が無い）。
 -- 2026-10-18.2 は大火計地域 D2 を門前の北に置いた前の版で、今の版で置き直せる（中身の印は置いた物そのものから取るので、
--- 道具の位置が変わっても手で直したかを確かめられる）
-local HASHED_VERSIONS = { ["2026-10-18.2"] = true, ["2026-10-27.1"] = true, ["2026-11-04.1"] = true }
+-- 道具の位置が変わっても手で直したかを確かめられる）。2026-11-04.1 は伊賀の本陣の柵に退避の口が無い前の版で、今の版で
+-- 置き直すか、MODE の mon で柵だけを切れる
+local HASHED_VERSIONS = {
+	["2026-10-18.2"] = true,
+	["2026-10-27.1"] = true,
+	["2026-11-04.1"] = true,
+	["2026-11-20.1"] = true,
+}
 -- 中身の印に数えない、フォルダに付けた印
 local ROOT_ATTRIBUTES = { [MARK] = true, [HASH] = true, [KAZU] = true, [KAI] = true, [MOTO] = true }
 -- 目印のタグと、旗を塗るタグ（Shared の Mejirushi.luau と同じ名前）
@@ -130,6 +147,25 @@ local TAIHI = {
 	{ id = "T1", kyoten = "IgaHonjin", x = 0, z = 615, facing = 0 },
 	{ id = "T2", kyoten = "IgaHonjin", x = -110, z = 580, facing = 0 },
 	{ id = "T3", kyoten = "IgaHonjin", x = 110, z = 580, facing = 0 },
+}
+
+-- 退避の口。退避地点への通路が、伊賀の本陣の低い柵を横切る区間（#129 の PM判断 2026-11-20 11:45「One contiguous mouth at each
+-- corner, not five gates」と、同じ日の本人の了承）。hen は柵の辺、from・to は辺に沿った位置（拠点の中心から。南の辺は X、東西の
+-- 辺は Z）。口の端に柱・門・飾りは立てない。
+-- 数値の出どころは、置物の当たり（src/shared/OkimonoAtari.luau の sakuKukan）が、口の無い柵で「当たりにしない区間」（nuke）と
+-- 決めた区間。道の障壁の通れる範囲（MichiShoheki）の、退避地点の足場から本陣の四角へつなぐ通路（幅は Config.luau の
+-- MichiShoheki.AshibaHaba の 24）が柵の線を横切る所で、T1 は本陣の南の縁へまっすぐ着くので退避地点の x ± 12、T2・T3 は本陣の
+-- 南西・南東の角へ斜めに着き、柵の線を 0.5 で刻んで（OkimonoAtari.Saku.Kizami）内と外の両方が通れる所を拾うので、角から 11。
+-- 退避地点の表（TAIHI）だけからは角の 11 が出ない（刻みと通路の傾きで決まる）ので、ここへ書き写し、当たりの決まりと同じ区間に
+-- なっていることを tools/place/iga1_atari.spec.luau で確かめる。置いた後は口に柵が無いので、実行時に見える柵を切る処理
+-- （OkimonoAtari.kittaSaku）は何も切らなくなる
+type Kuchi = { kyoten: string, hen: string, from: number, to: number, taihi: string }
+local TAIHI_KUCHI: { Kuchi } = {
+	{ kyoten = "IgaHonjin", hen = "Minami", from = -12, to = 12, taihi = "T1" },
+	{ kyoten = "IgaHonjin", hen = "Minami", from = -56, to = -45, taihi = "T2" },
+	{ kyoten = "IgaHonjin", hen = "Nishi", from = 45, to = 56, taihi = "T2" },
+	{ kyoten = "IgaHonjin", hen = "Minami", from = 45, to = 56, taihi = "T3" },
+	{ kyoten = "IgaHonjin", hen = "Higashi", from = 45, to = 56, taihi = "T3" },
 }
 
 -- 落石地点（塞ぐ区間の両端と岩を落とす位置）
@@ -207,10 +243,10 @@ export type Env = {
 }
 
 export type Options = {
-	mode: "place" | "check" | "remove" | "encho",
+	mode: "place" | "check" | "remove" | "encho" | "mon",
 	tameshi: boolean,
 	failAt: string?,
-	-- 検査用。置き換えの段の名前（"afterBackup"・"afterParent"）で呼ぶ
+	-- 検査用。置き換えの段の名前（"afterBackup"・"afterParent"。MODE の mon は、切って印を付け直した後の "afterMon"）で呼ぶ
 	hooks: { [string]: () -> () }?,
 }
 
@@ -353,11 +389,13 @@ for _, kyoten in KYOTEN do
 end
 
 -- 置く目印の位置（区画の中心からのスタッド）。Lune の検査が、道の障壁（#129。src/shared/MichiShoheki.luau）の通れる範囲を
--- 同じ位置で作り、大火計地域がその範囲と重なるかを確かめるのに読む。置き方には使わない
+-- 同じ位置で作り、大火計地域がその範囲と重なるかを確かめるのに読む。置き方には使わない。taihiKuchi は柵の退避の口（上の表）で、
+-- 置物の当たり（#129。src/shared/OkimonoAtari.luau）が当たりにしない区間と同じかを確かめるのに読む
 Iga1Kari.HAICHI = {
 	kyoten = KYOTEN,
 	tsunagari = TSUNAGARI,
 	taihi = TAIHI,
+	taihiKuchi = TAIHI_KUCHI,
 	rakuseki = RAKUSEKI,
 	daikakei = DAIKAKEI,
 }
@@ -842,7 +880,8 @@ local function facing(degrees: number): Vector3
 end
 
 -- 柵の辺。中心からの向き（normal）と、辺に沿った向き（along）
-local SIDES = {
+type Hen = { name: string, normal: Point, along: Point }
+local SIDES: { Hen } = {
 	{ name = "Kita", normal = { x = 0, z = -1 }, along = { x = 1, z = 0 } },
 	{ name = "Minami", normal = { x = 0, z = 1 }, along = { x = 1, z = 0 } },
 	{ name = "Higashi", normal = { x = 1, z = 0 }, along = { x = 0, z = 1 } },
@@ -867,6 +906,92 @@ local function exitsOf(kyoten: Kyoten): { Point }
 		end
 	end
 	return result
+end
+
+-- 柵の辺に沿った区間（拠点の中心からの位置）と、柵の部品 1 つ（x・z は区画の中心からの位置、along は長さの向き）
+type Kukan = { from: number, to: number }
+type SakuBuhin = { name: string, hen: string, x: number, z: number, length: number, along: Point }
+
+-- 拠点の柵の、辺ごとの出入り口（道が柵を横切る区間。from の小さい順）。両脇に柱を立てる
+local function deiriguchiOf(kyoten: Kyoten): { [string]: { Kukan } }
+	local half = kyoten.size / 2 + FENCE_MARGIN
+	-- 道が柵を横切る位置（辺ごとの、辺に沿った位置）
+	local gaps: { [string]: { number } } = { Kita = {}, Minami = {}, Higashi = {}, Nishi = {} }
+	for _, exit in exitsOf(kyoten) do
+		-- 中心から exit の向きに進んで、最初に当たる辺
+		local tX = if math.abs(exit.x) > 1e-6 then half / math.abs(exit.x) else math.huge
+		local tZ = if math.abs(exit.z) > 1e-6 then half / math.abs(exit.z) else math.huge
+		if tX < tZ then
+			table.insert(gaps[if exit.x > 0 then "Higashi" else "Nishi"], exit.z * tX)
+		else
+			table.insert(gaps[if exit.z > 0 then "Minami" else "Kita"], exit.x * tZ)
+		end
+	end
+	local result: { [string]: { Kukan } } = {}
+	for name, offsets in gaps do
+		local cuts: { Kukan } = {}
+		for _, offset in offsets do
+			local from = math.clamp(offset - GAP_WIDTH / 2, -half, half)
+			local to = math.clamp(offset + GAP_WIDTH / 2, -half, half)
+			table.insert(cuts, { from = from, to = to })
+		end
+		table.sort(cuts, function(p, q)
+			return p.from < q.from
+		end)
+		result[name] = cuts
+	end
+	return result
+end
+
+-- 拠点の柵の 1 辺の部品。辺の上の [-half, half] から、出入り口（deiriguchi）と、kuchi が true なら退避の口（TAIHI_KUCHI）を
+-- 抜いた区間ごとに 1 つ。kuchi が false なら、退避の口を切る前の形（版 2026-11-04.1 までの形。MODE の mon が切る前かを確かめる）
+local function sakuOf(kyoten: Kyoten, side: Hen, deiriguchi: { Kukan }, kuchi: boolean): { SakuBuhin }
+	local half = kyoten.size / 2 + FENCE_MARGIN
+	local cuts = table.clone(deiriguchi)
+	if kuchi then
+		local tashita = false
+		for _, item in TAIHI_KUCHI do
+			if item.kyoten == kyoten.id and item.hen == side.name then
+				table.insert(cuts, { from = math.clamp(item.from, -half, half), to = math.clamp(item.to, -half, half) })
+				tashita = true
+			end
+		end
+		if tashita then
+			table.sort(cuts, function(p, q)
+				return p.from < q.from
+			end)
+		end
+	end
+	local segments: { Kukan } = {}
+	local cursor = -half
+	for _, cut in cuts do
+		if cut.from > cursor then
+			table.insert(segments, { from = cursor, to = cut.from })
+		end
+		cursor = math.max(cursor, cut.to)
+	end
+	if cursor < half then
+		table.insert(segments, { from = cursor, to = half })
+	end
+	local baseX = kyoten.x + side.normal.x * half
+	local baseZ = kyoten.z + side.normal.z * half
+	local list: { SakuBuhin } = {}
+	for index, segment in segments do
+		local length = segment.to - segment.from
+		if length < 1 then
+			continue
+		end
+		local mid = (segment.from + segment.to) / 2
+		table.insert(list, {
+			name = `{kyoten.id}-{side.name}-{index}`,
+			hen = side.name,
+			x = baseX + side.along.x * mid,
+			z = baseZ + side.along.z * mid,
+			length = length,
+			along = side.along,
+		})
+	end
+	return list
 end
 
 local function build(site: Site, env: Env, kai: string, failAt: string?): Built
@@ -1015,61 +1140,24 @@ local function build(site: Site, env: Env, kai: string, failAt: string?): Built
 		hiroba.Material = Enum.Material.Ground
 		hiroba.CastShadow = false
 
-		-- 道が柵を横切る位置（辺ごとの、辺に沿った位置）
-		local gaps: { [string]: { number } } = { Kita = {}, Minami = {}, Higashi = {}, Nishi = {} }
-		for _, exit in exitsOf(kyoten) do
-			-- 中心から exit の向きに進んで、最初に当たる辺
-			local tX = if math.abs(exit.x) > 1e-6 then half / math.abs(exit.x) else math.huge
-			local tZ = if math.abs(exit.z) > 1e-6 then half / math.abs(exit.z) else math.huge
-			if tX < tZ then
-				table.insert(gaps[if exit.x > 0 then "Higashi" else "Nishi"], exit.z * tX)
-			else
-				table.insert(gaps[if exit.z > 0 then "Minami" else "Kita"], exit.x * tZ)
-			end
-		end
-
+		local deiriguchi = deiriguchiOf(kyoten)
 		for _, side in SIDES do
-			-- 辺の上の [-half, half] から出入り口を抜いた区間
-			local cuts = {}
-			for _, offset in gaps[side.name] do
-				local from = math.clamp(offset - GAP_WIDTH / 2, -half, half)
-				local to = math.clamp(offset + GAP_WIDTH / 2, -half, half)
-				table.insert(cuts, { from = from, to = to })
-			end
-			table.sort(cuts, function(p, q)
-				return p.from < q.from
-			end)
-			local segments = {}
-			local cursor = -half
-			for _, cut in cuts do
-				if cut.from > cursor then
-					table.insert(segments, { from = cursor, to = cut.from })
-				end
-				cursor = math.max(cursor, cut.to)
-			end
-			if cursor < half then
-				table.insert(segments, { from = cursor, to = half })
-			end
-			local baseX = kyoten.x + side.normal.x * half
-			local baseZ = kyoten.z + side.normal.z * half
-			for index, segment in segments do
-				local length = segment.to - segment.from
-				if length < 1 then
-					continue
-				end
-				local mid = (segment.from + segment.to) / 2
-				local x, z = baseX + side.along.x * mid, baseZ + side.along.z * mid
-				local middle = world(x, y + FENCE_HEIGHT / 2, z)
+			-- 低い柵。出入り口と退避の口を抜いた区間
+			local cuts = deiriguchi[side.name]
+			for _, buhin in sakuOf(kyoten, side, cuts, true) do
+				local middle = world(buhin.x, y + FENCE_HEIGHT / 2, buhin.z)
 				local fence = part(
-					`{kyoten.id}-{side.name}-{index}`,
-					Vector3.new(FENCE_THICKNESS, FENCE_HEIGHT, length),
+					buhin.name,
+					Vector3.new(FENCE_THICKNESS, FENCE_HEIGHT, buhin.length),
 					CFrame.lookAt(middle, middle + Vector3.new(side.along.x, 0, side.along.z)),
 					WOOD_COLOR,
 					sakuFolder
 				)
 				fence.Material = Enum.Material.WoodPlanks
 			end
-			-- 出入り口の両脇の柱。本陣は高い門（柱2本と笠木）
+			local baseX = kyoten.x + side.normal.x * half
+			local baseZ = kyoten.z + side.normal.z * half
+			-- 出入り口の両脇の柱。本陣は高い門（柱2本と笠木）。退避の口には立てない
 			for index, cut in cuts do
 				local postHeight = if kyoten.honjin then 14 else 6
 				local postSize = if kyoten.honjin then 2 else 1.5
@@ -1496,6 +1584,316 @@ local function runEncho(env: Env, result: Result, problems: Problems)
 	result.stage = "done"
 end
 
+-- 伊賀の本陣の柵に退避の口を切る（MODE の mon。#129 の PM判断 2026-11-20 11:45 と、同じ日の本人の了承）。
+-- 前に置いた KariSenjo（owned。中身が置いたときのままと確かめた物）の Saku の下で、退避の口のある辺の柵だけを、切る前の形
+-- （sakuOf の kuchi が false）から切った後の形（true）にする。切る前の形のときだけ変え、もう切ってあれば何もしない。
+-- 目印・保管・ほかの装飾には触れない
+local function runMon(site: Site, env: Env, options: Options, owned: { Owned }, result: Result, problems: Problems)
+	local placed: Instance? = nil
+	for _, item in owned do
+		if item.name == KAZARI then
+			placed = item.folder
+		end
+	end
+	if not placed then
+		addProblem(
+			problems,
+			"mon",
+			`{site.kukaku:GetFullName()}.{KAZARI} にこの道具が置いた装飾が無い（切る柵が無い）`
+		)
+		return
+	end
+	local kazari: Instance = placed
+	local sakuChild = kazari:FindFirstChild("Saku")
+	if not (sakuChild and sakuChild:IsA("Folder")) then
+		addProblem(problems, "mon", `{kazari:GetFullName()}.Saku が無い`)
+		return
+	end
+	local sakuFolder: Instance = sakuChild
+
+	-- 退避の口のある辺の、切る前の部品と切った後の部品
+	local mae: { SakuBuhin } = {}
+	local ato: { SakuBuhin } = {}
+	for _, kyoten in KYOTEN do
+		local deiriguchi = deiriguchiOf(kyoten)
+		for _, side in SIDES do
+			local aru = false
+			for _, item in TAIHI_KUCHI do
+				aru = aru or (item.kyoten == kyoten.id and item.hen == side.name)
+			end
+			if aru then
+				for _, buhin in sakuOf(kyoten, side, deiriguchi[side.name], false) do
+					table.insert(mae, buhin)
+				end
+				for _, buhin in sakuOf(kyoten, side, deiriguchi[side.name], true) do
+					table.insert(ato, buhin)
+				end
+			end
+		end
+	end
+	local maeOf: { [string]: SakuBuhin } = {}
+	for _, buhin in mae do
+		maeOf[buhin.name] = buhin
+	end
+	local atoOf: { [string]: SakuBuhin } = {}
+	for _, buhin in ato do
+		atoOf[buhin.name] = buhin
+	end
+
+	local function find(name: string): (BasePart?, number)
+		local found: BasePart? = nil
+		local count = 0
+		for _, child in sakuFolder:GetChildren() do
+			if child.Name == name then
+				count += 1
+				if child:IsA("BasePart") then
+					found = child
+				end
+			end
+		end
+		return found, count
+	end
+	-- 部品が buhin の形か（厚み・高さ・長さ、東西と南北の位置、長さの向き。高さの位置は置いたときのままにする）
+	local function isBuhin(item: BasePart, buhin: SakuBuhin): boolean
+		local position, look = item.CFrame.Position, item.CFrame.LookVector
+		return math.abs(item.Size.X - FENCE_THICKNESS) < 0.01
+			and math.abs(item.Size.Y - FENCE_HEIGHT) < 0.01
+			and math.abs(item.Size.Z - buhin.length) < 0.01
+			and math.abs(position.X - (site.center.X + buhin.x)) < 0.01
+			and math.abs(position.Z - (site.center.Z + buhin.z)) < 0.01
+			and math.abs(look.X * buhin.along.x + look.Z * buhin.along.z) > 0.999
+	end
+	-- list の部品がどれも 1 つずつその形であり、nai の名前の部品が無いか
+	local function isShape(list: { SakuBuhin }, nai: { [string]: SakuBuhin }): boolean
+		for _, buhin in list do
+			local item, count = find(buhin.name)
+			if not item or count ~= 1 or not isBuhin(item, buhin) then
+				return false
+			end
+		end
+		for name in nai do
+			local _, count = find(name)
+			if count > 0 then
+				return false
+			end
+		end
+		return true
+	end
+	local function label(buhin: SakuBuhin): string
+		return `{buhin.name} 長さ {round(buhin.length)}・位置 ({round(site.center.X + buhin.x)}, {round(
+			site.center.Z + buhin.z
+		)})`
+	end
+
+	if isShape(ato, {}) then
+		table.insert(
+			result.notes,
+			`伊賀の本陣の柵はもう退避の口で切ってある（{#ato} 部品。何も変えていない）`
+		)
+		result.ok = true
+		result.stage = "done"
+		return
+	end
+	-- 切った後にだけある部品（足す部品）と、切る前にだけある部品（この道具は部品を消さないので、あれば止める）
+	local tasu: { [string]: SakuBuhin } = {}
+	for _, buhin in ato do
+		if not maeOf[buhin.name] then
+			tasu[buhin.name] = buhin
+		end
+	end
+	for _, buhin in mae do
+		if not atoOf[buhin.name] then
+			addProblem(
+				problems,
+				"mon",
+				`{buhin.name} が切った後の形に無い（道具の退避の口の表を確かめる）`
+			)
+			return
+		end
+	end
+	if not isShape(mae, tasu) then
+		local ima = {}
+		for _, child in sakuFolder:GetChildren() do
+			if (maeOf[child.Name] or atoOf[child.Name]) and child:IsA("BasePart") then
+				local position = child.CFrame.Position
+				table.insert(
+					ima,
+					`{child.Name} 長さ {round(child.Size.Z)}・位置 ({round(position.X)}, {round(position.Z)})`
+				)
+			end
+		end
+		table.sort(ima)
+		local maeLabels, atoLabels = {}, {}
+		for _, buhin in mae do
+			table.insert(maeLabels, label(buhin))
+		end
+		for _, buhin in ato do
+			table.insert(atoLabels, label(buhin))
+		end
+		addProblem(
+			problems,
+			"mon",
+			`伊賀の本陣の柵が、切る前の形（{table.concat(maeLabels, "、")}）でも切った後の形（{table.concat(
+				atoLabels,
+				"、"
+			)}）でもない。今は {if #ima > 0 then table.concat(ima, "、") else "部品が無い"}。手で直した物を変えないよう止めた`
+		)
+		return
+	end
+
+	-- 変える部品のほかの中身（KariSenjo の中の、変える部品を除いた並び）。切る前後で比べる
+	local function hoka(nozoku: { [Instance]: boolean }): string
+		local lines = { describe(kazari, kazari) }
+		for _, descendant in kazari:GetDescendants() do
+			if not nozoku[descendant] then
+				table.insert(lines, describe(descendant, kazari))
+			end
+		end
+		table.sort(lines)
+		return table.concat(lines, "\n")
+	end
+	local kaeru: { [Instance]: boolean } = {}
+	local moto: { { item: BasePart, size: Vector3, cframe: CFrame } } = {}
+	local motoOfHen: { [string]: BasePart } = {}
+	for _, buhin in mae do
+		local item = find(buhin.name) :: BasePart
+		kaeru[item] = true
+		table.insert(moto, { item = item, size = item.Size, cframe = item.CFrame })
+		motoOfHen[buhin.hen] = motoOfHen[buhin.hen] or item
+	end
+	local hokaMae = hoka(kaeru)
+	local before = protectedState(site, env)
+	local versionMae, hashMae, kazuMae = kazari:GetAttribute(MARK), kazari:GetAttribute(HASH), kazari:GetAttribute(KAZU)
+	local function setBuhin(item: BasePart, buhin: SakuBuhin)
+		local position = item.CFrame.Position
+		item.Size = Vector3.new(item.Size.X, item.Size.Y, buhin.length)
+		item.CFrame = item.CFrame
+			+ Vector3.new(site.center.X + buhin.x - position.X, 0, site.center.Z + buhin.z - position.Z)
+	end
+
+	result.stage = "swap"
+	local recording = env.recording
+	local id = if recording then recording.begin() else nil
+	local tashita: { Instance } = {}
+	local hashAto, kazuAto = "", 0
+	local done, err = pcall(function()
+		for _, buhin in ato do
+			if maeOf[buhin.name] then
+				setBuhin(find(buhin.name) :: BasePart, buhin)
+			end
+		end
+		-- 足す部品は、同じ辺の切る前の部品の写し（材質・色・当たり判定・高さ・向きをそのまま受け継ぐ）
+		for _, buhin in ato do
+			if tasu[buhin.name] then
+				local utsushi = motoOfHen[buhin.hen]:Clone()
+				utsushi.Name = buhin.name
+				setBuhin(utsushi, buhin)
+				table.insert(tashita, utsushi)
+				kaeru[utsushi] = true
+				utsushi.Parent = sakuFolder
+			end
+		end
+		hashAto, kazuAto = Iga1Kari.fingerprint(kazari)
+		kazari:SetAttribute(MARK, Iga1Kari.VERSION)
+		kazari:SetAttribute(HASH, hashAto)
+		kazari:SetAttribute(KAZU, kazuAto)
+		if options.failAt == "mon" then
+			error("検査用の途中失敗（mon）", 0)
+		end
+		local hook = options.hooks and options.hooks.afterMon
+		if hook then
+			hook()
+		end
+		local mondai = {}
+		if not isShape(ato, {}) then
+			table.insert(mondai, "柵が切った後の形になっていない")
+		end
+		if kazuAto ~= (kazuMae :: number) + #tashita then
+			table.insert(mondai, `{KAZARI} の子孫が {kazuMae} → {kazuAto}（足した部品は {#tashita}）`)
+		end
+		if hoka(kaeru) ~= hokaMae then
+			table.insert(mondai, `{KAZARI} の、本陣の柵のほかの中身が変わった`)
+		end
+		for _, item in owned do
+			if item.folder ~= kazari then
+				local hash, count = Iga1Kari.fingerprint(item.folder)
+				if
+					item.folder.Parent ~= item.parent
+					or hash ~= item.folder:GetAttribute(HASH)
+					or count ~= item.folder:GetAttribute(KAZU)
+				then
+					table.insert(mondai, `目印の {item.name} が変わった`)
+				end
+			end
+		end
+		if protectedState(site, env) ~= before then
+			table.insert(
+				mondai,
+				"床・範囲・出撃地点・ほかの目印・ほかの区画・ロビー・地形のどれかが、切る前と変わった"
+			)
+		end
+		if #mondai > 0 then
+			error(`切った後の確認で食い違った: {table.concat(mondai, "／")}`, 0)
+		end
+	end)
+	if not done then
+		-- 元の形へ戻す（足した部品を外し、長さと位置と印を戻す）
+		local modoshita = pcall(function()
+			for _, utsushi in tashita do
+				utsushi.Parent = nil
+			end
+			for _, item in moto do
+				item.item.Size = item.size
+				item.item.CFrame = item.cframe
+			end
+			kazari:SetAttribute(MARK, versionMae)
+			kazari:SetAttribute(HASH, hashMae)
+			kazari:SetAttribute(KAZU, kazuMae)
+		end)
+		if recording and id then
+			recording.finish(id, false)
+			result.recording = "cancel"
+		end
+		result.rolledBack = true
+		addProblem(problems, "mon", `柵を切る途中で失敗したので、切る前の形へ戻した: {err}`)
+		local hash, count = Iga1Kari.fingerprint(kazari)
+		if not modoshita or hash ~= hashMae or count ~= kazuMae then
+			addProblem(
+				problems,
+				"mon",
+				`戻しきれなかった。{sakuFolder:GetFullName()} の本陣の柵を確かめ、Studio の元に戻すか、本人が確保した保存版から戻す`
+			)
+		end
+		return
+	end
+	if recording and id then
+		recording.finish(id, true)
+		result.recording = "commit"
+	end
+	local kaeta = {}
+	for _, buhin in ato do
+		table.insert(
+			kaeta,
+			if tasu[buhin.name]
+				then `{buhin.name} を足した（長さ {round(buhin.length)}）`
+				else `{buhin.name} 長さ {round(maeOf[buhin.name].length)} → {round(buhin.length)}`
+		)
+	end
+	table.insert(
+		result.notes,
+		`伊賀の本陣の柵に退避の口を切った（{#mae} 部品 → {#ato} 部品。{table.concat(
+			kaeta,
+			"、"
+		)}）`
+	)
+	table.insert(
+		result.notes,
+		`{KAZARI} の印を付け直した（版 {versionMae} → {Iga1Kari.VERSION}、子孫 {kazuMae} → {kazuAto}、中身の印 {hashMae} → {hashAto}）。目印とほかの装飾は変えていない`
+	)
+	result.ok = true
+	result.stage = "done"
+end
+
 function Iga1Kari.run(env: Env, options: Options): Result
 	local where = if not env.isRunning
 		then "編集中"
@@ -1522,6 +1920,17 @@ function Iga1Kari.run(env: Env, options: Options): Result
 		if options.mode == "encho" then
 			if site and #problems.list == 0 then
 				runEncho(env, result, problems)
+			end
+			return
+		end
+		if options.mode == "mon" then
+			-- 構成・範囲・床は見ない（置き直さないので。床は置いた後に景色と蔵が載っていて、置いたときと同じには読めない）
+			if not site or #problems.list > 0 then
+				return
+			end
+			local placed = findOwned(site, env, problems)
+			if #problems.list == 0 then
+				runMon(site, env, options, placed, result, problems)
 			end
 			return
 		end
@@ -1613,6 +2022,8 @@ function Iga1Kari.report(result: Result, env: Env): string
 		elseif result.mode == "place" then
 			table.insert(lines, "[Iga1Kari] 前に置いた物は無かった（初めて置いた）")
 		end
+	elseif result.rolledBack and result.mode == "mon" then
+		table.insert(lines, "[Iga1Kari] 柵を切る途中で失敗したので、切る前の形へ戻した")
 	elseif result.rolledBack then
 		table.insert(lines, "[Iga1Kari] 置き換えの途中で失敗したので、置く前の状態へ戻した")
 	else
@@ -1625,7 +2036,12 @@ function Iga1Kari.report(result: Result, env: Env): string
 		table.insert(lines, `[Iga1Kari] {note}`)
 	end
 	if result.recording == "commit" then
-		table.insert(lines, "[Iga1Kari] 取り消し: 編集 > 元に戻す（Iga1Kari）で置く前に戻る")
+		table.insert(
+			lines,
+			if result.mode == "mon"
+				then "[Iga1Kari] 取り消し: 編集 > 元に戻す（Iga1Kari）で切る前に戻る"
+				else "[Iga1Kari] 取り消し: 編集 > 元に戻す（Iga1Kari）で置く前に戻る"
+		)
 	end
 	local text = table.concat(lines, "\n")
 	if result.ok then
