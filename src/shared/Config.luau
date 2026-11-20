@@ -1151,6 +1151,16 @@ export type KataOtoDef = {
 	Saigo: KataOtoItem?,
 }
 
+-- 型の間に体を横へずらす短い移動（#194 の PM判断 2026-11-20 13:45。狐白の変わり身の候補だけ。計算は Kawarimi.luau、体を動かすのは
+-- JoninKotaiService と Combat/FumikomiDosa）。型を出し始めて Hajime 秒後から Jikan 秒で、相手の方を向いたまま横へ Kyori スタッド
+-- 動く。壁・門・道の障壁・足元の端の手前で距離だけを打ち切り、動ける距離が Saitei スタッドより短い側へは動かない
+export type KawashiDef = {
+	Kyori: number,
+	Hajime: number,
+	Jikan: number,
+	Saitei: number,
+}
+
 export type KataDef = {
 	-- 型を出し始める、狙う相手の中心までの水平の距離の上限（間合い。スタッド）
 	Maai: number,
@@ -1199,6 +1209,8 @@ export type KataDef = {
 	Charge: boolean?,
 	-- true なら、型の秒を攻撃の速さで割らない（#194 の試験用の型。クリップを本来の速さで流すので、首領や兵站切断でも同じ長さ。Kata.timelineOf）
 	Tosoku: boolean?,
+	-- 型の間に体を横へずらす短い移動（#194 の狐白の変わり身の候補だけ。判定も無敵も足さない）。無ければ動かない
+	Kawashi: KawashiDef?,
 }
 
 -- 仮の役の試験用の型（#194 の PM判断 2026-11-20 11:45）。Yaku は仮の役のキャラクター ID → 人物、Kata は人物ごとの型（型 ID は
@@ -1206,6 +1218,8 @@ export type KataDef = {
 export type KariKataSection = {
 	Yaku: { [string]: string },
 	Kata: { [string]: { [string]: KataDef } },
+	-- 試験用の型を入れている間、右手の武器を見えなくする人物（#194 の PM判断 2026-11-20 13:45。Kata.kariBukiNashi）
+	BukiNashi: { [string]: boolean }?,
 }
 
 -- 逢魔刻の夕闇の色（#108）。見た目だけ。Iro は画面に掛ける色（RGB）、Akarusa・Kontorasuto・Azayaka は ColorCorrectionEffect の Brightness・Contrast・
@@ -6559,8 +6573,9 @@ local Config: Config = {
 		-- その仮の役に 1 回ずつ出せる。Kojin には入れない（Kojin は今の型を置き換え、はめの無双を持つ決まり。Hamari.spec.luau）。
 		-- - 秒はクリップから決める。攻撃の速さで割らず（Tosoku）、YobiDosa は区間の頭から当たるコマまで、3 つの秒の合計は区間の長さ
 		--   （Motions.luau の BoneKariKata。クリップが本来の速さで流れる。Motions.spec.luau が確かめる）
-		-- - 予兆・当たりの形・威力・間合い・重みは今の型からの借り物で、新しいバランスの値は無い（借りた元と同じ値。Kata.spec.luau が
-		--   確かめる）。効果もその人の技の効果ではない（召喚獣・数珠・変わり身の効果はまだ無い）
+		-- - 予兆・当たりの形・威力・間合い・重みは今の型からの借り物で、新しい当たりの値は無い（借りた元と同じ値。Kata.spec.luau が
+		--   確かめる）。効果もその人の技の効果ではない（召喚獣・数珠・変わり身の効果はまだ無い）。新しい値は、狐白の変わり身の候補の
+		--   横への移動（Kawashi。判定も無敵も無い位置取りだけ。PM判断 2026-11-20 13:45）の 4 つ
 		Kari = {
 			Yaku = {
 				KariSakuya = "Sakuya",
@@ -6570,6 +6585,10 @@ local Config: Config = {
 				KariKohaku = "Kohaku",
 				KariKohakuAto = "Kohaku",
 			},
+			-- 入れている間、咲耶と岩爺の仮の役は右手の代役の忍者刀を見えなくする（#194 の PM判断 2026-11-20 13:45。投げと術の
+			-- 振りかぶりで刀が頭の上に上がって見えた）。切ると元に戻す。見た目だけで、今の刀の型（袈裟斬りなど）も刀なしで振る。
+			-- 狐白は刀の人物なので持ったまま
+			BukiNashi = { Sakuya = true, Ganzi = true },
 			Kata = {
 				Sakuya = {
 					-- 投げ（id393 baseball_pitching の 1.0〜3.1 秒）。手を離すコマ 1.62 に手裏剣を 1 枚飛ばす。
@@ -6592,17 +6611,18 @@ local Config: Config = {
 							},
 						},
 					},
-					-- 口寄せの候補（id127 Charged_Ground_Slam の 1.4〜3.033 秒）。地面を叩くコマ 1.8 に自分の周りの円。身振りとタイミングを
+					-- 口寄せの候補（id127 Charged_Ground_Slam の 0.93〜2.8 秒）。手が地面に着くコマ 1.83 に自分の周りの円。身振りとタイミングを
 					-- 見るだけで、召喚獣は出ない。借りた元は Jonin の Senpu（円・威力・間合い・重み）。
-					-- 区間の頭から叩くまでが 0.4 秒なので、予兆は旋風の 0.9 秒より短い（未決。区間の頭を早めれば延びる。Motions.luau）
+					-- 予兆は、手を上げた溜めの途中から叩くまでの 0.9 秒（旋風と同じ。#194 の PM判断 2026-11-20 13:45 の仮説 0.8〜0.9 秒。
+					-- 前は 0.4 秒で避ける間が無かった）。後隙は、立ち上がる途中で切って 0.87 秒（前は 1.133 秒。旋風は 0.8 秒）。Motions.luau
 					KariSakuyaKuchiyose = {
 						Tosoku = true,
 						Charge = true,
 						Maai = 6,
 						Weight = 2,
-						YobiDosa = 0.4,
+						YobiDosa = 0.9,
 						Active = 0.1,
-						Recovery = 1.133,
+						Recovery = 0.87,
 						Hits = {
 							{
 								Shape = { Kind = "Sector", Radius = 9, Angle = 360 },
@@ -6639,8 +6659,12 @@ local Config: Config = {
 					},
 				},
 				Kohaku = {
-					-- 変わり身の短い動作の候補（id384 Quick_Step_and_Spin_Dodge の 0〜1.2 秒）。その場で素早く回るだけで、判定・予兆・
-					-- 移動・無敵は無い（予備動作 0 秒で体も光らせない）。間合いと重みは Jonin の Kesagiri と同じ（近い相手の前で出す）
+					-- 変わり身の短い動作の候補（id384 Quick_Step_and_Spin_Dodge の 0〜1.2 秒）。素早く回りながら横へかわすだけで、判定・予兆・
+					-- 無敵は無い（予備動作 0 秒で体も光らせない）。間合いと重みは Jonin の Kesagiri と同じ（近い相手の前で出す）。
+					-- 横への移動（Kawashi。#194 の PM判断 2026-11-20 13:45「短く見える横への回避・位置取り」。前はその場で回るだけに見えた）は、
+					-- 踏み出すコマ（0.25 秒。クリップの腰が動き始める）から 0.4 秒で 10 スタッド（秒速 25。上忍の歩き 14 より速く、
+					-- 袈裟斬りの箱の幅 7 の外へ出る長さ）。向きは相手の方を向いた体の左（クリップの足の運びが左前）で、左に動ける距離が
+					-- Saitei より短ければ右、右も短ければ動かない（Kawarimi.luau）。壁・門・道の障壁・足元の端は越えない（FumikomiDosa.reach）
 					KariKohakuKawarimi = {
 						Tosoku = true,
 						Maai = 7,
@@ -6648,6 +6672,7 @@ local Config: Config = {
 						YobiDosa = 0,
 						Active = 0,
 						Recovery = 1.2,
+						Kawashi = { Kyori = 10, Hajime = 0.25, Jikan = 0.4, Saitei = 4 },
 						Hits = {},
 					},
 				},

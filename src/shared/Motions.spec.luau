@@ -2491,8 +2491,15 @@ test(
 		expect(own.KariSakuyaNage.source.from).toBe(1)
 		expect(own.KariSakuyaNage.source.to).toBe(3.1)
 		expect(own.KariSakuyaKuchiyose.id).toBe(97281595401092)
-		expect(own.KariSakuyaKuchiyose.source.from).toBe(1.4)
-		expect(own.KariSakuyaKuchiyose.source.to).toBe(3.033)
+		-- 口寄せは、手を上げた溜めの途中から、手が地面に着くコマ（1.83）を経て、立ち上がる途中まで（PM判断 2026-11-20 13:45）
+		expect(own.KariSakuyaKuchiyose.source.from).toBe(0.93)
+		expect(own.KariSakuyaKuchiyose.source.to).toBe(2.8)
+		expect(own.KariSakuyaKuchiyose.source.utsu).toEqual({ 1.83 })
+		-- 手裏剣の C4 の区間（同じクリップ）は変えていない
+		local c4 = Motions.MeshySources.Bukishu.Shuriken.ChargeKogeki[4]
+		expect(c4.clip).toBe(127)
+		expect(c4.from).toBe(1.4)
+		expect(c4.to).toBe(3.033)
 		expect(own.KariGanziJutsu.id).toBe(79297112154727)
 		expect(own.KariGanziJutsu.source.from).toBe(0)
 		expect(own.KariGanziJutsu.source.to).toBe(2.7)

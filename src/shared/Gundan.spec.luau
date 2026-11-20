@@ -2293,18 +2293,27 @@ test(
 )
 
 test(
-	"伊賀2 の新しい配置: 最初の出会いの咲耶と狐白の軍団だけが再起させない印を持つ（追手と後の段の出会いは今までどおり）",
+	"伊賀2 の新しい配置: 最初の出会いの咲耶と狐白、五の砦の岩爺と上忍 2 人の部隊だけが再起させない印を持つ（追手と七の砦の出会いは今までどおり）",
 	function()
 		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
 		local state = Gundan.forStage("Iga2Shin", PARAMS) :: Gundan.State
 		local nashi = {}
+		-- 印のある待つ部隊（段の効果で出す）
+		local nashiMachi = {}
 		for _, butai in haichi.butai do
 			if butai.saikiNashi then
 				table.insert(nashi, butai.id)
+				if butai.machi then
+					table.insert(nashiMachi, butai.id)
+					expect(butai.kyoten).toBe("Toride5")
+				end
 			end
 		end
 		table.sort(nashi)
-		expect(nashi).toEqual({ "TekiKohaku", "TekiSakuya" })
+		table.sort(nashiMachi)
+		expect(nashi).toEqual({ "TekiGanzi", "TekiGoei1", "TekiGoei2", "TekiKohaku", "TekiSakuya" })
+		expect(nashiMachi).toEqual({ "TekiGanzi", "TekiGoei1", "TekiGoei2" })
+		-- 開始時の帳簿にいるのは最初の出会いの 2 人だけ（待つ部隊は出るまで帳簿に無い）
 		for _, gundan in Gundan.list(state) do
 			expect(gundan.saikiNashi == true).toBe(gundan.id == "TekiSakuya" or gundan.id == "TekiKohaku")
 		end
@@ -2319,6 +2328,69 @@ test(
 		-- 待つ部隊（七の砦の 2 度目の出会い）は、出したときも印が付かない
 		expect(Gundan.dasuMachi(state, haichi, "TekiSakuyaAto", PARAMS)).toBe(nil)
 		expect(getOf(state, "TekiSakuyaAto").saikiNashi).toBe(nil)
+		expectKensaOk(state)
+	end
+)
+
+test(
+	"伊賀2 の新しい配置: 五の砦の 3 人は段の効果で出た後に撃破されたら予備兵が残らず再起しない。七の砦の 3 人と追手は今までどおり再起する（#159 の PM判断 2026-11-20 13:45）",
+	function()
+		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		local state = Gundan.forStage("Iga2Shin", PARAMS) :: Gundan.State
+		-- 再起できる時刻（撃破 100 から SaikiDelay 秒）と、その 20 秒後
+		local saikiAt = 100 + PARAMS.SaikiDelay
+		for _, id in { "TekiGanzi", "TekiGoei1", "TekiGoei2" } do
+			-- 待つ部隊は出るまで帳簿に無い。出したら上忍の軍団で、印が付く
+			expect(Gundan.get(state, id)).toBe(nil)
+			expect(Gundan.dasuMachi(state, haichi, id, PARAMS)).toBe(nil)
+			local gundan = getOf(state, id)
+			local heisu = Haichi.heisuOf("Iga2Shin", id) :: number
+			local yobihei = heisu * PARAMS.YobiheiRate
+			expect(gundan.kind).toBe("Jonin")
+			expect(gundan.saikiNashi).toBe(true)
+			-- 撃破まで（兵数・予備兵）は印の無い待つ部隊と同じ決まり
+			expect(Gundan.genzaiheiOf(gundan)).toBe(heisu)
+			expect(gundan.yobihei).toBe(yobihei)
+			expect(yobihei > 0).toBe(true)
+			-- 撃破は数える（段の撃破の条件と撃破数はそのまま）。予備兵は敗走の損耗になり、残った部隊は上忍なしで残る
+			local jotai, counted = Gundan.gekiha(state, id, 100)
+			expect(jotai).toBe("Saikimachi")
+			expect(counted).toBe(true)
+			expect(gundan.reason).toBe("NoYobihei")
+			expect(gundan.yobihei).toBe(0)
+			expect(gundan.sonmo.Haiso).toBe(yobihei)
+			expect(gundan.heisu[id]).toBe(heisu)
+			-- 時間がたっても再起しない（再起の対象にならない）
+			for _, now in { saikiAt, saikiAt + 20 } do
+				expect(Gundan.isSaikiReady(gundan, now, PARAMS)).toBe(false)
+				local health, failure = Gundan.saiki(state, id, "Toride6", now, nil, PARAMS)
+				expect(health).toBe(nil)
+				expect(failure).toBe("NoYobihei")
+			end
+			expect(gundan.saikiCount).toBe(0)
+			expect(gundan.jotai).toBe("Saikimachi")
+			-- 残った部隊が尽きたら退場する
+			expect(Gundan.removeButai(state, id, "Haiso")).toBe(heisu)
+			expect(gundan.jotai).toBe("Taijo")
+			expect(Gundan.zanheiryokuOf(gundan)).toBe(0)
+		end
+		for _, id in { "TekiGanziAto", "TekiSakuyaAto", "TekiKohakuAto", "TekiOite1", "TekiOite2", "TekiOite3" } do
+			expect(Gundan.dasuMachi(state, haichi, id, PARAMS)).toBe(nil)
+			local gundan = getOf(state, id)
+			local yobihei = (Haichi.heisuOf("Iga2Shin", id) :: number) * PARAMS.YobiheiRate
+			expect(gundan.saikiNashi).toBe(nil)
+			expect(gundan.yobihei).toBe(yobihei)
+			-- 撃破されても予備兵が残り、SaikiDelay 秒で再起できる
+			expect(Gundan.gekiha(state, id, 100)).toBe("Saikimachi")
+			expect(gundan.reason).toBe(nil)
+			expect(gundan.yobihei).toBe(yobihei)
+			expect(gundan.sonmo.Haiso).toBe(0)
+			expect(Gundan.isSaikiReady(gundan, saikiAt - 1, PARAMS)).toBe(false)
+			expect(Gundan.isSaikiReady(gundan, saikiAt, PARAMS)).toBe(true)
+			expect(Gundan.saiki(state, id, "Toride7", saikiAt, nil, PARAMS)).toBe(PARAMS.SaikiHealth)
+			expect(gundan.saikiCount).toBe(1)
+			expect(gundan.yobihei).toBe(yobihei - PARAMS.SaikiSonmo)
+		end
 		expectKensaOk(state)
 	end
 )

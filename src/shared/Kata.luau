@@ -22,7 +22,8 @@
 --   近すぎる相手へ選ばない距離（MaaiUchi）・出した後に選べない秒数（Machi）・出てから初めて選べるまでの秒数（HajimeMachi。machiOf）・
 --   続けて出す型（Tsugi。tsugiOf）がある
 -- - 仮の役の試験用の型（Kari。#194 の PM判断 2026-11-20 11:45）は、既定では一覧に入れない。listOf に kari を渡したときだけ、
---   仮の役の今の型に加える（kariOf）。秒は攻撃の速さで割らない（Tosoku。timelineOf）
+--   仮の役の今の型に加える（kariOf）。秒は攻撃の速さで割らない（Tosoku。timelineOf）。入れている間に武器を見えなくする仮の役は
+--   kariBukiNashi、型の間の横への移動（Kawashi）の計算は Kawarimi.luau
 -- - 位置は水平の (x, z) で扱う
 
 local ActionState = require("./ActionState")
@@ -195,6 +196,15 @@ function Kata.kariDaseru(characterId: string, kataId: string, params: Params?): 
 	end
 	local list = Kata.kariOf(characterId, params)
 	return list ~= nil and list[kataId] ~= nil
+end
+
+-- 試験用の型を入れている間、キャラクター characterId が右手の武器を見えなくする仮の役か（Kari の BukiNashi にその人物がある。
+-- #194 の PM判断 2026-11-20 13:45。咲耶と岩爺の代役の忍者刀）。仮の役でなければ false
+function Kata.kariBukiNashi(characterId: string?, params: Params?): boolean
+	local kari = (params or Config.Kata).Kari
+	local yaku = if kari and characterId then kari.Yaku[characterId] else nil
+	local nashi = if kari then kari.BukiNashi else nil
+	return yaku ~= nil and nashi ~= nil and nashi[yaku] == true
 end
 
 -- 出せる型を ID の順に並べる。上忍は Jonin の型だけ、首領は Shuryo の型も足す。

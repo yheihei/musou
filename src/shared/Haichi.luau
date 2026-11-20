@@ -52,7 +52,8 @@ export type Butai = {
 	machi: boolean?,
 	-- 率いる上忍が撃破されたら再起させない部隊か（#159 の PM判断 2026-11-20 09:45「No reserves/re-entry for the two opening
 	-- encounter IDs only」）。撃破の時に軍団の予備兵を損耗にして、再起の元を残さない（Gundan.luau の gekiha。撃破されるまでの
-	-- 兵数・予備兵・増援・攻め方は変えない）。上忍の部隊にだけ書ける。省くと今までどおり再起する
+	-- 兵数・予備兵・増援・攻め方は変えない）。上忍の部隊にだけ書ける。省くと今までどおり再起する。待つ部隊（machi）にも書ける
+	-- （13:45 の PM判断で、Iga2Shin の五の砦の 3 人にも付けた）
 	saikiNashi: boolean?,
 }
 
@@ -391,6 +392,8 @@ definitions.Iga2 = {
 --   この最初の出会いの 2 人は、撃破されたら再起しない（saikiNashi。再起先の六の砦から、閉じた三の門をデータの上で抜けて
 --   来ていた。2026-11-20 の Studio。七の砦の 2 度目の出会いは別の ID の待つ部隊で、今までどおり）
 -- - machi の部隊は段の効果で出す。追手 3 隊（一の砦）、岩爺と上忍 2 人（五の砦）、岩爺・咲耶・狐白（七の砦）
+-- - 五の砦の 3 人（TekiGanzi・TekiGoei1・TekiGoei2）も、撃破されたら再起しない（saikiNashi。一度倒して三の門を開ける戦いで、
+--   再起して七の砦の近くへ戻ると岩爺が二重に出る。#159 の PM判断 2026-11-20 13:45）。追手と七の砦の 3 人は今までどおり再起する
 -- - 脱出地点は味方軍の通常拠点として置く（到達の段の的。最後の門の先で、敵は来ない）
 -- - 八の砦は地図にあるが、この回の段には使わない（PM判断「E8 has no required trigger」）
 -- - 位置・兵数・追手の数は仮の値。区画がプレースにできたら（#154）目印へ移し、shikenMejirushi を外す
@@ -478,10 +481,34 @@ definitions.Iga2Shin = {
 			yusen = "MikataKyoten",
 			machi = true,
 		},
-		-- 五の砦の出会い（五の砦へ入ったら出る）
-		{ id = "TekiGanzi", gun = "Tekigun", jonin = "KariGanzi", hoshin = "Boei", kyoten = "Toride5", machi = true },
-		{ id = "TekiGoei1", gun = "Tekigun", jonin = "KariGoei1", hoshin = "Boei", kyoten = "Toride5", machi = true },
-		{ id = "TekiGoei2", gun = "Tekigun", jonin = "KariGoei2", hoshin = "Boei", kyoten = "Toride5", machi = true },
+		-- 五の砦の出会い（五の砦へ入ったら出る。倒したら再起しない）
+		{
+			id = "TekiGanzi",
+			gun = "Tekigun",
+			jonin = "KariGanzi",
+			hoshin = "Boei",
+			kyoten = "Toride5",
+			machi = true,
+			saikiNashi = true,
+		},
+		{
+			id = "TekiGoei1",
+			gun = "Tekigun",
+			jonin = "KariGoei1",
+			hoshin = "Boei",
+			kyoten = "Toride5",
+			machi = true,
+			saikiNashi = true,
+		},
+		{
+			id = "TekiGoei2",
+			gun = "Tekigun",
+			jonin = "KariGoei2",
+			hoshin = "Boei",
+			kyoten = "Toride5",
+			machi = true,
+			saikiNashi = true,
+		},
 		-- 七の砦の出会い（七の砦へ入ったら出る。前の段で倒した人物も別の出会いとして出る）
 		{
 			id = "TekiGanziAto",

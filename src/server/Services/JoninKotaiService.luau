@@ -150,7 +150,13 @@
 -- - 仮の役の試験用の型（Config.luau の Kata 節の Kari。#194 の PM判断 2026-11-20 11:45）は、窓口 SetKariKata on の間だけ、仮の役が
 --   プレイヤーや体と戦う抽選（fight）で今の型に加えて選ぶ（Kata.listOf の kari）。既定は切で、切の間は選び方もクリップも今までと同じ。
 --   敵のガードの反撃・拠点の攻撃・見た目だけの型には加えない。クリップは型 ID で引き（Motions.BoneKariKata）、秒は攻撃の速さで
---   割らずに等速で流す（Tosoku）。UseKata では切のままでもその仮の役に出せ、向き（度）を渡すと相手の方から回した向きへ出す（撮影用）
+--   割らずに等速で流す（Tosoku）。UseKata では切のままでもその仮の役に出せ、向き（度）を渡すと相手の方から回した向きへ出す（撮影用）。
+--   入れている間は、咲耶と岩爺の仮の役（Kari の BukiNashi）の右手の代役の刀を見えなくする（bukiWoKakusu。個体の写しの部品の
+--   Transparency だけ。切ると戻し、入れている間に出た個体にも効く。#194 の PM判断 2026-11-20 13:45）。
+--   横へかわす型（型の Kawashi。狐白の変わり身の候補だけ）は、型を出し始めたときの向きのまま体の左（動ける距離が短ければ右、右も
+--   短ければ動かない。Kawarimi.luau）へずらす（kawashiWoHajimeru）。踏み込みと同じ光線（FumikomiDosa.reach。個体の衝突のグループで
+--   ぶつかる壁・門の壁と閉じた扉・道の障壁の柵と岩・その軍を止める落石の岩、足元の端、道の障壁の通れる範囲）で距離を打ち切り、
+--   型をやめたら止まる。判定・無敵・予兆は足さない
 -- - 同心円の衝撃波（判定の Nami。アトザの逢魔刻。#108 の PM判断 2026-11-05 18:40）は、判定の時刻の位置を中心に型の Active 秒で外周まで広がり、届いた相手に 1 回だけ当たる
 --   （namiWoHashiraseru。決まりは ReplicatedStorage.Shared.Nami）。見通しは届いた時に確かめる（Kata.ateruKohoOf）。輪は波の先に合わせて描き、型をやめたら波も止まる。窓口 DumpNami で読む。
 --   夕闇の色はクライアントの OmagatokiController が、分銅の型と同じ Attribute を見て描く
@@ -217,6 +223,7 @@ local Fumikomi = require(ReplicatedStorage.Shared.Fumikomi)
 local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
 local Kata = require(ReplicatedStorage.Shared.Kata)
 local KataOto = require(ReplicatedStorage.Shared.KataOto)
+local Kawarimi = require(ReplicatedStorage.Shared.Kawarimi)
 local KosenFuri = require(ReplicatedStorage.Shared.KosenFuri)
 local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
@@ -307,6 +314,8 @@ type Run = {
 	allowed: number,
 	-- 踏み込みと追従（踏み込みも追従も無い型は nil）
 	dosa: FumikomiDosa.Dosa?,
+	-- 横へかわす移動（型の Kawashi。#194。動かない型と、どちらの側へも動けなかったときは nil）
+	kawashi: FumikomiDosa.Dosa?,
 	-- 足元の範囲を描き終えたか（描く前の向きの知らせは受けない）
 	drawn: boolean,
 	-- 単騎でデータの上で戦う間の、見た目だけの型か（判定・範囲・光・踏み込みを出さない。#102・#181）
@@ -331,6 +340,15 @@ type Run = {
 type FumikomiRecord = {
 	kata: string,
 	dosa: FumikomiDosa.Dosa,
+}
+
+-- 最後に出した横へかわす型の移動（確認用。#194）。左と右へ動ける距離（打ち切った後）、選んだ側（動かなければ nil）、動かした様子
+type KawashiRecord = {
+	kata: string,
+	hidari: number,
+	migi: number,
+	gawa: Kawarimi.Gawa?,
+	dosa: FumikomiDosa.Dosa?,
 }
 
 -- 最後に型の判定を当てた結果（確認用）
@@ -402,6 +420,10 @@ type Kotai = {
 	semeUke: { hanno: number, dake: number },
 	-- 最後に出した型の踏み込み（確認用）
 	lastFumikomi: FumikomiRecord?,
+	-- 最後に出した横へかわす型の移動（確認用。#194）
+	lastKawashi: KawashiRecord?,
+	-- 試験用の型を入れている間に見えなくした右手の武器の部品と、元の Transparency（#194。見えなくしていなければ nil）
+	bukiMoto: { [BasePart]: number }?,
 	-- 最後に反応の最中でなく、足が床に着いて立っていた水平の位置（奈落に落ちたときに戻す先。縁から歩き出て落ちている途中の
 	-- 位置は覚えない）
 	groundPoint: Kata.Point?,
@@ -527,6 +549,8 @@ local tekiHeiNerai = true
 -- 仮の役が試験用の型（Config.luau の Kata 節の Kari。#194 の PM判断 2026-11-20 11:45）を今の型に加えて抽選で出すか（窓口の
 -- SetKariKata で切り替える。既定は切で、切の間は型の選び方が今までと同じ。確認用で、サーバーを立て直すと false に戻る）
 local kariKata = false
+-- 個体の右手の武器のモデルの名前（Appearance.attachBuki が付ける名前。クライアントの KusariController も同じ名前で引く）
+local BUKI_NAME = "Buki"
 -- 敵軍の上忍と首領が考えるたびに呼ぶ、秘計を使う判断（#128 が登録する）
 local hikeiDecider: ((situation: Situation) -> ())? = nil
 -- 上忍か首領が迎え撃ちの間かを返す関数（#134 の比べる設定。HonjinBunriService が登録する）
@@ -908,6 +932,10 @@ local function cancelRun(kotai: Kotai, now: number)
 	if dosa then
 		FumikomiDosa.stop(dosa)
 	end
+	local kawashi = run.kawashi
+	if kawashi then
+		FumikomiDosa.stop(kawashi)
+	end
 	for _, mark in run.marks do
 		mark:Destroy()
 	end
@@ -942,6 +970,40 @@ local function despawn(id: string)
 	Hanno.forget(kotai.body)
 	kotai.model:Destroy()
 	JoninService.setKotai(id, false)
+end
+
+-- 試験用の型（#194）を入れている間、右手の武器を見えなくする仮の役（Config.luau の Kata 節の Kari の BukiNashi。咲耶と岩爺）の
+-- 個体の武器を見えなくする（PM判断 2026-11-20 13:45「咲耶と岩爺の下見から代役の刀を外す。元に戻せる形で」）。個体の写しの武器の
+-- 部品の Transparency を 1 にして、元の値を個体に覚える。雛形（templates）は触らず、武器は付けたままなので、握りの骨・当たりの
+-- 半径・型の抽選・判定は変わらない（武器に当たり判定は無い）。もう見えなくしていれば何もしない
+local function bukiWoKakusu(kotai: Kotai)
+	if kotai.bukiMoto or not Kata.kariBukiNashi(kotai.id) then
+		return
+	end
+	local buki = kotai.model:FindFirstChild(BUKI_NAME)
+	if not buki then
+		return
+	end
+	local moto: { [BasePart]: number } = {}
+	for _, part in buki:GetDescendants() do
+		if part:IsA("BasePart") then
+			moto[part] = part.Transparency
+			part.Transparency = 1
+		end
+	end
+	kotai.bukiMoto = moto
+end
+
+-- 見えなくした右手の武器を、覚えた元の値へ戻す（SetKariKata off）。見えなくしていなければ何もしない
+local function bukiWoModosu(kotai: Kotai)
+	local moto = kotai.bukiMoto
+	if not moto then
+		return
+	end
+	kotai.bukiMoto = nil
+	for part, toumei in moto do
+		part.Transparency = toumei
+	end
 end
 
 -- 個体の体力とバーを、データの体力に合わせる
@@ -1136,6 +1198,8 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		lastHit = nil,
 		semeUke = { hanno = 0, dake = 0 },
 		lastFumikomi = nil,
+		lastKawashi = nil,
+		bukiMoto = nil,
 		groundPoint = nil,
 		tracks = {},
 		kyotenKogeki = nil,
@@ -1147,6 +1211,10 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 	}
 	kotaiOf[id] = kotai
 	idOfModel[model] = id
+	-- 試験用の型（#194）を入れている間に出た個体も、右手の代役の刀を見えなくする（切の間は何もしない）
+	if kariKata then
+		bukiWoKakusu(kotai)
+	end
 	syncHealth(kotai, jonin)
 	JoninService.setKotai(id, true)
 	return kotai
@@ -1843,6 +1911,65 @@ local function kusariWo(kotai: Kotai, entry: Kata.Entry, attackSpeed: number, fu
 	model:SetAttribute(Kusari.AT, workspace:GetServerTimeNow())
 end
 
+-- 型 run の横へかわす移動を始める（#194 の PM判断 2026-11-20 13:45。狐白の変わり身の候補「短く見える横への回避・位置取り」。
+-- 計算は Kawarimi.luau、値は型の Kawashi）。look は型を出し始めたときの向き（相手の方向）で、体の向きは変えない。
+-- 左と右へ動ける距離を、踏み込みと同じ光線で測る（FumikomiDosa.reach。個体の衝突のグループでぶつかる壁・門の壁と閉じた扉・
+-- 道の障壁の柵と岩・その軍を止める落石の岩の手前、足元に床が無い所の手前、道の障壁の通れる範囲の中まで）。左が Saitei 以上なら左、
+-- 短ければ右、右も短ければ動かない（その場で回るだけ）。動かすのは踏み込みと同じ FumikomiDosa（HumanoidRootPart の CFrame を
+-- フレームごとにずらす。打ち切った距離で止まり、型をやめた・のけぞった・倒れたら止まる）。相手の体の手前では止めない
+-- （横へ動くので食い込まない）。判定・無敵・予兆は足さない
+local function kawashiWoHajimeru(kotai: Kotai, run: Run, params: Config.KawashiDef, look: Vector3)
+	local plan = Kawarimi.planOf(params)
+	local kyori = Fumikomi.total(plan)
+	local group = CollisionGroups.kotaiGroupOf(kotai.gun)
+	local passable = if MichiShohekiService.isActive()
+		then function(x: number, z: number): boolean
+			return MichiShohekiService.contains(x, z)
+		end
+		else nil
+	local function mukiOf(gawa: Kawarimi.Gawa): Vector3?
+		local x, z = Kawarimi.mukiOf(look.X, look.Z, gawa)
+		return if x and z then Vector3.new(x, 0, z) else nil
+	end
+	local function todokuOf(muki: Vector3?): number
+		if not muki then
+			return 0
+		end
+		local todoku =
+			FumikomiDosa.reach(kotai.root, muki, kyori, kotai.radius, kotai.body.standHeight, group, passable)
+		return todoku
+	end
+	local hidariMuki, migiMuki = mukiOf("Hidari"), mukiOf("Migi")
+	local hidari, migi = todokuOf(hidariMuki), todokuOf(migiMuki)
+	local gawa = Kawarimi.erabu(hidari, migi, params.Saitei)
+	local record: KawashiRecord = { kata = run.id, hidari = hidari, migi = migi, gawa = gawa, dosa = nil }
+	kotai.lastKawashi = record
+	local muki = if gawa == "Hidari" then hidariMuki elseif gawa == "Migi" then migiMuki else nil
+	if not muki then
+		return
+	end
+	local dosa = FumikomiDosa.start({
+		root = kotai.root,
+		radius = kotai.radius,
+		standHeight = kotai.body.standHeight,
+		group = group,
+		look = muki,
+		mukanai = true,
+		startedAt = run.startedAt,
+		plan = plan,
+		aite = nil,
+		tsuibi = 0,
+		tsuibiSokudo = 0,
+		lockAt = 0,
+		passable = passable,
+		alive = function(): boolean
+			return kotai.run == run and not kotai.dying and kotaiOf[kotai.id] == kotai
+		end,
+	})
+	run.kawashi = dosa
+	record.dosa = dosa
+end
+
 -- 型 entry を出す。狙う相手の位置 targetPosition の方を向いて止まり、予備動作の間は足元に判定の範囲を描いて体を光らせる。
 -- 判定の時刻ごとに相手 aite へ判定を当て、後隙が明けたら次の型を選べる時刻を決める。
 -- 踏み込みか追従のある型は、狙う相手 aiteRef（の体）の方へ踏み込み、予備動作の前半だけ向き直る（#99。相手の体へ食い込む手前で止める）。
@@ -1947,6 +2074,11 @@ local function startRun(
 		run.look = dosa.look
 		run.allowed = dosa.allowed
 		kotai.lastFumikomi = { kata = entry.id, dosa = dosa }
+	end
+	-- 横へかわす型（#194 の狐白の変わり身の候補だけ）。向きはそのままで、体の左（短ければ右）へずらす
+	local kawashi = entry.def.Kawashi
+	if kawashi then
+		kawashiWoHajimeru(kotai, run, kawashi, look)
 	end
 	-- 予備動作の見た目。判定ごとに足元へ範囲を描き、体を光らせる
 	drawAreas(kotai, run, run.look, run.allowed)
@@ -3077,6 +3209,28 @@ local function fumikomiOf(kotai: Kotai): { [string]: any }?
 	}
 end
 
+-- 最後に出した横へかわす型の移動（確認用。#194）。左と右へ動ける距離 hidari・migi（壁・足元・通れる範囲で打ち切った後）・
+-- 選んだ側 gawa（Hidari・Migi。動かなければ無し）・計画の距離 keikaku・打ち切った距離 kyoka・動いた距離 ugoita・打ち切った理由 riyu
+-- （Kabe・Ashiba・Hani）・終えたか owari
+local function kawashiOf(kotai: Kotai): { [string]: any }?
+	local record = kotai.lastKawashi
+	if not record then
+		return nil
+	end
+	local dosa = record.dosa
+	return {
+		kata = record.kata,
+		hidari = math.round(record.hidari * 100) / 100,
+		migi = math.round(record.migi * 100) / 100,
+		gawa = record.gawa,
+		keikaku = if dosa then round(Fumikomi.total(dosa.options.plan)) else nil,
+		kyoka = if dosa then math.round(dosa.allowed * 100) / 100 else nil,
+		ugoita = if dosa then math.round(dosa.moved * 100) / 100 else nil,
+		riyu = if dosa then dosa.riyu else nil,
+		owari = if dosa then dosa.done else nil,
+	}
+end
+
 -- 型 ID を ID の順に並べる（首領だけの型も含む）
 local function kataIds(): { string }
 	local ids = {}
@@ -3159,6 +3313,8 @@ local function registerDebugCommands()
 			.. "型のモーションを流している間はその ID（一時 ID のときは無し）と AnimationId の文字列（content）と位置（秒）と速さ（motion）・"
 			.. "最後に当てた型の結果・最後に出した型の踏み込み fumikomi（計画 keikaku・打ち切った距離 kyoka・動いた距離 ugoita・"
 			.. "打ち切った理由 riyu・向き直った角度 tsuibi・狙いを固定したか kotei・終えたか owari）・"
+			.. "最後に出した横へかわす型の移動 kawashi（#194。左と右へ動ける距離 hidari・migi・選んだ側 gawa（動かなければ無し）・"
+			.. "計画 keikaku・打ち切った距離 kyoka・動いた距離 ugoita・打ち切った理由 riyu・終えたか owari）・"
 			.. "骨の体の個体なら組んだ体の型紙の ID karada（代役なら借りた型紙。#143）と流している待機と移動のモーション ido"
 			.. "（Idle・Run）と被弾の反応のモーション hannoMotion（Flinch・Knockback・Launch・Down・GetUp）、"
 			.. "当たりの半径 hankei（武器を持たない R15 の体で測る。#143））を JSON で返す",
@@ -3234,6 +3390,7 @@ local function registerDebugCommands()
 					ido = if kotai.ido then kotai.ido.item else nil,
 					hannoMotion = if kotai.ido then kotai.ido.hannoItem else nil,
 					fumikomi = fumikomiOf(kotai),
+					kawashi = kawashiOf(kotai),
 					lastHit = if lastHit
 						then {
 							kata = lastHit.kata,
@@ -3482,6 +3639,7 @@ local function registerDebugCommands()
 			.. "Config.luau の Kata 節の Kari。咲耶の投げと口寄せ・岩爺の術・狐白の変わり身の動きの候補で、効果は今の型からの借り物）を"
 			.. "今の型に加えて抽選で出すかを切り替える。既定は off で、off の間は型の選び方・クリップ・秒・判定が今までと同じ。"
 			.. "on にすると、出ている個体も次に型を選ぶときから加え、off にすると出している試験用の型をやめる。引数なしで今の値を返す。"
+			.. "on の間は、咲耶と岩爺の仮の役の右手の刀を見えなくし（on の間に出た個体も）、off で戻す。"
 			.. "返り値に、仮の役ごとの試験用の型の ID を添える。1 つずつ見るのは UseKata（off のままでも出せる）。"
 			.. "サーバーを立て直すと off に戻る（確認用）",
 		function(value)
@@ -3496,8 +3654,13 @@ local function registerDebugCommands()
 						if jonin and not kotai.dying then
 							preloadKata(kotai, jonin)
 						end
-					elseif run and Kata.kariYakuOf(run.id) then
-						cancelRun(kotai, now)
+						-- 咲耶と岩爺の仮の役は、右手の代役の刀を見えなくする
+						bukiWoKakusu(kotai)
+					else
+						bukiWoModosu(kotai)
+						if run and Kata.kariYakuOf(run.id) then
+							cancelRun(kotai, now)
+						end
 					end
 				end
 			end

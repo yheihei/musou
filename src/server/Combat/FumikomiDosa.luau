@@ -13,6 +13,8 @@
 -- - 判定を出す直前に settle で、その時刻までの踏み込みを済ませる（判定は踏み込んだ後の位置から出る）
 -- - 続けてよいか（alive）が false になったら、その場でやめる（攻撃を受けた反応・倒れた・型をやめた・プールへ返した）
 -- - 動かしている個体がいなければ、フレームごとの処理を外す
+-- - mukanai を渡すと、体を向けずに look の向きへずらす（#194 の仮の役の試験用の型の、横へかわす移動。JoninKotaiService の
+--   kawashiWoHajimeru。道の確かめ方と止め方は踏み込みと同じ）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -29,6 +31,8 @@ export type Options = {
 	group: string,
 	-- 始めの向き（水平の単位ベクトル。相手の方向）
 	look: Vector3,
+	-- true なら、体を look へ向けずに look の向きへずらす（#194 の横へかわす移動。追従はさせない。無ければ今までどおり向ける）
+	mukanai: boolean?,
 	-- 攻撃を始めた時刻（os.clock）と、踏み込みの計画（攻撃を始めてからの秒）
 	startedAt: number,
 	plan: Fumikomi.Plan,
@@ -297,7 +301,9 @@ function FumikomiDosa.start(options: Options): Dosa
 		steppedAt = os.clock(),
 		done = false,
 	}
-	face(options.root, options.look)
+	if not options.mukanai then
+		face(options.root, options.look)
+	end
 	if options.tsuibi <= 0 or options.lockAt <= 0 then
 		lock(dosa)
 	else

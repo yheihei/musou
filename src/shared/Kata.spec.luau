@@ -968,9 +968,9 @@ test(
 			return def
 		end
 		expect(KARI.Kata.Sakuya.KariSakuyaNage).toEqual(karita(Config.Kata.Jonin.Shurikenuchi, 0.62, 0.1, 1.38))
-		expect(KARI.Kata.Sakuya.KariSakuyaKuchiyose).toEqual(karita(Config.Kata.Jonin.Senpu, 0.4, 0.1, 1.133))
+		expect(KARI.Kata.Sakuya.KariSakuyaKuchiyose).toEqual(karita(Config.Kata.Jonin.Senpu, 0.9, 0.1, 0.87))
 		expect(KARI.Kata.Ganzi.KariGanziJutsu).toEqual(karita(Config.Kata.Shuryo.Daichiwari, 1.87, 0.1, 0.73))
-		-- 狐白の変わり身の候補は判定も予備動作も無く、間合いと重みは袈裟斬りと同じ
+		-- 狐白の変わり身の候補は判定も予備動作も無く、間合いと重みは袈裟斬りと同じ。足したのは横への移動だけ（Kawarimi.spec.luau）
 		local kawarimi = KARI.Kata.Kohaku.KariKohakuKawarimi
 		expect(kawarimi).toEqual({
 			Tosoku = true,
@@ -979,6 +979,7 @@ test(
 			YobiDosa = 0,
 			Active = 0,
 			Recovery = 1.2,
+			Kawashi = { Kyori = 10, Hajime = 0.25, Jikan = 0.4, Saitei = 4 },
 			Hits = {},
 		})
 		local timeline = Kata.timelineOf(kawarimi, 1.44)
@@ -994,6 +995,52 @@ test(
 		expect(nage.Fumikomi).toBe(nil)
 		-- 岩爺の術の円の予兆は、大地割りの割った後の 1.2 秒以上
 		expect(KARI.Kata.Ganzi.KariGanziJutsu.YobiDosa >= Config.Kata.Shuryo.Daichiwari.YobiDosa / 1.44).toBe(true)
+	end
+)
+
+test(
+	"口寄せの候補の予兆は 0.8〜0.9 秒で旋風より短くなく、後隙は前より軽い（#194 の PM判断 2026-11-20 13:45）",
+	function()
+		local kuchiyose = KARI.Kata.Sakuya.KariSakuyaKuchiyose
+		local senpu = Config.Kata.Jonin.Senpu
+		-- 割らない型なので、どの攻撃の速さでも予兆はこの秒（前は 0.4 秒で避ける間が無かった）
+		for _, rate in { 1, 1.44, 0.8 } do
+			local timeline = Kata.timelineOf(kuchiyose, rate)
+			expect(timeline.Startup >= 0.8 - 1e-9 and timeline.Startup <= 0.9 + 1e-9).toBe(true)
+		end
+		-- 借りた元の旋風（上忍は攻撃の速さ 1 で割る）の予兆より短くない
+		expect(kuchiyose.YobiDosa >= senpu.YobiDosa / Config.Stats.Jonin.AttackSpeed).toBe(true)
+		-- 当たりの後を延ばさない（前の 1.133 秒より短い）
+		expect(kuchiyose.Recovery < 1.133).toBe(true)
+		expect(kuchiyose.Active).toBe(senpu.Active)
+	end
+)
+
+test(
+	"試験用の型を入れている間に武器を見えなくするのは、咲耶と岩爺の仮の役だけ（#194 の PM判断 2026-11-20 13:45）",
+	function()
+		for _, characterId in { "KariSakuya", "KariSakuyaAto", "KariGanzi", "KariGanziAto" } do
+			expect(Kata.kariBukiNashi(characterId)).toBe(true)
+		end
+		-- 狐白は刀の人物なので持ったまま。仮の役でないキャラクターも変えない
+		for _, characterId in
+			{ "KariKohaku", "KariKohakuAto", "KariGoei1", "KariOite1", "ShikenJonin1", "Hayate", "Karma" }
+		do
+			expect(Kata.kariBukiNashi(characterId)).toBe(false)
+		end
+		expect(Kata.kariBukiNashi(nil)).toBe(false)
+		-- 見えなくする人物は Kari の人物（型を持つ）で、その仮の役は Characters で右手に武器を持つ
+		for yaku in KARI.BukiNashi :: { [string]: boolean } do
+			expect(KARI.Kata[yaku] ~= nil).toBe(true)
+		end
+		for characterId in KARI.Yaku do
+			expect(Characters.teBukiOf(characterId) ~= nil).toBe(true)
+		end
+		-- Kari の表か BukiNashi が無い設定では誰も変えない
+		expect(Kata.kariBukiNashi("KariSakuya", PARAMS)).toBe(false)
+		local nashi = table.clone(Config.Kata) :: any
+		nashi.Kari = { Yaku = KARI.Yaku, Kata = KARI.Kata }
+		expect(Kata.kariBukiNashi("KariSakuya", nashi)).toBe(false)
 	end
 )
 
