@@ -35,6 +35,8 @@ local KARI_ATTRIBUTE = "KariKukaku"
 local KARI_YUKA_ATSUMI = 4
 local KARI_YUKA_COLOR = Color3.fromRGB(107, 140, 71)
 local KARI_BOUNDS_TAKASA = 100
+-- 灰箱の区画の外周の壁の色（門の壁と同じ。高さと厚みも Config.luau の Mon 節を使う）
+local KARI_SOTO_KABE_COLOR = Color3.fromRGB(Config.Mon.KabeColor[1], Config.Mon.KabeColor[2], Config.Mon.KabeColor[3])
 local KARI_BOUNDS_COLOR = Color3.fromRGB(120, 180, 255)
 
 local function hide(instance: Instance)
@@ -186,6 +188,33 @@ function KukakuService.tsukuruKariKukaku(): { string }
 		yuka.TopSurface = Enum.SurfaceType.Smooth
 		yuka.BottomSurface = Enum.SurfaceType.Smooth
 		yuka.Parent = kukaku
+		-- 外周の壁（#154・#159 の PM判断 2026-11-20 09:45「don't accept falling off world as intended gate feedback」）。灰箱の床は
+		-- 縁が開いていて、門の壁の端を回り込もうとすると床から落ちてソロの敗北になった（2026-11-20 の Studio）。床の縁の内側に、
+		-- 門の壁（MonService）と同じ高さ・厚み・色の壁を 4 枚立てて、区画の外へ出られなくする
+		local atsusa = Config.Mon.Atsusa
+		local takasa = Config.Mon.Takasa
+		local hanX = mejirushi.kukakuSizeX / 2 - atsusa / 2
+		local hanZ = mejirushi.kukakuSizeZ / 2 - atsusa / 2
+		local sotoKabe = {
+			{ name = "SotoKabeKita", x = 0, z = -hanZ, sizeX = mejirushi.kukakuSizeX, sizeZ = atsusa },
+			{ name = "SotoKabeMinami", x = 0, z = hanZ, sizeX = mejirushi.kukakuSizeX, sizeZ = atsusa },
+			{ name = "SotoKabeHigashi", x = hanX, z = 0, sizeX = atsusa, sizeZ = mejirushi.kukakuSizeZ },
+			{ name = "SotoKabeNishi", x = -hanX, z = 0, sizeX = atsusa, sizeZ = mejirushi.kukakuSizeZ },
+		}
+		for _, item in sotoKabe do
+			local kabe = Instance.new("Part")
+			kabe.Name = item.name
+			kabe.Anchored = true
+			kabe.CanTouch = false
+			kabe.CastShadow = false
+			kabe.Size = Vector3.new(item.sizeX, takasa, item.sizeZ)
+			kabe.Position = Vector3.new(chushin.x + item.x, takasa / 2, chushin.z + item.z)
+			kabe.Material = Enum.Material.Concrete
+			kabe.Color = KARI_SOTO_KABE_COLOR
+			kabe.TopSurface = Enum.SurfaceType.Smooth
+			kabe.BottomSurface = Enum.SurfaceType.Smooth
+			kabe.Parent = kukaku
+		end
 		local folder = Instance.new("Folder")
 		folder.Name = Mejirushi.FOLDER
 		local bounds = Instance.new("Part")

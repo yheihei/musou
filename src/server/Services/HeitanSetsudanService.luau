@@ -10,6 +10,8 @@
 -- - 切断の間、体にタグ（HeitanSetsudan.TAG）を付ける。クライアントの HeitanSetsudanController が表示を出す。
 --   出現し直した体にも次の見回りで付ける。戦闘の外では図が無いので外れる
 -- - 下忍の個体は部隊の位置で決める（EnemyService.syncHeitanSetsudan）
+-- - プレイヤーに切断を掛けないステージ（Stages.luau の playerSetsudanNashi。#159）では、地点の区分が切断でもプレイヤーの
+--   能力値・歩く速さ・タグを変えない。部隊の下忍・上忍・首領と、拠点の区分の図は今までどおり
 -- - 窓口の DumpHeitanSetsudan で、拠点の区分と、誰がどの区分で切断かとその理由と今の値を読む。道の上へ移すのは WarpToMichi、
 --   占領を変えるのは SetKyotenGun、拠点のつなぎを切るのは BlockTsunagari
 
@@ -23,6 +25,7 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local Stages = require(ReplicatedStorage.Shared.Stages)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ActionService = require(script.Parent.ActionService)
@@ -32,6 +35,7 @@ local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
 local PlayerService = require(script.Parent.PlayerService)
 local ShihaiAreaService = require(script.Parent.ShihaiAreaService)
+local StageService = require(script.Parent.StageService)
 
 local HeitanSetsudanService = {}
 
@@ -41,9 +45,15 @@ local PLAYER_GUN: Gun.Gun = "Mikatagun"
 -- プレイヤーから引く、最後の見回りの判定。戦闘の外と体の無い間は無い
 local hanteiOf: { [Player]: HeitanSetsudan.Hantei } = {}
 
+-- 今のステージが、プレイヤーに切断を掛けないステージか（Stages.luau の playerSetsudanNashi。#159 の伊賀2 の新しい配置）
+local function isMenjo(): boolean
+	return Stages.playerSetsudanNashiKa(StageService.getStage())
+end
+
+-- プレイヤーに切断を掛けるか。地点の判定が切断でも、掛けないステージでは false（能力値・歩く速さ・表示のタグのどれにも使う）
 local function isSetsudan(player: Player): boolean
 	local hantei = hanteiOf[player]
-	return hantei ~= nil and hantei.setsudan
+	return hantei ~= nil and hantei.setsudan and not isMenjo()
 end
 
 local function refreshPlayer(player: Player)
@@ -130,6 +140,9 @@ local function describePlayer(player: Player): { [string]: any }
 		-- 体に当たっている歩く速さ（歩きを止める行動の間は 0）
 		walkSpeed = if humanoid then round(humanoid.WalkSpeed) else nil,
 		hyoji = if character then CollectionService:HasTag(character, HeitanSetsudan.TAG) else false,
+		-- 実際に掛けているか（掛けないステージでは、区分が切断でも false。menjo が true）
+		setsudan = isSetsudan(player),
+		menjo = if isMenjo() then true else nil,
 	}, hanteiOf[player])
 end
 

@@ -25,6 +25,8 @@
 --   個体の出直し・複数人の同時の接近で重ならない）
 -- - Saigo は GundanService の yosuChanged（最終離脱。倒れた本人の台詞の後に、それを受ける台詞を並べる）、Tochaku は TochakuService.tochaku
 -- - どの変化にも最終離脱した上忍（TochakuService.taijoOf）を添える（zaisen と taijo の判断。#184）
+-- - どの変化にも、台詞を選ぶときの拠点の持ち主（KyotenService.list の拠点ごとの軍）を添える（kyotenGun の判断。#159 の
+--   PM判断「救出の呼びかけは今の進みに合わせる」。段が済んだ行は次の順番で選ぶので、そのときの持ち主で決まる）
 -- - 目標の指示（#184 の PM判断 2026-11-11。MokuhyoService）には、開始の行を送り終えた後に、その段階が済んだことを知らせる
 --   （sunda。窓口で台詞を止めている間も知らせる）。目標ごとの先に済ませる段階がそろうまで待たせるのは
 --   MokuhyoService（PM判断 2026-11-12）。戦闘のフェーズを抜けたら、まだ送っていない目標を破棄させる（kecchaku）
@@ -76,6 +78,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Gun = require(ReplicatedStorage.Shared.Gun)
 local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
@@ -250,6 +253,15 @@ local function hidameWoMiharu(members: { Player })
 	end
 end
 
+-- 拠点 ID から引く、今その拠点を持っている軍（変化に添える。表の行の kyotenGun の判断に使う）
+local function kyotenGunOf(): { [string]: Gun.Gun }
+	local result: { [string]: Gun.Gun } = {}
+	for _, kyoten in KyotenService.list() do
+		result[kyoten.id] = kyoten.gun
+	end
+	return result
+end
+
 -- 変化に合う台詞を出す。patrol は見回りで拾った変化と、耐久と体力が変わるたびに拾う変化（台詞を出さなければ記録しない）
 local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 	if not active or not enabled or StageService.getPhase() ~= "Battle" then
@@ -257,6 +269,7 @@ local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 	end
 	local members = StageService.getMembers()
 	henka.taijo = TochakuService.taijoOf()
+	henka.kyotenGun = kyotenGunOf()
 	local picked = SenkyoSerifu.pick(entries, henka, played, sortiedCharacters(members))
 	-- 直接の最終撃破で討ち取りの台詞が出た撃破の Gekiha（印は同じ知らせの1回で取る）
 	local jonin = henka.jonin
@@ -316,6 +329,7 @@ local function erabuGyo(henka: SenkyoSerifu.Henka): { Mokuhyo.TochakuGyo }
 		return gyo
 	end
 	henka.taijo = TochakuService.taijoOf()
+	henka.kyotenGun = kyotenGunOf()
 	local picked = SenkyoSerifu.pick(entries, henka, played, sortiedCharacters(StageService.getMembers()))
 	if #picked == 0 then
 		log(`{describe(henka)} に合う台詞は無かった`)
@@ -605,6 +619,7 @@ local function patrolSekkin()
 	local range = Config.SenkyoSerifu.SekkinRange
 	local butaiList = ButaiService.list()
 	local taijo = TochakuService.taijoOf()
+	local kyotenGun = kyotenGunOf()
 	local henkaList: { SenkyoSerifu.Henka } = {}
 	for _, kyoten in KyotenService.list() do
 		local center = KyotenService.centerOf(kyoten.id)
@@ -618,6 +633,7 @@ local function patrolSekkin()
 					local henka = kyotenHenka("Sekkin", kyoten)
 					henka.butaiJonin = butai.jonin
 					henka.taijo = taijo
+					henka.kyotenGun = kyotenGun
 					table.insert(henkaList, henka)
 				end
 			end

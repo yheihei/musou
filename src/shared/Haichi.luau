@@ -50,6 +50,10 @@ export type Butai = {
 	-- 開始時は戦場に出さず、段階の目標の効果（Dankai.luau の koka の Shutsugen）で出す部隊か（#159 の PM判断 2026-11-20）。
 	-- 率いる上忍も一緒に待ち、出すときに配置の拠点へ現れる。省くと開始時からいる
 	machi: boolean?,
+	-- 率いる上忍が撃破されたら再起させない部隊か（#159 の PM判断 2026-11-20 09:45「No reserves/re-entry for the two opening
+	-- encounter IDs only」）。撃破の時に軍団の予備兵を損耗にして、再起の元を残さない（Gundan.luau の gekiha。撃破されるまでの
+	-- 兵数・予備兵・増援・攻め方は変えない）。上忍の部隊にだけ書ける。省くと今までどおり再起する
+	saikiNashi: boolean?,
 }
 
 -- 試験用ステージの目印の位置。区画の中心からのスタッドで、X は東、Z は南が +
@@ -383,7 +387,9 @@ definitions.Iga2 = {
 -- - 門のある壁（mon）が区画を東西に端から端まで仕切るので、門の口のほかは通れない。一の門だけ開始時に開いている
 -- - 味方軍の本陣は外のハヤテの陣（首領ハヤテ）。味方拠点は一の砦・二の砦を挟むので開始時は孤立している（koritsuKa）。
 --   敵軍の本陣は七の砦（首領は置かない）。一〜三の砦は味方拠点を挟むので開始時は孤立している
--- - 咲耶と狐白の仮の役は二の砦から味方拠点を攻める（敵軍の部隊は敵軍の拠点から始める決まりなので、隣から寄せる）
+-- - 咲耶と狐白の仮の役は二の砦から味方拠点を攻める（敵軍の部隊は敵軍の拠点から始める決まりなので、隣から寄せる）。
+--   この最初の出会いの 2 人は、撃破されたら再起しない（saikiNashi。再起先の六の砦から、閉じた三の門をデータの上で抜けて
+--   来ていた。2026-11-20 の Studio。七の砦の 2 度目の出会いは別の ID の待つ部隊で、今までどおり）
 -- - machi の部隊は段の効果で出す。追手 3 隊（一の砦）、岩爺と上忍 2 人（五の砦）、岩爺・咲耶・狐白（七の砦）
 -- - 脱出地点は味方軍の通常拠点として置く（到達の段の的。最後の門の先で、敵は来ない）
 -- - 八の砦は地図にあるが、この回の段には使わない（PM判断「E8 has no required trigger」）
@@ -425,6 +431,7 @@ definitions.Iga2Shin = {
 			hoshin = "Koryaku",
 			kyoten = "Toride2",
 			yusen = "MikataKyoten",
+			saikiNashi = true,
 		},
 		{
 			id = "TekiKohaku",
@@ -433,6 +440,7 @@ definitions.Iga2Shin = {
 			hoshin = "Koryaku",
 			kyoten = "Toride2",
 			yusen = "MikataKyoten",
+			saikiNashi = true,
 		},
 		{ id = "Teki1", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride1" },
 		{ id = "Teki2", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride2" },
@@ -1023,6 +1031,12 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 			table.insert(
 				problems,
 				`待つ部隊 {butai.id} に率いる上忍がいない（待つのは上忍の部隊だけ）`
+			)
+		end
+		if butai.saikiNashi and not butai.jonin then
+			table.insert(
+				problems,
+				`再起させない部隊 {butai.id} に率いる上忍がいない（再起するのは上忍だけ）`
 			)
 		end
 		local heisu = Haichi.heisuOf(haichi.stageId, butai.id)

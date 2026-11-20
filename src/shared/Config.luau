@@ -2371,6 +2371,14 @@ export type TsuijuSection = {
 	OkureKyori: number,
 	OkureByo: number,
 	YarinaoshiMachi: number,
+	Kogeki: {
+		Suru: boolean,
+		Hani: number,
+		Todoku: number,
+		Kankaku: number,
+		KiruMa: number,
+		Damage: number,
+	},
 }
 
 export type Config = {
@@ -8553,6 +8561,18 @@ local Config: Config = {
 		OkureByo = 6,
 		-- 体を出せなかった（地面が無い、拠点がまだ読めない）ときに、次に試すまでの秒数
 		YarinaoshiMachi = 1,
+		-- 近くの敵軍の下忍の個体への攻撃（#159 の PM判断 2026-11-20「bring opening toward actual fighting at Ally… not passive
+		-- props」。仮の値で、通常のプレイの後に決め直す）。付いてくる前（拠点に立つ間）も後も、Hani 以内で一番近い個体へ向いて、
+		-- 下忍の攻撃のモーションを流し、KiruMa 秒後に Todoku 以内なら Damage を与える（下忍の体力は Genin 節の MaxHealth 30）。
+		-- 撃破はプレイヤーの撃破数に数えない。上忍・首領は狙わない（将との勝負はプレイヤーのもの）。本人は倒れない・狙われない
+		Kogeki = {
+			Suru = true, -- 攻撃するか（false で前の「立っているだけ」に戻る）
+			Hani = 9, -- 狙う相手を探す距離（スタッド。相手の体の半径を引いた水平の距離）
+			Todoku = 7, -- 斬る瞬間に当たる距離（スタッド。同じ測り方）
+			Kankaku = 2, -- 1 人の攻撃の間隔（秒）
+			KiruMa = 0.3, -- 攻撃を始めてから当てるまでの秒数（Genin 節の KiruMa と同じ。モーションの区間に合わせてある）
+			Damage = 10, -- 1 回のダメージ（下忍は 3 回で倒れる。4 人が当て続けて 1 分に約 40 体）
+		},
 	},
 }
 

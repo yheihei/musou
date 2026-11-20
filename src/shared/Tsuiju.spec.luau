@@ -184,3 +184,37 @@ test(
 		expect(params.OkureKyori < params.UtsusuKyori).toBe(true)
 	end
 )
+
+test(
+	"攻撃は間隔が空いてから。狙うのは範囲の中で体の縁が一番近い相手で、範囲の外は狙わない（#159）",
+	function()
+		local kogeki = params.Kogeki
+		expect(kogeki.Suru).toBe(true)
+		expect(Tsuiju.kogekiDekiruka(nil, 0)).toBe(true)
+		expect(Tsuiju.kogekiDekiruka(10, 10 + kogeki.Kankaku - 0.01)).toBe(false)
+		expect(Tsuiju.kogekiDekiruka(10, 10 + kogeki.Kankaku)).toBe(true)
+		expect(Tsuiju.kogekiAiteOf(0, 0, {})).toBe(nil)
+		-- 範囲のすぐ外（体の縁まで Hani + 0.1）は狙わず、縁がちょうど Hani なら狙う
+		expect(Tsuiju.kogekiAiteOf(0, 0, { { x = kogeki.Hani + 1.1, z = 0, radius = 1 } })).toBe(nil)
+		expect(Tsuiju.kogekiAiteOf(0, 0, { { x = kogeki.Hani + 1, z = 0, radius = 1 } })).toBe(1)
+		-- 中心は遠くても、体の大きい相手の縁のほうが近ければそちら
+		local mato = {
+			{ x = 6, z = 0, radius = 1 },
+			{ x = 0, z = -7, radius = 3 },
+			{ x = -8, z = 0, radius = 1 },
+			{ x = 0, z = 4.5, radius = 0 },
+		}
+		expect(Tsuiju.kogekiAiteOf(0, 0, mato)).toBe(2)
+		expect(Tsuiju.kogekiAiteOf(100, 100, mato)).toBe(nil)
+		-- 同じ距離は先の番号
+		expect(Tsuiju.kogekiAiteOf(0, 0, { { x = 5, z = 0, radius = 1 }, { x = -5, z = 0, radius = 1 } })).toBe(1)
+		-- 斬る瞬間に届くのは Todoku まで（狙う範囲より狭い。離れた相手には空振りする）
+		expect(kogeki.Todoku <= kogeki.Hani).toBe(true)
+		expect(Tsuiju.todokuka(kogeki.Todoku + 1, 0, 1)).toBe(true)
+		expect(Tsuiju.todokuka(kogeki.Todoku + 1.1, 0, 1)).toBe(false)
+		expect(Tsuiju.todokuka(0, 0, 0)).toBe(true)
+		-- 下忍を倒すのに 2 回以上かかる（1 回で消さない）
+		expect(kogeki.Damage < Config.Genin.MaxHealth).toBe(true)
+		expect(kogeki.KiruMa < kogeki.Kankaku).toBe(true)
+	end
+)

@@ -10,7 +10,8 @@
 -- - 体は、本番の体が無い仮の役（Characters.luau の kari）なので、上忍の個体と同じく味方軍の下忍の型紙を借りる
 --   （JoninKarada.kariKaradaOf・scaleOf、KaradaService.readyBodyOf・scaleBody）。武器は持たせず、頭上に表示名の名札を付ける
 --   （Appearance.attachNameTag）。型紙を組めていなければ R15 の仮の見た目（Appearance.createModel）
--- - 戦わない・倒れない。体は workspace.Tsuiju に置き、EnemyService・JoninKotaiService・CombatService のどの表にも入れず、
+-- - 近くの敵軍の下忍の個体を間隔ごとに攻撃する（kogeki。Config.luau の Tsuiju 節の Kogeki。#159 の PM判断 2026-11-20 の
+--   「立っているだけにしない」の最初の形。上忍・首領は狙わない）。倒れない・狙われない。体は workspace.Tsuiju に置き、EnemyService・JoninKotaiService・CombatService のどの表にも入れず、
 --   軍の Attribute（Gun）も付けないので、攻撃の的にも当たり判定の対象にもならない。衝突は味方軍の個体のグループ
 --   （CollisionGroups.MIKATAGUN）で、プレイヤーにも両軍の個体にもぶつからない（落石の岩には止まる）
 -- - 追う相手はパーティのリーダー（出撃メンバーの中にいて、生きている）。いない・倒れている間は生きている出撃メンバーの先頭。
@@ -35,12 +36,14 @@ local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local JoninKarada = require(ReplicatedStorage.Shared.JoninKarada)
 local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
+local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local DankaiService = require(script.Parent.DankaiService)
+local EnemyService = require(script.Parent.EnemyService)
 local KaradaService = require(script.Parent.KaradaService)
 local KyotenService = require(script.Parent.KyotenService)
 local PartyService = require(script.Parent.PartyService)
@@ -89,6 +92,11 @@ type Kiroku = {
 	-- 相手の近くへ直接移した回数と、体を出し直した回数
 	utsushita: number,
 	dashinaoshi: number,
+	-- 前に攻撃を始めた時刻と、攻撃を始めた回数・当てた回数・とどめを刺した数
+	kogekiAt: number?,
+	kogekiKazu: number,
+	atari: number,
+	gekiha: number,
 }
 
 local stageId: string? = nil
@@ -338,6 +346,71 @@ local function ou(kiroku: Kiroku, karada: Karada, aite: BasePart?, aiteName: str
 	end
 end
 
+local trackOf: (karada: Karada, content: string) -> AnimationTrack
+
+-- 近くの敵軍の下忍の個体を攻撃する（Config.luau の Tsuiju 節の Kogeki。決まりは Tsuiju.luau）。付いてくる前（拠点に立つ間）も
+-- 後も、間隔が空いていれば一番近い個体へ向き、下忍の攻撃のモーションを流して、斬る瞬間にまだ届けばダメージを与える。
+-- 攻撃した人を渡さないので、プレイヤーの撃破数には数えない。歩いている間は向きを変えない（歩く向きのまま振る）
+local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
+	if not Tsuiju.kogekiDekiruka(kiroku.kogekiAt, now) or StageService.getPhase() ~= "Battle" then
+		return
+	end
+	local here = karada.root.Position
+	local targets = EnemyService.getTargets("Tekigun")
+	local mato: { Tsuiju.Mato } = {}
+	for index, target in targets do
+		mato[index] = { x = target.position.X, z = target.position.Z, radius = target.radius }
+	end
+	local ban = Tsuiju.kogekiAiteOf(here.X, here.Z, mato)
+	if not ban then
+		return
+	end
+	local target = targets[ban]
+	kiroku.kogekiAt = now
+	kiroku.kogekiKazu += 1
+	if karada.humanoid.MoveDirection.Magnitude < 0.1 and not karada.root.Anchored then
+		local saki = Vector3.new(target.position.X, here.Y, target.position.Z)
+		if (saki - here).Magnitude > 0.1 then
+			karada.root.CFrame = CFrame.lookAt(here, saki)
+		end
+	end
+	local body: Motions.Body? = if karada.hone then "Bone" else nil
+	local content = Motions.geninContentOf("Attack", body)
+	if content then
+		local track = trackOf(karada, content)
+		track.Priority = Enum.AnimationPriority.Action
+		MotionPlayer.play(track, {
+			source = Motions.geninSourceOf("Attack", body),
+			fade = Config.GeninMotion.ActionFade,
+			endFade = Config.GeninMotion.AttackEndFade,
+			looped = false,
+			hold = false,
+		})
+	end
+	local stamp = kai
+	local model = target.ref
+	local radius = target.radius
+	task.delay(Config.Tsuiju.Kogeki.KiruMa, function()
+		if stamp ~= kai or kiroku.karada ~= karada or ochita(karada) then
+			return
+		end
+		local there = EnemyService.positionOf(model)
+		if not there then
+			return
+		end
+		local now2 = karada.root.Position
+		if not Tsuiju.todokuka(there.X - now2.X, there.Z - now2.Z, radius) then
+			return
+		end
+		if EnemyService.damage(model, Config.Tsuiju.Kogeki.Damage, nil) then
+			kiroku.atari += 1
+			if not EnemyService.isAlive(model) then
+				kiroku.gekiha += 1
+			end
+		end
+	end)
+end
+
 -- 間隔ごとの見直し。体を出し、落ちた体を消し、付いてくる人物を進める（片付けはロビーへ戻った知らせで行う）
 local function minaosu(now: number)
 	if #kirokuList == 0 then
@@ -358,10 +431,13 @@ local function minaosu(now: number)
 		if karada and kiroku.tsuiju then
 			ou(kiroku, karada, aite, aiteName, now)
 		end
+		if karada then
+			kogeki(kiroku, karada, now)
+		end
 	end
 end
 
-local function trackOf(karada: Karada, content: string): AnimationTrack
+function trackOf(karada: Karada, content: string): AnimationTrack
 	local track = karada.tracks[content]
 	if track then
 		return track
@@ -478,6 +554,10 @@ local function onStarted(info: StageService.StartInfo)
 			okureSince = nil,
 			utsushita = 0,
 			dashinaoshi = 0,
+			kogekiAt = nil,
+			kogekiKazu = 0,
+			atari = 0,
+			gekiha = 0,
 		})
 	end
 end
@@ -507,7 +587,7 @@ local function registerDebugCommands()
 			.. "キャラクター ID id・表示名 name・付いてくる状態か tsuiju・その理由 riyu（Dan・Seiatsu・Madoguchi）・付いてくる前の"
 			.. "拠点 kyoten・きっかけの段 dan か拠点 seiatsu・体の種類 karada（Bone・R15。出ていなければ無い）・位置 ichi・"
 			.. "追っている相手 aite・向かう位置 saki・相手までの水平の距離 kyori・流しているモーション ido・相手の近くへ直接移した"
-			.. "回数 utsushita・体を出し直した回数 dashinaoshi",
+			.. "回数 utsushita・体を出し直した回数 dashinaoshi・攻撃を始めた回数 kogeki・当てた回数 atari・とどめの数 gekiha",
 		function()
 			local aite, aiteName = aiteOf()
 			local hitobito = {}
@@ -537,6 +617,9 @@ local function registerDebugCommands()
 					ido = if karada then karada.ido else nil,
 					utsushita = kiroku.utsushita,
 					dashinaoshi = kiroku.dashinaoshi,
+					kogeki = kiroku.kogekiKazu,
+					atari = kiroku.atari,
+					gekiha = kiroku.gekiha,
 				})
 			end
 			return HttpService:JSONEncode({ stage = stageId, aite = aiteName, hito = hitobito })

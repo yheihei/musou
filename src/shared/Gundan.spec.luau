@@ -875,6 +875,49 @@ for _, gun in Gun.list do
 	)
 
 	test(
+		`{gun}: 再起させない軍団（saikiNashi。#159）の上忍が撃破されたら、予備兵を敗走の損耗にして再起しない。残った部隊は戦い続け、尽きたら退場する`,
+		function()
+			local state = newState()
+			local gundan = getOf(state, id)
+			gundan.saikiNashi = true
+			local before = Gundan.soheiryokuOf(state, gun)
+			local jotai, counted = Gundan.gekiha(state, id, 100)
+			expect(jotai).toBe("Saikimachi")
+			expect(counted).toBe(true)
+			expect(gundan.reason).toBe("NoYobihei")
+			expect(gundan.yobihei).toBe(0)
+			expect(gundan.sonmo.Haiso).toBe(60)
+			-- 率いていた部隊は上忍なしで残る（現役の兵は減らさない）
+			expect(gundan.heisu[id]).toBe(30)
+			expect(Gundan.soheiryokuOf(state, gun)).toBe(before - 60)
+			-- 時間がたっても再起しない
+			expect(Gundan.isSaikiReady(gundan, 100 + PARAMS.SaikiDelay, PARAMS)).toBe(false)
+			local health, failure = Gundan.saiki(state, id, kyoten, 100 + PARAMS.SaikiDelay, nil, PARAMS)
+			expect(health).toBe(nil)
+			expect(failure).toBe("NoYobihei")
+			-- 残った部隊が尽きたら退場する
+			expect(Gundan.removeButai(state, id, "Haiso")).toBe(30)
+			expect(gundan.jotai).toBe("Taijo")
+			expect(Gundan.zanheiryokuOf(gundan)).toBe(0)
+			expectKensaOk(state)
+			-- 率いる部隊を先に失っていれば、撃破でその場で退場する
+			local other = newState()
+			local lone = getOf(other, id)
+			lone.saikiNashi = true
+			expect(Gundan.removeButai(other, id, "Haiso")).toBe(30)
+			expect(Gundan.gekiha(other, id, 100)).toBe("Taijo")
+			expect(lone.yobihei).toBe(0)
+			expect(lone.sonmo.Haiso).toBe(90)
+			expectKensaOk(other)
+			-- 印の無い軍団は今までどおり予備兵を残して再起を待つ
+			local futsu = newState()
+			expect(Gundan.gekiha(futsu, id, 100)).toBe("Saikimachi")
+			expect(getOf(futsu, id).yobihei).toBe(60)
+			expect(getOf(futsu, id).reason).toBe(nil)
+		end
+	)
+
+	test(
 		`{gun}: 上忍撃破＋兵あり。再起待ちの後、予備兵から再起の損耗を払って再起先に戻り、再編に入らずに増援で進み、増援の合流で健在に戻る`,
 		function()
 			local state = newState()
@@ -2246,5 +2289,36 @@ test(
 			end
 			expectKensaOk(state)
 		end
+	end
+)
+
+test(
+	"伊賀2 の新しい配置: 最初の出会いの咲耶と狐白の軍団だけが再起させない印を持つ（追手と後の段の出会いは今までどおり）",
+	function()
+		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		local state = Gundan.forStage("Iga2Shin", PARAMS) :: Gundan.State
+		local nashi = {}
+		for _, butai in haichi.butai do
+			if butai.saikiNashi then
+				table.insert(nashi, butai.id)
+			end
+		end
+		table.sort(nashi)
+		expect(nashi).toEqual({ "TekiKohaku", "TekiSakuya" })
+		for _, gundan in Gundan.list(state) do
+			expect(gundan.saikiNashi == true).toBe(gundan.id == "TekiSakuya" or gundan.id == "TekiKohaku")
+		end
+		-- 撃破まで（開始時の兵数・予備兵）は印の無い上忍の軍団と同じ決まり
+		local sakuya = getOf(state, "TekiSakuya")
+		local heisu = Haichi.heisuOf("Iga2Shin", "TekiSakuya") :: number
+		expect(Gundan.genzaiheiOf(sakuya)).toBe(heisu)
+		expect(sakuya.yobihei).toBe(heisu * PARAMS.YobiheiRate)
+		expect(Gundan.gekiha(state, "TekiSakuya", 100)).toBe("Saikimachi")
+		expect(sakuya.yobihei).toBe(0)
+		expect(Gundan.isSaikiReady(sakuya, 100 + PARAMS.SaikiDelay, PARAMS)).toBe(false)
+		-- 待つ部隊（七の砦の 2 度目の出会い）は、出したときも印が付かない
+		expect(Gundan.dasuMachi(state, haichi, "TekiSakuyaAto", PARAMS)).toBe(nil)
+		expect(getOf(state, "TekiSakuyaAto").saikiNashi).toBe(nil)
+		expectKensaOk(state)
 	end
 )

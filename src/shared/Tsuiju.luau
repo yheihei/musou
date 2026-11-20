@@ -8,6 +8,8 @@
 -- - 相手の後ろの、人物ごとに決まった位置へ歩く（sakiOf）。相手がその場で向きを変えただけでは位置を取り直さない
 --   （torinaosuka。取り直すと、相手が回るたびに周りを回ってしまう）
 -- - 相手から離れすぎたとき、高さが違いすぎるとき、決まった位置から遠いまま追いつけないときは、相手の近くへ直接移す（utsusuka）
+-- - 付いてくる前も後も、近くの敵軍の下忍の個体を間隔ごとに攻撃する（kogekiDekiruka・kogekiAiteOf・todokuka。#159 の PM判断
+--   2026-11-20 の「立っているだけにしない」の最初の形。上忍・首領は狙わず、本人は狙われない）
 
 local Config = require("./Config")
 local Dankai = require("./Dankai")
@@ -120,6 +122,40 @@ end
 function Tsuiju.utsusuka(kyori: number, takasa: number, okureByo: number): boolean
 	local params = Config.Tsuiju
 	return kyori > params.UtsusuKyori or math.abs(takasa) > params.UtsusuTakasa or okureByo >= params.OkureByo
+end
+
+-- 攻撃の的（敵軍の下忍の個体）。位置と体の半径
+export type Mato = { x: number, z: number, radius: number }
+
+-- 体の半径 radius の相手までの、体の縁からの水平の距離（重なっていれば 0）。(dx, dz) は相手までの水平の差
+local function fuchiKyori(dx: number, dz: number, radius: number): number
+	return math.max(math.sqrt(dx * dx + dz * dz) - radius, 0)
+end
+
+-- 攻撃を始められるか。saigo は前に攻撃を始めた時刻（まだなら nil）。攻撃しない設定（Kogeki の Suru）なら false
+function Tsuiju.kogekiDekiruka(saigo: number?, now: number): boolean
+	local params = Config.Tsuiju.Kogeki
+	return params.Suru and (saigo == nil or now - saigo >= params.Kankaku)
+end
+
+-- (hx, hz) に立つ人物が狙う相手の、mato の中の番号。体の縁までの水平の距離が Hani 以内で一番近い相手（同じ距離は先の番号）。
+-- 範囲に誰もいなければ nil
+function Tsuiju.kogekiAiteOf(hx: number, hz: number, mato: { Mato }): number?
+	local best: number? = nil
+	local bestKyori = Config.Tsuiju.Kogeki.Hani
+	for ban, item in mato do
+		local kyori = fuchiKyori(item.x - hx, item.z - hz, item.radius)
+		if kyori <= bestKyori and (best == nil or kyori < bestKyori) then
+			best = ban
+			bestKyori = kyori
+		end
+	end
+	return best
+end
+
+-- 斬る瞬間に当たるか。(dx, dz) は相手までの水平の差、radius は相手の体の半径
+function Tsuiju.todokuka(dx: number, dz: number, radius: number): boolean
+	return fuchiKyori(dx, dz, radius) <= Config.Tsuiju.Kogeki.Todoku
 end
 
 return Tsuiju

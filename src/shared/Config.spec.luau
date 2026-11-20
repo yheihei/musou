@@ -3305,6 +3305,14 @@ local SNAPSHOT = {
 		OkureKyori = 25,
 		OkureByo = 6,
 		YarinaoshiMachi = 1,
+		Kogeki = {
+			Suru = true,
+			Hani = 9,
+			Todoku = 7,
+			Kankaku = 2,
+			KiruMa = 0.3,
+			Damage = 10,
+		},
 	},
 }
 

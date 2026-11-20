@@ -80,6 +80,11 @@ export type Stage = {
 	-- （Ketchaku.luau）の話者にも置けない（mugonKa。検査は SenkyoSerifu.check と Ketchaku.spec）。軍団の知らせ（一時退避・
 	-- 撤退の札）は台詞ではないので今までどおり出す。省くと誰も黙らせない
 	mugon: { string }?,
+	-- このステージでは、プレイヤーに兵站切断（HeitanSetsudan.luau。能力値 0.8 と青い縁取り）を掛けないか（#159 の PM判断
+	-- 2026-11-20 09:45「do not make the intended in-castle rescue route start under continuous player supply penalty…
+	-- narrow stage-local exemption」）。道筋が切断の区域を通るしかないステージで使う。拠点の区分・兵站線・部隊と上忍の切断・
+	-- 攻略と帰還の判断は変えない（プレイヤーへの反映だけを外す。HeitanSetsudanService）。省くと今までどおり掛ける
+	playerSetsudanNashi: boolean?,
 }
 
 local Stages = {}
@@ -238,6 +243,9 @@ local definitions: { [string]: Stage } = {
 		gundan = true,
 		-- 味方拠点を攻める最初の出会いの 2 人は一言も喋らない（七の砦の 2 度目の出会い KariSakuyaAto・KariKohakuAto は別の ID）
 		mugon = { "KariSakuya", "KariKohaku" },
+		-- 城の中の味方拠点は外のハヤテの陣から切れていて、救出の道筋はずっと切断の区域を通る。一の砦・二の砦を落とすことを
+		-- 隠れた前提にしないよう、プレイヤーには切断を掛けない（通常のプレイの後に見直す）
+		playerSetsudanNashi = true,
 	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。
 	-- 出撃前の画面の開発確認用の欄（SHIKEN_ENTRY）か、窓口の Shutsugeki で出撃する
@@ -293,6 +301,13 @@ function Stages.mugonKa(stageId: string?, characterId: string): boolean
 	local stage = if stageId then definitions[stageId] else nil
 	local mugon = if stage then stage.mugon else nil
 	return mugon ~= nil and table.find(mugon, characterId) ~= nil
+end
+
+-- ステージ stageId が、プレイヤーに兵站切断を掛けないステージか（ステージの定義の playerSetsudanNashi）。ステージが無ければ
+-- （戦闘の外を含む）false
+function Stages.playerSetsudanNashiKa(stageId: string?): boolean
+	local stage = if stageId then definitions[stageId] else nil
+	return stage ~= nil and stage.playerSetsudanNashi == true
 end
 
 -- ステージの軍のクラン。味方軍はストーリーのクラン、敵軍は敵軍のクラン

@@ -257,3 +257,15 @@ test(
 		end
 	end
 )
+
+test(
+	"プレイヤーに兵站切断を掛けないのは、伊賀2 の新しい配置だけ（#159。ステージが無ければ掛ける）",
+	function()
+		for id, stage in Stages.definitions do
+			expect(Stages.playerSetsudanNashiKa(id)).toBe(id == "Iga2Shin")
+			expect(stage.playerSetsudanNashi == true).toBe(id == "Iga2Shin")
+		end
+		expect(Stages.playerSetsudanNashiKa(nil)).toBe(false)
+		expect(Stages.playerSetsudanNashiKa("Nowhere")).toBe(false)
+	end
+)

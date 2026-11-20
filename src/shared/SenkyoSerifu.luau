@@ -38,6 +38,10 @@
 --   （担当の拠点。令の守る拠点など）、kyoten に拠点 ID を置くとその拠点を指す
 -- - どのきっかけでも、zaisen に上忍のキャラクター ID を置くと、その上忍が最終離脱していないときだけ流れる（一時退避の間は
 --   戦場にいる扱い）。taijo に置くと、その上忍が最終離脱した後だけ流れる（アウンの生死で分かれる台詞。#184）
+-- - どのきっかけでも、kyotenGun に「拠点 ID = 軍」を置くと、発火したときに、置いた拠点の全部をその軍が持っているときだけ
+--   流れる（#159 の PM判断「救出の呼びかけは今の進みに合わせる」。伊賀2 の新しい配置の、襲来の段が済んだときの結の行）。
+--   今の持ち主が分からない拠点（変化に今の持ち主の表が無い・表にその拠点が無い）の行は流さない（古い行き先を言うより黙る。
+--   kyotenGunMatches）。拠点は配置（Haichi.luau）の拠点（check）
 -- - by は、倒した出撃メンバーが使っているキャラクターの ID。操作キャラクターの差し込み（刃が敵の上忍を倒したなど）に使う
 -- - どのきっかけでも、kaishiGo を true にした行は、開始の会話の途中に発火したら、開始の行を送り終えた後へ回す
 --   （#184 の PM判断 2026-11-13 09:42。伊賀1の B25・B26。開始の問答と台本の待ちへ割り込ませない。atoHeMawasu）。
@@ -51,6 +55,7 @@ local Characters = require("./Characters")
 local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Gun = require("./Gun")
+local Haichi = require("./Haichi")
 local Hikei = require("./Hikei")
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
@@ -94,6 +99,8 @@ export type Entry = {
 	zaisen: string?,
 	-- この上忍が最終離脱した後だけ流れる（キャラクター ID）
 	taijo: string?,
+	-- 今、この拠点をこの軍が持っているときだけ流れる（拠点 ID から引く軍。置いた拠点の全部が合うとき）
+	kyotenGun: { [string]: Gun.Gun }?,
 	hikei: string?,
 	by: string?,
 	seconds: number?,
@@ -139,6 +146,8 @@ export type Henka = {
 	by: string?,
 	-- 最終離脱した上忍のキャラクター ID（どのきっかけでも。zaisen と taijo の判断に使う。#184）
 	taijo: { [string]: boolean }?,
+	-- 拠点 ID から引く、今その拠点を持っている軍（どのきっかけでも。kyotenGun の判断に使う。#159）
+	kyotenGun: { [string]: Gun.Gun }?,
 	-- 将の個体から、いちばん近い出撃メンバーまでの水平の距離（Soguu）
 	kyori: number?,
 	-- 交戦を始めてからの、自分の部隊と相手の部隊の交戦の損害（Oshi）
@@ -289,6 +298,9 @@ local definitions: { [string]: { Entry } } = {
 	-- - 咲耶と狐白の最初の出会い（KariSakuya・KariKohaku）は一言も喋らない（Stages.luau の mugon）。行を置かない
 	-- - 三の砦・四の砦はどちらが先でも成り立つ文にする（もう 1 人がいる前提にしない）。受ける結と令の行は、まだ味方拠点で
 	--   戦っている間（襲来の段の前に砦を落としたとき）は離れた所からの声になる
+	-- - 襲来の段が済んだときの結の行き先の一言は、そのときまだ敵軍が持っている砦だけを言う（kyotenGun。#159 の PM判断
+	--   「救出の呼びかけは今の進みに合わせる」）。両方とも敵軍なら 2 人、片方だけなら残る 1 人、両方とも味方軍なら結の行は
+	--   出さない（令の行だけ。続けて救出の段の行が出る）
 	-- - 脱出の成功の一言は、最後の段が済むとすぐ決着に入るのでここに置かない（Ketchaku.luau の stageShime の Iga2ShinDasshutsu）
 	-- - 目標は知らせの並びに残して出ている（Dankai.luau）ので、台詞は行き先を短く言うだけにする
 	Iga2Shin = {
@@ -304,11 +316,31 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "KariRei",
 			hyojo = "Tsujo",
 		},
+		-- 結の行き先の一言は、まだ敵軍が持っている砦で 3 つに分ける（どれか 1 本だけ。両方とも味方軍なら出さない）
 		{
 			id = "Iga2ShinShurai2",
 			kari = true,
 			kikkake = "Dankai",
 			dan = "Shurai",
+			kyotenGun = { Toride3 = "Tekigun", Toride4 = "Tekigun" },
+			speaker = "KariYui",
+			hyojo = "Ikari",
+		},
+		{
+			id = "Iga2ShinShurai2Anne",
+			kari = true,
+			kikkake = "Dankai",
+			dan = "Shurai",
+			kyotenGun = { Toride3 = "Tekigun", Toride4 = "Mikatagun" },
+			speaker = "KariYui",
+			hyojo = "Ikari",
+		},
+		{
+			id = "Iga2ShinShurai2Shion",
+			kari = true,
+			kikkake = "Dankai",
+			dan = "Shurai",
+			kyotenGun = { Toride3 = "Mikatagun", Toride4 = "Tekigun" },
 			speaker = "KariYui",
 			hyojo = "Ikari",
 		},
@@ -534,6 +566,24 @@ local function kyotenMatches(entry: Entry, henka: Henka): boolean
 	return shubi ~= nil and henka.shubi ~= nil and table.find(henka.shubi, shubi) ~= nil
 end
 
+-- 表の行 entry の拠点の持ち主の条件（kyotenGun）が、今の持ち主 ima（拠点 ID から引く軍）に合うか。条件の無い行は合う。
+-- 条件のある行は、置いた拠点の全部を、置いた軍が今持っているときだけ合う。ima が無い・ima にその拠点が無いときは合わない
+function SenkyoSerifu.kyotenGunMatches(entry: Entry, ima: { [string]: Gun.Gun }?): boolean
+	local joken = entry.kyotenGun
+	if joken == nil then
+		return true
+	end
+	if ima == nil then
+		return false
+	end
+	for kyotenId, gun in joken do
+		if ima[kyotenId] ~= gun then
+			return false
+		end
+	end
+	return true
+end
+
 -- 発火の表の1行が、変化に合うか
 function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): boolean
 	local p = params or Config.SenkyoSerifu
@@ -546,6 +596,9 @@ function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): bool
 		return false
 	end
 	if entry.taijo and not (taijo and taijo[entry.taijo]) then
+		return false
+	end
+	if not SenkyoSerifu.kyotenGunMatches(entry, henka.kyotenGun) then
 		return false
 	end
 	if kikkake == "Kaishi" then
@@ -722,6 +775,12 @@ end
 local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry }, problems: { string })
 	local npcs = npcsOf(stage)
 	local tsuiju = tsuijuOf(stage)
+	-- ステージの配置の拠点 ID（kyotenGun の拠点を確かめる）
+	local haichiKyoten: { [string]: boolean } = {}
+	local haichi = Haichi.get(stage.id)
+	for _, kyoten in if haichi then haichi.kyoten else {} do
+		haichiKyoten[kyoten.id] = true
+	end
 	-- ステージに出る人（NPC と、そのストーリーのクランの操作キャラクターと、付いてくる人物）か
 	local function appears(id: string): boolean
 		local character = Characters.get(id)
@@ -790,6 +849,33 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 		end
 		if entry.hikei ~= nil and not Hikei.get(entry.hikei) then
 			table.insert(problems, `{where} の秘計 {entry.hikei} は無い`)
+		end
+		local kyotenGun = entry.kyotenGun
+		if kyotenGun ~= nil then
+			-- 誤りの文の順を決めるため、拠点 ID の順に見る
+			local kyotenIds = {}
+			for kyotenId in kyotenGun do
+				table.insert(kyotenIds, kyotenId)
+			end
+			table.sort(kyotenIds)
+			if #kyotenIds == 0 then
+				table.insert(problems, `{where} の kyotenGun に拠点が無い`)
+			end
+			for _, kyotenId in kyotenIds do
+				if not haichiKyoten[kyotenId] then
+					table.insert(
+						problems,
+						`{where} の kyotenGun の拠点 {kyotenId} はこのステージの配置に無い`
+					)
+				end
+				local gun = kyotenGun[kyotenId]
+				if not table.find(Gun.list, gun) then
+					table.insert(
+						problems,
+						`{where} の kyotenGun の拠点 {kyotenId} の軍 {tostring(gun)} は無い`
+					)
+				end
+			end
 		end
 	end
 end
