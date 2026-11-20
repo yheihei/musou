@@ -150,6 +150,9 @@ return game:GetService("ServerStorage").DebugCommand:GetAttribute("Response")
 伊賀2 の新しい配置（`Iga2Shin`。#159）の門（区画を東西に仕切る壁と扉。位置は `Haichi.luau` の `mon`、計算は `src/shared/Mon.luau`、置くのは MonService、数値は `Config.luau` の Mon 節）は、`SetMon <門 ID> <true|false>` で開け閉めする（`true` で開ける。開いている門を閉じると「後から閉じた門」になり、敵軍の兵站線のつながりを止め、戦闘の間は外（`kyotenA` の側）に残った出撃メンバーを 0.5 秒おきに中（`kyotenB` の側の口の内側）へ移す）。
 `DumpMon` で、門ごとの開閉（`aki`）・位置・後から閉じたか（`atoKara`）・敵軍の兵站線を止めているか（`tometa`）・各メンバーの側（`gawa`）と、外から中へ移した記録（`kiroku`）を読める。壁と扉は `Workspace.Mon` に置き（扉の Attribute の `Aki`）、プレースには保存しない。
 
+置物の当たり（#129 の PM判断 2026-11-20。伊賀1の蔵の胴と拠点の低い柵に置く、プレイヤーだけを止める見えない当たり。計算は `src/shared/OkimonoAtari.luau`、置くのは OkimonoAtariService、数値は `Config.luau` の OkimonoAtari 節）は、`SetOkimonoAtari <on|off|default>` で使うかを上書きする（出撃している間に打つとすぐ置くか外す。default で `Yuko` に戻す）。
+`DumpOkimonoAtari` で、置いているか（`oiteiru`）・置いたときに道の障壁があったか（`shoheki`）・数（`kazu` の `Kura`・`Saku`）・当たりにしなかった柵の区間（`saku.nuke`。部品の名前と、長さの向き `jiku` の座標 `a`〜`b`）・道が柵の線を横切る口（`kuchi`。門のある口の数 `mon` と、門が無く柵を当たりにしなかった口 `nuke`）・衝突のグループがぶつかる相手（`group`。`Player` だけ true）・当たりから 2 より近い出撃地点と拠点の中心と退避地点（`chiten`。空が正しい）・出撃メンバーの位置と一番近い当たりまでの水平の距離（`member`）・作るときの問題（`mondai`）を見る。
+
 ## ディレクトリ構成
 
 ```
@@ -159,7 +162,7 @@ src/
     DebugCommand  テスト用のサーバーコマンドの窓口
     CollisionGroups  キャラクターの物理の衝突のグループ（両軍の下忍と上忍・首領の個体は、プレイヤーにもほかの個体にもぶつからない）
     PlayerStore  プレイヤーごとの記録を DataStore に保存する共通の部品（読み込みのやり直し、変更を保存済みの記録に当てて書く UpdateAsync、同じ変更を一度だけ当てる履歴、書けるまでの書き直し、退室時と BindToClose の保存、未保存の知らせ、Studio で DataStore を使えないときのメモリ）。進行と特技と秘計の熟練度の記録が使う
-    Services/  KukakuService / HaichiService / PartyService / ProgressService / JukurendoService / SelectionService / TokugiService / StageService / ButaiService / KyotenService / HeitansenService / MichiShohekiService / SaishutsugekiService / JoninService / JoninKotaiService / ShohaiService / ShihaiAreaService / HoshinService / MinimapService / SerifuService / PlayerService / ActionService / DamageService / CameraViewService / EnemyService / GeninKotaiService / CombatService / KotaiFukaService / HikeiService / HyorokoService / RakusekiService / FukuheiService / KishinkaService / DaikatsuService / DaikakeiService / BakuhawanaService / ChohatsuService / HikeiHandanService / SenkyoSerifuService / UchitoriService / GundanService / ZoenService / HonjinBunriService
+    Services/  KukakuService / HaichiService / PartyService / ProgressService / JukurendoService / SelectionService / TokugiService / StageService / ButaiService / KyotenService / HeitansenService / MichiShohekiService / OkimonoAtariService / SaishutsugekiService / JoninService / JoninKotaiService / ShohaiService / ShihaiAreaService / HoshinService / MinimapService / SerifuService / PlayerService / ActionService / DamageService / CameraViewService / EnemyService / GeninKotaiService / CombatService / KotaiFukaService / HikeiService / HyorokoService / RakusekiService / FukuheiService / KishinkaService / DaikatsuService / DaikakeiService / BakuhawanaService / ChohatsuService / HikeiHandanService / SenkyoSerifuService / UchitoriService / GundanService / ZoenService / HonjinBunriService
       KukakuService  ロビーと区画（Workspace.Lobby・Workspace.Stages）の目印の取得と、欠けたときの警告
       HaichiService  ステージの配置（拠点・つながり・部隊・首領）を構成と目印から読み込む。試験用ステージの目印を作る
       ProgressService  プレイヤーごとの進行（開放済みとクリア済みのステージ）の保存（PlayerStore）
@@ -171,6 +174,7 @@ src/
       KyotenService  戦場の拠点の耐久と所属と守備。範囲の中で拠点の軍の下忍が倒れると耐久を減らし、0 で相手の軍に制圧させる。その拠点所属の拠点兵が目標を下回ったら短い待ちの後に不足分を補充し、守備のいない拠点は攻める軍がいる間に耐久を減らす。プレイヤーの制圧数と救援数を数える。ReplicatedStorage.Kyoten の Attribute で複製する
       HeitansenService  兵站線と孤立。拠点の所属とつながりから軍ごとの兵站線を求め直し、孤立した拠点の補充を止める。つながりを通れなくする API と、孤立しない拠点の指定の API と、兵站線の末端の拠点かを引く API を持つ。ReplicatedStorage.Tsunagari の Attribute で複製する
       MichiShohekiService  道の障壁（#129 の可逆の試験）。出撃している間だけ、通れる範囲（拠点の広場・つながりの道・出撃と退避の足場）の外側に柵と岩壁を置き、範囲の外へ出た出撃メンバーを中へ戻す。個体と部隊のデータが範囲に合わせて歩く先・道筋を引く API を持つ
+      OkimonoAtariService  置物の当たり（#129）。出撃している間、区画の蔵の胴と拠点の低い柵に、プレイヤーだけを止める見えない当たりを Workspace.OkimonoAtari に置く（プレースの部品は変えない。両軍の個体は通り抜ける）。道が柵を横切り柵に門の無い所（伊賀の本陣の退避地点への通路）は当たりにしない
       SaishutsugekiService  兵力と再出撃。倒れた出撃メンバーを兵站線につながった最寄りの安全な味方の拠点の足場から再出撃させ、立たせられたら兵力を1使う。安全な拠点が無ければ本陣の退避地点か退避側から保護付きで出す。兵力0で倒れたら heiryokuZero で知らせる。ソロの戦いは兵力を持たず、戦闘中に倒れたら再出撃させずに soloShibo で知らせる
       JoninService  上忍と首領のデータ（能力値・体力・率いる部隊）と被ダメージの受け口。上忍は部隊とともに動き（目的地を差し替えると部隊を離れて歩く）、首領は本陣にとどまる。ReplicatedStorage.Jonin の Attribute で複製する
       JoninKotaiService  実体化圏で上忍と首領（両軍）の個体を出し入れする。個体は名札と体力バーを付け、データの位置と体力に合わせる。敵軍の個体は出撃メンバーを、味方軍の個体は敵軍の下忍を狙い、予備動作の後に型を出して戦う

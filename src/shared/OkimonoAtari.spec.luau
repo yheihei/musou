@@ -1,0 +1,309 @@
+--!strict
+local Config = require("./Config")
+local OkimonoAtari = require("./OkimonoAtari")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+type Hako = OkimonoAtari.Hako
+
+local SETTEI = Config.OkimonoAtari.Saku
+
+local function chikai(a: number, b: number): boolean
+	return math.abs(a - b) < 1e-6
+end
+
+-- Y 軸の周りに kaku（ラジアン）回した箱（Roblox の CFrame.Angles(0, kaku, 0) と同じ軸）
+local function hako(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, kaku: number?): Hako
+	local c, s = math.cos(kaku or 0), math.sin(kaku or 0)
+	return {
+		c = { x = cx, y = cy, z = cz },
+		x = { x = c, y = 0, z = -s },
+		y = { x = 0, y = 1, z = 0 },
+		z = { x = s, y = 0, z = c },
+		h = { x = sx / 2, y = sy / 2, z = sz / 2 },
+	}
+end
+
+-- 柵の部品（tools/place/iga1_kari.luau の低い柵。厚さ 0.8・高さ 3 で、部品の Z が長さ。東西に延びる部品は -90 度、南北は 180 度）
+local function saku(name: string, cx: number, cz: number, nagasa: number, jiku: "X" | "Z"): OkimonoAtari.Saku
+	return { name = name, hako = hako(cx, 1.5, cz, 0.8, 3, nagasa, if jiku == "X" then -math.pi / 2 else math.pi) }
+end
+
+-- 拠点（中心 0, 0、80 × 80）と、縁から 1 外の柵。南だけ真ん中に幅 20 の門がある
+local KYOTEN: { OkimonoAtari.Kyoten } = { { id = "K", x = 0, z = 0, hx = 40, hz = 40 } }
+local function kakomi(): { OkimonoAtari.Saku }
+	return {
+		saku("Kita", 0, -41, 82, "X"),
+		saku("Higashi", 41, 0, 82, "Z"),
+		saku("Minami1", -25.5, 41, 31, "X"),
+		saku("Minami2", 25.5, 41, 31, "X"),
+		saku("Nishi", -41, 0, 82, "Z"),
+	}
+end
+
+-- 道の障壁の通れる範囲の代わり。拠点の縁から 2 広げた四角と、足した四角（minX, maxX, minZ, maxZ）
+local function nakaOf(tashi: { { number } }): (x: number, z: number) -> boolean
+	return function(x: number, z: number): boolean
+		if math.abs(x) <= 42 and math.abs(z) <= 42 then
+			return true
+		end
+		for _, s in tashi do
+			if x >= s[1] and x <= s[2] and z >= s[3] and z <= s[4] then
+				return true
+			end
+		end
+		return false
+	end
+end
+
+local function kekkaOf(kekka: OkimonoAtari.Kekka, name: string): OkimonoAtari.SakuKekka
+	for _, item in kekka.saku do
+		if item.name == name then
+			return item
+		end
+	end
+	error(`柵 {name} が無い`)
+end
+
+-- 当たりの箱の、長さの向きの範囲（小さい順）
+local function hanniOf(item: OkimonoAtari.SakuKekka): { { number } }
+	local list = {}
+	for _, box in item.atari do
+		local _, naga, han = OkimonoAtari.nagateOf(box)
+		table.insert(list, { math.round((naga - han) * 100) / 100, math.round((naga + han) * 100) / 100 })
+	end
+	table.sort(list, function(a, b)
+		return a[1] < b[1]
+	end)
+	return list
+end
+
+test(
+	"蔵の胴は、腰板と白壁をまとめた 1 つの箱になり、向きを変えても同じ大きさ（軒や屋根まで広げない）",
+	function()
+		for _, kaku in { 0, math.pi, math.pi / 6 } do
+			local koshi = hako(100, 1.1, 50, 12.5, 3.4, 14.5, kaku)
+			local d = hako(100, 6.4, 50, 12, 7.2, 14, kaku)
+			local matome = OkimonoAtari.matome({ d, koshi }) :: Hako
+			expect(chikai(matome.h.x, 6.25)).toBe(true)
+			expect(chikai(matome.h.z, 7.25)).toBe(true)
+			-- 下は腰板の下の端 -0.6、上は白壁の上の端 10
+			expect(chikai(matome.c.y - matome.h.y, -0.6)).toBe(true)
+			expect(chikai(matome.c.y + matome.h.y, 10)).toBe(true)
+			expect(chikai(matome.c.x, 100)).toBe(true)
+			expect(chikai(matome.c.z, 50)).toBe(true)
+			expect(matome.x).toEqual(d.x)
+		end
+		expect(OkimonoAtari.matome({})).toBe(nil)
+	end
+)
+
+test("ずれた箱をまとめると、最初の箱の向きで両方を囲む", function()
+	local kaku = math.pi / 2
+	-- 90 度回した箱の X の向きはワールドの -Z
+	local a = hako(0, 1, 0, 4, 2, 2, kaku)
+	local b = hako(0, 1, -6, 4, 2, 2, kaku)
+	local matome = OkimonoAtari.matome({ a, b }) :: Hako
+	expect(chikai(matome.h.x, 5)).toBe(true)
+	expect(chikai(matome.h.z, 1)).toBe(true)
+	expect(chikai(matome.c.z, -3)).toBe(true)
+	expect(chikai(matome.c.x, 0)).toBe(true)
+end)
+
+test("立っている箱と、長い向き", function()
+	expect(OkimonoAtari.tatteiru(hako(0, 0, 0, 1, 3, 10), Config.OkimonoAtari.KatamukiMax)).toBe(true)
+	local nekaseta: Hako = {
+		c = { x = 0, y = 0, z = 0 },
+		x = { x = 1, y = 0, z = 0 },
+		y = { x = 0, y = 0, z = 1 },
+		z = { x = 0, y = -1, z = 0 },
+		h = { x = 1, y = 1, z = 1 },
+	}
+	expect(OkimonoAtari.tatteiru(nekaseta, Config.OkimonoAtari.KatamukiMax)).toBe(false)
+
+	local jiku, naga, han, yoko, atsusa = OkimonoAtari.nagateOf(saku("a", 5, 41, 30, "X").hako)
+	expect(jiku).toBe("X")
+	expect({ chikai(naga, 5), chikai(han, 15), chikai(yoko, 41), chikai(atsusa, 0.4) }).toEqual({
+		true,
+		true,
+		true,
+		true,
+	})
+	jiku, naga, han, yoko = OkimonoAtari.nagateOf(saku("b", 41, -7, 20, "Z").hako)
+	expect(jiku).toBe("Z")
+	expect({ chikai(naga, -7), chikai(han, 10), chikai(yoko, 41) }).toEqual({ true, true, true })
+	-- 斜めの部品は、ワールドの軸に沿わない
+	expect((OkimonoAtari.nagateOf(hako(0, 0, 0, 0.8, 3, 20, math.pi / 4)))).toBe(nil)
+end)
+
+test(
+	"箱を長さの向きで切ると、高さと向きはそのままで、厚みは下限より薄くならない",
+	function()
+		local moto = saku("a", 0, 41, 82, "X").hako
+		local kitta = OkimonoAtari.kiru(moto, "X", 10, 30, 1, 3)
+		expect(chikai(kitta.c.x, 20)).toBe(true)
+		expect(chikai(kitta.c.z, 41)).toBe(true)
+		expect(chikai(kitta.h.z, 10)).toBe(true)
+		expect(chikai(kitta.h.x, 0.5)).toBe(true)
+		expect(kitta.h.y).toBe(moto.h.y)
+		expect(kitta.z).toEqual(moto.z)
+		-- 下限が今の厚みより小さければ、厚みは変えない
+		expect(chikai(OkimonoAtari.kiru(moto, "X", 10, 30, 0.5, 3).h.x, 0.4)).toBe(true)
+		-- 高さの下限を上げると、下の端（床）はそのままで上へ伸びる
+		local takai = OkimonoAtari.kiru(moto, "X", 10, 30, 1, 8)
+		expect(chikai(takai.c.y - takai.h.y, 0)).toBe(true)
+		expect(chikai(takai.c.y + takai.h.y, 8)).toBe(true)
+	end
+)
+
+test("点から箱の足もとまでの水平の距離", function()
+	local box = hako(10, 5, 20, 12.5, 10.6, 14.5, math.pi)
+	expect(OkimonoAtari.suiheiKyori(box, 10, 20)).toBe(0)
+	expect(OkimonoAtari.suiheiKyori(box, 16, 27)).toBe(0)
+	expect(chikai(OkimonoAtari.suiheiKyori(box, 18.25, 20), 2)).toBe(true)
+	expect(chikai(OkimonoAtari.suiheiKyori(box, 10, 10.75), 2)).toBe(true)
+	expect(chikai(OkimonoAtari.suiheiKyori(box, 19.25, 30.25), math.sqrt(18))).toBe(true)
+end)
+
+test(
+	"門のある口（道の障壁の口は幅 40、柵の門は幅 20）は、門の脇の柵も当たりにする",
+	function()
+		-- 南へ出る幅 40 の道
+		local kekka = OkimonoAtari.sakuKukan(kakomi(), KYOTEN, nakaOf({ { -20, 20, 0, 200 } }), SETTEI)
+		for _, item in kekka.saku do
+			expect(item.kyoten).toBe("K")
+			expect(#item.atari).toBe(1)
+			expect(item.nuke).toEqual({})
+		end
+		expect(hanniOf(kekkaOf(kekka, "Minami1"))).toEqual({ { -41, -10 } })
+		expect(hanniOf(kekkaOf(kekka, "Minami2"))).toEqual({ { 10, 41 } })
+		expect(#kekka.kuchi).toBe(1)
+		expect(kekka.kuchi[1].nuke).toBe(false)
+		expect(chikai(kekka.kuchi[1].haba, 40)).toBe(true)
+		expect(chikai(kekka.kuchi[1].aki, 20)).toBe(true)
+		-- 当たりの厚みは下限（見える柵は 0.8）
+		local _, _, _, _, atsusa = OkimonoAtari.nagateOf(kekkaOf(kekka, "Kita").atari[1])
+		expect(chikai(atsusa * 2, SETTEI.AtsusaMin)).toBe(true)
+	end
+)
+
+test(
+	"柵に切れ目の無い口（退避地点への通路）は当たりにせず、その両側だけを当たりにする",
+	function()
+		-- 南の門の道と、北の柵を横切る幅 24 の通路
+		local kekka =
+			OkimonoAtari.sakuKukan(kakomi(), KYOTEN, nakaOf({ { -20, 20, 0, 200 }, { -12, 12, -200, 0 } }), SETTEI)
+		local kita = kekkaOf(kekka, "Kita")
+		expect(hanniOf(kita)).toEqual({ { -41, -12 }, { 12, 41 } })
+		expect(#kita.nuke).toBe(1)
+		expect(chikai(kita.nuke[1].a, -12)).toBe(true)
+		expect(chikai(kita.nuke[1].b, 12)).toBe(true)
+		-- ほかの柵は変わらない
+		for _, name in { "Higashi", "Minami1", "Minami2", "Nishi" } do
+			expect(#kekkaOf(kekka, name).atari).toBe(1)
+			expect(kekkaOf(kekka, name).nuke).toEqual({})
+		end
+		local nuke = 0
+		for _, kuchi in kekka.kuchi do
+			if kuchi.nuke then
+				nuke += 1
+				expect(chikai(kuchi.haba, 24)).toBe(true)
+				expect(kuchi.aki).toBe(0)
+				expect(chikai(kuchi.kara.z, -41)).toBe(true)
+			end
+		end
+		expect(#kekka.kuchi).toBe(2)
+		expect(nuke).toBe(1)
+	end
+)
+
+test(
+	"角をまたぐ口は 1 つに数え、片方の辺に門があれば、もう片方の辺の柵も当たりにする",
+	function()
+		-- 北の柵は東の端に幅 14 の門（x 27〜41）。道は北東の角を斜めに出る（北の辺の x 15〜と、東の辺の z 〜-15）
+		local list = {
+			saku("Kita", -7, -41, 68, "X"),
+			saku("Higashi", 41, 0, 82, "Z"),
+			saku("Minami", 0, 41, 82, "X"),
+			saku("Nishi", -41, 0, 82, "Z"),
+		}
+		local kekka = OkimonoAtari.sakuKukan(list, KYOTEN, nakaOf({ { 15, 200, -200, -15 } }), SETTEI)
+		for _, item in kekka.saku do
+			expect(#item.atari).toBe(1)
+			expect(item.nuke).toEqual({})
+		end
+		expect(#kekka.kuchi).toBe(1)
+		expect(kekka.kuchi[1].nuke).toBe(false)
+		expect(chikai(kekka.kuchi[1].aki, 14)).toBe(true)
+		-- 北の辺の 26 と東の辺の 26
+		expect(chikai(kekka.kuchi[1].haba, 52)).toBe(true)
+
+		-- 門が無ければ、角の両側とも当たりにしない
+		list[1] = saku("Kita", 0, -41, 82, "X")
+		kekka = OkimonoAtari.sakuKukan(list, KYOTEN, nakaOf({ { 15, 200, -200, -15 } }), SETTEI)
+		expect(hanniOf(kekkaOf(kekka, "Kita"))).toEqual({ { -41, 15 } })
+		expect(hanniOf(kekkaOf(kekka, "Higashi"))).toEqual({ { -15, 41 } })
+		expect(kekka.kuchi[1].nuke).toBe(true)
+	end
+)
+
+test(
+	"道の障壁が無い（どこでも通れる）ときは、門があれば全部の柵を当たりにし、門が 1 つも無ければ当たりにしない",
+	function()
+		local doko = function(): boolean
+			return true
+		end
+		local kekka = OkimonoAtari.sakuKukan(kakomi(), KYOTEN, doko, SETTEI)
+		for _, item in kekka.saku do
+			expect(#item.atari).toBe(1)
+			expect(item.nuke).toEqual({})
+		end
+		expect(#kekka.kuchi).toBe(1)
+		expect(chikai(kekka.kuchi[1].haba, 82 * 4)).toBe(true)
+		expect(chikai(kekka.kuchi[1].aki, 20)).toBe(true)
+
+		local tojita = {
+			saku("Kita", 0, -41, 82, "X"),
+			saku("Higashi", 41, 0, 82, "Z"),
+			saku("Minami", 0, 41, 82, "X"),
+			saku("Nishi", -41, 0, 82, "Z"),
+		}
+		kekka = OkimonoAtari.sakuKukan(tojita, KYOTEN, doko, SETTEI)
+		for _, item in kekka.saku do
+			expect(item.atari).toEqual({})
+		end
+		expect(kekka.kuchi[1].nuke).toBe(true)
+	end
+)
+
+test("通れる範囲が柵を横切らなければ、口は無く、全部の柵を当たりにする", function()
+	local kekka = OkimonoAtari.sakuKukan(kakomi(), KYOTEN, nakaOf({}), SETTEI)
+	expect(kekka.kuchi).toEqual({})
+	for _, item in kekka.saku do
+		expect(#item.atari).toBe(1)
+	end
+end)
+
+test(
+	"どの拠点の柵の線にも乗らない部品（遠い・斜め）は、部品をそのまま当たりにする",
+	function()
+		local list = kakomi()
+		local tooi = saku("Tooi", 200, 200, 30, "X")
+		local naname: OkimonoAtari.Saku = { name = "Naname", hako = hako(0, 1.5, 0, 0.8, 3, 20, math.pi / 4) }
+		table.insert(list, tooi)
+		table.insert(list, naname)
+		local kekka = OkimonoAtari.sakuKukan(list, KYOTEN, nakaOf({ { -20, 20, 0, 200 } }), SETTEI)
+		expect(kekkaOf(kekka, "Tooi").kyoten).toBe(nil)
+		expect(kekkaOf(kekka, "Tooi").atari).toEqual({ tooi.hako })
+		expect(kekkaOf(kekka, "Naname").jiku).toBe(nil)
+		expect(kekkaOf(kekka, "Naname").atari).toEqual({ naname.hako })
+		expect(kekkaOf(kekka, "Kita").kyoten).toBe("K")
+	end
+)
+
+test("当たりにする部分が短すぎれば置かない", function()
+	-- 北の柵を横切る通路が、柵の東の端の 0.5 手前まで届く
+	local kekka = OkimonoAtari.sakuKukan(kakomi(), KYOTEN, nakaOf({ { 10, 40.5, -200, 0 } }), SETTEI)
+	expect(hanniOf(kekkaOf(kekka, "Kita"))).toEqual({ { -41, 10 } })
+end)

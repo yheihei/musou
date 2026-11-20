@@ -2381,6 +2381,23 @@ export type TsuijuSection = {
 	},
 }
 
+-- 置物の当たり（OkimonoAtariService。値の説明は下の OkimonoAtari 節）
+export type OkimonoAtariSection = {
+	Yuko: boolean,
+	Kukaku: { string },
+	KatamukiMax: number,
+	ChitenYoyu: number,
+	Saku: {
+		Kizami: number,
+		MiruKyori: number,
+		SotoMax: number,
+		MonHaba: number,
+		NagasaMin: number,
+		AtsusaMin: number,
+		TakasaMin: number,
+	},
+}
+
 export type Config = {
 	Tsuiju: TsuijuSection,
 	Party: PartySection,
@@ -2487,6 +2504,7 @@ export type Config = {
 	TouchControls: TouchControlsSection,
 	SmallScreen: SmallScreenSection,
 	Narukami: NarukamiSection,
+	OkimonoAtari: OkimonoAtariSection,
 }
 
 local Config: Config = {
@@ -8572,6 +8590,34 @@ local Config: Config = {
 			Kankaku = 2, -- 1 人の攻撃の間隔（秒）
 			KiruMa = 0.3, -- 攻撃を始めてから当てるまでの秒数（Genin 節の KiruMa と同じ。モーションの区間に合わせてある）
 			Damage = 10, -- 1 回のダメージ（下忍は 3 回で倒れる。4 人が当て続けて 1 分に約 40 体）
+		},
+	},
+
+	-- 置物の当たり（#129 の PM判断 2026-11-20。本人の「倉庫とか、柵とかに接触判定つけて。通り抜けられないように」。
+	-- OkimonoAtariService、計算は OkimonoAtari.luau）。出撃している間、区画の蔵の胴と拠点の低い柵に、プレイヤーだけを止める
+	-- 見えない当たりを置く（両軍の個体は今までどおり通り抜ける。プレースの部品は変えない）。
+	-- 実物の寸法は 2026-11-20 に編集中のプレースで読んだ（蔵の腰板は 12.5 × 14.5 で白壁の上の端は 10、柵は厚さ 0.8・高さ 3 で
+	-- 拠点の範囲の縁から 1 外）。どれも Studio の歩きでは未確認
+	OkimonoAtari = {
+		Yuko = true, -- 置くか（窓口の SetOkimonoAtari の上書きが先）
+		Kukaku = { "Iga1" }, -- 置く区画（Workspace.Stages の下の名前）。この区画を使うステージに出撃している間だけ置く
+		KatamukiMax = 0.01, -- まっすぐ立っているとみなす、部品の上向きの軸の傾き（上下の成分の 1 からのずれ）。傾いた部品には置かない
+		-- 窓口で知らせる、出撃地点・拠点の中心・退避地点から当たりまでの水平の距離（スタッド）。これより近いと当たりの中に立たせる恐れ
+		ChitenYoyu = 2,
+		-- 柵（OkimonoAtari.sakuKukan）。道の障壁の通れる範囲が柵の線を横切る口のうち、柵に切れ目（門）の無い口は当たりにしない
+		-- （伊賀の本陣の南と東西の、退避地点への通路。当たりにすると本陣と行き来できなくなる）
+		Saku = {
+			Kizami = 0.5, -- 柵の線を刻む幅（スタッド）。口の端はこの幅まで前後する
+			-- 口かを確かめる、柵の線から内と外への距離（スタッド）。柵は縁から 1 外で、外は縁から 3.5（道の障壁の柵の中）を見る
+			MiruKyori = 2.5,
+			SotoMax = 3, -- 拠点を囲む柵とみなす、拠点の範囲の縁から柵までの距離の上限（スタッド）
+			MonHaba = 6, -- 門とみなす、口の中の柵の切れ目の幅の下限（スタッド。体の幅は 2、今の門は 13.4〜20）
+			NagasaMin = 1, -- 当たりにする部分がこれ（スタッド）より短ければ置かない
+			AtsusaMin = 1, -- 当たりの厚みの下限（スタッド。見える柵は 0.8）
+			-- 当たりの高さの下限（スタッド。下の端から。見える柵は 3 で、今は見える高さのまま）。体の下の端は足もとから 2
+			-- （Appearance 節の BoneHipHeight）で柵の上の端との差が 1 しか無く、タッチの自動ジャンプ（StarterPlayer の既定）でも
+			-- 越えうる。歩きで乗り越えるなら、ここを上げる（見える柵より上は見えない壁になる）
+			TakasaMin = 3,
 		},
 	},
 }

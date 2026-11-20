@@ -3421,6 +3421,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Mon = Config.Mon
 	-- 味方軍の前線の拠点の危機の案内（#134。値は KyotenKiki.spec.luau が確かめる）
 	SNAPSHOT.KyotenKiki = Config.KyotenKiki
+	-- 置物の当たり（#129。値は OkimonoAtari.spec.luau が確かめる）
+	SNAPSHOT.OkimonoAtari = Config.OkimonoAtari
 	expect(Config).toEqual(SNAPSHOT)
 	-- 確かめるために消した毒を戻す
 	for _, index in { 4, 5, 6 } do
