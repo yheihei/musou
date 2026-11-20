@@ -1287,6 +1287,15 @@ export type KusariDef = {
 	Honoo: boolean?,
 }
 
+-- 将が追う境界（#159 の PM判断 2026-11-20 15:45。計算は OiKyokai.luau）。Yuko は既定で効かせるか（窓口 SetOiKyokai で切り替える）。
+-- Deru は、軸の距離（moto の拠点の中心から saki の拠点の中心へ向かう軸の上で、プレイヤーの位置を射影した距離。スタッド）が
+-- これを超えたプレイヤーを狙う相手の候補から外す値、Modoru は、外した相手を候補へ戻す値（これを下回るまで外したまま）
+export type OiKyokaiSection = {
+	Yuko: boolean,
+	Deru: number,
+	Modoru: number,
+}
+
 -- 上忍と首領の個体の戦い方。狙う相手を選んで間合いまで近づき、型を出す
 export type KataSection = {
 	AggroRange: number,
@@ -1308,6 +1317,8 @@ export type KataSection = {
 	Kojin: { [string]: { [string]: KataDef } }?,
 	-- 仮の役の試験用の型（#194。既定では出さない）
 	Kari: KariKataSection?,
+	-- 将が追う境界（#159。OiKyokai.luau）。配置の部隊の oiKyokai（Haichi.luau）を持つ将だけに効く
+	OiKyokai: OiKyokaiSection?,
 	-- はめの見張りを持つキャラクター（#108）。Hamari.luau
 	Hamari: { [string]: HamariDef }?,
 	-- 逢魔刻の夕闇の色と、噴き上がる衝撃の見た目（#108）
@@ -5964,6 +5975,17 @@ local Config: Config = {
 		AggroRange = 50, -- 個体からこの距離（スタッド）までの相手を狙う
 		-- 上忍が戻る位置（率いる部隊の位置）から、追いかけて離れてよい距離（スタッド）。首領は本陣の範囲の中を追いかける
 		ChaseRadius = 40,
+		-- 将が追う境界（#159 の PM判断 2026-11-20 15:45「E7-only boss pursuit boundary at the E6/E7 approach」。計算は OiKyokai.luau）。
+		-- 配置の部隊の oiKyokai（Haichi.luau。今は Iga2Shin の七の砦の 3 部隊だけ）を持つ将は、moto の拠点の中心から saki の拠点の
+		-- 中心へ向かう軸の上で、射影した距離が Deru を超えたプレイヤーを狙う相手の候補から外し、Modoru を下回るまで外したままにする
+		-- （行き来のばたつき止め）。saki の側だけを切る（円にしない）。体力・のけぞり・ダメージ・型・再起・段は変えない。
+		-- 外の相手でも、その将を AttackerMemory 秒以内に攻撃していれば狙う（OiKyokai.hazusu。外から一方的に攻撃されない）。
+		-- 持ち場（率いる部隊の位置）が moto の拠点の中心にある間は、ChaseRadius + Maai（45）が先に効いて境界まで追わない。
+		-- 境界が効くのは、部隊が saki の側へ出ている間（2026-11-20 の Studio）。
+		-- Iga2Shin の灰箱では、七の砦（中心）から六の砦（中心）まで約 234、七の砦の東の辺が軸の上で約 53、六の砦の西の辺が
+		-- 軸の上で約 186（一番手前の北西の角は約 176。OiKyokai.spec.luau が確かめる）。仮の値で、遊んで確かめた値ではない。
+		-- Yuko は既定で効かせるか（窓口 SetOiKyokai on|off|default で切り替える。off の間は前と同じ動き）
+		OiKyokai = { Yuko = true, Deru = 120, Modoru = 105 },
 		AttackerMemory = 5, -- 最後に攻撃してきた相手を、ほかの相手より先に狙う秒数
 		SwitchMargin = 6, -- 狙っている相手より、この距離（スタッド）以上近い相手がいたら狙いを替える
 		Maai = 5, -- 狙う相手の中心からこの距離（スタッド）の位置まで近づいて止まる。型の Maai はこれより長くする

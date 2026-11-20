@@ -147,6 +147,12 @@
 --   Machi 秒は選ばない（Kata.choose。出した時刻を machi に書く）。続きのある型（Tsugi）は、後隙が明けたら次の判断を待たずに続きを
 --   出す（tsugiWoDasu。のけぞった型は cancelRun で run が消えるので続かない）。足元の範囲は YochoNokoru の型だけ判定の終わりまで残す。
 --   分銅の型は個体の Attribute（Kusari.KATA・AT・BAI）に出している型を書き、描くのはクライアントの KusariController
+-- - 追う境界（#159 の PM判断 2026-11-20 15:45。計算は OiKyokai.luau、値は Config.luau の Kata 節の OiKyokai）。配置の部隊の oiKyokai
+--   （Haichi.luau。今は Iga2Shin の七の砦の 3 部隊）を持つ個体は、moto の拠点の中心から saki の拠点の中心へ向かう軸の上で Deru を
+--   超えたプレイヤーを、狙う相手の候補から外す（fight。Modoru を下回るまで外したまま）。候補がいなくなれば、今までどおり戻る位置へ
+--   戻る。軸は個体を出すときに 1 回引く（oiKyokaiJikuOf）。型の判定・ダメージ・体力・再起は変えない（出している型は外の相手にも
+--   当たり、続きのある型と UseKata は候補を絞らない）。外の相手でも、この個体を AttackerMemory 秒以内に攻撃していれば狙う
+--   （OiKyokai.hazusu。外から一方的に攻撃されない）。窓口 SetOiKyokai off の間は、境界の無い個体と同じ動き
 -- - 仮の役の試験用の型（Config.luau の Kata 節の Kari。#194 の PM判断 2026-11-20 11:45）は、窓口 SetKariKata on の間だけ、仮の役が
 --   プレイヤーや体と戦う抽選（fight）で今の型に加えて選ぶ（Kata.listOf の kari）。既定は切で、切の間は選び方もクリップも今までと同じ。
 --   敵のガードの反撃・拠点の攻撃・見た目だけの型には加えない。クリップは型 ID で引き（Motions.BoneKariKata）、秒は攻撃の速さで
@@ -233,6 +239,7 @@ local KyotenKogeki = require(ReplicatedStorage.Shared.KyotenKogeki)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local Nami = require(ReplicatedStorage.Shared.Nami)
+local OiKyokai = require(ReplicatedStorage.Shared.OiKyokai)
 local Oshimodoshi = require(ReplicatedStorage.Shared.Oshimodoshi)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
@@ -372,6 +379,12 @@ type Ido = {
 }
 
 -- 出ている個体
+-- 追う境界の軸。moto と saki は拠点の中心（ワールドの x, z）
+type OiKyokaiJiku = {
+	moto: OiKyokai.Point,
+	saki: OiKyokai.Point,
+}
+
 type Kotai = {
 	id: string,
 	gun: Gun.Gun,
@@ -448,6 +461,10 @@ type Kotai = {
 	-- そのトラック・止まった時刻（os.clock）。R15 の個体は nil
 	hone: string?,
 	ido: Ido?,
+	-- 追う境界の軸（#159 の PM判断 2026-11-20 15:45）。配置の部隊の oiKyokai を持つ個体だけ。個体を出すときに 1 回引く
+	oiKyokai: OiKyokaiJiku?,
+	-- プレイヤーごとの、前の判断で境界の外だったか（fight が判断のたびに、候補のプレイヤーだけで作り直す。抜けた人は残らない）
+	oiKyokaiSoto: { [Player]: boolean }?,
 }
 
 local JoninKotaiService = {}
@@ -549,6 +566,10 @@ local tekiHeiNerai = true
 -- 仮の役が試験用の型（Config.luau の Kata 節の Kari。#194 の PM判断 2026-11-20 11:45）を今の型に加えて抽選で出すか（窓口の
 -- SetKariKata で切り替える。既定は切で、切の間は型の選び方が今までと同じ。確認用で、サーバーを立て直すと false に戻る）
 local kariKata = false
+-- 追う境界（Config.luau の Kata 節の OiKyokai。#159 の PM判断 2026-11-20 15:45）を効かせるか（窓口の SetOiKyokai で切り替える。
+-- 切の間は、境界のある個体も今までと同じにプレイヤーを狙う。確認用で、サーバーを立て直すと既定へ戻る）
+local OI_KYOKAI_KITEI = Config.Kata.OiKyokai ~= nil and Config.Kata.OiKyokai.Yuko
+local oiKyokaiYuko = OI_KYOKAI_KITEI
 -- 個体の右手の武器のモデルの名前（Appearance.attachBuki が付ける名前。クライアントの KusariController も同じ名前で引く）
 local BUKI_NAME = "Buki"
 -- 敵軍の上忍と首領が考えるたびに呼ぶ、秘計を使う判断（#128 が登録する）
@@ -1097,6 +1118,36 @@ local function templateOf(id: string, gun: Gun.Gun): Model
 	return template :: Model
 end
 
+-- キャラクター ID id の個体の、追う境界の軸（#159）。読み込み済みの配置で、id の率いる部隊が oiKyokai を持てば、moto と saki の
+-- 拠点の中心（ワールドの x, z）。部隊が境界を持たないか、拠点が読み込み済みの配置に無いか、2 つが同じ点なら nil（境界なし）
+local function oiKyokaiJikuOf(id: string): OiKyokaiJiku?
+	local haichi = KyotenService.getHaichi()
+	if not haichi then
+		return nil
+	end
+	for _, butai in haichi.butai do
+		local kyokai = butai.oiKyokai
+		if butai.jonin == id and kyokai then
+			local moto: OiKyokai.Point? = nil
+			local saki: OiKyokai.Point? = nil
+			for _, kyoten in haichi.kyoten do
+				local chushin = kyoten.cframe.Position
+				if kyoten.id == kyokai.moto then
+					moto = { x = chushin.X, z = chushin.Z }
+				end
+				if kyoten.id == kyokai.saki then
+					saki = { x = chushin.X, z = chushin.Z }
+				end
+			end
+			if moto and saki and (moto.x ~= saki.x or moto.z ~= saki.z) then
+				return { moto = moto, saki = saki }
+			end
+			return nil
+		end
+	end
+	return nil
+end
+
 -- データの上忍か首領の個体を、データの位置の地面の上に出す。地面が無ければ出さずに nil を返す
 local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 	local failedAt = spawnFailedAt[jonin.id]
@@ -1208,6 +1259,8 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		atozusariIchi = nil,
 		hone = hone,
 		ido = if hone then { item = nil, track = nil, stillSince = nil, hannoItem = nil, hannoTrack = nil } else nil,
+		oiKyokai = oiKyokaiJikuOf(id),
+		oiKyokaiSoto = nil,
 	}
 	kotaiOf[id] = kotai
 	idOfModel[model] = id
@@ -2565,8 +2618,28 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	local zoneOfRef: { [Instance]: Kata.Clamp } = {}
 	-- 道の障壁を置いている間は壁の向こうの、自分の軍を止める落石の岩があれば岩の向こうの相手を狙わない（#114）
 	local mitooshi = mitooshiOf(kotai.gun)
+	-- 追う境界のある個体は、境界の外のプレイヤーを候補から外す（#159 の PM判断 2026-11-20 15:45。切の間と境界の無い個体は
+	-- 何も変えない）。外かどうかは見通しより先に決めて、見通せない間も前の値を持ち越す。候補がいなくなれば、呼び出し元が
+	-- 今までどおり戻る位置へ戻す
+	local kyokaiParams = Config.Kata.OiKyokai
+	local kyokai = if oiKyokaiYuko and kyokaiParams then kotai.oiKyokai else nil
+	local sotoMae = kotai.oiKyokaiSoto
+	local sotoIma: { [Player]: boolean }? = if kyokai then {} else nil
 	for _, target in aite.list() do
 		local at: Vector3 = target.position
+		if kyokai and kyokaiParams and sotoIma and target.ref:IsA("Player") then
+			local player = target.ref :: Player
+			local s = OiKyokai.jikuKyori(kyokai.moto, kyokai.saki, { x = at.X, z = at.Z })
+			local mae = sotoMae ~= nil and sotoMae[player] == true
+			local soto = OiKyokai.soto(mae, s, kyokaiParams.Deru, kyokaiParams.Modoru)
+			sotoIma[player] = soto
+			-- 外の相手でも、この個体を AttackerMemory 秒以内に攻撃していれば狙う（外から一方的に攻撃されない。外の記録は
+			-- 残すので、攻撃が止めばまた外す）
+			local semeta = kotai.lastAttacker == player
+			if OiKyokai.hazusu(soto, semeta, now - kotai.lastAttackedAt, Config.Kata.AttackerMemory) then
+				continue
+			end
+		end
 		if not mitooshi(here.x, here.z, at.X, at.Z) then
 			continue
 		end
@@ -2574,6 +2647,9 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 		positionOf[target.ref] = at
 		zoneOfRef[target.ref] = clamp
 		table.insert(candidates, Kata.candidateOf(target.ref, here, { x = at.X, z = at.Z }, clamp))
+	end
+	if kyokai then
+		kotai.oiKyokaiSoto = sotoIma
 	end
 	-- はめの用意の間は、上忍どうしの見た目だけの型をやめてから、今までどおりこの判断で無双を出す（1 刻みも遅らせない。#102）
 	local hamari = kotai.hamari
@@ -3209,6 +3285,33 @@ local function fumikomiOf(kotai: Kotai): { [string]: any }?
 	}
 end
 
+-- 追う境界のある個体の様子（確認用。#159）。効かせているか yuko・外す距離 deru・戻す距離 modoru・最後の判断で外だった
+-- プレイヤーの名前 soto（名前の順）・出撃メンバーごとの今の軸の距離 s（小数 1 桁。狙う相手の候補かどうかによらず今の位置で測る）。
+-- 境界の無い個体は nil
+local function oiKyokaiYosuOf(kotai: Kotai): { [string]: any }?
+	local kyokai = kotai.oiKyokai
+	local params = Config.Kata.OiKyokai
+	if not kyokai or not params then
+		return nil
+	end
+	local soto: { string } = {}
+	for player, value in kotai.oiKyokaiSoto or {} do
+		if value then
+			table.insert(soto, player.Name)
+		end
+	end
+	table.sort(soto)
+	local s: { [string]: number } = {}
+	for _, member in StageService.getMembers() do
+		local root = member.Character and member.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			s[member.Name] =
+				round(OiKyokai.jikuKyori(kyokai.moto, kyokai.saki, { x = root.Position.X, z = root.Position.Z }))
+		end
+	end
+	return { yuko = oiKyokaiYuko, deru = params.Deru, modoru = params.Modoru, soto = soto, s = s }
+end
+
 -- 最後に出した横へかわす型の移動（確認用。#194）。左と右へ動ける距離 hidari・migi（壁・足元・通れる範囲で打ち切った後）・
 -- 選んだ側 gawa（Hidari・Migi。動かなければ無し）・計画の距離 keikaku・打ち切った距離 kyoka・動いた距離 ugoita・打ち切った理由 riyu
 -- （Kabe・Ashiba・Hani）・終えたか owari
@@ -3315,6 +3418,8 @@ local function registerDebugCommands()
 			.. "打ち切った理由 riyu・向き直った角度 tsuibi・狙いを固定したか kotei・終えたか owari）・"
 			.. "最後に出した横へかわす型の移動 kawashi（#194。左と右へ動ける距離 hidari・migi・選んだ側 gawa（動かなければ無し）・"
 			.. "計画 keikaku・打ち切った距離 kyoka・動いた距離 ugoita・打ち切った理由 riyu・終えたか owari）・"
+			.. "追う境界のある個体なら oiKyokai（#159。効かせているか yuko・外す距離 deru・戻す距離 modoru・最後の判断で外だった"
+			.. "プレイヤーの名前 soto・出撃メンバーごとの今の軸の距離 s。境界の無い個体には無い）・"
 			.. "骨の体の個体なら組んだ体の型紙の ID karada（代役なら借りた型紙。#143）と流している待機と移動のモーション ido"
 			.. "（Idle・Run）と被弾の反応のモーション hannoMotion（Flinch・Knockback・Launch・Down・GetUp）、"
 			.. "当たりの半径 hankei（武器を持たない R15 の体で測る。#143））を JSON で返す",
@@ -3391,6 +3496,7 @@ local function registerDebugCommands()
 					hannoMotion = if kotai.ido then kotai.ido.hannoItem else nil,
 					fumikomi = fumikomiOf(kotai),
 					kawashi = kawashiOf(kotai),
+					oiKyokai = oiKyokaiYosuOf(kotai),
 					lastHit = if lastHit
 						then {
 							kata = lastHit.kata,
@@ -3630,6 +3736,45 @@ local function registerDebugCommands()
 			.. "結果 result・被害 amount・壁の向こうで当てなかったら saegirareta。1 人 1 行）。波がまだ無ければ null",
 		function()
 			return HttpService:JSONEncode(namiKiroku)
+		end
+	)
+	DebugCommand.register(
+		"SetOiKyokai",
+		"[on|off|default]",
+		"追う境界（#159 の PM判断 2026-11-20 15:45。Config.luau の Kata 節の OiKyokai）を効かせるかを切り替える。配置の部隊の oiKyokai を"
+			.. "持つ将（Iga2Shin の七の砦の岩爺・咲耶・狐白の仮の役）は、on の間、七の砦から六の砦へ向かう軸の上で Deru を超えた"
+			.. "プレイヤーを狙う相手の候補から外し、Modoru を下回るまで外したままにする（候補がいなくなれば戻る位置へ戻る）。"
+			.. "off の間は境界の無い個体と同じに狙う。default で Config の Yuko へ戻す。引数なしで今の値を返す。切り替えると、"
+			.. "個体ごとの外だった記録を消す。体力・型・ダメージ・再起・追手は変えない。DumpJoninKotai の oiKyokai で確かめる。"
+			.. "サーバーを立て直すと既定へ戻る（確認用）",
+		function(value)
+			if value ~= nil then
+				if value == true or value == "true" or value == "on" then
+					oiKyokaiYuko = true
+				elseif value == false or value == "false" or value == "off" then
+					oiKyokaiYuko = false
+				elseif value == "default" then
+					oiKyokaiYuko = OI_KYOKAI_KITEI
+				else
+					error(`on・off・default のどれかで指定する（{tostring(value)}）`, 0)
+				end
+				for _, kotai in kotaiOf do
+					kotai.oiKyokaiSoto = nil
+				end
+			end
+			local ids: { string } = {}
+			for id, kotai in kotaiOf do
+				if kotai.oiKyokai then
+					table.insert(ids, id)
+				end
+			end
+			table.sort(ids)
+			local params = Config.Kata.OiKyokai
+			return `将が追う境界は {if oiKyokaiYuko then "on" else "off"}（既定は {if OI_KYOKAI_KITEI
+				then "on"
+				else "off"}。外す距離 {if params then params.Deru else "-"}・戻す距離 {if params
+				then params.Modoru
+				else "-"}。境界のある個体: {if #ids > 0 then table.concat(ids, "・") else "なし"}）`
 		end
 	)
 	DebugCommand.register(

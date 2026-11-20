@@ -55,6 +55,12 @@ export type Butai = {
 	-- 兵数・予備兵・増援・攻め方は変えない）。上忍の部隊にだけ書ける。省くと今までどおり再起する。待つ部隊（machi）にも書ける
 	-- （13:45 の PM判断で、Iga2Shin の五の砦の 3 人にも付けた）
 	saikiNashi: boolean?,
+	-- 率いる上忍が追う境界（#159 の PM判断 2026-11-20 15:45「E7-only boss pursuit boundary at the E6/E7 approach」。計算は
+	-- OiKyokai.luau、値は Config.luau の Kata 節の OiKyokai）。moto の拠点の中心から saki の拠点の中心へ向かう軸の上で、射影した
+	-- 距離が Deru を超えたプレイヤーを、この部隊の上忍の個体は狙う相手の候補から外す（Modoru を下回るまで外したまま）。saki の
+	-- 側だけを切り、moto の拠点のほかの側は今までどおり。体力・型・ダメージ・再起・段は変えない。上忍の部隊にだけ書ける。
+	-- 省くと今までどおり
+	oiKyokai: { moto: string, saki: string }?,
 }
 
 -- 試験用ステージの目印の位置。区画の中心からのスタッドで、X は東、Z は南が +
@@ -394,6 +400,8 @@ definitions.Iga2 = {
 -- - machi の部隊は段の効果で出す。追手 3 隊（一の砦）、岩爺と上忍 2 人（五の砦）、岩爺・咲耶・狐白（七の砦）
 -- - 五の砦の 3 人（TekiGanzi・TekiGoei1・TekiGoei2）も、撃破されたら再起しない（saikiNashi。一度倒して三の門を開ける戦いで、
 --   再起して七の砦の近くへ戻ると岩爺が二重に出る。#159 の PM判断 2026-11-20 13:45）。追手と七の砦の 3 人は今までどおり再起する
+-- - 七の砦の 3 人は、六の砦の側へ追う境界を持つ（oiKyokai。七の砦から六の砦へ向かう軸の上で、Config.luau の Kata 節の
+--   OiKyokai の Deru を超えたプレイヤーを狙わずに持ち場へ戻る。追手の 3 隊は今までどおり追う。#159 の PM判断 2026-11-20 15:45）
 -- - 脱出地点は味方軍の通常拠点として置く（到達の段の的。最後の門の先で、敵は来ない）
 -- - 八の砦は地図にあるが、この回の段には使わない（PM判断「E8 has no required trigger」）
 -- - 位置・兵数・追手の数は仮の値。区画がプレースにできたら（#154）目印へ移し、shikenMejirushi を外す
@@ -517,6 +525,7 @@ definitions.Iga2Shin = {
 			hoshin = "Boei",
 			kyoten = "Toride7",
 			machi = true,
+			oiKyokai = { moto = "Toride7", saki = "Toride6" },
 		},
 		{
 			id = "TekiSakuyaAto",
@@ -525,6 +534,7 @@ definitions.Iga2Shin = {
 			hoshin = "Boei",
 			kyoten = "Toride7",
 			machi = true,
+			oiKyokai = { moto = "Toride7", saki = "Toride6" },
 		},
 		{
 			id = "TekiKohakuAto",
@@ -533,6 +543,7 @@ definitions.Iga2Shin = {
 			hoshin = "Boei",
 			kyoten = "Toride7",
 			machi = true,
+			oiKyokai = { moto = "Toride7", saki = "Toride6" },
 		},
 	},
 	koritsuKa = { "MikataKyoten", "DasshutsuChi", "Toride1", "Toride2", "Toride3" },
@@ -1065,6 +1076,27 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 				problems,
 				`再起させない部隊 {butai.id} に率いる上忍がいない（再起するのは上忍だけ）`
 			)
+		end
+		local oiKyokai = butai.oiKyokai
+		if oiKyokai then
+			if not butai.jonin then
+				table.insert(
+					problems,
+					`追う境界のある部隊 {butai.id} に率いる上忍がいない（境界を持つのは上忍の個体だけ）`
+				)
+			end
+			if not byId[oiKyokai.moto] then
+				table.insert(problems, `部隊 {butai.id} の追う境界の拠点 {oiKyokai.moto} が無い`)
+			end
+			if not byId[oiKyokai.saki] then
+				table.insert(problems, `部隊 {butai.id} の追う境界の拠点 {oiKyokai.saki} が無い`)
+			end
+			if oiKyokai.moto == oiKyokai.saki then
+				table.insert(
+					problems,
+					`部隊 {butai.id} の追う境界の拠点が両方 {oiKyokai.moto}（軸が決まらない）`
+				)
+			end
 		end
 		local heisu = Haichi.heisuOf(haichi.stageId, butai.id)
 		if not heisu or heisu <= 0 then

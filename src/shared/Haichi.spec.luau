@@ -524,6 +524,79 @@ test(
 )
 
 test(
+	"追う境界は伊賀2 の新しい配置の七の砦の 3 部隊だけにあり（七の砦から六の砦へ）、ほかの部隊・ほかのステージには無い",
+	function()
+		-- #159 の PM判断 2026-11-20 15:45「E7-only boss pursuit boundary」
+		local function oiKyokaiOf(stageId: string): { [string]: string }
+			local result = {}
+			for _, butai in (Haichi.get(stageId) :: Haichi.Haichi).butai do
+				local oiKyokai = butai.oiKyokai
+				if oiKyokai then
+					result[butai.id] = `{oiKyokai.moto}>{oiKyokai.saki}`
+				end
+			end
+			return result
+		end
+		expect(oiKyokaiOf("Iga2Shin")).toEqual({
+			TekiGanziAto = "Toride7>Toride6",
+			TekiSakuyaAto = "Toride7>Toride6",
+			TekiKohakuAto = "Toride7>Toride6",
+		})
+		local kazu = 0
+		for stageId in Stages.definitions do
+			if Haichi.get(stageId) and stageId ~= "Iga2Shin" then
+				kazu += 1
+				expect(oiKyokaiOf(stageId)).toEqual({})
+			end
+		end
+		expect(kazu >= 5).toBe(true)
+		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		for _, butai in haichi.butai do
+			if butai.oiKyokai then
+				-- 七の砦から始まる、待つ上忍の部隊。再起の決まりは変えない
+				expect(butai.jonin ~= nil).toBe(true)
+				expect(butai.kyoten).toBe("Toride7")
+				expect(butai.machi).toBe(true)
+				expect(butai.saikiNashi).toBe(nil)
+			end
+		end
+		expect(#Haichi.validate(haichi, Stages.get("Iga2Shin") :: Stages.Stage)).toBe(0)
+	end
+)
+
+test(
+	"追う境界の誤り（率いる上忍がいない、無い拠点、moto と saki が同じ）を見つける",
+	function()
+		-- 試験用ステージの Teki2 は試験の上忍2 の部隊（東）、Teki3 は上忍のいない本陣の守備
+		local haichi = testHaichi(function(copy)
+			copy.butai[4].oiKyokai = { moto = "Higashi", saki = "Chuo" }
+		end)
+		expect(#Haichi.validate(haichi, TEST_STAGE)).toBe(0)
+		haichi = testHaichi(function(copy)
+			copy.butai[5].oiKyokai = { moto = "TekiHonjin", saki = "Chuo" }
+		end)
+		expect(
+			contains(
+				Haichi.validate(haichi, TEST_STAGE),
+				"追う境界のある部隊 Teki3 に率いる上忍がいない"
+			)
+		).toBe(true)
+		haichi = testHaichi(function(copy)
+			copy.butai[4].oiKyokai = { moto = "Nai", saki = "Doko" }
+		end)
+		local problems = Haichi.validate(haichi, TEST_STAGE)
+		expect(contains(problems, "部隊 Teki2 の追う境界の拠点 Nai が無い")).toBe(true)
+		expect(contains(problems, "部隊 Teki2 の追う境界の拠点 Doko が無い")).toBe(true)
+		haichi = testHaichi(function(copy)
+			copy.butai[4].oiKyokai = { moto = "Higashi", saki = "Higashi" }
+		end)
+		expect(contains(Haichi.validate(haichi, TEST_STAGE), "部隊 Teki2 の追う境界の拠点が両方 Higashi")).toBe(
+			true
+		)
+	end
+)
+
+test(
 	"上忍の誤り（NPC に無い、操作キャラクター、首領、2つの部隊を率いる、クラン違い）を見つける",
 	function()
 		local haichi = testHaichi(function(copy)

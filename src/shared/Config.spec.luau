@@ -3380,6 +3380,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Kata.Hamari = Config.Kata.Hamari
 	-- 仮の役の試験用の型（#194。既定では出さない）
 	SNAPSHOT.Kata.Kari = Config.Kata.Kari
+	-- 将が追う境界（#159 の PM判断 2026-11-20 15:45。値は下の検査と OiKyokai.spec.luau が確かめる）
+	SNAPSHOT.Kata.OiKyokai = Config.Kata.OiKyokai
 	-- アトザの逢魔刻の見た目（#108）
 	SNAPSHOT.Kata.OmagatokiMitame = Config.Kata.OmagatokiMitame
 	SNAPSHOT.Kata.Funshutsu = Config.Kata.Funshutsu
@@ -3641,5 +3643,18 @@ test(
 			expect(def.Fumikomi >= 0).toBe(true)
 			expect(def.KiruKakudo > 0 and def.KiruKakudo <= 360).toBe(true)
 		end
+	end
+)
+
+test(
+	"将が追う境界は既定で効き、外した相手を戻す距離は外す距離より手前（行き来でばたつかない）",
+	function()
+		-- #159 の PM判断 2026-11-20 15:45。仮の値
+		local kyokai = Config.Kata.OiKyokai
+		assert(kyokai, "Config.Kata.OiKyokai が無い")
+		expect(kyokai.Yuko).toBe(true)
+		expect(kyokai.Deru).toBe(120)
+		expect(kyokai.Modoru).toBe(105)
+		expect(kyokai.Modoru > 0 and kyokai.Modoru < kyokai.Deru).toBe(true)
 	end
 )
