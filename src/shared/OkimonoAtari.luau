@@ -9,6 +9,8 @@
 --   柵を横切るので、そこを当たりにすると退避地点と本陣を行き来できなくなる
 -- - 口は、拠点の範囲を囲む柵の線（四角の一周）の上で、線の内と外の両方が通れる範囲の中にある続き。門の脇で道の幅の中に
 --   残る柵（道の障壁の口は幅 40、柵の門は幅 20）は、口の中に切れ目があるので当たりにする
+-- - 当たりにしない区間のある柵は、見える柵もその区間で切る（kittaSaku。#129 の PM判断 2026-11-20 11:45「見える口を 3 本の
+--   退避の通路に合わせる」）。見える区間は当たりにした区間（nokori）と同じで、厚み・高さ・向きは元の部品のまま
 
 local OkimonoAtari = {}
 
@@ -35,16 +37,29 @@ export type SakuSettei = {
 	NagasaMin: number,
 	AtsusaMin: number,
 	TakasaMin: number,
+	Kiru: boolean,
 }
 
 -- 柵の部品 1 つの結果。kyoten は囲んでいる拠点（どの拠点の柵の線にも乗らなければ nil で、部品をそのまま当たりにする）、
--- jiku は長さの向き（ワールドの X か Z）、atari は当たりにする箱、nuke は当たりにしない区間
+-- jiku は長さの向き（ワールドの X か Z）、atari は当たりにする箱、nuke は当たりにしない区間、nokori は当たりにした区間
+-- （atari と同じ順。拠点の柵の線に乗らない部品は空）
 export type SakuKekka = {
 	name: string,
 	kyoten: string?,
 	jiku: ("X" | "Z")?,
 	atari: { Hako },
 	nuke: { Kukan },
+	nokori: { Kukan },
+}
+
+-- 口の区間で切った柵 1 つ。index は sakuKukan に渡した部品の番号、kukan は見える区間（長さの向き jiku の座標）、
+-- mieru は見える箱（kukan と同じ順。元の部品の厚み・高さ・向きのまま）。kukan が空なら、柵は全部が口で、何も見せない
+export type Kitta = {
+	index: number,
+	name: string,
+	jiku: "X" | "Z",
+	kukan: { Kukan },
+	mieru: { Hako },
 }
 
 -- 通れる範囲が柵の線を横切る口。haba は口の幅、aki は口の中の柵の切れ目のうち一番広い幅、nuke は柵を当たりにしないか、
@@ -230,7 +245,7 @@ function OkimonoAtari.sakuKukan(
 	local sotoOf: { [number]: number } = {}
 	for index, item in saku do
 		local jiku, naga, nagaHan, yoko = OkimonoAtari.nagateOf(item.hako)
-		local entry: SakuKekka = { name = item.name, kyoten = nil, jiku = jiku, atari = {}, nuke = {} }
+		local entry: SakuKekka = { name = item.name, kyoten = nil, jiku = jiku, atari = {}, nuke = {}, nokori = {} }
 		kekka[index] = entry
 		local erabi: number? = nil
 		local erabiHen, erabiSoto = 0, math.huge
@@ -380,6 +395,7 @@ function OkimonoAtari.sakuKukan(
 						entry.atari,
 						OkimonoAtari.kiru(saku[n.index].hako, jiku, a, b, settei.AtsusaMin, settei.TakasaMin)
 					)
+					table.insert(entry.nokori, { a = a, b = b })
 				end
 			end
 			for _, item in matomeru do
@@ -390,6 +406,28 @@ function OkimonoAtari.sakuKukan(
 		end
 	end
 	return { saku = kekka, kuchi = kuchi }
+end
+
+-- 当たりにしない区間（nuke）のある柵を、口の区間で切った見える形にする（#129 の PM判断 2026-11-20 11:45。柵に門が無いのに
+-- 通路が横切る所で、見える柵をすり抜けないように、見える口を通路に合わせる）。
+-- saku は sakuKukan に渡した部品、kekka はその結果。見える区間は当たりにした区間（nokori）と同じで、見える箱は元の部品の
+-- 厚み・高さ・向きのまま、長さだけを変える（口の端に柱は足さない）。nuke の無い柵は入れない（元の部品をそのまま見せる）
+function OkimonoAtari.kittaSaku(saku: { Saku }, kekka: Kekka): { Kitta }
+	local list: { Kitta } = {}
+	for index, item in kekka.saku do
+		local jiku = item.jiku
+		if not jiku or #item.nuke == 0 then
+			continue
+		end
+		local kukan: { Kukan } = {}
+		local mieru: { Hako } = {}
+		for _, nokori in item.nokori do
+			table.insert(kukan, { a = nokori.a, b = nokori.b })
+			table.insert(mieru, OkimonoAtari.kiru(saku[index].hako, jiku, nokori.a, nokori.b, 0, 0))
+		end
+		table.insert(list, { index = index, name = item.name, jiku = jiku, kukan = kukan, mieru = mieru })
+	end
+	return list
 end
 
 return OkimonoAtari

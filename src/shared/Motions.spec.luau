@@ -2421,3 +2421,149 @@ test("区間の列は行動の長さに合わせて伸び縮みさせる", funct
 	expect(Motions.renzokuScaleOf(list, 0)).toBe(1)
 	expect(Motions.renzokuScaleOf(list, math.huge)).toBe(1)
 end)
+
+-- 仮の役の試験用の型（#194 の PM判断 2026-11-20 11:45）
+local KARI = Config.Kata.Kari :: Config.KariKataSection
+
+test(
+	"試験用の型のクリップは公開済みの写しで、区間を等速で流し、打つコマが判定の時刻に来る（#194）",
+	function()
+		local own = Motions.BoneKariKata
+		local actual: { [string]: boolean } = {}
+		for kataId in own do
+			actual[kataId] = true
+		end
+		local expected: { [string]: boolean } = {}
+		for _, list in KARI.Kata do
+			for kataId, def in list do
+				expected[kataId] = true
+				local label = `BoneKariKata {kataId}`
+				local entry = own[kataId]
+				local source = entry.source
+				local clip = Motions.MeshyClips[source.clip] :: Motions.MeshyClip
+				-- ID はそのクリップの公開済みの骨の体の写し。予備の id132（火遁と同じ写し）は割り当てない
+				expect(entry.id).toBe(Motions.BoneClips[source.clip])
+				expect(entry.id > 0).toBe(true)
+				expect(source.clip ~= 132).toBe(true)
+				expect(entry.id ~= Motions.BoneClips[132]).toBe(true)
+				expect(source.from >= 0 and source.to <= clip.length and source.from < source.to).toBe(true)
+				local utsu = source.utsu or {}
+				-- 攻撃の速さが違っても（首領 1.44・兵站切断 0.8）同じ長さで、どの区切りも速さ 1
+				for _, rate in { 1, 1.44, 0.8 } do
+					local timeline = Kata.timelineOf(def, rate)
+					local duration = ActionState.duration(timeline)
+					expect(duration).toBeNear(source.to - source.from, 1e-6)
+					local times = KogekiYotei.timesOf(timeline)
+					expect(#utsu).toBe(#times)
+					local segment = Motions.segmentOf(source, clip.length, duration, times)
+					expect(segment.start).toBeNear(source.from, 1e-6)
+					expect(segment.stop).toBeNear(source.to, 1e-6)
+					local knots = segment.knots
+					if #utsu == 0 then
+						-- 打つコマの無い型（狐白の変わり身の候補）は折れ線にせず丸ごと等速
+						expect(knots).toBe(nil)
+						expect(segment.speed).toBeNear(1, 1e-6)
+					else
+						if not knots or #knots ~= #utsu + 2 then
+							error(
+								`{label} の折れ線の節が打つコマの数と合わない（攻撃の速さ {rate}）`
+							)
+						end
+						for index, frame in utsu do
+							expect(times[index]).toBeNear(frame - source.from, 1e-6)
+							expect(Motions.segmentPosition(segment, times[index])).toBeNear(frame, 1e-6)
+						end
+						for index = 2, #knots do
+							local before, after = knots[index - 1], knots[index]
+							expect((after.clip - before.clip) / (after.at - before.at)).toBeNear(1, 1e-6)
+						end
+					end
+					-- 途中の位置も、区間の頭から経った秒だけ進んだ所
+					for _, at in { 0, duration * 0.25, duration * 0.5, duration * 0.9, duration } do
+						expect(Motions.segmentPosition(segment, at)).toBeNear(source.from + at, 1e-6)
+					end
+				end
+			end
+		end
+		expect(actual).toEqual(expected)
+		-- PM判断の区間とアセット ID
+		expect(own.KariSakuyaNage.id).toBe(78255828474738)
+		expect(own.KariSakuyaNage.source.from).toBe(1)
+		expect(own.KariSakuyaNage.source.to).toBe(3.1)
+		expect(own.KariSakuyaKuchiyose.id).toBe(97281595401092)
+		expect(own.KariSakuyaKuchiyose.source.from).toBe(1.4)
+		expect(own.KariSakuyaKuchiyose.source.to).toBe(3.033)
+		expect(own.KariGanziJutsu.id).toBe(79297112154727)
+		expect(own.KariGanziJutsu.source.from).toBe(0)
+		expect(own.KariGanziJutsu.source.to).toBe(2.7)
+		expect(own.KariKohakuKawarimi.id).toBe(131749452150575)
+		expect(own.KariKohakuKawarimi.source.from).toBe(0)
+		expect(own.KariKohakuKawarimi.source.to).toBe(1.2)
+	end
+)
+
+test(
+	"試験用の型を足しても、仮の役の今の型のクリップと先に読み込む ID は今までと同じ（#194）",
+	function()
+		local ima: { string } = {}
+		for kataId in Config.Kata.Jonin do
+			table.insert(ima, kataId)
+		end
+		for kataId in Config.Kata.Shuryo do
+			table.insert(ima, kataId)
+		end
+		for characterId in KARI.Yaku do
+			-- 仮の役は武器種の決まっていない NPC で、キャラクターごとの項目を持たない（今の型は刀の型のクリップ）
+			expect(Motions.BoneKata[characterId]).toBe(nil)
+			for _, kataId in ima do
+				local katana = Motions.BoneKataKatana[kataId]
+				expect(katana ~= nil).toBe(true)
+				expect(Motions.ownKataOf(characterId, kataId, "Bone")).toBe(katana)
+				expect(Motions.forKata(characterId, kataId, "Bone")).toBe(katana.id)
+				expect(Motions.sourceForKata(characterId, kataId, "Bone")).toBe(katana.source)
+				local content, source = Motions.chooseKata(nil, characterId, kataId, "Bone")
+				expect(content).toBe(`rbxassetid://{katana.id}`)
+				expect(source).toBe(katana.source)
+				-- 今の型と試験の上忍の引き方が同じ
+				expect(Motions.forKata(characterId, kataId, "R15")).toBe(Motions.forKata("ShikenJonin1", kataId, "R15"))
+			end
+			-- 試験用の型は骨の体だけで、R15 の体には流すものが無い
+			for kataId, entry in Motions.BoneKariKata do
+				expect(Motions.ownKataOf(characterId, kataId, "Bone")).toBe(entry)
+				expect(Motions.forKata(characterId, kataId, "Bone")).toBe(entry.id)
+				expect(Motions.sourceForKata(characterId, kataId, "Bone")).toBe(entry.source)
+				expect(Motions.ownKataOf(characterId, kataId, "R15")).toBe(nil)
+				expect(Motions.forKata(characterId, kataId, "R15")).toBe(0)
+				expect((Motions.chooseKata(nil, characterId, kataId, "R15"))).toBe(nil)
+				-- 窓口の SetMotion の差し替えの項目は無い（刀セットの項目を差し替えても、この型には効かない）
+				expect(Motions.kataLabelOf(characterId, kataId)).toBe(nil)
+			end
+		end
+		-- 型 ID は今の型・キャラクターごとの型のどれとも重ならない（今の引き方に割り込まない）
+		for kataId in Motions.BoneKariKata do
+			expect(Motions.Kata[kataId]).toBe(nil)
+			expect(Motions.BoneKataKatana[kataId]).toBe(nil)
+			for _, list in Motions.BoneKata do
+				expect(list[kataId]).toBe(nil)
+			end
+		end
+		-- クライアントが先に読み込む ID は、今の型の表だけから作る
+		local found: { [number]: boolean } = {}
+		for _, list in Motions.BoneKata do
+			for _, entry in list do
+				found[entry.id] = true
+			end
+		end
+		for _, entry in Motions.BoneKataKatana do
+			found[entry.id] = true
+		end
+		local ids: { number } = {}
+		for id in found do
+			if id > 0 then
+				table.insert(ids, id)
+			end
+		end
+		table.sort(ids)
+		expect(Motions.kataIds()).toEqual(ids)
+	end
+)

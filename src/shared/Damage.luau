@@ -49,6 +49,8 @@ export type Attack = {
 	tsuranuku: boolean?,
 	-- 吹き飛ばす当たりなら、技の吹き飛ばす強さ（Knockback）。省くとその場で倒れる
 	futtobi: number?,
+	-- 攻撃した側の名札（確認用の記録だけに使う。受け方は変えない。下忍は「Genin:<部隊 ID>」。#159）
+	moto: string?,
 }
 
 -- 受ける側の状態

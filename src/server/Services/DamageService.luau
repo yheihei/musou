@@ -82,6 +82,45 @@ type GuardOshiKiroku = {
 local guardOshiJotai: { [Player]: GuardOshi.Jotai } = {}
 local guardOshiKiroku: { [Player]: GuardOshiKiroku } = {}
 
+-- 受けた当たりの、攻撃した側ごとの集計（確認用。窓口 DumpHidame。#159 の PM判断 2026-11-20 11:45「追手と守備の圧を比べる」）。
+-- 名札 moto の無い当たりは Sonota（上忍・首領の型と、窓口の Damage）。受け方は変えない
+type HidameShukei = { kazu: number, ryo: number, guard: number, muteki: number }
+type HidameKiroku = { hajime: number, moto: { [string]: HidameShukei }, saikin: { { any } } }
+local HIDAME_SAIKIN = 40
+local hidameKiroku: { [Player]: HidameKiroku } = {}
+
+local function hidameWoKaku(player: Player, moto: string?, outcome: Damage.Outcome, t: number, nokori: number)
+	local kiroku = hidameKiroku[player]
+	if not kiroku then
+		kiroku = { hajime = t, moto = {}, saikin = {} }
+		hidameKiroku[player] = kiroku
+	end
+	local key = moto or "Sonota"
+	local shukei = kiroku.moto[key]
+	if not shukei then
+		shukei = { kazu = 0, ryo = 0, guard = 0, muteki = 0 }
+		kiroku.moto[key] = shukei
+	end
+	if outcome.result == "Guard" then
+		shukei.guard += 1
+	elseif outcome.result == "Invulnerable" then
+		shukei.muteki += 1
+	else
+		shukei.kazu += 1
+		shukei.ryo += outcome.amount
+	end
+	table.insert(kiroku.saikin, {
+		math.round((t - kiroku.hajime) * 10) / 10,
+		key,
+		outcome.result,
+		math.round(outcome.amount * 10) / 10,
+		math.round(nokori),
+	})
+	if #kiroku.saikin > HIDAME_SAIKIN then
+		table.remove(kiroku.saikin, 1)
+	end
+end
+
 -- 飛んでいるプレイヤーの足の下を探す長さに足す余裕（スタッド）と、その光線の設定（使い回す）
 local UKI_YOYU = 0.3
 -- 飛びの記録の kabe を見る距離の余裕（体の半径の先）と、面を壁とみなす法線の上向きの上限（PushController の YUKA_NORMAL_Y と同じ）
@@ -417,6 +456,7 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 	if outcome.gauge > 0 then
 		PlayerService.addOugiGauge(player, outcome.gauge)
 	end
+	hidameWoKaku(player, attack.moto, outcome, t, humanoid.Health)
 	-- 体力が尽きて倒れたときは、反応を始めず、ダウンの音も鳴らさず、押し戻さない
 	if outcome.action and humanoid.Health > 0 then
 		ActionService.interrupt(player, outcome.action)
@@ -535,6 +575,38 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"DumpHidame",
+		"<プレイヤー名> [reset]",
+		"受けた当たりを、攻撃した側ごとに集計して JSON で返す（確認用。#159）。moto は名札ごとの kazu（当たった回数）・ryo（減った体力の"
+			.. "合計）・guard（ガードで防いだ回数）・muteki（無敵で受けなかった回数）。名札は下忍が「Genin:<部隊 ID>」（拠点の守備は "
+			.. "Genin:Shubi<拠点 ID>、部隊の無い個体は Genin:-）、名札の無い当たり（上忍・首領の型と窓口の Damage）は Sonota。"
+			.. "saikin は直近 40 件の [秒, 名札, 結果, 量, 残りの体力]、byo は記録を始めてからの秒。reset を付けると、返した後に消す",
+		function(name, mode)
+			local player = DebugCommand.findPlayer(name)
+			local kiroku = hidameKiroku[player]
+			if mode == "reset" then
+				hidameKiroku[player] = nil
+			end
+			if not kiroku then
+				return HttpService:JSONEncode({ byo = 0, moto = {}, saikin = {} })
+			end
+			local moto = {}
+			for key, shukei in kiroku.moto do
+				moto[key] = {
+					kazu = shukei.kazu,
+					ryo = math.round(shukei.ryo * 10) / 10,
+					guard = shukei.guard,
+					muteki = shukei.muteki,
+				}
+			end
+			return HttpService:JSONEncode({
+				byo = math.round((ActionService.now() - kiroku.hajime) * 10) / 10,
+				moto = moto,
+				saikin = kiroku.saikin,
+			})
+		end
+	)
+	DebugCommand.register(
 		"DumpGuardOshi",
 		"<プレイヤー名>",
 		"最後にガードで防いだ当たりの押し戻し（#56）を JSON で返す。kyori は決めた距離、ugoki は壁と足元の床の端で打ち切った後の距離、"
@@ -624,6 +696,7 @@ function DamageService.start()
 		records[player] = nil
 		guardOshiJotai[player] = nil
 		guardOshiKiroku[player] = nil
+		hidameKiroku[player] = nil
 	end)
 	-- ガードで防いだ押し戻しの途中で反撃や奥義に変わったら、押し戻しをやめる（#56。のけぞりは CombatService が全部止める。緊急回避は
 	-- 自分の拘束に置き換わっているので、ここでは外れない）

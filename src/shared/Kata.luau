@@ -21,6 +21,8 @@
 -- - キャラクターごとの型（Kojin。#108）を持つキャラクターは、Jonin と Shuryo の型の代わりにその型だけを出す（listOf）。型には、
 --   近すぎる相手へ選ばない距離（MaaiUchi）・出した後に選べない秒数（Machi）・出てから初めて選べるまでの秒数（HajimeMachi。machiOf）・
 --   続けて出す型（Tsugi。tsugiOf）がある
+-- - 仮の役の試験用の型（Kari。#194 の PM判断 2026-11-20 11:45）は、既定では一覧に入れない。listOf に kari を渡したときだけ、
+--   仮の役の今の型に加える（kariOf）。秒は攻撃の速さで割らない（Tosoku。timelineOf）
 -- - 位置は水平の (x, z) で扱う
 
 local ActionState = require("./ActionState")
@@ -167,9 +169,38 @@ function Kata.approachPoint(here: Point, target: Point, clamp: Clamp, params: Pa
 	return clamp({ x = target.x + awayX * p.Maai, z = target.z + awayZ * p.Maai })
 end
 
+-- 仮の役 characterId の試験用の型（Kari の Yaku で引いた人物の型。#194）。仮の役でなければ nil
+function Kata.kariOf(characterId: string?, params: Params?): { [string]: Def }?
+	local kari = (params or Config.Kata).Kari
+	local yaku = if kari and characterId then kari.Yaku[characterId] else nil
+	return if kari and yaku then kari.Kata[yaku] else nil
+end
+
+-- 型 ID kataId が試験用の型（Kari）なら、その人物（Kari の Kata の鍵）。違えば nil
+function Kata.kariYakuOf(kataId: string, params: Params?): string?
+	local kari = (params or Config.Kata).Kari
+	for yaku, list in if kari then kari.Kata else {} do
+		if list[kataId] then
+			return yaku
+		end
+	end
+	return nil
+end
+
+-- キャラクター characterId が型 kataId を出してよいか。試験用の型（Kari）はその人物の仮の役だけ。ほかの型は誰でも（首領だけの型は
+-- 呼ぶ側が確かめる）
+function Kata.kariDaseru(characterId: string, kataId: string, params: Params?): boolean
+	if not Kata.kariYakuOf(kataId, params) then
+		return true
+	end
+	local list = Kata.kariOf(characterId, params)
+	return list ~= nil and list[kataId] ~= nil
+end
+
 -- 出せる型を ID の順に並べる。上忍は Jonin の型だけ、首領は Shuryo の型も足す。
--- キャラクターごとの型（Kojin）を持つキャラクター characterId は、その型だけ
-function Kata.listOf(shuryo: boolean, params: Params?, characterId: string?): { Entry }
+-- キャラクターごとの型（Kojin）を持つキャラクター characterId は、その型だけ。
+-- kari が true のときだけ、仮の役の試験用の型（kariOf）を加える（省くか false なら今までどおりで、Kari の表を見ない）
+function Kata.listOf(shuryo: boolean, params: Params?, characterId: string?, kari: boolean?): { Entry }
 	local p = params or Config.Kata
 	local entries: { Entry } = {}
 	local kojin = if characterId and p.Kojin then p.Kojin[characterId] else nil
@@ -185,6 +216,11 @@ function Kata.listOf(shuryo: boolean, params: Params?, characterId: string?): { 
 			for id, def in p.Shuryo do
 				table.insert(entries, { id = id, def = def, shuryo = true })
 			end
+		end
+	end
+	if kari then
+		for id, def in Kata.kariOf(characterId, p) or {} do
+			table.insert(entries, { id = id, def = def, shuryo = false })
 		end
 	end
 	table.sort(entries, function(a, b)
@@ -206,6 +242,13 @@ function Kata.get(id: string, params: Params?): Entry?
 	end
 	for _, kojin in p.Kojin or {} do
 		local def = kojin[id]
+		if def then
+			return { id = id, def = def, shuryo = false }
+		end
+	end
+	local kari = p.Kari
+	for _, list in if kari then kari.Kata else {} do
+		local def = list[id]
 		if def then
 			return { id = id, def = def, shuryo = false }
 		end
@@ -286,7 +329,8 @@ function Kata.choose(
 end
 
 -- 型を行動のタイムラインにする。発生（Startup）が予備動作で、判定（Hits）は予備動作の後 Delay 秒で出る。
--- 時間は攻撃の速さ attackSpeed（省くと 1）で割る。判定の時刻は ActionState.hits、全体の長さは ActionState.duration で求める
+-- 時間は攻撃の速さ attackSpeed（省くと 1）で割る。判定の時刻は ActionState.hits、全体の長さは ActionState.duration で求める。
+-- 割らない型（Tosoku。#194 の試験用の型）は、攻撃の速さによらず書いた秒のまま
 function Kata.timelineOf(def: Def, attackSpeed: number?): ActionState.Timeline
 	local timeline: ActionState.Timeline = {
 		Startup = def.YobiDosa,
@@ -296,7 +340,7 @@ function Kata.timelineOf(def: Def, attackSpeed: number?): ActionState.Timeline
 		Advance = 0,
 		Hits = def.Hits,
 	}
-	return ActionState.scale(timeline, attackSpeed or 1)
+	return ActionState.scale(timeline, if def.Tosoku then 1 else attackSpeed or 1)
 end
 
 -- 型のタイムライン timeline の判定ごと（Hits の順）の、判定が出る時刻（型を出し始めてからの秒）の並び。繰り返す判定は回数だけ並べる
@@ -383,6 +427,14 @@ function Kata.todokuNagasaOf(
 		end
 	end
 	return mieru
+end
+
+-- 水平の向き (x, z) を、上から見て時計回り（北 → 東 → 南。x は東、z は南が +）に kakudo 度回した向き。
+-- 窓口 UseKata の向きの指定（相手の方から回す。撮影用。#194）に使う
+function Kata.mawasu(x: number, z: number, kakudo: number): (number, number)
+	local rad = math.rad(kakudo)
+	local cos, sin = math.cos(rad), math.sin(rad)
+	return x * cos - z * sin, x * sin + z * cos
 end
 
 -- 型を出し終えた時刻 finishedAt から、次の型を選べる時刻。Interval 秒に roll（0 以上 1 未満の乱数）× IntervalRandom 秒を足す

@@ -27,6 +27,10 @@
 -- - どの変化にも最終離脱した上忍（TochakuService.taijoOf）を添える（zaisen と taijo の判断。#184）
 -- - どの変化にも、台詞を選ぶときの拠点の持ち主（KyotenService.list の拠点ごとの軍）を添える（kyotenGun の判断。#159 の
 --   PM判断「救出の呼びかけは今の進みに合わせる」。段が済んだ行は次の順番で選ぶので、そのときの持ち主で決まる）
+-- - どの変化にも、台詞を選ぶときの付いてくる人物の状態（TsuijuService.jotaiOf。人物ごとに付いたか）を添える（tsuiju の
+--   判断。#159 の PM判断 2026-11-20 11:45。救出の呼びかけは、今の持ち主だけで決めず、付いてくる人物と同じ状態で決める）。
+--   段が済んだ行は次の順番で選ぶので、同じ段で付く人物（令と結）も、先の制圧で付いた人物（餡音と紫苑）も、付いた後の
+--   状態で決まる。TsuijuService は DankaiService・GundanService を通してこのサービスを読むので、start の中で読む
 -- - 目標の指示（#184 の PM判断 2026-11-11。MokuhyoService）には、開始の行を送り終えた後に、その段階が済んだことを知らせる
 --   （sunda。窓口で台詞を止めている間も知らせる）。目標ごとの先に済ませる段階がそろうまで待たせるのは
 --   MokuhyoService（PM判断 2026-11-12）。戦闘のフェーズを抜けたら、まだ送っていない目標を破棄させる（kecchaku）
@@ -262,6 +266,15 @@ local function kyotenGunOf(): { [string]: Gun.Gun }
 	return result
 end
 
+-- 付いてくる人物の状態を読む関数（TsuijuService.jotaiOf。start で置く。上で読むと循環する）
+local tsuijuJotaiOf: (() -> { [string]: boolean })? = nil
+
+-- キャラクター ID から引く、付いてくる人物が付いたか（変化に添える。表の行の tsuiju の判断に使う）。start の前は nil
+local function tsuijuOf(): { [string]: boolean }?
+	local yomu = tsuijuJotaiOf
+	return if yomu then yomu() else nil
+end
+
 -- 変化に合う台詞を出す。patrol は見回りで拾った変化と、耐久と体力が変わるたびに拾う変化（台詞を出さなければ記録しない）
 local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 	if not active or not enabled or StageService.getPhase() ~= "Battle" then
@@ -270,6 +283,7 @@ local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 	local members = StageService.getMembers()
 	henka.taijo = TochakuService.taijoOf()
 	henka.kyotenGun = kyotenGunOf()
+	henka.tsuiju = tsuijuOf()
 	local picked = SenkyoSerifu.pick(entries, henka, played, sortiedCharacters(members))
 	-- 直接の最終撃破で討ち取りの台詞が出た撃破の Gekiha（印は同じ知らせの1回で取る）
 	local jonin = henka.jonin
@@ -330,6 +344,7 @@ local function erabuGyo(henka: SenkyoSerifu.Henka): { Mokuhyo.TochakuGyo }
 	end
 	henka.taijo = TochakuService.taijoOf()
 	henka.kyotenGun = kyotenGunOf()
+	henka.tsuiju = tsuijuOf()
 	local picked = SenkyoSerifu.pick(entries, henka, played, sortiedCharacters(StageService.getMembers()))
 	if #picked == 0 then
 		log(`{describe(henka)} に合う台詞は無かった`)
@@ -620,6 +635,7 @@ local function patrolSekkin()
 	local butaiList = ButaiService.list()
 	local taijo = TochakuService.taijoOf()
 	local kyotenGun = kyotenGunOf()
+	local tsuiju = tsuijuOf()
 	local henkaList: { SenkyoSerifu.Henka } = {}
 	for _, kyoten in KyotenService.list() do
 		local center = KyotenService.centerOf(kyoten.id)
@@ -634,6 +650,7 @@ local function patrolSekkin()
 					henka.butaiJonin = butai.jonin
 					henka.taijo = taijo
 					henka.kyotenGun = kyotenGun
+					henka.tsuiju = tsuiju
 					table.insert(henkaList, henka)
 				end
 			end
@@ -887,6 +904,9 @@ function SenkyoSerifuService.start()
 		-- 同じ制圧で済んだ段の行を、その制圧の行の後ろに並べる
 		task.defer(handle, { kikkake = "Dankai", dan = danId })
 	end)
+	-- 付いてくる人物の状態。TsuijuService は DankaiService を読むので、同じくここで読む（循環を避ける）
+	local TsuijuService = require(script.Parent.TsuijuService) :: any
+	tsuijuJotaiOf = TsuijuService.jotaiOf
 	KyotenService.addTaikyuListener(onTaikyuChanging)
 	HeitansenService.changed:Connect(onHeitansenChanged)
 	HikeiService.activated:Connect(function(userId: string, _name: string, _gun, hikeiId: string)

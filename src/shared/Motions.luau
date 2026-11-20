@@ -960,6 +960,28 @@ do
 	}
 end
 
+-- 仮の役の試験用の型のクリップ（型 ID ごと。#194 の PM判断 2026-11-20 11:45。伊賀2 の襲来側 3 人の「その人らしい動き」の候補）。
+-- 型は Config.luau の Kata 節の Kari にあり、既定では誰も出さない（窓口 SetKariKata on の間か UseKata だけ）。型 ID で引くので、
+-- 仮の役が今の型（刀の BoneKataKatana）で流すクリップは変わらない。ID は公開済みの写し（BoneClips）だけで、新しく公開するものは無い
+-- （DumpMotions の取得元の一覧にも kataIds にも入れない）。
+-- 区間を本来の速さ（等速）で流す。型の秒は攻撃の速さで割らず（Tosoku）、予備動作を区間の頭から打つコマまで、全体を区間の長さに
+-- してあるので、折れ線のどの区切りも速さ 1 になる（Motions.spec.luau が確かめる）。打つコマは刃のリグの GLB の手の位置と速さで
+-- 見た値で（kensho/meshy-rig/tools/hikaku_player.py の pose_at）、咲耶・岩爺の体の画面では確かめていない
+Motions.BoneKariKata = {
+	-- 咲耶の投げ。左足を踏み出して腕を頭の上へ振りかぶり、手を離し（1.62。手裏剣の3段目の手を離すコマと同じ。GLB では手が一番前へ
+	-- 出るのが 1.60〜1.63、一番速いのが 1.63〜1.67）、振り抜いて両足で立ち腕が下りるまで。区間は刀の Shurikenuchi と同じ
+	KariSakuyaNage = { id = Motions.BoneClips[393], source = meshy(393, 1, 3.1, nil, { 1.62 }) },
+	-- 咲耶の口寄せの候補。右手を頭の上に上げて溜めた所から、膝をついて地面を叩き（1.8。手が地面に着き切るのは 1.83〜1.9）、立ち上がるまで
+	-- （手裏剣の C4 と同じ区間）。頭の 1.4 を早めると、叩くまでの溜め（予兆）がその分だけ延びる（Config の YobiDosa も同じだけ足す）
+	KariSakuyaKuchiyose = { id = Motions.BoneClips[127], source = meshy(127, 1.4, 3.033, nil, { 1.8 }) },
+	-- 岩爺の術の候補。両手を上げてから屈んで手を下ろし（〜0.75）、屈んだまま溜め（0.85〜1.55）、両腕を頭の上へ振り上げ切り（1.87。
+	-- 一番速いのは 1.73〜1.80、上がり切って止まるのは 1.93）、腕を下ろして立つまで。クリップ丸ごと
+	KariGanziJutsu = { id = Motions.BoneClips[125], source = meshy(125, 0, 2.7, nil, { 1.87 }) },
+	-- 狐白の変わり身の短い動作の候補。素早く踏み出して 1 回まわる。打つコマは無い（判定の無い型）。クリップ丸ごと。
+	-- 公開した写しは腰の水平の移動を抜いてあるので、体はその場で回る
+	KariKohakuKawarimi = { id = Motions.BoneClips[384], source = meshy(384, 0, 1.2) },
+} :: { [string]: OwnKata }
+
 -- キャラクター characterId の骨の体の構えの Animation.AnimationId の文字列（kind は Tachi か Hashiri か Naka）。無ければ nil。
 -- 差し替え "<武器種> Kamae<kind>@Bone" の content（一時 ID）を先に使う。窓口の SetMotion は構えの項目を断るので、
 -- 差し替えは試す道具（kensho/meshy-rig/tools/ugoki/testplay.py）が Attribute へ直に書く
@@ -1183,10 +1205,14 @@ local function kataBukishuOf(characterId: string): string
 end
 
 -- 上忍か首領 characterId の体 body のキャラクターごとの型の項目（BoneKata。武器種の決まっていない NPC は BoneKataKatana）。
--- 骨の体だけで、無ければ nil
+-- 骨の体だけで、無ければ nil。仮の役の試験用の型（BoneKariKata。#194）は型 ID で先に引く（今の型の ID とは重ならない）
 function Motions.ownKataOf(characterId: string, kataId: string, body: Body?): OwnKata?
 	if body ~= "Bone" then
 		return nil
+	end
+	local kari = Motions.BoneKariKata[kataId]
+	if kari then
+		return kari
 	end
 	local list = Motions.BoneKata[characterId]
 	if not list then

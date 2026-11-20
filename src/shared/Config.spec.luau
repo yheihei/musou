@@ -3378,6 +3378,8 @@ test("整理の前後で全ての値が一致する", function()
 	-- カルマの型と気絶（#108）
 	SNAPSHOT.Kata.Kojin = Config.Kata.Kojin
 	SNAPSHOT.Kata.Hamari = Config.Kata.Hamari
+	-- 仮の役の試験用の型（#194。既定では出さない）
+	SNAPSHOT.Kata.Kari = Config.Kata.Kari
 	-- アトザの逢魔刻の見た目（#108）
 	SNAPSHOT.Kata.OmagatokiMitame = Config.Kata.OmagatokiMitame
 	SNAPSHOT.Kata.Funshutsu = Config.Kata.Funshutsu

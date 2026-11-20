@@ -5,6 +5,7 @@ local Haichi = require("./Haichi")
 local SenkyoSerifu = require("./SenkyoSerifu")
 local Serifu = require("./Serifu")
 local Stages = require("./Stages")
+local Tsuiju = require("./Tsuiju")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -652,6 +653,82 @@ test(
 )
 
 test(
+	"付いてくる人物の条件（tsuiju）は、どのきっかけでも、置いた人物の全部がその状態のときだけ合う（#159）",
+	function()
+		local futari = entry({ kikkake = "Dankai", dan = "Shurai", tsuiju = { A = false, B = false } })
+		local hitori = entry({ kikkake = "Dankai", dan = "Shurai", tsuiju = { A = false, B = true } })
+		local nashi = entry({ kikkake = "Dankai", dan = "Shurai" })
+		local mada = { A = false, B = false, C = true }
+		local bTsuita = { A = false, B = true, C = true }
+		expect(SenkyoSerifu.tsuijuMatches(futari, mada)).toBe(true)
+		expect(SenkyoSerifu.tsuijuMatches(futari, bTsuita)).toBe(false)
+		expect(SenkyoSerifu.tsuijuMatches(hitori, bTsuita)).toBe(true)
+		expect(SenkyoSerifu.tsuijuMatches(hitori, mada)).toBe(false)
+		-- 条件の無い行は、状態によらない（状態の表が無くても合う）
+		expect(SenkyoSerifu.tsuijuMatches(nashi, mada)).toBe(true)
+		expect(SenkyoSerifu.tsuijuMatches(nashi, nil)).toBe(true)
+		-- 状態が分からない（表が無い・表にその人物が無い）行は合わない。「まだ付いていない」（false）の条件も、分からない
+		-- 人物には合わない
+		expect(SenkyoSerifu.tsuijuMatches(futari, nil)).toBe(false)
+		expect(SenkyoSerifu.tsuijuMatches(futari, { A = false })).toBe(false)
+		expect(SenkyoSerifu.tsuijuMatches(futari, {})).toBe(false)
+		-- matches は、きっかけの条件と両方が合うときだけ
+		expect(matches(futari, { kikkake = "Dankai", dan = "Shurai", tsuiju = mada })).toBe(true)
+		expect(matches(futari, { kikkake = "Dankai", dan = "Shurai", tsuiju = bTsuita })).toBe(false)
+		expect(matches(futari, { kikkake = "Dankai", dan = "Shurai" })).toBe(false)
+		expect(matches(futari, { kikkake = "Dankai", dan = "Kyushutsu", tsuiju = mada })).toBe(false)
+		expect(matches(nashi, { kikkake = "Dankai", dan = "Shurai" })).toBe(true)
+		-- 拠点の持ち主の条件（kyotenGun）とは別に見る。両方を置いた行は、両方が合うときだけ
+		local ryoho = entry({ kikkake = "Kaishi", tsuiju = { A = true }, kyotenGun = { K = "Tekigun" } })
+		expect(matches(ryoho, { kikkake = "Kaishi", tsuiju = { A = true }, kyotenGun = { K = "Tekigun" } })).toBe(true)
+		expect(matches(ryoho, { kikkake = "Kaishi", tsuiju = { A = false }, kyotenGun = { K = "Tekigun" } })).toBe(
+			false
+		)
+		expect(matches(ryoho, { kikkake = "Kaishi", tsuiju = { A = true }, kyotenGun = { K = "Mikatagun" } })).toBe(
+			false
+		)
+	end
+)
+
+test(
+	"付いてくる人物の条件の誤り（付いてくる人物でない・true と false でない状態・空の条件）を見つける（#159）",
+	function()
+		local original = SenkyoSerifu.definitions.Iga2Shin
+		local broken = table.clone(original)
+		table.insert(
+			broken,
+			entry({
+				id = "ShikenTsujo",
+				kikkake = "Kaishi",
+				speaker = "KariRei",
+				tsuiju = { KariAnne = false, KariSakuya = false },
+			})
+		)
+		table.insert(
+			broken,
+			entry({ id = "ShikenTanshuku", kikkake = "Kaishi", speaker = "KariRei", tsuiju = { KariShion = "Mada" } })
+		)
+		table.insert(broken, entry({ id = "ShikenNagai", kikkake = "Kaishi", speaker = "KariRei", tsuiju = {} }))
+		SenkyoSerifu.definitions.Iga2Shin = broken
+		local problems = SenkyoSerifu.check()
+		SenkyoSerifu.definitions.Iga2Shin = original
+		local joined = table.concat(problems, "\n")
+		local function has(fragment: string): boolean
+			return string.find(joined, fragment, 1, true) ~= nil
+		end
+		expect(
+			has("ShikenTsujo） の tsuiju の人物 KariSakuya はこのステージの付いてくる人物に無い")
+		).toBe(true)
+		expect(has("ShikenTanshuku） の tsuiju の人物 KariShion の状態 Mada は true か false でない")).toBe(
+			true
+		)
+		expect(has("ShikenNagai） の tsuiju に人物が無い")).toBe(true)
+		expect(#problems).toBe(3)
+		expect(SenkyoSerifu.check()).toEqual({})
+	end
+)
+
+test(
 	"段の行の誤り（dan が無い・このステージに無い段）と、黙らせる人物を話者にした行を見つける（#159）",
 	function()
 		local original = SenkyoSerifu.definitions.Iga2Shin
@@ -698,6 +775,29 @@ local function shinKyotenGun(ochita: { string }?): { [string]: any }
 	return result
 end
 
+-- 伊賀2 の新しい配置の付いてくる人物の状態。出撃の始まり（全員まだ）から、出来事 dekigoto を起きた順に通した後。
+-- 出来事は、済んだ段（dan）か、拠点 kyoten の軍 gun による制圧。TsuijuService と同じく、きっかけ（Tsuiju.danDeTsuku・
+-- seiatsuDeTsuku）に合ったら付いた状態にし、戻さない
+type Dekigoto = { dan: string?, kyoten: string?, gun: string? }
+local function shinTsuiju(dekigoto: { Dekigoto }?): { [string]: boolean }
+	local teigi = Dankai.get("Iga2Shin") :: Dankai.Teigi
+	local result: { [string]: boolean } = {}
+	for _, hito in teigi.tsuiju or {} do
+		result[hito.id] = false
+	end
+	for _, each in dekigoto or {} do
+		for _, hito in teigi.tsuiju or {} do
+			local dan, kyoten = each.dan, each.kyoten
+			local danDe = dan ~= nil and Tsuiju.danDeTsuku(hito, dan)
+			local seiatsuDe = kyoten ~= nil and Tsuiju.seiatsuDeTsuku(hito, kyoten, each.gun or "")
+			if danDe or seiatsuDe then
+				result[hito.id] = true
+			end
+		end
+	end
+	return result
+end
+
 local function shinIds(henka: SenkyoSerifu.Henka, played: { [string]: boolean }?): { string }
 	local ids = {}
 	for _, e in SenkyoSerifu.pick(SenkyoSerifu.nagareruOf("Iga2Shin"), henka, played or {}, {}) do
@@ -710,7 +810,12 @@ test(
 	"伊賀2 の新しい配置は、開始・襲来・三の砦・四の砦・救出・五の砦・七の砦・最後の門の順に 1〜2 行ずつ出す（#159）",
 	function()
 		expect(shinIds({ kikkake = "Kaishi" })).toEqual({ "Iga2ShinKaishi1", "Iga2ShinKaishi2" })
-		expect(shinIds({ kikkake = "Dankai", dan = "Shurai", kyotenGun = shinKyotenGun() })).toEqual({
+		expect(shinIds({
+			kikkake = "Dankai",
+			dan = "Shurai",
+			kyotenGun = shinKyotenGun(),
+			tsuiju = shinTsuiju({ { dan = "Shurai" } }),
+		})).toEqual({
 			"Iga2ShinShurai1",
 			"Iga2ShinShurai2",
 		})
@@ -738,24 +843,63 @@ test(
 )
 
 test(
-	"伊賀2 の新しい配置の襲来の段の結の一言は、そのときまだ敵軍が持っている砦だけを言う（#159）",
+	"伊賀2 の新しい配置の襲来の段の結の一言は、そのときまだ付いていない人の砦だけを言う（#159）",
 	function()
-		local function shurai(ochita: { string }?): { string }
-			return shinIds({ kikkake = "Dankai", dan = "Shurai", kyotenGun = shinKyotenGun(ochita) })
+		local mikata3: Dekigoto = { kyoten = "Toride3", gun = "Mikatagun" }
+		local mikata4: Dekigoto = { kyoten = "Toride4", gun = "Mikatagun" }
+		local teki3: Dekigoto = { kyoten = "Toride3", gun = "Tekigun" }
+		local teki4: Dekigoto = { kyoten = "Toride4", gun = "Tekigun" }
+		-- 襲来の段が済むまでの出来事 mae の後に、段が済んだ変化で出る行。ochita は、そのとき味方軍が持っている砦
+		local function shurai(mae: { Dekigoto }, ochita: { string }?): { string }
+			local dekigoto = table.clone(mae)
+			table.insert(dekigoto, { dan = "Shurai" })
+			return shinIds({
+				kikkake = "Dankai",
+				dan = "Shurai",
+				kyotenGun = shinKyotenGun(ochita),
+				tsuiju = shinTsuiju(dekigoto),
+			})
 		end
-		-- 開始時の配置では三の砦も四の砦も敵軍
+		-- 出撃の始まりは 4 人ともまだ。襲来の段が済むと令と結が付き、餡音と紫苑はまだ
+		expect(shinTsuiju()).toEqual({ KariRei = false, KariYui = false, KariAnne = false, KariShion = false })
+		expect(shinTsuiju({ { dan = "Shurai" } })).toEqual({
+			KariRei = true,
+			KariYui = true,
+			KariAnne = false,
+			KariShion = false,
+		})
+		expect(shurai({})).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2" })
+		-- 先に四の砦を落とした（紫苑は付いた）: 餡音の三の砦だけ。先に三の砦を落とした: 紫苑の四の砦だけ
+		expect(shurai({ mikata4 }, { "Toride4" })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2Anne" })
+		expect(shurai({ mikata3 }, { "Toride3" })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2Shion" })
+		-- 両方とも先に落とした: 結の行は出さず、令の行だけ
+		expect(shurai({ mikata3, mikata4 }, { "Toride3", "Toride4" })).toEqual({ "Iga2ShinShurai1" })
+		-- 落とす → 取り返される → 襲来の段が済む（PM判断 2026-11-20 11:45）。付いた人は付いたままなので、今の持ち主が
+		-- 敵軍に戻っていても、その人の砦は言わない
+		expect(shinTsuiju({ mikata3, teki3 }).KariAnne).toBe(true)
 		expect(shinKyotenGun().Toride3).toBe("Tekigun")
 		expect(shinKyotenGun().Toride4).toBe("Tekigun")
-		expect(shurai()).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2" })
-		-- 先に四の砦を落とした（紫苑は助けた）: 餡音の三の砦だけ。先に三の砦を落とした: 紫苑の四の砦だけ
-		expect(shurai({ "Toride4" })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2Anne" })
-		expect(shurai({ "Toride3" })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2Shion" })
-		-- 両方とも先に落とした: 結の行は出さず、令の行だけ
-		expect(shurai({ "Toride3", "Toride4" })).toEqual({ "Iga2ShinShurai1" })
-		-- ほかの拠点の持ち主は見ない
-		expect(shurai({ "Toride1", "Toride2", "Toride4" })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2Anne" })
-		-- 今の持ち主が分からなければ、行き先は言わない
+		expect(shurai({ mikata3, teki3 })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2Shion" })
+		expect(shurai({ mikata4, teki4 })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2Anne" })
+		expect(shurai({ mikata3, mikata4, teki3, teki4 })).toEqual({ "Iga2ShinShurai1" })
+		expect(shurai({ mikata3, teki3, mikata4 }, { "Toride4" })).toEqual({ "Iga2ShinShurai1" })
+		-- 敵軍の制圧では付かない。ほかの拠点の制圧でも付かない
+		expect(shurai({ teki3, teki4 })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2" })
+		expect(
+			shurai({ { kyoten = "Toride1", gun = "Mikatagun" }, { kyoten = "Toride2", gun = "Mikatagun" }, mikata4 })
+		).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2Anne" })
+		-- 砦の今の持ち主は見ない（持ち主の表が無くても、味方軍になっていても同じ）
+		expect(shinIds({ kikkake = "Dankai", dan = "Shurai", tsuiju = shinTsuiju({ { dan = "Shurai" } }) })).toEqual({
+			"Iga2ShinShurai1",
+			"Iga2ShinShurai2",
+		})
+		expect(shurai({}, { "Toride3", "Toride4" })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2" })
+		-- 付いたかが分からなければ、行き先は言わない
 		expect(shinIds({ kikkake = "Dankai", dan = "Shurai" })).toEqual({ "Iga2ShinShurai1" })
+		expect(shinIds({ kikkake = "Dankai", dan = "Shurai", kyotenGun = shinKyotenGun() })).toEqual({
+			"Iga2ShinShurai1",
+		})
+		expect(shinIds({ kikkake = "Dankai", dan = "Shurai", tsuiju = {} })).toEqual({ "Iga2ShinShurai1" })
 		-- 3 本とも結の同じ表情の行で、文は砦の名前のところだけが違う
 		local byId: { [string]: Entry } = {}
 		for _, e in SenkyoSerifu.entriesOf("Iga2Shin") do
@@ -777,18 +921,30 @@ test(
 		expect(Serifu.textOf("Iga2ShinShurai2Shion")).toBe(
 			"考えるのは後！ 紫苑がまだ四の砦で囲まれてる！"
 		)
-		-- 救出の段の拠点（Dankai.luau）と同じ 2 つを見ている
+		-- 救出の段の拠点（Dankai.luau）の制圧で付く人物と、同じ 2 人を見ている。砦の今の持ち主（kyotenGun）は使わない
 		local kyushutsu = Dankai.danOf("Iga2Shin", "Kyushutsu") :: Dankai.Dan
-		local kyotenList = table.clone(kyushutsu.joken.kyotenList :: { string })
-		table.sort(kyotenList)
+		local kyotenList = kyushutsu.joken.kyotenList :: { string }
+		local hitobito = {}
+		for _, hito in (Dankai.get("Iga2Shin") :: Dankai.Teigi).tsuiju or {} do
+			if hito.seiatsu and table.find(kyotenList, hito.seiatsu) then
+				table.insert(hitobito, hito.id)
+			end
+		end
+		table.sort(hitobito)
+		expect(hitobito).toEqual({ "KariAnne", "KariShion" })
 		for _, id in { "Iga2ShinShurai2", "Iga2ShinShurai2Anne", "Iga2ShinShurai2Shion" } do
 			local ids = {}
-			for kyotenId in byId[id].kyotenGun :: { [string]: any } do
-				table.insert(ids, kyotenId)
+			for hitoId in byId[id].tsuiju :: { [string]: boolean } do
+				table.insert(ids, hitoId)
 			end
 			table.sort(ids)
-			expect(ids).toEqual(kyotenList)
+			expect(ids).toEqual(hitobito)
+			expect(byId[id].kyotenGun).toBe(nil)
 		end
+		-- 文で名前を言う人が、まだ付いていない（false）人
+		expect(byId.Iga2ShinShurai2.tsuiju).toEqual({ KariAnne = false, KariShion = false })
+		expect(byId.Iga2ShinShurai2Anne.tsuiju).toEqual({ KariAnne = false, KariShion = true })
+		expect(byId.Iga2ShinShurai2Shion.tsuiju).toEqual({ KariAnne = true, KariShion = false })
 	end
 )
 
@@ -824,6 +980,9 @@ test(
 			end
 			for kyotenId in e.kyotenGun or {} do
 				expect(kyoten[kyotenId]).toBe(true)
+			end
+			for hitoId in e.tsuiju or {} do
+				expect(tsuiju[hitoId] ~= nil).toBe(true)
 			end
 			-- 短い行（会話の枠の 3 部分に収まる長さ）
 			expect(Serifu.length(Serifu.textOf(e.id) :: string) <= 31).toBe(true)

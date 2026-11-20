@@ -1197,6 +1197,15 @@ export type KataDef = {
 	-- チャージ扱いの型（#108 の PM判断 2026-11-04 22:45）。成立した命中で吹き飛ばす（締めの判定に Futtobi。瞳術だけ飛ばさない。#108 の PM判断 2026-11-05 18:38）。
 	-- 敵のガードの反撃が選ぶのにも使う
 	Charge: boolean?,
+	-- true なら、型の秒を攻撃の速さで割らない（#194 の試験用の型。クリップを本来の速さで流すので、首領や兵站切断でも同じ長さ。Kata.timelineOf）
+	Tosoku: boolean?,
+}
+
+-- 仮の役の試験用の型（#194 の PM判断 2026-11-20 11:45）。Yaku は仮の役のキャラクター ID → 人物、Kata は人物ごとの型（型 ID は
+-- Jonin・Shuryo・Kojin と重ねない）。既定では誰も出さず、窓口 SetKariKata on の間だけ仮の役が今の型に加えて出す（Kata.listOf の kari）
+export type KariKataSection = {
+	Yaku: { [string]: string },
+	Kata: { [string]: { [string]: KataDef } },
 }
 
 -- 逢魔刻の夕闇の色（#108）。見た目だけ。Iro は画面に掛ける色（RGB）、Akarusa・Kontorasuto・Azayaka は ColorCorrectionEffect の Brightness・Contrast・
@@ -1283,6 +1292,8 @@ export type KataSection = {
 	Shuryo: { [string]: KataDef },
 	-- キャラクターごとの型（#108）。ここに置いたキャラクターは Jonin と Shuryo の型の代わりにこの型だけを出す。型 ID は重ねない
 	Kojin: { [string]: { [string]: KataDef } }?,
+	-- 仮の役の試験用の型（#194。既定では出さない）
+	Kari: KariKataSection?,
 	-- はめの見張りを持つキャラクター（#108）。Hamari.luau
 	Hamari: { [string]: HamariDef }?,
 	-- 逢魔刻の夕闇の色と、噴き上がる衝撃の見た目（#108）
@@ -2395,6 +2406,7 @@ export type OkimonoAtariSection = {
 		NagasaMin: number,
 		AtsusaMin: number,
 		TakasaMin: number,
+		Kiru: boolean,
 	},
 }
 
@@ -6542,6 +6554,105 @@ local Config: Config = {
 				},
 			},
 		},
+		-- 仮の役の試験用の型（#194 の PM判断 2026-11-20 11:45。伊賀2 の襲来側 3 人の「その人らしい動き」の候補を、元に戻せる形で見る）。
+		-- 既定では誰も出さない。窓口 SetKariKata on の間だけ、Yaku の仮の役が今の型（Jonin）に加えて抽選で出す。UseKata では切ったままでも
+		-- その仮の役に 1 回ずつ出せる。Kojin には入れない（Kojin は今の型を置き換え、はめの無双を持つ決まり。Hamari.spec.luau）。
+		-- - 秒はクリップから決める。攻撃の速さで割らず（Tosoku）、YobiDosa は区間の頭から当たるコマまで、3 つの秒の合計は区間の長さ
+		--   （Motions.luau の BoneKariKata。クリップが本来の速さで流れる。Motions.spec.luau が確かめる）
+		-- - 予兆・当たりの形・威力・間合い・重みは今の型からの借り物で、新しいバランスの値は無い（借りた元と同じ値。Kata.spec.luau が
+		--   確かめる）。効果もその人の技の効果ではない（召喚獣・数珠・変わり身の効果はまだ無い）
+		Kari = {
+			Yaku = {
+				KariSakuya = "Sakuya",
+				KariSakuyaAto = "Sakuya",
+				KariGanzi = "Ganzi",
+				KariGanziAto = "Ganzi",
+				KariKohaku = "Kohaku",
+				KariKohakuAto = "Kohaku",
+			},
+			Kata = {
+				Sakuya = {
+					-- 投げ（id393 baseball_pitching の 1.0〜3.1 秒）。手を離すコマ 1.62 に手裏剣を 1 枚飛ばす。
+					-- 借りた元は Jonin の Shurikenuchi（飛び道具・間合い・重み・壁に遮られる。秒だけクリップに合わせた）
+					KariSakuyaNage = {
+						Tosoku = true,
+						Maai = 24,
+						Weight = 2,
+						YobiDosa = 0.62,
+						Active = 0.1,
+						Recovery = 1.38,
+						Saegirareru = true,
+						Hits = {
+							{
+								Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 90 },
+								Power = 1,
+								Reaction = "Flinch",
+								Knockback = 6,
+								Mitame = "Shuriken",
+							},
+						},
+					},
+					-- 口寄せの候補（id127 Charged_Ground_Slam の 1.4〜3.033 秒）。地面を叩くコマ 1.8 に自分の周りの円。身振りとタイミングを
+					-- 見るだけで、召喚獣は出ない。借りた元は Jonin の Senpu（円・威力・間合い・重み）。
+					-- 区間の頭から叩くまでが 0.4 秒なので、予兆は旋風の 0.9 秒より短い（未決。区間の頭を早めれば延びる。Motions.luau）
+					KariSakuyaKuchiyose = {
+						Tosoku = true,
+						Charge = true,
+						Maai = 6,
+						Weight = 2,
+						YobiDosa = 0.4,
+						Active = 0.1,
+						Recovery = 1.133,
+						Hits = {
+							{
+								Shape = { Kind = "Sector", Radius = 9, Angle = 360 },
+								Power = 1.8,
+								Reaction = "Knockback",
+								Knockback = 55,
+								Futtobi = true,
+							},
+						},
+					},
+				},
+				Ganzi = {
+					-- 術の候補（id125 Charged_Spell_Cast の 0〜2.7 秒）。屈んで溜め、両腕を振り上げ切るコマ 1.87 に自分の周りの円。
+					-- 数珠と最終の効果はまだ無い。借りた元は Shuryo の Daichiwari（円・威力・間合い・重み・判定の終わりまで踏ん張る）。
+					-- 帯（Shogekiha）でなく円にしたのは、溜めが 1.87 秒あり、半径 14 の円の外へ歩いて出られる長さ（大地割りは割って 1.2 秒）だから
+					KariGanziJutsu = {
+						Tosoku = true,
+						Charge = true,
+						Maai = 8,
+						Weight = 3,
+						YobiDosa = 1.87,
+						Active = 0.1,
+						Recovery = 0.73,
+						Taeru = true,
+						Hits = {
+							{
+								Shape = { Kind = "Sector", Radius = 14, Angle = 360, Height = 10 },
+								Power = 2.2,
+								Reaction = "Knockback",
+								Knockback = 55,
+								Futtobi = true,
+							},
+						},
+					},
+				},
+				Kohaku = {
+					-- 変わり身の短い動作の候補（id384 Quick_Step_and_Spin_Dodge の 0〜1.2 秒）。その場で素早く回るだけで、判定・予兆・
+					-- 移動・無敵は無い（予備動作 0 秒で体も光らせない）。間合いと重みは Jonin の Kesagiri と同じ（近い相手の前で出す）
+					KariKohakuKawarimi = {
+						Tosoku = true,
+						Maai = 7,
+						Weight = 4,
+						YobiDosa = 0,
+						Active = 0,
+						Recovery = 1.2,
+						Hits = {},
+					},
+				},
+			},
+		},
 		-- はめの見張り（#108 の PM判断 2026-11-03 07:30。値は PM の試しの仮説で、本人の実プレイで直す。決まりは Hamari.luau）。
 		-- プレイヤーの攻撃の反応で動けない秒の合計が Genkai に達し、前にはめで出してから型の Machi 秒たっていたら、Kata を1回用意する
 		-- （普段の抽選で出した分は数えない）。用意の間は飛ばされ直さず、
@@ -8595,7 +8706,8 @@ local Config: Config = {
 
 	-- 置物の当たり（#129 の PM判断 2026-11-20。本人の「倉庫とか、柵とかに接触判定つけて。通り抜けられないように」。
 	-- OkimonoAtariService、計算は OkimonoAtari.luau）。出撃している間、区画の蔵の胴と拠点の低い柵に、プレイヤーだけを止める
-	-- 見えない当たりを置く（両軍の個体は今までどおり通り抜ける。プレースの部品は変えない）。
+	-- 見えない当たりを置く（両軍の個体は今までどおり通り抜ける。プレースの部品は変えない。ただし Saku の Kiru で切る柵は、
+	-- 出撃の間だけ元の部品を見えなくする）。
 	-- 実物の寸法は 2026-11-20 に編集中のプレースで読んだ（蔵の腰板は 12.5 × 14.5 で白壁の上の端は 10、柵は厚さ 0.8・高さ 3 で
 	-- 拠点の範囲の縁から 1 外）。どれも Studio の歩きでは未確認
 	OkimonoAtari = {
@@ -8618,6 +8730,10 @@ local Config: Config = {
 			-- （Appearance 節の BoneHipHeight）で柵の上の端との差が 1 しか無く、タッチの自動ジャンプ（StarterPlayer の既定）でも
 			-- 越えうる。歩きで乗り越えるなら、ここを上げる（見える柵より上は見えない壁になる）
 			TakasaMin = 3,
+			-- 当たりにしない区間のある柵を、出撃の間だけ、見える柵もその区間で切るか（#129 の PM判断 2026-11-20 11:45「見える口を
+			-- 3 本の退避の通路に合わせる」。OkimonoAtari.kittaSaku）。元の部品を見えなくし、残りの区間に同じ見た目の部品を置く
+			-- （当たりを外すときに元へ戻す。プレースには保存しない）。false にすると、見える柵はそのまま（口の区間はすり抜ける）
+			Kiru = true,
 		},
 	},
 }

@@ -1674,6 +1674,8 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 			-- 兵站切断の個体の1撃は下げる（#101）。プレイヤーの防御の軽減は受け口のまま
 			power = def.Damage * HeitanSetsudan.kogekiOf(enemy.heitanSetsudan == true),
 			reaction = def.Reaction,
+			-- 確認用の記録の名札（DamageService の DumpHidame）
+			moto = `Genin:{enemy.butai or "-"}`,
 		})
 		return true
 	end)

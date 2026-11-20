@@ -39,9 +39,15 @@
 -- - どのきっかけでも、zaisen に上忍のキャラクター ID を置くと、その上忍が最終離脱していないときだけ流れる（一時退避の間は
 --   戦場にいる扱い）。taijo に置くと、その上忍が最終離脱した後だけ流れる（アウンの生死で分かれる台詞。#184）
 -- - どのきっかけでも、kyotenGun に「拠点 ID = 軍」を置くと、発火したときに、置いた拠点の全部をその軍が持っているときだけ
---   流れる（#159 の PM判断「救出の呼びかけは今の進みに合わせる」。伊賀2 の新しい配置の、襲来の段が済んだときの結の行）。
+--   流れる（#159 の PM判断「救出の呼びかけは今の進みに合わせる」。伊賀2 の新しい配置の、襲来の段が済んだときの結の行に
+--   使っていたが、その行は下の tsuiju へ替えた。仕組みは残す）。
 --   今の持ち主が分からない拠点（変化に今の持ち主の表が無い・表にその拠点が無い）の行は流さない（古い行き先を言うより黙る。
 --   kyotenGunMatches）。拠点は配置（Haichi.luau）の拠点（check）
+-- - どのきっかけでも、tsuiju に「付いてくる人物のキャラクター ID = 付いたか（true・false）」を置くと、発火したときに、置いた人物の
+--   全部がその状態のときだけ流れる（#159 の PM判断 2026-11-20 11:45。救出の呼びかけは、今の持ち主だけで決めず、付いてくる
+--   人物と同じ状態で決める。伊賀2 の新しい配置の、襲来の段が済んだときの結の行）。付いたかは TsuijuService の付いてくる状態
+--   そのもので、1 度付いたら、砦を敵軍に取り返されても戻らない。状態が分からない人物（変化に状態の表が無い・表にその人物が
+--   無い）の行は流さない（tsuijuMatches）。人物は段階の目標の付いてくる人物（Dankai.luau の tsuiju。check）
 -- - by は、倒した出撃メンバーが使っているキャラクターの ID。操作キャラクターの差し込み（刃が敵の上忍を倒したなど）に使う
 -- - どのきっかけでも、kaishiGo を true にした行は、開始の会話の途中に発火したら、開始の行を送り終えた後へ回す
 --   （#184 の PM判断 2026-11-13 09:42。伊賀1の B25・B26。開始の問答と台本の待ちへ割り込ませない。atoHeMawasu）。
@@ -101,6 +107,9 @@ export type Entry = {
 	taijo: string?,
 	-- 今、この拠点をこの軍が持っているときだけ流れる（拠点 ID から引く軍。置いた拠点の全部が合うとき）
 	kyotenGun: { [string]: Gun.Gun }?,
+	-- この付いてくる人物がこの状態（true は付いた、false はまだ付いていない）のときだけ流れる（キャラクター ID から引く。
+	-- 置いた人物の全部が合うとき）
+	tsuiju: { [string]: boolean }?,
 	hikei: string?,
 	by: string?,
 	seconds: number?,
@@ -148,6 +157,9 @@ export type Henka = {
 	taijo: { [string]: boolean }?,
 	-- 拠点 ID から引く、今その拠点を持っている軍（どのきっかけでも。kyotenGun の判断に使う。#159）
 	kyotenGun: { [string]: Gun.Gun }?,
+	-- 付いてくる人物のキャラクター ID から引く、付いたか（どのきっかけでも。tsuiju の判断に使う。#159）。ステージの
+	-- 付いてくる人物の全員を、付いていない人物は false で入れる
+	tsuiju: { [string]: boolean }?,
 	-- 将の個体から、いちばん近い出撃メンバーまでの水平の距離（Soguu）
 	kyori: number?,
 	-- 交戦を始めてからの、自分の部隊と相手の部隊の交戦の損害（Oshi）
@@ -298,9 +310,10 @@ local definitions: { [string]: { Entry } } = {
 	-- - 咲耶と狐白の最初の出会い（KariSakuya・KariKohaku）は一言も喋らない（Stages.luau の mugon）。行を置かない
 	-- - 三の砦・四の砦はどちらが先でも成り立つ文にする（もう 1 人がいる前提にしない）。受ける結と令の行は、まだ味方拠点で
 	--   戦っている間（襲来の段の前に砦を落としたとき）は離れた所からの声になる
-	-- - 襲来の段が済んだときの結の行き先の一言は、そのときまだ敵軍が持っている砦だけを言う（kyotenGun。#159 の PM判断
-	--   「救出の呼びかけは今の進みに合わせる」）。両方とも敵軍なら 2 人、片方だけなら残る 1 人、両方とも味方軍なら結の行は
-	--   出さない（令の行だけ。続けて救出の段の行が出る）
+	-- - 襲来の段が済んだときの結の行き先の一言は、そのときまだ付いていない人の砦だけを言う（tsuiju。#159 の PM判断
+	--   2026-11-20 11:45。前は砦の今の持ち主（kyotenGun）で決めていて、先に落とした砦を敵軍に取り返されると、もう付いて
+	--   きている人を「まだ囲まれてる」と言っていた）。餡音も紫苑もまだなら 2 人、片方だけなら残る 1 人、2 人とも付いて
+	--   いれば結の行は出さない（令の行だけ。続けて救出の段の行が出る）
 	-- - 脱出の成功の一言は、最後の段が済むとすぐ決着に入るのでここに置かない（Ketchaku.luau の stageShime の Iga2ShinDasshutsu）
 	-- - 目標は知らせの並びに残して出ている（Dankai.luau）ので、台詞は行き先を短く言うだけにする
 	Iga2Shin = {
@@ -316,13 +329,14 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "KariRei",
 			hyojo = "Tsujo",
 		},
-		-- 結の行き先の一言は、まだ敵軍が持っている砦で 3 つに分ける（どれか 1 本だけ。両方とも味方軍なら出さない）
+		-- 結の行き先の一言は、まだ付いていない人（餡音は三の砦、紫苑は四の砦）で 3 つに分ける（どれか 1 本だけ。2 人とも
+		-- 付いていれば出さない）
 		{
 			id = "Iga2ShinShurai2",
 			kari = true,
 			kikkake = "Dankai",
 			dan = "Shurai",
-			kyotenGun = { Toride3 = "Tekigun", Toride4 = "Tekigun" },
+			tsuiju = { KariAnne = false, KariShion = false },
 			speaker = "KariYui",
 			hyojo = "Ikari",
 		},
@@ -331,7 +345,7 @@ local definitions: { [string]: { Entry } } = {
 			kari = true,
 			kikkake = "Dankai",
 			dan = "Shurai",
-			kyotenGun = { Toride3 = "Tekigun", Toride4 = "Mikatagun" },
+			tsuiju = { KariAnne = false, KariShion = true },
 			speaker = "KariYui",
 			hyojo = "Ikari",
 		},
@@ -340,7 +354,7 @@ local definitions: { [string]: { Entry } } = {
 			kari = true,
 			kikkake = "Dankai",
 			dan = "Shurai",
-			kyotenGun = { Toride3 = "Mikatagun", Toride4 = "Tekigun" },
+			tsuiju = { KariAnne = true, KariShion = false },
 			speaker = "KariYui",
 			hyojo = "Ikari",
 		},
@@ -584,6 +598,24 @@ function SenkyoSerifu.kyotenGunMatches(entry: Entry, ima: { [string]: Gun.Gun }?
 	return true
 end
 
+-- 表の行 entry の付いてくる人物の条件（tsuiju）が、今の状態 ima（キャラクター ID から引く、付いたか）に合うか。条件の無い行は
+-- 合う。条件のある行は、置いた人物の全部が、置いた状態のときだけ合う。ima が無い・ima にその人物が無いときは合わない
+function SenkyoSerifu.tsuijuMatches(entry: Entry, ima: { [string]: boolean }?): boolean
+	local joken = entry.tsuiju
+	if joken == nil then
+		return true
+	end
+	if ima == nil then
+		return false
+	end
+	for hitoId, tsuita in joken do
+		if ima[hitoId] ~= tsuita then
+			return false
+		end
+	end
+	return true
+end
+
 -- 発火の表の1行が、変化に合うか
 function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): boolean
 	local p = params or Config.SenkyoSerifu
@@ -599,6 +631,9 @@ function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): bool
 		return false
 	end
 	if not SenkyoSerifu.kyotenGunMatches(entry, henka.kyotenGun) then
+		return false
+	end
+	if not SenkyoSerifu.tsuijuMatches(entry, henka.tsuiju) then
 		return false
 	end
 	if kikkake == "Kaishi" then
@@ -873,6 +908,33 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 					table.insert(
 						problems,
 						`{where} の kyotenGun の拠点 {kyotenId} の軍 {tostring(gun)} は無い`
+					)
+				end
+			end
+		end
+		local tsuijuJoken = entry.tsuiju :: { [string]: any }?
+		if tsuijuJoken ~= nil then
+			-- 誤りの文の順を決めるため、キャラクター ID の順に見る
+			local hitoIds = {}
+			for hitoId in tsuijuJoken do
+				table.insert(hitoIds, hitoId)
+			end
+			table.sort(hitoIds)
+			if #hitoIds == 0 then
+				table.insert(problems, `{where} の tsuiju に人物が無い`)
+			end
+			for _, hitoId in hitoIds do
+				if not tsuiju[hitoId] then
+					table.insert(
+						problems,
+						`{where} の tsuiju の人物 {hitoId} はこのステージの付いてくる人物に無い`
+					)
+				end
+				local tsuita = tsuijuJoken[hitoId]
+				if type(tsuita) ~= "boolean" then
+					table.insert(
+						problems,
+						`{where} の tsuiju の人物 {hitoId} の状態 {tostring(tsuita)} は true か false でない`
 					)
 				end
 			end

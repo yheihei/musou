@@ -568,6 +568,17 @@ function TsuijuService.isTsuiju(characterId: string): boolean
 	return kiroku ~= nil and kiroku.tsuiju
 end
 
+-- 出撃したステージの付いてくる人物の全員の、キャラクター ID から引く付いてくる状態か（付いていない人物は false）。出撃して
+-- いないか、付いてくる人物のいないステージでは空。戦況の台詞が、救出の呼びかけを付いてくる状態と同じもので決めるのに読む
+-- （SenkyoSerifuService。#159 の PM判断 2026-11-20 11:45）。きっかけの拠点を敵軍に取り返されても true のまま
+function TsuijuService.jotaiOf(): { [string]: boolean }
+	local result: { [string]: boolean } = {}
+	for _, kiroku in kirokuList do
+		result[kiroku.hito.id] = kiroku.tsuiju
+	end
+	return result
+end
+
 -- 人物 characterId の体。出ていなければ nil
 function TsuijuService.modelOf(characterId: string): Model?
 	local kiroku = find(characterId)

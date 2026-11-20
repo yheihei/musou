@@ -147,6 +147,10 @@
 --   Machi 秒は選ばない（Kata.choose。出した時刻を machi に書く）。続きのある型（Tsugi）は、後隙が明けたら次の判断を待たずに続きを
 --   出す（tsugiWoDasu。のけぞった型は cancelRun で run が消えるので続かない）。足元の範囲は YochoNokoru の型だけ判定の終わりまで残す。
 --   分銅の型は個体の Attribute（Kusari.KATA・AT・BAI）に出している型を書き、描くのはクライアントの KusariController
+-- - 仮の役の試験用の型（Config.luau の Kata 節の Kari。#194 の PM判断 2026-11-20 11:45）は、窓口 SetKariKata on の間だけ、仮の役が
+--   プレイヤーや体と戦う抽選（fight）で今の型に加えて選ぶ（Kata.listOf の kari）。既定は切で、切の間は選び方もクリップも今までと同じ。
+--   敵のガードの反撃・拠点の攻撃・見た目だけの型には加えない。クリップは型 ID で引き（Motions.BoneKariKata）、秒は攻撃の速さで
+--   割らずに等速で流す（Tosoku）。UseKata では切のままでもその仮の役に出せ、向き（度）を渡すと相手の方から回した向きへ出す（撮影用）
 -- - 同心円の衝撃波（判定の Nami。アトザの逢魔刻。#108 の PM判断 2026-11-05 18:40）は、判定の時刻の位置を中心に型の Active 秒で外周まで広がり、届いた相手に 1 回だけ当たる
 --   （namiWoHashiraseru。決まりは ReplicatedStorage.Shared.Nami）。見通しは届いた時に確かめる（Kata.ateruKohoOf）。輪は波の先に合わせて描き、型をやめたら波も止まる。窓口 DumpNami で読む。
 --   夕闇の色はクライアントの OmagatokiController が、分銅の型と同じ Attribute を見て描く
@@ -520,6 +524,9 @@ local kosenFuriEnabled = Config.KosenFuri.Enabled
 -- 部隊を率いる敵軍の上忍と首領が、味方軍の下忍の体を狙うか（#102 の PM判断 2026-11-15。窓口の SetTekiHeiNerai で前の動きと比べる。
 -- 確認用で、サーバーを立て直すと true に戻る）
 local tekiHeiNerai = true
+-- 仮の役が試験用の型（Config.luau の Kata 節の Kari。#194 の PM判断 2026-11-20 11:45）を今の型に加えて抽選で出すか（窓口の
+-- SetKariKata で切り替える。既定は切で、切の間は型の選び方が今までと同じ。確認用で、サーバーを立て直すと false に戻る）
+local kariKata = false
 -- 敵軍の上忍と首領が考えるたびに呼ぶ、秘計を使う判断（#128 が登録する）
 local hikeiDecider: ((situation: Situation) -> ())? = nil
 -- 上忍か首領が迎え撃ちの間かを返す関数（#134 の比べる設定。HonjinBunriService が登録する）
@@ -1269,7 +1276,8 @@ end
 -- 読み込みはアセットごとに1回でよいので、サーバーで初めて出会うモーションだけ読み込む
 local function preloadKata(kotai: Kotai, jonin: Jonin.Jonin)
 	local body = Appearance.motionBodyOf(kotai.model)
-	for _, entry in Kata.listOf(jonin.shuryo, nil, kotai.id) do
+	-- 試験用の型（#194）を入れている間は、仮の役のそのクリップも読み込む（切の間は今までと同じ一覧）
+	for _, entry in Kata.listOf(jonin.shuryo, nil, kotai.id, kariKata) do
 		local content = Motions.chooseKata(MotionPlayer.tests(), kotai.id, entry.id, body)
 		if content and not kataYomikomi[content] then
 			kataYomikomi[content] = true
@@ -1950,8 +1958,8 @@ local function startRun(
 			end
 		end)
 	end
-	-- 瞳術は目の光を見せるので体を光らせない（KusariController）
-	if not entry.def.Hitomi then
+	-- 瞳術は目の光を見せるので体を光らせない（KusariController）。予備動作の無い型（#194 の狐白の変わり身の候補だけ）も光らせない
+	if not entry.def.Hitomi and yobiDosa > 0 then
 		table.insert(run.marks, Vfx.glow(kotai.model, GLOW_COLORS[kotai.gun], yobiDosa))
 	end
 	kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
@@ -2509,7 +2517,8 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 		kazu.saigoHangeki = "Nashi"
 	end
 	if now >= kotai.nextKataAt then
-		local list = Kata.listOf(jonin.shuryo, nil, kotai.id)
+		-- 試験用の型（#194）は、入れている間のこの抽選にだけ加える（敵のガードの反撃・拠点の攻撃・見た目だけの型には加えない）
+		local list = Kata.listOf(jonin.shuryo, nil, kotai.id, kariKata)
 		local kataId = Kata.choose(
 			if musouWoEraberu(kotai, chosen, candidates, aite) then list else Kata.musouNashi(list),
 			Kata.distance(here, center),
@@ -3079,7 +3088,37 @@ local function kataIds(): { string }
 			table.insert(ids, entry.id)
 		end
 	end
+	-- 仮の役の試験用の型（#194）
+	local kari = Config.Kata.Kari
+	local kariIds = {}
+	for _, list in if kari then kari.Kata else {} do
+		for id in list do
+			table.insert(kariIds, id)
+		end
+	end
+	table.sort(kariIds)
+	table.move(kariIds, 1, #kariIds, #ids + 1, ids)
 	return ids
+end
+
+-- 仮の役ごとの試験用の型を「KariSakuya = KariSakuyaKuchiyose・KariSakuyaNage」の形で並べる（窓口 SetKariKata の返り値。#194）
+local function kariKataIchiran(): string
+	local kari = Config.Kata.Kari
+	local yakuIds = {}
+	for characterId in if kari then kari.Yaku else {} do
+		table.insert(yakuIds, characterId)
+	end
+	table.sort(yakuIds)
+	local lines = {}
+	for _, characterId in yakuIds do
+		local ids = {}
+		for id in Kata.kariOf(characterId) or {} do
+			table.insert(ids, id)
+		end
+		table.sort(ids)
+		table.insert(lines, `{characterId} = {table.concat(ids, "・")}`)
+	end
+	return table.concat(lines, "、")
 end
 
 local function registerDebugCommands()
@@ -3437,11 +3476,43 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"SetKariKata",
+		"[on|off]",
+		"伊賀2 の襲来側の仮の役（KariSakuya・KariKohaku・KariGanzi と七の砦の …Ato）が、試験用の型（#194 の PM判断 2026-11-20 11:45。"
+			.. "Config.luau の Kata 節の Kari。咲耶の投げと口寄せ・岩爺の術・狐白の変わり身の動きの候補で、効果は今の型からの借り物）を"
+			.. "今の型に加えて抽選で出すかを切り替える。既定は off で、off の間は型の選び方・クリップ・秒・判定が今までと同じ。"
+			.. "on にすると、出ている個体も次に型を選ぶときから加え、off にすると出している試験用の型をやめる。引数なしで今の値を返す。"
+			.. "返り値に、仮の役ごとの試験用の型の ID を添える。1 つずつ見るのは UseKata（off のままでも出せる）。"
+			.. "サーバーを立て直すと off に戻る（確認用）",
+		function(value)
+			if value ~= nil then
+				kariKata = value == true or value == "true" or value == "on"
+				local now = os.clock()
+				for id, kotai in kotaiOf do
+					local run = kotai.run
+					if kariKata then
+						-- 入れた時にいる個体のクリップも先に読み込む（最初の型の始めが止まって見えないように）
+						local jonin = JoninService.get(id)
+						if jonin and not kotai.dying then
+							preloadKata(kotai, jonin)
+						end
+					elseif run and Kata.kariYakuOf(run.id) then
+						cancelRun(kotai, now)
+					end
+				end
+			end
+			return `仮の役の試験用の型は {if kariKata then "on" else "off"}（{kariKataIchiran()}）`
+		end
+	)
+	DebugCommand.register(
 		"UseKata",
-		"<キャラクター ID> <型 ID> [相手の名前]",
+		"<キャラクター ID> <型 ID> [相手の名前|-] [向き（度）]",
 		"上忍か首領の個体に型を1回出させる。相手の名前（敵軍はプレイヤー名、味方軍は敵軍の下忍の名前）を渡すと"
-			.. "その相手へ、省くと一番近い相手へ向けて出す。首領だけの型は首領だけが出せる。SetJoninAI false でも出す（確認用）",
-		function(id, kataId, aiteName)
+			.. "その相手へ、省くか - なら一番近い相手へ向けて出す。首領だけの型は首領だけが出せる。SetJoninAI false でも出す（確認用）。"
+			.. "仮の役の試験用の型（#194。SetKariKata の返り値に一覧）は、SetKariKata が off でもその仮の役に出せる。"
+			.. "向き（度）を渡すと、相手の方から上から見て時計回りにその角度だけ回した向きへ出す（0 で正面、90 で左側、-90 で右側、"
+			.. "180 で背中を相手に見せる。相手への追従はしない。撮影用で、SetJoninAI false の間だけ）",
+		function(id, kataId, aiteName, muki)
 			local jonin = if type(id) == "string" then JoninService.get(id) else nil
 			if not jonin then
 				return `{tostring(id)} は出撃したステージの上忍と首領にいない`
@@ -3452,6 +3523,13 @@ local function registerDebugCommands()
 			end
 			if entry.shuryo and not jonin.shuryo then
 				return `{entry.id} は首領だけの型なので、{jonin.displayName} は出せない`
+			end
+			if not Kata.kariDaseru(jonin.id, entry.id) then
+				return `{entry.id} は {tostring(Kata.kariYakuOf(entry.id))} の仮の役だけの試験用の型なので、{jonin.displayName} は出せない`
+			end
+			local kakudo: number? = if muki ~= nil then DebugCommand.toNumber(muki, "向き") else nil
+			if kakudo and aiEnabled then
+				return "向きの指定は SetJoninAI false の間だけ使える（撮影用）"
 			end
 			local kotai = kotaiOf[jonin.id]
 			if not kotai or kotai.dying then
@@ -3473,7 +3551,7 @@ local function registerDebugCommands()
 			if running then
 				return `{jonin.displayName} は型 {running.id} を出している最中`
 			end
-			local name = if aiteName ~= nil then tostring(aiteName) else nil
+			local name = if aiteName ~= nil and aiteName ~= "-" then tostring(aiteName) else nil
 			local here = kotai.root.Position
 			local chosen: HitShape.Target<Instance>? = nil
 			local best = math.huge
@@ -3490,10 +3568,22 @@ local function registerDebugCommands()
 					else `{jonin.displayName} の戦う相手がいない`
 			end
 			setTarget(kotai, chosen.ref)
-			startRun(kotai, jonin, entry, chosen.position, aite, now, chosen.ref)
+			local saki: Vector3, sakiRef: Instance? = chosen.position, chosen.ref
+			if kakudo then
+				-- 相手の方から回した向きの先を狙う位置にし、相手の体は渡さない（追従で相手の方へ向き直らない）
+				local look = kotai.root.CFrame.LookVector
+				local dx, dz = saki.X - here.X, saki.Z - here.Z
+				if best < 1e-3 then
+					dx, dz = look.X, look.Z
+				end
+				local mx, mz = Kata.mawasu(dx, dz, kakudo)
+				saki, sakiRef = Vector3.new(here.X + mx, saki.Y, here.Z + mz), nil
+			end
+			startRun(kotai, jonin, entry, saki, aite, now, sakiRef)
 			local yobiDosa = round(Kata.timelineOf(entry.def, jonin.stats.AttackSpeed).Startup)
 			local away = round(best)
-			return `{jonin.displayName} が {chosen.ref.Name} へ型 {entry.id} を出した（予備動作 {yobiDosa} 秒、{away} スタッド先）`
+			local mukiBun = if kakudo then `、相手の方から {kakudo} 度回した向き` else ""
+			return `{jonin.displayName} が {chosen.ref.Name} へ型 {entry.id} を出した（予備動作 {yobiDosa} 秒、{away} スタッド先{mukiBun}）`
 		end
 	)
 end

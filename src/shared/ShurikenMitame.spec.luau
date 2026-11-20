@@ -56,6 +56,8 @@ test(
 		end
 		-- 上忍と首領の手裏剣打ち（#108）
 		expected["Config.Kata.Jonin.Shurikenuchi.Hits.1"] = "Shuriken"
+		-- 咲耶の投げの候補（#194 の試験用の型。手裏剣打ちの判定の借り物で、既定では出さない）
+		expected["Config.Kata.Kari.Kata.Sakuya.KariSakuyaNage.Hits.1"] = "Shuriken"
 		expect(found).toEqual(expected)
 		-- どれも直線で、太さは3段目と同じ（写して大きくした手裏剣の先端から先端とそろう）
 		local set = Config.Bukishu.Shuriken

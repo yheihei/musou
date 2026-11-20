@@ -307,3 +307,135 @@ test("当たりにする部分が短すぎれば置かない", function()
 	local kekka = OkimonoAtari.sakuKukan(kakomi(), KYOTEN, nakaOf({ { 10, 40.5, -200, 0 } }), SETTEI)
 	expect(hanniOf(kekkaOf(kekka, "Kita"))).toEqual({ { -41, 10 } })
 end)
+
+-- 見える箱の、長さの向き jiku の範囲（小さい順に丸めたもの）
+local function mieruHanni(kitta: OkimonoAtari.Kitta): { { number } }
+	local list = {}
+	for _, box in kitta.mieru do
+		local naga = if kitta.jiku == "X" then box.c.x else box.c.z
+		local han = math.max(box.h.x, box.h.z)
+		table.insert(list, { math.round((naga - han) * 100) / 100, math.round((naga + han) * 100) / 100 })
+	end
+	return list
+end
+
+local function kittaOf(list: { OkimonoAtari.Kitta }, name: string): OkimonoAtari.Kitta
+	for _, item in list do
+		if item.name == name then
+			return item
+		end
+	end
+	error(`切った柵 {name} が無い`)
+end
+
+test("見える柵を切るのが既定（#129 の PM判断 2026-11-20 11:45）", function()
+	expect(SETTEI.Kiru).toBe(true)
+end)
+
+test(
+	"柵に切れ目の無い口のある柵は、見える柵も同じ区間で切り、厚み・高さ・向きは元の部品のまま",
+	function()
+		local buhin = kakomi()
+		local kekka =
+			OkimonoAtari.sakuKukan(buhin, KYOTEN, nakaOf({ { -20, 20, 0, 200 }, { -12, 12, -200, 0 } }), SETTEI)
+		local kitta = OkimonoAtari.kittaSaku(buhin, kekka)
+		-- 切るのは口のある北の柵だけ。門のある南と、口の無い東西は元の部品をそのまま見せる
+		expect(#kitta).toBe(1)
+		local kita = kitta[1]
+		expect(kita.name).toBe("Kita")
+		expect(buhin[kita.index].name).toBe("Kita")
+		expect(kita.jiku).toBe("X")
+		expect(kita.kukan).toEqual({ { a = -41, b = -12 }, { a = 12, b = 41 } })
+		-- 見える区間は、当たりの区間と同じ
+		expect(mieruHanni(kita)).toEqual(hanniOf(kekkaOf(kekka, "Kita")))
+		expect(kekkaOf(kekka, "Kita").nokori).toEqual(kita.kukan)
+		local moto = buhin[kita.index].hako
+		for index, box in kita.mieru do
+			-- 元の厚み 0.8（当たりは 1）・高さ 3・下の端は床、柵の線の上、向きは元の部品と同じ
+			expect(chikai(box.h.x, 0.4)).toBe(true)
+			expect(chikai(box.c.y - box.h.y, 0)).toBe(true)
+			expect(chikai(box.c.y + box.h.y, 3)).toBe(true)
+			expect(chikai(box.c.z, -41)).toBe(true)
+			expect({ box.x, box.y, box.z }).toEqual({ moto.x, moto.y, moto.z })
+			-- 見える箱は、同じ番号の当たりの箱の中に収まる（見える柵はすり抜けない）
+			local atari = kekkaOf(kekka, "Kita").atari[index]
+			expect(chikai(atari.c.x, box.c.x) and chikai(atari.h.z, box.h.z)).toBe(true)
+			expect(atari.h.x >= box.h.x and atari.h.y >= box.h.y).toBe(true)
+		end
+		-- 口の中（幅 24）に見える柵は無い
+		for _, box in kita.mieru do
+			expect(OkimonoAtari.suiheiKyori(box, 0, -41) >= 12 - 1e-6).toBe(true)
+		end
+	end
+)
+
+test("門のある口だけなら、見える柵は切らない", function()
+	local buhin = kakomi()
+	local kekka = OkimonoAtari.sakuKukan(buhin, KYOTEN, nakaOf({ { -20, 20, 0, 200 } }), SETTEI)
+	expect(OkimonoAtari.kittaSaku(buhin, kekka)).toEqual({})
+	-- 口が無いときも切らない
+	kekka = OkimonoAtari.sakuKukan(buhin, KYOTEN, nakaOf({}), SETTEI)
+	expect(OkimonoAtari.kittaSaku(buhin, kekka)).toEqual({})
+end)
+
+test("角をまたぐ口は、両方の辺の柵の端を切って、ひと続きの口にする", function()
+	-- 道は北東の角を斜めに出る（北の辺の x 15〜と、東の辺の z 〜-15）。門は無い
+	local list = {
+		saku("Kita", 0, -41, 82, "X"),
+		saku("Higashi", 41, 0, 82, "Z"),
+		saku("Minami", 0, 41, 82, "X"),
+		saku("Nishi", -41, 0, 82, "Z"),
+	}
+	local kekka = OkimonoAtari.sakuKukan(list, KYOTEN, nakaOf({ { 15, 200, -200, -15 } }), SETTEI)
+	local kitta = OkimonoAtari.kittaSaku(list, kekka)
+	expect(#kitta).toBe(2)
+	expect(mieruHanni(kittaOf(kitta, "Kita"))).toEqual({ { -41, 15 } })
+	expect(mieruHanni(kittaOf(kitta, "Higashi"))).toEqual({ { -15, 41 } })
+	expect(kittaOf(kitta, "Higashi").jiku).toBe("Z")
+	-- 角 (41, -41) から、どちらの見える柵も 26 離れる（角に柵が残らない）
+	for _, item in kitta do
+		for _, box in item.mieru do
+			expect(chikai(OkimonoAtari.suiheiKyori(box, 41, -41), 26)).toBe(true)
+		end
+	end
+end)
+
+test(
+	"残りが短すぎて当たりを置かない所は見える柵も置かず、全部が口の柵は何も見せない",
+	function()
+		-- 北の柵を横切る通路が、柵の東の端の 0.5 手前まで届く
+		local buhin = kakomi()
+		local kekka = OkimonoAtari.sakuKukan(buhin, KYOTEN, nakaOf({ { 10, 40.5, -200, 0 } }), SETTEI)
+		local kitta = OkimonoAtari.kittaSaku(buhin, kekka)
+		expect(#kitta).toBe(1)
+		expect(mieruHanni(kitta[1])).toEqual({ { -41, 10 } })
+
+		-- 道の障壁が無く、門が 1 つも無い囲み
+		local tojita = {
+			saku("Kita", 0, -41, 82, "X"),
+			saku("Higashi", 41, 0, 82, "Z"),
+			saku("Minami", 0, 41, 82, "X"),
+			saku("Nishi", -41, 0, 82, "Z"),
+		}
+		kekka = OkimonoAtari.sakuKukan(tojita, KYOTEN, function(): boolean
+			return true
+		end, SETTEI)
+		kitta = OkimonoAtari.kittaSaku(tojita, kekka)
+		expect(#kitta).toBe(4)
+		for _, item in kitta do
+			expect(item.kukan).toEqual({})
+			expect(item.mieru).toEqual({})
+		end
+	end
+)
+
+test("拠点の柵の線に乗らない部品（遠い・斜め）は切らない", function()
+	local list = kakomi()
+	table.insert(list, saku("Tooi", 200, 200, 30, "X"))
+	table.insert(list, { name = "Naname", hako = hako(0, 1.5, 0, 0.8, 3, 20, math.pi / 4) })
+	local kekka = OkimonoAtari.sakuKukan(list, KYOTEN, nakaOf({ { -20, 20, 0, 200 }, { -12, 12, -200, 0 } }), SETTEI)
+	local kitta = OkimonoAtari.kittaSaku(list, kekka)
+	expect(#kitta).toBe(1)
+	expect(kitta[1].name).toBe("Kita")
+	expect(kekkaOf(kekka, "Tooi").nokori).toEqual({})
+end)

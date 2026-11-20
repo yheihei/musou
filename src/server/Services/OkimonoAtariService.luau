@@ -2,8 +2,9 @@
 -- 置物の当たり（#129 の PM判断 2026-11-20。本人の「倉庫とか、柵とかに接触判定つけて。通り抜けられないように」）。
 -- 出撃している間、区画の蔵の胴と拠点の低い柵に、プレイヤーだけを止める見えない当たりを置く。形の計算は
 -- ReplicatedStorage.Shared.OkimonoAtari、値は Config.luau の OkimonoAtari 節にある。
--- マップ（蔵・柵）はプレースで管理する（AGENTS.md・ADR 0006）。プレースの部品は変えず（当たり判定なしのまま）、プレースには何も
--- 保存しない。サーバーが出撃のたびにプレースの実物の位置と大きさを読んで作るので、置き直した蔵と柵にも付く。
+-- マップ（蔵・柵）はプレースで管理する（AGENTS.md・ADR 0006）。プレースの部品は変えず（当たり判定なしのまま。切った柵の元の部品を
+-- 出撃の間だけ見えなくするのは下の「見える柵」）、プレースには何も保存しない。サーバーが出撃のたびにプレースの実物の位置と
+-- 大きさを読んで作るので、置き直した蔵と柵にも付く。
 --
 -- - 置くのは、Config の Kukaku の区画を使うステージに出撃している間だけ（伊賀1の区画 Iga1。同じ区画を使う試験用ステージにも付く）。
 --   使うかは Config の Yuko と、窓口の SetOkimonoAtari の上書き（on・off・default。出撃し直しても続き、テストプレイを止めれば消える）
@@ -11,6 +12,13 @@
 -- - 柵（Stages.<区画>.KariSenjo.Saku の部品）は、見えている部品と同じ箱。門の柱と笠木（KariSenjo.Mon）には付けない。
 --   道の障壁（MichiShohekiService）の通れる範囲が柵の線を横切る口のうち、柵に切れ目（門）の無い口は当たりにしない
 --   （伊賀の本陣の南と東西の、退避地点への通路。OkimonoAtari.sakuKukan）。道の障壁を置くか外したら作り直す
+-- - 見える柵（#129 の PM判断 2026-11-20 11:45「見える口を 3 本の退避の通路に合わせる」）。当たりにしない区間のある柵は、
+--   Config の Saku の Kiru が true なら、出撃の間だけ見える柵もその区間で切る（OkimonoAtari.kittaSaku）。元の部品は Transparency 1・
+--   CastShadow false にして（元の値は覚えておく）、当たりにした区間に元の部品の写し（材質・色・厚み・高さ・向きは同じで、長さと
+--   位置だけ違う。当たり判定なしのまま）を Workspace.OkimonoAtari.SakuMieru に置く。口の端に柱は足さない。
+--   当たりを片付けるとき（作り直し・SetOkimonoAtari off・ロビーへ戻る・道の障壁を外して口が無くなる）は、必ず先に元の値へ戻す
+--   （remove。覚えた値は置いた当たりとは別に持ち、作る途中で落ちても次の片付けで戻る）。柵を名前や親で探すクライアントの仕組みは無い
+--   （蔵の透かしは Kura の子、手前の透かしは Enemies の個体だけを見る）
 -- - 当たりは Workspace.OkimonoAtari の下の見えない部品（Transparency 1・Anchored・タグ OkimonoAtari）。蔵のフォルダには入れない
 --   （KuraSukashiController が Kura の子を 1 棟として数える）。見えないので、標準のカメラは手前へ寄らない（今までどおり、
 --   蔵を透かすのは KuraSukashiController）
@@ -22,8 +30,8 @@
 --   体のグループで当てる光線（踏み込み・押し戻し・吹き飛びの壁と足もと）は、プレイヤーの体のときだけ当たる
 --   （グループの登録はこのサービスの中。ほかのグループと同じ CollisionGroups.luau へ移すのが本来の場所）
 -- - 決着（StageService.finished）の後は作り直さず、ロビーのフェーズへ戻ったら外す
--- - 窓口の DumpOkimonoAtari で、置いているか・数・当たりにしなかった柵の区間・口・グループのぶつかり・当たりに近い地点・
---   出撃メンバーに一番近い当たりを返す
+-- - 窓口の DumpOkimonoAtari で、置いているか・数・当たりにしなかった柵の区間・切った柵と見える区間・今見えなくしている
+--   元の部品の数・口・グループのぶつかり・当たりに近い地点・出撃メンバーに一番近い当たりを返す
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -55,12 +63,20 @@ local KURA_DO = { "Do", "Koshi" }
 -- 区画の下の仮版の装飾のフォルダと、その下の低い柵のフォルダ（tools/place/iga1_kari.luau）
 local KARI = "KariSenjo"
 local SAKU = "Saku"
+-- 切った柵の見える部品を置く、当たりのフォルダの下のフォルダ
+local SAKU_MIERU = "SakuMieru"
 -- 目印のフォルダの下の拠点のフォルダ
 local KYOTEN = "Kyoten"
 -- 拠点の目印がワールドの軸に沿っているとみなす、軸の成分の下限
 local JIKU_SHIKII = 0.999
 
 type Oita = { name: string, hako: OkimonoAtari.Hako }
+
+-- 見えなくした元の物（柵の部品と、その下の絵）と、戻す値
+type Kakushi = { mono: BasePart | Decal, transparency: number, castShadow: boolean? }
+
+-- 切った柵 1 つ（窓口用）。moto は元の部品の Transparency、oita は置いた見える部品の数
+type KittaOita = { name: string, jiku: "X" | "Z", kukan: { OkimonoAtari.Kukan }, moto: number, oita: number }
 
 type Current = {
 	stageId: string,
@@ -71,6 +87,9 @@ type Current = {
 	kura: { Oita },
 	saku: { Oita },
 	sakuBuhin: number,
+	-- 口の区間で切った柵と、置いた見える部品の数
+	kitta: { KittaOita },
+	mieru: number,
 	kekka: OkimonoAtari.Kekka,
 	mondai: { string },
 }
@@ -85,6 +104,9 @@ local stageId: string? = nil
 local owatta = false
 -- 作り直しを予約している
 local yoyaku = false
+-- 今見えなくしている元の物と戻す値（切った柵。current とは別に持ち、片付けるたびに必ず戻す）と、そのうちの柵の部品の数
+local kakushi: { Kakushi } = {}
+local kakushiBuhin = 0
 
 local function round1(value: number): number
 	return math.round(value * 10) / 10
@@ -154,7 +176,40 @@ local function kukakuOf(id: string): string?
 	return nil
 end
 
+-- 見えなくした元の物を、覚えた値へ戻す（置いた当たりが無くても戻す）
+local function modosu()
+	local list = kakushi
+	kakushi = {}
+	kakushiBuhin = 0
+	for _, item in list do
+		local mono = item.mono
+		mono.Transparency = item.transparency
+		if mono:IsA("BasePart") and item.castShadow ~= nil then
+			mono.CastShadow = item.castShadow
+		end
+	end
+end
+
+-- 柵の元の部品 part と、その下の部品と絵を見えなくする。元の値は kakushi に覚える
+local function kakusu(part: BasePart)
+	local mono: { Instance } = part:GetDescendants()
+	table.insert(mono, 1, part)
+	for _, item in mono do
+		if item:IsA("BasePart") then
+			table.insert(kakushi, { mono = item, transparency = item.Transparency, castShadow = item.CastShadow })
+			item.Transparency = 1
+			item.CastShadow = false
+		elseif item:IsA("Decal") then
+			table.insert(kakushi, { mono = item, transparency = item.Transparency })
+			item.Transparency = 1
+		end
+	end
+	kakushiBuhin += 1
+end
+
 local function remove()
+	-- 切った柵の元の部品を先に戻す（見える写しを消すのと同じ再開の中）
+	modosu()
 	local placed = current
 	if not placed then
 		return
@@ -189,25 +244,49 @@ local function kuraOf(root: Instance, mondai: { string }): { Oita }
 	return list
 end
 
--- 柵の部品の箱。傾いた部品は mondai に足して除く
-local function sakuOf(root: Instance, mondai: { string }): { OkimonoAtari.Saku }
+-- 柵の部品の箱と、同じ順の元の部品。傾いた部品は mondai に足して除く
+local function sakuOf(root: Instance, mondai: { string }): ({ OkimonoAtari.Saku }, { BasePart })
 	local list: { OkimonoAtari.Saku } = {}
+	local buhin: { BasePart } = {}
 	local kari = root:FindFirstChild(KARI)
 	local saku = kari and kari:FindFirstChild(SAKU)
 	if not saku then
-		return list
+		return list, buhin
 	end
 	for _, part in saku:GetDescendants() do
 		if part:IsA("BasePart") then
 			local hako = hakoOf(part)
 			if OkimonoAtari.tatteiru(hako, Config.OkimonoAtari.KatamukiMax) then
 				table.insert(list, { name = part.Name, hako = hako })
+				table.insert(buhin, part)
 			else
 				table.insert(mondai, `柵 {part.Name} が傾いているので当たりを置かない`)
 			end
 		end
 	end
-	return list
+	return list, buhin
+end
+
+-- 切った柵 1 つの見える部品を parent に置き、置いた数を返す。元の部品の写しの名前・大きさ・位置だけを変える（材質・色・影・
+-- 当たり判定なしはそのまま写る）。写せなければ nil（元の部品をそのまま見せる）
+local function mieruOku(moto: BasePart, kitta: OkimonoAtari.Kitta, parent: Instance): number?
+	local oita: { BasePart } = {}
+	for index, hako in kitta.mieru do
+		-- Archivable が false の部品は写せない（nil）
+		local utsushi = moto:Clone() :: BasePart?
+		if not utsushi then
+			for _, part in oita do
+				part:Destroy()
+			end
+			return nil
+		end
+		utsushi.Name = if #kitta.mieru > 1 then `{kitta.name}-{index}` else kitta.name
+		utsushi.Size = Vector3.new(hako.h.x * 2, hako.h.y * 2, hako.h.z * 2)
+		utsushi.CFrame = CFrame.fromMatrix(vector3Of(hako.c), vector3Of(hako.x), vector3Of(hako.y), vector3Of(hako.z))
+		utsushi.Parent = parent
+		table.insert(oita, utsushi)
+	end
+	return #oita
 end
 
 -- 拠点の目印の範囲。ワールドの軸に沿っていない拠点は除く（その拠点の柵は、部品をそのまま当たりにする）
@@ -245,7 +324,7 @@ local function build(id: string): string?
 	end
 	local mondai: { string } = {}
 	local kura = kuraOf(root, mondai)
-	local sakuBuhin = sakuOf(root, mondai)
+	local sakuBuhin, sakuMoto = sakuOf(root, mondai)
 	local kekka = OkimonoAtari.sakuKukan(sakuBuhin, kyotenOf(kukaku), function(x: number, z: number): boolean
 		return MichiShohekiService.contains(x, z)
 	end, Config.OkimonoAtari.Saku)
@@ -258,6 +337,9 @@ local function build(id: string): string?
 	local sakuFolder = Instance.new("Folder")
 	sakuFolder.Name = SAKU
 	sakuFolder.Parent = folder
+	local mieruFolder = Instance.new("Folder")
+	mieruFolder.Name = SAKU_MIERU
+	mieruFolder.Parent = folder
 	for _, item in kura do
 		newPart(item.name, item.hako, kuraFolder)
 	end
@@ -269,9 +351,33 @@ local function build(id: string): string?
 			table.insert(saku, { name = name, hako = hako })
 		end
 	end
+	-- 口の区間で切る柵の、見える部品を置く（元の部品を見えなくする前に写す）
+	local kitta: { KittaOita } = {}
+	local mieru = 0
+	local kakusuBuhin: { BasePart } = {}
+	if Config.OkimonoAtari.Saku.Kiru then
+		for _, item in OkimonoAtari.kittaSaku(sakuBuhin, kekka) do
+			local moto = sakuMoto[item.index]
+			local oita = mieruOku(moto, item, mieruFolder)
+			if oita then
+				mieru += oita
+				table.insert(kakusuBuhin, moto)
+				table.insert(
+					kitta,
+					{ name = item.name, jiku = item.jiku, kukan = item.kukan, moto = moto.Transparency, oita = oita }
+				)
+			else
+				table.insert(mondai, `柵 {item.name} を写せないので、見える柵を切らない`)
+			end
+		end
+	end
 	-- 地面の高さの計算（Ground）に数えさせない（上に個体や再出撃の人を立たせない）。フォルダに付ければ中の部品にも当たらない
 	CollectionService:AddTag(folder, Ground.IGNORE_TAG)
 	folder.Parent = workspace
+	-- 見える部品を出したのと同じ再開の中で、元の部品を見えなくする（戻すのは remove）
+	for _, moto in kakusuBuhin do
+		kakusu(moto)
+	end
 	current = {
 		stageId = id,
 		kukaku = kukaku,
@@ -280,6 +386,8 @@ local function build(id: string): string?
 		kura = kura,
 		saku = saku,
 		sakuBuhin = #sakuBuhin,
+		kitta = kitta,
+		mieru = mieru,
 		kekka = kekka,
 		mondai = mondai,
 	}
@@ -302,7 +410,7 @@ local function apply(): string
 		return `置かなかった（{failed}）`
 	end
 	local placed = current :: Current
-	return `ステージ {id} に当たりを置いた（蔵 {#placed.kura}・柵 {#placed.saku} 個）`
+	return `ステージ {id} に当たりを置いた（蔵 {#placed.kura}・柵 {#placed.saku} 個。口で切った柵 {#placed.kitta}）`
 end
 
 -- 同じ再開の終わりに 1 回だけ作り直す（出撃では、MichiShohekiService が障壁を置いた後になる）
@@ -376,6 +484,8 @@ local function describe(): { [string]: any }
 		uwagaki = if uwagaki == nil then "default" elseif uwagaki then "on" else "off",
 		stage = stageId,
 		oiteiru = current ~= nil,
+		-- 今見えなくしている柵の元の部品の数（当たりを外した後は 0）
+		kakushita = kakushiBuhin,
 		group = butsukaru,
 	}
 	local placed = current
@@ -384,7 +494,7 @@ local function describe(): { [string]: any }
 	end
 	result.kukaku = placed.kukaku
 	result.shoheki = placed.shoheki
-	result.kazu = { Kura = #placed.kura, Saku = #placed.saku }
+	result.kazu = { Kura = #placed.kura, Saku = #placed.saku, SakuMieru = placed.mieru }
 	local nuke, kyotenNashi = {}, {}
 	for _, item in placed.kekka.saku do
 		if not item.kyoten then
@@ -394,7 +504,21 @@ local function describe(): { [string]: any }
 			table.insert(nuke, { name = item.name, jiku = item.jiku, a = round1(kukan.a), b = round1(kukan.b) })
 		end
 	end
-	result.saku = { buhin = placed.sakuBuhin, kyotenNashi = kyotenNashi, nuke = nuke }
+	local kitta = {}
+	for _, item in placed.kitta do
+		local kukan = {}
+		for _, k in item.kukan do
+			table.insert(kukan, { round1(k.a), round1(k.b) })
+		end
+		table.insert(kitta, { name = item.name, jiku = item.jiku, mieru = kukan, oita = item.oita, moto = item.moto })
+	end
+	result.saku = {
+		buhin = placed.sakuBuhin,
+		kyotenNashi = kyotenNashi,
+		nuke = nuke,
+		kiru = Config.OkimonoAtari.Saku.Kiru,
+		kitta = kitta,
+	}
 	local mon, kuchiNuke = 0, {}
 	for _, kuchi in placed.kekka.kuchi do
 		if kuchi.nuke then
@@ -437,7 +561,7 @@ local function registerDebugCommands()
 		"<on|off|default>",
 		"置物の当たり（#129。蔵の胴と拠点の低い柵の、プレイヤーだけを止める見えない当たり）を使うかを上書きする。default で "
 			.. "Config.luau の OkimonoAtari 節の Yuko に戻す。出撃している間に打つとすぐ置くか外し、出撃し直しても続く。"
-			.. "テストプレイを止めれば消える",
+			.. "外すと、口の区間で切った見える柵も元の 1 枚に戻る。テストプレイを止めれば消える",
 		function(value)
 			local text = string.lower(tostring(value or ""))
 			if text == "on" or text == "true" then
@@ -459,8 +583,10 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpOkimonoAtari",
 		"",
-		"置物の当たりを置いているか・設定・区画・置いたときに道の障壁があったか（shoheki）・数（kazu。蔵と柵）・柵の部品の数と"
-			.. "当たりにしなかった区間（saku.nuke。長さの向き jiku の座標 a〜b）・道が柵の線を横切る口（kuchi。門のある口の数 mon と、"
+		"置物の当たりを置いているか・設定・区画・置いたときに道の障壁があったか（shoheki）・数（kazu。蔵と柵と、切った柵の"
+			.. "見える部品 SakuMieru）・柵の部品の数と当たりにしなかった区間（saku.nuke。長さの向き jiku の座標 a〜b）・口の区間で"
+			.. "切った柵（saku.kitta。見える区間 mieru・置いた見える部品の数 oita・元の部品の Transparency moto。saku.kiru は "
+			.. "Config の Kiru）・今見えなくしている元の部品の数（kakushita）・道が柵の線を横切る口（kuchi。門のある口の数 mon と、"
 			.. "門が無く柵を当たりにしなかった口 nuke）・衝突のグループがぶつかる相手（group）・当たりに近い出撃地点と拠点の中心と"
 			.. "退避地点（chiten）・出撃メンバーの位置と一番近い当たりまでの水平の距離（member）・作るときの問題（mondai）を返す",
 		function()
