@@ -6700,12 +6700,14 @@ local Config: Config = {
 				Teki3 = 40,
 			},
 			-- 伊賀2 の新しい配置の灰箱（#159 の PM判断 2026-11-20。Haichi.luau の Iga2Shin）。仮の数で、通しで遊んでから決め直す。
-			-- 砦の守備は 20〜30、将の部隊は 20〜30、追手は 1 隊 20、五の砦の護衛は 15
+			-- 砦の守備は 20〜30、五の砦の護衛は 15。味方拠点を攻める咲耶・狐白（40）と追手（30）は、味方拠点の守備（30）以上にする
+			-- （孤立した攻略の部隊は、兵数が守備の兵数以上でないと攻めに出ず「戦力不足」で待つ。Hoshin.luau の再接続。
+			-- 2026-11-20 の Studio で、30 対 守備 40 のとき二の砦から動かなかった）
 			Iga2Shin = {
 				Mikata1 = 20,
-				Mikata2 = 40,
-				TekiSakuya = 30,
-				TekiKohaku = 30,
+				Mikata2 = 30,
+				TekiSakuya = 40,
+				TekiKohaku = 40,
 				Teki1 = 20,
 				Teki2 = 20,
 				Teki3 = 30,
@@ -6714,9 +6716,9 @@ local Config: Config = {
 				Teki6 = 30,
 				Teki7 = 30,
 				Teki8 = 20,
-				TekiOite1 = 20,
-				TekiOite2 = 20,
-				TekiOite3 = 20,
+				TekiOite1 = 30,
+				TekiOite2 = 30,
+				TekiOite3 = 30,
 				TekiGanzi = 30,
 				TekiGoei1 = 15,
 				TekiGoei2 = 15,
@@ -8527,13 +8529,15 @@ local Config: Config = {
 		WalkSpeed = 30,
 		-- 付いてくる前に拠点の中心の近くに立つとき、同じ拠点の人物どうしを離す間隔（スタッド）
 		TachiKankaku = 5,
+		-- 相手からの距離を、標準のカメラの水平の距離（約 12。2026-11-20 の Studio）より遠くする。近いと、カメラとプレイヤーの間に
+		-- 体が入って画面を塞ぎ、プレイヤーが手前の透かしの輪郭になった（Ushiro 6・10 / Yoko ±3・±6 と、2・4 / ±7・±11 のとき）
 		-- 相手の後ろの並び。並びの番号（段の表に書いた順）ごとの、相手の向きの後ろへの距離 Ushiro と右への距離 Yoko
 		-- （スタッド。左は負）。Narabi の数より多い人物は、1 巡ごとに Retsu だけ後ろへ下げて同じ並びをくり返す
 		Narabi = {
-			{ Ushiro = 6, Yoko = -3 },
-			{ Ushiro = 6, Yoko = 3 },
-			{ Ushiro = 10, Yoko = -6 },
-			{ Ushiro = 10, Yoko = 6 },
+			{ Ushiro = 3, Yoko = -15 },
+			{ Ushiro = 3, Yoko = 15 },
+			{ Ushiro = 6, Yoko = -19 },
+			{ Ushiro = 6, Yoko = 19 },
 		},
 		Retsu = 8,
 		-- 相手がこの距離（スタッド）より動いたら、向かう位置を取り直す（その場で向きを変えただけでは取り直さない）

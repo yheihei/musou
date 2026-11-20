@@ -16,7 +16,11 @@
 --   - 戦闘のフェーズの間、Kankaku 秒おきに、倒れていない出撃メンバーのうち kyotenA の側（扉の中も）にいる人を、kyotenB の側の
 --     口のすぐ内側へ移す（置き去りの防止。閉じた後に外へ再出撃した人も拾う）。閉じた時にも 1 回調べる。体力と兵力は変えない
 --   - 敵軍の兵站線のつながり kyotenA-kyotenB を止める（HeitansenService.block。敵軍の部隊が外の陣へ歩いて行かないように）。
---     味方軍の兵站線は止めない。開けたら戻す（unblock）。開始時から閉じている門は兵站線を触らない
+--     味方軍の兵站線は止めない。開けたら戻す（unblock）
+-- - 開始時から閉じている門は兵站線を触らない。止めると、門の手前の敵軍の砦と攻略の部隊が本陣へ帰る道を失い、孤立した
+--   攻略の部隊（味方拠点を攻める仮咲耶・仮狐白と追手）が「帰還」で待って攻めなくなる（2026-11-20 の Studio）。そのかわり、
+--   敵軍の部隊と上忍はデータの上では閉じた門を抜ける（六の砦で再起した仮咲耶が、閉じた三の門を抜けて五の砦へ歩いた。
+--   同じ日の Studio。個体の体は扉で止まる）。直し方は未決（#159 の ask）
 --
 -- 窓口
 -- - SetMon <門 ID> <true|false> で開け閉め（true で開ける）
@@ -142,6 +146,16 @@ local function remove()
 	if stray then
 		stray:Destroy()
 	end
+end
+
+-- 閉じた門で、敵軍の兵站線のつながりを止める
+local function tomeru(placed: Current, jotai: Jotai)
+	local ichi = jotai.ichi
+	jotai.tometa = HeitansenService.block(ichi.kyotenA, ichi.kyotenB, TOMERU_GUN, {
+		id = ichi.id,
+		x = placed.chushinX + ichi.x,
+		z = placed.chushinZ + ichi.z,
+	})
 end
 
 -- ステージ stageId の配置に門があれば、壁と扉を置く
@@ -299,12 +313,7 @@ function MonService.shimeru(id: string): boolean
 	jotai.aki = false
 	jotai.atoKara = true
 	nuru(jotai)
-	local ichi = jotai.ichi
-	jotai.tometa = HeitansenService.block(ichi.kyotenA, ichi.kyotenB, TOMERU_GUN, {
-		id = ichi.id,
-		x = placed.chushinX + ichi.x,
-		z = placed.chushinZ + ichi.z,
-	})
+	tomeru(placed, jotai)
 	print(`[Mon] 門 {id} を閉じた`)
 	changedEvent:Fire(id, false)
 	shiraberu()
