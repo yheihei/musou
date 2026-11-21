@@ -708,8 +708,9 @@ end
 
 -- 勝敗を決めて決着の演出へ進める（#126。戦闘の判定と AI はここで止まり、結果と報酬もここで固定する）。勝ったら出撃して残っている全員にクリアを記録し、
 -- 勝ち負けによらず巻物を渡して熟練度を足す。
--- StageResult は決着の時点で作り、決着の演出と終了のイベントシーンの後に出撃して残っているメンバーへ送る。戦闘のフェーズでなければ false
-function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason): boolean
+-- StageResult は決着の時点で作り、決着の演出と終了のイベントシーンの後に出撃して残っているメンバーへ送る。戦闘のフェーズでなければ false。
+-- taoreta は、理由が守る人物の敗北（GoeiShibo。#159）のときの、倒れた人物のキャラクター ID（決着の表示の「<名前>が倒れた！」）
+function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason, taoreta: string?): boolean
 	local current = session
 	if phase ~= "Battle" or not current then
 		return false
@@ -745,8 +746,8 @@ function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason
 	transition("Finish")
 	local stage = Stages.get(current.stageId) :: Stages.Stage
 	local provider = jokenProvider
-	local plan =
-		Ketchaku.planOf(stage, victory, reason, soloCharacterOf(members), if provider then provider(members) else nil)
+	local namae = if reason == "GoeiShibo" then taoreta else soloCharacterOf(members)
+	local plan = Ketchaku.planOf(stage, victory, reason, namae, if provider then provider(members) else nil)
 	current.plan = plan
 	ketchakuEvent:Fire(plan, result)
 	if plan.kaiwa then

@@ -3313,6 +3313,12 @@ local SNAPSHOT = {
 			KiruMa = 0.3,
 			Damage = 10,
 		},
+		Tairyoku = {
+			Max = 600,
+			HinshiRate = 0.3,
+			TekiHeiDamage = 2,
+			ShoBairitsu = 0.5,
+		},
 	},
 }
 

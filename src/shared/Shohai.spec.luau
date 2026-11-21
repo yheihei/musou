@@ -10,7 +10,7 @@ local test, expect = testkit.test, testkit.expect
 
 local VICTORIES = { "TekigunShuryoGekiha", "TekigunHonjinSeiatsu", "Dasshutsu" } :: { RemoteSchema.ResultReason }
 local DEFEATS =
-	{ "MikatagunHonjinKanraku", "MikatagunShuryoGekiha", "SoloShibo", "HeiryokuZero" } :: { RemoteSchema.ResultReason }
+	{ "MikatagunHonjinKanraku", "MikatagunShuryoGekiha", "SoloShibo", "GoeiShibo", "HeiryokuZero" } :: { RemoteSchema.ResultReason }
 
 -- ソロの戦いで、戦闘のフェーズに出撃したメンバーの今の体が倒れたとき
 local SOLO_TAORE: Shohai.Taore = { soloShibo = true, phase = "Battle", member = true, current = true }
@@ -203,10 +203,30 @@ test(
 			"MikatagunHonjinKanraku",
 			"MikatagunShuryoGekiha",
 			"SoloShibo",
+			"GoeiShibo",
 			"HeiryokuZero",
 			"TimeUp",
 		})
 		expect(table.find(Shohai.reasonsOf(true), "TimeUp")).toBe(nil)
 		expect(table.find(Shohai.reasonsOf(false), "TekigunShuryoGekiha")).toBe(nil)
+	end
+)
+
+test(
+	"守る人物が倒れたら負け。同じ再開の脱出の勝ちより優先し、段階の目標のあるステージの勝ちの絞り込みでも残る（#159）",
+	function()
+		expect(Shohai.isVictory("GoeiShibo")).toBe(false)
+		expect(Shohai.judge({ "GoeiShibo" })).toEqual({ victory = false, reason = "GoeiShibo" })
+		expect(Shohai.judge({ "Dasshutsu", "GoeiShibo" })).toEqual({ victory = false, reason = "GoeiShibo" })
+		expect(Shohai.judge({ "GoeiShibo", "Dasshutsu" })).toEqual({ victory = false, reason = "GoeiShibo" })
+		-- 同じ人が倒れた知らせが重なっても、理由は 1 つ
+		expect(Shohai.judge({ "GoeiShibo", "GoeiShibo" })).toEqual({ victory = false, reason = "GoeiShibo" })
+		-- ソロでプレイヤーも同時に倒れたら、プレイヤーの理由が先
+		expect(Shohai.judge({ "GoeiShibo", "SoloShibo" })).toEqual({ victory = false, reason = "SoloShibo" })
+		expect(Shohai.kachiNozoku({ "TekigunHonjinSeiatsu", "GoeiShibo", "Dasshutsu" }, "Dasshutsu")).toEqual({
+			"GoeiShibo",
+			"Dasshutsu",
+		})
+		expect(table.find(Shohai.reasonOrder, "GoeiShibo") ~= nil).toBe(true)
 	end
 )

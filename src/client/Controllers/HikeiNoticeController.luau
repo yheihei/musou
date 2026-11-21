@@ -4098,6 +4098,34 @@ function HikeiNoticeController.start()
 			watchKyoten(kyoten)
 		end
 	end)
+	-- 守る人物（付いてくる人物。#159 の PM判断 2026-11-21）の瀕死の合図。サーバーの TsuijuService が、体を置くフォルダの Attribute
+	-- （Tsuiju.HINSHI_ATTRIBUTE）に連番と人物を書く。拠点の危機の案内と同じ枠・文の形（「<名前>が危ない！ 救援を」）で出す。
+	-- 最初に見た値は覚えるだけ。フォルダは最初の出撃でサーバーが作る。このファイルはトップレベルのローカルが Luau の上限
+	-- （200）に近いので、require も関数もここ（start の中）に置く
+	local Characters = require(ReplicatedStorage.Shared.Characters)
+	local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
+	local function watchTsuiju(folder: Instance)
+		if folder.Name ~= Tsuiju.FOLDER then
+			return
+		end
+		local shitteiru = folder:GetAttribute(Tsuiju.HINSHI_ATTRIBUTE)
+		folder:GetAttributeChangedSignal(Tsuiju.HINSHI_ATTRIBUTE):Connect(function()
+			local ima = folder:GetAttribute(Tsuiju.HINSHI_ATTRIBUTE)
+			if ima == shitteiru then
+				return
+			end
+			shitteiru = ima
+			local id = Tsuiju.hinshiIdOf(ima)
+			if id and GekihaHyoji.isActive() then
+				local character = Characters.get(id)
+				showKyotenKiki({ if character then character.displayName else id })
+			end
+		end)
+	end
+	Workspace.ChildAdded:Connect(watchTsuiju)
+	for _, child in Workspace:GetChildren() do
+		watchTsuiju(child)
+	end
 end
 
 return HikeiNoticeController

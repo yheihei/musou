@@ -146,6 +146,21 @@ test("戦死はソロで倒れた本人の名前。分からなければ死亡�
 	expect(Ketchaku.planOf(iga1, false, "SoloShibo").title).toBe("力尽きた！")
 end)
 
+test(
+	"守る人物が倒れた敗北は、倒れた人の名前を出す。分からなければ名前なしの文（#159）",
+	function()
+		local shin = Stages.get("Iga2Shin") :: Stages.Stage
+		expect(Ketchaku.planOf(shin, false, "GoeiShibo", "KariRei").title).toBe("仮令が倒れた！")
+		expect(Ketchaku.planOf(shin, false, "GoeiShibo", "KariShion").title).toBe("仮紫が倒れた！")
+		expect(Ketchaku.planOf(shin, false, "GoeiShibo").title).toBe("仲間が倒れた！")
+		local plan = Ketchaku.planOf(shin, false, "GoeiShibo", "KariYui")
+		expect(plan.victory).toBe(false)
+		expect(plan.reason).toBe("GoeiShibo")
+		-- 脱出の締め台詞（勝ちの理由のもの）は付かない
+		expect(plan.serifu).toBe(nil)
+	end
+)
+
 test("味方の首領の撃破は死亡と断定せず、本陣の陥落と分ける", function()
 	local gekiha = Ketchaku.planOf(iga1, false, "MikatagunShuryoGekiha").title
 	expect(gekiha:find("戦死", 1, true)).toBe(nil)

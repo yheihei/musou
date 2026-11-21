@@ -226,3 +226,7 @@ test("制圧数・救援数・熟練度・覚えた秘計の形が違う結果�
 	numberLearned.members[1].newlyLearned = { 1 }
 	expect(ResultMessage.isResult(numberLearned)).toBe(false)
 end)
+
+test("守る人物が倒れた敗北の理由の文がある（#159）", function()
+	expect(ResultMessage.reasonOf("GoeiShibo")).toBe("守るべき仲間が倒れた")
+end)

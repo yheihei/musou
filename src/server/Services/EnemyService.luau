@@ -606,6 +606,9 @@ local tettaiProvider: ((butaiId: string) -> boolean)? = nil
 local zoenProvider: ((butaiId: string) -> boolean)? = nil
 -- 斬りかかられる単騎の上忍の個体の一覧を返す関数（JoninKotaiService が登録する。#102）
 local tankiProvider: (() -> { TankiMato })? = nil
+-- 斬りかかられる守る人物（付いてくる人物）の体の一覧を返す関数（TsuijuService が登録する。#159 の PM判断 2026-11-21）。
+-- 単騎の上忍の個体と同じ的（TankiMato）として、同じ決まり（Tanki.semeOf）で斬りかかる
+local goeiProvider: (() -> { TankiMato })? = nil
 -- 部隊 ID から、その部隊が追っている相手の軍の将のキャラクター ID を引く関数（きっかけの敵将を追う伏兵部隊。FukuheiService が
 -- 登録する。#113）。追っていなければ nil を返す
 local tsuigekiProvider: ((butaiId: string) -> string?)? = nil
@@ -2128,6 +2131,17 @@ local function thinkOnce(now: number)
 			matos = result
 		end
 	end
+	-- 守る人物の体（#159）も同じ的に足す（表は写して、登録した側の表を書き換えない）
+	local goei = goeiProvider
+	if goei then
+		local ok, result = pcall(goei)
+		if ok and type(result) == "table" and #result > 0 then
+			matos = table.clone(matos)
+			for _, mato in result do
+				table.insert(matos, mato)
+			end
+		end
+	end
 	table.clear(matoById)
 	for _, mato in matos do
 		matoById[mato.id] = mato
@@ -2768,6 +2782,12 @@ end
 -- true の部隊の個体は、両軍ともプレイヤーも個体戦の相手も狙わず、部隊の位置の周りの自分の位置へ戻って部隊について歩く
 function EnemyService.setZoenProvider(provider: ((butaiId: string) -> boolean)?)
 	zoenProvider = provider
+end
+
+-- 斬りかかられる守る人物の体の一覧を返す関数を登録する（nil で外す。TsuijuService が登録する。#159）。単騎の上忍の個体と
+-- 同じく、相手の軍の部隊の下忍の個体のうち、個体戦の相手もプレイヤーも持たない個体が、近くの体へ Tanki 節の Kogekisha 体まで斬りかかる
+function EnemyService.setGoeiProvider(provider: (() -> { TankiMato })?)
+	goeiProvider = provider
 end
 
 -- 斬りかかられる単騎の上忍の個体の一覧を返す関数を登録する（nil で外す。JoninKotaiService が登録する。#102）。相手の軍の部隊の

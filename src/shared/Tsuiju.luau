@@ -9,12 +9,18 @@
 --   （torinaosuka。取り直すと、相手が回るたびに周りを回ってしまう）
 -- - 相手から離れすぎたとき、高さが違いすぎるとき、決まった位置から遠いまま追いつけないときは、相手の近くへ直接移す（utsusuka）
 -- - 付いてくる前も後も、近くの敵軍の下忍の個体を間隔ごとに攻撃する（kogekiDekiruka・kogekiAiteOf・todokuka。#159 の PM判断
---   2026-11-20 の「立っているだけにしない」の最初の形。上忍・首領は狙わず、本人は狙われない）
+--   2026-11-20 の「立っているだけにしない」の最初の形。上忍・首領は狙わない）
+-- - 体力を持ち、敵軍の攻撃で減る（ukeru・shoDamageOf。#159 の PM判断 2026-11-21）。誰か 1 人が 0 になったらチームの敗北。
+--   回復はしない。上限の HinshiRate 以下になったら瀕死の合図を 1 回出す（hinshiKa）
 
 local Config = require("./Config")
 local Dankai = require("./Dankai")
 
 local Tsuiju = {}
+
+-- 体を置くフォルダ（workspace の下）の名前と、瀕死の合図の Attribute（フォルダに書く。連番と人物を hinshiTextOf の形で）
+Tsuiju.FOLDER = "Tsuiju"
+Tsuiju.HINSHI_ATTRIBUTE = "HinshiShirase"
 
 -- 人物の並び。ban は並びの番号（1 から。相手の後ろの位置を決める）、tachiBan と tachiKazu は、付いてくる前の拠点での
 -- 順番と人数（1 から）
@@ -156,6 +162,44 @@ end
 -- 斬る瞬間に当たるか。(dx, dz) は相手までの水平の差、radius は相手の体の半径
 function Tsuiju.todokuka(dx: number, dz: number, radius: number): boolean
 	return fuchiKyori(dx, dz, radius) <= Config.Tsuiju.Kogeki.Todoku
+end
+
+-- 体力 health の人物が ryo のダメージを受けた後の体力と、実際に減った量。0 より下へは減らさず、もう 0 の人物と、
+-- 0 以下・数でない ryo では減らない（減った量 0）。回復（負の ryo）もしない
+function Tsuiju.ukeru(health: number, ryo: number): (number, number)
+	if health <= 0 or ryo ~= ryo or ryo <= 0 then
+		return math.max(health, 0), 0
+	end
+	local nokori = math.max(health - ryo, 0)
+	return nokori, health - nokori
+end
+
+-- 敵軍の上忍・首領の型の当たり（与ダメージ amount）で減る量。Tairyoku の ShoBairitsu を掛けて四捨五入し、当たれば 1 は減らす
+function Tsuiju.shoDamageOf(amount: number): number
+	if amount ~= amount or amount <= 0 then
+		return 0
+	end
+	return math.max(math.round(amount * Config.Tsuiju.Tairyoku.ShoBairitsu), 1)
+end
+
+-- 瀕死の合図の Attribute の文字列（出した回数の連番 kaisu と、人物のキャラクター ID）と、そこから人物を読む関数。
+-- 連番は、同じ人物でも出撃ごとに値が変わるように付ける（クライアントは値の変化を見る）。読めなければ nil
+function Tsuiju.hinshiTextOf(kaisu: number, characterId: string): string
+	return `{kaisu}:{characterId}`
+end
+
+function Tsuiju.hinshiIdOf(text: unknown): string?
+	if type(text) ~= "string" then
+		return nil
+	end
+	local id = string.match(text, "^%d+:(.+)$")
+	return id
+end
+
+-- 瀕死か（倒れてはいないが、体力が上限の HinshiRate 以下）
+function Tsuiju.hinshiKa(health: number): boolean
+	local params = Config.Tsuiju.Tairyoku
+	return health > 0 and health <= params.Max * params.HinshiRate
 end
 
 return Tsuiju

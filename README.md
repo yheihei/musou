@@ -144,8 +144,11 @@ return game:GetService("ServerStorage").DebugCommand:GetAttribute("Response")
 
 拠点の耐久の重なりの比較（#102）は、`SetKyotenJufuku <on|off|default>`（既定 off）で個体の撃破と交戦の計算の重なりを個体側へ寄せ、`DumpGensho` の `dedokoro`（出どころごとの兵数）と `jufuku`（`tsumi`・`kasanari`・`kazoenai`。off でも記録する）で on と off を比べる。
 
-助けた後にリーダーへ付いてくる人物（#159。`src/shared/Tsuiju.luau`、TsuijuService）は、`DumpTsuiju` で人物ごとの状態（`tsuiju`）・位置（`ichi`）・追っている相手（`aite`）・相手の近くへ直接移した回数（`utsushita`）を JSON で返す。
+助けた後にリーダーへ付いてくる人物（#159。`src/shared/Tsuiju.luau`、TsuijuService）は、`DumpTsuiju` で人物ごとの状態（`tsuiju`）・位置（`ichi`）・追っている相手（`aite`）・相手の近くへ直接移した回数（`utsushita`）・体力（`health`・`maxHealth`）・倒れたか（`taoreta`）・瀕死の合図を出したか（`hinshi`）・出どころごとの減った量（`hidame`。`TekiHei` 敵軍の下忍・`Sho` 敵軍の上忍と首領・`Madoguchi` 窓口）・今斬りかかっている下忍の数（`seme`）を JSON で返す。
+体力（#159 の PM判断 2026-11-21）は `Config.luau` の `Tsuiju.Tairyoku`。誰か 1 人が 0 になると、守る人物の敗北（`GoeiShibo`）で決着する。`DamageTsuiju <キャラクター ID> <量>` は敵の攻撃と同じ入口から減らし（`DamageTsuiju KariRei 100`）、`SetTsuijuTairyoku <キャラクター ID> <体力>` は倒れていない人の体力を決まった値にする。
 `SetTsuiju <キャラクター ID> <true|false>` で、付いてくる状態を手で切り替える（`SetTsuiju KariRei true`）。
+
+ステージの本番の体（#193 の PM判断 2026-11-21）は、`Stages.luau` のステージの `karada`（キャラクター ID → 型紙の ID）に書く。出撃のときに JoninKotaiService が `KaradaService.setStageKarada` で表を入れ替え、`KaradaService.readyBodyOf` が「窓口の代役 → ステージの体 → 自分の型紙」の順に引く（上忍と首領の個体と、付いてくる人物の体。イベントシーンの役者は替えない）。本番の体は大きくしない（`JoninKarada.scaleOf` に型紙の ID を渡す。下忍の型紙を借りるときだけ 1.2 倍）。今は `Iga2Shin` だけが持ち、仮の役 10 人に取り込み済みの 7 体（咲耶・狐白・岩爺・令・結・餡音・紫苑）を着せる。`DumpKarada` のキャラクター ID の項目の `stage`（着せる型紙）と `stageReady`（組めたか）で読める。
 
 仮の役の試験用の型（#194。上の「上忍と首領の個体」の項）は、`SetKariKata <on|off>` で切り替える（既定 off。引数なしで今の値。返り値に仮の役ごとの型 ID が並ぶ。サーバーを立て直すと off に戻る）。出ている個体にも次に型を選ぶときから効き、on にしたときにクリップを先に読み込み、off にすると出している試験用の型をやめる。on の間は、咲耶と岩爺の仮の役の右手の代役の刀を見えなくし（on の間に出た個体も）、off で戻す。狐白の変わり身の候補の横への移動は、`DumpJoninKotai` の `kawashi`（左と右へ動ける距離 `hidari`・`migi`、選んだ側 `gawa`、動いた距離 `ugoita`、打ち切った理由 `riyu`）で読む。
 1 つずつ見るには `SetJoninAI false` の後に `UseKata <仮の役の ID> <型 ID>`（off のままでも、その人物の仮の役にだけ出せる。`UseKata KariSakuya KariSakuyaNage`）。`UseKata` の 4 つ目に向き（度）を渡すと、相手の方から上から見て時計回りにその角度だけ回した向きへ出す（`UseKata KariGanzi KariGanziJutsu - 90` で相手に左側を見せる。-90 で右側、180 で背中。相手の名前を省くときは `-`。`SetJoninAI false` の間だけ）。本番の体で見るには、出撃の前に `SetKaradaDaiyaku KariSakuya Sakuya` のように体を着せる。

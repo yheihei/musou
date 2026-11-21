@@ -35,12 +35,16 @@ local ShohaiService = {}
 local pending: { RemoteSchema.ResultReason } = {}
 -- 今の再開の終わりの判定を予約したか
 local scheduled = false
+-- 守る人物の敗北（GoeiShibo。#159）を知らせてきた、倒れた人物のキャラクター ID（最初の 1 人。判定のたびに消す）
+local goeiTaoreta: string? = nil
 
 -- 溜めた条件をまとめて判定し、勝敗が決まったらステージを終える
 local function judge()
 	scheduled = false
 	local conditions = pending
 	pending = {}
+	local taoreta = goeiTaoreta
+	goeiTaoreta = nil
 	-- ソロの初回死亡敗北。倒れた知らせがまだ届いていなくても、倒れて横たわっている体があれば負けの条件に入れる
 	if not table.find(conditions, "SoloShibo") and SaishutsugekiService.soloShiboDown() then
 		table.insert(conditions, "SoloShibo")
@@ -60,7 +64,7 @@ local function judge()
 		conditions = nokotta
 	end
 	local shohai = Shohai.judge(conditions)
-	if shohai and StageService.finish(shohai.victory, shohai.reason) then
+	if shohai and StageService.finish(shohai.victory, shohai.reason, taoreta) then
 		local headline = if shohai.victory then "勝利" else "敗北"
 		print(
 			`[Shohai] {headline}（{shohai.reason}）で決着した（受けた条件 {table.concat(conditions, "、")}）`
@@ -104,9 +108,16 @@ local function onSoloShibo()
 	report("SoloShibo")
 end
 
--- 勝ち負けの条件を知らせる（DankaiService が、段階の目標の最後の段が済んだときの勝ちの理由を知らせる）。
--- ほかの条件と同じく溜めて、今の再開の終わりにまとめて判定する
-function ShohaiService.hokoku(condition: RemoteSchema.ResultReason)
+-- 勝ち負けの条件を知らせる（DankaiService が、段階の目標の最後の段が済んだときの勝ちの理由を知らせる。TsuijuService が、
+-- 守る人物の体力が 0 になった負け GoeiShibo を、倒れた人物のキャラクター ID を添えて知らせる。#159）。
+-- ほかの条件と同じく溜めて、今の再開の終わりにまとめて判定する。戦闘のフェーズの外では受け付けない
+function ShohaiService.hokoku(condition: RemoteSchema.ResultReason, characterId: string?)
+	if StageService.getPhase() ~= "Battle" then
+		return
+	end
+	if condition == "GoeiShibo" and characterId and not goeiTaoreta then
+		goeiTaoreta = characterId
+	end
 	report(condition)
 end
 

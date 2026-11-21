@@ -58,6 +58,11 @@ export type Stage = {
 	eventScenes: EventScenes,
 	-- 試験用ステージか。ストーリーに属さず、進行に出さない。出撃前の画面には開発確認用として出す（SHIKEN_ENTRY）
 	shiken: boolean?,
+	-- このステージで、キャラクター ID の人物に着せる本番の体の型紙の ID（assets/karada の型紙。#193 の PM判断 2026-11-21、
+	-- 本人「キャラクターモデルもどんどん本物のモデル置いて」）。体だけをステージ単位で替える（同じ仮の役の ID を使うほかの
+	-- ステージ・出会いの ID・戦闘の能力・装備・モーションの決まりは変えない）。窓口 SetKaradaDaiyaku の代役が先で、型紙を
+	-- 組めていなければ今までの体（軍の下忍の型紙）。省くと替えない
+	karada: { [string]: string }?,
 	-- 窓口と spec だけで使う内部の試験用ステージか（#117 の PM判断 2026-11-21。本人「テスト用の伊賀1のステージとかは消しといて」）。
 	-- 開発確認用の欄に並べず、通常の選択（選び直し・出撃・古い ID の切符）も断る。定義と配置は残し、
 	-- 窓口の Shutsugeki <名前> <ステージ ID> では出られる
@@ -249,6 +254,20 @@ local definitions: { [string]: Stage } = {
 		gundan = true,
 		-- 味方拠点を攻める最初の出会いの 2 人は一言も喋らない（七の砦の 2 度目の出会い KariSakuyaAto・KariKohakuAto は別の ID）
 		mugon = { "KariSakuya", "KariKohaku" },
+		-- 取り込み済みの本番の体 7 体を既定で着せる（#193 の PM判断 2026-11-21）。最初の出会いの咲耶・狐白、五の砦の岩爺、
+		-- 七の砦の 3 人、付いてくる 4 人（付く前も後も）。岩爺の護衛 2 人と追手 3 人は下忍の体のまま。前の灰箱 Iga2 は替えない
+		karada = {
+			KariSakuya = "Sakuya",
+			KariSakuyaAto = "Sakuya",
+			KariKohaku = "Kohaku",
+			KariKohakuAto = "Kohaku",
+			KariGanzi = "Ganzi",
+			KariGanziAto = "Ganzi",
+			KariRei = "Rei",
+			KariYui = "Yui",
+			KariAnne = "Anne",
+			KariShion = "Shion",
+		},
 		-- 城の中の味方拠点は外のハヤテの陣から切れていて、救出の道筋はずっと切断の区域を通る。一の砦・二の砦を落とすことを
 		-- 隠れた前提にしないよう、プレイヤーには切断を掛けない（通常のプレイの後に見直す）
 		playerSetsudanNashi = true,
@@ -300,6 +319,12 @@ end
 
 function Stages.get(id: string): Stage?
 	return definitions[id]
+end
+
+-- ステージ stageId でキャラクターに着せる本番の体の型紙の表（キャラクター ID → 型紙の ID）。無ければ空
+function Stages.karadaOf(stageId: string?): { [string]: string }
+	local stage = if stageId then definitions[stageId] else nil
+	return if stage and stage.karada then stage.karada else {}
 end
 
 -- キャラクター characterId が、ステージ stageId で一言も喋らせない人物か（ステージの定義の mugon）。ステージが無ければ false

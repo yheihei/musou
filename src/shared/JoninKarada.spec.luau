@@ -182,6 +182,25 @@ test(
 )
 
 test(
+	"本番の体（下忍の型紙でない体）を着せた仮の役は大きくしない。借りた下忍の型紙は今までどおり大きくする（#193）",
+	function()
+		local scale = Config.Appearance.ShikenKaradaScale
+		for _, genin in Config.Appearance.ShikenKarada do
+			expect(JoninKarada.scaleOf("KariSakuya", genin)).toBe(scale)
+			expect(JoninKarada.scaleOf("KariRei", genin)).toBe(scale)
+		end
+		for _, honban in { "Sakuya", "Kohaku", "Ganzi", "Rei", "Yui", "Anne", "Shion" } do
+			expect(JoninKarada.scaleOf("KariSakuya", honban)).toBe(1)
+			expect(JoninKarada.scaleOf("KariRei", honban)).toBe(1)
+		end
+		-- 型紙を渡さなければ、キャラクターだけで決める（今までの呼び方）
+		expect(JoninKarada.scaleOf("KariSakuya")).toBe(scale)
+		-- 仮の役でも試験の将でもないキャラクターは、どの体でも 1
+		expect(JoninKarada.scaleOf("Jin", "GeninIga")).toBe(1)
+	end
+)
+
+test(
 	"大きくした体も、足もとが地面に着く（HipHeight と HumanoidRootPart は変えない。#143）",
 	function()
 		local hipHeight = Config.Appearance.BoneHipHeight

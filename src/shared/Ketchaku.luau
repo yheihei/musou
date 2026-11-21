@@ -99,10 +99,12 @@ local function namaeTsuki(characterId: string?, gobi: string, fallback: string):
 	return if character then `{character.displayName}{gobi}` else fallback
 end
 
--- 敗北の原因の表示。soloCharacterId はソロで倒れた本人のキャラクター ID
+-- 敗北の原因の表示。soloCharacterId は倒れた人物のキャラクター ID（ソロで倒れた本人か、体力が 0 になった守る人物。#159）
 local function haibokuTitle(stage: Stage, reason: RemoteSchema.ResultReason, soloCharacterId: string?): string
 	if reason == "SoloShibo" then
 		return namaeTsuki(soloCharacterId, "戦死！", "力尽きた！")
+	elseif reason == "GoeiShibo" then
+		return namaeTsuki(soloCharacterId, "が倒れた！", "仲間が倒れた！")
 	elseif reason == "MikatagunShuryoGekiha" then
 		return namaeTsuki(stage.shuryo.mikatagun, "敗走！", "首領敗走！")
 	elseif reason == "MikatagunHonjinKanraku" then

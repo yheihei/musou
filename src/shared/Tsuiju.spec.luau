@@ -218,3 +218,58 @@ test(
 		expect(kogeki.KiruMa < kogeki.Kankaku).toBe(true)
 	end
 )
+
+test(
+	"体力は受けた分だけ減り、0 より下がらず、倒れた後と 0 以下の量では減らない。回復もしない（#159）",
+	function()
+		local tairyoku = params.Tairyoku
+		local nokori, hetta = Tsuiju.ukeru(tairyoku.Max, tairyoku.TekiHeiDamage)
+		expect(nokori).toBe(tairyoku.Max - tairyoku.TekiHeiDamage)
+		expect(hetta).toBe(tairyoku.TekiHeiDamage)
+		-- 残りより大きい量は、残りの分だけ減って 0
+		expect({ Tsuiju.ukeru(5, 20) }).toEqual({ 0, 5 })
+		-- 倒れた後は減らない（敗北を 2 度出さない）
+		expect({ Tsuiju.ukeru(0, 20) }).toEqual({ 0, 0 })
+		-- 0・負（回復）・数でない量は効かない
+		expect({ Tsuiju.ukeru(100, 0) }).toEqual({ 100, 0 })
+		expect({ Tsuiju.ukeru(100, -30) }).toEqual({ 100, 0 })
+		expect({ Tsuiju.ukeru(100, 0 / 0) }).toEqual({ 100, 0 })
+		-- 下忍の 1 撃で倒れない。囲まれ続けても 1 分はもつ（Tanki 節の Kogekisha 体が Zensen 節の AttackInterval ごとに斬る）
+		local maiByo = Config.Tanki.Kogekisha * tairyoku.TekiHeiDamage / Config.Zensen.AttackInterval
+		expect(tairyoku.Max / maiByo >= 60).toBe(true)
+		expect(tairyoku.TekiHeiDamage >= 1).toBe(true)
+	end
+)
+
+test(
+	"敵軍の将の型の当たりは倍率を掛けて減らし、当たれば 1 は減る。瀕死は上限の割合以下で、倒れた人は瀕死に数えない（#159）",
+	function()
+		local tairyoku = params.Tairyoku
+		expect(Tsuiju.shoDamageOf(40)).toBe(math.round(40 * tairyoku.ShoBairitsu))
+		expect(Tsuiju.shoDamageOf(1)).toBe(1)
+		expect(Tsuiju.shoDamageOf(0)).toBe(0)
+		expect(Tsuiju.shoDamageOf(-5)).toBe(0)
+		expect(tairyoku.ShoBairitsu > 0 and tairyoku.ShoBairitsu <= 1).toBe(true)
+		local sakai = tairyoku.Max * tairyoku.HinshiRate
+		expect(Tsuiju.hinshiKa(tairyoku.Max)).toBe(false)
+		expect(Tsuiju.hinshiKa(sakai + 1)).toBe(false)
+		expect(Tsuiju.hinshiKa(sakai)).toBe(true)
+		expect(Tsuiju.hinshiKa(1)).toBe(true)
+		expect(Tsuiju.hinshiKa(0)).toBe(false)
+	end
+)
+
+test(
+	"瀕死の合図の文字列は連番と人物を持ち、人物を読み戻せる。形の違う値は読まない（#159）",
+	function()
+		expect(Tsuiju.hinshiTextOf(3, "KariRei")).toBe("3:KariRei")
+		expect(Tsuiju.hinshiIdOf(Tsuiju.hinshiTextOf(12, "KariShion"))).toBe("KariShion")
+		-- 同じ人物でも連番が違えば別の値（出撃ごとに合図が出る）
+		expect(Tsuiju.hinshiTextOf(1, "KariRei") == Tsuiju.hinshiTextOf(2, "KariRei")).toBe(false)
+		expect(Tsuiju.hinshiIdOf(nil)).toBe(nil)
+		expect(Tsuiju.hinshiIdOf(5)).toBe(nil)
+		expect(Tsuiju.hinshiIdOf("KariRei")).toBe(nil)
+		expect(Tsuiju.hinshiIdOf("3:")).toBe(nil)
+		expect(Tsuiju.FOLDER).toBe("Tsuiju")
+	end
+)

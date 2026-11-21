@@ -275,3 +275,50 @@ test(
 		expect(Stages.playerSetsudanNashiKa("Nowhere")).toBe(false)
 	end
 )
+
+test(
+	"本番の体をステージ単位で着せるのは伊賀2 の新しい配置だけで、仮の役 10 人に取り込み済みの型紙 7 体を着せる（#193）",
+	function()
+		for id, stage in Stages.definitions do
+			if id ~= "Iga2Shin" then
+				expect(stage.karada).toBe(nil)
+				expect(Stages.karadaOf(id)).toEqual({})
+			end
+		end
+		expect(Stages.karadaOf(nil)).toEqual({})
+		expect(Stages.karadaOf("Nowhere")).toEqual({})
+		local karada = Stages.karadaOf("Iga2Shin")
+		expect(karada).toEqual({
+			KariSakuya = "Sakuya",
+			KariSakuyaAto = "Sakuya",
+			KariKohaku = "Kohaku",
+			KariKohakuAto = "Kohaku",
+			KariGanzi = "Ganzi",
+			KariGanziAto = "Ganzi",
+			KariRei = "Rei",
+			KariYui = "Yui",
+			KariAnne = "Anne",
+			KariShion = "Shion",
+		})
+		local katagami: { [string]: boolean } = {}
+		for id, source in karada do
+			-- 着せる相手は、本番の体がまだ無い仮の役だけ（遊べるキャラクターや確定した将の体は替えない）
+			local character = Characters.get(id) :: Characters.Character
+			expect(character ~= nil and character.kari == true).toBe(true)
+			-- 型紙がリポジトリにある（骨の体の型紙か、体を借りる飾りの型紙）
+			local aru = testkit.readFile(`assets/karada/{source}.rbxmx`) ~= nil
+				or testkit.readFile(`assets/karada/{source}.model.json`) ~= nil
+			expect(aru).toBe(true)
+			katagami[source] = true
+		end
+		local kazu = 0
+		for _ in katagami do
+			kazu += 1
+		end
+		expect(kazu).toBe(7)
+		-- 岩爺の護衛と追手は下忍の体のまま
+		for _, id in { "KariGoei1", "KariGoei2", "KariOite1", "KariOite2", "KariOite3" } do
+			expect(karada[id]).toBe(nil)
+		end
+	end
+)

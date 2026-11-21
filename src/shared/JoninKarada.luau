@@ -10,6 +10,8 @@
 -- - 骨の体はモデルの縮尺で Humanoid の歩きの加速と減速が弱まる（KaradaIdo）ので、個体の水平の速さも寄せる（yoseSakiOf）
 -- - 試験の上忍と首領は型紙が無いので、人選が決まるまでの仮の体として軍の下忍の型紙を借り（kariKaradaOf）、群れに紛れないよう
 --   見た目を大きくする（scaleOf）。窓口 SetKaradaDaiyaku の代役が既定より優先
+-- - ステージの本番の体（Stages.luau の karada。#193）は、KaradaService.setStageKarada で渡した表から KaradaService.readyBodyOf が
+--   引く（代役 → ステージの体 → 自分の型紙の順）。本番の体は大きくしない（scaleOf に型紙の ID を渡す）
 
 local Characters = require("./Characters")
 local Config = require("./Config")
@@ -36,10 +38,25 @@ function JoninKarada.kariKaradaOf(characterId: string, gun: string): string?
 end
 
 -- キャラクター characterId の骨の体の見た目の倍率（KaradaService.scaleBody に渡す）。下忍の型紙を借りるキャラクターだけ大きくし、
--- ほかは 1（#143）
-function JoninKarada.scaleOf(characterId: string): number
+-- ほかは 1（#143）。karada は着せる体の型紙の ID。渡すと、借りる下忍の型紙（ShikenKarada）でない体（ステージの本番の体か
+-- 窓口の代役。目の高さをそろえて作ってある）は大きくしない（#193）。省くと、キャラクターだけで決める
+function JoninKarada.scaleOf(characterId: string, karada: string?): number
 	local character = Characters.get(characterId)
-	return if character and (character.shiken or character.kari) then Config.Appearance.ShikenKaradaScale else 1
+	if not character or not (character.shiken or character.kari) then
+		return 1
+	end
+	if karada then
+		local geninNoKarada = false
+		for _, id in Config.Appearance.ShikenKarada do
+			if id == karada then
+				geninNoKarada = true
+			end
+		end
+		if not geninNoKarada then
+			return 1
+		end
+	end
+	return Config.Appearance.ShikenKaradaScale
 end
 
 -- 型紙 karada の体の寝姿（Config.luau の EnemyReaction 節の Seni.Ne）。地面から HumanoidRootPart の中心までの高さと、仰向けの

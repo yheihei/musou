@@ -173,6 +173,7 @@ export type ResultReason =
 	| "MikatagunHonjinKanraku" -- 敗北。味方軍の本陣の陥落
 	| "MikatagunShuryoGekiha" -- 敗北。味方軍の首領の撃破
 	| "SoloShibo" -- 敗北。ソロ（1人で出撃した戦い）で、戦闘中にプレイヤーが倒れた
+	| "GoeiShibo" -- 敗北。守る人物（付いてくる人物。TsuijuService。#159）の誰か 1 人の体力が 0 になった
 	| "HeiryokuZero" -- 敗北。兵力0の状態でプレイヤーが倒れた
 	| "TimeUp" -- 敗北。時間切れ
 RemoteSchema.resultReasons = {
@@ -182,6 +183,7 @@ RemoteSchema.resultReasons = {
 	"MikatagunHonjinKanraku",
 	"MikatagunShuryoGekiha",
 	"SoloShibo",
+	"GoeiShibo",
 	"HeiryokuZero",
 	"TimeUp",
 } :: { ResultReason }

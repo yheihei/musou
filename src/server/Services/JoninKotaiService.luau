@@ -287,6 +287,14 @@ export type Aite = {
 	kizetsu: ((ref: Instance) -> boolean)?,
 }
 
+-- 守る人物の体（付いてくる人物。TsuijuService が登録する。#159 の PM判断 2026-11-21）。敵軍の上忍と首領の型の判定を当てる相手に
+-- だけ足す（狙う相手には入れない。プレイヤーや味方軍の下忍を狙った型の範囲に入ったときだけ当たる）
+export type GoeiAite = {
+	list: () -> { HitShape.Target<Instance> },
+	-- 体 ref に、防御で軽減する前の与ダメージ amount を当てる。守る人物の体でないか、当てられなければ nil。当てたら残りの体力
+	hit: (ref: Instance, amount: number, sho: string) -> number?,
+}
+
 -- 秘計を使う判断に渡す、考える間隔ごとの敵軍の上忍か首領の様子
 export type Situation = {
 	-- 上忍か首領のデータ（体力・能力値・位置・首領か・率いる部隊）
@@ -797,6 +805,28 @@ local ENEMY_AITE: Aite = {
 -- 軍から引く、個体が戦う相手
 local aiteByGun: { [Gun.Gun]: Aite } = { Tekigun = MEMBER_AITE, Mikatagun = ENEMY_AITE }
 
+-- 守る人物の体の相手（setGoeiAite で登録する。無ければ nil）。このファイルはトップレベルのローカルが Luau の上限（200）に
+-- 近いので、ローカルを増やさずモジュールの表に持つ（下の ateruListOf も同じ理由で表の関数にする）
+JoninKotaiService.goeiAite = nil :: GoeiAite?
+
+-- 個体 kotai の型の判定を当てる相手の候補。相手 aite の一覧に、敵軍の個体なら守る人物の体を足す（狙う相手は aite.list のまま）
+function JoninKotaiService.ateruListOf(kotai: Kotai, aite: Aite): { HitShape.Target<Instance> }
+	local targets = aite.list()
+	local goei = JoninKotaiService.goeiAite
+	if not goei or kotai.gun ~= "Tekigun" then
+		return targets
+	end
+	local ok, tasu = pcall(goei.list)
+	if not ok or #tasu == 0 then
+		return targets
+	end
+	local result = table.clone(targets)
+	for _, target in tasu do
+		table.insert(result, target)
+	end
+	return result
+end
+
 -- 軍 gun の個体が戦う相手を決める（nil で戦わせない）。相手の一覧と攻撃の当て方を渡せば、同じ戦い方を使える
 function JoninKotaiService.setAite(gun: Gun.Gun, aite: Aite?)
 	aiteByGun[gun] = aite
@@ -1081,7 +1111,8 @@ local function honeTemplateOf(id: string, body: Model): Model
 	model:SetAttribute("CharacterId", id)
 	model:SetAttribute(KARADA_ATTRIBUTE, body.Name)
 	Appearance.attachBuki(model, id)
-	local scale = JoninKarada.scaleOf(id)
+	-- 本番の体（ステージの体の表・代役）は大きくしない（#193）
+	local scale = JoninKarada.scaleOf(id, body.Name)
 	if scale ~= 1 then
 		KaradaService.scaleBody(model, scale)
 	end
@@ -1675,6 +1706,18 @@ local function applyHit(
 	if StageService.getPhase() ~= "Battle" or JoninService.isAtozusari(kotai.id) then
 		return nil
 	end
+	-- 守る人物の体（#159）。反応（のけぞり・吹き飛び）は付けず、体力だけを減らす
+	local goei = JoninKotaiService.goeiAite
+	if goei and kotai.gun == "Tekigun" and ref:IsA("Model") then
+		local amount = Stats.damage(1, power, 0)
+		local health = goei.hit(ref, amount, kotai.id)
+		if health then
+			Vfx.hit(ref :: Model)
+			playHitSound((ref :: Model):GetPivot().Position)
+			kotai.lastHit = { kata = kataId, target = ref.Name, result = "Hit", amount = amount, health = health }
+			return { result = "Hit", amount = amount, health = health }
+		end
+	end
 	local result = aite.hit(ref, origin, power, hit, kotai.id)
 	-- プレイヤーに当たった音（#138）。下忍への当たりは hitKarada が鳴らす。続けて当たっても鳴らしすぎない
 	-- 上忍どうしの見た目だけの型の最中に届いた当たりは、型を出していないときと同じ音にする（#102 の PM判断 2026-11-13 09:42）
@@ -1760,7 +1803,7 @@ local function namiWoHashiraseru(
 				Vfx.mitame(mitame, { kind = "Ring", inner = wa.inner, outer = wa.outer, height = shape.height }, origin)
 			end
 		end
-		local todoita = Nami.todoku(jotai, origin, shape.height, hankei, aite.list())
+		local todoita = Nami.todoku(jotai, origin, shape.height, hankei, JoninKotaiService.ateruListOf(kotai, aite))
 		local mieru: { [Instance]: boolean } = {}
 		for _, target in Kata.ateruKohoOf(run.entry.def, position.X, position.Z, todoita, mitooshiOf(kotai.gun)) do
 			mieru[target.ref] = true
@@ -1838,7 +1881,13 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 		namiWoHashiraseru(kotai, run, hit, nami, aite, origin, power)
 		return
 	end
-	local koho = Kata.ateruKohoOf(run.entry.def, position.X, position.Z, aite.list(), mitooshiOf(kotai.gun))
+	local koho = Kata.ateruKohoOf(
+		run.entry.def,
+		position.X,
+		position.Z,
+		JoninKotaiService.ateruListOf(kotai, aite),
+		mitooshiOf(kotai.gun)
+	)
 	for _, target in Hitbox.query(shape, origin, koho) do
 		if target.delay > 0 then
 			-- 届くまでに体が使い回されたら（下忍の個体を部隊へ戻し、同じ体を別の場所に出し直していたら）当てない
@@ -3917,6 +3966,11 @@ function JoninKotaiService.tomeruAll()
 	end
 end
 
+-- 守る人物の体の相手を登録する（nil で外す。TsuijuService が登録する。#159）
+function JoninKotaiService.setGoeiAite(aite: GoeiAite?)
+	JoninKotaiService.goeiAite = aite
+end
+
 function JoninKotaiService.start()
 	local created = Instance.new("Folder")
 	created.Name = JoninKotaiService.FOLDER
@@ -3933,7 +3987,10 @@ function JoninKotaiService.start()
 	-- 相手の軍の下忍の体が、近くの単騎の上忍の個体へ斬りかかる（#102）
 	EnemyService.setTankiProvider(tankiMatoList)
 	-- 出撃したら、上忍と首領の個体の雛形を先に作っておく（初めて出すときに出し入れを待たせない）
-	StageService.started:Connect(function()
+	StageService.started:Connect(function(info: StageService.StartInfo)
+		-- 雛形を作る前に、ステージの本番の体の表を入れ替える（#193。付いてくる人物の体も同じ表を引く）
+		-- （Stages はここで読む。トップレベルのローカルを増やさない）
+		KaradaService.setStageKarada(require(ReplicatedStorage.Shared.Stages).karadaOf(info.stageId))
 		task.spawn(function()
 			local list: { { id: string, gun: Gun.Gun } } = {}
 			for _, jonin in JoninService.list() do

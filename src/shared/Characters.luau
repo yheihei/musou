@@ -288,7 +288,7 @@ local definitions: { [string]: Character } = {
 	--   2 度目の出会いは表示名の末尾に「二」を付ける。
 	-- - KariGanzi（五の砦）と KariGanziAto・KariSakuyaAto・KariKohakuAto（七の砦）
 	-- - KariGoei1・2 は五の砦で岩爺に付く上忍、KariOite1〜3 は一の砦から湧く追手の上忍
-	-- - KariRei・KariYui・KariAnne・KariShion は、助けた後にリーダーへ付いてくる伊賀の 4 人（TsuijuService。戦わない仮の姿）
+	-- - KariRei・KariYui・KariAnne・KariShion は、助けた後にリーダーへ付いてくる伊賀の 4 人（TsuijuService。体力を持ち、近くの下忍を斬る仮の姿）
 	KariGanziAto = {
 		id = "KariGanziAto",
 		displayName = "仮岩二",

@@ -2415,6 +2415,12 @@ export type TsuijuSection = {
 		KiruMa: number,
 		Damage: number,
 	},
+	Tairyoku: {
+		Max: number,
+		HinshiRate: number,
+		TekiHeiDamage: number,
+		ShoBairitsu: number,
+	},
 }
 
 -- 置物の当たり（OkimonoAtariService。値の説明は下の OkimonoAtari 節）
@@ -8740,7 +8746,7 @@ local Config: Config = {
 		-- 近くの敵軍の下忍の個体への攻撃（#159 の PM判断 2026-11-20「bring opening toward actual fighting at Ally… not passive
 		-- props」。仮の値で、通常のプレイの後に決め直す）。付いてくる前（拠点に立つ間）も後も、Hani 以内で一番近い個体へ向いて、
 		-- 下忍の攻撃のモーションを流し、KiruMa 秒後に Todoku 以内なら Damage を与える（下忍の体力は Genin 節の MaxHealth 30）。
-		-- 撃破はプレイヤーの撃破数に数えない。上忍・首領は狙わない（将との勝負はプレイヤーのもの）。本人は倒れない・狙われない
+		-- 撃破はプレイヤーの撃破数に数えない。上忍・首領は狙わない（将との勝負はプレイヤーのもの）
 		Kogeki = {
 			Suru = true, -- 攻撃するか（false で前の「立っているだけ」に戻る）
 			Hani = 9, -- 狙う相手を探す距離（スタッド。相手の体の半径を引いた水平の距離）
@@ -8748,6 +8754,20 @@ local Config: Config = {
 			Kankaku = 2, -- 1 人の攻撃の間隔（秒）
 			KiruMa = 0.3, -- 攻撃を始めてから当てるまでの秒数（Genin 節の KiruMa と同じ。モーションの区間に合わせてある）
 			Damage = 10, -- 1 回のダメージ（下忍は 3 回で倒れる。4 人が当て続けて 1 分に約 40 体）
+		},
+		-- 体力（#159 の PM判断 2026-11-21。本人「レイ、ゆい、あんね、しおんのどれかが体力ゼロになったら敗北」）。付いてくる前
+		-- （拠点で戦っている間）も後も、敵軍の攻撃で減り、誰か 1 人が 0 になったらチームの敗北（Shohai の GoeiShibo）。
+		-- 回復しない（救出・追従の開始・体の出し直しでも戻さない）。どれも仮の値で、通常のプレイの後に決め直す
+		Tairyoku = {
+			Max = 600, -- 体力の上限（プレイヤーは Stats 節の 270〜320）
+			-- 瀕死の合図を出す割合（上限に対して、これ以下になったら 1 人 1 回だけ「<名前>が危ない！ 救援を」を出す）
+			HinshiRate = 0.3,
+			-- 敵軍の下忍の個体の 1 撃で減る量（プレイヤーへは Genin 節の Damage 6 から防御を引く。1 人へ斬りかかるのは Tanki 節の
+			-- Kogekisha 4 体まで、間隔は Zensen 節の AttackInterval 1.5 秒なので、囲まれ続けて毎秒 5.3、上限から 0 まで約 113 秒）
+			TekiHeiDamage = 2,
+			-- 敵軍の上忍・首領の型の当たりに掛ける倍率（型の威力をそのまま受けると数発で倒れるので弱める。将はこの 4 人を
+			-- 狙わず、プレイヤーや味方軍の下忍を狙った型の範囲に入ったときだけ当たる）
+			ShoBairitsu = 0.5,
 		},
 	},
 

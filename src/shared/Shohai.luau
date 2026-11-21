@@ -6,9 +6,10 @@
 -- - 勝ちは敵軍の首領の撃破（TekigunShuryoGekiha）と、敵軍の本陣の制圧（TekigunHonjinSeiatsu）。段階の目標のあるステージ
 --   （Dankai.luau。#159）は、この2つを勝ちにせず（kachiNozoku）、最後の段の脱出（Dasshutsu）で勝つ
 -- - 負けは味方軍の首領の撃破（MikatagunShuryoGekiha）、味方軍の本陣の陥落（MikatagunHonjinKanraku）、
---   ソロの戦いでプレイヤーが倒れたこと（SoloShibo）、兵力0の状態でプレイヤーが倒れたこと（HeiryokuZero）、時間切れ（TimeUp）
+--   ソロの戦いでプレイヤーが倒れたこと（SoloShibo）、守る人物の誰か 1 人の体力が 0 になったこと（GoeiShibo。#159 の
+--   PM判断 2026-11-21。付いてくる人物のいるステージだけ）、兵力0の状態でプレイヤーが倒れたこと（HeiryokuZero）、時間切れ（TimeUp）
 -- - 勝ちと負けが同時に起きたら負けを優先する
--- - 勝ちどうし・負けどうしが同時なら、reasonOrder の順（首領の撃破・本陣・ソロで倒れた・兵力0・時間切れ）で先の理由にする
+-- - 勝ちどうし・負けどうしが同時なら、reasonOrder の順（首領の撃破・本陣・ソロで倒れた・守る人物が倒れた・兵力0・時間切れ）で先の理由にする
 --
 -- ソロの初回死亡敗北（#109 の PM判断 2026-10-20）
 --
@@ -52,6 +53,7 @@ Shohai.reasonOrder = {
 	"MikatagunHonjinKanraku",
 	"Dasshutsu",
 	"SoloShibo",
+	"GoeiShibo",
 	"HeiryokuZero",
 	"TimeUp",
 } :: { RemoteSchema.ResultReason }

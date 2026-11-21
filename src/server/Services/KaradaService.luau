@@ -57,6 +57,8 @@ local pending: { [string]: boolean } = {}
 local failures: { [string]: string } = {}
 -- 窓口 SetKaradaDaiyaku の代役（キャラクター ID → 体を借りる型紙の ID）
 local daiyaku: { [string]: string } = {}
+-- 出撃したステージの本番の体（キャラクター ID → 型紙の ID。Stages.luau の karada。#193）。setStageKarada で入れ替える
+local stageKarada: { [string]: string } = {}
 
 local assembledEvent = Instance.new("BindableEvent")
 -- 骨の体を組み終えたときに、キャラクター ID で発火する
@@ -235,7 +237,27 @@ end
 -- キャラクター characterId の、組み終えた骨の体（bodyOf と違って待たない）。型紙が無い・組めなかった・組んでいる途中なら nil。
 -- jibunDake なら窓口 SetKaradaDaiyaku の代役をたどらず、自分の型紙の体だけを返す（イベントシーンの役者）
 function KaradaService.readyBodyOf(characterId: string, jibunDake: boolean?): Model?
-	return bodies[if jibunDake then characterId else daiyaku[characterId] or characterId]
+	if jibunDake then
+		return bodies[characterId]
+	end
+	local kari = daiyaku[characterId]
+	if kari then
+		return bodies[kari]
+	end
+	-- ステージの本番の体（#193）。組めていなければ自分の型紙の体（無ければ nil で、呼ぶ側が今までの体にする）
+	local honban = stageKarada[characterId]
+	return (if honban then bodies[honban] else nil) or bodies[characterId]
+end
+
+-- 出撃したステージの本番の体の表（キャラクター ID → 型紙の ID）を入れ替える（nil か空で外す。#193）。次に体を出すときから効く。
+-- イベントシーンの役者（jibunDake）は替えない
+function KaradaService.setStageKarada(map: { [string]: string }?)
+	stageKarada = if map then table.clone(map) else {}
+end
+
+-- 今の本番の体の表で、キャラクター characterId に着せる型紙の ID（確認用）。無ければ nil
+function KaradaService.stageKaradaOf(characterId: string): string?
+	return stageKarada[characterId]
 end
 
 -- 組んだ体の写し model の見た目を scale 倍にする（試験の上忍と首領の個体。#143）。モデルの縮尺に掛けるので、モーションの移動の量と、
@@ -332,7 +354,8 @@ local function registerDebugCommands()
 		"DumpKarada",
 		"",
 		"骨の体の型紙（ServerStorage.Karada）ごとに、組めたか（ready）・組めなかった理由（error）・骨の数・Model.Scale・"
-			.. "char1 の大きさ・HipHeight を JSON で返す（確認用）",
+			.. "char1 の大きさ・HipHeight を JSON で返す（確認用）。窓口の代役（daiyaku）と、出撃したステージの本番の体"
+			.. "（stage と、その型紙を組めたか stageReady。#193）はキャラクター ID の項目に足す",
 		function()
 			local result = {}
 			local folder = ServerStorage:FindFirstChild(Karada.FOLDER)
@@ -363,6 +386,13 @@ local function registerDebugCommands()
 			for id, source in daiyaku do
 				local entry = result[id] or {}
 				entry.daiyaku = source
+				result[id] = entry
+			end
+			-- 出撃したステージの本番の体（#193）。stage は着せる型紙の ID、stageReady はその型紙を組めたか（組めていなければ今までの体）
+			for id, source in stageKarada do
+				local entry = result[id] or {}
+				entry.stage = source
+				entry.stageReady = bodies[source] ~= nil
 				result[id] = entry
 			end
 			return HttpService:JSONEncode(result)

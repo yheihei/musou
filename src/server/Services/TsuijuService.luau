@@ -1,6 +1,6 @@
 --!strict
 -- 助けた人物がパーティのリーダーへ付いてくる（#159 の PM判断 2026-11-20。段の表 Dankai.luau の tsuiju）。
--- 決まりの計算は ReplicatedStorage.Shared.Tsuiju、数値は Config.luau の Tsuiju 節。挙動は仮（リーダーの切断、護衛のダメージは未定）。
+-- 決まりの計算は ReplicatedStorage.Shared.Tsuiju、数値は Config.luau の Tsuiju 節。挙動は仮（リーダーの切断は未定）。
 --
 -- - 出撃（StageService.started）で、ステージの段の表に tsuiju があれば人物の記録を作り、体を「付いてくる前の拠点」の中心の近くに
 --   立たせる（同じ拠点の人物は横へずらす）。ロビーへ戻ったら片付ける。記録は出撃の中で待たずに作り、体は間隔ごとの見直しで
@@ -11,9 +11,22 @@
 --   （JoninKarada.kariKaradaOf・scaleOf、KaradaService.readyBodyOf・scaleBody）。武器は持たせず、頭上に表示名の名札を付ける
 --   （Appearance.attachNameTag）。型紙を組めていなければ R15 の仮の見た目（Appearance.createModel）
 -- - 近くの敵軍の下忍の個体を間隔ごとに攻撃する（kogeki。Config.luau の Tsuiju 節の Kogeki。#159 の PM判断 2026-11-20 の
---   「立っているだけにしない」の最初の形。上忍・首領は狙わない）。倒れない・狙われない。体は workspace.Tsuiju に置き、EnemyService・JoninKotaiService・CombatService のどの表にも入れず、
---   軍の Attribute（Gun）も付けないので、攻撃の的にも当たり判定の対象にもならない。衝突は味方軍の個体のグループ
---   （CollisionGroups.MIKATAGUN）で、プレイヤーにも両軍の個体にもぶつからない（落石の岩には止まる）
+--   「立っているだけにしない」の最初の形。上忍・首領は狙わない）。体は workspace.Tsuiju に置き、EnemyService・CombatService の
+--   体の表には入れず、軍の Attribute（Gun）も付けないので、プレイヤーと味方軍の攻撃・秘計の当たり判定の対象にはならない
+--   （味方の誤射なし）。衝突は味方軍の個体のグループ（CollisionGroups.MIKATAGUN）で、プレイヤーにも両軍の個体にもぶつからない
+--   （落石の岩には止まる）
+-- - 体力を持つ（#159 の PM判断 2026-11-21。本人「レイ、ゆい、あんね、しおんのどれかが体力ゼロになったら敗北」。Tsuiju 節の
+--   Tairyoku）。付いてくる前（拠点で戦っている間）も後も、敵軍の攻撃で減る。入口は ukeru の 1 つだけ
+--   - 敵軍の下忍の個体は、単騎の上忍の個体と同じ的（EnemyService.setGoeiProvider）として斬りかかる（プレイヤーも個体戦の相手も
+--     持たない個体が、1 人へ Tanki 節の Kogekisha 体まで）。下忍の個体はプレイヤーの近くにしか出ないので、画面の外では減らない
+--   - 敵軍の上忍と首領は、この 4 人を狙わない。プレイヤーや味方軍の下忍を狙った型の範囲に入ったときだけ当たる
+--     （JoninKotaiService.setGoeiAite）
+--   - 体力は記録に持ち、体には持たせない（奈落へ落ちて体を出し直しても戻らない。救出・追従の開始でも回復しない）。体の
+--     Attribute の Tairyoku・TairyokuMax と、名札の下の体力バーに写す
+--   - 上限の HinshiRate 以下になったら、1 人 1 回だけ、フォルダの Attribute（Tsuiju.HINSHI_ATTRIBUTE）に連番と人物を書く
+--     （クライアントが「<名前>が危ない！ 救援を」を出す）
+--   - 誰か 1 人が 0 になったら、その人を倒れた状態（歩かない・攻撃しない・的にならない。体の Attribute の Taoreta）にし、
+--     守る人物の敗北（ShohaiService.hokoku の GoeiShibo）を、その人の ID を添えて 1 回だけ知らせる。決着の後は減らない
 -- - 追う相手はパーティのリーダー（出撃メンバーの中にいて、生きている）。いない・倒れている間は生きている出撃メンバーの先頭。
 --   誰もいなければその場で待つ。間隔ごとに、相手の後ろの人物ごとの位置へ Humanoid:MoveTo で歩く。離れすぎ・高さの違いすぎ・
 --   遅れたままのときは、相手の近くへ直接移す
@@ -22,8 +35,9 @@
 -- - 奈落へ落ちた体は消して、次の見直しで出し直す
 --
 -- 窓口
--- - DumpTsuiju で、人物ごとの状態・位置・追っている相手・直接移した回数を JSON で返す
+-- - DumpTsuiju で、人物ごとの状態・位置・追っている相手・直接移した回数・体力と被ダメージの出どころを JSON で返す
 -- - SetTsuiju で、付いてくる状態を手で切り替える
+-- - DamageTsuiju で、敵の攻撃と同じ入口から体力を減らす。SetTsuijuTairyoku で、倒れていない人の体力を決まった値にする
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,6 +45,7 @@ local RunService = game:GetService("RunService")
 
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Characters = require(ReplicatedStorage.Shared.Characters)
+local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
@@ -41,23 +56,28 @@ local Motions = require(ReplicatedStorage.Shared.Motions)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
+local Vfx = require(script.Parent.Parent.Combat.Vfx)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local DankaiService = require(script.Parent.DankaiService)
 local EnemyService = require(script.Parent.EnemyService)
+local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local KaradaService = require(script.Parent.KaradaService)
 local KyotenService = require(script.Parent.KyotenService)
 local PartyService = require(script.Parent.PartyService)
+local ShohaiService = require(script.Parent.ShohaiService)
 local StageService = require(script.Parent.StageService)
 
 local TsuijuService = {}
 
 -- 体を置くフォルダ（workspace の下）
-TsuijuService.FOLDER = "Tsuiju"
+TsuijuService.FOLDER = Tsuiju.FOLDER
 -- 体の Attribute。付いてくる状態か（true・false）
 TsuijuService.ATTRIBUTE = "Tsuiju"
 
 -- 借りる下忍の型紙の軍（付いてくる人物は味方軍）
 local GUN = "Mikatagun"
+-- 攻撃判定で使う体の水平の半径（スタッド。プレイヤーと同じ）
+local KARADA_RADIUS = 1.5
 
 -- 出している体
 type Karada = {
@@ -97,10 +117,19 @@ type Kiroku = {
 	kogekiKazu: number,
 	atari: number,
 	gekiha: number,
+	-- 体力（体ではなくここに持つ。体を出し直しても戻らない）と、0 になって倒れたか、瀕死の合図を出したか
+	health: number,
+	taoreta: boolean,
+	hinshi: boolean,
+	-- 受けた回数と、出どころ（TekiHei 敵軍の下忍・Sho 敵軍の上忍と首領・Madoguchi 窓口）ごとの減った量
+	ukeKazu: number,
+	hidame: { [string]: number },
 }
 
 local stageId: string? = nil
 local kirokuList: { Kiroku } = {}
+-- 瀕死の合図を出した回数（フォルダの Attribute の連番。サーバーが動いている間、戻さない）
+local hinshiKaisu = 0
 -- 出撃の通し番号（待つ間に次の出撃へ移った処理を捨てる）
 local kai = 0
 local folder: Folder? = nil
@@ -134,6 +163,56 @@ local function katazukeru()
 	stageId = nil
 end
 
+-- 体力を体の Attribute と名札の下の体力バーに写す（体が無ければ何もしない。出したときにも呼ぶ）
+local function utsusuTairyoku(kiroku: Kiroku)
+	local karada = kiroku.karada
+	if not karada then
+		return
+	end
+	local max = Config.Tsuiju.Tairyoku.Max
+	karada.model:SetAttribute("Tairyoku", kiroku.health)
+	karada.model:SetAttribute("TairyokuMax", max)
+	karada.model:SetAttribute("Taoreta", kiroku.taoreta)
+	Appearance.setHealthBar(karada.model, kiroku.health / max)
+end
+
+-- 人物 kiroku が、出どころ moto の ryo のダメージを受ける（体力を減らす入口はここだけ）。戦闘のフェーズの外・倒れた後・
+-- 0 以下の量では減らさず false。瀕死になったら合図を 1 回出し、0 になったら倒れた状態にして敗北を 1 回だけ知らせる
+local function ukeru(kiroku: Kiroku, ryo: number, moto: string): boolean
+	if StageService.getPhase() ~= "Battle" or kiroku.taoreta then
+		return false
+	end
+	local nokori, hetta = Tsuiju.ukeru(kiroku.health, ryo)
+	if hetta <= 0 then
+		return false
+	end
+	kiroku.health = nokori
+	kiroku.ukeKazu += 1
+	kiroku.hidame[moto] = (kiroku.hidame[moto] or 0) + hetta
+	local id = kiroku.hito.id
+	if nokori <= 0 then
+		kiroku.taoreta = true
+		local karada = kiroku.karada
+		if karada then
+			-- その場で止まる（歩かない・攻撃しない・的にならない）
+			karada.humanoid:MoveTo(karada.root.Position)
+		end
+		utsusuTairyoku(kiroku)
+		print(
+			`[Tsuiju] {id} の体力が 0 になった（出どころ {moto}）。守る人物の敗北を知らせる`
+		)
+		ShohaiService.hokoku("GoeiShibo", id)
+		return true
+	end
+	utsusuTairyoku(kiroku)
+	if not kiroku.hinshi and Tsuiju.hinshiKa(nokori) then
+		kiroku.hinshi = true
+		hinshiKaisu += 1
+		folderOf():SetAttribute(Tsuiju.HINSHI_ATTRIBUTE, Tsuiju.hinshiTextOf(hinshiKaisu, id))
+	end
+	return true
+end
+
 -- 付いてくる状態を切り替え、体の Attribute に書く
 local function kirikaeru(kiroku: Kiroku, tsuiju: boolean, riyu: string?)
 	if kiroku.tsuiju == tsuiju then
@@ -161,17 +240,22 @@ local function tsukuru(id: string): (Model, boolean)
 	local kari = JoninKarada.kariKaradaOf(id, GUN)
 	local body = KaradaService.readyBodyOf(id) or (if kari then KaradaService.readyBodyOf(kari) else nil)
 	if not body then
-		return Appearance.createModel(id), false
+		-- R15 の仮の見た目にも、名札があれば体力バーを付ける
+		local r15 = Appearance.createModel(id)
+		Appearance.attachHealthBar(r15, Colors.Gun[GUN])
+		return r15, false
 	end
 	local model = body:Clone()
 	model.Name = id
 	model:SetAttribute("CharacterId", id)
-	local scale = JoninKarada.scaleOf(id)
+	-- 本番の体（ステージの体の表・代役）は大きくしない（#193）
+	local scale = JoninKarada.scaleOf(id, body.Name)
 	if scale ~= 1 then
 		KaradaService.scaleBody(model, scale)
 	end
-	-- 名札は大きくした後に付ける（JoninKotaiService の雛形と同じ）
+	-- 名札は大きくした後に付ける（JoninKotaiService の雛形と同じ）。その下に体力バー（#159）
 	Appearance.attachNameTag(model, id)
+	Appearance.attachHealthBar(model, Colors.Gun[GUN])
 	return model, true
 end
 
@@ -227,7 +311,7 @@ local function dasu(kiroku: Kiroku, aite: BasePart?, now: number)
 	kiroku.shippaiAt = nil
 	humanoid.WalkSpeed = Config.Tsuiju.WalkSpeed
 	humanoid.BreakJointsOnDeath = false
-	-- 倒れない（誰も体力を減らさないが、落下などで倒れた状態にもしない）
+	-- Humanoid の体力は使わない（体力は記録に持つ。落下などで Humanoid が倒れた状態にもしない）
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
 	model:SetAttribute(TsuijuService.ATTRIBUTE, kiroku.tsuiju)
 	CollisionGroups.apply(model, CollisionGroups.MIKATAGUN)
@@ -249,6 +333,8 @@ local function dasu(kiroku: Kiroku, aite: BasePart?, now: number)
 	kiroku.saki = nil
 	kiroku.sakiMoto = nil
 	kiroku.okureSince = nil
+	-- 体力は記録のまま写す（出し直しても回復しない）
+	utsusuTairyoku(kiroku)
 end
 
 -- 奈落へ落ちたか、エンジンに外された体か（JoninKotaiService の ochita と同じ決まり）
@@ -352,7 +438,7 @@ local trackOf: (karada: Karada, content: string) -> AnimationTrack
 -- 後も、間隔が空いていれば一番近い個体へ向き、下忍の攻撃のモーションを流して、斬る瞬間にまだ届けばダメージを与える。
 -- 攻撃した人を渡さないので、プレイヤーの撃破数には数えない。歩いている間は向きを変えない（歩く向きのまま振る）
 local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
-	if not Tsuiju.kogekiDekiruka(kiroku.kogekiAt, now) or StageService.getPhase() ~= "Battle" then
+	if kiroku.taoreta or not Tsuiju.kogekiDekiruka(kiroku.kogekiAt, now) or StageService.getPhase() ~= "Battle" then
 		return
 	end
 	local here = karada.root.Position
@@ -391,7 +477,7 @@ local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 	local model = target.ref
 	local radius = target.radius
 	task.delay(Config.Tsuiju.Kogeki.KiruMa, function()
-		if stamp ~= kai or kiroku.karada ~= karada or ochita(karada) then
+		if stamp ~= kai or kiroku.karada ~= karada or ochita(karada) or kiroku.taoreta then
 			return
 		end
 		local there = EnemyService.positionOf(model)
@@ -428,7 +514,7 @@ local function minaosu(now: number)
 			dasu(kiroku, aite, now)
 			karada = kiroku.karada
 		end
-		if karada and kiroku.tsuiju then
+		if karada and kiroku.tsuiju and not kiroku.taoreta then
 			ou(kiroku, karada, aite, aiteName, now)
 		end
 		if karada then
@@ -558,9 +644,83 @@ local function onStarted(info: StageService.StartInfo)
 			kogekiKazu = 0,
 			atari = 0,
 			gekiha = 0,
+			health = Config.Tsuiju.Tairyoku.Max,
+			taoreta = false,
+			hinshi = false,
+			ukeKazu = 0,
+			hidame = {},
 		})
 	end
+	-- 前の出撃の瀕死の合図を消す（クライアントは値の変化を見る。空への変化では出さない）
+	local current = folder
+	if current then
+		current:SetAttribute(Tsuiju.HINSHI_ATTRIBUTE, nil)
+	end
 end
+
+-- 斬りかかられる守る人物の体の一覧（EnemyService.setGoeiProvider に渡す）。戦闘のフェーズの、体が出ていて倒れていない人だけ
+local function matoList(): { EnemyService.TankiMato }
+	local list: { EnemyService.TankiMato } = {}
+	if StageService.getPhase() ~= "Battle" then
+		return list
+	end
+	for _, kiroku in kirokuList do
+		local karada = kiroku.karada
+		if karada and not kiroku.taoreta and not ochita(karada) then
+			table.insert(list, {
+				id = kiroku.hito.id,
+				gun = GUN,
+				root = karada.root,
+				radius = KARADA_RADIUS,
+				ataru = function(_butaiId: string, _origin: Vector3, _model: Model): boolean
+					if
+						kiroku.karada ~= karada or not ukeru(kiroku, Config.Tsuiju.Tairyoku.TekiHeiDamage, "TekiHei")
+					then
+						return false
+					end
+					Vfx.hit(karada.model)
+					return true
+				end,
+			})
+		end
+	end
+	return list
+end
+
+-- 敵軍の上忍と首領の型の判定を当てる相手（JoninKotaiService.setGoeiAite に渡す）
+local GOEI_AITE: JoninKotaiService.GoeiAite = {
+	list = function()
+		local targets = {}
+		for _, mato in matoList() do
+			local kiroku = nil
+			for _, each in kirokuList do
+				if each.hito.id == mato.id then
+					kiroku = each
+				end
+			end
+			local karada = if kiroku then kiroku.karada else nil
+			if karada then
+				table.insert(
+					targets,
+					{ ref = karada.model :: Instance, position = karada.root.Position, radius = mato.radius }
+				)
+			end
+		end
+		return targets
+	end,
+	hit = function(ref: Instance, amount: number, _sho: string): number?
+		for _, kiroku in kirokuList do
+			local karada = kiroku.karada
+			if karada and karada.model == ref then
+				if not ukeru(kiroku, Tsuiju.shoDamageOf(amount), "Sho") then
+					return nil
+				end
+				return kiroku.health
+			end
+		end
+		return nil
+	end,
+}
 
 -- 人物 characterId が付いてくる状態か。出撃していないか、付いてくる人物でなければ false
 function TsuijuService.isTsuiju(characterId: string): boolean
@@ -598,7 +758,9 @@ local function registerDebugCommands()
 			.. "キャラクター ID id・表示名 name・付いてくる状態か tsuiju・その理由 riyu（Dan・Seiatsu・Madoguchi）・付いてくる前の"
 			.. "拠点 kyoten・きっかけの段 dan か拠点 seiatsu・体の種類 karada（Bone・R15。出ていなければ無い）・位置 ichi・"
 			.. "追っている相手 aite・向かう位置 saki・相手までの水平の距離 kyori・流しているモーション ido・相手の近くへ直接移した"
-			.. "回数 utsushita・体を出し直した回数 dashinaoshi・攻撃を始めた回数 kogeki・当てた回数 atari・とどめの数 gekiha",
+			.. "回数 utsushita・体を出し直した回数 dashinaoshi・攻撃を始めた回数 kogeki・当てた回数 atari・とどめの数 gekiha・"
+			.. "体力 health と上限 maxHealth・倒れたか taoreta・瀕死の合図を出したか hinshi・受けた回数 uke・出どころごとの"
+			.. "減った量 hidame（TekiHei 敵軍の下忍・Sho 敵軍の上忍と首領・Madoguchi 窓口）・今斬りかかっている下忍の数 seme",
 		function()
 			local aite, aiteName = aiteOf()
 			local hitobito = {}
@@ -631,6 +793,13 @@ local function registerDebugCommands()
 					kogeki = kiroku.kogekiKazu,
 					atari = kiroku.atari,
 					gekiha = kiroku.gekiha,
+					health = kiroku.health,
+					maxHealth = Config.Tsuiju.Tairyoku.Max,
+					taoreta = kiroku.taoreta,
+					hinshi = kiroku.hinshi,
+					uke = kiroku.ukeKazu,
+					hidame = kiroku.hidame,
+					seme = EnemyService.semeKazuOf(kiroku.hito.id),
 				})
 			end
 			return HttpService:JSONEncode({ stage = stageId, aite = aiteName, hito = hitobito })
@@ -663,6 +832,65 @@ local function registerDebugCommands()
 			end
 			kirikaeru(kiroku :: Kiroku, tsuiju, "Madoguchi")
 			return `{(kiroku :: Kiroku).hito.id} を{if tsuiju then "付いてくる" else "待つ"}状態にした`
+		end
+	)
+
+	-- 人物を引く。いなければ、いる人物を並べた誤りにする
+	local function motomeru(characterId: unknown): Kiroku
+		local kiroku = find(characterId)
+		if not kiroku then
+			local ids = {}
+			for _, other in kirokuList do
+				table.insert(ids, other.hito.id)
+			end
+			error(
+				`付いてくる人物 {tostring(characterId)} がいない（いるのは {table.concat(ids, "、")}）`,
+				0
+			)
+		end
+		return kiroku :: Kiroku
+	end
+
+	DebugCommand.register(
+		"DamageTsuiju",
+		"<キャラクター ID> <量>",
+		"付いてくる人物（#159）に、敵の攻撃と同じ入口からダメージを与える（出どころは Madoguchi）。戦闘のフェーズの外と、"
+			.. "倒れた後は減らない。0 になると守る人物の敗北（GoeiShibo）になる",
+		function(characterId, ryo)
+			local kiroku = motomeru(characterId)
+			local amount = tonumber(ryo)
+			if not amount or amount <= 0 then
+				error(`量は正の数で指定する（{tostring(ryo)}）`, 0)
+			end
+			local mae = kiroku.health
+			if not ukeru(kiroku, amount, "Madoguchi") then
+				return `{kiroku.hito.id} は減らなかった（体力 {kiroku.health}、倒れた {tostring(
+					kiroku.taoreta
+				)}、フェーズ {StageService.getPhase()}）`
+			end
+			return `{kiroku.hito.id} の体力 {mae} → {kiroku.health}（上限 {Config.Tsuiju.Tairyoku.Max}、倒れた {tostring(
+				kiroku.taoreta
+			)}、瀕死の合図 {tostring(kiroku.hinshi)}）`
+		end
+	)
+
+	DebugCommand.register(
+		"SetTsuijuTairyoku",
+		"<キャラクター ID> <体力>",
+		"付いてくる人物（#159）の体力を、1 から上限までの決まった値にする（確認用。倒れた人は戻さない。瀕死の合図は出さない）",
+		function(characterId, value)
+			local kiroku = motomeru(characterId)
+			local max = Config.Tsuiju.Tairyoku.Max
+			local health = tonumber(value)
+			if not health or health < 1 or health > max then
+				error(`体力は 1 から {max} で指定する（{tostring(value)}）`, 0)
+			end
+			if kiroku.taoreta then
+				return `{kiroku.hito.id} は倒れているので変えない`
+			end
+			kiroku.health = health
+			utsusuTairyoku(kiroku)
+			return `{kiroku.hito.id} の体力を {health} にした（上限 {max}）`
 		end
 	)
 end
@@ -705,6 +933,10 @@ function TsuijuService.start()
 
 	-- 骨の体の歩きの速さを、物理を進める前に毎フレーム寄せる
 	RunService.PreSimulation:Connect(honeStepAll)
+
+	-- 敵軍の攻撃の的に入れる（#159）。下忍の個体の斬りかかりと、上忍と首領の型の当たり
+	EnemyService.setGoeiProvider(matoList)
+	JoninKotaiService.setGoeiAite(GOEI_AITE)
 
 	registerDebugCommands()
 end

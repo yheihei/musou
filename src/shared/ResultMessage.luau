@@ -22,6 +22,7 @@ local reasons: { [RemoteSchema.ResultReason]: string } = {
 	MikatagunHonjinKanraku = "味方軍の本陣が陥落した",
 	MikatagunShuryoGekiha = "味方軍の首領が敗走した",
 	SoloShibo = "力尽きた",
+	GoeiShibo = "守るべき仲間が倒れた",
 	HeiryokuZero = "兵力が尽きた",
 	TimeUp = "時間切れ",
 }
