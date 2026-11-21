@@ -1264,7 +1264,10 @@ local function describe(): { [string]: any }
 	end
 	local actual: { [string]: number } = {}
 	for _, butai in ButaiService.list() do
-		actual[butai.id] = butai.heisu
+		-- 付いてくる人物の部隊（#159）は帳簿の外なので、照合に入れない
+		if ButaiService.goeiOf(butai.id) == nil then
+			actual[butai.id] = butai.heisu
+		end
 	end
 	local kanraku = {}
 	for _, record in current.kiroku.kanraku do

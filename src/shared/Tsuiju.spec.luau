@@ -273,3 +273,47 @@ test(
 		expect(Tsuiju.FOLDER).toBe("Tsuiju")
 	end
 )
+
+test(
+	"人物の部隊は兵数が有限で、名札に残りの兵数を書く。出撃メンバーが範囲にいる間だけ交戦する（#159）",
+	function()
+		local butai = params.Butai
+		expect(Tsuiju.butaiIdOf("KariRei")).toBe("GoeiKariRei")
+		expect(Tsuiju.butaiIdOf("KariRei") == Tsuiju.butaiIdOf("KariYui")).toBe(false)
+		expect(Tsuiju.nameTagOf("仮令", nil)).toBe("仮令")
+		expect(Tsuiju.nameTagOf("仮令", 20)).toBe("仮令 兵20")
+		expect(Tsuiju.nameTagOf("仮令", 0)).toBe("仮令 兵0")
+		expect(Tsuiju.nameTagOf("仮令", -3)).toBe("仮令 兵0")
+		expect(Tsuiju.nameTagOf("仮令", 7.9)).toBe("仮令 兵7")
+		-- 誰もいなければ交戦しない（離席だけで兵は減らない）。境目は入る
+		expect(Tsuiju.chikaiKa(0, 0, {}, butai.SentoHani)).toBe(false)
+		expect(Tsuiju.chikaiKa(0, 0, { { x = butai.SentoHani, z = 0 } }, butai.SentoHani)).toBe(true)
+		expect(Tsuiju.chikaiKa(0, 0, { { x = butai.SentoHani + 1, z = 0 } }, butai.SentoHani)).toBe(false)
+		expect(Tsuiju.chikaiKa(10, 10, { { x = 500, z = 0 }, { x = 20, z = 30 } }, butai.SentoHani)).toBe(true)
+		-- 兵数は 1 以上。交戦の範囲は、交戦を始める距離より広く、個体を出す半径より狭い（見えない所で戦わない）
+		expect(butai.Heisu >= 1 and butai.Heisu % 1 == 0).toBe(true)
+		expect(butai.SentoHani > Config.Kosen.StartDistance).toBe(true)
+		expect(butai.SentoHani < Config.Jittaikaken.AppearRadius).toBe(true)
+		-- 付いてくる間、部隊と個体はプレイヤーの一番速い走りに置いていかれない
+		local hayai = 0
+		for _, stats in Config.Stats.Characters do
+			hayai = math.max(hayai, stats.WalkSpeed)
+		end
+		expect(butai.Speed >= hayai).toBe(true)
+		expect(butai.KotaiSpeed >= butai.Speed).toBe(true)
+		expect(butai.Torinaoshi > 0).toBe(true)
+	end
+)
+
+test(
+	"閉じた門の壁の線が間にあるときだけ隔てる。線の上と同じ側は隔てない（#159）",
+	function()
+		expect(Tsuiju.hedateKa(10, -10, { 0 })).toBe(true)
+		expect(Tsuiju.hedateKa(-10, 10, { 0 })).toBe(true)
+		expect(Tsuiju.hedateKa(10, 5, { 0 })).toBe(false)
+		expect(Tsuiju.hedateKa(10, 0, { 0 })).toBe(false)
+		expect(Tsuiju.hedateKa(10, -10, {})).toBe(false)
+		expect(Tsuiju.hedateKa(10, -10, { 50, -3 })).toBe(true)
+		expect(Tsuiju.hedateKa(10, -10, { 50, -30 })).toBe(false)
+	end
+)

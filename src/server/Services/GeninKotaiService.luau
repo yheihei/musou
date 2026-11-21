@@ -443,11 +443,15 @@ local function syncZoenSpeed(butaiId: string)
 		return
 	end
 	local zoen = zoenSpeedEnabled and ButaiService.zoenOf(butaiId) ~= nil
+	-- 付いてくる人物の部隊（#159）の個体も、プレイヤーの走りに置いていかれない速さにする（部隊が全滅するまで変わらない）
+	local goei = ButaiService.goeiOf(butaiId) ~= nil
+	local hayasa = if goei then Config.Tsuiju.Butai.KotaiSpeed else Config.Zoen.Speed
+	zoen = zoen or goei
 	for _, model in list do
 		local use = EnemyService.useOf(model)
 		local applied = use ~= nil and zoenSpeedOf[model] == use
 		if zoen and not applied then
-			if use and EnemyService.setKotaiSpeed(model, Config.Zoen.Speed) then
+			if use and EnemyService.setKotaiSpeed(model, hayasa) then
 				zoenSpeedOf[model] = use
 			end
 		elseif not zoen and applied then

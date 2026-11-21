@@ -3324,6 +3324,13 @@ local SNAPSHOT = {
 			Ban = 5,
 			Hani = 120,
 		},
+		Butai = {
+			Heisu = 20,
+			SentoHani = 60,
+			Speed = 26,
+			KotaiSpeed = 26,
+			Torinaoshi = 6,
+		},
 	},
 }
 

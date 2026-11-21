@@ -336,6 +336,18 @@ test(
 )
 
 test(
+	"付いてくる人物に部隊を付けるのは、伊賀2 の新しい配置だけ（#159。ステージが無ければ付けない）",
+	function()
+		for id, stage in Stages.definitions do
+			expect(Stages.goeiButaiKa(id)).toBe(id == "Iga2Shin")
+			expect(stage.goeiButai == true).toBe(id == "Iga2Shin")
+		end
+		expect(Stages.goeiButaiKa(nil)).toBe(false)
+		expect(Stages.goeiButaiKa("Nowhere")).toBe(false)
+	end
+)
+
+test(
 	"味方軍の首領がリーダーに付いて行くのは、伊賀2 の新しい配置だけ（#159。ステージが無ければ付いて行かない）",
 	function()
 		for id, stage in Stages.definitions do

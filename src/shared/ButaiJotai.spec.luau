@@ -2663,3 +2663,8 @@ test(
 		end
 	end
 )
+
+test("付いてくる人物の部隊の表示名は「{人物の名前}の隊」（#159）", function()
+	expect(ButaiJotai.goeiNameOf("仮令")).toBe("仮令の隊")
+	expect(ButaiJotai.goeiNameOf("仮令") == ButaiJotai.zoenNameOf("仮令")).toBe(false)
+end)

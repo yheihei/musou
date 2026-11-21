@@ -2427,6 +2427,13 @@ export type TsuijuSection = {
 		Ban: number,
 		Hani: number,
 	},
+	Butai: {
+		Heisu: number,
+		SentoHani: number,
+		Speed: number,
+		KotaiSpeed: number,
+		Torinaoshi: number,
+	},
 }
 
 -- 置物の当たり（OkimonoAtariService。値の説明は下の OkimonoAtari 節）
@@ -8882,6 +8889,21 @@ local Config: Config = {
 		Doko = {
 			Ban = 5,
 			Hani = 120,
+		},
+		-- 付いてくる人物の部隊（Stages.luau の goeiButai。#159 の PM判断 2026-11-21 18:58「4人各20（仮）の有限の実戦部隊」）。
+		-- 人物 1 人に、将なし・帳簿の外の味方軍の部隊を 1 つ付ける。補充しない（合流でも戻さない）。どれも仮の値
+		Butai = {
+			Heisu = 20, -- 1 人の部隊の兵数
+			-- 出撃メンバーの誰かが部隊からこの距離（スタッド）以内にいる間だけ交戦する。離れている間は交戦の相手に入れず、
+			-- 兵数は減らない（「プレイヤーが該当戦場に入るまでは裏の軍団戦で兵数を減らさず」）。拠点の範囲の半分より広く、
+			-- 個体を出す半径（Jittaikaken 節の AppearRadius 120）より狭い
+			SentoHani = 60,
+			-- 付いてくる間の部隊の進む速さ（スタッド/秒。Butai 節の Speed 12 ではプレイヤーの走り 22〜26 に置いていかれる）
+			Speed = 26,
+			-- 部隊の個体の歩く速さ（スタッド/秒。Genin 節の WalkSpeed 12 の代わり。増援の Zoen 節の Speed 24 と同じ扱い）
+			KotaiSpeed = 26,
+			-- 人物がこの距離（スタッド）より動いたら、部隊の行き先を取り直す
+			Torinaoshi = 6,
 		},
 	},
 

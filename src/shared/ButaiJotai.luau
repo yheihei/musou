@@ -196,6 +196,8 @@ ButaiJotai.OWARI = "交戦終了"
 local SHUBI_NAME = "の守備"
 -- 将のもとへ走る増援の部隊の表示名の結び（「{上忍の名前}の増援」。#181 の PM判断 2026-10-23 00:38）
 ButaiJotai.ZOEN_NAME = "の増援"
+-- 付いてくる人物の部隊の表示名の後ろ（#159。「仮令の隊」）
+ButaiJotai.GOEI_NAME = "の隊"
 
 -- 軍団の状態のコードの札の文（CONTEXT.md の「軍団と兵の数」、Gundan.luau の状態）。健在（Kenzai）は札を出さない。
 -- 率いる部隊を失ったが予備兵か合流中の増援がある上忍（増援 Zoen。#181 の PM判断 2026-10-23 00:38）も札を出さない（補充へ帰らずに
@@ -406,6 +408,11 @@ end
 -- 将のもとへ走る増援の部隊（#181 の PM判断 2026-10-23 00:38）の表示名（「上忍1の増援」）。joninName は合流する上忍の名前
 function ButaiJotai.zoenNameOf(joninName: string): string
 	return `{joninName}{ButaiJotai.ZOEN_NAME}`
+end
+
+-- 付いてくる人物の部隊（#159 の PM判断 2026-11-21 18:58）の表示名（「仮令の隊」）。hitoName は人物の表示名
+function ButaiJotai.goeiNameOf(hitoName: string): string
+	return `{hitoName}{ButaiJotai.GOEI_NAME}`
 end
 
 -- 表示名が拠点の守備の部隊のもの（nameOf の「{拠点の名前}の守備」）なら、その拠点の名前。ほかの表示名は nil

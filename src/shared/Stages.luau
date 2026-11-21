@@ -71,6 +71,10 @@ export type Stage = {
 	-- 再出撃しない」）。true のステージでは、敵軍の軍団は開始時も段の効果で出たときも予備兵 0（将の再起・増援なし）、敵軍の
 	-- 拠点の守備は補充されない（倒すほど減る）。味方軍は今までどおり。兵はそのぶん Config.luau の Butai 節の兵数に厚く置く
 	tekiHojuNashi: boolean?,
+	-- 付いてくる人物（Dankai.luau の tsuiju）それぞれに、有限の味方軍の部隊を付けるか（#159 の PM判断 2026-11-21 18:58、
+	-- 本人「レイ、あんね、ゆい、しおんにも兵力」）。部隊は将なし・帳簿の外で、兵数と交戦の範囲は Config.luau の Tsuiju 節の
+	-- Butai。出撃メンバーが近くにいる間だけ交戦し、拠点の攻め手・守り手には数えない（TsuijuService が足して動かす）
+	goeiButai: boolean?,
 	-- 窓口と spec だけで使う内部の試験用ステージか（#117 の PM判断 2026-11-21。本人「テスト用の伊賀1のステージとかは消しといて」）。
 	-- 開発確認用の欄に並べず、通常の選択（選び直し・出撃・古い ID の切符）も断る。定義と配置は残し、
 	-- 窓口の Shutsugeki <名前> <ステージ ID> では出られる
@@ -269,6 +273,8 @@ local definitions: { [string]: Stage } = {
 		tekiHojuNashi = true,
 		-- 首領ハヤテは本陣にとどまらず、リーダーに付いて救出へ行く
 		shuryoDoko = true,
+		-- 付いてくる 4 人（令・結・餡音・紫苑）に兵 20 ずつの部隊を付ける（補充なし。プレイヤーが近くにいる間だけ戦う）
+		goeiButai = true,
 		-- 味方拠点を攻める最初の出会いの 2 人は一言も喋らない（七の砦の 2 度目の出会い KariSakuyaAto・KariKohakuAto は別の ID）
 		mugon = { "KariSakuya", "KariKohaku" },
 		-- 取り込み済みの本番の体 7 体を既定で着せる（#193 の PM判断 2026-11-21）。最初の出会いの咲耶・狐白、五の砦の岩爺、
@@ -355,6 +361,12 @@ end
 function Stages.shuryoDokoKa(stageId: string?): boolean
 	local stage = if stageId then definitions[stageId] else nil
 	return stage ~= nil and stage.shuryoDoko == true
+end
+
+-- ステージ stageId が、付いてくる人物に部隊を付けるステージか（ステージの定義の goeiButai）。ステージが無ければ false
+function Stages.goeiButaiKa(stageId: string?): boolean
+	local stage = if stageId then definitions[stageId] else nil
+	return stage ~= nil and stage.goeiButai == true
 end
 
 -- ステージ stageId が、敵軍に予備兵と拠点の無償の補充を持たせないステージか（ステージの定義の tekiHojuNashi）。ステージが

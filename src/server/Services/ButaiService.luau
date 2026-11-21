@@ -143,6 +143,9 @@ export type AddSpec = {
 	zoen: string?,
 	-- 目的地へ進む速さ（スタッド/秒）。省くと Config.luau の Butai 節の Speed
 	speed: number?,
+	-- 付いてくる人物の部隊なら、その人物のキャラクター ID（#159 の PM判断 2026-11-21 18:58。表示名を「{人物の名前}の隊」にし、
+	-- 交戦を待つ状態（setKosenMachi）で足す。拠点の攻め手・守り手と帳簿の照合には数えない）
+	goei: string?,
 }
 
 -- 部隊の交戦の様子（窓口の DumpKosenKotai の確認用。kosenDetail）
@@ -235,6 +238,10 @@ type Ridatsu = {
 local ridatsuOf: { [string]: Ridatsu } = {}
 -- 増援の部隊 ID から引く、合流する上忍のキャラクター ID（AddSpec の zoen。#181）
 local zoenOf: { [string]: string } = {}
+-- 付いてくる人物の部隊（#159）の、部隊 ID から引く人物のキャラクター ID と、交戦を待っている部隊（true の間は交戦の相手を
+-- 決める対象にしない。TsuijuService が、出撃メンバーが近くにいる間だけ外す）
+local goeiOf: { [string]: string } = {}
+local kosenMachi: { [string]: boolean } = {}
 -- 部隊 ID から引く、目的地へ進む速さ（AddSpec の speed。無ければ Butai 節の Speed）
 local speedOf: { [string]: number } = {}
 -- 軍を受け、その軍を止める落石の岩の並びを返す関数（RakusekiService が登録する。#99）
@@ -530,6 +537,13 @@ function ButaiService.add(spec: AddSpec): Butai.Butai?
 	shubiOf[butaiId] = if spec.shubi then true else nil
 	shubiKyotenOf[butaiId] = if spec.shubi then spec.kyoten else nil
 	zoenOf[butaiId] = zoen
+	local goei = spec.goei
+	if goei then
+		local hito = Characters.get(goei)
+		displayNames[butaiId] = ButaiJotai.goeiNameOf(if hito then hito.displayName else goei)
+		goeiOf[butaiId] = goei
+		kosenMachi[butaiId] = true
+	end
 	speedOf[butaiId] = spec.speed
 	table.insert(butaiList, butai)
 	publish(butai)
@@ -612,6 +626,8 @@ function ButaiService.remove(id: string, mode: RemoveMode?): boolean
 	shubiKyotenOf[id] = nil
 	ridatsuOf[id] = nil
 	zoenOf[id] = nil
+	goeiOf[id] = nil
+	kosenMachi[id] = nil
 	speedOf[id] = nil
 	-- 岩の手前で止めた回数と横切った回数は、窓口で読めるよう出撃の終わりまで残す（同じ部隊 ID で作り直す部隊は続けて数える）
 	iwaTomattaOf[id] = nil
@@ -621,6 +637,43 @@ end
 -- 増援の部隊が合流する上忍のキャラクター ID（#181）。増援の部隊でなければ nil
 function ButaiService.zoenOf(id: string): string?
 	return zoenOf[id]
+end
+
+-- 付いてくる人物の部隊（#159）なら、その人物のキャラクター ID。ほかの部隊は nil
+function ButaiService.goeiOf(id: string): string?
+	return goeiOf[id]
+end
+
+-- 部隊が交戦を待っているか（付いてくる人物の部隊で、出撃メンバーが近くにいない間。#159）
+function ButaiService.kosenMachiOf(id: string): boolean
+	return kosenMachi[id] == true
+end
+
+-- 部隊の交戦を待たせる（machi が true）か、待ちを解く。待たせると今の交戦をやめさせ、交戦の相手を決める対象・単騎の将の相手・
+-- 迎え撃つ候補から外れる（兵数は交戦では減らない。個体が倒されれば減る）。部隊がいなければ false
+function ButaiService.setKosenMachi(id: string, machi: boolean): boolean
+	local butai = find(id)
+	if not butai then
+		return false
+	end
+	if (kosenMachi[id] == true) == machi then
+		return true
+	end
+	kosenMachi[id] = if machi then true else nil
+	if machi then
+		stopKosen(id)
+	end
+	publish(butai)
+	return true
+end
+
+-- 部隊の進む速さ（スタッド/秒）を差し替える。nil で Butai 節の Speed に戻す。部隊がいなければ false
+function ButaiService.setSpeed(id: string, speed: number?): boolean
+	if not find(id) then
+		return false
+	end
+	speedOf[id] = speed
+	return true
 end
 
 -- 増援の部隊の印を外す（joninId が nil）か付け直す（上忍が撃破されて、合流する前の増援を上忍なしの部隊として残すとき。#181）。
@@ -1046,6 +1099,8 @@ local function clear()
 	table.clear(shubiIchi)
 	table.clear(ridatsuOf)
 	table.clear(zoenOf)
+	table.clear(goeiOf)
+	table.clear(kosenMachi)
 	table.clear(speedOf)
 	table.clear(iwaTomariOf)
 	table.clear(iwaTomattaOf)
@@ -1400,6 +1455,9 @@ function ButaiService.startKosen(idA: string, idB: string): boolean
 	if not a or not b or a.gun == b.gun or a.fukuhei or b.fukuhei or zoenOf[idA] or zoenOf[idB] then
 		return false
 	end
+	if kosenMachi[idA] or kosenMachi[idB] then
+		return false
+	end
 	local iwa, kabe = saegiruOf()
 	if Rakuseki.saegiriOf(iwa, kabe, a.position.x, a.position.z, b.position.x, b.position.z) then
 		return false
@@ -1472,8 +1530,8 @@ local function matchAll()
 		end
 	end
 	for _, butai in butaiList do
-		-- 潜んでいる伏兵部隊と、将へ走る増援の部隊（#181）は数えない
-		if butai.fukuhei or zoenOf[butai.id] then
+		-- 潜んでいる伏兵部隊と、将へ走る増援の部隊（#181）と、交戦を待つ付いてくる人物の部隊（#159）は数えない
+		if butai.fukuhei or zoenOf[butai.id] or kosenMachi[butai.id] then
 			continue
 		end
 		table.insert(units, { id = butai.id, gun = butai.gun, position = butai.position })
@@ -1613,6 +1671,9 @@ local function describe(butai: Butai.Butai): { [string]: any }
 		doyo = butai.doyo,
 		-- 増援の部隊なら合流する上忍（#181）と、部隊ごとの速さ
 		zoen = zoenOf[butai.id],
+		-- 付いてくる人物の部隊（#159）の人物と、交戦を待っているか
+		goei = goeiOf[butai.id],
+		kosenMachi = if kosenMachi[butai.id] then true else nil,
 		speed = speedOf[butai.id],
 		-- 待つか動く理由（Attribute の Riyu）と判断が目指す拠点、撤退で交戦から離れている残りの秒数と離れた相手
 		riyu = riyuOfButai(butai),

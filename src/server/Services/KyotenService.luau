@@ -709,9 +709,13 @@ function KyotenService.contains(id: string, position: Butai.Point): boolean
 	return entry ~= nil and contains(entry, position.x, position.z)
 end
 
--- 部隊が拠点の範囲の中にいて、戦場に姿を見せているか（潜んでいる伏兵部隊は数えない）
+-- 部隊が拠点の範囲の中にいて、戦場に姿を見せているか（潜んでいる伏兵部隊は数えない）。付いてくる人物の部隊（#159 の PM判断
+-- 2026-11-21 18:58「護衛部隊だけで制圧・イベント完了させない」「全体の軍団戦や補充は変えない」）も数えない。守り手にも攻め手にも
+-- 入らず、その兵が減っても拠点の耐久は減らない
 local function presentIn(entry: Entry, butai: Butai.Butai): boolean
-	return not butai.fukuhei and contains(entry, butai.position.x, butai.position.z)
+	return not butai.fukuhei
+		and ButaiService.goeiOf(butai.id) == nil
+		and contains(entry, butai.position.x, butai.position.z)
 end
 
 -- 拠点の守備の部隊（拠点の軍の部隊のうち、範囲の中にいるもの）の ID を、部隊の一覧の順に返す

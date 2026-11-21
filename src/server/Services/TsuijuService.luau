@@ -60,6 +60,7 @@ local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local ButaiService = require(script.Parent.ButaiService)
 local DankaiService = require(script.Parent.DankaiService)
 local EnemyService = require(script.Parent.EnemyService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
@@ -130,8 +131,16 @@ type Kiroku = {
 	-- 受けた回数と、出どころ（TekiHei 敵軍の下忍・Sho 敵軍の上忍と首領・Madoguchi 窓口）ごとの減った量
 	ukeKazu: number,
 	hidame: { [string]: number },
+	-- 人物の部隊（Stages.luau の goeiButai。#159）。足した部隊の ID（足す前は nil）、最後に部隊へ渡した行き先、名札に書く
+	-- 残りの兵数（部隊を足す前と、部隊を付けないステージでは nil。全滅したら 0）
+	butai: string?,
+	butaiSaki: Vector3?,
+	heisu: number?,
 }
 
+-- 出撃した時刻（os.clock）。人物の部隊は、ButaiService が出撃の配置を読み終えてから足す（BUTAI_MACHI 秒は待つ）
+local startedAt = 0
+local BUTAI_MACHI = 1
 local stageId: string? = nil
 local kirokuList: { Kiroku } = {}
 -- 瀕死の合図を出した回数（フォルダの Attribute の連番。サーバーが動いている間、戻さない）
@@ -518,6 +527,116 @@ end
 -- （Tsuiju 節の Doko の Ban。道の障壁の範囲の中へ寄せる）へ移す。相手との間に閉じた門の壁の線がある間は動かさない
 -- （門を越えて移さない。門が開くか、相手が同じ側へ来るまで、首領は今の範囲にとどまる）。回数を数える
 local dokoKazu = { susunda = 0, mon = 0 }
+
+-- ステージ id の閉じている門の壁の線（東西に区画を端から端まで仕切る。Haichi の shikenMejirushi の mon）の、ワールドの z の並び
+local function tojitaKabe(id: string): { number }
+	local result: { number } = {}
+	local stage = Stages.get(id)
+	local haichi = Haichi.get(id)
+	local mejirushi = if haichi then haichi.shikenMejirushi else nil
+	local bounds = if stage then KukakuService.bounds(stage.kukaku) else nil
+	if mejirushi and mejirushi.mon and bounds then
+		for _, mon in mejirushi.mon do
+			if MonService.isAki(mon.id) == false then
+				table.insert(result, bounds.Position.Z + mon.z)
+			end
+		end
+	end
+	return result
+end
+
+-- 倒れていない出撃メンバーの位置
+local function memberPoints(): { { x: number, z: number } }
+	local points = {}
+	for _, player in StageService.getMembers() do
+		local character = player.Character
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then
+			table.insert(points, { x = root.Position.X, z = root.Position.Z })
+		end
+	end
+	return points
+end
+
+-- 人物の部隊（Stages.luau の goeiButai。#159 の PM判断 2026-11-21 18:58）を 1 回進める。まだ無ければ、付いてくる前に立つ位置へ
+-- 兵 Tsuiju 節の Butai の Heisu の部隊を足す（将なし・帳簿の外。1 回だけで、全滅しても足し直さない）。出撃メンバー points の
+-- 誰かが範囲にいる間だけ交戦させ（離れている間は兵が減らない）、付いてくる間は人物の今の位置へ向かわせる。部隊と人物の間に
+-- 閉じた門の壁の線 kabe があれば動かさない（門を越えて移さない）。回数を数える
+local butaiKazu = { tashita = 0, susunda = 0, mon = 0 }
+local function butaiSusumeru(kiroku: Kiroku, points: { { x: number, z: number } }, kabe: { number }, now: number)
+	local params = Config.Tsuiju.Butai
+	local hito = kiroku.hito
+	local butaiId = kiroku.butai
+	if not butaiId then
+		if now - startedAt < BUTAI_MACHI or #ButaiService.list() == 0 then
+			return
+		end
+		local center = KyotenService.centerOf(hito.teigi.kyoten)
+		if not center then
+			return
+		end
+		local x, z = Tsuiju.tachiOf(center.x, center.z, hito.tachiBan, hito.tachiKazu)
+		local added = ButaiService.add({
+			id = Tsuiju.butaiIdOf(hito.id),
+			gun = GUN,
+			heisu = params.Heisu,
+			position = { x = x, z = z },
+			goei = hito.id,
+			speed = params.Speed,
+		})
+		if added then
+			kiroku.butai = added.id
+			kiroku.heisu = added.heisu
+			butaiKazu.tashita += 1
+		end
+		return
+	end
+	local butai = ButaiService.get(butaiId)
+	if not butai then
+		-- 全滅して外れた（足し直さない）
+		kiroku.heisu = 0
+		return
+	end
+	kiroku.heisu = butai.heisu
+	local tatakau = not kiroku.taoreta and Tsuiju.chikaiKa(butai.position.x, butai.position.z, points, params.SentoHani)
+	ButaiService.setKosenMachi(butaiId, not tatakau)
+	local karada = kiroku.karada
+	if not kiroku.tsuiju or not karada or kiroku.taoreta then
+		return
+	end
+	local here = karada.root.Position
+	local saki = Vector3.new(here.X, 0, here.Z)
+	local mae = kiroku.butaiSaki
+	if mae and (saki - mae).Magnitude <= params.Torinaoshi then
+		return
+	end
+	if Tsuiju.hedateKa(butai.position.z, here.Z, kabe) then
+		butaiKazu.mon += 1
+		return
+	end
+	if ButaiService.setMokutekichi(butaiId, { x = here.X, z = here.Z }) then
+		kiroku.butaiSaki = saki
+		butaiKazu.susunda += 1
+	end
+end
+
+-- 名札の文を、表示名と部隊の残りの兵数に合わせる（体を出し直した後も。部隊を持たない人物は表示名だけ）
+local function nafuda(kiroku: Kiroku, karada: Karada)
+	local heisu = kiroku.heisu
+	if heisu == nil then
+		return
+	end
+	local character = Characters.get(kiroku.hito.id)
+	local text = Tsuiju.nameTagOf(if character then character.displayName else kiroku.hito.id, heisu)
+	if Appearance.nameTagTextOf(karada.model) ~= text then
+		Appearance.setNameTagText(karada.model, text)
+	end
+	if karada.model:GetAttribute("Heisu") ~= heisu then
+		karada.model:SetAttribute("Heisu", heisu)
+	end
+end
+
 local function dokoSusumeru(aite: BasePart?)
 	local id = stageId
 	if not id or not aite or not Stages.shuryoDokoKa(id) or StageService.getPhase() ~= "Battle" then
@@ -533,18 +652,10 @@ local function dokoSusumeru(aite: BasePart?)
 	local look = aite.CFrame.LookVector
 	local x, z = Tsuiju.sakiOf(there.X, there.Z, look.X, look.Z, Config.Tsuiju.Doko.Ban)
 	x, z = MichiShohekiService.clamp(x, z)
-	-- 閉じた門の壁の線（東西に区画を端から端まで仕切る。Haichi の shikenMejirushi の mon）が、首領と行き先の間にあるか
-	local haichi = Haichi.get(id)
-	local mejirushi = if haichi then haichi.shikenMejirushi else nil
-	local bounds = KukakuService.bounds(stage.kukaku)
-	if mejirushi and mejirushi.mon and bounds then
-		for _, mon in mejirushi.mon do
-			local kabe = bounds.Position.Z + mon.z
-			if MonService.isAki(mon.id) == false and (jonin.position.z - kabe) * (z - kabe) < 0 then
-				dokoKazu.mon += 1
-				return
-			end
-		end
+	-- 閉じた門の壁の線が、首領と行き先の間にあるか
+	if Tsuiju.hedateKa(jonin.position.z, z, tojitaKabe(id)) then
+		dokoKazu.mon += 1
+		return
 	end
 	if JoninService.setDoko(shuryo, { x = x, z = z }, Config.Tsuiju.Doko.Hani) then
 		dokoKazu.susunda += 1
@@ -558,6 +669,10 @@ local function minaosu(now: number)
 	if #kirokuList == 0 then
 		return
 	end
+	local id = stageId
+	local butaiAri = id ~= nil and Stages.goeiButaiKa(id) and StageService.getPhase() == "Battle"
+	local points = if butaiAri then memberPoints() else {}
+	local kabe = if butaiAri and id then tojitaKabe(id) else {}
 	for _, kiroku in kirokuList do
 		local karada = kiroku.karada
 		if karada and ochita(karada) then
@@ -574,6 +689,12 @@ local function minaosu(now: number)
 		end
 		if karada then
 			kogeki(kiroku, karada, now)
+		end
+		if butaiAri then
+			butaiSusumeru(kiroku, points, kabe, now)
+		end
+		if karada then
+			nafuda(kiroku, karada)
 		end
 	end
 end
@@ -681,7 +802,9 @@ local function onStarted(info: StageService.StartInfo)
 	katazukeru()
 	kai += 1
 	stageId = info.stageId
+	startedAt = os.clock()
 	dokoKazu = { susunda = 0, mon = 0 }
+	butaiKazu = { tashita = 0, susunda = 0, mon = 0 }
 	local teigi = Dankai.get(info.stageId)
 	for _, hito in Tsuiju.narabu(if teigi then teigi.tsuiju else nil) do
 		table.insert(kirokuList, {
@@ -705,6 +828,9 @@ local function onStarted(info: StageService.StartInfo)
 			hinshi = false,
 			ukeKazu = 0,
 			hidame = {},
+			butai = nil,
+			butaiSaki = nil,
+			heisu = nil,
 		})
 	end
 	-- 前の出撃の瀕死の合図を消す（クライアントは値の変化を見る。空への変化では出さない）
@@ -806,6 +932,25 @@ local function maru(value: number): number
 	return math.round(value * 10) / 10
 end
 
+-- 人物の部隊（#159）の窓口用の中身。部隊を足していなければ nil。全滅した後は heisu 0 と zenmetsu だけ
+local function butaiOf(kiroku: Kiroku): { [string]: any }?
+	local butaiId = kiroku.butai
+	if not butaiId then
+		return nil
+	end
+	local butai = ButaiService.get(butaiId)
+	if not butai then
+		return { id = butaiId, heisu = 0, zenmetsu = true }
+	end
+	return {
+		id = butaiId,
+		heisu = butai.heisu,
+		machi = ButaiService.kosenMachiOf(butaiId),
+		kosen = ButaiService.aiteOf(butaiId),
+		ichi = { x = maru(butai.position.x), z = maru(butai.position.z) },
+	}
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpTsuiju",
@@ -856,6 +1001,7 @@ local function registerDebugCommands()
 					uke = kiroku.ukeKazu,
 					hidame = kiroku.hidame,
 					seme = EnemyService.semeKazuOf(kiroku.hito.id),
+					butai = butaiOf(kiroku),
 				})
 			end
 			-- 同行する首領（#159）。位置・体力・個体が出ているか・範囲を動かした回数・閉じた門で止めた回数
@@ -882,7 +1028,13 @@ local function registerDebugCommands()
 					mon = dokoKazu.mon,
 				}
 			end
-			return HttpService:JSONEncode({ stage = stageId, aite = aiteName, hito = hitobito, doko = doko })
+			return HttpService:JSONEncode({
+				stage = stageId,
+				aite = aiteName,
+				hito = hitobito,
+				doko = doko,
+				butai = if Stages.goeiButaiKa(stageId) then butaiKazu else nil,
+			})
 		end
 	)
 

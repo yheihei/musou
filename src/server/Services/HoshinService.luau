@@ -375,12 +375,17 @@ local function tsunagariInputs(): { Hoshin.Tsunagari }
 	return result
 end
 
--- 迎え撃つ候補の部隊（兵数のある部隊。潜んでいる伏兵部隊は見つけられないので入れない。将へ走る増援の部隊（#181）は交戦しない
--- ので入れない）
+-- 迎え撃つ候補の部隊（兵数のある部隊。潜んでいる伏兵部隊は見つけられないので入れない。将へ走る増援の部隊（#181）と、交戦を待つ
+-- 付いてくる人物の部隊（#159）は交戦しないので入れない）
 local function tekiInputs(): { Hoshin.Teki }
 	local result = {}
 	for _, butai in ButaiService.list() do
-		if butai.heisu > 0 and not butai.fukuhei and not ButaiService.zoenOf(butai.id) then
+		if
+			butai.heisu > 0
+			and not butai.fukuhei
+			and not ButaiService.zoenOf(butai.id)
+			and not ButaiService.kosenMachiOf(butai.id)
+		then
 			table.insert(result, { id = butai.id, gun = butai.gun, position = butai.position })
 		end
 	end

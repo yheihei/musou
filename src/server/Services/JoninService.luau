@@ -1778,7 +1778,8 @@ local function fightTanki(dt: number)
 	end
 	local butaiList: { TankiSenjo.Butai } = {}
 	for _, butai in ButaiService.list() do
-		if butai.heisu > 0 and not butai.fukuhei then
+		-- 交戦を待つ付いてくる人物の部隊（#159）は、単騎の将の相手にもしない（出撃メンバーが近くにいる間だけ戦う）
+		if butai.heisu > 0 and not butai.fukuhei and not ButaiService.kosenMachiOf(butai.id) then
 			-- 伏兵の追撃でこの間隔に攻める将も、部隊の押す力を分ける数に入れる（加勢は fightTsuigeki が削る）
 			local semeru, oikake = tsuigekiSemeru(butai.id)
 			table.insert(butaiList, {

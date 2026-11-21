@@ -93,6 +93,40 @@ function Tsuiju.narabiOf(ban: number): (number, number)
 	return ichi.Ushiro + shu * Config.Tsuiju.Retsu, ichi.Yoko
 end
 
+-- 人物 characterId に付ける部隊の ID（Stages.luau の goeiButai。#159）
+function Tsuiju.butaiIdOf(characterId: string): string
+	return `Goei{characterId}`
+end
+
+-- 名札の文。部隊を持つ人物は表示名の後ろに残りの兵数を書く（「仮令 兵20」。部隊が全滅したら「兵0」）。heisu が nil なら表示名だけ
+function Tsuiju.nameTagOf(displayName: string, heisu: number?): string
+	if heisu == nil then
+		return displayName
+	end
+	return `{displayName} 兵{math.max(math.floor(heisu), 0)}`
+end
+
+-- 部隊の位置 (x, z) から hani 以内に、出撃メンバーの位置 members のどれかがあるか（部隊を交戦させる条件。境目は入る）
+function Tsuiju.chikaiKa(x: number, z: number, members: { { x: number, z: number } }, hani: number): boolean
+	for _, member in members do
+		local dx, dz = member.x - x, member.z - z
+		if dx * dx + dz * dz <= hani * hani then
+			return true
+		end
+	end
+	return false
+end
+
+-- z0 と z1 の間に、閉じた門の壁の線（東西に区画を端から端まで仕切る。kabe は線の z の並び）があるか。線の上は隔てない
+function Tsuiju.hedateKa(z0: number, z1: number, kabe: { number }): boolean
+	for _, line in kabe do
+		if (z0 - line) * (z1 - line) < 0 then
+			return true
+		end
+	end
+	return false
+end
+
 -- 相手の位置 (ax, az) と向き (lx, lz)（水平の成分。長さは問わない）から、並びの番号 ban の人物が向かう位置。
 -- 向きが取れない（長さ 0）ときは -z を向いているとみなす
 function Tsuiju.sakiOf(ax: number, az: number, lx: number, lz: number, ban: number): (number, number)
