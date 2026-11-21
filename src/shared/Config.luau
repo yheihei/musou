@@ -2421,6 +2421,10 @@ export type TsuijuSection = {
 		TekiHeiDamage: number,
 		ShoBairitsu: number,
 	},
+	Doko: {
+		Ban: number,
+		Hani: number,
+	},
 }
 
 -- 置物の当たり（OkimonoAtariService。値の説明は下の OkimonoAtari 節）
@@ -8866,6 +8870,13 @@ local Config: Config = {
 			-- 敵軍の上忍・首領の型の当たりに掛ける倍率（型の威力をそのまま受けると数発で倒れるので弱める。将はこの 4 人を
 			-- 狙わず、プレイヤーや味方軍の下忍を狙った型の範囲に入ったときだけ当たる）
 			ShoBairitsu = 0.5,
+		},
+		-- 同行する首領（Stages.luau の shuryoDoko。#159 の PM判断 2026-11-21、本人「ハヤテも一緒に救出に同行」）。
+		-- Ban は並びの番号（Narabi の続き。5 は 1 番の Retsu だけ後ろ）、Hani は首領のとどまる範囲の一辺（スタッド。
+		-- この中の相手を追い、戦う相手がいなければ並びの位置へ戻る）。仮の値
+		Doko = {
+			Ban = 5,
+			Hani = 120,
 		},
 	},
 

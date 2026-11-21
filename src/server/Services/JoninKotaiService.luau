@@ -1307,6 +1307,17 @@ end
 -- 個体が追いかける範囲。上忍は戻る位置 home から Kata 節の ChaseRadius の円、首領は本陣の範囲
 -- （JoninService.setPosition と同じく範囲の縁へ寄せる。本陣の範囲が分からなければ円）
 local function zoneOf(jonin: Jonin.Jonin, home: Kata.Point): Kata.Clamp
+	-- 同行する首領（#159）は、リーダーの近くへ動く範囲（JoninService.setDoko）の中を追う
+	local doko = if jonin.shuryo then JoninService.dokoHaniOf(jonin.id) else nil
+	if doko then
+		local cframe, size = doko.cframe, doko.size
+		return function(point: Kata.Point): Kata.Point
+			local offset = cframe:PointToObjectSpace(Vector3.new(point.x, cframe.Position.Y, point.z))
+			local x, z = Hoshin.clampToRange(offset.X, offset.Z, size.X, size.Z)
+			local world = cframe:PointToWorldSpace(Vector3.new(x, 0, z))
+			return { x = world.X, z = world.Z }
+		end
+	end
 	local haichi = if jonin.shuryo then KyotenService.getHaichi() else nil
 	if haichi then
 		for _, kyoten in haichi.kyoten do

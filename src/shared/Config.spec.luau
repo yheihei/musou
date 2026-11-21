@@ -3319,6 +3319,10 @@ local SNAPSHOT = {
 			TekiHeiDamage = 2,
 			ShoBairitsu = 0.5,
 		},
+		Doko = {
+			Ban = 5,
+			Hani = 120,
+		},
 	},
 }
 

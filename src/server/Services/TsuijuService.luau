@@ -48,12 +48,14 @@ local Characters = require(ReplicatedStorage.Shared.Characters)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
+local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local JoninKarada = require(ReplicatedStorage.Shared.JoninKarada)
 local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local Stages = require(ReplicatedStorage.Shared.Stages)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
@@ -61,9 +63,12 @@ local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local DankaiService = require(script.Parent.DankaiService)
 local EnemyService = require(script.Parent.EnemyService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
+local JoninService = require(script.Parent.JoninService)
 local KaradaService = require(script.Parent.KaradaService)
+local KukakuService = require(script.Parent.KukakuService)
 local KyotenService = require(script.Parent.KyotenService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
+local MonService = require(script.Parent.MonService)
 local PartyService = require(script.Parent.PartyService)
 local ShohaiService = require(script.Parent.ShohaiService)
 local StageService = require(script.Parent.StageService)
@@ -509,12 +514,50 @@ local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 	end)
 end
 
+-- 同行する首領（Stages.luau の shuryoDoko。#159）を 1 回進める。首領のとどまる範囲の中心を、相手 aite の後ろの並びの位置
+-- （Tsuiju 節の Doko の Ban。道の障壁の範囲の中へ寄せる）へ移す。相手との間に閉じた門の壁の線がある間は動かさない
+-- （門を越えて移さない。門が開くか、相手が同じ側へ来るまで、首領は今の範囲にとどまる）。回数を数える
+local dokoKazu = { susunda = 0, mon = 0 }
+local function dokoSusumeru(aite: BasePart?)
+	local id = stageId
+	if not id or not aite or not Stages.shuryoDokoKa(id) or StageService.getPhase() ~= "Battle" then
+		return
+	end
+	local stage = Stages.get(id)
+	local shuryo = if stage then stage.shuryo.mikatagun else nil
+	local jonin = if shuryo then JoninService.get(shuryo) else nil
+	if not stage or not shuryo or not jonin then
+		return
+	end
+	local there = aite.Position
+	local look = aite.CFrame.LookVector
+	local x, z = Tsuiju.sakiOf(there.X, there.Z, look.X, look.Z, Config.Tsuiju.Doko.Ban)
+	x, z = MichiShohekiService.clamp(x, z)
+	-- 閉じた門の壁の線（東西に区画を端から端まで仕切る。Haichi の shikenMejirushi の mon）が、首領と行き先の間にあるか
+	local haichi = Haichi.get(id)
+	local mejirushi = if haichi then haichi.shikenMejirushi else nil
+	local bounds = KukakuService.bounds(stage.kukaku)
+	if mejirushi and mejirushi.mon and bounds then
+		for _, mon in mejirushi.mon do
+			local kabe = bounds.Position.Z + mon.z
+			if MonService.isAki(mon.id) == false and (jonin.position.z - kabe) * (z - kabe) < 0 then
+				dokoKazu.mon += 1
+				return
+			end
+		end
+	end
+	if JoninService.setDoko(shuryo, { x = x, z = z }, Config.Tsuiju.Doko.Hani) then
+		dokoKazu.susunda += 1
+	end
+end
+
 -- 間隔ごとの見直し。体を出し、落ちた体を消し、付いてくる人物を進める（片付けはロビーへ戻った知らせで行う）
 local function minaosu(now: number)
+	local aite, aiteName = aiteOf()
+	dokoSusumeru(aite)
 	if #kirokuList == 0 then
 		return
 	end
-	local aite, aiteName = aiteOf()
 	for _, kiroku in kirokuList do
 		local karada = kiroku.karada
 		if karada and ochita(karada) then
@@ -638,6 +681,7 @@ local function onStarted(info: StageService.StartInfo)
 	katazukeru()
 	kai += 1
 	stageId = info.stageId
+	dokoKazu = { susunda = 0, mon = 0 }
 	local teigi = Dankai.get(info.stageId)
 	for _, hito in Tsuiju.narabu(if teigi then teigi.tsuiju else nil) do
 		table.insert(kirokuList, {
@@ -814,7 +858,31 @@ local function registerDebugCommands()
 					seme = EnemyService.semeKazuOf(kiroku.hito.id),
 				})
 			end
-			return HttpService:JSONEncode({ stage = stageId, aite = aiteName, hito = hitobito })
+			-- 同行する首領（#159）。位置・体力・個体が出ているか・範囲を動かした回数・閉じた門で止めた回数
+			local doko = nil
+			local stage = if stageId then Stages.get(stageId) else nil
+			local shuryo = if stage and Stages.shuryoDokoKa(stageId) then stage.shuryo.mikatagun else nil
+			local jonin = if shuryo then JoninService.get(shuryo) else nil
+			if jonin then
+				local hani = JoninService.dokoHaniOf(jonin.id)
+				local kyori: number? = nil
+				if aite then
+					local dx, dz = aite.Position.X - jonin.position.x, aite.Position.Z - jonin.position.z
+					kyori = maru(math.sqrt(dx * dx + dz * dz))
+				end
+				doko = {
+					id = jonin.id,
+					ichi = { x = maru(jonin.position.x), z = maru(jonin.position.z) },
+					chushin = if hani
+						then { x = maru(hani.cframe.Position.X), z = maru(hani.cframe.Position.Z) }
+						else nil,
+					kyori = kyori,
+					health = jonin.health,
+					susunda = dokoKazu.susunda,
+					mon = dokoKazu.mon,
+				}
+			end
+			return HttpService:JSONEncode({ stage = stageId, aite = aiteName, hito = hitobito, doko = doko })
 		end
 	)
 

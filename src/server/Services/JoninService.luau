@@ -188,8 +188,9 @@ JoninService.FOLDER = "Jonin"
 -- 出撃したステージの上忍と首領（配置の構成の順）
 local joninList: { Jonin.Jonin } = {}
 local folder: Folder
--- 首領のキャラクター ID から引く、とどまる本陣の範囲（目印のパーツの中心・向き・大きさ）
-local honjinRangeOf: { [string]: { cframe: CFrame, size: Vector3 } } = {}
+-- 首領のキャラクター ID から引く、とどまる本陣の範囲（目印のパーツの中心・向き・大きさ）。doko は、同行する首領の動く範囲か
+-- （setDoko が本陣の範囲と差し替える。#159）
+local honjinRangeOf: { [string]: { cframe: CFrame, size: Vector3, doko: boolean? } } = {}
 -- 途中で着く将（Stages.luau の tochaku）で、まだ戦場に着いていないもの（#184）。着くまで joninList に入れない
 type TochakuMachi = {
 	entry: Jonin.Entry,
@@ -1106,6 +1107,31 @@ function JoninService.setShuryoIchi(id: string, point: Jonin.Point?): boolean
 		JoninService.setPosition(id, JoninService.homeOf(id) :: Jonin.Point)
 	end
 	return true
+end
+
+-- 首領 id を同行させる（#159 の PM判断 2026-11-21、本人「ハヤテも一緒に救出に同行」）。とどまる範囲を、point を中心にした
+-- 一辺 hani の四角へ差し替え、戻る位置を point にする（本陣の範囲と同じ扱いで、中心だけが動く）。個体が出ていれば、戦う
+-- 相手がいないときに個体が歩いて移る。データの位置はここでは動かさない（個体が出ていない首領を、壁や門を越えて移さない）。
+-- 首領でないか、いないか、倒れていれば false
+function JoninService.setDoko(id: string, point: Jonin.Point, hani: number): boolean
+	local jonin = find(id)
+	local range = if jonin and jonin.shuryo then honjinRangeOf[id] else nil
+	if not jonin or not range or Jonin.isDefeated(jonin) then
+		return false
+	end
+	honjinRangeOf[id] = {
+		cframe = CFrame.new(point.x, range.cframe.Position.Y, point.z),
+		size = Vector3.new(hani, range.size.Y, hani),
+		doko = true,
+	}
+	shuryoIchiOf[id] = { x = point.x, z = point.z }
+	return true
+end
+
+-- 同行している首領 id の、今のとどまる範囲（setDoko が置いたもの）。同行していなければ nil（本陣の範囲のまま）
+function JoninService.dokoHaniOf(id: string): { cframe: CFrame, size: Vector3 }?
+	local range = honjinRangeOf[id]
+	return if range and range.doko then range else nil
 end
 
 local function clear()

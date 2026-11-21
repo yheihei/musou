@@ -334,3 +334,17 @@ test(
 		expect(Stages.tekiHojuNashiKa("Nowhere")).toBe(false)
 	end
 )
+
+test(
+	"味方軍の首領がリーダーに付いて行くのは、伊賀2 の新しい配置だけ（#159。ステージが無ければ付いて行かない）",
+	function()
+		for id, stage in Stages.definitions do
+			expect(Stages.shuryoDokoKa(id)).toBe(id == "Iga2Shin")
+			expect(stage.shuryoDoko == true).toBe(id == "Iga2Shin")
+		end
+		expect(Stages.shuryoDokoKa(nil)).toBe(false)
+		expect(Stages.shuryoDokoKa("Nowhere")).toBe(false)
+		-- 同行するのは首領のまま（敗北条件は変えない）
+		expect((Stages.get("Iga2Shin") :: Stages.Stage).shuryo.mikatagun).toBe("Hayate")
+	end
+)
