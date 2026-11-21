@@ -256,7 +256,14 @@ end
 -- #129 の PM判断 2026-10-22 11:45）。板は Shizumi だけ地面の下へ沈め、地面から面の高さまで立てる
 local function placeKabe(hani: MichiShoheki.TsukoHani, folder: Folder, yuka: number): Current
 	local settei = Config.MichiShoheki
-	local excluded = Ground.excludedOf({ folder })
+	-- 地面を読む光線から、門の壁と扉（MonService が出撃のたびに Workspace.Mon へ置く。#159）を外す。門の壁の線に乗った
+	-- 壁の部品が、門の壁の上面（高さ 24）を地面と読んで浮かないように（#154）
+	local nozoku: { Instance } = { folder }
+	local mon = workspace:FindFirstChild("Mon")
+	if mon then
+		table.insert(nozoku, mon)
+	end
+	local excluded = Ground.excludedOf(nozoku)
 	local function groundAt(x: number, z: number): number
 		local result = Ground.raycast(Vector3.new(x, yuka + RAY_UE, z), Vector3.new(0, -RAY_NAGASA, 0), excluded, true)
 		return if result then result.Position.Y else yuka

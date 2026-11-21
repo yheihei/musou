@@ -253,6 +253,10 @@ local definitions: { [string]: Stage } = {
 		shiken = true,
 		kyotenBan = true,
 		gundan = true,
+		-- 道の障壁（#154 の PM判断 2026-11-21、本人「伊賀1みたいに通路は通路以外通れないように塀をたてて」「だだっ広くてちょっと
+		-- やりにくい」）。拠点の広場とつながりの道の外側に、出撃の間だけ柵と石垣を置く（伊賀1 と同じ仕組み・同じ値）。
+		-- 兵站だけのつながりは道ではないので、通路にならない
+		michiShoheki = true,
 		-- 味方拠点を攻める最初の出会いの 2 人は一言も喋らない（七の砦の 2 度目の出会い KariSakuyaAto・KariKohakuAto は別の ID）
 		mugon = { "KariSakuya", "KariKohaku" },
 		-- 取り込み済みの本番の体 7 体を既定で着せる（#193 の PM判断 2026-11-21）。最初の出会いの咲耶・狐白、五の砦の岩爺、

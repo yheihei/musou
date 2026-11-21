@@ -599,7 +599,13 @@ definitions.Iga2Shin = {
 			{ kyotenA = "MikataKyoten", kyotenB = "Toride4", keiyuten = {} },
 			{ kyotenA = "Toride4", kyotenB = "Toride5", keiyuten = {} },
 			{ kyotenA = "Toride5", kyotenB = "Toride8", keiyuten = {} },
-			{ kyotenA = "Toride5", kyotenB = "Toride6", keiyuten = { { x = 100, z = -200 } } },
+			-- 五の砦の南の口から出て、三の門の壁（z -200）の手前を西へ進み、門の口 (100, -200) をまっすぐ南へくぐる。
+			-- 門の口へ斜めに入ると、道の障壁の通路が門の壁の端を横切り、西へ出る八の砦への道とも砦の外で重なる（#154）
+			{
+				kyotenA = "Toride5",
+				kyotenB = "Toride6",
+				keiyuten = { { x = 230, z = -172 }, { x = 100, z = -172 } },
+			},
 			{ kyotenA = "Toride6", kyotenB = "Toride7", keiyuten = {} },
 			{ kyotenA = "Toride7", kyotenB = "DasshutsuChi", keiyuten = {} },
 		},

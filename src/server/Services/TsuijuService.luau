@@ -63,6 +63,7 @@ local EnemyService = require(script.Parent.EnemyService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local KaradaService = require(script.Parent.KaradaService)
 local KyotenService = require(script.Parent.KyotenService)
+local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local PartyService = require(script.Parent.PartyService)
 local ShohaiService = require(script.Parent.ShohaiService)
 local StageService = require(script.Parent.StageService)
@@ -265,6 +266,8 @@ local function oku(kiroku: Kiroku, model: Model, aite: BasePart?): boolean
 		local here = aite.Position
 		local look = aite.CFrame.LookVector
 		local x, z = Tsuiju.sakiOf(here.X, here.Z, look.X, look.Z, kiroku.hito.ban)
+		-- 道の障壁の間は、範囲の中へ寄せる（壁の外へ出さない。#154）
+		x, z = MichiShohekiService.clamp(x, z)
 		-- 相手の足もとの高さの近くの地面にだけ置く（真上の門や屋根の上に置かない。再出撃の足場と同じ幅）
 		local ue = Config.Stage.SaishutsugekiAshibaStep
 		local shita = Config.Tsuiju.UtsusuTakasa
@@ -411,11 +414,18 @@ local function ou(kiroku: Kiroku, karada: Karada, aite: BasePart?, aiteName: str
 	if not saki or not moto or Tsuiju.torinaosuka(there.X - moto.X, there.Z - moto.Z) then
 		local look = aite.CFrame.LookVector
 		local x, z = Tsuiju.sakiOf(there.X, there.Z, look.X, look.Z, kiroku.hito.ban)
+		-- 道の障壁の間は、向かう位置を範囲の中へ寄せる（通路では並びが道の幅に収まる。#154）
+		x, z = MichiShohekiService.clamp(x, z)
 		saki = Vector3.new(x, there.Y, z)
 		kiroku.saki = saki
 		kiroku.sakiMoto = there
 	end
 	local here = karada.root.Position
+	-- 道の障壁の範囲の外へ出た体（押し出された・壁の向こうに残った）は、相手の近くへ直接移す
+	if MichiShohekiService.isOutside(here.X, here.Z) then
+		utsusu(kiroku, karada, aite, saki)
+		return
+	end
 	local dx, dz = saki.X - here.X, saki.Z - here.Z
 	local okure = math.sqrt(dx * dx + dz * dz)
 	if not Tsuiju.okureteiru(okure) then
@@ -428,7 +438,9 @@ local function ou(kiroku: Kiroku, karada: Karada, aite: BasePart?, aiteName: str
 	if Tsuiju.utsusuka(math.sqrt(ax * ax + az * az), there.Y - here.Y, if okureSince then now - okureSince else 0) then
 		utsusu(kiroku, karada, aite, saki)
 	elseif Tsuiju.arukuka(dx, dz) then
-		karada.humanoid:MoveTo(Vector3.new(saki.X, here.Y, saki.Z))
+		-- 道の障壁の間は、壁を回り込む次の点へ歩く（置いていなければ向かう位置そのまま）
+		local nx, nz = MichiShohekiService.nextPoint(here.X, here.Z, saki.X, saki.Z)
+		karada.humanoid:MoveTo(Vector3.new(nx, here.Y, nz))
 	end
 end
 
