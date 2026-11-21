@@ -108,7 +108,7 @@ test(
 		for index = 1, 3 do
 			expect(def.Hajime.OutdoorAmbient[index] >= iga1[index] * 0.7).toBe(true)
 		end
-		-- 火が映えるよう、Bloom のしきい値は 1 より下
-		expect(def.Hajime.Bloom.Threshold < 1).toBe(true)
+		-- 月明かりの当たる漆喰や石垣がにじまず、炎と窓の灯りだけがにじむしきい値（画面で合わせた。0.95 では白い壁が飛ぶ）
+		expect(def.Hajime.Bloom.Threshold >= 1 and def.Hajime.Bloom.Threshold <= 1.2).toBe(true)
 	end
 )

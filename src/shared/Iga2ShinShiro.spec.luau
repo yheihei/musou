@@ -1,27 +1,68 @@
 --!strict
 -- 伊賀2 の新しい配置の城の部品の並び（Iga2ShinShiro.luau）の検査（#154）。配置の構成（Haichi.luau の Iga2Shin）から組んだ
--- 部品が、灰箱の寸法と道筋を変えないこと（門の口・道・拠点の中を塞がない、区画の外へ出ない）と、開かない門が兵站だけの
--- つながりの所にあることを確かめる。Studio の見た目の確かめの代わりにはしない
+-- 部品が、灰箱の寸法と道筋を変えないこと（門の口・道・拠点の中を塞がない、区画の外へ出ない）、置き場所の決まり（大きい物は
+-- 通れる範囲の外、通路の中の小物は道の中心から離して細く）、明かりと炎の数の上限、屋根のくさびの向きを確かめる。
+-- Studio の見た目の確かめの代わりにはしない
 local Config = require("./Config")
 local Haichi = require("./Haichi")
 local Iga2ShinShiro = require("./Iga2ShinShiro")
+local MichiShoheki = require("./MichiShoheki")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
 local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
 local kosei = Iga2ShinShiro.koseiOf(haichi) :: Iga2ShinShiro.Kosei
 local list = Iga2ShinShiro.buhinOf(kosei)
 
+-- 道の障壁の通れる範囲（Iga2ShinMichi.spec.luau の nyuryoku と同じ作り方）
+local function nyuryoku(): MichiShoheki.Nyuryoku
+	local kyoten = {}
+	for id, item in mejirushi.kyoten do
+		table.insert(kyoten, { id = id, x = item.x, z = item.z, sizeX = item.sizeX, sizeZ = item.sizeZ })
+	end
+	table.sort(kyoten, function(a, b)
+		return a.id < b.id
+	end)
+	local tsunagari = {}
+	for _, item in mejirushi.tsunagari do
+		table.insert(tsunagari, { kyotenA = item.kyotenA, kyotenB = item.kyotenB, keiyuten = item.keiyuten })
+	end
+	local shutsugeki = {}
+	for index, chiten in mejirushi.shutsugekiChiten or {} do
+		table.insert(shutsugeki, { id = tostring(index), x = chiten.x, z = chiten.z })
+	end
+	return { kyoten = kyoten, tsunagari = tsunagari, shutsugeki = shutsugeki, taihi = {}, rakuseki = {} }
+end
+
+local hani = MichiShoheki.build(nyuryoku())
+
+-- 部品の下の端と上の端
+local function shita(buhin: Iga2ShinShiro.Buhin): number
+	return (Iga2ShinShiro.takasaOf(buhin))
+end
+
+local function ue(buhin: Iga2ShinShiro.Buhin): number
+	local _, top = Iga2ShinShiro.takasaOf(buhin)
+	return top
+end
+
 -- 平たい物（地面の色・道）か
 local function hiratai(buhin: Iga2ShinShiro.Buhin): boolean
-	return buhin.y + buhin.sy / 2 <= Iga2ShinShiro.HIRATAI
+	return ue(buhin) <= Iga2ShinShiro.HIRATAI
 end
 
 -- 部品の水平の箱が、四角 (minX, maxX, minZ, maxZ) と重なるか
 local function kasanaru(buhin: Iga2ShinShiro.Buhin, minX: number, maxX: number, minZ: number, maxZ: number): boolean
 	local x0, x1, z0, z1 = Iga2ShinShiro.hakoOf(buhin)
 	return x0 < maxX and x1 > minX and z0 < maxZ and z1 > minZ
+end
+
+-- 部品の水平の箱の四隅と中心
+local function kadoOf(buhin: Iga2ShinShiro.Buhin): { { number } }
+	local x0, x1, z0, z1 = Iga2ShinShiro.hakoOf(buhin)
+	return { { x0, z0 }, { x1, z0 }, { x1, z1 }, { x0, z1 }, { buhin.x, buhin.z } }
 end
 
 -- 点 (x, z) から線分 (ax, az)-(bx, bz) までの距離
@@ -31,6 +72,33 @@ local function senKyori(x: number, z: number, ax: number, az: number, bx: number
 	local t = if nagasa2 > 0 then math.clamp(((x - ax) * dx + (z - az) * dz) / nagasa2, 0, 1) else 0
 	local px, pz = ax + dx * t - x, az + dz * t - z
 	return math.sqrt(px * px + pz * pz)
+end
+
+-- つながりの道の区間（中心線）
+local kukan: { { number } } = {}
+for _, tsunagari in kosei.tsunagari do
+	local a, b = kosei.kyoten[tsunagari.kyotenA], kosei.kyoten[tsunagari.kyotenB]
+	local points = { { x = a.x, z = a.z } }
+	for _, point in tsunagari.keiyuten or {} do
+		table.insert(points, { x = point.x, z = point.z })
+	end
+	table.insert(points, { x = b.x, z = b.z })
+	for index = 1, #points - 1 do
+		table.insert(kukan, { points[index].x, points[index].z, points[index + 1].x, points[index + 1].z })
+	end
+end
+
+-- 点から、道の中心線までの距離
+local function michiKyori(x: number, z: number): number
+	local best = math.huge
+	for _, k in kukan do
+		best = math.min(best, senKyori(x, z, k[1], k[2], k[3], k[4]))
+	end
+	return best
+end
+
+local function shuruiOf(buhin: Iga2ShinShiro.Buhin): string
+	return Iga2ShinShiro.shuruiOf(buhin.group) or "Fumei"
 end
 
 local function groupKazu(prefix: string): number
@@ -43,6 +111,15 @@ local function groupKazu(prefix: string): number
 		end
 	end
 	return kazu
+end
+
+-- まとまりごとの、一番上の高さ
+local function takasaOfGroup(): { [string]: number }
+	local result: { [string]: number } = {}
+	for _, buhin in list do
+		result[buhin.group] = math.max(result[buhin.group] or 0, ue(buhin))
+	end
+	return result
 end
 
 test(
@@ -62,27 +139,84 @@ test(
 	end
 )
 
+test("外接の箱は、回した部品と傾けた部品（pitch・roll）も数える", function()
+	local function buhin(yaw: number, pitch: number?, roll: number?): Iga2ShinShiro.Buhin
+		return {
+			group = "T",
+			name = "T",
+			x = 0,
+			y = 10,
+			z = 0,
+			sx = 10,
+			sy = 2,
+			sz = 4,
+			yaw = yaw,
+			pitch = pitch,
+			roll = roll,
+			color = { 0, 0, 0 },
+			material = "Wood",
+		}
+	end
+	local function chikai(a: number, b: number): boolean
+		return math.abs(a - b) < 1e-6
+	end
+	local function miru(b: Iga2ShinShiro.Buhin, hx: number, hy: number, hz: number)
+		local x0, x1, z0, z1 = Iga2ShinShiro.hakoOf(b)
+		local y0, y1 = Iga2ShinShiro.takasaOf(b)
+		expect(chikai(x1, hx) and chikai(x0, -hx)).toBe(true)
+		expect(chikai(y1, 10 + hy) and chikai(y0, 10 - hy)).toBe(true)
+		expect(chikai(z1, hz) and chikai(z0, -hz)).toBe(true)
+	end
+	miru(buhin(0), 5, 1, 2)
+	miru(buhin(90), 2, 1, 5)
+	-- roll 90 でローカルの X（長さ 10）が上を向く（縦の円柱の立て方）
+	miru(buhin(0, nil, 90), 1, 5, 2)
+	-- pitch 90 でローカルの Z（長さ 4）が縦になる
+	miru(buhin(0, 90), 5, 2, 1)
+	-- yaw 90 の後の roll 90: 長さは上、ローカルの Z は東西
+	miru(buhin(90, nil, 90), 2, 5, 1)
+	local s = math.sin(math.rad(30))
+	local c = math.cos(math.rad(30))
+	miru(buhin(0, nil, 30), 5 * c + 1 * s, 5 * s + 1 * c, 2)
+end)
+
 test(
-	"同じ構成からは同じ部品が組め、数は上限の内。まとまりの中で名前が重ならない",
+	"同じ構成からは同じ部品が組め、数は上限の内。まとまりの中で名前が重ならず、形と寸法が正しい",
 	function()
 		expect(Iga2ShinShiro.buhinOf(kosei)).toEqual(list)
-		expect(#list > 300).toBe(true)
+		expect(Iga2ShinShiro.VERSION).toBe("2026-11-21.4")
+		expect(Iga2ShinShiro.BUHIN_MAX <= 2600).toBe(true)
+		expect(#list > 1500).toBe(true)
 		expect(#list <= Iga2ShinShiro.BUHIN_MAX).toBe(true)
+		local katachi = { Block = true, Wedge = true, Cylinder = true, Ball = true }
 		local names: { [string]: boolean } = {}
 		for _, buhin in list do
 			local key = `{buhin.group}/{buhin.name}`
 			expect(names[key]).toBe(nil)
 			names[key] = true
-			expect(buhin.sx >= 0.2 and buhin.sy >= 0.2 and buhin.sz >= 0.2).toBe(true)
+			expect(buhin.sx >= 0.1 and buhin.sy >= 0.1 and buhin.sz >= 0.1).toBe(true)
 			expect(buhin.sx <= 2048 and buhin.sy <= 2048 and buhin.sz <= 2048).toBe(true)
 			expect(#buhin.color).toBe(3)
+			for _, iro in buhin.color do
+				expect(iro >= 0 and iro <= 255).toBe(true)
+			end
+			expect(buhin.shape == nil or katachi[buhin.shape] == true).toBe(true)
+			if buhin.shape == "Ball" then
+				expect(buhin.sx == buhin.sy and buhin.sy == buhin.sz).toBe(true)
+			elseif buhin.shape == "Cylinder" then
+				expect(buhin.sy).toBe(buhin.sz)
+			end
+			expect(buhin.transparency == nil or (buhin.transparency >= 0 and buhin.transparency <= 1)).toBe(true)
 			-- 床に埋めない。地面の色と道の板だけは、上の面を床から 0.15 までにして残りを床の下へ沈める（当たりの無い板に
 			-- 足が埋まって見える分を、伊賀1 の広場と道の板と同じ高さまでにする）
 			if hiratai(buhin) then
-				local ue = buhin.y + buhin.sy / 2
-				expect(ue > 0 and ue <= 0.15).toBe(true)
+				expect(ue(buhin) > 0 and ue(buhin) <= 0.15).toBe(true)
 			else
-				expect(buhin.y - buhin.sy / 2 >= 0).toBe(true)
+				-- 傾けた材（足・筋交い・落ちた梁）は、角が床へ少し沈むのを許す
+				local yurushi = if buhin.pitch or buhin.roll then -0.6 else -0.001
+				if shita(buhin) < yurushi then
+					error(`{key} が床に埋まっている（{shita(buhin)}）`)
+				end
 			end
 		end
 	end
@@ -92,9 +226,45 @@ test("どの部品も区画の中に収まる", function()
 	local hanX, hanZ = kosei.kukakuSizeX / 2, kosei.kukakuSizeZ / 2
 	for _, buhin in list do
 		local x0, x1, z0, z1 = Iga2ShinShiro.hakoOf(buhin)
-		expect(x0 >= -hanX and x1 <= hanX and z0 >= -hanZ and z1 <= hanZ).toBe(true)
+		if not (x0 >= -hanX and x1 <= hanX and z0 >= -hanZ and z1 <= hanZ) then
+			error(`{buhin.group}/{buhin.name} が区画の外へ出ている（{x0}, {x1}, {z0}, {z1}）`)
+		end
 	end
 end)
+
+test(
+	"どのまとまりも種類が決まる。櫓門 4・開かない門 1・隅櫓 8・天守 1、通路の脇の櫓と家と松がある",
+	function()
+		local kazu: { [string]: number } = {}
+		local found: { [string]: boolean } = {}
+		for _, buhin in list do
+			local shurui = Iga2ShinShiro.shuruiOf(buhin.group)
+			if shurui == nil then
+				error(`{buhin.group} の種類が決まらない`)
+			end
+			if not found[buhin.group] then
+				found[buhin.group] = true
+				kazu[shurui :: string] = (kazu[shurui :: string] or 0) + 1
+			end
+		end
+		expect(kazu.Yaguramon).toBe(4)
+		expect(kazu.AkazuNoMon).toBe(1)
+		expect(kazu.Sumiyagura).toBe(8)
+		expect(kazu.Tenshu).toBe(1)
+		expect(kazu.Toride).toBe(11)
+		expect(kazu.Yagura >= 8).toBe(true)
+		expect(kazu.Ie >= 10 and kazu.Ie <= 16).toBe(true)
+		expect(kazu.Ki >= 40 and kazu.Ki <= 70).toBe(true)
+		-- 数の内訳は部品の数と合う
+		local naiyo = Iga2ShinShiro.kazuOf(list)
+		local goukei = 0
+		for _, n in naiyo.shurui do
+			goukei += n
+		end
+		expect(goukei).toBe(#list)
+		expect(naiyo.shurui.Fumei).toBe(nil)
+	end
+)
 
 test(
 	"門の口には、扉の高さより下に物を置かない（道と地面の色を除く）。口の上を櫓が渡る",
@@ -107,7 +277,9 @@ test(
 					continue
 				end
 				-- 口の上にあるのは、扉の高さより上の物だけ
-				expect(buhin.y - buhin.sy / 2 >= Iga2ShinShiro.KABE_TAKASA).toBe(true)
+				if shita(buhin) < Iga2ShinShiro.KABE_TAKASA then
+					error(`{buhin.group}/{buhin.name} が {mon.id} の口にかかる（下の端 {shita(buhin)}）`)
+				end
 				watari = true
 			end
 			expect(watari).toBe(true)
@@ -119,38 +291,25 @@ test(
 test(
 	"道（つながりの線）の上には、扉の高さより下に物を置かない。道の帯はつながりの区間の数だけある",
 	function()
-		local kukan = 0
-		for _, tsunagari in kosei.tsunagari do
-			local a, b = kosei.kyoten[tsunagari.kyotenA], kosei.kyoten[tsunagari.kyotenB]
-			local points = { { x = a.x, z = a.z } }
-			for _, point in tsunagari.keiyuten or {} do
-				table.insert(points, { x = point.x, z = point.z })
-			end
-			table.insert(points, { x = b.x, z = b.z })
-			for index = 1, #points - 1 do
-				kukan += 1
-				local p, q = points[index], points[index + 1]
-				for _, buhin in list do
-					if hiratai(buhin) or buhin.y - buhin.sy / 2 >= Iga2ShinShiro.KABE_TAKASA then
-						continue
-					end
-					-- 箱の四隅と中心のどれも、道の中心線から MICHI_AKI より離れている
-					local x0, x1, z0, z1 = Iga2ShinShiro.hakoOf(buhin)
-					local chikai = math.huge
-					for _, kado in { { x0, z0 }, { x1, z0 }, { x1, z1 }, { x0, z1 }, { buhin.x, buhin.z } } do
-						chikai = math.min(chikai, senKyori(kado[1], kado[2], p.x, p.z, q.x, q.z))
-					end
-					-- 道が箱を横切る場合（四隅が両側に離れている長い壁など）も拾う: 道の両端と中点から箱までの距離
-					for _, ten in { { p.x, p.z }, { q.x, q.z }, { (p.x + q.x) / 2, (p.z + q.z) / 2 } } do
-						local dx = math.max(x0 - ten[1], 0, ten[1] - x1)
-						local dz = math.max(z0 - ten[2], 0, ten[2] - z1)
-						chikai = math.min(chikai, math.sqrt(dx * dx + dz * dz))
-					end
-					if chikai < Iga2ShinShiro.MICHI_AKI then
-						error(
-							`{buhin.group}/{buhin.name} が道 {tsunagari.kyotenA}-{tsunagari.kyotenB} にかかる（{chikai}）`
-						)
-					end
+		for _, k in kukan do
+			for _, buhin in list do
+				if hiratai(buhin) or shita(buhin) >= Iga2ShinShiro.KABE_TAKASA then
+					continue
+				end
+				-- 箱の四隅と中心のどれも、道の中心線から MICHI_AKI より離れている
+				local x0, x1, z0, z1 = Iga2ShinShiro.hakoOf(buhin)
+				local chikai = math.huge
+				for _, kado in kadoOf(buhin) do
+					chikai = math.min(chikai, senKyori(kado[1], kado[2], k[1], k[2], k[3], k[4]))
+				end
+				-- 道が箱を横切る場合（四隅が両側に離れている長い壁など）も拾う: 道の両端と中点から箱までの距離
+				for _, ten in { { k[1], k[2] }, { k[3], k[4] }, { (k[1] + k[3]) / 2, (k[2] + k[4]) / 2 } } do
+					local dx = math.max(x0 - ten[1], 0, ten[1] - x1)
+					local dz = math.max(z0 - ten[2], 0, ten[2] - z1)
+					chikai = math.min(chikai, math.sqrt(dx * dx + dz * dz))
+				end
+				if chikai < Iga2ShinShiro.MICHI_AKI then
+					error(`{buhin.group}/{buhin.name} が道にかかる（{chikai}）`)
 				end
 			end
 		end
@@ -162,20 +321,27 @@ test(
 				expect(buhin.sx).toBe(Iga2ShinShiro.MICHI_HABA)
 			end
 		end
-		expect(michi).toBe(kukan)
+		expect(michi).toBe(#kukan)
 	end
 )
 
 test(
-	"拠点の範囲の中に立つのは、その拠点の物見櫓と柵だけ（地面の色と道を除く）。物見櫓は拠点ごとに 1 つ",
+	"拠点の範囲の中に立つのは、その拠点の物見櫓・旗・篝火だけで、道から一番遠い角の近くに寄せてある（広さを残す）",
 	function()
 		for id, item in kosei.kyoten do
-			local dai = 0
+			local yuka = 0
+			-- その拠点のまとまりの箱の広がり
+			local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
 			for _, buhin in list do
 				if buhin.group == `Toride{id}` then
-					if buhin.name == "Dai" then
-						dai += 1
+					if buhin.name == "Yuka" then
+						yuka += 1
 					end
+					-- 道の障壁の柵と二重になる柵は置かない
+					expect(string.sub(buhin.name, 1, 4) == "Saku").toBe(false)
+					local x0, x1, z0, z1 = Iga2ShinShiro.hakoOf(buhin)
+					minX, maxX = math.min(minX, x0), math.max(maxX, x1)
+					minZ, maxZ = math.min(minZ, z0), math.max(maxZ, z1)
 					continue
 				end
 				if hiratai(buhin) then
@@ -193,19 +359,151 @@ test(
 					error(`{buhin.group}/{buhin.name} が拠点 {id} の範囲の中にある`)
 				end
 			end
-			expect(dai).toBe(1)
+			-- 物見櫓は拠点ごとに 1 つ
+			expect(yuka).toBe(1)
+			-- 範囲の中にあり、1 つの角から 24 スタッドの四角に収まる
+			local hx, hz = item.sizeX / 2, item.sizeZ / 2
+			expect(minX >= item.x - hx and maxX <= item.x + hx and minZ >= item.z - hz and maxZ <= item.z + hz).toBe(
+				true
+			)
+			expect(maxX - minX <= 24 and maxZ - minZ <= 24).toBe(true)
+			expect(math.min(minX - (item.x - hx), item.x + hx - maxX) <= 4).toBe(true)
+			expect(math.min(minZ - (item.z - hz), item.z + hz - maxZ) <= 4).toBe(true)
 		end
 	end
 )
+
+test(
+	"大きい物（天守・櫓・屋敷・蔵・長屋・松・隅櫓・開かない門）は、水平の箱の四隅と中心がどれも通れる範囲の外（柵の厚みより外）",
+	function()
+		local kazu = 0
+		for _, buhin in list do
+			if not Iga2ShinShiro.OOKII[shuruiOf(buhin)] then
+				continue
+			end
+			kazu += 1
+			for _, kado in kadoOf(buhin) do
+				if MichiShoheki.contains(hani, kado[1], kado[2], 0) then
+					error(`{buhin.group}/{buhin.name} が通れる範囲の中にある（{kado[1]}, {kado[2]}）`)
+				end
+				if MichiShoheki.contains(hani, kado[1], kado[2], -Config.MichiShoheki.Atsusa) then
+					error(`{buhin.group}/{buhin.name} が道の障壁の柵にかかる（{kado[1]}, {kado[2]}）`)
+				end
+			end
+		end
+		expect(kazu > 800).toBe(true)
+		-- 塀（丸い頂まで 19）の上に見える高さ
+		local takasa = takasaOfGroup()
+		for group, top in takasa do
+			local shurui = Iga2ShinShiro.shuruiOf(group)
+			if shurui == "Yagura" or shurui == "Sumiyagura" then
+				expect(top >= 30 and top <= 46).toBe(true)
+			elseif shurui == "Ie" then
+				expect(top >= 22 and top <= 30).toBe(true)
+			elseif shurui == "Ki" then
+				expect(top >= 28).toBe(true)
+			end
+		end
+	end
+)
+
+test(
+	"通路の中の小物（篝火・石灯籠・幟・木戸）は通れる範囲の中で、道の中心線から KOMONO_AKI 以上離れ、太さが KOMONO_FUTOSA 以下。木戸の笠木は扉の高さより上を渡る",
+	function()
+		local hikui, takai = 0, 0
+		for _, buhin in list do
+			if shuruiOf(buhin) ~= "Komono" then
+				continue
+			end
+			if shita(buhin) >= Iga2ShinShiro.KABE_TAKASA then
+				-- 道の上を渡る材（木戸の貫と笠木）
+				expect(string.sub(buhin.group, 1, 4)).toBe("Kido")
+				takai += 1
+				continue
+			end
+			hikui += 1
+			local x0, x1, z0, z1 = Iga2ShinShiro.hakoOf(buhin)
+			if x1 - x0 > Iga2ShinShiro.KOMONO_FUTOSA + 1e-6 or z1 - z0 > Iga2ShinShiro.KOMONO_FUTOSA + 1e-6 then
+				error(`{buhin.group}/{buhin.name} が太い（{x1 - x0} × {z1 - z0}）`)
+			end
+			for _, kado in kadoOf(buhin) do
+				if not MichiShoheki.contains(hani, kado[1], kado[2], 0) then
+					error(`{buhin.group}/{buhin.name} が通れる範囲の外にある`)
+				end
+				if michiKyori(kado[1], kado[2]) < Iga2ShinShiro.KOMONO_AKI then
+					error(`{buhin.group}/{buhin.name} が道の中心に近い（{michiKyori(kado[1], kado[2])}）`)
+				end
+			end
+		end
+		expect(hikui > 100).toBe(true)
+		-- 木戸は、つながりの両端の入口に 1 つずつ。貫と笠木が 1 本ずつ
+		expect(groupKazu("Kido")).toBe(2 * #kosei.tsunagari)
+		expect(takai).toBe(2 * groupKazu("Kido"))
+		-- 門の扉の両脇に篝火
+		for _, mon in kosei.mon do
+			local hi = 0
+			for _, buhin in list do
+				if buhin.group == `MonAkari{mon.id}` and buhin.honoo then
+					hi += 1
+					expect(math.abs(buhin.x - mon.x) < mon.haba / 2).toBe(true)
+					expect(math.abs(buhin.z - mon.z) > 12 and math.abs(buhin.z - mon.z) < 20).toBe(true)
+				end
+			end
+			expect(hi).toBe(2)
+		end
+		expect(groupKazu("Kagaribi") + groupKazu("Toro") >= 12).toBe(true)
+		expect(groupKazu("Nobori") >= 8).toBe(true)
+	end
+)
+
+test("城壁の化粧は門の壁と外周の壁の線の上にあり、道の障壁の通路へ出ない", function()
+	local atsusa = Iga2ShinShiro.KABE_ATSUSA
+	local hanX, hanZ = kosei.kukakuSizeX / 2, kosei.kukakuSizeZ / 2
+	local kazu = 0
+	for _, buhin in list do
+		local shurui = shuruiOf(buhin)
+		if shurui ~= "Jouheki" and shurui ~= "Yaguramon" then
+			continue
+		end
+		kazu += 1
+		local x0, x1, z0, z1 = Iga2ShinShiro.hakoOf(buhin)
+		-- 門の壁の線（南北へ 12 まで。櫓門の屋根の出を含む）か、外周の壁（内へ 8 まで）の上
+		local sen = false
+		for _, mon in kosei.mon do
+			sen = sen or (z0 >= mon.z - 12 and z1 <= mon.z + 12)
+		end
+		sen = sen
+			or x0 >= hanX - atsusa - 8
+			or x1 <= -hanX + atsusa + 8
+			or z0 >= hanZ - atsusa - 8
+			or z1 <= -hanZ + atsusa + 8
+		if not sen then
+			error(`{buhin.group}/{buhin.name} が壁の線から離れている`)
+		end
+		-- 扉の高さより下の部品は、通れる範囲の中へ出ない（口の両脇の柵の厚みの中まで）
+		if shita(buhin) < Iga2ShinShiro.KABE_TAKASA then
+			for _, kado in kadoOf(buhin) do
+				if MichiShoheki.contains(hani, kado[1], kado[2], 0.2) then
+					error(`{buhin.group}/{buhin.name} が通路へ出ている（{kado[1]}, {kado[2]}）`)
+				end
+			end
+		end
+	end
+	expect(kazu > 300).toBe(true)
+end)
 
 test(
 	"開かない門は、兵站だけのつながりが二の門の壁を越える (-120, 0) に 1 つ。口は開けず、扉が壁の両面を塞ぐ",
 	function()
 		expect(groupKazu("AkazuNoMon")).toBe(1)
 		local tobira = {}
+		local top = 0
 		for _, buhin in list do
-			if buhin.group == "AkazuNoMonMon2" and buhin.name:sub(1, 6) == "Tobira" then
-				table.insert(tobira, buhin)
+			if buhin.group == "AkazuNoMonMon2" then
+				top = math.max(top, ue(buhin))
+				if buhin.name:sub(1, 6) == "Tobira" then
+					table.insert(tobira, buhin)
+				end
 			end
 		end
 		expect(#tobira).toBe(2)
@@ -221,8 +519,13 @@ test(
 			minami = minami or buhin.z > 0
 		end
 		expect(kita and minami).toBe(true)
-		-- 遊べる門（二の門の口は x 230）とは離れている
+		-- 塀越しに櫓の上が見える高さ（遊べる門の櫓門より高い）
+		expect(top >= 50).toBe(true)
+		local takasa = takasaOfGroup()
 		for _, mon in kosei.mon do
+			expect(takasa[`Yaguramon{mon.id}`] >= 40).toBe(true)
+			expect(takasa[`Yaguramon{mon.id}`] < top).toBe(true)
+			-- 遊べる門（二の門の口は x 230）とは離れている
 			expect(math.abs(mon.x - -120) > mon.haba or mon.z ~= 0).toBe(true)
 		end
 		-- 兵站だけのつながりには道の帯を敷かない
@@ -235,21 +538,150 @@ test(
 )
 
 test(
-	"天守は 1 つで、拠点の範囲より高く、炎は天守の上の階と城の中の味方拠点の物見櫓にだけ付く",
+	"天守は 1 つで高さ 70 以上、遠くからも見せる（tooku）。敵軍の本陣の西にあり、上の重が燃えている",
 	function()
-		local takai = 0
-		local hi: { string } = {}
+		local top = 0
+		local hi, kemuri = 0, 0
+		local minX, maxX = math.huge, -math.huge
 		for _, buhin in list do
 			if buhin.group == "Tenshu" then
-				takai = math.max(takai, buhin.y + buhin.sy / 2)
-			end
-			if buhin.hi then
-				table.insert(hi, `{buhin.group}/{buhin.name}`)
+				top = math.max(top, ue(buhin))
+				expect(buhin.tooku).toBe(true)
+				local x0, x1 = Iga2ShinShiro.hakoOf(buhin)
+				minX, maxX = math.min(minX, x0), math.max(maxX, x1)
+				if buhin.honoo then
+					hi += 1
+					-- 上の重（高さ 45 より上）
+					expect(buhin.y > 45).toBe(true)
+					if buhin.honoo.kemuri then
+						kemuri += 1
+					end
+				end
+			else
+				expect(buhin.tooku).toBe(nil)
 			end
 		end
-		expect(takai > 50).toBe(true)
-		table.sort(hi)
-		expect(hi).toEqual({ "Tenshu/Noki3", "Tenshu/Noki4", "TorideMikataKyoten/Yane" })
-		expect(groupKazu("Sumiyagura")).toBe(8)
+		expect(top >= 70 and top <= 90).toBe(true)
+		expect(hi >= 3).toBe(true)
+		expect(kemuri >= 2).toBe(true)
+		-- 七の砦（敵軍の本陣）の範囲の西
+		local honjin = kosei.kyoten.Toride7
+		expect(kosei.honjin.Toride7 and kosei.gun.Toride7 == "Tekigun").toBe(true)
+		expect(maxX < honjin.x - honjin.sizeX / 2).toBe(true)
+		expect(honjin.x - honjin.sizeX / 2 - maxX <= 40).toBe(true)
+	end
+)
+
+test(
+	"明かり（PointLight）は 60 個まで、炎は 45 個まで。炎は見えない 1 スタッドの部品に付き、城の中の味方拠点の物見櫓が燃えている",
+	function()
+		expect(Iga2ShinShiro.AKARI_MAX <= 60).toBe(true)
+		expect(Iga2ShinShiro.HONOO_MAX <= 45).toBe(true)
+		local naiyo = Iga2ShinShiro.kazuOf(list)
+		expect(naiyo.akari <= Iga2ShinShiro.AKARI_MAX).toBe(true)
+		expect(naiyo.honoo <= Iga2ShinShiro.HONOO_MAX).toBe(true)
+		expect(naiyo.honoo >= 30).toBe(true)
+		expect(naiyo.kemuri >= 6).toBe(true)
+		local shuruiGoto: { [string]: number } = {}
+		local mikata = 0
+		for _, buhin in list do
+			local honoo, akari = buhin.honoo, buhin.akari
+			if honoo then
+				expect(buhin.transparency).toBe(1)
+				expect({ buhin.sx, buhin.sy, buhin.sz }).toEqual({ 1, 1, 1 })
+				expect(honoo.okisa > 0 and honoo.okisa <= 8).toBe(true)
+				shuruiGoto[shuruiOf(buhin)] = (shuruiGoto[shuruiOf(buhin)] or 0) + 1
+				if buhin.group == "TorideMikataKyoten" and buhin.y > 14 then
+					mikata += 1
+				end
+			end
+			if akari then
+				expect(akari.range > 0 and akari.range <= 60).toBe(true)
+				expect(akari.brightness > 0).toBe(true)
+				expect(#akari.color).toBe(3)
+			end
+			-- Neon は炭・燃えさしと、窓・灯籠・提灯の灯りだけ
+			if buhin.material == "Neon" then
+				local ok = false
+				for _, word in { "Okibi", "Sumi", "Mado", "Hibukuro", "Chochin" } do
+					ok = ok or string.find(buhin.name, word, 1, true) ~= nil
+				end
+				if not ok then
+					error(`{buhin.group}/{buhin.name} が Neon`)
+				end
+			end
+		end
+		-- 城の中の味方拠点（攻められている側）の物見櫓の上の炎
+		expect(mikata).toBe(1)
+		-- 燃えているのは、天守・家・櫓・隅櫓と、拠点と通路の篝火
+		expect(shuruiGoto.Tenshu).toBe(3)
+		expect(shuruiGoto.Ie >= 5).toBe(true)
+		expect(shuruiGoto.Yagura >= 3).toBe(true)
+		expect(shuruiGoto.Sumiyagura >= 2).toBe(true)
+		expect(shuruiGoto.Toride).toBe(12)
+		expect(shuruiGoto.Komono >= 10).toBe(true)
+	end
+)
+
+test(
+	"屋根のくさびは立てたまま使い、切妻の 2 枚は高い端が棟で合う。裳階の 4 枚は高い端を体へ向ける",
+	function()
+		-- くさびはローカルの +Z の側が高い端。高い端の真ん中と、高い端の向く向き
+		local function takaiHashi(buhin: Iga2ShinShiro.Buhin): (number, number, number, number)
+			local rad = math.rad(buhin.yaw)
+			local sx, sz = math.sin(rad), math.cos(rad)
+			return buhin.x + sx * buhin.sz / 2, buhin.z + sz * buhin.sz / 2, sx, sz
+		end
+		local byName: { [string]: Iga2ShinShiro.Buhin } = {}
+		local kusabi = 0
+		for _, buhin in list do
+			if buhin.shape == "Wedge" then
+				kusabi += 1
+				expect(buhin.pitch).toBe(nil)
+				expect(buhin.roll).toBe(nil)
+				byName[`{buhin.group}/{buhin.name}`] = buhin
+			end
+		end
+		expect(kusabi > 300).toBe(true)
+		local tsui, mokoshi = 0, 0
+		for key, a in byName do
+			-- 切妻の組（…A と …B）
+			local base = string.match(key, "^(.*)A$")
+			local b = if base then byName[`{base}B`] else nil
+			if b then
+				tsui += 1
+				local ax, az, adx, adz = takaiHashi(a)
+				local bx, bz, bdx, bdz = takaiHashi(b)
+				if math.abs(ax - bx) > 0.01 or math.abs(az - bz) > 0.01 then
+					error(`{key} と B の高い端が棟で合わない`)
+				end
+				-- 向きは逆で、下の端と高さと幅が同じ
+				expect(math.abs(adx + bdx) < 1e-6 and math.abs(adz + bdz) < 1e-6).toBe(true)
+				expect({ a.y, a.sx, a.sy, a.sz }).toEqual({ b.y, b.sx, b.sy, b.sz })
+				-- 2 枚の中心は棟を挟んで反対側にある
+				expect((a.x - ax) * adx + (a.z - az) * adz < 0).toBe(true)
+				expect((b.x - bx) * bdx + (b.z - bz) * bdz < 0).toBe(true)
+			end
+			-- 裳階の組（…Mae・…Ushiro・…Migi・…Hidari）
+			local moto = string.match(key, "^(.*)Mae$")
+			if moto then
+				local kumi = { a, byName[`{moto}Ushiro`], byName[`{moto}Migi`], byName[`{moto}Hidari`] }
+				expect(#kumi).toBe(4)
+				mokoshi += 1
+				local cx, cz = 0, 0
+				for _, item in kumi do
+					cx += item.x / 4
+					cz += item.z / 4
+				end
+				for _, item in kumi do
+					local _, _, dx, dz = takaiHashi(item)
+					-- 高い端は、4 枚の真ん中（体）の側を向く
+					expect((cx - item.x) * dx + (cz - item.z) * dz > 0).toBe(true)
+					expect(item.y).toBe(a.y)
+				end
+			end
+		end
+		expect(tsui > 60).toBe(true)
+		expect(mokoshi > 20).toBe(true)
 	end
 )

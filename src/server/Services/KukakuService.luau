@@ -267,48 +267,22 @@ function KukakuService.tsukuruShiro(): (number, string?)
 	if #list > Iga2ShinShiro.BUHIN_MAX then
 		return 0, `部品が {#list}（上限 {Iga2ShinShiro.BUHIN_MAX}）`
 	end
-	local cx, cz = yuka.Position.X, yuka.Position.Z
-	local ue = yuka.Position.Y + yuka.Size.Y / 2
-	local folder = Instance.new("Folder")
-	folder.Name = Iga2ShinShiro.FOLDER
-	folder:SetAttribute(Iga2ShinShiro.MARK, Iga2ShinShiro.VERSION)
-	folder:SetAttribute("Kazu", #list)
-	local groups: { [string]: Model } = {}
-	for _, buhin in list do
-		local group = groups[buhin.group]
-		if not group then
-			group = Instance.new("Model")
-			group.Name = buhin.group
-			group.Parent = folder
-			groups[buhin.group] = group
-		end
-		local part = Instance.new("Part")
-		part.Name = buhin.name
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanTouch = false
-		part.CanQuery = false
-		part.CastShadow = buhin.y + buhin.sy / 2 > Iga2ShinShiro.HIRATAI
-		part.Size = Vector3.new(buhin.sx, buhin.sy, buhin.sz)
-		part.CFrame = CFrame.new(cx + buhin.x, ue + buhin.y, cz + buhin.z) * CFrame.Angles(0, math.rad(buhin.yaw), 0)
-		part.Color = Color3.fromRGB(buhin.color[1], buhin.color[2], buhin.color[3])
-		part.Material = (Enum.Material :: any)[buhin.material]
-		part.TopSurface = Enum.SurfaceType.Smooth
-		part.BottomSurface = Enum.SurfaceType.Smooth
-		if buhin.hi then
-			local hi = Instance.new("Fire")
-			hi.Size = 18
-			hi.Heat = 18
-			hi.Parent = part
-			local kemuri = Instance.new("Smoke")
-			kemuri.Size = 12
-			kemuri.Opacity = 0.25
-			kemuri.RiseVelocity = 10
-			kemuri.Color = Color3.fromRGB(60, 56, 54)
-			kemuri.Parent = part
-		end
-		part.Parent = group
-	end
+	-- 組み立ては、プレースへ置く道具（tools/place/iga2shin_kukaku.luau）と同じ関数（Shared.Iga2ShinShiroKumitate）。
+	-- 床の上の面の高さを足して置く
+	local Kumitate = require(ReplicatedStorage.Shared.Iga2ShinShiroKumitate)
+	local folder = Kumitate.kumu({
+		Instance = Instance,
+		Vector3 = Vector3,
+		Vector2 = Vector2,
+		CFrame = CFrame,
+		Color3 = Color3,
+		Enum = Enum,
+		NumberRange = NumberRange,
+		NumberSequence = NumberSequence,
+		NumberSequenceKeypoint = NumberSequenceKeypoint,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	}, list, yuka.Position.X, yuka.Position.Y + yuka.Size.Y / 2, yuka.Position.Z)
 	if old then
 		old:Destroy()
 	end

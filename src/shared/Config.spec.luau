@@ -2528,6 +2528,7 @@ local SNAPSHOT = {
 			},
 		},
 		StageTaikyu = { Iga2Shin = { Tekigun = { Kyoten = 80, Honjin = 300, ById = { Toride5 = 200 } } } },
+		BanToumei = { Iga2Shin = 0.93 },
 		SeiatsuRate = 1,
 		GeninGekiha = 1,
 		Shubi = {

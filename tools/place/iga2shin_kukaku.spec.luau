@@ -5,6 +5,7 @@
 local Config = require("../../src/shared/Config")
 local Haichi = require("../../src/shared/Haichi")
 local Iga2ShinShiro = require("../../src/shared/Iga2ShinShiro")
+local Iga2ShinShiroKumitate = require("../../src/shared/Iga2ShinShiroKumitate")
 local Mejirushi = require("../../src/shared/Mejirushi")
 local Iga2ShinKukaku = require("./iga2shin_kukaku")
 local roblox = require("@lune/roblox")
@@ -30,6 +31,7 @@ local function sekai(placeId: number?, isRunning: boolean?): Sekai
 		workspace = workspace,
 		serverStorage = serverStorage,
 		shiro = Iga2ShinShiro,
+		kumitate = Iga2ShinShiroKumitate,
 		haichi = haichi,
 		mon = Config.Mon,
 		mejirushi = Mejirushi,
@@ -98,9 +100,13 @@ test(
 		expect(#kukaku:FindFirstChild("Mejirushi"):GetChildren()).toBe(1)
 		-- 城の見た目: 共有の部品の並びのとおりで、見た目だけ
 		local list = Iga2ShinShiro.buhinOf(Iga2ShinShiro.koseiOf(haichi) :: Iga2ShinShiro.Kosei)
+		local kazu = Iga2ShinShiro.kazuOf(list)
 		local shiro = kukaku:FindFirstChild(Iga2ShinShiro.FOLDER) :: any
 		expect(shiro:GetAttribute(Iga2ShinShiro.MARK)).toBe(Iga2ShinShiro.VERSION)
-		local parts, hi = 0, 0
+		expect(shiro:GetAttribute("Kazu")).toBe(#list)
+		expect(shiro:GetAttribute("Akari")).toBe(kazu.akari)
+		expect(shiro:GetAttribute("Honoo")).toBe(kazu.honoo)
+		local parts, akari, honoo, hinoko, kemuri = 0, 0, 0, 0, 0
 		for _, d in shiro:GetDescendants() do
 			if d:IsA("BasePart") then
 				parts += 1
@@ -110,13 +116,95 @@ test(
 				expect(d.CanQuery).toBe(false)
 				local ichi = d.CFrame.Position
 				expect(math.abs(ichi.X) <= 400 and math.abs(ichi.Z + 4500) <= 650).toBe(true)
-			elseif d:IsA("Fire") then
-				hi += 1
+				expect(ichi.Y > -1).toBe(true)
+			elseif d:IsA("PointLight") then
+				akari += 1
+				expect(d.Shadows).toBe(false)
+				expect(d.Range <= 60).toBe(true)
+			elseif d:IsA("ParticleEmitter") then
+				if d.Name == "Honoo" then
+					honoo += 1
+				elseif d.Name == "Hinoko" then
+					hinoko += 1
+				elseif d.Name == "Kemuri" then
+					kemuri += 1
+				end
 			end
+			-- 前の版の炎（Fire・Smoke の Instance）は使わない
+			expect(d:IsA("Fire") or d:IsA("Smoke")).toBe(false)
 		end
 		expect(parts).toBe(#list)
-		expect(hi).toBe(3)
-		expect(aru(out, `城の見た目 {#list}`)).toBe(true)
+		expect(akari).toBe(kazu.akari)
+		expect(honoo).toBe(kazu.honoo)
+		expect(hinoko).toBe(kazu.honoo)
+		expect(kemuri).toBe(kazu.kemuri)
+		expect(akari <= 60 and honoo <= 45).toBe(true)
+		expect(
+			aru(
+				out,
+				`城の見た目 {#list}（版 {Iga2ShinShiro.VERSION}、明かり {kazu.akari}、炎 {kazu.honoo}、煙 {kazu.kemuri}`
+			)
+		).toBe(true)
+	end
+)
+
+test(
+	"城の見た目は、まとまりごとの Model（Atomic。天守だけ Persistent）で、部品の形・向き・透かしが並びのとおり",
+	function()
+		local s = sekai()
+		Iga2ShinKukaku.run(s.env, "place")
+		local shiro = s.stages:FindFirstChild("Iga2Shin"):FindFirstChild(Iga2ShinShiro.FOLDER) :: any
+		local list = Iga2ShinShiro.buhinOf(Iga2ShinShiro.koseiOf(haichi) :: Iga2ShinShiro.Kosei)
+		local groups: { [string]: boolean } = {}
+		local kusabi, enchu, tama, mienai = 0, 0, 0, 0
+		for _, buhin in list do
+			groups[buhin.group] = true
+			local model = shiro:FindFirstChild(buhin.group) :: any
+			local part = model:FindFirstChild(buhin.name) :: any
+			expect(part ~= nil).toBe(true)
+			local p = part.CFrame.Position
+			expect(math.abs(p.X - buhin.x) < 0.01 and math.abs(p.Y - buhin.y) < 0.01).toBe(true)
+			expect(math.abs(p.Z - (buhin.z - 4500)) < 0.01).toBe(true)
+			expect(math.abs(part.Size.X - buhin.sx) < 0.01 and math.abs(part.Size.Y - buhin.sy) < 0.01).toBe(true)
+			expect(part.Shape).toBe((roblox.Enum.PartType :: any)[buhin.shape or "Block"])
+			if buhin.shape == "Wedge" then
+				kusabi += 1
+				-- くさびの高い端（ローカルの +Z）は、上から見て (sin yaw, cos yaw) を向く
+				local zv = part.CFrame.ZVector
+				expect(math.abs(zv.X - math.sin(math.rad(buhin.yaw))) < 0.001).toBe(true)
+				expect(math.abs(zv.Z - math.cos(math.rad(buhin.yaw))) < 0.001).toBe(true)
+				expect(math.abs(zv.Y) < 0.001).toBe(true)
+			elseif buhin.shape == "Cylinder" then
+				enchu += 1
+				if buhin.roll == 90 and buhin.yaw == 0 then
+					-- 縦の円柱は、軸（ローカルの X）が上を向く
+					expect(math.abs(part.CFrame.XVector.Y - 1) < 0.001).toBe(true)
+				end
+			elseif buhin.shape == "Ball" then
+				tama += 1
+			end
+			if buhin.transparency == 1 then
+				mienai += 1
+				expect(part.Transparency).toBe(1)
+				expect(part.CastShadow).toBe(false)
+			end
+		end
+		expect(kusabi > 300 and enchu > 100 and tama > 100 and mienai > 30).toBe(true)
+		local matomari = 0
+		for _, model in shiro:GetChildren() do
+			matomari += 1
+			expect(model:IsA("Model")).toBe(true)
+			expect(groups[model.Name]).toBe(true)
+			local mode = if model.Name == "Tenshu"
+				then roblox.Enum.ModelStreamingMode.Persistent
+				else roblox.Enum.ModelStreamingMode.Atomic
+			expect(model.ModelStreamingMode).toBe(mode)
+		end
+		local kazu = 0
+		for _ in groups do
+			kazu += 1
+		end
+		expect(matomari).toBe(kazu)
 	end
 )
 
@@ -135,6 +223,9 @@ test("確かめるだけ（check）では何も変えず、編集中のプレー
 	local yomenai = sekai()
 	yomenai.env.shiro = nil
 	expect(aru(Iga2ShinKukaku.run(yomenai.env, "place"), "止めた: 配置の構成")).toBe(true)
+	local kumenai = sekai()
+	kumenai.env.kumitate = nil
+	expect(aru(Iga2ShinKukaku.run(kumenai.env, "place"), "止めた: 配置の構成")).toBe(true)
 	local config = sekai()
 	config.env.mon = nil
 	expect(aru(Iga2ShinKukaku.run(config.env, "place"), "止めた: Shared.Mejirushi か Shared.Config")).toBe(true)

@@ -7,8 +7,8 @@
 -- - Floor: 平らな床（サーバーが作っていた灰箱の床と同じ大きさ・位置・色。KukakuService.tsukuruKariKukaku）
 -- - SotoKabeKita・Minami・Higashi・Nishi: 外周の壁（門の壁と同じ高さ・厚み・色）
 -- - Mejirushi.Bounds: 区画の範囲の目印（タグ Mejirushi）
--- - Shiro: 城の見た目（部品の並びは src/shared/Iga2ShinShiro.luau。サーバーが灰箱に重ねていたものと同じ。見た目だけで、
---   当たり・接触・空間クエリなし）
+-- - Shiro: 城の見た目（部品の並びは src/shared/Iga2ShinShiro.luau、組み立ては src/shared/Iga2ShinShiroKumitate.luau。
+--   サーバーが灰箱に重ねるものと同じ。見た目だけで、当たり・接触・空間クエリなし。炎・煙・明かりつき）
 -- 置かない物（今までどおりコードが出撃のたびに作る）
 -- - 拠点・つながり・出撃地点の目印（HaichiService が配置の構成 shikenMejirushi から作る）と、門の壁と扉（MonService）。
 --   位置がまだ仮の値なので、構成に持ったままにする。固まったら目印もプレースへ移す
@@ -38,11 +38,17 @@ local Vector3 = if roblox then roblox.Vector3 else Vector3
 local CFrame = if roblox then roblox.CFrame else CFrame
 local Color3 = if roblox then roblox.Color3 else Color3
 local Enum = if roblox then roblox.Enum else Enum
+local Vector2 = if roblox then roblox.Vector2 else Vector2
+local NumberRange = if roblox then roblox.NumberRange else NumberRange
+local NumberSequence = if roblox then roblox.NumberSequence else NumberSequence
+local NumberSequenceKeypoint = if roblox then roblox.NumberSequenceKeypoint else NumberSequenceKeypoint
+local ColorSequence = if roblox then roblox.ColorSequence else ColorSequence
+local ColorSequenceKeypoint = if roblox then roblox.ColorSequenceKeypoint else ColorSequenceKeypoint
 
 local Iga2ShinKukaku = {}
 
 Iga2ShinKukaku.PLACE_ID = 115094692564083
-Iga2ShinKukaku.VERSION = "2026-11-21.1"
+Iga2ShinKukaku.VERSION = "2026-11-21.2"
 Iga2ShinKukaku.STAGE = "Iga2Shin"
 Iga2ShinKukaku.MARK = "Iga2ShinKukaku"
 Iga2ShinKukaku.HOKAN = "Iga2ShinKukakuHokan"
@@ -53,14 +59,15 @@ Iga2ShinKukaku.YUKA_COLOR = { 107, 140, 71 }
 Iga2ShinKukaku.BOUNDS_TAKASA = 100
 Iga2ShinKukaku.BOUNDS_COLOR = { 120, 180, 255 }
 
--- 流す環境。shiro は Shared.Iga2ShinShiro、haichi は Shared.Haichi の Iga2Shin の構成、mon は Config.Mon、
--- mejirushi は Shared.Mejirushi（名前とタグ）
+-- 流す環境。shiro は Shared.Iga2ShinShiro、kumitate は Shared.Iga2ShinShiroKumitate、haichi は Shared.Haichi の Iga2Shin の
+-- 構成、mon は Config.Mon、mejirushi は Shared.Mejirushi（名前とタグ）
 export type Env = {
 	placeId: number,
 	isRunning: boolean,
 	workspace: any,
 	serverStorage: any,
 	shiro: any,
+	kumitate: any,
 	haichi: any,
 	mon: { Takasa: number, Atsusa: number, KabeColor: { number } }?,
 	mejirushi: { STAGES: string, FOLDER: string, BOUNDS: string, TAG: string }?,
@@ -73,8 +80,33 @@ local function rgb(color: { number }): any
 	return Color3.fromRGB(color[1], color[2], color[3])
 end
 
--- 区画のフォルダを親なしで組む。部品の数（床・壁・範囲と、城の見た目）も返す
-function Iga2ShinKukaku.build(env: Env, stamp: string): (any, { yuka: number, kabe: number, shiro: number, hi: number })
+-- 組み立て（Iga2ShinShiroKumitate.kumu）へ渡す、Roblox の型と Instance
+Iga2ShinKukaku.API = {
+	Instance = Instance,
+	Vector3 = Vector3,
+	Vector2 = Vector2,
+	CFrame = CFrame,
+	Color3 = Color3,
+	Enum = Enum,
+	NumberRange = NumberRange,
+	NumberSequence = NumberSequence,
+	NumberSequenceKeypoint = NumberSequenceKeypoint,
+	ColorSequence = ColorSequence,
+	ColorSequenceKeypoint = ColorSequenceKeypoint,
+}
+
+-- 区画のフォルダを親なしで組む。部品の数（床・壁・範囲と、城の見た目・明かり・炎・煙）も返す
+function Iga2ShinKukaku.build(
+	env: Env,
+	stamp: string
+): (any, {
+	yuka: number,
+	kabe: number,
+	shiro: number,
+	akari: number,
+	honoo: number,
+	kemuri: number,
+})
 	local Shiro = env.shiro
 	local mejirushi = env.haichi.shikenMejirushi
 	local chushin = mejirushi.kariKukaku
@@ -142,53 +174,19 @@ function Iga2ShinKukaku.build(env: Env, stamp: string): (any, { yuka: number, ka
 	bounds.Parent = folder
 	folder.Parent = kukaku
 
-	-- 城の見た目（サーバーが灰箱に重ねていたものと同じ組み方。KukakuService.tsukuruShiro）
+	-- 城の見た目（サーバーが灰箱に重ねるものと同じ組み方。Shared.Iga2ShinShiroKumitate）。道具は床の上の面が高さ 0
 	local list = Shiro.buhinOf(Shiro.koseiOf(env.haichi))
-	local shiro = Instance.new("Folder")
-	shiro.Name = Shiro.FOLDER
-	shiro:SetAttribute(Shiro.MARK, Shiro.VERSION)
-	shiro:SetAttribute("Kazu", #list)
-	local groups: { [string]: any } = {}
-	local hiKazu = 0
-	for _, buhin in list do
-		local group = groups[buhin.group]
-		if not group then
-			group = Instance.new("Model")
-			group.Name = buhin.group
-			group.Parent = shiro
-			groups[buhin.group] = group
-		end
-		local part = Instance.new("Part")
-		part.Name = buhin.name
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanTouch = false
-		part.CanQuery = false
-		part.CastShadow = buhin.y + buhin.sy / 2 > Shiro.HIRATAI
-		part.Size = Vector3.new(buhin.sx, buhin.sy, buhin.sz)
-		part.CFrame = CFrame.new(chushin.x + buhin.x, buhin.y, chushin.z + buhin.z)
-			* CFrame.Angles(0, math.rad(buhin.yaw), 0)
-		part.Color = rgb(buhin.color)
-		part.Material = (Enum.Material :: any)[buhin.material]
-		part.TopSurface = Enum.SurfaceType.Smooth
-		part.BottomSurface = Enum.SurfaceType.Smooth
-		if buhin.hi then
-			hiKazu += 1
-			local hi = Instance.new("Fire")
-			hi.Size = 18
-			hi.Heat = 18
-			hi.Parent = part
-			local kemuri = Instance.new("Smoke")
-			kemuri.Size = 12
-			kemuri.Opacity = 0.25
-			kemuri.RiseVelocity = 10
-			kemuri.Color = Color3.fromRGB(60, 56, 54)
-			kemuri.Parent = part
-		end
-		part.Parent = group
-	end
+	local shiro, naiyo = env.kumitate.kumu(Iga2ShinKukaku.API, list, chushin.x, 0, chushin.z)
 	shiro.Parent = kukaku
-	return kukaku, { yuka = 1, kabe = #sotoKabe, shiro = #list, hi = hiKazu }
+	return kukaku,
+		{
+			yuka = 1,
+			kabe = #sotoKabe,
+			shiro = naiyo.buhin,
+			akari = naiyo.akari,
+			honoo = naiyo.honoo,
+			kemuri = naiyo.kemuri,
+		}
 end
 
 local function hokanOf(env: Env): (any, boolean)
@@ -253,25 +251,30 @@ function Iga2ShinKukaku.run(env: Env, mode: string): string
 
 	-- 何も変えずに確かめる
 	local mejirushi = env.haichi and env.haichi.shikenMejirushi
-	if not env.shiro or not mejirushi or not mejirushi.kariKukaku then
+	if not env.shiro or not env.kumitate or not mejirushi or not mejirushi.kariKukaku then
 		return stop(
-			"配置の構成（Haichi の Iga2Shin の shikenMejirushi と区画の中心）か、城の部品の並び（Shared.Iga2ShinShiro）が読めない"
+			"配置の構成（Haichi の Iga2Shin の shikenMejirushi と区画の中心）か、城の部品の並びと組み立て（Shared.Iga2ShinShiro・Iga2ShinShiroKumitate）が読めない"
 		)
 	end
 	local kosei = env.shiro.koseiOf(env.haichi)
 	if not kosei then
 		return stop("配置の構成の門が読めない")
 	end
-	local kazu = #env.shiro.buhinOf(kosei)
-	if kazu > env.shiro.BUHIN_MAX then
-		return stop(`城の部品が {kazu}（上限 {env.shiro.BUHIN_MAX}）`)
+	local kazu = env.shiro.kazuOf(env.shiro.buhinOf(kosei))
+	if kazu.buhin > env.shiro.BUHIN_MAX then
+		return stop(`城の部品が {kazu.buhin}（上限 {env.shiro.BUHIN_MAX}）`)
+	end
+	if kazu.akari > env.shiro.AKARI_MAX or kazu.honoo > env.shiro.HONOO_MAX then
+		return stop(
+			`城の明かりが {kazu.akari}（上限 {env.shiro.AKARI_MAX}）、炎が {kazu.honoo}（上限 {env.shiro.HONOO_MAX}）`
+		)
 	end
 
 	-- 親なしで組む
 	local kukaku, naiyo = Iga2ShinKukaku.build(env, stamp)
 	table.insert(
 		lines,
-		`床 {naiyo.yuka}、外周の壁 {naiyo.kabe}、範囲 1、城の見た目 {naiyo.shiro}（版 {env.shiro.VERSION}、炎 {naiyo.hi}、兵站だけのつながり {#kosei.heitanTsunagari}）、区画の中心 ({mejirushi.kariKukaku.x}, {mejirushi.kariKukaku.z})`
+		`床 {naiyo.yuka}、外周の壁 {naiyo.kabe}、範囲 1、城の見た目 {naiyo.shiro}（版 {env.shiro.VERSION}、明かり {naiyo.akari}、炎 {naiyo.honoo}、煙 {naiyo.kemuri}、兵站だけのつながり {#kosei.heitanTsunagari}）、区画の中心 ({mejirushi.kariKukaku.x}, {mejirushi.kariKukaku.z})`
 	)
 	if mode == "check" then
 		kukaku:Destroy()
@@ -346,6 +349,7 @@ function Iga2ShinKukaku.studioEnv(): Env
 		workspace = workspace,
 		serverStorage = game:GetService("ServerStorage"),
 		shiro = yomu("Iga2ShinShiro"),
+		kumitate = yomu("Iga2ShinShiroKumitate"),
 		haichi = if haichi then haichi.get(Iga2ShinKukaku.STAGE) else nil,
 		mon = if config then config.Mon else nil,
 		mejirushi = mejirushi,

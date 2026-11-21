@@ -487,7 +487,7 @@ local function updateMarker(entry: Entry)
 		created.CanQuery = false
 		created.CastShadow = false
 		created.Material = Enum.Material.Neon
-		created.Transparency = MARKER_TRANSPARENCY
+		created.Transparency = Config.Kyoten.BanToumei[entry.state.stageId or ""] or MARKER_TRANSPARENCY
 		created.Size = Vector3.new(entry.size.X, MARKER_THICKNESS, entry.size.Z)
 		-- 範囲の地面の一番高い面（無ければ目印の底面）から少し浮かせて敷く（地面と同じ高さの面がちらつかないように）。
 		-- 探した一番高い面を Attribute の Jimen に書く（窓口で確かめる用）

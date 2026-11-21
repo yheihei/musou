@@ -1427,6 +1427,8 @@ export type KyotenSection = {
 	Taikyu: { [string]: { Kyoten: number, Honjin: number } },
 	-- 試験のためにステージと今の所属の軍で替える耐久の上限（#134）。ステージ ID と軍の名前で引き、無ければ Taikyu
 	StageTaikyu: { [string]: { [string]: { Kyoten: number, Honjin: number, ById: { [string]: number }? } } },
+	-- 拠点の範囲に敷く軍の色の板の透け具合を、ステージ ID から引く。無いステージは KyotenService の値（0.85）
+	BanToumei: { [string]: number },
 	-- 制圧した直後の耐久の、制圧した軍の上限に対する割合
 	SeiatsuRate: number,
 	GeninGekiha: number,
@@ -7012,6 +7014,8 @@ local Config: Config = {
 		-- 出会いが流れないよう、五の砦だけ敵軍の耐久を 200 にする（ById。拠点 ID から引く上限。ほかの砦は Taikyu と同じ 80 で、
 		-- 兵は 60 以下。耐久の残りは守備のいない減りで落ちる）
 		StageTaikyu = { Iga2Shin = { Tekigun = { Kyoten = 80, Honjin = 300, ById = { Toride5 = 200 } } } },
+		-- 夜の景色（Keshiki 節の Iga2Shin）では光る板が床より明るく浮くので薄くする。0.93 で赤と青が分かり、床の模様も残った（画面で合わせた。#154）
+		BanToumei = { Iga2Shin = 0.93 },
 		-- 制圧した直後の耐久。制圧した軍の上限に掛ける割合。1 は満耐久で、制圧した直後と取り返した直後は新しい所属の上限から
 		-- 始まる（#134 の PM判断 2026-10-22 15:36・本人の「占領直後に取り返される往復でテンポが悪い」。前は 0.5）。
 		-- 守備の補充では耐久を戻さない
@@ -8211,7 +8215,8 @@ local Config: Config = {
 					Haze = 1.6,
 				},
 				Iro = { Brightness = 0.02, Contrast = 0.16, Saturation = 0.08, TintColor = { 214, 224, 255 } },
-				Bloom = { Intensity = 1, Size = 30, Threshold = 0.95 },
+				-- しきいを上げて、月明かりの当たる漆喰や石垣がにじまず、炎と窓の灯りだけがにじむようにする
+				Bloom = { Intensity = 0.7, Size = 20, Threshold = 1.1 },
 				SunRays = { Intensity = 0, Spread = 0.5 },
 				Kumo = { Cover = 0.6, Density = 0.6, Color = { 86, 70, 84 } },
 			},
