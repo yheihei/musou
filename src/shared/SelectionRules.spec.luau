@@ -63,13 +63,35 @@ test(
 	"試験用ステージは、開発確認用の欄を出している間、開放を問わずリーダーが選べる",
 	function()
 		expect(Stages.SHIKEN_ENTRY).toBe(true)
-		for _, id in { "Test", "Iga1Haiboku" } do
+		for _, id in { "Test", "Iga2Shin" } do
 			expect(Haichi.isReady(id)).toBe(true)
 			expect(SelectionRules.checkStage(LEADER, id, {})).toBe(nil)
 			expect(SelectionRules.checkStage(MEMBER, id, {})).toBe("NotLeader")
 			-- もう一度挑むときも、選んだステージを残す
 			expect(SelectionRules.keepsStage(id, {})).toBe(true)
 		end
+	end
+)
+
+test(
+	"内部の試験用ステージ（伊賀1・敗北確認と軍団の帳簿）は、開発確認用の欄を出している間も、開放済みでも選択と出撃を断る（#117）",
+	function()
+		expect(Stages.SHIKEN_ENTRY).toBe(true)
+		for _, id in { "Iga1Haiboku", "Iga1Gundan" } do
+			-- 配置の準備はできていて、定義も引ける（窓口の Shutsugeki <名前> <ステージ ID> のため）
+			expect(Haichi.isReady(id)).toBe(true)
+			expect(Stages.get(id) ~= nil).toBe(true)
+			for _, unlocked in { {}, { id } } do
+				expect(SelectionRules.checkStageId(id, unlocked)).toBe("UnknownStage")
+				expect(SelectionRules.checkStage(LEADER, id, unlocked)).toBe("UnknownStage")
+				expect(SelectionRules.checkShutsugeki(LEADER, id, unlocked, true)).toBe("UnknownStage")
+				-- 前に選んだ古い ID は、もう一度挑むときに残さない
+				expect(SelectionRules.keepsStage(id, unlocked)).toBe(false)
+			end
+		end
+		-- 通常の伊賀1と新しい配置は変わらない
+		expect(SelectionRules.checkStage(LEADER, "Iga1", { "Iga1" })).toBe(nil)
+		expect(SelectionRules.checkStage(LEADER, "Iga2Shin", {})).toBe(nil)
 	end
 )
 
@@ -107,7 +129,8 @@ test(
 		end
 		expect(SelectionRules.checkCharacter(MEMBER, "Hayate", stage, {})).toBe("Shuryo")
 		expect(SelectionRules.checkCharacter(MEMBER, "ShikenJonin4", stage, {})).toBe("NpcInStage")
-		expect(SelectionRules.checkShutsugeki(LEADER, "Iga1Haiboku", {}, true)).toBe(nil)
+		-- 画面からの出撃は断る（#117。窓口の Shutsugeki はステージを直に引くので、キャラクターの判定だけを使う）
+		expect(SelectionRules.checkShutsugeki(LEADER, "Iga1Haiboku", {}, true)).toBe("UnknownStage")
 	end
 )
 

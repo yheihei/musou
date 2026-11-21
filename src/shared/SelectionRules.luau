@@ -120,6 +120,10 @@ function SelectionRules.checkStageId(stageId: string, unlocked: { string }): Rej
 	if not stage then
 		return "UnknownStage"
 	end
+	-- 内部の試験用ステージは、開発確認用の欄を出している間も選べない（#117。窓口の Shutsugeki はここを通らない）
+	if stage.naibu then
+		return "UnknownStage"
+	end
 	if stage.shiken then
 		if not Stages.SHIKEN_ENTRY then
 			return "UnknownStage"

@@ -58,6 +58,10 @@ export type Stage = {
 	eventScenes: EventScenes,
 	-- 試験用ステージか。ストーリーに属さず、進行に出さない。出撃前の画面には開発確認用として出す（SHIKEN_ENTRY）
 	shiken: boolean?,
+	-- 窓口と spec だけで使う内部の試験用ステージか（#117 の PM判断 2026-11-21。本人「テスト用の伊賀1のステージとかは消しといて」）。
+	-- 開発確認用の欄に並べず、通常の選択（選び直し・出撃・古い ID の切符）も断る。定義と配置は残し、
+	-- 窓口の Shutsugeki <名前> <ステージ ID> では出られる
+	naibu: boolean?,
 	-- 道の障壁（#129 の可逆の試験。MichiShohekiService）を出撃の間だけ置くか。通れる範囲（拠点の広場・つながりの道・
 	-- 出撃と退避の足場）の外側に岩壁と柵を置き、プレイヤーも両軍の NPC も道の外を横切れなくする。省くと置かない。
 	-- 窓口の SetMichiShoheki で上書きできる。正式な地形（#37）ができたら、地形で通れなくしてこの項目を外す
@@ -132,7 +136,7 @@ local definitions: { [string]: Stage } = {
 	},
 	-- 伊賀1・敗北確認（#134）。伊賀第1ステージの仮版と同じ区画・拠点・つながりで、敵軍の上忍を4人にして攻めさせる
 	-- 試験用の設定（配置は Haichi.luau の Iga1Haiboku）。負ける流れとリザルトからの戻りを確かめるために、
-	-- 開発確認用の欄から選ぶ。試験用ステージなので、勝っても進行（開放とクリア）に記録しない。
+	-- 窓口の Shutsugeki から出る（naibu。開発確認用の欄には出さない）。試験用ステージなので、勝っても進行（開放とクリア）に記録しない。
 	-- 戦況の台詞は伊賀第1ステージの表をそのまま出す
 	Iga1Haiboku = {
 		id = "Iga1Haiboku",
@@ -149,6 +153,7 @@ local definitions: { [string]: Stage } = {
 		kukaku = "Iga1",
 		eventScenes = {},
 		shiken = true,
+		naibu = true,
 		michiShoheki = true,
 		kyotenBan = true,
 		senkyoSerifu = "Iga1",
@@ -173,6 +178,7 @@ local definitions: { [string]: Stage } = {
 		eventScenes = IGA1_SCENES,
 		tochaku = IGA1_TOCHAKU,
 		shiken = true,
+		naibu = true,
 		michiShoheki = true,
 		kyotenBan = true,
 		senkyoSerifu = "Iga1",
@@ -339,11 +345,12 @@ function Stages.storyOf(clan: ClanId): { Stage }
 	return result
 end
 
--- クランの試験用ステージ（出撃前の画面の開発確認用の欄に、そのクランのストーリーと一緒に出す）。ID の順
+-- クランの試験用ステージ（出撃前の画面の開発確認用の欄に、そのクランのストーリーと一緒に出す）。ID の順。
+-- 内部の試験用ステージ（naibu）は並べない
 function Stages.shikenOf(clan: ClanId): { Stage }
 	local result = {}
 	for _, stage in definitions do
-		if stage.clan == clan and stage.shiken then
+		if stage.clan == clan and stage.shiken and not stage.naibu then
 			table.insert(result, stage)
 		end
 	end

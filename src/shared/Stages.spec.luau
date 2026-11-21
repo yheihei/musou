@@ -168,7 +168,7 @@ test("クランの試験用ステージを引け、ストーリーのステー�
 end)
 
 test(
-	"伊賀1・敗北確認は伊賀第1ステージと同じ区画で試験の首領の試験用ステージで、開発確認用の欄に出てストーリーには入らない",
+	"伊賀1・敗北確認は伊賀第1ステージと同じ区画で試験の首領の試験用ステージで、開発確認用の欄にもストーリーにも入らない（#117）",
 	function()
 		local iga1 = Stages.get("Iga1") :: Stages.Stage
 		local haiboku = Stages.get("Iga1Haiboku") :: Stages.Stage
@@ -199,7 +199,13 @@ test(
 		for _, stage in Stages.shikenOf("Iga") do
 			table.insert(shiken, stage.id)
 		end
-		expect(shiken).toEqual({ "Iga1Gundan", "Iga1Haiboku", "Iga2", "Iga2Shin", "Test" })
+		expect(shiken).toEqual({ "Iga2", "Iga2Shin", "Test" })
+		-- 内部の試験用ステージ。定義は窓口の出撃のために残す
+		expect(haiboku.naibu).toBe(true)
+		expect((Stages.get("Iga1Gundan") :: Stages.Stage).naibu).toBe(true)
+		for _, id in { "Iga1", "Iga2", "Iga2Shin", "Test" } do
+			expect((Stages.get(id) :: Stages.Stage).naibu).toBe(nil)
+		end
 		for _, stage in Stages.storyOf("Iga") do
 			expect(stage.id).toBe("Iga1")
 		end
