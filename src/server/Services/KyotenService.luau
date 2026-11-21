@@ -1160,9 +1160,8 @@ end
 -- 拠点が無償で兵を出す間（Gundan 節の KyotenHojuMugen）は、予備兵が尽きても補充できるので、理由は孤立だけ
 local function hojuFunoOf(entry: Entry): Kyoten.HojuFuno?
 	local koritsu = koritsuOf(entry.state.id)
-	-- 敵軍に補充を持たせないステージ（Stages.luau の tekiHojuNashi。#159）の敵軍の拠点は、無償にせず予備兵（0）で見る
+	-- 敵軍に予備兵を持たせないステージ（Stages.luau の tekiHojuNashi。#159）の敵軍の拠点も無償（本人 2026-11-21 夜「無限に出てほしい」）
 	local musho = Config.Gundan.KyotenHojuMugen
-		and not (entry.state.gun == "Tekigun" and Stages.tekiHojuNashiKa(StageService.getStage()))
 	local yobihei = if koritsu or musho then nil else (hojuMotoOf(entry))
 	return Kyoten.hojuFunoOf(koritsu, yobihei)
 end

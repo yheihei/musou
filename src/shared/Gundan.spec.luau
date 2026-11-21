@@ -2394,36 +2394,48 @@ test(
 )
 
 test(
-	"伊賀2 の新しい配置: 敵軍の軍団は予備兵 0 で始まり、拠点の守備は補充されず、総兵力は守備も数える。味方軍と、ほかのステージは今までどおり（#159）",
+	"伊賀2 の新しい配置: 敵軍の軍団は予備兵 0 で始まり、拠点の守備は伊賀1 と同じく無償で補充される。総兵力は将の軍団だけ。ほかのステージは今までどおり（#159）",
 	function()
-		local state = Gundan.forStage("Iga2Shin", PARAMS) :: Gundan.State
-		local tekiHei, mikataYobihei = 0, 0
+		-- 本番の設定と同じく、拠点の兵を帳簿から切り離す
+		local mugen = table.clone(PARAMS)
+		mugen.KyotenHojuMugen = true
+		local state = Gundan.forStage("Iga2Shin", mugen) :: Gundan.State
+		local shoHei, mikataYobihei = 0, 0
 		for _, gundan in Gundan.list(state) do
 			if gundan.gun == "Tekigun" then
+				-- 将も守備も予備兵 0（将は再起・増援なし）
 				expect(gundan.yobihei).toBe(0)
-				tekiHei += Gundan.genzaiheiOf(gundan)
+				if gundan.kind == "Jonin" then
+					shoHei += Gundan.genzaiheiOf(gundan)
+				end
 			else
 				mikataYobihei += gundan.yobihei
 			end
 		end
 		-- 味方軍は予備兵を持ったまま
 		expect(mikataYobihei > 0).toBe(true)
-		-- 敵軍の総兵力は、将の軍団だけでなく砦の守備も数える（補充が無いので、倒した分だけ減る）
-		expect(Gundan.soheiryokuOf(state, "Tekigun")).toBe(tekiHei)
-		expect(tekiHei).toBe(550)
-		-- 敵軍の砦の守備は、減っても補充されない（無償で足さない）
+		-- 敵軍の総兵力は、伊賀1 と同じく将の軍団だけ（砦の守備は入れない）。開始時は咲耶と狐白
+		expect(Gundan.soheiryokuOf(state, "Tekigun")).toBe(shoHei)
+		expect(shoHei).toBe(
+			(Haichi.heisuOf("Iga2Shin", "TekiSakuya") :: number) + (Haichi.heisuOf("Iga2Shin", "TekiKohaku") :: number)
+		)
+		-- 敵軍の砦の守備は、減ったら無償で補充される（本人 2026-11-21 夜「無限に出てほしい。じゃないと落とせない」）
 		local teki3 = getOf(state, "Teki3")
 		local mae = Gundan.genzaiheiOf(teki3)
 		expect(Gundan.sonmo(state, "Teki3", 25)).toBe(25)
-		expect(Gundan.kyotenHoju(state, "Teki3", 10)).toBe(0)
-		expect(Gundan.genzaiheiOf(teki3)).toBe(mae - 25)
-		expect(teki3.musho).toBe(0)
-		-- 取り返した拠点に、敵軍は守備を作れない（守備を出す軍団に予備兵が無い）
-		expect(Gundan.canCreateShubi(state, "Toride3", "Tekigun")).toBe(false)
-		-- 味方軍の拠点は今までどおり無償で補充される
+		expect(Gundan.kyotenHoju(state, "Teki3", 10)).toBe(10)
+		expect(Gundan.genzaiheiOf(teki3)).toBe(mae - 25 + 10)
+		expect(teki3.musho).toBe(10)
+		expect(teki3.yobihei).toBe(0)
+		-- 兵が尽きても、拠点を持っている間は出し続ける
+		expect(Gundan.sonmo(state, "Teki3", mae)).toBe(mae - 15)
+		expect(Gundan.kyotenHoju(state, "Teki3", 10)).toBe(10)
+		-- 将の軍団は補充されない（予備兵 0）
+		expect(Gundan.sonmo(state, "TekiSakuya", 20)).toBe(20)
+		expect(Gundan.kyotenHoju(state, "TekiSakuya", 10)).toBe(0)
+		-- 味方軍の拠点も無償で補充される
 		expect(Gundan.sonmo(state, "Mikata2", 20)).toBe(20)
 		expect(Gundan.kyotenHoju(state, "Mikata2", 10)).toBe(10)
-		expect(Gundan.canCreateShubi(state, "MikataKyoten", "Mikatagun")).toBe(true)
 		expectKensaOk(state)
 		-- ほかのステージの敵軍は予備兵を持ち、拠点は無償で補充される
 		for _, stageId in { "Iga1", "Iga2", "Test" } do

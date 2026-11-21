@@ -440,8 +440,8 @@ export type State = {
 	-- true の間は、拠点の補充と守備の部隊は予備兵を使わずに無償で出し（kyotenHoju・kyotenShubi）、総兵力・開始時の総兵力・
 	-- 損耗の内訳は上忍の軍団だけを数える（首領と守備の軍団＝拠点の兵は入れない）
 	kyotenMugen: boolean,
-	-- 予備兵と拠点の無償の補充を持たない軍（Stages.luau の tekiHojuNashi のステージの敵軍。#159。fromHaichi が入れる。無ければ nil）。
-	-- この軍の軍団は予備兵 0 で作り、拠点の兵も切り離さない（mugenKa が false。補充は予備兵の分＝0 で、総兵力は全軍団を数える）
+	-- 予備兵を持たない軍（Stages.luau の tekiHojuNashi のステージの敵軍。#159。fromHaichi が入れる。無ければ nil）。
+	-- この軍の軍団は予備兵 0 で作る（将の再起・増援なし）。拠点の兵は今までどおり帳簿から切り離す（無償の補充。本人 2026-11-21 夜）
 	hojuNashi: { [Gun.Gun]: boolean }?,
 	kiroku: Kiroku,
 }
@@ -771,9 +771,11 @@ local function mugenMotoOf(state: State, kyotenId: string, gun: Gun.Gun): Gundan
 	return if moto and moto.gun == gun then state.gundan[moto.gundan] else Gundan.shubiOf(state, kyotenId, gun)
 end
 
--- 軍 gun の拠点の兵を、帳簿の予備兵から切り離しているか（state.kyotenMugen で、予備兵を持たない軍でない）
-local function mugenKa(state: State, gun: Gun.Gun): boolean
-	return state.kyotenMugen and not (state.hojuNashi ~= nil and state.hojuNashi[gun] == true)
+-- 軍 gun の拠点の兵を、帳簿の予備兵から切り離しているか（state.kyotenMugen）。予備兵を持たない軍（state.hojuNashi）の拠点も
+-- 切り離す（本人 2026-11-21 夜「拠点は兵数とかないって想定」「無限に出てほしい。じゃないと落とせない」「伊賀1はそうなってた」。
+-- 予備兵を持たないのは将の軍団だけで、拠点は伊賀1 と同じく耐久が 0 になるまで無償で兵を出す）
+local function mugenKa(state: State, _gun: Gun.Gun): boolean
+	return state.kyotenMugen
 end
 
 -- 軍 gun が予備兵を持たない軍か（state.hojuNashi）
