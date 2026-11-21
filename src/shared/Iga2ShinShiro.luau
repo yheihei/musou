@@ -32,7 +32,7 @@ local MichiShoheki = require("./MichiShoheki")
 
 local Iga2ShinShiro = {}
 
-Iga2ShinShiro.VERSION = "2026-11-21.4"
+Iga2ShinShiro.VERSION = "2026-11-21.6"
 Iga2ShinShiro.STAGE = "Iga2Shin"
 Iga2ShinShiro.FOLDER = "Shiro"
 Iga2ShinShiro.MARK = "Iga2ShinShiro"
@@ -153,11 +153,11 @@ Iga2ShinShiro.OOKII = {
 local HONOO_WARIATE: { [string]: number } = {
 	Tenshu = 3,
 	Ie = 7,
-	Sumiyagura = 3,
-	Yagura = 4,
+	Sumiyagura = 4,
+	Yagura = 5,
 	Toride = 12,
-	Mon = 8,
-	Michi = 7,
+	Mon = 9,
+	Michi = 5,
 }
 local AKARI_WARIATE: { [string]: number } = {
 	Toro = 12,
@@ -1109,6 +1109,27 @@ local function yaguramon(k: Kumi, mon: Mon)
 	local w = wakuOf(k, `Yaguramon{mon.id}`, mon.x, mon.z, 0)
 	monSode(w, mon.haba / 2)
 	monYagura(w, mon.haba, Iga2ShinShiro.KABE_TAKASA, false)
+	-- 出撃地点にいちばん近い門だけ、櫓の屋根の端が燃えている。開幕の正面に火と煙を見せる（#154 の PM判断 2026-11-21「開幕」）。
+	-- 扉の高さより上なので、口と開閉の見え方には掛からない
+	local saisho = (k.kosei.shutsugeki or {})[1]
+	if saisho then
+		local chikai = mon
+		for _, hoka in k.monList do
+			if
+				(hoka.x - saisho.x) ^ 2 + (hoka.z - saisho.z) ^ 2
+				< (chikai.x - saisho.x) ^ 2 + (chikai.z - saisho.z) ^ 2
+			then
+				chikai = hoka
+			end
+		end
+		if chikai == mon then
+			hiOku(w, "Mon", mon.haba / 2 + 6, Iga2ShinShiro.KABE_TAKASA + 23, 0, 6, true, {
+				range = 46,
+				brightness = 2.4,
+				color = HI_AKARI,
+			})
+		end
+	end
 	-- 扉の両脇の篝火（攻め寄せる側）と、向こう側の石灯籠
 	local a = if mon.kyotenA then k.kosei.kyoten[mon.kyotenA] else nil
 	local temae = if a and a.z < mon.z then -1 else 1
@@ -1763,7 +1784,8 @@ local function wakiYagura(k: Kumi)
 			return false
 		end
 		table.insert(oita, { x = x, z = z })
-		local yake = #oita % 4 == 2 or #oita % 4 == 3
+		-- 1 つ目（一の門のすぐ内側）も燃やす。出撃地点から門の壁ごしに火と煙が見える（開幕から炎上が分かるように。#154）
+		local yake = #oita == 1 or #oita % 4 == 2 or #oita % 4 == 3
 		if niju then
 			nijuyagura(wakuOf(k, `Nijuyagura{bangoOf(k, "Nijuyagura")}`, x, z, yaw), yake, yake, 0)
 		else

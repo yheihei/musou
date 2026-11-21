@@ -184,7 +184,7 @@ test(
 	"同じ構成からは同じ部品が組め、数は上限の内。まとまりの中で名前が重ならず、形と寸法が正しい",
 	function()
 		expect(Iga2ShinShiro.buhinOf(kosei)).toEqual(list)
-		expect(Iga2ShinShiro.VERSION).toBe("2026-11-21.4")
+		expect(Iga2ShinShiro.VERSION).toBe("2026-11-21.6")
 		expect(Iga2ShinShiro.BUHIN_MAX <= 2600).toBe(true)
 		expect(#list > 1500).toBe(true)
 		expect(#list <= Iga2ShinShiro.BUHIN_MAX).toBe(true)
