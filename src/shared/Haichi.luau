@@ -124,10 +124,21 @@ export type RakusekiMejirushi = { id: string, kyotenA: string?, kyotenB: string?
 -- プレースから読んだ退避地点の目印。Attribute の Kyoten が無ければ nil
 export type TaihiMejirushi = { id: string, kyoten: string? }
 
+-- 兵站だけのつながり（#159 の PM判断 2026-11-21。本人「敵拠点⑧と①をつなげて」「門があって通れない」「兵站は切らない」）。
+-- 兵站線と孤立の計算・兵站線の表示には入れるが、道ではない。プレイヤーも両軍の部隊・上忍・増援も通れず、経路にも選ばない
+-- （tsunagari に入れない。歩く側はどこも tsunagari だけを読む）。keiyuten は表示の線がたどる点で、区画の中心からの位置
+export type HeitanTsunagari = {
+	kyotenA: string,
+	kyotenB: string,
+	keiyuten: { { x: number, z: number } }?,
+}
+
 export type Haichi = {
 	stageId: string,
 	kyoten: { Kyoten },
 	tsunagari: { Tsunagari },
+	-- 兵站だけのつながり。省くと無い
+	heitanTsunagari: { HeitanTsunagari }?,
 	butai: { Butai },
 	-- 敵軍の上忍と首領が持ち込む秘計（枚の順）。キャラクター ID から引く。持ち込まない上忍と首領は入れない
 	mochikomi: { [string]: { string } }?,
@@ -393,7 +404,9 @@ definitions.Iga2 = {
 --                                                                                   └ 三の門 — 六の砦 — 七の砦 — 最後の門 — 脱出地点（外）
 -- - 門のある壁（mon）が区画を東西に端から端まで仕切るので、門の口のほかは通れない。一の門だけ開始時に開いている
 -- - 味方軍の本陣は外のハヤテの陣（首領ハヤテ）。味方拠点は一の砦・二の砦を挟むので開始時は孤立している（koritsuKa）。
---   敵軍の本陣は七の砦（首領は置かない）。一〜三の砦は味方拠点を挟むので開始時は孤立している
+--   敵軍の本陣は七の砦（首領は置かない）。一〜三の砦は、道では味方拠点を挟んで切れているが、兵站だけのつながり
+--   （heitanTsunagari。一の砦—八の砦と三の砦—八の砦。どちらも二の門の壁の開かない門 (-120, 0) を通る）で敵軍の兵站線に
+--   入る（#159 の PM判断 2026-11-21。敵軍に開始時の孤立なし）。この 2 本は歩けず、両軍の経路・増援にも入らない
 -- - 咲耶と狐白の仮の役は二の砦から味方拠点を攻める（敵軍の部隊は敵軍の拠点から始める決まりなので、隣から寄せる）。
 --   この最初の出会いの 2 人は、撃破されたら再起しない（saikiNashi。再起先の六の砦から、閉じた三の門をデータの上で抜けて
 --   来ていた。2026-11-20 の Studio。七の砦の 2 度目の出会いは別の ID の待つ部隊で、今までどおり）
@@ -431,6 +444,12 @@ definitions.Iga2Shin = {
 		{ kyotenA = "Toride5", kyotenB = "Toride6" },
 		{ kyotenA = "Toride6", kyotenB = "Toride7" },
 		{ kyotenA = "Toride7", kyotenB = "DasshutsuChi" },
+	},
+	heitanTsunagari = {
+		-- 本人の地図の ①—⑧。二の砦・味方拠点と三の砦の間（x -120）を南北に通り、二の門の壁を開かない門で越える
+		{ kyotenA = "Toride1", kyotenB = "Toride8", keiyuten = { { x = -120, z = 300 }, { x = -120, z = 0 } } },
+		-- 三の砦も敵軍の兵站線へ（PM判断の「E3 も切れているならつなぐ」。同じ開かない門を通る。開発の仮の置き方）
+		{ kyotenA = "Toride3", kyotenB = "Toride8", keiyuten = { { x = -120, z = 60 }, { x = -120, z = 0 } } },
 	},
 	butai = {
 		{ id = "Mikata1", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "HayateJin" },
@@ -546,7 +565,7 @@ definitions.Iga2Shin = {
 			oiKyokai = { moto = "Toride7", saki = "Toride6" },
 		},
 	},
-	koritsuKa = { "MikataKyoten", "DasshutsuChi", "Toride1", "Toride2", "Toride3" },
+	koritsuKa = { "MikataKyoten", "DasshutsuChi" },
 	shikenMejirushi = {
 		kukakuSizeX = 800,
 		kukakuSizeZ = 1300,
@@ -658,6 +677,15 @@ function Haichi.pairKey(kyotenA: string, kyotenB: string): string
 		return `{kyotenA}-{kyotenB}`
 	end
 	return `{kyotenB}-{kyotenA}`
+end
+
+-- 兵站線の計算に使うつながり（道のつながりに、兵站だけのつながりを足したもの）。歩く経路には使わない
+function Haichi.heitanMichiOf(haichi: Haichi): { Tsunagari }
+	local list: { Tsunagari } = table.clone(haichi.tsunagari)
+	for _, tsunagari in haichi.heitanTsunagari or {} do
+		table.insert(list, { kyotenA = tsunagari.kyotenA, kyotenB = tsunagari.kyotenB })
+	end
+	return list
 end
 
 -- 軍の本陣の拠点 ID。無ければ nil
@@ -1163,7 +1191,26 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 	for _, kyoten in haichi.kyoten do
 		table.insert(heitansenKyoten, { id = kyoten.id, gun = kyoten.gun, honjin = kyoten.honjin })
 	end
-	local result = Heitansen.compute(heitansenKyoten, haichi.tsunagari)
+	local michiKey: { [string]: boolean } = {}
+	for _, tsunagari in haichi.tsunagari do
+		michiKey[Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)] = true
+	end
+	local heitanKey: { [string]: boolean } = {}
+	for _, tsunagari in haichi.heitanTsunagari or {} do
+		local key = Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)
+		if not byId[tsunagari.kyotenA] or not byId[tsunagari.kyotenB] then
+			table.insert(problems, `兵站だけのつながり {key} の拠点が無い`)
+		elseif tsunagari.kyotenA == tsunagari.kyotenB then
+			table.insert(problems, `兵站だけのつながり {key} の両端が同じ拠点`)
+		elseif michiKey[key] then
+			table.insert(problems, `兵站だけのつながり {key} は道のつながりにもある`)
+		elseif heitanKey[key] then
+			table.insert(problems, `兵站だけのつながり {key} が重なっている`)
+		end
+		heitanKey[key] = true
+	end
+	-- 開始時の孤立は、兵站だけのつながりも入れた兵站線で測る
+	local result = Heitansen.compute(heitansenKyoten, Haichi.heitanMichiOf(haichi))
 	for _, gun in Gun.list do
 		local isolated = {}
 		for id in result[gun].isolated do

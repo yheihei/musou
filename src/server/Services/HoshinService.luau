@@ -298,6 +298,16 @@ end
 -- 方針の判断に渡す拠点の一覧
 local function kyotenInputs(): { Hoshin.Kyoten }
 	local result = {}
+	-- 兵站だけのつながり（配置の heitanTsunagari。#159）は、拠点の隣として渡す（孤立の判断だけが読み、道のりには入らない）
+	local heitanTonari: { [string]: { string } } = {}
+	local loaded = KyotenService.getHaichi()
+	for _, tsunagari in if loaded then loaded.heitanTsunagari else {} do
+		for _, pair in { { tsunagari.kyotenA, tsunagari.kyotenB }, { tsunagari.kyotenB, tsunagari.kyotenA } } do
+			local list = heitanTonari[pair[1]] or {}
+			heitanTonari[pair[1]] = list
+			table.insert(list, pair[2])
+		end
+	end
 	for _, kyoten in KyotenService.list() do
 		local center = KyotenService.centerOf(kyoten.id)
 		if center then
@@ -318,6 +328,7 @@ local function kyotenInputs(): { Hoshin.Kyoten }
 				kogeki = KyotenService.kogekiOf(kyoten.id) > 0,
 				honjin = kyoten.honjin,
 				shubiHeisu = shubiHeisu,
+				heitanTonari = heitanTonari[kyoten.id],
 			})
 		end
 	end

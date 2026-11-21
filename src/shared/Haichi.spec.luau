@@ -2,6 +2,7 @@
 local Config = require("./Config")
 local Gun = require("./Gun")
 local Haichi = require("./Haichi")
+local Heitansen = require("./Heitansen")
 local Stages = require("./Stages")
 local testkit = require("@testkit")
 
@@ -959,5 +960,120 @@ test(
 		for _, id in { "Teki3", "Teki4", "Teki7", "Mikata1", "Mikata2", "Mikata3" } do
 			expect(Haichi.heisuOf("Iga1", id, 4)).toBe(Haichi.heisuOf("Iga1", id))
 		end
+	end
+)
+
+-- 配置の開始時の孤立（軍ごとの、孤立した拠点 ID の名前の順）。tsunagari は兵站線の計算に使うつながり
+local function koritsuOf(haichi: Haichi.Haichi, tsunagari: { Haichi.Tsunagari }): { [string]: { string } }
+	local kyotenList: { Heitansen.Kyoten } = {}
+	for _, kyoten in haichi.kyoten do
+		table.insert(kyotenList, { id = kyoten.id, gun = kyoten.gun, honjin = kyoten.honjin })
+	end
+	local result = Heitansen.compute(kyotenList, tsunagari)
+	local koritsu = {}
+	for _, gun in Gun.list do
+		local ids = {}
+		for id in result[gun].isolated do
+			table.insert(ids, id)
+		end
+		table.sort(ids)
+		koritsu[gun] = ids
+	end
+	return koritsu
+end
+
+test(
+	"Iga2Shin は一の砦—八の砦と三の砦—八の砦を兵站だけでつなぎ、敵軍に開始時の孤立が無い。城の中の味方拠点と脱出地点は孤立のまま（#159）",
+	function()
+		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		local pairs = {}
+		for _, tsunagari in haichi.heitanTsunagari or {} do
+			table.insert(pairs, Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB))
+		end
+		table.sort(pairs)
+		expect(pairs).toEqual({ "Toride1-Toride8", "Toride3-Toride8" })
+		-- 兵站線（兵站だけのつながりも入れる）
+		expect(koritsuOf(haichi, Haichi.heitanMichiOf(haichi))).toEqual({
+			Mikatagun = { "DasshutsuChi", "MikataKyoten" },
+			Tekigun = {},
+		})
+		expect(haichi.koritsuKa).toEqual({ "MikataKyoten", "DasshutsuChi" })
+		-- 歩く道（tsunagari）だけでは、一〜三の砦は切れたまま（道を足していない）
+		expect(koritsuOf(haichi, haichi.tsunagari).Tekigun).toEqual({ "Toride1", "Toride2", "Toride3" })
+		expect(#haichi.tsunagari).toBe(10)
+		for _, tsunagari in haichi.heitanTsunagari or {} do
+			local key = Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)
+			for _, michi in haichi.tsunagari do
+				expect(Haichi.pairKey(michi.kyotenA, michi.kyotenB) == key).toBe(false)
+			end
+			-- 目印の道（歩く経由点）と門にも入れない
+			local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
+			for _, michi in mejirushi.tsunagari do
+				expect(Haichi.pairKey(michi.kyotenA, michi.kyotenB) == key).toBe(false)
+			end
+			for _, mon in mejirushi.mon or {} do
+				expect(Haichi.pairKey(mon.kyotenA, mon.kyotenB) == key).toBe(false)
+			end
+		end
+		-- 兵站だけのつながりを持つのはこのステージだけ
+		for stageId, other in Haichi.definitions do
+			if stageId ~= "Iga2Shin" then
+				expect(other.heitanTsunagari).toBe(nil)
+				expect(#Haichi.heitanMichiOf(other)).toBe(#other.tsunagari)
+			end
+		end
+	end
+)
+
+test(
+	"兵站だけのつながりは、拠点が無い・両端が同じ・道のつながりと重なる・二重、を検証で見つける。孤立の許可は兵站線で測り直す",
+	function()
+		local source = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		local stage = Stages.get("Iga2Shin") :: Stages.Stage
+		local function kaeta(changes: (Haichi.Haichi) -> ()): { string }
+			local copy = table.clone(source)
+			changes(copy)
+			return Haichi.validate(copy, stage)
+		end
+		expect(contains(
+			kaeta(function(haichi)
+				haichi.heitanTsunagari = { { kyotenA = "Toride1", kyotenB = "Nai" } }
+			end),
+			"兵站だけのつながり Nai-Toride1 の拠点が無い"
+		)).toBe(true)
+		expect(contains(
+			kaeta(function(haichi)
+				haichi.heitanTsunagari = { { kyotenA = "Toride1", kyotenB = "Toride1" } }
+			end),
+			"兵站だけのつながり Toride1-Toride1 の両端が同じ拠点"
+		)).toBe(true)
+		expect(contains(
+			kaeta(function(haichi)
+				haichi.heitanTsunagari = { { kyotenA = "Toride2", kyotenB = "Toride1" } }
+			end),
+			"兵站だけのつながり Toride1-Toride2 は道のつながりにもある"
+		)).toBe(true)
+		expect(contains(
+			kaeta(function(haichi)
+				haichi.heitanTsunagari = {
+					{ kyotenA = "Toride1", kyotenB = "Toride8" },
+					{ kyotenA = "Toride8", kyotenB = "Toride1" },
+					{ kyotenA = "Toride3", kyotenB = "Toride8" },
+				}
+			end),
+			"兵站だけのつながり Toride1-Toride8 が重なっている"
+		)).toBe(true)
+		-- 兵站だけのつながりを外すと、一〜三の砦の孤立が誤りになる（許可の表は計算し直した値）
+		local nashi = kaeta(function(haichi)
+			haichi.heitanTsunagari = nil
+		end)
+		for _, id in { "Toride1", "Toride2", "Toride3" } do
+			expect(contains(nashi, `開始時に Tekigun の拠点 {id} が孤立している`)).toBe(true)
+		end
+		-- 一の砦—八の砦だけでは、三の砦が切れたまま
+		local ippon = kaeta(function(haichi)
+			haichi.heitanTsunagari = { { kyotenA = "Toride1", kyotenB = "Toride8" } }
+		end)
+		expect(ippon).toEqual({ "開始時に Tekigun の拠点 Toride3 が孤立している" })
 	end
 )

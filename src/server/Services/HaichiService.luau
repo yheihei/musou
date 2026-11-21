@@ -110,6 +110,9 @@ export type Loaded = {
 	stageId: string,
 	kyoten: { LoadedKyoten },
 	tsunagari: { LoadedTsunagari },
+	-- 兵站だけのつながり（Haichi.luau の heitanTsunagari）。兵站線と表示だけが読み、歩く経路には使わない。
+	-- keiyuten は表示の線がたどる点
+	heitanTsunagari: { LoadedTsunagari },
 	butai: { Haichi.Butai },
 	shuryo: { LoadedShuryo },
 	-- 構成と目印の食い違い（警告に出したもの）
@@ -628,6 +631,7 @@ function HaichiService.load(stageId: string, partySize: number?): Loaded?
 		stageId = stageId,
 		kyoten = {},
 		tsunagari = {},
+		heitanTsunagari = {},
 		butai = table.clone(
 			if partySize then KaseiJonin.haichiOf(haichi, partySize, nil, stage).butai else haichi.butai
 		),
@@ -669,6 +673,22 @@ function HaichiService.load(stageId: string, partySize: number?): Loaded?
 			{ kyotenA = tsunagari.kyotenA, kyotenB = tsunagari.kyotenB, keiyuten = keiyuten }
 		)
 	end
+	-- 兵站だけのつながりは、両端の拠点の目印がある分だけ読む。表示の点は区画の中心からの位置で持つ
+	local bounds = KukakuService.bounds(stage.kukaku)
+	for _, tsunagari in haichi.heitanTsunagari or {} do
+		if kyotenParts[tsunagari.kyotenA] and kyotenParts[tsunagari.kyotenB] then
+			local keiyuten = {}
+			if bounds then
+				for _, point in tsunagari.keiyuten or {} do
+					table.insert(keiyuten, groundPoint(bounds.Position, point.x, point.z))
+				end
+			end
+			table.insert(
+				loaded.heitanTsunagari,
+				{ kyotenA = tsunagari.kyotenA, kyotenB = tsunagari.kyotenB, keiyuten = keiyuten }
+			)
+		end
+	end
 	for _, gun in Gun.list do
 		local characterId = if gun == "Mikatagun" then stage.shuryo.mikatagun else stage.shuryo.tekigun
 		local honjin = Haichi.honjinOf(haichi, gun)
@@ -699,6 +719,10 @@ local function summarize(loaded: Loaded, partySize: number?): { [string]: any }
 	for _, item in loaded.tsunagari do
 		table.insert(tsunagari, { pair = `{item.kyotenA}-{item.kyotenB}`, keiyuten = #item.keiyuten })
 	end
+	local heitanTsunagari = {}
+	for _, item in loaded.heitanTsunagari do
+		table.insert(heitanTsunagari, { pair = `{item.kyotenA}-{item.kyotenB}`, keiyuten = #item.keiyuten })
+	end
 	local butai = {}
 	for _, item in loaded.butai do
 		table.insert(butai, {
@@ -714,6 +738,7 @@ local function summarize(loaded: Loaded, partySize: number?): { [string]: any }
 		stageId = loaded.stageId,
 		kyoten = kyoten,
 		tsunagari = tsunagari,
+		heitanTsunagari = heitanTsunagari,
 		butai = butai,
 		shuryo = loaded.shuryo,
 		warnings = loaded.warnings,

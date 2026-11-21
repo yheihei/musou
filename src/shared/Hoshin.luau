@@ -143,6 +143,10 @@ export type Kyoten = {
 	honjin: boolean?,
 	-- 守備の兵数（範囲の中の、拠点の軍の部隊の兵数の和）。省くと 0
 	shubiHeisu: number?,
+	-- 兵站だけでつながる隣の拠点 ID（配置の heitanTsunagari。#159 の PM判断 2026-11-21）。本陣へのつながり（honjinConnected）だけが
+	-- 読み、道のり・今いる道・増援の経路（どれも Tsunagari の一覧だけを読む）には入らない。つながりの一覧ではなく拠点に持つのは、
+	-- 歩く側がつながりの一覧を作り直す所（上忍の世界・増援の迂回路）で通れる道に化けないようにするため。省くと無い
+	heitanTonari: { string }?,
 }
 
 export type Tsunagari = {
@@ -942,8 +946,8 @@ local function honjinOf(kyotenList: { Kyoten }, gun: Gun.Gun): string?
 	return nil
 end
 
--- 軍 gun の本陣から、gun の拠点と gun が兵站線で通れるつながり（heitansen。省けば blocked）だけをたどって着ける拠点（本陣へ
--- つながった拠点）。自軍の落石だけで塞がれたつながりは、兵站線では通れるので数える（#114 の PM判断 2026-10-24 15:45）。
+-- 軍 gun の本陣から、gun の拠点と gun が兵站線で通れるつながり（heitansen。省けば blocked）と、拠点の兵站だけのつながり
+-- （heitanTonari）だけをたどって着ける拠点（本陣へつながった拠点）。自軍の落石だけで塞がれたつながりは、兵站線では通れるので数える（#114 の PM判断 2026-10-24 15:45）。
 -- 兵糧庫の「孤立しない」は数えない（兵站線の計算 Heitansen.compute に、孤立しない拠点を渡さない）。
 -- 一覧に gun の本陣が無ければ nil（孤立を判断しない）
 function Hoshin.honjinConnected(
@@ -964,6 +968,12 @@ function Hoshin.honjinConnected(
 			tsunagari,
 			{ kyotenA = item.kyotenA, kyotenB = item.kyotenB, blocked = item.heitansen or item.blocked }
 		)
+	end
+	-- 兵站だけのつながり（歩けないが、兵站線ではつながる）
+	for _, kyoten in kyotenList do
+		for _, tonari in kyoten.heitanTonari or {} do
+			table.insert(tsunagari, { kyotenA = kyoten.id, kyotenB = tonari })
+		end
 	end
 	return Heitansen.compute(list, tsunagari)[gun].connected
 end

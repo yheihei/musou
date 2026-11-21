@@ -514,6 +514,7 @@ local function drawTsunagari(view: View)
 		local blocked = config:GetAttribute("BlockedMikatagun") == true or config:GetAttribute("BlockedTekigun") == true
 		local color = if Gun.isGun(gun) then Colors.Gun[gun :: Gun.Gun] else NEUTRAL_LINE_COLOR
 		local transparency = if blocked then 0.7 elseif Gun.isGun(gun) then 0.1 else 0.4
+		local heitanDake = config:GetAttribute("HeitanDake") == true
 		seen[config.Name] = true
 		local container = childOf(layer, config.Name, function()
 			return Ui.create("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
@@ -525,6 +526,10 @@ local function drawTsunagari(view: View)
 			local segment = drawSegment(container, tostring(index), ax, ay, bx, by)
 			segment.BackgroundColor3 = color
 			segment.BackgroundTransparency = transparency
+			-- 兵站だけのつながり（歩けない。#159）は細い線にする
+			if heitanDake then
+				segment.Size = UDim2.fromOffset(segment.Size.X.Offset, math.max(1, segment.Size.Y.Offset / 2))
+			end
 			segments[tostring(index)] = true
 		end
 		removeUnseen(container, segments)

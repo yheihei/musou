@@ -5593,3 +5593,71 @@ test(
 		expect(decision.yusenKaijo).toBe("Shozoku")
 	end
 )
+
+test(
+	"兵站だけのつながり（拠点の heitanTonari）は本陣へのつながりにだけ入り、道のり・増援の経路・迂回路には入らない（#159）",
+	function()
+		-- 敵軍の本陣 H — A — 味方軍の拠点 M — 敵軍の拠点 B — 味方軍の本陣 MH。B は歩く道では敵軍の本陣から切れている
+		local function sekai(heitan: boolean): ({ Hoshin.Kyoten }, { Hoshin.Tsunagari })
+			local kyotenList = {
+				kyoten("H", "Tekigun", 0, 0),
+				kyoten("A", "Tekigun", 100, 0),
+				kyoten("M", "Mikatagun", 200, 0),
+				kyoten("B", "Tekigun", 300, 0),
+				kyoten("MH", "Mikatagun", 300, 200),
+			}
+			kyotenList[1].honjin = true
+			kyotenList[5].honjin = true
+			for _, item in kyotenList do
+				item.shubiHeisu = 40
+			end
+			if heitan then
+				kyotenList[2].heitanTonari = { "B" }
+				kyotenList[4].heitanTonari = { "A" }
+			end
+			local tsunagariList: { Hoshin.Tsunagari } = {
+				{ kyotenA = "H", kyotenB = "A" },
+				{ kyotenA = "A", kyotenB = "M" },
+				{ kyotenA = "M", kyotenB = "B" },
+				{ kyotenA = "B", kyotenB = "MH" },
+			}
+			return kyotenList, tsunagariList
+		end
+		local function keys(set: { [string]: any }): { string }
+			local list = {}
+			for key in set do
+				table.insert(list, key)
+			end
+			table.sort(list)
+			return list
+		end
+		for _, heitan in { false, true } do
+			local kyotenList, tsunagariList = sekai(heitan)
+			local walker = butaiIn(kyotenList, "Koryaku", "Tekigun", "B")
+			walker.heisu = 30
+			local connected = Hoshin.honjinConnected(kyotenList, tsunagariList, "Tekigun") :: { [string]: boolean }
+			expect(keys(connected)).toEqual(if heitan then { "A", "B", "H" } else { "A", "H" })
+			-- 味方軍の本陣へのつながりは変わらない
+			expect(keys(Hoshin.honjinConnected(kyotenList, tsunagariList, "Mikatagun") :: { [string]: boolean })).toEqual({
+				"MH",
+			})
+			-- 歩く道のりは、どちらでも同じ。B から A・H へは行けない
+			expect(keys(Hoshin.reach(kyotenList, tsunagariList, "Tekigun", "B"))).toEqual({ "B", "M", "MH" })
+			expect(keys(Hoshin.reach(kyotenList, tsunagariList, "Tekigun", "A"))).toEqual({ "A", "H", "M" })
+			-- 増援の経路と迂回路にも入らない（本陣へ歩いて戻れない）
+			expect(Hoshin.zoenMichi(walker, kyotenList, tsunagariList, 54)).toBe(nil)
+			expect(Hoshin.zoenIwaDake(walker, kyotenList, tsunagariList)).toBe(false)
+			local target = butaiIn(kyotenList, "Koryaku", "Tekigun", "A")
+			expect(Hoshin.zoenUkairoIwaDake(walker, target, kyotenList, tsunagariList)).toBe(false)
+			-- 孤立の判断だけが変わる。兵站でつながっていれば、守備より兵の少ない攻略の部隊も「戦力不足」で待たずに隣の相手の拠点を攻める
+			local decision = Hoshin.decide(walker, kyotenList, tsunagariList, {}, PARAMS)
+			if heitan then
+				expect(decision.riyu).toBe("Koryaku")
+				expect(decision.kyoten).toBe("M")
+			else
+				expect(decision.riyu).toBe("Senryoku")
+				expect(decision.kyoten).toBe("B")
+			end
+		end
+	end
+)

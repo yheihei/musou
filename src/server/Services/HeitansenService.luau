@@ -18,6 +18,8 @@
 --   Attribute で両端（KyotenA・KyotenB）・入っている兵站線の軍（Heitansen。どちらにも入っていなければ無し）・
 --   通れない軍（BlockedMikatagun・BlockedTekigun）・KyotenA から KyotenB へたどる経由点（KeiyutenCount と
 --   Keiyuten1、Keiyuten2…。Vector2 の X と Y にワールドの X と Z）を複製する
+-- - 兵站だけのつながり（配置の heitanTsunagari。#159）は、兵站線と孤立の計算と複製には入れ、Attribute の HeitanDake を
+--   true にする。道ではないので、道筋の一覧（michiList。兵站切断の分類の図の幾何）には入れない
 -- - 求め直したら changed で知らせる
 -- - つながりが入っている兵站線の軍は gunOf で引ける（秘計の判断の落石）
 -- - 窓口の ShowHeitansen で、つながりの道筋を、入っている兵站線の軍の色の線で出す（確認用）
@@ -50,6 +52,8 @@ local LINE_COLOR = Color3.fromRGB(160, 160, 160)
 local tsunagariList: { Heitansen.Tsunagari } = {}
 -- つながりのキー（Haichi.pairKey）から引く、kyotenA から kyotenB へたどる道筋の経由点
 local keiyutenOf: { [string]: { Vector3 } } = {}
+-- 兵站だけのつながりのキー（歩けない。#159）
+local heitanDake: { [string]: boolean } = {}
 -- つながりのキーと軍から引く、通れなくしている障害の位置（落石の岩の中心。障害の id から引く）。窓口の BlockTsunagari は位置を持たない
 local shogaiOf: { [string]: { [Gun.Gun]: { [string]: { x: number, z: number } } } } = {}
 -- 孤立しない拠点
@@ -104,6 +108,10 @@ function HeitansenService.michiList(): {
 }
 	local list = {}
 	for _, tsunagari in tsunagariList do
+		-- 兵站だけのつながりは道ではない
+		if heitanDake[Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)] then
+			continue
+		end
 		local keiyuten = {}
 		for _, point in keiyutenOf[Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)] or {} do
 			table.insert(keiyuten, { x = point.X, z = point.Z })
@@ -243,6 +251,7 @@ local function publishTsunagari(tsunagari: Heitansen.Tsunagari, gun: Gun.Gun?)
 	config:SetAttribute("Heitansen", gun)
 	config:SetAttribute("BlockedMikatagun", blocked.Mikatagun == true)
 	config:SetAttribute("BlockedTekigun", blocked.Tekigun == true)
+	config:SetAttribute("HeitanDake", heitanDake[key] == true)
 	local keiyuten = keiyutenOf[key] or {}
 	config:SetAttribute("KeiyutenCount", #keiyuten)
 	for index, point in keiyuten do
@@ -345,6 +354,7 @@ end
 local function clear()
 	table.clear(tsunagariList)
 	table.clear(keiyutenOf)
+	table.clear(heitanDake)
 	table.clear(shogaiOf)
 	table.clear(neverIsolated)
 	result = nil
@@ -365,6 +375,12 @@ local function onLoaded()
 	for _, tsunagari in loaded.tsunagari do
 		table.insert(tsunagariList, { kyotenA = tsunagari.kyotenA, kyotenB = tsunagari.kyotenB, blocked = nil })
 		keiyutenOf[Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)] = table.clone(tsunagari.keiyuten)
+	end
+	for _, tsunagari in loaded.heitanTsunagari do
+		local key = Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)
+		table.insert(tsunagariList, { kyotenA = tsunagari.kyotenA, kyotenB = tsunagari.kyotenB, blocked = nil })
+		keiyutenOf[key] = table.clone(tsunagari.keiyuten)
+		heitanDake[key] = true
 	end
 	recompute()
 end
@@ -425,6 +441,7 @@ local function describe(): { [string]: any }
 			pair = Haichi.pairKey(item.kyotenA, item.kyotenB),
 			heitansen = if current then Heitansen.gunOf(current, item) else nil,
 			blocked = blocked,
+			heitanDake = heitanDake[Haichi.pairKey(item.kyotenA, item.kyotenB)] == true,
 		})
 	end
 	return {
