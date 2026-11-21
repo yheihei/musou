@@ -83,3 +83,32 @@ test("伊賀1は日の出の前に始まり、朝日は日の出の後。色は 
 		expect(item.Hayasa[1] <= item.Hayasa[2]).toBe(true)
 	end
 end)
+
+test(
+	"伊賀2 の新しい配置は夜のまま時間では進まず、勝つと夜明け前へ進む。ほかの区画には景色を足していない（#154）",
+	function()
+		local def = Config.Keshiki.Iga2Shin
+		expect(Keshiki.of("Iga2Shin")).toBe(def)
+		-- 前の灰箱と試験用ステージは今までどおり景色なし
+		expect(Keshiki.of("Iga2")).toBe(nil)
+		expect(Keshiki.of("Test")).toBe(nil)
+		local kukaku = {}
+		for name in Config.Keshiki do
+			table.insert(kukaku, name)
+		end
+		table.sort(kukaku)
+		expect(kukaku).toEqual({ "Iga1", "Iga2Shin" })
+		-- 夜（日の出の前）で、時間では進まない
+		expect(def.Hajime.ClockTime < 4 or def.Hajime.ClockTime > 20).toBe(true)
+		expect(def.JikanSusumi).toBe(0)
+		expect(Keshiki.susumiOf(def, 0, 2400, nil)).toBe(0)
+		expect(Keshiki.susumiOf(def, 100, 2400, def.KattaByo)).toBe(1)
+		-- 暗くても道と人が読めるよう、外の環境光は伊賀1 の夜明け前の 7 割より落とさない
+		local iga1 = Config.Keshiki.Iga1.Hajime.OutdoorAmbient
+		for index = 1, 3 do
+			expect(def.Hajime.OutdoorAmbient[index] >= iga1[index] * 0.7).toBe(true)
+		end
+		-- 火が映えるよう、Bloom のしきい値は 1 より下
+		expect(def.Hajime.Bloom.Threshold < 1).toBe(true)
+	end
+)
