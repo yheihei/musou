@@ -271,7 +271,7 @@ function Iga2ShinKukaku.run(env: Env, mode: string): string
 	local kukaku, naiyo = Iga2ShinKukaku.build(env, stamp)
 	table.insert(
 		lines,
-		`床 {naiyo.yuka}、外周の壁 {naiyo.kabe}、範囲 1、城の見た目 {naiyo.shiro}（版 {env.shiro.VERSION}、炎 {naiyo.hi}）、区画の中心 ({mejirushi.kariKukaku.x}, {mejirushi.kariKukaku.z})`
+		`床 {naiyo.yuka}、外周の壁 {naiyo.kabe}、範囲 1、城の見た目 {naiyo.shiro}（版 {env.shiro.VERSION}、炎 {naiyo.hi}、兵站だけのつながり {#kosei.heitanTsunagari}）、区画の中心 ({mejirushi.kariKukaku.x}, {mejirushi.kariKukaku.z})`
 	)
 	if mode == "check" then
 		kukaku:Destroy()
@@ -324,7 +324,11 @@ end
 function Iga2ShinKukaku.studioEnv(): Env
 	local RunService = game:GetService("RunService")
 	local CollectionService = game:GetService("CollectionService")
-	local shared = game:GetService("ReplicatedStorage"):FindFirstChild("Shared")
+	-- Shared は写しを読む（親なしの写し。プレースには入れない）。編集中のプレースの require は、前に読んだモジュールの古い中身を
+	-- 覚えていることがある（2026-11-21。同期の前に読まれていた Haichi が返り、兵站だけのつながりが無く、開かない門の 19 部品が
+	-- 欠けた）。写しは新しい Instance なので、今の Source で読み直される。モジュールどうしの require("./…") は写しの中で解決する
+	local moto = game:GetService("ReplicatedStorage"):FindFirstChild("Shared")
+	local shared = if moto then moto:Clone() else nil
 	local function yomu(name: string): any
 		local module = shared and shared:FindFirstChild(name)
 		if not module then

@@ -5,11 +5,14 @@
 
 ## 今の状態
 
-- サーバーが、灰箱の区画の床と外周の壁を作った後に、城の見た目を組んで `Workspace.Stages.Iga2Shin.Shiro` に置く（2026-11-21 11:01 の PM判断。`KukakuService.tsukuruShiro`）。起動のたびに同じ物が組まれ、プレースには保存しない
-- 部品の並びは `src/shared/Iga2ShinShiro.luau`（検査は `Iga2ShinShiro.spec.luau`。`lune run test` と CI で流れる）。前の道具 `tools/place/iga2shin_shiro.luau` はここへ移した
-- 置くのは、サーバーが灰箱の区画を作ったとき（開発確認用の欄を出している間）だけ。プレースに同じ名前の区画があれば触らない
-- 窓口 `SetShiro false` で外して灰箱と見比べられる（`true` で置き直す）。`DumpShiro` は版・部品の数・当たりのある部品の数を返す
-- 2026-11-21 の試し置きの画: `docs/shots/154/2026-11-21-iga2shin-shiro-tameshi.jpg`（左上 真上 / 右上 南東の上から / 左下 開かない門を南から目線で / 右下 七の砦から天守）
+- 区画はプレースにある（2026-11-21 13 時台、本人「プレースに置こうぜ」）。`Workspace.Stages.Iga2Shin` に、床 `Floor`・外周の壁 `SotoKabe…` 4 枚・範囲の目印 `Mejirushi.Bounds`・城の見た目 `Shiro`（部品 348）を置いた。伊賀1 の区画と同じ持ち方
+- 置く道具は `tools/place/iga2shin_kukaku.luau`（検査は `iga2shin_kukaku.spec.luau`）。編集中のプレースで中身を流す。`MODE` を `check` にすると確かめるだけ、`remove` にすると区画を `ServerStorage.Iga2ShinKukakuHokan` へ移す（消さない）
+- 拠点・つながり・出撃地点の目印と、門の壁と扉は、今までどおりコードが出撃のたびに作る（`HaichiService` が配置の構成 `shikenMejirushi` から、`MonService` が門を）。位置がまだ仮の値なので、構成に持ったままにしてある
+- 城の部品の並びは `src/shared/Iga2ShinShiro.luau`（検査は `Iga2ShinShiro.spec.luau`）。道具とサーバーが同じ並びを使う
+- プレースに区画が無いとき（道具の `remove` の後や、別のプレース）は、サーバーが灰箱の区画（床・外周の壁・範囲）を作り、同じ城の見た目を重ねる（`KukakuService.tsukuruKariKukaku`・`tsukuruShiro`。2026-11-21 11:01 の PM判断の形）。今のプレースでは区画があるので、この道は動かない
+- **拠点・門の位置（`Haichi.luau`）や部品の並びを変えたら、道具を流し直す**。プレースの城は、置いたときの位置のまま動かない
+- 窓口 `DumpShiro` は、城の見た目の版・部品の数・当たりのある部品の数を返す（プレースの物でも同じ）。`SetShiro false` は、テストプレイの中でだけ城を外す
+- 画: `docs/shots/154/2026-11-21-iga2shin-shiro-tameshi.jpg`（置く前の試し置き。左上 真上 / 右上 南東の上から / 左下 開かない門 / 右下 七の砦から天守）、`docs/shots/154/2026-11-21-iga2shin-place-tsujo.jpg`（プレースへ置いた後、通常の出撃とカメラ）
 
 ## 置く物（部品 348、まとまり 31）
 
@@ -34,7 +37,7 @@
 
 ## 残り
 
-- プレースへは置いていない（実行時に組む形にした）。プレースへ移すなら、区画ごと移す段で扱う。編集中のプレースへ置くのは本人の許可が要る
+- 目印（拠点・つながり・出撃地点・門）はまだプレースに無い。位置が固まったらプレースへ移し、構成の `shikenMejirushi` を外す（門の目印を読む処理が要る。ADR 0006）
 - 高低差。門の壁（`MonService` は口の中心の高さ 1 点で壁の高さを決める）・外周の壁（高さ固定）・地面の高さを読む約 20 のサービス（`Ground.heightAt`）が平らな床を前提にしている。段や坂を付ける前に洗い出す
 - 屋根は平たい板の重ね。反りのある屋根・石垣の勾配・堀・橋・木は無い
 - 門の開閉の段ごとの見え方、付いてくる 4 人と両軍の通り方、五の砦・七の砦の戦いの見え方は、通しのプレイで未確認
