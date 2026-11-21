@@ -62,6 +62,8 @@ type Jotai = {
 	-- 敵軍の兵站線を止めているか
 	tometa: boolean,
 	tobira: Part,
+	-- 木戸の飾り（Config.luau の Mon 節の Kido のステージだけ。#154）。当たりは無く、閉じている間だけ見せる
+	kazari: { Part }?,
 }
 
 type Kiroku = {
@@ -134,6 +136,47 @@ local function nuru(jotai: Jotai)
 	tobira.Transparency = if jotai.aki then settei.TobiraAkiTransparency else 0
 	tobira.Color = colorOf(if jotai.aki then settei.TobiraAkiColor else settei.TobiraShimeColor)
 	tobira:SetAttribute(MonService.AKI_ATTRIBUTE, jotai.aki)
+	-- 木戸の見た目（#154）。閉じた扉を濃い木の板目にして、飾りを見せる。開いた扉は今までどおり（緑の透かし、飾りは隠す）
+	local kazari = jotai.kazari
+	if kazari then
+		tobira.Material = if jotai.aki then Enum.Material.Concrete else Enum.Material.WoodPlanks
+		if not jotai.aki then
+			tobira.Color = colorOf(settei.Kido.Color)
+		end
+		for _, part in kazari do
+			part.Transparency = if jotai.aki then 1 else 0
+			part.CastShadow = not jotai.aki
+		end
+	end
+end
+
+-- 門 ichi の扉に重ねる木戸の飾りを置く（当たり・光線・接触なし。地面の高さの光線と道の障壁の計算に掛からない）
+local function kazaru(ichi: Mon.Ichi, placed: Current): { Part }
+	local settei = Config.Mon
+	local iro: { [string]: { number } } = {
+		Obi = settei.TobiraShimeColor,
+		Tetsu = settei.Kido.TetsuColor,
+		Awase = settei.Kido.AwaseColor,
+	}
+	local list: { Part } = {}
+	for index, kazari in Mon.kidoKazariOf(ichi) do
+		local part = Instance.new("Part")
+		part.Name = `{ichi.id}Kido{kazari.shurui}{index}`
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Size = Vector3.new(kazari.sizeX, kazari.sizeY, kazari.sizeZ)
+		part.Position = Vector3.new(placed.chushinX + kazari.x, placed.yuka + kazari.y, placed.chushinZ + kazari.z)
+		part.Material = if kazari.shurui == "Tetsu" then Enum.Material.Metal else Enum.Material.SmoothPlastic
+		part.Color = colorOf(iro[kazari.shurui] or settei.Kido.TetsuColor)
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		part:SetAttribute("Kazari", kazari.shurui)
+		part.Parent = placed.folder
+		table.insert(list, part)
+	end
+	return list
 end
 
 -- 置いている門を片付ける（兵站線は触らない。出撃とロビーへの戻りで HeitansenService が作り直す）
@@ -216,6 +259,7 @@ local function build(stageId: string)
 			atoKara = false,
 			tometa = false,
 			tobira = tobira,
+			kazari = if Mon.kidoKa(stageId) then kazaru(ichi, placed) else nil,
 		}
 		nuru(jotai)
 		placed.mon[ichi.id] = jotai
@@ -331,6 +375,16 @@ function MonService.isAki(id: string): boolean?
 	return jotai.aki
 end
 
+local function kazariMieru(list: { Part }): number
+	local kazu = 0
+	for _, part in list do
+		if part.Transparency < 1 then
+			kazu += 1
+		end
+	end
+	return kazu
+end
+
 local function describe(): { [string]: any }
 	local placed = current
 	if not placed then
@@ -362,7 +416,11 @@ local function describe(): { [string]: any }
 			muki = jotai.muki,
 			kyotenA = ichi.kyotenA,
 			kyotenB = ichi.kyotenB,
+			-- 木戸の見た目か（#154）と、見えている飾りの数
+			kido = jotai.kazari ~= nil,
+			kazari = if jotai.kazari then kazariMieru(jotai.kazari) else nil,
 			tobira = {
+				material = jotai.tobira.Material.Name,
 				canCollide = jotai.tobira.CanCollide,
 				transparency = round(jotai.tobira.Transparency),
 				y = round(jotai.tobira.Position.Y),

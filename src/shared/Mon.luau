@@ -55,6 +55,62 @@ function Mon.tobiraOf(mon: Ichi): Shikaku
 	return { x = mon.x, z = mon.z, sizeX = mon.haba, sizeZ = Config.Mon.Atsusa }
 end
 
+-- 木戸の飾り 1 つ。x・z は区画の中心からの位置、y は地面からの中心の高さ。shurui は Obi（赤い帯）・Tetsu（鉄の帯）・
+-- Awase（合わせ目）
+export type Kazari = {
+	shurui: string,
+	x: number,
+	y: number,
+	z: number,
+	sizeX: number,
+	sizeY: number,
+	sizeZ: number,
+}
+
+-- ステージ stageId の閉じた扉を木戸の見た目にするか（Config.luau の Mon 節の Kido の Stage。#154）
+function Mon.kidoKa(stageId: string?): boolean
+	return stageId ~= nil and Config.Mon.Kido.Stage[stageId] == true
+end
+
+-- 門 mon の扉に重ねる木戸の飾り（#154）。扉の幅の中で、扉の両面から Deppari だけ出る。帯は幅いっぱい、合わせ目は中央の縦の線
+function Mon.kidoKazariOf(mon: Ichi): { Kazari }
+	local settei = Config.Mon
+	local kido = settei.Kido
+	local atsusa = settei.Atsusa + kido.Deppari * 2
+	local result: { Kazari } = {
+		{
+			shurui = "Obi",
+			x = mon.x,
+			y = kido.ObiTakasa,
+			z = mon.z,
+			sizeX = mon.haba,
+			sizeY = kido.ObiHaba,
+			sizeZ = atsusa,
+		},
+	}
+	for _, takasa in kido.TetsuTakasa do
+		table.insert(result, {
+			shurui = "Tetsu",
+			x = mon.x,
+			y = takasa,
+			z = mon.z,
+			sizeX = mon.haba,
+			sizeY = kido.TetsuHaba,
+			sizeZ = atsusa,
+		})
+	end
+	table.insert(result, {
+		shurui = "Awase",
+		x = mon.x,
+		y = settei.Takasa / 2,
+		z = mon.z,
+		sizeX = kido.AwaseHaba,
+		sizeY = settei.Takasa,
+		sizeZ = atsusa,
+	})
+	return result
+end
+
 -- 位置 z の人が門のどちらの側にいるか（muki は mukiOf の値）
 function Mon.gawaOf(mon: Ichi, muki: number, z: number): Gawa
 	local settei = Config.Mon
