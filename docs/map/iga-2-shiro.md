@@ -6,7 +6,7 @@
 ## 今の状態
 
 - 区画はプレースにある（2026-11-21 13 時台、本人「プレースに置こうぜ」）。`Workspace.Stages.Iga2Shin` に、床 `Floor`・外周の壁 `SotoKabe…` 4 枚・範囲の目印 `Mejirushi.Bounds`・城の見た目 `Shiro` を置いた。伊賀1 の区画と同じ持ち方
-- 城の見た目は 2026-11-21 18:45 に版 `2026-11-21.6`（部品 2472、まとまり 172、明かり 59、炎 45、煙 16）へ置き直した。前の区画は `ServerStorage.Iga2ShinKukakuHokan` に 4 つ残っている（`20261121-181027` が部品 348 の版、`-182059`・`-184052`・`-184547` は同じ日の途中の版。消していない）
+- 城の見た目は 2026-11-21 18:45 に版 `2026-11-21.6`（部品 2472、まとまり 172、明かり 59、炎 45、煙 16）へ置き直した。前の区画の控え 4 つ（`ServerStorage.Iga2ShinKukakuHokan`）は、本人の「消してよい」で同じ日の 22:37 に消した（今は控えなし）
 - 置く道具は `tools/place/iga2shin_kukaku.luau`（検査は `iga2shin_kukaku.spec.luau`）。編集中のプレースで中身を流す。`MODE` を `check` にすると確かめるだけ、`remove` にすると区画を `ServerStorage.Iga2ShinKukakuHokan` へ移す（消さない）
 - 拠点・つながり・出撃地点の目印と、門の壁と扉、道の障壁（柵と石垣）は、今までどおりコードが出撃のたびに作る（`HaichiService`・`MonService`・`MichiShohekiService`）。位置がまだ仮の値なので、構成に持ったままにしてある
 - 城の部品の並びは `src/shared/Iga2ShinShiro.luau`（検査は `Iga2ShinShiro.spec.luau`）、並びから部品を組む処理は `src/shared/Iga2ShinShiroKumitate.luau`。道具とサーバーが同じ並びと同じ組み方を使う
