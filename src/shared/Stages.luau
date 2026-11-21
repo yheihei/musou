@@ -63,6 +63,10 @@ export type Stage = {
 	-- ステージ・出会いの ID・戦闘の能力・装備・モーションの決まりは変えない）。窓口 SetKaradaDaiyaku の代役が先で、型紙を
 	-- 組めていなければ今までの体（軍の下忍の型紙）。省くと替えない
 	karada: { [string]: string }?,
+	-- 敵軍に予備兵と拠点の無償の補充を持たせないか（#159 の PM判断 2026-11-21、本人「敵の兵力はかなり多くしつつ、イベント以外で
+	-- 再出撃しない」）。true のステージでは、敵軍の軍団は開始時も段の効果で出たときも予備兵 0（将の再起・増援なし）、敵軍の
+	-- 拠点の守備は補充されない（倒すほど減る）。味方軍は今までどおり。兵はそのぶん Config.luau の Butai 節の兵数に厚く置く
+	tekiHojuNashi: boolean?,
 	-- 窓口と spec だけで使う内部の試験用ステージか（#117 の PM判断 2026-11-21。本人「テスト用の伊賀1のステージとかは消しといて」）。
 	-- 開発確認用の欄に並べず、通常の選択（選び直し・出撃・古い ID の切符）も断る。定義と配置は残し、
 	-- 窓口の Shutsugeki <名前> <ステージ ID> では出られる
@@ -257,6 +261,8 @@ local definitions: { [string]: Stage } = {
 		-- やりにくい」）。拠点の広場とつながりの道の外側に、出撃の間だけ柵と石垣を置く（伊賀1 と同じ仕組み・同じ値）。
 		-- 兵站だけのつながりは道ではないので、通路にならない
 		michiShoheki = true,
+		-- 敵軍は予備兵なし・拠点の補充なし（倒すほど減り、段の効果のほかに戻らない。兵は Butai 節の兵数に厚く置く）
+		tekiHojuNashi = true,
 		-- 味方拠点を攻める最初の出会いの 2 人は一言も喋らない（七の砦の 2 度目の出会い KariSakuyaAto・KariKohakuAto は別の ID）
 		mugon = { "KariSakuya", "KariKohaku" },
 		-- 取り込み済みの本番の体 7 体を既定で着せる（#193 の PM判断 2026-11-21）。最初の出会いの咲耶・狐白、五の砦の岩爺、
@@ -337,6 +343,13 @@ function Stages.mugonKa(stageId: string?, characterId: string): boolean
 	local stage = if stageId then definitions[stageId] else nil
 	local mugon = if stage then stage.mugon else nil
 	return mugon ~= nil and table.find(mugon, characterId) ~= nil
+end
+
+-- ステージ stageId が、敵軍に予備兵と拠点の無償の補充を持たせないステージか（ステージの定義の tekiHojuNashi）。ステージが
+-- 無ければ false
+function Stages.tekiHojuNashiKa(stageId: string?): boolean
+	local stage = if stageId then definitions[stageId] else nil
+	return stage ~= nil and stage.tekiHojuNashi == true
 end
 
 -- ステージ stageId が、プレイヤーに兵站切断を掛けないステージか（ステージの定義の playerSetsudanNashi）。ステージが無ければ

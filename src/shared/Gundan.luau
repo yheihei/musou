@@ -440,6 +440,9 @@ export type State = {
 	-- true の間は、拠点の補充と守備の部隊は予備兵を使わずに無償で出し（kyotenHoju・kyotenShubi）、総兵力・開始時の総兵力・
 	-- 損耗の内訳は上忍の軍団だけを数える（首領と守備の軍団＝拠点の兵は入れない）
 	kyotenMugen: boolean,
+	-- 予備兵と拠点の無償の補充を持たない軍（Stages.luau の tekiHojuNashi のステージの敵軍。#159。fromHaichi が入れる。無ければ nil）。
+	-- この軍の軍団は予備兵 0 で作り、拠点の兵も切り離さない（mugenKa が false。補充は予備兵の分＝0 で、総兵力は全軍団を数える）
+	hojuNashi: { [Gun.Gun]: boolean }?,
 	kiroku: Kiroku,
 }
 
@@ -768,8 +771,18 @@ local function mugenMotoOf(state: State, kyotenId: string, gun: Gun.Gun): Gundan
 	return if moto and moto.gun == gun then state.gundan[moto.gundan] else Gundan.shubiOf(state, kyotenId, gun)
 end
 
--- 上忍が率いる配置の部隊 butai（兵数 heisu）の、上忍の軍団の中身
-local function joninSpecOf(butai: Haichi.Butai, heisu: number, p: Params): AddSpec
+-- 軍 gun の拠点の兵を、帳簿の予備兵から切り離しているか（state.kyotenMugen で、予備兵を持たない軍でない）
+local function mugenKa(state: State, gun: Gun.Gun): boolean
+	return state.kyotenMugen and not (state.hojuNashi ~= nil and state.hojuNashi[gun] == true)
+end
+
+-- 軍 gun が予備兵を持たない軍か（state.hojuNashi）
+local function nashiKa(state: State, gun: Gun.Gun): boolean
+	return state.hojuNashi ~= nil and state.hojuNashi[gun] == true
+end
+
+-- 上忍が率いる配置の部隊 butai（兵数 heisu）の、上忍の軍団の中身。nashi なら予備兵 0（予備兵を持たない軍）
+local function joninSpecOf(butai: Haichi.Butai, heisu: number, p: Params, nashi: boolean?): AddSpec
 	return {
 		id = butai.id,
 		gun = butai.gun,
@@ -780,9 +793,11 @@ local function joninSpecOf(butai: Haichi.Butai, heisu: number, p: Params): AddSp
 		heisu = { [butai.id] = heisu },
 		butai = butai.id,
 		-- 加勢の上忍の軍団（#134）の予備兵は、Config.luau の KaseiJonin 節の割合で出す
-		yobihei = count(
-			heisu * (if Haichi.isKaseiButai(butai.id) then Config.KaseiJonin.YobiheiRate else p.YobiheiRate)
-		),
+		yobihei = if nashi
+			then 0
+			else count(
+				heisu * (if Haichi.isKaseiButai(butai.id) then Config.KaseiJonin.YobiheiRate else p.YobiheiRate)
+			),
 		saikiNashi = butai.saikiNashi,
 	}
 end
@@ -805,7 +820,8 @@ function Gundan.dasuMachi(
 			if not value or value <= 0 then
 				return `部隊 {butaiId} の兵数が Config.Butai.Heisu に無い`
 			end
-			local _, problem = Gundan.add(state, joninSpecOf(butai, count(value), paramsOf(params)))
+			local _, problem =
+				Gundan.add(state, joninSpecOf(butai, count(value), paramsOf(params), nashiKa(state, butai.gun)))
 			return problem
 		end
 	end
@@ -824,6 +840,9 @@ function Gundan.fromHaichi(
 	local p = paramsOf(params)
 	local state = Gundan.new()
 	state.kyotenMugen = p.KyotenHojuMugen
+	if Stages.tekiHojuNashiKa(haichi.stageId) then
+		state.hojuNashi = { Tekigun = true }
+	end
 	local problems: { string } = {}
 	local kyotenOf: { [string]: Haichi.Kyoten } = {}
 	for _, kyoten in haichi.kyoten do
@@ -858,7 +877,7 @@ function Gundan.fromHaichi(
 		end
 		local heisu = count(value)
 		if butai.jonin then
-			addOrReport(joninSpecOf(butai, heisu, p))
+			addOrReport(joninSpecOf(butai, heisu, p, nashiKa(state, butai.gun)))
 		else
 			local honjin = isHonjinOf(butai.kyoten, butai.gun)
 			addOrReport({
@@ -870,7 +889,7 @@ function Gundan.fromHaichi(
 				saihenMax = heisu,
 				heisu = { [butai.id] = heisu },
 				butai = nil,
-				yobihei = count(heisu * p.YobiheiRate),
+				yobihei = if nashiKa(state, butai.gun) then 0 else count(heisu * p.YobiheiRate),
 			})
 		end
 	end
@@ -888,7 +907,9 @@ function Gundan.fromHaichi(
 			saihenMax = max,
 			heisu = nil,
 			butai = nil,
-			yobihei = count(Haichi.shokiHeiryokuOf(haichi.stageId, kyoten.gun, count(max * (1 + p.YobiheiRate)))),
+			yobihei = if nashiKa(state, kyoten.gun)
+				then 0
+				else count(Haichi.shokiHeiryokuOf(haichi.stageId, kyoten.gun, count(max * (1 + p.YobiheiRate)))),
 		})
 	end
 	return state, problems
@@ -1014,7 +1035,7 @@ end
 -- 軍 gun の総兵力に数える軍団か。拠点の兵を切り離す間（kyotenMugen）は上忍の軍団だけ（首領と守備の軍団は拠点の兵で、
 -- 無限に出るので数えない。本人 2026-11-15）。切り離さなければ全軍団
 local function kazoeru(state: State, gundan: Gundan, gun: Gun.Gun): boolean
-	return gundan.gun == gun and (not state.kyotenMugen or gundan.kind == "Jonin")
+	return gundan.gun == gun and (not mugenKa(state, gun) or gundan.kind == "Jonin")
 end
 
 -- 軍の総兵力。その軍の数える軍団（kazoeru。退場した軍団も 0 として）の残兵力の合計
@@ -1233,7 +1254,7 @@ end
 -- 予備兵の分まで（hoju）。切り離さなければ hoju と同じ。増援・再起・伏兵・再編は予備兵からだけ（hoju・addButai・zoen は変えない）
 function Gundan.kyotenHoju(state: State, butaiId: string, want: number): number
 	local gundan = Gundan.ofButai(state, butaiId)
-	if not state.kyotenMugen or not gundan or gundan.kind == "Jonin" then
+	if not gundan or not mugenKa(state, gundan.gun) or gundan.kind == "Jonin" then
 		return Gundan.hoju(state, butaiId, want)
 	end
 	local amount = count(want)
@@ -1259,7 +1280,7 @@ function Gundan.kyotenShubi(
 	butaiId: string,
 	want: number
 ): (number, Gundan?)
-	if not state.kyotenMugen then
+	if not mugenKa(state, gun) then
 		local moto = Gundan.hojuMotoOf(state, kyotenId, gun)
 		return if moto then Gundan.addButai(state, moto.id, butaiId, want) else 0, moto
 	end
@@ -1841,7 +1862,7 @@ end
 -- 首領の軍団、開始時から持つ拠点はその拠点の守備の軍団）があり、退場しておらず予備兵があれば true。
 -- 拠点の兵を切り離す間（state.kyotenMugen）は、守備を出す軍団があれば true（予備兵と退場を問わない）
 function Gundan.canCreateShubi(state: State, kyotenId: string, gun: Gun.Gun): boolean
-	if state.kyotenMugen then
+	if mugenKa(state, gun) then
 		return mugenMotoOf(state, kyotenId, gun) ~= nil
 	end
 	local moto = Gundan.hojuMotoOf(state, kyotenId, gun)

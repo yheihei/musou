@@ -329,7 +329,11 @@ test(
 				local current = state :: Gundan.State
 				-- 敵将の部隊の兵数は人数の倍率（PartySize 節の JoninHeisu。本人 2026-11-15）を掛けた数
 				local heisu = Haichi.heisuOf(stageId, "TekiKasei1", ninzu) :: number
-				local hitoriBun = heisu + math.floor(heisu * Config.KaseiJonin.YobiheiRate)
+				-- 敵軍に予備兵を持たせないステージ（Stages.luau の tekiHojuNashi。#159）では、加勢の上忍も予備兵 0
+				local yobihei = if Stages.tekiHojuNashiKa(stageId)
+					then 0
+					else math.floor(heisu * Config.KaseiJonin.YobiheiRate)
+				local hitoriBun = heisu + yobihei
 				-- 配置の敵将の軍団が、人数の倍率で増えた分
 				local fueta = 0
 				for _, gundan in Gundan.list(motoState) do
@@ -351,7 +355,7 @@ test(
 					expect(gundan.gun).toBe("Tekigun")
 					expect(gundan.butai).toBe(`TekiKasei{index}`)
 					expect(Gundan.genzaiheiOf(gundan)).toBe(heisu)
-					expect(gundan.yobihei).toBe(math.floor(heisu * Config.KaseiJonin.YobiheiRate))
+					expect(gundan.yobihei).toBe(yobihei)
 				end
 				expect(Gundan.ofJonin(current, `KaseiJonin{ninzu}`)).toBe(nil)
 				-- 配置の軍団は、敵将の軍団（上で確かめた。人数の倍率で兵が増える）のほかは元のまま

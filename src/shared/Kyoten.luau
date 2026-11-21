@@ -59,7 +59,13 @@ function Kyoten.maxTaikyu(kyoten: Kyoten, params: Params?): number
 	local p = params or Config.Kyoten
 	local stageId = kyoten.stageId
 	local stage = if stageId then p.StageTaikyu[stageId] else nil
-	local jogen = (if stage then stage[kyoten.gun] else nil) or p.Taikyu[kyoten.gun]
+	local ue = if stage then stage[kyoten.gun] else nil
+	-- ステージの上書きに拠点 ID ごとの上限（ById）があれば、それを先に引く（#159）
+	local kobetsu = if ue and ue.ById then ue.ById[kyoten.id] else nil
+	if kobetsu then
+		return kobetsu
+	end
+	local jogen = ue or p.Taikyu[kyoten.gun]
 	return if kyoten.honjin then jogen.Honjin else jogen.Kyoten
 end
 

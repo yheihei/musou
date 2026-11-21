@@ -2317,11 +2317,11 @@ test(
 		for _, gundan in Gundan.list(state) do
 			expect(gundan.saikiNashi == true).toBe(gundan.id == "TekiSakuya" or gundan.id == "TekiKohaku")
 		end
-		-- 撃破まで（開始時の兵数・予備兵）は印の無い上忍の軍団と同じ決まり
+		-- 開始時の兵数は配置のとおり。このステージの敵軍は予備兵を持たない（Stages.luau の tekiHojuNashi。#159 の PM判断 2026-11-21）
 		local sakuya = getOf(state, "TekiSakuya")
 		local heisu = Haichi.heisuOf("Iga2Shin", "TekiSakuya") :: number
 		expect(Gundan.genzaiheiOf(sakuya)).toBe(heisu)
-		expect(sakuya.yobihei).toBe(heisu * PARAMS.YobiheiRate)
+		expect(sakuya.yobihei).toBe(0)
 		expect(Gundan.gekiha(state, "TekiSakuya", 100)).toBe("Saikimachi")
 		expect(sakuya.yobihei).toBe(0)
 		expect(Gundan.isSaikiReady(sakuya, 100 + PARAMS.SaikiDelay, PARAMS)).toBe(false)
@@ -2333,7 +2333,7 @@ test(
 )
 
 test(
-	"伊賀2 の新しい配置: 五の砦の 3 人は段の効果で出た後に撃破されたら予備兵が残らず再起しない。七の砦の 3 人と追手は今までどおり再起する（#159 の PM判断 2026-11-20 13:45）",
+	"伊賀2 の新しい配置: 段の効果で出た将は、五の砦の 3 人も七の砦の 3 人も追手も、予備兵を持たず撃破されたら再起しない（#159 の PM判断 2026-11-21。本人「イベント以外で再出撃しない」）",
 	function()
 		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
 		local state = Gundan.forStage("Iga2Shin", PARAMS) :: Gundan.State
@@ -2345,20 +2345,18 @@ test(
 			expect(Gundan.dasuMachi(state, haichi, id, PARAMS)).toBe(nil)
 			local gundan = getOf(state, id)
 			local heisu = Haichi.heisuOf("Iga2Shin", id) :: number
-			local yobihei = heisu * PARAMS.YobiheiRate
 			expect(gundan.kind).toBe("Jonin")
 			expect(gundan.saikiNashi).toBe(true)
-			-- 撃破まで（兵数・予備兵）は印の無い待つ部隊と同じ決まり
+			-- 兵数は配置のとおりで、予備兵は初めから無い（増援も再起も無い）
 			expect(Gundan.genzaiheiOf(gundan)).toBe(heisu)
-			expect(gundan.yobihei).toBe(yobihei)
-			expect(yobihei > 0).toBe(true)
-			-- 撃破は数える（段の撃破の条件と撃破数はそのまま）。予備兵は敗走の損耗になり、残った部隊は上忍なしで残る
+			expect(gundan.yobihei).toBe(0)
+			-- 撃破は数える（段の撃破の条件と撃破数はそのまま）。残った部隊は上忍なしで残る
 			local jotai, counted = Gundan.gekiha(state, id, 100)
 			expect(jotai).toBe("Saikimachi")
 			expect(counted).toBe(true)
 			expect(gundan.reason).toBe("NoYobihei")
 			expect(gundan.yobihei).toBe(0)
-			expect(gundan.sonmo.Haiso).toBe(yobihei)
+			expect(gundan.sonmo.Haiso).toBe(0)
 			expect(gundan.heisu[id]).toBe(heisu)
 			-- 時間がたっても再起しない（再起の対象にならない）
 			for _, now in { saikiAt, saikiAt + 20 } do
@@ -2377,20 +2375,67 @@ test(
 		for _, id in { "TekiGanziAto", "TekiSakuyaAto", "TekiKohakuAto", "TekiOite1", "TekiOite2", "TekiOite3" } do
 			expect(Gundan.dasuMachi(state, haichi, id, PARAMS)).toBe(nil)
 			local gundan = getOf(state, id)
-			local yobihei = (Haichi.heisuOf("Iga2Shin", id) :: number) * PARAMS.YobiheiRate
+			-- 部隊の印（saikiNashi）は無いが、このステージの敵軍は予備兵を持たないので、同じく再起しない
 			expect(gundan.saikiNashi).toBe(nil)
-			expect(gundan.yobihei).toBe(yobihei)
-			-- 撃破されても予備兵が残り、SaikiDelay 秒で再起できる
+			expect(gundan.yobihei).toBe(0)
 			expect(Gundan.gekiha(state, id, 100)).toBe("Saikimachi")
-			expect(gundan.reason).toBe(nil)
-			expect(gundan.yobihei).toBe(yobihei)
+			expect(gundan.yobihei).toBe(0)
 			expect(gundan.sonmo.Haiso).toBe(0)
-			expect(Gundan.isSaikiReady(gundan, saikiAt - 1, PARAMS)).toBe(false)
-			expect(Gundan.isSaikiReady(gundan, saikiAt, PARAMS)).toBe(true)
-			expect(Gundan.saiki(state, id, "Toride7", saikiAt, nil, PARAMS)).toBe(PARAMS.SaikiHealth)
-			expect(gundan.saikiCount).toBe(1)
-			expect(gundan.yobihei).toBe(yobihei - PARAMS.SaikiSonmo)
+			for _, now in { saikiAt, saikiAt + 20, saikiAt + 65 } do
+				expect(Gundan.isSaikiReady(gundan, now, PARAMS)).toBe(false)
+				local health, failure = Gundan.saiki(state, id, "Toride7", now, nil, PARAMS)
+				expect(health).toBe(nil)
+				expect(failure).toBe("NoYobihei")
+			end
+			expect(gundan.saikiCount).toBe(0)
 		end
 		expectKensaOk(state)
+	end
+)
+
+test(
+	"伊賀2 の新しい配置: 敵軍の軍団は予備兵 0 で始まり、拠点の守備は補充されず、総兵力は守備も数える。味方軍と、ほかのステージは今までどおり（#159）",
+	function()
+		local state = Gundan.forStage("Iga2Shin", PARAMS) :: Gundan.State
+		local tekiHei, mikataYobihei = 0, 0
+		for _, gundan in Gundan.list(state) do
+			if gundan.gun == "Tekigun" then
+				expect(gundan.yobihei).toBe(0)
+				tekiHei += Gundan.genzaiheiOf(gundan)
+			else
+				mikataYobihei += gundan.yobihei
+			end
+		end
+		-- 味方軍は予備兵を持ったまま
+		expect(mikataYobihei > 0).toBe(true)
+		-- 敵軍の総兵力は、将の軍団だけでなく砦の守備も数える（補充が無いので、倒した分だけ減る）
+		expect(Gundan.soheiryokuOf(state, "Tekigun")).toBe(tekiHei)
+		expect(tekiHei).toBe(550)
+		-- 敵軍の砦の守備は、減っても補充されない（無償で足さない）
+		local teki3 = getOf(state, "Teki3")
+		local mae = Gundan.genzaiheiOf(teki3)
+		expect(Gundan.sonmo(state, "Teki3", 25)).toBe(25)
+		expect(Gundan.kyotenHoju(state, "Teki3", 10)).toBe(0)
+		expect(Gundan.genzaiheiOf(teki3)).toBe(mae - 25)
+		expect(teki3.musho).toBe(0)
+		-- 取り返した拠点に、敵軍は守備を作れない（守備を出す軍団に予備兵が無い）
+		expect(Gundan.canCreateShubi(state, "Toride3", "Tekigun")).toBe(false)
+		-- 味方軍の拠点は今までどおり無償で補充される
+		expect(Gundan.sonmo(state, "Mikata2", 20)).toBe(20)
+		expect(Gundan.kyotenHoju(state, "Mikata2", 10)).toBe(10)
+		expect(Gundan.canCreateShubi(state, "MikataKyoten", "Mikatagun")).toBe(true)
+		expectKensaOk(state)
+		-- ほかのステージの敵軍は予備兵を持ち、拠点は無償で補充される
+		for _, stageId in { "Iga1", "Iga2", "Test" } do
+			local hoka = Gundan.forStage(stageId, PARAMS) :: Gundan.State
+			expect(hoka.hojuNashi).toBe(nil)
+			local yobihei = 0
+			for _, gundan in Gundan.list(hoka) do
+				if gundan.gun == "Tekigun" then
+					yobihei += gundan.yobihei
+				end
+			end
+			expect(yobihei > 0).toBe(true)
+		end
 	end
 )

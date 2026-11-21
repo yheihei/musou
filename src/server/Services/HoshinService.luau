@@ -122,6 +122,7 @@ local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -935,9 +936,21 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 			-- 増援で進軍を続ける上忍は、配置で率いた部隊の方針と担当の拠点のまま（#181 の PM判断 2026-10-23 00:38）
 			local butaiId = haichiButaiOf[jonin.id]
 			local entry = if butaiId then entries[butaiId] else nil
+			-- 敵軍に予備兵を持たせないステージ（Stages.luau の tekiHojuNashi。#159）では、兵が尽きた将は予備兵が無いので突撃に
+			-- なる。防衛・救援の将（五の砦の岩爺、七の砦の 3 人）が持ち場を離れて攻めに出ないよう、配置の方針と担当の拠点の
+			-- まま判断する（増援で進軍を続ける将と同じ判断。攻略の将は今までどおり突撃）
+			local mode = tanki :: string
+			if
+				mode == "Totsugeki"
+				and entry ~= nil
+				and entry.hoshin ~= "Koryaku"
+				and Stages.tekiHojuNashiKa(StageService.getStage())
+			then
+				mode = "Zoen"
+			end
 			local handan = Hoshin.decideTanki(
 				input,
-				tanki :: string,
+				mode,
 				tankiDecisions[jonin.id],
 				kyotenList,
 				tsunagariList,

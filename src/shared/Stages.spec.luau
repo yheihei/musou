@@ -322,3 +322,15 @@ test(
 		end
 	end
 )
+
+test(
+	"敵軍に予備兵と拠点の補充を持たせないのは、伊賀2 の新しい配置だけ（#159。ステージが無ければ持たせる）",
+	function()
+		for id, stage in Stages.definitions do
+			expect(Stages.tekiHojuNashiKa(id)).toBe(id == "Iga2Shin")
+			expect(stage.tekiHojuNashi == true).toBe(id == "Iga2Shin")
+		end
+		expect(Stages.tekiHojuNashiKa(nil)).toBe(false)
+		expect(Stages.tekiHojuNashiKa("Nowhere")).toBe(false)
+	end
+)

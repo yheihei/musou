@@ -190,6 +190,10 @@ test(
 						then (if gun == "Tekigun" then 300 else 120)
 						elseif gun == "Mikatagun" then 60
 						else 80
+					-- 伊賀2 の新しい配置の五の砦だけ、敵軍の間は 200（出会いの 3 人の兵が尽きる前に落ちないように。#159）
+					if stageId == "Iga2Shin" and entry.id == "Toride5" and gun == "Tekigun" then
+						jogen = 200
+					end
 					expect(kyoten.taikyu).toBe(jogen)
 					expect(Kyoten.maxTaikyu(kyoten)).toBe(jogen)
 					count += 1
@@ -265,14 +269,16 @@ test(
 )
 
 test(
-	"Kyoten 節は敵軍 80・300、味方軍 60・120 の上限と満耐久の制圧（SeiatsuRate 1）で、ステージと軍の上書き（StageTaikyu）は無い",
+	"Kyoten 節は敵軍 80・300、味方軍 60・120 の上限と満耐久の制圧（SeiatsuRate 1）で、ステージの上書き（StageTaikyu）は伊賀2 の新しい配置の五の砦だけ",
 	function()
 		expect(Config.Kyoten.Taikyu).toEqual({
 			Mikatagun = { Kyoten = 60, Honjin = 120 },
 			Tekigun = { Kyoten = 80, Honjin = 300 },
 		})
 		expect(Config.Kyoten.SeiatsuRate).toBe(1)
-		expect(next(Config.Kyoten.StageTaikyu)).toBe(nil)
+		expect(Config.Kyoten.StageTaikyu).toEqual({
+			Iga2Shin = { Tekigun = { Kyoten = 80, Honjin = 300, ById = { Toride5 = 200 } } },
+		})
 	end
 )
 

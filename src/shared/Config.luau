@@ -1426,7 +1426,7 @@ export type KyotenSection = {
 	-- 耐久の上限。今の所属の軍の名前で引き、通常拠点と本陣で分ける（全部のステージで同じ。#134）
 	Taikyu: { [string]: { Kyoten: number, Honjin: number } },
 	-- 試験のためにステージと今の所属の軍で替える耐久の上限（#134）。ステージ ID と軍の名前で引き、無ければ Taikyu
-	StageTaikyu: { [string]: { [string]: { Kyoten: number, Honjin: number } } },
+	StageTaikyu: { [string]: { [string]: { Kyoten: number, Honjin: number, ById: { [string]: number }? } } },
 	-- 制圧した直後の耐久の、制圧した軍の上限に対する割合
 	SeiatsuRate: number,
 	GeninGekiha: number,
@@ -6893,28 +6893,33 @@ local Config: Config = {
 			-- 砦の守備は 20〜30、五の砦の護衛は 15。味方拠点を攻める咲耶・狐白（40）と追手（30）は、味方拠点の守備（30）以上にする
 			-- （孤立した攻略の部隊は、兵数が守備の兵数以上でないと攻めに出ず「戦力不足」で待つ。Hoshin.luau の再接続。
 			-- 2026-11-20 の Studio で、30 対 守備 40 のとき二の砦から動かなかった）
+			-- 敵軍は予備兵も拠点の補充も無い（Stages.luau の tekiHojuNashi。#159 の PM判断 2026-11-21、本人「敵の兵力はかなり
+			-- 多くしつつ、イベント以外で再出撃しない」）ので、兵はここに置いた数で全部。前は将に兵数の 2 倍の予備兵（再起と
+			-- 増援）、砦に目標 10 までの無償の補充があった。開始時 550（前は戦場 280）、段の効果で +150・+120・+140。
+			-- 砦の耐久（80。本陣 300）は、範囲の中で敵の下忍が 1 人倒れるたびに 1 減るので、1 つの砦の兵は 80 より少なくする
+			-- （五の砦だけは出会いの 3 人が加わって超えるので、Kyoten 節の StageTaikyu で耐久を上げる）。値はどれも仮
 			Iga2Shin = {
 				Mikata1 = 20,
-				Mikata2 = 30,
-				TekiSakuya = 40,
-				TekiKohaku = 40,
-				Teki1 = 20,
-				Teki2 = 20,
-				Teki3 = 30,
-				Teki4 = 30,
-				Teki5 = 20,
-				Teki6 = 30,
-				Teki7 = 30,
-				Teki8 = 20,
-				TekiOite1 = 30,
-				TekiOite2 = 30,
-				TekiOite3 = 30,
-				TekiGanzi = 30,
-				TekiGoei1 = 15,
-				TekiGoei2 = 15,
-				TekiGanziAto = 30,
-				TekiSakuyaAto = 20,
-				TekiKohakuAto = 20,
+				Mikata2 = 60,
+				TekiSakuya = 60,
+				TekiKohaku = 60,
+				Teki1 = 40,
+				Teki2 = 40,
+				Teki3 = 60,
+				Teki4 = 60,
+				Teki5 = 50,
+				Teki6 = 60,
+				Teki7 = 80,
+				Teki8 = 40,
+				TekiOite1 = 50,
+				TekiOite2 = 50,
+				TekiOite3 = 50,
+				TekiGanzi = 60,
+				TekiGoei1 = 30,
+				TekiGoei2 = 30,
+				TekiGanziAto = 60,
+				TekiSakuyaAto = 40,
+				TekiKohakuAto = 40,
 			},
 			-- 試験用ステージ。率いる上忍のいる部隊は 30、本陣の守備は 40
 			Test = {
@@ -6999,7 +7004,10 @@ local Config: Config = {
 		-- 今は無い（10/21 19:45 からの伊賀1系の敵軍の 80・120 は、10/22 15:36 の判断で Taikyu にまとめた。味方軍の通常拠点の
 		-- 60 も Taikyu に書き、ここには書かない）。
 		-- 試験で上限を替えるときだけ、そのステージを書いて理由を添える
-		StageTaikyu = {},
+		-- 伊賀2 の新しい配置（#159）: 五の砦は守備 50 に出会いの 3 人の兵 120 が加わるので、兵が尽きる前に砦が落ちて
+		-- 出会いが流れないよう、五の砦だけ敵軍の耐久を 200 にする（ById。拠点 ID から引く上限。ほかの砦は Taikyu と同じ 80 で、
+		-- 兵は 60 以下。耐久の残りは守備のいない減りで落ちる）
+		StageTaikyu = { Iga2Shin = { Tekigun = { Kyoten = 80, Honjin = 300, ById = { Toride5 = 200 } } } },
 		-- 制圧した直後の耐久。制圧した軍の上限に掛ける割合。1 は満耐久で、制圧した直後と取り返した直後は新しい所属の上限から
 		-- 始まる（#134 の PM判断 2026-10-22 15:36・本人の「占領直後に取り返される往復でテンポが悪い」。前は 0.5）。
 		-- 守備の補充では耐久を戻さない
