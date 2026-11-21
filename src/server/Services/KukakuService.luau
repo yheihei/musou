@@ -7,6 +7,8 @@
 --   区画を作る（プレースには保存しない。拠点などの目印は HaichiService が構成の位置から作る）。プレースに同じ名前の区画が
 --   あれば何もしない。作るのは開発確認用の欄を出している間（Studio。Stages.SHIKEN_ENTRY）だけで、本番のサーバーには
 --   床を作らず、その区画の検査を省き、そのステージへの出撃を断る（#159 の PM判断 2026-11-17 19:54）
+-- - 灰箱の区画 Iga2Shin を作ったら、その床と外周の壁の上に、城の見た目（Shared.Iga2ShinShiro の部品の並び。#154）を組んで
+--   区画の下の Shiro に置く。見た目だけの部品で、プレースには保存しない。窓口の SetShiro で外して灰箱と見比べられる
 -- - 起動時にタグ Mejirushi のパーツを透明にする（プレースには編集しやすいよう半透明で保存する）
 -- - 起動時に、ロビーの SpawnLocation がプレースで唯一か、ステージの定義表の区画に出撃地点がそろっているかを確かめる
 
@@ -16,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local Iga2ShinShiro = require(ReplicatedStorage.Shared.Iga2ShinShiro)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -240,6 +243,79 @@ function KukakuService.tsukuruKariKukaku(): { string }
 	return made
 end
 
+-- 灰箱の区画 Iga2Shin の城の見た目（#154 の PM判断 2026-11-21 11:01）。サーバーが作った灰箱の区画の床の上に、
+-- Shared.Iga2ShinShiro の部品の並びを組んで Shiro に置く。置いた部品の数を返す（置かなければ 0 と理由）。
+-- プレースに同じ名前の区画があるとき（サーバーが床を作っていない）と、印の無い Shiro があるときは触らない。
+-- 全部品が見た目だけ（Anchored、当たり・接触・空間クエリなし）なので、道筋・地面の高さ・門の壁は灰箱のまま
+function KukakuService.tsukuruShiro(): (number, string?)
+	local stage = Stages.get(Iga2ShinShiro.STAGE)
+	local stages = workspace:FindFirstChild(Mejirushi.STAGES)
+	local kukaku = if stage and stages then stages:FindFirstChild(stage.kukaku) else nil
+	if not stage or not kukaku or kariKukaku[stage.kukaku] ~= Iga2ShinShiro.STAGE then
+		return 0, "サーバーの作った灰箱の区画が無い"
+	end
+	local yuka = kukaku:FindFirstChild("Floor")
+	local kosei = Iga2ShinShiro.koseiOf(Haichi.definitions[Iga2ShinShiro.STAGE])
+	if not yuka or not yuka:IsA("BasePart") or not kosei then
+		return 0, "床か、配置の構成の門が無い"
+	end
+	local old = kukaku:FindFirstChild(Iga2ShinShiro.FOLDER)
+	if old and old:GetAttribute(Iga2ShinShiro.MARK) == nil then
+		return 0, `{Iga2ShinShiro.FOLDER} が印なしである（手で置いた物を上書きしない）`
+	end
+	local list = Iga2ShinShiro.buhinOf(kosei)
+	if #list > Iga2ShinShiro.BUHIN_MAX then
+		return 0, `部品が {#list}（上限 {Iga2ShinShiro.BUHIN_MAX}）`
+	end
+	local cx, cz = yuka.Position.X, yuka.Position.Z
+	local ue = yuka.Position.Y + yuka.Size.Y / 2
+	local folder = Instance.new("Folder")
+	folder.Name = Iga2ShinShiro.FOLDER
+	folder:SetAttribute(Iga2ShinShiro.MARK, Iga2ShinShiro.VERSION)
+	folder:SetAttribute("Kazu", #list)
+	local groups: { [string]: Model } = {}
+	for _, buhin in list do
+		local group = groups[buhin.group]
+		if not group then
+			group = Instance.new("Model")
+			group.Name = buhin.group
+			group.Parent = folder
+			groups[buhin.group] = group
+		end
+		local part = Instance.new("Part")
+		part.Name = buhin.name
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.CastShadow = buhin.y + buhin.sy / 2 > Iga2ShinShiro.HIRATAI
+		part.Size = Vector3.new(buhin.sx, buhin.sy, buhin.sz)
+		part.CFrame = CFrame.new(cx + buhin.x, ue + buhin.y, cz + buhin.z) * CFrame.Angles(0, math.rad(buhin.yaw), 0)
+		part.Color = Color3.fromRGB(buhin.color[1], buhin.color[2], buhin.color[3])
+		part.Material = (Enum.Material :: any)[buhin.material]
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		if buhin.hi then
+			local hi = Instance.new("Fire")
+			hi.Size = 18
+			hi.Heat = 18
+			hi.Parent = part
+			local kemuri = Instance.new("Smoke")
+			kemuri.Size = 12
+			kemuri.Opacity = 0.25
+			kemuri.RiseVelocity = 10
+			kemuri.Color = Color3.fromRGB(60, 56, 54)
+			kemuri.Parent = part
+		end
+		part.Parent = group
+	end
+	if old then
+		old:Destroy()
+	end
+	folder.Parent = kukaku
+	return #list, nil
+end
+
 -- 区画 name がサーバーの作った灰箱の区画か
 function KukakuService.isKariKukaku(name: string): boolean
 	return kariKukaku[name] ~= nil
@@ -249,6 +325,25 @@ end
 -- この区画は無いのが正しいので、目印を探さない（警告を出さない）。出撃は StageService が断る
 function KukakuService.isKariNashi(name: string): boolean
 	return kariNashi[name] ~= nil
+end
+
+-- 区画 name が、出撃地点をまだプレースに持たず、配置の構成の位置から作る区画か（プレースの区画に出撃地点のフォルダが無く、
+-- その区画のステージの構成が shikenMejirushi の shutsugekiChiten を持つ）
+local function koseiNoChitenKa(name: string): boolean
+	local stages = workspace:FindFirstChild(Mejirushi.STAGES)
+	local kukaku = stages and stages:FindFirstChild(name)
+	local folder = kukaku and kukaku:FindFirstChild(Mejirushi.FOLDER)
+	if not folder or folder:FindFirstChild(Mejirushi.SHUTSUGEKI_CHITEN) then
+		return false
+	end
+	for stageId, stage in Stages.definitions do
+		local haichi = Haichi.definitions[stageId]
+		local mejirushi = if haichi then haichi.shikenMejirushi else nil
+		if stage.kukaku == name and mejirushi and mejirushi.shutsugekiChiten then
+			return true
+		end
+	end
+	return false
 end
 
 -- ロビーと、ステージの定義表の全区画の目印を確かめる。欠けていれば警告を出す
@@ -278,8 +373,9 @@ function KukakuService.validate()
 			continue
 		end
 		KukakuService.bounds(name)
-		-- 灰箱の区画の出撃地点は、この後に HaichiService が構成の位置から作る
-		if not kariKukaku[name] then
+		-- 灰箱の区画の出撃地点は、この後に HaichiService が構成の位置から作る。プレースへ移した区画でも、出撃地点を
+		-- まだ構成の位置（Haichi の shikenMejirushi の shutsugekiChiten）から作るもの（Iga2Shin。#154）は同じ
+		if not kariKukaku[name] and not koseiNoChitenKa(name) then
 			KukakuService.shutsugekiChiten(name)
 		end
 	end
@@ -327,6 +423,65 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"SetShiro",
+		"<true|false>",
+		"灰箱の区画 Iga2Shin の城の見た目（Shiro）を置き直すか外す（外すと灰箱だけ。見比べる用）",
+		function(value)
+			if value == true or value == "true" then
+				local kazu, riyu = KukakuService.tsukuruShiro()
+				return if kazu > 0
+					then `城の見た目を置いた（版 {Iga2ShinShiro.VERSION}、部品 {kazu}）`
+					else `置かなかった（{riyu}）`
+			end
+			local stage = Stages.get(Iga2ShinShiro.STAGE)
+			local kukaku = if stage then KukakuService.get(stage.kukaku) else nil
+			local shiro = if kukaku then kukaku:FindFirstChild(Iga2ShinShiro.FOLDER) else nil
+			if not shiro or shiro:GetAttribute(Iga2ShinShiro.MARK) == nil then
+				return "城の見た目は無い（何も変えていない）"
+			end
+			shiro:Destroy()
+			return "城の見た目を外した（灰箱だけ）"
+		end
+	)
+	DebugCommand.register(
+		"DumpShiro",
+		"",
+		"灰箱の区画 Iga2Shin の城の見た目（Shiro）の版・部品の数・まとまりの数・当たりのある部品の数を JSON で返す",
+		function()
+			local stage = Stages.get(Iga2ShinShiro.STAGE)
+			local stages = workspace:FindFirstChild(Mejirushi.STAGES)
+			local kukaku = if stage and stages then stages:FindFirstChild(stage.kukaku) else nil
+			local shiro = if kukaku then kukaku:FindFirstChild(Iga2ShinShiro.FOLDER) else nil
+			if not shiro then
+				return HttpService:JSONEncode({ aru = false })
+			end
+			local buhin, atari, hi = 0, 0, 0
+			for _, descendant in shiro:GetDescendants() do
+				if descendant:IsA("BasePart") then
+					buhin += 1
+					if
+						descendant.CanCollide
+						or descendant.CanTouch
+						or descendant.CanQuery
+						or not descendant.Anchored
+					then
+						atari += 1
+					end
+				elseif descendant:IsA("Fire") then
+					hi += 1
+				end
+			end
+			return HttpService:JSONEncode({
+				aru = true,
+				han = shiro:GetAttribute(Iga2ShinShiro.MARK),
+				buhin = buhin,
+				matomari = #shiro:GetChildren(),
+				atari = atari,
+				hi = hi,
+			})
+		end
+	)
+	DebugCommand.register(
 		"DumpKukaku",
 		"[区画名]",
 		"区画の範囲と出撃地点を JSON で返す（区画名を省くと、ロビーと区画の一覧）",
@@ -361,6 +516,12 @@ function KukakuService.start()
 	local made = KukakuService.tsukuruKariKukaku()
 	if #made > 0 then
 		print(`[Kukaku] 灰箱の区画を作った（{table.concat(made, "、")}）`)
+	end
+	local shiroKazu = KukakuService.tsukuruShiro()
+	if shiroKazu > 0 then
+		print(
+			`[Kukaku] {Iga2ShinShiro.STAGE} の城の見た目を置いた（版 {Iga2ShinShiro.VERSION}、部品 {shiroKazu}）`
+		)
 	end
 	local nashi = {}
 	for name in kariNashi do

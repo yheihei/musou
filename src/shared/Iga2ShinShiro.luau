@@ -1,50 +1,33 @@
 --!strict
--- 伊賀2 の新しい配置（Iga2Shin）の灰箱に、伊賀の城の見た目（城壁の化粧・櫓門・隅櫓・天守・砦の物見櫓・道・炎）を組む道具
--- （#154 の PM判断 2026-11-21。本人「仮で置いてるマップを本格的な城に」「全力で伊賀の城っぽく」「①と⑧は門があって通れない」）。
--- ゲームには入らない（Rojo の同期の外）。中身をそのまま流して使う。Lune の検査（iga2shin_shiro.spec.luau）からも読む。
+-- 伊賀2 の新しい配置（Iga2Shin）の灰箱に重ねる、伊賀の城の見た目（城壁の化粧・櫓門・隅櫓・天守・砦の物見櫓・道・炎）の
+-- 部品の並び（#154 の PM判断 2026-11-21。本人「仮で置いてるマップを本格的な城に」「全力で伊賀の城っぽく」「①と⑧は門があって
+-- 通れない」）。Roblox に依存しない。サーバーの KukakuService が、灰箱の区画の床と外周の壁を作った後に、この並びから
+-- 部品を組んで区画の下の Shiro に置く（プレースには保存しない。PM判断 2026-11-21 11:01「stage-scoped, reproducible runtime
+-- dressing after the existing graybox floor/walls are created」）。
 --
 -- 最初の版（遊べる城の下地）。灰箱の寸法と道筋を変えない
 -- - 床は平らなまま（高低差は付けない。門の壁・外周の壁・地面の高さを読む処理が平らな床を前提にしている）
--- - 拠点・つながり・門の位置は配置の構成（src/shared/Haichi.luau の Iga2Shin の shikenMejirushi）から読み、ここには持たない
--- - 全部品を Anchored にし、CanCollide・CanTouch・CanQuery を切る（見た目だけ。当たりは、今までどおりサーバーが置く床・
---   外周の壁・門の壁と扉が受け持つ。地面の高さを読む光線にも掛からない）
+-- - 拠点・つながり・門の位置は配置の構成（Haichi.luau の Iga2Shin の shikenMejirushi）から読み、ここには持たない
+-- - 全部品が見た目だけ（組む側が Anchored にし、CanCollide・CanTouch・CanQuery を切る。当たりは、今までどおりサーバーが置く
+--   床・外周の壁・門の壁と扉が受け持つ。地面の高さを読む光線にも掛からない）
 -- - 門の口（幅は構成の haba）と道（つながりの線）の上には、扉の高さより下に物を置かない。拠点の範囲の中には、角の物見櫓と
 --   柵のほかは置かない
 -- - 一の砦と八の砦の兵站だけのつながり（構成の heitanTsunagari）が二の門の壁を越える所に、開かない門（木の扉と閂）を付ける。
 --   口は開けない（壁はサーバーが置いたまま）
---
--- 使い方
--- - 保存せずに試すとき（今はこれだけ）: TAMESHI を true にし、テストプレイのサーバーで流す（止めれば消える）。区画
---   Workspace.Stages.Iga2Shin はサーバーが起動のたびに作るので、その下の Shiro に置く
--- - 編集中のプレースには置けない（区画がプレースに無い。プレースへ置くと、サーバーが床と範囲を作らなくなる。区画をプレースへ
---   移す段で対応する。本人の許可も要る）
--- - MODE を "check" にすると、組むだけで何も変えない。"remove" は Shiro を外す（テストプレイの中だけ）
 
--- 流す人が変える値
-local MODE: "place" | "check" | "remove" = "place"
--- テストプレイのサーバーで保存せずに試すときだけ true にする
-local TAMESHI = false
-
--- Lune の検査から読むときは game が無いので、Roblox の型と Instance を @lune/roblox から借りる
-local roblox = if game == nil then (require :: any)("@lune/roblox") else nil
-local Instance = if roblox then roblox.Instance else Instance
-local Vector3 = if roblox then roblox.Vector3 else Vector3
-local CFrame = if roblox then roblox.CFrame else CFrame
-local Color3 = if roblox then roblox.Color3 else Color3
-local Enum = if roblox then roblox.Enum else Enum
+local Config = require("./Config")
 
 local Iga2ShinShiro = {}
 
-Iga2ShinShiro.PLACE_ID = 115094692564083
-Iga2ShinShiro.VERSION = "2026-11-21.1"
+Iga2ShinShiro.VERSION = "2026-11-21.2"
 Iga2ShinShiro.STAGE = "Iga2Shin"
 Iga2ShinShiro.FOLDER = "Shiro"
 Iga2ShinShiro.MARK = "Iga2ShinShiro"
 Iga2ShinShiro.BUHIN_MAX = 900
 
--- 門の壁（Config.luau の Mon 節。検査が同じ値か確かめる）
-Iga2ShinShiro.KABE_TAKASA = 24
-Iga2ShinShiro.KABE_ATSUSA = 4
+-- 門の壁（Config.luau の Mon 節）
+Iga2ShinShiro.KABE_TAKASA = Config.Mon.Takasa
+Iga2ShinShiro.KABE_ATSUSA = Config.Mon.Atsusa
 -- 道の幅と、道の上に物を置かない半幅（スタッド）
 Iga2ShinShiro.MICHI_HABA = 16
 Iga2ShinShiro.MICHI_AKI = 10
@@ -146,6 +129,11 @@ function Iga2ShinShiro.buhinOf(kosei: Kosei): { Buhin }
 		return a.z < b.z
 	end)
 
+	-- 地面の色と道の板の、床からの上の面の高さ。当たりの無い板で、体はその下の床に立つので、板の分だけ足が埋まって見える。伊賀1 の
+	-- 広場と道の板（下げた後の上面 0.05・0.08。Config の Kyoten.YukaSage）と同じ高さにする。厚みの残りは床の下へ沈める
+	local JIMEN_UE = 0.05
+	local MICHI_UE = 0.08
+
 	-- 曲輪の地面の色。門の壁で仕切った帯ごとに、外・三の丸・二の丸・本丸と奥へ進むほど硬い地面にする
 	local obi = {
 		{ name = "Honmaru", color = ISHIDATAMI, material = "Cobblestone" },
@@ -160,7 +148,7 @@ function Iga2ShinShiro.buhinOf(kosei: Kosei): { Buhin }
 				"Jimen",
 				item.name,
 				0,
-				0.1,
+				JIMEN_UE - 0.1,
 				(kita.z + minami.z) / 2,
 				kosei.kukakuSizeX - 2 * atsusa,
 				0.2,
@@ -197,7 +185,7 @@ function Iga2ShinShiro.buhinOf(kosei: Kosei): { Buhin }
 						"Michi",
 						`{tsunagari.kyotenA}_{tsunagari.kyotenB}`,
 						(p.x + q.x) / 2,
-						0.15 + michiKazu * 0.004,
+						MICHI_UE - 0.15 + michiKazu * 0.004,
 						(p.z + q.z) / 2,
 						Iga2ShinShiro.MICHI_HABA,
 						0.3,
@@ -440,166 +428,4 @@ function Iga2ShinShiro.koseiOf(haichi: any): Kosei?
 	}
 end
 
-export type Env = {
-	placeId: number,
-	isRunning: boolean,
-	workspace: any,
-	haichi: any,
-	now: () -> string,
-}
-
--- 部品の並びを、区画の中心 (cx, cz)・床の上の面の高さ yuka へ置いた Folder にする（親なし）
-function Iga2ShinShiro.build(list: { Buhin }, cx: number, yuka: number, cz: number, stamp: string): Instance
-	local folder = Instance.new("Folder")
-	folder.Name = Iga2ShinShiro.FOLDER
-	folder:SetAttribute(Iga2ShinShiro.MARK, Iga2ShinShiro.VERSION)
-	folder:SetAttribute("Kai", stamp)
-	folder:SetAttribute("Kazu", #list)
-	local groups: { [string]: Instance } = {}
-	for _, buhin in list do
-		local group = groups[buhin.group]
-		if not group then
-			local model = Instance.new("Model")
-			model.Name = buhin.group
-			model.Parent = folder
-			groups[buhin.group] = model
-			group = model
-		end
-		local part = Instance.new("Part")
-		part.Name = buhin.name
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanTouch = false
-		part.CanQuery = false
-		part.CastShadow = buhin.sy > Iga2ShinShiro.HIRATAI
-		part.Size = Vector3.new(buhin.sx, buhin.sy, buhin.sz)
-		part.CFrame = CFrame.new(cx + buhin.x, yuka + buhin.y, cz + buhin.z) * CFrame.Angles(0, math.rad(buhin.yaw), 0)
-		part.Color = Color3.fromRGB(buhin.color[1], buhin.color[2], buhin.color[3])
-		part.Material = (Enum.Material :: any)[buhin.material]
-		part.TopSurface = Enum.SurfaceType.Smooth
-		part.BottomSurface = Enum.SurfaceType.Smooth
-		if buhin.hi then
-			local hi = Instance.new("Fire")
-			hi.Size = 18
-			hi.Heat = 18
-			hi.Parent = part
-			local kemuri = Instance.new("Smoke")
-			kemuri.Size = 12
-			kemuri.Opacity = 0.25
-			kemuri.RiseVelocity = 10
-			kemuri.Color = Color3.fromRGB(60, 56, 54)
-			kemuri.Parent = part
-		end
-		part.Parent = group
-	end
-	return folder
-end
-
-function Iga2ShinShiro.run(env: Env, mode: string, tameshi: boolean): string
-	local lines =
-		{ `[Iga2ShinShiro] 版 {Iga2ShinShiro.VERSION}、MODE {mode}{if tameshi then "（TAMESHI）" else ""}` }
-	local function stop(message: string): string
-		table.insert(lines, `止めた: {message}`)
-		return table.concat(lines, "\n")
-	end
-	if mode ~= "place" and mode ~= "check" and mode ~= "remove" then
-		return stop(`MODE が {mode}（"place"・"check"・"remove" のどれか）`)
-	end
-	if env.placeId ~= Iga2ShinShiro.PLACE_ID then
-		return stop(`プレース ID が {env.placeId}（{Iga2ShinShiro.PLACE_ID} のはず）`)
-	end
-	if not env.isRunning then
-		return stop(
-			"編集中のプレースには置けない（区画がプレースに無い。TAMESHI を true にしてテストプレイのサーバーで流す）"
-		)
-	end
-	if not tameshi then
-		return stop("テストプレイ中。保存せずに試すなら TAMESHI を true にする")
-	end
-	local stages = env.workspace:FindFirstChild("Stages")
-	local kukaku = stages and stages:FindFirstChild(Iga2ShinShiro.STAGE)
-	local floor = kukaku and kukaku:FindFirstChild("Floor")
-	if not kukaku or not floor or not floor:IsA("BasePart") then
-		return stop(`区画 Workspace.Stages.{Iga2ShinShiro.STAGE} か、その床 Floor が無い`)
-	end
-	local old = kukaku:FindFirstChild(Iga2ShinShiro.FOLDER)
-	if old and old:GetAttribute(Iga2ShinShiro.MARK) == nil then
-		return stop(
-			`{Iga2ShinShiro.FOLDER} がこの道具の印なしである（手で置いた物を上書きしない）`
-		)
-	end
-	if mode == "remove" then
-		if not old then
-			table.insert(lines, `{Iga2ShinShiro.FOLDER} は無い（何も変えていない）`)
-			return table.concat(lines, "\n")
-		end
-		old:Destroy()
-		table.insert(lines, `{Iga2ShinShiro.FOLDER} を外した（テストプレイの中だけ）`)
-		return table.concat(lines, "\n")
-	end
-	local kosei = Iga2ShinShiro.koseiOf(env.haichi)
-	if not kosei then
-		return stop("配置の構成（Haichi の Iga2Shin の shikenMejirushi と門）が読めない")
-	end
-	if math.abs(floor.Size.X - kosei.kukakuSizeX) > 0.5 or math.abs(floor.Size.Z - kosei.kukakuSizeZ) > 0.5 then
-		return stop(
-			`床の大きさ（{floor.Size.X} × {floor.Size.Z}）が構成（{kosei.kukakuSizeX} × {kosei.kukakuSizeZ}）と違う`
-		)
-	end
-	local list = Iga2ShinShiro.buhinOf(kosei)
-	if #list > Iga2ShinShiro.BUHIN_MAX then
-		return stop(`部品が {#list}（上限 {Iga2ShinShiro.BUHIN_MAX}）`)
-	end
-	local yuka = floor.Position.Y + floor.Size.Y / 2
-	local folder = Iga2ShinShiro.build(list, floor.Position.X, yuka, floor.Position.Z, env.now())
-	local groups = #folder:GetChildren()
-	table.insert(
-		lines,
-		`部品 {#list}、まとまり {groups}、区画の中心 ({floor.Position.X}, {floor.Position.Z})、床の上 {yuka}`
-	)
-	if mode == "check" then
-		folder:Destroy()
-		table.insert(lines, "確かめただけ（何も変えていない）")
-		return table.concat(lines, "\n")
-	end
-	if old then
-		old:Destroy()
-	end
-	folder.Parent = kukaku
-	table.insert(
-		lines,
-		`置いた（Workspace.Stages.{Iga2ShinShiro.STAGE}.{Iga2ShinShiro.FOLDER}。テストプレイを止めれば消える）`
-	)
-	return table.concat(lines, "\n")
-end
-
-function Iga2ShinShiro.studioEnv(): Env
-	local RunService = game:GetService("RunService")
-	local ReplicatedStorage = game:GetService("ReplicatedStorage")
-	local haichi = nil
-	local shared = ReplicatedStorage:FindFirstChild("Shared")
-	local module = shared and shared:FindFirstChild("Haichi")
-	if module then
-		local ok, result = pcall(require, module)
-		if ok then
-			haichi = result.get(Iga2ShinShiro.STAGE)
-		end
-	end
-	return {
-		placeId = game.PlaceId,
-		isRunning = RunService:IsRunning(),
-		workspace = workspace,
-		haichi = haichi,
-		now = function(): string
-			local t = os.date("*t") :: any
-			return string.format("%04d%02d%02d-%02d%02d%02d", t.year, t.month, t.day, t.hour, t.min, t.sec)
-		end,
-	}
-end
-
-if game == nil then
-	-- Lune の検査から読んだとき
-	return Iga2ShinShiro
-end
-
-return Iga2ShinShiro.run(Iga2ShinShiro.studioEnv(), MODE, TAMESHI)
+return Iga2ShinShiro

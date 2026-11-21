@@ -1,10 +1,10 @@
 --!strict
--- 伊賀2 の新しい配置の城の道具（iga2shin_shiro.luau）の検査（#154）。配置の構成（src/shared/Haichi.luau の Iga2Shin）から組んだ
+-- 伊賀2 の新しい配置の城の部品の並び（Iga2ShinShiro.luau）の検査（#154）。配置の構成（Haichi.luau の Iga2Shin）から組んだ
 -- 部品が、灰箱の寸法と道筋を変えないこと（門の口・道・拠点の中を塞がない、区画の外へ出ない）と、開かない門が兵站だけの
 -- つながりの所にあることを確かめる。Studio の見た目の確かめの代わりにはしない
-local Config = require("../../src/shared/Config")
-local Haichi = require("../../src/shared/Haichi")
-local Iga2ShinShiro = require("./iga2shin_shiro")
+local Config = require("./Config")
+local Haichi = require("./Haichi")
+local Iga2ShinShiro = require("./Iga2ShinShiro")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -76,8 +76,14 @@ test(
 			expect(buhin.sx >= 0.2 and buhin.sy >= 0.2 and buhin.sz >= 0.2).toBe(true)
 			expect(buhin.sx <= 2048 and buhin.sy <= 2048 and buhin.sz <= 2048).toBe(true)
 			expect(#buhin.color).toBe(3)
-			-- 床に埋めない
-			expect(buhin.y - buhin.sy / 2 >= 0).toBe(true)
+			-- 床に埋めない。地面の色と道の板だけは、上の面を床から 0.15 までにして残りを床の下へ沈める（当たりの無い板に
+			-- 足が埋まって見える分を、伊賀1 の広場と道の板と同じ高さまでにする）
+			if hiratai(buhin) then
+				local ue = buhin.y + buhin.sy / 2
+				expect(ue > 0 and ue <= 0.15).toBe(true)
+			else
+				expect(buhin.y - buhin.sy / 2 >= 0).toBe(true)
+			end
 		end
 	end
 )
@@ -245,108 +251,5 @@ test(
 		table.sort(hi)
 		expect(hi).toEqual({ "Tenshu/Noki3", "Tenshu/Noki4", "TorideMikataKyoten/Yane" })
 		expect(groupKazu("Sumiyagura")).toBe(8)
-	end
-)
-
-test("試し置きの外では止まる（編集中のプレース・TAMESHI なし・別のプレース）", function()
-	local function env(placeId: number, isRunning: boolean): Iga2ShinShiro.Env
-		return {
-			placeId = placeId,
-			isRunning = isRunning,
-			workspace = nil,
-			haichi = haichi,
-			now = function()
-				return "20261121-000000"
-			end,
-		}
-	end
-	local hensyu = Iga2ShinShiro.run(env(Iga2ShinShiro.PLACE_ID, false), "place", false)
-	expect(string.find(hensyu, "止めた: 編集中のプレースには置けない", 1, true) ~= nil).toBe(true)
-	local hensyuTameshi = Iga2ShinShiro.run(env(Iga2ShinShiro.PLACE_ID, false), "place", true)
-	expect(string.find(hensyuTameshi, "止めた: 編集中のプレースには置けない", 1, true) ~= nil).toBe(
-		true
-	)
-	local play = Iga2ShinShiro.run(env(Iga2ShinShiro.PLACE_ID, true), "place", false)
-	expect(string.find(play, "止めた: テストプレイ中", 1, true) ~= nil).toBe(true)
-	local betsu = Iga2ShinShiro.run(env(1, true), "place", true)
-	expect(string.find(betsu, "止めた: プレース ID", 1, true) ~= nil).toBe(true)
-	local mode = Iga2ShinShiro.run(env(Iga2ShinShiro.PLACE_ID, true), "okosu", true)
-	expect(string.find(mode, "止めた: MODE", 1, true) ~= nil).toBe(true)
-end)
-
-test(
-	"テストプレイの区画へ試し置きでき、置き直しと外すこともできる。部品は見た目だけ（当たり・接触・空間クエリなし）",
-	function()
-		local roblox = require("@lune/roblox")
-		local Instance, Vector3 = roblox.Instance, roblox.Vector3
-		local workspace = Instance.new("Folder")
-		local stages = Instance.new("Folder")
-		stages.Name = "Stages"
-		stages.Parent = workspace
-		local kukaku = Instance.new("Folder")
-		kukaku.Name = "Iga2Shin"
-		kukaku.Parent = stages
-		local floor = Instance.new("Part")
-		floor.Name = "Floor"
-		floor.Size = Vector3.new(800, 4, 1300)
-		floor.Position = Vector3.new(0, -2, -4500)
-		floor.Parent = kukaku
-		local e: Iga2ShinShiro.Env = {
-			placeId = Iga2ShinShiro.PLACE_ID,
-			isRunning = true,
-			workspace = workspace,
-			haichi = haichi,
-			now = function()
-				return "20261121-000000"
-			end,
-		}
-		local check = Iga2ShinShiro.run(e, "check", true)
-		expect(string.find(check, "確かめただけ", 1, true) ~= nil).toBe(true)
-		expect(kukaku:FindFirstChild("Shiro")).toBe(nil)
-		local placed = Iga2ShinShiro.run(e, "place", true)
-		expect(string.find(placed, "置いた", 1, true) ~= nil).toBe(true)
-		local shiro = kukaku:FindFirstChild("Shiro") :: any
-		expect(shiro ~= nil).toBe(true)
-		expect(shiro:GetAttribute(Iga2ShinShiro.MARK)).toBe(Iga2ShinShiro.VERSION)
-		local parts, hi = 0, 0
-		for _, d in shiro:GetDescendants() do
-			if d:IsA("BasePart") then
-				parts += 1
-				expect(d.Anchored).toBe(true)
-				expect(d.CanCollide).toBe(false)
-				expect(d.CanTouch).toBe(false)
-				expect(d.CanQuery).toBe(false)
-				-- 区画の中心（床の中心）へずらしてある
-				expect(math.abs(d.CFrame.Position.X) <= 400 and math.abs(d.CFrame.Position.Z + 4500) <= 650).toBe(true)
-				expect(d.CFrame.Position.Y >= 0).toBe(true)
-			elseif d:IsA("Fire") then
-				hi += 1
-			end
-		end
-		expect(parts).toBe(#list)
-		expect(hi).toBe(3)
-		-- 置き直しても 1 つだけ
-		Iga2ShinShiro.run(e, "place", true)
-		local kazu = 0
-		for _, child in kukaku:GetChildren() do
-			if child.Name == "Shiro" then
-				kazu += 1
-			end
-		end
-		expect(kazu).toBe(1)
-		-- 印の無い Shiro は上書きしない
-		local removed = Iga2ShinShiro.run(e, "remove", true)
-		expect(string.find(removed, "外した", 1, true) ~= nil).toBe(true)
-		expect(kukaku:FindFirstChild("Shiro")).toBe(nil)
-		local te = Instance.new("Folder")
-		te.Name = "Shiro"
-		te.Parent = kukaku
-		local tomeru = Iga2ShinShiro.run(e, "place", true)
-		expect(string.find(tomeru, "印なし", 1, true) ~= nil).toBe(true)
-		-- 床の大きさが構成と違えば止まる
-		te:Destroy()
-		floor.Size = Vector3.new(600, 4, 1300)
-		local chigau = Iga2ShinShiro.run(e, "place", true)
-		expect(string.find(chigau, "床の大きさ", 1, true) ~= nil).toBe(true)
 	end
 )
