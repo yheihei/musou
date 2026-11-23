@@ -265,6 +265,7 @@ local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local PlayerService = require(script.Parent.PlayerService)
 local StageService = require(script.Parent.StageService)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
+local Kasanari = require(script.Parent.Parent.Kasanari)
 local FumikomiDosa = require(script.Parent.Parent.Combat.FumikomiDosa)
 local Hanno = require(script.Parent.Parent.Combat.Hanno)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
@@ -823,10 +824,19 @@ local function isWaiting(enemy: Enemy): boolean
 	return enemy.kind == "Genin" and KogekiToken.ownerOf(tokens, enemy.model.Name) == nil
 end
 
+-- 下忍がよける、下忍でない体の種類（上忍と首領・付いてくる人物・プレイヤー。#196。Kasanari.luau）
+local YOKERU_SHURUI: { Kasanari.Shurui } = { "Jonin", "Goei", "Player" }
+
 -- 立ち位置を決めるときの近くの体（体が重なりうる距離にいる、生きている体。軍によらない）。
 -- attackersOnly なら待っている下忍を除く（攻撃する下忍が、外側で待つ下忍や味方軍の下忍の個体にずらされて
--- 攻撃が届かなくならないように）。except は除く体（個体戦の相手。相手を囲む位置を、相手自身でずらさない）
-local function neighborsOf(enemy: Enemy, attackersOnly: boolean, except: Enemy?): { EnemySpacing.Neighbor }
+-- 攻撃が届かなくならないように）。except は除く体（個体戦の相手。相手を囲む位置を、相手自身でずらさない）。
+-- 上忍と首領・付いてくる人物・プレイヤーの体も入れる（#196。mato は除く体のモデル。囲む相手・斬りかかる相手自身でずらさない）
+local function neighborsOf(
+	enemy: Enemy,
+	attackersOnly: boolean,
+	except: Enemy?,
+	mato: Instance?
+): { EnemySpacing.Neighbor }
 	local list = {}
 	local position = enemy.root.Position
 	for _, other in enemies do
@@ -843,7 +853,7 @@ local function neighborsOf(enemy: Enemy, attackersOnly: boolean, except: Enemy?)
 			end
 		end
 	end
-	return list
+	return Kasanari.tasu(list, YOKERU_SHURUI, position.X, position.Z, enemy.radius, mato, nil, Config.Kasanari.HeiYoyu)
 end
 
 local function removePoisonLook(enemy: Enemy)
@@ -1507,7 +1517,8 @@ local function semeru(enemy: Enemy, seme: Seme, mato: TankiMato, now: number)
 	local center = { x = target.X, z = target.Z }
 	local range = enemy.def.AttackRange
 	local standOff = range - STAND_OFF_MARGIN - ARRIVAL_GAP
-	local goal = EnemySpacing.goal(here, enemy.radius, center, standOff, neighborsOf(enemy, false), enemy.spin)
+	local goal =
+		EnemySpacing.goal(here, enemy.radius, center, standOff, neighborsOf(enemy, false, nil, root.Parent), enemy.spin)
 	if goal.shifted or goal.distance > standOff + EnemySpacing.TOLERANCE then
 		local point = goal.point
 		if goal.distance < NEAR_RANGE then
@@ -1599,13 +1610,33 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 		end
 		-- 狙う相手がいない（味方軍の下忍の個体はいつも）部隊の下忍の個体は、部隊の位置の周りの自分の位置へ戻る
 		-- （部隊について歩く）。窓口で出した敵はその場にとどまる
+		-- 近くの体（両軍の下忍・上忍と首領・付いてくる人物・プレイヤー）と重なっていれば、重なった分だけ横へよける（#196。
+		-- EnemySpacing.modoriSaki。前は、戻る位置へまっすぐ歩いて、同じ所へ戻る体どうしが重なったまま立った）
 		local home = if enemy.butai and homeProvider then homeProvider(enemy.butai) else nil
 		if home then
 			local goal = michiPoint(home + enemy.offset)
 			local position = enemy.root.Position
-			if horizontalDistance(position, goal) > Config.GeninKotai.HomeRadius then
-				local x, z = michiGoal(position, goal.X, goal.Z)
-				aruku(enemy, Vector3.new(x, position.Y, z))
+			local kasanari = Config.Kasanari
+			local mx, mz = michiGoal(position, goal.X, goal.Z)
+			local saki, arukuKa = EnemySpacing.modoriSaki(
+				{ x = position.X, z = position.Z },
+				enemy.radius,
+				{ x = goal.X, z = goal.Z },
+				Config.GeninKotai.HomeRadius,
+				if Kasanari.isYuko() then neighborsOf(enemy, false) else {},
+				enemy.spin,
+				kasanari.MinZure,
+				kasanari.MaxZure,
+				{ x = mx, z = mz },
+				kasanari.Mae
+			)
+			if arukuKa then
+				-- よけた先は道の障壁の範囲の中へ寄せる（よけていなければ、今までどおり道を回り込む次の点）
+				if saki.x ~= mx or saki.z ~= mz then
+					local yoketa = michiPoint(Vector3.new(saki.x, position.Y, saki.z))
+					mx, mz = yoketa.X, yoketa.Z
+				end
+				aruku(enemy, Vector3.new(mx, position.Y, mz))
 				return
 			end
 		end
@@ -1630,7 +1661,14 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 	local target = targetRoot.Position
 	local here = { x = position.X, z = position.Z }
 	local center = { x = target.X, z = target.Z }
-	local goal = EnemySpacing.goal(here, enemy.radius, center, standOff, neighborsOf(enemy, attacking), enemy.spin)
+	local goal = EnemySpacing.goal(
+		here,
+		enemy.radius,
+		center,
+		standOff,
+		neighborsOf(enemy, attacking, nil, targetRoot.Parent),
+		enemy.spin
+	)
 	if EnemySpacing.shouldMove(goal, standOff) then
 		local point = goal.point
 		if attacking then

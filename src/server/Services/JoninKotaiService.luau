@@ -252,6 +252,7 @@ local Tanki = require(ReplicatedStorage.Shared.Tanki)
 local TekiGuard = require(ReplicatedStorage.Shared.TekiGuard)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
+local Kasanari = require(script.Parent.Parent.Kasanari)
 local FumikomiDosa = require(script.Parent.Parent.Combat.FumikomiDosa)
 local Hanno = require(script.Parent.Parent.Combat.Hanno)
 local Hitbox = require(script.Parent.Parent.Combat.Hitbox)
@@ -1209,7 +1210,16 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 	-- 道の障壁を置いている間は、通れる範囲の中に出す。その軍を止める落石の岩の並びの中なら、今いる側の岩の外へ寄せる
 	local x, z = MichiShohekiService.clamp(jonin.position.x, jonin.position.z)
 	x, z = RakusekiService.sotoOf(jonin.gun, x, z, nil, nil, "Jonin")
-	if not Ground.placeCharacter(model, x, z) then
+	-- ほかの将・付いてくる人物・プレイヤーの体がその位置にあれば、重ならない隣へ出す（#196。同じ部隊の位置にいる 2 人の将の
+	-- データから、体を同じ点に出さない。隣に置けなければ今までの位置）
+	Kasanari.wasureru("Jonin")
+	local ax, az = Kasanari.shoDasuIchi(x, z, r15Hankei or Config.Kasanari.PlayerHankei, jonin.id)
+	local oita = false
+	if ax ~= x or az ~= z then
+		ax, az = MichiShohekiService.clamp(ax, az)
+		oita = Ground.placeCharacter(model, ax, az)
+	end
+	if not oita and not Ground.placeCharacter(model, x, z) then
 		model:Destroy()
 		spawnFailedAt[jonin.id] = now
 		return nil
@@ -2744,7 +2754,15 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	-- 実戦の間は見た目の間を持ち越さない（戻ったときに、最初の 1 回をずらし直す）
 	kotai.kosenFuriAt = nil
 	local center: Kata.Point = { x = targetPosition.X, z = targetPosition.Z }
-	local goal = Kata.approachPoint(here, center, if chosen then zoneOfRef[chosen] or zone else zone)
+	local semeZone = if chosen then zoneOfRef[chosen] or zone else zone
+	local goal = Kata.approachPoint(here, center, semeZone)
+	-- 近くの将・付いてくる人物・狙っていないプレイヤーの体と重なっていれば、重なった分だけずらす（#196。同じ相手を同じ側から
+	-- 狙う 2 人が同じ点に立たない。重なっていなければ今までの止まる位置のまま）
+	local aiteKarada: Instance? = if chosen and chosen:IsA("Player") then chosen.Character else chosen
+	local yoketa = Kasanari.shoSemeSaki(kotai.model, aiteKarada, here, kotai.radius, center, Config.Kata.Maai)
+	if yoketa then
+		goal = semeZone(yoketa)
+	end
 	if MichiShohekiService.isActive() then
 		local gx, gz = MichiShohekiService.clamp(goal.x, goal.z)
 		goal = { x = gx, z = gz }
@@ -2929,14 +2947,27 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	end
 	yameKyotenKogeki(kotai)
 	local hx, hz = MichiShohekiService.clamp(home.x, home.z)
-	local dx, dz = hx - position.X, hz - position.Z
-	if dx * dx + dz * dz > Config.Jittaikaken.HomeRadius ^ 2 then
-		-- 上忍は、データの歩きと同じく、自分の軍を止める落石の岩の並びを除いた迂回路で戻る（迂回路が無ければ岩へ押し付けずに
-		-- とどまり、JoninService が部隊へ戻る道を切られた上忍にして戻る位置を替える。#129 の PM判断 2026-10-22 09:45）
-		local gun = if jonin.shuryo then nil else kotai.gun
-		local x, z = MichiShohekiService.nextPoint(position.X, position.Z, hx, hz, gun)
+	-- 近くの将・付いてくる人物・プレイヤーの体と重なっていれば、重なった分だけ横へよける（#196。同じ戻る位置へ向かう 2 人が
+	-- 重なったまま歩かず、着いた後も同じ点に立たない。重なっていなければ今までどおり）
+	-- 上忍は、データの歩きと同じく、自分の軍を止める落石の岩の並びを除いた迂回路で戻る（迂回路が無ければ岩へ押し付けずに
+	-- とどまり、JoninService が部隊へ戻る道を切られた上忍にして戻る位置を替える。#129 の PM判断 2026-10-22 09:45）
+	local mx, mz =
+		MichiShohekiService.nextPoint(position.X, position.Z, hx, hz, if jonin.shuryo then nil else kotai.gun)
+	local modori, modoriAruku = Kasanari.shoModoriSaki(
+		kotai.model,
+		{ x = position.X, z = position.Z },
+		kotai.radius,
+		{ x = hx, z = hz },
+		Config.Jittaikaken.HomeRadius,
+		{ x = mx, z = mz }
+	)
+	if modoriAruku then
+		-- よけた先は道の障壁の範囲の中へ寄せる（よけていなければ、今までどおり迂回路の次の点）
+		if modori.x ~= mx or modori.z ~= mz then
+			mx, mz = MichiShohekiService.clamp(modori.x, modori.z)
+		end
 		cancelRun(kotai, now)
-		kotai.humanoid:MoveTo(Vector3.new(x, position.Y, z))
+		kotai.humanoid:MoveTo(Vector3.new(mx, position.Y, mz))
 	else
 		-- 追いかけていた位置へ歩き続けないよう、歩く先も外す
 		Hanno.stopWalking(kotai.body)
@@ -3997,6 +4028,17 @@ function JoninKotaiService.start()
 	ActionService.started:Connect(onKogekiKikai)
 	-- 相手の軍の下忍の体が、近くの単騎の上忍の個体へ斬りかかる（#102）
 	EnemyService.setTankiProvider(tankiMatoList)
+	-- 体の重なりをよける計算（#196。Kasanari.luau）に、倒れていない上忍と首領の個体（両軍）の体を渡す
+	Kasanari.register("Jonin", function(): { Kasanari.Karada }
+		local list = {}
+		for _, kotai in kotaiOf do
+			if not kotai.dying and kotai.humanoid.Health > 0 then
+				local p = kotai.root.Position
+				table.insert(list, { key = kotai.model, x = p.X, z = p.Z, radius = kotai.radius })
+			end
+		end
+		return list
+	end)
 	-- 出撃したら、上忍と首領の個体の雛形を先に作っておく（初めて出すときに出し入れを待たせない）
 	StageService.started:Connect(function(info: StageService.StartInfo)
 		-- 雛形を作る前に、ステージの本番の体の表を入れ替える（#193。付いてくる人物の体も同じ表を引く）

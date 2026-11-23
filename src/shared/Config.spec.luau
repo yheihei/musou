@@ -3445,6 +3445,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.KyotenKiki = Config.KyotenKiki
 	-- 置物の当たり（#129。値は OkimonoAtari.spec.luau が確かめる）
 	SNAPSHOT.OkimonoAtari = Config.OkimonoAtari
+	-- 体の重なりをよける（#196。値は下の Kasanari の検査と EnemySpacing.spec.luau が確かめる）
+	SNAPSHOT.Kasanari = Config.Kasanari
 	expect(Config).toEqual(SNAPSHOT)
 	-- 確かめるために消した毒を戻す
 	for _, index in { 4, 5, 6 } do

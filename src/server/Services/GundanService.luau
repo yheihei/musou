@@ -103,6 +103,7 @@ local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -638,6 +639,21 @@ local function stepSaiki(current: Gundan.State, gundan: Gundan.Gundan, jonin: Jo
 		return
 	end
 	local center = KyotenService.centerOf(saki) or jonin.position
+	-- 再起先の中心の近くにほかの将（両軍。倒れていない）がいれば、体が重ならないよう中心からずらす（#196。KaseiJonin.akiOf）
+	local hani = KyotenService.rangeOf(saki)
+	local sakiNoSho: { Jonin.Point } = {}
+	for _, other in JoninService.list() do
+		if other.id ~= jonin.id and not Jonin.isDefeated(other) then
+			table.insert(sakiNoSho, other.position)
+		end
+	end
+	center = KaseiJonin.akiOf(
+		center,
+		if hani then hani.sizeX else 0,
+		if hani then hani.sizeZ else 0,
+		sakiNoSho,
+		Config.Kasanari.SaikiHanare
+	)
 	JoninService.saiki(jonin.id, saki, center, rate)
 	-- 再起先にとどめない（#181 の PM判断 2026-10-23 20:00「再起後も自然増援へ統一」。前は再起先を #102 の合流先にもして、
 	-- 再編を終えるまで再起先で予備兵から部隊を立て直した）。増援（予備兵が残った）か突撃の単騎の判断（HoshinService）で

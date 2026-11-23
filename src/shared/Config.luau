@@ -1128,6 +1128,17 @@ export type KotaiHaibunSection = {
 }
 
 -- 実体化圏。プレイヤーの周りで、上忍と首領を個体として出す範囲と、個体の動き
+export type KasanariSection = {
+	PlayerHankei: number,
+	ShoYoyu: number,
+	HeiYoyu: number,
+	MinZure: number,
+	MaxZure: number,
+	Mae: number,
+	SaikiHanare: number,
+	Kioku: number,
+}
+
 export type JittaikakenSection = {
 	AppearRadius: number,
 	DisappearRadius: number,
@@ -2501,6 +2512,7 @@ export type Config = {
 	GeninKotai: GeninKotaiSection,
 	KotaiPool: KotaiPoolSection,
 	KotaiFuka: KotaiFukaSection,
+	Kasanari: KasanariSection,
 	Jittaikaken: JittaikakenSection,
 	Kata: KataSection,
 	Kosen: KosenSection,
@@ -5974,6 +5986,32 @@ local Config: Config = {
 		-- 届かなかったに数える
 		HannouKankaku = 0.5,
 		HannouSaidai = 1,
+	},
+
+	-- 体の重なりをよける（#196 の本人の試遊 2026-11-23「咲耶と狐白が重なって登場する」「敵武将同士、敵兵同士、敵武将と敵兵、
+	-- プレイヤーとそれぞれの敵が重ならないように。全ステージ共通」）。体は互いにぶつからない（CollisionGroups.luau）ので、歩く先を
+	-- 重なった分だけずらす（EnemySpacing.luau の zure・modoriSaki、サーバーの Kasanari.luau）。兵数・同時に出す個体の上限・
+	-- 散らばりの半径（GeninKotai 節）は変えない
+	Kasanari = {
+		-- プレイヤーの体の半径（スタッド）。下忍・上忍・付いてくる人物が、狙っていないプレイヤーの体をよけるのに使う
+		PlayerHankei = 1.5,
+		-- 上忍と首領・付いてくる人物が、ほかの将・人物・プレイヤーの体の縁からあける余分な間（スタッド）。
+		-- 止まる位置の幅（0.75）より大きくして、止まったときに体の縁が触れないようにする
+		ShoYoyu = 1,
+		-- 下忍が、上忍と首領・付いてくる人物・プレイヤーの体の縁からあける余分な間（スタッド。下忍どうしには足さない）
+		HeiYoyu = 0.5,
+		-- 重なりがこれ（スタッド）より小さければ、立っている体はよけない（小刻みに動かない）
+		MinZure = 0.3,
+		-- 戻る位置へ歩く体が、1 回の判断でずらす量の上限（スタッド）。大勢に囲まれても戻る位置から遠くへ弾き出さない
+		MaxZure = 6,
+		-- 戻る位置へ歩く体が重なっているときに、歩く向きのこの距離（スタッド）先の点をずらす。1 回の判断で歩く距離
+		-- （上忍 14 × 0.25 秒 = 3.5）より長くして、次の判断まで歩き続けられるようにする
+		Mae = 6,
+		-- 再起した上忍を、再起先の中心からこの距離（スタッド）より近くにほかの将がいるときに、中心からずらす（ずらす並べ方は
+		-- 同じ拠点から始まる将の率いる部隊と同じで、加勢の上忍の KaseiJonin 節の Zure・ZureKazu・ZureWariai。KaseiJonin.zureOf）
+		SaikiHanare = 6,
+		-- 近くの体の一覧を作り直す間隔（秒）。判断の刻み（EnemyAI 節の AITickInterval 0.25 秒）より短くする
+		Kioku = 0.1,
 	},
 
 	-- 実体化圏。プレイヤーの周りに入った上忍と首領（両軍）と両軍の部隊の下忍を個体として出し、全員のプレイヤーから離れたら

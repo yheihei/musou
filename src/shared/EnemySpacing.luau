@@ -11,6 +11,8 @@
 -- - プレイヤーの近くでは、向かう位置へ少しずつ進む（stepToward）。途中の位置も手前の距離より内側へは入れず、
 --   囲みの輪の上を回り込む（2点を結ぶ弦をまっすぐ歩くと、プレイヤーの中を通るため）
 -- - 位置は水平の (x, z) で扱う
+-- - 狙う相手のいない体（戻る位置へ歩く・立っている）と、上忍・首領・付いてくる人物の体も、同じ計算で重なりをよける
+--   （zure・modoriSaki。#196）。体の一覧は、サーバーの Kasanari.luau が軍と種類をまたいで集める
 
 export type Point = { x: number, z: number }
 
@@ -51,24 +53,8 @@ function EnemySpacing.goal(
 	end
 	local x, z = target.x + awayX * standOff, target.z + awayZ * standOff
 
-	local shiftX, shiftZ = 0, 0
-	for _, other in neighbors do
-		local ox, oz = enemy.x - other.x, enemy.z - other.z
-		local gap = math.sqrt(ox * ox + oz * oz)
-		local overlap = radius + other.radius - gap
-		if overlap > 0 then
-			-- 同じ位置に重なっているときは、敵ごとの向き（無ければプレイヤーの周りの横の向き）へずらす
-			local nx, nz = -awayZ, awayX
-			if spin then
-				nx, nz = math.cos(spin), math.sin(spin)
-			end
-			if gap > 1e-6 then
-				nx, nz = ox / gap, oz / gap
-			end
-			shiftX += nx * overlap
-			shiftZ += nz * overlap
-		end
-	end
+	-- 同じ位置に重なっているときは、敵ごとの向き（無ければプレイヤーの周りの横の向き）へずらす
+	local shiftX, shiftZ = EnemySpacing.zure(enemy, radius, neighbors, spin, -awayZ, awayX)
 	local shifted = shiftX ~= 0 or shiftZ ~= 0
 	local gx, gz = x + shiftX, z + shiftZ
 	local rx, rz = gx - target.x, gz - target.z
@@ -81,6 +67,124 @@ function EnemySpacing.goal(
 		end
 	end
 	return { point = { x = gx, z = gz }, distance = distance, shifted = shifted }
+end
+
+-- 体（今の位置 here、半径 radius）が近くの体 neighbors と重なっている分だけ、離れる向きへずらす量（x, z）。重なっていなければ
+-- (0, 0)。まったく同じ位置に重なった相手からは、体ごとの向き spin（ラジアン）へ、無ければ (sameX, sameZ)（省くと東）へずらす
+function EnemySpacing.zure(
+	here: Point,
+	radius: number,
+	neighbors: { Neighbor },
+	spin: number?,
+	sameX: number?,
+	sameZ: number?
+): (number, number)
+	local shiftX, shiftZ = 0, 0
+	for _, other in neighbors do
+		local ox, oz = here.x - other.x, here.z - other.z
+		local gap = math.sqrt(ox * ox + oz * oz)
+		local overlap = radius + other.radius - gap
+		if overlap > 0 then
+			local nx, nz = sameX or 1, sameZ or 0
+			if spin then
+				nx, nz = math.cos(spin), math.sin(spin)
+			end
+			if gap > 1e-6 then
+				nx, nz = ox / gap, oz / gap
+			end
+			shiftX += nx * overlap
+			shiftZ += nz * overlap
+		end
+	end
+	return shiftX, shiftZ
+end
+
+-- 番号 bango（1 から）の体が、まったく同じ位置に重なった相手からずれる向き（ラジアン）。黄金角で回すので、番号が違えば
+-- 向きが重ならない（同じ点から同じ道を同じ速さで進む 2 人が、いつまでも重なったままにならないように。#196）
+function EnemySpacing.spinOf(bango: number): number
+	return (bango * 2.399963229728653) % (2 * math.pi)
+end
+
+-- 名前 id の体の spinOf（上忍・首領・付いてくる人物は番号を持たないので、ID の文字から決まった番号を作る）
+function EnemySpacing.spinOfId(id: string): number
+	local h = 0
+	for i = 1, #id do
+		h = (h * 31 + string.byte(id, i)) % 9973
+	end
+	return EnemySpacing.spinOf(h + 1)
+end
+
+-- 体（半径 radius）を point に出すときの、ほかの体に重ならない位置（#196）。kasanaru は、その位置に置くとほかの体に重なるかを
+-- 返す関数。point が空いていれば point。重なるなら、体ごとの向き spin から 6 方向（60 度ずつ）の、体 2 つぶんと yoyu だけ
+-- 離れた点のうち、空いている最初の点。どこも重なるなら point（出すのをやめない）
+function EnemySpacing.akiOf(
+	point: Point,
+	radius: number,
+	yoyu: number,
+	spin: number,
+	kasanaru: (x: number, z: number) -> boolean
+): Point
+	if not kasanaru(point.x, point.z) then
+		return { x = point.x, z = point.z }
+	end
+	local kyori = radius * 2 + yoyu
+	for k = 0, 5 do
+		local kaku = spin + k * math.pi / 3
+		local x, z = point.x + math.cos(kaku) * kyori, point.z + math.sin(kaku) * kyori
+		if not kasanaru(x, z) then
+			return { x = x, z = z }
+		end
+	end
+	return { x = point.x, z = point.z }
+end
+
+-- 狙う相手のいない体（戻る位置 home へ歩く・立っている）の歩く先と、歩くか（#196）。体は互いにぶつからないので、近くの体と
+-- 重なった分だけ横へずらして、同じ戻る位置へ向かう体どうしが重なったまま歩かないようにする。
+-- - 重なりが minZure より小さければずらさない（立っている体が小刻みに動かないように）
+-- - 戻る位置から homeRadius より離れていて、重なっていなければ、michi（道を回り込む次の点。省くと home）へ歩く（今までと同じ）
+-- - 離れていて重なっていれば、michi の向きへ mae スタッド進んだ点（michi が近ければ michi）を、重なった分だけずらした点へ歩く
+--   （遠い戻る位置そのものをずらすと、長い道では向きがほとんど変わらず、重なったまま歩き続けるため）
+-- - 戻る位置の近くにいて重なっていれば、今の位置からずらした点へ 1 歩よける。重なっていなければ歩かない
+-- - ずらす量は maxZure まで（大勢に囲まれても、戻る位置から遠くへ弾き出さない）
+function EnemySpacing.modoriSaki(
+	here: Point,
+	radius: number,
+	home: Point,
+	homeRadius: number,
+	neighbors: { Neighbor },
+	spin: number?,
+	minZure: number,
+	maxZure: number,
+	michi: Point?,
+	mae: number?
+): (Point, boolean)
+	local sx, sz = EnemySpacing.zure(here, radius, neighbors, spin)
+	local nagasa = math.sqrt(sx * sx + sz * sz)
+	if nagasa < minZure then
+		sx, sz, nagasa = 0, 0, 0
+	elseif nagasa > maxZure then
+		sx, sz = sx / nagasa * maxZure, sz / nagasa * maxZure
+	end
+	local dx, dz = home.x - here.x, home.z - here.z
+	if dx * dx + dz * dz > homeRadius * homeRadius then
+		local saki = michi or home
+		if nagasa <= 0 then
+			return { x = saki.x, z = saki.z }, true
+		end
+		local mx, mz = saki.x - here.x, saki.z - here.z
+		local kyori = math.sqrt(mx * mx + mz * mz)
+		local susumu = math.min(kyori, mae or homeRadius)
+		if kyori > 1e-6 then
+			mx, mz = mx / kyori * susumu, mz / kyori * susumu
+		else
+			mx, mz = 0, 0
+		end
+		return { x = here.x + mx + sx, z = here.z + mz + sz }, true
+	end
+	if nagasa > 0 then
+		return { x = here.x + sx, z = here.z + sz }, true
+	end
+	return { x = here.x, z = here.z }, false
 end
 
 -- 今の位置 enemy から向かう位置 goal へ、maxStep だけ進んだ途中の位置（goal が近ければ goal）。

@@ -58,6 +58,7 @@ local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
+local Kasanari = require(script.Parent.Parent.Kasanari)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
@@ -1128,6 +1129,18 @@ local function registerDebugCommands()
 end
 
 function TsuijuService.start()
+	-- 体の重なりをよける計算（#196。Kasanari.luau）に、倒れていない人物の体を渡す（下忍と上忍がよける）
+	Kasanari.register("Goei", function(): { Kasanari.Karada }
+		local list = {}
+		for _, kiroku in kirokuList do
+			local karada = kiroku.karada
+			if karada and not kiroku.taoreta then
+				local p = karada.root.Position
+				table.insert(list, { key = karada.model, x = p.X, z = p.Z, radius = KARADA_RADIUS })
+			end
+		end
+		return list
+	end)
 	StageService.started:Connect(onStarted)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then

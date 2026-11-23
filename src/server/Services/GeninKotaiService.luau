@@ -202,6 +202,7 @@ local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local CameraViewService = require(script.Parent.CameraViewService)
 local EnemyService = require(script.Parent.EnemyService)
+local Kasanari = require(script.Parent.Parent.Kasanari)
 local HoshinService = require(script.Parent.HoshinService)
 local JoninService = require(script.Parent.JoninService)
 local KukakuService = require(script.Parent.KukakuService)
@@ -759,6 +760,10 @@ local function checkSpot(
 	return if groundY then Vector3.new(x, groundY + BODY_CENTER_HEIGHT, z) else nil
 end
 
+-- 個体を出す位置を選び直す回数の上限と、重ならないか確かめる下忍でない体の種類（#196）
+local DASU_KOHO = 4
+local DASU_YOKERU: { Kasanari.Shurui } = { "Jonin", "Goei", "Player" }
+
 -- 軍 gun の部隊の位置 center から距離 inner〜outer の輪の中（inner が 0 なら円の中）から、個体を出す位置を1か所選ぶ（checkSpot）。
 -- ougi を渡せば、その角度の範囲の中だけから選ぶ（兵站の側。#181 の HeitanHoju）
 local function pickSpot(
@@ -769,9 +774,27 @@ local function pickSpot(
 	outer: number,
 	ougi: HeitanHoju.Ougi?
 ): Vector3?
-	local angle = if ougi then HeitanHoju.kakudoOf(ougi, math.random(), math.random()) else math.random() * math.pi * 2
-	local reach = GeninKotai.ringReach(math.random(), inner, outer)
-	return checkSpot(center, gun, bounds, center.x + math.cos(angle) * reach, center.z + math.sin(angle) * reach)
+	-- 出ている体（両軍の下忍・上忍と首領・付いてくる人物・プレイヤー）に重ならない位置を、数か所まで選び直す（#196。
+	-- 前は 1 か所だけ選んで、体の上に重ねて出すことがあった）。どこも重なるなら、最初に選べた位置に出す（出す数は減らさない）
+	local saisho: Vector3? = nil
+	for _ = 1, DASU_KOHO do
+		local angle = if ougi
+			then HeitanHoju.kakudoOf(ougi, math.random(), math.random())
+			else math.random() * math.pi * 2
+		local reach = GeninKotai.ringReach(math.random(), inner, outer)
+		local spot =
+			checkSpot(center, gun, bounds, center.x + math.cos(angle) * reach, center.z + math.sin(angle) * reach)
+		if spot then
+			saisho = saisho or spot
+			if
+				not EnemyService.kasanaru(spot.X, spot.Z)
+				and not Kasanari.kasanaru(DASU_YOKERU, spot.X, spot.Z, Config.Kasanari.PlayerHankei)
+			then
+				return spot
+			end
+		end
+	end
+	return saisho
 end
 
 -- 戦場を見ているメンバー（watchers）全員から KaramachiMinDistance より離れているか（空待ちで視界の中に出すとき、目の前に出さない）

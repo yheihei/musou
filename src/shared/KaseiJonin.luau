@@ -18,6 +18,7 @@
 --   台詞・勝敗（首領の撃破）には入れない
 
 local Config = require("./Config")
+local Gun = require("./Gun")
 local Haichi = require("./Haichi")
 local PartySize = require("./PartySize")
 local Stages = require("./Stages")
@@ -224,6 +225,67 @@ function KaseiJonin.henseiOfStage(stageId: string, partySize: number, params: Pa
 		return {}
 	end
 	return KaseiJonin.henseiOf(haichi, partySize, params, Stages.get(stageId))
+end
+
+-- 配置 haichi の将の率いる部隊（加勢の上忍の部隊と、段の効果で後から出す machi の部隊を除く）の、始まる拠点での並びの番号
+-- （#196。部隊の ID → 番号）。同じ拠点から始まる 2 隊目からは 1、2…で、拠点の中心からずらして置く（zureOf・ichiOf。前は全部
+-- 中心に置いて、率いる将の体が同じ点に重なって出た）。本陣には首領がいるので、本陣から始まる部隊は 1 から。
+-- 加勢の上忍の narabi（henseiOf）は、配置の将の数から始まるので、この番号と重ならない
+function KaseiJonin.motoNarabiOf(haichi: Haichi.Haichi, stage: Stages.Stage?): { [string]: number }
+	local result: { [string]: number } = {}
+	local shoOf: { [string]: number } = {}
+	if stage then
+		for _, gun in { "Mikatagun", "Tekigun" } :: { Gun.Gun } do
+			local shuryo = if gun == "Mikatagun" then stage.shuryo.mikatagun else stage.shuryo.tekigun
+			local honjin = if shuryo then Haichi.honjinOf(haichi, gun) else nil
+			if honjin then
+				shoOf[honjin] = (shoOf[honjin] or 0) + 1
+			end
+		end
+	end
+	for _, butai in motoButaiOf(haichi) do
+		if butai.jonin and not butai.machi then
+			local narabi = shoOf[butai.kyoten] or 0
+			shoOf[butai.kyoten] = narabi + 1
+			result[butai.id] = narabi
+		end
+	end
+	return result
+end
+
+-- 拠点の中心 center に将を出すときの、空いた位置（#196。再起した上忍）。先にいる将 saki のどれも center から hanare より
+-- 離れていれば中心。近くにいれば、並びの 1 番から 1 周ぶん（ZureKazu か所）のうち、saki のどれからも hanare 以上離れていて
+-- yoi が true を返す（渡さなければ見ない）最初の位置。どこも駄目なら中心
+function KaseiJonin.akiOf(
+	center: Point,
+	sizeX: number,
+	sizeZ: number,
+	saki: { Point },
+	hanare: number,
+	yoi: ((point: Point) -> boolean)?,
+	params: Params?
+): Point
+	local p = params or Config.KaseiJonin
+	local function aki(point: Point): boolean
+		for _, other in saki do
+			local dx, dz = other.x - point.x, other.z - point.z
+			if dx * dx + dz * dz < hanare * hanare then
+				return false
+			end
+		end
+		return true
+	end
+	if aki(center) then
+		return { x = center.x, z = center.z }
+	end
+	for index = 1, math.max(math.floor(p.ZureKazu), 1) do
+		local dx, dz = KaseiJonin.zureOf(index, sizeX, sizeZ, p)
+		local point = { x = center.x + dx, z = center.z + dz }
+		if aki(point) and (not yoi or yoi(point)) then
+			return point
+		end
+	end
+	return { x = center.x, z = center.z }
 end
 
 -- 並びの番号 narabi（1 から）の、拠点の中心からのずれ。sizeX・sizeZ は拠点の範囲の大きさ。1周に ZureKazu 人ずつ並べ、

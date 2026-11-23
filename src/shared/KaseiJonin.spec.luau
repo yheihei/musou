@@ -424,3 +424,105 @@ test(
 		expect(point).toEqual(center)
 	end
 )
+
+-- 同じ拠点から始まる将の率いる部隊の並び（#196）
+test(
+	"同じ拠点から始まる将の率いる部隊は、2 隊目から中心からずらす番号を持つ。咲耶と狐白（伊賀2 の新しい配置）とアウンとカルマ（伊賀1）",
+	function()
+		local shin = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		local narabi = KaseiJonin.motoNarabiOf(shin, Stages.get("Iga2Shin"))
+		expect(narabi.TekiSakuya).toBe(0)
+		expect(narabi.TekiKohaku).toBe(1)
+		-- 段の効果で後から出す部隊は、出すときにずらす（ButaiService.dasuMachi）ので持たない。将のいない部隊も持たない
+		expect(narabi.TekiGanzi).toBe(nil)
+		expect(narabi.TekiOite1).toBe(nil)
+		expect(narabi.Teki2).toBe(nil)
+		local iga1 = KaseiJonin.motoNarabiOf(IGA1, IGA1_STAGE)
+		local fumoto: { [number]: boolean } = {}
+		local kazu = 0
+		for _, butai in IGA1.butai do
+			if butai.jonin and (butai.jonin == "Aun" or butai.jonin == "Karma") then
+				local n = iga1[butai.id]
+				expect(n ~= nil and fumoto[n :: number] == nil).toBe(true)
+				fumoto[n :: number] = true
+				kazu += 1
+			end
+		end
+		expect(kazu).toBe(2)
+	end
+)
+
+test(
+	"どのステージでも、同じ拠点から始まる将（配置の将・首領・加勢の上忍）の並びの番号は重ならず、置く位置も離れる",
+	function()
+		for stageId, haichi in Haichi.definitions do
+			local stage = Stages.get(stageId)
+			local moto = KaseiJonin.motoNarabiOf(haichi, stage)
+			for partySize = 1, 4 do
+				local bangoOf: { [string]: { [number]: string } } = {}
+				local function oku(kyoten: string, narabi: number, id: string)
+					bangoOf[kyoten] = bangoOf[kyoten] or {}
+					if bangoOf[kyoten][narabi] then
+						error(
+							`{stageId}（{partySize} 人）: {kyoten} で {id} と {bangoOf[kyoten][narabi]} の並びが同じ {narabi}`
+						)
+					end
+					bangoOf[kyoten][narabi] = id
+				end
+				for _, butai in haichi.butai do
+					if moto[butai.id] then
+						oku(butai.kyoten, moto[butai.id], butai.id)
+					end
+				end
+				for _, hensei in KaseiJonin.henseiOf(haichi, partySize, nil, stage) do
+					oku(hensei.butai.kyoten, hensei.narabi, hensei.butai.id)
+				end
+				-- 首領は本陣の中心（0 番）にいるので、本陣から始まる部隊は 0 番を使わない
+				if stage then
+					for _, gun in { "Mikatagun", "Tekigun" } :: { "Mikatagun" | "Tekigun" } do
+						local shuryo = if gun == "Mikatagun" then stage.shuryo.mikatagun else stage.shuryo.tekigun
+						local honjin = if shuryo then Haichi.honjinOf(haichi, gun) else nil
+						if honjin and bangoOf[honjin] then
+							expect(bangoOf[honjin][0]).toBe(nil)
+						end
+					end
+				end
+				-- 番号が違えば、広い拠点では置く位置が上忍の体 2 つぶんより離れる
+				for _, bango in bangoOf do
+					local ten: { KaseiJonin.Point } = {}
+					for narabi in bango do
+						local dx, dz = KaseiJonin.zureOf(narabi, 200, 200)
+						for _, other in ten do
+							expect(math.sqrt((dx - other.x) ^ 2 + (dz - other.z) ^ 2) > 5).toBe(true)
+						end
+						table.insert(ten, { x = dx, z = dz })
+					end
+				end
+			end
+		end
+	end
+)
+
+test(
+	"akiOf は、中心の近くに将がいなければ中心、いれば並びの中から空いた最初の位置、どこも駄目なら中心",
+	function()
+		local center = { x = 100, z = -50 }
+		expect(KaseiJonin.akiOf(center, 200, 200, {}, 6, nil, PARAMS)).toEqual(center)
+		expect(KaseiJonin.akiOf(center, 200, 200, { { x = 130, z = -50 } }, 6, nil, PARAMS)).toEqual(center)
+		local dx1, dz1 = KaseiJonin.zureOf(1, 200, 200, PARAMS)
+		local ichi = KaseiJonin.akiOf(center, 200, 200, { { x = 101, z = -50 } }, 6, nil, PARAMS)
+		expect(ichi.x).toBeNear(center.x + dx1, 1e-9)
+		expect(ichi.z).toBeNear(center.z + dz1, 1e-9)
+		-- 1 番にも将がいれば 2 番
+		local dx2, dz2 = KaseiJonin.zureOf(2, 200, 200, PARAMS)
+		ichi =
+			KaseiJonin.akiOf(center, 200, 200, { center, { x = center.x + dx1, z = center.z + dz1 } }, 6, nil, PARAMS)
+		expect(ichi.x).toBeNear(center.x + dx2, 1e-9)
+		expect(ichi.z).toBeNear(center.z + dz2, 1e-9)
+		-- 置けるかを確かめる関数が全部だめと言えば中心
+		ichi = KaseiJonin.akiOf(center, 200, 200, { center }, 6, function(): boolean
+			return false
+		end, PARAMS)
+		expect(ichi).toEqual(center)
+	end
+)

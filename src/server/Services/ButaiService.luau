@@ -115,6 +115,7 @@ local KyotenJufuku = require(ReplicatedStorage.Shared.KyotenJufuku)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local HaichiService = require(script.Parent.HaichiService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
@@ -1120,41 +1121,38 @@ end
 -- 加勢の上忍の部隊（#134）を置く位置。拠点に先に将がいなければ拠点の中心 center。いれば、体が重ならないよう中心からずらした
 -- 位置のうち、真下に地面があり、体の入る箱に当たり判定のある部品（壁・建物）が無く、先に置いた加勢の部隊 oita から離れた
 -- 最初の位置（KaseiJonin.ichiOf）。どこも駄目なら中心。体を出すときは、今までどおり JoninKotaiService が通れる範囲と地面へ寄せる
+-- 同じ拠点から始まる将の率いる部隊の 2 隊目から（#196。KaseiJonin.motoNarabiOf）も、同じ決まりでずらして置く
 local function kaseiIchiOf(
 	loaded: HaichiService.Loaded,
-	kasei: KaseiJonin.Hensei,
+	butaiId: string,
+	kyotenId: string,
+	narabi: number,
 	center: Butai.Point,
 	oita: { Butai.Point }
 ): Butai.Point
 	local sizeX, sizeZ = 0, 0
 	for _, kyoten in loaded.kyoten do
-		if kyoten.id == kasei.butai.kyoten then
+		if kyoten.id == kyotenId then
 			sizeX, sizeZ = kyoten.size.X, kyoten.size.Z
 			break
 		end
 	end
 	local hanare = Config.KaseiJonin.Zure / 2
-	local position, erabi = KaseiJonin.ichiOf(
-		center,
-		sizeX,
-		sizeZ,
-		kasei.narabi,
-		function(point: KaseiJonin.Point): boolean
-			for _, other in oita do
-				if Butai.distance(other, point) < hanare then
-					return false
-				end
-			end
-			local height = if Ground.hasGroundAt(point.x, point.z) then Ground.heightAt(point.x, point.z) else nil
-			if not height then
+	local position, erabi = KaseiJonin.ichiOf(center, sizeX, sizeZ, narabi, function(point: KaseiJonin.Point): boolean
+		for _, other in oita do
+			if Butai.distance(other, point) < hanare then
 				return false
 			end
-			return Ground.isClear(CFrame.new(point.x, height + KASEI_HAKO.Y / 2 + 1, point.z), KASEI_HAKO)
 		end
-	)
-	if kasei.narabi > 0 and erabi == 0 then
+		local height = if Ground.hasGroundAt(point.x, point.z) then Ground.heightAt(point.x, point.z) else nil
+		if not height then
+			return false
+		end
+		return Ground.isClear(CFrame.new(point.x, height + KASEI_HAKO.Y / 2 + 1, point.z), KASEI_HAKO)
+	end)
+	if narabi > 0 and erabi == 0 then
 		warn(
-			`ButaiService: 加勢の部隊 {kasei.butai.id} を拠点 {kasei.butai.kyoten} の中心からずらして置ける所が無いので、中心に置く`
+			`ButaiService: 将の率いる部隊 {butaiId} を拠点 {kyotenId} の中心からずらして置ける所が無いので、中心に置く`
 		)
 	end
 	return position
@@ -1228,6 +1226,8 @@ local function onStarted(info: StageService.StartInfo)
 		kaseiOf[hensei.butai.id] = hensei
 	end
 	local kaseiIchi: { Butai.Point } = {}
+	-- 同じ拠点から始まる将の率いる部隊は、2 隊目から拠点の中心からずらして置く（#196。率いる将の体が同じ点に重なって出ない）
+	local motoNarabi = KaseiJonin.motoNarabiOf(definition, Stages.get(info.stageId))
 	for _, entry in loaded.butai do
 		-- 段の効果で後から出す部隊（Haichi.luau の machi。#159）は、出るまで作らない（dasuMachi）
 		if entry.machi then
@@ -1242,8 +1242,9 @@ local function onStarted(info: StageService.StartInfo)
 			continue
 		end
 		local kasei = kaseiOf[entry.id]
-		if kasei then
-			position = kaseiIchiOf(loaded, kasei, position, kaseiIchi)
+		local narabi = if kasei then kasei.narabi else motoNarabi[entry.id]
+		if kasei or (narabi and narabi > 0) then
+			position = kaseiIchiOf(loaded, entry.id, entry.kyoten, narabi or 0, position, kaseiIchi)
 			table.insert(kaseiIchi, position)
 		end
 		local heisu = Haichi.heisuOf(info.stageId, entry.id, info.partySize)

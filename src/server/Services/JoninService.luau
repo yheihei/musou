@@ -1209,11 +1209,11 @@ local function onStarted(info: StageService.StartInfo)
 			warn(`JoninService: {entry.id} のいる拠点 {entry.kyoten} の目印が無いので出さない`)
 			continue
 		end
-		-- 加勢の上忍は、率いる部隊を置いた位置（先に将のいる拠点では中心からずらしてある）から始める。部隊がまだ無ければ
-		-- 拠点の中心から始め、部隊の位置へ合わせる今までの決まりで寄る
-		local kaseiButai = if KaseiJonin.isJonin(entry.id) and entry.butai then ButaiService.get(entry.butai) else nil
-		if kaseiButai then
-			position = { x = kaseiButai.position.x, z = kaseiButai.position.z }
+		-- 部隊を率いる将は、率いる部隊を置いた位置（先に将のいる拠点では中心からずらしてある。加勢の上忍と、同じ拠点から始まる
+		-- 2 隊目からの将。#196）から始める。部隊がまだ無ければ拠点の中心から始め、部隊の位置へ合わせる今までの決まりで寄る
+		local hikiiru = if entry.butai then ButaiService.get(entry.butai) else nil
+		if hikiiru then
+			position = { x = hikiiru.position.x, z = hikiiru.position.z }
 		end
 		-- 途中で着く将は、着くまで戦場に出さない（#184。TochakuService が着かせる）
 		if (tochaku and tochaku.jonin == entry.id) or (entry.butai and machiButai[entry.butai]) then
