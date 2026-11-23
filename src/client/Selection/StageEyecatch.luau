@@ -1,6 +1,12 @@
 --!strict
--- 出撃札の和風の影絵。GUI 部品だけなので、外部画像のアップロードや読み込みを待たない。
+-- 出撃札に Roblox の画像を描く。読み込み・審査待ちや失敗の間は GUI 部品だけで描いた影絵を使う。
 local StageEyecatch = {}
+
+-- 承認済みの v2。yhei_hei 所有、Restricted、クリエーターストア非流通。
+local IMAGES: { [string]: string } = {
+	Invasion = "rbxassetid://74356933040390",
+	BurningCastle = "rbxassetid://131191923720777",
+}
 
 local function color(hex: string): Color3
 	return Color3.fromHex(hex)
@@ -41,7 +47,7 @@ local function castle(parent: Frame, x: number, y: number, fill: Color3, lit: Co
 	end
 end
 
-function StageEyecatch.add(parent: Frame, style: string): ()
+local function addFallback(parent: Frame, style: string)
 	local fire = style == "BurningCastle"
 	local dark = color(if fire then "211116" else "121c22")
 	local horizon = color(if fire then "813321" else "4c6667")
@@ -87,6 +93,31 @@ function StageEyecatch.add(parent: Frame, style: string): ()
 			box(parent, x - 0.023, 0.81, 0.045, 0.12, dark)
 		end
 	end
+end
+
+-- 未ロードの ImageLabel は透明なままにし、画像の遅延で札が空白にならないようにする。
+function StageEyecatch.add(parent: Frame, style: string): ()
+	addFallback(parent, style)
+	local content = IMAGES[style]
+	if not content then
+		return
+	end
+	local image = Instance.new("ImageLabel")
+	image.Name = "StageArtwork"
+	image.BackgroundTransparency = 1
+	image.BorderSizePixel = 0
+	image.Size = UDim2.fromScale(1, 1)
+	image.ScaleType = Enum.ScaleType.Crop
+	image.ImageTransparency = 1
+	image.ZIndex = 2
+	image.Active = false
+	local function update()
+		image.ImageTransparency = if image.IsLoaded then 0 else 1
+	end
+	image:GetPropertyChangedSignal("IsLoaded"):Connect(update)
+	image.Image = content
+	image.Parent = parent
+	update()
 end
 
 -- 44px の開発確認ボタンと縦並びの選択画面用の小さい絵。
