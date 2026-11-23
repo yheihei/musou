@@ -301,6 +301,14 @@ local function notifyChanges(current: Gundan.State)
 		if not kind then
 			continue
 		end
+		-- このステージで黙らせる人物（Stages.luau の mugon）の退避・撤退の札は送らない（様子の記録と上の本人の台詞の判断、
+		-- 最終離脱の進行は済ませてある。敵将の撃破の札は下で今までどおり送る）
+		if joninId and GundanNotice.damaruOf(kind, Stages.mugonKa(stageId, joninId)) then
+			log(
+				`知らせ（軍団 {gundan.id}）: {kind} は、このステージで黙らせている人物なので送らない`
+			)
+			continue
+		end
 		-- 再出撃は戻った拠点を添える（再起した上忍は再編先を持たないので、再起の記録から。#181 の PM判断 2026-10-23 20:00）
 		local saki = if kind == "Saishutsugeki" then gundan.saihensaki or saikisakiOf(current, gundan.id) else nil
 		local notice = sendNotice(gundan, kind, saki)

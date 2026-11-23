@@ -116,15 +116,37 @@ local IGA1: { [string]: { taijo: { string }, kiki: boolean } } = {
 	Iga1B42 = { taijo = { "Aun" }, kiki = true },
 }
 local IGA1_NOKOSU = { "Iga1B12", "Iga1B13", "Iga1B28", "Iga1B33", "Iga1B34", "Iga1B35" }
+-- 伊賀2 の新しい配置の物語の行（本人の台本 2026-11-23）で、話者の最終離脱で捨てる行（無言の字幕の話者の 3 人）。ほかの行の
+-- 話者（ハヤテと付いてくる 4 人）は最終離脱しないので、捨てる条件が無い
+local IGA2SHIN: { [string]: string } = {
+	Iga2ShinKaishi3 = "KariSakuya",
+	Iga2ShinKaishi4 = "KariKohaku",
+	Iga2ShinGoban3 = "KariGanzi",
+}
 
 test(
 	"物語の行は全部、捨てる条件のある行か捨てない行に分かれる（漏れが無い）",
 	function()
 		local kazu = 0
+		local shin = 0
 		for id in Serifu.monogatariIds do
+			if string.match(id, "^Iga2Shin") then
+				-- 伊賀2 の新しい配置の行は、話者の最終離脱で捨てる 3 行のほかは、どの上忍の最終離脱でも危機でも捨てない
+				shin += 1
+				local izon = SerifuMujun.izonOf(id) :: SerifuMujun.Izon
+				expect(izon.kiki).toBe(false)
+				local jonin = IGA2SHIN[id]
+				for _, taijo in { "KariSakuya", "KariKohaku", "KariGanzi", "KariGanziAto", "KariGoei1", "Aun" } do
+					local speaker = jonin or "KariRei"
+					local riyu = SerifuMujun.riyuOf(id, speaker, jotai({ taijo }))
+					expect(riyu).toBe(if taijo == jonin then "Taijo" else nil)
+				end
+				continue
+			end
 			kazu += 1
 			expect(IGA1[id] ~= nil or table.find(IGA1_NOKOSU, id) ~= nil).toBe(true)
 		end
+		expect(shin).toBe(23)
 		local hyo = 0
 		for _ in IGA1 do
 			hyo += 1

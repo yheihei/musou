@@ -25,7 +25,13 @@
 -- - 撃破は、その段の番が来る前に起きても覚えておく（okiru）。番が来たときに済んでいれば、すぐ次の段へ進む
 --   （先に奥御殿の将を倒してから大手門の将を倒しても、救出の段は倒し直さずに済む。倒す数は変わらない）
 -- - 到達は、その段の番の間にいるかだけを見る（覚えない）。脱出の段の前に搦手門を通っても、済んだことにならない
--- - 目標の指示は、段の番が来たときに1回出す（Mokuhyo と同じ知らせの並び。対象が上忍ならミニマップの丸い強調も出る）
+-- - 目標の指示は、段の番が来たときに1回出す（Mokuhyo と同じ知らせの並び・効果音・ミニマップの丸い強調。伊賀1 と同じ見た目）
+-- - 丸い強調は、今の段のまだ済んでいない対象の全部に出す（本人の依頼 2026-11-23。taishoListOf）。上忍の撃破の段は
+--   倒していない上忍の丸、制圧の段はまだ落としていない拠点、到達の段はたどり着く拠点。サーバーが対象を workspace の
+--   Attribute（TAISHO_ATTRIBUTE）に書き、クライアントは指示を出す瞬間の値を読む（1 つの指示で効果音は 1 回、輪は対象の数）
+-- - 制圧の段は、番の間に拠点を 1 つ初めて落として、まだ残りがあるとき、同じ指示をもう 1 回出して残りを示し直す
+--   （shimeshiNaosuOf。三の砦を落としたら四の砦、逆の順でも。番の前に落としていた拠点は、番が来たときに初めから外れている。
+--   取り返された拠点を落とし直したときと、段が済んだときは出さない）
 -- - 今の段の目標の文は、戦闘の出撃メンバーの間、知らせの並びに1枠だけ残して出す（nokosuBunOf。段が進んだら同じ枠の文を
 --   替える。届いた指示は効果音と丸い強調だけを足す。todokiOf）
 --
@@ -211,7 +217,8 @@ function Dankai.kachiTomeru(stageId: string?): boolean
 	return Dankai.get(stageId) ~= nil
 end
 
--- 段の対象（目標の指示の丸い強調と、出すかの判断に使う名前）。上忍の撃破は上忍のキャラクター ID、到達は拠点 ID
+-- 段の対象の名前（目標の指示の ID かの判断と、確認用の Attribute に使う。表の先頭の 1 つ）。上忍の撃破は上忍のキャラクター ID、
+-- 到達は拠点 ID。丸い強調を出す対象は、出撃の進みで決まる taishoListOf（複数）
 function Dankai.taishoOf(dan: Dan): string
 	local joken = dan.joken
 	return joken.jonin
@@ -235,6 +242,8 @@ end
 -- 今の段の ID と目標の文を、サーバー（DankaiService）が workspace に書く Attribute。無いステージと全部済んだ後は空
 Dankai.IMA_ATTRIBUTE = "DankaiIma"
 Dankai.MOKUHYO_ATTRIBUTE = "DankaiMokuhyo"
+-- 今の段の、目標の指示で示す対象（taishoListOf を taishoText でつないだもの）を、サーバーが workspace に書く Attribute
+Dankai.TAISHO_ATTRIBUTE = "DankaiTaisho"
 
 -- 今の段の目標を、知らせの並びに残して出す文（#159 の PM判断 2026-11-17 22:58。知らせが消えた後も今の目標を読めるように）。
 -- attribute は workspace の MOKUHYO_ATTRIBUTE の値、active は戦闘の出撃メンバーの間か。残さないなら nil
@@ -413,9 +422,12 @@ function Dankai.okiru(state: State, jonin: string)
 	state.gekiha[jonin] = true
 end
 
--- 拠点 kyoten が味方軍に制圧されたことを覚える（今の番の段でなくても覚える。取り返されても消さない）
-function Dankai.seiatsu(state: State, kyoten: string)
+-- 拠点 kyoten が味方軍に制圧されたことを覚える（今の番の段でなくても覚える。取り返されても消さない）。この出撃で初めて
+-- 覚えたなら true（取り返された拠点の落とし直しは false）
+function Dankai.seiatsu(state: State, kyoten: string): boolean
+	local hajimete = state.seiatsu[kyoten] ~= true
 	state.seiatsu[kyoten] = true
+	return hajimete
 end
 
 -- 段 id の定義。無ければ nil
@@ -451,6 +463,52 @@ function Dankai.nokoriOf(state: State): { string }
 		end
 	end
 	return result
+end
+
+-- 今の番の段の、目標の指示で示す対象（ミニマップの丸い強調を出す上忍か拠点の ID。表の順）。撃破と制圧の段はまだ済んで
+-- いない対象（nokoriOf）、到達の段はたどり着く拠点。全部済んだ後は空
+function Dankai.taishoListOf(state: State): { string }
+	local dan = Dankai.imaOf(state)
+	if dan and dan.joken.shurui == "Totatsu" then
+		return if dan.joken.kyoten then { dan.joken.kyoten } else {}
+	end
+	return Dankai.nokoriOf(state)
+end
+
+-- 拠点 kyoten を制圧したのを覚えた直後に、今の段の目標の指示をもう 1 回出して残りの拠点を示し直すか。hajimete は
+-- Dankai.seiatsu の返り値（この出撃で初めて覚えたか）。今の番が制圧の段で、その段の拠点で、初めてで、まだ残りがあるときだけ
+function Dankai.shimeshiNaosuOf(state: State, kyoten: string, hajimete: boolean): boolean
+	local dan = Dankai.imaOf(state)
+	if not hajimete or not dan or dan.joken.shurui ~= "Seiatsu" then
+		return false
+	end
+	if not table.find(dan.joken.kyotenList or {}, kyoten) then
+		return false
+	end
+	return #Dankai.nokoriOf(state) > 0
+end
+
+-- 対象の並び list を、Attribute（TAISHO_ATTRIBUTE）に書く文字列にする（「,」でつなぐ。無ければ空の文字列）
+function Dankai.taishoText(list: { string }): string
+	return table.concat(list, ",")
+end
+
+-- Attribute の値 value から、対象の集合を読む。文字列でなければ空
+function Dankai.taishoOfText(value: unknown): { [string]: boolean }
+	local result: { [string]: boolean } = {}
+	if type(value) == "string" then
+		for id in string.gmatch(value, "[^,]+") do
+			result[id] = true
+		end
+	end
+	return result
+end
+
+-- 段階の目標の指示の丸い強調を、対象 id に今も出すか。bun は指示を出したときの目標の文、imaBun は今の段の目標の文
+-- （MOKUHYO_ATTRIBUTE の値）、taisho は今の段の対象（TAISHO_ATTRIBUTE を taishoOfText で読んだ集合）。段が進んで文が
+-- 替わったら出さず（前の段の指示の輪を、次の段の対象へ移さない）、済んだ対象（倒した上忍・落とした拠点）にも出さない
+function Dankai.maruDasuOf(bun: string, imaBun: unknown, taisho: { [string]: boolean }, id: string): boolean
+	return bun ~= "" and imaBun == bun and taisho[id] == true
 end
 
 -- 今の番の段が到達の段なら、調べる拠点 ID。ほかは nil

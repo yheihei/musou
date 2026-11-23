@@ -3310,7 +3310,8 @@ local function showMokuhyo(taisho: string, text: string, serifuId: string?)
 		todoki = Dankai.todokiOf(true, text, if nokoshi then nokoshi.text else nil)
 	end
 	if todoki == "Suteru" then
-		MokuhyoKanri.kesu()
+		-- この指示で出した丸い強調だけをやめる（出ている今の段の指示の輪は消さない）
+		MokuhyoKanri.kesu(serifuId)
 		mokuhyoSuteta += 1
 		list:SetAttribute("MokuhyoSuteta", mokuhyoSuteta)
 		return

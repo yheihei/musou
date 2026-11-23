@@ -99,8 +99,11 @@ export type Stage = {
 	tochaku: Tochaku?,
 	-- このステージで一言も喋らせない人物のキャラクター ID（#159 の PM判断 2026-11-20「咲耶と狐白は開始では完全に無言」）。
 	-- 倒れた本人の一時退避・最終離脱の台詞（TaihiSerifu.luau）を出さず、戦況の台詞の表（SenkyoSerifu.luau）と決着の締め台詞
-	-- （Ketchaku.luau）の話者にも置けない（mugonKa。検査は SenkyoSerifu.check と Ketchaku.spec）。軍団の知らせ（一時退避・
-	-- 撤退の札）は台詞ではないので今までどおり出す。省くと誰も黙らせない
+	-- （Ketchaku.luau）の話者にも置けない（mugonKa。検査は SenkyoSerifu.check と Ketchaku.spec）。台本に書かれた無言の字幕
+	-- （文が「...」だけの行。Serifu.isMugonJimaku）だけは戦況の台詞の表に置ける。
+	-- 軍団の知らせのうち、退避・撤退の札（一時退避・予備兵なしの一時退避・撤退）も出さない（本人の依頼 2026-11-23
+	-- 「岩爺、咲耶、狐白の撤退メッセージだけなし」。GundanNotice.damaruOf）。敵将の撃破の札「〜を撃破！」と再出撃の札、
+	-- 退避の動き・撃破の判定・段の進みは変えない。省くと誰も黙らせない
 	mugon: { string }?,
 	-- このステージでは、プレイヤーに兵站切断（HeitanSetsudan.luau。能力値 0.8 と青い縁取り）を掛けないか（#159 の PM判断
 	-- 2026-11-20 09:45「do not make the intended in-castle rescue route start under continuous player supply penalty…
@@ -276,8 +279,9 @@ local definitions: { [string]: Stage } = {
 		shuryoDoko = true,
 		-- 付いてくる 4 人（令・結・餡音・紫苑）に兵 20 ずつの部隊を付ける（補充なし。プレイヤーが近くにいる間だけ戦う）
 		goeiButai = true,
-		-- 味方拠点を攻める最初の出会いの 2 人は一言も喋らない（七の砦の 2 度目の出会い KariSakuyaAto・KariKohakuAto は別の ID）
-		mugon = { "KariSakuya", "KariKohaku" },
+		-- 咲耶・狐白・岩爺は、どの出会いでも一言も喋らず、退避・撤退の札も出さない（最初の出会いと七の砦の 2 度目の出会いは
+		-- 別の ID。本人の依頼 2026-11-23）。台本の無言の字幕「...」だけは出す。岩爺の護衛と追手は今までどおり
+		mugon = { "KariSakuya", "KariKohaku", "KariGanzi", "KariSakuyaAto", "KariKohakuAto", "KariGanziAto" },
 		-- 取り込み済みの本番の体 7 体を既定で着せる（#193 の PM判断 2026-11-21）。最初の出会いの咲耶・狐白、五の砦の岩爺、
 		-- 七の砦の 3 人、付いてくる 4 人（付く前も後も）。岩爺の護衛 2 人と追手 3 人は下忍の体のまま。前の灰箱 Iga2 は替えない
 		karada = {

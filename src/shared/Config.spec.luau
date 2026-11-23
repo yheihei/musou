@@ -3012,6 +3012,9 @@ local SNAPSHOT = {
 			BattleIsogiTime = 4,
 		},
 		BattleQueueMax = 8,
+		Ma = {
+			Iga2ShinKaishiMa = 2,
+		},
 	},
 	SenkyoSerifu = {
 		CheckInterval = 1,

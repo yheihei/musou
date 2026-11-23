@@ -30,6 +30,8 @@
 --   （TaihiSerifu.ireru）。順番が来たら会話の枠には出さず、MokuhyoKanri.teiji に渡して（文字は知らせの並び、音、ミニマップの
 --   丸い強調）、待たずに次の台詞へ進む。戦闘のフェーズを離れたら、待っている目標もほかの台詞と一緒に捨てる。
 --   確認用に、最後に出した目標の ID を ScreenGui の Attribute の SaigoMokuhyoId に書く
+-- - 台本の「間」（Serifu.maOf。伊賀2 の新しい配置の開始の 2 秒）も同じ Remote で届き、同じ順番待ちに並ぶ（押し出さない）。
+--   順番が来たら何も出さずに枠を隠し、その秒数だけ待って次の台詞へ進む。確認用に、空けた回数を Attribute の MaKaisu に書く
 -- - 今の状態と矛盾する、まだ出していない台詞（前提にする将が最終離脱した・拠点の危機が解けた。#184 の PM判断 2026-11-13。
 --   判断は ReplicatedStorage.Shared.SerifuMujun、状態は workspace の Attribute）は、戦闘のフェーズの間、届いたときと順番が
 --   来たときに出さずに外す（物語の行でも。出している1本は切らない）。外した数は SeiriKazu に足す
@@ -148,6 +150,17 @@ function SerifuController.start()
 				if MokuhyoKanri.teiji(line.id) then
 					gui.screen:SetAttribute("SaigoMokuhyoId", line.id)
 				end
+				continue
+			end
+			local ma = Serifu.maOf(line.id)
+			if ma then
+				-- 台本の「間」。何も出さずに枠を空けて待つ（待つ間に捨てられたら、次の tsugi が何も渡さずに終わる）
+				current = nil
+				SerifuIma.kesu()
+				KaiwaMado.kesu(gui.mado)
+				SerifuIma.narabu(machiOf(queue.items))
+				gui.screen:SetAttribute("MaKaisu", (gui.screen:GetAttribute("MaKaisu") :: number? or 0) + 1)
+				task.wait(ma)
 				continue
 			end
 			current = line

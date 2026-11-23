@@ -56,7 +56,7 @@
 --   - Nokori は残り時間（workspace の BattleDeadline）、Heiryoku は兵力（SaishutsugekiService）の、前に見たときからの変化
 -- - 差し込みの判断に使う出撃したキャラクターは、台詞を選ぶときの出撃メンバーのキャラクター（PlayerService.getCharacterId）
 -- - 戦闘のフェーズを抜けたら、出した台詞の記録と見回りの前の値を空にする
--- - ステージで黙らせる人物（Stages.luau の mugon。伊賀2 の新しい配置の咲耶と狐白の最初の出会い）は、倒れた本人の一時退避・
+-- - ステージで黙らせる人物（Stages.luau の mugon。伊賀2 の新しい配置の岩爺・咲耶・狐白）は、倒れた本人の一時退避・
 --   最終離脱の台詞を選ばない（yosuChanged。最終離脱の進行 TochakuService.taijo・MokuhyoService.taijo・ridatsu と、それを受ける
 --   Saigo の行は今までどおり）。台詞を送らないので、クライアントの退避の知らせは会話にはゆずらない（Dankai.taihiYuzuruOf・
 --   taihiMotsuOf は、その上忍の退避の台詞が出ているか待っている間だけゆずる。タッチの配置で待つ間に、後の知らせで並びが

@@ -51,7 +51,10 @@ end
 local function zenbun(): { string }
 	local list = {}
 	for _, text in Serifu.definitions :: { [string]: string } do
-		table.insert(list, text)
+		-- 台本の「間」（Serifu.maOf。文が空で、枠に出さない）は入れない
+		if text ~= "" then
+			table.insert(list, text)
+		end
 	end
 	for _, scene in EventScenes.definitions do
 		for _, step in (scene :: any).steps or {} do

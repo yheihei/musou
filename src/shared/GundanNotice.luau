@@ -23,6 +23,8 @@
 --   入らない）、この知らせは今は出ない。増援（Zoen）の間と、増援が合流するたびにも知らせない（戦場にいる Ikiteru のまま）
 -- - 名前は上忍の表示名（Jonin の displayName）をそのまま使い、陣営の語を足さない（軍は帯の色で分かる。#119）
 -- - 予備兵が戻って再起を待ち直した（予備兵なしから一時退避へ）ときは知らせ直さない（戻ったときに「再出撃」を出す）
+-- - ステージで黙らせる人物（Stages.luau の mugon。伊賀2 の新しい配置の岩爺・咲耶・狐白）は、退避・撤退の札を出さない
+--   （damaruOf。本人の依頼 2026-11-23）。「{名前}を撃破！」は出す
 
 local Gun = require("./Gun")
 
@@ -90,6 +92,14 @@ function GundanNotice.kindFor(mae: Yosu, ima: Yosu, gun: string, playerGun: stri
 		return "Uchitori"
 	end
 	return kind
+end
+
+-- 種類 kind の知らせを、ステージで黙らせる人物（Stages.luau の mugon。mugon が true）について出さずにおくか（本人の依頼
+-- 2026-11-23「岩爺、咲耶、狐白の撤退メッセージだけなし」）。出さないのは退避・撤退の札（一時退避・予備兵なしの一時退避・
+-- 撤退）だけ。敵将の撃破（Uchitori）・再出撃・補充の帰還は今までどおり出す。様子の記録・本人の台詞の判断・最終離脱の進行は
+-- 呼ぶ側が今までどおり進める（送るのだけをやめる）
+function GundanNotice.damaruOf(kind: Kind, mugon: boolean): boolean
+	return mugon and (kind == "Taihi" or kind == "Fuka" or kind == "Tettai")
 end
 
 -- 補充の帰還の知らせ（Kikan）を今出すか。kikanchu はこの帰還（部隊を失って帰り始めてから、再編先で再編に入るまで）でもう

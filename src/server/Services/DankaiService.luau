@@ -10,6 +10,11 @@
 -- - 段階の目標のあるステージでは、ShohaiService がふだんの勝ち（敵軍の首領の撃破・敵軍の本陣の制圧）を外す
 -- - 今の段の ID と目標の文を workspace の Attribute（DankaiIma・DankaiMokuhyo）に書く（無いステージと全部済んだ後は空）。
 --   クライアント（HikeiNoticeController）は、この文を戦闘の出撃メンバーの間、知らせの並びに残して出す
+-- - 今の段の、目標の指示で示す対象（まだ倒していない上忍・まだ落としていない拠点・たどり着く拠点。Dankai.taishoListOf）も
+--   Attribute（DankaiTaisho）に書く。段が進んだとき・上忍の撃破・拠点の制圧のたびに書き直し、指示を送る前に書く
+--   （クライアントの MokuhyoKanri が、指示を出す瞬間にこの対象の全部へミニマップの丸い強調を出す。本人の依頼 2026-11-23）
+-- - 制圧の段の番の間に拠点を 1 つ初めて落として残りがあるときは、同じ指示をもう 1 回送って残りを示し直す
+--   （Dankai.shimeshiNaosuOf。記録は MokuhyoNaoshi）
 -- - 味方軍の拠点の制圧（KyotenService.seiatsu）も覚える（制圧の段。#159 の PM判断 2026-11-20）
 -- - 段が済んだら、表の効果（koka）を済んだ順に起こす。門の開け閉めは MonService、待っている部隊の出現は
 --   ButaiService.dasuMachi → GundanService.dasuMachi（帳簿）→ JoninService.tochaku（率いる上忍）の順。起こした後に
@@ -49,6 +54,7 @@ DankaiService.sunda = sundaEvent.Event
 
 local IMA_ATTRIBUTE = Dankai.IMA_ATTRIBUTE
 local MOKUHYO_ATTRIBUTE = Dankai.MOKUHYO_ATTRIBUTE
+local TAISHO_ATTRIBUTE = Dankai.TAISHO_ATTRIBUTE
 
 -- この出撃の記録。段階の目標の無いステージとロビーでは nil
 local state: Dankai.State? = nil
@@ -66,6 +72,7 @@ local function publish()
 	local dan = if current then Dankai.imaOf(current) else nil
 	workspace:SetAttribute(IMA_ATTRIBUTE, if dan then dan.id else "")
 	workspace:SetAttribute(MOKUHYO_ATTRIBUTE, if dan then Serifu.textOf(dan.mokuhyo) or "" else "")
+	workspace:SetAttribute(TAISHO_ATTRIBUTE, if current then Dankai.taishoText(Dankai.taishoListOf(current)) else "")
 end
 
 local function nokosu(dekigoto: string, id: string)
@@ -135,6 +142,13 @@ local function okosu(current: Dankai.State, danId: string)
 	sundaEvent:Fire(current.stageId, danId)
 end
 
+-- 段 dan の目標の指示を出撃メンバーへ送る（台詞と同じ Remote。話者は味方軍の首領の ID を借りる）。送れたら true
+local function okuruMokuhyo(current: Dankai.State, dan: Dankai.Dan): boolean
+	local stage = Stages.get(current.stageId)
+	local washa = if stage and stage.shuryo.mikatagun then stage.shuryo.mikatagun else Dankai.taishoOf(dan)
+	return SerifuService.play(washa, Mokuhyo.HYOJO :: any, dan.mokuhyo, StageService.getMembers())
+end
+
 -- 済んだ段を進め、番の来た段の目標の指示を送り、全部済んだら勝ちの理由を知らせる。戦闘のフェーズの間だけ。
 -- kyosei が true なら、今の段を条件を満たしたことにして 1 つ進める（窓口の SusumeDankai）
 local function hyoka(kyosei: boolean?)
@@ -154,10 +168,7 @@ local function hyoka(kyosei: boolean?)
 		publish()
 	end
 	if tsugi then
-		local stage = Stages.get(current.stageId)
-		local washa = if stage and stage.shuryo.mikatagun then stage.shuryo.mikatagun else Dankai.taishoOf(tsugi)
-		local okutta = SerifuService.play(washa, Mokuhyo.HYOJO :: any, tsugi.mokuhyo, StageService.getMembers())
-		nokosu(if okutta then "Mokuhyo" else "MokuhyoShippai", tsugi.id)
+		nokosu(if okuruMokuhyo(current, tsugi) then "Mokuhyo" else "MokuhyoShippai", tsugi.id)
 	end
 	if kekka.owari and not shirase then
 		shirase = true
@@ -216,6 +227,7 @@ local function registerDebugCommands()
 				gekiha = gekiha,
 				seiatsu = seiatsu,
 				nokori = Dankai.nokoriOf(current),
+				taisho = Dankai.taishoListOf(current),
 				kai = kai,
 				machi = ButaiService.machiList(),
 				totatsuKyoten = kyoten,
@@ -258,9 +270,28 @@ function DankaiService.start()
 	KyotenService.seiatsu:Connect(function(kyotenId: string, gun: string)
 		local current = state
 		if current and gun == "Mikatagun" then
-			Dankai.seiatsu(current, kyotenId)
+			local hajimete = Dankai.seiatsu(current, kyotenId)
 			nokosu("Seiatsu", kyotenId)
+			-- 制圧の段の番の間に 1 つ落として残りがあるなら、残りを示し直す（段は進まないので、下の hyoka は指示を送らない）
+			local dan = Dankai.imaOf(current)
+			-- その段の最初の指示をもう送ってあるときだけ（下の hyoka が最初の指示を送る回に、重ねて送らない）
+			local naosu = StageService.getPhase() == "Battle"
+				and dan ~= nil
+				and current.dashita[dan.id] == true
+				and Dankai.shimeshiNaosuOf(current, kyotenId, hajimete)
 			hyoka()
+			-- 段が進まなくても、落とした拠点を今の段の対象から外す
+			publish()
+			if naosu and dan then
+				-- 砦を落としたときの台詞（SenkyoSerifuService が同じ知らせで送る）の後ろに必ず並ぶよう、次の順番へ送る
+				-- （知らせを受ける順によらず、助けた人の台詞 → 残りの砦の指示の順。伊賀1 の到着の台詞 → 目標と同じ）
+				task.defer(function()
+					if state == current and StageService.getPhase() == "Battle" and Dankai.imaOf(current) == dan then
+						publish()
+						nokosu(if okuruMokuhyo(current, dan) then "MokuhyoNaoshi" else "MokuhyoShippai", dan.id)
+					end
+				end)
+			end
 		end
 	end)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
@@ -275,6 +306,8 @@ function DankaiService.start()
 			Dankai.okiru(current, id)
 			nokosu("Gekiha", id)
 			hyoka()
+			-- 段が進まなくても、倒した上忍を今の段の対象から外す
+			publish()
 		end
 	end)
 	task.spawn(function()

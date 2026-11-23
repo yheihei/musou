@@ -807,9 +807,36 @@ local function shinIds(henka: SenkyoSerifu.Henka, played: { [string]: boolean }?
 end
 
 test(
-	"伊賀2 の新しい配置は、開始・襲来・三の砦・四の砦・救出・五の砦・七の砦・最後の門の順に 1〜2 行ずつ出す（#159）",
+	"伊賀2 の新しい配置は、開始・襲来・三の砦・四の砦・救出・五の砦・七の砦・最後の門の順に、本人の台本の行を出す（#159）",
 	function()
-		expect(shinIds({ kikkake = "Kaishi" })).toEqual({ "Iga2ShinKaishi1", "Iga2ShinKaishi2" })
+		-- 開始: ハヤテ 2 行 → 咲耶「...」→ 狐白「...」→ 2 秒の間 → 結 → 令 → ハヤテ（本人の台本 2026-11-23）
+		expect(shinIds({ kikkake = "Kaishi" })).toEqual({
+			"Iga2ShinKaishi1",
+			"Iga2ShinKaishi2",
+			"Iga2ShinKaishi3",
+			"Iga2ShinKaishi4",
+			"Iga2ShinKaishiMa",
+			"Iga2ShinKaishi5",
+			"Iga2ShinKaishi6",
+			"Iga2ShinKaishi7",
+		})
+		local washa = {}
+		for _, e in SenkyoSerifu.pick(SenkyoSerifu.nagareruOf("Iga2Shin"), { kikkake = "Kaishi" }, {}, {}) do
+			table.insert(washa, e.speaker)
+		end
+		expect(washa).toEqual({
+			"Hayate",
+			"Hayate",
+			"KariSakuya",
+			"KariKohaku",
+			"Hayate",
+			"KariYui",
+			"KariRei",
+			"Hayate",
+		})
+		expect(Serifu.maOf("Iga2ShinKaishiMa")).toBe(2)
+		expect(Serifu.textOf("Iga2ShinKaishi3")).toBe("...")
+		expect(Serifu.textOf("Iga2ShinKaishi4")).toBe("...")
 		expect(shinIds({
 			kikkake = "Dankai",
 			dan = "Shurai",
@@ -818,6 +845,7 @@ test(
 		})).toEqual({
 			"Iga2ShinShurai1",
 			"Iga2ShinShurai2",
+			"Iga2ShinShurai3",
 		})
 		local toride3: Henka = { kikkake = "Seiatsu", gun = "Mikatagun", kyoten = "Toride3" }
 		local toride4: Henka = { kikkake = "Seiatsu", gun = "Mikatagun", kyoten = "Toride4" }
@@ -833,7 +861,13 @@ test(
 		expect(shinIds({ kikkake = "Seiatsu", gun = "Tekigun", kyoten = "Toride3" })).toEqual({})
 		expect(shinIds({ kikkake = "Seiatsu", gun = "Mikatagun", kyoten = "Toride2" })).toEqual({})
 		expect(shinIds({ kikkake = "Dankai", dan = "Kyushutsu" })).toEqual({ "Iga2ShinKyushutsu" })
-		expect(shinIds({ kikkake = "Dankai", dan = "Goban" })).toEqual({ "Iga2ShinGoban" })
+		-- 五の砦: 紫苑 → ハヤテ → 岩爺の無言の字幕
+		expect(shinIds({ kikkake = "Dankai", dan = "Goban" })).toEqual({
+			"Iga2ShinGoban1",
+			"Iga2ShinGoban2",
+			"Iga2ShinGoban3",
+		})
+		expect(Serifu.textOf("Iga2ShinGoban3")).toBe("...")
 		expect(shinIds({ kikkake = "Dankai", dan = "GobanGekiha" })).toEqual({})
 		expect(shinIds({ kikkake = "Dankai", dan = "Nanaban" })).toEqual({ "Iga2ShinNanaban" })
 		expect(shinIds({ kikkake = "Dankai", dan = "NanabanGekiha" })).toEqual({ "Iga2ShinMon4" })
@@ -868,58 +902,71 @@ test(
 			KariAnne = false,
 			KariShion = false,
 		})
-		expect(shurai({})).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2" })
+		expect(shurai({})).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2", "Iga2ShinShurai3" })
 		-- 先に四の砦を落とした（紫苑は付いた）: 餡音の三の砦だけ。先に三の砦を落とした: 紫苑の四の砦だけ
-		expect(shurai({ mikata4 }, { "Toride4" })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2Anne" })
-		expect(shurai({ mikata3 }, { "Toride3" })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2Shion" })
-		-- 両方とも先に落とした: 結の行は出さず、令の行だけ
-		expect(shurai({ mikata3, mikata4 }, { "Toride3", "Toride4" })).toEqual({ "Iga2ShinShurai1" })
+		expect(shurai({ mikata4 }, { "Toride4" })).toEqual({
+			"Iga2ShinShurai1",
+			"Iga2ShinShurai2",
+			"Iga2ShinShurai3Anne",
+		})
+		expect(shurai({ mikata3 }, { "Toride3" })).toEqual({
+			"Iga2ShinShurai1",
+			"Iga2ShinShurai2",
+			"Iga2ShinShurai3Shion",
+		})
+		-- 両方とも先に落とした: 結の行は出さず、令の 2 行だけ
+		expect(shurai({ mikata3, mikata4 }, { "Toride3", "Toride4" })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2" })
 		-- 落とす → 取り返される → 襲来の段が済む（PM判断 2026-11-20 11:45）。付いた人は付いたままなので、今の持ち主が
 		-- 敵軍に戻っていても、その人の砦は言わない
 		expect(shinTsuiju({ mikata3, teki3 }).KariAnne).toBe(true)
 		expect(shinKyotenGun().Toride3).toBe("Tekigun")
 		expect(shinKyotenGun().Toride4).toBe("Tekigun")
-		expect(shurai({ mikata3, teki3 })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2Shion" })
-		expect(shurai({ mikata4, teki4 })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2Anne" })
-		expect(shurai({ mikata3, mikata4, teki3, teki4 })).toEqual({ "Iga2ShinShurai1" })
-		expect(shurai({ mikata3, teki3, mikata4 }, { "Toride4" })).toEqual({ "Iga2ShinShurai1" })
+		expect(shurai({ mikata3, teki3 })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2", "Iga2ShinShurai3Shion" })
+		expect(shurai({ mikata4, teki4 })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2", "Iga2ShinShurai3Anne" })
+		expect(shurai({ mikata3, mikata4, teki3, teki4 })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2" })
+		expect(shurai({ mikata3, teki3, mikata4 }, { "Toride4" })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2" })
 		-- 敵軍の制圧では付かない。ほかの拠点の制圧でも付かない
-		expect(shurai({ teki3, teki4 })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2" })
+		expect(shurai({ teki3, teki4 })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2", "Iga2ShinShurai3" })
 		expect(
 			shurai({ { kyoten = "Toride1", gun = "Mikatagun" }, { kyoten = "Toride2", gun = "Mikatagun" }, mikata4 })
-		).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2Anne" })
+		).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2", "Iga2ShinShurai3Anne" })
 		-- 砦の今の持ち主は見ない（持ち主の表が無くても、味方軍になっていても同じ）
 		expect(shinIds({ kikkake = "Dankai", dan = "Shurai", tsuiju = shinTsuiju({ { dan = "Shurai" } }) })).toEqual({
 			"Iga2ShinShurai1",
 			"Iga2ShinShurai2",
+			"Iga2ShinShurai3",
 		})
-		expect(shurai({}, { "Toride3", "Toride4" })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2" })
+		expect(shurai({}, { "Toride3", "Toride4" })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2", "Iga2ShinShurai3" })
 		-- 付いたかが分からなければ、行き先は言わない
-		expect(shinIds({ kikkake = "Dankai", dan = "Shurai" })).toEqual({ "Iga2ShinShurai1" })
+		expect(shinIds({ kikkake = "Dankai", dan = "Shurai" })).toEqual({ "Iga2ShinShurai1", "Iga2ShinShurai2" })
 		expect(shinIds({ kikkake = "Dankai", dan = "Shurai", kyotenGun = shinKyotenGun() })).toEqual({
 			"Iga2ShinShurai1",
+			"Iga2ShinShurai2",
 		})
-		expect(shinIds({ kikkake = "Dankai", dan = "Shurai", tsuiju = {} })).toEqual({ "Iga2ShinShurai1" })
+		expect(shinIds({ kikkake = "Dankai", dan = "Shurai", tsuiju = {} })).toEqual({
+			"Iga2ShinShurai1",
+			"Iga2ShinShurai2",
+		})
 		-- 3 本とも結の同じ表情の行で、文は砦の名前のところだけが違う
 		local byId: { [string]: Entry } = {}
 		for _, e in SenkyoSerifu.entriesOf("Iga2Shin") do
 			byId[e.id] = e
 		end
-		for _, id in { "Iga2ShinShurai2", "Iga2ShinShurai2Anne", "Iga2ShinShurai2Shion" } do
+		for _, id in { "Iga2ShinShurai3", "Iga2ShinShurai3Anne", "Iga2ShinShurai3Shion" } do
 			expect(byId[id].speaker).toBe("KariYui")
 			expect(byId[id].hyojo).toBe("Ikari")
-			expect(byId[id].kari).toBe(true)
+			expect(byId[id].kari).toBe(nil)
 			expect(byId[id].dan).toBe("Shurai")
-			expect(string.find(Serifu.textOf(id) :: string, "考えるのは後！", 1, true)).toBe(1)
+			expect(string.find(Serifu.textOf(id) :: string, "考えるのは後です、母様！", 1, true)).toBe(1)
 		end
-		expect(Serifu.textOf("Iga2ShinShurai2")).toBe(
-			"考えるのは後！ 餡音が三の砦、紫苑が四の砦で囲まれてる！"
+		expect(Serifu.textOf("Iga2ShinShurai3")).toBe(
+			"考えるのは後です、母様！ 餡音ちゃんが三の砦、紫苑が四の砦で囲まれてる！"
 		)
-		expect(Serifu.textOf("Iga2ShinShurai2Anne")).toBe(
-			"考えるのは後！ 餡音がまだ三の砦で囲まれてる！"
+		expect(Serifu.textOf("Iga2ShinShurai3Anne")).toBe(
+			"考えるのは後です、母様！ 餡音ちゃんがまだ三の砦で囲まれてる！"
 		)
-		expect(Serifu.textOf("Iga2ShinShurai2Shion")).toBe(
-			"考えるのは後！ 紫苑がまだ四の砦で囲まれてる！"
+		expect(Serifu.textOf("Iga2ShinShurai3Shion")).toBe(
+			"考えるのは後です、母様！ 紫苑がまだ四の砦で囲まれてる！"
 		)
 		-- 救出の段の拠点（Dankai.luau）の制圧で付く人物と、同じ 2 人を見ている。砦の今の持ち主（kyotenGun）は使わない
 		local kyushutsu = Dankai.danOf("Iga2Shin", "Kyushutsu") :: Dankai.Dan
@@ -932,7 +979,7 @@ test(
 		end
 		table.sort(hitobito)
 		expect(hitobito).toEqual({ "KariAnne", "KariShion" })
-		for _, id in { "Iga2ShinShurai2", "Iga2ShinShurai2Anne", "Iga2ShinShurai2Shion" } do
+		for _, id in { "Iga2ShinShurai3", "Iga2ShinShurai3Anne", "Iga2ShinShurai3Shion" } do
 			local ids = {}
 			for hitoId in byId[id].tsuiju :: { [string]: boolean } do
 				table.insert(ids, hitoId)
@@ -942,14 +989,14 @@ test(
 			expect(byId[id].kyotenGun).toBe(nil)
 		end
 		-- 文で名前を言う人が、まだ付いていない（false）人
-		expect(byId.Iga2ShinShurai2.tsuiju).toEqual({ KariAnne = false, KariShion = false })
-		expect(byId.Iga2ShinShurai2Anne.tsuiju).toEqual({ KariAnne = false, KariShion = true })
-		expect(byId.Iga2ShinShurai2Shion.tsuiju).toEqual({ KariAnne = true, KariShion = false })
+		expect(byId.Iga2ShinShurai3.tsuiju).toEqual({ KariAnne = false, KariShion = false })
+		expect(byId.Iga2ShinShurai3Anne.tsuiju).toEqual({ KariAnne = false, KariShion = true })
+		expect(byId.Iga2ShinShurai3Shion.tsuiju).toEqual({ KariAnne = true, KariShion = false })
 	end
 )
 
 test(
-	"伊賀2 の新しい配置の行は、どれも仮の行で、話者は付いてくる 4 人。段と拠点は段階の目標と配置にある（#159）",
+	"伊賀2 の新しい配置の行は、どれも本人の台本の行で、話者はハヤテと付いてくる 4 人。黙らせる 3 人は無言の字幕だけ。段と拠点は段階の目標と配置にある（#159）",
 	function()
 		local teigi = Dankai.get("Iga2Shin") :: Dankai.Teigi
 		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
@@ -962,12 +1009,23 @@ test(
 			kyoten[each.id] = true
 		end
 		local entries = SenkyoSerifu.entriesOf("Iga2Shin")
-		expect(#entries).toBe(14)
+		-- 台本の 22 行（脱出の締めは Ketchaku.luau）と、開始の 2 秒の間
+		expect(#entries).toBe(23)
 		local washa: { [string]: number } = {}
+		local mugonGyo = {}
 		for _, e in entries do
-			expect(e.kari).toBe(true)
-			expect(tsuiju[e.speaker] ~= nil).toBe(true)
-			expect(Stages.mugonKa("Iga2Shin", e.speaker)).toBe(false)
+			-- 本人の清書の行（2026-11-23）。仮の行ではなく、待ちが重なっても押し出さず早送りもしない
+			expect(e.kari).toBe(nil)
+			expect(Serifu.isMonogatari(e.id)).toBe(true)
+			-- 話者はハヤテか付いてくる 4 人。黙らせる人物（咲耶・狐白・岩爺）は、台本の無言の字幕「...」だけ
+			if Stages.mugonKa("Iga2Shin", e.speaker) then
+				expect(Serifu.textOf(e.id)).toBe("...")
+				expect(Serifu.isMugonJimaku(e.id)).toBe(true)
+				table.insert(mugonGyo, `{e.id}:{e.speaker}`)
+			else
+				expect(e.speaker == "Hayate" or tsuiju[e.speaker] ~= nil).toBe(true)
+				expect(Serifu.isMugonJimaku(e.id)).toBe(false)
+			end
 			washa[e.speaker] = (washa[e.speaker] or 0) + 1
 			if e.kikkake == "Dankai" then
 				expect(Dankai.danOf("Iga2Shin", e.dan :: string) ~= nil).toBe(true)
@@ -984,9 +1042,23 @@ test(
 			for hitoId in e.tsuiju or {} do
 				expect(tsuiju[hitoId] ~= nil).toBe(true)
 			end
-			-- 短い行（会話の枠の 3 部分に収まる長さ）
-			expect(Serifu.length(Serifu.textOf(e.id) :: string) <= 31).toBe(true)
+			-- 本人の台本の文のまま（一番長いのは、襲来の段の結の行き先の 37 字）
+			expect(Serifu.length(Serifu.textOf(e.id) :: string) <= 37).toBe(true)
 		end
+		expect(mugonGyo).toEqual({
+			"Iga2ShinKaishi3:KariSakuya",
+			"Iga2ShinKaishi4:KariKohaku",
+			"Iga2ShinGoban3:KariGanzi",
+		})
+		-- 間の行は 1 本だけで、文は空
+		local ma = {}
+		for _, e in entries do
+			if Serifu.maOf(e.id) then
+				table.insert(ma, e.id)
+				expect(Serifu.textOf(e.id)).toBe("")
+			end
+		end
+		expect(ma).toEqual({ "Iga2ShinKaishiMa" })
 		-- 4 人とも喋る
 		for id in tsuiju do
 			expect((washa[id] or 0) >= 2).toBe(true)
@@ -1004,11 +1076,13 @@ test(
 				expect(ids[1].speaker).toBe(hito.id)
 			end
 		end
-		-- 仮の行の写しは配置図（docs/map/iga-2.md）にあり、文が同じ
+		-- 行の写しは配置図（docs/map/iga-2.md）にあり、文が同じ（間の行は ID だけ）
 		local doc = testkit.readFile("docs/map/iga-2.md") :: string
 		for _, e in entries do
 			expect(string.find(doc, `| \`{e.id}\` |`, 1, true) ~= nil).toBe(true)
-			expect(string.find(doc, `| {Serifu.textOf(e.id) :: string} |`, 1, true) ~= nil).toBe(true)
+			if not Serifu.maOf(e.id) then
+				expect(string.find(doc, `| {Serifu.textOf(e.id) :: string} |`, 1, true) ~= nil).toBe(true)
+			end
 		end
 	end
 )

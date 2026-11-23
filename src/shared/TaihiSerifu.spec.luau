@@ -60,12 +60,16 @@ end)
 test(
 	"ステージで黙らせる人物は、一時退避も最終離脱も選ばず、記憶も残さない（#159 の PM判断 2026-11-20）",
 	function()
-		-- 伊賀2 の新しい配置は、味方拠点を攻める咲耶と狐白の最初の出会いだけを黙らせる。前の灰箱と 2 度目の出会いは黙らせない
-		expect(Stages.mugonKa("Iga2Shin", "KariSakuya")).toBe(true)
-		expect(Stages.mugonKa("Iga2Shin", "KariKohaku")).toBe(true)
-		expect(Stages.mugonKa("Iga2Shin", "KariSakuyaAto")).toBe(false)
-		expect(Stages.mugonKa("Iga2Shin", "KariKohakuAto")).toBe(false)
-		expect(Stages.mugonKa("Iga2Shin", "KariGanzi")).toBe(false)
+		-- 伊賀2 の新しい配置は、咲耶・狐白・岩爺をどの出会いでも黙らせる（本人の依頼 2026-11-23「岩爺、咲耶、狐白の撤退
+		-- メッセージだけなし」）。岩爺の護衛と追手、前の灰箱は黙らせない
+		local MUGON = { "KariSakuya", "KariKohaku", "KariGanzi", "KariSakuyaAto", "KariKohakuAto", "KariGanziAto" }
+		for _, id in MUGON do
+			expect(Stages.mugonKa("Iga2Shin", id)).toBe(true)
+		end
+		for _, id in { "KariGoei1", "KariGoei2", "KariOite1", "KariOite2", "KariOite3", "Hayate", "KariRei" } do
+			expect(Stages.mugonKa("Iga2Shin", id)).toBe(false)
+		end
+		expect(#((Stages.get("Iga2Shin") :: Stages.Stage).mugon :: { string })).toBe(#MUGON)
 		expect(Stages.mugonKa("Iga2", "KariSakuya")).toBe(false)
 		expect(Stages.mugonKa("Iga2", "KariKohaku")).toBe(false)
 		expect(Stages.mugonKa("Iga1", "Aun")).toBe(false)
@@ -74,11 +78,10 @@ test(
 		for stageId, stage in Stages.definitions do
 			expect(stage.mugon == nil or stageId == "Iga2Shin").toBe(true)
 		end
-		-- 黙らせる 2 人は組を持つ（黙らせなければ喋る）。黙らせると、どの移りでも選ばない
-		expect(TaihiSerifu.kumiOfJonin.KariSakuya).toBe("Fuma")
-		expect(TaihiSerifu.kumiOfJonin.KariKohaku).toBe("Fuma")
+		-- 黙らせる人物は組を持つ（黙らせなければ喋る）。黙らせると、どの移りでも選ばない（汎用の退避・最終離脱の文を出さない）
 		local state = TaihiSerifu.new()
-		for _, id in { "KariSakuya", "KariKohaku" } do
+		for _, id in MUGON do
+			expect(TaihiSerifu.kumiOfJonin[id]).toBe("Fuma")
 			local mugon = Stages.mugonKa("Iga2Shin", id)
 			expect(TaihiSerifu.erabu(state, id, "Ikiteru", "Taihi", first, mugon)).toBe(nil)
 			expect(TaihiSerifu.erabu(state, id, "Ikiteru", "Fuka", first, mugon)).toBe(nil)
@@ -86,7 +89,7 @@ test(
 			expect(TaihiSerifu.erabu(state, id, "Ikiteru", "Tettai", first, mugon)).toBe(nil)
 		end
 		expect(state).toEqual(TaihiSerifu.new())
-		-- 同じ組のほかの上忍（追手）の選び方は、黙らせた 2 人がいなかったときと同じ
+		-- 同じ組のほかの上忍（追手・護衛）は今までどおり喋り、選び方は、黙らせた人物がいなかったときと同じ
 		local hikaku = TaihiSerifu.new()
 		expect(idOf(TaihiSerifu.erabu(state, "KariOite1", "Ikiteru", "Taihi", first, false))).toBe(
 			idOf(TaihiSerifu.erabu(hikaku, "KariOite1", "Ikiteru", "Taihi", first))

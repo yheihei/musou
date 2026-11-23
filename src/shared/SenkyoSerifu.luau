@@ -55,7 +55,7 @@
 --   「後へ回す台詞の順番待ち」
 -- - 話者にできるのは、ステージの NPC（首領と npcs）、そのストーリーのクランの操作キャラクター、段階の目標の付いてくる人物
 --   （Dankai.luau の tsuiju。伊賀2 の新しい配置の令・結・餡音・紫苑の仮の姿）。ステージで黙らせる人物（Stages.luau の mugon）は
---   話者にできない（check）
+--   話者にできない。ただし台本に書かれた無言の字幕（文が「...」だけの行。Serifu.isMugonJimaku）だけは置ける（check）
 
 local Characters = require("./Characters")
 local Config = require("./Config")
@@ -305,35 +305,48 @@ local definitions: { [string]: { Entry } } = {
 			hyojo = "Yorokobi",
 		},
 	},
-	-- 伊賀2 の新しい配置の灰箱（#159 の PM判断 2026-11-20）。どれも台本に無い仮の行（kari。本人未承認の案。写しは
-	-- docs/map/iga-2.md）。何度も遊ぶので出来事ごとに 1〜2 行。話者は付いてくる 4 人の仮の姿（Dankai.luau の tsuiju）
-	-- - 咲耶と狐白の最初の出会い（KariSakuya・KariKohaku）は一言も喋らない（Stages.luau の mugon）。行を置かない
-	-- - 三の砦・四の砦はどちらが先でも成り立つ文にする（もう 1 人がいる前提にしない）。受ける結と令の行は、まだ味方拠点で
-	--   戦っている間（襲来の段の前に砦を落としたとき）は離れた所からの声になる
+	-- 伊賀2 の新しい配置（#159）。文は本人が清書した台本「2. 伊賀の城 炎上」の台詞のとおり（2026-11-23。Serifu.luau。
+	-- 写しは docs/map/iga-2.md）。何度も遊ぶので出来事ごとに 1〜3 行。話者はハヤテと、付いてくる 4 人（Dankai.luau の tsuiju）
+	-- - 咲耶・狐白・岩爺は一言も喋らない（Stages.luau の mugon）。台本に書かれた「...」の無言の字幕だけを置く
+	--   （Serifu.isMugonJimaku。開始の咲耶と狐白、五の砦の岩爺）。台本に無い行は足さない
+	-- - 開始は、ハヤテ 2 行 → 咲耶「...」→ 狐白「...」→ 2 秒の間（Iga2ShinKaishiMa。Serifu.maOf）→ 結 → 令 → ハヤテ。
+	--   続けて最初の段の目標の指示が出る（DankaiService が後から送るので、順番待ちの末尾に並ぶ）
+	-- - 三の砦・四の砦はどちらが先でも成り立つ文（もう 1 人がいる前提にしない）。最初の 2 人を倒す前でも出る
 	-- - 襲来の段が済んだときの結の行き先の一言は、そのときまだ付いていない人の砦だけを言う（tsuiju。#159 の PM判断
-	--   2026-11-20 11:45。前は砦の今の持ち主（kyotenGun）で決めていて、先に落とした砦を敵軍に取り返されると、もう付いて
-	--   きている人を「まだ囲まれてる」と言っていた）。餡音も紫苑もまだなら 2 人、片方だけなら残る 1 人、2 人とも付いて
-	--   いれば結の行は出さない（令の行だけ。続けて救出の段の行が出る）
+	--   2026-11-20 11:45）。餡音も紫苑もまだなら 2 人、片方だけなら残る 1 人、2 人とも付いていれば結の行は出さない
+	--   （令の 2 行だけ。続けて救出の段の行が出る）
 	-- - 脱出の成功の一言は、最後の段が済むとすぐ決着に入るのでここに置かない（Ketchaku.luau の stageShime の Iga2ShinDasshutsu）
-	-- - 目標は知らせの並びに残して出ている（Dankai.luau）ので、台詞は行き先を短く言うだけにする
+	-- - 目標は知らせの並びに残して出ている（Dankai.luau）
 	Iga2Shin = {
-		-- 開始: 味方拠点で令と結が、無言の 2 人に押されている
-		{ id = "Iga2ShinKaishi1", kari = true, kikkake = "Kaishi", speaker = "KariRei", hyojo = "Kumon" },
-		{ id = "Iga2ShinKaishi2", kari = true, kikkake = "Kaishi", speaker = "KariYui", hyojo = "Ikari" },
+		-- 開始: 城が攻められ、味方拠点で結と令が無言の 2 人に向き合う
+		{ id = "Iga2ShinKaishi1", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Odoroki" },
+		{ id = "Iga2ShinKaishi2", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Ikari" },
+		{ id = "Iga2ShinKaishi3", kikkake = "Kaishi", speaker = "KariSakuya", hyojo = "Tsujo" },
+		{ id = "Iga2ShinKaishi4", kikkake = "Kaishi", speaker = "KariKohaku", hyojo = "Tsujo" },
+		-- 2 秒の間（何も出さない行。話者と表情は形を合わせるだけ）
+		{ id = "Iga2ShinKaishiMa", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Tsujo" },
+		{ id = "Iga2ShinKaishi5", kikkake = "Kaishi", speaker = "KariYui", hyojo = "Ikari" },
+		{ id = "Iga2ShinKaishi6", kikkake = "Kaishi", speaker = "KariRei", hyojo = "Kumon" },
+		{ id = "Iga2ShinKaishi7", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Ikari" },
 		-- 襲来の段が済んだ（咲耶と狐白を倒した）: 令と結が付いてくる。次は餡音と紫苑
 		{
 			id = "Iga2ShinShurai1",
-			kari = true,
 			kikkake = "Dankai",
 			dan = "Shurai",
 			speaker = "KariRei",
-			hyojo = "Tsujo",
+			hyojo = "Yorokobi",
+		},
+		{
+			id = "Iga2ShinShurai2",
+			kikkake = "Dankai",
+			dan = "Shurai",
+			speaker = "KariRei",
+			hyojo = "Kumon",
 		},
 		-- 結の行き先の一言は、まだ付いていない人（餡音は三の砦、紫苑は四の砦）で 3 つに分ける（どれか 1 本だけ。2 人とも
 		-- 付いていれば出さない）
 		{
-			id = "Iga2ShinShurai2",
-			kari = true,
+			id = "Iga2ShinShurai3",
 			kikkake = "Dankai",
 			dan = "Shurai",
 			tsuiju = { KariAnne = false, KariShion = false },
@@ -341,8 +354,7 @@ local definitions: { [string]: { Entry } } = {
 			hyojo = "Ikari",
 		},
 		{
-			id = "Iga2ShinShurai2Anne",
-			kari = true,
+			id = "Iga2ShinShurai3Anne",
 			kikkake = "Dankai",
 			dan = "Shurai",
 			tsuiju = { KariAnne = false, KariShion = true },
@@ -350,8 +362,7 @@ local definitions: { [string]: { Entry } } = {
 			hyojo = "Ikari",
 		},
 		{
-			id = "Iga2ShinShurai2Shion",
-			kari = true,
+			id = "Iga2ShinShurai3Shion",
 			kikkake = "Dankai",
 			dan = "Shurai",
 			tsuiju = { KariAnne = true, KariShion = false },
@@ -361,7 +372,6 @@ local definitions: { [string]: { Entry } } = {
 		-- 三の砦を落とした: 餡音が付いてくる
 		{
 			id = "Iga2ShinAnne1",
-			kari = true,
 			kikkake = "Seiatsu",
 			gun = "Mikatagun",
 			kyoten = "Toride3",
@@ -370,7 +380,6 @@ local definitions: { [string]: { Entry } } = {
 		},
 		{
 			id = "Iga2ShinAnne2",
-			kari = true,
 			kikkake = "Seiatsu",
 			gun = "Mikatagun",
 			kyoten = "Toride3",
@@ -380,7 +389,6 @@ local definitions: { [string]: { Entry } } = {
 		-- 四の砦を落とした: 紫苑が付いてくる
 		{
 			id = "Iga2ShinShion1",
-			kari = true,
 			kikkake = "Seiatsu",
 			gun = "Mikatagun",
 			kyoten = "Toride4",
@@ -389,7 +397,6 @@ local definitions: { [string]: { Entry } } = {
 		},
 		{
 			id = "Iga2ShinShion2",
-			kari = true,
 			kikkake = "Seiatsu",
 			gun = "Mikatagun",
 			kyoten = "Toride4",
@@ -399,24 +406,36 @@ local definitions: { [string]: { Entry } } = {
 		-- 救出の段が済んだ（両方落とした。二の門が開く）
 		{
 			id = "Iga2ShinKyushutsu",
-			kari = true,
 			kikkake = "Dankai",
 			dan = "Kyushutsu",
-			speaker = "KariRei",
+			speaker = "KariYui",
 			hyojo = "Yorokobi",
 		},
-		-- 五の砦へ入った（岩爺と上忍 2 人が出る）・七の砦へ入った（岩爺・咲耶・狐白が出る）。敵の 3 人には喋らせない
+		-- 五の砦へ入った（岩爺と上忍 2 人が出る）: 紫苑 → ハヤテ → 岩爺の無言の字幕
 		{
-			id = "Iga2ShinGoban",
-			kari = true,
+			id = "Iga2ShinGoban1",
 			kikkake = "Dankai",
 			dan = "Goban",
 			speaker = "KariShion",
 			hyojo = "Odoroki",
 		},
 		{
+			id = "Iga2ShinGoban2",
+			kikkake = "Dankai",
+			dan = "Goban",
+			speaker = "Hayate",
+			hyojo = "Ikari",
+		},
+		{
+			id = "Iga2ShinGoban3",
+			kikkake = "Dankai",
+			dan = "Goban",
+			speaker = "KariGanzi",
+			hyojo = "Tsujo",
+		},
+		-- 七の砦へ入った（岩爺・咲耶・狐白が出る）。敵の 3 人には喋らせない
+		{
 			id = "Iga2ShinNanaban",
-			kari = true,
 			kikkake = "Dankai",
 			dan = "Nanaban",
 			speaker = "KariYui",
@@ -425,7 +444,6 @@ local definitions: { [string]: { Entry } } = {
 		-- 七の砦の 3 人を倒した（最後の門が開く）
 		{
 			id = "Iga2ShinMon4",
-			kari = true,
 			kikkake = "Dankai",
 			dan = "NanabanGekiha",
 			speaker = "KariAnne",
@@ -836,10 +854,10 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 		if not appears(entry.speaker) then
 			table.insert(problems, `{where} の話者 {entry.speaker} はこのステージに出ない`)
 		end
-		if Stages.mugonKa(stage.id, entry.speaker) then
+		if Stages.mugonKa(stage.id, entry.speaker) and not Serifu.isMugonJimaku(entry.id) then
 			table.insert(
 				problems,
-				`{where} の話者 {entry.speaker} は、このステージで黙らせている（Stages.luau の mugon）`
+				`{where} の話者 {entry.speaker} は、このステージで黙らせている（Stages.luau の mugon。置けるのは無言の字幕だけ）`
 			)
 		end
 		if entry.dan ~= nil and not Dankai.danOf(stage.id, entry.dan) then

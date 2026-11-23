@@ -443,3 +443,36 @@ test("正しい形の知らせだけを受け付ける", function()
 	wrongSaki.saki = 3
 	expect(GundanNotice.isNotice(wrongSaki)).toBe(false)
 end)
+
+test(
+	"ステージで黙らせる人物は、退避・撤退の札だけを出さず、敵将の撃破・再出撃・補充の帰還は出す（本人の依頼 2026-11-23）",
+	function()
+		for _, kind in GundanNotice.kinds do
+			local damaru = kind == "Taihi" or kind == "Fuka" or kind == "Tettai"
+			expect(GundanNotice.damaruOf(kind, true)).toBe(damaru)
+			-- 黙らせていない人物は、どの種類も今までどおり
+			expect(GundanNotice.damaruOf(kind, false)).toBe(false)
+		end
+		-- 伊賀2 の新しい配置の岩爺・咲耶・狐白（どの出会いも）。予備兵なしなので、倒されると「一時退避（予備兵なし）」→ 兵が
+		-- 尽きて「撃破！」の順に移る。出すのは撃破だけ
+		for _, id in { "KariSakuya", "KariKohaku", "KariGanzi", "KariSakuyaAto", "KariKohakuAto", "KariGanziAto" } do
+			local mugon = Stages.mugonKa("Iga2Shin", id)
+			local fuka = GundanNotice.kindFor("Ikiteru", "Fuka", "Tekigun", "Mikatagun") :: GundanNotice.Kind
+			local uchitori = GundanNotice.kindFor("Fuka", "Tettai", "Tekigun", "Mikatagun") :: GundanNotice.Kind
+			expect(fuka).toBe("Fuka")
+			expect(uchitori).toBe("Uchitori")
+			expect(GundanNotice.damaruOf(fuka, mugon)).toBe(true)
+			expect(GundanNotice.damaruOf(uchitori, mugon)).toBe(false)
+			-- 退避を経ずにすぐ退場したときも撃破は出す
+			local sugu = GundanNotice.kindFor("Ikiteru", "Tettai", "Tekigun", "Mikatagun") :: GundanNotice.Kind
+			expect(GundanNotice.damaruOf(sugu, mugon)).toBe(false)
+		end
+		-- 岩爺の護衛と追手、ほかのステージの将は今までどおり出る
+		for _, id in { "KariGoei1", "KariGoei2", "KariOite1", "KariOite2", "KariOite3" } do
+			expect(GundanNotice.damaruOf("Fuka", Stages.mugonKa("Iga2Shin", id))).toBe(false)
+			expect(GundanNotice.damaruOf("Taihi", Stages.mugonKa("Iga2Shin", id))).toBe(false)
+		end
+		expect(GundanNotice.damaruOf("Taihi", Stages.mugonKa("Iga1", "Aun"))).toBe(false)
+		expect(GundanNotice.damaruOf("Taihi", Stages.mugonKa("Iga2", "KariSakuya"))).toBe(false)
+	end
+)

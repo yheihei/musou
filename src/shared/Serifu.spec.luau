@@ -18,9 +18,40 @@ test("台詞 ID から文を引け、無い ID は nil", function()
 	expect(Serifu.textOf("ShikenTanshuku")).toBe("参る！")
 	expect(Serifu.textOf("Nowhere")).toBe(nil)
 	for id, text in Serifu.definitions do
-		expect(#id > 0 and #text > 0).toBe(true)
+		-- 文が空なのは、台本の「間」（何も出さずに枠を空ける行）だけ
+		expect(#id > 0 and (#text > 0) == (Serifu.maOf(id) == nil)).toBe(true)
 	end
 end)
+
+test(
+	"台本の間は秒数を引け、無言の字幕は「...」「…」だけの文（伊賀2 の新しい配置。本人の台本 2026-11-23）",
+	function()
+		expect(Serifu.maOf("Iga2ShinKaishiMa")).toBe(2)
+		expect(Serifu.maOf("Iga2ShinKaishi1")).toBe(nil)
+		expect(Serifu.maOf("Nowhere")).toBe(nil)
+		for id, byo in Config.Serifu.Ma do
+			expect(byo > 0 and byo <= 5).toBe(true)
+			expect(Serifu.textOf(id)).toBe("")
+			-- 間は順番待ちから押し出さない
+			expect(Serifu.isMonogatari(id)).toBe(true)
+		end
+		expect(Serifu.isMugonBun("...")).toBe(true)
+		expect(Serifu.isMugonBun("…")).toBe(true)
+		expect(Serifu.isMugonBun("……。")).toBe(false)
+		expect(Serifu.isMugonBun("")).toBe(false)
+		expect(Serifu.isMugonBun(nil)).toBe(false)
+		expect(Serifu.isMugonBun("ありがとう... 助かった")).toBe(false)
+		local mugon = {}
+		for id in Serifu.definitions do
+			if Serifu.isMugonJimaku(id) then
+				table.insert(mugon, id)
+			end
+		end
+		table.sort(mugon)
+		expect(mugon).toEqual({ "Iga2ShinGoban3", "Iga2ShinKaishi3", "Iga2ShinKaishi4" })
+		expect(Serifu.isMugonJimaku("Nowhere")).toBe(false)
+	end
+)
 
 test("文の長さは日本語の1文字を1と数える", function()
 	expect(Serifu.length("参る！")).toBe(3)
@@ -307,18 +338,26 @@ test(
 		end
 		expect(Serifu.isMonogatari(KaishiKaiwa.serifuIdOf("Iga1Start", "S01"))).toBe(true)
 		expect(Serifu.isMonogatari("Iga1Start.S11")).toBe(true)
-		-- 表の行は、本人の台本の ID（Iga1 の B 行。開始の S 行はシーンの行の形で届く）だけ。目標の指示（Mokuhyo）は会話の枠に出さないので当たらない
+		-- 表の行は、本人の台本の ID（Iga1 の B 行。開始の S 行はシーンの行の形で届く）と、伊賀2 の新しい配置の台本の行
+		-- （戦闘中の 22 行と開始の間。決着の後に出る脱出の締めは入れない）だけ。目標の指示（Mokuhyo）は会話の枠に出さないので当たらない
 		local kazu = 0
+		local kazuShin = 0
 		for id in Serifu.definitions do
-			local daihon = string.match(id, "^Iga1[SB]%d+$") ~= nil
-			expect(Serifu.isMonogatari(id)).toBe(daihon)
-			if daihon then
+			local iga1 = string.match(id, "^Iga1[SB]%d+$") ~= nil
+			local shin = string.match(id, "^Iga2Shin") ~= nil and id ~= "Iga2ShinDasshutsu"
+			expect(Serifu.isMonogatari(id)).toBe(iga1 or shin)
+			if iga1 then
 				kazu += 1
+			elseif shin then
+				kazuShin += 1
 			end
 			-- 表の ID はシーンの行の形（間の文字）を含まない
 			expect(string.find(id, Serifu.SCENE_KUGIRI, 1, true)).toBe(nil)
 		end
 		expect(kazu).toBe(13)
+		expect(kazuShin).toBe(23)
+		expect(Serifu.isMonogatari("Iga2ShinDasshutsu")).toBe(false)
+		expect(Serifu.isMonogatari("DankaiIga2ShinShurai")).toBe(false)
 		expect(Serifu.isMonogatari("MokuhyoAun")).toBe(false)
 		for id in Serifu.monogatariIds do
 			expect(Serifu.textOf(id) ~= nil).toBe(true)

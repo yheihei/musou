@@ -1876,6 +1876,7 @@ export type SerifuSection = SerifuJikan & {
 	CharInterval: number,
 	BattleQueueMax: number,
 	Mae: SerifuJikan,
+	Ma: { [string]: number },
 }
 
 export type KetchakuSection = {
@@ -7984,6 +7985,11 @@ local Config: Config = {
 			BattleIsogiTime = 4,
 		},
 		BattleQueueMax = 8, -- 戦闘中の台詞の順番待ちの上限。超えたら古い台詞から捨てる（伊賀1で門前→アウン最終離脱→アトザ到着の台本の行が重なると 7 本続くので、一番古い行が落ちないよう 8。#184）
+		-- 台本の「間」（戦闘中の台詞の順番待ちに並べる、何も出さない行。台詞 ID → 枠を空けておく秒数。Serifu.maOf）。
+		-- 伊賀2 の新しい配置の開始は、咲耶と狐白の無言の後に 2 秒空ける（本人の台本「ウェイト2s」。2026-11-23）
+		Ma = {
+			Iga2ShinKaishiMa = 2,
+		},
 	},
 
 	-- 決着の演出（#126 の PM判断 2026-11-05 21:24。秒は PM の仮値の範囲。通常の速さで見て詰める）
