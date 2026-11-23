@@ -304,7 +304,7 @@ test(
 )
 
 test(
-	"仮の役（kari。#159）は NPC で、試験用の NPC とは別。戦場の名前は表示名のまま出し、頭に「仮」が付く",
+	"仮の役（kari。#159）は NPC で、試験用の NPC とは別。戦場の名前は表示名のまま出し、「仮」の字は出さない（#195）",
 	function()
 		local count = 0
 		for id, character in Characters.definitions do
@@ -313,11 +313,34 @@ test(
 				expect(character.playable).toBe(false)
 				expect(character.shiken).toBe(nil)
 				expect(string.sub(id, 1, 4)).toBe("Kari")
-				expect(string.sub(character.displayName, 1, #"仮")).toBe("仮")
+				expect(string.find(character.displayName, "仮", 1, true)).toBe(nil)
 				expect(Characters.senjoNameOf(id, "Tekigun", false)).toBe(character.displayName)
 			end
 		end
 		expect(count).toBe(15)
-		expect(Characters.senjoNameOf("KariGanzi", "Tekigun", true)).toBe("敵首領 仮岩爺")
+		expect(Characters.senjoNameOf("KariGanzi", "Tekigun", true)).toBe("敵首領 岩爺")
+	end
+)
+
+test(
+	"別の出会いとして ID を分けた仮の役は、最初の出会いと同じ表示名で、honninOf が最初の出会いの ID を返す（#195）",
+	function()
+		local count = 0
+		for id, character in Characters.definitions do
+			expect(string.find(character.displayName, "仮", 1, true)).toBe(nil)
+			if character.honnin then
+				count += 1
+				local moto = Characters.get(character.honnin) :: Characters.Character
+				expect(moto.honnin).toBe(nil)
+				expect(character.displayName).toBe(moto.displayName)
+				expect(Characters.honninOf(id)).toBe(character.honnin)
+				-- ミニマップの頭文字は出会いで分ける
+				expect(Characters.initialOf(id) == Characters.initialOf(character.honnin)).toBe(false)
+			else
+				expect(Characters.honninOf(id)).toBe(id)
+			end
+		end
+		expect(count).toBe(3)
+		expect(Characters.honninOf("Inai")).toBe("Inai")
 	end
 )

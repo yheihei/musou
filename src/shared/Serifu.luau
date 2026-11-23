@@ -79,17 +79,17 @@ local definitions: { [string]: string } = {
 	-- 音とミニマップの丸い強調と一緒に知らせの並びへ出す（表と出し方は Mokuhyo.luau）
 	MokuhyoAun = "アウンを撃破せよ！",
 	MokuhyoAtoza = "アトザを撃破せよ！",
-	-- 伊賀2「伊賀の城 炎上」の灰箱の段階の目標（#159。Dankai.luau。台本ができるまでの仮の文。人物の名は仮の役の表示名）
-	DankaiIga2Shurai = "大手門の仮狐白を撃破せよ！",
-	DankaiIga2Kyushutsu = "奥御殿の仮咲耶を撃破し、令たちを救出せよ！",
+	-- 伊賀2「伊賀の城 炎上」の灰箱の段階の目標（#159。Dankai.luau。台本ができるまでの仮の文。人物の名は仮の役の表示名。#195 で「仮」を外した）
+	DankaiIga2Shurai = "大手門の狐白を撃破せよ！",
+	DankaiIga2Kyushutsu = "奥御殿の咲耶を撃破し、令たちを救出せよ！",
 	DankaiIga2Dasshutsu = "搦手門から城を脱出せよ！",
 	-- 伊賀2 の新しい配置の灰箱の段階の目標（#159 の PM判断 2026-11-20。Dankai.luau の Iga2Shin。仮の文）
-	DankaiIga2ShinShurai = "味方拠点の仮咲耶と仮狐白を撃破せよ！",
+	DankaiIga2ShinShurai = "味方拠点の咲耶と狐白を撃破せよ！",
 	DankaiIga2ShinKyushutsu = "三の砦と四の砦を落とし、餡音と紫苑を救え！",
 	DankaiIga2ShinGoban = "二の門を抜けて五の砦へ進め！",
-	DankaiIga2ShinGobanGekiha = "五の砦の仮岩爺と上忍2人を撃破せよ！",
+	DankaiIga2ShinGobanGekiha = "五の砦の岩爺と上忍2人を撃破せよ！",
 	DankaiIga2ShinNanaban = "三の門を抜けて七の砦へ進め！",
-	DankaiIga2ShinNanabanGekiha = "仮岩二・仮咲二・仮狐二を撃破せよ！",
+	DankaiIga2ShinNanabanGekiha = "岩爺・咲耶・狐白を撃破せよ！",
 	DankaiIga2ShinDasshutsu = "最後の門を抜けて脱出せよ！",
 	-- 伊賀2 の新しい配置の灰箱の戦闘中の仮の台詞（#159 の PM判断 2026-11-20。本人未承認の案。きっかけは SenkyoSerifu.luau の
 	-- Iga2Shin、脱出の締めは Ketchaku.luau の stageShime、写しは docs/map/iga-2.md）。苦戦は消さず、4 人の反応の違いで笑わせる

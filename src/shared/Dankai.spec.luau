@@ -259,11 +259,11 @@ test("目標の指示の ID は Mokuhyo の目標として扱われ、対象は�
 end)
 
 test("今の段の目標は、戦闘の出撃メンバーの間だけ残して出す", function()
-	expect(Dankai.nokosuBunOf("大手門の仮狐白を撃破せよ！", true)).toBe(
-		"大手門の仮狐白を撃破せよ！"
+	expect(Dankai.nokosuBunOf("大手門の狐白を撃破せよ！", true)).toBe(
+		"大手門の狐白を撃破せよ！"
 	)
 	-- 決着・イベントシーン・リザルト・待機中は残さない
-	expect(Dankai.nokosuBunOf("大手門の仮狐白を撃破せよ！", false)).toBe(nil)
+	expect(Dankai.nokosuBunOf("大手門の狐白を撃破せよ！", false)).toBe(nil)
 	-- 段階の目標の無いステージ（伊賀1など）と、全部済んだ後は Attribute が空
 	expect(Dankai.nokosuBunOf("", true)).toBe(nil)
 	expect(Dankai.nokosuBunOf(nil, true)).toBe(nil)
@@ -273,10 +273,10 @@ end)
 test(
 	"届いた目標の指示は、残している文と同じなら音だけ、前の段なら出さず、段階の目標でなければ今までどおり",
 	function()
-		local ima = "奥御殿の仮咲耶を撃破し、令たちを救出せよ！"
+		local ima = "奥御殿の咲耶を撃破し、令たちを救出せよ！"
 		expect(Dankai.todokiOf(true, ima, ima)).toBe("Oto")
 		-- 遅れて届いた前の段
-		expect(Dankai.todokiOf(true, "大手門の仮狐白を撃破せよ！", ima)).toBe("Suteru")
+		expect(Dankai.todokiOf(true, "大手門の狐白を撃破せよ！", ima)).toBe("Suteru")
 		-- 残していない間（戦闘の出撃メンバーでない・全部済んだ後）に届いた段階の目標
 		expect(Dankai.todokiOf(true, ima, nil)).toBe("Suteru")
 		-- 伊賀1の目標は、残している文があっても無くても今までどおり
@@ -414,14 +414,14 @@ test(
 test(
 	"会話の枠が退避を説明しているのは、同じ表示名の上忍の一時退避の台詞を出している間だけ",
 	function()
-		expect(Dankai.taihiSetsumeiOf(true, "仮狐白", "仮狐白")).toBe(true)
+		expect(Dankai.taihiSetsumeiOf(true, "狐白", "狐白")).toBe(true)
 		-- 別の上忍の一時退避の台詞
-		expect(Dankai.taihiSetsumeiOf(true, "仮咲耶", "仮狐白")).toBe(false)
+		expect(Dankai.taihiSetsumeiOf(true, "咲耶", "狐白")).toBe(false)
 		-- 同じ上忍の、一時退避でない台詞
-		expect(Dankai.taihiSetsumeiOf(false, "仮狐白", "仮狐白")).toBe(false)
+		expect(Dankai.taihiSetsumeiOf(false, "狐白", "狐白")).toBe(false)
 		-- 台詞を出していない
-		expect(Dankai.taihiSetsumeiOf(false, nil, "仮狐白")).toBe(false)
-		expect(Dankai.taihiSetsumeiOf(true, nil, "仮狐白")).toBe(false)
+		expect(Dankai.taihiSetsumeiOf(false, nil, "狐白")).toBe(false)
+		expect(Dankai.taihiSetsumeiOf(true, nil, "狐白")).toBe(false)
 	end
 )
 

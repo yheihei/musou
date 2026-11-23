@@ -150,8 +150,8 @@ test(
 	"守る人物が倒れた敗北は、倒れた人の名前を出す。分からなければ名前なしの文（#159）",
 	function()
 		local shin = Stages.get("Iga2Shin") :: Stages.Stage
-		expect(Ketchaku.planOf(shin, false, "GoeiShibo", "KariRei").title).toBe("仮令が倒れた！")
-		expect(Ketchaku.planOf(shin, false, "GoeiShibo", "KariShion").title).toBe("仮紫が倒れた！")
+		expect(Ketchaku.planOf(shin, false, "GoeiShibo", "KariRei").title).toBe("令が倒れた！")
+		expect(Ketchaku.planOf(shin, false, "GoeiShibo", "KariShion").title).toBe("紫苑が倒れた！")
 		expect(Ketchaku.planOf(shin, false, "GoeiShibo").title).toBe("仲間が倒れた！")
 		local plan = Ketchaku.planOf(shin, false, "GoeiShibo", "KariYui")
 		expect(plan.victory).toBe(false)

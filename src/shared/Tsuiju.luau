@@ -98,7 +98,7 @@ function Tsuiju.butaiIdOf(characterId: string): string
 	return `Goei{characterId}`
 end
 
--- 名札の文。部隊を持つ人物は表示名の後ろに残りの兵数を書く（「仮令 兵20」。部隊が全滅したら「兵0」）。heisu が nil なら表示名だけ
+-- 名札の文。部隊を持つ人物は表示名の後ろに残りの兵数を書く（「令 兵20」。部隊が全滅したら「兵0」）。heisu が nil なら表示名だけ
 function Tsuiju.nameTagOf(displayName: string, heisu: number?): string
 	if heisu == nil then
 		return displayName

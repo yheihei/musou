@@ -34,8 +34,12 @@ export type Character = {
 	-- 試験用ステージにだけ出る試験用の NPC か
 	shiken: boolean?,
 	-- 本番の体（型紙）がまだ無い人物の仮の役か（#159 の灰箱）。体は試験用の NPC と同じく軍の下忍の型紙を借りる（JoninKarada.luau）。
-	-- 戦場の名前は試験用の NPC のように縮めず、表示名（「仮狐白」）のまま出す
+	-- 戦場の名前は試験用の NPC のように縮めず、表示名（「狐白」）のまま出す。表示名に「仮」は付けない（#195。画面に出るのは
+	-- 人物の名前だけで、仮の素材かどうかはこの旗と docs/map/iga-2.md に残す）
 	kari: boolean?,
+	-- 同じ人物の別の出会いとして ID を分けた仮の役の、最初の出会いの ID（#195。KariGanziAto の honnin は KariGanzi）。
+	-- 同じ戦場で名前が重なってよいのは、同じ人物（honninOf が同じ）の出会いどうしだけ
+	honnin: string?,
 	-- ミニマップで上忍と首領に添える頭文字。省くと表示名の1文字目
 	initial: string?,
 	-- 試験用の NPC の番号。戦場の名前で「試験の上忍」を縮めた「上忍」へすぐ続けて書く（「上忍1」）。
@@ -252,13 +256,13 @@ local definitions: { [string]: Character } = {
 	-- 伊賀2「伊賀の城 炎上」の灰箱（#159 の PM判断 2026-11-17 17:48「Use existing stand-ins only」「clearly marked placeholders」）の
 	-- 仮の役。本番の体（#193）とモーション（#194）ができるまで、軍の下忍の型紙を借りて名前だけを付ける（kari）。本番の人物の ID
 	-- （Kohaku・Ganzi・Sakuya）は体ができたときに足し、この 3 つは消す。
-	-- 表示名は頭に「仮」を付けた 3 文字にする（首領の表記を付けた「敵首領 仮岩爺」が、今の一番長い名前「味方首領 石舟斎」と
-	-- 同じ幅で名札と会話の枠に入る。「岩爺（仮）」は名札の幅 160 を超える）。
+	-- 表示名は人物の名前そのまま（#195 の本人の試遊 2026-11-23「仮を外す」。前は頭に「仮」を付けた 3 文字だった）。首領の表記を
+	-- 付けた「敵首領 岩爺」は、今の一番長い名前「味方首領 石舟斎」より短い。仮の役であることは kari の旗に残す。
 	-- クランは灰箱の敵軍のクランに合わせた仮の値（1つの軍は1クラン。Haichi.validate）。公式は、狐白が風魔、岩爺と咲耶が甲賀。
 	-- 敵軍に甲賀と風魔が混ざることと、最後に助けに来るアトザ（風魔）が伊賀の側に付くことの持ち方は未決（#159 の ask）
 	KariKohaku = {
 		id = "KariKohaku",
-		displayName = "仮狐白",
+		displayName = "狐白",
 		clan = "Fuma",
 		playable = false,
 		buki = "Ninjato",
@@ -267,7 +271,7 @@ local definitions: { [string]: Character } = {
 	},
 	KariGanzi = {
 		id = "KariGanzi",
-		displayName = "仮岩爺",
+		displayName = "岩爺",
 		clan = "Fuma",
 		playable = false,
 		buki = "Ninjato",
@@ -276,7 +280,7 @@ local definitions: { [string]: Character } = {
 	},
 	KariSakuya = {
 		id = "KariSakuya",
-		displayName = "仮咲耶",
+		displayName = "咲耶",
 		clan = "Fuma",
 		playable = false,
 		buki = "Ninjato",
@@ -284,14 +288,15 @@ local definitions: { [string]: Character } = {
 		initial = "咲",
 	},
 	-- 伊賀2 の新しい配置の灰箱（Stages.luau の Iga2Shin。#159 の PM判断 2026-11-20）の仮の役。同じ人物が段ごとに別の出会いとして
-	-- 出るので、出会いごとに ID を分ける（撃破の記録を出会いで分ける。Dankai.luau）。同じ戦場で名前が重ならないよう、
-	--   2 度目の出会いは表示名の末尾に「二」を付ける。
+	-- 出るので、出会いごとに ID を分ける（撃破の記録を出会いで分ける。Dankai.luau）。2 度目の出会いも表示名は同じ
+	--   人物の名前で（#195。前は末尾に「二」を付けた）、honnin に最初の出会いの ID を書く。ミニマップの頭文字（initial）は出会いで分けたまま。
 	-- - KariGanzi（五の砦）と KariGanziAto・KariSakuyaAto・KariKohakuAto（七の砦）
-	-- - KariGoei1・2 は五の砦で岩爺に付く上忍、KariOite1〜3 は一の砦から湧く追手の上忍
+	-- - KariGoei1・2 は五の砦で岩爺に付く上忍、KariOite1〜3 は一の砦から湧く追手の上忍（名前の無い上忍。役で呼ぶ「護衛」「近習」「追手甲」〜「追手丙」）
 	-- - KariRei・KariYui・KariAnne・KariShion は、助けた後にリーダーへ付いてくる伊賀の 4 人（TsuijuService。体力を持ち、近くの下忍を斬る仮の姿）
 	KariGanziAto = {
 		id = "KariGanziAto",
-		displayName = "仮岩二",
+		displayName = "岩爺",
+		honnin = "KariGanzi",
 		clan = "Fuma",
 		playable = false,
 		buki = "Ninjato",
@@ -300,7 +305,8 @@ local definitions: { [string]: Character } = {
 	},
 	KariSakuyaAto = {
 		id = "KariSakuyaAto",
-		displayName = "仮咲二",
+		displayName = "咲耶",
+		honnin = "KariSakuya",
 		clan = "Fuma",
 		playable = false,
 		buki = "Ninjato",
@@ -309,7 +315,8 @@ local definitions: { [string]: Character } = {
 	},
 	KariKohakuAto = {
 		id = "KariKohakuAto",
-		displayName = "仮狐二",
+		displayName = "狐白",
+		honnin = "KariKohaku",
 		clan = "Fuma",
 		playable = false,
 		buki = "Ninjato",
@@ -318,7 +325,7 @@ local definitions: { [string]: Character } = {
 	},
 	KariGoei1 = {
 		id = "KariGoei1",
-		displayName = "仮護衛",
+		displayName = "護衛",
 		clan = "Fuma",
 		playable = false,
 		buki = "Ninjato",
@@ -327,7 +334,7 @@ local definitions: { [string]: Character } = {
 	},
 	KariGoei2 = {
 		id = "KariGoei2",
-		displayName = "仮近習",
+		displayName = "近習",
 		clan = "Fuma",
 		playable = false,
 		buki = "Ninjato",
@@ -336,7 +343,7 @@ local definitions: { [string]: Character } = {
 	},
 	KariOite1 = {
 		id = "KariOite1",
-		displayName = "仮追甲",
+		displayName = "追手甲",
 		clan = "Fuma",
 		playable = false,
 		buki = "Ninjato",
@@ -345,7 +352,7 @@ local definitions: { [string]: Character } = {
 	},
 	KariOite2 = {
 		id = "KariOite2",
-		displayName = "仮追乙",
+		displayName = "追手乙",
 		clan = "Fuma",
 		playable = false,
 		buki = "Ninjato",
@@ -354,7 +361,7 @@ local definitions: { [string]: Character } = {
 	},
 	KariOite3 = {
 		id = "KariOite3",
-		displayName = "仮追丙",
+		displayName = "追手丙",
 		clan = "Fuma",
 		playable = false,
 		buki = "Ninjato",
@@ -363,7 +370,7 @@ local definitions: { [string]: Character } = {
 	},
 	KariRei = {
 		id = "KariRei",
-		displayName = "仮令",
+		displayName = "令",
 		clan = "Iga",
 		playable = false,
 		buki = "Ninjato",
@@ -372,7 +379,7 @@ local definitions: { [string]: Character } = {
 	},
 	KariYui = {
 		id = "KariYui",
-		displayName = "仮結",
+		displayName = "結",
 		clan = "Iga",
 		playable = false,
 		buki = "Ninjato",
@@ -381,7 +388,7 @@ local definitions: { [string]: Character } = {
 	},
 	KariAnne = {
 		id = "KariAnne",
-		displayName = "仮餡",
+		displayName = "餡音",
 		clan = "Iga",
 		playable = false,
 		buki = "Ninjato",
@@ -390,7 +397,7 @@ local definitions: { [string]: Character } = {
 	},
 	KariShion = {
 		id = "KariShion",
-		displayName = "仮紫",
+		displayName = "紫苑",
 		clan = "Iga",
 		playable = false,
 		buki = "Ninjato",
@@ -452,6 +459,12 @@ function Characters.senjoNameOf(id: string, gun: Gun.Gun, shuryo: boolean): stri
 	end
 	local name = if character then character.displayName else id
 	return if shuryo then `{hyoki} {name}` else name
+end
+
+-- 同じ人物かを見分ける ID（#195）。別の出会いとして ID を分けた仮の役は最初の出会いの ID（honnin）、ほかは自分の ID。定義に無い ID はそのまま
+function Characters.honninOf(id: string): string
+	local character = definitions[id]
+	return if character and character.honnin then character.honnin else id
 end
 
 -- キャラクター id が右手に持つ武器のモデルの ID。持たなければ nil

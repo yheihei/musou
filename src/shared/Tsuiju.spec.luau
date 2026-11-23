@@ -280,11 +280,11 @@ test(
 		local butai = params.Butai
 		expect(Tsuiju.butaiIdOf("KariRei")).toBe("GoeiKariRei")
 		expect(Tsuiju.butaiIdOf("KariRei") == Tsuiju.butaiIdOf("KariYui")).toBe(false)
-		expect(Tsuiju.nameTagOf("仮令", nil)).toBe("仮令")
-		expect(Tsuiju.nameTagOf("仮令", 20)).toBe("仮令 兵20")
-		expect(Tsuiju.nameTagOf("仮令", 0)).toBe("仮令 兵0")
-		expect(Tsuiju.nameTagOf("仮令", -3)).toBe("仮令 兵0")
-		expect(Tsuiju.nameTagOf("仮令", 7.9)).toBe("仮令 兵7")
+		expect(Tsuiju.nameTagOf("令", nil)).toBe("令")
+		expect(Tsuiju.nameTagOf("令", 20)).toBe("令 兵20")
+		expect(Tsuiju.nameTagOf("令", 0)).toBe("令 兵0")
+		expect(Tsuiju.nameTagOf("令", -3)).toBe("令 兵0")
+		expect(Tsuiju.nameTagOf("令", 7.9)).toBe("令 兵7")
 		-- 誰もいなければ交戦しない（離席だけで兵は減らない）。境目は入る
 		expect(Tsuiju.chikaiKa(0, 0, {}, butai.SentoHani)).toBe(false)
 		expect(Tsuiju.chikaiKa(0, 0, { { x = butai.SentoHani, z = 0 } }, butai.SentoHani)).toBe(true)

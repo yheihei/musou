@@ -117,8 +117,8 @@ test(
 		end
 		expect(Dankai.taihiMotsuOwariOf(false, false, true)).toBe("Dasu")
 		-- 同じ時に喋っているほかの人（令の台詞）は、黙らせた上忍の退避を説明しない
-		expect(Dankai.taihiSetsumeiOf(false, "仮令", "仮咲耶")).toBe(false)
-		expect(Dankai.taihiSetsumeiOf(true, "仮狐白", "仮咲耶")).toBe(false)
+		expect(Dankai.taihiSetsumeiOf(false, "令", "咲耶")).toBe(false)
+		expect(Dankai.taihiSetsumeiOf(true, "狐白", "咲耶")).toBe(false)
 	end
 )
 

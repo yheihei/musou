@@ -343,7 +343,8 @@ test(
 				local jonin = Jonin.new(item, { x = 0, z = 0 })
 				local name = jonin.displayName
 				expect(name).toBe(Characters.senjoNameOf(item.id, item.gun, item.shuryo))
-				if seen[name] then
+				-- 同じ名前でよいのは、同じ人物の別の出会いだけ（#195。七の砦の岩爺は五の砦の岩爺と同じ人物）
+				if seen[name] and Characters.honninOf(seen[name]) ~= Characters.honninOf(item.id) then
 					error(`{stageId}: {item.id} と {seen[name]} の名前がどちらも「{name}」`)
 				end
 				seen[name] = item.id
