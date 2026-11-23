@@ -1077,3 +1077,58 @@ test(
 		expect(ippon).toEqual({ "開始時に Tekigun の拠点 Toride3 が孤立している" })
 	end
 )
+
+test(
+	"Iga2Shin の両軍の開始時の兵と段の効果で出る兵は前の 2 倍（敵軍 1100・うち将 240、追手 300・五の砦 240・七の砦 280、味方軍 40・120、付いてくる 4 人の部隊 40）。倍率は掛けず、個体の上限と守備の補充は変えない（#159 の PM判断 2026-11-22）",
+	function()
+		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		local function wa(ids: { string }): number
+			local sum = 0
+			for _, id in ids do
+				sum += Haichi.heisuOf("Iga2Shin", id) :: number
+			end
+			return sum
+		end
+		local shoki = { Tekigun = 0, Mikatagun = 0 }
+		local sho = 0
+		local machi = 0
+		for _, butai in haichi.butai do
+			local heisu = Haichi.heisuOf("Iga2Shin", butai.id) :: number
+			if butai.machi then
+				machi += heisu
+			else
+				shoki[butai.gun] += heisu
+				if butai.gun == "Tekigun" and butai.jonin then
+					sho += heisu
+				end
+			end
+		end
+		expect(shoki.Tekigun).toBe(1100)
+		expect(sho).toBe(240)
+		expect(machi).toBe(820)
+		expect(wa({ "TekiOite1", "TekiOite2", "TekiOite3" })).toBe(300)
+		expect(wa({ "TekiGanzi", "TekiGoei1", "TekiGoei2" })).toBe(240)
+		expect(wa({ "TekiGanziAto", "TekiSakuyaAto", "TekiKohakuAto" })).toBe(280)
+		expect(Haichi.heisuOf("Iga2Shin", "Mikata1")).toBe(40)
+		expect(Haichi.heisuOf("Iga2Shin", "Mikata2")).toBe(120)
+		expect(shoki.Mikatagun).toBe(160)
+		expect(Config.Tsuiju.Butai.Heisu).toBe(40)
+		expect(Config.Tsuiju.Butai.KaseiMinHeisu).toBe(5)
+		-- 表の数が 2 倍にした後の値で、倍率を重ねない
+		expect(Config.Butai.HeisuBairitsu.Iga2Shin).toBe(nil)
+		expect(Haichi.bairitsuOf("Iga2Shin", "Tekigun")).toBe(1)
+		expect(Haichi.bairitsuOf("Iga2Shin", "Mikatagun")).toBe(1)
+		-- 据え置き: 個体の上限と味方軍の枠、守備の補充、砦の耐久
+		expect(Config.GeninKotai.MaxKotai).toBe(80)
+		expect(Config.GeninKotai.MikataRate).toBe(0.25)
+		expect(Config.Kyoten.ShubiMokuhyo).toBe(10)
+		expect(Config.Kyoten.HojuMachi).toBe(0.5)
+		expect(Config.Kyoten.Shubi).toEqual({ Kyoten = 30, Honjin = 40 })
+		expect(Config.Kyoten.StageTaikyu.Iga2Shin).toEqual({
+			Tekigun = { Kyoten = 80, Honjin = 300, ById = { Toride5 = 200 } },
+		})
+		-- 前の灰箱 Iga2 は変えない
+		expect(Haichi.heisuOf("Iga2", "Teki1")).toBe(30)
+		expect(Haichi.heisuOf("Iga2", "Mikata1")).toBe(40)
+	end
+)
