@@ -60,6 +60,7 @@ local Motions = require(ReplicatedStorage.Shared.Motions)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
+local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local Kasanari = require(script.Parent.Parent.Kasanari)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
@@ -501,12 +502,10 @@ local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 	local body: Motions.Body? = if karada.hone then "Bone" else nil
 	local content = Motions.geninContentOf("Attack", body)
 	local source = Motions.geninSourceOf("Attack", body)
-	-- 骨の体の人物は、人物ごとの攻撃の動きを流す（#194。Motions.luau の BoneTsuijuKogeki。当たりは変えない）
-	if karada.hone then
-		local kojin, kojinSource = Motions.tsuijuKogekiOf(kiroku.hito.id)
-		if kojin then
-			content, source = kojin, kojinSource
-		end
+	-- 骨の体の人物は、人物ごとの攻撃の動き（#194。Ugoki.luau。その人物のために作った骨の動き）にする。公開したクリップは
+	-- 流さず、動きの名前と始めた時刻を体に書いて、全員の画面の UgokiController が骨に書く。当たりは変えない
+	if karada.hone and Ugoki.kogekiWo(karada.model, kiroku.hito.id, workspace:GetServerTimeNow()) then
+		content = nil
 	end
 	if content then
 		local track = trackOf(karada, content)

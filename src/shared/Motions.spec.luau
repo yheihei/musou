@@ -2,7 +2,6 @@
 local ActionState = require("./ActionState")
 local Characters = require("./Characters")
 local Config = require("./Config")
-local Dankai = require("./Dankai")
 local Kata = require("./Kata")
 local GuardCounterJikan = require("./GuardCounterJikan")
 local KogekiYotei = require("./KogekiYotei")
@@ -2427,86 +2426,23 @@ end)
 local KARI = Config.Kata.Kari :: Config.KariKataSection
 
 test(
-	"試験用の型のクリップは公開済みの写しで、区間を等速で流し、打つコマが判定の時刻に来る（#194）",
+	"仮の役の人物の型は公開したクリップを持たず、サーバーはアニメーションを流さない（動きは Ugoki。#194）",
 	function()
-		local own = Motions.BoneKariKata
-		local actual: { [string]: boolean } = {}
-		for kataId in own do
-			actual[kataId] = true
-		end
-		local expected: { [string]: boolean } = {}
-		for _, list in KARI.Kata do
-			for kataId, def in list do
-				expected[kataId] = true
-				local label = `BoneKariKata {kataId}`
-				local entry = own[kataId]
-				local source = entry.source
-				local clip = Motions.MeshyClips[source.clip] :: Motions.MeshyClip
-				-- ID はそのクリップの公開済みの骨の体の写し。予備の id132（火遁と同じ写し）は割り当てない
-				expect(entry.id).toBe(Motions.BoneClips[source.clip])
-				expect(entry.id > 0).toBe(true)
-				expect(source.clip ~= 132).toBe(true)
-				expect(entry.id ~= Motions.BoneClips[132]).toBe(true)
-				expect(source.from >= 0 and source.to <= clip.length and source.from < source.to).toBe(true)
-				local utsu = source.utsu or {}
-				-- 攻撃の速さが違っても（首領 1.44・兵站切断 0.8）同じ長さで、どの区切りも速さ 1
-				for _, rate in { 1, 1.44, 0.8 } do
-					local timeline = Kata.timelineOf(def, rate)
-					local duration = ActionState.duration(timeline)
-					expect(duration).toBeNear(source.to - source.from, 1e-6)
-					local times = KogekiYotei.timesOf(timeline)
-					expect(#utsu).toBe(#times)
-					local segment = Motions.segmentOf(source, clip.length, duration, times)
-					expect(segment.start).toBeNear(source.from, 1e-6)
-					expect(segment.stop).toBeNear(source.to, 1e-6)
-					local knots = segment.knots
-					if #utsu == 0 then
-						-- 打つコマの無い型（狐白の変わり身の候補）は折れ線にせず丸ごと等速
-						expect(knots).toBe(nil)
-						expect(segment.speed).toBeNear(1, 1e-6)
-					else
-						if not knots or #knots ~= #utsu + 2 then
-							error(
-								`{label} の折れ線の節が打つコマの数と合わない（攻撃の速さ {rate}）`
-							)
-						end
-						for index, frame in utsu do
-							expect(times[index]).toBeNear(frame - source.from, 1e-6)
-							expect(Motions.segmentPosition(segment, times[index])).toBeNear(frame, 1e-6)
-						end
-						for index = 2, #knots do
-							local before, after = knots[index - 1], knots[index]
-							expect((after.clip - before.clip) / (after.at - before.at)).toBeNear(1, 1e-6)
-						end
-					end
-					-- 途中の位置も、区間の頭から経った秒だけ進んだ所
-					for _, at in { 0, duration * 0.25, duration * 0.5, duration * 0.9, duration } do
-						expect(Motions.segmentPosition(segment, at)).toBeNear(source.from + at, 1e-6)
-					end
+		for characterId in KARI.Yaku do
+			for _, list in KARI.Kata do
+				for kataId in list do
+					expect(Motions.ownKataOf(characterId, kataId, "Bone")).toBe(nil)
+					expect(Motions.forKata(characterId, kataId, "Bone")).toBe(0)
+					expect(Motions.sourceForKata(characterId, kataId, "Bone")).toBe(nil)
+					expect((Motions.chooseKata(nil, characterId, kataId, "Bone"))).toBe(nil)
 				end
 			end
 		end
-		expect(actual).toEqual(expected)
-		-- PM判断の区間とアセット ID
-		expect(own.KariSakuyaNage.id).toBe(78255828474738)
-		expect(own.KariSakuyaNage.source.from).toBe(1)
-		expect(own.KariSakuyaNage.source.to).toBe(3.1)
-		expect(own.KariSakuyaKuchiyose.id).toBe(97281595401092)
-		-- 口寄せは、手を上げた溜めの途中から、手が地面に着くコマ（1.83）を経て、立ち上がる途中まで（PM判断 2026-11-20 13:45）
-		expect(own.KariSakuyaKuchiyose.source.from).toBe(0.93)
-		expect(own.KariSakuyaKuchiyose.source.to).toBe(2.8)
-		expect(own.KariSakuyaKuchiyose.source.utsu).toEqual({ 1.83 })
-		-- 手裏剣の C4 の区間（同じクリップ）は変えていない
+		-- 手裏剣の C4 の区間（前に口寄せの候補が借りていたクリップ）は変えていない
 		local c4 = Motions.MeshySources.Bukishu.Shuriken.ChargeKogeki[4]
 		expect(c4.clip).toBe(127)
 		expect(c4.from).toBe(1.4)
 		expect(c4.to).toBe(3.033)
-		expect(own.KariGanziJutsu.id).toBe(79297112154727)
-		expect(own.KariGanziJutsu.source.from).toBe(0)
-		expect(own.KariGanziJutsu.source.to).toBe(2.7)
-		expect(own.KariKohakuKawarimi.id).toBe(131749452150575)
-		expect(own.KariKohakuKawarimi.source.from).toBe(0)
-		expect(own.KariKohakuKawarimi.source.to).toBe(1.2)
 	end
 )
 
@@ -2535,24 +2471,25 @@ test(
 				-- 今の型と試験の上忍の引き方が同じ
 				expect(Motions.forKata(characterId, kataId, "R15")).toBe(Motions.forKata("ShikenJonin1", kataId, "R15"))
 			end
-			-- 試験用の型は骨の体だけで、R15 の体には流すものが無い
-			for kataId, entry in Motions.BoneKariKata do
-				expect(Motions.ownKataOf(characterId, kataId, "Bone")).toBe(entry)
-				expect(Motions.forKata(characterId, kataId, "Bone")).toBe(entry.id)
-				expect(Motions.sourceForKata(characterId, kataId, "Bone")).toBe(entry.source)
-				expect(Motions.ownKataOf(characterId, kataId, "R15")).toBe(nil)
-				expect(Motions.forKata(characterId, kataId, "R15")).toBe(0)
-				expect((Motions.chooseKata(nil, characterId, kataId, "R15"))).toBe(nil)
-				-- 窓口の SetMotion の差し替えの項目は無い（刀セットの項目を差し替えても、この型には効かない）
-				expect(Motions.kataLabelOf(characterId, kataId)).toBe(nil)
+			-- 人物の型は、R15 の体にも流すものが無い
+			for _, list in KARI.Kata do
+				for kataId in list do
+					expect(Motions.ownKataOf(characterId, kataId, "R15")).toBe(nil)
+					expect(Motions.forKata(characterId, kataId, "R15")).toBe(0)
+					expect((Motions.chooseKata(nil, characterId, kataId, "R15"))).toBe(nil)
+					-- 窓口の SetMotion の差し替えの項目は無い（刀セットの項目を差し替えても、この型には効かない）
+					expect(Motions.kataLabelOf(characterId, kataId)).toBe(nil)
+				end
 			end
 		end
 		-- 型 ID は今の型・キャラクターごとの型のどれとも重ならない（今の引き方に割り込まない）
-		for kataId in Motions.BoneKariKata do
-			expect(Motions.Kata[kataId]).toBe(nil)
-			expect(Motions.BoneKataKatana[kataId]).toBe(nil)
-			for _, list in Motions.BoneKata do
-				expect(list[kataId]).toBe(nil)
+		for _, kari in KARI.Kata do
+			for kataId in kari do
+				expect(Motions.Kata[kataId]).toBe(nil)
+				expect(Motions.BoneKataKatana[kataId]).toBe(nil)
+				for _, list in Motions.BoneKata do
+					expect(list[kataId]).toBe(nil)
+				end
 			end
 		end
 		-- クライアントが先に読み込む ID は、今の型の表だけから作る
@@ -2573,47 +2510,5 @@ test(
 		end
 		table.sort(ids)
 		expect(Motions.kataIds()).toEqual(ids)
-	end
-)
-
--- 付いてくる人物の人物ごとの攻撃（#194 の PM追記 2026-11-23）
-test(
-	"付いてくる 4 人の攻撃は人物ごとに違う公開済みの区間で、打つコマが当たりの時（KiruMa 秒後）に来る",
-	function()
-		local kiruMa = Config.Tsuiju.Kogeki.KiruMa
-		local seen: { [string]: string } = {}
-		local kazu = 0
-		for id, source in Motions.BoneTsuijuKogeki do
-			kazu += 1
-			local character = Characters.get(id) :: Characters.Character
-			expect(character.kari).toBe(true)
-			-- 公開済みの写しだけ（新しく公開するものは無い）
-			local clipId = Motions.BoneClips[source.clip]
-			expect(clipId ~= nil and clipId > 0).toBe(true)
-			local content, got = Motions.tsuijuKogekiOf(id)
-			expect(content).toBe(`rbxassetid://{clipId}`)
-			expect(got).toBe(source)
-			-- 人物ごとに違う区間（下忍の攻撃とも違う）
-			local key = `{source.clip}:{source.from}`
-			if seen[key] then
-				error(`{id} と {seen[key]} の攻撃が同じ区間`)
-			end
-			seen[key] = id
-			local genin = Motions.BoneGeninSources.Attack
-			expect(source.clip == genin.clip and source.from == genin.from).toBe(false)
-			-- 打つコマは 1 つで、区間の頭から KiruMa 秒後（当たりは変えずに、動きを当たりへ合わせる）
-			local utsu = source.utsu :: { number }
-			expect(#utsu).toBe(1)
-			expect(math.abs(utsu[1] - source.from - kiruMa) < 0.011).toBe(true)
-			expect(source.to > utsu[1]).toBe(true)
-			-- 次の攻撃（Kankaku 秒後）までに終わる
-			expect(source.to - source.from < Config.Tsuiju.Kogeki.Kankaku).toBe(true)
-		end
-		expect(kazu).toBe(4)
-		-- 段の表の付いてくる人物は全員持つ
-		for _, teigi in (Dankai.get("Iga2Shin") :: Dankai.Teigi).tsuiju or {} do
-			expect(Motions.BoneTsuijuKogeki[teigi.id] ~= nil).toBe(true)
-		end
-		expect(Motions.tsuijuKogekiOf("Jin")).toBe(nil)
 	end
 )

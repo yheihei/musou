@@ -1,0 +1,251 @@
+--!strict
+-- 人物ごとの動き（#194 の PM追記 2026-11-23、本人の試遊「共通モーションを割り当てただけでなく、人物ごとの個別モーションを
+-- 実際に組み込む」）。伊賀2 の 7 人（咲耶・狐白・岩爺・令・結・餡音・紫苑）のために新しく作った骨の動きを、公開したアニメーションの
+-- ID ではなく、リポジトリの中の表（Ugoki<人物>.luau）から読んで骨に書く。新しい公開・アップロードは要らない。
+-- Roblox の API は使わない（個体へ Attribute を書く関数は、渡された個体の SetAttribute を呼ぶだけ）。
+--
+-- - 動きは kensho/meshy-rig/tools/ugoki/hito_clips.py が人物ごとのリグで解いて書く。値は骨の体の Bone.Transform
+--   （回転 22 本と Hips の位置）で、UgokiController が物理を進める前に全員の画面で骨へ書く（Transform は複製されない）
+-- - サーバーは、動きの名前（MEI）と始めた時刻（AT。サーバーの時刻）を個体の Attribute に書くだけ。当たり・予兆・秒は変えない
+--   （型は Config.luau の Kata 節の Kari、付いてくる人物の攻撃は Tsuiju 節の Kogeki。動きの長さと当たる時刻をそれに合わせて
+--   作ってあり、Ugoki.spec.luau が確かめる）
+-- - 型の動き（KATA の表）は上忍の個体（JoninKotaiService）、攻撃（KOGEKI）は付いてくる人物（TsuijuService）が始める。
+--   構え（KAMAE）は合図なしで、止まっている間だけ UgokiController がくり返す
+-- - 人物と根拠（公式の設定と、解釈の資料）は docs/jinbutsu-ugoki.md
+
+local UgokiAnne = require("./UgokiAnne")
+local UgokiGanzi = require("./UgokiGanzi")
+local UgokiKohaku = require("./UgokiKohaku")
+local UgokiRei = require("./UgokiRei")
+local UgokiSakuya = require("./UgokiSakuya")
+local UgokiShion = require("./UgokiShion")
+local UgokiYui = require("./UgokiYui")
+
+local Ugoki = {}
+
+-- 動きの名前と始めた時刻（workspace:GetServerTimeNow()）を書く個体の Attribute
+Ugoki.MEI = "UgokiMei"
+Ugoki.AT = "UgokiAt"
+
+-- 付いてくる人物の攻撃と、止まっている間の構えの動きの名前
+Ugoki.KOGEKI = "Kogeki"
+Ugoki.KAMAE = "Kamae"
+
+-- 骨の並び（koma の 1 行の中の順。hito.py の BONES と同じ）
+Ugoki.BONES = {
+	"Hips",
+	"Spine02",
+	"Spine01",
+	"Spine",
+	"neck",
+	"Head",
+	"LeftShoulder",
+	"LeftArm",
+	"LeftForeArm",
+	"LeftHand",
+	"RightShoulder",
+	"RightArm",
+	"RightForeArm",
+	"RightHand",
+	"LeftUpLeg",
+	"LeftLeg",
+	"LeftFoot",
+	"LeftToeBase",
+	"RightUpLeg",
+	"RightLeg",
+	"RightFoot",
+	"RightToeBase",
+}
+
+-- 1 コマの値の数（回転 4 つ × 骨の数）と、その後ろに続く Hips の位置の 3 つ
+Ugoki.KAITEN = #Ugoki.BONES * 4
+Ugoki.ATAI = Ugoki.KAITEN + 3
+
+-- 動きへ入る秒と、終わりで元の姿へ戻す秒（見た目のなじませ）。構えは止まってから KAMAE_IRI 秒で入る
+Ugoki.IRI = 0.08
+Ugoki.DE = 0.18
+Ugoki.KAMAE_IRI = 0.3
+
+-- 動きの表。fps は 1 秒のコマ数、length は秒、loop はくり返すか、utsu は当たる時刻（無い動きは nil）。
+-- koshi は 1 コマに 3 つの Hips の位置、koma は 1 コマ 1 行の文字列（回転の値を 2 文字ずつ）
+export type Clip = {
+	fps: number,
+	length: number,
+	loop: boolean,
+	utsu: number?,
+	koshi: { number },
+	koma: { string },
+}
+
+-- 人物（体の型紙の名前）ごとの動き
+Ugoki.HYO = {
+	Sakuya = UgokiSakuya,
+	Kohaku = UgokiKohaku,
+	Ganzi = UgokiGanzi,
+	Rei = UgokiRei,
+	Yui = UgokiYui,
+	Anne = UgokiAnne,
+	Shion = UgokiShion,
+} :: { [string]: { [string]: Clip } }
+
+-- キャラクター ID から人物へ。上忍の仮の役は前と後の 2 つの ID が同じ人物
+Ugoki.HITO = {
+	KariSakuya = "Sakuya",
+	KariSakuyaAto = "Sakuya",
+	KariKohaku = "Kohaku",
+	KariKohakuAto = "Kohaku",
+	KariGanzi = "Ganzi",
+	KariGanziAto = "Ganzi",
+	KariRei = "Rei",
+	KariYui = "Yui",
+	KariAnne = "Anne",
+	KariShion = "Shion",
+} :: { [string]: string }
+
+-- 型 ID から動きの名前へ（Config.luau の Kata 節の Kari の型）
+Ugoki.KATA = {
+	KariSakuyaNage = "Nage",
+	KariSakuyaKuchiyose = "Kuchiyose",
+	KariGanziJutsu = "Jutsu",
+	KariKohakuKawarimi = "Kawarimi",
+} :: { [string]: string }
+
+-- 文字から値へ（0〜61）。hito_clips.py の ALPHA と同じ並び
+local ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+local KIZAMI = 1900
+local atai: { [number]: number } = {}
+for index = 1, #ALPHA do
+	atai[string.byte(ALPHA, index)] = index - 1
+end
+
+-- 読んだコマ（動き → コマの番号 → 値の列）。1 回読めば使い回す
+local yonda: { [Clip]: { [number]: { number } } } = {}
+
+function Ugoki.hitoOf(characterId: string): string?
+	return Ugoki.HITO[characterId]
+end
+
+-- キャラクター characterId の動き mei。無ければ nil
+function Ugoki.clipOf(characterId: string, mei: string): Clip?
+	local hito = Ugoki.HITO[characterId]
+	local hyo = if hito then Ugoki.HYO[hito] else nil
+	return if hyo then hyo[mei] else nil
+end
+
+-- キャラクター characterId が型 kataId で流す動きの名前。無ければ nil
+function Ugoki.kataMeiOf(characterId: string, kataId: string): string?
+	local mei = Ugoki.KATA[kataId]
+	return if mei and Ugoki.clipOf(characterId, mei) then mei else nil
+end
+
+-- 個体 model に、動き mei を時刻 now（サーバーの時刻）に始めたと書く
+local function kaku(model: any, mei: string, now: number)
+	model:SetAttribute(Ugoki.MEI, mei)
+	model:SetAttribute(Ugoki.AT, now)
+end
+
+-- 型 kataId の動きがあれば個体に書いて true（JoninKotaiService が型の始めに呼ぶ）。無ければ何も書かず false
+function Ugoki.kataWo(model: any, characterId: string, kataId: string, now: number): boolean
+	local mei = Ugoki.kataMeiOf(characterId, kataId)
+	if not mei then
+		return false
+	end
+	kaku(model, mei, now)
+	return true
+end
+
+-- 攻撃の動きがあれば個体に書いて true（TsuijuService が攻撃の始めに呼ぶ）。無ければ何も書かず false
+function Ugoki.kogekiWo(model: any, characterId: string, now: number): boolean
+	if not Ugoki.clipOf(characterId, Ugoki.KOGEKI) then
+		return false
+	end
+	kaku(model, Ugoki.KOGEKI, now)
+	return true
+end
+
+-- 個体の動きをやめる（型をやめた・終えた）
+function Ugoki.kesu(model: any)
+	model:SetAttribute(Ugoki.AT, nil)
+end
+
+-- 動き clip のコマの数
+function Ugoki.komaKazuOf(clip: Clip): number
+	return #clip.koma
+end
+
+-- 動き clip の番号 index（1 から）のコマの値の列。回転（x・y・z・w）が骨の順に並び、最後の 3 つが Hips の位置
+function Ugoki.komaOf(clip: Clip, index: number): { number }
+	local list = yonda[clip]
+	if not list then
+		list = {}
+		yonda[clip] = list
+	end
+	local koma = list[index]
+	if koma then
+		return koma
+	end
+	local text = clip.koma[index]
+	local values = table.create(Ugoki.ATAI, 0)
+	for i = 1, Ugoki.KAITEN do
+		local hi, lo = string.byte(text, i * 2 - 1, i * 2)
+		values[i] = (atai[hi] * 62 + atai[lo]) / KIZAMI - 1
+	end
+	for i = 1, 3 do
+		values[Ugoki.KAITEN + i] = clip.koshi[(index - 1) * 3 + i]
+	end
+	list[index] = values
+	return values
+end
+
+-- 動き clip の秒 t の、前後のコマの番号と混ぜる割合（0 で前、1 で後）。くり返す動きは長さで折り返し、くり返さない動きは端で止まる
+function Ugoki.ichiOf(clip: Clip, t: number): (number, number, number)
+	local kazu = #clip.koma
+	if clip.loop then
+		t %= clip.length
+	else
+		t = math.clamp(t, 0, clip.length)
+	end
+	local at = t * clip.fps
+	local mae = math.floor(at)
+	local wari = at - mae
+	if mae >= kazu - 1 then
+		return kazu, kazu, 0
+	end
+	return mae + 1, mae + 2, wari
+end
+
+-- 動き clip の秒 t の姿を out に書く（komaOf と同じ並び。回転は前後のコマを混ぜて長さ 1 に直す）
+function Ugoki.yomu(clip: Clip, t: number, out: { number })
+	local mae, ato, wari = Ugoki.ichiOf(clip, t)
+	local a, b = Ugoki.komaOf(clip, mae), Ugoki.komaOf(clip, ato)
+	for hone = 0, #Ugoki.BONES - 1 do
+		local i = hone * 4
+		local ax, ay, az, aw = a[i + 1], a[i + 2], a[i + 3], a[i + 4]
+		local bx, by, bz, bw = b[i + 1], b[i + 2], b[i + 3], b[i + 4]
+		-- 近い側の向きで混ぜる（書き出しで符号は続けてあるが、くり返しの継ぎ目のために見る）
+		if ax * bx + ay * by + az * bz + aw * bw < 0 then
+			bx, by, bz, bw = -bx, -by, -bz, -bw
+		end
+		local x, y, z, w = ax + (bx - ax) * wari, ay + (by - ay) * wari, az + (bz - az) * wari, aw + (bw - aw) * wari
+		local nagasa = math.sqrt(x * x + y * y + z * z + w * w)
+		if nagasa < 1e-6 then
+			x, y, z, w, nagasa = 0, 0, 0, 1, 1
+		end
+		out[i + 1], out[i + 2], out[i + 3], out[i + 4] = x / nagasa, y / nagasa, z / nagasa, w / nagasa
+	end
+	for i = Ugoki.KAITEN + 1, Ugoki.ATAI do
+		out[i] = a[i] + (b[i] - a[i]) * wari
+	end
+end
+
+-- くり返さない動き clip を始めてから t 秒の重み（0〜1）。IRI 秒で入り、終わりの DE 秒で抜ける。範囲の外は 0
+function Ugoki.omomiOf(clip: Clip, t: number): number
+	if t < 0 or t > clip.length then
+		return 0
+	end
+	local iri = math.clamp(t / Ugoki.IRI, 0, 1)
+	local de = math.clamp((clip.length - t) / Ugoki.DE, 0, 1)
+	return math.min(iri, de)
+end
+
+return Ugoki

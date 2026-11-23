@@ -1,0 +1,240 @@
+--!strict
+-- 人物ごとの動き（#194）。動きの長さと当たる時刻が型と攻撃の秒にそろっていること（当たり・予兆を変えていないこと）と、
+-- 表の形と読み方を確かめる
+
+local ActionState = require("./ActionState")
+local Config = require("./Config")
+local Dankai = require("./Dankai")
+local Kata = require("./Kata")
+local KogekiYotei = require("./KogekiYotei")
+local Ugoki = require("./Ugoki")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+local KARI = Config.Kata.Kari :: Config.KariKataSection
+
+test("7 人とも、その人物だけの動きの表を持ち、構えを持つ", function()
+	local hito: { string } = {}
+	for name in Ugoki.HYO do
+		table.insert(hito, name)
+	end
+	table.sort(hito)
+	expect(hito).toEqual({ "Anne", "Ganzi", "Kohaku", "Rei", "Sakuya", "Shion", "Yui" })
+	-- 表は人物ごとに別（同じ表を 2 人で使い回さない）
+	local seen: { [any]: string } = {}
+	for name, hyo in Ugoki.HYO do
+		expect(seen[hyo]).toBe(nil)
+		seen[hyo] = name
+		local kamae = hyo[Ugoki.KAMAE]
+		expect(kamae ~= nil).toBe(true)
+		expect(kamae.loop).toBe(true)
+		expect(kamae.utsu).toBe(nil)
+	end
+	-- 同じ名前の動きでも、人物ごとに中身が違う（最初のコマが 2 人で同じにならない）
+	local saisho: { [string]: string } = {}
+	for name, hyo in Ugoki.HYO do
+		for mei, clip in hyo do
+			local key = `{mei}:{clip.koma[math.ceil(#clip.koma / 2)]}`
+			if saisho[key] then
+				error(`{name} と {saisho[key]} の {mei} が同じ姿`)
+			end
+			saisho[key] = name
+		end
+	end
+end)
+
+test("キャラクター ID は人物へ引け、仮の役の前と後は同じ人物", function()
+	for characterId, yaku in KARI.Yaku do
+		expect(Ugoki.hitoOf(characterId)).toBe(yaku)
+	end
+	for _, teigi in (Dankai.get("Iga2Shin") :: Dankai.Teigi).tsuiju or {} do
+		local hito = Ugoki.hitoOf(teigi.id)
+		expect(hito ~= nil).toBe(true)
+		expect(Ugoki.HYO[hito :: string] ~= nil).toBe(true)
+	end
+	expect(Ugoki.hitoOf("Jin")).toBe(nil)
+	expect(Ugoki.clipOf("Jin", Ugoki.KAMAE)).toBe(nil)
+	expect(Ugoki.clipOf("KariSakuya", "Nage")).toBe(Ugoki.clipOf("KariSakuyaAto", "Nage"))
+	expect(Ugoki.clipOf("KariSakuya", "Nai")).toBe(nil)
+end)
+
+test(
+	"型の動きは型の長さと同じで、当たる時刻が判定の時刻に来る（攻撃の速さが違っても同じ。秒・予兆・当たりは変えない）",
+	function()
+		local kazu = 0
+		for yaku, list in KARI.Kata do
+			for kataId, def in list do
+				kazu += 1
+				local mei = Ugoki.KATA[kataId]
+				expect(mei ~= nil).toBe(true)
+				local clip = Ugoki.HYO[yaku][mei]
+				if not clip then
+					error(`{yaku} の型 {kataId} の動き {mei} が無い`)
+				end
+				expect(clip.loop).toBe(false)
+				for characterId, hito in KARI.Yaku do
+					expect(Ugoki.kataMeiOf(characterId, kataId)).toBe(if hito == yaku then mei else nil)
+				end
+				for _, rate in { 1, 1.44, 0.8 } do
+					local timeline = Kata.timelineOf(def, rate)
+					expect(clip.length).toBeNear(ActionState.duration(timeline), 1e-6)
+					local times = KogekiYotei.timesOf(timeline)
+					if clip.utsu then
+						expect(#times).toBe(1)
+						expect(clip.utsu).toBeNear(times[1], 1e-6)
+						expect(clip.utsu).toBeNear(def.YobiDosa, 1e-6)
+					else
+						expect(#times).toBe(0)
+					end
+				end
+				-- 横へかわす型は、体をずらす間（Kawashi）が動きの中に収まる
+				local kawashi = def.Kawashi
+				if kawashi then
+					expect(kawashi.Hajime + kawashi.Jikan < clip.length).toBe(true)
+				end
+			end
+		end
+		expect(kazu).toBe(4)
+		-- 表に無い型（今の刀の型）には動きが無い
+		expect(Ugoki.kataMeiOf("KariSakuya", "Kesagiri")).toBe(nil)
+		expect(Ugoki.kataMeiOf("Jin", "KariSakuyaNage")).toBe(nil)
+	end
+)
+
+test(
+	"付いてくる 4 人の攻撃の動きは、当たる時刻が KiruMa 秒後で、次の攻撃までに終わる",
+	function()
+		local kogeki = Config.Tsuiju.Kogeki
+		local kazu = 0
+		for _, teigi in (Dankai.get("Iga2Shin") :: Dankai.Teigi).tsuiju or {} do
+			kazu += 1
+			local clip = Ugoki.clipOf(teigi.id, Ugoki.KOGEKI)
+			if not clip then
+				error(`{teigi.id} の攻撃の動きが無い`)
+			end
+			expect(clip.loop).toBe(false)
+			expect(clip.utsu :: number).toBeNear(kogeki.KiruMa, 1e-6)
+			expect(clip.length > kogeki.KiruMa).toBe(true)
+			expect(clip.length < kogeki.Kankaku).toBe(true)
+		end
+		expect(kazu).toBe(4)
+		-- 上忍の仮の役は攻撃の動きを持たない（型の動きだけ）
+		for characterId in KARI.Yaku do
+			expect(Ugoki.clipOf(characterId, Ugoki.KOGEKI)).toBe(nil)
+		end
+	end
+)
+
+test(
+	"どの動きも、コマの数が長さとコマ数/秒に合い、回転は長さ 1、くり返す動きは頭と終わりが同じ姿",
+	function()
+		for name, hyo in Ugoki.HYO do
+			for mei, clip in hyo do
+				local label = `{name} {mei}`
+				local kazu = Ugoki.komaKazuOf(clip)
+				expect({ label, kazu }).toEqual({ label, math.floor(clip.length * clip.fps + 0.5) + 1 })
+				expect({ label, #clip.koshi }).toEqual({ label, kazu * 3 })
+				for index = 1, kazu do
+					expect({ label, #clip.koma[index] }).toEqual({ label, Ugoki.KAITEN * 2 })
+					local koma = Ugoki.komaOf(clip, index)
+					expect(#koma).toBe(Ugoki.ATAI)
+					for hone = 0, #Ugoki.BONES - 1 do
+						local i = hone * 4
+						local nagasa = math.sqrt(koma[i + 1] ^ 2 + koma[i + 2] ^ 2 + koma[i + 3] ^ 2 + koma[i + 4] ^ 2)
+						if math.abs(nagasa - 1) > 0.005 then
+							error(
+								`{label} のコマ {index} の骨 {Ugoki.BONES[hone + 1]} の回転の長さが {nagasa}`
+							)
+						end
+					end
+				end
+				if clip.loop then
+					expect(clip.koma[1]).toBe(clip.koma[kazu])
+				end
+			end
+		end
+	end
+)
+
+test(
+	"秒からコマの番号と混ぜる割合を出す。くり返さない動きは端で止まり、くり返す動きは折り返す",
+	function()
+		local clip = Ugoki.clipOf("KariRei", Ugoki.KOGEKI) :: Ugoki.Clip
+		local kazu = Ugoki.komaKazuOf(clip)
+		local mae, ato, wari = Ugoki.ichiOf(clip, 0)
+		expect({ mae, ato, wari }).toEqual({ 1, 2, 0 })
+		mae, ato, wari = Ugoki.ichiOf(clip, -1)
+		expect({ mae, ato, wari }).toEqual({ 1, 2, 0 })
+		mae, ato, wari = Ugoki.ichiOf(clip, 1.5 / clip.fps)
+		expect({ mae, ato }).toEqual({ 2, 3 })
+		expect(wari).toBeNear(0.5, 1e-6)
+		mae, ato, wari = Ugoki.ichiOf(clip, clip.length)
+		expect({ mae, ato, wari }).toEqual({ kazu, kazu, 0 })
+		mae, ato, wari = Ugoki.ichiOf(clip, clip.length + 5)
+		expect({ mae, ato, wari }).toEqual({ kazu, kazu, 0 })
+		local kamae = Ugoki.clipOf("KariRei", Ugoki.KAMAE) :: Ugoki.Clip
+		local a1, b1, w1 = Ugoki.ichiOf(kamae, 0.25)
+		local a2, b2, w2 = Ugoki.ichiOf(kamae, 0.25 + kamae.length * 3)
+		expect({ a1, b1 }).toEqual({ a2, b2 })
+		expect(w1).toBeNear(w2, 1e-6)
+	end
+)
+
+test("秒の姿は前後のコマの間で、コマの上ではそのコマと同じ。回転は長さ 1", function()
+	local clip = Ugoki.clipOf("KariSakuya", "Nage") :: Ugoki.Clip
+	local out: { number } = {}
+	Ugoki.yomu(clip, 3 / clip.fps, out)
+	local koma = Ugoki.komaOf(clip, 4)
+	expect(#out).toBe(Ugoki.ATAI)
+	for i = 1, Ugoki.ATAI do
+		expect(out[i]).toBeNear(koma[i], 2e-3)
+	end
+	Ugoki.yomu(clip, 3.5 / clip.fps, out)
+	local tsugi = Ugoki.komaOf(clip, 5)
+	for i = Ugoki.KAITEN + 1, Ugoki.ATAI do
+		expect(out[i]).toBeNear((koma[i] + tsugi[i]) / 2, 1e-6)
+	end
+	for hone = 0, #Ugoki.BONES - 1 do
+		local i = hone * 4
+		expect(math.sqrt(out[i + 1] ^ 2 + out[i + 2] ^ 2 + out[i + 3] ^ 2 + out[i + 4] ^ 2)).toBeNear(1, 1e-6)
+	end
+end)
+
+test("動きの重みは IRI 秒で入り、終わりの DE 秒で抜け、範囲の外は 0", function()
+	local clip = Ugoki.clipOf("KariGanzi", "Jutsu") :: Ugoki.Clip
+	expect(Ugoki.omomiOf(clip, -0.01)).toBe(0)
+	expect(Ugoki.omomiOf(clip, 0)).toBe(0)
+	expect(Ugoki.omomiOf(clip, Ugoki.IRI / 2)).toBeNear(0.5, 1e-6)
+	expect(Ugoki.omomiOf(clip, Ugoki.IRI)).toBe(1)
+	-- 当たる時刻は重み 1（動きの打つ姿がそのまま見える）
+	expect(Ugoki.omomiOf(clip, clip.utsu :: number)).toBe(1)
+	expect(Ugoki.omomiOf(clip, clip.length - Ugoki.DE / 2)).toBeNear(0.5, 1e-6)
+	expect(Ugoki.omomiOf(clip, clip.length)).toBe(0)
+	expect(Ugoki.omomiOf(clip, clip.length + 0.01)).toBe(0)
+	-- 攻撃の当たる時刻（0.3 秒）も重み 1
+	local kogeki = Ugoki.clipOf("KariShion", Ugoki.KOGEKI) :: Ugoki.Clip
+	expect(Ugoki.omomiOf(kogeki, kogeki.utsu :: number)).toBe(1)
+end)
+
+test("サーバーは動きのある型と攻撃だけ、名前と始めた時刻を個体に書く", function()
+	local kaita: { [string]: any } = {}
+	local model = {
+		SetAttribute = function(_self: any, name: string, value: any)
+			kaita[name] = value
+		end,
+	}
+	expect(Ugoki.kataWo(model, "KariSakuya", "Kesagiri", 10)).toBe(false)
+	expect(Ugoki.kataWo(model, "KariGanzi", "KariSakuyaNage", 10)).toBe(false)
+	expect(Ugoki.kataWo(model, "ShikenJonin1", "KariSakuyaNage", 10)).toBe(false)
+	expect(kaita).toEqual({})
+	expect(Ugoki.kataWo(model, "KariSakuyaAto", "KariSakuyaKuchiyose", 12.5)).toBe(true)
+	expect(kaita).toEqual({ [Ugoki.MEI] = "Kuchiyose", [Ugoki.AT] = 12.5 })
+	Ugoki.kesu(model)
+	expect(kaita[Ugoki.AT]).toBe(nil)
+	expect(Ugoki.kogekiWo(model, "KariSakuya", 20)).toBe(false)
+	expect(Ugoki.kogekiWo(model, "Jin", 20)).toBe(false)
+	expect(kaita[Ugoki.AT]).toBe(nil)
+	expect(Ugoki.kogekiWo(model, "KariAnne", 21)).toBe(true)
+	expect(kaita).toEqual({ [Ugoki.MEI] = Ugoki.KOGEKI, [Ugoki.AT] = 21 })
+end)

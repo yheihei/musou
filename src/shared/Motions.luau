@@ -960,61 +960,12 @@ do
 	}
 end
 
--- 仮の役の試験用の型のクリップ（型 ID ごと。#194 の PM判断 2026-11-20 11:45。伊賀2 の襲来側 3 人の「その人らしい動き」の候補）。
--- 型は Config.luau の Kata 節の Kari にあり、既定では誰も出さない（窓口 SetKariKata on の間か UseKata だけ）。型 ID で引くので、
--- 仮の役が今の型（刀の BoneKataKatana）で流すクリップは変わらない。ID は公開済みの写し（BoneClips）だけで、新しく公開するものは無い
--- （DumpMotions の取得元の一覧にも kataIds にも入れない）。
--- 区間を本来の速さ（等速）で流す。型の秒は攻撃の速さで割らず（Tosoku）、予備動作を区間の頭から打つコマまで、全体を区間の長さに
--- してあるので、折れ線のどの区切りも速さ 1 になる（Motions.spec.luau が確かめる）。打つコマは刃のリグの GLB の手の位置と速さで
--- 見た値で（kensho/meshy-rig/tools/hikaku_player.py の pose_at）、咲耶・岩爺の体の画面では確かめていない
--- 付いてくる人物（伊賀2 の新しい配置の令・結・餡音・紫苑。#194 の PM追記 2026-11-23「各人物が共闘中に実際に出す攻撃のうち
--- 固有性が見える動作」）の、骨の体の攻撃のモーション。人物ごとに違う動きを、公開済みの写し（BoneClips）の区間から選ぶ
--- （新しく公開するものは無い。その人物専用に作ったクリップではなく、共通の素材の選び分け）。
--- - 当たりは変えない（TsuijuService の kogeki。攻撃を始めてから Tsuiju 節の Kogeki の KiruMa 0.3 秒後に当てる）。区間の頭を、
---   打つコマ（utsu）の 0.3 秒前にして、動きの打つ瞬間と当たりをそろえる（Motions.spec.luau が確かめる）
--- - 人物と動きの対応（公式の設定は NINJAMCP。#194 の DEV 2026-11-23）
---   - 令（匕首）: 踏み込んで右手を前へ突く（id240）
---   - 結（巻物・後方支援で離れた所から術）: 両手を前へ押し出して放つ（id132）
---   - 餡音（団子の串・影縫い）: 頭の上から足もとへ投げつける（id393。串で影を地面へ縫い止める見立て）
---   - 紫苑（鉤爪）: 右から左へ腕を払う（id133）
--- 表に無い人物と R15 の体は、今までどおり下忍の攻撃（geninContentOf の Attack）
-Motions.BoneTsuijuKogeki = {
-	KariRei = meshy(240, 0.5, 1, nil, { 0.8 }),
-	KariYui = meshy(132, 0.67, 1.2, nil, { 0.97 }),
-	KariAnne = meshy(393, 1.32, 1.93, nil, { 1.62 }),
-	KariShion = meshy(133, 0.34, 0.93, nil, { 0.64 }),
-} :: { [string]: MeshySource }
-
--- 付いてくる人物 characterId の骨の体の攻撃のモーション（アニメーションの中身と区間）。表に無ければ nil
-function Motions.tsuijuKogekiOf(characterId: string): (string?, MeshySource?)
-	local source = Motions.BoneTsuijuKogeki[characterId]
-	local id = if source then Motions.BoneClips[source.clip] else nil
-	if not source or not id or id <= 0 then
-		return nil, nil
-	end
-	return `rbxassetid://{id}`, source
-end
-
-Motions.BoneKariKata = {
-	-- 咲耶の投げ。左足を踏み出して腕を頭の上へ振りかぶり、手を離し（1.62。手裏剣の3段目の手を離すコマと同じ。GLB では手が一番前へ
-	-- 出るのが 1.60〜1.63、一番速いのが 1.63〜1.67）、振り抜いて両足で立ち腕が下りるまで。区間は刀の Shurikenuchi と同じ
-	KariSakuyaNage = { id = Motions.BoneClips[393], source = meshy(393, 1, 3.1, nil, { 1.62 }) },
-	-- 咲耶の口寄せの候補（#194 の PM判断 2026-11-20 13:45「読める予兆、実際の当たりに合わせる、後隙は軽く」）。右手を頭の上に上げて
-	-- 溜めている所（0.93。GLB では 0.45〜1.3 が手を上げたまま止まる溜めで、手の速さは 0.3〜0.4 スタッド毎秒。どこから始めても同じ姿）
-	-- から、沈んで（1.4〜）膝をついて地面を叩き（1.83。手首の骨の高さが 1.80 で 0.19、1.83 で 0.08、1.87 で 0.02 スタッド。着いて
-	-- 止まっている間は 0〜0.09 なので、その高さへ入る最初のコマ。前の 1.8 はまだ落ちている途中）、手をついたまま止まり（〜2.33）、
-	-- 立ち上がる途中（2.8。腰の高さ 1.32。クリップの終わりの構えは 1.60、ついている間は 0.70）まで。等速なので、手をついて止まる間は
-	-- 削れない。予兆は頭から叩くまでの 0.9 秒（借りた元の旋風と同じ）で、頭を 1.03 へ遅らせれば 0.8 秒になる（Config の YobiDosa も
-	-- 同じだけ引く）。手裏剣の C4 の区間（1.4〜3.033）は変えていない
-	KariSakuyaKuchiyose = { id = Motions.BoneClips[127], source = meshy(127, 0.93, 2.8, nil, { 1.83 }) },
-	-- 岩爺の術の候補。両手を上げてから屈んで手を下ろし（〜0.75）、屈んだまま溜め（0.85〜1.55）、両腕を頭の上へ振り上げ切り（1.87。
-	-- 一番速いのは 1.73〜1.80、上がり切って止まるのは 1.93）、腕を下ろして立つまで。クリップ丸ごと
-	KariGanziJutsu = { id = Motions.BoneClips[125], source = meshy(125, 0, 2.7, nil, { 1.87 }) },
-	-- 狐白の変わり身の短い動作の候補。素早く踏み出して 1 回まわる。打つコマは無い（判定の無い型）。クリップ丸ごと。
-	-- 公開した写しは腰の水平の移動を抜いてあるので、体はその場で回る。横への移動はサーバーが体をずらす（Config の Kawashi。
-	-- 元のクリップの腰は 0.25〜1.0 秒に体の左へ 3.2・前へ 3.0 スタッド動くので、足の運びは左前。左へずらすと足と合う）
-	KariKohakuKawarimi = { id = Motions.BoneClips[384], source = meshy(384, 0, 1.2) },
-} :: { [string]: OwnKata }
+-- 伊賀2 の襲来側 3 人の人物の型（咲耶の投げと口寄せ・岩爺の術・狐白の変わり身。Config.luau の Kata 節の Kari）と、付いてくる
+-- 4 人（令・結・餡音・紫苑）の攻撃は、ここに項目を持たない（#194 の PM追記 2026-11-23、本人の試遊「共通モーションを割り当てた
+-- だけでなく、人物ごとの個別モーションを実際に組み込む」）。前は公開済みの写し（BoneClips）の区間を人物ごとに選び分けていたが、
+-- 人物ごとに新しく作った骨の動き（Ugoki.luau。公開したアニメーションの ID を使わず、全員の画面の UgokiController が骨に書く）に
+-- 替えた。型 ID は今の型（Motions.Kata・BoneKata・BoneKataKatana）のどれとも重ならないので、forKata は 0、chooseKata は nil を返し、
+-- サーバーはアニメーションを流さない。付いてくる人物のうち Ugoki に動きの無い人物と R15 の体は、下忍の攻撃（geninContentOf の Attack）
 
 -- キャラクター characterId の骨の体の構えの Animation.AnimationId の文字列（kind は Tachi か Hashiri か Naka）。無ければ nil。
 -- 差し替え "<武器種> Kamae<kind>@Bone" の content（一時 ID）を先に使う。窓口の SetMotion は構えの項目を断るので、
@@ -1239,14 +1190,10 @@ local function kataBukishuOf(characterId: string): string
 end
 
 -- 上忍か首領 characterId の体 body のキャラクターごとの型の項目（BoneKata。武器種の決まっていない NPC は BoneKataKatana）。
--- 骨の体だけで、無ければ nil。仮の役の試験用の型（BoneKariKata。#194）は型 ID で先に引く（今の型の ID とは重ならない）
+-- 骨の体だけで、無ければ nil。仮の役の人物の型（Config.luau の Kata 節の Kari。#194）は項目を持たない（動きは Ugoki.luau）
 function Motions.ownKataOf(characterId: string, kataId: string, body: Body?): OwnKata?
 	if body ~= "Bone" then
 		return nil
-	end
-	local kari = Motions.BoneKariKata[kataId]
-	if kari then
-		return kari
 	end
 	local list = Motions.BoneKata[characterId]
 	if not list then

@@ -155,8 +155,8 @@
 --   （OiKyokai.hazusu。外から一方的に攻撃されない）。窓口 SetOiKyokai off の間は、境界の無い個体と同じ動き
 -- - 仮の役の試験用の型（Config.luau の Kata 節の Kari。#194 の PM判断 2026-11-20 11:45）は、窓口 SetKariKata on の間だけ、仮の役が
 --   プレイヤーや体と戦う抽選（fight）で今の型に加えて選ぶ（Kata.listOf の kari）。既定は切で、切の間は選び方もクリップも今までと同じ。
---   敵のガードの反撃・拠点の攻撃・見た目だけの型には加えない。クリップは型 ID で引き（Motions.BoneKariKata）、秒は攻撃の速さで
---   割らずに等速で流す（Tosoku）。UseKata では切のままでもその仮の役に出せ、向き（度）を渡すと相手の方から回した向きへ出す（撮影用）。
+--   敵のガードの反撃・拠点の攻撃・見た目だけの型には加えない。動きは人物ごとに作った骨の動き（Ugoki.luau。サーバーは
+--   アニメーションを流さず、動きの名前と時刻を個体に書く）で、秒は攻撃の速さで割らない（Tosoku）。UseKata では切のままでもその仮の役に出せ、向き（度）を渡すと相手の方から回した向きへ出す（撮影用）。
 --   入れている間は、咲耶と岩爺の仮の役（Kari の BukiNashi）の右手の代役の刀を見えなくする（bukiWoKakusu。個体の写しの部品の
 --   Transparency だけ。切ると戻し、入れている間に出た個体にも効く。#194 の PM判断 2026-11-20 13:45）。
 --   横へかわす型（型の Kawashi。狐白の変わり身の候補だけ）は、型を出し始めたときの向きのまま体の左（動ける距離が短ければ右、右も
@@ -963,6 +963,7 @@ local function cancelRun(kotai: Kotai, now: number)
 		if furiTrack then
 			furiTrack:Stop(MOTION_FADE_TIME)
 		end
+		require(ReplicatedStorage.Shared.Ugoki).kesu(kotai.model)
 		kotai.kosenFuriAt = KosenFuri.tsugiOf(now, kosenRandom:NextNumber())
 		return
 	end
@@ -973,6 +974,8 @@ local function cancelRun(kotai: Kotai, now: number)
 	kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, nil)
 	kotai.model:SetAttribute(Kusari.AT, nil)
 	kotai.model:SetAttribute(KATA_OWARI_ATTRIBUTE, nil)
+	-- 人物ごとの動き（#194。Ugoki.luau）も止める。このファイルはローカル変数の数が上限に近いので、require をその場に書く
+	require(ReplicatedStorage.Shared.Ugoki).kesu(kotai.model)
 	-- 打つ前にやめたら判定の時刻も消す（打たない時刻に顔が前を向かない）。打った後は顔の戻りのために残す
 	local hantei = kotai.model:GetAttribute(KATA_HANTEI_ATTRIBUTE)
 	if type(hantei) == "number" and workspace:GetServerTimeNow() < hantei then
@@ -1936,11 +1939,13 @@ local function finishRun(kotai: Kotai, run: Run)
 	kotai.run = nil
 	if run.kosen then
 		-- 上忍どうしの見た目だけの型は、次に型を選べる時刻も型の見た目の Attribute も書かず、見た目の間だけを置く（#102）
+		require(ReplicatedStorage.Shared.Ugoki).kesu(kotai.model)
 		kotai.kosenFuriAt = KosenFuri.tsugiOf(os.clock(), kosenRandom:NextNumber())
 		return
 	end
 	kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, nil)
 	kotai.model:SetAttribute(Kusari.AT, nil)
+	require(ReplicatedStorage.Shared.Ugoki).kesu(kotai.model)
 	if not tsugiWoDasu(kotai, run) then
 		kotai.nextKataAt = Kata.nextTime(os.clock(), random:NextNumber())
 	end
@@ -2226,6 +2231,9 @@ local function startRun(
 		SoundPlayer.playMusouHatsudo(kotai.root)
 	end
 	run.track = playMotion(kotai, entry.id, duration, timeline)
+	-- 人物ごとの動きのある型（#194。伊賀2 の咲耶・狐白・岩爺の型）は、公開したクリップを流さず（playMotion は何も流さない）、
+	-- 動きの名前と始めた時刻を個体に書いて、全員の画面の UgokiController が骨に書く。秒・予兆・当たりは変えない
+	require(ReplicatedStorage.Shared.Ugoki).kataWo(kotai.model, kotai.id, entry.id, workspace:GetServerTimeNow())
 	local furiTimes = KogekiYotei.timesOf(timeline)
 	for index, at in furiTimes do
 		task.delay(at, swing, kotai, run, index == #furiTimes)
@@ -2340,6 +2348,7 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 		kusariWo(kotai, entry, jonin.stats.AttackSpeed, true)
 	end
 	run.track = playMotion(kotai, entry.id, duration, timeline)
+	require(ReplicatedStorage.Shared.Ugoki).kataWo(kotai.model, kotai.id, entry.id, workspace:GetServerTimeNow())
 	local times = KogekiYotei.timesOf(timeline)
 	for _, at in times do
 		task.delay(at, swing, kotai, run)

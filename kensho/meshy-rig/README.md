@@ -482,6 +482,7 @@ lune run kensho/meshy-rig/tools/jin_bundle <scratchpad>/copy.rbxl <scratchpad>/b
 | `viewer.html`・`serve.py` | 手元で動きを見る画面（three.js）。`sheet` はコマの一覧、`record` は動画にするコマの書き出し |
 | `testplay.py` | テストプレイへ送って一時 ID で流す（公開の前に試す） |
 | `ugoki_clips.luau` | 公開を待つ rbxl を書く（`ServerStorage.KoukaiMachi`。公開の手順は上と同じ。番号を渡すと直した本だけを書く） |
+| `hito.py`・`hito_clips.py`・`hito_e.py` | 伊賀2 の 7 人の人物ごとの動き（#194）。武器なしで両手を自由に置いて解き、公開せずに `src/shared/Ugoki<人物>.luau` へ書く。説明は `docs/jinbutsu-ugoki.md` |
 
 ```bash
 python3 -I kensho/meshy-rig/tools/ugoki/sekishusai.py
