@@ -2,6 +2,7 @@
 local ActionState = require("./ActionState")
 local Characters = require("./Characters")
 local Config = require("./Config")
+local Dankai = require("./Dankai")
 local Kata = require("./Kata")
 local GuardCounterJikan = require("./GuardCounterJikan")
 local KogekiYotei = require("./KogekiYotei")
@@ -2572,5 +2573,47 @@ test(
 		end
 		table.sort(ids)
 		expect(Motions.kataIds()).toEqual(ids)
+	end
+)
+
+-- 付いてくる人物の人物ごとの攻撃（#194 の PM追記 2026-11-23）
+test(
+	"付いてくる 4 人の攻撃は人物ごとに違う公開済みの区間で、打つコマが当たりの時（KiruMa 秒後）に来る",
+	function()
+		local kiruMa = Config.Tsuiju.Kogeki.KiruMa
+		local seen: { [string]: string } = {}
+		local kazu = 0
+		for id, source in Motions.BoneTsuijuKogeki do
+			kazu += 1
+			local character = Characters.get(id) :: Characters.Character
+			expect(character.kari).toBe(true)
+			-- 公開済みの写しだけ（新しく公開するものは無い）
+			local clipId = Motions.BoneClips[source.clip]
+			expect(clipId ~= nil and clipId > 0).toBe(true)
+			local content, got = Motions.tsuijuKogekiOf(id)
+			expect(content).toBe(`rbxassetid://{clipId}`)
+			expect(got).toBe(source)
+			-- 人物ごとに違う区間（下忍の攻撃とも違う）
+			local key = `{source.clip}:{source.from}`
+			if seen[key] then
+				error(`{id} と {seen[key]} の攻撃が同じ区間`)
+			end
+			seen[key] = id
+			local genin = Motions.BoneGeninSources.Attack
+			expect(source.clip == genin.clip and source.from == genin.from).toBe(false)
+			-- 打つコマは 1 つで、区間の頭から KiruMa 秒後（当たりは変えずに、動きを当たりへ合わせる）
+			local utsu = source.utsu :: { number }
+			expect(#utsu).toBe(1)
+			expect(math.abs(utsu[1] - source.from - kiruMa) < 0.011).toBe(true)
+			expect(source.to > utsu[1]).toBe(true)
+			-- 次の攻撃（Kankaku 秒後）までに終わる
+			expect(source.to - source.from < Config.Tsuiju.Kogeki.Kankaku).toBe(true)
+		end
+		expect(kazu).toBe(4)
+		-- 段の表の付いてくる人物は全員持つ
+		for _, teigi in (Dankai.get("Iga2Shin") :: Dankai.Teigi).tsuiju or {} do
+			expect(Motions.BoneTsuijuKogeki[teigi.id] ~= nil).toBe(true)
+		end
+		expect(Motions.tsuijuKogekiOf("Jin")).toBe(nil)
 	end
 )

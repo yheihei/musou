@@ -1231,6 +1231,8 @@ export type KariKataSection = {
 	Kata: { [string]: { [string]: KataDef } },
 	-- 試験用の型を入れている間、右手の武器を見えなくする人物（#194 の PM判断 2026-11-20 13:45。Kata.kariBukiNashi）
 	BukiNashi: { [string]: boolean }?,
+	-- 試験用の型を、出撃したときから入れておくステージ（#194 の PM追記 2026-11-23。ステージ ID → true）
+	Stage: { [string]: boolean }?,
 }
 
 -- 逢魔刻の夕闇の色（#108）。見た目だけ。Iro は画面に掛ける色（RGB）、Akarusa・Kontorasuto・Azayaka は ColorCorrectionEffect の Brightness・Contrast・
@@ -6677,6 +6679,11 @@ local Config: Config = {
 			-- 振りかぶりで刀が頭の上に上がって見えた）。切ると元に戻す。見た目だけで、今の刀の型（袈裟斬りなど）も刀なしで振る。
 			-- 狐白は刀の人物なので持ったまま
 			BukiNashi = { Sakuya = true, Ganzi = true },
+			-- 出撃したときから入れておくステージ（#194 の PM追記 2026-11-23、本人の試遊「共通モーションを割り当てただけでなく、
+			-- 人物ごとの個別モーションを実際に組み込む」）。伊賀2 の新しい配置では、咲耶の投げと口寄せ・岩爺の術・狐白の変わり身を
+			-- 通常の出撃で抽選に入れる。型の秒・予兆・当たり・間合い・重み・変わり身の距離は変えていない（咲耶の口寄せの予兆
+			-- 0.9 秒と変わり身の 10 スタッド・0.4 秒は、人の操作での確認待ちのまま）。窓口 SetKariKata off で前の型だけに戻せる
+			Stage = { Iga2Shin = true },
 			Kata = {
 				Sakuya = {
 					-- 投げ（id393 baseball_pitching の 1.0〜3.1 秒）。手を離すコマ 1.62 に手裏剣を 1 枚飛ばす。

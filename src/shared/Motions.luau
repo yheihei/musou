@@ -967,6 +967,34 @@ end
 -- 区間を本来の速さ（等速）で流す。型の秒は攻撃の速さで割らず（Tosoku）、予備動作を区間の頭から打つコマまで、全体を区間の長さに
 -- してあるので、折れ線のどの区切りも速さ 1 になる（Motions.spec.luau が確かめる）。打つコマは刃のリグの GLB の手の位置と速さで
 -- 見た値で（kensho/meshy-rig/tools/hikaku_player.py の pose_at）、咲耶・岩爺の体の画面では確かめていない
+-- 付いてくる人物（伊賀2 の新しい配置の令・結・餡音・紫苑。#194 の PM追記 2026-11-23「各人物が共闘中に実際に出す攻撃のうち
+-- 固有性が見える動作」）の、骨の体の攻撃のモーション。人物ごとに違う動きを、公開済みの写し（BoneClips）の区間から選ぶ
+-- （新しく公開するものは無い。その人物専用に作ったクリップではなく、共通の素材の選び分け）。
+-- - 当たりは変えない（TsuijuService の kogeki。攻撃を始めてから Tsuiju 節の Kogeki の KiruMa 0.3 秒後に当てる）。区間の頭を、
+--   打つコマ（utsu）の 0.3 秒前にして、動きの打つ瞬間と当たりをそろえる（Motions.spec.luau が確かめる）
+-- - 人物と動きの対応（公式の設定は NINJAMCP。#194 の DEV 2026-11-23）
+--   - 令（匕首）: 踏み込んで右手を前へ突く（id240）
+--   - 結（巻物・後方支援で離れた所から術）: 両手を前へ押し出して放つ（id132）
+--   - 餡音（団子の串・影縫い）: 頭の上から足もとへ投げつける（id393。串で影を地面へ縫い止める見立て）
+--   - 紫苑（鉤爪）: 右から左へ腕を払う（id133）
+-- 表に無い人物と R15 の体は、今までどおり下忍の攻撃（geninContentOf の Attack）
+Motions.BoneTsuijuKogeki = {
+	KariRei = meshy(240, 0.5, 1, nil, { 0.8 }),
+	KariYui = meshy(132, 0.67, 1.2, nil, { 0.97 }),
+	KariAnne = meshy(393, 1.32, 1.93, nil, { 1.62 }),
+	KariShion = meshy(133, 0.34, 0.93, nil, { 0.64 }),
+} :: { [string]: MeshySource }
+
+-- 付いてくる人物 characterId の骨の体の攻撃のモーション（アニメーションの中身と区間）。表に無ければ nil
+function Motions.tsuijuKogekiOf(characterId: string): (string?, MeshySource?)
+	local source = Motions.BoneTsuijuKogeki[characterId]
+	local id = if source then Motions.BoneClips[source.clip] else nil
+	if not source or not id or id <= 0 then
+		return nil, nil
+	end
+	return `rbxassetid://{id}`, source
+end
+
 Motions.BoneKariKata = {
 	-- 咲耶の投げ。左足を踏み出して腕を頭の上へ振りかぶり、手を離し（1.62。手裏剣の3段目の手を離すコマと同じ。GLB では手が一番前へ
 	-- 出るのが 1.60〜1.63、一番速いのが 1.63〜1.67）、振り抜いて両足で立ち腕が下りるまで。区間は刀の Shurikenuchi と同じ

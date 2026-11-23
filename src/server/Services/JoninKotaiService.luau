@@ -573,7 +573,8 @@ local kosenFuriEnabled = Config.KosenFuri.Enabled
 -- 確認用で、サーバーを立て直すと true に戻る）
 local tekiHeiNerai = true
 -- 仮の役が試験用の型（Config.luau の Kata 節の Kari。#194 の PM判断 2026-11-20 11:45）を今の型に加えて抽選で出すか（窓口の
--- SetKariKata で切り替える。既定は切で、切の間は型の選び方が今までと同じ。確認用で、サーバーを立て直すと false に戻る）
+-- SetKariKata で切り替える。切の間は型の選び方が今までと同じ。出撃ごとにステージの既定（Kari の Stage。#194 の PM追記
+-- 2026-11-23 で伊賀2 の新しい配置は入）へ決め直す）
 local kariKata = false
 -- 追う境界（Config.luau の Kata 節の OiKyokai。#159 の PM判断 2026-11-20 15:45）を効かせるか（窓口の SetOiKyokai で切り替える。
 -- 切の間は、境界のある個体も今までと同じにプレイヤーを狙う。確認用で、サーバーを立て直すと既定へ戻る）
@@ -4044,6 +4045,9 @@ function JoninKotaiService.start()
 		-- 雛形を作る前に、ステージの本番の体の表を入れ替える（#193。付いてくる人物の体も同じ表を引く）
 		-- （Stages はここで読む。トップレベルのローカルを増やさない）
 		KaradaService.setStageKarada(require(ReplicatedStorage.Shared.Stages).karadaOf(info.stageId))
+		-- 仮の役の試験用の型は、ステージの既定に合わせる（#194 の PM追記 2026-11-23。Kata 節の Kari の Stage。出撃ごとに
+		-- 決め直すので、窓口の SetKariKata はその出撃の間だけ）
+		kariKata = Kata.kariKiteiOf(info.stageId)
 		task.spawn(function()
 			local list: { { id: string, gun: Gun.Gun } } = {}
 			for _, jonin in JoninService.list() do

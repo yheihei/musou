@@ -207,6 +207,13 @@ function Kata.kariBukiNashi(characterId: string?, params: Params?): boolean
 	return yaku ~= nil and nashi ~= nil and nashi[yaku] == true
 end
 
+-- ステージ stageId に出撃したときから、仮の役の試験用の型を入れておくか（Kari の Stage。#194 の PM追記 2026-11-23）
+function Kata.kariKiteiOf(stageId: string?, params: Params?): boolean
+	local kari = (params or Config.Kata).Kari
+	local stage = if kari then kari.Stage else nil
+	return stageId ~= nil and stage ~= nil and stage[stageId] == true
+end
+
 -- 出せる型を ID の順に並べる。上忍は Jonin の型だけ、首領は Shuryo の型も足す。
 -- キャラクターごとの型（Kojin）を持つキャラクター characterId は、その型だけ。
 -- kari が true のときだけ、仮の役の試験用の型（kariOf）を加える（省くか false なら今までどおりで、Kari の表を見ない）

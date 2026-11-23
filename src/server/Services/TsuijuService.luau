@@ -500,11 +500,19 @@ local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 	end
 	local body: Motions.Body? = if karada.hone then "Bone" else nil
 	local content = Motions.geninContentOf("Attack", body)
+	local source = Motions.geninSourceOf("Attack", body)
+	-- 骨の体の人物は、人物ごとの攻撃の動きを流す（#194。Motions.luau の BoneTsuijuKogeki。当たりは変えない）
+	if karada.hone then
+		local kojin, kojinSource = Motions.tsuijuKogekiOf(kiroku.hito.id)
+		if kojin then
+			content, source = kojin, kojinSource
+		end
+	end
 	if content then
 		local track = trackOf(karada, content)
 		track.Priority = Enum.AnimationPriority.Action
 		MotionPlayer.play(track, {
-			source = Motions.geninSourceOf("Attack", body),
+			source = source,
 			fade = Config.GeninMotion.ActionFade,
 			endFade = Config.GeninMotion.AttackEndFade,
 			looped = false,

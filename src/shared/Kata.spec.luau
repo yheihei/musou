@@ -7,6 +7,7 @@ local HitShape = require("./HitShape")
 local Kata = require("./Kata")
 local MichiShoheki = require("./MichiShoheki")
 local Rakuseki = require("./Rakuseki")
+local Stages = require("./Stages")
 local Stats = require("./Stats")
 local testkit = require("@testkit")
 
@@ -1080,3 +1081,26 @@ test("向きを上から見て時計回りに回す（北 → 東 → 南 → �
 	x, z = Kata.mawasu(3, 4, 37)
 	expect(math.sqrt(x * x + z * z)).toBeNear(5)
 end)
+
+test(
+	"仮の役の試験用の型は、伊賀2 の新しい配置だけ出撃したときから入れておく（#194 の PM追記 2026-11-23）",
+	function()
+		expect(Kata.kariKiteiOf("Iga2Shin")).toBe(true)
+		expect(Kata.kariKiteiOf("Iga2")).toBe(false)
+		expect(Kata.kariKiteiOf("Iga1")).toBe(false)
+		expect(Kata.kariKiteiOf("Test")).toBe(false)
+		expect(Kata.kariKiteiOf(nil)).toBe(false)
+		-- 入れるステージは、試験用の型を持つ仮の役が出るステージ
+		local kari = Config.Kata.Kari
+		for stageId in (kari and kari.Stage or {}) :: { [string]: boolean } do
+			local stage = Stages.get(stageId) :: Stages.Stage
+			local iru = false
+			for _, id in stage.npcs do
+				if kari and kari.Yaku[id] ~= nil then
+					iru = true
+				end
+			end
+			expect(iru).toBe(true)
+		end
+	end
+)
