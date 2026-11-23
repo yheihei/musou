@@ -2,10 +2,10 @@
 -- 出撃札に Roblox の画像を描く。読み込み・審査待ちや失敗の間は GUI 部品だけで描いた影絵を使う。
 local StageEyecatch = {}
 
--- 承認済みの v2。yhei_hei 所有、Restricted、クリエーターストア非流通。
+-- 承認済みの v2。Creator Dashboard の画像 ID（デカール本体ではない）、yhei_hei 所有、Restricted。
 local IMAGES: { [string]: string } = {
-	Invasion = "rbxassetid://74356933040390",
-	BurningCastle = "rbxassetid://131191923720777",
+	Invasion = "rbxassetid://122422701212895",
+	BurningCastle = "rbxassetid://83658618284250",
 }
 
 local function color(hex: string): Color3
