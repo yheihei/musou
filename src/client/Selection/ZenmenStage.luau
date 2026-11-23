@@ -6,7 +6,7 @@
 --
 -- - 選んだストーリーとステージは、金の太枠と塗りと印（ZenmenKit.mark）で見せる。「選択中」の字は出さない
 -- - 札の並べ方は本数で変わる（SentakuZenmen.fudaOf。1〜2 本は大きな札、3 列の 3〜6 本は 2 列の格子、7 本以上と
---   タブの 3 本以上は送る）。ステージの画の Roblox のアセットは無いので、画の場所は塗りだけの札
+--   タブの 3 本以上は送る）。ステージの画の Roblox のアセットを使わず、伊賀 1・2 は出撃札の中に影絵を置く
 -- - 開放していないステージと配置が準備中のステージは、暗くして錠と「未開放」「準備中」を重ねる。ストーリーも同じ字を添える
 -- - 試験用ステージ（Stages.SHIKEN_ENTRY の間だけ。Studio の開発確認）は、札の本数に数えず、欄の下の小さな行に並べる
 --   （本番と同じ札の並びを Studio で見られるように）
@@ -30,6 +30,7 @@ local Stages = require(ReplicatedStorage.Shared.Stages)
 local Ui = require(script.Parent.Parent.Ui)
 local SectionKit = require(script.Parent.SectionKit)
 local ZenmenKit = require(script.Parent.ZenmenKit)
+local StageEyecatch = require(script.Parent.StageEyecatch)
 
 local ZenmenStage = {}
 
@@ -73,6 +74,7 @@ type Fuda = {
 	button: TextButton,
 	stroke: UIStroke,
 	gazo: Frame,
+	eyecatches: { [string]: Frame },
 	cap: Frame,
 	ord: TextLabel,
 	-- 名前を幅に合わせて縮めるときの上限（試験用ステージの名前に替えている間だけ縮める）
@@ -87,6 +89,7 @@ type Fuda = {
 
 type Shiken = {
 	id: string,
+	name: TextLabel?,
 	clan: Characters.ClanId,
 	button: TextButton,
 	stroke: UIStroke,
@@ -143,6 +146,23 @@ local function buildFuda(stage: Stages.Stage, onPress: (string) -> ()): Fuda
 		Ui.create("UICorner", { CornerRadius = UDim.new(0, 6) }),
 		Ui.create("UIGradient", { Rotation = 90, Color = ColorSequence.new(GAZO_UE, GAZO_SHITA) }),
 	})
+	local eyecatches: { [string]: Frame } = {}
+	-- 伊賀 2 を選んだときは、既存の大札の題だけでなく絵も差し替える。
+	for _, id in { stage.id, if stage.id == "Iga1" then "Iga2Shin" else stage.id } do
+		local item = Stages.get(id)
+		if not eyecatches[id] and item and item.eyecatch then
+			local art: Frame = Ui.create("Frame", {
+				Name = "Eyecatch_" .. id,
+				Size = UDim2.fromScale(1, 1),
+				BorderSizePixel = 0,
+				ClipsDescendants = true,
+				Visible = id == stage.id,
+				Parent = gazo,
+			})
+			StageEyecatch.add(art, item.eyecatch)
+			eyecatches[id] = art
+		end
+	end
 	local ord = Ui.text({
 		Name = "Ord",
 		TextSize = Ui.TextSize.Small,
@@ -208,6 +228,7 @@ local function buildFuda(stage: Stages.Stage, onPress: (string) -> ()): Fuda
 		button = button,
 		stroke = button:FindFirstChildOfClass("UIStroke") :: UIStroke,
 		gazo = gazo,
+		eyecatches = eyecatches,
 		cap = cap,
 		ord = ord,
 		seigen = seigen,
@@ -228,17 +249,34 @@ local function buildShiken(stage: Stages.Stage, onPress: (string) -> ()): Shiken
 		Text = stage.displayName,
 		Visible = false,
 	})
-	Ui.create("UIPadding", {
-		PaddingLeft = UDim.new(0, 6),
-		PaddingRight = UDim.new(0, 6),
-		Parent = button,
-	})
+	local name: TextLabel? = nil
+	if stage.eyecatch then
+		button.Text = ""
+		StageEyecatch.thumbnail(button, stage.eyecatch)
+		name = Ui.text({
+			Name = "StageName",
+			Position = UDim2.fromOffset(68, 0),
+			Size = UDim2.new(1, -74, 1, 0),
+			TextSize = Ui.TextSize.Small,
+			TextWrapped = true,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Text = stage.displayName,
+			Parent = button,
+		})
+	else
+		Ui.create("UIPadding", {
+			PaddingLeft = UDim.new(0, 6),
+			PaddingRight = UDim.new(0, 6),
+			Parent = button,
+		})
+	end
 	button.Activated:Connect(function()
 		onPress(stage.id)
 	end)
 	return {
 		id = stage.id,
 		clan = stage.clan,
+		name = name,
 		button = button,
 		stroke = button:FindFirstChildOfClass("UIStroke") :: UIStroke,
 	}
@@ -548,6 +586,9 @@ function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
 			fuda.stroke.Transparency = if usui then 0.75 else 0
 			fuda.cap.BackgroundColor3 = if selected then Ui.Color.SelectedFill else FUDA_JI
 			fuda.gazo.BackgroundTransparency = if closed then 0.55 else 0
+			for id, art in fuda.eyecatches do
+				art.Visible = id == hyojiId
+			end
 			fuda.ord.TextColor3 = if usui then ZenmenKit.USUI else Ui.Color.Accent
 			fuda.ttl.TextColor3 = if usui then ZenmenKit.USUI else Ui.Color.Text
 			fuda.mark.Visible = selected
@@ -561,7 +602,11 @@ function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
 			local selected = state.stage == shiken.id
 			stageRejects[shiken.id] = SelectionRules.checkStage(requester, shiken.id, state.unlockedStages)
 			SectionKit.paintChoice(shiken.button, shiken.stroke, selected, closed ~= nil)
-			shiken.button.TextColor3 = if closed == nil or selected then Ui.Color.Text else ZenmenKit.USUI
+			local textColor = if closed == nil or selected then Ui.Color.Text else ZenmenKit.USUI
+			shiken.button.TextColor3 = textColor
+			if shiken.name then
+				shiken.name.TextColor3 = textColor
+			end
 		end
 		narabu()
 	end

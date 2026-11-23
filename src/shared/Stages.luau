@@ -38,6 +38,10 @@ export type Stage = {
 	id: string,
 	-- 選択画面に出す名前
 	displayName: string,
+	-- 選択画面の影絵。指定しないステージは従来の塗りのまま
+	eyecatch: ("Invasion" | "BurningCastle")?,
+	-- 旧配置は記録・復元用に定義だけを残し、出撃や自動生成から外す
+	archived: boolean?,
 	-- どのクランのストーリーか
 	clan: ClanId,
 	-- ストーリーの中の順番（1から）。試験用ステージは 0
@@ -131,6 +135,7 @@ local IGA1_TOCHAKU: Tochaku = { jonin = "Atoza", tonari = true, taijo = "Aun" }
 local definitions: { [string]: Stage } = {
 	Iga1 = {
 		id = "Iga1",
+		eyecatch = "Invasion",
 		-- 台本の下書き（docs/story/iga-1.md）の題。確定版（#14）で変わったら直す
 		displayName = "風魔襲来",
 		clan = "Iga",
@@ -205,17 +210,10 @@ local definitions: { [string]: Stage } = {
 		senkyoSerifu = "Iga1",
 		gundan = true,
 	},
-	-- 伊賀2「伊賀の城 炎上」の灰箱（#159・#154 の PM判断 2026-11-17 17:48）。伊賀1の直後に狐白・岩爺・咲耶が城を襲い、城内の
-	-- 令・結・紫苑・餡音を救い出して、ハヤテと城を落ちのびる筋を、今ある操作と戦闘でひととおり通すための仮の定義。
-	-- - 正式な地形・目印（#154）と台本・人選・本番の体（#159・#193・#194）ができるまでの灰箱なので、ストーリーには並べず
-	--   （試験用ステージ。順番 0、伊賀1の next は nil のまま）、開発確認用の欄か窓口の Shutsugeki <名前> Iga2 で出撃する。
-	--   勝っても進行（開放とクリア）に記録しない。通しで遊べると確かめてから、順番 2 のストーリーのステージへ替えて伊賀1とつなぐ
-	-- - 区画はプレースにまだ無い。目印の位置は配置の構成（Haichi.luau の shikenMejirushi）に持ち、区画の床と範囲は
-	--   サーバーがテストプレイの起動のたびに作る（KukakuService の灰箱の区画。プレースには保存しない）。本番のサーバーには
-	--   作らず（開発確認用の欄を出していない間。Haichi.kariKukakuWake）、窓口の Shutsugeki <名前> Iga2 も断る
-	-- - 襲来側の3人とアトザは本番の体が無いので、仮の役（Characters.luau の kari）に軍の下忍の型紙を着せる
+	-- 旧配置は出撃できない。Git の記録と、プレースで作った区画の復元のために定義だけ残す。
 	Iga2 = {
 		id = "Iga2",
+		archived = true,
 		displayName = "伊賀2・伊賀の城 炎上（灰箱）",
 		clan = "Iga",
 		order = 0,
@@ -234,14 +232,15 @@ local definitions: { [string]: Stage } = {
 		gundan = true,
 	},
 	-- 伊賀2「伊賀の城 炎上」の新しい配置の灰箱（#159・#154 の PM判断 2026-11-20。本人の手描きの地図の写し）。前の 5 拠点の
-	-- 灰箱（Iga2）は見比べるために残し、こちらを次の通しの対象にする。
+	-- 灰箱（Iga2）は復元用の定義だけ残し、出撃は新配置に一本化する。
 	-- - 外のハヤテの陣から一の門をくぐり、味方拠点で令と結を、三の砦・四の砦で餡音と紫苑を助け、二の門 → 五の砦 →
 	--   三の門 → 六の砦 → 七の砦 → 最後の門 → 外の脱出地点とたどる。段と門は Dankai.luau・Haichi.luau の mon
 	-- - 敵軍の首領は置かない（岩爺は五の砦と七の砦で、部隊を率いる将として 2 回出る。勝ちは脱出だけ）
 	-- - 区画は 2026-11-21 からプレースにある（床・外周の壁・範囲・城の見た目。tools/place/iga2shin_kukaku.luau。#154）。
-	--   プレースに無いときだけ、Iga2 と同じくサーバーが起動のたびに灰箱の区画を作る。仮の役の扱いは Iga2 と同じ
+	--   プレースに無いときだけ、サーバーが起動のたびに灰箱の区画を作る。
 	Iga2Shin = {
 		id = "Iga2Shin",
+		eyecatch = "BurningCastle",
 		displayName = "伊賀2・炎上（新配置・灰箱）",
 		clan = "Iga",
 		order = 0,
@@ -349,6 +348,12 @@ function Stages.get(id: string): Stage?
 	return definitions[id]
 end
 
+-- 記録用の定義は get で引けるが、選択・出撃や灰箱の自動生成に使わない。
+function Stages.isAvailable(id: string): boolean
+	local stage = definitions[id]
+	return stage ~= nil and not stage.archived
+end
+
 -- ステージ stageId でキャラクターに着せる本番の体の型紙の表（キャラクター ID → 型紙の ID）。無ければ空
 function Stages.karadaOf(stageId: string?): { [string]: string }
 	local stage = if stageId then definitions[stageId] else nil
@@ -407,7 +412,7 @@ end
 function Stages.storyOf(clan: ClanId): { Stage }
 	local result = {}
 	for _, stage in definitions do
-		if stage.clan == clan and not stage.shiken then
+		if stage.clan == clan and not stage.shiken and not stage.archived then
 			table.insert(result, stage)
 		end
 	end
@@ -418,11 +423,11 @@ function Stages.storyOf(clan: ClanId): { Stage }
 end
 
 -- クランの試験用ステージ（出撃前の画面の開発確認用の欄に、そのクランのストーリーと一緒に出す）。ID の順。
--- 内部の試験用ステージ（naibu）は並べない
+-- 内部の試験用ステージ（naibu）と旧配置は並べない
 function Stages.shikenOf(clan: ClanId): { Stage }
 	local result = {}
 	for _, stage in definitions do
-		if stage.clan == clan and stage.shiken and not stage.naibu then
+		if stage.clan == clan and stage.shiken and not stage.naibu and not stage.archived then
 			table.insert(result, stage)
 		end
 	end

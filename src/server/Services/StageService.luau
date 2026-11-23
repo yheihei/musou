@@ -570,7 +570,7 @@ function StageService.shutsugeki(
 		if phase ~= "Lobby" then
 			return "NotLobby"
 		end
-		if not Stages.get(stageOverride) then
+		if not Stages.isAvailable(stageOverride) then
 			return "UnknownStage"
 		end
 	else

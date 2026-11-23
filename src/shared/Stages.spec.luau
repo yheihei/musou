@@ -199,11 +199,16 @@ test(
 		for _, stage in Stages.shikenOf("Iga") do
 			table.insert(shiken, stage.id)
 		end
-		expect(shiken).toEqual({ "Iga2", "Iga2Shin", "Test" })
+		expect(shiken).toEqual({ "Iga2Shin", "Test" })
 		-- 内部の試験用ステージ。定義は窓口の出撃のために残す
 		expect(haiboku.naibu).toBe(true)
 		expect((Stages.get("Iga1Gundan") :: Stages.Stage).naibu).toBe(true)
-		for _, id in { "Iga1", "Iga2", "Iga2Shin", "Test" } do
+		expect(Stages.isAvailable("Iga2")).toBe(false)
+		expect(Stages.isAvailable("Iga2Shin")).toBe(true)
+		expect(Stages.definitions.Iga2.archived).toBe(true)
+		expect((Stages.get("Iga1") :: Stages.Stage).eyecatch).toBe("Invasion")
+		expect((Stages.get("Iga2Shin") :: Stages.Stage).eyecatch).toBe("BurningCastle")
+		for _, id in { "Iga1", "Iga2Shin", "Test" } do
 			expect((Stages.get(id) :: Stages.Stage).naibu).toBe(nil)
 		end
 		for _, stage in Stages.storyOf("Iga") do

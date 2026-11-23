@@ -117,7 +117,7 @@ end
 -- 画面でステージを暗くするか（未開放か準備中か）を決めるのにも使う
 function SelectionRules.checkStageId(stageId: string, unlocked: { string }): Reject?
 	local stage = Stages.get(stageId)
-	if not stage then
+	if not stage or stage.archived then
 		return "UnknownStage"
 	end
 	-- 内部の試験用ステージは、開発確認用の欄を出している間も選べない（#117。窓口の Shutsugeki はここを通らない）

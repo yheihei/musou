@@ -73,6 +73,15 @@ test(
 	end
 )
 
+test("伊賀2の旧配置は Studio の開発確認中でも選択・出撃・再挑戦できない", function()
+	expect(Stages.SHIKEN_ENTRY).toBe(true)
+	expect(Stages.isAvailable("Iga2")).toBe(false)
+	expect(SelectionRules.checkStage(LEADER, "Iga2", { "Iga2" })).toBe("UnknownStage")
+	expect(SelectionRules.checkShutsugeki(LEADER, "Iga2", { "Iga2" }, true)).toBe("UnknownStage")
+	expect(SelectionRules.keepsStage("Iga2", { "Iga2" })).toBe(false)
+	expect(SelectionRules.checkStage(LEADER, "Iga2Shin", {})).toBe(nil)
+end)
+
 test(
 	"内部の試験用ステージ（伊賀1・敗北確認と軍団の帳簿）は、開発確認用の欄を出している間も、開放済みでも選択と出撃を断る（#117）",
 	function()

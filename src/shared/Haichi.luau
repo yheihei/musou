@@ -1259,7 +1259,7 @@ export type KariKukakuWake = {
 function Haichi.kariKukakuWake(shikenEntry: boolean): KariKukakuWake
 	local ids = {}
 	for stageId, haichi in definitions do
-		if haichi.shikenMejirushi and haichi.shikenMejirushi.kariKukaku then
+		if Stages.isAvailable(stageId) and haichi.shikenMejirushi and haichi.shikenMejirushi.kariKukaku then
 			table.insert(ids, stageId)
 		end
 	end

@@ -250,10 +250,10 @@ test(
 test(
 	"灰箱の区画は、開発確認用の欄を出している間（Studio）だけ作り、出していない本番のサーバーには作らない（#159 の PM判断 2026-11-17 19:54）",
 	function()
-		expect(Haichi.kariKukakuWake(true)).toEqual({ tsukuru = { "Iga2", "Iga2Shin" }, tsukuranai = {} })
-		expect(Haichi.kariKukakuWake(false)).toEqual({ tsukuru = {}, tsukuranai = { "Iga2", "Iga2Shin" } })
+		expect(Haichi.kariKukakuWake(true)).toEqual({ tsukuru = { "Iga2Shin" }, tsukuranai = {} })
+		expect(Haichi.kariKukakuWake(false)).toEqual({ tsukuru = {}, tsukuranai = { "Iga2Shin" } })
 		-- 起動のときに決まる開発確認用の欄の出し分け（Stages.shikenEntryOf）と同じ向き。Studio では作り、本番では作らない
-		expect(Haichi.kariKukakuWake(Stages.shikenEntryOf(true)).tsukuru).toEqual({ "Iga2", "Iga2Shin" })
+		expect(Haichi.kariKukakuWake(Stages.shikenEntryOf(true)).tsukuru).toEqual({ "Iga2Shin" })
 		expect(Haichi.kariKukakuWake(Stages.shikenEntryOf(false)).tsukuru).toEqual({})
 		-- プレースに区画のある試験用ステージ（Test など）は、どちらにも入らない
 		for _, wake in { Haichi.kariKukakuWake(true), Haichi.kariKukakuWake(false) } do

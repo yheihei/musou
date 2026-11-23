@@ -27,6 +27,7 @@ local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local SectionKit = require(script.Parent.SectionKit)
+local StageEyecatch = require(script.Parent.StageEyecatch)
 local Ui = require(script.Parent.Parent.Ui)
 
 local StageSection = {}
@@ -104,10 +105,12 @@ local function buildStory(clan: Characters.ClanId, order: number, onPress: (Char
 end
 
 local function buildRow(stage: Stages.Stage, order: number, onPress: (string) -> ()): Row
+	local textLeft = if stage.eyecatch then 68 else 12
 	local name = Ui.text({
 		Name = "StageName",
-		Position = UDim2.fromOffset(12, 0),
-		Size = UDim2.new(1, -120, 1, 0),
+		Position = UDim2.fromOffset(textLeft, 0),
+		Size = UDim2.new(1, -(textLeft + 108), 1, 0),
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		Font = Ui.Font.Bold,
 		Text = if stage.shiken then stage.displayName else `第{stage.order}ステージ　{stage.displayName}`,
 	})
@@ -127,6 +130,9 @@ local function buildRow(stage: Stages.Stage, order: number, onPress: (string) ->
 		Size = UDim2.new(1, 0, 0, ROW_HEIGHT),
 		Text = "",
 	})
+	if stage.eyecatch then
+		StageEyecatch.thumbnail(button, stage.eyecatch)
+	end
 	name.Parent = button
 	status.Parent = button
 	button.Activated:Connect(function()

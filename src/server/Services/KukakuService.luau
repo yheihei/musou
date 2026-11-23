@@ -313,7 +313,7 @@ local function koseiNoChitenKa(name: string): boolean
 	for stageId, stage in Stages.definitions do
 		local haichi = Haichi.definitions[stageId]
 		local mejirushi = if haichi then haichi.shikenMejirushi else nil
-		if stage.kukaku == name and mejirushi and mejirushi.shutsugekiChiten then
+		if not stage.archived and stage.kukaku == name and mejirushi and mejirushi.shutsugekiChiten then
 			return true
 		end
 	end
@@ -336,7 +336,7 @@ function KukakuService.validate()
 	end
 	local names = {}
 	for _, stage in Stages.definitions do
-		if not table.find(names, stage.kukaku) then
+		if not stage.archived and not table.find(names, stage.kukaku) then
 			table.insert(names, stage.kukaku)
 		end
 	end
