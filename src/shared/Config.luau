@@ -2444,6 +2444,15 @@ export type TsuijuSection = {
 		Speed: number,
 		KotaiSpeed: number,
 		Torinaoshi: number,
+		MamoriHani: number,
+		KaseiHani: number,
+		KaseiMinHeisu: number,
+		KirikaeSa: number,
+		RidatsuKyori: number,
+		RidatsuByo: number,
+		SemeHani: number,
+		SemeMaai: number,
+		JinZure: number,
 	},
 }
 
@@ -8959,6 +8968,33 @@ local Config: Config = {
 			KotaiSpeed = 26,
 			-- 人物がこの距離（スタッド）より動いたら、部隊の行き先を取り直す
 			Torinaoshi = 6,
+			-- 人物が自分の部隊を率いて戦う（#197 の本人の試遊 2026-11-23「護衛兵扱いではなく、それぞれの軍勢を率いて共闘」。
+			-- 決まりは Tsuiju.luau の butaiYakuwariOf・jinOf・hitoSakiOf）。兵数・補充なし・交戦の条件（SentoHani）は変えない。
+			-- どれも仮の値で、通常のプレイの後に決め直す
+			-- 付いてくる前に、立つ位置からこの距離（スタッド）以内へ来た敵軍の部隊へ向かって交戦する。交戦の条件（SentoHani）
+			-- より狭くして、拠点から遠くへ出ていかない
+			MamoriHani = 32,
+			-- 付いてきてから、追う相手からこの距離（スタッド）以内の敵軍の部隊へ加勢に向かう。前の形（追う相手の横 15〜19 の
+			-- 並びの位置から、交戦を始める距離 30 以内の相手と交戦）と、戦う相手の範囲をほぼ同じにする（広げると、無償で補充する
+			-- 砦の守備へ次々に向かって、兵 20 の部隊がすぐ尽きる。50 のとき、兵 60 の守備と約 10 秒で 15 → 6。2026-11-23 の Studio）
+			KaseiHani = 36,
+			-- 兵がこの数以下の部隊は、自分からは加勢に向かわない（残りの兵を保つ。近づいてきた相手とは今までどおり交戦する）
+			KaseiMinHeisu = 5,
+			-- 向かう相手を替えるのは、別の相手がこの距離（スタッド）以上近いときだけ（行ったり来たりしない）
+			KirikaeSa = 8,
+			-- 付いてきている部隊から追う相手までがこの距離（スタッド）を超えたら、交戦をやめて追う。人物も、部隊がこれより
+			-- 離れている間は追う相手の後ろで戦う。KaseiHani と交戦を始める距離（Kosen 節の StartDistance 30）より広く、
+			-- 人物を直接移す距離（UtsusuKyori 80）より狭い
+			RidatsuKyori = 70,
+			-- 交戦をやめた相手と、交戦を始め直さない秒数（追う相手へ戻る間に捕まり直さない。Kosen 節の RidatsuTime と同じ）
+			RidatsuByo = 6,
+			-- 人物が、陣（自分の部隊の位置）からこの距離（スタッド。体の縁まで）以内の敵軍の下忍へ自分から近づく。
+			-- 攻撃で相手を探す距離（Kogeki の Hani 9）より広い
+			SemeHani = 16,
+			-- 近づいて止まる、相手の体の縁からの距離（スタッド）。斬る瞬間に当たる距離（Kogeki の Todoku 7）より近い
+			SemeMaai = 3,
+			-- 相手のいない間に立つ、陣からの距離（スタッド。人物ごとに違う向き。部隊の真ん中に 4 人が重ならない）
+			JinZure = 4,
 		},
 	},
 

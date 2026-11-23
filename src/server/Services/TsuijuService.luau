@@ -27,6 +27,9 @@
 --     （クライアントが「<名前>が危ない！ 救援を」を出す）
 --   - 誰か 1 人が 0 になったら、その人を倒れた状態（歩かない・攻撃しない・的にならない。体の Attribute の Taoreta）にし、
 --     守る人物の敗北（ShohaiService.hokoku の GoeiShibo）を、その人の ID を添えて 1 回だけ知らせる。決着の後は減らない
+-- - 部隊を付けるステージ（Stages.luau の goeiButai）の人物は、自分の部隊を率いて戦う（#197。butaiSusumeru・hitoSusumeru。
+--   決まりは Tsuiju.luau）。部隊が役割と行き先を選び、人物は部隊の位置を陣にして、近くの敵軍の下忍へ自分から近づく。
+--   付いてくる状態を切り替えても、体力・部隊・兵数はそのまま持ち越す（部隊は 1 回だけ足す）
 -- - 追う相手はパーティのリーダー（出撃メンバーの中にいて、生きている）。いない・倒れている間は生きている出撃メンバーの先頭。
 --   誰もいなければその場で待つ。間隔ごとに、相手の後ろの人物ごとの位置へ Humanoid:MoveTo で歩く。離れすぎ・高さの違いすぎ・
 --   遅れたままのときは、相手の近くへ直接移す
@@ -137,6 +140,11 @@ type Kiroku = {
 	butai: string?,
 	butaiSaki: Vector3?,
 	heisu: number?,
+	-- 部隊の役割（#197。Tsuiju.Yakuwari）と向かっている相手の部隊、人物の陣が部隊の位置か、敵へ近づいているか
+	yakuwari: string?,
+	butaiAite: string?,
+	jinButai: boolean?,
+	semeru: boolean?,
 }
 
 -- 出撃した時刻（os.clock）。人物の部隊は、ButaiService が出撃の配置を読み終えてから足す（BUTAI_MACHI 秒は待つ）
@@ -240,6 +248,9 @@ local function kirikaeru(kiroku: Kiroku, tsuiju: boolean, riyu: string?)
 	kiroku.sakiMoto = nil
 	kiroku.okureSince = nil
 	kiroku.aite = nil
+	-- 部隊の行き先と向かう相手は選び直す（#197。部隊そのもの・兵数・人物の体力はそのまま持ち越す）
+	kiroku.butaiSaki = nil
+	kiroku.butaiAite = nil
 	local karada = kiroku.karada
 	if karada then
 		karada.model:SetAttribute(TsuijuService.ATTRIBUTE, tsuiju)
@@ -561,19 +572,29 @@ local function memberPoints(): { { x: number, z: number } }
 end
 
 -- 人物の部隊（Stages.luau の goeiButai。#159 の PM判断 2026-11-21 18:58）を 1 回進める。まだ無ければ、付いてくる前に立つ位置へ
--- 兵 Tsuiju 節の Butai の Heisu の部隊を足す（将なし・帳簿の外。1 回だけで、全滅しても足し直さない）。出撃メンバー points の
--- 誰かが範囲にいる間だけ交戦させ（離れている間は兵が減らない）、付いてくる間は人物の今の位置へ向かわせる。部隊と人物の間に
--- 閉じた門の壁の線 kabe があれば動かさない（門を越えて移さない）。回数を数える
-local butaiKazu = { tashita = 0, susunda = 0, mon = 0 }
-local function butaiSusumeru(kiroku: Kiroku, points: { { x: number, z: number } }, kabe: { number }, now: number)
+-- 兵 Tsuiju 節の Butai の Heisu の部隊を足す（将なし・帳簿の外。1 回だけで、全滅しても足し直さない。付いてくる状態を
+-- 切り替えても、同じ部隊のまま兵数を持ち越す）。出撃メンバー points の誰かが範囲にいる間だけ交戦させる（離れている間は
+-- 兵が減らない）。
+-- 部隊は役割と行き先を自分で選ぶ（#197。Tsuiju.butaiYakuwariOf）。付いてくる前は立つ位置の近くの敵軍の部隊へ向かい、
+-- いなければ立つ位置を守る。付いてきてからは、追う相手 aite の近くの敵軍の部隊へ加勢し、いなければ相手の後ろの並びの位置へ
+-- 集まる。追う相手が遠くへ離れたら、交戦をやめて追う。部隊と行き先の間に閉じた門の壁の線 kabe があれば動かさない
+-- （門を越えて移さない）。門の向こう・潜んでいる伏兵・増援の部隊は相手にしない。回数を数える
+local butaiKazu = { tashita = 0, susunda = 0, mon = 0, ridatsu = 0, kasei = 0 }
+local function butaiSusumeru(
+	kiroku: Kiroku,
+	points: { { x: number, z: number } },
+	kabe: { number },
+	aite: BasePart?,
+	now: number
+)
 	local params = Config.Tsuiju.Butai
 	local hito = kiroku.hito
 	local butaiId = kiroku.butai
+	local center = KyotenService.centerOf(hito.teigi.kyoten)
 	if not butaiId then
 		if now - startedAt < BUTAI_MACHI or #ButaiService.list() == 0 then
 			return
 		end
-		local center = KyotenService.centerOf(hito.teigi.kyoten)
 		if not center then
 			return
 		end
@@ -597,28 +618,194 @@ local function butaiSusumeru(kiroku: Kiroku, points: { { x: number, z: number } 
 	if not butai then
 		-- 全滅して外れた（足し直さない）
 		kiroku.heisu = 0
+		kiroku.yakuwari = nil
+		kiroku.butaiAite = nil
 		return
 	end
 	kiroku.heisu = butai.heisu
-	local tatakau = not kiroku.taoreta and Tsuiju.chikaiKa(butai.position.x, butai.position.z, points, params.SentoHani)
+	local ichi = butai.position
+	local tatakau = not kiroku.taoreta and Tsuiju.chikaiKa(ichi.x, ichi.z, points, params.SentoHani)
 	ButaiService.setKosenMachi(butaiId, not tatakau)
-	local karada = kiroku.karada
-	if not kiroku.tsuiju or not karada or kiroku.taoreta then
+	if kiroku.taoreta then
 		return
 	end
-	local here = karada.root.Position
-	local saki = Vector3.new(here.X, 0, here.Z)
-	local mae = kiroku.butaiSaki
-	if mae and (saki - mae).Magnitude <= params.Torinaoshi then
-		return
+	-- 相手を探す中心と、相手がいないときの行き先
+	local moto: Tsuiju.Point
+	local modori: Tsuiju.Point
+	if kiroku.tsuiju then
+		if not aite then
+			return
+		end
+		local there = aite.Position
+		local look = aite.CFrame.LookVector
+		local x, z = Tsuiju.sakiOf(there.X, there.Z, look.X, look.Z, hito.ban)
+		x, z = MichiShohekiService.clamp(x, z)
+		moto = { x = there.X, z = there.Z }
+		modori = { x = x, z = z }
+	else
+		if not center then
+			return
+		end
+		local x, z = Tsuiju.tachiOf(center.x, center.z, hito.tachiBan, hito.tachiKazu)
+		moto = { x = x, z = z }
+		modori = moto
 	end
-	if Tsuiju.hedateKa(butai.position.z, here.Z, kabe) then
+	-- 交戦させている間だけ、近くの敵軍の部隊を相手にする（離れている間は、見えない所へ戦いに出ない）
+	local teki: { Tsuiju.Teki } = {}
+	if tatakau then
+		for _, other in ButaiService.list() do
+			if
+				other.gun ~= GUN
+				and other.heisu > 0
+				and not other.fukuhei
+				and ButaiService.zoenOf(other.id) == nil
+				and not Tsuiju.hedateKa(moto.z, other.position.z, kabe)
+				and not Tsuiju.hedateKa(ichi.z, other.position.z, kabe)
+			then
+				table.insert(teki, { id = other.id, x = other.position.x, z = other.position.z })
+			end
+		end
+	end
+	local yakuwari, saki, aiteId =
+		Tsuiju.butaiYakuwariOf(kiroku.tsuiju, moto, modori, ichi, teki, kiroku.butaiAite, butai.heisu)
+	-- 追う相手が遠くへ離れたら、交戦をやめて追う
+	local hx, hz = moto.x - ichi.x, moto.z - ichi.z
+	if Tsuiju.ridatsuKa(kiroku.tsuiju, math.sqrt(hx * hx + hz * hz)) then
+		local kosenAite = ButaiService.aiteListOf(butaiId)
+		if #kosenAite > 0 and ButaiService.ridatsu(butaiId, params.RidatsuByo, kosenAite) then
+			butaiKazu.ridatsu += 1
+		end
+		yakuwari, saki, aiteId = "Shugo", modori, nil
+	end
+	if yakuwari == "Kasei" and kiroku.yakuwari ~= "Kasei" then
+		butaiKazu.kasei += 1
+	end
+	kiroku.yakuwari = yakuwari
+	kiroku.butaiAite = aiteId
+	if Tsuiju.hedateKa(ichi.z, saki.z, kabe) then
 		butaiKazu.mon += 1
 		return
 	end
-	if ButaiService.setMokutekichi(butaiId, { x = here.X, z = here.Z }) then
-		kiroku.butaiSaki = saki
+	local sakiV = Vector3.new(saki.x, 0, saki.z)
+	local mae = kiroku.butaiSaki
+	if mae and (sakiV - mae).Magnitude <= params.Torinaoshi then
+		return
+	end
+	if ButaiService.setMokutekichi(butaiId, saki, nil, nil, aiteId) then
+		kiroku.butaiSaki = sakiV
 		butaiKazu.susunda += 1
+	end
+end
+
+-- 部隊を率いる人物（Stages.luau の goeiButai のステージ）を 1 回進める（#197）。人物は自分の部隊の位置を陣にして、その周りの
+-- 敵軍の下忍へ自分から近づいて戦い、相手がいなければ陣の自分の位置に立つ（Tsuiju.jinOf・hitoSakiOf）。部隊が全滅・門の向こう・
+-- 追う相手から遠い間は、今までどおり追う相手の後ろの並びの位置（付いてくる前は立つ位置）が陣。
+-- 付いてきている間の、追う相手の近くへ直接移す決まり（離れすぎ・高さの違いすぎ・並びの位置から遅れたまま）は今までと同じ。
+-- 歩く先は、ほかの将・人物・プレイヤーの体と重なった分だけよける（#196。Kasanari.luau）
+local function hitoSusumeru(
+	kiroku: Kiroku,
+	karada: Karada,
+	aite: BasePart?,
+	aiteName: string?,
+	kabe: { number },
+	now: number
+)
+	local hito = kiroku.hito
+	local here = karada.root.Position
+	local narabi: Tsuiju.Point
+	if kiroku.tsuiju then
+		kiroku.aite = aiteName
+		if not aite then
+			-- 追う相手がいない間はその場で待つ
+			if kiroku.saki then
+				karada.humanoid:MoveTo(here)
+			end
+			kiroku.saki = nil
+			kiroku.sakiMoto = nil
+			kiroku.okureSince = nil
+			return
+		end
+		local there = aite.Position
+		local moto = kiroku.sakiMoto
+		local saki = kiroku.saki
+		if not saki or not moto or Tsuiju.torinaosuka(there.X - moto.X, there.Z - moto.Z) then
+			local look = aite.CFrame.LookVector
+			local x, z = Tsuiju.sakiOf(there.X, there.Z, look.X, look.Z, hito.ban)
+			x, z = MichiShohekiService.clamp(x, z)
+			saki = Vector3.new(x, there.Y, z)
+			kiroku.saki = saki
+			kiroku.sakiMoto = there
+		end
+		-- 道の障壁の範囲の外へ出た体は、相手の近くへ直接移す
+		if MichiShohekiService.isOutside(here.X, here.Z) then
+			utsusu(kiroku, karada, aite, saki)
+			return
+		end
+		narabi = { x = saki.X, z = saki.Z }
+	else
+		local center = KyotenService.centerOf(hito.teigi.kyoten)
+		if not center then
+			return
+		end
+		local x, z = Tsuiju.tachiOf(center.x, center.z, hito.tachiBan, hito.tachiKazu)
+		narabi = { x = x, z = z }
+	end
+	-- 付いてきていて部隊が集まり直している間（Shugo）は、人物は追う相手の後ろの並びの位置を陣にして先に立ち、部隊がそこへ
+	-- 集まる（直接移された人物が、後ろの部隊へ歩いて戻らない）。加勢の間（Kasei）と付いてくる前は、部隊の位置が陣
+	local butai = if kiroku.butai then ButaiService.get(kiroku.butai) else nil
+	local butaiIchi: Tsuiju.Point? = if butai and not (kiroku.tsuiju and kiroku.yakuwari ~= "Kasei")
+		then butai.position
+		else nil
+	local hedate = butaiIchi ~= nil and Tsuiju.hedateKa(butaiIchi.z, here.Z, kabe)
+	local aiteKyori: number? = nil
+	if butaiIchi and kiroku.tsuiju and aite then
+		local dx, dz = aite.Position.X - butaiIchi.x, aite.Position.Z - butaiIchi.z
+		aiteKyori = math.sqrt(dx * dx + dz * dz)
+	end
+	local jin, jinButai = Tsuiju.jinOf(butaiIchi, hedate, aiteKyori, narabi)
+	local mato: { Tsuiju.Mato } = {}
+	if StageService.getPhase() == "Battle" then
+		for index, target in EnemyService.getTargets("Tekigun") do
+			mato[index] = { x = target.position.X, z = target.position.Z, radius = target.radius }
+		end
+	end
+	local saki, semeAite =
+		Tsuiju.hitoSakiOf({ x = here.X, z = here.Z }, jin, jinButai, hito.ban, mato, Tsuiju.hinshiKa(kiroku.health))
+	kiroku.jinButai = jinButai
+	kiroku.semeru = semeAite ~= nil
+	local dx, dz = saki.x - here.X, saki.z - here.Z
+	if kiroku.tsuiju and aite then
+		-- 遅れは、追う相手の後ろの並びの位置へ向かっている間だけ数える（陣で戦っている間は、離れすぎと高さだけを見る）
+		if jinButai or semeAite or not Tsuiju.okureteiru(math.sqrt(dx * dx + dz * dz)) then
+			kiroku.okureSince = nil
+		elseif not kiroku.okureSince then
+			kiroku.okureSince = now
+		end
+		local okureSince = kiroku.okureSince
+		local there = aite.Position
+		local ax, az = there.X - here.X, there.Z - here.Z
+		local okure = if okureSince then now - okureSince else 0
+		if Tsuiju.utsusuka(math.sqrt(ax * ax + az * az), there.Y - here.Y, okure) then
+			utsusu(kiroku, karada, aite, kiroku.saki or there)
+			return
+		end
+	end
+	local sx, sz = MichiShohekiService.clamp(saki.x, saki.z)
+	-- 道の障壁の間は、壁を回り込む次の点へ歩く
+	local nx, nz = MichiShohekiService.nextPoint(here.X, here.Z, sx, sz)
+	local yoke, aruku = Kasanari.shoModoriSaki(
+		karada.model,
+		{ x = here.X, z = here.Z },
+		KARADA_RADIUS,
+		{ x = sx, z = sz },
+		Config.Tsuiju.Tochaku,
+		{ x = nx, z = nz }
+	)
+	if aruku then
+		if yoke.x ~= nx or yoke.z ~= nz then
+			nx, nz = MichiShohekiService.clamp(yoke.x, yoke.z)
+		end
+		karada.humanoid:MoveTo(Vector3.new(nx, here.Y, nz))
 	end
 end
 
@@ -685,14 +872,19 @@ local function minaosu(now: number)
 			dasu(kiroku, aite, now)
 			karada = kiroku.karada
 		end
-		if karada and kiroku.tsuiju and not kiroku.taoreta then
-			ou(kiroku, karada, aite, aiteName, now)
+		-- 部隊を先に進めて、人物はその位置を陣にする（#197）。部隊を付けないステージの人物は、今までどおり追う相手の後ろへ歩く
+		if butaiAri then
+			butaiSusumeru(kiroku, points, kabe, aite, now)
+		end
+		if karada and not kiroku.taoreta then
+			if butaiAri then
+				hitoSusumeru(kiroku, karada, aite, aiteName, kabe, now)
+			elseif kiroku.tsuiju then
+				ou(kiroku, karada, aite, aiteName, now)
+			end
 		end
 		if karada then
 			kogeki(kiroku, karada, now)
-		end
-		if butaiAri then
-			butaiSusumeru(kiroku, points, kabe, now)
 		end
 		if karada then
 			nafuda(kiroku, karada)
@@ -805,7 +997,7 @@ local function onStarted(info: StageService.StartInfo)
 	stageId = info.stageId
 	startedAt = os.clock()
 	dokoKazu = { susunda = 0, mon = 0 }
-	butaiKazu = { tashita = 0, susunda = 0, mon = 0 }
+	butaiKazu = { tashita = 0, susunda = 0, mon = 0, ridatsu = 0, kasei = 0 }
 	local teigi = Dankai.get(info.stageId)
 	for _, hito in Tsuiju.narabu(if teigi then teigi.tsuiju else nil) do
 		table.insert(kirokuList, {
@@ -832,6 +1024,10 @@ local function onStarted(info: StageService.StartInfo)
 			butai = nil,
 			butaiSaki = nil,
 			heisu = nil,
+			yakuwari = nil,
+			butaiAite = nil,
+			jinButai = nil,
+			semeru = nil,
 		})
 	end
 	-- 前の出撃の瀕死の合図を消す（クライアントは値の変化を見る。空への変化では出さない）
@@ -949,6 +1145,11 @@ local function butaiOf(kiroku: Kiroku): { [string]: any }?
 		machi = ButaiService.kosenMachiOf(butaiId),
 		kosen = ButaiService.aiteOf(butaiId),
 		ichi = { x = maru(butai.position.x), z = maru(butai.position.z) },
+		-- 部隊の役割と向かっている相手、人物の陣が部隊の位置か、人物が敵へ近づいているか（#197）
+		yakuwari = kiroku.yakuwari,
+		aite = kiroku.butaiAite,
+		jin = kiroku.jinButai,
+		semeru = kiroku.semeru,
 	}
 end
 

@@ -10,6 +10,15 @@
 -- - 相手から離れすぎたとき、高さが違いすぎるとき、決まった位置から遠いまま追いつけないときは、相手の近くへ直接移す（utsusuka）
 -- - 付いてくる前も後も、近くの敵軍の下忍の個体を間隔ごとに攻撃する（kogekiDekiruka・kogekiAiteOf・todokuka。#159 の PM判断
 --   2026-11-20 の「立っているだけにしない」の最初の形。上忍・首領は狙わない）
+-- - 人物は自分の部隊を率いる（#197 の本人の試遊 2026-11-23「ただプレイヤーに付く護衛兵扱いではなく、それぞれの軍勢を率いて
+--   共闘する」）。部隊が役割と行き先を選び（butaiYakuwariOf）、人物は部隊の位置を陣にして（jinOf）、その周りの敵軍の下忍へ
+--   自分から近づいて戦う（hitoSakiOf）。
+--   - 付いてくる前（Mamori）は、立つ位置の近くへ来た敵軍の部隊へ向かって交戦し、いなければ立つ位置を守る
+--   - 付いてきてから（Kasei・Shugo）は、追う相手の近くに敵軍の部隊がいれば加勢に向かい、いなければ相手の後ろの自分の
+--     並びの位置へ集まり直す。追う相手が遠くへ離れたら、交戦をやめて追う（ridatsuKa）。集まり直す間は、人物が並びの位置に
+--     先に立ち、部隊がそこへ集まる（TsuijuService）
+--   - 瀕死の人物は敵へ近づかず、陣で戦う（近くへ来た敵は今までどおり攻撃する）
+--   - 役割を切り替えても、体力と部隊の兵数はそのまま（部隊は 1 回だけ足し、作り直さない。TsuijuService）
 -- - 体力を持ち、敵軍の攻撃で減る（ukeru・shoDamageOf。#159 の PM判断 2026-11-21）。誰か 1 人が 0 になったらチームの敗北。
 --   回復はしない。上限の HinshiRate 以下になったら瀕死の合図を 1 回出す（hinshiKa）
 
@@ -214,6 +223,125 @@ function Tsuiju.shoDamageOf(amount: number): number
 		return 0
 	end
 	return math.max(math.round(amount * Config.Tsuiju.Tairyoku.ShoBairitsu), 1)
+end
+
+export type Point = { x: number, z: number }
+
+-- 人物の部隊の役割（#197）。Mamori は付いてくる前に立つ位置を守る、Kasei は近くの敵軍の部隊へ向かう（付いてくる前は迎え撃ち、
+-- 付いてきてからは追う相手のそばの敵への加勢）、Shugo は付いてきていて追う相手の後ろの並びの位置へ集まる
+export type Yakuwari = "Mamori" | "Kasei" | "Shugo"
+
+-- 敵軍の部隊（門の向こう・潜んでいる伏兵・増援を除いたもの）
+export type Teki = { id: string, x: number, z: number }
+
+local function kyoriOf(a: Point, b: Point): number
+	return math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+end
+
+-- 人物の部隊の役割と行き先と、向かう相手の部隊（#197）。tsuiju は付いてきているか。moto は相手を探す中心（付いてくる前は
+-- 立つ位置、付いてきてからは追う相手の位置）、modori は相手がいないときの行き先（付いてくる前は立つ位置、付いてきてからは
+-- 追う相手の後ろの並びの位置）、butai は部隊の今の位置、mae は前に向かっていた相手。
+-- moto から範囲（付いてくる前は MamoriHani、後は KaseiHani。境目は入る）の中の敵軍の部隊のうち、部隊に一番近い相手へ向かう。
+-- 前の相手が範囲に残っていて、一番近い相手との差が KirikaeSa より小さければ前の相手のまま（行ったり来たりしない）。
+-- 付いてきている部隊の兵 heisu が KaseiMinHeisu 以下なら、自分からは向かわない（付いてくる前は、兵が少なくても拠点を守る）
+function Tsuiju.butaiYakuwariOf(
+	tsuiju: boolean,
+	moto: Point,
+	modori: Point,
+	butai: Point,
+	teki: { Teki },
+	mae: string?,
+	heisu: number?
+): (Yakuwari, Point, string?)
+	local params = Config.Tsuiju.Butai
+	if tsuiju and heisu and heisu <= params.KaseiMinHeisu then
+		return "Shugo", { x = modori.x, z = modori.z }, nil
+	end
+	local hani = if tsuiju then params.KaseiHani else params.MamoriHani
+	local best: Teki? = nil
+	local bestKyori = math.huge
+	local maeTeki: Teki? = nil
+	local maeKyori = math.huge
+	for _, each in teki do
+		if kyoriOf(moto, each) <= hani then
+			local kyori = kyoriOf(butai, each)
+			if kyori < bestKyori then
+				best, bestKyori = each, kyori
+			end
+			if each.id == mae then
+				maeTeki, maeKyori = each, kyori
+			end
+		end
+	end
+	if maeTeki and maeKyori - bestKyori < params.KirikaeSa then
+		best = maeTeki
+	end
+	if best then
+		return "Kasei", { x = best.x, z = best.z }, best.id
+	end
+	return if tsuiju then "Shugo" else "Mamori", { x = modori.x, z = modori.z }, nil
+end
+
+-- 付いてきている人物の部隊が、今の交戦をやめて追う相手のほうへ戻るか（#197）。kyori は部隊から追う相手までの水平の距離。
+-- RidatsuKyori より離れたら戻る（追う相手が先へ進んだのに、後ろの交戦に残って置いていかれない）
+function Tsuiju.ridatsuKa(tsuiju: boolean, kyori: number): boolean
+	return tsuiju and kyori > Config.Tsuiju.Butai.RidatsuKyori
+end
+
+-- 人物の陣（戻る位置）と、それが部隊の位置か（#197）。butai は人物の部隊の位置（全滅していれば nil）、hedate は部隊との間に
+-- 閉じた門の壁の線があるか、aiteKyori は部隊から追う相手までの距離（付いてくる前は nil）、narabi は部隊がいないときの位置
+-- （付いてくる前は立つ位置、後は追う相手の後ろの並びの位置）。部隊がいて、門に隔てられず、追う相手から RidatsuKyori 以内
+-- （付いてくる前は問わない）なら部隊の位置。ほかは narabi（部隊が全滅した人物は、今までどおり追う相手の後ろで戦う）
+function Tsuiju.jinOf(butai: Point?, hedate: boolean, aiteKyori: number?, narabi: Point): (Point, boolean)
+	if butai and not hedate and (aiteKyori == nil or aiteKyori <= Config.Tsuiju.Butai.RidatsuKyori) then
+		return { x = butai.x, z = butai.z }, true
+	end
+	return { x = narabi.x, z = narabi.z }, false
+end
+
+-- 陣 jin の周りで戦う人物（今の位置 here、並びの番号 ban）の歩く先と、近づく相手の mato の中の番号（#197）。
+-- 陣から SemeHani 以内（体の縁まで）の敵軍の下忍のうち、人物に一番近い相手の、体の縁から SemeMaai 手前へ近づく（もう
+-- それより近ければ今の位置）。相手がいないか、瀕死（hinshi）なら、陣の周りの自分の位置（陣から JinZure。奇数の番号は -x の側、
+-- 偶数の番号は +x の側で、並びの位置の左右（Narabi の Yoko の符号）と同じ。1・2 番は -z の側、3・4 番は +z の側）。
+-- jinButai が false（陣が並びの位置）なら、陣そのもの
+function Tsuiju.hitoSakiOf(
+	here: Point,
+	jin: Point,
+	jinButai: boolean,
+	ban: number,
+	mato: { Mato },
+	hinshi: boolean
+): (Point, number?)
+	local params = Config.Tsuiju.Butai
+	if not hinshi then
+		local best: number? = nil
+		local bestKyori = math.huge
+		for index, item in mato do
+			if fuchiKyori(item.x - jin.x, item.z - jin.z, item.radius) <= params.SemeHani then
+				local kyori = fuchiKyori(item.x - here.x, item.z - here.z, item.radius)
+				if kyori < bestKyori then
+					best, bestKyori = index, kyori
+				end
+			end
+		end
+		if best then
+			local item = mato[best]
+			if bestKyori <= params.SemeMaai then
+				return { x = here.x, z = here.z }, best
+			end
+			local dx, dz = here.x - item.x, here.z - item.z
+			local nagasa = math.sqrt(dx * dx + dz * dz)
+			local tomaru = item.radius + params.SemeMaai
+			return { x = item.x + dx / nagasa * tomaru, z = item.z + dz / nagasa * tomaru }, best
+		end
+	end
+	if not jinButai then
+		return { x = jin.x, z = jin.z }, nil
+	end
+	local zure = params.JinZure / math.sqrt(2)
+	local yoko = if ban % 2 == 1 then -zure else zure
+	local tate = if (ban - 1) // 2 % 2 == 0 then -zure else zure
+	return { x = jin.x + yoko, z = jin.z + tate }, nil
 end
 
 -- 瀕死の合図の Attribute の文字列（出した回数の連番 kaisu と、人物のキャラクター ID）と、そこから人物を読む関数。

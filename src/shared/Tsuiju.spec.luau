@@ -317,3 +317,174 @@ test(
 		expect(Tsuiju.hedateKa(10, -10, { 50, -30 })).toBe(false)
 	end
 )
+
+-- 人物が自分の部隊を率いて戦う（#197）
+test(
+	"付いてくる前の部隊は、立つ位置の近くへ来た敵軍の部隊へ向かい、いなければ立つ位置を守る（#197）",
+	function()
+		local butai = params.Butai
+		local tachi = { x = 0, z = 0 }
+		local yakuwari, saki, aite = Tsuiju.butaiYakuwariOf(false, tachi, tachi, { x = 2, z = 0 }, {}, nil)
+		expect(yakuwari).toBe("Mamori")
+		expect(saki).toEqual(tachi)
+		expect(aite).toBe(nil)
+		-- 範囲の境目は入る。範囲の外の相手へは出ていかない
+		local teki = { { id = "Teki3", x = butai.MamoriHani, z = 0 }, { id = "Tooi", x = butai.MamoriHani + 1, z = 0 } }
+		yakuwari, saki, aite = Tsuiju.butaiYakuwariOf(false, tachi, tachi, { x = 2, z = 0 }, teki, nil)
+		expect(yakuwari).toBe("Kasei")
+		expect(saki).toEqual({ x = butai.MamoriHani, z = 0 })
+		expect(aite).toBe("Teki3")
+		yakuwari = Tsuiju.butaiYakuwariOf(false, tachi, tachi, { x = 2, z = 0 }, { teki[2] }, nil)
+		expect(yakuwari).toBe("Mamori")
+	end
+)
+
+test(
+	"付いてきている部隊は、追う相手の近くの敵軍の部隊へ加勢し、いなければ相手の後ろの並びの位置へ集まる（#197）",
+	function()
+		local butai = params.Butai
+		local leader = { x = 100, z = 100 }
+		local narabi = { x = 85, z = 103 }
+		local yakuwari, saki, aite = Tsuiju.butaiYakuwariOf(true, leader, narabi, { x = 80, z = 100 }, {}, nil)
+		expect(yakuwari).toBe("Shugo")
+		expect(saki).toEqual(narabi)
+		expect(aite).toBe(nil)
+		-- 追う相手から KaseiHani 以内の相手のうち、部隊に近いほうへ
+		local teki = {
+			{ id = "A", x = 100 + butai.KaseiHani, z = 100 },
+			{ id = "B", x = 100, z = 100 - 30 },
+			{ id = "Tooi", x = 100 + butai.KaseiHani + 1, z = 100 },
+		}
+		yakuwari, saki, aite = Tsuiju.butaiYakuwariOf(true, leader, narabi, { x = 80, z = 100 }, teki, nil)
+		expect(yakuwari).toBe("Kasei")
+		expect(aite).toBe("B")
+		expect(saki).toEqual({ x = 100, z = 70 })
+		-- 付いてくる前より広く探す
+		expect(butai.KaseiHani > butai.MamoriHani).toBe(true)
+		-- 遠い相手しかいなければ集まる
+		yakuwari = Tsuiju.butaiYakuwariOf(true, leader, narabi, { x = 80, z = 100 }, { teki[3] }, nil)
+		expect(yakuwari).toBe("Shugo")
+		-- 兵が少ない部隊は、自分からは加勢に向かわない。付いてくる前は、兵が少なくても拠点を守って向かう
+		yakuwari = Tsuiju.butaiYakuwariOf(true, leader, narabi, { x = 80, z = 100 }, teki, nil, butai.KaseiMinHeisu)
+		expect(yakuwari).toBe("Shugo")
+		yakuwari = Tsuiju.butaiYakuwariOf(true, leader, narabi, { x = 80, z = 100 }, teki, nil, butai.KaseiMinHeisu + 1)
+		expect(yakuwari).toBe("Kasei")
+		yakuwari = Tsuiju.butaiYakuwariOf(false, leader, leader, leader, { teki[2] }, nil, 1)
+		expect(yakuwari).toBe("Kasei")
+		expect(butai.KaseiMinHeisu >= 1 and butai.KaseiMinHeisu < butai.Heisu).toBe(true)
+		-- 加勢の範囲は、交戦を始める距離より広い（向かった先で交戦が始まる）
+		expect(butai.KaseiHani > Config.Kosen.StartDistance).toBe(true)
+	end
+)
+
+test(
+	"向かう相手は、別の相手が KirikaeSa 以上近いときだけ替える。前の相手が範囲から出たら替える（#197）",
+	function()
+		local butai = params.Butai
+		local leader = { x = 0, z = 0 }
+		local here = { x = 0, z = 0 }
+		local teki = { { id = "Mae", x = 20, z = 0 }, { id = "Chikai", x = 0, z = 20 - butai.KirikaeSa + 1 } }
+		local _, _, aite = Tsuiju.butaiYakuwariOf(true, leader, leader, here, teki, "Mae")
+		expect(aite).toBe("Mae")
+		teki[2].z = 20 - butai.KirikaeSa
+		_, _, aite = Tsuiju.butaiYakuwariOf(true, leader, leader, here, teki, "Mae")
+		expect(aite).toBe("Chikai")
+		teki[1].x = butai.KaseiHani + 5
+		teki[2].z = 30
+		_, _, aite = Tsuiju.butaiYakuwariOf(true, leader, leader, here, teki, "Mae")
+		expect(aite).toBe("Chikai")
+	end
+)
+
+test(
+	"付いてきている部隊は、追う相手が RidatsuKyori より離れたら交戦をやめて追う。付いてくる前はやめない（#197）",
+	function()
+		local butai = params.Butai
+		expect(Tsuiju.ridatsuKa(true, butai.RidatsuKyori)).toBe(false)
+		expect(Tsuiju.ridatsuKa(true, butai.RidatsuKyori + 1)).toBe(true)
+		expect(Tsuiju.ridatsuKa(false, 999)).toBe(false)
+		-- 加勢に向かった先（追う相手から KaseiHani、交戦は StartDistance 手前で始まる）で、すぐにはやめない
+		expect(butai.RidatsuKyori > butai.KaseiHani).toBe(true)
+		-- 人物を追う相手の近くへ直接移す距離より先に、部隊が追い始める
+		expect(butai.RidatsuKyori < params.UtsusuKyori).toBe(true)
+		expect(butai.RidatsuByo > 0).toBe(true)
+		expect(butai.MamoriHani <= butai.SentoHani).toBe(true)
+		expect(butai.KirikaeSa > 0).toBe(true)
+	end
+)
+
+test(
+	"人物の陣は、部隊がいて門に隔てられず追う相手から離れすぎていなければ部隊の位置。ほかは並びの位置（#197）",
+	function()
+		local butai = params.Butai
+		local narabi = { x = 5, z = 5 }
+		local ichi = { x = 30, z = -10 }
+		local jin, jinButai = Tsuiju.jinOf(ichi, false, 20, narabi)
+		expect(jin).toEqual(ichi)
+		expect(jinButai).toBe(true)
+		-- 付いてくる前（追う相手までの距離なし）も部隊の位置
+		jin, jinButai = Tsuiju.jinOf(ichi, false, nil, narabi)
+		expect(jinButai).toBe(true)
+		-- 部隊が全滅・門の向こう・追う相手から遠い
+		jin, jinButai = Tsuiju.jinOf(nil, false, nil, narabi)
+		expect(jin).toEqual(narabi)
+		expect(jinButai).toBe(false)
+		jin, jinButai = Tsuiju.jinOf(ichi, true, 20, narabi)
+		expect(jinButai).toBe(false)
+		jin, jinButai = Tsuiju.jinOf(ichi, false, butai.RidatsuKyori + 1, narabi)
+		expect(jin).toEqual(narabi)
+		expect(jinButai).toBe(false)
+	end
+)
+
+test(
+	"人物は、陣の近くの敵軍の下忍へ自分から近づき、攻撃の届く手前で止まる。相手がいなければ陣の周りの自分の位置（#197）",
+	function()
+		local butai = params.Butai
+		local jin = { x = 0, z = 0 }
+		-- 陣から SemeHani 以内（体の縁まで）の相手だけ。人物に一番近い相手へ
+		local mato = {
+			{ x = butai.SemeHani + 1, z = 0, radius = 1 },
+			{ x = 0, z = 12, radius = 1 },
+			{ x = butai.SemeHani + 3, z = 0, radius = 1 },
+		}
+		local saki, aite = Tsuiju.hitoSakiOf({ x = 10, z = 0 }, jin, true, 1, mato, false)
+		expect(aite).toBe(1)
+		chikai(saki.x, butai.SemeHani + 1 - 1 - butai.SemeMaai)
+		chikai(saki.z, 0)
+		-- 止まる位置は、斬る瞬間に当たる距離の内
+		expect(butai.SemeMaai < params.Kogeki.Todoku).toBe(true)
+		expect(butai.SemeHani > params.Kogeki.Hani).toBe(true)
+		-- もう手前の距離より近ければ動かない
+		saki, aite = Tsuiju.hitoSakiOf({ x = 0, z = 12 - 1 - butai.SemeMaai + 0.5 }, jin, true, 1, mato, false)
+		expect(aite).toBe(2)
+		chikai(saki.x, 0)
+		chikai(saki.z, 12 - 1 - butai.SemeMaai + 0.5)
+		-- 範囲の外の相手しかいなければ、陣の周りの自分の位置。番号ごとに違う向き
+		local tooi = { mato[3] }
+		local seen: { Tsuiju.Point } = {}
+		for ban = 1, 4 do
+			local ichi, nashi = Tsuiju.hitoSakiOf({ x = 10, z = 0 }, jin, true, ban, tooi, false)
+			expect(nashi).toBe(nil)
+			chikai(math.sqrt(ichi.x * ichi.x + ichi.z * ichi.z), butai.JinZure)
+			for _, other in seen do
+				expect(math.sqrt((ichi.x - other.x) ^ 2 + (ichi.z - other.z) ^ 2) > 3).toBe(true)
+			end
+			table.insert(seen, ichi)
+			-- 左右は、追う相手の後ろの並びの位置（Narabi の Yoko の符号）と同じ側
+			expect(ichi.x * params.Narabi[ban].Yoko > 0).toBe(true)
+		end
+		-- 陣が並びの位置（部隊がいない）なら、陣そのもの
+		saki, aite = Tsuiju.hitoSakiOf({ x = 10, z = 0 }, jin, false, 2, tooi, false)
+		expect(saki).toEqual(jin)
+	end
+)
+
+test("瀕死の人物は敵へ近づかず、陣の自分の位置で戦う（#197）", function()
+	local butai = params.Butai
+	local jin = { x = 0, z = 0 }
+	local mato = { { x = 8, z = 0, radius = 1 } }
+	local saki, aite = Tsuiju.hitoSakiOf({ x = 3, z = 0 }, jin, true, 1, mato, true)
+	expect(aite).toBe(nil)
+	chikai(math.sqrt(saki.x * saki.x + saki.z * saki.z), butai.JinZure)
+end)
