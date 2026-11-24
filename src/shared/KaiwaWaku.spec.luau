@@ -71,15 +71,20 @@ end
 
 describe("KaiwaWaku.kihonOf", function()
 	test(
-		"本人の画像の大きさ（986×681）で、上部の戦況の帯の下・左端から画面の 7 割までに置き、本文は 24〜28",
+		"本人の画像の大きさ（986×681）で、上部の戦況の帯の下・左端から置く。幅は画面の 7 割までの幅に枠を低くする倍率を掛け、本文は下限の 20（倍率の前は 24〜28）",
 		function()
 			local input = pcOf(986, 681)
 			local waku = KaiwaWaku.kihonOf(input)
 			equal(waku.x, HASHI)
 			equal(waku.y, input.jokyo.y + input.jokyo.height + P.Aida)
-			near(waku.x + waku.width, 986 * P.MigiWariai, 1e-6)
+			near(waku.width, (986 * P.MigiWariai - HASHI) * P.MotoBai, 1e-6)
 			truthy(waku.x + waku.width <= input.minimap.x - P.Aida)
-			truthy(waku.moji >= 24 and waku.moji <= 28)
+			equal(waku.moji, P.MojiMin)
+			local mae = table.clone(P)
+			mae.MotoBai = 1
+			local moto = KaiwaWaku.kihonOf(input, mae)
+			near(moto.x + moto.width, 986 * P.MigiWariai, 1e-6)
+			truthy(moto.moji >= 24 and moto.moji <= 28)
 			falsy(waku.shita)
 		end
 	)
@@ -101,11 +106,14 @@ describe("KaiwaWaku.kihonOf", function()
 		end
 	)
 
-	test("広い窓は HabaMax で止め、高い窓の本文は MojiMax で止める", function()
-		local waku = KaiwaWaku.kihonOf(pcOf(2560, 1382))
-		equal(waku.width, P.HabaMax)
-		equal(waku.moji, P.MojiMax)
-	end)
+	test(
+		"広い窓は HabaMax（に枠を低くする倍率を掛けた幅）で止め、高い窓の本文は MojiMax で止める",
+		function()
+			local waku = KaiwaWaku.kihonOf(pcOf(2560, 1382))
+			near(waku.width, P.HabaMax * P.MotoBai, 1e-6)
+			equal(waku.moji, P.MojiMax)
+		end
+	)
 
 	test(
 		"タッチの配置では、左上の撃破数と秘計の枚の右・ミニマップの左に置き、本文は 20 以上のまま",
@@ -173,8 +181,8 @@ describe("KaiwaWaku.takasaOf", function()
 		local takasa = KaiwaWaku.takasaOf(waku, waku.moji, waku.moji, true)
 		truthy(takasa >= waku.kao + waku.yohaku + waku.yohakuShita)
 		truthy(takasa >= math.ceil(waku.moji * P.GyoTakasa) * P.GyoMin + waku.yohaku + waku.yohakuShita)
-		-- 本人の白枠の高さ（126）を約 85% に詰めた高さ（107）の近く
-		truthy(takasa >= 95 and takasa <= 115)
+		-- 本人の白枠の高さ（126）を約 85% に詰め（107）、枠を低くする倍率（0.78。#159 の 2026-11-24）を掛けた高さ（約 83）の近く
+		truthy(takasa >= 72 and takasa <= 92)
 	end)
 
 	-- #125・#126 の PM判断 2026-11-10 22:42（本人「15%ぐらい高さを低く。位置は top を維持」）。詰める前の値と比べる
@@ -204,11 +212,19 @@ describe("KaiwaWaku.takasaOf", function()
 		end
 	end)
 
-	test("PC 1366×763 相当（本文 29）の短い文は 137 から 116 へ", function()
-		local ima = KaiwaWaku.kihonOf(pcOf(1366, 763))
-		equal(ima.moji, 29)
-		equal(KaiwaWaku.takasaOf(ima, ima.moji, ima.moji, true), 116)
-	end)
+	test(
+		"PC 1366×763 相当の短い文は 137 から 116 へ（本文 29）、枠を低くする倍率でさらに 92 へ（本文 23。#159 の 2026-11-24）",
+		function()
+			local mae = table.clone(P)
+			mae.MotoBai = 1
+			local moto = KaiwaWaku.kihonOf(pcOf(1366, 763), mae)
+			equal(moto.moji, 29)
+			equal(KaiwaWaku.takasaOf(moto, moto.moji, moto.moji, true, mae), 116)
+			local ima = KaiwaWaku.kihonOf(pcOf(1366, 763))
+			equal(ima.moji, 23)
+			equal(KaiwaWaku.takasaOf(ima, ima.moji, ima.moji, true), 92)
+		end
+	)
 
 	test("行が増えると枠が伸びる", function()
 		local gyo = math.ceil(waku.moji * P.GyoTakasa)
@@ -292,7 +308,7 @@ describe("KaiwaWaku.namaeAwaseOf", function()
 		"英語の一番長い名前（Allied Commander Hayate）は、狭い画面だけ名前を小さくして1行に収め、本文と枠の高さは変えない",
 		function()
 			-- { 本文の文字, 名前の文字 }
-			local kitai = { { 20, 17 }, { 26, 25 }, { 29, 29 }, { 26, 26 } }
+			local kitai = { { 20, 17 }, { 20, 20 }, { 23, 23 }, { 20, 20 } }
 			for index, gamen in GAMEN do
 				local waku = KaiwaWaku.kihonOf(gamen.input)
 				local awase = KaiwaWaku.namaeAwaseOf(waku, EIGO, true, measure)
@@ -390,8 +406,10 @@ local Sumiobi = require("./Sumiobi")
 -- Roblox のトップバーの高さ（安全な範囲より上。今の Roblox は 58）
 local TOPBAR = 58
 -- PC 1920×1080 とタブレット 1180×820 の、今までの置き方の値（スマホの配置を足しても変わらないことを見る）
-local PC_1920 = { x = 24, y = 24, width = 1040, moji = 36, kao = 119, takasa = 142 }
-local TABLET_1180 = { x = 320, y = 84, width = 628, moji = 31, kao = 102, takasa = 122 }
+-- 枠を低くする倍率（MotoBai 0.78。#159 の 2026-11-24）の後の値。前は PC が幅 1040・本文 36・顔 119・高さ 142、
+-- タブレットが本文 31・顔 102・高さ 122（タブレットの幅は隣の部品で決まるので変わらない）
+local PC_1920 = { x = 24, y = 24, width = 1040 * P.MotoBai, moji = 32, kao = 106, takasa = 128 }
+local TABLET_1180 = { x = 320, y = 84, width = 628, moji = 24, kao = 79, takasa = 97 }
 
 type Sumaho = {
 	input: KaiwaWaku.Input,
@@ -753,69 +771,78 @@ describe("KaiwaWaku.kihonOf（スマホの右上）", function()
 	)
 end)
 
-describe("KaiwaWaku.kihonOf の枠の倍率（#159 の本人の決定 2026-11-24「枠を低く」）", function()
-	test(
-		"倍率を渡さない・1 を渡したときは、今までの枠とまったく同じ（伊賀1 などは変わらない）",
-		function()
-			for _, size in { { 800, 600 }, { 986, 681 }, { 1366, 763 }, { 1920, 1022 } } do
-				local moto = KaiwaWaku.kihonOf(pcOf(size[1], size[2]))
-				local ichi = pcOf(size[1], size[2])
-				ichi.bairitsu = 1
-				testkit.expect(KaiwaWaku.kihonOf(ichi)).toEqual(moto)
+describe(
+	"KaiwaWaku.kihonOf の枠を低くする倍率（#159 の本人の決定 2026-11-24「B 枠を低く」。どのステージも共通）",
+	function()
+		local mae = table.clone(P)
+		mae.MotoBai = 1
+
+		test("倍率は 0.78 の 1 つだけで、ステージごとの値は無い", function()
+			equal(P.MotoBai, 0.78)
+			equal((Config :: any).GamenChosei, nil)
+		end)
+
+		test(
+			"PC の置き方は、左上はそのまま、幅・文字・顔・余白・高さがそろって小さくなり、ミニマップには掛からない",
+			function()
+				for _, size in { { 1179, 761 }, { 1366, 763 }, { 1468, 688 }, { 1920, 1022 } } do
+					local input = pcOf(size[1], size[2])
+					local moto = KaiwaWaku.kihonOf(input, mae)
+					local waku = KaiwaWaku.kihonOf(input)
+					equal(waku.x, moto.x)
+					equal(waku.y, moto.y)
+					near(waku.width, moto.width * P.MotoBai, 1e-6)
+					truthy(waku.moji < moto.moji)
+					truthy(waku.moji >= P.MojiMin)
+					truthy(waku.kao < moto.kao)
+					truthy(waku.yohaku <= moto.yohaku)
+					truthy(waku.x + waku.width <= input.minimap.x - P.Aida)
+					-- 短い文の枠の高さが、2 割ほど低くなる
+					local takasaMoto = KaiwaWaku.takasaOf(moto, 0, moto.moji, true, mae)
+					local takasa = KaiwaWaku.takasaOf(waku, 0, waku.moji, true)
+					truthy(takasa < takasaMoto)
+					truthy(takasa > takasaMoto * 0.7)
+					-- 本文の 1 行に MojiRetsu 文字は入る
+					truthy(KaiwaWaku.honbunHabaOf(waku, true) >= waku.moji * P.MojiRetsu)
+				end
 			end
-		end
-	)
+		)
 
-	test(
-		"倍率 0.78 で、左上はそのまま、幅・文字・顔・余白・高さがそろって小さくなり、ミニマップには掛からない",
-		function()
-			local bai = Config.GamenChosei.KaiwaWakuBai.Iga2Shin
-			equal(bai, 0.78)
-			for _, size in { { 1179, 761 }, { 1366, 763 }, { 1920, 1022 } } do
-				local moto = KaiwaWaku.kihonOf(pcOf(size[1], size[2]))
-				local input = pcOf(size[1], size[2])
-				input.bairitsu = bai
-				local waku = KaiwaWaku.kihonOf(input)
-				equal(waku.x, moto.x)
-				equal(waku.y, moto.y)
-				near(waku.width, moto.width * bai, 1e-6)
-				truthy(waku.moji < moto.moji)
-				truthy(waku.moji >= P.MojiMin)
-				truthy(waku.kao < moto.kao)
-				truthy(waku.yohaku <= moto.yohaku)
-				truthy(waku.x + waku.width <= input.minimap.x - P.Aida)
-				-- 短い文（1 行）の枠の高さが、2 割ほど低くなる
-				local takasaMoto = KaiwaWaku.takasaOf(moto, 0, moto.moji, true)
-				local takasa = KaiwaWaku.takasaOf(waku, 0, waku.moji, true)
-				truthy(takasa < takasaMoto)
-				truthy(takasa > takasaMoto * 0.7)
-				-- 本文の 1 行に MojiRetsu 文字は入る
-				truthy(KaiwaWaku.honbunHabaOf(waku, true) >= waku.moji * P.MojiRetsu)
+		test(
+			"小さい窓では、文字は下限より小さくならず、幅は HabaSaishou より狭くならない",
+			function()
+				local waku = KaiwaWaku.kihonOf(pcOf(800, 600))
+				equal(waku.moji, P.MojiMin)
+				truthy(waku.width >= P.HabaSaishou)
 			end
-		end
-	)
+		)
 
-	test(
-		"小さい窓では、文字は下限より小さくならず、幅は HabaSaishou より狭くならない",
-		function()
-			local input = pcOf(800, 600)
-			input.bairitsu = 0.78
-			local waku = KaiwaWaku.kihonOf(input)
-			equal(waku.moji, P.MojiMin)
-			truthy(waku.width >= P.HabaSaishou)
-		end
-	)
+		test(
+			"タッチの配置（左上の部品の右に置く画面）は、幅を変えずに文字だけ小さくする。文字が下限の狭い画面は、今までとまったく同じ枠",
+			function()
+				-- タブレット: 文字が小さくなって枠が低くなる。幅はミニマップの左まで
+				local tablet = touchOf(1180, 820, false, true)
+				local motoT = KaiwaWaku.kihonOf(tablet, mae)
+				local imaT = KaiwaWaku.kihonOf(tablet)
+				equal(imaT.x, motoT.x)
+				equal(imaT.width, motoT.width)
+				truthy(imaT.moji < motoT.moji)
+				-- 狭い画面（文字が下限）は変わらない
+				for _, c in { { 724, 354 }, { 812, 375 }, { 560, 240 } } do
+					local input = touchOf(c[1], c[2], true, false)
+					expect(KaiwaWaku.kihonOf(input)).toEqual(KaiwaWaku.kihonOf(input, mae))
+				end
+			end
+		)
 
-	test(
-		"スマホの右上の小さい枠には掛けない（スマホの表示はどのステージも同じ）",
-		function()
+		test("スマホの右上の小さい枠には掛けない（今のスマホの枠のまま）", function()
 			for _, size in SUMAHO do
-				local moto = sumahoOf(size[1], size[2], TOPBAR, false)
-				local kaeta = sumahoOf(size[1], size[2], TOPBAR, false)
-				kaeta.input.bairitsu = 0.78
-				testkit.expect(KaiwaWaku.kihonOf(kaeta.input)).toEqual(KaiwaWaku.kihonOf(moto.input))
-				equal(KaiwaWaku.kihonOf(kaeta.input).basho ~= nil, true)
+				local sumaho = sumahoOf(size[1], size[2], TOPBAR, false)
+				local waku = KaiwaWaku.kihonOf(sumaho.input)
+				expect(waku).toEqual(KaiwaWaku.kihonOf(sumaho.input, mae))
+				truthy(waku.basho ~= nil)
+				equal(waku.moji, P.MojiMin)
 			end
-		end
-	)
-end)
+		end)
+	end
+)

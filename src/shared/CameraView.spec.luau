@@ -1,6 +1,7 @@
 --!strict
 local CameraView = require("./CameraView")
 local Config = require("./Config")
+local RemoteSchema = require("./RemoteSchema")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -171,3 +172,28 @@ test("Config の値は受け付ける範囲に収まる", function()
 	-- 下忍の個体を視界の中でも出し入れしてよい距離は、見えないとみなす距離より近い（視界の判定が効く距離が残る）
 	expect(Config.GeninKotai.PopDistance < p.FarDistance).toBe(true)
 end)
+
+test(
+	"注視点を上へ寄せるのは戦闘のフェーズで戦場にいる間だけ。ロビー・イベントシーン・決着・リザルト・待機中は 0（#159 の本人の決定 2026-11-24。どのステージも共通）",
+	function()
+		expect(Config.CameraView.ChushiUe).toBe(1.5)
+		expect(CameraView.chushiUeOf("Battle", false)).toBe(1.5)
+		for _, phase in { "Lobby", "EventScene", "Ketchaku", "Result" } do
+			expect(CameraView.chushiUeOf(phase, false)).toBe(0)
+		end
+		expect(CameraView.chushiUeOf(nil, false)).toBe(0)
+		expect(CameraView.chushiUeOf("Battle", true)).toBe(0)
+		-- フェーズの名前は、パーティーの状態に載せるフェーズ（RemoteSchema.Phase）の全部を見ている
+		local phases = {}
+		for _, phase in RemoteSchema.phases do
+			phases[phase] = CameraView.chushiUeOf(phase, false)
+		end
+		expect(phases).toEqual({ Lobby = 0, EventScene = 0, Battle = 1.5, Ketchaku = 0, Result = 0 })
+		-- 値は Config から。負の値は 0
+		local p = table.clone(Config.CameraView)
+		p.ChushiUe = 2
+		expect(CameraView.chushiUeOf("Battle", false, p)).toBe(2)
+		p.ChushiUe = -1
+		expect(CameraView.chushiUeOf("Battle", false, p)).toBe(0)
+	end
+)

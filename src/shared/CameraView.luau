@@ -126,4 +126,16 @@ function CameraView.seenByAny(views: { View }, point: vector, margin: number, fa
 	return false
 end
 
+-- 戦闘の間、カメラの注視点を体の真上へ寄せる高さ（#159 の本人の決定 2026-11-24「D 注視点を上へ」。CameraView 節の
+-- ChushiUe。どのステージも共通）。phase はパーティーの状態のフェーズ（RemoteSchema.Phase。分からなければ nil）、waiting は
+-- 自分が待機中か。寄せるのは戦闘のフェーズで戦場にいる間だけで、ロビー・イベントシーン・決着（勝敗の演出と勝利の会話）・
+-- リザルトと、待機中は 0（それらのカメラは今までどおり）
+function CameraView.chushiUeOf(phase: string?, waiting: boolean, params: Params?): number
+	local p = params or Config.CameraView
+	if phase ~= "Battle" or waiting then
+		return 0
+	end
+	return math.max(p.ChushiUe, 0)
+end
+
 return CameraView

@@ -1117,27 +1117,38 @@ test(
 		-- { 幅, 高さ, 行, 節目の帯の上端と下端と寄った高さ, 秘計の帯の上端と下端と寄った高さ }
 		for _, c in
 			{
-				{ 1179, 761, 2, 159, 279, 19, 207, 325, 55 },
-				{ 1179, 761, 3, 190, 310, 50, 238, 356, 86 },
-				{ 986, 681, 2, 205, 305, 77, 245, 344, 105 },
+				-- 会話の枠を低くした後の値（KaiwaWaku 節の MotoBai 0.78。#159 の本人の決定 2026-11-24）。前は順に
+				-- 159・279・19・207・325・55 / 190・310・50・238・356・86 / 205・305・77・245・344・105。
+				-- 1179×761 の 2 行の枠は低くなって節目の帯に掛からなくなり、節目の帯は寄せない（寄った高さ 0）
+				{ 1179, 761, 2, 140, 259, 0, 183, 301, 31 },
+				{ 1179, 761, 3, 160, 280, 20, 208, 326, 56 },
+				{ 986, 681, 2, 180, 280, 52, 220, 319, 80 },
 			}
 		do
 			local width, height = c[1], c[2]
 			local kaiwa = pcKaiwaOf(width, height, c[3])
 			for index, shurui in { "Fushime", "Hikei" } :: { Sumiobi.Shurui } do
 				local moto = Sumiobi.pcOkibaOf(shurui, width, height, 3, 3) :: Sumiobi.Okiba
-				-- 枠の無いときの置き場所は枠に掛かる（寄せないと重なる）
-				expect(Sumiobi.kaiwaKakaruOf(shurui, moto, kaiwa)).toBe(true)
+				local at = 4 + (index - 1) * 3
+				-- 枠の無いときの置き場所が枠に掛かる組は、寄せないと重なる。掛からない組（寄った高さ 0）は元の場所のまま
+				local kakaru = c[at + 2] > 0
+				expect(Sumiobi.kaiwaKakaruOf(shurui, moto, kaiwa)).toBe(kakaru)
 				local okiba = Sumiobi.pcOkibaOf(shurui, width, height, 3, 3, kaiwa) :: Sumiobi.Okiba
 				expect(kaiwaShippai(shurui, okiba, kaiwa, width, height, Config.SmallScreen.Gap)).toBe(nil)
 				expect(okiba.scale).toBeNear(moto.scale, 1e-9)
 				local obi = Sumiobi.obiOf(shurui, okiba)
-				local at = 4 + (index - 1) * 3
 				expect(obi.y).toBeNear(c[at], 1)
 				expect(obi.y + obi.height).toBeNear(c[at + 1], 1)
 				expect(Sumiobi.kaiwaOshiOf(shurui, okiba, moto)).toBeNear(c[at + 2], 1)
-				-- 枠の下に Gap あけて箱を置く
-				expect(Sumiobi.hakoOf(shurui, okiba).y).toBeNear(kaiwa.y + kaiwa.height + Config.SmallScreen.Gap, 1e-6)
+				if kakaru then
+					-- 枠の下に Gap あけて箱を置く
+					expect(Sumiobi.hakoOf(shurui, okiba).y).toBeNear(
+						kaiwa.y + kaiwa.height + Config.SmallScreen.Gap,
+						1e-6
+					)
+				else
+					expect(okiba).toEqual(moto)
+				end
 			end
 		end
 	end
@@ -1174,7 +1185,7 @@ test(
 				end
 			end
 		end
-		-- 模擬 986×681 の節目は、枠の下に Gap あけて箱を置く（2 行の枠で帯の上端が 70 下へ寄る）
+		-- 模擬 986×681 の節目は、枠の下に Gap あけて箱を置く（2 行の枠で帯の上端が 45 下へ寄る。枠を低くする前は 70）
 		local layout = TouchLayout.compute(986, 681, nil, false, true)
 		local kaiwa = touchKaiwaOf(layout, 2)
 		local moto = Sumiobi.touchOkibaOf("Fushime", layout, 3) :: Sumiobi.Okiba
@@ -1183,7 +1194,7 @@ test(
 			kaiwa.y + kaiwa.height + Config.TouchControls.Gap * layout.scale,
 			1e-6
 		)
-		expect(Sumiobi.kaiwaOshiOf("Fushime", okiba, moto)).toBeNear(70, 1)
+		expect(Sumiobi.kaiwaOshiOf("Fushime", okiba, moto)).toBeNear(45, 1)
 	end
 )
 
@@ -1525,8 +1536,10 @@ test(
 		-- 15081（置ける組は 74531）。端末の判断のスマホは 0、小さい画面のタブレットの判断は 170（会話 3 行 34・4 行 136）、
 		-- 窓口のタブレットは 7346、判断を渡さない配置は 7565（会話 2 行 1392・3 行 2679・4 行 3494）。会話なしはどの画面も置ける
 		-- （#144 の PM判断 2026-11-13 15:46「全文通知を打ち切って欠落させる処理は別途確認」の数。減らしたら数を直す）
-		expect(#okenai).toBe(15081)
-		expect(kazu.okiba).toBe(74531)
+		-- 会話の枠を低くした後の数（KaiwaWaku 節の MotoBai 0.78。#159 の本人の決定 2026-11-24。枠が低くなった分、掛かる組が減った）:
+		-- 置けない組 15081 → 15073、置ける組 74531 → 74539（上の文の内訳は低くする前）
+		expect(#okenai).toBe(15073)
+		expect(kazu.okiba).toBe(74539)
 		for _, label in okenai do
 			if not string.find(label, "会話%d行") or string.find(label, "^窓口スマホ") then
 				error(`{label}: 帯を置けない`)
@@ -1547,16 +1560,18 @@ test(
 	"操作ボタンの無い PC の配置は、帯を下へ伸ばせる高さが 2026-11-12（7b7b281）の値のままで、ButtonAida を引かず、上へは伸ばさない（#144 の PM判断 2026-11-13 11:46）",
 	function()
 		-- 期待値は 7b7b281 の pcNobiYochiOf の値（見本のピクセル。窓の幅・高さ・右下の秘計の枚・会話の枠 2 行を出しているか）。
-		-- 800x500 は帯の真下に右下の連続撃破の帯があり、a0967d7 では ButtonAida の分だけ小さい 262.4 だった
+		-- 800x500 は帯の真下に右下の連続撃破の帯があり、a0967d7 では ButtonAida の分だけ小さい 262.4 だった。
+		-- 会話の枠を出している組の 1280x720・1000x760・1920x1080 は、枠を低くした（KaiwaWaku 節の MotoBai 0.78。#159 の
+		-- 2026-11-24）分だけ帯が上にあり、伸ばせる高さが増えた（前は 292・468.48・348）。式は 7b7b281 のまま
 		local cases: { { any } } = {
 			{ 800, 500, 0, false, 268.8 },
 			{ 800, 500, 0, true, 186.352941 },
 			{ 1280, 720, 3, false, 360 },
-			{ 1280, 720, 3, true, 292 },
+			{ 1280, 720, 3, true, 316 },
 			{ 1000, 760, 3, false, 515.697778 },
-			{ 1000, 760, 3, true, 468.48 },
+			{ 1000, 760, 3, true, 499.2 },
 			{ 1920, 1080, 2, false, 392 },
-			{ 1920, 1080, 2, true, 348 },
+			{ 1920, 1080, 2, true, 357.333333 },
 			{ 640, 480, 1, false, 220 },
 			{ 640, 480, 1, true, 189.052632 },
 		}

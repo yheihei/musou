@@ -60,9 +60,6 @@ export type Input = {
 	topbar: { height: number, left: number, right: number }?,
 	-- 右上に置くときに掛けられない、ほかの部品（中にいる拠点の固定札）
 	yokeru: { Rect }?,
-	-- 今までの置き方（Moto）の枠の大きさに掛ける倍率（#159 の本人の決定 2026-11-24「枠を低く」。GamenChosei.luau。
-	-- 省くと 1）。文字・顔・余白・幅をそろって小さくし、左上の位置は変えない。スマホの右上の小さい枠には掛けない
-	bairitsu: number?,
 }
 
 -- 枠の置き場所の名前。Moto は今までの置き方（戦況の帯の下・ミニマップの左）、Ue はスマホの右上（ミニマップの上）、
@@ -223,11 +220,14 @@ function KaiwaWaku.kihonOf(input: Input, params: Config.KaiwaWakuSection?): Waku
 	if migiue and migiue.x < right and rightOf(migiue) > x and bottomOf(migiue) + p.Aida > y then
 		y = bottomOf(migiue) + p.Aida
 	end
-	-- 枠を小さくするステージ（bairitsu）は、幅と文字へ同じ倍率を掛ける（顔と余白は文字から決まるので、そろって小さくなる）。
-	-- 文字は下限より小さくしない。幅は、もとの幅が足りる限り HabaSaishou より狭くしない
-	local bai = math.clamp(input.bairitsu or 1, 0, 1)
+	-- 枠を低くする倍率（MotoBai。#159 の本人の決定 2026-11-24「枠を低く」。どのステージも共通）を文字へ掛ける。顔と余白は
+	-- 文字から決まるので、そろって小さくなる。文字は下限より小さくしない。幅にも同じ倍率を掛けるのは、PC の置き方
+	-- （左上の部品 hidariue の無い画面）だけ。タッチの配置（タブレットと、端末の判断を渡さない配置）は、幅が隣の部品で
+	-- 決まっていて狭いので、幅は変えない（文字が下限の画面では、枠は今までと同じ）。スマホの右上の小さい枠
+	-- （上の sumahoOf）には掛けない
+	local bai = math.clamp(p.MotoBai, 0, 1)
 	local moto = math.max(right - x, 0)
-	local width = if bai < 1 then math.max(moto * bai, math.min(moto, p.HabaSaishou)) else moto
+	local width = if hidariue then moto else math.max(moto * bai, math.min(moto, p.HabaSaishou))
 	local moji = math.clamp(math.round(input.height * p.MojiWariai * bai), p.MojiMin, p.MojiMax)
 	local yohaku = math.clamp(math.round(moji * p.YohakuBai), p.YohakuMin, p.YohakuMax)
 	-- 本文の1行に MojiRetsu 文字が入るよう、顔を先に小さくする

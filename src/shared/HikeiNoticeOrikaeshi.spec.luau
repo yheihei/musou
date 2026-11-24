@@ -566,9 +566,11 @@ test(
 		-- 掛かる 32882 組（画面・会話の枠の行数・持ち込みの枚数の組。全部が会話の枠あり）のうち、絞って入るのが 32744、入らないのが 138（見出しが 1 行で
 		-- 入る幅が残らない 115、1字の幅も残らない 23。幅 480〜590・720・730 の画面）。絞った幅のいちばん狭い値は 99（並びの単位。実 約 85px。
 		-- 見出し 3 字が 1 行で入るいちばん狭い幅は 98）。模型の上の組の数で、実機で起きる割合ではない
+		-- 会話の枠を低くした後の数（KaiwaWaku 節の MotoBai 0.78。#159 の本人の決定 2026-11-24。枠が低くなった分、掛かる組が減った）。
+		-- 上の文の数は低くする前: 掛かる 32882 → 31390、絞って入る 32744 → 31252。入らない 138 とその内訳は同じ
 		expect(kazu.kumi).toBe(399400)
-		expect(kazu.kakaru).toBe(32882)
-		expect(kazu.shiboru).toBe(32744)
+		expect(kazu.kakaru).toBe(31390)
+		expect(kazu.shiboru).toBe(31252)
 		expect(kazu.hairanai).toBe(138)
 		expect(riyu.Midashi).toBe(115)
 		expect(riyu.Haba).toBe(23)
@@ -597,27 +599,31 @@ test(
 		-- 560〜770）、添える文が 1 行多くても置けるのは 189 組。置けない 1687 組は、高さが足りない 1629（Takasa,Kaiwa。会話の枠が
 		-- 戦況の帯のすぐ下）と、横が足りない 58（秘計の枚と詳細の2段の間）。置ける組の高さの余りは 0px から。模型の上の組の数で、
 		-- 実機で起きる割合ではない
-		expect(jitsu.kakaru).toBe(39473)
-		expect(jitsu.hairanai).toBe(2596)
-		expect(jitsu.oku).toBe(909)
+		-- 会話の枠を低くした後の数（KaiwaWaku 節の MotoBai 0.78。#159 の本人の決定 2026-11-24。枠が低くなった分、掛かる組が減った）。
+		-- 上の文の数は低くする前: 掛かる 39473 → 37857、入らない 2596 → 2581、置ける 909 → 901、高さが足りない 1629 → 1623、
+		-- 横が足りない 58 → 57、端末の判断なし 674 → 666、持ち込み 2 枚 162 → 158・3 枚 747 → 743
+		expect(jitsu.kakaru).toBe(37857)
+		expect(jitsu.hairanai).toBe(2581)
+		expect(jitsu.oku).toBe(901)
 		expect(jitsu.ooi).toBe(189)
-		expect(jitsuKakaru[""]).toBe(909)
-		expect(jitsuKakaru["Takasa,Kaiwa"]).toBe(1629)
-		expect(jitsuKakaru["Haba,Hikei3,ButaiShosai"]).toBe(58)
-		expect(jitsuOku.nashi).toBe(674)
+		expect(jitsuKakaru[""]).toBe(901)
+		expect(jitsuKakaru["Takasa,Kaiwa"]).toBe(1623)
+		expect(jitsuKakaru["Haba,Hikei3,ButaiShosai"]).toBe(57)
+		expect(jitsuOku.nashi).toBe(666)
 		expect(jitsuOku.tablet).toBe(235)
 		expect(jitsuOku.sumaho).toBe(nil)
-		expect(jitsuOku.mai2).toBe(162)
-		expect(jitsuOku.mai3).toBe(747)
+		expect(jitsuOku.mai2).toBe(158)
+		expect(jitsuOku.mai3).toBe(743)
 		expect(jitsu.yoyuMin >= 0 and jitsu.yoyuMin < 0.01).toBe(true)
 		expect(jitsu.habaMin).toBe(560)
 		expect(jitsu.habaMax).toBe(770)
 		-- 丸めた操作ボタンとの間は、Gap より 1px 未満しか狭まらない
 		expect(aidaSaisho > -1).toBe(true)
 		-- 絞る前から掛かっている部品が残る組（拠点の固定札と、詳細の2段の置き場所）
-		expect(kazu.moto).toBe(8856)
+		-- 枠を低くした後（同上）: 8856 → 7364。詳細の2段に残る組が 3486 → 1994、固定札は同じ
+		expect(kazu.moto).toBe(7364)
 		expect(motoNamae.KoteiFuda).toBe(5491)
-		expect(motoNamae.ButaiShosai).toBe(3486)
+		expect(motoNamae.ButaiShosai).toBe(1994)
 	end
 )
 
@@ -1554,9 +1560,13 @@ test(
 		local function e(key: string, n: number?)
 			expect(`{key} {kazu[key]}`).toBe(`{key} {n}`)
 		end
-		e("N1 Moto", 364910)
+		-- 会話の枠を低くした後の数（KaiwaWaku 節の MotoBai 0.78。#159 の本人の決定 2026-11-24。枠が低くなった分、掛かる組が減った）。
+		-- 上と下の文の数は低くする前。N1: 元の場所 364910 → 366214、絞り 33546 → 32242。四捨五入: 365773 → 367265、
+		-- 33096 → 31604。S1: 364008 → 365312、34317 → 33013。N2: 359803 → 361230、36951 → 35538、保持 2646 → 2632
+		-- （端末の判断なし 1777 → 1763）。ほかの保持の数は同じ
+		e("N1 Moto", 366214)
 		e("N1 Ue", nil)
-		e("N1 Shiboru", 33546)
+		e("N1 Shiboru", 32242)
 		e("N1 Hoji", 944)
 		e("N1 Hoji Midashi/Takasa,Kaiwa", 503)
 		e("N1 Hoji Haba/Takasa,Kaiwa", 441)
@@ -1565,17 +1575,17 @@ test(
 		e("N1 Hoji sumaho", 6)
 		-- 同じ長い文 1 件を四捨五入で丸めて数えると（marumeOf の soto が false。2026-11-14 の実描画の前の既定）、元の場所
 		-- 365773、絞り 33096、保持 531
-		e("Shisha Moto", 365773)
+		e("Shisha Moto", 367265)
 		e("Shisha Ue", nil)
-		e("Shisha Shiboru", 33096)
+		e("Shisha Shiboru", 31604)
 		e("Shisha Hoji", 531)
 		-- 失敗の文 1 件（S1。見出し 2 字・添える文 17 字）: 元の場所 364008（366518）、絞り・折り返し 34317（32683）、保持 1075（199）。
 		-- この見積もりでは、添える文が元の幅の 1 行に入らない狭い画面（今までは末尾を省いて出していた）があり、元の場所・元の
 		-- 幅のまま 2 行に折り返す（操作ボタンに近づけば幅も絞る）。折り返すと高くなって、会話の枠が無くても拠点の固定札・詳細の
 		-- 2 段に掛かる 48 組（480x410・480x445〜460、タブレットの 480x335〜365）は保持になる
-		e("S1 Moto", 364008)
+		e("S1 Moto", 365312)
 		e("S1 Ue", nil)
-		e("S1 Shiboru", 34317)
+		e("S1 Shiboru", 33013)
 		e("S1 Hoji", 1075)
 		e("S1 Hoji Haba/Takasa,Kaiwa", 500)
 		e("S1 Hoji Midashi/Takasa,Kaiwa", 361)
@@ -1588,11 +1598,11 @@ test(
 		e("S1 Hoji sumaho", 6)
 		-- 長い文と、置き場所を変えない知らせ（目標の指示など）の 2 件（N2）: 元の場所 359803（359927）、絞り 36951（36877）、
 		-- 保持 2646（2596）。端末の判断なし 1777・タブレット 863・スマホ 6
-		e("N2 Moto", 359803)
+		e("N2 Moto", 361230)
 		e("N2 Ue", nil)
-		e("N2 Shiboru", 36951)
-		e("N2 Hoji", 2646)
-		e("N2 Hoji nashi", 1777)
+		e("N2 Shiboru", 35538)
+		e("N2 Hoji", 2632)
+		e("N2 Hoji nashi", 1763)
 		e("N2 Hoji tablet", 863)
 		e("N2 Hoji sumaho", 6)
 		-- 絞った知らせの添える文は 3 行まで、幅のいちばん狭い値は 99（並びの単位。実 約 85px）

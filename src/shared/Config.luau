@@ -1114,6 +1114,7 @@ export type CameraViewSection = {
 	FallbackFov: number,
 	FallbackAspect: number,
 	SpawnPitch: number,
+	ChushiUe: number,
 }
 
 -- ガードを始めたときに、カメラの水平の向きをキャラクターの正面へそろえる速さ（#56）
@@ -1962,15 +1963,8 @@ export type TaihiSerifuSection = {
 }
 
 -- 会話の枠（KaiwaWaku.luau）
--- ステージごとの画面の調整（#159 の本人の決定 2026-11-24。GamenChosei.luau）
-export type GamenChoseiSection = {
-	ChushiUe: { [string]: number },
-	KaiwaWakuBai: { [string]: number },
-	ChushiUeMax: number,
-	KaiwaWakuBaiMin: number,
-}
-
 export type KaiwaWakuSection = {
+	MotoBai: number,
 	Aida: number,
 	MigiWariai: number,
 	HabaMin: number,
@@ -2611,7 +2605,6 @@ export type Config = {
 	TaihiSerifu: TaihiSerifuSection,
 	Keshiki: KeshikiSection,
 	KaiwaWaku: KaiwaWakuSection,
-	GamenChosei: GamenChoseiSection,
 	Sound: SoundSection,
 	Uchitori: UchitoriSection,
 	Kanki: KankiSection,
@@ -5927,6 +5920,10 @@ local Config: Config = {
 		-- 出撃地点や再出撃の拠点に出現し直したときに、カメラを体の後ろへ戻して見下ろす角度（度）。
 		-- Roblox 標準のカメラが出現したときに付く角度と同じ（SpawnCameraController）
 		SpawnPitch = 15,
+		-- 戦闘の間、カメラの注視点を体の真上へ寄せる高さ（スタッド。Humanoid.CameraOffset の Y。#159 の本人の決定
+		-- 2026-11-24「D 注視点を上へ」。どのステージも共通）。体が画面の下へ下がり、その分だけ奥（上部の HUD の下）が見える。
+		-- 上へ寄せるだけなので、振り向いても画面は揺れない。ロビー・イベントシーン・決着・リザルトでは 0（ChushiController）
+		ChushiUe = 1.5,
 	},
 
 	-- ガードを始めたときに、キャラクターの向きは変えず、カメラの水平の向きだけをキャラクターの正面へ短く回してそろえる
@@ -8580,21 +8577,12 @@ local Config: Config = {
 	-- 会話の枠（戦闘中の台詞と、戦闘画面のまま流す勝利の会話。KaiwaWaku.luau）。#125・#126 の PM判断 2026-11-10 18:03（本人「白い枠の
 	-- ところに大きく出してほしい。左下の会話の枠は廃止」）。画面の上部の、上部の戦況の帯の下・ミニマップの左に出す。値は本人の画像
 	-- （986×681 で x 13〜693・y 46〜172、本文 24〜28）から起こした比較を始める仮の値で、実機（スマホ・タブレット）で読んで詰める
-	-- ステージごとの画面の調整（#159。本人が 2026-11-24 に、同じ台詞・同じ構図の 6 案の比較から「D（注視点を上へ）＋B（枠を
-	-- 低く）」を選んだ。docs/shots/159/2026-11-24-camera-hikaku-pc.jpg）。ステージ ID から引く。ここに無いステージは今までどおり
-	-- （伊賀1 は変えない）。サーバーが出撃のときに workspace の Attribute へ書き、クライアントが読む（GamenChosei.luau）
-	GamenChosei = {
-		-- カメラの注視点を、体の真上へ寄せる高さ（スタッド。Humanoid.CameraOffset の Y）。体が画面の下へ下がり、その分だけ
-		-- 奥（上部の HUD の下）が見える。上へ寄せるだけなので、体の向きを変えても画面は揺れない
-		ChushiUe = { Iga2Shin = 1.5 },
-		-- 会話の枠（PC・タブレットの置き方）の大きさに掛ける倍率。文字・顔・余白・幅をそろって小さくする（左上の位置は
-		-- そのまま。文字は KaiwaWaku 節の MojiMin より小さくしない）。スマホの右上の小さい枠には掛けない
-		KaiwaWakuBai = { Iga2Shin = 0.78 },
-		-- Attribute から読む値を収める範囲（注視点の上限と、枠の倍率の下限。倍率の上限は 1）
-		ChushiUeMax = 3,
-		KaiwaWakuBaiMin = 0.6,
-	},
 	KaiwaWaku = {
+		-- PC・タブレットの置き方（Moto）の枠を低くする倍率（#159 の本人の決定 2026-11-24「B 枠を低く」。同じ台詞・同じ
+		-- 構図の 6 案の比較 docs/shots/159/2026-11-24-camera-hikaku-pc.jpg から。どのステージも共通）。文字に掛け、顔と余白は
+		-- 文字から決まるのでそろって小さくなる。文字は MojiMin より小さくしない。幅にも掛けるのは PC の置き方だけ
+		-- （タッチの配置の幅は隣の部品で決まるので変えない）。左上の位置は変えない。スマホの右上の小さい枠には掛けない
+		MotoBai = 0.78,
 		Aida = 8, -- 上部の戦況の帯・ミニマップ・左上の部品・スキップとの間と、枠を出している間に下へ寄せる部品との間（ピクセル）
 		MigiWariai = 0.7, -- 枠の右端を置く、画面の幅に対する割合（本人の白枠の 693 / 986）
 		HabaMin = 360, -- 枠の幅がこれに足りなければ、ミニマップの左まで広げる
