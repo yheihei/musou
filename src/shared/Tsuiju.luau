@@ -17,6 +17,9 @@
 --   - 付いてきてから（Kasei・Shugo）は、追う相手の近くに敵軍の部隊がいれば加勢に向かい、いなければ相手の後ろの自分の
 --     並びの位置へ集まり直す。追う相手が遠くへ離れたら、交戦をやめて追う（ridatsuKa）。集まり直す間は、人物が並びの位置に
 --     先に立ち、部隊がそこへ集まる（TsuijuService）
+--   - 段ごとの目標の表（Dankai.luau の gunMokuhyo）のあるステージでは、付いてきてからもリーダーを追わず、独立した軍団として
+--     今の段の目標の拠点の持ち場へ進む（mokuhyoKyotenOf・mokuhyoIchiOf。#197 の本人の依頼 2026-11-24）。役割は同じ Kasei・Shugo で、
+--     探す中心が自分の部隊の位置、集まる先が目標の持ち場になる。直接は移さず、離れても交戦をやめて追わない（TsuijuService）
 --   - 瀕死の人物は敵へ近づかず、陣で戦う（近くへ来た敵は今までどおり攻撃する）
 --   - 役割を切り替えても、体力と部隊の兵数はそのまま（部隊は 1 回だけ足し、作り直さない。TsuijuService）
 -- - 体力を持ち、敵軍の攻撃で減る（ukeru・shoDamageOf。#159 の PM判断 2026-11-21）。誰か 1 人が 0 になったらチームの敗北。
@@ -65,6 +68,35 @@ end
 -- 付いてくる前に立つ位置。拠点の中心 (cx, cz) から、同じ拠点の tachiKazu 人が中心をはさんで x の向きに TachiKankaku ずつ並ぶ
 function Tsuiju.tachiOf(cx: number, cz: number, tachiBan: number, tachiKazu: number): (number, number)
 	return cx + (tachiBan - (tachiKazu + 1) / 2) * Config.Tsuiju.TachiKankaku, cz
+end
+
+-- 独立した軍団として動く人物 hitoId が、段の目標 mokuhyo（Dankai.luau の gunMokuhyo の今の段）で目指す拠点の ID（#197 の本人の
+-- 依頼 2026-11-24「一個の軍団として、ストーリーに沿った動きをしてほしい。プレイヤーに付き従う必要はない」）。人物ごとの並び
+-- （無ければ段の並び）の先頭から、まだ済んでいないもの（sundaKa が false を返す拠点。助けに行く砦・攻める砦）を選ぶ。
+-- 全部が済んでいれば先頭。目標が無ければ nil（呼ぶ側が前の目標のままにする）。済んだ拠点は、味方軍が 1 度落とした拠点
+-- （DankaiService.seiatsuZumi。敵軍に取り返されても済んだままなので、助け終えた砦へ戻らない）。毎回決めるので、砦を落とす順が
+-- どちらでも、落とした砦の次へ向かう
+function Tsuiju.mokuhyoKyotenOf(
+	mokuhyo: Dankai.GunMokuhyo?,
+	hitoId: string,
+	sundaKa: (kyotenId: string) -> boolean
+): string?
+	if not mokuhyo then
+		return nil
+	end
+	local narabi = (if mokuhyo.hito then mokuhyo.hito[hitoId] else nil) or mokuhyo.kyoten
+	for _, kyotenId in narabi do
+		if not sundaKa(kyotenId) then
+			return kyotenId
+		end
+	end
+	return narabi[1]
+end
+
+-- 独立した軍団の人物（並びの番号 ban。1 から kazu まで）の、目標の拠点の中心 (cx, cz) の周りの持ち場。付いてくる前に立つ位置と
+-- 同じ間隔（TachiKankaku）で、中心をはさんで x の向きに並ぶ。人物の部隊もここを目指し、人物は部隊の位置を陣にする
+function Tsuiju.mokuhyoIchiOf(cx: number, cz: number, ban: number, kazu: number): (number, number)
+	return Tsuiju.tachiOf(cx, cz, ban, kazu)
 end
 
 -- 段 danId が済んだら付いてくる人物か

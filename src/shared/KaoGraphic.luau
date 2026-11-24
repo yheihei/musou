@@ -12,6 +12,7 @@
 --   出典と作り方は assets/faces/prompt.md にある
 -- - アセット ID は Studio MCP の upload_image で登録したときに返った値
 
+local Characters = require("./Characters")
 local RemoteSchema = require("./RemoteSchema")
 
 export type Hyojo = RemoteSchema.Hyojo
@@ -41,6 +42,15 @@ local genga: { [string]: Genga } = {
 	-- 伊賀1の敵将の残り 2 人（#25。本人の許可で 2026-11-05 に登録）
 	Aun = { ninja = "#029", assetId = 102114165498312 },
 	Atoza = { ninja = "#013", assetId = 87622696829494 },
+	-- 伊賀2 の新しい配置の 7 人（本人の依頼 2026-11-24「ゆい、れい、あんね、しおん、岩爺、咲耶、コハクの顔画像も公式絵からとって
+	-- 設定してね」。同じ日に本人の承認で登録した）。七の砦の 2 度目の出会い（…Ato）は、最初の出会いの ID の顔を引く（get）
+	KariRei = { ninja = "#019", assetId = 131432017129387 },
+	KariYui = { ninja = "#017", assetId = 108713878810790 },
+	KariAnne = { ninja = "#009", assetId = 106046011087500 },
+	KariShion = { ninja = "#031", assetId = 134432367774380 },
+	KariGanzi = { ninja = "#016", assetId = 85996151222303 },
+	KariSakuya = { ninja = "#002", assetId = 70975733898983 },
+	KariKohaku = { ninja = "#003", assetId = 131036815649335 },
 }
 
 -- 旧の生成画像（Codex で作った5表情。公式原画を登録するまでの代わりと、戻すときのために残す）
@@ -86,13 +96,19 @@ KaoGraphic.genga = genga
 KaoGraphic.definitions = definitions
 
 -- キャラクターの表情の画像のアセット ID。公式原画を登録していれば表情に関わらずその1枚、無ければ旧の生成画像の
--- その表情。どちらも無ければ nil
+-- その表情。どちらも無ければ nil。
+-- 同じ人物の別の出会いとして ID を分けた仮の役（Characters.luau の honnin。伊賀2 の新しい配置の七の砦の岩爺・咲耶・狐白）は、
+-- 自分の ID に登録が無ければ、最初の出会いの ID の顔を使う（本人の依頼 2026-11-24。同じ人物に顔を 2 つ登録しない）
 function KaoGraphic.get(characterId: string, hyojo: Hyojo): number?
-	local official = genga[characterId]
+	local id = characterId
+	if not genga[id] and not definitions[id] then
+		id = Characters.honninOf(id)
+	end
+	local official = genga[id]
 	if official and official.assetId > 0 then
 		return official.assetId
 	end
-	local images = definitions[characterId]
+	local images = definitions[id]
 	return if images then images[hyojo] else nil
 end
 

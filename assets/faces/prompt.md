@@ -26,6 +26,26 @@ Codex で作った5表情（`tsujo.png` など）は「旧」として残し、�
 | アウン | `Aun` | #029 | `https://cn-lore-mcp.nubonba.workers.dev/images/029.jpg` | 1000 × 1000 | 620・210・15 |
 | アトザ | `Atoza` | #013 | `https://cn-lore-mcp.nubonba.workers.dev/images/013.jpg` | 1000 × 1000 | 580・243・125 |
 
+### 伊賀2 の 7 人
+
+2026-11-24 の本人の依頼「ゆい、れい、あんね、しおん、岩爺、咲耶、コハクの顔画像も公式絵からとって設定してね」。
+元画像は NINJAMCP の `image_url` の 2D イラストで、2026-11-24 に落とし直して `~/musou-work/characters/<id>/source.jpg` と MD5 が同じことを確かめた。
+`kao.png` は下の切り抜きで作った。同じ日に本人の承認で、Studio MCP の `upload_image` で登録した（作成者 yhei_hei。公開の設定は変えていない）。
+ID は `KaoGraphic.luau` の `genga` にある（七の砦の 2 度目の出会い `…Ato` は、最初の出会いの ID の顔を引く。`KaoGraphic.get`）。
+
+| キャラクター | KaoGraphic の ID | NINJAMCP の ID | 元画像 | 元の大きさ | 切り抜き（1辺・左・上） | Roblox の ID |
+|---|---|---|---|---|---|---|
+| 令 | `KariRei` | #019 | `https://cn-lore-mcp.nubonba.workers.dev/images/019.jpg` | 1000 × 1000 | 580・215・60 | 131432017129387 |
+| 結 | `KariYui` | #017 | `https://cn-lore-mcp.nubonba.workers.dev/images/017.jpg` | 1000 × 1000 | 580・245・85 | 108713878810790 |
+| 餡音 | `KariAnne` | #009 | `https://cn-lore-mcp.nubonba.workers.dev/images/009.jpg` | 1000 × 1000 | 600・220・25 | 106046011087500 |
+| 紫苑 | `KariShion` | #031 | `https://cn-lore-mcp.nubonba.workers.dev/images/031.jpg` | 1000 × 1000 | 620・170・40 | 134432367774380 |
+| 岩爺 | `KariGanzi`（`KariGanziAto` も同じ顔） | #016 | `https://cn-lore-mcp.nubonba.workers.dev/images/016.jpg` | 1000 × 1000 | 620・195・20 | 85996151222303 |
+| 咲耶 | `KariSakuya`（`KariSakuyaAto` も同じ顔） | #002 | `https://cn-lore-mcp.nubonba.workers.dev/images/002.jpg` | 1000 × 1000 | 600・200・45 | 70975733898983 |
+| 狐白 | `KariKohaku`（`KariKohakuAto` も同じ顔） | #003 | `https://cn-lore-mcp.nubonba.workers.dev/images/003.jpg` | 1000 × 1000 | 600・200・55 | 131036815649335 |
+
+- 咲耶と狐白の結った髪の先は左で少し切れる（カルマの襟巻きと同じ）。狐白は面を着けた姿が公式の絵
+- 置き場所は `assets/faces/kari<人物>/kao.png`（`KaoGraphic.gengaPathOf` が引く、ID を小文字にした名前）
+
 - 石舟斎は高い髷の先まで入れたので、ほかの4人より顔が小さい
 - ハヤテは相棒の鷹ナルカミの頭まで入れたので、顔が右に寄る
 - NPC（#25）は人選が決まってから、同じ手順で足す。カルマだけ先に足した（#25 の PM判断 2026-11-03 15:03）

@@ -496,6 +496,50 @@ test(
 )
 
 test(
+	"優先の攻略目標にとどまる印（yusenTodomaru）は、伊賀2 の新しい配置の最初の咲耶と狐白の部隊だけにある（#159 の本人の依頼 2026-11-24）",
+	function()
+		local aru: { string } = {}
+		for stageId, haichi in Haichi.definitions do
+			for _, butai in haichi.butai do
+				if butai.yusenTodomaru then
+					table.insert(aru, `{stageId}.{butai.id}`)
+					-- 味方拠点（令と結の持ち場）を攻める攻略の部隊
+					expect(butai.hoshin).toBe("Koryaku")
+					expect(butai.yusen).toBe("MikataKyoten")
+				end
+			end
+		end
+		table.sort(aru)
+		expect(aru).toEqual({ "Iga2Shin.TekiKohaku", "Iga2Shin.TekiSakuya" })
+		-- 七の砦の 2 度目の出会いと追手には付けない
+		for _, butai in (Haichi.get("Iga2Shin") :: Haichi.Haichi).butai do
+			if butai.jonin == "KariSakuyaAto" or butai.jonin == "KariKohakuAto" or butai.jonin == "KariGanziAto" then
+				expect(butai.yusenTodomaru).toBe(nil)
+			end
+		end
+		-- 優先の攻略目標の無い部隊と、攻略でない部隊には書けない
+		local haichi = testHaichi(function(copy)
+			copy.butai[3].yusen = "Nishi"
+			copy.butai[3].yusenTodomaru = true
+		end)
+		expect(#Haichi.validate(haichi, TEST_STAGE)).toBe(0)
+		haichi = testHaichi(function(copy)
+			copy.butai[3].yusenTodomaru = true
+			copy.butai[4].yusenTodomaru = true
+		end)
+		local problems = Haichi.validate(haichi, TEST_STAGE)
+		for _, id in { "Teki1", "Teki2" } do
+			expect(
+				contains(
+					problems,
+					`部隊 {id} の yusenTodomaru は、優先の攻略目標（yusen）のある攻略の部隊にしか書けない`
+				)
+			).toBe(true)
+		end
+	end
+)
+
+test(
 	"優先の攻略目標の誤り（攻略でない部隊、無い拠点、開始時に自分の軍の拠点）を見つける",
 	function()
 		-- 試験用ステージの Teki1 は攻略（中央から）、Teki2 は防衛（東）

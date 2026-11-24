@@ -67,6 +67,22 @@ local kai = 0
 -- 出撃したときの人数（待つ部隊の兵数の倍率に使う）
 local partySize = 1
 
+-- 今の段の ID（#197。付いてくる人物を独立した軍団として動かす TsuijuService が、段ごとの目標を引く）。段階の目標の無い
+-- ステージ・ロビー・全部の段が済んだ後は nil
+function DankaiService.imaOf(): string?
+	local ima = state
+	local teigi = if ima then Dankai.get(ima.stageId) else nil
+	local dan = if ima and teigi then teigi.dan[ima.ima] else nil
+	return if dan then dan.id else nil
+end
+
+-- 拠点 kyotenId を、この出撃で味方軍が 1 度でも制圧したか（取り返されても true のまま。段の条件の Seiatsu と同じ記録）。
+-- 段階の目標の無いステージとロビーでは false
+function DankaiService.seiatsuZumi(kyotenId: string): boolean
+	local ima = state
+	return ima ~= nil and ima.seiatsu[kyotenId] == true
+end
+
 local function publish()
 	local current = state
 	local dan = if current then Dankai.imaOf(current) else nil

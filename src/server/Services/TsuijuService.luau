@@ -30,6 +30,13 @@
 -- - 部隊を付けるステージ（Stages.luau の goeiButai）の人物は、自分の部隊を率いて戦う（#197。butaiSusumeru・hitoSusumeru。
 --   決まりは Tsuiju.luau）。部隊が役割と行き先を選び、人物は部隊の位置を陣にして、近くの敵軍の下忍へ自分から近づく。
 --   付いてくる状態を切り替えても、体力・部隊・兵数はそのまま持ち越す（部隊は 1 回だけ足す）
+-- - 段ごとの目標の表（Dankai.luau の gunMokuhyo）のあるステージ（伊賀2 の新しい配置だけ）では、助けた後の人物はリーダーを
+--   追わない（#197 の本人の依頼 2026-11-24「護衛兵みたいな扱いではなく、一個の軍団として、ストーリーに沿った動きをしてほしい。
+--   プレイヤーに付き従う必要はない」。mokuhyoOf）。今の段の目標の拠点の自分の持ち場へ、自分の部隊と歩く。部隊は自分の近くへ
+--   来た敵軍の部隊と戦い（役割は今までと同じ Kasei・Shugo）、人物はいつも部隊の位置を陣にする。リーダーの近くへ直接移さない
+--   （utsushita は増えない）。落ちて出し直すときも自分の部隊の位置へ置く。リーダーから離れても交戦をやめない。
+--   助けられる前（自分の拠点を守る）、体力、部隊と兵数、交戦は出撃メンバーが SentoHani 以内の間だけ、閉じた門を越えない、
+--   攻撃、守る人物の敗北、首領の同行（ハヤテはリーダーに同行したまま）は変えていない
 -- - 追う相手はパーティのリーダー（出撃メンバーの中にいて、生きている）。いない・倒れている間は生きている出撃メンバーの先頭。
 --   誰もいなければその場で待つ。間隔ごとに、相手の後ろの人物ごとの位置へ Humanoid:MoveTo で歩く。離れすぎ・高さの違いすぎ・
 --   遅れたままのときは、相手の近くへ直接移す
@@ -146,6 +153,9 @@ type Kiroku = {
 	butaiAite: string?,
 	jinButai: boolean?,
 	semeru: boolean?,
+	-- 独立した軍団として動いている間の、今目指している拠点の ID（Dankai.luau の gunMokuhyo のステージだけ。#197 の本人の依頼
+	-- 2026-11-24）。リーダーを追う間と、助けられる前は nil
+	mokuhyo: string?,
 }
 
 -- 出撃した時刻（os.clock）。人物の部隊は、ButaiService が出撃の配置を読み終えてから足す（BUTAI_MACHI 秒は待つ）
@@ -287,9 +297,56 @@ local function tsukuru(id: string): (Model, boolean)
 	return model, true
 end
 
--- 出す位置に model を置く。付いてくる人物は相手 aite の近く、ほかは拠点の中心の近く。置けなければ false
+-- 独立した軍団として動く人物の、今の段の目標の持ち場（#197 の本人の依頼 2026-11-24「護衛兵みたいな扱いではなく、一個の軍団として、
+-- ストーリーに沿った動きをしてほしい。プレイヤーに付き従う必要はない」）。段ごとの目標の表（Dankai.luau の gunMokuhyo）のある
+-- ステージで、助けた後の人物だけ。今の段（DankaiService.imaOf）と、味方軍が 1 度落とした拠点（DankaiService.seiatsuZumi）から
+-- 毎回決め（Tsuiju.mokuhyoKyotenOf）、
+-- 目標の拠点の中心の周りの自分の持ち場（Tsuiju.mokuhyoIchiOf）を返す。表の無いステージと、助けられる前は nil（今までどおり
+-- リーダーを追うか、自分の拠点を守る）。全部の段が済んだ後は、前の目標のまま
+local function mokuhyoOf(kiroku: Kiroku): Tsuiju.Point?
+	local teigi = Dankai.get(stageId)
+	local hyo = if teigi then teigi.gunMokuhyo else nil
+	if not hyo or not kiroku.tsuiju then
+		kiroku.mokuhyo = nil
+		return nil
+	end
+	local danId = DankaiService.imaOf()
+	local kyotenId = Tsuiju.mokuhyoKyotenOf(
+		if danId then hyo[danId] else nil,
+		kiroku.hito.id,
+		-- 済んだ拠点は、味方軍が 1 度落とした拠点（取り返されても済んだまま。2026-11-24 の Studio で、助けた後に敵軍に
+		-- 取り返された四の砦へ、令が 1 人で戻って行った）
+		DankaiService.seiatsuZumi
+	) or kiroku.mokuhyo
+	local center = if kyotenId then KyotenService.centerOf(kyotenId) else nil
+	if not kyotenId or not center then
+		return nil
+	end
+	kiroku.mokuhyo = kyotenId
+	local x, z = Tsuiju.mokuhyoIchiOf(center.x, center.z, kiroku.hito.ban, #kirokuList)
+	x, z = MichiShohekiService.clamp(x, z)
+	return { x = x, z = z }
+end
+
+-- 人物が独立した軍団として動く間か（段ごとの目標の表のあるステージで、助けた後）。この間は、目標の持ち場が決まらないとき
+-- （決着の後で拠点を片付けた後など）も、リーダーを追う決まりへ戻さない（リーダーの近くへ直接移さない。2026-11-24 の Studio で、
+-- プレイヤーが倒れて戦闘が終わった後に 4 人がプレイヤーの横へ移った）
+local function jiritsuKa(kiroku: Kiroku): boolean
+	local teigi = Dankai.get(stageId)
+	return kiroku.tsuiju and teigi ~= nil and teigi.gunMokuhyo ~= nil
+end
+
+-- 出す位置に model を置く。付いてくる人物は相手 aite の近く、ほかは拠点の中心の近く。置けなければ false。
+-- 独立した軍団として動く人物（mokuhyoOf）は、リーダーの近くへは置かない。落ちて出し直すときも、自分の部隊の位置（部隊が
+-- いなければ目標の持ち場）へ置く
 local function oku(kiroku: Kiroku, model: Model, aite: BasePart?): boolean
-	if kiroku.tsuiju and aite then
+	local mokuhyo = mokuhyoOf(kiroku)
+	if mokuhyo then
+		local butai = if kiroku.butai then ButaiService.get(kiroku.butai) else nil
+		local ichi = if butai then butai.position else mokuhyo
+		return Ground.placeCharacter(model, ichi.x, ichi.z) or Ground.placeCharacter(model, mokuhyo.x, mokuhyo.z)
+	end
+	if kiroku.tsuiju and aite and not jiritsuKa(kiroku) then
 		local here = aite.Position
 		local look = aite.CFrame.LookVector
 		local x, z = Tsuiju.sakiOf(here.X, here.Z, look.X, look.Z, kiroku.hito.ban)
@@ -639,7 +696,16 @@ local function butaiSusumeru(
 	-- 相手を探す中心と、相手がいないときの行き先
 	local moto: Tsuiju.Point
 	local modori: Tsuiju.Point
-	if kiroku.tsuiju then
+	-- 独立した軍団として動く部隊（#197 の本人の依頼 2026-11-24）は、リーダーを追わない。今の段の目標の持ち場へ進み、
+	-- 自分の近く（KaseiHani）へ来た敵軍の部隊と戦う。リーダーから離れても交戦をやめて追わない
+	local mokuhyo = mokuhyoOf(kiroku)
+	if mokuhyo then
+		moto = { x = ichi.x, z = ichi.z }
+		modori = mokuhyo
+	elseif jiritsuKa(kiroku) then
+		-- 目標の持ち場が決まらない間は動かさない（リーダーを追わない）
+		return
+	elseif kiroku.tsuiju then
 		if not aite then
 			return
 		end
@@ -677,7 +743,7 @@ local function butaiSusumeru(
 		Tsuiju.butaiYakuwariOf(kiroku.tsuiju, moto, modori, ichi, teki, kiroku.butaiAite, butai.heisu)
 	-- 追う相手が遠くへ離れたら、交戦をやめて追う
 	local hx, hz = moto.x - ichi.x, moto.z - ichi.z
-	if Tsuiju.ridatsuKa(kiroku.tsuiju, math.sqrt(hx * hx + hz * hz)) then
+	if not mokuhyo and Tsuiju.ridatsuKa(kiroku.tsuiju, math.sqrt(hx * hx + hz * hz)) then
 		local kosenAite = ButaiService.aiteListOf(butaiId)
 		if #kosenAite > 0 and ButaiService.ridatsu(butaiId, params.RidatsuByo, kosenAite) then
 			butaiKazu.ridatsu += 1
@@ -720,7 +786,24 @@ local function hitoSusumeru(
 	local hito = kiroku.hito
 	local here = karada.root.Position
 	local narabi: Tsuiju.Point
-	if kiroku.tsuiju then
+	-- 独立した軍団として動く人物（#197 の本人の依頼 2026-11-24）は、リーダーを追わず、直接も移さない。今の段の目標の持ち場が
+	-- 並びの位置で、いつも自分の部隊の位置を陣にして部隊と歩く（部隊が全滅していれば、持ち場へ 1 人で歩く）
+	local mokuhyo = mokuhyoOf(kiroku)
+	if mokuhyo then
+		kiroku.aite = nil
+		kiroku.saki = nil
+		kiroku.sakiMoto = nil
+		kiroku.okureSince = nil
+		narabi = mokuhyo
+	elseif jiritsuKa(kiroku) then
+		-- 目標の持ち場が決まらない間はその場で待つ（リーダーを追わず、直接も移さない）
+		karada.humanoid:MoveTo(here)
+		kiroku.aite = nil
+		kiroku.saki = nil
+		kiroku.sakiMoto = nil
+		kiroku.okureSince = nil
+		return
+	elseif kiroku.tsuiju then
 		kiroku.aite = aiteName
 		if not aite then
 			-- 追う相手がいない間はその場で待つ
@@ -760,12 +843,13 @@ local function hitoSusumeru(
 	-- 付いてきていて部隊が集まり直している間（Shugo）は、人物は追う相手の後ろの並びの位置を陣にして先に立ち、部隊がそこへ
 	-- 集まる（直接移された人物が、後ろの部隊へ歩いて戻らない）。加勢の間（Kasei）と付いてくる前は、部隊の位置が陣
 	local butai = if kiroku.butai then ButaiService.get(kiroku.butai) else nil
-	local butaiIchi: Tsuiju.Point? = if butai and not (kiroku.tsuiju and kiroku.yakuwari ~= "Kasei")
+	local butaiIchi: Tsuiju.Point? = if butai
+			and (mokuhyo ~= nil or not (kiroku.tsuiju and kiroku.yakuwari ~= "Kasei"))
 		then butai.position
 		else nil
 	local hedate = butaiIchi ~= nil and Tsuiju.hedateKa(butaiIchi.z, here.Z, kabe)
 	local aiteKyori: number? = nil
-	if butaiIchi and kiroku.tsuiju and aite then
+	if butaiIchi and kiroku.tsuiju and aite and not mokuhyo then
 		local dx, dz = aite.Position.X - butaiIchi.x, aite.Position.Z - butaiIchi.z
 		aiteKyori = math.sqrt(dx * dx + dz * dz)
 	end
@@ -781,7 +865,7 @@ local function hitoSusumeru(
 	kiroku.jinButai = jinButai
 	kiroku.semeru = semeAite ~= nil
 	local dx, dz = saki.x - here.X, saki.z - here.Z
-	if kiroku.tsuiju and aite then
+	if kiroku.tsuiju and aite and not mokuhyo then
 		-- 遅れは、追う相手の後ろの並びの位置へ向かっている間だけ数える（陣で戦っている間は、離れすぎと高さだけを見る）
 		if jinButai or semeAite or not Tsuiju.okureteiru(math.sqrt(dx * dx + dz * dz)) then
 			kiroku.okureSince = nil
@@ -886,7 +970,9 @@ local function minaosu(now: number)
 		if karada and not kiroku.taoreta then
 			if butaiAri then
 				hitoSusumeru(kiroku, karada, aite, aiteName, kabe, now)
-			elseif kiroku.tsuiju then
+			elseif kiroku.tsuiju and not jiritsuKa(kiroku) then
+				-- 独立した軍団として動く人物は、決着の後（部隊を進めない間）もリーダーを追わず、その場に残る（2026-11-24 の
+				-- Studio で、プレイヤーが倒れた後に 4 人がプレイヤーの横へ直接移った）
 				ou(kiroku, karada, aite, aiteName, now)
 			end
 		end
@@ -1167,7 +1253,8 @@ local function registerDebugCommands()
 		"助けた後にリーダーへ付いてくる人物（#159）を JSON で返す。ステージ stage、今の追う相手 aite、人物ごとに"
 			.. "キャラクター ID id・表示名 name・付いてくる状態か tsuiju・その理由 riyu（Dan・Seiatsu・Madoguchi）・付いてくる前の"
 			.. "拠点 kyoten・きっかけの段 dan か拠点 seiatsu・体の種類 karada（Bone・R15。出ていなければ無い）・位置 ichi・"
-			.. "追っている相手 aite・向かう位置 saki・相手までの水平の距離 kyori・流しているモーション ido・相手の近くへ直接移した"
+			.. "追っている相手 aite・独立した軍団として動いている間の今目指している拠点 mokuhyo（その間は aite と saki が無く、"
+			.. "utsushita は増えない）・向かう位置 saki・相手までの水平の距離 kyori・流しているモーション ido・相手の近くへ直接移した"
 			.. "回数 utsushita・体を出し直した回数 dashinaoshi・攻撃を始めた回数 kogeki・当てた回数 atari・とどめの数 gekiha・"
 			.. "体力 health と上限 maxHealth・倒れたか taoreta・瀕死の合図を出したか hinshi・受けた回数 uke・出どころごとの"
 			.. "減った量 hidame（TekiHei 敵軍の下忍・Sho 敵軍の上忍と首領・Madoguchi 窓口）・今斬りかかっている下忍の数 seme",
@@ -1195,6 +1282,8 @@ local function registerDebugCommands()
 					karada = if karada then (if karada.hone then "Bone" else "R15") else nil,
 					ichi = if here then { x = maru(here.X), y = maru(here.Y), z = maru(here.Z) } else nil,
 					aite = kiroku.aite,
+					-- 独立した軍団として動いている間の、今目指している拠点（#197 の本人の依頼 2026-11-24。その間は aite と saki は nil）
+					mokuhyo = kiroku.mokuhyo,
 					saki = if saki then { x = maru(saki.X), z = maru(saki.Z) } else nil,
 					kyori = kyori,
 					ido = if karada then karada.ido else nil,

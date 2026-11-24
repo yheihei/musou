@@ -808,8 +808,18 @@ local function idsOf(entries: { Kata.Entry }): { string }
 	return ids
 end
 
+-- 伊賀2 の襲来側 3 人の人物の型（Kojin。#194 の本人の試遊 2026-11-24）。型 ID の順
+local SANNIN: { [string]: { string } } = {
+	KariSakuya = { "SakuyaKaeshi", "SakuyaRanbu", "SakuyaTobi", "SakuyaUchi" },
+	KariKohaku = { "KohakuIai", "KohakuKesa", "KohakuNagi", "KohakuOroshi", "KohakuRanbu" },
+	KariGanzi = { "GanziHarai", "GanziKaeshi", "GanziKatsu", "GanziShikkoku" },
+}
+SANNIN.KariSakuyaAto = SANNIN.KariSakuya
+SANNIN.KariKohakuAto = SANNIN.KariKohaku
+SANNIN.KariGanziAto = SANNIN.KariGanzi
+
 test(
-	"試験用の型は既定では誰の一覧にも入らず、仮の役の型の選び方は今までと同じ（#194）",
+	"試験用の型は既定では誰の一覧にも入らず、仮の役は人物の型だけを出して共通の型を出さない（#194）",
 	function()
 		local yaku = {}
 		for characterId in KARI.Yaku do
@@ -820,35 +830,43 @@ test(
 		end
 		table.sort(yaku)
 		expect(yaku).toEqual(KARI_YAKU)
+		local kojin = Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }
 		for _, shuryo in { false, true } do
-			-- キャラクターを渡さない一覧（Jonin と、首領は Shuryo）が今までの型
-			local moto = Kata.listOf(shuryo)
 			for _, characterId in KARI_YAKU do
-				expect(Kata.listOf(shuryo, nil, characterId)).toEqual(moto)
+				-- 首領でも上忍でも、人物の通常の 3 段・チャージ・乱舞だけ（本人の試遊 2026-11-24「通常攻撃とチャージが既製品のまま」）
+				local moto = Kata.listOf(shuryo, nil, characterId)
+				expect({ characterId, idsOf(moto) } :: { any }).toEqual({ characterId, SANNIN[characterId] } :: { any })
 				expect(Kata.listOf(shuryo, nil, characterId, false)).toEqual(moto)
-				for _, entry in Kata.listOf(shuryo, nil, characterId) do
+				for _, entry in moto do
+					expect(entry.def).toBe(kojin[characterId][entry.id])
+					expect(entry.shuryo).toBe(false)
 					expect(Kata.kariYakuOf(entry.id)).toBe(nil)
-					expect(entry.def.Tosoku).toBe(nil)
-				end
-				-- 同じ乱数なら同じ型を選ぶ
-				for roll = 0, 0.99, 0.01 do
-					for _, distance in { 0, 6, 7, 8, 20, 24 } do
-						expect(Kata.choose(Kata.listOf(shuryo, nil, characterId), distance, roll)).toBe(
-							Kata.choose(moto, distance, roll)
-						)
-					end
+					-- 共通の型（袈裟斬り・連斬・旋風・手裏剣打ち・大地割り・衝撃波）は 1 つも無い
+					expect(Config.Kata.Jonin[entry.id]).toBe(nil)
+					expect(Config.Kata.Shuryo[entry.id]).toBe(nil)
 				end
 			end
 		end
+		-- 2 度目の出会いは最初の出会いと同じ表
+		for _, id in { "KariSakuya", "KariKohaku", "KariGanzi" } do
+			expect(kojin[id .. "Ato"]).toBe(kojin[id])
+		end
+		-- ほかの上忍（護衛と追手の仮の役、試験の上忍）は今までどおり共通の型
 		expect(idsOf(Kata.listOf(false))).toEqual({ "Kesagiri", "Renzan", "Senpu", "Shurikenuchi" })
+		for _, characterId in { "KariGoei1", "KariOite1", "ShikenJonin1", "Hayate" } do
+			for _, shuryo in { false, true } do
+				expect(Kata.listOf(shuryo, nil, characterId)).toEqual(Kata.listOf(shuryo))
+			end
+		end
 	end
 )
 
 test(
-	"試験用の型は、入れた間だけ仮の役の今の型に加わり、ほかのキャラクターには加わらない（#194）",
+	"試験用の型は、入れた間だけ仮の役の人物の型に加わり、ほかのキャラクターには加わらない（#194）",
 	function()
-		local function kuwaeta(shuryo: boolean, kari: { string }): { string }
-			local ids = idsOf(Kata.listOf(shuryo))
+		-- 人物の型（Kojin）に、試験用の型を足して ID の順に並べたもの
+		local function kuwaeta(characterId: string, kari: { string }): { string }
+			local ids = table.clone(SANNIN[characterId])
 			table.move(kari, 1, #kari, #ids + 1, ids)
 			table.sort(ids)
 			return ids
@@ -856,17 +874,17 @@ test(
 		for _, shuryo in { false, true } do
 			for _, characterId in { "KariSakuya", "KariSakuyaAto" } do
 				expect(idsOf(Kata.listOf(shuryo, nil, characterId, true))).toEqual(
-					kuwaeta(shuryo, { "KariSakuyaKuchiyose", "KariSakuyaNage" })
+					kuwaeta(characterId, { "KariSakuyaKuchiyose", "KariSakuyaNage" })
 				)
 			end
 			for _, characterId in { "KariGanzi", "KariGanziAto" } do
 				expect(idsOf(Kata.listOf(shuryo, nil, characterId, true))).toEqual(
-					kuwaeta(shuryo, { "KariGanziJutsu" })
+					kuwaeta(characterId, { "KariGanziJutsu" })
 				)
 			end
 			for _, characterId in { "KariKohaku", "KariKohakuAto" } do
 				expect(idsOf(Kata.listOf(shuryo, nil, characterId, true))).toEqual(
-					kuwaeta(shuryo, { "KariKohakuKawarimi" })
+					kuwaeta(characterId, { "KariKohakuKawarimi" })
 				)
 			end
 			-- 仮の役でないキャラクターは、入れても同じ（護衛と追手の仮の役、試験の上忍、キャラクターごとの型を持つ将）
@@ -951,9 +969,16 @@ test("試験用の型の秒は攻撃の速さで割らず、今の型は今ま�
 	for _, def in Config.Kata.Shuryo do
 		tashikameru(def)
 	end
-	for _, kojin in Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } } do
+	for characterId, kojin in Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } } do
 		for _, def in kojin do
-			tashikameru(def)
+			if KARI.Yaku[characterId] then
+				-- 伊賀2 の襲来側 3 人の人物の型は、人物の動き（Ugoki.luau）の秒に合わせるので割らない。予備動作はある
+				expect(def.Tosoku).toBe(true)
+				expect(def.YobiDosa > 0).toBe(true)
+				expect(Kata.timelineOf(def, 1.44)).toEqual(Kata.timelineOf(def))
+			else
+				tashikameru(def)
+			end
 		end
 	end
 end)
@@ -1053,15 +1078,120 @@ test("入れた間の抽選は、間合いに入った試験用の型も重み�
 		end
 		return found
 	end
-	-- 近い相手には今の近い型と口寄せ・投げ、離れた相手には手裏剣打ちと投げ
+	-- 近い相手には人物の通常と口寄せ・投げ、離れた相手には通常の 1 段目と投げ。共通の型は選ばない
 	local chikai = erabu("KariSakuya", 5)
-	expect(chikai.KariSakuyaKuchiyose and chikai.KariSakuyaNage and chikai.Kesagiri and chikai.Senpu).toBe(true)
-	expect(erabu("KariSakuya", 20)).toEqual({ KariSakuyaNage = true, Shurikenuchi = true })
-	expect(erabu("KariGanzi", 7.5).KariGanziJutsu).toBe(true)
-	expect(erabu("KariGanzi", 20)).toEqual({ Shurikenuchi = true })
+	expect(chikai.KariSakuyaKuchiyose and chikai.KariSakuyaNage and chikai.SakuyaUchi and chikai.SakuyaRanbu).toBe(true)
+	expect(chikai.Kesagiri or chikai.Senpu or chikai.Shurikenuchi).toBe(nil)
+	expect(erabu("KariSakuya", 20)).toEqual({ KariSakuyaNage = true, SakuyaUchi = true })
+	expect(erabu("KariGanzi", 7.5)).toEqual({
+		GanziHarai = true,
+		GanziKatsu = true,
+		GanziShikkoku = true,
+		KariGanziJutsu = true,
+	})
+	expect(erabu("KariGanzi", 13)).toEqual({ GanziShikkoku = true })
+	-- 岩爺は遠くへ届く型を持たない（前は手裏剣打ち）
+	expect(Kata.choose(Kata.listOf(true, nil, "KariGanzi", true), 20, 0.5)).toBe(nil)
 	expect(erabu("KariKohakuAto", 6.5).KariKohakuKawarimi).toBe(true)
 	expect(erabu("KariKohakuAto", 7.5).KariKohakuKawarimi).toBe(nil)
 end)
+
+test(
+	"伊賀2 の襲来側 3 人は、通常が 3 段でつながり、乱舞はカルマの無双と同じ重みと待ちで、見てから円の外へ出られる（#194 の本人の試遊 2026-11-24）",
+	function()
+		local kojin = Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }
+		local karma = kojin.Karma.KarmaMusou
+		-- プレイヤーで一番遅い歩く速さ
+		local aruki = Config.Stats.Characters.KanaOni.WalkSpeed
+		local dan: { [string]: { string } } = {
+			KariSakuya = { "SakuyaUchi", "SakuyaKaeshi", "SakuyaTobi" },
+			KariKohaku = { "KohakuKesa", "KohakuNagi", "KohakuOroshi" },
+			KariGanzi = { "GanziHarai", "GanziKaeshi", "GanziKatsu" },
+		}
+		for characterId, narabi in dan do
+			local kata = kojin[characterId]
+			local ichi, ni, san = kata[narabi[1]], kata[narabi[2]], kata[narabi[3]]
+			-- 1 段目から選び、2 段目は続きだけ（Weight 0）。3 段目で吹き飛ばす
+			expect(ichi.Weight > 0).toBe(true)
+			expect(ichi.Tsugi).toBe(narabi[2])
+			expect(ni.Weight).toBe(0)
+			expect(ni.Tsugi).toBe(narabi[3])
+			expect(san.Tsugi).toBe(nil)
+			expect(ichi.Hits[1].Reaction).toBe("Flinch")
+			expect(ni.Hits[1].Reaction).toBe("Flinch")
+			expect(ni.Hits[1].Tsuranuku).toBe(true)
+			expect(san.Hits[1].Reaction).toBe("Knockback")
+			expect(san.Hits[1].Futtobi).toBe(true)
+			-- 続きは、前の段の間合いの相手に届く（Kata.tsugiOf が続けられる）
+			expect((Kata.tsugiOf(ichi, ichi.Maai) :: Kata.Entry).id).toBe(narabi[2])
+			expect((Kata.tsugiOf(ni, ni.Maai) :: Kata.Entry).id).toBe(narabi[3])
+			-- 3 段目の後隙は、近づいて反撃できる長さ
+			expect(san.Recovery >= 0.8).toBe(true)
+			-- 乱舞は 1 つだけで、重み・待ち・出てからの待ちはカルマの無双と同じ
+			local ranbu: Config.KataDef? = nil
+			for _, def in kata do
+				if def.MusouHatsudo then
+					expect(ranbu).toBe(nil)
+					ranbu = def
+				end
+			end
+			local musou = ranbu :: Config.KataDef
+			expect(musou.Weight).toBe(karma.Weight)
+			expect(musou.Machi).toBe(karma.Machi)
+			expect(musou.HajimeMachi).toBe(karma.HajimeMachi)
+			expect(musou.Taeru).toBe(true)
+			expect(musou.YochoNokoru).toBe(true)
+			-- 当たるたびにのけぞり、最後の 1 回で吹き飛ばす（カルマの無双と同じ）
+			local hit = musou.Hits[1]
+			expect(hit.Reaction).toBe("Flinch")
+			expect(hit.Tsuranuku).toBe(true)
+			expect((hit.Repeat :: number) >= 5).toBe(true)
+			expect(hit.Saigo).toEqual(karma.Hits[1].Saigo)
+			-- 距離 4 で攻撃の残り 0.5 秒と反応 0.3 秒を使ってから歩き出しても、最初の当たりの前に円の外へ出られる
+			local timeline = Kata.timelineOf(musou, 1.44)
+			local hankei = (hit.Shape :: any).Radius :: number
+			expect(0.5 + 0.3 + (hankei - 4) / aruki < timeline.Startup + (hit.Delay or 0)).toBe(true)
+			expect(timeline.Recovery >= 2).toBe(true)
+			-- 判定は Active の中に収まる
+			local saigoNoAtari = (hit.Delay or 0) + ((hit.Repeat :: number) - 1) * (hit.Interval :: number)
+			expect(saigoNoAtari < musou.Active).toBe(true)
+			-- 出た直後は乱舞を選ばず、30 秒たってから選ぶ。出したら 45 秒は選ばない
+			local entries = Kata.listOf(false, nil, characterId, true)
+			local machi = Kata.machiOf(entries, 100)
+			local function erabareru(now: number): boolean
+				for roll = 0, 0.999, 0.001 do
+					local id = Kata.choose(entries, 5, roll, machi, now)
+					if id and (Kata.get(id) :: Kata.Entry).def.MusouHatsudo then
+						return true
+					end
+				end
+				return false
+			end
+			expect(erabareru(100)).toBe(false)
+			expect(erabareru(129.9)).toBe(false)
+			expect(erabareru(130)).toBe(true)
+			-- 乱舞を除いた一覧（プレイヤーを狙わないとき）には無い
+			for _, entry in Kata.musouNashi(entries) do
+				expect(entry.def.MusouHatsudo).toBe(nil)
+			end
+		end
+		-- 狐白のチャージ（抜き打ち）は、扇の半径を歩いて出られる予備動作と、反撃できる後隙を持つ
+		local iai = kojin.KariKohaku.KohakuIai
+		expect(iai.Charge).toBe(true)
+		expect(iai.YobiDosa >= (iai.Hits[1].Shape :: any).Radius / aruki * 0.9).toBe(true)
+		expect(iai.Recovery >= 1).toBe(true)
+		expect(iai.Machi ~= nil).toBe(true)
+		-- 咲耶の通常は手裏剣を打つ。向きを始めに固定する（追従と踏み込みが無い。手裏剣の見た目の向きを型の始めに書く）
+		for _, id in dan.KariSakuya do
+			local def = kojin.KariSakuya[id]
+			expect(def.Tsuibi).toBe(nil)
+			expect(def.Fumikomi).toBe(nil)
+			expect(def.Saegirareru).toBe(true)
+			expect(#def.Hits).toBe(1)
+			expect(def.Hits[1].Mitame).toBe("Shuriken")
+		end
+	end
+)
 
 test("向きを上から見て時計回りに回す（北 → 東 → 南 → 西。#194 の撮影用）", function()
 	-- x は東、z は南が +。北は (0, -1)

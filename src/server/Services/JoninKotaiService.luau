@@ -153,9 +153,12 @@
 --   戻る。軸は個体を出すときに 1 回引く（oiKyokaiJikuOf）。型の判定・ダメージ・体力・再起は変えない（出している型は外の相手にも
 --   当たり、続きのある型と UseKata は候補を絞らない）。外の相手でも、この個体を AttackerMemory 秒以内に攻撃していれば狙う
 --   （OiKyokai.hazusu。外から一方的に攻撃されない）。窓口 SetOiKyokai off の間は、境界の無い個体と同じ動き
+-- - 伊賀2 の襲来側 3 人（咲耶・狐白・岩爺の仮の役と、七の砦の …Ato。#194 の本人の試遊 2026-11-24）は、カルマたちと同じく
+--   キャラクターごとの型（Kojin）とはめの見張り（Hamari）を持つ。通常の 3 段・チャージ・乱舞を、共通の型の代わりに出す（抽選・
+--   敵のガードの反撃・拠点の攻撃・見た目だけの型のどれも。選び方・待ち・はめ抜けの処理はカルマたちと同じで、ここに人物ごとの分岐は無い）
 -- - 仮の役の試験用の型（Config.luau の Kata 節の Kari。#194 の PM判断 2026-11-20 11:45）は、窓口 SetKariKata on の間だけ、仮の役が
---   プレイヤーや体と戦う抽選（fight）で今の型に加えて選ぶ（Kata.listOf の kari）。既定は切で、切の間は選び方もクリップも今までと同じ。
---   敵のガードの反撃・拠点の攻撃・見た目だけの型には加えない。動きは人物ごとに作った骨の動き（Ugoki.luau。サーバーは
+--   プレイヤーや体と戦う抽選（fight）と敵のガードの反撃で今の型に加えて選ぶ（Kata.listOf の kari）。既定は切（伊賀2 の新しい配置だけ出撃から入）。
+--   拠点の攻撃・見た目だけの型には加えない。動きは人物ごとに作った骨の動き（Ugoki.luau。サーバーは
 --   アニメーションを流さず、動きの名前と時刻を個体に書く）で、秒は攻撃の速さで割らない（Tosoku）。UseKata では切のままでもその仮の役に出せ、向き（度）を渡すと相手の方から回した向きへ出す（撮影用）。
 --   入れている間は、咲耶と岩爺の仮の役（Kari の BukiNashi）の右手の代役の刀を見えなくする（bukiWoKakusu。個体の写しの部品の
 --   Transparency だけ。切ると戻し、入れている間に出た個体にも効く。#194 の PM判断 2026-11-20 13:45）。
@@ -2792,7 +2795,8 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 		local kazu = tekiGuardKazuOf(kotai.id)
 		kazu.saigoTsugiKata = math.round((kotai.nextKataAt - now) * 100) / 100
 		local chargeId = Kata.choose(
-			TekiGuard.chargeOf(Config.TekiGuard, Kata.listOf(jonin.shuryo, nil, kotai.id)),
+			-- 入れている間は、仮の役の人物のチャージ（咲耶の口寄せ・岩爺の術。#194）も反撃に選ぶ（2026-11-24。前は共通の型だけ）
+			TekiGuard.chargeOf(Config.TekiGuard, Kata.listOf(jonin.shuryo, nil, kotai.id, kariKata)),
 			Kata.distance(here, center),
 			random:NextNumber(),
 			kotai.machi,
@@ -2813,7 +2817,7 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 		kazu.saigoHangeki = "Nashi"
 	end
 	if now >= kotai.nextKataAt then
-		-- 試験用の型（#194）は、入れている間のこの抽選にだけ加える（敵のガードの反撃・拠点の攻撃・見た目だけの型には加えない）
+		-- 試験用の型（#194）は、入れている間のこの抽選と、上の敵のガードの反撃に加える（拠点の攻撃・見た目だけの型には加えない）
 		local list = Kata.listOf(jonin.shuryo, nil, kotai.id, kariKata)
 		local kataId = Kata.choose(
 			if musouWoEraberu(kotai, chosen, candidates, aite) then list else Kata.musouNashi(list),
@@ -3441,9 +3445,14 @@ local function kataIds(): { string }
 	for _, entry in Kata.listOf(true) do
 		table.insert(ids, entry.id)
 	end
+	-- 同じ表を使うキャラクター（伊賀2 の襲来側の 2 度目の出会い。#194）の型は 1 回だけ並べる
+	local narabeta: { [string]: boolean } = {}
 	for characterId in Config.Kata.Kojin or {} do
 		for _, entry in Kata.listOf(false, nil, characterId) do
-			table.insert(ids, entry.id)
+			if not narabeta[entry.id] then
+				narabeta[entry.id] = true
+				table.insert(ids, entry.id)
+			end
 		end
 	end
 	-- 仮の役の試験用の型（#194）
@@ -3882,8 +3891,9 @@ local function registerDebugCommands()
 		"SetKariKata",
 		"[on|off]",
 		"伊賀2 の襲来側の仮の役（KariSakuya・KariKohaku・KariGanzi と七の砦の …Ato）が、試験用の型（#194 の PM判断 2026-11-20 11:45。"
-			.. "Config.luau の Kata 節の Kari。咲耶の投げと口寄せ・岩爺の術・狐白の変わり身の動きの候補で、効果は今の型からの借り物）を"
-			.. "今の型に加えて抽選で出すかを切り替える。既定は off で、off の間は型の選び方・クリップ・秒・判定が今までと同じ。"
+			.. "Config.luau の Kata 節の Kari。咲耶の投げと口寄せ・岩爺の術・狐白の変わり身の 4 つ）を"
+			.. "今の型に加えて抽選と敵のガードの反撃で出すかを切り替える。既定は off（Iga2Shin だけ出撃から on）。"
+			.. "人物の通常の 3 段・チャージ・乱舞（Kata 節の Kojin。2026-11-24）は on でも off でも出す（共通の刀の型へは戻らない）。"
 			.. "on にすると、出ている個体も次に型を選ぶときから加え、off にすると出している試験用の型をやめる。引数なしで今の値を返す。"
 			.. "on の間は、咲耶と岩爺の仮の役の右手の刀を見えなくし（on の間に出た個体も）、off で戻す。"
 			.. "返り値に、仮の役ごとの試験用の型の ID を添える。1 つずつ見るのは UseKata（off のままでも出せる）。"

@@ -102,6 +102,24 @@ local TAIOU: { [string]: { [string]: string } } = {
 		AtozaOmagatoki = "Musou",
 	},
 }
+-- 伊賀2 の襲来側 3 人（#194 の本人の試遊 2026-11-24）。2 度目の出会い（…Ato）は同じ表。咲耶と岩爺のチャージは Kari 節の口寄せと術
+do
+	local sannin = {
+		KariSakuya = { SakuyaUchi = "Tsujo", SakuyaKaeshi = "Tsujo", SakuyaTobi = "Dan3", SakuyaRanbu = "Musou" },
+		KariKohaku = {
+			KohakuKesa = "Tsujo",
+			KohakuNagi = "Tsujo",
+			KohakuOroshi = "Dan3",
+			KohakuIai = "Charge",
+			KohakuRanbu = "Musou",
+		},
+		KariGanzi = { GanziHarai = "Tsujo", GanziKaeshi = "Tsujo", GanziKatsu = "Dan3", GanziShikkoku = "Musou" },
+	}
+	for id, list in sannin do
+		TAIOU[id] = list
+		TAIOU[id .. "Ato"] = list
+	end
+end
 
 -- 型の入れ物の名前と型を順に呼ぶ
 local function subeteNoKata(fn: (ireMono: string, id: string, def: any) -> ())

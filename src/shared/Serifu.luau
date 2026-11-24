@@ -91,12 +91,13 @@ local definitions: { [string]: string } = {
 	DankaiIga2ShinNanaban = "三の門を抜けて七の砦へ進め！",
 	DankaiIga2ShinNanabanGekiha = "岩爺・咲耶・狐白を撃破せよ！",
 	DankaiIga2ShinDasshutsu = "最後の門を抜けて脱出せよ！",
-	-- 伊賀2 の新しい配置の戦闘中の台詞（本人が清書した台本「2. 伊賀の城 炎上」の台詞のとおり。2026-11-23。句読点・空白・
-	-- 「...」と「…」の使い分けも原文のまま。きっかけと話者は SenkyoSerifu.luau の Iga2Shin、脱出の締めは Ketchaku.luau の
-	-- stageShime、写しは docs/map/iga-2.md）。咲耶・狐白・岩爺の「...」は、台本に書かれた無言の字幕（isMugonJimaku）
+	-- 伊賀2 の新しい配置の戦闘中の台詞（本人が清書した台本「2. 伊賀の城 炎上」の台詞のとおり。2026-11-23。2026-11-24 09:24 の
+	-- 本人の改稿で 7 行を替えた。句読点・空白・「...」と「…」の使い分けも原文のまま。きっかけと話者は SenkyoSerifu.luau の
+	-- Iga2Shin、脱出の締めは Ketchaku.luau の stageShime、写しは docs/map/iga-2.md）。咲耶・岩爺の「...」は、台本に書かれた
+	-- 無言の字幕（isMugonJimaku）。開始の狐白の一言（Kaishi3）は、黙らせる人物に台本が書いた 1 行（mugonGaIeru）
 	Iga2ShinKaishi1 = "なに？ また風魔が攻めてきただと！？",
 	Iga2ShinKaishi2 = "いや、今度は甲賀の忍びもいる？？ どういうつもりだ、咲耶！ 狐白！",
-	Iga2ShinKaishi3 = "...",
+	Iga2ShinKaishi3 = "滅びの術の巻物...出しなさい...",
 	Iga2ShinKaishi4 = "...",
 	-- 台本の「ウェイト2s」。何も出さずに枠を空ける行（秒数は Config.luau の Serifu 節の Ma。maOf）
 	Iga2ShinKaishiMa = "",
@@ -104,10 +105,10 @@ local definitions: { [string]: string } = {
 	Iga2ShinKaishi6 = "結、無理しないで！",
 	Iga2ShinKaishi7 = "とりあえず、場内にいる令さまたちを救い出せ！",
 	Iga2ShinShurai1 = "助かったわ、ありがとう。",
-	Iga2ShinShurai2 = "それにしても、なぜ甲賀と風魔の忍が一緒に攻めてくるの...？",
-	Iga2ShinShurai3 = "考えるのは後です、母様！ 餡音ちゃんが三の砦、紫苑が四の砦で囲まれてる！",
-	Iga2ShinShurai3Anne = "考えるのは後です、母様！ 餡音ちゃんがまだ三の砦で囲まれてる！",
-	Iga2ShinShurai3Shion = "考えるのは後です、母様！ 紫苑がまだ四の砦で囲まれてる！",
+	Iga2ShinShurai2 = "結、巻物を持って！ 逃げるわよ！",
+	Iga2ShinShurai3 = "母様！ 餡音ちゃんが三の砦、紫苑が四の砦で囲まれてる！",
+	Iga2ShinShurai3Anne = "母様！ 餡音ちゃんがまだ三の砦で囲まれてる！",
+	Iga2ShinShurai3Shion = "母様！ 紫苑がまだ四の砦で囲まれてる！",
 	Iga2ShinAnne1 = "危なかった〜…なーんて！ ここからはワタシに全部任せなさーい！",
 	Iga2ShinAnne2 = "調子に乗るのは城を出てから！ はぐれないでね！",
 	Iga2ShinShion1 = "ありがとう... 助かった",
@@ -116,8 +117,8 @@ local definitions: { [string]: string } = {
 	Iga2ShinGoban1 = "ひっ…三人も…！ こ、こっちを見てます…！",
 	Iga2ShinGoban2 = "岩爺！ どういうつもりだ！ 甲賀と伊賀が争う理由などない！",
 	Iga2ShinGoban3 = "...",
-	Iga2ShinNanaban = "ちょっと、さっき倒した顔ばっかり！ しつこい！",
-	Iga2ShinMon4 = "門が開いた！ 一番乗りは餡音がいただき〜！",
+	Iga2ShinNanaban = "また あんたたち！？ 巻物はわたさない！",
+	Iga2ShinMon4 = "門が開いた！ 一番乗りはいただき〜！",
 	Iga2ShinDasshutsu = "全員いるね、よかった…。餡音、勝ち名乗りは後！",
 
 	-- 上忍の一時退避と最終離脱（TaihiSerifu.luau。#125 の PM判断 2026-11-05 21:22 の仮案。本人の確定前）。
@@ -229,9 +230,20 @@ function Serifu.isMugonBun(text: string?): boolean
 	return nokori == ""
 end
 
--- 台詞 ID の文が無言の字幕か（ステージで黙らせる人物 Stages.luau の mugon を話者にできるのは、この行だけ）
+-- 台詞 ID の文が無言の字幕か
 function Serifu.isMugonJimaku(id: string): boolean
 	return Serifu.isMugonBun(definitions[id])
+end
+
+-- ステージで黙らせる人物（Stages.luau の mugon）に、台本が書いた一言の台詞 ID（本人の改稿 2026-11-24。開始の狐白
+-- 「滅びの術の巻物...出しなさい...」）。黙らせるのは倒れたときの汎用の台詞と退避・撤退の札で、台本の行はここに書いて出す
+local MUGON_NO_HITOKOTO: { [string]: boolean } = {
+	Iga2ShinKaishi3 = true,
+}
+
+-- 台詞 ID の行を、ステージで黙らせる人物が話者にできるか。無言の字幕か、台本が書いた一言だけ
+function Serifu.mugonGaIeru(id: string): boolean
+	return Serifu.isMugonJimaku(id) or MUGON_NO_HITOKOTO[id] == true
 end
 
 -- 文の長さ（文字の数）。日本語の1文字を1と数える

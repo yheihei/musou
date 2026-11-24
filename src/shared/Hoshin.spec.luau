@@ -5595,6 +5595,95 @@ test(
 )
 
 test(
+	"優先の攻略目標にとどまる部隊（todomaru）は、後方を取られても、落とした後も、部隊を失っても、その拠点から離れない（#159 の本人の依頼 2026-11-24）",
+	function()
+		-- 伊賀1の道で確かめる（カルマの Teki2 と同じ形の部隊。峠のふもとから、優先の攻略目標の竹林へ）
+		local function todomaruButai(kyotenList: { Hoshin.Kyoten }): Hoshin.Butai
+			local item = karmaButai(kyotenList)
+			item.todomaru = true
+			return item
+		end
+		-- ふだん: 優先の攻略目標へ向かう（todomaru が無いときと同じ）
+		local kyotenList, tsunagariList = iga1()
+		local decision = Hoshin.decide(todomaruButai(kyotenList), kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kind).toBe("Kyoten")
+		expect(decision.kyoten).toBe("Chikurin")
+		expect(decision.riyu).toBe("Koryaku")
+		expect(decision.yusenKaijo).toBe(nil)
+		expect(decision).toEqual(Hoshin.decide(karmaButai(kyotenList), kyotenList, tsunagariList, {}, PARAMS))
+		-- 落とした後（竹林が敵軍の所属）。todomaru が無ければ門前へ攻めに出るが、あれば竹林の中にとどまる（next が nil）。
+		-- 優先の攻略目標は外さない
+		local function naka(todomaru: boolean): Hoshin.Butai
+			local item = karmaButai(kyotenList)
+			local chikurin = find(kyotenList, "Chikurin")
+			item.position = { x = chikurin.x, z = chikurin.z }
+			item.kyoten = "Chikurin"
+			item.prevKyoten = "Fumoto"
+			item.todomaru = if todomaru then true else nil
+			return item
+		end
+		kyotenList, tsunagariList = iga1()
+		setGun(kyotenList, "Chikurin", "Tekigun")
+		expect(Hoshin.decide(naka(false), kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("Monzen")
+		decision = Hoshin.decide(naka(true), kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kind).toBe("Kyoten")
+		expect(decision.kyoten).toBe("Chikurin")
+		expect(decision.next).toBe(nil)
+		expect(decision.yusenKaijo).toBe(nil)
+		-- ほかの敵軍の部隊が先に落とした（まだ峠のふもと）。todomaru が無ければ川辺へ替えるが、あれば竹林へ向かう
+		decision = Hoshin.decide(todomaruButai(kyotenList), kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kyoten).toBe("Chikurin")
+		expect(decision.yusenKaijo).toBe(nil)
+		-- 後方を取られた（竹林の中にいる間に、峠のふもとと崖下を味方軍に落とされた。本陣へつながらない）。todomaru が無ければ
+		-- 孤立・撤退・突破の判断で竹林を離れるが、あれば竹林にとどまる。竹林が味方軍の所属のままでも（落とす前でも）同じ
+		for _, chikurinGun in { "Tekigun", "Mikatagun" } do
+			kyotenList, tsunagariList = iga1()
+			setGun(kyotenList, "Chikurin", chikurinGun)
+			setGun(kyotenList, "Fumoto", "Mikatagun")
+			setGun(kyotenList, "Gakeshita", "Mikatagun")
+			local futsu = Hoshin.decide(naka(false), kyotenList, tsunagariList, {}, PARAMS)
+			expect(futsu.kyoten == "Chikurin" and futsu.riyu == "Koryaku").toBe(false)
+			decision = Hoshin.decide(naka(true), kyotenList, tsunagariList, {}, PARAMS)
+			expect(decision.kind).toBe("Kyoten")
+			expect(decision.kyoten).toBe("Chikurin")
+			expect(decision.riyu).toBe("Koryaku")
+			expect(decision.next).toBe(nil)
+			expect(decision.tettai).toBe(nil)
+		end
+		-- たどれない（峠のふもとから竹林への道を両方塞がれた）。ほかの拠点へ替えず、その場で待つ
+		kyotenList, tsunagariList = iga1()
+		block(tsunagariList, "Chikurin", "Fumoto", "Tekigun")
+		block(tsunagariList, "Chikurin", "Gakeshita", "Tekigun")
+		decision = Hoshin.decide(todomaruButai(kyotenList), kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kind).toBe("Stay")
+		expect(decision.riyu).toBe("KeiroNashi")
+		expect(decision.yusenKaijo).toBe(nil)
+		-- 部隊を失った上忍（突撃・増援の単騎）も、竹林の中にとどまる。todomaru が無ければ門前へ出る
+		kyotenList, tsunagariList = iga1()
+		setGun(kyotenList, "Chikurin", "Tekigun")
+		local jonin = joninIn(kyotenList, "Tekigun", "Chikurin")
+		local tomaru: Hoshin.TankiHoshin = { hoshin = "Koryaku", tanto = "Fumoto", yusen = "Chikurin", todomaru = true }
+		local futsu: Hoshin.TankiHoshin = { hoshin = "Koryaku", tanto = "Fumoto", yusen = "Chikurin" }
+		for _, mode in { "Zoen", "Totsugeki" } do
+			decision = Hoshin.decideTanki(jonin, mode, nil, kyotenList, tsunagariList, {}, PARAMS, tomaru)
+			expect(decision.kyoten).toBe("Chikurin")
+			expect(decision.next).toBe(nil)
+			expect(
+				Hoshin.decideTanki(jonin, mode, nil, kyotenList, tsunagariList, {}, PARAMS, futsu).kyoten == "Chikurin"
+			).toBe(false)
+		end
+		-- 攻略でない部隊と、優先の攻略目標の無い部隊には効かない
+		kyotenList, tsunagariList = iga1()
+		local boei = todomaruButai(kyotenList)
+		boei.hoshin = "Boei"
+		expect(Hoshin.decide(boei, kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("Fumoto")
+		local nashi = todomaruButai(kyotenList)
+		nashi.yusen = nil
+		expect(Hoshin.decide(nashi, kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("Kawabe")
+	end
+)
+
+test(
 	"兵站だけのつながり（拠点の heitanTonari）は本陣へのつながりにだけ入り、道のり・増援の経路・迂回路には入らない（#159）",
 	function()
 		-- 敵軍の本陣 H — A — 味方軍の拠点 M — 敵軍の拠点 B — 味方軍の本陣 MH。B は歩く道では敵軍の本陣から切れている

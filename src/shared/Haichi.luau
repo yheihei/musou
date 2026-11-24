@@ -47,6 +47,11 @@ export type Butai = {
 	-- 一番近い相手の拠点の代わりに、この拠点を最初に攻める（Hoshin.luau の「優先の攻略目標」。相手の軍の拠点でなくなるか、
 	-- たどれなくなったら外れて、ふだんの攻略の判断へ戻る）。省くと今までどおり
 	yusen: string?,
+	-- 優先の攻略目標の拠点にとどまる部隊か（#159 の本人の依頼 2026-11-24「①の戦闘・制圧中は令と結への攻めを優先し、①へ追わず
+	-- 救援場所で戦いが見えること」）。書くと、yusen の拠点へ向かい、落とした後もそこにとどまる。孤立・撤退・突破・次の攻略の
+	-- 判断をしない（Hoshin.luau の todomaru）。部隊を失った上忍も同じ。率いる上忍の個体は部隊の位置の周りでだけ戦うので、
+	-- 離れた拠点を攻めているプレイヤーを追って行かない。yusen のある攻略の部隊にだけ書ける。省くと今までどおり
+	yusenTodomaru: boolean?,
 	-- 開始時は戦場に出さず、段階の目標の効果（Dankai.luau の koka の Shutsugen）で出す部隊か（#159 の PM判断 2026-11-20）。
 	-- 率いる上忍も一緒に待ち、出すときに配置の拠点へ現れる。省くと開始時からいる
 	machi: boolean?,
@@ -461,6 +466,9 @@ definitions.Iga2Shin = {
 			hoshin = "Koryaku",
 			kyoten = "Toride2",
 			yusen = "MikataKyoten",
+			-- 最初の 2 人は、味方拠点（令と結の持ち場）を攻め続ける。一の砦を攻めているプレイヤーの方へは行かない
+			-- （本人の依頼 2026-11-24。七の砦の 2 度目の出会いには付けない）
+			yusenTodomaru = true,
 			saikiNashi = true,
 		},
 		{
@@ -470,6 +478,7 @@ definitions.Iga2Shin = {
 			hoshin = "Koryaku",
 			kyoten = "Toride2",
 			yusen = "MikataKyoten",
+			yusenTodomaru = true,
 			saikiNashi = true,
 		},
 		{ id = "Teki1", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride1" },
@@ -1103,6 +1112,12 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 			table.insert(
 				problems,
 				`待つ部隊 {butai.id} に率いる上忍がいない（待つのは上忍の部隊だけ）`
+			)
+		end
+		if butai.yusenTodomaru and (not butai.yusen or butai.hoshin ~= "Koryaku") then
+			table.insert(
+				problems,
+				`部隊 {butai.id} の yusenTodomaru は、優先の攻略目標（yusen）のある攻略の部隊にしか書けない`
 			)
 		end
 		if butai.saikiNashi and not butai.jonin then

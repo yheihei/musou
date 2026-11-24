@@ -55,7 +55,7 @@
 --   「後へ回す台詞の順番待ち」
 -- - 話者にできるのは、ステージの NPC（首領と npcs）、そのストーリーのクランの操作キャラクター、段階の目標の付いてくる人物
 --   （Dankai.luau の tsuiju。伊賀2 の新しい配置の令・結・餡音・紫苑の仮の姿）。ステージで黙らせる人物（Stages.luau の mugon）は
---   話者にできない。ただし台本に書かれた無言の字幕（文が「...」だけの行。Serifu.isMugonJimaku）だけは置ける（check）
+--   話者にできない。ただし台本に書かれた無言の字幕（文が「...」だけの行）と、台本が書いた一言（Serifu.mugonGaIeru）は置ける（check）
 
 local Characters = require("./Characters")
 local Config = require("./Config")
@@ -307,9 +307,10 @@ local definitions: { [string]: { Entry } } = {
 	},
 	-- 伊賀2 の新しい配置（#159）。文は本人が清書した台本「2. 伊賀の城 炎上」の台詞のとおり（2026-11-23。Serifu.luau。
 	-- 写しは docs/map/iga-2.md）。何度も遊ぶので出来事ごとに 1〜3 行。話者はハヤテと、付いてくる 4 人（Dankai.luau の tsuiju）
-	-- - 咲耶・狐白・岩爺は一言も喋らない（Stages.luau の mugon）。台本に書かれた「...」の無言の字幕だけを置く
-	--   （Serifu.isMugonJimaku。開始の咲耶と狐白、五の砦の岩爺）。台本に無い行は足さない
-	-- - 開始は、ハヤテ 2 行 → 咲耶「...」→ 狐白「...」→ 2 秒の間（Iga2ShinKaishiMa。Serifu.maOf）→ 結 → 令 → ハヤテ。
+	-- - 咲耶・狐白・岩爺は倒れても退いても喋らない（Stages.luau の mugon）。置くのは、台本に書かれた「...」の無言の字幕
+	--   （Serifu.isMugonJimaku。開始の咲耶、五の砦の岩爺）と、台本が書いた開始の狐白の一言（本人の改稿 2026-11-24。
+	--   Serifu.mugonGaIeru）だけ。台本に無い行は足さない
+	-- - 開始は、ハヤテ 2 行 → 狐白の一言 → 咲耶「...」→ 2 秒の間（Iga2ShinKaishiMa。Serifu.maOf）→ 結 → 令 → ハヤテ。
 	--   続けて最初の段の目標の指示が出る（DankaiService が後から送るので、順番待ちの末尾に並ぶ）
 	-- - 三の砦・四の砦はどちらが先でも成り立つ文（もう 1 人がいる前提にしない）。最初の 2 人を倒す前でも出る
 	-- - 襲来の段が済んだときの結の行き先の一言は、そのときまだ付いていない人の砦だけを言う（tsuiju。#159 の PM判断
@@ -321,8 +322,8 @@ local definitions: { [string]: { Entry } } = {
 		-- 開始: 城が攻められ、味方拠点で結と令が無言の 2 人に向き合う
 		{ id = "Iga2ShinKaishi1", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Odoroki" },
 		{ id = "Iga2ShinKaishi2", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Ikari" },
-		{ id = "Iga2ShinKaishi3", kikkake = "Kaishi", speaker = "KariSakuya", hyojo = "Tsujo" },
-		{ id = "Iga2ShinKaishi4", kikkake = "Kaishi", speaker = "KariKohaku", hyojo = "Tsujo" },
+		{ id = "Iga2ShinKaishi3", kikkake = "Kaishi", speaker = "KariKohaku", hyojo = "Tsujo" },
+		{ id = "Iga2ShinKaishi4", kikkake = "Kaishi", speaker = "KariSakuya", hyojo = "Tsujo" },
 		-- 2 秒の間（何も出さない行。話者と表情は形を合わせるだけ）
 		{ id = "Iga2ShinKaishiMa", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Tsujo" },
 		{ id = "Iga2ShinKaishi5", kikkake = "Kaishi", speaker = "KariYui", hyojo = "Ikari" },
@@ -854,10 +855,10 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 		if not appears(entry.speaker) then
 			table.insert(problems, `{where} の話者 {entry.speaker} はこのステージに出ない`)
 		end
-		if Stages.mugonKa(stage.id, entry.speaker) and not Serifu.isMugonJimaku(entry.id) then
+		if Stages.mugonKa(stage.id, entry.speaker) and not Serifu.mugonGaIeru(entry.id) then
 			table.insert(
 				problems,
-				`{where} の話者 {entry.speaker} は、このステージで黙らせている（Stages.luau の mugon。置けるのは無言の字幕だけ）`
+				`{where} の話者 {entry.speaker} は、このステージで黙らせている（Stages.luau の mugon。置けるのは無言の字幕と台本の一言だけ）`
 			)
 		end
 		if entry.dan ~= nil and not Dankai.danOf(stage.id, entry.dan) then

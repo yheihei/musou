@@ -25,7 +25,7 @@ test("素材は本人の添付音で、登録したアセットを鳴らす（#1
 end)
 
 test(
-	"発動音を鳴らす敵将の型はカルマの無双・アウンの巨人の一撃・アトザの逢魔刻だけ（#138）",
+	"発動音を鳴らす敵将の型はカルマの無双・アウンの巨人の一撃・アトザの逢魔刻と、伊賀2 の襲来側 3 人の乱舞だけ（#138・#194）",
 	function()
 		local kojin = Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }
 		local found = {}
@@ -36,7 +36,14 @@ test(
 				end
 			end
 		end
-		expect(found).toEqual({ KarmaMusou = true, AunKyojin = true, AtozaOmagatoki = true })
+		expect(found).toEqual({
+			KarmaMusou = true,
+			AunKyojin = true,
+			AtozaOmagatoki = true,
+			SakuyaRanbu = true,
+			KohakuRanbu = true,
+			GanziShikkoku = true,
+		})
 		for id in found do
 			expect((Kata.get(id) :: Kata.Entry).def.MusouHatsudo).toBe(true)
 		end

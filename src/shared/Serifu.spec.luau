@@ -48,8 +48,20 @@ test(
 			end
 		end
 		table.sort(mugon)
-		expect(mugon).toEqual({ "Iga2ShinGoban3", "Iga2ShinKaishi3", "Iga2ShinKaishi4" })
+		expect(mugon).toEqual({ "Iga2ShinGoban3", "Iga2ShinKaishi4" })
 		expect(Serifu.isMugonJimaku("Nowhere")).toBe(false)
+		-- 黙らせる人物が話者にできるのは、無言の字幕と、台本が書いた開始の狐白の一言だけ（本人の改稿 2026-11-24）
+		local ieru = {}
+		for id in Serifu.definitions do
+			if Serifu.mugonGaIeru(id) then
+				table.insert(ieru, id)
+			end
+		end
+		table.sort(ieru)
+		expect(ieru).toEqual({ "Iga2ShinGoban3", "Iga2ShinKaishi3", "Iga2ShinKaishi4" })
+		expect(Serifu.textOf("Iga2ShinKaishi3")).toBe("滅びの術の巻物...出しなさい...")
+		expect(Serifu.mugonGaIeru("Iga2ShinKaishi5")).toBe(false)
+		expect(Serifu.mugonGaIeru("Nowhere")).toBe(false)
 	end
 )
 

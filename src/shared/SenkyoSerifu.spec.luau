@@ -809,7 +809,7 @@ end
 test(
 	"伊賀2 の新しい配置は、開始・襲来・三の砦・四の砦・救出・五の砦・七の砦・最後の門の順に、本人の台本の行を出す（#159）",
 	function()
-		-- 開始: ハヤテ 2 行 → 咲耶「...」→ 狐白「...」→ 2 秒の間 → 結 → 令 → ハヤテ（本人の台本 2026-11-23）
+		-- 開始: ハヤテ 2 行 → 狐白の一言 → 咲耶「...」→ 2 秒の間 → 結 → 令 → ハヤテ（本人の台本 2026-11-23、改稿 2026-11-24）
 		expect(shinIds({ kikkake = "Kaishi" })).toEqual({
 			"Iga2ShinKaishi1",
 			"Iga2ShinKaishi2",
@@ -827,15 +827,15 @@ test(
 		expect(washa).toEqual({
 			"Hayate",
 			"Hayate",
-			"KariSakuya",
 			"KariKohaku",
+			"KariSakuya",
 			"Hayate",
 			"KariYui",
 			"KariRei",
 			"Hayate",
 		})
 		expect(Serifu.maOf("Iga2ShinKaishiMa")).toBe(2)
-		expect(Serifu.textOf("Iga2ShinKaishi3")).toBe("...")
+		expect(Serifu.textOf("Iga2ShinKaishi3")).toBe("滅びの術の巻物...出しなさい...")
 		expect(Serifu.textOf("Iga2ShinKaishi4")).toBe("...")
 		expect(shinIds({
 			kikkake = "Dankai",
@@ -957,17 +957,19 @@ test(
 			expect(byId[id].hyojo).toBe("Ikari")
 			expect(byId[id].kari).toBe(nil)
 			expect(byId[id].dan).toBe("Shurai")
-			expect(string.find(Serifu.textOf(id) :: string, "考えるのは後です、母様！", 1, true)).toBe(1)
+			expect(string.find(Serifu.textOf(id) :: string, "母様！", 1, true)).toBe(1)
 		end
+		-- 本人の改稿 2026-11-24（前は頭に「考えるのは後です、」があった）
 		expect(Serifu.textOf("Iga2ShinShurai3")).toBe(
-			"考えるのは後です、母様！ 餡音ちゃんが三の砦、紫苑が四の砦で囲まれてる！"
+			"母様！ 餡音ちゃんが三の砦、紫苑が四の砦で囲まれてる！"
 		)
 		expect(Serifu.textOf("Iga2ShinShurai3Anne")).toBe(
-			"考えるのは後です、母様！ 餡音ちゃんがまだ三の砦で囲まれてる！"
+			"母様！ 餡音ちゃんがまだ三の砦で囲まれてる！"
 		)
-		expect(Serifu.textOf("Iga2ShinShurai3Shion")).toBe(
-			"考えるのは後です、母様！ 紫苑がまだ四の砦で囲まれてる！"
-		)
+		expect(Serifu.textOf("Iga2ShinShurai3Shion")).toBe("母様！ 紫苑がまだ四の砦で囲まれてる！")
+		expect(Serifu.textOf("Iga2ShinShurai2")).toBe("結、巻物を持って！ 逃げるわよ！")
+		expect(Serifu.textOf("Iga2ShinNanaban")).toBe("また あんたたち！？ 巻物はわたさない！")
+		expect(Serifu.textOf("Iga2ShinMon4")).toBe("門が開いた！ 一番乗りはいただき〜！")
 		-- 救出の段の拠点（Dankai.luau）の制圧で付く人物と、同じ 2 人を見ている。砦の今の持ち主（kyotenGun）は使わない
 		local kyushutsu = Dankai.danOf("Iga2Shin", "Kyushutsu") :: Dankai.Dan
 		local kyotenList = kyushutsu.joken.kyotenList :: { string }
@@ -1017,10 +1019,16 @@ test(
 			-- 本人の清書の行（2026-11-23）。仮の行ではなく、待ちが重なっても押し出さず早送りもしない
 			expect(e.kari).toBe(nil)
 			expect(Serifu.isMonogatari(e.id)).toBe(true)
-			-- 話者はハヤテか付いてくる 4 人。黙らせる人物（咲耶・狐白・岩爺）は、台本の無言の字幕「...」だけ
+			-- 話者はハヤテか付いてくる 4 人。黙らせる人物（咲耶・狐白・岩爺）は、台本の無言の字幕「...」か、台本が書いた
+			-- 一言（開始の狐白。本人の改稿 2026-11-24）だけ
 			if Stages.mugonKa("Iga2Shin", e.speaker) then
-				expect(Serifu.textOf(e.id)).toBe("...")
-				expect(Serifu.isMugonJimaku(e.id)).toBe(true)
+				expect(Serifu.mugonGaIeru(e.id)).toBe(true)
+				if e.id == "Iga2ShinKaishi3" then
+					expect(Serifu.isMugonJimaku(e.id)).toBe(false)
+				else
+					expect(Serifu.textOf(e.id)).toBe("...")
+					expect(Serifu.isMugonJimaku(e.id)).toBe(true)
+				end
 				table.insert(mugonGyo, `{e.id}:{e.speaker}`)
 			else
 				expect(e.speaker == "Hayate" or tsuiju[e.speaker] ~= nil).toBe(true)
@@ -1046,8 +1054,8 @@ test(
 			expect(Serifu.length(Serifu.textOf(e.id) :: string) <= 37).toBe(true)
 		end
 		expect(mugonGyo).toEqual({
-			"Iga2ShinKaishi3:KariSakuya",
-			"Iga2ShinKaishi4:KariKohaku",
+			"Iga2ShinKaishi3:KariKohaku",
+			"Iga2ShinKaishi4:KariSakuya",
 			"Iga2ShinGoban3:KariGanzi",
 		})
 		-- 間の行は 1 本だけで、文は空

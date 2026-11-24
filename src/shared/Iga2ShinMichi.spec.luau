@@ -7,6 +7,7 @@ local Config = require("./Config")
 local Haichi = require("./Haichi")
 local MichiShoheki = require("./MichiShoheki")
 local Stages = require("./Stages")
+local Tsuiju = require("./Tsuiju")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -153,3 +154,73 @@ test(
 test("別のつながりの道どうしが、拠点の外で重なる近道は無い", function()
 	expect(MichiShoheki.chikamichiOf(hani)).toEqual({})
 end)
+
+test(
+	"独立した軍団の 4 人と部隊は、段ごとの持ち場から次の目標の持ち場へ、範囲の中だけを通って歩いて行ける（#197 の本人の依頼 2026-11-24。直接は移さない）",
+	function()
+		-- 段の順に、いる拠点 → 目指す拠点（Dankai.luau の gunMokuhyo。救出の段はどちらの砦が先でも）
+		local susumi = {
+			{ "MikataKyoten", "Toride3" },
+			{ "MikataKyoten", "Toride4" },
+			{ "Toride3", "MikataKyoten" },
+			{ "Toride4", "MikataKyoten" },
+			{ "Toride3", "Toride4" },
+			{ "Toride4", "Toride3" },
+			{ "Toride3", "Toride5" },
+			{ "Toride4", "Toride5" },
+			{ "Toride5", "Toride7" },
+			{ "Toride7", "DasshutsuChi" },
+		}
+		for _, pair in susumi do
+			local kara, made = mejirushi.kyoten[pair[1]], mejirushi.kyoten[pair[2]]
+			expect(kara ~= nil and made ~= nil).toBe(true)
+			for ban = 1, 4 do
+				local fx, fz = Tsuiju.mokuhyoIchiOf(kara.x, kara.z, ban, 4)
+				local tx, tz = Tsuiju.mokuhyoIchiOf(made.x, made.z, ban, 4)
+				-- 持ち場は範囲の中（寄せ直さなくてよい）
+				expect(MichiShoheki.contains(hani, fx, fz, FUCHI)).toBe(true)
+				expect(MichiShoheki.contains(hani, tx, tz, FUCHI)).toBe(true)
+				-- 部隊のデータの道筋（ButaiService.setMokutekichi が引くのと同じ直し方）は、持ち場で終わり、どの区間も範囲の中
+				local michi = MichiShoheki.route(hani, fx, fz, { { x = tx, z = tz } }, FUCHI)
+				expect(#michi >= 1).toBe(true)
+				local saigo = michi[#michi]
+				expect(math.abs(saigo.x - tx) < 1e-6 and math.abs(saigo.z - tz) < 1e-6).toBe(true)
+				local px, pz = fx, fz
+				for _, point in michi do
+					for step = 0, 40 do
+						local t = step / 40
+						local x, z = px + (point.x - px) * t, pz + (point.z - pz) * t
+						if not MichiShoheki.contains(hani, x, z, 0) then
+							error(
+								`{pair[1]} → {pair[2]} の {ban} 人目の道筋が ({x}, {z}) で範囲の外へ出る`
+							)
+						end
+					end
+					px, pz = point.x, point.z
+				end
+				-- 人物の歩き（次に歩く点を順にたどる）も、壁を回り込んで持ち場へ着く
+				local hx, hz = fx, fz
+				local tsuita = false
+				for _ = 1, 400 do
+					local nx, nz = MichiShoheki.nextPoint(hani, hx, hz, tx, tz)
+					local dx, dz = nx - hx, nz - hz
+					local nagasa = math.sqrt(dx * dx + dz * dz)
+					if nagasa < 1e-6 then
+						break
+					end
+					local ho = math.min(nagasa, 8)
+					hx, hz = hx + dx / nagasa * ho, hz + dz / nagasa * ho
+					if math.abs(hx - tx) < 1 and math.abs(hz - tz) < 1 then
+						tsuita = true
+						break
+					end
+				end
+				if not tsuita then
+					error(
+						`{pair[1]} → {pair[2]} の {ban} 人目の歩きが持ち場へ着かない（({hx}, {hz}) で止まった）`
+					)
+				end
+			end
+		end
+	end
+)

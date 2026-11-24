@@ -5829,6 +5829,11 @@ local Config: Config = {
 			AunSenpu = true,
 			AtozaJiwari = true,
 			AtozaShogeki = true,
+			-- 伊賀2 の襲来側 3 人（#194 の本人の試遊 2026-11-24）。狐白の抜き打ちと、Kari 節に残した咲耶の口寄せ・岩爺の術
+			-- （入れている間だけ一覧に入る。JoninKotaiService）
+			KohakuIai = true,
+			KariSakuyaKuchiyose = true,
+			KariGanziJutsu = true,
 		},
 		Kakudo = 140,
 		MukiKakudo = 180,
@@ -6658,10 +6663,337 @@ local Config: Config = {
 					},
 				},
 			},
+			-- 伊賀2 の襲来側 3 人（咲耶・狐白・岩爺。#194 の本人の試遊 2026-11-24「無双乱舞を撃ってこない。伊賀1のカルマたちと同じような
+			-- ロジックで無双乱舞打ってきてほしい」「通常攻撃とチャージが既製品のままだったので独自のものに変えてほしい」）。カルマたちと同じく、
+			-- 上忍の共通の型（袈裟斬り・連斬・旋風・手裏剣打ち。首領は大地割り・衝撃波）の代わりにこの型だけを出し、乱舞は普段の抽選でたまに出して
+			-- はめられたら抜け出すためにも出す（下の Hamari 節。重み・待ち・出撃からの待ちはカルマの無双と同じ 1.5・45 秒・30 秒）。
+			-- 通常は 3 段で、のけぞらせれば続きが止まる。前に作った人物の型（下の Kari 節の投げ・口寄せ・術・変わり身）は Kari 節に残り、
+			-- 伊賀2 の新しい配置ではこの型に加えて出す。動きはどれも人物のリグで新しく作った骨の動き（Ugoki.luau。公開したクリップは流さない）で、
+			-- 秒は攻撃の速さで割らない（Tosoku。動きの長さは 3 つの秒の合計、打つ姿は判定の時刻。Ugoki.spec.luau が確かめる）。
+			-- 七の砦の 2 度目の出会い（KariSakuyaAto・KariKohakuAto・KariGanziAto）は同じ表を使う（このファイルの終わりで写す）。
+			-- 当たりの形・威力・秒は開発の仮の値で、本人の実プレイで直す。技の効果（召喚獣・漆黒の闇）と持ち物（手裏剣の束・数珠）の見た目は無い
+			-- 咲耶（手裏剣）。離れた所から打つ。1 段目は直打ち、2 段目は返しの手、3 段目は跳んで打ち下ろして吹き飛ばす。手裏剣は岩と道の障壁の壁に遮られる
+			KariSakuya = {
+				-- 1 段目。右手を頭の横へ振りかぶり、上から前へ打つ。向きは始めに固定する（手裏剣の見た目の向きを型の始めに書く）
+				SakuyaUchi = {
+					Tosoku = true,
+					Maai = 20,
+					Weight = 5,
+					YobiDosa = 0.4,
+					Active = 0.1,
+					Recovery = 0.25,
+					Saegirareru = true,
+					Tsugi = "SakuyaKaeshi",
+					Hits = {
+						{
+							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 90 },
+							Power = 0.8,
+							Reaction = "Flinch",
+							Knockback = 6,
+							Mitame = "Shuriken",
+						},
+					},
+				},
+				-- 2 段目。返す体で、左手を右肩の前から水平に払って打つ。続きだけで出す（Weight 0）
+				SakuyaKaeshi = {
+					Tosoku = true,
+					Maai = 22,
+					Weight = 0,
+					YobiDosa = 0.3,
+					Active = 0.1,
+					Recovery = 0.25,
+					Saegirareru = true,
+					Tsugi = "SakuyaTobi",
+					Hits = {
+						{
+							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 90 },
+							Power = 0.8,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 6,
+							Mitame = "Shuriken",
+						},
+					},
+				},
+				-- 3 段目。跳び上がって上から打ち下ろし、吹き飛ばす。続きだけで出す（離れた相手へ単独で打つのは Kari 節の投げ）。
+				-- 着地の後隙 0.8 秒が反撃の機会
+				SakuyaTobi = {
+					Tosoku = true,
+					Maai = 24,
+					Weight = 0,
+					YobiDosa = 0.5,
+					Active = 0.1,
+					Recovery = 0.8,
+					Saegirareru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 90 },
+							Power = 1.5,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+							Mitame = "Shuriken",
+						},
+					},
+				},
+				-- 乱舞。印を結んで溜め、回りながら左右の手で撒き続け、最後に両腕を広げて一斉に放つ。予備動作 2 秒は、アウンの巨人の一撃（半径 20・2 秒）と
+				-- 同じく円の外へ歩いて出られる長さ。当たるたびにのけぞり、最後の 1 回で吹き飛ばす。片膝をつく後隙 2 秒が大きな反撃の機会
+				SakuyaRanbu = {
+					Tosoku = true,
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
+					Maai = 14,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 2,
+					Active = 1.8,
+					Recovery = 2,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 20, Angle = 360, Height = 8 },
+							Delay = 0.1,
+							Repeat = 6,
+							Interval = 0.3,
+							Power = 0.4,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 5,
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+			},
+			-- 狐白（刀）。通常は 袈裟→横薙ぎ→真っ向の斬り下ろしの 3 段。溜めてから前を広く抜き打つチャージを混ぜる
+			KariKohaku = {
+				-- 1 段目。右肩の上から左下へ袈裟に斬る
+				KohakuKesa = {
+					Tosoku = true,
+					Maai = 7,
+					Weight = 5,
+					YobiDosa = 0.4,
+					Active = 0.1,
+					Recovery = 0.2,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "KohakuNagi",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 7 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2 段目。左の腰へ流れた刀を返し、左から右へ水平に薙ぐ。続きだけで出す（Weight 0）
+				KohakuNagi = {
+					Tosoku = true,
+					Maai = 9,
+					Weight = 0,
+					YobiDosa = 0.3,
+					Active = 0.1,
+					Recovery = 0.2,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "KohakuOroshi",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 8 },
+							Power = 1,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 8,
+						},
+					},
+				},
+				-- 3 段目。頭の上へ掲げ、大きく踏み込んで真っ向から斬り下ろし、吹き飛ばす。少し離れた相手へも単独で出す（MaaiUchi より遠いとき）。
+				-- 幅 5 の細長い範囲なので、横へ歩いて避ける。低く残る後隙 0.9 秒の間に反撃できる
+				KohakuOroshi = {
+					Tosoku = true,
+					Maai = 12,
+					MaaiUchi = 6,
+					Weight = 2,
+					YobiDosa = 0.6,
+					Active = 0.1,
+					Recovery = 0.9,
+					Fumikomi = 3,
+					Tsuibi = 25,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 12, Width = 5 },
+							Power = 1.6,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- チャージ。刀を左の腰へ納めて低く沈み、溜めてから、前の広い扇を左から右へ抜き打つ。予備動作 0.95 秒はアウンの大振り（半径 11 の円）と
+				-- 同じ長さで、扇（半径 12・160 度）の横か後ろへ出て避ける。残心の後隙 1.15 秒が反撃の機会。10 秒に 1 回まで
+				KohakuIai = {
+					Tosoku = true,
+					Charge = true,
+					Maai = 9,
+					Weight = 3,
+					Machi = 10,
+					HajimeMachi = 4,
+					YobiDosa = 0.95,
+					Active = 0.1,
+					Recovery = 1.15,
+					Taeru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 12, Angle = 160 },
+							Power = 1.5,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 乱舞。片手の印を結び、刀を脇へ引いて低く溜め、刀を水平に伸ばして回りながら斬り続け、最後に正面で真っ向から斬り下ろす。
+				-- 半径 16 の円へ 0.3 秒おきに 6 回。当たるたびにのけぞり、最後の 1 回で吹き飛ばす。片膝をつく後隙 2 秒が大きな反撃の機会
+				KohakuRanbu = {
+					Tosoku = true,
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
+					Maai = 12,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 2,
+					Active = 1.8,
+					Recovery = 2,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 16, Angle = 360, Height = 8 },
+							Delay = 0.1,
+							Repeat = 6,
+							Interval = 0.3,
+							Power = 0.4,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 5,
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+			},
+			-- 岩爺（数珠・幻術 漆黒）。通常は、右手に下げた数珠の 払い→打ち返し→両の掌を突き出す喝 の 3 段。左手は片手拝みのまま動かさない
+			KariGanzi = {
+				-- 1 段目。背の右手を外へ大きく引き、数珠を右から左へ水平に払う
+				GanziHarai = {
+					Tosoku = true,
+					Maai = 8,
+					Weight = 5,
+					YobiDosa = 0.55,
+					Active = 0.1,
+					Recovery = 0.25,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "GanziKaeshi",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 9, Width = 8 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2 段目。左肩の前へ流れた数珠を、手の甲から左から右へ打ち返す。続きだけで出す（Weight 0）
+				GanziKaeshi = {
+					Tosoku = true,
+					Maai = 10,
+					Weight = 0,
+					YobiDosa = 0.4,
+					Active = 0.1,
+					Recovery = 0.25,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "GanziKatsu",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 9, Width = 8 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 8,
+						},
+					},
+				},
+				-- 3 段目。両手を腰の脇へ引いて息を吸い、踏み込んで両の掌を前へ突き出して吹き飛ばす（喝）。少し離れた相手へも単独で出す
+				-- （MaaiUchi より遠いとき）。幅 7 の範囲なので、横へ歩いて避ける。後隙 1 秒の間に反撃できる
+				GanziKatsu = {
+					Tosoku = true,
+					Maai = 12,
+					MaaiUchi = 6,
+					Weight = 2,
+					YobiDosa = 0.8,
+					Active = 0.1,
+					Recovery = 1,
+					Fumikomi = 2,
+					Tsuibi = 25,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 12, Width = 7 },
+							Power = 1.7,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 乱舞（幻術 漆黒の身振り。闇の画面の効果は無い）。合掌して数珠を擦りながら深く念じ、数珠を頭の上へ掲げ、両腕を左右へ払い下ろしては
+				-- 掲げ直し、最後に両手を前で打ち合わせる。半径 20 の円へ 0.35 秒おきに 5 回。予備動作 2.2 秒は円の外へ歩いて出られる長さ。
+				-- 当たるたびにのけぞり、最後の 1 回で吹き飛ばす。合掌のまま肩で息をする後隙 2.1 秒が大きな反撃の機会
+				GanziShikkoku = {
+					Tosoku = true,
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
+					Maai = 14,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 2.2,
+					Active = 1.7,
+					Recovery = 2.1,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 20, Angle = 360, Height = 10 },
+							Delay = 0.1,
+							Repeat = 5,
+							Interval = 0.35,
+							Power = 0.5,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 5,
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+			},
 		},
 		-- 仮の役の試験用の型（#194 の PM判断 2026-11-20 11:45。伊賀2 の襲来側 3 人の「その人らしい動き」の候補を、元に戻せる形で見る）。
-		-- 既定では誰も出さない。窓口 SetKariKata on の間だけ、Yaku の仮の役が今の型（Jonin）に加えて抽選で出す。UseKata では切ったままでも
-		-- その仮の役に 1 回ずつ出せる。Kojin には入れない（Kojin は今の型を置き換え、はめの無双を持つ決まり。Hamari.spec.luau）。
+		-- 既定では誰も出さない。窓口 SetKariKata on の間だけ、Yaku の仮の役が今の型（2026-11-24 からは上の Kojin の人物の通常・チャージ・乱舞。
+		-- 前は Jonin の共通の型）に加えて抽選と敵のガードの反撃で出す。UseKata では切ったままでもその仮の役に 1 回ずつ出せる。
+		-- ここの 4 つは Kojin へ移していない（Kojin は予備動作のある型と、はめの無双 1 つの決まり。Hamari.spec.luau。変わり身は予備動作 0 秒）。
 		-- - 秒は攻撃の速さで割らない（Tosoku）。動きは人物ごとに作った骨の動き（Ugoki.luau。2026-11-23。前は公開済みの写しの区間）で、
 		--   動きの長さは 3 つの秒の合計、当たる時刻は YobiDosa に合わせて作ってある（Ugoki.spec.luau が確かめる）
 		-- - 予兆・当たりの形・威力・間合い・重みは今の型からの借り物で、新しい当たりの値は無い（借りた元と同じ値。Kata.spec.luau が
@@ -6789,6 +7121,11 @@ local Config: Config = {
 			Karma = { Kata = "KarmaMusou", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 28 },
 			Aun = { Kata = "AunKyojin", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
 			Atoza = { Kata = "AtozaOmagatoki", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 36 },
+			-- 伊賀2 の襲来側 3 人（#194 の本人の試遊 2026-11-24）。見張りの値はカルマと同じで、Todoku は乱舞の円の半径。
+			-- 七の砦の 2 度目の出会い（…Ato）は同じ値を使う（このファイルの終わりで写す）
+			KariSakuya = { Kata = "SakuyaRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
+			KariKohaku = { Kata = "KohakuRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 16 },
+			KariGanzi = { Kata = "GanziShikkoku", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
 		},
 		-- 逢魔刻の夕闇の色。値は見た目の仮で、判定には関係しない。Todoku は AggroRange と同じ（狙われる距離で色が付く）
 		OmagatokiMitame = {
@@ -9080,6 +9417,17 @@ do
 		end
 	end
 	Config.Bukishu.Doku = doku
+end
+
+-- 伊賀2 の襲来側 3 人の 2 度目の出会い（七の砦の KariSakuyaAto・KariKohakuAto・KariGanziAto。#194）は、最初の出会いと同じ人物なので、
+-- キャラクターごとの型（Kata 節の Kojin）とはめの見張り（Hamari）の同じ表を使う
+do
+	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
+	local hamari = Config.Kata.Hamari :: { [string]: HamariDef }
+	for _, id in { "KariSakuya", "KariKohaku", "KariGanzi" } do
+		kojin[id .. "Ato"] = kojin[id]
+		hamari[id .. "Ato"] = hamari[id]
+	end
 end
 
 return Config

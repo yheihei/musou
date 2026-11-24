@@ -119,8 +119,8 @@ local IGA1_NOKOSU = { "Iga1B12", "Iga1B13", "Iga1B28", "Iga1B33", "Iga1B34", "Ig
 -- 伊賀2 の新しい配置の物語の行（本人の台本 2026-11-23）で、話者の最終離脱で捨てる行（無言の字幕の話者の 3 人）。ほかの行の
 -- 話者（ハヤテと付いてくる 4 人）は最終離脱しないので、捨てる条件が無い
 local IGA2SHIN: { [string]: string } = {
-	Iga2ShinKaishi3 = "KariSakuya",
-	Iga2ShinKaishi4 = "KariKohaku",
+	Iga2ShinKaishi3 = "KariKohaku",
+	Iga2ShinKaishi4 = "KariSakuya",
 	Iga2ShinGoban3 = "KariGanzi",
 }
 

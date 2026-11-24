@@ -84,11 +84,25 @@ export type Tsuiju = {
 	seiatsu: string?,
 }
 
+-- 付いてくる人物を、リーダーを追わせずに、独立した味方の軍団として段ごとの目標へ自分で動かすときの、1 つの段の目標
+-- （#197 の本人の依頼 2026-11-24「護衛兵みたいな扱いではなく、一個の軍団として、ストーリーに沿った動きをしてほしい。プレイヤーに
+-- 付き従う必要はない」）。目指す拠点は、並びの先頭から、味方軍がまだ 1 度も落としていないもの（助けに行く砦・攻める砦）。
+-- 全部落としていれば先頭（Tsuiju.mokuhyoKyotenOf）。助けられる前の人物は、今までどおり自分の拠点（tsuiju の kyoten）を守る
+export type GunMokuhyo = {
+	-- 目指す拠点の ID の並び
+	kyoten: { string },
+	-- 人物ごとに替える並び（キャラクター ID → 拠点 ID の並び）。書いていない人物は kyoten
+	hito: { [string]: { string } }?,
+}
+
 export type Teigi = {
 	dan: { Dan },
 	-- 最後の段が済んだときの勝ちの理由
 	shori: RemoteSchema.ResultReason,
 	tsuiju: { Tsuiju }?,
+	-- 付いてくる人物を独立した軍団として動かす、段ごとの目標（段 ID → 目標）。書くと、助けた後の人物はリーダーを追わず、
+	-- 今の段の目標の拠点へ自分の部隊と歩く（直接は移さない）。書くなら全部の段に書く。省くと今までどおりリーダーを追う
+	gunMokuhyo: { [string]: GunMokuhyo }?,
 }
 
 -- 1回の出撃の記録
@@ -201,6 +215,29 @@ local definitions: { [string]: Teigi } = {
 			{ id = "KariYui", kyoten = "MikataKyoten", dan = "Shurai" },
 			{ id = "KariAnne", kyoten = "Toride3", seiatsu = "Toride3" },
 			{ id = "KariShion", kyoten = "Toride4", seiatsu = "Toride4" },
+		},
+		-- 令・結・餡音・紫苑は、助けた後もプレイヤーを追わない。物語の段ごとの持ち場・合流地点・進軍の目標へ自分の部隊と歩く
+		-- （本人の依頼 2026-11-24）。
+		-- - 襲来: 味方拠点（令と結の持ち場。先に助けた餡音・紫苑も、味方拠点へ救援に向かう）
+		-- - 救出: 結は三の砦の餡音へ、令は四の砦の紫苑へ（台詞の受け持ちと同じ組）。助けた餡音・紫苑は、もう片方の砦へ救援に
+		--   向かう。先の砦が済んでいれば、残った砦へ
+		-- - 五の砦・七の砦・脱出: 4 人そろって、開いた門を抜けて次の砦へ進む
+		gunMokuhyo = {
+			Shurai = { kyoten = { "MikataKyoten" } },
+			Kyushutsu = {
+				kyoten = { "Toride3", "Toride4" },
+				hito = {
+					KariRei = { "Toride4", "Toride3" },
+					KariYui = { "Toride3", "Toride4" },
+					KariAnne = { "Toride4", "Toride3" },
+					KariShion = { "Toride3", "Toride4" },
+				},
+			},
+			Goban = { kyoten = { "Toride5" } },
+			GobanGekiha = { kyoten = { "Toride5" } },
+			Nanaban = { kyoten = { "Toride7" } },
+			NanabanGekiha = { kyoten = { "Toride7" } },
+			Dasshutsu = { kyoten = { "DasshutsuChi" } },
 		},
 	},
 }
@@ -777,6 +814,46 @@ function Dankai.check(
 					problems,
 					`{stageId} の付いてくる人物 {tsuiju.id} の拠点 {tsuiju.seiatsu} が配置に無い`
 				)
+			end
+		end
+		-- 独立した軍団の段ごとの目標（書くなら全部の段に。拠点は配置に、人物は付いてくる人物にある）
+		local gunMokuhyo = teigi.gunMokuhyo
+		if gunMokuhyo then
+			if not teigi.tsuiju or #teigi.tsuiju == 0 then
+				table.insert(problems, `{stageId} の軍団の目標に、動かす付いてくる人物がいない`)
+			end
+			for _, dan in teigi.dan do
+				if not gunMokuhyo[dan.id] then
+					table.insert(problems, `{stageId} の軍団の目標に段 {dan.id} が無い`)
+				end
+			end
+			for danId, mokuhyo in gunMokuhyo do
+				if not ids[danId] then
+					table.insert(problems, `{stageId} の軍団の目標の段 {danId} が無い`)
+				end
+				local narabiList: { { string } } = { mokuhyo.kyoten }
+				for hitoId, narabi in mokuhyo.hito or {} do
+					if not tsuijuIds[hitoId] then
+						table.insert(
+							problems,
+							`{stageId} の軍団の目標（段 {danId}）の人物 {hitoId} は付いてくる人物にいない`
+						)
+					end
+					table.insert(narabiList, narabi)
+				end
+				for _, narabi in narabiList do
+					if #narabi == 0 then
+						table.insert(problems, `{stageId} の軍団の目標（段 {danId}）に拠点が無い`)
+					end
+					for _, kyotenId in narabi do
+						if not kyoten[kyotenId] then
+							table.insert(
+								problems,
+								`{stageId} の軍団の目標（段 {danId}）の拠点 {kyotenId} が配置に無い`
+							)
+						end
+					end
+				end
 			end
 		end
 	end

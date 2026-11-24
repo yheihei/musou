@@ -9,6 +9,8 @@
 -- - サーバーは、動きの名前（MEI）と始めた時刻（AT。サーバーの時刻）を個体の Attribute に書くだけ。当たり・予兆・秒は変えない
 --   （型は Config.luau の Kata 節の Kari、付いてくる人物の攻撃は Tsuiju 節の Kogeki。動きの長さと当たる時刻をそれに合わせて
 --   作ってあり、Ugoki.spec.luau が確かめる）
+-- - 伊賀2 の襲来側 3 人（咲耶・狐白・岩爺）は、通常の 3 段・チャージ・乱舞もこの動きで出す（2026-11-24。型は Kata 節の Kojin）。
+--   動きの名前は 3 人の間で重ねない（ほかの人物の型 ID で自分の動きを引かない。Ugoki.spec.luau が確かめる）
 -- - 型の動き（KATA の表）は上忍の個体（JoninKotaiService）、攻撃（KOGEKI）は付いてくる人物（TsuijuService）が始める。
 --   構え（KAMAE）は合図なしで、止まっている間だけ UgokiController がくり返す
 -- - 人物と根拠（公式の設定と、解釈の資料）は docs/jinbutsu-ugoki.md
@@ -67,12 +69,14 @@ Ugoki.DE = 0.18
 Ugoki.KAMAE_IRI = 0.3
 
 -- 動きの表。fps は 1 秒のコマ数、length は秒、loop はくり返すか、utsu は当たる時刻（無い動きは nil）。
+-- 続けて当たる動き（乱舞）は utsu が最初の時刻で、utsuRetsu に全部の時刻を持つ。
 -- koshi は 1 コマに 3 つの Hips の位置、koma は 1 コマ 1 行の文字列（回転の値を 2 文字ずつ）
 export type Clip = {
 	fps: number,
 	length: number,
 	loop: boolean,
 	utsu: number?,
+	utsuRetsu: { number }?,
 	koshi: { number },
 	koma: { string },
 }
@@ -102,12 +106,26 @@ Ugoki.HITO = {
 	KariShion = "Shion",
 } :: { [string]: string }
 
--- 型 ID から動きの名前へ（Config.luau の Kata 節の Kari の型）
+-- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、後は Kojin の 3 人の通常の 3 段・チャージ・乱舞
+-- （#194 の本人の試遊 2026-11-24「通常攻撃とチャージが既製品のまま」「無双乱舞を撃ってこない」）
 Ugoki.KATA = {
 	KariSakuyaNage = "Nage",
 	KariSakuyaKuchiyose = "Kuchiyose",
 	KariGanziJutsu = "Jutsu",
 	KariKohakuKawarimi = "Kawarimi",
+	SakuyaUchi = "Uchi",
+	SakuyaKaeshi = "Kaeshi",
+	SakuyaTobi = "Tobi",
+	SakuyaRanbu = "Ranbu",
+	KohakuKesa = "Kesa",
+	KohakuNagi = "Nagi",
+	KohakuOroshi = "Oroshi",
+	KohakuIai = "Iai",
+	KohakuRanbu = "Midare",
+	GanziHarai = "Harai",
+	GanziKaeshi = "Uchikaeshi",
+	GanziKatsu = "Katsu",
+	GanziShikkoku = "Shikkoku",
 } :: { [string]: string }
 
 -- 文字から値へ（0〜61）。hito_clips.py の ALPHA と同じ並び

@@ -259,6 +259,9 @@ export type Butai = {
 	previous: Decision?,
 	-- 優先の攻略目標の拠点 ID（攻略の部隊だけ。配置の yusen）。外した後と、書いていない部隊は nil
 	yusen: string?,
+	-- yusen の拠点にとどまるか（配置の yusenTodomaru。#159 の本人の依頼 2026-11-24）。true なら、孤立・撤退・突破を判断せず、
+	-- yusen の拠点が相手の軍の拠点でなくなっても（落とした後も）そこを目指してとどまる（decide）
+	todomaru: boolean?,
 	-- 今の位置から、自分の軍を止める落石の岩を越えずに向かえる拠点と道のり（上忍の hashi。道の障壁の計算 MichiShoheki.hashiOf で
 	-- 求める。部隊は渡さず、iwa から道に沿って求める）
 	hashi: { [string]: number }?,
@@ -367,7 +370,8 @@ export type ZoenKikan = { kyoten: string, points: { Point }, tochaku: boolean }
 
 -- 増援で進軍を続ける上忍（decideTanki の mode Zoen）が使う、配置の部隊の方針と担当の拠点。yusen は配置の部隊の優先の攻略目標
 -- （外していない間だけ渡す。増援と突撃の攻略の上忍が、率いていた部隊と同じ拠点を目指し続ける）
-export type TankiHoshin = { hoshin: Haichi.Hoshin, tanto: string, yusen: string? }
+-- todomaru は配置の部隊の yusenTodomaru（部隊を失っても yusen の拠点にとどまる）
+export type TankiHoshin = { hoshin: Haichi.Hoshin, tanto: string, yusen: string?, todomaru: boolean? }
 
 -- 撤退か突破で動く部隊の、今の交戦の相手か手前で待たせている交戦中の相手（ridatsuAite）。inSemesaki は相手が元の攻め先の
 -- 範囲の中にいるか
@@ -1499,6 +1503,18 @@ function Hoshin.decide(
 	local reach = reachOf(butai, kyotenList, tsunagariList)
 	local opponent = Gun.opponentOf(butai.gun)
 
+	-- 優先の攻略目標にとどまる攻略の部隊（todomaru。#159 の本人の依頼 2026-11-24。伊賀2 の新しい配置の最初の咲耶と狐白）は、
+	-- 孤立・撤退・突破を判断せず、落とした後も yusen の拠点を目指してとどまる（後方の拠点を取られても、離れた拠点を攻めている
+	-- 相手の方へ出て行かない）。優先の攻略目標は外さない（yusenKaijo を付けない）。中にいれば next は nil でとどまる。
+	-- たどれない間はその場で待つ
+	local todomaru = if butai.hoshin == "Koryaku" and butai.todomaru then butai.yusen else nil
+	if todomaru and byId[todomaru] then
+		if reach[todomaru] then
+			return toward(reach, todomaru, "Koryaku")
+		end
+		return stay("KeiroNashi")
+	end
+
 	-- 孤立と撤退は攻略の部隊だけが判断する
 	local ctx = if butai.hoshin == "Koryaku" then contextOf(butai, kyotenList, tsunagariList, byId, reach, p) else nil
 	if ctx then
@@ -2055,6 +2071,8 @@ function Hoshin.decideTanki(
 	-- #117 の PM判断追記 2026-11-10）。突破（旧仕様）は帰り道を開く判断なので使わない
 	if hoshin and (mode == "Zoen" or mode == "Totsugeki") and walker.hoshin == "Koryaku" then
 		walker.yusen = hoshin.yusen
+		-- yusen の拠点にとどまる部隊の上忍は、部隊を失ってもとどまる（#159 の本人の依頼 2026-11-24）
+		walker.todomaru = hoshin.todomaru
 	end
 	if mode == "Zoen" then
 		local decision = Hoshin.decide(walker, kyotenList, tsunagariList, tekiList, p)

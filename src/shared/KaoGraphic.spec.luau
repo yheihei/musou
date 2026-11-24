@@ -180,6 +180,51 @@ test("登録表に無いキャラクターは nil で、画面は顔の枠を出
 	expect(KaoGraphic.imageOf("Nobody", "Tsujo")).toBe(nil)
 end)
 
+test(
+	"別の出会いとして ID を分けた仮の役は、最初の出会いの ID と同じ顔を引く（本人の依頼 2026-11-24。七の砦の岩爺・咲耶・狐白）",
+	function()
+		local kazu = 0
+		for id, character in Characters.definitions do
+			if character.honnin then
+				kazu += 1
+				-- 2 度目の出会いの ID には顔を登録しない（同じ人物に 2 つ持たない）
+				expect(KaoGraphic.genga[id]).toBe(nil)
+				expect(KaoGraphic.definitions[id]).toBe(nil)
+				for _, hyojo in RemoteSchema.hyojo do
+					expect(KaoGraphic.get(id, hyojo)).toBe(KaoGraphic.get(character.honnin, hyojo))
+					expect(KaoGraphic.imageOf(id, hyojo)).toBe(KaoGraphic.imageOf(character.honnin, hyojo))
+				end
+			end
+		end
+		expect(kazu).toBe(3)
+	end
+)
+
+test(
+	"伊賀2 の 7 人の顔は、公式原画から切り抜いた 512 × 512 の PNG で、登録した画像の ID が登録表にある（本人の依頼と承認 2026-11-24）",
+	function()
+		for _, id in { "KariRei", "KariYui", "KariAnne", "KariShion", "KariGanzi", "KariSakuya", "KariKohaku" } do
+			local data = testkit.readFile(KaoGraphic.gengaPathOf(id))
+			expect(data ~= nil).toBe(true)
+			local width, height, colorType = pngHeader(data :: string)
+			expect(width).toBe(KaoGraphic.SIZE)
+			expect(height).toBe(KaoGraphic.SIZE)
+			expect(colorType == 2 or colorType == 6).toBe(true)
+			-- 登録した画像の ID がある（0 や仮の ID を書かない）。どの表情でも同じ 1 枚
+			local genga = KaoGraphic.genga[id]
+			expect(genga ~= nil and genga.assetId > 0).toBe(true)
+			for _, hyojo in RemoteSchema.hyojo do
+				expect(KaoGraphic.get(id, hyojo)).toBe(genga.assetId)
+			end
+		end
+		-- 七の砦の 2 度目の出会いは、最初の出会いと同じ顔
+		for _, id in { "KariGanzi", "KariSakuya", "KariKohaku" } do
+			expect(KaoGraphic.imageOf(id .. "Ato", "Tsujo")).toBe(KaoGraphic.imageOf(id, "Tsujo"))
+			expect(KaoGraphic.imageOf(id .. "Ato", "Tsujo") ~= nil).toBe(true)
+		end
+	end
+)
+
 test("公式原画は assets/faces にあり、512 × 512 の PNG（背景は原画のまま）", function()
 	for characterId in KaoGraphic.genga do
 		local data = testkit.readFile(KaoGraphic.gengaPathOf(characterId))

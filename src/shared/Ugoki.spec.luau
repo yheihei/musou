@@ -7,6 +7,7 @@ local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Kata = require("./Kata")
 local KogekiYotei = require("./KogekiYotei")
+local Motions = require("./Motions")
 local Ugoki = require("./Ugoki")
 local testkit = require("@testkit")
 
@@ -59,15 +60,34 @@ test("キャラクター ID は人物へ引け、仮の役の前と後は同じ�
 	expect(Ugoki.clipOf("KariSakuya", "Nai")).toBe(nil)
 end)
 
+-- 伊賀2 の襲来側 3 人の型（人物 → 型 ID → 型）。Kari 節の 4 つと、Kojin の通常の 3 段・チャージ・乱舞（#194 の本人の試遊 2026-11-24）
+local function sanninNoKata(): { [string]: { [string]: Config.KataDef } }
+	local kojin = Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }
+	local hyo: { [string]: { [string]: Config.KataDef } } = {}
+	for characterId, yaku in KARI.Yaku do
+		local list = hyo[yaku] or {}
+		hyo[yaku] = list
+		for kataId, def in KARI.Kata[yaku] do
+			list[kataId] = def
+		end
+		for kataId, def in kojin[characterId] do
+			list[kataId] = def
+		end
+	end
+	return hyo
+end
+
 test(
-	"型の動きは型の長さと同じで、当たる時刻が判定の時刻に来る（攻撃の速さが違っても同じ。秒・予兆・当たりは変えない）",
+	"型の動きは型の長さと同じで、打つ姿が判定の時刻に来る（攻撃の速さが違っても同じ。乱舞は当たる回数だけ打つ）",
 	function()
 		local kazu = 0
-		for yaku, list in KARI.Kata do
+		for yaku, list in sanninNoKata() do
 			for kataId, def in list do
 				kazu += 1
 				local mei = Ugoki.KATA[kataId]
-				expect(mei ~= nil).toBe(true)
+				if not mei then
+					error(`型 {kataId} の動きの名前が無い`)
+				end
 				local clip = Ugoki.HYO[yaku][mei]
 				if not clip then
 					error(`{yaku} の型 {kataId} の動き {mei} が無い`)
@@ -76,14 +96,27 @@ test(
 				for characterId, hito in KARI.Yaku do
 					expect(Ugoki.kataMeiOf(characterId, kataId)).toBe(if hito == yaku then mei else nil)
 				end
-				for _, rate in { 1, 1.44, 0.8 } do
+				-- 割らない型（Tosoku）なので、動きの秒がそのまま型の秒
+				expect(def.Tosoku).toBe(true)
+				for _, rate in { 1, 1.2, 1.44, 0.8 } do
 					local timeline = Kata.timelineOf(def, rate)
-					expect(clip.length).toBeNear(ActionState.duration(timeline), 1e-6)
+					if math.abs(clip.length - ActionState.duration(timeline)) > 1e-6 then
+						error(
+							`{kataId} の動きの長さ {clip.length} が型の長さ {ActionState.duration(timeline)} と違う`
+						)
+					end
 					local times = KogekiYotei.timesOf(timeline)
 					if clip.utsu then
-						expect(#times).toBe(1)
 						expect(clip.utsu).toBeNear(times[1], 1e-6)
-						expect(clip.utsu).toBeNear(def.YobiDosa, 1e-6)
+						expect(clip.utsu).toBeNear(def.YobiDosa + (def.Hits[1].Delay or 0), 1e-6)
+						-- 続けて当たる動き（乱舞）は、当たる時刻の全部に打つ姿がある
+						local retsu = clip.utsuRetsu or { clip.utsu }
+						expect({ kataId, #retsu } :: { any }).toEqual({ kataId, #times } :: { any })
+						for index, at in times do
+							expect(retsu[index]).toBeNear(at, 1e-6)
+						end
+						-- 最後の当たりの後に、戻る間（後隙）が残る
+						expect(retsu[#retsu] < clip.length).toBe(true)
 					else
 						expect(#times).toBe(0)
 					end
@@ -95,10 +128,45 @@ test(
 				end
 			end
 		end
-		expect(kazu).toBe(4)
-		-- 表に無い型（今の刀の型）には動きが無い
+		-- Kari 節の 4 つと、咲耶 4・狐白 5・岩爺 4
+		expect(kazu).toBe(17)
+		-- 表に無い型（共通の刀の型）と、ほかの人物の型には動きが無い
 		expect(Ugoki.kataMeiOf("KariSakuya", "Kesagiri")).toBe(nil)
 		expect(Ugoki.kataMeiOf("Jin", "KariSakuyaNage")).toBe(nil)
+		expect(Ugoki.kataMeiOf("KariSakuya", "KohakuRanbu")).toBe(nil)
+		expect(Ugoki.kataMeiOf("KariGanzi", "SakuyaKaeshi")).toBe(nil)
+		expect(Ugoki.kataMeiOf("Karma", "KohakuKesa")).toBe(nil)
+	end
+)
+
+test(
+	"伊賀2 の襲来側 3 人は、出す型のどれにも人物の動きがあり、公開済みのクリップを流す型が 1 つも無い（#194 の本人の試遊 2026-11-24）",
+	function()
+		for characterId in KARI.Yaku do
+			for _, shuryo in { false, true } do
+				for _, kari in { false, true } do
+					local entries = Kata.listOf(shuryo, nil, characterId, kari)
+					expect(#entries >= 4).toBe(true)
+					for _, entry in entries do
+						local label = `{characterId} {entry.id}`
+						-- 人物の動きがある
+						expect({ label, Ugoki.kataMeiOf(characterId, entry.id) ~= nil } :: { any }).toEqual(
+							{ label, true } :: { any }
+						)
+						-- 公開済みのクリップ（既製の型のモーション）は引けない。骨の体でも R15 の体でも
+						for _, body in { "Bone", "R15" } do
+							expect({ label, Motions.forKata(characterId, entry.id, body :: any) } :: { any }).toEqual(
+								{ label, 0 } :: { any }
+							)
+							expect(Motions.ownKataOf(characterId, entry.id, body :: any)).toBe(nil)
+							expect((Motions.chooseKata(nil, characterId, entry.id, body :: any))).toBe(nil)
+						end
+					end
+				end
+			end
+		end
+		-- 比べる相手: 護衛の上忍（共通の型）は公開済みのクリップを流す
+		expect(Motions.forKata("KariGoei1", "Kesagiri", "Bone") ~= 0).toBe(true)
 	end
 )
 

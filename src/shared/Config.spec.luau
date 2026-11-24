@@ -2164,6 +2164,10 @@ local SNAPSHOT = {
 			AunSenpu = true,
 			AtozaJiwari = true,
 			AtozaShogeki = true,
+			-- 伊賀2 の襲来側 3 人のチャージ（#194 の本人の試遊 2026-11-24）
+			KohakuIai = true,
+			KariSakuyaKuchiyose = true,
+			KariGanziJutsu = true,
 		},
 		Kakudo = 140,
 		MukiKakudo = 180,

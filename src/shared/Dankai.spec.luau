@@ -777,3 +777,69 @@ test(
 		end
 	end
 )
+
+test(
+	"独立した軍団の段ごとの目標（gunMokuhyo）は伊賀2 の新しい配置だけにあり、全部の段を覆い、拠点と人物が表にある（#197 の本人の依頼 2026-11-24）",
+	function()
+		local aru = {}
+		for stageId, teigi in Dankai.definitions do
+			if teigi.gunMokuhyo then
+				table.insert(aru, stageId)
+			end
+		end
+		expect(aru).toEqual({ "Iga2Shin" })
+		local teigi = Dankai.get("Iga2Shin") :: Dankai.Teigi
+		local hyo = teigi.gunMokuhyo :: { [string]: Dankai.GunMokuhyo }
+		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		local kyoten: { [string]: boolean } = {}
+		for _, item in haichi.kyoten do
+			kyoten[item.id] = true
+		end
+		local hito: { [string]: boolean } = {}
+		for _, item in teigi.tsuiju :: { Dankai.Tsuiju } do
+			hito[item.id] = true
+		end
+		local danKazu, hyoKazu = 0, 0
+		for _, dan in teigi.dan do
+			danKazu += 1
+			local mokuhyo = hyo[dan.id]
+			expect(mokuhyo ~= nil).toBe(true)
+			expect(#mokuhyo.kyoten >= 1).toBe(true)
+			for _, kyotenId in mokuhyo.kyoten do
+				expect(kyoten[kyotenId]).toBe(true)
+			end
+			for hitoId, narabi in mokuhyo.hito or {} do
+				expect(hito[hitoId]).toBe(true)
+				expect(#narabi >= 1).toBe(true)
+				for _, kyotenId in narabi do
+					expect(kyoten[kyotenId]).toBe(true)
+				end
+			end
+			-- 到達の段と撃破の段の目標は、その段の場所（到達する拠点。撃破の段は、直前の到達の段と同じ拠点）
+			if dan.joken.shurui == "Totatsu" then
+				expect(mokuhyo.kyoten).toEqual({ dan.joken.kyoten :: string })
+			end
+		end
+		for _ in hyo do
+			hyoKazu += 1
+		end
+		expect(hyoKazu).toBe(danKazu)
+		expect(hyo.GobanGekiha.kyoten).toEqual(hyo.Goban.kyoten)
+		expect(hyo.NanabanGekiha.kyoten).toEqual(hyo.Nanaban.kyoten)
+		-- 救出の段は、助ける 2 つの砦（段の条件の拠点）だけを、人物ごとに順を替えて目指す
+		local kyushutsu = Dankai.danOf("Iga2Shin", "Kyushutsu") :: Dankai.Dan
+		local toride = table.clone(kyushutsu.joken.kyotenList :: { string })
+		table.sort(toride)
+		for _, narabi in hyo.Kyushutsu.hito :: { [string]: { string } } do
+			local narabeta = table.clone(narabi)
+			table.sort(narabeta)
+			expect(narabeta).toEqual(toride)
+		end
+		-- 助けた人物は、自分のいた砦でなく、もう片方の砦を先に目指す（救援へ向かう）
+		for _, item in teigi.tsuiju :: { Dankai.Tsuiju } do
+			if item.seiatsu then
+				expect((hyo.Kyushutsu.hito :: any)[item.id][1] ~= item.seiatsu).toBe(true)
+			end
+		end
+	end
+)

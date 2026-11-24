@@ -229,6 +229,13 @@ test(
 			Karma = { kata = { "KarmaKama" }, todoku = 7 },
 			Aun = { kata = { "AunHarai" }, todoku = 8 },
 			Atoza = { kata = { "AtozaHarai" }, todoku = 9 },
+			-- 伊賀2 の襲来側 3 人（#194。2 度目の出会いも同じ表）。咲耶は手裏剣を打つ型だけなので、見た目だけの型は出さない
+			KariSakuya = { kata = {}, todoku = -1 },
+			KariSakuyaAto = { kata = {}, todoku = -1 },
+			KariKohaku = { kata = { "KohakuKesa", "KohakuOroshi" }, todoku = 12 },
+			KariKohakuAto = { kata = { "KohakuKesa", "KohakuOroshi" }, todoku = 12 },
+			KariGanzi = { kata = { "GanziHarai", "GanziKatsu" }, todoku = 12 },
+			KariGanziAto = { kata = { "GanziHarai", "GanziKatsu" }, todoku = 12 },
 		}
 		local sho: { [string]: string? } = { Jonin = nil }
 		for id in Config.Kata.Kojin or {} do

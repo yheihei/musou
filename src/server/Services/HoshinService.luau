@@ -140,6 +140,8 @@ local StageService = require(script.Parent.StageService)
 type Yusen = {
 	kyoten: string,
 	kaijo: Hoshin.YusenKaijo?,
+	-- yusen の拠点にとどまる部隊か（配置の yusenTodomaru。#159 の本人の依頼 2026-11-24）
+	todomaru: boolean?,
 }
 
 -- 方針で動かす部隊の、配置で決めた方針と担当の拠点
@@ -961,7 +963,14 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 				tsunagariList,
 				tekiList,
 				nil,
-				if entry then { hoshin = entry.hoshin, tanto = entry.tanto, yusen = yusenInputOf(entry) } else nil
+				if entry
+					then {
+						hoshin = entry.hoshin,
+						tanto = entry.tanto,
+						yusen = yusenInputOf(entry),
+						todomaru = if entry.yusen then entry.yusen.todomaru else nil,
+					}
+					else nil
 			)
 			trackYusen(entry, handan)
 			if oikake and handan.kind ~= "Butai" then
@@ -1050,6 +1059,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		prevKyoten = prevKyotenOf[butai.id],
 		previous = decisions[butai.id],
 		yusen = yusenInputOf(entry),
+		todomaru = if entry.yusen then entry.yusen.todomaru else nil,
 		iwa = iwaInput,
 		yokogiru = if iwaInput then yokogiruInputOf(butai.position.x, butai.position.z, iwaInput) else nil,
 	}
@@ -1465,7 +1475,7 @@ local function onStarted(info: StageService.StartInfo)
 		entries[butai.id] = {
 			hoshin = butai.hoshin,
 			tanto = butai.kyoten,
-			yusen = if butai.yusen then { kyoten = butai.yusen, kaijo = nil } else nil,
+			yusen = if butai.yusen then { kyoten = butai.yusen, kaijo = nil, todomaru = butai.yusenTodomaru } else nil,
 		}
 		if butai.jonin then
 			haichiButaiOf[butai.jonin] = butai.id

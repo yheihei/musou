@@ -488,3 +488,94 @@ test("瀕死の人物は敵へ近づかず、陣の自分の位置で戦う（#1
 	expect(aite).toBe(nil)
 	chikai(math.sqrt(saki.x * saki.x + saki.z * saki.z), butai.JinZure)
 end)
+
+-- 独立した軍団の目標（#197 の本人の依頼 2026-11-24「護衛兵みたいな扱いではなく、一個の軍団として、ストーリーに沿った動きをしてほしい。
+-- プレイヤーに付き従う必要はない」）
+
+-- 味方軍が 1 度落とした拠点の表 mikata で、段 danId の人物 hitoId の目標の拠点
+local function mokuhyo(danId: string, hitoId: string, mikata: { [string]: boolean }): string?
+	local hyo = teigi.gunMokuhyo :: { [string]: Dankai.GunMokuhyo }
+	return Tsuiju.mokuhyoKyotenOf(hyo[danId], hitoId, function(kyotenId: string): boolean
+		return mikata[kyotenId] == true
+	end)
+end
+
+local YONIN = { "KariRei", "KariYui", "KariAnne", "KariShion" }
+
+test(
+	"独立した軍団の目標は、段ごとに物語の持ち場・救援・進軍の先で、4 人とも全部の段にある（#197 の本人の依頼 2026-11-24）",
+	function()
+		local hyo = teigi.gunMokuhyo :: { [string]: Dankai.GunMokuhyo }
+		-- 全部の段に目標がある（どの段でも止まらない）
+		for _, dan in teigi.dan do
+			expect(hyo[dan.id] ~= nil).toBe(true)
+			for _, hitoId in YONIN do
+				expect(mokuhyo(dan.id, hitoId, {}) ~= nil).toBe(true)
+			end
+		end
+		-- 襲来: 味方拠点（令と結の持ち場）。先に助けた餡音・紫苑も救援に向かう
+		for _, hitoId in YONIN do
+			expect(mokuhyo("Shurai", hitoId, { MikataKyoten = true })).toBe("MikataKyoten")
+			expect(mokuhyo("Shurai", hitoId, {})).toBe("MikataKyoten")
+			expect(mokuhyo("Shurai", hitoId, { MikataKyoten = true, Toride3 = true, Toride4 = true })).toBe(
+				"MikataKyoten"
+			)
+		end
+		-- 救出（どちらの砦もまだ）: 結は三の砦の餡音へ、令は四の砦の紫苑へ（台詞の受け持ちと同じ組）
+		expect(mokuhyo("Kyushutsu", "KariYui", {})).toBe("Toride3")
+		expect(mokuhyo("Kyushutsu", "KariRei", {})).toBe("Toride4")
+		-- 三の砦を先に落とした: 助けた餡音と、三の砦にいた結は、残った四の砦へ。令はそのまま四の砦
+		local san = { Toride3 = true }
+		expect(mokuhyo("Kyushutsu", "KariAnne", san)).toBe("Toride4")
+		expect(mokuhyo("Kyushutsu", "KariYui", san)).toBe("Toride4")
+		expect(mokuhyo("Kyushutsu", "KariRei", san)).toBe("Toride4")
+		-- 四の砦を先に落とした: 助けた紫苑と、四の砦にいた令は、残った三の砦へ。結はそのまま三の砦
+		local yon = { Toride4 = true }
+		expect(mokuhyo("Kyushutsu", "KariShion", yon)).toBe("Toride3")
+		expect(mokuhyo("Kyushutsu", "KariRei", yon)).toBe("Toride3")
+		expect(mokuhyo("Kyushutsu", "KariYui", yon)).toBe("Toride3")
+		-- 両方落とした瞬間（段が進む前の 1 回）も、誰も止まらず自分の並びの先頭
+		local ryoho = { Toride3 = true, Toride4 = true }
+		expect(mokuhyo("Kyushutsu", "KariRei", ryoho)).toBe("Toride4")
+		expect(mokuhyo("Kyushutsu", "KariYui", ryoho)).toBe("Toride3")
+		-- 五の砦・七の砦・脱出: 4 人そろって次の砦へ（砦の所属が替わっても同じ）
+		for _, hitoId in YONIN do
+			for _, mikata in { {}, ryoho, { Toride5 = true, Toride7 = true } } do
+				expect(mokuhyo("Goban", hitoId, mikata)).toBe("Toride5")
+				expect(mokuhyo("GobanGekiha", hitoId, mikata)).toBe("Toride5")
+				expect(mokuhyo("Nanaban", hitoId, mikata)).toBe("Toride7")
+				expect(mokuhyo("NanabanGekiha", hitoId, mikata)).toBe("Toride7")
+				expect(mokuhyo("Dasshutsu", hitoId, mikata)).toBe("DasshutsuChi")
+			end
+		end
+		-- 目標の無い段（全部済んだ後）は nil。呼ぶ側が前の目標のままにする
+		expect(Tsuiju.mokuhyoKyotenOf(nil, "KariRei", function()
+			return false
+		end)).toBe(nil)
+		-- 人物ごとの並びを書いていない人物は、段の並び
+		expect(
+			Tsuiju.mokuhyoKyotenOf({ kyoten = { "A", "B" }, hito = { KariRei = { "B", "A" } } }, "KariYui", function()
+				return false
+			end)
+		).toBe("A")
+	end
+)
+
+test(
+	"目標の持ち場は、拠点の中心をはさんで 4 人が重ならずに並ぶ（付いてくる前に立つ位置と同じ間隔）",
+	function()
+		local xs = {}
+		for ban = 1, 4 do
+			local x, z = Tsuiju.mokuhyoIchiOf(100, -200, ban, 4)
+			table.insert(xs, x)
+			chikai(z, -200)
+		end
+		for ban = 2, 4 do
+			chikai(xs[ban] - xs[ban - 1], params.TachiKankaku)
+		end
+		-- 中心をはさんで左右に同じだけ
+		chikai(xs[1] + xs[4], 200)
+		-- 4 人の部隊の持ち場は、加勢の範囲（KaseiHani）の中に収まる（同じ敵の部隊へそろって向かえる）
+		expect(xs[4] - xs[1] < params.Butai.KaseiHani).toBe(true)
+	end
+)
