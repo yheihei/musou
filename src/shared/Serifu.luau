@@ -104,6 +104,13 @@ local definitions: { [string]: string } = {
 	Iga2ShinKaishi5 = "母様、わたしの後ろへ。さあ、かかってきなさい！！",
 	Iga2ShinKaishi6 = "結、無理しないで！",
 	Iga2ShinKaishi7 = "とりあえず、場内にいる令さまたちを救い出せ！",
+	-- 初めての出会いの一言（本人の依頼 2026-11-24「狐白の初遭遇に一度『邪魔。どいて。』程度を追加。令/結組・餡音・紫苑の
+	-- それぞれ初接触に一度、救援への感謝を追加」。本人の台本にも同じ行を足した）。狐白は最初の個体に近づいたとき、
+	-- 3 組は助ける前に近づいたときの 1 回だけ。助けた後の礼（Shurai1・Anne1・Shion1）と文が重ならない言い方にする
+	Iga2ShinKohakuSoguu = "邪魔。どいて。",
+	Iga2ShinSesshokuYui = "助太刀ありがとう！ 一緒に母様を守って！",
+	Iga2ShinSesshokuAnne = "わっ、来てくれたの！？ ありがと〜！ 待ってたよ〜！",
+	Iga2ShinSesshokuShion = "来てくれたんですね…！ 恩に着ます…！",
 	Iga2ShinShurai1 = "助かったわ、ありがとう。",
 	Iga2ShinShurai2 = "結、巻物を持って！ 逃げるわよ！",
 	Iga2ShinShurai3 = "母様！ 餡音ちゃんが三の砦、紫苑が四の砦で囲まれてる！",
@@ -175,6 +182,10 @@ local monogatariIds: { [string]: true } = {
 	Iga2ShinKaishi5 = true,
 	Iga2ShinKaishi6 = true,
 	Iga2ShinKaishi7 = true,
+	Iga2ShinKohakuSoguu = true,
+	Iga2ShinSesshokuYui = true,
+	Iga2ShinSesshokuAnne = true,
+	Iga2ShinSesshokuShion = true,
 	Iga2ShinShurai1 = true,
 	Iga2ShinShurai2 = true,
 	Iga2ShinShurai3 = true,
@@ -236,9 +247,11 @@ function Serifu.isMugonJimaku(id: string): boolean
 end
 
 -- ステージで黙らせる人物（Stages.luau の mugon）に、台本が書いた一言の台詞 ID（本人の改稿 2026-11-24。開始の狐白
--- 「滅びの術の巻物...出しなさい...」）。黙らせるのは倒れたときの汎用の台詞と退避・撤退の札で、台本の行はここに書いて出す
+-- 「滅びの術の巻物...出しなさい...」と、同じ日の本人の依頼の、狐白に初めて近づいたときの「邪魔。どいて。」）。黙らせるのは
+-- 倒れたときの汎用の台詞と退避・撤退の札で、台本の行はここに書いて出す
 local MUGON_NO_HITOKOTO: { [string]: boolean } = {
 	Iga2ShinKaishi3 = true,
+	Iga2ShinKohakuSoguu = true,
 }
 
 -- 台詞 ID の行を、ステージで黙らせる人物が話者にできるか。無言の字幕か、台本が書いた一言だけ

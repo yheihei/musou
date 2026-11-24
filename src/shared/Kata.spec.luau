@@ -995,7 +995,13 @@ test(
 		end
 		expect(KARI.Kata.Sakuya.KariSakuyaNage).toEqual(karita(Config.Kata.Jonin.Shurikenuchi, 0.62, 0.1, 1.38))
 		expect(KARI.Kata.Sakuya.KariSakuyaKuchiyose).toEqual(karita(Config.Kata.Jonin.Senpu, 0.9, 0.1, 0.87))
-		expect(KARI.Kata.Ganzi.KariGanziJutsu).toEqual(karita(Config.Kata.Shuryo.Daichiwari, 1.87, 0.1, 0.73))
+		-- 岩爺の術は、借りた型に幻術の見た目（Enshutsu。#194 の本人の依頼 2026-11-24）だけを足したもの。判定の形・威力・秒・
+		-- 間合い・重みは借りた型のまま（足したのは見た目の欄 1 つ）
+		local jutsu = karita(Config.Kata.Shuryo.Daichiwari, 1.87, 0.1, 0.73)
+		jutsu.Enshutsu = KARI.Kata.Ganzi.KariGanziJutsu.Enshutsu
+		expect(jutsu.Enshutsu ~= nil).toBe(true)
+		expect((jutsu.Enshutsu :: Config.KataEnshutsuDef).Kind).toBe("Genjutsu")
+		expect(KARI.Kata.Ganzi.KariGanziJutsu).toEqual(jutsu)
 		-- 狐白の変わり身の候補は判定も予備動作も無く、間合いと重みは袈裟斬りと同じ。足したのは横への移動だけ（Kawarimi.spec.luau）
 		local kawarimi = KARI.Kata.Kohaku.KariKohakuKawarimi
 		expect(kawarimi).toEqual({

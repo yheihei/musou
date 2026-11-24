@@ -815,17 +815,34 @@ test(
 					expect(kyoten[kyotenId]).toBe(true)
 				end
 			end
-			-- 到達の段と撃破の段の目標は、その段の場所（到達する拠点。撃破の段は、直前の到達の段と同じ拠点）
+			for _, kyotenId in mokuhyo.shuryo or {} do
+				expect(kyoten[kyotenId]).toBe(true)
+			end
+			-- 到達の段の並びは、その段で到達する拠点を含み、脱出地点で終わる（本人の依頼 2026-11-24「脱出につながる敵拠点を
+			-- 順に狙う」。先の拠点まで並べて、閉じた門の手前で待てるようにする）
 			if dan.joken.shurui == "Totatsu" then
-				expect(mokuhyo.kyoten).toEqual({ dan.joken.kyoten :: string })
+				expect(table.find(mokuhyo.kyoten, dan.joken.kyoten :: string) ~= nil).toBe(true)
+				expect(mokuhyo.kyoten[#mokuhyo.kyoten]).toBe("DasshutsuChi")
 			end
 		end
 		for _ in hyo do
 			hyoKazu += 1
 		end
 		expect(hyoKazu).toBe(danKazu)
+		-- 五の砦から先は、五の砦・六の砦・七の砦・脱出地点の順。到達の段が済むたびに、手前の拠点を並びから外す
+		-- （落とさずに先へ進んだプレイヤーに置いていかれない）
+		expect(hyo.Goban.kyoten).toEqual({ "Toride5", "Toride6", "Toride7", "DasshutsuChi" })
 		expect(hyo.GobanGekiha.kyoten).toEqual(hyo.Goban.kyoten)
-		expect(hyo.NanabanGekiha.kyoten).toEqual(hyo.Nanaban.kyoten)
+		expect(hyo.Nanaban.kyoten).toEqual({ "Toride6", "Toride7", "DasshutsuChi" })
+		expect(hyo.NanabanGekiha.kyoten).toEqual({ "Toride7", "DasshutsuChi" })
+		expect(hyo.Dasshutsu.kyoten).toEqual({ "DasshutsuChi" })
+		-- ハヤテ（同行する首領）は、襲来の段だけ自分の並び（陣から一の砦・二の砦を順に攻めて味方拠点へ）。ほかの段は 4 人と同じ
+		expect(hyo.Shurai.shuryo).toEqual({ "Toride1", "Toride2", "MikataKyoten" })
+		for danId, mokuhyo in hyo do
+			if danId ~= "Shurai" then
+				expect(mokuhyo.shuryo).toBe(nil)
+			end
+		end
 		-- 救出の段は、助ける 2 つの砦（段の条件の拠点）だけを、人物ごとに順を替えて目指す
 		local kyushutsu = Dankai.danOf("Iga2Shin", "Kyushutsu") :: Dankai.Dan
 		local toride = table.clone(kyushutsu.joken.kyotenList :: { string })

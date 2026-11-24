@@ -29,6 +29,7 @@
 -- | Saigo | 上忍 jonin の最終離脱が確定した（倒れた本人の台詞は TaihiSerifu.luau。ここはそれを受ける別の人の台詞） | jonin |
 -- | Tochaku | 途中で着く将 jonin が戦場に着いた（Stages.luau の tochaku） | jonin |
 -- | Soguu | 出撃メンバーの誰かが、個体として出ている上忍か首領 jonin に SoguuKyori 以内まで近づいた（遭遇。#184 の PM判断（4））。着いただけ・個体が出ただけ（Shutsugen）では合わない | jonin |
+-- | Sesshoku | 出撃メンバーの誰かが、付いてくる人物 hito（Dankai.luau の tsuiju）の体に SesshokuKyori 以内まで近づいた（接触。本人の依頼 2026-11-24 の初接触の礼の一言） | hito |
 -- | TairyokuHanbun | 上忍か首領 jonin の体力が上限の HanbunRate を切った（倒れたときは除く） | jonin |
 -- | Nokori | 戦闘の残り時間が seconds 秒を切った | seconds |
 -- | Heiryoku | 兵力が value まで減った | value |
@@ -81,6 +82,7 @@ export type Kikkake =
 	| "Saigo"
 	| "Tochaku"
 	| "Soguu"
+	| "Sesshoku"
 	| "TairyokuHanbun"
 	| "Nokori"
 	| "Heiryoku"
@@ -101,6 +103,8 @@ export type Entry = {
 	kyoten: string?,
 	butaiJonin: string?,
 	jonin: string?,
+	-- 近づかれた付いてくる人物のキャラクター ID（Sesshoku）
+	hito: string?,
 	-- この上忍が最終離脱していないときだけ流れる（キャラクター ID）
 	zaisen: string?,
 	-- この上忍が最終離脱した後だけ流れる（キャラクター ID）
@@ -160,7 +164,9 @@ export type Henka = {
 	-- 付いてくる人物のキャラクター ID から引く、付いたか（どのきっかけでも。tsuiju の判断に使う。#159）。ステージの
 	-- 付いてくる人物の全員を、付いていない人物は false で入れる
 	tsuiju: { [string]: boolean }?,
-	-- 将の個体から、いちばん近い出撃メンバーまでの水平の距離（Soguu）
+	-- 近づかれた付いてくる人物のキャラクター ID（Sesshoku）
+	hito: string?,
+	-- 将の個体（Soguu）か付いてくる人物の体（Sesshoku）から、いちばん近い出撃メンバーまでの水平の距離
 	kyori: number?,
 	-- 交戦を始めてからの、自分の部隊と相手の部隊の交戦の損害（Oshi）
 	songai: number?,
@@ -189,6 +195,7 @@ SenkyoSerifu.kikkakeList = {
 	"Saigo",
 	"Tochaku",
 	"Soguu",
+	"Sesshoku",
 	"TairyokuHanbun",
 	"Nokori",
 	"Heiryoku",
@@ -308,8 +315,12 @@ local definitions: { [string]: { Entry } } = {
 	-- 伊賀2 の新しい配置（#159）。文は本人が清書した台本「2. 伊賀の城 炎上」の台詞のとおり（2026-11-23。Serifu.luau。
 	-- 写しは docs/map/iga-2.md）。何度も遊ぶので出来事ごとに 1〜3 行。話者はハヤテと、付いてくる 4 人（Dankai.luau の tsuiju）
 	-- - 咲耶・狐白・岩爺は倒れても退いても喋らない（Stages.luau の mugon）。置くのは、台本に書かれた「...」の無言の字幕
-	--   （Serifu.isMugonJimaku。開始の咲耶、五の砦の岩爺）と、台本が書いた開始の狐白の一言（本人の改稿 2026-11-24。
-	--   Serifu.mugonGaIeru）だけ。台本に無い行は足さない
+	--   （Serifu.isMugonJimaku。開始の咲耶、五の砦の岩爺）と、台本が書いた狐白の一言（本人の改稿 2026-11-24 の開始の行と、
+	--   同じ日の本人の依頼の初遭遇の「邪魔。どいて。」。Serifu.mugonGaIeru）だけ。台本に無い行は足さない
+	-- - 初めての出会いの一言（本人の依頼 2026-11-24）。令と結の組・餡音・紫苑は、助ける前にプレイヤーが近づいたとき
+	--   （Sesshoku）に 1 回だけ救援の礼を言う。助けた後は出さない（tsuiju が false の間だけ。助けた後の礼は段と制圧の行）。
+	--   狐白は、最初の個体にプレイヤーが近づいたとき（Soguu）に 1 回だけ。後半の別の個体（KariKohakuAto）では出さない。
+	--   三の砦と四の砦のどちらが先でも、それぞれの砦で 1 回ずつ。待ちは物語の行として 1 本ずつ順に出る（ぶつからない）
 	-- - 開始は、ハヤテ 2 行 → 狐白の一言 → 咲耶「...」→ 2 秒の間（Iga2ShinKaishiMa。Serifu.maOf）→ 結 → 令 → ハヤテ。
 	--   続けて最初の段の目標の指示が出る（DankaiService が後から送るので、順番待ちの末尾に並ぶ）
 	-- - 三の砦・四の砦はどちらが先でも成り立つ文（もう 1 人がいる前提にしない）。最初の 2 人を倒す前でも出る
@@ -329,6 +340,38 @@ local definitions: { [string]: { Entry } } = {
 		{ id = "Iga2ShinKaishi5", kikkake = "Kaishi", speaker = "KariYui", hyojo = "Ikari" },
 		{ id = "Iga2ShinKaishi6", kikkake = "Kaishi", speaker = "KariRei", hyojo = "Kumon" },
 		{ id = "Iga2ShinKaishi7", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Ikari" },
+		-- 初めての出会い: 助ける前の令と結の組・餡音・紫苑の礼（それぞれ 1 回）と、最初の狐白の一言
+		{
+			id = "Iga2ShinSesshokuYui",
+			kikkake = "Sesshoku",
+			hito = "KariYui",
+			speaker = "KariYui",
+			hyojo = "Yorokobi",
+			tsuiju = { KariYui = false },
+		},
+		{
+			id = "Iga2ShinSesshokuAnne",
+			kikkake = "Sesshoku",
+			hito = "KariAnne",
+			speaker = "KariAnne",
+			hyojo = "Yorokobi",
+			tsuiju = { KariAnne = false },
+		},
+		{
+			id = "Iga2ShinSesshokuShion",
+			kikkake = "Sesshoku",
+			hito = "KariShion",
+			speaker = "KariShion",
+			hyojo = "Yorokobi",
+			tsuiju = { KariShion = false },
+		},
+		{
+			id = "Iga2ShinKohakuSoguu",
+			kikkake = "Soguu",
+			jonin = "KariKohaku",
+			speaker = "KariKohaku",
+			hyojo = "Tsujo",
+		},
 		-- 襲来の段が済んだ（咲耶と狐白を倒した）: 令と結が付いてくる。次は餡音と紫苑
 		{
 			id = "Iga2ShinShurai1",
@@ -684,6 +727,9 @@ function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): bool
 	elseif kikkake == "Soguu" then
 		local kyori = henka.kyori
 		return entry.jonin == henka.jonin and kyori ~= nil and kyori <= p.SoguuKyori
+	elseif kikkake == "Sesshoku" then
+		local kyori = henka.kyori
+		return entry.hito ~= nil and entry.hito == henka.hito and kyori ~= nil and kyori <= p.SesshokuKyori
 	elseif kikkake == "Gekiha" then
 		if entry.by ~= nil and entry.by ~= henka.by then
 			return false
@@ -793,6 +839,7 @@ local REQUIRED: { [Kikkake]: { string } } = {
 	Saigo = { "jonin" },
 	Tochaku = { "jonin" },
 	Soguu = { "jonin" },
+	Sesshoku = { "hito" },
 	TairyokuHanbun = { "jonin" },
 	Nokori = { "seconds" },
 	Heiryoku = { "value" },
@@ -885,6 +932,12 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 		end
 		if entry.kikkake == "Gekiha" and entry.jonin == nil and entry.gun == nil then
 			table.insert(problems, `{where} に倒れる上忍の条件（jonin か gun）が無い`)
+		end
+		if entry.hito ~= nil and not tsuiju[entry.hito] then
+			table.insert(
+				problems,
+				`{where} の hito {entry.hito} はこのステージの付いてくる人物に無い`
+			)
 		end
 		for _, field in { "jonin", "shubi", "butaiJonin", "zaisen", "taijo" } do
 			local id = (entry :: any)[field]

@@ -67,6 +67,8 @@ local NageShurikenController = require(Controllers:WaitForChild("NageShurikenCon
 local MutoDoriController = require(Controllers:WaitForChild("MutoDoriController"))
 local HibanaController = require(Controllers:WaitForChild("HibanaController"))
 local KameraYureController = require(Controllers:WaitForChild("KameraYureController"))
+local KataEnshutsuController = require(Controllers:WaitForChild("KataEnshutsuController"))
+local ChushiController = require(Controllers:WaitForChild("ChushiController"))
 local KintonController = require(Controllers:WaitForChild("KintonController"))
 local TemaeTomeiController = require(Controllers:WaitForChild("TemaeTomeiController"))
 local KuraSukashiController = require(Controllers:WaitForChild("KuraSukashiController"))
@@ -156,6 +158,8 @@ KintonController.start()
 HibanaController.start()
 -- 重い武器を当てた本人のカメラを短く揺らす（KameraYure.luau）
 KameraYureController.start()
+KataEnshutsuController.start()
+ChushiController.start()
 -- カメラのすぐ手前の下忍を自分の画面でだけ薄くする（TemaeTomei.luau）
 TemaeTomeiController.start()
 -- カメラから自分の体を遮る蔵の部品を自分の画面でだけ透かす（KuraSukashi.luau。#184）

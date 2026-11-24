@@ -1,0 +1,779 @@
+--!strict
+-- 人物の型の見た目を描く（#194 の本人の依頼 2026-11-24「岩爺・咲耶・狐白の無双に各人らしい明瞭な軌跡・飛翔体。岩爺チャージは
+-- 幻術だと分かる派手な表現。通常カメラで攻撃予兆・当たりを見失わないこと、判定・ダメージは維持、既存素材優先。新規アップロード
+-- 禁止」）。型の定義の Enshutsu（Config.luau の KataEnshutsuDef）のある型だけ。計算は ReplicatedStorage.Shared.KataEnshutsu。
+--
+-- - サーバーは、Enshutsu のある型を出し始めたときに、個体（workspace.JoninKotai の子）へ型 ID・攻撃の速さ・出し始めた時刻を
+--   書く（Kusari.luau の KATA・BAI・AT。分銅の型と同じ Attribute）。ここはそれを読んで、サーバーの時間軸で見た目を出す。
+--   型をやめたら AT が消えるので、続いている見た目（刀の軌跡・闇・陣）を片付ける
+-- - 判定はサーバーが今までどおり出す。ここは描くだけで、当たり判定・ダメージ・予兆の円には触らない。
+--   見た目は判定の半径の中に収める（KataEnshutsu.hankeiOf）。地面の輪は細い線で、予兆の円を覆わない
+-- - 素材は、部品の色（Neon）と、エンジンの組み込みの粒の絵（smoke_main.dds・sparkles_main.dds）だけ
+-- - 種類
+--   - Zangeki（狐白の無双）: 刀の先へ伸びる光の軌跡（Trail）と、当たりごとの斬撃の弧。締めは水平のひと回り
+--   - Shuriken（咲耶の無双）: 当たりごとに体から放射に飛ぶ手裏剣と残光。締めは倍の枚数と花の粒
+--   - Shikkoku（岩爺の無双）: 溜めの間、体にまとう闇と、判定の半径から体へ縮む輪。当たりごとに広がる闇の輪と柱。
+--     締めは近くのプレイヤーの画面が一瞬暗い紫になる
+--   - Genjutsu（岩爺の術）: 溜めの間、足もとに判定の半径まで広がって回る陣と、体の周りを巡る鬼火。当たりで鬼火が外へ弾け、
+--     閃光の玉と輪が判定の半径まで広がり、近くのプレイヤーの画面が一瞬だけ紫に滲む（操作は変えない）
+-- - 画面の色とぼかしは、当たりの中心から判定の半径の 1.3 倍以内にいるプレイヤーだけ。動きを減らす設定
+--   （GuiService.ReducedMotionEnabled）では出さない。カメラの揺れは KameraYureController（同じ設定を見る）
+
+local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local ActionState = require(ReplicatedStorage.Shared.ActionState)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Kata = require(ReplicatedStorage.Shared.Kata)
+local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
+local Kusari = require(ReplicatedStorage.Shared.Kusari)
+local KameraYureController = require(script.Parent.KameraYureController)
+
+local KataEnshutsuController = {}
+
+local KOTAI_FOLDER = "JoninKotai"
+local FOLDER_NAME = "KataEnshutsu"
+local KEMURI = "rbxasset://textures/particles/smoke_main.dds"
+local KIRAMEKI = "rbxasset://textures/particles/sparkles_main.dds"
+-- 遅れて見え始めた型の、古い当たりを出さない秒数
+local OKURE = 0.3
+-- 輪を作る部品の数と、地面からの高さ
+local WA_KAZU = 24
+local WA_UKI = 0.22
+-- 溜めの間の縮む輪を出す間隔（秒）と、縮みきるまでの秒数
+local CHIJIMU_KANKAKU = 0.55
+local CHIJIMU_BYO = 0.5
+
+type Def = Config.KataEnshutsuDef
+
+-- 一定の時間だけ動く見た目（当たりごとの弧・手裏剣・輪・柱）
+type Koka = { hajime: number, nagasa: number, koshin: (t: number) -> (), kesu: () -> () }
+
+-- 型を出している個体の見た目
+type Jotai = {
+	at: number,
+	kata: string,
+	mae: number,
+	-- 溜めの間の縮む輪を出した回数
+	chijimu: number,
+	-- 続いている見た目を毎回動かす関数と、片付ける関数
+	koshin: ((t: number, root: BasePart, ashimoto: number) -> ())?,
+	kesu: { () -> () },
+}
+
+local folder: Folder? = nil
+local kokaList: { Koka } = {}
+local jotaiOf: { [Model]: Jotai } = {}
+-- 画面の色を替えている締めの当たり
+local gamenList: { { hajime: number, def: Def, kyori: number, hankei: number } } = {}
+local iro: ColorCorrectionEffect? = nil
+local boke: BlurEffect? = nil
+
+local function iroOf(rgb: { number }): Color3
+	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
+
+local function folderOf(): Folder
+	local current = folder
+	if current and current.Parent == workspace then
+		return current
+	end
+	local created = Instance.new("Folder")
+	created.Name = FOLDER_NAME
+	created.Parent = workspace
+	folder = created
+	return created
+end
+
+-- 当たり判定を持たない、止めた光る部品
+local function buhin(size: Vector3, color: Color3, toumei: number): Part
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Transparency = toumei
+	part.Size = size
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = folderOf()
+	return part
+end
+
+local function kesuAll(parts: { Instance })
+	for _, part in parts do
+		part:Destroy()
+	end
+end
+
+-- 輪（弧）の部品を kazu 個作る
+local function waWoTsukuru(kazu: number, color: Color3): { Part }
+	local parts: { Part } = {}
+	for index = 1, kazu do
+		parts[index] = buhin(Vector3.new(1, 0.1, 0.1), color, 1)
+	end
+	return parts
+end
+
+-- 輪（弧）の部品 parts を、中心と向き base の水平の円の上に並べる。半径 hankei、真ん中の向き naka から開き hiraki、
+-- 太さ futosa（奥行き）と厚み atsusa（高さ）。hosoru なら両端を細らせる。miseru（0〜1）までの部品だけ見せる
+local function waWoOku(
+	parts: { Part },
+	base: CFrame,
+	hankei: number,
+	naka: number,
+	hiraki: number,
+	futosa: number,
+	atsusa: number,
+	toumei: number,
+	hosoru: boolean,
+	miseru: number
+)
+	local kazu = #parts
+	local nagasa = math.max(hankei * hiraki / kazu * 1.12, 0.05)
+	for index, part in parts do
+		local u = (index - 0.5) / kazu
+		if u > miseru then
+			part.Transparency = 1
+			continue
+		end
+		-- 細らせるのは高さ（縦に立った帯の両端が尖る。刃の通った跡の形）
+		local takasa = if hosoru then atsusa * math.sin(math.pi * u) else atsusa
+		part.Size = Vector3.new(nagasa, math.max(takasa, 0.05), futosa)
+		part.CFrame = base * CFrame.Angles(0, naka + hiraki * (u - 0.5), 0) * CFrame.new(0, 0, -hankei)
+		part.Transparency = toumei
+	end
+end
+
+-- 濃さ kosa（1 が濃い）と、いちばん濃いときの透明度 moto から、今の透明度
+local function toumeiOf(moto: number, kosa: number): number
+	return 1 - (1 - moto) * math.clamp(kosa, 0, 1)
+end
+
+local function tasu(koka: Koka)
+	table.insert(kokaList, koka)
+end
+
+-- 自分のキャラクターから、位置 chushin までの水平の距離。キャラクターが無ければ nil
+local function jibunKyori(chushin: Vector3): number?
+	local character = Players.LocalPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if not root or not root:IsA("BasePart") then
+		return nil
+	end
+	local sa = root.Position - chushin
+	return math.sqrt(sa.X * sa.X + sa.Z * sa.Z)
+end
+
+-- 締めの当たり。近くにいれば、カメラを揺らし、画面の色を替え始める
+local function shime(def: Def, chushin: Vector3, hankei: number)
+	local kyori = jibunKyori(chushin)
+	if not kyori then
+		return
+	end
+	if def.Yure > 0 and kyori <= hankei * 1.5 then
+		KameraYureController.yureru(def.Yure)
+	end
+	if def.Gamen > 0 and kyori <= hankei * 1.3 and not GuiService.ReducedMotionEnabled then
+		table.insert(gamenList, { hajime = os.clock(), def = def, kyori = kyori, hankei = hankei })
+	end
+end
+
+-- 地面に広がる輪（当たりの縁が判定の半径まで届く）。futosa は線の太さ
+local function hirogaruWa(def: Def, base: CFrame, hankei: number, color: Color3, futosa: number, moto: number)
+	local parts = waWoTsukuru(WA_KAZU, color)
+	tasu({
+		hajime = os.clock(),
+		nagasa = KataEnshutsu.nagasaOf(def),
+		koshin = function(t: number)
+			local hirogari, kosa = KataEnshutsu.hirogariOf(def, t)
+			if hirogari and kosa then
+				waWoOku(parts, base, hankei * hirogari, 0, math.pi * 2, futosa, 0.14, toumeiOf(moto, kosa), false, 1)
+			end
+		end,
+		kesu = function()
+			kesuAll(parts)
+		end,
+	})
+end
+
+-- 粒を 1 回だけ散らす（置いた部品は粒が消える頃に片付ける）
+local function chirasu(ichi: Vector3, texture: string, color: Color3, kazu: number, okisa: number, hayasa: number)
+	local moto = buhin(Vector3.new(0.2, 0.2, 0.2), color, 1)
+	moto.Position = ichi
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = texture
+	emitter.Color = ColorSequence.new(color)
+	emitter.LightEmission = 1
+	emitter.LightInfluence = 0
+	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, okisa), NumberSequenceKeypoint.new(1, 0) })
+	emitter.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	emitter.Lifetime = NumberRange.new(0.35, 0.6)
+	emitter.Speed = NumberRange.new(hayasa * 0.5, hayasa)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Rate = 0
+	emitter.Parent = moto
+	emitter:Emit(kazu)
+	task.delay(0.8, function()
+		moto:Destroy()
+	end)
+end
+
+-- 狐白: 当たりごとの斬撃の弧
+local function zangeki(def: Def, root: BasePart, ashimoto: number, hankei: number, ban: number, kazu: number)
+	local ko = KataEnshutsu.koOf(def, ban, kazu)
+	local saigo = ban >= kazu
+	local here = root.Position
+	local look = root.CFrame.LookVector
+	local muki = Vector3.new(look.X, 0, look.Z)
+	local chushin = Vector3.new(here.X, ashimoto + ko.takasa, here.Z)
+	local base = (if muki.Magnitude > 0.01 then CFrame.lookAt(chushin, chushin + muki) else CFrame.new(chushin))
+		* CFrame.Angles(0, ko.hajime, 0)
+		* CFrame.Angles(0, 0, ko.katamuki)
+	local soto = waWoTsukuru(if saigo then WA_KAZU else 16, iroOf(def.Iro2))
+	local uchi = waWoTsukuru(if saigo then WA_KAZU else 16, iroOf(def.Iro))
+	tasu({
+		hajime = os.clock(),
+		nagasa = KataEnshutsu.nagasaOf(def),
+		koshin = function(t: number)
+			local hirogari, kosa = KataEnshutsu.hirogariOf(def, t)
+			if not hirogari or not kosa then
+				return
+			end
+			-- 刃の通った跡が、弧の端から端へ走って見えるよう、広がりながら見せる範囲を伸ばす
+			local miseru = math.clamp(t / def.Nobi * 1.25, 0, 1)
+			local r = hankei * hirogari * 0.97
+			-- 縦に立った帯（外は淡く幅広、内は明るく細い）。通常のカメラ（斜め上から）で、人混みの頭の上に帯の面が見える
+			local habaSoto = if saigo then 3.4 else 2.8
+			waWoOku(soto, base, r, 0, ko.hiraki, 0.3, habaSoto, toumeiOf(0.3, kosa), not saigo, miseru)
+			waWoOku(uchi, base, r - 0.2, 0, ko.hiraki, 0.36, habaSoto * 0.35, toumeiOf(0.02, kosa), not saigo, miseru)
+		end,
+		kesu = function()
+			kesuAll(soto)
+			kesuAll(uchi)
+		end,
+	})
+	if saigo then
+		chirasu(chushin, KIRAMEKI, iroOf(def.Iro2), 24, 0.9, hankei * 2)
+		shime(def, here, hankei)
+	end
+end
+
+-- 咲耶: 当たりごとに放射に飛ぶ手裏剣
+local function shuriken(def: Def, root: BasePart, ashimoto: number, hankei: number, ban: number, kazu: number)
+	local here = root.Position
+	local look = root.CFrame.LookVector
+	local motoKakudo = math.atan2(-look.X, -look.Z)
+	-- 人混みの頭の上を飛ばす（胴の高さでは下忍の体に隠れた。2026-11-24 の Studio）
+	local chushin = Vector3.new(here.X, ashimoto + 5.4, here.Z)
+	local mukiList = KataEnshutsu.shurikenMukiOf(def, ban, kazu)
+	local items: { { part: Part, yoko: Part, muki: Vector3 } } = {}
+	for index, kakudo in mukiList do
+		local a = motoKakudo + kakudo
+		local muki = Vector3.new(-math.sin(a), 0, -math.cos(a))
+		-- 十字の刃（2 枚の細い板を重ねて回す。四角い板 1 枚では、夜の画面で白い板に見えた。2026-11-24 の Studio）
+		local part = buhin(Vector3.new(2.4, 0.14, 0.5), iroOf(def.Iro2), 0)
+		local yoko = buhin(Vector3.new(0.5, 0.14, 2.4), iroOf(def.Iro2), 0)
+		-- 残光を付ける前に、飛び始めの位置へ置く（置く前に付けると、原点からここまでの残光が 1 本引かれる）
+		part.CFrame = CFrame.new(chushin + muki * 1.5)
+		local shita = Instance.new("Attachment")
+		shita.Position = Vector3.new(0, -0.16, 0)
+		shita.Parent = part
+		local ue = Instance.new("Attachment")
+		ue.Position = Vector3.new(0, 0.16, 0)
+		ue.Parent = part
+		local trail = Instance.new("Trail")
+		trail.Attachment0 = shita
+		trail.Attachment1 = ue
+		trail.FaceCamera = true
+		trail.LightEmission = 1
+		trail.LightInfluence = 0
+		trail.Lifetime = 0.26
+		trail.MinLength = 0.05
+		trail.Color = ColorSequence.new(iroOf(def.Iro), iroOf(def.Iro2))
+		trail.Transparency =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+		trail.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.2) })
+		trail.Parent = part
+		part.CFrame = CFrame.new(chushin + muki * 1.5)
+		items[index] = { part = part, yoko = yoko, muki = muki }
+	end
+	tasu({
+		hajime = os.clock(),
+		nagasa = KataEnshutsu.nagasaOf(def),
+		koshin = function(t: number)
+			local hirogari, kosa = KataEnshutsu.hirogariOf(def, t)
+			if not hirogari or not kosa then
+				return
+			end
+			local kyori = math.max(hankei * hirogari * 0.96, 1.5)
+			-- 飛ぶほど少し下がる（手もとの高さから、相手の胴の高さへ）
+			local takasa = -1.6 * hirogari
+			for _, item in items do
+				local cframe = CFrame.new(chushin + item.muki * kyori + Vector3.new(0, takasa, 0))
+					* CFrame.Angles(0, t * 40, 0)
+				item.part.CFrame = cframe
+				item.yoko.CFrame = cframe
+				item.part.Transparency = toumeiOf(0, kosa)
+				item.yoko.Transparency = toumeiOf(0, kosa)
+			end
+		end,
+		kesu = function()
+			for _, item in items do
+				item.part:Destroy()
+				item.yoko:Destroy()
+			end
+		end,
+	})
+	if ban >= kazu then
+		chirasu(chushin, KIRAMEKI, iroOf(def.Iro2), 36, 1.1, hankei * 2.2)
+		shime(def, here, hankei)
+	end
+end
+
+-- 岩爺の無双: 当たりごとに広がる闇の輪と、立つ柱
+local function shikkoku(def: Def, root: BasePart, ashimoto: number, hankei: number, ban: number, kazu: number)
+	local here = root.Position
+	local base = CFrame.new(here.X, ashimoto + WA_UKI, here.Z)
+	local saigo = ban >= kazu
+	hirogaruWa(def, base, hankei, iroOf(def.Iro), if saigo then 1.4 else 0.8, 0.1)
+	local hashira: { { part: Part, ichi: Vector3, futosa: number } } = {}
+	for index, ichi in KataEnshutsu.hashiraOf(def, ban, kazu, hankei) do
+		-- 柱は暗い色だけ（明るい紫の柱は、近くに立つと通常のカメラの視界を塞いだ。2026-11-24 の Studio）
+		local futosa = if saigo then 2 else 1.4
+		local part = buhin(Vector3.new(0.2, futosa, futosa), iroOf(def.Iro2), 0.35)
+		part.Shape = Enum.PartType.Cylinder
+		hashira[index] =
+			{ part = part, ichi = Vector3.new(here.X + ichi.x, ashimoto, here.Z + ichi.z), futosa = futosa }
+	end
+	local nagasa = KataEnshutsu.nagasaOf(def)
+	tasu({
+		hajime = os.clock(),
+		nagasa = nagasa,
+		koshin = function(t: number)
+			-- 柱は 0.1 秒で立ち上がり、細りながら消える
+			local nobi = math.clamp(t / 0.1, 0, 1)
+			local kosa = 1 - math.clamp((t - 0.1) / math.max(nagasa - 0.1, 0.01), 0, 1)
+			local takasa = math.max(9 * nobi, 0.2)
+			for _, item in hashira do
+				local futosa = item.futosa * (0.4 + 0.6 * kosa)
+				item.part.Size = Vector3.new(takasa, futosa, futosa)
+				item.part.CFrame = CFrame.new(item.ichi + Vector3.new(0, takasa / 2, 0))
+					* CFrame.Angles(0, 0, math.pi / 2)
+				item.part.Transparency = toumeiOf(0.35, kosa)
+			end
+		end,
+		kesu = function()
+			for _, item in hashira do
+				item.part:Destroy()
+			end
+		end,
+	})
+	if saigo then
+		chirasu(Vector3.new(here.X, ashimoto + 2, here.Z), KEMURI, iroOf(def.Iro2), 20, 5, hankei)
+		shime(def, here, hankei)
+	end
+end
+
+-- 岩爺の術: 当たりの閃光の玉と広がる輪
+local function genjutsu(def: Def, root: BasePart, ashimoto: number, hankei: number)
+	local here = root.Position
+	local base = CFrame.new(here.X, ashimoto + WA_UKI, here.Z)
+	hirogaruWa(def, base, hankei, iroOf(def.Iro), 1.6, 0.05)
+	local tama = buhin(Vector3.new(1, 1, 1), iroOf(def.Iro), 0.5)
+	tama.Shape = Enum.PartType.Ball
+	local chushin = Vector3.new(here.X, ashimoto + 1, here.Z)
+	tasu({
+		hajime = os.clock(),
+		nagasa = KataEnshutsu.nagasaOf(def),
+		koshin = function(t: number)
+			local hirogari, kosa = KataEnshutsu.hirogariOf(def, t)
+			if hirogari and kosa then
+				local okisa = hankei * 2 * hirogari
+				tama.Size = Vector3.new(okisa, okisa, okisa)
+				tama.Position = chushin
+				tama.Transparency = toumeiOf(0.55, kosa)
+			end
+		end,
+		kesu = function()
+			tama:Destroy()
+		end,
+	})
+	chirasu(Vector3.new(here.X, ashimoto + 3, here.Z), KIRAMEKI, iroOf(def.Iro), 40, 1.3, hankei * 2.4)
+	shime(def, here, hankei)
+end
+
+-- 狐白: 刀の先へ伸びる光の軌跡を付ける（刀が無ければ付けない）
+local function katanaKiseki(model: Model, def: Def, jotai: Jotai, timeline: ActionState.Timeline)
+	local buki = model:FindFirstChild("Buki")
+	local blade = if buki then buki:FindFirstChild("Blade") else nil
+	if not blade or not blade:IsA("BasePart") then
+		return
+	end
+	local nagasa = blade.Size.Z
+	local moto = Instance.new("Attachment")
+	moto.Position = Vector3.new(0, 0, nagasa / 2)
+	moto.Parent = blade
+	local saki = Instance.new("Attachment")
+	-- 刃より先まで伸ばす（刃は細く短いので、通常のカメラの距離でも軌跡が読めるように）
+	saki.Position = Vector3.new(0, 0, -nagasa / 2 - 3.2)
+	saki.Parent = blade
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = moto
+	trail.Attachment1 = saki
+	trail.FaceCamera = false
+	trail.LightEmission = 1
+	trail.LightInfluence = 0
+	trail.Lifetime = 0.3
+	trail.MinLength = 0.05
+	trail.Color = ColorSequence.new(iroOf(def.Iro), iroOf(def.Iro2))
+	trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(1, 1) })
+	trail.Enabled = false
+	trail.Parent = blade
+	local hajime = timeline.Startup - 0.4
+	local owari = timeline.Startup + timeline.Active + 0.15
+	jotai.koshin = function(t: number)
+		trail.Enabled = t >= hajime and t <= owari
+	end
+	table.insert(jotai.kesu, function()
+		trail:Destroy()
+		moto:Destroy()
+		saki:Destroy()
+	end)
+end
+
+-- 岩爺の無双: 体にまとう闇（溜めから判定の終わりまで）
+local function yami(def: Def, jotai: Jotai, timeline: ActionState.Timeline)
+	local moto = buhin(Vector3.new(3, 1, 3), iroOf(def.Iro2), 1)
+	local kemuri = Instance.new("ParticleEmitter")
+	kemuri.Texture = KEMURI
+	kemuri.Color = ColorSequence.new(iroOf(def.Iro2), Color3.new(0, 0, 0))
+	kemuri.LightEmission = 0
+	kemuri.LightInfluence = 0
+	kemuri.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.2), NumberSequenceKeypoint.new(1, 5) })
+	kemuri.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.2, 0.45),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	kemuri.Lifetime = NumberRange.new(0.7, 1.1)
+	kemuri.Speed = NumberRange.new(3, 6)
+	kemuri.Rotation = NumberRange.new(0, 360)
+	kemuri.RotSpeed = NumberRange.new(-60, 60)
+	kemuri.EmissionDirection = Enum.NormalId.Top
+	kemuri.SpreadAngle = Vector2.new(25, 25)
+	kemuri.Rate = 18
+	kemuri.Enabled = false
+	kemuri.Parent = moto
+	local hikari = Instance.new("ParticleEmitter")
+	hikari.Texture = KIRAMEKI
+	hikari.Color = ColorSequence.new(iroOf(def.Iro))
+	hikari.LightEmission = 1
+	hikari.LightInfluence = 0
+	hikari.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0) })
+	hikari.Lifetime = NumberRange.new(0.4, 0.7)
+	hikari.Speed = NumberRange.new(5, 9)
+	hikari.EmissionDirection = Enum.NormalId.Top
+	hikari.SpreadAngle = Vector2.new(40, 40)
+	hikari.Rate = 14
+	hikari.Enabled = false
+	hikari.Parent = moto
+	local owari = timeline.Startup + timeline.Active
+	jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
+		moto.Position = Vector3.new(root.Position.X, ashimoto + 0.5, root.Position.Z)
+		local deru = t >= 0.15 and t <= owari
+		kemuri.Enabled = deru
+		hikari.Enabled = deru
+	end
+	table.insert(jotai.kesu, function()
+		kemuri.Enabled = false
+		hikari.Enabled = false
+		-- 出ていた粒が消えてから片付ける
+		task.delay(1.2, function()
+			moto:Destroy()
+		end)
+	end)
+end
+
+-- 岩爺の術: 足もとの陣（外と内の輪と放射の線）と、巡る鬼火（溜めの間）
+local function jin(def: Def, jotai: Jotai, timeline: ActionState.Timeline, hankei: number)
+	local soto = waWoTsukuru(WA_KAZU, iroOf(def.Iro))
+	local uchi = waWoTsukuru(16, iroOf(def.Iro2))
+	local sen: { Part } = {}
+	for index = 1, 6 do
+		sen[index] = buhin(Vector3.new(0.3, 0.12, 1), iroOf(def.Iro2), 1)
+	end
+	local onibi: { Part } = {}
+	for index = 1, math.max(math.floor(def.Kazu), 1) do
+		local part = buhin(Vector3.new(1.1, 1.1, 1.1), iroOf(if index % 2 == 0 then def.Iro else def.Iro2), 0.1)
+		part.Shape = Enum.PartType.Ball
+		local akari = Instance.new("PointLight")
+		akari.Color = iroOf(def.Iro)
+		akari.Range = 7
+		akari.Brightness = 0.9
+		akari.Parent = part
+		local hikari = Instance.new("ParticleEmitter")
+		hikari.Texture = KIRAMEKI
+		hikari.Color = ColorSequence.new(iroOf(def.Iro))
+		hikari.LightEmission = 1
+		hikari.LightInfluence = 0
+		hikari.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 0) })
+		hikari.Lifetime = NumberRange.new(0.25, 0.4)
+		hikari.Speed = NumberRange.new(0.5, 1.5)
+		hikari.Rate = 22
+		hikari.Parent = part
+		onibi[index] = part
+	end
+	local yobi = timeline.Startup
+	jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
+		local here = root.Position
+		local base = CFrame.new(here.X, ashimoto + WA_UKI, here.Z)
+		local state = KataEnshutsu.jinOf(yobi, t)
+		-- 当たりの後は、弾けた鬼火が判定の半径まで飛び、陣は薄れて消える
+		local ato = math.max(t - yobi, 0)
+		local kosa = 1 - math.clamp(ato / def.Nokori, 0, 1)
+		local r = hankei * state.wa
+		waWoOku(
+			soto,
+			base * CFrame.Angles(0, state.kakudo, 0),
+			r,
+			0,
+			math.pi * 2,
+			0.5,
+			0.12,
+			toumeiOf(0.15, kosa),
+			false,
+			1
+		)
+		waWoOku(
+			uchi,
+			base * CFrame.Angles(0, -state.kakudo * 1.6, 0),
+			r * 0.55,
+			0,
+			math.pi * 2,
+			0.4,
+			0.12,
+			toumeiOf(0.25, kosa),
+			false,
+			1
+		)
+		for index, part in sen do
+			local kakudo = state.kakudo + (index - 1) * math.pi / 3
+			local nagasa = math.max(r * 0.45, 0.1)
+			part.Size = Vector3.new(0.3, 0.12, nagasa)
+			part.CFrame = base * CFrame.Angles(0, kakudo, 0) * CFrame.new(0, 0, -r * 0.775)
+			part.Transparency = toumeiOf(0.3, kosa)
+		end
+		local tobu = math.clamp(ato / def.Nobi, 0, 1)
+		local wariai = state.onibi + (0.96 - state.onibi) * tobu
+		for index, part in onibi do
+			local kakudo = state.onibiKakudo + (index - 1) * math.pi * 2 / #onibi
+			local takasa = 4.6 + math.sin(t * 5 + index) * 1
+			part.Position = Vector3.new(
+				here.X + math.cos(kakudo) * hankei * wariai,
+				ashimoto + takasa,
+				here.Z + math.sin(kakudo) * hankei * wariai
+			)
+			part.Transparency = toumeiOf(0.1, kosa)
+		end
+	end
+	table.insert(jotai.kesu, function()
+		kesuAll(soto)
+		kesuAll(uchi)
+		kesuAll(sen)
+		kesuAll(onibi)
+	end)
+end
+
+-- 溜めの間、判定の半径から体へ縮む輪（当たる範囲を先に見せる）
+local function chijimuWa(def: Def, root: BasePart, ashimoto: number, hankei: number)
+	local parts = waWoTsukuru(WA_KAZU, iroOf(def.Iro))
+	local here = root.Position
+	local base = CFrame.new(here.X, ashimoto + WA_UKI, here.Z)
+	tasu({
+		hajime = os.clock(),
+		nagasa = CHIJIMU_BYO,
+		koshin = function(t: number)
+			local a = math.clamp(t / CHIJIMU_BYO, 0, 1)
+			waWoOku(parts, base, hankei * (1 - 0.85 * a), 0, math.pi * 2, 0.45, 0.12, 0.25 + 0.6 * a, false, 1)
+		end,
+		kesu = function()
+			kesuAll(parts)
+		end,
+	})
+end
+
+local function katazukeru(model: Model)
+	local jotai = jotaiOf[model]
+	if not jotai then
+		return
+	end
+	jotaiOf[model] = nil
+	for _, kesu in jotai.kesu do
+		kesu()
+	end
+end
+
+-- 足もとの高さ（HumanoidRootPart の下端から腰の高さだけ下）
+local function ashimotoOf(model: Model, root: BasePart): number
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local koshi = if humanoid then humanoid.HipHeight else 0
+	return root.Position.Y - root.Size.Y / 2 - koshi
+end
+
+-- 画面の色とぼかしを、今の重みに合わせる
+local function gamenWoAwaseru()
+	local now = os.clock()
+	local omo = 0
+	local shurui: string? = nil
+	for index = #gamenList, 1, -1 do
+		local item = gamenList[index]
+		local value = KataEnshutsu.gamenOf(item.def, now - item.hajime, item.kyori, item.hankei)
+		if now - item.hajime >= item.def.GamenByo then
+			table.remove(gamenList, index)
+		elseif value > omo then
+			omo = value
+			shurui = item.def.Kind
+		end
+	end
+	local effect = iro
+	local blur = boke
+	if not effect or not blur then
+		return
+	end
+	if omo <= 0 or not shurui then
+		effect.Enabled = false
+		blur.Enabled = false
+		return
+	end
+	effect.Enabled = true
+	if shurui == "Genjutsu" then
+		effect.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(255, 170, 255), omo)
+		effect.Saturation = 0.5 * omo
+		effect.Contrast = 0.25 * omo
+		effect.Brightness = 0.08 * omo
+		blur.Size = 14 * omo
+		blur.Enabled = true
+	else
+		effect.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(170, 150, 235), omo)
+		effect.Saturation = -0.6 * omo
+		effect.Contrast = 0.15 * omo
+		effect.Brightness = -0.25 * omo
+		blur.Enabled = false
+	end
+end
+
+local function step()
+	local serverNow = workspace:GetServerTimeNow()
+	local kotaiFolder = workspace:FindFirstChild(KOTAI_FOLDER)
+	for model, _ in jotaiOf do
+		if not model:IsDescendantOf(workspace) or type(model:GetAttribute(Kusari.AT)) ~= "number" then
+			katazukeru(model)
+		end
+	end
+	for _, child in if kotaiFolder then kotaiFolder:GetChildren() else {} do
+		local at = child:GetAttribute(Kusari.AT)
+		local kataId = child:GetAttribute(Kusari.KATA)
+		if not child:IsA("Model") or type(at) ~= "number" or type(kataId) ~= "string" then
+			continue
+		end
+		local model = child :: Model
+		local entry = Kata.get(kataId)
+		local def = if entry then entry.def.Enshutsu else nil
+		local root = model:FindFirstChild("HumanoidRootPart")
+		local hankei = if entry then KataEnshutsu.hankeiOf(entry.def) else nil
+		if not entry or not def or not hankei or not root or not root:IsA("BasePart") then
+			continue
+		end
+		local bai = model:GetAttribute(Kusari.BAI)
+		local timeline = Kata.timelineOf(entry.def, if type(bai) == "number" then bai else 1)
+		local t = serverNow - at
+		local jotai = jotaiOf[model]
+		if jotai and jotai.at ~= at then
+			katazukeru(model)
+			jotai = nil
+		end
+		-- 型と、続いている見た目の残る時間を過ぎたら片付けて、次の型を待つ
+		if t > ActionState.duration(timeline) + 0.5 then
+			katazukeru(model)
+			continue
+		end
+		if not jotai then
+			local created: Jotai = { at = at, kata = entry.id, mae = t - 0.05, chijimu = 0, koshin = nil, kesu = {} }
+			jotaiOf[model] = created
+			jotai = created
+			if def.Kind == "Zangeki" then
+				katanaKiseki(model, def, created, timeline)
+			elseif def.Kind == "Shikkoku" then
+				yami(def, created, timeline)
+			elseif def.Kind == "Genjutsu" then
+				jin(def, created, timeline, hankei)
+			end
+		end
+		local current = jotai :: Jotai
+		local ashimoto = ashimotoOf(model, root)
+		local koshin = current.koshin
+		if koshin then
+			koshin(t, root, ashimoto)
+		end
+		-- 岩爺の無双の溜めの間は、判定の半径から縮む輪をくり返す（当たりの少し前まで）
+		if def.Kind == "Shikkoku" and t < timeline.Startup - 0.2 then
+			local kai = math.floor(t / CHIJIMU_KANKAKU) + 1
+			if kai > current.chijimu then
+				current.chijimu = kai
+				chijimuWa(def, root, ashimoto, hankei)
+			end
+		end
+		local times: { number } = {}
+		for index, hit in ActionState.hits(timeline) do
+			times[index] = hit.at
+		end
+		for _, ban in KataEnshutsu.kitaAtari(times, current.mae, t, OKURE) do
+			if def.Kind == "Zangeki" then
+				zangeki(def, root, ashimoto, hankei, ban, #times)
+			elseif def.Kind == "Shuriken" then
+				shuriken(def, root, ashimoto, hankei, ban, #times)
+			elseif def.Kind == "Shikkoku" then
+				shikkoku(def, root, ashimoto, hankei, ban, #times)
+			elseif def.Kind == "Genjutsu" then
+				genjutsu(def, root, ashimoto, hankei)
+			end
+		end
+		current.mae = t
+	end
+	local now = os.clock()
+	for index = #kokaList, 1, -1 do
+		local koka = kokaList[index]
+		local t = now - koka.hajime
+		if t >= koka.nagasa then
+			koka.kesu()
+			table.remove(kokaList, index)
+		else
+			koka.koshin(t)
+		end
+	end
+	gamenWoAwaseru()
+end
+
+function KataEnshutsuController.start()
+	local effect = Instance.new("ColorCorrectionEffect")
+	effect.Name = "KataEnshutsu"
+	effect.Enabled = false
+	effect.Parent = Lighting
+	iro = effect
+	local blur = Instance.new("BlurEffect")
+	blur.Name = "KataEnshutsuBoke"
+	blur.Size = 0
+	blur.Enabled = false
+	blur.Parent = Lighting
+	boke = blur
+	RunService.Heartbeat:Connect(step)
+end
+
+return KataEnshutsuController

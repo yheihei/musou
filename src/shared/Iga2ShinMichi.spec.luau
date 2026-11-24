@@ -169,6 +169,8 @@ test(
 			{ "Toride3", "Toride5" },
 			{ "Toride4", "Toride5" },
 			{ "Toride5", "Toride7" },
+			{ "Toride5", "Toride6" },
+			{ "Toride6", "Toride7" },
 			{ "Toride7", "DasshutsuChi" },
 		}
 		for _, pair in susumi do

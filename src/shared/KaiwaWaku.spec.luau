@@ -752,3 +752,70 @@ describe("KaiwaWaku.kihonOf（スマホの右上）", function()
 		end
 	)
 end)
+
+describe("KaiwaWaku.kihonOf の枠の倍率（#159 の本人の決定 2026-11-24「枠を低く」）", function()
+	test(
+		"倍率を渡さない・1 を渡したときは、今までの枠とまったく同じ（伊賀1 などは変わらない）",
+		function()
+			for _, size in { { 800, 600 }, { 986, 681 }, { 1366, 763 }, { 1920, 1022 } } do
+				local moto = KaiwaWaku.kihonOf(pcOf(size[1], size[2]))
+				local ichi = pcOf(size[1], size[2])
+				ichi.bairitsu = 1
+				testkit.expect(KaiwaWaku.kihonOf(ichi)).toEqual(moto)
+			end
+		end
+	)
+
+	test(
+		"倍率 0.78 で、左上はそのまま、幅・文字・顔・余白・高さがそろって小さくなり、ミニマップには掛からない",
+		function()
+			local bai = Config.GamenChosei.KaiwaWakuBai.Iga2Shin
+			equal(bai, 0.78)
+			for _, size in { { 1179, 761 }, { 1366, 763 }, { 1920, 1022 } } do
+				local moto = KaiwaWaku.kihonOf(pcOf(size[1], size[2]))
+				local input = pcOf(size[1], size[2])
+				input.bairitsu = bai
+				local waku = KaiwaWaku.kihonOf(input)
+				equal(waku.x, moto.x)
+				equal(waku.y, moto.y)
+				near(waku.width, moto.width * bai, 1e-6)
+				truthy(waku.moji < moto.moji)
+				truthy(waku.moji >= P.MojiMin)
+				truthy(waku.kao < moto.kao)
+				truthy(waku.yohaku <= moto.yohaku)
+				truthy(waku.x + waku.width <= input.minimap.x - P.Aida)
+				-- 短い文（1 行）の枠の高さが、2 割ほど低くなる
+				local takasaMoto = KaiwaWaku.takasaOf(moto, 0, moto.moji, true)
+				local takasa = KaiwaWaku.takasaOf(waku, 0, waku.moji, true)
+				truthy(takasa < takasaMoto)
+				truthy(takasa > takasaMoto * 0.7)
+				-- 本文の 1 行に MojiRetsu 文字は入る
+				truthy(KaiwaWaku.honbunHabaOf(waku, true) >= waku.moji * P.MojiRetsu)
+			end
+		end
+	)
+
+	test(
+		"小さい窓では、文字は下限より小さくならず、幅は HabaSaishou より狭くならない",
+		function()
+			local input = pcOf(800, 600)
+			input.bairitsu = 0.78
+			local waku = KaiwaWaku.kihonOf(input)
+			equal(waku.moji, P.MojiMin)
+			truthy(waku.width >= P.HabaSaishou)
+		end
+	)
+
+	test(
+		"スマホの右上の小さい枠には掛けない（スマホの表示はどのステージも同じ）",
+		function()
+			for _, size in SUMAHO do
+				local moto = sumahoOf(size[1], size[2], TOPBAR, false)
+				local kaeta = sumahoOf(size[1], size[2], TOPBAR, false)
+				kaeta.input.bairitsu = 0.78
+				testkit.expect(KaiwaWaku.kihonOf(kaeta.input)).toEqual(KaiwaWaku.kihonOf(moto.input))
+				equal(KaiwaWaku.kihonOf(kaeta.input).basho ~= nil, true)
+			end
+		end
+	)
+end)

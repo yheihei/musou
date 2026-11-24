@@ -1,0 +1,256 @@
+--!strict
+local ActionState = require("./ActionState")
+local Config = require("./Config")
+local Kata = require("./Kata")
+local KataEnshutsu = require("./KataEnshutsu")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+local function chikai(a: number, b: number)
+	expect(math.abs(a - b) < 1e-6).toBe(true)
+end
+
+local KOJIN = Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }
+local SAKUYA = KOJIN.KariSakuya.SakuyaRanbu
+local KOHAKU = KOJIN.KariKohaku.KohakuRanbu
+local GANZI = KOJIN.KariGanzi.GanziShikkoku
+local JUTSU = Config.Kata.Kari.Kata.Ganzi.KariGanziJutsu
+
+test(
+	"見た目のある型は、伊賀2 の岩爺・咲耶・狐白の無双と岩爺の術だけ（#194 の本人の依頼 2026-11-24）。後半の別の個体も同じ表を引く",
+	function()
+		local aru: { string } = {}
+		local mita: { [any]: boolean } = {}
+		local function miru(hyo: { [string]: Config.KataDef })
+			for id, def in hyo do
+				if def.Enshutsu and not mita[def] then
+					mita[def] = true
+					table.insert(aru, `{id}:{def.Enshutsu.Kind}`)
+				end
+			end
+		end
+		miru(Config.Kata.Jonin)
+		miru(Config.Kata.Shuryo)
+		for _, hyo in KOJIN do
+			miru(hyo)
+		end
+		for _, hyo in Config.Kata.Kari.Kata :: { [string]: { [string]: Config.KataDef } } do
+			miru(hyo)
+		end
+		table.sort(aru)
+		expect(aru).toEqual({
+			"GanziShikkoku:Shikkoku",
+			"KariGanziJutsu:Genjutsu",
+			"KohakuRanbu:Zangeki",
+			"SakuyaRanbu:Shuriken",
+		})
+		for _, id in { "KariSakuya", "KariKohaku", "KariGanzi" } do
+			expect(KOJIN[id .. "Ato"]).toBe(KOJIN[id])
+		end
+	end
+)
+
+test(
+	"見た目を足しても、判定の形・回数・間隔・威力・秒は前のまま（判定・ダメージは維持）",
+	function()
+		local function hantei(def: Config.KataDef): { any }
+			local hit = def.Hits[1]
+			local shape = hit.Shape :: any
+			return {
+				#def.Hits,
+				shape.Kind,
+				shape.Radius,
+				shape.Angle,
+				shape.Height,
+				hit.Delay or 0,
+				hit.Repeat or 1,
+				hit.Interval or 0,
+				hit.Power,
+				def.YobiDosa,
+				def.Active,
+				def.Recovery,
+			}
+		end
+		expect(hantei(SAKUYA)).toEqual({ 1, "Sector", 20, 360, 8, 0.1, 6, 0.3, 0.4, 2, 1.8, 2 })
+		expect(hantei(KOHAKU)).toEqual({ 1, "Sector", 16, 360, 8, 0.1, 6, 0.3, 0.4, 2, 1.8, 2 })
+		expect(hantei(GANZI)).toEqual({ 1, "Sector", 20, 360, 10, 0.1, 5, 0.35, 0.5, 2.2, 1.7, 2.1 })
+		expect(hantei(JUTSU)).toEqual({ 1, "Sector", 14, 360, 10, 0, 1, 0, 2.2, 1.87, 0.1, 0.73 })
+		-- 見た目の大きさの基準は、判定の半径
+		expect(KataEnshutsu.hankeiOf(SAKUYA)).toBe(20)
+		expect(KataEnshutsu.hankeiOf(KOHAKU)).toBe(16)
+		expect(KataEnshutsu.hankeiOf(GANZI)).toBe(20)
+		expect(KataEnshutsu.hankeiOf(JUTSU)).toBe(14)
+	end
+)
+
+test(
+	"見た目の値は、色が 0〜255 の 3 つで、当たりの見た目は次の判定までに広がりきる",
+	function()
+		for _, def in { SAKUYA, KOHAKU, GANZI, JUTSU } do
+			local e = def.Enshutsu :: Config.KataEnshutsuDef
+			for _, iro in { e.Iro, e.Iro2 } do
+				expect(#iro).toBe(3)
+				for _, value in iro do
+					expect(value >= 0 and value <= 255).toBe(true)
+				end
+			end
+			expect(e.Kazu >= 1).toBe(true)
+			expect(e.Nobi > 0 and e.Nokori > 0).toBe(true)
+			expect(e.Gamen >= 0 and e.Gamen <= 1).toBe(true)
+			local kankaku = def.Hits[1].Interval
+			if kankaku then
+				expect(e.Nobi < kankaku).toBe(true)
+			end
+			-- 画面の色は 1 秒より短い（当たりの後の一瞬だけ。予兆を見る間は替えない）
+			expect(e.GamenByo < 1).toBe(true)
+		end
+		-- 無双の締めと術の当たりは、カメラを少し揺らす
+		expect((SAKUYA.Enshutsu :: Config.KataEnshutsuDef).Yure > 0).toBe(true)
+		-- 画面の色を替えるのは岩爺の 2 つだけ（闇と幻術）
+		expect((SAKUYA.Enshutsu :: Config.KataEnshutsuDef).Gamen).toBe(0)
+		expect((KOHAKU.Enshutsu :: Config.KataEnshutsuDef).Gamen).toBe(0)
+		expect((GANZI.Enshutsu :: Config.KataEnshutsuDef).Gamen > 0).toBe(true)
+		expect((JUTSU.Enshutsu :: Config.KataEnshutsuDef).Gamen > 0).toBe(true)
+	end
+)
+
+test(
+	"当たりの見た目は、判定の時刻に出て、判定の半径ちょうどまで広がり、外へは出ない",
+	function()
+		local e = SAKUYA.Enshutsu :: Config.KataEnshutsuDef
+		local hajime, kosa0 = KataEnshutsu.hirogariOf(e, 0)
+		expect((hajime :: number) > 0 and (hajime :: number) < 0.5).toBe(true)
+		expect(kosa0).toBe(1)
+		local saidai = 0
+		for step = 0, 100 do
+			local hirogari, kosa = KataEnshutsu.hirogariOf(e, KataEnshutsu.nagasaOf(e) * step / 100)
+			expect(hirogari ~= nil and kosa ~= nil).toBe(true)
+			expect((hirogari :: number) <= 1 + 1e-9).toBe(true)
+			expect((kosa :: number) >= 0 and (kosa :: number) <= 1).toBe(true)
+			saidai = math.max(saidai, hirogari :: number)
+		end
+		chikai(saidai, 1)
+		local todoita, koi = KataEnshutsu.hirogariOf(e, e.Nobi)
+		chikai(todoita :: number, 1)
+		expect(koi).toBe(1)
+		-- 消えた後と、当たりの前は nil
+		expect((KataEnshutsu.hirogariOf(e, KataEnshutsu.nagasaOf(e) + 0.01))).toBe(nil)
+		expect((KataEnshutsu.hirogariOf(e, -0.01))).toBe(nil)
+		-- 当たりの時刻は、型の判定の時刻（サーバーが判定を出すのと同じ並び）
+		local times: { number } = {}
+		for index, hit in ActionState.hits(Kata.timelineOf(SAKUYA, 1.44)) do
+			times[index] = hit.at
+		end
+		expect(#times).toBe(6)
+		chikai(times[1], 2.1)
+		chikai(times[6], 3.6)
+		expect(KataEnshutsu.kitaAtari(times, 2.05, 2.12, 0.3)).toEqual({ 1 })
+		expect(KataEnshutsu.kitaAtari(times, 2.12, 2.3, 0.3)).toEqual({})
+		-- 画面が止まっていた間に 2 つ過ぎたら、遅れの中のものを両方出す
+		expect(KataEnshutsu.kitaAtari(times, 2.3, 2.72, 0.5)).toEqual({ 2, 3 })
+		expect(KataEnshutsu.kitaAtari(times, 2.3, 2.75, 0.3)).toEqual({ 3 })
+		-- 遅れて見え始めた型の古い当たりは出さない
+		expect(KataEnshutsu.kitaAtari(times, 0, 3.05, 0.3)).toEqual({ 4 })
+	end
+)
+
+test(
+	"狐白の斬撃の弧は、当たりごとに向きと傾きと高さが替わり、締めは水平のひと回り",
+	function()
+		local e = KOHAKU.Enshutsu :: Config.KataEnshutsuDef
+		local mae: KataEnshutsu.Ko? = nil
+		for ban = 1, 5 do
+			local ko = KataEnshutsu.koOf(e, ban, 6)
+			chikai(ko.hiraki, math.rad(e.Kazu))
+			expect(ko.hiraki < math.pi * 2).toBe(true)
+			expect(ko.katamuki ~= 0).toBe(true)
+			-- 人混みの頭（全高 5 ほど）に隠れない高さ
+			expect(ko.takasa > 3 and ko.takasa < 6).toBe(true)
+			if mae then
+				expect(ko.hajime ~= mae.hajime).toBe(true)
+				expect(ko.katamuki).toBe(-mae.katamuki)
+			end
+			mae = ko
+		end
+		local shime = KataEnshutsu.koOf(e, 6, 6)
+		chikai(shime.hiraki, math.pi * 2)
+		expect(shime.katamuki).toBe(0)
+	end
+)
+
+test(
+	"咲耶の手裏剣は、1 回に Kazu 枚が等間隔の放射で、回ごとに半刻みずれ、締めは倍の枚数",
+	function()
+		local e = SAKUYA.Enshutsu :: Config.KataEnshutsuDef
+		local ichi = KataEnshutsu.shurikenMukiOf(e, 1, 6)
+		local ni = KataEnshutsu.shurikenMukiOf(e, 2, 6)
+		expect(#ichi).toBe(e.Kazu)
+		expect(#ni).toBe(e.Kazu)
+		local kizami = math.pi * 2 / e.Kazu
+		for index = 2, #ichi do
+			chikai(ichi[index] - ichi[index - 1], kizami)
+		end
+		chikai(ni[1] - ichi[1], kizami / 2)
+		expect(#KataEnshutsu.shurikenMukiOf(e, 6, 6)).toBe(e.Kazu * 2)
+	end
+)
+
+test("岩爺の闇の柱は、どれも判定の半径の中に立ち、締めは倍の本数", function()
+	local e = GANZI.Enshutsu :: Config.KataEnshutsuDef
+	for ban = 1, 5 do
+		local list = KataEnshutsu.hashiraOf(e, ban, 5, 20)
+		expect(#list).toBe(if ban == 5 then e.Kazu * 2 else e.Kazu)
+		for _, ichi in list do
+			local kyori = math.sqrt(ichi.x * ichi.x + ichi.z * ichi.z)
+			expect(kyori > 20 * 0.25 and kyori < 20 * 0.9).toBe(true)
+		end
+	end
+	-- 回ごとに位置が替わる
+	local a = KataEnshutsu.hashiraOf(e, 1, 5, 20)[1]
+	local b = KataEnshutsu.hashiraOf(e, 2, 5, 20)[1]
+	expect(math.abs(a.x - b.x) + math.abs(a.z - b.z) > 1).toBe(true)
+end)
+
+test(
+	"岩爺の術の陣は、溜めの 6 割までに判定の半径へ届き、当たりまでその大きさで回り続ける。鬼火は半径の半分より内側を、だんだん速く巡る",
+	function()
+		local yobi = JUTSU.YobiDosa
+		chikai(KataEnshutsu.jinOf(yobi, 0).wa, 0)
+		expect(KataEnshutsu.jinOf(yobi, yobi * 0.3).wa < 1).toBe(true)
+		chikai(KataEnshutsu.jinOf(yobi, yobi * 0.6).wa, 1)
+		chikai(KataEnshutsu.jinOf(yobi, yobi).wa, 1)
+		chikai(KataEnshutsu.jinOf(yobi, yobi + 0.5).wa, 1)
+		local maeWa, maeKakudo, maeOnibi = -1, -1, -1
+		local maeSa = 0
+		for step = 0, 20 do
+			local t = yobi * step / 20
+			local jin = KataEnshutsu.jinOf(yobi, t)
+			expect(jin.wa >= maeWa and jin.wa <= 1).toBe(true)
+			expect(jin.onibi <= 0.5 + 1e-9 and jin.onibi > 0).toBe(true)
+			if step > 0 then
+				expect(jin.kakudo > maeKakudo).toBe(true)
+				local sa = jin.onibiKakudo - maeOnibi
+				expect(sa > maeSa).toBe(true)
+				maeSa = sa
+			end
+			maeWa, maeKakudo, maeOnibi = jin.wa, jin.kakudo, jin.onibiKakudo
+		end
+	end
+)
+
+test(
+	"画面の色は、締めの当たりの直後がいちばん強く、近くにいるプレイヤーだけで、すぐ戻る",
+	function()
+		local e = JUTSU.Enshutsu :: Config.KataEnshutsuDef
+		chikai(KataEnshutsu.gamenOf(e, 0, 5, 14), e.Gamen)
+		expect(KataEnshutsu.gamenOf(e, e.GamenByo / 2, 5, 14) < e.Gamen / 2).toBe(true)
+		expect(KataEnshutsu.gamenOf(e, e.GamenByo, 5, 14)).toBe(0)
+		expect(KataEnshutsu.gamenOf(e, -0.1, 5, 14)).toBe(0)
+		-- 判定の半径の 1.3 倍より外では替えない
+		expect(KataEnshutsu.gamenOf(e, 0, 14 * 1.3 + 0.1, 14)).toBe(0)
+		expect(KataEnshutsu.gamenOf(e, 0, 14 * 1.3, 14) > 0).toBe(true)
+		-- 替えない型は 0
+		expect(KataEnshutsu.gamenOf(SAKUYA.Enshutsu :: Config.KataEnshutsuDef, 0, 1, 20)).toBe(0)
+	end
+)

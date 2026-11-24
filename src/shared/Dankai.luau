@@ -93,6 +93,9 @@ export type GunMokuhyo = {
 	kyoten: { string },
 	-- 人物ごとに替える並び（キャラクター ID → 拠点 ID の並び）。書いていない人物は kyoten
 	hito: { [string]: { string } }?,
+	-- 同行する首領（Stages.luau の shuryoDoko）の並び。書いていなければ kyoten。書くと、首領もリーダーを追わず、この並びの
+	-- 拠点を順に目指す（本人の依頼 2026-11-24「令・結・餡音・紫苑＋ハヤテはプレイヤーへの護衛追従ではなく」）
+	shuryo: { string }?,
 }
 
 export type Teigi = {
@@ -216,14 +219,17 @@ local definitions: { [string]: Teigi } = {
 			{ id = "KariAnne", kyoten = "Toride3", seiatsu = "Toride3" },
 			{ id = "KariShion", kyoten = "Toride4", seiatsu = "Toride4" },
 		},
-		-- 令・結・餡音・紫苑は、助けた後もプレイヤーを追わない。物語の段ごとの持ち場・合流地点・進軍の目標へ自分の部隊と歩く
-		-- （本人の依頼 2026-11-24）。
-		-- - 襲来: 味方拠点（令と結の持ち場。先に助けた餡音・紫苑も、味方拠点へ救援に向かう）
+		-- 令・結・餡音・紫苑とハヤテは、プレイヤーを追わない。脱出へ続く敵軍の拠点を順に狙う（本人の依頼 2026-11-24
+		-- 「護衛追従ではなく、既存の門・物語・脱出条件を変えずに脱出につながる敵拠点を順に狙う」）。並びの先頭から、
+		-- 味方軍がまだ 1 度も落としていない拠点を目指し、閉じた門の向こうなら手前で待つか、近くに残った敵軍の将へ向かう
+		-- （Tsuiju.shinroOf）。段が進むと、通り過ぎた拠点は並びから外れる（落とさずに先へ進んだプレイヤーに置いていかれない）。
+		-- - 襲来: 4 人は味方拠点（令と結の持ち場。先に助けた餡音・紫苑も救援に向かう）。ハヤテは陣から一の砦・二の砦を
+		--   順に攻めて味方拠点へ
 		-- - 救出: 結は三の砦の餡音へ、令は四の砦の紫苑へ（台詞の受け持ちと同じ組）。助けた餡音・紫苑は、もう片方の砦へ救援に
-		--   向かう。先の砦が済んでいれば、残った砦へ
-		-- - 五の砦・七の砦・脱出: 4 人そろって、開いた門を抜けて次の砦へ進む
+		--   向かう。先の砦が済んでいれば、残った砦へ。ハヤテは三の砦から
+		-- - 五の砦から先: 五の砦・六の砦・七の砦・脱出地点の順。到達の段が済むたびに、その手前の拠点を並びから外す
 		gunMokuhyo = {
-			Shurai = { kyoten = { "MikataKyoten" } },
+			Shurai = { kyoten = { "MikataKyoten" }, shuryo = { "Toride1", "Toride2", "MikataKyoten" } },
 			Kyushutsu = {
 				kyoten = { "Toride3", "Toride4" },
 				hito = {
@@ -233,10 +239,10 @@ local definitions: { [string]: Teigi } = {
 					KariShion = { "Toride3", "Toride4" },
 				},
 			},
-			Goban = { kyoten = { "Toride5" } },
-			GobanGekiha = { kyoten = { "Toride5" } },
-			Nanaban = { kyoten = { "Toride7" } },
-			NanabanGekiha = { kyoten = { "Toride7" } },
+			Goban = { kyoten = { "Toride5", "Toride6", "Toride7", "DasshutsuChi" } },
+			GobanGekiha = { kyoten = { "Toride5", "Toride6", "Toride7", "DasshutsuChi" } },
+			Nanaban = { kyoten = { "Toride6", "Toride7", "DasshutsuChi" } },
+			NanabanGekiha = { kyoten = { "Toride7", "DasshutsuChi" } },
 			Dasshutsu = { kyoten = { "DasshutsuChi" } },
 		},
 	},
@@ -832,6 +838,9 @@ function Dankai.check(
 					table.insert(problems, `{stageId} の軍団の目標の段 {danId} が無い`)
 				end
 				local narabiList: { { string } } = { mokuhyo.kyoten }
+				if mokuhyo.shuryo then
+					table.insert(narabiList, mokuhyo.shuryo)
+				end
 				for hitoId, narabi in mokuhyo.hito or {} do
 					if not tsuijuIds[hitoId] then
 						table.insert(

@@ -122,6 +122,8 @@ local IGA2SHIN: { [string]: string } = {
 	Iga2ShinKaishi3 = "KariKohaku",
 	Iga2ShinKaishi4 = "KariSakuya",
 	Iga2ShinGoban3 = "KariGanzi",
+	-- 初めて近づいたときの狐白の一言（本人の依頼 2026-11-24）。待っている間に狐白が最終離脱したら出さない
+	Iga2ShinKohakuSoguu = "KariKohaku",
 }
 
 test(
@@ -146,7 +148,7 @@ test(
 			kazu += 1
 			expect(IGA1[id] ~= nil or table.find(IGA1_NOKOSU, id) ~= nil).toBe(true)
 		end
-		expect(shin).toBe(23)
+		expect(shin).toBe(27)
 		local hyo = 0
 		for _ in IGA1 do
 			hyo += 1

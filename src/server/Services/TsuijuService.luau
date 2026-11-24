@@ -36,7 +36,16 @@
 --   来た敵軍の部隊と戦い（役割は今までと同じ Kasei・Shugo）、人物はいつも部隊の位置を陣にする。リーダーの近くへ直接移さない
 --   （utsushita は増えない）。落ちて出し直すときも自分の部隊の位置へ置く。リーダーから離れても交戦をやめない。
 --   助けられる前（自分の拠点を守る）、体力、部隊と兵数、交戦は出撃メンバーが SentoHani 以内の間だけ、閉じた門を越えない、
---   攻撃、守る人物の敗北、首領の同行（ハヤテはリーダーに同行したまま）は変えていない
+--   守る人物の敗北は変えていない
+-- - 目指す先は進路（本人の依頼 2026-11-24「脱出につながる敵拠点を順に狙う。途中で交戦可能な敵将がいれば足を止めて戦い、
+--   撃破または撤退後には再進軍。閉門なら手前で待機。最終拠点を取っても生存敵将がいれば棒立ちにならない」。Tsuiju.shinroOf）。
+--   段ごとの並びの先頭からまだ落としていない拠点、近くに個体として出ている敵軍の将、閉じた門の手前、落とした砦に残った将の
+--   どれかを、見直しのたびに選び直す。助けた後の人物は、敵軍の将の個体へも近づいて攻撃する（威力は Shinro の ShoDamage。
+--   攻撃した人を渡さないので、誰の撃破数にも討ち取りにも数えない。助けられる前は将を攻撃しない）。
+--   同行する首領（ハヤテ）も、リーダーを追わずに同じ決まりで進む（dokoSusumeru。とどまる範囲の中心を歩く速さで進める。
+--   個体が出ていない間は、データの位置も歩く速さで進める。直接は移さない）。首領の戦う相手（敵軍の下忍の体だけ）と、
+--   首領が倒れたときの敗北は変えていない
+-- - 人物の歩く速さと部隊の進む速さは、人物ごと（Tsuiju 節の HitoSpeed。刃の 24 が基準）
 -- - 追う相手はパーティのリーダー（出撃メンバーの中にいて、生きている）。いない・倒れている間は生きている出撃メンバーの先頭。
 --   誰もいなければその場で待つ。間隔ごとに、相手の後ろの人物ごとの位置へ Humanoid:MoveTo で歩く。離れすぎ・高さの違いすぎ・
 --   遅れたままのときは、相手の近くへ直接移す
@@ -156,6 +165,15 @@ type Kiroku = {
 	-- 独立した軍団として動いている間の、今目指している拠点の ID（Dankai.luau の gunMokuhyo のステージだけ。#197 の本人の依頼
 	-- 2026-11-24）。リーダーを追う間と、助けられる前は nil
 	mokuhyo: string?,
+	-- 進路の種類（Sho 敵軍の将・Kyoten 拠点・Mon 閉じた門の手前）と、向かっている将、最後に決めた持ち場
+	shinro: string?,
+	shinroSho: string?,
+	mokuhyoIchi: Tsuiju.Point?,
+	-- 体が最後にいた位置（体を出し直すときに、持ち場ではなくここへ置く。門を越えて置かない）
+	saigoIchi: Tsuiju.Point?,
+	-- 敵軍の将の個体に当てた回数と、与えたダメージの合計
+	shoAtari: number,
+	shoDamage: number,
 }
 
 -- 出撃した時刻（os.clock）。人物の部隊は、ButaiService が出撃の配置を読み終えてから足す（BUTAI_MACHI 秒は待つ）
@@ -297,35 +315,108 @@ local function tsukuru(id: string): (Model, boolean)
 	return model, true
 end
 
--- 独立した軍団として動く人物の、今の段の目標の持ち場（#197 の本人の依頼 2026-11-24「護衛兵みたいな扱いではなく、一個の軍団として、
+-- ステージ id の閉じている門（Haichi の shikenMejirushi の mon）の、ワールドの位置。壁は東西に区画を端から端まで仕切る
+local function tojitaMon(id: string): { Tsuiju.ShinroMon }
+	local result: { Tsuiju.ShinroMon } = {}
+	local stage = Stages.get(id)
+	local haichi = Haichi.get(id)
+	local mejirushi = if haichi then haichi.shikenMejirushi else nil
+	local bounds = if stage then KukakuService.bounds(stage.kukaku) else nil
+	if mejirushi and mejirushi.mon and bounds then
+		for _, mon in mejirushi.mon do
+			if MonService.isAki(mon.id) == false then
+				table.insert(result, { x = bounds.Position.X + mon.x, z = bounds.Position.Z + mon.z })
+			end
+		end
+	end
+	return result
+end
+
+-- 閉じている門の壁の線の、ワールドの z の並び
+local function tojitaKabe(id: string): { number }
+	local result: { number } = {}
+	for index, mon in tojitaMon(id) do
+		result[index] = mon.z
+	end
+	return result
+end
+
+-- 生きている敵軍の上忍と首領（まだ出ていない、待つ部隊の将は除く）。kotai は個体として出ているか
+local function tekiShoList(): { Tsuiju.ShinroSho }
+	local result: { Tsuiju.ShinroSho } = {}
+	for _, jonin in JoninService.list() do
+		if jonin.gun ~= GUN and jonin.health > 0 and not JoninService.isTochakuMachi(jonin.id) then
+			table.insert(result, {
+				id = jonin.id,
+				x = jonin.position.x,
+				z = jonin.position.z,
+				kotai = JoninService.isKotai(jonin.id),
+			})
+		end
+	end
+	return result
+end
+
+-- 今の位置 ima の軍が、並び narabi（拠点 ID の順）で向かう先（Tsuiju.shinroOf）。済んだ拠点は、味方軍が 1 度落とした拠点
+-- （DankaiService.seiatsuZumi。取り返されても済んだまま。2026-11-24 の Studio で、助けた後に敵軍に取り返された四の砦へ、
+-- 令が 1 人で戻って行った）
+local function shinroFor(ima: Tsuiju.Point, narabi: { string }, mae: string?, monMae: number): Tsuiju.Shinro?
+	local id = stageId
+	if not id then
+		return nil
+	end
+	local kyoten: { Tsuiju.ShinroKyoten } = {}
+	for _, kyotenId in narabi do
+		local center = KyotenService.centerOf(kyotenId)
+		if center then
+			table.insert(
+				kyoten,
+				{ id = kyotenId, x = center.x, z = center.z, sunda = DankaiService.seiatsuZumi(kyotenId) }
+			)
+		end
+	end
+	return Tsuiju.shinroOf(ima, kyoten, tekiShoList(), tojitaMon(id), mae, monMae)
+end
+
+-- 独立した軍団として動く人物の、今の持ち場（#197 の本人の依頼 2026-11-24「護衛兵みたいな扱いではなく、一個の軍団として、
 -- ストーリーに沿った動きをしてほしい。プレイヤーに付き従う必要はない」）。段ごとの目標の表（Dankai.luau の gunMokuhyo）のある
--- ステージで、助けた後の人物だけ。今の段（DankaiService.imaOf）と、味方軍が 1 度落とした拠点（DankaiService.seiatsuZumi）から
--- 毎回決め（Tsuiju.mokuhyoKyotenOf）、
--- 目標の拠点の中心の周りの自分の持ち場（Tsuiju.mokuhyoIchiOf）を返す。表の無いステージと、助けられる前は nil（今までどおり
--- リーダーを追うか、自分の拠点を守る）。全部の段が済んだ後は、前の目標のまま
+-- ステージで、助けた後の人物だけ。今の段（DankaiService.imaOf）の並びと、軍の今の位置（自分の部隊。全滅していれば体、
+-- 体も無ければ最後にいた位置）から進路（shinroFor）を毎回決め、その先の周りの自分の持ち場（Tsuiju.shinroIchiOf）を返す。
+-- 表の無いステージと、助けられる前は nil（今までどおりリーダーを追うか、自分の拠点を守る）。全部の段が済んだ後と、
+-- 位置が分からない間は、前の持ち場のまま
 local function mokuhyoOf(kiroku: Kiroku): Tsuiju.Point?
 	local teigi = Dankai.get(stageId)
 	local hyo = if teigi then teigi.gunMokuhyo else nil
 	if not hyo or not kiroku.tsuiju then
 		kiroku.mokuhyo = nil
+		kiroku.shinro = nil
+		kiroku.shinroSho = nil
+		kiroku.mokuhyoIchi = nil
 		return nil
 	end
 	local danId = DankaiService.imaOf()
-	local kyotenId = Tsuiju.mokuhyoKyotenOf(
-		if danId then hyo[danId] else nil,
-		kiroku.hito.id,
-		-- 済んだ拠点は、味方軍が 1 度落とした拠点（取り返されても済んだまま。2026-11-24 の Studio で、助けた後に敵軍に
-		-- 取り返された四の砦へ、令が 1 人で戻って行った）
-		DankaiService.seiatsuZumi
-	) or kiroku.mokuhyo
-	local center = if kyotenId then KyotenService.centerOf(kyotenId) else nil
-	if not kyotenId or not center then
-		return nil
+	local narabi = Tsuiju.shinroNarabiOf(if danId then hyo[danId] else nil, kiroku.hito.id)
+	local butai = if kiroku.butai then ButaiService.get(kiroku.butai) else nil
+	local karada = kiroku.karada
+	local ima: Tsuiju.Point? = if butai
+		then { x = butai.position.x, z = butai.position.z }
+		elseif karada and karada.root.Parent == karada.model then {
+			x = karada.root.Position.X,
+			z = karada.root.Position.Z,
+		}
+		else kiroku.saigoIchi
+	local shinro = if narabi and ima then shinroFor(ima, narabi, kiroku.shinroSho, Config.Tsuiju.Shinro.MonMae) else nil
+	if not shinro then
+		return kiroku.mokuhyoIchi
 	end
-	kiroku.mokuhyo = kyotenId
-	local x, z = Tsuiju.mokuhyoIchiOf(center.x, center.z, kiroku.hito.ban, #kirokuList)
+	kiroku.mokuhyo = shinro.id or shinro.shurui
+	kiroku.shinro = shinro.shurui
+	kiroku.shinroSho = if shinro.shurui == "Sho" then shinro.id else nil
+	local x, z = Tsuiju.shinroIchiOf(shinro, kiroku.hito.ban, #kirokuList)
 	x, z = MichiShohekiService.clamp(x, z)
-	return { x = x, z = z }
+	local ichi = { x = x, z = z }
+	kiroku.mokuhyoIchi = ichi
+	return ichi
 end
 
 -- 人物が独立した軍団として動く間か（段ごとの目標の表のあるステージで、助けた後）。この間は、目標の持ち場が決まらないとき
@@ -338,12 +429,12 @@ end
 
 -- 出す位置に model を置く。付いてくる人物は相手 aite の近く、ほかは拠点の中心の近く。置けなければ false。
 -- 独立した軍団として動く人物（mokuhyoOf）は、リーダーの近くへは置かない。落ちて出し直すときも、自分の部隊の位置（部隊が
--- いなければ目標の持ち場）へ置く
+-- いなければ体が最後にいた位置。それも無ければ持ち場）へ置く。持ち場へは歩いて向かう（閉じた門の向こうへ置かない）
 local function oku(kiroku: Kiroku, model: Model, aite: BasePart?): boolean
 	local mokuhyo = mokuhyoOf(kiroku)
 	if mokuhyo then
 		local butai = if kiroku.butai then ButaiService.get(kiroku.butai) else nil
-		local ichi = if butai then butai.position else mokuhyo
+		local ichi = if butai then butai.position else (kiroku.saigoIchi or mokuhyo)
 		return Ground.placeCharacter(model, ichi.x, ichi.z) or Ground.placeCharacter(model, mokuhyo.x, mokuhyo.z)
 	end
 	if kiroku.tsuiju and aite and not jiritsuKa(kiroku) then
@@ -396,7 +487,7 @@ local function dasu(kiroku: Kiroku, aite: BasePart?, now: number)
 		return
 	end
 	kiroku.shippaiAt = nil
-	humanoid.WalkSpeed = Config.Tsuiju.WalkSpeed
+	humanoid.WalkSpeed = Tsuiju.speedOf(id)
 	humanoid.BreakJointsOnDeath = false
 	-- Humanoid の体力は使わない（体力は記録に持つ。落下などで Humanoid が倒れた状態にもしない）
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
@@ -530,15 +621,38 @@ end
 
 local trackOf: (karada: Karada, content: string) -> AnimationTrack
 
--- 近くの敵軍の下忍の個体を攻撃する（Config.luau の Tsuiju 節の Kogeki。決まりは Tsuiju.luau）。付いてくる前（拠点に立つ間）も
+-- 人物が近づいて攻撃する相手。敵軍の下忍の個体と、独立した軍団として動く人物（jiritsu。助けた後）には敵軍の上忍と首領の
+-- 個体（本人の依頼 2026-11-24「途中で交戦可能な敵将がいれば足を止めて戦い」）。sho は将のキャラクター ID（下忍は nil）。
+-- 助けられる前の人物は将を攻撃しない（味方拠点で、最初の咲耶と狐白を令と結が自分で倒さない）
+type Aite = { ref: Model, position: Vector3, radius: number, sho: string? }
+
+local function aiteList(jiritsu: boolean): { Aite }
+	local list: { Aite } = {}
+	for _, target in EnemyService.getTargets("Tekigun") do
+		table.insert(list, { ref = target.ref, position = target.position, radius = target.radius, sho = nil })
+	end
+	if jiritsu then
+		for _, target in JoninKotaiService.getTargets("Tekigun") do
+			local id = JoninKotaiService.idOf(target.ref)
+			if id then
+				table.insert(list, { ref = target.ref, position = target.position, radius = target.radius, sho = id })
+			end
+		end
+	end
+	return list
+end
+
+-- 近くの敵軍の個体を攻撃する（Config.luau の Tsuiju 節の Kogeki。決まりは Tsuiju.luau）。付いてくる前（拠点に立つ間）も
 -- 後も、間隔が空いていれば一番近い個体へ向き、下忍の攻撃のモーションを流して、斬る瞬間にまだ届けばダメージを与える。
--- 攻撃した人を渡さないので、プレイヤーの撃破数には数えない。歩いている間は向きを変えない（歩く向きのまま振る）
+-- 攻撃した人を渡さないので、プレイヤーの撃破数には数えない。歩いている間は向きを変えない（歩く向きのまま振る）。
+-- 相手は aiteList（助けた後の独立した軍団の人物は、敵軍の将の個体も）。将への威力は Shinro の ShoDamage で、将の防御で
+-- 軽減する（JoninService.damage。当たった反応は起こさない）
 local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 	if kiroku.taoreta or not Tsuiju.kogekiDekiruka(kiroku.kogekiAt, now) or StageService.getPhase() ~= "Battle" then
 		return
 	end
 	local here = karada.root.Position
-	local targets = EnemyService.getTargets("Tekigun")
+	local targets = aiteList(kiroku.shinro ~= nil)
 	local mato: { Tsuiju.Mato } = {}
 	for index, target in targets do
 		mato[index] = { x = target.position.X, z = target.position.Z, radius = target.radius }
@@ -578,15 +692,39 @@ local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 	local stamp = kai
 	local model = target.ref
 	local radius = target.radius
+	local sho = target.sho
 	task.delay(Config.Tsuiju.Kogeki.KiruMa, function()
 		if stamp ~= kai or kiroku.karada ~= karada or ochita(karada) or kiroku.taoreta then
+			return
+		end
+		local now2 = karada.root.Position
+		if sho then
+			-- 敵軍の将の個体（出ているモデルが同じで、まだ届く間だけ）
+			local root = if JoninKotaiService.modelOf(sho) == model
+				then model:FindFirstChild("HumanoidRootPart")
+				else nil
+			if not root or not root:IsA("BasePart") then
+				return
+			end
+			local there = root.Position
+			if not Tsuiju.todokuka(there.X - now2.X, there.Z - now2.Z, radius) then
+				return
+			end
+			local amount, taoshita = JoninService.damage(sho, Config.Tsuiju.Shinro.ShoDamage, nil, nil)
+			if amount > 0 then
+				kiroku.atari += 1
+				kiroku.shoAtari += 1
+				kiroku.shoDamage += amount
+				if taoshita then
+					kiroku.gekiha += 1
+				end
+			end
 			return
 		end
 		local there = EnemyService.positionOf(model)
 		if not there then
 			return
 		end
-		local now2 = karada.root.Position
 		if not Tsuiju.todokuka(there.X - now2.X, there.Z - now2.Z, radius) then
 			return
 		end
@@ -603,23 +741,14 @@ end
 -- （Tsuiju 節の Doko の Ban。道の障壁の範囲の中へ寄せる）へ移す。相手との間に閉じた門の壁の線がある間は動かさない
 -- （門を越えて移さない。門が開くか、相手が同じ側へ来るまで、首領は今の範囲にとどまる）。回数を数える
 local dokoKazu = { susunda = 0, mon = 0 }
-
--- ステージ id の閉じている門の壁の線（東西に区画を端から端まで仕切る。Haichi の shikenMejirushi の mon）の、ワールドの z の並び
-local function tojitaKabe(id: string): { number }
-	local result: { number } = {}
-	local stage = Stages.get(id)
-	local haichi = Haichi.get(id)
-	local mejirushi = if haichi then haichi.shikenMejirushi else nil
-	local bounds = if stage then KukakuService.bounds(stage.kukaku) else nil
-	if mejirushi and mejirushi.mon and bounds then
-		for _, mon in mejirushi.mon do
-			if MonService.isAki(mon.id) == false then
-				table.insert(result, bounds.Position.Z + mon.z)
-			end
-		end
-	end
-	return result
-end
+-- 独立した軍団のステージで首領を進める間の、とどまる範囲の中心・前に進めた時刻・進路の種類と先・向かっている将
+local dokoJotai: {
+	ichi: Tsuiju.Point?,
+	at: number?,
+	shinro: string?,
+	mokuhyo: string?,
+	sho: string?,
+} = {}
 
 -- 倒れていない出撃メンバーの位置
 local function memberPoints(): { { x: number, z: number } }
@@ -669,7 +798,7 @@ local function butaiSusumeru(
 			heisu = params.Heisu,
 			position = { x = x, z = z },
 			goei = hito.id,
-			speed = params.Speed,
+			speed = Tsuiju.butaiSpeedOf(hito.id),
 		})
 		if added then
 			kiroku.butai = added.id
@@ -785,6 +914,7 @@ local function hitoSusumeru(
 )
 	local hito = kiroku.hito
 	local here = karada.root.Position
+	kiroku.saigoIchi = { x = here.X, z = here.Z }
 	local narabi: Tsuiju.Point
 	-- 独立した軍団として動く人物（#197 の本人の依頼 2026-11-24）は、リーダーを追わず、直接も移さない。今の段の目標の持ち場が
 	-- 並びの位置で、いつも自分の部隊の位置を陣にして部隊と歩く（部隊が全滅していれば、持ち場へ 1 人で歩く）
@@ -842,8 +972,13 @@ local function hitoSusumeru(
 	end
 	-- 付いてきていて部隊が集まり直している間（Shugo）は、人物は追う相手の後ろの並びの位置を陣にして先に立ち、部隊がそこへ
 	-- 集まる（直接移された人物が、後ろの部隊へ歩いて戻らない）。加勢の間（Kasei）と付いてくる前は、部隊の位置が陣
+	-- 独立した軍団の人物が敵軍の将へ向かっている間（進路が Sho）は、部隊の位置ではなく将の位置を陣にして、将の個体へ自分から
+	-- 近づく（2026-11-24 の Studio で、部隊が将の部隊と交戦を始める距離で止まり、人物も部隊の位置にとどまって、将から 30 ほど
+	-- 離れた所で下忍とだけ戦っていた。「途中で交戦可能な敵将がいれば足を止めて戦い」）。瀕死の間は近づかない（hitoSakiOf）
+	local shoHe = mokuhyo ~= nil and kiroku.shinro == "Sho"
 	local butai = if kiroku.butai then ButaiService.get(kiroku.butai) else nil
 	local butaiIchi: Tsuiju.Point? = if butai
+			and not shoHe
 			and (mokuhyo ~= nil or not (kiroku.tsuiju and kiroku.yakuwari ~= "Kasei"))
 		then butai.position
 		else nil
@@ -854,9 +989,10 @@ local function hitoSusumeru(
 		aiteKyori = math.sqrt(dx * dx + dz * dz)
 	end
 	local jin, jinButai = Tsuiju.jinOf(butaiIchi, hedate, aiteKyori, narabi)
+	-- 近づく相手。独立した軍団として動く人物は、敵軍の将の個体へも近づく（aiteList）
 	local mato: { Tsuiju.Mato } = {}
 	if StageService.getPhase() == "Battle" then
-		for index, target in EnemyService.getTargets("Tekigun") do
+		for index, target in aiteList(mokuhyo ~= nil) do
 			mato[index] = { x = target.position.X, z = target.position.Z, radius = target.radius }
 		end
 	end
@@ -916,15 +1052,66 @@ local function nafuda(kiroku: Kiroku, karada: Karada)
 	end
 end
 
-local function dokoSusumeru(aite: BasePart?)
+local function dokoSusumeru(aite: BasePart?, now: number)
 	local id = stageId
-	if not id or not aite or not Stages.shuryoDokoKa(id) or StageService.getPhase() ~= "Battle" then
+	if not id or not Stages.shuryoDokoKa(id) or StageService.getPhase() ~= "Battle" then
 		return
 	end
 	local stage = Stages.get(id)
 	local shuryo = if stage then stage.shuryo.mikatagun else nil
 	local jonin = if shuryo then JoninService.get(shuryo) else nil
 	if not stage or not shuryo or not jonin then
+		return
+	end
+	local teigi = Dankai.get(id)
+	local hyo = if teigi then teigi.gunMokuhyo else nil
+	if hyo then
+		-- 独立した軍団のステージでは、首領もリーダーを追わない（本人の依頼 2026-11-24「令・結・餡音・紫苑＋ハヤテは
+		-- プレイヤーへの護衛追従ではなく、脱出につながる敵拠点を順に狙う」）。とどまる範囲の中心を、進路の先
+		-- （Tsuiju.shinroOf。人物と同じ決まり）へ、首領の歩く速さで進める。範囲の中の敵軍の下忍とは今までどおり個体が戦い、
+		-- 相手がいなければ個体は中心へ歩いて戻る。敵軍の将が近くにいれば、中心は将の位置で止まる（首領の個体が将を攻撃する
+		-- 決まりは足していない。将の周りの下忍と戦う）。個体が出ていない間は、データの位置も歩く速さで中心へ進める
+		-- （直接は移さない）。閉じた門の壁の線は越えない
+		local mae = dokoJotai.at
+		dokoJotai.at = now
+		local dt = if mae then math.clamp(now - mae, 0, 1) else 0
+		if jonin.health <= 0 then
+			return
+		end
+		local ima = dokoJotai.ichi or { x = jonin.position.x, z = jonin.position.z }
+		local danId = DankaiService.imaOf()
+		local narabi = Tsuiju.shinroNarabiOf(if danId then hyo[danId] else nil, nil)
+		local shinro = if narabi then shinroFor(ima, narabi, dokoJotai.sho, Config.Tsuiju.Shinro.ShuryoMonMae) else nil
+		local tsugi = ima
+		local kabe = tojitaKabe(id)
+		local speed = jonin.stats.WalkSpeed
+		if shinro then
+			dokoJotai.shinro = shinro.shurui
+			dokoJotai.mokuhyo = shinro.id
+			dokoJotai.sho = if shinro.shurui == "Sho" then shinro.id else nil
+			local gx, gz = MichiShohekiService.clamp(shinro.x, shinro.z)
+			local nx, nz = MichiShohekiService.nextPoint(ima.x, ima.z, gx, gz)
+			tsugi = Tsuiju.susumuIchiOf(ima, { x = nx, z = nz }, speed, dt)
+			if Tsuiju.hedateKa(ima.z, tsugi.z, kabe) then
+				dokoKazu.mon += 1
+				tsugi = ima
+			end
+		end
+		dokoJotai.ichi = tsugi
+		if JoninService.setDoko(shuryo, tsugi, Config.Tsuiju.Doko.Hani) and (tsugi.x ~= ima.x or tsugi.z ~= ima.z) then
+			dokoKazu.susunda += 1
+		end
+		if not JoninService.isKotai(shuryo) then
+			local here = { x = jonin.position.x, z = jonin.position.z }
+			local px, pz = MichiShohekiService.nextPoint(here.x, here.z, tsugi.x, tsugi.z)
+			local saki = Tsuiju.susumuIchiOf(here, { x = px, z = pz }, speed, dt)
+			if not Tsuiju.hedateKa(here.z, saki.z, kabe) then
+				JoninService.setPosition(shuryo, saki)
+			end
+		end
+		return
+	end
+	if not aite then
 		return
 	end
 	local there = aite.Position
@@ -944,7 +1131,7 @@ end
 -- 間隔ごとの見直し。体を出し、落ちた体を消し、付いてくる人物を進める（片付けはロビーへ戻った知らせで行う）
 local function minaosu(now: number)
 	local aite, aiteName = aiteOf()
-	dokoSusumeru(aite)
+	dokoSusumeru(aite, now)
 	if #kirokuList == 0 then
 		return
 	end
@@ -1090,6 +1277,7 @@ local function onStarted(info: StageService.StartInfo)
 	stageId = info.stageId
 	startedAt = os.clock()
 	dokoKazu = { susunda = 0, mon = 0 }
+	dokoJotai = {}
 	butaiKazu = { tashita = 0, susunda = 0, mon = 0, ridatsu = 0, kasei = 0 }
 	local teigi = Dankai.get(info.stageId)
 	for _, hito in Tsuiju.narabu(if teigi then teigi.tsuiju else nil) do
@@ -1121,6 +1309,13 @@ local function onStarted(info: StageService.StartInfo)
 			butaiAite = nil,
 			jinButai = nil,
 			semeru = nil,
+			mokuhyo = nil,
+			shinro = nil,
+			shinroSho = nil,
+			mokuhyoIchi = nil,
+			saigoIchi = nil,
+			shoAtari = 0,
+			shoDamage = 0,
 		})
 	end
 	-- 前の出撃の瀕死の合図を消す（クライアントは値の変化を見る。空への変化では出さない）
@@ -1284,6 +1479,11 @@ local function registerDebugCommands()
 					aite = kiroku.aite,
 					-- 独立した軍団として動いている間の、今目指している拠点（#197 の本人の依頼 2026-11-24。その間は aite と saki は nil）
 					mokuhyo = kiroku.mokuhyo,
+					-- 進路の種類（Sho・Kyoten・Mon）、歩く速さ、敵軍の将の個体に当てた回数と与えたダメージ
+					shinro = kiroku.shinro,
+					speed = Tsuiju.speedOf(kiroku.hito.id),
+					shoAtari = kiroku.shoAtari,
+					shoDamage = maru(kiroku.shoDamage),
 					saki = if saki then { x = maru(saki.X), z = maru(saki.Z) } else nil,
 					kyori = kyori,
 					ido = if karada then karada.ido else nil,
@@ -1324,6 +1524,10 @@ local function registerDebugCommands()
 					health = jonin.health,
 					susunda = dokoKazu.susunda,
 					mon = dokoKazu.mon,
+					-- 独立した軍団のステージでの進路の種類と先（拠点 ID か将の ID。門の手前は無い）、個体が出ているか
+					shinro = dokoJotai.shinro,
+					mokuhyo = dokoJotai.mokuhyo,
+					kotai = JoninService.isKotai(jonin.id),
 				}
 			end
 			return HttpService:JSONEncode({

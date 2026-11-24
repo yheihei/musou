@@ -538,15 +538,23 @@ test(
 		local ryoho = { Toride3 = true, Toride4 = true }
 		expect(mokuhyo("Kyushutsu", "KariRei", ryoho)).toBe("Toride4")
 		expect(mokuhyo("Kyushutsu", "KariYui", ryoho)).toBe("Toride3")
-		-- 五の砦・七の砦・脱出: 4 人そろって次の砦へ（砦の所属が替わっても同じ）
+		-- 五の砦から先: 4 人そろって、五の砦・六の砦・七の砦・脱出地点の順に、まだ落としていない拠点へ（本人の依頼 2026-11-24
+		-- 「脱出につながる敵拠点を順に狙う」）。到達の段が済むと、手前の拠点は並びから外れる
 		for _, hitoId in YONIN do
-			for _, mikata in { {}, ryoho, { Toride5 = true, Toride7 = true } } do
+			for _, mikata in { {}, ryoho } do
 				expect(mokuhyo("Goban", hitoId, mikata)).toBe("Toride5")
 				expect(mokuhyo("GobanGekiha", hitoId, mikata)).toBe("Toride5")
-				expect(mokuhyo("Nanaban", hitoId, mikata)).toBe("Toride7")
+				expect(mokuhyo("Nanaban", hitoId, mikata)).toBe("Toride6")
 				expect(mokuhyo("NanabanGekiha", hitoId, mikata)).toBe("Toride7")
 				expect(mokuhyo("Dasshutsu", hitoId, mikata)).toBe("DasshutsuChi")
 			end
+			expect(mokuhyo("Goban", hitoId, { Toride5 = true })).toBe("Toride6")
+			expect(mokuhyo("GobanGekiha", hitoId, { Toride5 = true, Toride6 = true })).toBe("Toride7")
+			expect(mokuhyo("Nanaban", hitoId, { Toride6 = true })).toBe("Toride7")
+			expect(mokuhyo("Nanaban", hitoId, { Toride6 = true, Toride7 = true })).toBe("DasshutsuChi")
+			-- 六の砦を落とさずに七の砦へ着いた後は、六の砦へ戻らない
+			expect(mokuhyo("NanabanGekiha", hitoId, {})).toBe("Toride7")
+			expect(mokuhyo("NanabanGekiha", hitoId, { Toride7 = true })).toBe("DasshutsuChi")
 		end
 		-- 目標の無い段（全部済んだ後）は nil。呼ぶ側が前の目標のままにする
 		expect(Tsuiju.mokuhyoKyotenOf(nil, "KariRei", function()
@@ -579,3 +587,204 @@ test(
 		expect(xs[4] - xs[1] < params.Butai.KaseiHani).toBe(true)
 	end
 )
+
+-- 独立した軍団の進路（本人の依頼 2026-11-24「脱出につながる敵拠点を順に狙う。途中で交戦可能な敵将がいれば足を止めて戦い、
+-- 撃破または撤退後には再進軍。閉門なら手前で待機。最終拠点を取っても岩爺等の生存敵将がいれば棒立ちにならない」）
+
+local shinro = params.Shinro
+-- 伊賀2 の新しい配置の五の砦から先（区画の中心からの位置。Haichi.luau の shikenMejirushi と同じ値）
+local GO = { id = "Toride5", x = 230, z = -100 }
+local ROKU = { id = "Toride6", x = 100, z = -290 }
+local NANA = { id = "Toride7", x = -120, z = -370 }
+local DASSHUTSU = { id = "DasshutsuChi", x = -120, z = -560 }
+local MON3 = { x = 100, z = -200 }
+local MON4 = { x = -120, z = -470 }
+
+local function narabi(sunda: { [string]: boolean }, ...: { id: string, x: number, z: number }): { Tsuiju.ShinroKyoten }
+	local result: { Tsuiju.ShinroKyoten } = {}
+	for _, each in { ... } do
+		table.insert(result, { id = each.id, x = each.x, z = each.z, sunda = sunda[each.id] == true })
+	end
+	return result
+end
+
+test(
+	"進路は、並びの先頭から、まだ落としていない拠点（門が開いていれば先の砦へ進む）",
+	function()
+		local ima = { x = 230, z = -60 }
+		local saki = Tsuiju.shinroOf(ima, narabi({}, GO, ROKU, NANA, DASSHUTSU), {}, { MON3, MON4 }, nil, shinro.MonMae)
+		expect(saki).toEqual({ shurui = "Kyoten", id = "Toride5", x = 230, z = -100 })
+		-- 五の砦を落として三の門が開いていれば、六の砦へ
+		saki = Tsuiju.shinroOf(
+			ima,
+			narabi({ Toride5 = true }, GO, ROKU, NANA, DASSHUTSU),
+			{},
+			{ MON4 },
+			nil,
+			shinro.MonMae
+		)
+		expect(saki).toEqual({ shurui = "Kyoten", id = "Toride6", x = 100, z = -290 })
+		-- 並びが空なら nil
+		expect(Tsuiju.shinroOf(ima, {}, {}, {}, nil, shinro.MonMae)).toBe(nil)
+	end
+)
+
+test(
+	"次の拠点が閉じた門の向こうで、近くに将がいなければ、門の手前で待つ（門を越えない）",
+	function()
+		local ima = { x = 230, z = -100 }
+		local kyoten = narabi({ Toride5 = true }, GO, ROKU, NANA, DASSHUTSU)
+		local saki = Tsuiju.shinroOf(ima, kyoten, {}, { MON3, MON4 }, nil, shinro.MonMae) :: Tsuiju.Shinro
+		expect(saki.shurui).toBe("Mon")
+		expect(saki.id).toBe(nil)
+		-- 三の門の口の正面で、壁の線から MonMae だけ手前（軍のいる側）
+		chikai(saki.x, MON3.x)
+		chikai(saki.z, MON3.z + shinro.MonMae)
+		expect(Tsuiju.hedateKa(ima.z, saki.z, { MON3.z })).toBe(false)
+		-- 首領はもっと手前（人物の後ろ）
+		local shuryo = Tsuiju.shinroOf(ima, kyoten, {}, { MON3, MON4 }, nil, shinro.ShuryoMonMae) :: Tsuiju.Shinro
+		chikai(shuryo.z, MON3.z + shinro.ShuryoMonMae)
+		expect(shinro.ShuryoMonMae > shinro.MonMae).toBe(true)
+		-- 門の向こう側（南）から北へ向かう軍は、南の側で待つ
+		local minami = Tsuiju.shinroOf({ x = 100, z = -290 }, narabi({}, GO), {}, { MON3 }, nil, shinro.MonMae) :: Tsuiju.Shinro
+		chikai(minami.z, MON3.z - shinro.MonMae)
+		-- 閉じた門が 2 つ挟まっていれば、軍に近い方の門の手前
+		local futatsu = Tsuiju.shinroOf(ima, narabi({}, DASSHUTSU), {}, { MON4, MON3 }, nil, shinro.MonMae) :: Tsuiju.Shinro
+		chikai(futatsu.x, MON3.x)
+		chikai(futatsu.z, MON3.z + shinro.MonMae)
+		-- 遠くの将（OiHani の外）と、門の向こうの将は相手にせず、門の手前で待つ
+		local tooi = {
+			{ id = "KariOite1", x = 0, z = 350, kotai = false },
+			{ id = "KariGanziAto", x = -120, z = -370, kotai = true },
+		}
+		saki = Tsuiju.shinroOf(ima, kyoten, tooi, { MON3, MON4 }, nil, shinro.MonMae) :: Tsuiju.Shinro
+		expect(saki.shurui).toBe("Mon")
+	end
+)
+
+test(
+	"砦を落としても、門の同じ側に生きている将が残っていれば、門の前に立たずに将へ向かう（個体が出ていなくても）",
+	function()
+		-- 五の砦を落として三の門の手前で待っていた軍。岩爺と上忍 2 人が五の砦に出た
+		local ima = { x = 100, z = MON3.z + shinro.MonMae }
+		local kyoten = narabi({ Toride5 = true }, GO, ROKU, NANA, DASSHUTSU)
+		local sho = {
+			{ id = "KariGanzi", x = 230, z = -100, kotai = false },
+			{ id = "KariGoei1", x = 250, z = -90, kotai = false },
+		}
+		local saki = Tsuiju.shinroOf(ima, kyoten, sho, { MON3, MON4 }, nil, shinro.MonMae)
+		expect(saki).toEqual({ shurui = "Sho", id = "KariGanzi", x = 230, z = -100 })
+		-- 門の手前から五の砦の中心まで届く広さ
+		expect(math.sqrt((230 - ima.x) ^ 2 + (-100 - ima.z) ^ 2) < shinro.OiHani).toBe(true)
+		-- 七の砦（最後の砦）を落とした後も同じ。最後の門が閉じていて、岩爺たちが残っていれば向かう
+		local nana = narabi({ Toride7 = true }, NANA, DASSHUTSU)
+		local ato = { { id = "KariGanziAto", x = -100, z = -350, kotai = true } }
+		saki = Tsuiju.shinroOf({ x = -120, z = -454 }, nana, ato, { MON4 }, nil, shinro.MonMae)
+		expect(saki).toEqual({ shurui = "Sho", id = "KariGanziAto", x = -100, z = -350 })
+		-- 並びを全部落としていて（門の向こうの拠点も無い）将が残っていれば、将へ
+		saki = Tsuiju.shinroOf({ x = -120, z = -380 }, narabi({ Toride7 = true }, NANA), ato, {}, nil, shinro.MonMae)
+		expect(saki).toEqual({ shurui = "Sho", id = "KariGanziAto", x = -100, z = -350 })
+		-- 将がいなくなれば、並びの先頭の拠点にとどまる
+		saki = Tsuiju.shinroOf({ x = -120, z = -380 }, narabi({ Toride7 = true }, NANA), {}, {}, nil, shinro.MonMae)
+		expect(saki).toEqual({ shurui = "Kyoten", id = "Toride7", x = -120, z = -370 })
+	end
+)
+
+test(
+	"進軍の途中でも、個体として出ている将が近くにいれば足を止めて向かい、倒れるか退けば再進軍する",
+	function()
+		local ima = { x = 230, z = -20 }
+		local kyoten = narabi({}, GO, ROKU, NANA, DASSHUTSU)
+		local chikaku = { id = "KariOite1", x = 230, z = -20 + shinro.ShoHani - 1, kotai = true }
+		local saki = Tsuiju.shinroOf(ima, kyoten, { chikaku }, { MON3, MON4 }, nil, shinro.MonMae)
+		expect(saki).toEqual({ shurui = "Sho", id = "KariOite1", x = chikaku.x, z = chikaku.z })
+		-- 個体が出ていない将（データだけ）と、範囲の外の将では止まらない
+		local data = { id = "KariOite1", x = chikaku.x, z = chikaku.z, kotai = false }
+		saki = Tsuiju.shinroOf(ima, kyoten, { data }, { MON3, MON4 }, nil, shinro.MonMae)
+		expect((saki :: Tsuiju.Shinro).id).toBe("Toride5")
+		local soto = { id = "KariOite1", x = 230, z = -20 + shinro.ShoHani + 1, kotai = true }
+		saki = Tsuiju.shinroOf(ima, kyoten, { soto }, { MON3, MON4 }, nil, shinro.MonMae)
+		expect((saki :: Tsuiju.Shinro).id).toBe("Toride5")
+		-- 向かっていた将は、範囲を KirikaeSa だけ広げて見る（縁で行ったり来たりしない）。それより離れれば再進軍
+		saki = Tsuiju.shinroOf(ima, kyoten, { soto }, { MON3, MON4 }, "KariOite1", shinro.MonMae)
+		expect((saki :: Tsuiju.Shinro).id).toBe("KariOite1")
+		local hanareta = { id = "KariOite1", x = 230, z = -20 + shinro.ShoHani + shinro.KirikaeSa + 1, kotai = true }
+		saki = Tsuiju.shinroOf(ima, kyoten, { hanareta }, { MON3, MON4 }, "KariOite1", shinro.MonMae)
+		expect((saki :: Tsuiju.Shinro).id).toBe("Toride5")
+		-- 将が倒れた（一覧から消えた）ら、次の見直しで拠点へ
+		saki = Tsuiju.shinroOf(ima, kyoten, {}, { MON3, MON4 }, "KariOite1", shinro.MonMae)
+		expect((saki :: Tsuiju.Shinro).id).toBe("Toride5")
+		-- 閉じた門の向こうの将は、近くても相手にしない
+		local mukou = { id = "KariGanziAto", x = 100, z = MON3.z - 5, kotai = true }
+		saki = Tsuiju.shinroOf({ x = 100, z = MON3.z + 5 }, kyoten, { mukou }, { MON3 }, nil, shinro.MonMae)
+		expect((saki :: Tsuiju.Shinro).id).toBe("Toride5")
+		-- 2 人いれば近い方。前の将との差が KirikaeSa より小さければ前の将のまま
+		local a = { id = "A", x = ima.x + 20, z = ima.z, kotai = true }
+		local b = { id = "B", x = ima.x - 20 + shinro.KirikaeSa / 2, z = ima.z, kotai = true }
+		expect((Tsuiju.shinroOf(ima, kyoten, { a, b }, {}, nil, shinro.MonMae) :: Tsuiju.Shinro).id).toBe("B")
+		expect((Tsuiju.shinroOf(ima, kyoten, { a, b }, {}, "A", shinro.MonMae) :: Tsuiju.Shinro).id).toBe("A")
+		local c = { id = "C", x = ima.x + 20 - shinro.KirikaeSa - 1, z = ima.z, kotai = true }
+		expect((Tsuiju.shinroOf(ima, kyoten, { a, c }, {}, "A", shinro.MonMae) :: Tsuiju.Shinro).id).toBe("C")
+	end
+)
+
+test(
+	"進路の並びは、人物は人物ごとの並び（無ければ段の並び）、首領は首領の並び（無ければ段の並び）",
+	function()
+		local hyo = teigi.gunMokuhyo :: { [string]: Dankai.GunMokuhyo }
+		expect(Tsuiju.shinroNarabiOf(nil, "KariRei")).toBe(nil)
+		expect(Tsuiju.shinroNarabiOf(hyo.Kyushutsu, "KariRei")).toEqual({ "Toride4", "Toride3" })
+		expect(Tsuiju.shinroNarabiOf(hyo.Goban, "KariRei")).toEqual({ "Toride5", "Toride6", "Toride7", "DasshutsuChi" })
+		-- ハヤテは、襲来の段は陣から一の砦・二の砦を順に攻めて味方拠点へ。ほかの段は 4 人と同じ並び
+		expect(Tsuiju.shinroNarabiOf(hyo.Shurai, nil)).toEqual({ "Toride1", "Toride2", "MikataKyoten" })
+		expect(Tsuiju.shinroNarabiOf(hyo.Kyushutsu, nil)).toEqual({ "Toride3", "Toride4" })
+		expect(Tsuiju.shinroNarabiOf(hyo.Nanaban, nil)).toEqual({ "Toride6", "Toride7", "DasshutsuChi" })
+	end
+)
+
+test(
+	"進路の持ち場は、拠点と門の手前では 4 人が横に並び、将へ向かう間は将の位置",
+	function()
+		local xs = {}
+		for ban = 1, 4 do
+			local x, z = Tsuiju.shinroIchiOf({ shurui = "Mon", x = 100, z = -184 }, ban, 4)
+			table.insert(xs, x)
+			chikai(z, -184)
+		end
+		chikai(xs[1] + xs[4], 200)
+		-- 門の口の幅（Haichi.luau の haba 40）の中に収まる
+		expect(xs[4] - xs[1] < 40).toBe(true)
+		local x, z = Tsuiju.shinroIchiOf({ shurui = "Sho", id = "KariGanzi", x = 12, z = 34 }, 3, 4)
+		expect({ x, z }).toEqual({ 12, 34 })
+	end
+)
+
+test(
+	"人物の歩く速さは刃が基準。結と餡音は刃と同じ、令と紫苑は少し遅い。部隊も同じ速さで進む",
+	function()
+		local jin = Config.Stats.Characters.Jin.WalkSpeed
+		expect(Tsuiju.speedOf("KariYui")).toBe(jin)
+		expect(Tsuiju.speedOf("KariAnne")).toBe(jin)
+		expect(Tsuiju.speedOf("KariRei") < jin).toBe(true)
+		expect(Tsuiju.speedOf("KariShion")).toBe(Tsuiju.speedOf("KariRei"))
+		-- 「少し」。刃の 9 割より速い
+		expect(Tsuiju.speedOf("KariRei") >= jin * 0.9).toBe(true)
+		for _, hitoId in YONIN do
+			expect(Tsuiju.butaiSpeedOf(hitoId)).toBe(Tsuiju.speedOf(hitoId))
+			-- 部隊の下忍の個体（KotaiSpeed）は、部隊のデータに置いていかれない
+			expect(params.Butai.KotaiSpeed >= Tsuiju.butaiSpeedOf(hitoId)).toBe(true)
+		end
+		-- 表に無い人物は今までの値
+		expect(Tsuiju.speedOf("Dareka")).toBe(params.WalkSpeed)
+		expect(Tsuiju.butaiSpeedOf("Dareka")).toBe(params.Butai.Speed)
+	end
+)
+
+test("首領の範囲の中心は、歩く速さの分だけ進み、行き過ぎない", function()
+	local saki = Tsuiju.susumuIchiOf({ x = 0, z = 0 }, { x = 30, z = 40 }, 20, 0.5)
+	chikai(saki.x, 6)
+	chikai(saki.z, 8)
+	expect(Tsuiju.susumuIchiOf({ x = 0, z = 0 }, { x = 3, z = 4 }, 20, 0.5)).toEqual({ x = 3, z = 4 })
+	expect(Tsuiju.susumuIchiOf({ x = 1, z = 2 }, { x = 1, z = 2 }, 20, 0.5)).toEqual({ x = 1, z = 2 })
+	expect(Tsuiju.susumuIchiOf({ x = 0, z = 0 }, { x = 10, z = 0 }, 20, 0)).toEqual({ x = 0, z = 0 })
+end)

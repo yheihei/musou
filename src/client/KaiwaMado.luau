@@ -35,6 +35,7 @@ local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local KaiwaBunkatsu = require(ReplicatedStorage.Shared.KaiwaBunkatsu)
 local KaiwaWaku = require(ReplicatedStorage.Shared.KaiwaWaku)
+local GamenChosei = require(ReplicatedStorage.Shared.GamenChosei)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
@@ -140,6 +141,8 @@ end
 -- 今の画面の、置き場所を決める材料。sukippu は右上のスキップのボタンを出している間か（勝利の会話）
 local function inputOf(sukippu: boolean): KaiwaWaku.Input
 	local player = Players.LocalPlayer
+	-- 今のステージの枠の倍率（#159 の本人の決定 2026-11-24「枠を低く」。サーバーが出撃のときに書く。無ければ 1）
+	local bairitsu = GamenChosei.wakuBaiYomu(workspace:GetAttribute(GamenChosei.WAKU_ATTRIBUTE))
 	local hikeiCount = #Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
 	local layout = Ui.touchLayout()
 	local placement = layout.placement
@@ -174,6 +177,7 @@ local function inputOf(sukippu: boolean): KaiwaWaku.Input
 			sumaho = Ui.isSumaho(),
 			topbar = topbarOf(placement.width * s),
 			yokeru = if fuda then { scaled(fuda, s) } else nil,
+			bairitsu = bairitsu,
 		}
 	end
 	-- 勝利の会話の間（決着のフェーズ）はタッチの配置を出していないので、スマホでタッチで遊んでいる人（右上にスキップのボタン）
@@ -195,6 +199,7 @@ local function inputOf(sukippu: boolean): KaiwaWaku.Input
 		-- スマホの小さい枠は、戦況の帯の下・スキップの左（右上はスキップのボタンがあるので使わない）。
 		-- スマホにゲームパッドをつないだ間はスキップのボタンを出さないので、今までの置き方
 		sumaho = sumahoSukippu,
+		bairitsu = bairitsu,
 	}
 end
 

@@ -1172,6 +1172,29 @@ export type KawashiDef = {
 	Saitei: number,
 }
 
+-- 人物の型の見た目（#194 の本人の依頼 2026-11-24「無双に各人らしい明瞭な軌跡・飛翔体。岩爺チャージは幻術だと分かる派手な表現。
+-- 通常カメラで攻撃予兆・当たりを見失わないこと、判定・ダメージは維持、既存素材優先。新規アップロード禁止」）。
+-- 大きさは判定の半径（最初の判定の形の Radius）から決め、判定の範囲の外へは描かない。素材は、エンジンの組み込みの粒の絵と
+-- 部品の色だけ（新しい画像・音・メッシュは無い）。
+-- Kind は種類。Zangeki は刀の軌跡と、当たりごとの斬撃の弧（狐白）。Shuriken は当たりごとに放射に飛ぶ手裏剣と残光（咲耶）。
+-- Shikkoku は体にまとう闇と、当たりごとに広がる闇の輪と柱（岩爺の無双）。Genjutsu は予備動作の間に広がる陣と巡る鬼火、
+-- 当たりの閃光（岩爺の術）。
+-- Iro は主の色、Iro2 は副の色（{ r, g, b }。0〜255）。Kazu は種類ごとの数（Zangeki は弧の開きの度、Shuriken は 1 回に飛ぶ枚数、
+-- Shikkoku は 1 回に立つ柱の数、Genjutsu は鬼火の数）。Nobi は当たりの見た目が判定の半径まで届く秒数（判定の間隔より短く）、
+-- Nokori はその後に消えるまでの秒数。Gamen は締めの当たりで近くのプレイヤーの画面の色を替える強さ（0〜1。0 は替えない）、
+-- GamenByo はその秒数。Yure は締めの当たりのカメラの揺れの強さ（0 は揺らさない）
+export type KataEnshutsuDef = {
+	Kind: "Zangeki" | "Shuriken" | "Shikkoku" | "Genjutsu",
+	Iro: { number },
+	Iro2: { number },
+	Kazu: number,
+	Nobi: number,
+	Nokori: number,
+	Gamen: number,
+	GamenByo: number,
+	Yure: number,
+}
+
 export type KataDef = {
 	-- 型を出し始める、狙う相手の中心までの水平の距離の上限（間合い。スタッド）
 	Maai: number,
@@ -1222,6 +1245,9 @@ export type KataDef = {
 	Tosoku: boolean?,
 	-- 型の間に体を横へずらす短い移動（#194 の狐白の変わり身の候補だけ。判定も無敵も足さない）。無ければ動かない
 	Kawashi: KawashiDef?,
+	-- 人物らしい軌跡・飛翔体・術の見た目（#194 の本人の依頼 2026-11-24。伊賀2 の岩爺・咲耶・狐白の無双と、岩爺の術）。
+	-- 見た目だけで、判定の形・秒・威力には関わらない。描くのはクライアントの KataEnshutsuController、計算は KataEnshutsu.luau
+	Enshutsu: KataEnshutsuDef?,
 }
 
 -- 仮の役の試験用の型（#194 の PM判断 2026-11-20 11:45）。Yaku は仮の役のキャラクター ID → 人物、Kata は人物ごとの型（型 ID は
@@ -1928,6 +1954,7 @@ export type SenkyoSerifuSection = {
 	HanbunRate: number,
 	OshiMargin: number,
 	SoguuKyori: number,
+	SesshokuKyori: number,
 }
 
 export type TaihiSerifuSection = {
@@ -1935,6 +1962,14 @@ export type TaihiSerifuSection = {
 }
 
 -- 会話の枠（KaiwaWaku.luau）
+-- ステージごとの画面の調整（#159 の本人の決定 2026-11-24。GamenChosei.luau）
+export type GamenChoseiSection = {
+	ChushiUe: { [string]: number },
+	KaiwaWakuBai: { [string]: number },
+	ChushiUeMax: number,
+	KaiwaWakuBaiMin: number,
+}
+
 export type KaiwaWakuSection = {
 	Aida: number,
 	MigiWariai: number,
@@ -2441,6 +2476,15 @@ export type TsuijuSection = {
 		Ban: number,
 		Hani: number,
 	},
+	HitoSpeed: { [string]: number },
+	Shinro: {
+		ShoHani: number,
+		OiHani: number,
+		KirikaeSa: number,
+		MonMae: number,
+		ShuryoMonMae: number,
+		ShoDamage: number,
+	},
 	Butai: {
 		Heisu: number,
 		SentoHani: number,
@@ -2567,6 +2611,7 @@ export type Config = {
 	TaihiSerifu: TaihiSerifuSection,
 	Keshiki: KeshikiSection,
 	KaiwaWaku: KaiwaWakuSection,
+	GamenChosei: GamenChoseiSection,
 	Sound: SoundSection,
 	Uchitori: UchitoriSection,
 	Kanki: KankiSection,
@@ -6740,6 +6785,17 @@ local Config: Config = {
 				-- 同じく円の外へ歩いて出られる長さ。当たるたびにのけぞり、最後の 1 回で吹き飛ばす。片膝をつく後隙 2 秒が大きな反撃の機会
 				SakuyaRanbu = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "Shuriken",
+						Iro = { 255, 214, 232 },
+						Iro2 = { 255, 120, 170 },
+						Kazu = 8,
+						Nobi = 0.22,
+						Nokori = 0.14,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.25,
+					},
 					Oto = {
 						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
 						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
@@ -6861,6 +6917,17 @@ local Config: Config = {
 				-- 半径 16 の円へ 0.3 秒おきに 6 回。当たるたびにのけぞり、最後の 1 回で吹き飛ばす。片膝をつく後隙 2 秒が大きな反撃の機会
 				KohakuRanbu = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "Zangeki",
+						Iro = { 236, 246, 255 },
+						Iro2 = { 110, 190, 255 },
+						Kazu = 220,
+						Nobi = 0.14,
+						Nokori = 0.24,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.25,
+					},
 					Oto = {
 						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
 						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
@@ -6960,6 +7027,17 @@ local Config: Config = {
 				-- 当たるたびにのけぞり、最後の 1 回で吹き飛ばす。合掌のまま肩で息をする後隙 2.1 秒が大きな反撃の機会
 				GanziShikkoku = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "Shikkoku",
+						Iro = { 170, 90, 255 },
+						Iro2 = { 36, 16, 60 },
+						Kazu = 5,
+						Nobi = 0.24,
+						Nokori = 0.3,
+						Gamen = 0.5,
+						GamenByo = 0.7,
+						Yure = 0.35,
+					},
 					Oto = {
 						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
 						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
@@ -7071,6 +7149,17 @@ local Config: Config = {
 					-- 帯（Shogekiha）でなく円にしたのは、溜めが 1.87 秒あり、半径 14 の円の外へ歩いて出られる長さ（大地割りは割って 1.2 秒）だから
 					KariGanziJutsu = {
 						Tosoku = true,
+						Enshutsu = {
+							Kind = "Genjutsu",
+							Iro = { 255, 120, 255 },
+							Iro2 = { 120, 80, 255 },
+							Kazu = 6,
+							Nobi = 0.2,
+							Nokori = 0.35,
+							Gamen = 0.8,
+							GamenByo = 0.8,
+							Yure = 0.35,
+						},
 						Charge = true,
 						Maai = 8,
 						Weight = 3,
@@ -8476,6 +8565,9 @@ local Config: Config = {
 		-- 出撃メンバーが将の個体に遭遇したとみなす水平の距離（スタッド。#184 の PM判断（4）。仮の値）。個体が出る距離
 		-- （Jittaikaken 節の AppearRadius）より短くして、個体が出ただけでは遭遇にしない。将が狙い始める距離（Kata 節の AggroRange）の少し内側
 		SoguuKyori = 40,
+		-- 出撃メンバーが、付いてくる人物（Dankai.luau の tsuiju）に初めて接触したとみなす水平の距離（スタッド。本人の依頼
+		-- 2026-11-24 の初接触の礼の一言。仮の値）。砦の範囲の半分（45）より内側で、遭遇（SoguuKyori）より近い
+		SesshokuKyori = 35,
 	},
 
 	-- 倒れた上忍本人の台詞（TaihiSerifu.luau。#125 の PM判断 2026-11-05 21:22）
@@ -8488,6 +8580,20 @@ local Config: Config = {
 	-- 会話の枠（戦闘中の台詞と、戦闘画面のまま流す勝利の会話。KaiwaWaku.luau）。#125・#126 の PM判断 2026-11-10 18:03（本人「白い枠の
 	-- ところに大きく出してほしい。左下の会話の枠は廃止」）。画面の上部の、上部の戦況の帯の下・ミニマップの左に出す。値は本人の画像
 	-- （986×681 で x 13〜693・y 46〜172、本文 24〜28）から起こした比較を始める仮の値で、実機（スマホ・タブレット）で読んで詰める
+	-- ステージごとの画面の調整（#159。本人が 2026-11-24 に、同じ台詞・同じ構図の 6 案の比較から「D（注視点を上へ）＋B（枠を
+	-- 低く）」を選んだ。docs/shots/159/2026-11-24-camera-hikaku-pc.jpg）。ステージ ID から引く。ここに無いステージは今までどおり
+	-- （伊賀1 は変えない）。サーバーが出撃のときに workspace の Attribute へ書き、クライアントが読む（GamenChosei.luau）
+	GamenChosei = {
+		-- カメラの注視点を、体の真上へ寄せる高さ（スタッド。Humanoid.CameraOffset の Y）。体が画面の下へ下がり、その分だけ
+		-- 奥（上部の HUD の下）が見える。上へ寄せるだけなので、体の向きを変えても画面は揺れない
+		ChushiUe = { Iga2Shin = 1.5 },
+		-- 会話の枠（PC・タブレットの置き方）の大きさに掛ける倍率。文字・顔・余白・幅をそろって小さくする（左上の位置は
+		-- そのまま。文字は KaiwaWaku 節の MojiMin より小さくしない）。スマホの右上の小さい枠には掛けない
+		KaiwaWakuBai = { Iga2Shin = 0.78 },
+		-- Attribute から読む値を収める範囲（注視点の上限と、枠の倍率の下限。倍率の上限は 1）
+		ChushiUeMax = 3,
+		KaiwaWakuBaiMin = 0.6,
+	},
 	KaiwaWaku = {
 		Aida = 8, -- 上部の戦況の帯・ミニマップ・左上の部品・スキップとの間と、枠を出している間に下へ寄せる部品との間（ピクセル）
 		MigiWariai = 0.7, -- 枠の右端を置く、画面の幅に対する割合（本人の白枠の 693 / 986）
@@ -9314,6 +9420,39 @@ local Config: Config = {
 		Doko = {
 			Ban = 5,
 			Hani = 120,
+		},
+		-- 人物ごとの歩く速さ（スタッド/秒。本人の依頼 2026-11-24「実際の移動速度は刃が基準、結・餡音は同程度、令・紫苑は少し
+		-- 遅く」）。刃は Stats 節の Characters の Jin の WalkSpeed 24。人物の部隊の進む速さも同じ値にする（部隊と一緒に歩く）。
+		-- ここに無い人物は上の WalkSpeed と Butai の Speed のまま
+		HitoSpeed = {
+			KariYui = 24,
+			KariAnne = 24,
+			KariRei = 22,
+			KariShion = 22,
+		},
+		-- 独立した軍団（Dankai.luau の gunMokuhyo のステージの、助けた後の人物と、同行する首領）の進路（本人の依頼 2026-11-24
+		-- 「脱出につながる敵拠点を順に狙う。途中で交戦可能な敵将がいれば足を止めて戦い、撃破または撤退後には再進軍。閉門なら
+		-- 手前で待機。最終拠点を取っても生存敵将がいれば棒立ちにならない」。決まりは Tsuiju.luau の shinroOf）。どれも仮の値
+		Shinro = {
+			-- 個体として出ている敵軍の将が、軍（人物の部隊。全滅していれば人物）からこの距離（スタッド）以内にいれば、進軍を
+			-- 止めてその将へ向かう（Kata 節の AggroRange 50 と同じ。将がこちらを狙い始める距離）
+			ShoHani = 50,
+			-- 次の拠点が閉じた門の向こうか、進路の拠点を全部落とした後に、この距離（スタッド）以内に生きている敵軍の将が
+			-- いれば、その将の位置へ向かう（個体が出ていなくても。門の手前から、落とした砦に残った将まで届く広さ。
+			-- 三の門の手前から五の砦の中心まで約 155）
+			OiHani = 200,
+			-- 向かう将を替えるのは、別の将がこの距離（スタッド）以上近いときだけ。前に向かっていた将は、範囲をこの分だけ
+			-- 広げて見る（行ったり来たりしない）
+			KirikaeSa = 10,
+			-- 閉じた門の手前で待つ位置の、門の壁の線からの距離（スタッド）。同行する首領は ShuryoMonMae（人物の後ろ）
+			MonMae = 16,
+			ShuryoMonMae = 26,
+			-- 人物の攻撃が敵軍の将の個体に当たったときの威力（防御で軽減する前。将の防御 12 で 1 撃 約 2.7、Kogeki の Kankaku
+			-- 2 秒おき。4 人が打ち続けて毎秒 約 5.4、体力 600 の将を約 110 秒）。下忍への Kogeki の Damage 10 と同じにすると、
+			-- 4 人だけで将を約 34 秒で倒せる（将は 4 人を狙わないので、プレイヤーが離れて見ているだけで将が倒れる）。
+			-- 難易度を変えない（本人の依頼 2026-11-24「総兵力・難易度は変えない」）ため、将を倒す主役はプレイヤーのままにする値。
+			-- 2026-11-24 の Studio の通常操作（値 10 のとき）で、4 人が将に当てたのは五の砦で 21 回・七の砦で 10 回
+			ShoDamage = 3,
 		},
 		-- 付いてくる人物の部隊（Stages.luau の goeiButai。#159 の PM判断 2026-11-21 18:58「4人各20（仮）の有限の実戦部隊」。
 		-- 兵数は 2026-11-22 の PM判断の兵力 2 倍で各 40）。

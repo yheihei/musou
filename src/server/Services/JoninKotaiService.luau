@@ -1890,10 +1890,13 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	local mitame = hit.Mitame
 	local nami = hit.Nami
 	-- 瞳術はクライアントが目の閃きと視線を描くので、体から出る光の棒を出さない（#108 の PM判断 2026-11-03 10:00）。衝撃波は波の先に合わせて輪を描く
+	-- 人物の型の見た目のある型（Enshutsu。#194 の本人の依頼 2026-11-24）も、クライアントが当たりごとの弧・手裏剣・輪を描く
+	-- （KataEnshutsuController）ので、仮エフェクトの光の棒は出さない
 	if
 		not nami
 		and not run.entry.def.Kusari
 		and not run.entry.def.Hitomi
+		and not run.entry.def.Enshutsu
 		and not (mitame and Vfx.mitame(mitame, shape, origin))
 	then
 		Vfx.shape(shape, origin, KATA_COLOR, KATA_TOUMEI)
@@ -2022,10 +2025,11 @@ local function kataNageWo(kotai: Kotai, run: Run)
 	model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, run.nageAt)
 end
 
--- 分銅か目の光か体の大きさか空の色の変わる型なら、クライアントが描けるよう、型 ID・攻撃の速さ・型を出し始めたサーバーの時刻を個体の Attribute に書く（#108）
+-- 分銅か目の光か体の大きさか空の色の変わる型か、人物の型の見た目（Enshutsu。#194 の本人の依頼 2026-11-24）のある型なら、
+-- クライアントが描けるよう、型 ID・攻撃の速さ・型を出し始めたサーバーの時刻を個体の Attribute に書く（#108）
 local function kusariWo(kotai: Kotai, entry: Kata.Entry, attackSpeed: number, furi: boolean?)
-	-- 単騎の見た目だけの型（判定なし）では、空の色を替えない
-	if furi and entry.def.Omagatoki then
+	-- 単騎の見た目だけの型（判定なし）では、空の色を替えず、人物の型の見た目（画面の色と当たりの見た目を含む）も出さない
+	if furi and (entry.def.Omagatoki or entry.def.Enshutsu) then
 		return
 	end
 	if
@@ -2034,6 +2038,7 @@ local function kusariWo(kotai: Kotai, entry: Kata.Entry, attackSpeed: number, fu
 		and not entry.def.Kyojin
 		and not entry.def.Omagatoki
 		and not entry.def.Settchi
+		and not entry.def.Enshutsu
 	then
 		return
 	end

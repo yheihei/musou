@@ -3027,6 +3027,7 @@ local SNAPSHOT = {
 		HanbunRate = 0.5,
 		OshiMargin = 5,
 		SoguuKyori = 40,
+		SesshokuKyori = 35,
 	},
 	TaihiSerifu = {
 		MachiMax = 8.5,
@@ -3331,6 +3332,20 @@ local SNAPSHOT = {
 			Ban = 5,
 			Hani = 120,
 		},
+		HitoSpeed = {
+			KariYui = 24,
+			KariAnne = 24,
+			KariRei = 22,
+			KariShion = 22,
+		},
+		Shinro = {
+			ShoHani = 50,
+			OiHani = 200,
+			KirikaeSa = 10,
+			MonMae = 16,
+			ShuryoMonMae = 26,
+			ShoDamage = 3,
+		},
 		Butai = {
 			Heisu = 40,
 			SentoHani = 60,
@@ -3447,6 +3462,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Appearance.BoneKaoUchi = Config.Appearance.BoneKaoUchi
 	-- 画面の上部の会話の枠（#125・#126 の PM判断 2026-11-10 18:03。見た目だけ）
 	SNAPSHOT.KaiwaWaku = Config.KaiwaWaku
+	-- ステージごとの画面の調整（#159）は GamenChosei.spec.luau が確かめる
+	SNAPSHOT.GamenChosei = Config.GamenChosei
 	-- 区画の景色（伊賀1の夜明け前から朝日。見た目だけ）
 	SNAPSHOT.Keshiki = Config.Keshiki
 	-- 開始の会話の流し方の比較案（#87）

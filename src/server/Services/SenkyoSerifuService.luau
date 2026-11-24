@@ -268,6 +268,8 @@ end
 
 -- 付いてくる人物の状態を読む関数（TsuijuService.jotaiOf。start で置く。上で読むと循環する）
 local tsuijuJotaiOf: (() -> { [string]: boolean })? = nil
+-- 付いてくる人物の体を読む関数（TsuijuService.modelOf。start で置く）
+local tsuijuModelOf: ((characterId: string) -> Model?)? = nil
 
 -- キャラクター ID から引く、付いてくる人物が付いたか（変化に添える。表の行の tsuiju の判断に使う）。start の前は nil
 local function tsuijuOf(): { [string]: boolean }?
@@ -716,9 +718,45 @@ local function patrolSoguu()
 	end
 end
 
+-- 出撃メンバーが、付いてくる人物の体に近づいたか（接触）を見回る。まだ出していない接触の台詞のある人物だけを見る
+local function patrolSesshoku()
+	local modelOf = tsuijuModelOf
+	if not modelOf then
+		return
+	end
+	local ichi: { SenkyoSerifu.Point } = {}
+	for _, member in StageService.getMembers() do
+		local character = member.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if root and root:IsA("BasePart") then
+			table.insert(ichi, { x = root.Position.X, z = root.Position.Z })
+		end
+	end
+	local mita: { [string]: boolean } = {}
+	for _, entry in entries do
+		local id = entry.hito
+		if entry.kikkake ~= "Sesshoku" or not id or played[entry.id] or mita[id] then
+			continue
+		end
+		mita[id] = true
+		local model = modelOf(id)
+		local root = if model then model:FindFirstChild("HumanoidRootPart") else nil
+		if root and root:IsA("BasePart") then
+			local kyori = SenkyoSerifu.saitanKyori({ x = root.Position.X, z = root.Position.Z }, ichi)
+			if kyori then
+				handle({ kikkake = "Sesshoku", hito = id, kyori = kyori }, true)
+			end
+		end
+	end
+end
+
 local function patrol()
 	if not active then
 		return
+	end
+	-- 接触の礼を、遭遇の一言より先に見る（同じ見回りで両方が合えば、礼が先に並ぶ）
+	if SenkyoSerifu.hasPending(entries, "Sesshoku", played) then
+		patrolSesshoku()
 	end
 	if SenkyoSerifu.hasPending(entries, "Soguu", played) then
 		patrolSoguu()
@@ -907,6 +945,7 @@ function SenkyoSerifuService.start()
 	-- 付いてくる人物の状態。TsuijuService は DankaiService を読むので、同じくここで読む（循環を避ける）
 	local TsuijuService = require(script.Parent.TsuijuService) :: any
 	tsuijuJotaiOf = TsuijuService.jotaiOf
+	tsuijuModelOf = TsuijuService.modelOf
 	KyotenService.addTaikyuListener(onTaikyuChanging)
 	HeitansenService.changed:Connect(onHeitansenChanged)
 	HikeiService.activated:Connect(function(userId: string, _name: string, _gun, hikeiId: string)

@@ -19,6 +19,7 @@ local PARAMS: Config.SenkyoSerifuSection = {
 	HanbunRate = 0.5,
 	OshiMargin = 5,
 	SoguuKyori = 40,
+	SesshokuKyori = 35,
 }
 
 local function entry(fields: { [string]: any }): Entry
@@ -442,8 +443,8 @@ test("試験用ステージの表は、途中到着と遭遇を除くどのき�
 	end
 	for _, kikkake in SenkyoSerifu.kikkakeList do
 		-- 試験用ステージの首領は途中で着かない（Stages.luau の tochaku）。遭遇の行は、伊賀1の仮の行を確定原稿で外したので今は無い（#184）
-		-- 試験用ステージに段階の目標は無い（Dankai の行は伊賀2 の新しい配置の表にある）
-		if kikkake ~= "Tochaku" and kikkake ~= "Soguu" and kikkake ~= "Dankai" then
+		-- 試験用ステージに段階の目標と付いてくる人物は無い（Dankai・Sesshoku の行は伊賀2 の新しい配置の表にある）
+		if kikkake ~= "Tochaku" and kikkake ~= "Soguu" and kikkake ~= "Dankai" and kikkake ~= "Sesshoku" then
 			expect(found[kikkake] == true).toBe(true)
 		end
 	end
@@ -488,6 +489,79 @@ test("アウンの最終離脱をハヤテが受け、交戦の台詞は将ご�
 	expect(hanaseruIds({ kikkake = "Shutsugen", jonin = "Karma" })).toEqual({ "Iga1B26", "Iga1B27" })
 	expect(hanaseruIds({ kikkake = "Shutsugen", jonin = "Atoza" })).toEqual({})
 end)
+
+test(
+	"接触は、付いてくる人物にいちばん近い出撃メンバーが SesshokuKyori 以内のときだけ合う（本人の依頼 2026-11-24）",
+	function()
+		local sesshoku = entry({ kikkake = "Sesshoku", hito = "KariAnne", tsuiju = { KariAnne = false } })
+		local mada = { KariRei = false, KariYui = false, KariAnne = false, KariShion = false }
+		expect(matches(sesshoku, { kikkake = "Sesshoku", hito = "KariAnne", kyori = 35, tsuiju = mada })).toBe(true)
+		expect(matches(sesshoku, { kikkake = "Sesshoku", hito = "KariAnne", kyori = 35.1, tsuiju = mada })).toBe(false)
+		expect(matches(sesshoku, { kikkake = "Sesshoku", hito = "KariShion", kyori = 5, tsuiju = mada })).toBe(false)
+		expect(matches(sesshoku, { kikkake = "Sesshoku", hito = "KariAnne", tsuiju = mada })).toBe(false)
+		expect(matches(sesshoku, { kikkake = "Soguu", jonin = "KariAnne", kyori = 5, tsuiju = mada })).toBe(false)
+		-- 助けた後（付いた後）は出さない
+		local tsuita = { KariRei = false, KariYui = false, KariAnne = true, KariShion = false }
+		expect(matches(sesshoku, { kikkake = "Sesshoku", hito = "KariAnne", kyori = 5, tsuiju = tsuita })).toBe(false)
+		-- 接触の距離は、遭遇より近く、砦の範囲の半分（45）より内側
+		expect(Config.SenkyoSerifu.SesshokuKyori < Config.SenkyoSerifu.SoguuKyori).toBe(true)
+		expect(Config.SenkyoSerifu.SesshokuKyori < 45).toBe(true)
+	end
+)
+
+test(
+	"伊賀2 の新しい配置の初めての出会いの一言は、三の砦と四の砦のどちらが先でも、それぞれ 1 回ずつ出て、ほかの行と重ならない（本人の依頼 2026-11-24）",
+	function()
+		local entries = SenkyoSerifu.entriesOf("Iga2Shin")
+		local function ids(henka: SenkyoSerifu.Henka, played: { [string]: boolean }): { string }
+			local picked = SenkyoSerifu.pick(entries, henka, played, {})
+			local result = {}
+			for _, e in SenkyoSerifu.dasu(picked, played) do
+				table.insert(result, e.id)
+			end
+			return result
+		end
+		for _, jun in { { "KariAnne", "KariShion" }, { "KariShion", "KariAnne" } } do
+			local played: { [string]: boolean } = {}
+			local tsuiju = { KariRei = false, KariYui = false, KariAnne = false, KariShion = false }
+			-- 味方拠点で、結の礼と狐白の一言（どちらも 1 回だけ）
+			expect(ids({ kikkake = "Sesshoku", hito = "KariYui", kyori = 30, tsuiju = tsuiju }, played)).toEqual({
+				"Iga2ShinSesshokuYui",
+			})
+			expect(ids({ kikkake = "Soguu", jonin = "KariKohaku", kyori = 30, tsuiju = tsuiju }, played)).toEqual({
+				"Iga2ShinKohakuSoguu",
+			})
+			expect(ids({ kikkake = "Sesshoku", hito = "KariYui", kyori = 10, tsuiju = tsuiju }, played)).toEqual({})
+			expect(ids({ kikkake = "Soguu", jonin = "KariKohaku", kyori = 10, tsuiju = tsuiju }, played)).toEqual({})
+			-- 後半の別の個体と、咲耶・岩爺では出ない
+			for _, jonin in { "KariKohakuAto", "KariSakuya", "KariGanzi" } do
+				expect(ids({ kikkake = "Soguu", jonin = jonin, kyori = 10, tsuiju = tsuiju }, {})).toEqual({})
+			end
+			tsuiju.KariRei, tsuiju.KariYui = true, true
+			-- 砦ごとに、近づいたときの礼 → 制圧の 2 行。順が逆でも同じ行
+			for _, hito in jun do
+				local sesshoku = ids({ kikkake = "Sesshoku", hito = hito, kyori = 20, tsuiju = tsuiju }, played)
+				expect(sesshoku).toEqual({
+					if hito == "KariAnne" then "Iga2ShinSesshokuAnne" else "Iga2ShinSesshokuShion",
+				})
+				tsuiju[hito] = true
+				local kyoten = if hito == "KariAnne" then "Toride3" else "Toride4"
+				local seiatsu =
+					ids({ kikkake = "Seiatsu", gun = "Mikatagun", kyoten = kyoten, tsuiju = tsuiju }, played)
+				expect(#seiatsu).toBe(2)
+				-- 助けた後に近づいても礼は出ない
+				expect(ids({ kikkake = "Sesshoku", hito = hito, kyori = 5, tsuiju = tsuiju }, {})).toEqual({})
+			end
+		end
+		-- 礼の文は、助けた後の礼（Shurai1・Anne1・Shion1）と同じ文にしない
+		local ato = { "Iga2ShinShurai1", "Iga2ShinAnne1", "Iga2ShinShion1" }
+		for _, id in { "Iga2ShinSesshokuYui", "Iga2ShinSesshokuAnne", "Iga2ShinSesshokuShion" } do
+			for _, other in ato do
+				expect(Serifu.textOf(id) ~= Serifu.textOf(other)).toBe(true)
+			end
+		end
+	end
+)
 
 test("遭遇は、いちばん近い出撃メンバーが SoguuKyori 以内のときだけ合う（#184）", function()
 	local soguu = entry({ kikkake = "Soguu", jonin = "Atoza" })
@@ -1011,19 +1085,20 @@ test(
 			kyoten[each.id] = true
 		end
 		local entries = SenkyoSerifu.entriesOf("Iga2Shin")
-		-- 台本の 22 行（脱出の締めは Ketchaku.luau）と、開始の 2 秒の間
-		expect(#entries).toBe(23)
+		-- 台本の 22 行（脱出の締めは Ketchaku.luau）と、開始の 2 秒の間と、初めての出会いの 4 行（本人の依頼 2026-11-24）
+		expect(#entries).toBe(27)
 		local washa: { [string]: number } = {}
 		local mugonGyo = {}
+		local sesshoku: { string } = {}
 		for _, e in entries do
 			-- 本人の清書の行（2026-11-23）。仮の行ではなく、待ちが重なっても押し出さず早送りもしない
 			expect(e.kari).toBe(nil)
 			expect(Serifu.isMonogatari(e.id)).toBe(true)
 			-- 話者はハヤテか付いてくる 4 人。黙らせる人物（咲耶・狐白・岩爺）は、台本の無言の字幕「...」か、台本が書いた
-			-- 一言（開始の狐白。本人の改稿 2026-11-24）だけ
+			-- 一言（開始の狐白と、初めて近づいたときの狐白。本人の改稿と依頼 2026-11-24）だけ
 			if Stages.mugonKa("Iga2Shin", e.speaker) then
 				expect(Serifu.mugonGaIeru(e.id)).toBe(true)
-				if e.id == "Iga2ShinKaishi3" then
+				if e.id == "Iga2ShinKaishi3" or e.id == "Iga2ShinKohakuSoguu" then
 					expect(Serifu.isMugonJimaku(e.id)).toBe(false)
 				else
 					expect(Serifu.textOf(e.id)).toBe("...")
@@ -1041,6 +1116,18 @@ test(
 				expect(e.dan == teigi.dan[#teigi.dan].id).toBe(false)
 			elseif e.kikkake == "Seiatsu" then
 				expect(kyoten[e.kyoten :: string]).toBe(true)
+			elseif e.kikkake == "Sesshoku" then
+				-- 初めての接触の礼は、助ける前の本人が言う（助けた後は出さない）
+				expect(tsuiju[e.hito :: string] ~= nil).toBe(true)
+				expect(e.speaker).toBe(e.hito)
+				expect(e.tsuiju).toEqual({ [e.hito :: string] = false })
+				table.insert(sesshoku, e.hito :: string)
+			elseif e.kikkake == "Soguu" then
+				-- 初めての遭遇の一言は、最初の狐白だけ（後半の別の個体では出さない）
+				expect(e.id).toBe("Iga2ShinKohakuSoguu")
+				expect(e.jonin).toBe("KariKohaku")
+				expect(e.speaker).toBe("KariKohaku")
+				expect(Serifu.textOf(e.id)).toBe("邪魔。どいて。")
 			else
 				expect(e.kikkake).toBe("Kaishi")
 			end
@@ -1056,8 +1143,11 @@ test(
 		expect(mugonGyo).toEqual({
 			"Iga2ShinKaishi3:KariKohaku",
 			"Iga2ShinKaishi4:KariSakuya",
+			"Iga2ShinKohakuSoguu:KariKohaku",
 			"Iga2ShinGoban3:KariGanzi",
 		})
+		-- 初めての接触の礼は、令と結の組（結が言う）・餡音・紫苑の 3 本
+		expect(sesshoku).toEqual({ "KariYui", "KariAnne", "KariShion" })
 		-- 間の行は 1 本だけで、文は空
 		local ma = {}
 		for _, e in entries do

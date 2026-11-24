@@ -376,6 +376,143 @@ function Tsuiju.hitoSakiOf(
 	return { x = jin.x + yoko, z = jin.z + tate }, nil
 end
 
+-- 人物 hitoId の歩く速さと、その部隊の進む速さ（スタッド/秒。本人の依頼 2026-11-24「実際の移動速度は刃が基準、結・餡音は
+-- 同程度、令・紫苑は少し遅く」）。Tsuiju 節の HitoSpeed にある人物は、体も部隊もその値。無い人物は今までの値
+function Tsuiju.speedOf(hitoId: string): number
+	return Config.Tsuiju.HitoSpeed[hitoId] or Config.Tsuiju.WalkSpeed
+end
+
+function Tsuiju.butaiSpeedOf(hitoId: string): number
+	return Config.Tsuiju.HitoSpeed[hitoId] or Config.Tsuiju.Butai.Speed
+end
+
+-- 独立した軍団の進路（本人の依頼 2026-11-24「脱出につながる敵拠点を順に狙う。途中で交戦可能な敵将がいれば足を止めて戦い、
+-- 撃破または撤退後には再進軍。閉門なら手前で待機。最終拠点を取っても生存敵将がいれば棒立ちにならない」）。
+-- 進路の拠点（順に狙う並び。sunda は味方軍が 1 度落としたか）、生きている敵軍の将（kotai は個体として出ているか）、
+-- 閉じている門（位置。壁は東西に区画を端から端まで仕切る）
+export type ShinroKyoten = { id: string, x: number, z: number, sunda: boolean }
+export type ShinroSho = { id: string, x: number, z: number, kotai: boolean }
+export type ShinroMon = { x: number, z: number }
+-- 向かう先。Sho は敵軍の将（id は将のキャラクター ID）、Kyoten は拠点（id は拠点 ID）、Mon は閉じた門の手前で待つ位置
+export type Shinro = { shurui: "Sho" | "Kyoten" | "Mon", id: string?, x: number, z: number }
+
+-- 段の目標 mokuhyo の、人物 hitoId（nil なら同行する首領）が順に狙う拠点の並び。目標が無ければ nil
+function Tsuiju.shinroNarabiOf(mokuhyo: Dankai.GunMokuhyo?, hitoId: string?): { string }?
+	if not mokuhyo then
+		return nil
+	end
+	if hitoId == nil then
+		return mokuhyo.shuryo or mokuhyo.kyoten
+	end
+	return (if mokuhyo.hito then mokuhyo.hito[hitoId] else nil) or mokuhyo.kyoten
+end
+
+-- 軍（今の位置 ima。人物の部隊、全滅していれば人物、首領はとどまる範囲の中心）の向かう先。mae は前に向かっていた将、
+-- monMae は門の壁の線から待つ位置までの距離。決まりは上から順に
+-- 1. 交戦できる将（個体として出ていて、閉じた門の同じ側にいて、ima から ShoHani 以内）がいれば、一番近い将へ
+-- 2. 並びの先頭から、まだ落としていない拠点へ（閉じた門の同じ側にあるとき）
+-- 3. その拠点が閉じた門の向こうか、並びを全部落とした後に、閉じた門の同じ側で ima から OiHani 以内に生きている将が
+--    いれば、一番近い将の位置へ（個体が出ていなくても。落とした砦に残った将を放って門の前に立たない）
+-- 4. 拠点が閉じた門の向こうなら、ima に一番近いその門の手前（ima の側へ monMae）で待つ
+-- 5. 並びを全部落としていて将もいなければ、並びの先頭の拠点
+-- 将は毎回選び直す。前に向かっていた将は範囲を KirikaeSa だけ広げて見て、別の将が KirikaeSa 以上近いときだけ替える
+-- （行ったり来たりしない）。将が倒れるか、退いて範囲を出れば、2 から先（再進軍）。並びが空なら nil
+function Tsuiju.shinroOf(
+	ima: Point,
+	kyoten: { ShinroKyoten },
+	sho: { ShinroSho },
+	mon: { ShinroMon },
+	mae: string?,
+	monMae: number
+): Shinro?
+	local params = Config.Tsuiju.Shinro
+	local kabe: { number } = {}
+	for index, each in mon do
+		kabe[index] = each.z
+	end
+	-- 範囲 hani の中の、閉じた門の同じ側の将のうち一番近いもの（kotaiDake なら個体として出ている将だけ）
+	local function chikaiSho(hani: number, kotaiDake: boolean): ShinroSho?
+		local best: ShinroSho? = nil
+		local bestKyori = math.huge
+		local maeSho: ShinroSho? = nil
+		local maeKyori = math.huge
+		for _, each in sho do
+			if (each.kotai or not kotaiDake) and not Tsuiju.hedateKa(ima.z, each.z, kabe) then
+				local kyori = math.sqrt((each.x - ima.x) ^ 2 + (each.z - ima.z) ^ 2)
+				if each.id == mae and kyori <= hani + params.KirikaeSa then
+					maeSho, maeKyori = each, kyori
+				end
+				if kyori <= hani and kyori < bestKyori then
+					best, bestKyori = each, kyori
+				end
+			end
+		end
+		if maeSho and (not best or maeKyori - bestKyori < params.KirikaeSa) then
+			return maeSho
+		end
+		return best
+	end
+	local chikai = chikaiSho(params.ShoHani, true)
+	if chikai then
+		return { shurui = "Sho", id = chikai.id, x = chikai.x, z = chikai.z }
+	end
+	if #kyoten == 0 then
+		return nil
+	end
+	local saki: ShinroKyoten? = nil
+	for _, each in kyoten do
+		if not each.sunda then
+			saki = each
+			break
+		end
+	end
+	if saki and not Tsuiju.hedateKa(ima.z, saki.z, kabe) then
+		return { shurui = "Kyoten", id = saki.id, x = saki.x, z = saki.z }
+	end
+	local nokori = chikaiSho(params.OiHani, false)
+	if nokori then
+		return { shurui = "Sho", id = nokori.id, x = nokori.x, z = nokori.z }
+	end
+	if saki then
+		local temae: ShinroMon? = nil
+		for _, each in mon do
+			if
+				(ima.z - each.z) * (saki.z - each.z) < 0
+				and (not temae or math.abs(each.z - ima.z) < math.abs(temae.z - ima.z))
+			then
+				temae = each
+			end
+		end
+		if temae then
+			local muki = if ima.z > temae.z then 1 else -1
+			return { shurui = "Mon", x = temae.x, z = temae.z + muki * monMae }
+		end
+	end
+	local sento = kyoten[1]
+	return { shurui = "Kyoten", id = sento.id, x = sento.x, z = sento.z }
+end
+
+-- 進路の先 shinro の周りの、並びの番号 ban（1 から kazu まで）の人物の持ち場。拠点と門の手前は、中心をはさんで x の向きに
+-- 並ぶ（mokuhyoIchiOf）。将へ向かう間は将の位置そのもの（近づいてからの立つ位置は hitoSakiOf が決める）
+function Tsuiju.shinroIchiOf(shinro: Shinro, ban: number, kazu: number): (number, number)
+	if shinro.shurui == "Sho" then
+		return shinro.x, shinro.z
+	end
+	return Tsuiju.mokuhyoIchiOf(shinro.x, shinro.z, ban, kazu)
+end
+
+-- 同行する首領のとどまる範囲の中心 ima を、次に歩く点 tsugi（道の障壁を回り込む点）へ、速さ speed で dt 秒だけ進めた位置。
+-- 届くなら tsugi そのもの（行き過ぎない）
+function Tsuiju.susumuIchiOf(ima: Point, tsugi: Point, speed: number, dt: number): Point
+	local dx, dz = tsugi.x - ima.x, tsugi.z - ima.z
+	local kyori = math.sqrt(dx * dx + dz * dz)
+	local susumu = math.max(speed * dt, 0)
+	if kyori <= susumu or kyori < 1e-6 then
+		return { x = tsugi.x, z = tsugi.z }
+	end
+	return { x = ima.x + dx / kyori * susumu, z = ima.z + dz / kyori * susumu }
+end
+
 -- 瀕死の合図の Attribute の文字列（出した回数の連番 kaisu と、人物のキャラクター ID）と、そこから人物を読む関数。
 -- 連番は、同じ人物でも出撃ごとに値が変わるように付ける（クライアントは値の変化を見る）。読めなければ nil
 function Tsuiju.hinshiTextOf(kaisu: number, characterId: string): string

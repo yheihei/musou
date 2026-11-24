@@ -58,7 +58,8 @@ test(
 			end
 		end
 		table.sort(ieru)
-		expect(ieru).toEqual({ "Iga2ShinGoban3", "Iga2ShinKaishi3", "Iga2ShinKaishi4" })
+		expect(ieru).toEqual({ "Iga2ShinGoban3", "Iga2ShinKaishi3", "Iga2ShinKaishi4", "Iga2ShinKohakuSoguu" })
+		expect(Serifu.textOf("Iga2ShinKohakuSoguu")).toBe("邪魔。どいて。")
 		expect(Serifu.textOf("Iga2ShinKaishi3")).toBe("滅びの術の巻物...出しなさい...")
 		expect(Serifu.mugonGaIeru("Iga2ShinKaishi5")).toBe(false)
 		expect(Serifu.mugonGaIeru("Nowhere")).toBe(false)
@@ -367,7 +368,7 @@ test(
 			expect(string.find(id, Serifu.SCENE_KUGIRI, 1, true)).toBe(nil)
 		end
 		expect(kazu).toBe(13)
-		expect(kazuShin).toBe(23)
+		expect(kazuShin).toBe(27)
 		expect(Serifu.isMonogatari("Iga2ShinDasshutsu")).toBe(false)
 		expect(Serifu.isMonogatari("DankaiIga2ShinShurai")).toBe(false)
 		expect(Serifu.isMonogatari("MokuhyoAun")).toBe(false)

@@ -35,6 +35,7 @@ local TochakuService = require(Services:WaitForChild("TochakuService"))
 local ShohaiService = require(Services:WaitForChild("ShohaiService"))
 local DankaiService = require(Services:WaitForChild("DankaiService"))
 local TsuijuService = require(Services:WaitForChild("TsuijuService"))
+local GamenChoseiService = require(Services:WaitForChild("GamenChoseiService"))
 local ShihaiAreaService = require(Services:WaitForChild("ShihaiAreaService"))
 local HeitanSetsudanService = require(Services:WaitForChild("HeitanSetsudanService"))
 local HoshinService = require(Services:WaitForChild("HoshinService"))
@@ -105,6 +106,8 @@ SerifuService.start()
 DankaiService.start()
 -- 助けた後にリーダーへ付いてくる人物（#159）。済んだ段を DankaiService から受けるので、その後に始める
 TsuijuService.start()
+-- ステージごとの画面の調整（#159。注視点と会話の枠。出撃のときに Attribute へ書く）
+GamenChoseiService.start()
 -- 骨の体を組み始めてから、入室した人を出す（出現は組み終わるのを待つ）
 KaradaService.start()
 PlayerService.start()

@@ -579,9 +579,16 @@ function ButaiService.heitanSetsudanOf(butai: Butai.Butai): boolean
 	return if provider then provider(butai) else false
 end
 
--- 部隊が目的地へ進む速さ。部隊ごとの速さ（AddSpec の speed。無ければ Butai 節の Speed）に兵站切断の倍率を掛ける（#101）
+-- 部隊が目的地へ進む速さ。部隊ごとの速さ（AddSpec の speed。無ければ Butai 節の Speed）に兵站切断の倍率を掛ける（#101）。
+-- 守る人物の部隊（goei）には掛けない（本人の依頼 2026-11-24「実際の移動速度は刃が基準、結・餡音は同程度、令・紫苑は少し遅く」。
+-- 伊賀2 の新しい配置の味方軍はずっと兵站切断の中にいて、2026-11-24 の Studio では部隊と歩く結・餡音が毎秒約 20、紫苑が
+-- 約 18 だった。人物は自分の部隊の位置を陣にして歩くので、部隊の速さがそのまま人物の速さになる。同じステージのプレイヤーの
+-- 歩く速さにも兵站切断を掛けていない）。交戦の押す力と個体の 1 撃・歩く速さは今までどおり
 function ButaiService.idoSpeedOf(butai: Butai.Butai): number
 	local speed = speedOf[butai.id] or Config.Butai.Speed
+	if goeiOf[butai.id] ~= nil then
+		return speed
+	end
 	return speed * HeitanSetsudan.idoOf(ButaiService.heitanSetsudanOf(butai))
 end
 
