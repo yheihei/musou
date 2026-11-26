@@ -133,6 +133,9 @@ local KUMI_OF: { [string]: string } = {
 	-- 伊賀2 の新しい配置の灰箱の仮の役（#159 の PM判断 2026-11-20）
 	KariGanzi = "Fuma",
 	KariGanziAto = "Fuma",
+	KariGanziGen1 = "Fuma",
+	KariGanziGen2 = "Fuma",
+	KariGanziGen3 = "Fuma",
 	KariSakuyaAto = "Fuma",
 	KariKohakuAto = "Fuma",
 	KariGoei1 = "Fuma",

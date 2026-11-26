@@ -67,9 +67,9 @@ test(
 		expect(aru(out, "置いた（Workspace.Stages.Iga2Shin）")).toBe(true)
 		local kukaku = s.stages:FindFirstChild("Iga2Shin") :: any
 		expect(kukaku:GetAttribute(Iga2ShinKukaku.MARK)).toBe(Iga2ShinKukaku.VERSION)
-		-- 床: 800 × 4 × 1300、上の面が 0、区画の中心 (0, -4500)
+		-- 床: 800 × 4 × 2000（終盤の延長 2026-11-27 で南北を 1300 から広げた）、上の面が 0、区画の中心 (0, -4500)
 		local yuka = kukaku:FindFirstChild("Floor") :: any
-		expect({ yuka.Size.X, yuka.Size.Y, yuka.Size.Z }).toEqual({ 800, 4, 1300 })
+		expect({ yuka.Size.X, yuka.Size.Y, yuka.Size.Z }).toEqual({ 800, 4, 2000 })
 		local p = yuka.CFrame.Position
 		expect({ p.X, p.Y, p.Z }).toEqual({ 0, -2, -4500 })
 		expect(yuka.Anchored).toBe(true)
@@ -82,7 +82,7 @@ test(
 			expect(part.Size.Y).toBe(Config.Mon.Takasa)
 			expect(math.min(part.Size.X, part.Size.Z)).toBe(Config.Mon.Atsusa)
 			expect(part.CFrame.Position.Y).toBe(Config.Mon.Takasa / 2)
-			expect(math.abs(part.CFrame.Position.X) <= 400 and math.abs(part.CFrame.Position.Z + 4500) <= 650).toBe(
+			expect(math.abs(part.CFrame.Position.X) <= 400 and math.abs(part.CFrame.Position.Z + 4500) <= 1000).toBe(
 				true
 			)
 			expect(part.Anchored).toBe(true)
@@ -92,7 +92,7 @@ test(
 		expect(kabe).toBe(4)
 		-- 範囲の目印: タグつきで、当たらない
 		local bounds = kukaku:FindFirstChild("Mejirushi"):FindFirstChild("Bounds") :: any
-		expect({ bounds.Size.X, bounds.Size.Z }).toEqual({ 800, 1300 })
+		expect({ bounds.Size.X, bounds.Size.Z }).toEqual({ 800, 2000 })
 		expect(s.tags[bounds]).toBe("Mejirushi")
 		expect(bounds.CanCollide).toBe(false)
 		expect(bounds.CanQuery).toBe(false)
@@ -115,7 +115,7 @@ test(
 				expect(d.CanTouch).toBe(false)
 				expect(d.CanQuery).toBe(false)
 				local ichi = d.CFrame.Position
-				expect(math.abs(ichi.X) <= 400 and math.abs(ichi.Z + 4500) <= 650).toBe(true)
+				expect(math.abs(ichi.X) <= 400 and math.abs(ichi.Z + 4500) <= 1000).toBe(true)
 				expect(ichi.Y > -1).toBe(true)
 			elseif d:IsA("PointLight") then
 				akari += 1
@@ -138,7 +138,8 @@ test(
 		expect(honoo).toBe(kazu.honoo)
 		expect(hinoko).toBe(kazu.honoo)
 		expect(kemuri).toBe(kazu.kemuri)
-		expect(akari <= 60 and honoo <= 45).toBe(true)
+		expect(akari <= Iga2ShinShiro.AKARI_MAX and honoo <= Iga2ShinShiro.HONOO_MAX).toBe(true)
+		expect(Iga2ShinShiro.AKARI_MAX <= 64 and Iga2ShinShiro.HONOO_MAX <= 49).toBe(true)
 		expect(
 			aru(
 				out,

@@ -455,7 +455,7 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "KariYui",
 			hyojo = "Yorokobi",
 		},
-		-- 五の砦へ入った（岩爺と上忍 2 人が出る）: 紫苑 → ハヤテ → 岩爺の無言の字幕
+		-- 五の砦へ入った（岩爺と上忍 2 人が出る）: 紫苑 → 令 → 岩爺の無言の字幕 → 令（本人の依頼 2026-11-27。前はハヤテ）
 		{
 			id = "Iga2ShinGoban1",
 			kikkake = "Dankai",
@@ -467,8 +467,8 @@ local definitions: { [string]: { Entry } } = {
 			id = "Iga2ShinGoban2",
 			kikkake = "Dankai",
 			dan = "Goban",
-			speaker = "Hayate",
-			hyojo = "Ikari",
+			speaker = "KariRei",
+			hyojo = "Odoroki",
 		},
 		{
 			id = "Iga2ShinGoban3",
@@ -477,13 +477,34 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "KariGanzi",
 			hyojo = "Tsujo",
 		},
-		-- 七の砦へ入った（岩爺・咲耶・狐白が出る）。敵の 3 人には喋らせない
+		{
+			id = "Iga2ShinGoban4",
+			kikkake = "Dankai",
+			dan = "Goban",
+			speaker = "KariRei",
+			hyojo = "Kumon",
+		},
+		-- 七の砦へ入った（岩爺・咲耶・狐白が出る）。敵の 3 人には喋らせない。結と令が咲耶の様子に気づく
 		{
 			id = "Iga2ShinNanaban",
 			kikkake = "Dankai",
 			dan = "Nanaban",
 			speaker = "KariYui",
 			hyojo = "Ikari",
+		},
+		{
+			id = "Iga2ShinNanaban2",
+			kikkake = "Dankai",
+			dan = "Nanaban",
+			speaker = "KariYui",
+			hyojo = "Odoroki",
+		},
+		{
+			id = "Iga2ShinNanaban3",
+			kikkake = "Dankai",
+			dan = "Nanaban",
+			speaker = "KariRei",
+			hyojo = "Kumon",
 		},
 		-- 七の砦の 3 人を倒した（最後の門が開く）
 		{
@@ -492,6 +513,51 @@ local definitions: { [string]: { Entry } } = {
 			dan = "NanabanGekiha",
 			speaker = "KariAnne",
 			hyojo = "Yorokobi",
+		},
+		-- 終盤の延長（本人の指示 2026-11-27）。文は本人が承認した仮の文
+		-- 十一の砦へ入った（五の門が閉じ、岩爺が 3 人出る。幻術）。岩爺は無言の字幕だけ
+		{
+			id = "Iga2ShinWana1",
+			kikkake = "Dankai",
+			dan = "Wana",
+			speaker = "KariYui",
+			hyojo = "Odoroki",
+		},
+		{
+			id = "Iga2ShinWana2",
+			kikkake = "Dankai",
+			dan = "Wana",
+			speaker = "KariRei",
+			hyojo = "Ikari",
+		},
+		{
+			id = "Iga2ShinWana3",
+			kikkake = "Dankai",
+			dan = "Wana",
+			speaker = "KariGanziGen1",
+			hyojo = "Tsujo",
+		},
+		-- 罠の将を 1 人倒した（アトザが外から六の門を開けて加わる）
+		{
+			id = "Iga2ShinAtoza1",
+			kikkake = "Dankai",
+			dan = "WanaGekiha",
+			speaker = "Atoza",
+			hyojo = "Ikari",
+		},
+		{
+			id = "Iga2ShinAtoza2",
+			kikkake = "Dankai",
+			dan = "WanaGekiha",
+			speaker = "Atoza",
+			hyojo = "Kumon",
+		},
+		{
+			id = "Iga2ShinAtoza3",
+			kikkake = "Dankai",
+			dan = "WanaGekiha",
+			speaker = "Atoza",
+			hyojo = "Ikari",
 		},
 	},
 	-- 試験用ステージ。どのきっかけも1本ずつ確かめられるよう、伊賀第1ステージの台本のきっかけを試験用の上忍と首領に置き換えた。

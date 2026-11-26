@@ -50,6 +50,11 @@ test("キャラクター ID は人物へ引け、仮の役の前と後は同じ�
 		expect(Ugoki.hitoOf(characterId)).toBe(yaku)
 	end
 	for _, teigi in (Dankai.get("Iga2Shin") :: Dankai.Teigi).tsuiju or {} do
+		-- アトザ（2026-11-27）は人物ごとの動きをまだ持たない（TsuijuService が下忍の攻撃のモーションを流す）
+		if teigi.id == "Atoza" then
+			expect(Ugoki.hitoOf(teigi.id)).toBe(nil)
+			continue
+		end
 		local hito = Ugoki.hitoOf(teigi.id)
 		expect(hito ~= nil).toBe(true)
 		expect(Ugoki.HYO[hito :: string] ~= nil).toBe(true)
@@ -176,6 +181,11 @@ test(
 		local kogeki = Config.Tsuiju.Kogeki
 		local kazu = 0
 		for _, teigi in (Dankai.get("Iga2Shin") :: Dankai.Teigi).tsuiju or {} do
+			-- アトザ（2026-11-27）は人物ごとの攻撃の動きをまだ持たない
+			if teigi.id == "Atoza" then
+				expect(Ugoki.clipOf(teigi.id, Ugoki.KOGEKI)).toBe(nil)
+				continue
+			end
 			kazu += 1
 			local clip = Ugoki.clipOf(teigi.id, Ugoki.KOGEKI)
 			if not clip then

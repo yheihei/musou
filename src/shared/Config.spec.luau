@@ -2210,7 +2210,8 @@ local SNAPSHOT = {
 		GroupDistance = 80,
 	},
 	GeninKotai = {
-		MaxKotai = 80,
+		-- 2026-11-27 の本人の指示で 80 から 160（先読み・置ける数・需要の山も合わせた）
+		MaxKotai = 160,
 		MikataRate = 0.25,
 		KyoyoWaku = 4,
 		KyoyoWariai = 0.2,
@@ -2227,12 +2228,12 @@ local SNAPSHOT = {
 	},
 	KotaiPool = {
 		Prewarm = {
-			Mikatagun = 20,
-			Tekigun = 80,
+			Mikatagun = 40,
+			Tekigun = 160,
 		},
 		MaxIdle = {
-			Mikatagun = 30,
-			Tekigun = 120,
+			Mikatagun = 60,
+			Tekigun = 240,
 		},
 		PrewarmPerFrame = 2,
 	},
@@ -2248,7 +2249,7 @@ local SNAPSHOT = {
 		KeikaiAkka = 0.2,
 		IdouSokudo = 2,
 		GekihaGo = 1,
-		JuyoShikii = { 40, 48, 60, 80 },
+		JuyoShikii = { 40, 48, 60, 80, 160 },
 		BamenJuyo = 40,
 		BamenMax = 20,
 		KanbikiWariai = 0.9,
@@ -2488,6 +2489,9 @@ local SNAPSHOT = {
 				Teki6 = 120,
 				Teki7 = 160,
 				Teki8 = 80,
+				Teki9 = 100,
+				Teki10 = 100,
+				Teki11 = 120,
 				TekiOite1 = 100,
 				TekiOite2 = 100,
 				TekiOite3 = 100,
@@ -2497,6 +2501,9 @@ local SNAPSHOT = {
 				TekiGanziAto = 120,
 				TekiSakuyaAto = 80,
 				TekiKohakuAto = 80,
+				TekiWana1 = 120,
+				TekiWana2 = 120,
+				TekiWana3 = 120,
 			},
 			Test = {
 				Mikata1 = 30,
@@ -3338,6 +3345,7 @@ local SNAPSHOT = {
 			KariAnne = 24,
 			KariRei = 22,
 			KariShion = 22,
+			Atoza = 22,
 		},
 		Shinro = {
 			ShoHani = 50,

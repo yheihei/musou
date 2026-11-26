@@ -406,7 +406,8 @@ definitions.Iga2 = {
 -- つながりをそのまま写す（南が外、北が脱出）:
 --   ハヤテの陣（外）— 一の門 — 一の砦 — 二の砦 — 味方拠点 ┬ 三の砦
 --                                                        └ 四の砦 — 二の門 — 五の砦 ┬ 八の砦
---                                                                                   └ 三の門 — 六の砦 — 七の砦 — 最後の門 — 脱出地点（外）
+--                                                                                   └ 三の門 — 六の砦 — 七の砦 — 最後の門 — 九の砦
+--   九の砦 — 十の砦 — 五の門 — 十一の砦（罠）— 六の門 — 脱出地点（外）
 -- - 門のある壁（mon）が区画を東西に端から端まで仕切るので、門の口のほかは通れない。一の門だけ開始時に開いている
 -- - 味方軍の本陣は外のハヤテの陣（首領ハヤテ）。味方拠点は一の砦・二の砦を挟むので開始時は孤立している（koritsuKa）。
 --   敵軍の本陣は七の砦（首領は置かない）。一〜三の砦は、道では味方拠点を挟んで切れているが、兵站だけのつながり
@@ -420,7 +421,11 @@ definitions.Iga2 = {
 --   再起して七の砦の近くへ戻ると岩爺が二重に出る。#159 の PM判断 2026-11-20 13:45）。追手と七の砦の 3 人は今までどおり再起する
 -- - 七の砦の 3 人は、六の砦の側へ追う境界を持つ（oiKyokai。七の砦から六の砦へ向かう軸の上で、Config.luau の Kata 節の
 --   OiKyokai の Deru を超えたプレイヤーを狙わずに持ち場へ戻る。追手の 3 隊は今までどおり追う。#159 の PM判断 2026-11-20 15:45）
--- - 脱出地点は味方軍の通常拠点として置く（到達の段の的。最後の門の先で、敵は来ない）
+-- - 脱出地点は味方軍の通常拠点として置く（到達の段の的。六の門の先で、敵は来ない）
+-- - 終盤の延長（本人の指示 2026-11-27「逃走地点で置いてある拠点のさらに先に3個ぐらい敵拠点を作り、そこでアトザ救援イベント」）。
+--   前の脱出地点の場所に九の砦、その東に十の砦、北に十一の砦を置き、脱出地点はさらに北へ移した。十一の砦へ入ると
+--   五の門（開始時は開）が閉じて岩爺が 3 人（TekiWana1〜3。幻術。saikiNashi）出る。1 人倒すと、
+--   外で待つアトザ（Dankai.luau の tsuiju）が六の門を開ける。九・十・十一の砦の位置と兵数は仮の値
 -- - 八の砦は地図にあるが、この回の段には使わない（PM判断「E8 has no required trigger」）
 -- - 位置・兵数・追手の数は仮の値。区画がプレースにできたら（#154）目印へ移し、shikenMejirushi を外す
 definitions.Iga2Shin = {
@@ -437,6 +442,9 @@ definitions.Iga2Shin = {
 		{ id = "Toride6", honjin = false, gun = "Tekigun", name = "六の砦" },
 		{ id = "Toride7", honjin = true, gun = "Tekigun", name = "七の砦" },
 		{ id = "Toride8", honjin = false, gun = "Tekigun", name = "八の砦" },
+		{ id = "Toride9", honjin = false, gun = "Tekigun", name = "九の砦" },
+		{ id = "Toride10", honjin = false, gun = "Tekigun", name = "十の砦" },
+		{ id = "Toride11", honjin = false, gun = "Tekigun", name = "十一の砦" },
 	},
 	tsunagari = {
 		{ kyotenA = "HayateJin", kyotenB = "Toride1" },
@@ -448,7 +456,10 @@ definitions.Iga2Shin = {
 		{ kyotenA = "Toride5", kyotenB = "Toride8" },
 		{ kyotenA = "Toride5", kyotenB = "Toride6" },
 		{ kyotenA = "Toride6", kyotenB = "Toride7" },
-		{ kyotenA = "Toride7", kyotenB = "DasshutsuChi" },
+		{ kyotenA = "Toride7", kyotenB = "Toride9" },
+		{ kyotenA = "Toride9", kyotenB = "Toride10" },
+		{ kyotenA = "Toride10", kyotenB = "Toride11" },
+		{ kyotenA = "Toride11", kyotenB = "DasshutsuChi" },
 	},
 	heitanTsunagari = {
 		-- 本人の地図の ①—⑧。二の砦・味方拠点と三の砦の間（x -120）を南北に通り、二の門の壁を開かない門で越える
@@ -489,6 +500,9 @@ definitions.Iga2Shin = {
 		{ id = "Teki6", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride6" },
 		{ id = "Teki7", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride7" },
 		{ id = "Teki8", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride8" },
+		{ id = "Teki9", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride9" },
+		{ id = "Teki10", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride10" },
+		{ id = "Teki11", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride11" },
 		-- 追手（襲来の段が済んだら一の砦から湧く。味方拠点を攻めに来る）
 		{
 			id = "TekiOite1",
@@ -573,11 +587,40 @@ definitions.Iga2Shin = {
 			machi = true,
 			oiKyokai = { moto = "Toride7", saki = "Toride6" },
 		},
+		-- 十一の砦の罠（十一の砦へ入ったら出る。岩爺が 3 人。幻術。倒したら再起しない）
+		{
+			id = "TekiWana1",
+			gun = "Tekigun",
+			jonin = "KariGanziGen1",
+			hoshin = "Boei",
+			kyoten = "Toride11",
+			machi = true,
+			saikiNashi = true,
+		},
+		{
+			id = "TekiWana2",
+			gun = "Tekigun",
+			jonin = "KariGanziGen2",
+			hoshin = "Boei",
+			kyoten = "Toride11",
+			machi = true,
+			saikiNashi = true,
+		},
+		{
+			id = "TekiWana3",
+			gun = "Tekigun",
+			jonin = "KariGanziGen3",
+			hoshin = "Boei",
+			kyoten = "Toride11",
+			machi = true,
+			saikiNashi = true,
+		},
 	},
 	koritsuKa = { "MikataKyoten", "DasshutsuChi" },
 	shikenMejirushi = {
 		kukakuSizeX = 800,
-		kukakuSizeZ = 1300,
+		-- 南北は終盤の延長（九〜十一の砦と北へ移した脱出地点。2026-11-27）で 1300 から 2000 へ広げた（原点対称のまま）
+		kukakuSizeZ = 2000,
 		-- 前の灰箱（z -3000、南北 800）の北に、間を空けて置く
 		kariKukaku = { x = 0, z = -4500 },
 		-- 出撃地点はハヤテの陣の中に、北（一の門）を向けて並べる
@@ -598,7 +641,10 @@ definitions.Iga2Shin = {
 			Toride8 = { x = -100, z = -100, sizeX = 90, sizeZ = 90 },
 			Toride6 = { x = 100, z = -290, sizeX = 90, sizeZ = 90 },
 			Toride7 = { x = -120, z = -370, sizeX = 100, sizeZ = 100 },
-			DasshutsuChi = { x = -120, z = -560, sizeX = 80, sizeZ = 80 },
+			Toride9 = { x = -120, z = -560, sizeX = 90, sizeZ = 90 },
+			Toride10 = { x = 80, z = -560, sizeX = 90, sizeZ = 90 },
+			Toride11 = { x = 80, z = -750, sizeX = 100, sizeZ = 100 },
+			DasshutsuChi = { x = 80, z = -930, sizeX = 80, sizeZ = 80 },
 		},
 		tsunagari = {
 			{ kyotenA = "HayateJin", kyotenB = "Toride1", keiyuten = {} },
@@ -616,7 +662,10 @@ definitions.Iga2Shin = {
 				keiyuten = { { x = 230, z = -172 }, { x = 100, z = -172 } },
 			},
 			{ kyotenA = "Toride6", kyotenB = "Toride7", keiyuten = {} },
-			{ kyotenA = "Toride7", kyotenB = "DasshutsuChi", keiyuten = {} },
+			{ kyotenA = "Toride7", kyotenB = "Toride9", keiyuten = {} },
+			{ kyotenA = "Toride9", kyotenB = "Toride10", keiyuten = {} },
+			{ kyotenA = "Toride10", kyotenB = "Toride11", keiyuten = {} },
+			{ kyotenA = "Toride11", kyotenB = "DasshutsuChi", keiyuten = {} },
 		},
 		rakusekiChiten = {},
 		daikakeiChiiki = {},
@@ -624,7 +673,10 @@ definitions.Iga2Shin = {
 			{ id = "Mon1", x = 0, z = 440, haba = 40, kyotenA = "HayateJin", kyotenB = "Toride1", aki = true },
 			{ id = "Mon2", x = 230, z = 0, haba = 40, kyotenA = "Toride4", kyotenB = "Toride5", aki = false },
 			{ id = "Mon3", x = 100, z = -200, haba = 40, kyotenA = "Toride5", kyotenB = "Toride6", aki = false },
-			{ id = "Mon4", x = -120, z = -470, haba = 40, kyotenA = "Toride7", kyotenB = "DasshutsuChi", aki = false },
+			{ id = "Mon4", x = -120, z = -470, haba = 40, kyotenA = "Toride7", kyotenB = "Toride9", aki = false },
+			-- 五の門は開始時は開いていて、十一の砦へ入ると閉じる（罠）。六の門は将を 1 人倒すとアトザが外から開ける
+			{ id = "Mon5", x = 80, z = -655, haba = 40, kyotenA = "Toride10", kyotenB = "Toride11", aki = true },
+			{ id = "Mon6", x = 80, z = -845, haba = 40, kyotenA = "Toride11", kyotenB = "DasshutsuChi", aki = false },
 		},
 	},
 }

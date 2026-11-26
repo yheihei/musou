@@ -62,7 +62,18 @@ test(
 	function()
 		-- 伊賀2 の新しい配置は、咲耶・狐白・岩爺をどの出会いでも黙らせる（本人の依頼 2026-11-23「岩爺、咲耶、狐白の撤退
 		-- メッセージだけなし」）。岩爺の護衛と追手、前の灰箱は黙らせない
-		local MUGON = { "KariSakuya", "KariKohaku", "KariGanzi", "KariSakuyaAto", "KariKohakuAto", "KariGanziAto" }
+		-- 十一の砦の罠の岩爺 3 人（KariGanziGen1〜3。幻術。2026-11-27）も同じ
+		local MUGON = {
+			"KariSakuya",
+			"KariKohaku",
+			"KariGanzi",
+			"KariSakuyaAto",
+			"KariKohakuAto",
+			"KariGanziAto",
+			"KariGanziGen1",
+			"KariGanziGen2",
+			"KariGanziGen3",
+		}
 		for _, id in MUGON do
 			expect(Stages.mugonKa("Iga2Shin", id)).toBe(true)
 		end

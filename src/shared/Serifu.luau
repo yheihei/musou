@@ -90,6 +90,9 @@ local definitions: { [string]: string } = {
 	DankaiIga2ShinGobanGekiha = "五の砦の岩爺と上忍2人を撃破せよ！",
 	DankaiIga2ShinNanaban = "三の門を抜けて七の砦へ進め！",
 	DankaiIga2ShinNanabanGekiha = "岩爺・咲耶・狐白を撃破せよ！",
+	-- 終盤の延長（2026-11-27）。罠の番の間は罠を明かさない（脱出の段と同じ文）
+	DankaiIga2ShinWana = "最後の門を抜けて脱出せよ！",
+	DankaiIga2ShinWanaGekiha = "敵将を撃破せよ！",
 	DankaiIga2ShinDasshutsu = "最後の門を抜けて脱出せよ！",
 	-- 伊賀2 の新しい配置の戦闘中の台詞（本人が清書した台本「2. 伊賀の城 炎上」の台詞のとおり。2026-11-23。2026-11-24 09:24 の
 	-- 本人の改稿で 7 行を替えた。句読点・空白・「...」と「…」の使い分けも原文のまま。きっかけと話者は SenkyoSerifu.luau の
@@ -122,10 +125,25 @@ local definitions: { [string]: string } = {
 	Iga2ShinShion2 = "怪我はない？ 紫苑",
 	Iga2ShinKyushutsu = "これで四人そろったね。みんな！ 行くわよ！",
 	Iga2ShinGoban1 = "ひっ…三人も…！ こ、こっちを見てます…！",
-	Iga2ShinGoban2 = "岩爺！ どういうつもりだ！ 甲賀と伊賀が争う理由などない！",
+	-- 五の砦と七の砦の令と結の行は、本人の依頼 2026-11-27（岩爺への呼びかけをハヤテから娘の令へ。操られていると令が気づき、
+	-- 七の砦で咲耶も同じだと結と令が気づく。文は本人が承認した案）
+	Iga2ShinGoban2 = "お父様！ なんで…！？",
 	Iga2ShinGoban3 = "...",
+	Iga2ShinGoban4 = "目が虚ろ…。お父様、誰かに操られているのね",
 	Iga2ShinNanaban = "また あんたたち！？ 巻物はわたさない！",
+	Iga2ShinNanaban2 = "…咲耶も、様子がおかしい。母様、咲耶も同じよ！",
+	Iga2ShinNanaban3 = "ええ。二人とも、自分の意思じゃない",
 	Iga2ShinMon4 = "門が開いた！ 一番乗りはいただき〜！",
+	-- 終盤の延長（2026-11-27）の台詞。本人が承認した仮の文（NINJAMCP #013・#016 と伊賀1 の物語をもとにした案。本人の清書で
+	-- 替わる）。きっかけは SenkyoSerifu.luau の Iga2Shin
+	-- 罠が閉じた時（段 Wana が済んだ）: 結 → 令 → 岩爺の無言の字幕
+	Iga2ShinWana1 = "おじい様が、三人…！？",
+	Iga2ShinWana2 = "お父様の幻術よ。惑わされないで！",
+	Iga2ShinWana3 = "...",
+	-- アトザが門を開けた時（段 WanaGekiha が済んだ）: アトザの 3 行
+	Iga2ShinAtoza1 = "伊賀の忍、無事か！ 門は開けた、俺の兵に続け！",
+	Iga2ShinAtoza2 = "狐白まで伊賀を攻めるとは…。風魔はどうなっているんだ",
+	Iga2ShinAtoza3 = "アウンの不義理に、この始末だ。借りはここで返す！",
 	Iga2ShinDasshutsu = "全員いるね、よかった…。餡音、勝ち名乗りは後！",
 
 	-- 上忍の一時退避と最終離脱（TaihiSerifu.luau。#125 の PM判断 2026-11-05 21:22 の仮案。本人の確定前）。
@@ -199,8 +217,17 @@ local monogatariIds: { [string]: true } = {
 	Iga2ShinGoban1 = true,
 	Iga2ShinGoban2 = true,
 	Iga2ShinGoban3 = true,
+	Iga2ShinGoban4 = true,
 	Iga2ShinNanaban = true,
+	Iga2ShinNanaban2 = true,
+	Iga2ShinNanaban3 = true,
 	Iga2ShinMon4 = true,
+	Iga2ShinWana1 = true,
+	Iga2ShinWana2 = true,
+	Iga2ShinWana3 = true,
+	Iga2ShinAtoza1 = true,
+	Iga2ShinAtoza2 = true,
+	Iga2ShinAtoza3 = true,
 }
 
 Serifu.monogatariIds = monogatariIds

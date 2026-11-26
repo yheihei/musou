@@ -196,7 +196,8 @@ test(
 				end
 			end
 		end
-		expect(kazu).toBe(3)
+		-- 七の砦の 3 人と、十一の砦の罠の岩爺 3 人（2026-11-27）
+		expect(kazu).toBe(6)
 	end
 )
 

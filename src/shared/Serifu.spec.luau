@@ -48,7 +48,8 @@ test(
 			end
 		end
 		table.sort(mugon)
-		expect(mugon).toEqual({ "Iga2ShinGoban3", "Iga2ShinKaishi4" })
+		-- Iga2ShinWana3 は、十一の砦の罠の岩爺の無言の字幕（2026-11-27）
+		expect(mugon).toEqual({ "Iga2ShinGoban3", "Iga2ShinKaishi4", "Iga2ShinWana3" })
 		expect(Serifu.isMugonJimaku("Nowhere")).toBe(false)
 		-- 黙らせる人物が話者にできるのは、無言の字幕と、台本が書いた開始の狐白の一言だけ（本人の改稿 2026-11-24）
 		local ieru = {}
@@ -58,7 +59,13 @@ test(
 			end
 		end
 		table.sort(ieru)
-		expect(ieru).toEqual({ "Iga2ShinGoban3", "Iga2ShinKaishi3", "Iga2ShinKaishi4", "Iga2ShinKohakuSoguu" })
+		expect(ieru).toEqual({
+			"Iga2ShinGoban3",
+			"Iga2ShinKaishi3",
+			"Iga2ShinKaishi4",
+			"Iga2ShinKohakuSoguu",
+			"Iga2ShinWana3",
+		})
 		expect(Serifu.textOf("Iga2ShinKohakuSoguu")).toBe("邪魔。どいて。")
 		expect(Serifu.textOf("Iga2ShinKaishi3")).toBe("滅びの術の巻物...出しなさい...")
 		expect(Serifu.mugonGaIeru("Iga2ShinKaishi5")).toBe(false)
@@ -368,7 +375,8 @@ test(
 			expect(string.find(id, Serifu.SCENE_KUGIRI, 1, true)).toBe(nil)
 		end
 		expect(kazu).toBe(13)
-		expect(kazuShin).toBe(27)
+		-- 本人の台本の 27 行と、本人の依頼 2026-11-27 の 9 行（五の砦と七の砦の令と結の 3 行、終盤の延長の罠の 3 行とアトザの 3 行）
+		expect(kazuShin).toBe(36)
 		expect(Serifu.isMonogatari("Iga2ShinDasshutsu")).toBe(false)
 		expect(Serifu.isMonogatari("DankaiIga2ShinShurai")).toBe(false)
 		expect(Serifu.isMonogatari("MokuhyoAun")).toBe(false)

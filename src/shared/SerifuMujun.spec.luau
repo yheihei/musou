@@ -124,6 +124,8 @@ local IGA2SHIN: { [string]: string } = {
 	Iga2ShinGoban3 = "KariGanzi",
 	-- 初めて近づいたときの狐白の一言（本人の依頼 2026-11-24）。待っている間に狐白が最終離脱したら出さない
 	Iga2ShinKohakuSoguu = "KariKohaku",
+	-- 十一の砦の罠の岩爺の無言の字幕（2026-11-27）
+	Iga2ShinWana3 = "KariGanziGen1",
 }
 
 test(
@@ -138,7 +140,9 @@ test(
 				local izon = SerifuMujun.izonOf(id) :: SerifuMujun.Izon
 				expect(izon.kiki).toBe(false)
 				local jonin = IGA2SHIN[id]
-				for _, taijo in { "KariSakuya", "KariKohaku", "KariGanzi", "KariGanziAto", "KariGoei1", "Aun" } do
+				for _, taijo in
+					{ "KariSakuya", "KariKohaku", "KariGanzi", "KariGanziAto", "KariGanziGen1", "KariGoei1", "Aun" }
+				do
 					local speaker = jonin or "KariRei"
 					local riyu = SerifuMujun.riyuOf(id, speaker, jotai({ taijo }))
 					expect(riyu).toBe(if taijo == jonin then "Taijo" else nil)
@@ -148,7 +152,8 @@ test(
 			kazu += 1
 			expect(IGA1[id] ~= nil or table.find(IGA1_NOKOSU, id) ~= nil).toBe(true)
 		end
-		expect(shin).toBe(27)
+		-- 本人の台本の 27 行と、終盤の延長の仮の 4 行（2026-11-27）
+		expect(shin).toBe(36)
 		local hyo = 0
 		for _ in IGA1 do
 			hyo += 1

@@ -796,7 +796,18 @@ end)
 
 -- 仮の役の試験用の型（#194 の PM判断 2026-11-20 11:45）
 local KARI = Config.Kata.Kari :: Config.KariKataSection
-local KARI_YAKU = { "KariGanzi", "KariGanziAto", "KariKohaku", "KariKohakuAto", "KariSakuya", "KariSakuyaAto" }
+local KARI_YAKU = {
+	"KariGanzi",
+	"KariGanziAto",
+	-- 十一の砦の罠の岩爺 3 人（幻術。2026-11-27）
+	"KariGanziGen1",
+	"KariGanziGen2",
+	"KariGanziGen3",
+	"KariKohaku",
+	"KariKohakuAto",
+	"KariSakuya",
+	"KariSakuyaAto",
+}
 local KARI_KATA = { "KariGanziJutsu", "KariKohakuKawarimi", "KariSakuyaKuchiyose", "KariSakuyaNage" }
 
 -- 一覧の型 ID の並び
@@ -817,6 +828,9 @@ local SANNIN: { [string]: { string } } = {
 SANNIN.KariSakuyaAto = SANNIN.KariSakuya
 SANNIN.KariKohakuAto = SANNIN.KariKohaku
 SANNIN.KariGanziAto = SANNIN.KariGanzi
+for index = 1, 3 do
+	SANNIN[`KariGanziGen{index}`] = SANNIN.KariGanzi
+end
 
 test(
 	"試験用の型は既定では誰の一覧にも入らず、仮の役は人物の型だけを出して共通の型を出さない（#194）",

@@ -486,11 +486,11 @@ test("需要が超えた場面が記録の終わりで続いていれば、終�
 end)
 
 test(
-	"既定の上限 80 では、需要が旧既定の上限 40（場面の需要）を超えても上限に届いたことにはせず、届いたかは今の上限で数える（#76 の PM判断 2026-10-24 09:38）",
+	"既定の上限 160 では、需要が旧既定の上限 40（場面の需要）を超えても上限に届いたことにはせず、届いたかは今の上限で数える（#76 の PM判断 2026-10-24 09:38。上限は 2026-11-27 の本人の指示で 80 から 160）",
 	function()
 		local cap = Config.GeninKotai.MaxKotai
 		local p = Config.KotaiFuka
-		expect(cap).toBe(80)
+		expect(cap).toBe(160)
 		local juyo = KotaiFuka.newJuyo(p.JuyoShikii)
 		local kiroku = KotaiFuka.newTodokanai()
 		local function add(t: number, demand: number, present: number)
@@ -499,17 +499,17 @@ test(
 			KotaiFuka.addTodokanai(kiroku, KotaiFuka.todokanai(s), 0.5)
 			KotaiFuka.addJuyo(juyo, t, s, p.BamenJuyo, p.BamenMax, nil)
 		end
-		-- 需要 50 で 46 体（旧既定の 40 は超えたが、今の上限 80 には兵が足りずに届かない）
+		-- 需要 50 で 46 体（旧既定の 40 は超えたが、今の上限 160 には兵が足りずに届かない）
 		add(0, 50, 46)
-		-- 需要 95 で上限の 80 体
-		add(0.5, 95, 80)
-		-- 場面は需要が 40 を超えた続きの1つ。上限に届いたのは 80 体の判断だけ
+		-- 需要 190 で上限の 160 体
+		add(0.5, 190, 160)
+		-- 場面は需要が 40 を超えた続きの1つ。上限に届いたのは 160 体の判断だけ
 		expect(#juyo.bamen).toBe(1)
-		expect(juyo.bamen[1].juyo).toBe(95)
+		expect(juyo.bamen[1].juyo).toBe(190)
 		expect(kiroku.kaisu).toBe(2)
 		expect(kiroku.todoita).toBe(1)
-		-- 届かない 34 のうち、兵が足りない分は上限 80 と近くの兵数で決まる枠 50 の差の 30（判断の間隔 0.5 秒）
-		expect(kiroku.riyuByo.heisu).toBe(15)
+		-- 届かない 114 のうち、兵が足りない分は上限 160 と近くの兵数で決まる枠 50 の差の 110（判断の間隔 0.5 秒）
+		expect(kiroku.riyuByo.heisu).toBe(55)
 		-- 需要が今の上限以上だった判断も1回
 		expect(juyo.kaisu[table.find(p.JuyoShikii, cap) :: number]).toBe(1)
 	end

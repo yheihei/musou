@@ -13,6 +13,7 @@
 --   | JoninGekiha | 上忍 jonin が1度撃破された（軍団の予備兵で再起しても済んだまま。誰が倒してもよい） |
 --   | Totatsu | 出撃メンバーの誰かが、拠点 kyoten の中心から TotatsuHankei スタッド以内にいる |
 --   | JoninZenin | 上忍 joninList の全員が1度ずつ撃破された（順は問わない。#159 の PM判断 2026-11-20） |
+--   | JoninDareka | 上忍 joninList の誰か 1 人が1度撃破された（本人の指示 2026-11-27「敵将を1人倒すと開く」） |
 --   | Seiatsu | 拠点 kyotenList の全部が、1度ずつ味方軍に制圧された（順は問わない。取り返されても済んだまま） |
 -- - 同じ人物が別の段でもう1度出るときは、出会いごとにキャラクター ID を分ける（撃破の記録は ID ごと。Characters.luau の
 --   KariGanzi と KariGanziAto）。前の出会いの撃破で、後の出会いの段は済まない
@@ -43,12 +44,13 @@ local Config = require("./Config")
 local RemoteSchema = require("./RemoteSchema")
 
 export type Joken = {
-	shurui: "JoninGekiha" | "Totatsu" | "JoninZenin" | "Seiatsu",
+	shurui: "JoninGekiha" | "Totatsu" | "JoninZenin" | "JoninDareka" | "Seiatsu",
 	-- JoninGekiha: 撃破する上忍のキャラクター ID
 	jonin: string?,
 	-- Totatsu: たどり着く拠点 ID（半径は Config.luau の Dankai 節の TotatsuHankei）
 	kyoten: string?,
 	-- JoninZenin: 全員を撃破する上忍のキャラクター ID（1人以上）
+	-- JoninDareka: 誰か 1 人を撃破すれば済む上忍のキャラクター ID（1人以上）
 	joninList: { string }?,
 	-- Seiatsu: 全部を制圧する拠点 ID（1つ以上）
 	kyotenList: { string }?,
@@ -205,7 +207,28 @@ local definitions: { [string]: Teigi } = {
 				},
 				koka = { { shurui = "MonAkeru", mon = "Mon4" } },
 			},
-			-- p5: 最後の門を抜けて脱出地点へ着く → 勝ち
+			-- 罠（本人の指示 2026-11-27）: 九の砦・十の砦を抜けて十一の砦へ入る → 五の門が閉じ、岩爺が 3 人出る（幻術）。
+			-- 目標の文は罠を明かさない（脱出の段と同じ文）
+			{
+				id = "Wana",
+				mokuhyo = "DankaiIga2ShinWana",
+				joken = { shurui = "Totatsu", kyoten = "Toride11" },
+				koka = {
+					{ shurui = "MonShimeru", mon = "Mon5" },
+					{ shurui = "Shutsugen", butai = { "TekiWana1", "TekiWana2", "TekiWana3" } },
+				},
+			},
+			-- 罠: 3 人のうち 1 人を倒す → 外のアトザが六の門を開け（tsuiju のアトザが動き出す）、五の門も開く
+			{
+				id = "WanaGekiha",
+				mokuhyo = "DankaiIga2ShinWanaGekiha",
+				joken = {
+					shurui = "JoninDareka",
+					joninList = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" },
+				},
+				koka = { { shurui = "MonAkeru", mon = "Mon6" }, { shurui = "MonAkeru", mon = "Mon5" } },
+			},
+			-- p5: 六の門を抜けて脱出地点へ着く → 勝ち
 			{
 				id = "Dasshutsu",
 				mokuhyo = "DankaiIga2ShinDasshutsu",
@@ -218,6 +241,9 @@ local definitions: { [string]: Teigi } = {
 			{ id = "KariYui", kyoten = "MikataKyoten", dan = "Shurai" },
 			{ id = "KariAnne", kyoten = "Toride3", seiatsu = "Toride3" },
 			{ id = "KariShion", kyoten = "Toride4", seiatsu = "Toride4" },
+			-- アトザ（風魔）は、六の門の外の脱出地点で待ち、罠の将が 1 人倒れたら門を開けて味方として動き出す
+			-- （本人の指示 2026-11-27「アトザが外から扉を開けて共闘 → 脱出成功」）
+			{ id = "Atoza", kyoten = "DasshutsuChi", dan = "WanaGekiha" },
 		},
 		-- 令・結・餡音・紫苑とハヤテは、プレイヤーを追わない。脱出へ続く敵軍の拠点を順に狙う（本人の依頼 2026-11-24
 		-- 「護衛追従ではなく、既存の門・物語・脱出条件を変えずに脱出につながる敵拠点を順に狙う」）。並びの先頭から、
@@ -227,7 +253,12 @@ local definitions: { [string]: Teigi } = {
 		--   順に攻めて味方拠点へ
 		-- - 救出: 結は三の砦の餡音へ、令は四の砦の紫苑へ（台詞の受け持ちと同じ組）。助けた餡音・紫苑は、もう片方の砦へ救援に
 		--   向かう。先の砦が済んでいれば、残った砦へ。ハヤテは三の砦から
-		-- - 五の砦から先: 五の砦・六の砦・七の砦・脱出地点の順。到達の段が済むたびに、その手前の拠点を並びから外す
+		-- - 五の砦から先: 五の砦・六の砦・七の砦・九の砦・十の砦・十一の砦・脱出地点の順。到達の段が済むたびに、その手前の
+		--   拠点を並びから外す
+		-- - 罠の将を倒す段の間は五の門が閉じているので、門の南に残った人物とハヤテは門の手前で待つ（段が済むと開く）
+		-- - 脱出: アトザは脱出地点から十一の砦へ入って共闘する（アトザが動き出すのは罠の将を倒す段が済んだ後なので、
+		--   アトザの並びは脱出の段にだけ書く）。並びは十一の砦だけにする（脱出地点を後ろに並べると、十一の砦が先に
+		--   落ちていたとき、残った将へ向かわずに脱出地点から動かない。Tsuiju.shinroOf の 2 と 3）
 		gunMokuhyo = {
 			Shurai = { kyoten = { "MikataKyoten" }, shuryo = { "Toride1", "Toride2", "MikataKyoten" } },
 			Kyushutsu = {
@@ -239,11 +270,17 @@ local definitions: { [string]: Teigi } = {
 					KariShion = { "Toride3", "Toride4" },
 				},
 			},
-			Goban = { kyoten = { "Toride5", "Toride6", "Toride7", "DasshutsuChi" } },
-			GobanGekiha = { kyoten = { "Toride5", "Toride6", "Toride7", "DasshutsuChi" } },
-			Nanaban = { kyoten = { "Toride6", "Toride7", "DasshutsuChi" } },
-			NanabanGekiha = { kyoten = { "Toride7", "DasshutsuChi" } },
-			Dasshutsu = { kyoten = { "DasshutsuChi" } },
+			Goban = {
+				kyoten = { "Toride5", "Toride6", "Toride7", "Toride9", "Toride10", "Toride11", "DasshutsuChi" },
+			},
+			GobanGekiha = {
+				kyoten = { "Toride5", "Toride6", "Toride7", "Toride9", "Toride10", "Toride11", "DasshutsuChi" },
+			},
+			Nanaban = { kyoten = { "Toride6", "Toride7", "Toride9", "Toride10", "Toride11", "DasshutsuChi" } },
+			NanabanGekiha = { kyoten = { "Toride7", "Toride9", "Toride10", "Toride11", "DasshutsuChi" } },
+			Wana = { kyoten = { "Toride9", "Toride10", "Toride11", "DasshutsuChi" } },
+			WanaGekiha = { kyoten = { "Toride11", "DasshutsuChi" } },
+			Dasshutsu = { kyoten = { "DasshutsuChi" }, hito = { Atoza = { "Toride11" } } },
 		},
 	},
 }
@@ -495,7 +532,8 @@ function Dankai.nokoriOf(state: State): { string }
 	if joken.shurui == "JoninGekiha" and joken.jonin and not state.gekiha[joken.jonin] then
 		table.insert(result, joken.jonin)
 	end
-	for _, id in if joken.shurui == "JoninZenin" then joken.joninList or {} else {} do
+	-- 誰か 1 人の段も、済むまでは全員が対象（1 人倒れたら段が済むので、残りを示す間は無い）
+	for _, id in if joken.shurui == "JoninZenin" or joken.shurui == "JoninDareka" then joken.joninList or {} else {} do
 		if not state.gekiha[id] then
 			table.insert(result, id)
 		end
@@ -575,6 +613,13 @@ local function sundaKa(state: State, dan: Dan, totatsu: boolean): boolean
 			end
 		end
 		return #list > 0
+	elseif joken.shurui == "JoninDareka" then
+		for _, id in joken.joninList or {} do
+			if state.gekiha[id] then
+				return true
+			end
+		end
+		return false
 	elseif joken.shurui == "Seiatsu" then
 		local list = joken.kyotenList or {}
 		for _, id in list do
@@ -710,7 +755,7 @@ function Dankai.check(
 						`{stageId} の段 {dan.id} の拠点 {tostring(joken.kyoten)} が配置に無い`
 					)
 				end
-			elseif joken.shurui == "JoninZenin" then
+			elseif joken.shurui == "JoninZenin" or joken.shurui == "JoninDareka" then
 				if not joken.joninList or #joken.joninList == 0 then
 					table.insert(problems, `{stageId} の段 {dan.id} の上忍が無い`)
 				end

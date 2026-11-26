@@ -317,7 +317,8 @@ test(
 				expect(Characters.senjoNameOf(id, "Tekigun", false)).toBe(character.displayName)
 			end
 		end
-		expect(count).toBe(15)
+		-- 十一の砦の罠の岩爺 3 人（KariGanziGen1〜3。2026-11-27）で 15 から 18
+		expect(count).toBe(18)
 		expect(Characters.senjoNameOf("KariGanzi", "Tekigun", true)).toBe("敵首領 岩爺")
 	end
 )
@@ -340,7 +341,11 @@ test(
 				expect(Characters.honninOf(id)).toBe(id)
 			end
 		end
-		expect(count).toBe(3)
+		-- 七の砦の 3 人と、十一の砦の罠の岩爺 3 人（幻術。2026-11-27）
+		expect(count).toBe(6)
+		for index = 1, 3 do
+			expect(Characters.honninOf(`KariGanziGen{index}`)).toBe("KariGanzi")
+		end
 		expect(Characters.honninOf("Inai")).toBe("Inai")
 	end
 )

@@ -23,8 +23,12 @@ test(
 			table.insert(ids, hito.id)
 			expect(Characters.get(hito.id) ~= nil).toBe(true)
 		end
-		expect(ids).toEqual({ "KariRei", "KariYui", "KariAnne", "KariShion" })
+		-- 5 人目はアトザ（罠の将を 1 人倒した段で付く。付く前は脱出地点に 1 人で立つ。本人の指示 2026-11-27）
+		expect(ids).toEqual({ "KariRei", "KariYui", "KariAnne", "KariShion", "Atoza" })
 		expect({ hitobito[1].ban, hitobito[2].ban, hitobito[3].ban, hitobito[4].ban }).toEqual({ 1, 2, 3, 4 })
+		expect({ hitobito[5].ban, hitobito[5].tachiBan, hitobito[5].tachiKazu }).toEqual({ 5, 1, 1 })
+		expect(hitobito[5].teigi).toEqual({ id = "Atoza", kyoten = "DasshutsuChi", dan = "WanaGekiha" })
+		expect(Tsuiju.butaiIdOf("Atoza")).toBe("GoeiAtoza")
 		expect({ hitobito[1].tachiBan, hitobito[1].tachiKazu }).toEqual({ 1, 2 })
 		expect({ hitobito[2].tachiBan, hitobito[2].tachiKazu }).toEqual({ 2, 2 })
 		expect({ hitobito[3].tachiBan, hitobito[3].tachiKazu }).toEqual({ 1, 1 })
@@ -546,16 +550,37 @@ test(
 				expect(mokuhyo("GobanGekiha", hitoId, mikata)).toBe("Toride5")
 				expect(mokuhyo("Nanaban", hitoId, mikata)).toBe("Toride6")
 				expect(mokuhyo("NanabanGekiha", hitoId, mikata)).toBe("Toride7")
+				-- 終盤の延長（2026-11-27）: 九の砦・十の砦・十一の砦を順に。罠の将を倒す段は十一の砦（五の門の向こう）
+				expect(mokuhyo("Wana", hitoId, mikata)).toBe("Toride9")
+				expect(mokuhyo("WanaGekiha", hitoId, mikata)).toBe("Toride11")
 				expect(mokuhyo("Dasshutsu", hitoId, mikata)).toBe("DasshutsuChi")
 			end
+			expect(mokuhyo("Wana", hitoId, { Toride9 = true })).toBe("Toride10")
+			expect(mokuhyo("Wana", hitoId, { Toride9 = true, Toride10 = true })).toBe("Toride11")
+			expect(mokuhyo("WanaGekiha", hitoId, { Toride11 = true })).toBe("DasshutsuChi")
 			expect(mokuhyo("Goban", hitoId, { Toride5 = true })).toBe("Toride6")
 			expect(mokuhyo("GobanGekiha", hitoId, { Toride5 = true, Toride6 = true })).toBe("Toride7")
 			expect(mokuhyo("Nanaban", hitoId, { Toride6 = true })).toBe("Toride7")
-			expect(mokuhyo("Nanaban", hitoId, { Toride6 = true, Toride7 = true })).toBe("DasshutsuChi")
+			expect(mokuhyo("Nanaban", hitoId, { Toride6 = true, Toride7 = true })).toBe("Toride9")
 			-- 六の砦を落とさずに七の砦へ着いた後は、六の砦へ戻らない
 			expect(mokuhyo("NanabanGekiha", hitoId, {})).toBe("Toride7")
-			expect(mokuhyo("NanabanGekiha", hitoId, { Toride7 = true })).toBe("DasshutsuChi")
+			expect(mokuhyo("NanabanGekiha", hitoId, { Toride7 = true })).toBe("Toride9")
 		end
+		-- アトザは、動き出す脱出の段で、脱出地点から十一の砦へ入って共闘する。十一の砦を味方軍が先に落としていても
+		-- 十一の砦（脱出地点から動かないままにしない）
+		expect(mokuhyo("Dasshutsu", "Atoza", {})).toBe("Toride11")
+		expect(mokuhyo("Dasshutsu", "Atoza", { Toride11 = true })).toBe("Toride11")
+		-- 進路（Tsuiju.shinroOf）: 脱出地点にいるアトザは、十一の砦がまだなら砦へ、落ちていれば残った岩爺へ、誰もいなければ砦へ
+		local narabiAtoza = Tsuiju.shinroNarabiOf(teigi.gunMokuhyo.Dasshutsu, "Atoza") :: { string }
+		expect(narabiAtoza).toEqual({ "Toride11" })
+		local ima = { x = 80, z = -930 }
+		local ganzi = { { id = "KariGanziGen2", x = 80, z = -750, kotai = false } }
+		local function atozaSaki(sunda: boolean, sho: { Tsuiju.ShinroSho }): Tsuiju.Shinro?
+			return Tsuiju.shinroOf(ima, { { id = "Toride11", x = 80, z = -750, sunda = sunda } }, sho, {}, nil, 16)
+		end
+		expect((atozaSaki(false, ganzi) :: Tsuiju.Shinro).id).toBe("Toride11")
+		expect(atozaSaki(true, ganzi)).toEqual({ shurui = "Sho", id = "KariGanziGen2", x = 80, z = -750 })
+		expect((atozaSaki(true, {}) :: Tsuiju.Shinro).id).toBe("Toride11")
 		-- 目標の無い段（全部済んだ後）は nil。呼ぶ側が前の目標のままにする
 		expect(Tsuiju.mokuhyoKyotenOf(nil, "KariRei", function()
 			return false
@@ -734,11 +759,28 @@ test(
 		local hyo = teigi.gunMokuhyo :: { [string]: Dankai.GunMokuhyo }
 		expect(Tsuiju.shinroNarabiOf(nil, "KariRei")).toBe(nil)
 		expect(Tsuiju.shinroNarabiOf(hyo.Kyushutsu, "KariRei")).toEqual({ "Toride4", "Toride3" })
-		expect(Tsuiju.shinroNarabiOf(hyo.Goban, "KariRei")).toEqual({ "Toride5", "Toride6", "Toride7", "DasshutsuChi" })
+		expect(Tsuiju.shinroNarabiOf(hyo.Goban, "KariRei")).toEqual({
+			"Toride5",
+			"Toride6",
+			"Toride7",
+			"Toride9",
+			"Toride10",
+			"Toride11",
+			"DasshutsuChi",
+		})
+		expect(Tsuiju.shinroNarabiOf(hyo.Dasshutsu, "Atoza")).toEqual({ "Toride11" })
+		expect(Tsuiju.shinroNarabiOf(hyo.Dasshutsu, "KariRei")).toEqual({ "DasshutsuChi" })
 		-- ハヤテは、襲来の段は陣から一の砦・二の砦を順に攻めて味方拠点へ。ほかの段は 4 人と同じ並び
 		expect(Tsuiju.shinroNarabiOf(hyo.Shurai, nil)).toEqual({ "Toride1", "Toride2", "MikataKyoten" })
 		expect(Tsuiju.shinroNarabiOf(hyo.Kyushutsu, nil)).toEqual({ "Toride3", "Toride4" })
-		expect(Tsuiju.shinroNarabiOf(hyo.Nanaban, nil)).toEqual({ "Toride6", "Toride7", "DasshutsuChi" })
+		expect(Tsuiju.shinroNarabiOf(hyo.Nanaban, nil)).toEqual({
+			"Toride6",
+			"Toride7",
+			"Toride9",
+			"Toride10",
+			"Toride11",
+			"DasshutsuChi",
+		})
 	end
 )
 

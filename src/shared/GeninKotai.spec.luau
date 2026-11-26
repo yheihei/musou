@@ -721,18 +721,19 @@ test(
 )
 
 test(
-	"既定の上限 80・割合 0.25 では、離れた1人の取り分 80・味方軍の上限 20、2人は 40・10 ずつ、3人は 27・27・26 で 6 ずつ、4人は 20・5 ずつで、両軍の目標の合計は上限ちょうど（#76 の PM判断 2026-10-24 09:38）。既定の共用枠は 4・2・1・1 で、増援・伏兵のいない間の味方軍の目標は 16・8・5・4（#181 の PM判断 2026-10-24 09:52 の見直し条件）",
+	"既定の上限 160・割合 0.25 では、離れた1人の取り分 160・味方軍の上限 40、2人は 80・20 ずつ、3人は 54・53・53 で 13 ずつ、4人は 40・10 ずつで、両軍の目標の合計は上限ちょうど（#76 の PM判断 2026-10-24 09:38。上限は 2026-11-27 の本人の指示で 80 から 160）。既定の共用枠は 4・4・2・2 で、増援・伏兵のいない間の味方軍の目標は 36・16・11・8（#181 の PM判断 2026-10-24 09:52 の見直し条件）",
 	function()
 		local p = Config.GeninKotai
-		expect(p.MaxKotai).toBe(80)
+		expect(p.MaxKotai).toBe(160)
 		expect(p.MikataRate).toBe(0.25)
 		-- 人数ごとの、まとまりの順の取り分と味方軍の上限。パーティーの上限の人数まで。
-		-- 3人は 80 を割り切れず、端数の 2 は先のまとまりから1つずつ足す（KotaiHaibun.split）
+		-- 3人は 160 を割り切れず、端数の 1 は先のまとまりへ足す（KotaiHaibun.split）。味方軍の上限は 54・53 のどちらも
+		-- 切り捨てて 13。共用枠は min(4, floor(味方軍の上限 × 0.2)) で、40 と 20 は 4、13 と 10 は 2
 		local expected = {
-			{ shares = { 80 }, mikataCap = 20, kyoyo = 4 },
-			{ shares = { 40, 40 }, mikataCap = 10, kyoyo = 2 },
-			{ shares = { 27, 27, 26 }, mikataCap = 6, kyoyo = 1 },
-			{ shares = { 20, 20, 20, 20 }, mikataCap = 5, kyoyo = 1 },
+			{ shares = { 160 }, mikataCap = 40, kyoyo = 4 },
+			{ shares = { 80, 80 }, mikataCap = 20, kyoyo = 4 },
+			{ shares = { 54, 53, 53 }, mikataCap = 13, kyoyo = 2 },
+			{ shares = { 40, 40, 40, 40 }, mikataCap = 10, kyoyo = 2 },
 		}
 		expect(#expected).toBe(Config.Party.MaxMembers)
 		for count, case in expected do
@@ -742,9 +743,9 @@ test(
 			for index = 1, count do
 				local x = (index - 1) * 400
 				table.insert(members, { id = `P{index}`, x = x, z = 0 })
-				-- 1人ずつ、近くに味方軍の部隊（兵数 40）と敵軍の部隊（兵数 90）がいる
-				table.insert(butai, mikata(`m{index}`, x, 40, 40))
-				table.insert(butai, teki(`t{index}`, x, -40, 90))
+				-- 1人ずつ、近くに味方軍の部隊（兵数 80）と敵軍の部隊（兵数 180）がいる（どちらも1人の枠より多い）
+				table.insert(butai, mikata(`m{index}`, x, 40, 80))
+				table.insert(butai, teki(`t{index}`, x, -40, 180))
 			end
 			local plan = GeninKotai.planWaku(butai, members, p.MaxKotai, p.MikataRate, PARAMS)
 			expect(#plan.groups).toBe(count)
@@ -1225,47 +1226,44 @@ test(
 )
 
 test(
-	"模擬: 既定の値（上限 80・割合 0.25・返却 2）で共用枠を切ると（SetKyoyoWaku off）、1人の近くの敵軍が上限まで出ていると、味方軍は 2 体ずつ返させて 20 体まで出て敵軍は 60 体になり、撃破で空いた枠は味方軍に先に回る（#76 の PM判断 2026-10-24 09:38）",
+	"模擬: 既定の値（上限 160・割合 0.25・返却 2）で共用枠を切ると（SetKyoyoWaku off）、1人の近くの敵軍が上限まで出ていると、味方軍は 2 体ずつ返させて 40 体まで出て敵軍は 120 体になり、撃破で空いた枠は味方軍に先に回る（#76 の PM判断 2026-10-24 09:38。上限は 2026-11-27 の本人の指示で 80 から 160）",
 	function()
 		local p = Config.GeninKotai
 		local sim = newSim(ONE, {
-			{ id = "M", gun = "Mikatagun", x = 0, z = 110, heisu = 40, present = 0 },
-			{ id = "T", gun = "Tekigun", x = 0, z = -110, heisu = 120, present = 80 },
+			{ id = "M", gun = "Mikatagun", x = 0, z = 110, heisu = 80, present = 0 },
+			{ id = "T", gun = "Tekigun", x = 0, z = -110, heisu = 240, present = 160 },
 		})
 		sim.settei = { cap = p.MaxKotai, rate = p.MikataRate, step = p.MikataReclaimStep, maxPerTick = p.MaxPerTick }
 		local history = {}
-		for _ = 1, 11 do
+		for _ = 1, 21 do
 			simStep(sim)
 			table.insert(history, presentOf(sim))
 			-- 両軍の合計は上限を、味方軍は 1人の味方軍の枠を超えない
 			expect(sim.butai[1].present + sim.butai[2].present <= p.MaxKotai).toBe(true)
 			expect(sim.butai[1].present <= math.floor(p.MaxKotai * p.MikataRate + 1e-9)).toBe(true)
 		end
-		-- 味方軍の目標 20 は step の倍数なので、10 回の判断で 2 体ずつ返させて届く
-		expect(history).toEqual({
-			{ M = 2, T = 78 },
-			{ M = 4, T = 76 },
-			{ M = 6, T = 74 },
-			{ M = 8, T = 72 },
-			{ M = 10, T = 70 },
-			{ M = 12, T = 68 },
-			{ M = 14, T = 66 },
-			{ M = 16, T = 64 },
-			{ M = 18, T = 62 },
-			{ M = 20, T = 60 },
-			{ M = 20, T = 60 },
-		})
+		-- 味方軍の目標 40 は step の倍数なので、20 回の判断で 2 体ずつ返させて届く（{ M = 2, T = 158 } から
+		-- { M = 40, T = 120 } まで。21 回目は変わらない）
+		local kitai = {}
+		for kai = 1, 21 do
+			local m = math.min(kai * 2, 40)
+			table.insert(kitai, { M = m, T = 160 - m })
+		end
+		expect(kitai[1]).toEqual({ M = 2, T = 158 })
+		expect(kitai[20]).toEqual({ M = 40, T = 120 })
+		expect(kitai[21]).toEqual({ M = 40, T = 120 })
+		expect(history).toEqual(kitai)
 		expect(sim.requests.counts.M).toBe(nil)
 		-- 両軍の個体が倒れたら兵数も減る。空いた枠は味方軍に先に回り（その判断では敵軍を補充しない）、次の判断で敵軍が戻る
 		simKill(sim, "T", 5)
 		simKill(sim, "M", 3)
 		local _, stopped = simStep(sim)
 		expect(stopped).toEqual({ true })
-		expect(presentOf(sim)).toEqual({ M = 20, T = 55 })
+		expect(presentOf(sim)).toEqual({ M = 40, T = 115 })
 		simStep(sim)
-		expect(presentOf(sim)).toEqual({ M = 20, T = 60 })
-		expect(simButai(sim, "M").heisu).toBe(37)
-		expect(simButai(sim, "T").heisu).toBe(115)
+		expect(presentOf(sim)).toEqual({ M = 40, T = 120 })
+		expect(simButai(sim, "M").heisu).toBe(77)
+		expect(simButai(sim, "T").heisu).toBe(235)
 	end
 )
 
@@ -1897,9 +1895,10 @@ test(
 	end
 )
 
-test("Config の上限は数十体で、出し入れの距離は実体化圏の中", function()
+test("Config の上限は 10〜200 体で、出し入れの距離は実体化圏の中", function()
 	local p = Config.GeninKotai
-	expect(p.MaxKotai >= 10 and p.MaxKotai <= 100).toBe(true)
+	-- 前は数十体（100 まで）の範囲で見ていた。2026-11-27 の本人の指示で 160 にしたので、200 までに広げた
+	expect(p.MaxKotai >= 10 and p.MaxKotai <= 200).toBe(true)
 	expect(p.MaxPerTick >= 1).toBe(true)
 	-- 出現の半径の縁で出すときは、視界の中でも出してよい距離（遠くて目立たない）
 	expect(p.PopDistance < Config.Jittaikaken.AppearRadius).toBe(true)
@@ -2354,7 +2353,7 @@ local function kyoyoPlanOf(butai: { GeninKotai.ButaiState }, members: { KotaiHai
 	)
 end
 
--- 既定の上限 80・割合 0.25・返却 2・1回の判断で 8 体の模擬。kyoyo を省くと共用枠なし（共用枠の前と同じ）
+-- 旧既定（2026-11-27 まで）の上限 80・割合 0.25・返却 2・1回の判断で 8 体の模擬。kyoyo を省くと共用枠なし（共用枠の前と同じ）
 local function kyoyoSim(butai: { SimButai }, kyoyo: GeninKotai.Kyoyo?): Sim
 	local sim = newSim(ONE, butai)
 	sim.settei = { cap = 80, rate = RATE, step = STEP, maxPerTick = MAX_PER_TICK }
@@ -2727,31 +2726,31 @@ test(
 )
 
 test(
-	"模擬: 既定の値（上限 80・割合 0.25・返却 2・共用枠 4）では、増援・伏兵のいない間、1人の近くの味方軍は 2 体ずつ返させて 16 体まで出て、使われていない共用枠の分も敵軍が使い 64 体（両軍の合計は 80 のまま）。伏兵が来たら視界の外の敵軍から 2 体ずつ返させて 4 体出る",
+	"模擬: 既定の値（上限 160・割合 0.25・返却 2・共用枠 4。上限は 2026-11-27 の本人の指示で 80 から 160）では、増援・伏兵のいない間、1人の近くの味方軍は 2 体ずつ返させて 36 体まで出て、使われていない共用枠の分も敵軍が使い 124 体（両軍の合計は 160 のまま）。伏兵が来たら視界の外の敵軍から 2 体ずつ返させて 4 体出る",
 	function()
 		local p = Config.GeninKotai
 		local sim = kyoyoSim({
-			{ id = "M", gun = "Mikatagun", x = 0, z = 110, heisu = 40, present = 0 },
-			{ id = "T", gun = "Tekigun", x = 0, z = -110, heisu = 120, present = 80 },
+			{ id = "M", gun = "Mikatagun", x = 0, z = 110, heisu = 80, present = 0 },
+			{ id = "T", gun = "Tekigun", x = 0, z = -110, heisu = 240, present = 160 },
 		}, { waku = p.KyoyoWaku, wariai = p.KyoyoWariai })
 		sim.settei = { cap = p.MaxKotai, rate = p.MikataRate, step = p.MikataReclaimStep, maxPerTick = p.MaxPerTick }
 		local history = {}
-		for _ = 1, 9 do
+		for _ = 1, 19 do
 			simStep(sim)
 			table.insert(history, presentOf(sim))
 			expect(simTotal(sim)).toBe(p.MaxKotai)
 		end
-		expect(history).toEqual({
-			{ M = 2, T = 78 },
-			{ M = 4, T = 76 },
-			{ M = 6, T = 74 },
-			{ M = 8, T = 72 },
-			{ M = 10, T = 70 },
-			{ M = 12, T = 68 },
-			{ M = 14, T = 66 },
-			{ M = 16, T = 64 },
-			{ M = 16, T = 64 },
-		})
+		-- 味方軍の上限 40 から共用枠 4 を除いた 36 まで、18 回の判断で 2 体ずつ（{ M = 2, T = 158 } から
+		-- { M = 36, T = 124 } まで。19 回目は変わらない）
+		local kitai = {}
+		for kai = 1, 19 do
+			local m = math.min(kai * 2, 36)
+			table.insert(kitai, { M = m, T = 160 - m })
+		end
+		expect(kitai[1]).toEqual({ M = 2, T = 158 })
+		expect(kitai[18]).toEqual({ M = 36, T = 124 })
+		expect(kitai[19]).toEqual({ M = 36, T = 124 })
+		expect(history).toEqual(kitai)
 		-- M は視界の中で戦っていて戻せない。伏兵 F（兵 20）が奇襲すると、視界の外の敵軍から 2 体ずつ返させて共用枠の 4 体まで出る
 		sim.seen.M = true
 		table.insert(sim.butai, { id = "F", gun = "Mikatagun", x = 0, z = 90, heisu = 20, present = 0 })
@@ -2763,16 +2762,16 @@ test(
 			expect(simTotal(sim)).toBe(p.MaxKotai)
 		end
 		expect(after).toEqual({
-			{ M = 16, T = 62, F = 2 },
-			{ M = 16, T = 60, F = 4 },
-			{ M = 16, T = 60, F = 4 },
+			{ M = 36, T = 122, F = 2 },
+			{ M = 36, T = 120, F = 4 },
+			{ M = 36, T = 120, F = 4 },
 		})
 	end
 )
 
 test(
 	"模擬: 既定の値で、伊賀1の開始時の両軍の部隊（#117 の PM判断 2026-11-04 09:02 の後で味方軍は配置 120、敵軍は配置 519）がみな1人の"
-		.. "近くにいても、出ている個体は両軍の合計で上限 80 を超えず、味方軍は共用枠を除く 16 体まで（敵軍の兵が増えても上限と"
+		.. "近くにいても、出ている個体は両軍の合計で上限 160 を超えず、味方軍は共用枠を除く 36 体まで（敵軍の兵が増えても上限と"
 		.. "味方軍の枠は変わらない）",
 	function()
 		local p = Config.GeninKotai
@@ -2806,11 +2805,12 @@ test(
 		for _ = 1, 30 do
 			simStep(sim)
 			expect(simTotal(sim) <= p.MaxKotai).toBe(true)
-			expect(mikataOf() <= 16).toBe(true)
+			expect(mikataOf() <= 36).toBe(true)
 		end
-		expect(p.MaxKotai).toBe(80)
-		expect(simTotal(sim)).toBe(80)
-		expect(mikataOf()).toBe(16)
+		-- 上限は 2026-11-27 の本人の指示で 80 から 160。味方軍は上限 40（160 × 0.25）から共用枠 4 を除く 36
+		expect(p.MaxKotai).toBe(160)
+		expect(simTotal(sim)).toBe(160)
+		expect(mikataOf()).toBe(36)
 	end
 )
 

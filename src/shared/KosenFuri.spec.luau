@@ -236,6 +236,10 @@ test(
 			KariKohakuAto = { kata = { "KohakuKesa", "KohakuOroshi" }, todoku = 12 },
 			KariGanzi = { kata = { "GanziHarai", "GanziKatsu" }, todoku = 12 },
 			KariGanziAto = { kata = { "GanziHarai", "GanziKatsu" }, todoku = 12 },
+			-- 十一の砦の罠の岩爺 3 人（幻術。2026-11-27）も同じ表
+			KariGanziGen1 = { kata = { "GanziHarai", "GanziKatsu" }, todoku = 12 },
+			KariGanziGen2 = { kata = { "GanziHarai", "GanziKatsu" }, todoku = 12 },
+			KariGanziGen3 = { kata = { "GanziHarai", "GanziKatsu" }, todoku = 12 },
 		}
 		local sho: { [string]: string? } = { Jonin = nil }
 		for id in Config.Kata.Kojin or {} do

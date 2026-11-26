@@ -1044,7 +1044,8 @@ test(
 		expect(haichi.koritsuKa).toEqual({ "MikataKyoten", "DasshutsuChi" })
 		-- 歩く道（tsunagari）だけでは、一〜三の砦は切れたまま（道を足していない）
 		expect(koritsuOf(haichi, haichi.tsunagari).Tekigun).toEqual({ "Toride1", "Toride2", "Toride3" })
-		expect(#haichi.tsunagari).toBe(10)
+		-- 終盤の延長（2026-11-27）の九・十・十一の砦は、七の砦から道でつながるので兵站だけのつながりは足していない
+		expect(#haichi.tsunagari).toBe(13)
 		for _, tsunagari in haichi.heitanTsunagari or {} do
 			local key = Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)
 			for _, michi in haichi.tsunagari do
@@ -1123,6 +1124,96 @@ test(
 )
 
 test(
+	"Iga2Shin の終盤の延長: 七の砦の先に九・十・十一の砦と北へ移した脱出地点が並び、五の門（開始時は開）と六の門（閉）が十一の砦を挟む（本人の指示 2026-11-27）",
+	function()
+		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
+		expect(Haichi.validate(haichi, Stages.get("Iga2Shin") :: Stages.Stage)).toEqual({})
+		expect(mejirushi.kukakuSizeX).toBe(800)
+		expect(mejirushi.kukakuSizeZ).toBe(2000)
+		expect(mejirushi.kyoten.Toride9).toEqual({ x = -120, z = -560, sizeX = 90, sizeZ = 90 })
+		expect(mejirushi.kyoten.Toride10).toEqual({ x = 80, z = -560, sizeX = 90, sizeZ = 90 })
+		expect(mejirushi.kyoten.Toride11).toEqual({ x = 80, z = -750, sizeX = 100, sizeZ = 100 })
+		expect(mejirushi.kyoten.DasshutsuChi).toEqual({ x = 80, z = -930, sizeX = 80, sizeZ = 80 })
+		local gun: { [string]: string } = {}
+		local namae: { [string]: string } = {}
+		for _, kyoten in haichi.kyoten do
+			gun[kyoten.id] = kyoten.gun
+			namae[kyoten.id] = kyoten.name
+		end
+		expect({ gun.Toride9, gun.Toride10, gun.Toride11, gun.DasshutsuChi }).toEqual({
+			"Tekigun",
+			"Tekigun",
+			"Tekigun",
+			"Mikatagun",
+		})
+		expect({ namae.Toride9, namae.Toride10, namae.Toride11 }).toEqual({ "九の砦", "十の砦", "十一の砦" })
+		-- 道は 七の砦 — 九の砦 — 十の砦 — 十一の砦 — 脱出地点 の一本道
+		local michi: { [string]: boolean } = {}
+		for _, tsunagari in haichi.tsunagari do
+			michi[Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)] = true
+		end
+		for _, pair in
+			{
+				{ "Toride7", "Toride9" },
+				{ "Toride9", "Toride10" },
+				{ "Toride10", "Toride11" },
+				{ "Toride11", "DasshutsuChi" },
+			}
+		do
+			expect(michi[Haichi.pairKey(pair[1], pair[2])]).toBe(true)
+		end
+		expect(michi[Haichi.pairKey("Toride7", "DasshutsuChi")]).toBe(nil)
+		-- 門は 6 つ。最後の門は九の砦へ、五の門は十の砦と十一の砦の間（閉じると A の側＝十の砦の側の出撃メンバーを中へ移す）、
+		-- 六の門は十一の砦と脱出地点の間
+		local mon: { [string]: Haichi.MonIchi } = {}
+		local kazu = 0
+		for _, item in mejirushi.mon :: { Haichi.MonIchi } do
+			mon[item.id] = item
+			kazu += 1
+		end
+		expect(kazu).toBe(6)
+		expect(mon.Mon4.kyotenB).toBe("Toride9")
+		expect(mon.Mon5).toEqual({
+			id = "Mon5",
+			x = 80,
+			z = -655,
+			haba = 40,
+			kyotenA = "Toride10",
+			kyotenB = "Toride11",
+			aki = true,
+		})
+		expect(mon.Mon6).toEqual({
+			id = "Mon6",
+			x = 80,
+			z = -845,
+			haba = 40,
+			kyotenA = "Toride11",
+			kyotenB = "DasshutsuChi",
+			aki = false,
+		})
+		-- 罠の 3 隊は十一の砦に待ち、岩爺が 3 人（幻術）。再起しない
+		for index = 1, 3 do
+			local found = false
+			for _, butai in haichi.butai do
+				if butai.id == `TekiWana{index}` then
+					found = true
+					expect(butai.jonin).toBe(`KariGanziGen{index}`)
+					expect(butai.kyoten).toBe("Toride11")
+					expect(butai.machi).toBe(true)
+					expect(butai.saikiNashi).toBe(true)
+				end
+			end
+			expect(found).toBe(true)
+		end
+		-- アトザ（風魔）は配置の部隊の将にしない（付いてくる人物として味方に付く。Dankai.luau の tsuiju）
+		for _, butai in haichi.butai do
+			expect(butai.jonin == "Atoza").toBe(false)
+		end
+	end
+)
+
+test(
 	"Iga2Shin の両軍の開始時の兵と段の効果で出る兵は前の 2 倍（敵軍 1100・うち将 240、追手 300・五の砦 240・七の砦 280、味方軍 40・120、付いてくる 4 人の部隊 40）。倍率は掛けず、個体の上限と守備の補充は変えない（#159 の PM判断 2026-11-22）",
 	function()
 		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
@@ -1147,9 +1238,14 @@ test(
 				end
 			end
 		end
-		expect(shoki.Tekigun).toBe(1100)
+		-- 終盤の延長（2026-11-27）で、九・十・十一の砦の守備 100・100・120 と、罠の岩爺 3 人の 120 ずつが増えた
+		-- （七の砦までの兵は前のまま）
+		expect(wa({ "Teki9", "Teki10", "Teki11" })).toBe(320)
+		expect(shoki.Tekigun).toBe(1100 + 320)
 		expect(sho).toBe(240)
-		expect(machi).toBe(820)
+		expect(wa({ "TekiWana1", "TekiWana2", "TekiWana3" })).toBe(360)
+		expect(Haichi.heisuOf("Iga2Shin", "TekiWana1")).toBe(Haichi.heisuOf("Iga2Shin", "TekiGanziAto"))
+		expect(machi).toBe(820 + 360)
 		expect(wa({ "TekiOite1", "TekiOite2", "TekiOite3" })).toBe(300)
 		expect(wa({ "TekiGanzi", "TekiGoei1", "TekiGoei2" })).toBe(240)
 		expect(wa({ "TekiGanziAto", "TekiSakuyaAto", "TekiKohakuAto" })).toBe(280)
@@ -1162,8 +1258,9 @@ test(
 		expect(Config.Butai.HeisuBairitsu.Iga2Shin).toBe(nil)
 		expect(Haichi.bairitsuOf("Iga2Shin", "Tekigun")).toBe(1)
 		expect(Haichi.bairitsuOf("Iga2Shin", "Mikatagun")).toBe(1)
-		-- 据え置き: 個体の上限と味方軍の枠、守備の補充、砦の耐久
-		expect(Config.GeninKotai.MaxKotai).toBe(80)
+		-- 据え置き: 個体の上限と味方軍の枠、守備の補充、砦の耐久。個体の上限は兵を 2 倍にしたときは 80 のままで、
+		-- 後の 2026-11-27 の本人の指示（全ステージ共通）で 160 にした
+		expect(Config.GeninKotai.MaxKotai).toBe(160)
 		expect(Config.GeninKotai.MikataRate).toBe(0.25)
 		expect(Config.Kyoten.ShubiMokuhyo).toBe(10)
 		expect(Config.Kyoten.HojuMachi).toBe(0.5)

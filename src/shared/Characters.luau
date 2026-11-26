@@ -258,8 +258,9 @@ local definitions: { [string]: Character } = {
 	-- （Kohaku・Ganzi・Sakuya）は体ができたときに足し、この 3 つは消す。
 	-- 表示名は人物の名前そのまま（#195 の本人の試遊 2026-11-23「仮を外す」。前は頭に「仮」を付けた 3 文字だった）。首領の表記を
 	-- 付けた「敵首領 岩爺」は、今の一番長い名前「味方首領 石舟斎」より短い。仮の役であることは kari の旗に残す。
-	-- クランは灰箱の敵軍のクランに合わせた仮の値（1つの軍は1クラン。Haichi.validate）。公式は、狐白が風魔、岩爺と咲耶が甲賀。
-	-- 敵軍に甲賀と風魔が混ざることと、最後に助けに来るアトザ（風魔）が伊賀の側に付くことの持ち方は未決（#159 の ask）
+	-- クランは灰箱の敵軍のクランに合わせた値（1つの軍は1クラン。Haichi.validate）。敵軍のクランは風魔（本人 2026-11-27）。
+	-- 公式は、狐白が風魔、岩爺と咲耶が甲賀。最後に助けに来るアトザ（風魔）は、配置の部隊の将にせず、付いてくる人物
+	-- （Dankai.luau の tsuiju）として伊賀の側に付く（2026-11-27）
 	KariKohaku = {
 		id = "KariKohaku",
 		displayName = "狐白",
@@ -291,6 +292,8 @@ local definitions: { [string]: Character } = {
 	-- 出るので、出会いごとに ID を分ける（撃破の記録を出会いで分ける。Dankai.luau）。2 度目の出会いも表示名は同じ
 	--   人物の名前で（#195。前は末尾に「二」を付けた）、honnin に最初の出会いの ID を書く。ミニマップの頭文字（initial）は出会いで分けたまま。
 	-- - KariGanzi（五の砦）と KariGanziAto・KariSakuyaAto・KariKohakuAto（七の砦）
+	-- - KariGanziGen1〜3 は十一の砦の罠で 3 人同時に出る岩爺（幻術。本人の指示 2026-11-27「岩爺が3人出てくる形」）。
+	--   七の砦の岩爺（KariGanziAto）の写しで、表示名も同じ。ミニマップの頭文字だけ分ける
 	-- - KariGoei1・2 は五の砦で岩爺に付く上忍、KariOite1〜3 は一の砦から湧く追手の上忍（名前の無い上忍。役で呼ぶ「護衛」「近習」「追手甲」〜「追手丙」）
 	-- - KariRei・KariYui・KariAnne・KariShion は、助けた後にリーダーへ付いてくる伊賀の 4 人（TsuijuService。体力を持ち、近くの下忍を斬る仮の姿）
 	KariGanziAto = {
@@ -302,6 +305,36 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "爺",
+	},
+	KariGanziGen1 = {
+		id = "KariGanziGen1",
+		displayName = "岩爺",
+		honnin = "KariGanzi",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "幻",
+	},
+	KariGanziGen2 = {
+		id = "KariGanziGen2",
+		displayName = "岩爺",
+		honnin = "KariGanzi",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "影",
+	},
+	KariGanziGen3 = {
+		id = "KariGanziGen3",
+		displayName = "岩爺",
+		honnin = "KariGanzi",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "朧",
 	},
 	KariSakuyaAto = {
 		id = "KariSakuyaAto",

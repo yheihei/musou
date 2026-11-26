@@ -119,6 +119,10 @@ do
 		TAIOU[id] = list
 		TAIOU[id .. "Ato"] = list
 	end
+	-- 十一の砦の罠の岩爺 3 人（幻術。2026-11-27）も岩爺の同じ表
+	for index = 1, 3 do
+		TAIOU[`KariGanziGen{index}`] = sannin.KariGanzi
+	end
 end
 
 -- 型の入れ物の名前と型を順に呼ぶ

@@ -307,7 +307,7 @@ test(
 )
 
 test(
-	"本番の体をステージ単位で着せるのは伊賀2 の新しい配置だけで、仮の役 10 人に取り込み済みの型紙 7 体を着せる（#193）",
+	"本番の体をステージ単位で着せるのは伊賀2 の新しい配置だけで、仮の役 13 人に取り込み済みの型紙 7 体を着せる（#193）",
 	function()
 		for id, stage in Stages.definitions do
 			if id ~= "Iga2Shin" then
@@ -325,6 +325,10 @@ test(
 			KariKohakuAto = "Kohaku",
 			KariGanzi = "Ganzi",
 			KariGanziAto = "Ganzi",
+			-- 十一の砦の罠の岩爺 3 人（幻術。2026-11-27）
+			KariGanziGen1 = "Ganzi",
+			KariGanziGen2 = "Ganzi",
+			KariGanziGen3 = "Ganzi",
 			KariRei = "Rei",
 			KariYui = "Yui",
 			KariAnne = "Anne",

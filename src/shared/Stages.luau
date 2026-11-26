@@ -234,7 +234,10 @@ local definitions: { [string]: Stage } = {
 	-- 伊賀2「伊賀の城 炎上」の新しい配置の灰箱（#159・#154 の PM判断 2026-11-20。本人の手描きの地図の写し）。前の 5 拠点の
 	-- 灰箱（Iga2）は復元用の定義だけ残し、出撃は新配置に一本化する。
 	-- - 外のハヤテの陣から一の門をくぐり、味方拠点で令と結を、三の砦・四の砦で餡音と紫苑を助け、二の門 → 五の砦 →
-	--   三の門 → 六の砦 → 七の砦 → 最後の門 → 外の脱出地点とたどる。段と門は Dankai.luau・Haichi.luau の mon
+	--   三の門 → 六の砦 → 七の砦 → 最後の門 → 九の砦 → 十の砦 → 五の門 → 十一の砦（罠。岩爺が 3 人出る幻術）→ 六の門 →
+	--   外の脱出地点とたどる（九の砦から先は本人の指示 2026-11-27 の延長。六の門は、罠の将を 1 人倒すと外のアトザが開ける）。
+	--   段と門は Dankai.luau・Haichi.luau の mon
+	-- - 敵軍のクランは風魔（本人 2026-11-27）
 	-- - 敵軍の首領は置かない（岩爺は五の砦と七の砦で、部隊を率いる将として 2 回出る。勝ちは脱出だけ）
 	-- - 区画は 2026-11-21 からプレースにある（床・外周の壁・範囲・城の見た目。tools/place/iga2shin_kukaku.luau。#154）。
 	--   プレースに無いときだけ、サーバーが起動のたびに灰箱の区画を作る。
@@ -262,6 +265,9 @@ local definitions: { [string]: Stage } = {
 			"KariGanziAto",
 			"KariSakuyaAto",
 			"KariKohakuAto",
+			"KariGanziGen1",
+			"KariGanziGen2",
+			"KariGanziGen3",
 		},
 		kukaku = "Iga2Shin",
 		eventScenes = {},
@@ -276,11 +282,23 @@ local definitions: { [string]: Stage } = {
 		tekiHojuNashi = true,
 		-- 首領ハヤテは本陣にとどまらず、リーダーに付いて救出へ行く
 		shuryoDoko = true,
-		-- 付いてくる 4 人（令・結・餡音・紫苑）に兵 40 ずつの部隊を付ける（補充なし。プレイヤーが近くにいる間だけ戦う）
+		-- 付いてくる 4 人（令・結・餡音・紫苑）と、終盤に加わるアトザに、兵 40 ずつの部隊を付ける（補充なし。プレイヤーが
+		-- 近くにいる間だけ戦う）
 		goeiButai = true,
 		-- 咲耶・狐白・岩爺は、どの出会いでも一言も喋らず、退避・撤退の札も出さない（最初の出会いと七の砦の 2 度目の出会いは
 		-- 別の ID。本人の依頼 2026-11-23）。台本の無言の字幕「...」だけは出す。岩爺の護衛と追手は今までどおり
-		mugon = { "KariSakuya", "KariKohaku", "KariGanzi", "KariSakuyaAto", "KariKohakuAto", "KariGanziAto" },
+		-- 十一の砦の罠の岩爺 3 人（KariGanziGen1〜3。幻術。2026-11-27）も同じ
+		mugon = {
+			"KariSakuya",
+			"KariKohaku",
+			"KariGanzi",
+			"KariSakuyaAto",
+			"KariKohakuAto",
+			"KariGanziAto",
+			"KariGanziGen1",
+			"KariGanziGen2",
+			"KariGanziGen3",
+		},
 		-- 取り込み済みの本番の体 7 体を既定で着せる（#193 の PM判断 2026-11-21）。最初の出会いの咲耶・狐白、五の砦の岩爺、
 		-- 七の砦の 3 人、付いてくる 4 人（付く前も後も）。岩爺の護衛 2 人と追手 3 人は下忍の体のまま。前の灰箱 Iga2 は替えない
 		karada = {
@@ -290,6 +308,9 @@ local definitions: { [string]: Stage } = {
 			KariKohakuAto = "Kohaku",
 			KariGanzi = "Ganzi",
 			KariGanziAto = "Ganzi",
+			KariGanziGen1 = "Ganzi",
+			KariGanziGen2 = "Ganzi",
+			KariGanziGen3 = "Ganzi",
 			KariRei = "Rei",
 			KariYui = "Yui",
 			KariAnne = "Anne",

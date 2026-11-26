@@ -61,7 +61,7 @@ test(
 test(
 	"つながりの道は、道筋の上のどこも範囲の中で、拠点の間を歩いて行き来できる",
 	function()
-		expect(#mejirushi.tsunagari).toBe(10)
+		expect(#mejirushi.tsunagari).toBe(13)
 		for _, item in mejirushi.tsunagari do
 			local points = michisujiOf(item)
 			for index = 1, #points - 1 do

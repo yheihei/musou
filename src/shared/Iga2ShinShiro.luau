@@ -26,20 +26,33 @@
 -- - 明かり（PointLight）は AKARI_MAX まで、炎（ParticleEmitter の組）は HONOO_MAX まで。種類ごとに割り当てて組む
 --
 -- 屋根のくさびは、必ず kusabi（向きの決まりはそこに書く）を通す。切妻は yane、裳階は koshiyane
+--
+-- 終盤の延長（2026-11-27。九〜十一の砦・五の門・六の門を足し、脱出地点を北へ移して、区画の南北を 1300 から 2000 へ）
+-- - 本人が見て承認した版（2026-11-21.6。プレースに置いてある城）の範囲の見た目を動かさないため、2 回に分けて組む。
+--   1 回目は、承認した版の構成（Kosei の moto。koseiOf が MOTO の差から作る）で、前と同じ手順・同じ乱数の並びで全部を組む。
+--   2 回目（encho）は、今の構成に合わなくなったまとまり（延長の道・拠点・門にかかる物、無くなった北の外周の壁、場所や軍の
+--   変わった拠点の物）だけを外し、延長の分（新しい門の壁と櫓門と隅櫓、北の外周の壁、道の帯、拠点の物見櫓と旗、木戸）を足す
+-- - 延長の範囲には、松・家・櫓・道沿いの明かりを散らさない（部品と明かりの数を抑える。飾りは後から）。炎と明かりは、新しい門の
+--   両脇の篝火（門 1 つに 2 つ）だけを足し、ほかは 1 回目の割り当ての残りで賄う（残りが無ければ炭だけ）
+-- - 区画は原点対称に広げたので、南の縁も 650 から 1000 へ動いた。南の外周の壁の化粧と、東西の化粧の南の端は、承認した版の
+--   線（z 650）に残す（ハヤテの陣から南を見た景色を変えない。当たりの壁は z 1000 で、その間は道の障壁の外の空き地）
 
 local Config = require("./Config")
 local MichiShoheki = require("./MichiShoheki")
 
 local Iga2ShinShiro = {}
 
-Iga2ShinShiro.VERSION = "2026-11-21.6"
+Iga2ShinShiro.VERSION = "2026-11-27.1"
 Iga2ShinShiro.STAGE = "Iga2Shin"
 Iga2ShinShiro.FOLDER = "Shiro"
 Iga2ShinShiro.MARK = "Iga2ShinShiro"
-Iga2ShinShiro.BUHIN_MAX = 2600
--- 明かり（akari と honoo の PointLight）と炎（honoo）の数の上限
-Iga2ShinShiro.AKARI_MAX = 60
-Iga2ShinShiro.HONOO_MAX = 45
+-- 部品の数の上限。終盤の延長（2026-11-27）で 2600 から上げた: 承認した版 2472 から、延長の道と拠点にかかる 103 を外し、
+-- 足した門 2 つの壁・櫓門・隅櫓 4 つ・北の外周の壁・拠点 4 つの物見櫓と旗・木戸で 549 を足して 2918
+Iga2ShinShiro.BUHIN_MAX = 3000
+-- 明かり（akari と honoo の PointLight）と炎（honoo）の数の上限。延長で、足した門 2 つの両脇の篝火の 4 つ分だけ上げた
+-- （前は 60 と 45。延長のほかの物には炎も明かりも足していない。今は明かり 62、炎 48）
+Iga2ShinShiro.AKARI_MAX = 64
+Iga2ShinShiro.HONOO_MAX = 49
 
 -- 門の壁（Config.luau の Mon 節）
 Iga2ShinShiro.KABE_TAKASA = Config.Mon.Takasa
@@ -58,6 +71,8 @@ export type Kyoten = { x: number, z: number, sizeX: number, sizeZ: number }
 export type Tsunagari = { kyotenA: string, kyotenB: string, keiyuten: { { x: number, z: number } }? }
 export type Mon = { id: string, x: number, z: number, haba: number, kyotenA: string?, kyotenB: string? }
 export type Kosei = {
+	-- 承認した版の構成（先にこの構成で組む。延長が無ければ nil。koseiOf が作る）
+	moto: Kosei?,
 	kukakuSizeX: number,
 	kukakuSizeZ: number,
 	kyoten: { [string]: Kyoten },
@@ -238,6 +253,10 @@ type Kumi = {
 	akari: { [string]: number },
 	-- まとまりの名前に付ける通し番号
 	bango: { [string]: number },
+	-- 敷いた道の帯の数（上の面の高さをずらす）
+	michiKazu: number,
+	-- 木戸のまとまりの名前から引く、その木戸の立つ道筋（sujiKeyOf）
+	kidoSuji: { [string]: string },
 }
 
 -- 枠。水平の位置 (x, z) と向き yaw（度）を持つ局所の座標。u は枠の右（yaw 0 で東）、v は枠の手前（yaw 0 で南）
@@ -809,6 +828,15 @@ local function bangoOf(k: Kumi, name: string): number
 	local n = (k.bango[name] or 0) + 1
 	k.bango[name] = n
 	return n
+end
+
+-- 道筋の見分け（両端の拠点と、通る点）
+local function sujiKeyOf(suji: Michisuji): string
+	local ten: { string } = {}
+	for _, p in suji.ten do
+		table.insert(ten, `{p.x},{p.z}`)
+	end
+	return `{suji.a}_{suji.b}:{table.concat(ten, ";")}`
 end
 
 -- 道筋を kankaku おきに歩いた点（位置と進む向き）
@@ -1593,14 +1621,42 @@ end
 -- 並べる
 --------------------------------------------------------------------------------------------------------------------
 
+-- 地面の色と道の板の、床からの上の面の高さ。当たりの無い板で、体はその下の床に立つので、板の分だけ足が埋まって見える。伊賀1 の
+-- 広場と道の板（下げた後の上面 0.05・0.08。Config の Kyoten.YukaSage）と同じ高さにする。厚みの残りは床の下へ沈める
+local JIMEN_UE = 0.05
+local MICHI_UE = 0.08
+
+-- 道筋 1 本の道の帯（土の色。門の口もくぐる）
+local function michiOku(k: Kumi, suji: Michisuji)
+	for index = 1, #suji.ten - 1 do
+		local p, q = suji.ten[index], suji.ten[index + 1]
+		local dx, dz = q.x - p.x, q.z - p.z
+		local nagasa = math.sqrt(dx * dx + dz * dz)
+		if nagasa > 0.5 then
+			-- 重なる道どうしの上の面がちらつかないよう、1 本ごとにわずかに高さをずらす
+			k.michiKazu += 1
+			oku(
+				k,
+				"Michi",
+				`{suji.a}_{suji.b}`,
+				(p.x + q.x) / 2,
+				MICHI_UE - 0.15 + k.michiKazu * 0.004,
+				(p.z + q.z) / 2,
+				Iga2ShinShiro.MICHI_HABA,
+				0.3,
+				nagasa,
+				MICHI,
+				"Ground",
+				{ yaw = math.deg(math.atan2(dx, dz)) }
+			)
+		end
+	end
+end
+
 -- 曲輪の地面の色と、道の帯
 local function jimenToMichi(k: Kumi)
 	local kosei = k.kosei
 	local atsusa = Iga2ShinShiro.KABE_ATSUSA
-	-- 地面の色と道の板の、床からの上の面の高さ。当たりの無い板で、体はその下の床に立つので、板の分だけ足が埋まって見える。伊賀1 の
-	-- 広場と道の板（下げた後の上面 0.05・0.08。Config の Kyoten.YukaSage）と同じ高さにする。厚みの残りは床の下へ沈める
-	local JIMEN_UE = 0.05
-	local MICHI_UE = 0.08
 	-- 曲輪の地面の色。門の壁で仕切った帯ごとに、外・三の丸・二の丸・本丸と奥へ進むほど硬い地面にする
 	local obi = {
 		{ name = "Honmaru", color = ISHIDATAMI, material = "Cobblestone" },
@@ -1626,45 +1682,18 @@ local function jimenToMichi(k: Kumi)
 		end
 	end
 	-- 道。つながりの線に沿って、土の色の帯を敷く（門の口もくぐる）
-	local michiKazu = 0
 	for _, suji in k.suji do
-		for index = 1, #suji.ten - 1 do
-			local p, q = suji.ten[index], suji.ten[index + 1]
-			local dx, dz = q.x - p.x, q.z - p.z
-			local nagasa = math.sqrt(dx * dx + dz * dz)
-			if nagasa > 0.5 then
-				-- 重なる道どうしの上の面がちらつかないよう、1 本ごとにわずかに高さをずらす
-				michiKazu += 1
-				oku(
-					k,
-					"Michi",
-					`{suji.a}_{suji.b}`,
-					(p.x + q.x) / 2,
-					MICHI_UE - 0.15 + michiKazu * 0.004,
-					(p.z + q.z) / 2,
-					Iga2ShinShiro.MICHI_HABA,
-					0.3,
-					nagasa,
-					MICHI,
-					"Ground",
-					{ yaw = math.deg(math.atan2(dx, dz)) }
-				)
-			end
-		end
+		michiOku(k, suji)
 	end
 end
 
--- 城壁（門の壁と外周の壁の化粧）・櫓門・開かない門・隅櫓
-local function jouheki(k: Kumi)
-	local kosei = k.kosei
-	local hanX, hanZ = kosei.kukakuSizeX / 2, kosei.kukakuSizeZ / 2
-	local atsusa = Iga2ShinShiro.KABE_ATSUSA
-	-- 開かない門。兵站だけのつながりが門の壁を越える所（経由点の z が門の壁の z に重なる点）
+-- 開かない門の場所（門の ID から引く x の並び）。兵站だけのつながりが門の壁を越える所（経由点の z が門の壁の z に重なる点）
+local function akazuOf(k: Kumi): { [string]: { number } }
 	local akazu: { [string]: { number } } = {}
 	for _, mon in k.monList do
 		akazu[mon.id] = {}
 	end
-	for _, tsunagari in kosei.heitanTsunagari do
+	for _, tsunagari in k.kosei.heitanTsunagari do
 		for _, point in tsunagari.keiyuten or {} do
 			for _, mon in k.monList do
 				if math.abs(point.z - mon.z) < 0.5 and not table.find(akazu[mon.id], point.x) then
@@ -1673,6 +1702,15 @@ local function jouheki(k: Kumi)
 			end
 		end
 	end
+	return akazu
+end
+
+-- 城壁（門の壁と外周の壁の化粧）・櫓門・開かない門・隅櫓
+local function jouheki(k: Kumi)
+	local kosei = k.kosei
+	local hanX, hanZ = kosei.kukakuSizeX / 2, kosei.kukakuSizeZ / 2
+	local atsusa = Iga2ShinShiro.KABE_ATSUSA
+	local akazu = akazuOf(k)
 	local sumiBango = 0
 	for _, mon in k.monList do
 		monKabe(k, mon, akazu[mon.id])
@@ -1900,10 +1938,10 @@ end
 
 -- 拠点の入口の木戸。つながりの道が拠点の柵（範囲の縁 + 余裕）を出る所に、道を横切る向きで立てる。柱が拠点の範囲に
 -- かかる（道が斜めに出る）ときは、道に沿って外へずらす
-local function kidoNarabe(k: Kumi)
+local function kidoNarabe(k: Kumi, sujiList: { Michisuji })
 	local yoyu = Config.MichiShoheki.KyotenYoyu
 	local hanHaba = Config.MichiShoheki.MichiHaba / 2 - 2.5
-	for _, suji in k.suji do
+	for _, suji in sujiList do
 		for hashi = 1, 2 do
 			local id = if hashi == 1 then suji.a else suji.b
 			local item = k.kosei.kyoten[id]
@@ -1938,7 +1976,9 @@ local function kidoNarabe(k: Kumi)
 							)
 					end
 					if ok then
-						kido(wakuOf(k, `Kido{bangoOf(k, "Kido")}`, s.x, s.z, yaw), hanHaba)
+						local group = `Kido{bangoOf(k, "Kido")}`
+						k.kidoSuji[group] = sujiKeyOf(suji)
+						kido(wakuOf(k, group, s.x, s.z, yaw), hanHaba)
 						break
 					end
 					if
@@ -2014,8 +2054,8 @@ local function michiAkari(k: Kumi)
 	end
 end
 
--- 部品の並びを組む（Roblox に依存しない。同じ構成からは同じ並びを返す）
-function Iga2ShinShiro.buhinOf(kosei: Kosei): { Buhin }
+-- 組んでいる間の状態を、構成から作る（tane は決め打ちの乱数の種）
+local function kumiOf(kosei: Kosei, tane: number): Kumi
 	local ids: { string } = {}
 	for id in kosei.kyoten do
 		table.insert(ids, id)
@@ -2063,7 +2103,7 @@ function Iga2ShinShiro.buhinOf(kosei: Kosei): { Buhin }
 	for index, chiten in kosei.shutsugeki or {} do
 		table.insert(shutsugeki, { id = tostring(index), x = chiten.x, z = chiten.z })
 	end
-	local k: Kumi = {
+	return {
 		list = {},
 		kazu = {},
 		kosei = kosei,
@@ -2079,23 +2119,335 @@ function Iga2ShinShiro.buhinOf(kosei: Kosei): { Buhin }
 		sen = sen,
 		suji = suji,
 		sumi = {},
-		rand = ransu(154),
+		rand = ransu(tane),
 		honoo = table.clone(HONOO_WARIATE),
 		akari = table.clone(AKARI_WARIATE),
 		bango = {},
+		michiKazu = 0,
+		kidoSuji = {},
 	}
+end
+
+--------------------------------------------------------------------------------------------------------------------
+-- 終盤の延長（承認した版の構成で組んだ並びへ、今の構成との差だけを足す）
+--------------------------------------------------------------------------------------------------------------------
+
+-- 部品の水平の箱を、2.5 スタッド以下の間隔で測る点
+local function hakoTen(x0: number, x1: number, z0: number, z1: number): { Ten }
+	local nx = math.max(1, math.ceil((x1 - x0) / 2.5))
+	local nz = math.max(1, math.ceil((z1 - z0) / 2.5))
+	local result: { Ten } = {}
+	for i = 0, nx do
+		for j = 0, nz do
+			table.insert(result, { x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * j / nz })
+		end
+	end
+	return result
+end
+
+-- 承認した版の構成で組んだ部品が、今の構成（k）に合わないか。置き場所の決まり（冒頭）を、今の通れる範囲・道・拠点と、
+-- 延長で足した門（tashitaMon）に当てる:
+-- - 拠点の範囲の中にかかる（その拠点のまとまりのほか）
+-- - 大きい物が、通れる範囲か道の障壁の柵にかかる、または足した門の壁の線に近い
+-- - 扉の高さより下の物が、道の上（小物は KOMONO_AKI、ほかは MICHI_AKI）か、足した門の口にかかる。城壁は通路へ出る
+local function awanai(k: Kumi, buhin: Buhin, tashitaMon: { Mon }): boolean
+	local shita, ue = Iga2ShinShiro.takasaOf(buhin)
+	if ue <= Iga2ShinShiro.HIRATAI then
+		return false
+	end
+	local shurui = Iga2ShinShiro.shuruiOf(buhin.group)
+	local x0, x1, z0, z1 = Iga2ShinShiro.hakoOf(buhin)
+	if shurui ~= "Toride" then
+		for _, id in k.ids do
+			local item = k.kosei.kyoten[id]
+			local hx, hz = item.sizeX / 2 - 1, item.sizeZ / 2 - 1
+			if x0 < item.x + hx and x1 > item.x - hx and z0 < item.z + hz and z1 > item.z - hz then
+				return true
+			end
+		end
+	end
+	local ookii = shurui ~= nil and Iga2ShinShiro.OOKII[shurui] == true
+	local hikui = shita < Iga2ShinShiro.KABE_TAKASA
+	for _, mon in tashitaMon do
+		if ookii and z0 < mon.z + MON_AKI and z1 > mon.z - MON_AKI then
+			return true
+		end
+		local han = mon.haba / 2
+		if hikui and x0 < mon.x + han and x1 > mon.x - han and z0 < mon.z + 12 and z1 > mon.z - 12 then
+			return true
+		end
+	end
+	if not ookii and not hikui then
+		return false
+	end
+	local aki = if shurui == "Komono" then Iga2ShinShiro.KOMONO_AKI else Iga2ShinShiro.MICHI_AKI
+	local kabe = shurui == "Jouheki" or shurui == "Yaguramon"
+	for _, ten in hakoTen(x0, x1, z0, z1) do
+		if ookii and tsuroKyori(k, ten.x, ten.z) < SAKU_ATSUSA then
+			return true
+		end
+		if hikui and senKyori(k, ten.x, ten.z) < aki then
+			return true
+		end
+		if hikui and kabe and MichiShoheki.contains(k.hani, ten.x, ten.z, 0.2) then
+			return true
+		end
+	end
+	return false
+end
+
+-- 外す部品の炎と明かりを、種類ごとの割り当てへ戻す
+local function wariateModosu(k: Kumi, buhin: Buhin)
+	local shurui = Iga2ShinShiro.shuruiOf(buhin.group)
+	if buhin.honoo then
+		local key = if string.sub(buhin.group, 1, 8) == "MonAkari" or shurui == "Yaguramon"
+			then "Mon"
+			elseif shurui == "Komono" then "Michi"
+			else shurui or ""
+		if HONOO_WARIATE[key] then
+			k.honoo[key] = (k.honoo[key] or 0) + 1
+		end
+	elseif buhin.akari then
+		local key = if shurui == "AkazuNoMon" then "Akazu" else "Toro"
+		k.akari[key] = (k.akari[key] or 0) + 1
+	end
+end
+
+-- 延長で足す門 1 つの両脇の篝火の、炎の割り当て
+local ENCHO_MON_HI = 2
+-- 延長の乱数の種（今は使っていない。延長で乱数を使うようになっても、承認した版の並びをずらさないよう分けてある）
+local ENCHO_TANE = 1127
+
+-- 承認した版の構成で組んだ状態（k1）から、今の構成の並びを作る（冒頭の「終盤の延長」）
+local function encho(k1: Kumi, kosei: Kosei): { Buhin }
+	local moto = k1.kosei
+	local k = kumiOf(kosei, ENCHO_TANE)
+	-- 名前の番号・置いた大きい物・炎と明かりの割り当ての残り・通し番号は、1 回目から引き継ぐ
+	k.kazu, k.sumi, k.honoo, k.akari, k.bango, k.michiKazu =
+		k1.kazu, k1.sumi, k1.honoo, k1.akari, k1.bango, k1.michiKazu
+	local hanX, hanZ = kosei.kukakuSizeX / 2, kosei.kukakuSizeZ / 2
+	local motoHanZ = moto.kukakuSizeZ / 2
+
+	-- 足した門（南から、進む順）・足した道筋・足したか変わった拠点（道筋をたどる順）
+	local motoMon: { [string]: boolean } = {}
+	for _, mon in moto.mon do
+		motoMon[mon.id] = true
+	end
+	local tashitaMon: { Mon } = {}
+	for index = #k.monList, 1, -1 do
+		if not motoMon[k.monList[index].id] then
+			table.insert(tashitaMon, k.monList[index])
+		end
+	end
+	local motoSuji: { [string]: boolean } = {}
+	for _, suji in k1.suji do
+		motoSuji[sujiKeyOf(suji)] = true
+	end
+	local imaSuji: { [string]: boolean } = {}
+	local tashitaSuji: { Michisuji } = {}
+	for _, suji in k.suji do
+		imaSuji[sujiKeyOf(suji)] = true
+		if not motoSuji[sujiKeyOf(suji)] then
+			table.insert(tashitaSuji, suji)
+		end
+	end
+	local function onaji(id: string): boolean
+		local a, b = moto.kyoten[id], kosei.kyoten[id]
+		return a ~= nil
+			and b ~= nil
+			and a.x == b.x
+			and a.z == b.z
+			and a.sizeX == b.sizeX
+			and a.sizeZ == b.sizeZ
+			and moto.gun[id] == kosei.gun[id]
+	end
+	local tashitaKyoten: { string } = {}
+	local function kyotenTasu(id: string)
+		if kosei.kyoten[id] and not onaji(id) and not table.find(tashitaKyoten, id) then
+			table.insert(tashitaKyoten, id)
+		end
+	end
+	for _, suji in k.suji do
+		kyotenTasu(suji.a)
+		kyotenTasu(suji.b)
+	end
+	for _, id in k.ids do
+		kyotenTasu(id)
+	end
+
+	-- 外すまとまり: 場所や軍の変わった拠点の物、無くなった道筋の木戸、動いた北の縁の外周の壁、今の構成に合わない物。
+	-- 南の縁が動いても、南の外周の壁の化粧は承認した版の線に残す（冒頭）
+	local hazusu: { [string]: boolean } = {}
+	for _, id in k1.ids do
+		if not onaji(id) then
+			hazusu[`Toride{id}`] = true
+		end
+	end
+	for group, key in k1.kidoSuji do
+		if imaSuji[key] then
+			k.kidoSuji[group] = key
+		else
+			hazusu[group] = true
+		end
+	end
+	if hanZ ~= motoHanZ then
+		hazusu.SotoKabeKita = true
+	end
+	for _, buhin in k1.list do
+		if not hazusu[buhin.group] and awanai(k, buhin, tashitaMon) then
+			hazusu[buhin.group] = true
+		end
+	end
+	-- 外す道の帯（無くなった道筋。まとまり Michi の中の、道筋の名前の部品）
+	local hazusuMichi: { [string]: boolean } = {}
+	for _, suji in k1.suji do
+		if not imaSuji[sujiKeyOf(suji)] then
+			hazusuMichi[`{suji.a}_{suji.b}`] = true
+		end
+	end
+	for _, buhin in k1.list do
+		local michi = buhin.group == "Michi" and hazusuMichi[(string.gsub(buhin.name, "%d+$", ""))] == true
+		if hazusu[buhin.group] or michi then
+			wariateModosu(k, buhin)
+		else
+			table.insert(k.list, buhin)
+		end
+	end
+	-- 外したまとまりの名前の番号を戻す（組み直す物の名前が 1 から始まる）
+	for key in k.kazu do
+		local group, name = string.match(key, "^([^/]+)/#?(.*)$")
+		if group and (hazusu[group] or (group == "Michi" and hazusuMichi[name])) then
+			k.kazu[key] = nil
+		end
+	end
+
+	-- 足した門の壁の化粧・櫓門・開かない門・隅櫓（燃やさない）。門の両脇の篝火の分だけ、炎の割り当てを足す
+	local akazu = akazuOf(k)
+	for index, mon in tashitaMon do
+		k.honoo.Mon = (k.honoo.Mon or 0) + ENCHO_MON_HI
+		monKabe(k, mon, akazu[mon.id])
+		yaguramon(k, mon)
+		for _, px in akazu[mon.id] do
+			akazuNoMon(k, px, mon)
+		end
+		for _, muki in { -1, 1 } do
+			local group = `Sumiyagura{mon.id}{if muki < 0 then "Nishi" else "Higashi"}`
+			local mune = if (index + (muki + 1) / 2) % 2 == 0 then 0 else 90
+			sumiyagura(wakuOf(k, group, muki * (hanX - SUMI_OKU), mon.z, 0), false, false, mune)
+		end
+	end
+	-- 外周の壁。北へ広がった分だけ足す（北の壁と、東西の壁の、承認した版の北の端から先。足した門の隅櫓の所で切る）
+	if hanZ > motoHanZ then
+		local soto = Iga2ShinShiro.KABE_ATSUSA / 2
+		sotoKabe(k, "SotoKabeKita", 0, -hanZ + soto, 0, kosei.kukakuSizeX - 1)
+		local nuki: { { number } } = {}
+		for _, mon in tashitaMon do
+			table.insert(nuki, { mon.z - SUMI_HABA / 2 + 0.5, mon.z + SUMI_HABA / 2 - 0.5 })
+		end
+		for _, item in kukanOf(-hanZ + 6, -motoHanZ + 6, nuki) do
+			local chushin, nagasa = (item[1] + item[2]) / 2, item[2] - item[1]
+			sotoKabe(k, "SotoKabeHigashi", hanX - soto, chushin, -90, nagasa)
+			sotoKabe(k, "SotoKabeNishi", -hanX + soto, chushin, 90, nagasa)
+		end
+	end
+	-- 足した道筋の道の帯、足したか変わった拠点の物見櫓・旗・篝火、足した道筋の木戸。松・家・櫓・道沿いの明かりは散らさない
+	for _, suji in tashitaSuji do
+		michiOku(k, suji)
+	end
+	for _, id in tashitaKyoten do
+		toride(k, id)
+	end
+	kidoNarabe(k, tashitaSuji)
+	return k.list
+end
+
+-- 部品の並びを組む（Roblox に依存しない。同じ構成からは同じ並びを返す）。承認した版の構成（moto）があれば、先にその構成で
+-- 組み、今の構成との差だけを足す（冒頭の「終盤の延長」）
+function Iga2ShinShiro.buhinOf(kosei: Kosei): { Buhin }
+	local moto = kosei.moto
+	local k = kumiOf(moto or kosei, 154)
 	jimenToMichi(k)
 	jouheki(k)
 	tenshuOku(k)
 	wakiYagura(k)
 	ieNarabe(k)
 	matsuNarabe(k)
-	for _, id in ids do
+	for _, id in k.ids do
 		toride(k, id)
 	end
-	kidoNarabe(k)
+	kidoNarabe(k, k.suji)
 	michiAkari(k)
+	if moto then
+		return encho(k, kosei)
+	end
 	return k.list
+end
+
+-- 承認した版（2026-11-21.6）の構成と、今の構成（終盤の延長。Haichi.luau の Iga2Shin の 2026-11-27 の節）との差
+local MOTO = {
+	-- 区画の南北の大きさ（原点対称）
+	kukakuSizeZ = 1300,
+	-- 延長で足した拠点（通るつながりごと除く）
+	tashita = { "Toride10", "Toride11" },
+	-- 延長で ID の変わった拠点（今の ID から引く、承認した版の ID）。九の砦は、前の脱出地点の場所に置いた
+	yomikae = { Toride9 = "DasshutsuChi" } :: { [string]: string },
+	-- 承認した版での位置と大きさ（今の構成と違う拠点だけ）
+	kyoten = { DasshutsuChi = { x = -120, z = -560, sizeX = 80, sizeZ = 80 } } :: { [string]: Kyoten },
+	-- 延長で足した門
+	mon = { "Mon5", "Mon6" },
+}
+
+-- 承認した版の構成（今の構成から MOTO の差を引く）。延長の無い構成（足した拠点が無い、区画が広がっていない）なら nil
+local function motoOf(kosei: Kosei): Kosei?
+	if kosei.kukakuSizeZ <= MOTO.kukakuSizeZ then
+		return nil
+	end
+	for _, id in MOTO.tashita do
+		if not kosei.kyoten[id] then
+			return nil
+		end
+	end
+	for id in MOTO.yomikae do
+		if not kosei.kyoten[id] then
+			return nil
+		end
+	end
+	local kyoten: { [string]: Kyoten } = {}
+	for id, item in kosei.kyoten do
+		if not table.find(MOTO.tashita, id) and not MOTO.yomikae[id] then
+			kyoten[id] = item
+		end
+	end
+	for id, item in MOTO.kyoten do
+		kyoten[id] = item
+	end
+	local tsunagari: { Tsunagari } = {}
+	for _, item in kosei.tsunagari do
+		if not table.find(MOTO.tashita, item.kyotenA) and not table.find(MOTO.tashita, item.kyotenB) then
+			table.insert(tsunagari, {
+				kyotenA = MOTO.yomikae[item.kyotenA] or item.kyotenA,
+				kyotenB = MOTO.yomikae[item.kyotenB] or item.kyotenB,
+				keiyuten = item.keiyuten,
+			})
+		end
+	end
+	local mon: { Mon } = {}
+	for _, item in kosei.mon do
+		if not table.find(MOTO.mon, item.id) then
+			table.insert(mon, item)
+		end
+	end
+	return {
+		kukakuSizeX = kosei.kukakuSizeX,
+		kukakuSizeZ = MOTO.kukakuSizeZ,
+		kyoten = kyoten,
+		tsunagari = tsunagari,
+		mon = mon,
+		heitanTsunagari = kosei.heitanTsunagari,
+		shutsugeki = kosei.shutsugeki,
+		gun = kosei.gun,
+		honjin = kosei.honjin,
+	}
 end
 
 -- 配置の構成（Haichi.luau の定義）から、この道具の読む形を作る
@@ -2109,7 +2461,7 @@ function Iga2ShinShiro.koseiOf(haichi: any): Kosei?
 		gun[kyoten.id] = kyoten.gun
 		honjin[kyoten.id] = kyoten.honjin == true
 	end
-	return {
+	local kosei: Kosei = {
 		kukakuSizeX = mejirushi.kukakuSizeX,
 		kukakuSizeZ = mejirushi.kukakuSizeZ,
 		kyoten = mejirushi.kyoten,
@@ -2120,6 +2472,8 @@ function Iga2ShinShiro.koseiOf(haichi: any): Kosei?
 		gun = gun,
 		honjin = honjin,
 	}
+	kosei.moto = motoOf(kosei)
+	return kosei
 end
 
 return Iga2ShinShiro

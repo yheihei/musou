@@ -2305,14 +2305,26 @@ test(
 				table.insert(nashi, butai.id)
 				if butai.machi then
 					table.insert(nashiMachi, butai.id)
-					expect(butai.kyoten).toBe("Toride5")
+					-- 五の砦の 3 人と、十一の砦の罠の岩爺 3 人（2026-11-27）
+					expect(butai.kyoten).toBe(
+						if string.find(butai.id, "TekiWana", 1, true) then "Toride11" else "Toride5"
+					)
 				end
 			end
 		end
 		table.sort(nashi)
 		table.sort(nashiMachi)
-		expect(nashi).toEqual({ "TekiGanzi", "TekiGoei1", "TekiGoei2", "TekiKohaku", "TekiSakuya" })
-		expect(nashiMachi).toEqual({ "TekiGanzi", "TekiGoei1", "TekiGoei2" })
+		expect(nashi).toEqual({
+			"TekiGanzi",
+			"TekiGoei1",
+			"TekiGoei2",
+			"TekiKohaku",
+			"TekiSakuya",
+			"TekiWana1",
+			"TekiWana2",
+			"TekiWana3",
+		})
+		expect(nashiMachi).toEqual({ "TekiGanzi", "TekiGoei1", "TekiGoei2", "TekiWana1", "TekiWana2", "TekiWana3" })
 		-- 開始時の帳簿にいるのは最初の出会いの 2 人だけ（待つ部隊は出るまで帳簿に無い）
 		for _, gundan in Gundan.list(state) do
 			expect(gundan.saikiNashi == true).toBe(gundan.id == "TekiSakuya" or gundan.id == "TekiKohaku")
