@@ -740,7 +740,7 @@ end
 -- 同行する首領（Stages.luau の shuryoDoko。#159）を 1 回進める。首領のとどまる範囲の中心を、相手 aite の後ろの並びの位置
 -- （Tsuiju 節の Doko の Ban。道の障壁の範囲の中へ寄せる）へ移す。相手との間に閉じた門の壁の線がある間は動かさない
 -- （門を越えて移さない。門が開くか、相手が同じ側へ来るまで、首領は今の範囲にとどまる）。回数を数える
-local dokoKazu = { susunda = 0, mon = 0 }
+local dokoKazu = { susunda = 0, mon = 0, butai = 0, butaiSusunda = 0 }
 -- 独立した軍団のステージで首領を進める間の、とどまる範囲の中心・前に進めた時刻・進路の種類と先・向かっている将
 local dokoJotai: {
 	ichi: Tsuiju.Point?,
@@ -748,7 +748,13 @@ local dokoJotai: {
 	shinro: string?,
 	mokuhyo: string?,
 	sho: string?,
-} = {}
+	-- 首領の直属の部隊（足した部隊の ID。足す前は nil）・残りの兵数・向かっている敵軍の部隊・最後に渡した行き先
+	butai: string?,
+	heisu: number?,
+	butaiAite: string?,
+	butaiSaki: Vector3?,
+} =
+	{}
 
 -- 倒れていない出撃メンバーの位置
 local function memberPoints(): { { x: number, z: number } }
@@ -896,6 +902,72 @@ local function butaiSusumeru(
 	if ButaiService.setMokutekichi(butaiId, saki, nil, nil, aiteId) then
 		kiroku.butaiSaki = sakiV
 		butaiKazu.susunda += 1
+	end
+end
+
+-- 同行する首領の直属の部隊（本人の指示 2026-11-27「直属隊を持たせる」。#159 の PM判断 2026-11-21）を 1 回進める。人物の部隊と
+-- 同じ形（兵 Tsuiju 節の Butai の Heisu・将なし・帳簿の外・補充なし・全滅しても足し直さない・出撃メンバーが範囲にいる間だけ
+-- 交戦）で、首領のとどまる範囲の中心 chushin へ進み、自分の近く（KaseiHani）へ来た敵軍の部隊と戦う。閉じた門の壁の線は越えない
+local function dokoButaiSusumeru(shuryo: string, chushin: Tsuiju.Point, speed: number, kabe: { number }, now: number)
+	local params = Config.Tsuiju.Butai
+	local butaiId = dokoJotai.butai
+	if not butaiId then
+		if now - startedAt < BUTAI_MACHI or #ButaiService.list() == 0 then
+			return
+		end
+		local added = ButaiService.add({
+			id = Tsuiju.butaiIdOf(shuryo),
+			gun = GUN,
+			heisu = params.Heisu,
+			position = { x = chushin.x, z = chushin.z },
+			goei = shuryo,
+			speed = speed,
+		})
+		if added then
+			dokoJotai.butai = added.id
+			dokoJotai.heisu = added.heisu
+			dokoKazu.butai += 1
+		end
+		return
+	end
+	local butai = ButaiService.get(butaiId)
+	if not butai then
+		dokoJotai.heisu = 0
+		dokoJotai.butaiAite = nil
+		return
+	end
+	dokoJotai.heisu = butai.heisu
+	local ichi = butai.position
+	local tatakau = Tsuiju.chikaiKa(ichi.x, ichi.z, memberPoints(), params.SentoHani)
+	ButaiService.setKosenMachi(butaiId, not tatakau)
+	local teki: { Tsuiju.Teki } = {}
+	if tatakau then
+		for _, other in ButaiService.list() do
+			if
+				other.gun ~= GUN
+				and other.heisu > 0
+				and not other.fukuhei
+				and ButaiService.zoenOf(other.id) == nil
+				and not Tsuiju.hedateKa(ichi.z, other.position.z, kabe)
+			then
+				table.insert(teki, { id = other.id, x = other.position.x, z = other.position.z })
+			end
+		end
+	end
+	local _, saki, aiteId =
+		Tsuiju.butaiYakuwariOf(true, { x = ichi.x, z = ichi.z }, chushin, ichi, teki, dokoJotai.butaiAite, butai.heisu)
+	dokoJotai.butaiAite = aiteId
+	if Tsuiju.hedateKa(ichi.z, saki.z, kabe) then
+		return
+	end
+	local sakiV = Vector3.new(saki.x, 0, saki.z)
+	local mae = dokoJotai.butaiSaki
+	if mae and (sakiV - mae).Magnitude <= params.Torinaoshi then
+		return
+	end
+	if ButaiService.setMokutekichi(butaiId, saki, nil, nil, aiteId) then
+		dokoJotai.butaiSaki = sakiV
+		dokoKazu.butaiSusunda += 1
 	end
 end
 
@@ -1098,6 +1170,9 @@ local function dokoSusumeru(aite: BasePart?, now: number)
 			end
 		end
 		dokoJotai.ichi = tsugi
+		if Stages.goeiButaiKa(id) then
+			dokoButaiSusumeru(shuryo, tsugi, speed, kabe, now)
+		end
 		if JoninService.setDoko(shuryo, tsugi, Config.Tsuiju.Doko.Hani) and (tsugi.x ~= ima.x or tsugi.z ~= ima.z) then
 			dokoKazu.susunda += 1
 		end
@@ -1276,7 +1351,7 @@ local function onStarted(info: StageService.StartInfo)
 	kai += 1
 	stageId = info.stageId
 	startedAt = os.clock()
-	dokoKazu = { susunda = 0, mon = 0 }
+	dokoKazu = { susunda = 0, mon = 0, butai = 0, butaiSusunda = 0 }
 	dokoJotai = {}
 	butaiKazu = { tashita = 0, susunda = 0, mon = 0, ridatsu = 0, kasei = 0 }
 	local teigi = Dankai.get(info.stageId)
@@ -1527,6 +1602,16 @@ local function registerDebugCommands()
 					-- 独立した軍団のステージでの進路の種類と先（拠点 ID か将の ID。門の手前は無い）、個体が出ているか
 					shinro = dokoJotai.shinro,
 					mokuhyo = dokoJotai.mokuhyo,
+					-- 直属の部隊（足していなければ nil）。兵数・向かっている敵軍の部隊・足した回数・行き先を渡した回数
+					butai = if dokoJotai.butai
+						then {
+							id = dokoJotai.butai,
+							heisu = dokoJotai.heisu,
+							aite = dokoJotai.butaiAite,
+							tashita = dokoKazu.butai,
+							susunda = dokoKazu.butaiSusunda,
+						}
+						else nil,
 					kotai = JoninService.isKotai(jonin.id),
 				}
 			end
