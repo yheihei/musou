@@ -2469,13 +2469,6 @@ local SNAPSHOT = {
 				Teki8 = 30,
 				Teki9 = 30,
 			},
-			Iga2 = {
-				Mikata1 = 40,
-				Mikata2 = 30,
-				Teki1 = 30,
-				Teki2 = 30,
-				Teki3 = 40,
-			},
 			Iga2Shin = {
 				Mikata1 = 40,
 				Mikata2 = 120,

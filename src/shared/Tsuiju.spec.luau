@@ -38,7 +38,6 @@ test(
 
 test("付いてくる人物の無いステージは空の並び", function()
 	expect(Tsuiju.narabu(nil)).toEqual({})
-	expect(Tsuiju.narabu((Dankai.get("Iga2") :: Dankai.Teigi).tsuiju)).toEqual({})
 end)
 
 test(

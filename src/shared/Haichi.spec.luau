@@ -241,9 +241,7 @@ test(
 				expect(stage.shiken).toBe(true)
 			end
 		end
-		expect(count).toBe(2)
-		local iga2 = (Haichi.get("Iga2") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi
-		expect(iga2.kariKukaku).toEqual({ x = 0, z = -3000 })
+		expect(count).toBe(1)
 	end
 )
 
@@ -594,7 +592,7 @@ test(
 				expect(oiKyokaiOf(stageId)).toEqual({})
 			end
 		end
-		expect(kazu >= 5).toBe(true)
+		expect(kazu >= 4).toBe(true)
 		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
 		for _, butai in haichi.butai do
 			if butai.oiKyokai then
@@ -1268,8 +1266,5 @@ test(
 		expect(Config.Kyoten.StageTaikyu.Iga2Shin).toEqual({
 			Tekigun = { Kyoten = 80, Honjin = 300, ById = { Toride5 = 200 } },
 		})
-		-- 前の灰箱 Iga2 は変えない
-		expect(Haichi.heisuOf("Iga2", "Teki1")).toBe(30)
-		expect(Haichi.heisuOf("Iga2", "Mikata1")).toBe(40)
 	end
 )

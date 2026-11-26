@@ -473,6 +473,6 @@ test(
 			expect(GundanNotice.damaruOf("Taihi", Stages.mugonKa("Iga2Shin", id))).toBe(false)
 		end
 		expect(GundanNotice.damaruOf("Taihi", Stages.mugonKa("Iga1", "Aun"))).toBe(false)
-		expect(GundanNotice.damaruOf("Taihi", Stages.mugonKa("Iga2", "KariSakuya"))).toBe(false)
+		expect(GundanNotice.damaruOf("Taihi", Stages.mugonKa("Test", "KariSakuya"))).toBe(false)
 	end
 )

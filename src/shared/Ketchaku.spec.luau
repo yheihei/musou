@@ -287,10 +287,10 @@ test(
 			expect(make.speaker).toBe(nil)
 			expect(make.serifuSeconds).toBe(Config.Ketchaku.NoSerifuSeconds)
 		end
-		-- 前の灰箱（Iga2）の脱出の勝ちは今までどおり締め台詞なし
-		local iga2 = Ketchaku.planOf(Stages.get("Iga2") :: Stages.Stage, true, "Dasshutsu")
-		expect(iga2.serifu).toBe(nil)
-		expect(iga2.serifuSeconds).toBe(Config.Ketchaku.NoSerifuSeconds)
+		-- 締めの一言の無いステージの脱出の勝ちは今までどおり締め台詞なし
+		local hoka = Ketchaku.planOf(Stages.get("Test") :: Stages.Stage, true, "Dasshutsu")
+		expect(hoka.serifu).toBe(nil)
+		expect(hoka.serifuSeconds).toBe(Config.Ketchaku.NoSerifuSeconds)
 	end
 )
 

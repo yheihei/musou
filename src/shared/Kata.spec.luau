@@ -1236,7 +1236,6 @@ test(
 	"仮の役の試験用の型は、伊賀2 の新しい配置だけ出撃したときから入れておく（#194 の PM追記 2026-11-23）",
 	function()
 		expect(Kata.kariKiteiOf("Iga2Shin")).toBe(true)
-		expect(Kata.kariKiteiOf("Iga2")).toBe(false)
 		expect(Kata.kariKiteiOf("Iga1")).toBe(false)
 		expect(Kata.kariKiteiOf("Test")).toBe(false)
 		expect(Kata.kariKiteiOf(nil)).toBe(false)

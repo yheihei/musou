@@ -210,29 +210,7 @@ local definitions: { [string]: Stage } = {
 		senkyoSerifu = "Iga1",
 		gundan = true,
 	},
-	-- 旧配置は出撃できない。Git の記録と、プレースで作った区画の復元のために定義だけ残す。
-	Iga2 = {
-		id = "Iga2",
-		archived = true,
-		displayName = "伊賀2・伊賀の城 炎上（灰箱）",
-		clan = "Iga",
-		order = 0,
-		next = nil,
-		tekigun = "Fuma",
-		shuryo = {
-			mikatagun = "Hayate",
-			tekigun = "KariGanzi",
-		},
-		npcs = { "KariKohaku", "KariSakuya" },
-		kukaku = "Iga2",
-		eventScenes = {},
-		shiken = true,
-		-- 区画は平らな床だけなので、拠点の範囲を板で見せる
-		kyotenBan = true,
-		gundan = true,
-	},
-	-- 伊賀2「伊賀の城 炎上」の新しい配置の灰箱（#159・#154 の PM判断 2026-11-20。本人の手描きの地図の写し）。前の 5 拠点の
-	-- 灰箱（Iga2）は復元用の定義だけ残し、出撃は新配置に一本化する。
+	-- 伊賀2「伊賀の城 炎上」の新しい配置の灰箱（#159・#154 の PM判断 2026-11-20。本人の手描きの地図の写し）。
 	-- - 外のハヤテの陣から一の門をくぐり、味方拠点で令と結を、三の砦・四の砦で餡音と紫苑を助け、二の門 → 五の砦 →
 	--   三の門 → 六の砦 → 七の砦 → 最後の門 → 九の砦 → 十の砦 → 五の門 → 十一の砦（罠。岩爺が 3 人出る幻術）→ 六の門 →
 	--   外の脱出地点とたどる（九の砦から先は本人の指示 2026-11-27 の延長。六の門は、罠の将を 1 人倒すと外のアトザが開ける）。
@@ -300,7 +278,7 @@ local definitions: { [string]: Stage } = {
 			"KariGanziGen3",
 		},
 		-- 取り込み済みの本番の体 7 体を既定で着せる（#193 の PM判断 2026-11-21）。最初の出会いの咲耶・狐白、五の砦の岩爺、
-		-- 七の砦の 3 人、付いてくる 4 人（付く前も後も）。岩爺の護衛 2 人と追手 3 人は下忍の体のまま。前の灰箱 Iga2 は替えない
+		-- 七の砦の 3 人、付いてくる 4 人（付く前も後も）。岩爺の護衛 2 人と追手 3 人は下忍の体のまま
 		karada = {
 			KariSakuya = "Sakuya",
 			KariSakuyaAto = "Sakuya",

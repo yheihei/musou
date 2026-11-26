@@ -339,69 +339,6 @@ local definitions: { [string]: Haichi } = {
 	},
 }
 
--- 伊賀2「伊賀の城 炎上」の灰箱（#159・#154 の PM判断 2026-11-17 17:48。Stages.luau の Iga2）。南の城下から出撃し、
--- 大手門 → 本丸 → 奥御殿（救出）→ 本丸 → 搦手門（脱出）とたどる最小の道筋。
--- - 味方軍は本丸（本陣。首領ハヤテ）と搦手門、敵軍は西の寄せ手の陣（本陣。首領は岩爺の仮の役）・大手門・奥御殿。
---   開始時に両軍の兵站線はすべてつながる（敵軍の2拠点は寄せ手の陣とつながる）
--- - 狐白の仮の役は破った大手門に居座り、咲耶の仮の役は奥御殿を囲んで動かない（どちらも防衛）。狐白を攻略にすると、
---   プレイヤーが何もしなくても本丸の耐久が 340 秒で 120 → 23 まで減り（2026-11-17 の Studio）、奥御殿へ救出に向かう間に
---   本丸が落ちる。攻め手を置くかは、通しで遊んで兵数と一緒に決める
--- - 位置は配置図（docs/map/iga-2.md）のとおり。区画がプレースにできたら（#154）目印へ移し、shikenMejirushi を外す
-definitions.Iga2 = {
-	stageId = "Iga2",
-	kyoten = {
-		{ id = "Honmaru", honjin = true, gun = "Mikatagun", name = "本丸" },
-		{ id = "Karamete", honjin = false, gun = "Mikatagun", name = "搦手門" },
-		{ id = "Otemon", honjin = false, gun = "Tekigun", name = "大手門" },
-		{ id = "Okugoten", honjin = false, gun = "Tekigun", name = "奥御殿" },
-		{ id = "YoseteJin", honjin = true, gun = "Tekigun", name = "寄せ手の陣" },
-	},
-	tsunagari = {
-		{ kyotenA = "Otemon", kyotenB = "Honmaru" },
-		{ kyotenA = "Honmaru", kyotenB = "Okugoten" },
-		{ kyotenA = "Honmaru", kyotenB = "Karamete" },
-		{ kyotenA = "YoseteJin", kyotenB = "Otemon" },
-		{ kyotenA = "YoseteJin", kyotenB = "Okugoten" },
-	},
-	butai = {
-		{ id = "Mikata1", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "Honmaru" },
-		{ id = "Mikata2", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "Karamete" },
-		{ id = "Teki1", gun = "Tekigun", jonin = "KariKohaku", hoshin = "Boei", kyoten = "Otemon" },
-		{ id = "Teki2", gun = "Tekigun", jonin = "KariSakuya", hoshin = "Boei", kyoten = "Okugoten" },
-		{ id = "Teki3", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "YoseteJin" },
-	},
-	shikenMejirushi = {
-		kukakuSizeX = 800,
-		kukakuSizeZ = 800,
-		-- ロビー（原点）・伊賀1（x 3000）・試験用ステージ（x -3000）から離した、北の空いた場所
-		kariKukaku = { x = 0, z = -3000 },
-		-- 出撃地点は大手門の南 118 スタッドに、北を向けて並べる。大手門の中心まで 118〜120 で実体化圏（Jittaikaken 節の
-		-- AppearRadius 120）の内なので、出撃した直後に正面に大手門と狐白の仮の役の部隊が見える（試験用ステージと同じ考え方）
-		shutsugekiChiten = {
-			{ x = -18, z = 318, facing = 0 },
-			{ x = -6, z = 318, facing = 0 },
-			{ x = 6, z = 318, facing = 0 },
-			{ x = 18, z = 318, facing = 0 },
-		},
-		kyoten = {
-			Honmaru = { x = 0, z = 0, sizeX = 110, sizeZ = 110 },
-			Karamete = { x = 240, z = -250, sizeX = 80, sizeZ = 80 },
-			Otemon = { x = 0, z = 200, sizeX = 90, sizeZ = 80 },
-			Okugoten = { x = -230, z = -170, sizeX = 90, sizeZ = 90 },
-			YoseteJin = { x = -290, z = 190, sizeX = 110, sizeZ = 110 },
-		},
-		tsunagari = {
-			{ kyotenA = "Otemon", kyotenB = "Honmaru", keiyuten = {} },
-			{ kyotenA = "Honmaru", kyotenB = "Okugoten", keiyuten = {} },
-			{ kyotenA = "Honmaru", kyotenB = "Karamete", keiyuten = {} },
-			{ kyotenA = "YoseteJin", kyotenB = "Otemon", keiyuten = {} },
-			{ kyotenA = "YoseteJin", kyotenB = "Okugoten", keiyuten = { { x = -300, z = 0 } } },
-		},
-		rakusekiChiten = {},
-		daikakeiChiiki = {},
-	},
-}
-
 -- 伊賀2「伊賀の城 炎上」の新しい配置の灰箱（#159・#154 の PM判断 2026-11-20。Stages.luau の Iga2Shin）。本人の手描きの地図の
 -- つながりをそのまま写す（南が外、北が脱出）:
 --   ハヤテの陣（外）— 一の門 — 一の砦 — 二の砦 — 味方拠点 ┬ 三の砦
@@ -621,7 +558,7 @@ definitions.Iga2Shin = {
 		kukakuSizeX = 800,
 		-- 南北は終盤の延長（九〜十一の砦と北へ移した脱出地点。2026-11-27）で 1300 から 2000 へ広げた（原点対称のまま）
 		kukakuSizeZ = 2000,
-		-- 前の灰箱（z -3000、南北 800）の北に、間を空けて置く
+		-- ロビー（原点）・伊賀1（x 3000）・試験用ステージ（x -3000）から離した、北の空いた場所
 		kariKukaku = { x = 0, z = -4500 },
 		-- 出撃地点はハヤテの陣の中に、北（一の門）を向けて並べる
 		shutsugekiChiten = {

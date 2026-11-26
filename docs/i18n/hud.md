@@ -897,11 +897,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 文は台本ができるまでの開発の仮で、人物の名は仮の役の表示名である。
 出典は `8e4a5454` の時点の行である。コードを読んで書いた。英語の表示は入れていない。幅は、3行とも字の幅を測った（襲来と救出は #195 の前の「仮」付きの文で測った。README の「伊賀2の灰箱の札・段階の目標・脱出の理由の幅」。英語の救出の文は枠に入らない）。
 
-| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
-|---|---|---|---|---|---|---|---|
-| `Mokuhyo.Dankai.Iga2.Shurai` | 目標の指示の見出しと、知らせの並びに残す今の段の目標（出撃の直後） | 大手門の狐白を撃破せよ！ | Defeat Kohaku at the Main Gate! | なし | `src/shared/Serifu.luau:83`（段の表は `src/shared/Dankai.luau`。出すのは `src/client/Controllers/HikeiNoticeController.luau` の `showMokuhyo`・`nokoshiKimeru`） | 訳案 | 仮訳、開発確認用の灰箱、撃破の訳は `Mokuhyo.Aun` と同じ、名前と拠点は names.md の `Character.KariKohaku.Name`・`Kyoten.Iga2.Otemon.Name` |
-| `Mokuhyo.Dankai.Iga2.Kyushutsu` | 同じ（狐白を倒した後） | 奥御殿の咲耶を撃破し、令たちを救出せよ！ | Defeat Sakuya at the Inner Palace and rescue Rei and the others! | なし | `src/shared/Serifu.luau:84`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用の灰箱、令の英名 Rei は NINJAMCP #019（2026-11-18 に `get_character` で照合） |
-| `Mokuhyo.Dankai.Iga2.Dasshutsu` | 同じ（咲耶を倒した後） | 搦手門から城を脱出せよ！ | Escape the castle through the Rear Gate! | なし | `src/shared/Serifu.luau:85`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用の灰箱、着くと `Result.Reason.Dasshutsu`（result.md）の勝ち |
+この灰箱は 2026-11-27 にコードから外したので、3行（`Mokuhyo.Dankai.Iga2.Shurai`・`Kyushutsu`・`Dasshutsu`）は表から消した。
 
 ### 段階の目標（伊賀2の新しい配置の灰箱）
 

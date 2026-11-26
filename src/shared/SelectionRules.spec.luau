@@ -73,14 +73,27 @@ test(
 	end
 )
 
-test("伊賀2の旧配置は Studio の開発確認中でも選択・出撃・再挑戦できない", function()
-	expect(Stages.SHIKEN_ENTRY).toBe(true)
-	expect(Stages.isAvailable("Iga2")).toBe(false)
-	expect(SelectionRules.checkStage(LEADER, "Iga2", { "Iga2" })).toBe("UnknownStage")
-	expect(SelectionRules.checkShutsugeki(LEADER, "Iga2", { "Iga2" }, true)).toBe("UnknownStage")
-	expect(SelectionRules.keepsStage("Iga2", { "Iga2" })).toBe(false)
-	expect(SelectionRules.checkStage(LEADER, "Iga2Shin", {})).toBe(nil)
-end)
+test(
+	"記録用の定義（archived）のステージは Studio の開発確認中でも選択・出撃・再挑戦できない",
+	function()
+		expect(Stages.SHIKEN_ENTRY).toBe(true)
+		-- 記録用の定義は今は無いので、見本を置いている間だけ確かめる
+		local kiroku = table.clone(Stages.get("Test") :: Stages.Stage)
+		kiroku.id = "Kiroku"
+		kiroku.archived = true
+		(Stages.definitions :: any).Kiroku = kiroku
+		local available = Stages.isAvailable("Kiroku")
+		local stage = SelectionRules.checkStage(LEADER, "Kiroku", { "Kiroku" })
+		local shutsugeki = SelectionRules.checkShutsugeki(LEADER, "Kiroku", { "Kiroku" }, true)
+		local keeps = SelectionRules.keepsStage("Kiroku", { "Kiroku" });
+		(Stages.definitions :: any).Kiroku = nil
+		expect(available).toBe(false)
+		expect(stage).toBe("UnknownStage")
+		expect(shutsugeki).toBe("UnknownStage")
+		expect(keeps).toBe(false)
+		expect(SelectionRules.checkStage(LEADER, "Iga2Shin", {})).toBe(nil)
+	end
+)
 
 test(
 	"内部の試験用ステージ（伊賀1・敗北確認と軍団の帳簿）は、開発確認用の欄を出している間も、開放済みでも選択と出撃を断る（#117）",

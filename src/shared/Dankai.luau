@@ -24,8 +24,8 @@
 --   | Shutsugen | 待っている部隊 butai（Haichi.luau の machi）を、率いる上忍と一緒に配置の拠点へ出す |
 -- - 助けた後にリーダーへ付いてくる人物（tsuiju）。段 dan が済むか、拠点 seiatsu が味方軍に制圧されたら付いてくる（TsuijuService）
 -- - 撃破は、その段の番が来る前に起きても覚えておく（okiru）。番が来たときに済んでいれば、すぐ次の段へ進む
---   （先に奥御殿の将を倒してから大手門の将を倒しても、救出の段は倒し直さずに済む。倒す数は変わらない）
--- - 到達は、その段の番の間にいるかだけを見る（覚えない）。脱出の段の前に搦手門を通っても、済んだことにならない
+--   （後の段の将を先に倒してから前の段の将を倒しても、後の段は倒し直さずに済む。倒す数は変わらない）
+-- - 到達は、その段の番の間にいるかだけを見る（覚えない）。到達の段の前にその拠点を通っても、済んだことにならない
 -- - 目標の指示は、段の番が来たときに1回出す（Mokuhyo と同じ知らせの並び・効果音・ミニマップの丸い強調。伊賀1 と同じ見た目）
 -- - 丸い強調は、今の段のまだ済んでいない対象の全部に出す（本人の依頼 2026-11-23。taishoListOf）。上忍の撃破の段は
 --   倒していない上忍の丸、制圧の段はまだ落としていない拠点、到達の段はたどり着く拠点。サーバーが対象を workspace の
@@ -136,26 +136,6 @@ export type Kekka = {
 local Dankai = {}
 
 local definitions: { [string]: Teigi } = {
-	-- 伊賀2「伊賀の城 炎上」の灰箱（Stages.luau・Haichi.luau の Iga2）。台本と人選ができるまでの仮の文と条件
-	Iga2 = {
-		dan = {
-			-- 襲来: 大手門を破って居座る狐白の仮の役を退ける
-			{ id = "Shurai", mokuhyo = "DankaiIga2Shurai", joken = { shurui = "JoninGekiha", jonin = "KariKohaku" } },
-			-- 救出: 奥御殿を囲む咲耶の仮の役を退けて、令・結・紫苑・餡音を救い出す
-			{
-				id = "Kyushutsu",
-				mokuhyo = "DankaiIga2Kyushutsu",
-				joken = { shurui = "JoninGekiha", jonin = "KariSakuya" },
-			},
-			-- 脱出: 搦手門から城を落ちのびる
-			{
-				id = "Dasshutsu",
-				mokuhyo = "DankaiIga2Dasshutsu",
-				joken = { shurui = "Totatsu", kyoten = "Karamete" },
-			},
-		},
-		shori = "Dasshutsu",
-	},
 	-- 伊賀2 の新しい配置の灰箱（#159 の PM判断 2026-11-20 の p0〜p5。Stages.luau・Haichi.luau の Iga2Shin）。文は仮
 	Iga2Shin = {
 		dan = {

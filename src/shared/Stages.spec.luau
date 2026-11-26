@@ -228,9 +228,23 @@ test(
 		-- 内部の試験用ステージ。定義は窓口の出撃のために残す
 		expect(haiboku.naibu).toBe(true)
 		expect((Stages.get("Iga1Gundan") :: Stages.Stage).naibu).toBe(true)
-		expect(Stages.isAvailable("Iga2")).toBe(false)
 		expect(Stages.isAvailable("Iga2Shin")).toBe(true)
-		expect(Stages.definitions.Iga2.archived).toBe(true)
+		-- 記録用の定義（archived）は今は無いので、見本を置いている間だけ確かめる。引けるが、出撃にも開発確認用の欄にも使わない
+		local kiroku = table.clone(Stages.get("Test") :: Stages.Stage)
+		kiroku.id = "Kiroku"
+		kiroku.archived = true
+		(Stages.definitions :: any).Kiroku = kiroku
+		local available = Stages.isAvailable("Kiroku")
+		local hikeru = Stages.get("Kiroku") ~= nil
+		local narabi = {}
+		for _, stage in Stages.shikenOf("Iga") do
+			table.insert(narabi, stage.id)
+		end
+		(Stages.definitions :: any).Kiroku = nil
+		expect(available).toBe(false)
+		expect(hikeru).toBe(true)
+		expect(narabi).toEqual({ "Iga2Shin", "Test" })
+		expect(Stages.isAvailable("Kiroku")).toBe(false)
 		expect((Stages.get("Iga1") :: Stages.Stage).eyecatch).toBe("Invasion")
 		expect((Stages.get("Iga2Shin") :: Stages.Stage).eyecatch).toBe("BurningCastle")
 		for _, id in { "Iga1", "Iga2Shin", "Test" } do

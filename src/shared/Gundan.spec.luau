@@ -2450,7 +2450,7 @@ test(
 		expect(Gundan.kyotenHoju(state, "Mikata2", 10)).toBe(10)
 		expectKensaOk(state)
 		-- ほかのステージの敵軍は予備兵を持ち、拠点は無償で補充される
-		for _, stageId in { "Iga1", "Iga2", "Test" } do
+		for _, stageId in { "Iga1", "Test" } do
 			local hoka = Gundan.forStage(stageId, PARAMS) :: Gundan.State
 			expect(hoka.hojuNashi).toBe(nil)
 			local yobihei = 0

@@ -79,10 +79,6 @@ local definitions: { [string]: string } = {
 	-- 音とミニマップの丸い強調と一緒に知らせの並びへ出す（表と出し方は Mokuhyo.luau）
 	MokuhyoAun = "アウンを撃破せよ！",
 	MokuhyoAtoza = "アトザを撃破せよ！",
-	-- 伊賀2「伊賀の城 炎上」の灰箱の段階の目標（#159。Dankai.luau。台本ができるまでの仮の文。人物の名は仮の役の表示名。#195 で「仮」を外した）
-	DankaiIga2Shurai = "大手門の狐白を撃破せよ！",
-	DankaiIga2Kyushutsu = "奥御殿の咲耶を撃破し、令たちを救出せよ！",
-	DankaiIga2Dasshutsu = "搦手門から城を脱出せよ！",
 	-- 伊賀2 の新しい配置の灰箱の段階の目標（#159 の PM判断 2026-11-20。Dankai.luau の Iga2Shin。仮の文）
 	DankaiIga2ShinShurai = "味方拠点の咲耶と狐白を撃破せよ！",
 	DankaiIga2ShinKyushutsu = "三の砦と四の砦を落とし、餡音と紫苑を救え！",

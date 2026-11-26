@@ -823,13 +823,19 @@ test(
 		expect(has("ShikenTanshuku） の段 Nanika はこのステージの段階の目標に無い")).toBe(true)
 		expect(has("ShikenNagai） の話者 KariSakuya は、このステージで黙らせている")).toBe(true)
 		expect(#problems).toBe(3)
-		-- 前の灰箱（Iga2）では黙らせていないので、同じ話者でも誤りにしない。付いてくる人物のいないステージでは令は話者にできない
-		SenkyoSerifu.definitions.Iga2 = {
+		-- 黙らせていないステージ（見本。置いている間だけ）では、同じ話者でも誤りにしない。付いてくる人物のいないステージでは
+		-- 令は話者にできない
+		local mihon = table.clone(Stages.get("Test") :: Stages.Stage)
+		mihon.id = "Mihon"
+		mihon.npcs = { "KariSakuya" }
+		(Stages.definitions :: any).Mihon = mihon;
+		(SenkyoSerifu.definitions :: any).Mihon = {
 			entry({ id = "ShikenNagai", kikkake = "Kaishi", speaker = "KariSakuya" }),
 			entry({ id = "ShikenTsujo", kikkake = "Kaishi", speaker = "KariRei" }),
 		}
-		problems = SenkyoSerifu.check()
-		SenkyoSerifu.definitions.Iga2 = nil :: any
+		problems = SenkyoSerifu.check();
+		(SenkyoSerifu.definitions :: any).Mihon = nil
+		(Stages.definitions :: any).Mihon = nil
 		expect(#problems).toBe(1)
 		expect(
 			string.find(problems[1], "ShikenTsujo） の話者 KariRei はこのステージに出ない", 1, true)

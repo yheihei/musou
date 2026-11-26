@@ -89,8 +89,7 @@ test(
 	function()
 		local def = Config.Keshiki.Iga2Shin
 		expect(Keshiki.of("Iga2Shin")).toBe(def)
-		-- 前の灰箱と試験用ステージは今までどおり景色なし
-		expect(Keshiki.of("Iga2")).toBe(nil)
+		-- 試験用ステージは今までどおり景色なし
 		expect(Keshiki.of("Test")).toBe(nil)
 		local kukaku = {}
 		for name in Config.Keshiki do

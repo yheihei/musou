@@ -61,7 +61,7 @@ test(
 	"ステージで黙らせる人物は、一時退避も最終離脱も選ばず、記憶も残さない（#159 の PM判断 2026-11-20）",
 	function()
 		-- 伊賀2 の新しい配置は、咲耶・狐白・岩爺をどの出会いでも黙らせる（本人の依頼 2026-11-23「岩爺、咲耶、狐白の撤退
-		-- メッセージだけなし」）。岩爺の護衛と追手、前の灰箱は黙らせない
+		-- メッセージだけなし」）。岩爺の護衛と追手、ほかのステージは黙らせない
 		-- 十一の砦の罠の岩爺 3 人（KariGanziGen1〜3。幻術。2026-11-27）も同じ
 		local MUGON = {
 			"KariSakuya",
@@ -81,8 +81,8 @@ test(
 			expect(Stages.mugonKa("Iga2Shin", id)).toBe(false)
 		end
 		expect(#((Stages.get("Iga2Shin") :: Stages.Stage).mugon :: { string })).toBe(#MUGON)
-		expect(Stages.mugonKa("Iga2", "KariSakuya")).toBe(false)
-		expect(Stages.mugonKa("Iga2", "KariKohaku")).toBe(false)
+		expect(Stages.mugonKa("Test", "KariSakuya")).toBe(false)
+		expect(Stages.mugonKa("Test", "KariKohaku")).toBe(false)
 		expect(Stages.mugonKa("Iga1", "Aun")).toBe(false)
 		expect(Stages.mugonKa("Nowhere", "KariSakuya")).toBe(false)
 		expect(Stages.mugonKa(nil, "KariSakuya")).toBe(false)
@@ -105,12 +105,12 @@ test(
 		expect(idOf(TaihiSerifu.erabu(state, "KariOite1", "Ikiteru", "Taihi", first, false))).toBe(
 			idOf(TaihiSerifu.erabu(hikaku, "KariOite1", "Ikiteru", "Taihi", first))
 		)
-		-- 前の灰箱では今までどおり喋る
-		local iga2 = TaihiSerifu.new()
-		local mae = Stages.mugonKa("Iga2", "KariSakuya")
-		expect(idOf(TaihiSerifu.erabu(iga2, "KariSakuya", "Ikiteru", "Taihi", first, mae))).toBe("TaihiFuma1")
+		-- 黙らせていないステージでは今までどおり喋る
+		local hoka = TaihiSerifu.new()
+		local mae = Stages.mugonKa("Test", "KariSakuya")
+		expect(idOf(TaihiSerifu.erabu(hoka, "KariSakuya", "Ikiteru", "Taihi", first, mae))).toBe("TaihiFuma1")
 		expect(
-			TaihiSerifu.isSaigo(idOf(TaihiSerifu.erabu(iga2, "KariSakuya", "Taihi", "Tettai", first, mae)) :: string)
+			TaihiSerifu.isSaigo(idOf(TaihiSerifu.erabu(hoka, "KariSakuya", "Taihi", "Tettai", first, mae)) :: string)
 		).toBe(true)
 	end
 )
