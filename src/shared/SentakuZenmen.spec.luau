@@ -468,6 +468,65 @@ test(
 )
 
 test(
+	"送って見せる札は、絵を 16:9 のまま範囲に収め、前へ・次へを押せる大きさで絵の端に置く",
+	function()
+		local function naka(soto: SentakuZenmen.Rect, uchi: SentakuZenmen.Rect): boolean
+			return uchi.x >= soto.x
+				and uchi.y >= soto.y
+				and uchi.x + uchi.width <= soto.x + soto.width + 1e-6
+				and uchi.y + uchi.height <= soto.y + soto.height + 1e-6
+		end
+		-- 3 列の配置（1 行を出していない間と、出している間）、タブの配置（同じ）
+		for _, joken in { { "Pc", false }, { "Pc", true }, { "Tab", false }, { "Tab", true } } :: { { any } } do
+			local kata: SentakuZenmen.Kata = joken[1]
+			local stage = SentakuZenmen.wakuOf(kata).stage
+			local u = SentakuZenmen.stageUchiOf(kata, stage.width, stage.height, joken[2], false)
+			local m = SentakuZenmen.meguriOf(kata, u.fuda.width, u.fuda.height)
+			local han = { x = 0, y = 0, width = u.fuda.width, height = u.fuda.height }
+			expect(math.abs(m.gazo.width / m.gazo.height - 16 / 9) < 1e-6).toBe(true)
+			expect(naka(han, m.fuda)).toBe(true)
+			expect(naka(han, m.ten)).toBe(true)
+			expect(naka(m.fuda, m.gazo)).toBe(true)
+			expect(naka(m.fuda, m.cap)).toBe(true)
+			for _, osu in { m.mae, m.tsugi } do
+				expect(osu.width >= SentakuZenmen.KIJUN_OSU).toBe(true)
+				expect(osu.height >= SentakuZenmen.KIJUN_OSU).toBe(true)
+				expect(naka(m.gazo, osu)).toBe(true)
+			end
+			expect(m.mae.x + m.mae.width < m.tsugi.x).toBe(true)
+			expect(m.yoko).toBe(kata == "Tab")
+		end
+		-- 3 列の配置は幅いっぱいの絵の下に名前の帯、タブの配置は絵の右に名前の帯
+		local pc = SentakuZenmen.meguriOf("Pc", 400, 498)
+		expect(pc.gazo.width).toBe(394)
+		expect(pc.cap.y).toBe(pc.gazo.y + pc.gazo.height)
+		expect(pc.ten.y > pc.fuda.height).toBe(true)
+		local tab = SentakuZenmen.meguriOf("Tab", 456, 154)
+		expect(tab.gazo.height).toBe(148)
+		expect(tab.cap.x >= tab.gazo.x + tab.gazo.width).toBe(true)
+		expect(tab.cap.width >= 160).toBe(true)
+	end
+)
+
+test(
+	"送る先は並びの隣で、端では止まる。並びに無いステージからは端から入る",
+	function()
+		local ids = { "Iga1", "Iga2Shin", "Test" }
+		expect(SentakuZenmen.meguriSakiOf(ids, "Iga1", 1)).toBe("Iga2Shin")
+		expect(SentakuZenmen.meguriSakiOf(ids, "Iga2Shin", -1)).toBe("Iga1")
+		expect(SentakuZenmen.meguriSakiOf(ids, "Iga2Shin", 1)).toBe("Test")
+		expect(SentakuZenmen.meguriSakiOf(ids, "Iga1", -1)).toBe(nil)
+		expect(SentakuZenmen.meguriSakiOf(ids, "Test", 1)).toBe(nil)
+		expect(SentakuZenmen.meguriSakiOf(ids, "Iga1Haiboku", 1)).toBe("Iga1")
+		expect(SentakuZenmen.meguriSakiOf(ids, nil, -1)).toBe("Test")
+		-- 1 枚だけ（本番の伊賀）と、ステージの無いストーリー
+		expect(SentakuZenmen.meguriSakiOf({ "Iga1" }, "Iga1", 1)).toBe(nil)
+		expect(SentakuZenmen.meguriSakiOf({ "Iga1" }, "Iga1", -1)).toBe(nil)
+		expect(SentakuZenmen.meguriSakiOf({}, nil, 1)).toBe(nil)
+	end
+)
+
+test(
 	"札が 1 枚のストーリーで試験用ステージを選んだら、札の名前を選んだステージに替える",
 	function()
 		local iga1 = { id = "Iga1", clan = "Iga" }

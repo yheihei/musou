@@ -1,5 +1,7 @@
 --!strict
 -- 出撃札に Roblox の画像を描く。読み込み・審査待ちや失敗の間は GUI 部品だけで描いた影絵を使う。
+local ContentProvider = game:GetService("ContentProvider")
+
 local StageEyecatch = {}
 
 -- 承認済みの v2。Creator Dashboard の画像 ID（デカール本体ではない）、yhei_hei 所有、Restricted。
@@ -95,7 +97,9 @@ local function addFallback(parent: Frame, style: string)
 	end
 end
 
--- 未ロードの ImageLabel は透明なままにし、画像の遅延で札が空白にならないようにする。
+-- 影絵の上に画像を重ねる。読み込む前の ImageLabel は何も描かないので、下の影絵がそのまま見える。
+-- 画像を透明にして読み込みを待つと、エンジンが描かない画像を取りに行かず、IsLoaded も変化を知らせないので、ずっと影絵の
+-- ままになる（2026-11-24 に Studio で確認）。取得の結果は Attribute の Fetch に残し、失敗は Output に出す
 function StageEyecatch.add(parent: Frame, style: string): ()
 	addFallback(parent, style)
 	local content = IMAGES[style]
@@ -108,16 +112,18 @@ function StageEyecatch.add(parent: Frame, style: string): ()
 	image.BorderSizePixel = 0
 	image.Size = UDim2.fromScale(1, 1)
 	image.ScaleType = Enum.ScaleType.Crop
-	image.ImageTransparency = 1
 	image.ZIndex = 2
 	image.Active = false
-	local function update()
-		image.ImageTransparency = if image.IsLoaded then 0 else 1
-	end
-	image:GetPropertyChangedSignal("IsLoaded"):Connect(update)
 	image.Image = content
 	image.Parent = parent
-	update()
+	task.spawn(function()
+		ContentProvider:PreloadAsync({ image }, function(id: string, status: Enum.AssetFetchStatus)
+			image:SetAttribute("Fetch", status.Name)
+			if status ~= Enum.AssetFetchStatus.Success then
+				warn(`[StageEyecatch] 画像を読み込めない（影絵のまま） {style} {id} {status.Name}`)
+			end
+		end)
+	end)
 end
 
 -- 44px の開発確認ボタンと縦並びの選択画面用の小さい絵。

@@ -437,6 +437,18 @@ function Stages.shikenOf(clan: ClanId): { Stage }
 	return result
 end
 
+-- 出撃前の画面で、クランのストーリーに 1 枚ずつ送って見せるステージ（#159）。ストーリーの順、その後に開発確認用の
+-- 試験用ステージ（SHIKEN_ENTRY の間だけ。ID の順）。内部の試験用ステージと旧配置は入れない
+function Stages.sentakuOf(clan: ClanId): { Stage }
+	local result = Stages.storyOf(clan)
+	if Stages.SHIKEN_ENTRY then
+		for _, stage in Stages.shikenOf(clan) do
+			table.insert(result, stage)
+		end
+	end
+	return result
+end
+
 -- 次のステージ。ストーリーの最後のステージと存在しない ID では nil
 function Stages.nextOf(id: string): Stage?
 	local stage = definitions[id]

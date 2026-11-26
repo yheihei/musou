@@ -5,16 +5,22 @@
 -- 理由を出す）。
 --
 -- - 選んだストーリーとステージは、金の太枠と塗りと印（ZenmenKit.mark）で見せる。「選択中」の字は出さない
--- - 札の並べ方は本数で変わる（SentakuZenmen.fudaOf。1〜2 本は大きな札、3 列の 3〜6 本は 2 列の格子、7 本以上と
---   タブの 3 本以上は送る）。ステージの画の Roblox の画像は読み込めるまで影絵で代用する
--- - 開放していないステージと配置が準備中のステージは、暗くして錠と「未開放」「準備中」を重ねる。ストーリーも同じ字を添える
--- - 試験用ステージ（Stages.SHIKEN_ENTRY の間だけ。Studio の開発確認）は、札の本数に数えず、欄の下の小さな行に並べる
---   （本番と同じ札の並びを Studio で見られるように）
+-- - ステージは、絵が主役の札を 1 枚ずつ送って見せる（#159。並びは Stages.sentakuOf、置き場所は SentakuZenmen.meguriOf）。
+--   絵は 16:9 のまま切らずに出し、Roblox の画像を読み込めるまでは影絵で代用する（StageEyecatch）
+-- - 札に出す絵・名前・押して選ぶステージ・Attribute の Hyoji は、出しているステージの ID 1 つから引く（食い違わせない）。
+--   リーダーが送ると、選べるステージならそのまま SelectStage を送る（出している札 = 出撃先）。リーダーでない人には
+--   送るボタンを出さず、リーダーの選んだステージを出す
+-- - 送るのは、絵の左右の端の前へ・次へ（マウスとタッチ）、札の上の左右のスワイプ（タッチ）、L1・R1（ゲームパッド。
+--   前へ・次へにボタンの絵を出す）。端では止まり、送れない向きのボタンは出さない。何枚目かは点で見せる
+-- - 開放していないステージと配置が準備中のステージは、絵を暗くして錠と「未開放」「準備中」を重ねる。ストーリーも同じ字を添える
+-- - 試験用ステージ（Stages.SHIKEN_ENTRY の間だけ。Studio の開発確認）は、ストーリーのステージの後ろに並べ、名前の上の行を
+--   「開発確認用」にする。本番では並ばない
 -- - リーダーでない人には、見出しの下に「人数とステージはリーダーの ○○ が決める」の 1 行。進行の保存が全部失敗している間は、
 --   同じ行にその旨を出す（Progress.HOZON_SHIPPAI_TEXT）
 -- - ゲームパッドの段は StageSection と同じ（Story・Stage）。タブの配置で隠れている間も段は消さない（画面が、選ぶ前に
 --   タブを切り替える）
 
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -46,17 +52,19 @@ local CLOSED_LABELS: { [string]: string } = {
 local FUDA_JI = Color3.fromRGB(22, 22, 22)
 local GAZO_UE = Color3.fromRGB(58, 52, 44)
 local GAZO_SHITA = Color3.fromRGB(30, 27, 23)
--- 札の下の名前の帯の高さ（大きな札と小さな札）、横に並べる札（タブの 1 本）の画の幅
-local CAP_DAI = 76
-local CAP_SHO = 58
-local YOKO_GAZO = 250
--- 名前の帯の中の「第Nステージ」の行の高さ
+-- 名前の帯の中の「第Nステージ」の行の高さ、名前の行の高さ（絵の下の帯と、絵の右の帯。右の帯は長い名前を 2 行に折る）
 local ORD_TAKASA = 20
--- 開発確認用の行のボタンの間
-local SHIKEN_AIDA = 8
-
--- 札の形。Dai は大きな札、Sho は格子と送りの小さな札、Yoko は画を左・名前を右に並べる札
-type Katachi = "Dai" | "Sho" | "Yoko"
+local TTL_TAKASA = 38
+local TTL_TAKASA_YOKO = 44
+-- 絵の下の帯の名前の文字の大きさ
+local TTL_MOJI = 30
+-- 試験用ステージの名前の上の行
+local SHIKEN_ORD = "開発確認用"
+-- 何枚目かの点の直径と間
+local TEN = 8
+local TEN_AIDA = 6
+-- L1・R1 で送る割り当ての名前
+local OKURI_ACTION = "SentakuStageOkuri"
 
 type Story = {
 	clan: Characters.ClanId,
@@ -66,33 +74,33 @@ type Story = {
 	stroke: UIStroke,
 }
 
+-- 前へ・次へ。yama は山形の印、glyph はゲームパッドのボタンの絵（L1・R1）
+type Okuri = {
+	button: TextButton,
+	yama: Frame,
+	glyph: ImageLabel,
+	keyCode: Enum.KeyCode,
+}
+
+-- 1 枚ずつ送って見せる札
 type Fuda = {
-	id: string,
-	-- 札のステージの名前（試験用ステージの名前に替えた後、戻すのに使う）
-	namae: string,
-	clan: Characters.ClanId,
 	button: TextButton,
 	stroke: UIStroke,
 	gazo: Frame,
-	eyecatches: { [string]: Frame },
+	-- ステージの ID → 絵。出しているステージのものだけ見せる。絵の無いステージは画の場所の塗りのまま
+	arts: { [string]: Frame },
+	kurai: Frame,
 	cap: Frame,
 	ord: TextLabel,
-	-- 名前を幅に合わせて縮めるときの上限（試験用ステージの名前に替えている間だけ縮める）
-	seigen: UITextSizeConstraint,
-	-- 名前を選んだ試験用ステージに替えているか（SentakuZenmen.fudaHyojiOf。「第Nステージ」の行を出さない）
-	kari: boolean,
 	ttl: TextLabel,
+	seigen: UITextSizeConstraint,
 	mark: Frame,
 	toji: Frame,
 	tojiMoji: TextLabel,
-}
-
-type Shiken = {
-	id: string,
-	name: TextLabel?,
-	clan: Characters.ClanId,
-	button: TextButton,
-	stroke: UIStroke,
+	mae: Okuri,
+	tsugi: Okuri,
+	ten: Frame,
+	tens: { Frame },
 }
 
 local function buildStory(clan: Characters.ClanId, onPress: (Characters.ClanId) -> ()): Story
@@ -129,9 +137,64 @@ local function buildStory(clan: Characters.ClanId, onPress: (Characters.ClanId) 
 	}
 end
 
-local function buildFuda(stage: Stages.Stage, onPress: (string) -> ()): Fuda
+-- 前へ・次へのボタン。muki は 1 なら次へ（右向きの山形）、-1 なら前へ
+local function buildOkuri(name: string, muki: number, keyCode: Enum.KeyCode, onPress: () -> ()): Okuri
+	local function sen(y: number, kaiten: number): Frame
+		return Ui.create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, muki, 0.5, y),
+			Size = UDim2.fromOffset(3, 14),
+			Rotation = kaiten,
+			BackgroundColor3 = Ui.Color.Text,
+			BorderSizePixel = 0,
+		})
+	end
+	local yama: Frame = Ui.create("Frame", {
+		Name = "Yama",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+	}, { sen(-4, -45 * muki), sen(4, 45 * muki) })
+	local glyph: ImageLabel = Ui.create("ImageLabel", {
+		Name = "Glyph",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(32, 32),
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		Visible = false,
+	})
 	local button = Ui.button({
-		Name = stage.id,
+		Name = name,
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.3,
+		Text = "",
+		-- ゲームパッドは L1・R1 で送るので、選ぶボタンにはしない
+		Selectable = false,
+		ZIndex = 3,
+		Visible = false,
+	})
+	local kado = button:FindFirstChildOfClass("UICorner")
+	if kado then
+		kado.CornerRadius = UDim.new(0.5, 0)
+	end
+	yama.Parent = button
+	glyph.Parent = button
+	button.Activated:Connect(onPress)
+	return { button = button, yama = yama, glyph = glyph, keyCode = keyCode }
+end
+
+-- ゲームパッドの間は、前へ・次へにボタンの絵（L1・R1）を出す。絵が取れなければ山形のまま
+local function okuriHyoji(okuri: Okuri)
+	local image = if Ui.inputKind() == "Gamepad" then Ui.glyph(okuri.keyCode) else nil
+	okuri.glyph.Image = image or ""
+	okuri.glyph.Visible = image ~= nil
+	okuri.yama.Visible = image == nil
+end
+
+-- 送って見せる札。stages は絵を持たせるステージ（全部のストーリーの、送って見せるステージ）、kazu は点の数の上限
+local function buildFuda(stages: { Stages.Stage }, kazu: number, onPress: () -> (), onOkuru: (muki: number) -> ()): Fuda
+	local button = Ui.button({
+		Name = "Fuda",
 		BackgroundColor3 = FUDA_JI,
 		BackgroundTransparency = 0,
 		Text = "",
@@ -141,43 +204,54 @@ local function buildFuda(stage: Stages.Stage, onPress: (string) -> ()): Fuda
 		Name = "Gazo",
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		Parent = button,
 	}, {
 		Ui.create("UICorner", { CornerRadius = UDim.new(0, 6) }),
 		Ui.create("UIGradient", { Rotation = 90, Color = ColorSequence.new(GAZO_UE, GAZO_SHITA) }),
 	})
-	local eyecatches: { [string]: Frame } = {}
-	-- 伊賀 2 を選んだときは、既存の大札の題だけでなく絵も差し替える。
-	for _, id in { stage.id, if stage.id == "Iga1" then "Iga2Shin" else stage.id } do
-		local item = Stages.get(id)
-		if not eyecatches[id] and item and item.eyecatch then
+	local arts: { [string]: Frame } = {}
+	for _, stage in stages do
+		if stage.eyecatch and not arts[stage.id] then
 			local art: Frame = Ui.create("Frame", {
-				Name = "Eyecatch_" .. id,
+				Name = "Eyecatch_" .. stage.id,
 				Size = UDim2.fromScale(1, 1),
 				BorderSizePixel = 0,
 				ClipsDescendants = true,
-				Visible = id == stage.id,
+				Visible = false,
 				Parent = gazo,
 			})
-			StageEyecatch.add(art, item.eyecatch)
-			eyecatches[id] = art
+			StageEyecatch.add(art, stage.eyecatch)
+			arts[stage.id] = art
 		end
 	end
+	-- 開放していないステージと準備中のステージの絵に掛ける暗さ
+	local kurai: Frame = Ui.create("Frame", {
+		Name = "Kurai",
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 2,
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		Visible = false,
+		Parent = gazo,
+	})
 	local ord = Ui.text({
 		Name = "Ord",
 		TextSize = Ui.TextSize.Small,
 		TextColor3 = Ui.Color.Accent,
-		Text = `第{stage.order}ステージ`,
+		Text = "",
 	})
+	-- 名前は帯の幅に合わせて縮める（長い名前を切らない）
 	local ttl = Ui.text({
 		Name = "StageName",
 		Font = Ui.Font.Heavy,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		Text = stage.displayName,
+		TextScaled = true,
+		Text = "",
 	})
 	local seigen: UITextSizeConstraint = Ui.create("UITextSizeConstraint", {
 		MinTextSize = Ui.TextSize.Small,
-		MaxTextSize = Ui.TextSize.Large,
+		MaxTextSize = TTL_MOJI,
 		Parent = ttl,
 	})
 	local mark = ZenmenKit.mark()
@@ -218,118 +292,99 @@ local function buildFuda(stage: Stages.Stage, onPress: (string) -> ()): Fuda
 		jo,
 		tojiMoji,
 	})
-	button.Activated:Connect(function()
-		onPress(stage.id)
+	local ten: Frame = Ui.create("Frame", {
+		Name = "Ten",
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+	})
+	local tens: { Frame } = {}
+	for index = 1, kazu do
+		tens[index] = Ui.create("Frame", {
+			Name = tostring(index),
+			Size = UDim2.fromOffset(TEN, TEN),
+			BorderSizePixel = 0,
+			Visible = false,
+			Parent = ten,
+		}, { Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+	end
+	button.Activated:Connect(onPress)
+	-- タッチは、札の上の左右のスワイプでも送る（左へ払うと次へ）
+	button.TouchSwipe:Connect(function(direction: Enum.SwipeDirection)
+		if direction == Enum.SwipeDirection.Left then
+			onOkuru(1)
+		elseif direction == Enum.SwipeDirection.Right then
+			onOkuru(-1)
+		end
 	end)
 	return {
-		id = stage.id,
-		namae = stage.displayName,
-		clan = stage.clan,
 		button = button,
 		stroke = button:FindFirstChildOfClass("UIStroke") :: UIStroke,
 		gazo = gazo,
-		eyecatches = eyecatches,
+		arts = arts,
+		kurai = kurai,
 		cap = cap,
 		ord = ord,
-		seigen = seigen,
-		kari = false,
 		ttl = ttl,
+		seigen = seigen,
 		mark = mark,
 		toji = toji,
 		tojiMoji = tojiMoji,
+		mae = buildOkuri("Mae", -1, Enum.KeyCode.ButtonL1, function()
+			onOkuru(-1)
+		end),
+		tsugi = buildOkuri("Tsugi", 1, Enum.KeyCode.ButtonR1, function()
+			onOkuru(1)
+		end),
+		ten = ten,
+		tens = tens,
 	}
 end
 
-local function buildShiken(stage: Stages.Stage, onPress: (string) -> ()): Shiken
-	local button = Ui.button({
-		Name = stage.id,
-		TextSize = Ui.TextSize.Small,
-		TextWrapped = true,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		Text = stage.displayName,
-		Visible = false,
-	})
-	local name: TextLabel? = nil
-	if stage.eyecatch then
-		button.Text = ""
-		StageEyecatch.thumbnail(button, stage.eyecatch)
-		name = Ui.text({
-			Name = "StageName",
-			Position = UDim2.fromOffset(68, 0),
-			Size = UDim2.new(1, -74, 1, 0),
-			TextSize = Ui.TextSize.Small,
-			TextWrapped = true,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			Text = stage.displayName,
-			Parent = button,
-		})
-	else
-		Ui.create("UIPadding", {
-			PaddingLeft = UDim.new(0, 6),
-			PaddingRight = UDim.new(0, 6),
-			Parent = button,
-		})
+-- 札と、前へ・次へと、点の行を置く。kazu は点の数（送って見せるステージの数）
+local function okuFuda(fuda: Fuda, m: SentakuZenmen.Meguri, kazu: number)
+	ZenmenKit.oku(fuda.button, m.fuda)
+	ZenmenKit.oku(fuda.gazo, m.gazo)
+	ZenmenKit.oku(fuda.cap, m.cap)
+	ZenmenKit.oku(fuda.mae.button, m.mae)
+	ZenmenKit.oku(fuda.tsugi.button, m.tsugi)
+	ZenmenKit.oku(fuda.ten, m.ten)
+	fuda.toji.Position = UDim2.fromOffset(m.gazo.x + m.gazo.width / 2, m.gazo.y + m.gazo.height / 2)
+	local narabi = kazu * TEN + math.max(kazu - 1, 0) * TEN_AIDA
+	local hidari = if m.yoko then 0 else (m.ten.width - narabi) / 2
+	for index, dot in fuda.tens do
+		dot.Position = UDim2.fromOffset(hidari + (index - 1) * (TEN + TEN_AIDA), 0)
 	end
-	button.Activated:Connect(function()
-		onPress(stage.id)
-	end)
-	return {
-		id = stage.id,
-		clan = stage.clan,
-		name = name,
-		button = button,
-		stroke = button:FindFirstChildOfClass("UIStroke") :: UIStroke,
-	}
-end
-
--- 札の中の部品を、札の形に合わせて置く
-local function okuFuda(fuda: Fuda, katachi: Katachi)
-	if katachi == "Yoko" then
-		fuda.gazo.Position = UDim2.fromOffset(3, 3)
-		fuda.gazo.Size = UDim2.new(0, YOKO_GAZO, 1, -6)
-		fuda.cap.Position = UDim2.fromOffset(YOKO_GAZO + 6, 3)
-		fuda.cap.Size = UDim2.new(1, -(YOKO_GAZO + 9), 1, -6)
+	if m.yoko then
+		-- 絵の右の帯。名前は下に寄せ、印は右上（点の行の右）
 		fuda.ord.AnchorPoint = Vector2.new(0, 1)
-		fuda.ord.Position = UDim2.new(0, 14, 1, -42)
-		fuda.ord.Size = UDim2.new(1, -62, 0, 20)
+		fuda.ord.Position = UDim2.new(0, 14, 1, -(10 + TTL_TAKASA_YOKO + 2))
+		fuda.ord.Size = UDim2.new(1, -28, 0, ORD_TAKASA)
 		fuda.ttl.AnchorPoint = Vector2.new(0, 1)
 		fuda.ttl.Position = UDim2.new(0, 14, 1, -10)
-		fuda.ttl.Size = UDim2.new(1, -62, 0, 30)
-		fuda.ttl.TextSize = Ui.TextSize.Large
+		fuda.ttl.Size = UDim2.new(1, -28, 0, TTL_TAKASA_YOKO)
+		fuda.ttl.TextYAlignment = Enum.TextYAlignment.Bottom
 		fuda.seigen.MaxTextSize = Ui.TextSize.Large
-		fuda.mark.AnchorPoint = Vector2.new(1, 1)
-		fuda.mark.Position = UDim2.new(1, -12, 1, -12)
-		fuda.toji.Position = UDim2.new(0, 3 + YOKO_GAZO / 2, 0.5, 0)
+		fuda.mark.AnchorPoint = Vector2.new(1, 0)
+		fuda.mark.Position = UDim2.new(1, -10, 0, 8)
 		return
 	end
-	local dai = katachi == "Dai"
-	local capTakasa = if dai then CAP_DAI else CAP_SHO
-	local x = if dai then 14 else 10
-	local ttlTakasa = if dai then 38 else 24
-	local ttlMoji = if dai then 30 else Ui.TextSize.Body
-	-- 帯の上下の余白は、先頭の「第Nステージ」の字の上と、末尾の名前の字の下の空きを引いて、見た目でそろえる（panel-padding）
-	-- 「第Nステージ」の行を出さない札（試験用ステージの名前に替えている間）は、名前の行だけを帯の上下の真ん中に置く
-	local ordTakasa = if fuda.kari then 0 else ORD_TAKASA
+	-- 絵の下の帯。上下の余白は、先頭の「第Nステージ」の字の上と、末尾の名前の字の下の空きを引いて、見た目でそろえる（panel-padding）
+	local x = 14
 	local ue = PanelYohaku.jogeOf(
-		(capTakasa - ordTakasa - ttlTakasa) / 2,
-		if fuda.kari then PanelYohaku.jiUeOf(ttlTakasa, ttlMoji) else PanelYohaku.jiUeOf(ORD_TAKASA, Ui.TextSize.Small),
-		PanelYohaku.jiShitaOf(ttlTakasa, ttlMoji)
+		(m.cap.height - ORD_TAKASA - TTL_TAKASA) / 2,
+		PanelYohaku.jiUeOf(ORD_TAKASA, Ui.TextSize.Small),
+		PanelYohaku.jiShitaOf(TTL_TAKASA, TTL_MOJI)
 	)
-	fuda.gazo.Position = UDim2.fromOffset(3, 3)
-	fuda.gazo.Size = UDim2.new(1, -6, 1, -(capTakasa + 6))
-	fuda.cap.Position = UDim2.new(0, 3, 1, -(capTakasa + 3))
-	fuda.cap.Size = UDim2.new(1, -6, 0, capTakasa)
 	fuda.ord.AnchorPoint = Vector2.zero
 	fuda.ord.Position = UDim2.fromOffset(x, ue)
 	fuda.ord.Size = UDim2.new(1, -(x + 44), 0, ORD_TAKASA)
 	fuda.ttl.AnchorPoint = Vector2.zero
-	fuda.ttl.Position = UDim2.fromOffset(x, ue + ordTakasa)
-	fuda.ttl.Size = UDim2.new(1, -(x + 44), 0, ttlTakasa)
-	fuda.ttl.TextSize = ttlMoji
-	fuda.seigen.MaxTextSize = ttlMoji
+	fuda.ttl.Position = UDim2.fromOffset(x, ue + ORD_TAKASA)
+	fuda.ttl.Size = UDim2.new(1, -(x + 44), 0, TTL_TAKASA)
+	fuda.ttl.TextYAlignment = Enum.TextYAlignment.Center
+	fuda.seigen.MaxTextSize = TTL_MOJI
 	fuda.mark.AnchorPoint = Vector2.new(1, 0.5)
 	fuda.mark.Position = UDim2.new(1, -12, 0.5, 0)
-	fuda.toji.Position = UDim2.new(0.5, 0, 0.5, -capTakasa / 2)
 end
 
 function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
@@ -346,31 +401,16 @@ function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
 		Name = "Stories",
 		BackgroundTransparency = 1,
 	})
-	-- 送らない並べ方の札の置き場と、送る並べ方の札の置き場
+	-- 送って見せる札と、前へ・次へと、点の行の置き場
 	local narabe: Frame = Ui.create("Frame", {
 		Name = "Stages",
 		BackgroundTransparency = 1,
-	})
-	local okuri: ScrollingFrame = Ui.create("ScrollingFrame", {
-		Name = "Okuri",
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		CanvasSize = UDim2.new(),
-		ScrollBarThickness = 6,
-		ScrollBarImageColor3 = Ui.Color.Accent,
-		Selectable = false,
-		Visible = false,
-	})
-	local shikenRow: Frame = Ui.create("Frame", {
-		Name = "Shiken",
-		BackgroundTransparency = 1,
-		Visible = false,
 	})
 	local frame: Frame = Ui.create("Frame", {
 		Name = "Stage",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-	}, { midashi, note, storyRow, narabe, okuri, shikenRow })
+	}, { midashi, note, storyRow, narabe })
 
 	-- 本人がリーダーか、画面に出しているストーリー、ストーリーとステージを押したときに選べない理由、
 	-- 選んでいるストーリーとステージ。届いた PartyState で決める
@@ -381,6 +421,12 @@ function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
 	local selectedStory: Characters.ClanId? = nil
 	local selectedStage: string? = nil
 	local kata: SentakuZenmen.Kata = "Pc"
+	-- 札に出しているステージ。絵・名前・押して選ぶステージは、ここから引く
+	local hyoji: string? = nil
+	-- 送って SelectStage を送ったステージと、その時刻。返事が届くまで、札を前の選択へ戻さない
+	local okutta: string? = nil
+	local okuttaAt = 0
+	local unlocked: { string } = {}
 
 	local function onPressStory(clan: Characters.ClanId)
 		local reject = storyRejects[clan]
@@ -418,51 +464,106 @@ function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
 		table.insert(storyButtons, story.button)
 	end
 
-	-- 全部のストーリーのステージの札を作っておき、画面に出しているストーリーのものだけを見せる
-	local fudas: { Fuda } = {}
-	local shikens: { Shiken } = {}
-	local stageButtons: { GuiObject } = {}
-	-- ストーリーごとの札の枚数
-	local maisuOf: { [string]: number } = {}
+	-- ストーリーごとの、送って見せるステージの ID の並び
+	local idsOf: { [string]: { string } } = {}
+	local subete: { Stages.Stage } = {}
+	local saidai = 0
 	for _, clan in Characters.clanIds do
-		for _, stage in Stages.storyOf(clan) do
-			maisuOf[clan] = (maisuOf[clan] or 0) + 1
-			local fuda = buildFuda(stage, onPressStage)
-			fuda.button.Parent = narabe
-			table.insert(fudas, fuda)
-			table.insert(stageButtons, fuda.button)
+		local ids: { string } = {}
+		for _, stage in Stages.sentakuOf(clan) do
+			table.insert(ids, stage.id)
+			table.insert(subete, stage)
 		end
+		idsOf[clan] = ids
+		saidai = math.max(saidai, #ids)
 	end
-	if Stages.SHIKEN_ENTRY then
-		for _, clan in Characters.clanIds do
-			for _, stage in Stages.shikenOf(clan) do
-				local shiken = buildShiken(stage, onPressStage)
-				shiken.button.Parent = shikenRow
-				table.insert(shikens, shiken)
-				table.insert(stageButtons, shiken.button)
-			end
+	local function narabiOf(): { string }
+		return if shown then idsOf[shown] or {} else {}
+	end
+
+	local egaku: () -> ()
+
+	-- 札を送る。リーダーだけ。選べるステージなら、そのまま選ぶ（出している札 = 出撃先）。選べないステージは見せるだけ
+	local function okuru(muki: number)
+		if not isLeader then
+			return
+		end
+		local saki = SentakuZenmen.meguriSakiOf(narabiOf(), hyoji, muki)
+		if not saki then
+			return
+		end
+		hyoji = saki
+		egaku()
+		if stageRejects[saki] == nil then
+			SoundPlayer.playUi("Confirm")
+			okutta = saki
+			okuttaAt = os.clock()
+			context.send("SelectStage", saki)
+		else
+			SoundPlayer.playUi("Cursor")
 		end
 	end
 
-	-- 見出し・1 行・ストーリー・札・開発確認用の行を、今の配置の型と出しているものに合わせて置く
+	local fuda = buildFuda(subete, saidai, function()
+		if hyoji then
+			onPressStage(hyoji)
+		end
+	end, okuru)
+	fuda.button.Parent = narabe
+	fuda.mae.button.Parent = narabe
+	fuda.tsugi.button.Parent = narabe
+	fuda.ten.Parent = narabe
+	local stageButtons: { GuiObject } = { fuda.button, fuda.mae.button, fuda.tsugi.button }
+
+	-- 札の絵・名前・選んだ見た目・前へと次へ・点を、出しているステージに合わせる
+	function egaku()
+		local id = hyoji
+		local stage = if id then Stages.get(id) else nil
+		local ids = narabiOf()
+		fuda.button.Visible = stage ~= nil
+		fuda.mae.button.Visible = isLeader and stage ~= nil and SentakuZenmen.meguriSakiOf(ids, id, -1) ~= nil
+		fuda.tsugi.button.Visible = isLeader and stage ~= nil and SentakuZenmen.meguriSakiOf(ids, id, 1) ~= nil
+		okuriHyoji(fuda.mae)
+		okuriHyoji(fuda.tsugi)
+		for index, dot in fuda.tens do
+			local ima = ids[index] ~= nil and ids[index] == id
+			dot.Visible = stage ~= nil and #ids > 1 and index <= #ids
+			dot.BackgroundColor3 = if ima then Ui.Color.Text else ZenmenKit.USUI
+			dot.BackgroundTransparency = if ima then 0 else 0.5
+		end
+		for artId, art in fuda.arts do
+			art.Visible = artId == id
+		end
+		fuda.button:SetAttribute("Hyoji", id)
+		if not id or not stage then
+			fuda.button:SetAttribute("Sentaku", false)
+			fuda.button:SetAttribute("Toji", nil)
+			return
+		end
+		local closed = SelectionRules.checkStageId(id, unlocked)
+		local selected = selectedStage == id
+		local usui = closed ~= nil and not selected
+		fuda.ttl.Text = stage.displayName
+		fuda.ord.Text = if stage.shiken then SHIKEN_ORD else `第{stage.order}ステージ`
+		fuda.stroke.Color = if selected then Ui.Color.Selected else Ui.Color.Accent
+		fuda.stroke.Thickness = if selected then 3 else 1
+		fuda.stroke.Transparency = if usui then 0.75 else 0
+		fuda.cap.BackgroundColor3 = if selected then Ui.Color.SelectedFill else FUDA_JI
+		fuda.kurai.Visible = closed ~= nil
+		fuda.ord.TextColor3 = if usui then ZenmenKit.USUI else Ui.Color.Accent
+		fuda.ttl.TextColor3 = if usui then ZenmenKit.USUI else Ui.Color.Text
+		fuda.mark.Visible = selected
+		fuda.tojiMoji.Text = if closed then CLOSED_LABELS[closed] or "" else ""
+		fuda.toji.Visible = fuda.tojiMoji.Text ~= ""
+		fuda.button:SetAttribute("Sentaku", selected)
+		fuda.button:SetAttribute("Toji", closed)
+	end
+
+	-- 見出し・1 行・ストーリー・札を、今の配置の型と出しているものに合わせて置く
 	local function narabu()
 		local pc = kata == "Pc"
 		local waku = SentakuZenmen.wakuOf(kata).stage
-		local mieruFuda: { Fuda } = {}
-		for _, fuda in fudas do
-			fuda.button.Visible = fuda.clan == shown
-			if fuda.button.Visible then
-				table.insert(mieruFuda, fuda)
-			end
-		end
-		local mieruShiken: { Shiken } = {}
-		for _, shiken in shikens do
-			shiken.button.Visible = shiken.clan == shown
-			if shiken.button.Visible then
-				table.insert(mieruShiken, shiken)
-			end
-		end
-		local uchi = SentakuZenmen.stageUchiOf(kata, waku.width, waku.height, note.Visible, #mieruShiken > 0)
+		local uchi = SentakuZenmen.stageUchiOf(kata, waku.width, waku.height, note.Visible, false)
 		ZenmenKit.midashiHaichi(midashi, kata)
 		ZenmenKit.oku(note, uchi.note)
 
@@ -485,41 +586,8 @@ function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
 			end
 		end
 
-		local f = SentakuZenmen.fudaOf(#mieruFuda, kata, uchi.fuda.width, uchi.fuda.height)
-		local okuru = f.narabi.katachi == "OkuriTate" or f.narabi.katachi == "OkuriYoko"
-		local katachi: Katachi = if f.narabi.katachi == "Ichi"
-			then (if pc then "Dai" else "Yoko")
-			elseif pc and f.narabi.katachi == "Narabu" and f.narabi.cols == 1 then "Dai"
-			else "Sho"
 		ZenmenKit.oku(narabe, uchi.fuda)
-		ZenmenKit.oku(okuri, uchi.fuda)
-		narabe.Visible = not okuru
-		okuri.Visible = okuru
-		okuri.CanvasSize = UDim2.fromOffset(f.canvasWidth, f.canvasHeight)
-		okuri.ScrollingDirection = if f.narabi.katachi == "OkuriYoko"
-			then Enum.ScrollingDirection.X
-			else Enum.ScrollingDirection.Y
-		for index, fuda in mieruFuda do
-			local rect = f.rects[index]
-			fuda.button.Parent = if okuru then okuri else narabe
-			if rect then
-				ZenmenKit.oku(fuda.button, rect)
-			end
-			okuFuda(fuda, katachi)
-			-- 横に送るときは、選んだ札が見える位置へ寄せる
-			if rect and f.narabi.katachi == "OkuriYoko" and fuda.id == selectedStage then
-				local saki = rect.x + rect.width / 2 - uchi.fuda.width / 2
-				okuri.CanvasPosition = Vector2.new(math.clamp(saki, 0, math.max(f.canvasWidth - uchi.fuda.width, 0)), 0)
-			end
-		end
-
-		ZenmenKit.oku(shikenRow, uchi.shiken)
-		shikenRow.Visible = #mieruShiken > 0
-		local shikenHaba = (uchi.shiken.width - SHIKEN_AIDA * (#mieruShiken - 1)) / math.max(#mieruShiken, 1)
-		for index, shiken in mieruShiken do
-			shiken.button.Position = UDim2.fromOffset((index - 1) * (shikenHaba + SHIKEN_AIDA), 0)
-			shiken.button.Size = UDim2.fromOffset(shikenHaba, uchi.shiken.height)
-		end
+		okuFuda(fuda, SentakuZenmen.meguriOf(kata, uchi.fuda.width, uchi.fuda.height), #narabiOf())
 	end
 
 	local lastState: RemoteSchema.PartyState? = nil
@@ -545,9 +613,26 @@ function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
 			waiting = me ~= nil and me.waiting,
 		}
 		local stage = if state.stage then Stages.get(state.stage) else nil
+		local maeShown, maeStage = shown, selectedStage
 		shown = SelectionRules.shownStory(state.story, stage, state.unlockedStages)
-		selectedStory = state.story
 		selectedStage = state.stage
+		selectedStory = state.story
+		unlocked = state.unlockedStages
+		-- 札に出すステージ。選択かストーリーが変わったら、選んでいるステージ（同じストーリーのもの）へ合わせる。
+		-- 送った直後に届いた前の選択には合わせない（続けて送ったときに札が戻らないように）
+		local ids = narabiOf()
+		if okutta and (state.stage == okutta or os.clock() - okuttaAt > 1) then
+			okutta = nil
+		end
+		if not okutta and (shown ~= maeShown or state.stage ~= maeStage) then
+			if stage and state.stage and stage.clan == shown and Stages.isAvailable(state.stage) then
+				hyoji = state.stage
+			end
+		end
+		local ima = if hyoji then Stages.get(hyoji) else nil
+		if not ima or ima.clan ~= shown then
+			hyoji = ids[1]
+		end
 
 		for _, item in stories do
 			local closed = SelectionRules.checkStoryId(item.clan, state.unlockedStages)
@@ -558,56 +643,15 @@ function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
 			item.status.Text = if closed then CLOSED_LABELS[closed] or "" else ""
 			item.status.Visible = item.status.Text ~= ""
 		end
-		for _, fuda in fudas do
-			local closed = SelectionRules.checkStageId(fuda.id, state.unlockedStages)
-			-- 札が 1 枚のストーリーで試験用ステージを選んでいる間は、札の名前を選んだステージに替え、選んだ見た目にする
-			-- （押して選ぶのは札のステージのまま。Attribute の Sentaku も札のステージが選ばれているかのまま）
-			local hyojiId = SentakuZenmen.fudaHyojiOf(
-				fuda.id,
-				fuda.clan,
-				maisuOf[fuda.clan] or 0,
-				if stage then { id = stage.id, clan = stage.clan :: string, shiken = stage.shiken } else nil
-			)
-			local hyoji = if hyojiId ~= fuda.id then Stages.get(hyojiId) else nil
-			fuda.kari = hyoji ~= nil
-			fuda.ttl.Text = if hyoji then hyoji.displayName else fuda.namae
-			fuda.ttl.TextScaled = fuda.kari
-			fuda.ord.Visible = not fuda.kari
-			fuda.button:SetAttribute("Hyoji", hyojiId)
-			if hyoji then
-				closed = SelectionRules.checkStageId(hyojiId, state.unlockedStages)
-			end
-			local sentakuChu = state.stage == fuda.id
-			local selected = sentakuChu or hyoji ~= nil
-			local usui = closed ~= nil and not selected
-			stageRejects[fuda.id] = SelectionRules.checkStage(requester, fuda.id, state.unlockedStages)
-			fuda.stroke.Color = if selected then Ui.Color.Selected else Ui.Color.Accent
-			fuda.stroke.Thickness = if selected then 3 else 1
-			fuda.stroke.Transparency = if usui then 0.75 else 0
-			fuda.cap.BackgroundColor3 = if selected then Ui.Color.SelectedFill else FUDA_JI
-			fuda.gazo.BackgroundTransparency = if closed then 0.55 else 0
-			for id, art in fuda.eyecatches do
-				art.Visible = id == hyojiId
-			end
-			fuda.ord.TextColor3 = if usui then ZenmenKit.USUI else Ui.Color.Accent
-			fuda.ttl.TextColor3 = if usui then ZenmenKit.USUI else Ui.Color.Text
-			fuda.mark.Visible = selected
-			fuda.tojiMoji.Text = if closed then CLOSED_LABELS[closed] or "" else ""
-			fuda.toji.Visible = fuda.tojiMoji.Text ~= ""
-			fuda.button:SetAttribute("Sentaku", sentakuChu)
-			fuda.button:SetAttribute("Toji", closed)
+		table.clear(stageRejects)
+		for _, item in subete do
+			stageRejects[item.id] = SelectionRules.checkStage(requester, item.id, state.unlockedStages)
 		end
-		for _, shiken in shikens do
-			local closed = SelectionRules.checkStageId(shiken.id, state.unlockedStages)
-			local selected = state.stage == shiken.id
-			stageRejects[shiken.id] = SelectionRules.checkStage(requester, shiken.id, state.unlockedStages)
-			SectionKit.paintChoice(shiken.button, shiken.stroke, selected, closed ~= nil)
-			local textColor = if closed == nil or selected then Ui.Color.Text else ZenmenKit.USUI
-			shiken.button.TextColor3 = textColor
-			if shiken.name then
-				shiken.name.TextColor3 = textColor
-			end
+		-- 窓口で選んだ内部の試験用ステージを出している間も、押したときの理由を引けるように
+		if hyoji and stageRejects[hyoji] == nil and table.find(ids, hyoji) == nil then
+			stageRejects[hyoji] = SelectionRules.checkStage(requester, hyoji, state.unlockedStages)
 		end
+		egaku()
 		narabu()
 	end
 
@@ -632,39 +676,30 @@ function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
 		return if stories[1] then stories[1].button else nil
 	end
 
-	-- ステージの段で選ぶボタン。選んでいるステージ、無ければ出撃できる最初のステージ（試験用ステージを含む）。
+	-- ステージの段で選ぶボタン。送って見せる札（決定で、出しているステージを選ぶ）。
 	-- タブの配置で欄ごと隠れていても返す（札そのものを出しているかだけを見る）
 	local function stageFocus(): GuiObject?
-		if not isLeader then
+		if not isLeader or not fuda.button.Visible then
 			return nil
 		end
-		local first: GuiObject? = nil
-		local function miru(id: string, button: GuiObject): GuiObject?
-			if not button.Visible then
-				return nil
-			end
-			if id == selectedStage then
-				return button
-			end
-			if not first and stageRejects[id] == nil then
-				first = button
-			end
-			return nil
-		end
-		for _, fuda in fudas do
-			local found = miru(fuda.id, fuda.button)
-			if found then
-				return found
-			end
-		end
-		for _, shiken in shikens do
-			local found = miru(shiken.id, shiken.button)
-			if found then
-				return found
-			end
-		end
-		return first
+		return fuda.button
 	end
+
+	-- ゲームパッドの L1・R1 で送る。この欄を画面に出している間だけ受け、それ以外は下の割り当て（ガード・スキップ）へ流す
+	ContextActionService:BindActionAtPriority(OKURI_ACTION, function(_, inputState, input)
+		local screen = frame:FindFirstAncestorOfClass("ScreenGui")
+		if not screen or not screen.Enabled or not SectionKit.isVisible(frame) or not fuda.button.Visible then
+			return Enum.ContextActionResult.Pass
+		end
+		if inputState == Enum.UserInputState.Begin then
+			okuru(if input.KeyCode == Enum.KeyCode.ButtonR1 then 1 else -1)
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR1)
+	Ui.onInputKindChanged(function()
+		okuriHyoji(fuda.mae)
+		okuriHyoji(fuda.tsugi)
+	end)
 
 	narabu()
 	return {

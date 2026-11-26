@@ -153,6 +153,31 @@ test("開発確認用の欄は Studio では出し、本番では出さない（
 	expect(Stages.SHIKEN_ENTRY).toBe(true)
 end)
 
+test(
+	"出撃前の画面に送って見せるステージは、伊賀1・新しい伊賀2・試験用の順。本番は伊賀1だけで、旧い伊賀2は出さない",
+	function()
+		local function idsOf(clan: any): { string }
+			local ids = {}
+			for _, stage in Stages.sentakuOf(clan) do
+				table.insert(ids, stage.id)
+			end
+			return ids
+		end
+		expect(idsOf("Iga")).toEqual({ "Iga1", "Iga2Shin", "Test" })
+		expect(idsOf("Koga")).toEqual({})
+		-- 絵と題と出撃先を同じ定義から引く
+		local iga1, iga2 = Stages.get("Iga1"), Stages.get("Iga2Shin")
+		expect(iga1 and iga1.eyecatch).toBe("Invasion")
+		expect(iga1 and iga1.displayName).toBe("風魔襲来")
+		expect(iga2 and iga2.eyecatch).toBe("BurningCastle")
+		local moto = Stages.SHIKEN_ENTRY
+		Stages.SHIKEN_ENTRY = false
+		local honban = idsOf("Iga")
+		Stages.SHIKEN_ENTRY = moto
+		expect(honban).toEqual({ "Iga1" })
+	end
+)
+
 test("クランの試験用ステージを引け、ストーリーのステージは入らない", function()
 	for _, clan in Characters.clanIds do
 		for _, stage in Stages.shikenOf(clan) do

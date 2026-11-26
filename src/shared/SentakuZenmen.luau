@@ -295,6 +295,77 @@ function SentakuZenmen.fudaHyojiOf(
 	return fudaId
 end
 
+-- ステージの絵を 1 枚ずつ送って見せる札（#159）の置き場所（札を並べる範囲の左上から）。絵は 16:9 のまま、切らずに見せる
+export type Meguri = {
+	-- 札の全体
+	fuda: Rect,
+	-- 絵と、名前の帯
+	gazo: Rect,
+	cap: Rect,
+	-- 前へ・次へ。絵の左右の端に重ねる（押せる大きさ）
+	mae: Rect,
+	tsugi: Rect,
+	-- 何枚目かの点の行（高さは点の直径）。yoko では左から、それ以外は真ん中に並べる
+	ten: Rect,
+	-- 絵を左、名前を右に並べる形か（タブの配置）
+	yoko: boolean,
+}
+
+-- 札の枠と中身の間、絵の下に置く名前の帯の高さ、絵の右に置く名前の帯の幅の下限
+local MEGURI_FUCHI = 3
+local MEGURI_CAP = 76
+local MEGURI_CAP_YOKO = 160
+-- 点の直径と、札と点の行の間、絵の端と前へ・次への間、名前の帯の端と点の行の間
+local MEGURI_TEN = 8
+local MEGURI_TEN_AIDA = 10
+local MEGURI_OSU_AIDA = 6
+local MEGURI_CAP_HASHI = 14
+
+function SentakuZenmen.meguriOf(kata: Kata, width: number, height: number): Meguri
+	local osu = SentakuZenmen.KIJUN_OSU
+	local yoko = kata == "Tab"
+	local gw: number, gh: number
+	local fuda: Rect, cap: Rect, ten: Rect
+	if yoko then
+		gh = math.max(height - MEGURI_FUCHI * 2, 0)
+		gw = math.min(gh * 16 / 9, math.max(width - MEGURI_FUCHI * 3 - MEGURI_CAP_YOKO, 0))
+		fuda = rect(0, 0, width, height)
+		cap = rect(MEGURI_FUCHI * 2 + gw, MEGURI_FUCHI, math.max(width - gw - MEGURI_FUCHI * 3, 0), gh)
+		ten = rect(
+			cap.x + MEGURI_CAP_HASHI,
+			cap.y + MEGURI_CAP_HASHI,
+			math.max(cap.width - MEGURI_CAP_HASHI * 2, 0),
+			MEGURI_TEN
+		)
+	else
+		gw = math.max(width - MEGURI_FUCHI * 2, 0)
+		gh = math.min(gw * 9 / 16, math.max(height - MEGURI_FUCHI * 2 - MEGURI_CAP - MEGURI_TEN_AIDA - MEGURI_TEN, 0))
+		fuda = rect(0, 0, width, gh + MEGURI_CAP + MEGURI_FUCHI * 2)
+		cap = rect(MEGURI_FUCHI, MEGURI_FUCHI + gh, gw, MEGURI_CAP)
+		ten = rect(0, fuda.height + MEGURI_TEN_AIDA, width, MEGURI_TEN)
+	end
+	local osuY = MEGURI_FUCHI + (gh - osu) / 2
+	return {
+		fuda = fuda,
+		gazo = rect(MEGURI_FUCHI, MEGURI_FUCHI, gw, gh),
+		cap = cap,
+		mae = rect(MEGURI_FUCHI + MEGURI_OSU_AIDA, osuY, osu, osu),
+		tsugi = rect(MEGURI_FUCHI + gw - MEGURI_OSU_AIDA - osu, osuY, osu, osu),
+		ten = ten,
+		yoko = yoko,
+	}
+end
+
+-- 送った先のステージの ID。ids は送って見せるステージの並び、ima は今出しているステージ、muki は正なら次へ、負なら前へ。
+-- 端では nil（回り込まない）。並びに無いステージ（窓口で選んだ内部の試験用ステージ）を出している間は、端から入る
+function SentakuZenmen.meguriSakiOf(ids: { string }, ima: string?, muki: number): string?
+	local index = if ima then table.find(ids, ima) else nil
+	if not index then
+		return if muki > 0 then ids[1] else ids[#ids]
+	end
+	return ids[index + (if muki > 0 then 1 else -1)]
+end
+
 -- ステージの札 kazu 本を、width × height の範囲に並べる
 function SentakuZenmen.fudaOf(kazu: number, kata: Kata, width: number, height: number): Fuda
 	local narabi = SentakuZenmen.narabiOf(kazu, kata)
