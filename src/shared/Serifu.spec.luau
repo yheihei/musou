@@ -24,10 +24,11 @@ test("台詞 ID から文を引け、無い ID は nil", function()
 end)
 
 test(
-	"台本の間は秒数を引け、無言の字幕は「...」「…」だけの文（伊賀2 の新しい配置。本人の台本 2026-11-23）",
+	"台本の間は秒数を引け、無言の字幕は「...」「…」だけの文（仕組み。伊賀2 の新しい配置の間と無言の字幕の行は #199 で外した）",
 	function()
-		expect(Serifu.maOf("Iga2ShinKaishiMa")).toBe(2)
-		expect(Serifu.maOf("Iga2ShinKaishi1")).toBe(nil)
+		-- 間の行は今は無い（Config.luau の Serifu.Ma は空）。表に無い ID は nil
+		expect(next(Config.Serifu.Ma)).toBe(nil)
+		expect(Serifu.maOf("ShikenTanshuku")).toBe(nil)
 		expect(Serifu.maOf("Nowhere")).toBe(nil)
 		for id, byo in Config.Serifu.Ma do
 			expect(byo > 0 and byo <= 5).toBe(true)
@@ -35,23 +36,36 @@ test(
 			-- 間は順番待ちから押し出さない
 			expect(Serifu.isMonogatari(id)).toBe(true)
 		end
+		-- 表に置けば秒数を引ける（置いている間だけ）
+		local ma = Config.Serifu.Ma :: { [string]: number }
+		ma.ShikenMa = 2
+		local byo = Serifu.maOf("ShikenMa")
+		ma.ShikenMa = nil
+		expect(byo).toBe(2)
+		expect(Serifu.maOf("ShikenMa")).toBe(nil)
 		expect(Serifu.isMugonBun("...")).toBe(true)
 		expect(Serifu.isMugonBun("…")).toBe(true)
 		expect(Serifu.isMugonBun("……。")).toBe(false)
 		expect(Serifu.isMugonBun("")).toBe(false)
 		expect(Serifu.isMugonBun(nil)).toBe(false)
 		expect(Serifu.isMugonBun("ありがとう... 助かった")).toBe(false)
+		-- 無言の字幕の行は今は無い（伊賀2 の新しい配置の咲耶・岩爺の「...」の 3 行は #199 で外した）
 		local mugon = {}
 		for id in Serifu.definitions do
 			if Serifu.isMugonJimaku(id) then
 				table.insert(mugon, id)
 			end
 		end
-		table.sort(mugon)
-		-- Iga2ShinWana3 は、十一の砦の罠の岩爺の無言の字幕（2026-11-27）
-		expect(mugon).toEqual({ "Iga2ShinGoban3", "Iga2ShinKaishi4", "Iga2ShinWana3" })
+		expect(mugon).toEqual({})
 		expect(Serifu.isMugonJimaku("Nowhere")).toBe(false)
-		-- 黙らせる人物が話者にできるのは、無言の字幕と、台本が書いた開始の狐白の一言だけ（本人の改稿 2026-11-24）
+		-- 文が「...」の行を置けば無言の字幕で、黙らせる人物が話者にできる（置いている間だけ）
+		Serifu.definitions.ShikenMugon = "..."
+		local jimaku, ieruMugon = Serifu.isMugonJimaku("ShikenMugon"), Serifu.mugonGaIeru("ShikenMugon")
+		Serifu.definitions.ShikenMugon = nil
+		expect(jimaku).toBe(true)
+		expect(ieruMugon).toBe(true)
+		expect(Serifu.isMugonJimaku("ShikenMugon")).toBe(false)
+		-- 黙らせる人物が話者にできるのは、無言の字幕と、台本が書いた狐白の一言だけ（本人の改稿と依頼 2026-11-24）
 		local ieru = {}
 		for id in Serifu.definitions do
 			if Serifu.mugonGaIeru(id) then
@@ -60,15 +74,12 @@ test(
 		end
 		table.sort(ieru)
 		expect(ieru).toEqual({
-			"Iga2ShinGoban3",
 			"Iga2ShinKaishi3",
-			"Iga2ShinKaishi4",
 			"Iga2ShinKohakuSoguu",
-			"Iga2ShinWana3",
 		})
 		expect(Serifu.textOf("Iga2ShinKohakuSoguu")).toBe("邪魔。どいて。")
 		expect(Serifu.textOf("Iga2ShinKaishi3")).toBe("滅びの術の巻物...出しなさい...")
-		expect(Serifu.mugonGaIeru("Iga2ShinKaishi5")).toBe(false)
+		expect(Serifu.mugonGaIeru("Iga2ShinKaishi7")).toBe(false)
 		expect(Serifu.mugonGaIeru("Nowhere")).toBe(false)
 	end
 )
@@ -358,8 +369,8 @@ test(
 		end
 		expect(Serifu.isMonogatari(KaishiKaiwa.serifuIdOf("Iga1Start", "S01"))).toBe(true)
 		expect(Serifu.isMonogatari("Iga1Start.S11")).toBe(true)
-		-- 表の行は、本人の台本の ID（Iga1 の B 行。開始の S 行はシーンの行の形で届く）と、伊賀2 の新しい配置の台本の行
-		-- （戦闘中の 22 行と開始の間。決着の後に出る脱出の締めは入れない）だけ。目標の指示（Mokuhyo）は会話の枠に出さないので当たらない
+		-- 表の行は、本人の台本の ID（Iga1 の B 行。開始の S 行はシーンの行の形で届く）と、伊賀2 の新しい配置の行
+		-- （#199 で絞った戦闘中の 18 行。決着の後に出る脱出の締めは入れない）だけ。目標の指示（Mokuhyo）は会話の枠に出さないので当たらない
 		local kazu = 0
 		local kazuShin = 0
 		for id in Serifu.definitions do
@@ -375,8 +386,14 @@ test(
 			expect(string.find(id, Serifu.SCENE_KUGIRI, 1, true)).toBe(nil)
 		end
 		expect(kazu).toBe(13)
-		-- 本人の台本の 27 行と、本人の依頼 2026-11-27 の 9 行（五の砦と七の砦の令と結の 3 行、終盤の延長の罠の 3 行とアトザの 3 行）
-		expect(kazuShin).toBe(36)
+		-- #199 の本人の依頼（2026-11-27「セリフを最低限に絞る」）で 36 行から 18 行（開始 3、狐白の一言 1、苦戦 4、助けた後 4、
+		-- 五の砦 2、七の砦 1、罠 1、アトザ 2）。発火の表（SenkyoSerifu.luau の Iga2Shin）の行と同じ
+		expect(kazuShin).toBe(18)
+		local shinGyo = SenkyoSerifu.entriesOf("Iga2Shin")
+		expect(#shinGyo).toBe(kazuShin)
+		for _, entry in shinGyo do
+			expect(Serifu.isMonogatari(entry.id)).toBe(true)
+		end
 		expect(Serifu.isMonogatari("Iga2ShinDasshutsu")).toBe(false)
 		expect(Serifu.isMonogatari("DankaiIga2ShinShurai")).toBe(false)
 		expect(Serifu.isMonogatari("MokuhyoAun")).toBe(false)

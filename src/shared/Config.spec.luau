@@ -3017,9 +3017,7 @@ local SNAPSHOT = {
 			BattleIsogiTime = 4,
 		},
 		BattleQueueMax = 8,
-		Ma = {
-			Iga2ShinKaishiMa = 2,
-		},
+		Ma = {},
 	},
 	SenkyoSerifu = {
 		CheckInterval = 1,
@@ -3328,6 +3326,10 @@ local SNAPSHOT = {
 			HinshiRate = 0.3,
 			TekiHeiDamage = 2,
 			ShoBairitsu = 0.5,
+		},
+		Kakomare = {
+			KagenRate = 0.2,
+			HeruByo = 0.75,
 		},
 		Doko = {
 			Ban = 5,

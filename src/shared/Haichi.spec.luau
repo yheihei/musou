@@ -1120,7 +1120,7 @@ test(
 )
 
 test(
-	"Iga2Shin の終盤の延長: 七の砦の先に九・十・十一の砦と北へ移した脱出地点が並び、五の門（開始時は開）と六の門（閉）が十一の砦を挟む（本人の指示 2026-11-27）",
+	"Iga2Shin の終盤の延長: 七の砦の先に九・十・十一の砦と北へ移した脱出地点が並び、五の門と六の門（どちらも開始時は閉）が十一の砦を挟む（本人の指示 2026-11-27、#199）",
 	function()
 		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
 		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
@@ -1177,7 +1177,8 @@ test(
 			haba = 40,
 			kyotenA = "Toride10",
 			kyotenB = "Toride11",
-			aki = true,
+			-- 開始時は閉じていて、九の砦と十の砦を両方落とすと開く（#199）
+			aki = false,
 		})
 		expect(mon.Mon6).toEqual({
 			id = "Mon6",

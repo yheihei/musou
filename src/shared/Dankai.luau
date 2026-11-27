@@ -27,6 +27,8 @@
 --   | GekihaShirase | 上忍 jonin のうち、倒された人の「{名前}を撃破！」を、率いていた部隊の全滅を待たずに今 1 回出す（#159 の PM判断 |
 --   |               | 2026-11-27 13:20。GundanService.gekihaShirase）。後で部隊が全滅しても、同じ人の知らせは重ねない |
 -- - 助けた後にリーダーへ付いてくる人物（tsuiju）。段 dan が済むか、拠点 seiatsu が味方軍に制圧されたら付いてくる（TsuijuService）
+-- - 囲まれている人物（tsuiju の kakomare。#199 の本人の依頼 2026-11-27）は、助けられるまで体力が時間で減り、下限で止まる
+--   （助けられる前は負けにならない。数値は Config.luau の Tsuiju 節の Kakomare、計算は Tsuiju.luau）
 -- - 撃破は、その段の番が来る前に起きても覚えておく（okiru）。番が来たときに済んでいれば、すぐ次の段へ進む
 --   （後の段の将を先に倒してから前の段の将を倒しても、後の段は倒し直さずに済む。倒す数は変わらない）
 -- - 到達は、その段の番の間にいるかだけを見る（覚えない）。到達の段の前にその拠点を通っても、済んだことにならない
@@ -91,6 +93,8 @@ export type Tsuiju = {
 	dan: string?,
 	-- この拠点が味方軍に制圧されたら付いてくる
 	seiatsu: string?,
+	-- true なら、助けられるまで囲まれている（体力が時間で減り、助けられる前は下限で止まって負けにならない。#199）
+	kakomare: boolean?,
 }
 
 -- 付いてくる人物を、リーダーを追わせずに、独立した味方の軍団として段ごとの目標へ自分で動かすときの、1 つの段の目標
@@ -143,10 +147,12 @@ export type Kekka = {
 local Dankai = {}
 
 local definitions: { [string]: Teigi } = {
-	-- 伊賀2 の新しい配置の灰箱（#159 の PM判断 2026-11-20 の p0〜p5。Stages.luau・Haichi.luau の Iga2Shin）。文は仮
+	-- 伊賀2 の新しい配置の灰箱（#159 の PM判断 2026-11-20 の p0〜p5。Stages.luau・Haichi.luau の Iga2Shin）。文は仮。
+	-- 4 人は別々の拠点で囲まれていて、1 人ずつ助ける（#199 の本人の依頼 2026-11-27「早期に4人があつまって戦力が充実して
+	-- しまうのと、助け出す焦り感が足りない」）。令は味方拠点、結は五の砦、紫苑は九の砦、餡音は十の砦
 	Iga2Shin = {
 		dan = {
-			-- p1: 味方拠点を攻める咲耶と狐白を倒す → 一の門が閉じ、一の砦から追手が湧き、令と結が付いてくる
+			-- p1: 味方拠点を攻める咲耶と狐白を倒す → 一の門が閉じ、一の砦から追手が湧き、令だけが付いてくる
 			{
 				id = "Shurai",
 				mokuhyo = "DankaiIga2ShinShurai",
@@ -156,11 +162,11 @@ local definitions: { [string]: Teigi } = {
 					{ shurui = "Shutsugen", butai = { "TekiOite1", "TekiOite2", "TekiOite3" } },
 				},
 			},
-			-- p2: 三の砦と四の砦を落として餡音と紫苑を助ける（順は問わない）→ 二の門が開く
+			-- p2: 四の砦を落とす → 二の門が開く（三の砦は落とさなくてよい。どちらの砦にも人はいない）
 			{
-				id = "Kyushutsu",
-				mokuhyo = "DankaiIga2ShinKyushutsu",
-				joken = { shurui = "Seiatsu", kyotenList = { "Toride3", "Toride4" } },
+				id = "Yonban",
+				mokuhyo = "DankaiIga2ShinYonban",
+				joken = { shurui = "Seiatsu", kyotenList = { "Toride4" } },
 				koka = { { shurui = "MonAkeru", mon = "Mon2" } },
 			},
 			-- p3: 五の砦へ入る → 岩爺と上忍 2 人が出る
@@ -170,7 +176,7 @@ local definitions: { [string]: Teigi } = {
 				joken = { shurui = "Totatsu", kyoten = "Toride5" },
 				koka = { { shurui = "Shutsugen", butai = { "TekiGanzi", "TekiGoei1", "TekiGoei2" } } },
 			},
-			-- p3: 3 人を倒す → 三の門が開く
+			-- p3: 3 人を倒す → 三の門が開き、五の砦で囲まれていた結が付いてくる
 			{
 				id = "GobanGekiha",
 				mokuhyo = "DankaiIga2ShinGobanGekiha",
@@ -194,7 +200,15 @@ local definitions: { [string]: Teigi } = {
 				},
 				koka = { { shurui = "MonAkeru", mon = "Mon4" } },
 			},
-			-- 罠（本人の指示 2026-11-27）: 九の砦・十の砦を抜けて十一の砦へ入る → 五の門が閉じ、岩爺が 3 人出る（幻術）。
+			-- 救出（#199）: 九の砦と十の砦を両方落とす（順は問わない）→ 五の門が開く（開始時は閉じている）。紫苑（九の砦）と
+			-- 餡音（十の砦）は、それぞれの砦を落とした時に付いてくる
+			{
+				id = "Kyushutsu",
+				mokuhyo = "DankaiIga2ShinKyushutsu",
+				joken = { shurui = "Seiatsu", kyotenList = { "Toride9", "Toride10" } },
+				koka = { { shurui = "MonAkeru", mon = "Mon5" } },
+			},
+			-- 罠（本人の指示 2026-11-27）: 五の門を抜けて十一の砦へ入る → 五の門が閉じ、岩爺が 3 人出る（幻術）。
 			-- 目標の文は罠を明かさない（脱出の段と同じ文）
 			{
 				id = "Wana",
@@ -231,39 +245,30 @@ local definitions: { [string]: Teigi } = {
 		},
 		shori = "Dasshutsu",
 		tsuiju = {
-			{ id = "KariRei", kyoten = "MikataKyoten", dan = "Shurai" },
-			{ id = "KariYui", kyoten = "MikataKyoten", dan = "Shurai" },
-			{ id = "KariAnne", kyoten = "Toride3", seiatsu = "Toride3" },
-			{ id = "KariShion", kyoten = "Toride4", seiatsu = "Toride4" },
+			{ id = "KariRei", kyoten = "MikataKyoten", dan = "Shurai", kakomare = true },
+			{ id = "KariYui", kyoten = "Toride5", dan = "GobanGekiha", kakomare = true },
+			{ id = "KariAnne", kyoten = "Toride10", seiatsu = "Toride10", kakomare = true },
+			{ id = "KariShion", kyoten = "Toride9", seiatsu = "Toride9", kakomare = true },
 			-- アトザ（風魔）は、六の門の外の脱出地点で待ち、罠の将が 1 人倒れたら門を開けて味方として動き出す
-			-- （本人の指示 2026-11-27「アトザが外から扉を開けて共闘 → 脱出成功」）
+			-- （本人の指示 2026-11-27「アトザが外から扉を開けて共闘 → 脱出成功」）。囲まれていない（体力は時間で減らない）
 			{ id = "Atoza", kyoten = "DasshutsuChi", dan = "WanaGekiha" },
 		},
-		-- 令・結・餡音・紫苑とハヤテは、プレイヤーを追わない。脱出へ続く敵軍の拠点を順に狙う（本人の依頼 2026-11-24
+		-- 助けた人物とハヤテは、プレイヤーを追わない。脱出へ続く敵軍の拠点を順に狙う（本人の依頼 2026-11-24
 		-- 「護衛追従ではなく、既存の門・物語・脱出条件を変えずに脱出につながる敵拠点を順に狙う」）。並びの先頭から、
 		-- 味方軍がまだ 1 度も落としていない拠点を目指し、閉じた門の向こうなら手前で待つか、近くに残った敵軍の将へ向かう
 		-- （Tsuiju.shinroOf）。段が進むと、通り過ぎた拠点は並びから外れる（落とさずに先へ進んだプレイヤーに置いていかれない）。
-		-- - 襲来: 4 人は味方拠点（令と結の持ち場。先に助けた餡音・紫苑も救援に向かう）。ハヤテは陣から一の砦・二の砦を
-		--   順に攻めて味方拠点へ
-		-- - 救出: 結は三の砦の餡音へ、令は四の砦の紫苑へ（台詞の受け持ちと同じ組）。助けた餡音・紫苑は、もう片方の砦へ救援に
-		--   向かう。先の砦が済んでいれば、残った砦へ。ハヤテは三の砦から
+		-- - 襲来: 令は味方拠点（自分の持ち場）。ハヤテは陣から一の砦・二の砦を順に攻めて味方拠点へ
+		-- - 四の砦: 令とハヤテは四の砦へ
 		-- - 五の砦から先: 五の砦・六の砦・七の砦・九の砦・十の砦・十一の砦・脱出地点の順。到達の段が済むたびに、その手前の
-		--   拠点を並びから外す
+		--   拠点を並びから外す。結は五の砦の 3 人を倒した後から、紫苑・餡音は九の砦・十の砦を落とした後から加わる
+		-- - 救出: 九の砦・十の砦の順（先に落ちた砦は飛ばして、残った砦へ）。五の門は閉じているので、その先へは行かない
 		-- - 罠の将を倒す段の間は五の門が閉じているので、門の南に残った人物とハヤテは門の手前で待つ（段が済むと開く）
 		-- - 脱出: アトザは脱出地点から十一の砦へ入って共闘する（アトザが動き出すのは罠の将を倒す段が済んだ後なので、
 		--   アトザの並びは脱出の段にだけ書く）。並びは十一の砦だけにする（脱出地点を後ろに並べると、十一の砦が先に
 		--   落ちていたとき、残った将へ向かわずに脱出地点から動かない。Tsuiju.shinroOf の 2 と 3）
 		gunMokuhyo = {
 			Shurai = { kyoten = { "MikataKyoten" }, shuryo = { "Toride1", "Toride2", "MikataKyoten" } },
-			Kyushutsu = {
-				kyoten = { "Toride3", "Toride4" },
-				hito = {
-					KariRei = { "Toride4", "Toride3" },
-					KariYui = { "Toride3", "Toride4" },
-					KariAnne = { "Toride4", "Toride3" },
-					KariShion = { "Toride3", "Toride4" },
-				},
-			},
+			Yonban = { kyoten = { "Toride4" } },
 			Goban = {
 				kyoten = { "Toride5", "Toride6", "Toride7", "Toride9", "Toride10", "Toride11", "DasshutsuChi" },
 			},
@@ -272,6 +277,7 @@ local definitions: { [string]: Teigi } = {
 			},
 			Nanaban = { kyoten = { "Toride6", "Toride7", "Toride9", "Toride10", "Toride11", "DasshutsuChi" } },
 			NanabanGekiha = { kyoten = { "Toride7", "Toride9", "Toride10", "Toride11", "DasshutsuChi" } },
+			Kyushutsu = { kyoten = { "Toride9", "Toride10", "Toride11", "DasshutsuChi" } },
 			Wana = { kyoten = { "Toride9", "Toride10", "Toride11", "DasshutsuChi" } },
 			WanaGekiha = { kyoten = { "Toride11", "DasshutsuChi" } },
 			Dasshutsu = { kyoten = { "DasshutsuChi" }, hito = { Atoza = { "Toride11" } } },

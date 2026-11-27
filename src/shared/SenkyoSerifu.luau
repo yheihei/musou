@@ -30,7 +30,7 @@
 -- | Tochaku | 途中で着く将 jonin が戦場に着いた（Stages.luau の tochaku） | jonin |
 -- | Soguu | 出撃メンバーの誰かが、個体として出ている上忍か首領 jonin に SoguuKyori 以内まで近づいた（遭遇。#184 の PM判断（4））。着いただけ・個体が出ただけ（Shutsugen）では合わない | jonin |
 -- | Sesshoku | 出撃メンバーの誰かが、付いてくる人物 hito（Dankai.luau の tsuiju）の体に SesshokuKyori 以内まで近づいた（接触。本人の依頼 2026-11-24 の初接触の礼の一言） | hito |
--- | TairyokuHanbun | 上忍か首領 jonin の体力が上限の HanbunRate を切った（倒れたときは除く） | jonin |
+-- | TairyokuHanbun | 上忍か首領 jonin か、付いてくる人物 hito（Dankai.luau の tsuiju。#199 の苦戦の一言）の体力が上限の HanbunRate を切った（倒れたときは除く） | jonin か hito |
 -- | Nokori | 戦闘の残り時間が seconds 秒を切った | seconds |
 -- | Heiryoku | 兵力が value まで減った | value |
 -- | Dankai | 段階の目標（Dankai.luau）の段 dan が済んだ（効果を起こした後。最後の段は、すぐ決着に入って戦闘中の台詞が捨てられるので置かない。締めは Ketchaku.luau の stageShime） | dan |
@@ -103,7 +103,7 @@ export type Entry = {
 	kyoten: string?,
 	butaiJonin: string?,
 	jonin: string?,
-	-- 近づかれた付いてくる人物のキャラクター ID（Sesshoku）
+	-- 近づかれた付いてくる人物のキャラクター ID（Sesshoku）、体力が半分を切った付いてくる人物のキャラクター ID（TairyokuHanbun）
 	hito: string?,
 	-- この上忍が最終離脱していないときだけ流れる（キャラクター ID）
 	zaisen: string?,
@@ -164,7 +164,7 @@ export type Henka = {
 	-- 付いてくる人物のキャラクター ID から引く、付いたか（どのきっかけでも。tsuiju の判断に使う。#159）。ステージの
 	-- 付いてくる人物の全員を、付いていない人物は false で入れる
 	tsuiju: { [string]: boolean }?,
-	-- 近づかれた付いてくる人物のキャラクター ID（Sesshoku）
+	-- 近づかれた付いてくる人物のキャラクター ID（Sesshoku）、体力が半分を切った付いてくる人物のキャラクター ID（TairyokuHanbun）
 	hito: string?,
 	-- 将の個体（Soguu）か付いてくる人物の体（Sesshoku）から、いちばん近い出撃メンバーまでの水平の距離
 	kyori: number?,
@@ -312,59 +312,23 @@ local definitions: { [string]: { Entry } } = {
 			hyojo = "Yorokobi",
 		},
 	},
-	-- 伊賀2 の新しい配置（#159）。文は本人が清書した台本「2. 伊賀の城 炎上」の台詞のとおり（2026-11-23。Serifu.luau。
-	-- 写しは docs/map/iga-2.md）。何度も遊ぶので出来事ごとに 1〜3 行。話者はハヤテと、付いてくる 4 人（Dankai.luau の tsuiju）
-	-- - 咲耶・狐白・岩爺は倒れても退いても喋らない（Stages.luau の mugon）。置くのは、台本に書かれた「...」の無言の字幕
-	--   （Serifu.isMugonJimaku。開始の咲耶、五の砦の岩爺）と、台本が書いた狐白の一言（本人の改稿 2026-11-24 の開始の行と、
-	--   同じ日の本人の依頼の初遭遇の「邪魔。どいて。」。Serifu.mugonGaIeru）だけ。台本に無い行は足さない
-	-- - 初めての出会いの一言（本人の依頼 2026-11-24）。令と結の組・餡音・紫苑は、助ける前にプレイヤーが近づいたとき
-	--   （Sesshoku）に 1 回だけ救援の礼を言う。助けた後は出さない（tsuiju が false の間だけ。助けた後の礼は段と制圧の行）。
-	--   狐白は、最初の個体にプレイヤーが近づいたとき（Soguu）に 1 回だけ。後半の別の個体（KariKohakuAto）では出さない。
-	--   三の砦と四の砦のどちらが先でも、それぞれの砦で 1 回ずつ。待ちは物語の行として 1 本ずつ順に出る（ぶつからない）
-	-- - 開始は、ハヤテ 2 行 → 狐白の一言 → 咲耶「...」→ 2 秒の間（Iga2ShinKaishiMa。Serifu.maOf）→ 結 → 令 → ハヤテ。
-	--   続けて最初の段の目標の指示が出る（DankaiService が後から送るので、順番待ちの末尾に並ぶ）
-	-- - 三の砦・四の砦はどちらが先でも成り立つ文（もう 1 人がいる前提にしない）。最初の 2 人を倒す前でも出る
-	-- - 襲来の段が済んだときの結の行き先の一言は、そのときまだ付いていない人の砦だけを言う（tsuiju。#159 の PM判断
-	--   2026-11-20 11:45）。餡音も紫苑もまだなら 2 人、片方だけなら残る 1 人、2 人とも付いていれば結の行は出さない
-	--   （令の 2 行だけ。続けて救出の段の行が出る）
+	-- 伊賀2 の新しい配置（#159）。#199 の本人の依頼（2026-11-27「セリフを最低限に絞る」）で、1 回の遊びで出るのは 17 本ほど
+	-- （前は最大 34 本）。文は Serifu.luau、写しは docs/map/iga-2.md。話者はハヤテと、付いてくる 4 人とアトザ（Dankai.luau の tsuiju）
+	-- - 咲耶・狐白・岩爺は倒れても退いても喋らない（Stages.luau の mugon）。置くのは、台本が書いた狐白の一言（開始の行と、
+	--   初遭遇の「邪魔。どいて。」。Serifu.mugonGaIeru）だけ。無言の字幕（「...」）は #199 で外した
+	-- - 開始は、ハヤテ → 狐白の一言 → ハヤテ。続けて最初の段の目標の指示が出る（DankaiService が後から送るので、
+	--   順番待ちの末尾に並ぶ）
+	-- - 4 人は別々の拠点で囲まれている（令は味方拠点、結は五の砦、紫苑は九の砦、餡音は十の砦）。それぞれ、助けられる前に
+	--   体力が半分を切ったら苦戦の一言を 1 回（TairyokuHanbun の hito。tsuiju が false の間だけ。早く助ければ出ない）、
+	--   助けたときに一言を 1 回（令は襲来の段、結は五の砦の 3 人を倒した段、紫苑と餡音はそれぞれの砦の制圧）
 	-- - 脱出の成功の一言は、最後の段が済むとすぐ決着に入るのでここに置かない（Ketchaku.luau の stageShime の Iga2ShinDasshutsu）
 	-- - 目標は知らせの並びに残して出ている（Dankai.luau）
 	Iga2Shin = {
-		-- 開始: 城が攻められ、味方拠点で結と令が無言の 2 人に向き合う
-		{ id = "Iga2ShinKaishi1", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Odoroki" },
+		-- 開始: 城が攻められ、4 人があちこちで囲まれている
 		{ id = "Iga2ShinKaishi2", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Ikari" },
 		{ id = "Iga2ShinKaishi3", kikkake = "Kaishi", speaker = "KariKohaku", hyojo = "Tsujo" },
-		{ id = "Iga2ShinKaishi4", kikkake = "Kaishi", speaker = "KariSakuya", hyojo = "Tsujo" },
-		-- 2 秒の間（何も出さない行。話者と表情は形を合わせるだけ）
-		{ id = "Iga2ShinKaishiMa", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Tsujo" },
-		{ id = "Iga2ShinKaishi5", kikkake = "Kaishi", speaker = "KariYui", hyojo = "Ikari" },
-		{ id = "Iga2ShinKaishi6", kikkake = "Kaishi", speaker = "KariRei", hyojo = "Kumon" },
 		{ id = "Iga2ShinKaishi7", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Ikari" },
-		-- 初めての出会い: 助ける前の令と結の組・餡音・紫苑の礼（それぞれ 1 回）と、最初の狐白の一言
-		{
-			id = "Iga2ShinSesshokuYui",
-			kikkake = "Sesshoku",
-			hito = "KariYui",
-			speaker = "KariYui",
-			hyojo = "Yorokobi",
-			tsuiju = { KariYui = false },
-		},
-		{
-			id = "Iga2ShinSesshokuAnne",
-			kikkake = "Sesshoku",
-			hito = "KariAnne",
-			speaker = "KariAnne",
-			hyojo = "Yorokobi",
-			tsuiju = { KariAnne = false },
-		},
-		{
-			id = "Iga2ShinSesshokuShion",
-			kikkake = "Sesshoku",
-			hito = "KariShion",
-			speaker = "KariShion",
-			hyojo = "Yorokobi",
-			tsuiju = { KariShion = false },
-		},
+		-- 最初の狐白に近づいた
 		{
 			id = "Iga2ShinKohakuSoguu",
 			kikkake = "Soguu",
@@ -372,13 +336,14 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "KariKohaku",
 			hyojo = "Tsujo",
 		},
-		-- 襲来の段が済んだ（咲耶と狐白を倒した）: 令と結が付いてくる。次は餡音と紫苑
+		-- 令（味方拠点）: 苦戦の一言と、助けた後（襲来の段が済んだ）の一言
 		{
-			id = "Iga2ShinShurai1",
-			kikkake = "Dankai",
-			dan = "Shurai",
+			id = "Iga2ShinKusenRei",
+			kikkake = "TairyokuHanbun",
+			hito = "KariRei",
+			tsuiju = { KariRei = false },
 			speaker = "KariRei",
-			hyojo = "Yorokobi",
+			hyojo = "Kumon",
 		},
 		{
 			id = "Iga2ShinShurai2",
@@ -387,82 +352,7 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "KariRei",
 			hyojo = "Kumon",
 		},
-		-- 結の行き先の一言は、まだ付いていない人（餡音は三の砦、紫苑は四の砦）で 3 つに分ける（どれか 1 本だけ。2 人とも
-		-- 付いていれば出さない）
-		{
-			id = "Iga2ShinShurai3",
-			kikkake = "Dankai",
-			dan = "Shurai",
-			tsuiju = { KariAnne = false, KariShion = false },
-			speaker = "KariYui",
-			hyojo = "Ikari",
-		},
-		{
-			id = "Iga2ShinShurai3Anne",
-			kikkake = "Dankai",
-			dan = "Shurai",
-			tsuiju = { KariAnne = false, KariShion = true },
-			speaker = "KariYui",
-			hyojo = "Ikari",
-		},
-		{
-			id = "Iga2ShinShurai3Shion",
-			kikkake = "Dankai",
-			dan = "Shurai",
-			tsuiju = { KariAnne = true, KariShion = false },
-			speaker = "KariYui",
-			hyojo = "Ikari",
-		},
-		-- 三の砦を落とした: 餡音が付いてくる
-		{
-			id = "Iga2ShinAnne1",
-			kikkake = "Seiatsu",
-			gun = "Mikatagun",
-			kyoten = "Toride3",
-			speaker = "KariAnne",
-			hyojo = "Yorokobi",
-		},
-		{
-			id = "Iga2ShinAnne2",
-			kikkake = "Seiatsu",
-			gun = "Mikatagun",
-			kyoten = "Toride3",
-			speaker = "KariYui",
-			hyojo = "Ikari",
-		},
-		-- 四の砦を落とした: 紫苑が付いてくる
-		{
-			id = "Iga2ShinShion1",
-			kikkake = "Seiatsu",
-			gun = "Mikatagun",
-			kyoten = "Toride4",
-			speaker = "KariShion",
-			hyojo = "Kumon",
-		},
-		{
-			id = "Iga2ShinShion2",
-			kikkake = "Seiatsu",
-			gun = "Mikatagun",
-			kyoten = "Toride4",
-			speaker = "KariRei",
-			hyojo = "Tsujo",
-		},
-		-- 救出の段が済んだ（両方落とした。二の門が開く）
-		{
-			id = "Iga2ShinKyushutsu",
-			kikkake = "Dankai",
-			dan = "Kyushutsu",
-			speaker = "KariYui",
-			hyojo = "Yorokobi",
-		},
-		-- 五の砦へ入った（岩爺と上忍 2 人が出る）: 紫苑 → 令 → 岩爺の無言の字幕 → 令（本人の依頼 2026-11-27。前はハヤテ）
-		{
-			id = "Iga2ShinGoban1",
-			kikkake = "Dankai",
-			dan = "Goban",
-			speaker = "KariShion",
-			hyojo = "Odoroki",
-		},
+		-- 五の砦へ入った（岩爺と上忍 2 人が出る）: 令が父の様子に気づく
 		{
 			id = "Iga2ShinGoban2",
 			kikkake = "Dankai",
@@ -471,27 +361,29 @@ local definitions: { [string]: { Entry } } = {
 			hyojo = "Odoroki",
 		},
 		{
-			id = "Iga2ShinGoban3",
-			kikkake = "Dankai",
-			dan = "Goban",
-			speaker = "KariGanzi",
-			hyojo = "Tsujo",
-		},
-		{
 			id = "Iga2ShinGoban4",
 			kikkake = "Dankai",
 			dan = "Goban",
 			speaker = "KariRei",
 			hyojo = "Kumon",
 		},
-		-- 七の砦へ入った（岩爺・咲耶・狐白が出る）。敵の 3 人には喋らせない。結と令が咲耶の様子に気づく
+		-- 結（五の砦）: 苦戦の一言と、助けた後（五の砦の 3 人を倒した。三の門が開く）の一言
 		{
-			id = "Iga2ShinNanaban",
+			id = "Iga2ShinKusenYui",
+			kikkake = "TairyokuHanbun",
+			hito = "KariYui",
+			tsuiju = { KariYui = false },
+			speaker = "KariYui",
+			hyojo = "Kumon",
+		},
+		{
+			id = "Iga2ShinGobanGekiha",
 			kikkake = "Dankai",
-			dan = "Nanaban",
+			dan = "GobanGekiha",
 			speaker = "KariYui",
 			hyojo = "Ikari",
 		},
+		-- 七の砦へ入った（岩爺・咲耶・狐白が出る）。敵の 3 人には喋らせない。結が咲耶の様子に気づく
 		{
 			id = "Iga2ShinNanaban2",
 			kikkake = "Dankai",
@@ -499,43 +391,48 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "KariYui",
 			hyojo = "Odoroki",
 		},
+		-- 紫苑（九の砦）: 苦戦の一言と、助けた後（味方軍が九の砦を制圧した）の一言
 		{
-			id = "Iga2ShinNanaban3",
-			kikkake = "Dankai",
-			dan = "Nanaban",
-			speaker = "KariRei",
+			id = "Iga2ShinKusenShion",
+			kikkake = "TairyokuHanbun",
+			hito = "KariShion",
+			tsuiju = { KariShion = false },
+			speaker = "KariShion",
 			hyojo = "Kumon",
 		},
-		-- 七の砦の 3 人を倒した（最後の門が開く）
 		{
-			id = "Iga2ShinMon4",
-			kikkake = "Dankai",
-			dan = "NanabanGekiha",
+			id = "Iga2ShinKyushutsuShion",
+			kikkake = "Seiatsu",
+			gun = "Mikatagun",
+			kyoten = "Toride9",
+			speaker = "KariShion",
+			hyojo = "Yorokobi",
+		},
+		-- 餡音（十の砦）: 苦戦の一言と、助けた後（味方軍が十の砦を制圧した）の一言
+		{
+			id = "Iga2ShinKusenAnne",
+			kikkake = "TairyokuHanbun",
+			hito = "KariAnne",
+			tsuiju = { KariAnne = false },
+			speaker = "KariAnne",
+			hyojo = "Kumon",
+		},
+		{
+			id = "Iga2ShinKyushutsuAnne",
+			kikkake = "Seiatsu",
+			gun = "Mikatagun",
+			kyoten = "Toride10",
 			speaker = "KariAnne",
 			hyojo = "Yorokobi",
 		},
 		-- 終盤の延長（本人の指示 2026-11-27）。文は本人が承認した仮の文
-		-- 十一の砦へ入った（五の門が閉じ、岩爺が 3 人出る。幻術）。岩爺は無言の字幕だけ
-		{
-			id = "Iga2ShinWana1",
-			kikkake = "Dankai",
-			dan = "Wana",
-			speaker = "KariYui",
-			hyojo = "Odoroki",
-		},
+		-- 十一の砦へ入った（五の門が閉じ、岩爺が 3 人出る。幻術）
 		{
 			id = "Iga2ShinWana2",
 			kikkake = "Dankai",
 			dan = "Wana",
 			speaker = "KariRei",
 			hyojo = "Ikari",
-		},
-		{
-			id = "Iga2ShinWana3",
-			kikkake = "Dankai",
-			dan = "Wana",
-			speaker = "KariGanziGen1",
-			hyojo = "Tsujo",
 		},
 		-- 罠の将を 1 人倒した（アトザが外から六の門を開けて加わる）
 		{
@@ -544,13 +441,6 @@ local definitions: { [string]: { Entry } } = {
 			dan = "WanaGekiha",
 			speaker = "Atoza",
 			hyojo = "Ikari",
-		},
-		{
-			id = "Iga2ShinAtoza2",
-			kikkake = "Dankai",
-			dan = "WanaGekiha",
-			speaker = "Atoza",
-			hyojo = "Kumon",
 		},
 		{
 			id = "Iga2ShinAtoza3",
@@ -806,7 +696,11 @@ function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): bool
 		return entry.gun ~= nil and entry.gun == henka.gun and henka.shuryo ~= true
 	elseif kikkake == "TairyokuHanbun" then
 		local after = henka.after
-		if entry.jonin ~= henka.jonin or henka.max == nil or after == nil or after <= 0 then
+		-- 上忍・首領の行は jonin、付いてくる人物の行は hito で合わせる（片方だけを置く。互いの変化には合わない）
+		local au = if entry.hito ~= nil
+			then entry.jonin == nil and entry.hito == henka.hito
+			else entry.jonin ~= nil and entry.jonin == henka.jonin
+		if not au or henka.max == nil or after == nil or after <= 0 then
 			return false
 		end
 		return SenkyoSerifu.crossedBelow(henka.before, after, henka.max * p.HanbunRate)
@@ -906,7 +800,7 @@ local REQUIRED: { [Kikkake]: { string } } = {
 	Tochaku = { "jonin" },
 	Soguu = { "jonin" },
 	Sesshoku = { "hito" },
-	TairyokuHanbun = { "jonin" },
+	TairyokuHanbun = {},
 	Nokori = { "seconds" },
 	Heiryoku = { "value" },
 	Dankai = { "dan" },
@@ -995,6 +889,12 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 			and not entry.kyoten
 		then
 			table.insert(problems, `{where} に拠点の条件（honjin か shubi か kyoten）が無い`)
+		end
+		if entry.kikkake == "TairyokuHanbun" and (entry.jonin == nil) == (entry.hito == nil) then
+			table.insert(
+				problems,
+				`{where} に体力を見る人の条件（jonin か hito のどちらか 1 つ）が無い`
+			)
 		end
 		if entry.kikkake == "Gekiha" and entry.jonin == nil and entry.gun == nil then
 			table.insert(problems, `{where} に倒れる上忍の条件（jonin か gun）が無い`)

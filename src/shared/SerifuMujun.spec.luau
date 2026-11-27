@@ -116,16 +116,12 @@ local IGA1: { [string]: { taijo: { string }, kiki: boolean } } = {
 	Iga1B42 = { taijo = { "Aun" }, kiki = true },
 }
 local IGA1_NOKOSU = { "Iga1B12", "Iga1B13", "Iga1B28", "Iga1B33", "Iga1B34", "Iga1B35" }
--- 伊賀2 の新しい配置の物語の行（本人の台本 2026-11-23）で、話者の最終離脱で捨てる行（無言の字幕の話者の 3 人）。ほかの行の
--- 話者（ハヤテと付いてくる 4 人）は最終離脱しないので、捨てる条件が無い
+-- 伊賀2 の新しい配置の物語の行で、話者の最終離脱で捨てる行（狐白の 2 行。無言の字幕の 3 行は #199 で外した）。ほかの行の
+-- 話者（ハヤテと付いてくる 4 人とアトザ）は最終離脱しないので、捨てる条件が無い
 local IGA2SHIN: { [string]: string } = {
 	Iga2ShinKaishi3 = "KariKohaku",
-	Iga2ShinKaishi4 = "KariSakuya",
-	Iga2ShinGoban3 = "KariGanzi",
 	-- 初めて近づいたときの狐白の一言（本人の依頼 2026-11-24）。待っている間に狐白が最終離脱したら出さない
 	Iga2ShinKohakuSoguu = "KariKohaku",
-	-- 十一の砦の罠の岩爺の無言の字幕（2026-11-27）
-	Iga2ShinWana3 = "KariGanziGen1",
 }
 
 test(
@@ -135,7 +131,7 @@ test(
 		local shin = 0
 		for id in Serifu.monogatariIds do
 			if string.match(id, "^Iga2Shin") then
-				-- 伊賀2 の新しい配置の行は、話者の最終離脱で捨てる 3 行のほかは、どの上忍の最終離脱でも危機でも捨てない
+				-- 伊賀2 の新しい配置の行は、話者の最終離脱で捨てる 2 行のほかは、どの上忍の最終離脱でも危機でも捨てない
 				shin += 1
 				local izon = SerifuMujun.izonOf(id) :: SerifuMujun.Izon
 				expect(izon.kiki).toBe(false)
@@ -152,8 +148,8 @@ test(
 			kazu += 1
 			expect(IGA1[id] ~= nil or table.find(IGA1_NOKOSU, id) ~= nil).toBe(true)
 		end
-		-- 本人の台本の 27 行と、終盤の延長の仮の 4 行（2026-11-27）
-		expect(shin).toBe(36)
+		-- #199（2026-11-27）で絞った 18 行（開始 3・狐白の初遭遇 1・苦戦 4・助けた後 4・五の砦 2・七の砦 1・罠 1・アトザ 2）
+		expect(shin).toBe(18)
 		local hyo = 0
 		for _ in IGA1 do
 			hyo += 1

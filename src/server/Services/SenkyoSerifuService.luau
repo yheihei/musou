@@ -19,7 +19,8 @@
 -- - Koritsu は兵站線を求め直したとき（HeitansenService.changed）に、新しく孤立した拠点ごとに拾う
 -- - Hikei は HikeiService.activated（上忍と首領が使ったときだけ）、Kishu は FukuheiService.kishu（上忍と首領の伏兵だけ）
 -- - Gekiha は JoninService.defeated（by は倒したプレイヤーが使っているキャラクター）、
---   Shutsugen は JoninService.kotaiChanged、TairyokuHanbun は JoninService.healthChanged
+--   Shutsugen は JoninService.kotaiChanged、TairyokuHanbun は JoninService.healthChanged と、付いてくる人物の
+--   TsuijuService.tairyokuKawatta（#199。変化の hito に人物を入れる）
 -- - Soguu（遭遇。#184 の PM判断（4））は見回りで拾う。個体として出ている将から、いちばん近い出撃メンバーまでの水平の距離を
 --   渡す（SoguuKyori 以内で合う。着いただけ・個体が出ただけでは拾わない。出した台詞はこのステージで1回だけなので、再接近・
 --   個体の出直し・複数人の同時の接近で重ならない）
@@ -947,6 +948,13 @@ function SenkyoSerifuService.start()
 	local TsuijuService = require(script.Parent.TsuijuService) :: any
 	tsuijuJotaiOf = TsuijuService.jotaiOf
 	tsuijuModelOf = TsuijuService.modelOf
+	-- 付いてくる人物の体力が変わった（#199 の苦戦の一言。半分を切ったかは表の行と matches が決める）
+	TsuijuService.tairyokuKawatta = function(id: string, before: number, after: number, max: number)
+		-- 時間の減りで毎秒届くので、半分をまたいだ変化だけを渡す
+		if SenkyoSerifu.crossedBelow(before, after, max * Config.SenkyoSerifu.HanbunRate) then
+			handle({ kikkake = "TairyokuHanbun", hito = id, before = before, after = after, max = max }, true)
+		end
+	end
 	KyotenService.addTaikyuListener(onTaikyuChanging)
 	HeitansenService.changed:Connect(onHeitansenChanged)
 	HikeiService.activated:Connect(function(userId: string, _name: string, _gun, hikeiId: string)

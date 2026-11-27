@@ -15,7 +15,7 @@ local function chikai(a: number, b: number)
 end
 
 test(
-	"伊賀2 の新しい配置の 4 人は、書いた順に並び、同じ拠点の 2 人は拠点での順番が分かれる（#159）",
+	"伊賀2 の新しい配置の 4 人は、書いた順に並び、別々の拠点に 1 人ずつ立つ（#159、#199）",
 	function()
 		local hitobito = Tsuiju.narabu(teigi.tsuiju)
 		local ids = {}
@@ -29,10 +29,20 @@ test(
 		expect({ hitobito[5].ban, hitobito[5].tachiBan, hitobito[5].tachiKazu }).toEqual({ 5, 1, 1 })
 		expect(hitobito[5].teigi).toEqual({ id = "Atoza", kyoten = "DasshutsuChi", dan = "WanaGekiha" })
 		expect(Tsuiju.butaiIdOf("Atoza")).toBe("GoeiAtoza")
-		expect({ hitobito[1].tachiBan, hitobito[1].tachiKazu }).toEqual({ 1, 2 })
-		expect({ hitobito[2].tachiBan, hitobito[2].tachiKazu }).toEqual({ 2, 2 })
-		expect({ hitobito[3].tachiBan, hitobito[3].tachiKazu }).toEqual({ 1, 1 })
-		expect({ hitobito[4].tachiBan, hitobito[4].tachiKazu }).toEqual({ 1, 1 })
+		-- 4 人は別々の拠点（令は味方拠点、結は五の砦、餡音は十の砦、紫苑は九の砦）なので、どの拠点も 1 人
+		local kyoten = {}
+		for ban = 1, 4 do
+			expect({ hitobito[ban].tachiBan, hitobito[ban].tachiKazu }).toEqual({ 1, 1 })
+			table.insert(kyoten, hitobito[ban].teigi.kyoten)
+		end
+		expect(kyoten).toEqual({ "MikataKyoten", "Toride5", "Toride10", "Toride9" })
+		-- 同じ拠点に 2 人を書いた表は、拠点での順番が分かれる
+		local futari = Tsuiju.narabu({
+			{ id = "KariRei", kyoten = "MikataKyoten", dan = "Shurai" },
+			{ id = "KariYui", kyoten = "MikataKyoten", dan = "Shurai" },
+		})
+		expect({ futari[1].tachiBan, futari[1].tachiKazu }).toEqual({ 1, 2 })
+		expect({ futari[2].tachiBan, futari[2].tachiKazu }).toEqual({ 2, 2 })
 	end
 )
 
@@ -55,21 +65,35 @@ test(
 
 test("段が済んで付く人物は、その段でだけ付く", function()
 	local rei = (teigi.tsuiju :: { Dankai.Tsuiju })[1]
+	local yui = (teigi.tsuiju :: { Dankai.Tsuiju })[2]
 	local anne = (teigi.tsuiju :: { Dankai.Tsuiju })[3]
 	expect(Tsuiju.danDeTsuku(rei, "Shurai")).toBe(true)
 	expect(Tsuiju.danDeTsuku(rei, "Dasshutsu")).toBe(false)
+	-- 結は、襲来の段ではなく、五の砦の 3 人を倒した段で付く（#199）
+	expect(Tsuiju.danDeTsuku(yui, "Shurai")).toBe(false)
+	expect(Tsuiju.danDeTsuku(yui, "Goban")).toBe(false)
+	expect(Tsuiju.danDeTsuku(yui, "GobanGekiha")).toBe(true)
 	expect(Tsuiju.danDeTsuku(anne, "Shurai")).toBe(false)
+	expect(Tsuiju.danDeTsuku(anne, "Kyushutsu")).toBe(false)
 end)
 
 test("拠点の制圧で付く人物は、その拠点の味方軍の制圧でだけ付く", function()
 	local rei = (teigi.tsuiju :: { Dankai.Tsuiju })[1]
 	local anne = (teigi.tsuiju :: { Dankai.Tsuiju })[3]
 	local shion = (teigi.tsuiju :: { Dankai.Tsuiju })[4]
-	expect(Tsuiju.seiatsuDeTsuku(anne, "Toride3", "Mikatagun")).toBe(true)
-	expect(Tsuiju.seiatsuDeTsuku(anne, "Toride3", "Tekigun")).toBe(false)
-	expect(Tsuiju.seiatsuDeTsuku(anne, "Toride4", "Mikatagun")).toBe(false)
-	expect(Tsuiju.seiatsuDeTsuku(shion, "Toride4", "Mikatagun")).toBe(true)
+	local yui = (teigi.tsuiju :: { Dankai.Tsuiju })[2]
+	-- 餡音は十の砦、紫苑は九の砦（#199）。三の砦・四の砦では誰も付かない
+	expect(Tsuiju.seiatsuDeTsuku(anne, "Toride10", "Mikatagun")).toBe(true)
+	expect(Tsuiju.seiatsuDeTsuku(anne, "Toride10", "Tekigun")).toBe(false)
+	expect(Tsuiju.seiatsuDeTsuku(anne, "Toride9", "Mikatagun")).toBe(false)
+	expect(Tsuiju.seiatsuDeTsuku(shion, "Toride9", "Mikatagun")).toBe(true)
+	for _, hito in { rei, yui, anne, shion } do
+		expect(Tsuiju.seiatsuDeTsuku(hito, "Toride3", "Mikatagun")).toBe(false)
+		expect(Tsuiju.seiatsuDeTsuku(hito, "Toride4", "Mikatagun")).toBe(false)
+	end
 	expect(Tsuiju.seiatsuDeTsuku(rei, "MikataKyoten", "Mikatagun")).toBe(false)
+	-- 結は五の砦に立つが、五の砦の制圧では付かない（3 人を倒した段で付く）
+	expect(Tsuiju.seiatsuDeTsuku(yui, "Toride5", "Mikatagun")).toBe(false)
 end)
 
 test(
@@ -241,6 +265,68 @@ test(
 		local maiByo = Config.Tanki.Kogekisha * tairyoku.TekiHeiDamage / Config.Zensen.AttackInterval
 		expect(tairyoku.Max / maiByo >= 60).toBe(true)
 		expect(tairyoku.TekiHeiDamage >= 1).toBe(true)
+	end
+)
+
+test(
+	"囲まれている人物は、助けられる前は下限で止まり、助けた後は 0 まで減る。囲まれていない人物に下限は無い（#199）",
+	function()
+		local tairyoku = params.Tairyoku
+		local kagen = tairyoku.Max * params.Kakomare.KagenRate
+		expect(Tsuiju.kagenOf(true, false)).toBe(kagen)
+		expect(Tsuiju.kagenOf(true, true)).toBe(0)
+		expect(Tsuiju.kagenOf(false, false)).toBe(0)
+		expect(Tsuiju.kagenOf(nil, false)).toBe(0)
+		-- 下限は 0 より上で、上限の半分（苦戦の一言の線）より下
+		expect(kagen > 0).toBe(true)
+		expect(kagen < tairyoku.Max * Config.SenkyoSerifu.HanbunRate).toBe(true)
+		-- 下限より下へは減らない（残りより大きい量は、下限までの分だけ減る）
+		expect({ Tsuiju.ukeru(kagen + 5, 20, kagen) }).toEqual({ kagen, 5 })
+		expect({ Tsuiju.ukeru(kagen, 20, kagen) }).toEqual({ kagen, 0 })
+		expect({ Tsuiju.ukeru(kagen + 50, 20, kagen) }).toEqual({ kagen + 30, 20 })
+		-- 下限より下にいる人物（窓口で下げた）は、減りも戻りもしない
+		expect({ Tsuiju.ukeru(kagen - 10, 20, kagen) }).toEqual({ kagen - 10, 0 })
+		-- 助けた後は下限 0（今までどおり 0 で倒れる）
+		expect({ Tsuiju.ukeru(kagen, 9999, Tsuiju.kagenOf(true, true)) }).toEqual({ 0, kagen })
+		-- 4 人は囲まれていて、アトザは囲まれていない
+		local kakomare: { [string]: boolean } = {}
+		for _, hito in teigi.tsuiju :: { Dankai.Tsuiju } do
+			kakomare[hito.id] = hito.kakomare == true
+		end
+		expect(kakomare).toEqual({
+			KariRei = true,
+			KariYui = true,
+			KariAnne = true,
+			KariShion = true,
+			Atoza = false,
+		})
+	end
+)
+
+test(
+	"囲まれている間の時間の減りは、端数を持ち越して整数で減り、止まった時間では減らない（#199）",
+	function()
+		local heruByo = params.Kakomare.HeruByo
+		-- 見直しの間隔ごとに進めても、1 秒ぶんで HeruByo になる
+		local tame, goukei = 0, 0
+		for _ = 1, 400 do
+			local heri
+			heri, tame = Tsuiju.kakomareHeriOf(tame, 0.25)
+			expect(heri).toBe(math.floor(heri))
+			goukei += heri
+		end
+		expect(math.abs(goukei + tame - heruByo * 100) < 1e-6).toBe(true)
+		expect(tame >= 0 and tame < 1).toBe(true)
+		-- 0 秒・負の秒・数でない秒では減らず、端数もそのまま
+		expect({ Tsuiju.kakomareHeriOf(0.4, 0) }).toEqual({ 0, 0.4 })
+		expect({ Tsuiju.kakomareHeriOf(0.4, -3) }).toEqual({ 0, 0.4 })
+		expect({ Tsuiju.kakomareHeriOf(0.4, 0 / 0) }).toEqual({ 0, 0.4 })
+		-- 時間の減りだけで、半分を切るのは 5〜8 分の間、下限に着くのはその後（九の砦・十の砦へ着くころに半分。仮の目安）
+		local tairyoku = params.Tairyoku
+		local hanbunByo = tairyoku.Max * (1 - Config.SenkyoSerifu.HanbunRate) / heruByo
+		local kagenByo = tairyoku.Max * (1 - params.Kakomare.KagenRate) / heruByo
+		expect(hanbunByo >= 300 and hanbunByo <= 480).toBe(true)
+		expect(kagenByo > hanbunByo).toBe(true)
 	end
 )
 
@@ -516,31 +602,26 @@ test(
 				expect(mokuhyo(dan.id, hitoId, {}) ~= nil).toBe(true)
 			end
 		end
-		-- 襲来: 味方拠点（令と結の持ち場）。先に助けた餡音・紫苑も救援に向かう
+		-- 襲来: 味方拠点（令の持ち場）
 		for _, hitoId in YONIN do
 			expect(mokuhyo("Shurai", hitoId, { MikataKyoten = true })).toBe("MikataKyoten")
 			expect(mokuhyo("Shurai", hitoId, {})).toBe("MikataKyoten")
-			expect(mokuhyo("Shurai", hitoId, { MikataKyoten = true, Toride3 = true, Toride4 = true })).toBe(
-				"MikataKyoten"
-			)
 		end
-		-- 救出（どちらの砦もまだ）: 結は三の砦の餡音へ、令は四の砦の紫苑へ（台詞の受け持ちと同じ組）
-		expect(mokuhyo("Kyushutsu", "KariYui", {})).toBe("Toride3")
-		expect(mokuhyo("Kyushutsu", "KariRei", {})).toBe("Toride4")
-		-- 三の砦を先に落とした: 助けた餡音と、三の砦にいた結は、残った四の砦へ。令はそのまま四の砦
-		local san = { Toride3 = true }
-		expect(mokuhyo("Kyushutsu", "KariAnne", san)).toBe("Toride4")
-		expect(mokuhyo("Kyushutsu", "KariYui", san)).toBe("Toride4")
-		expect(mokuhyo("Kyushutsu", "KariRei", san)).toBe("Toride4")
-		-- 四の砦を先に落とした: 助けた紫苑と、四の砦にいた令は、残った三の砦へ。結はそのまま三の砦
-		local yon = { Toride4 = true }
-		expect(mokuhyo("Kyushutsu", "KariShion", yon)).toBe("Toride3")
-		expect(mokuhyo("Kyushutsu", "KariRei", yon)).toBe("Toride3")
-		expect(mokuhyo("Kyushutsu", "KariYui", yon)).toBe("Toride3")
-		-- 両方落とした瞬間（段が進む前の 1 回）も、誰も止まらず自分の並びの先頭
+		-- 四の砦（#199）: 助けた令は四の砦へ。落とした瞬間（段が進む前の 1 回）も四の砦のまま。三の砦へは向かわない
+		for _, hitoId in YONIN do
+			expect(mokuhyo("Yonban", hitoId, {})).toBe("Toride4")
+			expect(mokuhyo("Yonban", hitoId, { Toride3 = true })).toBe("Toride4")
+			expect(mokuhyo("Yonban", hitoId, { Toride4 = true })).toBe("Toride4")
+		end
+		-- 救出（#199）: 九の砦・十の砦の順。先に落ちた砦は飛ばして、残った砦へ（助けた紫苑は十の砦の餡音へ、助けた餡音は
+		-- 九の砦の紫苑へ）。両方落とした瞬間は、五の門の向こうの十一の砦（門の手前で待つのは Tsuiju.shinroOf）
+		for _, hitoId in YONIN do
+			expect(mokuhyo("Kyushutsu", hitoId, {})).toBe("Toride9")
+			expect(mokuhyo("Kyushutsu", hitoId, { Toride9 = true })).toBe("Toride10")
+			expect(mokuhyo("Kyushutsu", hitoId, { Toride10 = true })).toBe("Toride9")
+			expect(mokuhyo("Kyushutsu", hitoId, { Toride9 = true, Toride10 = true })).toBe("Toride11")
+		end
 		local ryoho = { Toride3 = true, Toride4 = true }
-		expect(mokuhyo("Kyushutsu", "KariRei", ryoho)).toBe("Toride4")
-		expect(mokuhyo("Kyushutsu", "KariYui", ryoho)).toBe("Toride3")
 		-- 五の砦から先: 4 人そろって、五の砦・六の砦・七の砦・脱出地点の順に、まだ落としていない拠点へ（本人の依頼 2026-11-24
 		-- 「脱出につながる敵拠点を順に狙う」）。到達の段が済むと、手前の拠点は並びから外れる
 		for _, hitoId in YONIN do
@@ -757,7 +838,14 @@ test(
 	function()
 		local hyo = teigi.gunMokuhyo :: { [string]: Dankai.GunMokuhyo }
 		expect(Tsuiju.shinroNarabiOf(nil, "KariRei")).toBe(nil)
-		expect(Tsuiju.shinroNarabiOf(hyo.Kyushutsu, "KariRei")).toEqual({ "Toride4", "Toride3" })
+		-- 人物ごとの並びを書いているのは、脱出の段のアトザだけ（#199 で、救出の段の 4 人の受け持ちを外した）
+		expect(Tsuiju.shinroNarabiOf(hyo.Shurai, "KariRei")).toEqual({ "MikataKyoten" })
+		expect(Tsuiju.shinroNarabiOf(hyo.Kyushutsu, "KariRei")).toEqual({
+			"Toride9",
+			"Toride10",
+			"Toride11",
+			"DasshutsuChi",
+		})
 		expect(Tsuiju.shinroNarabiOf(hyo.Goban, "KariRei")).toEqual({
 			"Toride5",
 			"Toride6",
@@ -771,7 +859,8 @@ test(
 		expect(Tsuiju.shinroNarabiOf(hyo.Dasshutsu, "KariRei")).toEqual({ "DasshutsuChi" })
 		-- ハヤテは、襲来の段は陣から一の砦・二の砦を順に攻めて味方拠点へ。ほかの段は 4 人と同じ並び
 		expect(Tsuiju.shinroNarabiOf(hyo.Shurai, nil)).toEqual({ "Toride1", "Toride2", "MikataKyoten" })
-		expect(Tsuiju.shinroNarabiOf(hyo.Kyushutsu, nil)).toEqual({ "Toride3", "Toride4" })
+		expect(Tsuiju.shinroNarabiOf(hyo.Yonban, nil)).toEqual({ "Toride4" })
+		expect(Tsuiju.shinroNarabiOf(hyo.Kyushutsu, nil)).toEqual({ "Toride9", "Toride10", "Toride11", "DasshutsuChi" })
 		expect(Tsuiju.shinroNarabiOf(hyo.Nanaban, nil)).toEqual({
 			"Toride6",
 			"Toride7",

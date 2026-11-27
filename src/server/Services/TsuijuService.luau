@@ -27,6 +27,11 @@
 --     （クライアントが「<名前>が危ない！ 救援を」を出す）
 --   - 誰か 1 人が 0 になったら、その人を倒れた状態（歩かない・攻撃しない・的にならない。体の Attribute の Taoreta）にし、
 --     守る人物の敗北（ShohaiService.hokoku の GoeiShibo）を、その人の ID を添えて 1 回だけ知らせる。決着の後は減らない
+--   - 囲まれている人物（段の表の kakomare。#199 の本人の依頼 2026-11-27）は、助けられる前、見直しのたびに時間で減る
+--     （出どころ Kakomare。Tsuiju 節の Kakomare の HeruByo）。助けられる前は、時間の減りでも敵の攻撃でも下限（KagenRate）で
+--     止まり、0 にならない（負けにならない）。助けた後は時間では減らず、今までどおり 0 で敗北
+--   - 体力が変わるたびに TsuijuService.tairyokuKawatta（置いてあれば）を呼ぶ（SenkyoSerifuService が、半分を切ったときの
+--     苦戦の一言に使う）
 -- - 部隊を付けるステージ（Stages.luau の goeiButai）の人物は、自分の部隊を率いて戦う（#197。butaiSusumeru・hitoSusumeru。
 --   決まりは Tsuiju.luau）。部隊が役割と行き先を選び、人物は部隊の位置を陣にして、近くの敵軍の下忍へ自分から近づく。
 --   付いてくる状態を切り替えても、体力・部隊・兵数はそのまま持ち越す（部隊は 1 回だけ足す）
@@ -99,6 +104,8 @@ local TsuijuService = {}
 
 -- 体を置くフォルダ（workspace の下）
 TsuijuService.FOLDER = Tsuiju.FOLDER
+-- 人物の体力が変わるたびに呼ぶ関数（キャラクター ID・前・後・上限。SenkyoSerifuService が start で置く。#199 の苦戦の一言）
+TsuijuService.tairyokuKawatta = nil :: ((id: string, before: number, after: number, max: number) -> ())?
 -- 体の Attribute。付いてくる状態か（true・false）
 TsuijuService.ATTRIBUTE = "Tsuiju"
 
@@ -149,9 +156,13 @@ type Kiroku = {
 	health: number,
 	taoreta: boolean,
 	hinshi: boolean,
-	-- 受けた回数と、出どころ（TekiHei 敵軍の下忍・Sho 敵軍の上忍と首領・Madoguchi 窓口）ごとの減った量
+	-- 受けた回数と、出どころ（TekiHei 敵軍の下忍・Sho 敵軍の上忍と首領・Madoguchi 窓口・Kakomare 囲まれている間の時間の
+	-- 減り）ごとの減った量。時間の減りは受けた回数に数えない
 	ukeKazu: number,
 	hidame: { [string]: number },
+	-- 囲まれている間の時間の減りの、持ち越しの端数と、前に進めた時刻（#199）
+	kakomareTame: number,
+	kakomareAt: number?,
 	-- 人物の部隊（Stages.luau の goeiButai。#159）。足した部隊の ID（足す前は nil）、最後に部隊へ渡した行き先、名札に書く
 	-- 残りの兵数（部隊を足す前と、部隊を付けないステージでは nil。全滅したら 0）
 	butai: string?,
@@ -230,19 +241,27 @@ local function utsusuTairyoku(kiroku: Kiroku)
 end
 
 -- 人物 kiroku が、出どころ moto の ryo のダメージを受ける（体力を減らす入口はここだけ）。戦闘のフェーズの外・倒れた後・
--- 0 以下の量では減らさず false。瀕死になったら合図を 1 回出し、0 になったら倒れた状態にして敗北を 1 回だけ知らせる
+-- 0 以下の量では減らさず false。瀕死になったら合図を 1 回出し、0 になったら倒れた状態にして敗北を 1 回だけ知らせる。
+-- 囲まれている人物は、助けられる前は下限より下へ減らない（Tsuiju.kagenOf。0 にならないので敗北も知らせない。#199）
 local function ukeru(kiroku: Kiroku, ryo: number, moto: string): boolean
 	if StageService.getPhase() ~= "Battle" or kiroku.taoreta then
 		return false
 	end
-	local nokori, hetta = Tsuiju.ukeru(kiroku.health, ryo)
+	local mae = kiroku.health
+	local nokori, hetta = Tsuiju.ukeru(mae, ryo, Tsuiju.kagenOf(kiroku.hito.teigi.kakomare, kiroku.tsuiju))
 	if hetta <= 0 then
 		return false
 	end
 	kiroku.health = nokori
-	kiroku.ukeKazu += 1
+	if moto ~= "Kakomare" then
+		kiroku.ukeKazu += 1
+	end
 	kiroku.hidame[moto] = (kiroku.hidame[moto] or 0) + hetta
 	local id = kiroku.hito.id
+	local kawatta = TsuijuService.tairyokuKawatta
+	if kawatta then
+		task.spawn(kawatta, id, mae, nokori, Config.Tsuiju.Tairyoku.Max)
+	end
 	if nokori <= 0 then
 		kiroku.taoreta = true
 		local karada = kiroku.karada
@@ -1225,6 +1244,17 @@ local function minaosu(now: number)
 			dasu(kiroku, aite, now)
 			karada = kiroku.karada
 		end
+		-- 囲まれている人物は、助けられるまで時間で体力が減る（#199。戦闘のフェーズの間だけ進める。下限は ukeru が守る）
+		if kiroku.hito.teigi.kakomare and not kiroku.tsuiju and StageService.getPhase() == "Battle" then
+			local heri, tame = Tsuiju.kakomareHeriOf(kiroku.kakomareTame, now - (kiroku.kakomareAt or now))
+			kiroku.kakomareTame = tame
+			if heri > 0 then
+				ukeru(kiroku, heri, "Kakomare")
+			end
+			kiroku.kakomareAt = now
+		else
+			kiroku.kakomareAt = nil
+		end
 		-- 部隊を先に進めて、人物はその位置を陣にする（#197）。部隊を付けないステージの人物は、今までどおり追う相手の後ろへ歩く
 		if butaiAri then
 			butaiSusumeru(kiroku, points, kabe, aite, now)
@@ -1377,6 +1407,8 @@ local function onStarted(info: StageService.StartInfo)
 			hinshi = false,
 			ukeKazu = 0,
 			hidame = {},
+			kakomareTame = 0,
+			kakomareAt = nil,
 			butai = nil,
 			butaiSaki = nil,
 			heisu = nil,
@@ -1527,7 +1559,8 @@ local function registerDebugCommands()
 			.. "utsushita は増えない）・向かう位置 saki・相手までの水平の距離 kyori・流しているモーション ido・相手の近くへ直接移した"
 			.. "回数 utsushita・体を出し直した回数 dashinaoshi・攻撃を始めた回数 kogeki・当てた回数 atari・とどめの数 gekiha・"
 			.. "体力 health と上限 maxHealth・倒れたか taoreta・瀕死の合図を出したか hinshi・受けた回数 uke・出どころごとの"
-			.. "減った量 hidame（TekiHei 敵軍の下忍・Sho 敵軍の上忍と首領・Madoguchi 窓口）・今斬りかかっている下忍の数 seme",
+			.. "減った量 hidame（TekiHei 敵軍の下忍・Sho 敵軍の上忍と首領・Madoguchi 窓口・Kakomare 囲まれている間の時間の減り）・"
+			.. "囲まれている人物か kakomare と今の体力の下限 kagen（助けられる前だけ。助けた後は 0）・今斬りかかっている下忍の数 seme",
 		function()
 			local aite, aiteName = aiteOf()
 			local hitobito = {}
@@ -1573,6 +1606,8 @@ local function registerDebugCommands()
 					hinshi = kiroku.hinshi,
 					uke = kiroku.ukeKazu,
 					hidame = kiroku.hidame,
+					kakomare = kiroku.hito.teigi.kakomare == true,
+					kagen = Tsuiju.kagenOf(kiroku.hito.teigi.kakomare, kiroku.tsuiju),
 					seme = EnemyService.semeKazuOf(kiroku.hito.id),
 					butai = butaiOf(kiroku),
 				})

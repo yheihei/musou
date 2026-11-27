@@ -360,9 +360,12 @@ local definitions: { [string]: Haichi } = {
 --   OiKyokai の Deru を超えたプレイヤーを狙わずに持ち場へ戻る。追手の 3 隊は今までどおり追う。#159 の PM判断 2026-11-20 15:45）
 -- - 脱出地点は味方軍の通常拠点として置く（到達の段の的。六の門の先で、敵は来ない）
 -- - 終盤の延長（本人の指示 2026-11-27「逃走地点で置いてある拠点のさらに先に3個ぐらい敵拠点を作り、そこでアトザ救援イベント」）。
---   前の脱出地点の場所に九の砦、その東に十の砦、北に十一の砦を置き、脱出地点はさらに北へ移した。十一の砦へ入ると
---   五の門（開始時は開）が閉じて岩爺が 3 人（TekiWana1〜3。幻術。saikiNashi）出る。1 人倒すと、
+--   前の脱出地点の場所に九の砦、その東に十の砦、北に十一の砦を置き、脱出地点はさらに北へ移した。五の門は開始時は閉じていて、
+--   九の砦と十の砦を両方落とすと開く（#199 の本人の依頼 2026-11-27。紫苑と餡音を助ける段）。十一の砦へ入ると
+--   五の門がもう 1 度閉じて岩爺が 3 人（TekiWana1〜3。幻術。saikiNashi）出る。1 人倒すと、
 --   外で待つアトザ（Dankai.luau の tsuiju）が六の門を開ける。九・十・十一の砦の位置と兵数は仮の値
+-- - 助ける 4 人は別々の拠点に立つ（Dankai.luau の tsuiju。令は味方拠点、結は五の砦、紫苑は九の砦、餡音は十の砦。#199）。
+--   三の砦と四の砦に人はいない（ふつうの敵軍の砦）
 -- - 八の砦は地図にあるが、この回の段には使わない（PM判断「E8 has no required trigger」）
 -- - 位置・兵数・追手の数は仮の値。区画がプレースにできたら（#154）目印へ移し、shikenMejirushi を外す
 definitions.Iga2Shin = {
@@ -611,8 +614,9 @@ definitions.Iga2Shin = {
 			{ id = "Mon2", x = 230, z = 0, haba = 40, kyotenA = "Toride4", kyotenB = "Toride5", aki = false },
 			{ id = "Mon3", x = 100, z = -200, haba = 40, kyotenA = "Toride5", kyotenB = "Toride6", aki = false },
 			{ id = "Mon4", x = -120, z = -470, haba = 40, kyotenA = "Toride7", kyotenB = "Toride9", aki = false },
-			-- 五の門は開始時は開いていて、十一の砦へ入ると閉じる（罠）。六の門は将を 1 人倒すとアトザが外から開ける
-			{ id = "Mon5", x = 80, z = -655, haba = 40, kyotenA = "Toride10", kyotenB = "Toride11", aki = true },
+			-- 五の門は開始時は閉じていて、九の砦と十の砦を落とすと開き（#199）、十一の砦へ入るともう 1 度閉じる（罠）。
+			-- 六の門は将を 1 人倒すとアトザが外から開ける
+			{ id = "Mon5", x = 80, z = -655, haba = 40, kyotenA = "Toride10", kyotenB = "Toride11", aki = false },
 			{ id = "Mon6", x = 80, z = -845, haba = 40, kyotenA = "Toride11", kyotenB = "DasshutsuChi", aki = false },
 		},
 	},

@@ -239,14 +239,35 @@ function Tsuiju.todokuka(dx: number, dz: number, radius: number): boolean
 	return fuchiKyori(dx, dz, radius) <= Config.Tsuiju.Kogeki.Todoku
 end
 
--- 体力 health の人物が ryo のダメージを受けた後の体力と、実際に減った量。0 より下へは減らさず、もう 0 の人物と、
--- 0 以下・数でない ryo では減らない（減った量 0）。回復（負の ryo）もしない
-function Tsuiju.ukeru(health: number, ryo: number): (number, number)
-	if health <= 0 or ryo ~= ryo or ryo <= 0 then
+-- 体力 health の人物が ryo のダメージを受けた後の体力と、実際に減った量。下限 kagen（省くと 0）より下へは減らさず、もう
+-- 下限以下の人物と、0 以下・数でない ryo では減らない（減った量 0）。回復（負の ryo）もしない
+function Tsuiju.ukeru(health: number, ryo: number, kagen: number?): (number, number)
+	local shita = math.max(kagen or 0, 0)
+	if health <= shita or ryo ~= ryo or ryo <= 0 then
 		return math.max(health, 0), 0
 	end
-	local nokori = math.max(health - ryo, 0)
+	local nokori = math.max(health - ryo, shita)
 	return nokori, health - nokori
+end
+
+-- 囲まれている人物（段の表の tsuiju の kakomare。#199）の、今の体力の下限。助けられる前（tsuiju が false）は上限の
+-- KagenRate（出どころを問わず、これより下へ減らない。負けにならない）、助けた後と、囲まれていない人物は 0
+function Tsuiju.kagenOf(kakomare: boolean?, tsuiju: boolean): number
+	if kakomare == true and not tsuiju then
+		return Config.Tsuiju.Tairyoku.Max * Config.Tsuiju.Kakomare.KagenRate
+	end
+	return 0
+end
+
+-- 囲まれている間の時間の減り。持ち越しの端数 tame に dt 秒の分（HeruByo）を足し、今減らす整数の量と、次へ持ち越す端数を返す
+-- （体力を整数のまま保つ）。dt が 0 以下・数でないときは減らさない
+function Tsuiju.kakomareHeriOf(tame: number, dt: number): (number, number)
+	if dt ~= dt or dt <= 0 then
+		return 0, tame
+	end
+	local goukei = tame + Config.Tsuiju.Kakomare.HeruByo * dt
+	local heri = math.floor(goukei)
+	return heri, goukei - heri
 end
 
 -- 敵軍の上忍・首領の型の当たり（与ダメージ amount）で減る量。Tairyoku の ShoBairitsu を掛けて四捨五入し、当たれば 1 は減らす
