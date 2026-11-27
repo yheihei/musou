@@ -578,9 +578,10 @@ end
 -- 玉と同じ紫の玉を足もとから頭の上まで重ねて出し、膨らませながら消す。はじめの 1 秒は濃いまま残し、その後に薄くする。
 -- 見た目だけで、当たり判定は持たない。数（玉の数・広がり・大きさ・高さ・透明度・残す秒数）はこの関数の中だけで使う
 function Vfx.maboroshiKemuri(position: Vector3)
-	local kazu, hirogari, hajime, owari, takasa = 14, 2.5, 3.5, 9, 6
-	local koi, nokosu, usuku = 0.15, 1.1, 0.7
-	local iro = Color3.fromRGB(150, 110, 215)
+	-- 光る玉を濃くすると白く飛んで周りの敵が 2 秒見えなくなった（2026-11-27 の Studio）ので、半分透かして小さめにする
+	local kazu, hirogari, hajime, owari, takasa = 12, 2.2, 3, 7, 6
+	local koi, nokosu, usuku = 0.5, 1.1, 0.7
+	local iro = Color3.fromRGB(125, 85, 205)
 	for index = 1, kazu do
 		local angle = (index / kazu + math.random() * 0.1) * math.pi * 2
 		local offset = Vector3.new(math.cos(angle), 0, math.sin(angle)) * hirogari * math.random()
