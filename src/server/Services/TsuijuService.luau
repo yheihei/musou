@@ -846,6 +846,7 @@ local function butaiSusumeru(
 			kiroku.butai = added.id
 			kiroku.heisu = added.heisu
 			butaiKazu.tashita += 1
+			ButaiService.setHeisuKagen(added.id, Tsuiju.heisuKagenOf(hito.teigi.kakomare, kiroku.tsuiju))
 		end
 		return
 	end
@@ -858,6 +859,8 @@ local function butaiSusumeru(
 		return
 	end
 	kiroku.heisu = butai.heisu
+	-- 囲まれている人物の部隊は、助けられる前は兵数も下限で止める（助けた後は外す。#159 の PM判断 2026-11-27 17:10 の do 2）
+	ButaiService.setHeisuKagen(butaiId, Tsuiju.heisuKagenOf(hito.teigi.kakomare, kiroku.tsuiju))
 	local ichi = butai.position
 	local tatakau = not kiroku.taoreta and Tsuiju.chikaiKa(ichi.x, ichi.z, points, params.SentoHani)
 	ButaiService.setKosenMachi(butaiId, not tatakau)
@@ -1557,6 +1560,8 @@ local function butaiOf(kiroku: Kiroku): { [string]: any }?
 	return {
 		id = butaiId,
 		heisu = butai.heisu,
+		-- 今の兵数の下限（囲まれている人物の、助けられる前だけ。助けた後は 0）
+		kagen = Tsuiju.heisuKagenOf(kiroku.hito.teigi.kakomare, kiroku.tsuiju),
 		machi = ButaiService.kosenMachiOf(butaiId),
 		kosen = ButaiService.aiteOf(butaiId),
 		ichi = { x = maru(butai.position.x), z = maru(butai.position.z) },

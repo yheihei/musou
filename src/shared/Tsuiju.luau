@@ -259,6 +259,16 @@ function Tsuiju.kagenOf(kakomare: boolean?, tsuiju: boolean): number
 	return 0
 end
 
+-- 囲まれている人物の部隊の、今の兵数の下限。助けられる前（tsuiju が false）は Butai の Heisu の HeisuKagenRate（切り捨て）、
+-- 助けた後と、囲まれていない人物は 0（下限なし。#159 の PM判断 2026-11-27 17:10 の do 2）
+function Tsuiju.heisuKagenOf(kakomare: boolean?, tsuiju: boolean): number
+	local rate = Config.Tsuiju.Kakomare.HeisuKagenRate
+	if kakomare == true and not tsuiju and rate == rate and rate > 0 then
+		return math.floor(Config.Tsuiju.Butai.Heisu * math.min(rate, 1))
+	end
+	return 0
+end
+
 -- 囲まれている間に、人物 id の体力が 1 秒に減る量。Kakomare の HitoHeruByo に書いてあればその値、無ければ HeruByo
 -- （人ごとにずらして、苦戦の一言が同じ秒に並ばないようにする。#199 の PM判断 2026-11-27 17:10）
 function Tsuiju.heruByoOf(id: string?): number

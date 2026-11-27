@@ -2481,6 +2481,7 @@ export type TsuijuSection = {
 		HeruByo: number,
 		HitoHeruByo: { [string]: number },
 		TasukeModoshiRate: number,
+		HeisuKagenRate: number,
 	},
 	Doko: {
 		Ban: number,
@@ -9463,6 +9464,10 @@ local Config: Config = {
 			-- 依頼には無い追加で、仮の値）。下限で助けた人が、その後の砦ですぐ 0 になって防げない敗北になるのを避ける。
 			-- 0 にすると戻さない（助けた時の体力のまま）
 			TasukeModoshiRate = 0.5,
+			-- 助けられる前の、人物の部隊の兵数の下限（Butai の Heisu に対する割合。40 の 5 割で 20。#159 の PM判断 2026-11-27 17:10
+			-- の do 2。仮の変更）。囲まれている間は、交戦でも個体の撃破でもこれより下へ減らない（開幕の令の部隊が 90 秒で 0 に
+			-- なっていた）。助けた後は今までどおり 0 まで減り、補充しない。0 にすると下限なし
+			HeisuKagenRate = 0.5,
 		},
 		-- 同行する首領（Stages.luau の shuryoDoko。#159 の PM判断 2026-11-21、本人「ハヤテも一緒に救出に同行」）。
 		-- Ban は並びの番号（Narabi の続き。5 は 1 番の Retsu だけ後ろ）、Hani は首領のとどまる範囲の一辺（スタッド。

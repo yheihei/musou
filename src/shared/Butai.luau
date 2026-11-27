@@ -163,6 +163,16 @@ function Butai.changeHeisu(butai: Butai, delta: number): number
 	return butai.heisu
 end
 
+-- 兵数の下限 kagen のある部隊が、before から after へ減るときの、減らした後の兵数。kagen より下へは減らさない（もう kagen
+-- 以下の部隊は before のまま。増やしはしない）。下限が無い（nil・0 以下）ときと、減らない変化は after のまま
+-- （囲まれている人物の部隊。#159 の PM判断 2026-11-27 17:10 の do 2）
+function Butai.kagenDeTomeru(before: number, after: number, kagen: number?): number
+	if not kagen or kagen <= 0 or after >= before then
+		return after
+	end
+	return math.max(after, math.min(kagen, before))
+end
+
 -- 拠点 from から拠点 to へ、つながりの道をたどるときの経由点（from → to の順）。
 -- 2つの拠点が1本のつながりで結ばれていなければ nil
 function Butai.keiyutenBetween(tsunagariList: { Tsunagari }, from: string, to: string): { Point }?

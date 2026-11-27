@@ -243,6 +243,9 @@ local zoenOf: { [string]: string } = {}
 -- 決める対象にしない。TsuijuService が、出撃メンバーが近くにいる間だけ外す）
 local goeiOf: { [string]: string } = {}
 local kosenMachi: { [string]: boolean } = {}
+-- 部隊 ID から引く、兵数の下限（囲まれている人物の部隊。交戦でも個体の撃破でも、これより下へ減らさない。TsuijuService が
+-- 助けられる前だけ置く。#159 の PM判断 2026-11-27 17:10 の do 2）
+local heisuKagen: { [string]: number } = {}
 -- 部隊 ID から引く、目的地へ進む速さ（AddSpec の speed。無ければ Butai 節の Speed）
 local speedOf: { [string]: number } = {}
 -- 軍を受け、その軍を止める落石の岩の並びを返す関数（RakusekiService が登録する。#99）
@@ -636,6 +639,7 @@ function ButaiService.remove(id: string, mode: RemoveMode?): boolean
 	zoenOf[id] = nil
 	goeiOf[id] = nil
 	kosenMachi[id] = nil
+	heisuKagen[id] = nil
 	speedOf[id] = nil
 	-- 岩の手前で止めた回数と横切った回数は、窓口で読めるよう出撃の終わりまで残す（同じ部隊 ID で作り直す部隊は続けて数える）
 	iwaTomattaOf[id] = nil
@@ -672,6 +676,21 @@ function ButaiService.setKosenMachi(id: string, machi: boolean): boolean
 		stopKosen(id)
 	end
 	publish(butai)
+	return true
+end
+
+-- 部隊の兵数の下限を置く（nil・0 以下で外す）。置いている間は、交戦の損害でも changeHeisu でも下限より下へ減らない
+-- （Butai.kagenDeTomeru。増やしはしない）。部隊がいなければ false
+function ButaiService.setHeisuKagen(id: string, kagen: number?): boolean
+	local butai = find(id)
+	if not butai then
+		return false
+	end
+	local atai = if kagen and kagen > 0 then kagen else nil
+	if heisuKagen[id] ~= atai then
+		heisuKagen[id] = atai
+		publish(butai)
+	end
 	return true
 end
 
@@ -839,7 +858,8 @@ function ButaiService.changeHeisu(
 		return nil
 	end
 	local before = butai.heisu
-	local heisu = Butai.changeHeisu(butai, delta)
+	local heisu = Butai.kagenDeTomeru(before, Butai.changeHeisu(butai, delta), heisuKagen[id])
+	butai.heisu = heisu
 	publish(butai)
 	if not silent then
 		notifyLost(butai, before - heisu, shibo, dedokoro)
@@ -1375,11 +1395,16 @@ local function fightAll(dt: number)
 		if not item or not sento then
 			continue
 		end
-		butai.heisu = item.heisu
+		-- 兵数の下限のある部隊は、下限より下へ減らさない。損害と、出ている個体が受ける数も、実際に減った分までにする
+		local before = butai.heisu
+		butai.heisu = Butai.kagenDeTomeru(before, item.heisu, heisuKagen[butai.id])
+		local hetta = math.max(before - butai.heisu, 0)
+		local loss = if heisuKagen[butai.id] then math.min(item.loss, hetta) else item.loss
+		local kotaiLoss = if heisuKagen[butai.id] then math.min(item.kotai, hetta) else item.kotai
 		sento.fraction = item.fraction
-		sento.loss += item.loss
+		sento.loss += loss
 		sento.kotai = kotai[butai.id]
-		table.insert(losses, { butai = butai, loss = item.loss, kotai = item.kotai, aite = sento.aite[1] })
+		table.insert(losses, { butai = butai, loss = loss, kotai = kotaiLoss, aite = sento.aite[1] })
 		table.insert(fought, butai)
 	end
 	local settled = KosenKumi.settle(kumiState, function(id: string): number?
@@ -1682,6 +1707,7 @@ local function describe(butai: Butai.Butai): { [string]: any }
 		-- 付いてくる人物の部隊（#159）の人物と、交戦を待っているか
 		goei = goeiOf[butai.id],
 		kosenMachi = if kosenMachi[butai.id] then true else nil,
+		heisuKagen = heisuKagen[butai.id],
 		speed = speedOf[butai.id],
 		-- 待つか動く理由（Attribute の Riyu）と判断が目指す拠点、撤退で交戦から離れている残りの秒数と離れた相手
 		riyu = riyuOfButai(butai),

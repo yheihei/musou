@@ -1,4 +1,5 @@
 --!strict
+local Butai = require("./Butai")
 local Characters = require("./Characters")
 local Config = require("./Config")
 local Dankai = require("./Dankai")
@@ -993,3 +994,29 @@ test("首領の範囲の中心は、歩く速さの分だけ進み、行き過�
 	expect(Tsuiju.susumuIchiOf({ x = 1, z = 2 }, { x = 1, z = 2 }, 20, 0.5)).toEqual({ x = 1, z = 2 })
 	expect(Tsuiju.susumuIchiOf({ x = 0, z = 0 }, { x = 10, z = 0 }, 20, 0)).toEqual({ x = 0, z = 0 })
 end)
+
+test(
+	"囲まれている人物の部隊は、助けられる前は兵数も下限（5 割）で止まり、助けた後は下限なし。割合 0 で下限なし（#159 の do 2）",
+	function()
+		local kagen = math.floor(params.Butai.Heisu * params.Kakomare.HeisuKagenRate)
+		expect(kagen > 0 and kagen < params.Butai.Heisu).toBe(true)
+		expect(Tsuiju.heisuKagenOf(true, false)).toBe(kagen)
+		expect(Tsuiju.heisuKagenOf(true, true)).toBe(0)
+		expect(Tsuiju.heisuKagenOf(false, false)).toBe(0)
+		expect(Tsuiju.heisuKagenOf(nil, false)).toBe(0)
+		-- 下限より下へは減らない。下限より上の減りはそのまま。もう下限以下の部隊は減りも増えもしない
+		expect(Butai.kagenDeTomeru(40, 37, kagen)).toBe(37)
+		expect(Butai.kagenDeTomeru(kagen + 2, kagen - 5, kagen)).toBe(kagen)
+		expect(Butai.kagenDeTomeru(kagen, 0, kagen)).toBe(kagen)
+		expect(Butai.kagenDeTomeru(kagen - 3, 0, kagen)).toBe(kagen - 3)
+		-- 増える変化と、下限なし（nil・0）はそのまま
+		expect(Butai.kagenDeTomeru(10, 15, kagen)).toBe(15)
+		expect(Butai.kagenDeTomeru(10, 0, nil)).toBe(0)
+		expect(Butai.kagenDeTomeru(10, 0, 0)).toBe(0)
+		-- 割合を 0 にすると下限なし（戻すときは Config の HeisuKagenRate を 0 に）
+		local moto = params.Kakomare.HeisuKagenRate
+		params.Kakomare.HeisuKagenRate = 0
+		expect(Tsuiju.heisuKagenOf(true, false)).toBe(0)
+		params.Kakomare.HeisuKagenRate = moto
+	end
+)
