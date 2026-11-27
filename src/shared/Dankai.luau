@@ -24,6 +24,8 @@
 --   | Shutsugen | 待っている部隊 butai（Haichi.luau の machi）を、率いる上忍と一緒に配置の拠点へ出す |
 --   | JoninKieru | 上忍 jonin のうち、まだ倒れていない人を場から消す（幻。#159 の PM判断 2026-11-27。JoninService.kesu）。誰の撃破数にも |
 --   |            | 数えず、撃破の知らせ・軍全体の士気の出来事・台詞は出さない。率いていた部隊は上忍を失った部隊として残る |
+--   | GekihaShirase | 上忍 jonin のうち、倒された人の「{名前}を撃破！」を、率いていた部隊の全滅を待たずに今 1 回出す（#159 の PM判断 |
+--   |               | 2026-11-27 13:20。GundanService.gekihaShirase）。後で部隊が全滅しても、同じ人の知らせは重ねない |
 -- - 助けた後にリーダーへ付いてくる人物（tsuiju）。段 dan が済むか、拠点 seiatsu が味方軍に制圧されたら付いてくる（TsuijuService）
 -- - 撃破は、その段の番が来る前に起きても覚えておく（okiru）。番が来たときに済んでいれば、すぐ次の段へ進む
 --   （後の段の将を先に倒してから前の段の将を倒しても、後の段は倒し直さずに済む。倒す数は変わらない）
@@ -60,12 +62,13 @@ export type Joken = {
 
 -- 段が済んだときの効果
 export type Koka = {
-	shurui: "MonAkeru" | "MonShimeru" | "Shutsugen" | "JoninKieru",
+	shurui: "MonAkeru" | "MonShimeru" | "Shutsugen" | "JoninKieru" | "GekihaShirase",
 	-- MonAkeru・MonShimeru: 門 ID
 	mon: string?,
 	-- Shutsugen: 出す部隊 ID（配置の machi の部隊）
 	butai: { string }?,
 	-- JoninKieru: 消す上忍のキャラクター ID（配置の部隊の上忍）
+	-- GekihaShirase: 倒されていれば撃破の知らせを出す上忍のキャラクター ID（配置の部隊の上忍）
 	jonin: { string }?,
 }
 
@@ -210,10 +213,12 @@ local definitions: { [string]: Teigi } = {
 					shurui = "JoninDareka",
 					joninList = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" },
 				},
-				-- 倒されなかった 2 人は幻として消える（#159 の PM判断 2026-11-27。倒された 1 人は倒れているので何もしない）
+				-- 倒されなかった 2 人は幻として消える（#159 の PM判断 2026-11-27。倒された 1 人は倒れているので何もしない）。
+				-- 倒された 1 人の「岩爺を撃破！」は、部隊の全滅を待たずにここで出す（消す前に。同じ日 13:20 の PM判断）
 				koka = {
 					{ shurui = "MonAkeru", mon = "Mon6" },
 					{ shurui = "MonAkeru", mon = "Mon5" },
+					{ shurui = "GekihaShirase", jonin = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" } },
 					{ shurui = "JoninKieru", jonin = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" } },
 				},
 			},
@@ -795,15 +800,16 @@ function Dankai.check(
 						end
 						dasu[id] = dan.id
 					end
-				elseif koka.shurui == "JoninKieru" then
+				elseif koka.shurui == "JoninKieru" or koka.shurui == "GekihaShirase" then
+					local nani = if koka.shurui == "JoninKieru" then "消す上忍" else "撃破を知らせる上忍"
 					if not koka.jonin or #koka.jonin == 0 then
-						table.insert(problems, `{stageId} の段 {dan.id} の消す上忍が無い`)
+						table.insert(problems, `{stageId} の段 {dan.id} の{nani}が無い`)
 					end
 					for _, id in koka.jonin or {} do
 						if not jonin[id] then
 							table.insert(
 								problems,
-								`{stageId} の段 {dan.id} の消す上忍 {id} が配置の部隊の上忍に無い`
+								`{stageId} の段 {dan.id} の{nani} {id} が配置の部隊の上忍に無い`
 							)
 						end
 					end

@@ -174,6 +174,8 @@ local noticeYosu: { [string]: GundanNotice.Yosu } = {}
 local shiraseKiroku: { { jikoku: number, gundan: string, kind: GundanNotice.Kind, title: string, detail: string } } = {}
 -- 軍団 ID から引く、今の補充の帰還（部隊を失って帰り始めてから再編に入るまで）を知らせたか（GundanNotice.kikanKaishiOf）
 local kikanchuOf: { [string]: boolean } = {}
+-- 軍団 ID から引く、撃破の知らせを段の効果で先に出したか（gekihaShirase。退場のときに重ねない）
+GundanService.sakiShirase = {} :: { [string]: boolean }
 -- 軍団 ID から引く、JoninService に渡した単騎の様子（Totsugeki・Toppa。窓口の記録と出来事の出力に使う）
 local tankiYosu: { [string]: string } = {}
 local noticeRemote: RemoteEvent? = nil
@@ -317,6 +319,17 @@ local function notifyChanges(current: Gundan.State)
 		end
 		-- 再出撃は戻った拠点を添える（再起した上忍は再編先を持たないので、再起の記録から。#181 の PM判断 2026-10-23 20:00）
 		local saki = if kind == "Saishutsugeki" then gundan.saihensaki or saikisakiOf(current, gundan.id) else nil
+		-- 段の効果で先に出した撃破の知らせ（gekihaShirase。#159 の PM判断 2026-11-27 13:20）は重ねない。撃破した人の台詞の
+		-- 判断と、省く印は今までどおり
+		if kind == "Uchitori" and GundanService.sakiShirase[gundan.id] then
+			log(`知らせ（軍団 {gundan.id}）: 撃破は段の効果で先に知らせたので送らない`)
+			local taoreta = if joninId then JoninService.get(joninId) else nil
+			local kekka = UchitoriService.kakutei(gundan.id, if taoreta then taoreta.displayName else gundan.id)
+			if joninId then
+				SenkyoSerifuService.uchitoriKakutei(joninId, mae, ima, kekka)
+			end
+			continue
+		end
 		local notice = sendNotice(gundan, kind, saki)
 		if kind == "Uchitori" then
 			-- 撃破したプレイヤーのキャラクターの台詞（帰属は退場の前の最後の撃破）。直接の最終撃破なら、同じ撃破の戦況の台詞
@@ -1070,6 +1083,7 @@ local function clear()
 	table.clear(noticeYosu)
 	table.clear(shiraseKiroku)
 	table.clear(kikanchuOf)
+	table.clear(GundanService.sakiShirase)
 	table.clear(tankiYosu)
 	ZoenService.clear()
 	elapsed = 0
@@ -1652,6 +1666,32 @@ end
 
 -- 段の効果で後から出た部隊 butaiId（Haichi.luau の machi。#159）を、上忍の軍団として帳簿へ足す。帳簿を使わないステージでは
 -- 何もしない。足したら true
+-- 敵軍の上忍 joninId が倒されていれば、「{名前}を撃破！」を、軍団の退場（率いていた部隊の全滅）を待たずに今 1 回送る
+-- （段の効果 GekihaShirase。#159 の PM判断 2026-11-27 13:20「倒した 1 人の『岩爺を撃破！』をその場で 1 回」）。倒されていない・
+-- 幻として消えた・もう知らせた（退場の知らせも含む）・味方軍の上忍なら送らずに false。撃破数・士気・勝敗・台詞は足さない
+function GundanService.gekihaShirase(joninId: string): boolean
+	local current = state
+	local jonin = JoninService.get(joninId)
+	if not current or not jonin or jonin.health > 0 or JoninService.isKieta(joninId) then
+		return false
+	end
+	for _, gundan in Gundan.list(current) do
+		if gundan.kind == "Jonin" and gundan.jonin == joninId then
+			if
+				gundan.gun == PLAYER_GUN
+				or GundanService.sakiShirase[gundan.id]
+				or noticeYosu[gundan.id] == "Tettai"
+			then
+				return false
+			end
+			GundanService.sakiShirase[gundan.id] = true
+			sendNotice(gundan, "Uchitori", nil)
+			return true
+		end
+	end
+	return false
+end
+
 function GundanService.dasuMachi(butaiId: string, partySize: number?): boolean
 	local current = state
 	local haichi = if stageId then Haichi.get(stageId) else nil

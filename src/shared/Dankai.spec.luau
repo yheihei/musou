@@ -582,10 +582,12 @@ test(
 			{ shurui = "MonShimeru", mon = "Mon5" },
 			{ shurui = "Shutsugen", butai = { "TekiWana1", "TekiWana2", "TekiWana3" } },
 		})
-		-- 倒されなかった 2 人は幻として消える（倒された 1 人は倒れているので、3 人とも渡してよい）
+		-- 倒されなかった 2 人は幻として消える（倒された 1 人は倒れているので、3 人とも渡してよい）。
+		-- 倒された 1 人の撃破の知らせは、消す前に出す
 		expect(teigi.dan[8].koka).toEqual({
 			{ shurui = "MonAkeru", mon = "Mon6" },
 			{ shurui = "MonAkeru", mon = "Mon5" },
+			{ shurui = "GekihaShirase", jonin = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" } },
 			{ shurui = "JoninKieru", jonin = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" } },
 		})
 	end
@@ -691,6 +693,9 @@ test(
 					for _, id in koka.jonin :: { string } do
 						table.insert(kieru, id)
 					end
+				elseif koka.shurui == "GekihaShirase" then
+					expect(dan.id).toBe("WanaGekiha")
+					expect(koka.jonin).toEqual({ "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" })
 				else
 					for _, id in koka.butai :: { string } do
 						expect(machi[id] ~= nil).toBe(true)

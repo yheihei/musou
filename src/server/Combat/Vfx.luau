@@ -574,6 +574,41 @@ function Vfx.smoke(position: Vector3)
 	end
 end
 
+-- 幻が消える煙（#159 の PM判断 2026-11-27 13:20「通常カメラで 1 秒以上見える煙」）。position（体の中ほど）の周りに、岩爺の術の
+-- 玉と同じ紫の玉を足もとから頭の上まで重ねて出し、膨らませながら消す。はじめの 1 秒は濃いまま残し、その後に薄くする。
+-- 見た目だけで、当たり判定は持たない。数（玉の数・広がり・大きさ・高さ・透明度・残す秒数）はこの関数の中だけで使う
+function Vfx.maboroshiKemuri(position: Vector3)
+	local kazu, hirogari, hajime, owari, takasa = 14, 2.5, 3.5, 9, 6
+	local koi, nokosu, usuku = 0.15, 1.1, 0.7
+	local iro = Color3.fromRGB(150, 110, 215)
+	for index = 1, kazu do
+		local angle = (index / kazu + math.random() * 0.1) * math.pi * 2
+		local offset = Vector3.new(math.cos(angle), 0, math.sin(angle)) * hirogari * math.random()
+		local part = Instance.new("Part")
+		part.Shape = Enum.PartType.Ball
+		part.Size = Vector3.one * hajime
+		part.CFrame = CFrame.new(position + offset + Vector3.new(0, (index / kazu - 0.4) * takasa, 0))
+		part.Color = iro
+		part.Material = Enum.Material.Neon
+		part.Transparency = koi
+		part.CastShadow = false
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Parent = workspace
+		Debris:AddItem(part, nokosu + usuku)
+		TweenService:Create(part, TweenInfo.new(nokosu + usuku, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.one * owari,
+		}):Play()
+		task.delay(nokosu, function()
+			if part.Parent then
+				TweenService:Create(part, TweenInfo.new(usuku, Enum.EasingStyle.Linear), { Transparency = 1 }):Play()
+			end
+		end)
+	end
+end
+
 -- 当てた体 model を一瞬光らせる。hikari を渡すと、白の代わりにその色・透明度・秒で光らせる（ガードカウンターの閃きの案の命中の光。#56）
 function Vfx.hit(model: Model, hikari: Config.GuardCounterMeichuDef?)
 	local highlight = Instance.new("Highlight")
