@@ -63,7 +63,7 @@ test(
 	"試験用ステージは、開発確認用の欄を出している間、開放を問わずリーダーが選べる",
 	function()
 		expect(Stages.SHIKEN_ENTRY).toBe(true)
-		for _, id in { "Test", "Iga2Shin" } do
+		for _, id in { "Test" } do
 			expect(Haichi.isReady(id)).toBe(true)
 			expect(SelectionRules.checkStage(LEADER, id, {})).toBe(nil)
 			expect(SelectionRules.checkStage(MEMBER, id, {})).toBe("NotLeader")
@@ -91,7 +91,7 @@ test(
 		expect(stage).toBe("UnknownStage")
 		expect(shutsugeki).toBe("UnknownStage")
 		expect(keeps).toBe(false)
-		expect(SelectionRules.checkStage(LEADER, "Iga2Shin", {})).toBe(nil)
+		expect(SelectionRules.checkStage(LEADER, "Iga2Shin", { "Iga2Shin" })).toBe(nil)
 	end
 )
 
@@ -113,7 +113,7 @@ test(
 		end
 		-- 通常の伊賀1と新しい配置は変わらない
 		expect(SelectionRules.checkStage(LEADER, "Iga1", { "Iga1" })).toBe(nil)
-		expect(SelectionRules.checkStage(LEADER, "Iga2Shin", {})).toBe(nil)
+		expect(SelectionRules.checkStage(LEADER, "Iga2Shin", { "Iga2Shin" })).toBe(nil)
 	end
 )
 

@@ -7,7 +7,7 @@
 
 ## 今の持ち方
 
-- ステージの定義は `src/shared/Stages.luau` の `Iga2Shin`。試験用ステージの扱い（順番 0、伊賀1の `next` は nil）で、出撃前の画面の開発確認用の欄か、窓口の `Shutsugeki <名前> Iga2Shin` で出撃する。勝っても進行に記録しない
+- ステージの定義は `src/shared/Stages.luau` の `Iga2Shin`。2026-11-27 から伊賀1 の次の本編（順番 2、伊賀1 の `next`。本人の指示）。伊賀1 をクリアすると開き、勝つとクリアを記録する。窓口の `Shutsugeki <名前> Iga2Shin` でも出撃できる。表示名は「伊賀の城 炎上」
 - 構成と位置は `src/shared/Haichi.luau` の `Iga2Shin`、兵数は `Config.luau` の `Butai.Heisu.Iga2Shin`
 - 区画 `Workspace.Stages.Iga2Shin` は 2026-11-21 からプレースにある。プレースに無いときだけ、開発確認用の欄を出している間（Studio のテストプレイ。`Stages.SHIKEN_ENTRY`）、サーバーが起動のたびに灰箱の区画を作る（`KukakuService.tsukuruKariKukaku`。プレースには保存しない）。本番のサーバーには作らない（`Haichi.kariKukakuWake`）
 - 段の表と進み方は `src/shared/Dankai.luau`、数値は `Config.luau` の `Dankai` 節

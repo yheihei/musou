@@ -110,7 +110,9 @@ test("最初のステージと次のステージを引ける", function()
 	local first = Stages.firstOf("Iga")
 	expect(first and first.id).toBe("Iga1")
 	expect(Stages.firstOf("Koga")).toBe(nil)
-	expect(Stages.nextOf("Iga1")).toBe(nil)
+	local tsugi = Stages.nextOf("Iga1")
+	expect(tsugi and tsugi.id).toBe("Iga2Shin")
+	expect(Stages.nextOf("Iga2Shin")).toBe(nil)
 	expect(Stages.nextOf("NoSuchStage")).toBe(nil)
 end)
 
@@ -133,7 +135,7 @@ test("ストーリーのステージを順番に引け、試験用ステージ�
 	for _, stage in Stages.storyOf("Iga") do
 		table.insert(ids, stage.id)
 	end
-	expect(ids).toEqual({ "Iga1" })
+	expect(ids).toEqual({ "Iga1", "Iga2Shin" })
 	expect(Stages.storyOf("Koga")).toEqual({})
 	local first = Stages.firstOf("Iga")
 	expect(first and first.id).toBe("Iga1")
@@ -154,7 +156,7 @@ test("開発確認用の欄は Studio では出し、本番では出さない（
 end)
 
 test(
-	"出撃前の画面に送って見せるステージは、伊賀1・新しい伊賀2・試験用の順。本番は伊賀1だけで、旧い伊賀2は出さない",
+	"出撃前の画面に送って見せるステージは、伊賀1・伊賀2・試験用の順。本番は伊賀1と伊賀2だけ",
 	function()
 		local function idsOf(clan: any): { string }
 			local ids = {}
@@ -174,7 +176,7 @@ test(
 		Stages.SHIKEN_ENTRY = false
 		local honban = idsOf("Iga")
 		Stages.SHIKEN_ENTRY = moto
-		expect(honban).toEqual({ "Iga1" })
+		expect(honban).toEqual({ "Iga1", "Iga2Shin" })
 	end
 )
 
@@ -224,7 +226,7 @@ test(
 		for _, stage in Stages.shikenOf("Iga") do
 			table.insert(shiken, stage.id)
 		end
-		expect(shiken).toEqual({ "Iga2Shin", "Test" })
+		expect(shiken).toEqual({ "Test" })
 		-- 内部の試験用ステージ。定義は窓口の出撃のために残す
 		expect(haiboku.naibu).toBe(true)
 		expect((Stages.get("Iga1Gundan") :: Stages.Stage).naibu).toBe(true)
@@ -243,7 +245,7 @@ test(
 		(Stages.definitions :: any).Kiroku = nil
 		expect(available).toBe(false)
 		expect(hikeru).toBe(true)
-		expect(narabi).toEqual({ "Iga2Shin", "Test" })
+		expect(narabi).toEqual({ "Test" })
 		expect(Stages.isAvailable("Kiroku")).toBe(false)
 		expect((Stages.get("Iga1") :: Stages.Stage).eyecatch).toBe("Invasion")
 		expect((Stages.get("Iga2Shin") :: Stages.Stage).eyecatch).toBe("BurningCastle")
@@ -251,7 +253,7 @@ test(
 			expect((Stages.get(id) :: Stages.Stage).naibu).toBe(nil)
 		end
 		for _, stage in Stages.storyOf("Iga") do
-			expect(stage.id).toBe("Iga1")
+			expect(stage.id == "Iga1" or stage.id == "Iga2Shin").toBe(true)
 		end
 	end
 )

@@ -140,7 +140,7 @@ local definitions: { [string]: Stage } = {
 		displayName = "風魔襲来",
 		clan = "Iga",
 		order = 1,
-		next = nil,
+		next = "Iga2Shin",
 		tekigun = "Fuma",
 		-- 仮版（#179）は敵軍の首領をアトザに（#108）、味方軍の上忍は試験用ステージから流用する。人選の確定（#14）で正式な首領と NPC に替える
 		shuryo = {
@@ -222,9 +222,10 @@ local definitions: { [string]: Stage } = {
 	Iga2Shin = {
 		id = "Iga2Shin",
 		eyecatch = "BurningCastle",
-		displayName = "伊賀2・炎上（新配置・灰箱）",
+		displayName = "伊賀の城 炎上",
 		clan = "Iga",
-		order = 0,
+		-- 伊賀1 の次の本編（本人 2026-11-27）
+		order = 2,
 		next = nil,
 		tekigun = "Fuma",
 		shuryo = {
@@ -249,7 +250,6 @@ local definitions: { [string]: Stage } = {
 		},
 		kukaku = "Iga2Shin",
 		eventScenes = {},
-		shiken = true,
 		kyotenBan = true,
 		gundan = true,
 		-- 道の障壁（#154 の PM判断 2026-11-21、本人「伊賀1みたいに通路は通路以外通れないように塀をたてて」「だだっ広くてちょっと

@@ -237,8 +237,6 @@ test(
 				-- サーバーが作る区画には出撃地点が無いので、構成の位置から作れること（KukakuService は起動時の検査を省く）
 				expect(mejirushi.shutsugekiChiten ~= nil).toBe(true)
 				expect(stage.kukaku ~= "Iga1" and stage.kukaku ~= "Test").toBe(true)
-				-- 通しで遊べると確かめるまでは、ストーリーに並べない（#159 の PM判断 2026-11-17 17:48）
-				expect(stage.shiken).toBe(true)
 			end
 		end
 		expect(count).toBe(1)

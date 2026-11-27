@@ -158,6 +158,7 @@ end
 
 -- DataStore から読んだ値を進行にする。表でなければ nil を返す（新規として扱う）。
 -- 欠けた項目は空にし、各ストーリーの最初のステージは必ず開放済みにする
+-- クリア済みのステージの次も開放済みにする（次のステージを後から足したとき、前にクリアした人にも開く）
 function Progress.normalize(raw: unknown, catalog: Catalog?): Data?
 	if type(raw) ~= "table" then
 		return nil
@@ -169,7 +170,15 @@ function Progress.normalize(raw: unknown, catalog: Catalog?): Data?
 		unlocked = sorted(stringsOf(source.unlocked)),
 		cleared = sorted(stringsOf(source.cleared)),
 	}
-	return Progress.merge(stored, Progress.new(catalog))
+	local hiraku = Progress.new(catalog)
+	local stages = catalogOf(catalog)
+	for _, id in stored.cleared do
+		local stage = stages[id]
+		if stage and not stage.shiken and stage.next and stages[stage.next] then
+			table.insert(hiraku.unlocked, stage.next)
+		end
+	end
+	return Progress.merge(stored, hiraku)
 end
 
 return Progress

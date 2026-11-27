@@ -119,7 +119,15 @@ test(
 	"読んだ値の欠けた項目と文字列でない要素は捨て、最初のステージは必ず開放する",
 	function()
 		local data = Progress.normalize({ cleared = { "Iga1", 5, "Iga1" } }, CATALOG) :: Progress.Data
-		expect(data).toEqual({ version = Progress.VERSION, unlocked = { "Iga1", "Koga1" }, cleared = { "Iga1" } })
+		-- クリア済みの次（Iga2）も開く。次のステージを後から足したとき、前にクリアした人にも開くため
+		expect(data).toEqual({
+			version = Progress.VERSION,
+			unlocked = { "Iga1", "Iga2", "Koga1" },
+			cleared = { "Iga1" },
+		})
+		-- クリアしていなければ次は開かない
+		local mada = Progress.normalize({ unlocked = { "Iga1" } }, CATALOG) :: Progress.Data
+		expect(mada.unlocked).toEqual({ "Iga1", "Koga1" })
 	end
 )
 
