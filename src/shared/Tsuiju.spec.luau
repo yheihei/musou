@@ -996,8 +996,13 @@ test("首領の範囲の中心は、歩く速さの分だけ進み、行き過�
 end)
 
 test(
-	"囲まれている人物の部隊は、助けられる前は兵数も下限（5 割）で止まり、助けた後は下限なし。割合 0 で下限なし（#159 の do 2）",
+	"囲まれている人物の部隊は、割合を置くと助けられる前は兵数も下限で止まり、助けた後は下限なし。今の割合 0 は下限なし（#159 の do 2）",
 	function()
+		-- 今の値は 0（2026-11-27 夜に 0.5 から戻した。下限なし）。仕組みは割合 0.5 を置いて確かめる
+		local moto = params.Kakomare.HeisuKagenRate
+		expect(moto).toBe(0)
+		expect(Tsuiju.heisuKagenOf(true, false)).toBe(0)
+		params.Kakomare.HeisuKagenRate = 0.5
 		local kagen = math.floor(params.Butai.Heisu * params.Kakomare.HeisuKagenRate)
 		expect(kagen > 0 and kagen < params.Butai.Heisu).toBe(true)
 		expect(Tsuiju.heisuKagenOf(true, false)).toBe(kagen)
@@ -1013,10 +1018,10 @@ test(
 		expect(Butai.kagenDeTomeru(10, 15, kagen)).toBe(15)
 		expect(Butai.kagenDeTomeru(10, 0, nil)).toBe(0)
 		expect(Butai.kagenDeTomeru(10, 0, 0)).toBe(0)
-		-- 割合を 0 にすると下限なし（戻すときは Config の HeisuKagenRate を 0 に）
-		local moto = params.Kakomare.HeisuKagenRate
-		params.Kakomare.HeisuKagenRate = 0
-		expect(Tsuiju.heisuKagenOf(true, false)).toBe(0)
+		-- 割合が 1 を超えても、下限は Butai の Heisu まで
+		params.Kakomare.HeisuKagenRate = 2
+		expect(Tsuiju.heisuKagenOf(true, false)).toBe(params.Butai.Heisu)
 		params.Kakomare.HeisuKagenRate = moto
+		expect(Tsuiju.heisuKagenOf(true, false)).toBe(0)
 	end
 )

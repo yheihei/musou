@@ -3335,7 +3335,7 @@ local SNAPSHOT = {
 				KariAnne = 0.70,
 			},
 			TasukeModoshiRate = 0.5,
-			HeisuKagenRate = 0.5,
+			HeisuKagenRate = 0,
 		},
 		Doko = {
 			Ban = 5,
