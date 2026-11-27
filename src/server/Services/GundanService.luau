@@ -319,15 +319,10 @@ local function notifyChanges(current: Gundan.State)
 		end
 		-- 再出撃は戻った拠点を添える（再起した上忍は再編先を持たないので、再起の記録から。#181 の PM判断 2026-10-23 20:00）
 		local saki = if kind == "Saishutsugeki" then gundan.saihensaki or saikisakiOf(current, gundan.id) else nil
-		-- 段の効果で先に出した撃破の知らせ（gekihaShirase。#159 の PM判断 2026-11-27 13:20）は重ねない。撃破した人の台詞の
-		-- 判断と、省く印は今までどおり
+		-- 段の効果で先に出した撃破の知らせ（gekihaShirase。#159 の PM判断 2026-11-27 13:20）は重ねない。撃破した人の台詞も
+		-- 先の知らせと一緒に出してあるので、ここでは出さない（2026-11-27 の Studio で、知らせの 9 秒後に台詞だけが出た）
 		if kind == "Uchitori" and GundanService.sakiShirase[gundan.id] then
 			log(`知らせ（軍団 {gundan.id}）: 撃破は段の効果で先に知らせたので送らない`)
-			local taoreta = if joninId then JoninService.get(joninId) else nil
-			local kekka = UchitoriService.kakutei(gundan.id, if taoreta then taoreta.displayName else gundan.id)
-			if joninId then
-				SenkyoSerifuService.uchitoriKakutei(joninId, mae, ima, kekka)
-			end
 			continue
 		end
 		local notice = sendNotice(gundan, kind, saki)
@@ -1668,7 +1663,8 @@ end
 -- 何もしない。足したら true
 -- 敵軍の上忍 joninId が倒されていれば、「{名前}を撃破！」を、軍団の退場（率いていた部隊の全滅）を待たずに今 1 回送る
 -- （段の効果 GekihaShirase。#159 の PM判断 2026-11-27 13:20「倒した 1 人の『岩爺を撃破！』をその場で 1 回」）。倒されていない・
--- 幻として消えた・もう知らせた（退場の知らせも含む）・味方軍の上忍なら送らずに false。撃破数・士気・勝敗・台詞は足さない
+-- 幻として消えた・もう知らせた（退場の知らせも含む）・味方軍の上忍なら送らずに false。撃破したプレイヤーのキャラクターの台詞
+-- （UchitoriService.kakutei）も、退場の知らせと同じく、この知らせと一緒に出す。撃破数・士気・勝敗は足さない
 function GundanService.gekihaShirase(joninId: string): boolean
 	local current = state
 	local jonin = JoninService.get(joninId)
@@ -1685,7 +1681,8 @@ function GundanService.gekihaShirase(joninId: string): boolean
 				return false
 			end
 			GundanService.sakiShirase[gundan.id] = true
-			sendNotice(gundan, "Uchitori", nil)
+			local notice = sendNotice(gundan, "Uchitori", nil)
+			UchitoriService.kakutei(gundan.id, notice.name)
 			return true
 		end
 	end

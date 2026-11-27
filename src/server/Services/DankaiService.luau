@@ -143,11 +143,14 @@ local function okosuKoka(koka: Dankai.Koka)
 			nokosu("Shutsugen", butaiId)
 		end
 	elseif koka.shurui == "GekihaShirase" then
-		-- 倒された人だけ（幻として消える人は、この後の JoninKieru が次の順番で消すので、ここではまだ倒れていない）
+		-- 倒された人だけ（幻として消える人は、この後に並ぶ JoninKieru が消すので、ここではまだ倒れていない）。撃破の知らせ
+		-- （JoninService.defeated）の処理の中から呼ばれるので、次の順番へ送る（軍団の帳簿が撃破と帰属を覚えた後に知らせる）
 		for _, id in koka.jonin or {} do
-			if GundanService.gekihaShirase(id) then
-				nokosu("GekihaShirase", id)
-			end
+			task.defer(function()
+				if state and GundanService.gekihaShirase(id) then
+					nokosu("GekihaShirase", id)
+				end
+			end)
 		end
 	elseif koka.shurui == "JoninKieru" then
 		for _, id in koka.jonin or {} do
