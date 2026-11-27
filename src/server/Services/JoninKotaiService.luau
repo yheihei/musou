@@ -725,7 +725,7 @@ local MEMBER_AITE: Aite = {
 		end
 		return targets
 	end,
-	hit = function(ref: Instance, origin: Vector3, power: number, hit: Config.HitDef): HitResult?
+	hit = function(ref: Instance, origin: Vector3, power: number, hit: Config.HitDef, sho: string?): HitResult?
 		if not ref:IsA("Player") then
 			return nil
 		end
@@ -735,6 +735,8 @@ local MEMBER_AITE: Aite = {
 			power = power,
 			reaction = hit.Reaction,
 			tsuranuku = hit.Tsuranuku,
+			-- 受けた当たりの出どころの名札（確認用の集計 DumpHidame だけが読む。受け方は変えない。#159）
+			moto = if sho then `Jonin:{sho}` else nil,
 			-- 吹き飛ばす当たりは体ごと飛ばす（#108 の PM判断 2026-11-04 21:04）
 			futtobi = if hit.Futtobi then hit.Knockback else nil,
 		})
@@ -976,7 +978,7 @@ local function aiteOf(kotai: Kotai): Aite?
 		end,
 		hit = function(ref: Instance, origin: Vector3, power: number, hit: Config.HitDef, sho: string?): HitResult?
 			if ref:IsA("Player") then
-				return base.hit(ref, origin, power, hit)
+				return base.hit(ref, origin, power, hit, sho)
 			end
 			return hitKarada(ref, origin, power, hit, sho)
 		end,

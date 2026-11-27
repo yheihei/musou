@@ -83,7 +83,8 @@ local guardOshiJotai: { [Player]: GuardOshi.Jotai } = {}
 local guardOshiKiroku: { [Player]: GuardOshiKiroku } = {}
 
 -- 受けた当たりの、攻撃した側ごとの集計（確認用。窓口 DumpHidame。#159 の PM判断 2026-11-20 11:45「追手と守備の圧を比べる」）。
--- 名札 moto の無い当たりは Sonota（上忍・首領の型と、窓口の Damage）。受け方は変えない
+-- 上忍・首領の型は Jonin:<キャラクター ID>（#159 の PM判断 2026-11-27 17:10「被ダメージを出所別に」）。名札 moto の無い当たりは
+-- Sonota（窓口の Damage など）。受け方は変えない
 type HidameShukei = { kazu: number, ryo: number, guard: number, muteki: number }
 type HidameKiroku = { hajime: number, moto: { [string]: HidameShukei }, saikin: { { any } } }
 local HIDAME_SAIKIN = 40
@@ -579,7 +580,8 @@ local function registerDebugCommands()
 		"<プレイヤー名> [reset]",
 		"受けた当たりを、攻撃した側ごとに集計して JSON で返す（確認用。#159）。moto は名札ごとの kazu（当たった回数）・ryo（減った体力の"
 			.. "合計）・guard（ガードで防いだ回数）・muteki（無敵で受けなかった回数）。名札は下忍が「Genin:<部隊 ID>」（拠点の守備は "
-			.. "Genin:Shubi<拠点 ID>、部隊の無い個体は Genin:-）、名札の無い当たり（上忍・首領の型と窓口の Damage）は Sonota。"
+			.. "Genin:Shubi<拠点 ID>、部隊の無い個体は Genin:-）、上忍・首領の型が「Jonin:<キャラクター ID>」、名札の無い当たり（窓口の "
+			.. "Damage など）は Sonota。"
 			.. "saikin は直近 40 件の [秒, 名札, 結果, 量, 残りの体力]、byo は記録を始めてからの秒。reset を付けると、返した後に消す",
 		function(name, mode)
 			local player = DebugCommand.findPlayer(name)
