@@ -29,7 +29,8 @@
 --     守る人物の敗北（ShohaiService.hokoku の GoeiShibo）を、その人の ID を添えて 1 回だけ知らせる。決着の後は減らない
 --   - 囲まれている人物（段の表の kakomare。#199 の本人の依頼 2026-11-27）は、助けられる前、見直しのたびに時間で減る
 --     （出どころ Kakomare。Tsuiju 節の Kakomare の HeruByo）。助けられる前は、時間の減りでも敵の攻撃でも下限（KagenRate）で
---     止まり、0 にならない（負けにならない）。助けた後は時間では減らず、今までどおり 0 で敗北
+--     止まり、0 にならない（負けにならない）。助けた後は時間では減らず、今までどおり 0 で敗北。減る速さは人ごと
+--     （Kakomare の HitoHeruByo）。助けた時に体力が少なければ、決まった割合（TasukeModoshiRate）まで戻す
 --   - 体力が変わるたびに TsuijuService.tairyokuKawatta（置いてあれば）を呼ぶ（SenkyoSerifuService が、半分を切ったときの
 --     苦戦の一言に使う）
 -- - 部隊を付けるステージ（Stages.luau の goeiButai）の人物は、自分の部隊を率いて戦う（#197。butaiSusumeru・hitoSusumeru。
@@ -163,6 +164,9 @@ type Kiroku = {
 	-- 囲まれている間の時間の減りの、持ち越しの端数と、前に進めた時刻（#199）
 	kakomareTame: number,
 	kakomareAt: number?,
+	-- 助けた時（付いてくる状態にした時）の体力の、戻す前と後（Tsuiju.tasuketaTairyokuOf。まだ助けていなければ nil。#199）
+	tasuketaMae: number?,
+	tasuketaAto: number?,
 	-- 人物の部隊（Stages.luau の goeiButai。#159）。足した部隊の ID（足す前は nil）、最後に部隊へ渡した行き先、名札に書く
 	-- 残りの兵数（部隊を足す前と、部隊を付けないステージでは nil。全滅したら 0）
 	butai: string?,
@@ -299,6 +303,19 @@ local function kirikaeru(kiroku: Kiroku, tsuiju: boolean, riyu: string?)
 	-- 部隊の行き先と向かう相手は選び直す（#197。部隊そのもの・兵数・人物の体力はそのまま持ち越す）
 	kiroku.butaiSaki = nil
 	kiroku.butaiAite = nil
+	-- 囲まれていた人物は、助けた時に体力が少なければ決まった割合まで戻す（#199 の PM判断 2026-11-27 17:10。瀕死の合図は
+	-- 出し直さない。倒れた人は戻さない）
+	if tsuiju and not kiroku.taoreta then
+		local mae = kiroku.health
+		local ato = Tsuiju.tasuketaTairyokuOf(mae, kiroku.hito.teigi.kakomare)
+		kiroku.tasuketaMae = mae
+		kiroku.tasuketaAto = ato
+		if ato > mae then
+			kiroku.health = ato
+			utsusuTairyoku(kiroku)
+			print(`[Tsuiju] {kiroku.hito.id} を助けた。体力を {mae} から {ato} へ戻した`)
+		end
+	end
 	local karada = kiroku.karada
 	if karada then
 		karada.model:SetAttribute(TsuijuService.ATTRIBUTE, tsuiju)
@@ -1246,7 +1263,8 @@ local function minaosu(now: number)
 		end
 		-- 囲まれている人物は、助けられるまで時間で体力が減る（#199。戦闘のフェーズの間だけ進める。下限は ukeru が守る）
 		if kiroku.hito.teigi.kakomare and not kiroku.tsuiju and StageService.getPhase() == "Battle" then
-			local heri, tame = Tsuiju.kakomareHeriOf(kiroku.kakomareTame, now - (kiroku.kakomareAt or now))
+			local heri, tame =
+				Tsuiju.kakomareHeriOf(kiroku.kakomareTame, now - (kiroku.kakomareAt or now), kiroku.hito.id)
 			kiroku.kakomareTame = tame
 			if heri > 0 then
 				ukeru(kiroku, heri, "Kakomare")
@@ -1409,6 +1427,8 @@ local function onStarted(info: StageService.StartInfo)
 			hidame = {},
 			kakomareTame = 0,
 			kakomareAt = nil,
+			tasuketaMae = nil,
+			tasuketaAto = nil,
 			butai = nil,
 			butaiSaki = nil,
 			heisu = nil,
@@ -1560,7 +1580,8 @@ local function registerDebugCommands()
 			.. "回数 utsushita・体を出し直した回数 dashinaoshi・攻撃を始めた回数 kogeki・当てた回数 atari・とどめの数 gekiha・"
 			.. "体力 health と上限 maxHealth・倒れたか taoreta・瀕死の合図を出したか hinshi・受けた回数 uke・出どころごとの"
 			.. "減った量 hidame（TekiHei 敵軍の下忍・Sho 敵軍の上忍と首領・Madoguchi 窓口・Kakomare 囲まれている間の時間の減り）・"
-			.. "囲まれている人物か kakomare と今の体力の下限 kagen（助けられる前だけ。助けた後は 0）・今斬りかかっている下忍の数 seme",
+			.. "囲まれている人物か kakomare と今の体力の下限 kagen（助けられる前だけ。助けた後は 0）・囲まれている間に 1 秒に減る量 "
+			.. "heruByo・助けた時の体力の戻す前 tasuketaMae と後 tasuketaAto（助ける前は無い）・今斬りかかっている下忍の数 seme",
 		function()
 			local aite, aiteName = aiteOf()
 			local hitobito = {}
@@ -1608,6 +1629,9 @@ local function registerDebugCommands()
 					hidame = kiroku.hidame,
 					kakomare = kiroku.hito.teigi.kakomare == true,
 					kagen = Tsuiju.kagenOf(kiroku.hito.teigi.kakomare, kiroku.tsuiju),
+					heruByo = if kiroku.hito.teigi.kakomare then Tsuiju.heruByoOf(kiroku.hito.id) else 0,
+					tasuketaMae = kiroku.tasuketaMae,
+					tasuketaAto = kiroku.tasuketaAto,
 					seme = EnemyService.semeKazuOf(kiroku.hito.id),
 					butai = butaiOf(kiroku),
 				})

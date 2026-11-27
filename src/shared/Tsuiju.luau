@@ -259,15 +259,32 @@ function Tsuiju.kagenOf(kakomare: boolean?, tsuiju: boolean): number
 	return 0
 end
 
--- 囲まれている間の時間の減り。持ち越しの端数 tame に dt 秒の分（HeruByo）を足し、今減らす整数の量と、次へ持ち越す端数を返す
--- （体力を整数のまま保つ）。dt が 0 以下・数でないときは減らさない
-function Tsuiju.kakomareHeriOf(tame: number, dt: number): (number, number)
+-- 囲まれている間に、人物 id の体力が 1 秒に減る量。Kakomare の HitoHeruByo に書いてあればその値、無ければ HeruByo
+-- （人ごとにずらして、苦戦の一言が同じ秒に並ばないようにする。#199 の PM判断 2026-11-27 17:10）
+function Tsuiju.heruByoOf(id: string?): number
+	local hito = if id then Config.Tsuiju.Kakomare.HitoHeruByo[id] else nil
+	return hito or Config.Tsuiju.Kakomare.HeruByo
+end
+
+-- 囲まれている間の時間の減り。持ち越しの端数 tame に dt 秒の分（人物 id の heruByoOf）を足し、今減らす整数の量と、次へ
+-- 持ち越す端数を返す（体力を整数のまま保つ）。dt が 0 以下・数でないときは減らさない
+function Tsuiju.kakomareHeriOf(tame: number, dt: number, id: string?): (number, number)
 	if dt ~= dt or dt <= 0 then
 		return 0, tame
 	end
-	local goukei = tame + Config.Tsuiju.Kakomare.HeruByo * dt
+	local goukei = tame + Tsuiju.heruByoOf(id) * dt
 	local heri = math.floor(goukei)
 	return heri, goukei - heri
+end
+
+-- 囲まれていた人物を助けた時の体力。上限の TasukeModoshiRate より少なければそこまで戻し、多ければそのまま（減らさない）。
+-- 囲まれていない人物・倒れた人物（0 以下）・割合が 0 以下のときは戻さない（#199 の PM判断 2026-11-27 17:10）
+function Tsuiju.tasuketaTairyokuOf(health: number, kakomare: boolean?): number
+	local rate = Config.Tsuiju.Kakomare.TasukeModoshiRate
+	if kakomare ~= true or health ~= health or health <= 0 or rate ~= rate or rate <= 0 then
+		return health
+	end
+	return math.max(health, math.floor(Config.Tsuiju.Tairyoku.Max * math.min(rate, 1)))
 end
 
 -- 敵軍の上忍・首領の型の当たり（与ダメージ amount）で減る量。Tairyoku の ShoBairitsu を掛けて四捨五入し、当たれば 1 は減らす

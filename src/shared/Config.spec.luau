@@ -3330,6 +3330,11 @@ local SNAPSHOT = {
 		Kakomare = {
 			KagenRate = 0.2,
 			HeruByo = 0.75,
+			HitoHeruByo = {
+				KariYui = 2.0,
+				KariAnne = 0.70,
+			},
+			TasukeModoshiRate = 0.5,
 		},
 		Doko = {
 			Ban = 5,

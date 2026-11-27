@@ -331,6 +331,81 @@ test(
 )
 
 test(
+	"囲まれている間の減る速さは人ごとで、結が先に半分を切り、紫苑と餡音の半分は 20 秒以上ずれる（#199 の PM判断 11/27 17:10）",
+	function()
+		local kakomare = params.Kakomare
+		-- 書いていない人と、id を渡さないときは HeruByo
+		expect(Tsuiju.heruByoOf(nil)).toBe(kakomare.HeruByo)
+		expect(Tsuiju.heruByoOf("KariRei")).toBe(kakomare.HeruByo)
+		expect(Tsuiju.heruByoOf("KariShion")).toBe(kakomare.HeruByo)
+		expect(Tsuiju.heruByoOf("KariYui")).toBe(kakomare.HitoHeruByo.KariYui)
+		expect(Tsuiju.heruByoOf("KariAnne")).toBe(kakomare.HitoHeruByo.KariAnne)
+		-- 書いてある人は、段の表の囲まれている人物だけ
+		local kakomareHito: { [string]: boolean } = {}
+		for _, hito in teigi.tsuiju :: { Dankai.Tsuiju } do
+			kakomareHito[hito.id] = hito.kakomare == true
+		end
+		for id, byo in kakomare.HitoHeruByo do
+			expect(kakomareHito[id]).toBe(true)
+			expect(byo > 0).toBe(true)
+		end
+		-- 同じ 10 秒で、人ごとの量だけ減る
+		local function heru(id: string?, byo: number): number
+			local tame, goukei = 0, 0
+			for _ = 1, byo * 4 do
+				local heri
+				heri, tame = Tsuiju.kakomareHeriOf(tame, 0.25, id)
+				goukei += heri
+			end
+			return goukei + tame
+		end
+		expect(math.abs(heru("KariYui", 10) - 20) < 1e-6).toBe(true)
+		expect(math.abs(heru("KariAnne", 10) - 7) < 1e-6).toBe(true)
+		expect(math.abs(heru("KariShion", 10) - 7.5) < 1e-6).toBe(true)
+		expect(math.abs(heru(nil, 10) - 7.5) < 1e-6).toBe(true)
+		-- 半分を切る秒: 結は五の砦へ着く前（3 分より前）、紫苑と餡音は 20 秒以上ずれる。結は 4 分で下限
+		local tairyoku = params.Tairyoku
+		local function hanbunByoOf(id: string): number
+			return tairyoku.Max * (1 - Config.SenkyoSerifu.HanbunRate) / Tsuiju.heruByoOf(id)
+		end
+		expect(hanbunByoOf("KariYui") <= 180).toBe(true)
+		expect(math.abs(hanbunByoOf("KariAnne") - hanbunByoOf("KariShion")) >= 20).toBe(true)
+		expect(tairyoku.Max * (1 - kakomare.KagenRate) / Tsuiju.heruByoOf("KariYui")).toBe(240)
+	end
+)
+
+test(
+	"囲まれていた人物を助けた時、体力が決まった割合より少なければそこまで戻し、多ければそのまま。割合 0 で戻さない（#199）",
+	function()
+		local tairyoku = params.Tairyoku
+		local kakomare = params.Kakomare
+		local saki = math.floor(tairyoku.Max * kakomare.TasukeModoshiRate)
+		local kagen = Tsuiju.kagenOf(true, false)
+		-- 戻す先は、下限より上で、上限以下
+		expect(saki > kagen).toBe(true)
+		expect(saki <= tairyoku.Max).toBe(true)
+		-- 下限で助けた人は戻す先まで戻る。戻す先より多い人は減らない
+		expect(Tsuiju.tasuketaTairyokuOf(kagen, true)).toBe(saki)
+		expect(Tsuiju.tasuketaTairyokuOf(saki - 1, true)).toBe(saki)
+		expect(Tsuiju.tasuketaTairyokuOf(saki, true)).toBe(saki)
+		expect(Tsuiju.tasuketaTairyokuOf(saki + 37, true)).toBe(saki + 37)
+		expect(Tsuiju.tasuketaTairyokuOf(tairyoku.Max, true)).toBe(tairyoku.Max)
+		-- 囲まれていない人物（アトザ）と、倒れた人物は戻さない
+		expect(Tsuiju.tasuketaTairyokuOf(50, false)).toBe(50)
+		expect(Tsuiju.tasuketaTairyokuOf(50, nil)).toBe(50)
+		expect(Tsuiju.tasuketaTairyokuOf(0, true)).toBe(0)
+		-- 割合を 0 にすると戻さない（本人が戻すときは Config の TasukeModoshiRate を 0 に）
+		local moto = kakomare.TasukeModoshiRate
+		kakomare.TasukeModoshiRate = 0
+		expect(Tsuiju.tasuketaTairyokuOf(kagen, true)).toBe(kagen)
+		-- 1 を超える割合は上限まで
+		kakomare.TasukeModoshiRate = 3
+		expect(Tsuiju.tasuketaTairyokuOf(kagen, true)).toBe(tairyoku.Max)
+		kakomare.TasukeModoshiRate = moto
+	end
+)
+
+test(
 	"敵軍の将の型の当たりは倍率を掛けて減らし、当たれば 1 は減る。瀕死は上限の割合以下で、倒れた人は瀕死に数えない（#159）",
 	function()
 		local tairyoku = params.Tairyoku
