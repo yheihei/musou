@@ -884,6 +884,7 @@ end
 -- - 実戦の最中 = 敵軍の将が狙う相手を持つ（プレイヤーか味方軍の下忍の体）か、Kioku 秒以内に攻撃を受けた
 -- - 候補の距離 KohoHani、いったん入ったら RidatsuHani まで。持ち場からの上限は、今までの追いかける範囲（zoneOf）がそのまま効く
 -- - 敵軍の将 1 人に入れる味方軍の将は ShoWaku 人まで（engunWaku。狙う相手が替わるたびに setTarget が持ち直す）
+-- - 当てるのは枠を持っている相手だけ（型の範囲に入ったほかの敵軍の将には当てない）
 -- - 当てた型は、威力に ShoBairitsu を掛けて、将への正規の被ダメージの受け口（JoninService.damage）へ渡す。攻撃したプレイヤーを
 --   渡さないので、倒しても誰の撃破数にも数えない。反応は下忍の体の斬りと同じ（のけぞらせず押すだけ。型は止めない。semeAtaru）で、
 --   敵軍の将の狙う相手（プレイヤー優先）は変えない
@@ -930,7 +931,9 @@ function JoninKotaiService.engunAiteOf(kotai: Kotai, base: Aite): Aite
 			if not id or not teki then
 				return base.hit(ref, origin, power, hit, sho)
 			end
-			if teki.gun == kotai.gun or teki.dying then
+			-- 当てるのは、枠を持っている相手（狙っている敵軍の将）だけ。型の範囲に入ったほかの敵軍の将には当てない
+			-- （1 人の味方軍の将が、近くの敵軍の将をまとめて削らない。敵軍の将 1 人を削る味方軍の将は ShoWaku 人まで）
+			if teki.gun == kotai.gun or teki.dying or not Engun.motteiru(waku, id, kotai.id) then
 				return nil
 			end
 			local amount = JoninService.damage(

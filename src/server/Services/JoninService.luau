@@ -550,7 +550,7 @@ end
 -- 幻として消えた上忍の印（kesu。#159 の PM判断 2026-11-27）。トップレベルのローカルを増やさず、モジュールの表に持つ
 JoninService.kieta = {} :: { [string]: boolean }
 
--- 上忍 id が、倒されたのではなく幻として消えたか（kesu）。撃破の知らせ・士気の上下・台詞・倒れる体を出さない側が見る
+-- 上忍 id が、倒されたのではなく幻として消えたか（kesu）。撃破の知らせ・軍全体の士気の出来事・台詞・倒れる体を出さない側が見る
 function JoninService.isKieta(id: string): boolean
 	return JoninService.kieta[id] == true
 end
@@ -1144,8 +1144,8 @@ end
 
 -- 上忍 id を、倒されたのではなく幻として場から消す（段の効果 JoninKieru。#159 の PM判断 2026-11-27「1 人撃破で残り 2 人を
 -- 消す」）。生きている上忍を場から外す仕組みはほかに無いので、データの上では倒れた上忍と同じ（体力 0。再起しない配置の
--- 上忍に使う）にして defeated で知らせる。先に印（isKieta）を付けるので、聞く側は撃破の知らせ・士気の上下・台詞を出さず、
--- 個体は倒れずに煙で消える（JoninKotaiService）。誰の撃破数にも数えない。率いていた部隊は上忍なしで残る（撃破と同じ）。
+-- 上忍に使う）にして defeated で知らせる。先に印（isKieta）を付けるので、聞く側は撃破の知らせ・軍全体の士気の出来事（ShikiService）・台詞を出さず、
+-- 個体は倒れずに煙で消える（JoninKotaiService）。誰の撃破数にも数えない。率いていた部隊は上忍を失った部隊として残る（撃破と同じ loseJonin。部隊の士気は下がる）。
 -- 無敵の間でも消す。いないか、すでに倒れていれば false
 function JoninService.kesu(id: string): boolean
 	local jonin = find(id)
