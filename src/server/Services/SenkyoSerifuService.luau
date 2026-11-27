@@ -551,7 +551,8 @@ end
 
 local function onDefeated(id: string, player: Player?)
 	local jonin = JoninService.get(id)
-	if not jonin then
+	-- 幻として消えた上忍（JoninService.kesu。#159）は撃破ではないので、撃破の台詞を出さない
+	if not jonin or JoninService.isKieta(id) then
 		return
 	end
 	local by = if player and player.Parent then PlayerService.getCharacterId(player) else nil
@@ -970,6 +971,10 @@ function SenkyoSerifuService.start()
 		end
 	end)
 	JoninService.healthChanged:Connect(function(id: string, before: number, after: number, max: number)
+		-- 幻として消えた上忍は、体力が一度に 0 になる（半分を切った台詞を出さない）
+		if JoninService.isKieta(id) then
+			return
+		end
 		handle({ kikkake = "TairyokuHanbun", jonin = id, before = before, after = after, max = max }, true)
 	end)
 	registerDebugCommands()

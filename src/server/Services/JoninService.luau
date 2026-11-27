@@ -547,6 +547,14 @@ function JoninService.isMuteki(id: string): boolean
 	return made ~= nil and os.clock() < made
 end
 
+-- 幻として消えた上忍の印（kesu。#159 の PM判断 2026-11-27）。トップレベルのローカルを増やさず、モジュールの表に持つ
+JoninService.kieta = {} :: { [string]: boolean }
+
+-- 上忍 id が、倒されたのではなく幻として消えたか（kesu）。撃破の知らせ・士気の上下・台詞・倒れる体を出さない側が見る
+function JoninService.isKieta(id: string): boolean
+	return JoninService.kieta[id] == true
+end
+
 -- 体力を書き換える。倒れたら、率いていた部隊は残して士気だけ下げ、毒と目的地の差し替えを外す。
 -- attacker を渡すと、倒れたときにその人の撃破数に1を足す。いなければ false
 function JoninService.setHealth(id: string, value: number, attacker: Player?): boolean
@@ -1134,7 +1142,23 @@ function JoninService.dokoHaniOf(id: string): { cframe: CFrame, size: Vector3 }?
 	return if range and range.doko then range else nil
 end
 
+-- 上忍 id を、倒されたのではなく幻として場から消す（段の効果 JoninKieru。#159 の PM判断 2026-11-27「1 人撃破で残り 2 人を
+-- 消す」）。生きている上忍を場から外す仕組みはほかに無いので、データの上では倒れた上忍と同じ（体力 0。再起しない配置の
+-- 上忍に使う）にして defeated で知らせる。先に印（isKieta）を付けるので、聞く側は撃破の知らせ・士気の上下・台詞を出さず、
+-- 個体は倒れずに煙で消える（JoninKotaiService）。誰の撃破数にも数えない。率いていた部隊は上忍なしで残る（撃破と同じ）。
+-- 無敵の間でも消す。いないか、すでに倒れていれば false
+function JoninService.kesu(id: string): boolean
+	local jonin = find(id)
+	if not jonin or Jonin.isDefeated(jonin) then
+		return false
+	end
+	JoninService.kieta[id] = true
+	mutekiMade[id] = nil
+	return JoninService.setHealth(id, 0, nil)
+end
+
 local function clear()
+	table.clear(JoninService.kieta)
 	table.clear(joninList)
 	table.clear(tochakuMachi)
 	table.clear(honjinRangeOf)

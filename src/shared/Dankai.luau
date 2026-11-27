@@ -22,6 +22,8 @@
 --   |---|---|
 --   | MonAkeru・MonShimeru | 門 mon を開ける・閉じる（Haichi.luau の mon。MonService） |
 --   | Shutsugen | 待っている部隊 butai（Haichi.luau の machi）を、率いる上忍と一緒に配置の拠点へ出す |
+--   | JoninKieru | 上忍 jonin のうち、まだ倒れていない人を場から消す（幻。#159 の PM判断 2026-11-27。JoninService.kesu）。誰の撃破数にも |
+--   |            | 数えず、撃破の知らせ・士気の上下・台詞は出さない。率いていた部隊は上忍なしで残る |
 -- - 助けた後にリーダーへ付いてくる人物（tsuiju）。段 dan が済むか、拠点 seiatsu が味方軍に制圧されたら付いてくる（TsuijuService）
 -- - 撃破は、その段の番が来る前に起きても覚えておく（okiru）。番が来たときに済んでいれば、すぐ次の段へ進む
 --   （後の段の将を先に倒してから前の段の将を倒しても、後の段は倒し直さずに済む。倒す数は変わらない）
@@ -58,11 +60,13 @@ export type Joken = {
 
 -- 段が済んだときの効果
 export type Koka = {
-	shurui: "MonAkeru" | "MonShimeru" | "Shutsugen",
+	shurui: "MonAkeru" | "MonShimeru" | "Shutsugen" | "JoninKieru",
 	-- MonAkeru・MonShimeru: 門 ID
 	mon: string?,
 	-- Shutsugen: 出す部隊 ID（配置の machi の部隊）
 	butai: { string }?,
+	-- JoninKieru: 消す上忍のキャラクター ID（配置の部隊の上忍）
+	jonin: { string }?,
 }
 
 export type Dan = {
@@ -206,7 +210,12 @@ local definitions: { [string]: Teigi } = {
 					shurui = "JoninDareka",
 					joninList = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" },
 				},
-				koka = { { shurui = "MonAkeru", mon = "Mon6" }, { shurui = "MonAkeru", mon = "Mon5" } },
+				-- 倒されなかった 2 人は幻として消える（#159 の PM判断 2026-11-27。倒された 1 人は倒れているので何もしない）
+				koka = {
+					{ shurui = "MonAkeru", mon = "Mon6" },
+					{ shurui = "MonAkeru", mon = "Mon5" },
+					{ shurui = "JoninKieru", jonin = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" } },
+				},
 			},
 			-- p5: 六の門を抜けて脱出地点へ着く → 勝ち
 			{
@@ -785,6 +794,18 @@ function Dankai.check(
 							table.insert(problems, `{stageId} の部隊 {id} を段 {dasu[id]} と {dan.id} で出す`)
 						end
 						dasu[id] = dan.id
+					end
+				elseif koka.shurui == "JoninKieru" then
+					if not koka.jonin or #koka.jonin == 0 then
+						table.insert(problems, `{stageId} の段 {dan.id} の消す上忍が無い`)
+					end
+					for _, id in koka.jonin or {} do
+						if not jonin[id] then
+							table.insert(
+								problems,
+								`{stageId} の段 {dan.id} の消す上忍 {id} が配置の部隊の上忍に無い`
+							)
+						end
 					end
 				else
 					table.insert(problems, `{stageId} の段 {dan.id} の効果 {tostring(koka.shurui)} は無い`)

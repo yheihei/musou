@@ -293,6 +293,12 @@ local function notifyChanges(current: Gundan.State)
 		noticeYosu[gundan.id] = ima
 		-- 倒れた上忍本人の一時退避と最終離脱の台詞（#125 の PM判断 2026-11-05 21:22。移りごとに1回）
 		local joninId = gundan.jonin
+		-- 幻として消えた上忍（JoninService.kesu。#159 の PM判断 2026-11-27）は、様子の記録だけ進めて、本人の台詞も
+		-- 撃破の知らせも出さない
+		if joninId and JoninService.isKieta(joninId) then
+			log(`知らせ（軍団 {gundan.id}）: 幻として消えた上忍なので送らない`)
+			continue
+		end
 		if joninId then
 			SenkyoSerifuService.yosuChanged(joninId, mae, ima)
 		end

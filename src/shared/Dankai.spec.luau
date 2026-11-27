@@ -582,9 +582,11 @@ test(
 			{ shurui = "MonShimeru", mon = "Mon5" },
 			{ shurui = "Shutsugen", butai = { "TekiWana1", "TekiWana2", "TekiWana3" } },
 		})
+		-- 倒されなかった 2 人は幻として消える（倒された 1 人は倒れているので、3 人とも渡してよい）
 		expect(teigi.dan[8].koka).toEqual({
 			{ shurui = "MonAkeru", mon = "Mon6" },
 			{ shurui = "MonAkeru", mon = "Mon5" },
+			{ shurui = "JoninKieru", jonin = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" } },
 		})
 	end
 )
@@ -669,35 +671,47 @@ test(
 	end
 )
 
-test("段の効果は、門の開け閉めと待つ部隊の出現で、門と部隊は配置にある", function()
-	local teigi = Dankai.get("Iga2Shin") :: Dankai.Teigi
-	local mon = monOf("Iga2Shin")
-	local machi = machiOf("Iga2Shin")
-	local akeru, shimeru, dasu = {}, {}, 0
-	for _, dan in teigi.dan do
-		for _, koka in dan.koka or {} do
-			if koka.shurui == "MonAkeru" then
-				table.insert(akeru, koka.mon :: string)
-				expect(mon[koka.mon :: string]).toBe(true)
-			elseif koka.shurui == "MonShimeru" then
-				table.insert(shimeru, koka.mon :: string)
-			else
-				for _, id in koka.butai :: { string } do
-					expect(machi[id] ~= nil).toBe(true)
-					dasu += 1
+test(
+	"段の効果は、門の開け閉め・待つ部隊の出現・幻の上忍を消す、で、門と部隊は配置にある",
+	function()
+		local teigi = Dankai.get("Iga2Shin") :: Dankai.Teigi
+		local mon = monOf("Iga2Shin")
+		local machi = machiOf("Iga2Shin")
+		local akeru, shimeru, dasu = {}, {}, 0
+		local kieru: { string } = {}
+		for _, dan in teigi.dan do
+			for _, koka in dan.koka or {} do
+				if koka.shurui == "MonAkeru" then
+					table.insert(akeru, koka.mon :: string)
+					expect(mon[koka.mon :: string]).toBe(true)
+				elseif koka.shurui == "MonShimeru" then
+					table.insert(shimeru, koka.mon :: string)
+				elseif koka.shurui == "JoninKieru" then
+					expect(dan.id).toBe("WanaGekiha")
+					for _, id in koka.jonin :: { string } do
+						table.insert(kieru, id)
+					end
+				else
+					for _, id in koka.butai :: { string } do
+						expect(machi[id] ~= nil).toBe(true)
+						dasu += 1
+					end
 				end
 			end
 		end
+		expect(akeru).toEqual({ "Mon2", "Mon3", "Mon4", "Mon6", "Mon5" })
+		expect(shimeru).toEqual({ "Mon1", "Mon5" })
+		expect(dasu).toBe(12)
+		-- 消すのは罠の 3 人だけ（その段の条件の上忍と同じ。倒した 1 人は倒れているので消す処理は何もしない）
+		expect(kieru).toEqual({ "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" })
+		expect(teigi.dan[8].joken.joninList :: { string }).toEqual(kieru)
+		-- 開始時に開いているのは一の門と、後で閉じる五の門（罠）だけ
+		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		for _, item in (haichi.shikenMejirushi :: Haichi.ShikenMejirushi).mon :: { Haichi.MonIchi } do
+			expect(item.aki).toBe(item.id == "Mon1" or item.id == "Mon5")
+		end
 	end
-	expect(akeru).toEqual({ "Mon2", "Mon3", "Mon4", "Mon6", "Mon5" })
-	expect(shimeru).toEqual({ "Mon1", "Mon5" })
-	expect(dasu).toBe(12)
-	-- 開始時に開いているのは一の門と、後で閉じる五の門（罠）だけ
-	local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
-	for _, item in (haichi.shikenMejirushi :: Haichi.ShikenMejirushi).mon :: { Haichi.MonIchi } do
-		expect(item.aki).toBe(item.id == "Mon1" or item.id == "Mon5")
-	end
-end)
+)
 
 test(
 	"付いてくる 4 人は、令と結が襲来の段、餡音と紫苑がそれぞれの砦の制圧で付く。アトザは罠の将を 1 人倒した段で付く",

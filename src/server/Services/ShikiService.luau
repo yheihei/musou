@@ -117,7 +117,8 @@ end
 -- 上忍か首領が倒れたら、倒れた位置で、倒した側の軍が得をする出来事として知らせる
 local function onJoninDefeated(id: string)
 	local jonin = JoninService.get(id)
-	if jonin then
+	-- 幻として消えた上忍（JoninService.kesu。#159）は撃破ではないので、士気を動かさない
+	if jonin and not JoninService.isKieta(id) then
 		ShikiService.notify("JoninGekiha", jonin.position, Gun.opponentOf(jonin.gun))
 	end
 end

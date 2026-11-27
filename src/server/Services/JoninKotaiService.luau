@@ -3244,6 +3244,16 @@ local function onDefeated(id: string)
 	if not kotai or kotai.dying then
 		return
 	end
+	-- 幻として消えた上忍（JoninService.kesu。#159 の PM判断 2026-11-27）は、倒れずに煙を残してすぐ消える
+	if JoninService.isKieta(id) then
+		cancelRun(kotai, os.clock())
+		kamaeWoYameru(kotai, os.clock())
+		yameKyotenKogeki(kotai)
+		setTarget(kotai, nil)
+		Vfx.smoke(kotai.root.Position)
+		despawn(id)
+		return
+	end
 	kotai.dying = true
 	cancelRun(kotai, os.clock())
 	kamaeWoYameru(kotai, os.clock())
