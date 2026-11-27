@@ -382,6 +382,57 @@ test(
 )
 
 test(
+	"的に枠（waku）があれば、その上忍へ斬りかかるのは枠の数まで（Kogekisha は超えない。#102 の近くの味方の加勢）",
+	function()
+		local list = { kotai("G1", 5, 0), kotai("G2", 6, 0), kotai("G3", 0, 7), kotai("G4", 8, 0), kotai("G5", 9, 0) }
+		-- 枠 2 の将には近い 2 体だけ。残りは斬りかからない
+		local futari =
+			Tanki.semeOf(list, { { id = "Sho", gun = "Tekigun", x = 0, z = 0, waku = 2 } }, nil, PARAMS, ZENSEN)
+		expect(futari.G1).toBe("Sho")
+		expect(futari.G2).toBe("Sho")
+		expect(futari.G3).toBe(nil)
+		expect(futari.G4).toBe(nil)
+		-- 続ける個体も枠の数まで（近い個体から）
+		local tsuzuki = Tanki.semeOf(
+			{ kotai("G1", 5, 0, "Sho", 1), kotai("G2", 6, 0, "Sho", 1), kotai("G3", 0, 7, "Sho", 1) },
+			{ { id = "Sho", gun = "Tekigun", x = 0, z = 0, waku = 2 } },
+			nil,
+			PARAMS,
+			ZENSEN
+		)
+		expect(tsuzuki.G1).toBe("Sho")
+		expect(tsuzuki.G2).toBe("Sho")
+		expect(tsuzuki.G3).toBe(nil)
+		-- 枠のある将と無い将が並ぶと、枠からあふれた個体は枠の無い将（Kogekisha 4）へ回る
+		local narabi = Tanki.semeOf(list, {
+			{ id = "Sho", gun = "Tekigun", x = 0, z = 0, waku = 2 },
+			{ id = "Tanki", gun = "Tekigun", x = 12, z = 0 },
+		}, nil, PARAMS, ZENSEN)
+		local sho, tanki = 0, 0
+		for _, id in narabi do
+			if id == "Sho" then
+				sho += 1
+			elseif id == "Tanki" then
+				tanki += 1
+			end
+		end
+		expect(sho).toBe(2)
+		expect(tanki).toBe(3)
+		-- 枠が Kogekisha より大きくても、Kogekisha まで
+		local oi = Tanki.semeOf(list, { { id = "Sho", gun = "Tekigun", x = 0, z = 0, waku = 9 } }, nil, PARAMS, ZENSEN)
+		local kazu = 0
+		for _ in oi do
+			kazu += 1
+		end
+		expect(kazu).toBe(PARAMS.Kogekisha)
+		-- 枠 0 の将には誰も斬りかからない
+		expect(
+			next(Tanki.semeOf(list, { { id = "Sho", gun = "Tekigun", x = 0, z = 0, waku = 0 } }, nil, PARAMS, ZENSEN))
+		).toBe(nil)
+	end
+)
+
+test(
 	"斬りかかっている個体は、続けられる間は同じ上忍を続け、後から近づいた個体に枠を奪われない",
 	function()
 		local mato: { Tanki.SemeMato } = { { id = "Jonin2", gun = "Tekigun", x = 0, z = 0 } }

@@ -129,6 +129,9 @@ export type SemeMato = {
 	gun: Gun.Gun,
 	x: number,
 	z: number,
+	-- この上忍へ同時に斬りかかる数の上限（省くと Kogekisha。Kogekisha より多くはしない）。部隊を率いる敵軍の将への
+	-- 近くの味方の加勢（#102。Engun 節の HeiWaku）に使う
+	waku: number?,
 }
 
 local Tanki = {}
@@ -322,6 +325,7 @@ end
 --   ほかの部隊の続ける個体が外れる）。追う将の枠に入れなかった個体は、ほかの個体と同じ決まりで選ぶ
 -- - 部隊が将を追っている個体戦の相手を持つ個体（kosen。#113）は、ほかの続ける個体まで入れた後の、追う将の枠の空きにだけ入る
 --   （選べる距離・見通しはほかの個体と同じ。近い順）。ほかの将の枠には入らない（選ばれなければ今の個体戦を続ける）
+-- - 的に waku があれば、その上忍へ斬りかかる数の上限は Kogekisha の代わりに waku（Kogekisha を超えない。#102 の近くの味方の加勢）
 -- - ほかの個体は、相手の軍の上忍のうち SearchRange 以内で見通せて、斬りかかる数が Kogekisha 未満の上忍を選ぶ。上忍に近い個体
 --   から順に（同じ距離なら個体の名前、上忍の ID の順）。続けられなかった個体は、その上忍を外して選ぶ（GiveUp で替える）
 -- - 見通せるのは、mitooshi（道の障壁の壁が無いか）に加えて、iwa（軍ごとの、その軍を止める落石の岩の並び）を渡せば、個体の軍の
@@ -354,6 +358,12 @@ function Tanki.semeOf(
 	local matoById: { [string]: SemeMato } = {}
 	for _, item in mato do
 		matoById[item.id] = item
+	end
+	-- 上忍 id へ同時に斬りかかる数の上限（的の waku があれば、Kogekisha を超えない範囲でそれ）
+	local function wakuOf(id: string): number
+		local item = matoById[id]
+		local waku = if item then item.waku else nil
+		return if waku then math.min(waku, p.Kogekisha) else p.Kogekisha
 	end
 	local function distanceOf(a: SemeKotai, b: SemeMato): number
 		local dx, dz = b.x - a.x, b.z - a.z
@@ -391,7 +401,7 @@ function Tanki.semeOf(
 	-- 枠が残っていれば組を入れる
 	local function ireru(pair: Pair)
 		local id = pair.mato.id
-		if not result[pair.kotai.id] and (count[id] or 0) < p.Kogekisha then
+		if not result[pair.kotai.id] and (count[id] or 0) < wakuOf(id) then
 			result[pair.kotai.id] = id
 			count[id] = (count[id] or 0) + 1
 		end
@@ -421,7 +431,7 @@ function Tanki.semeOf(
 		for _, pair in list do
 			if
 				not result[pair.kotai.id]
-				and (count[pair.mato.id] or 0) < p.Kogekisha
+				and (count[pair.mato.id] or 0) < wakuOf(pair.mato.id)
 				and mieru(pair.kotai, pair.mato)
 			then
 				ireru(pair)
@@ -457,7 +467,7 @@ function Tanki.semeOf(
 	table.sort(kouho, byDistance)
 	for _, pair in kouho do
 		local id = pair.mato.id
-		if result[pair.kotai.id] or (count[id] or 0) >= p.Kogekisha then
+		if result[pair.kotai.id] or (count[id] or 0) >= wakuOf(id) then
 			continue
 		end
 		-- 見通せるかは、選べる組だけを確かめる

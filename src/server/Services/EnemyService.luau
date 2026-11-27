@@ -410,6 +410,8 @@ export type TankiMato = {
 	radius: number,
 	-- 部隊 butaiId の下忍の個体 model の1撃を、攻撃元の位置 origin から当てる。当てたら true
 	ataru: (butaiId: string, origin: Vector3, model: Model) -> boolean,
+	-- この的へ同時に斬りかかる数の上限（省くと Tanki 節の Kogekisha。部隊を率いる敵軍の将への加勢は Engun 節の HeiWaku。#102）
+	waku: number?,
 }
 
 -- 追跡を絞る部隊の様子（setTsuisekiProvider で登録した関数が返す。#134 の比べる設定）
@@ -2000,7 +2002,7 @@ local function assignSeme(
 	local semeMato: { Tanki.SemeMato } = {}
 	for _, mato in matos do
 		local q = mato.root.Position
-		table.insert(semeMato, { id = mato.id, gun = mato.gun, x = q.X, z = q.Z })
+		table.insert(semeMato, { id = mato.id, gun = mato.gun, x = q.X, z = q.Z, waku = mato.waku })
 	end
 	-- 見通しは道の障壁の壁と、個体の軍を止める落石の岩（#114）
 	local kekka = Tanki.semeOf(list, semeMato, shohekiMitooshi(), nil, nil, iwaByGun)

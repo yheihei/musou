@@ -1140,6 +1140,16 @@ export type KasanariSection = {
 	Kioku: number,
 }
 
+-- 近くの味方への短い加勢（#102。Engun.luau）
+export type EngunSection = {
+	KohoHani: number,
+	RidatsuHani: number,
+	ShoWaku: number,
+	HeiWaku: number,
+	Kioku: number,
+	ShoBairitsu: number,
+}
+
 export type JittaikakenSection = {
 	AppearRadius: number,
 	DisappearRadius: number,
@@ -2563,6 +2573,7 @@ export type Config = {
 	KotaiPool: KotaiPoolSection,
 	KotaiFuka: KotaiFukaSection,
 	Kasanari: KasanariSection,
+	Engun: EngunSection,
 	Jittaikaken: JittaikakenSection,
 	Kata: KataSection,
 	Kosen: KosenSection,
@@ -6074,6 +6085,26 @@ local Config: Config = {
 		SaikiHanare = 6,
 		-- 近くの体の一覧を作り直す間隔（秒）。判断の刻み（EnemyAI 節の AITickInterval 0.25 秒）より短くする
 		Kioku = 0.1,
+	},
+
+	-- 近くの味方への短い加勢（#102 の PM判断 2026-11-21・2026-11-27。本人「敵武将と戦ってる」「味方武将や味方兵が10m先で
+	-- 棒立ち」）。味方軍の上忍と首領は、持ち場（率いる部隊の位置の周りの追いかける範囲。Kata 節の ChaseRadius）を守りながら、
+	-- 近くで実戦の最中の敵軍の将へ短く加勢し、相手がいなくなれば今までどおり持ち場へ戻る。味方軍の下忍の体は、部隊を率いる
+	-- 敵軍の将にも少数だけ斬りかかる（単騎の将への斬りかかりと同じ仕組み。Tanki.semeOf）。判断は Engun.luau。値は PM の仮の枠
+	Engun = {
+		-- 加勢に入る距離（スタッド）。加勢する味方軍の将から、実戦の最中の敵軍の将までがこの内
+		KohoHani = 25,
+		-- 加勢を続ける距離（スタッド）。いったん入った相手がこれより離れたら手放す（KohoHani より長くして、縁で出入りしない）
+		RidatsuHani = 35,
+		-- 敵軍の将 1 人へ加勢に入れる味方軍の将の数（全軍で囲まない）
+		ShoWaku = 1,
+		-- 部隊を率いる敵軍の将 1 人へ斬りかかる味方軍の下忍の体の数（単騎の将は Tanki 節の Kogekisha のまま）
+		HeiWaku = 2,
+		-- 敵軍の将が最後に攻撃を受けてから、実戦の最中とみなす秒数（狙う相手を持つ間は、この秒数によらず実戦の最中）
+		Kioku = 5,
+		-- 味方軍の将の型が敵軍の将へ与える威力の倍率（型の威力に掛けて、将への正規の被ダメージの受け口へ渡す）。
+		-- 味方だけで敵将を片付けないよう小さくする（付いてくる人物の 1 撃は Tsuiju 節の Shinro の ShoDamage 3）
+		ShoBairitsu = 0.5,
 	},
 
 	-- 実体化圏。プレイヤーの周りに入った上忍と首領（両軍）と両軍の部隊の下忍を個体として出し、全員のプレイヤーから離れたら

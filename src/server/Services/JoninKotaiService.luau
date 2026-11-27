@@ -879,8 +879,87 @@ end
 -- 敵軍の下忍の体）。単騎で戦う上忍（#102 の PM判断 2026-10-23 13:45）だけだったのを、部隊を率いる上忍と首領にも広げた
 -- （#102 の PM判断 2026-11-15。本人「ちゃんと敵兵と戦うようにしてほしい。ちょうど、味方上忍のように」）。当て方は、プレイヤーには
 -- 軍の相手の当て方、体には hitKarada（味方軍の上忍と同じ。倒れた体は部隊の兵数を 1 減らし、誰の撃破数にも数えない）
+-- 近くの味方への短い加勢（#102 の PM判断 2026-11-21・2026-11-27。判断は ReplicatedStorage.Shared.Engun、数値は Config.luau の
+-- Engun 節）。味方軍の上忍と首領の個体は、相手（敵軍の下忍の体）に、近くで実戦の最中の敵軍の将の個体を足す。
+-- - 実戦の最中 = 敵軍の将が狙う相手を持つ（プレイヤーか味方軍の下忍の体）か、Kioku 秒以内に攻撃を受けた
+-- - 候補の距離 KohoHani、いったん入ったら RidatsuHani まで。持ち場からの上限は、今までの追いかける範囲（zoneOf）がそのまま効く
+-- - 敵軍の将 1 人に入れる味方軍の将は ShoWaku 人まで（engunWaku。狙う相手が替わるたびに setTarget が持ち直す）
+-- - 当てた型は、威力に ShoBairitsu を掛けて、将への正規の被ダメージの受け口（JoninService.damage）へ渡す。攻撃したプレイヤーを
+--   渡さないので、倒しても誰の撃破数にも数えない。反応は下忍の体の斬りと同じ（のけぞらせず押すだけ。型は止めない。semeAtaru）で、
+--   敵軍の将の狙う相手（プレイヤー優先）は変えない
+-- このファイルはトップレベルのローカルが Luau の上限に近いので、状態と関数はモジュールの表に持つ
+JoninKotaiService.engunYuko = true
+JoninKotaiService.engunWaku = {} :: { [string]: { string } }
+-- 加勢で当てた回数と与えたダメージ（味方軍の将の ID ごと。DumpJoninKotai の engun）
+JoninKotaiService.engunAtari = {} :: { [string]: { kaisu: number, damage: number } }
+
+function JoninKotaiService.engunAiteOf(kotai: Kotai, base: Aite): Aite
+	local Engun = require(ReplicatedStorage.Shared.Engun)
+	local waku = JoninKotaiService.engunWaku
+	return {
+		list = function(): { HitShape.Target<Instance> }
+			local targets = base.list()
+			local now = os.clock()
+			local here = kotai.root.Position
+			local utsushita = false
+			for id, teki in kotaiOf do
+				if teki.gun == kotai.gun or teki.dying or teki.humanoid.Health <= 0 then
+					continue
+				end
+				local there = teki.root.Position
+				local dx, dz = there.X - here.X, there.Z - here.Z
+				local jissen = Engun.jissenKa(teki.target ~= nil, now, teki.lastAttackedAt)
+				local motteiru = Engun.motteiru(waku, id, kotai.id)
+				if
+					Engun.kohoKa(math.sqrt(dx * dx + dz * dz), motteiru, jissen)
+					and Engun.haireru(waku, id, kotai.id)
+				then
+					-- 登録された相手の一覧は書き換えない
+					if not utsushita then
+						targets = table.clone(targets)
+						utsushita = true
+					end
+					table.insert(targets, { ref = teki.model, position = there, radius = teki.radius })
+				end
+			end
+			return targets
+		end,
+		hit = function(ref: Instance, origin: Vector3, power: number, hit: Config.HitDef, sho: string?): HitResult?
+			local id = if ref:IsA("Model") then idOfModel[ref] else nil
+			local teki = if id then kotaiOf[id] else nil
+			if not id or not teki then
+				return base.hit(ref, origin, power, hit, sho)
+			end
+			if teki.gun == kotai.gun or teki.dying then
+				return nil
+			end
+			local amount = JoninService.damage(
+				id,
+				Engun.iryokuOf(power),
+				nil,
+				{ reaction = "Flinch", origin = origin, force = 0, dakeIfBusy = true }
+			)
+			if amount <= 0 then
+				return nil
+			end
+			Vfx.hit(teki.model)
+			playHitSound(teki.root.Position)
+			local kiroku = JoninKotaiService.engunAtari[kotai.id] or { kaisu = 0, damage = 0 }
+			kiroku.kaisu += 1
+			kiroku.damage += amount
+			JoninKotaiService.engunAtari[kotai.id] = kiroku
+			return { result = "Hit", amount = amount, health = teki.humanoid.Health }
+		end,
+		kizetsu = base.kizetsu,
+	}
+end
+
 local function aiteOf(kotai: Kotai): Aite?
 	local base = aiteByGun[kotai.gun]
+	-- 味方軍の上忍と首領は、近くで実戦の最中の敵軍の将の個体も相手にする（#102。窓口 SetEngun で切れる）
+	if base and kotai.gun == "Mikatagun" and JoninKotaiService.engunYuko then
+		return JoninKotaiService.engunAiteOf(kotai, base)
+	end
 	if not base or kotai.gun == "Mikatagun" or not (tekiHeiNerai or JoninService.isTanki(kotai.id)) then
 		return base
 	end
@@ -902,10 +981,46 @@ local function aiteOf(kotai: Kotai): Aite?
 	}
 end
 
+-- 個体 id の加勢の様子（DumpJoninKotai の engun。#102）。敵軍の将は、加勢に入っている味方軍の将の ID の一覧 kasei と
+-- 実戦の最中か jissen。味方軍の将は、枠を持っている敵軍の将の ID saki と、加勢で当てた回数 atari・与えたダメージ damage
+function JoninKotaiService.engunDumpOf(id: string, gun: Gun.Gun): { [string]: any }?
+	local waku = JoninKotaiService.engunWaku
+	if gun ~= "Mikatagun" then
+		local kotai = kotaiOf[id]
+		return {
+			kasei = waku[id] or {},
+			jissen = if kotai
+				then require(ReplicatedStorage.Shared.Engun).jissenKa(
+					kotai.target ~= nil,
+					os.clock(),
+					kotai.lastAttackedAt
+				)
+				else false,
+		}
+	end
+	local saki: string? = nil
+	for teki, list in waku do
+		if table.find(list, id) then
+			saki = teki
+		end
+	end
+	local atari = JoninKotaiService.engunAtari[id]
+	return {
+		saki = saki,
+		atari = if atari then atari.kaisu else 0,
+		damage = if atari then math.round(atari.damage * 10) / 10 else 0,
+	}
+end
+
 -- 個体の狙う相手を target にする。変わったら targetChanged で知らせる
 local function setTarget(kotai: Kotai, target: Instance?, geigeki: boolean?)
 	local previous = kotai.target
 	kotai.target = target
+	-- 味方軍の個体は、狙う相手が敵軍の将の個体なら加勢の枠を持ち、ほかの相手か相手なしなら手放す（#102。Engun.kimeru）
+	if kotai.gun == "Mikatagun" and (previous ~= target or target == nil) then
+		local teki = if target and target:IsA("Model") then idOfModel[target] else nil
+		require(ReplicatedStorage.Shared.Engun).kimeru(JoninKotaiService.engunWaku, kotai.id, teki)
+	end
 	-- 単騎の上忍は、実際に戦う間（型で狙う相手を持つか、下忍の体に斬りかかられている）だけデータの上で戦わない（#102・#181）
 	JoninService.setKotaiNerai(kotai.id, target ~= nil or EnemyService.semeKazuOf(kotai.id) > 0)
 	if previous ~= target then
@@ -2754,8 +2869,12 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	local uchi = if geigeki then math.huge else nil
 	-- 部隊を率いる上忍と首領は、出撃メンバーを狙える間は下忍の体より先に狙う（プレイヤーとの戦いを今までどおり先にする。
 	-- #102 の PM判断 2026-11-15 の keep）。単騎の上忍は今までどおり、近い相手と最後に攻撃してきた相手で選ぶ
-	local neraiKoho = if JoninService.isTanki(kotai.id)
-		then candidates
+	-- 味方軍の個体は、加勢の相手（敵軍の将の個体。engunAiteOf が候補に足した分）を狙える間は下忍の体より先に狙う（#102）
+	local neraiKoho = if kotai.gun == "Mikatagun"
+		then Kata.yusenKoho(candidates, function(ref: Instance): boolean
+			return ref:IsA("Model") and idOfModel[ref] ~= nil
+		end, nil, uchi)
+		elseif JoninService.isTanki(kotai.id) then candidates
 		else Kata.yusenKoho(candidates, function(ref: Instance): boolean
 			return ref:IsA("Player")
 		end, nil, uchi)
@@ -3027,10 +3146,30 @@ local function semeAtaru(kotai: Kotai, butaiId: string, origin: Vector3, model: 
 end
 
 -- 斬りかかられる単騎の上忍の個体の一覧（EnemyService.setTankiProvider に渡す。#102）。倒れて消えるのを待つ個体は入れない
+-- 部隊を率いる敵軍の将の個体も、実戦の最中（Engun.jissenKa）なら、味方軍の下忍の体が Engun 節の HeiWaku 体まで斬りかかる
+-- （#102 の PM判断 2026-11-21「敵将 1 名に味方武将 1 名＋空いている兵 2 名」。空いている = 個体戦の相手もプレイヤーも持たない体。
+-- EnemyService の assignSeme が今までどおり選ぶ）。いなくなった将の加勢の枠もここで捨てる
 local function tankiMatoList(): { EnemyService.TankiMato }
+	local Engun = require(ReplicatedStorage.Shared.Engun)
 	local list: { EnemyService.TankiMato } = {}
+	local now = os.clock()
+	local teki: { [string]: boolean } = {}
+	local mikata: { [string]: boolean } = {}
 	for id, kotai in kotaiOf do
-		if not kotai.dying and kotai.humanoid.Health > 0 and JoninService.isTanki(id) then
+		if kotai.dying or kotai.humanoid.Health <= 0 then
+			continue
+		end
+		if kotai.gun == "Mikatagun" then
+			mikata[id] = true
+		else
+			teki[id] = true
+		end
+		local tanki = JoninService.isTanki(id)
+		local kasei = not tanki
+			and JoninKotaiService.engunYuko
+			and kotai.gun == "Tekigun"
+			and Engun.jissenKa(kotai.target ~= nil, now, kotai.lastAttackedAt)
+		if tanki or kasei then
 			table.insert(list, {
 				id = id,
 				gun = kotai.gun,
@@ -3039,9 +3178,11 @@ local function tankiMatoList(): { EnemyService.TankiMato }
 				ataru = function(butaiId: string, origin: Vector3, model: Model): boolean
 					return semeAtaru(kotai, butaiId, origin, model)
 				end,
+				waku = if tanki then nil else Config.Engun.HeiWaku,
 			})
 		end
 	end
+	Engun.soji(JoninKotaiService.engunWaku, teki, mikata)
 	return list
 end
 
@@ -3580,6 +3721,7 @@ local function registerDebugCommands()
 					id = id,
 					gun = kotai.gun,
 					nafuda = Appearance.nameTagTextOf(kotai.model),
+					engun = JoninKotaiService.engunDumpOf(id, kotai.gun),
 					health = round(kotai.humanoid.Health),
 					maxHealth = round(kotai.humanoid.MaxHealth),
 					-- 倒れている間は反応を出さない（#99）
@@ -3799,6 +3941,21 @@ local function registerDebugCommands()
 			kamaeWoYameru(kotai, now)
 			kamaeWoHajimeru(kotai, now, byo)
 			return `{kotai.id} が {byo} 秒構えた`
+		end
+	)
+	DebugCommand.register(
+		"SetEngun",
+		"<on|off>",
+		"味方軍の上忍と首領の個体が、近くで実戦の最中の敵軍の将の個体へ加勢に入り、部隊を率いる敵軍の将へ味方軍の下忍の体が"
+			.. "少数だけ斬りかかるか（#102 の PM判断 2026-11-21。既定は on。数値は Config.luau の Engun 節）。off で前の動き"
+			.. "（味方軍の将は敵軍の下忍の体だけを狙う。兵は単騎の将にだけ斬りかかる）に戻して比べる。"
+			.. "DumpJoninKotai の target と engun で確かめる（確認用）",
+		function(value)
+			JoninKotaiService.engunYuko = value == true or value == "true" or value == "on"
+			if not JoninKotaiService.engunYuko then
+				table.clear(JoninKotaiService.engunWaku)
+			end
+			return `近くの味方への加勢: {if JoninKotaiService.engunYuko then "on" else "off"}`
 		end
 	)
 	DebugCommand.register(
