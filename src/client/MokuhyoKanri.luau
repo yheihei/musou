@@ -11,6 +11,11 @@
 --   拠点・たどり着く拠点。サーバーが書く Attribute の Dankai.TAISHO_ATTRIBUTE）に重ねる（本人の依頼 2026-11-23。伊賀1 と
 --   同じ輪。1 つの指示で効果音は 1 回）。対象が済んだら、その印の輪はその時に消える。段が進んだら全部消える
 -- - kesu で、出している丸い強調をやめる（戦闘の出撃メンバーの間から外れたとき。HikeiNoticeController が文と音と一緒に片付ける）
+-- - hikariTaisho で、今の目標のまだ済んでいない対象を返す（#201 の本人の依頼 2026-11-27。MokuhyoHikariController が戦場の光で
+--   示し、済むまで光らせ続ける。丸い強調と違い、時間では消さない）。段階の目標のあるステージは今の段の対象の全部、無い
+--   ステージは teiji で出した目標の対象のうち最終離脱していない将（Mokuhyo.hikariTaishoOf。ステージ ID では分けない）。
+--   出した対象は丸い強調（6 秒）とは別に覚え、kesu（引数なし。戦闘の出撃メンバーの間から外れたとき）と、戦闘と途中の
+--   イベントシーンのフェーズを離れたとき（Mokuhyo.hikariOboeruOf）に忘れる（次の出撃へ持ち越さない）
 -- - 確認用に、Players.LocalPlayer の Attribute に、出した回数（MokuhyoKaisu）・最後に出した対象（SaigoMokuhyo）・対象の
 --   最終離脱で出さなかった回数（MokuhyoMiokuri）・最後に輪を出した対象の並び（SaigoMokuhyoTaisho。「,」でつなぐ）を
 --   書く（クライアントだけの値で、サーバーには届かない）
@@ -20,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
+local PartyClient = require(script.Parent.PartyClient)
 
 local MokuhyoKanri = {}
 
@@ -34,6 +40,15 @@ MokuhyoKanri.teijiSareta = teijiEvent.Event
 local maru: { id: string, taisho: string, dankaiBun: string?, at: number }? = nil
 local kaisu = 0
 local miokuri = 0
+-- この出撃で出した目標の対象（段階の目標でない指示。出した順）。戦場の光で示す（#201。hikariTaisho）。丸い強調は MaruTime 秒で
+-- 消えるので、別に覚える。kesu（引数なし）と、戦闘と途中のイベントシーンのフェーズを離れたときに忘れる
+local hikari: { string } = {}
+PartyClient.changed:Connect(function()
+	local partyState = PartyClient.get()
+	if not Mokuhyo.hikariOboeruOf(if partyState then partyState.phase else nil) then
+		table.clear(hikari)
+	end
+end)
 
 -- 段階の目標の指示の ID（Dankai.luau の表）
 local DANKAI_MOKUHYO = Dankai.taishoOfMokuhyo()
@@ -85,6 +100,9 @@ function MokuhyoKanri.teiji(serifuId: string): boolean
 		return false
 	end
 	maru = { id = serifuId, taisho = taisho, at = os.clock() }
+	if not table.find(hikari, taisho) then
+		table.insert(hikari, taisho)
+	end
 	kaisu += 1
 	player:SetAttribute("SaigoMokuhyoTaisho", taisho)
 	player:SetAttribute("SaigoMokuhyo", taisho)
@@ -115,8 +133,17 @@ function MokuhyoKanri.maruOf(id: string, mieru: boolean): number?
 	return keika
 end
 
--- 出している丸い強調をやめる。serifuId を渡すと、その目標の指示で出した丸い強調のときだけやめる
+-- 戦場の光で示す、今の目標のまだ済んでいない対象（拠点か将の ID。ID の順。#201）。済んだ対象は入らない
+function MokuhyoKanri.hikariTaisho(): { string }
+	return Mokuhyo.hikariTaishoOf(workspace:GetAttribute(Dankai.MOKUHYO_ATTRIBUTE), dankaiTaisho, hikari, owari())
+end
+
+-- 出している丸い強調をやめる。serifuId を渡すと、その目標の指示で出した丸い強調のときだけやめる。
+-- 渡さないとき（戦闘の出撃メンバーの間から外れた）は、戦場の光で示す対象（hikari）も忘れる（#201）
 function MokuhyoKanri.kesu(serifuId: string?)
+	if serifuId == nil then
+		table.clear(hikari)
+	end
 	local current = maru
 	if current and (serifuId == nil or current.id == serifuId) then
 		maru = nil

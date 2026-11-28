@@ -1,5 +1,6 @@
 --!strict
 local Config = require("./Config")
+local Dankai = require("./Dankai")
 local KaishiKaiwa = require("./KaishiKaiwa")
 local Mokuhyo = require("./Mokuhyo")
 local SenkyoSerifu = require("./SenkyoSerifu")
@@ -555,6 +556,150 @@ test("目標の指示の値と効果音", function()
 	expect(Mokuhyo.HYOJO).toBe("Tsujo")
 end)
 
+-- 戦場の光（#201 の本人の依頼 2026-11-27）
+
+test(
+	"戦場の光の対象は、段階の目標のあるステージでは今の段のまだ済んでいない全部で、済んだ対象は入らない",
+	function()
+		local bun = "三の砦と四の砦を制圧せよ！"
+		expect(Mokuhyo.hikariTaishoOf(bun, Dankai.taishoOfText("Toride4,Toride3"), {}, {})).toEqual({
+			"Toride3",
+			"Toride4",
+		})
+		-- 三の砦を落とすと、サーバーが対象から外す（残りの四の砦だけ光る）
+		expect(Mokuhyo.hikariTaishoOf(bun, Dankai.taishoOfText("Toride4"), {}, {})).toEqual({ "Toride4" })
+		-- 将と脱出地点も同じ扱い（ID の種別は見ない）
+		expect(Mokuhyo.hikariTaishoOf("狐白を撃破せよ！", Dankai.taishoOfText("Kohaku"), {}, {})).toEqual({
+			"Kohaku",
+		})
+		expect(Mokuhyo.hikariTaishoOf("脱出せよ！", Dankai.taishoOfText("DasshutsuChi"), {}, {})).toEqual({
+			"DasshutsuChi",
+		})
+		-- 段の対象が空（段の入れ替わりの間）なら何も光らせない。出した目標の対象と最終離脱は見ない
+		expect(Mokuhyo.hikariTaishoOf(bun, {}, { "Aun" }, {})).toEqual({})
+		expect(Mokuhyo.hikariTaishoOf(bun, Dankai.taishoOfText("Toride4"), { "Aun" }, { Toride4 = true })).toEqual({
+			"Toride4",
+		})
+	end
+)
+
+test(
+	"戦場の光の対象は、段階の目標の無いステージでは出した目標の対象のうち最終離脱していない将",
+	function()
+		-- 目標を出す前は何も光らせない
+		expect(Mokuhyo.hikariTaishoOf("", {}, {}, {})).toEqual({})
+		expect(Mokuhyo.hikariTaishoOf(nil, {}, {}, {})).toEqual({})
+		-- 「アウンを撃破せよ！」を出したらアウン、続けて「アトザを撃破せよ！」を出したら 2 人（ID の順）
+		expect(Mokuhyo.hikariTaishoOf("", {}, { "Aun" }, {})).toEqual({ "Aun" })
+		expect(Mokuhyo.hikariTaishoOf(nil, {}, { "Aun", "Atoza" }, {})).toEqual({ "Atoza", "Aun" })
+		-- 同じ目標を出し直しても重ねない
+		expect(Mokuhyo.hikariTaishoOf("", {}, { "Aun", "Aun" }, {})).toEqual({ "Aun" })
+		-- 最終離脱した将は、その時から光らせない
+		local owari = Mokuhyo.owariOf(Mokuhyo.owariText({ Aun = true }))
+		expect(Mokuhyo.hikariTaishoOf("", {}, { "Aun", "Atoza" }, owari)).toEqual({ "Atoza" })
+		expect(Mokuhyo.hikariTaishoOf("", {}, { "Aun" }, owari)).toEqual({})
+		-- 段の対象の Attribute が残っていても、今の段の文が空（全部済んだ後・段の無いステージ）なら使わない
+		expect(Mokuhyo.hikariTaishoOf("", Dankai.taishoOfText("Toride4"), {}, {})).toEqual({})
+		-- 伊賀1 の表の目標は、どれも対象の将を出す
+		for _, entry in Mokuhyo.entriesOf("Iga1") do
+			expect(Mokuhyo.hikariTaishoOf("", {}, { Mokuhyo.taishoOf(entry.id) :: string }, {})).toEqual({ entry.jonin })
+		end
+	end
+)
+
+test(
+	"出した目標の対象は、戦闘と途中のイベントシーンの間だけ覚え、決着・リザルト・ロビーで忘れる",
+	function()
+		expect(Mokuhyo.hikariOboeruOf("Battle")).toBe(true)
+		expect(Mokuhyo.hikariOboeruOf("EventScene")).toBe(true)
+		expect(Mokuhyo.hikariOboeruOf("Ketchaku")).toBe(false)
+		expect(Mokuhyo.hikariOboeruOf("Result")).toBe(false)
+		expect(Mokuhyo.hikariOboeruOf("Lobby")).toBe(false)
+		expect(Mokuhyo.hikariOboeruOf(nil)).toBe(false)
+	end
+)
+
+test("将の光は、倒れて戦場にいない間は出さない", function()
+	expect(Mokuhyo.hikariShoDasuOf(1200)).toBe(true)
+	expect(Mokuhyo.hikariShoDasuOf(1)).toBe(true)
+	expect(Mokuhyo.hikariShoDasuOf(0)).toBe(false)
+	expect(Mokuhyo.hikariShoDasuOf(-5)).toBe(false)
+	expect(Mokuhyo.hikariShoDasuOf(nil)).toBe(false)
+	expect(Mokuhyo.hikariShoDasuOf("1200")).toBe(false)
+end)
+
+test(
+	"戦場の光は、カメラか自分の体が近いと薄くなり、離れると元の濃さへ戻る",
+	function()
+		local p = Config.Mokuhyo.Hikari
+		-- 近い間は一番薄い
+		expect(Mokuhyo.hikariChikasaOf(0)).toBe(0)
+		expect(Mokuhyo.hikariChikasaOf(p.ChikaKyori)).toBe(0)
+		expect(Mokuhyo.hikariToumeiOf(p.Toumei, 0)).toBe(p.ChikaToumei)
+		expect(Mokuhyo.hikariToumeiOf(p.Toumei, p.ChikaKyori)).toBe(p.ChikaToumei)
+		-- 離れる間に、なめらかに元の濃さへ
+		local naka = Mokuhyo.hikariToumeiOf(p.Toumei, p.ChikaKyori + p.ChikaHaba / 2)
+		expect(naka < p.ChikaToumei and naka > p.Toumei).toBe(true)
+		expect(Mokuhyo.hikariChikasaOf(p.ChikaKyori + p.ChikaHaba)).toBe(1)
+		expect(Mokuhyo.hikariToumeiOf(p.Toumei, p.ChikaKyori + p.ChikaHaba)).toBe(p.Toumei)
+		expect(Mokuhyo.hikariToumeiOf(p.Toumei, 5000)).toBe(p.Toumei)
+		-- カメラも体も無い（距離が無限）・数でない距離は、遠い扱い
+		expect(Mokuhyo.hikariToumeiOf(p.Toumei, math.huge)).toBe(p.Toumei)
+		expect(Mokuhyo.hikariToumeiOf(p.Toumei, 0 / 0)).toBe(p.Toumei)
+		-- 近いからといって、元より濃くはしない
+		expect(Mokuhyo.hikariToumeiOf(0.95, 0) >= 0.95).toBe(true)
+		expect(Mokuhyo.hikariToumeiOf(1, 0)).toBe(1)
+	end
+)
+
+test("拠点の地面の円は、決まった周期でゆっくり明滅し、近いと薄くなる", function()
+	local p = Config.Mokuhyo.Hikari
+	local toi = p.ChikaKyori + p.ChikaHaba + 100
+	local function chikai(a: number, b: number): boolean
+		return math.abs(a - b) < 1e-6
+	end
+	-- 周期の始めが濃く、半分で薄く、1 周で戻る
+	expect(chikai(Mokuhyo.hikariEnToumeiOf(0, toi), p.EnToumei[1])).toBe(true)
+	expect(chikai(Mokuhyo.hikariEnToumeiOf(p.MeimetsuShuki / 2, toi), p.EnToumei[2])).toBe(true)
+	expect(chikai(Mokuhyo.hikariEnToumeiOf(p.MeimetsuShuki, toi), p.EnToumei[1])).toBe(true)
+	expect(chikai(Mokuhyo.hikariEnToumeiOf(p.MeimetsuShuki * 7.5, toi), p.EnToumei[2])).toBe(true)
+	-- 間は、濃い時と薄い時の間に収まる（1 コマで飛ばない）
+	for i = 0, 40 do
+		local t = Mokuhyo.hikariEnToumeiOf(p.MeimetsuShuki * i / 40, toi)
+		expect(t >= p.EnToumei[1] - 1e-6 and t <= p.EnToumei[2] + 1e-6).toBe(true)
+		local tsugi = Mokuhyo.hikariEnToumeiOf(p.MeimetsuShuki * (i + 1) / 40, toi)
+		expect(math.abs(tsugi - t) < 0.05).toBe(true)
+	end
+	-- 近いと、明滅していても一番薄いまま
+	expect(chikai(Mokuhyo.hikariEnToumeiOf(0, 0), p.ChikaToumei)).toBe(true)
+	expect(chikai(Mokuhyo.hikariEnToumeiOf(p.MeimetsuShuki / 2, 0), p.ChikaToumei)).toBe(true)
+end)
+
+test("目標の文の秒数と、戦場の光の値", function()
+	local m = Config.Mokuhyo
+	-- 文は読める長さだけ出して消す（出しっぱなしにしない）
+	expect(m.BunByo >= 3 and m.BunByo <= 10).toBe(true)
+	local p = m.Hikari
+	-- 将は動くので、位置を 0.1〜0.2 秒おきに調べ直す
+	expect(p.Kankaku >= 0.1 and p.Kankaku <= 0.2).toBe(true)
+	-- 拠点の柱は遠くから見える高さで、将の柱より高く太い（拠点と将を見分ける）
+	expect(p.Takasa >= 100 and p.ShoTakasa >= 100).toBe(true)
+	expect(p.Takasa > p.ShoTakasa and p.Futosa > p.ShoFutosa and p.ShoFutosa > 0).toBe(true)
+	-- 将の柱は頭の上から始める（全高 5 の体の中心から、頭と名札を越える高さ）
+	expect(p.ShoUe >= 5 and p.ShoKoshi > 0).toBe(true)
+	-- 透明度は 0〜1 で、近い時は元より薄い
+	expect(p.Toumei >= 0 and p.Toumei < p.ChikaToumei and p.ChikaToumei <= 1).toBe(true)
+	expect(#p.EnToumei).toBe(2)
+	expect(p.EnToumei[1] >= 0 and p.EnToumei[1] < p.EnToumei[2] and p.EnToumei[2] <= p.ChikaToumei).toBe(true)
+	expect(p.Hakko >= 0 and p.Hakko <= 1).toBe(true)
+	-- 明滅はゆっくり（1 秒より長い周期）
+	expect(p.MeimetsuShuki >= 1).toBe(true)
+	-- 円は通常拠点の内寸（80 × 80）に収まり、地面から少し浮かせる
+	expect(p.EnHankei > 0 and p.EnHankei <= 40 and p.EnAtsumi > 0 and p.EnUki > 0).toBe(true)
+	-- 近い時の距離（本人の依頼の目安 40 スタッド）と、戻す幅
+	expect(p.ChikaKyori >= 20 and p.ChikaHaba > 0).toBe(true)
+end)
+
 -- 到着の台詞の順番待ち（#184 の PM判断 2026-11-12 の続き）
 
 -- サーバーと同じ選び方で、将 jonin の到着の時の行を選ぶ（taijo は到着の時に最終離脱している将）
@@ -1042,5 +1187,25 @@ test(
 		local _, removed = TaihiSerifu.ireru(queue, itemOf("ShikenTsujo"))
 		expect(removed).toBe(1)
 		expect(queueIds(queue)).toEqual(kitai)
+	end
+)
+
+test(
+	"光の柱は、遠いほど太くして画面の上の幅を保ち、近くでは元の太さのまま（上限まで）（#201）",
+	function()
+		local p = Config.Mokuhyo.Hikari
+		-- 近くは元の太さ
+		expect(Mokuhyo.hikariFutosaOf(p.Futosa, 0)).toBe(p.Futosa)
+		expect(Mokuhyo.hikariFutosaOf(p.ShoFutosa, 10)).toBe(p.ShoFutosa)
+		-- 遠くは距離に比例（拠点も将も同じ太さになる）
+		expect(Mokuhyo.hikariFutosaOf(p.ShoFutosa, 400)).toBeNear(400 * p.EnkeiFutosa, 1e-9)
+		expect(Mokuhyo.hikariFutosaOf(p.Futosa, 400)).toBe(Mokuhyo.hikariFutosaOf(p.ShoFutosa, 400))
+		-- 細くはならず、上限を超えない。距離が数でなくても元の太さ
+		for _, kyori in { 0, 50, 200, 1000, 5000 } do
+			local futosa = Mokuhyo.hikariFutosaOf(p.ShoFutosa, kyori)
+			expect(futosa >= p.ShoFutosa and futosa <= p.FutosaMax).toBe(true)
+		end
+		expect(Mokuhyo.hikariFutosaOf(p.Futosa, 0 / 0)).toBe(p.Futosa)
+		expect(p.EnkeiFutosa > 0 and p.FutosaMax > p.Futosa).toBe(true)
 	end
 )

@@ -346,6 +346,79 @@ test(
 	end
 )
 
+-- 目標の文を見せておく秒（#201 の本人の依頼 2026-11-27「出っ放しで見づらい」）
+
+test(
+	"残した目標の枠は、見えていた秒の合計が BunByo 秒に達したら残りが 0 になり、隠れている間は減らない",
+	function()
+		local byo = Config.Mokuhyo.BunByo
+		-- 見せ始めてからの秒だけ減る
+		expect(Dankai.bunNokoriOf(byo, 100, 100)).toBe(byo)
+		expect(Dankai.bunNokoriOf(byo, 100, 102)).toBe(byo - 2)
+		expect(Dankai.bunNokoriOf(byo, 100, 100 + byo)).toBe(0)
+		expect(Dankai.bunNokoriOf(byo, 100, 100 + byo + 30)).toBe(0)
+		-- 隠れている間（見せ始めた時刻が無い）は、どれだけ経っても減らない
+		expect(Dankai.bunNokoriOf(byo, nil, 500)).toBe(byo)
+		expect(Dankai.bunNokoriOf(1.5, nil, 500)).toBe(1.5)
+		-- 2 秒見えて隠れ、また見えたら、残りの 3 秒から数える（出撃の始めに開始の台詞で隠れていた間は数えない）
+		local nokori = Dankai.bunNokoriOf(byo, 10, 12)
+		expect(nokori).toBe(byo - 2)
+		expect(Dankai.bunNokoriOf(nokori, 40, 40 + (byo - 2) - 0.5) > 0).toBe(true)
+		expect(Dankai.bunNokoriOf(nokori, 40, 40 + (byo - 2))).toBe(0)
+		-- 時計が戻っても増やさず、負にもしない
+		expect(Dankai.bunNokoriOf(byo, 100, 99)).toBe(byo)
+		expect(Dankai.bunNokoriOf(-1, nil, 0)).toBe(0)
+	end
+)
+
+test(
+	"残した目標の枠は、段が替わった時と今の段の指示が届いた時だけ、初めから見せ直す",
+	function()
+		-- 段が替わって文が替わった
+		expect(Dankai.bunMisenaosuOf(true, nil)).toBe(true)
+		-- 今の段の指示が届いた（出撃の始めの指示と、制圧の段で残りの砦を示し直す指示）
+		expect(Dankai.bunMisenaosuOf(false, "Oto")).toBe(true)
+		expect(Dankai.bunMisenaosuOf(true, "Oto")).toBe(true)
+		-- 文が同じで指示も届いていない（並びの決め直し・退避の台詞の確かめ）なら、見せ直さない（出しっぱなしに戻さない）
+		expect(Dankai.bunMisenaosuOf(false, nil)).toBe(false)
+		-- 遅れて届いた前の段の指示と、段階の目標でない指示では見せ直さない
+		expect(Dankai.bunMisenaosuOf(false, "Suteru")).toBe(false)
+		expect(Dankai.bunMisenaosuOf(false, "Ichiji")).toBe(false)
+		-- 制圧の段で拠点を 1 つ落として残りがあれば、同じ文の指示がもう 1 回届く（todokiOf は Oto のまま）
+		local ima = "三の砦と四の砦を制圧せよ！"
+		expect(Dankai.bunMisenaosuOf(false, Dankai.todokiOf(true, ima, ima))).toBe(true)
+	end
+)
+
+test(
+	"時間で消した目標の枠は並びの 1 枠を使わず、今の段の文は覚えたままにする",
+	function()
+		expect(Dankai.nokoshiWakuOf(true, false)).toBe(true)
+		expect(Dankai.nokoshiWakuOf(true, true)).toBe(false)
+		expect(Dankai.nokoshiWakuOf(false, false)).toBe(false)
+		expect(Dankai.nokoshiWakuOf(false, true)).toBe(false)
+		-- 消えている間は、段階の目標の無いステージと同じに、件数を減らさず、札を見送らず、退避の知らせをゆずらせない
+		local kieta = Dankai.nokoshiWakuOf(true, true)
+		expect(Dankai.shiraseJogenOf(4, kieta)).toBe(4)
+		expect(Dankai.shiraseJogenOf(Config.TouchControls.HikeiNoticeMax, kieta)).toBe(
+			Config.TouchControls.HikeiNoticeMax
+		)
+		expect(Dankai.fudaNaraberuOf(true, false, false, kieta)).toBe(true)
+		expect(Dankai.taihiYuzuruOf(true, true, false, kieta, 1, true)).toBe(false)
+		expect(Dankai.taihiMotsuOf(true, true, false, kieta, 1, true)).toBe(false)
+		-- 見えている間は今までどおり
+		local deteiru = Dankai.nokoshiWakuOf(true, false)
+		expect(Dankai.shiraseJogenOf(4, deteiru)).toBe(3)
+		expect(Dankai.fudaNaraberuOf(true, false, false, deteiru)).toBe(false)
+		expect(Dankai.taihiYuzuruOf(true, true, false, deteiru, 1, true)).toBe(true)
+		-- 消えていても、今の段の文を覚えていれば、届いた今の段の指示は捨てない（音と丸い強調を出し、枠を見せ直す）
+		local ima = "奥御殿の咲耶を撃破し、令たちを救出せよ！"
+		expect(Dankai.todokiOf(true, ima, ima)).toBe("Oto")
+		-- 退避の知らせを待つかは、消えていても今の段の文があれば待つ（段の進みが後から届くと枠が出し直される）
+		expect(Dankai.taihiMatsuOf(true, true)).toBe(true)
+	end
+)
+
 test(
 	"撃破の札は、タブレットのタッチの配置で目標を残して出していて 2 段が入らない間だけ並びに出さない（スマホと PC と、残す枠の無いステージは今までどおり）",
 	function()

@@ -55,6 +55,7 @@ local NafudaZurashiController = require(Controllers:WaitForChild("NafudaZurashiC
 local NarukamiController = require(Controllers:WaitForChild("NarukamiController"))
 local NakamaTairyokuController = require(Controllers:WaitForChild("NakamaTairyokuController"))
 local HikeiNoticeController = require(Controllers:WaitForChild("HikeiNoticeController"))
+local MokuhyoHikariController = require(Controllers:WaitForChild("MokuhyoHikariController"))
 local HikeiHakkaController = require(Controllers:WaitForChild("HikeiHakkaController"))
 local BakuhatsuController = require(Controllers:WaitForChild("BakuhatsuController"))
 local TouchControlsController = require(Controllers:WaitForChild("TouchControlsController"))
@@ -130,6 +131,8 @@ NarukamiController.start()
 -- 同じパーティーで出撃しているほかのプレイヤーの名札の下に、細い体力バーを自分の画面でだけ出す（自分の頭上には出さない。#183）
 NakamaTairyokuController.start()
 HikeiNoticeController.start()
+-- 今の目標のまだ済んでいない対象（拠点・将・脱出地点）を、戦場の光の柱で示す（自分の画面でだけ。済むまで光らせ続ける。#201）
+MokuhyoHikariController.start()
 -- 伏兵の奇襲と爆破罠の爆発（遅れて効く秘計の実発火）の墨帯のカットイン。仕掛けた本人にだけ届く（HUDController が帯を作った後）
 HikeiHakkaController.start()
 -- 爆破罠の爆発の現地の演出（爆発の中心の閃光・広がる輪・墨の煙）。爆発した瞬間に出撃メンバー全員に届き、戦場の中にだけ描く

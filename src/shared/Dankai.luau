@@ -47,6 +47,10 @@
 --   取り返された拠点を落とし直したときと、段が済んだときは出さない）
 -- - 今の段の目標の文は、戦闘の出撃メンバーの間、知らせの並びに1枠だけ残して出す（nokosuBunOf。段が進んだら同じ枠の文を
 --   替える。届いた指示は効果音と丸い強調だけを足す。todokiOf）
+-- - 残した枠は、見えていた秒の合計が Config.luau の Mokuhyo 節の BunByo 秒に達したら消す（#201 の本人の依頼 2026-11-27
+--   「出っ放しで見づらい」。bunNokoriOf）。段が替わった時と今の段の指示が届いた時に、また同じ秒数だけ見せる
+--   （bunMisenaosuOf）。消えている間も「今の段の文」は覚えたままで（届いた指示を捨てない）、並びの 1 枠は空ける（nokoshiWakuOf）。
+--   今の目標の対象は、済むまで戦場の光で示す（Mokuhyo.hikariTaishoOf・MokuhyoHikariController）
 --
 -- 流れ
 -- - サーバー（DankaiService）が出撃のたびに new し、上忍の撃破を okiru で覚え、間隔ごとに到達を調べて susumu を呼ぶ
@@ -390,6 +394,31 @@ function Dankai.nokoshiMieruOf(touch: boolean, sumaho: boolean, niDan: boolean, 
 		return shirase <= 0 and not fuda
 	end
 	return niDan or shirase <= 0
+end
+
+-- 残して出している目標の枠を、あと何秒見せておけるか（#201 の本人の依頼 2026-11-27。見せておく秒は Config.luau の Mokuhyo 節の
+-- BunByo）。nokori は見せ始めた時の残りの秒、miseta は見せ始めた時刻（隠れている間は nil）、now は今の時刻（同じ時計）。
+-- 隠れている間（スマホの小さい画面でほかの知らせが見えている間など。nokoshiMieruOf）は減らさない。出撃の始めは、段の文の
+-- Attribute が開始の台詞より先に届くので、届いた時刻から数えると読まれる前に時間が切れる。0 になったら枠を消す
+function Dankai.bunNokoriOf(nokori: number, miseta: number?, now: number): number
+	if miseta == nil then
+		return math.max(nokori, 0)
+	end
+	return math.max(nokori - math.max(now - miseta, 0), 0)
+end
+
+-- 残して出している目標の枠を、BunByo 秒の初めから見せ直すか（#201）。段が替わって文が替わった時（kawatta）と、今の段の指示が
+-- 届いた時（todoki が Oto。制圧の段で残りの砦を示し直す指示も同じ ID で届く。shimeshiNaosuOf）。時間で消えていた枠は出し直す
+function Dankai.bunMisenaosuOf(kawatta: boolean, todoki: Todoki?): boolean
+	return kawatta or todoki == "Oto"
+end
+
+-- 残して出している目標の枠が、知らせの並びの 1 枠を今使っているか（#201）。nokoshiAri は今の段の文を覚えているか、jikanGire は
+-- 時間で枠を消したか。時間で消した後は、段階の目標の無いステージと同じ扱いにする（出しておける件数を減らさず、撃破の札と
+-- 退避の知らせをゆずらせない。shiraseJogenOf・fudaNaraberuOf・taihiYuzuruOf の nokoshiAri に渡す）。
+-- 退避の知らせを待つか（taihiMatsuOf）には渡さない（段の進みが 1 コマ遅れて届くと、消えていた枠が次のコマで出し直される）
+function Dankai.nokoshiWakuOf(nokoshiAri: boolean, jikanGire: boolean): boolean
+	return nokoshiAri and not jikanGire
 end
 
 -- 撃破の札を、知らせの並びに出してよいか（#159 の PM判断 2026-11-19）。タブレットのタッチの配置で、目標を残して出していて、

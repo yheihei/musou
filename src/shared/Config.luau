@@ -1941,6 +1941,30 @@ export type MokuhyoSection = {
 	MaruShuki: number,
 	MaruBairitsu: { number },
 	MaruFutosa: number,
+	-- 目標の文を見せておく秒数と、目標の対象を戦場で示す光（#201）
+	BunByo: number,
+	Hikari: {
+		Kankaku: number,
+		Takasa: number,
+		Futosa: number,
+		ShoTakasa: number,
+		ShoFutosa: number,
+		ShoUe: number,
+		ShoKoshi: number,
+		Toumei: number,
+		ToumeiUe: number,
+		Hakko: number,
+		EnHankei: number,
+		EnAtsumi: number,
+		EnUki: number,
+		EnToumei: { number },
+		MeimetsuShuki: number,
+		ChikaKyori: number,
+		ChikaHaba: number,
+		ChikaToumei: number,
+		EnkeiFutosa: number,
+		FutosaMax: number,
+	},
 }
 
 export type DankaiSection = {
@@ -8533,6 +8557,45 @@ local Config: Config = {
 		MaruShuki = 1.2, -- 輪が1回広がって消えるまでの秒数（MaruTime の間くり返す）
 		MaruBairitsu = { 1, 3.4 }, -- 輪の大きさ（将の丸に対する倍率。広がり始めと終わり）
 		MaruFutosa = 2, -- 輪の線の太さ（ピクセル）
+		-- 目標の文（知らせの並びの「〜せよ！」）を見せておく秒数（#201 の本人の依頼 2026-11-27「出っ放しで見づらい」。仮の値）。
+		-- 段の無いステージの一時の文は出してからこの秒数で消し、段のあるステージの残す枠は、実際に見えていた秒の合計が
+		-- この秒数に達したら消す（Dankai.bunNokoriOf）。段が替わった時と今の段の指示が届いた時に、またこの秒数だけ見せる
+		BunByo = 5,
+		-- 今の目標の対象（拠点・将・脱出地点）を戦場で示す光（#201 の本人の依頼 2026-11-27。済むまで光らせ続ける。
+		-- 対象は Mokuhyo.hikariTaishoOf、描くのは MokuhyoHikariController）。見た目だけの仮の値で、通常の速さで見て詰める
+		Hikari = {
+			Kankaku = 0.15, -- 対象の一覧と、個体の出ていない将の位置を調べ直す間隔（秒）
+			-- 拠点の光の柱（地面から上へ。上へ行くほど薄れる）の高さと太さ（スタッド）
+			Takasa = 260,
+			Futosa = 6,
+			-- 将の光の柱。将の位置（体の中心）から ShoUe スタッド上（頭と名札の上）を下の端にして、上へ伸ばす（体を隠さない）
+			ShoTakasa = 180,
+			ShoFutosa = 2.4,
+			ShoUe = 8,
+			-- 個体の出ていない将（遠くにいる）の、地面から体の中心までの高さ（スタッド）
+			ShoKoshi = 3,
+			-- 柱の下の端と上の端の透明度（最初は 0.3 と 1。伊賀1 の明るい空の前で、110 スタッド先の柱がほとんど見えなかった。
+			-- 2026-11-28 の Studio）
+			Toumei = 0.12,
+			ToumeiUe = 0.8,
+			Hakko = 0.35, -- 柱の発光の強さ（Beam の LightEmission。1 は加算だけになり、明るい空の前で見えにくい。最初は 0.6）
+			-- 拠点の地面の円の半径・厚み・地面から浮かせる高さ（スタッド）
+			EnHankei = 14,
+			EnAtsumi = 0.2,
+			EnUki = 0.15,
+			EnToumei = { 0.5, 0.82 }, -- 円の透明度（明滅の濃い時と薄い時）
+			MeimetsuShuki = 2.4, -- 円が 1 回明滅する秒数
+			-- カメラか自分の体が、光の軸から水平に ChikaKyori スタッド以内なら ChikaToumei まで薄くする（戦闘の邪魔にしない）。
+			-- そこから ChikaHaba スタッド離れる間に元の濃さへ戻す
+			ChikaKyori = 40,
+			ChikaHaba = 30,
+			-- 1 で、近くでは見えなくする（0.9 だと、拠点の中でカメラの前に薄い板が立って見えた。2026-11-28 の Studio）
+			ChikaToumei = 1,
+			-- 遠くの柱を太くする割合（カメラからの水平の距離 1 スタッドあたりの太さ。0.04 で、画面の高さ 700px なら約 20px）と、
+			-- 太さの上限（スタッド）。元の太さより細くはしない（Mokuhyo.hikariFutosaOf）
+			EnkeiFutosa = 0.04,
+			FutosaMax = 40,
+		},
 	},
 
 	-- 段階の目標（#159。伊賀2「伊賀の城 炎上」の襲来 → 救出 → 脱出。表と判断は Dankai.luau）。灰箱の仮の値

@@ -25,6 +25,11 @@
 -- 段階の目標（#159。伊賀2 など Dankai.luau の表のあるステージ）の今の段の文は、戦闘の出撃メンバーの間、同じ金の帯の枠を1つ
 -- 並びに残して出す（PM判断 2026-11-17 22:58。知らせが消えた後も今の目標を読めるように。nokoshiKimeru）。段が進んだら同じ枠の
 -- 文を替え、届いた指示は枠を増やさずに音と丸い強調だけを足す。残している間は、出しておける件数を1つ減らす。
+-- 目標の文は出しっぱなしにしない（#201 の本人の依頼 2026-11-27「出っ放しで見づらい」）。残した枠は、見えていた秒の合計が
+-- Config.luau の Mokuhyo 節の BunByo 秒に達したら薄くして消し、段が替わった時と今の段の指示が届いた時（残りの砦の示し直しも）に
+-- 出し直して、また同じ秒数だけ見せる。消えている間も今の段の文は覚えたまま（届いた指示の音と丸い強調は今までどおり）で、
+-- 並びの 1 枠は空ける（Dankai.bunNokoriOf・bunMisenaosuOf・nokoshiWakuOf）。伊賀1 などの一時の目標の文も同じ秒数で消す。
+-- 確認用に、List の Attribute の NokoshiJikanGire（時間で消したか）を書く。今の目標の対象は MokuhyoHikariController が戦場の光で示す
 -- 残す枠ともう 1 段が入らないタッチの配置では、段が進んだ直後、会話の枠が説明している相手の軍の上忍の一時退避の知らせを
 -- 出さずに、新しい目標を先に見せる（PM判断 2026-11-19 09:45。Dankai.taihiYuzuruOf・taihiYuzuriMiru。危機と秘計の知らせは
 -- 今までどおり）。確認用に、List の Attribute の TaihiYuzuri（ゆずった数）と SaigoTaihiYuzuri（最後にゆずった上忍の名前）。
@@ -314,9 +319,22 @@ local shikiKaisu = 0
 local kyotenKikiKaisu = 0
 -- 並びにある目標の指示の枠（#184。ほかの知らせで押し出さない。戦闘の外に出たらまとめて消す）と、出した回数（確認用の Attribute に書く）
 local mokuhyoOf: { [Frame]: boolean } = {}
+-- 残して出している目標の枠の記録（下の nokoshi。型の別名はローカルを増やさない）
+type Nokoshi = {
+	panel: Frame,
+	title: TextLabel,
+	text: string,
+	nokori: number,
+	miseta: number?,
+	gire: boolean,
+	ban: number,
+}
 -- 今の段の目標を残して出している枠（#159 の PM判断 2026-11-17 22:58。段階の目標のあるステージの、戦闘の出撃メンバーの間だけ。
 -- 1枠だけで、段が進んだら同じ枠の文を替える。mokuhyoOf にも入れる）
-local nokoshi: { panel: Frame, title: TextLabel, text: string }? = nil
+-- 枠は見えていた秒の合計が Config.luau の Mokuhyo 節の BunByo 秒に達したら消す（#201 の本人の依頼 2026-11-27）。nokori は
+-- 見せておける残りの秒、miseta は見せ始めた時刻（隠れている間は nil）、gire は時間で消したか（枠が消えても、今の段の文は
+-- text に覚えたままにする。nil に戻すと、届いた今の段の指示を Dankai.todokiOf が捨てる）、ban は消す予約の番号
+local nokoshi: Nokoshi? = nil
 -- 残して出している目標の文が次の段の文に替わった時刻（os.clock。#159 の PM判断 2026-11-19 09:45。この出撃でまだ替わって
 -- いなければ nil。戦闘の出撃メンバーの間から外れたら忘れる）
 local nokoshiSusunda: number? = nil
@@ -487,10 +505,11 @@ local fadeOut: (panel: Frame) -> ()
 
 -- 出しておける件数と、知らせ1件の幅。タッチの配置では読める大きさで出すので、件数を減らし、狭い画面では幅も狭める
 local function maxNotices(): number
-	-- 目標を残して出している間は、その1枠ぶん減らす（並びの高さを今までより伸ばさない）
+	-- 目標を残して出している間は、その1枠ぶん減らす（並びの高さを今までより伸ばさない）。時間で消した後は減らさない（#201）
+	local current = nokoshi
 	return Dankai.shiraseJogenOf(
 		if Ui.touchLayout().active then Config.TouchControls.HikeiNoticeMax else MAX_NOTICES,
-		nokoshi ~= nil
+		Dankai.nokoshiWakuOf(current ~= nil, current ~= nil and current.gire)
 	)
 end
 
@@ -865,7 +884,8 @@ end
 -- 数えると二重になって、上限 1 件のタッチの配置では伊賀2の戦闘の間ずっと札が出なかった。#159）
 local function gekihaMieruOf(): boolean
 	local shurui: { DaiEnshutsu.ShiraseShurui } = {}
-	local nokoshiPanel = if nokoshi then nokoshi.panel else nil
+	local current = nokoshi
+	local nokoshiPanel = if current then current.panel else nil
 	for _, panel in shown do
 		local labels = orikaeshiOf[panel]
 		if
@@ -880,10 +900,16 @@ local function gekihaMieruOf(): boolean
 	end
 	local fuda = gekiha.fuda
 	-- スマホの小さい画面では、連続撃破の数を枠に出さない（端に縮めた節目の文は出す。GekihaEnshutsu.fudaDasuOf）
-	-- タブレットのタッチの配置で、目標を残して出していて 2 段が入らない間は、札を見送る（Dankai.fudaNaraberuOf。#159）
+	-- タブレットのタッチの配置で、目標を残して出していて 2 段が入らない間は、札を見送る（Dankai.fudaNaraberuOf。#159）。
+	-- 目標の枠を時間で消した後は見送らない（#201）
 	return fuda ~= nil
 		and GekihaEnshutsu.fudaDasuOf(fuda, Ui.isSumaho())
-		and Dankai.fudaNaraberuOf(Ui.touchLayout().active, Ui.isSumaho(), niDanAki, nokoshi ~= nil)
+		and Dankai.fudaNaraberuOf(
+			Ui.touchLayout().active,
+			Ui.isSumaho(),
+			niDanAki,
+			Dankai.nokoshiWakuOf(current ~= nil, current ~= nil and current.gire)
+		)
 		and DaiEnshutsu.gekihaWakuOf(shurui, maxNotices())
 end
 
@@ -891,6 +917,10 @@ end
 -- 知らせか撃破の札が見えている間は隠し（並びを 1 段で使う。2 段目が操作ボタンに掛からないように）、消えたら戻す。タブレットの
 -- タッチの配置では、2 段が操作ボタンに掛からずに入る（niDanAki）なら見せたままにし、入らない間はほかの知らせが見えている間だけ
 -- 隠す（PM判断 2026-11-19）。隠しても枠は消さない（文と段の進みは今までどおり）。確認用に List の Attribute の NokoshiMieru に書く
+-- 見せておく秒（#201 の本人の依頼 2026-11-27）もここで数える。見え始めたら残りの秒で消す予約をし、隠れたら見えていた分を
+-- 残りから引いて予約をやめる（隠れている間は減らさない。Dankai.bunNokoriOf）。残りが尽きたら、ほかの知らせと同じに薄くして
+-- 消す（fadeOut）。消した枠は、段が替わるか今の段の指示が届いたら nokoshiKimeru が出し直す。List の Attribute の
+-- NokoshiJikanGire に時間で消したかを書き、消し始めたら NokoshiMieru は false にする
 local function nokoshiMieruKimeru()
 	local current = nokoshi
 	if not current or not current.panel.Parent then
@@ -914,6 +944,29 @@ local function nokoshiMieruKimeru()
 	if current.panel.Visible ~= mieru then
 		current.panel.Visible = mieru
 	end
+	if current.gire then
+		-- 時間で消している途中（薄くなっていく間）。数え直さない
+		mieru = false
+	elseif mieru and current.miseta == nil then
+		current.miseta = os.clock()
+		current.ban += 1
+		local ban = current.ban
+		task.delay(current.nokori, function()
+			if nokoshi ~= current or current.ban ~= ban or current.gire then
+				return
+			end
+			current.nokori = 0
+			current.miseta = nil
+			current.gire = true
+			list:SetAttribute("NokoshiJikanGire", true)
+			list:SetAttribute("NokoshiMieru", false)
+			fadeOut(current.panel)
+		end)
+	elseif not mieru and current.miseta ~= nil then
+		current.nokori = Dankai.bunNokoriOf(current.nokori, current.miseta, os.clock())
+		current.miseta = nil
+		current.ban += 1
+	end
 	list:SetAttribute("NokoshiMieru", mieru)
 end
 
@@ -927,11 +980,13 @@ end
 
 local function taihiYuzuruIma(name: string): boolean
 	local susunda = nokoshiSusunda
+	local current = nokoshi
+	-- 目標の枠を時間で消した後は、ゆずらせない（守る枠が無い。#201）
 	return Dankai.taihiYuzuruOf(
 		Ui.touchLayout().active,
 		Ui.isSumaho(),
 		niDanAki,
-		nokoshi ~= nil,
+		Dankai.nokoshiWakuOf(current ~= nil, current ~= nil and current.gire),
 		if susunda then os.clock() - susunda else nil,
 		taihiSetsumeiIma(name)
 	)
@@ -955,11 +1010,12 @@ end
 -- 待っていた退避の知らせを、待つ秒が過ぎても出さずに持っておくか（Dankai.taihiMotsuOf。#159 の PM判断 2026-11-19 11:45）
 local function taihiMotsuIma(name: string): boolean
 	local susunda = nokoshiSusunda
+	local current = nokoshi
 	return Dankai.taihiMotsuOf(
 		Ui.touchLayout().active,
 		Ui.isSumaho(),
 		niDanAki,
-		nokoshi ~= nil,
+		Dankai.nokoshiWakuOf(current ~= nil, current ~= nil and current.gire),
 		if susunda then os.clock() - susunda else nil,
 		taihiSerifuMachiIma(name)
 	)
@@ -3186,6 +3242,7 @@ local function showGundan(notice: GundanNotice.Notice)
 	end
 	-- 段の進み（workspace の Attribute）は、知らせの次のコマに届くことがある（2026-11-19 の Studio。待たずに出すと、退避の
 	-- 知らせが 1 コマだけ出て消え、先に出ていたほかの知らせも押し出した）。ゆずるかもしれない間は、少し待ってから決める
+	-- 目標の枠を時間で消した後（#201）も待つ（段の進みが後から届くと、消えていた枠が出し直される）
 	if
 		yuzureru
 		and not taihiYuzuruIma(notice.name)
@@ -3256,15 +3313,19 @@ local function showKyotenKiki(names: { string })
 end
 
 -- 今の段の目標（#159。workspace の Attribute の Dankai.MOKUHYO_ATTRIBUTE）を、知らせの並びに残して出すかを決め直す。
--- 段階の目標のあるステージの、戦闘の出撃メンバーの間だけ、目標の指示と同じ金の帯の枠を1つ出しておく（消す予約をしない）。
+-- 段階の目標のあるステージの、戦闘の出撃メンバーの間だけ、目標の指示と同じ金の帯の枠を1つ出しておく（showPanel の消す予約はやめる）。
 -- 段が進んだら同じ枠の文を替え、全部済むか戦闘の出撃メンバーの間から外れたら消す。音は鳴らさない（届いた指示が鳴らす）。
 -- 確認用に、List の Attribute の NokoshiMokuhyo に残している文（無ければ空）、枠の Attribute の Nokoshi に true を書く。
+-- 枠は出しっぱなしにせず、見えていた秒の合計が Config.luau の Mokuhyo 節の BunByo 秒に達したら消す（#201 の本人の依頼
+-- 2026-11-27。数えるのは nokoshiMieruKimeru）。段が替わった時と、今の段の指示が届いた時（todoki が Oto。showMokuhyo が渡す）は、
+-- 初めから見せ直す。イベントシーンから戻った時は枠を作り直すので、同じ秒数だけもう 1 回見せる（今の目標の確かめ直し）。
 -- 枠は、作った順に関係なく並びの一番下に置く（上が知らせ・札、下が目標）。イベントシーンの後など、知らせが見えている間に
 -- 作り直した枠が知らせより上に入ると、スマホの小さい画面で隠した枠を置き場所の計算が 1 段と数え、下の秘計の知らせを 2 段目
 -- とみなして絞っていた（844×390 で会話の枠の下の知らせの幅が 274 → 236px。2026-11-19 の Studio）
-local function nokoshiKimeru()
+local function nokoshiKimeru(todoki: Dankai.Todoki?)
 	local current = nokoshi
-	if current and not current.panel.Parent then
+	-- 時間で消した枠（gire。#201）は、枠が無くても今の段の文として覚えておく
+	if current and not current.panel.Parent and not current.gire then
 		current = nil
 		nokoshi = nil
 	end
@@ -3273,28 +3334,58 @@ local function nokoshiKimeru()
 		nokoshiSusunda = nil
 		if current then
 			nokoshi = nil
-			remove(current.panel)
+			if current.panel.Parent then
+				remove(current.panel)
+			end
 		end
-	elseif current then
-		if current.text ~= text then
+	else
+		local kawatta = current ~= nil and current.text ~= text
+		if current and kawatta then
 			current.text = text
-			current.title.Text = text
 			-- 段が進んだ（次の段の文に替わった）。少しの間、会話の枠が説明している退避の知らせより新しい目標を先に見せる
 			nokoshiSusunda = os.clock()
 		end
-	else
-		local panel, title, detailLabel = showPanel(text, "", MOKUHYO_COLOR, false, true, "Tsujo", true, false, true)
-		panel:SetAttribute("KieruJikoku", nil)
-		panel:SetAttribute("Nokoshi", true)
-		title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
-		detailLabel.Visible = false
-		nokoshi = { panel = panel, title = title, text = text }
-		-- 残す枠の分、出しておける件数が1つ減る
-		afureWoKesu()
-		-- 残す枠ができたので、撃破の札の枠を決め直す（showPanel の中の決め直しは、残す枠を覚える前。#159）
-		refreshGekiha()
+		-- 段が替わった・今の段の指示が届いた（todoki。showMokuhyo が渡す）なら、BunByo 秒の初めから見せ直す（#201）
+		local misenaosu = Dankai.bunMisenaosuOf(kawatta, todoki)
+		if current and not current.gire then
+			if kawatta then
+				current.title.Text = text
+			end
+			if misenaosu then
+				-- 見せ始めた時刻を忘れると、下の nokoshiMieruKimeru が残りの秒で消す予約を取り直す
+				current.nokori = Config.Mokuhyo.BunByo
+				current.miseta = nil
+				current.ban += 1
+			end
+		elseif not current or misenaosu then
+			-- 枠を作る（初めてと、時間で消した後の見せ直し。消えかけの枠が残っていれば先に片付ける）
+			if current and current.panel.Parent then
+				remove(current.panel)
+			end
+			local panel, title, detailLabel =
+				showPanel(text, "", MOKUHYO_COLOR, false, true, "Tsujo", true, false, true)
+			panel:SetAttribute("KieruJikoku", nil)
+			panel:SetAttribute("Nokoshi", true)
+			title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
+			detailLabel.Visible = false
+			nokoshi = {
+				panel = panel,
+				title = title,
+				text = text,
+				nokori = Config.Mokuhyo.BunByo,
+				miseta = nil,
+				gire = false,
+				ban = if current then current.ban + 1 else 0,
+			}
+			-- 残す枠の分、出しておける件数が1つ減る
+			afureWoKesu()
+			-- 残す枠ができたので、撃破の札の枠を決め直す（showPanel の中の決め直しは、残す枠を覚える前。#159）
+			refreshGekiha()
+		end
 	end
+	local ima = nokoshi
 	list:SetAttribute("NokoshiMokuhyo", text or "")
+	list:SetAttribute("NokoshiJikanGire", ima ~= nil and ima.gire)
 	nokoshiMieruKimeru()
 	taihiYuzuriMiru()
 end
@@ -3308,6 +3399,10 @@ local function showMokuhyo(taisho: string, text: string, serifuId: string?)
 	if serifuId and DANKAI_MOKUHYO[serifuId] then
 		nokoshiKimeru()
 		todoki = Dankai.todokiOf(true, text, if nokoshi then nokoshi.text else nil)
+		if todoki == "Oto" then
+			-- 今の段の指示が届いた。目標の枠を BunByo 秒の初めから見せ直す（時間で消えていたら出し直す。#201）
+			nokoshiKimeru(todoki)
+		end
 	end
 	if todoki == "Suteru" then
 		-- この指示で出した丸い強調だけをやめる（出ている今の段の指示の輪は消さない）
@@ -3320,6 +3415,8 @@ local function showMokuhyo(taisho: string, text: string, serifuId: string?)
 		nokoshi.panel:SetAttribute("Mokuhyo", taisho)
 	else
 		local panel, title, detailLabel = showPanel(text, "", MOKUHYO_COLOR, false, true, "Tsujo", true)
+		-- 目標の文は、ほかの知らせの秒数（Hikei 節の NoticeTime）でなく BunByo 秒で消す（段のあるステージと同じ秒数。#201）
+		scheduleFade(panel, Config.Mokuhyo.BunByo)
 		panel:SetAttribute("Mokuhyo", taisho)
 		title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 		detailLabel.Visible = false
@@ -3345,6 +3442,7 @@ local function mokuhyoKesu()
 	end
 	list:SetAttribute("NokoshiMokuhyo", "")
 	list:SetAttribute("NokoshiMieru", false)
+	list:SetAttribute("NokoshiJikanGire", false)
 	SoundPlayer.stopUi(Mokuhyo.OTO)
 	MokuhyoKanri.kesu()
 end

@@ -22,6 +22,9 @@
 -- - 丸い強調は、ミニマップの対象の将の丸に重ね、描き直すたびに将の今の位置を追う（別の将や拠点は示さない）。出してから
 --   MaruTime 秒で消し、対象が倒れた・最終離脱した・戦闘のフェーズを離れたら、その時に消す（maruJotaiOf・maruTsuzuku）
 -- - 効果音は登録済みの音から選んだ仮の音（OTO）。戦闘のフェーズを離れたら止める
+-- - 文は出してから Config.luau の Mokuhyo 節の BunByo 秒で消す（#201 の本人の依頼 2026-11-27。段階の目標の残す枠と同じ秒数）
+-- - 今の目標の対象は、済むまで戦場の光で示す（#201。hikariTaishoOf。段階の目標のあるステージは今の段のまだ済んでいない
+--   対象の全部、無いステージは出した目標の対象のうち最終離脱していない将。ステージ ID では分けない）。丸い強調は今までどおり
 -- - 再出撃では、サーバーが送った記録と Attribute を空にする（new）
 --
 -- 先に済ませる段階（#184 の PM判断 2026-11-12。物語の因果を崩さない）
@@ -574,6 +577,85 @@ function Mokuhyo.maruJotaiOf(keika: number): MaruJotai?
 		bairitsu = p.MaruBairitsu[1] + (p.MaruBairitsu[2] - p.MaruBairitsu[1]) * susumi,
 		koi = 1 - u,
 	}
+end
+
+-- 戦場の光（#201 の本人の依頼 2026-11-27）で示す、今の目標のまだ済んでいない対象（拠点か将の ID。ID の順）。
+-- ステージ ID では分けず、段階の目標のあるステージかは今の段の文で決める。
+-- - dankaiBun は今の段の目標の文（workspace の Attribute の Dankai.MOKUHYO_ATTRIBUTE）。空でない文字列なら段階の目標のある
+--   ステージで、対象は今の段のまだ済んでいない全部（dankaiTaisho。Dankai.TAISHO_ATTRIBUTE を Dankai.taishoOfText で読んだ集合。
+--   サーバーが撃破・制圧のたびに済んだ対象を外す）
+-- - 空なら、この出撃で出した目標の対象（teiji。出した順。MokuhyoKanri が覚える）のうち、最終離脱していない（owari に無い）将
+function Mokuhyo.hikariTaishoOf(
+	dankaiBun: unknown,
+	dankaiTaisho: { [string]: boolean },
+	teiji: { string },
+	owari: { [string]: boolean }
+): { string }
+	local result: { string } = {}
+	if type(dankaiBun) == "string" and dankaiBun ~= "" then
+		for id, value in dankaiTaisho do
+			if value then
+				table.insert(result, id)
+			end
+		end
+	else
+		for _, id in teiji do
+			if not owari[id] and not table.find(result, id) then
+				table.insert(result, id)
+			end
+		end
+	end
+	table.sort(result)
+	return result
+end
+
+-- 出した目標の対象（hikariTaishoOf の teiji）を、フェーズ phase（PartyState。届く前は nil）の間も覚えておくか。戦闘と、戦闘の
+-- 途中のイベントシーンの間だけ。決着・リザルト・ロビーで忘れる（次の出撃へ持ち越さない。MokuhyoKanri は、戦闘の出撃メンバーの
+-- 間から外れたときの kesu でも忘れる）
+function Mokuhyo.hikariOboeruOf(phase: string?): boolean
+	return phase == "Battle" or phase == "EventScene"
+end
+
+-- 将の光を今出すか。health は将の体力（ReplicatedStorage.Jonin の Attribute）。倒れて戦場にいない間（一時退避して
+-- 再出撃を待っている間）は出さず、戻ったらまた出す（最終離脱は hikariTaishoOf が対象から外す）
+function Mokuhyo.hikariShoDasuOf(health: unknown): boolean
+	return type(health) == "number" and health > 0
+end
+
+-- 光の濃さの係数（0 は近くて薄くする、1 は遠くてそのまま）。kyori は、カメラと自分の体のうち近いほうから光の軸までの
+-- 水平の距離（スタッド）。ChikaKyori 以内は 0、そこから ChikaHaba 離れる間に 1 へ戻す（戦闘の邪魔にしない）
+function Mokuhyo.hikariChikasaOf(kyori: number): number
+	local p = Config.Mokuhyo.Hikari
+	if kyori ~= kyori then
+		return 1
+	end
+	return math.clamp((kyori - p.ChikaKyori) / p.ChikaHaba, 0, 1)
+end
+
+-- 元の透明度 toumei の光の、距離 kyori での透明度。近いほど ChikaToumei へ寄せる（元がそれより薄ければそのまま）
+function Mokuhyo.hikariToumeiOf(toumei: number, kyori: number): number
+	local chika = math.max(Config.Mokuhyo.Hikari.ChikaToumei, toumei)
+	local chikasa = Mokuhyo.hikariChikasaOf(kyori)
+	-- 両端（近い・遠い）で、元の値と ChikaToumei がそのまま出る形にする
+	return toumei * chikasa + chika * (1 - chikasa)
+end
+
+-- 柱の太さ（スタッド）。元の太さ futosa を、カメラから光の軸までの水平の距離 kyori に EnkeiFutosa を掛けた太さまで太くする
+-- （遠くても画面の上で同じくらいの幅に見える。FutosaMax まで）。近くでは元の太さのまま
+function Mokuhyo.hikariFutosaOf(futosa: number, kyori: number): number
+	local p = Config.Mokuhyo.Hikari
+	if kyori ~= kyori then
+		return futosa
+	end
+	return math.clamp(kyori * p.EnkeiFutosa, futosa, math.max(futosa, p.FutosaMax))
+end
+
+-- 拠点の地面の円の、出してから keika 秒・距離 kyori での透明度。MeimetsuShuki 秒で EnToumei の濃い時と薄い時を
+-- なめらかに行き来する（ゆっくりした明滅）
+function Mokuhyo.hikariEnToumeiOf(keika: number, kyori: number): number
+	local p = Config.Mokuhyo.Hikari
+	local nami = 0.5 - 0.5 * math.cos(2 * math.pi * (keika % p.MeimetsuShuki) / p.MeimetsuShuki)
+	return Mokuhyo.hikariToumeiOf(p.EnToumei[1] + (p.EnToumei[2] - p.EnToumei[1]) * nami, kyori)
 end
 
 -- 表の誤りを並べる（文が無い・ID が重なる・対象の将がそのステージにいない・きっかけが無い）。誤りが無ければ空
