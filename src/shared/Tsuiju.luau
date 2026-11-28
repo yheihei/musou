@@ -139,12 +139,11 @@ function Tsuiju.butaiIdOf(characterId: string): string
 	return `Goei{characterId}`
 end
 
--- 名札の文。部隊を持つ人物は表示名の後ろに残りの兵数を書く（「令 兵20」。部隊が全滅したら「兵0」）。heisu が nil なら表示名だけ
-function Tsuiju.nameTagOf(displayName: string, heisu: number?): string
-	if heisu == nil then
-		return displayName
-	end
-	return `{displayName} 兵{math.max(math.floor(heisu), 0)}`
+-- 名札の文。部隊を持つ人物も表示名だけ（#200 の本人の依頼 2026-11-27「名前の後に兵数を表示しているけど、あれはいらない。
+-- 伊賀1と同じように名前だけでいい」。前は「令 兵20」と残りの兵数を書いた）。残りの兵数は、両軍総兵力の味方軍の数
+-- （Gundan.sotoHeiOf）と、体の Attribute の Heisu、窓口 DumpTsuiju で読める
+function Tsuiju.nameTagOf(displayName: string): string
+	return displayName
 end
 
 -- 部隊の位置 (x, z) から hani 以内に、出撃メンバーの位置 members のどれかがあるか（部隊を交戦させる条件。境目は入る）

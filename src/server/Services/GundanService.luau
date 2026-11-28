@@ -337,11 +337,29 @@ local function notifyChanges(current: Gundan.State)
 	end
 end
 
--- 総兵力と、部隊と上忍の軍団の様子を複製する
+-- 帳簿の外の部隊（付いてくる人物の部隊とハヤテの直属隊。ButaiService の goei）の、軍 gun の今の兵の合計（#200。
+-- Gundan.sotoHeiOf）。sotoShoki は、この出撃で見た一番多い数（補充が無いので、開始時の数）
+GundanService.sotoShoki = {} :: { [Gun.Gun]: number }
+function GundanService.sotoHei(gun: Gun.Gun): number
+	local soto = {}
+	for _, butai in ButaiService.list() do
+		if ButaiService.goeiOf(butai.id) ~= nil then
+			table.insert(soto, butai)
+		end
+	end
+	local total = Gundan.sotoHeiOf(soto, gun)
+	GundanService.sotoShoki[gun] = math.max(GundanService.sotoShoki[gun] or 0, total)
+	return total
+end
+
+-- 総兵力と、部隊と上忍の軍団の様子を複製する。総兵力は、帳簿の総兵力に帳簿の外の部隊の兵を足した数（#200）
 local function publish(current: Gundan.State)
 	workspace:SetAttribute(GundanService.SHIKEN_ATTRIBUTE, true)
 	for _, gun in Gun.list do
-		workspace:SetAttribute(GundanService.SOHEIRYOKU_ATTRIBUTES[gun], Gundan.soheiryokuOf(current, gun))
+		workspace:SetAttribute(
+			GundanService.SOHEIRYOKU_ATTRIBUTES[gun],
+			Gundan.soheiryokuOf(current, gun) + GundanService.sotoHei(gun)
+		)
 	end
 	local butaiFolder = ReplicatedStorage:FindFirstChild(ButaiService.FOLDER)
 	if butaiFolder then
@@ -1079,6 +1097,7 @@ local function clear()
 	table.clear(shiraseKiroku)
 	table.clear(kikanchuOf)
 	table.clear(GundanService.sakiShirase)
+	table.clear(GundanService.sotoShoki)
 	table.clear(tankiYosu)
 	ZoenService.clear()
 	elapsed = 0
@@ -1279,6 +1298,8 @@ local function describe(): { [string]: any }
 	local sonmo = {}
 	local shoki = {}
 	local musho = {}
+	local soto: { [string]: number } = {}
+	local sotoShoki: { [string]: number } = {}
 	for _, gun in Gun.list do
 		local total = Gundan.gunSonmoOf(current, gun)
 		local goukei = 0
@@ -1292,7 +1313,10 @@ local function describe(): { [string]: any }
 			Saiki = total.Saiki,
 			goukei = goukei,
 		}
-		shoki[gun] = Gundan.shokiOf(current, gun)
+		-- 帳簿の外の部隊（#200）の今の兵と、開始時の兵。開始時の総兵力にも足す（損耗の内訳 sonmo は帳簿の分だけ）
+		soto[gun] = GundanService.sotoHei(gun)
+		sotoShoki[gun] = GundanService.sotoShoki[gun] or 0
+		shoki[gun] = Gundan.shokiOf(current, gun) + sotoShoki[gun]
 		local mushoGoukei = 0
 		for _, gundan in Gundan.list(current) do
 			if gundan.gun == gun then
@@ -1325,15 +1349,19 @@ local function describe(): { [string]: any }
 	for kyotenId, seconds in current.kiroku.shubiFuka do
 		shubiFuka[kyotenId] = round(seconds)
 	end
-	local mikatagun = Gundan.soheiryokuOf(current, "Mikatagun")
-	local tekigun = Gundan.soheiryokuOf(current, "Tekigun")
+	-- 画面の総兵力と同じ数（帳簿の総兵力 + 帳簿の外の部隊の兵。#200）
+	local mikatagun = Gundan.soheiryokuOf(current, "Mikatagun") + soto.Mikatagun
+	local tekigun = Gundan.soheiryokuOf(current, "Tekigun") + soto.Tekigun
 	return {
 		active = true,
 		stage = stageId,
 		-- 出撃（帳簿を作った時）からの秒数
 		jikoku = round(now - startedAt),
 		soheiryoku = { Mikatagun = mikatagun, Tekigun = tekigun },
-		sa = Gundan.saText(Gundan.saOf(current)),
+		-- 総兵力のうち、帳簿の外の部隊（付いてくる人物の部隊とハヤテの直属隊）の今の兵と、開始時の兵
+		soto = soto,
+		sotoShoki = sotoShoki,
+		sa = Gundan.saText(mikatagun - tekigun),
 		-- 開始時の総兵力と、総兵力の減りの内訳（理由ごとの損耗の合計。開始時 − 合計 = 今の総兵力。拠点の兵を切り離す間は
 		-- 上忍の軍団だけ）と、拠点が無償で出した兵の合計（全軍団。総兵力には入らない）
 		shoki = shoki,

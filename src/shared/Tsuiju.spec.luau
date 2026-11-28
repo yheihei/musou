@@ -440,16 +440,13 @@ test(
 )
 
 test(
-	"人物の部隊は兵数が有限で、名札に残りの兵数を書く。出撃メンバーが範囲にいる間だけ交戦する（#159）",
+	"人物の部隊は兵数が有限で、名札は表示名だけ（#200）。出撃メンバーが範囲にいる間だけ交戦する（#159）",
 	function()
 		local butai = params.Butai
 		expect(Tsuiju.butaiIdOf("KariRei")).toBe("GoeiKariRei")
 		expect(Tsuiju.butaiIdOf("KariRei") == Tsuiju.butaiIdOf("KariYui")).toBe(false)
-		expect(Tsuiju.nameTagOf("令", nil)).toBe("令")
-		expect(Tsuiju.nameTagOf("令", 20)).toBe("令 兵20")
-		expect(Tsuiju.nameTagOf("令", 0)).toBe("令 兵0")
-		expect(Tsuiju.nameTagOf("令", -3)).toBe("令 兵0")
-		expect(Tsuiju.nameTagOf("令", 7.9)).toBe("令 兵7")
+		expect(Tsuiju.nameTagOf("令")).toBe("令")
+		expect(string.find(Tsuiju.nameTagOf("結"), "兵", 1, true)).toBe(nil)
 		-- 誰もいなければ交戦しない（離席だけで兵は減らない）。境目は入る
 		expect(Tsuiju.chikaiKa(0, 0, {}, butai.SentoHani)).toBe(false)
 		expect(Tsuiju.chikaiKa(0, 0, { { x = butai.SentoHani, z = 0 } }, butai.SentoHani)).toBe(true)

@@ -1052,6 +1052,20 @@ function Gundan.soheiryokuOf(state: State, gun: Gun.Gun): number
 	return total
 end
 
+-- 帳簿の外の部隊（付いてくる人物の部隊とハヤテの直属隊。Stages.luau の goeiButai。将なし・補充なし）の、軍 gun の兵の合計
+-- （#200 の本人の依頼 2026-11-27「味方の総兵力がずっと0のままなのを、ちゃんと今いる味方の兵数で表示してほしい」）。
+-- 伊賀2 の味方軍は上忍の軍団を持たず、人物の部隊は帳簿に入らないので、帳簿だけの総兵力は 0 のままだった。
+-- 画面と窓口の総兵力は、帳簿の総兵力（soheiryokuOf）にこの数を足す。補充が無いので増えない。拠点の守備は今までどおり入れない
+function Gundan.sotoHeiOf(list: { { gun: Gun.Gun, heisu: number } }, gun: Gun.Gun): number
+	local total = 0
+	for _, butai in list do
+		if butai.gun == gun then
+			total += math.max(butai.heisu, 0)
+		end
+	end
+	return total
+end
+
 -- 軍の開始時の総兵力。その軍の数える軍団（kazoeru）の開始時の残兵力の合計（後から足した伏兵などの部隊は予備兵から出すので変わらない）
 function Gundan.shokiOf(state: State, gun: Gun.Gun): number
 	local total = 0

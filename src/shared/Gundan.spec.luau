@@ -2406,6 +2406,33 @@ test(
 )
 
 test(
+	"帳簿の外の部隊の兵は、軍ごとに今の兵数を足す。伊賀2 の味方軍は帳簿だけだと 0 で、人物の部隊とハヤテの直属隊の兵で数える（#200）",
+	function()
+		local mugen = table.clone(PARAMS)
+		mugen.KyotenHojuMugen = true
+		local state = Gundan.forStage("Iga2Shin", mugen) :: Gundan.State
+		-- 伊賀2 の味方軍は上忍の軍団を持たない（本陣と味方拠点の守備だけ）ので、帳簿の総兵力は 0
+		expect(Gundan.soheiryokuOf(state, "Mikatagun")).toBe(0)
+		-- 令・結・餡音・紫苑・アトザの部隊とハヤテの直属隊（各 40）
+		local soto: { { gun: "Mikatagun" | "Tekigun", heisu: number } } = {}
+		for _ = 1, 6 do
+			table.insert(soto, { gun = "Mikatagun", heisu = Config.Tsuiju.Butai.Heisu })
+		end
+		expect(Gundan.sotoHeiOf(soto, "Mikatagun")).toBe(240)
+		expect(Gundan.sotoHeiOf(soto, "Tekigun")).toBe(0)
+		-- 減った分だけ減り、全滅した部隊は 0（負の数は足さない）
+		soto[1].heisu = 12
+		soto[2].heisu = 0
+		soto[3].heisu = -3
+		expect(Gundan.sotoHeiOf(soto, "Mikatagun")).toBe(12 + 40 * 3)
+		-- 帳簿の外の部隊が無いステージ（伊賀1）は 0 を足すだけで、総兵力は今までどおり
+		expect(Gundan.sotoHeiOf({}, "Mikatagun")).toBe(0)
+		local iga1 = Gundan.forStage("Iga1", mugen) :: Gundan.State
+		expect(Gundan.soheiryokuOf(iga1, "Mikatagun") > 0).toBe(true)
+	end
+)
+
+test(
 	"伊賀2 の新しい配置: 敵軍の軍団は予備兵 0 で始まり、拠点の守備は伊賀1 と同じく無償で補充される。総兵力は将の軍団だけ。ほかのステージは今までどおり（#159）",
 	function()
 		-- 本番の設定と同じく、拠点の兵を帳簿から切り離す

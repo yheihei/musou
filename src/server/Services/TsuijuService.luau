@@ -1147,14 +1147,14 @@ local function hitoSusumeru(
 	end
 end
 
--- 名札の文を、表示名と部隊の残りの兵数に合わせる（体を出し直した後も。部隊を持たない人物は表示名だけ）
+-- 名札の文を表示名に合わせ（#200。兵数は書かない）、部隊の残りの兵数を体の Attribute の Heisu に書く（体を出し直した後も）
 local function nafuda(kiroku: Kiroku, karada: Karada)
 	local heisu = kiroku.heisu
 	if heisu == nil then
 		return
 	end
 	local character = Characters.get(kiroku.hito.id)
-	local text = Tsuiju.nameTagOf(if character then character.displayName else kiroku.hito.id, heisu)
+	local text = Tsuiju.nameTagOf(if character then character.displayName else kiroku.hito.id)
 	if Appearance.nameTagTextOf(karada.model) ~= text then
 		Appearance.setNameTagText(karada.model, text)
 	end
