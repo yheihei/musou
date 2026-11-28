@@ -147,6 +147,9 @@ export type AddSpec = {
 	-- 付いてくる人物の部隊なら、その人物のキャラクター ID（#159 の PM判断 2026-11-21 18:58。表示名を「{人物の名前}の隊」にし、
 	-- 交戦を待つ状態（setKosenMachi）で足す。拠点の攻め手・守り手と帳簿の照合には数えない）
 	goei: string?,
+	-- 付いてくる人物の部隊で、人物がまだ戦場に出ていない（出番の前）か（Tsuiju.debanMaeKa。#200）。true の間は両軍総兵力に
+	-- 数えない（setDebanMae で切り替える。省くと数える）
+	debanMae: boolean?,
 }
 
 -- 部隊の交戦の様子（窓口の DumpKosenKotai の確認用。kosenDetail）
@@ -243,6 +246,8 @@ local zoenOf: { [string]: string } = {}
 -- 決める対象にしない。TsuijuService が、出撃メンバーが近くにいる間だけ外す）
 local goeiOf: { [string]: string } = {}
 local kosenMachi: { [string]: boolean } = {}
+-- 人物がまだ戦場に出ていない（出番の前の）部隊（#200。true の間は両軍総兵力に数えない。TsuijuService が人物が付いた時に外す）
+local debanMae: { [string]: boolean } = {}
 -- 部隊 ID から引く、兵数の下限（囲まれている人物の部隊。交戦でも個体の撃破でも、これより下へ減らさない。TsuijuService が
 -- 助けられる前だけ置く。#159 の PM判断 2026-11-27 17:10 の do 2）
 local heisuKagen: { [string]: number } = {}
@@ -547,6 +552,7 @@ function ButaiService.add(spec: AddSpec): Butai.Butai?
 		displayNames[butaiId] = ButaiJotai.goeiNameOf(if hito then hito.displayName else goei)
 		goeiOf[butaiId] = goei
 		kosenMachi[butaiId] = true
+		debanMae[butaiId] = if spec.debanMae then true else nil
 	end
 	speedOf[butaiId] = spec.speed
 	table.insert(butaiList, butai)
@@ -639,6 +645,7 @@ function ButaiService.remove(id: string, mode: RemoveMode?): boolean
 	zoenOf[id] = nil
 	goeiOf[id] = nil
 	kosenMachi[id] = nil
+	debanMae[id] = nil
 	heisuKagen[id] = nil
 	speedOf[id] = nil
 	-- 岩の手前で止めた回数と横切った回数は、窓口で読めるよう出撃の終わりまで残す（同じ部隊 ID で作り直す部隊は続けて数える）
@@ -676,6 +683,20 @@ function ButaiService.setKosenMachi(id: string, machi: boolean): boolean
 		stopKosen(id)
 	end
 	publish(butai)
+	return true
+end
+
+-- 部隊の人物がまだ戦場に出ていない（出番の前）か（#200。付いてくる人物の部隊だけ。ほかの部隊は false）
+function ButaiService.debanMaeOf(id: string): boolean
+	return debanMae[id] == true
+end
+
+-- 部隊の人物が出番の前か（mae が true）を置く。true の間は、両軍総兵力に数えない（GundanService.sotoHei）。部隊がいなければ false
+function ButaiService.setDebanMae(id: string, mae: boolean): boolean
+	if not find(id) then
+		return false
+	end
+	debanMae[id] = if mae then true else nil
 	return true
 end
 
@@ -1129,6 +1150,7 @@ local function clear()
 	table.clear(zoenOf)
 	table.clear(goeiOf)
 	table.clear(kosenMachi)
+	table.clear(debanMae)
 	table.clear(speedOf)
 	table.clear(iwaTomariOf)
 	table.clear(iwaTomattaOf)
@@ -1707,6 +1729,8 @@ local function describe(butai: Butai.Butai): { [string]: any }
 		-- 付いてくる人物の部隊（#159）の人物と、交戦を待っているか
 		goei = goeiOf[butai.id],
 		kosenMachi = if kosenMachi[butai.id] then true else nil,
+		-- 人物が出番の前で、両軍総兵力に数えていないか（#200）
+		debanMae = if debanMae[butai.id] then true else nil,
 		heisuKagen = heisuKagen[butai.id],
 		speed = speedOf[butai.id],
 		-- 待つか動く理由（Attribute の Riyu）と判断が目指す拠点、撤退で交戦から離れている残りの秒数と離れた相手

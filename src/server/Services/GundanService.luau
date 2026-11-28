@@ -338,18 +338,25 @@ local function notifyChanges(current: Gundan.State)
 end
 
 -- 帳簿の外の部隊（付いてくる人物の部隊とハヤテの直属隊。ButaiService の goei）の、軍 gun の今の兵の合計（#200。
--- Gundan.sotoHeiOf）。sotoShoki は、この出撃で見た一番多い数（補充が無いので、開始時の数）
+-- Gundan.sotoHeiOf）。人物がまだ戦場に出ていない（出番の前の）部隊は数えず、人物が付いた時から足す（ButaiService.debanMaeOf。
+-- #200 の PM判断 2026-11-28）。sotoShoki は、数えた部隊ごとの、この出撃で見た一番多い兵数（sotoSaidai。補充が無いので、数え
+-- 始めた時の兵数）の合計。開始時の数で、出番の前だった部隊が加わるとその分だけ増える（全滅した部隊の分も残す）
 GundanService.sotoShoki = {} :: { [Gun.Gun]: number }
+GundanService.sotoSaidai = {} :: { [string]: number }
 function GundanService.sotoHei(gun: Gun.Gun): number
-	local soto = {}
+	local soto: { { gun: Gun.Gun, heisu: number, debanMae: boolean? } } = {}
 	for _, butai in ButaiService.list() do
 		if ButaiService.goeiOf(butai.id) ~= nil then
-			table.insert(soto, butai)
+			local debanMae = ButaiService.debanMaeOf(butai.id)
+			table.insert(soto, { gun = butai.gun, heisu = butai.heisu, debanMae = debanMae })
+			local mae = GundanService.sotoSaidai[butai.id] or 0
+			if butai.gun == gun and not debanMae and butai.heisu > mae then
+				GundanService.sotoSaidai[butai.id] = butai.heisu
+				GundanService.sotoShoki[gun] = (GundanService.sotoShoki[gun] or 0) + butai.heisu - mae
+			end
 		end
 	end
-	local total = Gundan.sotoHeiOf(soto, gun)
-	GundanService.sotoShoki[gun] = math.max(GundanService.sotoShoki[gun] or 0, total)
-	return total
+	return Gundan.sotoHeiOf(soto, gun)
 end
 
 -- 総兵力と、部隊と上忍の軍団の様子を複製する。総兵力は、帳簿の総兵力に帳簿の外の部隊の兵を足した数（#200）
@@ -1098,6 +1105,7 @@ local function clear()
 	table.clear(kikanchuOf)
 	table.clear(GundanService.sakiShirase)
 	table.clear(GundanService.sotoShoki)
+	table.clear(GundanService.sotoSaidai)
 	table.clear(tankiYosu)
 	ZoenService.clear()
 	elapsed = 0
@@ -1358,7 +1366,8 @@ local function describe(): { [string]: any }
 		-- 出撃（帳簿を作った時）からの秒数
 		jikoku = round(now - startedAt),
 		soheiryoku = { Mikatagun = mikatagun, Tekigun = tekigun },
-		-- 総兵力のうち、帳簿の外の部隊（付いてくる人物の部隊とハヤテの直属隊）の今の兵と、開始時の兵
+		-- 総兵力のうち、帳簿の外の部隊（付いてくる人物の部隊とハヤテの直属隊）の今の兵と、開始時の兵。人物がまだ戦場に
+		-- 出ていない部隊は、人物が付くまでどちらにも入れない（#200）
 		soto = soto,
 		sotoShoki = sotoShoki,
 		sa = Gundan.saText(mikatagun - tekigun),

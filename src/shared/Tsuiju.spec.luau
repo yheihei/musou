@@ -3,6 +3,7 @@ local Butai = require("./Butai")
 local Characters = require("./Characters")
 local Config = require("./Config")
 local Dankai = require("./Dankai")
+local Gundan = require("./Gundan")
 local Tsuiju = require("./Tsuiju")
 local testkit = require("@testkit")
 
@@ -301,6 +302,43 @@ test(
 			KariShion = true,
 			Atoza = false,
 		})
+	end
+)
+
+test(
+	"まだ戦場に出ていない人物の部隊は総兵力に数えない。囲まれている人物は付く前から数え、駆けつける人物は付いた時から数える（#200）",
+	function()
+		-- 囲まれている人物は、助けられる前から戦場で戦っている（出番の前ではない）
+		expect(Tsuiju.debanMaeKa(true, false)).toBe(false)
+		expect(Tsuiju.debanMaeKa(true, true)).toBe(false)
+		-- 囲まれていない人物は、付くまでが出番の前
+		expect(Tsuiju.debanMaeKa(nil, false)).toBe(true)
+		expect(Tsuiju.debanMaeKa(false, false)).toBe(true)
+		expect(Tsuiju.debanMaeKa(nil, true)).toBe(false)
+		expect(Tsuiju.debanMaeKa(false, true)).toBe(false)
+		-- 伊賀2 の新しい配置の味方軍の数（人物の部隊とハヤテの直属隊。各 40）。tsuita は付いた人物
+		local heisu = params.Butai.Heisu
+		local function sohei(tsuita: { [string]: boolean }): number
+			-- ハヤテの直属隊は人物の部隊ではないので、いつも数える
+			local soto: { { gun: "Mikatagun" | "Tekigun", heisu: number, debanMae: boolean? } } =
+				{ { gun = "Mikatagun", heisu = heisu } }
+			for _, hito in teigi.tsuiju :: { Dankai.Tsuiju } do
+				table.insert(soto, {
+					gun = "Mikatagun",
+					heisu = heisu,
+					debanMae = Tsuiju.debanMaeKa(hito.kakomare, tsuita[hito.id] == true),
+				})
+			end
+			return Gundan.sotoHeiOf(soto, "Mikatagun")
+		end
+		-- 出撃直後は、囲まれている 4 人とハヤテの直属隊の 200（アトザの 40 は入らない）
+		expect(sohei({})).toBe(heisu * 5)
+		expect(heisu * 5).toBe(200)
+		-- 4 人を助けても変わらない（前から数えている）
+		expect(sohei({ KariRei = true, KariYui = true, KariAnne = true, KariShion = true })).toBe(heisu * 5)
+		-- アトザが付く（駆けつける）と +40
+		expect(sohei({ Atoza = true })).toBe(heisu * 6)
+		expect(sohei({ KariRei = true, KariYui = true, KariAnne = true, KariShion = true, Atoza = true })).toBe(240)
 	end
 )
 

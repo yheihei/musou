@@ -1055,11 +1055,13 @@ end
 -- 帳簿の外の部隊（付いてくる人物の部隊とハヤテの直属隊。Stages.luau の goeiButai。将なし・補充なし）の、軍 gun の兵の合計
 -- （#200 の本人の依頼 2026-11-27「味方の総兵力がずっと0のままなのを、ちゃんと今いる味方の兵数で表示してほしい」）。
 -- 伊賀2 の味方軍は上忍の軍団を持たず、人物の部隊は帳簿に入らないので、帳簿だけの総兵力は 0 のままだった。
--- 画面と窓口の総兵力は、帳簿の総兵力（soheiryokuOf）にこの数を足す。補充が無いので増えない。拠点の守備は今までどおり入れない
-function Gundan.sotoHeiOf(list: { { gun: Gun.Gun, heisu: number } }, gun: Gun.Gun): number
+-- 画面と窓口の総兵力は、帳簿の総兵力（soheiryokuOf）にこの数を足す。補充は無い。拠点の守備は今までどおり入れない。
+-- まだ戦場に出ていない（出番の前の）人物の部隊（debanMae が true。Tsuiju.debanMaeKa）は数えず、人物が付いた時から足す
+-- （#200 の PM判断 2026-11-28。伊賀2 は開始 200、アトザが駆けつけると +40）
+function Gundan.sotoHeiOf(list: { { gun: Gun.Gun, heisu: number, debanMae: boolean? } }, gun: Gun.Gun): number
 	local total = 0
 	for _, butai in list do
-		if butai.gun == gun then
+		if butai.gun == gun and butai.debanMae ~= true then
 			total += math.max(butai.heisu, 0)
 		end
 	end

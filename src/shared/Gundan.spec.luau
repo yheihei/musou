@@ -2413,8 +2413,8 @@ test(
 		local state = Gundan.forStage("Iga2Shin", mugen) :: Gundan.State
 		-- 伊賀2 の味方軍は上忍の軍団を持たない（本陣と味方拠点の守備だけ）ので、帳簿の総兵力は 0
 		expect(Gundan.soheiryokuOf(state, "Mikatagun")).toBe(0)
-		-- 令・結・餡音・紫苑・アトザの部隊とハヤテの直属隊（各 40）
-		local soto: { { gun: "Mikatagun" | "Tekigun", heisu: number } } = {}
+		-- 令・結・餡音・紫苑・アトザの部隊とハヤテの直属隊（各 40。全員が戦場にいるときの数）
+		local soto: { { gun: "Mikatagun" | "Tekigun", heisu: number, debanMae: boolean? } } = {}
 		for _ = 1, 6 do
 			table.insert(soto, { gun = "Mikatagun", heisu = Config.Tsuiju.Butai.Heisu })
 		end
@@ -2424,6 +2424,11 @@ test(
 		soto[1].heisu = 12
 		soto[2].heisu = 0
 		soto[3].heisu = -3
+		expect(Gundan.sotoHeiOf(soto, "Mikatagun")).toBe(12 + 40 * 3)
+		-- まだ戦場に出ていない（出番の前の）人物の部隊は数えず、付いた時から足す（#200 の PM判断 2026-11-28）
+		soto[6].debanMae = true
+		expect(Gundan.sotoHeiOf(soto, "Mikatagun")).toBe(12 + 40 * 2)
+		soto[6].debanMae = false
 		expect(Gundan.sotoHeiOf(soto, "Mikatagun")).toBe(12 + 40 * 3)
 		-- 帳簿の外の部隊が無いステージ（伊賀1）は 0 を足すだけで、総兵力は今までどおり
 		expect(Gundan.sotoHeiOf({}, "Mikatagun")).toBe(0)

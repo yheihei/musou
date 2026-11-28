@@ -146,6 +146,14 @@ function Tsuiju.nameTagOf(displayName: string): string
 	return displayName
 end
 
+-- 人物がまだ戦場に出ていない（出番の前）か（#200 の PM判断 2026-11-28。本人「今いる味方の兵数で」）。付いてくる前の人物のうち、
+-- 囲まれている人物（段の表の tsuiju の kakomare）は助けられる前から戦場で戦っているので出番の前ではない。囲まれていない
+-- 人物（戦の途中で駆けつける人物）は、付く（tsuiju が true になる）までが出番の前。出番の前の人物の部隊は、両軍総兵力に
+-- 数えない（Gundan.sotoHeiOf。付いた時に足す。援軍が数で見える）
+function Tsuiju.debanMaeKa(kakomare: boolean?, tsuiju: boolean): boolean
+	return not tsuiju and kakomare ~= true
+end
+
 -- 部隊の位置 (x, z) から hani 以内に、出撃メンバーの位置 members のどれかがあるか（部隊を交戦させる条件。境目は入る）
 function Tsuiju.chikaiKa(x: number, z: number, members: { { x: number, z: number } }, hani: number): boolean
 	for _, member in members do

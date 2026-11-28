@@ -303,6 +303,10 @@ local function kirikaeru(kiroku: Kiroku, tsuiju: boolean, riyu: string?)
 	-- 部隊の行き先と向かう相手は選び直す（#197。部隊そのもの・兵数・人物の体力はそのまま持ち越す）
 	kiroku.butaiSaki = nil
 	kiroku.butaiAite = nil
+	-- 出番の前だった人物の部隊は、付いた時から両軍総兵力に数える（#200。見直しを待たずに切り替える）
+	if kiroku.butai then
+		ButaiService.setDebanMae(kiroku.butai, Tsuiju.debanMaeKa(kiroku.hito.teigi.kakomare, tsuiju))
+	end
 	-- 囲まれていた人物は、助けた時に体力が少なければ決まった割合まで戻す（#199 の PM判断 2026-11-27 17:10。瀕死の合図は
 	-- 出し直さない。倒れた人は戻さない）
 	if tsuiju and not kiroku.taoreta then
@@ -841,6 +845,8 @@ local function butaiSusumeru(
 			position = { x = x, z = z },
 			goei = hito.id,
 			speed = Tsuiju.butaiSpeedOf(hito.id),
+			-- まだ戦場に出ていない人物の部隊は、付くまで両軍総兵力に数えない（#200）
+			debanMae = Tsuiju.debanMaeKa(hito.teigi.kakomare, kiroku.tsuiju),
 		})
 		if added then
 			kiroku.butai = added.id
@@ -861,6 +867,7 @@ local function butaiSusumeru(
 	kiroku.heisu = butai.heisu
 	-- 囲まれている人物の部隊は、助けられる前は兵数も下限で止める（助けた後は外す。#159 の PM判断 2026-11-27 17:10 の do 2）
 	ButaiService.setHeisuKagen(butaiId, Tsuiju.heisuKagenOf(hito.teigi.kakomare, kiroku.tsuiju))
+	ButaiService.setDebanMae(butaiId, Tsuiju.debanMaeKa(hito.teigi.kakomare, kiroku.tsuiju))
 	local ichi = butai.position
 	local tatakau = not kiroku.taoreta and Tsuiju.chikaiKa(ichi.x, ichi.z, points, params.SentoHani)
 	ButaiService.setKosenMachi(butaiId, not tatakau)
@@ -1562,6 +1569,8 @@ local function butaiOf(kiroku: Kiroku): { [string]: any }?
 		heisu = butai.heisu,
 		-- 今の兵数の下限（囲まれている人物の、助けられる前だけ。助けた後は 0）
 		kagen = Tsuiju.heisuKagenOf(kiroku.hito.teigi.kakomare, kiroku.tsuiju),
+		-- 人物が出番の前で、両軍総兵力に数えていないか（#200）
+		debanMae = ButaiService.debanMaeOf(butaiId),
 		machi = ButaiService.kosenMachiOf(butaiId),
 		kosen = ButaiService.aiteOf(butaiId),
 		ichi = { x = maru(butai.position.x), z = maru(butai.position.z) },
