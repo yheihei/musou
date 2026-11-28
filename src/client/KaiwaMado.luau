@@ -237,10 +237,16 @@ local function inputOf(sukippu: boolean): KaiwaWaku.Input
 	local sumahoSukippu = migiue ~= nil and Ui.isSumaho()
 	local size = if sumahoSukippu then Ui.safeAreaSize() else Ui.realSafeAreaSize()
 	local screens = TouchLayout.pcScreensOf(size.X, size.Y, hikeiCount, Ui.topbar())
+	-- 戦況の帯のすぐ下に今の目標の 1 行を出している間は、その高さだけ帯を下へ延ばして見る（枠を行に重ねない。#182）
+	local jokyo = screens.BattleStatus
+	local gyo = Ui.mokuhyoGyo()
+	if gyo > 0 then
+		jokyo = { x = jokyo.x, y = jokyo.y, width = jokyo.width, height = jokyo.height + gyo }
+	end
 	return {
 		width = size.X,
 		height = size.Y,
-		jokyo = screens.BattleStatus,
+		jokyo = jokyo,
 		minimap = screens.Minimap,
 		hidariue = nil,
 		migiue = migiue,
@@ -547,6 +553,7 @@ function KaiwaMado.onHaichiChanged(callback: () -> ()): { RBXScriptConnection }
 		Ui.onHudLiftChanged(function()
 			callback()
 		end),
+		Ui.onMokuhyoGyoChanged(callback),
 		Ui.onTouchLayoutChanged(callback),
 		Ui.onSafeAreaChanged(callback),
 		Ui.onTopbarChanged(callback),

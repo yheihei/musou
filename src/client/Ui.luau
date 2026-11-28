@@ -588,6 +588,28 @@ function Ui.onHudLiftChanged(callback: (number) -> ()): RBXScriptConnection
 	return hudLiftChanged.Event:Connect(callback)
 end
 
+-- 上部の戦況の帯のすぐ下に出している今の目標の 1 行（MokuhyoGyoController）の高さ（帯との間を含む実際のピクセル）。出して
+-- いなければ 0。戦況の帯のすぐ下に置く部品（狭い窓の上部の会話の枠）は、この高さだけ下げる
+local mokuhyoGyo = 0
+local mokuhyoGyoChanged = Instance.new("BindableEvent")
+
+function Ui.mokuhyoGyo(): number
+	return mokuhyoGyo
+end
+
+-- MokuhyoGyoController だけが呼ぶ
+function Ui.setMokuhyoGyo(takasa: number)
+	if takasa ~= mokuhyoGyo then
+		mokuhyoGyo = takasa
+		mokuhyoGyoChanged:Fire()
+	end
+end
+
+-- 今の目標の 1 行の高さが変わったときに呼ぶ
+function Ui.onMokuhyoGyoChanged(callback: () -> ()): RBXScriptConnection
+	return mokuhyoGyoChanged.Event:Connect(callback)
+end
+
 -- 画面の上部に出している会話の枠（戦闘中の台詞と勝利の会話。KaiwaMado）の範囲（安全な範囲の座標の実際のピクセル）。出して
 -- いなければ nil。同じ場所に出る秘計の知らせの並びと拠点の固定札は、枠を出している間だけこの下へ寄せる
 -- （ReplicatedStorage.Shared.KaiwaWaku の oshiOf。#125 の PM判断 2026-11-10 18:03）
