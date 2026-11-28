@@ -1046,6 +1046,8 @@ export type EnemyAISection = {
 export type GeninKotaiSection = {
 	MaxKotai: number,
 	MaxKotaiStage: { [string]: number }?,
+	MaxPerTickStage: { [string]: number }?,
+	HojuTomeNokoriStage: { [string]: boolean }?,
 	MikataRate: number,
 	KyoyoWaku: number,
 	KyoyoWariai: number,
@@ -6019,7 +6021,8 @@ local Config: Config = {
 		-- ステージごとの個体の上限（書いたステージだけ、MaxKotai の代わりに使う。GeninKotai.maxKotaiOf）。伊賀2 の新しい配置は
 		-- 200（#203 の本人の依頼 2026-11-27「敵兵は結構多めに」。2026-11-28 の Studio で、将のいる砦は上限 160 に当たって
 		-- いて、兵数を増やしても見える数が増えなかった）。仮の値。fps は Studio を前面にして本人が見る（背面では測れない）。
-		-- 重ければこの行を消すと 160 に戻る。個体のプールの用意（KotaiPool 節の Prewarm）は 160 のままで、越えた分はその場で作る
+		-- 重ければこの行を消すと 160 に戻る。個体のプールの用意（KotaiPool 節の Prewarm・MaxIdle）は、出撃のときにこの上限の
+		-- 倍率で増やす（GeninKotai.poolOf。200 なら敵軍 200・味方軍 50 を先に作る。前は 160・40 のままで、越えた分はその場で作った）
 		MaxKotaiStage = { Iga2Shin = 200 },
 		-- MaxKotai を出撃メンバーのまとまりごとに人数の比で分けた取り分のうち、味方軍の個体に回す割合の上限。
 		-- 1人なら 160 × 0.25 = 40 体、離れた2人なら 80 体ずつのうち 20 体ずつ（切り捨て）。敵軍はまとまりの枠の残りを使う
@@ -6044,6 +6047,17 @@ local Config: Config = {
 		MikataReclaimStep = 2,
 		Interval = 0.5, -- 出し入れを決める間隔（秒）
 		MaxPerTick = 8, -- 1回の判断で出す個体の上限（まとめて出して負荷の山を作らないように）
+		-- ステージごとの、1回の判断で出す個体の上限（書いたステージだけ、MaxPerTick の代わりに使う。GeninKotai.maxPerTickOf）。
+		-- 伊賀2 の新しい配置は 16（#203 の PM判断 2026-11-28「近づいた最初の数十秒で枠まで埋まるのが遅い」。1 秒に 16 体 → 32 体）。
+		-- 撃破の後の出し直しも同じだけ速くなる。仮の値で、比べるときは窓口の SetMaxPerTick。この行を消すと 8 に戻る
+		MaxPerTickStage = { Iga2Shin = 16 },
+		-- 味方軍の部隊が返却を求めている間（敵軍の補充を止めている間）も、味方軍の目標の分を残した枠の空きは敵軍へ出すステージ
+		-- （GeninKotai.fill の tomeNokori。#203 の PM判断 2026-11-28）。書かないステージは今までどおり、求めがある間は敵軍へ
+		-- 1 体も出さない。2026-11-28 の Studio（伊賀2 の味方拠点。上限 200）で、味方軍の個体が 43/46 で足りない間、枠が 70 以上
+		-- 空いているのに敵軍が 82 → 96（5 秒）しか増えなかった。交戦で味方軍の個体が倒れ続けると、求めが毎回立って補充が止まり続ける。
+		-- 敵軍が出るのは 枠 − max(味方軍の目標の合計 + はみ出し, 味方軍が押さえている数) までなので、空いた枠は今までどおり
+		-- 味方軍に先に回る。比べるときは窓口の SetHojuTomeNokori。この行を消すと前に戻る
+		HojuTomeNokoriStage = { Iga2Shin = true },
 		Spread = 10, -- 部隊の位置からこの半径（スタッド）の中に個体を出し、戦う相手がいない個体はこの中へ戻る
 		-- 部隊の位置の周り（Spread）に出し入れしてよい位置が無いとき（出撃メンバーの近くで、視界の中）、部隊の位置から
 		-- Spread〜この半径（スタッド）の輪の中の、視界の外の位置に出す。出た個体は相手か部隊の位置へ歩く（#76）
@@ -6066,6 +6080,8 @@ local Config: Config = {
 		-- 先読みの数。出撃したときに先に作っておく体の数（そのステージの軍のひな形ごと）。個体の上限と同数にする
 		-- （敵軍は GeninKotai 節の MaxKotai、味方軍は MaxKotai × MikataRate の切り捨て。近くに味方軍の部隊がいなければ、
 		-- 敵軍は MaxKotai まで出す）
+		-- GeninKotai 節の MaxKotaiStage に書いたステージは、先読みの数と下の MaxIdle を、そのステージの上限 ÷ MaxKotai の
+		-- 倍率で増やす（切り上げ。GeninKotai.poolOf。#203）。ここの数は既定の上限（MaxKotai）のステージの値
 		Prewarm = {
 			Mikatagun = 40,
 			Tekigun = 160,

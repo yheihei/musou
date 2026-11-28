@@ -53,6 +53,10 @@
 -- - 敵軍の部隊ごとの目標は、出す側（fill の足りない数）にだけ使う。戻した結果、目標より多い部隊と少ない部隊が
 --   残ってよい（まとまりの予算で出しすぎない）。味方軍の部隊と、どのまとまりにも入らない部隊は、部隊ごとに戻す
 -- - 返却を求めている（今出せる）味方軍の部隊がいるまとまりでは、敵軍の補充を止める。空いた枠は待っている味方軍に先に回す
+--   ただし fill に tomeNokori を渡したとき（Config.luau の GeninKotai 節の HojuTomeNokoriStage に書いたステージ。#203）は、
+--   止めている間も、枠 Q − max(味方軍の目標の合計 a + はみ出し x, 味方軍が押さえている数 h) − 敵軍の出ている数 までは敵軍へ出す
+--   （味方軍の目標の分は残すので、空いた枠が味方軍に先に回るのは同じ。枠が大きく空いている最初の数十秒に、味方軍の個体が
+--   足りない・倒れ続けるだけで敵軍が 1 体も出ないのを防ぐ）
 -- - 出す順（fill）は、味方軍の足りない部隊が先で、次に敵軍。まとまりの予算（Q − まとまりの出ている数）、味方軍の予算
 --   （a + x − まとまりの味方軍の出ている数）、全体の予算（呼ぶ側が渡す）を超えない。出しに行った数・出した数・出す位置が無く
 --   出せなかった数・全体の予算が尽きて出しに行かなかった数を内訳（FillNote）に添える（#76 の負荷の記録が使う。出し方は変えない）
@@ -353,6 +357,37 @@ function GeninKotai.maxKotaiOf(stageId: string?, params: Config.GeninKotaiSectio
 	local p = params or Config.GeninKotai
 	local stage = if stageId and p.MaxKotaiStage then p.MaxKotaiStage[stageId] else nil
 	return stage or p.MaxKotai
+end
+
+-- ステージ stageId の、1回の判断で出す個体の上限（Config.luau の GeninKotai 節。#203）。MaxPerTickStage に書いたステージは
+-- その値、ほかのステージとステージが無いときは MaxPerTick
+function GeninKotai.maxPerTickOf(stageId: string?, params: Config.GeninKotaiSection?): number
+	local p = params or Config.GeninKotai
+	local stage = if stageId and p.MaxPerTickStage then p.MaxPerTickStage[stageId] else nil
+	return stage or p.MaxPerTick
+end
+
+-- ステージ stageId は、敵軍の補充を止めている間も、味方軍の目標の分を残した枠の空きを敵軍へ出すか（fill の tomeNokori。
+-- Config.luau の GeninKotai 節の HojuTomeNokoriStage。#203）。書いていないステージとステージが無いときは false
+function GeninKotai.tomeNokoriOf(stageId: string?, params: Config.GeninKotaiSection?): boolean
+	local p = params or Config.GeninKotai
+	return stageId ~= nil and p.HojuTomeNokoriStage ~= nil and p.HojuTomeNokoriStage[stageId] == true
+end
+
+-- ステージ stageId の軍 gun の、個体の体のプールの先読みの数と置ける数の上限（Config.luau の KotaiPool 節の Prewarm・MaxIdle に、
+-- そのステージの個体の上限 ÷ 既定の上限 MaxKotai を掛けた数。切り上げ。#203）。MaxKotaiStage に無いステージは Prewarm・MaxIdle
+-- のまま。上限 200 のステージは、敵軍 200・味方軍 50 を先に作り、置けるのは 300・75 まで
+function GeninKotai.poolOf(
+	stageId: string?,
+	gun: Gun.Gun,
+	params: Config.GeninKotaiSection?,
+	pool: Config.KotaiPoolSection?
+): (number, number)
+	local p = params or Config.GeninKotai
+	local k = pool or Config.KotaiPool
+	local bairitsu = if p.MaxKotai > 0 then GeninKotai.maxKotaiOf(stageId, p) / p.MaxKotai else 1
+	-- 割り算の誤差で1つ多くならないよう、わずかに引いてから切り上げる
+	return math.ceil(k.Prewarm[gun] * bairitsu - 1e-9), math.ceil(k.MaxIdle[gun] * bairitsu - 1e-9)
 end
 
 -- 両軍の部隊の目標を決めるための枠の計画。cap は両軍とパーティー全体の合計の上限、rate はまとまりの取り分のうち
@@ -1001,18 +1036,23 @@ export type FillNote = { want: number, spawned: number, miokuri: number, yosan: 
 -- 味方軍の足りない部隊を先に（将へ走る増援の部隊と奇襲の戦いの間の伏兵部隊を先に。次に足りない数の多い順、同じなら ID の順。
 -- #181・#113）、次に敵軍の足りない部隊を同じ順に回る（空いた枠は、近くの増援・伏兵の部隊へ先に出す）。
 -- まとまりの予算（Q − まとまりの出ている数）、味方軍の予算（a + はみ出し − まとまりの味方軍の出ている数）、全体の予算を超えない。
--- 補充を止めているまとまり（hojuStopped）の敵軍には出さない。部隊 ID ごとに出した数と、内訳（FillNote）を返す
+-- 補充を止めているまとまり（hojuStopped）の敵軍には出さない。tomeNokori が true なら、止めているまとまりの敵軍にも、
+-- 味方軍の目標の分を残した枠の空き（Q − max(a + はみ出し, 味方軍が押さえている数 h) − 敵軍の出ている数）までは出す（冒頭の
+-- 「枠の返却」。#203）。部隊 ID ごとに出した数と、内訳（FillNote）を返す
 function GeninKotai.fill(
 	plan: WakuPlan,
 	teki: TekiPlan,
 	present: { [string]: number },
 	requested: { [string]: number },
 	budget: number,
-	spawn: (id: string, want: number) -> number
+	spawn: (id: string, want: number) -> number,
+	tomeNokori: boolean?
 ): ({ [string]: number }, FillNote)
 	local stopped = GeninKotai.hojuStopped(plan, requested)
 	local groupBudget: { number } = {}
 	local mikataBudget: { number } = {}
+	-- 補充を止めているまとまりの、敵軍へ出せる数の残り（止めていないまとまりは制限なし）
+	local tekiBudget: { number } = {}
 	local needs: { Need } = {}
 	for index, group in plan.groups do
 		local mikataPresent, tekiPresent = 0, 0
@@ -1029,7 +1069,7 @@ function GeninKotai.fill(
 		for _, id in group.tekiButai do
 			tekiPresent += present[id] or 0
 			local missing = (teki.targets[id] or 0) - (present[id] or 0)
-			if missing > 0 and not stopped[index] then
+			if missing > 0 and (not stopped[index] or tomeNokori) then
 				table.insert(
 					needs,
 					{ id = id, group = index, mikata = false, yusen = plan.yusen[id] == true, missing = missing }
@@ -1039,7 +1079,11 @@ function GeninKotai.fill(
 		groupBudget[index] = math.max(group.quota - mikataPresent - tekiPresent, 0)
 		-- 目標が減った味方軍の部隊の個体が視界の中で戻せずに残る間は、ほかの味方軍の部隊へ出さない。上限は a + はみ出し（#181。
 		-- はみ出しがあるときの予算は増援・伏兵の先取りの足りない分を超えず、出す順の先の増援・伏兵が使う）
-		mikataBudget[index] = math.max(GeninKotai.mikataWakuOf(plan, index, present) - mikataPresent, 0)
+		local mikataWaku = (GeninKotai.mikataWakuOf(plan, index, present))
+		mikataBudget[index] = math.max(mikataWaku - mikataPresent, 0)
+		tekiBudget[index] = if stopped[index]
+			then math.max(group.quota - math.max(mikataWaku, teki.held[index] or 0) - tekiPresent, 0)
+			else math.huge
 	end
 	table.sort(needs, function(a, b)
 		if a.mikata ~= b.mikata then
@@ -1061,6 +1105,7 @@ function GeninKotai.fill(
 	-- （出す数の決め方は groupBudget と mikataBudget のまま）
 	local yosanGroup = table.clone(groupBudget)
 	local yosanMikata = table.clone(mikataBudget)
+	local yosanTeki = table.clone(tekiBudget)
 	for _, need in needs do
 		-- 全体の予算が尽きた後も、出しに行かなかった数を数えるために回る（spawn は呼ばない）
 		local limit = math.min(need.missing, groupBudget[need.group])
@@ -1068,6 +1113,9 @@ function GeninKotai.fill(
 		if need.mikata then
 			limit = math.min(limit, mikataBudget[need.group])
 			yosanLimit = math.min(yosanLimit, yosanMikata[need.group])
+		else
+			limit = math.min(limit, tekiBudget[need.group])
+			yosanLimit = math.min(yosanLimit, yosanTeki[need.group])
 		end
 		local want = math.min(limit, remaining)
 		local cut = math.max(yosanLimit - want, 0)
@@ -1079,6 +1127,8 @@ function GeninKotai.fill(
 			remaining -= spawned
 			if need.mikata then
 				mikataBudget[need.group] -= spawned
+			else
+				tekiBudget[need.group] -= spawned
 			end
 			note.want += want
 			note.spawned += spawned
@@ -1093,6 +1143,8 @@ function GeninKotai.fill(
 		yosanGroup[need.group] = math.max(yosanGroup[need.group] - cut - spawned, 0)
 		if need.mikata then
 			yosanMikata[need.group] = math.max(yosanMikata[need.group] - cut - spawned, 0)
+		else
+			yosanTeki[need.group] = math.max(yosanTeki[need.group] - cut - spawned, 0)
 		end
 	end
 	return spawnedOf, note

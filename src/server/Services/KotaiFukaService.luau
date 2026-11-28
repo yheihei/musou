@@ -426,7 +426,8 @@ local function newKiroku(label: unknown): Kiroku
 	end
 	local kotaiParams = Config.GeninKotai
 	local params = Config.KotaiFuka
-	local pool = Config.KotaiPool
+	-- 上限の既定・1回の判断で出す数・プールの数は、今のステージの値（#203。ステージごとの表と窓口で替えた値を含む）
+	local hayasa = GeninKotaiService.hayasaOf()
 	return {
 		label = if type(label) == "string" and label ~= "" then label else `Kiroku{kirokuCount}`,
 		bango = kirokuCount,
@@ -437,14 +438,15 @@ local function newKiroku(label: unknown): Kiroku
 		owari = nil,
 		settei = {
 			cap = cap,
-			capDefault = kotaiParams.MaxKotai,
+			capDefault = hayasa.capDefault,
 			mikataRate = kotaiParams.MikataRate,
 			soloMikata = GeninKotaiService.soloMikataOf(cap),
 			mikataReclaimStep = kotaiParams.MikataReclaimStep,
-			maxPerTick = kotaiParams.MaxPerTick,
+			maxPerTick = hayasa.maxPerTick,
+			tomeNokori = hayasa.tomeNokori,
 			interval = kotaiParams.Interval,
-			prewarm = { Tekigun = pool.Prewarm.Tekigun, Mikatagun = pool.Prewarm.Mikatagun },
-			maxIdle = { Tekigun = pool.MaxIdle.Tekigun, Mikatagun = pool.MaxIdle.Mikatagun },
+			prewarm = { Tekigun = hayasa.prewarm.Tekigun, Mikatagun = hayasa.prewarm.Mikatagun },
+			maxIdle = { Tekigun = hayasa.maxIdle.Tekigun, Mikatagun = hayasa.maxIdle.Mikatagun },
 			kazoeru = params.Interval,
 			kogekiKyori = params.KogekiKyori,
 			chikakuKyori = params.ChikakuKyori,

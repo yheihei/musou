@@ -626,6 +626,98 @@ test("返却を求めている間は、そのまとまりの敵軍を補充し�
 end)
 
 test(
+	"tomeNokori なら、返却を求めている間も、味方軍の目標の分を残した枠の空きまでは敵軍へ出す（#203）",
+	function()
+		-- 枠 40・味方軍の目標 10。敵軍が出るのは 40 − 10 = 30 体まで
+		local plan = planOf({ mikata("m1", 0, 50, 40), teki("t1", 0, -50, 60) })
+		local requested = { m1 = 2 }
+		local teki2 = GeninKotai.tekiTargets(plan, GeninKotai.heldOf(plan, {}, requested))
+		-- 敵軍が 30 体いれば、味方軍が出せなくても敵軍には回さない（空いた枠は味方軍に先に回す）
+		local calls, spawn = recorder({ m1 = true })
+		GeninKotai.fill(plan, teki2, { t1 = 30 }, requested, MAX_PER_TICK, spawn, true)
+		expect(calls).toEqual({ { id = "m1", want = 8 } })
+		-- 敵軍が 26 体なら 4 体まで、20 体なら 1回の判断の残りまで
+		local calls2, spawn2 = recorder({ m1 = true })
+		local _, note = GeninKotai.fill(plan, teki2, { t1 = 26 }, requested, MAX_PER_TICK, spawn2, true)
+		expect(calls2).toEqual({ { id = "m1", want = 8 }, { id = "t1", want = 4 } })
+		expect(note.spawned).toBe(4)
+		local calls3, spawn3 = recorder({ m1 = true })
+		GeninKotai.fill(plan, teki2, { t1 = 20 }, requested, MAX_PER_TICK, spawn3, true)
+		expect(calls3).toEqual({ { id = "m1", want = 8 }, { id = "t1", want = 8 } })
+		-- 味方軍が出せるときは味方軍が先で、残りの予算だけが敵軍へ回る
+		local calls4, spawn4 = recorder()
+		GeninKotai.fill(plan, teki2, { m1 = 6, t1 = 20 }, { m1 = 4 }, MAX_PER_TICK, spawn4, true)
+		expect(calls4).toEqual({ { id = "m1", want = 4 }, { id = "t1", want = 4 } })
+		-- 目標より多い味方軍の個体（押さえている数が目標より多い）は、その分も残す
+		local teki12 = GeninKotai.tekiTargets(plan, GeninKotai.heldOf(plan, { m1 = 12 }, {}))
+		local calls5, spawn5 = recorder()
+		GeninKotai.fill(plan, teki12, { m1 = 12, t1 = 20 }, {}, MAX_PER_TICK, spawn5, true)
+		expect(calls5).toEqual({ { id = "t1", want = 8 } })
+		-- 求めが無ければ tomeNokori でも今までと同じ
+		local teki0 = GeninKotai.tekiTargets(plan, { 0 })
+		local calls6, spawn6 = recorder({ m1 = true })
+		GeninKotai.fill(plan, teki0, { t1 = 30 }, {}, MAX_PER_TICK, spawn6, true)
+		expect(calls6).toEqual({ { id = "m1", want = 8 }, { id = "t1", want = 8 } })
+	end
+)
+
+test(
+	"tomeNokori なら、味方軍の個体が毎回 1 体足りなくても、敵軍は枠 − 味方軍の目標まで埋まる（#203）",
+	function()
+		-- 上限 200・味方軍の割合 0.25・共用枠 4（伊賀2 の値）。味方軍は 46 体、敵軍は 154 体まで
+		local function mawasu(tomeNokori: boolean): (number, number)
+			local butai = {
+				mikata("m1", 0, 20, 120),
+				teki("t1", 0, -30, 120),
+				teki("t2", 20, -30, 120),
+			}
+			local requests: GeninKotai.Requests = { counts = {}, members = {} }
+			for kai = 1, 60 do
+				local present: { [string]: number } = {}
+				local total = 0
+				for _, entry in butai do
+					present[entry.id] = entry.present
+					total += entry.present
+				end
+				local plan = GeninKotai.planWaku(
+					butai,
+					ONE,
+					200,
+					0.25,
+					{ jittaikaken = PARAMS.jittaikaken, haibun = PARAMS.haibun, kyoyo = KYOYO }
+				)
+				requests = GeninKotai.updateRequests(plan, present, requests, function(): boolean
+					return true
+				end, STEP)
+				local tekiPlan = GeninKotai.tekiTargets(plan, GeninKotai.heldOf(plan, present, requests.counts))
+				GeninKotai.fill(plan, tekiPlan, present, requests.counts, math.min(8, 200 - total), function(id, want)
+					for _, entry in butai do
+						if entry.id == id then
+							entry.present += want
+						end
+					end
+					return want
+				end, tomeNokori)
+				-- 交戦で味方軍の個体が 1 体倒れる（最初の 4 秒は倒れない）
+				if kai > 8 and butai[1].present > 0 then
+					butai[1].present -= 1
+					butai[1].heisu -= 1
+				end
+			end
+			return butai[1].present, butai[2].present + butai[3].present
+		end
+		local mikataMae, tekiMae = mawasu(false)
+		local mikataAto, tekiAto = mawasu(true)
+		-- 今までの決まりでは、味方軍が埋まるまでと、倒れ始めてからは敵軍が増えない
+		expect(mikataMae).toBe(45)
+		expect(tekiMae < 60).toBe(true)
+		-- tomeNokori では敵軍が 154 体まで埋まり、味方軍の数は変わらない
+		expect(mikataAto).toBe(45)
+		expect(tekiAto).toBe(154)
+	end
+)
+
+test(
 	"目標より多い味方軍の個体が残る間は、同じまとまりのほかの味方軍の部隊へ出さない",
 	function()
 		local plan = planOf({ mikata("m1", 0, 30, 30), mikata("m2", 0, -30, 10), teki("t1", 30, 0, 60) })
@@ -3405,5 +3497,56 @@ test(
 		local nashi = table.clone(p)
 		nashi.MaxKotaiStage = nil
 		expect(GeninKotai.maxKotaiOf("Iga2Shin", nashi)).toBe(p.MaxKotai)
+	end
+)
+
+test(
+	"1回の判断で出す上限と補充の停止の間の残りは、書いたステージだけ別で、ほかのステージとロビーは今までどおり（#203）",
+	function()
+		local p = Config.GeninKotai
+		expect(GeninKotai.maxPerTickOf(nil)).toBe(p.MaxPerTick)
+		expect(GeninKotai.maxPerTickOf("Iga1")).toBe(p.MaxPerTick)
+		local hyo = p.MaxPerTickStage :: { [string]: number }
+		expect(GeninKotai.maxPerTickOf("Iga2Shin")).toBe(hyo.Iga2Shin)
+		expect(hyo.Iga2Shin > p.MaxPerTick).toBe(true)
+		expect(GeninKotai.tomeNokoriOf(nil)).toBe(false)
+		expect(GeninKotai.tomeNokoriOf("Iga1")).toBe(false)
+		expect(GeninKotai.tomeNokoriOf("Iga1Haiboku")).toBe(false)
+		expect(GeninKotai.tomeNokoriOf("Iga2Shin")).toBe(true)
+		-- 表の無い設定は今までどおり
+		local nashi = table.clone(p)
+		nashi.MaxPerTickStage = nil
+		nashi.HojuTomeNokoriStage = nil
+		expect(GeninKotai.maxPerTickOf("Iga2Shin", nashi)).toBe(p.MaxPerTick)
+		expect(GeninKotai.tomeNokoriOf("Iga2Shin", nashi)).toBe(false)
+	end
+)
+
+test(
+	"プールの先読みと置ける数は、ステージの上限の倍率で増やし、既定の上限のステージは Config のまま（#203）",
+	function()
+		local pool = Config.KotaiPool
+		for _, gun in Gun.list do
+			for _, stageId in { "Iga1", "Iga1Haiboku" } do
+				local prewarm, limit = GeninKotai.poolOf(stageId, gun)
+				expect(prewarm).toBe(pool.Prewarm[gun])
+				expect(limit).toBe(pool.MaxIdle[gun])
+			end
+			local prewarm, limit = GeninKotai.poolOf(nil, gun)
+			expect(prewarm).toBe(pool.Prewarm[gun])
+			expect(limit).toBe(pool.MaxIdle[gun])
+		end
+		-- 伊賀2 の新しい配置（上限 200）は、敵軍を上限まで、味方軍を上限 × MikataRate まで先に作る
+		local cap = GeninKotai.maxKotaiOf("Iga2Shin")
+		local tekiPrewarm, tekiLimit = GeninKotai.poolOf("Iga2Shin", "Tekigun")
+		local mikataPrewarm, mikataLimit = GeninKotai.poolOf("Iga2Shin", "Mikatagun")
+		expect(tekiPrewarm).toBe(cap)
+		expect(mikataPrewarm).toBe(math.floor(cap * Config.GeninKotai.MikataRate))
+		expect({ tekiPrewarm, tekiLimit, mikataPrewarm, mikataLimit }).toEqual({ 200, 300, 50, 75 })
+		-- 端数は切り上げる（上限 170 なら 160 → 170、40 → 43）
+		local hasu = table.clone(Config.GeninKotai)
+		hasu.MaxKotaiStage = { X = 170 }
+		expect(GeninKotai.poolOf("X", "Tekigun", hasu)).toBe(170)
+		expect(GeninKotai.poolOf("X", "Mikatagun", hasu)).toBe(43)
 	end
 )

@@ -10,6 +10,8 @@
 -- - 先読み（fill）: 作ってまだ壊していない体（プールにある体と出ている体の合計）が先読みの数に足りなければ、
 --   1回に budget 体まで作ってプールに置く。返した数には数えない。プールの上限を超えては作らない
 -- - 片付け（drain）: プールの体をすべて外し、壊した数に数える（使わなくなったひな形の体を壊すとき）
+-- - 上限の付け替え（setLimit）: プールに置ける数の上限を替え、新しい上限より多く置いてある体を外して壊した数に数える
+--   （出撃したステージの個体の上限に合わせる。#203）
 -- - 出ている間に壊れた体は discard で壊した数に数える
 
 export type Pool<T> = {
@@ -112,6 +114,17 @@ function KotaiPool.drain<T>(pool: Pool<T>): { T }
 	local items = pool.idle
 	pool.idle = {}
 	pool.destroyed += #items
+	return items
+end
+
+-- プールに置ける数の上限を limit に替える。新しい上限より多く置いてある体は外して返し、壊した数に数える（呼ぶ側が壊す）
+function KotaiPool.setLimit<T>(pool: Pool<T>, limit: number): { T }
+	pool.limit = math.max(math.floor(limit), 0)
+	local items = {}
+	while #pool.idle > pool.limit do
+		table.insert(items, table.remove(pool.idle) :: T)
+		pool.destroyed += 1
+	end
 	return items
 end
 

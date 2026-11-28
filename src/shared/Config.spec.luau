@@ -2224,6 +2224,8 @@ local SNAPSHOT = {
 		MikataReclaimStep = 2,
 		Interval = 0.5,
 		MaxPerTick = 8,
+		MaxPerTickStage = { Iga2Shin = 16 },
+		HojuTomeNokoriStage = { Iga2Shin = true },
 		Spread = 10,
 		WideSpread = 40,
 		PopDistance = 100,

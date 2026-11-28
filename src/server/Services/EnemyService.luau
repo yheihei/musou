@@ -190,7 +190,8 @@
 --   Persistent にして、遠くに置いてもクライアントの読み込みから外さない（外れると、取り出したときに体全体を送り直す）。
 --   出ている間は、新しく作った体と同じ扱い（ひな形の ModelStreamingMode）に戻す
 -- - プールの体は敵の表（enemies）に入れないので、攻撃判定・狙い・攻撃トークン・窓口の対象にならない。光線（Hanno）からも外す
--- - 出撃したら、そのステージの両軍の体を先読みの数（Prewarm）まで作ってプールに置く。1フレームに PrewarmPerFrame 体ずつ作る。
+-- - 出撃したら、そのステージの両軍の体を先読みの数（Prewarm。個体の上限がステージで違えばその倍率で増やした数。
+--   GeninKotai.poolOf。#203）まで作ってプールに置く。1フレームに PrewarmPerFrame 体ずつ作る。
 --   ひな形は起動時に作ってあるので、複製するだけで待たない。そのステージで使わないひな形のプールの体は壊す
 -- - 窓口の DumpGeninPool で、ひな形ごとの作った数・取り出した数・返した数・壊した数・今プールにある数を確かめる
 -- - 窓口の RecycleEnemy で、生きている体を1体プールへ返し、同じ体をすぐ出し直す（遅れて届く飛び道具が当たらないことの確認用）
@@ -241,6 +242,7 @@ local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemySpacing = require(ReplicatedStorage.Shared.EnemySpacing)
 local Fumikomi = require(ReplicatedStorage.Shared.Fumikomi)
+local GeninKotai = require(ReplicatedStorage.Shared.GeninKotai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
@@ -3286,7 +3288,7 @@ local function removeAll()
 	lastKirokuAt = nil
 end
 
--- 出撃したステージの両軍の下忍の個体の体を、先読みの数（Prewarm）まで作ってプールに置く。
+-- 出撃したステージの両軍の下忍の個体の体を、先読みの数（Prewarm。ステージの個体の上限に合わせた数）まで作ってプールに置く。
 -- まとめて作って負荷の山を作らないよう、1フレームに PrewarmPerFrame 体ずつ作る。ひな形は起動時に作ってあるので、
 -- 複製するだけで待たない。出し入れの判断が先に体を使っても、作ってまだ壊していない体を数えて足りない分だけ作る。
 -- そのステージで使わないひな形（味方軍のほかのクランの色や窓口で出した上忍）のプールの体は壊す。窓口で出した下忍は
@@ -3304,7 +3306,13 @@ local function prewarm(stageId: string)
 	for _, gun in Gun.list do
 		local clan = Stages.clanOf(stage, gun)
 		local template = templateFor("Genin", gun, Colors.Clan[clan], clan)
-		targets[template] = Config.KotaiPool.Prewarm[gun]
+		-- 先読みの数と置ける数の上限は、そのステージの個体の上限に合わせる（GeninKotai.poolOf。#203。既定の上限のステージは
+		-- Config.luau の KotaiPool 節のまま）。前のステージの上限で多く置いてあった体は壊す
+		local target, limit = GeninKotai.poolOf(stageId, gun)
+		targets[template] = target
+		for _, model in KotaiPool.setLimit(template.pool, limit) do
+			destroyBody(model)
+		end
 	end
 	prewarmTargets = targets
 	for _, template in templates do

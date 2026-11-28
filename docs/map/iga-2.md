@@ -41,6 +41,9 @@
 
 - 戻し方: `Butai.Heisu.Iga2Shin` の `Teki1`〜`Teki11` を「前」の値にし、`GeninKotai.MaxKotaiStage` の行を消す（`Config.spec.luau` の写しと `Haichi.spec.luau` の合計も戻す）
 - 将の部隊（咲耶・狐白・追手・岩爺たち）は増やしていない（味方軍の部隊との交戦が重くなるため）。将のいる砦で見える数は、上限を 200 にした分の枠が増えただけで、最初の戦い（味方拠点）の見える数は増えていない。ここを増やすなら将の部隊の兵か、個体の出る速さ（1 秒に 16 体まで）を見直す
+- 最初の戦い（味方拠点）の埋まる速さ（#203 の PM判断 2026-11-28）。同じ日の Studio（出撃の 3 秒後に味方拠点へ移して立つ）で、敵の個体は 14 秒 82 → 19 秒 96 → 24 秒 166 → 29 秒 184。枠（154〜200）には届くが、埋まるのが遅かった。味方軍の部隊の個体が足りない間（枠の返却の求めがある間）は、枠が空いていても敵軍へ 1 体も出さない決まり（`GeninKotai.fill` の補充の停止）のため
+  - このステージだけ、止めている間も味方軍の目標の分を残した枠の空きは敵軍へ出す（`GeninKotai.HojuTomeNokoriStage`。前は無し）。1 回の判断で出す数は 8 → 16（`GeninKotai.MaxPerTickStage`。1 秒に 16 → 32 体。撃破の後の出し直しも同じだけ速くなる）。プールの先読みは上限に合わせて敵軍 160 → 200・味方軍 40 → 50、置ける数は 240・60 → 300・75（`GeninKotai.poolOf`）。どれも仮で、Studio では未確認
+  - 戻し方: `Config.luau` の `HojuTomeNokoriStage`・`MaxPerTickStage` の行を消す（`Config.spec.luau` の写しも）。プールは `MaxKotaiStage` に付いて戻る。比べるのは窓口の `SetHojuTomeNokori on|off|default`・`SetMaxPerTick <数|default>`、個体の数の最大は `DumpGeninKotai` の `saidai`（`DumpGeninKotai reset` で数え直す）
 - 砦の耐久（80）は据え置きなので、砦が落ちるまでに倒す数は同じ。同時に見える数が増える分、1 振りで当たる数が増える
 - 見ていないもの: fps（Studio が背面だと描画が 15 回/秒で測れない。前面で本人が見る）、スマホ実機、2 人以上
 

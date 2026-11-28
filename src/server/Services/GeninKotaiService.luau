@@ -174,8 +174,14 @@
 --   2026-10-24 09:38 の判断（本人の指示）で 80 に、2026-11-27 の本人の指示で 160 にし、60・40・48 は測るときと戻すときに使う。味方軍の割合（MikataRate）・
 --   返却の数（MikataReclaimStep）・まとまりの配分（#85）の決まりはそのままなので、1人の味方軍の枠は floor(上限 × MikataRate)
 --   （40 で 10、48 で 12、60 で 15、80 で 20、既定の 160 で 40）。先読みの数（KotaiPool 節の
---   Prewarm。既定の上限と同数）も変えないので、既定より上げた分はプールが空のときに新しく作る。戦闘の間に打つと次の判断から効き、
---   出撃し直しても続き、テストプレイを止めれば消える（default で Config.luau の MaxKotai に戻す）
+--   Prewarm。出撃したステージの上限に合わせた数。GeninKotai.poolOf）も変えないので、ステージの上限より上げた分はプールが空の
+--   ときに新しく作る。戦闘の間に打つと次の判断から効き、
+--   出撃し直しても続き、テストプレイを止めれば消える（default で Config.luau の今のステージの上限に戻す）
+-- - 窓口の SetMaxPerTick <数|default> で 1回の判断で出す個体の上限（MaxPerTick。ステージの値は MaxPerTickStage）を、
+--   SetHojuTomeNokori <on|off|default> で、敵軍の補充を止めている間も味方軍の目標の分を残した枠の空きを敵軍へ出すか
+--   （HojuTomeNokoriStage。GeninKotai.fill の tomeNokori）を替える（#203 の比べる設定。テストプレイを止めれば消える）
+-- - DumpGeninKotai の saidai は、出撃してから（か DumpGeninKotai reset の後）の個体の数の最大（合計・軍ごと。出し入れの
+--   判断のたびに数える。戦闘が終わった後も次の出撃まで読める）
 -- - 負荷の記録の間だけ（KotaiFukaService が setShindanListener で登録する）、判断ごとに上限・出ている数・まとまりの枠と需要・
 --   出しに行った数と出した数・出す位置が無く出せなかった数・1回の上限で出しに行かなかった数・戻した数・判断にかかった時間を渡す
 --   （上限に届かない理由は ReplicatedStorage.Shared.KotaiFuka が数える。出し方は変えない）
@@ -291,6 +297,12 @@ local iwaMukouModoshi = 0
 
 -- 窓口の SetMaxKotai で替えたサーバー全体の上限（#76 の比べる設定）。nil なら Config.luau の MaxKotai
 local maxKotaiOverride: number? = nil
+-- 窓口で替えた出す速さの設定（#203 の比べる設定。nil なら Config.luau の今のステージの値）。perTick は SetMaxPerTick の
+-- 1回の判断で出す個体の上限、tomeNokori は SetHojuTomeNokori の、補充を止めている間も枠の空きを敵軍へ出すか
+local hayasaOverride: { perTick: number?, tomeNokori: boolean? } = {}
+-- 個体の数の最大（#203。窓口の DumpGeninKotai の saidai）。出し入れの判断のたびに数え、出撃したときと
+-- DumpGeninKotai reset で数え直す。since は数え始めた時刻、at は合計が最大になった時刻
+local saidai = { total = 0, Mikatagun = 0, Tekigun = 0, since = os.clock(), at = os.clock() }
 -- 窓口の SetMaxKotai で替えられる上限の最大（GeninKotai.spec の「上限は数十体」の確かめと同じ 100）
 local MAX_KOTAI_LIMIT = 320
 -- 出し入れの判断ごとに様子を渡す関数（負荷の記録の間だけ KotaiFukaService が登録する）
@@ -576,6 +588,71 @@ end
 -- 今のサーバー全体の上限（窓口の SetMaxKotai で替えた値か、Config.luau の今のステージの上限。GeninKotai.maxKotaiOf。#203）
 local function capOf(): number
 	return maxKotaiOverride or GeninKotai.maxKotaiOf(StageService.getStage())
+end
+
+-- 今の 1回の判断で出す個体の上限（窓口の SetMaxPerTick で替えた値か、Config.luau の今のステージの値。#203）
+local function perTickOf(): number
+	return hayasaOverride.perTick or GeninKotai.maxPerTickOf(StageService.getStage())
+end
+
+-- 敵軍の補充を止めている間も、味方軍の目標の分を残した枠の空きを敵軍へ出すか（窓口の SetHojuTomeNokori で替えた値か、
+-- Config.luau の今のステージの値。#203）
+local function tomeNokoriOf(): boolean
+	local override = hayasaOverride.tomeNokori
+	if override ~= nil then
+		return override
+	end
+	return GeninKotai.tomeNokoriOf(StageService.getStage())
+end
+
+-- 個体の数の最大を数え直す（今の数から）
+local function resetSaidai()
+	saidai.total, saidai.Mikatagun, saidai.Tekigun = 0, 0, 0
+	saidai.since = os.clock()
+	saidai.at = saidai.since
+end
+
+-- 今の個体の数で、最大を更新する（出し入れの判断の最後。個体の表を 1 回たどるだけ）
+local function updateSaidai()
+	local mikata, teki = 0, 0
+	for id, list in kotai do
+		if kotaiGun[id] == "Mikatagun" then
+			mikata += #list
+		else
+			teki += #list
+		end
+	end
+	if mikata + teki > saidai.total then
+		saidai.total = mikata + teki
+		saidai.at = os.clock()
+	end
+	saidai.Mikatagun = math.max(saidai.Mikatagun, mikata)
+	saidai.Tekigun = math.max(saidai.Tekigun, teki)
+end
+
+-- 今の出す速さとプールの設定（負荷の記録の settei が使う。#203）。capDefault は今のステージの既定の上限、maxPerTick は
+-- 1回の判断で出す個体の上限、tomeNokori は補充を止めている間も枠の空きを敵軍へ出すか、prewarm・maxIdle は今のステージの
+-- プールの先読みの数と置ける数の上限
+function GeninKotaiService.hayasaOf(): {
+	capDefault: number,
+	maxPerTick: number,
+	tomeNokori: boolean,
+	prewarm: { [Gun.Gun]: number },
+	maxIdle: { [Gun.Gun]: number },
+}
+	local stageId = StageService.getStage()
+	local prewarm: { [Gun.Gun]: number } = {}
+	local maxIdle: { [Gun.Gun]: number } = {}
+	for _, gun in Gun.list do
+		prewarm[gun], maxIdle[gun] = GeninKotai.poolOf(stageId, gun)
+	end
+	return {
+		capDefault = GeninKotai.maxKotaiOf(stageId),
+		maxPerTick = perTickOf(),
+		tomeNokori = tomeNokoriOf(),
+		prewarm = prewarm,
+		maxIdle = maxIdle,
+	}
 end
 
 function GeninKotaiService.capOf(): number
@@ -1742,7 +1819,7 @@ local function tick()
 	for _, butai in butaiList do
 		after[butai.id] = prune(butai.id)
 	end
-	local budget = math.min(Config.GeninKotai.MaxPerTick, cap - totalCount())
+	local budget = math.min(perTickOf(), cap - totalCount())
 	local spawnedOf, fillNote = GeninKotai.fill(
 		plan,
 		teki,
@@ -1787,8 +1864,10 @@ local function tick()
 				log(`部隊 {id} の周りは視界の中なので、{seen} か所で出すのを見送った`)
 			end
 			return spawned
-		end
+		end,
+		tomeNokoriOf()
 	)
+	updateSaidai()
 	-- 空待ちが続いたのに、範囲の中の敵軍の部隊の目標が 0 で出せない拠点は、1回だけ記録に出す（枠の分け方の確かめ用）
 	for id in karamachiAllowed do
 		local wanted = false
@@ -2156,7 +2235,7 @@ local function registerDebugCommands()
 				maxKotaiOverride = wanted
 			end
 			local cap = capOf()
-			local prewarm = Config.KotaiPool.Prewarm
+			local prewarm = GeninKotaiService.hayasaOf().prewarm
 			local when = if StageService.getPhase() == "Battle"
 				then "今の出撃の次の出し入れの判断から効く"
 				else "次の出撃から効く（今は戦闘のフェーズでない）"
@@ -2165,6 +2244,53 @@ local function registerDebugCommands()
 				else `サーバー全体の下忍の個体の上限を {cap} 体にした（既定 {default}）`
 			return `{head}。1人の味方軍の枠は {soloMikataOf(cap)} 体（MikataRate {Config.GeninKotai.MikataRate}）、`
 				.. `先読みは敵軍 {prewarm.Tekigun}・味方軍 {prewarm.Mikatagun} のまま。{when}`
+		end
+	)
+
+	DebugCommand.register(
+		"SetMaxPerTick",
+		"<数|default>",
+		"1回の出し入れの判断（Config.luau の GeninKotai 節の Interval 秒ごと）で出す個体の上限を替える（#203 の比べる設定。"
+			.. `既定は MaxPerTick の {Config.GeninKotai.MaxPerTick} で、MaxPerTickStage に書いたステージはその値。1〜64 の整数）。`
+			.. "次の判断から効く。default で既定に戻す。出撃し直しても続き、テストプレイを止めれば消える",
+		function(value)
+			if type(value) == "string" and string.lower(value) == "default" then
+				hayasaOverride.perTick = nil
+			else
+				local wanted = tonumber(value)
+				if wanted == nil or wanted ~= math.floor(wanted) or wanted < 1 or wanted > 64 then
+					error(`上限は 1〜64 の整数か default で指定する（{tostring(value)}）`, 0)
+				end
+				hayasaOverride.perTick = wanted
+			end
+			local default = GeninKotai.maxPerTickOf(StageService.getStage())
+			return `1回の判断で出す個体の上限を {perTickOf()} 体にした（今のステージの既定 {default}。`
+				.. `1 秒に {math.floor(perTickOf() / Config.GeninKotai.Interval)} 体まで）`
+		end
+	)
+
+	DebugCommand.register(
+		"SetHojuTomeNokori",
+		"<on|off|default>",
+		"味方軍の部隊が枠の返却を求めている間（敵軍の補充を止めている間）も、味方軍の目標の分を残した枠の空きを敵軍へ出すかを"
+			.. "替える（#203 の比べる設定。既定は Config.luau の GeninKotai 節の HojuTomeNokoriStage に書いたステージだけ on）。"
+			.. "off は今までどおり、求めがある間は敵軍へ 1 体も出さない。次の判断から効く。default で既定に戻す。"
+			.. "出撃し直しても続き、テストプレイを止めれば消える",
+		function(value)
+			local text = if type(value) == "string" then string.lower(value) else tostring(value)
+			if text == "default" then
+				hayasaOverride.tomeNokori = nil
+			elseif text == "on" or text == "true" then
+				hayasaOverride.tomeNokori = true
+			elseif text == "off" or text == "false" then
+				hayasaOverride.tomeNokori = false
+			else
+				error(`on・off・default で指定する（{tostring(value)}）`, 0)
+			end
+			local default = GeninKotai.tomeNokoriOf(StageService.getStage())
+			return `補充を止めている間の枠の空きを、敵軍へ{if tomeNokoriOf()
+				then "出す"
+				else "出さない"}` .. `（今のステージの既定は{if default then "出す" else "出さない"}）`
 		end
 	)
 
@@ -2182,7 +2308,7 @@ local function registerDebugCommands()
 
 	DebugCommand.register(
 		"DumpGeninKotai",
-		"",
+		"[reset]",
 		"両軍の部隊ごとの軍・兵数・出している個体の数（kotai）・目標（target）・一番近い出撃メンバーまでの距離（distance）・"
 			.. "最後の判断で数えたまとまりの番号（group。DumpKotaiHaibun の group）・味方軍の部隊が敵軍の個体に求めている"
 			.. "枠の返却の数（request）・空待ちで視界の中にも出してよいか（karamachi）と、全体の個体の数（total）・上限（cap。"
@@ -2197,8 +2323,16 @@ local function registerDebugCommands()
 			.. "将へ走る増援の部隊の個体（zoenModoshi）・戻した個体のうち部隊 ID を別の軍が使い直していたのでダメージを新しい部隊へ"
 			.. "足さなかった数（hikitsugiNashi。#82）・空いた枠を増援へ先に回すか（zoenWaku。#181）を JSON で返す。部隊ごとの zoen は、"
 			.. "将へ走る増援の部隊の向かう上忍、kishu は最後の判断で奇襲の戦いの間の伏兵部隊として目標と出す順を先にし、味方軍なら"
-			.. "共用枠を使ったか（#181 の PM判断 2026-10-24 09:52 の見直し条件）",
-		function()
+			.. "共用枠を使ったか（#181 の PM判断 2026-10-24 09:52 の見直し条件）。saidai は、出撃してから（か reset の後）の個体の数の"
+			.. "最大（total 合計・Mikatagun・Tekigun。それぞれ別の時刻の最大）と、数え始めてからの秒数（byo）・合計が最大になった"
+			.. "秒数（totalByo）で、reset を付けると今の数から数え直す（#203）。maxPerTick は 1回の判断で出す個体の上限"
+			.. "（maxPerTickDefault は今のステージの既定）、tomeNokori は補充を止めている間も枠の空きを敵軍へ出すか"
+			.. "（tomeNokoriDefault は今のステージの既定）",
+		function(value)
+			if type(value) == "string" and string.lower(value) == "reset" then
+				resetSaidai()
+				updateSaidai()
+			end
 			local last = lastPlan
 			local list = {}
 			for _, butai in ButaiService.list() do
@@ -2250,6 +2384,17 @@ local function registerDebugCommands()
 				mikataRate = Config.GeninKotai.MikataRate,
 				total = totalCount(),
 				totals = { Mikatagun = countOfGun("Mikatagun"), Tekigun = countOfGun("Tekigun") },
+				saidai = {
+					total = saidai.total,
+					Mikatagun = saidai.Mikatagun,
+					Tekigun = saidai.Tekigun,
+					byo = round(now - saidai.since),
+					totalByo = round(saidai.at - saidai.since),
+				},
+				maxPerTick = perTickOf(),
+				maxPerTickDefault = GeninKotai.maxPerTickOf(StageService.getStage()),
+				tomeNokori = tomeNokoriOf(),
+				tomeNokoriDefault = GeninKotai.tomeNokoriOf(StageService.getStage()),
 				karamachiEnabled = karamachiEnabled,
 				karamachiNow = karamachiNow,
 				karamachiLongest = karamachiMost,
@@ -2827,6 +2972,10 @@ function GeninKotaiService.start()
 			hikitsugiNashi = 0
 			lastPlan = nil
 		end
+	end)
+	-- 個体の数の最大は、出撃したときに数え直す（戦闘が終わった後も、次の出撃まで読める。#203）
+	StageService.started:Connect(function()
+		resetSaidai()
 	end)
 
 	registerDebugCommands()

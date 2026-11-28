@@ -247,6 +247,30 @@ test(
 	end
 )
 
+test(
+	"上限の付け替えは、広げればそのまま置け、狭めれば多く置いてある体だけを外して壊した数に数える（#203）",
+	function()
+		local pool = KotaiPool.new(5)
+		local make, made = counter()
+		-- 広げると、先読みが新しい上限まで作れる（外す体は無い）
+		expect(#KotaiPool.setLimit(pool, 12)).toBe(0)
+		prewarm(pool, 10, 4, make)
+		expect(made()).toBe(10)
+		expect(pool.limit).toBe(12)
+		-- 狭めると、多い分だけを外す。作ってまだ壊していない数は残った数
+		local hazushita = KotaiPool.setLimit(pool, 6)
+		expect(#hazushita).toBe(4)
+		expect(#pool.idle).toBe(6)
+		expect(pool.destroyed).toBe(4)
+		expect(KotaiPool.alive(pool)).toBe(6)
+		-- 同じ上限なら何も外さない。端数は切り捨て、負の数は 0
+		expect(#KotaiPool.setLimit(pool, 6.9)).toBe(0)
+		expect(pool.limit).toBe(6)
+		expect(#KotaiPool.setLimit(pool, -1)).toBe(6)
+		expect(pool.limit).toBe(0)
+	end
+)
+
 test("出ている間に壊れた体は壊した数に数え、先読みで作り足す", function()
 	local pool = KotaiPool.new(60)
 	local make, made = counter()
