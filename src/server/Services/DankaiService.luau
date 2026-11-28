@@ -43,6 +43,8 @@ local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
 local MonService = require(script.Parent.MonService)
 local SerifuService = require(script.Parent.SerifuService)
+local ShihaiAreaService = require(script.Parent.ShihaiAreaService)
+local ShikiService = require(script.Parent.ShikiService)
 local ShohaiService = require(script.Parent.ShohaiService)
 local StageService = require(script.Parent.StageService)
 
@@ -122,9 +124,20 @@ local function totatsu(current: Dankai.State): boolean
 	return false
 end
 
--- 効果 1 件を起こす
-local function okosuKoka(koka: Dankai.Koka)
-	if koka.shurui == "MonAkeru" or koka.shurui == "MonShimeru" then
+-- 段 danId の効果 1 件を起こす
+local function okosuKoka(koka: Dankai.Koka, danId: string)
+	if koka.shurui == "ShikiAgeru" then
+		-- 軍全体の士気を上げる（#202。量は段ごとに Config.luau の Dankai 節の ShikiAge）
+		local kekka = ShikiService.ageru(koka.gun :: any, (Config.Dankai.ShikiAge or {})[danId] or 0)
+		nokosu(
+			if kekka then "ShikiAgeru" else "ShikiAgeruShippai",
+			`{tostring(koka.gun)}:{if kekka then kekka.ato else 0}`
+		)
+	elseif koka.shurui == "SetsudanMenjo" then
+		-- 軍に兵站切断の弱体を掛けない・また掛ける（#202）
+		ShihaiAreaService.setMenjo(koka.gun :: any, koka.on == true)
+		nokosu("SetsudanMenjo", `{tostring(koka.gun)}:{tostring(koka.on == true)}`)
+	elseif koka.shurui == "MonAkeru" or koka.shurui == "MonShimeru" then
 		local mon = koka.mon :: string
 		local ok = if koka.shurui == "MonAkeru" then MonService.akeru(mon) else MonService.shimeru(mon)
 		nokosu(if ok then koka.shurui else `{koka.shurui}Shippai`, mon)
@@ -169,7 +182,7 @@ end
 local function okosu(current: Dankai.State, danId: string)
 	local dan = Dankai.danOf(current.stageId, danId)
 	for _, koka in if dan then dan.koka or {} else {} do
-		local ok, problem = pcall(okosuKoka, koka)
+		local ok, problem = pcall(okosuKoka, koka, danId)
 		if not ok then
 			nokosu("KokaShippai", `{danId}:{koka.shurui}`)
 			warn(`[Dankai] 段 {danId} の効果 {koka.shurui} が失敗した: {problem}`)
@@ -340,6 +353,15 @@ function DankaiService.start()
 		local current = state
 		-- 幻として消えた上忍（JoninKieru）は撃破に数えない
 		if current and not JoninService.isKieta(id) then
+			-- 番の段が gekihaSugu で、その段の対象の上忍なら、撃破の知らせを部隊の全滅を待たずに出す（#202。段が進む前に
+			-- 決める。知らせは次の順番へ送る。軍団の帳簿が撃破と帰属を覚えた後に）
+			if Dankai.gekihaSuguOf(current, id) then
+				task.defer(function()
+					if state == current and GundanService.gekihaShirase(id) then
+						nokosu("GekihaShirase", id)
+					end
+				end)
+			end
 			Dankai.okiru(current, id)
 			nokosu("Gekiha", id)
 			hyoka()

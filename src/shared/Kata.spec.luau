@@ -1253,3 +1253,37 @@ test(
 		end
 	end
 )
+
+test(
+	"型の待ちの倍率は、表にあるキャラクターの Machi と HajimeMachi にだけ掛かる。十一の砦の罠の岩爺 3 人は乱舞を短い間隔で出し、ほかの岩爺は変わらない（#202）",
+	function()
+		local shikkoku = ((Config.Kata.Kojin :: any).KariGanzi.GanziShikkoku) :: Config.KataDef
+		local machi = shikkoku.Machi :: number
+		local hajime = shikkoku.HajimeMachi :: number
+		-- 表に無いキャラクターと、ID を渡さないときは 1
+		expect(Kata.machiBairitsuOf(nil)).toBe(1)
+		expect(Kata.machiBairitsuOf("KariGanzi")).toBe(1)
+		expect(Kata.machiBairitsuOf("KariGanziAto")).toBe(1)
+		expect(Kata.machiByoOf(shikkoku, "KariGanzi")).toBe(machi)
+		expect(Kata.machiByoOf(shikkoku, nil)).toBe(machi)
+		for index = 1, 3 do
+			local id = `KariGanziGen{index}`
+			local bairitsu = Kata.machiBairitsuOf(id)
+			expect(bairitsu > 0 and bairitsu < 1).toBe(true)
+			expect(Kata.machiByoOf(shikkoku, id)).toBeNear(machi * bairitsu, 1e-9)
+			-- 型の表は岩爺と同じもの（型 ID を増やさない）。予兆と当たりは変わらない
+			expect((Config.Kata.Kojin :: any)[id]).toBe((Config.Kata.Kojin :: any).KariGanzi)
+			-- 出てから最初の 1 回までも同じ倍率
+			local entries = Kata.listOf(false, nil, id, true)
+			expect(Kata.machiOf(entries, 100, id).GanziShikkoku).toBeNear(100 + hajime * bairitsu, 1e-9)
+			expect(Kata.machiOf(entries, 100).GanziShikkoku).toBe(100 + hajime)
+			-- 短くしても、乱舞 1 回の長さ（予備動作 + 判定 + 後隙）よりは長い（出し終わる前に次を選ばない）
+			local nagasa = (shikkoku.YobiDosa :: number) + (shikkoku.Active :: number) + (shikkoku.Recovery :: number)
+			expect((Kata.machiByoOf(shikkoku, id) :: number) > nagasa).toBe(true)
+		end
+		-- Machi の無い型は nil
+		local nashi = table.clone(shikkoku)
+		nashi.Machi = nil
+		expect(Kata.machiByoOf(nashi, "KariGanziGen1")).toBe(nil)
+	end
+)

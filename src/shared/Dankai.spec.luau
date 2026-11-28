@@ -266,7 +266,7 @@ test("目標の指示の ID は Mokuhyo の目標として扱われ、対象は�
 	expect(Mokuhyo.taishoOf("DankaiIga2ShinYonban")).toBe("Toride4")
 	expect(Mokuhyo.taishoOf("DankaiIga2ShinKyushutsu")).toBe("Toride9")
 	expect(Mokuhyo.taishoOf("DankaiIga2ShinDasshutsu")).toBe("DasshutsuChi")
-	expect(Mokuhyo.textOf("DankaiIga2ShinDasshutsu")).toBe("最後の門を抜けて脱出せよ！")
+	expect(Mokuhyo.textOf("DankaiIga2ShinDasshutsu")).toBe("六の門を抜けて脱出地点へ急げ！")
 	-- 伊賀1の目標は今までどおり
 	expect(Mokuhyo.taishoOf("MokuhyoAun")).toBe("Aun")
 	-- 伊賀1の目標の表（きっかけと先に済ませる段階）には入れない
@@ -561,50 +561,111 @@ test("新しい配置は 10 段で、最後は脱出地点への到達で勝つ"
 	-- 4 人を別々の拠点に散らした後（#199 の本人の依頼 2026-11-27）: 四の砦だけを落とす段と、九の砦と十の砦を落とす救出の段
 	expect(teigi.dan[2].joken).toEqual({ shurui = "Seiatsu", kyotenList = { "Toride4" } })
 	expect(teigi.dan[7].joken).toEqual({ shurui = "Seiatsu", kyotenList = { "Toride9", "Toride10" } })
-	-- 終盤の延長（本人の指示 2026-11-27）: 十一の砦へ入ると罠、岩爺 3 人のうち誰か 1 人を倒すと門が開く
+	-- 終盤の延長（本人の指示 2026-11-27）: 十一の砦へ入ると罠。岩爺 3 人を全員倒す（#202 の本人の指示 2026-11-28
+	-- 「3体倒さないと終わらないようにしたい」。前は誰か 1 人）
 	expect(teigi.dan[8].joken).toEqual({ shurui = "Totatsu", kyoten = "Toride11" })
 	expect(teigi.dan[9].joken).toEqual({
-		shurui = "JoninDareka",
+		shurui = "JoninZenin",
 		joninList = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" },
 	})
 	expect(teigi.dan[10].joken).toEqual({ shurui = "Totatsu", kyoten = "DasshutsuChi" })
-	-- 罠の番の目標の文は罠を明かさない（脱出の段と同じ文）
-	expect(Serifu.textOf(teigi.dan[8].mokuhyo)).toBe(Serifu.textOf(teigi.dan[10].mokuhyo))
-	expect(teigi.dan[8].mokuhyo == teigi.dan[10].mokuhyo).toBe(false)
+	-- 罠の番の目標の文は罠を明かさない（岩爺に触れない）。倒すまでは撃破、倒した後は脱出の文（#202）
+	local wana = Serifu.textOf(teigi.dan[8].mokuhyo) :: string
+	local gekiha = Serifu.textOf(teigi.dan[9].mokuhyo) :: string
+	local dasshutsu = Serifu.textOf(teigi.dan[10].mokuhyo) :: string
+	expect(string.find(wana, "岩爺", 1, true)).toBe(nil)
+	expect(string.find(gekiha, "岩爺", 1, true) ~= nil).toBe(true)
+	expect(string.find(gekiha, "撃破", 1, true) ~= nil).toBe(true)
+	expect(string.find(dasshutsu, "脱出", 1, true) ~= nil).toBe(true)
+	expect(string.find(dasshutsu, "撃破", 1, true)).toBe(nil)
+	-- 3 つの文は別（段が替わるたびに新しい指示として出る）
+	expect(wana == gekiha or gekiha == dasshutsu or wana == dasshutsu).toBe(false)
 end)
 
 test(
-	"誰か 1 人の撃破の段（JoninDareka）は、どの 1 人を倒しても済み、済むまでは全員が対象（本人の指示 2026-11-27）",
+	"罠の岩爺は 3 人を全員倒すまで済まない。倒した 1 人ごとに撃破の知らせをその場で出し、倒す前に脱出地点へ着いても勝たない（#202 の本人の指示 2026-11-28）",
 	function()
-		for _, taoshita in { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" } do
+		local zenin = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" }
+		-- どの順で倒しても、3 人目で済む
+		for _, jun in { { 1, 2, 3 }, { 3, 1, 2 }, { 2, 3, 1 } } do
 			local state = shinMade("WanaGekiha")
 			expect(Dankai.susumu(state, false).sunda).toEqual({})
-			expect(Dankai.nokoriOf(state)).toEqual({ "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" })
-			expect(Dankai.taishoListOf(state)).toEqual({ "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" })
-			-- 前の出会いの岩爺の撃破では済まない
+			expect(Dankai.nokoriOf(state)).toEqual(zenin)
+			expect(Dankai.taishoListOf(state)).toEqual(zenin)
+			-- 前の出会いの岩爺の撃破では済まず、撃破の知らせも前倒ししない
+			expect(Dankai.gekihaSuguOf(state, "KariGanzi")).toBe(false)
 			Dankai.okiru(state, "KariGanzi")
 			Dankai.okiru(state, "KariGanziAto")
 			expect(Dankai.susumu(state, false).sunda).toEqual({})
-			Dankai.okiru(state, taoshita)
-			local kekka = Dankai.susumu(state, false)
-			expect(kekka.sunda).toEqual({ "WanaGekiha" })
-			expect(kekka.owari).toBe(false)
-			expect((Dankai.imaOf(state) :: Dankai.Dan).id).toBe("Dasshutsu")
+			for bango, index in jun do
+				local id = zenin[index]
+				-- 倒した 1 人ごとに、部隊の全滅を待たずに撃破の知らせを出す（撃破を覚える前に決める。2 度は出さない）
+				expect(Dankai.gekihaSuguOf(state, id)).toBe(true)
+				Dankai.okiru(state, id)
+				expect(Dankai.gekihaSuguOf(state, id)).toBe(false)
+				-- 倒す前に脱出地点へ着いていても（到達 true）、3 人目までは済まず、勝ちにならない
+				local kekka = Dankai.susumu(state, true)
+				if bango < 3 then
+					expect(kekka.sunda).toEqual({})
+					expect(kekka.owari).toBe(false)
+					expect(#Dankai.taishoListOf(state)).toBe(3 - bango)
+					expect((Dankai.imaOf(state) :: Dankai.Dan).id).toBe("WanaGekiha")
+				else
+					-- 3 人目で罠の段が済む。同じ評価の到達は次の段に使わない（脱出は次の評価で）
+					expect(kekka.sunda).toEqual({ "WanaGekiha" })
+					expect(kekka.owari).toBe(false)
+					expect((Dankai.imaOf(state) :: Dankai.Dan).id).toBe("Dasshutsu")
+				end
+			end
+			-- 3 人を倒した後に脱出地点へ着くと勝ち
+			expect(Dankai.susumu(state, false).owari).toBe(false)
+			local kachi = Dankai.susumu(state, true)
+			expect(kachi.sunda).toEqual({ "Dasshutsu" })
+			expect(kachi.owari).toBe(true)
 		end
-		-- 済んだときに六の門と五の門を開ける。罠の段は五の門を閉じて 3 人を出す
+		-- ほかの段（五の砦の 3 人など）は、撃破の知らせを前倒ししない
+		expect(Dankai.gekihaSuguOf(shinMade("GobanGekiha"), "KariGanzi")).toBe(false)
 		local teigi = Dankai.get("Iga2Shin") :: Dankai.Teigi
+		expect(teigi.dan[9].gekihaSugu).toBe(true)
+		-- 罠の段が済むと、3 人を出し、敵軍の士気を上げ、敵軍に兵站切断の弱体を掛けず、外のアトザが六の門を開ける。
+		-- 五の門は閉じない（4 人とハヤテも入って一緒に戦う）
 		expect(teigi.dan[8].koka).toEqual({
-			{ shurui = "MonShimeru", mon = "Mon5" },
 			{ shurui = "Shutsugen", butai = { "TekiWana1", "TekiWana2", "TekiWana3" } },
-		})
-		-- 倒されなかった 2 人は幻として消える（倒された 1 人は倒れているので、3 人とも渡してよい）。
-		-- 倒された 1 人の撃破の知らせは、消す前に出す
-		expect(teigi.dan[9].koka).toEqual({
+			{ shurui = "ShikiAgeru", gun = "Tekigun" },
+			{ shurui = "SetsudanMenjo", gun = "Tekigun", on = true },
 			{ shurui = "MonAkeru", mon = "Mon6" },
-			{ shurui = "MonAkeru", mon = "Mon5" },
-			{ shurui = "GekihaShirase", jonin = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" } },
-			{ shurui = "JoninKieru", jonin = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" } },
 		})
+		expect((Config.Dankai.ShikiAge :: { [string]: number }).Wana > 0).toBe(true)
+		-- 3 人を倒したら、敵軍の弱体の免除を戻す。幻として消す効果は使わない
+		expect(teigi.dan[9].koka).toEqual({ { shurui = "SetsudanMenjo", gun = "Tekigun", on = false } })
+	end
+)
+
+test(
+	"誰か 1 人の撃破の段（JoninDareka）は、どの 1 人を倒しても済み、済むまでは全員が対象（仕組みは残す。今の表では使わない）",
+	function()
+		local moto = Dankai.definitions.Iga2Shin
+		local dan = table.clone(moto.dan)
+		local kae = table.clone(dan[9])
+		kae.joken = { shurui = "JoninDareka", joninList = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" } }
+		dan[9] = kae
+		local kari = table.clone(moto)
+		kari.dan = dan
+		Dankai.definitions.Iga2Shin = kari
+		local ok, problem = pcall(function()
+			for _, taoshita in { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" } do
+				local state = shinMade("WanaGekiha")
+				expect(Dankai.nokoriOf(state)).toEqual({ "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" })
+				Dankai.okiru(state, taoshita)
+				local kekka = Dankai.susumu(state, false)
+				expect(kekka.sunda).toEqual({ "WanaGekiha" })
+				expect((Dankai.imaOf(state) :: Dankai.Dan).id).toBe("Dasshutsu")
+			end
+		end)
+		Dankai.definitions.Iga2Shin = moto
+		if not ok then
+			error(problem, 0)
+		end
 	end
 )
 
@@ -701,10 +762,13 @@ test(
 		Dankai.seiatsu(state, "Toride9")
 		Dankai.seiatsu(state, "Toride10")
 		expect(Dankai.susumu(state, true).sunda).toEqual({ "Kyushutsu" })
-		-- 十一の砦へ入っても、前の出会いの岩爺の撃破では済まない。罠の 3 人のうち 1 人で済む
+		-- 十一の砦へ入っても、前の出会いの岩爺の撃破では済まない。罠の 3 人を全員倒して済む（#202）
 		expect(Dankai.susumu(state, true).sunda).toEqual({ "Wana" })
 		expect(Dankai.susumu(state, false).sunda).toEqual({})
 		Dankai.okiru(state, "KariGanziGen2")
+		expect(Dankai.susumu(state, false).sunda).toEqual({})
+		Dankai.okiru(state, "KariGanziGen1")
+		Dankai.okiru(state, "KariGanziGen3")
 		expect(Dankai.susumu(state, false).sunda).toEqual({ "WanaGekiha" })
 		-- 脱出は、最後の段の番の間に着いたときだけ
 		local kekka = Dankai.susumu(state, true)
@@ -728,13 +792,14 @@ test(
 )
 
 test(
-	"段の効果は、門の開け閉め・待つ部隊の出現・幻の上忍を消す、で、門と部隊は配置にある",
+	"段の効果は、門の開け閉め・待つ部隊の出現・士気の上昇・兵站切断の弱体の免除で、門と部隊は配置にある",
 	function()
 		local teigi = Dankai.get("Iga2Shin") :: Dankai.Teigi
 		local mon = monOf("Iga2Shin")
 		local machi = machiOf("Iga2Shin")
 		local akeru, shimeru, dasu = {}, {}, 0
-		local kieru: { string } = {}
+		local shiki: { string } = {}
+		local menjo: { string } = {}
 		for _, dan in teigi.dan do
 			for _, koka in dan.koka or {} do
 				if koka.shurui == "MonAkeru" then
@@ -742,15 +807,13 @@ test(
 					expect(mon[koka.mon :: string]).toBe(true)
 				elseif koka.shurui == "MonShimeru" then
 					table.insert(shimeru, koka.mon :: string)
-				elseif koka.shurui == "JoninKieru" then
-					expect(dan.id).toBe("WanaGekiha")
-					for _, id in koka.jonin :: { string } do
-						table.insert(kieru, id)
-					end
-				elseif koka.shurui == "GekihaShirase" then
-					expect(dan.id).toBe("WanaGekiha")
-					expect(koka.jonin).toEqual({ "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" })
+				elseif koka.shurui == "ShikiAgeru" then
+					table.insert(shiki, `{dan.id}:{koka.gun :: string}`)
+				elseif koka.shurui == "SetsudanMenjo" then
+					table.insert(menjo, `{dan.id}:{koka.gun :: string}:{tostring(koka.on)}`)
 				else
+					-- 幻として消す効果と、段の終わりの撃破の知らせは、今の表では使わない（#202。3 人とも倒す）
+					expect(koka.shurui).toBe("Shutsugen")
 					for _, id in koka.butai :: { string } do
 						expect(machi[id] ~= nil).toBe(true)
 						dasu += 1
@@ -758,12 +821,13 @@ test(
 				end
 			end
 		end
-		expect(akeru).toEqual({ "Mon2", "Mon3", "Mon4", "Mon5", "Mon6", "Mon5" })
-		expect(shimeru).toEqual({ "Mon1", "Mon5" })
+		-- 六の門は、岩爺 3 人が出た時（罠の段が済んだ時）に外のアトザが開ける。五の門は開けたら閉じない（#202）
+		expect(akeru).toEqual({ "Mon2", "Mon3", "Mon4", "Mon5", "Mon6" })
+		expect(shimeru).toEqual({ "Mon1" })
 		expect(dasu).toBe(12)
-		-- 消すのは罠の 3 人だけ（その段の条件の上忍と同じ。倒した 1 人は倒れているので消す処理は何もしない）
-		expect(kieru).toEqual({ "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" })
-		expect(teigi.dan[9].joken.joninList :: { string }).toEqual(kieru)
+		-- 敵軍の士気を上げるのは岩爺 3 人が出た時だけ。敵軍の弱体の免除は、3 人が出た時から 3 人を倒すまで
+		expect(shiki).toEqual({ "Wana:Tekigun" })
+		expect(menjo).toEqual({ "Wana:Tekigun:true", "WanaGekiha:Tekigun:false" })
 		-- 開始時に開いているのは一の門だけ（五の門も閉じている。#199）
 		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
 		for _, item in (haichi.shikenMejirushi :: Haichi.ShikenMejirushi).mon :: { Haichi.MonIchi } do
@@ -773,7 +837,7 @@ test(
 )
 
 test(
-	"五の門は開始時は閉じていて、救出の段が済むと開き、罠の段がもう 1 度閉じ、罠の将を 1 人倒した段でまた開く（#199）",
+	"五の門は開始時は閉じていて、救出の段が済むと開き、その後は閉じない（#199。罠で閉じるのは #202 でやめた）",
 	function()
 		local teigi = Dankai.get("Iga2Shin") :: Dankai.Teigi
 		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
@@ -793,8 +857,6 @@ test(
 		end
 		expect(narabi).toEqual({
 			{ dan = "Kyushutsu", shurui = "MonAkeru" },
-			{ dan = "Wana", shurui = "MonShimeru" },
-			{ dan = "WanaGekiha", shurui = "MonAkeru" },
 		})
 		-- 救出の段の効果は五の門を開けるだけ
 		expect((Dankai.danOf("Iga2Shin", "Kyushutsu") :: Dankai.Dan).koka).toEqual({
@@ -816,7 +878,8 @@ test(
 			{ id = "KariYui", kyoten = "Toride5", dan = "GobanGekiha", kakomare = true },
 			{ id = "KariAnne", kyoten = "Toride10", seiatsu = "Toride10", kakomare = true },
 			{ id = "KariShion", kyoten = "Toride9", seiatsu = "Toride9", kakomare = true },
-			{ id = "Atoza", kyoten = "DasshutsuChi", dan = "WanaGekiha" },
+			-- アトザは、岩爺 3 人が出た時（罠の段が済んだ時）に付く（#202。前は罠の将を 1 人倒した段）
+			{ id = "Atoza", kyoten = "DasshutsuChi", dan = "Wana" },
 		})
 		local kyoten = kyotenOf("Iga2Shin") :: { [string]: boolean }
 		local kyushutsu = (Dankai.danOf("Iga2Shin", "Kyushutsu") :: Dankai.Dan).joken.kyotenList :: { string }
@@ -1064,11 +1127,12 @@ test(
 		expect(hyo.Dasshutsu.kyoten).toEqual({ "DasshutsuChi" })
 		-- 四の砦の段は、四の砦だけを目指す（三の砦は並べない。#199）
 		expect(hyo.Yonban).toEqual({ kyoten = { "Toride4" } })
-		-- アトザは、動き出す脱出の段で、脱出地点から十一の砦へ入って共闘する（ほかの段には人物ごとの並びを書かない。
-		-- 助けた 4 人は、どの段でも同じ並びを目指す。#199）
+		-- アトザは、動き出した後の罠の将を倒す段と脱出の段で、脱出地点から十一の砦へ入って共闘する（#202。ほかの段には
+		-- 人物ごとの並びを書かない。助けた 4 人は、どの段でも同じ並びを目指す。#199）
+		expect(hyo.WanaGekiha.hito).toEqual({ Atoza = { "Toride11" } })
 		expect(hyo.Dasshutsu.hito).toEqual({ Atoza = { "Toride11" } })
 		for danId, mokuhyo in hyo do
-			if danId ~= "Dasshutsu" then
+			if danId ~= "Dasshutsu" and danId ~= "WanaGekiha" then
 				expect(mokuhyo.hito).toBe(nil)
 			end
 		end

@@ -274,3 +274,18 @@ test(
 		expect(Shiki.tochakuKobu(jotai, gun, "Tekigun", true, PARAMS)).toBe(nil)
 	end
 )
+
+test(
+	"段の効果の士気の上昇は、その軍だけを上げて相手の軍は下げず、上限に収める（#202）",
+	function()
+		local gun = Shiki.newGun(PARAMS)
+		expect(Shiki.ageru(gun, "Tekigun", 30, PARAMS)).toEqual({ gun = "Tekigun", mae = 50, ato = 80, yosu = "Josho" })
+		expect(gun).toEqual({ Mikatagun = 50, Tekigun = 80 })
+		-- 上限を超えた分は切り捨てる。上限のままなら最高潮
+		expect(Shiki.ageru(gun, "Tekigun", 30, PARAMS)).toEqual({ gun = "Tekigun", mae = 80, ato = 100, yosu = "Josho" })
+		expect(Shiki.ageru(gun, "Tekigun", 30, PARAMS).yosu).toBe("Saikocho")
+		expect(gun.Mikatagun).toBe(50)
+		-- 足す量が 0 なら変わらない
+		expect(Shiki.ageru(Shiki.newGun(PARAMS), "Tekigun", 0, PARAMS).yosu).toBe("Kawarazu")
+	end
+)

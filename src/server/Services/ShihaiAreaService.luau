@@ -78,8 +78,19 @@ function ShihaiAreaService.setsudanHanteiAt(gun: Gun.Gun, position: Butai.Point)
 	return HeitanSetsudan.hanteiAt(current, gun, position.x, position.z, saku)
 end
 
--- 軍 gun の者が地点にいるとき、切断か（#101）
+-- 兵站切断の弱体を掛けない軍（#202。段の効果 SetsudanMenjo。伊賀2 の十一の砦の岩爺 3 人との戦いの間の敵軍）。地点の区分
+-- （setsudanHanteiAt）と拠点の孤立（守備の補充）は変えず、部隊・上忍と首領・下忍の個体に掛ける弱体と、切断の間に外す
+-- 支配エリアの補正だけを止める（どれも setsudanAt を読む）。出撃が終わると空に戻す（clear）
+ShihaiAreaService.menjo = {} :: { [Gun.Gun]: boolean }
+function ShihaiAreaService.setMenjo(gun: Gun.Gun, on: boolean)
+	ShihaiAreaService.menjo[gun] = if on then true else nil
+end
+
+-- 軍 gun の者が地点にいるとき、切断か（#101）。弱体を掛けない軍（menjo）は、切断の地点にいても false
 function ShihaiAreaService.setsudanAt(gun: Gun.Gun, position: Butai.Point): boolean
+	if ShihaiAreaService.menjo[gun] then
+		return false
+	end
 	local hantei = ShihaiAreaService.setsudanHanteiAt(gun, position)
 	return hantei ~= nil and hantei.setsudan
 end
@@ -175,6 +186,7 @@ end
 
 local function clear()
 	table.clear(sources)
+	table.clear(ShihaiAreaService.menjo)
 	zu = nil
 	folder:ClearAllChildren()
 	local container = discFolder

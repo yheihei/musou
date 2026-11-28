@@ -1075,9 +1075,10 @@ test(
 		okiru(shinKusen("KariAnne"), { "Iga2ShinKusenAnne" })
 		okiru(seiatsu("Mikatagun", "Toride10"), { "Iga2ShinKyushutsuAnne" })
 		okiru(dan("Kyushutsu"), {})
-		-- 終盤の延長（2026-11-27）: 罠が閉じた時の令の一言、アトザが門を開けた時の 2 行
-		okiru(dan("Wana"), { "Iga2ShinWana2" })
-		okiru(dan("WanaGekiha"), { "Iga2ShinAtoza1", "Iga2ShinAtoza3" })
+		-- 終盤の延長（2026-11-27）: 岩爺が 3 人出た時の令の一言と、すぐ駆けつけるアトザの 2 行（#202。前はアトザの 2 行が
+		-- 罠の将を倒した後）。3 人を倒した段には行が無い
+		okiru(dan("Wana"), { "Iga2ShinWana2", "Iga2ShinAtoza1", "Iga2ShinAtoza3" })
+		okiru(dan("WanaGekiha"), {})
 		-- 最後の段はすぐ決着に入るので、表には置かない（締めは Ketchaku.luau の stageShime）
 		okiru(dan("Dasshutsu"), {})
 		-- この順で出た行が、表の全部の行（表の並びのまま 18 本。早く助けた人の苦戦の一言の分だけ、1 回の遊びでは減る）
@@ -1119,7 +1120,7 @@ test(
 			table.sort(ids)
 			return ids
 		end
-		-- 出撃の始まりは 4 人ともまだ。1 人ずつ、自分のきっかけで付く。アトザ（2026-11-27）は罠の将を 1 人倒した段まで付かない
+		-- 出撃の始まりは 4 人ともまだ。1 人ずつ、自分のきっかけで付く。アトザ（2026-11-27）は岩爺 3 人が出る段（罠の段。#202）まで付かない
 		expect(shinTsuiju()).toEqual({
 			KariRei = false,
 			KariYui = false,
@@ -1131,7 +1132,7 @@ test(
 		expect(tsuita({ { dan = "GobanGekiha" } })).toEqual({ "KariYui" })
 		expect(tsuita({ mikata9 })).toEqual({ "KariShion" })
 		expect(tsuita({ mikata10 })).toEqual({ "KariAnne" })
-		expect(tsuita({ { dan = "WanaGekiha" } })).toEqual({ "Atoza" })
+		expect(tsuita({ { dan = "Wana" } })).toEqual({ "Atoza" })
 		for _, each in SHIN_KAKOMARE do
 			expect(tsuita({ each.tasuke })).toEqual({ each.hito })
 		end
@@ -1142,7 +1143,7 @@ test(
 			{ dan = "Nanaban" },
 			{ dan = "NanabanGekiha" },
 			{ dan = "Kyushutsu" },
-			{ dan = "Wana" },
+			{ dan = "WanaGekiha" },
 			{ kyoten = "Toride3", gun = "Mikatagun" },
 			{ kyoten = "Toride4", gun = "Mikatagun" },
 			teki9,

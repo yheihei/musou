@@ -273,13 +273,28 @@ function Kata.get(id: string, params: Params?): Entry?
 	return nil
 end
 
--- 型の一覧 entries の、個体が時刻 now に出たときの、選べるようになる時刻の表（HajimeMachi のある型だけ。choose に渡す）
-function Kata.machiOf(entries: { Entry }, now: number): { [string]: number }
+-- キャラクター characterId の、型の待ち（Machi・HajimeMachi）に掛ける倍率（Config.luau の Kata 節の MachiBairitsu。#202）。
+-- 表に無いキャラクターと、ID を渡さないときは 1（今までどおり）。型の表を写さずに、同じ型を人ごとに違う間隔で出させる
+function Kata.machiBairitsuOf(characterId: string?): number
+	local hyo = Config.Kata.MachiBairitsu
+	return if characterId and hyo then hyo[characterId] or 1 else 1
+end
+
+-- キャラクター characterId が型 def を出した後、同じ型を選べるようになるまでの秒（Machi に倍率を掛ける）。Machi の無い型は nil
+function Kata.machiByoOf(def: Config.KataDef, characterId: string?): number?
+	local machi = def.Machi
+	return if machi then machi * Kata.machiBairitsuOf(characterId) else nil
+end
+
+-- 型の一覧 entries の、個体が時刻 now に出たときの、選べるようになる時刻の表（HajimeMachi のある型だけ。choose に渡す）。
+-- characterId を渡すと、そのキャラクターの倍率（machiBairitsuOf）を掛ける
+function Kata.machiOf(entries: { Entry }, now: number, characterId: string?): { [string]: number }
 	local machi: { [string]: number } = {}
+	local bairitsu = Kata.machiBairitsuOf(characterId)
 	for _, entry in entries do
 		local hajime = entry.def.HajimeMachi
 		if hajime then
-			machi[entry.id] = now + hajime
+			machi[entry.id] = now + hajime * bairitsu
 		end
 	end
 	return machi

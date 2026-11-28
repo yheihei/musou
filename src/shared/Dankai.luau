@@ -26,6 +26,12 @@
 --   |            | 数えず、撃破の知らせ・軍全体の士気の出来事・台詞は出さない。率いていた部隊は上忍を失った部隊として残る |
 --   | GekihaShirase | 上忍 jonin のうち、倒された人の「{名前}を撃破！」を、率いていた部隊の全滅を待たずに今 1 回出す（#159 の PM判断 |
 --   |               | 2026-11-27 13:20。GundanService.gekihaShirase）。後で部隊が全滅しても、同じ人の知らせは重ねない |
+--   | ShikiAgeru | 軍 gun の軍全体の士気を上げる（#202。量は Config.luau の Dankai 節の ShikiAge の、その段の値。相手の軍は下げない。 |
+--   |            | ShikiService.ageru）。出撃メンバーに「敵の士気が上昇！」の知らせを出す |
+--   | SetsudanMenjo | 軍 gun に、兵站切断の弱体を掛けない（on が true）・また掛ける（false）（#202。ShihaiAreaService.setMenjo）。 |
+--   |               | 拠点の孤立（守備の補充が止まる）は変えない。出撃が終わると元に戻る |
+-- - 段の gekihaSugu が true なら、その段の番の間に倒された対象の上忍の「{名前}を撃破！」を、部隊の全滅を待たずにその場で出す
+--   （#202 の本文 2026-11-28「倒した 1 人ごとに『岩爺を撃破！』を出してよい」。GekihaShirase と同じ知らせで、重ねない）
 -- - 助けた後にリーダーへ付いてくる人物（tsuiju）。段 dan が済むか、拠点 seiatsu が味方軍に制圧されたら付いてくる（TsuijuService）
 -- - 囲まれている人物（tsuiju の kakomare。#199 の本人の依頼 2026-11-27）は、助けられるまで体力が時間で減り、下限で止まる
 --   （助けられる前は負けにならない。数値は Config.luau の Tsuiju 節の Kakomare、計算は Tsuiju.luau）
@@ -64,9 +70,13 @@ export type Joken = {
 
 -- 段が済んだときの効果
 export type Koka = {
-	shurui: "MonAkeru" | "MonShimeru" | "Shutsugen" | "JoninKieru" | "GekihaShirase",
+	shurui: "MonAkeru" | "MonShimeru" | "Shutsugen" | "JoninKieru" | "GekihaShirase" | "ShikiAgeru" | "SetsudanMenjo",
 	-- MonAkeru・MonShimeru: 門 ID
 	mon: string?,
+	-- ShikiAgeru: 士気を上げる軍。SetsudanMenjo: 兵站切断の弱体を掛けない軍
+	gun: ("Mikatagun" | "Tekigun")?,
+	-- SetsudanMenjo: 掛けないなら true、また掛けるなら false
+	on: boolean?,
 	-- Shutsugen: 出す部隊 ID（配置の machi の部隊）
 	butai: { string }?,
 	-- JoninKieru: 消す上忍のキャラクター ID（配置の部隊の上忍）
@@ -81,6 +91,8 @@ export type Dan = {
 	joken: Joken,
 	-- 済んだときの効果（並べた順に起こす）。省くと何も起こさない
 	koka: { Koka }?,
+	-- true なら、この段の番の間に倒された対象の上忍の撃破の知らせを、部隊の全滅を待たずにその場で出す（#202）
+	gekihaSugu: boolean?,
 }
 
 -- 助けた後にリーダーへ付いてくる人物。dan か seiatsu のどちらか 1 つを書く
@@ -208,35 +220,39 @@ local definitions: { [string]: Teigi } = {
 				joken = { shurui = "Seiatsu", kyotenList = { "Toride9", "Toride10" } },
 				koka = { { shurui = "MonAkeru", mon = "Mon5" } },
 			},
-			-- 罠（本人の指示 2026-11-27）: 五の門を抜けて十一の砦へ入る → 五の門が閉じ、岩爺が 3 人出る（幻術）。
-			-- 目標の文は罠を明かさない（脱出の段と同じ文）
+			-- 罠（本人の指示 2026-11-27）: 五の門を抜けて十一の砦へ入る → 岩爺が 3 人出る（幻術）。目標の文は罠を明かさない。
+			-- #202（本人の依頼 2026-11-27）: 3 人が出た時に、敵軍の士気を大きく上げ、この戦いの間は敵軍に兵站切断の弱体を
+			-- 掛けず、外のアトザがすぐ六の門を開けて駆けつける（tsuiju のアトザがこの段で動き出す。「ヤバい！となったタイミングで
+			-- すぐ出てきて、みんなと一緒にガンジーと戦ってほしい」）。五の門は閉じない（前は閉じた。閉じると、門の南に残った
+			-- 4 人とハヤテが戦いの間じゅう門の手前で待ち、一緒に戦えない）
 			{
 				id = "Wana",
 				mokuhyo = "DankaiIga2ShinWana",
 				joken = { shurui = "Totatsu", kyoten = "Toride11" },
 				koka = {
-					{ shurui = "MonShimeru", mon = "Mon5" },
 					{ shurui = "Shutsugen", butai = { "TekiWana1", "TekiWana2", "TekiWana3" } },
+					{ shurui = "ShikiAgeru", gun = "Tekigun" },
+					{ shurui = "SetsudanMenjo", gun = "Tekigun", on = true },
+					{ shurui = "MonAkeru", mon = "Mon6" },
 				},
 			},
-			-- 罠: 3 人のうち 1 人を倒す → 外のアトザが六の門を開け（tsuiju のアトザが動き出す）、五の門も開く
+			-- 罠: 3 人を全員倒す（#202 の本人の指示 2026-11-28「3体倒さないと終わらないようにしたい」。前は 1 人倒すと
+			-- 残りの 2 人が幻として消えた。JoninDareka と効果 JoninKieru・GekihaShirase の仕組みは残してあるが、この表では
+			-- 使わない）。倒した 1 人ごとに「岩爺を撃破！」をその場で出す（gekihaSugu）。済んだら、敵軍の弱体の免除を戻す
 			{
 				id = "WanaGekiha",
 				mokuhyo = "DankaiIga2ShinWanaGekiha",
 				joken = {
-					shurui = "JoninDareka",
+					shurui = "JoninZenin",
 					joninList = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" },
 				},
-				-- 倒されなかった 2 人は幻として消える（#159 の PM判断 2026-11-27。倒された 1 人は倒れているので何もしない）。
-				-- 倒された 1 人の「岩爺を撃破！」は、部隊の全滅を待たずにここで出す（消す前に。同じ日 13:20 の PM判断）
+				gekihaSugu = true,
 				koka = {
-					{ shurui = "MonAkeru", mon = "Mon6" },
-					{ shurui = "MonAkeru", mon = "Mon5" },
-					{ shurui = "GekihaShirase", jonin = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" } },
-					{ shurui = "JoninKieru", jonin = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" } },
+					{ shurui = "SetsudanMenjo", gun = "Tekigun", on = false },
 				},
 			},
-			-- p5: 六の門を抜けて脱出地点へ着く → 勝ち
+			-- p5: 岩爺 3 人を倒した後に、六の門を抜けて脱出地点へ着く → 勝ち（到達は番の間だけ見るので、3 人を倒す前に
+			-- 脱出地点へ着いても勝ちにならない。#202）
 			{
 				id = "Dasshutsu",
 				mokuhyo = "DankaiIga2ShinDasshutsu",
@@ -249,9 +265,10 @@ local definitions: { [string]: Teigi } = {
 			{ id = "KariYui", kyoten = "Toride5", dan = "GobanGekiha", kakomare = true },
 			{ id = "KariAnne", kyoten = "Toride10", seiatsu = "Toride10", kakomare = true },
 			{ id = "KariShion", kyoten = "Toride9", seiatsu = "Toride9", kakomare = true },
-			-- アトザ（風魔）は、六の門の外の脱出地点で待ち、罠の将が 1 人倒れたら門を開けて味方として動き出す
-			-- （本人の指示 2026-11-27「アトザが外から扉を開けて共闘 → 脱出成功」）。囲まれていない（体力は時間で減らない）
-			{ id = "Atoza", kyoten = "DasshutsuChi", dan = "WanaGekiha" },
+			-- アトザ（風魔）は、六の門の外の脱出地点で待ち、十一の砦に岩爺 3 人が出たら（段 Wana が済んだら）すぐ門を開けて
+			-- 味方として動き出す（#202 の本人の依頼 2026-11-27「アトザが来るのが遅くて『何しに来たの？』状態」。前は罠の将が
+			-- 1 人倒れた後。本人の指示 2026-11-27「アトザが外から扉を開けて共闘 → 脱出成功」）。囲まれていない（体力は時間で減らない）
+			{ id = "Atoza", kyoten = "DasshutsuChi", dan = "Wana" },
 		},
 		-- 助けた人物とハヤテは、プレイヤーを追わない。脱出へ続く敵軍の拠点を順に狙う（本人の依頼 2026-11-24
 		-- 「護衛追従ではなく、既存の門・物語・脱出条件を変えずに脱出につながる敵拠点を順に狙う」）。並びの先頭から、
@@ -262,10 +279,11 @@ local definitions: { [string]: Teigi } = {
 		-- - 五の砦から先: 五の砦・六の砦・七の砦・九の砦・十の砦・十一の砦・脱出地点の順。到達の段が済むたびに、その手前の
 		--   拠点を並びから外す。結は五の砦の 3 人を倒した後から、紫苑・餡音は九の砦・十の砦を落とした後から加わる
 		-- - 救出: 九の砦・十の砦の順（先に落ちた砦は飛ばして、残った砦へ）。五の門は閉じているので、その先へは行かない
-		-- - 罠の将を倒す段の間は五の門が閉じているので、門の南に残った人物とハヤテは門の手前で待つ（段が済むと開く）
-		-- - 脱出: アトザは脱出地点から十一の砦へ入って共闘する（アトザが動き出すのは罠の将を倒す段が済んだ後なので、
-		--   アトザの並びは脱出の段にだけ書く）。並びは十一の砦だけにする（脱出地点を後ろに並べると、十一の砦が先に
+		-- - 罠の将を倒す段: 五の門は開いたままなので、4 人とハヤテも十一の砦へ入って岩爺と戦う。アトザは脱出地点から
+		--   六の門を抜けて十一の砦へ入って共闘する（#202。アトザが動き出すのは段 Wana が済んだ後なので、アトザの並びは
+		--   罠の将を倒す段と脱出の段に書く）。アトザの並びは十一の砦だけにする（脱出地点を後ろに並べると、十一の砦が先に
 		--   落ちていたとき、残った将へ向かわずに脱出地点から動かない。Tsuiju.shinroOf の 2 と 3）
+		-- - 脱出: アトザは十一の砦に残る
 		gunMokuhyo = {
 			Shurai = { kyoten = { "MikataKyoten" }, shuryo = { "Toride1", "Toride2", "MikataKyoten" } },
 			Yonban = { kyoten = { "Toride4" } },
@@ -279,7 +297,7 @@ local definitions: { [string]: Teigi } = {
 			NanabanGekiha = { kyoten = { "Toride7", "Toride9", "Toride10", "Toride11", "DasshutsuChi" } },
 			Kyushutsu = { kyoten = { "Toride9", "Toride10", "Toride11", "DasshutsuChi" } },
 			Wana = { kyoten = { "Toride9", "Toride10", "Toride11", "DasshutsuChi" } },
-			WanaGekiha = { kyoten = { "Toride11", "DasshutsuChi" } },
+			WanaGekiha = { kyoten = { "Toride11", "DasshutsuChi" }, hito = { Atoza = { "Toride11" } } },
 			Dasshutsu = { kyoten = { "DasshutsuChi" }, hito = { Atoza = { "Toride11" } } },
 		},
 	},
@@ -544,6 +562,17 @@ function Dankai.nokoriOf(state: State): { string }
 		end
 	end
 	return result
+end
+
+-- 上忍 id の撃破の知らせを、部隊の全滅を待たずにその場で出すか（#202）。今の番の段が gekihaSugu で、id がその段の
+-- まだ倒していない対象の上忍のときだけ（撃破を覚える okiru の前に呼ぶ）
+function Dankai.gekihaSuguOf(state: State, id: string): boolean
+	local dan = Dankai.imaOf(state)
+	if not dan or dan.gekihaSugu ~= true or state.gekiha[id] then
+		return false
+	end
+	local joken = dan.joken
+	return joken.jonin == id or (joken.joninList ~= nil and table.find(joken.joninList, id) ~= nil)
 end
 
 -- 今の番の段の、目標の指示で示す対象（ミニマップの丸い強調を出す上忍か拠点の ID。表の順）。撃破と制圧の段はまだ済んで
@@ -818,6 +847,22 @@ function Dankai.check(
 								`{stageId} の段 {dan.id} の{nani} {id} が配置の部隊の上忍に無い`
 							)
 						end
+					end
+				elseif koka.shurui == "ShikiAgeru" or koka.shurui == "SetsudanMenjo" then
+					if koka.gun ~= "Mikatagun" and koka.gun ~= "Tekigun" then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の効果 {koka.shurui} の軍 {tostring(koka.gun)} は無い`
+						)
+					end
+					if koka.shurui == "ShikiAgeru" and (Config.Dankai.ShikiAge or {})[dan.id] == nil then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の士気の量が Config.Dankai.ShikiAge に無い`
+						)
+					end
+					if koka.shurui == "SetsudanMenjo" and type(koka.on) ~= "boolean" then
+						table.insert(problems, `{stageId} の段 {dan.id} の効果 SetsudanMenjo の on が無い`)
 					end
 				else
 					table.insert(problems, `{stageId} の段 {dan.id} の効果 {tostring(koka.shurui)} は無い`)

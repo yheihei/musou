@@ -41,6 +41,8 @@ local state: Configuration
 local kobuJotai: Shiki.KobuJotai = Shiki.newKobu()
 local kobuKiroku: Shiki.Kobu? = nil
 local kobuShiraseKaisu = 0
+-- 段の効果で最後に軍全体の士気を足した結果（ageru。#202。窓口の DumpShiki 用）
+ShikiService.ageKiroku = nil :: Shiki.Kobu?
 local noticeRemote: RemoteEvent? = nil
 -- 知らせの文を書くときのプレイヤーの軍
 local PLAYER_GUN: Gun.Gun = "Mikatagun"
@@ -104,6 +106,25 @@ function ShikiService.tochakuKobu(gun: Gun.Gun): Shiki.Kobu?
 	return kobu
 end
 
+-- 軍 gun の軍全体の士気に ryo を足し（相手の軍は下げない）、知らせを出撃メンバー全員に送る（#202。段の効果 ShikiAgeru）。
+-- 足したら結果を返す。戦闘のフェーズの外では何もせず nil。ageKiroku は最後に足した結果（窓口の DumpShiki 用）
+function ShikiService.ageru(gun: Gun.Gun, ryo: number): Shiki.Kobu?
+	if StageService.getPhase() ~= "Battle" or not Gun.isGun(gun) then
+		return nil
+	end
+	local kekka = Shiki.ageru(gunShiki, gun, ryo)
+	ShikiService.ageKiroku = kekka
+	publishGun()
+	local remote = noticeRemote
+	if remote then
+		local notice = ShikiNotice.ofKobu(kekka)
+		for _, member in StageService.getMembers() do
+			remote:FireClient(member, notice)
+		end
+	end
+	return kekka
+end
+
 -- 軍全体の士気を開始時の値に戻し、出来事を空にする。途中で着いた将の鼓舞の記憶も戻す
 local function reset()
 	gunShiki = Shiki.newGun()
@@ -111,6 +132,7 @@ local function reset()
 	kobuJotai = Shiki.newKobu()
 	kobuKiroku = nil
 	kobuShiraseKaisu = 0
+	ShikiService.ageKiroku = nil
 	publishGun()
 end
 
@@ -208,6 +230,15 @@ local function registerDebugCommands()
 						yosu = kobuKiroku.yosu,
 						shirase = ShikiNotice.titleOf(ShikiNotice.ofKobu(kobuKiroku), PLAYER_GUN),
 						kaisu = kobuShiraseKaisu,
+					}
+					else nil,
+				-- 段の効果で最後に軍全体の士気を足した結果（#202）
+				age = if ShikiService.ageKiroku
+					then {
+						gun = ShikiService.ageKiroku.gun,
+						mae = round(ShikiService.ageKiroku.mae),
+						ato = round(ShikiService.ageKiroku.ato),
+						yosu = ShikiService.ageKiroku.yosu,
 					}
 					else nil,
 			})

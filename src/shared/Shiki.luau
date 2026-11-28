@@ -85,6 +85,17 @@ function Shiki.applyToGun(gunShiki: GunShiki, kind: Kind, gun: Gun.Gun, params: 
 	gunShiki[opponent] = clamp(gunShiki[opponent] - amount, p)
 end
 
+-- 軍 gun の軍全体の士気に ryo を足し、下限と上限に収める（#202。段の効果 ShikiAgeru。相手の軍は下げない）。gunShiki を
+-- 書き換え、結果を返す（鼓舞と同じ形。値が増えれば Josho、上限のままなら Saikocho、ほかは Kawarazu）
+function Shiki.ageru(gunShiki: GunShiki, gun: Gun.Gun, ryo: number, params: Params?): Kobu
+	local p = params or Config.Shiki
+	local mae = gunShiki[gun]
+	local ato = clamp(mae + ryo, p)
+	gunShiki[gun] = ato
+	local yosu: KobuYosu = if ato > mae then "Josho" elseif ato >= p.Max then "Saikocho" else "Kawarazu"
+	return { gun = gun, mae = mae, ato = ato, yosu = yosu }
+end
+
 -- 出撃ごとの、途中で着いた将の鼓舞の記憶（まだ済ませていない）
 function Shiki.newKobu(): KobuJotai
 	return { zumi = false }

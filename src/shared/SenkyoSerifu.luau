@@ -434,18 +434,19 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "KariRei",
 			hyojo = "Ikari",
 		},
-		-- 罠の将を 1 人倒した（アトザが外から六の門を開けて加わる）
+		-- 岩爺が 3 人出た時に、アトザが外から六の門を開けて駆けつける（#202 の本人の依頼 2026-11-27。前は罠の将を 1 人倒した後。
+		-- 令の一言の後に並ぶ）
 		{
 			id = "Iga2ShinAtoza1",
 			kikkake = "Dankai",
-			dan = "WanaGekiha",
+			dan = "Wana",
 			speaker = "Atoza",
 			hyojo = "Ikari",
 		},
 		{
 			id = "Iga2ShinAtoza3",
 			kikkake = "Dankai",
-			dan = "WanaGekiha",
+			dan = "Wana",
 			speaker = "Atoza",
 			hyojo = "Ikari",
 		},

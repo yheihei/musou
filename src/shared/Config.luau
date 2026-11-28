@@ -25,6 +25,7 @@ export type StatsSection = {
 	Jonin: StatValues,
 	Shuryo: StatValues,
 	NpcBairitsu: { [string]: number },
+	NpcKomoku: { [string]: { [string]: number } },
 	MikatagunScale: number,
 	DefenseHalf: number,
 	MinDamage: number,
@@ -1363,6 +1364,8 @@ export type KataSection = {
 	Jonin: { [string]: KataDef },
 	-- 首領だけが出す型。型 ID は Jonin と重ねない
 	Shuryo: { [string]: KataDef },
+	-- キャラクターごとの、型の待ち（Machi・HajimeMachi）に掛ける倍率（#202）。無いキャラクターは 1
+	MachiBairitsu: { [string]: number }?,
 	-- キャラクターごとの型（#108）。ここに置いたキャラクターは Jonin と Shuryo の型の代わりにこの型だけを出す。型 ID は重ねない
 	Kojin: { [string]: { [string]: KataDef } }?,
 	-- 仮の役の試験用の型（#194。既定では出さない）
@@ -1945,6 +1948,8 @@ export type DankaiSection = {
 	TotatsuHankei: number,
 	TaihiYuzuriByo: number,
 	TaihiMachiByo: number,
+	-- 段が済んだときの効果 ShikiAgeru で、軍全体の士気に足す量（段 ID → 量。#202）
+	ShikiAge: { [string]: number }?,
 }
 
 export type KyotenKikiSection = {
@@ -2735,6 +2740,17 @@ local Config: Config = {
 		-- キャラクターごとの基本の能力値の倍率。役目の値の 5 項目すべてに掛ける（軍の補正・人数・支配エリア・秘計の前）。
 		-- カルマは本人の「全てのステータスを上忍の1.2倍」（#108 の PM判断 2026-11-03 15:03）
 		NpcBairitsu = { Karma = 1.2 },
+		-- キャラクターごとの、項目ごとの倍率（NpcBairitsu の後に、書いた項目にだけ掛ける。攻撃・移動・攻撃の速さは変えない）。
+		-- 伊賀2 の十一の砦の罠の岩爺 3 人（#202 の本人の依頼 2026-11-27「ガンジー自体もやたら強い（無双乱舞を結構撃ってくるとか、
+		-- 硬くてなかなか倒されない）くらいに」）。体力 600 → 900、防御 12 → 24（受けるダメージ 0.89 倍 → 0.81 倍）。3 人とも倒す
+		-- （2026-11-28）ので、3 人合わせた硬さは前の 1 人撃破の約 5 倍。操作ループの後半のみの 2 走は戦い 88 秒・125 秒で敗北したが、
+		-- 本人が 2026-11-28 に「強い値で」と決めた（操作ループは予兆を避けないので、難しさの根拠にしない）。弱める候補は
+		-- 体力 1・防御 1.5・MachiBairitsu 0.5。本人の試遊で決める。大技の間隔は Kata 節の MachiBairitsu、士気は Dankai 節の ShikiAge
+		NpcKomoku = {
+			KariGanziGen1 = { MaxHealth = 1.5, Defense = 2 },
+			KariGanziGen2 = { MaxHealth = 1.5, Defense = 2 },
+			KariGanziGen3 = { MaxHealth = 1.5, Defense = 2 },
+		},
 		MikatagunScale = 0.9, -- 味方軍の上忍と首領の体力・攻撃・防御に掛ける倍率。味方軍は敵軍よりやや弱くする
 		DefenseHalf = 100, -- 防御がこの値のとき、受けるダメージが半分になる
 		MinDamage = 1, -- 与ダメージの下限
@@ -7106,6 +7122,11 @@ local Config: Config = {
 				},
 			},
 		},
+		-- キャラクターごとの、型の待ち（Machi と HajimeMachi）に掛ける倍率（#202）。型の表は岩爺（KariGanzi）と同じものを使い、
+		-- 待ちだけを短くする（型 ID は増やさない。五の砦と七の砦の岩爺は変えない）。十一の砦の罠の岩爺 3 人は、乱舞（GanziShikkoku）を
+		-- 45 秒おき → 18 秒おき、出てから最初の 1 回まで 30 秒 → 12 秒（3 人で 6 秒に 1 回ほど）。予兆 2.2 秒と当たりは変えない。
+		-- 本人が 2026-11-28 に「強い値で」と決めた値（弱める候補は 0.5）
+		MachiBairitsu = { KariGanziGen1 = 0.4, KariGanziGen2 = 0.4, KariGanziGen3 = 0.4 },
 		-- 仮の役の試験用の型（#194 の PM判断 2026-11-20 11:45。伊賀2 の襲来側 3 人の「その人らしい動き」の候補を、元に戻せる形で見る）。
 		-- 既定では誰も出さない。窓口 SetKariKata on の間だけ、Yaku の仮の役が今の型（2026-11-24 からは上の Kojin の人物の通常・チャージ・乱舞。
 		-- 前は Jonin の共通の型）に加えて抽選と敵のガードの反撃で出す。UseKata では切ったままでもその仮の役に 1 回ずつ出せる。
@@ -8527,6 +8548,10 @@ local Config: Config = {
 		-- 目標を残して出しているタッチの配置で、相手の軍の上忍の一時退避の知らせを出すのを待つ秒。段の進み（Attribute）が
 		-- 知らせの次のコマに届くことがあるので、ゆずるかを決めてから出す（2026-11-19 の Studio で 1 コマ後。遊んで決めた値でない）
 		TaihiMachiByo = 0.2,
+		-- 段が済んだときの効果 ShikiAgeru（Dankai.luau）で、効果の軍の軍全体の士気に足す量（段 ID ごと。相手の軍は下げない）。
+		-- 伊賀2 の十一の砦で岩爺 3 人が出た時（段 Wana が済んだ時）に、敵軍の士気を 50 → 80 へ（#202 の本人の依頼 2026-11-27
+		-- 「ガンジーが3体出たときは敵の士気が大きく上がって」）。仮の値
+		ShikiAge = { Wana = 30 },
 		-- 段の効果で同じ拠点へ続けて出す部隊（Haichi.luau の machi）を、中心から東西へずらす幅（スタッド。#159 の
 		-- PM判断 2026-11-20。五の砦と七の砦に 3 隊ずつ出るので、将が 1 点に重ならないように）。遊んで決めた値でない
 		ShutsugenZure = 14,

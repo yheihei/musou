@@ -88,10 +88,11 @@ local definitions: { [string]: string } = {
 	DankaiIga2ShinNanaban = "三の門を抜けて七の砦へ進め！",
 	DankaiIga2ShinNanabanGekiha = "岩爺・咲耶・狐白を撃破せよ！",
 	DankaiIga2ShinKyushutsu = "九の砦と十の砦を落とし、紫苑と餡音を救え！",
-	-- 終盤の延長（2026-11-27）。罠の番の間は罠を明かさない（脱出の段と同じ文）
+	-- 終盤の延長（2026-11-27）。罠の番の間は罠を明かさない。岩爺 3 人を倒すまでは撃破、倒した後は脱出（#202 の本文
+	-- 2026-11-28。仮の文。残りの人数は、目標の光とミニマップの輪で示す）
 	DankaiIga2ShinWana = "最後の門を抜けて脱出せよ！",
-	DankaiIga2ShinWanaGekiha = "敵将を撃破せよ！",
-	DankaiIga2ShinDasshutsu = "最後の門を抜けて脱出せよ！",
+	DankaiIga2ShinWanaGekiha = "岩爺 3 人をすべて撃破せよ！",
+	DankaiIga2ShinDasshutsu = "六の門を抜けて脱出地点へ急げ！",
 	-- 伊賀2 の新しい配置の戦闘中の台詞（#199 の本人の依頼 2026-11-27「セリフを最低限に絞る」。1 回の遊びで出るのは 17 本ほど。
 	-- 残した行は本人が清書した台本「2. 伊賀の城 炎上」のとおりで、Kaishi2・Kaishi7・Shurai2 と Kusen・GobanGekiha・Kyushutsu の
 	-- 行は、本人が案として見た文（清書で替わることがある）。句読点・空白・「...」と「…」の使い分けも原文のまま。きっかけと
@@ -120,7 +121,7 @@ local definitions: { [string]: string } = {
 	-- 終盤の延長（2026-11-27）の台詞。本人が承認した仮の文（NINJAMCP #013・#016 と伊賀1 の物語をもとにした案。本人の清書で
 	-- 替わる）。罠が閉じた時（段 Wana が済んだ）の令と、アトザが門を開けた時（段 WanaGekiha が済んだ）のアトザの 2 行
 	Iga2ShinWana2 = "お父様の幻術よ。惑わされないで！",
-	Iga2ShinAtoza1 = "伊賀の忍、無事か！ 門は開けた、俺の兵に続け！",
+	Iga2ShinAtoza1 = "伊賀の忍、無事か！ 門は開けた、風魔も加勢する！",
 	Iga2ShinAtoza3 = "アウンの不義理に、この始末だ。借りはここで返す！",
 	Iga2ShinDasshutsu = "全員いるね、よかった…。餡音、勝ち名乗りは後！",
 

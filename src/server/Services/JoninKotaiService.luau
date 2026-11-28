@@ -1405,7 +1405,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		lastAttackedAt = -math.huge,
 		-- 出てすぐには型を出さない
 		nextKataAt = Kata.nextTime(now, random:NextNumber()),
-		machi = Kata.machiOf(Kata.listOf(jonin.shuryo, nil, id), now),
+		machi = Kata.machiOf(Kata.listOf(jonin.shuryo, nil, id), now, id),
 		hamari = if hamariOf(id) then Hamari.new() else nil,
 		hannoPlayer = false,
 		tekiGuard = if jonin.gun == "Tekigun" then TekiGuard.new() else nil,
@@ -2279,7 +2279,7 @@ local function startRun(
 	}
 	kotai.run = run
 	if entry.def.Machi then
-		kotai.machi[entry.id] = os.clock() + entry.def.Machi
+		kotai.machi[entry.id] = os.clock() + (Kata.machiByoOf(entry.def, kotai.id) or 0)
 	end
 	-- 無双は判定の終わりまで無敵で、飛ばされない。後隙は反撃の機会なので無敵にしない
 	if entry.def.MusouHatsudo then
@@ -2442,7 +2442,7 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 	end
 	local kosen = kosenKyori ~= nil
 	if entry.def.Machi and not kosen then
-		kotai.machi[entry.id] = os.clock() + entry.def.Machi
+		kotai.machi[entry.id] = os.clock() + (Kata.machiByoOf(entry.def, kotai.id) or 0)
 	end
 	if not kosen then
 		Hanno.stopWalking(kotai.body)
@@ -2811,7 +2811,7 @@ local function hamariWoDasu(
 	kotai.hamari = Hamari.owari(jotai)
 	setTarget(kotai, chikai.key)
 	startRun(kotai, jonin, entry, positionOf[chikai.key], aite, now, chikai.key)
-	kotai.hamariMachi = now + (entry.def.Machi or 0)
+	kotai.hamariMachi = now + (Kata.machiByoOf(entry.def, kotai.id) or 0)
 	return true
 end
 

@@ -24,11 +24,11 @@ test(
 			table.insert(ids, hito.id)
 			expect(Characters.get(hito.id) ~= nil).toBe(true)
 		end
-		-- 5 人目はアトザ（罠の将を 1 人倒した段で付く。付く前は脱出地点に 1 人で立つ。本人の指示 2026-11-27）
+		-- 5 人目はアトザ（岩爺 3 人が出た時 = 罠の段が済んだ時に付く。#202。付く前は脱出地点に 1 人で立つ。本人の指示 2026-11-27）
 		expect(ids).toEqual({ "KariRei", "KariYui", "KariAnne", "KariShion", "Atoza" })
 		expect({ hitobito[1].ban, hitobito[2].ban, hitobito[3].ban, hitobito[4].ban }).toEqual({ 1, 2, 3, 4 })
 		expect({ hitobito[5].ban, hitobito[5].tachiBan, hitobito[5].tachiKazu }).toEqual({ 5, 1, 1 })
-		expect(hitobito[5].teigi).toEqual({ id = "Atoza", kyoten = "DasshutsuChi", dan = "WanaGekiha" })
+		expect(hitobito[5].teigi).toEqual({ id = "Atoza", kyoten = "DasshutsuChi", dan = "Wana" })
 		expect(Tsuiju.butaiIdOf("Atoza")).toBe("GoeiAtoza")
 		-- 4 人は別々の拠点（令は味方拠点、結は五の砦、餡音は十の砦、紫苑は九の砦）なので、どの拠点も 1 人
 		local kyoten = {}

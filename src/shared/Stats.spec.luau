@@ -130,3 +130,28 @@ test(
 		expect(shuryo :: any).toEqual(mae)
 	end
 )
+
+test(
+	"項目ごとの倍率（NpcKomoku）は書いた項目にだけ掛かる。十一の砦の罠の岩爺 3 人は体力と防御だけが上がり、ほかの岩爺は変わらない（#202）",
+	function()
+		local jonin = Config.Stats.Jonin
+		for index = 1, 3 do
+			local id = `KariGanziGen{index}`
+			local komoku = Config.Stats.NpcKomoku[id]
+			local base = Stats.npcBaseOf(false, id)
+			expect(base.MaxHealth).toBeNear(jonin.MaxHealth * komoku.MaxHealth, 1e-9)
+			expect(base.Defense).toBeNear(jonin.Defense * komoku.Defense, 1e-9)
+			-- 硬くなる（体力は下げず、防御が上がる）。攻撃・移動・攻撃の速さは上忍のまま
+			expect(base.MaxHealth >= jonin.MaxHealth and base.Defense > jonin.Defense).toBe(true)
+			expect(base.Attack).toBe(jonin.Attack)
+			expect(base.WalkSpeed).toBe(jonin.WalkSpeed)
+			expect(base.AttackSpeed).toBe(jonin.AttackSpeed)
+			-- 3 人は同じ値
+			expect(komoku).toEqual(Config.Stats.NpcKomoku.KariGanziGen1)
+		end
+		-- 五の砦と七の砦の岩爺、倍率を持たない上忍は役目の値のまま。役目の表は書き換えない
+		expect(Stats.npcBaseOf(false, "KariGanzi")).toEqual(jonin)
+		expect(Stats.npcBaseOf(false, "KariGanziAto")).toEqual(jonin)
+		expect(jonin.MaxHealth).toBe(600)
+	end
+)

@@ -38,18 +38,20 @@ function Stats.baseOf(characterId: string): Values?
 	return Config.Stats.Characters[characterId]
 end
 
--- 上忍か首領（NPC）の基本の能力値。役目（首領か）の値に、キャラクター characterId の倍率（NpcBairitsu）を 5 項目すべてへ掛ける。
+-- 上忍か首領（NPC）の基本の能力値。役目（首領か）の値に、キャラクター characterId の倍率（NpcBairitsu）を 5 項目すべてへ掛け、
+-- その後に項目ごとの倍率（NpcKomoku。#202。書いた項目だけ）を掛ける。
 -- 補正はこの値に足す（Stats.compute）ので、能力値を求め直しても倍率は重ならない
 function Stats.npcBaseOf(shuryo: boolean, characterId: string): Values
 	local yakume = if shuryo then Config.Stats.Shuryo else Config.Stats.Jonin
 	local bairitsu = Config.Stats.NpcBairitsu[characterId]
-	if not bairitsu then
+	local komoku = Config.Stats.NpcKomoku[characterId]
+	if not bairitsu and not komoku then
 		return yakume
 	end
 	local source: { [string]: number } = yakume :: any
 	local result: { [string]: number } = table.clone(source)
 	for _, name in Stats.names do
-		result[name] = source[name] * bairitsu
+		result[name] = source[name] * (bairitsu or 1) * (if komoku then komoku[name] or 1 else 1)
 	end
 	return result :: any
 end

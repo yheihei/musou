@@ -61,6 +61,11 @@ local SNAPSHOT = {
 		Jonin = { MaxHealth = 600, Attack = 14, Defense = 12, WalkSpeed = 14, AttackSpeed = 1 },
 		Shuryo = { MaxHealth = 1500, Attack = 20.16, Defense = 17.28, WalkSpeed = 20.16, AttackSpeed = 1.44 },
 		NpcBairitsu = { Karma = 1.2 },
+		NpcKomoku = {
+			KariGanziGen1 = { MaxHealth = 1.5, Defense = 2 },
+			KariGanziGen2 = { MaxHealth = 1.5, Defense = 2 },
+			KariGanziGen3 = { MaxHealth = 1.5, Defense = 2 },
+		},
 		MikatagunScale = 0.9,
 		DefenseHalf = 100,
 		MinDamage = 1,
@@ -3437,6 +3442,8 @@ test("整理の前後で全ての値が一致する", function()
 	-- カルマの型と気絶（#108）
 	SNAPSHOT.Kata.Kojin = Config.Kata.Kojin
 	SNAPSHOT.Kata.Hamari = Config.Kata.Hamari
+	-- 十一の砦の罠の岩爺 3 人の、型の待ちの倍率（#202。値は Kata.spec.luau が確かめる）
+	SNAPSHOT.Kata.MachiBairitsu = Config.Kata.MachiBairitsu
 	-- 仮の役の試験用の型（#194。既定では出さない）
 	SNAPSHOT.Kata.Kari = Config.Kata.Kari
 	-- 将が追う境界（#159 の PM判断 2026-11-20 15:45。値は下の検査と OiKyokai.spec.luau が確かめる）
