@@ -684,18 +684,31 @@ end
 -- 対象の将がとどまっている拠点（#201 の PM判断 2026-11-28 13:20。対象が将でも、その将が拠点の範囲にとどまっている間は、
 -- その拠点に拠点の柱と地面の円も出す。将が拠点を出たら将の柱だけ。ステージ ID では分けない）。拠点の ID を ID の順で返す
 -- （同じ拠点に将が何人いても 1 つ）。
--- - sho は戦場にいる対象の将（位置は ReplicatedStorage.Jonin の Position。倒れて戦場にいない将は入れない。hikariShoDasuOf。
---   todomaru は hikariShoTodomaruOf）
--- - kyoten は拠点の範囲（ReplicatedStorage.Kyoten の Position・Size・Yaw。ミニマップと拠点の札が使う値。範囲の向きは
---   LabelSentaku.insideKyoten と同じ）。範囲が重なる所にいる将は、中心の近い拠点 1 つ（同じ近さなら ID の順）
--- - 出し始めるのは、将が同じ拠点の範囲の中に、進軍の途中でなく ShoKyotenByo 秒続けていた時（通り抜ける拠点と、出撃の
+-- - sho は戦場にいる対象の将（位置は ReplicatedStorage.Jonin の Position、gun は Gun。倒れて戦場にいない将は入れない。
+--   hikariShoDasuOf。todomaru は hikariShoTodomaruOf）
+-- - kyoten は拠点の範囲（ReplicatedStorage.Kyoten の Position・Size・Yaw と、今の軍の Gun。ミニマップと拠点の札が使う値。
+--   範囲の向きは LabelSentaku.insideKyoten と同じ）。とどまっている拠点の範囲は、拠点の範囲の縁から ShoKyotenHirosa
+--   スタッド外まで（拠点を攻める将の部隊は、守備と交戦を始める間合いで止まり、範囲の中へは入らない。2026-11-28 の Studio で、
+--   伊賀2 の咲耶と狐白は味方拠点の縁から 19 スタッド外の道の上で交戦し続けた）
+-- - 広げた範囲が重なる所にいる将は、将と違う軍の拠点（攻めている拠点）を先に選ぶ。同じ条件どうしなら中心の近い拠点
+--   （同じ近さなら ID の順）。将ごとに 1 つ
+-- - 出し始めるのは、将が同じ拠点の広げた範囲の中に、進軍の途中でなく ShoKyotenByo 秒続けていた時（通り抜ける拠点と、出撃の
 --   直後に動き出す前の拠点を光らせない。伊賀2 の咲耶と狐白は二の砦から始まり、方針の最初の判断まで最長 2 秒そこにいる）
--- - 出した拠点は、対象の将の誰かが範囲の縁から ShoKyotenYoyu スタッド外へ出るまで出し続ける（中で動き出しても消さない。
---   縁の上を行き来する将で明滅させない）
+-- - 出した拠点は、対象の将の誰かが広げた範囲のさらに ShoKyotenYoyu スタッド外へ出るまで出し続ける（中で動き出しても
+--   消さない。縁の上を行き来する将で明滅させない）。その将が別の拠点にとどまって出し始めたら、前の拠点は出し続けない
+--   （拠点の軍が替わって選ぶ拠点が替わったときに、2 つ光らせたままにしない）
 -- state は hikariShoKyotenNew で作り、同じものを渡し続ける（出している拠点と、将ごとのとどまり始めた時刻を覚える）。
 -- now は今の時刻（秒。同じ時計）
-export type HikariSho = { id: string, x: number, z: number, todomaru: boolean }
-export type HikariKyoten = { id: string, x: number, z: number, sizeX: number, sizeZ: number, yaw: number }
+export type HikariSho = { id: string, x: number, z: number, todomaru: boolean, gun: string? }
+export type HikariKyoten = {
+	id: string,
+	x: number,
+	z: number,
+	sizeX: number,
+	sizeZ: number,
+	yaw: number,
+	gun: string?,
+}
 export type HikariShoKyoten = {
 	dashita: { [string]: boolean },
 	hajime: { [string]: { kyoten: string, at: number } },
@@ -712,36 +725,56 @@ function Mokuhyo.hikariShoKyotenOf(
 	now: number
 ): { string }
 	local p = Config.Mokuhyo.Hikari
+	local hiroi = p.ShoKyotenHirosa * 2
+	local nokosu = (p.ShoKyotenHirosa + p.ShoKyotenYoyu) * 2
 	local dasu: { [string]: boolean } = {}
 	local hajime: { [string]: { kyoten: string, at: number } } = {}
 	for _, each in sho do
 		local erabu: HikariKyoten? = nil
+		local erabuSemeru = false
 		local chikasa = math.huge
+		-- 出している拠点のうち、この将が出し続ける範囲の中にいる拠点
+		local tsuzukeru: { string } = {}
 		for _, k in kyoten do
-			-- 出している拠点は、広げた範囲の中に将がいる間は出し続ける
-			local hiroi = p.ShoKyotenYoyu * 2
 			if
 				state.dashita[k.id]
-				and LabelSentaku.insideKyoten(each.x, each.z, k.x, k.z, k.sizeX + hiroi, k.sizeZ + hiroi, k.yaw)
+				and LabelSentaku.insideKyoten(each.x, each.z, k.x, k.z, k.sizeX + nokosu, k.sizeZ + nokosu, k.yaw)
 			then
-				dasu[k.id] = true
+				table.insert(tsuzukeru, k.id)
 			end
-			if not LabelSentaku.insideKyoten(each.x, each.z, k.x, k.z, k.sizeX, k.sizeZ, k.yaw) then
+			if not LabelSentaku.insideKyoten(each.x, each.z, k.x, k.z, k.sizeX + hiroi, k.sizeZ + hiroi, k.yaw) then
 				continue
 			end
+			local semeru = each.gun ~= nil and k.gun ~= nil and each.gun ~= k.gun
 			local dx, dz = each.x - k.x, each.z - k.z
 			local kyori = dx * dx + dz * dz
-			if not erabu or kyori < chikasa or (kyori == chikasa and k.id < erabu.id) then
+			local saki: boolean
+			if not erabu then
+				saki = true
+			elseif semeru ~= erabuSemeru then
+				saki = semeru
+			else
+				saki = kyori < chikasa or (kyori == chikasa and k.id < erabu.id)
+			end
+			if saki then
 				erabu = k
+				erabuSemeru = semeru
 				chikasa = kyori
 			end
 		end
+		local kimatta = false
 		if erabu and each.todomaru then
 			local mae = state.hajime[each.id]
 			local at = if mae and mae.kyoten == erabu.id then mae.at else now
 			hajime[each.id] = { kyoten = erabu.id, at = at }
 			if now - at >= p.ShoKyotenByo then
+				kimatta = true
 				dasu[erabu.id] = true
+			end
+		end
+		if not kimatta then
+			for _, id in tsuzukeru do
+				dasu[id] = true
 			end
 		end
 	end

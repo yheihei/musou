@@ -1973,6 +1973,7 @@ export type MokuhyoSection = {
 		ToiMade: number,
 		ToiFutosa: number,
 		ToiTakasa: number,
+		ShoKyotenHirosa: number,
 		ShoKyotenByo: number,
 		ShoKyotenYoyu: number,
 	},
@@ -8643,9 +8644,13 @@ local Config: Config = {
 			ToiFutosa = 1.5,
 			ToiTakasa = 2.5,
 			-- 対象の将がとどまっている拠点にも、拠点の柱と円を出す（#201 の PM判断 2026-11-28 13:20。Mokuhyo.hikariShoKyotenOf）。
-			-- 将が同じ拠点の範囲の中に、進軍の途中でなく ShoKyotenByo 秒続けていたら出す（通り抜ける拠点と、出撃の直後に動き出す
-			-- 前の拠点を光らせない。Hoshin 節の Interval の 2 秒より長くする）。出した後は、将が範囲の縁から ShoKyotenYoyu スタッド
-			-- 外へ出るまで出し続ける（縁の上を行き来する将で明滅させない）。仮の値
+			-- とどまっている拠点の範囲は、拠点の範囲の縁から ShoKyotenHirosa スタッド外まで。拠点を攻める将の部隊は、守備と
+			-- 交戦を始める間合い（Kosen 節の StartDistance 30）で止まり、範囲の中へは入らない（2026-11-28 の Studio。伊賀2 の
+			-- 咲耶と狐白は、味方拠点の縁から 19 スタッド外で交戦し続けた）。重なる所は、将と違う軍の拠点を先に選ぶ
+			ShoKyotenHirosa = 30,
+			-- 将が同じ拠点の広げた範囲の中に、進軍の途中でなく ShoKyotenByo 秒続けていたら出す（通り抜ける拠点と、出撃の直後に
+			-- 動き出す前の拠点を光らせない。Hoshin 節の Interval の 2 秒より長くする）。出した後は、将が広げた範囲のさらに
+			-- ShoKyotenYoyu スタッド外へ出るまで出し続ける（縁の上を行き来する将で明滅させない）。仮の値
 			ShoKyotenByo = 3,
 			ShoKyotenYoyu = 8,
 		},

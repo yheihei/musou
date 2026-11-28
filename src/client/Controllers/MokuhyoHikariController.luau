@@ -9,9 +9,10 @@
 -- - 将は、頭の上から上へ伸びる細い光の柱（体を隠さない）。個体（workspace.JoninKotai）が出ていれば毎フレーム追い、出て
 --   いなければ（遠くにいる）ReplicatedStorage.Jonin の位置と地面への光線で置く。倒れて戦場にいない間（一時退避）は出さない
 -- - 対象の将が拠点の範囲にとどまっている間は、その拠点にも拠点の柱と円を出す（#201 の PM判断 2026-11-28 13:20。将が拠点を
---   出たら将の柱だけ。同じ拠点に将が 2 人いても 1 組。Mokuhyo.hikariShoKyotenOf。範囲は ReplicatedStorage.Kyoten の
---   Position・Size・Yaw、将の位置は ReplicatedStorage.Jonin の Position、進軍の途中かは将の部隊（ReplicatedStorage.Butai）の
---   Jotai。進軍の途中でなく ShoKyotenByo 秒とどまってから出すので、通り抜ける拠点は光らない）
+--   出たら将の柱だけ。同じ拠点に将が 2 人いても 1 組。Mokuhyo.hikariShoKyotenOf）。範囲は ReplicatedStorage.Kyoten の
+--   Position・Size・Yaw を ShoKyotenHirosa だけ広げた中（拠点を攻める将は、交戦の間合いで範囲の外に止まる）で、重なる所は
+--   将と違う軍の拠点を先に選ぶ（拠点と将の Gun）。将の位置は ReplicatedStorage.Jonin の Position、進軍の途中かは将の部隊
+--   （ReplicatedStorage.Butai）の Jotai。進軍の途中でなく ShoKyotenByo 秒とどまってから出すので、通り抜ける拠点は光らない
 -- - 遠くの柱は、カメラからの距離に合わせて太く・高くする（Mokuhyo.hikariFutosaOf・hikariTakasaOf。出撃直後の立ち位置から読める
 --   ように。近い時の太さと高さは元のまま）
 -- - カメラか自分の体が光の軸に近いときは薄くする（戦闘の邪魔にしない。Mokuhyo.hikariToumeiOf）
@@ -246,6 +247,12 @@ local function shoIchiOf(id: string): (Vector3?, BasePart?)
 	return Vector3.new(position.X, (y :: number) + params.ShoKoshi + params.ShoUe, position.Y), nil
 end
 
+-- 拠点か将の今の軍（Attribute の Gun。読めなければ nil）
+local function gunOf(config: Instance): string?
+	local gun = config:GetAttribute("Gun")
+	return if type(gun) == "string" then gun else nil
+end
+
 -- 対象 ids のうちの将（戦場にいる将）がとどまっている拠点の ID（ID の順。Mokuhyo.hikariShoKyotenOf）
 local function shoKyotenOf(ids: { string }): { string }
 	local sho: { Mokuhyo.HikariSho } = {}
@@ -260,6 +267,7 @@ local function shoKyotenOf(ids: { string }): { string }
 				x = position.X,
 				z = position.Y,
 				todomaru = Mokuhyo.hikariShoTodomaruOf(if butai then butai:GetAttribute("Jotai") else nil),
+				gun = gunOf(config),
 			})
 		end
 	end
@@ -277,6 +285,7 @@ local function shoKyotenOf(ids: { string }): { string }
 				sizeX = size.X,
 				sizeZ = size.Y,
 				yaw = if type(yaw) == "number" then yaw else 0,
+				gun = gunOf(config),
 			})
 		end
 	end
