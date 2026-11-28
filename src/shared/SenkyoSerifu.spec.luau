@@ -1057,7 +1057,7 @@ test(
 		okiru({ kikkake = "Soguu", jonin = "KariKohaku", kyori = 30 }, { "Iga2ShinKohakuSoguu" })
 		-- 襲来: 味方拠点で囲まれた令の苦戦 → 咲耶と狐白を倒して令を助けた
 		okiru(shinKusen("KariRei"), { "Iga2ShinKusenRei" })
-		okiru(dan("Shurai"), { "Iga2ShinShurai2" })
+		okiru(dan("Shurai"), { "Iga2ShinShurai2", "Iga2ShinShurai4" })
 		-- 三の砦・四の砦の制圧と、四の砦を落とした段には行が無い（前は餡音と紫苑がいた。今は人がいない）
 		okiru(seiatsu("Mikatagun", "Toride3"), {})
 		okiru(seiatsu("Mikatagun", "Toride4"), {})
@@ -1074,20 +1074,20 @@ test(
 		okiru(seiatsu("Mikatagun", "Toride9"), { "Iga2ShinKyushutsuShion" })
 		okiru(shinKusen("KariAnne"), { "Iga2ShinKusenAnne" })
 		okiru(seiatsu("Mikatagun", "Toride10"), { "Iga2ShinKyushutsuAnne" })
-		okiru(dan("Kyushutsu"), {})
+		okiru(dan("Kyushutsu"), { "Iga2ShinKyushutsu" })
 		-- 終盤の延長（2026-11-27）: 岩爺が 3 人出た時の令の一言と、すぐ駆けつけるアトザの 2 行（#202。前はアトザの 2 行が
 		-- 罠の将を倒した後）。3 人を倒した段には行が無い
 		okiru(dan("Wana"), { "Iga2ShinWana2", "Iga2ShinAtoza1", "Iga2ShinAtoza3" })
 		okiru(dan("WanaGekiha"), {})
 		-- 最後の段はすぐ決着に入るので、表には置かない（締めは Ketchaku.luau の stageShime）
 		okiru(dan("Dasshutsu"), {})
-		-- この順で出た行が、表の全部の行（表の並びのまま 18 本。早く助けた人の苦戦の一言の分だけ、1 回の遊びでは減る）
+		-- この順で出た行が、表の全部の行（表の並びのまま 20 本。早く助けた人の苦戦の一言の分だけ、1 回の遊びでは減る）
 		local zenbu = {}
 		for _, e in SenkyoSerifu.entriesOf("Iga2Shin") do
 			table.insert(zenbu, e.id)
 		end
 		expect(deta).toEqual(zenbu)
-		expect(#deta).toBe(18)
+		expect(#deta).toBe(20)
 		-- 通した段は、段階の目標の段の全部（Dankai.luau の並びのまま）
 		local tooshita, danJun = {}, {}
 		for _, each in dekigoto do
@@ -1153,13 +1153,16 @@ test(
 		expect(shinKyotenGun().Toride9).toBe("Tekigun")
 		expect(shinKyotenGun().Toride10).toBe("Tekigun")
 		expect(tsuita({ mikata9, teki9, mikata10, teki10 })).toEqual({ "KariAnne", "KariShion" })
-		-- 助けた出来事で出るのは、助けられた本人の 1 行だけ
+		-- 助けた出来事で出るのは、助けられた本人の 1 行。襲来の段だけ、令の一言の後に、次に四の砦を落とす理由をハヤテが
+		-- 言う 1 行が続く（セリフの見直し 2026-11-28）
 		for _, each in SHIN_KAKOMARE do
 			local henka: Henka = if each.tasuke.dan
 				then { kikkake = "Dankai", dan = each.tasuke.dan }
 				else { kikkake = "Seiatsu", gun = each.tasuke.gun, kyoten = each.tasuke.kyoten }
 			henka.tsuiju = shinTsuiju({ each.tasuke })
-			expect(shinIds(henka)).toEqual({ each.ato })
+			expect(shinIds(henka)).toEqual(
+				if each.tasuke.dan == "Shurai" then { each.ato, "Iga2ShinShurai4" } else { each.ato }
+			)
 		end
 		local toride9: Henka = { kikkake = "Seiatsu", gun = "Mikatagun", kyoten = "Toride9" }
 		local toride10: Henka = { kikkake = "Seiatsu", gun = "Mikatagun", kyoten = "Toride10" }
@@ -1176,14 +1179,14 @@ test(
 		expect(shinIds({ kikkake = "Seiatsu", gun = "Mikatagun", kyoten = "Toride3" })).toEqual({})
 		expect(shinIds({ kikkake = "Seiatsu", gun = "Mikatagun", kyoten = "Toride4" })).toEqual({})
 		-- 付いたかと砦の今の持ち主は見ない（分からなくても、ほかの人が先に付いていても、砦が味方軍のものでも同じ行）
-		expect(shinIds({ kikkake = "Dankai", dan = "Shurai" })).toEqual({ "Iga2ShinShurai2" })
+		expect(shinIds({ kikkake = "Dankai", dan = "Shurai" })).toEqual({ "Iga2ShinShurai2", "Iga2ShinShurai4" })
 		expect(shinIds({ kikkake = "Dankai", dan = "GobanGekiha", tsuiju = {} })).toEqual({ "Iga2ShinGobanGekiha" })
 		expect(shinIds({
 			kikkake = "Dankai",
 			dan = "Shurai",
 			kyotenGun = shinKyotenGun({ "Toride9", "Toride10" }),
 			tsuiju = shinTsuiju({ mikata9, mikata10, { dan = "GobanGekiha" }, { dan = "Shurai" } }),
-		})).toEqual({ "Iga2ShinShurai2" })
+		})).toEqual({ "Iga2ShinShurai2", "Iga2ShinShurai4" })
 		-- 行は、助けられた本人が話者で、付くきっかけ（Dankai.luau の tsuiju の dan・seiatsu）と同じ段か拠点に置いてある
 		local byId: { [string]: Entry } = {}
 		for _, e in SenkyoSerifu.entriesOf("Iga2Shin") do
@@ -1256,8 +1259,10 @@ test(
 		local entries = SenkyoSerifu.entriesOf("Iga2Shin")
 		-- #199 の本人の依頼（2026-11-27「セリフを最低限に絞る」）で 36 行から 18 行（開始 3、狐白の一言 1、苦戦 4、助けた後 4、
 		-- 五の砦 2、七の砦 1、罠 1、アトザ 2。脱出の締めは Ketchaku.luau）
-		expect(#entries).toBe(18)
-		local KARI_GYO: { [string]: boolean } = {}
+		-- セリフの見直し（2026-11-28）で 2 行を足した・戻した（四の砦を落とす理由、4 人がそろった区切り）
+		expect(#entries).toBe(20)
+		-- 開発の仮の文（本人の原稿待ち。台本との照合から外す）は、セリフの見直しで足した 1 行だけ
+		local KARI_GYO: { [string]: boolean } = { Iga2ShinShurai4 = true }
 		local washa: { [string]: number } = {}
 		local mugonGyo = {}
 		local kusen: { string } = {}

@@ -352,6 +352,17 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "KariRei",
 			hyojo = "Kumon",
 		},
+		-- 次に四の砦を落とす理由（二の門を開ける）と、後ろから追手が出たことをハヤテが言う（#199 の PM判断 2026-11-27 22:30
+		-- のセリフの見直し。本人「削りすぎて情報が分かんなくなってるところがあった気がする」。目標の文「四の砦を落とせ！」
+		-- だけでは、結のいる五の砦へ向かわずに四の砦を落とす理由が伝わらない。開発の仮の文）
+		{
+			id = "Iga2ShinShurai4",
+			kikkake = "Dankai",
+			dan = "Shurai",
+			speaker = "Hayate",
+			hyojo = "Ikari",
+			kari = true,
+		},
 		-- 五の砦へ入った（岩爺と上忍 2 人が出る）: 令が父の様子に気づく
 		{
 			id = "Iga2ShinGoban2",
@@ -423,6 +434,15 @@ local definitions: { [string]: { Entry } } = {
 			gun = "Mikatagun",
 			kyoten = "Toride10",
 			speaker = "KariAnne",
+			hyojo = "Yorokobi",
+		},
+		-- 救出の段が済んだ（九の砦と十の砦を両方落とした。五の門が開く）: 4 人がそろい、ここから脱出へ向かう区切り
+		-- （#199 で外した行を、セリフの見直しで戻した。文は本人の清書のまま）
+		{
+			id = "Iga2ShinKyushutsu",
+			kikkake = "Dankai",
+			dan = "Kyushutsu",
+			speaker = "KariYui",
 			hyojo = "Yorokobi",
 		},
 		-- 終盤の延長（本人の指示 2026-11-27）。文は本人が承認した仮の文

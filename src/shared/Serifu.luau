@@ -110,6 +110,10 @@ local definitions: { [string]: string } = {
 	Iga2ShinKusenAnne = "ちょっと…さすがに多すぎない…！？",
 	-- 助けた後の一言。令（襲来の段が済んだ）、結（五の砦の 3 人を倒した）、紫苑（九の砦を落とした）、餡音（十の砦を落とした）
 	Iga2ShinShurai2 = "結が巻物を持って五の砦へ逃げたの。お願い、あの子を！",
+	-- セリフの見直し（#199 の PM判断 2026-11-27 22:30）で足した・戻した行。四の砦を落とす理由と追手（開発の仮の文）、
+	-- 4 人がそろって脱出へ向かう区切り（#199 で外した本人の清書の行）
+	Iga2ShinShurai4 = "追手が来るぞ！ 四の砦を落として、二の門を開けろ！",
+	Iga2ShinKyushutsu = "これで四人そろったね。みんな！ 行くわよ！",
 	Iga2ShinGobanGekiha = "餡音ちゃんと紫苑は、城の一番奥で囲まれてる！",
 	Iga2ShinKyushutsuShion = "来てくれたんですね…！ 恩に着ます…！",
 	Iga2ShinKyushutsuAnne = "遅いよ〜！ …でも、ありがと！",
@@ -180,6 +184,8 @@ local monogatariIds: { [string]: true } = {
 	Iga2ShinKusenShion = true,
 	Iga2ShinKusenAnne = true,
 	Iga2ShinShurai2 = true,
+	Iga2ShinShurai4 = true,
+	Iga2ShinKyushutsu = true,
 	Iga2ShinGobanGekiha = true,
 	Iga2ShinKyushutsuShion = true,
 	Iga2ShinKyushutsuAnne = true,
