@@ -366,3 +366,171 @@ test(
 		end)).toEqual(point)
 	end
 )
+
+-- 将の体の周りの穴（#196 の PM判断 2026-11-28 20:20）
+local ANA: { EnemySpacing.Neighbor } = { { x = 0, z = 0, radius = 5 } }
+
+test("穴が無ければ、戻る位置も歩く先も今までのまま（ShoAna が 0 の時と同じ）", function()
+	local point = { x = 1, z = 2 }
+	expect(EnemySpacing.anaSoto(point, {})).toEqual(point)
+	local saki, aruku = EnemySpacing.anaYoke({ x = 0, z = 0 }, { x = 9, z = 0 }, true, {}, 0, 8)
+	expect(saki).toEqual({ x = 9, z = 0 })
+	expect(aruku).toBe(true)
+	saki, aruku = EnemySpacing.anaYoke({ x = 3, z = 4 }, { x = 3, z = 4 }, false, {}, 0, 8)
+	expect(saki).toEqual({ x = 3, z = 4 })
+	expect(aruku).toBe(false)
+end)
+
+test(
+	"穴の中の戻る位置は、中心から離れる向きの縁へ出す。外の点と縁の上の点は動かさない",
+	function()
+		local soto = EnemySpacing.anaSoto({ x = 3, z = 0 }, ANA)
+		expect(soto.x).toBeNear(5, 1e-9)
+		expect(soto.z).toBeNear(0, 1e-9)
+		soto = EnemySpacing.anaSoto({ x = 0, z = -1 }, ANA)
+		expect(soto.x).toBeNear(0, 1e-9)
+		expect(soto.z).toBeNear(-5, 1e-9)
+		-- 中心と同じ点は、体ごとの向きへ
+		soto = EnemySpacing.anaSoto({ x = 0, z = 0 }, ANA, math.pi / 2)
+		expect(soto.x).toBeNear(0, 1e-9)
+		expect(soto.z).toBeNear(5, 1e-9)
+		expect(EnemySpacing.anaSoto({ x = 6, z = 0 }, ANA)).toEqual({ x = 6, z = 0 })
+		expect(EnemySpacing.anaSoto({ x = 5, z = 0 }, ANA)).toEqual({ x = 5, z = 0 })
+	end
+)
+
+test("重なった 2 つの穴の中の戻る位置は、どちらの穴の中にも残さない", function()
+	local futatsu: { EnemySpacing.Neighbor } = { { x = 0, z = 0, radius = 5 }, { x = 5, z = 0, radius = 5 } }
+	for _, point in { { x = 1, z = 0.5 }, { x = 4, z = -0.5 }, { x = 2.5, z = 1 }, { x = -1, z = 2 } } do
+		local soto = EnemySpacing.anaSoto(point, futatsu, 1)
+		for _, a in futatsu do
+			local d = math.sqrt((soto.x - a.x) ^ 2 + (soto.z - a.z) ^ 2)
+			expect(d >= a.radius - 0.06).toBe(true)
+		end
+	end
+end)
+
+test(
+	"歩く線が穴を横切るなら、穴の中心から線のある側へ半径だけ離れた点へ回る",
+	function()
+		-- 中心が線の左（歩く向き +X の左は +Z）にあれば右（-Z）へ
+		local saki, aruku = EnemySpacing.anaYoke({ x = -7, z = -1 }, { x = 7, z = -1 }, true, ANA, 0, 8)
+		expect(aruku).toBe(true)
+		expect(saki.x).toBeNear(0, 1e-9)
+		expect(saki.z).toBeNear(-5, 1e-9)
+		-- 右にあれば左へ
+		saki = EnemySpacing.anaYoke({ x = -7, z = 1 }, { x = 7, z = 1 }, true, ANA, 0, 8)
+		expect(saki.z).toBeNear(5, 1e-9)
+		-- 真上なら、体ごとの向きで決めた側（どちらでも、中心から半径だけ離れる）
+		saki = EnemySpacing.anaYoke({ x = -7, z = 0 }, { x = 7, z = 0 }, true, ANA, 0, 8)
+		expect(math.abs(saki.z)).toBeNear(5, 1e-9)
+		local ura = EnemySpacing.anaYoke({ x = -7, z = 0 }, { x = 7, z = 0 }, true, ANA, -1, 8)
+		expect(ura.z).toBeNear(-saki.z, 1e-9)
+	end
+)
+
+test(
+	"歩く線が穴を横切らない・穴が後ろ・見る距離より先なら、歩く先を変えない",
+	function()
+		local here = { x = -7, z = 6 }
+		local saki = EnemySpacing.anaYoke(here, { x = 7, z = 6 }, true, ANA, 0, 8)
+		expect(saki).toEqual({ x = 7, z = 6 })
+		-- 穴が後ろ
+		saki = EnemySpacing.anaYoke({ x = 6, z = 0 }, { x = 12, z = 0 }, true, ANA, 0, 8)
+		expect(saki).toEqual({ x = 12, z = 0 })
+		-- 見る距離（8）より先で横切る
+		saki = EnemySpacing.anaYoke({ x = -20, z = 0 }, { x = 20, z = 0 }, true, ANA, 0, 8)
+		expect(saki).toEqual({ x = 20, z = 0 })
+		-- 縁の上の戻る位置へは、まっすぐ歩く
+		saki = EnemySpacing.anaYoke({ x = -9, z = 0 }, { x = -5, z = 0 }, true, ANA, 0, 8)
+		expect(saki).toEqual({ x = -5, z = 0 })
+		-- 立っていて穴の外なら、歩かない
+		local tatsu, aruku = EnemySpacing.anaYoke(here, here, false, ANA, 0, 8)
+		expect(tatsu).toEqual(here)
+		expect(aruku).toBe(false)
+	end
+)
+
+test(
+	"穴の中に立っていれば中心から離れる向きの縁へ、歩いていれば歩く向きの横の縁へ出る",
+	function()
+		local saki, aruku = EnemySpacing.anaYoke({ x = 0, z = 2 }, { x = 0, z = 2 }, false, ANA, 0, 8)
+		expect(aruku).toBe(true)
+		expect(saki.x).toBeNear(0, 1e-9)
+		expect(saki.z).toBeNear(5, 1e-9)
+		-- 将が後ろから追い付いてきた（中心が後ろ）時も、歩く向きの横へ出る
+		saki, aruku = EnemySpacing.anaYoke({ x = 2, z = 0.5 }, { x = 8, z = 0.5 }, true, ANA, 0, 8)
+		expect(aruku).toBe(true)
+		expect(saki.x).toBeNear(0, 1e-9)
+		expect(saki.z).toBeNear(5, 1e-9)
+	end
+)
+
+-- 同じ向きへ歩く将（速さ 14）の列の上の戻る位置へ歩く下忍（速さ 12）を、判断の刻みごとに進めたときの、将との間の最小
+local function narabuSaishou(ana: number, zurashi: number): number
+	local p = Config.Kasanari
+	local hohaba = Config.Genin.WalkSpeed * Config.EnemyAI.AITickInterval
+	local shoHaba = Config.Jonin.WalkSpeed * Config.EnemyAI.AITickInterval
+	local butaiHaba = 10 * Config.EnemyAI.AITickInterval
+	local sho = { x = -6, z = 0 }
+	local genin = { x = 0, z = zurashi }
+	local chushin = 0
+	local saishou = math.huge
+	for koma = 1, 240 do
+		chushin += butaiHaba
+		-- 将は、部隊の位置から HomeRadius より遅れたら歩いて追い付く
+		if chushin - sho.x > Config.Jittaikaken.HomeRadius then
+			sho.x += shoHaba
+		end
+		local hole: { EnemySpacing.Neighbor } = if ana > 0
+			then { { x = sho.x, z = sho.z, radius = 2 + 2 + ana } }
+			else {}
+		local home = EnemySpacing.anaSoto({ x = chushin - 3, z = zurashi }, hole, 1)
+		local saki, aruku = EnemySpacing.modoriSaki(
+			genin,
+			2,
+			home,
+			Config.GeninKotai.HomeRadius,
+			{ { x = sho.x, z = sho.z, radius = 2 + p.HeiYoyu } },
+			1,
+			p.MinZure,
+			p.MaxZure,
+			home,
+			p.Mae
+		)
+		saki, aruku = EnemySpacing.anaYoke(genin, saki, aruku, hole, 1, p.ShoAnaMiru)
+		if aruku then
+			genin = EnemySpacing.stepToward(genin, saki, saki, 0, hohaba)
+		end
+		if koma > 8 then
+			saishou = math.min(saishou, math.sqrt((genin.x - sho.x) ^ 2 + (genin.z - sho.z) ^ 2))
+		end
+	end
+	return saishou
+end
+
+test(
+	"部隊と一緒に進む将の列の上に戻る位置を持つ下忍は、穴があれば将の体に重ならず、穴が無ければ通り抜けられる",
+	function()
+		-- 穴なし（前の動き）は、列の真上と少し横の下忍が、将が追い付くたびに 1 未満まで寄る
+		for _, zurashi in { 0, 0.4 } do
+			expect(narabuSaishou(0, zurashi) < 1).toBe(true)
+		end
+		-- 穴あり（Config の値）は、体の半径の和（4）より内へ入らない
+		for _, zurashi in { 0, 0.4, -1, 2 } do
+			expect(narabuSaishou(Config.Kasanari.ShoAna, zurashi) >= 4).toBe(true)
+		end
+	end
+)
+
+test("Kasanari 節の穴と、同じ位置の将のずらしの値", function()
+	local p = Config.Kasanari
+	expect(p.ShoAna >= 0).toBe(true)
+	-- 見る距離は、1 回の判断で歩く距離より長い
+	expect(p.ShoAnaMiru > Config.Genin.WalkSpeed * Config.EnemyAI.AITickInterval).toBe(true)
+	expect(p.ShoAnaMiru > Config.Jonin.WalkSpeed * Config.EnemyAI.AITickInterval).toBe(true)
+	-- ずらした将の体の縁が触れず（半径 2 × 2 + ShoYoyu）、下忍の散らばりの円（Spread）の中に収まる
+	expect(p.DoshinZure == 0 or p.DoshinZure >= 4 + p.ShoYoyu).toBe(true)
+	expect(p.DoshinZure <= Config.GeninKotai.Spread).toBe(true)
+	expect(p.DoshinHanare > 0 and p.DoshinHanare < p.DoshinZure).toBe(true)
+end)

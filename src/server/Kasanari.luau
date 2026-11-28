@@ -4,6 +4,8 @@
 -- 付いてくる人物・プレイヤーは別々のサービスが持つので、サービスどうしを require でつながずに、ここへ種類ごとの一覧を登録する。
 --
 -- - 下忍の個体は、下忍どうしに加えて、上忍と首領・付いてくる人物・プレイヤーの体をよける（EnemyService）
+-- - 狙う相手のいない下忍（戻る位置へ歩く・立っている）は、上忍と首領・付いてくる人物の体の周りの穴（shoAna）を戻る位置に
+--   せず、横を回る（重なった分だけずらすだけでは、同じ列を歩く将の体を通り抜けた。PM判断 2026-11-28 20:20）
 -- - 上忍と首領は、ほかの上忍と首領・付いてくる人物・プレイヤーの体をよける。下忍はよけない（群れの中で将が押し流されない。
 --   下忍の側がよける）
 -- - 付いてくる人物は、上忍と首領・ほかの付いてくる人物・プレイヤーの体をよける（TsuijuService）
@@ -164,6 +166,34 @@ function Kasanari.shoModoriSaki(
 	)
 end
 
+-- 下忍がよける穴を持つ体の種類（上忍と首領・付いてくる人物。プレイヤーの体には穴をあけない）
+local ANA_SHURUI: { Shurui } = { "Jonin", "Goei" }
+local anaNashi: { EnemySpacing.Neighbor } = {}
+local anaKioku: { at: number, radius: number, list: { EnemySpacing.Neighbor } }? = nil
+
+-- 半径 radius の下忍（狙う相手がいなくて、戻る位置へ歩く・立っている）がよける、将の体の周りの穴の一覧（#196。
+-- EnemySpacing.anaSoto・anaYoke へ渡す。穴の半径は 将の体の半径 + radius + Config の Kasanari 節の ShoAna）。
+-- 切っている間と ShoAna が 0 以下なら、いつも空（前と同じ動き）。一覧は Kioku 秒ごとに作り直す（返した表は書き換えない）
+function Kasanari.shoAna(radius: number): { EnemySpacing.Neighbor }
+	local hirosa = Config.Kasanari.ShoAna
+	if not yuko or hirosa <= 0 then
+		return anaNashi
+	end
+	local now = os.clock()
+	local mae = anaKioku
+	if mae and mae.radius == radius and now - mae.at < Config.Kasanari.Kioku then
+		return mae.list
+	end
+	local list: { EnemySpacing.Neighbor } = {}
+	for _, shurui in ANA_SHURUI do
+		for _, karada in listOf(shurui, now) do
+			table.insert(list, { x = karada.x, z = karada.z, radius = karada.radius + radius + hirosa })
+		end
+	end
+	anaKioku = { at = now, radius = radius, list = list }
+	return list
+end
+
 -- 種類 shurui の体の一覧を作り直させる（同じ刻みの中で体を出した直後に、次の体の出す位置を確かめる前に呼ぶ）
 function Kasanari.wasureru(shurui: Shurui)
 	kioku[shurui] = nil
@@ -194,7 +224,8 @@ function Kasanari.start()
 		"SetKasanari",
 		"<on|off>",
 		"体の重なりをよける計算（#196）を切り替える。off の間は、上忍と首領・付いてくる人物・プレイヤーの体をよけず、"
-			.. "下忍の戻る位置への歩きも今までどおりまっすぐ戻る（前後を同じ場面で比べる。既定は on。出撃をまたいで残る）",
+			.. "下忍の戻る位置への歩きも今までどおりまっすぐ戻り、将の体の周りの穴（ShoAna）と、同じ位置の部隊を率いる将の"
+			.. "体の戻る位置のずらし（DoshinZure）も使わない（前後を同じ場面で比べる。既定は on。出撃をまたいで残る）",
 		function(value)
 			if value ~= "on" and value ~= "off" then
 				error("on か off で指定する", 0)

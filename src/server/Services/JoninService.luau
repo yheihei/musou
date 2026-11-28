@@ -787,6 +787,37 @@ function JoninService.homeOf(id: string): Jonin.Point?
 	return { x = jonin.position.x, z = jonin.position.z }
 end
 
+-- 個体が戻る位置 home（homeOf）を、同じ位置の部隊を率いる同じ軍の将が 2 人以上いるときにずらした点（#196 の PM判断
+-- 2026-11-28 20:20。拠点に着いた 2 隊は中心がそろい、同じ道を同じ速さで進むので、将 2 人の体が同じ点へ戻ろうとした）。
+-- ずらすのは体の戻る位置だけで、部隊と上忍のデータの位置・経由点・速さは変えない。部隊の位置へ戻る上忍だけが対象
+-- （目的地を差し替えた上忍・部隊へ戻る道を切られた上忍・部隊を持たない上忍と首領は home のまま）。ずれは
+-- KaseiJonin.doshinZureOf（Config の Kasanari 節の DoshinZure・DoshinHanare。DoshinZure が 0 なら home のまま）
+function JoninService.doshinHomeOf(id: string, home: Jonin.Point): (number, number)
+	local p = Config.Kasanari
+	local jonin = find(id)
+	if p.DoshinZure <= 0 or not jonin or not jonin.butai or overrideOf[id] or kirihanashiOf[id] then
+		return home.x, home.z
+	end
+	local butai = ButaiService.get(jonin.butai)
+	if not butai then
+		return home.x, home.z
+	end
+	local doshin: { string } = {}
+	for _, other in joninList do
+		if other.id ~= id and other.gun == jonin.gun and other.butai and not Jonin.isDefeated(other) then
+			local aite = ButaiService.get(other.butai)
+			if aite then
+				local dx, dz = aite.position.x - butai.position.x, aite.position.z - butai.position.z
+				if dx * dx + dz * dz <= p.DoshinHanare * p.DoshinHanare then
+					table.insert(doshin, other.id)
+				end
+			end
+		end
+	end
+	local zx, zz = KaseiJonin.doshinZureOf(id, doshin, p.DoshinZure)
+	return home.x + zx, home.z + zz
+end
+
 -- 上忍の目的地を差し替える（秘計の挑発）。mokutekichi は今の目的地を返す関数で、nil を返したら今の位置にとどまる。
 -- 差し替えている間は部隊に追従せず、目的地へ歩く。首領と、いないか倒れた上忍は差し替えずに false
 function JoninService.overrideMokutekichi(id: string, mokutekichi: () -> Jonin.Point?): boolean

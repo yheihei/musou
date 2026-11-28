@@ -956,6 +956,20 @@ local function michiPoint(point: Vector3): Vector3
 	return point
 end
 
+-- 部隊の位置 home の周りの、個体 enemy の戻る位置（道の障壁の範囲の中へ寄せた点）。将の体の周りの穴 ana（Kasanari.shoAna）の
+-- 中なら穴の縁へ出して、もう一度範囲の中へ寄せる（#196。穴が無ければ、今までどおり部隊の位置に自分の位置のずれを足した点）
+local function modoriIchi(enemy: Enemy, home: Vector3, ana: { EnemySpacing.Neighbor }): Vector3
+	local goal = michiPoint(home + enemy.offset)
+	if #ana == 0 then
+		return goal
+	end
+	local soto = EnemySpacing.anaSoto({ x = goal.X, z = goal.Z }, ana, enemy.spin)
+	if soto.x == goal.X and soto.z == goal.Z then
+		return goal
+	end
+	return michiPoint(Vector3.new(soto.x, goal.Y, soto.z))
+end
+
 -- 道の障壁を置いている間の、2点の間に壁が無いかを確かめる関数。置いていなければ nil
 local function shohekiMitooshi(): Kotaisen.Mitooshi?
 	if MichiShohekiService.isActive() then
@@ -1616,9 +1630,12 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 		-- （部隊について歩く）。窓口で出した敵はその場にとどまる
 		-- 近くの体（両軍の下忍・上忍と首領・付いてくる人物・プレイヤー）と重なっていれば、重なった分だけ横へよける（#196。
 		-- EnemySpacing.modoriSaki。前は、戻る位置へまっすぐ歩いて、同じ所へ戻る体どうしが重なったまま立った）
+		-- 将の体の周りの穴（Kasanari.shoAna。Config の Kasanari 節の ShoAna）は戻る位置にせず、歩く線が穴を横切るなら横を回り、
+		-- 中にいれば外へ出る（PM判断 2026-11-28 20:20。重なった分だけずらすだけでは、同じ列を歩く将の体を通り抜けた）
 		local home = if enemy.butai and homeProvider then homeProvider(enemy.butai) else nil
 		if home then
-			local goal = michiPoint(home + enemy.offset)
+			local ana = Kasanari.shoAna(enemy.radius)
+			local goal = modoriIchi(enemy, home, ana)
 			local position = enemy.root.Position
 			local kasanari = Config.Kasanari
 			local mx, mz = michiGoal(position, goal.X, goal.Z)
@@ -1633,6 +1650,14 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 				kasanari.MaxZure,
 				{ x = mx, z = mz },
 				kasanari.Mae
+			)
+			saki, arukuKa = EnemySpacing.anaYoke(
+				{ x = position.X, z = position.Z },
+				saki,
+				arukuKa,
+				ana,
+				enemy.spin,
+				kasanari.ShoAnaMiru
 			)
 			if arukuKa then
 				-- よけた先は道の障壁の範囲の中へ寄せる（よけていなければ、今までどおり道を回り込む次の点）
@@ -2047,7 +2072,13 @@ end
 -- 追跡を絞る部隊の個体の追跡の様子を、この判断でプレイヤーを追うか ou で決め直し、変わったら知らせる。
 -- 担当の位置の周りの自分の位置から HomeRadius の内にいれば、戻り終えたとみなす
 local function updateTsuiseki(enemy: Enemy, tsuiseki: TsuisekiInfo, ou: boolean)
+	-- 将の体の周りの穴（#196）の中の戻る位置は、歩く先と同じく穴の縁へ出した点で見る（将が戻る位置に立つ間も着ける）
+	local ana = Kasanari.shoAna(enemy.radius)
 	local home = tsuiseki.tanto + enemy.offset
+	if #ana > 0 then
+		local soto = EnemySpacing.anaSoto({ x = home.X, z = home.Z }, ana, enemy.spin)
+		home = Vector3.new(soto.x, home.Y, soto.z)
+	end
 	local tsuita = horizontalDistance(enemy.root.Position, home) <= Config.GeninKotai.HomeRadius
 	local jotai, henka = HonjinBunri.tsuisekiNext(enemy.tsuiseki, ou, tsuita)
 	enemy.tsuiseki = jotai
@@ -2776,7 +2807,9 @@ function EnemyService.kotaiYosuOf(model: Model, x: number, z: number): Zoen.Kota
 		hanno = Hanno.kindOf(enemy.body),
 		kiri = enemy.kiri ~= nil,
 		hayasa = horizontalSpeedOf(enemy.root),
-		ichiKyori = if home then horizontalDistance(position, michiPoint(home + enemy.offset)) else nil,
+		ichiKyori = if home
+			then horizontalDistance(position, modoriIchi(enemy, home, Kasanari.shoAna(enemy.radius)))
+			else nil,
 		shoheki = MichiShohekiService.isActive() and not MichiShohekiService.mitooshi(position.X, position.Z, x, z),
 	}
 end

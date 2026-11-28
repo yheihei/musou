@@ -526,3 +526,41 @@ test(
 		expect(ichi).toEqual(center)
 	end
 )
+
+test(
+	"同じ位置の部隊を率いる将は、ID の順でいちばん前が部隊の位置のまま、2 人目からは北から時計回りにずらす",
+	function()
+		-- ほかにいなければずらさない
+		local dx, dz = KaseiJonin.doshinZureOf("Karma", {}, 5, PARAMS)
+		expect(dx).toBe(0)
+		expect(dz).toBe(0)
+		-- いちばん前
+		dx, dz = KaseiJonin.doshinZureOf("Karma", { "ShikenJonin4" }, 5, PARAMS)
+		expect(dx).toBe(0)
+		expect(dz).toBe(0)
+		-- 2 人目は北（-Z）へ 5
+		dx, dz = KaseiJonin.doshinZureOf("ShikenJonin4", { "Karma" }, 5, PARAMS)
+		expect(dx).toBeNear(0)
+		expect(dz).toBeNear(-5)
+		-- 3 人いれば、互いに 5 以上離れる
+		local ids = { "Aun", "Karma", "ShikenJonin4" }
+		local points = {}
+		for _, id in ids do
+			local doshin = {}
+			for _, other in ids do
+				if other ~= id then
+					table.insert(doshin, other)
+				end
+			end
+			local x, z = KaseiJonin.doshinZureOf(id, doshin, 5, PARAMS)
+			for _, q in points do
+				expect(math.sqrt((x - q.x) ^ 2 + (z - q.z) ^ 2) >= 5 - 1e-6).toBe(true)
+			end
+			table.insert(points, { x = x, z = z })
+		end
+		-- 距離が 0 ならずらさない（前と同じ動き）
+		dx, dz = KaseiJonin.doshinZureOf("ShikenJonin4", { "Karma" }, 0, PARAMS)
+		expect(dx).toBe(0)
+		expect(dz).toBe(0)
+	end
+)

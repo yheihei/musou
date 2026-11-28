@@ -304,6 +304,30 @@ function KaseiJonin.zureOf(narabi: number, sizeX: number, sizeZ: number, params:
 	return math.sin(kaku) * kyori, -math.cos(kaku) * kyori
 end
 
+-- 同じ位置の部隊を率いる将が 2 人以上いるときの、将 id の体の戻る位置の、部隊の位置からのずれ（#196）。doshin は同じ位置の
+-- 部隊を率いるほかの将の ID（自分は入れない）。ID の順でいちばん前の将は部隊の位置のまま（0, 0）、2 人目からは zureOf と
+-- 同じ並べ方（北から時計回りに 1 周 ZureKazu 人、2 周目からは半歩ずらして外へ）で kyori ずつ離す。kyori が 0 以下ならずらさない
+function KaseiJonin.doshinZureOf(id: string, doshin: { string }, kyori: number, params: Params?): (number, number)
+	if kyori <= 0 then
+		return 0, 0
+	end
+	local mae = 0
+	for _, other in doshin do
+		if other < id then
+			mae += 1
+		end
+	end
+	if mae <= 0 then
+		return 0, 0
+	end
+	local p = params or Config.KaseiJonin
+	local kazu = math.max(math.floor(p.ZureKazu), 1)
+	local shu = (mae - 1) // kazu
+	local kaku = ((mae - 1) % kazu + shu * 0.5) / kazu * 2 * math.pi
+	local hanare = kyori * (shu + 1)
+	return math.sin(kaku) * hanare, -math.cos(kaku) * hanare
+end
+
 -- 加勢の上忍の部隊を置く位置。center は拠点の中心、narabi は編成の narabi。narabi が 0 なら中心。1 以上なら、narabi 番目のずれから
 -- 順に1周ぶん（ZureKazu か所）を見て、yoi が true を返す最初の位置（yoi を渡さなければ narabi 番目）。どこも駄目なら中心。
 -- 位置と、選んだ並びの番号（中心は 0）を返す

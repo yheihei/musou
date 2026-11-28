@@ -3104,6 +3104,11 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	end
 	yameKyotenKogeki(kotai)
 	local hx, hz = MichiShohekiService.clamp(home.x, home.z)
+	-- 同じ位置の部隊を率いる将が 2 人以上いれば、2 人目からは体の戻る位置を部隊の位置からずらす（#196。JoninService.doshinHomeOf。
+	-- 窓口の SetKasanari off の間はずらさない）
+	if Kasanari.isYuko() then
+		hx, hz = MichiShohekiService.clamp(JoninService.doshinHomeOf(kotai.id, home))
+	end
 	-- 近くの将・付いてくる人物・プレイヤーの体と重なっていれば、重なった分だけ横へよける（#196。同じ戻る位置へ向かう 2 人が
 	-- 重なったまま歩かず、着いた後も同じ点に立たない。重なっていなければ今までどおり）
 	-- 上忍は、データの歩きと同じく、自分の軍を止める落石の岩の並びを除いた迂回路で戻る（迂回路が無ければ岩へ押し付けずに
