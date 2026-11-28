@@ -35,6 +35,7 @@
 -- 今までどおり）。確認用に、List の Attribute の TaihiYuzuri（ゆずった数）と SaigoTaihiYuzuri（最後にゆずった上忍の名前）。
 -- その上忍の退避の台詞が会話の枠の順番を待っている間（2 人を同時に倒したときの 2 人目）も、知らせを出さずに持っておき、
 -- 台詞の番が来たらゆずる。台詞が出ないまま順番待ちから外れたら、知らせを出す（PM判断 2026-11-19 11:45。Dankai.taihiMotsuOf・
+-- 持っている間に目標の枠が時間で消えたら、台詞の番を待たずに出す（文が消えたら、ゆずりもそこで終える。#201 の PM判断 2026-11-28 13:20）。
 -- taihiMotsuOwariOf。確認用に TaihiMotsu（持った数）・TaihiMotsuDashita（台詞が出ずに知らせを出した数）・TaihiMotsuSuteta
 -- （同じ上忍の次の知らせか戦闘の外で、出さずに捨てた数））。予備兵なしの
 -- 一時退避（添える文「予備兵なし」）はゆずらず、今までどおり出す（同じ PM判断。Dankai.taihiShiraseOf）
@@ -913,6 +914,9 @@ local function gekihaMieruOf(): boolean
 		and DaiEnshutsu.gekihaWakuOf(shurui, maxNotices())
 end
 
+-- taihiMachiMiru（下で入れる。出すと決めた知らせを、少し置いて確かめ直すのに使う。目標の枠を時間で消した時にも呼ぶ）
+local taihiMachiMiruAto: () -> ()
+
 -- 残して出している目標の枠を、今見せるか決め直す（Dankai.nokoshiMieruOf。#159）。スマホの小さい画面のタッチの配置では、ほかの
 -- 知らせか撃破の札が見えている間は隠し（並びを 1 段で使う。2 段目が操作ボタンに掛からないように）、消えたら戻す。タブレットの
 -- タッチの配置では、2 段が操作ボタンに掛からずに入る（niDanAki）なら見せたままにし、入らない間はほかの知らせが見えている間だけ
@@ -961,6 +965,8 @@ local function nokoshiMieruKimeru()
 			list:SetAttribute("NokoshiJikanGire", true)
 			list:SetAttribute("NokoshiMieru", false)
 			fadeOut(current.panel)
+			-- 文が消えたら、ゆずりもそこで終える。台詞の順番待ちで持っている退避の知らせを出す（Dankai.taihiMotsuOwariOf の waku）
+			taihiMachiMiruAto()
 		end)
 	elseif not mieru and current.miseta ~= nil then
 		current.nokori = Dankai.bunNokoriOf(current.nokori, current.miseta, os.clock())
@@ -1027,13 +1033,11 @@ local function taihiYuzuriKaku(name: string)
 	list:SetAttribute("SaigoTaihiYuzuri", name)
 end
 
--- taihiMachiMiru（下で入れる。出すと決めた知らせを、少し置いて確かめ直すのに使う）
-local taihiMachiMiruAto: () -> ()
-
 -- 出すのを待っている退避の知らせを確かめる（台詞が替わった・順番待ちが変わった・並びを置き直した後）。
 -- - 待つ秒の間: ゆずらないと決まったらすぐ出す（Dankai.taihiSuguOf。退避の台詞の枠が置かれた後に 2 段が入るタブレットの
 --   タッチの配置）
 -- - 持っている間（motsu）: 台詞の番が来たらゆずり、台詞が出ないまま順番待ちから外れたら出す（Dankai.taihiMotsuOwariOf）。
+--   目標の枠が時間で消えたら（#201）、台詞の番を待たずに出す（ゆずる相手がいない。枠を消した時にここを呼ぶ）。
 --   出すと決まっても、待つ秒（TaihiMachiByo）だけ置いて確かめ直してから出す。台詞が順番待ちから外れる理由（その上忍の
 --   最終離脱の台詞が届いた・戦闘の外へ出た）と一緒に届く次の知らせ・フェーズの移りが、受け取る順で後になることがあり、
 --   すぐ出すと「一時退避」が「撃破」の直前やリザルトの手前に出る（コードの読み。Studio では再現していない）
@@ -1047,10 +1051,12 @@ local function taihiMachiMiru()
 			continue
 		end
 		if machi.motsu then
+			local waku = nokoshi
 			local owari = Dankai.taihiMotsuOwariOf(
 				taihiSetsumeiIma(machi.name),
 				taihiSerifuMachiIma(machi.name),
-				GekihaHyoji.isActive()
+				GekihaHyoji.isActive(),
+				Dankai.nokoshiWakuOf(waku ~= nil, waku ~= nil and waku.gire)
 			)
 			if owari == "Motsu" then
 				machi.dasuJikoku = nil

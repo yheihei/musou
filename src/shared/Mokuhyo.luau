@@ -25,6 +25,8 @@
 -- - 文は出してから Config.luau の Mokuhyo 節の BunByo 秒で消す（#201 の本人の依頼 2026-11-27。段階の目標の残す枠と同じ秒数）
 -- - 今の目標の対象は、済むまで戦場の光で示す（#201。hikariTaishoOf。段階の目標のあるステージは今の段のまだ済んでいない
 --   対象の全部、無いステージは出した目標の対象のうち最終離脱していない将。ステージ ID では分けない）。丸い強調は今までどおり
+--   対象の将が拠点の範囲にとどまっている間は、その拠点にも拠点の光を出す（hikariShoKyotenOf）。遠くの柱だけ太く・高くする
+--   （hikariToiOf。出撃直後の立ち位置から読めるように）
 -- - 再出撃では、サーバーが送った記録と Attribute を空にする（new）
 --
 -- 先に済ませる段階（#184 の PM判断 2026-11-12。物語の因果を崩さない）
@@ -77,6 +79,7 @@
 
 local Config = require("./Config")
 local Dankai = require("./Dankai")
+local LabelSentaku = require("./LabelSentaku")
 local Serifu = require("./Serifu")
 local Stages = require("./Stages")
 
@@ -640,14 +643,116 @@ function Mokuhyo.hikariToumeiOf(toumei: number, kyori: number): number
 	return toumei * chikasa + chika * (1 - chikasa)
 end
 
+-- 遠くの柱だけに掛ける倍率（#201 の PM判断 2026-11-28 13:20）。カメラから光の軸までの水平の距離 kyori が ToiKara までは 1、
+-- ToiMade から先は bairitsu、その間はなめらかにつなぐ（近い時の見え方は変えない）
+function Mokuhyo.hikariToiOf(kyori: number, bairitsu: number): number
+	local p = Config.Mokuhyo.Hikari
+	if kyori ~= kyori then
+		return 1
+	end
+	local wariai = math.clamp((kyori - p.ToiKara) / math.max(p.ToiMade - p.ToiKara, 1e-6), 0, 1)
+	return 1 + (bairitsu - 1) * wariai
+end
+
 -- 柱の太さ（スタッド）。元の太さ futosa を、カメラから光の軸までの水平の距離 kyori に EnkeiFutosa を掛けた太さまで太くする
--- （遠くても画面の上で同じくらいの幅に見える。FutosaMax まで）。近くでは元の太さのまま
+-- （遠くても画面の上で同じくらいの幅に見える。FutosaMax まで）。近くでは元の太さのまま。遠くはさらに ToiFutosa 倍まで
+-- 太くする（hikariToiOf）
 function Mokuhyo.hikariFutosaOf(futosa: number, kyori: number): number
 	local p = Config.Mokuhyo.Hikari
 	if kyori ~= kyori then
 		return futosa
 	end
-	return math.clamp(kyori * p.EnkeiFutosa, futosa, math.max(futosa, p.FutosaMax))
+	return math.clamp(
+		kyori * p.EnkeiFutosa * Mokuhyo.hikariToiOf(kyori, p.ToiFutosa),
+		futosa,
+		math.max(futosa, p.FutosaMax)
+	)
+end
+
+-- 柱の高さ（スタッド）。元の高さ takasa を、遠くだけ ToiTakasa 倍まで高くする（hikariToiOf。上へ薄れる幅も一緒に伸びるので、
+-- 手前の建物の上に出ている所が濃く見える）。近くでは元の高さのまま
+function Mokuhyo.hikariTakasaOf(takasa: number, kyori: number): number
+	return takasa * Mokuhyo.hikariToiOf(kyori, Config.Mokuhyo.Hikari.ToiTakasa)
+end
+
+-- 将が今とどまっているか（進軍の途中でないか）。butaiJotai は将の部隊の状態（ReplicatedStorage.Butai の Attribute の Jotai。
+-- ButaiJotai.jotaiOf の Shingun が進軍。交戦と待機、部隊を失った将（nil）はとどまっている扱い）
+function Mokuhyo.hikariShoTodomaruOf(butaiJotai: unknown): boolean
+	return butaiJotai ~= "Shingun"
+end
+
+-- 対象の将がとどまっている拠点（#201 の PM判断 2026-11-28 13:20。対象が将でも、その将が拠点の範囲にとどまっている間は、
+-- その拠点に拠点の柱と地面の円も出す。将が拠点を出たら将の柱だけ。ステージ ID では分けない）。拠点の ID を ID の順で返す
+-- （同じ拠点に将が何人いても 1 つ）。
+-- - sho は戦場にいる対象の将（位置は ReplicatedStorage.Jonin の Position。倒れて戦場にいない将は入れない。hikariShoDasuOf。
+--   todomaru は hikariShoTodomaruOf）
+-- - kyoten は拠点の範囲（ReplicatedStorage.Kyoten の Position・Size・Yaw。ミニマップと拠点の札が使う値。範囲の向きは
+--   LabelSentaku.insideKyoten と同じ）。範囲が重なる所にいる将は、中心の近い拠点 1 つ（同じ近さなら ID の順）
+-- - 出し始めるのは、将が同じ拠点の範囲の中に、進軍の途中でなく ShoKyotenByo 秒続けていた時（通り抜ける拠点と、出撃の
+--   直後に動き出す前の拠点を光らせない。伊賀2 の咲耶と狐白は二の砦から始まり、方針の最初の判断まで最長 2 秒そこにいる）
+-- - 出した拠点は、対象の将の誰かが範囲の縁から ShoKyotenYoyu スタッド外へ出るまで出し続ける（中で動き出しても消さない。
+--   縁の上を行き来する将で明滅させない）
+-- state は hikariShoKyotenNew で作り、同じものを渡し続ける（出している拠点と、将ごとのとどまり始めた時刻を覚える）。
+-- now は今の時刻（秒。同じ時計）
+export type HikariSho = { id: string, x: number, z: number, todomaru: boolean }
+export type HikariKyoten = { id: string, x: number, z: number, sizeX: number, sizeZ: number, yaw: number }
+export type HikariShoKyoten = {
+	dashita: { [string]: boolean },
+	hajime: { [string]: { kyoten: string, at: number } },
+}
+
+function Mokuhyo.hikariShoKyotenNew(): HikariShoKyoten
+	return { dashita = {}, hajime = {} }
+end
+
+function Mokuhyo.hikariShoKyotenOf(
+	state: HikariShoKyoten,
+	sho: { HikariSho },
+	kyoten: { HikariKyoten },
+	now: number
+): { string }
+	local p = Config.Mokuhyo.Hikari
+	local dasu: { [string]: boolean } = {}
+	local hajime: { [string]: { kyoten: string, at: number } } = {}
+	for _, each in sho do
+		local erabu: HikariKyoten? = nil
+		local chikasa = math.huge
+		for _, k in kyoten do
+			-- 出している拠点は、広げた範囲の中に将がいる間は出し続ける
+			local hiroi = p.ShoKyotenYoyu * 2
+			if
+				state.dashita[k.id]
+				and LabelSentaku.insideKyoten(each.x, each.z, k.x, k.z, k.sizeX + hiroi, k.sizeZ + hiroi, k.yaw)
+			then
+				dasu[k.id] = true
+			end
+			if not LabelSentaku.insideKyoten(each.x, each.z, k.x, k.z, k.sizeX, k.sizeZ, k.yaw) then
+				continue
+			end
+			local dx, dz = each.x - k.x, each.z - k.z
+			local kyori = dx * dx + dz * dz
+			if not erabu or kyori < chikasa or (kyori == chikasa and k.id < erabu.id) then
+				erabu = k
+				chikasa = kyori
+			end
+		end
+		if erabu and each.todomaru then
+			local mae = state.hajime[each.id]
+			local at = if mae and mae.kyoten == erabu.id then mae.at else now
+			hajime[each.id] = { kyoten = erabu.id, at = at }
+			if now - at >= p.ShoKyotenByo then
+				dasu[erabu.id] = true
+			end
+		end
+	end
+	state.dashita = dasu
+	state.hajime = hajime
+	local result: { string } = {}
+	for id in dasu do
+		table.insert(result, id)
+	end
+	table.sort(result)
+	return result
 end
 
 -- 拠点の地面の円の、出してから keika 秒・距離 kyori での透明度。MeimetsuShuki 秒で EnToumei の濃い時と薄い時を

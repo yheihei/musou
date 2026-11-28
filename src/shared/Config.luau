@@ -1967,6 +1967,12 @@ export type MokuhyoSection = {
 		ChikaToumei: number,
 		EnkeiFutosa: number,
 		FutosaMax: number,
+		ToiKara: number,
+		ToiMade: number,
+		ToiFutosa: number,
+		ToiTakasa: number,
+		ShoKyotenByo: number,
+		ShoKyotenYoyu: number,
 	},
 }
 
@@ -8610,7 +8616,22 @@ local Config: Config = {
 			-- 遠くの柱を太くする割合（カメラからの水平の距離 1 スタッドあたりの太さ。0.04 で、画面の高さ 700px なら約 20px）と、
 			-- 太さの上限（スタッド）。元の太さより細くはしない（Mokuhyo.hikariFutosaOf）
 			EnkeiFutosa = 0.04,
-			FutosaMax = 40,
+			FutosaMax = 64, -- 最初は 40（ToiFutosa を掛けた太さが 1000 スタッド先まで伸びるように上げた。2026-11-28）
+			-- 遠くの柱だけを太く・高くする（#201 の PM判断 2026-11-28 13:20「読めなければ遠い時の太さ・高さだけ上げる」。
+			-- 伊賀2 の出撃直後の立ち位置から 440 スタッド先の柱は、下の濃い所が門と建物に隠れ、上の薄い所しか見えなかった）。
+			-- カメラからの水平の距離が ToiKara までは今までどおり（170・110 の見え方は変えない）、ToiMade から先は太さを
+			-- ToiFutosa 倍・高さを ToiTakasa 倍にし、その間はなめらかにつなぐ（Mokuhyo.hikariToiOf）。高くすると上へ薄れる
+			-- 幅も伸びて、建物の上に出ている所が濃くなる。色と透明度の値は変えない。仮の値
+			ToiKara = 200,
+			ToiMade = 440,
+			ToiFutosa = 1.5,
+			ToiTakasa = 2.5,
+			-- 対象の将がとどまっている拠点にも、拠点の柱と円を出す（#201 の PM判断 2026-11-28 13:20。Mokuhyo.hikariShoKyotenOf）。
+			-- 将が同じ拠点の範囲の中に、進軍の途中でなく ShoKyotenByo 秒続けていたら出す（通り抜ける拠点と、出撃の直後に動き出す
+			-- 前の拠点を光らせない。Hoshin 節の Interval の 2 秒より長くする）。出した後は、将が範囲の縁から ShoKyotenYoyu スタッド
+			-- 外へ出るまで出し続ける（縁の上を行き来する将で明滅させない）。仮の値
+			ShoKyotenByo = 3,
+			ShoKyotenYoyu = 8,
 		},
 	},
 

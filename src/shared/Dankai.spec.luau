@@ -484,18 +484,43 @@ test(
 test(
 	"持っている退避の知らせは、台詞の番が来たらゆずり、待っている間は持ち、台詞が出ないまま外れたら出す。戦闘の外では出さない",
 	function()
-		expect(Dankai.taihiMotsuOwariOf(true, false, true)).toBe("Yuzuru")
-		expect(Dankai.taihiMotsuOwariOf(false, true, true)).toBe("Motsu")
+		expect(Dankai.taihiMotsuOwariOf(true, false, true, true)).toBe("Yuzuru")
+		expect(Dankai.taihiMotsuOwariOf(false, true, true, true)).toBe("Motsu")
 		-- 期限切れ・押し出し・矛盾の整理で、出ないまま順番待ちから外れた（会話が説明しない。黙って隠さない）
-		expect(Dankai.taihiMotsuOwariOf(false, false, true)).toBe("Dasu")
+		expect(Dankai.taihiMotsuOwariOf(false, false, true, true)).toBe("Dasu")
 		-- 同じ上忍の次の退避の台詞が待っていても、今出ている台詞が説明していればゆずる
-		expect(Dankai.taihiMotsuOwariOf(true, true, true)).toBe("Yuzuru")
+		expect(Dankai.taihiMotsuOwariOf(true, true, true, true)).toBe("Yuzuru")
 		-- 決着・リザルトへ進んだ後は、どの場合も出さない
 		for _, setsumei in { true, false } do
 			for _, machiSerifu in { true, false } do
-				expect(Dankai.taihiMotsuOwariOf(setsumei, machiSerifu, false)).toBe("Suteru")
+				for _, waku in { true, false } do
+					expect(Dankai.taihiMotsuOwariOf(setsumei, machiSerifu, false, waku)).toBe("Suteru")
+				end
 			end
 		end
+	end
+)
+
+test(
+	"持っている退避の知らせは、目標の枠が時間で消えたら、台詞の番を待たずに出す（文が消えたら、ゆずりも終える。#201）",
+	function()
+		-- 枠が時間で消えた（今の段の文は覚えている）
+		local waku = Dankai.nokoshiWakuOf(true, true)
+		expect(waku).toBe(false)
+		for _, setsumei in { true, false } do
+			for _, machiSerifu in { true, false } do
+				expect(Dankai.taihiMotsuOwariOf(setsumei, machiSerifu, true, waku)).toBe("Dasu")
+			end
+		end
+		-- 指示が届いて枠を見せ直したら、今までどおり（台詞の番が来たらゆずり、待っている間は持つ）
+		local misenaoshi = Dankai.nokoshiWakuOf(true, false)
+		expect(Dankai.taihiMotsuOwariOf(true, false, true, misenaoshi)).toBe("Yuzuru")
+		expect(Dankai.taihiMotsuOwariOf(false, true, true, misenaoshi)).toBe("Motsu")
+		-- 枠が消えた後に届いた退避の知らせは、ゆずる秒の内でも、ゆずらず、持ち始めもしない
+		local keika = Config.Dankai.TaihiYuzuriByo - 0.5
+		expect(Dankai.taihiYuzuruOf(true, false, false, true, keika, true)).toBe(true)
+		expect(Dankai.taihiYuzuruOf(true, false, false, waku, keika, true)).toBe(false)
+		expect(Dankai.taihiMotsuOf(true, false, false, waku, keika, true)).toBe(false)
 	end
 )
 

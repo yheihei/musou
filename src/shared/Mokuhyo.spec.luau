@@ -1197,8 +1197,8 @@ test(
 		-- 近くは元の太さ
 		expect(Mokuhyo.hikariFutosaOf(p.Futosa, 0)).toBe(p.Futosa)
 		expect(Mokuhyo.hikariFutosaOf(p.ShoFutosa, 10)).toBe(p.ShoFutosa)
-		-- 遠くは距離に比例（拠点も将も同じ太さになる）
-		expect(Mokuhyo.hikariFutosaOf(p.ShoFutosa, 400)).toBeNear(400 * p.EnkeiFutosa, 1e-9)
+		-- 離れると距離に比例（拠点も将も同じ太さになる）。ToiKara までは、遠くの倍率を掛けない
+		expect(Mokuhyo.hikariFutosaOf(p.ShoFutosa, p.ToiKara)).toBeNear(p.ToiKara * p.EnkeiFutosa, 1e-9)
 		expect(Mokuhyo.hikariFutosaOf(p.Futosa, 400)).toBe(Mokuhyo.hikariFutosaOf(p.ShoFutosa, 400))
 		-- 細くはならず、上限を超えない。距離が数でなくても元の太さ
 		for _, kyori in { 0, 50, 200, 1000, 5000 } do
@@ -1207,5 +1207,157 @@ test(
 		end
 		expect(Mokuhyo.hikariFutosaOf(p.Futosa, 0 / 0)).toBe(p.Futosa)
 		expect(p.EnkeiFutosa > 0 and p.FutosaMax > p.Futosa).toBe(true)
+	end
+)
+
+test(
+	"遠くの柱だけを太く・高くし、近い時（午前の画の 110・170 スタッド）の太さと高さは変えない（#201）",
+	function()
+		local p = Config.Mokuhyo.Hikari
+		-- 午前の画ではっきり見えた 170 スタッドより先から掛ける
+		expect(p.ToiKara > 170 and p.ToiMade > p.ToiKara).toBe(true)
+		expect(p.ToiFutosa > 1 and p.ToiTakasa > 1).toBe(true)
+		-- ToiKara までは 1 倍、ToiMade から先は決めた倍率、その間は増えていく
+		for _, kyori in { 0, 40, 110, 170, p.ToiKara } do
+			expect(Mokuhyo.hikariToiOf(kyori, p.ToiTakasa)).toBe(1)
+			expect(Mokuhyo.hikariTakasaOf(p.Takasa, kyori)).toBe(p.Takasa)
+			expect(Mokuhyo.hikariTakasaOf(p.ShoTakasa, kyori)).toBe(p.ShoTakasa)
+		end
+		-- 午前の版（距離 × EnkeiFutosa。元の太さより細くしない）と同じ太さ
+		expect(Mokuhyo.hikariFutosaOf(p.Futosa, 110)).toBe(p.Futosa)
+		expect(Mokuhyo.hikariFutosaOf(p.ShoFutosa, 110)).toBeNear(math.max(110 * p.EnkeiFutosa, p.ShoFutosa), 1e-9)
+		expect(Mokuhyo.hikariFutosaOf(p.Futosa, 170)).toBeNear(math.max(170 * p.EnkeiFutosa, p.Futosa), 1e-9)
+		local naka = (p.ToiKara + p.ToiMade) / 2
+		expect(Mokuhyo.hikariToiOf(naka, p.ToiTakasa)).toBeNear(1 + (p.ToiTakasa - 1) / 2, 1e-9)
+		for _, kyori in { p.ToiMade, p.ToiMade + 500, 5000 } do
+			expect(Mokuhyo.hikariToiOf(kyori, p.ToiTakasa)).toBeNear(p.ToiTakasa, 1e-9)
+			expect(Mokuhyo.hikariTakasaOf(p.Takasa, kyori)).toBeNear(p.Takasa * p.ToiTakasa, 1e-9)
+		end
+		-- 伊賀2 の出撃直後の立ち位置（対象まで約 440 スタッド）。太さは午前の版（距離 × EnkeiFutosa）より太い（上限まで）
+		local toi = Mokuhyo.hikariToiOf(440, p.ToiFutosa)
+		expect(toi > 1).toBe(true)
+		expect(Mokuhyo.hikariFutosaOf(p.ShoFutosa, 440)).toBeNear(
+			math.clamp(440 * p.EnkeiFutosa * toi, p.ShoFutosa, p.FutosaMax),
+			1e-9
+		)
+		expect(Mokuhyo.hikariFutosaOf(p.ShoFutosa, 440) > 440 * p.EnkeiFutosa).toBe(true)
+		-- 距離が離れるほど細く・低くはならない。距離が数でなければ元のまま
+		local maeFutosa, maeTakasa = 0, 0
+		for kyori = 0, 1200, 20 do
+			local futosa = Mokuhyo.hikariFutosaOf(p.ShoFutosa, kyori)
+			local takasa = Mokuhyo.hikariTakasaOf(p.ShoTakasa, kyori)
+			expect(futosa >= maeFutosa and takasa >= maeTakasa).toBe(true)
+			maeFutosa, maeTakasa = futosa, takasa
+		end
+		expect(Mokuhyo.hikariToiOf(0 / 0, p.ToiTakasa)).toBe(1)
+		expect(Mokuhyo.hikariTakasaOf(p.Takasa, 0 / 0)).toBe(p.Takasa)
+	end
+)
+
+-- 対象の将がとどまっている拠点を、将が動かないまま ShoKyotenByo 秒たった後の時刻で調べる
+local function shoKyotenAto(sho: { Mokuhyo.HikariSho }, kyoten: { Mokuhyo.HikariKyoten }): { string }
+	local state = Mokuhyo.hikariShoKyotenNew()
+	Mokuhyo.hikariShoKyotenOf(state, sho, kyoten, 100)
+	return Mokuhyo.hikariShoKyotenOf(state, sho, kyoten, 100 + Config.Mokuhyo.Hikari.ShoKyotenByo)
+end
+
+test(
+	"対象の将が拠点の範囲にとどまっている間は、その拠点にも光を出す。同じ拠点に 2 人いても 1 つ（#201）",
+	function()
+		local kyoten: { Mokuhyo.HikariKyoten } = {
+			{ id = "Mikata", x = 0, z = -400, sizeX = 80, sizeZ = 80, yaw = 0 },
+			{ id = "Toride4", x = 300, z = -400, sizeX = 80, sizeZ = 120, yaw = 90 },
+		}
+		local function sho(id: string, x: number, z: number): Mokuhyo.HikariSho
+			return { id = id, x = x, z = z, todomaru = true }
+		end
+		-- 伊賀2 の開始の段（対象は咲耶と狐白。2 人とも味方拠点にとどまる）
+		local futari = { sho("Sakuya", 10, -390), sho("Kohaku", -20, -410) }
+		expect(shoKyotenAto(futari, kyoten)).toEqual({ "Mikata" })
+		-- 1 人が拠点の外でも、残りの 1 人がいれば出す。2 人とも外なら出さない（将の柱だけ）
+		expect(shoKyotenAto({ sho("Sakuya", 10, -390), sho("Kohaku", 150, -400) }, kyoten)).toEqual({ "Mikata" })
+		expect(shoKyotenAto({ sho("Sakuya", 150, -400), sho("Kohaku", 0, 0) }, kyoten)).toEqual({})
+		-- 別々の拠点にいれば両方（ID の順）
+		expect(shoKyotenAto({ sho("Sakuya", 300, -400), sho("Kohaku", 0, -400) }, kyoten)).toEqual({
+			"Mikata",
+			"Toride4",
+		})
+		-- 範囲の向き（Yaw 90 は、Size の Z が東西になる）。縁の上は中
+		expect(shoKyotenAto({ sho("A", 355, -400) }, kyoten)).toEqual({ "Toride4" })
+		expect(shoKyotenAto({ sho("A", 300, -345) }, kyoten)).toEqual({})
+		expect(shoKyotenAto({ sho("A", 40, -360) }, kyoten)).toEqual({ "Mikata" })
+		-- 対象の将がいない・拠点が無い
+		expect(shoKyotenAto({}, kyoten)).toEqual({})
+		expect(shoKyotenAto(futari, {})).toEqual({})
+		-- 範囲が重なる所は、中心の近い拠点 1 つ。真ん中は ID の順（並びの順によらない）
+		local kasanari: { Mokuhyo.HikariKyoten } = {
+			{ id = "B", x = 60, z = 0, sizeX = 80, sizeZ = 80, yaw = 0 },
+			{ id = "A", x = 0, z = 0, sizeX = 80, sizeZ = 80, yaw = 0 },
+		}
+		expect(shoKyotenAto({ sho("S", 25, 0) }, kasanari)).toEqual({ "A" })
+		expect(shoKyotenAto({ sho("S", 35, 0) }, kasanari)).toEqual({ "B" })
+		expect(shoKyotenAto({ sho("S", 30, 0) }, kasanari)).toEqual({ "A" })
+	end
+)
+
+test(
+	"拠点の光は、将が進軍の途中でなく決まった秒数とどまってから出し、通り抜ける拠点と動き出す前の拠点は光らせない（#201）",
+	function()
+		local p = Config.Mokuhyo.Hikari
+		-- 出撃の直後、方針の最初の判断（Hoshin 節の Interval 秒おき）までは始まりの拠点で待っている
+		expect(p.ShoKyotenByo > Config.Hoshin.Interval).toBe(true)
+		expect(p.ShoKyotenYoyu > 0).toBe(true)
+		expect(Mokuhyo.hikariShoTodomaruOf("Shingun")).toBe(false)
+		for _, jotai in { "Kosen", "Taiki" } do
+			expect(Mokuhyo.hikariShoTodomaruOf(jotai)).toBe(true)
+		end
+		-- 部隊を失った将
+		expect(Mokuhyo.hikariShoTodomaruOf(nil)).toBe(true)
+		-- 伊賀2 の始まり。咲耶は二の砦 (0, 230) から味方拠点 (0, 100) へ、部隊の速さで進んで攻める
+		local kyoten: { Mokuhyo.HikariKyoten } = {
+			{ id = "Toride2", x = 0, z = 230, sizeX = 80, sizeZ = 80, yaw = 0 },
+			{ id = "MikataKyoten", x = 0, z = 100, sizeX = 80, sizeZ = 80, yaw = 0 },
+		}
+		local state = Mokuhyo.hikariShoKyotenNew()
+		local function miru(now: number, z: number, todomaru: boolean): { string }
+			local sho: { Mokuhyo.HikariSho } = { { id = "KariSakuya", x = 0, z = z, todomaru = todomaru } }
+			return Mokuhyo.hikariShoKyotenOf(state, sho, kyoten, now)
+		end
+		-- 動き出す前は二の砦にいるが、光らせない
+		for now = 0, Config.Hoshin.Interval, 0.25 do
+			expect(miru(now, 230, true)).toEqual({})
+		end
+		-- 進軍の間（二の砦の中 → 道 → 味方拠点の中）は、どこも光らせない
+		local now = Config.Hoshin.Interval
+		local z = 230
+		while z > 130 do
+			now += 0.25
+			z -= Config.Butai.Speed * 0.25
+			expect(miru(now, z, false)).toEqual({})
+		end
+		-- 味方拠点の守備と交戦して止まった。ShoKyotenByo 秒たつまでは出さず、たったら出す
+		local tomatta = now
+		expect(miru(tomatta, z, true)).toEqual({})
+		expect(miru(tomatta + p.ShoKyotenByo - 0.1, z, true)).toEqual({})
+		expect(miru(tomatta + p.ShoKyotenByo, z, true)).toEqual({ "MikataKyoten" })
+		-- 出した後は、中で動き出しても消さない。範囲の縁から ShoKyotenYoyu の外へ出たら消す
+		expect(miru(tomatta + 10, 120, false)).toEqual({ "MikataKyoten" })
+		expect(miru(tomatta + 11, 140 + p.ShoKyotenYoyu, false)).toEqual({ "MikataKyoten" })
+		expect(miru(tomatta + 12, 140 + p.ShoKyotenYoyu + 0.5, false)).toEqual({})
+		-- 縁のすぐ外で止まっても、出し直さない。中へ戻ってとどまったら、また秒を数えて出す
+		expect(miru(tomatta + 20, 140 + p.ShoKyotenYoyu / 2, true)).toEqual({})
+		expect(miru(tomatta + 21, 120, true)).toEqual({})
+		expect(miru(tomatta + 21 + p.ShoKyotenByo, 120, true)).toEqual({ "MikataKyoten" })
+		-- 将が戦場からいなくなったら（倒れた・対象から外れた）消す
+		expect(Mokuhyo.hikariShoKyotenOf(state, {}, kyoten, tomatta + 30)).toEqual({})
+		-- とどまっている途中で別の拠点へ移ったら、秒を数え直す
+		local betsu = Mokuhyo.hikariShoKyotenNew()
+		local function sho(zz: number): { Mokuhyo.HikariSho }
+			return { { id = "S", x = 0, z = zz, todomaru = true } }
+		end
+		expect(Mokuhyo.hikariShoKyotenOf(betsu, sho(230), kyoten, 0)).toEqual({})
+		expect(Mokuhyo.hikariShoKyotenOf(betsu, sho(100), kyoten, p.ShoKyotenByo - 0.5)).toEqual({})
+		expect(Mokuhyo.hikariShoKyotenOf(betsu, sho(100), kyoten, p.ShoKyotenByo)).toEqual({})
+		expect(Mokuhyo.hikariShoKyotenOf(betsu, sho(100), kyoten, p.ShoKyotenByo * 2 - 0.5)).toEqual({ "MikataKyoten" })
 	end
 )

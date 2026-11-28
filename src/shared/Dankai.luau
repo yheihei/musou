@@ -416,7 +416,7 @@ end
 
 -- 残して出している目標の枠が、知らせの並びの 1 枠を今使っているか（#201）。nokoshiAri は今の段の文を覚えているか、jikanGire は
 -- 時間で枠を消したか。時間で消した後は、段階の目標の無いステージと同じ扱いにする（出しておける件数を減らさず、撃破の札と
--- 退避の知らせをゆずらせない。shiraseJogenOf・fudaNaraberuOf・taihiYuzuruOf の nokoshiAri に渡す）。
+-- 退避の知らせをゆずらせない。shiraseJogenOf・fudaNaraberuOf・taihiYuzuruOf の nokoshiAri と、taihiMotsuOwariOf の waku に渡す）。
 -- 退避の知らせを待つか（taihiMatsuOf）には渡さない（段の進みが 1 コマ遅れて届くと、消えていた枠が次のコマで出し直される）
 function Dankai.nokoshiWakuOf(nokoshiAri: boolean, jikanGire: boolean): boolean
 	return nokoshiAri and not jikanGire
@@ -514,11 +514,16 @@ end
 -- - Dasu: 台詞が出ないまま順番待ちから外れた（押し出し・矛盾の整理）か、待ちの期限（Config.luau の TaihiSerifu 節の
 --   MachiMax 秒）を過ぎて番が来ても出ない。会話が説明しないので、知らせを出す（黙って隠さない。その時に後の知らせで
 --   並びが埋まっていれば出さない。taihiOsareOf）
+-- - 目標の枠が並びの 1 枠を使っていなければ（waku でない。nokoshiWakuOf。時間で消えた。#201 の PM判断 2026-11-28 13:20）、
+--   ゆずる相手がいないので、台詞の番を待たずに Dasu（文が消えたら、ゆずりもそこで終える。持ったまま台詞の番が来ると、
+--   目標の文が見えていないのに知らせが出ないままになった）
 export type MotsuOwari = "Yuzuru" | "Motsu" | "Suteru" | "Dasu"
 
-function Dankai.taihiMotsuOwariOf(setsumei: boolean, machiSerifu: boolean, sentoChu: boolean): MotsuOwari
+function Dankai.taihiMotsuOwariOf(setsumei: boolean, machiSerifu: boolean, sentoChu: boolean, waku: boolean): MotsuOwari
 	if not sentoChu then
 		return "Suteru"
+	elseif not waku then
+		return "Dasu"
 	elseif setsumei then
 		return "Yuzuru"
 	elseif machiSerifu then
