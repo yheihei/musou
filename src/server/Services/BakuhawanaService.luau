@@ -157,7 +157,7 @@ local function explode(kyotenId: string, trap: Trap)
 					kogeki = "Hikei",
 				}
 				else nil
-			JoninService.damage(jonin.id, power, attacker, hit)
+			JoninService.damage(jonin.id, power, attacker, hit, "Sonota:Bakuhawana")
 		end
 	end
 

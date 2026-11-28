@@ -135,6 +135,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local JoninHidame = require(ReplicatedStorage.Shared.JoninHidame)
 local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local Kosen = require(ReplicatedStorage.Shared.Kosen)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
@@ -248,6 +249,9 @@ local iwagoshiOf: { [string]: number } = {}
 local iwagoshiReiOf: { [string]: KabegoshiKiroku } = {}
 -- 出撃した時刻（os.clock。記録の秒に使う）
 local startedAt = os.clock()
+-- 受けたダメージの、当てた側ごとの集計（確認用。窓口 DumpJoninHidame。#197）。キャラクター ID から引く。hajime は記録を
+-- 始めた時刻（出撃した時と、窓口の reset の時）。体力の減り方は変えない
+local hidame = { hajime = os.clock(), kiroku = {} :: { [string]: JoninHidame.Kiroku } }
 -- 単騎で戦う上忍のキャラクター ID から引く、単騎の様子（GundanService が setTanki で渡す。Zoen・Totsugeki・Toppa）
 local tankiOf: { [string]: string } = {}
 -- 単騎で戦っている相手（部隊 ID か、単騎の上忍のキャラクター ID）と、部隊に与える損害の端数（相手が替わったら 0 から）
@@ -556,8 +560,10 @@ function JoninService.isKieta(id: string): boolean
 end
 
 -- 体力を書き換える。倒れたら、率いていた部隊は残して士気だけ下げ、毒と目的地の差し替えを外す。
--- attacker を渡すと、倒れたときにその人の撃破数に1を足す。いなければ false
-function JoninService.setHealth(id: string, value: number, attacker: Player?): boolean
+-- attacker を渡すと、倒れたときにその人の撃破数に1を足す。いなければ false。
+-- moto は当てた側の名札（確認用の集計 DumpJoninHidame だけが読む。JoninHidame.luau。省くと attacker の Player:<名前>、
+-- それも無ければ名札なし）
+function JoninService.setHealth(id: string, value: number, attacker: Player?, moto: string?): boolean
 	local jonin = find(id)
 	if not jonin then
 		return false
@@ -568,6 +574,21 @@ function JoninService.setHealth(id: string, value: number, attacker: Player?): b
 	end
 	local before = jonin.health
 	local defeated = Jonin.setHealth(jonin, value)
+	if jonin.health < before then
+		local kiroku = hidame.kiroku[id]
+		if not kiroku then
+			kiroku = JoninHidame.new()
+			hidame.kiroku[id] = kiroku
+		end
+		JoninHidame.kaku(
+			kiroku,
+			moto or if attacker then "Player:" .. attacker.Name else JoninHidame.FUMEI,
+			before - jonin.health,
+			os.clock() - hidame.hajime,
+			jonin.health,
+			defeated
+		)
+	end
 	-- 隙の間に受けたダメージ（#113。被ダメージは隙の間も今までどおり）
 	local jotai = atozusariOf[jonin.id]
 	if jotai and jonin.health < before then
@@ -608,8 +629,15 @@ end
 -- 与えたダメージ（実際に減った体力。damaged で知らせる量も同じ）と、これで倒れたかを返す。いないか倒れていれば 0 と false。
 -- 個体が構えの正面で防いだら（#108 の PM判断 2026-11-04 20:48）、減らさず、反応も起こさず（damaged も知らせない）、0 と false と3つ目の true を返す。
 -- 呼ぶ側は 0 を当たらなかったものとして扱う（CombatService の奥義ゲージ・当たりの音・火花・毒は出ない。撃破にも数えない）。
--- 前は体力で切る前の値を返して知らせ、止めの一撃では首領戦の記録（HonjinBunriService）の damage に超過分が入った
-function JoninService.damage(id: string, power: number, attacker: Player?, hit: Hit?): (number, boolean, boolean?)
+-- 前は体力で切る前の値を返して知らせ、止めの一撃では首領戦の記録（HonjinBunriService）の damage に超過分が入った。
+-- moto は当てた側の名札（setHealth へそのまま渡す。確認用の集計だけが読む）
+function JoninService.damage(
+	id: string,
+	power: number,
+	attacker: Player?,
+	hit: Hit?,
+	moto: string?
+): (number, boolean, boolean?)
 	local jonin = find(id)
 	-- 決着の演出の間は、飛んでいた攻撃が当たっても減らさない（#126）
 	if not jonin or Jonin.isDefeated(jonin) or power <= 0 or StageService.getPhase() == "Ketchaku" then
@@ -625,7 +653,7 @@ function JoninService.damage(id: string, power: number, attacker: Player?, hit: 
 		return 0, false, true
 	end
 	local amount = Jonin.damageOf(jonin, power)
-	JoninService.setHealth(id, jonin.health - amount, attacker)
+	JoninService.setHealth(id, jonin.health - amount, attacker, moto)
 	damagedEvent:Fire(id, amount, hit, attacker)
 	return amount, Jonin.isDefeated(jonin)
 end
@@ -666,7 +694,7 @@ local function updatePoison(now: number)
 			poison.nextTick += Config.Poison.Interval
 			poison.ticks -= 1
 			local attacker = if poison.attacker and poison.attacker.Parent then poison.attacker else nil
-			JoninService.setHealth(id, jonin.health - Config.Poison.Damage, attacker)
+			JoninService.setHealth(id, jonin.health - Config.Poison.Damage, attacker, "Sonota:Doku")
 		end
 		if not jonin or Jonin.isDefeated(jonin) or poison.ticks <= 0 then
 			poisonOf[id] = nil
@@ -1154,7 +1182,7 @@ function JoninService.kesu(id: string): boolean
 	end
 	JoninService.kieta[id] = true
 	mutekiMade[id] = nil
-	return JoninService.setHealth(id, 0, nil)
+	return JoninService.setHealth(id, 0, nil, "Sonota:Kesu")
 end
 
 local function clear()
@@ -1202,6 +1230,8 @@ end
 local function onStarted(info: StageService.StartInfo)
 	clear()
 	startedAt = os.clock()
+	hidame.hajime = startedAt
+	table.clear(hidame.kiroku)
 	local stage = Stages.get(info.stageId)
 	local haichi = Haichi.get(info.stageId)
 	if not stage or not haichi then
@@ -1663,7 +1693,7 @@ local function fightJonin(dt: number)
 	for _, jonin in table.clone(joninList) do
 		local value = health[jonin.id]
 		if value and value ~= jonin.health and not Jonin.isDefeated(jonin) then
-			JoninService.setHealth(jonin.id, value)
+			JoninService.setHealth(jonin.id, value, nil, JoninHidame.keisanOf(nil, joninKogekishaOf[jonin.id]))
 		end
 	end
 end
@@ -1842,7 +1872,13 @@ local function fightTanki(dt: number)
 	for _, item in list do
 		local health = result.health[item.id]
 		if health then
-			JoninService.setHealth(item.id, health)
+			local aite = tankiAiteOf[item.id]
+			JoninService.setHealth(
+				item.id,
+				health,
+				nil,
+				JoninHidame.keisanOf(if aite and aite.kind == "Butai" then aite.id else nil, tankiKogekishaOf[item.id])
+			)
 		end
 	end
 end
@@ -1903,7 +1939,7 @@ local function fightTsuigeki(dt: number)
 			kirikomi = if kirikomi > 0 then kirikomi else nil,
 		}
 		if damage > 0 then
-			JoninService.setHealth(jonin.id, jonin.health - damage)
+			JoninService.setHealth(jonin.id, jonin.health - damage, nil, JoninHidame.keisanOf(butaiId, nil))
 		end
 	end
 end
@@ -2195,6 +2231,50 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"DumpJoninHidame",
+		"[reset]",
+		"上忍と首領が受けたダメージを、当てた側ごとに集計して JSON で返す（確認用。#197）。byo は記録を始めてからの秒（出撃した時と "
+			.. "reset の時から）。jonin はキャラクター ID ごとに、軍 gun・今の体力 health・最大 maxHealth・倒れたか taoreta と、"
+			.. "受けていれば名札ごとの moto（kazu 回数・ryo 減った体力の合計）・区分ごとの合計 kubun・止めを刺した当たり todome"
+			.. "（名札 moto・区分 kubun・秒 byo・量 ryo）・直近 20 件の saikin（[秒, 名札, 量, 残りの体力]）。名札は Player:<プレイヤー名>・"
+			.. "Hito:<付いてくる人物の ID>・Jonin:<将の個体の ID>・Hei:<下忍の個体の部隊 ID>・Keisan:<データの計算の相手。"
+			.. "Jonin:<ID> と Butai:<部隊 ID> を + でつなぐ。kazu は間隔の数>・Sonota:<Daikakei・Bakuhawana・Doku・Madoguchi・Kesu・->。"
+			.. "ガードと無敵で減らなかった当たりは数えない。reset を付けると、返した後に消して秒を 0 に戻す",
+		function(mode)
+			local now = os.clock()
+			local result: { [string]: { [string]: any } } = {}
+			local function ireru(id: string, jonin: Jonin.Jonin?)
+				local kiroku = hidame.kiroku[id]
+				local matome = if kiroku then JoninHidame.matome(kiroku) else nil
+				result[JoninHidame.ascii(id)] = {
+					gun = if jonin then jonin.gun else nil,
+					health = if jonin then round(jonin.health) else nil,
+					maxHealth = if jonin then round(jonin.stats.MaxHealth) else nil,
+					taoreta = if jonin then Jonin.isDefeated(jonin) else nil,
+					kubun = if matome then matome.kubun else nil,
+					moto = if matome then matome.moto else nil,
+					todome = if matome then matome.todome else nil,
+					saikin = if matome then matome.saikin else nil,
+				}
+			end
+			for _, jonin in joninList do
+				ireru(jonin.id, jonin)
+			end
+			-- 決着の後（上忍の並びを片づけた後）も、記録だけは返す
+			for id in hidame.kiroku do
+				if not find(id) then
+					ireru(id, nil)
+				end
+			end
+			local byo = round(now - hidame.hajime)
+			if mode == "reset" then
+				hidame.hajime = now
+				table.clear(hidame.kiroku)
+			end
+			return HttpService:JSONEncode({ byo = byo, jonin = result })
+		end
+	)
+	DebugCommand.register(
 		"SetJoninHealth",
 		"<キャラクター ID> <体力>",
 		"上忍か首領の体力を書き換える。0 にすると倒れ、率いていた部隊の士気が下がる（確認用）",
@@ -2204,7 +2284,7 @@ local function registerDebugCommands()
 			if type(id) == "string" then
 				mutekiMade[id] = nil
 			end
-			if type(id) ~= "string" or not JoninService.setHealth(id, health) then
+			if type(id) ~= "string" or not JoninService.setHealth(id, health, nil, "Sonota:Madoguchi") then
 				return `{tostring(id)} は出撃したステージの上忍と首領にいない`
 			end
 			local jonin = find(id) :: Jonin.Jonin
@@ -2245,7 +2325,7 @@ local function registerDebugCommands()
 				}
 			end
 			local before = jonin.health
-			local amount, defeated, fuseida = JoninService.damage(jonin.id, power, player, hit)
+			local amount, defeated, fuseida = JoninService.damage(jonin.id, power, player, hit, "Sonota:Madoguchi")
 			local state = if defeated then "（倒れた）" elseif fuseida then "（構えで防いだ）" else ""
 			return `{jonin.displayName} に {round(amount)} のダメージ（体力 {round(before)} → {round(
 				jonin.health

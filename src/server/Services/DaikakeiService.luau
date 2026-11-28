@@ -144,7 +144,7 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 			and insideOf(chiiki, jonin.position.x, jonin.position.z)
 		then
 			-- 倒した上忍と首領は、受け口が発動者の撃破数に数える
-			JoninService.damage(jonin.id, power, player)
+			JoninService.damage(jonin.id, power, player, nil, "Sonota:Daikakei")
 		end
 	end
 

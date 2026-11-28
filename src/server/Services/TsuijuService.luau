@@ -750,7 +750,8 @@ local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 			if not Tsuiju.todokuka(there.X - now2.X, there.Z - now2.Z, radius) then
 				return
 			end
-			local amount, taoshita = JoninService.damage(sho, Config.Tsuiju.Shinro.ShoDamage, nil, nil)
+			local amount, taoshita =
+				JoninService.damage(sho, Config.Tsuiju.Shinro.ShoDamage, nil, nil, "Hito:" .. kiroku.hito.id)
 			if amount > 0 then
 				kiroku.atari += 1
 				kiroku.shoAtari += 1

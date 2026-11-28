@@ -1315,7 +1315,7 @@ function CombatService.start()
 				local joninId = JoninKotaiService.idOf(target.ref)
 				local landed
 				if joninId then
-					local amount = JoninService.damage(joninId, 1, player, hit)
+					local amount = JoninService.damage(joninId, 1, player, hit, "Sonota:Madoguchi")
 					landed = amount > 0
 				else
 					landed = EnemyService.damage(target.ref, 1, player, hit)

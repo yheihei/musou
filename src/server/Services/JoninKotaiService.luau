@@ -942,7 +942,8 @@ function JoninKotaiService.engunAiteOf(kotai: Kotai, base: Aite): Aite
 				id,
 				Engun.iryokuOf(power),
 				nil,
-				{ reaction = "Flinch", origin = origin, force = 0, dakeIfBusy = true }
+				{ reaction = "Flinch", origin = origin, force = 0, dakeIfBusy = true },
+				"Jonin:" .. kotai.id
 			)
 			if amount <= 0 then
 				return nil
@@ -3146,7 +3147,13 @@ local function semeAtaru(kotai: Kotai, butaiId: string, origin: Vector3, model: 
 		Vfx.hit(kotai.model)
 		playHitSound(kotai.root.Position)
 	end
-	JoninService.damage(kotai.id, power, nil, { reaction = "Flinch", origin = origin, force = 0, dakeIfBusy = true })
+	JoninService.damage(
+		kotai.id,
+		power,
+		nil,
+		{ reaction = "Flinch", origin = origin, force = 0, dakeIfBusy = true },
+		"Hei:" .. butaiId
+	)
 	return true
 end
 
