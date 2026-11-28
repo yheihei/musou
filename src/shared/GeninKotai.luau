@@ -347,6 +347,14 @@ local function hamidashiOf(
 	return math.clamp(hokaKotai - (mikataTarget - sakidori), 0, limit)
 end
 
+-- ステージ stageId の、個体として出せる下忍の上限（Config.luau の GeninKotai 節。#203）。MaxKotaiStage に書いたステージは
+-- その値、ほかのステージとステージが無いとき（ロビー）は MaxKotai
+function GeninKotai.maxKotaiOf(stageId: string?, params: Config.GeninKotaiSection?): number
+	local p = params or Config.GeninKotai
+	local stage = if stageId and p.MaxKotaiStage then p.MaxKotaiStage[stageId] else nil
+	return stage or p.MaxKotai
+end
+
 -- 両軍の部隊の目標を決めるための枠の計画。cap は両軍とパーティー全体の合計の上限、rate はまとまりの取り分のうち
 -- 味方軍に回す割合の上限（0〜1）。共用枠の決まりは params.kyoyo（省くと Config.luau）。敵軍の目標は、味方軍が押さえている数を
 -- 渡して tekiTargets で決める

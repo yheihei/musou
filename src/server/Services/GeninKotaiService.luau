@@ -573,9 +573,9 @@ function GeninKotaiService.transfer(fromId: string, toId: string): number
 	return moved
 end
 
--- 今のサーバー全体の上限（窓口の SetMaxKotai で替えた値か、Config.luau の MaxKotai）
+-- 今のサーバー全体の上限（窓口の SetMaxKotai で替えた値か、Config.luau の今のステージの上限。GeninKotai.maxKotaiOf。#203）
 local function capOf(): number
-	return maxKotaiOverride or Config.GeninKotai.MaxKotai
+	return maxKotaiOverride or GeninKotai.maxKotaiOf(StageService.getStage())
 end
 
 function GeninKotaiService.capOf(): number
@@ -2142,7 +2142,7 @@ local function registerDebugCommands()
 			.. "まとまりの配分の決まりと先読みの数（KotaiPool 節の Prewarm）は変えない。戦闘の間に打つと次の出し入れの判断から効く。"
 			.. "default で既定に戻す。出撃し直しても続き、テストプレイを止めれば消える（比べる確認用）",
 		function(value)
-			local default = Config.GeninKotai.MaxKotai
+			local default = GeninKotai.maxKotaiOf(StageService.getStage())
 			if type(value) == "string" and string.lower(value) == "default" then
 				maxKotaiOverride = nil
 			else
@@ -2246,7 +2246,7 @@ local function registerDebugCommands()
 			return HttpService:JSONEncode({
 				enabled = enabled,
 				cap = capOf(),
-				capDefault = Config.GeninKotai.MaxKotai,
+				capDefault = GeninKotai.maxKotaiOf(StageService.getStage()),
 				mikataRate = Config.GeninKotai.MikataRate,
 				total = totalCount(),
 				totals = { Mikatagun = countOfGun("Mikatagun"), Tekigun = countOfGun("Tekigun") },

@@ -3388,3 +3388,22 @@ test(
 		expect(nigumiSteps > 0).toBe(true)
 	end
 )
+
+test(
+	"個体の上限は、書いたステージだけ別の値で、ほかのステージとロビーは MaxKotai（#203）",
+	function()
+		local p = Config.GeninKotai
+		expect(GeninKotai.maxKotaiOf(nil)).toBe(p.MaxKotai)
+		expect(GeninKotai.maxKotaiOf("Iga1")).toBe(p.MaxKotai)
+		expect(GeninKotai.maxKotaiOf("Iga1Haiboku")).toBe(p.MaxKotai)
+		local hyo = p.MaxKotaiStage :: { [string]: number }
+		expect(GeninKotai.maxKotaiOf("Iga2Shin")).toBe(hyo.Iga2Shin)
+		-- 伊賀2 の新しい配置は、今までの上限より多く、窓口の SetMaxKotai の範囲（320）より少ない。味方軍の枠も 1 以上
+		expect(hyo.Iga2Shin > p.MaxKotai and hyo.Iga2Shin <= 240).toBe(true)
+		expect(math.floor(hyo.Iga2Shin * p.MikataRate) >= 1).toBe(true)
+		-- 表の無い設定は MaxKotai
+		local nashi = table.clone(p)
+		nashi.MaxKotaiStage = nil
+		expect(GeninKotai.maxKotaiOf("Iga2Shin", nashi)).toBe(p.MaxKotai)
+	end
+)
