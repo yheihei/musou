@@ -178,6 +178,32 @@ function HudIsho.shirase(props: { [string]: any }, children: { Instance }?): Fra
 	return Ui.create("Frame", base, list)
 end
 
+-- 一時の知らせの枠 panel（shirase で作った枠）を帯の見た目にする（#182 の PM判断 2026-11-28。PC で知らせの並びを自キャラの
+-- 足元の会話の帯の場所に積む間の札）。四角い縁を出さず、地を右へ薄れさせ（左下の体力の枠と同じ向き）、上の縁に右へ薄れる
+-- 細い金属の線を引く。左端の軍の色の帯と、中の文字はそのまま
+function HudIsho.obiNiSuru(panel: Frame)
+	local fuchi = panel:FindFirstChild("Fuchi")
+	if fuchi and fuchi:IsA("UIStroke") then
+		fuchi.Enabled = false
+	end
+	local usure = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.6, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	Ui.create("UIGradient", { Name = "ObiUsure", Transparency = usure, Parent = panel })
+	Ui.create("Frame", {
+		Name = "ObiSen",
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = HudIsho.Color.Kinzoku,
+		BackgroundTransparency = 0.15,
+		BorderSizePixel = 0,
+		Parent = panel,
+	}, {
+		Ui.create("UIGradient", { Transparency = usure }),
+	})
+end
+
 -- ここから、使えるものと空・使えないものの塗り分けと、秘計の枚とスマホの操作ボタンの地と縁（#182・#178 の PM判断
 -- 10/21 09:50。HUD の監査の 8・14）。
 -- 使える奥義のストックの丸・タッチの奥義のボタンの札・満タンの奥義ゲージは金の系統で塗り、空のストックの丸と 0 本の札は

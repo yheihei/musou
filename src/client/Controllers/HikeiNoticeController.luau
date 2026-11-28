@@ -3010,6 +3010,10 @@ local function showPanel(
 		titleLabel,
 		detailLabel,
 	})
+	-- 足元の会話の帯の場所に積む間（PC）は、札も帯の見た目にする（四角い縁なし・右へ薄れる地・上の細い線。#182）
+	if Ui.obiShiraseShita() then
+		HudIsho.obiNiSuru(panel)
+	end
 	panel.Parent = list
 	-- shown は並びの上から順（置き場所の計算 haichi が、この順で段を数える）
 	if saigo then
