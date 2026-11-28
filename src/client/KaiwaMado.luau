@@ -21,9 +21,16 @@
 -- - 分けた文の送りは、戦闘中の台詞は matsu（出しておく秒数を部分の文字の数で分け、読める下限まで延ばす）、勝利の会話は
 --   Dialogue が jikanOf と susumeru で進める（台本の秒数は変えない）。画面の配置が変わったら okinaosu で分け直し、出していた
 --   部分の先頭の文字がある部分から続ける（最初へ戻さない）。dasu と kesu で世代（sedai）が進み、前の文の送りは枠に触らない
+-- - 足元の帯（#182 の PM判断 2026-11-28。本人「会話が目に付く場所になく、展開がわかりにくい」）。new(true) で作った枠
+--   （戦闘中の台詞）は、PC（タッチの配置を出していない画面）では上部の枠でなく、自キャラの足元（左下の体力の枠の行のすぐ上・
+--   画面の中央）の横長の帯に出す。置き場所と大きさは ReplicatedStorage.Shared.KaiwaObi、値は Config.luau の KaiwaObi 節。顔・
+--   話者の名前・本文を横に並べて中央へ寄せ、地は左右へ薄れ、上の縁に細い金属の線を引く（四角い縁は出さない）。話者の名前は
+--   軍の色（味方は青、敵は赤。dasu の gun。分からない話者は今までの色）。本文は GyoMax 行までで、超える文は KaiwaBunkatsu で
+--   分けて順に出す。帯は上部の部品と重ならないので、Ui.setKaiwaWaku には知らせない（知らせ・固定札・墨帯は寄らない）。
+--   右下の部品をよけると幅が足りない狭い窓と、タッチの配置・勝利の会話は今までの上部の枠
 -- - 確かめる用に、枠（Panel）の Attribute に Moji（本文の文字の大きさ）・Kao（顔の一辺。出していなければ 0）・Gyo（本文の高さ）・
 --   Shita（左上の部品の下へ回したか）・Namae（名前の文字の大きさ）・NamaeOri（名前を2行に折り返したか）・Basho（置き場所。Moto・
---   Ue・Yoko）・Bubun（分けた数）・Ban（出している部分の番号）・Topbar（Roblox のトップバーの実際の高さ・使ってよい横の左端と右端。
+--   Ue・Yoko・足元の帯は Ashimoto）・Bubun（分けた数）・Ban（出している部分の番号）・Topbar（Roblox のトップバーの実際の高さ・使ってよい横の左端と右端。
 --   Vector3）を書く
 
 local Players = game:GetService("Players")
@@ -34,6 +41,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local KaiwaBunkatsu = require(ReplicatedStorage.Shared.KaiwaBunkatsu)
+local KaiwaObi = require(ReplicatedStorage.Shared.KaiwaObi)
 local KaiwaWaku = require(ReplicatedStorage.Shared.KaiwaWaku)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
@@ -55,6 +63,13 @@ local MOJI_KIZAMI = 2
 local TAKASA_YOYU = 2
 -- 行数を数えるときの、1行の高さの端数の許し（ピクセル）
 local GYO_YURUSHI = 0.5
+-- 足元の帯の話者の名前の色（味方は青、敵は赤。見本の色。暗い地の上で読める明るさ）
+local OBI_NAMAE_IRO: { [string]: Color3 } = {
+	Mikatagun = Color3.fromRGB(143, 186, 255),
+	Tekigun = Color3.fromRGB(255, 147, 138),
+}
+-- 足元の帯の本文の幅に足す余裕（ピクセル。測り方の端数で 1 行の文が折り返されないように）
+local OBI_HABA_YOYU = 4
 
 -- 今出している文（置き直しと、分けた文の送りに使う）
 type Ima = {
@@ -63,6 +78,8 @@ type Ima = {
 	hyojo: RemoteSchema.Hyojo,
 	line: string,
 	sukippu: boolean,
+	-- 話者の軍（足元の帯の名前の色。分からなければ nil）
+	gun: string?,
 }
 
 export type Mado = {
@@ -78,18 +95,35 @@ export type Mado = {
 	ban: number,
 	-- dasu と kesu のたびに進む番号（前の文の送りが、次の文の枠に触らないように）
 	sedai: number,
+	-- 足元の帯に出す枠か（new で決める）と、今、足元の帯として出しているか
+	ashimoto: boolean,
+	obi: boolean,
+	-- 足元の帯の地の薄れと、上の縁の線
+	usure: UIGradient,
+	sen: Frame,
 }
 
 -- 出している枠（後から出したものが後ろ）
 local dashiteiru: { Mado } = {}
 
+-- 足元の帯は上部の部品と重ならないので、上部の枠として知らせない
 local function shiraseru()
 	local saigo = dashiteiru[#dashiteiru]
-	Ui.setKaiwaWaku(if saigo then saigo.rect else nil)
+	Ui.setKaiwaWaku(if saigo and not saigo.obi then saigo.rect else nil)
 end
 
--- 枠を作る（親は呼ぶ側が決める。作ったときは隠れている）
-function KaiwaMado.new(): Mado
+-- 左右へ薄れる透明度（hashi は薄れる部分の幅の割合）
+local function usureOf(hashi: number): NumberSequence
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(hashi, 0),
+		NumberSequenceKeypoint.new(1 - hashi, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+end
+
+-- 枠を作る（親は呼ぶ側が決める。作ったときは隠れている）。ashimoto が true の枠は、PC では足元の帯に出す
+function KaiwaMado.new(ashimoto: boolean?): Mado
 	local face = Ui.create("ImageLabel", {
 		Name = "Face",
 		BackgroundColor3 = Color3.new(0, 0, 0),
@@ -108,11 +142,26 @@ function KaiwaMado.new(): Mado
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
 	})
+	local usure = Ui.create("UIGradient", {
+		Name = "Usure",
+		Enabled = false,
+		Transparency = usureOf(Config.KaiwaObi.HashiWariai),
+	}) :: UIGradient
+	local sen = Ui.create("Frame", {
+		Name = "Sen",
+		BackgroundColor3 = HudIsho.Color.Kinzoku,
+		BackgroundTransparency = Config.KaiwaObi.SenTomei,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 1),
+		Visible = false,
+	}, {
+		Ui.create("UIGradient", { Transparency = usureOf(Config.KaiwaObi.HashiWariai * 1.6) }),
+	}) :: Frame
 	local panel = HudIsho.shirase({
 		Name = "Panel",
 		BackgroundTransparency = Config.KaiwaWaku.JiTomei,
 		Visible = false,
-	}, { face, name, text })
+	}, { usure, sen, face, name, text })
 	return {
 		panel = panel,
 		face = face :: ImageLabel,
@@ -123,6 +172,10 @@ function KaiwaMado.new(): Mado
 		bubun = {},
 		ban = 1,
 		sedai = 0,
+		ashimoto = ashimoto == true,
+		obi = false,
+		usure = usure,
+		sen = sen,
 	}
 end
 
@@ -212,9 +265,123 @@ local function bubunDasu(mado: Mado, ban: number)
 	mado.panel:SetAttribute("Ban", mado.ban)
 end
 
+-- 今の画面の、足元の帯の置き場所。タッチの配置を出している間と、帯にできない狭い窓は nil
+local function obiOf(): KaiwaObi.Obi?
+	local layout = Ui.touchLayout()
+	if layout.active and layout.placement then
+		return nil
+	end
+	local hikeiCount = #Hikei.decodeList(Players.LocalPlayer:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
+	local size = Ui.realSafeAreaSize()
+	local screens = TouchLayout.pcScreensOf(size.X, size.Y, hikeiCount, Ui.topbar())
+	local yokeru: { KaiwaObi.Rect } = {}
+	for _, name in { "Hikei", "Gekihasu", "Renzoku" } do
+		if screens[name] then
+			table.insert(yokeru, screens[name])
+		end
+	end
+	return KaiwaObi.okibaOf({
+		width = size.X,
+		height = size.Y,
+		tairyoku = screens.Status,
+		yokeru = yokeru,
+		lift = Ui.hudLift(),
+	})
+end
+
+-- 枠の見た目を、足元の帯（obi が true）か上部の枠にする
+local function sugata(mado: Mado, obi: boolean)
+	mado.obi = obi
+	mado.usure.Enabled = obi
+	mado.sen.Visible = obi
+	local fuchi = mado.panel:FindFirstChild("Fuchi")
+	if fuchi and fuchi:IsA("UIStroke") then
+		fuchi.Enabled = not obi
+	end
+	mado.panel.BackgroundTransparency = if obi then Config.KaiwaObi.JiTomei else Config.KaiwaWaku.JiTomei
+	mado.text.TextYAlignment = if obi then Enum.TextYAlignment.Center else Enum.TextYAlignment.Top
+	if not obi then
+		mado.name.TextColor3 = Ui.Color.Accent
+	end
+end
+
+-- 出している枠の並びの末尾へ入れて、範囲を知らせる
+local function narabeNaosu(mado: Mado)
+	local index = table.find(dashiteiru, mado)
+	if index then
+		table.remove(dashiteiru, index)
+	end
+	table.insert(dashiteiru, mado)
+	shiraseru()
+end
+
+-- 今の文を足元の帯 obi に置く。本文は GyoMax 行までで、超える文は分け、moji0 文字目のある部分を出す。
+-- 帯の大きさは分けた部分のいちばん広い幅・いちばん高い行数に合わせ、部分を送っても動かさない
+local function okuObi(mado: Mado, ima: Ima, moji0: number, obi: KaiwaObi.Obi)
+	local image = KaoGraphic.imageOf(ima.speaker, ima.hyojo)
+	local kaoAri = image ~= nil
+	local namaeHaba = TextService:GetTextSize(ima.name, obi.namae, NAMAE_FONT, Vector2.new(8192, 8192)).X + NAMAE_YOYU
+	local habaMax = KaiwaObi.honbunMaxOf(obi, kaoAri, namaeHaba)
+	local ichigyo = TextService:GetTextSize("あ", obi.moji, HONBUN_FONT, Vector2.new(8192, 8192)).Y
+	local function hakaru(bun: string): Vector2
+		return TextService:GetTextSize(bun, obi.moji, HONBUN_FONT, Vector2.new(habaMax, math.huge))
+	end
+	local bubun = KaiwaBunkatsu.wakeru(ima.line, function(bun: string): boolean
+		return hakaru(bun).Y <= ichigyo * obi.gyoMax + GYO_YURUSHI
+	end)
+	local honbunHaba = 0
+	local honbun = ichigyo
+	for _, bun in bubun do
+		local bounds = hakaru(bun)
+		honbunHaba = math.max(honbunHaba, bounds.X)
+		honbun = math.max(honbun, bounds.Y)
+	end
+	honbunHaba = math.min(honbunHaba + OBI_HABA_YOYU, habaMax)
+	local takasa = KaiwaObi.takasaOf(obi, honbun)
+	local narabi = KaiwaObi.narabiOf(obi, kaoAri, namaeHaba, honbunHaba, takasa)
+	local rect = KaiwaObi.rectOf(obi, takasa)
+	sugata(mado, true)
+	mado.face.Visible = kaoAri
+	mado.face.Image = if kaoAri then image or "" else ""
+	mado.face.Position = UDim2.fromOffset(narabi.kaoX, narabi.kaoY)
+	mado.face.Size = UDim2.fromOffset(obi.kao, obi.kao)
+	mado.name.Text = ima.name
+	mado.name.TextSize = obi.namae
+	mado.name.TextWrapped = false
+	mado.name.TextColor3 = (if ima.gun then OBI_NAMAE_IRO[ima.gun] else nil) or Ui.Color.Accent
+	mado.name.Position = UDim2.fromOffset(narabi.namaeX, 0)
+	mado.name.Size = UDim2.fromOffset(namaeHaba, takasa)
+	mado.text.TextSize = obi.moji
+	mado.bubun = bubun
+	bubunDasu(mado, KaiwaBunkatsu.banOf(bubun, moji0))
+	mado.text.Position = UDim2.fromOffset(narabi.honbunX, 0)
+	mado.text.Size = UDim2.fromOffset(honbunHaba, takasa)
+	mado.panel.AnchorPoint = Vector2.zero
+	mado.panel.Position = UDim2.fromOffset(rect.x, rect.y)
+	mado.panel.Size = UDim2.fromOffset(rect.width, rect.height)
+	mado.panel:SetAttribute("Moji", obi.moji)
+	mado.panel:SetAttribute("Kao", if kaoAri then obi.kao else 0)
+	mado.panel:SetAttribute("Gyo", honbun)
+	mado.panel:SetAttribute("Shita", false)
+	mado.panel:SetAttribute("Namae", obi.namae)
+	mado.panel:SetAttribute("NamaeOri", false)
+	mado.panel:SetAttribute("Basho", "Ashimoto")
+	mado.panel.Visible = true
+	mado.rect = rect
+	narabeNaosu(mado)
+end
+
 -- 今の文（mado.ima）を、今の画面の置き場所に置く。行数の上限のある枠（スマホの小さい枠）は文を分け、moji 文字目（文の先頭から。
 -- 空白は数えない）のある部分を出す
 local function oku(mado: Mado, ima: Ima, moji0: number)
+	if mado.ashimoto then
+		local obi = obiOf()
+		if obi then
+			okuObi(mado, ima, moji0, obi)
+			return
+		end
+	end
+	sugata(mado, false)
 	local image = KaoGraphic.imageOf(ima.speaker, ima.hyojo)
 	local kihon = KaiwaWaku.kihonOf(inputOf(ima.sukippu))
 	local kaoAri = image ~= nil and not kihon.kaoNashi
@@ -279,15 +446,11 @@ local function oku(mado: Mado, ima: Ima, moji0: number)
 	mado.panel:SetAttribute("Topbar", Vector3.new(bar.height, bar.left, bar.right))
 	mado.panel.Visible = true
 	mado.rect = KaiwaWaku.rectOf(waku, takasa)
-	local index = table.find(dashiteiru, mado)
-	if index then
-		table.remove(dashiteiru, index)
-	end
-	table.insert(dashiteiru, mado)
-	shiraseru()
+	narabeNaosu(mado)
 end
 
 -- 枠に話者（キャラクター ID）・名前・表情・本文を出して置く。sukippu は右上のスキップのボタンを避けるか。
+-- gun は話者の軍（足元の帯の名前の色。分からなければ省く）。
 -- 本文は全部見える状態で出す（1文字ずつ出すなら、呼んだ後に text の MaxVisibleGraphemes を進める）。
 -- 枠に収まらない文（スマホの小さい枠）は分けた最初の部分を出す。続きは matsu か susumeru で出す
 function KaiwaMado.dasu(
@@ -296,9 +459,11 @@ function KaiwaMado.dasu(
 	name: string,
 	hyojo: RemoteSchema.Hyojo,
 	line: string,
-	sukippu: boolean?
+	sukippu: boolean?,
+	gun: string?
 )
-	local ima: Ima = { speaker = speaker, name = name, hyojo = hyojo, line = line, sukippu = sukippu == true }
+	local ima: Ima =
+		{ speaker = speaker, name = name, hyojo = hyojo, line = line, sukippu = sukippu == true, gun = gun }
 	mado.sedai += 1
 	mado.ima = ima
 	oku(mado, ima, 0)
@@ -375,9 +540,13 @@ function KaiwaMado.isDashiteiru(mado: Mado): boolean
 	return mado.rect ~= nil
 end
 
--- 画面の大きさ・タッチの配置・トップバーの空き・持ち込んだ秘計の数が変わったとき（置き場所を決め直すとき）に呼ぶ
+-- 画面の大きさ・タッチの配置・トップバーの空き・持ち込んだ秘計の数・左下の HUD の上の再出撃の保護の表示の高さ（足元の帯が
+-- よける）が変わったとき（置き場所を決め直すとき）に呼ぶ
 function KaiwaMado.onHaichiChanged(callback: () -> ()): { RBXScriptConnection }
 	return {
+		Ui.onHudLiftChanged(function()
+			callback()
+		end),
 		Ui.onTouchLayoutChanged(callback),
 		Ui.onSafeAreaChanged(callback),
 		Ui.onTopbarChanged(callback),

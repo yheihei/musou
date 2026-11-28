@@ -38,6 +38,9 @@
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）。話者の名前は会話窓と同じ色
 -- - 顔は会話窓と同じ顔グラフィックの登録表から引く。登録の無い話者は顔を出さず、本文を左へ広げる
+-- - PC（タッチの配置を出していない画面）では、上部の枠でなく自キャラの足元の帯に出す（#182 の PM判断 2026-11-28。本人
+--   「会話が目に付く場所になく、展開がわかりにくい」。KaiwaMado.new(true)、ReplicatedStorage.Shared.KaiwaObi）。話者の名前は
+--   サーバーが送った軍（Remote の 5 つ目。戦場の上忍と首領の軍、出撃中のキャラクターは味方軍）の色にする
 -- - 置き場所と文字の大きさは KaiwaMado（ReplicatedStorage.Shared.KaiwaWaku）が画面の大きさと部品の位置から決める。長い台詞は
 --   折り返して枠を下へ伸ばし、文字を読めない大きさまで縮めない。画面の大きさ・タッチの配置が変わったら、出している台詞を
 --   新しい置き場所で出し直す
@@ -45,6 +48,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Characters = require(ReplicatedStorage.Shared.Characters)
+local Gun = require(ReplicatedStorage.Shared.Gun)
 local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
@@ -62,8 +66,9 @@ local SerifuController = {}
 
 type Line = {
 	speaker: string,
-	-- サーバーが送った話者の名前
+	-- サーバーが送った話者の名前と、話者の軍（分からなければ nil）
 	name: string?,
+	gun: string?,
 	hyojo: RemoteSchema.Hyojo,
 	-- 台詞 ID と文
 	id: string,
@@ -78,7 +83,7 @@ type Gui = {
 }
 
 local function buildGui(): Gui
-	local mado = KaiwaMado.new()
+	local mado = KaiwaMado.new(true)
 	local screen = Ui.screenGui("BattleSerifu", Ui.Layer.BattleSerifu, { mado.panel })
 	return { screen = screen, mado = mado }
 end
@@ -101,7 +106,7 @@ end
 -- machi は、line を取り出した後の順番待ち
 local function display(gui: Gui, line: Line, machi: { Line })
 	local name = nameOf(line)
-	KaiwaMado.dasu(gui.mado, line.speaker, name, line.hyojo, line.text)
+	KaiwaMado.dasu(gui.mado, line.speaker, name, line.hyojo, line.text, false, line.gun)
 	-- 枠を置いた後に知らせる（知らせの並びは、台詞の枠の下へ寄せた後の置き場所で、退避の知らせをゆずるかを決める）。
 	-- 出している 1 本と順番待ちを一度に書き換える
 	SerifuIma.dasu(line.id, name, machiOf(machi))
@@ -220,43 +225,46 @@ function SerifuController.start()
 	yomuJikan()
 
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PlaySerifu") :: RemoteEvent
-	remote.OnClientEvent:Connect(function(speaker: unknown, hyojo: unknown, serifuId: unknown, speakerName: unknown)
-		if type(speaker) ~= "string" or type(serifuId) ~= "string" then
-			return
+	remote.OnClientEvent:Connect(
+		function(speaker: unknown, hyojo: unknown, serifuId: unknown, speakerName: unknown, speakerGun: unknown)
+			if type(speaker) ~= "string" or type(serifuId) ~= "string" then
+				return
+			end
+			if not table.find(RemoteSchema.hyojo, hyojo :: any) then
+				return
+			end
+			local text = KaishiKaiwa.textOf(serifuId)
+			if not text then
+				warn(
+					`SerifuController: 台詞 {serifuId} は Serifu.luau の表にもイベントシーンの台本にも無い`
+				)
+				return
+			end
+			local line: Line = {
+				speaker = speaker,
+				name = if type(speakerName) == "string" and speakerName ~= "" then speakerName else nil,
+				gun = if Gun.isGun(speakerGun) then speakerGun :: string else nil,
+				hyojo = hyojo :: RemoteSchema.Hyojo,
+				id = serifuId,
+				text = text,
+				at = os.clock(),
+			}
+			-- 今の状態と矛盾する台詞は入れず、待っている矛盾した台詞も外す
+			if mujun(line) then
+				addSeiri(1)
+				return
+			end
+			addSeiri(TaihiSerifu.harau(queue, mujun))
+			local generation, removed = TaihiSerifu.ireru(queue, line)
+			addSeiri(removed)
+			-- 順番待ちが変わった（知らせの並びが、待っている退避の台詞を見る。#159 の PM判断 2026-11-19 11:45）。すぐ出る台詞は、
+			-- 下の showAll が取り出して枠に出すときにもう一度書き換える
+			SerifuIma.narabu(machiOf(queue.items))
+			if generation then
+				task.spawn(showAll, generation)
+			end
 		end
-		if not table.find(RemoteSchema.hyojo, hyojo :: any) then
-			return
-		end
-		local text = KaishiKaiwa.textOf(serifuId)
-		if not text then
-			warn(
-				`SerifuController: 台詞 {serifuId} は Serifu.luau の表にもイベントシーンの台本にも無い`
-			)
-			return
-		end
-		local line: Line = {
-			speaker = speaker,
-			name = if type(speakerName) == "string" and speakerName ~= "" then speakerName else nil,
-			hyojo = hyojo :: RemoteSchema.Hyojo,
-			id = serifuId,
-			text = text,
-			at = os.clock(),
-		}
-		-- 今の状態と矛盾する台詞は入れず、待っている矛盾した台詞も外す
-		if mujun(line) then
-			addSeiri(1)
-			return
-		end
-		addSeiri(TaihiSerifu.harau(queue, mujun))
-		local generation, removed = TaihiSerifu.ireru(queue, line)
-		addSeiri(removed)
-		-- 順番待ちが変わった（知らせの並びが、待っている退避の台詞を見る。#159 の PM判断 2026-11-19 11:45）。すぐ出る台詞は、
-		-- 下の showAll が取り出して枠に出すときにもう一度書き換える
-		SerifuIma.narabu(machiOf(queue.items))
-		if generation then
-			task.spawn(showAll, generation)
-		end
-	end)
+	)
 end
 
 return SerifuController

@@ -2053,6 +2053,26 @@ export type KaiwaWakuSection = {
 	BubunPerChar: number,
 }
 
+-- 会話の帯（KaiwaObi.luau。PC の戦闘中の台詞を自キャラの足元に 1 本で出す。#182 の PM判断 2026-11-28）
+export type KaiwaObiSection = {
+	Aida: number,
+	HabaWariai: number,
+	HabaMax: number,
+	HabaMin: number,
+	HashiWariai: number,
+	MojiWariai: number,
+	MojiMin: number,
+	MojiMax: number,
+	NamaeBai: number,
+	NamaeMin: number,
+	KaoBai: number,
+	NakaAida: number,
+	TateYohakuBai: number,
+	GyoMax: number,
+	JiTomei: number,
+	SenTomei: number,
+}
+
 -- 区画の景色の1つの姿（Keshiki.luau）。色は RGB（0〜255）。Kiri は Atmosphere、Iro は ColorCorrectionEffect、
 -- Kumo は Terrain の Clouds の値
 export type KeshikiSugata = {
@@ -2668,6 +2688,7 @@ export type Config = {
 	TaihiSerifu: TaihiSerifuSection,
 	Keshiki: KeshikiSection,
 	KaiwaWaku: KaiwaWakuSection,
+	KaiwaObi: KaiwaObiSection,
 	Sound: SoundSection,
 	Uchitori: UchitoriSection,
 	Kanki: KankiSection,
@@ -5997,7 +6018,9 @@ local Config: Config = {
 		-- 戦闘の間、カメラの注視点を体の真上へ寄せる高さ（スタッド。Humanoid.CameraOffset の Y。#159 の本人の決定
 		-- 2026-11-24「D 注視点を上へ」。どのステージも共通）。体が画面の下へ下がり、その分だけ奥（上部の HUD の下）が見える。
 		-- 上へ寄せるだけなので、振り向いても画面は揺れない。ロビー・イベントシーン・決着・リザルトでは 0（ChushiController）
-		ChushiUe = 1.5,
+		-- 2026-11-28 に 1.5 → 2.0（#182。本人「少しだけカメラの中央を下に下げてプレイヤーの前方の視認性をあげて」。体をもう少し
+		-- 下げて奥を見せる向きと読んだ仮の値）
+		ChushiUe = 2.0,
 	},
 
 	-- ガードを始めたときに、キャラクターの向きは変えず、カメラの水平の向きだけをキャラクターの正面へ短く回してそろえる
@@ -8831,6 +8854,30 @@ local Config: Config = {
 		-- おく秒数をこの比で部分へ分け、戦闘中の台詞は目安に足りなければ目安まで延ばす（勝利の会話は台本の秒数のまま）
 		BubunJikan = 1.6,
 		BubunPerChar = 0.08,
+	},
+
+	-- 会話の帯（KaiwaObi.luau）。PC（タッチの配置でない画面）の戦闘中の台詞を、自キャラの足元（左下の体力の枠の行のすぐ上、
+	-- 画面の中央）に横長の帯 1 本で出す（#182 の PM判断 2026-11-28。本人「会話が目に付く場所になく、展開がわかりにくい」
+	-- 「この案で実装」。#125 の 2026-11-10 の上部の枠は PC の戦闘中の台詞だけ替える。勝利の会話とタッチの配置は KaiwaWaku のまま）。
+	-- 顔・話者の名前・本文を横に並べて帯の中央に寄せ、本文は GyoMax 行まで。超える文は KaiwaBunkatsu で分けて順に出す。
+	-- 値は見本（1468×780 で幅 880・本文 24・顔 58）から起こした仮の値
+	KaiwaObi = {
+		Aida = 8, -- 体力の枠・右下の部品との間（ピクセル）
+		HabaWariai = 0.6, -- 帯の幅の、画面の幅に対する割合
+		HabaMax = 880, -- 広い画面で帯の幅を止める値
+		HabaMin = 420, -- 右下の部品をよけた幅がこれに足りない画面は、帯にせず今までの上部の枠（KaiwaWaku）で出す
+		HashiWariai = 0.12, -- 帯の左右の、地が薄れていく部分の幅の、帯の幅に対する割合（顔と文字はこの内側に置く）
+		MojiWariai = 0.031, -- 本文の文字の大きさの、画面の高さに対する割合（780 で 24）
+		MojiMin = 20, -- 本文の文字の下限（KaiwaWaku と同じ）
+		MojiMax = 30, -- 本文の文字の上限
+		NamaeBai = 0.75, -- 話者の名前の文字の大きさの、本文に対する割合
+		NamaeMin = 16, -- 話者の名前の文字の下限
+		KaoBai = 2.4, -- 顔の一辺の、本文の文字の大きさに対する割合（1 行のときの帯の高さ）
+		NakaAida = 14, -- 顔と名前、名前と本文の間
+		TateYohakuBai = 0.35, -- 本文が顔より高いときの、本文の上下の余白の、文字の大きさに対する割合
+		GyoMax = 2, -- 本文の行数の上限（自キャラへ帯が上りすぎないように。超える文は分けて順に出す）
+		JiTomei = 0.26, -- 帯の地（墨）の、いちばん濃い所の透明度
+		SenTomei = 0.15, -- 帯の上の縁の細い線（金属の色）の透明度
 	},
 
 	-- 区画の景色（Keshiki.luau。空・光・霧・色・漂う粒）。KeshikiController が出撃した区画の中にいる本人の画面にだけ当てる。

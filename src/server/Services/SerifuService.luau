@@ -1,5 +1,5 @@
 --!strict
--- 戦闘中の台詞を出す。話者のキャラクター ID・表情・台詞 ID・話者の名前を Remotes.PlaySerifu で送り、
+-- 戦闘中の台詞を出す。話者のキャラクター ID・表情・台詞 ID・話者の名前・話者の軍を Remotes.PlaySerifu で送り、
 -- クライアントが ReplicatedStorage.Shared.Serifu から文を引いて画面の端に出す。
 -- 話者の名前は、話者が今の戦場の上忍か首領なら、上忍のデータの名前（名札・ミニマップの詳細と同じ「敵首領」「味方首領 ハヤテ」。
 -- Serifu.speakerNameOf。#119 の PM判断 10/21 21:18）にする。キャラクター ID はそのまま送る（顔グラフィックを引くため）。
@@ -15,8 +15,11 @@
 -- 目標の指示（#184 の PM判断 2026-11-11。ReplicatedStorage.Shared.Mokuhyo の表の ID。文は Serifu.luau）も同じ Remote で送る
 -- （MokuhyoService）。クライアントは台詞の順番待ちの末尾に並べ、会話の枠には出さずに知らせの並び・音・ミニマップで出す
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Gun = require(ReplicatedStorage.Shared.Gun)
+local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
@@ -26,6 +29,23 @@ local JoninService = require(script.Parent.JoninService)
 local SerifuService = {}
 
 local remote: RemoteEvent
+
+-- プレイヤーの軍（出撃中のキャラクターの台詞の話者の色に使う）
+local PLAYER_GUN: Gun.Gun = "Mikatagun"
+
+-- 話者の軍（クライアントが足元の帯の話者の名前の色に使う。#182 の PM判断 2026-11-28）。戦場の上忍と首領はその軍、
+-- プレイヤーが使っているキャラクターは味方軍、ほか（戦場にいない NPC）は分からないので nil
+local function gunOf(characterId: string, jonin: Jonin.Jonin?): Gun.Gun?
+	if jonin then
+		return jonin.gun
+	end
+	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("CharacterId") == characterId then
+			return PLAYER_GUN
+		end
+	end
+	return nil
+end
 
 -- 台詞を出す。players を渡すとその人たちにだけ、省くと全員に送る。表情か台詞 ID が正しくなければ警告を出して false
 function SerifuService.play(
@@ -50,12 +70,13 @@ function SerifuService.play(
 	end
 	local jonin = JoninService.get(characterId)
 	local name = Serifu.speakerNameOf(characterId, if jonin then jonin.displayName else nil)
+	local gun = gunOf(characterId, jonin)
 	if players then
 		for _, player in players do
-			remote:FireClient(player, characterId, hyojo, serifuId, name)
+			remote:FireClient(player, characterId, hyojo, serifuId, name, gun)
 		end
 	else
-		remote:FireAllClients(characterId, hyojo, serifuId, name)
+		remote:FireAllClients(characterId, hyojo, serifuId, name, gun)
 	end
 	return true
 end
