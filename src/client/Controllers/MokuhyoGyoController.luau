@@ -5,10 +5,11 @@
 --
 -- - 段階の目標のあるステージは、今の段の文（workspace の Attribute。Dankai.nokosuBunOf）。段の無いステージは、最後に出た
 --   目標の指示（MokuhyoKanri.teijiSareta）の文を、その対象がまだ済んでいない間（MokuhyoKanri.hikariTaisho）
--- - 出すのは戦闘の出撃メンバーの間（GekihaHyoji.isActive）で、タッチの配置を出していない画面（PC）だけ。タッチの配置は
---   上部に会話の枠と知らせが並ぶので、今は出さない（今までどおり知らせの並びに残る）
--- - 戦況の帯（PlayerGui.BattleStatus.Panel）の子にして、帯の置き場所（トップバーの空きへ寄せる）にそのまま付いていく
--- - 出している行の高さを Ui.setMokuhyoGyo に知らせる（狭い窓の上部の会話の枠は、その分だけ下げて重ねない）
+-- - 出すのは戦闘の出撃メンバーの間（GekihaHyoji.isActive）。PC もタッチの配置（スマホ・タブレット）も同じ場所
+-- - 戦況の帯（PlayerGui.BattleStatus.Panel）の子にして、帯の置き場所（トップバーの空きへ寄せる）と、タッチの配置の倍率に
+--   そのまま付いていく。タッチの配置で縮んでも、文字は実際の大きさで MOJI_MIN より小さくしない
+-- - 出している行の高さと文字のある範囲を Ui.setMokuhyoGyo に知らせる（上部の会話の枠は高さの分だけ下げ、タッチの配置の
+--   知らせの並びと固定札は、会話の枠を出していない間も行の範囲をよけて下へ寄る。KaiwaMado）
 -- - 確かめる用に、行（MokuhyoGyo）の Attribute の Bun に今の文（出していなければ空）を書く
 
 local Players = game:GetService("Players")
@@ -22,9 +23,10 @@ local Ui = require(script.Parent.Parent.Ui)
 
 local MokuhyoGyoController = {}
 
--- 文字の大きさ、行の高さ、戦況の帯との間（ピクセル）
+-- 文字の大きさ、タッチの配置で縮んだときの実際の文字の下限、行の高さに足す余白、戦況の帯との間（ピクセル）
 local MOJI = 18
-local TAKASA = 24
+local MOJI_MIN = 14
+local YOHAKU = 6
 local AIDA = 2
 -- 文の頭の印（ミニマップの下の将の詳細と同じ菱形）
 local SHIRUSHI = "◆ "
@@ -40,7 +42,7 @@ function MokuhyoGyoController.start()
 		Name = "MokuhyoGyo",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 1, AIDA),
-		Size = UDim2.new(1, 0, 0, TAKASA),
+		Size = UDim2.new(1, 0, 0, MOJI + YOHAKU),
 		Font = Ui.Font.Bold,
 		TextSize = MOJI,
 		TextColor3 = IRO,
@@ -74,14 +76,30 @@ function MokuhyoGyoController.start()
 
 	local function awaseru()
 		local bun = bunOf()
-		local layout = Ui.touchLayout()
-		local dasu = bun ~= nil and not (layout.active and layout.placement ~= nil)
-		if dasu and bun then
-			label.Text = SHIRUSHI .. bun
+		if not bun then
+			label.Visible = false
+			label:SetAttribute("Bun", "")
+			Ui.setMokuhyoGyo(0, nil)
+			return
 		end
-		label.Visible = dasu
-		label:SetAttribute("Bun", if dasu and bun then bun else "")
-		Ui.setMokuhyoGyo(if dasu then TAKASA + AIDA else 0)
+		-- タッチの配置で帯ごと縮む間は、実際の文字が MOJI_MIN より小さくならない大きさにする
+		local layout = Ui.touchLayout()
+		local scale = if layout.active then math.max(layout.scale, 0.01) else 1
+		local moji = math.max(MOJI, math.ceil(MOJI_MIN / scale))
+		label.TextSize = moji
+		label.Size = UDim2.new(1, 0, 0, moji + YOHAKU)
+		label.Text = SHIRUSHI .. bun
+		label.Visible = true
+		label:SetAttribute("Bun", bun)
+		-- 文字のある幅だけの範囲（行の左右の空きは、ほかの部品を寄せない）
+		local position, size = label.AbsolutePosition, label.AbsoluteSize
+		local haba = math.min(label.TextBounds.X * scale, size.X)
+		Ui.setMokuhyoGyo(math.ceil((moji + YOHAKU + AIDA) * scale), {
+			x = math.floor(position.X + (size.X - haba) / 2),
+			y = math.floor(position.Y),
+			width = math.ceil(haba),
+			height = math.ceil(size.Y),
+		})
 	end
 
 	task.spawn(function()

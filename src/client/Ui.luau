@@ -589,18 +589,36 @@ function Ui.onHudLiftChanged(callback: (number) -> ()): RBXScriptConnection
 end
 
 -- 上部の戦況の帯のすぐ下に出している今の目標の 1 行（MokuhyoGyoController）の高さ（帯との間を含む実際のピクセル）。出して
--- いなければ 0。戦況の帯のすぐ下に置く部品（狭い窓の上部の会話の枠）は、この高さだけ下げる
+-- いなければ 0。戦況の帯のすぐ下に置く部品（上部の会話の枠）は、この高さだけ下げる。
+-- 範囲（文字のある幅だけ。実際のピクセル）は、タッチの配置で会話の枠を出していない間、会話の枠の代わりに知らせる
+-- （KaiwaMado。同じ場所に出る知らせの並びと固定札が、行に重ならないよう下へ寄る）
 local mokuhyoGyo = 0
+local mokuhyoGyoRect: TouchLayout.Rect? = nil
 local mokuhyoGyoChanged = Instance.new("BindableEvent")
 
 function Ui.mokuhyoGyo(): number
 	return mokuhyoGyo
 end
 
+function Ui.mokuhyoGyoRect(): TouchLayout.Rect?
+	return mokuhyoGyoRect
+end
+
 -- MokuhyoGyoController だけが呼ぶ
-function Ui.setMokuhyoGyo(takasa: number)
-	if takasa ~= mokuhyoGyo then
+function Ui.setMokuhyoGyo(takasa: number, rect: TouchLayout.Rect?)
+	local mae = mokuhyoGyoRect
+	local onaji = (mae == nil and rect == nil)
+		or (
+			mae ~= nil
+			and rect ~= nil
+			and mae.x == rect.x
+			and mae.y == rect.y
+			and mae.width == rect.width
+			and mae.height == rect.height
+		)
+	if takasa ~= mokuhyoGyo or not onaji then
 		mokuhyoGyo = takasa
+		mokuhyoGyoRect = rect
 		mokuhyoGyoChanged:Fire()
 	end
 end
