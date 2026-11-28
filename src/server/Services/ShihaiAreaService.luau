@@ -14,6 +14,9 @@
 --   setHeitanSetsudanProvider で渡し、プレイヤーと下忍の個体へは HeitanSetsudanService が反映する。
 --   クライアントへは図を複製しない（表示は切断の体に付けたタグを読む。孤立の表示は拠点の Attribute の Koritsu）
 -- - 切断の間は、近くの拠点の支配エリアに入っていても支配エリアの倍率を足さない（1.2 と 0.8 を重ねない）
+-- - 弱体を掛けない軍（#202。段の効果 SetsudanMenjo。表は HeitansenService.menjo、決まりは HeitanSetsudan.luau の「弱体の免除」）は、
+--   孤立した拠点も支配エリアを持ち（recompute）、切断の地点にいても切断にしない（setsudanAt）。掛け外しのたびに
+--   HeitansenService.changed が来るので求め直す。地点の区分（setsudanHanteiAt）と図は変えない
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -78,21 +81,20 @@ function ShihaiAreaService.setsudanHanteiAt(gun: Gun.Gun, position: Butai.Point)
 	return HeitanSetsudan.hanteiAt(current, gun, position.x, position.z, saku)
 end
 
--- 兵站切断の弱体を掛けない軍（#202。段の効果 SetsudanMenjo。伊賀2 の十一の砦の岩爺 3 人との戦いの間の敵軍）。地点の区分
--- （setsudanHanteiAt）と拠点の孤立（守備の補充）は変えず、部隊・上忍と首領・下忍の個体に掛ける弱体と、切断の間に外す
--- 支配エリアの補正だけを止める（どれも setsudanAt を読む）。出撃が終わると空に戻す（clear）
-ShihaiAreaService.menjo = {} :: { [Gun.Gun]: boolean }
-function ShihaiAreaService.setMenjo(gun: Gun.Gun, on: boolean)
-	ShihaiAreaService.menjo[gun] = if on then true else nil
+-- 軍 gun の者が地点にいるとき、切断か（#101）。部隊・上忍と首領・下忍の個体に掛ける弱体と、切断の間に外す支配エリアの補正は
+-- どれもここを読む。弱体を掛けない軍（#202。HeitansenService.menjo）は、切断の地点にいても false
+function ShihaiAreaService.setsudanAt(gun: Gun.Gun, position: Butai.Point): boolean
+	return HeitanSetsudan.setsudanKa(ShihaiAreaService.setsudanHanteiAt(gun, position), gun, HeitansenService.menjo())
 end
 
--- 軍 gun の者が地点にいるとき、切断か（#101）。弱体を掛けない軍（menjo）は、切断の地点にいても false
-function ShihaiAreaService.setsudanAt(gun: Gun.Gun, position: Butai.Point): boolean
-	if ShihaiAreaService.menjo[gun] then
-		return false
+-- 拠点が支配エリアを持っているか（#202 の窓口 DumpSetsudanMenjo）
+function ShihaiAreaService.mochiKa(kyotenId: string): boolean
+	for _, kyoten in sources do
+		if kyoten.id == kyotenId then
+			return true
+		end
 	end
-	local hantei = ShihaiAreaService.setsudanHanteiAt(gun, position)
-	return hantei ~= nil and hantei.setsudan
+	return false
 end
 
 -- 確認用の円を描き直す
@@ -152,8 +154,9 @@ local function publish()
 	end
 end
 
--- 支配エリアを持つ拠点を、拠点の所属と兵站線から求め直す
+-- 支配エリアを持つ拠点を、拠点の所属と兵站線から求め直す。弱体を掛けない軍の拠点は、孤立していても持つ（#202）
 local function recompute()
+	local menjo = HeitansenService.menjo()
 	local list: { ShihaiArea.Kyoten } = {}
 	local zuKyoten: { HeitanSetsudan.Kyoten } = {}
 	for _, kyoten in KyotenService.list() do
@@ -164,7 +167,11 @@ local function recompute()
 				gun = kyoten.gun,
 				x = center.x,
 				z = center.z,
-				connected = HeitansenService.isConnected(kyoten.gun, kyoten.id),
+				connected = HeitanSetsudan.renketsuKa(
+					HeitansenService.isConnected(kyoten.gun, kyoten.id),
+					kyoten.gun,
+					menjo
+				),
 			})
 			local range = KyotenService.rangeOf(kyoten.id)
 			table.insert(zuKyoten, {
@@ -186,7 +193,6 @@ end
 
 local function clear()
 	table.clear(sources)
-	table.clear(ShihaiAreaService.menjo)
 	zu = nil
 	folder:ClearAllChildren()
 	local container = discFolder

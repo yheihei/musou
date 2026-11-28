@@ -13,6 +13,10 @@
 --   指定は拠点が制圧されると外れる
 -- - 孤立した拠点は守備を補充しない。孤立は KyotenService.setKoritsuProvider で渡し、
 --   拠点の Attribute の Koritsu・NeverIsolated で複製する
+-- - 弱体を掛けない軍（menjo。#202 の段の効果 SetsudanMenjo）は、兵站線が切れていても孤立していない時と同じに扱う。決まりは
+--   ReplicatedStorage.Shared.HeitanSetsudan の「弱体の免除」で、表はここが持つ。KyotenService へ渡す孤立（守備の補充・
+--   「孤立」の札・Attribute の Koritsu）は免除を入れた扱い（koritsuAtsukai）、支配エリアと切断の倍率は ShihaiAreaService が同じ表で
+--   決める。兵站線そのもの（kekka・isKoritsu・isConnected・線の色・末端）は変えないので、台詞の「孤立した」は重ねて出ない
 -- - 拠点が自分の軍の兵站線の末端か（Heitansen.isMattan）を isMattan で引ける（秘計の判断の兵糧庫が使う）
 -- - つながりごとに ReplicatedStorage.Tsunagari の下へ Haichi.pairKey の名前（拠点A-拠点B）で Configuration を置き、
 --   Attribute で両端（KyotenA・KyotenB）・入っている兵站線の軍（Heitansen。どちらにも入っていなければ無し）・
@@ -31,6 +35,7 @@ local Colors = require(ReplicatedStorage.Shared.Colors)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
 local Heitansen = require(ReplicatedStorage.Shared.Heitansen)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -58,6 +63,8 @@ local heitanDake: { [string]: boolean } = {}
 local shogaiOf: { [string]: { [Gun.Gun]: { [string]: { x: number, z: number } } } } = {}
 -- 孤立しない拠点
 local neverIsolated: { [string]: boolean } = {}
+-- 弱体を掛けない軍（#202。HeitanSetsudan.luau の「弱体の免除」）。出撃が終わると空に戻す
+local menjo: HeitanSetsudan.Menjo = {}
 -- 最後に求めた兵站線。出撃していなければ nil
 local result: Heitansen.Result? = nil
 local folder: Folder
@@ -89,6 +96,18 @@ function HeitansenService.isKoritsu(kyotenId: string): boolean
 	local current = result
 	local kyoten = KyotenService.get(kyotenId)
 	return current ~= nil and kyoten ~= nil and current[kyoten.gun].isolated[kyotenId] == true
+end
+
+-- 弱体を掛けない軍の表（読むだけ。ShihaiAreaService が切断の倍率と支配エリアに使う）
+function HeitansenService.menjo(): HeitanSetsudan.Menjo
+	return menjo
+end
+
+-- 拠点を孤立した拠点として扱うか（守備の補充・「孤立」の札。KyotenService.isKoritsu）。兵站線から孤立していても、
+-- 弱体を掛けない軍の拠点は false
+function HeitansenService.koritsuAtsukai(kyotenId: string): boolean
+	local kyoten = KyotenService.get(kyotenId)
+	return HeitanSetsudan.koritsuKa(HeitansenService.isKoritsu(kyotenId), if kyoten then kyoten.gun else nil, menjo)
 end
 
 -- 最後に求めた兵站線。出撃していなければ nil（兵站切断の分類の図。ShihaiAreaService）
@@ -350,6 +369,19 @@ function HeitansenService.setNeverIsolated(kyotenId: string, value: boolean): bo
 	return true
 end
 
+-- 軍 gun に兵站切断と孤立の弱体を掛けない（on が true）・また掛ける（false）（#202。段の効果 SetsudanMenjo と窓口）。
+-- 兵站線は求め直さず、拠点を複製し直して（Attribute の Koritsu）、changed で知らせる（ShihaiAreaService が支配エリアを求め直す）。
+-- 変えたら true。出撃していないときと、同じ値のときは何もせず false
+function HeitansenService.setMenjo(gun: Gun.Gun, on: boolean): boolean
+	if result == nil or (menjo[gun] == true) == on then
+		return false
+	end
+	menjo[gun] = if on then true else nil
+	KyotenService.republish()
+	changedEvent:Fire()
+	return true
+end
+
 -- 片付ける
 local function clear()
 	table.clear(tsunagariList)
@@ -357,6 +389,7 @@ local function clear()
 	table.clear(heitanDake)
 	table.clear(shogaiOf)
 	table.clear(neverIsolated)
+	table.clear(menjo)
 	result = nil
 	folder:ClearAllChildren()
 	local container = lineFolder
@@ -515,6 +548,24 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"SetSetsudanMenjo",
+		"<軍> <true|false>",
+		"軍に兵站切断と孤立の弱体を掛けない（true）・また掛ける（false）（#202 の段の効果 SetsudanMenjo と同じ表。計測用）。"
+			.. "値は DumpSetsudanMenjo で読む。上忍と首領の能力値は次の部隊を進める間隔、下忍の個体は次の兵站切断の見回りで変わる",
+		function(gun, value)
+			local target = readGun(gun)
+			local on = value == true or value == "true"
+			local changed = HeitansenService.setMenjo(target, on)
+			return HttpService:JSONEncode({
+				gun = target,
+				on = on,
+				changed = changed,
+				shutsugeki = result ~= nil,
+				menjo = sortedKeys(menjo :: any),
+			})
+		end
+	)
+	DebugCommand.register(
 		"ShowHeitansen",
 		"<true|false>",
 		"つながりの道筋を、入っている兵站線の軍の色の線で出すか、消すかを切り替える（灰色はどちらにも入っていない）",
@@ -550,7 +601,7 @@ function HeitansenService.start()
 	folder = created
 
 	KyotenService.setKoritsuProvider(function(kyotenId: string): (boolean, boolean)
-		return HeitansenService.isKoritsu(kyotenId), neverIsolated[kyotenId] == true
+		return HeitansenService.koritsuAtsukai(kyotenId), neverIsolated[kyotenId] == true
 	end)
 	KyotenService.loaded:Connect(onLoaded)
 	KyotenService.seiatsu:Connect(onSeiatsu)

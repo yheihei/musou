@@ -1367,6 +1367,8 @@ export type KataSection = {
 	Shuryo: { [string]: KataDef },
 	-- キャラクターごとの、型の待ち（Machi・HajimeMachi）に掛ける倍率（#202）。無いキャラクターは 1
 	MachiBairitsu: { [string]: number }?,
+	-- 大技（MusouHatsudo の型）の予兆の記録を残す件数（#202 の計測用。YochoRireki.luau）
+	YochoRirekiMax: number?,
 	-- キャラクターごとの型（#108）。ここに置いたキャラクターは Jonin と Shuryo の型の代わりにこの型だけを出す。型 ID は重ねない
 	Kojin: { [string]: { [string]: KataDef } }?,
 	-- 仮の役の試験用の型（#194。既定では出さない）
@@ -7157,6 +7159,9 @@ local Config: Config = {
 		-- 45 秒おき → 18 秒おき、出てから最初の 1 回まで 30 秒 → 12 秒（3 人で 6 秒に 1 回ほど）。予兆 2.2 秒と当たりは変えない。
 		-- 本人が 2026-11-28 に「強い値で」と決めた値（弱める候補は 0.5）
 		MachiBairitsu = { KariGanziGen1 = 0.4, KariGanziGen2 = 0.4, KariGanziGen3 = 0.4 },
+		-- 大技（MusouHatsudo の型）の予兆の記録を残す件数（#202 の計測用。窓口の DumpYochoRireki。3 人が 6 秒に 1 回ほど出して
+		-- 約 6 分ぶん）。記録するだけで、型の抽選・待ち・予兆・当たりは変えない
+		YochoRirekiMax = 60,
 		-- 仮の役の試験用の型（#194 の PM判断 2026-11-20 11:45。伊賀2 の襲来側 3 人の「その人らしい動き」の候補を、元に戻せる形で見る）。
 		-- 既定では誰も出さない。窓口 SetKariKata on の間だけ、Yaku の仮の役が今の型（2026-11-24 からは上の Kojin の人物の通常・チャージ・乱舞。
 		-- 前は Jonin の共通の型）に加えて抽選と敵のガードの反撃で出す。UseKata では切ったままでもその仮の役に 1 回ずつ出せる。

@@ -963,3 +963,76 @@ test(
 		kurabe(futatsu(), michi, kaesu(futatsu()), michi)
 	end
 )
+
+test(
+	"免除の軍は、孤立した拠点も切断の地点も、孤立していない時と同じに扱う（#202）",
+	function()
+		-- 敵の E1 を越えて M2 を取った形。M2（味方軍）と E1（敵軍）は孤立
+		local zu = zuOf({
+			{ id = "H", gun = "Mikatagun", honjin = true, x = 0 },
+			{ id = "M", gun = "Mikatagun", x = 200 },
+			{ id = "E1", gun = "Tekigun", x = 400 },
+			{ id = "M2", gun = "Mikatagun", x = 600 },
+			{ id = "T", gun = "Tekigun", honjin = true, x = 800 },
+		}, { { "H", "M" }, { "M", "E1" }, { "E1", "M2" }, { "M2", "T" } })
+		local teki = hantei(zu, "Tekigun", 400)
+		local mikata = hantei(zu, "Mikatagun", 600)
+		local menjo: HeitanSetsudan.Menjo = { Tekigun = true }
+		-- 免除が無ければ今までどおり（表を渡さない・空の表・相手の軍だけの免除）
+		for _, nashi in { false, {}, { Mikatagun = true } } :: { any } do
+			local hyo = if nashi then nashi else nil
+			expect(HeitanSetsudan.menjoKa(hyo, "Tekigun")).toBe(false)
+			expect(HeitanSetsudan.setsudanKa(teki, "Tekigun", hyo)).toBe(true)
+			expect(HeitanSetsudan.renketsuKa(false, "Tekigun", hyo)).toBe(false)
+			expect(HeitanSetsudan.koritsuKa(true, "Tekigun", hyo)).toBe(true)
+		end
+		-- 免除の軍: 切断を掛けず、孤立した拠点も支配エリアを持ち、孤立として扱わない。地点の区分は変えない
+		expect(teki.kubun).toBe("Koritsu")
+		expect(HeitanSetsudan.menjoKa(menjo, "Tekigun")).toBe(true)
+		expect(HeitanSetsudan.setsudanKa(teki, "Tekigun", menjo)).toBe(false)
+		expect(HeitanSetsudan.renketsuKa(false, "Tekigun", menjo)).toBe(true)
+		expect(HeitanSetsudan.koritsuKa(true, "Tekigun", menjo)).toBe(false)
+		-- 相手の軍と、軍の無い拠点には効かない
+		expect(HeitanSetsudan.setsudanKa(mikata, "Mikatagun", menjo)).toBe(true)
+		expect(HeitanSetsudan.renketsuKa(false, "Mikatagun", menjo)).toBe(false)
+		expect(HeitanSetsudan.koritsuKa(true, "Mikatagun", menjo)).toBe(true)
+		expect(HeitanSetsudan.menjoKa(menjo, nil)).toBe(false)
+		expect(HeitanSetsudan.renketsuKa(false, nil, menjo)).toBe(false)
+		-- 元からつながっている拠点・切断でない地点・戦闘の外（判定なし）は、免除でも変わらない
+		expect(HeitanSetsudan.renketsuKa(true, "Tekigun", menjo)).toBe(true)
+		expect(HeitanSetsudan.koritsuKa(false, "Tekigun", menjo)).toBe(false)
+		expect(HeitanSetsudan.setsudanKa(hantei(zu, "Mikatagun", 200), "Mikatagun", nil)).toBe(false)
+		expect(HeitanSetsudan.setsudanKa(nil, "Tekigun", nil)).toBe(false)
+	end
+)
+
+test(
+	"伊賀2 の新しい配置は、九の砦と十の砦を落とすと敵軍の十一の砦が孤立し、免除の間は孤立として扱わない（#202）",
+	function()
+		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		local function keisan(otoshita: { [string]: boolean }): Heitansen.Result
+			local kyoten: { Heitansen.Kyoten } = {}
+			for _, item in haichi.kyoten do
+				local gun = if otoshita[item.id] then "Mikatagun" else item.gun
+				table.insert(kyoten, { id = item.id, gun = gun :: any, honjin = item.honjin })
+			end
+			return Heitansen.compute(kyoten, Haichi.heitanMichiOf(haichi))
+		end
+		-- 開始時はつながっている（五の門は兵站線を触らない）
+		expect(keisan({}).Tekigun.isolated.Toride11).toBe(nil)
+		-- 段 Kyushutsu の済み（九の砦と十の砦の制圧）で、七の砦（敵軍の本陣）からの線が切れる。十の砦だけでも切れる
+		expect(keisan({ Toride10 = true }).Tekigun.isolated.Toride11).toBe(true)
+		local result = keisan({ Toride9 = true, Toride10 = true })
+		local koritsu = result.Tekigun.isolated.Toride11 == true
+		local connected = Heitansen.isConnected(result, "Tekigun", "Toride11")
+		expect(koritsu).toBe(true)
+		expect(connected).toBe(false)
+		-- 岩爺 3 人との戦いの間（段 Wana の効果 SetsudanMenjo）
+		local menjo: HeitanSetsudan.Menjo = { Tekigun = true }
+		expect(HeitanSetsudan.koritsuKa(koritsu, "Tekigun", menjo)).toBe(false)
+		expect(HeitanSetsudan.renketsuKa(connected, "Tekigun", menjo)).toBe(true)
+		-- 3 人を倒して免除を戻すと、元の扱い
+		expect(HeitanSetsudan.koritsuKa(koritsu, "Tekigun", {})).toBe(true)
+		expect(HeitanSetsudan.renketsuKa(connected, "Tekigun", {})).toBe(false)
+	end
+)

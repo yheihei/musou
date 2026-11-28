@@ -3445,6 +3445,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Kata.Hamari = Config.Kata.Hamari
 	-- 十一の砦の罠の岩爺 3 人の、型の待ちの倍率（#202。値は Kata.spec.luau が確かめる）
 	SNAPSHOT.Kata.MachiBairitsu = Config.Kata.MachiBairitsu
+	-- 大技の予兆の記録を残す件数（#202 の計測用。値は YochoRireki.spec.luau が確かめる）
+	SNAPSHOT.Kata.YochoRirekiMax = Config.Kata.YochoRirekiMax
 	-- 仮の役の試験用の型（#194。既定では出さない）
 	SNAPSHOT.Kata.Kari = Config.Kata.Kari
 	-- 将が追う境界（#159 の PM判断 2026-11-20 15:45。値は下の検査と OiKyokai.spec.luau が確かめる）

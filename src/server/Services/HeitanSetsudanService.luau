@@ -14,6 +14,8 @@
 --   能力値・歩く速さ・タグを変えない。部隊の下忍・上忍・首領と、拠点の区分の図は今までどおり
 -- - 窓口の DumpHeitanSetsudan で、拠点の区分と、誰がどの区分で切断かとその理由と今の値を読む。道の上へ移すのは WarpToMichi、
 --   占領を変えるのは SetKyotenGun、拠点のつなぎを切るのは BlockTsunagari
+-- - 窓口の DumpSetsudanMenjo で、拠点とその周りの将・部隊について、孤立で変わる値（切断の倍率・支配エリアの強化・守備の補充・
+--   「孤立」の札）と弱体の免除（#202。HeitanSetsudan.luau の「弱体の免除」）を 1 回で読む。掛け外しは SetSetsudanMenjo
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -31,8 +33,10 @@ local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ActionService = require(script.Parent.ActionService)
 local ButaiService = require(script.Parent.ButaiService)
 local EnemyService = require(script.Parent.EnemyService)
+local HeitansenService = require(script.Parent.HeitansenService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
+local KyotenService = require(script.Parent.KyotenService)
 local PlayerService = require(script.Parent.PlayerService)
 local ShihaiAreaService = require(script.Parent.ShihaiAreaService)
 local StageService = require(script.Parent.StageService)
@@ -230,6 +234,119 @@ local function describe(x: number?, z: number?): { [string]: any }
 	}
 end
 
+-- 基準に対する今の能力値の倍率（体力以外の 4 つ。切断だけなら 0.8、支配エリアの中だけなら攻撃と防御が 1.2）
+local function bairitsuOf(stats: { [string]: number }, kihon: { [string]: number }): { [string]: number }
+	local bairitsu = {}
+	for _, name in Stats.names do
+		if name ~= "MaxHealth" and kihon[name] and kihon[name] ~= 0 then
+			bairitsu[name] = round(stats[name] / kihon[name])
+		end
+	end
+	return bairitsu
+end
+
+-- 窓口の DumpSetsudanMenjo（#202）。拠点 kyotenId と、その軍の将・部隊（支配エリアの半径の中にいるものと、ID を渡した将）に
+-- ついて、孤立で変わる値を並べる。返り値は ASCII だけにする（理由の文と表示名は入れない）
+local function describeMenjo(kyotenId: string, joninIds: { [string]: boolean }): { [string]: any }
+	local menjo = HeitansenService.menjo()
+	local menjoGun = {}
+	for _, gun in Gun.list do
+		if menjo[gun] then
+			table.insert(menjoGun, gun)
+		end
+	end
+	local kyoten = KyotenService.get(kyotenId)
+	local center = KyotenService.centerOf(kyotenId)
+	if not kyoten or not center then
+		return { menjo = menjoGun, error = "NoKyoten" }
+	end
+	local gun = kyoten.gun
+	local current = ShihaiAreaService.setsudanZu()
+	local folder = ReplicatedStorage:FindFirstChild(KyotenService.FOLDER)
+	local config = if folder then folder:FindFirstChild(kyotenId) else nil
+	local hojuFuno = KyotenService.hojuFunoOf(kyotenId)
+	local function chikai(ichi: { x: number, z: number }): boolean
+		local dx, dz = ichi.x - center.x, ichi.z - center.z
+		return dx * dx + dz * dz <= Config.ShihaiArea.Radius * Config.ShihaiArea.Radius
+	end
+	local jonin = {}
+	for _, item in JoninService.list() do
+		if joninIds[item.id] or (item.gun == gun and chikai(item.position)) then
+			local hantei = ShihaiAreaService.setsudanHanteiAt(item.gun, item.position)
+			local setsudanIma = ShihaiAreaService.setsudanAt(item.gun, item.position)
+			local stats = valuesOf(item.stats)
+			local kihon = valuesOf(Stats.compute(Stats.npcBaseOf(item.shuryo, item.id), item.modifiers))
+			table.insert(jonin, {
+				id = item.id,
+				gun = item.gun,
+				ichi = ichiOf(item.position.x, item.position.z),
+				-- 地点の区分（免除でも変わらない）と、区分だけで決めた切断
+				kubun = if hantei then hantei.kubun else nil,
+				setsudanKubun = hantei ~= nil and hantei.setsudan,
+				-- 能力値に掛かっている切断と支配エリア（部隊を進める間隔ごとに変わる）と、今の地点で求め直した値
+				setsudan = item.heitanSetsudan,
+				setsudanIma = setsudanIma,
+				shihaiArea = item.shihaiArea,
+				shihaiAreaIma = ShihaiAreaService.gunAt(item.position) == item.gun and not setsudanIma,
+				bairitsu = bairitsuOf(stats, kihon),
+				stats = stats,
+				kihon = kihon,
+			})
+		end
+	end
+	local kotai = EnemyService.heitanSetsudanKotai()
+	local butai = {}
+	for _, item in ButaiService.list() do
+		if item.gun == gun and chikai(item.position) then
+			local hantei = ShihaiAreaService.setsudanHanteiAt(item.gun, item.position)
+			local setsudan = ButaiService.heitanSetsudanOf(item)
+			table.insert(butai, {
+				id = item.id,
+				gun = item.gun,
+				ichi = ichiOf(item.position.x, item.position.z),
+				heisu = item.heisu,
+				kubun = if hantei then hantei.kubun else nil,
+				setsudanKubun = hantei ~= nil and hantei.setsudan,
+				setsudan = setsudan,
+				-- 交戦の押す力に掛かる切断の倍率と支配エリアの倍率、進む速さ、下忍の個体（次の見回りで変わる）
+				oshi = round(HeitanSetsudan.pushOf(setsudan)),
+				shihaiArea = round(ButaiService.shihaiAreaOf(item)),
+				speed = round(ButaiService.idoSpeedOf(item)),
+				kotai = kotai[item.id],
+			})
+		end
+	end
+	return {
+		-- 弱体を掛けない軍
+		menjo = menjoGun,
+		kyoten = {
+			id = kyotenId,
+			gun = gun,
+			menjo = HeitanSetsudan.menjoKa(menjo, gun),
+			-- 自軍から見た拠点の区分と、兵站線から孤立しているか（どちらも免除で変わらない）
+			kubun = if current then HeitanSetsudan.kubunOf(current, gun, kyotenId) else nil,
+			koritsuHeitansen = HeitansenService.isKoritsu(kyotenId),
+			-- 孤立として扱うか（守備の補充）と、クライアントへ複製した札の値（Attribute の Koritsu）
+			koritsu = KyotenService.isKoritsu(kyotenId),
+			fuda = if config then config:GetAttribute("Koritsu") == true else nil,
+			-- 支配エリアを持つか
+			shihaiArea = ShihaiAreaService.mochiKa(kyotenId),
+			-- 守備を補充できるかと、できない理由（Koritsu か Yobihei）
+			hoju = hojuFuno == nil,
+			hojuFuno = hojuFuno,
+		},
+		jonin = jonin,
+		butai = butai,
+		bairitsu = {
+			setsudan = Config.HeitanSetsudan.Attack,
+			oshi = round(HeitanSetsudan.pushOf(true)),
+			shihaiAttack = Config.ShihaiArea.Attack,
+			shihaiDefense = Config.ShihaiArea.Defense,
+			shihaiPush = Config.ShihaiArea.Push,
+		},
+	}
+end
+
 function HeitanSetsudanService.start()
 	PlayerService.addModifierProvider(function(player: Player): { Stats.Modifier }
 		return HeitanSetsudan.modifiersOf(isSetsudan(player))
@@ -259,6 +376,23 @@ function HeitanSetsudanService.start()
 			local px = if x ~= nil then DebugCommand.toNumber(x, "x") else nil
 			local pz = if z ~= nil then DebugCommand.toNumber(z, "z") else nil
 			return HttpService:JSONEncode(describe(px, pz))
+		end
+	)
+	DebugCommand.register(
+		"DumpSetsudanMenjo",
+		"<拠点 ID> [上忍 ID ...]",
+		"孤立で変わる値と弱体の免除（#202）を JSON で返す（値は ASCII だけ）。免除の軍（menjo）、拠点（kyoten）の区分 kubun・"
+			.. "兵站線から孤立しているか koritsuHeitansen・孤立として扱うか koritsu・札の値 fuda（Attribute の Koritsu）・支配エリアを"
+			.. "持つか shihaiArea・守備を補充できるか hoju と理由 hojuFuno、拠点の軍の将（jonin。支配エリアの半径の中と、ID を渡した将）の"
+			.. "切断 setsudan と支配エリア shihaiArea（能力値に掛かっている値）・今の地点で求め直した値（…Ima）・区分だけで決めた切断 "
+			.. "setsudanKubun・基準に対する倍率 bairitsu、部隊（butai）の切断・押す力の倍率 oshi・支配エリアの倍率 shihaiArea・"
+			.. "進む速さ speed・下忍の個体 kotai。掛け外しは SetSetsudanMenjo <軍> <true|false>",
+		function(kyotenId, ...)
+			local joninIds: { [string]: boolean } = {}
+			for _, id in { ... } do
+				joninIds[tostring(id)] = true
+			end
+			return HttpService:JSONEncode(describeMenjo(tostring(kyotenId), joninIds))
 		end
 	)
 	DebugCommand.register(

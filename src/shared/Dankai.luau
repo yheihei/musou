@@ -28,8 +28,9 @@
 --   |               | 2026-11-27 13:20。GundanService.gekihaShirase）。後で部隊が全滅しても、同じ人の知らせは重ねない |
 --   | ShikiAgeru | 軍 gun の軍全体の士気を上げる（#202。量は Config.luau の Dankai 節の ShikiAge の、その段の値。相手の軍は下げない。 |
 --   |            | ShikiService.ageru）。出撃メンバーに「敵の士気が上昇！」の知らせを出す |
---   | SetsudanMenjo | 軍 gun に、兵站切断の弱体を掛けない（on が true）・また掛ける（false）（#202。ShihaiAreaService.setMenjo）。 |
---   |               | 拠点の孤立（守備の補充が止まる）は変えない。出撃が終わると元に戻る |
+--   | SetsudanMenjo | 軍 gun に、兵站切断と孤立の弱体を掛けない（on が true）・また掛ける（false）（#202。HeitansenService.setMenjo）。 |
+--   |               | 免除の間、その軍は孤立していない時と同じ（切断の倍率なし・孤立した拠点も支配エリアを持ち、守備を補充し、 |
+--   |               | 「孤立」の札を出さない。HeitanSetsudan.luau の「弱体の免除」）。兵站線は変えない。出撃が終わると元に戻る |
 -- - 段の gekihaSugu が true なら、その段の番の間に倒された対象の上忍の「{名前}を撃破！」を、部隊の全滅を待たずにその場で出す
 --   （#202 の本文 2026-11-28「倒した 1 人ごとに『岩爺を撃破！』を出してよい」。GekihaShirase と同じ知らせで、重ねない）
 -- - 助けた後にリーダーへ付いてくる人物（tsuiju）。段 dan が済むか、拠点 seiatsu が味方軍に制圧されたら付いてくる（TsuijuService）

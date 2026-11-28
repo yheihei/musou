@@ -94,6 +94,7 @@
 --   制圧ごとに、守備（データ）が 0 になってから制圧までの秒を記録する（守備が 0 になった時刻は、兵数の減少の知らせと
 --   TickInterval ごとに見る）
 -- - 孤立した拠点は守備を補充しない。孤立は HeitansenService が setKoritsuProvider で渡す関数で引く
+--   （弱体を掛けない軍の拠点は、兵站線が切れていても孤立として扱わない。#202。HeitansenService.koritsuAtsukai）
 -- - 潜んでいる伏兵部隊（Butai.fukuhei）は、守備にも攻める軍にも数えず、制圧のときも敗走させない
 -- - 拠点を作り終えたら loaded で知らせる（HeitansenService が兵站線を求め始める）
 -- - 拠点ごとに ReplicatedStorage.Kyoten の下へ拠点 ID の名前で Configuration を置き、Attribute で
@@ -1173,6 +1174,12 @@ local function markShubiZero(id: string, shubi: number)
 	elseif shubiZeroAt[id] == nil then
 		shubiZeroAt[id] = os.clock()
 	end
+end
+
+-- 拠点が守備を補充できない理由（Koritsu か Yobihei。補充できれば nil。拠点が無ければ nil。#202 の窓口 DumpSetsudanMenjo）
+function KyotenService.hojuFunoOf(id: string): Kyoten.HojuFuno?
+	local entry = find(id)
+	return if entry then hojuFunoOf(entry) else nil
 end
 
 -- 補充を受ける守備の部隊の ID（範囲の中にいる拠点の軍の部隊。いなければ nil）

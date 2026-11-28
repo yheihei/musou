@@ -39,11 +39,11 @@ local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local GundanService = require(script.Parent.GundanService)
+local HeitansenService = require(script.Parent.HeitansenService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
 local MonService = require(script.Parent.MonService)
 local SerifuService = require(script.Parent.SerifuService)
-local ShihaiAreaService = require(script.Parent.ShihaiAreaService)
 local ShikiService = require(script.Parent.ShikiService)
 local ShohaiService = require(script.Parent.ShohaiService)
 local StageService = require(script.Parent.StageService)
@@ -134,8 +134,8 @@ local function okosuKoka(koka: Dankai.Koka, danId: string)
 			`{tostring(koka.gun)}:{if kekka then kekka.ato else 0}`
 		)
 	elseif koka.shurui == "SetsudanMenjo" then
-		-- 軍に兵站切断の弱体を掛けない・また掛ける（#202）
-		ShihaiAreaService.setMenjo(koka.gun :: any, koka.on == true)
+		-- 軍に兵站切断と孤立の弱体を掛けない・また掛ける（#202。HeitanSetsudan.luau の「弱体の免除」）
+		HeitansenService.setMenjo(koka.gun :: any, koka.on == true)
 		nokosu("SetsudanMenjo", `{tostring(koka.gun)}:{tostring(koka.on == true)}`)
 	elseif koka.shurui == "MonAkeru" or koka.shurui == "MonShimeru" then
 		local mon = koka.mon :: string

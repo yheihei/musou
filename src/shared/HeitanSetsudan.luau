@@ -594,6 +594,36 @@ function HeitanSetsudan.hikariSentaku(kohoList: { HikariKoho }, max: number, par
 	return chosen
 end
 
+-- 弱体の免除（#202。段の効果 SetsudanMenjo。本人「一時的に孤立による弱体もなしに」）。免除の軍（menjo に true）は、兵站線が
+-- 切れていても、孤立していない時と同じに扱う。決まりは下の 3 つで、呼ぶ側は免除の軍の表（HeitansenService が持つ）を渡すだけ。
+-- 兵站線そのもの（Heitansen.compute の結果・線の色・末端）と、拠点の区分の図（zuOf・hanteiAt の kubun）は変えない
+-- (1) 切断の倍率を掛けない（setsudanKa。部隊・上忍と首領・下忍の個体。切断の間に外す支配エリアの補正も戻る）
+-- (2) 孤立した拠点も支配エリアを持つ（renketsuKa）
+-- (3) 孤立した拠点も守備を補充し、「孤立」の札を出さない（koritsuKa。拠点の Attribute の Koritsu）
+export type Menjo = { [Gun.Gun]: boolean }
+
+-- 軍 gun が免除の軍か。軍の無い拠点（gun が nil）と、表を渡さないときは false
+function HeitanSetsudan.menjoKa(menjo: Menjo?, gun: Gun.Gun?): boolean
+	return menjo ~= nil and gun ~= nil and menjo[gun] == true
+end
+
+-- 軍 gun の者に切断を掛けるか。hantei はその者のいる地点の判定（戦闘の外は nil）。免除の軍は、切断の地点にいても false
+function HeitanSetsudan.setsudanKa(hantei: Hantei?, gun: Gun.Gun, menjo: Menjo?): boolean
+	return hantei ~= nil and hantei.setsudan and not HeitanSetsudan.menjoKa(menjo, gun)
+end
+
+-- 軍 gun の拠点を、兵站線につながった拠点として扱うか（支配エリアを持つか）。connected は兵站線でつながっているか。
+-- 免除の軍の拠点は、孤立していても true
+function HeitanSetsudan.renketsuKa(connected: boolean, gun: Gun.Gun?, menjo: Menjo?): boolean
+	return connected or HeitanSetsudan.menjoKa(menjo, gun)
+end
+
+-- 軍 gun の拠点を、孤立した拠点として扱うか（守備の補充を止めるか・「孤立」の札を出すか）。koritsu は兵站線から孤立しているか。
+-- 免除の軍の拠点は、孤立していても false
+function HeitanSetsudan.koritsuKa(koritsu: boolean, gun: Gun.Gun?, menjo: Menjo?): boolean
+	return koritsu and not HeitanSetsudan.menjoKa(menjo, gun)
+end
+
 -- プレイヤー・上忍・首領の能力値の補正。切断なら体力以外の4つを下げる補正、切断でなければ空
 function HeitanSetsudan.modifiersOf(setsudan: boolean, params: Params?): { Stats.Modifier }
 	if not setsudan then

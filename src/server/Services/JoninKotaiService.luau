@@ -895,6 +895,8 @@ JoninKotaiService.engunYuko = true
 JoninKotaiService.engunWaku = {} :: { [string]: { string } }
 -- 加勢で当てた回数と与えたダメージ（味方軍の将の ID ごと。DumpJoninKotai の engun）
 JoninKotaiService.engunAtari = {} :: { [string]: { kaisu: number, damage: number } }
+-- 大技（MusouHatsudo の型）の予兆の記録（#202 の計測用。YochoRireki.luau。startRun が書き、窓口の DumpYochoRireki で読む）
+JoninKotaiService.yochoRireki = require(ReplicatedStorage.Shared.YochoRireki).new()
 
 function JoninKotaiService.engunAiteOf(kotai: Kotai, base: Aite): Aite
 	local Engun = require(ReplicatedStorage.Shared.Engun)
@@ -2286,6 +2288,17 @@ local function startRun(
 	if entry.def.MusouHatsudo then
 		run.musou = true
 		JoninService.setMuteki(kotai.id, run.taeruMade)
+		-- 大技の予兆の開始を残す（#202 の計測用。動きは変えない）
+		require(ReplicatedStorage.Shared.YochoRireki).kaku(JoninKotaiService.yochoRireki, {
+			jonin = kotai.id,
+			gun = kotai.gun,
+			kata = entry.id,
+			at = workspace:GetServerTimeNow(),
+			nagasa = timeline.Startup,
+			active = timeline.Active,
+			x = kotai.root.Position.X,
+			z = kotai.root.Position.Z,
+		})
 	end
 	-- 見た目やモーションの用意で失敗しても型の最中のまま残らないよう、終わりは先に予約する
 	task.delay(duration, finishRun, kotai, run)
@@ -3826,6 +3839,50 @@ local function registerDebugCommands()
 				end
 			end
 			return HttpService:JSONEncode({ now = round(now), kotai = list, kiroku = hamariKiroku })
+		end
+	)
+	DebugCommand.register(
+		"DumpYochoRireki",
+		"[件数|reset]",
+		"将の大技（無双。MusouHatsudo の型）の予兆の記録（#202 の計測用）を JSON で返す（値は ASCII だけ）。直近の件数（省くと全部。"
+			.. "上限は Config の Kata 節の YochoRirekiMax）を古い順に、将の ID jonin・型 ID kata・予兆の開始のサーバー時刻 at・"
+			.. "今から何秒前か mae・予兆の長さ nagasa・判定の出ている秒 active・出した位置 ichi・同じ軍の 1 つ前の大技の予兆の開始からの秒 "
+			.. "kankaku・同じ軍のほかの将の大技と重なっている数（予兆どうし yocho、判定の終わりまでどうし atari。返した件数の中で数える）。"
+			.. "reset を渡すと記録を消す（出撃をまたいで残るので、測る前に消す）",
+		function(value)
+			local YochoRireki = require(ReplicatedStorage.Shared.YochoRireki)
+			local rireki = JoninKotaiService.yochoRireki
+			if value == "reset" then
+				local kensu = #rireki.list
+				YochoRireki.kesu(rireki)
+				return HttpService:JSONEncode({ reset = kensu })
+			end
+			-- 時刻と秒は 0.01 秒まで
+			local function maru(byo: number): number
+				return math.round(byo * 100) / 100
+			end
+			local now = workspace:GetServerTimeNow()
+			local chokkin =
+				YochoRireki.chokkin(rireki, if value ~= nil then DebugCommand.toNumber(value, "件数") else nil)
+			local kasanari = YochoRireki.kasanariOf(chokkin)
+			local list = {}
+			for index, kiroku in chokkin do
+				local kankaku = kasanari[index].kankaku
+				table.insert(list, {
+					jonin = kiroku.jonin,
+					gun = kiroku.gun,
+					kata = kiroku.kata,
+					at = maru(kiroku.at),
+					mae = maru(now - kiroku.at),
+					nagasa = maru(kiroku.nagasa),
+					active = maru(kiroku.active),
+					ichi = { round(kiroku.x), round(kiroku.z) },
+					kankaku = if kankaku then maru(kankaku) else nil,
+					yocho = kasanari[index].yocho,
+					atari = kasanari[index].atari,
+				})
+			end
+			return HttpService:JSONEncode({ now = maru(now), max = rireki.max, kensu = #rireki.list, list = list })
 		end
 	)
 	DebugCommand.register(
