@@ -41,6 +41,8 @@ test("値は見本（1468×780 で幅 880・本文 24・顔 58）から起こし
 	expect(P.GyoMax).toBe(2)
 	expect(P.JiTomei).toBe(0.26)
 	expect(P.SenTomei).toBe(0.15)
+	expect(P.ShiraseAida).toBe(10)
+	expect(P.ShiraseMax).toBe(2)
 end)
 
 test(

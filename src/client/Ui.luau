@@ -610,6 +610,56 @@ function Ui.onMokuhyoGyoChanged(callback: () -> ()): RBXScriptConnection
 	return mokuhyoGyoChanged.Event:Connect(callback)
 end
 
+-- 知らせの並び（HikeiNoticeController の List）を、PC では自キャラの足元の会話の帯の場所に下から積む（#182 の PM判断
+-- 2026-11-28。本人「軍団の撃破や指令表示が右上にあり、目に入ってこない」）。下端は KaiwaMado が決める（帯を出していなければ
+-- 帯の下端、出している間は帯の上。帯にできない狭い窓は nil で、今までの右上）。KaiwaMado が provider を置き、帯を出した・
+-- 隠したときに fireObiShiraseChanged で知らせる
+local obiShiraseProvider: (() -> number?)? = nil
+local obiShiraseChanged = Instance.new("BindableEvent")
+
+function Ui.setObiShiraseProvider(provider: () -> number?)
+	obiShiraseProvider = provider
+	obiShiraseChanged:Fire()
+end
+
+function Ui.fireObiShiraseChanged()
+	obiShiraseChanged:Fire()
+end
+
+-- 足元に積むときの並びの下端（安全な範囲の実際のピクセル）。タッチの配置の間と、帯にできない窓は nil
+function Ui.obiShiraseShita(): number?
+	if touchLayout.active or not obiShiraseProvider then
+		return nil
+	end
+	return obiShiraseProvider()
+end
+
+-- 並び list の積み方を今の置き場所に合わせ（足元は下から・中央、ほかは今までどおり上から・左）、足元に積むなら下端を返す
+function Ui.obiShiraseAwaseru(list: Frame): number?
+	local shita = Ui.obiShiraseShita()
+	local narabi = list:FindFirstChildOfClass("UIListLayout")
+	if narabi then
+		narabi.VerticalAlignment = if shita then Enum.VerticalAlignment.Bottom else Enum.VerticalAlignment.Top
+		narabi.HorizontalAlignment = if shita then Enum.HorizontalAlignment.Center else Enum.HorizontalAlignment.Left
+	end
+	return shita
+end
+
+-- 出しておける件数 max を、足元に積む間は jogen（Config の KaiwaObi 節の ShiraseMax）までにする
+function Ui.obiShiraseMax(max: number, jogen: number): number
+	return if Ui.obiShiraseShita() then math.min(max, jogen) else max
+end
+
+-- 足元に積む並びを置き直すとき（帯を出した・隠した、窓の大きさ・トップバー・左下の HUD の上の表示の高さが変わった）に呼ぶ
+function Ui.onObiShiraseChanged(callback: () -> ())
+	obiShiraseChanged.Event:Connect(callback)
+	Ui.onSafeAreaChanged(callback)
+	Ui.onTopbarChanged(callback)
+	hudLiftChanged.Event:Connect(function()
+		callback()
+	end)
+end
+
 -- 画面の上部に出している会話の枠（戦闘中の台詞と勝利の会話。KaiwaMado）の範囲（安全な範囲の座標の実際のピクセル）。出して
 -- いなければ nil。同じ場所に出る秘計の知らせの並びと拠点の固定札は、枠を出している間だけこの下へ寄せる
 -- （ReplicatedStorage.Shared.KaiwaWaku の oshiOf。#125 の PM判断 2026-11-10 18:03）

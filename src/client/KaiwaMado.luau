@@ -295,6 +295,19 @@ local function obiOf(): KaiwaObi.Obi?
 	})
 end
 
+-- 知らせの並び（HikeiNoticeController）を足元に積むときの下端。帯を出している間は帯の上、出していなければ帯の下端の位置
+Ui.setObiShiraseProvider(function(): number?
+	for i = #dashiteiru, 1, -1 do
+		local mado = dashiteiru[i]
+		local rect = mado.rect
+		if mado.obi and rect then
+			return rect.y - Config.KaiwaObi.ShiraseAida
+		end
+	end
+	local obi = obiOf()
+	return if obi then obi.shita else nil
+end)
+
 -- 枠の見た目を、足元の帯（obi が true）か上部の枠にする
 local function sugata(mado: Mado, obi: boolean)
 	mado.obi = obi
@@ -319,6 +332,7 @@ local function narabeNaosu(mado: Mado)
 	end
 	table.insert(dashiteiru, mado)
 	shiraseru()
+	Ui.fireObiShiraseChanged()
 end
 
 -- 今の文を足元の帯 obi に置く。本文は GyoMax 行までで、超える文は分け、moji0 文字目のある部分を出す。
@@ -538,6 +552,7 @@ function KaiwaMado.kesu(mado: Mado)
 	if index then
 		table.remove(dashiteiru, index)
 		shiraseru()
+		Ui.fireObiShiraseChanged()
 	end
 end
 

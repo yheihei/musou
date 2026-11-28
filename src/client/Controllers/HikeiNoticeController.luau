@@ -509,7 +509,9 @@ local function maxNotices(): number
 	-- 目標を残して出している間は、その1枠ぶん減らす（並びの高さを今までより伸ばさない）。時間で消した後は減らさない（#201）
 	local current = nokoshi
 	return Dankai.shiraseJogenOf(
-		if Ui.touchLayout().active then Config.TouchControls.HikeiNoticeMax else MAX_NOTICES,
+		if Ui.touchLayout().active
+			then Config.TouchControls.HikeiNoticeMax
+			else Ui.obiShiraseMax(MAX_NOTICES, Config.KaiwaObi.ShiraseMax),
 		Dankai.nokoshiWakuOf(current ~= nil, current ~= nil and current.gire)
 	)
 end
@@ -4074,7 +4076,22 @@ function HikeiNoticeController.start()
 	}) :: Frame
 	Ui.screenGui("HikeiNotice", Ui.Layer.HikeiNotice, { list, betsu, utsushiOya })
 	gekiha = buildGekiha()
-	Ui.fitTouchLayout(list, nil, nil, TouchLayout.hikeiNoticeScaleOf)
+	-- PC（タッチの配置でない画面）は、右上でなく自キャラの足元の会話の帯の場所に下から積む（#182 の PM判断 2026-11-28。
+	-- 本人「軍団の撃破や指令表示が右上にあり、目に入ってこない」）。下端は Ui.obiShiraseShita（帯を出していなければ帯の下端、
+	-- 出している間は帯の上）。帯にできない狭い窓は今までの右上。件数は maxNotices が ShiraseMax までにする
+	Ui.onObiShiraseChanged(
+		Ui.fitTouchLayout(list, nil, nil, TouchLayout.hikeiNoticeScaleOf, function(): (UDim2, Vector2?, number?)
+			local shita = Ui.obiShiraseAwaseru(list)
+			list:SetAttribute("Ashimoto", shita ~= nil)
+			if shita then
+				return UDim2.new(0.5, 0, 0, shita), Vector2.new(0.5, 1), 1
+			end
+			return UDim2.new(1, -RIGHT, 0, Ui.Minimap.Top), Vector2.new(1, 0), 1
+		end)
+	)
+	Ui.onTouchLayoutChanged(function()
+		Ui.obiShiraseAwaseru(list)
+	end)
 	Ui.onTouchLayoutChanged(applyLayout)
 	applyLayout()
 	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNotice.KOHO_ATTRIBUTE):Connect(applyLayout)

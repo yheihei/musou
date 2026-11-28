@@ -2071,6 +2071,8 @@ export type KaiwaObiSection = {
 	GyoMax: number,
 	JiTomei: number,
 	SenTomei: number,
+	ShiraseAida: number,
+	ShiraseMax: number,
 }
 
 -- 区画の景色の1つの姿（Keshiki.luau）。色は RGB（0〜255）。Kiri は Atmosphere、Iro は ColorCorrectionEffect、
@@ -8878,6 +8880,11 @@ local Config: Config = {
 		GyoMax = 2, -- 本文の行数の上限（自キャラへ帯が上りすぎないように。超える文は分けて順に出す）
 		JiTomei = 0.26, -- 帯の地（墨）の、いちばん濃い所の透明度
 		SenTomei = 0.15, -- 帯の上の縁の細い線（金属の色）の透明度
+		-- 知らせの並び（撃破・秘計・士気・制圧・目標の指示。HikeiNoticeController）も、PC では右上でなく帯の場所に下から積む
+		-- （本人「軍団の撃破や指令表示が右上にあり、目に入ってこない」）。帯を出していなければ帯の下端にそろえ、出している間は
+		-- 帯の上に ShiraseAida あけて積む（#144 の会話の枠との間 8 より少し広く）。自キャラを覆いすぎないよう ShiraseMax 件まで
+		ShiraseAida = 10,
+		ShiraseMax = 2,
 	},
 
 	-- 区画の景色（Keshiki.luau。空・光・霧・色・漂う粒）。KeshikiController が出撃した区画の中にいる本人の画面にだけ当てる。
