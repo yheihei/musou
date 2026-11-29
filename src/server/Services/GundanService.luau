@@ -180,6 +180,13 @@ GundanService.sakiShirase = {} :: { [string]: boolean }
 local tankiYosu: { [string]: string } = {}
 local noticeRemote: RemoteEvent? = nil
 
+-- 軍団 gundanId の、前に知らせた様子と単騎の様子を忘れる（戦場にいる・単騎でない、から数え直す。#212 の出し直し）
+function GundanService.wasureruYosu(gundanId: string)
+	noticeYosu[gundanId] = nil
+	kikanchuOf[gundanId] = nil
+	tankiYosu[gundanId] = nil
+end
+
 -- 今の設定で、相手の制圧で切れた後の再接続を使うか
 local function saisetsuzokuEnabled(): boolean
 	if saisetsuzokuOverride ~= nil then
@@ -620,6 +627,11 @@ local function onDefeated(id: string, attacker: Player?)
 		return
 	end
 	local led = gundan.butai
+	-- 残った兵が敗走する印のある軍団（#212 の無限の追手。Gundan.luau の gekihaHaiso）は、先に軍団の部隊を敗走で外す。
+	-- 下の gekiha でその場で退場し、「〜を撃破！」が今出る（予備兵なしの一時退避を挟まない）
+	if gundan.gekihaHaiso and gundan.jotai ~= "Saikimachi" and gundan.jotai ~= "Taijo" then
+		GundanService.haisoSaseru(gundan.id)
+	end
 	-- 合流する前の増援の部隊は、上忍なしの部隊として残す（撃破の前に一覧を取る。帳簿の印は gekiha が外す）
 	local zoen = Gundan.zoenListOf(gundan)
 	local jotai, counted = Gundan.gekiha(current, gundan.id, os.clock())
@@ -1724,6 +1736,62 @@ function GundanService.gekihaShirase(joninId: string): boolean
 		end
 	end
 	return false
+end
+
+-- 軍団 gundanId の今の状態（Gundan.luau の Jotai）。帳簿を使わないステージか、軍団が無ければ nil（#212 の無限の追手が
+-- 枠の空きを見る）
+function GundanService.jotaiOf(gundanId: string): Gundan.Jotai?
+	local current = state
+	local gundan = if current then Gundan.get(current, gundanId) else nil
+	return if gundan then gundan.jotai else nil
+end
+
+-- 軍団 gundanId の戦場の部隊（上忍が率いる部隊と、上忍が倒れた後に残った部隊・合流する前の増援）を全部、敗走で外す
+-- （#212。窓口の RemoveGundanButai の Haiso と同じ外し方。残りの兵は損耗になり、兵が尽きた軍団は退場する）。外した数を返す
+function GundanService.haisoSaseru(gundanId: string): number
+	local current = state
+	local gundan = if current then Gundan.get(current, gundanId) else nil
+	if not gundan then
+		return 0
+	end
+	local ids = {}
+	for butaiId in gundan.heisu do
+		table.insert(ids, butaiId)
+	end
+	table.sort(ids)
+	local kazu = 0
+	for _, butaiId in ids do
+		if ButaiService.remove(butaiId, "Haiso") then
+			kazu += 1
+		end
+	end
+	return kazu
+end
+
+-- 上忍の軍団 gundanId に、上忍が撃破されたら残った兵が敗走する印を付けるか外す（#212。Gundan.setGekihaHaiso）
+function GundanService.setGekihaHaiso(gundanId: string, on: boolean): boolean
+	local current = state
+	return current ~= nil and Gundan.setGekihaHaiso(current, gundanId, on)
+end
+
+-- 退場した上忍の軍団 butaiId（軍団 ID は配置の部隊 ID と同じ）を、兵 heisu の同じ ID の部隊を率いる軍団として帳簿に
+-- 出し直す（#212 の無限の追手。Gundan.dashinaosu）。呼ぶ側が続けて、同じ兵数の部隊を作り、上忍を戻して率いさせる
+-- （OiteMugenService）。前の撃破で先に出した撃破の知らせの印と、知らせた様子（撤退）は消すので、再出撃の札は出ず、次の
+-- 撃破でまた「〜を撃破！」が出る。出し直せたら true
+function GundanService.dashinaosu(butaiId: string, heisu: number): boolean
+	local current = state
+	if not current then
+		return false
+	end
+	local problem = Gundan.dashinaosu(current, butaiId, butaiId, heisu)
+	if problem then
+		addMondai(problem)
+		return false
+	end
+	GundanService.sakiShirase[butaiId] = nil
+	GundanService.wasureruYosu(butaiId)
+	log(`軍団 {butaiId} を兵 {heisu} で出し直した（敵軍 {Gundan.soheiryokuOf(current, "Tekigun")}）`)
+	return true
 end
 
 function GundanService.dasuMachi(butaiId: string, partySize: number?): boolean

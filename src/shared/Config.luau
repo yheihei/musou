@@ -2037,6 +2037,18 @@ export type DankaiSection = {
 	ShikiAge: { [string]: number }?,
 }
 
+export type OiteMugenSection = {
+	Kankaku: number,
+	MumeiMax: number,
+	-- 枠の部隊を出すときの兵数（部隊 ID → 兵数。無い枠は Butai 節の Heisu）
+	Heisu: { [string]: number },
+	AkiMachi: number,
+	OiKankaku: number,
+	OiNaoshi: number,
+	MonMae: number,
+	TankiOu: boolean,
+}
+
 export type KyotenKikiSection = {
 	Dasu: boolean,
 	CheckInterval: number,
@@ -2750,6 +2762,7 @@ export type Config = {
 	Kaishi: KaishiSection,
 	Mokuhyo: MokuhyoSection,
 	Dankai: DankaiSection,
+	OiteMugen: OiteMugenSection,
 	KyotenKiki: KyotenKikiSection,
 	SenkyoSerifu: SenkyoSerifuSection,
 	TaihiSerifu: TaihiSerifuSection,
@@ -7728,6 +7741,10 @@ local Config: Config = {
 				TekiWana1 = 120,
 				TekiWana2 = 120,
 				TekiWana3 = 120,
+				-- 無限の追手（#212。Dankai.luau の oiteMugen）の名の無い上忍の枠。追手（TekiOite1〜3）と同じ 100。出るたびに
+				-- この数（出し直しも同じ）。咲耶と狐白の出し直しの兵数は OiteMugen 節の Heisu
+				TekiMugen1 = 100,
+				TekiMugen2 = 100,
 			},
 			-- 試験用ステージ。率いる上忍のいる部隊は 30、本陣の守備は 40
 			Test = {
@@ -8856,6 +8873,38 @@ local Config: Config = {
 		-- 段の効果で同じ拠点へ続けて出す部隊（Haichi.luau の machi）を、中心から東西へずらす幅（スタッド。#159 の
 		-- PM判断 2026-11-20。五の砦と七の砦に 3 隊ずつ出るので、将が 1 点に重ならないように）。遊んで決めた値でない
 		ShutsugenZure = 14,
+	},
+
+	-- 無限の追手（#212。本人の依頼 2026-11-29「もう少し敵に追われる感じを出したい。1分間に一回左側の敵拠点から、追手の
+	-- 上忍が無限にわいて来る」「重複出撃はなし」。どの拠点から・どの段の後から・誰を出すかは Dankai.luau の oiteMugen、判断は
+	-- OiteMugen.luau、動かすのは OiteMugenService）。兵数は Butai 節の Heisu（名の無い上忍 100、咲耶と狐白 80）。どれも仮の値
+	OiteMugen = {
+		-- 出撃の間隔（秒）。始まりの段が済んでから数え、出しても見送ってもこの秒数だけ次を待つ（本人「1分間に1回」）
+		Kankaku = 60,
+		-- 名の無い上忍が同時に戦場にいる数の上限。届いていれば、その回は出さない（次の間隔へ）。枠（Dankai.luau の
+		-- oiteMugen の mumei）の数もこの数にそろえる。将 1 人に個体の AI 1 体と兵 100 の部隊が付くので、五の砦の戦い
+		-- （岩爺・護衛 2 人・最初の追手 3 隊）に重なっても将が 8 人を超えない数。遊んで決めた値でない
+		MumeiMax = 2,
+		-- 枠の部隊を出すときの兵数（部隊 ID ごと。敵軍の倍率と出撃人数の倍率は Butai 節の Heisu と同じく掛ける）。無い枠は
+		-- Butai 節の Heisu（名の無い上忍 TekiMugen1・2 の 100）。咲耶と狐白は最初の出会いの部隊を出し直すので、最初の
+		-- 出会いの 120 でなく、七の砦の 2 度目（TekiSakuyaAto・TekiKohakuAto）と同じ 80 をここに置く
+		Heisu = { TekiSakuya = 80, TekiKohaku = 80 },
+		-- 部隊を外した枠（将が倒れて残りの兵が敗走した・出す前に残っていた兵を片付けた）を、出し直せるようになるまでの秒。
+		-- 外した部隊の下忍の個体が消える（GeninKotaiService の次の判断。GeninKotai 節の Interval）前と、倒れた将の体が
+		-- 消える（Jittaikaken 節の CorpseLifetime の 3 秒）前に、同じ部隊 ID・同じ将で作り直さない。この間に番が来たら、
+		-- この秒数だけ待ってもう 1 度判断する
+		AkiMachi = 5,
+		-- 追う先（いちばん近い出撃メンバーの今の位置）を見直す間隔（秒）。方針の判断の間隔（Hoshin 節の Interval）と同じ
+		OiKankaku = 2,
+		-- 追う先を書き直すのは、前に書いた先からこの距離（スタッド）以上動いたときだけ（道筋の引き直しを減らす）
+		OiNaoshi = 8,
+		-- 閉じた門の手前で待つ位置の、門の壁の線からの距離（スタッド。Tsuiju 節の Shinro の MonMae と同じ）
+		MonMae = 16,
+		-- 兵を失って単騎になった追手の将にも、出撃メンバーを追わせるか。部隊は兵が 0 になると消えるので、兵を倒しきると
+		-- 将だけが残る。追わせないと、その将は今までの単騎の判断（味方軍の拠点へ向かう。咲耶と狐白は味方拠点にとどまる）で
+		-- プレイヤーから離れ、生きている間は枠を空けないので、次の出撃が止まる。追わせる間は、上忍の目的地を差し替える
+		-- 秘計の挑発と同じ仕組み（JoninService.overrideMokutekichi）を使うので、ミニマップの理由は「挑発」と出る
+		TankiOu = true,
 	},
 
 	-- 門（#159 の PM判断 2026-11-20。伊賀2 の新しい配置の区画を仕切る壁と扉。位置は Haichi.luau の mon、計算は Mon.luau、

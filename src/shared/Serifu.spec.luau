@@ -76,7 +76,10 @@ test(
 		expect(ieru).toEqual({
 			"Iga2ShinKaishi3",
 			"Iga2ShinKohakuSoguu",
+			-- 無限の追手の咲耶か狐白が出撃する時の一言（#212 の本人の依頼 2026-11-29）
+			"Iga2ShinOiteMugen",
 		})
+		expect(Serifu.textOf("Iga2ShinOiteMugen")).toBe("逃げても無駄。兵はまだまだある。")
 		expect(Serifu.textOf("Iga2ShinKohakuSoguu")).toBe("邪魔。どいて。")
 		expect(Serifu.textOf("Iga2ShinKaishi3")).toBe("滅びの術の巻物...出しなさい...")
 		expect(Serifu.mugonGaIeru("Iga2ShinKaishi7")).toBe(false)
@@ -375,7 +378,11 @@ test(
 		local kazuShin = 0
 		for id in Serifu.definitions do
 			local iga1 = string.match(id, "^Iga1[SB]%d+$") ~= nil
-			local shin = string.match(id, "^Iga2Shin") ~= nil and id ~= "Iga2ShinDasshutsu"
+			-- 無限の追手の出撃の時の狐白の一言（Iga2ShinOiteMugen。#212）は、出撃のたびに出る汎用の行なので物語の行でない
+			-- （重なったら早送りし、順番待ちが溢れたら押し出してよい）
+			local shin = string.match(id, "^Iga2Shin") ~= nil
+				and id ~= "Iga2ShinDasshutsu"
+				and id ~= "Iga2ShinOiteMugen"
 			expect(Serifu.isMonogatari(id)).toBe(iga1 or shin)
 			if iga1 then
 				kazu += 1
@@ -396,6 +403,7 @@ test(
 			expect(Serifu.isMonogatari(entry.id)).toBe(true)
 		end
 		expect(Serifu.isMonogatari("Iga2ShinDasshutsu")).toBe(false)
+		expect(Serifu.isMonogatari("Iga2ShinOiteMugen")).toBe(false)
 		expect(Serifu.isMonogatari("DankaiIga2ShinShurai")).toBe(false)
 		expect(Serifu.isMonogatari("MokuhyoAun")).toBe(false)
 		for id in Serifu.monogatariIds do

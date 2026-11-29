@@ -1250,7 +1250,10 @@ test(
 		expect(sho).toBe(240)
 		expect(wa({ "TekiWana1", "TekiWana2", "TekiWana3" })).toBe(360)
 		expect(Haichi.heisuOf("Iga2Shin", "TekiWana1")).toBe(Haichi.heisuOf("Iga2Shin", "TekiGanziAto"))
-		expect(machi).toBe(820 + 360)
+		-- 無限の追手の名の無い上忍の枠 2 つ（#212。追手と同じ 100 ずつ。出るたびにこの数で、出し直しでも同じ）で 200
+		expect(machi).toBe(820 + 360 + 200)
+		expect(Haichi.heisuOf("Iga2Shin", "TekiMugen1")).toBe(Haichi.heisuOf("Iga2Shin", "TekiOite1"))
+		expect(Haichi.heisuOf("Iga2Shin", "TekiMugen2")).toBe(Haichi.heisuOf("Iga2Shin", "TekiOite1"))
 		expect(wa({ "TekiOite1", "TekiOite2", "TekiOite3" })).toBe(300)
 		expect(wa({ "TekiGanzi", "TekiGoei1", "TekiGoei2" })).toBe(240)
 		expect(wa({ "TekiGanziAto", "TekiSakuyaAto", "TekiKohakuAto" })).toBe(280)

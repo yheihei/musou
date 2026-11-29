@@ -128,6 +128,33 @@ export type GunMokuhyo = {
 	shuryo: { string }?,
 }
 
+-- 無限の追手（#212。本人の依頼 2026-11-29「1分間に一回左側の敵拠点から、追手の上忍が無限にわいて来る。1人目の岩爺が
+-- 倒された後は、1分間に1回咲耶、こはくのどれかが…無限に来るようにしたい。重複出撃はなし」）。始まりの段が済んでから勝ちまで、
+-- 間隔（Config.luau の OiteMugen 節の Kankaku）ごとに、拠点から枠の部隊を 1 つ出し、いちばん近い出撃メンバーを追わせる。
+-- 敵の将は「イベント以外で再出撃しない」（Stages.luau の tekiHojuNashi）ので、その例外のイベントとしてここに書く。
+-- 判断は OiteMugen.luau（表の検査も）、動かすのは OiteMugenService
+-- - 枠は配置の上忍の率いる部隊（Haichi.luau）。待つ部隊（machi）なら最初はそのまま出し、率いる上忍が撃破された後は、
+--   同じ部隊 ID・同じ上忍で出撃する拠点から出し直す。開始時からいる部隊（最初の出会いの咲耶と狐白）も、撃破された後なら
+--   枠にできる（配置の拠点・兵数でなく、出撃する拠点と OiteMugen 節の Heisu で出し直す）
+-- - 出した枠の上忍が撃破されたら、残った兵は敗走する（枠をすぐ空ける。兵が残ったままだと同じ部隊 ID を使えない）
+-- - 同じ人物（Characters.honninOf が同じ上忍。別の出会いの ID も含む）が戦場に生きて出ている間は、その枠を出さない
+export type OiteMugen = {
+	-- 出撃する拠点
+	kyoten: string,
+	-- この段が済んだら始める
+	hajime: string,
+	-- この上忍が撃破されるまでは mumei の枠、撃破された後は namae の枠から出す
+	kirikae: string,
+	-- 名の無い上忍の枠（部隊 ID。並べた順に空いた枠を使う。同時に出る数の上限は OiteMugen 節の MumeiMax）
+	mumei: { string },
+	-- 名のある人物の枠（部隊 ID。並べた順に交互に出し、出せない枠は飛ばす。全部出せなければその回は出さない）
+	namae: { string },
+	-- namae の枠が出撃する時に出す台詞（話者・表情・台詞 ID。話者は出撃する枠の人物でなくてよい）。省くと出さない
+	serifu: { speaker: string, hyojo: RemoteSchema.Hyojo, id: string }?,
+	-- 出撃する拠点が枠の軍の拠点でなくなっても（相手の軍に落とされても）出すか。省くと、枠の軍の拠点である間だけ出す
+	dareNoKyotenDemo: boolean?,
+}
+
 export type Teigi = {
 	dan: { Dan },
 	-- 最後の段が済んだときの勝ちの理由
@@ -136,6 +163,8 @@ export type Teigi = {
 	-- 付いてくる人物を独立した軍団として動かす、段ごとの目標（段 ID → 目標）。書くと、助けた後の人物はリーダーを追わず、
 	-- 今の段の目標の拠点へ自分の部隊と歩く（直接は移さない）。書くなら全部の段に書く。省くと今までどおりリーダーを追う
 	gunMokuhyo: { [string]: GunMokuhyo }?,
+	-- 無限の追手（#212）。省くと出さない
+	oiteMugen: OiteMugen?,
 }
 
 -- 1回の出撃の記録
@@ -265,6 +294,21 @@ local definitions: { [string]: Teigi } = {
 			},
 		},
 		shori = "Dasshutsu",
+		-- 無限の追手（#212。本人の依頼 2026-11-29）。襲来の段が済んだ時（追手 3 隊が一の砦から出る時。最初の 1 回）から、
+		-- 八の砦（本人の答え「左側の敵拠点」）から 60 秒に 1 回。五の砦の岩爺（本人の答え「1 人目の岩爺」）を倒すまでは
+		-- 名の無い上忍、倒した後は咲耶と狐白を交互に（最初の出会いの 2 人を、同じ体・型のまま八の砦から出し直す。兵は 80）。
+		-- 七の砦の 2 度目の咲耶・狐白（KariSakuyaAto・KariKohakuAto）が生きて出ている間は、同じ人物を出さない。
+		-- 咲耶か狐白が出る時は、どちらの回も狐白が一言（Serifu.luau の Iga2ShinOiteMugen）。
+		-- 八の砦が敵軍の拠点でなくなったら出さない（味方の軍団は八の砦を目指さないので、落とすのはプレイヤーだけ。
+		-- gunMokuhyo の並びに八の砦は無い）
+		oiteMugen = {
+			kyoten = "Toride8",
+			hajime = "Shurai",
+			kirikae = "KariGanzi",
+			mumei = { "TekiMugen1", "TekiMugen2" },
+			namae = { "TekiSakuya", "TekiKohaku" },
+			serifu = { speaker = "KariKohaku", hyojo = "Tsujo", id = "Iga2ShinOiteMugen" },
+		},
 		tsuiju = {
 			{ id = "KariRei", kyoten = "MikataKyoten", dan = "Shurai", kakomare = true },
 			{ id = "KariYui", kyoten = "Toride5", dan = "GobanGekiha", kakomare = true },
@@ -901,6 +945,19 @@ function Dankai.check(
 					end
 				else
 					table.insert(problems, `{stageId} の段 {dan.id} の効果 {tostring(koka.shurui)} は無い`)
+				end
+			end
+		end
+		-- 無限の追手（#212）の枠の待つ部隊は、段の効果でなく無限の追手が出す（表の検査は OiteMugen.check）
+		local oite = teigi.oiteMugen
+		if oite then
+			for _, narabi in { oite.mumei, oite.namae } do
+				for _, id in narabi do
+					if dasu[id] then
+						table.insert(problems, `{stageId} の無限の追手の枠 {id} を段 {dasu[id]} でも出す`)
+					elseif machi[id] ~= nil then
+						dasu[id] = oite.hajime
+					end
 				end
 			end
 		end

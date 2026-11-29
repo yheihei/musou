@@ -401,6 +401,27 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "丙",
 	},
+	-- 無限の追手（#212。本人の依頼 2026-11-29「1分間に一回左側の敵拠点から、追手の上忍が無限にわいて来る」。Dankai.luau の
+	-- oiteMugen）の名の無い上忍の枠（追手甲〜丙と同じ体・型）。倒されたら同じ ID で出し直すので、同時に出る数だけ持つ。
+	-- 五の砦の岩爺を倒した後に出る咲耶と狐白は、最初の出会いの ID（KariSakuya・KariKohaku）をそのまま出し直す
+	KariMugen1 = {
+		id = "KariMugen1",
+		displayName = "追手丁",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "丁",
+	},
+	KariMugen2 = {
+		id = "KariMugen2",
+		displayName = "追手戊",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "戊",
+	},
 	KariRei = {
 		id = "KariRei",
 		displayName = "令",

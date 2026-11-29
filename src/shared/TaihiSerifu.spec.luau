@@ -77,7 +77,20 @@ test(
 		for _, id in MUGON do
 			expect(Stages.mugonKa("Iga2Shin", id)).toBe(true)
 		end
-		for _, id in { "KariGoei1", "KariGoei2", "KariOite1", "KariOite2", "KariOite3", "Hayate", "KariRei" } do
+		-- 無限の追手の名の無い上忍（KariMugen1・2。#212）も、追手と同じく黙らせない
+		for _, id in
+			{
+				"KariGoei1",
+				"KariGoei2",
+				"KariOite1",
+				"KariOite2",
+				"KariOite3",
+				"KariMugen1",
+				"KariMugen2",
+				"Hayate",
+				"KariRei",
+			}
+		do
 			expect(Stages.mugonKa("Iga2Shin", id)).toBe(false)
 		end
 		expect(#((Stages.get("Iga2Shin") :: Stages.Stage).mugon :: { string })).toBe(#MUGON)

@@ -103,6 +103,10 @@ local definitions: { [string]: string } = {
 	Iga2ShinKaishi7 = "令さまたちが城のあちこちで囲まれている！ 一人ずつ救い出せ！",
 	-- 最初の狐白に近づいたときの一言（本人の依頼 2026-11-24）
 	Iga2ShinKohakuSoguu = "邪魔。どいて。",
+	-- 無限の追手（Dankai.luau の oiteMugen）の咲耶か狐白が八の砦から出撃する時の、狐白の一言（#212 の本人の依頼 2026-11-29
+	-- 「出撃のときにこはくのセリフで『逃げても無駄。兵はまだまだある』みたいなセリフを吐かせて」。咲耶が出る回も狐白が言う）。
+	-- 出撃のたびに出るので、物語の行（monogatariIds）には入れない
+	Iga2ShinOiteMugen = "逃げても無駄。兵はまだまだある。",
 	-- 苦戦の一言（囲まれている 4 人が、助けられる前に体力の半分を切ったときに 1 回ずつ。早く助ければ出ない）
 	Iga2ShinKusenRei = "くっ…この数、一人では…！",
 	Iga2ShinKusenYui = "巻物は渡さない…！ でも、もう持たない…！",
@@ -247,6 +251,8 @@ end
 local MUGON_NO_HITOKOTO: { [string]: boolean } = {
 	Iga2ShinKaishi3 = true,
 	Iga2ShinKohakuSoguu = true,
+	-- 無限の追手の出撃の時の一言（#212。本人の依頼 2026-11-29）
+	Iga2ShinOiteMugen = true,
 }
 
 -- 台詞 ID の行を、ステージで黙らせる人物が話者にできるか。無言の字幕か、台本が書いた一言だけ

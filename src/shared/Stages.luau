@@ -249,6 +249,9 @@ local definitions: { [string]: Stage } = {
 			"KariGanziGen1",
 			"KariGanziGen2",
 			"KariGanziGen3",
+			-- 無限の追手（#212。Dankai.luau の oiteMugen）の名の無い上忍の枠
+			"KariMugen1",
+			"KariMugen2",
 		},
 		kukaku = "Iga2Shin",
 		eventScenes = {},
@@ -258,7 +261,8 @@ local definitions: { [string]: Stage } = {
 		-- やりにくい」）。拠点の広場とつながりの道の外側に、出撃の間だけ柵と石垣を置く（伊賀1 と同じ仕組み・同じ値）。
 		-- 兵站だけのつながりは道ではないので、通路にならない
 		michiShoheki = true,
-		-- 敵軍の将は予備兵なし（倒したら戻らず、増援も出ない）。拠点の守備は伊賀1 と同じく無償で補充される
+		-- 敵軍の将は予備兵なし（倒したら戻らず、増援も出ない）。拠点の守備は伊賀1 と同じく無償で補充される。
+		-- 例外のイベントは、八の砦から出る無限の追手だけ（#212 の本人の依頼 2026-11-29。Dankai.luau の oiteMugen）
 		tekiHojuNashi = true,
 		-- 首領ハヤテは本陣にとどまらず、リーダーに付いて救出へ行く
 		shuryoDoko = true,

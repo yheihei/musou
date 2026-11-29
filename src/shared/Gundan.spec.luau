@@ -2495,3 +2495,115 @@ test(
 		end
 	end
 )
+
+test(
+	"無限の追手（#212）: 退場した上忍の軍団は、同じ部隊 ID で出し直せて、総兵力は出した分だけ増える。退場していなければ出し直せない",
+	function()
+		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		local state = Gundan.forStage("Iga2Shin", PARAMS) :: Gundan.State
+		-- 名の無い上忍の枠は待つ部隊で、最初は段の効果の部隊と同じく dasuMachi で出す。まだ帳簿に無い軍団は出し直せない
+		expect(Gundan.dashinaosu(state, "TekiMugen1", "TekiMugen1", 100) ~= nil).toBe(true)
+		expect(Gundan.dasuMachi(state, haichi, "TekiMugen1", PARAMS)).toBe(nil)
+		local gundan = getOf(state, "TekiMugen1")
+		expect(gundan.gekihaHaiso).toBe(nil)
+		expect(Gundan.setGekihaHaiso(state, "TekiMugen1", true)).toBe(true)
+		expect(gundan.gekihaHaiso).toBe(true)
+		expect(Gundan.setGekihaHaiso(state, "Inai", true)).toBe(false)
+		expect(Gundan.setGekihaHaiso(state, "Teki8", true)).toBe(false)
+		local mae = Gundan.soheiryokuOf(state, "Tekigun")
+		-- 健在の間は出し直せない
+		expect(Gundan.dashinaosu(state, "TekiMugen1", "TekiMugen1", 100) ~= nil).toBe(true)
+		-- 上忍が撃破されると、呼ぶ側が先に残った部隊を敗走で外す（GundanService.onDefeated）。軍団はその場で退場する
+		expect(Gundan.removeButai(state, "TekiMugen1", "Haiso")).toBe(100)
+		expect(gundan.jotai).toBe("Totsugeki")
+		local jotai, counted = Gundan.gekiha(state, "TekiMugen1", 100)
+		expect(jotai).toBe("Taijo")
+		expect(counted).toBe(true)
+		expect(Gundan.soheiryokuOf(state, "Tekigun")).toBe(mae - 100)
+		expectKensaOk(state)
+		-- 兵数が無ければ出し直せない
+		expect(Gundan.dashinaosu(state, "TekiMugen1", "TekiMugen1", 0) ~= nil).toBe(true)
+		-- 出し直す。健在で部隊を率い、予備兵は無く、開始時の残兵力が出した分だけ増える
+		expect(Gundan.dashinaosu(state, "TekiMugen1", "TekiMugen1", 100)).toBe(nil)
+		expect(gundan.jotai).toBe("Kenzai")
+		expect(gundan.butai).toBe("TekiMugen1")
+		expect(gundan.heisu).toEqual({ TekiMugen1 = 100 })
+		expect(gundan.yobihei).toBe(0)
+		expect(gundan.shoki).toBe(200)
+		expect(gundan.sonmo.Haiso).toBe(100)
+		expect(gundan.gekihaHaiso).toBe(true)
+		expect(gundan.dashinaoshi).toBe(1)
+		expect(Gundan.ofButai(state, "TekiMugen1")).toBe(gundan)
+		expect(Gundan.ofJonin(state, "KariMugen1")).toBe(gundan)
+		expect(Gundan.soheiryokuOf(state, "Tekigun")).toBe(mae)
+		expectKensaOk(state, nil)
+		-- 続けては出し直せない（もう健在）
+		expect(Gundan.dashinaosu(state, "TekiMugen1", "TekiMugen1", 100) ~= nil).toBe(true)
+		-- もう 1 度倒して出し直しても、帳簿は合ったまま
+		expect(Gundan.removeButai(state, "TekiMugen1", "Haiso")).toBe(100)
+		expect(Gundan.gekiha(state, "TekiMugen1", 200)).toBe("Taijo")
+		expect(Gundan.dashinaosu(state, "TekiMugen1", "TekiMugen1", 100)).toBe(nil)
+		expect(gundan.dashinaoshi).toBe(2)
+		expect(gundan.shoki).toBe(300)
+		expectKensaOk(state)
+	end
+)
+
+test(
+	"無限の追手（#212）: 最初の出会いの咲耶の軍団は、兵が残っている間は出し直せず、残りを敗走で外して退場した後に、別の兵数で出し直せる",
+	function()
+		local state = Gundan.forStage("Iga2Shin", PARAMS) :: Gundan.State
+		local gundan = getOf(state, "TekiSakuya")
+		local heisu = Haichi.heisuOf("Iga2Shin", "TekiSakuya") :: number
+		-- 最初の出会いは今までどおり（印が無い）。撃破されても残った兵は戦い続け、軍団は予備兵なしの再起待ち
+		expect(gundan.gekihaHaiso).toBe(nil)
+		expect(Gundan.gekiha(state, "TekiSakuya", 100)).toBe("Saikimachi")
+		expect(gundan.heisu.TekiSakuya).toBe(heisu)
+		expect(Gundan.dashinaosu(state, "TekiSakuya", "TekiSakuya", 80) ~= nil).toBe(true)
+		-- 残った兵を片付ける（敗走）と退場する
+		expect(Gundan.removeButai(state, "TekiSakuya", "Haiso")).toBe(heisu)
+		expect(gundan.jotai).toBe("Taijo")
+		-- 出し直しは、配置の兵数（120）でなく渡した兵数（80）
+		expect(Gundan.dashinaosu(state, "TekiSakuya", "TekiSakuya", 80)).toBe(nil)
+		expect(gundan.jotai).toBe("Kenzai")
+		expect(gundan.heisu).toEqual({ TekiSakuya = 80 })
+		expect(gundan.saihenMax).toBe(80)
+		expect(gundan.shoki).toBe(heisu + 80)
+		expect(gundan.gekihaHaiso).toBe(true)
+		expect(gundan.saikiNashi).toBe(true)
+		expect(gundan.gekihaAt).toBe(nil)
+		expect(gundan.reason).toBe(nil)
+		expectKensaOk(state)
+		-- 出し直した後の撃破: 残った部隊を敗走で外してから gekiha で、その場で退場（再起待ちにならない）
+		expect(Gundan.removeButai(state, "TekiSakuya", "Haiso")).toBe(80)
+		local jotai, counted = Gundan.gekiha(state, "TekiSakuya", 300)
+		expect(jotai).toBe("Taijo")
+		expect(counted).toBe(true)
+		expectKensaOk(state)
+		-- 首領・守備の軍団は出し直せない。ほかの軍団の部隊 ID も使えない
+		expect(Gundan.dashinaosu(state, "Teki8", "Teki8", 45) ~= nil).toBe(true)
+		expect(Gundan.dashinaosu(state, "TekiSakuya", "TekiKohaku", 80) ~= nil).toBe(true)
+		expect(gundan.jotai).toBe("Taijo")
+	end
+)
+
+test(
+	"無限の追手（#212）: 残った兵が敗走する印のある軍団は、予備兵を持つ軍でも撃破で予備兵を損耗にして再起しない",
+	function()
+		local state = newState()
+		local gundan = getOf(state, "TJonin")
+		expect(gundan.yobihei).toBe(60)
+		expect(Gundan.setGekihaHaiso(state, "TJonin", true)).toBe(true)
+		expect(Gundan.removeButai(state, "TJonin", "Haiso")).toBe(30)
+		-- 予備兵が残っているので増援
+		expect(gundan.jotai).toBe("Zoen")
+		expect(Gundan.gekiha(state, "TJonin", 10)).toBe("Taijo")
+		expect(gundan.yobihei).toBe(0)
+		expect(gundan.sonmo.Haiso).toBe(90)
+		expect(Gundan.isSaikiReady(gundan, 10 + PARAMS.SaikiDelay, PARAMS)).toBe(false)
+		expectKensaOk(state)
+		-- 印を外せる
+		expect(Gundan.setGekihaHaiso(state, "TJonin", false)).toBe(true)
+		expect(gundan.gekihaHaiso).toBe(nil)
+	end
+)

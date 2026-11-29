@@ -1394,6 +1394,14 @@ function HoshinService.overridePosition(butaiId: string, position: Butai.Point, 
 	return true
 end
 
+-- 部隊 butaiId を今、位置へ向かわせているなら（overridePosition）、その位置。向かわせていなければ nil（#212 の無限の追手が、
+-- 追う先を書き直すかを決めるのに使う）
+function HoshinService.overrideIchiOf(butaiId: string): Butai.Point?
+	local override = overrides[butaiId]
+	local position = if override then override.position else nil
+	return if position then { x = position.x, z = position.z } else nil
+end
+
 -- 差し替えた目的地を外し、次の判断から方針に戻す。前の判断は引き継がない。次の判断までの理由は Hoshin.releasedRiyuOf
 -- （方針で動く部隊は選び直し、判断を止めていればその場で止めて停止中、方針で動かさない部隊は無し）で、外した差し替えの
 -- 理由（再編・再編中断など）と目指す拠点を残さない。差し替えていなければ何もせず false

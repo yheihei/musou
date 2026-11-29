@@ -143,6 +143,9 @@ local KUMI_OF: { [string]: string } = {
 	KariOite1 = "Fuma",
 	KariOite2 = "Fuma",
 	KariOite3 = "Fuma",
+	-- 無限の追手（#212）の名の無い上忍の枠
+	KariMugen1 = "Fuma",
+	KariMugen2 = "Fuma",
 }
 
 TaihiSerifu.kumi = KUMI

@@ -366,8 +366,8 @@ test(
 			kazu += 1
 		end
 		expect(kazu).toBe(7)
-		-- 岩爺の護衛と追手は下忍の体のまま
-		for _, id in { "KariGoei1", "KariGoei2", "KariOite1", "KariOite2", "KariOite3" } do
+		-- 岩爺の護衛と追手（無限の追手の名の無い上忍も。#212）は下忍の体のまま
+		for _, id in { "KariGoei1", "KariGoei2", "KariOite1", "KariOite2", "KariOite3", "KariMugen1", "KariMugen2" } do
 			expect(karada[id]).toBe(nil)
 		end
 	end

@@ -2514,6 +2514,9 @@ local SNAPSHOT = {
 				TekiWana1 = 120,
 				TekiWana2 = 120,
 				TekiWana3 = 120,
+				-- 無限の追手（#212）の名の無い上忍の枠。追手と同じ
+				TekiMugen1 = 100,
+				TekiMugen2 = 100,
 			},
 			Test = {
 				Mikata1 = 30,
@@ -3516,6 +3519,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Mokuhyo = Config.Mokuhyo
 	-- 段階の目標（#159。灰箱の仮の値。値は Dankai.spec.luau が確かめる）
 	SNAPSHOT.Dankai = Config.Dankai
+	-- 無限の追手（#212。仮の値。値は OiteMugen.spec.luau が確かめる）
+	SNAPSHOT.OiteMugen = Config.OiteMugen
 	-- 門（#159。灰箱の仮の値。値は Mon.spec.luau が確かめる）
 	SNAPSHOT.Mon = Config.Mon
 	-- 味方軍の前線の拠点の危機の案内（#134。値は KyotenKiki.spec.luau が確かめる）

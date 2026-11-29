@@ -1,0 +1,550 @@
+--!strict
+-- 無限の追手（#212。本人の依頼 2026-11-29「伊賀2、もう少し敵に追われる感じを出したい。1分間に一回左側の敵拠点から、追手の
+-- 上忍が無限にわいて来る。1人目の岩爺が倒された後は、1分間に1回咲耶、こはくのどれかが左側の敵拠点から無限に来るように
+-- したい。重複出撃はなし。出撃のときにこはくのセリフで…」）を戦場につなぐ。表は ReplicatedStorage.Shared.Dankai の
+-- oiteMugen、判断は Shared.OiteMugen、数値は Config.luau の OiteMugen 節。ステージ ID では分けない（表のあるステージで動く）。
+-- 敵の将は「イベント以外で再出撃しない」（Stages.luau の tekiHojuNashi）ので、その例外のイベント。
+--
+-- - 表のあるステージへ出撃したら（StageService.started）記録を作り、ロビーへ戻ったら手放す
+-- - 始まりの段が済んだら（DankaiService.sunda）数え始め、戦闘のフェーズの間、間隔ごとに 1 回判断する（OiteMugen.susumu）
+-- - 出す枠の部隊を、出撃する拠点に出す
+--   - まだ出していない待つ部隊は、段の効果 Shutsugen と同じ順（ButaiService.dasuMachi → GundanService.dasuMachi →
+--     JoninService.tochaku）
+--   - 上忍が倒された枠は、同じ部隊 ID・同じ上忍で出し直す（GundanService.dashinaosu で帳簿を健在へ戻し、同じ兵数の部隊を
+--     作り、JoninService.saiki と setButai で上忍を体力いっぱいで戻して率いさせる。再起の仕組みをそのまま使うので、上忍の
+--     個体は今までどおり出る）
+--   - どちらも、軍団に「上忍が撃破されたら残った兵が敗走する」印を付ける（GundanService.setGekihaHaiso）。倒すと軍団が
+--     その場で退場して「〜を撃破！」が出て、枠が空く
+-- - 上忍が倒れて兵だけ残った枠（最初の出会いの咲耶・狐白の残兵）は、番が来たら先に片付け（GundanService.haisoSaseru。
+--   残りは敗走の損耗。兵が尽きた扱いで「〜を撃破！」が出る）、待ち（AkiMachi）の後に出し直す。外した判断の中では作り直さない
+--   （外した部隊の下忍の個体が消える前に、同じ部隊 ID を使い直さない）
+-- - 出した枠の部隊は、上忍が生きている間、いちばん近い出撃メンバーの今の位置へ向かわせる（HoshinService.overridePosition。
+--   見直すのは OiKankaku ごと。道の障壁を置いている間は ButaiService が道筋を通す）。閉じた門の向こうのメンバーへは、
+--   門の手前で待つ（OiteMugen.oisakiOf）。上忍の個体は、部隊の位置の周りで近くのプレイヤーを狙う今までの動きのまま
+--   （JoninKotaiService は変えていない）
+-- - 兵を失って単騎になった上忍（部隊は兵が 0 になると消える）にも、同じ先を追わせる（OiteMugen 節の TankiOu）。秘計の挑発と
+--   同じく、上忍の目的地を差し替える（JoninService.overrideMokutekichi。個体が出ていれば個体が、出ていなければデータが
+--   歩く）。追わせないと、今までの単騎の判断で味方軍の拠点へ離れ、生きている間は枠を空けないので次の出撃が止まる。
+--   プレイヤーの挑発が掛かっている間は挑発の先が効き、解けたら追う先を書き直す。ミニマップの理由は「挑発」と出る
+-- - 名のある人物の枠が出た時に、表の台詞を出撃メンバーへ 1 本送る（SerifuService.play。狐白の一言）
+-- - 段・門・勝ちの条件・砦の兵・付いてくる人物は変えない
+--
+-- 窓口
+-- - DumpOiteMugen で、次の判断までの秒・出した回数・最後に出した部隊・見送った理由・枠ごとの様子と追う先・記録を JSON で返す
+-- - SusumeOiteMugen で、待たずに今すぐ判断する（出す・片付ける・待つ・見送るのどれかを起こして、その結果を返す）
+
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Characters = require(ReplicatedStorage.Shared.Characters)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Dankai = require(ReplicatedStorage.Shared.Dankai)
+local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local OiteMugen = require(ReplicatedStorage.Shared.OiteMugen)
+local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local Stages = require(ReplicatedStorage.Shared.Stages)
+local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local ButaiService = require(script.Parent.ButaiService)
+local DankaiService = require(script.Parent.DankaiService)
+local GundanService = require(script.Parent.GundanService)
+local HoshinService = require(script.Parent.HoshinService)
+local JoninService = require(script.Parent.JoninService)
+local KukakuService = require(script.Parent.KukakuService)
+local KyotenService = require(script.Parent.KyotenService)
+local MonService = require(script.Parent.MonService)
+local SerifuService = require(script.Parent.SerifuService)
+local StageService = require(script.Parent.StageService)
+
+local OiteMugenService = {}
+
+-- 判断を進める間隔（秒。間隔は実際にたった秒で数える）
+local TICK = 0.5
+-- 窓口に残す記録の件数（新しいものを残す）
+local KIROKU_MAX = 40
+
+-- この出撃の記録
+type Shutsugeki = {
+	stageId: string,
+	partySize: number,
+	teigi: Dankai.OiteMugen,
+	hyo: OiteMugen.WakuHyo,
+	state: OiteMugen.State,
+	hajime: number,
+	-- 出して、上忍が生きている枠（部隊 ID）。追わせる
+	dashita: { [string]: boolean },
+	-- 部隊 ID から引く、部隊を外した時刻（os.clock。上忍の撃破で敗走した・片付けた）
+	hazushita: { [string]: number },
+	-- 片付けても空かなかった枠（部隊 ID。帳簿と戦場が食い違っている。選ばない）
+	fumei: { [string]: boolean },
+	-- 上忍 ID から引く、単騎で追わせている上忍の追う先（OiKankaku ごとに書き直す。差し替えた目的地の関数が読む）
+	tankiSaki: { [string]: OiteMugen.Ten },
+	-- 出し直した数（出す位置をずらすのに使う）
+	naoshi: number,
+	-- 追う先を次に見直すまでの秒
+	oiNokori: number,
+	kiroku: { { at: number, dekigoto: string, id: string } },
+}
+
+-- 表のあるステージに出撃している間の記録。無いステージとロビーでは nil
+local current: Shutsugeki? = nil
+
+local function nokosu(c: Shutsugeki, dekigoto: string, id: string)
+	table.insert(c.kiroku, { at = math.round((os.clock() - c.hajime) * 10) / 10, dekigoto = dekigoto, id = id })
+	while #c.kiroku > KIROKU_MAX do
+		table.remove(c.kiroku, 1)
+	end
+end
+
+-- 枠の全部（名の無い枠、名のある枠の順）
+local function wakuList(c: Shutsugeki): { OiteMugen.Waku }
+	local result = table.clone(c.hyo.mumei)
+	for _, waku in c.hyo.namae do
+		table.insert(result, waku)
+	end
+	return result
+end
+
+-- 枠の今の様子（OiteMugen.luau の WakuJotai）。分からなければ nil（選ばない）
+local function wakuJotaiOf(c: Shutsugeki, waku: OiteMugen.Waku): OiteMugen.WakuJotai?
+	if JoninService.isTochakuMachi(waku.jonin) then
+		return "Machi"
+	end
+	local jonin = JoninService.get(waku.jonin)
+	if not jonin or c.fumei[waku.butai] then
+		return nil
+	end
+	if not Jonin.isDefeated(jonin) then
+		return "Deteiru"
+	end
+	local jotai = GundanService.jotaiOf(waku.butai)
+	if jotai == nil then
+		return nil
+	end
+	-- 上忍は倒れたが、同じ ID の部隊が残っているか、軍団が退場していない（兵が残っている）
+	if ButaiService.get(waku.butai) or jotai ~= "Taijo" then
+		return "Nokori"
+	end
+	local at = c.hazushita[waku.butai]
+	if at and os.clock() - at < Config.OiteMugen.AkiMachi then
+		return "Katazuke"
+	end
+	return "Aki"
+end
+
+-- 判断に渡す今の様子
+local function jokyoOf(c: Shutsugeki): OiteMugen.Jokyo
+	local waku: { [string]: OiteMugen.WakuJotai } = {}
+	local gun = nil
+	for _, item in wakuList(c) do
+		local jotai = wakuJotaiOf(c, item)
+		if jotai then
+			waku[item.butai] = jotai
+		end
+		gun = gun or item.gun
+	end
+	local ikiteru: { [string]: boolean } = {}
+	for _, jonin in JoninService.list() do
+		if not Jonin.isDefeated(jonin) then
+			ikiteru[Characters.honninOf(jonin.id)] = true
+		end
+	end
+	local kyoten = KyotenService.get(c.teigi.kyoten)
+	local kirikae = JoninService.get(c.teigi.kirikae)
+	return {
+		sentoChu = StageService.getPhase() == "Battle",
+		kyotenAri = kyoten ~= nil and kyoten.gun == gun,
+		-- 待っている（まだ出ていない）切り替えの上忍は JoninService にいないので false
+		kirikae = kirikae ~= nil and Jonin.isDefeated(kirikae) and not JoninService.isKieta(c.teigi.kirikae),
+		waku = waku,
+		ikiteru = ikiteru,
+	}
+end
+
+-- 倒れていない出撃メンバーの位置
+local function memberIchi(): { OiteMugen.Ten }
+	local result: { OiteMugen.Ten } = {}
+	for _, member in StageService.getMembers() do
+		local character = member.Character
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then
+			table.insert(result, { x = root.Position.X, z = root.Position.Z })
+		end
+	end
+	return result
+end
+
+-- 閉じている門（Haichi の shikenMejirushi の mon）の口の中心の、ワールドの位置。壁は東西に区画を端から端まで仕切る
+-- （TsuijuService の tojitaMon と同じ引き方）
+local function tojitaMon(stageId: string): { OiteMugen.Ten }
+	local result: { OiteMugen.Ten } = {}
+	local stage = Stages.get(stageId)
+	local haichi = Haichi.get(stageId)
+	local mejirushi = if haichi then haichi.shikenMejirushi else nil
+	local bounds = if stage then KukakuService.bounds(stage.kukaku) else nil
+	if mejirushi and mejirushi.mon and bounds then
+		for _, mon in mejirushi.mon do
+			if MonService.isAki(mon.id) == false then
+				table.insert(result, { x = bounds.Position.X + mon.x, z = bounds.Position.Z + mon.z })
+			end
+		end
+	end
+	return result
+end
+
+-- 兵を失って単騎になった上忍 jonin に、いちばん近い出撃メンバーを追わせる（先頭のコメント）。追う先は覚えておき、
+-- 差し替えた目的地の関数はそれを返す。ほかの差し替え（プレイヤーの挑発）が掛かっている間は、先だけを覚え直す
+local function ouTanki(c: Shutsugeki, jonin: Jonin.Jonin, members: { OiteMugen.Ten }, mon: { OiteMugen.Ten })
+	local saki = OiteMugen.oisakiOf(jonin.position, members, mon, Config.OiteMugen.MonMae)
+	if saki then
+		c.tankiSaki[jonin.id] = saki
+	end
+	if JoninService.isOverridden(jonin.id) then
+		return
+	end
+	local id = jonin.id
+	local okita = JoninService.overrideMokutekichi(id, function(): OiteMugen.Ten?
+		-- 出撃が替わった後に残った関数は、とどまらせる（差し替えは倒れた時と出撃のたびに外れる）
+		return if current == c then c.tankiSaki[id] else nil
+	end)
+	if okita then
+		nokosu(c, "TankiOu", id)
+	end
+end
+
+-- 出して上忍が生きている枠の部隊を、いちばん近い出撃メンバーへ向かわせる。sugu は、前に書いた先からの動きを見ずに書くか
+local function ou(
+	c: Shutsugeki,
+	waku: OiteMugen.Waku,
+	members: { OiteMugen.Ten },
+	mon: { OiteMugen.Ten },
+	sugu: boolean
+)
+	local butai = ButaiService.get(waku.butai)
+	local jonin = JoninService.get(waku.jonin)
+	if not jonin or Jonin.isDefeated(jonin) then
+		return
+	end
+	if not butai or jonin.butai ~= waku.butai then
+		-- 兵を失って単騎になった上忍（率いる部隊が消えた）
+		if Config.OiteMugen.TankiOu and not butai and jonin.butai == nil then
+			ouTanki(c, jonin, members, mon)
+		end
+		return
+	end
+	local saki = OiteMugen.oisakiOf(butai.position, members, mon, Config.OiteMugen.MonMae)
+	if not saki then
+		return
+	end
+	local mae = if sugu then nil else HoshinService.overrideIchiOf(waku.butai)
+	if OiteMugen.naosuKa(mae, saki, Config.OiteMugen.OiNaoshi) then
+		HoshinService.overridePosition(waku.butai, saki)
+	end
+end
+
+-- 出している枠の全部の追う先を見直す
+local function ouZenbu(c: Shutsugeki)
+	if next(c.dashita) == nil then
+		return
+	end
+	local members = memberIchi()
+	if #members == 0 then
+		return
+	end
+	local mon = tojitaMon(c.stageId)
+	for _, waku in wakuList(c) do
+		if c.dashita[waku.butai] then
+			ou(c, waku, members, mon, false)
+		end
+	end
+end
+
+-- 枠 waku を出撃する拠点に出す。出せたら true
+local function dasu(c: Shutsugeki, waku: OiteMugen.Waku): boolean
+	local machi = JoninService.isTochakuMachi(waku.jonin)
+	if machi then
+		-- まだ出していない待つ部隊: 段の効果 Shutsugen と同じ順（DankaiService の okosuKoka）
+		local butai = ButaiService.dasuMachi(waku.butai)
+		if not butai then
+			warn(`[OiteMugen] 待つ部隊 {waku.butai} を出せなかった`)
+			return false
+		end
+		GundanService.dasuMachi(waku.butai, c.partySize)
+		JoninService.tochaku(waku.jonin)
+	else
+		-- 上忍が倒された枠: 同じ部隊 ID・同じ上忍で出し直す。帳簿を書く前に、出し直せる様子かを全部確かめる
+		local jonin = JoninService.get(waku.jonin)
+		local center = ButaiService.kyotenPosition(c.teigi.kyoten)
+		local heisu = OiteMugen.heisuOf(c.stageId, waku, c.partySize)
+		if
+			not jonin
+			or jonin.shuryo
+			or not Jonin.isDefeated(jonin)
+			or ButaiService.get(waku.butai)
+			or not center
+			or not heisu
+			or heisu <= 0
+		then
+			warn(`[OiteMugen] 枠 {waku.butai} を出し直せる様子でない`)
+			return false
+		end
+		if not GundanService.dashinaosu(waku.butai, heisu) then
+			warn(`[OiteMugen] 軍団 {waku.butai} を帳簿に出し直せなかった`)
+			return false
+		end
+		-- 続けて出す部隊が重ならないよう、出し直すたびに中心から東西へ少しずらす（ButaiService.dasuMachi と同じずらし方）
+		local zure = Config.Dankai.ShutsugenZure
+		local bango = c.naoshi % 4
+		local dx = if bango == 0 then 0 else (if bango % 2 == 1 then 1 else -1) * math.ceil(bango / 2) * zure
+		c.naoshi += 1
+		local butai = ButaiService.add({
+			id = waku.butai,
+			gun = waku.gun,
+			heisu = heisu,
+			position = { x = center.x + dx, z = center.z },
+			jonin = waku.jonin,
+			kyoten = c.teigi.kyoten,
+		})
+		if not butai then
+			-- 同じ ID の部隊がいないことは先に確かめてあるので、起きないはず。起きたら、この出撃ではこの枠を選ばない
+			-- （帳簿だけ健在の軍団が残る。窓口の DumpGundan の問題に出る）
+			c.fumei[waku.butai] = true
+			warn(`[OiteMugen] 部隊 {waku.butai} を作れなかった`)
+			return false
+		end
+		JoninService.saiki(waku.jonin, c.teigi.kyoten, { x = butai.position.x, z = butai.position.z }, 1)
+		JoninService.setButai(waku.jonin, waku.butai)
+	end
+	-- 倒したら残りの兵は敗走して、枠がすぐ空く
+	GundanService.setGekihaHaiso(waku.butai, true)
+	c.dashita[waku.butai] = true
+	c.hazushita[waku.butai] = nil
+	c.tankiSaki[waku.jonin] = nil
+	nokosu(c, if machi then "Dasu" else "Dashinaoshi", waku.butai)
+	print(
+		`[OiteMugen] {waku.butai}（{waku.jonin}）を {c.teigi.kyoten} から出した（{c.state.kaisu + 1} 回目）`
+	)
+	-- 方針の判断が先に別の拠点へ向かわせないよう、追う先をすぐ書く
+	ou(c, waku, memberIchi(), tojitaMon(c.stageId), true)
+	return true
+end
+
+-- 上忍が倒れて兵だけ残った枠の、残りの部隊を敗走で外す（枠を空ける）
+local function katazukeru(c: Shutsugeki, waku: OiteMugen.Waku)
+	local kazu = GundanService.haisoSaseru(waku.butai)
+	c.hazushita[waku.butai] = os.clock()
+	if kazu == 0 then
+		-- 外す部隊が無いのに空かない枠は、帳簿と戦場が食い違っている。繰り返さずに、選ぶのをやめる
+		c.fumei[waku.butai] = true
+		warn(
+			`[OiteMugen] 枠 {waku.butai} は片付ける部隊が無いのに空かない。この出撃では出さない`
+		)
+	end
+	nokosu(c, "Katazuke", `{waku.butai}:{kazu}`)
+end
+
+-- 判断の結果を起こし、何をしたかの文を返す
+local function okosu(c: Shutsugeki, handan: OiteMugen.Handan): string
+	local waku = handan.dasu
+	if waku then
+		if not dasu(c, waku) then
+			OiteMugen.shippai(c.state)
+			nokosu(c, "Shippai", waku.butai)
+			return `{waku.butai} を出せなかった`
+		end
+		OiteMugen.dashita(c.hyo, c.state, waku)
+		local serifu = c.teigi.serifu
+		if waku.namae and serifu then
+			local okutta = SerifuService.play(serifu.speaker, serifu.hyojo, serifu.id, StageService.getMembers())
+			nokosu(c, if okutta then "Serifu" else "SerifuShippai", serifu.id)
+		end
+		return `{waku.butai}（{waku.jonin}）を出した`
+	end
+	local katazuke = handan.katazuke
+	if katazuke then
+		katazukeru(c, katazuke)
+		return `{katazuke.butai} の残った兵を片付けた（{Config.OiteMugen.AkiMachi} 秒後にもう 1 度判断する）`
+	end
+	local matsu = handan.matsu
+	if matsu then
+		nokosu(c, "Matsu", matsu.butai)
+		return `{matsu.butai} は部隊を外したばかりなので待つ（{Config.OiteMugen.AkiMachi} 秒後にもう 1 度判断する）`
+	end
+	nokosu(c, "Miokuri", tostring(handan.miokuri))
+	return `見送った（{OiteMugen.miokuriBun(handan.miokuri) or "?"}）`
+end
+
+-- dt 秒進める
+local function step(dt: number)
+	local c = current
+	if not c or StageService.getPhase() ~= "Battle" then
+		return
+	end
+	local handan = OiteMugen.susumu(c.teigi, c.hyo, c.state, dt, jokyoOf(c))
+	if handan then
+		okosu(c, handan)
+	end
+	c.oiNokori -= dt
+	if c.oiNokori <= 0 then
+		c.oiNokori = Config.OiteMugen.OiKankaku
+		ouZenbu(c)
+	end
+end
+
+local function registerDebugCommands()
+	DebugCommand.register(
+		"DumpOiteMugen",
+		"",
+		"無限の追手（#212）の様子を JSON で返す。始まったか hajimatta・次の判断までの秒 nokori・出した回数 kaisu・最後に出した"
+			.. "部隊 saigo・最後の判断で見送った理由 miokuri と文 miokuriBun と回数 miokuriKaisu・名のある枠の次の番 junban・"
+			.. "切り替えの上忍が撃破されたか kirikae・出撃する拠点が枠の軍の拠点か kyotenAri・枠ごとの様子 waku（部隊 butai・"
+			.. "上忍 jonin・様子 jotai（Machi まだ出していない・Aki 出し直せる・Deteiru 出ている・Nokori 兵が残っている・"
+			.. "Katazuke 外したばかり）・軍団の状態 gundan・出す兵数 heisu と今の兵数 ima・追わせているか oi と部隊の今の位置 ichi と"
+			.. "追う先 saki・兵を失って単騎で追わせている上忍の位置 tankiIchi と追う先 tankiSaki）・"
+			.. "記録 kiroku（出撃からの秒 at・出来事 dekigoto・ID）",
+		function()
+			local c = current
+			if not c then
+				return HttpService:JSONEncode({ stage = StageService.getStage(), oiteMugen = false })
+			end
+			local function maru(value: number): number
+				return math.round(value * 10) / 10
+			end
+			local jokyo = jokyoOf(c)
+			local waku = {}
+			for _, item in wakuList(c) do
+				local butai = ButaiService.get(item.butai)
+				local saki = HoshinService.overrideIchiOf(item.butai)
+				local jonin = JoninService.get(item.jonin)
+				local tankiSaki = c.tankiSaki[item.jonin]
+				table.insert(waku, {
+					butai = item.butai,
+					jonin = item.jonin,
+					namae = item.namae,
+					jotai = jokyo.waku[item.butai],
+					gundan = GundanService.jotaiOf(item.butai),
+					heisu = OiteMugen.heisuOf(c.stageId, item, c.partySize),
+					ima = if butai then butai.heisu else nil,
+					oi = c.dashita[item.butai] == true,
+					ichi = if butai then { maru(butai.position.x), maru(butai.position.z) } else nil,
+					saki = if saki then { maru(saki.x), maru(saki.z) } else nil,
+					tankiIchi = if tankiSaki and jonin then { maru(jonin.position.x), maru(jonin.position.z) } else nil,
+					tankiSaki = if tankiSaki then { maru(tankiSaki.x), maru(tankiSaki.z) } else nil,
+				})
+			end
+			return HttpService:JSONEncode({
+				stage = c.stageId,
+				oiteMugen = true,
+				kyoten = c.teigi.kyoten,
+				hajimatta = c.state.hajimatta,
+				sentoChu = jokyo.sentoChu,
+				nokori = maru(c.state.nokori),
+				kankaku = Config.OiteMugen.Kankaku,
+				kaisu = c.state.kaisu,
+				saigo = c.state.saigo,
+				miokuri = c.state.miokuri,
+				miokuriBun = OiteMugen.miokuriBun(c.state.miokuri),
+				miokuriKaisu = c.state.miokuriKaisu,
+				junban = c.state.junban,
+				kirikae = jokyo.kirikae,
+				kyotenAri = jokyo.kyotenAri,
+				mumeiMax = Config.OiteMugen.MumeiMax,
+				waku = waku,
+				kiroku = c.kiroku,
+			})
+		end
+	)
+	DebugCommand.register(
+		"SusumeOiteMugen",
+		"",
+		"無限の追手（#212）の次の判断を、待たずに今すぐ起こす（始まりの段の前でも始める。戦闘のフェーズの間だけ）。出した・"
+			.. "残った兵を片付けた・待つ・見送ったのどれかを文で返す。次の判断は、出すか見送ったら間隔の後、片付けるか待つなら"
+			.. "AkiMachi 秒後",
+		function()
+			local c = current
+			if not c then
+				return "NoOiteMugen"
+			end
+			local handan = OiteMugen.imasugu(c.teigi, c.hyo, c.state, jokyoOf(c))
+			if not handan then
+				return "NotBattle"
+			end
+			return okosu(c, handan)
+		end
+	)
+end
+
+function OiteMugenService.start()
+	registerDebugCommands()
+	StageService.started:Connect(function(info: StageService.StartInfo)
+		local teigi = OiteMugen.teigiOf(info.stageId)
+		local hyo = OiteMugen.wakuOf(info.stageId)
+		if not teigi or not hyo then
+			current = nil
+			return
+		end
+		current = {
+			stageId = info.stageId,
+			partySize = info.partySize,
+			teigi = teigi,
+			hyo = hyo,
+			state = OiteMugen.new(),
+			hajime = os.clock(),
+			dashita = {},
+			hazushita = {},
+			fumei = {},
+			tankiSaki = {},
+			naoshi = 0,
+			oiNokori = Config.OiteMugen.OiKankaku,
+			kiroku = {},
+		}
+	end)
+	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
+		if next == "Lobby" then
+			current = nil
+		end
+	end)
+	-- 始まりの段が済んだら数え始める（窓口の SusumeDankai で進めたときも）
+	DankaiService.sunda:Connect(function(stageId: string, danId: string)
+		local c = current
+		if c and c.stageId == stageId and danId == c.teigi.hajime and not c.state.hajimatta then
+			OiteMugen.hajimeru(c.state)
+			nokosu(c, "Hajime", danId)
+			print(
+				`[OiteMugen] {stageId} の段 {danId} が済んだので数え始めた（{Config.OiteMugen.Kankaku} 秒ごと）`
+			)
+		end
+	end)
+	-- 出した枠の上忍が倒された。残った兵は GundanService が敗走で外すので、外した時刻を覚え、追わせるのをやめる
+	JoninService.defeated:Connect(function(id: string)
+		local c = current
+		if not c then
+			return
+		end
+		for _, waku in wakuList(c) do
+			if waku.jonin == id and c.dashita[waku.butai] then
+				c.dashita[waku.butai] = nil
+				c.hazushita[waku.butai] = os.clock()
+				c.tankiSaki[waku.jonin] = nil
+				nokosu(c, "Gekiha", waku.butai)
+			end
+		end
+	end)
+	task.spawn(function()
+		local mae = os.clock()
+		while true do
+			task.wait(TICK)
+			local now = os.clock()
+			local dt = now - mae
+			mae = now
+			-- 1 回の失敗で、判断の繰り返しを止めない
+			local ok, problem = pcall(step, dt)
+			if not ok then
+				warn(`[OiteMugen] 判断が失敗した: {problem}`)
+			end
+		end
+	end)
+end
+
+return OiteMugenService

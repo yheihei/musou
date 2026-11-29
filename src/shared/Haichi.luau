@@ -367,7 +367,8 @@ local definitions: { [string]: Haichi } = {
 --   外で待つアトザ（Dankai.luau の tsuiju）が六の門を開ける。九・十・十一の砦の位置と兵数は仮の値
 -- - 助ける 4 人は別々の拠点に立つ（Dankai.luau の tsuiju。令は味方拠点、結は五の砦、紫苑は九の砦、餡音は十の砦。#199）。
 --   三の砦と四の砦に人はいない（ふつうの敵軍の砦）
--- - 八の砦は地図にあるが、この回の段には使わない（PM判断「E8 has no required trigger」）
+-- - 八の砦は地図にあるが、この回の段には使わない（PM判断「E8 has no required trigger」）。襲来の段が済んだ後は、無限の追手が
+--   ここから出る（#212。本人の依頼 2026-11-29）
 -- - 位置・兵数・追手の数は仮の値。区画がプレースにできたら（#154）目印へ移し、shikenMejirushi を外す
 definitions.Iga2Shin = {
 	stageId = "Iga2Shin",
@@ -555,6 +556,27 @@ definitions.Iga2Shin = {
 			kyoten = "Toride11",
 			machi = true,
 			saikiNashi = true,
+		},
+		-- 無限の追手の名の無い上忍の枠（#212。本人の依頼 2026-11-29。八の砦から 60 秒に 1 回、出撃メンバーを追って出る。
+		-- 出す順と条件は Dankai.luau の oiteMugen、判断は OiteMugen.luau）。倒されたら再起せず、残った兵は敗走して
+		-- （出す時に OiteMugenService が軍団に印を付ける。Gundan.luau の gekihaHaiso）、次の出撃で同じ枠を出し直す。
+		-- 五の砦の岩爺を倒した後に出る咲耶と狐白は、上の最初の出会いの部隊（TekiSakuya・TekiKohaku）を八の砦から
+		-- 出し直す（新しい部隊は足さない）
+		{
+			id = "TekiMugen1",
+			gun = "Tekigun",
+			jonin = "KariMugen1",
+			hoshin = "Koryaku",
+			kyoten = "Toride8",
+			machi = true,
+		},
+		{
+			id = "TekiMugen2",
+			gun = "Tekigun",
+			jonin = "KariMugen2",
+			hoshin = "Koryaku",
+			kyoten = "Toride8",
+			machi = true,
 		},
 	},
 	koritsuKa = { "MikataKyoten", "DasshutsuChi" },

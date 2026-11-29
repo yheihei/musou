@@ -419,6 +419,12 @@ export type Gundan = {
 	saikiCount: number,
 	-- 上忍が撃破されたら再起させない軍団か（Haichi.luau の部隊の saikiNashi）。撃破の時に予備兵を損耗にする（gekiha）
 	saikiNashi: boolean?,
+	-- 上忍が撃破されたら、残った兵が敗走する軍団か（#212 の無限の追手。setGekihaHaiso・dashinaosu が付ける）。撃破の時に
+	-- 呼ぶ側（GundanService）が軍団の部隊を敗走で外すので、軍団はその場で退場し、同じ ID で出し直せる。予備兵も
+	-- 再起させない軍団と同じく損耗にする（gekiha）
+	gekihaHaiso: boolean?,
+	-- 退場した後に出し直した回数（dashinaosu。出し直したことが無ければ nil）
+	dashinaoshi: number?,
 	-- 再編で作った部隊 ID に振った番号
 	saihenCount: number,
 }
@@ -1477,7 +1483,7 @@ function Gundan.gekiha(state: State, gundanId: string, now: number): (Jotai?, bo
 	gundan.kikenAt = nil
 	-- 再起させない軍団（saikiNashi）は、残っていた予備兵を敗走の損耗にして再起の元を残さない。残った部隊がいれば下の
 	-- 「予備兵なしの再起待ち」になり（残った兵は戦い続ける）、その兵が尽きたら退場する。伏兵を持たない上忍なら予備兵は戻らない
-	if gundan.saikiNashi and gundan.yobihei > 0 then
+	if (gundan.saikiNashi or gundan.gekihaHaiso) and gundan.yobihei > 0 then
 		addSonmo(gundan, gundan.yobihei, "Haiso")
 		gundan.yobihei = 0
 	end
@@ -1492,6 +1498,55 @@ function Gundan.gekiha(state: State, gundanId: string, now: number): (Jotai?, bo
 		end
 	end
 	return gundan.jotai, true
+end
+
+-- 上忍の軍団 gundanId に、上忍が撃破されたら残った兵が敗走する印を付けるか外す（#212 の無限の追手）。上忍の軍団でなければ false
+function Gundan.setGekihaHaiso(state: State, gundanId: string, on: boolean): boolean
+	local gundan = state.gundan[gundanId]
+	if not gundan or gundan.kind ~= "Jonin" then
+		return false
+	end
+	gundan.gekihaHaiso = if on then true else nil
+	return true
+end
+
+-- 退場した上忍の軍団 gundanId を、兵 heisu の部隊 butaiId を率いる健在の軍団として出し直す（#212 の無限の追手。本人の依頼
+-- 2026-11-29「追手の上忍が無限にわいて来る」。敵の将は「イベント以外で再出撃しない」ので、その例外のイベントだけが呼ぶ）。
+-- 予備兵は持たせず、上忍が撃破されたら残った兵が敗走する印（gekihaHaiso）を付ける。開始時の残兵力に heisu を足すので、
+-- 総兵力は出した分だけ増える（損耗の合計は前の出撃の分を残す。残兵力 = 開始時 + 無償の兵 − 損耗 のまま）。
+-- 出し直せなければ理由の文を返す（退場していない・部隊 ID がもう帳簿にある・兵数が 0 以下・上忍の軍団でない）
+function Gundan.dashinaosu(state: State, gundanId: string, butaiId: string, heisu: number): string?
+	local gundan = state.gundan[gundanId]
+	if not gundan or gundan.kind ~= "Jonin" then
+		return `軍団 {gundanId} は上忍の軍団でない`
+	end
+	if gundan.jotai ~= "Taijo" or Gundan.zanheiryokuOf(gundan) > 0 or next(gundan.heisu) ~= nil then
+		return `軍団 {gundanId} は退場していない（{gundan.jotai}）`
+	end
+	local owner = state.butaiOf[butaiId]
+	if owner then
+		return `部隊 {butaiId} はもう軍団 {owner} に属する`
+	end
+	local value = count(heisu)
+	if value <= 0 then
+		return `軍団 {gundanId} を出し直す兵数が無い`
+	end
+	gundan.heisu = { [butaiId] = value }
+	state.butaiOf[butaiId] = gundan.id
+	gundan.butai = butaiId
+	gundan.zoen = {}
+	gundan.saihenMax = value
+	gundan.shoki += value
+	gundan.jotai = "Kenzai"
+	gundan.saihensaki = nil
+	gundan.reason = nil
+	gundan.chudan = nil
+	gundan.kikenAt = nil
+	gundan.gekihaAt = nil
+	gundan.saihenAt = nil
+	gundan.gekihaHaiso = true
+	gundan.dashinaoshi = (gundan.dashinaoshi or 0) + 1
+	return nil
 end
 
 -- 帰還・帰還不能・再編・再編中断の上忍の軍団の再編先を決め、状態を返す。kyotenId が nil なら帰還不能にし、理由 reason
@@ -2455,6 +2510,9 @@ function Gundan.describe(gundan: Gundan): { [string]: any }
 		zanheiryoku = Gundan.zanheiryokuOf(gundan),
 		-- 上忍が撃破されたら再起させない軍団か（Haichi.luau の saikiNashi。印が無ければ nil）
 		saikiNashi = gundan.saikiNashi,
+		-- 上忍が撃破されたら残った兵が敗走する軍団か（#212。印が無ければ nil）と、退場の後に出し直した回数（無ければ nil）
+		gekihaHaiso = gundan.gekihaHaiso,
+		dashinaoshi = gundan.dashinaoshi,
 		-- 開始時の残兵力と、定員（saihenMax。増援が目指す率いる兵の数。#134 の PM判断 2026-10-24 の倍率の確かめ用）
 		shoki = gundan.shoki,
 		-- 拠点が無償で出した兵の累計（KyotenHojuMugen。残兵力は shoki + musho − 損耗）

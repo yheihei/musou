@@ -161,6 +161,9 @@ return game:GetService("ServerStorage").DebugCommand:GetAttribute("Response")
 伊賀2 の新しい配置（`Iga2Shin`。#159）の門（区画を東西に仕切る壁と扉。位置は `Haichi.luau` の `mon`、計算は `src/shared/Mon.luau`、置くのは MonService、数値は `Config.luau` の Mon 節）は、`SetMon <門 ID> <true|false>` で開け閉めする（`true` で開ける。開いている門を閉じると「後から閉じた門」になり、敵軍の兵站線のつながりを止め、戦闘の間は外（`kyotenA` の側）に残った出撃メンバーを 0.5 秒おきに中（`kyotenB` の側の口の内側）へ移す）。
 `DumpMon` で、門ごとの開閉（`aki`）・位置・後から閉じたか（`atoKara`）・敵軍の兵站線を止めているか（`tometa`）・各メンバーの側（`gawa`）と、外から中へ移した記録（`kiroku`）を読める。壁と扉は `Workspace.Mon` に置き（扉の Attribute の `Aki`）、プレースには保存しない。閉じた扉は、`Config.luau` の Mon 節の `Kido.Stage` のステージ（今は `Iga2Shin`。#154 の PM判断 2026-11-21 18:58）では木戸の見た目にする（扉を濃い木の板目にし、当たりの無い飾り＝赤い帯・鉄の帯・合わせ目を重ねる。計算は `Mon.kidoKazariOf`。開いた扉は緑の透かしのままで飾りを隠す）。`DumpMon` の `kido`・`kazari`（見えている飾りの数）・`tobira.material` で読む。
 
+伊賀2 の新しい配置の無限の追手（#212 の本人の依頼 2026-11-29。襲来の段が済んだ後、八の砦から 60 秒に 1 回、追手の将が部隊を連れて出て、いちばん近い出撃メンバーを追う。五の砦の岩爺を倒すまでは名の無い上忍（同時に 2 人まで）、倒した後は咲耶と狐白を交互に（同じ人物が戦場に生きて出ている間は出さない）。表は `Dankai.luau` の `oiteMugen`、判断は `src/shared/OiteMugen.luau`、動かすのは OiteMugenService、数値は `Config.luau` の OiteMugen 節）は、`DumpOiteMugen` で、次の判断までの秒（`nokori`）・出した回数（`kaisu`）・最後に出した部隊（`saigo`）・見送った理由（`miokuri`・`miokuriBun`）・切り替えの上忍が撃破されたか（`kirikae`）・八の砦が敵軍の拠点か（`kyotenAri`）・枠ごとの様子（`waku` の `jotai`。`Machi` まだ出していない・`Aki` 出し直せる・`Deteiru` 出ている・`Nokori` 兵が残っている・`Katazuke` 外したばかり）と追う先（`saki`。兵を失って単騎で追う将は `tankiSaki`）・記録（`kiroku`）を読める。
+`SusumeOiteMugen` で、60 秒を待たずに次の判断を今すぐ起こす（出した・残った兵を片付けた・待つ・見送ったのどれかを文で返す。襲来の段の前でも始まる。`SusumeDankai` で襲来の段を進めても始まる）。
+
 置物の当たり（#129 の PM判断 2026-11-20。伊賀1の蔵の胴と拠点の低い柵に置く、プレイヤーだけを止める見えない当たり。計算は `src/shared/OkimonoAtari.luau`、置くのは OkimonoAtariService、数値は `Config.luau` の OkimonoAtari 節）は、`SetOkimonoAtari <on|off|default>` で使うかを上書きする（出撃している間に打つとすぐ置くか外す。default で `Yuko` に戻す）。
 当たりにしない区間のある柵（伊賀の本陣の南と東西。退避地点への通路 3 本）は、出撃の間だけ見える柵も同じ区間で切る（PM判断 2026-11-20 11:45。`Saku.Kiru`。元の部品を見えなくし、残りの区間に同じ見た目の部品を `Workspace.OkimonoAtari.SakuMieru` に置く。当たりを外す・作り直す・ロビーへ戻るときに元へ戻す）。
 プレースの本陣の柵に退避の口を切った後（`tools/place/iga1_kari.luau` の `MODE` の `"mon"` か、版 2026-11-20.1 での置き直し。PM判断 2026-11-20 11:45 と同じ日の本人の了承）は、当たりにしない区間が無くなるので、実行時に切る物は無い（`saku.nuke`・`saku.kitta` は空、`SakuMieru` と `kakushita` は 0、退避の通路の口は門のある口 `mon` に数える）。処理と `Saku.Kiru` は残し、口の無い柵を通路が横切るときに働く。
@@ -212,6 +215,7 @@ src/
       MonService     伊賀2 の新しい配置（#159）の門。壁と扉を置き、段の効果で開け閉めし、後から閉じた門の外に残った人を中へ移す
       TsuijuService  伊賀2 の味方の人物（令・結・餡音・紫苑とアトザ。#159）を拠点に立たせ、助けた後は自分の部隊と進ませる。型で戦い、攻撃を受けた反応とガードは上忍の個体と同じ部品（Combat/ShoUke・Kamae）
       DankaiService  段階の目標（#159。伊賀2の灰箱の襲来 → 救出 → 脱出）を進め、番の来た段の目標の指示を送り、最後の段が済んだら勝ちの理由を ShohaiService へ知らせる
+      OiteMugenService  無限の追手（#212。伊賀2 の八の砦から 60 秒に 1 回、追手の将を出して出撃メンバーを追わせる。倒された枠は同じ ID で出し直す）
       UchitoriService  再起できない敵将の最終撃破（#138）で、撃破したプレイヤーのキャラクターに「敵将、討ち取った！！」を言わせる（撃破の帰属を覚え、撃破の知らせの専用の音の後に戦闘中の台詞で出す）
       GundanService  軍団の帳簿（#181）。帳簿を使うステージ（`Stages.luau` の `gundan`。今の全4ステージ）の間、兵数の損耗・補充と守備・陥落・伏兵・上忍の撃破と再起・増援を軍団の有限の兵で回し、両軍の総兵力と軍団の様子を Attribute で複製して、上忍の一時退避と再出撃を知らせ、部隊を失った上忍を単騎で戦わせる
       ZoenService  増援（#181）。部隊を率いる上忍の兵が定員より少ないとき、同じ軍団の予備兵から増援の部隊を将の後方寄りの道に出し、将まで走らせて合流させる（GundanService が帳簿を進める間隔ごとに呼ぶ）

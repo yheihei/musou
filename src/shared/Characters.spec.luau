@@ -338,8 +338,9 @@ test(
 				expect(Characters.senjoNameOf(id, "Tekigun", false)).toBe(character.displayName)
 			end
 		end
-		-- 十一の砦の罠の岩爺 3 人（KariGanziGen1〜3。2026-11-27）で 15 から 18
-		expect(count).toBe(18)
+		-- 十一の砦の罠の岩爺 3 人（KariGanziGen1〜3。2026-11-27）で 15 から 18。無限の追手の名の無い上忍の枠 2 人
+		-- （KariMugen1・2。#212）で 20
+		expect(count).toBe(20)
 		expect(Characters.senjoNameOf("KariGanzi", "Tekigun", true)).toBe("敵首領 岩爺")
 	end
 )
