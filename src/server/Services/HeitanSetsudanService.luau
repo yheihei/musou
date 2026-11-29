@@ -14,8 +14,8 @@
 --   能力値・歩く速さ・タグを変えない。部隊の下忍・上忍・首領と、拠点の区分の図は今までどおり
 -- - 窓口の DumpHeitanSetsudan で、拠点の区分と、誰がどの区分で切断かとその理由と今の値を読む。道の上へ移すのは WarpToMichi、
 --   占領を変えるのは SetKyotenGun、拠点のつなぎを切るのは BlockTsunagari
--- - 窓口の DumpSetsudanMenjo で、拠点とその周りの将・部隊について、孤立で変わる値（切断の倍率・支配エリアの強化・守備の補充・
---   「孤立」の札）と弱体の免除（#202。HeitanSetsudan.luau の「弱体の免除」）を 1 回で読む。掛け外しは SetSetsudanMenjo
+-- - 窓口の DumpSetsudanMenjo で、拠点とその周りの将・部隊について、孤立で変わる値（切断の倍率・支配エリアの強化・
+--   「孤立」の札）、守備を補充できるか（孤立では変わらない）と弱体の免除（#202。HeitanSetsudan.luau の「弱体の免除」）を 1 回で読む。掛け外しは SetSetsudanMenjo
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")

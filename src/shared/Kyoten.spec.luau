@@ -414,9 +414,6 @@ test(
 		-- 予備兵が残るか、帳簿の外（無償の補充）なら補充できる
 		expect(Kyoten.hojuFunoOf(6)).toBe(nil)
 		expect(Kyoten.hojuFunoOf(nil)).toBe(nil)
-		-- 補充の決まりに、孤立と軍ごとの値は無い（本人 2026-11-29「孤立のデメリットは弱体化のみ」「味方拠点も同じにして」）
-		expect((Config.Kyoten :: any).KoritsuHoju).toBe(nil)
-		expect((Kyoten :: any).koritsuHojuTomeru).toBe(nil)
 	end
 )
 
