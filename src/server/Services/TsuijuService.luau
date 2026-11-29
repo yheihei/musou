@@ -139,12 +139,20 @@ type Karada = {
 	stillSince: number?,
 }
 
--- 出している型。look は狙いを固定した向き、areas は予備動作の足元の範囲の部品、shoAteta は当てた将（1 つの型で 1 回まで）
+-- 出している型。look は狙いを固定した向き、areas は予備動作の足元の範囲の部品、shoAteta は当てた将（1 つの型で 1 回まで）。
+-- 踏み込みか追従のある型（アトザ。#206）は、dosa に踏み込みの様子、plan に踏み込みの計画、allowed に打ち切った後の踏み込める距離、
+-- timeline・startedAt（os.clock）・groundY に足元の範囲を描き直すための値を持つ
 type KataRun = {
 	entry: Kata.Entry,
 	look: Vector3,
 	areas: { BasePart },
 	shoAteta: { [string]: boolean },
+	timeline: ActionState.Timeline,
+	startedAt: number,
+	groundY: number,
+	plan: any,
+	allowed: number,
+	dosa: any?,
 }
 
 type Kiroku = {
@@ -715,10 +723,19 @@ end
 -- 決まりを、付いてくる人物の体で出す: 一番近い相手との距離で型を選び（Kata.choose。Machi・HajimeMachi・MaaiUchi も同じ）、
 -- 相手へ向いて、予備動作の間は足元に範囲を描き（味方軍の色）、判定の時刻ごとに形の中の敵軍の下忍の個体へ威力 × 攻撃力を
 -- 当て（のけぞり・吹き飛ばしも型のまま）、後隙が明けたら続きの型（Tsugi）か、Kata 節の Interval の後の次の型へ。
--- 型の間は歩かない（minaosu が進めない）。踏み込み（Fumikomi）・追従（Tsuibi）・波（Nami）は使わず、判定は固定した向きへ出す。
--- 敵軍の将（独立した軍団として動く人物だけ）へは、1 つの型で 1 回、いつもの小さい威力（Shinro の ShoDamage）だけを当て、
+-- 型の間は歩かない（minaosu が進めない）。踏み込み（Fumikomi）と追従（Tsuibi）のある型（アトザの通常の 3 段。#206 の PM判断
+-- 2026-11-29 13:10「踏み込みと追従は伊賀1 の値で入れる」）は、上忍の個体と同じ FumikomiDosa で、予備動作の前半だけ相手の方へ
+-- 向き直り、判定の前に相手の方へ踏み込む（壁・道の障壁の手前と、相手の体へ食い込む手前で止まる）。波（Nami）は使わない。
+-- 敵軍の将（独立した軍団として動く人物だけ）へは、1 つの型で形の中の一番近い 1 人に 1 回、いつもの小さい威力（Shinro の ShoDamage）だけを当て、
 -- 残りの体力を 1 より下へ減らさない（Tsuiju.shoHeDamageOf。とどめはプレイヤーに残す）。撃破はプレイヤーの撃破数に数えない
 local kataGakari = {}
+
+-- 踏み込みの計算と体の動かし方（上忍の個体と同じもの。トップレベルのローカルを増やさないよう、ここで読む）
+kataGakari.Fumikomi = require(ReplicatedStorage.Shared.Fumikomi)
+kataGakari.FumikomiDosa = require(script.Parent.Parent.Combat.FumikomiDosa)
+-- 踏み込んだ型の数と、最後の踏み込みの距離（確かめ用。DumpTsuiju）
+kataGakari.fumikomiKazu = 0
+kataGakari.fumikomiSaigo = 0
 
 -- 窓口の SetTsuijuKata で替えた、型で戦うか（nil なら Config.luau の Tsuiju 節の Kata の Suru。比べる確認用）
 kataGakari.kirikae = nil :: boolean?
@@ -728,11 +745,99 @@ function kataGakari.surukaOf(id: string): boolean
 	return kataGakari.kirikae ~= false and Tsuiju.kataMotsuka(id)
 end
 
+-- 予備動作の足元の範囲を描く（描き直す）。踏み込む型は、踏み込める距離 allowed の分だけ判定の原点を前へ出し、届く先を伸ばす
+-- （上忍の個体の drawAreas と同じ決まり。Fumikomi.haniOf）
+function kataGakari.egaku(karada: Karada, run: KataRun, look: Vector3, allowed: number)
+	for _, area in run.areas do
+		area:Destroy()
+	end
+	table.clear(run.areas)
+	local lifetime = run.startedAt + run.timeline.Startup - os.clock()
+	if lifetime <= 0 then
+		return
+	end
+	local position = karada.root.Position
+	local times = Kata.hitTimesOf(run.timeline)
+	for index, hit in run.entry.def.Hits do
+		local hani = kataGakari.Fumikomi.haniOf(run.plan, times[index] or {}, allowed)
+		local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
+		if hani.extend > 0 then
+			if shape.kind == "Box" then
+				shape.range += hani.extend
+			elseif shape.kind == "Line" then
+				shape.length += hani.extend
+			end
+		end
+		local origin = HitShape.rotate({ position = position + look * hani.offset, look = look }, hit.Yaw or 0)
+		for _, part in Vfx.area(shape, origin, run.groundY, Colors.Gun[GUN], lifetime, false) do
+			table.insert(run.areas, part)
+		end
+	end
+end
+
+-- 踏み込みか追従のある型なら、相手 aite の体の方へ踏み込みを始める（上忍の個体の startRun と同じ決まり）
+function kataGakari.fumikomu(kiroku: Kiroku, karada: Karada, run: KataRun, aite: Instance?, stamp: number)
+	local def = run.entry.def
+	local plan, lockAt = Kata.fumikomiOf(def, run.timeline)
+	local tsuibi = def.Tsuibi or 0
+	run.plan = plan
+	if #plan == 0 and not (tsuibi > 0 and lockAt > 0) then
+		return
+	end
+	local target: BasePart? = nil
+	if aite and aite:IsA("Model") then
+		local root = aite:FindFirstChild("HumanoidRootPart")
+		target = if root and root:IsA("BasePart") then root else aite.PrimaryPart
+	end
+	local dosa = kataGakari.FumikomiDosa.start({
+		root = karada.root,
+		radius = KARADA_RADIUS,
+		standHeight = karada.humanoid.HipHeight + karada.root.Size.Y / 2,
+		group = CollisionGroups.MIKATAGUN,
+		look = run.look,
+		startedAt = run.startedAt,
+		plan = plan,
+		aite = target,
+		tsuibi = tsuibi,
+		tsuibiSokudo = Config.Kata.TsuibiSokudo,
+		lockAt = lockAt,
+		passable = if MichiShohekiService.isActive()
+			then function(x: number, z: number): boolean
+				return MichiShohekiService.contains(x, z)
+			end
+			else nil,
+		alive = function(): boolean
+			return kiroku.kata == run and stamp == kai and kiroku.karada == karada and not kiroku.taoreta
+		end,
+		onAim = function(newLook: Vector3, allowed: number?)
+			if kiroku.kata ~= run then
+				return
+			end
+			run.look = newLook
+			if allowed ~= nil then
+				run.allowed = allowed
+			end
+			kataGakari.egaku(karada, run, newLook, run.allowed)
+		end,
+	})
+	run.dosa = dosa
+	run.look = dosa.look
+	run.allowed = dosa.allowed
+	if #plan > 0 then
+		kataGakari.fumikomiKazu += 1
+	end
+end
+
 function kataGakari.owaru(kiroku: Kiroku, karada: Karada, run: KataRun)
 	if kiroku.kata ~= run then
 		return
 	end
 	kiroku.kata = nil
+	local dosa = run.dosa
+	if dosa then
+		kataGakari.fumikomiSaigo = dosa.moved
+		kataGakari.FumikomiDosa.stop(dosa)
+	end
 	for _, area in run.areas do
 		area:Destroy()
 	end
@@ -751,6 +856,10 @@ function kataGakari.ateru(kiroku: Kiroku, karada: Karada, run: KataRun, hit: Con
 		return
 	end
 	local id = kiroku.hito.id
+	-- 判定は、この判定までの踏み込みを済ませた位置から出す（上忍の個体と同じ）
+	if run.dosa then
+		kataGakari.FumikomiDosa.settle(run.dosa, os.clock())
+	end
 	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
 	local origin = HitShape.rotate({ position = karada.root.Position, look = run.look }, hit.Yaw or 0)
 	if not (hit.Mitame and Vfx.mitame(hit.Mitame, shape, origin)) then
@@ -774,39 +883,51 @@ function kataGakari.ateru(kiroku: Kiroku, karada: Karada, run: KataRun, hit: Con
 			end
 		end
 	end
-	-- 敵軍の将の個体（助けた後の独立した軍団の人物だけ）。反応は起こさず、とどめは刺さない
-	if kiroku.shinro ~= nil then
+	-- 敵軍の将の個体（助けた後の独立した軍団の人物だけ）。反応は起こさず、とどめは刺さない。1 つの型で当てる将は、形の中の
+	-- 一番近い 1 人だけ・1 回だけ（#206 の PM判断 2026-11-29 13:10 の線。型の範囲に将が 3 人入ると 3 人に当たり、味方だけの将への
+	-- 合計が単発の攻撃の 1.5 倍を超えた = 2026-11-29 の Studio の罠の段で 60 秒に 164 回。#197「味方の強さは今のまま」）
+	if kiroku.shinro ~= nil and next(run.shoAteta) == nil then
 		local shoTargets: { HitShape.Target<Model> } = {}
 		for _, target in aiteList(true) do
-			if target.sho and not run.shoAteta[target.sho] then
+			if target.sho then
 				table.insert(shoTargets, { ref = target.ref, position = target.position, radius = target.radius })
 			end
 		end
-		for _, target in Hitbox.query(shape, origin, shoTargets) do
-			local sho = JoninKotaiService.idOf(target.ref)
-			local jonin = if sho then JoninService.get(sho) else nil
-			if sho and jonin then
-				local ryo = Tsuiju.shoHeDamageOf(jonin.health, Config.Tsuiju.Shinro.ShoDamage)
-				run.shoAteta[sho] = true
-				if ryo > 0 then
-					local ataeta = JoninService.damage(sho, ryo, nil, nil, "Hito:" .. id)
-					if ataeta > 0 then
-						kiroku.atari += 1
-						kiroku.shoAtari += 1
-						kiroku.shoDamage += ataeta
-					end
+		-- 当たりは原点に近い順に返る（Hitbox.query）ので、先頭が一番近い将
+		local chikai = Hitbox.query(shape, origin, shoTargets)[1]
+		local sho = if chikai then JoninKotaiService.idOf(chikai.ref) else nil
+		local jonin = if sho then JoninService.get(sho) else nil
+		if sho and jonin then
+			local ryo = Tsuiju.shoHeDamageOf(jonin.health, Config.Tsuiju.Shinro.ShoDamage)
+			run.shoAteta[sho] = true
+			if ryo > 0 then
+				local ataeta = JoninService.damage(sho, ryo, nil, nil, "Hito:" .. id)
+				if ataeta > 0 then
+					kiroku.atari += 1
+					kiroku.shoAtari += 1
+					kiroku.shoDamage += ataeta
 				end
 			end
 		end
 	end
 end
 
-function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look: Vector3, now: number)
+function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look: Vector3, now: number, aite: Instance?)
 	local id = kiroku.hito.id
 	local def = entry.def
 	local timeline = Kata.timelineOf(def, Tsuiju.kataHayasaOf(id))
 	local duration = ActionState.duration(timeline)
-	local run: KataRun = { entry = entry, look = look, areas = {}, shoAteta = {} }
+	local run: KataRun = {
+		entry = entry,
+		look = look,
+		areas = {},
+		shoAteta = {},
+		timeline = timeline,
+		startedAt = os.clock(),
+		groundY = 0,
+		plan = {},
+		allowed = 0,
+	}
 	local stamp = kai
 	kiroku.kata = run
 	kiroku.kataKazu += 1
@@ -825,15 +946,11 @@ function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look
 		karada.root.CFrame = CFrame.lookAt(here, here + look)
 	end
 	karada.humanoid:MoveTo(here)
-	-- 予備動作の足元の範囲（味方軍の色。予備動作が明けるまで）
-	local groundY = here.Y - karada.humanoid.HipHeight - karada.root.Size.Y / 2
-	for _, hit in def.Hits do
-		local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
-		local origin = HitShape.rotate({ position = here, look = look }, hit.Yaw or 0)
-		for _, part in Vfx.area(shape, origin, groundY, Colors.Gun[GUN], timeline.Startup, false) do
-			table.insert(run.areas, part)
-		end
-	end
+	-- 踏み込みと、予備動作の前半の追従（型に Fumikomi・Tsuibi のある型だけ。#206）
+	run.groundY = here.Y - karada.humanoid.HipHeight - karada.root.Size.Y / 2
+	kataGakari.fumikomu(kiroku, karada, run, aite, stamp)
+	-- 予備動作の足元の範囲（味方軍の色。予備動作が明けるまで。踏み込む型は踏み込む分だけ前へ伸ばす）
+	kataGakari.egaku(karada, run, run.look, run.allowed)
 	-- 型のモーション。公開したクリップのある人物（アトザ）はそれを流し、人物ごとの骨の動き（Ugoki.luau）のある型はそれを書く
 	-- どちらも無い型は、人物の攻撃の動き（Ugoki の Kogeki）で代える
 	local content, source = Motions.chooseKata(MotionPlayer.tests(), id, entry.id, "Bone")
@@ -868,7 +985,8 @@ function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look
 		local owari = os.clock()
 		local position = karada.root.Position
 		local mato: { Tsuiju.Mato } = {}
-		for index, target in aiteList(kiroku.shinro ~= nil) do
+		local aiteRetsu = aiteList(kiroku.shinro ~= nil)
+		for index, target in aiteRetsu do
 			mato[index] = { x = target.position.X, z = target.position.Z, radius = target.radius }
 		end
 		local ban, kyori = Tsuiju.kataAiteOf(position.X, position.Z, mato)
@@ -876,7 +994,14 @@ function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look
 		if ban and tsugi then
 			local item = mato[ban]
 			local muki = Vector3.new(item.x - position.X, 0, item.z - position.Z)
-			kataGakari.dasu(kiroku, karada, tsugi, if muki.Magnitude > 0.1 then muki.Unit else look, owari)
+			kataGakari.dasu(
+				kiroku,
+				karada,
+				tsugi,
+				if muki.Magnitude > 0.1 then muki.Unit else run.look,
+				owari,
+				aiteRetsu[ban].ref
+			)
 		else
 			kiroku.kataTsugiAt = Kata.nextTime(owari, math.random())
 		end
@@ -922,7 +1047,8 @@ function kataGakari.kogeki(kiroku: Kiroku, karada: Karada, now: number)
 		karada,
 		entry,
 		if muki.Magnitude > 0.1 then muki.Unit else karada.root.CFrame.LookVector,
-		now
+		now,
+		targets[ban].ref
 	)
 end
 
@@ -1979,6 +2105,9 @@ local function registerDebugCommands()
 			end
 			return HttpService:JSONEncode({
 				stage = stageId,
+				-- 踏み込んだ型の数と、最後の踏み込みで動いた距離（スタッド。#206）
+				fumikomi = kataGakari.fumikomiKazu,
+				fumikomiSaigo = maru(kataGakari.fumikomiSaigo),
 				aite = aiteName,
 				hito = hitobito,
 				doko = doko,
