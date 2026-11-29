@@ -678,6 +678,32 @@ test(
 	end
 )
 
+test(
+	"型の当たりの種類は、無双だけ Musou で、ほかの型と分からない当たりは Kata。ガードは Kata だけ防げる",
+	function()
+		local TekiGuard = require("./TekiGuard")
+		local musou, hoka = 0, 0
+		for _, kata in Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } } do
+			for _, def in kata do
+				if def.MusouHatsudo then
+					musou += 1
+					expect(Kata.kogekiOf(def)).toBe("Musou")
+				else
+					hoka += 1
+					expect(Kata.kogekiOf(def)).toBe("Kata")
+				end
+			end
+		end
+		expect(musou > 0).toBe(true)
+		expect(hoka > 0).toBe(true)
+		expect(Kata.kogekiOf(nil)).toBe("Kata")
+		expect(TekiGuard.fusegeru(Config.TekiGuard, "Kata")).toBe(true)
+		expect(TekiGuard.fusegeru(Config.TekiGuard, "Musou")).toBe(false)
+		-- 種類の無い当たり（下忍の斬り）は今までどおり防がない
+		expect(TekiGuard.fusegeru(Config.TekiGuard, nil)).toBe(false)
+	end
+)
+
 test("無双を除いた一覧には発動音の型だけが無く、抽選でも選ばれない（#108）", function()
 	for id, kata in Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } } do
 		local list = Kata.listOf(id == "Atoza", nil, id)

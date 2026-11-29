@@ -25,6 +25,15 @@
 --     持たない個体が、1 人へ Tanki 節の Kogekisha 体まで）。下忍の個体はプレイヤーの近くにしか出ないので、画面の外では減らない
 --   - 敵軍の上忍と首領は、この 4 人を狙わない。プレイヤーや味方軍の下忍を狙った型の範囲に入ったときだけ当たる
 --     （JoninKotaiService.setGoeiAite）
+-- - 攻撃を受けた反応とガードは、上忍と首領の個体と同じ部品を使う（本人の依頼 2026-11-29「普通の敵味方軍団と同じくのけぞったり
+--   吹っ飛んでほしい。ガードしたり、伊賀1 の上忍みたいに動いて。特別扱いの処理はやめて共通化して」。前は体力が減るだけだった）
+--   - 反応（Combat/ShoUke と Combat/Hanno。hannoSuru）: 敵軍の将の型の当たりは、判定のとおりにのけぞる（のけぞりの窓。Hirumi 節の
+--     Jonin）・吹き飛ぶ・打ち上がる・倒れて起き上がる。下忍の体の斬りは、単騎の上忍の個体と同じく押し戻すだけ（飛んでいる・
+--     倒れている間はダメージだけ）。反応の最中は歩かず、型も攻撃も出さず、出している型はやめる。骨の体は被弾の反応の
+--     モーションを流す。飛ばされて奈落へ落ちた体は消して出し直す
+--   - ガード（Combat/Kamae。onTekiKata）: 敵軍の将の個体が型を出し始めたとき、届く距離にいて将の方を向いている人物が 1 回引き、
+--     当たったら構えて、正面の型の当たりを被ダメージ 0・反応なしで防ぐ（率と秒は TekiGuard 節。無双は防げない。Kata.kogekiOf）。
+--     構えの間は歩かず型も出さない。防いだ後の反撃は出さない
 --   - 体力は記録に持ち、体には持たせない（奈落へ落ちて体を出し直しても戻らない。救出・追従の開始でも回復しない）。体の
 --     Attribute の Tairyoku・TairyokuMax と、名札の下の体力バーに写す
 --   - 上限の HinshiRate 以下になったら、1 人 1 回だけ、フォルダの Attribute（Tsuiju.HINSHI_ATTRIBUTE）に連番と人物を書く
@@ -67,6 +76,7 @@
 -- - DumpTsuiju で、人物ごとの状態・位置・追っている相手・直接移した回数・体力と被ダメージの出どころを JSON で返す
 -- - SetTsuiju で、付いてくる状態を手で切り替える
 -- - DamageTsuiju で、敵の攻撃と同じ入口から体力を減らす。SetTsuijuTairyoku で、倒れていない人の体力を決まった値にする
+-- - HitTsuiju で、体力を減らさずに当たりの反応（Flinch・Knockback・Launch）だけを体に始める
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -83,6 +93,8 @@ local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local GuardOshi = require(ReplicatedStorage.Shared.GuardOshi)
+local Hirumi = require(ReplicatedStorage.Shared.Hirumi)
 local JoninKarada = require(ReplicatedStorage.Shared.JoninKarada)
 local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
@@ -90,11 +102,15 @@ local Motions = require(ReplicatedStorage.Shared.Motions)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local Kata = require(ReplicatedStorage.Shared.Kata)
+local TekiGuard = require(ReplicatedStorage.Shared.TekiGuard)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local Kasanari = require(script.Parent.Parent.Kasanari)
+local Hanno = require(script.Parent.Parent.Combat.Hanno)
 local Hitbox = require(script.Parent.Parent.Combat.Hitbox)
+local Kamae = require(script.Parent.Parent.Combat.Kamae)
+local ShoUke = require(script.Parent.Parent.Combat.ShoUke)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
@@ -125,13 +141,26 @@ local GUN = "Mikatagun"
 -- 攻撃判定で使う体の水平の半径（スタッド。プレイヤーと同じ）
 local KARADA_RADIUS = 1.5
 
--- 出している体
+-- 出している体。ガードの構えの欄（Combat/Kamae の Mi。id・radius・tekiGuard から hangeki まで）も持つ
 type Karada = {
+	id: string,
 	model: Model,
 	humanoid: Humanoid,
 	root: BasePart,
+	radius: number,
+	-- ガードの状態と、構えのモーション・光・連番、防いだときの押し戻しの状態（上忍の個体と同じ欄。hangeki は使わない）
+	tekiGuard: TekiGuard.Jotai?,
+	kamaeTrack: AnimationTrack?,
+	kamaeHikari: Instance?,
+	kamaeBan: number,
+	guardOshi: GuardOshi.Jotai,
+	hangeki: boolean?,
 	-- 骨の体か（待機と走りを流し、歩きを寄せる）
 	hone: boolean,
+	-- 攻撃を受けた反応の入れ物（のけぞり・吹き飛び・ダウン・起き上がり。将の体の共通の作り Combat/ShoUke）と、骨の体が
+	-- 流している被弾の反応のモーション
+	body: Hanno.Body,
+	hanno: ShoUke.HannoMotion,
 	tracks: { [string]: AnimationTrack },
 	-- 流している待機と移動のモーションの項目（Idle・Run）とそのトラック
 	ido: string?,
@@ -153,6 +182,10 @@ type KataRun = {
 	plan: any,
 	allowed: number,
 	dosa: any?,
+	-- 流している型のモーション（公開したクリップのある人物だけ。型をやめるときに止める）
+	track: AnimationTrack?,
+	-- 明示的に耐える型と、踏ん張る間に出し始めた型が、判定の終わりまで踏ん張る時刻（os.clock。上忍の個体と同じ Hirumi.kataTaeruMade）
+	taeruMade: number?,
 }
 
 type Kiroku = {
@@ -187,6 +220,9 @@ type Kiroku = {
 	-- 減り）ごとの減った量。時間の減りは受けた回数に数えない
 	ukeKazu: number,
 	hidame: { [string]: number },
+	-- 受けた当たりの反応の数（確認用。DumpTsuiju）。当たりの種類（Flinch・Knockback・Launch）ごとの数と、飛んでいる・倒れている・
+	-- 起き上がる間に届いてダメージだけにした下忍の斬りの数 dake、反応でやめた型の数 kataYame
+	hannoKazu: { [string]: number },
 	-- 囲まれている間の時間の減りの、持ち越しの端数と、前に進めた時刻（#199）
 	kakomareTame: number,
 	kakomareAt: number?,
@@ -234,6 +270,8 @@ local hinshiKaisu = 0
 -- 出撃の通し番号（待つ間に次の出撃へ移った処理を捨てる）
 local kai = 0
 local folder: Folder? = nil
+-- 体のアニメーションの ID からトラックを引く（下で決める）
+local trackOf: (karada: Karada, content: string) -> AnimationTrack
 
 local function folderOf(): Folder
 	local current = folder
@@ -244,6 +282,8 @@ local function folderOf(): Folder
 	created.Name = TsuijuService.FOLDER
 	created.Parent = workspace
 	folder = created
+	-- 反応の光線を、人物の体どうしには当てない（上忍の個体のフォルダと同じ）
+	Hanno.excludeFolder(created)
 	return created
 end
 
@@ -251,6 +291,8 @@ local function kesu(kiroku: Kiroku)
 	local karada = kiroku.karada
 	kiroku.karada = nil
 	if karada then
+		Kamae.yameru(karada, os.clock())
+		Hanno.forget(karada.body)
 		karada.model:Destroy()
 	end
 end
@@ -363,16 +405,16 @@ local function kirikaeru(kiroku: Kiroku, tsuiju: boolean, riyu: string?)
 	end
 end
 
--- 体のモデルを作る。骨の体（借りた下忍の型紙の写し）か、組めていなければ R15 の仮の見た目。R15 の作成は待つことがあり、
--- 失敗することもある（呼び出し側が pcall で包む）
-local function tsukuru(id: string): (Model, boolean)
+-- 体のモデルを作る。骨の体（組んだ体の写し。2 つ目の値は着せた体の型紙の ID）か、組めていなければ R15 の仮の見た目（nil）。
+-- R15 の作成は待つことがあり、失敗することもある（呼び出し側が pcall で包む）
+local function tsukuru(id: string): (Model, string?)
 	local kari = JoninKarada.kariKaradaOf(id, GUN)
 	local body = KaradaService.readyBodyOf(id) or (if kari then KaradaService.readyBodyOf(kari) else nil)
 	if not body then
 		-- R15 の仮の見た目にも、名札があれば体力バーを付ける
 		local r15 = Appearance.createModel(id)
 		Appearance.attachHealthBar(r15, Colors.Gun[GUN])
-		return r15, false
+		return r15, nil
 	end
 	local model = body:Clone()
 	model.Name = id
@@ -389,7 +431,7 @@ local function tsukuru(id: string): (Model, boolean)
 	-- 名札は大きくした後に付ける（JoninKotaiService の雛形と同じ）。その下に体力バー（#159）
 	Appearance.attachNameTag(model, id)
 	Appearance.attachHealthBar(model, Colors.Gun[GUN])
-	return model, true
+	return model, body.Name
 end
 
 -- ステージ id の閉じている門（Haichi の shikenMejirushi の mon）の、ワールドの位置。壁は東西に区画を端から端まで仕切る
@@ -575,16 +617,47 @@ local function dasu(kiroku: Kiroku, aite: BasePart?, now: number)
 	root:SetNetworkOwner(nil)
 	-- 歩いて向かう先を今の位置にする（決めないと WalkToPoint が原点のままで、骨の体の歩きの寄せが原点へ引く）
 	humanoid:MoveTo(root.Position)
-	kiroku.karada = {
+	local karada: Karada
+	karada = {
+		id = id,
 		model = model,
 		humanoid = humanoid,
 		root = root,
-		hone = hone,
+		radius = KARADA_RADIUS,
+		tekiGuard = TekiGuard.new(),
+		kamaeTrack = nil,
+		kamaeHikari = nil,
+		kamaeBan = 0,
+		guardOshi = GuardOshi.new(),
+		hangeki = nil,
+		hone = hone ~= nil,
+		-- 攻撃を受けた反応は、上忍の個体と同じ入れ物（のけぞりの窓・吹き飛び・ダウン・起き上がり。Combat/ShoUke）
+		body = ShoUke.newBody(model, humanoid, root, {
+			shuryo = false,
+			hone = hone,
+			hankei = KARADA_RADIUS,
+			-- 飛ばされて奈落へ落ちた体は消す（次の見直しが出し直す。体力は記録のまま）
+			onFell = function()
+				model:Destroy()
+			end,
+			-- 骨の体は、反応の状態が変わったら被弾の反応のモーションを流す（上忍の個体と同じ）
+			onStateChanged = if hone
+				then function(state: Hanno.State?, previous: Hanno.State?)
+					if kiroku.karada == karada then
+						ShoUke.honeMotion(karada.hanno, function(content: string): AnimationTrack
+							return trackOf(karada, content)
+						end, state, previous)
+					end
+				end
+				else nil,
+		}),
+		hanno = { hannoItem = nil, hannoTrack = nil },
 		tracks = {},
 		ido = nil,
 		idoTrack = nil,
 		stillSince = nil,
 	}
+	kiroku.karada = karada
 	kiroku.saki = nil
 	kiroku.sakiMoto = nil
 	kiroku.okureSince = nil
@@ -598,6 +671,12 @@ local function ochita(karada: Karada): boolean
 		or karada.humanoid.Parent ~= karada.model
 		or not karada.model:IsDescendantOf(workspace)
 		or karada.root.Position.Y < workspace.FallenPartsDestroyHeight
+end
+
+-- ガードの反応の猶予の間か、構えの間か（歩かず、型も出さない。上忍の個体と同じ TekiGuard.ugokanai）
+local function kamaeChu(karada: Karada): boolean
+	local jotai = karada.tekiGuard
+	return jotai ~= nil and TekiGuard.ugokanai(jotai)
 end
 
 -- 追う相手の HumanoidRootPart と名前。リーダー（出撃メンバーの中にいて生きている）、いなければ生きている出撃メンバーの先頭
@@ -695,8 +774,6 @@ local function ou(kiroku: Kiroku, karada: Karada, aite: BasePart?, aiteName: str
 		karada.humanoid:MoveTo(Vector3.new(nx, here.Y, nz))
 	end
 end
-
-local trackOf: (karada: Karada, content: string) -> AnimationTrack
 
 -- 人物が近づいて攻撃する相手。敵軍の下忍の個体と、独立した軍団として動く人物（jiritsu。助けた後）には敵軍の上忍と首領の
 -- 個体（本人の依頼 2026-11-24「途中で交戦可能な敵将がいれば足を止めて戦い」）。sho は将のキャラクター ID（下忍は nil）。
@@ -844,6 +921,23 @@ function kataGakari.owaru(kiroku: Kiroku, karada: Karada, run: KataRun)
 	Ugoki.kesu(karada.model)
 end
 
+-- 出している型を途中でやめる（のけぞった・飛ばされた。上忍の個体の cancelRun と同じ）。予兆の範囲・踏み込み・人物ごとの動きを
+-- 片付け、流している型のモーションを止め、Kata 節の Interval の後に次の型を選べるようにする。まだ出していない判定は当たらない
+-- （ateru が出している型かを見る）。やめたら true
+function kataGakari.yameru(kiroku: Kiroku, karada: Karada, now: number): boolean
+	local run = kiroku.kata
+	if not run then
+		return false
+	end
+	kataGakari.owaru(kiroku, karada, run)
+	local track = run.track
+	if track then
+		track:Stop(Config.GeninMotion.ActionFade)
+	end
+	kiroku.kataTsugiAt = Kata.nextTime(now, math.random())
+	return true
+end
+
 function kataGakari.ateru(kiroku: Kiroku, karada: Karada, run: KataRun, hit: Config.HitDef, stamp: number)
 	if
 		stamp ~= kai
@@ -927,6 +1021,14 @@ function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look
 		groundY = 0,
 		plan = {},
 		allowed = 0,
+		track = nil,
+		-- 明示的に耐える型と、踏ん張る間に出し始めた型は、判定の終わりまで踏ん張る（上忍の個体の startRun と同じ）
+		taeruMade = Hirumi.kataTaeruMade(
+			Hanno.hirumiJotaiOf(karada.body),
+			os.clock(),
+			def.Taeru == true,
+			timeline.Startup + timeline.Active
+		),
 	}
 	local stamp = kai
 	kiroku.kata = run
@@ -969,6 +1071,7 @@ function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look
 			hold = false,
 			times = if Motions.ownKataOf(id, entry.id, "Bone") then KogekiYotei.timesOf(timeline) else nil,
 		})
+		run.track = track
 	end
 	for _, scheduled in ActionState.hits(timeline) do
 		task.delay(scheduled.at, kataGakari.ateru, kiroku, karada, run, scheduled.hit, stamp)
@@ -1009,7 +1112,14 @@ function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look
 end
 
 function kataGakari.kogeki(kiroku: Kiroku, karada: Karada, now: number)
-	if kiroku.taoreta or kiroku.kata or now < kiroku.kataTsugiAt or StageService.getPhase() ~= "Battle" then
+	if
+		kiroku.taoreta
+		or kiroku.kata
+		or now < kiroku.kataTsugiAt
+		or StageService.getPhase() ~= "Battle"
+		or Hanno.busy(karada.body, now)
+		or kamaeChu(karada)
+	then
 		return
 	end
 	local id = kiroku.hito.id
@@ -1052,6 +1162,109 @@ function kataGakari.kogeki(kiroku: Kiroku, karada: Karada, now: number)
 	)
 end
 
+-- 体 karada の持ち主の記録（出し直した後の古い体と、片付けた後は nil）
+local function kirokuOf(karada: Karada): Kiroku?
+	for _, kiroku in kirokuList do
+		if kiroku.karada == karada then
+			return kiroku
+		end
+	end
+	return nil
+end
+
+-- ガードの構えの動き（Combat/Kamae。上忍の個体と同じ部品）に渡す、人物の体の側の決まり。型を出している間と倒れた後は
+-- 構えない（型をキャンセルして構えない。上忍の個体と同じ）。防いだ後の反撃は、型の選び方が上忍の個体と別なので出さない
+local kamaeYado: Kamae.Yado = {
+	iru = function(mi: Kamae.Mi): boolean
+		local kiroku = kirokuOf(mi :: any)
+		return kiroku ~= nil and not kiroku.taoreta and not ochita(mi :: any)
+	end,
+	riyu = function(mi: Kamae.Mi, now: number): string?
+		local kiroku = kirokuOf(mi :: any)
+		if not kiroku or kiroku.taoreta or ochita(mi :: any) then
+			return "Taore"
+		end
+		return Kamae.riyuOf(mi, now, kiroku.kata ~= nil, nil)
+	end,
+	yamesaseru = function(_mi: Kamae.Mi, _now: number, _kamaeru: boolean) end,
+	trackOf = function(mi: Kamae.Mi, content: string): AnimationTrack
+		return trackOf(mi :: any, content)
+	end,
+	hangekiSuru = function(_mi: Kamae.Mi): boolean
+		return false
+	end,
+	fuseida = nil,
+}
+
+-- 敵軍の将の個体 shoId が型 kataId を出し始めた（JoninKotaiService.kataStarted）。その型が届く距離にいて、将の方を向いている
+-- 人物は、ガードを 1 回引く（機会の決まりと率は、敵軍の将がプレイヤーの攻撃の段の開始で引くのと同じ TekiGuard.kikai・
+-- Kamae.ritsuOf。#108）。防げない種類の型（無双）は機会にしない
+local function onTekiKata(shoId: string, kataId: string)
+	local params = Config.TekiGuard
+	local entry = Kata.get(kataId)
+	local jonin = JoninService.get(shoId)
+	local model = JoninKotaiService.modelOf(shoId)
+	local shoRoot = if model then model:FindFirstChild("HumanoidRootPart") else nil
+	if
+		not entry
+		or not jonin
+		or jonin.gun == GUN
+		or not shoRoot
+		or not shoRoot:IsA("BasePart")
+		or StageService.getPhase() ~= "Battle"
+		or not TekiGuard.fusegeru(params, Kata.kogekiOf(entry.def))
+	then
+		return
+	end
+	local timeline = Kata.timelineOf(entry.def, jonin.stats.AttackSpeed)
+	local aite = shoRoot.Position
+	local muki = shoRoot.CFrame.LookVector
+	local now = os.clock()
+	for _, kiroku in kirokuList do
+		local karada = kiroku.karada
+		if not karada or kiroku.taoreta or ochita(karada) then
+			continue
+		end
+		local here = karada.root.Position
+		local todoku = math.min(TekiGuard.todokuOf(timeline) + karada.radius + params.TodokuYoyu, params.TodokuJoshi)
+		if TekiGuard.kikai(params, here, karada.root.CFrame.LookVector, aite, muki, todoku) then
+			Kamae.hiku(kamaeYado, karada, now, Kamae.ritsuOf(karada.id, false), math.random())
+		end
+	end
+end
+
+-- 人物の体が、当たり hit の反応を始める（のけぞり・吹き飛び・打ち上げ・ダウン・起き上がり）。決まりは上忍の個体と同じ
+-- （Combat/ShoUke。JoninKotaiService の onDamaged）: 下忍の体の斬りは、飛んでいる・倒れている・起き上がる間はダメージだけ、
+-- 立っていれば押し戻すだけ。ほかの当たりは、のけぞりの窓でのけぞるか踏ん張るかを決め、吹き飛ばしと打ち上げは飛ぶ。
+-- 反応の最中になったら出している型をやめ、のけぞりの窓が踏ん張る間に入ったら次の型を選べる時刻を早める。
+-- 倒れた人（体力 0）と、体を出し直した後の古い体には何もしない
+local function hannoSuru(kiroku: Kiroku, karada: Karada, hit: ShoUke.Hit)
+	if kiroku.karada ~= karada or kiroku.taoreta or ochita(karada) then
+		return
+	end
+	local body = karada.body
+	local kazu = kiroku.hannoKazu
+	if not ShoUke.hannoSuru(body, hit) then
+		kazu.dake = (kazu.dake or 0) + 1
+		return
+	end
+	kazu[hit.reaction] = (kazu[hit.reaction] or 0) + 1
+	local now = os.clock()
+	local run = kiroku.kata
+	local taeruMade = if run then run.taeruMade else nil
+	local kekka = ShoUke.react(body, hit, now, false, taeruMade ~= nil and now < taeruMade)
+	if Hanno.busy(body, now) then
+		if kataGakari.yameru(kiroku, karada, now) then
+			kazu.kataYame = (kazu.kataYame or 0) + 1
+		end
+		-- のけぞればガードの構えは解ける（上忍の個体と同じ）
+		Kamae.yameru(karada, now)
+	end
+	if kekka then
+		kiroku.kataTsugiAt = Hirumi.tsugiKata(ShoUke.hirumiOf(false), kiroku.kataTsugiAt, kekka)
+	end
+end
+
 -- 近くの敵軍の個体を攻撃する（Config.luau の Tsuiju 節の Kogeki。決まりは Tsuiju.luau）。付いてくる前（拠点に立つ間）も
 -- 後も、間隔が空いていれば一番近い個体へ向き、下忍の攻撃のモーションを流して、斬る瞬間にまだ届けばダメージを与える。
 -- 攻撃した人を渡さないので、プレイヤーの撃破数には数えない。歩いている間は向きを変えない（歩く向きのまま振る）。
@@ -1063,7 +1276,13 @@ local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 		kataGakari.kogeki(kiroku, karada, now)
 		return
 	end
-	if kiroku.taoreta or not Tsuiju.kogekiDekiruka(kiroku.kogekiAt, now) or StageService.getPhase() ~= "Battle" then
+	if
+		kiroku.taoreta
+		or not Tsuiju.kogekiDekiruka(kiroku.kogekiAt, now)
+		or StageService.getPhase() ~= "Battle"
+		or Hanno.busy(karada.body, now)
+		or kamaeChu(karada)
+	then
 		return
 	end
 	local here = karada.root.Position
@@ -1109,7 +1328,13 @@ local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 	local radius = target.radius
 	local sho = target.sho
 	task.delay(Config.Tsuiju.Kogeki.KiruMa, function()
-		if stamp ~= kai or kiroku.karada ~= karada or ochita(karada) or kiroku.taoreta then
+		if
+			stamp ~= kai
+			or kiroku.karada ~= karada
+			or ochita(karada)
+			or kiroku.taoreta
+			or Hanno.busy(karada.body, os.clock())
+		then
 			return
 		end
 		local now2 = karada.root.Position
@@ -1670,8 +1895,15 @@ local function minaosu(now: number)
 		if butaiAri then
 			butaiSusumeru(kiroku, points, kabe, aite, now)
 		end
-		-- 型を出している間は歩かない（予備動作から後隙まで。kataGakari）
-		if karada and not kiroku.taoreta and not kiroku.kata then
+		-- 型を出している間（予備動作から後隙まで。kataGakari）と、攻撃を受けた反応の最中（のけぞり・飛んでいる・倒れている・
+		-- 起き上がる間）と、ガードの構えの間は歩かず、直接も移さない
+		if
+			karada
+			and not kiroku.taoreta
+			and not kiroku.kata
+			and not Hanno.busy(karada.body, now)
+			and not kamaeChu(karada)
+		then
 			if butaiAri then
 				hitoSusumeru(kiroku, karada, aite, aiteName, kabe, now)
 			elseif kiroku.tsuiju and not jiritsuKa(kiroku) then
@@ -1732,10 +1964,13 @@ local function setIdo(karada: Karada, item: string)
 end
 
 -- 骨の体を、物理を進める前に 1 フレーム進める。歩きの加速と減速を寄せ、体の水平の速さで待機と走りを選び直す
--- （JoninKotaiService の honeStep と同じ決まり。反応と型は無い）
+-- （JoninKotaiService の honeStep と同じ決まり。反応の最中は、寄せる先の速さを 0 にして、待機のままにする）
 local function honeStep(karada: Karada, dt: number, now: number)
 	local humanoid, root = karada.humanoid, karada.root
 	local params = Config.Appearance.BoneKotaiIdo
+	-- 明けたのけぞりは、見直しの間隔を待たずにここで外す（被弾の反応のモーションを残さない）
+	Hanno.busy(karada.body, now)
+	local kind = Hanno.kindOf(karada.body)
 	local speed = 0
 	if not root.Anchored then
 		local velocity = root.AssemblyLinearVelocity
@@ -1747,7 +1982,7 @@ local function honeStep(karada: Karada, dt: number, now: number)
 				move.X,
 				move.Z,
 				humanoid.WalkSpeed,
-				false,
+				kind ~= nil,
 				walkTo.X - here.X,
 				walkTo.Z - here.Z,
 				params.Tochaku
@@ -1765,7 +2000,7 @@ local function honeStep(karada: Karada, dt: number, now: number)
 	end
 	local stillSince = karada.stillSince
 	local stillFor = if stillSince then now - stillSince else 0
-	setIdo(karada, JoninKarada.idoOf(karada.ido, nil, true, speed, stillFor, params.MoveThreshold, params.IdleDelay))
+	setIdo(karada, JoninKarada.idoOf(karada.ido, kind, true, speed, stillFor, params.MoveThreshold, params.IdleDelay))
 end
 
 local function honeStepAll(dt: number)
@@ -1819,6 +2054,7 @@ local function onStarted(info: StageService.StartInfo)
 			hinshi = false,
 			ukeKazu = 0,
 			hidame = {},
+			hannoKazu = {},
 			kakomareTame = 0,
 			kakomareAt = nil,
 			tasuketaMae = nil,
@@ -1865,13 +2101,16 @@ local function matoList(): { EnemyService.TankiMato }
 				gun = GUN,
 				root = karada.root,
 				radius = KARADA_RADIUS,
-				ataru = function(_butaiId: string, _origin: Vector3, _model: Model): boolean
-					if
-						kiroku.karada ~= karada or not ukeru(kiroku, Config.Tsuiju.Tairyoku.TekiHeiDamage, "TekiHei")
-					then
+				-- 下忍の体の斬り。単騎の上忍の個体が受けるのと同じ当たり（のけぞりの攻撃・強さ 0・飛んでいる間はダメージだけ。
+				-- JoninKotaiService の semeAtaru）で、体力を減らしてから反応を始める。囲まれている人物が下限で減らないときも、
+				-- 斬られた反応は起こす
+				ataru = function(_butaiId: string, origin: Vector3, _model: Model): boolean
+					if kiroku.karada ~= karada or kiroku.taoreta or StageService.getPhase() ~= "Battle" then
 						return false
 					end
+					ukeru(kiroku, Config.Tsuiju.Tairyoku.TekiHeiDamage, "TekiHei")
 					Vfx.hit(karada.model)
+					hannoSuru(kiroku, karada, { reaction = "Flinch", origin = origin, force = 0, dakeIfBusy = true })
 					return true
 				end,
 			})
@@ -1880,7 +2119,8 @@ local function matoList(): { EnemyService.TankiMato }
 	return list
 end
 
--- 敵軍の上忍と首領の型の判定を当てる相手（JoninKotaiService.setGoeiAite に渡す）
+-- 敵軍の上忍と首領の型の判定を当てる相手（JoninKotaiService.setGoeiAite に渡す）。当て方は、個体が戦う相手（Aite）と同じ形に、
+-- 出している型の ID を足したもの（防げる種類かを決める）
 local GOEI_AITE: JoninKotaiService.GoeiAite = {
 	list = function()
 		local targets = {}
@@ -1901,14 +2141,48 @@ local GOEI_AITE: JoninKotaiService.GoeiAite = {
 		end
 		return targets
 	end,
-	hit = function(ref: Instance, amount: number, _sho: string): number?
+	-- 敵軍の将の型の当たり。威力は防御で軽減せず（下忍の体と同じ Stats.damage の防御 0）、守る人物への倍率（Tsuiju.shoDamageOf）を
+	-- 掛けて体力を減らし、判定の反応（のけぞり・吹き飛ばし・打ち上げ）をそのまま体に始める。囲まれている人物が下限で減らない
+	-- ときも、反応は起こす
+	hit = function(
+		ref: Instance,
+		origin: Vector3,
+		power: number,
+		hit: Config.HitDef,
+		_sho: string?,
+		kataId: string?
+	): JoninKotaiService.HitResult?
+		if StageService.getPhase() ~= "Battle" then
+			return nil
+		end
 		for _, kiroku in kirokuList do
 			local karada = kiroku.karada
 			if karada and karada.model == ref then
-				if not ukeru(kiroku, Tsuiju.shoDamageOf(amount), "Sho") then
+				if kiroku.taoreta then
 					return nil
 				end
-				return kiroku.health
+				-- ガードの構えの正面で受けた型の当たりは、ダメージ 0・反応なしで防ぐ（音と輪と押し戻しは Kamae.ukeru）
+				local entry = if kataId then Kata.get(kataId) else nil
+				local uke = {
+					kogeki = Kata.kogekiOf(if entry then entry.def else nil),
+					origin = origin,
+					reaction = hit.Reaction,
+				}
+				if Kamae.ukeru(kamaeYado, karada, uke, nil) then
+					return { result = "Guard", amount = 0, health = kiroku.health }
+				end
+				local amount = Stats.damage(1, power, 0)
+				local mae = kiroku.health
+				ukeru(kiroku, Tsuiju.shoDamageOf(amount), "Sho")
+				hannoSuru(kiroku, karada, {
+					reaction = hit.Reaction,
+					origin = origin,
+					force = hit.Knockback,
+					oshi = hit.Oshi,
+					tsuranuku = hit.Tsuranuku,
+					futtobi = hit.Futtobi,
+				})
+				return { result = "Hit", amount = mae - kiroku.health, health = kiroku.health }
 			end
 		end
 		return nil
@@ -2005,7 +2279,9 @@ local function registerDebugCommands()
 			.. "体力 health と上限 maxHealth・倒れたか taoreta・瀕死の合図を出したか hinshi・受けた回数 uke・出どころごとの"
 			.. "減った量 hidame（TekiHei 敵軍の下忍・Sho 敵軍の上忍と首領・Madoguchi 窓口・Kakomare 囲まれている間の時間の減り）・"
 			.. "囲まれている人物か kakomare と今の体力の下限 kagen（助けられる前だけ。助けた後は 0）・囲まれている間に 1 秒に減る量 "
-			.. "heruByo・助けた時の体力の戻す前 tasuketaMae と後 tasuketaAto（助ける前は無い）・今斬りかかっている下忍の数 seme",
+			.. "heruByo・助けた時の体力の戻す前 tasuketaMae と後 tasuketaAto（助ける前は無い）・今斬りかかっている下忍の数 seme・"
+			.. "今の反応の種類 hanno（Flinch・Air・Down・GetUp。無ければ反応の外）・受けた当たりの種類ごとの数 hannoKazu・"
+			.. "のけぞりの窓の記録 hirumi・ガードの構えの間か kamae とガードの数 guard（DumpTekiGuard の kazu と同じ欄）",
 		function()
 			local aite, aiteName = aiteOf()
 			local hitobito = {}
@@ -2056,6 +2332,14 @@ local function registerDebugCommands()
 					hinshi = kiroku.hinshi,
 					uke = kiroku.ukeKazu,
 					hidame = kiroku.hidame,
+					-- 攻撃を受けた反応: 今の反応の種類、受けた当たりの種類ごとの数（dake は飛んでいる間などでダメージだけにした
+					-- 下忍の斬り、kataYame は反応でやめた型）、のけぞりの窓の記録
+					hanno = if karada then Hanno.kindOf(karada.body) else nil,
+					hannoKazu = kiroku.hannoKazu,
+					hirumi = if karada then Hanno.hirumiKirokuOf(karada.body, os.clock()) else nil,
+					-- ガード: 構えの間か、数（引いた kikai・当たった ataru・構えた kamae・防いだ fuseida・構えられなかった理由 dekinai）
+					kamae = if karada then kamaeChu(karada) else nil,
+					guard = Kamae.kazu[kiroku.hito.id],
 					kakomare = kiroku.hito.teigi.kakomare == true,
 					kagen = Tsuiju.kagenOf(kiroku.hito.teigi.kakomare, kiroku.tsuiju),
 					heruByo = if kiroku.hito.teigi.kakomare then Tsuiju.heruByoOf(kiroku.hito.id) else 0,
@@ -2185,6 +2469,31 @@ local function registerDebugCommands()
 	)
 
 	DebugCommand.register(
+		"HitTsuiju",
+		"<キャラクター ID> <Flinch|Knockback|Launch> [強さ]",
+		"付いてくる人物（#159）の体に、体力を減らさずに当たりの反応だけを始める（確認用。攻撃元は体の正面 4 スタッド。"
+			.. "敵軍の将の型の当たりと同じ入口）。強さは吹き飛ばしと打ち上げの Knockback（省くと 60）。様子は DumpTsuiju の "
+			.. "hanno・hannoKazu・hirumi",
+		function(characterId, shurui, tsuyosa)
+			local kiroku = motomeru(characterId)
+			local karada = kiroku.karada
+			if not karada or ochita(karada) then
+				error(`{kiroku.hito.id} の体が出ていない`, 0)
+			end
+			if shurui ~= "Flinch" and shurui ~= "Knockback" and shurui ~= "Launch" then
+				error("当たりの種類は Flinch か Knockback か Launch で指定する", 0)
+			end
+			local root = karada.root
+			hannoSuru(kiroku, karada, {
+				reaction = shurui :: Config.Reaction,
+				origin = root.Position + root.CFrame.LookVector * 4,
+				force = tonumber(tsuyosa) or 60,
+			})
+			return `{kiroku.hito.id} に {shurui} の当たりを渡した（反応 {tostring(Hanno.kindOf(karada.body))}）`
+		end
+	)
+
+	DebugCommand.register(
 		"SetTsuijuTairyoku",
 		"<キャラクター ID> <体力>",
 		"付いてくる人物（#159）の体力を、1 から上限までの決まった値にする（確認用。倒れた人は戻さない。瀕死の合図は出さない）",
@@ -2259,6 +2568,8 @@ function TsuijuService.start()
 	-- 敵軍の攻撃の的に入れる（#159）。下忍の個体の斬りかかりと、上忍と首領の型の当たり
 	EnemyService.setGoeiProvider(matoList)
 	JoninKotaiService.setGoeiAite(GOEI_AITE)
+	-- 敵軍の将が型を出し始めたら、届く人物がガードを引く
+	JoninKotaiService.kataStarted:Connect(onTekiKata)
 
 	registerDebugCommands()
 end

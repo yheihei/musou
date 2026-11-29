@@ -2153,7 +2153,7 @@ local SNAPSHOT = {
 	},
 	TekiGuard = {
 		Ritsu = { Ippan = 0.15, Namae = 0.65, Shuryo = 0.65 },
-		Namae = { Karma = true, Aun = true },
+		Namae = { Karma = true, Aun = true, Atoza = true },
 		Hanno = 0.1,
 		Keizoku = 1.2,
 		Kankaku = 0.6,
@@ -2178,7 +2178,15 @@ local SNAPSHOT = {
 		MukiKakudo = 180,
 		TodokuYoyu = 2,
 		TodokuJoshi = 20,
-		Fusegu = { Attack = true, ChargeKogeki = true, GuardCounter = false, Ougi = false, Hikei = false },
+		Fusegu = {
+			Attack = true,
+			ChargeKogeki = true,
+			GuardCounter = false,
+			Ougi = false,
+			Hikei = false,
+			Kata = true,
+			Musou = false,
+		},
 		Hamari = { Kaisu = 4, Mado = 6 },
 	},
 	EnemyAI = {

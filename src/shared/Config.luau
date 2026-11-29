@@ -6011,7 +6011,9 @@ local Config: Config = {
 	-- 反撃（GuardCounter）も防がない（防いだときの反応の間隔 CombatService の joninHanno を数え直していない）
 	TekiGuard = {
 		Ritsu = { Ippan = 0.15, Namae = 0.65, Shuryo = 0.65 },
-		Namae = { Karma = true, Aun = true },
+		-- アトザは伊賀1 では首領の率（Shuryo）。伊賀2 の味方の人物としても同じ率で構えるよう、ここにも入れる（2026-11-29。
+		-- 伊賀2 の味方の人物は、敵軍の将が型を出し始めたときに引く。令・結・餡音・紫苑は、同じステージの咲耶・狐白と同じ Ippan）
+		Namae = { Karma = true, Aun = true, Atoza = true },
 		Hanno = 0.1,
 		Keizoku = 1.2,
 		Kankaku = 0.6,
@@ -6038,7 +6040,17 @@ local Config: Config = {
 		MukiKakudo = 180,
 		TodokuYoyu = 2,
 		TodokuJoshi = 20,
-		Fusegu = { Attack = true, ChargeKogeki = true, GuardCounter = false, Ougi = false, Hikei = false },
+		-- Kata と Musou は、敵軍の将の型が味方の人物の体に当たるときの種類（Kata.kogekiOf。本人の依頼 2026-11-29）。通常とチャージの
+		-- 型は防げて、無双は防げない（プレイヤーの奥義を敵が防げないのと同じ線）
+		Fusegu = {
+			Attack = true,
+			ChargeKogeki = true,
+			GuardCounter = false,
+			Ougi = false,
+			Hikei = false,
+			Kata = true,
+			Musou = false,
+		},
 		-- 実際に防いだ当たりが Mado 秒の中に Kaisu 回に達したら、はめの見張りの用意を始める（#108 の PM判断 2026-11-04 20:48「連続ガード時も不意に無双乱舞」。
 		-- PM の仮閾値は 8 回。2026-11-04 の Studio の連打（構えは 1 回 1.2 秒で、のけぞりと型の間は構えない）では 6 秒の最大が手裏剣 4〜6 回（一度だけ 15 回）・刀 2〜4 回で 8 回に届かず、
 		-- 不意の無双が来なかったので 4 回にした。Mado は Kata 節の Hamari の Kigen と同じ 6 秒を起点にした別の値）。Kata 節の Hamari を持つキャラクターだけ。予兆・回避猶予・隙・待ちは今のまま

@@ -300,6 +300,12 @@ function Kata.machiOf(entries: { Entry }, now: number, characterId: string?): { 
 	return machi
 end
 
+-- 型 def の当たりの種類（Config.luau の TekiGuard 節の Fusegu の鍵。ガードの構えで防げるかを決める）。無双（発動音の型。
+-- MusouHatsudo）は Musou、ほかの型（通常・チャージ）と、型が分からない当たりは Kata
+function Kata.kogekiOf(def: Def?): string
+	return if def and def.MusouHatsudo then "Musou" else "Kata"
+end
+
 -- entries から無双（発動音の型。MusouHatsudo）を除いた一覧。プレイヤーを狙わないときの抽選に使う（#108）
 function Kata.musouNashi(entries: { Entry }): { Entry }
 	local list: { Entry } = {}
