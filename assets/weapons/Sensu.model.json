@@ -1,0 +1,1850 @@
+{
+  "ClassName": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "Sensu.Handle"
+  },
+  "Children": [
+    {
+      "Name": "Handle",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Handle"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.1,
+          0.16,
+          0.5
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.12,
+          0.14
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Grip",
+          "ClassName": "Attachment",
+          "Properties": {
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0.05
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Kaname",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Kaname"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.14,
+          0.12,
+          0.12
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0,
+              -0.22
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.85,
+          0.68,
+          0.25
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Sensu.Handle",
+            "Rojo_Target_Part1": "Sensu.Kaname"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  -0.22
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Hone1",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Hone1"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.04,
+          0.07,
+          1.75
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              -0.9483,
+              -0.7675
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0.5,
+                0.866025
+              ],
+              [
+                0,
+                -0.866025,
+                0.5
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.12,
+          0.14
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Sensu.Handle",
+            "Rojo_Target_Part1": "Sensu.Hone1"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  -0.9483,
+                  -0.7675
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0.5,
+                    0.866025
+                  ],
+                  [
+                    0,
+                    -0.866025,
+                    0.5
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Kami1",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Kami1"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.025,
+          0.62,
+          1.2
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              -1.18645,
+              -0.905
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0.5,
+                0.866025
+              ],
+              [
+                0,
+                -0.866025,
+                0.5
+              ]
+            ]
+          }
+        },
+        "Color": [
+          1,
+          0.72,
+          0.8
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Sensu.Handle",
+            "Rojo_Target_Part1": "Sensu.Kami1"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  -1.18645,
+                  -0.905
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0.5,
+                    0.866025
+                  ],
+                  [
+                    0,
+                    -0.866025,
+                    0.5
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Hone2",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Hone2"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.04,
+          0.07,
+          1.75
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              -0.70385,
+              -1.05882
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0.766044,
+                0.642788
+              ],
+              [
+                0,
+                -0.642788,
+                0.766044
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.12,
+          0.14
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Sensu.Handle",
+            "Rojo_Target_Part1": "Sensu.Hone2"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  -0.70385,
+                  -1.05882
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0.766044,
+                    0.642788
+                  ],
+                  [
+                    0,
+                    -0.642788,
+                    0.766044
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Kami2",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Kami2"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.025,
+          0.62,
+          1.2
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              -0.88062,
+              -1.26948
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0.766044,
+                0.642788
+              ],
+              [
+                0,
+                -0.642788,
+                0.766044
+              ]
+            ]
+          }
+        },
+        "Color": [
+          1,
+          0.9,
+          0.93
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Sensu.Handle",
+            "Rojo_Target_Part1": "Sensu.Kami2"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  -0.88062,
+                  -1.26948
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0.766044,
+                    0.642788
+                  ],
+                  [
+                    0,
+                    -0.642788,
+                    0.766044
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Hone3",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Hone3"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.04,
+          0.07,
+          1.75
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              -0.37451,
+              -1.24896
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0.939693,
+                0.34202
+              ],
+              [
+                0,
+                -0.34202,
+                0.939693
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.12,
+          0.14
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Sensu.Handle",
+            "Rojo_Target_Part1": "Sensu.Hone3"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  -0.37451,
+                  -1.24896
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0.939693,
+                    0.34202
+                  ],
+                  [
+                    0,
+                    -0.34202,
+                    0.939693
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Kami3",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Kami3"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.025,
+          0.62,
+          1.2
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              -0.46857,
+              -1.50738
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0.939693,
+                0.34202
+              ],
+              [
+                0,
+                -0.34202,
+                0.939693
+              ]
+            ]
+          }
+        },
+        "Color": [
+          1,
+          0.72,
+          0.8
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Sensu.Handle",
+            "Rojo_Target_Part1": "Sensu.Kami3"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  -0.46857,
+                  -1.50738
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0.939693,
+                    0.34202
+                  ],
+                  [
+                    0,
+                    -0.34202,
+                    0.939693
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Hone4",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Hone4"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.04,
+          0.07,
+          1.75
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.0,
+              -1.315
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1.0,
+                -0.0
+              ],
+              [
+                0,
+                0.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.12,
+          0.14
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Sensu.Handle",
+            "Rojo_Target_Part1": "Sensu.Hone4"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0.0,
+                  -1.315
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1.0,
+                    -0.0
+                  ],
+                  [
+                    0,
+                    0.0,
+                    1.0
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Kami4",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Kami4"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.025,
+          0.62,
+          1.2
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.0,
+              -1.59
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1.0,
+                -0.0
+              ],
+              [
+                0,
+                0.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          1,
+          0.9,
+          0.93
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Sensu.Handle",
+            "Rojo_Target_Part1": "Sensu.Kami4"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0.0,
+                  -1.59
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1.0,
+                    -0.0
+                  ],
+                  [
+                    0,
+                    0.0,
+                    1.0
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Hone5",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Hone5"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.04,
+          0.07,
+          1.75
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.37451,
+              -1.24896
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0.939693,
+                -0.34202
+              ],
+              [
+                0,
+                0.34202,
+                0.939693
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.12,
+          0.14
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Sensu.Handle",
+            "Rojo_Target_Part1": "Sensu.Hone5"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0.37451,
+                  -1.24896
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0.939693,
+                    -0.34202
+                  ],
+                  [
+                    0,
+                    0.34202,
+                    0.939693
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Kami5",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Kami5"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.025,
+          0.62,
+          1.2
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.46857,
+              -1.50738
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0.939693,
+                -0.34202
+              ],
+              [
+                0,
+                0.34202,
+                0.939693
+              ]
+            ]
+          }
+        },
+        "Color": [
+          1,
+          0.72,
+          0.8
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Sensu.Handle",
+            "Rojo_Target_Part1": "Sensu.Kami5"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0.46857,
+                  -1.50738
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0.939693,
+                    -0.34202
+                  ],
+                  [
+                    0,
+                    0.34202,
+                    0.939693
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Hone6",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Hone6"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.04,
+          0.07,
+          1.75
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.70385,
+              -1.05882
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0.766044,
+                -0.642788
+              ],
+              [
+                0,
+                0.642788,
+                0.766044
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.12,
+          0.14
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Sensu.Handle",
+            "Rojo_Target_Part1": "Sensu.Hone6"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0.70385,
+                  -1.05882
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0.766044,
+                    -0.642788
+                  ],
+                  [
+                    0,
+                    0.642788,
+                    0.766044
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Kami6",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Kami6"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.025,
+          0.62,
+          1.2
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.88062,
+              -1.26948
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0.766044,
+                -0.642788
+              ],
+              [
+                0,
+                0.642788,
+                0.766044
+              ]
+            ]
+          }
+        },
+        "Color": [
+          1,
+          0.9,
+          0.93
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Sensu.Handle",
+            "Rojo_Target_Part1": "Sensu.Kami6"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0.88062,
+                  -1.26948
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0.766044,
+                    -0.642788
+                  ],
+                  [
+                    0,
+                    0.642788,
+                    0.766044
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Hone7",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Hone7"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.04,
+          0.07,
+          1.75
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.9483,
+              -0.7675
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0.5,
+                -0.866025
+              ],
+              [
+                0,
+                0.866025,
+                0.5
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.12,
+          0.14
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Sensu.Handle",
+            "Rojo_Target_Part1": "Sensu.Hone7"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0.9483,
+                  -0.7675
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0.5,
+                    -0.866025
+                  ],
+                  [
+                    0,
+                    0.866025,
+                    0.5
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Kami7",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Sensu.Kami7"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.025,
+          0.62,
+          1.2
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              1.18645,
+              -0.905
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0.5,
+                -0.866025
+              ],
+              [
+                0,
+                0.866025,
+                0.5
+              ]
+            ]
+          }
+        },
+        "Color": [
+          1,
+          0.72,
+          0.8
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Sensu.Handle",
+            "Rojo_Target_Part1": "Sensu.Kami7"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  1.18645,
+                  -0.905
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0.5,
+                    -0.866025
+                  ],
+                  [
+                    0,
+                    0.866025,
+                    0.5
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

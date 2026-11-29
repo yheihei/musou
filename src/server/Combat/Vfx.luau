@@ -265,6 +265,8 @@ function Vfx.mitame(mitame: Config.Mitame, shape: HitShape.Shape, origin: HitSha
 		return Vfx.shogeki(shape, origin)
 	elseif mitame == "Funshutsu" then
 		return Vfx.funshutsu(shape, origin)
+	elseif mitame == "Hanafubuki" then
+		return Vfx.hanafubuki(shape, origin)
 	end
 	return false
 end
@@ -832,6 +834,7 @@ local kirokuKazu: { [string]: number } = {
 	Hikari = 0,
 	Sakuretsu = 0,
 	Hahen = 0,
+	Hanafubuki = 0,
 }
 
 local function kirokuOf(): Folder
@@ -1139,6 +1142,72 @@ local function shogekiHade(shape: HitShape.Shape, origin: HitShape.Origin): bool
 	for _, played in tweens do
 		played:Play()
 	end
+	return true
+end
+
+-- 花吹雪（結の型。Config.luau の判定の Mitame の Hanafubuki。#208）。扇形は判定の原点から前へ、輪は中心から全周へ、桃色の
+-- 花びらの粒を判定の端まで広げて落とす。見えない部品 1 つに粒の発生器を付け、1 回だけ出して消す（粒は各端末が描く）。
+-- 扇形と輪でなければ何も出さずに false
+function Vfx.hanafubuki(shape: HitShape.Shape, origin: HitShape.Origin): boolean
+	if shape.kind ~= "Sector" and shape.kind ~= "Ring" then
+		return false
+	end
+	local def = Config.Kata.Hanafubuki
+	local wa = shape.kind == "Ring"
+	local todoku = if shape.kind == "Ring" then shape.outer elseif shape.kind == "Sector" then shape.radius else 0
+	local hirogari = if shape.kind == "Sector" then shape.angle / 2 else 180
+	local position: Vector3 = origin.position
+	local look: Vector3 = origin.look
+	local HANAFUBUKI_DASU = 0.2
+	local model = matome("Hanafubuki", def.Jumyo + HANAFUBUKI_DASU + 0.5)
+	model:SetAttribute("Radius", todoku)
+	model:SetAttribute("Wa", wa)
+	local part = Instance.new("Part")
+	part.Size = Vector3.new(1, 1, 1)
+	part.Transparency = 1
+	part.CFrame = CFrame.lookAt(
+		Vector3.new(position.X, jimenOf(position) + def.Takasa, position.Z),
+		Vector3.new(position.X + look.X, jimenOf(position) + def.Takasa, position.Z + look.Z)
+	)
+	mitameBuhin(part)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.EmissionDirection = Enum.NormalId.Front
+	-- 粒は残る秒の間に判定の端まで届く（抵抗で減る分を見込んで少し速く出す）
+	emitter.Lifetime = NumberRange.new(def.Jumyo * 0.7, def.Jumyo)
+	emitter.Speed = NumberRange.new(todoku / def.Jumyo * 0.9, todoku / def.Jumyo * 1.5)
+	emitter.Drag = 1.2
+	emitter.SpreadAngle = Vector2.new(14, hirogari)
+	emitter.Acceleration = Vector3.new(0, -def.Ochiru, 0)
+	emitter.Rotation = NumberRange.new(0, 360)
+	emitter.RotSpeed = NumberRange.new(-220, 220)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, def.Okisa * 0.6),
+		NumberSequenceKeypoint.new(0.3, def.Okisa),
+		NumberSequenceKeypoint.new(1, def.Okisa * 0.4),
+	})
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.1),
+		NumberSequenceKeypoint.new(0.7, 0.2),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Color = ColorSequence.new(
+		Color3.fromRGB(def.Iro[1], def.Iro[2], def.Iro[3]),
+		Color3.fromRGB(def.Iro2[1], def.Iro2[2], def.Iro2[3])
+	)
+	emitter.LightEmission = 0.35
+	emitter.LightInfluence = 0
+	-- 作った直後の Emit は、発生器が端末へ写る前に呼ばれて粒が出ないことがある（2026-11-29 の Studio で 1 粒も写らなかった）ので、
+	-- 写る値（Rate・Enabled）で短い間だけ出して止める。HANAFUBUKI_DASU 秒で数のぶんを出し切る
+	emitter.Rate = (if wa then def.WaKazu else def.Kazu) / HANAFUBUKI_DASU
+	emitter.Enabled = true
+	emitter.Parent = part
+	part.Parent = model
+	model.Parent = workspace
+	task.delay(HANAFUBUKI_DASU, function()
+		emitter.Enabled = false
+	end)
+	kazoeru("Hanafubuki")
 	return true
 end
 

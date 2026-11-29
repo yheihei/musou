@@ -416,6 +416,8 @@ local definitions: { [string]: Character } = {
 		clan = "Iga",
 		playable = false,
 		buki = "Ninjato",
+		-- 右手に扇子を持つ（#208。付いてくる人物の体に付ける。Tsuiju 節の Kata の Buki）
+		teBuki = "Sensu",
 		kari = true,
 		initial = "結",
 	},

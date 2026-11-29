@@ -41,8 +41,11 @@ test(
 		expect(Characters.teBukiOf("ShikenJonin1")).toBe(Buki.GENIN)
 		expect(Characters.teBukiOf("Nobody")).toBe(nil)
 		for id, character in Characters.definitions do
-			expect(character.teBuki == nil).toBe(id ~= "Jin" and id ~= "Torika" and id ~= "Karma")
+			-- 結は右手に扇子（#208。付いてくる人物の体に付ける）
+			expect(character.teBuki == nil).toBe(id ~= "Jin" and id ~= "Torika" and id ~= "Karma" and id ~= "KariYui")
 		end
+		expect(Characters.teBukiOf("KariYui")).toBe("Sensu")
+		expect(Buki.isBuki("Sensu")).toBe(true)
 		expect((Characters.get("Torika") :: Characters.Character).buki).toBe("DokuShuriken")
 		expect((Characters.get("Torika") :: Characters.Character).bukishu).toBe("Doku")
 		local jin = Characters.get("Jin")

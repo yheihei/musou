@@ -157,7 +157,8 @@ export type ShapeDef = {
 -- Hankyu は足もとの半球（半球だけ）で、サーバーは何も描かず、クライアントが判定の半径のドームと判定の時刻に走る斬撃の弧を描く
 -- （形と予定は MutoDoriMitame.luau と MutoDoriMitame 節、描くのは MutoDoriController。#141 #106 の PM判断 2026-11-02 17:53）
 -- Funshutsu は地面から噴き上がる衝撃（輪と箱だけ。サーバーの Combat/Vfx.funshutsu が判定の面に合わせて描く。アトザの型。#108）。
-export type Mitame = "Shuriken" | "Kiseki" | "Kemuri" | "Shogeki" | "Hankyu" | "Funshutsu"
+-- Hanafubuki は花吹雪（扇形と輪だけ。サーバーの Combat/Vfx.hanafubuki が判定の面へ花びらの粒を散らす。結の型。#208）。
+export type Mitame = "Shuriken" | "Kiseki" | "Kemuri" | "Shogeki" | "Hankyu" | "Funshutsu" | "Hanafubuki"
 
 -- 技の判定1つ。発生（Startup）から Delay 秒後に出て、Repeat 回を Interval 秒ごとに繰り返す
 export type HitDef = {
@@ -1298,6 +1299,19 @@ export type OmagatokiMitameDef = {
 -- 地面から噴き上がる衝撃の見た目（#108）。判定は変わらない。Takasa は板の伸びる高さ、Kankaku は板の間隔の目安、Kazu は列ごとの板の数の上限、
 -- RetsuHaba は輪の幅がこれより広いと2列にする幅、Ume は列の幅に板が占める割合、Nokori は消えるまでの秒、Okure は箱の根元から先までの遅れの秒、
 -- Iro は色（RGB）、Toumei は始めの透明度
+-- 花吹雪の見た目（#208）。Kazu・WaKazu は扇形と輪の 1 回の粒の数、Jumyo は粒の残る秒、Okisa は粒の大きさ、Takasa は出す高さ、
+-- Ochiru は落ちる速さ（下向きの加速）、Iro・Iro2 は粒の色（始めと終わり）
+export type HanafubukiDef = {
+	Kazu: number,
+	WaKazu: number,
+	Jumyo: number,
+	Okisa: number,
+	Takasa: number,
+	Ochiru: number,
+	Iro: { number },
+	Iro2: { number },
+}
+
 export type FunshutsuDef = {
 	Takasa: number,
 	Kankaku: number,
@@ -1387,6 +1401,7 @@ export type KataSection = {
 	-- 逢魔刻の夕闇の色と、噴き上がる衝撃の見た目（#108）
 	OmagatokiMitame: OmagatokiMitameDef,
 	Funshutsu: FunshutsuDef,
+	Hanafubuki: HanafubukiDef,
 }
 
 -- 部隊の交戦で上忍どうしが戦う間の、個体の見た目だけの型（KosenFuri.luau。#102）
@@ -7407,6 +7422,19 @@ local Config: Config = {
 			YameModori = 0.3,
 			Todoku = 50,
 		},
+		-- 結の花吹雪の見た目（#208 の本人の依頼 2026-11-29「扇子をつかって花吹雪で攻撃する感じ。範囲大きめで」）。判定の扇形・輪の
+		-- 端まで、桃色の花びらの粒が広がって落ちる（Combat/Vfx.hanafubuki。粒の発生器は 1 回に 1 つで、粒は端末が描く）。
+		-- 値は見た目の仮で、判定には関係しない。スマホで重ければ Kazu・WaKazu を減らす（実機は本人が見る）
+		Hanafubuki = {
+			Kazu = 40,
+			WaKazu = 80,
+			Jumyo = 0.8,
+			Okisa = 1.1,
+			Takasa = 3,
+			Ochiru = 10,
+			Iro = { 255, 150, 190 },
+			Iro2 = { 255, 225, 235 },
+		},
 		-- 地面から噴き上がる衝撃の見た目。値は見た目の仮で、判定には関係しない。1回の板は列ごとに Kazu 枚まで（輪は2列まで）
 		Funshutsu = {
 			Takasa = 12,
@@ -9687,8 +9715,8 @@ local Config: Config = {
 			-- 陣からこの距離（体の縁まで）の敵軍の下忍へ自分から近づく（Butai の SemeHani 16 の代わり。上忍の AggroRange 50 に
 			-- 寄せるが、部隊から離れすぎないよう 40）
 			SemeHani = 40,
-			-- 右手に武器のモデル（Characters.teBukiOf）を持たせる人物。アトザは伊賀1 と同じとげ付きの棍棒（Club）
-			Buki = { Atoza = true },
+			-- 右手に武器のモデル（Characters.teBukiOf）を持たせる人物。アトザは伊賀1 と同じとげ付きの棍棒（Club）、結は扇子（Sensu。#208）
+			Buki = { Atoza = true, KariYui = true },
 			-- 人物ごとの型（ここに ID のある人物はこの型、無ければ Kata 節の Kojin の型。Tsuiju.kataListOf）。Kata 節の Kojin は
 			-- 敵軍の将の型の入れ物（はめ抜けの無双・上忍どうしの見た目の型などの決まりが掛かる）なので、味方の人物の型は分けて置く
 			Kojin = {
@@ -9771,6 +9799,7 @@ local Config: Config = {
 								Power = 1,
 								Reaction = "Flinch",
 								Knockback = 10,
+								Mitame = "Hanafubuki",
 							},
 						},
 					},
@@ -9787,6 +9816,7 @@ local Config: Config = {
 								Power = 1.2,
 								Reaction = "Flinch",
 								Knockback = 14,
+								Mitame = "Hanafubuki",
 							},
 						},
 					},
@@ -9806,6 +9836,7 @@ local Config: Config = {
 								Power = 2,
 								Reaction = "Knockback",
 								Knockback = 45,
+								Mitame = "Hanafubuki",
 								Futtobi = true,
 							},
 						},

@@ -3337,7 +3337,7 @@ local SNAPSHOT = {
 			Hayasa = { Atoza = 1.44 },
 			Nerau = 30,
 			SemeHani = 40,
-			Buki = { Atoza = true },
+			Buki = { Atoza = true, KariYui = true },
 		},
 		Tairyoku = {
 			Max = 600,
@@ -3468,6 +3468,7 @@ test("整理の前後で全ての値が一致する", function()
 	-- アトザの逢魔刻の見た目（#108）
 	SNAPSHOT.Kata.OmagatokiMitame = Config.Kata.OmagatokiMitame
 	SNAPSHOT.Kata.Funshutsu = Config.Kata.Funshutsu
+	SNAPSHOT.Kata.Hanafubuki = Config.Kata.Hanafubuki
 	SNAPSHOT.Action.Kizetsu = Config.Action.Kizetsu
 	SNAPSHOT.Damage.KizetsuImmunity = Config.Damage.KizetsuImmunity
 	-- 刀セットと斬馬刀セットは手で作ったクリップに合わせて発生と受付と倍率を決め直した（#141）

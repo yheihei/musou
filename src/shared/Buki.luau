@@ -23,8 +23,19 @@ Buki.HANDLE = "Handle"
 Buki.GRIP = "Grip"
 
 -- 武器のモデルの ID。NINJAMCP の武器の英名にする（酉花の毒の手裏剣と、下忍の忍者刀と、刃のクナイは NINJAMCP に無いので、ここで決めた名前）
-Buki.ids =
-	{ "Shuriken", "DokuShuriken", "Oodenta", "Gyuto", "Ninjato", "Kunai", "Kama", "Fundo", "Club", "KohakuKatana" }
+Buki.ids = {
+	"Shuriken",
+	"DokuShuriken",
+	"Oodenta",
+	"Gyuto",
+	"Ninjato",
+	"Kunai",
+	"Kama",
+	"Fundo",
+	"Club",
+	"KohakuKatana",
+	"Sensu",
+}
 
 -- 下忍の体が持つ武器のモデルの ID（#142）。軍とクランによらず同じ。試験の上忍と首領も持つ（#143）。武器種（bukishuOf）は無い
 Buki.GENIN = "Ninjato"
@@ -55,6 +66,9 @@ Buki.names = {
 	-- 狐白の刀の試作（#193 の PM判断 2026-11-16）。下忍の忍者刀と同じ柄・握り・刃（長さ 1.85）に、公式の絵の鍔・金のはばき・
 	-- 金の柄頭を足した見た目だけのモデル。まだどのキャラクターも持たず、武器種（bukishuOf）も無い
 	KohakuKatana = "刀",
+	-- 結の扇子（#208 の本人の依頼 2026-11-29「扇子をつかって花吹雪で攻撃する感じ」）。要から 7 本の骨を 120 度に開き、桜色と白の
+	-- 紙を交互に張った見た目だけのモデル。右手に持たせるのは付いてくる人物の結だけ（Characters.luau の teBuki）で、武器種は無い
+	Sensu = "扇子",
 } :: { [string]: string }
 
 -- 武器の武器種。同じ武器種の武器を持つキャラクターは技を共有する
