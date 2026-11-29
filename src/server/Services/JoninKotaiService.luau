@@ -477,6 +477,8 @@ type Kotai = {
 	oiKyokai: OiKyokaiJiku?,
 	-- プレイヤーごとの、前の判断で境界の外だったか（fight が判断のたびに、候補のプレイヤーだけで作り直す。抜けた人は残らない）
 	oiKyokaiSoto: { [Player]: boolean }?,
+	-- 最後の判断で、狙う相手へ近づいて止まる位置（追いかける範囲と道の障壁へ寄せた後。窓口の DumpJoninKotai の semeSaki。#196）
+	semeSaki: Kata.Point?,
 }
 
 local JoninKotaiService = {}
@@ -2912,8 +2914,9 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	local center: Kata.Point = { x = targetPosition.X, z = targetPosition.Z }
 	local semeZone = if chosen then zoneOfRef[chosen] or zone else zone
 	local goal = Kata.approachPoint(here, center, semeZone)
-	-- 近くの将・付いてくる人物・狙っていないプレイヤーの体と重なっていれば、重なった分だけずらす（#196。同じ相手を同じ側から
-	-- 狙う 2 人が同じ点に立たない。重なっていなければ今までの止まる位置のまま）
+	-- 近くの将・付いてくる人物・狙っていないプレイヤーの体と重なっていれば、重なった分だけずらす（#196。重なっていなければ
+	-- 今までの止まる位置のまま）。同じ相手を狙う敵軍の将がほかにいれば、相手の周りの角度だけをずらして止まる位置を分ける
+	-- （PM判断 2026-11-29 17:15。相手からの距離は Maai のまま。1 人だけで狙っている間は上の式のまま。Kasanari.shoSemeSaki）
 	local aiteKarada: Instance? = if chosen and chosen:IsA("Player") then chosen.Character else chosen
 	local yoketa = Kasanari.shoSemeSaki(kotai.model, aiteKarada, here, kotai.radius, center, Config.Kata.Maai)
 	if yoketa then
@@ -2923,6 +2926,7 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 		local gx, gz = MichiShohekiService.clamp(goal.x, goal.z)
 		goal = { x = gx, z = gz }
 	end
+	kotai.semeSaki = goal
 	if Kata.distance(here, goal) > STOP_TOLERANCE then
 		local x, z = MichiShohekiService.nextPoint(here.x, here.z, goal.x, goal.z)
 		kotai.humanoid:MoveTo(Vector3.new(x, position.Y, z))
@@ -3706,7 +3710,11 @@ local function registerDebugCommands()
 			.. "飛んでいる・倒れている・起き上がる間でダメージだけにした dake。#99）・"
 			.. "倒れて消えるのを待つか dying・倒れてからの秒数 taoreta・寿命の後も首領の撃破の決着の演出の間だけ残しているか"
 			.. " nokoshi（#126）・位置・一番近いメンバーまでの距離・"
-			.. "狙っている相手・出している型（単騎でデータの上で戦う間の見た目だけの型は furi も、拠点を攻撃する型は kataKyoten に拠点 ID も）・"
+			.. "狙っている相手 target・最後の判断で相手へ近づいて止まる位置 semeSaki（x, z。追いかける範囲と道の障壁へ寄せた後）・"
+			.. "同じ相手を狙う敵軍の将がほかにいる間は semeNarabi（#196。同じ相手を狙う将の数 ninzu・ずらした側 gawa（1・-1。0 は"
+			.. "ずらしていない）・相手から見た今の向き moto とずらした後の向き kaku とその差 zure（度。東が 0、+z の側が正）・相手の周りの"
+			.. "止まる位置 saki（寄せる前）・判断からの秒数 mae。1 人だけで狙う間と SetKasanari off の間は無い）・"
+			.. "出している型（単騎でデータの上で戦う間の見た目だけの型は furi も、拠点を攻撃する型は kataKyoten に拠点 ID も）・"
 			.. "近方で攻撃している拠点 kyotenKogeki（拠点 ID kyoten と構えているか kamae。寄っている間は false。#134）・"
 			.. "斬りかかっている下忍の体の数 seme（単騎の上忍。#102）・"
 			.. "型のモーションを流している間はその ID（一時 ID のときは無し）と AnimationId の文字列（content）と位置（秒）と速さ（motion）・"
@@ -3771,6 +3779,11 @@ local function registerDebugCommands()
 					position = { round(position.X), round(position.Y), round(position.Z) },
 					distance = if distance then round(distance) else nil,
 					target = if kotai.target then kotai.target.Name else nil,
+					-- 狙う相手へ近づいて止まる位置（最後の判断。x, z）と、同じ相手を狙う敵軍の将どうしで分けた向き（#196）
+					semeSaki = if kotai.target and kotai.semeSaki
+						then { round(kotai.semeSaki.x), round(kotai.semeSaki.z) }
+						else nil,
+					semeNarabi = if kotai.target then Kasanari.shoSemeYosuOf(kotai.model) else nil,
 					kata = if kotai.run then kotai.run.id else nil,
 					furi = if kotai.run and kotai.run.furi then true else nil,
 					kosenFuri = if kotai.run and kotai.run.kosen then true else nil,
@@ -4294,13 +4307,16 @@ function JoninKotaiService.start()
 	ActionService.started:Connect(onKogekiKikai)
 	-- 相手の軍の下忍の体が、近くの単騎の上忍の個体へ斬りかかる（#102）
 	EnemyService.setTankiProvider(tankiMatoList)
-	-- 体の重なりをよける計算（#196。Kasanari.luau）に、倒れていない上忍と首領の個体（両軍）の体を渡す
+	-- 体の重なりをよける計算（#196。Kasanari.luau）に、倒れていない上忍と首領の個体（両軍）の体を渡す。敵軍の個体は、
+	-- 狙っている相手の体も渡す（同じ相手を狙う敵軍の将どうしの止まる位置を分ける。味方軍の個体は渡さず、今までの動きのまま）
 	Kasanari.register("Jonin", function(): { Kasanari.Karada }
-		local list = {}
+		local list: { Kasanari.Karada } = {}
 		for _, kotai in kotaiOf do
 			if not kotai.dying and kotai.humanoid.Health > 0 then
 				local p = kotai.root.Position
-				table.insert(list, { key = kotai.model, x = p.X, z = p.Z, radius = kotai.radius })
+				local target = if kotai.gun == "Mikatagun" then nil else kotai.target
+				local aite: Instance? = if target and target:IsA("Player") then target.Character else target
+				table.insert(list, { key = kotai.model, x = p.X, z = p.Z, radius = kotai.radius, aite = aite })
 			end
 		end
 		return list

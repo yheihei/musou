@@ -14,6 +14,7 @@
 -- - 狙う相手のいない体（戻る位置へ歩く・立っている）と、上忍・首領・付いてくる人物の体も、同じ計算で重なりをよける
 --   （zure・modoriSaki。#196）。体の一覧は、サーバーの Kasanari.luau が軍と種類をまたいで集める
 -- - 狙う相手のいない下忍は、将の体の周りの穴（Config の Kasanari 節の ShoAna）を戻る位置にせず、横を回る（anaSoto・anaYoke）
+-- - 同じ相手を狙う将が 2 人以上いるときは、相手の周りの角度だけをずらして、止まる位置を分ける（semeNarabi。#196）
 
 export type Point = { x: number, z: number }
 
@@ -36,20 +37,24 @@ EnemySpacing.TOLERANCE = 0.75
 
 -- 敵の今の位置 enemy（半径 radius）から、プレイヤーの中心 target を囲むときに向かう位置。
 -- standOff はプレイヤーの中心から止まる位置までの距離、neighbors はほかの敵。
--- spin は同じ位置に重なった敵からずらす向き（ラジアン）。敵ごとに違う値を渡す。省くとプレイヤーの周りの横の向き
+-- spin は同じ位置に重なった敵からずらす向き（ラジアン）。敵ごとに違う値を渡す。省くとプレイヤーの周りの横の向き。
+-- kaku を渡すと、止まる位置を今の敵の側ではなく、プレイヤーから見たその向き（ラジアン。kakuOf）に取る（#196 の semeNarabi）
 function EnemySpacing.goal(
 	enemy: Point,
 	radius: number,
 	target: Point,
 	standOff: number,
 	neighbors: { Neighbor },
-	spin: number?
+	spin: number?,
+	kaku: number?
 ): Goal
 	local dx, dz = enemy.x - target.x, enemy.z - target.z
 	local distance = math.sqrt(dx * dx + dz * dz)
 	-- プレイヤーと同じ位置にいるときは、決まった向き（東）へ下がる
 	local awayX, awayZ = 1, 0
-	if distance > 1e-6 then
+	if kaku then
+		awayX, awayZ = math.cos(kaku), math.sin(kaku)
+	elseif distance > 1e-6 then
 		awayX, awayZ = dx / distance, dz / distance
 	end
 	local x, z = target.x + awayX * standOff, target.z + awayZ * standOff
@@ -113,6 +118,113 @@ function EnemySpacing.spinOfId(id: string): number
 		h = (h * 31 + string.byte(id, i)) % 9973
 	end
 	return EnemySpacing.spinOf(h + 1)
+end
+
+-- 同じ相手を狙う将 1 人（#196）。kaku は相手の中心から見た今の向き（ラジアン。kakuOf）、mae は前の判断でずらした側
+-- （SemeNarabi の gawa。初めてか、ずらしていなければ省く）
+export type Semete = { id: string, kaku: number, mae: number? }
+
+-- 将 1 人の止まる向き。kaku は相手の中心から見た向き（ラジアン）、gawa はずらした側（1 は角度の増える側、-1 は減る側、
+-- 0 はずらしていない = kaku は渡した向きのまま）
+export type SemeNarabi = { kaku: number, gawa: number }
+
+-- あける角度ちょうどの 2 人を、近いと数えない幅（ラジアン。小数の誤差で、止まった将の向きが行ったり来たりしないように）
+local SEME_FUCHI = 1e-6
+
+-- 中心 center から見た点 point の向き（ラジアン。東が 0、+z の側が正）。同じ点は 0（Kata.approachPoint が東へ離れるのと同じ）
+function EnemySpacing.kakuOf(center: Point, point: Point): number
+	local dx, dz = point.x - center.x, point.z - center.z
+	if dx * dx + dz * dz < 1e-12 then
+		return 0
+	end
+	return math.atan2(dz, dx)
+end
+
+-- 相手の中心から standOff の輪の上で、止まる位置どうしを aida（スタッド）あける角度（ラジアン）。ninzu 人が輪に収まらなければ、
+-- 等分の角度まで縮める。aida か standOff が 0 以下なら 0（ずらさない）
+function EnemySpacing.semeHabaOf(aida: number, standOff: number, ninzu: number): number
+	if aida <= 0 or standOff <= 0 then
+		return 0
+	end
+	local haba = 2 * math.asin(math.min(1, aida / (2 * standOff)))
+	if ninzu > 0 then
+		haba = math.min(haba, 2 * math.pi / ninzu)
+	end
+	return haba
+end
+
+-- 角度の差 a − b を −π 以上 π 未満に収める
+local function kakuSa(a: number, b: number): number
+	return (a - b + math.pi) % (2 * math.pi) - math.pi
+end
+
+-- 向き kaku を、先に置いた向き oita のどれからも haba 以上離れるまで、側 gawa（1 か -1）へ押した向きと、押した角度の合計。
+-- 押す向きは変えないので、置いた数の回数で終わる（輪に収まらないときは、押し切れないまま返す）
+local function semeOsu(kaku: number, oita: { number }, haba: number, gawa: number): (number, number)
+	local k, ugoki = kaku, 0
+	for _ = 1, #oita do
+		local ugoita = false
+		for _, q in oita do
+			local d = kakuSa(k, q)
+			if math.abs(d) < haba - SEME_FUCHI then
+				local susumu = haba - gawa * d
+				k += gawa * susumu
+				ugoki += susumu
+				ugoita = true
+			end
+		end
+		if not ugoita then
+			break
+		end
+	end
+	return k, ugoki
+end
+
+-- 同じ相手を狙う将 list の、相手の周りの止まる向き（#196 の PM判断 2026-11-29 17:15。同じ相手を狙って止まった将どうしが
+-- 同じ位置に重なり、予兆の出どころが読めなかった）。ID → 向き。変えるのは相手の周りの角度だけ（相手からの距離は呼ぶ側の
+-- 今までの値のまま）。
+-- - ID の順に置く。いちばん前の将は今の向きのまま。後の将は、先に置いた将の向きから haba（ラジアン。semeHabaOf）以上
+--   離れていれば今の向きのまま（gawa = 0）。近ければ、先に置いた将のどれからも haba 離れる向きまで、片方の側へ押す
+-- - 押す側は、押す角度の小さい側（同じなら角度の増える側）。その側へ歩けば次の判断でもその側が近いので、入れ替わらない
+-- - 前の判断で押した側 mae があれば、逆の側のほうが haba × nebari より近くなるまで、同じ側のまま（同じ将は同じ側）
+-- - 1 人だけか、haba が 0 以下なら、全員が今の向きのまま
+function EnemySpacing.semeNarabi(list: { Semete }, haba: number, nebari: number?): { [string]: SemeNarabi }
+	local kekka: { [string]: SemeNarabi } = {}
+	if #list < 2 or haba <= 0 then
+		for _, semete in list do
+			kekka[semete.id] = { kaku = semete.kaku, gawa = 0 }
+		end
+		return kekka
+	end
+	local jun = table.clone(list)
+	table.sort(jun, function(a: Semete, b: Semete): boolean
+		return a.id < b.id
+	end)
+	local shikii = haba * (nebari or 0)
+	local oita: { number } = {}
+	for _, semete in jun do
+		local kaku, gawa = semete.kaku, 0
+		local fueru, fueruUgoki = semeOsu(kaku, oita, haba, 1)
+		if fueruUgoki > 0 then
+			local heru, heruUgoki = semeOsu(kaku, oita, haba, -1)
+			gawa = 1
+			if semete.mae == 1 then
+				if fueruUgoki - heruUgoki > shikii then
+					gawa = -1
+				end
+			elseif semete.mae == -1 then
+				if heruUgoki - fueruUgoki <= shikii then
+					gawa = -1
+				end
+			elseif heruUgoki < fueruUgoki - SEME_FUCHI then
+				gawa = -1
+			end
+			kaku = if gawa == 1 then fueru else heru
+		end
+		table.insert(oita, kaku)
+		kekka[semete.id] = { kaku = kaku, gawa = gawa }
+	end
+	return kekka
 end
 
 -- 体（半径 radius）を point に出すときの、ほかの体に重ならない位置（#196）。kasanaru は、その位置に置くとほかの体に重なるかを

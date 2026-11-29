@@ -534,3 +534,319 @@ test("Kasanari 節の穴と、同じ位置の将のずらしの値", function()
 	expect(p.DoshinZure <= Config.GeninKotai.Spread).toBe(true)
 	expect(p.DoshinHanare > 0 and p.DoshinHanare < p.DoshinZure).toBe(true)
 end)
+
+-- 同じ相手を狙う将どうしの止まる位置（#196 の PM判断 2026-11-29 17:15）
+local MAAI = Config.Kata.Maai
+local SEME_HABA = EnemySpacing.semeHabaOf(Config.Kasanari.SemeAida, MAAI, 2)
+
+type Sho = { id: string, x: number, z: number, mae: number?, gawaKiroku: { number } }
+
+local function shoOf(id: string, x: number, z: number): Sho
+	return { id = id, x = x, z = z, gawaKiroku = {} }
+end
+
+-- 将 shoList が相手 center を狙う 1 回の判断（サーバーの Kasanari.shoSemeSaki と同じ順）。止まる位置を返し、ずらした側を覚える
+local function semeHandan(shoList: { Sho }, center: EnemySpacing.Point): { [string]: EnemySpacing.Point }
+	local list: { EnemySpacing.Semete } = {}
+	for _, sho in shoList do
+		table.insert(list, { id = sho.id, kaku = EnemySpacing.kakuOf(center, sho), mae = sho.mae })
+	end
+	local haba = EnemySpacing.semeHabaOf(Config.Kasanari.SemeAida, MAAI, #list)
+	local narabi = EnemySpacing.semeNarabi(list, haba, Config.Kasanari.SemeNebari)
+	local saki: { [string]: EnemySpacing.Point } = {}
+	for _, sho in shoList do
+		local n = narabi[sho.id]
+		saki[sho.id] = EnemySpacing.goal(sho, 2, center, MAAI, {}, nil, if n.gawa ~= 0 then n.kaku else nil).point
+		sho.mae = if n.gawa ~= 0 then n.gawa else nil
+		if n.gawa ~= 0 then
+			table.insert(sho.gawaKiroku, n.gawa)
+		end
+	end
+	return saki
+end
+
+-- 判断を kaisu 回くり返し、将を止まる位置へ歩かせる（1 回の判断で 3.5 まで。止まる位置の幅 0.75 の中なら歩かない。
+-- JoninKotaiService の fight と同じ）。idoX・idoZ は判断ごとに相手の動く量
+local function semeAruku(shoList: { Sho }, center: EnemySpacing.Point, kaisu: number, idoX: number?, idoZ: number?)
+	for _ = 1, kaisu do
+		local saki = semeHandan(shoList, center)
+		for _, sho in shoList do
+			local goal = saki[sho.id]
+			local dx, dz = goal.x - sho.x, goal.z - sho.z
+			local kyori = math.sqrt(dx * dx + dz * dz)
+			if kyori > EnemySpacing.TOLERANCE then
+				local susumu = math.min(kyori, 3.5)
+				sho.x += dx / kyori * susumu
+				sho.z += dz / kyori * susumu
+			end
+		end
+		center.x += idoX or 0
+		center.z += idoZ or 0
+	end
+end
+
+local function saishouNoAida(shoList: { Sho }): number
+	local saishou = math.huge
+	for i = 1, #shoList do
+		for j = i + 1, #shoList do
+			local dx, dz = shoList[i].x - shoList[j].x, shoList[i].z - shoList[j].z
+			saishou = math.min(saishou, math.sqrt(dx * dx + dz * dz))
+		end
+	end
+	return saishou
+end
+
+-- ずらした側が、途中で逆の側へ替わっていないか
+local function gawaGaKawaranai(shoList: { Sho }): boolean
+	for _, sho in shoList do
+		for _, gawa in sho.gawaKiroku do
+			if gawa ~= sho.gawaKiroku[1] then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+test(
+	"goal は、向きを渡すと相手から見たその向きの、同じ距離の位置を返す（渡さなければ前と同じ）",
+	function()
+		local mae = EnemySpacing.goal({ x = 20, z = 0 }, 2, PLAYER, 5, {})
+		local onaji = EnemySpacing.goal({ x = 20, z = 0 }, 2, PLAYER, 5, {}, nil, nil)
+		expect(onaji.point.x).toBe(mae.point.x)
+		expect(onaji.point.z).toBe(mae.point.z)
+		local zurashi = EnemySpacing.goal({ x = 20, z = 0 }, 2, PLAYER, 5, {}, nil, math.pi / 2)
+		expect(zurashi.point.x).toBeNear(0, 1e-9)
+		expect(zurashi.point.z).toBeNear(5, 1e-9)
+		expect(zurashi.distance).toBeNear(20, 1e-9)
+	end
+)
+
+test("向きは東が 0 で、同じ点は東（Kata.approachPoint と同じ）", function()
+	expect(EnemySpacing.kakuOf(PLAYER, { x = 3, z = 0 })).toBeNear(0, 1e-9)
+	expect(EnemySpacing.kakuOf(PLAYER, { x = 0, z = 3 })).toBeNear(math.pi / 2, 1e-9)
+	expect(EnemySpacing.kakuOf(PLAYER, { x = 0, z = 0 })).toBe(0)
+end)
+
+test(
+	"あける角度は、輪の上の 2 点の間があける間になる角度で、輪に収まらない人数なら等分まで縮める",
+	function()
+		local haba = EnemySpacing.semeHabaOf(4.5, 5, 2)
+		expect(2 * 5 * math.sin(haba / 2)).toBeNear(4.5, 1e-9)
+		expect(EnemySpacing.semeHabaOf(0, 5, 2)).toBe(0)
+		expect(EnemySpacing.semeHabaOf(4.5, 0, 2)).toBe(0)
+		-- 輪の直径より長い間は、真向かい
+		expect(EnemySpacing.semeHabaOf(20, 5, 2)).toBeNear(math.pi, 1e-9)
+		expect(EnemySpacing.semeHabaOf(4.5, 5, 12)).toBeNear(2 * math.pi / 12, 1e-9)
+	end
+)
+
+test("1 人だけで狙っている将は、今の向きのまま", function()
+	local narabi = EnemySpacing.semeNarabi({ { id = "Aun", kaku = 1.2 } }, SEME_HABA, 0.5)
+	expect(narabi.Aun.kaku).toBe(1.2)
+	expect(narabi.Aun.gawa).toBe(0)
+	-- 前の判断でずらしていても、1 人になれば戻る
+	narabi = EnemySpacing.semeNarabi({ { id = "Aun", kaku = 1.2, mae = -1 } }, SEME_HABA, 0.5)
+	expect(narabi.Aun.kaku).toBe(1.2)
+	expect(narabi.Aun.gawa).toBe(0)
+	-- 1 人の止まる位置は、今までの式（相手から見て今の側の Maai 手前）と同じ
+	local sho = { shoOf("Aun", 12, 9) }
+	local saki = semeHandan(sho, { x = 0, z = 0 })
+	local moto = EnemySpacing.goal(sho[1], 2, PLAYER, MAAI, {}).point
+	expect(saki.Aun.x).toBe(moto.x)
+	expect(saki.Aun.z).toBe(moto.z)
+end)
+
+test(
+	"あける角度より離れている将どうしと、あける角度が 0 のときは、全員が今の向きのまま",
+	function()
+		local list = {
+			{ id = "A", kaku = 0 },
+			{ id = "B", kaku = SEME_HABA + 0.01 },
+			{ id = "C", kaku = -SEME_HABA - 0.01 },
+			{ id = "D", kaku = math.pi },
+		}
+		for id, n in EnemySpacing.semeNarabi(list, SEME_HABA, 0.5) do
+			expect(n.gawa).toBe(0)
+			for _, s in list do
+				if s.id == id then
+					expect(n.kaku).toBe(s.kaku)
+				end
+			end
+		end
+		for _, n in EnemySpacing.semeNarabi({ { id = "A", kaku = 0 }, { id = "B", kaku = 0 } }, 0, 0.5) do
+			expect(n.gawa).toBe(0)
+			expect(n.kaku).toBe(0)
+		end
+	end
+)
+
+test(
+	"ID の順でいちばん前の将は動かず、後の将が今いる側へあける角度まで離れる",
+	function()
+		local narabi = EnemySpacing.semeNarabi({ { id = "B", kaku = 0.1 }, { id = "A", kaku = 0 } }, SEME_HABA, 0.5)
+		expect(narabi.A.gawa).toBe(0)
+		expect(narabi.A.kaku).toBe(0)
+		expect(narabi.B.gawa).toBe(1)
+		expect(narabi.B.kaku).toBeNear(SEME_HABA, 1e-9)
+		narabi = EnemySpacing.semeNarabi({ { id = "A", kaku = 0 }, { id = "B", kaku = -0.1 } }, SEME_HABA, 0.5)
+		expect(narabi.B.gawa).toBe(-1)
+		expect(narabi.B.kaku).toBeNear(-SEME_HABA, 1e-9)
+		-- まったく同じ向きは、角度の増える側
+		narabi = EnemySpacing.semeNarabi({ { id = "A", kaku = 2 }, { id = "B", kaku = 2 } }, SEME_HABA, 0.5)
+		expect(narabi.B.gawa).toBe(1)
+		expect(narabi.B.kaku).toBeNear(2 + SEME_HABA, 1e-9)
+		-- ±π をまたいでも近い
+		local matagu = { { id = "A", kaku = math.pi - 0.05 }, { id = "B", kaku = -math.pi + 0.05 } }
+		narabi = EnemySpacing.semeNarabi(matagu, SEME_HABA, 0.5)
+		expect(narabi.B.gawa).toBe(1)
+		expect(math.cos(narabi.B.kaku - (math.pi - 0.05 + SEME_HABA))).toBeNear(1, 1e-9)
+	end
+)
+
+test(
+	"同じ向きに重なった 3〜4 人は、いちばん前の将の両側へ分かれ、互いにあける角度以上離れる",
+	function()
+		local list: { EnemySpacing.Semete } = {}
+		for i, id in { "A", "B", "C", "D" } do
+			table.insert(list, { id = id, kaku = 1 + i * 1e-4 })
+			if i >= 2 then
+				local narabi = EnemySpacing.semeNarabi(list, SEME_HABA, 0.5)
+				for a = 1, i do
+					for b = a + 1, i do
+						local sa = math.abs(narabi[list[a].id].kaku - narabi[list[b].id].kaku)
+						expect(sa >= SEME_HABA - 1e-6).toBe(true)
+					end
+				end
+			end
+		end
+		local narabi = EnemySpacing.semeNarabi(list, SEME_HABA, 0.5)
+		expect(narabi.A.gawa).toBe(0)
+		expect(narabi.B.gawa).toBe(1)
+		expect(narabi.C.gawa).toBe(-1)
+	end
+)
+
+test(
+	"先に置いた 2 人の間に入った将は、押す角度の小さい側の外へ出て、歩く間に側が入れ替わらない",
+	function()
+		-- A が 0、B が あける角度、C がその間の A 寄り。C は B の側ではなく A の外へ出る
+		local narabi = EnemySpacing.semeNarabi(
+			{ { id = "A", kaku = 0 }, { id = "B", kaku = SEME_HABA }, { id = "C", kaku = SEME_HABA * 0.4 } },
+			SEME_HABA,
+			0.5
+		)
+		expect(narabi.B.gawa).toBe(0)
+		expect(narabi.C.gawa).toBe(-1)
+		expect(narabi.C.kaku).toBeNear(-SEME_HABA, 1e-9)
+		local center = { x = 0, z = 0 }
+		local sho = {
+			shoOf("A", MAAI, 0),
+			shoOf("B", MAAI * math.cos(SEME_HABA), MAAI * math.sin(SEME_HABA)),
+			shoOf("C", MAAI * math.cos(SEME_HABA * 0.45), MAAI * math.sin(SEME_HABA * 0.45)),
+		}
+		semeAruku(sho, center, 20)
+		expect(gawaGaKawaranai(sho)).toBe(true)
+		expect(saishouNoAida(sho) >= 3).toBe(true)
+	end
+)
+
+test(
+	"前の判断でずらした側は、逆の側が十分近くなるまで替えない（同じ将は同じ側）",
+	function()
+		local nebari = Config.Kasanari.SemeNebari
+		-- 前は増える側。わずかに減る側へ揺れても、増える側のまま
+		local yure = SEME_HABA * nebari / 2 * 0.9
+		local list: { EnemySpacing.Semete } = { { id = "A", kaku = 0 }, { id = "B", kaku = -yure, mae = 1 } }
+		local narabi = EnemySpacing.semeNarabi(list, SEME_HABA, nebari)
+		expect(narabi.B.gawa).toBe(1)
+		expect(narabi.B.kaku).toBeNear(SEME_HABA, 1e-9)
+		list = { { id = "A", kaku = 0 }, { id = "B", kaku = yure, mae = -1 } }
+		narabi = EnemySpacing.semeNarabi(list, SEME_HABA, nebari)
+		expect(narabi.B.gawa).toBe(-1)
+		-- 覚えが無ければ、今いる側
+		list = { { id = "A", kaku = 0 }, { id = "B", kaku = -yure } }
+		narabi = EnemySpacing.semeNarabi(list, SEME_HABA, nebari)
+		expect(narabi.B.gawa).toBe(-1)
+		-- 逆の側へ大きく動いていれば（型の踏み込みで相手の向こうへ抜けた）、近い側へ替える
+		local ooki = SEME_HABA * nebari / 2 * 1.1
+		list = { { id = "A", kaku = 0 }, { id = "B", kaku = -ooki, mae = 1 } }
+		narabi = EnemySpacing.semeNarabi(list, SEME_HABA, nebari)
+		expect(narabi.B.gawa).toBe(-1)
+	end
+)
+
+test(
+	"同じ点に重なって止まった 2〜4 人の将は、歩いた後に互いに 3 以上あき、相手からの距離は変わらない",
+	function()
+		for ninzu = 2, 4 do
+			-- 相手から見て同じ線の上に、間 0.07 で並ぶ（重なった分だけずらす計算では離れなかった並び）
+			for _, muki in { 0, 1.1, 2.5, -2.9 } do
+				local center = { x = 30, z = -12 }
+				local sho: { Sho } = {}
+				for i, id in { "Jonin4", "KaseiJonin1", "KaseiJonin2", "Shuryo" } do
+					if i <= ninzu then
+						local kyori = MAAI + (i - 1) * 0.07
+						table.insert(
+							sho,
+							shoOf(id, center.x + math.cos(muki) * kyori, center.z + math.sin(muki) * kyori)
+						)
+					end
+				end
+				expect(saishouNoAida(sho) < 0.1).toBe(true)
+				semeAruku(sho, center, 20)
+				expect(saishouNoAida(sho) >= 3).toBe(true)
+				expect(gawaGaKawaranai(sho)).toBe(true)
+				for _, s in sho do
+					local dx, dz = s.x - center.x, s.z - center.z
+					expect(math.abs(math.sqrt(dx * dx + dz * dz) - MAAI) <= EnemySpacing.TOLERANCE + 1e-9).toBe(true)
+				end
+				-- ID の順でいちばん前の将は、初めの位置から動かない
+				expect(sho[1].x).toBeNear(center.x + math.cos(muki) * MAAI, 1e-9)
+				expect(sho[1].z).toBeNear(center.z + math.sin(muki) * MAAI, 1e-9)
+				-- 止まった後は、判断をくり返しても動かない（行ったり来たりしない）
+				local mae: { [string]: EnemySpacing.Point } = {}
+				for _, s in sho do
+					mae[s.id] = { x = s.x, z = s.z }
+				end
+				semeAruku(sho, center, 8)
+				for _, s in sho do
+					expect(s.x).toBe(mae[s.id].x)
+					expect(s.z).toBe(mae[s.id].z)
+				end
+			end
+		end
+	end
+)
+
+test(
+	"遠くから同じ側を追ってくる将どうしは、動く相手の周りでも側が入れ替わらず、止まれば 3 以上あく",
+	function()
+		for ninzu = 2, 4 do
+			local center = { x = 0, z = 0 }
+			local sho: { Sho } = {}
+			for i, id in { "Jonin1", "Jonin2", "Jonin3", "Jonin4" } do
+				if i <= ninzu then
+					-- 相手の西 30 から、横に 0.5 ずつずれて追う
+					table.insert(sho, shoOf(id, -30 - i, (i - 2) * 0.5))
+				end
+			end
+			-- 相手は東へ逃げる（1 回の判断で 1.5。将の 3.5 より遅い）
+			semeAruku(sho, center, 40, 1.5, 0)
+			expect(gawaGaKawaranai(sho)).toBe(true)
+			-- 相手が止まった後
+			semeAruku(sho, center, 20)
+			expect(gawaGaKawaranai(sho)).toBe(true)
+			expect(saishouNoAida(sho) >= 3).toBe(true)
+		end
+	end
+)
+
+test("Kasanari 節の、同じ相手を狙う将の止まる位置の値", function()
+	local p = Config.Kasanari
+	-- 止まる位置の幅の手前で止まった 2 人の間が 3 以上
+	expect(p.SemeAida == 0 or p.SemeAida - 2 * EnemySpacing.TOLERANCE >= 3).toBe(true)
+	-- 4 人までは、相手の周りの輪（Kata 節の Maai）に縮めずに収まる
+	expect(EnemySpacing.semeHabaOf(p.SemeAida, MAAI, 4)).toBe(EnemySpacing.semeHabaOf(p.SemeAida, MAAI, 2))
+	expect(p.SemeNebari >= 0 and p.SemeNebari < 2).toBe(true)
+end)
