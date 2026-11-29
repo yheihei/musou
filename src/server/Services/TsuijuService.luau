@@ -220,8 +220,9 @@ type Kiroku = {
 	-- 減り）ごとの減った量。時間の減りは受けた回数に数えない
 	ukeKazu: number,
 	hidame: { [string]: number },
-	-- 受けた当たりの反応の数（確認用。DumpTsuiju）。当たりの種類（Flinch・Knockback・Launch）ごとの数と、飛んでいる・倒れている・
-	-- 起き上がる間に届いてダメージだけにした下忍の斬りの数 dake、反応でやめた型の数 kataYame
+	-- 受けた当たりの反応の数（確認用。DumpTsuiju）。将の型の当たりの種類（Flinch・Knockback・Launch）ごとの数、押し戻すだけの
+	-- 下忍の斬りの数 Oshi、飛んでいる・倒れている・起き上がる間に届いてダメージだけにした下忍の斬りの数 dake、反応でやめた型の数
+	-- kataYame。のけぞった数（のけぞりの窓で踏ん張った分を除く）は、のけぞりの窓の記録（hirumi の kazu の Hirumu）
 	hannoKazu: { [string]: number },
 	-- 囲まれている間の時間の減りの、持ち越しの端数と、前に進めた時刻（#199）
 	kakomareTame: number,
@@ -1248,7 +1249,9 @@ local function hannoSuru(kiroku: Kiroku, karada: Karada, hit: ShoUke.Hit)
 		kazu.dake = (kazu.dake or 0) + 1
 		return
 	end
-	kazu[hit.reaction] = (kazu[hit.reaction] or 0) + 1
+	-- 下忍の斬り（押し戻すだけ）は Oshi に数え、のけぞりの攻撃（Flinch）と分ける
+	local shurui = if hit.dakeIfBusy then "Oshi" else hit.reaction
+	kazu[shurui] = (kazu[shurui] or 0) + 1
 	local now = os.clock()
 	local run = kiroku.kata
 	local taeruMade = if run then run.taeruMade else nil
@@ -2332,8 +2335,8 @@ local function registerDebugCommands()
 					hinshi = kiroku.hinshi,
 					uke = kiroku.ukeKazu,
 					hidame = kiroku.hidame,
-					-- 攻撃を受けた反応: 今の反応の種類、受けた当たりの種類ごとの数（dake は飛んでいる間などでダメージだけにした
-					-- 下忍の斬り、kataYame は反応でやめた型）、のけぞりの窓の記録
+					-- 攻撃を受けた反応: 今の反応の種類、受けた当たりの種類ごとの数（Oshi は押し戻すだけの下忍の斬り、dake は
+					-- 飛んでいる間などでダメージだけにした下忍の斬り、kataYame は反応でやめた型）、のけぞりの窓の記録
 					hanno = if karada then Hanno.kindOf(karada.body) else nil,
 					hannoKazu = kiroku.hannoKazu,
 					hirumi = if karada then Hanno.hirumiKirokuOf(karada.body, os.clock()) else nil,
