@@ -8,6 +8,7 @@ local Dankai = require("./Dankai")
 local Kata = require("./Kata")
 local KogekiYotei = require("./KogekiYotei")
 local Motions = require("./Motions")
+local Tsuiju = require("./Tsuiju")
 local Ugoki = require("./Ugoki")
 local testkit = require("@testkit")
 
@@ -172,6 +173,100 @@ test(
 		end
 		-- 比べる相手: 護衛の上忍（共通の型）は公開済みのクリップを流す
 		expect(Motions.forKata("KariGoei1", "Kesagiri", "Bone") ~= 0).toBe(true)
+	end
+)
+
+-- 付いてくる 4 人（令・結・餡音・紫苑）の型（キャラクター ID → 型 ID → 型）。Tsuiju 節の Kata の Kojin（#207・#208）
+local YONIN = Config.Tsuiju.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }
+
+test(
+	"付いてくる 4 人の型の動きは型の長さと同じで、打つ姿が判定の時刻に来る。動きの名前は型 ID と同じ（#207・#208）",
+	function()
+		local ids: { string } = {}
+		for characterId in YONIN do
+			table.insert(ids, characterId)
+		end
+		table.sort(ids)
+		expect(ids).toEqual({ "KariAnne", "KariRei", "KariShion", "KariYui" })
+		local kazu = 0
+		for characterId, list in YONIN do
+			local hito = Ugoki.hitoOf(characterId) :: string
+			for kataId, def in list do
+				kazu += 1
+				local mei = Ugoki.KATA[kataId]
+				expect({ kataId, mei } :: { any }).toEqual({ kataId, kataId } :: { any })
+				local clip = Ugoki.HYO[hito][mei]
+				if not clip then
+					error(`{hito} の型 {kataId} の動きが無い`)
+				end
+				expect(clip.loop).toBe(false)
+				expect(clip.utsuRetsu).toBe(nil)
+				-- ほかの人物（付いてくる 4 人と、襲来側の 3 人）は、この型 ID で動きを引かない
+				for hokaId, hokaHito in Ugoki.HITO do
+					expect({ hokaId, kataId, Ugoki.kataMeiOf(hokaId, kataId) } :: { any }).toEqual(
+						{ hokaId, kataId, if hokaHito == hito then mei else nil } :: { any }
+					)
+				end
+				-- 割らない型（Tosoku）で、付いてくる人物の攻撃の速さは 1 なので、動きの秒がそのまま型の秒
+				expect(def.Tosoku).toBe(true)
+				expect(Tsuiju.kataHayasaOf(characterId)).toBe(1)
+				local timeline = Kata.timelineOf(def, Tsuiju.kataHayasaOf(characterId))
+				if math.abs(clip.length - ActionState.duration(timeline)) > 1e-6 then
+					error(
+						`{kataId} の動きの長さ {clip.length} が型の長さ {ActionState.duration(timeline)} と違う`
+					)
+				end
+				local times = KogekiYotei.timesOf(timeline)
+				expect({ kataId, #times } :: { any }).toEqual({ kataId, 1 } :: { any })
+				expect(clip.utsu :: number).toBeNear(times[1], 1e-6)
+				expect(clip.utsu :: number).toBeNear(def.YobiDosa + (def.Hits[1].Delay or 0), 1e-6)
+				-- 当たる時刻は重み 1（打つ姿がそのまま見える）で、その後に戻る間（後隙）が残る
+				expect(Ugoki.omomiOf(clip, clip.utsu :: number)).toBe(1)
+				expect((clip.utsu :: number) < clip.length).toBe(true)
+			end
+		end
+		-- 4 人に 3 つずつ（通常の 2 段とチャージ）
+		expect(kazu).toBe(12)
+		-- 襲来側の 3 人の型では、付いてくる 4 人の動きを引かない
+		expect(Ugoki.kataMeiOf("KariRei", "KohakuNagi")).toBe(nil)
+		expect(Ugoki.kataMeiOf("KariYui", "SakuyaKaeshi")).toBe(nil)
+		expect(Ugoki.kataMeiOf("Atoza", "ReiNagi")).toBe(nil)
+	end
+)
+
+test(
+	"付いてくる 4 人は、出す型のどれにも人物の動きがあり、単発の攻撃の動きで代える型が 1 つも無い（#207 の本人の試遊 2026-11-29）",
+	function()
+		local kaita: { [string]: any } = {}
+		local model = {
+			SetAttribute = function(_self: any, name: string, value: any)
+				kaita[name] = value
+			end,
+		}
+		local kazu = 0
+		for characterId in YONIN do
+			local entries = Tsuiju.kataListOf(characterId)
+			expect(#entries).toBe(3)
+			for _, entry in entries do
+				kazu += 1
+				local label = `{characterId} {entry.id}`
+				expect({ label, Ugoki.kataMeiOf(characterId, entry.id) } :: { any }).toEqual(
+					{ label, entry.id } :: { any }
+				)
+				-- サーバーが型の始めに書くのは、型の動きの名前（単発の攻撃の Kogeki ではない）
+				expect(Ugoki.kataWo(model, characterId, entry.id, 30 + kazu)).toBe(true)
+				expect(kaita).toEqual({ [Ugoki.MEI] = entry.id, [Ugoki.AT] = 30 + kazu })
+				expect(entry.id ~= Ugoki.KOGEKI and entry.id ~= Ugoki.KAMAE).toBe(true)
+				-- 公開済みのクリップ（既製の型のモーション）は引けない
+				expect({ label, Motions.forKata(characterId, entry.id, "Bone") } :: { any }).toEqual(
+					{ label, 0 } :: { any }
+				)
+			end
+			-- 型を出さない設定のときに使う単発の攻撃と、構えは残っている
+			expect(Ugoki.clipOf(characterId, Ugoki.KOGEKI) ~= nil).toBe(true)
+			expect(Ugoki.clipOf(characterId, Ugoki.KAMAE) ~= nil).toBe(true)
+		end
+		expect(kazu).toBe(12)
 	end
 )
 

@@ -11,8 +11,10 @@
 --   作ってあり、Ugoki.spec.luau が確かめる）
 -- - 伊賀2 の襲来側 3 人（咲耶・狐白・岩爺）は、通常の 3 段・チャージ・乱舞もこの動きで出す（2026-11-24。型は Kata 節の Kojin）。
 --   動きの名前は 3 人の間で重ねない（ほかの人物の型 ID で自分の動きを引かない。Ugoki.spec.luau が確かめる）
--- - 型の動き（KATA の表）は上忍の個体（JoninKotaiService）、攻撃（KOGEKI）は付いてくる人物（TsuijuService）が始める。
---   構え（KAMAE）は合図なしで、止まっている間だけ UgokiController がくり返す
+-- - 付いてくる 4 人（令・結・餡音・紫苑）も、通常の 2 段とチャージを型の動きで出す（2026-11-29。#207・#208。型は Tsuiju 節の
+--   Kata の Kojin）。型を出さない設定（Tsuiju 節の Kata の Suru が false）の間は、前の単発の攻撃（KOGEKI）に戻る
+-- - 型の動き（KATA の表）は上忍の個体（JoninKotaiService）と、型で戦う付いてくる人物（TsuijuService の kataGakari）が始める。
+--   攻撃（KOGEKI）は付いてくる人物（TsuijuService）が始める。構え（KAMAE）は合図なしで、止まっている間だけ UgokiController がくり返す
 -- - 人物と根拠（公式の設定と、解釈の資料）は docs/jinbutsu-ugoki.md
 
 local UgokiAnne = require("./UgokiAnne")
@@ -109,8 +111,10 @@ Ugoki.HITO = {
 	KariShion = "Shion",
 } :: { [string]: string }
 
--- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、後は Kojin の 3 人の通常の 3 段・チャージ・乱舞
--- （#194 の本人の試遊 2026-11-24「通常攻撃とチャージが既製品のまま」「無双乱舞を撃ってこない」）
+-- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞
+-- （#194 の本人の試遊 2026-11-24「通常攻撃とチャージが既製品のまま」「無双乱舞を撃ってこない」）。
+-- 終わりの 12 は付いてくる 4 人（令・結・餡音・紫苑）の通常の 2 段とチャージ（Tsuiju 節の Kata の Kojin。#207・#208 の
+-- 本人の試遊 2026-11-29「モーションもしょぼい」「扇子をつかって花吹雪で攻撃する感じ」）。動きの名前は型 ID と同じ
 Ugoki.KATA = {
 	KariSakuyaNage = "Nage",
 	KariSakuyaKuchiyose = "Kuchiyose",
@@ -129,6 +133,18 @@ Ugoki.KATA = {
 	GanziKaeshi = "Uchikaeshi",
 	GanziKatsu = "Katsu",
 	GanziShikkoku = "Shikkoku",
+	ReiNagi = "ReiNagi",
+	ReiKaeshi = "ReiKaeshi",
+	ReiMawari = "ReiMawari",
+	YuiAogi = "YuiAogi",
+	YuiKaeshi = "YuiKaeshi",
+	YuiHanafubuki = "YuiHanafubuki",
+	AnneTsuki = "AnneTsuki",
+	AnneHarai = "AnneHarai",
+	AnneKagenui = "AnneKagenui",
+	ShionKaki = "ShionKaki",
+	ShionKaeshi = "ShionKaeshi",
+	ShionAzami = "ShionAzami",
 } :: { [string]: string }
 
 -- 文字から値へ（0〜61）。hito_clips.py の ALPHA と同じ並び
