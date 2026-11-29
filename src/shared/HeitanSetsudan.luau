@@ -599,8 +599,8 @@ end
 -- 兵站線そのもの（Heitansen.compute の結果・線の色・末端）と、拠点の区分の図（zuOf・hanteiAt の kubun）は変えない
 -- (1) 切断の倍率を掛けない（setsudanKa。部隊・上忍と首領・下忍の個体。切断の間に外す支配エリアの補正も戻る）
 -- (2) 孤立した拠点も支配エリアを持つ（renketsuKa）
--- (3) 孤立した拠点も「孤立」の札を出さず、守備の補充を止めない（koritsuKa。拠点の Attribute の Koritsu。敵軍の拠点の補充は、
---     免除が無くても孤立で止まらない。Kyoten.koritsuHojuTomeru）
+-- (3) 孤立した拠点も「孤立」の札を出さない（koritsuKa。拠点の Attribute の Koritsu。守備の補充は、免除が無くても両軍とも孤立で
+--     止まらない）
 export type Menjo = { [Gun.Gun]: boolean }
 
 -- 軍 gun が免除の軍か。軍の無い拠点（gun が nil）と、表を渡さないときは false
@@ -619,8 +619,7 @@ function HeitanSetsudan.renketsuKa(connected: boolean, gun: Gun.Gun?, menjo: Men
 	return connected or HeitanSetsudan.menjoKa(menjo, gun)
 end
 
--- 軍 gun の拠点を、孤立した拠点として扱うか（「孤立」の札を出すか。守備の補充を止めるかは、この扱いと拠点の軍から
--- Kyoten.koritsuHojuTomeru が決める）。koritsu は兵站線から孤立しているか。
+-- 軍 gun の拠点を、孤立した拠点として扱うか（「孤立」の札を出すか）。koritsu は兵站線から孤立しているか。
 -- 免除の軍の拠点は、孤立していても false
 function HeitanSetsudan.koritsuKa(koritsu: boolean, gun: Gun.Gun?, menjo: Menjo?): boolean
 	return koritsu and not HeitanSetsudan.menjoKa(menjo, gun)

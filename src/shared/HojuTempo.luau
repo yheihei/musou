@@ -91,7 +91,7 @@ export type SettekiKind = "Kotai" | "Kosen"
 export type Bamen = {
 	kyoten: string,
 	honjin: boolean,
-	-- 兵站線から切れている（孤立している）か。敵軍の拠点は孤立していても補充される（Kyoten.koritsuHojuTomeru）
+	-- 兵站線から切れている（孤立している）か。記録の区分に使う（孤立していても補充される）
 	koritsu: boolean,
 	-- 拠点の補充に使う軍団の予備兵（軍団の帳簿を使うステージだけ。使わなければ nil）
 	yobihei: number?,

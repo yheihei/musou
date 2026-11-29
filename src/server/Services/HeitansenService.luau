@@ -11,12 +11,11 @@
 -- - 孤立しない拠点（兵糧庫）は、兵站線が切れても孤立しない。そこから先へは兵站線を延ばさない。
 --   本陣から切れた兵糧庫どうしのつながりは兵站線に入れない（線は灰色で、末端に数えない。Heitansen.gunOf）。
 --   指定は拠点が制圧されると外れる
--- - 孤立は KyotenService.setKoritsuProvider で渡し、拠点の Attribute の Koritsu・NeverIsolated で複製する。孤立で守備の補充を
---   止めるかは KyotenService が拠点の今の軍で決める（Kyoten.koritsuHojuTomeru。敵軍の拠点は孤立していても補充し、味方軍の
---   拠点は補充しない。本人 2026-11-29「孤立のデメリットは弱体化のみ」）
+-- - 孤立は KyotenService.setKoritsuProvider で渡し、拠点の Attribute の Koritsu・NeverIsolated で複製する。守備の補充は、両軍とも
+--   孤立で変わらない（本人 2026-11-29「孤立のデメリットは弱体化のみ」「味方拠点も同じにして」）
 -- - 弱体を掛けない軍（menjo。#202 の段の効果 SetsudanMenjo）は、兵站線が切れていても孤立していない時と同じに扱う。決まりは
---   ReplicatedStorage.Shared.HeitanSetsudan の「弱体の免除」で、表はここが持つ。KyotenService へ渡す孤立（守備の補充・
---   「孤立」の札・Attribute の Koritsu）は免除を入れた扱い（koritsuAtsukai）、支配エリアと切断の倍率は ShihaiAreaService が同じ表で
+--   ReplicatedStorage.Shared.HeitanSetsudan の「弱体の免除」で、表はここが持つ。KyotenService へ渡す孤立
+--   （「孤立」の札・Attribute の Koritsu）は免除を入れた扱い（koritsuAtsukai）、支配エリアと切断の倍率は ShihaiAreaService が同じ表で
 --   決める。兵站線そのもの（kekka・isKoritsu・isConnected・線の色・末端）は変えないので、台詞の「孤立した」は重ねて出ない
 -- - 拠点が自分の軍の兵站線の末端か（Heitansen.isMattan）を isMattan で引ける（秘計の判断の兵糧庫が使う）
 -- - つながりごとに ReplicatedStorage.Tsunagari の下へ Haichi.pairKey の名前（拠点A-拠点B）で Configuration を置き、
@@ -104,7 +103,7 @@ function HeitansenService.menjo(): HeitanSetsudan.Menjo
 	return menjo
 end
 
--- 拠点を孤立した拠点として扱うか（「孤立」の札と、味方軍の拠点の守備の補充。KyotenService.isKoritsu）。兵站線から孤立していても、
+-- 拠点を孤立した拠点として扱うか（「孤立」の札。KyotenService.isKoritsu）。兵站線から孤立していても、
 -- 弱体を掛けない軍の拠点は false
 function HeitansenService.koritsuAtsukai(kyotenId: string): boolean
 	local kyoten = KyotenService.get(kyotenId)

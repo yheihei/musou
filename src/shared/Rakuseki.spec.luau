@@ -1430,25 +1430,24 @@ end
 test(
 	"自軍が R2 に落とした岩だけで本陣から隔てられた西は孤立せず、拠点兵が目標を下回れば岩の無いときと同じ秒で、同じ不足分を"
 		.. "同じ守備の軍団の予備兵から足す（帳簿の上で移すだけで総兵力は増えず、目標に戻れば続けて足さない）。予備兵が尽きれば"
-		.. "岩の無いときと同じく足せない。敵軍が R2 に落とした岩では孤立して足さない（#114 の PM判断 2026-10-24 17:45「自軍岩のみ"
-		.. "では孤立せず、現地補充と岩越し通行禁止が両立」）",
+		.. "岩の無いときと同じく足せない。敵軍が R2 に落とした岩では孤立するが、補充は岩の無いときと同じ（#114 の PM判断"
+		.. " 2026-10-24 17:45「自軍岩のみでは孤立せず、現地補充と岩越し通行禁止が両立」。本人 2026-11-29「孤立のデメリットは"
+		.. "弱体化のみ」「味方拠点も同じにして」）",
 	function()
 		local dt = Config.Kyoten.TickInterval
 		local machiMax = Config.Kyoten.HojuMachi
 		-- KyotenService が西に作る守備の部隊 Shubi<拠点 ID>（防衛の部隊の無い西の守備の軍団と同じ名前）
 		local shubi = `{Gundan.SHUBI_PREFIX}Nishi`
 		-- KyotenService.tick と同じく TickInterval ごとに、所属の拠点兵が shozoku の西の補充の待ちを進め、補充するまでの秒を返す。
-		-- 孤立していれば待ちを進めない。5 秒たっても補充しなければ nil
-		local function machiOf(koritsu: boolean, shozoku: number): number?
+		-- 孤立は待ちの入力に無い。5 秒たっても補充しなければ nil
+		local function machiOf(shozoku: number): number?
 			local machi, t = 0, 0
 			while t < 5 do
 				t += dt
-				if not koritsu then
-					local due, nextMachi = HojuTempo.stepTick(machi, 0, dt, shozoku, false, "A", machiMax, false)
-					machi = nextMachi
-					if due then
-						return t
-					end
+				local due, nextMachi = HojuTempo.stepTick(machi, 0, dt, shozoku, false, "A", machiMax, false)
+				machi = nextMachi
+				if due then
+					return t
 				end
 			end
 			return nil
@@ -1457,7 +1456,7 @@ test(
 			local state = Gundan.forStage("Test") :: Gundan.State
 			local moto = Gundan.hojuMotoOf(state, "Nishi", "Mikatagun") :: Gundan.Gundan
 			-- 開始時（岩は無い）は、西に所属の拠点兵がいないので、拠点の中心に守備の部隊を作る
-			local kaishi = machiOf(false, 0)
+			local kaishi = machiOf(0)
 			local tsukutta = Gundan.addButai(state, moto.id, shubi, Kyoten.hojuHeisu(0, false))
 			-- 岩を落とした後に、守備が 3 欠けた
 			local kyotenList, tsunagariList = heitansenShiken("R2", userGun)
@@ -1468,13 +1467,13 @@ test(
 			local yobihei = moto.yobihei
 			local shozoku = moto.heisu[shubi]
 			local want = Kyoten.hojuHeisu(shozoku, false)
-			local byo = machiOf(koritsu, shozoku)
+			local byo = machiOf(shozoku)
 			local result: { [string]: any } = {
 				kaishi = kaishi,
 				tsukutta = tsukutta,
 				koritsu = koritsu,
-				-- 窓口の DumpKyoten の hojuFuno（KyotenService.hojuFunoOf と同じく、孤立なら予備兵を見ない）
-				funo = Kyoten.hojuFunoOf(koritsu, if koritsu then nil else moto.yobihei),
+				-- 窓口の DumpKyoten の hojuFuno（KyotenService.hojuFunoOf と同じ。孤立は理由にならない）
+				funo = Kyoten.hojuFunoOf(moto.yobihei),
 				want = want,
 				byo = byo,
 				tashita = if byo then Gundan.hoju(state, shubi, want) else 0,
@@ -1484,15 +1483,15 @@ test(
 			result.soheiSa = Gundan.soheiryokuOf(state, "Mikatagun") - sohei
 			result.zanSa = Gundan.zanheiryokuOf(moto) - zan
 			-- 目標に戻ったら、下回るまで続けて足さない
-			result.tsuzuke = machiOf(koritsu, moto.heisu[shubi])
+			result.tsuzuke = machiOf(moto.heisu[shubi])
 			-- 予備兵が残り 2 で守備が 5 欠けたら、ある分だけ足し、尽きたら足せない（無制限に足さない）
 			Gundan.sonmoYobihei(state, moto.id, moto.yobihei - 2)
 			Gundan.sonmo(state, shubi, 5)
 			local want2 = Kyoten.hojuHeisu(moto.heisu[shubi], false)
-			result.tsukiByo = machiOf(koritsu, moto.heisu[shubi])
+			result.tsukiByo = machiOf(moto.heisu[shubi])
 			result.tsuki = if result.tsukiByo then Gundan.hoju(state, shubi, want2) else 0
 			result.tsukiAto = moto.heisu[shubi]
-			result.tsukiFuno = Kyoten.hojuFunoOf(koritsu, if koritsu then nil else moto.yobihei)
+			result.tsukiFuno = Kyoten.hojuFunoOf(moto.yobihei)
 			return result
 		end
 
@@ -1517,18 +1516,11 @@ test(
 		-- 自軍の岩だけなら、秒も兵数も予備兵の減りも岩の無いときと同じ
 		expect(bamen("Mikatagun")).toEqual(nashi)
 
-		-- 敵軍の岩は兵站線を切るので、孤立して補充しない（今までどおり）
+		-- 敵軍の岩は兵站線を切るので孤立するが、補充は岩の無いときと同じ（孤立で変わるのは弱体だけ）
 		local tekigun = bamen("Tekigun")
 		expect(tekigun.koritsu).toBe(true)
-		expect(tekigun.funo).toBe("Koritsu")
-		expect(tekigun.kaishi).toBe(nashi.kaishi)
-		expect(tekigun.byo).toBe(nil)
-		expect(tekigun.tashita).toBe(0)
-		expect(tekigun.shubi).toBe(Config.Kyoten.ShubiMokuhyo - 3)
-		expect(tekigun.yobiheiHeri).toBe(0)
-		expect(tekigun.tsukiByo).toBe(nil)
-		expect(tekigun.tsuki).toBe(0)
-		expect(tekigun.tsukiFuno).toBe("Koritsu")
+		tekigun.koritsu = false
+		expect(tekigun).toEqual(nashi)
 	end
 )
 

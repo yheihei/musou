@@ -326,12 +326,12 @@ local function describeMenjo(kyotenId: string, joninIds: { [string]: boolean }):
 			-- 自軍から見た拠点の区分と、兵站線から孤立しているか（どちらも免除で変わらない）
 			kubun = if current then HeitanSetsudan.kubunOf(current, gun, kyotenId) else nil,
 			koritsuHeitansen = HeitansenService.isKoritsu(kyotenId),
-			-- 孤立として扱うか（札。守備の補充は下の hoju。敵軍の拠点は孤立していても補充する）と、クライアントへ複製した札の値（Attribute の Koritsu）
+			-- 孤立として扱うか（札）と、クライアントへ複製した札の値（Attribute の Koritsu）
 			koritsu = KyotenService.isKoritsu(kyotenId),
 			fuda = if config then config:GetAttribute("Koritsu") == true else nil,
 			-- 支配エリアを持つか
 			shihaiArea = ShihaiAreaService.mochiKa(kyotenId),
-			-- 守備を補充できるかと、できない理由（Koritsu か Yobihei）
+			-- 守備を補充できるかと、できない理由（Yobihei。孤立では変わらない）
 			hoju = hojuFuno == nil,
 			hojuFuno = hojuFuno,
 		},
