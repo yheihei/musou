@@ -3572,3 +3572,90 @@ test(
 		expect(GeninKotai.poolOf("X", "Mikatagun", hasu)).toBe(43)
 	end
 )
+
+test(
+	"タッチの端末がいる戦場は個体の上限が 7 掛け（160 → 112）で、味方軍の割合は同じ。PC だけの戦場と倍率 1 は変わらない（#204）",
+	function()
+		local p = Config.GeninKotai
+		expect(p.TouchBairitsu).toBe(0.7)
+		for _, stageId in { "Iga1", "Iga2Shin", "Iga1Haiboku", "Test" } do
+			expect(GeninKotai.capOf(stageId, false)).toBe(160)
+			expect(GeninKotai.capOf(stageId, true)).toBe(112)
+		end
+		expect(GeninKotai.capOf(nil, true)).toBe(112)
+		-- 味方軍の枠は上限 × MikataRate のまま（1 人なら 40 → 28）
+		expect(math.floor(GeninKotai.capOf("Iga1", false) * p.MikataRate)).toBe(40)
+		expect(math.floor(GeninKotai.capOf("Iga1", true) * p.MikataRate)).toBe(28)
+		-- ステージの上限を書いたステージにも同じ比で掛かる（200 → 140）
+		local nihyaku = table.clone(p)
+		nihyaku.MaxKotaiStage = { X = 200 }
+		expect(GeninKotai.capOf("X", false, nihyaku)).toBe(200)
+		expect(GeninKotai.capOf("X", true, nihyaku)).toBe(140)
+		expect(GeninKotai.capOf("Iga1", true, nihyaku)).toBe(112)
+		-- 倍率 1 は端末を問わず同じ（前の動き）
+		local ichi = table.clone(p)
+		ichi.TouchBairitsu = 1
+		expect(GeninKotai.capOf("Iga1", true, ichi)).toBe(160)
+		expect(GeninKotai.capOf("X", true, ichi)).toBe(160)
+		-- 端数は切り捨て、1 より下げない
+		local hasu = table.clone(p)
+		hasu.MaxKotai = 55
+		expect(GeninKotai.capOf(nil, true, hasu)).toBe(38)
+		hasu.TouchBairitsu = 0
+		expect(GeninKotai.capOf(nil, true, hasu)).toBe(1)
+	end
+)
+
+test(
+	"混ざった組は 1 人でもタッチの端末がいれば 7 掛けで、タッチの人が抜けたら元の上限（#204）",
+	function()
+		local Tanmatsu = require("./Tanmatsu")
+		local function capOf(kinds: { Tanmatsu.Kind }): number
+			return GeninKotai.capOf("Iga2Shin", Tanmatsu.touchAri(kinds))
+		end
+		expect(capOf({ "Pc" })).toBe(160)
+		expect(capOf({ "Pc", "Pc", "Pc", "Pc" })).toBe(160)
+		expect(capOf({ "Touch" })).toBe(112)
+		expect(capOf({ "Pc", "Touch", "Pc" })).toBe(112)
+		expect(capOf({ "Pc", "Pc" })).toBe(160)
+		-- 出撃メンバーがいない（ロビー）は元の上限
+		expect(capOf({})).toBe(160)
+	end
+)
+
+test(
+	"上限が下がるときは今いる個体を消さず、減るのに合わせて下げる。上がるときと最初はすぐ（#204）",
+	function()
+		-- 最初はそのまま
+		expect(GeninKotai.yuruyakaCap(nil, 112, 0)).toBe(112)
+		expect(GeninKotai.yuruyakaCap(nil, 160, 150)).toBe(160)
+		-- 160 体出ている所へタッチの人が入った: 今いる 160 を上限にして新しく出さず、撃破で減るのに合わせて 112 まで下げる
+		expect(GeninKotai.yuruyakaCap(160, 112, 160)).toBe(160)
+		expect(GeninKotai.yuruyakaCap(160, 112, 150)).toBe(150)
+		expect(GeninKotai.yuruyakaCap(150, 112, 131)).toBe(131)
+		expect(GeninKotai.yuruyakaCap(131, 112, 140)).toBe(131)
+		expect(GeninKotai.yuruyakaCap(131, 112, 90)).toBe(112)
+		expect(GeninKotai.yuruyakaCap(112, 112, 90)).toBe(112)
+		-- 今出ている数が新しい上限より少なければ、すぐ新しい上限
+		expect(GeninKotai.yuruyakaCap(160, 112, 40)).toBe(112)
+		-- タッチの人が抜けたら、すぐ元の上限
+		expect(GeninKotai.yuruyakaCap(112, 160, 112)).toBe(160)
+		expect(GeninKotai.yuruyakaCap(131, 160, 131)).toBe(160)
+	end
+)
+
+test(
+	"タッチの端末がいる戦場は、プールの先読みと置ける数も 7 掛けの上限に合わせる（#204）",
+	function()
+		local pool = Config.KotaiPool
+		expect({ GeninKotai.poolOf("Iga1", "Tekigun", nil, nil, false) }).toEqual({
+			pool.Prewarm.Tekigun,
+			pool.MaxIdle.Tekigun,
+		})
+		expect({ GeninKotai.poolOf("Iga1", "Tekigun") }).toEqual({ pool.Prewarm.Tekigun, pool.MaxIdle.Tekigun })
+		expect({ GeninKotai.poolOf("Iga1", "Tekigun", nil, nil, true) }).toEqual({ 112, 168 })
+		expect({ GeninKotai.poolOf("Iga1", "Mikatagun", nil, nil, true) }).toEqual({ 28, 42 })
+		expect({ GeninKotai.poolOf("Iga2Shin", "Tekigun", nil, nil, true) }).toEqual({ 112, 168 })
+		expect({ GeninKotai.poolOf(nil, "Mikatagun", nil, nil, true) }).toEqual({ 28, 42 })
+	end
+)

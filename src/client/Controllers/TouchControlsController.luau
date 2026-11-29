@@ -77,6 +77,7 @@ local HikeiMai = require(ReplicatedStorage.Shared.HikeiMai)
 local OugiHyoji = require(ReplicatedStorage.Shared.OugiHyoji)
 local OugiTap = require(ReplicatedStorage.Shared.OugiTap)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
+local Tanmatsu = require(ReplicatedStorage.Shared.Tanmatsu)
 local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
@@ -617,6 +618,21 @@ local function releaseAll()
 	end
 end
 
+-- 端末の種類（タッチの端末か PC か）を、最初と替わったときにサーバーへ知らせる（Remotes.ReportCameraView の 5 つ目の値。カメラの
+-- 値は送らない。#204）。サーバーは、出撃メンバーに 1 人でもタッチの端末がいる戦場の下忍の個体の上限を下げる
+-- （GeninKotai.capOf）。判断はタブレットの判断の根拠（TouchControls.tabletKonkyoOf。タッチの配置の端末と、キーボードを
+-- つないだタブレット）にそろえ、PreferredInput と最後の入力の種類は見ない（ゲームパッドを使っても替わらない）
+local tanmatsuOkutta: { kind: Tanmatsu.Kind? } = {}
+local function hokokuTanmatsu(touch: boolean)
+	local kind = Tanmatsu.kindOf(touch)
+	if tanmatsuOkutta.kind == kind then
+		return
+	end
+	tanmatsuOkutta.kind = kind
+	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ReportCameraView") :: RemoteEvent
+	remote:FireServer(nil, nil, nil, nil, kind)
+end
+
 -- 出すかを決め直し、出すならボタンを置き直してタッチの配置にする。タッチで遊んでいるか（フェーズを問わない）も
 -- Ui.setTouchInput で知らせる（イベントシーンのスキップのボタンなど、戦闘の外の画面が使う）。
 -- スマホの小さい画面か（SmallScreen.isSumaho。タッチの端末で、安全な範囲の実際の大きさの短い辺が 480 未満）も決め、配置に使い、
@@ -651,6 +667,7 @@ local function refresh()
 	screen:SetAttribute("Sumaho", sumaho)
 	screen:SetAttribute("Tablet", tablet)
 	screen:SetAttribute("TabletKonkyo", tabletKonkyo)
+	hokokuTanmatsu(tabletKonkyo ~= nil)
 	screen:SetAttribute("DisplaySize", device.displaySize)
 	local layout = applyLayout(sumaho, tablet)
 	if not shown then

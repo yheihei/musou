@@ -266,6 +266,7 @@ local KaradaService = require(script.Parent.KaradaService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local PlayerService = require(script.Parent.PlayerService)
 local StageService = require(script.Parent.StageService)
+local CameraViewService = require(script.Parent.CameraViewService)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local Kasanari = require(script.Parent.Parent.Kasanari)
 local FumikomiDosa = require(script.Parent.Parent.Combat.FumikomiDosa)
@@ -3327,7 +3328,7 @@ end
 -- そのステージで使わないひな形（味方軍のほかのクランの色や窓口で出した上忍）のプールの体は壊す。窓口で出した下忍は
 -- 敵軍の部隊の下忍の個体と同じ軍の色のひな形なので、同じプールを使う。軍のクランの型紙の骨の体を組めていれば（代役も数える）、
 -- 骨の体のひな形を先読みする（#142。窓口で出した下忍も、出撃しているステージの敵軍のクランの骨の体で同じプールを使う）
-local function prewarm(stageId: string)
+local function prewarm(stageId: string, touchAri: boolean)
 	local stage = Stages.get(stageId)
 	if not stage then
 		return
@@ -3341,7 +3342,8 @@ local function prewarm(stageId: string)
 		local template = templateFor("Genin", gun, Colors.Clan[clan], clan)
 		-- 先読みの数と置ける数の上限は、そのステージの個体の上限に合わせる（GeninKotai.poolOf。#203。既定の上限のステージは
 		-- Config.luau の KotaiPool 節のまま）。前のステージの上限で多く置いてあった体は壊す
-		local target, limit = GeninKotai.poolOf(stageId, gun)
+		-- 出撃メンバーにタッチの端末がいれば、端末の倍率を掛けた上限に合わせる（#204）
+		local target, limit = GeninKotai.poolOf(stageId, gun, nil, nil, touchAri)
 		targets[template] = target
 		for _, model in KotaiPool.setLimit(template.pool, limit) do
 			destroyBody(model)
@@ -3414,7 +3416,7 @@ function EnemyService.start()
 	end)
 	-- 出撃したら、そのステージの両軍の体を先に作っておく（開始のイベントシーンの間に作り終える）
 	StageService.started:Connect(function(info: StageService.StartInfo)
-		prewarm(info.stageId)
+		prewarm(info.stageId, CameraViewService.touchAri(info.members))
 	end)
 
 	for kind in ENEMY_DEFS do

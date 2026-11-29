@@ -359,6 +359,31 @@ function GeninKotai.maxKotaiOf(stageId: string?, params: Config.GeninKotaiSectio
 	return stage or p.MaxKotai
 end
 
+-- ステージ stageId の、端末の倍率を掛けた個体の上限（#204 の PM判断 2026-11-29）。touchAri は出撃メンバーに 1 人でもタッチの端末
+-- （スマホ・タブレット）がいるか（Tanmatsu.touchAri）。いれば maxKotaiOf に Config.luau の GeninKotai 節の TouchBairitsu を掛けて
+-- 切り捨てる（160 → 112）。いなければ maxKotaiOf のまま。倍率が 1 なら端末を問わず同じ。味方軍の割合（MikataRate）は
+-- この上限に掛かるので、割合は変わらない（112 なら 1 人の味方軍の枠は 28）。ステージ ID では分けない
+function GeninKotai.capOf(stageId: string?, touchAri: boolean, params: Config.GeninKotaiSection?): number
+	local p = params or Config.GeninKotai
+	local moto = GeninKotai.maxKotaiOf(stageId, p)
+	if not touchAri then
+		return moto
+	end
+	-- 掛け算の誤差で 1 つ少なくならないよう、わずかに足してから切り捨てる（160 × 0.7 が 111.99… になる）
+	return math.max(math.floor(moto * p.TouchBairitsu + 1e-9), 1)
+end
+
+-- 出し入れの判断に使う今の上限。mae は前の判断の上限（最初は nil）、mokuhyo は capOf の上限、total は今出ている個体の数。
+-- 上がるとき（タッチの人が抜けた）と最初はすぐ mokuhyo。下がるとき（タッチの人が途中で入った・窓口で切り替えた）は、
+-- 今いる個体を消さず、撃破で減るのに合わせて下げる（今出ている数より下げない。#204 の PM判断「下げた時は今いる個体を消さず、
+-- 上限の下に減るまで新しく出さない」）
+function GeninKotai.yuruyakaCap(mae: number?, mokuhyo: number, total: number): number
+	if mae == nil or mokuhyo >= mae then
+		return mokuhyo
+	end
+	return math.max(mokuhyo, math.min(mae, total))
+end
+
 -- ステージ stageId の、1回の判断で出す個体の上限（Config.luau の GeninKotai 節。#203）。MaxPerTickStage に書いたステージは
 -- その値、ほかのステージとステージが無いときは MaxPerTick
 function GeninKotai.maxPerTickOf(stageId: string?, params: Config.GeninKotaiSection?): number
@@ -376,16 +401,18 @@ end
 
 -- ステージ stageId の軍 gun の、個体の体のプールの先読みの数と置ける数の上限（Config.luau の KotaiPool 節の Prewarm・MaxIdle に、
 -- そのステージの個体の上限 ÷ 既定の上限 MaxKotai を掛けた数。切り上げ。#203）。MaxKotaiStage に無いステージは Prewarm・MaxIdle
--- のまま。上限 200 のステージは、敵軍 200・味方軍 50 を先に作り、置けるのは 300・75 まで
+-- のまま。上限 200 のステージは、敵軍 200・味方軍 50 を先に作り、置けるのは 300・75 まで。touchAri（出撃メンバーにタッチの端末が
+-- いるか。省くと false）なら、端末の倍率を掛けた上限（capOf）に合わせる（160 → 112 なら敵軍 112・味方軍 28、置けるのは 168・42。#204）
 function GeninKotai.poolOf(
 	stageId: string?,
 	gun: Gun.Gun,
 	params: Config.GeninKotaiSection?,
-	pool: Config.KotaiPoolSection?
+	pool: Config.KotaiPoolSection?,
+	touchAri: boolean?
 ): (number, number)
 	local p = params or Config.GeninKotai
 	local k = pool or Config.KotaiPool
-	local bairitsu = if p.MaxKotai > 0 then GeninKotai.maxKotaiOf(stageId, p) / p.MaxKotai else 1
+	local bairitsu = if p.MaxKotai > 0 then GeninKotai.capOf(stageId, touchAri == true, p) / p.MaxKotai else 1
 	-- 割り算の誤差で1つ多くならないよう、わずかに引いてから切り上げる
 	return math.ceil(k.Prewarm[gun] * bairitsu - 1e-9), math.ceil(k.MaxIdle[gun] * bairitsu - 1e-9)
 end

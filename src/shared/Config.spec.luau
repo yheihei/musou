@@ -2217,6 +2217,7 @@ local SNAPSHOT = {
 	GeninKotai = {
 		-- 2026-11-27 の本人の指示で 80 から 160（先読み・置ける数・需要の山も合わせた）
 		MaxKotai = 160,
+		TouchBairitsu = 0.7,
 		MaxKotaiStage = {},
 		MikataRate = 0.25,
 		KyoyoWaku = 4,

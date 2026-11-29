@@ -1045,6 +1045,7 @@ export type EnemyAISection = {
 -- 共用枠と、枠の返却の求めの増やし方と、出し入れの間隔と位置
 export type GeninKotaiSection = {
 	MaxKotai: number,
+	TouchBairitsu: number,
 	MaxKotaiStage: { [string]: number }?,
 	MaxPerTickStage: { [string]: number }?,
 	HojuTomeNokoriStage: { [string]: boolean }?,
@@ -6048,6 +6049,11 @@ local Config: Config = {
 		-- （テストプレイを止めれば消える）。既定を戻すときは KotaiPool 節の Prewarm・MaxIdle も戻す。
 		-- 2026-11-27 の本人の指示（「一画面に表示できる兵数制限…2倍ぐらいにしといて。多分大丈夫なので」）で 80 から 160 にした
 		MaxKotai = 160,
+		-- 出撃メンバーに 1 人でもタッチの端末（スマホ・タブレット）がいる戦場の、個体の上限に掛ける倍率（GeninKotai.capOf。
+		-- #204 の本人の依頼 2026-11-29「タブレットとスマホで重いので、7掛けぐらいにできる？」）。160 → 112（1 人の味方軍の枠は
+		-- 40 → 28）。全ステージ共通で、PC だけの戦場は変わらない。1 で端末を問わず同じ（前の動き）。プールの先読みと置ける数も
+		-- この上限に合わせる（GeninKotai.poolOf）。実機の重さは本人が見る。まだ重くても、本人に聞くまでこれより下げない
+		TouchBairitsu = 0.7,
 		-- ステージごとの個体の上限（書いたステージだけ、MaxKotai の代わりに使う。GeninKotai.maxKotaiOf）。今は書いたステージが無い。
 		-- 伊賀2 の新しい配置は 2026-11-28 に 200 にしたが（#203）、#205 の本人の言葉 2026-11-29「伊賀1と違う点があればやめて
 		-- ほしい」で消し、伊賀1 と同じ 160 に戻した。個体のプールの用意（KotaiPool 節の Prewarm・MaxIdle）は、出撃のときに

@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CameraView = require(ReplicatedStorage.Shared.CameraView)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Tanmatsu = require(ReplicatedStorage.Shared.Tanmatsu)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 
 -- 最後に受け付けたカメラと、受け付けた時刻（os.clock）
@@ -28,6 +29,10 @@ local CameraViewService = {}
 local reports: { [Player]: Report } = {}
 -- 不正な値を捨てた回数（確認用）
 local rejected: { [Player]: number } = {}
+-- クライアントが知らせた端末の種類（Remotes.ReportCameraView の 5 つ目の値。#204）と、窓口の SetTanmatsu の扱い（Touch・Pc。
+-- Auto は nil）。下忍の個体の上限の倍率に使う（GeninKotai.capOf）
+local tanmatsuHokoku: { [Player]: Tanmatsu.Kind } = {}
+local tanmatsuAtsukai: { [Player]: Tanmatsu.Atsukai } = {}
 
 -- キャラクターの体の HumanoidRootPart。倒れていても体が残っていれば返す
 local function rootOf(player: Player): BasePart?
@@ -38,7 +43,22 @@ local function rootOf(player: Player): BasePart?
 	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
-local function onReport(player: Player, position: unknown, look: unknown, fovY: unknown, aspect: unknown)
+local function onReport(
+	player: Player,
+	position: unknown,
+	look: unknown,
+	fovY: unknown,
+	aspect: unknown,
+	tanmatsu: unknown
+)
+	-- 5 つ目の値は端末の種類（#204）。種類だけの知らせ（カメラの値が nil。戦闘の外でも届く）は、ここで終える
+	local kind = Tanmatsu.parse(tanmatsu)
+	if kind then
+		tanmatsuHokoku[player] = kind
+		if position == nil then
+			return
+		end
+	end
 	local view = CameraView.validate(position, look, fovY, aspect)
 	local root = rootOf(player)
 	if not view or (root and vector.magnitude(view.position - root.Position) > Config.CameraView.MaxDistance) then
@@ -52,6 +72,20 @@ local function onReport(player: Player, position: unknown, look: unknown, fovY: 
 		return
 	end
 	reports[player] = { view = view, receivedAt = now }
+end
+
+-- プレイヤーの端末の種類（窓口の SetTanmatsu の扱いが先で、無ければクライアントの知らせ、知らせも無ければ PC。#204）
+function CameraViewService.tanmatsuOf(player: Player): Tanmatsu.Kind
+	return Tanmatsu.kimeru(tanmatsuHokoku[player], tanmatsuAtsukai[player])
+end
+
+-- players に 1 人でもタッチの端末（スマホ・タブレット）がいるか（#204。誰もいなければ false）
+function CameraViewService.touchAri(players: { Player }): boolean
+	local kinds = {}
+	for _, player in players do
+		table.insert(kinds, CameraViewService.tanmatsuOf(player))
+	end
+	return Tanmatsu.touchAri(kinds)
 end
 
 -- プレイヤーの今の視界と、その出どころ（"Report" は届いたカメラ、"Facing" はキャラクターの向き）。
@@ -85,6 +119,27 @@ local function round(value: number): number
 end
 
 local function registerDebugCommands()
+	DebugCommand.register(
+		"SetTanmatsu",
+		"<プレイヤー名> <touch|pc|auto>",
+		"プレイヤーの端末の扱いを替える（#204。touch はタッチの端末、pc は PC、auto はクライアントの知らせのまま）。"
+			.. "出撃メンバーに 1 人でもタッチの端末がいる戦場は、下忍の個体の上限に Config.luau の GeninKotai 節の TouchBairitsu を掛ける"
+			.. "（今の上限は DumpGeninKotai の cap、端末の様子は touch）。戦闘の間に打つと次の出し入れの判断から効き、下げた時は"
+			.. "今いる個体を消さずに減るのを待つ。操作の配置は変えない（配置は SetTouchControls）。テストプレイを止めれば消える",
+		function(playerName, value)
+			local player = DebugCommand.findPlayer(playerName)
+			local atsukai = Tanmatsu.parseAtsukai(value)
+			if not atsukai then
+				error(`touch か pc か auto を指定する（{tostring(value)}）`, 0)
+			end
+			tanmatsuAtsukai[player] = if atsukai == "Auto" then nil else atsukai
+			local hokoku = tanmatsuHokoku[player] or "none"
+			return `{player.Name} の端末の扱いを {atsukai} にした（知らせ {hokoku}、今の種類 {CameraViewService.tanmatsuOf(
+				player
+			)}）`
+		end
+	)
+
 	DebugCommand.register(
 		"SetTemaeTomei",
 		"<on|off|default>",
@@ -203,6 +258,8 @@ function CameraViewService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		reports[player] = nil
 		rejected[player] = nil
+		tanmatsuHokoku[player] = nil
+		tanmatsuAtsukai[player] = nil
 	end)
 	registerDebugCommands()
 end

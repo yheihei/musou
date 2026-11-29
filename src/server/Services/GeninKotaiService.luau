@@ -297,6 +297,8 @@ local iwaMukouModoshi = 0
 
 -- 窓口の SetMaxKotai で替えたサーバー全体の上限（#76 の比べる設定）。nil なら Config.luau の MaxKotai
 local maxKotaiOverride: number? = nil
+-- 端末の倍率で下がる途中の上限（#204。susumeruCap が出し入れの判断のたびに進める。nil なら GeninKotai.capOf のまま）
+local yuruyaka: { cap: number? } = {}
 -- 窓口で替えた出す速さの設定（#203 の比べる設定。nil なら Config.luau の今のステージの値）。perTick は SetMaxPerTick の
 -- 1回の判断で出す個体の上限、tomeNokori は SetHojuTomeNokori の、補充を止めている間も枠の空きを敵軍へ出すか
 local hayasaOverride: { perTick: number?, tomeNokori: boolean? } = {}
@@ -585,9 +587,27 @@ function GeninKotaiService.transfer(fromId: string, toId: string): number
 	return moved
 end
 
--- 今のサーバー全体の上限（窓口の SetMaxKotai で替えた値か、Config.luau の今のステージの上限。GeninKotai.maxKotaiOf。#203）
+-- 出撃メンバーに 1 人でもタッチの端末がいるか（#204。CameraViewService が持つ端末の種類。戦闘の外は誰もいないので false）
+local function touchAriOf(): boolean
+	return CameraViewService.touchAri(StageService.getMembers())
+end
+
+-- 今のサーバー全体の上限（窓口の SetMaxKotai で替えた値か、Config.luau の今のステージの上限に端末の倍率を掛けた数。
+-- GeninKotai.capOf。#203・#204）。端末で下がるときは、出し入れの判断（susumeruCap）が今いる個体の減るのに合わせて下げた値
 local function capOf(): number
-	return maxKotaiOverride or GeninKotai.maxKotaiOf(StageService.getStage())
+	return maxKotaiOverride or yuruyaka.cap or GeninKotai.capOf(StageService.getStage(), touchAriOf())
+end
+
+-- 出し入れの判断のたびに、端末の倍率を掛けた上限へ今の上限を進める（GeninKotai.yuruyakaCap。#204）。戦闘の外と窓口の
+-- SetMaxKotai の間は持たない（次の戦闘は最初から新しい上限）
+local function susumeruCap(total: number): number
+	if maxKotaiOverride or StageService.getPhase() ~= "Battle" then
+		yuruyaka.cap = nil
+		return capOf()
+	end
+	local cap = GeninKotai.yuruyakaCap(yuruyaka.cap, GeninKotai.capOf(StageService.getStage(), touchAriOf()), total)
+	yuruyaka.cap = cap
+	return cap
 end
 
 -- 今の 1回の判断で出す個体の上限（窓口の SetMaxPerTick で替えた値か、Config.luau の今のステージの値。#203）
@@ -643,11 +663,12 @@ function GeninKotaiService.hayasaOf(): {
 	local stageId = StageService.getStage()
 	local prewarm: { [Gun.Gun]: number } = {}
 	local maxIdle: { [Gun.Gun]: number } = {}
+	local touchAri = touchAriOf()
 	for _, gun in Gun.list do
-		prewarm[gun], maxIdle[gun] = GeninKotai.poolOf(stageId, gun)
+		prewarm[gun], maxIdle[gun] = GeninKotai.poolOf(stageId, gun, nil, nil, touchAri)
 	end
 	return {
-		capDefault = GeninKotai.maxKotaiOf(stageId),
+		capDefault = GeninKotai.capOf(stageId, touchAri),
 		maxPerTick = perTickOf(),
 		tomeNokori = tomeNokoriOf(),
 		prewarm = prewarm,
@@ -1801,7 +1822,7 @@ local function tick()
 	else
 		forgetKaramachi()
 	end
-	local cap = capOf()
+	local cap = susumeruCap(totalCount())
 	local plan = GeninKotai.planWaku(states, points, cap, Config.GeninKotai.MikataRate, { kyoyo = kyoyoOf() })
 	-- 味方軍の部隊の返却の求めを増やし（減らし）てから、押さえている数で敵軍の目標を決める
 	updateRequests(states, plan, watchers, bounds)
@@ -2221,7 +2242,7 @@ local function registerDebugCommands()
 			.. "まとまりの配分の決まりと先読みの数（KotaiPool 節の Prewarm）は変えない。戦闘の間に打つと次の出し入れの判断から効く。"
 			.. "default で既定に戻す。出撃し直しても続き、テストプレイを止めれば消える（比べる確認用）",
 		function(value)
-			local default = GeninKotai.maxKotaiOf(StageService.getStage())
+			local default = GeninKotai.capOf(StageService.getStage(), touchAriOf())
 			if type(value) == "string" and string.lower(value) == "default" then
 				maxKotaiOverride = nil
 			else
@@ -2380,7 +2401,11 @@ local function registerDebugCommands()
 			return HttpService:JSONEncode({
 				enabled = enabled,
 				cap = capOf(),
-				capDefault = GeninKotai.maxKotaiOf(StageService.getStage()),
+				capDefault = GeninKotai.capOf(StageService.getStage(), touchAriOf()),
+				-- 端末の倍率を掛ける前の上限と、出撃メンバーにタッチの端末がいるか、掛ける倍率（#204）
+				capMoto = GeninKotai.maxKotaiOf(StageService.getStage()),
+				touch = touchAriOf(),
+				touchBairitsu = Config.GeninKotai.TouchBairitsu,
 				mikataRate = Config.GeninKotai.MikataRate,
 				total = totalCount(),
 				totals = { Mikatagun = countOfGun("Mikatagun"), Tekigun = countOfGun("Tekigun") },

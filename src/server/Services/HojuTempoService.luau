@@ -590,7 +590,10 @@ local function hokaText(): string
 		table.insert(names, "首領の迎え撃ち（SetShuryoGeigeki）")
 	end
 	if hoka.kotaiCap ~= Config.GeninKotai.MaxKotai then
-		table.insert(names, `下忍の個体の上限 {hoka.kotaiCap}（SetMaxKotai）`)
+		table.insert(
+			names,
+			`下忍の個体の上限 {hoka.kotaiCap}（SetMaxKotai か、タッチの端末の倍率）`
+		)
 	end
 	if #names == 0 then
 		return ""
