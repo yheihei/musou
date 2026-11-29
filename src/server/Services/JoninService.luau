@@ -1753,12 +1753,17 @@ end
 
 -- 部隊 butaiId の下忍の個体が、単騎の上忍 id の個体へ当てる1撃の威力（上忍の防御で軽減する前。Tanki.semeDamage。#102 の
 -- PM判断 2026-10-23 13:45）。個体どうしの1撃と同じく、部隊の士気・支配エリアと軍の強さ（Kotaisen.strengthOf）に、上忍の軍全体の
--- 士気との差の倍率を掛ける。軽減と体力の減りは damage が受け持つ。上忍か部隊がいないか、上忍が倒れていれば nil
+-- 士気との差の倍率を掛ける。軽減と体力の減りは damage が受け持つ。上忍か部隊がいないか、上忍が倒れていれば nil。
+-- 付いてくる人物の部隊（ButaiService.goeiOf。Stages.luau の goeiButai のステージにだけある）の下忍は、人物の 1 撃と同じ小さい
+-- 決まった威力（Tsuiju 節の Shinro の GoeiHeiShoDamage。#159 の PM判断 2026-11-29 20:11。将を倒す主役はプレイヤーのまま）
 function JoninService.semeDamageOf(id: string, butaiId: string): number?
 	local jonin = find(id)
 	local butai = ButaiService.get(butaiId)
 	if not jonin or not butai or Jonin.isDefeated(jonin) then
 		return nil
+	end
+	if ButaiService.goeiOf(butaiId) ~= nil then
+		return Config.Tsuiju.Shinro.GoeiHeiShoDamage
 	end
 	return Tanki.semeDamage({
 		heisu = butai.heisu,

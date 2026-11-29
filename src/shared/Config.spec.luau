@@ -3381,6 +3381,7 @@ local SNAPSHOT = {
 			MonMae = 16,
 			ShuryoMonMae = 26,
 			ShoDamage = 3,
+			GoeiHeiShoDamage = 3,
 		},
 		Butai = {
 			Heisu = 40,
