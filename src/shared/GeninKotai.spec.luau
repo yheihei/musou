@@ -3488,11 +3488,15 @@ test(
 		expect(GeninKotai.maxKotaiOf(nil)).toBe(p.MaxKotai)
 		expect(GeninKotai.maxKotaiOf("Iga1")).toBe(p.MaxKotai)
 		expect(GeninKotai.maxKotaiOf("Iga1Haiboku")).toBe(p.MaxKotai)
-		local hyo = p.MaxKotaiStage :: { [string]: number }
-		expect(GeninKotai.maxKotaiOf("Iga2Shin")).toBe(hyo.Iga2Shin)
-		-- 伊賀2 の新しい配置は、今までの上限より多く、窓口の SetMaxKotai の範囲（320）より少ない。味方軍の枠も 1 以上
-		expect(hyo.Iga2Shin > p.MaxKotai and hyo.Iga2Shin <= 240).toBe(true)
-		expect(math.floor(hyo.Iga2Shin * p.MikataRate) >= 1).toBe(true)
+		-- 伊賀2 の新しい配置は、#205（2026-11-29）で伊賀1 と同じ上限に戻した。今は書いたステージが無い
+		expect(p.MaxKotaiStage).toEqual({})
+		expect(GeninKotai.maxKotaiOf("Iga2Shin")).toBe(p.MaxKotai)
+		-- 書いたステージは、その値
+		local aru = table.clone(p)
+		aru.MaxKotaiStage = { X = 200 }
+		expect(GeninKotai.maxKotaiOf("X", aru)).toBe(200)
+		expect(GeninKotai.maxKotaiOf("Iga1", aru)).toBe(p.MaxKotai)
+		expect(GeninKotai.maxKotaiOf(nil, aru)).toBe(p.MaxKotai)
 		-- 表の無い設定は MaxKotai
 		local nashi = table.clone(p)
 		nashi.MaxKotaiStage = nil
@@ -3506,13 +3510,23 @@ test(
 		local p = Config.GeninKotai
 		expect(GeninKotai.maxPerTickOf(nil)).toBe(p.MaxPerTick)
 		expect(GeninKotai.maxPerTickOf("Iga1")).toBe(p.MaxPerTick)
-		local hyo = p.MaxPerTickStage :: { [string]: number }
-		expect(GeninKotai.maxPerTickOf("Iga2Shin")).toBe(hyo.Iga2Shin)
-		expect(hyo.Iga2Shin > p.MaxPerTick).toBe(true)
+		-- 伊賀2 の新しい配置は、#205（2026-11-29）で伊賀1 と同じに戻した。今は書いたステージが無い
+		expect(p.MaxPerTickStage).toEqual({})
+		expect(p.HojuTomeNokoriStage).toEqual({})
+		expect(GeninKotai.maxPerTickOf("Iga2Shin")).toBe(p.MaxPerTick)
 		expect(GeninKotai.tomeNokoriOf(nil)).toBe(false)
 		expect(GeninKotai.tomeNokoriOf("Iga1")).toBe(false)
 		expect(GeninKotai.tomeNokoriOf("Iga1Haiboku")).toBe(false)
-		expect(GeninKotai.tomeNokoriOf("Iga2Shin")).toBe(true)
+		expect(GeninKotai.tomeNokoriOf("Iga2Shin")).toBe(false)
+		-- 書いたステージは、その値
+		local aru = table.clone(p)
+		aru.MaxPerTickStage = { X = 16 }
+		aru.HojuTomeNokoriStage = { X = true }
+		expect(GeninKotai.maxPerTickOf("X", aru)).toBe(16)
+		expect(GeninKotai.maxPerTickOf("Iga1", aru)).toBe(p.MaxPerTick)
+		expect(GeninKotai.tomeNokoriOf("X", aru)).toBe(true)
+		expect(GeninKotai.tomeNokoriOf("Iga1", aru)).toBe(false)
+		expect(GeninKotai.tomeNokoriOf(nil, aru)).toBe(false)
 		-- 表の無い設定は今までどおり
 		local nashi = table.clone(p)
 		nashi.MaxPerTickStage = nil
@@ -3536,10 +3550,18 @@ test(
 			expect(prewarm).toBe(pool.Prewarm[gun])
 			expect(limit).toBe(pool.MaxIdle[gun])
 		end
-		-- 伊賀2 の新しい配置（上限 200）は、敵軍を上限まで、味方軍を上限 × MikataRate まで先に作る
-		local cap = GeninKotai.maxKotaiOf("Iga2Shin")
-		local tekiPrewarm, tekiLimit = GeninKotai.poolOf("Iga2Shin", "Tekigun")
-		local mikataPrewarm, mikataLimit = GeninKotai.poolOf("Iga2Shin", "Mikatagun")
+		-- 伊賀2 の新しい配置は、#205（2026-11-29）で既定の上限に戻したので Config のまま
+		expect({ GeninKotai.poolOf("Iga2Shin", "Tekigun") }).toEqual({ pool.Prewarm.Tekigun, pool.MaxIdle.Tekigun })
+		expect({ GeninKotai.poolOf("Iga2Shin", "Mikatagun") }).toEqual({
+			pool.Prewarm.Mikatagun,
+			pool.MaxIdle.Mikatagun,
+		})
+		-- 上限 200 のステージは、敵軍を上限まで、味方軍を上限 × MikataRate まで先に作る
+		local nihyaku = table.clone(Config.GeninKotai)
+		nihyaku.MaxKotaiStage = { X = 200 }
+		local cap = GeninKotai.maxKotaiOf("X", nihyaku)
+		local tekiPrewarm, tekiLimit = GeninKotai.poolOf("X", "Tekigun", nihyaku)
+		local mikataPrewarm, mikataLimit = GeninKotai.poolOf("X", "Mikatagun", nihyaku)
 		expect(tekiPrewarm).toBe(cap)
 		expect(mikataPrewarm).toBe(math.floor(cap * Config.GeninKotai.MikataRate))
 		expect({ tekiPrewarm, tekiLimit, mikataPrewarm, mikataLimit }).toEqual({ 200, 300, 50, 75 })

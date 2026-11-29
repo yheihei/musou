@@ -1238,9 +1238,15 @@ test(
 		-- 終盤の延長（2026-11-27）で、九・十・十一の砦の守備 100・100・120 と、罠の岩爺 3 人の 120 ずつが増えた
 		-- （七の砦までの兵は前のまま）
 		-- 2026-11-28 の #203 で、砦の守備（Teki1〜Teki11）だけを 1.5 倍にした（1180 → 1770。将の部隊は変えていない）
-		expect(wa({ "Teki9", "Teki10", "Teki11" })).toBe(480)
-		expect(wa({ "Teki1", "Teki2", "Teki3", "Teki4", "Teki5", "Teki6", "Teki7", "Teki8" })).toBe(1290)
-		expect(shoki.Tekigun).toBe(1770 + 240)
+		-- 2026-11-29 の #205 で、砦の守備（Teki1〜Teki11）をどれも伊賀1 の将のいない守備と同じ 45 にした（1770 → 495。
+		-- 将の部隊と段の効果で出る兵は変えていない）
+		for i = 1, 11 do
+			expect(Haichi.heisuOf("Iga2Shin", `Teki{i}`)).toBe(45)
+		end
+		expect(Haichi.heisuOf("Iga1", "Teki4")).toBe(45)
+		expect(wa({ "Teki9", "Teki10", "Teki11" })).toBe(135)
+		expect(wa({ "Teki1", "Teki2", "Teki3", "Teki4", "Teki5", "Teki6", "Teki7", "Teki8" })).toBe(360)
+		expect(shoki.Tekigun).toBe(495 + 240)
 		expect(sho).toBe(240)
 		expect(wa({ "TekiWana1", "TekiWana2", "TekiWana3" })).toBe(360)
 		expect(Haichi.heisuOf("Iga2Shin", "TekiWana1")).toBe(Haichi.heisuOf("Iga2Shin", "TekiGanziAto"))
@@ -1260,8 +1266,8 @@ test(
 		-- 据え置き: 個体の上限と味方軍の枠、守備の補充、砦の耐久。個体の上限は兵を 2 倍にしたときは 80 のままで、
 		-- 後の 2026-11-27 の本人の指示（全ステージ共通）で 160 にした
 		expect(Config.GeninKotai.MaxKotai).toBe(160)
-		-- このステージだけ、個体の上限を 200 にした（#203。ほかのステージは 160 のまま）
-		expect((Config.GeninKotai.MaxKotaiStage :: { [string]: number }).Iga2Shin).toBe(200)
+		-- このステージだけの個体の上限 200（#203）は、#205（2026-11-29）で消して 160 に戻した
+		expect((Config.GeninKotai.MaxKotaiStage :: { [string]: number }).Iga2Shin).toBe(nil)
 		expect(Config.GeninKotai.MikataRate).toBe(0.25)
 		expect(Config.Kyoten.ShubiMokuhyo).toBe(10)
 		expect(Config.Kyoten.HojuMachi).toBe(0.5)
