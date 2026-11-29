@@ -2,8 +2,11 @@
 -- 会話の帯の置き場所と大きさ。Roblox の API は使わない。
 -- #182 の PM判断 2026-11-28（本人「会話が目に付く場所になく、展開がわかりにくい」「この案で実装」）。
 --
--- - PC（タッチの配置でない画面）の戦闘中の台詞を、自キャラの足元に横長の帯 1 本で出す。帯の下端は左下の体力の枠の上端の
+-- - 戦闘中の台詞を、自キャラの足元に横長の帯 1 本で出す。帯の下端は左下の体力の枠の上端の
 --   すぐ上（Aida あける。再出撃の保護の表示を出している間は、その高さ lift だけ上）、横は画面の中央
+-- - タッチの配置（スマホ・タブレット）も同じ決まりで同じ帯に出す（#182 の PM判断 2026-11-29 17:15。本人「スマホとタブレット
+--   表示時、会話と情報が右上とかにでたりしてる。下の真ん中中央に統一したい」「パソコンと同じ配置でいいからね」）。材料は
+--   touchInputOf がタッチの配置の実際の画面から作る。サムスティック・操作ボタン・秘計の枚に重なっても、位置と大きさは変えない
 -- - 幅は画面の幅の HabaWariai 倍を HabaMax で止める。帯の高さの範囲に掛かる右下の部品（秘計の枚・撃破数・連続撃破の帯。
 --   狭い窓は右下に積む）があれば、中央のまま幅を詰めてよける。HabaMin に足りない画面は帯にしない（okibaOf が nil。呼ぶ側は
 --   今までの上部の枠 KaiwaWaku で出す）
@@ -20,6 +23,7 @@
 
 local Config = require("./Config")
 local HikeiNoticeShikai = require("./HikeiNoticeShikai")
+local TouchLayout = require("./TouchLayout")
 
 local KaiwaObi = {}
 
@@ -96,6 +100,33 @@ function KaiwaObi.ashiOf(takasa: number, params: Config.KaiwaObiSection?, camera
 	local ten = { x = 0, y = -shita * math.cos(kaku), z = -(p.AshiKyori + shita * math.sin(kaku)) }
 	local _, y = HikeiNoticeShikai.toeiOf(ten, c.FallbackFov, takasa * c.FallbackAspect, takasa)
 	return y
+end
+
+-- タッチの配置 layout（TouchLayout.compute の結果）の画面の、置き場所を決める材料。PC と同じ okibaOf にそのまま渡す。
+-- - 画面の大きさと左下の体力の枠は、タッチの配置の実際のピクセル（設計の大きさに戦闘の画面の倍率を掛けた値。体力の枠は
+--   外向きに、保護の表示の高さは切り上げて整数にする。帯の下端を半端なピクセルに置かない）
+-- - よける部品は入れない（PC でよける秘計の枚・撃破数・連続撃破の帯は、タッチの配置では右下に無い）。サムスティックの範囲・
+--   操作ボタン・左上の秘計の枚はよけない（重なっても、帯の位置と大きさを PC の決まりから変えない）
+-- - lift は体力の枠の上の再出撃の保護の表示の高さ（縮める前のピクセル。Ui.hudLift）で、倍率を掛ける
+-- - 文字と顔の大きさ・幅の割合と上限と下限は PC と同じ値（戦闘の画面の倍率で縮めない）。幅が HabaMin に足りない画面
+--   （幅 700 未満。667×375 など）は PC の狭い窓と同じく帯にしない（okibaOf が nil）
+-- ashi（足元が映る高さ）は入れない。呼ぶ側が PC と同じに足す
+function KaiwaObi.touchInputOf(layout: TouchLayout.Layout, lift: number?): Input
+	local s = layout.scale
+	local status = TouchLayout.screensOf(layout.width, layout.height, nil, s).Status
+	local hidari, ue = math.floor(status.x * s), math.floor(status.y * s)
+	return {
+		width = math.round(layout.width * s),
+		height = math.round(layout.height * s),
+		tairyoku = {
+			x = hidari,
+			y = ue,
+			width = math.ceil((status.x + status.width) * s) - hidari,
+			height = math.ceil((status.y + status.height) * s) - ue,
+		},
+		yokeru = {},
+		lift = math.ceil(math.max(lift or 0, 0) * s),
+	}
 end
 
 -- 今の画面の帯の置き場所。帯にできない狭い画面は nil

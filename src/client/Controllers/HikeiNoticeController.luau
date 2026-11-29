@@ -51,6 +51,12 @@
 -- - 発動の知らせ（どちらの軍の秘計でも）には、秘計の発動の効果音（HikeiHatsudo）を添える（良報・悪報の音に替えない）。
 --   鳴らしたことを HokokuOtoKanri に知らせ、少しの間、良報・悪報の音を重ねない。秘計のほかの知らせ・拠点の制圧の知らせ
 --   （制圧の音は BattleStatusController が鳴らす）・撃破の札の枠には、ここでは音を足さない
+-- - 足元の会話の帯の場所に積む画面（Ui.obiShiraseShita が nil でない。PC もタッチの配置も。#182 の PM判断 2026-11-28・
+--   2026-11-29 17:15。本人「下の真ん中中央に統一したい」「パソコンと同じ配置でいいからね」）では、並びは帯の場所に下から積む。
+--   タッチの配置でも、この間は PC と同じに扱う（このファイルはタッチの配置を Ui.shiraseTouchLayout、上部の会話の枠を
+--   Ui.shiraseKaiwaWaku で読む。足元に積む間は「タッチの配置でない・会話の枠なし」が返り、並びを縮めず、幅と件数は PC の値、
+--   置き場所は元の場所だけ）。下のタッチの配置の決まり（縮める・件数・幅・操作ボタンをよけて上へ移す・絞る・保持する・
+--   残す目標の枠と 2 段・退避の知らせをゆずる）は、帯にできない狭い画面のタッチの配置だけに残る
 -- - タッチの配置（スマホの戦闘の操作ボタンを出している間）では、画面の大きさに合わせて並びごと縮める（Ui.fitTouchLayout）。
 --   ただし一番小さい文字（Detail の Ui.TextSize.Small）が読める下限（Config.luau の SmallScreen 節の MinTextSize）を
 --   下回るほどは縮めず（TouchLayout.hikeiNoticeScaleOf）、その分、出しておく件数を Config.luau の TouchControls 節の
@@ -511,7 +517,7 @@ local function maxNotices(): number
 	-- 目標を残して出している間は、その1枠ぶん減らす（並びの高さを今までより伸ばさない）。時間で消した後は減らさない（#201）
 	local current = nokoshi
 	return Dankai.shiraseJogenOf(
-		if Ui.touchLayout().active
+		if Ui.shiraseTouchLayout().active
 			then Config.TouchControls.HikeiNoticeMax
 			else Ui.obiShiraseMax(MAX_NOTICES, Config.KaiwaObi.ShiraseMax),
 		Dankai.nokoshiWakuOf(current ~= nil, current ~= nil and current.gire)
@@ -519,7 +525,7 @@ local function maxNotices(): number
 end
 
 local function noticeWidth(): number
-	local layout = Ui.touchLayout()
+	local layout = Ui.shiraseTouchLayout()
 	local placement = layout.placement
 	return if layout.active and placement then placement.hikeiNoticeWidth else WIDTH
 end
@@ -858,7 +864,7 @@ end
 local niDanAki = true
 -- 決め直して、変わったかを返す
 local function niDanKimeru(): boolean
-	local layout = Ui.touchLayout()
+	local layout = Ui.shiraseTouchLayout()
 	local placement = if layout.active then layout.placement else nil
 	local aki = true
 	if placement then
@@ -871,7 +877,7 @@ local function niDanKimeru(): boolean
 			scale = if scaler and scaler:IsA("UIScale") then scaler.Scale else 1,
 			narabiAida = GAP,
 			dan = 2,
-			kaiwa = Ui.kaiwaWaku(),
+			kaiwa = Ui.shiraseKaiwaWaku(),
 			aida = Config.KaiwaWaku.Aida,
 			kaiwaOsu = kaiwaOsu,
 			kaiwaTashi = kaiwaTashi,
@@ -910,7 +916,7 @@ local function gekihaMieruOf(): boolean
 	return fuda ~= nil
 		and GekihaEnshutsu.fudaDasuOf(fuda, Ui.isSumaho())
 		and Dankai.fudaNaraberuOf(
-			Ui.touchLayout().active,
+			Ui.shiraseTouchLayout().active,
 			Ui.isSumaho(),
 			niDanAki,
 			Dankai.nokoshiWakuOf(current ~= nil, current ~= nil and current.gire)
@@ -948,8 +954,9 @@ local function nokoshiMieruKimeru()
 			hoka += 1
 		end
 	end
-	local mieru = Dankai.nokoshiMieruOf(Ui.touchLayout().active, Ui.isSumaho(), niDanAki, hoka, gekiha.panel.Visible)
-	-- 足元の帯は 1 本・1 つずつ（#182 の PM判断 2026-11-29）。帯を使う画面（PC）では、帯が空いていて待っている知らせが無い
+	local mieru =
+		Dankai.nokoshiMieruOf(Ui.shiraseTouchLayout().active, Ui.isSumaho(), niDanAki, hoka, gekiha.panel.Visible)
+	-- 足元の帯は 1 本・1 つずつ（#182 の PM判断 2026-11-29）。帯を使う画面では、帯が空いていて待っている知らせが無い
 	-- ときだけ見せ始め、見せたら秒数まで隠さない（ObiKanri.nokoshiYoi。帯を使わない画面ではいつも true）
 	mieru = mieru and require(script.Parent.Parent.ObiKanri).nokoshiYoi(current.dete or current.gire, hoka)
 	current.dete = mieru
@@ -997,7 +1004,7 @@ local function taihiYuzuruIma(name: string): boolean
 	local current = nokoshi
 	-- 目標の枠を時間で消した後は、ゆずらせない（守る枠が無い。#201）
 	return Dankai.taihiYuzuruOf(
-		Ui.touchLayout().active,
+		Ui.shiraseTouchLayout().active,
 		Ui.isSumaho(),
 		niDanAki,
 		Dankai.nokoshiWakuOf(current ~= nil, current ~= nil and current.gire),
@@ -1026,7 +1033,7 @@ local function taihiMotsuIma(name: string): boolean
 	local susunda = nokoshiSusunda
 	local current = nokoshi
 	return Dankai.taihiMotsuOf(
-		Ui.touchLayout().active,
+		Ui.shiraseTouchLayout().active,
 		Ui.isSumaho(),
 		niDanAki,
 		Dankai.nokoshiWakuOf(current ~= nil, current ~= nil and current.gire),
@@ -1152,7 +1159,7 @@ local haichi: (dashita: Frame?) -> ()
 -- AbsoluteSize）。見つからなければ、Ui.kaiwaWaku の計算値を外向きに丸めた範囲（会話の枠を出していなければ空）
 local KAIWA_GUI = { "BattleSerifu", "Dialogue" }
 local function kaiwaJitsuOf(): { TouchLayout.Rect }
-	local kaiwa = Ui.kaiwaWaku()
+	local kaiwa = Ui.shiraseKaiwaWaku()
 	if not kaiwa then
 		return {}
 	end
@@ -1486,7 +1493,7 @@ end
 -- 見えたまま並びの中で動いた元の場所の知らせ（測り直さない）を、動いた後のコマに会話の枠との間だけ確かめる。足りなければ
 -- 直し方を覚えて、置き場所を決め直す（その中で先に透明にしてから動かす）
 local function kaiwaAtoMiru(panel: Frame, labels: HikeiWaku)
-	if not Ui.kaiwaWaku() then
+	if not Ui.shiraseKaiwaWaku() then
 		return
 	end
 	local token = labels.token
@@ -1733,13 +1740,13 @@ local KEIZOKU: { [string]: () -> boolean? } = {
 --     見えている知らせと入れ替わろうとした知らせは、保持で待つ（理由は Jun）。置けない知らせはとばす（同じ PM判断）
 -- - dashita は、今出したばかりの秘計の知らせ（絞らない結果 Nashi は、出したときだけ書く）
 local function haichiIkkai(dashita: Frame?): boolean
-	local layout = Ui.touchLayout()
+	local layout = Ui.shiraseTouchLayout()
 	local placement = if layout.active then layout.placement else nil
 	local scaler = list:FindFirstChild("TouchScale")
 	local scale = if scaler and scaler:IsA("UIScale") then scaler.Scale else 1
 	local width = noticeWidth()
 	local position = list.AbsolutePosition
-	local kaiwa = Ui.kaiwaWaku()
+	local kaiwa = Ui.shiraseKaiwaWaku()
 	local botan: { HikeiNoticeOrikaeshi.Buhin }, hoka: { HikeiNoticeOrikaeshi.Buhin } = {}, {}
 	local ueHoka: { HikeiNoticeOrikaeshi.Buhin } = {}
 	local senkyo: TouchLayout.Rect? = nil
@@ -2716,8 +2723,8 @@ local fudaSaihanteiKazu = 0
 local function fudaJokenWoMiru(yobu: boolean)
 	local ato: HikeiNoticeFuda.Joken = {
 		fuda = koteiFudaOf(),
-		kaiwa = Ui.kaiwaWaku() ~= nil,
-		kubun = HikeiNoticeFuda.kubunOf(Ui.touchLayout().active, Ui.isSumaho(), Ui.isTablet()),
+		kaiwa = Ui.shiraseKaiwaWaku() ~= nil,
+		kubun = HikeiNoticeFuda.kubunOf(Ui.shiraseTouchLayout().active, Ui.isSumaho(), Ui.isTablet()),
 	}
 	local riyu = HikeiNoticeFuda.saihanteiOf(fudaJoken, ato)
 	fudaJoken = ato
@@ -3016,7 +3023,7 @@ local function showPanel(
 		titleLabel,
 		detailLabel,
 	})
-	-- 足元の会話の帯の場所に積む間（PC）は、札も帯の見た目にする（四角い縁なし・右へ薄れる地・上の細い線。#182）
+	-- 足元の会話の帯の場所に積む間は、札も帯の見た目にする（四角い縁なし・右へ薄れる地・上の細い線。#182）
 	if Ui.obiShiraseShita() then
 		HudIsho.obiNiSuru(panel)
 	end
@@ -3272,7 +3279,7 @@ local function showGundan(notice: GundanNotice.Notice, byo: number?)
 	if
 		yuzureru
 		and not taihiYuzuruIma(notice.name)
-		and Dankai.taihiMatsuOf(Ui.touchLayout().active, nokoshi ~= nil)
+		and Dankai.taihiMatsuOf(Ui.shiraseTouchLayout().active, nokoshi ~= nil)
 	then
 		-- ここでは「すぐ出す」（Dankai.taihiSuguOf）を見ない。退避の台詞が同じ回に先に届いていると、並びの置き直しがまだで
 		-- niDanAki が台詞の枠を置く前の値のまま（狭い画面でも 2 段が入る値）になる。置き直した後の taihiMachiMiru が決める
@@ -4107,10 +4114,10 @@ function HikeiNoticeController.start()
 	Ui.screenGui("HikeiNotice", Ui.Layer.HikeiNotice, { list, betsu, utsushiOya })
 	gekiha = buildGekiha()
 	-- 足元の帯は 1 本・1 つずつ（#182 の PM判断 2026-11-29。順番の決まりは ReplicatedStorage.Shared.ObiJun、取り次ぎは
-	-- ObiKanri）。帯を使う画面（PC）では、台詞を出している・順番を待っている間と、ほかの知らせが出ている間は、新しい知らせを
+	-- ObiKanri）。帯を使う画面（PC もタッチの配置も）では、台詞を出している・順番を待っている間と、ほかの知らせが出ている間は、新しい知らせを
 	-- 待たせて後で出す（出している 1 本は切らない）。届いた知らせは下の ObiKanri.shirase に「出す処理」を渡し、枠は出す時に
 	-- 作る（読ませる秒数は見せた時から数える。効果音は今までどおり届いた時に鳴らす。目標の指示の音は文と一緒に鳴る）。
-	-- 帯を使わない画面（タッチの配置・帯にできない狭い窓）は、その場で出す（今までどおり）。
+	-- 帯を使わない画面（帯にできない狭い画面）は、その場で出す（今までどおり）。
 	-- 見えている知らせの枠があるか（保持している・表示枠をゆずって隠している秘計の知らせと、隠している目標の枠は数えない。
 	-- 消えかけは数える）を ObiKanri に読ませ、確認用の記録を List の Attribute の ObiJun に書かせる。
 	-- このファイルはトップレベルのローカルが Luau の上限（200）に近いので、require はここ（start の中）に置く
@@ -4170,19 +4177,23 @@ function HikeiNoticeController.start()
 			end
 		end,
 	})
-	-- PC（タッチの配置でない画面）は、右上でなく自キャラの足元の会話の帯の場所に下から積む（#182 の PM判断 2026-11-28。
+	-- 右上でなく自キャラの足元の会話の帯の場所に下から積む（#182 の PM判断 2026-11-28。
 	-- 本人「軍団の撃破や指令表示が右上にあり、目に入ってこない」）。下端は Ui.obiShiraseShita（帯を出していなければ帯の下端、
 	-- 出している間は帯の上。2026-11-29 からは「帯は 1 本・1 つずつ」で、帯の上に積むのは台詞が待ちきれずに出たときだけ）。
-	-- 帯にできない狭い窓は今までの右上。件数は maxNotices が ShiraseMax までにする
+	-- タッチの配置も PC と同じ（#182 の PM判断 2026-11-29 17:15。並びは Ui.shiraseTouchLayout を読み、足元に積む間は
+	-- タッチの配置でも縮めず PC の幅と置き方にする）。帯にできない狭い画面は今までの右上。件数は maxNotices が ShiraseMax までにする
 	Ui.onObiShiraseChanged(
 		Ui.fitTouchLayout(list, nil, nil, TouchLayout.hikeiNoticeScaleOf, function(): (UDim2, Vector2?, number?)
 			local shita = Ui.obiShiraseAwaseru(list)
 			list:SetAttribute("Ashimoto", shita ~= nil)
 			if shita then
-				return UDim2.new(0.5, 0, 0, shita), Vector2.new(0.5, 1), 1
+				-- 横は帯と同じ画面の中央。タッチの配置は、配置に使った画面の幅（窓口の SetScreenSize の仮の大きさ）の中央
+				local placement = Ui.touchLayout().placement
+				local chuo = if placement then math.round(placement.width * placement.scale) / 2 else 0
+				return UDim2.new(if placement then 0 else 0.5, chuo, 0, shita), Vector2.new(0.5, 1), 1
 			end
 			return UDim2.new(1, -RIGHT, 0, Ui.Minimap.Top), Vector2.new(1, 0), 1
-		end)
+		end, nil, Ui.shiraseTouchLayout)
 	)
 	Ui.onTouchLayoutChanged(function()
 		list:SetAttribute("Ashimoto", Ui.obiShiraseAwaseru(list) ~= nil)

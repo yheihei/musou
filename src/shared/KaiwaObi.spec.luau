@@ -273,3 +273,121 @@ test(
 		expect(KaiwaObi.okibaOf(pcOf(844, 390))).toBe(nil)
 	end
 )
+
+-- タッチの配置の材料（本物の TouchLayout.compute の結果から）。sumaho はスマホの小さい画面か（でなければタブレット）
+local function touchOf(
+	width: number,
+	height: number,
+	sumaho: boolean,
+	lift: number?
+): (KaiwaObi.Input, TouchLayout.Layout)
+	local layout = TouchLayout.compute(width, height, nil, sumaho, not sumaho)
+	return KaiwaObi.touchInputOf(layout, lift), layout
+end
+
+local function jitsuOf(r: TouchLayout.Rect, layout: TouchLayout.Layout): KaiwaObi.Rect
+	local s = layout.scale
+	return { x = r.x * s, y = r.y * s, width = r.width * s, height = r.height * s }
+end
+
+test(
+	"タッチの配置の材料は、実際の画面の大きさと、縮めた左下の体力の枠（よける部品は無い）",
+	function()
+		local input, layout = touchOf(844, 390, true)
+		expect(input.width).toBe(844)
+		expect(input.height).toBe(390)
+		expect(#input.yokeru).toBe(0)
+		expect(input.lift).toBe(0)
+		expect(input.ashi).toBe(nil)
+		-- 体力の枠は設計の大きさに倍率を掛けた実際の範囲を、外向きに整数にした範囲
+		local status = jitsuOf(TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale).Status, layout)
+		expect(layout.scale < 1).toBe(true)
+		expect(input.tairyoku.x).toBe(math.floor(status.x))
+		expect(input.tairyoku.y).toBe(math.floor(status.y))
+		expect(input.tairyoku.x + input.tairyoku.width).toBe(math.ceil(status.x + status.width))
+		expect(input.tairyoku.y + input.tairyoku.height).toBe(math.ceil(status.y + status.height))
+		-- 再出撃の保護の表示の高さ（縮める前のピクセル）は、倍率を掛けて切り上げる
+		expect((touchOf(844, 390, true, 40)).lift).toBe(math.ceil(40 * layout.scale))
+		expect((touchOf(1180, 820, false, 40)).lift).toBe(40)
+	end
+)
+
+test(
+	"スマホ 844×390 のタッチの配置も、PC と同じ決まりで下の真ん中に帯を置く（幅は画面の 6 割・文字 20・顔 48）",
+	function()
+		local input = touchOf(844, 390, true)
+		local obi = KaiwaObi.okibaOf(input) :: KaiwaObi.Obi
+		expect(obi ~= nil).toBe(true)
+		expect(obi.width).toBe(506)
+		expect(obi.x).toBe(169)
+		expect(obi.shita).toBe(input.tairyoku.y - P.Aida)
+		expect(obi.shita).toBe(323)
+		-- 文字と顔は PC と同じ値（戦闘の画面の倍率で縮めない）
+		expect(obi.moji).toBe(20)
+		expect(obi.namae).toBe(16)
+		expect(obi.kao).toBe(48)
+		expect(obi.gyoMax).toBe(2)
+		local rect = KaiwaObi.rectOf(obi, obi.takasaMax)
+		expect(math.abs(rect.x + rect.width / 2 - 844 / 2) <= 1).toBe(true)
+		expect(rect.y >= 0 and rect.y + rect.height <= 390).toBe(true)
+		expect(kasanaru(rect, input.tairyoku)).toBe(false)
+	end
+)
+
+test("タブレット 1024×768 のタッチの配置も同じ帯（幅 614・文字 24・顔 58）", function()
+	local input = touchOf(1024, 768, false)
+	local obi = KaiwaObi.okibaOf(input) :: KaiwaObi.Obi
+	expect(obi ~= nil).toBe(true)
+	expect(obi.width).toBe(614)
+	expect(obi.x).toBe(205)
+	expect(obi.shita).toBe(input.tairyoku.y - P.Aida)
+	expect(obi.shita).toBe(672)
+	expect(obi.moji).toBe(24)
+	expect(obi.namae).toBe(18)
+	expect(obi.kao).toBe(58)
+	local rect = KaiwaObi.rectOf(obi, obi.takasaMax)
+	expect(math.abs(rect.x + rect.width / 2 - 1024 / 2) <= 1).toBe(true)
+	expect(kasanaru(rect, input.tairyoku)).toBe(false)
+end)
+
+test(
+	"タッチの配置の帯は、サムスティックの範囲・操作ボタン・秘計の枚をよけない（重なっても位置と幅を変えない）",
+	function()
+		for _, gamen in { { 844, 390, true }, { 1024, 768, false } } do
+			local width, height, sumaho = gamen[1], gamen[2], gamen[3]
+			local input, layout = touchOf(width, height, sumaho)
+			local obi = KaiwaObi.okibaOf(input) :: KaiwaObi.Obi
+			-- 幅は部品で詰めない（画面の幅の HabaWariai 倍のまま）
+			expect(obi.width).toBe(math.floor(width * P.HabaWariai))
+			local rect = KaiwaObi.rectOf(obi, obi.kao)
+			-- 帯はサムスティックの範囲に掛かる（入力を受け取らない表示だけなので、そのまま出す）
+			expect(kasanaru(rect, jitsuOf(TouchLayout.thumbstickOf(layout.width, layout.height), layout))).toBe(true)
+			-- チャージ攻撃のボタンにも掛かる（よけない。本人に聞くまでそのまま）
+			expect(kasanaru(rect, jitsuOf(layout.chargeKogeki, layout))).toBe(true)
+			-- 左上の秘計の枚は帯より上にあって掛からない
+			for _, mai in layout.hikei do
+				expect(kasanaru(KaiwaObi.rectOf(obi, obi.takasaMax), jitsuOf(mai, layout))).toBe(false)
+			end
+		end
+	end
+)
+
+test(
+	"タッチの配置でも、幅が HabaMin に足りない画面（幅 700 未満）は PC の狭い窓と同じく帯にしない",
+	function()
+		expect(KaiwaObi.okibaOf((touchOf(667, 375, true)))).toBe(nil)
+		expect(KaiwaObi.okibaOf((touchOf(699, 375, true)))).toBe(nil)
+		expect((KaiwaObi.okibaOf((touchOf(700, 375, true))) :: KaiwaObi.Obi).width).toBe(P.HabaMin)
+	end
+)
+
+test(
+	"タッチの配置でも、再出撃の保護の表示を出している間は、その高さだけ帯を上げる",
+	function()
+		local moto = KaiwaObi.okibaOf((touchOf(844, 390, true))) :: KaiwaObi.Obi
+		local input, layout = touchOf(844, 390, true, 40)
+		local ageta = KaiwaObi.okibaOf(input) :: KaiwaObi.Obi
+		expect(ageta.shita).toBe(moto.shita - math.ceil(40 * layout.scale))
+		expect(ageta.width).toBe(moto.width)
+	end
+)

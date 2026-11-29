@@ -12,8 +12,9 @@
 --   複数の枠を同時に出しているときは、後から出したほうの範囲
 -- - 話者の名前は本文と同じ大きさで1行に出し、本文の幅に入らない長い名前だけを小さくする（下限は Config の NamaeMin。それでも
 --   入らなければ2行に折り返す。KaiwaWaku.namaeAwaseOf。本文は小さくしない）
--- - スマホの小さい画面のタッチの配置（Ui.isSumaho で、タッチの配置を出している間）は、右上（上部の戦況の帯の右・ミニマップの上。
---   上端はトップバーの空きの中）へ小さく置く（#125・#126 の PM判断 2026-11-12 17:21。KaiwaWaku の sumahoOf）。枠の高さは名前の行と
+-- - スマホの小さい画面のタッチの配置（Ui.isSumaho で、タッチの配置を出している間）の上部の枠は、右上（上部の戦況の帯の右・ミニマップの上。
+--   上端はトップバーの空きの中）へ小さく置く（#125・#126 の PM判断 2026-11-12 17:21。KaiwaWaku の sumahoOf。戦闘中の台詞は
+--   2026-11-29 から下の足元の帯に出すので、この枠になるのは帯にできない狭い画面と、下の勝利の会話だけ）。枠の高さは名前の行と
 --   本文 SumahoGyo 行で固定し、収まらない文は自然な区切りで分けて（ReplicatedStorage.Shared.KaiwaBunkatsu）順に出す。文字は
 --   MojiMin のまま縮めず、文は削らない。勝利の会話の間はタッチの配置を出していない（決着のフェーズ）ので、スマホでタッチで遊んで
 --   いる人（右上にスキップのボタン）には同じ小さい枠を戦況の帯の下・スキップの左へ置く。スマホにゲームパッドをつないだ間・PC・
@@ -22,16 +23,19 @@
 --   Dialogue が jikanOf と susumeru で進める（台本の秒数は変えない）。画面の配置が変わったら okinaosu で分け直し、出していた
 --   部分の先頭の文字がある部分から続ける（最初へ戻さない）。dasu と kesu で世代（sedai）が進み、前の文の送りは枠に触らない
 -- - 足元の帯（#182 の PM判断 2026-11-28。本人「会話が目に付く場所になく、展開がわかりにくい」）。new(true) で作った枠
---   （戦闘中の台詞）は、PC（タッチの配置を出していない画面）では上部の枠でなく、自キャラの足元（左下の体力の枠の行のすぐ上・
---   画面の中央）の横長の帯に出す。置き場所と大きさは ReplicatedStorage.Shared.KaiwaObi、値は Config.luau の KaiwaObi 節。顔・
+--   （戦闘中の台詞）は、上部の枠でなく、自キャラの足元（左下の体力の枠の行のすぐ上・画面の中央）の横長の帯に出す。
+--   置き場所と大きさは ReplicatedStorage.Shared.KaiwaObi、値は Config.luau の KaiwaObi 節。顔・
 --   話者の名前・本文を横に並べて中央へ寄せ、地は左右へ薄れ、上の縁に細い金属の線を引く（四角い縁は出さない）。話者の名前は
 --   軍の色（味方は青、敵は赤。dasu の gun。分からない話者は今までの色）。本文は GyoMax 行までで、超える文は KaiwaBunkatsu で
 --   分けて順に出す。帯は上部の部品と重ならないので、Ui.setKaiwaWaku には知らせない（知らせ・固定札・墨帯は寄らない）。
---   右下の部品をよけると幅が足りない狭い窓と、タッチの配置・勝利の会話は今までの上部の枠
+--   タッチの配置（スマホ・タブレット）も PC と同じ決まりで同じ帯に出す（#182 の PM判断 2026-11-29 17:15。本人「スマホと
+--   タブレット表示時、会話と情報が右上とかにでたりしてる。下の真ん中中央に統一したい」「パソコンと同じ配置でいいからね」。
+--   材料は KaiwaObi.touchInputOf。サムスティック・操作ボタン・秘計の枚に重なっても、位置と大きさを変えない）。
+--   帯にできない狭い画面（PC は右下の部品をよけると幅が足りない窓、タッチの配置は幅 700 未満）と、勝利の会話は今までの上部の枠
 -- - 確かめる用に、枠（Panel）の Attribute に Moji（本文の文字の大きさ）・Kao（顔の一辺。出していなければ 0）・Gyo（本文の高さ）・
 --   Shita（左上の部品の下へ回したか）・Namae（名前の文字の大きさ）・NamaeOri（名前を2行に折り返したか）・Basho（置き場所。Moto・
 --   Ue・Yoko・足元の帯は Ashimoto）・Bubun（分けた数）・Ban（出している部分の番号）・Topbar（Roblox のトップバーの実際の高さ・使ってよい横の左端と右端。
---   Vector3）を書く
+--   Vector3）・Sugata（見た目。足元の帯は Ashimoto、上部の枠は Waku）を書く
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -70,13 +74,6 @@ local OBI_NAMAE_IRO: { [string]: Color3 } = {
 }
 -- 足元の帯の本文の幅に足す余裕（ピクセル。測り方の端数で 1 行の文が折り返されないように）
 local OBI_HABA_YOYU = 4
--- 頭上の帯（タッチの配置の上部の枠を帯の見た目にしたもの）の地の薄れ。幅が狭いので、端を少しだけ薄くする
-local ATAMA_USURE = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.45),
-	NumberSequenceKeypoint.new(0.06, 0),
-	NumberSequenceKeypoint.new(0.94, 0),
-	NumberSequenceKeypoint.new(1, 0.45),
-})
 
 -- 今出している文（置き直しと、分けた文の送りに使う）
 type Ima = {
@@ -291,11 +288,12 @@ local function bubunDasu(mado: Mado, ban: number)
 	mado.panel:SetAttribute("Ban", mado.ban)
 end
 
--- 今の画面の、足元の帯の置き場所。タッチの配置を出している間と、帯にできない狭い窓は nil
-local function obiOf(): KaiwaObi.Obi?
-	local layout = Ui.touchLayout()
-	if layout.active and layout.placement then
-		return nil
+-- 今の画面の、足元の帯の置き場所を決める材料。タッチの配置を出している間は、その配置の実際の画面と左下の体力の枠
+-- （KaiwaObi.touchInputOf。よける部品は無い）。出していない画面（PC）は、実際の窓と右下の部品
+local function obiInputOf(): KaiwaObi.Input
+	local placement = Ui.touchLayout().placement
+	if placement then
+		return KaiwaObi.touchInputOf(placement, Ui.hudLift())
 	end
 	local hikeiCount = #Hikei.decodeList(Players.LocalPlayer:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
 	local size = Ui.realSafeAreaSize()
@@ -306,23 +304,29 @@ local function obiOf(): KaiwaObi.Obi?
 			table.insert(yokeru, screens[name])
 		end
 	end
+	return { width = size.X, height = size.Y, tairyoku = screens.Status, yokeru = yokeru, lift = Ui.hudLift() }
+end
+
+-- 今の画面の、足元の帯の置き場所。帯にできない狭い画面は nil。PC もタッチの配置も同じ決まり（KaiwaObi.okibaOf）
+local function obiOf(): KaiwaObi.Obi?
+	local input = obiInputOf()
 	-- 既定の戦闘のカメラで自キャラの足元が映る高さ（見込み。3D はトップバーの下も描くので、安全な範囲の座標へ直す）。
 	-- 帯が足元に掛かるなら、幅を変えずに下げられる窓だけ下げる（#182 の PM判断 2026-11-29。KaiwaObi.okibaOf）
 	local ue = Ui.topbar().height
-	return KaiwaObi.okibaOf({
-		width = size.X,
-		height = size.Y,
-		tairyoku = screens.Status,
-		yokeru = yokeru,
-		lift = Ui.hudLift(),
-		ashi = KaiwaObi.ashiOf(size.Y + ue) - ue,
-	})
+	input.ashi = KaiwaObi.ashiOf(input.height + ue) - ue
+	return KaiwaObi.okibaOf(input)
 end
 
 -- 知らせの並び（HikeiNoticeController）を足元に積むときの下端。帯を出している間は帯の上、出していなければ帯の下端の位置
 -- （2026-11-29 からは「帯は 1 本・1 つずつ」で、知らせはふだん帯を出していない間だけ出る。ObiKanri。帯の上に積むのは、
 -- 台詞が知らせの消えるのを待ちきれずに出たときだけ）
 Ui.setObiShiraseProvider(function(): number?
+	-- 帯にできない狭い画面は、出している枠の様子によらず nil（今までの右上。画面の大きさが変わる前に出した帯の位置を
+	-- 持ったままの枠があっても、足元に積まない。タッチの配置の幅の狭いスマホで、右上の並びの下端に知らせが寄った。#182）
+	local obi = obiOf()
+	if not obi then
+		return nil
+	end
 	for i = #dashiteiru, 1, -1 do
 		local mado = dashiteiru[i]
 		local rect = mado.rect
@@ -330,33 +334,23 @@ Ui.setObiShiraseProvider(function(): number?
 			return rect.y - Config.KaiwaObi.ShiraseAida
 		end
 	end
-	local obi = obiOf()
-	return if obi then obi.shita else nil
+	return obi.shita
 end)
 
--- 上部の枠を帯の見た目（頭上の帯）にするか。戦闘中の台詞の枠を、タッチの配置で出している間（#182 の PM判断 2026-11-28。
--- 本人「スマホとタブレットもリデザインしてほしい」。置き場所と大きさ・顔と名前と本文の並べ方は今までの上部の枠のまま）
-local function atamaOf(mado: Mado): boolean
-	local layout = Ui.touchLayout()
-	return mado.ashimoto and layout.active and layout.placement ~= nil
-end
-
--- 枠の見た目を、足元の帯（obi が true）・頭上の帯（atama が true。置き方は上部の枠のまま）・上部の枠にする。
+-- 枠の見た目を、足元の帯（obi が true）か上部の枠にする。
 -- 帯は四角い縁を出さず、地を左右へ薄れさせて上の縁に細い線を引き、話者の名前を軍の色 gun にする
-local function sugata(mado: Mado, obi: boolean, atama: boolean, gun: string?)
-	local sugataObi = obi or atama
+local function sugata(mado: Mado, obi: boolean, gun: string?)
 	mado.obi = obi
-	mado.usure.Enabled = sugataObi
-	mado.usure.Transparency = if obi then usureOf(Config.KaiwaObi.HashiWariai) else ATAMA_USURE
-	mado.sen.Visible = sugataObi
+	mado.usure.Enabled = obi
+	mado.sen.Visible = obi
 	local fuchi = mado.panel:FindFirstChild("Fuchi")
 	if fuchi and fuchi:IsA("UIStroke") then
-		fuchi.Enabled = not sugataObi
+		fuchi.Enabled = not obi
 	end
 	mado.panel.BackgroundTransparency = if obi then Config.KaiwaObi.JiTomei else Config.KaiwaWaku.JiTomei
 	mado.text.TextYAlignment = if obi then Enum.TextYAlignment.Center else Enum.TextYAlignment.Top
-	mado.name.TextColor3 = (if sugataObi and gun then OBI_NAMAE_IRO[gun] else nil) or Ui.Color.Accent
-	mado.panel:SetAttribute("Sugata", if obi then "Ashimoto" elseif atama then "Atama" else "Waku")
+	mado.name.TextColor3 = (if obi and gun then OBI_NAMAE_IRO[gun] else nil) or Ui.Color.Accent
+	mado.panel:SetAttribute("Sugata", if obi then "Ashimoto" else "Waku")
 end
 
 -- 出している枠の並びの末尾へ入れて、範囲を知らせる
@@ -395,7 +389,7 @@ local function okuObi(mado: Mado, ima: Ima, moji0: number, obi: KaiwaObi.Obi)
 	local takasa = KaiwaObi.takasaOf(obi, honbun)
 	local narabi = KaiwaObi.narabiOf(obi, kaoAri, namaeHaba, honbunHaba, takasa)
 	local rect = KaiwaObi.rectOf(obi, takasa)
-	sugata(mado, true, false, ima.gun)
+	sugata(mado, true, ima.gun)
 	mado.face.Visible = kaoAri
 	mado.face.Image = if kaoAri then image or "" else ""
 	mado.face.Position = UDim2.fromOffset(narabi.kaoX, narabi.kaoY)
@@ -438,7 +432,7 @@ local function oku(mado: Mado, ima: Ima, moji0: number)
 			return
 		end
 	end
-	sugata(mado, false, atamaOf(mado), ima.gun)
+	sugata(mado, false, ima.gun)
 	local image = KaoGraphic.imageOf(ima.speaker, ima.hyojo)
 	local kihon = KaiwaWaku.kihonOf(inputOf(ima.sukippu))
 	local kaoAri = image ~= nil and not kihon.kaoNashi

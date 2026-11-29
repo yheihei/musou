@@ -413,19 +413,23 @@ end
 -- 元の位置と AnchorPoint は、呼んだときの値を覚えておき、タッチの配置をやめたら戻す。pcPlace を渡すと、タッチの配置でない間の
 -- 位置と AnchorPoint と倍率を pcPlace で決める（窓の大きさとトップバーで変わる部品。返り値の関数を呼ぶと置き直す）。
 -- touchPlace を渡すと、タッチの配置の間の位置を touchPlace で決める（倍率を受け取り、実際のピクセルの位置を返す。nil を
--- 返したら今までどおり。スマホの小さい画面でトップバーの空きへ寄せる上部の戦況。倍率と AnchorPoint は変えない）
+-- 返したら今までどおり。スマホの小さい画面でトップバーの空きへ寄せる上部の戦況。倍率と AnchorPoint は変えない）。
+-- layoutOf を渡すと、今のタッチの配置の代わりに layoutOf が返す配置に合わせる（知らせの並びの Ui.shiraseTouchLayout。
+-- 足元に積む間は、タッチの配置でも PC と同じ pcPlace で置く）
 function Ui.fitTouchLayout(
 	object: GuiObject,
 	touchPosition: UDim2?,
 	touchAnchor: Vector2?,
 	scaleOf: ((scale: number) -> number)?,
 	pcPlace: (() -> (UDim2, Vector2?, number?))?,
-	touchPlace: ((scale: number) -> UDim2?)?
+	touchPlace: ((scale: number) -> UDim2?)?,
+	layoutOf: (() -> TouchLayout)?
 ): () -> ()
 	local basePosition = object.Position
 	local baseAnchor = object.AnchorPoint
 	local scaler = Ui.create("UIScale", { Name = "TouchScale", Parent = object }) :: UIScale
-	local function apply(layout: TouchLayout)
+	local function apply(ima: TouchLayout)
+		local layout = if layoutOf then layoutOf() else ima
 		if pcPlace and not layout.active then
 			local position, anchor, scale = pcPlace()
 			scaler.Scale = scale or 1
@@ -628,11 +632,12 @@ function Ui.onMokuhyoGyoChanged(callback: () -> ()): RBXScriptConnection
 	return mokuhyoGyoChanged.Event:Connect(callback)
 end
 
--- 知らせの並び（HikeiNoticeController の List）を、PC では自キャラの足元の会話の帯の場所に下から積む（#182 の PM判断
+-- 知らせの並び（HikeiNoticeController の List）を、右上でなく自キャラの足元の会話の帯の場所に下から積む（#182 の PM判断
 -- 2026-11-28。本人「軍団の撃破や指令表示が右上にあり、目に入ってこない」。2026-11-29 からは「帯は 1 本・1 つずつ」で、台詞の
--- 帯を出している間は知らせを待たせる。ObiKanri）。下端は KaiwaMado が決める（帯を出していなければ
--- 帯の下端、出している間は帯の上。帯にできない狭い窓は nil で、今までの右上）。KaiwaMado が provider を置き、帯を出した・
--- 隠したときに fireObiShiraseChanged で知らせる
+-- 帯を出している間は知らせを待たせる。ObiKanri）。PC もタッチの配置も同じ（#182 の PM判断 2026-11-29 17:15。本人「スマホと
+-- タブレット表示時、会話と情報が右上とかにでたりしてる。下の真ん中中央に統一したい」「パソコンと同じ配置でいいからね」）。
+-- 下端は KaiwaMado が決める（帯を出していなければ帯の下端、出している間は帯の上。帯にできない狭い画面は nil で、今までの
+-- 右上）。KaiwaMado が provider を置き、帯を出した・隠したときに fireObiShiraseChanged で知らせる
 local obiShiraseProvider: (() -> number?)? = nil
 local obiShiraseChanged = Instance.new("BindableEvent")
 
@@ -645,12 +650,17 @@ function Ui.fireObiShiraseChanged()
 	obiShiraseChanged:Fire()
 end
 
--- 足元に積むときの並びの下端（安全な範囲の実際のピクセル）。タッチの配置の間と、帯にできない窓は nil
+-- 足元に積むときの並びの下端（安全な範囲の実際のピクセル）。帯にできない狭い画面は nil
 function Ui.obiShiraseShita(): number?
-	if touchLayout.active or not obiShiraseProvider then
-		return nil
-	end
-	return obiShiraseProvider()
+	return if obiShiraseProvider then obiShiraseProvider() else nil
+end
+
+-- 知らせの並び（HikeiNoticeController）が読むタッチの配置。足元に積む間は、タッチの配置を出していても出していない配置を返す
+-- （並びの倍率・幅・件数・置き場所の決め方を PC と同じにする。操作ボタンをよけて上へ移す・絞る・保持する決まりは使わない。
+-- 帯が操作ボタンやサムスティックに重なっても、位置と大きさを変えない）。帯にできない狭い画面は今のタッチの配置のまま
+local TOUCH_NASHI: TouchLayout = { active = false, scale = 1, placement = nil }
+function Ui.shiraseTouchLayout(): TouchLayout
+	return if touchLayout.active and Ui.obiShiraseShita() then TOUCH_NASHI else touchLayout
 end
 
 -- 並び list の積み方を今の置き場所に合わせ（足元は下から・中央、ほかは今までどおり上から・左）、足元に積むなら下端を返す
@@ -687,6 +697,12 @@ local kaiwaWakuChanged = Instance.new("BindableEvent")
 
 function Ui.kaiwaWaku(): TouchLayout.Rect?
 	return kaiwaWaku
+end
+
+-- 知らせの並び（HikeiNoticeController）が寄る上部の会話の枠。タッチの配置で足元に積む間は nil（PC と同じ。その間の
+-- Ui.kaiwaWaku は戦況の帯の下の今の目標の 1 行の範囲で、足元の並びはよけない。上部の固定札は今までどおり Ui.kaiwaWaku でよける）
+function Ui.shiraseKaiwaWaku(): TouchLayout.Rect?
+	return if touchLayout.active and Ui.obiShiraseShita() then nil else kaiwaWaku
 end
 
 -- KaiwaMado だけが呼ぶ
