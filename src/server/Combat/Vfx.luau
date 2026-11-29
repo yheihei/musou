@@ -1145,9 +1145,10 @@ local function shogekiHade(shape: HitShape.Shape, origin: HitShape.Origin): bool
 	return true
 end
 
--- 花吹雪（結の型。Config.luau の判定の Mitame の Hanafubuki。#208）。扇形は判定の原点から前へ、輪は中心から全周へ、桃色の
--- 花びらの粒を判定の端まで広げて落とす。見えない部品 1 つに粒の発生器を付け、1 回だけ出して消す（粒は各端末が描く）。
--- 扇形と輪でなければ何も出さずに false
+-- 花吹雪（結の型。Config.luau の判定の Mitame の Hanafubuki。#208）。扇形は判定の原点から前へ、輪は中心から全周へ、
+-- 花びらを判定の端まで舞わせて落とす。サーバーは見えない部品 1 つ（位置と向き）と値（届く距離・開き・枚数）を置くだけで、
+-- 花びらの形の部品は各端末の HanabiraController が舞わせる。部品にはきらめきの粒の発生器も付け、花びらの間の光として
+-- 1 回だけ少し出して消す（粒は各端末が描く）。扇形と輪でなければ何も出さずに false
 function Vfx.hanafubuki(shape: HitShape.Shape, origin: HitShape.Origin): boolean
 	if shape.kind ~= "Sector" and shape.kind ~= "Ring" then
 		return false
@@ -1159,9 +1160,14 @@ function Vfx.hanafubuki(shape: HitShape.Shape, origin: HitShape.Origin): boolean
 	local position: Vector3 = origin.position
 	local look: Vector3 = origin.look
 	local HANAFUBUKI_DASU = 0.2
-	local model = matome("Hanafubuki", def.Jumyo + HANAFUBUKI_DASU + 0.5)
+	local model =
+		matome("Hanafubuki", math.max(def.Jumyo + HANAFUBUKI_DASU, def.Hanabira.Dasu + def.Hanabira.Jumyo) + 0.5)
 	model:SetAttribute("Radius", todoku)
 	model:SetAttribute("Wa", wa)
+	-- 各端末の HanabiraController が、この値と部品の向きから花びらの形の部品を舞わせる（#208 の追加分）
+	model:SetAttribute("Hirogari", hirogari)
+	model:SetAttribute("Takasa", def.Takasa)
+	model:SetAttribute("Hanabira", if wa then def.Hanabira.WaKazu else def.Hanabira.Kazu)
 	local part = Instance.new("Part")
 	part.Size = Vector3.new(1, 1, 1)
 	part.Transparency = 1

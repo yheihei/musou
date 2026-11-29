@@ -1310,6 +1310,33 @@ export type HanafubukiDef = {
 	Ochiru: number,
 	Iro: { number },
 	Iro2: { number },
+	Hanabira: HanabiraDef,
+}
+
+-- 花吹雪の花びら（#208 の追加分。花びらの形の薄い部品を各端末が舞わせる。舞い方は Hanabira.luau）。Kazu・WaKazu は扇形と輪の
+-- 1 回の枚数、TouchBai はタッチの端末で枚数に掛ける倍率、Jumyo は 1 枚の舞う秒（枚ごとに 0.75〜1 倍）、Dasu は出る時刻を
+-- ばらす秒、Uchi は届く先の内側の端（判定の端までの割合）、Uki は浮く高さ、Yure は横揺れの幅、Kie は終わりに薄くする割合、
+-- Mawari は回る速さ（ラジアン/秒）、Nagasa・Haba・Atsumi は 1 枚の長さ・幅・厚み（スタッド。枚ごとに 0.7〜1.3 倍）、
+-- Saidai は 1 つの画面で同時に舞わせる枚数の上限（超えた分は出さない）、Iro・Iro2 は花びらの色（枚ごとにこの間の色。夜の戦場でも
+-- 桃色に見えるよう光る材質にするので、白へ寄せすぎない）、Usui は舞っている間の透明度
+export type HanabiraDef = {
+	Kazu: number,
+	WaKazu: number,
+	TouchBai: number,
+	Jumyo: number,
+	Dasu: number,
+	Uchi: number,
+	Uki: number,
+	Yure: number,
+	Kie: number,
+	Mawari: number,
+	Nagasa: number,
+	Haba: number,
+	Atsumi: number,
+	Saidai: number,
+	Iro: { number },
+	Iro2: { number },
+	Usui: number,
 }
 
 export type FunshutsuDef = {
@@ -7430,17 +7457,38 @@ local Config: Config = {
 			Todoku = 50,
 		},
 		-- 結の花吹雪の見た目（#208 の本人の依頼 2026-11-29「扇子をつかって花吹雪で攻撃する感じ。範囲大きめで」）。判定の扇形・輪の
-		-- 端まで、桃色の花びらの粒が広がって落ちる（Combat/Vfx.hanafubuki。粒の発生器は 1 回に 1 つで、粒は端末が描く）。
-		-- 値は見た目の仮で、判定には関係しない。スマホで重ければ Kazu・WaKazu を減らす（実機は本人が見る）
+		-- 端まで、花びらが舞って落ちる。値は見た目の仮で、判定には関係しない。
+		-- 花びら（Hanabira）は、花びらの形の薄い部品を各端末が舞わせる（本人の試遊 2026-11-29「花びらがもう少しちゃんとして派手に」。
+		-- 画像は上げない。HanabiraController）。きらめきの粒（Kazu・WaKazu。Combat/Vfx.hanafubuki の発生器 1 つ）は、花びらの間の
+		-- 光として少しだけ残す。スマホで重ければ Hanabira の Kazu・WaKazu・TouchBai を減らす（実機は本人が見る）
 		Hanafubuki = {
-			Kazu = 40,
-			WaKazu = 80,
+			Kazu = 14,
+			WaKazu = 28,
 			Jumyo = 0.8,
-			Okisa = 1.1,
+			Okisa = 0.9,
 			Takasa = 3,
 			Ochiru = 10,
 			Iro = { 255, 150, 190 },
 			Iro2 = { 255, 225, 235 },
+			Hanabira = {
+				Kazu = 70,
+				WaKazu = 130,
+				TouchBai = 0.6,
+				Jumyo = 1.7,
+				Dasu = 0.25,
+				Uchi = 0.35,
+				Uki = 2.6,
+				Yure = 1.6,
+				Kie = 0.3,
+				Mawari = 7,
+				Nagasa = 0.95,
+				Haba = 0.62,
+				Atsumi = 0.07,
+				Saidai = 420,
+				Iro = { 255, 95, 165 },
+				Iro2 = { 255, 165, 205 },
+				Usui = 0.15,
+			},
 		},
 		-- 地面から噴き上がる衝撃の見た目。値は見た目の仮で、判定には関係しない。1回の板は列ごとに Kazu 枚まで（輪は2列まで）
 		Funshutsu = {

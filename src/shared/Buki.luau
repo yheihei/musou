@@ -118,15 +118,37 @@ Buki.boneHidari = {
 	},
 } :: { [string]: BoneMount }
 
+-- 骨の体の右手の骨から見た、指の向き・親指の向き・掌の向く向き（単位ベクトル。型紙の骨はどの体も同じ向き。boneMountOf の
+-- 握りと同じ軸）
+local MIGI_YUBI = vector.create(0, 1, 0)
+local MIGI_OYAYUBI = vector.create(-math.sqrt(0.5), 0, -math.sqrt(0.5))
+local MIGI_HIRA = vector.create(math.sqrt(0.5), 0, -math.sqrt(0.5))
+
+-- 骨の体の右手で、向きをそのまま決めて握る武器（切っ先を親指の側へ倒す boneNigiri の握りでないもの）。
+-- 扇子（#208 の本人の試遊 2026-11-29「結の扇子の持ち方が角度がちょっとおかしいかも。通常攻撃した時に扇子の面が敵に当たるように」）は、
+-- 開いた掌の続きに持つ: 扇の伸びる向き（mae）が指の向き、面の法線（migi。モデルの X 軸）が掌の向く向き。掌を前へ向ければ面が前を向く
+Buki.boneMigi = {
+	Sensu = {
+		ichi = 0.5,
+		migi = MIGI_HIRA,
+		ue = vector.cross(MIGI_HIRA, MIGI_YUBI),
+		mae = MIGI_YUBI,
+	},
+} :: { [string]: BoneMount }
+
 -- 武器 id の骨の体の握り。別の握りにしない武器は nil
 function Buki.boneMountOf(id: string): BoneMount?
+	local kimatta = Buki.boneMigi[id]
+	if kimatta then
+		return kimatta
+	end
 	local nigiri = Buki.boneNigiri[id]
 	if not nigiri then
 		return nil
 	end
 	local angle = math.rad(nigiri.taoshi)
-	local yubi = vector.create(0, 1, 0)
-	local oyayubi = vector.create(-math.sqrt(0.5), 0, -math.sqrt(0.5))
+	local yubi = MIGI_YUBI
+	local oyayubi = MIGI_OYAYUBI
 	local mae = yubi * math.cos(angle) + oyayubi * math.sin(angle)
 	-- 刃は指の側。峰はその逆で、切っ先に直交する
 	local ha = vector.normalize(yubi - mae * vector.dot(yubi, mae))

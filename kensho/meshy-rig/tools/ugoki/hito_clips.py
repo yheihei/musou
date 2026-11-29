@@ -3,6 +3,7 @@
 使い方（リポジトリの直下で）:
   python3 -I kensho/meshy-rig/tools/ugoki/hito_clips.py                      全員を解いて src/shared/Ugoki<人物>.luau を書く
   python3 -I kensho/meshy-rig/tools/ugoki/hito_clips.py e <人物> <動き> <出力.png> [コマ数] [始め 終わり]   棒人形の下見（hito_e.py）
+  python3 -I kensho/meshy-rig/tools/ugoki/hito_clips.py te <人物> <動き> <秒>...   その秒の手の向き（指・掌）を出す
 
 リグは ~/musou-work/characters/<id>/rig.rigged_character_glb.glb（狐白の体は咲耶の体の写しなので咲耶のリグ）。
 動きの根拠（人物ごとの公式の設定と解釈の資料）は docs/jinbutsu-ugoki.md。秒は Config.luau の型と付いてくる人物の攻撃に合わせる
@@ -763,117 +764,118 @@ def rei(h):
     return [kogeki, nagi, kaeshi, mawari, kamae(tachi, "令の構え。膝を落として足を開き、逆手の匕首を胸の前に、左腕を後ろへ広げて背の者をかばう", iki=0.01)]
 
 
-# ===== 結（伊賀・巻物・桜吹雪・後方支援）=====
+# ===== 結（伊賀・扇子・花吹雪・後方支援）=====
 def yui(h):
     M = h.mukeru
-    # 立ち: 足をそろえて背を伸ばし、巻物を両手で胸の前に持つ。顎を上げる
-    motsu = ((-1, 0.1, 0.2), (0, 0.3, -1))
+    # 右手の扇子は開いた掌の続きに持つ（Buki.luau の boneMigi の Sensu。扇の伸びる向き = 指の向き、面の法線 = 掌の向く向き）。
+    # 手の向き r は (扇の先の向き, 面の向く向き)。当たるコマでは面を前（相手）へ向ける（#208 の本人の試遊 2026-11-29
+    # 「通常攻撃した時に扇子の面が敵に当たるように」）
+    # 立ち: 足をそろえて背を伸ばし、開いた扇子を胸の前に立てて面を前へ向ける。左手は袖を押さえるように体の横へ下ろす。顎を上げる
     tachi = M(dict(
         hpitch=-2, hdpitch=-5,
-        ro=-0.2, ru=-0.3, rf=0.46, relb=50, relbz=0.0,
-        lo=-0.2, lu=-0.3, lf=0.46, lelb=50, lelbz=0.0,
+        ro=-0.18, ru=-0.24, rf=0.5, relb=50, relbz=0.0,
+        lo=0.3, lu=-0.8, lf=0.1, lelb=35, lelbz=0.3,
         lgy=8, rgy=8,
-    ), r=motsu, l=motsu)
-    # 攻撃（1.1 秒、0.3 で当たる）。その場から動かず、巻物を左肩の前へ引き寄せ、右手で一気に開き、両の掌で桜吹雪を前へ押し出す
-    hiku = P(tachi, cyaw=22, hdpitch=0, ro=-0.56, ru=-0.04, rf=0.5, lo=-0.12, lu=-0.1, lf=0.5)
-    hiraku = M(P(
-        tachi, cyaw=-16, hdpitch=0, hpitch=2,
-        ro=0.82, ru=0.02, rf=0.52, relb=30, relbz=0.6,
-        lo=0.08, lu=-0.04, lf=0.86, lelb=50,
-    ), r=((1, 0, 0.3), (0, 0, 1)), l=((-0.5, 0.2, 0.8), (-0.8, 0, -0.5)))
+    ), r=((-0.25, 0.95, 0.15), (0.05, -0.15, 1)))
+    # 攻撃（1.1 秒、0.3 で当たる。型を出さない設定の間だけ）。その場から動かず、扇子を左肩の前へ引き寄せ、前へ押し出してあおぐ
+    hiku = M(P(
+        tachi, cyaw=22, hdpitch=0, ro=-0.56, ru=-0.04, rf=0.5, lo=0.2, lu=-0.6, lf=0.3,
+    ), r=((-0.4, 0.9, 0.1), (0.3, 0, 0.95)))
     osu = M(P(
-        tachi, hz=0.05, hpitch=7, cpitch=6, hdpitch=2, hy=-0.03,
-        ro=-0.04, ru=0.02, rf=0.97, relb=60,
-        lo=-0.04, lu=0.02, lf=0.97, lelb=60,
-    ), r=UE_MAE, l=UE_MAE)
+        tachi, hz=0.05, hpitch=7, cpitch=6, hdpitch=2, hy=-0.03, cyaw=-10,
+        ro=0.0, ru=0.06, rf=0.97, relb=60,
+        lo=0.4, lu=-0.6, lf=-0.1, lelb=30,
+    ), r=((0, 0.8, 0.6), (0, -0.6, 0.8)))
     kogeki = Clip("Kogeki", 1.1, [
         K(0.0, tachi),
-        K(0.14, hiku),
-        K(0.3, hiraku),
-        K(0.48, osu),
-        K(0.76, osu, ru=0.1, lu=0.1, hpitch=5),
+        K(0.16, hiku),
+        K(0.3, osu),
+        K(0.48, osu, ru=-0.1, hpitch=9),
+        K(0.76, osu, ru=-0.14, hpitch=6),
         K(1.1, tachi),
-    ], utsu=0.3, fps=30, memo="結の攻撃。その場から動かず、巻物を左肩の前へ引き寄せ、右手で一気に開き、両の掌で桜吹雪を前へ押し出す")
+    ], utsu=0.3, fps=30, memo="結の攻撃。その場から動かず、扇子を左肩の前へ引き寄せ、面を前へ向けて押し出してあおぐ")
     # ----- 型（#207・#208 の本人の依頼 2026-11-29「扇子をつかって花吹雪で攻撃する感じ。範囲大きめで」）-----
-    # 右手に扇子（短い棒のように握り、拳から上へ開く）。扇の先は ken と同じ握り（拳から親指の側へ倒れる）で書く。足は動かさない
-    # 1 段目（YuiAogi。0.9 秒、0.4 で当たる）。扇子を左肩の前へ引き寄せ、左から右へ大きくあおいで花吹雪を前へ送る
+    # 足は動かさない（後方支援）。腰と胸で大きく振る
+    # 1 段目（YuiAogi。0.9 秒、0.4 で当たる）。扇子を右肩の後ろへ高く振りかぶり、面を前へ向けたまま前へ大きくあおぎ下ろして
+    # 花吹雪を前へ送る。左下へ振り抜く
     a_hiki = M(P(
-        tachi, hyaw=8, cyaw=38, hy=-0.04, hdyaw=-10, hdpitch=-2,
-        ro=-0.66, ru=0.2, rf=0.44, relb=60, relbz=0.0,
-        lo=0.46, lu=-0.66, lf=0.1, lelb=30, lelbz=0.4,
-    ), r=ken((-0.5, 0.85, -0.1), (-1, 0.3, 0.3)), l=SOTO_SHITA)
+        tachi, hyaw=-10, cyaw=-34, hy=-0.05, hdyaw=10, hdpitch=-2,
+        ro=0.5, ru=0.62, rf=-0.2, relb=80, relbz=0.5,
+        lo=0.1, lu=-0.15, lf=0.8, lelb=40, lelbz=0.0,
+    ), r=((0.3, 0.8, -0.5), (0.1, 0.5, 0.85)), l=MAE_SHITA)
     a_aogu = M(P(
-        tachi, hyaw=-4, cyaw=-10, hy=-0.06, hz=0.03, hpitch=5, hdpitch=-2,
-        ro=0.2, ru=0.08, rf=0.95, relb=60, relbz=0.0,
-        lo=0.52, lu=-0.6, lf=-0.1, lelb=30, lelbz=0.6,
-    ), r=ken((0, 0.8, 0.6), (0.2, 0, 1)), l=SOTO_SHITA)
+        tachi, hyaw=4, cyaw=14, hy=-0.1, hz=0.05, hpitch=8, hdpitch=-2,
+        ro=0.0, ru=0.12, rf=0.97, relb=60, relbz=0.0,
+        lo=0.5, lu=-0.6, lf=-0.15, lelb=30, lelbz=0.6,
+    ), r=((0, 0.8, 0.6), (0, -0.6, 0.8)), l=SOTO_SHITA)
     a_nuki = M(P(
-        a_aogu, hyaw=-12, cyaw=-42, hdyaw=10,
-        ro=0.88, ru=0.18, rf=0.3, relb=75, relbz=0.3,
-    ), r=ken((0.6, 0.8, 0.1), (1, 0.1, 0.2)))
+        a_aogu, hyaw=10, cyaw=40, hy=-0.14, hpitch=12, hdyaw=-8,
+        ro=-0.45, ru=-0.5, rf=0.7, relb=45, relbz=0.0,
+    ), r=((-0.3, -0.2, 0.93), (-0.2, -0.95, -0.25)))
     aogi = Clip("YuiAogi", 0.9, [
         K(0.0, tachi),
         K(0.2, a_hiki),
-        K(0.3, a_hiki, cyaw=43, hy=-0.05),
+        K(0.3, a_hiki, cyaw=-40, ru=0.68, hy=-0.06),
         K(0.4, a_aogu),
         K(0.5, a_nuki),
-        K(0.68, a_nuki, ru=0.26, hy=-0.03),
+        K(0.68, a_nuki, ru=-0.54, hy=-0.12),
         K(0.9, tachi),
-    ], utsu=0.4, fps=30, memo="結の通常 1 段目（YuiAogi）。右手の扇子を左肩の前へ引き寄せ、左から右へ大きくあおいで花吹雪を前へ送る。足は動かさない")
+    ], utsu=0.4, fps=30, memo="結の通常 1 段目（YuiAogi）。扇子を右肩の後ろへ高く振りかぶり、面を前へ向けたまま前へ大きくあおぎ下ろして花吹雪を送る。足は動かさない")
 
-    # 2 段目（YuiKaeshi。0.9 秒、0.35 で当たる）。右へ開いた扇子を高く返し、右から左へ広くあおぎ返す。左手が後を追って前へ伸びる
+    # 2 段目（YuiKaeshi。0.9 秒、0.35 で当たる）。左の腰へ流れた扇子を、手の甲から前へ大きくあおぎ上げて返し、右上へ高く振り抜く。
+    # 左手が後を追って前へ伸びる
     y_hiki = M(P(
-        tachi, hyaw=-10, cyaw=-40, hy=-0.04, hdyaw=12,
-        ro=0.84, ru=0.34, rf=0.1, relb=75, relbz=0.4,
-        lo=-0.3, lu=-0.2, lf=0.5, lelb=50, lelbz=0.0,
-    ), r=ken((0.5, 0.85, -0.1), (1, 0.3, 0.1)), l=UE_UCHI)
+        tachi, hyaw=10, cyaw=44, hy=-0.1, hdyaw=-10,
+        ro=-0.6, ru=-0.45, rf=0.45, relb=50, relbz=0.0,
+        lo=0.4, lu=-0.66, lf=0.0, lelb=30, lelbz=0.4,
+    ), r=((-0.7, -0.4, 0.6), (-0.3, -0.3, -0.9)), l=SOTO_SHITA)
     y_aogu = M(P(
-        tachi, hyaw=4, cyaw=14, hy=-0.07, hz=0.03, hpitch=5, hdpitch=-2,
-        ro=-0.06, ru=0.06, rf=0.97, relb=60, relbz=0.0,
-        lo=0.4, lu=-0.1, lf=0.8, lelb=50, lelbz=0.0,
-    ), r=ken((0, 0.8, 0.6), (-0.2, 0, 1)), l=MAE_SHITA)
+        tachi, hyaw=-4, cyaw=-12, hy=-0.08, hz=0.05, hpitch=4, hdpitch=-2,
+        ro=0.12, ru=0.2, rf=0.95, relb=60, relbz=0.0,
+        lo=0.2, lu=-0.3, lf=0.6, lelb=50, lelbz=0.0,
+    ), r=((0.1, 0.9, 0.4), (0, 0.4, -0.9)), l=MAE_SHITA)
     y_nuki = M(P(
-        y_aogu, hyaw=12, cyaw=46, hdyaw=-10,
-        ro=-0.74, ru=-0.06, rf=0.5, relb=50,
+        y_aogu, hyaw=-12, cyaw=-46, hdyaw=10, hy=-0.04, hpitch=-2,
+        ro=0.78, ru=0.48, rf=0.1, relb=75, relbz=0.3,
         lo=0.3, lu=-0.15, lf=0.8, lelb=50, lelbz=0.0,
-    ), r=ken((-0.6, 0.75, 0.2), (-1, 0, 0.3)), l=MAE_SHITA)
+    ), r=((0.6, 0.8, 0.0), (-0.3, 0.2, -0.93)), l=MAE_SHITA)
     kaeshi = Clip("YuiKaeshi", 0.9, [
         K(0.0, tachi),
         K(0.18, y_hiki),
         K(0.35, y_aogu),
         K(0.46, y_nuki),
-        K(0.66, y_nuki, lu=-0.2, lo=0.22, hy=-0.05),
+        K(0.66, y_nuki, lu=-0.2, lo=0.22, ru=0.52),
         K(0.9, tachi),
-    ], utsu=0.35, fps=30, memo="結の通常 2 段目（YuiKaeshi）。右へ開いた扇子を高く返し、右から左へ広くあおぎ返す。左手が後を追って前へ伸びる")
+    ], utsu=0.35, fps=30, memo="結の通常 2 段目（YuiKaeshi）。左の腰へ流れた扇子を、面を前へ向けて前へ大きくあおぎ上げて返し、右上へ高く振り抜く。左手が後を追って前へ伸びる")
 
-    # チャージ（YuiHanafubuki。1.6 秒、0.8 で当たる）。扇子を頭の上へ掲げながらつま先でひと回り舞い、正面で両腕を左右へ
-    # 大きく開いて振り下ろし、花吹雪を周りへ散らす。開いた姿を少し残す
+    # チャージ（YuiHanafubuki。1.6 秒、0.8 で当たる）。扇子を頭の上へ掲げ、面を外へ見せながらつま先でひと回り舞い、正面で面を前へ
+    # 向けて振り下ろし、両腕を左右へ大きく開いて花吹雪を周りへ散らす。開いた扇子の面を前へ見せて少し残す
     h_ageru = M(P(
         tachi, hy=-0.06, hdpitch=-8, cyaw=-10,
         ro=0.2, ru=0.4, rf=0.7, relb=60, relbz=0.0,
         lo=0.6, lu=-0.4, lf=0.3, lelb=30, lelbz=0.3,
-    ), r=ken((0, 1, 0.2), (0.2, 0.4, 0.8)), l=SOTO_SHITA)
+    ), r=((0, 0.95, 0.3), (0, -0.3, 0.95)), l=SOTO_SHITA)
 
     def h_mau(spin, takasa):
-        # つま先で回る姿。扇子を頭の上に、左腕は肩の高さで外へ
+        # つま先で回る姿。扇子を頭の上に立てて面を前へ、左腕は肩の高さで外へ
         return M(P(
             tachi, hy=takasa, hpitch=-3, cpitch=-6, hdpitch=-10, spin=spin,
-            ro=0.2, ru=0.93, rf=0.12, relb=75, relbz=0.2,
+            ro=0.25, ru=0.9, rf=0.2, relb=75, relbz=0.2,
             lo=0.84, lu=-0.1, lf=0.1, lelb=60, lelbz=0.3,
             lgp=26, rgp=26, lgf=0.04, rgf=-0.04,
-        ), r=ken((0, 0.55, 0.83), (0.1, 1, 0.1)), l=SOTO_SHITA)
+        ), r=((0, 1, 0.1), (0, -0.1, 1)), l=SOTO_SHITA)
 
     h_furu = M(P(
         tachi, hy=-0.1, hz=0.03, hpitch=5, hdpitch=-6, spin=360,
-        ro=0.56, ru=0.2, rf=0.74, relb=60, relbz=0.2,
+        ro=0.3, ru=0.3, rf=0.85, relb=60, relbz=0.2,
         lo=0.66, lu=0.0, lf=0.66, lelb=60, lelbz=0.2,
         lgo=0.05, rgo=0.05,
-    ), r=ken((0.4, 0.8, 0.45), (0.6, 0.1, 0.8)), l=SOTO_SHITA)
+    ), r=((0.1, 0.75, 0.65), (0, -0.65, 0.75)), l=SOTO_SHITA)
     h_hiraku = M(P(
         h_furu, hy=-0.17, hpitch=8, cpitch=4, hdpitch=-2,
-        ro=0.86, ru=-0.18, rf=0.4, relb=40, relbz=0.4,
+        ro=0.86, ru=-0.1, rf=0.4, relb=40, relbz=0.4,
         lo=0.86, lu=-0.18, lf=0.4, lelb=40, lelbz=0.4,
-    ), r=ken((0.75, 0.5, 0.4), (1, -0.2, 0.4)), l=SOTO_SHITA)
+    ), r=((0.9, 0.3, 0.3), (-0.3, 0, 0.95)), l=SOTO_SHITA)
     hanafubuki = Clip("YuiHanafubuki", 1.6, [
         K(0.0, tachi),
         K(0.18, h_ageru),
@@ -881,10 +883,10 @@ def yui(h):
         K(0.68, h_mau(360, 0.04)),
         K(0.8, h_furu),
         K(0.92, h_hiraku),
-        K(1.25, h_hiraku, hy=-0.15, ru=-0.22, lu=-0.22),
+        K(1.25, h_hiraku, hy=-0.15, ru=-0.14, lu=-0.22),
         K(1.6, mawaru(tachi, 360)),
-    ], utsu=0.8, fps=30, memo="結のチャージ（YuiHanafubuki）。扇子を頭の上へ掲げながらつま先でひと回り舞い、正面で両腕を左右へ大きく開いて振り下ろす。開いた姿を少し残す")
-    return [kogeki, aogi, kaeshi, hanafubuki, kamae(tachi, "結の構え。足をそろえて背を伸ばし、巻物を両手で胸の前に持つ", iki=0.007, mune=1.0)]
+    ], utsu=0.8, fps=30, memo="結のチャージ（YuiHanafubuki）。扇子を頭の上へ掲げて面を見せながらつま先でひと回り舞い、正面で面を前へ向けて振り下ろし、両腕を左右へ大きく開く。開いた姿を少し残す")
+    return [kogeki, aogi, kaeshi, hanafubuki, kamae(tachi, "結の構え。足をそろえて背を伸ばし、開いた扇子を胸の前に立てて面を前へ向ける。左手は体の横", iki=0.007, mune=1.0)]
 
 
 # ===== 餡音（伊賀・団子の串・影縫い・陽気でお調子者）=====
@@ -1245,6 +1247,20 @@ def main():
                 times[near] = u
         sheet(rig, baked[mei], times, out, f"{name} {mei} {clip.length}s utsu={clip.utsu} {baked[mei]['check']}")
         print(out, baked[mei]["check"])
+        return
+    if args and args[0] == "te":
+        # 手の向きの確かめ: te <人物> <動き> <秒>...。右手と左手の、指の向きと掌の向く向き（o 外・u 上・f 前。回る前の体の軸）
+        name, mei = args[1], args[2]
+        rig = Rig(os.path.join(CHARA, RIG_OF[name], "rig.rigged_character_glb.glb"))
+        hito = Hito(rig)
+        clip = [c for c in HITO[name](hito) if c.name == mei][0]
+        curves = clip.curves()
+        hito.reset()
+        for t in [float(a) for a in args[3:]] or [clip.utsu or 0.0]:
+            c = clip.channels_at(curves, t)
+            for side in ("Right", "Left"):
+                yubi, hira = hito.te_no_muki(c, side)
+                print(f"{name} {mei} {t:.2f} {side} yubi=({yubi[0]:.2f},{yubi[1]:.2f},{yubi[2]:.2f}) hira=({hira[0]:.2f},{hira[1]:.2f},{hira[2]:.2f})")
         return
     for name in HITO:
         rig, clips, baked = solve(name)

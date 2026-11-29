@@ -69,6 +69,7 @@ local MutoDoriController = require(Controllers:WaitForChild("MutoDoriController"
 local HibanaController = require(Controllers:WaitForChild("HibanaController"))
 local KameraYureController = require(Controllers:WaitForChild("KameraYureController"))
 local KataEnshutsuController = require(Controllers:WaitForChild("KataEnshutsuController"))
+local HanabiraController = require(Controllers:WaitForChild("HanabiraController"))
 local ChushiController = require(Controllers:WaitForChild("ChushiController"))
 local MokuhyoGyoController = require(Controllers:WaitForChild("MokuhyoGyoController"))
 local KintonController = require(Controllers:WaitForChild("KintonController"))
@@ -163,6 +164,8 @@ HibanaController.start()
 -- 重い武器を当てた本人のカメラを短く揺らす（KameraYure.luau）
 KameraYureController.start()
 KataEnshutsuController.start()
+-- 結の花吹雪の花びら（サーバーの合図から、花びらの形の部品を自分の画面でだけ舞わせる。#208）
+HanabiraController.start()
 ChushiController.start()
 MokuhyoGyoController.start()
 -- カメラのすぐ手前の下忍を自分の画面でだけ薄くする（TemaeTomei.luau）
