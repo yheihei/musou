@@ -2538,6 +2538,15 @@ export type TsuijuSection = {
 		KiruMa: number,
 		Damage: number,
 	},
+	Kata: {
+		Suru: boolean,
+		KogekiKitei: number,
+		Kogeki: { [string]: number },
+		Hayasa: { [string]: number },
+		Nerau: number,
+		SemeHani: number,
+		Buki: { [string]: boolean },
+	},
 	Tairyoku: {
 		Max: number,
 		HinshiRate: number,
@@ -9658,6 +9667,27 @@ local Config: Config = {
 			Kankaku = 2, -- 1 人の攻撃の間隔（秒）
 			KiruMa = 0.3, -- 攻撃を始めてから当てるまでの秒数（Genin 節の KiruMa と同じ。モーションの区間に合わせてある）
 			Damage = 10, -- 1 回のダメージ（下忍は 3 回で倒れる。4 人が当て続けて 1 分に約 40 体）
+		},
+		-- 型で戦う人物（#206・#207。本人 2026-11-29「アトザのモーションと武器が伊賀1のときと違う。伊賀1と同じにしてほしい」
+		-- 「レイ、ゆい、あんね、しおんがあまり攻撃しない。ハヤテぐらい頑張ってほしい」）。Kata 節の Kojin に ID のある人物は、上の
+		-- 単発の攻撃の代わりに、その型（予兆の足元の範囲・当たりの形・のけぞりと吹き飛ばし・型のモーション）を出す
+		-- （TsuijuService の kataKogeki。型を選ぶ決まりは上忍と同じ Kata.choose、出し終えてから次までの間も Kata 節の Interval）。
+		-- 無双乱舞（MusouHatsudo）の型は、上忍の味方と同じく出さない。値はどれも仮
+		Kata = {
+			Suru = true, -- false で、型を持つ人物も前の単発の攻撃に戻る
+			-- 型の威力（Hits の Power）に掛ける攻撃力。下忍へはこの積がそのままダメージ（防御 0）。アトザは伊賀1 の首領の値
+			-- （Stats 節の Shuryo の Attack）。ほかの人物は単発の攻撃の Damage と同じ 10（威力 1 の当たりで下忍は 3 回）
+			KogekiKitei = 10,
+			Kogeki = { Atoza = 20.16 },
+			-- 型の秒を割る攻撃の速さ（アトザは伊賀1 の首領の AttackSpeed。型の秒とモーションは伊賀1 と同じ長さになる）。書かない人物は 1
+			Hayasa = { Atoza = 1.44 },
+			-- 型を選ぶ相手を探す距離（スタッド。体の縁まで。この中で一番近い相手との距離で型を選ぶ）
+			Nerau = 30,
+			-- 陣からこの距離（体の縁まで）の敵軍の下忍へ自分から近づく（Butai の SemeHani 16 の代わり。上忍の AggroRange 50 に
+			-- 寄せるが、部隊から離れすぎないよう 40）
+			SemeHani = 40,
+			-- 右手に武器のモデル（Characters.teBukiOf）を持たせる人物。アトザは伊賀1 と同じとげ付きの棍棒（Club）
+			Buki = { Atoza = true },
 		},
 		-- 体力（#159 の PM判断 2026-11-21。本人「レイ、ゆい、あんね、しおんのどれかが体力ゼロになったら敗北」）。付いてくる前
 		-- （拠点で戦っている間）も後も、敵軍の攻撃で減り、誰か 1 人が 0 になったらチームの敗北（Shohai の GoeiShibo）。

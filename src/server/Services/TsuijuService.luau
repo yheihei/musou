@@ -10,6 +10,9 @@
 -- - 体は、本番の体が無い仮の役（Characters.luau の kari）なので、上忍の個体と同じく味方軍の下忍の型紙を借りる
 --   （JoninKarada.kariKaradaOf・scaleOf、KaradaService.readyBodyOf・scaleBody）。武器は持たせず、頭上に表示名の名札を付ける
 --   （Appearance.attachNameTag）。型紙を組めていなければ R15 の仮の見た目（Appearance.createModel）
+-- - 型で戦う人物（Config.luau の Kata 節の Kojin に ID のある人物。Tsuiju.kataListOf。#206・#207）は、下の単発の攻撃の代わりに
+--   その型を出す（kataGakari。予兆の足元の範囲・当たりの形・のけぞりと吹き飛ばし・型のモーション）。アトザは伊賀1 の首領と
+--   同じ型・同じモーションで、右手に同じ棍棒を持つ（Tsuiju 節の Kata の Buki。#206 の本人の依頼 2026-11-29）
 -- - 近くの敵軍の下忍の個体を間隔ごとに攻撃する（kogeki。Config.luau の Tsuiju 節の Kogeki。#159 の PM判断 2026-11-20 の
 --   「立っているだけにしない」の最初の形。上忍・首領は狙わない）。体は workspace.Tsuiju に置き、EnemyService・CombatService の
 --   体の表には入れず、軍の Attribute（Gun）も付けないので、プレイヤーと味方軍の攻撃・秘計の当たり判定の対象にはならない
@@ -68,12 +71,16 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local HitShape = require(ReplicatedStorage.Shared.HitShape)
+local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
+local Stats = require(ReplicatedStorage.Shared.Stats)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local JoninKarada = require(ReplicatedStorage.Shared.JoninKarada)
 local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
@@ -81,10 +88,12 @@ local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
+local Kata = require(ReplicatedStorage.Shared.Kata)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local Kasanari = require(script.Parent.Parent.Kasanari)
+local Hitbox = require(script.Parent.Parent.Combat.Hitbox)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
@@ -127,6 +136,14 @@ type Karada = {
 	ido: string?,
 	idoTrack: AnimationTrack?,
 	stillSince: number?,
+}
+
+-- 出している型。look は狙いを固定した向き、areas は予備動作の足元の範囲の部品、shoAteta は当てた将（1 つの型で 1 回まで）
+type KataRun = {
+	entry: Kata.Entry,
+	look: Vector3,
+	areas: { BasePart },
+	shoAteta: { [string]: boolean },
 }
 
 type Kiroku = {
@@ -189,6 +206,13 @@ type Kiroku = {
 	-- 敵軍の将の個体に当てた回数と、与えたダメージの合計
 	shoAtari: number,
 	shoDamage: number,
+	-- 型で戦う人物（Tsuiju.kataListOf。#206・#207）の、出している型（出していなければ nil）、次に型を選べる時刻、型ごとの
+	-- 次に選べる時刻（Machi・HajimeMachi）、出した型の数、最後に出した型の ID
+	kata: KataRun?,
+	kataTsugiAt: number,
+	kataMachi: { [string]: number }?,
+	kataKazu: number,
+	kataSaigo: string?,
 }
 
 -- 出撃した時刻（os.clock）。人物の部隊は、ButaiService が出撃の配置を読み終えてから足す（BUTAI_MACHI 秒は待つ）
@@ -348,6 +372,10 @@ local function tsukuru(id: string): (Model, boolean)
 	local scale = JoninKarada.scaleOf(id, body.Name)
 	if scale ~= 1 then
 		KaradaService.scaleBody(model, scale)
+	end
+	-- 武器を持たせる人物（Tsuiju 節の Kata の Buki。アトザは伊賀1 と同じ棍棒。#206）は、上忍の個体と同じく右手に付ける
+	if Config.Tsuiju.Kata.Buki[id] then
+		Appearance.attachBuki(model, id)
 	end
 	-- 名札は大きくした後に付ける（JoninKotaiService の雛形と同じ）。その下に体力バー（#159）
 	Appearance.attachNameTag(model, id)
@@ -682,12 +710,217 @@ local function aiteList(jiritsu: boolean): { Aite }
 	return list
 end
 
+-- 型で戦う人物の型（#206・#207。Tsuiju 節の Kata）。上忍の個体の型（JoninKotaiService の fight・startRun・fireHit）と同じ
+-- 決まりを、付いてくる人物の体で出す: 一番近い相手との距離で型を選び（Kata.choose。Machi・HajimeMachi・MaaiUchi も同じ）、
+-- 相手へ向いて、予備動作の間は足元に範囲を描き（味方軍の色）、判定の時刻ごとに形の中の敵軍の下忍の個体へ威力 × 攻撃力を
+-- 当て（のけぞり・吹き飛ばしも型のまま）、後隙が明けたら続きの型（Tsugi）か、Kata 節の Interval の後の次の型へ。
+-- 型の間は歩かない（minaosu が進めない）。踏み込み（Fumikomi）・追従（Tsuibi）・波（Nami）は使わず、判定は固定した向きへ出す。
+-- 敵軍の将（独立した軍団として動く人物だけ）へは、1 つの型で 1 回、いつもの小さい威力（Shinro の ShoDamage）だけを当て、
+-- 残りの体力を 1 より下へ減らさない（Tsuiju.shoHeDamageOf。とどめはプレイヤーに残す）。撃破はプレイヤーの撃破数に数えない
+local kataGakari = {}
+
+function kataGakari.owaru(kiroku: Kiroku, karada: Karada, run: KataRun)
+	if kiroku.kata ~= run then
+		return
+	end
+	kiroku.kata = nil
+	for _, area in run.areas do
+		area:Destroy()
+	end
+	Ugoki.kesu(karada.model)
+end
+
+function kataGakari.ateru(kiroku: Kiroku, karada: Karada, run: KataRun, hit: Config.HitDef, stamp: number)
+	if
+		stamp ~= kai
+		or kiroku.karada ~= karada
+		or kiroku.kata ~= run
+		or kiroku.taoreta
+		or ochita(karada)
+		or StageService.getPhase() ~= "Battle"
+	then
+		return
+	end
+	local id = kiroku.hito.id
+	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
+	local origin = HitShape.rotate({ position = karada.root.Position, look = run.look }, hit.Yaw or 0)
+	if not (hit.Mitame and Vfx.mitame(hit.Mitame, shape, origin)) then
+		Vfx.shape(shape, origin, Colors.Gun[GUN], 0.82)
+	end
+	local power = hit.Power * Tsuiju.kataKogekiOf(id)
+	local amount = Stats.damage(1, power, 0)
+	local reaction = { reaction = hit.Reaction, origin = origin.position, force = hit.Knockback, futtobi = hit.Futtobi }
+	local targets: { HitShape.Target<Model> } = {}
+	for _, target in aiteList(kiroku.shinro ~= nil) do
+		if not target.sho then
+			table.insert(targets, { ref = target.ref, position = target.position, radius = target.radius })
+		end
+	end
+	for _, target in Hitbox.query(shape, origin, targets) do
+		if EnemyService.damage(target.ref, amount, nil, reaction, nil, id) then
+			Vfx.hit(target.ref)
+			kiroku.atari += 1
+			if not EnemyService.isAlive(target.ref) then
+				kiroku.gekiha += 1
+			end
+		end
+	end
+	-- 敵軍の将の個体（助けた後の独立した軍団の人物だけ）。反応は起こさず、とどめは刺さない
+	if kiroku.shinro ~= nil then
+		local shoTargets: { HitShape.Target<Model> } = {}
+		for _, target in aiteList(true) do
+			if target.sho and not run.shoAteta[target.sho] then
+				table.insert(shoTargets, { ref = target.ref, position = target.position, radius = target.radius })
+			end
+		end
+		for _, target in Hitbox.query(shape, origin, shoTargets) do
+			local sho = JoninKotaiService.idOf(target.ref)
+			local jonin = if sho then JoninService.get(sho) else nil
+			if sho and jonin then
+				local ryo = Tsuiju.shoHeDamageOf(jonin.health, Config.Tsuiju.Shinro.ShoDamage)
+				run.shoAteta[sho] = true
+				if ryo > 0 then
+					local ataeta = JoninService.damage(sho, ryo, nil, nil, "Hito:" .. id)
+					if ataeta > 0 then
+						kiroku.atari += 1
+						kiroku.shoAtari += 1
+						kiroku.shoDamage += ataeta
+					end
+				end
+			end
+		end
+	end
+end
+
+function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look: Vector3, now: number)
+	local id = kiroku.hito.id
+	local def = entry.def
+	local timeline = Kata.timelineOf(def, Tsuiju.kataHayasaOf(id))
+	local duration = ActionState.duration(timeline)
+	local run: KataRun = { entry = entry, look = look, areas = {}, shoAteta = {} }
+	local stamp = kai
+	kiroku.kata = run
+	kiroku.kataKazu += 1
+	kiroku.kataSaigo = entry.id
+	kiroku.kogekiAt = now
+	kiroku.kogekiKazu += 1
+	local machi = Kata.machiByoOf(def, id)
+	if machi then
+		local hyo = kiroku.kataMachi or {}
+		hyo[entry.id] = now + duration + machi
+		kiroku.kataMachi = hyo
+	end
+	-- 相手へ向いて、その場で止まる
+	local here = karada.root.Position
+	if not karada.root.Anchored then
+		karada.root.CFrame = CFrame.lookAt(here, here + look)
+	end
+	karada.humanoid:MoveTo(here)
+	-- 予備動作の足元の範囲（味方軍の色。予備動作が明けるまで）
+	local groundY = here.Y - karada.humanoid.HipHeight - karada.root.Size.Y / 2
+	for _, hit in def.Hits do
+		local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
+		local origin = HitShape.rotate({ position = here, look = look }, hit.Yaw or 0)
+		for _, part in Vfx.area(shape, origin, groundY, Colors.Gun[GUN], timeline.Startup, false) do
+			table.insert(run.areas, part)
+		end
+	end
+	-- 型のモーション。公開したクリップのある人物（アトザ）はそれを流し、人物ごとの骨の動き（Ugoki.luau）のある型はそれを書く
+	local content, source = Motions.chooseKata(MotionPlayer.tests(), id, entry.id, "Bone")
+	if Ugoki.kataWo(karada.model, id, entry.id, workspace:GetServerTimeNow()) then
+		content = nil
+	end
+	if content then
+		local track = trackOf(karada, content)
+		track.Priority = Enum.AnimationPriority.Action
+		MotionPlayer.play(track, {
+			source = source,
+			duration = duration,
+			fade = Config.GeninMotion.ActionFade,
+			looped = false,
+			hold = false,
+			times = if Motions.ownKataOf(id, entry.id, "Bone") then KogekiYotei.timesOf(timeline) else nil,
+		})
+	end
+	for _, scheduled in ActionState.hits(timeline) do
+		task.delay(scheduled.at, kataGakari.ateru, kiroku, karada, run, scheduled.hit, stamp)
+	end
+	task.delay(duration, function()
+		if kiroku.kata ~= run then
+			return
+		end
+		kataGakari.owaru(kiroku, karada, run)
+		if stamp ~= kai or kiroku.karada ~= karada or kiroku.taoreta or ochita(karada) then
+			return
+		end
+		-- 続きのある型（Tsugi）は、相手がまだ間合いにいれば続けて出す。無ければ Kata 節の Interval の後に次の型
+		local owari = os.clock()
+		local position = karada.root.Position
+		local mato: { Tsuiju.Mato } = {}
+		for index, target in aiteList(kiroku.shinro ~= nil) do
+			mato[index] = { x = target.position.X, z = target.position.Z, radius = target.radius }
+		end
+		local ban, kyori = Tsuiju.kataAiteOf(position.X, position.Z, mato)
+		local tsugi = if ban and StageService.getPhase() == "Battle" then Kata.tsugiOf(def, kyori) else nil
+		if ban and tsugi then
+			local item = mato[ban]
+			local muki = Vector3.new(item.x - position.X, 0, item.z - position.Z)
+			kataGakari.dasu(kiroku, karada, tsugi, if muki.Magnitude > 0.1 then muki.Unit else look, owari)
+		else
+			kiroku.kataTsugiAt = Kata.nextTime(owari, math.random())
+		end
+	end)
+end
+
+function kataGakari.kogeki(kiroku: Kiroku, karada: Karada, now: number)
+	if kiroku.taoreta or kiroku.kata or now < kiroku.kataTsugiAt or StageService.getPhase() ~= "Battle" then
+		return
+	end
+	local id = kiroku.hito.id
+	local here = karada.root.Position
+	local targets = aiteList(kiroku.shinro ~= nil)
+	local mato: { Tsuiju.Mato } = {}
+	for index, target in targets do
+		mato[index] = { x = target.position.X, z = target.position.Z, radius = target.radius }
+	end
+	local ban, kyori = Tsuiju.kataAiteOf(here.X, here.Z, mato)
+	if not ban then
+		return
+	end
+	local entries = Tsuiju.kataListOf(id)
+	-- 出てから初めて選べるまでの秒数（HajimeMachi）は、最初に相手を見つけた時から数える
+	local machi = kiroku.kataMachi
+	if not machi then
+		machi = Kata.machiOf(entries, now, id)
+		kiroku.kataMachi = machi
+	end
+	local kataId = Kata.choose(entries, kyori, math.random(), machi, now)
+	local entry = if kataId then Kata.get(kataId) else nil
+	if not entry then
+		return
+	end
+	local item = mato[ban]
+	local muki = Vector3.new(item.x - here.X, 0, item.z - here.Z)
+	kataGakari.dasu(
+		kiroku,
+		karada,
+		entry,
+		if muki.Magnitude > 0.1 then muki.Unit else karada.root.CFrame.LookVector,
+		now
+	)
+end
+
 -- 近くの敵軍の個体を攻撃する（Config.luau の Tsuiju 節の Kogeki。決まりは Tsuiju.luau）。付いてくる前（拠点に立つ間）も
 -- 後も、間隔が空いていれば一番近い個体へ向き、下忍の攻撃のモーションを流して、斬る瞬間にまだ届けばダメージを与える。
 -- 攻撃した人を渡さないので、プレイヤーの撃破数には数えない。歩いている間は向きを変えない（歩く向きのまま振る）。
 -- 相手は aiteList（助けた後の独立した軍団の人物は、敵軍の将の個体も）。将への威力は Shinro の ShoDamage で、将の防御で
 -- 軽減する（JoninService.damage。当たった反応は起こさない）
 local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
+	-- 型で戦う人物（骨の体だけ。型のモーションは骨の体のもの）は、単発の攻撃の代わりに型を出す（#206・#207）
+	if karada.hone and Tsuiju.kataMotsuka(kiroku.hito.id) then
+		kataGakari.kogeki(kiroku, karada, now)
+		return
+	end
 	if kiroku.taoreta or not Tsuiju.kogekiDekiruka(kiroku.kogekiAt, now) or StageService.getPhase() ~= "Battle" then
 		return
 	end
@@ -1115,8 +1348,15 @@ local function hitoSusumeru(
 			mato[index] = { x = target.position.X, z = target.position.Z, radius = target.radius }
 		end
 	end
-	local saki, semeAite =
-		Tsuiju.hitoSakiOf({ x = here.X, z = here.Z }, jin, jinButai, hito.ban, mato, Tsuiju.hinshiKa(kiroku.health))
+	local saki, semeAite = Tsuiju.hitoSakiOf(
+		{ x = here.X, z = here.Z },
+		jin,
+		jinButai,
+		hito.ban,
+		mato,
+		Tsuiju.hinshiKa(kiroku.health),
+		if Tsuiju.kataMotsuka(hito.id) then Config.Tsuiju.Kata.SemeHani else nil
+	)
 	kiroku.jinButai = jinButai
 	kiroku.semeru = semeAite ~= nil
 	local dx, dz = saki.x - here.X, saki.z - here.Z
@@ -1288,7 +1528,8 @@ local function minaosu(now: number)
 		if butaiAri then
 			butaiSusumeru(kiroku, points, kabe, aite, now)
 		end
-		if karada and not kiroku.taoreta then
+		-- 型を出している間は歩かない（予備動作から後隙まで。kataGakari）
+		if karada and not kiroku.taoreta and not kiroku.kata then
 			if butaiAri then
 				hitoSusumeru(kiroku, karada, aite, aiteName, kabe, now)
 			elseif kiroku.tsuiju and not jiritsuKa(kiroku) then
@@ -1454,6 +1695,11 @@ local function onStarted(info: StageService.StartInfo)
 			saigoIchi = nil,
 			shoAtari = 0,
 			shoDamage = 0,
+			kata = nil,
+			kataTsugiAt = 0,
+			kataMachi = nil,
+			kataKazu = 0,
+			kataSaigo = nil,
 		})
 	end
 	-- 前の出撃の瀕死の合図を消す（クライアントは値の変化を見る。空への変化では出さない）
@@ -1636,6 +1882,11 @@ local function registerDebugCommands()
 					kogeki = kiroku.kogekiKazu,
 					atari = kiroku.atari,
 					gekiha = kiroku.gekiha,
+					-- 型で戦う人物（#206・#207）: 出した型の数、最後に出した型、今出している型、右手の武器のモデルがあるか
+					kataKazu = kiroku.kataKazu,
+					kataSaigo = kiroku.kataSaigo,
+					kataIma = if kiroku.kata then kiroku.kata.entry.id else nil,
+					buki = if kiroku.karada then kiroku.karada.model:FindFirstChild("Buki", true) ~= nil else nil,
 					health = kiroku.health,
 					maxHealth = Config.Tsuiju.Tairyoku.Max,
 					taoreta = kiroku.taoreta,

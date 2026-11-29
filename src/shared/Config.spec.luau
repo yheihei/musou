@@ -3330,6 +3330,15 @@ local SNAPSHOT = {
 			KiruMa = 0.3,
 			Damage = 10,
 		},
+		Kata = {
+			Suru = true,
+			KogekiKitei = 10,
+			Kogeki = { Atoza = 20.16 },
+			Hayasa = { Atoza = 1.44 },
+			Nerau = 30,
+			SemeHani = 40,
+			Buki = { Atoza = true },
+		},
 		Tairyoku = {
 			Max = 600,
 			HinshiRate = 0.3,

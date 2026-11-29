@@ -1060,3 +1060,95 @@ test(
 		expect(Tsuiju.heisuKagenOf(true, false)).toBe(0)
 	end
 )
+
+test(
+	"型で戦う人物は Kata 節の Kojin に ID のある人物だけで、無双乱舞の型は出さない。アトザは伊賀1 と同じ型（#206）",
+	function()
+		local ids = {}
+		for _, entry in Tsuiju.kataListOf("Atoza") do
+			table.insert(ids, entry.id)
+		end
+		-- 伊賀1 の首領のアトザの型（Kata 節の Kojin の Atoza）から、逢魔刻（無双乱舞）を除いた 5 つ
+		expect(ids).toEqual({ "AtozaHarai", "AtozaJiwari", "AtozaKachiage", "AtozaShogeki", "AtozaTataki" })
+		for id in Config.Kata.Kojin.Atoza do
+			if id ~= "AtozaOmagatoki" then
+				expect(table.find(ids, id) ~= nil).toBe(true)
+			end
+		end
+		expect(Tsuiju.kataMotsuka("Atoza")).toBe(true)
+		-- 型の無い ID は空（単発の攻撃のまま）
+		expect(Tsuiju.kataListOf("ShikenNanashi")).toEqual({})
+		expect(Tsuiju.kataMotsuka("ShikenNanashi")).toBe(false)
+		-- 型で戦わない設定は、型を持つ人物も空
+		local yameru = table.clone(params)
+		yameru.Kata = table.clone(params.Kata)
+		yameru.Kata.Suru = false
+		expect(Tsuiju.kataListOf("Atoza", nil, yameru)).toEqual({})
+	end
+)
+
+test("アトザの型の威力と速さは伊賀1 の首領の値で、武器は右手の棍棒（#206）", function()
+	expect(Tsuiju.kataKogekiOf("Atoza")).toBe(Config.Stats.Shuryo.Attack)
+	expect(Tsuiju.kataHayasaOf("Atoza")).toBe(Config.Stats.Shuryo.AttackSpeed)
+	expect(params.Kata.Buki.Atoza).toBe(true)
+	expect(Characters.teBukiOf("Atoza")).toBe("Club")
+	-- 書いていない人物は、単発の攻撃の Damage と同じ攻撃力と、速さ 1
+	expect(Tsuiju.kataKogekiOf("ShikenNanashi")).toBe(params.Kogeki.Damage)
+	expect(Tsuiju.kataHayasaOf("ShikenNanashi")).toBe(1)
+end)
+
+test(
+	"型を選ぶ相手は、体の縁まで Nerau 以内で一番近い相手（同じ距離は先の番号）",
+	function()
+		local nerau = params.Kata.Nerau
+		expect(Tsuiju.kataAiteOf(0, 0, {})).toBe(nil)
+		expect(Tsuiju.kataAiteOf(0, 0, { { x = nerau + 1.1, z = 0, radius = 1 } })).toBe(nil)
+		local ban, kyori = Tsuiju.kataAiteOf(0, 0, { { x = nerau + 1, z = 0, radius = 1 } })
+		expect(ban).toBe(1)
+		chikai(kyori, nerau)
+		local mato = { { x = 20, z = 0, radius = 1 }, { x = 0, z = 8, radius = 1 }, { x = -8, z = 0, radius = 1 } }
+		local ban2, kyori2 = Tsuiju.kataAiteOf(0, 0, mato)
+		expect(ban2).toBe(2)
+		chikai(kyori2, 7)
+		-- 体が重なる相手は距離 0
+		local ban3, kyori3 = Tsuiju.kataAiteOf(0, 0, { { x = 0.5, z = 0, radius = 2 } })
+		expect(ban3).toBe(1)
+		expect(kyori3).toBe(0)
+	end
+)
+
+test(
+	"型の当たりは敵軍の将へ小さい威力のままで、残りの体力を 1 より下へ減らさない（とどめはプレイヤー。#197・#206・#207）",
+	function()
+		local ryo = params.Shinro.ShoDamage
+		expect(Tsuiju.shoHeDamageOf(1500, ryo)).toBe(ryo)
+		expect(Tsuiju.shoHeDamageOf(ryo + 1, ryo)).toBe(ryo)
+		expect(Tsuiju.shoHeDamageOf(ryo, ryo)).toBe(ryo - 1)
+		expect(Tsuiju.shoHeDamageOf(2, ryo)).toBe(1)
+		expect(Tsuiju.shoHeDamageOf(1, ryo)).toBe(0)
+		expect(Tsuiju.shoHeDamageOf(0.5, ryo)).toBe(0)
+		expect(Tsuiju.shoHeDamageOf(0, ryo)).toBe(0)
+		-- 型の威力（首領の攻撃力 × 2 など）を将へは渡さない: 渡すのはいつも ShoDamage 以下
+		expect(Tsuiju.shoHeDamageOf(1500, ryo) <= ryo).toBe(true)
+	end
+)
+
+test(
+	"型で戦う人物は、陣から広い距離（Kata の SemeHani）の敵へ自分から近づく（#207）",
+	function()
+		local butai = params.Butai
+		local seme = params.Kata.SemeHani
+		expect(seme > butai.SemeHani).toBe(true)
+		local toi = { { x = butai.SemeHani + 10, z = 0, radius = 1 } }
+		-- 単発の攻撃の人物は近づかない（陣の自分の位置）
+		local _, aite = Tsuiju.hitoSakiOf({ x = 0, z = 0 }, { x = 0, z = 0 }, true, 1, toi, false)
+		expect(aite).toBe(nil)
+		-- 型で戦う人物は近づく
+		local saki, aite2 = Tsuiju.hitoSakiOf({ x = 0, z = 0 }, { x = 0, z = 0 }, true, 1, toi, false, seme)
+		expect(aite2).toBe(1)
+		chikai(saki.x, butai.SemeHani + 10 - 1 - butai.SemeMaai)
+		-- 瀕死の間は近づかない
+		local _, aite3 = Tsuiju.hitoSakiOf({ x = 0, z = 0 }, { x = 0, z = 0 }, true, 1, toi, true, seme)
+		expect(aite3).toBe(nil)
+	end
+)

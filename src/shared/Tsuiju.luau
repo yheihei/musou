@@ -27,6 +27,7 @@
 
 local Config = require("./Config")
 local Dankai = require("./Dankai")
+local Kata = require("./Kata")
 
 local Tsuiju = {}
 
@@ -226,6 +227,54 @@ function Tsuiju.kogekiDekiruka(saigo: number?, now: number): boolean
 	return params.Suru and (saigo == nil or now - saigo >= params.Kankaku)
 end
 
+-- 人物 id が出す型の一覧（#206・#207）。Kata 節の Kojin に ID のある人物だけが型を持ち、無双乱舞（MusouHatsudo）の型は
+-- 除く（上忍の味方と同じ）。型で戦わない設定（Tsuiju 節の Kata の Suru が false）と、型の無い人物は空（単発の攻撃のまま）
+function Tsuiju.kataListOf(id: string, kata: Config.KataSection?, params: Config.TsuijuSection?): { Kata.Entry }
+	local p = params or Config.Tsuiju
+	local k = kata or Config.Kata
+	if not p.Kata.Suru or not (k.Kojin and k.Kojin[id]) then
+		return {}
+	end
+	return Kata.musouNashi(Kata.listOf(false, k, id))
+end
+
+-- 型で戦う人物か（kataListOf が空でない）
+function Tsuiju.kataMotsuka(id: string, kata: Config.KataSection?, params: Config.TsuijuSection?): boolean
+	return #Tsuiju.kataListOf(id, kata, params) > 0
+end
+
+-- 人物 id の、型の威力に掛ける攻撃力と、型の秒を割る攻撃の速さ（Tsuiju 節の Kata。書いていない人物は KogekiKitei と 1）
+function Tsuiju.kataKogekiOf(id: string, params: Config.TsuijuSection?): number
+	local p = (params or Config.Tsuiju).Kata
+	return p.Kogeki[id] or p.KogekiKitei
+end
+
+function Tsuiju.kataHayasaOf(id: string, params: Config.TsuijuSection?): number
+	return (params or Config.Tsuiju).Kata.Hayasa[id] or 1
+end
+
+-- 型を選ぶ相手。(hx, hz) から体の縁までの水平の距離が Nerau 以内で一番近い相手の、mato の中の番号とその距離
+-- （同じ距離は先の番号。誰もいなければ nil）
+function Tsuiju.kataAiteOf(hx: number, hz: number, mato: { Mato }, params: Config.TsuijuSection?): (number?, number)
+	local best: number? = nil
+	local bestKyori = (params or Config.Tsuiju).Kata.Nerau
+	for index, item in mato do
+		local dx, dz = item.x - hx, item.z - hz
+		local kyori = math.max(math.sqrt(dx * dx + dz * dz) - item.radius, 0)
+		if kyori <= bestKyori and (best == nil or kyori < bestKyori) then
+			best, bestKyori = index, kyori
+		end
+	end
+	return best, bestKyori
+end
+
+-- 型の当たりが敵軍の将（上忍・首領）に入ったときに渡す威力。いつもの小さい威力 damage（Shinro の ShoDamage）のままで、
+-- 将の残りの体力 health を 1 より下へは減らさない（とどめはプレイヤーに残す。#197 の本人の判断 2026-11-29「味方は加勢、
+-- とどめはプレイヤー」、#206・#207）。もう 1 以下なら 0（当てない）
+function Tsuiju.shoHeDamageOf(health: number, damage: number): number
+	return math.max(math.min(damage, health - 1), 0)
+end
+
 -- (hx, hz) に立つ人物が狙う相手の、mato の中の番号。体の縁までの水平の距離が Hani 以内で一番近い相手（同じ距離は先の番号）。
 -- 範囲に誰もいなければ nil
 function Tsuiju.kogekiAiteOf(hx: number, hz: number, mato: { Mato }): number?
@@ -397,14 +446,17 @@ function Tsuiju.hitoSakiOf(
 	jinButai: boolean,
 	ban: number,
 	mato: { Mato },
-	hinshi: boolean
+	hinshi: boolean,
+	semeHani: number?
 ): (Point, number?)
 	local params = Config.Tsuiju.Butai
+	-- 型で戦う人物は、近づく距離を広げる（semeHani。Tsuiju 節の Kata の SemeHani。#207）
+	local seme = semeHani or params.SemeHani
 	if not hinshi then
 		local best: number? = nil
 		local bestKyori = math.huge
 		for index, item in mato do
-			if fuchiKyori(item.x - jin.x, item.z - jin.z, item.radius) <= params.SemeHani then
+			if fuchiKyori(item.x - jin.x, item.z - jin.z, item.radius) <= seme then
 				local kyori = fuchiKyori(item.x - here.x, item.z - here.z, item.radius)
 				if kyori < bestKyori then
 					best, bestKyori = index, kyori
