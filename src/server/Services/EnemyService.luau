@@ -585,6 +585,11 @@ local kotaiDefeatedEvent = Instance.new("BindableEvent")
 -- 発火する（GeninKotaiService が兵数を1減らし、個体戦で倒されたなら交戦の損害にも数える）
 EnemyService.kotaiDefeated = kotaiDefeatedEvent.Event
 
+-- 将（上忍・首領・付いてくる人物）の型のとどめで倒れた下忍の個体の数（将の ID → 数）と、数え始めた時刻（os.clock）。
+-- 確認用で、ゲームの決まりには使わない（窓口の DumpShoGekiha で読み、reset で数え直す）
+EnemyService.shoGekiha = {} :: { [string]: number }
+EnemyService.shoGekihaHajime = os.clock()
+
 local zensenDefeatedEvent = Instance.new("BindableEvent")
 -- 交戦の計算の損害で個体を倒れさせた（defeatKotai）ときに、モデル・部隊 ID・軍・倒れた位置（Vector3）で発火する（兵数は
 -- 交戦の計算で減らし終えているので、kotaiDefeated では知らせない。HojuTempoService の下忍待ちの記録が、近くの下忍が倒れた
@@ -2449,6 +2454,11 @@ local function onEnemyDied(enemy: Enemy)
 		PlayerService.addGekihasu(living)
 		gekihaEvent:Fire(enemy.kind, enemy.gun, position, living, enemy.butai)
 	end
+	-- 将（上忍・首領の型、付いてくる人物の型）のとどめで倒れた数を、将の ID ごとに数える（確認用。窓口の DumpShoGekiha。
+	-- #207 の PM判断 2026-11-29 13:10 の do 1「ハヤテの撃破/分を令と同じ測り方で。数える窓口が無ければ足す」）
+	if living == nil and enemy.kotaisenHit ~= true and enemy.lastHitSho then
+		EnemyService.shoGekiha[enemy.lastHitSho] = (EnemyService.shoGekiha[enemy.lastHitSho] or 0) + 1
+	end
 	-- 部隊の下忍の個体は、倒した人によらず知らせる（兵数を1減らす。個体戦で倒れたら、そのことを添える）。
 	-- 交戦の計算の損害で倒した個体は、兵数を交戦の計算で減らし終えているので知らせない（倒した人もいないので、
 	-- 上の撃破にも数えない）
@@ -3469,6 +3479,23 @@ function EnemyService.start()
 		end
 	)
 
+	DebugCommand.register(
+		"DumpShoGekiha",
+		"[reset]",
+		"将（上忍・首領の型、付いてくる人物の型）のとどめで倒れた下忍の個体の数を、将の ID ごとに JSON で返す（確認用。#207）。"
+			.. "byo は数え始めてからの秒。reset を渡すと、返した後に数え直す",
+		function(reset)
+			local result = HttpService:JSONEncode({
+				byo = math.floor((os.clock() - EnemyService.shoGekihaHajime) * 10 + 0.5) / 10,
+				sho = EnemyService.shoGekiha,
+			})
+			if reset == "reset" then
+				EnemyService.shoGekiha = {}
+				EnemyService.shoGekihaHajime = os.clock()
+			end
+			return result
+		end
+	)
 	DebugCommand.register(
 		"DumpEnemies",
 		"",
