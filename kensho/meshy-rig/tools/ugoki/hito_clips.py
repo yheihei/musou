@@ -1086,72 +1086,90 @@ def shion(h):
         K(0.46, futatsume),
         K(0.66, shirizoku),
         K(0.9, tachi),
-    ], utsu=0.3, fps=30, memo="紫苑の攻撃。縮めた姿から右の鉤爪を引き、踏み込んで斜めに掻き下ろし、続けて左で掻き、すぐ飛び退いて縮こまる")
-    # ----- 型（#207 の本人の試遊 2026-11-29）。秒が 1/30 の倍数でないので 60 コマ/秒で書き出す -----
-    hikite = ((0, -0.6, 0.6), (-1, 0, 0))  # 引いた側の手
-    # 1 段目（ShionKaki。0.55 秒、0.25 で当たる）。低く縮んで右の鉤爪を高く引き、左足を踏み込んで斜めに掻き下ろす
+    ], utsu=0.3, fps=30, furi=(0.13, 0.55), memo="紫苑の攻撃。縮めた姿から右の鉤爪を引き、踏み込んで斜めに掻き下ろし、続けて左で掻き、すぐ飛び退いて縮こまる")
+    # ----- 型（#207・#209 の本人の依頼 2026-11-29「シオンの武器は爪にして。モーションもそれ用に変えてね」）-----
+    # 両手の甲に鉤爪（Buki.luau の Kagizume。爪の伸びる向き = 指の向き）。手の向きは (爪の先の向き, 掌の向く向き)。
+    # 秒・当たりは #207 のまま、1 本の動きの中で左右の爪を続けて振って手数を見せる。秒が 1/30 の倍数でないので 60 コマ/秒で書き出す
+    orosu = ((-0.2, -0.6, 0.77), (-0.1, -0.75, -0.65))  # 掻き下ろした爪（先は前・下）
+    # 1 段目（ShionKaki。0.55 秒、0.25 で当たる）。低く縮んで右の爪を高く引き、左足を踏み込んで右で斜めに掻き下ろし、
+    # すぐ左でもう一度掻き下ろす
     ka_hiku = M(P(
         tachi, cyaw=-46, hyaw=-10, hy=-0.28, hpitch=10, hdpitch=4, hdyaw=0,
-        ro=0.66, ru=0.5, rf=0.1, relb=80, relbz=0.4,
-        lo=-0.3, lu=-0.3, lf=0.5,
-    ), r=ageta)
+        ro=0.6, ru=0.6, rf=0.0, relb=80, relbz=0.4,
+        lo=-0.2, lu=-0.3, lf=0.6,
+    ), r=((0, 0.6, 0.8), (0, -0.8, 0.6)), l=tsume)
     ka_kaku = M(P(
-        tachi, cyaw=20, hyaw=8, hy=-0.3, hz=0.2, hpitch=18, hdpitch=0, hdyaw=0,
-        ro=-0.1, ru=-0.05, rf=0.93, relb=60, relbz=0.0,
-        lo=0.4, lu=-0.36, lf=-0.3, lelb=60, lelbz=0.8,
-        lgf=0.34, lgo=0.02, lgy=0, rgp=30,
-    ), r=((-0.3, -0.5, 0.8), (-0.2, -0.8, -0.5)), l=hikite)
-    ka_nuki = M(P(
-        ka_kaku, cyaw=50, hyaw=16, hy=-0.34,
-        ro=-0.62, ru=-0.56, rf=0.5, relb=40,
-    ), r=kaita)
+        tachi, cyaw=24, hyaw=8, hy=-0.3, hz=0.2, hpitch=18, hdpitch=0, hdyaw=0,
+        ro=-0.15, ru=-0.2, rf=0.9, relb=60, relbz=0.0,
+        lo=0.55, lu=0.55, lf=0.15, lelb=80, lelbz=0.3,
+        lgf=0.4, lgo=0.02, lgy=0, rgp=30,
+    ), r=orosu, l=ageta)
+    ka_ni = M(P(
+        ka_kaku, cyaw=-30, hyaw=-4, hy=-0.34, hpitch=20,
+        ro=0.5, ru=-0.6, rf=-0.1, relb=40, relbz=0.6,
+        lo=-0.15, lu=-0.25, lf=0.9, lelb=60, lelbz=0.0,
+    ), r=((0.3, -0.9, -0.2), (-1, 0, 0)), l=orosu)
     kaki = Clip("ShionKaki", 0.55, [
         K(0.0, tachi),
-        K(0.12, ka_hiku),
+        K(0.1, ka_hiku),
         K(0.25, ka_kaku),
-        K(0.33, ka_nuki),
+        K(0.38, ka_ni),
         K(0.55, tachi),
-    ], utsu=0.25, fps=60, memo="紫苑の通常 1 段目（ShionKaki）。低く縮んで右の鉤爪を高く引き、左足を踏み込んで斜めに掻き下ろす")
+    ], utsu=0.25, fps=60, furi=(0.1, 0.46), memo="紫苑の通常 1 段目（ShionKaki）。低く縮んで右の爪を高く引き、左足を踏み込んで右で斜めに掻き下ろし、すぐ左でもう一度掻き下ろす")
 
-    # 2 段目（ShionKaeshi。0.65 秒、0.2 で当たる）。左の鉤爪を高く上げ、右足を踏み越えて逆の斜めに掻き下ろし、飛び退いて縮こまる
-    kk_hiku = M(P(
-        tachi, cyaw=44, hyaw=14, hy=-0.26, hpitch=10, hdpitch=4, hdyaw=0,
-        lo=0.5, lu=0.4, lf=0.36, lelb=70, lelbz=0.2,
-        ro=-0.3, ru=-0.4, rf=0.5,
-    ), l=ageta)
+    # 2 段目（ShionKaeshi。0.65 秒、0.2 で当たる）。両の爪を腰の前で交差させて沈み、右足を踏み越えて両手で掻き上げ、
+    # 左右へ大きく開いてから、飛び退いて縮こまる
+    kk_tame = M(P(
+        tachi, hyaw=0, cyaw=0, hy=-0.36, hpitch=18, hdpitch=6, hdyaw=0,
+        ro=-0.42, ru=-0.55, rf=0.5, relb=30, relbz=0.0,
+        lo=-0.42, lu=-0.6, lf=0.45, lelb=30, lelbz=0.0,
+    ), r=((-0.6, -0.6, 0.5), (0, -0.6, -0.8)), l=((-0.6, -0.6, 0.5), (0, -0.6, -0.8)))
     kk_kaku = M(P(
-        tachi, cyaw=-20, hyaw=-6, hy=-0.3, hz=0.22, hpitch=18, hdpitch=0, hdyaw=0,
-        lo=-0.1, lu=-0.05, lf=0.93, lelb=60, lelbz=0.0,
-        ro=0.4, ru=-0.36, rf=-0.3, relb=60, relbz=0.8,
-        rgf=0.38, rgo=0.0, rgy=0, lgf=-0.06, lgp=30,
-    ), l=((-0.3, -0.5, 0.8), (-0.2, -0.8, -0.5)), r=hikite)
-    kk_nuki = M(P(
-        kk_kaku, cyaw=-50, hyaw=-14, hy=-0.34,
-        lo=-0.62, lu=-0.56, lf=0.5, lelb=40,
-    ), l=kaita)
+        tachi, hyaw=0, cyaw=0, hy=-0.22, hz=0.22, hpitch=6, cpitch=-2, hdpitch=-4, hdyaw=0,
+        ro=0.35, ru=0.25, rf=0.85, relb=60, relbz=0.0,
+        lo=0.35, lu=0.25, lf=0.85, lelb=60, lelbz=0.0,
+        rgf=0.4, rgo=0.0, rgy=0, lgf=-0.06, lgp=30,
+    ), r=((0.2, 0.6, 0.77), (0, -0.75, 0.65)), l=((0.2, 0.6, 0.77), (0, -0.75, 0.65)))
+    kk_hiraku = M(P(
+        kk_kaku, hy=-0.18, hpitch=-2, cpitch=-8, hdpitch=-8,
+        ro=0.85, ru=0.45, rf=0.1, relb=75, relbz=0.3,
+        lo=0.85, lu=0.45, lf=0.1, lelb=75, lelbz=0.3,
+    ), r=((0.8, 0.6, 0.0), (0, 0, 1)), l=((0.8, 0.6, 0.0), (0, 0, 1)))
     kaeshi = Clip("ShionKaeshi", 0.65, [
         K(0.0, tachi),
-        K(0.09, kk_hiku),
+        K(0.08, kk_tame),
         K(0.2, kk_kaku),
-        K(0.29, kk_nuki),
+        K(0.3, kk_hiraku),
         K(0.46, shirizoku),
         K(0.65, tachi),
-    ], utsu=0.2, fps=60, memo="紫苑の通常 2 段目（ShionKaeshi）。左の鉤爪を高く上げ、右足を踏み越えて逆の斜めに掻き下ろし、飛び退いて縮こまる")
+    ], utsu=0.2, fps=60, furi=(0.08, 0.38), memo="紫苑の通常 2 段目（ShionKaeshi）。両の爪を腰の前で交差させて沈み、右足を踏み越えて両手で掻き上げ、左右へ大きく開いてから飛び退いて縮こまる")
 
-    # チャージ（ShionAzami。1.25 秒、0.55 で当たる）。野アザミ。両腕を胸に抱えて小さく縮み、低いまま両の鉤爪を左右へ
-    # 伸ばしてひと回りし、また縮こまって構えへ戻る
+    # チャージ（ShionAzami。1.25 秒、0.55 で当たる）。野アザミ。小さく縮んでから飛びかかり、両の爪を頭の上から掻き下ろして
+    # 着地し、低いまま両腕を左右へ伸ばしてひと回りして周りを掻き払い、また縮こまって構えへ戻る
     daku = ((-1, 0.3, 0), (0, 0, -1))
     az_chijimu = M(P(
-        tachi, hyaw=-20, cyaw=-30, hy=-0.4, hpitch=14, cpitch=22, hdpitch=18, hdyaw=0,
+        tachi, hyaw=0, cyaw=0, hy=-0.42, hpitch=14, cpitch=22, hdpitch=18, hdyaw=0,
         ro=-0.5, ru=-0.3, rf=0.42, relb=30, relbz=0.0,
         lo=-0.5, lu=-0.4, lf=0.4, lelb=30, lelbz=0.0,
         lgo=0.1, rgo=0.1,
     ), r=daku, l=daku)
+    az_tobu = M(P(
+        tachi, hyaw=0, cyaw=0, hy=0.3, hz=0.1, hpitch=-8, cpitch=-10, hdpitch=-10, hdyaw=0,
+        ro=0.3, ru=0.9, rf=0.25, relb=75, relbz=0.2,
+        lo=0.3, lu=0.9, lf=0.25, lelb=75, lelbz=0.2,
+        lgu=0.42, rgu=0.36, lgf=0.1, rgf=-0.12, lgp=30, rgp=40,
+    ), r=((0, 0.8, 0.6), (0, -0.6, 0.8)), l=((0, 0.8, 0.6), (0, -0.6, 0.8)))
+    az_orosu = M(P(
+        tachi, hyaw=0, cyaw=0, hy=-0.44, hz=0.2, hpitch=22, cpitch=10, hdpitch=0, hdyaw=0,
+        ro=0.4, ru=-0.55, rf=0.72, relb=50, relbz=0.2,
+        lo=0.4, lu=-0.55, lf=0.72, lelb=50, lelbz=0.2,
+        lgo=0.16, rgo=0.16, lgf=0.16, rgf=0.1,
+    ), r=((0.2, -0.8, 0.56), (0, -0.56, -0.8)), l=((0.2, -0.8, 0.56), (0, -0.56, -0.8)))
 
     def az_mawaru(spin, takasa, ude):
         # 低いまま回る姿。両腕を左右へ伸ばし、右を少し上、左を少し下に傾ける
         return M(P(
-            tachi, hyaw=0, cyaw=0, hy=takasa, hpitch=10, cpitch=6, hdpitch=0, hdyaw=0, spin=spin,
+            tachi, hyaw=0, cyaw=0, hy=takasa, hz=0.1, hpitch=10, cpitch=6, hdpitch=0, hdyaw=0, spin=spin,
             ro=0.95, ru=ude, rf=0.14, relb=80, relbz=0.4,
             lo=0.95, lu=-ude - 0.1, lf=0.14, lelb=80, lelbz=0.4,
             lgo=0.2, rgo=0.2, lgp=20, rgp=20, lgy=10, rgy=10,
@@ -1159,13 +1177,16 @@ def shion(h):
 
     azami = Clip("ShionAzami", 1.25, [
         K(0.0, tachi),
-        K(0.18, az_chijimu),
-        K(0.36, az_chijimu, hy=-0.44, cyaw=-38),
-        K(0.55, az_mawaru(160, -0.42, 0.1)),
-        K(0.8, az_mawaru(360, -0.34, -0.05)),
-        K(0.97, P(az_chijimu, spin=360, hyaw=12, cyaw=0, hy=-0.3)),
+        K(0.16, az_chijimu),
+        K(0.26, az_chijimu, hy=-0.46),
+        K(0.42, az_tobu),
+        K(0.55, az_orosu),
+        K(0.65, az_orosu, hy=-0.42),
+        K(0.8, az_mawaru(190, -0.4, 0.1)),
+        K(0.95, az_mawaru(360, -0.34, -0.05)),
+        K(1.08, P(az_chijimu, spin=360, hyaw=12, cyaw=0, hy=-0.3)),
         K(1.25, mawaru(tachi, 360)),
-    ], utsu=0.55, fps=60, memo="紫苑のチャージ（ShionAzami）。野アザミ。両腕を胸に抱えて小さく縮み、低いまま両の鉤爪を左右へ伸ばしてひと回りし、また縮こまって構えへ戻る")
+    ], utsu=0.55, fps=60, furi=(0.4, 1.0), memo="紫苑のチャージ（ShionAzami）。野アザミ。小さく縮んでから飛びかかり、両の爪を頭の上から掻き下ろして着地し、低いまま両腕を左右へ伸ばしてひと回りして周りを掻き払い、また縮こまる")
     return [kogeki, kaki, kaeshi, azami, kamae(tachi, "紫苑の構え。背を丸めて膝を寄せ、両手の鉤爪を胸の前に縮め、顔を伏せて少しそらす", length=2.8, iki=0.01, naka=dict(hdyaw=-6, hdpitch=9))]
 
 

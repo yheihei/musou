@@ -433,3 +433,14 @@ test(
 		expect(Ugoki.KISEKI.JUMYO > 0).toBe(true)
 	end
 )
+
+test("紫苑の型は、当たる時刻を含む間だけ爪の軌跡を引く（#209）", function()
+	for _, mei in { "ShionKaki", "ShionKaeshi", "ShionAzami", "Kogeki" } do
+		local clip = Ugoki.clipOf("KariShion", mei) :: Ugoki.Clip
+		local furi = clip.furi :: { number }
+		expect(furi ~= nil).toBe(true)
+		expect(furi[1] >= 0 and furi[2] <= clip.length and furi[1] < furi[2]).toBe(true)
+		expect(Ugoki.furiChuka(clip, clip.utsu :: number)).toBe(true)
+	end
+	expect((Ugoki.clipOf("KariShion", Ugoki.KAMAE) :: Ugoki.Clip).furi).toBe(nil)
+end)

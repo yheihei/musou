@@ -405,8 +405,13 @@ function Appearance.attachBuki(model: Model, characterId: string)
 	end
 	local hidari = Characters.hidariBukiOf(characterId)
 	if hidari then
-		-- 左手の武器と右手の武器（カルマの鎌と分銅）を鎖でつなぐ（#108）
-		mountBuki(model, bukiId, CFrame.new(0, 0.3, 0))
+		-- 左手の武器と右手の武器（カルマの鎌と分銅）を鎖でつなぐ（#108。鎖の両端の Attachment のある武器だけ）
+		-- 右手の握りが決まっている武器（紫苑の鉤爪。#209）はその握り、無ければ分銅の握り
+		mountBuki(
+			model,
+			bukiId,
+			if bukiId and Buki.boneMountOf(bukiId) then boneMountOf(bukiId) else CFrame.new(0, 0.3, 0)
+		)
 		mountBuki(model, hidari, boneMountHidariOf(hidari), true)
 		kusariWoTsunagu(model)
 		return

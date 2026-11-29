@@ -438,6 +438,9 @@ local definitions: { [string]: Character } = {
 		clan = "Iga",
 		playable = false,
 		buki = "Ninjato",
+		-- 両手の鉤爪（#209。付いてくる人物の体に付ける。Config の Tsuiju 節の Kata の Buki）
+		teBuki = "Kagizume",
+		hidariBuki = "Kagizume",
 		kari = true,
 		initial = "紫",
 	},

@@ -1,0 +1,1229 @@
+{
+  "ClassName": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "Kagizume.Handle"
+  },
+  "Children": [
+    {
+      "Name": "Handle",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Kagizume.Handle"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.52,
+          0.1,
+          0.56
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.16,
+          0.15,
+          0.18
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Grip",
+          "ClassName": "Attachment",
+          "Properties": {
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0,
+                  -0.17,
+                  0.12
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        {
+          "Name": "KisekiMoto1",
+          "ClassName": "Attachment",
+          "Properties": {
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -0.27,
+                  -0.29414,
+                  -1.66814
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        {
+          "Name": "KisekiSaki1",
+          "ClassName": "Attachment",
+          "Properties": {
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -0.13,
+                  -0.29414,
+                  -1.66814
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        {
+          "Name": "KisekiMoto2",
+          "ClassName": "Attachment",
+          "Properties": {
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -0.07,
+                  -0.29414,
+                  -1.66814
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        {
+          "Name": "KisekiSaki2",
+          "ClassName": "Attachment",
+          "Properties": {
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0.07,
+                  -0.29414,
+                  -1.66814
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        {
+          "Name": "KisekiMoto3",
+          "ClassName": "Attachment",
+          "Properties": {
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0.13,
+                  -0.29414,
+                  -1.66814
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        {
+          "Name": "KisekiSaki3",
+          "ClassName": "Attachment",
+          "Properties": {
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0.27,
+                  -0.29414,
+                  -1.66814
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Himo",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Kagizume.Himo"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.57,
+          0.13,
+          0.1
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0,
+              0.13
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.42,
+          0.25,
+          0.6
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Kagizume.Handle",
+            "Rojo_Target_Part1": "Kagizume.Himo"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0.13
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Kanagu",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Kagizume.Kanagu"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.56,
+          0.14,
+          0.1
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.01,
+              -0.24
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.35,
+          0.36,
+          0.4
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Kagizume.Handle",
+            "Rojo_Target_Part1": "Kagizume.Kanagu"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0.01,
+                  -0.24
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tsume1Ne",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Kagizume.Tsume1Ne"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.08,
+          0.09,
+          0.62
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.2,
+              0.0,
+              -0.57
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.88,
+          0.91,
+          0.96
+        ],
+        "Reflectance": 0.25
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Kagizume.Handle",
+            "Rojo_Target_Part1": "Kagizume.Tsume1Ne"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  -0.2,
+                  0.0,
+                  -0.57
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tsume1Saki",
+      "ClassName": "WedgePart",
+      "attributes": {
+        "Rojo_Id": "Kagizume.Tsume1Saki"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.08,
+          0.2,
+          0.84
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.2,
+              -0.14365,
+              -1.25467
+            ],
+            "orientation": [
+              [
+                -1,
+                0,
+                0
+              ],
+              [
+                0.0,
+                -0.939693,
+                0.34202
+              ],
+              [
+                0.0,
+                0.34202,
+                0.939693
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.88,
+          0.91,
+          0.96
+        ],
+        "Reflectance": 0.25
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Kagizume.Handle",
+            "Rojo_Target_Part1": "Kagizume.Tsume1Saki"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  -0.2,
+                  -0.14365,
+                  -1.25467
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0.0,
+                    -0.939693,
+                    0.34202
+                  ],
+                  [
+                    0.0,
+                    0.34202,
+                    0.939693
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tsume2Ne",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Kagizume.Tsume2Ne"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.08,
+          0.09,
+          0.62
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.0,
+              0.0,
+              -0.57
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.88,
+          0.91,
+          0.96
+        ],
+        "Reflectance": 0.25
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Kagizume.Handle",
+            "Rojo_Target_Part1": "Kagizume.Tsume2Ne"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0.0,
+                  0.0,
+                  -0.57
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tsume2Saki",
+      "ClassName": "WedgePart",
+      "attributes": {
+        "Rojo_Id": "Kagizume.Tsume2Saki"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.08,
+          0.2,
+          0.84
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.0,
+              -0.14365,
+              -1.25467
+            ],
+            "orientation": [
+              [
+                -1,
+                0,
+                0
+              ],
+              [
+                0.0,
+                -0.939693,
+                0.34202
+              ],
+              [
+                0.0,
+                0.34202,
+                0.939693
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.88,
+          0.91,
+          0.96
+        ],
+        "Reflectance": 0.25
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Kagizume.Handle",
+            "Rojo_Target_Part1": "Kagizume.Tsume2Saki"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0.0,
+                  -0.14365,
+                  -1.25467
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0.0,
+                    -0.939693,
+                    0.34202
+                  ],
+                  [
+                    0.0,
+                    0.34202,
+                    0.939693
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tsume3Ne",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Kagizume.Tsume3Ne"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.08,
+          0.09,
+          0.62
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2,
+              0.0,
+              -0.57
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.88,
+          0.91,
+          0.96
+        ],
+        "Reflectance": 0.25
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Kagizume.Handle",
+            "Rojo_Target_Part1": "Kagizume.Tsume3Ne"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0.2,
+                  0.0,
+                  -0.57
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tsume3Saki",
+      "ClassName": "WedgePart",
+      "attributes": {
+        "Rojo_Id": "Kagizume.Tsume3Saki"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.08,
+          0.2,
+          0.84
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2,
+              -0.14365,
+              -1.25467
+            ],
+            "orientation": [
+              [
+                -1,
+                0,
+                0
+              ],
+              [
+                0.0,
+                -0.939693,
+                0.34202
+              ],
+              [
+                0.0,
+                0.34202,
+                0.939693
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.88,
+          0.91,
+          0.96
+        ],
+        "Reflectance": 0.25
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Kagizume.Handle",
+            "Rojo_Target_Part1": "Kagizume.Tsume3Saki"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0.2,
+                  -0.14365,
+                  -1.25467
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0.0,
+                    -0.939693,
+                    0.34202
+                  ],
+                  [
+                    0.0,
+                    0.34202,
+                    0.939693
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

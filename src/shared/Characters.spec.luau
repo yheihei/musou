@@ -43,12 +43,21 @@ test(
 		for id, character in Characters.definitions do
 			-- 結は右手に扇子（#208。付いてくる人物の体に付ける）
 			expect(character.teBuki == nil).toBe(
-				id ~= "Jin" and id ~= "Torika" and id ~= "Karma" and id ~= "KariYui" and id ~= "KariRei"
+				id ~= "Jin"
+					and id ~= "Torika"
+					and id ~= "Karma"
+					and id ~= "KariYui"
+					and id ~= "KariRei"
+					and id ~= "KariShion"
 			)
 		end
 		expect(Characters.teBukiOf("KariYui")).toBe("Sensu")
 		expect(Characters.teBukiOf("KariRei")).toBe("Aikuchi")
 		expect(Buki.isBuki("Aikuchi")).toBe(true)
+		-- 紫苑は両手に鉤爪（#209）
+		expect(Characters.teBukiOf("KariShion")).toBe("Kagizume")
+		expect(Characters.hidariBukiOf("KariShion")).toBe("Kagizume")
+		expect(Buki.boneHidari.Kagizume ~= nil).toBe(true)
 		expect(Buki.isBuki("Sensu")).toBe(true)
 		expect((Characters.get("Torika") :: Characters.Character).buki).toBe("DokuShuriken")
 		expect((Characters.get("Torika") :: Characters.Character).bukishu).toBe("Doku")

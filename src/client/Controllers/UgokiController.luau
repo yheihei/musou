@@ -30,6 +30,8 @@ local KOTAI_FOLDER = "JoninKotai"
 local KIROKU_FOLDER = "UgokiKiroku"
 -- 骨がまだ届いていない体を探し直す秒
 local SAGASU_KANKAKU = 1
+-- 軌跡の両端がこれ（スタッド）より近ければ、細い線の軌跡としてカメラへ向ける
+local KISEKI_HOSOI = 0.3
 -- 骨の並びの中の、腰と脚の骨（歩いている間の攻撃では書かない）
 local KAHANSHIN: { [string]: boolean } = {
 	Hips = true,
@@ -176,7 +178,8 @@ local function kisekiWoTsukuru(model: Model): { Trail }?
 			trail.Attachment1 = saki
 			trail.Lifetime = def.JUMYO
 			trail.MinLength = 0.02
-			trail.FaceCamera = false
+			-- 両端が近い細い帯（鉤爪の爪の先。#209）は、どの向きへ振っても線に見えるようカメラへ向ける。刃の帯は刃の面のまま
+			trail.FaceCamera = (moto.WorldPosition - saki.WorldPosition).Magnitude < KISEKI_HOSOI
 			trail.LightEmission = def.HIKARI
 			trail.LightInfluence = 0
 			trail.Color = ColorSequence.new(

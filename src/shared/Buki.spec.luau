@@ -309,3 +309,28 @@ test(
 		expect(Buki.KISEKI_MOTO ~= Buki.KISEKI_SAKI).toBe(true)
 	end
 )
+
+test(
+	"鉤爪は両手の甲に載せる: 爪の伸びる向きが指の向き、板の上が掌の逆。右と左は鏡（#209）",
+	function()
+		local migi = Buki.boneMountOf("Kagizume") :: Buki.BoneMount
+		local hidari = Buki.boneHidari.Kagizume
+		expect(migi ~= nil and hidari ~= nil).toBe(true)
+		for _, mount in { migi, hidari } do
+			for _, axis in { mount.migi, mount.ue, mount.mae } do
+				expect(vector.magnitude(axis)).toBeNear(1, 1e-5)
+			end
+			expect(vector.dot(mount.migi, mount.ue)).toBeNear(0, 1e-5)
+			expect(vector.magnitude(vector.cross(mount.mae, mount.ue) - mount.migi)).toBeNear(0, 1e-5)
+			expect(mount.mae.y).toBeNear(1, 1e-5)
+			expect(mount.ue.y).toBeNear(0, 1e-5)
+		end
+		-- 右手の甲は (-X, +Z) の側、左手の甲は (+X, +Z) の側（X だけが逆）
+		expect(migi.ue.x).toBeNear(-hidari.ue.x, 1e-5)
+		expect(migi.ue.z).toBeNear(hidari.ue.z, 1e-5)
+		expect(migi.ichi).toBe(hidari.ichi)
+		expect(Buki.names.Kagizume).toBe("鉤爪")
+		-- カルマの鎌の左手の握りは変えていない
+		expect(Buki.boneHidari.Kama.ichi).toBe(0.62)
+	end
+)

@@ -3337,7 +3337,7 @@ local SNAPSHOT = {
 			Hayasa = { Atoza = 1.44 },
 			Nerau = 30,
 			SemeHani = 40,
-			Buki = { Atoza = true, KariYui = true, KariRei = true },
+			Buki = { Atoza = true, KariYui = true, KariRei = true, KariShion = true },
 		},
 		Tairyoku = {
 			Max = 600,

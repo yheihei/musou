@@ -36,6 +36,7 @@ Buki.ids = {
 	"KohakuKatana",
 	"Sensu",
 	"Aikuchi",
+	"Kagizume",
 }
 
 -- 下忍の体が持つ武器のモデルの ID（#142）。軍とクランによらず同じ。試験の上忍と首領も持つ（#143）。武器種（bukishuOf）は無い
@@ -74,6 +75,10 @@ Buki.names = {
 	-- 鍔の無い短刀で、黒の柄に金の縁と頭・紫の紐、明るい刃（長さ 1.5。見て分かるよう実物より大きめ）の見た目だけのモデル。
 	-- 右手に逆手で持たせるのは付いてくる人物の令だけ（Characters.luau の teBuki）で、武器種は無い
 	Aikuchi = "匕首",
+	-- 紫苑の鉤爪（NINJAMCP の Iron Claw。#209 の本人の依頼 2026-11-29「シオンの武器は爪にして」）。手の甲に載せる黒鉄の板に紫の紐、
+	-- 指の先へ伸びて先が下へ曲がる 3 本の爪（板の先から約 1.4）の見た目だけのモデル。同じモデルを両手に付けるのは付いてくる人物の
+	-- 紫苑だけ（Characters.luau の teBuki と hidariBuki）で、武器種は無い
+	Kagizume = "鉤爪",
 } :: { [string]: string }
 
 -- 刃の軌跡（端末が振りの間だけ引く Trail。UgokiController）の両端にする、武器の Handle の子の Attachment の名前（刃の根元と切っ先）
@@ -125,6 +130,13 @@ Buki.boneHidari = {
 		ue = vector.create(0.114, -0.448, -0.887),
 		mae = vector.create(0.96, -0.18, 0.21),
 	},
+	-- 紫苑の左手の鉤爪（#209）。右手と同じく手の甲に載せる。左手の骨は右手と鏡で、掌の向く向きは (-X, -Z) の側
+	Kagizume = {
+		ichi = 0.45,
+		migi = vector.cross(vector.create(0, 1, 0), vector.create(math.sqrt(0.5), 0, math.sqrt(0.5))),
+		ue = vector.create(math.sqrt(0.5), 0, math.sqrt(0.5)),
+		mae = vector.create(0, 1, 0),
+	},
 } :: { [string]: BoneMount }
 
 -- 骨の体の右手の骨から見た、指の向き・親指の向き・掌の向く向き（単位ベクトル。型紙の骨はどの体も同じ向き。boneMountOf の
@@ -149,6 +161,13 @@ Buki.boneMigi = {
 		migi = vector.cross(-MIGI_OYAYUBI, -MIGI_YUBI),
 		ue = -MIGI_YUBI,
 		mae = -MIGI_OYAYUBI,
+	},
+	-- 鉤爪（#209）は手の甲に載せる: 爪の伸びる向き（mae）が指の向き、板の上（ue）が手の甲の向く向き（掌の逆）
+	Kagizume = {
+		ichi = 0.45,
+		migi = vector.cross(MIGI_YUBI, -MIGI_HIRA),
+		ue = -MIGI_HIRA,
+		mae = MIGI_YUBI,
 	},
 } :: { [string]: BoneMount }
 
