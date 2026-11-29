@@ -5750,3 +5750,163 @@ test(
 		end
 	end
 )
+
+-- 伊賀2 の新しい配置（Haichi.luau の Iga2Shin）の拠点とつながり。位置は灰箱の目印、兵站だけのつながりは拠点の隣として渡す
+-- （HoshinService と同じ）。koritsuNashi なら、どの拠点も孤立として扱わない拠点にする（Stages.luau の koritsuNashi。#212）
+local function iga2Shin(koritsuNashi: boolean): ({ Hoshin.Kyoten }, { Hoshin.Tsunagari })
+	local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+	local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
+	local ichi = {}
+	for id, item in mejirushi.kyoten do
+		ichi[id] = { x = item.x, z = item.z }
+	end
+	local kyotenList, tsunagariList = fromHaichi("Iga2Shin", ichi)
+	for _, tsunagari in haichi.heitanTsunagari or {} do
+		for _, pair in { { tsunagari.kyotenA, tsunagari.kyotenB }, { tsunagari.kyotenB, tsunagari.kyotenA } } do
+			local item = find(kyotenList, pair[1])
+			local tonari = item.heitanTonari or {}
+			item.heitanTonari = tonari
+			table.insert(tonari, pair[2])
+		end
+	end
+	for _, item in kyotenList do
+		item.koritsuNashi = if koritsuNashi then true else nil
+	end
+	return kyotenList, tsunagariList
+end
+
+local function narabe(set: { [string]: boolean }?): { string }
+	local ids = {}
+	for id in set or {} do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	return ids
+end
+
+test(
+	"孤立として扱わないステージ（拠点の koritsuNashi）は、兵站線が切れた拠点も本陣へつながった拠点に数える（#212。伊賀2 の味方拠点と脱出地点）",
+	function()
+		-- 今まで: 味方軍は外のハヤテの陣だけ。敵軍は兵站だけのつながりで、開始時は全部つながっている
+		local kyotenList, tsunagariList = iga2Shin(false)
+		expect(narabe(Hoshin.honjinConnected(kyotenList, tsunagariList, "Mikatagun"))).toEqual({ "HayateJin" })
+		local teki = narabe(Hoshin.honjinConnected(kyotenList, tsunagariList, "Tekigun"))
+		expect(#teki).toBe(11)
+		-- 孤立なし: 味方拠点と脱出地点も入る。相手の軍の拠点は入らない。敵軍は変わらない
+		local nashiList, nashiTsunagari = iga2Shin(true)
+		expect(narabe(Hoshin.honjinConnected(nashiList, nashiTsunagari, "Mikatagun"))).toEqual({
+			"DasshutsuChi",
+			"HayateJin",
+			"MikataKyoten",
+		})
+		expect(narabe(Hoshin.honjinConnected(nashiList, nashiTsunagari, "Tekigun"))).toEqual(teki)
+		-- 九の砦と十の砦を落とした後の十一の砦（敵軍。#202 の形）も、孤立なしならつながった扱い
+		for _, list in { kyotenList, nashiList } do
+			setGun(list, "Toride9", "Mikatagun")
+			setGun(list, "Toride10", "Mikatagun")
+		end
+		expect((Hoshin.honjinConnected(kyotenList, tsunagariList, "Tekigun") :: any).Toride11).toBe(nil)
+		expect((Hoshin.honjinConnected(nashiList, nashiTsunagari, "Tekigun") :: any).Toride11).toBe(true)
+		-- 本陣が一覧に無い軍は、今までどおり判断しない（nil）
+		find(nashiList, "Toride7").honjin = false
+		expect(Hoshin.honjinConnected(nashiList, nashiTsunagari, "Tekigun")).toBe(nil)
+		-- 旗が相手の軍の拠点にだけ付いていても、自分の軍の拠点には効かない
+		local katahou, katahouTsunagari = iga2Shin(false)
+		for _, item in katahou do
+			item.koritsuNashi = if item.gun == "Tekigun" then true else nil
+		end
+		expect(narabe(Hoshin.honjinConnected(katahou, katahouTsunagari, "Mikatagun"))).toEqual({ "HayateJin" })
+	end
+)
+
+test(
+	"孤立として扱わないステージの攻略の部隊は、後ろの兵站線を切られても戦力不足で待たずに攻め続ける。開幕の咲耶・狐白（todomaru）の判断は変わらない（#212）",
+	function()
+		-- 二の砦から味方拠点を攻める敵軍の攻略の部隊（追手と同じ形。兵 100）。味方拠点の守備は 300
+		local function semete(kyotenList: { Hoshin.Kyoten }, todomaru: boolean): Hoshin.Butai
+			local item = butaiIn(kyotenList, "Koryaku", "Tekigun", "Toride2")
+			item.yusen = "MikataKyoten"
+			item.todomaru = if todomaru then true else nil
+			item.heisu = 100
+			return item
+		end
+		local function sekai(koritsuNashi: boolean, otoshita: { string }): ({ Hoshin.Kyoten }, { Hoshin.Tsunagari })
+			local kyotenList, tsunagariList = iga2Shin(koritsuNashi)
+			find(kyotenList, "MikataKyoten").shubiHeisu = 300
+			for _, id in otoshita do
+				setGun(kyotenList, id, "Mikatagun")
+			end
+			return kyotenList, tsunagariList
+		end
+		local function handan(koritsuNashi: boolean, otoshita: { string }, todomaru: boolean): Hoshin.Decision
+			local kyotenList, tsunagariList = sekai(koritsuNashi, otoshita)
+			return Hoshin.decide(semete(kyotenList, todomaru), kyotenList, tsunagariList, {}, PARAMS)
+		end
+		-- 開始時（敵軍に孤立なし）は、旗の有無で同じ（味方拠点を攻める）
+		for _, todomaru in { false, true } do
+			local ima = handan(false, {}, todomaru)
+			expect(ima.kind).toBe("Kyoten")
+			expect(ima.kyoten).toBe("MikataKyoten")
+			expect(ima.riyu).toBe("Koryaku")
+			expect(handan(true, {}, todomaru)).toEqual(ima)
+		end
+		-- プレイヤーが一の砦を落とした（二の砦が敵軍の本陣から切れる）。今まで: 孤立した部隊の判断で、守備 300 の味方拠点を
+		-- 兵 100 では攻めず、戦力不足で待つ。孤立なし: 孤立していない時と同じく味方拠点を攻める
+		local machi = handan(false, { "Toride1" }, false)
+		expect(machi.riyu).toBe("Senryoku")
+		local semeru = handan(true, { "Toride1" }, false)
+		expect(semeru).toEqual(handan(true, {}, false))
+		expect(semeru.kyoten).toBe("MikataKyoten")
+		expect(semeru.riyu).toBe("Koryaku")
+		-- 開幕の咲耶・狐白（yusenTodomaru）は、孤立を判断しないので、一の砦・二の砦を落とされても旗の有無で同じ
+		for _, otoshita in { { "Toride1" }, { "Toride1", "Toride2" } } do
+			local ima = handan(false, otoshita, true)
+			expect(ima.kyoten).toBe("MikataKyoten")
+			expect(ima.riyu).toBe("Koryaku")
+			expect(handan(true, otoshita, true)).toEqual(ima)
+		end
+		-- 部隊を失った後（突撃・増援の単騎）の咲耶・狐白も、味方拠点の中にとどまるのは旗の有無で同じ
+		local tomaru: Hoshin.TankiHoshin =
+			{ hoshin = "Koryaku", tanto = "Toride2", yusen = "MikataKyoten", todomaru = true }
+		for _, mode in { "Zoen", "Totsugeki" } do
+			local function tanki(koritsuNashi: boolean): Hoshin.Decision
+				local list, tsunagari = sekai(koritsuNashi, { "Toride1", "Toride2" })
+				local jonin = joninIn(list, "Tekigun", "MikataKyoten")
+				return Hoshin.decideTanki(jonin, mode, nil, list, tsunagari, {}, PARAMS, tomaru)
+			end
+			expect(tanki(true)).toEqual(tanki(false))
+			expect(tanki(true).kyoten).toBe("MikataKyoten")
+		end
+		-- 後方の拠点そのもの（二の砦）を取られた時の撤退は、孤立ではないので今までどおり残る（味方拠点へ向かう途中）
+		local kyotenList, tsunagariList = sekai(true, { "Toride2" })
+		local tochu = semete(kyotenList, false)
+		tochu.atKyoten = false
+		tochu.mokutekiKyoten = "MikataKyoten"
+		tochu.position = { x = 0, z = 165 }
+		expect(Hoshin.decide(tochu, kyotenList, tsunagariList, {}, PARAMS).tettai).toBe(true)
+	end
+)
+
+test(
+	"孤立として扱わないステージの部隊を失った上忍は、兵站線が切れた自分の軍の拠点を、孤立を理由に合流先から外さない（#212）",
+	function()
+		-- 味方拠点の中の味方軍の上忍。今まで: 味方拠点は孤立していて、本陣へは敵の砦を越えられないので経路なし
+		local kyotenList, tsunagariList = iga2Shin(false)
+		local jonin = joninIn(kyotenList, "Mikatagun", "MikataKyoten")
+		local ima = Hoshin.decideJonin(jonin, kyotenList, tsunagariList, {}, PARAMS)
+		expect(ima.kind).toBe("Stay")
+		expect(ima.riyu).toBe("KeiroNashi")
+		local shindan = Hoshin.keiroShindan(jonin, kyotenList, tsunagariList, {}, PARAMS)
+		expect(shindan.kouho.MikataKyoten).toBe("Koritsu")
+		-- 孤立なし: 候補を外した理由に孤立が出ない。本陣から歩く道が無い拠点を選ばない決まりは今までどおりなので（兵站だけで
+		-- つながる拠点と同じ）、歩いては行かず、その場で待つのは変わらない
+		kyotenList, tsunagariList = iga2Shin(true)
+		local nashi = Hoshin.decideJonin(jonin, kyotenList, tsunagariList, {}, PARAMS)
+		expect(nashi.kind).toBe("Stay")
+		shindan = Hoshin.keiroShindan(jonin, kyotenList, tsunagariList, {}, PARAMS)
+		expect(shindan.kouho.MikataKyoten).toBe(nil)
+		for _, riyu in shindan.kouho do
+			expect(riyu == "Koritsu").toBe(false)
+		end
+	end
+)

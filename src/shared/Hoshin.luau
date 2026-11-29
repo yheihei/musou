@@ -147,6 +147,11 @@ export type Kyoten = {
 	-- 読み、道のり・今いる道・増援の経路（どれも Tsunagari の一覧だけを読む）には入らない。つながりの一覧ではなく拠点に持つのは、
 	-- 歩く側がつながりの一覧を作り直す所（上忍の世界・増援の迂回路）で通れる道に化けないようにするため。省くと無い
 	heitanTonari: { string }?,
+	-- 孤立として扱わない拠点か（Stages.luau の koritsuNashi。#212、本人 2026-11-29。HoshinService がステージのどの拠点にも付ける）。
+	-- 付いた拠点は、兵站線が切れていても本陣へつながった拠点（honjinConnected）に数える。一覧の部隊の軍の拠点に 1 つでも付いて
+	-- いれば、部隊の孤立（isKoritsu）も判断しない（戦力不足で待たない。後方の拠点を取られた・つながりを塞がれた時の撤退は
+	-- 今までどおり）。省くと今までどおり
+	koritsuNashi: boolean?,
 }
 
 export type Tsunagari = {
@@ -979,7 +984,14 @@ function Hoshin.honjinConnected(
 			table.insert(tsunagari, { kyotenA = kyoten.id, kyotenB = tonari })
 		end
 	end
-	return Heitansen.compute(list, tsunagari)[gun].connected
+	local connected = Heitansen.compute(list, tsunagari)[gun].connected
+	-- 孤立として扱わない拠点（#212）は、兵站線が切れていても本陣へつながった拠点に数える
+	for _, kyoten in kyotenList do
+		if kyoten.koritsuNashi and kyoten.gun == gun then
+			connected[kyoten.id] = true
+		end
+	end
+	return connected
 end
 
 -- 通れない軍の表 a と b が同じ軍を通れなくしているか（省いた表は、どの軍も通れる）
@@ -1118,6 +1130,8 @@ type Context = {
 	reach: { [string]: Reach },
 	-- 部隊の軍の、本陣へつながった拠点（兵站線で測る。honjinConnected）
 	connected: { [string]: boolean },
+	-- 部隊の孤立を判断しないか（部隊の軍の拠点に、孤立として扱わない拠点 koritsuNashi がある。#212）
+	koritsuNashi: boolean,
 	params: Params,
 	-- 兵站の見方（heitanViewOf）の部隊とつながりと、そこからの道のり。孤立・攻め先の後方・つなぎ直す拠点と帰り道を決めるのに
 	-- 使う（#114 の PM判断 2026-10-24 15:45。自軍の落石の岩は兵站の見方では道を塞がない）
@@ -1142,6 +1156,13 @@ local function contextOf(
 	end
 	local heitanButai, heitanTsunagari = heitanViewOf(butai, tsunagariList)
 	local same = heitanButai == butai and heitanTsunagari == tsunagariList
+	local koritsuNashi = false
+	for _, kyoten in kyotenList do
+		if kyoten.koritsuNashi and kyoten.gun == butai.gun then
+			koritsuNashi = true
+			break
+		end
+	end
 	return {
 		butai = butai,
 		kyotenList = kyotenList,
@@ -1149,6 +1170,7 @@ local function contextOf(
 		byId = byId,
 		reach = reach,
 		connected = connected,
+		koritsuNashi = koritsuNashi,
 		params = p,
 		heitanButai = heitanButai,
 		heitanTsunagari = heitanTsunagari,
@@ -1171,8 +1193,12 @@ local function closestConnected(ctx: Context): string?
 end
 
 -- 孤立しているか。兵站の見方で、相手の拠点を通らずに本陣へつながった自分の軍の拠点へたどれない（#114 の PM判断 2026-10-24
--- 15:45。自軍の落石の岩だけでたどれないときは孤立にしない）
+-- 15:45。自軍の落石の岩だけでたどれないときは孤立にしない）。孤立として扱わないステージ（拠点の koritsuNashi。#212）では、
+-- たどれなくても孤立にしない
 local function isKoritsu(ctx: Context): boolean
+	if ctx.koritsuNashi then
+		return false
+	end
 	local gun = ctx.butai.gun
 	return closest(ctx.kyotenList, ctx.heitanReach, function(kyoten)
 		return kyoten.gun == gun and ctx.connected[kyoten.id] == true

@@ -16,7 +16,8 @@
 --   DankaiService は GundanService を通してこのサービスを読むので、start の中で読む（上で読むと循環する）
 -- - TaikyuHanbun は耐久を書き換える前（KyotenService.addTaikyuListener）。
 --   拠点の担当の上忍（shubi）は、出撃したステージの配置で、その拠点から始まる部隊を率いる上忍
--- - Koritsu は兵站線を求め直したとき（HeitansenService.changed）に、新しく孤立した拠点ごとに拾う
+-- - Koritsu は兵站線を求め直したとき（HeitansenService.changed）に、新しく孤立した拠点ごとに拾う。孤立として扱わないステージ
+--   （Stages.luau の koritsuNashi。#212）では拾わない（HeitansenService.koritsuShirase）
 -- - Hikei は HikeiService.activated（上忍と首領が使ったときだけ）、Kishu は FukuheiService.kishu（上忍と首領の伏兵だけ）
 -- - Gekiha は JoninService.defeated（by は倒したプレイヤーが使っているキャラクター）、
 --   Shutsugen は JoninService.kotaiChanged、TairyokuHanbun は JoninService.healthChanged と、付いてくる人物の
@@ -443,7 +444,7 @@ local function begin()
 	-- 戦闘のフェーズの前から孤立している拠点は、新しく孤立したとみなさない
 	table.clear(koritsu)
 	for _, kyoten in KyotenService.list() do
-		if HeitansenService.isKoritsu(kyoten.id) then
+		if HeitansenService.koritsuShirase(kyoten.id) then
 			koritsu[kyoten.id] = true
 		end
 	end
@@ -539,7 +540,7 @@ local function onHeitansenChanged()
 		return
 	end
 	for _, kyoten in KyotenService.list() do
-		local isolated = HeitansenService.isKoritsu(kyoten.id)
+		local isolated = HeitansenService.koritsuShirase(kyoten.id)
 		if isolated and not koritsu[kyoten.id] then
 			koritsu[kyoten.id] = true
 			log(`拠点 {kyoten.id}（{kyoten.gun}）が孤立した`)

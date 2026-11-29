@@ -7,6 +7,7 @@ local Jonin = require("./Jonin")
 local Kosen = require("./Kosen")
 local Kotaisen = require("./Kotaisen")
 local ShihaiArea = require("./ShihaiArea")
+local Stages = require("./Stages")
 local Stats = require("./Stats")
 local Tanki = require("./Tanki")
 local testkit = require("@testkit")
@@ -1034,5 +1035,93 @@ test(
 		-- 3 人を倒して免除を戻すと、元の扱い
 		expect(HeitanSetsudan.koritsuKa(koritsu, "Tekigun", {})).toBe(true)
 		expect(HeitanSetsudan.renketsuKa(connected, "Tekigun", {})).toBe(false)
+	end
+)
+
+test(
+	"常時の免除は、孤立として扱わないステージの両軍に掛かり、「また掛ける」にしても外れない（#212）",
+	function()
+		-- 旗の無いステージは空（今までどおり）
+		expect(HeitanSetsudan.jojiMenjoOf(false)).toEqual({})
+		expect(HeitanSetsudan.jojiMenjoOf(nil)).toEqual({})
+		local joji = HeitanSetsudan.jojiMenjoOf(true)
+		expect(joji).toEqual({ Mikatagun = true, Tekigun = true })
+		-- 旗を持つのは伊賀2 の新しい配置だけ（伊賀1 とほかのステージは変えない）
+		for id, stage in Stages.definitions do
+			expect(stage.koritsuNashi == true).toBe(id == "Iga2Shin")
+		end
+		-- 掛け外しの後の値。常時の免除が無ければ on のまま、あれば false にしても true のまま（罠の段 WanaGekiha の on = false）
+		for _, gun in { "Mikatagun", "Tekigun" } :: { any } do
+			for _, nashi in { false, {} } :: { any } do
+				local hyo = if nashi then nashi else nil
+				expect(HeitanSetsudan.menjoAtai(true, gun, hyo)).toBe(true)
+				expect(HeitanSetsudan.menjoAtai(false, gun, hyo)).toBe(false)
+			end
+			expect(HeitanSetsudan.menjoAtai(true, gun, joji)).toBe(true)
+			expect(HeitanSetsudan.menjoAtai(false, gun, joji)).toBe(true)
+		end
+		-- 片方の軍だけの常時の免除は、その軍だけ外れない
+		expect(HeitanSetsudan.menjoAtai(false, "Tekigun", { Mikatagun = true })).toBe(false)
+		expect(HeitanSetsudan.menjoAtai(false, "Mikatagun", { Mikatagun = true })).toBe(true)
+	end
+)
+
+test(
+	"伊賀2 の新しい配置は、開始時から兵站線の切れた味方拠点・脱出地点も、途中で切れる敵の砦も、どれも孤立として扱わない（#212）",
+	function()
+		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		local stage = Stages.definitions.Iga2Shin
+		local joji = HeitanSetsudan.jojiMenjoOf(stage.koritsuNashi)
+		-- 段の効果の掛け外しをたどった免除の表（HeitansenService.setMenjo と同じ決まり）
+		local menjo: HeitanSetsudan.Menjo = table.clone(joji)
+		local function kakeru(gun: any, on: boolean)
+			menjo[gun] = if HeitanSetsudan.menjoAtai(on, gun, joji) then true else nil
+		end
+		local function keisan(otoshita: { [string]: boolean }): Heitansen.Result
+			local kyoten: { Heitansen.Kyoten } = {}
+			for _, item in haichi.kyoten do
+				local gun = if otoshita[item.id] then "Mikatagun" else item.gun
+				table.insert(kyoten, { id = item.id, gun = gun :: any, honjin = item.honjin })
+			end
+			return Heitansen.compute(kyoten, Haichi.heitanMichiOf(haichi))
+		end
+		-- 拠点ごとに、孤立として扱うか（札）・支配エリアを持つか・「孤立した」と知らせるか。兵站線の上で孤立した拠点の数も返す
+		local function miru(result: Heitansen.Result, otoshita: { [string]: boolean }): number
+			local kazu = 0
+			for _, item in haichi.kyoten do
+				local gun: any = if otoshita[item.id] then "Mikatagun" else item.gun
+				local koritsu = result[gun].isolated[item.id] == true
+				local connected = Heitansen.isConnected(result, gun, item.id)
+				if koritsu then
+					kazu += 1
+				end
+				expect(HeitanSetsudan.koritsuKa(koritsu, gun, menjo)).toBe(false)
+				expect(HeitanSetsudan.renketsuKa(connected, gun, menjo)).toBe(true)
+				expect(HeitanSetsudan.koritsuKa(koritsu, gun, joji)).toBe(false)
+			end
+			return kazu
+		end
+		-- 開始時: 兵站線の上では味方拠点と脱出地点が孤立している（配置の koritsuKa の宣言のまま）
+		local kaishi = keisan({})
+		expect(kaishi.Mikatagun.isolated.MikataKyoten).toBe(true)
+		expect(kaishi.Mikatagun.isolated.DasshutsuChi).toBe(true)
+		expect(miru(kaishi, {})).toBe(2)
+		-- 九の砦と十の砦を落とす: 兵站線の上では敵軍の十一の砦が孤立する
+		local otoshita = { Toride9 = true, Toride10 = true }
+		local ato = keisan(otoshita)
+		expect(ato.Tekigun.isolated.Toride11).toBe(true)
+		expect(miru(ato, otoshita) >= 1).toBe(true)
+		-- 罠の段（Wana）で敵軍の免除を掛け、済んだ段（WanaGekiha）で戻しても、孤立なしは切れない
+		kakeru("Tekigun", true)
+		miru(ato, otoshita)
+		kakeru("Tekigun", false)
+		expect(menjo).toEqual({ Mikatagun = true, Tekigun = true })
+		miru(ato, otoshita)
+		-- 切断の地点の倍率も掛からない（両軍）
+		local setsudan: HeitanSetsudan.Hantei = { setsudan = true, kubun = "Koritsu", riyu = "" }
+		for _, gun in { "Mikatagun", "Tekigun" } :: { any } do
+			expect(HeitanSetsudan.setsudanKa(setsudan, gun, menjo)).toBe(false)
+			expect(HeitanSetsudan.setsudanKa(setsudan, gun, {})).toBe(true)
+		end
 	end
 )

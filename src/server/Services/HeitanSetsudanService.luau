@@ -11,7 +11,8 @@
 --   出現し直した体にも次の見回りで付ける。戦闘の外では図が無いので外れる
 -- - 下忍の個体は部隊の位置で決める（EnemyService.syncHeitanSetsudan）
 -- - プレイヤーに切断を掛けないステージ（Stages.luau の playerSetsudanNashi。#159）では、地点の区分が切断でもプレイヤーの
---   能力値・歩く速さ・タグを変えない。部隊の下忍・上忍・首領と、拠点の区分の図は今までどおり
+--   能力値・歩く速さ・タグを変えない。部隊の下忍・上忍・首領と、拠点の区分の図は今までどおり。孤立として扱わないステージ
+--   （Stages.luau の koritsuNashi。#212。プレイヤーの軍が常時の免除の軍）も、プレイヤーに切断を掛けない
 -- - 窓口の DumpHeitanSetsudan で、拠点の区分と、誰がどの区分で切断かとその理由と今の値を読む。道の上へ移すのは WarpToMichi、
 --   占領を変えるのは SetKyotenGun、拠点のつなぎを切るのは BlockTsunagari
 -- - 窓口の DumpSetsudanMenjo で、拠点とその周りの将・部隊について、孤立で変わる値（切断の倍率・支配エリアの強化・
@@ -49,9 +50,10 @@ local PLAYER_GUN: Gun.Gun = "Mikatagun"
 -- プレイヤーから引く、最後の見回りの判定。戦闘の外と体の無い間は無い
 local hanteiOf: { [Player]: HeitanSetsudan.Hantei } = {}
 
--- 今のステージが、プレイヤーに切断を掛けないステージか（Stages.luau の playerSetsudanNashi。#159 の伊賀2 の新しい配置）
+-- 今のステージが、プレイヤーに切断を掛けないステージか（Stages.luau の playerSetsudanNashi。#159 の伊賀2 の新しい配置）。
+-- プレイヤーの軍が常時の免除の軍のステージ（孤立として扱わないステージ。#212）も掛けない
 local function isMenjo(): boolean
-	return Stages.playerSetsudanNashiKa(StageService.getStage())
+	return Stages.playerSetsudanNashiKa(StageService.getStage()) or HeitansenService.jojiMenjoKa(PLAYER_GUN)
 end
 
 -- プレイヤーに切断を掛けるか。地点の判定が切断でも、掛けないステージでは false（能力値・歩く速さ・表示のタグのどれにも使う）
@@ -250,15 +252,20 @@ end
 local function describeMenjo(kyotenId: string, joninIds: { [string]: boolean }): { [string]: any }
 	local menjo = HeitansenService.menjo()
 	local menjoGun = {}
+	-- 常時の免除の軍（孤立として扱わないステージ。#212。SetSetsudanMenjo で false にしても外れない）
+	local jojiGun = {}
 	for _, gun in Gun.list do
 		if menjo[gun] then
 			table.insert(menjoGun, gun)
+		end
+		if HeitansenService.jojiMenjoKa(gun) then
+			table.insert(jojiGun, gun)
 		end
 	end
 	local kyoten = KyotenService.get(kyotenId)
 	local center = KyotenService.centerOf(kyotenId)
 	if not kyoten or not center then
-		return { menjo = menjoGun, error = "NoKyoten" }
+		return { menjo = menjoGun, joji = jojiGun, error = "NoKyoten" }
 	end
 	local gun = kyoten.gun
 	local current = ShihaiAreaService.setsudanZu()
@@ -317,8 +324,9 @@ local function describeMenjo(kyotenId: string, joninIds: { [string]: boolean }):
 		end
 	end
 	return {
-		-- 弱体を掛けない軍
+		-- 弱体を掛けない軍と、そのうち常時の免除の軍（#212）
 		menjo = menjoGun,
+		joji = jojiGun,
 		kyoten = {
 			id = kyotenId,
 			gun = gun,
@@ -326,6 +334,8 @@ local function describeMenjo(kyotenId: string, joninIds: { [string]: boolean }):
 			-- 自軍から見た拠点の区分と、兵站線から孤立しているか（どちらも免除で変わらない）
 			kubun = if current then HeitanSetsudan.kubunOf(current, gun, kyotenId) else nil,
 			koritsuHeitansen = HeitansenService.isKoritsu(kyotenId),
+			-- 「孤立した」と知らせてよいか（戦況の台詞。常時の免除の軍の拠点は false。#212）
+			koritsuShirase = HeitansenService.koritsuShirase(kyotenId),
 			-- 孤立として扱うか（札）と、クライアントへ複製した札の値（Attribute の Koritsu）
 			koritsu = KyotenService.isKoritsu(kyotenId),
 			fuda = if config then config:GetAttribute("Koritsu") == true else nil,
@@ -381,8 +391,9 @@ function HeitanSetsudanService.start()
 	DebugCommand.register(
 		"DumpSetsudanMenjo",
 		"<拠点 ID> [上忍 ID ...]",
-		"孤立で変わる値と弱体の免除（#202）を JSON で返す（値は ASCII だけ）。免除の軍（menjo）、拠点（kyoten）の区分 kubun・"
-			.. "兵站線から孤立しているか koritsuHeitansen・孤立として扱うか koritsu・札の値 fuda（Attribute の Koritsu）・支配エリアを"
+		"孤立で変わる値と弱体の免除（#202）を JSON で返す（値は ASCII だけ）。免除の軍（menjo）と、そのうち常時の免除の軍（joji。"
+			.. "孤立として扱わないステージでは両軍。#212）、拠点（kyoten）の区分 kubun・兵站線から孤立しているか koritsuHeitansen・"
+			.. "「孤立した」と知らせてよいか koritsuShirase・孤立として扱うか koritsu・札の値 fuda（Attribute の Koritsu）・支配エリアを"
 			.. "持つか shihaiArea・守備を補充できるか hoju と理由 hojuFuno、拠点の軍の将（jonin。支配エリアの半径の中と、ID を渡した将）の"
 			.. "切断 setsudan と支配エリア shihaiArea（能力値に掛かっている値）・今の地点で求め直した値（…Ima）・区分だけで決めた切断 "
 			.. "setsudanKubun・基準に対する倍率 bairitsu、部隊（butai）の切断・押す力の倍率 oshi・支配エリアの倍率 shihaiArea・"

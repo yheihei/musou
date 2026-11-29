@@ -625,6 +625,32 @@ function HeitanSetsudan.koritsuKa(koritsu: boolean, gun: Gun.Gun?, menjo: Menjo?
 	return koritsu and not HeitanSetsudan.menjoKa(menjo, gun)
 end
 
+-- 常時の免除（#212。本人 2026-11-29「伊賀2は拠点の孤立オフ」「敵拠点も孤立なし」。ステージの定義 Stages.luau の koritsuNashi）。
+-- 孤立として扱わないステージでは、両軍を出撃の間ずっと免除の軍にする（上の 3 つ。表は HeitansenService が持つ）。段の効果や
+-- 窓口で「また掛ける」にしても外れない（menjoAtai）。常時の免除の軍には、上の 3 つに加えて
+-- (4) 「孤立した」と知らせない（戦況の台詞のきっかけ Koritsu。koritsuKa に常時の免除の表を渡す。段の一時の免除では今までどおり
+--     兵站線のままで知らせるので、掛け外しで重ねて出ない）
+-- (5) 方針の判断（Hoshin.luau）で、拠点を本陣へつながった拠点に数え、部隊を孤立とみなさない（拠点の koritsuNashi）
+-- (6) プレイヤーにも切断を掛けない（HeitanSetsudanService）
+-- 兵站線そのもの・拠点の区分の図・再出撃する拠点の候補（Saishutsugeki.luau）・秘計の判断（兵站線の末端）は変えない
+
+-- 常時の免除の表。孤立として扱わないステージ（koritsuNashi が true）なら両軍、そうでなければ空
+function HeitanSetsudan.jojiMenjoOf(koritsuNashi: boolean?): Menjo
+	local joji: Menjo = {}
+	if koritsuNashi == true then
+		for _, gun in Gun.list do
+			joji[gun] = true
+		end
+	end
+	return joji
+end
+
+-- 軍 gun に弱体を掛けない（on が true）・また掛ける（false）と決めた後の、免除の値。常時の免除（joji）の軍は、on が false でも
+-- true のまま（伊賀2 の罠の段が済んで敵軍の免除を戻しても、孤立なしは切れない）
+function HeitanSetsudan.menjoAtai(on: boolean, gun: Gun.Gun, joji: Menjo?): boolean
+	return on or HeitanSetsudan.menjoKa(joji, gun)
+end
+
 -- プレイヤー・上忍・首領の能力値の補正。切断なら体力以外の4つを下げる補正、切断でなければ空
 function HeitanSetsudan.modifiersOf(setsudan: boolean, params: Params?): { Stats.Modifier }
 	if not setsudan then

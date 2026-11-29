@@ -332,6 +332,9 @@ local function kyotenInputs(): { Hoshin.Kyoten }
 				honjin = kyoten.honjin,
 				shubiHeisu = shubiHeisu,
 				heitanTonari = heitanTonari[kyoten.id],
+				-- 孤立として扱わないステージ（Stages.luau の koritsuNashi。#212）では、どの拠点も本陣へつながった拠点に数え、
+				-- 部隊の孤立も判断しない
+				koritsuNashi = if HeitansenService.jojiMenjoKa(kyoten.gun) then true else nil,
 			})
 		end
 	end

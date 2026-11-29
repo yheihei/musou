@@ -114,6 +114,7 @@ export type Stage = {
 	-- narrow stage-local exemption」）。道筋が切断の区域を通るしかないステージで使う。拠点の区分・兵站線・部隊と上忍の切断・
 	-- 攻略と帰還の判断は変えない（プレイヤーへの反映だけを外す。HeitanSetsudanService）。省くと今までどおり掛ける
 	playerSetsudanNashi: boolean?,
+	koritsuNashi: boolean?, -- どの拠点も孤立として扱わないか（#212。両軍・出撃の間ずっと。HeitanSetsudan.luau の「常時の免除」）
 }
 
 local Stages = {}
@@ -298,6 +299,7 @@ local definitions: { [string]: Stage } = {
 		-- 城の中の味方拠点は外のハヤテの陣から切れていて、救出の道筋はずっと切断の区域を通る。一の砦・二の砦を落とすことを
 		-- 隠れた前提にしないよう、プレイヤーには切断を掛けない（通常のプレイの後に見直す）
 		playerSetsudanNashi = true,
+		koritsuNashi = true, -- 孤立なし（#212。本人 2026-11-29「拠点の孤立オフ」「敵拠点も孤立なし」）
 	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。
 	-- 出撃前の画面の開発確認用の欄（SHIKEN_ENTRY）か、窓口の Shutsugeki で出撃する

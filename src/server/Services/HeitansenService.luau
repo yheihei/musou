@@ -17,6 +17,11 @@
 --   ReplicatedStorage.Shared.HeitanSetsudan の「弱体の免除」で、表はここが持つ。KyotenService へ渡す孤立
 --   （「孤立」の札・Attribute の Koritsu）は免除を入れた扱い（koritsuAtsukai）、支配エリアと切断の倍率は ShihaiAreaService が同じ表で
 --   決める。兵站線そのもの（kekka・isKoritsu・isConnected・線の色・末端）は変えないので、台詞の「孤立した」は重ねて出ない
+-- - 孤立として扱わないステージ（Stages.luau の koritsuNashi。#212、本人 2026-11-29「伊賀2は拠点の孤立オフ」「敵拠点も孤立なし」）は、
+--   拠点ができた時から両軍を常時の免除（jojiMenjo。HeitanSetsudan.luau の「常時の免除」）に入れる。最初に兵站線を求める前に
+--   入れるので、開始時から孤立している拠点（伊賀2 の味方拠点・脱出地点）も 1 度も孤立として複製されない。段の効果や窓口で
+--   「また掛ける」にしても外れない。「孤立した」の台詞（koritsuShirase）と方針の判断（HoshinService が jojiMenjoKa を読む）も
+--   孤立として扱わない。再出撃する拠点の候補（SaishutsugekiService）と秘計の判断は兵站線のまま
 -- - 拠点が自分の軍の兵站線の末端か（Heitansen.isMattan）を isMattan で引ける（秘計の判断の兵糧庫が使う）
 -- - つながりごとに ReplicatedStorage.Tsunagari の下へ Haichi.pairKey の名前（拠点A-拠点B）で Configuration を置き、
 --   Attribute で両端（KyotenA・KyotenB）・入っている兵站線の軍（Heitansen。どちらにも入っていなければ無し）・
@@ -38,6 +43,7 @@ local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
 local Heitansen = require(ReplicatedStorage.Shared.Heitansen)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local KyotenService = require(script.Parent.KyotenService)
 local StageService = require(script.Parent.StageService)
@@ -63,8 +69,10 @@ local heitanDake: { [string]: boolean } = {}
 local shogaiOf: { [string]: { [Gun.Gun]: { [string]: { x: number, z: number } } } } = {}
 -- 孤立しない拠点
 local neverIsolated: { [string]: boolean } = {}
--- 弱体を掛けない軍（#202。HeitanSetsudan.luau の「弱体の免除」）。出撃が終わると空に戻す
+-- 弱体を掛けない軍（#202。HeitanSetsudan.luau の「弱体の免除」）。常時の免除の軍も入る。出撃が終わると空に戻す
 local menjo: HeitanSetsudan.Menjo = {}
+-- 常時の免除の軍（#212。孤立として扱わないステージの両軍。HeitanSetsudan.luau の「常時の免除」）。出撃が終わると空に戻す
+local jojiMenjo: HeitanSetsudan.Menjo = {}
 -- 最後に求めた兵站線。出撃していなければ nil
 local result: Heitansen.Result? = nil
 local folder: Folder
@@ -108,6 +116,19 @@ end
 function HeitansenService.koritsuAtsukai(kyotenId: string): boolean
 	local kyoten = KyotenService.get(kyotenId)
 	return HeitanSetsudan.koritsuKa(HeitansenService.isKoritsu(kyotenId), if kyoten then kyoten.gun else nil, menjo)
+end
+
+-- 軍 gun が常時の免除の軍か（孤立として扱わないステージの軍。#212。HoshinService が方針の判断の拠点に付け、
+-- HeitanSetsudanService がプレイヤーの切断と窓口の DumpSetsudanMenjo に使う）
+function HeitansenService.jojiMenjoKa(gun: Gun.Gun?): boolean
+	return HeitanSetsudan.menjoKa(jojiMenjo, gun)
+end
+
+-- 拠点が孤立したと知らせてよいか（戦況の台詞のきっかけ Koritsu。SenkyoSerifuService）。兵站線から孤立していても、常時の免除の
+-- 軍の拠点は false（#212）。段の一時の免除（#202）は入れない（掛け外しで「孤立した」を重ねて出さない）
+function HeitansenService.koritsuShirase(kyotenId: string): boolean
+	local kyoten = KyotenService.get(kyotenId)
+	return HeitanSetsudan.koritsuKa(HeitansenService.isKoritsu(kyotenId), if kyoten then kyoten.gun else nil, jojiMenjo)
 end
 
 -- 最後に求めた兵站線。出撃していなければ nil（兵站切断の分類の図。ShihaiAreaService）
@@ -371,12 +392,13 @@ end
 
 -- 軍 gun に兵站切断と孤立の弱体を掛けない（on が true）・また掛ける（false）（#202。段の効果 SetsudanMenjo と窓口）。
 -- 兵站線は求め直さず、拠点を複製し直して（Attribute の Koritsu）、changed で知らせる（ShihaiAreaService が支配エリアを求め直す）。
--- 変えたら true。出撃していないときと、同じ値のときは何もせず false
+-- 変えたら true。出撃していないときと、同じ値のときは何もせず false。常時の免除の軍（#212）は、on が false でも外れない
 function HeitansenService.setMenjo(gun: Gun.Gun, on: boolean): boolean
-	if result == nil or (menjo[gun] == true) == on then
+	local atai = HeitanSetsudan.menjoAtai(on, gun, jojiMenjo)
+	if result == nil or (menjo[gun] == true) == atai then
 		return false
 	end
-	menjo[gun] = if on then true else nil
+	menjo[gun] = if atai then true else nil
 	KyotenService.republish()
 	changedEvent:Fire()
 	return true
@@ -390,6 +412,7 @@ local function clear()
 	table.clear(shogaiOf)
 	table.clear(neverIsolated)
 	table.clear(menjo)
+	table.clear(jojiMenjo)
 	result = nil
 	folder:ClearAllChildren()
 	local container = lineFolder
@@ -398,12 +421,18 @@ local function clear()
 	end
 end
 
--- 出撃したステージの拠点ができたら、配置のつながりを読んで求める
-local function onLoaded()
+-- 出撃したステージの拠点ができたら、配置のつながりを読んで求める。孤立として扱わないステージ（#212）は、求める前に両軍を
+-- 常時の免除に入れる
+local function onLoaded(stageId: string)
 	clear()
 	local loaded = KyotenService.getHaichi()
 	if not loaded then
 		return
+	end
+	local stage = Stages.definitions[stageId]
+	jojiMenjo = HeitanSetsudan.jojiMenjoOf(stage ~= nil and stage.koritsuNashi == true)
+	for gun in jojiMenjo do
+		menjo[gun] = true
 	end
 	for _, tsunagari in loaded.tsunagari do
 		table.insert(tsunagariList, { kyotenA = tsunagari.kyotenA, kyotenB = tsunagari.kyotenB, blocked = nil })
@@ -551,7 +580,8 @@ local function registerDebugCommands()
 		"SetSetsudanMenjo",
 		"<軍> <true|false>",
 		"軍に兵站切断と孤立の弱体を掛けない（true）・また掛ける（false）（#202 の段の効果 SetsudanMenjo と同じ表。計測用）。"
-			.. "値は DumpSetsudanMenjo で読む。上忍と首領の能力値は次の部隊を進める間隔、下忍の個体は次の兵站切断の見回りで変わる",
+			.. "値は DumpSetsudanMenjo で読む。上忍と首領の能力値は次の部隊を進める間隔、下忍の個体は次の兵站切断の見回りで変わる。"
+			.. "常時の免除の軍（joji。孤立として扱わないステージ。#212）は false にしても外れない",
 		function(gun, value)
 			local target = readGun(gun)
 			local on = value == true or value == "true"
@@ -562,6 +592,7 @@ local function registerDebugCommands()
 				changed = changed,
 				shutsugeki = result ~= nil,
 				menjo = sortedKeys(menjo :: any),
+				joji = sortedKeys(jojiMenjo :: any),
 			})
 		end
 	)
