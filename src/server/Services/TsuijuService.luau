@@ -719,6 +719,14 @@ end
 -- 残りの体力を 1 より下へ減らさない（Tsuiju.shoHeDamageOf。とどめはプレイヤーに残す）。撃破はプレイヤーの撃破数に数えない
 local kataGakari = {}
 
+-- 窓口の SetTsuijuKata で替えた、型で戦うか（nil なら Config.luau の Tsuiju 節の Kata の Suru。比べる確認用）
+kataGakari.kirikae = nil :: boolean?
+
+-- 人物 id が今、型で戦うか（型を持ち、窓口で切っていない）
+function kataGakari.surukaOf(id: string): boolean
+	return kataGakari.kirikae ~= false and Tsuiju.kataMotsuka(id)
+end
+
 function kataGakari.owaru(kiroku: Kiroku, karada: Karada, run: KataRun)
 	if kiroku.kata ~= run then
 		return
@@ -826,8 +834,10 @@ function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look
 		end
 	end
 	-- 型のモーション。公開したクリップのある人物（アトザ）はそれを流し、人物ごとの骨の動き（Ugoki.luau）のある型はそれを書く
+	-- どちらも無い型は、人物の攻撃の動き（Ugoki の Kogeki）で代える
 	local content, source = Motions.chooseKata(MotionPlayer.tests(), id, entry.id, "Bone")
-	if Ugoki.kataWo(karada.model, id, entry.id, workspace:GetServerTimeNow()) then
+	local ima = workspace:GetServerTimeNow()
+	if Ugoki.kataWo(karada.model, id, entry.id, ima) or (not content and Ugoki.kogekiWo(karada.model, id, ima)) then
 		content = nil
 	end
 	if content then
@@ -861,7 +871,7 @@ function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look
 			mato[index] = { x = target.position.X, z = target.position.Z, radius = target.radius }
 		end
 		local ban, kyori = Tsuiju.kataAiteOf(position.X, position.Z, mato)
-		local tsugi = if ban and StageService.getPhase() == "Battle" then Kata.tsugiOf(def, kyori) else nil
+		local tsugi = if ban and StageService.getPhase() == "Battle" then Tsuiju.kataTsugiOf(id, def, kyori) else nil
 		if ban and tsugi then
 			local item = mato[ban]
 			local muki = Vector3.new(item.x - position.X, 0, item.z - position.Z)
@@ -895,7 +905,12 @@ function kataGakari.kogeki(kiroku: Kiroku, karada: Karada, now: number)
 		kiroku.kataMachi = machi
 	end
 	local kataId = Kata.choose(entries, kyori, math.random(), machi, now)
-	local entry = if kataId then Kata.get(kataId) else nil
+	local entry: Kata.Entry? = nil
+	for _, kouho in entries do
+		if kouho.id == kataId then
+			entry = kouho
+		end
+	end
 	if not entry then
 		return
 	end
@@ -917,7 +932,7 @@ end
 -- 軽減する（JoninService.damage。当たった反応は起こさない）
 local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 	-- 型で戦う人物（骨の体だけ。型のモーションは骨の体のもの）は、単発の攻撃の代わりに型を出す（#206・#207）
-	if karada.hone and Tsuiju.kataMotsuka(kiroku.hito.id) then
+	if karada.hone and kataGakari.surukaOf(kiroku.hito.id) then
 		kataGakari.kogeki(kiroku, karada, now)
 		return
 	end
@@ -1355,7 +1370,7 @@ local function hitoSusumeru(
 		hito.ban,
 		mato,
 		Tsuiju.hinshiKa(kiroku.health),
-		if Tsuiju.kataMotsuka(hito.id) then Config.Tsuiju.Kata.SemeHani else nil
+		if kataGakari.surukaOf(hito.id) then Config.Tsuiju.Kata.SemeHani else nil
 	)
 	kiroku.jinButai = jinButai
 	kiroku.semeru = semeAite ~= nil
@@ -1830,6 +1845,27 @@ local function butaiOf(kiroku: Kiroku): { [string]: any }?
 end
 
 local function registerDebugCommands()
+	DebugCommand.register(
+		"SetTsuijuKata",
+		"<on|off|default>",
+		"付いてくる人物が型で戦うかを替える（#206・#207 の比べる設定。off は前の単発の攻撃（2 秒おきに 1 体）と前の近づく距離、"
+			.. "on・default は Config.luau の Tsuiju 節の Kata のとおり）。出している型は最後まで出す。武器のモデルは変えない。"
+			.. "様子は DumpTsuiju の kataKazu・kataSaigo・gekiha。テストプレイを止めれば消える",
+		function(value)
+			local text = string.lower(tostring(value))
+			if text == "off" then
+				kataGakari.kirikae = false
+			elseif text == "on" or text == "default" then
+				kataGakari.kirikae = nil
+			else
+				error("on か off か default を指定する", 0)
+			end
+			return `付いてくる人物の型: {if kataGakari.kirikae == false
+				then "off（単発の攻撃）"
+				else "on"}`
+		end
+	)
+
 	DebugCommand.register(
 		"DumpTsuiju",
 		"",

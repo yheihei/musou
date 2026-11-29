@@ -1152,3 +1152,79 @@ test(
 		expect(aite3).toBe(nil)
 	end
 )
+
+test(
+	"令・結・餡音・紫苑は人物ごとに、通常の 2 段（続き）と範囲のあるチャージを持ち、ハヤテ並みに広く当たる（#207）",
+	function()
+		local ActionState = require("./ActionState")
+		local Kata = require("./Kata")
+		local HitShape = require("./HitShape")
+		for _, id in { "KariRei", "KariYui", "KariAnne", "KariShion" } do
+			local entries = Tsuiju.kataListOf(id)
+			expect(#entries).toBe(3)
+			expect(Tsuiju.kataMotsuka(id)).toBe(true)
+			-- 敵軍の将の型の入れ物（Kata 節の Kojin）には置かない（はめ抜けの無双などの決まりを掛けない）
+			expect((Config.Kata.Kojin :: any)[id]).toBe(nil)
+			local tsujo, tsuzuki, charge = 0, 0, 0
+			for _, entry in entries do
+				local def = entry.def
+				expect(def.MusouHatsudo).toBe(nil)
+				-- 秒は書いたまま（モーションの長さと当たる時刻を合わせる）
+				expect(def.Tosoku).toBe(true)
+				expect(#def.Hits >= 1).toBe(true)
+				local shape = HitShape.fromDef(def.Hits[1].Shape, Config.Hitbox.Height)
+				if def.Charge then
+					charge += 1
+					-- チャージは全周で、単発の攻撃の届き（Todoku 7）より広く、吹き飛ばす
+					expect(shape.kind).toBe("Ring")
+					expect((shape :: any).outer >= 10).toBe(true)
+					expect(def.Hits[1].Futtobi).toBe(true)
+					expect(def.Machi ~= nil and def.Weight > 0).toBe(true)
+				elseif def.Weight > 0 then
+					tsujo += 1
+					-- 通常の 1 段目は続きを持ち、続きは同じ人物の型で、1 段目の間合いから届く
+					local tsugi = Tsuiju.kataTsugiOf(id, def, def.Maai)
+					expect(tsugi ~= nil).toBe(true)
+					expect((tsugi :: Kata.Entry).def.Weight).toBe(0)
+					expect(def.Hits[1].Futtobi).toBe(nil)
+				else
+					tsuzuki += 1
+					expect(Tsuiju.kataTsugiOf(id, def, 0)).toBe(nil)
+				end
+				-- 型 1 つは 2 秒より短い（前の単発の攻撃の間隔 2 秒より間が空かない）
+				expect(ActionState.duration(Kata.timelineOf(def, Tsuiju.kataHayasaOf(id))) < 2).toBe(true)
+			end
+			expect({ tsujo, tsuzuki, charge }).toEqual({ 1, 1, 1 })
+			-- 続きの型は、間合いの外なら出さない
+			for _, entry in entries do
+				if entry.def.Tsugi then
+					expect(Tsuiju.kataTsugiOf(id, entry.def, 99)).toBe(nil)
+				end
+			end
+			-- 攻撃力は単発の攻撃の Damage と同じ（1 撃の強さは上げず、当たる数と頻度で増やす）
+			expect(Tsuiju.kataKogekiOf(id)).toBe(params.Kogeki.Damage)
+			expect(Tsuiju.kataHayasaOf(id)).toBe(1)
+		end
+		-- 型を選ぶ相手を探す距離と近づく距離は、単発の攻撃（Hani 9・SemeHani 16）より広い
+		expect(params.Kata.Nerau > params.Kogeki.Hani).toBe(true)
+		expect(params.Kata.SemeHani > params.Butai.SemeHani).toBe(true)
+	end
+)
+
+test(
+	"結の型は扇形の広い花吹雪で、チャージは咲耶の乱舞と同じ半径 20 の全周（#208）",
+	function()
+		local HitShape = require("./HitShape")
+		local yui = params.Kata.Kojin.KariYui
+		local aogi = HitShape.fromDef(yui.YuiAogi.Hits[1].Shape, Config.Hitbox.Height) :: any
+		local kaeshi = HitShape.fromDef(yui.YuiKaeshi.Hits[1].Shape, Config.Hitbox.Height) :: any
+		local hana = HitShape.fromDef(yui.YuiHanafubuki.Hits[1].Shape, Config.Hitbox.Height) :: any
+		expect({ aogi.kind, kaeshi.kind, hana.kind }).toEqual({ "Sector", "Sector", "Ring" })
+		-- 前方の扇形で半径 15〜20、全周は半径 20 前後（#208 の PM判断の目安）
+		expect(aogi.radius >= 15 and aogi.radius <= 20).toBe(true)
+		expect(kaeshi.radius >= 15 and kaeshi.radius <= 20).toBe(true)
+		expect(hana.outer).toBe(20)
+		local sakuya = ((Config.Kata.Kojin :: any).KariSakuya.SakuyaRanbu.Hits[1].Shape) :: any
+		expect(hana.outer).toBe(sakuya.Radius)
+	end
+)

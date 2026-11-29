@@ -232,10 +232,46 @@ end
 function Tsuiju.kataListOf(id: string, kata: Config.KataSection?, params: Config.TsuijuSection?): { Kata.Entry }
 	local p = params or Config.Tsuiju
 	local k = kata or Config.Kata
-	if not p.Kata.Suru or not (k.Kojin and k.Kojin[id]) then
+	if not p.Kata.Suru then
+		return {}
+	end
+	-- 味方の人物の型（Tsuiju 節の Kata の Kojin。令・結・餡音・紫苑。#207）。型 ID の順
+	local jibun = p.Kata.Kojin[id]
+	if jibun then
+		local entries: { Kata.Entry } = {}
+		for kataId, def in jibun do
+			table.insert(entries, { id = kataId, def = def, shuryo = false })
+		end
+		table.sort(entries, function(a, b)
+			return a.id < b.id
+		end)
+		return entries
+	end
+	if not (k.Kojin and k.Kojin[id]) then
 		return {}
 	end
 	return Kata.musouNashi(Kata.listOf(false, k, id))
+end
+
+-- 人物 id の型 def の続きの型（Tsugi）。相手までの距離 kyori が続きの型の間合いの外か、続きが無ければ nil。
+-- 続きの型は、その人物の型の一覧（kataListOf）から引く
+function Tsuiju.kataTsugiOf(
+	id: string,
+	def: Config.KataDef,
+	kyori: number,
+	kata: Config.KataSection?,
+	params: Config.TsuijuSection?
+): Kata.Entry?
+	local tsugi = def.Tsugi
+	if not tsugi then
+		return nil
+	end
+	for _, entry in Tsuiju.kataListOf(id, kata, params) do
+		if entry.id == tsugi then
+			return if kyori <= entry.def.Maai then entry else nil
+		end
+	end
+	return nil
 end
 
 -- 型で戦う人物か（kataListOf が空でない）

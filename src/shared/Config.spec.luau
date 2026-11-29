@@ -3454,6 +3454,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.KuraSukashi = Config.KuraSukashi
 	-- カルマの型と気絶（#108）
 	SNAPSHOT.Kata.Kojin = Config.Kata.Kojin
+	-- 付いてくる人物の型（#207）も同じく、値の写しを持たず今の値で比べる（型の中身は Tsuiju.spec・Ugoki.spec が確かめる）
+	SNAPSHOT.Tsuiju.Kata.Kojin = Config.Tsuiju.Kata.Kojin
 	SNAPSHOT.Kata.Hamari = Config.Kata.Hamari
 	-- 十一の砦の罠の岩爺 3 人の、型の待ちの倍率（#202。値は Kata.spec.luau が確かめる）
 	SNAPSHOT.Kata.MachiBairitsu = Config.Kata.MachiBairitsu
