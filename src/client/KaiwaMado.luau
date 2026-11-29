@@ -31,7 +31,9 @@
 --   タッチの配置（スマホ・タブレット）も PC と同じ決まりで同じ帯に出す（#182 の PM判断 2026-11-29 17:15。本人「スマホと
 --   タブレット表示時、会話と情報が右上とかにでたりしてる。下の真ん中中央に統一したい」「パソコンと同じ配置でいいからね」。
 --   材料は KaiwaObi.touchInputOf。サムスティック・操作ボタン・秘計の枚に重なっても、位置と大きさを変えない）。
---   帯にできない狭い画面（PC は右下の部品をよけると幅が足りない窓、タッチの配置は幅 700 未満）と、勝利の会話は今までの上部の枠
+--   勝利の会話（Dialogue）も同じ帯に出す（本人 2026-11-30「撃破したとき、右上にも中央下にも情報がでる」「中央下に統一して
+--   ほしい」。タッチの配置の幅 700 未満の画面も、帯の幅を下限まで広げて同じ帯。KaiwaObi.okibaOf）。
+--   帯にできない狭い画面（PC の、右下の部品をよけると幅が足りない窓）だけ、今までの上部の枠
 -- - 確かめる用に、枠（Panel）の Attribute に Moji（本文の文字の大きさ）・Kao（顔の一辺。出していなければ 0）・Gyo（本文の高さ）・
 --   Shita（左上の部品の下へ回したか）・Namae（名前の文字の大きさ）・NamaeOri（名前を2行に折り返したか）・Basho（置き場所。Moto・
 --   Ue・Yoko・足元の帯は Ashimoto）・Bubun（分けた数）・Ban（出している部分の番号）・Topbar（Roblox のトップバーの実際の高さ・使ってよい横の左端と右端。
@@ -289,9 +291,11 @@ local function bubunDasu(mado: Mado, ban: number)
 end
 
 -- 今の画面の、足元の帯の置き場所を決める材料。タッチの配置を出している間は、その配置の実際の画面と左下の体力の枠
--- （KaiwaObi.touchInputOf。よける部品は無い）。出していない画面（PC）は、実際の窓と右下の部品
+-- （KaiwaObi.touchInputOf。よける部品は無い）。出していない画面（PC）は、実際の窓と右下の部品。
+-- タッチで遊んでいる人は、操作ボタンを出していない間（決着の演出の勝利の会話）も、戦闘中と同じタッチの配置で決める
+-- （Ui.touchHaichi。PC の置き方で決めると、スマホは右下の部品をよけて幅が足りず、上部の枠＝右上に出る）
 local function obiInputOf(): KaiwaObi.Input
-	local placement = Ui.touchLayout().placement
+	local placement = Ui.touchHaichi()
 	if placement then
 		return KaiwaObi.touchInputOf(placement, Ui.hudLift())
 	end

@@ -7,9 +7,11 @@
 -- - タッチの配置（スマホ・タブレット）も同じ決まりで同じ帯に出す（#182 の PM判断 2026-11-29 17:15。本人「スマホとタブレット
 --   表示時、会話と情報が右上とかにでたりしてる。下の真ん中中央に統一したい」「パソコンと同じ配置でいいからね」）。材料は
 --   touchInputOf がタッチの配置の実際の画面から作る。サムスティック・操作ボタン・秘計の枚に重なっても、位置と大きさは変えない
--- - 幅は画面の幅の HabaWariai 倍を HabaMax で止める。帯の高さの範囲に掛かる右下の部品（秘計の枚・撃破数・連続撃破の帯。
---   狭い窓は右下に積む）があれば、中央のまま幅を詰めてよける。HabaMin に足りない画面は帯にしない（okibaOf が nil。呼ぶ側は
---   今までの上部の枠 KaiwaWaku で出す）
+-- - 幅は画面の幅の HabaWariai 倍を HabaMax で止める。その幅が HabaMin に足りない狭い画面は HabaMin まで広げる（本人
+--   2026-11-30「右上にも中央下にも情報がでる」「中央下に統一してほしい」。幅 700 未満のスマホも同じ帯にする。体力の枠の
+--   左端より外へは広げない）。帯の高さの範囲に掛かる右下の部品（秘計の枚・撃破数・連続撃破の帯。狭い窓は右下に積む）が
+--   あれば、中央のまま幅を詰めてよける。よけた幅が HabaMin に足りない画面は帯にしない（okibaOf が nil。呼ぶ側は今までの
+--   上部の枠 KaiwaWaku で出す。右下に部品を積む PC の狭い窓だけ）
 -- - 帯の左右の HashiWariai は地が薄れていく部分で、顔・話者の名前・本文はその内側に横に並べて中央へ寄せる（narabiOf）
 -- - 本文の文字は画面の高さの MojiWariai 倍を MojiMin〜MojiMax に収めた大きさ。顔は文字の KaoBai 倍で、本文が 1 行なら
 --   帯の高さは顔の一辺。本文は GyoMax 行までで、帯は上へ伸びる（takasaOf）。超える文は呼ぶ側が KaiwaBunkatsu で分ける
@@ -108,8 +110,8 @@ end
 -- - よける部品は入れない（PC でよける秘計の枚・撃破数・連続撃破の帯は、タッチの配置では右下に無い）。サムスティックの範囲・
 --   操作ボタン・左上の秘計の枚はよけない（重なっても、帯の位置と大きさを PC の決まりから変えない）
 -- - lift は体力の枠の上の再出撃の保護の表示の高さ（縮める前のピクセル。Ui.hudLift）で、倍率を掛ける
--- - 文字と顔の大きさ・幅の割合と上限と下限は PC と同じ値（戦闘の画面の倍率で縮めない）。幅が HabaMin に足りない画面
---   （幅 700 未満。667×375 など）は PC の狭い窓と同じく帯にしない（okibaOf が nil）
+-- - 文字と顔の大きさ・幅の割合と上限と下限は PC と同じ値（戦闘の画面の倍率で縮めない）。幅 700 未満の画面（667×375 など）
+--   も、幅を HabaMin まで広げて同じ帯にする（2026-11-30。okibaOf）
 -- ashi（足元が映る高さ）は入れない。呼ぶ側が PC と同じに足す
 function KaiwaObi.touchInputOf(layout: TouchLayout.Layout, lift: number?): Input
 	local s = layout.scale
@@ -165,7 +167,9 @@ function KaiwaObi.okibaOf(input: Input, params: Config.KaiwaObiSection?): Obi?
 			end
 		end
 		local hanbun = math.min(chuo - hidari, migi - chuo)
-		return math.floor(math.min(hanbun * 2, input.width * p.HabaWariai, p.HabaMax))
+		-- 画面の幅の割合が HabaMin に足りない狭い画面は、HabaMin まで広げる（よけた幅 hanbun は超えない）
+		local nozomi = math.max(input.width * p.HabaWariai, p.HabaMin)
+		return math.floor(math.min(hanbun * 2, nozomi, p.HabaMax))
 	end
 	local shita = moto
 	local haba = habaOf(moto)

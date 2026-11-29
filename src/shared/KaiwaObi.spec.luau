@@ -373,11 +373,25 @@ test(
 )
 
 test(
-	"タッチの配置でも、幅が HabaMin に足りない画面（幅 700 未満）は PC の狭い窓と同じく帯にしない",
+	"タッチの配置の幅 700 未満の画面も、幅を HabaMin まで広げて同じ帯にする（下の真ん中にそろえる）",
 	function()
-		expect(KaiwaObi.okibaOf((touchOf(667, 375, true)))).toBe(nil)
-		expect(KaiwaObi.okibaOf((touchOf(699, 375, true)))).toBe(nil)
-		expect((KaiwaObi.okibaOf((touchOf(700, 375, true))) :: KaiwaObi.Obi).width).toBe(P.HabaMin)
+		for _, size in { { 568, 320 }, { 640, 360 }, { 667, 375 }, { 685, 338 }, { 699, 375 }, { 700, 375 } } do
+			local input = touchOf(size[1], size[2], true)
+			local obi = KaiwaObi.okibaOf(input) :: KaiwaObi.Obi
+			expect(obi ~= nil).toBe(true)
+			expect(obi.width).toBe(P.HabaMin)
+			-- 横は画面の中央で、画面と体力の枠の左端からはみ出さない
+			expect(math.abs(obi.x + obi.width / 2 - input.width / 2) <= 0.5).toBe(true)
+			expect(obi.x >= input.tairyoku.x).toBe(true)
+			expect(obi.x + obi.width <= input.width - input.tairyoku.x).toBe(true)
+			-- 下端は体力の枠の上端の Aida 上、いちばん高い帯も画面に収まる
+			expect(obi.shita).toBe(input.tairyoku.y - P.Aida)
+			expect(obi.shita - obi.takasaMax >= 0).toBe(true)
+		end
+		-- HabaMin も入らない幅（体力の枠の左端より外へ出る）は帯にしない
+		local semai: KaiwaObi.Input =
+			{ width = 400, height = 300, tairyoku = { x = 12, y = 250, width = 200, height = 40 }, yokeru = {} }
+		expect(KaiwaObi.okibaOf(semai)).toBe(nil)
 	end
 )
 

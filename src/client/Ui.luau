@@ -385,8 +385,19 @@ function Ui.touchLayout(): TouchLayout
 	return touchLayout
 end
 
+-- 今の画面の大きさで決めたタッチの配置（操作ボタンを出していない間も、TouchControlsController が決め直すたびに覚える）
+local touchKouho: TouchLayout.Layout? = nil
+
+-- タッチで遊んでいる人の、今の画面のタッチの配置。操作ボタンを出していない間（決着の演出の勝利の会話）も返す。
+-- 足元の帯を、戦闘中と同じ場所に置くために読む（KaiwaMado。本人 2026-11-30「中央下に統一してほしい」）。
+-- タッチで遊んでいなければ nil（PC の置き方）
+function Ui.touchHaichi(): TouchLayout.Layout?
+	return touchLayout.placement or (if Ui.isTouchInput() then touchKouho else nil)
+end
+
 -- タッチの配置を切り替える。placement は今の画面の大きさで決めた配置。TouchControlsController だけが呼ぶ
 function Ui.setTouchLayout(active: boolean, placement: TouchLayout.Layout)
+	touchKouho = placement
 	local nextScale = if active then placement.scale else 1
 	local previous = touchLayout.placement
 	-- 同じ大きさでも、スマホの小さい画面かが変わって詳細の2段を置くか・固定札の置き場所か形が変われば、置き直す
