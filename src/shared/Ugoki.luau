@@ -82,6 +82,33 @@ Ugoki.KISEKI = {
 	IRO2 = { 215, 205, 255 },
 }
 
+-- 影縫いの影の輪（#207 の PM判断 2026-11-29 17:15「突き立てた足もとに影の輪を出す。暗い輪が広がって消える程度」）。DOSA の動きの
+-- 当たる時刻（utsu）に、各端末が体の足もとの地面へ暗い輪を置き、JUMYO 秒で外側の半径を HANKEI0 から HANKEI まで広げながら
+-- 消す（UgokiController。サーバーで作った直後の粒の Emit は端末に写らないので、粒は使わず端末が面を描く）。
+-- HANKEI は型の判定の半径（Config.luau の Tsuiju 節の Kata の Kojin の AnneKagenui。Ugoki.spec.luau が確かめる）、HABA は輪の幅、
+-- TOUMEI は始めの透明度（終わりは 1）、IRO は輪の色、FUCHI は輪の外側に付ける縁の幅（0 なら付けない）で IRO_FUCHI はその色
+-- （暗い地面でも輪の形が読めるよう少しだけ明るい紫）。OSOSUGI は、当たる時刻をこの秒より過ぎてから動きを知った端末は出さない秒。
+-- 見た目だけで、判定には関係しない
+Ugoki.KAGE_WA = {
+	DOSA = { AnneKagenui = true } :: { [string]: boolean },
+	JUMYO = 0.6,
+	HANKEI0 = 1.5,
+	HANKEI = 12,
+	HABA = 1.6,
+	TOUMEI = 0.2,
+	IRO = { 22, 10, 40 },
+	FUCHI = 0.25,
+	IRO_FUCHI = { 120, 80, 190 },
+	OSOSUGI = 0.25,
+}
+
+-- 持ち物を担いだまま動く人物（体の型紙の名前）と、担ぐ腕の骨（#207。餡音の団子の串は握りから先まで 2.8 あり、走りと歩きの
+-- モーションの下げた腕のままだと、先と団子が地面に潜る。リグの走りで串の先が地面の下 0.8、歩きで 1.3）。構え（KAMAE）の姿の
+-- うちこの骨だけは、歩いている・走っている間も UgokiController が書く（串を肩に担いだまま走る。足と左腕は走りのまま）
+Ugoki.KATSUGU = {
+	Anne = { RightShoulder = true, RightArm = true, RightForeArm = true, RightHand = true },
+} :: { [string]: { [string]: boolean } }
+
 -- 動きの表。fps は 1 秒のコマ数、length は秒、loop はくり返すか、utsu は当たる時刻（無い動きは nil）。
 -- 続けて当たる動き（乱舞）は utsu が最初の時刻で、utsuRetsu に全部の時刻を持つ。
 -- furi は武器の刃の軌跡を引く間（始めと終わりの秒。武器を振っている間。無い動きは引かない。#210）。
@@ -174,6 +201,12 @@ local yonda: { [Clip]: { [number]: { number } } } = {}
 
 function Ugoki.hitoOf(characterId: string): string?
 	return Ugoki.HITO[characterId]
+end
+
+-- キャラクター characterId が持ち物を担ぐ腕の骨（骨の名前 → true）。担がない人物は nil
+function Ugoki.katsuguOf(characterId: string): { [string]: boolean }?
+	local hito = Ugoki.HITO[characterId]
+	return if hito then Ugoki.KATSUGU[hito] else nil
 end
 
 -- キャラクター characterId の動き mei。無ければ nil
@@ -293,6 +326,27 @@ end
 function Ugoki.furiChuka(clip: Clip, t: number): boolean
 	local furi = clip.furi
 	return furi ~= nil and t >= furi[1] and t <= furi[2]
+end
+
+-- 動き mei（clip）を始めてから t 秒が、影の輪を出す時か（当たる時刻から OSOSUGI 秒の間。出すのは 1 回の動きに 1 度で、
+-- 数えるのは UgokiController）
+function Ugoki.kageWaNoToki(mei: string, clip: Clip, t: number): boolean
+	local utsu = clip.utsu
+	return Ugoki.KAGE_WA.DOSA[mei] == true and utsu ~= nil and t >= utsu and t <= utsu + Ugoki.KAGE_WA.OSOSUGI
+end
+
+-- 影の輪を出してから keika 秒の、外側の半径・内側の半径・透明度。消えた後は nil。
+-- 半径は始めに速く広がって終わりで緩み、透明度は終わりへ向けて速く上がる
+function Ugoki.kageWaOf(keika: number): (number?, number?, number?)
+	local def = Ugoki.KAGE_WA
+	if keika < 0 or keika >= def.JUMYO then
+		return nil, nil, nil
+	end
+	local wari = keika / def.JUMYO
+	local soto = def.HANKEI0 + (def.HANKEI - def.HANKEI0) * (1 - (1 - wari) * (1 - wari))
+	local uchi = math.max(soto - def.HABA, 0)
+	local toumei = def.TOUMEI + (1 - def.TOUMEI) * wari * wari
+	return soto, uchi, toumei
 end
 
 -- くり返さない動き clip を始めてから t 秒の重み（0〜1）。IRI 秒で入り、終わりの DE 秒で抜ける。範囲の外は 0

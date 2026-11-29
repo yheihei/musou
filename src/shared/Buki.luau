@@ -37,6 +37,7 @@ Buki.ids = {
 	"Sensu",
 	"Aikuchi",
 	"Kagizume",
+	"Dango",
 }
 
 -- 下忍の体が持つ武器のモデルの ID（#142）。軍とクランによらず同じ。試験の上忍と首領も持つ（#143）。武器種（bukishuOf）は無い
@@ -79,9 +80,14 @@ Buki.names = {
 	-- 指の先へ伸びて先が下へ曲がる 3 本の爪（板の先から約 1.4）の見た目だけのモデル。同じモデルを両手に付けるのは付いてくる人物の
 	-- 紫苑だけ（Characters.luau の teBuki と hidariBuki）で、武器種は無い
 	Kagizume = "鉤爪",
+	-- 餡音の団子の串（NINJAMCP の Dango。#207 の PM判断 2026-11-29 17:15「素手に見え、突き・払いが読めない」）。竹の串に、公式の絵と
+	-- 同じ並びで手の側から緑・白・桃の団子 3 つ（1 つの太さ 0.62。握りから串の先まで 2.8。見て分かるよう実物より大きめ）の
+	-- 見た目だけのモデル。右手に持たせるのは付いてくる人物の餡音だけ（Characters.luau の teBuki）で、武器種は無い
+	Dango = "団子",
 } :: { [string]: string }
 
--- 刃の軌跡（端末が振りの間だけ引く Trail。UgokiController）の両端にする、武器の Handle の子の Attachment の名前（刃の根元と切っ先）
+-- 刃の軌跡（端末が振りの間だけ引く Trail。UgokiController）の両端にする、武器の Handle の子の Attachment の名前（刃の根元と切っ先）。
+-- 後ろに同じ文字を付けた組（KisekiMoto1 と KisekiSaki1 など）も 1 本ずつ引く（鉤爪の爪ごとの線、団子の串の突きの帯）
 Buki.KISEKI_MOTO = "KisekiMoto"
 Buki.KISEKI_SAKI = "KisekiSaki"
 
@@ -227,6 +233,15 @@ Buki.boneMigi = {
 		ichi = 0.45,
 		migi = vector.cross(MIGI_YUBI, -MIGI_HIRA),
 		ue = -MIGI_HIRA,
+		mae = MIGI_YUBI,
+	},
+	-- 団子の串（#207）は手の続きに持つ: 串の伸びる向き（mae）が指の向き。餡音の動き（UgokiAnne.luau）の右手の向きが
+	-- 「指の向き = 串の先」で作ってあるのに合わせた（突きは指を前へ、払いは指を左から右へ、影縫いは指を下へ）。
+	-- モデルの X 軸（migi）は掌の向く向きで、突きの帯の両端（KisekiMoto2・KisekiSaki2）がこの軸に並ぶ（突きでは掌が横を向くので帯が水平になる）
+	Dango = {
+		ichi = 0.5,
+		migi = MIGI_HIRA,
+		ue = vector.cross(MIGI_HIRA, MIGI_YUBI),
 		mae = MIGI_YUBI,
 	},
 } :: { [string]: BoneMount }

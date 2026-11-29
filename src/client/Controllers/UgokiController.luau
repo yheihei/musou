@@ -8,11 +8,16 @@
 -- - 型の動きは全身に書く。付いてくる人物の攻撃は、歩いている間は上半身にだけ書く（足は下で流れている走りのまま）
 -- - 構え（Ugoki.KAMAE）は合図なしで、立って止まっていて、行動のモーションが流れていない間だけくり返す（止まっている速さと
 --   行動の重みの境は Config.luau の Taiki 節と同じ）
+-- - 持ち物を担ぐ人物（Ugoki.KATSUGU。餡音の団子の串。#207）は、構えの姿のうち担ぐ腕の骨だけを、歩いている・走っている間も
+--   書く（走りのモーションのままだと、下げた腕の先で串が地面に潜る）
 -- - のけぞり・ダウンなどの反応のモーション（優先度が Action 以上）が流れている間は、何も書かずに譲る
 -- - 武器に刃の根元と切っ先の Attachment（Buki.KISEKI_MOTO・KISEKI_SAKI）がある人物は、動きの furi の間だけ、その間に
 --   白い帯（Trail）を引く（#210。自分の画面にだけ作る。見た目の値は Ugoki.KISEKI）
+-- - 影縫い（Ugoki.KAGE_WA の DOSA の動き）は、当たる時刻に体の足もとの地面へ暗い輪を置き、広げながら消す（#207。自分の画面に
+--   だけ作る。粒は使わず、透明な台に穴のある円柱の面を付ける。大きさと透明度は Ugoki.kageWaOf）
 -- - 確かめる用に、自分の画面の workspace.UgokiKiroku の Attribute に、動きを書き始めた回数を「<キャラクター ID>_<動き>」で、
---   軌跡を出し始めた回数を「<キャラクター ID>_Kiseki」で書く
+--   軌跡を出し始めた回数を「<キャラクター ID>_Kiseki」で、影の輪を出した回数を「<キャラクター ID>_Kage」で書く。
+--   今出ている影の輪は workspace.UgokiKiroku の子の Part（KageWa）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -32,6 +37,10 @@ local KIROKU_FOLDER = "UgokiKiroku"
 local SAGASU_KANKAKU = 1
 -- 軌跡の両端がこれ（スタッド）より近ければ、細い線の軌跡としてカメラへ向ける
 local KISEKI_HOSOI = 0.3
+-- 影の輪の台の名前と、輪の面の厚み・地面から浮かせる高さ（スタッド）
+local KAGE_WA = "KageWa"
+local KAGE_ATSUMI = 0.06
+local KAGE_UKASU = 0.12
 -- 骨の並びの中の、腰と脚の骨（歩いている間の攻撃では書かない）
 local KAHANSHIN: { [string]: boolean } = {
 	Hips = true,
@@ -55,6 +64,8 @@ type Entry = {
 	-- 構えの度合いと、立って止まっている度合い（0〜1）
 	kamae: number,
 	tachi: number,
+	-- 持ち物を担ぐ腕の度合い（0〜1。立っている間は動いていても 1 へ寄せる。担がない人物は 0 のまま）
+	katsugu: number,
 	-- 今の（か、やめた直後の）動きと、始めた時刻・今の秒・度合い
 	clip: Ugoki.Clip?,
 	at: number?,
@@ -65,12 +76,23 @@ type Entry = {
 	kiseki: { Trail }?,
 	kisekiTry: number,
 	furu: boolean,
+	-- 影の輪を出した（か、出さないと決めた）動きの始めた時刻
+	kageAt: number?,
+}
+
+-- 出ている影の輪。dai は透明な台、wa は輪の面、fuchi は外側の縁（付けない設定なら nil）、hajime は出した時刻（os.clock）
+type KageWa = {
+	dai: Part,
+	wa: CylinderHandleAdornment,
+	fuchi: CylinderHandleAdornment?,
+	hajime: number,
 }
 
 -- 体ごとの状態。弱い参照の表にすると、体が workspace にあっても途中で捨てられて度合いが 0 へ戻る（2026-11-23 の Studio で、
 -- 攻撃 1 回に書き始めが 2 回数えられた）。強い参照で持ち、workspace から外れた体を katazukeru で外す
 local entries: { [Model]: Entry } = {}
 local kiroku: Folder? = nil
+local kageWa: { KageWa } = {}
 local kamaeAtai: { number } = table.create(Ugoki.ATAI, 0)
 local dosaAtai: { number } = table.create(Ugoki.ATAI, 0)
 
@@ -224,6 +246,78 @@ local function kisekiWoAwaseru(entry: Entry, model: Model, characterId: string, 
 	end
 end
 
+-- 影の輪の面を 1 枚、台 dai に付ける（円柱の面は Z が軸なので寝かせる）
+local function kageNoMen(dai: Part, iro: { number }): CylinderHandleAdornment
+	local men = Instance.new("CylinderHandleAdornment")
+	men.Height = KAGE_ATSUMI
+	men.CFrame = CFrame.Angles(math.rad(90), 0, 0)
+	men.Color3 = Color3.fromRGB(iro[1], iro[2], iro[3])
+	men.AlwaysOnTop = false
+	men.ZIndex = 0
+	men.Adornee = dai
+	men.Parent = dai
+	return men
+end
+
+-- 影の輪 wa を、出してから keika 秒の大きさと透明度にする。消える時刻を過ぎていたら false
+local function kageWoAwaseru(wa: KageWa, keika: number): boolean
+	local soto, uchi, toumei = Ugoki.kageWaOf(keika)
+	if not soto or not uchi or not toumei then
+		return false
+	end
+	local fuchi = wa.fuchi
+	local haba = if fuchi then math.min(Ugoki.KAGE_WA.FUCHI, soto - uchi) else 0
+	wa.wa.Radius = soto - haba
+	wa.wa.InnerRadius = uchi
+	wa.wa.Transparency = toumei
+	if fuchi then
+		fuchi.Radius = soto
+		fuchi.InnerRadius = soto - haba
+		fuchi.Transparency = toumei
+	end
+	return true
+end
+
+-- 体の足もとの地面（体の中心から腰の高さの分だけ下）に影の輪を置く（#207。自分の画面にだけ）
+local function kageWoDasu(root: BasePart, humanoid: Humanoid, now: number)
+	local folder = kiroku
+	if not folder then
+		return
+	end
+	local ichi = root.Position
+	local dai = Instance.new("Part")
+	dai.Name = KAGE_WA
+	dai.Anchored = true
+	dai.CanCollide = false
+	dai.CanQuery = false
+	dai.CanTouch = false
+	dai.CastShadow = false
+	dai.Transparency = 1
+	dai.Size = Vector3.new(1, KAGE_ATSUMI, 1)
+	dai.CFrame = CFrame.new(ichi.X, ichi.Y - root.Size.Y / 2 - humanoid.HipHeight + KAGE_UKASU, ichi.Z)
+	local def = Ugoki.KAGE_WA
+	local wa: KageWa = {
+		dai = dai,
+		wa = kageNoMen(dai, def.IRO),
+		fuchi = if def.FUCHI > 0 then kageNoMen(dai, def.IRO_FUCHI) else nil,
+		hajime = now,
+	}
+	kageWoAwaseru(wa, 0)
+	dai.Parent = folder
+	table.insert(kageWa, wa)
+end
+
+-- 出ている影の輪を広げ、消える時刻を過ぎた輪を片づける
+local function kageWoSusumeru(now: number)
+	for index = #kageWa, 1, -1 do
+		local wa = kageWa[index]
+		if not kageWoAwaseru(wa, now - wa.hajime) then
+			wa.dai:Destroy()
+			table.remove(kageWa, index)
+		end
+	end
+end
+
 local function step(model: Model, characterId: string, serverNow: number, now: number, dt: number)
 	local entry = entries[model]
 	if not entry then
@@ -232,6 +326,7 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 			scale = 1,
 			kamae = 0,
 			tachi = 0,
+			katsugu = 0,
 			t = 0,
 			dosa = 0,
 			zenshin = true,
@@ -290,6 +385,17 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 		clip ~= nil and current.at ~= nil and not yuzuru and Ugoki.furiChuka(clip, current.t),
 		now
 	)
+	-- 影縫いの影の輪は、当たる時刻に 1 回の動きに 1 度だけ（遅れて知った動きと、のけぞりなどへ譲っている間は出さない）
+	if clip and type(mei) == "string" and current.at ~= nil and current.kageAt ~= current.at then
+		local utsu = clip.utsu
+		if Ugoki.KAGE_WA.DOSA[mei] and utsu and current.t >= utsu then
+			current.kageAt = current.at
+			if not yuzuru and Ugoki.kageWaNoToki(mei, clip, current.t) then
+				kageWoDasu(root, humanoid, now)
+				kazoeru(characterId, "Kage")
+			end
+		end
+	end
 
 	-- 構え
 	local kamae = Ugoki.clipOf(characterId, Ugoki.KAMAE)
@@ -297,13 +403,18 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 	current.tachi = yoseru(current.tachi, if tomaru then 1 else 0, dt / Config.Taiki.Byo)
 	local kamaeMokuhyo = if kamae and tomaru and not yuzuru then 1 else 0
 	current.kamae = yoseru(current.kamae, kamaeMokuhyo, dt / Ugoki.KAMAE_IRI)
+	-- 持ち物を担ぐ腕は、動いていても立っている間は構えの姿のまま
+	local katsuguHone = Ugoki.katsuguOf(characterId)
+	local katsuguMokuhyo = if katsuguHone and kamae and tatsu and not yuzuru then 1 else 0
+	current.katsugu = yoseru(current.katsugu, katsuguMokuhyo, dt / Ugoki.KAMAE_IRI)
 
 	local dosaClip = current.clip
 	local kamaeOmomi, dosaOmomi = current.kamae, if dosaClip then current.dosa else 0
-	if kamaeOmomi <= 0 and dosaOmomi <= 0 then
+	local katsuguOmomi = if katsuguHone and current.katsugu > kamaeOmomi then current.katsugu else 0
+	if kamaeOmomi <= 0 and dosaOmomi <= 0 and katsuguOmomi <= 0 then
 		return
 	end
-	if kamae and kamaeOmomi > 0 then
+	if kamae and (kamaeOmomi > 0 or katsuguOmomi > 0) then
 		Ugoki.yomu(kamae, now, kamaeAtai)
 	end
 	if dosaClip and dosaOmomi > 0 then
@@ -314,8 +425,13 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 	local ashi = if current.zenshin then 1 else current.tachi
 	for index, bone in bones do
 		local transform = bone.Transform
-		if kamaeOmomi > 0 then
-			transform = transform:Lerp(transformOf(kamaeAtai, index, scale), kamaeOmomi)
+		local kamaeNoOmomi = if katsuguHone
+				and katsuguOmomi > 0
+				and katsuguHone[bone.Name]
+			then katsuguOmomi
+			else kamaeOmomi
+		if kamaeNoOmomi > 0 then
+			transform = transform:Lerp(transformOf(kamaeAtai, index, scale), kamaeNoOmomi)
 		end
 		if dosaOmomi > 0 then
 			local omomi = if KAHANSHIN[bone.Name] then dosaOmomi * ashi else dosaOmomi
@@ -357,6 +473,7 @@ function UgokiController.start()
 		local now = os.clock()
 		subete(workspace:FindFirstChild(KOTAI_FOLDER), serverNow, now, dt)
 		subete(workspace:FindFirstChild(Tsuiju.FOLDER), serverNow, now, dt)
+		kageWoSusumeru(now)
 		katazukeru()
 	end)
 end

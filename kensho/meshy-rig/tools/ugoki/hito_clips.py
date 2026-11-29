@@ -910,13 +910,17 @@ def yui(h):
 # ===== 餡音（伊賀・団子の串・影縫い・陽気でお調子者）=====
 def anne(h):
     M = h.mukeru
-    # 立ち: 団子の串を右肩に担ぎ、左手を腰に当て、腰を振って立つ
+    # 右手に団子の串（#207 の PM判断 2026-11-29 17:15。Buki.luau の boneMigi の Dango。串の伸びる向き = 指の向き）。右手の向き r は
+    # (串の先の向き, 掌の向く向き)。握りから先まで 2.8 スタッド（体の高さの半分ほど）あるので、団子が頭と地面に入らない向きにする。
+    # 突きと払いは振りの間（furi）だけ軌跡を引く（串に沿う帯と、先を掌の向く向きに横切る帯。UgokiController）
+    # 立ち: 団子の串を右肩に担ぎ（先は上・外・少し後ろ。団子が頭の右に出る）、左手を腰に当て、腰を振って立つ
+    KATSUGU = ((0.5, 0.78, -0.37), (-0.8, 0.55, 0.15))
     tachi = M(dict(
         hx=0.04, hroll=5, hdroll=-8, croll=-3,
         ro=0.16, ru=0.02, rf=0.36, relb=20, relbz=0.0,
         lo=0.42, lu=-0.6, lf=0.0, lelb=85, lelbz=0.7,
         lgy=10, rgy=22, rgf=0.06, rgo=0.04,
-    ), l=KOSHI)
+    ), r=KATSUGU, l=KOSHI)
     # 攻撃（1.0 秒、0.3 で当たる）。跳ねて串を頭の上へ掲げ、片足を上げて相手の足もとの影へ投げつけ（影縫い）、跳ね起きて串を掲げる
     haneru = M(P(
         tachi, hx=0.0, hroll=0, hy=0.05, hdroll=0, hdpitch=-6, croll=0,
@@ -968,7 +972,7 @@ def anne(h):
         K(0.3, t_tsuku),
         K(0.38, t_tsuku, hz=0.2, hy=-0.19),
         K(0.6, tachi),
-    ], utsu=0.3, fps=30, memo="餡音の通常 1 段目（AnneTsuki）。ぴょんと跳ねて串を腰へ引き、右足から着地して真っすぐ前へ突く")
+    ], utsu=0.3, fps=30, furi=(0.15, 0.36), memo="餡音の通常 1 段目（AnneTsuki）。ぴょんと跳ねて串を腰へ引き、右足から着地して真っすぐ前へ突く")
 
     # 2 段目（AnneHarai。0.7 秒、0.25 で当たる）。串を左肩の前へ回し、左から右へ大きな弧で払って、跳ねて戻る
     h_tame = M(P(
@@ -998,10 +1002,10 @@ def anne(h):
         K(0.35, h_nuki),
         K(0.52, h_haneru),
         K(0.7, tachi),
-    ], utsu=0.25, fps=30, memo="餡音の通常 2 段目（AnneHarai）。串を左肩の前へ回し、左から右へ大きな弧で払って、跳ねて戻る")
+    ], utsu=0.25, fps=30, furi=(0.11, 0.4), memo="餡音の通常 2 段目（AnneHarai）。串を左肩の前へ回し、左から右へ大きな弧で払って、跳ねて戻る")
 
     # チャージ（AnneKagenui。1.3 秒、0.6 で当たる）。沈んで高く跳び、両手で串を頭の上へ掲げ、着地と一緒に足もとの影へ
-    # 突き立てる（影縫い）。跳ね起きて串を掲げる
+    # 突き立てる（影縫い）。跳ね起きて串を掲げる。当たる時刻に、各端末が足もとへ影の輪を出す（Ugoki.luau の KAGE_WA）
     g_shizumu = M(P(
         sugu, hy=-0.3, hpitch=14, hdpitch=4,
         ro=-0.2, ru=-0.4, rf=0.5, relb=50, relbz=0.0,
@@ -1021,11 +1025,13 @@ def anne(h):
         lo=-0.04, lu=0.14, lf=0.92, lelb=60, lelbz=0.0,
         lgu=0.2, rgu=0.18, lgf=0.04, rgf=-0.06, lgp=30, rgp=30, lgo=0.08, rgo=0.08,
     ), r=MAE_SHITA, l=MAE_SHITA)
-    shita = ((0, -1, 0.2), (-1, 0, 0))
+    # 突き立てる姿は、串の先だけが前の地面に入る高さと向きにする（串を真下へ向けて手を地面まで下ろすと、団子が 3 つとも地面に潜る）。
+    # 手は握りから先までの長さの分だけ地面から離し、串を前下へ斜めに立てる。左手は右手のすぐ横に添える
+    shita = ((0, -0.8, 0.6), (-1, 0, 0))
     g_sasu = M(P(
-        sugu, hy=-0.56, hz=0.02, hpitch=34, cpitch=22, hdpitch=10,
-        ro=-0.12, ru=-0.8, rf=0.5, relb=40, relbz=0.0,
-        lo=-0.12, lu=-0.74, lf=0.5, lelb=40, lelbz=0.0,
+        sugu, hy=-0.31, hz=0.04, hpitch=28, cpitch=18, hdpitch=8,
+        ro=-0.2, ru=-0.4, rf=0.8, relb=40, relbz=0.0,
+        lo=-0.2, lu=-0.36, lf=0.76, lelb=40, lelbz=0.0,
         lgo=0.16, rgo=0.16, rgf=0.0, lgy=20, rgy=24, lgp=20, rgp=20,
     ), r=shita, l=shita)
     g_haneoki = M(P(
@@ -1040,8 +1046,8 @@ def anne(h):
         K(0.48, g_tobu, hy=0.36, lgu=0.5, rgu=0.46, cpitch=-16),
         K(0.54, g_furu),
         K(0.6, g_sasu),
-        K(0.7, g_sasu, hy=-0.58, hpitch=36),
-        K(0.9, g_sasu, hy=-0.54),
+        K(0.7, g_sasu, hy=-0.33, hpitch=30),
+        K(0.9, g_sasu, hy=-0.3),
         K(1.08, g_haneoki),
         K(1.3, tachi),
     ], utsu=0.6, fps=30, memo="餡音のチャージ（AnneKagenui）。沈んで高く跳び、両手で串を頭の上へ掲げ、着地と一緒に足もとの影へ突き立てる（影縫い）。跳ね起きて串を掲げる")

@@ -367,3 +367,27 @@ test(
 		expect(mine.y > 0.09).toBe(true)
 	end
 )
+
+test(
+	"団子の串は手の続きに握る: 串の伸びる向きが指の向き、突きの帯の並ぶ X 軸が掌の向く向き（#207）",
+	function()
+		local mount = Buki.boneMountOf("Dango") :: Buki.BoneMount
+		expect(mount ~= nil).toBe(true)
+		for _, axis in { mount.migi, mount.ue, mount.mae } do
+			expect(vector.magnitude(axis)).toBeNear(1, 1e-5)
+		end
+		expect(vector.dot(mount.migi, mount.ue)).toBeNear(0, 1e-5)
+		expect(vector.dot(mount.ue, mount.mae)).toBeNear(0, 1e-5)
+		expect(vector.magnitude(vector.cross(mount.mae, mount.ue) - mount.migi)).toBeNear(0, 1e-5)
+		-- 串の伸びる向き（mae）は指の向き（+Y）
+		expect(mount.mae.y).toBeNear(1, 1e-5)
+		-- X 軸（migi）は、指にも親指（-X, -Z の側）にも直交する = 掌の向く向き
+		local oyayubi = vector.create(-math.sqrt(0.5), 0, -math.sqrt(0.5))
+		expect(vector.dot(mount.migi, oyayubi)).toBeNear(0, 1e-5)
+		expect(mount.migi.y).toBeNear(0, 1e-5)
+		expect(Buki.names.Dango).toBe("団子")
+		-- 見た目は部品のモデルのまま（Meshy のメッシュへ差し替えない）。武器種も無い
+		expect(Buki.mitame.Dango).toBe(nil)
+		expect(Buki.bukishuOf.Dango).toBe(nil)
+	end
+)

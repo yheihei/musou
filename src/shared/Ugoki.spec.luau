@@ -444,3 +444,82 @@ test("紫苑の型は、当たる時刻を含む間だけ爪の軌跡を引く�
 	end
 	expect((Ugoki.clipOf("KariShion", Ugoki.KAMAE) :: Ugoki.Clip).furi).toBe(nil)
 end)
+
+test(
+	"餡音の突きと払いは、当たる時刻を含む間だけ串の軌跡を引く。影縫い・構え・単発の攻撃は引かない（#207）",
+	function()
+		for _, mei in { "AnneTsuki", "AnneHarai" } do
+			local clip = Ugoki.clipOf("KariAnne", mei) :: Ugoki.Clip
+			local furi = clip.furi :: { number }
+			expect(furi ~= nil).toBe(true)
+			expect(furi[1] >= 0 and furi[2] <= clip.length and furi[1] < furi[2]).toBe(true)
+			expect(Ugoki.furiChuka(clip, clip.utsu :: number)).toBe(true)
+			expect(Ugoki.furiChuka(clip, furi[1] - 0.01)).toBe(false)
+			expect(Ugoki.furiChuka(clip, furi[2] + 0.01)).toBe(false)
+		end
+		for _, mei in { "AnneKagenui", Ugoki.KOGEKI, Ugoki.KAMAE } do
+			expect((Ugoki.clipOf("KariAnne", mei) :: Ugoki.Clip).furi).toBe(nil)
+		end
+	end
+)
+
+test(
+	"串を担ぐ腕の骨は餡音の右腕だけ。ほかの人物は動いている間に構えの腕を書かない（#207）",
+	function()
+		local hone = Ugoki.katsuguOf("KariAnne") :: { [string]: boolean }
+		local narabi: { string } = {}
+		for name in hone do
+			expect(table.find(Ugoki.BONES, name) ~= nil).toBe(true)
+			table.insert(narabi, name)
+		end
+		table.sort(narabi)
+		expect(narabi).toEqual({ "RightArm", "RightForeArm", "RightHand", "RightShoulder" })
+		expect(Ugoki.clipOf("KariAnne", Ugoki.KAMAE) ~= nil).toBe(true)
+		for _, id in { "KariRei", "KariYui", "KariShion", "KariSakuya", "KariKohaku", "KariGanzi", "Jin" } do
+			expect(Ugoki.katsuguOf(id)).toBe(nil)
+		end
+	end
+)
+
+test(
+	"影縫いの影の輪は、餡音のチャージの当たる時刻から短い間だけ出し、判定の半径まで広がって消える（#207）",
+	function()
+		local def = Ugoki.KAGE_WA
+		local kagenui = Ugoki.clipOf("KariAnne", "AnneKagenui") :: Ugoki.Clip
+		local utsu = kagenui.utsu :: number
+		expect(Ugoki.kageWaNoToki("AnneKagenui", kagenui, utsu - 0.01)).toBe(false)
+		expect(Ugoki.kageWaNoToki("AnneKagenui", kagenui, utsu)).toBe(true)
+		expect(Ugoki.kageWaNoToki("AnneKagenui", kagenui, utsu + def.OSOSUGI)).toBe(true)
+		expect(Ugoki.kageWaNoToki("AnneKagenui", kagenui, utsu + def.OSOSUGI + 0.01)).toBe(false)
+		-- 輪を出す動きは影縫いだけ（突き・払い・ほかの人物のチャージでは出さない）
+		for mei in def.DOSA do
+			expect(mei).toBe("AnneKagenui")
+		end
+		local tsuki = Ugoki.clipOf("KariAnne", "AnneTsuki") :: Ugoki.Clip
+		expect(Ugoki.kageWaNoToki("AnneTsuki", tsuki, tsuki.utsu :: number)).toBe(false)
+		local mawari = Ugoki.clipOf("KariRei", "ReiMawari") :: Ugoki.Clip
+		expect(Ugoki.kageWaNoToki("ReiMawari", mawari, mawari.utsu :: number)).toBe(false)
+		-- 広がる先は型の判定の半径
+		local shape = YONIN.KariAnne.AnneKagenui.Hits[1].Shape :: any
+		expect(shape.Kind).toBe("Ring")
+		expect(def.HANKEI).toBe(shape.Radius)
+		-- 始めは足もとの小さい輪、外側は広がり続け、透明度は上がり続けて、JUMYO 秒で消える
+		local soto0, uchi0, toumei0 = Ugoki.kageWaOf(0)
+		expect(soto0).toBe(def.HANKEI0)
+		expect(uchi0).toBe(math.max(def.HANKEI0 - def.HABA, 0))
+		expect(toumei0).toBe(def.TOUMEI)
+		local maeSoto, maeToumei = soto0 :: number, toumei0 :: number
+		for i = 1, 11 do
+			local soto, uchi, toumei = Ugoki.kageWaOf(def.JUMYO * i / 12)
+			local s, u, t = soto :: number, uchi :: number, toumei :: number
+			expect(s > maeSoto and s <= def.HANKEI).toBe(true)
+			expect(t > maeToumei and t < 1).toBe(true)
+			expect(u >= 0 and u < s).toBe(true)
+			maeSoto, maeToumei = s, t
+		end
+		expect(maeSoto > def.HANKEI * 0.95).toBe(true)
+		expect((Ugoki.kageWaOf(def.JUMYO))).toBe(nil)
+		expect((Ugoki.kageWaOf(-0.01))).toBe(nil)
+		expect(def.FUCHI >= 0 and def.FUCHI < def.HABA).toBe(true)
+	end
+)

@@ -429,6 +429,8 @@ local definitions: { [string]: Character } = {
 		clan = "Iga",
 		playable = false,
 		buki = "Ninjato",
+		-- 右手に団子の串を持つ（#207。付いてくる人物の体に付ける。Config の Tsuiju 節の Kata の Buki）
+		teBuki = "Dango",
 		kari = true,
 		initial = "餡",
 	},

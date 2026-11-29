@@ -49,8 +49,13 @@ test(
 					and id ~= "KariYui"
 					and id ~= "KariRei"
 					and id ~= "KariShion"
+					and id ~= "KariAnne"
 			)
 		end
+		-- 餡音は右手に団子の串（#207）
+		expect(Characters.teBukiOf("KariAnne")).toBe("Dango")
+		expect(Characters.hidariBukiOf("KariAnne")).toBe(nil)
+		expect(Buki.isBuki("Dango")).toBe(true)
 		expect(Characters.teBukiOf("KariYui")).toBe("Sensu")
 		expect(Characters.teBukiOf("KariRei")).toBe("Aikuchi")
 		expect(Buki.isBuki("Aikuchi")).toBe(true)
