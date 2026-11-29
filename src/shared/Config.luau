@@ -9792,8 +9792,9 @@ local Config: Config = {
 			-- 陣からこの距離（体の縁まで）の敵軍の下忍へ自分から近づく（Butai の SemeHani 16 の代わり。上忍の AggroRange 50 に
 			-- 寄せるが、部隊から離れすぎないよう 40）
 			SemeHani = 40,
-			-- 右手に武器のモデル（Characters.teBukiOf）を持たせる人物。アトザは伊賀1 と同じとげ付きの棍棒（Club）、結は扇子（Sensu。#208）
-			Buki = { Atoza = true, KariYui = true },
+			-- 右手に武器のモデル（Characters.teBukiOf）を持たせる人物。アトザは伊賀1 と同じとげ付きの棍棒（Club）、結は扇子（Sensu。#208）、
+			-- 令は逆手の匕首（Aikuchi。#210）
+			Buki = { Atoza = true, KariYui = true, KariRei = true },
 			-- 人物ごとの型（ここに ID のある人物はこの型、無ければ Kata 節の Kojin の型。Tsuiju.kataListOf）。Kata 節の Kojin は
 			-- 敵軍の将の型の入れ物（はめ抜けの無双・上忍どうしの見た目の型などの決まりが掛かる）なので、味方の人物の型は分けて置く
 			Kojin = {

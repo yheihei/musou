@@ -643,125 +643,143 @@ def ganzi(h):
 
 
 # ===== 令（伊賀・匕首・里を守る立場）=====
+def sakate(saki, ude):
+    """逆手に握った右手の向き（Buki.luau の boneMigi の Aikuchi。切っ先が小指の側 = 親指の逆へ出る）。saki は切っ先を向けたい向き、
+    ude は指（拳）のおおよその向き（o 外・u 上・f 前。saki と平行にしない）。指は saki に直交させ、掌は指と親指の側（切っ先の逆）から決める"""
+
+    def norm3(v):
+        n = sum(x * x for x in v) ** 0.5
+        return tuple(x / n for x in v)
+
+    b = norm3(saki)
+    d = sum(x * y for x, y in zip(ude, b))
+    f = norm3(tuple(x - d * y for x, y in zip(ude, b)))
+    # 掌 = 指 × 親指の側（ken と同じ）。親指の側は切っ先の逆
+    hira = (f[2] * b[1] - f[1] * b[2], f[0] * b[2] - f[2] * b[0], f[1] * b[0] - f[0] * b[1])
+    return (f, hira)
+
+
 def rei(h):
     M = h.mukeru
-    # 立ち: 膝を落として足を開き、逆手の匕首を胸の前に、左腕を後ろへ広げて背の者をかばう
+    # 右手に逆手の匕首（#210 の本人の試遊 2026-11-29「何やってるか明確になるようにモーションと武器再検討して」）。右手の向きは
+    # sakate(切っ先の向き, 拳のおおよその向き)。振りの間は切っ先を外・下へ向け、刃の根元から切っ先までの帯（軌跡）が上からも横からも見える
+    # 立ち: 膝を落として足を開き、逆手の匕首を胸の前に横たえ（切っ先は左前）、左腕を後ろへ広げて背の者をかばう
     tachi = M(dict(
         hy=-0.07, hyaw=-14, cyaw=-6, hpitch=3, hdpitch=2,
-        ro=-0.12, ru=-0.32, rf=0.62, relb=55, relbz=0.2,
+        ro=-0.02, ru=-0.24, rf=0.62, relb=55, relbz=0.2,
         lo=0.6, lu=-0.62, lf=-0.22, lelb=20, lelbz=1.0,
         lgo=0.1, rgo=0.08, lgf=0.12, rgf=-0.1, rgy=24, lgy=6,
-    ), r=((-1, 0.2, 0.1), (0, -0.2, -1)), l=((0.5, -0.8, -0.2), (0, 0, -1)))
-    # 攻撃（1.0 秒、0.3 で当たる）。左腕で受けを作って踏み込み、逆手の匕首を左肩の前から右へ横に薙ぎ、すぐ守りへ戻る
+    ), r=sakate((-0.8, -0.25, 0.55), (-0.2, 0.6, 0.6)), l=((0.5, -0.8, -0.2), (0, 0, -1)))
+    uke = ((-0.8, 0.6, 0), (0, 0, 1))  # 受けの左手
+    # 攻撃（1.0 秒、0.3 で当たる。型を出さない設定の間だけ）。左腕で受けを作って踏み込み、逆手の匕首を右から左へ横に斬り、すぐ守りへ戻る
     tame = M(P(
-        tachi, hyaw=6, cyaw=30, hy=-0.1,
-        ro=-0.74, ru=0.02, rf=0.42, relb=65,
+        tachi, hyaw=-24, cyaw=-34, hy=-0.1,
+        ro=0.8, ru=0.1, rf=0.1, relb=70, relbz=0.6,
         lo=-0.05, lu=-0.1, lf=0.66, lelb=50, lelbz=0.0,
-    ), r=((-0.9, 0.2, -0.3), (0, -1, 0)), l=((-0.8, 0.6, 0), (0, 0, 1)))
+    ), r=sakate((0.6, -0.4, -0.7), (1, 0.3, -0.1)), l=uke)
     kiru = M(P(
-        tachi, hyaw=-24, cyaw=-34, hy=-0.11, hz=0.12, hpitch=8,
-        ro=0.42, ru=0.06, rf=0.9, relb=70,
+        tachi, hyaw=0, cyaw=16, hy=-0.14, hz=0.12, hpitch=8,
+        ro=0.0, ru=0.0, rf=0.95, relb=65, relbz=0.0,
         lo=0.55, lu=-0.45, lf=-0.2,
         rgf=0.26, rgy=10, lgp=18,
-    ), r=((0.3, 0.1, 1), (0, -1, 0)))
-    nuki = M(P(kiru, hyaw=-30, cyaw=-52, ro=0.86, ru=-0.04, rf=0.42), r=SOTO_SHITA)
-    modoru = P(tachi, hz=0.08, rgf=0.2, hy=-0.09, ro=0.05, ru=-0.12, rf=0.56)
+    ), r=sakate((-0.35, -0.6, 0.72), (0, 0.6, 0.6)))
+    nuki = M(P(kiru, hyaw=10, cyaw=46, ro=-0.7, ru=-0.1, rf=0.5), r=sakate((-0.75, -0.3, -0.6), (-0.6, 0.5, 0.3)))
     kogeki = Clip("Kogeki", 1.0, [
         K(0.0, tachi),
         K(0.15, tame),
         K(0.3, kiru),
         K(0.42, nuki),
-        K(0.62, modoru),
+        K(0.62, nuki, hy=-0.1, ru=-0.14),
         K(1.0, tachi),
-    ], utsu=0.3, fps=30, memo="令の攻撃。左腕で受けを作って踏み込み、逆手の匕首を左肩の前から右へ横に薙ぎ、すぐ守りへ戻る")
-    # ----- 型（#207 の本人の試遊 2026-11-29「あまり攻撃しない。ハヤテぐらい頑張ってほしい。モーションもしょぼい」）-----
-    # 型は Config.luau の Tsuiju 節の Kata の Kojin。動きの名前は型 ID と同じ。単発の攻撃（Kogeki）より大きく、腰と足で振る
-    uke = ((-0.8, 0.6, 0), (0, 0, 1))  # 受けの左手
-    # 1 段目（ReiNagi。0.6 秒、0.3 で当たる）。右へ大きく引いて沈み、右足を踏み込んで、逆手の匕首を右から左へ水平に薙ぐ
+    ], utsu=0.3, fps=30, furi=(0.15, 0.48), memo="令の攻撃。左腕で受けを作って踏み込み、逆手の匕首を右から左へ横に斬り、すぐ守りへ戻る")
+    # ----- 型（#207・#210）-----
+    # 型は Config.luau の Tsuiju 節の Kata の Kojin。動きの名前は型 ID と同じ。秒・当たりは #207 のまま、振りかぶりと振り抜きを大きくする
+    # 1 段目（ReiNagi。0.6 秒、0.3 で当たる）。右後ろへ大きく振りかぶって沈み、右足を大きく踏み込んで、逆手の匕首で右から左へ横に斬り、
+    # 左の腰まで振り抜く
     n_hiki = M(P(
-        tachi, hyaw=-30, cyaw=-42, hy=-0.14, hz=-0.05,
-        ro=0.86, ru=0.08, rf=-0.08, relb=75, relbz=0.8,
-        lo=-0.05, lu=-0.1, lf=0.66, lelb=50, lelbz=0.0,
-        rgf=-0.18,
-    ), r=((1, 0.1, -0.2), (0, -1, 0)), l=uke)
+        tachi, hyaw=-36, cyaw=-50, hy=-0.16, hz=-0.06, hdyaw=14,
+        ro=0.82, ru=0.3, rf=-0.22, relb=80, relbz=0.8,
+        lo=-0.05, lu=-0.1, lf=0.7, lelb=50, lelbz=0.0,
+        rgf=-0.2,
+    ), r=sakate((0.55, -0.35, -0.75), (0.8, 0.5, 0.2)), l=uke)
     n_ataru = M(P(
-        tachi, hyaw=0, cyaw=18, hy=-0.26, hz=0.2, hpitch=10,
-        ro=0.04, ru=0.0, rf=0.97, relb=65, relbz=0.0,
+        tachi, hyaw=4, cyaw=22, hy=-0.28, hz=0.22, hpitch=10,
+        ro=-0.05, ru=-0.02, rf=0.97, relb=65, relbz=0.0,
         lo=0.52, lu=-0.5, lf=-0.26, lelb=30, lelbz=1.0,
-        rgf=0.36, rgy=8, lgf=0.02, lgp=26,
-    ), r=((-0.4, 0, 1), (0, -1, 0)))
+        rgf=0.42, rgy=8, lgf=0.02, lgp=26,
+    ), r=sakate((-0.4, -0.6, 0.7), (0, 0.6, 0.6)))
     n_nuki = M(P(
-        n_ataru, hyaw=12, cyaw=52, hy=-0.28, hpitch=13,
-        ro=-0.72, ru=-0.14, rf=0.5, relb=50,
-    ), r=((-1, 0, 0.1), (0, -1, 0)))
+        n_ataru, hyaw=14, cyaw=60, hy=-0.3, hpitch=13, hdyaw=-10,
+        ro=-0.78, ru=-0.16, rf=0.42, relb=50,
+    ), r=sakate((-0.7, -0.3, -0.65), (-0.6, 0.5, 0.3)))
     nagi = Clip("ReiNagi", 0.6, [
         K(0.0, tachi),
         K(0.15, n_hiki),
         K(0.3, n_ataru),
         K(0.39, n_nuki),
         K(0.6, tachi),
-    ], utsu=0.3, fps=30, memo="令の通常 1 段目（ReiNagi）。右へ大きく引いて沈み、右足を踏み込んで、逆手の匕首を右から左へ水平に薙ぐ")
+    ], utsu=0.3, fps=30, furi=(0.14, 0.44), memo="令の通常 1 段目（ReiNagi）。右後ろへ大きく振りかぶって沈み、右足を大きく踏み込んで、逆手の匕首で右から左へ横に斬り、左の腰まで振り抜く")
 
-    # 2 段目（ReiKaeshi。0.7 秒、0.25 で当たる）。左の腰へ流れた匕首を返し、左足で大きく踏み込んで左から右へ薙ぎ、低く残す
+    # 2 段目（ReiKaeshi。0.7 秒、0.25 で当たる）。左の腰へ流れた匕首を返し、左足で大きく踏み込んで左から右上へ斬り上げ、右へ高く残す
     k_tame = M(P(
-        tachi, hyaw=12, cyaw=46, hy=-0.16, hz=0.02,
-        ro=-0.7, ru=-0.16, rf=0.44, relb=50, relbz=0.0,
+        tachi, hyaw=14, cyaw=54, hy=-0.2, hz=0.02, hdyaw=-10,
+        ro=-0.74, ru=-0.3, rf=0.38, relb=50, relbz=0.0,
         lo=0.5, lu=-0.56, lf=-0.1, lelb=30, lelbz=0.8,
-    ), r=((-1, 0.1, -0.2), (0, -1, 0)))
+    ), r=sakate((-0.6, -0.5, -0.6), (-0.6, 0.6, 0.3)))
     k_ataru = M(P(
-        tachi, hyaw=-14, cyaw=-14, hy=-0.27, hz=0.2, hpitch=12,
-        ro=0.3, ru=-0.08, rf=0.92, relb=70, relbz=0.0,
+        tachi, hyaw=-10, cyaw=-10, hy=-0.28, hz=0.22, hpitch=10,
+        ro=0.22, ru=0.0, rf=0.95, relb=70, relbz=0.0,
         lo=0.3, lu=-0.6, lf=-0.4, lelb=40, lelbz=1.0,
-        lgf=0.4, rgf=-0.14, rgp=30,
-    ), r=((0.3, 0, 1), (0, -1, 0)))
+        lgf=0.44, rgf=-0.14, rgp=30,
+    ), r=sakate((0.45, -0.55, 0.7), (0, 0.6, 0.6)))
     k_nuki = M(P(
-        k_ataru, hyaw=-30, cyaw=-54, hy=-0.33, hpitch=16,
-        ro=0.9, ru=-0.22, rf=0.2, relb=75, relbz=0.4,
-    ), r=((1, -0.2, 0.2), (0, -1, 0)))
+        k_ataru, hyaw=-32, cyaw=-58, hy=-0.3, hpitch=12, hdyaw=12,
+        ro=0.9, ru=0.26, rf=0.08, relb=75, relbz=0.4,
+    ), r=sakate((0.7, 0.2, -0.7), (0.6, 0.7, 0.3)))
     kaeshi = Clip("ReiKaeshi", 0.7, [
         K(0.0, tachi),
         K(0.12, k_tame),
         K(0.25, k_ataru),
         K(0.35, k_nuki),
-        K(0.5, k_nuki, hy=-0.31, ru=-0.27),
+        K(0.5, k_nuki, hy=-0.28, ru=0.3),
         K(0.7, tachi),
-    ], utsu=0.25, fps=30, memo="令の通常 2 段目（ReiKaeshi）。左の腰へ流れた匕首を返し、左足で大きく踏み込んで左から右へ薙ぎ、低く残す")
+    ], utsu=0.25, fps=30, furi=(0.11, 0.42), memo="令の通常 2 段目（ReiKaeshi）。左の腰へ流れた匕首を返し、左足で大きく踏み込んで左から右上へ斬り上げ、右へ高く残す")
 
-    # チャージ（ReiMawari。1.3 秒、0.6 で当たる）。右へ体をねじって深く沈み、匕首を水平に伸ばしてひと回りして周りを払い、
-    # 左へ振り抜いてから守りの構えへ戻る
+    # チャージ（ReiMawari。1.3 秒、0.6 で当たる）。右へ体をねじって深く沈み、匕首を持つ腕を外へ伸ばしてひと回りして周りを斬り払い、
+    # 左へ振り抜いてから守りの構えへ戻る。回る間は切っ先を外・下へ向け、軌跡が円になる
     m_shizumu = M(P(
-        tachi, hyaw=-34, cyaw=-40, hy=-0.34, hpitch=12, hdpitch=4,
-        ro=0.8, ru=-0.26, rf=-0.12, relb=20, relbz=0.5,
+        tachi, hyaw=-34, cyaw=-44, hy=-0.36, hpitch=12, hdpitch=4,
+        ro=0.8, ru=-0.2, rf=-0.2, relb=30, relbz=0.6,
         lo=-0.3, lu=-0.2, lf=0.56, lelb=50, lelbz=0.0,
         lgo=0.16, rgo=0.14,
-    ), r=((1, -0.2, -0.2), (0, -1, 0)), l=uke)
+    ), r=sakate((0.6, -0.5, -0.6), (0.8, 0.5, 0.2)), l=uke)
 
     def m_mawaru(spin, takasa, ude):
-        # 回りながら払う姿。右腕を外へ水平に伸ばし、左腕は後ろへ流す
+        # 回りながら斬り払う姿。右腕を外へ水平に伸ばし、切っ先を外・下へ。左腕は後ろへ流す
         return M(P(
             tachi, hyaw=0, cyaw=-12, hy=takasa, hpitch=6, spin=spin,
-            ro=0.9, ru=ude, rf=0.3, relb=75, relbz=0.4,
+            ro=0.93, ru=ude, rf=0.25, relb=75, relbz=0.4,
             lo=0.5, lu=-0.56, lf=-0.3, lelb=40, lelbz=1.0,
             lgo=0.1, rgo=0.1, lgf=0.06, rgf=-0.06, lgp=16, rgp=16,
-        ), r=((0.3, 0, 1), (0, -1, 0)))
+        ), r=sakate((0.72, -0.68, 0.15), (0.7, 0.7, 0.0)))
 
     m_zanshin = M(P(
-        tachi, hyaw=8, cyaw=40, hy=-0.26, hpitch=10, spin=360,
-        ro=-0.66, ru=-0.2, rf=0.5, relb=50, relbz=0.0,
+        tachi, hyaw=8, cyaw=44, hy=-0.26, hpitch=10, spin=360,
+        ro=-0.7, ru=-0.2, rf=0.46, relb=50, relbz=0.0,
         lo=0.56, lu=-0.56, lf=-0.24,
         lgo=0.14, rgo=0.12,
-    ), r=((-1, 0, 0.1), (0, -1, 0)))
+    ), r=sakate((-0.7, -0.3, -0.65), (-0.6, 0.5, 0.3)))
     mawari = Clip("ReiMawari", 1.3, [
         K(0.0, tachi),
         K(0.2, m_shizumu),
-        K(0.42, m_shizumu, hy=-0.38, cyaw=-46, hpitch=14),
+        K(0.42, m_shizumu, hy=-0.4, cyaw=-50, hpitch=14),
         K(0.6, m_mawaru(170, -0.22, 0.0)),
         K(0.78, m_mawaru(360, -0.18, 0.06)),
         K(0.92, m_zanshin),
         K(1.08, m_zanshin, hy=-0.24, ru=-0.24),
         K(1.3, mawaru(tachi, 360)),
-    ], utsu=0.6, fps=30, memo="令のチャージ（ReiMawari）。右へ体をねじって深く沈み、匕首を水平に伸ばしてひと回りして周りを払い、左へ振り抜いて守りの構えへ戻る")
-    return [kogeki, nagi, kaeshi, mawari, kamae(tachi, "令の構え。膝を落として足を開き、逆手の匕首を胸の前に、左腕を後ろへ広げて背の者をかばう", iki=0.01)]
+    ], utsu=0.6, fps=30, furi=(0.4, 0.98), memo="令のチャージ（ReiMawari）。右へ体をねじって深く沈み、匕首を持つ腕を外へ伸ばしてひと回りして周りを斬り払い、左へ振り抜いて守りの構えへ戻る")
+    return [kogeki, nagi, kaeshi, mawari, kamae(tachi, "令の構え。膝を落として足を開き、逆手の匕首を胸の前に横たえ、左腕を後ろへ広げて背の者をかばう", iki=0.01)]
 
 
 # ===== 結（伊賀・扇子・花吹雪・後方支援）=====
@@ -1191,6 +1209,8 @@ def luau_of(name, clips, baked):
             lines.append("\t\tutsuRetsu = { " + ", ".join(f"{t:g}" for t in clip.utsu) + " },")
         elif clip.utsu is not None:
             lines.append(f"\t\tutsu = {clip.utsu:g},")
+        if clip.furi:
+            lines.append(f"\t\tfuri = {{ {clip.furi[0]:g}, {clip.furi[1]:g} }},")
         lines.append("\t\tkoshi = {")
         for i in picked:
             x, y, z = b["hips"][i]

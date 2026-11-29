@@ -411,3 +411,25 @@ test("サーバーは動きのある型と攻撃だけ、名前と始めた時�
 	expect(Ugoki.kogekiWo(model, "KariAnne", 21)).toBe(true)
 	expect(kaita).toEqual({ [Ugoki.MEI] = Ugoki.KOGEKI, [Ugoki.AT] = 21 })
 end)
+
+test(
+	"令の型と攻撃は、当たる時刻を含む間だけ刃の軌跡を引く。構えと、武器に軌跡の無い人物の動きは引かない（#210）",
+	function()
+		for _, mei in { "ReiNagi", "ReiKaeshi", "ReiMawari", "Kogeki" } do
+			local clip = Ugoki.clipOf("KariRei", mei) :: Ugoki.Clip
+			local furi = clip.furi :: { number }
+			expect(furi ~= nil).toBe(true)
+			expect(furi[1] >= 0 and furi[2] <= clip.length and furi[1] < furi[2]).toBe(true)
+			local utsu = clip.utsu :: number
+			expect(Ugoki.furiChuka(clip, utsu)).toBe(true)
+			expect(Ugoki.furiChuka(clip, furi[1] - 0.01)).toBe(false)
+			expect(Ugoki.furiChuka(clip, furi[2] + 0.01)).toBe(false)
+		end
+		local kamae = Ugoki.clipOf("KariRei", Ugoki.KAMAE) :: Ugoki.Clip
+		expect(kamae.furi).toBe(nil)
+		expect(Ugoki.furiChuka(kamae, 0.1)).toBe(false)
+		local aogi = Ugoki.clipOf("KariYui", "YuiAogi") :: Ugoki.Clip
+		expect(aogi.furi).toBe(nil)
+		expect(Ugoki.KISEKI.JUMYO > 0).toBe(true)
+	end
+)

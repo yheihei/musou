@@ -9,12 +9,16 @@
 -- - 構え（Ugoki.KAMAE）は合図なしで、立って止まっていて、行動のモーションが流れていない間だけくり返す（止まっている速さと
 --   行動の重みの境は Config.luau の Taiki 節と同じ）
 -- - のけぞり・ダウンなどの反応のモーション（優先度が Action 以上）が流れている間は、何も書かずに譲る
--- - 確かめる用に、自分の画面の workspace.UgokiKiroku の Attribute に、動きを書き始めた回数を「<キャラクター ID>_<動き>」で書く
+-- - 武器に刃の根元と切っ先の Attachment（Buki.KISEKI_MOTO・KISEKI_SAKI）がある人物は、動きの furi の間だけ、その間に
+--   白い帯（Trail）を引く（#210。自分の画面にだけ作る。見た目の値は Ugoki.KISEKI）
+-- - 確かめる用に、自分の画面の workspace.UgokiKiroku の Attribute に、動きを書き始めた回数を「<キャラクター ID>_<動き>」で、
+--   軌跡を出し始めた回数を「<キャラクター ID>_Kiseki」で書く
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
+local Buki = require(ReplicatedStorage.Shared.Buki)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Karada = require(ReplicatedStorage.Shared.Karada)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
@@ -55,6 +59,10 @@ type Entry = {
 	t: number,
 	dosa: number,
 	zenshin: boolean,
+	-- 武器の刃の軌跡（Trail。自分の画面にだけ作る）と、今出しているか。武器がまだ届いていなければ nil（次に探す時刻は kisekiTry）
+	kiseki: { Trail }?,
+	kisekiTry: number,
+	furu: boolean,
 }
 
 -- 体ごとの状態。弱い参照の表にすると、体が workspace にあっても途中で捨てられて度合いが 0 へ戻る（2026-11-23 の Studio で、
@@ -140,10 +148,93 @@ local function kazoeru(characterId: string, mei: string)
 	folder:SetAttribute(key, (if type(kazu) == "number" then kazu else 0) + 1)
 end
 
+-- 体 model の武器（右手の Buki と左手の BukiHidari）の、刃の根元と切っ先の Attachment の組ごとに Trail を作る。
+-- 軌跡を引く武器が無ければ空の表、武器がまだ届いていなければ nil
+local function kisekiWoTsukuru(model: Model): { Trail }?
+	local list: { Trail } = {}
+	local atta = false
+	for _, name in { "Buki", Buki.HIDARI } do
+		local buki = model:FindFirstChild(name)
+		if not buki then
+			continue
+		end
+		atta = true
+		for _, moto in buki:GetDescendants() do
+			if not moto:IsA("Attachment") or string.sub(moto.Name, 1, #Buki.KISEKI_MOTO) ~= Buki.KISEKI_MOTO then
+				continue
+			end
+			local saki = (moto.Parent :: Instance):FindFirstChild(
+				Buki.KISEKI_SAKI .. string.sub(moto.Name, #Buki.KISEKI_MOTO + 1)
+			)
+			if not saki or not saki:IsA("Attachment") then
+				continue
+			end
+			local def = Ugoki.KISEKI
+			local trail = Instance.new("Trail")
+			trail.Name = "UgokiKiseki"
+			trail.Attachment0 = moto
+			trail.Attachment1 = saki
+			trail.Lifetime = def.JUMYO
+			trail.MinLength = 0.02
+			trail.FaceCamera = false
+			trail.LightEmission = def.HIKARI
+			trail.LightInfluence = 0
+			trail.Color = ColorSequence.new(
+				Color3.fromRGB(def.IRO[1], def.IRO[2], def.IRO[3]),
+				Color3.fromRGB(def.IRO2[1], def.IRO2[2], def.IRO2[3])
+			)
+			trail.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, def.TOUMEI),
+				NumberSequenceKeypoint.new(0.6, 0.5),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			trail.WidthScale = NumberSequence.new(1, 0.55)
+			trail.Enabled = false
+			trail.Parent = moto.Parent
+			table.insert(list, trail)
+		end
+	end
+	return if atta then list else nil
+end
+
+-- 体の武器の刃の軌跡を出し入れする（動きの furi の間だけ出す。#210）。武器を持たない人物には何もしない
+local function kisekiWoAwaseru(entry: Entry, model: Model, characterId: string, furu: boolean, now: number)
+	if not entry.kiseki then
+		if not furu or now < entry.kisekiTry then
+			return
+		end
+		entry.kisekiTry = now + SAGASU_KANKAKU
+		entry.kiseki = kisekiWoTsukuru(model)
+		if not entry.kiseki then
+			return
+		end
+	end
+	if furu == entry.furu then
+		return
+	end
+	entry.furu = furu
+	for _, trail in entry.kiseki :: { Trail } do
+		trail.Enabled = furu
+	end
+	if furu then
+		kazoeru(characterId, "Kiseki")
+	end
+end
+
 local function step(model: Model, characterId: string, serverNow: number, now: number, dt: number)
 	local entry = entries[model]
 	if not entry then
-		entry = { nextTry = 0, scale = 1, kamae = 0, tachi = 0, t = 0, dosa = 0, zenshin = true }
+		entry = {
+			nextTry = 0,
+			scale = 1,
+			kamae = 0,
+			tachi = 0,
+			t = 0,
+			dosa = 0,
+			zenshin = true,
+			kisekiTry = 0,
+			furu = false,
+		}
 		entries[model] = entry
 	end
 	local current = entry :: Entry
@@ -188,6 +279,14 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 		dosaMokuhyo = 0
 	end
 	current.dosa = yoseru(current.dosa, dosaMokuhyo, dt / Ugoki.IRI)
+	-- 武器の刃の軌跡は、型の動きの振りの間だけ（のけぞりなどへ譲っている間は出さない）
+	kisekiWoAwaseru(
+		current,
+		model,
+		characterId,
+		clip ~= nil and current.at ~= nil and not yuzuru and Ugoki.furiChuka(clip, current.t),
+		now
+	)
 
 	-- 構え
 	local kamae = Ugoki.clipOf(characterId, Ugoki.KAMAE)

@@ -70,8 +70,21 @@ Ugoki.IRI = 0.08
 Ugoki.DE = 0.18
 Ugoki.KAMAE_IRI = 0.3
 
+-- 武器の刃の軌跡（#210 の PM判断 2026-11-29「振るたびに刃の軌跡（白い弧）を出し、チャージは円の軌跡にする」）。武器のモデルの
+-- 刃の根元と切っ先の Attachment（Buki.KISEKI_MOTO・KISEKI_SAKI）の間に、動きの furi の間だけ各端末が Trail を引く
+-- （UgokiController）。切っ先の側の Attachment は刃の先より少し外に置き、斬った跡の弧として太く見せる。JUMYO は帯の残る秒、TOUMEI は帯の始めの透明度（先へ行くほど薄れて消える）、HIKARI は光の強さ、
+-- IRO は帯の色（始めと終わり。RGB）。見た目だけで、判定には関係しない
+Ugoki.KISEKI = {
+	JUMYO = 0.36,
+	TOUMEI = 0.1,
+	HIKARI = 0.9,
+	IRO = { 255, 255, 255 },
+	IRO2 = { 215, 205, 255 },
+}
+
 -- 動きの表。fps は 1 秒のコマ数、length は秒、loop はくり返すか、utsu は当たる時刻（無い動きは nil）。
 -- 続けて当たる動き（乱舞）は utsu が最初の時刻で、utsuRetsu に全部の時刻を持つ。
+-- furi は武器の刃の軌跡を引く間（始めと終わりの秒。武器を振っている間。無い動きは引かない。#210）。
 -- koshi は 1 コマに 3 つの Hips の位置、koma は 1 コマ 1 行の文字列（回転の値を 2 文字ずつ）
 export type Clip = {
 	fps: number,
@@ -79,6 +92,7 @@ export type Clip = {
 	loop: boolean,
 	utsu: number?,
 	utsuRetsu: { number }?,
+	furi: { number }?,
 	koshi: { number },
 	koma: { string },
 }
@@ -273,6 +287,12 @@ function Ugoki.yomu(clip: Clip, t: number, out: { number })
 	for i = Ugoki.KAITEN + 1, Ugoki.ATAI do
 		out[i] = a[i] + (b[i] - a[i]) * wari
 	end
+end
+
+-- 動き clip を始めてから t 秒が、刃の軌跡を引く間（furi）の中か
+function Ugoki.furiChuka(clip: Clip, t: number): boolean
+	local furi = clip.furi
+	return furi ~= nil and t >= furi[1] and t <= furi[2]
 end
 
 -- くり返さない動き clip を始めてから t 秒の重み（0〜1）。IRI 秒で入り、終わりの DE 秒で抜ける。範囲の外は 0

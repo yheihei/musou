@@ -286,3 +286,26 @@ test(
 		expect((Buki.boneMountOf("Oodenta") :: Buki.BoneMount).mae.y < 1).toBe(true)
 	end
 )
+
+test(
+	"匕首は逆手に握る: 切っ先が親指の逆（小指の側）へ出て、刃が指の側を向く。軌跡の両端の名前を持つ（#210）",
+	function()
+		local mount = Buki.boneMountOf("Aikuchi") :: Buki.BoneMount
+		expect(mount ~= nil).toBe(true)
+		for _, axis in { mount.migi, mount.ue, mount.mae } do
+			expect(vector.magnitude(axis)).toBeNear(1, 1e-5)
+		end
+		expect(vector.dot(mount.migi, mount.ue)).toBeNear(0, 1e-5)
+		expect(vector.dot(mount.ue, mount.mae)).toBeNear(0, 1e-5)
+		expect(vector.magnitude(vector.cross(mount.mae, mount.ue) - mount.migi)).toBeNear(0, 1e-5)
+		-- 刀（順手）の切っ先は親指の側（-X, -Z）、匕首（逆手）はその逆
+		local katana = Buki.boneMountOf("Oodenta") :: Buki.BoneMount
+		expect(katana.mae.x < 0 and katana.mae.z < 0).toBe(true)
+		expect(mount.mae.x > 0 and mount.mae.z > 0).toBe(true)
+		expect(mount.mae.y).toBeNear(0, 1e-5)
+		-- 峰は手首の側（刃は指の側）
+		expect(mount.ue.y).toBeNear(-1, 1e-5)
+		expect(Buki.names.Aikuchi).toBe("匕首")
+		expect(Buki.KISEKI_MOTO ~= Buki.KISEKI_SAKI).toBe(true)
+	end
+)

@@ -35,6 +35,7 @@ Buki.ids = {
 	"Club",
 	"KohakuKatana",
 	"Sensu",
+	"Aikuchi",
 }
 
 -- 下忍の体が持つ武器のモデルの ID（#142）。軍とクランによらず同じ。試験の上忍と首領も持つ（#143）。武器種（bukishuOf）は無い
@@ -69,7 +70,15 @@ Buki.names = {
 	-- 結の扇子（#208 の本人の依頼 2026-11-29「扇子をつかって花吹雪で攻撃する感じ」）。要から 7 本の骨を 120 度に開き、桜色と白の
 	-- 紙を交互に張った見た目だけのモデル。右手に持たせるのは付いてくる人物の結だけ（Characters.luau の teBuki）で、武器種は無い
 	Sensu = "扇子",
+	-- 令の匕首（NINJAMCP の Dagger。#210 の本人の試遊 2026-11-29「何やってるか明確になるようにモーションと武器再検討して」）。
+	-- 鍔の無い短刀で、黒の柄に金の縁と頭・紫の紐、明るい刃（長さ 1.5。見て分かるよう実物より大きめ）の見た目だけのモデル。
+	-- 右手に逆手で持たせるのは付いてくる人物の令だけ（Characters.luau の teBuki）で、武器種は無い
+	Aikuchi = "匕首",
 } :: { [string]: string }
+
+-- 刃の軌跡（端末が振りの間だけ引く Trail。UgokiController）の両端にする、武器の Handle の子の Attachment の名前（刃の根元と切っ先）
+Buki.KISEKI_MOTO = "KisekiMoto"
+Buki.KISEKI_SAKI = "KisekiSaki"
 
 -- 武器の武器種。同じ武器種の武器を持つキャラクターは技を共有する
 Buki.bukishuOf = {
@@ -133,6 +142,13 @@ Buki.boneMigi = {
 		migi = MIGI_HIRA,
 		ue = vector.cross(MIGI_HIRA, MIGI_YUBI),
 		mae = MIGI_YUBI,
+	},
+	-- 匕首（#210）は逆手: 切っ先（mae）が小指の側（親指の逆）へ出て、刃が指の側（峰 ue が手首の側）を向く
+	Aikuchi = {
+		ichi = 0.5,
+		migi = vector.cross(-MIGI_OYAYUBI, -MIGI_YUBI),
+		ue = -MIGI_YUBI,
+		mae = -MIGI_OYAYUBI,
 	},
 } :: { [string]: BoneMount }
 

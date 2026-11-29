@@ -112,10 +112,12 @@ def P(base, **over):
 
 class Clip:
     """name は Ugoki の動きの名前。length は秒。utsu は当たる時刻（無ければ None）。loop はくり返すか。
-    lag は組（GROUPS）ごとに遅らせる秒。fps は書き出すコマ数/秒"""
+    lag は組（GROUPS）ごとに遅らせる秒。fps は書き出すコマ数/秒。furi は刃の軌跡を引く間（始めと終わりの秒）"""
 
-    def __init__(self, name, length_s, keys, utsu=None, loop=False, lag=None, fps=20, memo=""):
+    def __init__(self, name, length_s, keys, utsu=None, loop=False, lag=None, fps=20, memo="", furi=None):
         self.name = name
+        # 刃の軌跡を引く間（始めと終わりの秒。武器を振っている間。無ければ引かない）
+        self.furi = furi
         self.length = length_s
         self.keys = keys
         self.utsu = utsu
