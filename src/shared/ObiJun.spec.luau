@@ -75,7 +75,7 @@ test("同じまとめの鍵の知らせ（制圧）は、最初の 1 件の番�
 end)
 
 test(
-	"上限を超えたら、士気 → 制圧 → 軍団 → 秘計 → 危機の順に、同じ種類は古いものから捨てる",
+	"上限を超えたら、士気 → 制圧 → 軍団 → 危機の順に、同じ種類は古いものから捨てる。秘計の知らせは捨てない（#144）",
 	function()
 		local jotai = ObiJun.new()
 		local shiki1 = ObiJun.ireru(jotai, "Shiki", nil, 1)
@@ -90,20 +90,30 @@ test(
 		expect(suteta[1]).toBe(shiki1)
 		local _, suteta2 = ObiJun.ireru(jotai, "Seiatsu", "Seiatsu", 6)
 		expect(suteta2[1]).toBe(shiki2)
-		-- 士気が無くなったら制圧（今入れたもののこともある）、軍団、秘計の順
+		-- 士気が無くなったら制圧（今入れたもののこともある）、軍団の順。秘計は残る
 		local seiatsu2, suteta3 = ObiJun.ireru(jotai, "Seiatsu", "Seiatsu", 7)
 		expect(suteta3[1] ~= seiatsu2).toBe(true)
 		local _, suteta4 = ObiJun.ireru(jotai, "Kiki", nil, 8)
 		expect(suteta4[1]).toBe(seiatsu2)
 		local _, suteta5 = ObiJun.ireru(jotai, "Kiki", nil, 9)
 		expect(suteta5[1]).toBe(gundan)
+		-- 秘計と危機だけになったら、秘計は捨てずに古い危機を捨てる
 		local _, suteta6 = ObiJun.ireru(jotai, "Kiki", nil, 10)
-		expect(#suteta6).toBe(1)
-		-- 危機だけになったら、古い危機を捨てる
-		local _, suteta7 = ObiJun.ireru(jotai, "Kiki", nil, 11)
-		expect(suteta7[1]).toBe(kiki)
+		expect(suteta6[1]).toBe(kiki)
 		expect(#jotai.machi).toBe(P.ShiraseMachiKazu)
-		expect(jotai.suteta).toBe(7)
+		expect(jotai.suteta).toBe(6)
+		local hikeiNokoru = false
+		for _, ken in jotai.machi do
+			hikeiNokoru = hikeiNokoru or ken.shurui == "Hikei"
+		end
+		expect(hikeiNokoru).toBe(true)
+		-- 秘計の知らせだけが上限を超えて届いても、1 つも捨てない（上限を超えて待たせる）
+		local hikeiDake = ObiJun.new()
+		for i = 1, P.ShiraseMachiKazu + 3 do
+			local _, hikeiSuteta = ObiJun.ireru(hikeiDake, "Hikei", nil, i)
+			expect(#hikeiSuteta).toBe(0)
+		end
+		expect(#hikeiDake.machi).toBe(P.ShiraseMachiKazu + 3)
 	end
 )
 
@@ -122,37 +132,51 @@ test(
 	end
 )
 
-test("待ちすぎた知らせは出さずに捨てる。目標の指示は捨てない", function()
-	local jotai = ObiJun.new()
-	local hikei = ObiJun.ireru(jotai, "Hikei", nil, 0)
-	local mokuhyo = ObiJun.ireru(jotai, "Mokuhyo", nil, 0)
-	local gundan = ObiJun.ireru(jotai, "Gundan", nil, 10)
-	-- ちょうど上限の秒は、まだ出す
-	local dasu, kigire = ObiJun.toridasu(jotai, P.ShiraseMachiMax)
-	expect(dasu[1]).toBe(mokuhyo)
-	expect(#kigire).toBe(0)
-	local dasu2, kigire2 = ObiJun.toridasu(jotai, P.ShiraseMachiMax + 0.1)
-	expect(#kigire2).toBe(1)
-	expect(kigire2[1]).toBe(hikei)
-	expect(dasu2[1]).toBe(gundan)
-	expect(jotai.kigire).toBe(1)
-	local nokoru = ObiJun.new()
-	local furui = ObiJun.ireru(nokoru, "Mokuhyo", nil, 0)
-	expect(ObiJun.toridasu(nokoru, 999)[1]).toBe(furui)
-end)
+test(
+	"待ちすぎた知らせは出さずに捨てる。目標の指示と秘計の知らせは捨てない（#144）",
+	function()
+		local jotai = ObiJun.new()
+		local shiki = ObiJun.ireru(jotai, "Shiki", nil, 0)
+		local mokuhyo = ObiJun.ireru(jotai, "Mokuhyo", nil, 0)
+		local gundan = ObiJun.ireru(jotai, "Gundan", nil, 10)
+		-- ちょうど上限の秒は、まだ出す
+		local dasu, kigire = ObiJun.toridasu(jotai, P.ShiraseMachiMax)
+		expect(dasu[1]).toBe(mokuhyo)
+		expect(#kigire).toBe(0)
+		local dasu2, kigire2 = ObiJun.toridasu(jotai, P.ShiraseMachiMax + 0.1)
+		expect(#kigire2).toBe(1)
+		expect(kigire2[1]).toBe(shiki)
+		expect(dasu2[1]).toBe(gundan)
+		expect(jotai.kigire).toBe(1)
+		-- 秘計の知らせは、どれだけ待っても出す（発動・失敗・打ち消し・期限切れの文を落とさない）
+		local hikeiMachi = ObiJun.new()
+		local hikei = ObiJun.ireru(hikeiMachi, "Hikei", nil, 0)
+		local dasu3, kigire3 = ObiJun.toridasu(hikeiMachi, 999)
+		expect(dasu3[1]).toBe(hikei)
+		expect(#kigire3).toBe(0)
+		expect(hikeiMachi.kigire).toBe(0)
+		local nokoru = ObiJun.new()
+		local furui = ObiJun.ireru(nokoru, "Mokuhyo", nil, 0)
+		expect(ObiJun.toridasu(nokoru, 999)[1]).toBe(furui)
+	end
+)
 
 test(
 	"台詞が続くときは、ShiraseWarikomiByo 秒より長く待った知らせを次の台詞の前に 1 件出す",
 	function()
 		local jotai = ObiJun.new()
 		expect(ObiJun.warikomuOf(jotai, 100, false)).toBe(false)
-		ObiJun.ireru(jotai, "Hikei", nil, 100)
+		ObiJun.ireru(jotai, "Gundan", nil, 100)
 		expect(ObiJun.warikomuOf(jotai, 100 + P.ShiraseWarikomiByo - 0.1, false)).toBe(false)
 		expect(ObiJun.warikomuOf(jotai, 100 + P.ShiraseWarikomiByo, false)).toBe(true)
 		-- 次の台詞が最終離脱か討ち取りなら、割り込まない
 		expect(ObiJun.warikomuOf(jotai, 100 + P.ShiraseWarikomiByo, true)).toBe(false)
 		-- 待ちすぎて出さない知らせのためには割り込まない
 		expect(ObiJun.warikomuOf(jotai, 100 + P.ShiraseMachiMax + 1, false)).toBe(false)
+		-- 秘計の知らせは待ちすぎにならないので、長く待った後も割り込む
+		local hikei = ObiJun.new()
+		ObiJun.ireru(hikei, "Hikei", nil, 100)
+		expect(ObiJun.warikomuOf(hikei, 100 + P.ShiraseMachiMax + 1, false)).toBe(true)
 	end
 )
 

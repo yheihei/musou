@@ -6,11 +6,11 @@
 -- - 帯に出すのは、戦闘中の台詞 1 本か、知らせ 1 件（秘計・軍団・士気・拠点の危機・制圧・目標の指示）のどちらか 1 つ。
 --   台詞を出している・台詞が順番を待っている間（serifu）と、知らせが出ている間（shirase）は、新しい知らせを出さずに
 --   待たせる（dasuOf）。出ている知らせは台詞でも切らない（台詞の側が、知らせが消えるまで待つ）
--- - 待っている知らせは ShiraseMachiKazu 件まで。超えたら SUTERU_JUN の順（士気 → 制圧 → 軍団 → 秘計 → 危機）に、同じ
---   種類の中は古いものから捨てる。目標の指示は捨てない（今までの「押し出さない」のまま。上限を超えて待たせる）
+-- - 待っている知らせは ShiraseMachiKazu 件まで。超えたら SUTERU_JUN の順（士気 → 制圧 → 軍団 → 危機）に、同じ
+--   種類の中は古いものから捨てる。目標の指示と秘計の知らせは捨てない（上限を超えて待たせる。秘計は #144 の全文必須）
 -- - 出す順は、目標の指示 → 危機（拠点の危機・自分の軍の上忍の退避と撤退）→ ほかは届いた順（toridasu）。同じまとめの鍵
 --   （制圧）の知らせは、最初の 1 件の番で一緒に取り出す（1 つの知らせにまとまる）
--- - ShiraseMachiMax 秒を超えて待った知らせは、古い戦況を後から出さないよう、出さずに捨てる（目標の指示は捨てない）
+-- - ShiraseMachiMax 秒を超えて待った知らせは、古い戦況を後から出さないよう、出さずに捨てる（目標の指示と秘計の知らせは捨てない）
 -- - 台詞が続いて知らせが出られないままにしない（warikomuOf）。台詞を 1 本出し終えるたびに、待っている知らせを 1 件だけ
 --   先に出すかを決める: 目標の指示はいつも（台詞の順番待ちの、その指示の番で出す）。危機は次の台詞の前に。ほかは
 --   ShiraseWarikomiByo 秒より長く待っていれば。次の台詞が最終離脱か討ち取り（yusen）なら、目標の指示のほかは割り込まない
@@ -47,7 +47,7 @@ export type Jotai = {
 }
 
 -- 上限を超えたときに捨てる順（先のものから。同じ種類の中は古いものから）。目標の指示は入れない（捨てない）
-ObiJun.SUTERU_JUN = { "Shiki", "Seiatsu", "Gundan", "Hikei", "Kiki" } :: { Shurui }
+ObiJun.SUTERU_JUN = { "Shiki", "Seiatsu", "Gundan", "Kiki" } :: { Shurui }
 
 -- 先に出す種類（先のものから）。ほかは届いた順
 ObiJun.SAKI_JUN = { "Mokuhyo", "Kiki" } :: { Shurui }
@@ -62,9 +62,10 @@ function ObiJun.dasuOf(serifu: boolean, shirase: boolean): boolean
 	return not serifu and not shirase
 end
 
--- 待ちすぎか（目標の指示は待ちすぎにしない）
+-- 待ちすぎか（目標の指示と秘計の知らせは待ちすぎにしない。秘計の知らせは発動・失敗・打ち消し・期限切れの文を必ず出す。
+-- #144 の全文必須。2026-11-29 の Studio で、台詞と目標の指示の後ろで待った伏兵の知らせが 15 秒で出ずに消えた）
 local function kigireOf(ken: Ken, now: number, p: Config.KaiwaObiSection): boolean
-	return ken.shurui ~= "Mokuhyo" and now - ken.at > p.ShiraseMachiMax
+	return ken.shurui ~= "Mokuhyo" and ken.shurui ~= "Hikei" and now - ken.at > p.ShiraseMachiMax
 end
 
 -- 知らせを待たせる。振った番号と、上限を超えて捨てた知らせの番号（今入れた知らせのこともある）を返す
@@ -94,7 +95,7 @@ function ObiJun.ireru(
 				break
 			end
 		end
-		-- 残りが目標の指示だけなら、上限を超えて待たせる
+		-- 残りが目標の指示と秘計の知らせだけなら、上限を超えて待たせる
 		if not index then
 			break
 		end
