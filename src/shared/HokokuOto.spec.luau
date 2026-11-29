@@ -229,7 +229,8 @@ test("鳴らす音は、どれも登録表にある", function()
 	end
 end)
 
--- 再起できない敵将の最終撃破（「{名前}を撃破！」。#138 の PM判断 2026-10-23 20:10）
+-- 敵の将の撃破（敵の将が倒された合図と「{名前}を撃破！」の知らせ。いかなるときも鳴らす。本人の指示 2026-11-30。
+-- 専用の音は #138 の PM判断 2026-10-23 20:10）
 
 local UCHITORI = HokokuOto.UCHITORI_OTO
 
@@ -248,7 +249,7 @@ test(
 )
 
 test(
-	"一時退避の法螺貝を鳴らした後でも、同じ敵将の最終撃破で専用の音を1回鳴らす（撃破の続きのまとめと良報の間隔で消さない）",
+	"一時退避の法螺貝を鳴らした後でも、同じ敵将の撃破の知らせで専用の音を鳴らす（撃破の続きのまとめと良報の間隔で消さない）。同じ名前の 2 回目も鳴らす",
 	function()
 		local state = HokokuOto.new()
 		expect((gundan(state, "Taihi", "Tekigun", "上忍1", 0))).toBe("Seiatsu")
@@ -260,15 +261,16 @@ test(
 		local oto, kekka = gundan(state, "Uchitori", "Tekigun", "上忍1", 0.3)
 		expect(oto).toBe(UCHITORI)
 		expect(kekka).toBe("Narasu")
-		-- 同じ最終撃破の重ねての知らせは鳴らさない
+		-- 同じ名前の 2 回目（出し直した追手・同じ名前の別の出会い）も鳴らす
 		local again, againKekka = gundan(state, "Uchitori", "Tekigun", "上忍1", 5)
-		expect(again).toBe(nil)
-		expect(againKekka).toBe("Matome")
+		expect(again).toBe(UCHITORI)
+		expect(againKekka).toBe("Narasu")
+		expect((gundan(state, "Uchitori", "Tekigun", "上忍1", 5.1))).toBe(UCHITORI)
 	end
 )
 
 test(
-	"退避を経ずにすぐ退場した敵将は、専用の音だけを1回鳴らし、法螺貝を重ねない",
+	"退避を経ずにすぐ退場した敵将は、専用の音だけを鳴らし、法螺貝を重ねない",
 	function()
 		local state = HokokuOto.new()
 		expect((gundan(state, "Uchitori", "Tekigun", "上忍2", 0))).toBe(UCHITORI)
@@ -283,45 +285,63 @@ test(
 )
 
 test(
-	"同時の最終撃破は、専用の音を1回にする（知らせは消さない）。間隔の後の別の最終撃破はまた鳴らす",
+	"同時の撃破も、間隔の中の別の撃破も、どれも鳴らす（撃破の音どうしを間隔で消さない）",
 	function()
 		local state = HokokuOto.new()
 		expect((gundan(state, "Uchitori", "Tekigun", "上忍1", 10))).toBe(UCHITORI)
 		local oto, kekka = gundan(state, "Uchitori", "Tekigun", "上忍2", 10)
-		expect(oto).toBe(nil)
-		expect(kekka).toBe("Kankaku")
-		expect((gundan(state, "Uchitori", "Tekigun", "上忍4", 10 + KANKAKU / 2))).toBe(nil)
+		expect(oto).toBe(UCHITORI)
+		expect(kekka).toBe("Narasu")
+		expect((gundan(state, "Uchitori", "Tekigun", "上忍4", 10 + KANKAKU / 2))).toBe(UCHITORI)
 		expect((gundan(state, "Uchitori", "Tekigun", "上忍5", 10 + KANKAKU))).toBe(UCHITORI)
 	end
 )
 
+test("秘計の発動の音の後と、良報・悪報の直後でも、撃破の専用の音は鳴らす", function()
+	local state = HokokuOto.new()
+	HokokuOto.hikeiHatsudo(state, 0)
+	expect((gundan(state, "Uchitori", "Tekigun", "上忍1", 0.1))).toBe(UCHITORI)
+	local other = HokokuOto.new()
+	expect((kyoten(other, "Mikatagun", "Tekigun", 0))).toBe("Kanraku")
+	expect((gundan(other, "Uchitori", "Tekigun", "上忍2", 0.1))).toBe(UCHITORI)
+end)
+
+test("鳴らせない間（イベントシーンの間など）の撃破の知らせも鳴らす", function()
+	local state = HokokuOto.new()
+	local oto, kekka = gundan(state, "Uchitori", "Tekigun", "上忍1", 0, false)
+	expect(oto).toBe(UCHITORI)
+	expect(kekka).toBe("Narasu")
+	expect((gundan(state, "Uchitori", "Tekigun", "上忍1", 1, false))).toBe(UCHITORI)
+	expect((gundan(state, "Uchitori", "Tekigun", "上忍2", 1.1))).toBe(UCHITORI)
+end)
+
 test(
-	"秘計の発動の音の後と、良報・悪報の直後でも、最終撃破の専用の音は鳴らす",
+	"敵の将が倒された合図は、いかなるときも鳴らす（札が無くても・同じ将の 2 回目・同時・良報と悪報と秘計の発動の音の直後）",
 	function()
 		local state = HokokuOto.new()
 		HokokuOto.hikeiHatsudo(state, 0)
-		expect((gundan(state, "Uchitori", "Tekigun", "上忍1", 0.1))).toBe(UCHITORI)
-		local other = HokokuOto.new()
-		expect((kyoten(other, "Mikatagun", "Tekigun", 0))).toBe("Kanraku")
-		expect((gundan(other, "Uchitori", "Tekigun", "上忍2", 0.1))).toBe(UCHITORI)
+		expect((kyoten(state, "Mikatagun", "Tekigun", 0))).toBe(nil)
+		for _, now in { 0, 0, 0.1, KANKAKU / 2, KANKAKU, 30 } do
+			local oto, kekka = HokokuOto.gekiha(state, now)
+			expect(oto).toBe(UCHITORI)
+			expect(kekka).toBe("Narasu")
+		end
+		-- 合図のすぐ後に届く同じ撃破の札（一時退避の良報・撃破の知らせ）は、法螺貝を重ねない。撃破の知らせは撃破の音のまま
+		local next = HokokuOto.new()
+		HokokuOto.gekiha(next, 10)
+		local taihi, taihiKekka = gundan(next, "Taihi", "Tekigun", "上忍1", 10)
+		expect(taihi).toBe(nil)
+		expect(taihiKekka).toBe("Kankaku")
+		expect((gundan(next, "Uchitori", "Tekigun", "上忍2", 10))).toBe(UCHITORI)
+		-- 撃破の音の後の間隔の中は、ほかの良報の法螺貝を重ねない。悪報は今までどおり鳴らす
+		expect((kyoten(next, "Tekigun", "Mikatagun", 10.1))).toBe(nil)
+		expect((gundan(next, "Taihi", "Mikatagun", "上忍3", 10.2))).toBe("Kanraku")
+		expect((kyoten(next, "Tekigun", "Mikatagun", 10.2 + KANKAKU))).toBe("Seiatsu")
 	end
 )
 
 test(
-	"鳴らせない間の最終撃破は鳴らさないが、その撃破の音の機会は使ったことにする",
-	function()
-		local state = HokokuOto.new()
-		local oto, kekka = gundan(state, "Uchitori", "Tekigun", "上忍1", 0, false)
-		expect(oto).toBe(nil)
-		expect(kekka).toBe("Mienai")
-		expect((gundan(state, "Uchitori", "Tekigun", "上忍1", 1))).toBe(nil)
-		-- 鳴らせない間の報告で間隔は使わない
-		expect((gundan(state, "Uchitori", "Tekigun", "上忍2", 0.1))).toBe(UCHITORI)
-	end
-)
-
-test(
-	"最終撃破の専用の音は、プレイヤーにとっての良報（敵将）だけ。自分の軍の上忍の退場は今までどおり悪報の太鼓で、撃破の続きにまとめる",
+	"撃破の専用の音は、プレイヤーにとっての良報（敵将）だけ。自分の軍の上忍の退場は今までどおり悪報の太鼓で、撃破の続きにまとめる",
 	function()
 		local state = HokokuOto.new()
 		local mikata = HokokuOto.gundanOf("Uchitori", "Mikatagun", "上忍1", MINE)
@@ -339,15 +359,12 @@ test(
 	end
 )
 
-test(
-	"新しい状態は、最終撃破の候補と専用の音の間隔も持たない（次の出撃に持ち越さない）",
-	function()
-		local state = HokokuOto.new()
-		expect((gundan(state, "Uchitori", "Tekigun", "上忍1", 0))).toBe(UCHITORI)
-		local next = HokokuOto.new()
-		expect((gundan(next, "Uchitori", "Tekigun", "上忍1", 0.1))).toBe(UCHITORI)
-	end
-)
+test("新しい状態でも、敵将の撃破の知らせは鳴らす", function()
+	local state = HokokuOto.new()
+	expect((gundan(state, "Uchitori", "Tekigun", "上忍1", 0))).toBe(UCHITORI)
+	local next = HokokuOto.new()
+	expect((gundan(next, "Uchitori", "Tekigun", "上忍1", 0.1))).toBe(UCHITORI)
+end)
 
 test(
 	"プレイヤーにとっての良報だけに歓声の場面を添え、最終撃破は Uchitori、拠点の制圧は Seiatsu、ほかの良報は Ryoho",

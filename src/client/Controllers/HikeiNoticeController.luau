@@ -4319,6 +4319,10 @@ function HikeiNoticeController.start()
 	end)
 	local gundanRemote = remotes:WaitForChild("NotifyGundan") :: RemoteEvent
 	gundanRemote.OnClientEvent:Connect(function(notice: unknown)
+		-- 敵の将の撃破の合図（2 つ目の値。札は出さない）は、HokokuOtoKanri が受けて歓声を鳴らす
+		if notice == nil then
+			return
+		end
 		if not GundanNotice.isNotice(notice) then
 			warn("HikeiNoticeController: 上忍の軍団の知らせの形が正しくない")
 			return

@@ -14,6 +14,12 @@
 --   （NarashitaKaisu）・系統のある報告を鳴らさなかった回数（OsaetaKaisu）・最後の判断（SaigoHokoku）・最後の KIROKU_MAX 件の判断
 --   （HokokuKiroku。1行に「{workspace:GetServerTimeNow の時刻} {出所} {系統} {結果} {音}」。秘計の発動の音も Hikei.Hatsudo の行で
 --   残す）を書く。窓口の LogSound true の間は、同じ行を [Hokoku] の行でも出す（鳴らした音は SoundPlayer の [Sound] の行にも出る）
+-- - 敵の将（上忍と首領）が倒された合図（Remotes.NotifyGundan の 2 つ目の値。GundanNotice.GEKIHA_AIZU）が届くたびに、歓声の
+--   場面 Uchitori を頭から鳴らす（shoGekiha。本人の指示 2026-11-30「撃破時はいかなるときも歓声を鳴らすのを仕様として。共通
+--   動作にしてね」）。札が出ない撃破（黙らせる人物・兵が残る軍団・首領）・同じ将の 2 回目・同時の撃破・イベントシーンの間・
+--   ほかの音の間隔の中でも鳴らす。「{名前}を撃破！」の札も、回数と間隔と鳴らせない間で消さずに鳴らす（鳴らしている歓声が
+--   あればまとめる）。歓声の素材が無い間と読み込めていない間は、専用の金属音を鳴らす。確認用に、合図で鳴らした回数を
+--   Attribute の ShoGekihaKaisu に書く
 -- - プレイヤーにとっての良報（敵将の最終撃破・自分の軍の拠点の制圧・上忍の軍団の知らせの良報）を鳴らすと決めたら、報告の歓声の
 --   場面（HokokuOto の kanki）で KankiKanri に祝賀・良報の短い歓声を頼む（#138 の PM判断 2026-10-30）。歓声の素材が無い間と
 --   読み込めていない間は、今までどおり法螺貝と専用の金属音を鳴らす。歓声を鳴らした（まとめた）ら、判断の行の音は Kanki
@@ -23,6 +29,7 @@ local SoundService = game:GetService("SoundService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local HokokuOto = require(ReplicatedStorage.Shared.HokokuOto)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -39,6 +46,7 @@ local KIROKU_MAX = 12
 local state = HokokuOto.new()
 local narashitaKaisu = 0
 local osaetaKaisu = 0
+local shoGekihaKaisu = 0
 local kiroku: { string } = {}
 local started = false
 -- 最終撃破の専用の音を鳴らす Sound（初めて鳴らすときに作る）
@@ -109,6 +117,22 @@ local function handan(dedokoro: string, hokoku: HokokuOto.Hokoku, kanou: boolean
 	kaku(dedokoro, hokoku.kei or "-", kekka, oto or "-")
 end
 
+-- 敵の将（上忍と首領）が倒された合図が届いた。いかなるときも、歓声を頭から鳴らす（歓声の素材が無い間と読み込めていない
+-- 間は専用の金属音）
+function HokokuOtoKanri.shoGekiha()
+	local oto, kekka = HokokuOto.gekiha(state, os.clock())
+	if KankiKanri.narasu("Uchitori", true) then
+		oto = "Kanki"
+	else
+		playUchitori()
+	end
+	narashitaKaisu += 1
+	shoGekihaKaisu += 1
+	script:SetAttribute("NarashitaKaisu", narashitaKaisu)
+	script:SetAttribute("ShoGekihaKaisu", shoGekihaKaisu)
+	kaku("Sho.Gekiha", "Ryoho", kekka, oto)
+end
+
 -- 上忍の軍団の知らせ（種類 kind、上忍の軍 gun と表示名 name）が届いた。kanou は今鳴らせるか
 function HokokuOtoKanri.gundan(kind: string, gun: string, name: string, kanou: boolean)
 	handan(`Gundan.{kind}`, HokokuOto.gundanOf(kind, gun, name, PLAYER_GUN), kanou)
@@ -134,6 +158,14 @@ function HokokuOtoKanri.start()
 	end
 	started = true
 	KankiKanri.start()
+	task.spawn(function()
+		local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("NotifyGundan") :: RemoteEvent
+		remote.OnClientEvent:Connect(function(_notice: unknown, aizu: unknown)
+			if GundanNotice.isGekihaAizu(aizu) then
+				HokokuOtoKanri.shoGekiha()
+			end
+		end)
+	end)
 	PartyClient.changed:Connect(function()
 		local partyState = PartyClient.get()
 		if not partyState or partyState.phase ~= "Battle" then

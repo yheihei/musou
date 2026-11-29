@@ -25,6 +25,10 @@
 -- - 予備兵が戻って再起を待ち直した（予備兵なしから一時退避へ）ときは知らせ直さない（戻ったときに「再出撃」を出す）
 -- - ステージで黙らせる人物（Stages.luau の mugon。伊賀2 の新しい配置の岩爺・咲耶・狐白）は、退避・撤退の札を出さない
 --   （damaruOf。本人の依頼 2026-11-23）。「{名前}を撃破！」は出す
+-- - 敵の将（上忍と首領）が倒されたら、札とは別に、撃破の合図（GEKIHA_AIZU）を同じ Remote の 2 つ目の値で送る（1 つ目は
+--   nil。本人の指示 2026-11-30「撃破時はいかなるときも歓声を鳴らす。共通動作に」）。札が出るか・黙らせる人物か・軍団の
+--   状態・ステージ・誰が倒したかでは分けない（gekihaAizuKa）。幻として消えた将だけは倒されていないので送らない。
+--   クライアントの HokokuOtoKanri が、合図のたびに歓声を鳴らす
 
 local Gun = require("./Gun")
 
@@ -158,6 +162,20 @@ function GundanNotice.detailOf(notice: Notice): string
 		return ""
 	end
 	return "再出撃不可（兵が尽きた）"
+end
+
+-- 敵の将の撃破の合図（Remotes.NotifyGundan の 2 つ目の値。1 つ目は nil）
+GundanNotice.GEKIHA_AIZU = "Gekiha"
+
+-- 軍 gun の将（上忍と首領）が倒されたときに、軍 playerGun のプレイヤーへ撃破の合図を送るか。相手の軍の将ならいつでも送る。
+-- kieta は、倒されたのでなく幻として消えたか（JoninService.kesu）。消えた将と自分の軍の将は送らない
+function GundanNotice.gekihaAizuKa(gun: string, playerGun: string, kieta: boolean): boolean
+	return Gun.isGun(gun) and gun ~= playerGun and not kieta
+end
+
+-- 届いた値（Remotes.NotifyGundan の 2 つ目の値）が撃破の合図か
+function GundanNotice.isGekihaAizu(value: unknown): boolean
+	return value == GundanNotice.GEKIHA_AIZU
 end
 
 -- 届いた値を知らせとして受け付けるか

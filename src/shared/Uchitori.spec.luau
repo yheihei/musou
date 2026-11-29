@@ -266,7 +266,7 @@ test("重ねての撃破の知らせ（帳簿が数えない）では帰属を�
 end)
 
 test(
-	"同時の最終撃破は知らせをどれも出し、専用の音と台詞は1回にまとめる（別の人が倒しても台詞は1本）",
+	"同時の最終撃破は知らせも専用の音もどれも出し（撃破の音は消さない）、台詞は1回にまとめる（別の人が倒しても台詞は1本）",
 	function()
 		local ba = newBa()
 		for _, id in { "Teki1", "Teki2" } do
@@ -281,7 +281,7 @@ test(
 		Gundan.removeButai(ba.state, "Teki2", "Haiso")
 		fukusei(ba)
 		expect(ba.shirase).toEqual({ "Teki1:Fuka", "Teki2:Fuka", "Teki1:Uchitori", "Teki2:Uchitori" })
-		expect(ba.naratta).toEqual({ "Seiatsu", HokokuOto.UCHITORI_OTO })
+		expect(ba.naratta).toEqual({ "Seiatsu", HokokuOto.UCHITORI_OTO, HokokuOto.UCHITORI_OTO })
 		expect(ba.serifu).toEqual({ "yhei:Dasu", "hayate:Matome" })
 		expect(ba.gekihasu).toEqual({ yhei = 1, hayate = 1 })
 	end

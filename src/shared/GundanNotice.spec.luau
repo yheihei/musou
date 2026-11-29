@@ -476,3 +476,19 @@ test(
 		expect(GundanNotice.damaruOf("Taihi", Stages.mugonKa("Test", "KariSakuya"))).toBe(false)
 	end
 )
+
+test(
+	"敵の将の撃破の合図は、相手の軍の将ならいつでも送る（黙らせる人物・ステージ・軍団の状態で分けない）。幻として消えた将と自分の軍の将は送らない",
+	function()
+		expect(GundanNotice.gekihaAizuKa("Tekigun", "Mikatagun", false)).toBe(true)
+		expect(GundanNotice.gekihaAizuKa("Mikatagun", "Tekigun", false)).toBe(true)
+		expect(GundanNotice.gekihaAizuKa("Mikatagun", "Mikatagun", false)).toBe(false)
+		expect(GundanNotice.gekihaAizuKa("Tekigun", "Mikatagun", true)).toBe(false)
+		expect(GundanNotice.gekihaAizuKa("Chuuritsu", "Mikatagun", false)).toBe(false)
+		-- 合図は知らせの形ではない（札にしない）
+		expect(GundanNotice.isGekihaAizu(GundanNotice.GEKIHA_AIZU)).toBe(true)
+		expect(GundanNotice.isGekihaAizu(nil)).toBe(false)
+		expect(GundanNotice.isGekihaAizu(notice("Uchitori", "上忍1", 0))).toBe(false)
+		expect(GundanNotice.isNotice(GundanNotice.GEKIHA_AIZU)).toBe(false)
+	end
+)

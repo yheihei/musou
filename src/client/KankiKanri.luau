@@ -9,6 +9,8 @@
 -- - 鳴らしている歓声がフェードに入る前に次の歓声が来たら、鳴らし直さずにまとめる（true を返し、今までの音も鳴らさない）。
 --   フェードの間と鳴らし終えた後は、新しい場面の区間で鳴らし直す（歓声を重ねない）。節目と良報のように呼ぶ側が違っても、
 --   同じ1つの歓声にまとめる
+-- - 敵の将が倒された合図の歓声（narasu の naosu が true。本人の指示 2026-11-30「撃破時はいかなるときも歓声を鳴らす」）は
+--   まとめず、鳴らしている歓声（節目や良報）を止めて、撃破の場面の区間で頭から鳴らし直す（歓声は重ねない）
 -- - tomeru は、1つの場面の歓声だけを止める（GekihaHyoji が、戦闘の出撃メンバーの間から外れたときに節目の歓声を止め、リザルトと
 --   イベントシーンへ持ち越さない）。鳴らしている歓声にほかの場面もまとめていたら止めない（Kanki.tomeruKa）
 -- - 確認用に、このモジュール（PlayerScripts.Client.KankiKanri）の Attribute に、鳴らした回数（KankiKaisu）・まとめた回数
@@ -98,8 +100,8 @@ local function kaku(bamen: Kanki.Bamen, kekka: string, id: number, kukan: Kanki.
 end
 
 -- 場面 bamen の歓声を本人にだけ鳴らす。鳴らした（まとめた）なら true。歓声の素材が無いか読み込めていなければ鳴らさずに
--- false を返すので、呼ぶ側が今までの音を鳴らす
-function KankiKanri.narasu(bamen: Kanki.Bamen): boolean
+-- false を返すので、呼ぶ側が今までの音を鳴らす。naosu が true なら、鳴らしている歓声にまとめずに頭から鳴らし直す
+function KankiKanri.narasu(bamen: Kanki.Bamen, naosu: boolean?): boolean
 	local id = currentId()
 	if not id then
 		return false
@@ -113,7 +115,7 @@ function KankiKanri.narasu(bamen: Kanki.Bamen): boolean
 	end
 	local now = os.clock()
 	local current = narashichu
-	if current and Kanki.matomeru(current.kukan, now - current.hajimeta) then
+	if current and not naosu and Kanki.matomeru(current.kukan, now - current.hajimeta) then
 		table.insert(current.bamen, bamen)
 		matomeKaisu += 1
 		script:SetAttribute("KankiMatomeKaisu", matomeKaisu)

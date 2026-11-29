@@ -176,6 +176,8 @@ local shiraseKiroku: { { jikoku: number, gundan: string, kind: GundanNotice.Kind
 local kikanchuOf: { [string]: boolean } = {}
 -- 軍団 ID から引く、撃破の知らせを段の効果で先に出したか（gekihaShirase。退場のときに重ねない）
 GundanService.sakiShirase = {} :: { [string]: boolean }
+-- 撃破の合図（gekihaAizu）を送った回数（サーバーを起こしてからの数。確認用）
+GundanService.gekihaAizuKaisu = 0
 -- 軍団 ID から引く、JoninService に渡した単騎の様子（Totsugeki・Toppa。窓口の記録と出来事の出力に使う）
 local tankiYosu: { [string]: string } = {}
 local noticeRemote: RemoteEvent? = nil
@@ -278,6 +280,24 @@ local function sendNotice(gundan: Gundan.Gundan, kind: GundanNotice.Kind, saki: 
 		end
 	end
 	return notice
+end
+
+-- 将（上忍と首領）id が倒された（JoninService.defeated）。敵軍の将なら、撃破の合図（GundanNotice.GEKIHA_AIZU。Remotes.NotifyGundan
+-- の 2 つ目の値）を出撃メンバー全員に送る（本人の指示 2026-11-30「撃破時はいかなるときも歓声を鳴らす。共通動作に」）。札を
+-- 出すか・黙らせる人物か・軍団の状態・帳簿を使うステージか・誰が倒したかでは分けない。幻として消えた将（JoninService.kesu）
+-- だけは送らない。送ったら true
+function GundanService.gekihaAizu(id: string): boolean
+	local jonin = JoninService.get(id)
+	local remote = noticeRemote
+	if not jonin or not remote or not GundanNotice.gekihaAizuKa(jonin.gun, PLAYER_GUN, JoninService.isKieta(id)) then
+		return false
+	end
+	for _, member in StageService.getMembers() do
+		remote:FireClient(member, nil, GundanNotice.GEKIHA_AIZU)
+	end
+	GundanService.gekihaAizuKaisu += 1
+	log(`撃破の合図: {id}（{GundanService.gekihaAizuKaisu} 回目）`)
+	return true
 end
 
 -- 上忍の軍団の様子が前に知らせた様子から移っていたら、知らせ（GundanNotice）を出撃メンバー全員に送る。
@@ -1408,6 +1428,8 @@ local function describe(): { [string]: any }
 		mondai = table.clone(mondai),
 		-- 送った上忍の軍団の知らせ（出撃からの秒数・軍団・種類・見出し・添える文）と、軍団ごとの今の知らせの様子
 		shirase = table.clone(shiraseKiroku),
+		-- 敵の将の撃破の合図を送った回数（サーバーを起こしてからの数）
+		gekihaAizu = GundanService.gekihaAizuKaisu,
 		shiraseYosu = table.clone(noticeYosu),
 		-- 補充の帰還を知らせた帰還の途中の軍団（帰還を終えたら外す）と、単騎で戦う上忍の軍団の様子（#181 の PM判断 2026-10-22）
 		shiraseKikan = table.clone(kikanchuOf),
@@ -1832,7 +1854,11 @@ function GundanService.start()
 			unpublish()
 		end
 	end)
-	JoninService.defeated:Connect(onDefeated)
+	-- 撃破の合図は、帳簿の処理（撃破の知らせの札）より先に送る
+	JoninService.defeated:Connect(function(id: string, attacker: Player?)
+		GundanService.gekihaAizu(id)
+		onDefeated(id, attacker)
+	end)
 	ZoenService.setLogger(log)
 	noticeRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("NotifyGundan") :: RemoteEvent
 	registerDebugCommands()
