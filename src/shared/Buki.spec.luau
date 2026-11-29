@@ -355,7 +355,7 @@ test(
 			return okiba.ichi + (okiba.x * p.x + okiba.y * p.y + okiba.z * p.z) * mitame.bairitsu
 		end
 		expect(vector.magnitude(handleDe(mitame.nigiri))).toBeNear(0, 1e-4)
-		-- 切っ先（メッシュの +X +Y の角）は Handle の前 1.9 前後で、軸からほぼ外れない。軌跡の先（-2.6）より手前
+		-- 切っ先（メッシュの +X +Y の角）は Handle の前 1.9 前後で、軸からほぼ外れない。軌跡の先（-3.41 = 切っ先の先 1.5）より手前
 		local saki = handleDe(vector.create(0.951, 0.821, 0.002))
 		expect(saki.z).toBeNear(-1.91, 0.03)
 		expect(math.abs(saki.x) < 0.05 and math.abs(saki.y) < 0.05).toBe(true)

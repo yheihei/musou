@@ -202,6 +202,7 @@ note のうち根拠に使ったのは、公式の映像を見て書かれた所
 - 人身御供は公式で最終手段なので、通常の攻撃にも型にも入れていない
 - Studio（本物 1 つ・1 人）: ロビーに体を置いて構えと薙ぎを秒で止めて撮り、伊賀2 の味方拠点で近い画と遠い画を連写した（`docs/shots/210/`）。遠い画では、チャージの円は読めるが、通常の 2 段の軌跡は群れの中で細い。Studio が背面だと描画が約 15 回/秒で、円の軌跡は角ばって写る
 - 見た目のメッシュ（同じ日の夕方）: Meshy で作った匕首（`~/musou-work/props/aikuchi/model.glb`）を Roblox へ上げ（Model の assetId 136275283671265）、サーバーの BukiMitameService が起動時に `AssetService:CreateMeshPartAsync` で作った MeshPart を `ReplicatedStorage.Weapons.Aikuchi` の Handle へ溶接して、部品（Blade・Fuchi・Kashira・Himo）を外す（値は `Buki.mitame`。0.955 倍で全長 2.3、切っ先は Handle の -Z 1.91、峰が +Y）。Handle・Grip・KisekiMoto・KisekiSaki は変えていない（Handle は透明にして細くした）。作れなかったら部品のモデルのまま（モデルの Attribute の `Mitame` に `mesh` か `buhin: <理由>`）。Studio の伊賀2 の味方拠点で、逆手の握りと白い帯を撮った（`docs/shots/210/2026-11-29-rei-meshy-*.jpg`。`-kiseki` は帯を 2.5 秒残して撮った画）。メッシュの刃は幅 0.15 で、部品の刃（幅 0.32）より細い
+- 遠い画の軌跡（同じ日の夜。#210 の PM判断 17:15）: 通常プレイのカメラの距離（操作側の 16 先の令・群れの中）で通常 2 段を撮ると、薙ぎの弧は薄く、返しの弧は読めなかった（`docs/shots/210/2026-11-29-rei-toi-mae.jpg`）。帯の残る秒 `Ugoki.KISEKI.JUMYO` を 0.36 → 0.5、匕首の `KisekiSaki` を Handle の -Z 2.6 → 3.41（切っ先 1.91 の先 1.5）にして同じ場面を撮り直した（`-rei-toi-ato.jpg`）。`JUMYO` は軌跡を引く武器すべてに効く
 - 2 人以上・スマホ実機は確認待ち
 
 ### 2026-11-29 の紫苑の鉤爪（#209）

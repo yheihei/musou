@@ -75,7 +75,7 @@ Ugoki.KAMAE_IRI = 0.3
 -- （UgokiController）。切っ先の側の Attachment は刃の先より少し外に置き、斬った跡の弧として太く見せる。JUMYO は帯の残る秒、TOUMEI は帯の始めの透明度（先へ行くほど薄れて消える）、HIKARI は光の強さ、
 -- IRO は帯の色（始めと終わり。RGB）。見た目だけで、判定には関係しない
 Ugoki.KISEKI = {
-	JUMYO = 0.36,
+	JUMYO = 0.5,
 	TOUMEI = 0.1,
 	HIKARI = 0.9,
 	IRO = { 255, 255, 255 },
