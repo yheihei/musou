@@ -530,3 +530,15 @@ test(
 		expect(TaihiSerifu.sakiOf("ShikenTsujo")).toBe(false)
 	end
 )
+
+test(
+	"一時退避・最終離脱・討ち取りの台詞の前には、待っている知らせを割り込ませない（#182 の do 4）",
+	function()
+		expect(TaihiSerifu.warikomasenai(TaihiSerifu.kumi.Aun.taihi[1].id)).toBe(true)
+		expect(TaihiSerifu.warikomasenai("Iga1B12")).toBe(true)
+		expect(TaihiSerifu.warikomasenai("Uchitori")).toBe(true)
+		expect(TaihiSerifu.warikomasenai("ShikenTsujo")).toBe(false)
+		-- 順番待ちの前へ入れる台詞（sakiOf）は、最終離脱と討ち取りだけのまま
+		expect(TaihiSerifu.sakiOf(TaihiSerifu.kumi.Aun.taihi[1].id)).toBe(false)
+	end
+)

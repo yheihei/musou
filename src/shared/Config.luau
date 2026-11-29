@@ -2120,6 +2120,8 @@ export type KaiwaObiSection = {
 	ShiraseMachiMax: number,
 	ShiraseWarikomiByo: number,
 	SerifuMachiMax: number,
+	OwariUchitoriByo: number,
+	OwariMachiMax: number,
 	AshiKyori: number,
 	AshiTakasa: number,
 	AshiAida: number,
@@ -8993,9 +8995,11 @@ local Config: Config = {
 		ShiraseAida = 10,
 		ShiraseMax = 1,
 		-- 待たせておく知らせの件数の上限（仮の値）。超えたら 士気 → 制圧 → 軍団 → 危機 の順に、同じ種類は古いものから
-		-- 捨てる。目標の指示と秘計の知らせは捨てない（ObiJun.SUTERU_JUN。秘計は #144 の全文必須）
+		-- 捨てる。目標の指示・秘計の知らせ・敵の将の撃破の知らせ（「狐白を撃破！」）は捨てない（ObiJun.SUTERU_JUN・
+		-- sutenaiOf。秘計は #144 の全文必須、撃破は #182 の PM判断 2026-11-29 13:10「撃破の手応えが最優先」）
 		ShiraseMachiKazu = 4,
-		-- 知らせを待たせておける秒数（仮の値。過ぎたら出さずに捨てる。古い戦況を後から出さない。目標の指示は捨てない）
+		-- 知らせを待たせておける秒数（仮の値。過ぎたら出さずに捨てる。古い戦況を後から出さない。目標の指示・秘計の知らせ・
+		-- 敵の将の撃破の知らせは捨てない）
 		ShiraseMachiMax = 15,
 		-- 台詞が続くとき、この秒数より長く待った知らせを、次の台詞の前に 1 件だけ出す（仮の値。知らせ 1 件の NoticeTime 4 秒と
 		-- 同じ。危機は待たずに次の台詞の前に、目標の指示は台詞の順番待ちのその番で出す。ObiJun.warikomuOf）
@@ -9003,6 +9007,14 @@ local Config: Config = {
 		-- 台詞が、出ている知らせの消えるのを待つ秒数の上限（仮の値。知らせは NoticeTime 4 秒、目標は BunByo 5 秒で消える。
 		-- 消えない知らせで台詞を止めないための安全の値で、過ぎたら帯の上に知らせを積んだまま台詞を出す）
 		SerifuMachiMax = 8,
+		-- 戦闘が決着で終わった時の、敵の将の撃破の知らせ（#182 の PM判断 2026-11-29 13:10。ObiJun.owari・ObiKanri.owari）。
+		-- 待っていた撃破の知らせは捨てずに、決着の演出（勝敗の表示・勝利の会話）が画面を使う前に、1 件ずつ OwariUchitoriByo 秒
+		-- ずつ出す（出ていた撃破の知らせも、残りをこの秒数までに縮める。ふだんの NoticeTime 4 秒より短く。仮の値）
+		OwariUchitoriByo = 1.5,
+		-- 戦闘の終わりから、撃破の知らせを出しておける秒数の上限（仮の値）。出し切れない分は出さずに捨て、勝敗の表示は、
+		-- 撃破の知らせが出ている・待っている間だけ、この秒数まで待つ（余韻 Ketchaku 節の YoinSeconds がその分だけ縮む）。
+		-- 締め台詞のある決着（SerifuSeconds 3.5 秒）の勝敗の表示を遅らせない値にする（ObiJun.spec.luau が確かめる）
+		OwariMachiMax = 3.5,
 		-- 帯が自キャラの体に掛からないかを見積もる、既定の戦闘のカメラの値（KaiwaObi.ashiOf。仮の値。カメラの距離と上下の角度は
 		-- プレイヤーが変えられるので、実測でなく見込み）。AshiKyori は注視点からカメラまでの距離（Roblox の既定のズーム 12.5
 		-- スタッド）、AshiTakasa は足元から体の中心（HumanoidRootPart）までの高さ（スタッド）。見下ろす角度・画角・注視点を

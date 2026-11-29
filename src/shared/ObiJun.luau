@@ -3,26 +3,36 @@
 -- #182 の PM判断 2026-11-29（「帯は 1 本・1 つずつ。台詞が出ている間、知らせは待たせて台詞の後に出す。出している 1 本は
 -- 切らない」）。PC（足元の会話の帯を使う画面）とタッチの配置（頭上の帯）の決まりで、帯にできない狭い PC の窓は今までどおり（ObiKanri.tsukau）。
 --
--- - 帯に出すのは、戦闘中の台詞 1 本か、知らせ 1 件（秘計・軍団・士気・拠点の危機・制圧・目標の指示）のどちらか 1 つ。
+-- - 帯に出すのは、戦闘中の台詞 1 本か、知らせ 1 件（秘計・敵の将の撃破・軍団・士気・拠点の危機・制圧・目標の指示）のどちらか 1 つ。
 --   台詞を出している・台詞が順番を待っている間（serifu）と、知らせが出ている間（shirase）は、新しい知らせを出さずに
 --   待たせる（dasuOf）。出ている知らせは台詞でも切らない（台詞の側が、知らせが消えるまで待つ）
 -- - 待っている知らせは ShiraseMachiKazu 件まで。超えたら SUTERU_JUN の順（士気 → 制圧 → 軍団 → 危機）に、同じ
---   種類の中は古いものから捨てる。目標の指示と秘計の知らせは捨てない（上限を超えて待たせる。秘計は #144 の全文必須）
+--   種類の中は古いものから捨てる。目標の指示・秘計の知らせ・敵の将の撃破の知らせ（「狐白を撃破！」。GundanNotice の
+--   Uchitori）は捨てない（上限を超えて待たせる。秘計は #144 の全文必須、撃破は #182 の PM判断 2026-11-29 13:10
+--   「撃破の手応えが最優先」。sutenaiOf）
 -- - 出す順は、目標の指示 → 危機（拠点の危機・自分の軍の上忍の退避と撤退）→ ほかは届いた順（toridasu）。同じまとめの鍵
 --   （制圧）の知らせは、最初の 1 件の番で一緒に取り出す（1 つの知らせにまとまる）
--- - ShiraseMachiMax 秒を超えて待った知らせは、古い戦況を後から出さないよう、出さずに捨てる（目標の指示と秘計の知らせは捨てない）
+-- - ShiraseMachiMax 秒を超えて待った知らせは、古い戦況を後から出さないよう、出さずに捨てる（目標の指示・秘計の知らせ・
+--   敵の将の撃破の知らせは捨てない）。敵の将の撃破の知らせを出す順と割り込みは、秘計の知らせと同じ（届いた順）
 -- - 台詞が続いて知らせが出られないままにしない（warikomuOf）。台詞を 1 本出し終えるたびに、待っている知らせを 1 件だけ
 --   先に出すかを決める: 目標の指示はいつも（台詞の順番待ちの、その指示の番で出す）。危機は次の台詞の前に。ほかは
---   ShiraseWarikomiByo 秒より長く待っていれば。次の台詞が最終離脱か討ち取り（yusen）なら、目標の指示のほかは割り込まない
+--   ShiraseWarikomiByo 秒より長く待っていれば。次の台詞が一時退避・最終離脱・討ち取り（yusen。TaihiSerifu.warikomasenai）なら、
+--   目標の指示のほかは割り込まない
 -- - 残して出す今の段の目標の枠（#159）は、帯が空いていて待っている知らせが無いときだけ見せ始め、見せたら秒数まで隠さない
 --   （nokoshiOf）
+-- - 戦闘が決着で終わった時（owari）は、待っている知らせのうち敵の将の撃破の知らせだけを残して、ほかを捨てる。残した
+--   撃破の知らせは、決着の演出（勝敗の表示・勝利の会話）が画面を使う前に、届いた順に 1 件ずつ OwariUchitoriByo 秒ずつ
+--   出す（owariToridasu）。戦闘の終わりから OwariMachiMax 秒までに出し切れない分は出さずに捨て、勝敗の表示は、撃破の
+--   知らせが出ている・待っている間だけ、その秒数まで待つ（owariMatsuOf）。決着の演出が画面を使い始めたら、残りを捨てる
+--   （owariKiru。決着・リザルトの画面の上に重ねない）
 -- - 値は Config.luau の KaiwaObi 節
 
 local Config = require("./Config")
 
 local ObiJun = {}
 
-export type Shurui = "Mokuhyo" | "Kiki" | "Hikei" | "Gundan" | "Seiatsu" | "Shiki"
+-- Uchitori は敵の将（相手の軍の上忍）の撃破の知らせ（GundanNotice の Uchitori）。Gundan はほかの上忍の軍団の知らせ
+export type Shurui = "Mokuhyo" | "Kiki" | "Hikei" | "Uchitori" | "Gundan" | "Seiatsu" | "Shiki"
 
 -- 待っている知らせ 1 件
 export type Ken = {
@@ -44,16 +54,31 @@ export type Jotai = {
 	suteta: number,
 	kigire: number,
 	warikomi: number,
+	-- 戦闘の終わりに出した敵の将の撃破の知らせの数と、出さずに捨てた数（確認用）
+	owari: number,
+	owariKiri: number,
 }
 
--- 上限を超えたときに捨てる順（先のものから。同じ種類の中は古いものから）。目標の指示は入れない（捨てない）
+-- 上限を超えたときに捨てる順（先のものから。同じ種類の中は古いものから）。目標の指示・秘計の知らせ・敵の将の撃破の
+-- 知らせは入れない（捨てない）
 ObiJun.SUTERU_JUN = { "Shiki", "Seiatsu", "Gundan", "Kiki" } :: { Shurui }
 
 -- 先に出す種類（先のものから）。ほかは届いた順
 ObiJun.SAKI_JUN = { "Mokuhyo", "Kiki" } :: { Shurui }
 
 function ObiJun.new(): Jotai
-	return { machi = {}, ban = 0, matta = 0, suteta = 0, kigire = 0, warikomi = 0 }
+	return { machi = {}, ban = 0, matta = 0, suteta = 0, kigire = 0, warikomi = 0, owari = 0, owariKiri = 0 }
+end
+
+-- 捨てない種類か（上限を超えても、待ちすぎでも出す）。目標の指示・秘計の知らせ・敵の将の撃破の知らせ
+function ObiJun.sutenaiOf(shurui: Shurui): boolean
+	return shurui == "Mokuhyo" or shurui == "Hikei" or shurui == "Uchitori"
+end
+
+-- 上忍の軍団の知らせ（GundanNotice）の種類。kiki は自分の軍の上忍の一時退避・予備兵なし・撤退か
+-- （DaiEnshutsu.shiraseShuruiOfGundan が Kiki）、uchitori は敵の将の撃破（GundanNotice の種類が Uchitori）か
+function ObiJun.gundanShuruiOf(kiki: boolean, uchitori: boolean): Shurui
+	return if kiki then "Kiki" elseif uchitori then "Uchitori" else "Gundan"
 end
 
 -- 新しい知らせを、待たせずに今出してよいか。serifu は台詞を出している・台詞が順番を待っているか、shirase は知らせが
@@ -62,10 +87,11 @@ function ObiJun.dasuOf(serifu: boolean, shirase: boolean): boolean
 	return not serifu and not shirase
 end
 
--- 待ちすぎか（目標の指示と秘計の知らせは待ちすぎにしない。秘計の知らせは発動・失敗・打ち消し・期限切れの文を必ず出す。
--- #144 の全文必須。2026-11-29 の Studio で、台詞と目標の指示の後ろで待った伏兵の知らせが 15 秒で出ずに消えた）
+-- 待ちすぎか（目標の指示・秘計の知らせ・敵の将の撃破の知らせは待ちすぎにしない。秘計の知らせは発動・失敗・打ち消し・
+-- 期限切れの文を必ず出す。#144 の全文必須。2026-11-29 の Studio で、台詞と目標の指示の後ろで待った伏兵の知らせが 15 秒で
+-- 出ずに消えた）
 local function kigireOf(ken: Ken, now: number, p: Config.KaiwaObiSection): boolean
-	return ken.shurui ~= "Mokuhyo" and ken.shurui ~= "Hikei" and now - ken.at > p.ShiraseMachiMax
+	return not ObiJun.sutenaiOf(ken.shurui) and now - ken.at > p.ShiraseMachiMax
 end
 
 -- 知らせを待たせる。振った番号と、上限を超えて捨てた知らせの番号（今入れた知らせのこともある）を返す
@@ -95,7 +121,7 @@ function ObiJun.ireru(
 				break
 			end
 		end
-		-- 残りが目標の指示と秘計の知らせだけなら、上限を超えて待たせる
+		-- 残りが目標の指示・秘計の知らせ・敵の将の撃破の知らせだけなら、上限を超えて待たせる
 		if not index then
 			break
 		end
@@ -145,7 +171,7 @@ function ObiJun.toridasu(jotai: Jotai, now: number, params: Config.KaiwaObiSecti
 	return dasu, kigire
 end
 
--- 台詞を 1 本出し終えて次の台詞を出す前に、待っている知らせを 1 件先に出すか。yusen は、次の台詞が最終離脱か討ち取りか
+-- 台詞を 1 本出し終えて次の台詞を出す前に、待っている知らせを 1 件先に出すか。yusen は、次の台詞が一時退避・最終離脱・討ち取りか
 function ObiJun.warikomuOf(jotai: Jotai, now: number, yusen: boolean, params: Config.KaiwaObiSection?): boolean
 	local p = params or Config.KaiwaObi
 	local kiki = false
@@ -177,6 +203,73 @@ function ObiJun.suteru(jotai: Jotai): { number }
 	return suteta
 end
 
+-- 待っている敵の将の撃破の知らせの数
+function ObiJun.uchitoriKazuOf(jotai: Jotai): number
+	local kazu = 0
+	for _, ken in jotai.machi do
+		if ken.shurui == "Uchitori" then
+			kazu += 1
+		end
+	end
+	return kazu
+end
+
+-- 種類が Uchitori か（uchitori）で待っている知らせを分け、当てはまるものを待ちから外して、外した番号を届いた順に返す
+local function hazusu(jotai: Jotai, uchitori: boolean): { number }
+	local hazushita: { number } = {}
+	for i = #jotai.machi, 1, -1 do
+		if (jotai.machi[i].shurui == "Uchitori") == uchitori then
+			table.insert(hazushita, 1, jotai.machi[i].id)
+			table.remove(jotai.machi, i)
+		end
+	end
+	return hazushita
+end
+
+-- 戦闘が決着で終わった。待っている知らせのうち、敵の将の撃破の知らせだけを届いた順に残し、ほかを捨てて、捨てた番号を返す
+-- （古い戦況を決着の演出へ持ち越さない。撃破の知らせは owariToridasu で出す）
+function ObiJun.owari(jotai: Jotai): { number }
+	return hazusu(jotai, false)
+end
+
+-- 決着の演出が画面を使い始めた（勝敗の表示・勝利の会話・決着の演出を抜けた）か、もう出し切れない。待っている敵の将の
+-- 撃破の知らせを捨てて、捨てた番号を返す（決着・リザルトの画面の上に重ねない。ほかの知らせは待ちに残す）
+function ObiJun.owariKiru(jotai: Jotai): { number }
+	local suteta = hazusu(jotai, true)
+	jotai.owariKiri += #suteta
+	return suteta
+end
+
+-- 戦闘の終わりに、待っている敵の将の撃破の知らせを次に 1 件出す。keika は戦闘が終わってからの秒数。出す知らせの番号
+-- （届いた順。無ければ nil）と、出さずに捨てた知らせの番号を返す。OwariUchitoriByo 秒出すと OwariMachiMax 秒を超える
+-- なら、待っている撃破の知らせをぜんぶ捨てる（短く切れた知らせを出さない）
+function ObiJun.owariToridasu(jotai: Jotai, keika: number, params: Config.KaiwaObiSection?): (number?, { number })
+	local p = params or Config.KaiwaObi
+	for i, ken in jotai.machi do
+		if ken.shurui == "Uchitori" then
+			if keika + p.OwariUchitoriByo > p.OwariMachiMax then
+				return nil, ObiJun.owariKiru(jotai)
+			end
+			table.remove(jotai.machi, i)
+			jotai.owari += 1
+			return ken.id, {}
+		end
+	end
+	return nil, {}
+end
+
+-- 勝敗の表示（決着の演出）を、戦闘の終わりの敵の将の撃破の知らせのために待たせるか。keika は戦闘が終わってからの秒数、
+-- deteiru は撃破の知らせが出ているか（消えかけも）、machi は待っている撃破の知らせの数
+function ObiJun.owariMatsuOf(keika: number, deteiru: boolean, machi: number, params: Config.KaiwaObiSection?): boolean
+	local p = params or Config.KaiwaObi
+	return keika < p.OwariMachiMax and (deteiru or machi > 0)
+end
+
+-- 決着の演出が画面を使い始めた後に届いて出さなかった敵の将の撃破の知らせを数える（確認用）
+function ObiJun.owariKitta(jotai: Jotai)
+	jotai.owariKiri += 1
+end
+
 -- 残して出す今の段の目標の枠を見せるか。miseteiru は今見せているか（見せたら秒数まで隠さない）、hoka は出ているほかの
 -- 知らせの数、serifu は台詞を出している・台詞が順番を待っているか、machi は待っている知らせの数
 function ObiJun.nokoshiOf(miseteiru: boolean, hoka: number, serifu: boolean, machi: number): boolean
@@ -184,15 +277,18 @@ function ObiJun.nokoshiOf(miseteiru: boolean, hoka: number, serifu: boolean, mac
 end
 
 -- 記録（知らせの並び List の Attribute の ObiJun）。「machi=待っている数 matta=待たせた数 suteta=上限で捨てた数
--- kigire=待ちすぎで捨てた数 warikomi=台詞の間に割り込ませた数」
+-- kigire=待ちすぎで捨てた数 warikomi=台詞の間に割り込ませた数 owari=戦闘の終わりに出した敵の将の撃破の知らせの数
+-- owariKiri=戦闘の終わりに出さずに捨てた敵の将の撃破の知らせの数」
 function ObiJun.kirokuOf(jotai: Jotai): string
 	return string.format(
-		"machi=%d matta=%d suteta=%d kigire=%d warikomi=%d",
+		"machi=%d matta=%d suteta=%d kigire=%d warikomi=%d owari=%d owariKiri=%d",
 		#jotai.machi,
 		jotai.matta,
 		jotai.suteta,
 		jotai.kigire,
-		jotai.warikomi
+		jotai.warikomi,
+		jotai.owari,
+		jotai.owariKiri
 	)
 end
 

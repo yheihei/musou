@@ -3210,8 +3210,10 @@ local function show(notice: HikeiNotice.Notice)
 end
 
 -- 上忍の軍団の知らせ（一時退避・再出撃・撤退・敵将の撃破）。帯は上忍の軍の色。自分の軍の上忍の一時退避・予備兵なし・撤退は
--- 危機の知らせ（撃破の札の枠より先にする）。添える文の無い知らせ（敵将の撃破）は、見出しを枠の高さの真ん中に置く
-local function showGundan(notice: GundanNotice.Notice)
+-- 危機の知らせ（撃破の札の枠より先にする）。添える文の無い知らせ（敵将の撃破）は、見出しを枠の高さの真ん中に置く。
+-- byo は出しておく秒数（戦闘の終わりに短く出す敵将の撃破。ObiKanri.owariByo。省くとふだんの秒数）。敵将の撃破の枠には
+-- Attribute の Uchitori を付ける（戦闘の終わりに、ObiKanri がこの枠だけを縮める・消す。start の setOwari）
+local function showGundan(notice: GundanNotice.Notice, byo: number?)
 	local detail = GundanNotice.detailOf(notice)
 	local shurui = DaiEnshutsu.shiraseShuruiOfGundan(notice.kind, notice.gun, PLAYER_GUN)
 	-- 相手の軍の上忍の一時退避は、1 段しか入らない間、進んだばかりの段の新しい目標へゆずる（出さない。#159 の PM判断
@@ -3256,6 +3258,12 @@ local function showGundan(notice: GundanNotice.Notice)
 		if detail == "" then
 			title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 			detailLabel.Visible = false
+		end
+		if notice.kind == "Uchitori" then
+			panel:SetAttribute("Uchitori", true)
+		end
+		if byo and panel.Parent then
+			scheduleFade(panel, byo)
 		end
 	end
 	-- 段の進み（workspace の Attribute）は、知らせの次のコマに届くことがある（2026-11-19 の Studio。待たずに出すと、退避の
@@ -4107,6 +4115,7 @@ function HikeiNoticeController.start()
 	-- 消えかけは数える）を ObiKanri に読ませ、確認用の記録を List の Attribute の ObiJun に書かせる。
 	-- このファイルはトップレベルのローカルが Luau の上限（200）に近いので、require はここ（start の中）に置く
 	local ObiKanri = require(script.Parent.Parent.ObiKanri)
+	local ObiJun = require(ReplicatedStorage.Shared.ObiJun)
 	ObiKanri.setShirase(function(): boolean
 		for _, panel in shown do
 			local labels = orikaeshiOf[panel]
@@ -4120,8 +4129,47 @@ function HikeiNoticeController.start()
 	end)
 	-- 帯が空いたら、隠していた今の段の目標の枠を見せるか決め直す
 	ObiKanri.onAita(nokoshiMieruKimeru)
-	-- 戦闘の出撃メンバーの間から外れたら、待っている知らせを捨てる（古い知らせを次の場面へ持ち越さない）
-	GekihaHyoji.onHazureru(ObiKanri.suteru)
+	-- 戦闘の終わり（決着）の敵の将の撃破の知らせ（#182 の PM判断 2026-11-29 13:10。ObiKanri.owari）。撃破の枠は
+	-- Attribute の Uchitori で見分ける（showGundan）
+	ObiKanri.setOwari({
+		aru = function(): boolean
+			for _, panel in shown do
+				if panel.Visible and panel:GetAttribute("Uchitori") then
+					return true
+				end
+			end
+			return false
+		end,
+		-- 出ている撃破の知らせを、残り byo 秒までに縮める（残りがそれより短ければそのまま）
+		chijimeru = function(byo: number)
+			for _, panel in shown do
+				local at = panel:GetAttribute("KieruJikoku")
+				if panel:GetAttribute("Uchitori") and type(at) == "number" and at - os.clock() > byo then
+					scheduleFade(panel, byo)
+				end
+			end
+		end,
+		-- 待っていた撃破の知らせを出す前に、出ている（隠している・保持している）ほかの知らせを枠ごと消す
+		akeru = function()
+			for _, panel in table.clone(shown) do
+				if panel.Parent and not panel:GetAttribute("Uchitori") then
+					local labels = orikaeshiOf[panel]
+					if labels then
+						labels.suteRiyu = "Kecchaku"
+					end
+					remove(panel)
+				end
+			end
+		end,
+		-- 決着の演出が画面を使う。出ている撃破の知らせを枠ごと消す（勝敗の表示・勝利の会話に重ねない）
+		kesu = function()
+			for _, panel in table.clone(shown) do
+				if panel.Parent and panel:GetAttribute("Uchitori") then
+					remove(panel)
+				end
+			end
+		end,
+	})
 	-- PC（タッチの配置でない画面）は、右上でなく自キャラの足元の会話の帯の場所に下から積む（#182 の PM判断 2026-11-28。
 	-- 本人「軍団の撃破や指令表示が右上にあり、目に入ってこない」）。下端は Ui.obiShiraseShita（帯を出していなければ帯の下端、
 	-- 出している間は帯の上。2026-11-29 からは「帯は 1 本・1 つずつ」で、帯の上に積むのは台詞が待ちきれずに出たときだけ）。
@@ -4221,6 +4269,14 @@ function HikeiNoticeController.start()
 	nokoshiKimeru()
 	-- 保持している秘計の知らせ（安全な置き場所が無くて出していない知らせ）を、次の場面へ持ち越さない
 	GekihaHyoji.onHazureru(hojiKesu)
+	-- 戦闘の出撃メンバーの間から外れたら、待っている知らせを捨てる（古い知らせを次の場面へ持ち越さない）。決着で外れた
+	-- ときだけ、待っている敵の将の撃破の知らせを残して、決着の演出が画面を使う前に短く出す（ObiKanri.owari）。上の片付け
+	-- （制圧・目標・保持）が済んだ後に呼ばせるので、ここ（最後）に置く。入り直したら、撃破の知らせをまたふだんどおり出す
+	GekihaHyoji.onHazureru(function()
+		local party = require(script.Parent.Parent.PartyClient).get()
+		ObiKanri.owari(party ~= nil and party.phase == "Ketchaku")
+	end)
+	GekihaHyoji.onHairu(ObiKanri.hairu)
 
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local remote = remotes:WaitForChild("NotifyHikei") :: RemoteEvent
@@ -4245,10 +4301,11 @@ function HikeiNoticeController.start()
 			return
 		end
 		local received = notice :: GundanNotice.Notice
-		-- 自分の軍の上忍の一時退避・予備兵なし・撤退は、危機の知らせ（待たせるときも先に出す）
+		-- 自分の軍の上忍の一時退避・予備兵なし・撤退は、危機の知らせ（待たせるときも先に出す）。敵の将の撃破（Uchitori）は
+		-- 捨てない知らせ（上限を超えても待ちすぎでも出し、戦闘の終わりにも短く出す。ObiJun.gundanShuruiOf）
 		local kiki = DaiEnshutsu.shiraseShuruiOfGundan(received.kind, received.gun, PLAYER_GUN) == "Kiki"
-		ObiKanri.shirase(if kiki then "Kiki" else "Gundan", nil, function()
-			showGundan(received)
+		ObiKanri.shirase(ObiJun.gundanShuruiOf(kiki, received.kind == "Uchitori"), nil, function()
+			showGundan(received, ObiKanri.owariByo())
 		end)
 		HokokuOtoKanri.gundan(received.kind, received.gun, received.name, GekihaHyoji.isActive())
 	end)

@@ -269,6 +269,13 @@ function TaihiSerifu.sakiOf(id: string): boolean
 	return mamoru(id)
 end
 
+-- 待っている知らせを先に割り込ませない台詞か（足元の帯の順番 ObiJun.warikomuOf の yusen）。最終離脱・討ち取りに加えて、
+-- 一時退避の台詞も入れる（#182 の PM判断 2026-11-29 13:10 の do 4。2026-11-29 の Studio で、長い台詞の後に秘計の知らせが
+-- 割り込み、後ろの一時退避の台詞が期限（Taihi 節の Kigen）切れで出ずに捨てられた）。順番待ちの前へ入れる台詞（sakiOf）は変えない
+function TaihiSerifu.warikomasenai(id: string): boolean
+	return mamoru(id) or TAIHI_IDS[id] == true
+end
+
 -- 順番待ちから押し出さないもの。最終離脱と討ち取りの台詞（前へも入れる。mamoru）と、目標の指示と物語の行（末尾のまま）
 local function nokosu(id: string): boolean
 	return mamoru(id) or Mokuhyo.isMokuhyo(id) or Serifu.isMonogatari(id)

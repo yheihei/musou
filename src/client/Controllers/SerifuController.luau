@@ -153,14 +153,15 @@ function SerifuController.start()
 	end)
 
 	-- 次の台詞を取り出す前に、足元の帯が空くのを待つ（帯を使う画面だけ）。出ている知らせは切らずに消えるまで待ち、長く
-	-- 待った知らせ・危機・目標の指示があれば 1 件だけ先に出させる。知らせに帯をゆずる間は、出している台詞の帯を隠す
+	-- 待った知らせ・危機・目標の指示があれば 1 件だけ先に出させる（次の台詞が一時退避・最終離脱・討ち取りなら、目標の指示の
+	-- ほかは割り込ませない。TaihiSerifu.warikomasenai）。知らせに帯をゆずる間は、出している台詞の帯を隠す
 	-- （台本の「間」と同じ手順。順番待ちは SerifuIma に残す）。目標の指示の行は帯を使わないので待たない
 	local function obiWoMatsu(generation: number)
 		local saki = queue.items[1]
 		if not saki or Mokuhyo.isMokuhyo(saki.id) or not ObiKanri.tsukau() then
 			return
 		end
-		local yuzutta = ObiKanri.yuzuru(TaihiSerifu.sakiOf(saki.id), function()
+		local yuzutta = ObiKanri.yuzuru(TaihiSerifu.warikomasenai(saki.id), function()
 			if current then
 				current = nil
 				SerifuIma.kesu()

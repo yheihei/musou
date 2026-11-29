@@ -8,6 +8,10 @@
 --   順に出す。カメラ・役者・黒帯には触らない。会話の間は kaiwaStarted・kaiwaStopped でスキップのボタン（SkipController）を出し、
 --   同じ合図で HUDController が会話窓とスキップに重なる戦闘 HUD を隠し、BgmController が会話の間の曲を決める（#126 の PM判断 2026-11-10 10:58）。
 --   全員がスキップするとサーバーが tobashi 付きで送り直すので、会話を閉じて帯を出す
+-- - 戦闘の終わりの敵の将の撃破の知らせ（「狐白を撃破！」。#182 の PM判断 2026-11-29 13:10。ObiKanri.owari）とは重ねない。
+--   勝敗の帯は、撃破の知らせが出ている・待っている間だけ、出し切るのを待ってから出す（戦闘の終わりから Config.luau の
+--   KaiwaObi 節の OwariMachiMax 秒まで。ObiKanri.owariMatsu。余韻がその分だけ縮む。サーバーの進行は変えない）。勝利の
+--   会話は時間をサーバーが進めるので待たず、最初の台詞を出す時に撃破の知らせを消す。決着の演出を抜けた時にも消す
 -- - 確かめる用に、ScreenGui（PlayerGui.Ketchaku）の Attribute に Title・Shown（帯を出した回数）、ジングルの読み込みを Jingle に書く。
 --   Kiroku は今の演出で画面に出した順（会話の台本の ID と Obi を「ID@演出が届いてからの秒」で並べた文字列）
 
@@ -23,6 +27,7 @@ local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Dialogue = require(script.Parent.Parent.Dialogue)
 local HudIsho = require(script.Parent.Parent.HudIsho)
+local ObiKanri = require(script.Parent.Parent.ObiKanri)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 
@@ -97,6 +102,8 @@ local function startKaiwa(enshutsu: RemoteSchema.KetchakuEnshutsu)
 			if ban ~= kaiwaBan then
 				return
 			end
+			-- 会話窓を使う前に、戦闘の終わりの撃破の知らせを消す（閉じた後は何もしない）
+			ObiKanri.owariShimeru()
 			local step = item.step
 			shirusu(step.id or "Kaiwa")
 			task.spawn(Dialogue.say, step.speaker :: string, step.hyojo or "Tsujo", step.text :: string, true)
@@ -146,6 +153,8 @@ local function showTitle(enshutsu: RemoteSchema.KetchakuEnshutsu)
 end
 
 local function finish()
+	-- 決着の演出を抜けたら、戦闘の終わりの撃破の知らせを次の画面へ持ち越さない（開いていなければ何もしない）
+	ObiKanri.owariShimeru()
 	if not playing then
 		return
 	end
@@ -181,7 +190,13 @@ local function onEnshutsu(value: unknown)
 	task.delay(enshutsu.serifuSeconds, function()
 		if run == generation then
 			stopKaiwa()
-			showTitle(enshutsu)
+			-- 戦闘の終わりの撃破の知らせを出し切るのを待ち、残っていれば消してから勝敗の帯を出す（無ければ待たない）
+			ObiKanri.owariMatsu(function(): boolean
+				return run == generation
+			end)
+			if run == generation then
+				showTitle(enshutsu)
+			end
 		end
 	end)
 end
