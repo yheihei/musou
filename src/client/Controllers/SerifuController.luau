@@ -41,6 +41,12 @@
 -- - PC（タッチの配置を出していない画面）では、上部の枠でなく自キャラの足元の帯に出す（#182 の PM判断 2026-11-28。本人
 --   「会話が目に付く場所になく、展開がわかりにくい」。KaiwaMado.new(true)、ReplicatedStorage.Shared.KaiwaObi）。話者の名前は
 --   サーバーが送った軍（Remote の 5 つ目。戦場の上忍と首領の軍、出撃中のキャラクターは味方軍）の色にする
+-- - 足元の帯は 1 本・1 つずつ（#182 の PM判断 2026-11-29。ReplicatedStorage.Shared.ObiJun、取り次ぎは ObiKanri）。帯を使う
+--   画面（PC）では、知らせの並び（HikeiNoticeController）は台詞を出している・順番を待っている間は新しい知らせを待たせる。
+--   台詞の側は、次の 1 本を取り出す前に、出ている知らせが消えるまで待つ（切らない）。台詞が続くときは、長く待った知らせ・
+--   危機・目標の指示を 1 件だけ先に出させ（次が最終離脱か討ち取りなら目標の指示だけ）、その間は帯を隠して待つ。
+--   タッチの配置と、帯にできない狭い窓は今までどおり。確認用に、知らせに帯をゆずって待った回数を ScreenGui の Attribute の
+--   ObiYuzutta に書く
 -- - 置き場所と文字の大きさは KaiwaMado（ReplicatedStorage.Shared.KaiwaWaku）が画面の大きさと部品の位置から決める。長い台詞は
 --   折り返して枠を下へ伸ばし、文字を読めない大きさまで縮めない。画面の大きさ・タッチの配置が変わったら、出している台詞を
 --   新しい置き場所で出し直す
@@ -57,6 +63,7 @@ local SerifuMujun = require(ReplicatedStorage.Shared.SerifuMujun)
 local TaihiSerifu = require(ReplicatedStorage.Shared.TaihiSerifu)
 local KaiwaMado = require(script.Parent.Parent.KaiwaMado)
 local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
+local ObiKanri = require(script.Parent.Parent.ObiKanri)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local SerifuIma = require(script.Parent.Parent.SerifuIma)
 local Ui = require(script.Parent.Parent.Ui)
@@ -140,11 +147,46 @@ function SerifuController.start()
 		return SerifuMujun.riyuOf(line.id, line.speaker, jotai) ~= nil
 	end
 
+	-- 足元の帯は 1 本・1 つずつ。知らせの並びは、台詞の順番待ちの処理が動いている間は新しい知らせを待たせる
+	ObiKanri.setSerifuChu(function(): boolean
+		return queue.running
+	end)
+
+	-- 次の台詞を取り出す前に、足元の帯が空くのを待つ（帯を使う画面だけ）。出ている知らせは切らずに消えるまで待ち、長く
+	-- 待った知らせ・危機・目標の指示があれば 1 件だけ先に出させる。知らせに帯をゆずる間は、出している台詞の帯を隠す
+	-- （台本の「間」と同じ手順。順番待ちは SerifuIma に残す）。目標の指示の行は帯を使わないので待たない
+	local function obiWoMatsu(generation: number)
+		local saki = queue.items[1]
+		if not saki or Mokuhyo.isMokuhyo(saki.id) or not ObiKanri.tsukau() then
+			return
+		end
+		local yuzutta = ObiKanri.yuzuru(TaihiSerifu.sakiOf(saki.id), function()
+			if current then
+				current = nil
+				SerifuIma.kesu()
+				KaiwaMado.kesu(gui.mado)
+				SerifuIma.narabu(machiOf(queue.items))
+			end
+		end)
+		if yuzutta then
+			gui.screen:SetAttribute("ObiYuzutta", (gui.screen:GetAttribute("ObiYuzutta") :: number? or 0) + 1)
+			ObiKanri.matsu(function(): boolean
+				return Serifu.isCurrent(queue, generation)
+			end)
+		end
+	end
+
 	-- 順番待ちの台詞を順に出す。generation は始めたときの順番待ちの番号
 	local function showAll(generation: number)
 		while true do
 			-- 待っている間に今の状態と矛盾した台詞を、出さずに外す
 			addSeiri(TaihiSerifu.harau(queue, mujun))
+			-- 帯が空くのを待ってから次の 1 本を取り出す（待つ間に届いた最終離脱・討ち取りが先に出て、一時退避の期限も
+			-- 出す時に確かめる）。待つ間に矛盾した台詞も外し直す
+			if Serifu.isCurrent(queue, generation) then
+				obiWoMatsu(generation)
+				addSeiri(TaihiSerifu.harau(queue, mujun))
+			end
 			local line, kireta = TaihiSerifu.tsugi(queue, generation, os.clock())
 			addSeiri(kireta)
 			if not line then
@@ -154,6 +196,11 @@ function SerifuController.start()
 				-- 目標の指示は会話の枠に出さず、文字・音・ミニマップの丸い強調を始めさせて、待たずに次へ進む
 				if MokuhyoKanri.teiji(line.id) then
 					gui.screen:SetAttribute("SaigoMokuhyoId", line.id)
+				end
+				-- 帯を使う画面では、目標の指示の知らせが待ちに入ってから（知らせの並びが teijiSareta を受けてから）次の台詞へ
+				-- 進む。次の台詞の前に、その指示を帯に出させる（obiWoMatsu）
+				if ObiKanri.tsukau() then
+					task.wait()
 				end
 				continue
 			end

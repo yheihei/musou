@@ -2089,6 +2089,13 @@ export type KaiwaObiSection = {
 	SenTomei: number,
 	ShiraseAida: number,
 	ShiraseMax: number,
+	ShiraseMachiKazu: number,
+	ShiraseMachiMax: number,
+	ShiraseWarikomiByo: number,
+	SerifuMachiMax: number,
+	AshiKyori: number,
+	AshiTakasa: number,
+	AshiAida: number,
 }
 
 -- 区画の景色の1つの姿（Keshiki.luau）。色は RGB（0〜255）。Kiri は Atmosphere、Iro は ColorCorrectionEffect、
@@ -8932,8 +8939,29 @@ local Config: Config = {
 		-- 知らせの並び（撃破・秘計・士気・制圧・目標の指示。HikeiNoticeController）も、PC では右上でなく帯の場所に下から積む
 		-- （本人「軍団の撃破や指令表示が右上にあり、目に入ってこない」）。帯を出していなければ帯の下端にそろえ、出している間は
 		-- 帯の上に ShiraseAida あけて積む（#144 の会話の枠との間 8 より少し広く）。自キャラを覆いすぎないよう ShiraseMax 件まで
+		-- 2026-11-29 の PM判断（#182）で「帯は 1 本・1 つずつ」。帯の場所に出す知らせは ShiraseMax = 1 件にし（2 → 1）、
+		-- 台詞を出している・台詞が順番を待っている間と、ほかの知らせが出ている間は、新しい知らせを待たせる（ObiJun.luau）。
+		-- 帯の上に積むのは、台詞が待ちきれずに出たとき（SerifuMachiMax）だけ
 		ShiraseAida = 10,
-		ShiraseMax = 2,
+		ShiraseMax = 1,
+		-- 待たせておく知らせの件数の上限（仮の値）。超えたら 士気 → 制圧 → 軍団 → 秘計 → 危機 の順に、同じ種類は古いものから
+		-- 捨てる。目標の指示は捨てない（ObiJun.SUTERU_JUN）
+		ShiraseMachiKazu = 4,
+		-- 知らせを待たせておける秒数（仮の値。過ぎたら出さずに捨てる。古い戦況を後から出さない。目標の指示は捨てない）
+		ShiraseMachiMax = 15,
+		-- 台詞が続くとき、この秒数より長く待った知らせを、次の台詞の前に 1 件だけ出す（仮の値。知らせ 1 件の NoticeTime 4 秒と
+		-- 同じ。危機は待たずに次の台詞の前に、目標の指示は台詞の順番待ちのその番で出す。ObiJun.warikomuOf）
+		ShiraseWarikomiByo = 4,
+		-- 台詞が、出ている知らせの消えるのを待つ秒数の上限（仮の値。知らせは NoticeTime 4 秒、目標は BunByo 5 秒で消える。
+		-- 消えない知らせで台詞を止めないための安全の値で、過ぎたら帯の上に知らせを積んだまま台詞を出す）
+		SerifuMachiMax = 8,
+		-- 帯が自キャラの体に掛からないかを見積もる、既定の戦闘のカメラの値（KaiwaObi.ashiOf。仮の値。カメラの距離と上下の角度は
+		-- プレイヤーが変えられるので、実測でなく見込み）。AshiKyori は注視点からカメラまでの距離（Roblox の既定のズーム 12.5
+		-- スタッド）、AshiTakasa は足元から体の中心（HumanoidRootPart）までの高さ（スタッド）。見下ろす角度・画角・注視点を
+		-- 上へ寄せる高さは CameraView 節の SpawnPitch・FallbackFov・ChushiUe を使う。AshiAida は足元と帯の上端の間（ピクセル）
+		AshiKyori = 12.5,
+		AshiTakasa = 3,
+		AshiAida = 8,
 	},
 
 	-- 区画の景色（Keshiki.luau。空・光・霧・色・漂う粒）。KeshikiController が出撃した区画の中にいる本人の画面にだけ当てる。

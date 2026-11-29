@@ -2452,3 +2452,53 @@ test(
 		end
 	end
 )
+
+-- PC の足元の帯の場所の知らせ（#182 の PM判断 2026-11-29「秘計の添える文は帯の 2 行目に出し、全文を出す」）。操作ボタンも
+-- 会話の枠も無く（HikeiNoticeController はタッチの配置でなければ部品を渡さない）、幅は 320
+local function pcHaichiOf(bun: { string }): HikeiNoticeOrikaeshi.Haichi
+	return HikeiNoticeOrikaeshi.haichiOf({
+		x = 800,
+		y = 800,
+		haba = 320,
+		scale = 1,
+		narabiAida = 8,
+		kaiwa = nil,
+		senkyo = nil,
+		gamenHaba = 0,
+		gamenTakasa = 0,
+		botan = {},
+		hoka = {},
+		ueHoka = {},
+		gap = 0,
+		aida = 8,
+		gyoMax = 3,
+		titleTakasa = titleTakasa,
+		detailTakasa = detailTakasa,
+		ken = { hikeiKen(bun) },
+	}).ken[1]
+end
+
+test(
+	"PC の足元の帯の場所では、秘計の添える文は見出しの下の 2 行目に全文が出る。入らない長い文も省かずに折り返す",
+	function()
+		for _, bun in { MIJIKAI, NAGAI, SHIPPAI } do
+			local k = pcHaichiOf(bun)
+			expect(k.basho).toBe("Moto")
+			expect(k.haba).toBe(320)
+			expect(k.takasa).toBe(HikeiNoticeOrikaeshi.HEIGHT)
+			expect(k.titleGyo).toBe(1)
+			expect(k.detailGyo).toBe(1)
+			expect(k.detailBun).toBe(bun[2])
+		end
+		-- 長い名前で 1 行に入らない文は、同じ幅のまま折り返して全文を出す（保持にも末尾の省略にもしない）
+		local nagai = {
+			"兵糧庫",
+			"とてもとてもとてもとてもながいなまえのプレイヤーの効果が打ち消された",
+		}
+		local k = pcHaichiOf(nagai)
+		expect(k.basho).toBe("Shiboru")
+		expect(k.haba).toBe(320)
+		expect(k.detailGyo).toBe(2)
+		expect((string.gsub(k.detailBun, "\n", ""))).toBe(nagai[2])
+	end
+)

@@ -263,6 +263,12 @@ local function mamoru(id: string): boolean
 	return SAIGO_IDS[id] == true or id == UCHITORI_ID
 end
 
+-- 最終離脱か討ち取りの台詞か（待っている一般の台詞より前へ入れる台詞。足元の帯の順番 ObiJun.warikomuOf は、次の台詞が
+-- これなら、待っている知らせを先に割り込ませない。#182 の PM判断 2026-11-29）
+function TaihiSerifu.sakiOf(id: string): boolean
+	return mamoru(id)
+end
+
 -- 順番待ちから押し出さないもの。最終離脱と討ち取りの台詞（前へも入れる。mamoru）と、目標の指示と物語の行（末尾のまま）
 local function nokosu(id: string): boolean
 	return mamoru(id) or Mokuhyo.isMokuhyo(id) or Serifu.isMonogatari(id)

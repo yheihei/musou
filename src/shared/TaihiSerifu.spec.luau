@@ -520,3 +520,13 @@ test(
 		expect(#full).toBe(3)
 	end
 )
+
+test(
+	"最終離脱と討ち取りの台詞だけが、待っている知らせより先に出す台詞（sakiOf）",
+	function()
+		expect(TaihiSerifu.sakiOf("Iga1B12")).toBe(true)
+		expect(TaihiSerifu.sakiOf("Uchitori")).toBe(true)
+		expect(TaihiSerifu.sakiOf(TaihiSerifu.kumi.Aun.taihi[1].id)).toBe(false)
+		expect(TaihiSerifu.sakiOf("ShikenTsujo")).toBe(false)
+	end
+)

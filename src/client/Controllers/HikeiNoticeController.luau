@@ -329,6 +329,8 @@ type Nokoshi = {
 	miseta: number?,
 	gire: boolean,
 	ban: number,
+	-- 足元の帯に見せているか（#182。見せたら秒数まで隠さない。段が進んで秒数を数え直す時も、見せたままにする）
+	dete: boolean,
 }
 -- 今の段の目標を残して出している枠（#159 の PM判断 2026-11-17 22:58。段階の目標のあるステージの、戦闘の出撃メンバーの間だけ。
 -- 1枠だけで、段が進んだら同じ枠の文を替える。mokuhyoOf にも入れる）
@@ -947,6 +949,10 @@ local function nokoshiMieruKimeru()
 		end
 	end
 	local mieru = Dankai.nokoshiMieruOf(Ui.touchLayout().active, Ui.isSumaho(), niDanAki, hoka, gekiha.panel.Visible)
+	-- 足元の帯は 1 本・1 つずつ（#182 の PM判断 2026-11-29）。帯を使う画面（PC）では、帯が空いていて待っている知らせが無い
+	-- ときだけ見せ始め、見せたら秒数まで隠さない（ObiKanri.nokoshiYoi。帯を使わない画面ではいつも true）
+	mieru = mieru and require(script.Parent.Parent.ObiKanri).nokoshiYoi(current.dete or current.gire, hoka)
+	current.dete = mieru
 	if current.panel.Visible ~= mieru then
 		current.panel.Visible = mieru
 	end
@@ -3388,6 +3394,7 @@ local function nokoshiKimeru(todoki: Dankai.Todoki?)
 				miseta = nil,
 				gire = false,
 				ban = if current then current.ban + 1 else 0,
+				dete = false,
 			}
 			-- 残す枠の分、出しておける件数が1つ減る
 			afureWoKesu()
@@ -4014,7 +4021,16 @@ local function watchKyoten(kyoten: Instance)
 		known = gun
 		if scene == "Seiatsu" and GekihaHyoji.isActive() then
 			local name = kyoten:GetAttribute("DisplayName")
-			showSeiatsu(if type(name) == "string" and name ~= "" then name else kyoten.Name)
+			local namae = if type(name) == "string" and name ~= "" then name else kyoten.Name
+			-- 出している制圧の知らせには、今までどおりその場でまとめる。新しく出す知らせは、足元の帯が空くまで待たせる
+			-- （ObiKanri.shirase。帯を使わない画面ではその場で出す。待っている制圧の知らせは 1 つにまとまる）
+			if seiatsu then
+				showSeiatsu(namae)
+			else
+				require(script.Parent.Parent.ObiKanri).shirase("Seiatsu", "Seiatsu", function()
+					showSeiatsu(namae)
+				end)
+			end
 		end
 	end)
 	-- 危機の案内（サーバーの KyotenKikiService が連番を書く）。最初に見た値は覚えるだけで、自分の軍の拠点の間だけ出す
@@ -4042,7 +4058,9 @@ local function watchKyoten(kyoten: Instance)
 				local name = each:GetAttribute("DisplayName")
 				table.insert(names, if type(name) == "string" and name ~= "" then name else each.Name)
 			end
-			showKyotenKiki(names)
+			require(script.Parent.Parent.ObiKanri).shirase("Kiki", nil, function()
+				showKyotenKiki(names)
+			end)
 		end
 	end)
 end
@@ -4080,9 +4098,34 @@ function HikeiNoticeController.start()
 	}) :: Frame
 	Ui.screenGui("HikeiNotice", Ui.Layer.HikeiNotice, { list, betsu, utsushiOya })
 	gekiha = buildGekiha()
+	-- 足元の帯は 1 本・1 つずつ（#182 の PM判断 2026-11-29。順番の決まりは ReplicatedStorage.Shared.ObiJun、取り次ぎは
+	-- ObiKanri）。帯を使う画面（PC）では、台詞を出している・順番を待っている間と、ほかの知らせが出ている間は、新しい知らせを
+	-- 待たせて後で出す（出している 1 本は切らない）。届いた知らせは下の ObiKanri.shirase に「出す処理」を渡し、枠は出す時に
+	-- 作る（読ませる秒数は見せた時から数える。効果音は今までどおり届いた時に鳴らす。目標の指示の音は文と一緒に鳴る）。
+	-- 帯を使わない画面（タッチの配置・帯にできない狭い窓）は、その場で出す（今までどおり）。
+	-- 見えている知らせの枠があるか（保持している・表示枠をゆずって隠している秘計の知らせと、隠している目標の枠は数えない。
+	-- 消えかけは数える）を ObiKanri に読ませ、確認用の記録を List の Attribute の ObiJun に書かせる。
+	-- このファイルはトップレベルのローカルが Luau の上限（200）に近いので、require はここ（start の中）に置く
+	local ObiKanri = require(script.Parent.Parent.ObiKanri)
+	ObiKanri.setShirase(function(): boolean
+		for _, panel in shown do
+			local labels = orikaeshiOf[panel]
+			if panel.Visible and not yuzuriOf[panel] and not (labels and labels.hoji) then
+				return true
+			end
+		end
+		return false
+	end, function(kiroku: string)
+		list:SetAttribute("ObiJun", kiroku)
+	end)
+	-- 帯が空いたら、隠していた今の段の目標の枠を見せるか決め直す
+	ObiKanri.onAita(nokoshiMieruKimeru)
+	-- 戦闘の出撃メンバーの間から外れたら、待っている知らせを捨てる（古い知らせを次の場面へ持ち越さない）
+	GekihaHyoji.onHazureru(ObiKanri.suteru)
 	-- PC（タッチの配置でない画面）は、右上でなく自キャラの足元の会話の帯の場所に下から積む（#182 の PM判断 2026-11-28。
 	-- 本人「軍団の撃破や指令表示が右上にあり、目に入ってこない」）。下端は Ui.obiShiraseShita（帯を出していなければ帯の下端、
-	-- 出している間は帯の上）。帯にできない狭い窓は今までの右上。件数は maxNotices が ShiraseMax までにする
+	-- 出している間は帯の上。2026-11-29 からは「帯は 1 本・1 つずつ」で、帯の上に積むのは台詞が待ちきれずに出たときだけ）。
+	-- 帯にできない狭い窓は今までの右上。件数は maxNotices が ShiraseMax までにする
 	Ui.onObiShiraseChanged(
 		Ui.fitTouchLayout(list, nil, nil, TouchLayout.hikeiNoticeScaleOf, function(): (UDim2, Vector2?, number?)
 			local shita = Ui.obiShiraseAwaseru(list)
@@ -4156,7 +4199,11 @@ function HikeiNoticeController.start()
 	-- 戦闘の出撃メンバーの間から外れたら、拠点の制圧の知らせを枠ごと消す（リザルトの幕の下へ持ち越さない）
 	GekihaHyoji.onHazureru(seiatsuKesu)
 	-- 目標の指示（#184）。順番の来た目標を並びに出し、戦闘の出撃メンバーの間から外れたら文・音・丸い強調を片付ける
-	MokuhyoKanri.teijiSareta:Connect(showMokuhyo)
+	MokuhyoKanri.teijiSareta:Connect(function(taisho: string, text: string, serifuId: string?)
+		ObiKanri.shirase("Mokuhyo", nil, function()
+			showMokuhyo(taisho, text, serifuId)
+		end)
+	end)
 	GekihaHyoji.onHazureru(mokuhyoKesu)
 	-- 段階の目標（#159）の今の段の文を、戦闘の出撃メンバーの間、並びに残して出す
 	workspace:GetAttributeChangedSignal(Dankai.MOKUHYO_ATTRIBUTE):Connect(nokoshiKimeru)
@@ -4183,7 +4230,9 @@ function HikeiNoticeController.start()
 			return
 		end
 		local received = notice :: HikeiNotice.Notice
-		show(received)
+		ObiKanri.shirase("Hikei", nil, function()
+			show(received)
+		end)
 		if received.kind == "Hatsudo" then
 			SoundPlayer.playUi("HikeiHatsudo")
 			HokokuOtoKanri.hikeiHatsudo()
@@ -4196,7 +4245,11 @@ function HikeiNoticeController.start()
 			return
 		end
 		local received = notice :: GundanNotice.Notice
-		showGundan(received)
+		-- 自分の軍の上忍の一時退避・予備兵なし・撤退は、危機の知らせ（待たせるときも先に出す）
+		local kiki = DaiEnshutsu.shiraseShuruiOfGundan(received.kind, received.gun, PLAYER_GUN) == "Kiki"
+		ObiKanri.shirase(if kiki then "Kiki" else "Gundan", nil, function()
+			showGundan(received)
+		end)
 		HokokuOtoKanri.gundan(received.kind, received.gun, received.name, GekihaHyoji.isActive())
 	end)
 	local shikiRemote = remotes:WaitForChild("NotifyShiki") :: RemoteEvent
@@ -4205,7 +4258,10 @@ function HikeiNoticeController.start()
 			warn("HikeiNoticeController: 士気の知らせの形が正しくない")
 			return
 		end
-		showShiki(notice :: ShikiNotice.Notice)
+		local received = notice :: ShikiNotice.Notice
+		ObiKanri.shirase("Shiki", nil, function()
+			showShiki(received)
+		end)
 	end)
 
 	-- 危機か自分の秘計の帯が始まったら、出している制圧の知らせの飾りだけを打ち切る（知らせは残す）
@@ -4244,7 +4300,10 @@ function HikeiNoticeController.start()
 			local id = Tsuiju.hinshiIdOf(ima)
 			if id and GekihaHyoji.isActive() then
 				local character = Characters.get(id)
-				showKyotenKiki({ if character then character.displayName else id })
+				local names = { if character then character.displayName else id }
+				ObiKanri.shirase("Kiki", nil, function()
+					showKyotenKiki(names)
+				end)
 			end
 		end)
 	end

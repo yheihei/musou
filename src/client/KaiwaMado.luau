@@ -306,16 +306,22 @@ local function obiOf(): KaiwaObi.Obi?
 			table.insert(yokeru, screens[name])
 		end
 	end
+	-- 既定の戦闘のカメラで自キャラの足元が映る高さ（見込み。3D はトップバーの下も描くので、安全な範囲の座標へ直す）。
+	-- 帯が足元に掛かるなら、幅を変えずに下げられる窓だけ下げる（#182 の PM判断 2026-11-29。KaiwaObi.okibaOf）
+	local ue = Ui.topbar().height
 	return KaiwaObi.okibaOf({
 		width = size.X,
 		height = size.Y,
 		tairyoku = screens.Status,
 		yokeru = yokeru,
 		lift = Ui.hudLift(),
+		ashi = KaiwaObi.ashiOf(size.Y + ue) - ue,
 	})
 end
 
 -- 知らせの並び（HikeiNoticeController）を足元に積むときの下端。帯を出している間は帯の上、出していなければ帯の下端の位置
+-- （2026-11-29 からは「帯は 1 本・1 つずつ」で、知らせはふだん帯を出していない間だけ出る。ObiKanri。帯の上に積むのは、
+-- 台詞が知らせの消えるのを待ちきれずに出たときだけ）
 Ui.setObiShiraseProvider(function(): number?
 	for i = #dashiteiru, 1, -1 do
 		local mado = dashiteiru[i]
@@ -414,6 +420,9 @@ local function okuObi(mado: Mado, ima: Ima, moji0: number, obi: KaiwaObi.Obi)
 	mado.panel:SetAttribute("Namae", obi.namae)
 	mado.panel:SetAttribute("NamaeOri", false)
 	mado.panel:SetAttribute("Basho", "Ashimoto")
+	-- 確認用。足元をよけて下げた高さと、いちばん高い帯が見込みの足元に掛かったまま残る高さ（KaiwaObi.okibaOf）
+	mado.panel:SetAttribute("ObiSageta", obi.sageta)
+	mado.panel:SetAttribute("AshiKakari", obi.ashiKakari)
 	mado.panel.Visible = true
 	mado.rect = rect
 	narabeNaosu(mado)

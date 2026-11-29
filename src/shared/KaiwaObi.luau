@@ -10,9 +10,16 @@
 -- - 帯の左右の HashiWariai は地が薄れていく部分で、顔・話者の名前・本文はその内側に横に並べて中央へ寄せる（narabiOf）
 -- - 本文の文字は画面の高さの MojiWariai 倍を MojiMin〜MojiMax に収めた大きさ。顔は文字の KaoBai 倍で、本文が 1 行なら
 --   帯の高さは顔の一辺。本文は GyoMax 行までで、帯は上へ伸びる（takasaOf）。超える文は呼ぶ側が KaiwaBunkatsu で分ける
+-- - 帯は自キャラの体に掛けない（#182 の PM判断 2026-11-29「PC 16:9 で被るなら帯を下げる」）。既定の戦闘のカメラで足元が
+--   映る高さ（ashiOf。見込み）を input.ashi で受け取り、いちばん高い帯の上端が足元より AshiAida 以上下になるまで、帯を
+--   画面の下の余白まで下げる。下げるのは、下げても帯の幅が変わらない窓だけ（下げた帯は左下の体力の枠の高さに掛かるので、
+--   体力の枠も右下の部品と同じようによける。よけて幅が狭まる窓は、台詞の読みやすさを優先して、下げずに今までの場所＝
+--   体力の枠の上端のすぐ上に置く。仮の決まり）。Obi.sageta が下げた高さ、Obi.ashiKakari が足元に掛かったまま残る高さ
+--   （確認用。1920×1080 は 11 下げて掛からない。1366×768 は体力の枠が帯の真下にあって下げられず、見込みで 42 残る）
 -- - 値は Config.luau の KaiwaObi 節
 
 local Config = require("./Config")
+local HikeiNoticeShikai = require("./HikeiNoticeShikai")
 
 local KaiwaObi = {}
 
@@ -34,6 +41,8 @@ export type Input = {
 	yokeru: { Rect },
 	-- 体力の枠の上に出している再出撃の保護の表示の高さ（出していなければ 0 か nil）
 	lift: number?,
+	-- 自キャラの足元が映る高さ（安全な範囲の座標。ashiOf から安全な範囲の上端の高さを引いた値。省くと帯を下げない）
+	ashi: number?,
 }
 
 export type Obi = {
@@ -52,6 +61,10 @@ export type Obi = {
 	-- 本文の行数の上限と、その行数のときの帯の高さの見積もり（部品をよけるのに使った高さ）
 	gyoMax: number,
 	takasaMax: number,
+	-- 足元をよけて下げた高さ（下げていなければ 0）と、いちばん高い帯が足元（と AshiAida）に掛かったまま残る高さ
+	-- （掛かっていなければ 0。ashi を渡さなければどちらも 0）
+	sageta: number,
+	ashiKakari: number,
 }
 
 -- 顔・名前・本文の、帯の左上からの位置
@@ -69,6 +82,22 @@ local function tateYohakuOf(moji: number, p: Config.KaiwaObiSection): number
 	return math.ceil(moji * p.TateYohakuBai)
 end
 
+-- Roblox の標準のカメラが見る位置の、体の中心（HumanoidRootPart）からの高さ（スタッド。頭の高さ）
+local ATAMA = 1.5
+
+-- 既定の戦闘のカメラで、自キャラの足元が映る高さ（画面の上端からのピクセル。見込み）。takasa は 3D を描く画面の高さ
+-- （安全な範囲の高さにトップバーの高さを足した値）。カメラは、体の中心から ATAMA + ChushiUe 上の注視点を、後ろ AshiKyori
+-- スタッドから SpawnPitch 度見下ろす（出撃した時の向き。カメラの距離と角度はプレイヤーが変えられるので、実測ではない）
+function KaiwaObi.ashiOf(takasa: number, params: Config.KaiwaObiSection?, camera: Config.CameraViewSection?): number
+	local p = params or Config.KaiwaObi
+	local c = camera or Config.CameraView
+	local shita = p.AshiTakasa + ATAMA + c.ChushiUe
+	local kaku = math.rad(c.SpawnPitch)
+	local ten = { x = 0, y = -shita * math.cos(kaku), z = -(p.AshiKyori + shita * math.sin(kaku)) }
+	local _, y = HikeiNoticeShikai.toeiOf(ten, c.FallbackFov, takasa * c.FallbackAspect, takasa)
+	return y
+end
+
 -- 今の画面の帯の置き場所。帯にできない狭い画面は nil
 function KaiwaObi.okibaOf(input: Input, params: Config.KaiwaObiSection?): Obi?
 	local p = params or Config.KaiwaObi
@@ -79,27 +108,45 @@ function KaiwaObi.okibaOf(input: Input, params: Config.KaiwaObiSection?): Obi?
 	if lift < 0 then
 		lift = 0
 	end
-	local shita = input.tairyoku.y - p.Aida - lift
+	local moto = input.tairyoku.y - p.Aida - lift
 	local takasaMax = math.max(kao, math.ceil(moji * GYO_MITSUMORI * p.GyoMax) + 2 * tateYohakuOf(moji, p))
-	local ue = shita - takasaMax
-	if ue < 0 then
+	if moto - takasaMax < 0 then
 		return nil
 	end
 	local chuo = input.width / 2
-	local hidari = input.tairyoku.x
-	local migi = input.width - input.tairyoku.x
-	for _, r in input.yokeru do
-		-- 帯の高さの範囲に（Aida を含めて）掛かる部品だけをよける
-		if r.y < shita + p.Aida and r.y + r.height > ue - p.Aida then
-			if r.x + r.width / 2 >= chuo then
-				migi = math.min(migi, r.x - p.Aida)
-			else
-				hidari = math.max(hidari, r.x + r.width + p.Aida)
+	-- 下端を shita に置いた帯の幅（帯の高さの範囲に掛かる部品をよける。体力の枠より下げた帯は、体力の枠もよける）
+	local function habaOf(shita: number): number
+		local ue = shita - takasaMax
+		local hidari = input.tairyoku.x
+		local migi = input.width - input.tairyoku.x
+		local yokeru = table.clone(input.yokeru)
+		if shita > moto then
+			table.insert(yokeru, input.tairyoku)
+		end
+		for _, r in yokeru do
+			-- 帯の高さの範囲に（Aida を含めて）掛かる部品だけをよける
+			if r.y < shita + p.Aida and r.y + r.height > ue - p.Aida then
+				if r.x + r.width / 2 >= chuo then
+					migi = math.min(migi, r.x - p.Aida)
+				else
+					hidari = math.max(hidari, r.x + r.width + p.Aida)
+				end
 			end
 		end
+		local hanbun = math.min(chuo - hidari, migi - chuo)
+		return math.floor(math.min(hanbun * 2, input.width * p.HabaWariai, p.HabaMax))
 	end
-	local hanbun = math.min(chuo - hidari, migi - chuo)
-	local haba = math.floor(math.min(hanbun * 2, input.width * p.HabaWariai, p.HabaMax))
+	local shita = moto
+	local haba = habaOf(moto)
+	local ashi = input.ashi
+	local jogen = if ashi then math.ceil(ashi + p.AshiAida) else nil
+	if jogen and moto - takasaMax < jogen then
+		-- 足元に掛かる。画面の下の余白まで下げる（下げた先で体力の枠をよけて幅が狭まるなら、下げない）
+		local sageta = math.min(jogen + takasaMax, input.height - p.Aida)
+		if sageta > moto and haba >= p.HabaMin and habaOf(sageta) >= haba then
+			shita = sageta
+		end
+	end
 	if haba < p.HabaMin then
 		return nil
 	end
@@ -114,6 +161,8 @@ function KaiwaObi.okibaOf(input: Input, params: Config.KaiwaObiSection?): Obi?
 		aida = p.NakaAida,
 		gyoMax = p.GyoMax,
 		takasaMax = takasaMax,
+		sageta = shita - moto,
+		ashiKakari = if jogen then math.max(jogen - (shita - takasaMax), 0) else 0,
 	}
 end
 

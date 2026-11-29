@@ -629,7 +629,8 @@ function Ui.onMokuhyoGyoChanged(callback: () -> ()): RBXScriptConnection
 end
 
 -- 知らせの並び（HikeiNoticeController の List）を、PC では自キャラの足元の会話の帯の場所に下から積む（#182 の PM判断
--- 2026-11-28。本人「軍団の撃破や指令表示が右上にあり、目に入ってこない」）。下端は KaiwaMado が決める（帯を出していなければ
+-- 2026-11-28。本人「軍団の撃破や指令表示が右上にあり、目に入ってこない」。2026-11-29 からは「帯は 1 本・1 つずつ」で、台詞の
+-- 帯を出している間は知らせを待たせる。ObiKanri）。下端は KaiwaMado が決める（帯を出していなければ
 -- 帯の下端、出している間は帯の上。帯にできない狭い窓は nil で、今までの右上）。KaiwaMado が provider を置き、帯を出した・
 -- 隠したときに fireObiShiraseChanged で知らせる
 local obiShiraseProvider: (() -> number?)? = nil

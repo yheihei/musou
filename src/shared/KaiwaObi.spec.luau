@@ -42,7 +42,7 @@ test("値は見本（1468×780 で幅 880・本文 24・顔 58）から起こし
 	expect(P.JiTomei).toBe(0.26)
 	expect(P.SenTomei).toBe(0.15)
 	expect(P.ShiraseAida).toBe(10)
-	expect(P.ShiraseMax).toBe(2)
+	expect(P.ShiraseMax).toBe(1)
 end)
 
 test(
@@ -109,6 +109,125 @@ test("再出撃の保護の表示を出している間は、その高さだけ�
 	expect(ageta.shita).toBe(moto.shita - 30)
 	expect(ageta.x).toBe(moto.x)
 end)
+
+-- 16:9 の画面（幅 × 高さ。トップバー 58 を除いた範囲が安全な範囲）の材料に、既定の戦闘のカメラの足元の見込みを足す
+local TOPBAR = 58
+local function gamenOf(width: number, height: number): (KaiwaObi.Input, number)
+	local input = pcOf(width, height - TOPBAR)
+	local ashi = KaiwaObi.ashiOf(height) - TOPBAR
+	input.ashi = ashi
+	return input, ashi
+end
+
+test(
+	"足元の見込みの値は仮の値（距離 12.5・体の中心まで 3・間 8。角度・画角・注視点は CameraView 節）",
+	function()
+		expect(P.AshiKyori).toBe(12.5)
+		expect(P.AshiTakasa).toBe(3)
+		expect(P.AshiAida).toBe(8)
+		expect(Config.CameraView.SpawnPitch).toBe(15)
+		expect(Config.CameraView.FallbackFov).toBe(70)
+		expect(Config.CameraView.ChushiUe).toBe(2.0)
+	end
+)
+
+test(
+	"既定の戦闘のカメラで、足元は画面の高さの約 82% に映る。注視点を上へ寄せるほど・カメラが近いほど下に映る",
+	function()
+		expect(math.abs(KaiwaObi.ashiOf(1080) / 1080 - 0.816) < 0.001).toBe(true)
+		expect(math.abs(KaiwaObi.ashiOf(768) / 768 - 0.816) < 0.001).toBe(true)
+		local camera = table.clone(Config.CameraView)
+		camera.ChushiUe = 0
+		-- 注視点を寄せなければ、足元はもっと上（#159 の前の画面）
+		expect(KaiwaObi.ashiOf(1080, nil, camera) < KaiwaObi.ashiOf(1080)).toBe(true)
+		local chikai = table.clone(P)
+		chikai.AshiKyori = 8
+		expect(KaiwaObi.ashiOf(1080, chikai) > KaiwaObi.ashiOf(1080)).toBe(true)
+	end
+)
+
+test(
+	"1920×1080 は、いちばん高い帯の上端が足元の見込みより 8 以上下になるまで、幅 880 のまま帯を 11 下げる",
+	function()
+		local input, ashi = gamenOf(1920, 1080)
+		local moto = KaiwaObi.okibaOf(pcOf(1920, 1080 - TOPBAR)) :: KaiwaObi.Obi
+		local obi = KaiwaObi.okibaOf(input) :: KaiwaObi.Obi
+		expect(moto.sageta).toBe(0)
+		expect(moto.ashiKakari).toBe(0)
+		-- 下げる前は、2 行の帯の上端が足元の見込みより上
+		expect(moto.shita - moto.takasaMax < ashi).toBe(true)
+		expect(obi.sageta).toBe(11)
+		expect(obi.shita).toBe(moto.shita + 11)
+		expect(obi.width).toBe(880)
+		expect(obi.x).toBe(moto.x)
+		expect(obi.ashiKakari).toBe(0)
+		local rect = KaiwaObi.rectOf(obi, obi.takasaMax)
+		expect(rect.y >= ashi + P.AshiAida).toBe(true)
+		expect(KaiwaObi.rectOf(obi, obi.kao).y >= ashi + P.AshiAida).toBe(true)
+		expect(rect.y + rect.height <= input.height - P.Aida).toBe(true)
+		expect(kasanaru(rect, input.tairyoku)).toBe(false)
+		for _, r in input.yokeru do
+			expect(kasanaru(rect, r)).toBe(false)
+		end
+	end
+)
+
+test(
+	"1366×768 は、帯の真下に体力の枠があって幅を変えずに下げられない。今までの場所のまま、足元の見込みに掛かる高さを残す（要判断）",
+	function()
+		local input, ashi = gamenOf(1366, 768)
+		local moto = KaiwaObi.okibaOf(pcOf(1366, 768 - TOPBAR)) :: KaiwaObi.Obi
+		local obi = KaiwaObi.okibaOf(input) :: KaiwaObi.Obi
+		expect(obi.sageta).toBe(0)
+		expect(obi.shita).toBe(moto.shita)
+		expect(obi.width).toBe(moto.width)
+		expect(obi.width).toBe(819)
+		-- 2 行の帯は見込みの足元（と間 8）に 42、1 行の帯は 24 掛かる
+		expect(obi.ashiKakari).toBe(42)
+		expect(math.ceil(ashi + P.AshiAida) - KaiwaObi.rectOf(obi, obi.kao).y).toBe(24)
+		-- 帯の下端は体力の枠のすぐ上で、帯の左端は体力の枠の右端より左（下げると体力の枠に掛かる）
+		expect(obi.shita).toBe(input.tairyoku.y - P.Aida)
+		expect(obi.x < input.tairyoku.x + input.tairyoku.width).toBe(true)
+	end
+)
+
+test(
+	"足元の見込みを渡しても、どの窓の大きさでも帯の幅は変わらず、体力の枠と右下の部品に掛からず、画面の下の余白を越えない",
+	function()
+		local sageta = 0
+		for width = 640, 2560, 40 do
+			for height = 360, 1440, 30 do
+				local input = pcOf(width, height)
+				local moto = KaiwaObi.okibaOf(input)
+				input.ashi = KaiwaObi.ashiOf(height + TOPBAR) - TOPBAR
+				local obi = KaiwaObi.okibaOf(input)
+				expect(obi ~= nil).toBe(moto ~= nil)
+				if obi and moto then
+					local rect = KaiwaObi.rectOf(obi, obi.takasaMax)
+					expect(obi.width).toBe(moto.width)
+					expect(obi.x).toBe(moto.x)
+					expect(obi.shita >= moto.shita).toBe(true)
+					expect(obi.sageta).toBe(obi.shita - moto.shita)
+					expect(rect.y + rect.height <= height - P.Aida).toBe(true)
+					expect(kasanaru(rect, input.tairyoku)).toBe(false)
+					for _, r in input.yokeru do
+						expect(kasanaru(rect, r)).toBe(false)
+					end
+					if obi.sageta > 0 then
+						sageta += 1
+						expect(obi.ashiKakari == 0 or rect.y + rect.height == height - P.Aida).toBe(true)
+					end
+				end
+			end
+		end
+		expect(sageta > 0).toBe(true)
+		-- 見本の窓（1468×780）は下げない（下げると体力の枠をよけて幅が 880 → 484 に狭まる）
+		local mihon = pcOf(1468, 780)
+		mihon.ashi = KaiwaObi.ashiOf(780 + TOPBAR) - TOPBAR
+		expect((KaiwaObi.okibaOf(mihon) :: KaiwaObi.Obi).sageta).toBe(0)
+		expect((KaiwaObi.okibaOf(mihon) :: KaiwaObi.Obi).width).toBe(880)
+	end
+)
 
 test("文字は画面の高さから決め、下限 20・上限 30 に収める", function()
 	expect((KaiwaObi.okibaOf(pcOf(1280, 600)) :: KaiwaObi.Obi).moji).toBe(20)
