@@ -545,18 +545,40 @@ local function shoOf(id: string, x: number, z: number): Sho
 	return { id = id, x = x, z = z, gawaKiroku = {} }
 end
 
--- 将 shoList が相手 center を狙う 1 回の判断（サーバーの Kasanari.shoSemeSaki と同じ順）。止まる位置を返し、ずらした側を覚える
+-- 将の体の半径（スタッド）と、体の間（縁の余分な間 ShoYoyu を足した、重なった分のずらしが効き始める距離）
+local SHO_HANKEI = 2
+local KARADA_AIDA = SHO_HANKEI * 2 + Config.Kasanari.ShoYoyu
+
+-- 将 shoList が相手 center を狙う 1 回の判断（サーバーの Kasanari.shoSemeSaki と同じ順）。止まる位置を返し、ずらした側を覚える。
+-- 止まる位置どうしの間が体の間以上なら、同じ相手を狙う将どうしにも重なった分のずらしを掛ける（PM判断 2026-11-29 20:11）
 local function semeHandan(shoList: { Sho }, center: EnemySpacing.Point): { [string]: EnemySpacing.Point }
 	local list: { EnemySpacing.Semete } = {}
 	for _, sho in shoList do
 		table.insert(list, { id = sho.id, kaku = EnemySpacing.kakuOf(center, sho), mae = sho.mae })
 	end
-	local haba = EnemySpacing.semeHabaOf(Config.Kasanari.SemeAida, MAAI, #list)
+	local aida, kasane = EnemySpacing.semeAidaOf(Config.Kasanari.SemeAida, KARADA_AIDA, MAAI, #list)
+	local haba = EnemySpacing.semeHabaOf(aida, MAAI, #list)
 	local narabi = EnemySpacing.semeNarabi(list, haba, Config.Kasanari.SemeNebari)
+	-- 判断は全員が同じ時点の位置を見る（サーバーの近くの体の一覧は Kioku 秒ごとの写し）
+	local ima: { EnemySpacing.Neighbor & { id: string } } = {}
+	for _, sho in shoList do
+		table.insert(ima, { id = sho.id, x = sho.x, z = sho.z, radius = SHO_HANKEI + Config.Kasanari.ShoYoyu })
+	end
 	local saki: { [string]: EnemySpacing.Point } = {}
 	for _, sho in shoList do
 		local n = narabi[sho.id]
-		saki[sho.id] = EnemySpacing.goal(sho, 2, center, MAAI, {}, nil, if n.gawa ~= 0 then n.kaku else nil).point
+		local neighbors: { EnemySpacing.Neighbor } = {}
+		if kasane then
+			for _, hoka in ima do
+				if hoka.id ~= sho.id then
+					table.insert(neighbors, hoka)
+				end
+			end
+		end
+		local kaku = if n.gawa ~= 0 then n.kaku else nil
+		saki[sho.id] = if kaku or #neighbors > 0
+			then EnemySpacing.goal(sho, SHO_HANKEI, center, MAAI, neighbors, EnemySpacing.spinOfId(sho.id), kaku).point
+			else EnemySpacing.goal(sho, SHO_HANKEI, center, MAAI, {}).point
 		sho.mae = if n.gawa ~= 0 then n.gawa else nil
 		if n.gawa ~= 0 then
 			table.insert(sho.gawaKiroku, n.gawa)
@@ -606,6 +628,23 @@ local function gawaGaKawaranai(shoList: { Sho }): boolean
 		end
 	end
 	return true
+end
+
+-- 判断を kaisu 回くり返した間に、将がいちばん動いた量（止まっていれば 0）
+local function semeUgoki(shoList: { Sho }, center: EnemySpacing.Point, kaisu: number): number
+	local okii = 0
+	for _ = 1, kaisu do
+		local mae: { EnemySpacing.Point } = {}
+		for i, sho in shoList do
+			mae[i] = { x = sho.x, z = sho.z }
+		end
+		semeAruku(shoList, center, 1)
+		for i, sho in shoList do
+			local dx, dz = sho.x - mae[i].x, sho.z - mae[i].z
+			okii = math.max(okii, math.sqrt(dx * dx + dz * dz))
+		end
+	end
+	return okii
 end
 
 test(
@@ -801,9 +840,11 @@ test(
 					local dx, dz = s.x - center.x, s.z - center.z
 					expect(math.abs(math.sqrt(dx * dx + dz * dz) - MAAI) <= EnemySpacing.TOLERANCE + 1e-9).toBe(true)
 				end
-				-- ID の順でいちばん前の将は、初めの位置から動かない
-				expect(sho[1].x).toBeNear(center.x + math.cos(muki) * MAAI, 1e-9)
-				expect(sho[1].z).toBeNear(center.z + math.sin(muki) * MAAI, 1e-9)
+				-- ID の順でいちばん前の将は、角度ではずらされない。動くのは重なった分だけ（PM判断 2026-11-29 20:11 で、同じ相手を
+				-- 狙う将どうしにも重なった分のずらしを戻した。前は初めの位置から動かなかった）
+				local mx, mz =
+					sho[1].x - (center.x + math.cos(muki) * MAAI), sho[1].z - (center.z + math.sin(muki) * MAAI)
+				expect(math.sqrt(mx * mx + mz * mz) <= KARADA_AIDA / 2).toBe(true)
 				-- 止まった後は、判断をくり返しても動かない（行ったり来たりしない）
 				local mae: { [string]: EnemySpacing.Point } = {}
 				for _, s in sho do
@@ -833,17 +874,124 @@ test(
 			end
 			-- 相手は東へ逃げる（1 回の判断で 1.5。将の 3.5 より遅い）
 			semeAruku(sho, center, 40, 1.5, 0)
-			expect(gawaGaKawaranai(sho)).toBe(true)
+			-- 3 人までは、追う間も側が入れ替わらない。4 人からは、重なった分のずらし（PM判断 2026-11-29 20:11）で向きが動き、
+			-- 追う間に側が替わることがある（止まれば替わらない。下で止まった後に動かないことを見る）
+			if ninzu <= 3 then
+				expect(gawaGaKawaranai(sho)).toBe(true)
+			end
 			-- 相手が止まった後
 			semeAruku(sho, center, 20)
-			expect(gawaGaKawaranai(sho)).toBe(true)
+			if ninzu <= 3 then
+				expect(gawaGaKawaranai(sho)).toBe(true)
+			end
 			expect(saishouNoAida(sho) >= 3).toBe(true)
+			expect(semeUgoki(sho, center, 10)).toBe(0)
 		end
+	end
+)
+
+test(
+	"止まる位置どうしの間は、輪に空きが残る人数なら体の間まで広げて重なった分のずらしも掛け、残らない人数なら前のまま",
+	function()
+		-- 輪（半径 5）に体の間 5 で並べると 1 人 60 度。1 人ぶんの空きが残るのは 5 人まで
+		for ninzu = 2, 5 do
+			local aida, kasane = EnemySpacing.semeAidaOf(4.5, 5, 5, ninzu)
+			expect(aida).toBe(5)
+			expect(kasane).toBe(true)
+		end
+		for ninzu = 6, 12 do
+			local aida, kasane = EnemySpacing.semeAidaOf(4.5, 5, 5, ninzu)
+			expect(aida).toBe(4.5)
+			expect(kasane).toBe(false)
+		end
+		-- 角度の間のほうが広ければ、その間のまま両方掛ける
+		local hiroi, kasaneHiroi = EnemySpacing.semeAidaOf(6, 5, 5, 2)
+		expect(hiroi).toBe(6)
+		expect(kasaneHiroi).toBe(true)
+		-- 大きい体（半径 3 × 2 + 1 = 7）は 1 人 89 度。空きが残るのは 3 人まで
+		local okii, kasaneOkii = EnemySpacing.semeAidaOf(4.5, 7, 5, 3)
+		expect(okii).toBe(7)
+		expect(kasaneOkii).toBe(true)
+		local semai, kasaneSemai = EnemySpacing.semeAidaOf(4.5, 7, 5, 4)
+		expect(semai).toBe(4.5)
+		expect(kasaneSemai).toBe(false)
+		-- 輪の直径より広い体の間は、2 人でも空きが残らない
+		local futoi, kasaneFutoi = EnemySpacing.semeAidaOf(4.5, 11, 5, 2)
+		expect(futoi).toBe(4.5)
+		expect(kasaneFutoi).toBe(false)
+		-- ずらさない設定は、ずらさないまま
+		for _, v in { { 0, 5, 5 }, { -1, 5, 5 }, { 4.5, 5, 0 } } do
+			local aida, kasane = EnemySpacing.semeAidaOf(v[1], v[2], v[3], 2)
+			expect(aida).toBe(0)
+			expect(kasane).toBe(false)
+		end
+	end
+)
+
+test(
+	"同じ相手を狙う将は、角度のずらしと重なった分のずらしの両方が掛かっても、止まった後は動かない（押し合って震えない）",
+	function()
+		local ids = { "KariGanziGen1", "KariGanziGen2", "KariGanziGen3", "KariOite1", "KariOite2", "KariOite3" }
+		-- 始まりの並び: 同じ点・相手から見て同じ線の上・横並び・相手を挟む・相手のすぐそば
+		local hajime: { (i: number) -> (number, number) } = {
+			function(_i: number)
+				return 30, 0
+			end,
+			function(i: number)
+				return 12 + i * 4, 0
+			end,
+			function(i: number)
+				return 20, (i - 2) * 1.5
+			end,
+			function(i: number)
+				return if i % 2 == 0 then 18 else -18, i
+			end,
+			function(i: number)
+				return 5 + i * 0.2, 0.1 * i
+			end,
+		}
+		for ninzu = 2, 6 do
+			for _, oku in hajime do
+				local sho: { Sho } = {}
+				for i = 1, ninzu do
+					local x, z = oku(i)
+					table.insert(sho, shoOf(ids[i], x, z))
+				end
+				local center = { x = 0, z = 0 }
+				semeAruku(sho, center, 60)
+				-- 止まった後の 20 回の判断で、誰も動かない
+				expect(semeUgoki(sho, center, 20)).toBe(0)
+				-- 止まった将どうしは 3 以上あく（止まる位置どうしは体の間 5、止まる位置の幅の手前で止まっても 3.5）
+				expect(saishouNoAida(sho) >= 3).toBe(true)
+				-- 相手からの距離は Maai の近く（止まる位置の幅の中で止まる）
+				for _, s in sho do
+					local kyori = math.sqrt(s.x * s.x + s.z * s.z)
+					expect(math.abs(kyori - MAAI) <= EnemySpacing.TOLERANCE + 1e-9).toBe(true)
+				end
+			end
+		end
+	end
+)
+
+test(
+	"同じ点に重なって止まった 2 人は、次の判断で離れる（角度のずらしが掛からない向きでも、重なった分でずれる）",
+	function()
+		-- 2 人が相手から見て haba 以上離れた向きにいるつもりで、体は重なっている（型と踏み込みで寄った後）
+		local a, b = shoOf("KariGanziGen1", MAAI, 0), shoOf("KariGanziGen2", MAAI, 0.4)
+		local center = { x = 0, z = 0 }
+		semeAruku({ a, b }, center, 30)
+		expect(saishouNoAida({ a, b }) >= 3).toBe(true)
+		expect(semeUgoki({ a, b }, center, 10)).toBe(0)
 	end
 )
 
 test("Kasanari 節の、同じ相手を狙う将の止まる位置の値", function()
 	local p = Config.Kasanari
+	-- 3 人（伊賀2 の岩爺 3 人）までは、体の間で並べて重なった分のずらしも掛ける（PM判断 2026-11-29 20:11）
+	for ninzu = 2, 3 do
+		local aida, kasane = EnemySpacing.semeAidaOf(p.SemeAida, KARADA_AIDA, MAAI, ninzu)
+		expect(p.SemeAida == 0 or (kasane and aida >= KARADA_AIDA)).toBe(true)
+	end
 	-- 止まる位置の幅の手前で止まった 2 人の間が 3 以上
 	expect(p.SemeAida == 0 or p.SemeAida - 2 * EnemySpacing.TOLERANCE >= 3).toBe(true)
 	-- 4 人までは、相手の周りの輪（Kata 節の Maai）に縮めずに収まる

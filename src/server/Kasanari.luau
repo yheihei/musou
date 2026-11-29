@@ -10,8 +10,9 @@
 --   下忍の側がよける）
 -- - 付いてくる人物は、上忍と首領・ほかの付いてくる人物・プレイヤーの体をよける（TsuijuService）
 -- - プレイヤーは動かさない（操作を奪わない）。敵の体へ歩いて入るのは、クライアントの PushController が今までどおり手前で止める
--- - 同じ相手を狙う敵軍の上忍と首領が 2 人以上いるときは、相手の周りの角度だけをずらして止まる位置を分ける（shoSemeSaki。
---   PM判断 2026-11-29 17:15。重なった分だけずらすだけでは、相手から見て同じ線の上に並んだ 2 人が同じ点に止まった）
+-- - 同じ相手を狙う敵軍の上忍と首領が 2 人以上いるときは、相手の周りの角度をずらして止まる位置を分ける（shoSemeSaki。
+--   PM判断 2026-11-29 17:15。重なった分だけずらすだけでは、相手から見て同じ線の上に並んだ 2 人が同じ点に止まった）。
+--   重なった分のずらしも一緒に掛ける（PM判断 2026-11-29 20:11。歩いて寄る途中と、型と踏み込みで寄ったときの安全網）
 -- - よけるのは歩く先だけ。攻撃の当たり（HitShape）・押し戻し・吹き飛びは変えない
 -- - 一覧は Kioku 秒ごとに作り直す（判断の刻みより短い）
 
@@ -131,6 +132,8 @@ local SHO_SHURUI: { Shurui } = { "Jonin", "Goei", "Player" }
 type SemeKiroku = {
 	aite: Instance,
 	ninzu: number,
+	aida: number,
+	kasane: boolean,
 	gawa: number,
 	moto: number,
 	kaku: number,
@@ -146,15 +149,18 @@ local function semeMaeOf(key: Instance, aite: Instance): number?
 	return if mae and mae.aite == aite and mae.gawa ~= 0 then mae.gawa else nil
 end
 
--- 相手 aite（中心 center）を狙う将の一覧（自分 model は今の位置 here で先頭に入れる）。ほかに同じ相手を狙う将がいなければ nil
+-- 相手 aite（中心 center）を狙う将の一覧（自分 model は今の位置 here で先頭に入れる）と、その中のいちばん大きい体の半径
+-- （自分の半径は radius。どの将から数えても同じ値になるように、全員の中の最大を取る）。ほかに同じ相手を狙う将がいなければ nil
 local function semeteOf(
 	model: Instance,
 	aite: Instance,
 	here: EnemySpacing.Point,
+	radius: number,
 	center: EnemySpacing.Point,
 	now: number
-): { EnemySpacing.Semete }?
+): ({ EnemySpacing.Semete }?, number)
 	local list: { EnemySpacing.Semete }? = nil
+	local okii = radius
 	for _, karada in listOf("Jonin", now) do
 		if karada.aite == aite and karada.key ~= model then
 			if not list then
@@ -167,18 +173,23 @@ local function semeteOf(
 				kaku = EnemySpacing.kakuOf(center, karada),
 				mae = semeMaeOf(karada.key, aite),
 			})
+			okii = math.max(okii, karada.radius)
 		end
 	end
-	return list
+	return list, okii
 end
 
 -- 将の体 model（今の位置 here、半径 radius）が、狙う相手の中心 center へ近づいて止まる位置（中心から standOff 手前）を、
 -- 近くの将・人物・プレイヤーの体と重ならないようにずらした点。重なっていなければ nil（今までの止まる位置のまま）。
 -- aite は狙う相手の体（よける相手に入れない）。
 -- 同じ相手を狙う敵軍の将がほかにいるとき（#196 の PM判断 2026-11-29 17:15。Config の Kasanari 節の SemeAida が 0 より大きく、
--- 切っていない間）は、将どうしは重なった分でずらさずに、相手の周りの角度だけをずらして止まる位置を分ける
--- （EnemySpacing.semeNarabi。相手からの距離は standOff のまま）。ほかの体（付いてくる人物・狙っていないプレイヤー・別の相手を
--- 狙う将）は今までどおり重なった分だけよける。1 人だけで狙っている間は、今までの式のまま
+-- 切っていない間）は、相手の周りの角度をずらして止まる位置を分ける（EnemySpacing.semeNarabi。相手からの距離は standOff の
+-- まま）。相手の周りの輪に空きが残る人数（Maai 5・体の間 5 なら 5 人まで）では、止まる位置どうしを体の間（いちばん大きい体の
+-- 半径 × 2 + ShoYoyu。SemeAida のほうが広ければ SemeAida）あけ、同じ相手を狙う将どうしにも重なった分のずらしを一緒に掛ける
+-- （PM判断 2026-11-29 20:11。止まる位置どうしが体の間以上あくので、止まった 2 人は押し合わない）。それより多い人数では、
+-- 前と同じに SemeAida の角度だけをずらし、将どうしを重なった分でずらさない（EnemySpacing.semeAidaOf）。
+-- ほかの体（付いてくる人物・狙っていないプレイヤー・別の相手を狙う将）は今までどおり重なった分だけよける。1 人だけで狙って
+-- いる間は、今までの式のまま
 function Kasanari.shoSemeSaki(
 	model: Instance,
 	aite: Instance?,
@@ -189,7 +200,10 @@ function Kasanari.shoSemeSaki(
 ): EnemySpacing.Point?
 	local p = Config.Kasanari
 	local now = os.clock()
-	local semete = if yuko and aite and p.SemeAida > 0 then semeteOf(model, aite, here, center, now) else nil
+	local semete: { EnemySpacing.Semete }?, okii: number = nil, radius
+	if yuko and aite and p.SemeAida > 0 then
+		semete, okii = semeteOf(model, aite, here, radius, center, now)
+	end
 	if not semete or not aite then
 		semeKiroku[model] = nil
 		local neighbors = Kasanari.tasu({}, SHO_SHURUI, here.x, here.z, radius, model, aite, p.ShoYoyu)
@@ -199,12 +213,15 @@ function Kasanari.shoSemeSaki(
 		local goal = EnemySpacing.goal(here, radius, center, standOff, neighbors, EnemySpacing.spinOfId(model.Name))
 		return goal.point
 	end
-	local haba = EnemySpacing.semeHabaOf(p.SemeAida, standOff, #semete)
+	local karadaAida = okii * 2 + p.ShoYoyu
+	local aida, kasane = EnemySpacing.semeAidaOf(p.SemeAida, karadaAida, standOff, #semete)
+	local haba = EnemySpacing.semeHabaOf(aida, standOff, #semete)
 	local narabi = EnemySpacing.semeNarabi(semete, haba, p.SemeNebari)[model.Name]
 	local moto = semete[1].kaku
 	local gawa = if narabi then narabi.gawa else 0
 	local kaku: number? = if narabi and gawa ~= 0 then narabi.kaku else nil
-	local neighbors = Kasanari.tasu({}, SHO_SHURUI, here.x, here.z, radius, model, aite, p.ShoYoyu, aite)
+	local neighbors =
+		Kasanari.tasu({}, SHO_SHURUI, here.x, here.z, radius, model, aite, p.ShoYoyu, if kasane then nil else aite)
 	local point: EnemySpacing.Point? = nil
 	if kaku or #neighbors > 0 then
 		local spin = EnemySpacing.spinOfId(model.Name)
@@ -213,6 +230,8 @@ function Kasanari.shoSemeSaki(
 	semeKiroku[model] = {
 		aite = aite,
 		ninzu = #semete,
+		aida = aida,
+		kasane = kasane,
 		gawa = gawa,
 		moto = moto,
 		kaku = kaku or moto,
@@ -226,7 +245,8 @@ end
 -- 将の体 model の、同じ相手を狙う将どうしで止まる位置を分けた最後の判断（窓口の DumpJoninKotai の semeNarabi。#196）。
 -- 同じ相手を狙う将の数 ninzu（自分を含む）・ずらした側 gawa（1 は角度の増える側、-1 は減る側、0 はずらしていない）・
 -- 相手から見た今の向き moto とずらした後の向き kaku とその差 zure（度。東が 0、+z の側が正）・相手の周りの止まる位置 saki
--- （x, z。追いかける範囲と道の障壁へ寄せる前）・判断からの秒数 mae。1 人だけで狙っている間と切っている間は nil
+-- （x, z。追いかける範囲と道の障壁へ寄せる前）・判断からの秒数 mae・止まる位置どうしをあける間 aida（スタッド）・将どうしにも
+-- 重なった分のずらしを掛けているか kasane（PM判断 2026-11-29 20:11）。1 人だけで狙っている間と切っている間は nil
 function Kasanari.shoSemeYosuOf(model: Instance): { [string]: any }?
 	local k = semeKiroku[model]
 	if not k then
@@ -234,6 +254,8 @@ function Kasanari.shoSemeYosuOf(model: Instance): { [string]: any }?
 	end
 	return {
 		ninzu = k.ninzu,
+		aida = math.round(k.aida * 100) / 100,
+		kasane = k.kasane,
 		gawa = k.gawa,
 		moto = math.round(math.deg(k.moto)),
 		kaku = math.round(math.deg(k.kaku)),

@@ -153,6 +153,27 @@ function EnemySpacing.semeHabaOf(aida: number, standOff: number, ninzu: number):
 	return haba
 end
 
+-- 同じ相手を狙う将どうしの、止まる位置どうしをあける間（スタッド）と、将どうしにも重なった分のずらし（goal の neighbors）を
+-- 一緒に掛けるか（#196 の PM判断 2026-11-29 20:11「両方掛ける。角度の間は体の間以上にそろえる」）。aida は Config の Kasanari 節の
+-- SemeAida、karadaAida は体の間（いちばん大きい体の半径 × 2 + 縁の余分な間。重なった分のずらしが効き始める距離）、standOff は
+-- 相手の中心から止まる位置までの距離、ninzu は同じ相手を狙う将の数。
+-- - 体の間（aida のほうが広ければ aida）で並べても、相手の周りの輪に 1 人ぶんの空きが残るなら、その間で並べて両方掛ける。
+--   止まる位置どうしが体の間以上あくので、止まった 2 人は重なった分で押し合わない
+-- - 空きが残らない人数（輪がちょうど埋まるか、収まらない）では、aida のまま角度だけをずらす（前と同じ動き）。止まる位置
+--   どうしが体の間より狭いと押し合って行ったり来たりし、輪がちょうど埋まると押す側が決まらない
+-- - aida か standOff が 0 以下なら 0 と false（ずらさない）
+function EnemySpacing.semeAidaOf(aida: number, karadaAida: number, standOff: number, ninzu: number): (number, boolean)
+	if aida <= 0 or standOff <= 0 then
+		return 0, false
+	end
+	local hiroi = math.max(aida, karadaAida)
+	local haba = 2 * math.asin(math.min(1, hiroi / (2 * standOff)))
+	if (ninzu + 1) * haba <= 2 * math.pi + SEME_FUCHI then
+		return hiroi, true
+	end
+	return aida, false
+end
+
 -- 角度の差 a − b を −π 以上 π 未満に収める
 local function kakuSa(a: number, b: number): number
 	return (a - b + math.pi) % (2 * math.pi) - math.pi
