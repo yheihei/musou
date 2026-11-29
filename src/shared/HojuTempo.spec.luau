@@ -25,6 +25,7 @@ local KYOTEN_PARAMS: Kyoten.Params = {
 	Shubi = { Kyoten = 30, Honjin = 40 },
 	ShubiMokuhyo = 10,
 	HojuMachi = 0.5,
+	KoritsuHoju = { Mikatagun = false, Tekigun = true },
 	MushubiGensho = 1,
 	TickInterval = 0.1,
 	MushubiKankaku = 0.5,

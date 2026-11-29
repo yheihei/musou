@@ -266,14 +266,22 @@ function Kyoten.mushubiDamage(shubiHeisu: number, kogeki: number, dt: number, pa
 	return p.MushubiGensho * math.max(dt, 0)
 end
 
--- 守備を補充できない理由（#134 の窓口の確認用）。Koritsu は兵站線が切れて孤立している、Yobihei は補充に使う軍団の帳簿の
--- 予備兵が尽きている
+-- 孤立で守備の補充を止めるか（本人 2026-11-29「孤立時も敵拠点からは敵兵が通常通り出る」「孤立のデメリットは弱体化のみ」）。
+-- koritsu は拠点が孤立しているか、gun は拠点の今の軍。Kyoten 節の KoritsuHoju が true の軍（敵軍）の拠点は、孤立していても
+-- つながっている拠点と同じに補充する。false の軍（味方軍）の拠点は、孤立している間は補充しない。ステージでは分けない
+function Kyoten.koritsuHojuTomeru(koritsu: boolean, gun: Gun.Gun, params: Params?): boolean
+	local p = params or Config.Kyoten
+	return koritsu and p.KoritsuHoju[gun] ~= true
+end
+
+-- 守備を補充できない理由（#134 の窓口の確認用）。Koritsu は孤立で補充が止まっている（koritsuHojuTomeru）、Yobihei は補充に使う
+-- 軍団の帳簿の予備兵が尽きている
 export type HojuFuno = "Koritsu" | "Yobihei"
 
--- 守備を補充できない理由。孤立していれば Koritsu、補充に使う予備兵 yobihei が 0 以下なら Yobihei、どちらでもなければ nil。
--- yobihei の nil は軍団の帳簿の外（無償の補充）で、予備兵では尽きない
-function Kyoten.hojuFunoOf(koritsu: boolean, yobihei: number?): HojuFuno?
-	if koritsu then
+-- 守備を補充できない理由。孤立で補充が止まっていれば（tomeru。koritsuHojuTomeru）Koritsu、補充に使う予備兵 yobihei が 0 以下なら
+-- Yobihei、どちらでもなければ nil。yobihei の nil は軍団の帳簿の外（無償の補充）で、予備兵では尽きない
+function Kyoten.hojuFunoOf(tomeru: boolean, yobihei: number?): HojuFuno?
+	if tomeru then
 		return "Koritsu"
 	end
 	if yobihei ~= nil and yobihei <= 0 then

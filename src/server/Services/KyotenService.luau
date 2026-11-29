@@ -93,8 +93,11 @@
 --   補充できない理由は窓口の DumpKyoten の hojuFuno で読む（予備兵は GundanService が setYobiheiProvider で渡す関数で引く）。
 --   制圧ごとに、守備（データ）が 0 になってから制圧までの秒を記録する（守備が 0 になった時刻は、兵数の減少の知らせと
 --   TickInterval ごとに見る）
--- - 孤立した拠点は守備を補充しない。孤立は HeitansenService が setKoritsuProvider で渡す関数で引く
---   （弱体を掛けない軍の拠点は、兵站線が切れていても孤立として扱わない。#202。HeitansenService.koritsuAtsukai）
+-- - 孤立した拠点の守備の補充は、拠点の今の軍で決める（Kyoten.koritsuHojuTomeru。Config.luau の Kyoten 節の KoritsuHoju。本人
+--   2026-11-29「孤立時も敵拠点からは敵兵が通常通り出る」「孤立のデメリットは弱体化のみ」）。敵軍の拠点は孤立していても
+--   つながっている拠点と同じに補充し、味方軍の拠点は今までどおり補充しない。ステージでは分けない。補充・補充できない理由
+--   （hojuFuno）・補充までの残り（hojuIn）は同じ hojuTomeruOf で決める。孤立は HeitansenService が setKoritsuProvider で渡す
+--   関数で引く（弱体を掛けない軍の拠点は、兵站線が切れていても孤立として扱わない。#202。HeitansenService.koritsuAtsukai）
 -- - 潜んでいる伏兵部隊（Butai.fukuhei）は、守備にも攻める軍にも数えず、制圧のときも敗走させない
 -- - 拠点を作り終えたら loaded で知らせる（HeitansenService が兵站線を求め始める）
 -- - 拠点ごとに ReplicatedStorage.Kyoten の下へ拠点 ID の名前で Configuration を置き、Attribute で
@@ -618,7 +621,7 @@ function KyotenService.isKoritsu(id: string): boolean
 	return (koritsuOf(id))
 end
 
--- 拠点が孤立しているかと、孤立しない拠点かを返す関数を登録する。孤立した拠点は守備を補充しない
+-- 拠点が孤立しているかと、孤立しない拠点かを返す関数を登録する。孤立で守備の補充を止めるかは hojuTomeruOf が決める
 function KyotenService.setKoritsuProvider(provider: (id: string) -> (boolean, boolean))
 	koritsuProvider = provider
 end
@@ -1157,14 +1160,20 @@ local function hojuMotoOf(entry: Entry): (number?, string?)
 	return yobihei, gundan
 end
 
--- 守備を補充できない理由（孤立か、補充に使う帳簿の予備兵が尽きたか。補充できれば nil。#134 の窓口の確認用）。
+-- 孤立で守備の補充を止めている拠点か（Kyoten.koritsuHojuTomeru。敵軍の拠点は孤立していても止めない）。補充（tick）・
+-- 補充できない理由（hojuFunoOf）・補充までの残り（describe の hojuIn）で同じものを使う
+local function hojuTomeruOf(entry: Entry): boolean
+	return Kyoten.koritsuHojuTomeru((koritsuOf(entry.state.id)), entry.state.gun)
+end
+
+-- 守備を補充できない理由（孤立で補充が止まっているか、補充に使う帳簿の予備兵が尽きたか。補充できれば nil。#134 の窓口の確認用）。
 -- 拠点が無償で兵を出す間（Gundan 節の KyotenHojuMugen）は、予備兵が尽きても補充できるので、理由は孤立だけ
 local function hojuFunoOf(entry: Entry): Kyoten.HojuFuno?
-	local koritsu = koritsuOf(entry.state.id)
+	local tomeru = hojuTomeruOf(entry)
 	-- 敵軍に予備兵を持たせないステージ（Stages.luau の tekiHojuNashi。#159）の敵軍の拠点も無償（本人 2026-11-21 夜「無限に出てほしい」）
 	local musho = Config.Gundan.KyotenHojuMugen
-	local yobihei = if koritsu or musho then nil else (hojuMotoOf(entry))
-	return Kyoten.hojuFunoOf(koritsu, yobihei)
+	local yobihei = if tomeru or musho then nil else (hojuMotoOf(entry))
+	return Kyoten.hojuFunoOf(tomeru, yobihei)
 end
 
 -- 拠点の守備（データ）の兵数 shubi を見て、0 になった時刻を残すか外す（守備がいれば外し、0 で残っていなければ今にする）
@@ -1489,13 +1498,14 @@ local function tick(dt: number)
 			hojuFuka[id] = nil
 		end
 		markShubiZero(id, shubi)
-		-- 孤立した拠点は補充しない。兵站線がつながったら、そこから数え直す。
+		-- 孤立で補充を止める拠点（味方軍の拠点。hojuTomeruOf）は補充しない。兵站線がつながったら、そこから数え直す。
+		-- 敵軍の拠点は孤立していても、つながっている拠点と同じに補充する。
 		-- 所属の拠点兵が目標を下回ったら HojuMachi 秒で目標までの不足分を足す（A も B も同じ。Kyoten.stepHoju。#134 の PM判断
 		-- 2026-10-24 JST）。B は目標以上でも B の間隔ごとに B の兵数まで足し、攻められて短い間隔（B）に替わったら、前の間隔で
 		-- 数えた分を今の間隔までにする（HojuTempo.stepHoju）
 		local due, machi, elapsed = false, 0, 0
 		local machiByo: number? = nil
-		if not koritsuOf(id) then
+		if not hojuTomeruOf(entry) then
 			due, machi, elapsed, machiByo = HojuTempo.stepTick(
 				hojuMachi[id] or 0,
 				hojuElapsed[id] or 0,
@@ -1708,12 +1718,12 @@ local function describe(entry: Entry): { [string]: any }
 	local shubiHeisu = furiwake.goukei
 	local mokuhyo = Kyoten.shubiMokuhyo(state.honjin)
 	local koritsu = (koritsuOf(state.id))
-	-- 補充までの残りの秒。孤立した拠点と、補充を受ける守備の部隊が生きて範囲の外にいる（迎え撃ちに出ている）拠点は補充しない
+	-- 補充までの残りの秒。孤立で補充を止めている拠点（hojuTomeruOf）と、補充を受ける守備の部隊が生きて範囲の外にいる（迎え撃ちに出ている）拠点は補充しない
 	-- ので無し。所属の拠点兵が目標を下回っていれば下回ってからの待ちの残り、B なら B の間隔の残り（短いほう）。A で目標以上の間は無し
 	local hojuIn: number? = nil
 	local designated = hojuButai[state.id]
 	local soto = designated ~= nil and ButaiService.get(designated) ~= nil and hojuTargetOf(entry) == nil
-	if not koritsu and not soto then
+	if not hojuTomeruOf(entry) and not soto then
 		if furiwake.shozoku < mokuhyo then
 			hojuIn = round(math.max(Config.Kyoten.HojuMachi - (hojuMachi[state.id] or 0), 0))
 		end
@@ -1905,7 +1915,7 @@ local function registerDebugCommands()
 			.. "最後の出し入れの判断の目標 target・足りない理由の手がかり riyu（Taru・Mokuhyo0・Zentai・Matomari・Mikata・Dasenai）・"
 			.. "一番近い出撃メンバーまでの距離 kyori・この戦闘で出した位置の種類ごとの数 dashikata（Near・Wide・Karamachi・Zoen））と"
 			.. "出ている個体の合計 jittai・次の補充までの秒 hojuIn（A は所属の拠点兵が目標を下回り"
-			.. "孤立していない間だけ）と今の補充の種類 hojuKind（A か B）・今の守備のいない"
+			.. "孤立で補充が止まっていない間だけ。敵軍の拠点は孤立していても止まらない）と今の補充の種類 hojuKind（A か B）・今の守備のいない"
 			.. "減りの種類 mushubiKind（A か C。減っていなければ無い）・守備のいない拠点を守る者の内訳 mamoru（拠点の軍の"
 			.. "上忍・首領の数 jonin と、味方軍の拠点では生きている出撃メンバーの数 player。いれば C でなく A）・"
 			.. "攻める軍の数 kogeki（撤退か突破で行き先へ動いている相手の部隊と上忍は除く）と、除いた数 kogekiTettai・"

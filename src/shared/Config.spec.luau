@@ -2551,6 +2551,7 @@ local SNAPSHOT = {
 		},
 		ShubiMokuhyo = 10,
 		HojuMachi = 0.5,
+		KoritsuHoju = { Mikatagun = false, Tekigun = true },
 		MushubiGensho = 1,
 		TickInterval = 0.1,
 		MushubiKankaku = 0.5,
