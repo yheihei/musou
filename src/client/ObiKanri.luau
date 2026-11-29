@@ -52,9 +52,10 @@ local function yobu(dasu: () -> ())
 	end
 end
 
--- 足元の帯を使う画面か
+-- 帯を 1 本・1 つずつで使う画面か。足元の帯を使う画面（PC）と、タッチの配置（頭上の帯。#182 の PM判断 2026-11-29 10:00
+-- 「スマホ 844×390 は会話と札が縦に積まれ、札が画面の中央に来る」）。帯にできない狭い PC の窓は今までどおり
 function ObiKanri.tsukau(): boolean
-	return Ui.obiShiraseShita() ~= nil
+	return Ui.obiShiraseShita() ~= nil or Ui.touchLayout().active
 end
 
 -- 見えている知らせの枠があるか
