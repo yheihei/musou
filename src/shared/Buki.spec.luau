@@ -334,3 +334,36 @@ test(
 		expect(Buki.boneHidari.Kama.ichi).toBe(0.62)
 	end
 )
+
+test(
+	"匕首の見た目は Meshy のメッシュ: 切っ先が Handle の -Z、峰が +Y、握りの中心が Handle の中心に来る（#210）",
+	function()
+		local mitame = Buki.mitame.Aikuchi
+		local okiba = Buki.mitameOkibaOf("Aikuchi") :: Buki.MitameOkiba
+		expect(okiba ~= nil).toBe(true)
+		expect(Buki.mitameOkibaOf("Ninjato")).toBe(nil)
+		expect(vector.magnitude(mitame.mae)).toBeNear(1, 1e-4)
+		expect(vector.magnitude(mitame.ue)).toBeNear(1, 1e-4)
+		expect(vector.dot(mitame.mae, mitame.ue)).toBeNear(0, 1e-4)
+		-- 部品の軸は直交する右手系（鏡にならない）
+		for _, axis in { okiba.x, okiba.y, okiba.z } do
+			expect(vector.magnitude(axis)).toBeNear(1, 1e-4)
+		end
+		expect(vector.magnitude(vector.cross(okiba.x, okiba.y) - okiba.z)).toBeNear(0, 1e-4)
+		-- メッシュの点を Handle から見た位置へ移す
+		local function handleDe(p: vector): vector
+			return okiba.ichi + (okiba.x * p.x + okiba.y * p.y + okiba.z * p.z) * mitame.bairitsu
+		end
+		expect(vector.magnitude(handleDe(mitame.nigiri))).toBeNear(0, 1e-4)
+		-- 切っ先（メッシュの +X +Y の角）は Handle の前 1.9 前後で、軸からほぼ外れない。軌跡の先（-2.6）より手前
+		local saki = handleDe(vector.create(0.951, 0.821, 0.002))
+		expect(saki.z).toBeNear(-1.91, 0.03)
+		expect(math.abs(saki.x) < 0.05 and math.abs(saki.y) < 0.05).toBe(true)
+		-- 柄の端（メッシュの軸の上で握りから 0.41 後ろ）は Handle の後ろ 0.39
+		local kashira = handleDe(mitame.nigiri - mitame.mae * 0.41)
+		expect(kashira.z).toBeNear(0.39, 0.01)
+		-- 峰は Handle の +Y
+		local mine = handleDe(mitame.nigiri + mitame.ue * 0.1) - handleDe(mitame.nigiri)
+		expect(mine.y > 0.09).toBe(true)
+	end
+)

@@ -41,6 +41,7 @@ local HoshinService = require(Services:WaitForChild("HoshinService"))
 local MinimapService = require(Services:WaitForChild("MinimapService"))
 local ShikiService = require(Services:WaitForChild("ShikiService"))
 local SerifuService = require(Services:WaitForChild("SerifuService"))
+local BukiMitameService = require(Services:WaitForChild("BukiMitameService"))
 local KaradaService = require(Services:WaitForChild("KaradaService"))
 local PlayerService = require(Services:WaitForChild("PlayerService"))
 local ActionService = require(Services:WaitForChild("ActionService"))
@@ -105,6 +106,8 @@ SerifuService.start()
 DankaiService.start()
 -- 助けた後にリーダーへ付いてくる人物（#159）。済んだ段を DankaiService から受けるので、その後に始める
 TsuijuService.start()
+-- 武器の見た目のメッシュ（#210）。武器を写す前に作り始める（作り終わる前に写した武器は部品のまま）
+BukiMitameService.start()
 -- 骨の体を組み始めてから、入室した人を出す（出現は組み終わるのを待つ）
 KaradaService.start()
 PlayerService.start()

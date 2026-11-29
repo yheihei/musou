@@ -85,6 +85,66 @@ Buki.names = {
 Buki.KISEKI_MOTO = "KisekiMoto"
 Buki.KISEKI_SAKI = "KisekiSaki"
 
+-- 見た目を Meshy のメッシュに差し替える武器（#210。本人 2026-11-29「小物も fal の Meshy でやってもいい」）。
+-- サーバーの BukiMitameService が起動時に、ReplicatedStorage.Weapons のモデルへ AssetService:CreateMeshPartAsync で作った
+-- MeshPart（名前は MITAME）を Handle に溶接し、Handle のほかの部品を外す（握りと軌跡の Attachment は Handle のまま）。
+-- メッシュを作れなかったら部品のモデルのまま。メッシュは Handle より細いので、Handle は透明にして中に収まる大きさへ縮める。
+-- - mesh・texture: 上げた Model（匕首は assetId 136275283671265）を Studio に入れて読んだ MeshId・TextureID
+-- - bairitsu: メッシュの大きさに掛ける倍率（縦横で変えるとゆがむので全部の軸に同じ値）
+-- - mae・ue: メッシュの座標での、柄から切っ先への向きと峰の向き（単位ベクトル。直交）。Handle の -Z と +Y に合わせる
+-- - nigiri: メッシュの座標での握りの中心（倍率を掛ける前）。Handle の中心に合わせる
+-- 匕首の値は、メッシュの頂点を読んで決めた（2026-11-29 の Studio。全長 2.41 の斜めの刃で、柄は 0.82、切っ先は +X +Y の角、
+-- 紐は峰の逆の側へ垂れる。0.955 倍で全長 2.3、切っ先は Handle の -Z 1.91）
+Buki.MITAME = "Mitame"
+Buki.MITAME_HANDLE = 0.08
+
+export type Mitame = {
+	mesh: string,
+	texture: string,
+	bairitsu: number,
+	mae: vector,
+	ue: vector,
+	nigiri: vector,
+}
+
+Buki.mitame = {
+	Aikuchi = {
+		mesh = "rbxassetid://123217258541313",
+		texture = "rbxassetid://122648669917472",
+		bairitsu = 0.955,
+		mae = vector.create(0.77871, 0.62738, 0),
+		ue = vector.create(-0.62738, 0.77871, 0),
+		nigiri = vector.create(-0.5944, -0.4474, 0),
+	},
+} :: { [string]: Mitame }
+
+-- Handle から見たメッシュの部品の置き方。ichi は部品の中心、x・y・z は部品の X・Y・Z 軸の向き（CFrame.fromMatrix の並び）
+export type MitameOkiba = {
+	ichi: vector,
+	x: vector,
+	y: vector,
+	z: vector,
+}
+
+-- 武器 id のメッシュの部品を、Handle から見てどこへどの向きで置くか。差し替えない武器は nil
+function Buki.mitameOkibaOf(id: string): MitameOkiba?
+	local mitame = Buki.mitame[id]
+	if not mitame then
+		return nil
+	end
+	-- Handle の X・Y・Z に当たるメッシュの向き（右・峰・切っ先の逆）
+	local migi = vector.cross(mitame.mae, mitame.ue)
+	local function handleKara(v: vector): vector
+		return vector.create(vector.dot(v, migi), vector.dot(v, mitame.ue), -vector.dot(v, mitame.mae))
+	end
+	return {
+		ichi = handleKara(mitame.nigiri) * -mitame.bairitsu,
+		x = handleKara(vector.create(1, 0, 0)),
+		y = handleKara(vector.create(0, 1, 0)),
+		z = handleKara(vector.create(0, 0, 1)),
+	}
+end
+
 -- 武器の武器種。同じ武器種の武器を持つキャラクターは技を共有する
 Buki.bukishuOf = {
 	Shuriken = "Shuriken",
