@@ -39,15 +39,17 @@
 -- - 撃破は、その段の番が来る前に起きても覚えておく（okiru）。番が来たときに済んでいれば、すぐ次の段へ進む
 --   （後の段の将を先に倒してから前の段の将を倒しても、後の段は倒し直さずに済む。倒す数は変わらない）
 -- - 到達は、その段の番の間にいるかだけを見る（覚えない）。到達の段の前にその拠点を通っても、済んだことにならない
--- - 目標の指示は、段の番が来たときに1回出す（Mokuhyo と同じ知らせの並び・効果音・ミニマップの丸い強調。伊賀1 と同じ見た目）
--- - 丸い強調は、今の段のまだ済んでいない対象の全部に出す（本人の依頼 2026-11-23。taishoListOf）。上忍の撃破の段は
---   倒していない上忍の丸、制圧の段はまだ落としていない拠点、到達の段はたどり着く拠点。サーバーが対象を workspace の
---   Attribute（TAISHO_ATTRIBUTE）に書き、クライアントは指示を出す瞬間の値を読む（1 つの指示で効果音は 1 回、輪は対象の数）
+-- - 目標の指示は、段の番が来たときに1回出す（Mokuhyo と同じ知らせの並び・効果音。伊賀1 と同じ見た目）
+-- - ミニマップの丸い強調は、今の段のまだ済んでいない対象の全部に、その対象が済むまで出し続ける（本人の依頼 2026-11-23・
+--   2026-12-01。#234。taishoListOf）。上忍の撃破の段は倒していない上忍の丸、制圧の段はまだ落としていない拠点、到達の段は
+--   たどり着く拠点。サーバーが対象を workspace の Attribute（TAISHO_ATTRIBUTE）に書き、クライアントは今の値を戦場の光と
+--   同じ集合として読む（Mokuhyo.hikariTaishoOf。済んだ対象の輪はその時に消え、段が進めば次の段の対象に出る。指示が届く
+--   のを待たない。1 つの指示で効果音は 1 回）
 -- - 制圧の段は、番の間に拠点を 1 つ初めて落として、まだ残りがあるとき、同じ指示をもう 1 回出して残りを示し直す
 --   （shimeshiNaosuOf。三の砦を落としたら四の砦、逆の順でも。番の前に落としていた拠点は、番が来たときに初めから外れている。
 --   取り返された拠点を落とし直したときと、段が済んだときは出さない）
 -- - 今の段の目標の文は、戦闘の出撃メンバーの間、知らせの並びに1枠だけ残して出す（nokosuBunOf。段が進んだら同じ枠の文を
---   替える。届いた指示は効果音と丸い強調だけを足す。todokiOf）
+--   替える。届いた指示は効果音だけを足す。todokiOf）
 -- - 残した枠は、見えていた秒の合計が Config.luau の Mokuhyo 節の BunByo 秒に達したら消す（#201 の本人の依頼 2026-11-27
 --   「出っ放しで見づらい」。bunNokoriOf）。段が替わった時と今の段の指示が届いた時に、また同じ秒数だけ見せる
 --   （bunMisenaosuOf）。消えている間も「今の段の文」は覚えたままで（届いた指示を捨てない）、並びの 1 枠は空ける（nokoshiWakuOf）。
@@ -654,7 +656,7 @@ function Dankai.gekihaSuguOf(state: State, id: string): boolean
 	return joken.jonin == id or (joken.joninList ~= nil and table.find(joken.joninList, id) ~= nil)
 end
 
--- 今の番の段の、目標の指示で示す対象（ミニマップの丸い強調を出す上忍か拠点の ID。表の順）。撃破と制圧の段はまだ済んで
+-- 今の番の段の、目標の指示で示す対象（戦場の光とミニマップの丸い強調を出す上忍か拠点の ID。表の順）。撃破と制圧の段はまだ済んで
 -- いない対象（nokoriOf）、到達の段はたどり着く拠点。全部済んだ後は空
 function Dankai.taishoListOf(state: State): { string }
 	local dan = Dankai.imaOf(state)
@@ -691,13 +693,6 @@ function Dankai.taishoOfText(value: unknown): { [string]: boolean }
 		end
 	end
 	return result
-end
-
--- 段階の目標の指示の丸い強調を、対象 id に今も出すか。bun は指示を出したときの目標の文、imaBun は今の段の目標の文
--- （MOKUHYO_ATTRIBUTE の値）、taisho は今の段の対象（TAISHO_ATTRIBUTE を taishoOfText で読んだ集合）。段が進んで文が
--- 替わったら出さず（前の段の指示の輪を、次の段の対象へ移さない）、済んだ対象（倒した上忍・落とした拠点）にも出さない
-function Dankai.maruDasuOf(bun: string, imaBun: unknown, taisho: { [string]: boolean }, id: string): boolean
-	return bun ~= "" and imaBun == bun and taisho[id] == true
 end
 
 -- 今の番の段が到達の段なら、調べる拠点 ID。ほかは nil

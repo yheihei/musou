@@ -20,16 +20,17 @@
 -- Attribute（KyotenKiki.ATTRIBUTE_ISSHO）にある拠点の名前も並べて 1 件で出す。確認用に、List の Attribute に出した回数（KyotenKikiKaisu）と最後の文（SaigoKyotenKiki）を書く
 -- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」「アトザを撃破せよ！」。MokuhyoKanri の teijiSareta）も、同じ並びに
 -- 同じ枠と秒数で、金の帯と見出しだけで出し、効果音（Mokuhyo.OTO）を添える。ほかの知らせが続いても押し出さず（件数に数えない）、
--- 戦闘の出撃メンバーの間から外れたら（決着・リザルト）、枠をすぐ消して音を止め、ミニマップの丸い強調もやめさせる。
+-- 戦闘の出撃メンバーの間から外れたら（決着・リザルト）、枠をすぐ消して音を止め、出した目標の対象も忘れさせる（MokuhyoKanri.kesu）。
 -- 確認用に、List の Attribute に出した回数（MokuhyoKaisu）と最後の文（SaigoMokuhyo）を、枠の Attribute の Mokuhyo に対象の将を書く
 -- 段階の目標（#159。伊賀2 など Dankai.luau の表のあるステージ）の今の段の文は、戦闘の出撃メンバーの間、同じ金の帯の枠を1つ
 -- 並びに残して出す（PM判断 2026-11-17 22:58。知らせが消えた後も今の目標を読めるように。nokoshiKimeru）。段が進んだら同じ枠の
--- 文を替え、届いた指示は枠を増やさずに音と丸い強調だけを足す。残している間は、出しておける件数を1つ減らす。
+-- 文を替え、届いた指示は枠を増やさずに音だけを足す。残している間は、出しておける件数を1つ減らす。
 -- 目標の文は出しっぱなしにしない（#201 の本人の依頼 2026-11-27「出っ放しで見づらい」）。残した枠は、見えていた秒の合計が
 -- Config.luau の Mokuhyo 節の BunByo 秒に達したら薄くして消し、段が替わった時と今の段の指示が届いた時（残りの砦の示し直しも）に
--- 出し直して、また同じ秒数だけ見せる。消えている間も今の段の文は覚えたまま（届いた指示の音と丸い強調は今までどおり）で、
+-- 出し直して、また同じ秒数だけ見せる。消えている間も今の段の文は覚えたまま（届いた指示の音は今までどおり）で、
 -- 並びの 1 枠は空ける（Dankai.bunNokoriOf・bunMisenaosuOf・nokoshiWakuOf）。伊賀1 などの一時の目標の文も同じ秒数で消す。
--- 確認用に、List の Attribute の NokoshiJikanGire（時間で消したか）を書く。今の目標の対象は MokuhyoHikariController が戦場の光で示す
+-- 確認用に、List の Attribute の NokoshiJikanGire（時間で消したか）を書く。今の目標の対象は、済むまで MokuhyoHikariController が
+-- 戦場の光で、MinimapController がミニマップの丸い強調で示す（#234）
 -- 残す枠ともう 1 段が入らないタッチの配置では、段が進んだ直後、会話の枠が説明している相手の軍の上忍の一時退避の知らせを
 -- 出さずに、新しい目標を先に見せる（PM判断 2026-11-19 09:45。Dankai.taihiYuzuruOf・taihiYuzuriMiru。危機と秘計の知らせは
 -- 今までどおり）。確認用に、List の Attribute の TaihiYuzuri（ゆずった数）と SaigoTaihiYuzuri（最後にゆずった上忍の名前）。
@@ -3453,8 +3454,7 @@ function naibu.showMokuhyo(taisho: string, text: string, serifuId: string?)
 		end
 	end
 	if todoki == "Suteru" then
-		-- この指示で出した丸い強調だけをやめる（出ている今の段の指示の輪は消さない）
-		MokuhyoKanri.kesu(serifuId)
+		-- ミニマップの丸い強調は今の段の対象から出るので、遅れて届いた前の段の指示では何も変えない（#234）
 		kaisu.mokuhyoSuteta += 1
 		list:SetAttribute("MokuhyoSuteta", kaisu.mokuhyoSuteta)
 		return
@@ -3476,7 +3476,7 @@ function naibu.showMokuhyo(taisho: string, text: string, serifuId: string?)
 	list:SetAttribute("SaigoMokuhyo", text)
 end
 
--- 戦闘の出撃メンバーの間から外れた（決着・イベントシーン・リザルトへ）。目標の指示の文・音・ミニマップの丸い強調を残さない
+-- 戦闘の出撃メンバーの間から外れた（決着・イベントシーン・リザルトへ）。目標の指示の文・音・出した目標の対象を残さない
 -- （残して出している今の段の目標も消す。戦闘の出撃メンバーの間に戻ったら nokoshiKimeru が出し直す）
 function naibu.mokuhyoKesu()
 	local panels: { Frame } = {}
@@ -4278,7 +4278,7 @@ function HikeiNoticeController.start()
 	GekihaHyoji.setShiraseWaku({ dasu = naibu.gekihaDasu, kesu = naibu.gekihaKesu })
 	-- 戦闘の出撃メンバーの間から外れたら、拠点の制圧の知らせを枠ごと消す（リザルトの幕の下へ持ち越さない）
 	GekihaHyoji.onHazureru(naibu.seiatsuKesu)
-	-- 目標の指示（#184）。順番の来た目標を並びに出し、戦闘の出撃メンバーの間から外れたら文・音・丸い強調を片付ける
+	-- 目標の指示（#184）。順番の来た目標を並びに出し、戦闘の出撃メンバーの間から外れたら文・音・出した目標の対象を片付ける
 	MokuhyoKanri.teijiSareta:Connect(function(taisho: string, text: string, serifuId: string?)
 		ObiKanri.shirase("Mokuhyo", nil, function()
 			naibu.showMokuhyo(taisho, text, serifuId)

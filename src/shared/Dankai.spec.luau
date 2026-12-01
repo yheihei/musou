@@ -1112,41 +1112,21 @@ test(
 	end
 )
 
-test(
-	"対象の並びは Attribute の文字列で行き来し、丸い強調は今の段の文のままで、まだ済んでいない対象にだけ出す",
-	function()
-		expect(Dankai.TAISHO_ATTRIBUTE).toBe("DankaiTaisho")
-		expect(Dankai.taishoText({ "KariSakuya", "KariKohaku" })).toBe("KariSakuya,KariKohaku")
-		expect(Dankai.taishoText({})).toBe("")
-		expect(Dankai.taishoOfText("KariSakuya,KariKohaku")).toEqual({ KariSakuya = true, KariKohaku = true })
-		expect(Dankai.taishoOfText("Toride5")).toEqual({ Toride5 = true })
-		expect(Dankai.taishoOfText("")).toEqual({})
-		expect(Dankai.taishoOfText(nil)).toEqual({})
-		expect(Dankai.taishoOfText(3)).toEqual({})
-		local bun = Serifu.textOf("DankaiIga2ShinKyushutsu") :: string
-		local tsugi = Serifu.textOf("DankaiIga2ShinWana") :: string
-		local ryoho = Dankai.taishoOfText("Toride9,Toride10")
-		-- 両方の砦に出す。対象でない砦と将には出さない
-		expect(Dankai.maruDasuOf(bun, bun, ryoho, "Toride9")).toBe(true)
-		expect(Dankai.maruDasuOf(bun, bun, ryoho, "Toride10")).toBe(true)
-		expect(Dankai.maruDasuOf(bun, bun, ryoho, "Toride11")).toBe(false)
-		expect(Dankai.maruDasuOf(bun, bun, ryoho, "KariSakuya")).toBe(false)
-		-- 片方を落としたら、その砦の輪は消え、残る片方だけ
-		local nokori = Dankai.taishoOfText("Toride10")
-		expect(Dankai.maruDasuOf(bun, bun, nokori, "Toride9")).toBe(false)
-		expect(Dankai.maruDasuOf(bun, bun, nokori, "Toride10")).toBe(true)
-		-- 段が進んだら（文が替わった・全部済んで空になった）、前の指示の輪を次の対象へ移さない
-		expect(Dankai.maruDasuOf(bun, tsugi, Dankai.taishoOfText("Toride11"), "Toride11")).toBe(false)
-		expect(Dankai.maruDasuOf(bun, "", {}, "Toride10")).toBe(false)
-		expect(Dankai.maruDasuOf(bun, nil, nokori, "Toride10")).toBe(false)
-		expect(Dankai.maruDasuOf("", "", nokori, "Toride10")).toBe(false)
-		-- 対象の ID は、将と拠点で重ならない（1 つの集合で引ける）
-		local jonin = joninOf("Iga2Shin") :: { [string]: boolean }
-		for id in kyotenOf("Iga2Shin") :: { [string]: boolean } do
-			expect(jonin[id]).toBe(nil)
-		end
+test("対象の並びは Attribute の文字列で行き来し、将と拠点の ID は重ならない", function()
+	expect(Dankai.TAISHO_ATTRIBUTE).toBe("DankaiTaisho")
+	expect(Dankai.taishoText({ "KariSakuya", "KariKohaku" })).toBe("KariSakuya,KariKohaku")
+	expect(Dankai.taishoText({})).toBe("")
+	expect(Dankai.taishoOfText("KariSakuya,KariKohaku")).toEqual({ KariSakuya = true, KariKohaku = true })
+	expect(Dankai.taishoOfText("Toride5")).toEqual({ Toride5 = true })
+	expect(Dankai.taishoOfText("")).toEqual({})
+	expect(Dankai.taishoOfText(nil)).toEqual({})
+	expect(Dankai.taishoOfText(3)).toEqual({})
+	-- 対象の ID は、将と拠点で重ならない（1 つの集合で引ける）
+	local jonin = joninOf("Iga2Shin") :: { [string]: boolean }
+	for id in kyotenOf("Iga2Shin") :: { [string]: boolean } do
+		expect(jonin[id]).toBe(nil)
 	end
-)
+end)
 
 test(
 	"独立した軍団の段ごとの目標（gunMokuhyo）は伊賀2 の新しい配置だけにあり、全部の段を覆い、拠点と人物が表にある（#197 の本人の依頼 2026-11-24）",

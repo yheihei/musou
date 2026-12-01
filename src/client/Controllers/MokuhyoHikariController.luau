@@ -2,7 +2,7 @@
 -- 今の目標のまだ済んでいない対象（拠点・将・脱出地点）を、戦場で遠くからも見える光で示す（#201 の本人の依頼 2026-11-27。
 -- 目標の文は数秒で消えるので、どこへ向かうかは光で残す）。対象が済むまで光らせ続け、済んだ対象の光はその時に消す。
 -- 対象は MokuhyoKanri.hikariTaisho（判断は ReplicatedStorage.Shared.Mokuhyo の hikariTaishoOf。ステージ ID では分けない）、
--- 数値は Config.luau の Mokuhyo 節の Hikari。ミニマップの丸い強調（MinimapController。6 秒で消える）は別で、今までどおり。
+-- 数値は Config.luau の Mokuhyo 節の Hikari。ミニマップの丸い強調（MinimapController）も同じ対象を読み、済むまで出す（#234）。
 --
 -- - 対象の ID は種別を持たない。ReplicatedStorage.Kyoten にあれば拠点（脱出地点も拠点）、ReplicatedStorage.Jonin にあれば将
 -- - 拠点は、中心に金色の光の柱（地面から上へ。上へ行くほど薄れる）と、地面にゆっくり明滅する円

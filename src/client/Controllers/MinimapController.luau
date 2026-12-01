@@ -56,10 +56,12 @@
 -- - 上忍と首領は軍の色の丸に頭文字（Characters.initialOf）を添える。首領は大きく、率いる部隊が交戦中なら黄色い縁、
 --   率いる味方部隊が苦戦していれば部隊と同じく赤と黄色に切り替わる縁にする。倒れた上忍は出さない。小さい丸には頭文字だけを出し、
 --   戦場の名前（「上忍3」。#119）は詳細の行に出す（詳細の部隊名・上忍の名前・交戦の相手はサーバーが複製した表示名）
--- - 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」など）が出たら、対象の将の丸に、広がりながら薄れる金の輪を
---   Config.luau の Mokuhyo 節の MaruTime 秒の間くり返して重ねる（playMokuhyoMaru。将の今の位置を追い、別の将や拠点は示さない）。
---   段階の目標の指示（#159。伊賀2 の新しい配置）は、今の段のまだ済んでいない対象の全部（倒していない将・落としていない拠点・
---   たどり着く拠点）に同じ輪を重ねる（本人の依頼 2026-11-23。対象は MokuhyoKanri.maruOf が決める）
+-- - 今の目標のまだ済んでいない対象（将・拠点・脱出地点）の印に、広がりながら薄れる金の輪をくり返して重ね、その対象の
+--   目標が済むまで出し続ける（本人の依頼 2026-12-01、#234。前は目標の指示が出てから 6 秒で消していた）。対象は戦場の光
+--   （#201。MokuhyoHikariController）と同じ MokuhyoKanri.hikariTaisho で、描き直すたびに読んで合わせる（awaseMokuhyoMaru。
+--   済んだ対象の輪はその時に消え、次の対象に出る。対象が複数なら全部に出す。ステージ ID では分けない）。輪は印の子で、
+--   印の今の位置を追う。倒れて印の無い将には出ず、戻ればまた出る。確認用に、Jonin と Kyoten の層の Attribute の
+--   MokuhyoMaru に、輪を出している対象の ID（ID の順。「,」でつなぐ。無ければ nil）を書く
 -- - 自分は黄色の大きい丸、仲間は白い丸で、どちらも向きを示す針を付ける。範囲の外にいる仲間は地図の縁に出す
 -- - 見ている対象の詳細を、ミニマップの下に上段（味方軍）と下段（敵軍）の2段で出す（#119 の PM判断 2026-10-23 20:01・21:14。
 --   本人の UI の要望）。どちらの段も武将（倒れていない上忍と首領）とその軍団を1件ずつで、今ポイントしている場所の両軍の武将の
@@ -246,7 +248,7 @@ local KOSEN_COLOR = Ui.Color.Selected
 local BATSU_COLOR = Color3.new(1, 1, 1)
 local BATSU_KYOCHO_COLOR = Ui.Color.Gauge
 local BATSU_STROKE_TRANSPARENCY = 0.1
--- 目標の指示（#184）で、対象の将の丸に重ねる丸い強調の輪の色（軍の色・交戦の黄色い縁と見分ける明るい金）
+-- 今の目標の対象の印に重ねる丸い強調の輪の色（#184。軍の色・交戦の黄色い縁と見分ける明るい金）
 local MOKUHYO_MARU_COLOR = Color3.fromRGB(255, 226, 120)
 -- どちらの兵站線にも入っていないつながりの線の色
 local NEUTRAL_LINE_COLOR = Color3.fromRGB(150, 150, 150)
@@ -607,12 +609,11 @@ local function newKyoten(): Frame
 	})
 end
 
--- 目標の指示（#184 の PM判断 2026-11-11）の丸い強調を、対象の印 dot（将の丸か拠点の四角。対象の ID は taishoId、輪の始めの
--- 大きさは size）に重ねて出す。輪は印の子なので、描き直しで印が動けば今の位置を追う。見え方は Mokuhyo.maruJotaiOf（輪が
--- 広がりながら薄れるのをくり返す）で、MokuhyoKanri.maruOf が nil を返したら（MaruTime 秒が過ぎた・対象が最終離脱した・
--- 段階の目標の対象が済んだか段が進んだ・戦闘の外へ出た）消す。印が消えれば（対象が倒れた・ミニマップを隠した）一緒に消える。
--- 確認用に、層 layer（Jonin か Kyoten）の Attribute の MokuhyoMaru に対象の ID を書く
-local function playMokuhyoMaru(layer: Frame, dot: Frame, taishoId: string, size: number)
+-- 今の目標の対象の印 dot（将の丸か拠点の四角）に、丸い強調の輪（始めの大きさは size）を重ねて出す。輪は印の子なので、
+-- 描き直しで印が動けば今の位置を追う。見え方は Mokuhyo.maruJotaiOf（輪が広がりながら薄れるのをくり返す。どの輪も同じ
+-- 時計で、拍がそろう）。秒数では終わらず（#234）、輪か印が消されるまで回る（awaseMokuhyoMaru が対象から外れた輪を消し、
+-- 印が消えれば（対象が倒れた・ミニマップを隠した）一緒に消える）。Tween は作らず、輪 1 つに回す処理は 1 つ
+local function playMokuhyoMaru(dot: Frame, size: number)
 	local stroke = Ui.create("UIStroke", {
 		Color = MOKUHYO_MARU_COLOR,
 		Thickness = Config.Mokuhyo.MaruFutosa,
@@ -629,31 +630,46 @@ local function playMokuhyoMaru(layer: Frame, dot: Frame, taishoId: string, size:
 		Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
 		stroke,
 	}) :: Frame
-	layer:SetAttribute("MokuhyoMaru", taishoId)
 	task.spawn(function()
 		while maru.Parent do
-			local keika = MokuhyoKanri.maruOf(taishoId, true)
-			local jotai = if keika then Mokuhyo.maruJotaiOf(keika) else nil
-			if not jotai then
-				break
-			end
+			local jotai = Mokuhyo.maruJotaiOf(os.clock())
 			local okisa = size * jotai.bairitsu
 			maru.Size = UDim2.fromOffset(okisa, okisa)
 			stroke.Transparency = 1 - jotai.koi
 			RunService.RenderStepped:Wait()
 		end
-		maru:Destroy()
-		if layer:GetAttribute("MokuhyoMaru") == taishoId then
-			layer:SetAttribute("MokuhyoMaru", nil)
-		end
 	end)
+end
+
+-- 印 dot の丸い強調を、今の目標のまだ済んでいない対象か（dasu）に合わせる。対象になったら出し、対象から外れたら
+-- （済んだ・段が進んだ）その時に消す。出している対象の ID は deteiru に足す（層の確認用の Attribute に書く）
+local function awaseMokuhyoMaru(dot: Frame, dasu: boolean, size: number, deteiru: { string })
+	local maru = dot:FindFirstChild("MokuhyoMaru")
+	if dasu then
+		if not maru then
+			playMokuhyoMaru(dot, size)
+		end
+		table.insert(deteiru, dot.Name)
+	elseif maru then
+		maru:Destroy()
+	end
+end
+
+-- 層 layer の確認用の Attribute の MokuhyoMaru に、丸い強調を出している対象 ids（ID の順。「,」でつなぐ。無ければ nil）を書く
+local function kakuMokuhyoMaru(layer: Frame, ids: { string })
+	table.sort(ids)
+	local text: string? = if #ids > 0 then table.concat(ids, ",") else nil
+	if layer:GetAttribute("MokuhyoMaru") ~= text then
+		layer:SetAttribute("MokuhyoMaru", text)
+	end
 end
 
 -- 拠点と本陣を軍の色で描く。本陣は白い縁と「本」、兵糧庫は「糧」、孤立した拠点は薄く塗って「孤」を出す。字を絞る画面では、
 -- 字を隠して（注目の拠点の字は札で出す）、兵糧庫を金の縁にし、注目の拠点を白い四角の輪で囲む
-local function drawKyoten(view: View)
+local function drawKyoten(view: View, mokuhyo: { [string]: boolean })
 	local layer = gui.layers.Kyoten
 	local seen: { [string]: boolean } = {}
+	local maruDeteiru: { string } = {}
 	local chumoku: { [string]: boolean } = {}
 	if mojiHaichi.shibori then
 		for _, id in LabelSentakuController.chumokuKyotenOf() do
@@ -696,13 +712,12 @@ local function drawKyoten(view: View)
 		if ring then
 			ring.Visible = chumoku[config.Name] == true
 		end
-		-- 段階の目標の指示の対象の拠点（落とす砦・たどり着く砦と脱出地点）なら、将と同じ丸い強調を重ねる。輪の始めの
+		-- 今の目標の対象の拠点（落とす砦・たどり着く砦と脱出地点）なら、将と同じ丸い強調を重ねる。輪の始めの
 		-- 大きさは、拠点の四角の大きさによらず首領の丸と同じ（どの拠点でも伊賀1 の輪と同じ広がり方に見せる）
-		if MokuhyoKanri.maruOf(config.Name, true) and not frame:FindFirstChild("MokuhyoMaru") then
-			playMokuhyoMaru(layer, frame, config.Name, SHURYO_DOT)
-		end
+		awaseMokuhyoMaru(frame, mokuhyo[config.Name] == true, SHURYO_DOT, maruDeteiru)
 	end
 	removeUnseen(layer, seen)
+	kakuMokuhyoMaru(layer, maruDeteiru)
 end
 
 -- 部隊の Attribute から、交戦中の部隊・苦戦している味方部隊・上忍に率いられた部隊を集める（段に出す対象は後で決める）
@@ -970,9 +985,10 @@ end
 
 -- 上忍と首領を軍の色の丸に頭文字を添えて描く。首領は大きく、率いる部隊が交戦中なら黄色い縁、
 -- 率いる味方部隊が苦戦していれば赤と黄色に切り替わる縁。倒れた上忍は出さない。字を絞る画面では頭文字を隠す（段に出す武将の字は札で出す）
-local function drawJonin(view: View, jokyo: Jokyo)
+local function drawJonin(view: View, jokyo: Jokyo, mokuhyo: { [string]: boolean })
 	local layer = gui.layers.Jonin
 	local seen: { [string]: boolean } = {}
+	local maruDeteiru: { string } = {}
 	for _, config in configsOf(JONIN_FOLDER) do
 		local gun = config:GetAttribute("Gun")
 		local position = config:GetAttribute("Position")
@@ -1022,12 +1038,11 @@ local function drawJonin(view: View, jokyo: Jokyo)
 		if initial then
 			setMoji(initial, if shuryo then MinimapMoji.KYOTEN_MOJI else INITIAL_MOJI)
 		end
-		-- 目標の指示の対象なら、丸い強調を重ねる（出している間は1つだけ）
-		if MokuhyoKanri.maruOf(config.Name, true) and not dot:FindFirstChild("MokuhyoMaru") then
-			playMokuhyoMaru(layer, dot, config.Name, if shuryo then SHURYO_DOT else JONIN_DOT)
-		end
+		-- 今の目標の対象の将なら、丸い強調を重ねる（済んでいない対象の全部に。倒れている間は印ごと出ない）
+		awaseMokuhyoMaru(dot, mokuhyo[config.Name] == true, if shuryo then SHURYO_DOT else JONIN_DOT, maruDeteiru)
 	end
 	removeUnseen(layer, seen)
+	kakuMokuhyoMaru(layer, maruDeteiru)
 end
 
 local function newMember(isSelf: boolean): Frame
@@ -1492,6 +1507,9 @@ local function clearDrawn()
 	for _, name in DRAWN_LAYERS do
 		gui.layers[name]:ClearAllChildren()
 	end
+	-- 印ごと丸い強調も消えたので、確認用の Attribute も空にする
+	kakuMokuhyoMaru(gui.layers.Kyoten, {})
+	kakuMokuhyoMaru(gui.layers.Jonin, {})
 	gui.shosai.panel.Visible = false
 	for _, mark in worldMarks do
 		mark.billboard.Enabled = false
@@ -1533,13 +1551,18 @@ local function redraw()
 			jokyo.chumoku[koho.butai or Minimap.joninChumokuIdOf(koho.joninId)] = true
 		end
 	end
+	-- 今の目標のまだ済んでいない対象（戦場の光と同じ集合。描き直しごとに 1 回だけ読む。#234）
+	local mokuhyo: { [string]: boolean } = {}
+	for _, id in MokuhyoKanri.hikariTaisho() do
+		mokuhyo[id] = true
+	end
 	drawField(view)
 	drawShihaiArea(view)
 	drawTsunagari(view)
-	drawKyoten(view)
+	drawKyoten(view, mokuhyo)
 	drawShikake(view)
 	drawButai(view, jokyo)
-	drawJonin(view, jokyo)
+	drawJonin(view, jokyo, mokuhyo)
 	drawMembers(view)
 	drawMojiFuda(view, dan)
 	drawShosai(dan)

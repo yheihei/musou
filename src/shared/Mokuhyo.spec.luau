@@ -503,50 +503,94 @@ test(
 	end
 )
 
+-- ミニマップの丸い強調（対象の印に重ねる金の輪）は、戦場の光と同じ集合（hikariTaishoOf）から出し、対象の目標が済むまで
+-- 出し続ける（本人の依頼 2026-12-01、#234。前は出してから 6 秒で消していた）。秒数を見る判断は無い
+
 test(
-	"丸い強調は MaruTime 秒の間だけで、対象が最終離脱した・丸が出ていないときは続けない",
+	"丸い強調は、段階の目標のあるステージでは済んでいない対象の全部に出し、済んだ対象から消えて、次の段の対象に出る",
 	function()
-		local p = Config.Mokuhyo
-		expect(Mokuhyo.maruTsuzuku(0, "Aun", {}, true)).toBe(true)
-		expect(Mokuhyo.maruTsuzuku(p.MaruTime - 0.01, "Aun", {}, true)).toBe(true)
-		expect(Mokuhyo.maruTsuzuku(p.MaruTime, "Aun", {}, true)).toBe(false)
-		expect(Mokuhyo.maruTsuzuku(-0.1, "Aun", {}, true)).toBe(false)
-		expect(Mokuhyo.maruTsuzuku(1, "Aun", { Aun = true }, true)).toBe(false)
-		expect(Mokuhyo.maruTsuzuku(1, "Aun", { Karma = true }, true)).toBe(true)
-		expect(Mokuhyo.maruTsuzuku(1, "Aun", {}, false)).toBe(false)
+		-- 2 人の将の両方に出す
+		local bun = "味方拠点の咲耶と狐白を撃破せよ！"
+		expect(Mokuhyo.hikariTaishoOf(bun, Dankai.taishoOfText("KariSakuya,KariKohaku"), {}, {})).toEqual({
+			"KariKohaku",
+			"KariSakuya",
+		})
+		-- 片方を倒したら、その将の輪はその時に消え、残る片方だけ（指示を出し直さなくても、時間が経っても同じ）
+		expect(Mokuhyo.hikariTaishoOf(bun, Dankai.taishoOfText("KariKohaku"), {}, {})).toEqual({ "KariKohaku" })
+		-- 段が進んだら（文と対象が替わる）、前の段の対象の輪は消え、次の段の対象に出る（拠点でも同じ）
+		local tsugi = "九の砦と十の砦を落とし、紫苑と餡音を救え！"
+		expect(Mokuhyo.hikariTaishoOf(tsugi, Dankai.taishoOfText("Toride9,Toride10"), {}, {})).toEqual({
+			"Toride10",
+			"Toride9",
+		})
+		expect(Mokuhyo.hikariTaishoOf(tsugi, Dankai.taishoOfText("Toride10"), {}, {})).toEqual({ "Toride10" })
+		-- 全部済んだ後（文が空）は、どこにも出さない
+		expect(Mokuhyo.hikariTaishoOf("", Dankai.taishoOfText("Toride10"), {}, {})).toEqual({})
 	end
 )
 
-test("丸い強調の輪は、将の丸の大きさから広がりながら薄れるのをくり返す", function()
-	local p = Config.Mokuhyo
-	local hajime = Mokuhyo.maruJotaiOf(0) :: Mokuhyo.MaruJotai
-	expect(hajime.bairitsu).toBeNear(p.MaruBairitsu[1], 1e-9)
-	expect(hajime.koi).toBeNear(1, 1e-9)
-	-- 1回の広がりの間、大きくなり続け、薄くなり続ける
-	local mae = hajime
-	for step = 1, 9 do
-		local ima = Mokuhyo.maruJotaiOf(p.MaruShuki * step / 10) :: Mokuhyo.MaruJotai
-		expect(ima.bairitsu > mae.bairitsu).toBe(true)
-		expect(ima.koi < mae.koi).toBe(true)
-		expect(ima.bairitsu <= p.MaruBairitsu[2]).toBe(true)
-		expect(ima.koi >= 0 and ima.koi <= 1).toBe(true)
-		mae = ima
+test(
+	"丸い強調は、段階の目標の無いステージでは出した目標の将に最終離脱まで出し、次の目標の将にも出る",
+	function()
+		-- 目標を出す前は出さない。「アウンを撃破せよ！」を出したらアウンに出し続ける
+		expect(Mokuhyo.hikariTaishoOf(nil, {}, {}, {})).toEqual({})
+		expect(Mokuhyo.hikariTaishoOf(nil, {}, { "Aun" }, {})).toEqual({ "Aun" })
+		-- アウンが残っている間に「アトザを撃破せよ！」が出たら、済んでいない 2 人の両方に出す
+		expect(Mokuhyo.hikariTaishoOf(nil, {}, { "Aun", "Atoza" }, {})).toEqual({ "Atoza", "Aun" })
+		-- アウンが最終離脱したら、アウンの輪だけがその時に消える
+		local owari = Mokuhyo.owariOf(Mokuhyo.owariText({ Aun = true }))
+		expect(Mokuhyo.hikariTaishoOf(nil, {}, { "Aun", "Atoza" }, owari)).toEqual({ "Atoza" })
+		-- 2 人とも最終離脱したら、どこにも出さない
+		owari = Mokuhyo.owariOf(Mokuhyo.owariText({ Aun = true, Atoza = true }))
+		expect(Mokuhyo.hikariTaishoOf(nil, {}, { "Aun", "Atoza" }, owari)).toEqual({})
 	end
-	-- 次の周期の頭で元の大きさに戻る
-	local tsugi = Mokuhyo.maruJotaiOf(p.MaruShuki) :: Mokuhyo.MaruJotai
-	expect(tsugi.bairitsu).toBeNear(p.MaruBairitsu[1], 1e-9)
-	expect(tsugi.koi).toBeNear(1, 1e-9)
-	-- MaruTime 秒を過ぎたら出さない
-	expect(Mokuhyo.maruJotaiOf(p.MaruTime)).toBe(nil)
-	expect(Mokuhyo.maruJotaiOf(p.MaruTime + 5)).toBe(nil)
-	expect(Mokuhyo.maruJotaiOf(-1)).toBe(nil)
-end)
+)
+
+test(
+	"丸い強調の輪は、印の大きさから広がりながら薄れるのを、秒数で終わらずにくり返す",
+	function()
+		local p = Config.Mokuhyo
+		local hajime = Mokuhyo.maruJotaiOf(0)
+		expect(hajime.bairitsu).toBeNear(p.MaruBairitsu[1], 1e-9)
+		expect(hajime.koi).toBeNear(1, 1e-9)
+		-- 1回の広がりの間、大きくなり続け、薄くなり続ける
+		local mae = hajime
+		for step = 1, 9 do
+			local ima = Mokuhyo.maruJotaiOf(p.MaruShuki * step / 10)
+			expect(ima.bairitsu > mae.bairitsu).toBe(true)
+			expect(ima.koi < mae.koi).toBe(true)
+			expect(ima.bairitsu <= p.MaruBairitsu[2]).toBe(true)
+			expect(ima.koi >= 0 and ima.koi <= 1).toBe(true)
+			mae = ima
+		end
+		-- 次の周期の頭で元の大きさに戻る
+		local tsugi = Mokuhyo.maruJotaiOf(p.MaruShuki)
+		expect(tsugi.bairitsu).toBeNear(p.MaruBairitsu[1], 1e-9)
+		expect(tsugi.koi).toBeNear(1, 1e-9)
+		-- 期限は無い（#234。前に消していた 6 秒の後も、10 秒・1 分・1 時間の後も、同じ周期で広がり続ける）
+		for _, byo in { 6, 10, 60, 3600 } do
+			for step = 0, 9 do
+				local ima = Mokuhyo.maruJotaiOf(byo + p.MaruShuki * step / 10)
+				local moto = Mokuhyo.maruJotaiOf((byo + p.MaruShuki * step / 10) % p.MaruShuki)
+				expect(ima.bairitsu).toBeNear(moto.bairitsu, 1e-6)
+				expect(ima.koi).toBeNear(moto.koi, 1e-6)
+				expect(ima.bairitsu >= p.MaruBairitsu[1] and ima.bairitsu <= p.MaruBairitsu[2]).toBe(true)
+				expect(ima.koi > 0 and ima.koi <= 1).toBe(true)
+			end
+		end
+		-- 時計の値が負でも同じ周期の中の見え方を返す
+		local mae0 = Mokuhyo.maruJotaiOf(-p.MaruShuki / 4)
+		local ato0 = Mokuhyo.maruJotaiOf(p.MaruShuki * 3 / 4)
+		expect(mae0.bairitsu).toBeNear(ato0.bairitsu, 1e-9)
+		expect(mae0.koi).toBeNear(ato0.koi, 1e-9)
+	end
+)
 
 test("目標の指示の値と効果音", function()
 	local p = Config.Mokuhyo
-	expect(p.MaruTime > 0 and p.MaruTime <= 10).toBe(true)
-	-- 出している間に、輪が2回以上広がる
-	expect(p.MaruShuki > 0 and p.MaruTime / p.MaruShuki >= 2).toBe(true)
+	-- 出しておく秒数は持たない（対象の目標が済むまで出し続ける。#234）
+	expect((p :: any).MaruTime).toBe(nil)
+	expect(p.MaruShuki > 0).toBe(true)
 	expect(#p.MaruBairitsu).toBe(2)
 	expect(p.MaruBairitsu[1] >= 1 and p.MaruBairitsu[2] > p.MaruBairitsu[1]).toBe(true)
 	expect(p.MaruFutosa >= 1).toBe(true)

@@ -1,7 +1,7 @@
 --!strict
 -- 目標の指示（#184 の PM判断 2026-11-11。本人の確定原稿の「アウンを撃破せよ！」「アトザを撃破せよ！」）。
--- 文字の表示・効果音・対象の将のミニマップの位置の丸い強調を一組で1回出す。表と、出すか・1回だけか・片付けるかの判断を
--- 持つ。Roblox の API は使わない。数値は Config.luau の Mokuhyo 節、文は Serifu.luau の表（ID は下の表の id）。
+-- 文字の表示・効果音を一組で1回出し、対象のミニマップの位置の丸い強調を、その目標が済むまで出す。表と、出すか・1回だけか・
+-- 片付けるかの判断を持つ。Roblox の API は使わない。数値は Config.luau の Mokuhyo 節、文は Serifu.luau の表（ID は下の表の id）。
 --
 -- | kikkake | 出すとき |
 -- |---|---|
@@ -19,13 +19,16 @@
 --   遅れて出さない）。決着で戦闘のフェーズを離れたら、順番待ちごと捨てる（Serifu.leftBattle）
 -- - 最終離脱した将は、サーバーが workspace の Attribute（OWARI_ATTRIBUTE）に ID を「,」でつないで書く（次の出撃で消す）。
 --   送る前に書くので、目標より先に届く
--- - 丸い強調は、ミニマップの対象の将の丸に重ね、描き直すたびに将の今の位置を追う（別の将や拠点は示さない）。出してから
---   MaruTime 秒で消し、対象が倒れた・最終離脱した・戦闘のフェーズを離れたら、その時に消す（maruJotaiOf・maruTsuzuku）
+-- - 丸い強調は、ミニマップの対象の印（将の丸・拠点の四角）に重ね、描き直すたびに今の位置を追う。対象の目標が済むまで
+--   出し続ける（本人の依頼 2026-12-01「目標達成されるまで光らせててほしい」。#234。前は出してから 6 秒で消していた）。
+--   対象は戦場の光と同じ集合（hikariTaishoOf）で、済んだ対象の輪はその時に消え、次の対象に出る。秒数では消さない
+--   （見え方は maruJotaiOf）
 -- - 効果音は登録済みの音から選んだ仮の音（OTO）。戦闘のフェーズを離れたら止める
 -- - 文は出してから Config.luau の Mokuhyo 節の BunByo 秒で消す（#201 の本人の依頼 2026-11-27。段階の目標の残す枠と同じ秒数）
--- - 今の目標の対象は、済むまで戦場の光で示す（#201。hikariTaishoOf。段階の目標のあるステージは今の段のまだ済んでいない
---   対象の全部、無いステージは出した目標の対象のうち最終離脱していない将。ステージ ID では分けない）。丸い強調は今までどおり
---   対象の将が拠点の範囲にとどまっている間は、その拠点にも拠点の光を出す（hikariShoKyotenOf）。遠くの柱だけ太く・高くする
+-- - 今の目標の対象は、済むまで戦場の光とミニマップの丸い強調で示す（#201・#234。hikariTaishoOf。段階の目標のあるステージは
+--   今の段のまだ済んでいない対象の全部、無いステージは出した目標の対象のうち最終離脱していない将。ステージ ID では分けない）。
+--   対象の将が拠点の範囲にとどまっている間は、その拠点にも拠点の光を出す（hikariShoKyotenOf。光だけで、丸い強調は対象の
+--   印にだけ出す）。遠くの柱だけ太く・高くする
 --   （hikariToiOf。出撃直後の立ち位置から読めるように）
 -- - 再出撃では、サーバーが送った記録と Attribute を空にする（new）
 --
@@ -219,9 +222,9 @@ for _, entries in definitions do
 		taishoOfId[entry.id] = entry.jonin
 	end
 end
--- 段階の目標（Dankai.luau。#159）の指示も、同じ知らせの並び・効果音で出す。対象が上忍の段はミニマップの丸い強調も出て、
--- 拠点へたどり着く段は対象が拠点 ID なので丸い強調は出ない（将の丸と合わない）。送るのは DankaiService で、この表の
--- きっかけと先に済ませる段階は通らない
+-- 段階の目標（Dankai.luau。#159）の指示も、同じ知らせの並び・効果音で出す。ミニマップの丸い強調は、今の段のまだ済んで
+-- いない対象の全部（将も拠点も。hikariTaishoOf）に出る。送るのは DankaiService で、この表のきっかけと先に済ませる段階は
+-- 通らない
 for id, taisho in Dankai.taishoOfMokuhyo() do
 	taishoOfId[id] = taisho
 end
@@ -560,20 +563,11 @@ function Mokuhyo.dasuKa(taisho: string, owari: { [string]: boolean }): boolean
 	return not owari[taisho]
 end
 
--- 丸い強調を、出してから keika 秒の今も続けるか。対象が最終離脱した（owari）・ミニマップに対象の丸が無い（倒れている。
--- mieru が false）・MaruTime 秒を過ぎたら続けない
-function Mokuhyo.maruTsuzuku(keika: number, taisho: string, owari: { [string]: boolean }, mieru: boolean): boolean
-	return mieru and not owari[taisho] and keika >= 0 and keika < Config.Mokuhyo.MaruTime
-end
-
--- 丸い強調の、出してから keika 秒の見え方。MaruShuki 秒ごとに、輪が将の丸の大きさから広がりながら薄れるのをくり返す。
--- MaruTime 秒を過ぎたら nil
-function Mokuhyo.maruJotaiOf(keika: number): MaruJotai?
+-- 丸い強調の、時刻 jikoku（秒。どの輪も同じ時計を渡す）での見え方。MaruShuki 秒ごとに、輪が印の大きさから広がりながら
+-- 薄れるのをくり返す。秒数では終わらない（#234。出す・消すは対象の集合 hikariTaishoOf で決め、ここは見え方だけ）
+function Mokuhyo.maruJotaiOf(jikoku: number): MaruJotai
 	local p = Config.Mokuhyo
-	if keika < 0 or keika >= p.MaruTime then
-		return nil
-	end
-	local u = (keika % p.MaruShuki) / p.MaruShuki
+	local u = (jikoku % p.MaruShuki) / p.MaruShuki
 	-- 広がりは始めが速く、終わりへ向けて緩める
 	local susumi = 1 - (1 - u) * (1 - u)
 	return {
@@ -582,7 +576,8 @@ function Mokuhyo.maruJotaiOf(keika: number): MaruJotai?
 	}
 end
 
--- 戦場の光（#201 の本人の依頼 2026-11-27）で示す、今の目標のまだ済んでいない対象（拠点か将の ID。ID の順）。
+-- 戦場の光（#201 の本人の依頼 2026-11-27）とミニマップの丸い強調（#234 の本人の依頼 2026-12-01）で示す、今の目標のまだ
+-- 済んでいない対象（拠点か将の ID。ID の順）。光と輪はこの 1 つの集合から出すので、出る時と消える時がそろう。
 -- ステージ ID では分けず、段階の目標のあるステージかは今の段の文で決める。
 -- - dankaiBun は今の段の目標の文（workspace の Attribute の Dankai.MOKUHYO_ATTRIBUTE）。空でない文字列なら段階の目標のある
 --   ステージで、対象は今の段のまだ済んでいない全部（dankaiTaisho。Dankai.TAISHO_ATTRIBUTE を Dankai.taishoOfText で読んだ集合。
