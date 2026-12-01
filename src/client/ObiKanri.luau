@@ -132,6 +132,7 @@ local function machiWoSuteru(ids: { number }, riyu: string)
 	end
 end
 
+-- 敵の将の撃破の札が出ているか（消えかけも。戦闘の終わりに限らない）
 local function owariAru(): boolean
 	return owariSaki ~= nil and owariSaki.aru()
 end
@@ -282,14 +283,16 @@ end
 -- SerifuController だけが呼ぶ。次の台詞を出す前に、帯を知らせにゆずるか。yusen は次の台詞が一時退避・最終離脱・討ち取りか、
 -- sumi はこの台詞の間で、敵の将の撃破の札のほかの知らせにもうゆずったか。知らせが出ている（今出した・先に出ていた）なら、
 -- 出している台詞の帯を kakusu で隠させて true（呼んだ側は matsu で待ち、帯が空いたらもう一度ここを呼ぶ）。
--- 2 つ目の値は、ゆずった相手が撃破の札のほかか（「1 件だけ先に出す」に数える。待っていた撃破の札を今出した時だけ false）
+-- 2 つ目の値は、ゆずった相手が撃破の札のほかか（「1 件だけ先に出す」に数える。待っていた撃破の札を今出した時と、
+-- 先に出ていたのが撃破の札の時は false。札が消えた後、呼んだ側がもう一度ここを呼び、ほかの知らせを今までの決まりで決める。
+-- 帯が空いていて届いてすぐ出た札の後ろで、同じ撃破で進んだ段の目標の指示が 1 本後ろへずれない）
 function ObiKanri.yuzuru(yusen: boolean, sumi: boolean, kakusu: () -> ()): (boolean, boolean)
 	if not ObiKanri.tsukau() then
 		return false, false
 	end
 	if ObiKanri.shiraseAru() then
 		kakusu()
-		return true, true
+		return true, not owariAru()
 	end
 	-- 戦闘の終わりの撃破の知らせが待っていれば、台詞（締め台詞）より先に出す
 	if owariAt and ObiJun.uchitoriKazuOf(jotai) > 0 then

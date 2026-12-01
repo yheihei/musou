@@ -844,6 +844,10 @@ test(
 		expect(TaihiSerifu.ichi(ukeru, gyo("Jin", "Uchitori"))).toBe(3)
 		-- 本人の一時退避（一般の台詞）も、今までどおり追い越す
 		expect(TaihiSerifu.ichi({ gyo("Karma", "TaihiKarma1") }, gyo("Jin", "Uchitori"))).toBe(1)
+		-- 段を進めた撃破: 本人の最終離脱の後ろに、同じ時に送られた次の目標の指示・台本の行が待っていると、0.6 秒後に届く
+		-- 討ち取りはそれらを追い越さない（#184 の決まりのまま。本人 → 目標 → 台本の行 → 討ち取り。#213 の順と当たる所）
+		local susunda: { Gyo } = { gyo("Aun", "Iga1B12"), gyo("Atoza", "MokuhyoAtoza"), gyo("Atoza", "Iga1B31") }
+		expect(TaihiSerifu.ichi(susunda, gyo("Jin", "Uchitori"))).toBe(nil)
 		-- 別の上忍の最終離脱は、受ける行も追い越さない（まとめて届いても起きた順のまま）
 		expect(TaihiSerifu.ichi(ukeru, gyo("Karma", "Iga1B13"))).toBe(nil)
 	end
