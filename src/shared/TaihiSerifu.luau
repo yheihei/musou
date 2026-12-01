@@ -41,10 +41,14 @@
 --   行数まで）
 -- - 最終離脱と討ち取りの台詞は、待っている物語の行と目標の指示を追い越さない（同じ PM判断「離脱を告げた後に在戦の到着台詞が
 --   出る逆転を避ける」。先に届いた到着の台詞や目標の後ろに並び、その後ろの一般の台詞よりは前へ入る）。討ち取りの台詞だけは、
---   待っている倒れた本人の最終離脱と、それを受ける行（発火の表の Saigo の行。ハヤテの B28）を追い越す（討ち取り →
---   倒れた本人の最終離脱 → 受ける行。#213 の PM判断 2026-12-01 17:30「将を倒した時の帯は 札 → 討ち取りの台詞 →
---   本人の台詞」。順は ObiJun.SHO_GEKIHA_JUN。前は #125 の PM判断 2026-11-05 22:59 の 本人 → 討ち取り → 受ける行）。
---   出している 1 本は切らないので、本人の最終離脱をもう出していれば、その後ろに出る
+--   最終離脱を受ける行（発火の表の Saigo の行。ハヤテの B28）を今までどおり追い越す（倒れた本人の最終離脱 → 討ち取り →
+--   受ける行。#125 の PM判断 2026-11-05 22:59 の順）
+-- - 討ち取りの台詞は、待っている倒れた本人の台詞（最終離脱と一時退避）の後ろへ入れる（#213 の PM判断 2026-12-01 17:30 の
+--   do 2「本人の台詞が期限で捨てられるなら、値を変えずに順を 札 → 本人 → 討ち取り に」。順は ObiJun.SHO_GEKIHA_JUN）。
+--   前は、一般の台詞である一時退避を討ち取りが追い越し、札 4.3 秒 + 討ち取り 5.5 秒の後ろで一時退避が期限（MachiMax
+--   8.5 秒）切れになった（2026-12-01 の Studio で、伊賀2 の岩爺が撃破の 9.8 秒後、伊賀1 の上忍4 が 15.1 秒後）。
+--   待っている一時退避は期限が来れば出さずに外れるので、討ち取りが後ろで長く待つことはない。一時退避の前で待っている
+--   一般の台詞は、討ち取りも追い越さなくなる（一時退避の位置は動かさない）
 -- - 今の状態と矛盾する台詞（前提にする将が最終離脱した・拠点の危機が解けた。SerifuMujun.luau）は、物語の行でも待ちから
 --   外す（#184 の PM判断 2026-11-13「古い危機や離脱済み人物の行を無条件に残さない」。harau）。順は変えない
 
@@ -385,20 +389,27 @@ end
 
 -- 順番待ち items に台詞 item を入れる位置（Serifu.push の index）。最終離脱と討ち取りの台詞は、待っている押し出さない台詞
 -- （先に待っている最終離脱と討ち取りの台詞・物語の行・目標の指示。nokosu）のうち一番後ろのものの次（その後ろで待っている
--- 一般の台詞より前。押し出さない台詞が待っていなければ先頭）。討ち取りの台詞は、倒れた本人の最終離脱（SAIGO_IDS。
--- 将を倒した時の順 ObiJun.SHO_GEKIHA_JUN。#213 の PM判断 2026-12-01 17:30）と、最終離脱を受ける行（UKERU_IDS）を
--- 追い越す（数えない）。ほかの台詞と、後ろに追い越す台詞が待っていなければ nil（末尾）
+-- 一般の台詞より前。押し出さない台詞が待っていなければ先頭）。討ち取りの台詞は、最終離脱を受ける行（UKERU_IDS）を
+-- 追い越す（数えない）。倒れた本人の台詞（最終離脱 SAIGO_IDS と一時退避 TAIHI_IDS）は、将を倒した時の順
+-- （ObiJun.SHO_GEKIHA_JUN。#213 の PM判断 2026-12-01 17:30 の do 2）が 本人 → 討ち取り なので追い越さない（一般の台詞で
+-- ある一時退避も、討ち取りには数える）。ほかの台詞と、後ろに追い越す台詞が待っていなければ nil（末尾）
 function TaihiSerifu.ichi<T>(items: { T }, item: T): number?
 	local atarashii = (item :: any).id
 	if not mamoru(atarashii) then
 		return nil
 	end
 	local uchitori = atarashii == UCHITORI_ID
-	local honninKosu = uchitori and ObiJun.shoGekihaSakiOf("Uchitori", "Honnin")
+	local honninSaki = ObiJun.shoGekihaSakiOf("Honnin", "Uchitori")
 	local saigo = 0
 	for index, waiting in items do
 		local id = (waiting :: any).id
-		if nokosu(id) and not (uchitori and (UKERU_IDS[id] or (honninKosu and SAIGO_IDS[id]))) then
+		local kazoeru = nokosu(id)
+		if uchitori and UKERU_IDS[id] then
+			kazoeru = false
+		elseif uchitori and (SAIGO_IDS[id] or TAIHI_IDS[id]) then
+			kazoeru = honninSaki
+		end
+		if kazoeru then
 			saigo = index
 		end
 	end
