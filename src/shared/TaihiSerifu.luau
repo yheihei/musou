@@ -128,6 +128,10 @@ local KUMI_OF: { [string]: string } = {
 	ShikenJonin4 = "Fuma",
 	ShikenJonin5 = "Fuma",
 	ShikenJonin6 = "Iga",
+	-- 加勢の上忍（#219 の PM判断 2026-12-01。加勢の上忍も名の無い敵の上忍と同じ台詞。表の書き漏れだった）
+	KaseiJonin1 = "Fuma",
+	KaseiJonin2 = "Fuma",
+	KaseiJonin3 = "Fuma",
 	-- 伊賀2の灰箱の仮の役（#159）。台本ができるまで、名の無い風魔の上忍の組を借りる
 	KariKohaku = "Fuma",
 	KariSakuya = "Fuma",
@@ -390,7 +394,7 @@ function TaihiSerifu.tsugi<T>(
 end
 
 -- 組の誤りを並べる（文が無い・表情が無い・一時退避が3本より少ない・予備兵なしで選べる文が2本より少ない・最終離脱が無い・
--- 組の無い上忍を指す）。配置の上忍の漏れは spec が見る
+-- 組の無い上忍を指す）。配置の上忍と、出撃の時に足す加勢の上忍（KaseiJonin.haichiOf。#219）の漏れは spec が見る
 function TaihiSerifu.check(): { string }
 	local problems = {}
 	for name, kumi in KUMI do

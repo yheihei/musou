@@ -3,6 +3,7 @@ local Characters = require("./Characters")
 local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Haichi = require("./Haichi")
+local KaseiJonin = require("./KaseiJonin")
 local Serifu = require("./Serifu")
 local Stages = require("./Stages")
 local TaihiSerifu = require("./TaihiSerifu")
@@ -36,25 +37,81 @@ test("組に誤りが無い（文・表情・本数）", function()
 	expect(TaihiSerifu.check()).toEqual({})
 end)
 
-test("配置される敵味方の上忍は全員、自分のクランの組を持つ", function()
+-- 戦場に出る上忍（配置の表の上忍と、出撃の時に足す加勢の上忍。首領は除く）のうち、組の表 kumiOf に無いか、クランの組
+-- （Iga・Fuma）が本人のクランと違う上忍の ID（重なりなし、ID の順）と、見た上忍の数（ステージごとに数える）、見た加勢の上忍の
+-- ID。加勢の上忍は配置の表に書かないので（Haichi.KASEI_BUTAI_PREFIX）、足す人数が一番多い人数で出撃した配置
+-- （KaseiJonin.haichiOf）を見る（#219。前は配置の表だけを見て、加勢の上忍の書き漏れに気付かなかった）
+local function moreOf(kumiOf: { [string]: string }): ({ string }, number, { [string]: boolean })
+	local more: { [string]: boolean } = {}
+	local kasei: { [string]: boolean } = {}
 	local count = 0
 	for stageId, haichi in Haichi.definitions do
 		local stage = Stages.get(stageId)
-		for _, butai in haichi.butai do
+		if not stage then
+			continue
+		end
+		for _, butai in KaseiJonin.haichiOf(haichi, #Config.KaseiJonin.Ninzu, nil, stage).butai do
 			local jonin = butai.jonin
-			if jonin and stage and jonin ~= stage.shuryo.mikatagun and jonin ~= stage.shuryo.tekigun then
-				local name = TaihiSerifu.kumiOfJonin[jonin]
-				expect(name ~= nil).toBe(true)
-				local character = Characters.get(jonin)
-				expect(character ~= nil).toBe(true)
-				if name == "Iga" or name == "Fuma" then
-					expect((character :: Characters.Character).clan).toBe(name)
-				end
-				count += 1
+			if not jonin or jonin == stage.shuryo.mikatagun or jonin == stage.shuryo.tekigun then
+				continue
+			end
+			count += 1
+			if KaseiJonin.isJonin(jonin) then
+				kasei[jonin] = true
+			end
+			local name = kumiOf[jonin]
+			local character = Characters.get(jonin)
+			local clanChigai = character ~= nil and (name == "Iga" or name == "Fuma") and character.clan ~= name
+			if name == nil or character == nil or clanChigai then
+				more[jonin] = true
 			end
 		end
 	end
-	expect(count > 0).toBe(true)
+	local list = {}
+	for id in more do
+		table.insert(list, id)
+	end
+	table.sort(list)
+	return list, count, kasei
+end
+
+test(
+	"戦場に出る敵味方の上忍は全員、自分のクランの組を持つ（配置の上忍と加勢の上忍。#219）",
+	function()
+		local more, count, kasei = moreOf(TaihiSerifu.kumiOfJonin)
+		expect(more).toEqual({})
+		expect(count > 0).toBe(true)
+		-- 加勢の上忍も全員見ている（見ていなければ、この検査は書き漏れに気付けない）
+		for _, id in KaseiJonin.joninIds do
+			expect(kasei[id]).toBe(true)
+			-- 名の無い敵の上忍と同じ組（#219 の PM判断 2026-12-01。試験の上忍と同じ扱い）
+			expect(TaihiSerifu.kumiOfJonin[id]).toBe("Fuma")
+			local state = TaihiSerifu.new()
+			expect(TaihiSerifu.isTaihi(idOf(TaihiSerifu.erabu(state, id, "Ikiteru", "Taihi", first)) :: string)).toBe(
+				true
+			)
+			expect(TaihiSerifu.isSaigo(idOf(TaihiSerifu.erabu(state, id, "Taihi", "Tettai", first)) :: string)).toBe(
+				true
+			)
+		end
+	end
+)
+
+test("加勢の上忍を組の表から外すと、漏れの検査に掛かる（#219）", function()
+	for _, id in KaseiJonin.joninIds do
+		local kumiOf = table.clone(TaihiSerifu.kumiOfJonin)
+		kumiOf[id] = nil
+		expect((moreOf(kumiOf))).toEqual({ id })
+	end
+	local kumiOf = table.clone(TaihiSerifu.kumiOfJonin)
+	for _, id in KaseiJonin.joninIds do
+		kumiOf[id] = nil
+	end
+	expect((moreOf(kumiOf))).toEqual(KaseiJonin.joninIds)
+	-- クランと違う組を指しても掛かる
+	kumiOf = table.clone(TaihiSerifu.kumiOfJonin)
+	kumiOf.KaseiJonin1 = "Iga"
+	expect((moreOf(kumiOf))).toEqual({ "KaseiJonin1" })
 end)
 
 test(
