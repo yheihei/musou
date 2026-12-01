@@ -50,7 +50,7 @@
 -- - 入力を受け取らない表示だけなので、出している間も操作はそのまま
 -- - 発動の知らせ（どちらの軍の秘計でも）には、秘計の発動の効果音（HikeiHatsudo）を添える（良報・悪報の音に替えない）。
 --   鳴らしたことを HokokuOtoKanri に知らせ、少しの間、良報・悪報の音を重ねない。秘計のほかの知らせ・拠点の制圧の知らせ
---   （制圧の音は BattleStatusController が鳴らす）・撃破の札の枠には、ここでは音を足さない
+--   （制圧の音は、制圧の合図で HokokuOtoKanri が鳴らす）・撃破の札の枠には、ここでは音を足さない
 -- - 足元の会話の帯の場所に積む画面（Ui.obiShiraseShita が nil でない。PC もタッチの配置も。#182 の PM判断 2026-11-28・
 --   2026-11-29 17:15。本人「下の真ん中中央に統一したい」「パソコンと同じ配置でいいからね」）では、並びは帯の場所に下から積む。
 --   タッチの配置でも、この間は PC と同じに扱う（このファイルはタッチの配置を Ui.shiraseTouchLayout、上部の会話の枠を
@@ -150,8 +150,10 @@
 --     重なり）、BunruiKiroku（分類を付けて保持した数）、SousaKiroku・SaigoYokushi（連番と抑止した数）。書式は README.md
 -- - 前の候補「体力の枠の上・左端」（HikeiNoticeOrikaeshi.tairyokuUeOf）は、移動スティックを出す範囲に掛かるので採らない
 --   （#144 の PM判断 2026-11-14 09:00。計算と検査だけ残す）
--- - 味方軍が拠点を制圧したら（ReplicatedStorage.Kyoten の拠点ごとの Attribute の Gun が味方軍に変わった。制圧の効果音を鳴らす
---   BattleStatusController と同じ事実。新しい Remote は作らない）、同じ並びに「拠点制圧」の知らせを味方軍の色の帯と金の見出しで
+-- - 味方軍が拠点を制圧したら（サーバーの制圧の合図。Remotes.NotifyGundan の 2 つ目の値が GundanNotice.SEIATSU_AIZU、
+--   3 つ目が拠点 ID。#225 の PM判断 2026-11-30「拠点制圧の音と札はいつも出す。制圧の出来事そのものに付ける」。前は
+--   ReplicatedStorage.Kyoten の拠点ごとの Attribute の Gun の変化から出した。新しい Remote は作らない。待っている知らせの
+--   上限と待ちすぎでは捨てない）、同じ並びに「拠点制圧」の知らせを味方軍の色の帯と金の見出しで
 --   出す（#182 の PM判断 10/22 朝。資料の A の「拠点制圧 1.4 + 0.3 秒」を、画面の真ん中でなく今ある知らせの並びに移した）。
 --   大演出（ReplicatedStorage.Shared.DaiEnshutsu の Seiatsu。節目の墨帯・自分の秘計の墨帯と同時に1件）を出せるときだけ、
 --   墨の払い・金の線・金の飛沫を Config.luau の DaiEnshutsu 節の SeiatsuTime 秒添えて Kieru 秒で消し、危機の間と自分の秘計の
@@ -210,7 +212,6 @@ local KyotenKiki = require(ReplicatedStorage.Shared.KyotenKiki)
 local ShikiNotice = require(ReplicatedStorage.Shared.ShikiNotice)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
-local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TaihiSerifu = require(ReplicatedStorage.Shared.TaihiSerifu)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
@@ -326,6 +327,7 @@ local seiatsu: Seiatsu? = nil
 local seiatsuOf: { [Frame]: Seiatsu } = {}
 -- 出した制圧の知らせの回数（まとめた制圧も数える）と、打ち切った飾りの回数（確認用の Attribute に書く）
 kaisu.seiatsuKaisu = 0
+kaisu.seiatsuAizuKaisu = 0
 kaisu.seiatsuUchikiriKaisu = 0
 -- 出した士気の知らせの回数（確認用の Attribute に書く）
 kaisu.shikiKaisu = 0
@@ -4038,28 +4040,35 @@ function naibu.buildGekiha(): Gekiha
 	}
 end
 
--- 拠点の Configuration の軍を見張り、味方軍が制圧したら知らせを出す。最初に見た軍（出撃で拠点を作ったときと、途中で
--- 読み込んだとき）は覚えるだけ。拠点の Configuration は決着とロビーへの戻りで消えるので、つないだ接続も一緒に切れる
+-- 自分の軍が拠点 kyotenId を制圧した合図（Remotes.NotifyGundan の 2 つ目の値。GundanNotice.SEIATSU_AIZU）が届いた。
+-- 知らせ「拠点制圧」を出す（#225 の PM判断 2026-11-30「拠点制圧の音と札はいつも出す。制圧の出来事そのものに付ける」。
+-- 前は拠点の Configuration の軍の変化から出し、待っている知らせの上限と待ちすぎで捨てていた）。出している制圧の知らせには、
+-- 今までどおりその場でまとめる。新しく出す知らせは、足元の帯が空くまで待たせる（ObiKanri.shirase。制圧は捨てない知らせ。
+-- ObiJun.sutenaiOf。帯を使わない画面ではその場で出す。待っている制圧の知らせは 1 つにまとまる）。戦闘の出撃メンバーの間の
+-- 外（決着の後・イベントシーン）は今までどおり出さない（#182 の PM判断 2026-10-29 13:45。音は HokokuOtoKanri が鳴らす）。
+-- 確認用に、届いた合図の回数を List の Attribute の SeiatsuAizuKaisu に書く
+function naibu.seiatsuAizu(kyotenId: string)
+	kaisu.seiatsuAizuKaisu += 1
+	list:SetAttribute("SeiatsuAizuKaisu", kaisu.seiatsuAizuKaisu)
+	if not GekihaHyoji.isActive() then
+		return
+	end
+	local folder = ReplicatedStorage:FindFirstChild(KYOTEN_FOLDER)
+	local kyoten = if folder then folder:FindFirstChild(kyotenId) else nil
+	local name = if kyoten then kyoten:GetAttribute("DisplayName") else nil
+	local namae = if type(name) == "string" and name ~= "" then name else kyotenId
+	if seiatsu then
+		naibu.showSeiatsu(namae)
+	else
+		require(script.Parent.Parent.ObiKanri).shirase("Seiatsu", "Seiatsu", function()
+			naibu.showSeiatsu(namae)
+		end)
+	end
+end
+
+-- 拠点の Configuration の危機の案内を見張る。拠点の Configuration は決着とロビーへの戻りで消えるので、つないだ接続も
+-- 一緒に切れる（味方軍の制圧の知らせは、拠点の軍の変化でなく制圧の合図から出す。seiatsuAizu）
 function naibu.watchKyoten(kyoten: Instance)
-	local known = kyoten:GetAttribute("Gun")
-	kyoten:GetAttributeChangedSignal("Gun"):Connect(function()
-		local gun = kyoten:GetAttribute("Gun")
-		local scene = Sounds.kyotenSceneFor(known, gun, PLAYER_GUN)
-		known = gun
-		if scene == "Seiatsu" and GekihaHyoji.isActive() then
-			local name = kyoten:GetAttribute("DisplayName")
-			local namae = if type(name) == "string" and name ~= "" then name else kyoten.Name
-			-- 出している制圧の知らせには、今までどおりその場でまとめる。新しく出す知らせは、足元の帯が空くまで待たせる
-			-- （ObiKanri.shirase。帯を使わない画面ではその場で出す。待っている制圧の知らせは 1 つにまとまる）
-			if seiatsu then
-				naibu.showSeiatsu(namae)
-			else
-				require(script.Parent.Parent.ObiKanri).shirase("Seiatsu", "Seiatsu", function()
-					naibu.showSeiatsu(namae)
-				end)
-			end
-		end
-	end)
 	-- 危機の案内（サーバーの KyotenKikiService が連番を書く）。最初に見た値は覚えるだけで、自分の軍の拠点の間だけ出す
 	local kiki = kyoten:GetAttribute(KyotenKiki.ATTRIBUTE)
 	kyoten:GetAttributeChangedSignal(KyotenKiki.ATTRIBUTE):Connect(function()
@@ -4318,9 +4327,13 @@ function HikeiNoticeController.start()
 		end
 	end)
 	local gundanRemote = remotes:WaitForChild("NotifyGundan") :: RemoteEvent
-	gundanRemote.OnClientEvent:Connect(function(notice: unknown)
-		-- 敵の将の撃破の合図（2 つ目の値。札は出さない）は、HokokuOtoKanri が受けて歓声を鳴らす
+	gundanRemote.OnClientEvent:Connect(function(notice: unknown, aizu: unknown, saki: unknown)
+		-- 敵の将の撃破の合図（2 つ目の値。札は出さない）は、HokokuOtoKanri が受けて歓声を鳴らす。自分の軍の拠点の制圧の
+		-- 合図（3 つ目の値が拠点 ID。#225）は、音を HokokuOtoKanri が鳴らし、ここで知らせ「拠点制圧」を出す
 		if notice == nil then
+			if GundanNotice.isSeiatsuAizu(aizu) and type(saki) == "string" then
+				naibu.seiatsuAizu(saki)
+			end
 			return
 		end
 		if not GundanNotice.isNotice(notice) then

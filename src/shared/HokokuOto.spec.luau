@@ -392,3 +392,28 @@ test(
 		expect(HokokuOto.gundanOf("Shiranai", "Tekigun", "上忍1", MINE).kanki).toBe(nil)
 	end
 )
+
+test(
+	"自分の軍の拠点の制圧（制圧の合図）は、秘計の発動の音・撃破の音・良報と悪報の直後でも鳴らす（#225）",
+	function()
+		local state = HokokuOto.new()
+		-- 秘計の発動の音の直後
+		HokokuOto.hikeiHatsudo(state, 10)
+		local oto, kekka = HokokuOto.seiatsu(state, 10.1)
+		expect(oto).toBe(HokokuOto.OTO.Ryoho)
+		expect(kekka).toBe("Narasu")
+		-- 敵の将の撃破の音の直後
+		HokokuOto.gekiha(state, 20)
+		expect(select(2, HokokuOto.seiatsu(state, 20.1))).toBe("Narasu")
+		-- 悪報（自分の軍の拠点の陥落）の直後
+		local kanraku = HokokuOto.kyotenOf("Mikatagun", "Tekigun", MINE) :: HokokuOto.Hokoku
+		expect(select(2, HokokuOto.handan(state, kanraku, 30, true))).toBe("Narasu")
+		expect(select(2, HokokuOto.seiatsu(state, 30.1))).toBe("Narasu")
+		-- 続けての制圧も、そのたびに鳴らす
+		expect(select(2, HokokuOto.seiatsu(state, 30.2))).toBe("Narasu")
+		-- 制圧の音の後の間隔の中は、ほかの良報の法螺貝を重ねない。悪報は鳴る
+		local ryoho = HokokuOto.gundanOf("Saishutsugeki", "Mikatagun", "上忍3", MINE)
+		expect(select(2, HokokuOto.handan(state, ryoho, 30.3, true))).toBe("Kankaku")
+		expect(select(2, HokokuOto.handan(state, kanraku, 40, true))).toBe("Narasu")
+	end
+)

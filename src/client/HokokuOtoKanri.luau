@@ -20,6 +20,11 @@
 --   ほかの音の間隔の中でも鳴らす。「{名前}を撃破！」の札も、回数と間隔と鳴らせない間で消さずに鳴らす（鳴らしている歓声が
 --   あればまとめる）。歓声の素材が無い間と読み込めていない間は、専用の金属音を鳴らす。確認用に、合図で鳴らした回数を
 --   Attribute の ShoGekihaKaisu に書く
+-- - 自分の軍が拠点を制圧した合図（Remotes.NotifyGundan の 2 つ目の値。GundanNotice.SEIATSU_AIZU）が届くたびに、制圧の音
+--   （歓声の素材があれば歓声の場面 Seiatsu を頭から。無ければ法螺貝）を鳴らす（seiatsu。#225 の PM判断 2026-11-30
+--   「拠点制圧の音と札はいつも出す」）。秘計の発動の音・撃破の音・ほかの良報と悪報の間隔・戦況を出していない間でも鳴らす。
+--   拠点の軍の変化（BattleStatusController）から鳴らすのは、自分の軍の拠点の陥落だけ。確認用に、合図で鳴らした回数を
+--   Attribute の SeiatsuAizuKaisu に書く
 -- - プレイヤーにとっての良報（敵将の最終撃破・自分の軍の拠点の制圧・上忍の軍団の知らせの良報）を鳴らすと決めたら、報告の歓声の
 --   場面（HokokuOto の kanki）で KankiKanri に祝賀・良報の短い歓声を頼む（#138 の PM判断 2026-10-30）。歓声の素材が無い間と
 --   読み込めていない間は、今までどおり法螺貝と専用の金属音を鳴らす。歓声を鳴らした（まとめた）ら、判断の行の音は Kanki
@@ -47,6 +52,7 @@ local state = HokokuOto.new()
 local narashitaKaisu = 0
 local osaetaKaisu = 0
 local shoGekihaKaisu = 0
+local seiatsuAizuKaisu = 0
 local kiroku: { string } = {}
 local started = false
 -- 最終撃破の専用の音を鳴らす Sound（初めて鳴らすときに作る）
@@ -133,16 +139,33 @@ function HokokuOtoKanri.shoGekiha()
 	kaku("Sho.Gekiha", "Ryoho", kekka, oto)
 end
 
+-- 自分の軍が拠点を制圧した合図が届いた。いかなるときも、制圧の音を鳴らす（歓声の素材があれば制圧の場面の歓声を頭から。
+-- 無い間と読み込めていない間は法螺貝）。#225 の PM判断 2026-11-30
+function HokokuOtoKanri.seiatsu()
+	local oto, kekka = HokokuOto.seiatsu(state, os.clock())
+	if KankiKanri.narasu("Seiatsu", true) then
+		oto = "Kanki"
+	else
+		SoundPlayer.playUi(oto)
+	end
+	narashitaKaisu += 1
+	seiatsuAizuKaisu += 1
+	script:SetAttribute("NarashitaKaisu", narashitaKaisu)
+	script:SetAttribute("SeiatsuAizuKaisu", seiatsuAizuKaisu)
+	kaku("Kyoten.Seiatsu", "Ryoho", kekka, oto)
+end
+
 -- 上忍の軍団の知らせ（種類 kind、上忍の軍 gun と表示名 name）が届いた。kanou は今鳴らせるか
 function HokokuOtoKanri.gundan(kind: string, gun: string, name: string, kanou: boolean)
 	handan(`Gundan.{kind}`, HokokuOto.gundanOf(kind, gun, name, PLAYER_GUN), kanou)
 end
 
--- 拠点の軍が before から after に変わった。自分の軍の制圧と陥落だけ鳴らす。kanou は今鳴らせるか
+-- 拠点の軍が before から after に変わった。自分の軍の拠点の陥落（悪報）だけ鳴らす。kanou は今鳴らせるか。自分の軍の制圧
+-- （良報）は、拠点の軍の変化でなく、サーバーの制圧の合図でいかなるときも鳴らす（seiatsu。#225。ここで重ねない）
 function HokokuOtoKanri.kyoten(before: unknown, after: unknown, kanou: boolean)
 	local hokoku = HokokuOto.kyotenOf(before, after, PLAYER_GUN)
-	if hokoku then
-		handan(if hokoku.kei == "Ryoho" then "Kyoten.Seiatsu" else "Kyoten.Kanraku", hokoku, kanou)
+	if hokoku and hokoku.kei == "Akuho" then
+		handan("Kyoten.Kanraku", hokoku, kanou)
 	end
 end
 
@@ -163,6 +186,8 @@ function HokokuOtoKanri.start()
 		remote.OnClientEvent:Connect(function(_notice: unknown, aizu: unknown)
 			if GundanNotice.isGekihaAizu(aizu) then
 				HokokuOtoKanri.shoGekiha()
+			elseif GundanNotice.isSeiatsuAizu(aizu) then
+				HokokuOtoKanri.seiatsu()
 			end
 		end)
 	end)

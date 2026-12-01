@@ -24,6 +24,10 @@
 --   鳴らせない間（イベントシーンの間など）のどれでも消さない（前は上忍ごとに 1 回・専用の音どうしは HokokuKankaku 秒に
 --   1 回・鳴らせない間は鳴らさない、だった）。撃破の音を鳴らした後の HokokuKankaku 秒は、ほかの良報の法螺貝を重ねない
 --   （悪報は今までどおり鳴らす）。「{名前}を撃破！」の知らせは撃破の続きのまとめにも数え、この後に法螺貝を足さない
+-- - 自分の軍の拠点の制圧も、いかなるときも鳴らす（#225 の PM判断 2026-11-30。本人 2026-11-30「おすすめですすめていいよ」。
+--   seiatsu）。拠点の軍の変化でなく、サーバーの制圧の合図（GundanNotice.SEIATSU_AIZU）で鳴らし、秘計の発動の音・撃破の
+--   音・ほかの良報と悪報の間隔・鳴らせない間（戦況を出していない間）で消さない。拠点の軍の変化（kyotenOf）から鳴らすのは
+--   自分の軍の拠点の陥落（悪報）だけ（クライアントの HokokuOtoKanri.kyoten。陥落は今までどおり間隔と鳴らせない間を見る）
 -- - プレイヤーにとっての良報（敵将の最終撃破・自分の軍の拠点の制圧・上忍の軍団の知らせの良報）には、祝賀・良報の短い歓声の場面
 --   （Kanki.luau。#138 の PM判断 2026-10-30）を添える。歓声の素材を登録したら、クライアントがこの場面で法螺貝と専用の音の
 --   代わりに歓声を鳴らす（鳴らすか・間隔・まとめの判断はここのまま）。悪報には添えない
@@ -162,6 +166,15 @@ end
 function HokokuOto.gekiha(state: State, now: number): (string, Kekka)
 	state.naratta.Ryoho = now
 	return HokokuOto.UCHITORI_OTO, "Narasu"
+end
+
+-- 自分の軍の拠点の制圧（制圧の合図。GundanNotice.SEIATSU_AIZU）に時刻 now に鳴らす音（Sounds.luau の登録表の名前。
+-- 歓声の素材があれば、クライアントが歓声の場面 Seiatsu に替える）と、判断の結果。いかなるときも鳴らす（#225 の PM判断
+-- 2026-11-30。秘計の発動の音・撃破の音・ほかの良報と悪報の間隔・鳴らせない間で消さない）。鳴らしたら良報の音を
+-- 鳴らしたことにする（間隔の中のほかの良報の法螺貝を重ねない。悪報は今までどおり鳴る）
+function HokokuOto.seiatsu(state: State, now: number): (string, Kekka)
+	state.naratta.Ryoho = now
+	return HokokuOto.OTO.Ryoho, "Narasu"
 end
 
 -- 時刻 now に届いた報告 hokoku に鳴らす音（Sounds.luau の登録表の名前。鳴らさなければ nil）と、判断の結果。kanou は今鳴らせるか

@@ -517,3 +517,18 @@ test(
 		expect(GundanNotice.sokuUchitoriOf(fuka, "Chuuritsu", "Mikatagun", false)).toBe(false)
 	end
 )
+
+test(
+	"制圧の合図は、自分の軍の制圧ならいつでも送る。相手の軍の制圧は送らない（#225）",
+	function()
+		expect(GundanNotice.seiatsuAizuKa("Mikatagun", "Mikatagun")).toBe(true)
+		expect(GundanNotice.seiatsuAizuKa("Tekigun", "Mikatagun")).toBe(false)
+		expect(GundanNotice.seiatsuAizuKa("Chuuritsu", "Mikatagun")).toBe(false)
+		expect(GundanNotice.isSeiatsuAizu(GundanNotice.SEIATSU_AIZU)).toBe(true)
+		expect(GundanNotice.isSeiatsuAizu(GundanNotice.GEKIHA_AIZU)).toBe(false)
+		expect(GundanNotice.isSeiatsuAizu(nil)).toBe(false)
+		-- 2 つの合図は取り違えない。合図は知らせの形ではない（軍団の札にしない）
+		expect(GundanNotice.isGekihaAizu(GundanNotice.SEIATSU_AIZU)).toBe(false)
+		expect(GundanNotice.isNotice(GundanNotice.SEIATSU_AIZU)).toBe(false)
+	end
+)

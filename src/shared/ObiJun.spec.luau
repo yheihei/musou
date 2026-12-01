@@ -75,7 +75,7 @@ test("同じまとめの鍵の知らせ（制圧）は、最初の 1 件の番�
 end)
 
 test(
-	"上限を超えたら、士気 → 制圧 → 軍団 → 危機の順に、同じ種類は古いものから捨てる。秘計の知らせは捨てない（#144）",
+	"上限を超えたら、士気 → 軍団 → 危機の順に、同じ種類は古いものから捨てる。秘計の知らせ（#144）と制圧の知らせ（#225）は捨てない",
 	function()
 		local jotai = ObiJun.new()
 		local shiki1 = ObiJun.ireru(jotai, "Shiki", nil, 1)
@@ -88,25 +88,39 @@ test(
 		local kiki, suteta = ObiJun.ireru(jotai, "Kiki", nil, 5)
 		expect(#suteta).toBe(1)
 		expect(suteta[1]).toBe(shiki1)
-		local _, suteta2 = ObiJun.ireru(jotai, "Seiatsu", "Seiatsu", 6)
+		-- 制圧が届いても、捨てるのは士気（制圧は捨てない）
+		local seiatsu1, suteta2 = ObiJun.ireru(jotai, "Seiatsu", "Seiatsu", 6)
 		expect(suteta2[1]).toBe(shiki2)
-		-- 士気が無くなったら制圧（今入れたもののこともある）、軍団の順。秘計は残る
+		-- 士気が無くなったら軍団、危機の順。制圧と秘計は残る
 		local seiatsu2, suteta3 = ObiJun.ireru(jotai, "Seiatsu", "Seiatsu", 7)
-		expect(suteta3[1] ~= seiatsu2).toBe(true)
-		local _, suteta4 = ObiJun.ireru(jotai, "Kiki", nil, 8)
-		expect(suteta4[1]).toBe(seiatsu2)
+		expect(suteta3[1]).toBe(gundan)
+		local kiki2, suteta4 = ObiJun.ireru(jotai, "Kiki", nil, 8)
+		expect(suteta4[1]).toBe(kiki)
+		-- 危機も、秘計と制圧より先に捨てる（今入れた危機のこともある）
 		local _, suteta5 = ObiJun.ireru(jotai, "Kiki", nil, 9)
-		expect(suteta5[1]).toBe(gundan)
-		-- 秘計と危機だけになったら、秘計は捨てずに古い危機を捨てる
-		local _, suteta6 = ObiJun.ireru(jotai, "Kiki", nil, 10)
-		expect(suteta6[1]).toBe(kiki)
+		expect(suteta5[1]).toBe(kiki2)
 		expect(#jotai.machi).toBe(P.ShiraseMachiKazu)
-		expect(jotai.suteta).toBe(6)
+		expect(jotai.suteta).toBe(5)
 		local hikeiNokoru = false
+		local seiatsuKazu = 0
 		for _, ken in jotai.machi do
 			hikeiNokoru = hikeiNokoru or ken.shurui == "Hikei"
+			if ken.id == seiatsu1 or ken.id == seiatsu2 then
+				seiatsuKazu += 1
+			end
 		end
 		expect(hikeiNokoru).toBe(true)
+		expect(seiatsuKazu).toBe(2)
+		-- 制圧の知らせだけが上限を超えて届いても、1 つも捨てない。待ちすぎでも捨てずに、まとめて出す（#225）
+		local seiatsuDake = ObiJun.new()
+		for i = 1, P.ShiraseMachiKazu + 3 do
+			local _, sutetaSeiatsu = ObiJun.ireru(seiatsuDake, "Seiatsu", "Seiatsu", i)
+			expect(#sutetaSeiatsu).toBe(0)
+		end
+		local dasuSeiatsu, kigireSeiatsu = ObiJun.toridasu(seiatsuDake, 999)
+		expect(#dasuSeiatsu).toBe(P.ShiraseMachiKazu + 3)
+		expect(#kigireSeiatsu).toBe(0)
+		expect(seiatsuDake.kigire).toBe(0)
 		-- 秘計の知らせだけが上限を超えて届いても、1 つも捨てない（上限を超えて待たせる）
 		local hikeiDake = ObiJun.new()
 		for i = 1, P.ShiraseMachiKazu + 3 do
@@ -246,7 +260,8 @@ test(
 		for _, shurui in ObiJun.SUTERU_JUN do
 			expect(ObiJun.sutenaiOf(shurui)).toBe(false)
 		end
-		expect(table.concat(ObiJun.SUTERU_JUN, ",")).toBe("Shiki,Seiatsu,Gundan,Kiki")
+		expect(ObiJun.sutenaiOf("Seiatsu")).toBe(true)
+		expect(table.concat(ObiJun.SUTERU_JUN, ",")).toBe("Shiki,Gundan,Kiki")
 		-- 撃破の知らせだけが上限を超えて届いても、1 つも捨てない
 		local dake = ObiJun.new()
 		for i = 1, P.ShiraseMachiKazu + 3 do

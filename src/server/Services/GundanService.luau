@@ -187,6 +187,8 @@ GundanService.sakiShirase = {} :: { [string]: boolean }
 GundanService.sokuShirase = {} :: { [string]: boolean }
 -- 撃破の合図（gekihaAizu）を送った回数（サーバーを起こしてからの数。確認用）
 GundanService.gekihaAizuKaisu = 0
+-- 制圧の合図（seiatsuAizu。#225）を送った回数（サーバーを起こしてからの数。確認用）
+GundanService.seiatsuAizuKaisu = 0
 -- 軍団 ID から引く、JoninService に渡した単騎の様子（Totsugeki・Toppa。窓口の記録と出来事の出力に使う）
 local tankiYosu: { [string]: string } = {}
 local noticeRemote: RemoteEvent? = nil
@@ -306,6 +308,23 @@ function GundanService.gekihaAizu(id: string): boolean
 	end
 	GundanService.gekihaAizuKaisu += 1
 	log(`撃破の合図: {id}（{GundanService.gekihaAizuKaisu} 回目）`)
+	return true
+end
+
+-- 軍 gun が拠点 kyotenId を制圧した（KyotenService.seiatsu）。自分の軍（出撃メンバーの軍）の制圧なら、制圧の合図
+-- （GundanNotice.SEIATSU_AIZU。Remotes.NotifyGundan の 2 つ目の値、3 つ目は拠点 ID）を出撃メンバー全員に送る（#225 の
+-- PM判断 2026-11-30「自分の軍が拠点を制圧した時の音と札は、いかなるときも出す。制圧の出来事そのものに付ける」）。
+-- ステージ・拠点・誰が落としたか・帳簿を使うステージかでは分けない。相手の軍の制圧は送らない。送ったら true
+function GundanService.seiatsuAizu(kyotenId: string, gun: string): boolean
+	local remote = noticeRemote
+	if not remote or not GundanNotice.seiatsuAizuKa(gun, PLAYER_GUN) then
+		return false
+	end
+	for _, member in StageService.getMembers() do
+		remote:FireClient(member, nil, GundanNotice.SEIATSU_AIZU, kyotenId)
+	end
+	GundanService.seiatsuAizuKaisu += 1
+	log(`制圧の合図: {kyotenId}（{GundanService.seiatsuAizuKaisu} 回目）`)
 	return true
 end
 
@@ -1462,6 +1481,7 @@ local function describe(): { [string]: any }
 		shirase = table.clone(shiraseKiroku),
 		-- 敵の将の撃破の合図を送った回数（サーバーを起こしてからの数）
 		gekihaAizu = GundanService.gekihaAizuKaisu,
+		seiatsuAizu = GundanService.seiatsuAizuKaisu,
 		shiraseYosu = table.clone(noticeYosu),
 		-- 補充の帰還を知らせた帰還の途中の軍団（帰還を終えたら外す）と、単騎で戦う上忍の軍団の様子（#181 の PM判断 2026-10-22）
 		shiraseKikan = table.clone(kikanchuOf),
@@ -1896,6 +1916,10 @@ function GundanService.start()
 	JoninService.defeated:Connect(function(id: string, attacker: Player?)
 		GundanService.gekihaAizu(id)
 		onDefeated(id, attacker)
+	end)
+	-- 自分の軍の拠点の制圧の合図（#225）。帳簿の陥落の処理（kanrakuHook）とは別に、制圧の出来事ごとに送る
+	KyotenService.seiatsu:Connect(function(kyotenId: string, gun: string)
+		GundanService.seiatsuAizu(kyotenId, gun)
 	end)
 	ZoenService.setLogger(log)
 	noticeRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("NotifyGundan") :: RemoteEvent

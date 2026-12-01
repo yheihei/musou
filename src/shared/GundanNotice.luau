@@ -190,6 +190,24 @@ function GundanNotice.isGekihaAizu(value: unknown): boolean
 	return value == GundanNotice.GEKIHA_AIZU
 end
 
+-- 自分の軍の拠点の制圧の合図（Remotes.NotifyGundan の 2 つ目の値。1 つ目は nil、3 つ目は制圧した拠点 ID）。
+-- #225 の PM判断 2026-11-30（本人 2026-11-30「おすすめですすめていいよ」）: 自分の軍が拠点を制圧した時の音と札
+-- 「拠点制圧」は、いかなるときも出す（敵の将の撃破の歓声と同じ共通動作）。拠点の軍の Attribute の変化でなく、制圧の
+-- 出来事（KyotenService.seiatsu）に付ける。クライアントの HokokuOtoKanri が合図のたびに音を鳴らし、
+-- HikeiNoticeController が捨てない知らせとして札を出す
+GundanNotice.SEIATSU_AIZU = "Seiatsu"
+
+-- 軍 gun が拠点を制圧したときに、軍 playerGun のプレイヤーへ制圧の合図を送るか。自分の軍の制圧ならいつでも送る
+-- （ステージ・拠点・誰が落としたかでは分けない）。相手の軍の制圧（自分の軍の拠点の陥落）は送らない（#225 の open 2）
+function GundanNotice.seiatsuAizuKa(gun: string, playerGun: string): boolean
+	return Gun.isGun(gun) and gun == playerGun
+end
+
+-- 届いた値（Remotes.NotifyGundan の 2 つ目の値）が制圧の合図か
+function GundanNotice.isSeiatsuAizu(value: unknown): boolean
+	return value == GundanNotice.SEIATSU_AIZU
+end
+
 -- 届いた値を知らせとして受け付けるか
 function GundanNotice.isNotice(value: unknown): boolean
 	if type(value) ~= "table" then
