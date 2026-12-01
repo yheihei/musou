@@ -3830,6 +3830,32 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"HeiSemeJonin",
+		"<キャラクター ID> <部隊 ID> [回数]",
+		"出ている上忍か首領の個体に、部隊の下忍の体の 1 撃を、斬りかかりと同じ受け口（semeAtaru。威力は JoninService.semeDamageOf）で"
+			.. "回数（既定 1）だけ当てる（確認用。#214 の PM判断 2026-12-01。付いてくる人物の部隊の兵が敵将の残りの体力を 1 より下へ"
+			.. "減らさないことを、兵が自分から斬りかかる場面を待たずに確かめる。攻撃元は個体の正面 4 スタッド。"
+			.. "DumpJoninHidame の moto の Hei:<部隊 ID> で読む）",
+		function(id, butaiId, kaisu)
+			local kotai = if type(id) == "string" then kotaiOf[id] else nil
+			if not kotai then
+				return `{tostring(id)} は個体として出ていない`
+			end
+			if type(butaiId) ~= "string" then
+				error("部隊 ID を渡す", 0)
+			end
+			local n = if kaisu ~= nil then DebugCommand.toNumber(kaisu, "回数") else 1
+			local atatta = 0
+			for _ = 1, n do
+				local origin = kotai.root.Position + kotai.root.CFrame.LookVector * 4
+				if semeAtaru(kotai, butaiId, origin, kotai.model) then
+					atatta += 1
+				end
+			end
+			return `{kotai.id} に部隊 {butaiId} の兵の 1 撃を {n} 回のうち {atatta} 回当てた（体力 {kotai.humanoid.Health}）`
+		end
+	)
+	DebugCommand.register(
 		"SetEngun",
 		"<on|off>",
 		"味方軍の上忍と首領の個体が、近くで実戦の最中の敵軍の将の個体へ加勢に入り、部隊を率いる敵軍の将へ味方軍の下忍の体が"
