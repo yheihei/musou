@@ -155,3 +155,47 @@ test(
 		expect(jonin.MaxHealth).toBe(600)
 	end
 )
+
+test(
+	"強さの組（TsuyosaKumi）は書いた項目にだけ掛かる。組の無い上忍は 1 倍、追手の組は攻撃と体力が 1.5 倍（#232）",
+	function()
+		local jonin = Config.Stats.Jonin
+		-- 組の無い上忍と、表に無い組は役目の値のまま（1 倍）
+		expect(Stats.tsuyosaOf(nil)).toBe(nil)
+		expect(Stats.tsuyosaOf("Inai")).toBe(nil)
+		expect(Stats.npcBaseOf(false, "KariSakuya")).toEqual(jonin)
+		expect(Stats.npcBaseOf(false, "KariSakuya", nil)).toEqual(jonin)
+		expect(Stats.npcBaseOf(false, "KariSakuya", "Inai")).toEqual(jonin)
+		-- 追手の組は、攻撃と体力だけが 1.5 倍（本人 2026-12-01「敵追手のキャラは1.5倍強くして」）。同じ人物でも組で変わる
+		expect(Config.Stats.TsuyosaKumi.Oite).toEqual({ MaxHealth = 1.5, Attack = 1.5 })
+		for _, id in { "KariOite1", "KariMugen1", "KariSakuya", "KariKohaku" } do
+			local base = Stats.npcBaseOf(false, id, "Oite")
+			expect(base.MaxHealth).toBeNear(jonin.MaxHealth * 1.5, 1e-9)
+			expect(base.Attack).toBeNear(jonin.Attack * 1.5, 1e-9)
+			expect(base.Defense).toBe(jonin.Defense)
+			expect(base.WalkSpeed).toBe(jonin.WalkSpeed)
+			expect(base.AttackSpeed).toBe(jonin.AttackSpeed)
+		end
+		-- 何度求めても同じ値で、役目の表は書き換えない（倍率は重ならない）
+		expect(Stats.npcBaseOf(false, "KariSakuya", "Oite")).toEqual(Stats.npcBaseOf(false, "KariSakuya", "Oite"))
+		expect(jonin.MaxHealth).toBe(600)
+		expect(jonin.Attack).toBe(14)
+		-- キャラクターの倍率（NpcBairitsu・NpcKomoku）とは掛け合わせる
+		local karma = Stats.npcBaseOf(false, "Karma", "Oite")
+		expect(karma.MaxHealth).toBeNear(jonin.MaxHealth * 1.2 * 1.5, 1e-9)
+		expect(karma.Defense).toBeNear(jonin.Defense * 1.2, 1e-9)
+		local gen = Stats.npcBaseOf(false, "KariGanziGen1", "Oite")
+		expect(gen.MaxHealth).toBeNear(jonin.MaxHealth * 1.5 * 1.5, 1e-9)
+		expect(gen.Attack).toBeNear(jonin.Attack * 1.5, 1e-9)
+		-- 組の項目は能力値の名前で、倍率は正の数
+		for kumi, komoku in Config.Stats.TsuyosaKumi do
+			for name, bairitsu in komoku do
+				if not Stats.isName(name) or bairitsu <= 0 then
+					error(
+						`強さの組 {kumi} の項目 {name} が能力値の名前でないか、倍率が正の数でない`
+					)
+				end
+			end
+		end
+	end
+)

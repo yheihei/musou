@@ -38,20 +38,29 @@ function Stats.baseOf(characterId: string): Values?
 	return Config.Stats.Characters[characterId]
 end
 
+-- 強さの組 tsuyosa の、項目ごとの倍率（Stats 節の TsuyosaKumi。#232）。組が無い（nil）・表に無い組は nil（1 倍）
+function Stats.tsuyosaOf(tsuyosa: string?): { [string]: number }?
+	return if tsuyosa then Config.Stats.TsuyosaKumi[tsuyosa] else nil
+end
+
 -- 上忍か首領（NPC）の基本の能力値。役目（首領か）の値に、キャラクター characterId の倍率（NpcBairitsu）を 5 項目すべてへ掛け、
--- その後に項目ごとの倍率（NpcKomoku。#202。書いた項目だけ）を掛ける。
+-- その後に項目ごとの倍率（NpcKomoku。#202。書いた項目だけ）と、強さの組 tsuyosa の項目ごとの倍率（TsuyosaKumi。#232。
+-- 人物でなく、率いる部隊と出方で決まる組。省くと 1 倍）を掛ける。
 -- 補正はこの値に足す（Stats.compute）ので、能力値を求め直しても倍率は重ならない
-function Stats.npcBaseOf(shuryo: boolean, characterId: string): Values
+function Stats.npcBaseOf(shuryo: boolean, characterId: string, tsuyosa: string?): Values
 	local yakume = if shuryo then Config.Stats.Shuryo else Config.Stats.Jonin
 	local bairitsu = Config.Stats.NpcBairitsu[characterId]
 	local komoku = Config.Stats.NpcKomoku[characterId]
-	if not bairitsu and not komoku then
+	local kumi = Stats.tsuyosaOf(tsuyosa)
+	if not bairitsu and not komoku and not kumi then
 		return yakume
 	end
 	local source: { [string]: number } = yakume :: any
 	local result: { [string]: number } = table.clone(source)
 	for _, name in Stats.names do
-		result[name] = source[name] * (bairitsu or 1) * (if komoku then komoku[name] or 1 else 1)
+		local komokuBai = if komoku then komoku[name] or 1 else 1
+		local kumiBai = if kumi then kumi[name] or 1 else 1
+		result[name] = source[name] * (bairitsu or 1) * komokuBai * kumiBai
 	end
 	return result :: any
 end

@@ -4,6 +4,7 @@ local Characters = require("./Characters")
 local Config = require("./Config")
 local Haichi = require("./Haichi")
 local Jonin = require("./Jonin")
+local KaseiJonin = require("./KaseiJonin")
 local Kishinka = require("./Kishinka")
 local Shuryosen = require("./Shuryosen")
 local Stages = require("./Stages")
@@ -459,5 +460,124 @@ test(
 		expect(lobbyName ~= nil).toBe(true)
 		expect(string.find(playerService, "if not onField[player] then", 1, true) ~= nil).toBe(true)
 		expect(string.find(playerService, "onField[player] = true", 1, true) ~= nil).toBe(true)
+	end
+)
+
+test(
+	"強さの組は配置の部隊から引く。伊賀2 の追手の 5 隊の将は追手の組で、最初の出会いと七の砦の咲耶・狐白は組が無い（#232）",
+	function()
+		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		local stage = Stages.get("Iga2Shin") :: Stages.Stage
+		local kumiOf: { [string]: string } = {}
+		local iru: { [string]: boolean } = {}
+		for _, e in Jonin.entriesOf(haichi, stage) do
+			iru[e.id] = true
+			if e.tsuyosa then
+				kumiOf[e.id] = e.tsuyosa
+			end
+		end
+		expect(kumiOf).toEqual({
+			KariOite1 = "Oite",
+			KariOite2 = "Oite",
+			KariOite3 = "Oite",
+			KariMugen1 = "Oite",
+			KariMugen2 = "Oite",
+		})
+		for _, id in { "KariSakuya", "KariKohaku", "KariSakuyaAto", "KariKohakuAto", "KariGanzi" } do
+			expect(iru[id]).toBe(true)
+		end
+		-- サーバーは、加勢の上忍を足した配置から顔ぶれを作る（JoninService。KaseiJonin.haichiOf）。1 人でも 2 人以上でも、
+		-- 追手の組はそのまま届き、加勢の上忍には組が無い
+		for ninzu = 1, Config.Party.MaxMembers do
+			local kasei: { [string]: string } = {}
+			for _, e in Jonin.entriesOf(KaseiJonin.haichiOf(haichi, ninzu, nil, stage), stage) do
+				if e.tsuyosa then
+					kasei[e.id] = e.tsuyosa
+				end
+			end
+			expect(kasei).toEqual(kumiOf)
+		end
+		-- 組の無い部隊の将は 1 倍、追手の組の将は攻撃と体力が 1.5 倍（防御・移動・攻撃の速さは同じ）
+		local futsu = Jonin.new(
+			{ id = "KariSakuya", gun = "Tekigun", butai = "TekiSakuya", shuryo = false, kyoten = "Toride2" },
+			{ x = 0, z = 0 }
+		)
+		local oite = Jonin.new({
+			id = "KariOite1",
+			gun = "Tekigun",
+			butai = "TekiOite1",
+			shuryo = false,
+			kyoten = "Toride1",
+			tsuyosa = "Oite",
+		}, { x = 0, z = 0 })
+		expect(futsu.tsuyosa).toBe(nil)
+		expect(futsu.stats).toEqual(Config.Stats.Jonin)
+		expect(oite.tsuyosa).toBe("Oite")
+		expect(oite.stats.MaxHealth).toBeNear(futsu.stats.MaxHealth * 1.5, 1e-9)
+		expect(oite.health).toBe(oite.stats.MaxHealth)
+		expect(oite.stats.Attack).toBeNear(futsu.stats.Attack * 1.5, 1e-9)
+		expect(oite.stats.Defense).toBe(futsu.stats.Defense)
+		expect(oite.stats.WalkSpeed).toBe(futsu.stats.WalkSpeed)
+		-- 人数による体力の調整とは掛け合わせる（3 人で 2 倍 × 1.5）
+		local sannin = Jonin.new({
+			id = "KariOite1",
+			gun = "Tekigun",
+			butai = "TekiOite1",
+			shuryo = false,
+			kyoten = "Toride1",
+			tsuyosa = "Oite",
+		}, { x = 0, z = 0 }, 3)
+		expect(sannin.stats.MaxHealth).toBeNear(futsu.stats.MaxHealth * 1.5 * Config.PartySize.JoninHealth[3], 1e-9)
+		-- 支配エリア・秘計で能力値を求め直しても、組の倍率は 1 回だけ（重ならない）
+		Jonin.setShihaiArea(oite, true)
+		Jonin.setShihaiArea(oite, false)
+		Jonin.setHikeiHosei(oite, "Kishinka", Kishinka.modifiers())
+		Jonin.setHikeiHosei(oite, "Kishinka", nil)
+		expect(oite.stats.MaxHealth).toBeNear(futsu.stats.MaxHealth * 1.5, 1e-9)
+		expect(oite.stats.Attack).toBeNear(futsu.stats.Attack * 1.5, 1e-9)
+		expect(Jonin.kihonOf(oite)).toEqual(oite.stats)
+	end
+)
+
+test(
+	"出し直すたびに強さの組を置き換える。追手として何度出し直しても 1.5 倍は重ならず、組を渡さずに出せば配置の組へ戻る（#232）",
+	function()
+		-- 最初の出会いの咲耶（配置の部隊に組が無い）
+		local sakuya = Jonin.new(
+			{ id = "KariSakuya", gun = "Tekigun", butai = "TekiSakuya", shuryo = false, kyoten = "Toride2" },
+			{ x = 0, z = 0 }
+		)
+		local moto = table.clone(sakuya.stats)
+		-- 追手として出し直す: 倒れた後に組を渡し、求め直した最大から体力を戻す（JoninService.saiki と同じ順）
+		for _ = 1, 3 do
+			Jonin.setHealth(sakuya, 0)
+			Jonin.setTsuyosa(sakuya, "Oite")
+			Jonin.setHealth(sakuya, sakuya.stats.MaxHealth)
+			expect(sakuya.tsuyosa).toBe("Oite")
+			expect(sakuya.stats.MaxHealth).toBeNear(moto.MaxHealth * 1.5, 1e-9)
+			expect(sakuya.stats.Attack).toBeNear(moto.Attack * 1.5, 1e-9)
+			expect(sakuya.health).toBeNear(moto.MaxHealth * 1.5, 1e-9)
+		end
+		-- 次に追手でない形で出れば（組を渡さない再起）、配置の組（無い）へ戻る。体力は新しい最大までに収まる
+		Jonin.setTsuyosa(sakuya, nil)
+		expect(sakuya.tsuyosa).toBe(nil)
+		expect(sakuya.stats).toEqual(moto)
+		expect(sakuya.health).toBe(moto.MaxHealth)
+		-- 配置の部隊に追手の組のある将は、組を渡さない再起でも追手の組のまま（一の砦の追手の再起）
+		local oite = Jonin.new({
+			id = "KariOite1",
+			gun = "Tekigun",
+			butai = "TekiOite1",
+			shuryo = false,
+			kyoten = "Toride1",
+			tsuyosa = "Oite",
+		}, { x = 0, z = 0 })
+		Jonin.setHealth(oite, 0)
+		Jonin.setTsuyosa(oite, nil)
+		expect(oite.tsuyosa).toBe("Oite")
+		expect(oite.stats.MaxHealth).toBeNear(moto.MaxHealth * 1.5, 1e-9)
+		-- 表に無い組は 1 倍（配置と段の表の誤りは Haichi.validate と OiteMugen.check が見つける）
+		Jonin.setTsuyosa(sakuya, "Inai")
+		expect(sakuya.stats).toEqual(moto)
 	end
 )

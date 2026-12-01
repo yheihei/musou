@@ -26,6 +26,7 @@ export type StatsSection = {
 	Shuryo: StatValues,
 	NpcBairitsu: { [string]: number },
 	NpcKomoku: { [string]: { [string]: number } },
+	TsuyosaKumi: { [string]: { [string]: number } },
 	MikatagunScale: number,
 	DefenseHalf: number,
 	MinDamage: number,
@@ -2892,6 +2893,13 @@ local Config: Config = {
 			KariGanziGen1 = { MaxHealth = 1.5, Defense = 2 },
 			KariGanziGen2 = { MaxHealth = 1.5, Defense = 2 },
 			KariGanziGen3 = { MaxHealth = 1.5, Defense = 2 },
+		},
+		-- 強さの組ごとの、項目ごとの倍率（NpcKomoku と同じ所で、書いた項目にだけ掛ける。Stats.npcBaseOf）。組は人物でなく部隊に
+		-- 書く（Haichi.luau の部隊の tsuyosa と、Dankai.luau の oiteMugen の tsuyosa）。同じ人物でも、出方で強さを変えられる。
+		-- Oite は追手として出た部隊の将（#232 の本人の依頼 2026-12-01「敵追手のキャラは1.5倍強くして」。PM判断で攻撃と体力。
+		-- 一の砦の追手 3 隊・無限の追手の名の無い 2 隊・無限の追手として出し直した回の咲耶と狐白。兵数は変えない）
+		TsuyosaKumi = {
+			Oite = { MaxHealth = 1.5, Attack = 1.5 },
 		},
 		-- 味方軍の将を敵軍の将より弱くする差は残す（#217 の PM判断 2026-11-30（本人 2026-11-30「おすすめですすめていいよ」）。理由は
 		-- 「プレイヤーが主役」。味方の将が強いと、プレイヤーが戦わなくても戦況が進む）

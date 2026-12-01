@@ -163,8 +163,8 @@ local function describeJonin(jonin: Jonin.Jonin): { [string]: any }
 		setsudan = jonin.heitanSetsudan,
 		shihaiArea = jonin.shihaiArea,
 		stats = valuesOf(jonin.stats),
-		-- 軍と人数の補正まで（支配エリア・切断・秘計の前）。切断なら stats は攻撃・防御・歩く速さ・攻撃の速さが 0.8 倍
-		kihon = valuesOf(Stats.compute(Stats.npcBaseOf(jonin.shuryo, jonin.id), jonin.modifiers)),
+		-- 強さの組と、軍と人数の補正まで（支配エリア・切断・秘計の前）。切断なら stats は攻撃・防御・歩く速さ・攻撃の速さが 0.8 倍
+		kihon = valuesOf(Jonin.kihonOf(jonin)),
 		health = round(jonin.health),
 		-- 個体が出ていれば、体に当たっている歩く速さと表示のタグ
 		walkSpeed = if humanoid then round(humanoid.WalkSpeed) else nil,
@@ -282,7 +282,7 @@ local function describeMenjo(kyotenId: string, joninIds: { [string]: boolean }):
 			local hantei = ShihaiAreaService.setsudanHanteiAt(item.gun, item.position)
 			local setsudanIma = ShihaiAreaService.setsudanAt(item.gun, item.position)
 			local stats = valuesOf(item.stats)
-			local kihon = valuesOf(Stats.compute(Stats.npcBaseOf(item.shuryo, item.id), item.modifiers))
+			local kihon = valuesOf(Jonin.kihonOf(item))
 			table.insert(jonin, {
 				id = item.id,
 				gun = item.gun,

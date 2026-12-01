@@ -1085,12 +1085,20 @@ end
 
 -- 倒れた上忍を、拠点 kyotenId の位置 position に、体力の上限に rate を掛けた体力で戻す（軍団の帳簿の再起。#181）。
 -- 部隊は率いず、部隊を失った上忍としてその拠点にとどまる（次の判断で合流先を選ぶ）。撃破と体力の知らせは出さない。
+-- tsuyosa は、この出撃の強さの組（#232。無限の追手の出し直し。省くと配置の部隊の組に戻す）。体力の上限は、組を決めた後の値。
 -- 倒れていない上忍か、首領か、いなければ false
-function JoninService.saiki(id: string, kyotenId: string, position: Jonin.Point, rate: number): boolean
+function JoninService.saiki(
+	id: string,
+	kyotenId: string,
+	position: Jonin.Point,
+	rate: number,
+	tsuyosa: string?
+): boolean
 	local jonin = find(id)
 	if not jonin or jonin.shuryo or not Jonin.isDefeated(jonin) then
 		return false
 	end
+	Jonin.setTsuyosa(jonin, tsuyosa)
 	Jonin.setHealth(jonin, math.max(jonin.stats.MaxHealth * rate, 1))
 	-- 幻として消えた上忍（kesu）を戻したら、消えた印を外す（次に倒された時は、撃破の札・歓声・撃破数を今までどおり出す。
 	-- #212 の退いた追手の出し直し）
@@ -1336,8 +1344,9 @@ function JoninService.tochakuMachiList(): { Jonin.Entry }
 	return result
 end
 
--- 途中で着く将 id を、配置の拠点に出す（#184）。待っていなければ false
-function JoninService.tochaku(id: string): boolean
+-- 途中で着く将 id を、配置の拠点に出す（#184）。待っていなければ false。
+-- tsuyosa は、この出撃の強さの組（#232。無限の追手が出す枠。省くと配置の部隊の組）。体力は、組を決めた後の上限から始める
+function JoninService.tochaku(id: string, tsuyosa: string?): boolean
 	local machi = tochakuMachi[id]
 	if not machi then
 		return false
@@ -1347,6 +1356,10 @@ function JoninService.tochaku(id: string): boolean
 	local butai = if machi.entry.butai then ButaiService.get(machi.entry.butai) else nil
 	local position = if butai then { x = butai.position.x, z = butai.position.z } else machi.position
 	local jonin = Jonin.new(machi.entry, position, machi.partySize)
+	if tsuyosa then
+		Jonin.setTsuyosa(jonin, tsuyosa)
+		jonin.health = jonin.stats.MaxHealth
+	end
 	table.insert(joninList, jonin)
 	if machi.entry.shuryo then
 		honjinRangeOf[machi.entry.id] = machi.range
@@ -2044,7 +2057,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpJonin",
 		"",
-		"出撃したステージの上忍と首領（体力・攻撃・防御・支配エリアの中か・秘計の効果の補正・個体として出ているか・毒の残り秒数・"
+		"出撃したステージの上忍と首領（体力・攻撃・防御・強さの組 tsuyosa（#232。組の倍率は kihon に入る）・支配エリアの中か・秘計の効果の補正・個体として出ているか・毒の残り秒数・"
 			.. "差し替えた目的地・部隊へ戻る途中か・位置。部隊を失った上忍は、複製した状態 jotai・理由 riyu・合流先 ikisaki と、"
 			.. "最後に着いた拠点 joninKyoten・歩いて向かっている拠点と残りの経由点の数 kikan・とどまる位置 stranded。部隊へ戻る道を"
 			.. "落石の岩に切られた上忍（#129）は、とどまる位置 kirihanashi・歩いている拠点 kikan・着いた拠点 joninKyoten。単騎で戦う"
@@ -2087,7 +2100,8 @@ local function registerDebugCommands()
 					defense = round(jonin.stats.Defense),
 					walkSpeed = round(jonin.stats.WalkSpeed),
 					attackSpeed = round(jonin.stats.AttackSpeed),
-					kihon = Stats.npcBaseOf(jonin.shuryo, jonin.id),
+					kihon = Stats.npcBaseOf(jonin.shuryo, jonin.id, jonin.tsuyosa),
+					tsuyosa = jonin.tsuyosa,
 					shihaiArea = jonin.shihaiArea,
 					heitanSetsudan = if jonin.heitanSetsudan then true else nil,
 					hikeiHosei = if #hikeiHosei > 0 then hikeiHosei else nil,

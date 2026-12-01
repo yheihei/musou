@@ -1280,3 +1280,34 @@ test(
 		})
 	end
 )
+
+test(
+	"強さの組は、上忍の率いる部隊にだけ書けて、Config の表にある組だけ（#232）",
+	function()
+		-- 組の無い配置は今までどおり通る
+		expect(Haichi.validate(testHaichi(), TEST_STAGE)).toEqual({})
+		local function tameshi(tsuyosa: string, joninNashi: boolean): { string }
+			return Haichi.validate(
+				testHaichi(function(copy)
+					for _, butai in copy.butai do
+						if (butai.jonin == nil) == joninNashi then
+							butai.tsuyosa = tsuyosa
+							return
+						end
+					end
+				end),
+				TEST_STAGE
+			)
+		end
+		expect(tameshi("Oite", false)).toEqual({})
+		expect(contains(tameshi("Inai", false), "の強さの組 Inai が Config.Stats.TsuyosaKumi に無い")).toBe(
+			true
+		)
+		expect(
+			contains(
+				tameshi("Oite", true),
+				"に率いる上忍がいない（組が掛かるのは上忍の能力値だけ）"
+			)
+		).toBe(true)
+	end
+)

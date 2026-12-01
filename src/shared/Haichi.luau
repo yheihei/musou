@@ -66,6 +66,10 @@ export type Butai = {
 	-- 側だけを切り、moto の拠点のほかの側は今までどおり。体力・型・ダメージ・再起・段は変えない。上忍の部隊にだけ書ける。
 	-- 省くと今までどおり
 	oiKyokai: { moto: string, saki: string }?,
+	-- 率いる上忍の強さの組（#232 の本人の依頼 2026-12-01。Config.luau の Stats 節の TsuyosaKumi の組の名前）。書くと、この部隊を
+	-- 率いて出る上忍の能力値に、組の倍率が掛かる（Stats.npcBaseOf）。人物でなく部隊に書くので、同じ人物の別の出会いには
+	-- 掛からない。上忍の部隊にだけ書ける。省くと 1 倍
+	tsuyosa: string?,
 }
 
 -- 試験用ステージの目印の位置。区画の中心からのスタッドで、X は東、Z は南が +
@@ -445,7 +449,8 @@ definitions.Iga2Shin = {
 		{ id = "Teki9", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride9" },
 		{ id = "Teki10", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride10" },
 		{ id = "Teki11", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride11" },
-		-- 追手（襲来の段が済んだら一の砦から湧く。味方拠点を攻めに来る）
+		-- 追手（襲来の段が済んだら一の砦から湧く。味方拠点を攻めに来る）。将は追手の強さの組（tsuyosa。#232 の本人の依頼
+		-- 2026-12-01「敵追手のキャラは1.5倍強くして」。倍率は Config.luau の Stats 節の TsuyosaKumi。兵数は変えない）
 		{
 			id = "TekiOite1",
 			gun = "Tekigun",
@@ -454,6 +459,7 @@ definitions.Iga2Shin = {
 			kyoten = "Toride1",
 			yusen = "MikataKyoten",
 			machi = true,
+			tsuyosa = "Oite",
 		},
 		{
 			id = "TekiOite2",
@@ -463,6 +469,7 @@ definitions.Iga2Shin = {
 			kyoten = "Toride1",
 			yusen = "MikataKyoten",
 			machi = true,
+			tsuyosa = "Oite",
 		},
 		{
 			id = "TekiOite3",
@@ -472,6 +479,7 @@ definitions.Iga2Shin = {
 			kyoten = "Toride1",
 			yusen = "MikataKyoten",
 			machi = true,
+			tsuyosa = "Oite",
 		},
 		-- 五の砦の出会い（五の砦へ入ったら出る。倒したら再起しない）
 		{
@@ -561,7 +569,8 @@ definitions.Iga2Shin = {
 		-- 出す順と条件は Dankai.luau の oiteMugen、判断は OiteMugen.luau）。倒されたら再起せず、残った兵は敗走して
 		-- （出す時に OiteMugenService が軍団に印を付ける。Gundan.luau の gekihaHaiso）、次の出撃で同じ枠を出し直す。
 		-- 五の砦の岩爺を倒した後に出る咲耶と狐白は、上の最初の出会いの部隊（TekiSakuya・TekiKohaku）を八の砦から
-		-- 出し直す（新しい部隊は足さない）
+		-- 出し直す（新しい部隊は足さない）。この 2 隊の将も追手の強さの組（#232）。出し直した咲耶と狐白の組は、最初の出会いに
+		-- 掛けないよう、部隊でなく出し直す側（Dankai.luau の oiteMugen の tsuyosa）に書く
 		{
 			id = "TekiMugen1",
 			gun = "Tekigun",
@@ -569,6 +578,7 @@ definitions.Iga2Shin = {
 			hoshin = "Koryaku",
 			kyoten = "Toride8",
 			machi = true,
+			tsuyosa = "Oite",
 		},
 		{
 			id = "TekiMugen2",
@@ -577,6 +587,7 @@ definitions.Iga2Shin = {
 			hoshin = "Koryaku",
 			kyoten = "Toride8",
 			machi = true,
+			tsuyosa = "Oite",
 		},
 	},
 	koritsuKa = { "MikataKyoten", "DasshutsuChi" },
@@ -1160,6 +1171,21 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 				table.insert(
 					problems,
 					`部隊 {butai.id} の追う境界の拠点が両方 {oiKyokai.moto}（軸が決まらない）`
+				)
+			end
+		end
+		local tsuyosa = butai.tsuyosa
+		if tsuyosa then
+			if not butai.jonin then
+				table.insert(
+					problems,
+					`強さの組のある部隊 {butai.id} に率いる上忍がいない（組が掛かるのは上忍の能力値だけ）`
+				)
+			end
+			if not Config.Stats.TsuyosaKumi[tsuyosa] then
+				table.insert(
+					problems,
+					`部隊 {butai.id} の強さの組 {tsuyosa} が Config.Stats.TsuyosaKumi に無い`
 				)
 			end
 		end

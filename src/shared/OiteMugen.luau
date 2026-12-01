@@ -462,6 +462,12 @@ function OiteMugen.check(settei: Settei?): { string }
 		if #teigi.mumei == 0 or #teigi.namae == 0 then
 			table.insert(problems, `{stageId} の無限の追手の枠が無い`)
 		end
+		if teigi.tsuyosa and not Config.Stats.TsuyosaKumi[teigi.tsuyosa] then
+			table.insert(
+				problems,
+				`{stageId} の無限の追手の強さの組 {teigi.tsuyosa} が Config.Stats.TsuyosaKumi に無い`
+			)
+		end
 		if #teigi.mumei < p.MumeiMax then
 			table.insert(
 				problems,

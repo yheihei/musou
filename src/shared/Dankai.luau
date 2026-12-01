@@ -155,6 +155,9 @@ export type OiteMugen = {
 	serifu: { speaker: string, hyojo: RemoteSchema.Hyojo, id: string }?,
 	-- 出撃する拠点が枠の軍の拠点でなくなっても（相手の軍に落とされても）出すか。省くと、枠の軍の拠点である間だけ出す
 	dareNoKyotenDemo: boolean?,
+	-- 出す枠の上忍の強さの組（#232。Config.luau の Stats 節の TsuyosaKumi の組の名前）。書くと、ここから出した回の上忍の
+	-- 能力値に組の倍率が掛かる（名の無い枠も名のある枠も。同じ人物のほかの出会いには掛からない）。省くと配置の部隊の組のまま
+	tsuyosa: string?,
 }
 
 export type Teigi = {
@@ -310,6 +313,8 @@ local definitions: { [string]: Teigi } = {
 			mumei = { "TekiMugen1", "TekiMugen2" },
 			namae = { "TekiSakuya", "TekiKohaku" },
 			serifu = { speaker = "KariKohaku", hyojo = "Tsujo", id = "Iga2ShinOiteMugen" },
+			-- 追手として出た回の将は、攻撃と体力が 1.5 倍（#232 の本人の依頼 2026-12-01。最初の出会いの咲耶・狐白は変えない）
+			tsuyosa = "Oite",
 		},
 		tsuiju = {
 			{ id = "KariRei", kyoten = "MikataKyoten", dan = "Shurai", kakomare = true },

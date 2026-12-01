@@ -13,6 +13,8 @@
 --   - 上忍が倒された枠は、同じ部隊 ID・同じ上忍で出し直す（GundanService.dashinaosu で帳簿を健在へ戻し、同じ兵数の部隊を
 --     作り、JoninService.saiki と setButai で上忍を体力いっぱいで戻して率いさせる。再起の仕組みをそのまま使うので、上忍の
 --     個体は今までどおり出る）
+--   - どちらも、表に強さの組（tsuyosa。#232 の本人の依頼 2026-12-01「敵追手のキャラは1.5倍強くして」）があれば、出す上忍に
+--     その組を渡す（最初の出会いの咲耶・狐白を出し直した回だけ、追手の組になる。組は置き換えるので重ならない）
 --   - どちらも、軍団に「上忍が撃破されたら残った兵が敗走する」印を付ける（GundanService.setGekihaHaiso）。倒すと軍団が
 --     その場で退場して「〜を撃破！」が出て、枠が空く
 -- - 上忍が倒れて兵だけ残った枠（最初の出会いの咲耶・狐白の残兵）は、番が来たら先に片付け（GundanService.haisoSaseru。
@@ -275,7 +277,7 @@ local function dasu(c: Shutsugeki, waku: OiteMugen.Waku): boolean
 			return false
 		end
 		GundanService.dasuMachi(waku.butai, c.partySize)
-		JoninService.tochaku(waku.jonin)
+		JoninService.tochaku(waku.jonin, c.teigi.tsuyosa)
 	else
 		-- 上忍が倒された枠: 同じ部隊 ID・同じ上忍で出し直す。帳簿を書く前に、出し直せる様子かを全部確かめる
 		local jonin = JoninService.get(waku.jonin)
@@ -317,7 +319,13 @@ local function dasu(c: Shutsugeki, waku: OiteMugen.Waku): boolean
 			warn(`[OiteMugen] 部隊 {waku.butai} を作れなかった`)
 			return false
 		end
-		JoninService.saiki(waku.jonin, c.teigi.kyoten, { x = butai.position.x, z = butai.position.z }, 1)
+		JoninService.saiki(
+			waku.jonin,
+			c.teigi.kyoten,
+			{ x = butai.position.x, z = butai.position.z },
+			1,
+			c.teigi.tsuyosa
+		)
 		JoninService.setButai(waku.jonin, waku.butai)
 	end
 	-- 倒したら残りの兵は敗走して、枠がすぐ空く

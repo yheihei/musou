@@ -510,6 +510,34 @@ test(
 	end
 )
 
+test(
+	"無限の追手として出した回の将は追手の強さの組。名の無い枠は配置の部隊も同じ組で、名のある枠（最初の出会いの咲耶・狐白）は配置に組が無い（#232）",
+	function()
+		expect(TEIGI.tsuyosa).toBe("Oite")
+		expect(Config.Stats.TsuyosaKumi[TEIGI.tsuyosa :: string]).toEqual({ MaxHealth = 1.5, Attack = 1.5 })
+		local kumiOf: { [string]: string } = {}
+		for _, butai in (Haichi.get("Iga2Shin") :: Haichi.Haichi).butai do
+			if butai.tsuyosa then
+				kumiOf[butai.id] = butai.tsuyosa
+			end
+		end
+		-- 配置で組を持つのは、追手として出る 5 隊だけ（一の砦の追手 3 隊と、無限の追手の名の無い 2 隊）
+		expect(kumiOf).toEqual({
+			TekiOite1 = "Oite",
+			TekiOite2 = "Oite",
+			TekiOite3 = "Oite",
+			TekiMugen1 = "Oite",
+			TekiMugen2 = "Oite",
+		})
+		for _, id in TEIGI.mumei do
+			expect(kumiOf[id]).toBe(TEIGI.tsuyosa)
+		end
+		for _, id in TEIGI.namae do
+			expect(kumiOf[id]).toBe(nil)
+		end
+	end
+)
+
 test("表の誤りを見つける", function()
 	local teigi = (Dankai.get("Iga2Shin") :: Dankai.Teigi).oiteMugen :: Dankai.OiteMugen
 	local function tameshi(kae: (Dankai.OiteMugen) -> ()): { string }
@@ -562,6 +590,13 @@ test("表の誤りを見つける", function()
 	stage.mugon = nil
 	expect(#damaraseta).toBe(1)
 	expect(daihon).toEqual({})
+	-- 強さの組は Config の表（Stats 節の TsuyosaKumi）にある組だけ。省ける（#232）
+	expect(#tameshi(function(t)
+		t.tsuyosa = "Inai"
+	end)).toBe(1)
+	expect(#tameshi(function(t)
+		t.tsuyosa = nil
+	end)).toBe(0)
 	-- 元に戻っている
 	expect(OiteMugen.check(SETTEI)).toEqual({})
 	-- 兵数の表に、枠でない部隊は置けない

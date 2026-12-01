@@ -66,6 +66,9 @@ local SNAPSHOT = {
 			KariGanziGen2 = { MaxHealth = 1.5, Defense = 2 },
 			KariGanziGen3 = { MaxHealth = 1.5, Defense = 2 },
 		},
+		TsuyosaKumi = {
+			Oite = { MaxHealth = 1.5, Attack = 1.5 },
+		},
 		MikatagunScale = 0.9,
 		DefenseHalf = 100,
 		MinDamage = 1,
