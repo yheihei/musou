@@ -1088,6 +1088,9 @@ function JoninService.saiki(id: string, kyotenId: string, position: Jonin.Point,
 		return false
 	end
 	Jonin.setHealth(jonin, math.max(jonin.stats.MaxHealth * rate, 1))
+	-- 幻として消えた上忍（kesu）を戻したら、消えた印を外す（次に倒された時は、撃破の札・歓声・撃破数を今までどおり出す。
+	-- #212 の退いた追手の出し直し）
+	JoninService.kieta[id] = nil
 	jonin.butai = nil
 	kirihanashiOf[id] = nil
 	jonin.position = { x = position.x, z = position.z }
@@ -1204,7 +1207,7 @@ end
 -- 上忍 id を、倒されたのではなく幻として場から消す（段の効果 JoninKieru。#159 の PM判断 2026-11-27「1 人撃破で残り 2 人を
 -- 消す」）。生きている上忍を場から外す仕組みはほかに無いので、データの上では倒れた上忍と同じ（体力 0。再起しない配置の
 -- 上忍に使う）にして defeated で知らせる。先に印（isKieta）を付けるので、聞く側は撃破の知らせ・軍全体の士気の出来事（ShikiService）・台詞を出さず、
--- 個体は倒れずに煙で消える（JoninKotaiService）。誰の撃破数にも数えない。率いていた部隊は上忍を失った部隊として残る（撃破と同じ loseJonin。部隊の士気は下がる）。
+-- 個体は倒れずに煙で消える（JoninKotaiService）。誰の撃破数にも数えない。印は、再起（saiki）で戻すまで残る。率いていた部隊は上忍を失った部隊として残る（撃破と同じ loseJonin。部隊の士気は下がる）。
 -- 無敵の間でも消す。いないか、すでに倒れていれば false
 function JoninService.kesu(id: string): boolean
 	local jonin = find(id)

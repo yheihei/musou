@@ -558,3 +558,44 @@ test("表の誤りを見つける", function()
 	yokei.Heisu = { TekiSakuya = 80, TekiKohaku = 80, TekiGanzi = 80 }
 	expect(#OiteMugen.check(yokei)).toBe(1)
 end)
+
+test(
+	"追手が生きている間に同じ人物の別の出会い（七の砦の 2 度目）が出たら、追手の側の枠だけを退かせる（#212 の ask 1）",
+	function()
+		local function butaiOf(list: { OiteMugen.Waku }): string
+			local ids = {}
+			for _, waku in list do
+				table.insert(ids, waku.butai)
+			end
+			return table.concat(ids, ",")
+		end
+		local dashita = { TekiSakuya = true, TekiKohaku = true, TekiMugen1 = true }
+		-- 同じ人物かは人物の定義表の honnin で見分ける（七の砦の 2 度目は最初の出会いと同じ人物）
+		expect(Characters.honninOf("KariSakuyaAto")).toBe("KariSakuya")
+		expect(Characters.honninOf("KariKohakuAto")).toBe("KariKohaku")
+		-- 追手だけが出ている間は、誰も退かせない
+		local oiteDake = { "KariSakuya", "KariKohaku", "KariMugen1", "Hayate" }
+		expect(butaiOf(OiteMugen.shirizokuOf(HYO, dashita, oiteDake))).toBe("")
+		-- 2 度目の咲耶が出たら、追手の咲耶だけ
+		local sakuya = { "KariSakuya", "KariKohaku", "KariMugen1", "KariSakuyaAto" }
+		expect(butaiOf(OiteMugen.shirizokuOf(HYO, dashita, sakuya))).toBe("TekiSakuya")
+		-- 2 度目の 3 人が出たら、追手の咲耶と狐白（岩爺と名の無い追手は同じ人物がいないので退かない）
+		local sannin = { "KariSakuya", "KariKohaku", "KariMugen1", "KariGanziAto", "KariSakuyaAto", "KariKohakuAto" }
+		expect(butaiOf(OiteMugen.shirizokuOf(HYO, dashita, sannin))).toBe("TekiSakuya,TekiKohaku")
+		-- 追手の上忍がもう倒れている枠・出していない枠は退かせない（最初の出会いの残兵は片付けの番で外す）
+		local taoreta = { "KariKohaku", "KariSakuyaAto", "KariKohakuAto" }
+		expect(butaiOf(OiteMugen.shirizokuOf(HYO, dashita, taoreta))).toBe("TekiKohaku")
+		expect(butaiOf(OiteMugen.shirizokuOf(HYO, { TekiSakuya = true }, sannin))).toBe("TekiSakuya")
+		expect(butaiOf(OiteMugen.shirizokuOf(HYO, {}, sannin))).toBe("")
+		-- 退いた後（追手の上忍が生きていない）は、2 度目が出ている間は出撃の判断も同じ人物を選ばない
+		local state = OiteMugen.new()
+		local erabi = OiteMugen.erabu(
+			TEIGI,
+			HYO,
+			state,
+			jokyoOf({ kirikae = true, ikiteru = { KariSakuya = true, KariKohaku = true } }),
+			SETTEI
+		)
+		expect(erabi.miokuri).toBe("Deteiru")
+	end
+)

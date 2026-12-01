@@ -20,6 +20,12 @@
 --     待ち（AkiMachi）の後にもう 1 度判断する
 --   - Katazuke（部隊を外したばかり）: 待ち（AkiMachi）の後にもう 1 度判断する
 --
+-- 退く（shirizokuOf。#212 の PM判断 2026-12-01 09:10 の ask 1「同じ人物が同時に 2 人いない」）
+-- - 出撃の判断は「同じ人物が出ている間は出さない」の向きだけなので、追手が生きている間に、同じ人物の別の出会い
+--   （七の砦の 2 度目の咲耶・狐白。段の効果で出る）が後から出ると 2 人並ぶ。その時は、追手の側を退かせる
+-- - 退かせるのは、出ていて上忍が生きている枠のうち、同じ人物（Characters.honninOf が同じ）の上忍が枠の外にも生きて
+--   出ている枠。段・門・別の出会いの側には触れない
+--
 -- 追う先（oisakiOf）
 -- - いちばん近い出撃メンバーの今の位置。閉じた門の壁（区画を東西に端から端まで仕切る）を挟まないメンバーを先に選ぶ
 -- - 全員が閉じた門の壁の向こうなら、いちばん近いメンバーへ向かう途中の、最初の閉じた門の手前（MonMae）で待つ
@@ -299,6 +305,35 @@ end
 function OiteMugen.shippai(state: State)
 	state.miokuri = "Shippai"
 	state.miokuriKaisu += 1
+end
+
+-- 出ている追手の枠のうち、退かせる枠（先頭のコメントの「退く」）。dashita は出した枠（部隊 ID の集合）、ikiteru は
+-- 戦場に生きて出ている上忍の ID。枠の上忍が生きて出ていて、同じ人物（Characters.honninOf が同じ）の上忍が枠の外にも
+-- 生きて出ている枠を、表の並びの順（名の無い枠、名のある枠）に返す
+function OiteMugen.shirizokuOf(hyo: WakuHyo, dashita: { [string]: boolean }, ikiteru: { string }): { Waku }
+	local wakuNoJonin: { [string]: boolean } = {}
+	for _, narabi in { hyo.mumei, hyo.namae } do
+		for _, waku in narabi do
+			wakuNoJonin[waku.jonin] = true
+		end
+	end
+	local iru: { [string]: boolean } = {}
+	local soto: { [string]: boolean } = {}
+	for _, id in ikiteru do
+		iru[id] = true
+		if not wakuNoJonin[id] then
+			soto[Characters.honninOf(id)] = true
+		end
+	end
+	local result: { Waku } = {}
+	for _, narabi in { hyo.mumei, hyo.namae } do
+		for _, waku in narabi do
+			if dashita[waku.butai] and iru[waku.jonin] and soto[waku.honnin] then
+				table.insert(result, waku)
+			end
+		end
+	end
+	return result
 end
 
 -- 位置 ichi の部隊が追う先（先頭のコメントの「追う先」）。members は倒れていない出撃メンバーの位置、tojitaMon は閉じている

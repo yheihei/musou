@@ -27,6 +27,10 @@
 --   歩く）。追わせないと、今までの単騎の判断で味方軍の拠点へ離れ、生きている間は枠を空けないので次の出撃が止まる。
 --   プレイヤーの挑発が掛かっている間は挑発の先が効き、解けたら追う先を書き直す。ミニマップの理由は「挑発」と出る
 -- - 名のある人物の枠が出た時に、表の台詞を出撃メンバーへ 1 本送る（SerifuService.play。狐白の一言）
+-- - 追手が生きている間に、同じ人物の別の出会い（七の砦の 2 度目の咲耶・狐白）が出たら、追手の側を退かせる（#212 の
+--   PM判断 2026-12-01 09:10 の ask 1「同じ人物が同時に 2 人いない」。OiteMugen.shirizokuOf。判断の間隔 TICK ごとに見る）。
+--   将は幻として消し（JoninService.kesu。撃破の札・歓声・撃破数は出ない）、兵は敗走して、枠が空く。別の出会いが倒された
+--   後の番で、同じ枠をまた出し直せる（JoninService.saiki が消えた印を外す）
 -- - 段・門・勝ちの条件・砦の兵・付いてくる人物は変えない
 --
 -- 窓口
@@ -375,12 +379,39 @@ local function okosu(c: Shutsugeki, handan: OiteMugen.Handan): string
 	return `見送った（{OiteMugen.miokuriBun(handan.miokuri) or "?"}）`
 end
 
+-- 追手が生きている間に、同じ人物の別の出会い（七の砦の 2 度目の咲耶・狐白。段の効果で出る）が出ていたら、追手の側を
+-- 退かせる（OiteMugen.shirizokuOf。#212 の PM判断 2026-12-01 09:10 の ask 1）。将は倒されたのでなく幻として消し
+-- （JoninService.kesu。撃破の札・歓声・撃破数・台詞・士気の出来事を出さず、体は煙で消える）、率いていた兵は、軍団の
+-- 「上忍が撃破されたら残った兵が敗走する」印（dasu で付けた）で敗走する。枠は、倒された時と同じく、待ち（AkiMachi）の後に
+-- 空く（下の JoninService.defeated の処理が、外した時刻を覚えて追わせるのをやめる）。段・門・別の出会いの側には触れない
+local function shirizokaseru(c: Shutsugeki)
+	if next(c.dashita) == nil then
+		return
+	end
+	local ikiteru: { string } = {}
+	for _, jonin in JoninService.list() do
+		if not Jonin.isDefeated(jonin) then
+			table.insert(ikiteru, jonin.id)
+		end
+	end
+	for _, waku in OiteMugen.shirizokuOf(c.hyo, c.dashita, ikiteru) do
+		if JoninService.kesu(waku.jonin) then
+			-- 印が外れていて残った兵がいれば、ここで敗走させる（枠を空ける）
+			GundanService.haisoSaseru(waku.butai)
+			print(
+				`[OiteMugen] {waku.butai}（{waku.jonin}）は、同じ人物の別の出会いが出たので退いた`
+			)
+		end
+	end
+end
+
 -- dt 秒進める
 local function step(dt: number)
 	local c = current
 	if not c or StageService.getPhase() ~= "Battle" then
 		return
 	end
+	shirizokaseru(c)
 	local handan = OiteMugen.susumu(c.teigi, c.hyo, c.state, dt, jokyoOf(c))
 	if handan then
 		okosu(c, handan)
@@ -527,7 +558,8 @@ function OiteMugenService.start()
 				c.dashita[waku.butai] = nil
 				c.hazushita[waku.butai] = os.clock()
 				c.tankiSaki[waku.jonin] = nil
-				nokosu(c, "Gekiha", waku.butai)
+				-- 同じ人物の別の出会いが出て退いた（shirizokaseru が幻として消した）なら Shirizoku
+				nokosu(c, if JoninService.isKieta(id) then "Shirizoku" else "Gekiha", waku.butai)
 			end
 		end
 	end)
