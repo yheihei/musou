@@ -641,9 +641,10 @@ function SenkyoSerifuService.yosuChanged(joninId: string, mae: GundanNotice.Yosu
 	MokuhyoService.ridatsu(joninId, gyo)
 end
 
--- 退場した上忍 joninId が戦場へ出し直された（GundanService.dashinaosu。#212 の無限の追手）。最終離脱を出した記憶を消して、
--- 次に倒れた時にまた本人の最終離脱の台詞を言わせる（#229。追手は最初の出会いと同じ ID で出し直す。前は 2 度目から黙った）。
--- 最終離脱した将の記録（TochakuService.taijo）は今までどおり残す
+-- 退場した上忍 joninId が戦場へ出し直された（GundanService.dashinaosu。#212 の無限の追手）。出し直しで言い直す組
+-- （TaihiSerifu.luau の組の欄 iinaosu）の上忍なら、最終離脱を出した記憶を消して、次に倒れた時にまた本人の最終離脱の台詞を
+-- 言わせる（#229。追手は最初の出会いと同じ ID で出し直す）。どの組が言い直すかは TaihiSerifu.wasureruSaigo が欄を読んで
+-- 決める（ここには書かない）。最終離脱した将の記録（TochakuService.taijo）は今までどおり残す
 function SenkyoSerifuService.dashinaoshita(joninId: string)
 	TaihiSerifu.wasureruSaigo(taihi, joninId)
 end

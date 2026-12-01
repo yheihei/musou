@@ -15,13 +15,15 @@
 --   KUMI に人物の組を足して KUMI_OF の人物の行をそこへ向けるだけ（選ぶ・並べる・捨てる処理は共通のまま）。
 --   直前の文と最終離脱の記憶は、今までどおり出会いの ID ごと
 -- - 文を本人の指定で絞った組（shibori。岩爺・咲耶は一時退避も最終離脱も「一時撤退する...」の 1 本）は、続けて同じ文が
---   出る（指定どおり）。狐白（#230）は 2 本ずつで、予備兵なしの一時退避で選べる文は 1 本。一時退避と最終離脱が同じ文でも ID は分ける（下の順番待ちの整理が ID で種類を見分ける。同じ ID に
---   すると、最終離脱に期限が付き、一時退避が前へ割り込む）
+--   出る（指定どおり）。狐白（#230）は 2 本ずつで、予備兵なしの一時退避でも 2 本とも選べる。一時退避と最終離脱が同じ文でも
+--   ID は分ける（下の順番待ちの整理が ID で種類を見分ける。同じ ID にすると、最終離脱に期限が付き、一時退避が前へ割り込む）
 -- - ステージで黙らせる人物（Stages.luau の mugon）は、組があっても出さない（erabu の mugon）。今は黙らせる人物を置いた
 --   ステージが無い（伊賀2 の新しい配置の最初の出会いの咲耶・狐白は、#229 の PM判断 2026-12-01 で外した。本人の「元気なく
 --   『一時撤退する...』って言わせてね」が新しい）。仕組みは残す。退避・撤退の札は Stages.luau の tettaiFudaNashi で別に止める
--- - 最終離脱は上忍ごとに 1 回だけだが、退場した上忍が出し直されたら（無限の追手。GundanService.dashinaosu）、次に倒れた時に
---   また言う（wasureruSaigo。#229 の受け入れ条件「無限の追手の咲耶も同じに言う」。追手は最初の出会いと同じ ID）
+-- - 最終離脱は上忍ごとに 1 回だけ。出し直しで言い直す組（組の欄 iinaosu。人物の組だけに立てる）の上忍は、退場した後に
+--   出し直されたら（無限の追手。GundanService.dashinaosu）、次に倒れた時にまた言う（wasureruSaigo。#229 の受け入れ条件
+--   「無限の追手の咲耶も同じに言う」。追手は最初の出会いと同じ ID）。欄を立てていない組（名の無い上忍）は、出し直されても
+--   1 回だけ（#229 の PM判断 2026-12-01 20:15。1 分ごとの追手で同じ文が続くため）
 -- - 最終離脱は物語の上の死と断定しない。上忍を増やしたら KUMI_OF に足す（check が配置の上忍の漏れを見つける）。首領は再起しないので
 --   置かない（決着の台詞は #126）
 --
@@ -68,6 +70,9 @@ export type Kumi = {
 	-- 文の本数を本人の指定で絞った組か（#229。岩爺・咲耶は 1 本だけ。#230 の狐白は 2 本ずつ）。続けて同じ文が出てよいので、check は本数の下限
 	-- （一時退避 3 本・予備兵なしで選べる文 2 本）を見ず、どちらも 1 本以上あることだけを見る。省くと下限を見る
 	shibori: boolean?,
+	-- 出し直しで言い直す組か（#229 の PM判断 2026-12-01 20:15）。立てた組の上忍は、退場した後に出し直されたら、次に倒れた時に
+	-- また最終離脱の台詞を言う（wasureruSaigo）。省くと、出し直されても最終離脱は 1 回だけ
+	iinaosu: boolean?,
 }
 
 export type Kikkake = "Taihi" | "Saigo"
@@ -132,31 +137,35 @@ local KUMI: { [string]: Kumi } = {
 	},
 	-- 人物の組（#229 の PM判断 2026-12-01）。岩爺と咲耶は、逃走（一時退避）でも撃破（最終離脱）でも、元気なく「一時撤退する...」
 	-- （本人の依頼 2026-12-01。表情は 5 種の中で元気の無い Kumon）。戻るとは約束しない文なので modoru は付けない。
-	-- 2 人を別の組にしてあるので、人物ごとに文を足せる・変えられる
+	-- 2 人を別の組にしてあるので、人物ごとに文を足せる・変えられる。人物の組は、出し直しで言い直す（iinaosu）
 	Ganzi = {
 		taihi = { { id = "TaihiGanzi1", hyojo = "Kumon" } },
 		saigo = { { id = "SaigoGanzi1", hyojo = "Kumon" } },
 		shibori = true,
+		iinaosu = true,
 	},
 	Sakuya = {
 		taihi = { { id = "TaihiSakuya1", hyojo = "Kumon" } },
 		saigo = { { id = "SaigoSakuya1", hyojo = "Kumon" } },
 		shibori = true,
+		iinaosu = true,
 	},
 	-- 狐白（#230 の PM判断 2026-12-01。本人の依頼 2026-12-01「こはくも、撃破時のセリフ変えて。こはくっぽくね」。開発の仮の文）。
-	-- 短く冷たい口調で、変わり身の術。一時退避の 2 本目は戻ると約束する文なので、予備兵なしの一時退避（Fuka）では
-	-- 選ばない（伊賀2 の新しい配置の敵の将は予備兵なしなので、そこでは 1 本目だけが出る）。PM判断の 2 本ずつのままで、
-	-- 本数の下限（3 本・2 本）に足りないので絞った組にする
+	-- 短く冷たい口調で、変わり身の術。一時退避の 2 本目「…退く。次は本物が行く。」に、戻ると約束する印（modoru）は
+	-- 付けない（#230 の PM判断 2026-12-01 20:15。伊賀2 の狐白は予備兵なしでも七の砦・追手でまた出るので、文は嘘にならない）。
+	-- 予備兵なしの一時退避（Fuka）でも 2 本を交互に言う。PM判断の 2 本ずつのままで、本数の下限（3 本）に足りないので
+	-- 絞った組にする
 	Kohaku = {
 		taihi = {
 			{ id = "TaihiKohaku1", hyojo = "Tsujo" },
-			{ id = "TaihiKohaku2", hyojo = "Tsujo", modoru = true },
+			{ id = "TaihiKohaku2", hyojo = "Tsujo" },
 		},
 		saigo = {
 			{ id = "SaigoKohaku1", hyojo = "Kumon" },
 			{ id = "SaigoKohaku2", hyojo = "Kumon" },
 		},
 		shibori = true,
+		iinaosu = true,
 	},
 }
 
@@ -225,11 +234,16 @@ function TaihiSerifu.kumiNameOf(characterId: string, kumiOf: { [string]: string 
 	return (kumiOf or KUMI_OF)[Characters.honninOf(characterId)]
 end
 
--- 退場した上忍 characterId が戦場へ出し直された（無限の追手。GundanService.dashinaosu。#212）。最終離脱を出した記憶を
--- 消して、次に倒れた時にまた最終離脱の台詞を言えるようにする（#229。出し直された上忍は前の出会いと同じ ID）。
--- 直前の文の記憶は残す（文が何本もある組は、前と別の文を選ぶ）
+-- 退場した上忍 characterId が戦場へ出し直された（無限の追手。GundanService.dashinaosu。#212）。出し直しで言い直す組
+-- （組の欄 iinaosu）の上忍なら、最終離脱を出した記憶を消して、次に倒れた時にまた最終離脱の台詞を言えるようにする
+-- （#229。出し直された上忍は前の出会いと同じ ID）。欄を立てていない組の上忍と、組の無い上忍は何もしない（最終離脱は
+-- 1 回だけのまま）。直前の文の記憶は残す（文が何本もある組は、前と別の文を選ぶ）
 function TaihiSerifu.wasureruSaigo(state: State, characterId: string)
-	state.saigo[characterId] = nil
+	local kumiName = TaihiSerifu.kumiNameOf(characterId)
+	local kumi = if kumiName then KUMI[kumiName] else nil
+	if kumi and kumi.iinaosu then
+		state.saigo[characterId] = nil
+	end
 end
 
 -- 台詞 ID が一時退避の文か

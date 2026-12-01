@@ -1856,8 +1856,8 @@ end
 -- 退場した上忍の軍団 butaiId（軍団 ID は配置の部隊 ID と同じ）を、兵 heisu の同じ ID の部隊を率いる軍団として帳簿に
 -- 出し直す（#212 の無限の追手。Gundan.dashinaosu）。呼ぶ側が続けて、同じ兵数の部隊を作り、上忍を戻して率いさせる
 -- （OiteMugenService）。前の撃破で先に出した撃破の知らせの印と、知らせた様子（撤退）は消すので、再出撃の札は出ず、次の
--- 撃破でまた「〜を撃破！」が出る。倒れた本人の最終離脱の台詞も、次の撃破でまた出る（SenkyoSerifuService.dashinaoshita。
--- #229）。出し直せたら true
+-- 撃破でまた「〜を撃破！」が出る。倒れた本人の最終離脱の台詞は、出し直しで言い直す組の上忍だけ、次の撃破でまた出る
+-- （SenkyoSerifuService.dashinaoshita。TaihiSerifu.luau の組の欄 iinaosu。#229）。出し直せたら true
 function GundanService.dashinaosu(butaiId: string, heisu: number): boolean
 	local current = state
 	if not current then
