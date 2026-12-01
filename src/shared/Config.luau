@@ -1784,6 +1784,7 @@ export type ShikiSection = {
 	Min: number,
 	Max: number,
 	SageBairitsu: { Mikatagun: number, Tekigun: number },
+	StageInitial: { [string]: { [string]: number } },
 	Radius: number,
 	Duration: number,
 	Dekigoto: {
@@ -8498,6 +8499,11 @@ local Config: Config = {
 	-- 交戦の押し合いは部隊どうしの士気の差で決まる（Kosen 節の ShikiEffect）
 	Shiki = {
 		Initial = 50, -- 軍全体の士気の開始時の値。部隊の士気も同じ値から始まる
+		-- ステージと軍で替える開始時の値（#235。本人の依頼 2026-12-01「伊賀2は、敵は最初から士気が少し高めにしてほしい」）。
+		-- ステージ ID と軍の名前で引き、書いていないステージと軍は Initial（Shiki.shokiOf。Kyoten 節の StageTaikyu と同じ持ち方で、
+		-- コードにステージ ID の分岐を書かない）。軍全体の値で、部隊の士気は軍全体の値から求めるので、開始時の部隊も
+		-- 戦闘の途中で出る部隊（追手・罠・出し直し）も同じ値から始まる。60 は仮で、手応えは本人が遊んで決める
+		StageInitial = { Iga2Shin = { Tekigun = 60 } },
 		Min = 0, -- 軍全体と部隊の士気の下限
 		Max = 100, -- 軍全体と部隊の士気の上限
 		-- 士気が下がる量に掛ける、下がる側の軍ごとの倍率（#233。本人の依頼 2026-12-01「敵の士気が落ちすぎ。落ち方を全ステージ半減」）。

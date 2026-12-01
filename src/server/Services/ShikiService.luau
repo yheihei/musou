@@ -3,7 +3,9 @@
 -- 足し、大喝で動揺している部隊は動揺の下げ幅を引いて決める。ButaiService が部隊を進める間隔ごとに、交戦の計算の前で求め直す（ButaiService.setShikiProvider）。
 -- 計算は ReplicatedStorage.Shared.Shiki、上下の量・距離・時間は Config.luau の Shiki 節にある。
 --
--- - 出撃（StageService.started）で軍全体の士気を開始時の値に戻し、出来事を空にする。決着とロビーのフェーズへの戻りでも戻す
+-- - 出撃（StageService.started）で軍全体の士気を開始時の値に戻し、出来事を空にする。決着とロビーのフェーズへの戻りでも戻す。
+--   開始時の値は、出撃しているステージと軍から引く（Shiki.shokiOf。#235。伊賀2 の敵軍だけ 60、ほかは 50）。戻したら部隊の士気も
+--   すぐ求め直させる（ButaiService.refreshShiki）ので、started を聞く順（部隊を作るのが先か後か）で部隊の値が変わらない
 -- - 出来事は notify（種類・位置・得をする軍）で知らせる。戦闘のフェーズの外では受け付けない。
 --   下がる側の軍の量には、軍ごとの倍率（Config.Shiki.SageBairitsu。#233）が計算の中（Shiki.sageRyo）で掛かる。ここでは掛けない。
 --   上忍の撃破は JoninService.defeated を受けてここで知らせる。拠点の陥落（#86・#90）と秘計（#93）は各処理が notify を呼ぶ
@@ -126,15 +128,18 @@ function ShikiService.ageru(gun: Gun.Gun, ryo: number): Shiki.Kobu?
 	return kekka
 end
 
--- 軍全体の士気を開始時の値に戻し、出来事を空にする。途中で着いた将の鼓舞の記憶も戻す
+-- 軍全体の士気を開始時の値（出撃しているステージと軍の値。ロビーではどの軍も Initial。#235）に戻し、出来事を空にする。
+-- 途中で着いた将の鼓舞の記憶も戻す。部隊の士気は軍全体の値から求めるので、もういる部隊はすぐ求め直させる
+-- （ButaiService が started で部隊を先に作っていても、次の間隔を待たずに開始時の値になる）
 local function reset()
-	gunShiki = Shiki.newGun()
+	gunShiki = Shiki.newGun(nil, StageService.getStage())
 	table.clear(dekigotoList)
 	kobuJotai = Shiki.newKobu()
 	kobuKiroku = nil
 	kobuShiraseKaisu = 0
 	ShikiService.ageKiroku = nil
 	publishGun()
+	ButaiService.refreshShiki()
 end
 
 -- 上忍か首領が倒れたら、倒れた位置で、倒した側の軍が得をする出来事として知らせる
@@ -228,7 +233,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpShiki",
 		"",
-		"軍全体の士気、補正の残っている出来事（経過秒数つき）、部隊ごとの士気を JSON で返す。tochakuKobu は途中で着いた将の"
+		"軍全体の士気、出撃しているステージ stage とその開始時の値 shoki、補正の残っている出来事（経過秒数つき）、部隊ごとの"
+			.. "士気を JSON で返す。tochakuKobu は途中で着いた将の"
 			.. "鼓舞（#184。済ませるまで無い）で、軍 gun・掛ける前 mae・掛けた後 ato・様子 yosu・知らせの文 shirase・"
 			.. "知らせを送った回数 kaisu",
 		function()
@@ -253,8 +259,15 @@ local function registerDebugCommands()
 					doyo = item.doyo,
 				})
 			end
+			local stageId = StageService.getStage()
 			return HttpService:JSONEncode({
 				gun = { Mikatagun = round(gunShiki.Mikatagun), Tekigun = round(gunShiki.Tekigun) },
+				-- 出撃しているステージと、その開始時の値（#235）
+				stage = stageId,
+				shoki = {
+					Mikatagun = Shiki.shokiOf(stageId, "Mikatagun"),
+					Tekigun = Shiki.shokiOf(stageId, "Tekigun"),
+				},
 				dekigoto = dekigoto,
 				butai = butai,
 				tochakuKobu = if kobuKiroku

@@ -2727,6 +2727,7 @@ local SNAPSHOT = {
 	},
 	Shiki = {
 		Initial = 50,
+		StageInitial = { Iga2Shin = { Tekigun = 60 } },
 		Min = 0,
 		Max = 100,
 		SageBairitsu = { Mikatagun = 1, Tekigun = 0.5 },

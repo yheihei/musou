@@ -8,6 +8,8 @@
 -- - 出来事の補正は、得をする軍の部隊では上げ、相手の軍の部隊では下げる。
 --   出来事の位置で最大になり、距離に比例して減って Radius で 0 になり、時間に比例して減って Duration で消える
 -- - 軍全体の士気と部隊の士気は Min から Max までに収める
+-- - 開始時の軍全体の士気は、ステージと軍から引く（shokiOf。#235、本人の依頼 2026-12-01「伊賀2は、敵は最初から士気が少し高めに」）。
+--   Config.luau の Shiki 節の StageInitial にあればその値、無ければ Initial。開始時の値を読む所はどれもこの関数を通す
 -- - 士気が下がる量には、下がる側の軍の倍率（SageBairitsu。味方軍 1・敵軍 0.5）を掛ける（sageRyo。#233、本人の依頼 2026-12-01
 --   「敵の士気が落ちすぎ。落ち方を全ステージ半減」）。軍全体（applyToGun の相手の軍）と部隊（hosei の相手の軍の部隊、Butai.luau の
 --   lowerShiki・loseJonin・setDoyo）の、下げる入口のどれもがこの関数を1回だけ通す。出来事の種類やステージでは分けない。
@@ -84,10 +86,20 @@ function Shiki.sageRyo(gun: Gun.Gun, ryo: number, params: Params?): number
 	return ryo * p.SageBairitsu[gun]
 end
 
--- 開始時の軍全体の士気
-function Shiki.newGun(params: Params?): GunShiki
+-- ステージ stageId の軍 gun の、開始時の士気（#235。本人の依頼 2026-12-01）。ステージと軍の値が StageInitial にあればその値、
+-- 無ければ（ステージが nil のときも）Initial。下限と上限に収める。開始時の値を読む所（軍全体の初期化と、士気を引く関数が
+-- 無いときの部隊・単騎の上忍）はどれもここを通し、ステージ ID の分岐を書かない
+function Shiki.shokiOf(stageId: string?, gun: Gun.Gun, params: Params?): number
 	local p = params or Config.Shiki
-	return { Mikatagun = p.Initial, Tekigun = p.Initial }
+	local stage = if stageId then p.StageInitial[stageId] else nil
+	local value = if stage then stage[gun] else nil
+	return clamp(value or p.Initial, p)
+end
+
+-- 開始時の軍全体の士気。stageId は出撃するステージ（省くと、どの軍も Initial）
+function Shiki.newGun(params: Params?, stageId: string?): GunShiki
+	local p = params or Config.Shiki
+	return { Mikatagun = Shiki.shokiOf(stageId, "Mikatagun", p), Tekigun = Shiki.shokiOf(stageId, "Tekigun", p) }
 end
 
 -- 出来事を軍全体の士気に反映する。得をする軍は上がり、相手の軍は下がる（下がる量は sageRyo）。gunShiki を書き換える

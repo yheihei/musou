@@ -1,6 +1,9 @@
 --!strict
+local Config = require("./Config")
+local Haichi = require("./Haichi")
 local Kosen = require("./Kosen")
 local Shiki = require("./Shiki")
+local Stages = require("./Stages")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -8,6 +11,8 @@ local test, expect = testkit.test, testkit.expect
 -- Config.luau の値を調整してもテストが揺れないよう、計算の引数を固定する
 local PARAMS: Shiki.Params = {
 	Initial = 50,
+	-- 今までのテストは、ステージで替えない形（どのステージもどの軍も Initial）で確かめる。ステージの値は SHOKI で確かめる
+	StageInitial = {},
 	Min = 0,
 	Max = 100,
 	-- 今までのテストは、下がる量に倍率の掛からない形（どちらの軍も 1）で確かめる。倍率は HANGEN で確かめる
@@ -25,6 +30,10 @@ local PARAMS: Shiki.Params = {
 -- 敵軍の下がる量だけを半分にした引数（#233。Config.luau の Shiki 節の SageBairitsu と同じ形）
 local HANGEN: Shiki.Params = table.clone(PARAMS)
 HANGEN.SageBairitsu = { Mikatagun = 1, Tekigun = 0.5 }
+
+-- ステージ A の敵軍だけ開始時の士気を替えた引数（#235。Config.luau の Shiki 節の StageInitial と同じ形）
+local SHOKI: Shiki.Params = table.clone(PARAMS)
+SHOKI.StageInitial = { A = { Tekigun = 60 }, Takai = { Mikatagun = 300, Tekigun = -20 } }
 
 local KOSEN_PARAMS: Kosen.Params = {
 	StartDistance = 30,
@@ -168,6 +177,55 @@ test(
 		local tekiToku = { dekigoto("KyotenKanraku", "Tekigun", 0, 0, 0) }
 		expect(Shiki.ofButai(gun, butai("Tekigun", 0, 0), tekiToku, 0, HANGEN)).toBe(80)
 		expect(Shiki.ofButai(gun, butai("Mikatagun", 0, 0), tekiToku, 0, HANGEN)).toBe(20)
+	end
+)
+
+test(
+	"開始時の士気はステージと軍から引く。書いていないステージ・軍・ステージなしは Initial で、下限と上限に収める",
+	function()
+		expect(Shiki.shokiOf("A", "Tekigun", SHOKI)).toBe(60)
+		expect(Shiki.shokiOf("A", "Mikatagun", SHOKI)).toBe(50)
+		expect(Shiki.shokiOf("B", "Tekigun", SHOKI)).toBe(50)
+		expect(Shiki.shokiOf("B", "Mikatagun", SHOKI)).toBe(50)
+		expect(Shiki.shokiOf(nil, "Tekigun", SHOKI)).toBe(50)
+		expect(Shiki.shokiOf("Takai", "Mikatagun", SHOKI)).toBe(100)
+		expect(Shiki.shokiOf("Takai", "Tekigun", SHOKI)).toBe(0)
+		-- 軍全体の初期化も同じ関数を通る
+		expect(Shiki.newGun(SHOKI, "A")).toEqual({ Mikatagun = 50, Tekigun = 60 })
+		expect(Shiki.newGun(SHOKI, "B")).toEqual({ Mikatagun = 50, Tekigun = 50 })
+		expect(Shiki.newGun(SHOKI)).toEqual({ Mikatagun = 50, Tekigun = 50 })
+		-- 部隊の士気は軍全体の値から求めるので、開始時の部隊も、途中で足した部隊（補正 0）も同じ値から始まる
+		local gun = Shiki.newGun(SHOKI, "A")
+		expect(Shiki.ofButai(gun, butai("Tekigun", 0, 0), {}, 0, SHOKI)).toBe(60)
+		expect(Shiki.ofButai(gun, butai("Mikatagun", 0, 0), {}, 0, SHOKI)).toBe(50)
+	end
+)
+
+test(
+	"Config.luau の開始時の士気は、伊賀2（Iga2Shin）の敵軍だけ 60 で、味方軍とほかのステージは 50（本人の依頼 2026-12-01）",
+	function()
+		expect(Config.Shiki.Initial).toBe(50)
+		expect(Shiki.newGun(nil, "Iga2Shin")).toEqual({ Mikatagun = 50, Tekigun = 60 })
+		expect(Shiki.newGun()).toEqual({ Mikatagun = 50, Tekigun = 50 })
+		-- 配置のあるステージを全部見る（書いていないステージは 50）
+		local mita = 0
+		for _, stageId in { "Iga1", "Iga1Haiboku", "Iga1Gundan", "Iga2Shin", "Test" } do
+			expect(Stages.get(stageId) ~= nil).toBe(true)
+			expect(Haichi.get(stageId) ~= nil).toBe(true)
+			mita += 1
+			if stageId ~= "Iga2Shin" then
+				expect(Shiki.newGun(nil, stageId)).toEqual({ Mikatagun = 50, Tekigun = 50 })
+			end
+		end
+		expect(mita).toBe(5)
+		-- 表のステージ ID と軍の名前は実在し、値は下限から上限まで（書き間違いは Initial に落ちて気づけないので、ここで止める）
+		for stageId, guns in Config.Shiki.StageInitial do
+			expect(Stages.get(stageId) ~= nil).toBe(true)
+			for gun, value in guns do
+				expect(gun == "Mikatagun" or gun == "Tekigun").toBe(true)
+				expect(value >= Config.Shiki.Min and value <= Config.Shiki.Max).toBe(true)
+			end
+		end
 	end
 )
 

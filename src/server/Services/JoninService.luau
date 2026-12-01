@@ -140,6 +140,7 @@ local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local Kosen = require(ReplicatedStorage.Shared.Kosen)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
+local Shiki = require(ReplicatedStorage.Shared.Shiki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local Stats = require(ReplicatedStorage.Shared.Stats)
@@ -278,7 +279,7 @@ local kotaiNeraiOf: { [string]: boolean } = {}
 -- 上忍のキャラクター ID（joninKogekisha。攻撃してきた順）。間隔ごとに数え直す
 local joninAiteOf: { [string]: string } = {}
 local joninKogekishaOf: { [string]: { string } } = {}
--- 単騎の上忍の士気に使う、軍全体の士気を引く関数（ShikiService が渡す。無ければ Shiki 節の開始時の値）
+-- 単騎の上忍の士気に使う、軍全体の士気を引く関数（ShikiService が渡す。無ければ、ステージと軍の開始時の値）
 local shikiProvider: ((gun: Gun.Gun) -> number)? = nil
 -- 伏兵部隊 ID から引く、追っている敵将のキャラクター ID（FukuheiService が setTsuigeki で渡す。#113 の PM判断 2026-10-24 00:40）
 local tsuigekiOf: { [string]: string } = {}
@@ -1735,7 +1736,7 @@ local function fightJonin(dt: number)
 	end
 end
 
--- 単騎の上忍の士気（軍全体の士気。関数が無ければ開始時の値）
+-- 単騎の上忍の士気（軍全体の士気。関数が無ければ、出撃しているステージと軍の開始時の値。Shiki.shokiOf。#235）
 local function tankiShikiOf(gun: Gun.Gun): number
 	local provider = shikiProvider
 	if provider then
@@ -1744,7 +1745,7 @@ local function tankiShikiOf(gun: Gun.Gun): number
 			return value
 		end
 	end
-	return Config.Shiki.Initial
+	return Shiki.shokiOf(StageService.getStage(), gun)
 end
 
 local function tankiSide(jonin: Jonin.Jonin): Kosen.JoninSide

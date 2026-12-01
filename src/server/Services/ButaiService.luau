@@ -114,6 +114,7 @@ local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local KyotenJufuku = require(ReplicatedStorage.Shared.KyotenJufuku)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
+local Shiki = require(ReplicatedStorage.Shared.Shiki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -522,7 +523,8 @@ function ButaiService.add(spec: AddSpec): Butai.Butai?
 		gun = spec.gun,
 		position = { x = x, z = z },
 		heisu = math.max(math.floor(spec.heisu), 0),
-		shiki = Config.Shiki.Initial,
+		-- 士気を引く関数が無いときだけ使う値。出撃しているステージと軍の開始時の値（Shiki.shokiOf。#235）
+		shiki = Shiki.shokiOf(StageService.getStage(), spec.gun),
 		shikiHosei = 0,
 		jonin = spec.jonin,
 		mokutekichi = nil,
@@ -1461,7 +1463,8 @@ local function removeDefeated()
 	end
 end
 
--- 全部隊の士気を求め直し、変わった部隊を複製する
+-- 全部隊の士気を求め直し、変わった部隊を複製する。進める間隔ごとのほか、軍全体の士気を開始時の値に戻したときに
+-- ShikiService がすぐ呼ぶ（ButaiService.refreshShiki。#235）
 local function refreshShiki()
 	local provider = shikiProvider
 	if not provider then
@@ -1475,6 +1478,8 @@ local function refreshShiki()
 		end
 	end
 end
+
+ButaiService.refreshShiki = refreshShiki
 
 -- 2つの部隊の組を始める。交戦中の部隊は、今の交戦の様子のまま相手を足す（交戦に加わる）。もう組なら何もせず false
 local function beginKosen(a: Butai.Butai, b: Butai.Butai): boolean
