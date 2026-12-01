@@ -160,6 +160,14 @@ local definitions: { [string]: string } = {
 	SaigoGanzi1 = "一時撤退する...",
 	TaihiSakuya1 = "一時撤退する...",
 	SaigoSakuya1 = "一時撤退する...",
+	-- 狐白（#230 の PM判断 2026-12-01。本人の依頼 2026-12-01「こはくも、撃破時のセリフ変えて。こはくっぽくね」）。開発の仮の文で、
+	-- 本人が直すときは #230 に書く。変わり身の術・刀・咲耶と双子（NINJAMCP #003）、操られている（docs/story/iga.md）、
+	-- 今の 3 行（「邪魔。どいて。」ほか）の短く冷たい口調に合わせた。変わり身なら、倒したのにまた出てくる無限の追手の
+	-- 狐白（#212）とも話が合う
+	TaihiKohaku1 = "…それは変わり身。残念。",
+	TaihiKohaku2 = "…退く。次は本物が行く。",
+	SaigoKohaku1 = "…変わり身も尽きた。ここは引く。",
+	SaigoKohaku2 = "…巻物は、必ずもらう。",
 }
 
 Serifu.definitions = definitions

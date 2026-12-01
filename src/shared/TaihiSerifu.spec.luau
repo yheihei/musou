@@ -118,6 +118,8 @@ end)
 -- 伊賀2 の新しい配置の岩爺と咲耶の、どの出会いの ID も（#229。無限の追手は最初の出会いと同じ ID）
 local GANZI = { "KariGanzi", "KariGanziAto", "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" }
 local SAKUYA = { "KariSakuya", "KariSakuyaAto" }
+-- 狐白の、どの出会いの ID も（#230。無限の追手は最初の出会いと同じ ID）
+local KOHAKU = { "KariKohaku", "KariKohakuAto" }
 
 test(
 	"組は人物で引く。別の出会いの ID は表に書かなくても、最初の出会いと同じ組（#229 の PM判断 2026-12-01）",
@@ -130,9 +132,11 @@ test(
 			expect(Characters.honninOf(id)).toBe("KariSakuya")
 			expect(TaihiSerifu.kumiNameOf(id)).toBe("Sakuya")
 		end
-		-- 狐白の 2 度目の出会いも、最初の出会いと同じ組
-		expect(TaihiSerifu.kumiNameOf("KariKohakuAto")).toBe(TaihiSerifu.kumiNameOf("KariKohaku"))
-		expect(TaihiSerifu.kumiNameOf("KariKohaku") ~= nil).toBe(true)
+		-- 狐白の 2 度目の出会いも、最初の出会いと同じ組（#230）
+		for _, id in KOHAKU do
+			expect(Characters.honninOf(id)).toBe("KariKohaku")
+			expect(TaihiSerifu.kumiNameOf(id)).toBe("Kohaku")
+		end
 		-- 表には人物の ID だけを書く（出会いを足しても書き足さない）
 		for id in TaihiSerifu.kumiOfJonin do
 			expect(Characters.honninOf(id)).toBe(id)
@@ -215,6 +219,64 @@ test(
 		end
 		expect(TaihiSerifu.kumi.Fuma.shibori).toBe(nil)
 		expect(#TaihiSerifu.kumi.Fuma.taihi).toBe(3)
+	end
+)
+
+test(
+	"狐白は、どの出会いでも、倒された時に狐白の台詞を言う（#230 の PM判断 2026-12-01。開発の仮の文）",
+	function()
+		local kumi = TaihiSerifu.kumi.Kohaku
+		-- 文と表情は #230 の PM判断のとおり（本人が直すときは #230 に書く）
+		local function gyoOf(lines: { TaihiSerifu.Line }): { { any } }
+			local result = {}
+			for _, line in lines do
+				table.insert(result, { Serifu.textOf(line.id) :: any, line.hyojo, line.modoru == true })
+			end
+			return result
+		end
+		expect(gyoOf(kumi.taihi)).toEqual({
+			{ "…それは変わり身。残念。", "Tsujo", false },
+			-- 戻ると約束する文
+			{ "…退く。次は本物が行く。", "Tsujo", true },
+		})
+		expect(gyoOf(kumi.saigo)).toEqual({
+			{ "…変わり身も尽きた。ここは引く。", "Kumon", false },
+			{ "…巻物は、必ずもらう。", "Kumon", false },
+		})
+		expect(kumi.shibori).toBe(true)
+		for _, id in KOHAKU do
+			-- 伊賀2 の敵の将は予備兵なし（Stages.luau の tekiHojuNashi）。倒すと Fuka で、戻ると約束する文は選ばない
+			-- （選べるのは 1 本なので、続けて倒しても同じ文）
+			for _, rand in { first, last } do
+				local state = TaihiSerifu.new()
+				for _ = 1, 3 do
+					expect(idOf(TaihiSerifu.erabu(state, id, "Ikiteru", "Fuka", rand))).toBe("TaihiKohaku1")
+					TaihiSerifu.erabu(state, id, "Fuka", "Ikiteru", rand)
+				end
+			end
+			-- 予備兵のある一時退避（Taihi）なら 2 本を交互に言う（直前の文を避ける）
+			local state = TaihiSerifu.new()
+			expect(idOf(TaihiSerifu.erabu(state, id, "Ikiteru", "Taihi", first))).toBe("TaihiKohaku1")
+			TaihiSerifu.erabu(state, id, "Taihi", "Ikiteru", first)
+			expect(idOf(TaihiSerifu.erabu(state, id, "Ikiteru", "Taihi", first))).toBe("TaihiKohaku2")
+			TaihiSerifu.erabu(state, id, "Taihi", "Ikiteru", first)
+			expect(idOf(TaihiSerifu.erabu(state, id, "Ikiteru", "Taihi", first))).toBe("TaihiKohaku1")
+			-- 最終離脱は 2 本のどちらか
+			expect(idOf(TaihiSerifu.erabu(state, id, "Taihi", "Tettai", first))).toBe("SaigoKohaku1")
+			expect(TaihiSerifu.erabu(state, id, "Taihi", "Tettai", first)).toBe(nil)
+		end
+		-- 最初の出会い → 七の砦の 2 度目 → 出し直された追手、と続けて最終離脱すると、組で最後に出た文を避けて交互に言う
+		local state = TaihiSerifu.new()
+		expect(idOf(TaihiSerifu.erabu(state, "KariKohaku", "Fuka", "Tettai", first))).toBe("SaigoKohaku1")
+		expect(idOf(TaihiSerifu.erabu(state, "KariKohakuAto", "Fuka", "Tettai", first))).toBe("SaigoKohaku2")
+		TaihiSerifu.wasureruSaigo(state, "KariKohaku")
+		expect(idOf(TaihiSerifu.erabu(state, "KariKohaku", "Ikiteru", "Tettai", first))).toBe("SaigoKohaku1")
+		-- 名の無い風魔の上忍の文は言わない
+		for _, list in { kumi.taihi, kumi.saigo } do
+			for _, line in list do
+				expect(string.find(line.id, "Fuma", 1, true)).toBe(nil)
+			end
+		end
 	end
 )
 

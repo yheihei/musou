@@ -15,7 +15,7 @@
 --   KUMI に人物の組を足して KUMI_OF の人物の行をそこへ向けるだけ（選ぶ・並べる・捨てる処理は共通のまま）。
 --   直前の文と最終離脱の記憶は、今までどおり出会いの ID ごと
 -- - 文を本人の指定で絞った組（shibori。岩爺・咲耶は一時退避も最終離脱も「一時撤退する...」の 1 本）は、続けて同じ文が
---   出る（指定どおり）。一時退避と最終離脱が同じ文でも ID は分ける（下の順番待ちの整理が ID で種類を見分ける。同じ ID に
+--   出る（指定どおり）。狐白（#230）は 2 本ずつで、予備兵なしの一時退避で選べる文は 1 本。一時退避と最終離脱が同じ文でも ID は分ける（下の順番待ちの整理が ID で種類を見分ける。同じ ID に
 --   すると、最終離脱に期限が付き、一時退避が前へ割り込む）
 -- - ステージで黙らせる人物（Stages.luau の mugon）は、組があっても出さない（erabu の mugon）。今は黙らせる人物を置いた
 --   ステージが無い（伊賀2 の新しい配置の最初の出会いの咲耶・狐白は、#229 の PM判断 2026-12-01 で外した。本人の「元気なく
@@ -65,7 +65,7 @@ export type Line = {
 export type Kumi = {
 	taihi: { Line },
 	saigo: { Line },
-	-- 文の本数を本人の指定で絞った組か（#229。岩爺・咲耶は 1 本だけ）。続けて同じ文が出てよいので、check は本数の下限
+	-- 文の本数を本人の指定で絞った組か（#229。岩爺・咲耶は 1 本だけ。#230 の狐白は 2 本ずつ）。続けて同じ文が出てよいので、check は本数の下限
 	-- （一時退避 3 本・予備兵なしで選べる文 2 本）を見ず、どちらも 1 本以上あることだけを見る。省くと下限を見る
 	shibori: boolean?,
 }
@@ -143,6 +143,21 @@ local KUMI: { [string]: Kumi } = {
 		saigo = { { id = "SaigoSakuya1", hyojo = "Kumon" } },
 		shibori = true,
 	},
+	-- 狐白（#230 の PM判断 2026-12-01。本人の依頼 2026-12-01「こはくも、撃破時のセリフ変えて。こはくっぽくね」。開発の仮の文）。
+	-- 短く冷たい口調で、変わり身の術。一時退避の 2 本目は戻ると約束する文なので、予備兵なしの一時退避（Fuka）では
+	-- 選ばない（伊賀2 の新しい配置の敵の将は予備兵なしなので、そこでは 1 本目だけが出る）。PM判断の 2 本ずつのままで、
+	-- 本数の下限（3 本・2 本）に足りないので絞った組にする
+	Kohaku = {
+		taihi = {
+			{ id = "TaihiKohaku1", hyojo = "Tsujo" },
+			{ id = "TaihiKohaku2", hyojo = "Tsujo", modoru = true },
+		},
+		saigo = {
+			{ id = "SaigoKohaku1", hyojo = "Kumon" },
+			{ id = "SaigoKohaku2", hyojo = "Kumon" },
+		},
+		shibori = true,
+	},
 }
 
 -- 上忍の人物の ID（Characters.honninOf。別の出会いとして ID を分けた役は最初の出会いの ID）から引く組。引くのは kumiNameOf
@@ -159,12 +174,11 @@ local KUMI_OF: { [string]: string } = {
 	KaseiJonin1 = "Fuma",
 	KaseiJonin2 = "Fuma",
 	KaseiJonin3 = "Fuma",
-	-- 伊賀2 の岩爺・咲耶は人物の組（#229）。人物で引くので、七の砦の 2 度目（KariGanziAto・KariSakuyaAto）・十一の砦の罠
-	-- （KariGanziGen1〜3）・無限の追手（最初の出会いと同じ ID）は書かなくても同じ組になる
+	-- 伊賀2 の岩爺・咲耶・狐白は人物の組（#229・#230）。人物で引くので、七の砦の 2 度目（KariGanziAto・KariSakuyaAto・
+	-- KariKohakuAto）・十一の砦の罠（KariGanziGen1〜3）・無限の追手（最初の出会いと同じ ID）は書かなくても同じ組になる
 	KariGanzi = "Ganzi",
 	KariSakuya = "Sakuya",
-	-- 狐白は台本ができるまで、名の無い風魔の上忍の組を借りる（#159。七の砦の 2 度目の KariKohakuAto も人物で引く）
-	KariKohaku = "Fuma",
+	KariKohaku = "Kohaku",
 	-- 伊賀2 の新しい配置の灰箱の仮の役（#159 の PM判断 2026-11-20）。岩爺の護衛と追手
 	KariGoei1 = "Fuma",
 	KariGoei2 = "Fuma",
