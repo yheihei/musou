@@ -35,6 +35,7 @@ local RunService = game:GetService("RunService")
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local NakamaTairyoku = require(ReplicatedStorage.Shared.NakamaTairyoku)
+local TairyokuBar = require(ReplicatedStorage.Shared.TairyokuBar)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -70,6 +71,12 @@ type Bar = {
 -- UserId から、出しているバー
 local bars: { [number]: Bar } = {}
 
+-- 割合 wariai のバーの中身（残りと残像）の大きさ。幅は頭上のバーに共通の決まり（TairyokuBar.nakamiOf。体力が 0 より上なら
+-- 最小の幅を残す。#214）で決める。確認用の Attribute に書く割合は変えない
+local function nakami(wariai: number): UDim2
+	return UDim2.fromScale(TairyokuBar.nakamiOf(wariai), 1)
+end
+
 -- 相手の頭に付けるバーを作る。PlayerGui がまだ無ければ nil
 local function newBar(userId: number, head: BasePart | Bone, wariai: number): Bar?
 	local playerGui = player:FindFirstChildOfClass("PlayerGui")
@@ -78,14 +85,14 @@ local function newBar(userId: number, head: BasePart | Bone, wariai: number): Ba
 	end
 	local zanzoFrame: Frame = Ui.create("Frame", {
 		Name = "Zanzo",
-		Size = UDim2.fromScale(wariai, 1),
+		Size = nakami(wariai),
 		BackgroundColor3 = ZANZO_COLOR,
 		BorderSizePixel = 0,
 		ZIndex = 1,
 	})
 	local nokori: Frame = Ui.create("Frame", {
 		Name = "Nokori",
-		Size = UDim2.fromScale(wariai, 1),
+		Size = nakami(wariai),
 		BackgroundColor3 = NOKORI_COLOR,
 		BorderSizePixel = 0,
 		ZIndex = 2,
@@ -179,11 +186,11 @@ local function apply(bar: Bar, haba: number, camera: Camera)
 		billboard.StudsOffset = offset
 	end
 	yose(bar, offset, worldOffset, camera)
-	local nokori = UDim2.fromScale(bar.zanzo.wariai, 1)
+	local nokori = nakami(bar.zanzo.wariai)
 	if bar.nokori.Size ~= nokori then
 		bar.nokori.Size = nokori
 	end
-	local zanzo = UDim2.fromScale(bar.zanzo.zanzo, 1)
+	local zanzo = nakami(bar.zanzo.zanzo)
 	if bar.zanzoFrame.Size ~= zanzo then
 		bar.zanzoFrame.Size = zanzo
 	end

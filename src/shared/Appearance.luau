@@ -23,6 +23,7 @@ local Colors = require("./Colors")
 local Config = require("./Config")
 local Karada = require("./Karada")
 local Motions = require("./Motions")
+local TairyokuBar = require("./TairyokuBar")
 
 local Appearance = {}
 
@@ -247,14 +248,15 @@ function Appearance.attachHealthBar(model: Model, color: Color3, maxDistance: nu
 	bar.Parent = tag
 end
 
--- 体力バーの残りを rate（0〜1）にする。バーが無ければ何もしない
+-- 体力バーの残りを rate（0〜1）にする。バーが無ければ何もしない。中身の幅は、頭上のバーに共通の決まり（TairyokuBar.nakamiOf。
+-- 体力が 0 より上なら最小の幅を残す。#214）で決める
 function Appearance.setHealthBar(model: Model, rate: number)
 	local head = Appearance.headOf(model)
 	local tag = head and head:FindFirstChild(NAME_TAG)
 	local bar = tag and tag:FindFirstChild(HEALTH_BAR)
 	local fill = bar and bar:FindFirstChild(HEALTH_FILL) :: Frame?
 	if fill then
-		fill.Size = UDim2.fromScale(math.clamp(rate, 0, 1), 1)
+		fill.Size = UDim2.fromScale(TairyokuBar.nakamiOf(rate), 1)
 	end
 end
 

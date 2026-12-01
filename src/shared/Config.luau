@@ -2661,6 +2661,11 @@ export type TsuijuSection = {
 	},
 }
 
+-- 頭上の体力バーの中身の幅（TairyokuBar.luau。値の説明は下の TairyokuBar 節）
+export type TairyokuBarSection = {
+	NakamiSaisho: number,
+}
+
 -- 置物の当たり（OkimonoAtariService。値の説明は下の OkimonoAtari 節）
 export type OkimonoAtariSection = {
 	Yuko: boolean,
@@ -2790,6 +2795,7 @@ export type Config = {
 	SmallScreen: SmallScreenSection,
 	Narukami: NarukamiSection,
 	OkimonoAtari: OkimonoAtariSection,
+	TairyokuBar: TairyokuBarSection,
 }
 
 local Config: Config = {
@@ -8424,6 +8430,14 @@ local Config: Config = {
 		-- 名札と同じ奥行きのままだと、約 50 より遠くでバーが頭と肩の上にかかり、手前の頭と体と武器に隠れるため。
 		-- カメラまでの距離の半分を超えては寄せない
 		Temae = 2,
+	},
+
+	-- 頭上の体力バーの中身の幅（#214 の PM判断 2026-12-01 17:30）。決め方は TairyokuBar.luau。上忍と首領の個体・付いてくる人物の
+	-- バー（Appearance.luau。幅 100）と、仲間のバー（上の NakamaTairyoku 節。幅 64〜40）が同じ値を使う
+	TairyokuBar = {
+		-- 体力が 0 より上の時に残す中身の最小の幅（バーの長さに対する割合）。体力 0 は幅 0、これより長い時は割合のまま。
+		-- 幅 100 のバーで 4 ピクセル、仲間のバーで 2.6〜1.6 ピクセル（細い線 1 本）。Studio の画では未確認の仮の値
+		NakamiSaisho = 0.04,
 	},
 
 	-- 支配エリア。兵站線でつながった拠点の周りは、その拠点の軍の支配エリアになり、その軍の部隊と上忍・首領の能力が上がる。

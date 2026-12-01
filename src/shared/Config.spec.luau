@@ -3537,6 +3537,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Kasanari = Config.Kasanari
 	-- 近くの味方への短い加勢（#102。値は Engun.spec.luau が確かめる）
 	SNAPSHOT.Engun = Config.Engun
+	-- 頭上の体力バーの中身の最小の幅（#214。値は TairyokuBar.spec.luau が確かめる）
+	SNAPSHOT.TairyokuBar = Config.TairyokuBar
 	expect(Config).toEqual(SNAPSHOT)
 	-- 確かめるために消した毒を戻す
 	for _, index in { 4, 5, 6 } do
