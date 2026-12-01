@@ -25,6 +25,11 @@
 -- - Soguu（遭遇。#184 の PM判断（4））は見回りで拾う。個体として出ている将から、いちばん近い出撃メンバーまでの水平の距離を
 --   渡す（SoguuKyori 以内で合う。着いただけ・個体が出ただけでは拾わない。出した台詞はこのステージで1回だけなので、再接近・
 --   個体の出直し・複数人の同時の接近で重ならない）
+--   - 強さの組の行（発火の表の tsuyosa。#232 の本人の依頼 2026-12-01 の、追手の将に近づいた時のハヤテの一言）は、その組で
+--     出ている将（JoninService の上忍の今の組。配置の部隊の組か、無限の追手が出し直した回の組）の個体を全部見て、変化に
+--     将と組を入れる。繰り返し出す行（kurikaeshi）は、選んだ後に ReplicatedStorage.Shared.KurikaeshiSerifu で絞る（将の
+--     1 回の出撃につき 1 回・前に出してから KurikaeshiMachi 秒は出さない）。将が倒れたら（幻として消えた・退いたも同じ。
+--     JoninService.defeated）その将の 1 回を戻す。ステージ ID・人物 ID では分けない
 -- - Saigo は GundanService の yosuChanged（最終離脱。倒れた本人の台詞の後に、それを受ける台詞を並べる）、Tochaku は TochakuService.tochaku
 -- - どの変化にも最終離脱した上忍（TochakuService.taijoOf）を添える（zaisen と taijo の判断。#184）
 -- - どの変化にも、台詞を選ぶときの拠点の持ち主（KyotenService.list の拠点ごとの軍）を添える（kyotenGun の判断。#159 の
@@ -88,6 +93,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
+local KurikaeshiSerifu = require(ReplicatedStorage.Shared.KurikaeshiSerifu)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local SenkyoSerifu = require(ReplicatedStorage.Shared.SenkyoSerifu)
@@ -124,6 +130,8 @@ local stageId: string? = nil
 local entries: { SenkyoSerifu.Entry } = {}
 -- このステージで出した台詞 ID
 local played: { [string]: boolean } = {}
+-- 繰り返し出す行（発火の表の kurikaeshi。#232）の、出した時刻と、今の出撃でもう出した将（1 回の出撃の間）
+local kurikaeshi: KurikaeshiSerifu.State = KurikaeshiSerifu.new()
 -- 拠点 ID から引く、配置でその拠点から始まる部隊を率いる上忍のキャラクター ID
 local shubiOf: { [string]: { string } } = {}
 -- 孤立している拠点 ID（新しく孤立した拠点だけを拾うため）
@@ -290,6 +298,15 @@ local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 	henka.kyotenGun = kyotenGunOf()
 	henka.tsuiju = tsuijuOf()
 	local picked = SenkyoSerifu.pick(entries, henka, played, sortiedCharacters(members))
+	-- 繰り返し出す行（kurikaeshi。#232）は、近づいた将の 1 回の出撃につき 1 回・前に出してからの待ちで絞る
+	local ima = os.clock()
+	local aite = henka.jonin or ""
+	for index = #picked, 1, -1 do
+		local entry = picked[index]
+		if entry.kurikaeshi and not KurikaeshiSerifu.deseru(kurikaeshi, entry.id, aite, ima) then
+			table.remove(picked, index)
+		end
+	end
 	-- 直接の最終撃破で討ち取りの台詞が出た撃破の Gekiha（印は同じ知らせの1回で取る）
 	local jonin = henka.jonin
 	local habuku = henka.kikkake == "Gekiha" and jonin ~= nil and habukuJonin[jonin] == true
@@ -316,6 +333,10 @@ local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 		end
 	end
 	for _, entry in dasu do
+		-- 繰り返し出す行は、played の代わりに、出した時刻と相手の将を覚える（出したことにする。送れなくても数える）
+		if entry.kurikaeshi then
+			KurikaeshiSerifu.dashita(kurikaeshi, entry.id, aite, ima)
+		end
 		-- 開始の会話の途中に発火した人物紹介・交戦会話は、開始の行を送り終えた後へ回す（送るのは MokuhyoService）
 		if SenkyoSerifu.atoHeMawasu(entry, MokuhyoService.kaishiSunda()) then
 			MokuhyoService.mawasu(
@@ -441,6 +462,7 @@ local function begin()
 	stageId = StageService.getStage()
 	entries = SenkyoSerifu.nagareruOf(stageId)
 	table.clear(played)
+	kurikaeshi = KurikaeshiSerifu.new()
 	shubiOf = buildShubi()
 	-- 戦闘のフェーズの前から孤立している拠点は、新しく孤立したとみなさない
 	table.clear(koritsu)
@@ -493,6 +515,7 @@ local function stop()
 	stageId = nil
 	entries = {}
 	table.clear(played)
+	kurikaeshi = KurikaeshiSerifu.new()
 	shubiOf = {}
 	table.clear(koritsu)
 	lastRemaining = nil
@@ -553,6 +576,8 @@ local function onHeitansenChanged()
 end
 
 local function onDefeated(id: string, player: Player?)
+	-- 倒れた将（幻として消えた・退いた将も）には、次の出撃でまた、繰り返し出す行を 1 回出せる（#232）
+	KurikaeshiSerifu.taoreta(kurikaeshi, id)
 	local jonin = JoninService.get(id)
 	-- 幻として消えた上忍（JoninService.kesu。#159）は撃破ではないので、撃破の台詞を出さない
 	if not jonin or JoninService.isKieta(id) then
@@ -727,6 +752,24 @@ local function patrolSoguu()
 			end
 		end
 	end
+	-- 強さの組の行（tsuyosa。追手の組など。#232）は、その組で出ている将の個体を全部見る。繰り返し出す行を今出してよいかは
+	-- handle が絞る
+	local mitaKumi: { [string]: boolean } = {}
+	for _, entry in entries do
+		local kumi = entry.tsuyosa
+		if entry.kikkake ~= "Soguu" or not kumi or played[entry.id] or mitaKumi[kumi] then
+			continue
+		end
+		mitaKumi[kumi] = true
+		for _, jonin in JoninService.list() do
+			if jonin.tsuyosa == kumi and jonin.health > 0 and JoninService.isKotai(jonin.id) then
+				local kyori = SenkyoSerifu.saitanKyori(jonin.position, ichi)
+				if kyori then
+					handle({ kikkake = "Soguu", jonin = jonin.id, tsuyosa = kumi, kyori = kyori }, true)
+				end
+			end
+		end
+	end
 end
 
 -- 出撃メンバーが、付いてくる人物の体に近づいたか（接触）を見回る。まだ出していない接触の台詞のある人物だけを見る
@@ -812,7 +855,7 @@ local function registerDebugCommands()
 		"DumpSenkyoSerifu",
 		"",
 		"戦況の台詞の様子（止めていないか enabled、戦闘のフェーズの間か active、ステージ、発火の表の台詞ごとのきっかけ・話者・"
-			.. "出したか played、孤立している拠点、見回りで前に見た残り時間 remaining と兵力 heiryoku、危機が解けた接近の台詞 toketa）を JSON で返す",
+			.. "出したか played・繰り返し出す行の kurikaeshi（出した回数 kaisu・次に出せるまでの秒 nokori・今の出撃でもう出した将 zumi。#232）、孤立している拠点、見回りで前に見た残り時間 remaining と兵力 heiryoku、危機が解けた接近の台詞 toketa）を JSON で返す",
 		function()
 			local list = {}
 			for _, entry in entries do
@@ -821,6 +864,10 @@ local function registerDebugCommands()
 					kikkake = entry.kikkake,
 					speaker = entry.speaker,
 					played = played[entry.id] == true,
+					-- 繰り返し出す行（#232）: 出した回数 kaisu、次に出せるまでの秒 nokori、今の出撃でもう出した将 zumi
+					kurikaeshi = if entry.kurikaeshi
+						then KurikaeshiSerifu.yosuOf(kurikaeshi, entry.id, os.clock())
+						else nil,
 				})
 			end
 			local isolated = {}
@@ -880,6 +927,7 @@ local function registerDebugCommands()
 				count += 1
 			end
 			table.clear(played)
+			kurikaeshi = KurikaeshiSerifu.new()
 			taihi = TaihiSerifu.new()
 			kiki = SerifuMujun.newKiki()
 			workspace:SetAttribute(SerifuMujun.TOKETA_ATTRIBUTE, nil)

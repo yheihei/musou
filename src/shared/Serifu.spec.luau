@@ -380,9 +380,11 @@ test(
 			local iga1 = string.match(id, "^Iga1[SB]%d+$") ~= nil
 			-- 無限の追手の出撃の時の狐白の一言（Iga2ShinOiteMugen。#212）は、出撃のたびに出る汎用の行なので物語の行でない
 			-- （重なったら早送りし、順番待ちが溢れたら押し出してよい）
+			-- 追手の将に近づいた時のハヤテの一言（Iga2ShinOiteSoguu。#232）も、追手の出撃のたびに出るので物語の行でない
 			local shin = string.match(id, "^Iga2Shin") ~= nil
 				and id ~= "Iga2ShinDasshutsu"
 				and id ~= "Iga2ShinOiteMugen"
+				and id ~= "Iga2ShinOiteSoguu"
 			expect(Serifu.isMonogatari(id)).toBe(iga1 or shin)
 			if iga1 then
 				kazu += 1
@@ -397,13 +399,20 @@ test(
 		-- 五の砦 2、七の砦 1、罠 1、アトザ 2）。発火の表（SenkyoSerifu.luau の Iga2Shin）の行と同じ
 		-- セリフの見直し（2026-11-28）で 2 行を足した・戻した。#231 で七の砦のハヤテの 1 行を足した
 		expect(kazuShin).toBe(21)
+		-- 発火の表の行は、繰り返し出す行（kurikaeshi。#232 の追手の将に近づいた時の一言）のほかは全部が物語の行
 		local shinGyo = SenkyoSerifu.entriesOf("Iga2Shin")
-		expect(#shinGyo).toBe(kazuShin)
+		local shinMonogatari = 0
 		for _, entry in shinGyo do
-			expect(Serifu.isMonogatari(entry.id)).toBe(true)
+			expect(Serifu.isMonogatari(entry.id)).toBe(not entry.kurikaeshi)
+			if not entry.kurikaeshi then
+				shinMonogatari += 1
+			end
 		end
+		expect(shinMonogatari).toBe(kazuShin)
+		expect(#shinGyo).toBe(kazuShin + 1)
 		expect(Serifu.isMonogatari("Iga2ShinDasshutsu")).toBe(false)
 		expect(Serifu.isMonogatari("Iga2ShinOiteMugen")).toBe(false)
+		expect(Serifu.isMonogatari("Iga2ShinOiteSoguu")).toBe(false)
 		expect(Serifu.isMonogatari("DankaiIga2ShinShurai")).toBe(false)
 		expect(Serifu.isMonogatari("MokuhyoAun")).toBe(false)
 		for id in Serifu.monogatariIds do

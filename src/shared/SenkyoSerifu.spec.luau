@@ -21,6 +21,7 @@ local PARAMS: Config.SenkyoSerifuSection = {
 	OshiMargin = 5,
 	SoguuKyori = 40,
 	SesshokuKyori = 35,
+	KurikaeshiMachi = 45,
 }
 
 local function entry(fields: { [string]: any }): Entry
@@ -1090,10 +1091,13 @@ test(
 		okiru(dan("WanaGekiha"), {})
 		-- 最後の段はすぐ決着に入るので、表には置かない（締めは Ketchaku.luau の stageShime）
 		okiru(dan("Dasshutsu"), {})
-		-- この順で出た行が、表の全部の行（表の並びのまま 21 本。早く助けた人の苦戦の一言の分だけ、1 回の遊びでは減る）
+		-- この順で出た行が、表の全部の行（表の並びのまま 21 本。早く助けた人の苦戦の一言の分だけ、1 回の遊びでは減る）。
+		-- 繰り返し出す行（追手の将に近づいた時のハヤテの一言。#232）は物語の順に入らないので除く
 		local zenbu = {}
 		for _, e in SenkyoSerifu.entriesOf("Iga2Shin") do
-			table.insert(zenbu, e.id)
+			if not e.kurikaeshi then
+				table.insert(zenbu, e.id)
+			end
 		end
 		expect(deta).toEqual(zenbu)
 		expect(#deta).toBe(21)
@@ -1265,7 +1269,14 @@ test(
 		for _, each in haichi.kyoten do
 			kyoten[each.id] = true
 		end
-		local entries = SenkyoSerifu.entriesOf("Iga2Shin")
+		-- 繰り返し出す行（追手の将に近づいた時のハヤテの一言。#232）は物語の行でないので、下の別のテストで確かめる
+		local entries = {}
+		for _, e in SenkyoSerifu.entriesOf("Iga2Shin") do
+			if not e.kurikaeshi then
+				table.insert(entries, e)
+			end
+		end
+		expect(#SenkyoSerifu.entriesOf("Iga2Shin")).toBe(#entries + 1)
 		-- #199 の本人の依頼（2026-11-27「セリフを最低限に絞る」）で 36 行から 18 行（開始 3、狐白の一言 1、苦戦 4、助けた後 4、
 		-- 五の砦 2、七の砦 1、罠 1、アトザ 2。脱出の締めは Ketchaku.luau）
 		-- セリフの見直し（2026-11-28）で 2 行を足した・戻した（四の砦を落とす理由、4 人がそろった区切り）
@@ -1388,3 +1399,112 @@ test("戦況の台詞の数値の範囲", function()
 	expect(p.HanbunRate > 0 and p.HanbunRate < 1).toBe(true)
 	expect(p.OshiMargin >= 1).toBe(true)
 end)
+
+test(
+	"遭遇の行は、将（jonin）の代わりに強さの組（tsuyosa）でも合わせられる。組の行は、その組で出ている将の誰にでも合う（#232）",
+	function()
+		local kumi = entry({ kikkake = "Soguu", tsuyosa = "Oite" })
+		expect(matches(kumi, { kikkake = "Soguu", jonin = "KariOite1", tsuyosa = "Oite", kyori = 40 })).toBe(true)
+		expect(matches(kumi, { kikkake = "Soguu", jonin = "KariSakuya", tsuyosa = "Oite", kyori = 0 })).toBe(true)
+		-- 遠い・距離が無い・組が違う・組の無い将（最初の出会いの咲耶）では合わない
+		expect(matches(kumi, { kikkake = "Soguu", jonin = "KariOite1", tsuyosa = "Oite", kyori = 40.1 })).toBe(false)
+		expect(matches(kumi, { kikkake = "Soguu", jonin = "KariOite1", tsuyosa = "Oite" })).toBe(false)
+		expect(matches(kumi, { kikkake = "Soguu", jonin = "KariOite1", tsuyosa = "Hoka", kyori = 10 })).toBe(false)
+		expect(matches(kumi, { kikkake = "Soguu", jonin = "KariSakuya", kyori = 10 })).toBe(false)
+		-- 将の行は今までどおり将で合い、組だけの変化には合わない
+		local sho = entry({ kikkake = "Soguu", jonin = "KariKohaku" })
+		expect(matches(sho, { kikkake = "Soguu", jonin = "KariKohaku", tsuyosa = "Oite", kyori = 10 })).toBe(true)
+		expect(matches(sho, { kikkake = "Soguu", tsuyosa = "Oite", kyori = 10 })).toBe(false)
+	end
+)
+
+test(
+	"伊賀2 の追手の将に近づくと、ハヤテが「追手にかまうな。逃げるぞ！」。繰り返し出す行で、出しても played に書かず、物語の行でない（#232）",
+	function()
+		local gyo: { Entry } = {}
+		for _, e in SenkyoSerifu.entriesOf("Iga2Shin") do
+			if e.kurikaeshi then
+				table.insert(gyo, e)
+			end
+		end
+		expect(#gyo).toBe(1)
+		local e = gyo[1]
+		expect(e.id).toBe("Iga2ShinOiteSoguu")
+		expect(e.kikkake).toBe("Soguu")
+		expect(e.tsuyosa).toBe("Oite")
+		expect(e.jonin).toBe(nil)
+		expect(e.speaker).toBe("Hayate")
+		expect(e.hyojo).toBe("Ikari")
+		expect(Serifu.textOf(e.id)).toBe("追手にかまうな。逃げるぞ！")
+		expect(Serifu.isMonogatari(e.id)).toBe(false)
+		expect(Stages.mugonKa("Iga2Shin", e.speaker)).toBe(false)
+		-- 追手の組は、このステージの配置の部隊と、無限の追手の出し直しにある（Config の表の組）
+		expect(Config.Stats.TsuyosaKumi.Oite ~= nil).toBe(true)
+		expect(((Dankai.get("Iga2Shin") :: Dankai.Teigi).oiteMugen :: Dankai.OiteMugen).tsuyosa).toBe("Oite")
+		-- 追手の組の将（一の砦の追手・無限の追手の名の無い将・出し直した回の咲耶）に近づくたびに選ばれる。played は変わらない
+		local mada = shinTsuiju()
+		local played: { [string]: boolean } = {}
+		for _, jonin in { "KariOite1", "KariMugen2", "KariSakuya", "KariOite1" } do
+			local henka: Henka = { kikkake = "Soguu", jonin = jonin, tsuyosa = "Oite", kyori = 30, tsuiju = mada }
+			expect(shinDasu(henka, played)).toEqual({ "Iga2ShinOiteSoguu" })
+		end
+		expect(played).toEqual({})
+		expect(SenkyoSerifu.hasPending(SenkyoSerifu.entriesOf("Iga2Shin"), "Soguu", played)).toBe(true)
+		-- 追手として出し直した狐白に初めて近づいたら、狐白の初遭遇の一言（1 回だけ）が先で、ハヤテの行が後（表の順）
+		local kohaku: Henka = { kikkake = "Soguu", jonin = "KariKohaku", tsuyosa = "Oite", kyori = 30, tsuiju = mada }
+		expect(shinDasu(kohaku, played)).toEqual({ "Iga2ShinKohakuSoguu", "Iga2ShinOiteSoguu" })
+		expect(shinDasu(kohaku, played)).toEqual({ "Iga2ShinOiteSoguu" })
+		expect(played).toEqual({ Iga2ShinKohakuSoguu = true })
+		-- 組の無い将（最初の出会いの咲耶・七の砦の咲耶と狐白・岩爺）と、遠い追手では出ない
+		for _, jonin in { "KariSakuya", "KariSakuyaAto", "KariKohakuAto", "KariGanzi" } do
+			expect(shinIds({ kikkake = "Soguu", jonin = jonin, kyori = 10, tsuiju = mada })).toEqual({})
+		end
+		expect(shinIds({ kikkake = "Soguu", jonin = "KariOite1", tsuyosa = "Oite", kyori = 41, tsuiju = mada })).toEqual({})
+		-- #212 の狐白の一言（出撃の時。Dankai.luau の oiteMugen の serifu）は、発火の表に置かない別の行のまま
+		for _, each in SenkyoSerifu.entriesOf("Iga2Shin") do
+			expect(each.id == "Iga2ShinOiteMugen").toBe(false)
+		end
+		expect(Serifu.textOf("Iga2ShinOiteMugen")).toBe("逃げても無駄。兵はまだまだある。")
+	end
+)
+
+test(
+	"強さの組と繰り返しの行の誤り（相手が 2 つ・無い、遭遇でない行、ステージに無い組、物語の行）を見つける（#232）",
+	function()
+		local original = SenkyoSerifu.definitions.Iga2Shin
+		local broken = table.clone(original)
+		table.insert(broken, entry({ id = "ShikenTsujo", kikkake = "Soguu" }))
+		table.insert(broken, entry({ id = "ShikenTanshuku", kikkake = "Soguu", jonin = "KariGanzi", tsuyosa = "Oite" }))
+		table.insert(broken, entry({ id = "ShikenNagai", kikkake = "Kaishi", kurikaeshi = true }))
+		table.insert(broken, entry({ id = "ShikenKumiInai", kikkake = "Soguu", tsuyosa = "Inai" }))
+		table.insert(broken, entry({ id = "Iga2ShinKaishi7x", kikkake = "Soguu", tsuyosa = "Oite", kurikaeshi = true }))
+		Serifu.definitions.Iga2ShinKaishi7x = "仮"
+		Serifu.definitions.ShikenKumiInai = "仮"
+		(Serifu.monogatariIds :: any).Iga2ShinKaishi7x = true
+		SenkyoSerifu.definitions.Iga2Shin = broken
+		local problems = SenkyoSerifu.check()
+		SenkyoSerifu.definitions.Iga2Shin = original
+		Serifu.definitions.Iga2ShinKaishi7x = nil
+		Serifu.definitions.ShikenKumiInai = nil
+		(Serifu.monogatariIds :: any).Iga2ShinKaishi7x = nil
+		local joined = table.concat(problems, "\n")
+		local function has(fragment: string): boolean
+			return string.find(joined, fragment, 1, true) ~= nil
+		end
+		expect(has("ShikenTsujo） に近づく相手の条件（jonin か tsuyosa のどちらか 1 つ）が無い")).toBe(
+			true
+		)
+		expect(
+			has("ShikenTanshuku） に近づく相手の条件（jonin か tsuyosa のどちらか 1 つ）が無い")
+		).toBe(true)
+		expect(has("ShikenNagai） の tsuyosa と kurikaeshi は、遭遇（Soguu）の行にしか書けない")).toBe(
+			true
+		)
+		expect(has("ShikenKumiInai） の強さの組 Inai で出る部隊が、このステージに無い")).toBe(
+			true
+		)
+		expect(has("Iga2ShinKaishi7x） は繰り返し出す行なのに、物語の行")).toBe(true)
+		expect(#problems).toBe(5)
+		expect(SenkyoSerifu.check()).toEqual({})
+	end
+)

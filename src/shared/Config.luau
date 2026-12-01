@@ -2070,6 +2070,7 @@ export type SenkyoSerifuSection = {
 	OshiMargin: number,
 	SoguuKyori: number,
 	SesshokuKyori: number,
+	KurikaeshiMachi: number,
 }
 
 export type TaihiSerifuSection = {
@@ -9006,6 +9007,10 @@ local Config: Config = {
 		-- 出撃メンバーが、付いてくる人物（Dankai.luau の tsuiju）に初めて接触したとみなす水平の距離（スタッド。本人の依頼
 		-- 2026-11-24 の初接触の礼の一言。仮の値）。砦の範囲の半分（45）より内側で、遭遇（SoguuKyori）より近い
 		SesshokuKyori = 35,
+		-- 繰り返し出す行（SenkyoSerifu.luau の表の kurikaeshi。#232 の本人の依頼 2026-12-01 の、追手の将に近づいた時のハヤテの
+		-- 「追手にかまうな。逃げるぞ！」）を、前に出してから次に出すまで空ける秒数（PM判断 2026-12-01 の 45。同じ相手には
+		-- 1 回の出撃につき 1 回。KurikaeshiSerifu.luau）。無限の追手の出撃の間隔（OiteMugen 節の Kankaku 60）より短い
+		KurikaeshiMachi = 45,
 	},
 
 	-- 倒れた上忍本人の台詞（TaihiSerifu.luau。#125 の PM判断 2026-11-05 21:22）

@@ -28,7 +28,7 @@
 -- | Shutsugen | 上忍か首領 jonin が個体として姿を現した | jonin |
 -- | Saigo | 上忍 jonin の最終離脱が確定した（倒れた本人の台詞は TaihiSerifu.luau。ここはそれを受ける別の人の台詞） | jonin |
 -- | Tochaku | 途中で着く将 jonin が戦場に着いた（Stages.luau の tochaku） | jonin |
--- | Soguu | 出撃メンバーの誰かが、個体として出ている上忍か首領 jonin に SoguuKyori 以内まで近づいた（遭遇。#184 の PM判断（4））。着いただけ・個体が出ただけ（Shutsugen）では合わない | jonin |
+-- | Soguu | 出撃メンバーの誰かが、個体として出ている上忍か首領 jonin に SoguuKyori 以内まで近づいた（遭遇。#184 の PM判断（4））。着いただけ・個体が出ただけ（Shutsugen）では合わない。jonin の代わりに tsuyosa を置くと、その強さの組（Haichi.luau の部隊と Dankai.luau の oiteMugen の tsuyosa。追手の組など。#232）で出ている上忍の誰か | jonin か tsuyosa |
 -- | Sesshoku | 出撃メンバーの誰かが、付いてくる人物 hito（Dankai.luau の tsuiju）の体に SesshokuKyori 以内まで近づいた（接触。本人の依頼 2026-11-24 の初接触の礼の一言） | hito |
 -- | TairyokuHanbun | 上忍か首領 jonin か、付いてくる人物 hito（Dankai.luau の tsuiju。#199 の苦戦の一言）の体力が上限の HanbunRate を切った（倒れたときは除く） | jonin か hito |
 -- | Nokori | 戦闘の残り時間が seconds 秒を切った | seconds |
@@ -37,6 +37,9 @@
 --
 -- - 拠点は、honjin を true にすると軍 gun の本陣、shubi に上忍のキャラクター ID を置くと、配置でその上忍の部隊が始まる拠点
 --   （担当の拠点。令の守る拠点など）、kyoten に拠点 ID を置くとその拠点を指す
+-- - 遭遇（Soguu）の行は、kurikaeshi を true にすると、1 回のステージで何度でも出す（#232。played に書かない。近づいた将の
+--   1 回の出撃につき 1 回、前に出してから Config の KurikaeshiMachi 秒は出さない。絞るのは KurikaeshiSerifu.luau）。
+--   何度も出る行なので、物語の行（Serifu.luau の monogatariIds）にしない（check）
 -- - どのきっかけでも、zaisen に上忍のキャラクター ID を置くと、その上忍が最終離脱していないときだけ流れる（一時退避の間は
 --   戦場にいる扱い）。taijo に置くと、その上忍が最終離脱した後だけ流れる（アウンの生死で分かれる台詞。#184）
 -- - どのきっかけでも、kyotenGun に「拠点 ID = 軍」を置くと、発火したときに、置いた拠点の全部をその軍が持っているときだけ
@@ -103,6 +106,10 @@ export type Entry = {
 	kyoten: string?,
 	butaiJonin: string?,
 	jonin: string?,
+	-- 近づいた上忍の強さの組（Soguu。jonin の代わりに置く。Config.luau の Stats 節の TsuyosaKumi の組の名前。#232）
+	tsuyosa: string?,
+	-- true なら、繰り返し出す行（Soguu。#232。上のコメント）
+	kurikaeshi: boolean?,
 	-- 近づかれた付いてくる人物のキャラクター ID（Sesshoku）、体力が半分を切った付いてくる人物のキャラクター ID（TairyokuHanbun）
 	hito: string?,
 	-- この上忍が最終離脱していないときだけ流れる（キャラクター ID）
@@ -151,6 +158,8 @@ export type Henka = {
 	butaiJonin: string?,
 	-- 上忍か首領のキャラクター ID（Oshi・Hikei・Kishu・Gekiha・Shutsugen・TairyokuHanbun）
 	jonin: string?,
+	-- 近づいた上忍の今の強さの組（Soguu。組の行を見るときだけ入れる。#232）
+	tsuyosa: string?,
 	-- 倒れたのが首領か（Gekiha）
 	shuryo: boolean?,
 	-- 秘計 ID（Hikei）
@@ -481,6 +490,18 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "Atoza",
 			hyojo = "Ikari",
 		},
+		-- 追手の強さの組の将（一の砦の追手・無限の追手。出し直した回の咲耶と狐白も）に近づいた（#232 の本人の依頼 2026-12-01
+		-- 「敵追手とプレイヤーが出会った場合、ハヤテ『追手にかまうな。逃げるぞ！』って言わせて」）。追手の出撃 1 回につき 1 回で、
+		-- 前のこの行から 45 秒（Config の KurikaeshiMachi）は出さない。何度も出るので物語の行ではなく、
+		-- 物語の順の並びの後ろに置く
+		{
+			id = "Iga2ShinOiteSoguu",
+			kikkake = "Soguu",
+			tsuyosa = "Oite",
+			kurikaeshi = true,
+			speaker = "Hayate",
+			hyojo = "Ikari",
+		},
 	},
 	-- 試験用ステージ。どのきっかけも1本ずつ確かめられるよう、伊賀第1ステージの台本のきっかけを試験用の上忍と首領に置き換えた。
 	-- 味方軍は首領ハヤテと上忍3（西の Mikata1）、敵軍は首領と上忍1（中央の Teki1）・上忍2（東の Teki2）
@@ -714,7 +735,11 @@ function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): bool
 		return entry.jonin == henka.jonin
 	elseif kikkake == "Soguu" then
 		local kyori = henka.kyori
-		return entry.jonin == henka.jonin and kyori ~= nil and kyori <= p.SoguuKyori
+		-- 将の行は jonin、強さの組の行は tsuyosa で合わせる（片方だけを置く。#232）
+		local au = if entry.tsuyosa ~= nil
+			then entry.jonin == nil and entry.tsuyosa == henka.tsuyosa
+			else entry.jonin == henka.jonin
+		return au and kyori ~= nil and kyori <= p.SoguuKyori
 	elseif kikkake == "Sesshoku" then
 		local kyori = henka.kyori
 		return entry.hito ~= nil and entry.hito == henka.hito and kyori ~= nil and kyori <= p.SesshokuKyori
@@ -792,9 +817,12 @@ end
 
 -- pick で選んだ台詞 picked を出したことにして（played を書き換える）、送る台詞を返す。habuku なら（直接の最終撃破で討ち取りの
 -- 台詞が出る撃破の Gekiha。Uchitori.habuku）どれも送らない。出したことにするので、省いた台詞は後の撃破でも出ない
+-- 繰り返し出す行（kurikaeshi。#232）は played に書かない（次に出せるかは KurikaeshiSerifu.luau が決める）
 function SenkyoSerifu.dasu(picked: { Entry }, played: { [string]: boolean }, habuku: boolean?): { Entry }
 	for _, entry in picked do
-		played[entry.id] = true
+		if not entry.kurikaeshi then
+			played[entry.id] = true
+		end
 	end
 	return if habuku then {} else picked
 end
@@ -830,7 +858,7 @@ local REQUIRED: { [Kikkake]: { string } } = {
 	Shutsugen = { "jonin" },
 	Saigo = { "jonin" },
 	Tochaku = { "jonin" },
-	Soguu = { "jonin" },
+	Soguu = {},
 	Sesshoku = { "hito" },
 	TairyokuHanbun = {},
 	Nokori = { "seconds" },
@@ -873,6 +901,18 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 	local haichi = Haichi.get(stage.id)
 	for _, kyoten in if haichi then haichi.kyoten else {} do
 		haichiKyoten[kyoten.id] = true
+	end
+	-- ステージで上忍が出る強さの組（配置の部隊の組と、無限の追手が出し直す組。tsuyosa の組を確かめる。#232）
+	local tsuyosaAru: { [string]: boolean } = {}
+	for _, butai in if haichi then haichi.butai else {} do
+		if butai.tsuyosa then
+			tsuyosaAru[butai.tsuyosa] = true
+		end
+	end
+	local dankai = Dankai.get(stage.id)
+	local oiteMugen = if dankai then dankai.oiteMugen else nil
+	if oiteMugen and oiteMugen.tsuyosa then
+		tsuyosaAru[oiteMugen.tsuyosa] = true
 	end
 	-- ステージに出る人（NPC と、そのストーリーのクランの操作キャラクターと、付いてくる人物）か
 	local function appears(id: string): boolean
@@ -930,6 +970,30 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 		end
 		if entry.kikkake == "Gekiha" and entry.jonin == nil and entry.gun == nil then
 			table.insert(problems, `{where} に倒れる上忍の条件（jonin か gun）が無い`)
+		end
+		if entry.kikkake == "Soguu" and (entry.jonin == nil) == (entry.tsuyosa == nil) then
+			table.insert(
+				problems,
+				`{where} に近づく相手の条件（jonin か tsuyosa のどちらか 1 つ）が無い`
+			)
+		end
+		if entry.kikkake ~= "Soguu" and (entry.tsuyosa ~= nil or entry.kurikaeshi ~= nil) then
+			table.insert(
+				problems,
+				`{where} の tsuyosa と kurikaeshi は、遭遇（Soguu）の行にしか書けない`
+			)
+		end
+		if entry.tsuyosa ~= nil and not tsuyosaAru[entry.tsuyosa] then
+			table.insert(
+				problems,
+				`{where} の強さの組 {entry.tsuyosa} で出る部隊が、このステージに無い（Haichi.luau の部隊か Dankai.luau の oiteMugen の tsuyosa）`
+			)
+		end
+		if entry.kurikaeshi and Serifu.isMonogatari(entry.id) then
+			table.insert(
+				problems,
+				`{where} は繰り返し出す行なのに、物語の行（Serifu.luau の monogatariIds）になっている`
+			)
 		end
 		if entry.hito ~= nil and not tsuiju[entry.hito] then
 			table.insert(

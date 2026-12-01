@@ -108,6 +108,9 @@ local definitions: { [string]: string } = {
 	-- 「出撃のときにこはくのセリフで『逃げても無駄。兵はまだまだある』みたいなセリフを吐かせて」。咲耶が出る回も狐白が言う）。
 	-- 出撃のたびに出るので、物語の行（monogatariIds）には入れない
 	Iga2ShinOiteMugen = "逃げても無駄。兵はまだまだある。",
+	-- 追手の将（追手の強さの組。SenkyoSerifu.luau の Iga2ShinOiteSoguu）に近づいた時の、ハヤテの一言（#232 の本人の依頼
+	-- 2026-12-01）。追手の出撃のたびに出るので、物語の行（monogatariIds）には入れない
+	Iga2ShinOiteSoguu = "追手にかまうな。逃げるぞ！",
 	-- 苦戦の一言（囲まれている 4 人が、助けられる前に体力の半分を切ったときに 1 回ずつ。早く助ければ出ない）
 	Iga2ShinKusenRei = "くっ…この数、一人では…！",
 	Iga2ShinKusenYui = "巻物は渡さない…！ でも、もう持たない…！",

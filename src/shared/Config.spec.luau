@@ -3052,6 +3052,7 @@ local SNAPSHOT = {
 		OshiMargin = 5,
 		SoguuKyori = 40,
 		SesshokuKyori = 35,
+		KurikaeshiMachi = 45,
 	},
 	TaihiSerifu = {
 		MachiMax = 8.5,
