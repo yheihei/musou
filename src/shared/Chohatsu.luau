@@ -42,6 +42,7 @@ function Chohatsu.targetsOf(
 	local result = {}
 	local inRange = 0
 	for _, candidate in candidates do
+		-- 首領には挑発が効かない。この差は残す（PM の仮の判断 2026-12-01 #226。倒れると負けの将を釣り出させない）
 		if candidate.gun == gun or candidate.shuryo or candidate.defeated then
 			continue
 		end

@@ -121,7 +121,9 @@ local GUARD_ACTIONS: { [string]: boolean } = {
 	GuardHit = true,
 }
 
--- ガードを押している間のガードの最中に、正面から来たガードで防げる攻撃か
+-- ガードを押している間のガードの最中に、正面から来たガードで防げる攻撃か。
+-- 下忍の斬りは、プレイヤーはここで防げる。将と付いてくる人物は防がない（TekiGuard.fusegeru。種類の無い当たり）。この差は残す
+-- （PM の仮の判断 2026-12-01 #226。「下忍の斬りで将を止めない」（#99 の PM判断 2026-10-30）と同じ向き）
 function Damage.isGuarded(defender: Defender, attack: Attack): boolean
 	if attack.guardable == false or defender.action == nil or not GUARD_ACTIONS[defender.action] then
 		return false
@@ -225,6 +227,8 @@ function Damage.resolve(defender: Defender, attack: Attack, now: number): Outcom
 		end
 	elseif reaction == "Knockback" or reaction == "Launch" then
 		outcome.action = "Down"
+		-- ダウンと起き上がりの間の無敵はプレイヤーだけ（この判定はプレイヤーの被ダメージにだけ使う）。将は倒れている間も当たる。
+		-- この差は残す（PM の仮の判断 2026-12-01 #226。敵への追い打ちは残す）
 		outcome.invulnerableUntil = now
 			+ ActionState.duration(Config.Action.Down)
 			+ ActionState.duration(Config.Action.GetUp)

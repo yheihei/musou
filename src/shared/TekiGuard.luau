@@ -54,7 +54,9 @@ function TekiGuard.kaikyuOf(params: Params, id: string, shuryo: boolean): Kaikyu
 	return if params.Namae[id] then "Namae" else "Ippan"
 end
 
--- 種類 kogeki（Attack・ChargeKogeki・GuardCounter・Ougi・Hikei）の当たりを防げるか。種類の無い当たり（毒・データの戦い・下忍の斬り）は防がない
+-- 種類 kogeki（Attack・ChargeKogeki・GuardCounter・Ougi・Hikei）の当たりを防げるか。種類の無い当たり（毒・データの戦い・下忍の斬り）は防がない。
+-- 下忍の斬りを、プレイヤーはガードできる（Damage.isGuarded）が、将と付いてくる人物はガードしない。この差は残す
+-- （PM の仮の判断 2026-12-01 #226。「下忍の斬りで将を止めない」（#99 の PM判断 2026-10-30）と同じ向き）
 function TekiGuard.fusegeru(params: Params, kogeki: string?): boolean
 	return kogeki ~= nil and params.Fusegu[kogeki] == true
 end

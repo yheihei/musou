@@ -873,7 +873,9 @@ local function removePoisonLook(enemy: Enemy)
 	end
 end
 
--- 毒の間なら、間隔ごとに毒のダメージを与える。毒が切れたら見た目を外す
+-- 毒の間なら、間隔ごとに毒のダメージを与える。毒が切れたら見た目を外す。
+-- 下忍の体の毒は時間（untilTime）で数える。将は回数で数える（JoninService.poison。時刻の足し算の誤差で回数がぶれないよう）。
+-- 数え方の差は残す（PM の仮の判断 2026-12-01 #226）
 local function updatePoison(enemy: Enemy, now: number)
 	local poison = enemy.poison
 	if not poison then
@@ -2502,7 +2504,9 @@ local function onEnemyDied(enemy: Enemy)
 end
 
 -- 奈落に落ちた体（飛んでいる体は Hanno が、歩いて落ちた体は sweepFallen が呼ぶ）。倒れたことにして
--- （倒れたときの処理は1回だけ）、倒れた姿を見せずにすぐプールへ返す（部品が消えていれば壊す）
+-- （倒れたときの処理は1回だけ）、倒れた姿を見せずにすぐプールへ返す（部品が消えていれば壊す）。
+-- 奈落の扱いは 3 通りのまま残す（PM の仮の判断 2026-12-01 #226。将を落として倒す近道を作らない）。下忍とプレイヤーは倒れ、
+-- 将は無傷で戻り（JoninKotaiService の onFell）、付いてくる人物は体力のまま出直す（TsuijuService の onFell）
 local function onFell(enemy: Enemy)
 	if enemies[enemy.model] == enemy then
 		local rig = rigs[enemy.model]

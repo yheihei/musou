@@ -666,7 +666,8 @@ function JoninService.poison(id: string, attacker: Player?): boolean
 	if not jonin or Jonin.isDefeated(jonin) then
 		return false
 	end
-	-- 時刻の足し算の誤差で回数がぶれないよう、回数で数える
+	-- 時刻の足し算の誤差で回数がぶれないよう、回数で数える。下忍の体は時間で数える（EnemyService.poison の untilTime）。
+	-- 数え方の差は残す（PM の仮の判断 2026-12-01 #226）
 	local ticks = math.max(math.round(Config.Poison.Duration / Config.Poison.Interval), 1)
 	local current = poisonOf[id]
 	if current then
@@ -820,7 +821,8 @@ function JoninService.doshinHomeOf(id: string, home: Jonin.Point): (number, numb
 end
 
 -- 上忍の目的地を差し替える（秘計の挑発）。mokutekichi は今の目的地を返す関数で、nil を返したら今の位置にとどまる。
--- 差し替えている間は部隊に追従せず、目的地へ歩く。首領と、いないか倒れた上忍は差し替えずに false
+-- 差し替えている間は部隊に追従せず、目的地へ歩く。首領と、いないか倒れた上忍は差し替えずに false。
+-- 首領に挑発が効かない差は残す（PM の仮の判断 2026-12-01 #226。倒れると負けの将を釣り出させない。Chohatsu.targetsOf も同じ）
 function JoninService.overrideMokutekichi(id: string, mokutekichi: () -> Jonin.Point?): boolean
 	local jonin = find(id)
 	if not jonin or jonin.shuryo or Jonin.isDefeated(jonin) then
@@ -2170,9 +2172,9 @@ local function registerDebugCommands()
 				end
 				local tsugi: { number }? = nil
 				if ikisaki then
-					-- データの歩きと同じ決まり（首領は落石の岩を見ない。挑発・部隊へ戻る・拠点へ歩く上忍は見る）
-					local gun = if jonin.shuryo then nil else jonin.gun
-					local tx, tz = MichiShohekiService.nextPoint(x, z, ikisaki.x, ikisaki.z, gun)
+					-- データの歩き・個体の戻る歩きと同じ決まり（挑発・部隊へ戻る・拠点へ歩く上忍も、戻る位置へ歩く首領も、自分の軍を
+					-- 止める落石の岩を見る。首領は #226 の PM判断 2026-12-01。前は首領だけ見なかった）
+					local tx, tz = MichiShohekiService.nextPoint(x, z, ikisaki.x, ikisaki.z, jonin.gun)
 					tsugi = { round(tx), round(tz) }
 				end
 				local todomaru = kirihanashi or (if jonin.butai then nil else strandedAt[jonin.id])

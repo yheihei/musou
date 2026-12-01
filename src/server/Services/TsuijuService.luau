@@ -637,7 +637,9 @@ local function dasu(kiroku: Kiroku, aite: BasePart?, now: number)
 			shuryo = false,
 			hone = hone,
 			hankei = KARADA_RADIUS,
-			-- 飛ばされて奈落へ落ちた体は消す（次の見直しが出し直す。体力は記録のまま）
+			-- 飛ばされて奈落へ落ちた体は消す（次の見直しが出し直す。体力は記録のまま）。
+			-- 下忍とプレイヤーは奈落で倒れ、将は無傷で戻る（JoninKotaiService の onFell）。奈落の扱いの 3 通りの差は残す
+			-- （PM の仮の判断 2026-12-01 #226。将を落として倒す近道を作らない）
 			onFell = function()
 				model:Destroy()
 			end,

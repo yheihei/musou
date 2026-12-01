@@ -43,7 +43,8 @@ function PartySize.heiryokuOf(base: number, count: number, params: Params?): num
 	return math.floor(base * PartySize.multiplier(p.Heiryoku, count) + 0.5)
 end
 
--- 人数 count で出撃したときの、上忍と首領の能力値の補正。敵軍だけ体力の最大を上げ、味方軍は空
+-- 人数 count で出撃したときの、上忍と首領の能力値の補正。敵軍だけ体力の最大を上げ、味方軍は空。
+-- 体力の補正を敵軍だけにする差は残す（PM の仮の判断 2026-12-01 #226。理由は未記録）
 function PartySize.modifiersOf(gun: Gun.Gun, count: number, params: Params?): { Stats.Modifier }
 	if gun ~= "Tekigun" then
 		return {}
