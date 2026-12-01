@@ -1272,7 +1272,8 @@ end
 -- 後も、間隔が空いていれば一番近い個体へ向き、下忍の攻撃のモーションを流して、斬る瞬間にまだ届けばダメージを与える。
 -- 攻撃した人を渡さないので、プレイヤーの撃破数には数えない。歩いている間は向きを変えない（歩く向きのまま振る）。
 -- 相手は aiteList（助けた後の独立した軍団の人物は、敵軍の将の個体も）。将への威力は Shinro の ShoDamage で、将の防御で
--- 軽減する（JoninService.damage。当たった反応は起こさない）
+-- 軽減する（JoninService.damage。当たった反応は起こさない）。型と同じく、将の残りの体力を 1 より下へ減らさない
+-- （Tsuiju.shoHeDamageOf。とどめはプレイヤーに残す。#214）
 local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 	-- 型で戦う人物（骨の体だけ。型のモーションは骨の体のもの）は、単発の攻撃の代わりに型を出す（#206・#207）
 	if karada.hone and kataGakari.surukaOf(kiroku.hito.id) then
@@ -1353,15 +1354,17 @@ local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 			if not Tsuiju.todokuka(there.X - now2.X, there.Z - now2.Z, radius) then
 				return
 			end
-			local amount, taoshita =
-				JoninService.damage(sho, Config.Tsuiju.Shinro.ShoDamage, nil, nil, "Hito:" .. kiroku.hito.id)
+			-- とどめは刺さない（型と同じ決まり。斬る瞬間の体力で決める。残りが 1 以下なら当てない）
+			local jonin = JoninService.get(sho)
+			local ryo = if jonin then Tsuiju.shoHeDamageOf(jonin.health, Config.Tsuiju.Shinro.ShoDamage) else 0
+			if ryo <= 0 then
+				return
+			end
+			local amount = JoninService.damage(sho, ryo, nil, nil, "Hito:" .. kiroku.hito.id)
 			if amount > 0 then
 				kiroku.atari += 1
 				kiroku.shoAtari += 1
 				kiroku.shoDamage += amount
-				if taoshita then
-					kiroku.gekiha += 1
-				end
 			end
 			return
 		end

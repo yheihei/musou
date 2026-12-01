@@ -145,6 +145,7 @@ local Stages = require(ReplicatedStorage.Shared.Stages)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Tanki = require(ReplicatedStorage.Shared.Tanki)
 local TankiSenjo = require(ReplicatedStorage.Shared.TankiSenjo)
+local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local HaichiService = require(script.Parent.HaichiService)
@@ -1758,15 +1759,26 @@ end
 -- PM判断 2026-10-23 13:45）。個体どうしの1撃と同じく、部隊の士気・支配エリアと軍の強さ（Kotaisen.strengthOf）に、上忍の軍全体の
 -- 士気との差の倍率を掛ける。軽減と体力の減りは damage が受け持つ。上忍か部隊がいないか、上忍が倒れていれば nil。
 -- 付いてくる人物の部隊（ButaiService.goeiOf。Stages.luau の goeiButai のステージにだけある）の下忍は、人物の 1 撃と同じ小さい
--- 決まった威力（Tsuiju 節の Shinro の GoeiHeiShoDamage。#159 の PM判断 2026-11-29 20:11。将を倒す主役はプレイヤーのまま）
+-- 決まった威力（Tsuiju 節の Shinro の GoeiHeiShoDamage。#159 の PM判断 2026-11-29 20:11。将を倒す主役はプレイヤーのまま）で、
+-- 人物の型・単発の攻撃と同じく将の残りの体力を 1 より下へ減らさない（Tsuiju.shoHeDamageOf。とどめはプレイヤーに残す。#214）。
+-- 残りが 1 以下なら nil（当てない。斬りは空振りになり、光・音・のけぞりも出さない）。軍団の部隊と砦の守備の下忍の 1 撃は
+-- 今までどおりとどめを刺せる。同行する首領の直属の部隊（部隊の主が同じ軍の将。TsuijuService の dokoButaiSusumeru）も、
+-- 味方軍の将の側なので今までどおり（小さい威力のままで、とどめは刺せる）
 function JoninService.semeDamageOf(id: string, butaiId: string): number?
 	local jonin = find(id)
 	local butai = ButaiService.get(butaiId)
 	if not jonin or not butai or Jonin.isDefeated(jonin) then
 		return nil
 	end
-	if ButaiService.goeiOf(butaiId) ~= nil then
-		return Config.Tsuiju.Shinro.GoeiHeiShoDamage
+	local goei = ButaiService.goeiOf(butaiId)
+	if goei ~= nil then
+		local power = Config.Tsuiju.Shinro.GoeiHeiShoDamage
+		local nushi = find(goei)
+		if nushi and nushi.gun == butai.gun then
+			return power
+		end
+		local ryo = Tsuiju.shoHeDamageOf(jonin.health, power)
+		return if ryo > 0 then ryo else nil
 	end
 	return Tanki.semeDamage({
 		heisu = butai.heisu,

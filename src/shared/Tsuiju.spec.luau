@@ -4,6 +4,7 @@ local Characters = require("./Characters")
 local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Gundan = require("./Gundan")
+local Stats = require("./Stats")
 local Tsuiju = require("./Tsuiju")
 local testkit = require("@testkit")
 
@@ -1130,6 +1131,47 @@ test(
 		expect(Tsuiju.shoHeDamageOf(0, ryo)).toBe(0)
 		-- 型の威力（首領の攻撃力 × 2 など）を将へは渡さない: 渡すのはいつも ShoDamage 以下
 		expect(Tsuiju.shoHeDamageOf(1500, ryo) <= ryo).toBe(true)
+	end
+)
+
+test(
+	"とどめを刺さない側（人物の型・単発の攻撃・人物の部隊の下忍）の威力は、受け口の軽減と下限を通しても将を倒さない（#214）",
+	function()
+		-- 受け口（Jonin.damageOf）と同じ計算: 防御で軽減し（下限は MinDamage）、今の体力で切る
+		local function nokori(health: number, damage: number, defense: number): number
+			local ryo = Tsuiju.shoHeDamageOf(health, damage)
+			if ryo <= 0 then
+				return health
+			end
+			return health - math.min(Stats.damage(1, ryo, defense), health)
+		end
+		-- 下限が 1 を超えると、体力 1〜2 の将に下限の威力が入って倒れる
+		expect(Config.Stats.MinDamage <= 1).toBe(true)
+		local tairyokuList = { 0.25, 1, 1.0001, 1.5, 1.999, 2, 2.6, 3, 3.5, 4, 7.25, 600, 1500 }
+		for _, damage in { params.Shinro.ShoDamage, params.Shinro.GoeiHeiShoDamage } do
+			for _, defense in { 0, 12, 14.4, 200 } do
+				for _, health in tairyokuList do
+					local ato = nokori(health, damage, defense)
+					-- 倒れない
+					expect(ato > 0).toBe(true)
+					-- 減らしすぎない（渡す威力はいつもの小さい威力まで）
+					expect(health - ato <= math.max(damage, Config.Stats.MinDamage)).toBe(true)
+					-- 体力 2 以上からは 1 より下へ行かない。もう 1 以下なら減らない
+					if health >= 2 then
+						expect(ato >= 1).toBe(true)
+					elseif health <= 1 then
+						expect(ato).toBe(health)
+					end
+				end
+				-- 打ち続けても倒れない（体力 20 から 100 回）
+				local health = 20
+				for _ = 1, 100 do
+					health = nokori(health, damage, defense)
+				end
+				expect(health > 0).toBe(true)
+				expect(health <= 1).toBe(true)
+			end
+		end
 	end
 )
 

@@ -304,9 +304,15 @@ function Tsuiju.kataAiteOf(hx: number, hz: number, mato: { Mato }, params: Confi
 	return best, bestKyori
 end
 
--- 型の当たりが敵軍の将（上忍・首領）に入ったときに渡す威力。いつもの小さい威力 damage（Shinro の ShoDamage）のままで、
--- 将の残りの体力 health を 1 より下へは減らさない（とどめはプレイヤーに残す。#197 の本人の判断 2026-11-29「味方は加勢、
--- とどめはプレイヤー」、#206・#207）。もう 1 以下なら 0（当てない）
+-- とどめを刺さない側の当たりが、敵軍の将（上忍・首領）に入ったときに渡す威力（防御で軽減する前）。とどめを刺さない側は
+-- 付いてくる人物の型・単発の攻撃（TsuijuService）と、その人物の部隊の下忍の 1 撃（JoninService.semeDamageOf）の 3 つで、
+-- とどめの扱いはここだけで決める（#214 の PM判断。#197 の本人の判断 2026-11-29「味方は加勢、とどめはプレイヤー」、
+-- #206・#207）。いつもの小さい威力 damage（Shinro の ShoDamage・GoeiHeiShoDamage）のままで、将の残りの体力 health を
+-- 1 より下へ減らす分は渡さない。もう 1 以下なら 0（当てない。呼ぶ側は被ダメージの受け口を呼ばず、光・音・反応も出さない）。
+-- 受け口の軽減（Stats.damage）は渡した威力を増やさず、下限は Stats 節の MinDamage 1 なので、この威力で将は倒れない
+-- （体力が 1〜2 の間の端数のときだけ、下限の 1 で 1 より下の端数まで減る。0 にはならない）。
+-- 味方軍の将の加勢と味方軍の部隊（軍団の部隊・砦の守備・同行する首領の直属の部隊）の下忍の 1 撃、画面の外のデータの戦いは
+-- ここを通らない（とどめを刺せる）
 function Tsuiju.shoHeDamageOf(health: number, damage: number): number
 	return math.max(math.min(damage, health - 1), 0)
 end
