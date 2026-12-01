@@ -495,13 +495,14 @@ test(
 )
 
 test(
-	"咲耶か狐白が出る時の台詞は狐白の一言で、黙らせる人物の台本の一言。出撃のたびに出るので物語の行ではない（#212）",
+	"咲耶か狐白が出る時の台詞は狐白の一言で、台本が書いた一言。出撃のたびに出るので物語の行ではない（#212）",
 	function()
 		local serifu = TEIGI.serifu :: { speaker: string, hyojo: string, id: string }
 		expect(serifu.speaker).toBe("KariKohaku")
 		expect(serifu.id).toBe("Iga2ShinOiteMugen")
 		expect(Serifu.textOf(serifu.id)).toBe("逃げても無駄。兵はまだまだある。")
-		expect(Stages.mugonKa("Iga2Shin", serifu.speaker)).toBe(true)
+		-- 狐白はもう黙らせていない（#229 の PM判断 2026-12-01）。台本の一言の印は残してあるので、黙らせても置ける行のまま
+		expect(Stages.mugonKa("Iga2Shin", serifu.speaker)).toBe(false)
 		expect(Serifu.mugonGaIeru(serifu.id)).toBe(true)
 		expect(Serifu.isMonogatari(serifu.id)).toBe(false)
 		-- 戦闘中の台詞の枠に出る長さ
@@ -547,10 +548,20 @@ test("表の誤りを見つける", function()
 	expect(#tameshi(function(t)
 		t.namae = { "TekiSakuya", "TekiKohaku", "TekiGanzi" }
 	end)).toBe(1)
-	-- 黙らせる人物に、台本の一言でない行は言わせない
-	expect(#tameshi(function(t)
+	-- 黙らせる人物に、台本の一言でない行は言わせない。黙らせる人物を置いたステージは今は無い（#229 の PM判断 2026-12-01）ので、
+	-- 仕組みを確かめる間だけ置く。置かなければ誤りにしない
+	local kohakuNiIwaseru = function(t: Dankai.OiteMugen)
 		t.serifu = { speaker = "KariKohaku", hyojo = "Tsujo", id = "Iga2ShinKaishi7" }
-	end)).toBe(1)
+	end
+	local stage = Stages.get("Iga2Shin") :: Stages.Stage
+	expect(stage.mugon).toBe(nil)
+	expect(#tameshi(kohakuNiIwaseru)).toBe(0)
+	stage.mugon = { "KariKohaku" }
+	local damaraseta = tameshi(kohakuNiIwaseru)
+	local daihon = OiteMugen.check(SETTEI)
+	stage.mugon = nil
+	expect(#damaraseta).toBe(1)
+	expect(daihon).toEqual({})
 	-- 元に戻っている
 	expect(OiteMugen.check(SETTEI)).toEqual({})
 	-- 兵数の表に、枠でない部隊は置けない

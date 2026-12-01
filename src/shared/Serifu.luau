@@ -97,7 +97,7 @@ local definitions: { [string]: string } = {
 	-- 残した行は本人が清書した台本「2. 伊賀の城 炎上」のとおりで、Kaishi2・Kaishi7・Shurai2 と Kusen・GobanGekiha・Kyushutsu の
 	-- 行は、本人が案として見た文（清書で替わることがある）。句読点・空白・「...」と「…」の使い分けも原文のまま。きっかけと
 	-- 話者は SenkyoSerifu.luau の Iga2Shin、脱出の締めは Ketchaku.luau の stageShime、写しは docs/map/iga-2.md）。
-	-- 開始の狐白の一言（Kaishi3）は、黙らせる人物に台本が書いた 1 行（mugonGaIeru）
+	-- 開始の狐白の一言（Kaishi3）は、台本が書いた 1 行（mugonGaIeru。ステージで黙らせる人物にしても置ける行）
 	Iga2ShinKaishi2 = "風魔だけでなく甲賀の忍びまで…！ どういうつもりだ、咲耶！ 狐白！",
 	Iga2ShinKaishi3 = "滅びの術の巻物...出しなさい...",
 	Iga2ShinKaishi7 = "令さまたちが城のあちこちで囲まれている！ 一人ずつ救い出せ！",
@@ -152,6 +152,14 @@ local definitions: { [string]: string } = {
 	TaihiFuma3 = "隊をまとめて出直す",
 	SaigoFuma1 = "兵が尽きたか…。ここまでだ",
 	SaigoFuma2 = "これ以上は戦えん…。戦場を離れる",
+	-- 人物の組（TaihiSerifu.luau の組を人物で引く。#229）。岩爺と咲耶は、一時退避でも最終離脱でも元気なく同じ文を言う
+	-- （本人の依頼 2026-12-01「二人とも、元気なく『一時撤退する...』って言わせてね」。「...」は本人の言葉のまま）。
+	-- 文は同じでも、一時退避と最終離脱で ID を分ける（順番待ちの扱いが違う。TaihiSerifu.luau の先頭）。人物ごとに直せるよう、
+	-- 2 人の ID も分ける
+	TaihiGanzi1 = "一時撤退する...",
+	SaigoGanzi1 = "一時撤退する...",
+	TaihiSakuya1 = "一時撤退する...",
+	SaigoSakuya1 = "一時撤退する...",
 }
 
 Serifu.definitions = definitions
@@ -247,7 +255,8 @@ end
 
 -- ステージで黙らせる人物（Stages.luau の mugon）に、台本が書いた一言の台詞 ID（本人の改稿 2026-11-24。開始の狐白
 -- 「滅びの術の巻物...出しなさい...」と、同じ日の本人の依頼の、狐白に初めて近づいたときの「邪魔。どいて。」）。黙らせるのは
--- 倒れたときの汎用の台詞と退避・撤退の札で、台本の行はここに書いて出す
+-- 倒れたときの台詞で、台本の行はここに書いて出す。今は黙らせる人物を置いたステージが無い（#229 で伊賀2 の新しい配置の
+-- 咲耶・狐白を外した）ので、どの行も置ける。仕組みは残す
 local MUGON_NO_HITOKOTO: { [string]: boolean } = {
 	Iga2ShinKaishi3 = true,
 	Iga2ShinKohakuSoguu = true,

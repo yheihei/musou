@@ -1,4 +1,5 @@
 --!strict
+local Characters = require("./Characters")
 local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Haichi = require("./Haichi")
@@ -778,8 +779,16 @@ test(
 		table.insert(broken, entry({ id = "ShikenTanshuku", kikkake = "Dankai", dan = "Nanika", speaker = "KariRei" }))
 		table.insert(broken, entry({ id = "ShikenNagai", kikkake = "Kaishi", speaker = "KariSakuya" }))
 		SenkyoSerifu.definitions.Iga2Shin = broken
+		-- 黙らせる人物を置いたステージは今は無い（#229 の PM判断 2026-12-01 で伊賀2 の新しい配置の咲耶・狐白を外した）ので、
+		-- 仕組みを確かめる間だけ置く。置かなければ、咲耶を話者にした行は誤りにならない
+		local stage = Stages.get("Iga2Shin") :: Stages.Stage
+		expect(stage.mugon).toBe(nil)
+		local okanai = SenkyoSerifu.check()
+		stage.mugon = { "KariSakuya", "KariKohaku" }
 		local problems = SenkyoSerifu.check()
+		stage.mugon = nil
 		SenkyoSerifu.definitions.Iga2Shin = original
+		expect(#okanai).toBe(2)
 		local joined = table.concat(problems, "\n")
 		local function has(fragment: string): boolean
 			return string.find(joined, fragment, 1, true) ~= nil
@@ -1244,7 +1253,7 @@ test(
 )
 
 test(
-	"伊賀2 の新しい配置の行は、どれも物語の行で、話者はハヤテと付いてくる 4 人とアトザ。黙らせる 3 人は台本が書いた狐白の一言だけ。段と拠点は段階の目標と配置にある（#159・#199）",
+	"伊賀2 の新しい配置の行は、どれも物語の行で、話者はハヤテと付いてくる 4 人とアトザ。敵の 3 人（咲耶・狐白・岩爺）の行は台本が書いた狐白の一言だけ。段と拠点は段階の目標と配置にある（#159・#199）",
 	function()
 		local teigi = Dankai.get("Iga2Shin") :: Dankai.Teigi
 		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
@@ -1263,6 +1272,7 @@ test(
 		expect(#entries).toBe(20)
 		-- 開発の仮の文（本人の原稿待ち。台本との照合から外す）は、セリフの見直しで足した 1 行だけ
 		local KARI_GYO: { [string]: boolean } = { Iga2ShinShurai4 = true }
+		local TEKI_SANNIN: { [string]: boolean } = { KariSakuya = true, KariKohaku = true, KariGanzi = true }
 		local washa: { [string]: number } = {}
 		local mugonGyo = {}
 		local kusen: { string } = {}
@@ -1270,9 +1280,11 @@ test(
 			-- 仮の行ではなく、待ちが重なっても押し出さず早送りもしない
 			expect(e.kari).toBe(if KARI_GYO[e.id] then true else nil)
 			expect(Serifu.isMonogatari(e.id)).toBe(true)
-			-- 話者はハヤテか付いてくる人物（4 人とアトザ）。黙らせる人物（咲耶・狐白・岩爺）は、台本が書いた一言（開始の狐白と、
-			-- 初めて近づいたときの狐白。本人の改稿と依頼 2026-11-24）だけ
-			if Stages.mugonKa("Iga2Shin", e.speaker) then
+			-- 話者はハヤテか付いてくる人物（4 人とアトザ）。敵の 3 人（咲耶・狐白・岩爺）の行は、台本が書いた一言（開始の狐白と、
+			-- 初めて近づいたときの狐白。本人の改稿と依頼 2026-11-24）だけ。倒れた時の台詞は TaihiSerifu の人物の組（#229）で、
+			-- この表には置かない。3 人はもう黙らせていない（Stages.luau の mugon を外した）ので、人物で見分ける
+			expect(Stages.mugonKa("Iga2Shin", e.speaker)).toBe(false)
+			if TEKI_SANNIN[Characters.honninOf(e.speaker)] then
 				expect(Serifu.mugonGaIeru(e.id)).toBe(true)
 				table.insert(mugonGyo, `{e.id}:{e.speaker}`)
 			else

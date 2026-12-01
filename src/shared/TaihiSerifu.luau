@@ -9,9 +9,19 @@
 -- - SenkyoSerifu の「1回のステージで1回だけ」は使わない。再起の後の次の退避でも1本出し、話者の直前の文を避けて別の候補を出す。
 --   同じ組を使う上忍が続いても同じ文が続かないよう、組で最後に出た文もできれば避ける
 -- - 予備兵なしの一時退避（Fuka）は戻れるとは限らないので、戻ると約束する文（modoru）を選ばない（GundanNotice の Fuka と同じ扱い）
--- - ステージで黙らせる人物（Stages.luau の mugon。伊賀2 の新しい配置の、最初の出会いの咲耶・狐白）は、組があっても
---   出さない（erabu の mugon）。岩爺と、七の砦の 2 度目・十一の砦の罠の出会いは黙らせず、倒れた時に組の台詞を言う
---   （#224 の PM判断 2026-11-30「黙らせるのは撤退の札だけ」。退避・撤退の札は Stages.luau の tettaiFudaNashi で別に止める）
+-- - 組は人物で引く（kumiNameOf。Characters.honninOf。#229 の PM判断 2026-12-01、本人「共通部品を使いつつ、セリフを
+--   カスタマイズできるようにしといて」）。同じ人物の別の出会いとして ID を分けた役（伊賀2 の新しい配置の七の砦・十一の砦の
+--   岩爺など）は、最初の出会いの ID の組を使うので、出会いを足しても KUMI_OF に書き足さない。人物の台詞を変えるときは、
+--   KUMI に人物の組を足して KUMI_OF の人物の行をそこへ向けるだけ（選ぶ・並べる・捨てる処理は共通のまま）。
+--   直前の文と最終離脱の記憶は、今までどおり出会いの ID ごと
+-- - 文を本人の指定で絞った組（shibori。岩爺・咲耶は一時退避も最終離脱も「一時撤退する...」の 1 本）は、続けて同じ文が
+--   出る（指定どおり）。一時退避と最終離脱が同じ文でも ID は分ける（下の順番待ちの整理が ID で種類を見分ける。同じ ID に
+--   すると、最終離脱に期限が付き、一時退避が前へ割り込む）
+-- - ステージで黙らせる人物（Stages.luau の mugon）は、組があっても出さない（erabu の mugon）。今は黙らせる人物を置いた
+--   ステージが無い（伊賀2 の新しい配置の最初の出会いの咲耶・狐白は、#229 の PM判断 2026-12-01 で外した。本人の「元気なく
+--   『一時撤退する...』って言わせてね」が新しい）。仕組みは残す。退避・撤退の札は Stages.luau の tettaiFudaNashi で別に止める
+-- - 最終離脱は上忍ごとに 1 回だけだが、退場した上忍が出し直されたら（無限の追手。GundanService.dashinaosu）、次に倒れた時に
+--   また言う（wasureruSaigo。#229 の受け入れ条件「無限の追手の咲耶も同じに言う」。追手は最初の出会いと同じ ID）
 -- - 最終離脱は物語の上の死と断定しない。上忍を増やしたら KUMI_OF に足す（check が配置の上忍の漏れを見つける）。首領は再起しないので
 --   置かない（決着の台詞は #126）
 --
@@ -34,6 +44,7 @@
 -- - 今の状態と矛盾する台詞（前提にする将が最終離脱した・拠点の危機が解けた。SerifuMujun.luau）は、物語の行でも待ちから
 --   外す（#184 の PM判断 2026-11-13「古い危機や離脱済み人物の行を無条件に残さない」。harau）。順は変えない
 
+local Characters = require("./Characters")
 local Config = require("./Config")
 local GundanNotice = require("./GundanNotice")
 local Mokuhyo = require("./Mokuhyo")
@@ -54,6 +65,9 @@ export type Line = {
 export type Kumi = {
 	taihi: { Line },
 	saigo: { Line },
+	-- 文の本数を本人の指定で絞った組か（#229。岩爺・咲耶は 1 本だけ）。続けて同じ文が出てよいので、check は本数の下限
+	-- （一時退避 3 本・予備兵なしで選べる文 2 本）を見ず、どちらも 1 本以上あることだけを見る。省くと下限を見る
+	shibori: boolean?,
 }
 
 export type Kikkake = "Taihi" | "Saigo"
@@ -116,9 +130,22 @@ local KUMI: { [string]: Kumi } = {
 			{ id = "SaigoFuma2", hyojo = "Kumon" },
 		},
 	},
+	-- 人物の組（#229 の PM判断 2026-12-01）。岩爺と咲耶は、逃走（一時退避）でも撃破（最終離脱）でも、元気なく「一時撤退する...」
+	-- （本人の依頼 2026-12-01。表情は 5 種の中で元気の無い Kumon）。戻るとは約束しない文なので modoru は付けない。
+	-- 2 人を別の組にしてあるので、人物ごとに文を足せる・変えられる
+	Ganzi = {
+		taihi = { { id = "TaihiGanzi1", hyojo = "Kumon" } },
+		saigo = { { id = "SaigoGanzi1", hyojo = "Kumon" } },
+		shibori = true,
+	},
+	Sakuya = {
+		taihi = { { id = "TaihiSakuya1", hyojo = "Kumon" } },
+		saigo = { { id = "SaigoSakuya1", hyojo = "Kumon" } },
+		shibori = true,
+	},
 }
 
--- 上忍のキャラクター ID から引く組
+-- 上忍の人物の ID（Characters.honninOf。別の出会いとして ID を分けた役は最初の出会いの ID）から引く組。引くのは kumiNameOf
 local KUMI_OF: { [string]: string } = {
 	Aun = "Aun",
 	Karma = "Karma",
@@ -132,17 +159,13 @@ local KUMI_OF: { [string]: string } = {
 	KaseiJonin1 = "Fuma",
 	KaseiJonin2 = "Fuma",
 	KaseiJonin3 = "Fuma",
-	-- 伊賀2の灰箱の仮の役（#159）。台本ができるまで、名の無い風魔の上忍の組を借りる
+	-- 伊賀2 の岩爺・咲耶は人物の組（#229）。人物で引くので、七の砦の 2 度目（KariGanziAto・KariSakuyaAto）・十一の砦の罠
+	-- （KariGanziGen1〜3）・無限の追手（最初の出会いと同じ ID）は書かなくても同じ組になる
+	KariGanzi = "Ganzi",
+	KariSakuya = "Sakuya",
+	-- 狐白は台本ができるまで、名の無い風魔の上忍の組を借りる（#159。七の砦の 2 度目の KariKohakuAto も人物で引く）
 	KariKohaku = "Fuma",
-	KariSakuya = "Fuma",
-	-- 伊賀2 の新しい配置の灰箱の仮の役（#159 の PM判断 2026-11-20）
-	KariGanzi = "Fuma",
-	KariGanziAto = "Fuma",
-	KariGanziGen1 = "Fuma",
-	KariGanziGen2 = "Fuma",
-	KariGanziGen3 = "Fuma",
-	KariSakuyaAto = "Fuma",
-	KariKohakuAto = "Fuma",
+	-- 伊賀2 の新しい配置の灰箱の仮の役（#159 の PM判断 2026-11-20）。岩爺の護衛と追手
 	KariGoei1 = "Fuma",
 	KariGoei2 = "Fuma",
 	KariOite1 = "Fuma",
@@ -179,6 +202,20 @@ end
 
 function TaihiSerifu.new(): State
 	return { hanashiMae = {}, kumiMae = {}, saigo = {} }
+end
+
+-- 上忍 characterId の組の名前。人物で引く（Characters.honninOf。同じ人物の別の出会いの ID は最初の出会いの組。人物の定義に
+-- 別の出会いと書いていない ID は、その ID のまま引く）。組の無い上忍は nil。
+-- kumiOf は引く表（省くと KUMI_OF。spec が、行を外した表で漏れの検査を確かめるのに渡す）
+function TaihiSerifu.kumiNameOf(characterId: string, kumiOf: { [string]: string }?): string?
+	return (kumiOf or KUMI_OF)[Characters.honninOf(characterId)]
+end
+
+-- 退場した上忍 characterId が戦場へ出し直された（無限の追手。GundanService.dashinaosu。#212）。最終離脱を出した記憶を
+-- 消して、次に倒れた時にまた最終離脱の台詞を言えるようにする（#229。出し直された上忍は前の出会いと同じ ID）。
+-- 直前の文の記憶は残す（文が何本もある組は、前と別の文を選ぶ）
+function TaihiSerifu.wasureruSaigo(state: State, characterId: string)
+	state.saigo[characterId] = nil
 end
 
 -- 台詞 ID が一時退避の文か
@@ -239,7 +276,7 @@ function TaihiSerifu.erabu(
 	mugon: boolean?
 ): Line?
 	local kikkake = TaihiSerifu.kikkakeOf(mae, ima)
-	local kumiName = KUMI_OF[characterId]
+	local kumiName = TaihiSerifu.kumiNameOf(characterId)
 	if mugon or not kikkake or not kumiName or state.saigo[characterId] then
 		return nil
 	end
@@ -394,12 +431,15 @@ function TaihiSerifu.tsugi<T>(
 end
 
 -- 組の誤りを並べる（文が無い・表情が無い・一時退避が3本より少ない・予備兵なしで選べる文が2本より少ない・最終離脱が無い・
--- 組の無い上忍を指す）。配置の上忍と、出撃の時に足す加勢の上忍（KaseiJonin.haichiOf。#219）の漏れは spec が見る
+-- 組の無い上忍を指す・人物でない ID を書いている）。文を絞った組（shibori）の下限は、一時退避も予備兵なしで選べる文も 1 本
+-- （1 本も無いと選べない）。配置の上忍と、出撃の時に足す加勢の上忍（KaseiJonin.haichiOf。#219）の漏れは spec が見る
 function TaihiSerifu.check(): { string }
 	local problems = {}
 	for name, kumi in KUMI do
-		if #kumi.taihi < 3 then
-			table.insert(problems, `組 {name} の一時退避が3本より少ない`)
+		local taihiMin = if kumi.shibori then 1 else 3
+		local fukaMin = if kumi.shibori then 1 else 2
+		if #kumi.taihi < taihiMin then
+			table.insert(problems, `組 {name} の一時退避が{taihiMin}本より少ない`)
 		end
 		if #kumi.saigo < 1 then
 			table.insert(problems, `組 {name} の最終離脱が無い`)
@@ -410,8 +450,8 @@ function TaihiSerifu.check(): { string }
 				fukaKazu += 1
 			end
 		end
-		if fukaKazu < 2 then
-			table.insert(problems, `組 {name} の予備兵なしで選べる文が2本より少ない`)
+		if fukaKazu < fukaMin then
+			table.insert(problems, `組 {name} の予備兵なしで選べる文が{fukaMin}本より少ない`)
 		end
 		for _, list in { kumi.taihi, kumi.saigo } do
 			for _, line in list do
@@ -427,6 +467,14 @@ function TaihiSerifu.check(): { string }
 	for characterId, name in KUMI_OF do
 		if not KUMI[name] then
 			table.insert(problems, `上忍 {characterId} の組 {name} は無い`)
+		end
+		-- 組は人物で引くので、別の出会いの ID を書いても使われない（書いた人が気付けるように誤りにする）
+		local honnin = Characters.honninOf(characterId)
+		if honnin ~= characterId then
+			table.insert(
+				problems,
+				`上忍 {characterId} は {honnin} の別の出会い。組は人物で引くので {honnin} の行に書く`
+			)
 		end
 	end
 	return problems

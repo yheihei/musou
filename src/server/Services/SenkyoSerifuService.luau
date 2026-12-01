@@ -58,7 +58,8 @@
 --   - Nokori は残り時間（workspace の BattleDeadline）、Heiryoku は兵力（SaishutsugekiService）の、前に見たときからの変化
 -- - 差し込みの判断に使う出撃したキャラクターは、台詞を選ぶときの出撃メンバーのキャラクター（PlayerService.getCharacterId）
 -- - 戦闘のフェーズを抜けたら、出した台詞の記録と見回りの前の値を空にする
--- - ステージで黙らせる人物（Stages.luau の mugon。伊賀2 の新しい配置の岩爺・咲耶・狐白）は、倒れた本人の一時退避・
+-- - ステージで黙らせる人物（Stages.luau の mugon。今は置いたステージが無い。伊賀2 の新しい配置の咲耶・狐白は #229 の
+--   PM判断 2026-12-01 で外した。仕組みは残す）は、倒れた本人の一時退避・
 --   最終離脱の台詞を選ばない（yosuChanged。最終離脱の進行 TochakuService.taijo・MokuhyoService.taijo・ridatsu と、それを受ける
 --   Saigo の行は今までどおり）。台詞を送らないので、クライアントの退避の知らせは会話にはゆずらない（Dankai.taihiYuzuruOf・
 --   taihiMotsuOf は、その上忍の退避の台詞が出ているか待っている間だけゆずる。タッチの配置で待つ間に、後の知らせで並びが
@@ -613,6 +614,13 @@ function SenkyoSerifuService.yosuChanged(joninId: string, mae: GundanNotice.Yosu
 		table.insert(gyo, ukeru)
 	end
 	MokuhyoService.ridatsu(joninId, gyo)
+end
+
+-- 退場した上忍 joninId が戦場へ出し直された（GundanService.dashinaosu。#212 の無限の追手）。最終離脱を出した記憶を消して、
+-- 次に倒れた時にまた本人の最終離脱の台詞を言わせる（#229。追手は最初の出会いと同じ ID で出し直す。前は 2 度目から黙った）。
+-- 最終離脱した将の記録（TochakuService.taijo）は今までどおり残す
+function SenkyoSerifuService.dashinaoshita(joninId: string)
+	TaihiSerifu.wasureruSaigo(taihi, joninId)
 end
 
 -- 上忍 joninId の敵将の軍団の最終撃破が確定した（GundanService の notifyChanges。様子は mae から ima へ。kekka は

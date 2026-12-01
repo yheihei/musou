@@ -37,7 +37,8 @@ test("組に誤りが無い（文・表情・本数）", function()
 	expect(TaihiSerifu.check()).toEqual({})
 end)
 
--- 戦場に出る上忍（配置の表の上忍と、出撃の時に足す加勢の上忍。首領は除く）のうち、組の表 kumiOf に無いか、クランの組
+-- 戦場に出る上忍（配置の表の上忍と、出撃の時に足す加勢の上忍。首領は除く）のうち、組の表 kumiOf から組を引けないか
+-- （人物で引く。TaihiSerifu.kumiNameOf）、クランの組
 -- （Iga・Fuma）が本人のクランと違う上忍の ID（重なりなし、ID の順）と、見た上忍の数（ステージごとに数える）、見た加勢の上忍の
 -- ID。加勢の上忍は配置の表に書かないので（Haichi.KASEI_BUTAI_PREFIX）、足す人数が一番多い人数で出撃した配置
 -- （KaseiJonin.haichiOf）を見る（#219。前は配置の表だけを見て、加勢の上忍の書き漏れに気付かなかった）
@@ -59,7 +60,7 @@ local function moreOf(kumiOf: { [string]: string }): ({ string }, number, { [str
 			if KaseiJonin.isJonin(jonin) then
 				kasei[jonin] = true
 			end
-			local name = kumiOf[jonin]
+			local name = TaihiSerifu.kumiNameOf(jonin, kumiOf)
 			local character = Characters.get(jonin)
 			local clanChigai = character ~= nil and (name == "Iga" or name == "Fuma") and character.clan ~= name
 			if name == nil or character == nil or clanChigai then
@@ -114,83 +115,228 @@ test("加勢の上忍を組の表から外すと、漏れの検査に掛かる�
 	expect((moreOf(kumiOf))).toEqual({ "KaseiJonin1" })
 end)
 
+-- 伊賀2 の新しい配置の岩爺と咲耶の、どの出会いの ID も（#229。無限の追手は最初の出会いと同じ ID）
+local GANZI = { "KariGanzi", "KariGanziAto", "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" }
+local SAKUYA = { "KariSakuya", "KariSakuyaAto" }
+
 test(
-	"ステージで黙らせる人物は、一時退避も最終離脱も選ばず、記憶も残さない（#159 の PM判断 2026-11-20）",
+	"組は人物で引く。別の出会いの ID は表に書かなくても、最初の出会いと同じ組（#229 の PM判断 2026-12-01）",
 	function()
-		-- 伊賀2 の新しい配置で黙らせるのは、最初の出会い（開始）の咲耶・狐白だけ（#159 の PM判断 2026-11-20。無限の追手も
-		-- 同じ ID）。岩爺と、七の砦の 2 度目・十一の砦の罠の出会いは黙らせない（#224 の PM判断 2026-11-30「黙らせるのは
-		-- 撤退の札だけ」）。岩爺の護衛と追手、ほかのステージも黙らせない
-		local MUGON = { "KariSakuya", "KariKohaku" }
-		local SHABERU = {
-			"KariGanzi",
-			"KariSakuyaAto",
-			"KariKohakuAto",
-			"KariGanziAto",
-			"KariGanziGen1",
-			"KariGanziGen2",
-			"KariGanziGen3",
-		}
-		for _, id in MUGON do
-			expect(Stages.mugonKa("Iga2Shin", id)).toBe(true)
+		for _, id in GANZI do
+			expect(Characters.honninOf(id)).toBe("KariGanzi")
+			expect(TaihiSerifu.kumiNameOf(id)).toBe("Ganzi")
 		end
-		-- 無限の追手の名の無い上忍（KariMugen1・2。#212）も、追手と同じく黙らせない
-		for _, id in
-			{
-				"KariGoei1",
-				"KariGoei2",
-				"KariOite1",
-				"KariOite2",
-				"KariOite3",
-				"KariMugen1",
-				"KariMugen2",
-				"Hayate",
-				"KariRei",
-			}
-		do
+		for _, id in SAKUYA do
+			expect(Characters.honninOf(id)).toBe("KariSakuya")
+			expect(TaihiSerifu.kumiNameOf(id)).toBe("Sakuya")
+		end
+		-- 狐白の 2 度目の出会いも、最初の出会いと同じ組
+		expect(TaihiSerifu.kumiNameOf("KariKohakuAto")).toBe(TaihiSerifu.kumiNameOf("KariKohaku"))
+		expect(TaihiSerifu.kumiNameOf("KariKohaku") ~= nil).toBe(true)
+		-- 表には人物の ID だけを書く（出会いを足しても書き足さない）
+		for id in TaihiSerifu.kumiOfJonin do
+			expect(Characters.honninOf(id)).toBe(id)
+		end
+		-- 別の出会いと書いていない ID は、今までどおりその ID で引く。組の無い ID・定義に無い ID は nil
+		expect(TaihiSerifu.kumiNameOf("Aun")).toBe("Aun")
+		expect(TaihiSerifu.kumiNameOf("ShikenJonin3")).toBe("Iga")
+		expect(TaihiSerifu.kumiNameOf("KariGoei1")).toBe("Fuma")
+		expect(TaihiSerifu.kumiNameOf("Hayate")).toBe(nil)
+		expect(TaihiSerifu.kumiNameOf("Inai")).toBe(nil)
+		-- 渡した表で引ける（人物の行を外すと、どの出会いも引けず、漏れの検査に掛かる）
+		local kumiOf = table.clone(TaihiSerifu.kumiOfJonin)
+		kumiOf.KariGanzi = nil
+		for _, id in GANZI do
+			expect(TaihiSerifu.kumiNameOf(id, kumiOf)).toBe(nil)
+		end
+		expect((moreOf(kumiOf))).toEqual(GANZI)
+		-- 別の出会いの ID を表に書くと、誤りに出る（書いても使われない）
+		local kumiOfJonin = TaihiSerifu.kumiOfJonin
+		kumiOfJonin.KariGanziAto = "Fuma"
+		local problems = TaihiSerifu.check()
+		local kumiName = TaihiSerifu.kumiNameOf("KariGanziAto")
+		kumiOfJonin.KariGanziAto = nil
+		expect(#problems).toBe(1)
+		expect(string.find(problems[1], "KariGanziAto は KariGanzi の別の出会い", 1, true) ~= nil).toBe(true)
+		expect(kumiName).toBe("Ganzi")
+		expect(TaihiSerifu.check()).toEqual({})
+	end
+)
+
+test(
+	"岩爺と咲耶は、どの出会いでも、一時退避でも最終離脱でも、元気なく「一時撤退する...」と言う（#229。本人の依頼 2026-12-01）",
+	function()
+		local BUN = "一時撤退する..."
+		for kumiName, ids in { Ganzi = GANZI, Sakuya = SAKUYA } do
+			local kumi = TaihiSerifu.kumi[kumiName]
+			-- 文は 1 本ずつ。戻るとは約束しない文で、表情は元気の無い顔。一時退避と最終離脱は、同じ文でも別の ID
+			expect(kumi.shibori).toBe(true)
+			expect(#kumi.taihi).toBe(1)
+			expect(#kumi.saigo).toBe(1)
+			expect(kumi.taihi[1].modoru).toBe(nil)
+			expect(kumi.taihi[1].id ~= kumi.saigo[1].id).toBe(true)
+			expect(TaihiSerifu.isTaihi(kumi.taihi[1].id) and not TaihiSerifu.isSaigo(kumi.taihi[1].id)).toBe(true)
+			expect(TaihiSerifu.isSaigo(kumi.saigo[1].id) and not TaihiSerifu.isTaihi(kumi.saigo[1].id)).toBe(true)
+			for _, line in { kumi.taihi[1], kumi.saigo[1] } do
+				expect(Serifu.textOf(line.id)).toBe(BUN)
+				expect(line.hyojo).toBe("Kumon")
+				-- 無言の字幕（「...」だけの文）ではない
+				expect(Serifu.isMugonJimaku(line.id)).toBe(false)
+			end
+			-- 同じ出撃の中で、全部の出会いが続けて倒れても、どの移りでも同じ文（1 本なので、直前と同じ文を避けない）
+			local state = TaihiSerifu.new()
+			for _, id in ids do
+				for _, rand in { first, last } do
+					for _, ima in { "Taihi", "Fuka" } do
+						local line = TaihiSerifu.erabu(state, id, "Ikiteru", ima :: any, rand) :: TaihiSerifu.Line
+						expect(line.id).toBe(kumi.taihi[1].id)
+						expect(line.hyojo).toBe("Kumon")
+						expect(TaihiSerifu.erabu(state, id, ima :: any, "Ikiteru", rand)).toBe(nil)
+					end
+				end
+				-- 伊賀2 の敵の将は予備兵なし（Stages.luau の tekiHojuNashi）なので、倒すと Fuka、兵が尽きると Tettai
+				expect(idOf(TaihiSerifu.erabu(state, id, "Ikiteru", "Fuka", first))).toBe(kumi.taihi[1].id)
+				local saigo = TaihiSerifu.erabu(state, id, "Fuka", "Tettai", first) :: TaihiSerifu.Line
+				expect(saigo.id).toBe(kumi.saigo[1].id)
+				expect(saigo.hyojo).toBe("Kumon")
+				expect(TaihiSerifu.erabu(state, id, "Fuka", "Tettai", first)).toBe(nil)
+			end
+			-- 直接の退場（Ikiteru → Tettai）でも言う
+			local direct = TaihiSerifu.new()
+			expect(idOf(TaihiSerifu.erabu(direct, ids[1], "Ikiteru", "Tettai", last))).toBe(kumi.saigo[1].id)
+		end
+		-- 伊賀2 の新しい配置は、3 人とも黙らせていない
+		for _, id in { "KariGanzi", "KariSakuya", "KariKohaku", "KariGanziAto", "KariSakuyaAto", "KariKohakuAto" } do
 			expect(Stages.mugonKa("Iga2Shin", id)).toBe(false)
 		end
-		-- 岩爺と 2 度目の出会いは、倒れた時に組の台詞を言う（一時退避も最終離脱も）
-		for _, id in SHABERU do
-			expect(Stages.mugonKa("Iga2Shin", id)).toBe(false)
-			expect(TaihiSerifu.kumiOfJonin[id]).toBe("Fuma")
-			local shaberu = TaihiSerifu.new()
-			local mugon = Stages.mugonKa("Iga2Shin", id)
-			expect(TaihiSerifu.erabu(shaberu, id, "Ikiteru", "Fuka", first, mugon) ~= nil).toBe(true)
-			expect(TaihiSerifu.isSaigo(idOf(TaihiSerifu.erabu(shaberu, id, "Fuka", "Tettai", first, mugon)) :: string)).toBe(
-				true
-			)
+		-- 名の無い風魔の上忍の組は変えていない（岩爺の護衛・追手・無限の追手の名の無い上忍）
+		for _, id in { "KariGoei1", "KariGoei2", "KariOite1", "KariOite2", "KariOite3", "KariMugen1", "KariMugen2" } do
+			expect(TaihiSerifu.kumiNameOf(id)).toBe("Fuma")
 		end
-		expect(#((Stages.get("Iga2Shin") :: Stages.Stage).mugon :: { string })).toBe(#MUGON)
-		expect(Stages.mugonKa("Test", "KariSakuya")).toBe(false)
-		expect(Stages.mugonKa("Test", "KariKohaku")).toBe(false)
-		expect(Stages.mugonKa("Iga1", "Aun")).toBe(false)
+		expect(TaihiSerifu.kumi.Fuma.shibori).toBe(nil)
+		expect(#TaihiSerifu.kumi.Fuma.taihi).toBe(3)
+	end
+)
+
+test(
+	"退場した上忍が出し直されたら、次に倒れた時にまた最終離脱の台詞を言う（無限の追手。#212・#229）",
+	function()
+		-- 無限の追手の咲耶は、最初の出会いと同じ ID で出し直す（OiteMugenService → GundanService.dashinaosu）。出した枠は、
+		-- 倒すとその場で退場する（Ikiteru → Tettai）
+		local state = TaihiSerifu.new()
+		expect(idOf(TaihiSerifu.erabu(state, "KariSakuya", "Ikiteru", "Fuka", first))).toBe("TaihiSakuya1")
+		expect(idOf(TaihiSerifu.erabu(state, "KariSakuya", "Fuka", "Tettai", first))).toBe("SaigoSakuya1")
+		-- 出し直さなければ、最終離脱は 1 回だけ
+		expect(TaihiSerifu.erabu(state, "KariSakuya", "Ikiteru", "Tettai", first)).toBe(nil)
+		for _ = 1, 3 do
+			TaihiSerifu.wasureruSaigo(state, "KariSakuya")
+			expect(idOf(TaihiSerifu.erabu(state, "KariSakuya", "Ikiteru", "Tettai", first))).toBe("SaigoSakuya1")
+			expect(TaihiSerifu.erabu(state, "KariSakuya", "Ikiteru", "Tettai", first)).toBe(nil)
+		end
+		-- ほかの上忍の記憶は消さない
+		local fuma = TaihiSerifu.new()
+		local a = idOf(TaihiSerifu.erabu(fuma, "KariMugen1", "Ikiteru", "Tettai", first))
+		local b = idOf(TaihiSerifu.erabu(fuma, "KariMugen2", "Ikiteru", "Tettai", first))
+		expect(TaihiSerifu.isSaigo(a :: string) and TaihiSerifu.isSaigo(b :: string)).toBe(true)
+		TaihiSerifu.wasureruSaigo(fuma, "KariMugen1")
+		expect(TaihiSerifu.erabu(fuma, "KariMugen2", "Ikiteru", "Tettai", first)).toBe(nil)
+		-- 文が何本もある組は、出し直しの後も、組で最後に出た文（b）と別の文を選ぶ
+		local c = idOf(TaihiSerifu.erabu(fuma, "KariMugen1", "Ikiteru", "Tettai", first))
+		expect(TaihiSerifu.isSaigo(c :: string) and c ~= b).toBe(true)
+		-- 出していない上忍に呼んでも何も起きない
+		local kara = TaihiSerifu.new()
+		TaihiSerifu.wasureruSaigo(kara, "Aun")
+		expect(kara).toEqual(TaihiSerifu.new())
+	end
+)
+
+test(
+	"文を絞った組（shibori）は 1 本でよく、絞っていない組は本数の下限を見る（#229）",
+	function()
+		local kumi = TaihiSerifu.kumi
+		local function tameshi(name: string, kae: (TaihiSerifu.Kumi) -> ()): { string }
+			local moto = kumi[name]
+			local kari = table.clone(moto)
+			kae(kari)
+			kumi[name] = kari
+			local problems = TaihiSerifu.check()
+			kumi[name] = moto
+			return problems
+		end
+		-- 絞っていない組を 1 本にすると誤り（一時退避の本数と、予備兵なしで選べる文の本数）
+		expect(tameshi("Fuma", function(k)
+			k.taihi = { k.taihi[1] }
+		end)).toEqual({
+			"組 Fuma の一時退避が3本より少ない",
+			"組 Fuma の予備兵なしで選べる文が2本より少ない",
+		})
+		-- 絞った印を外すと、1 本の組は誤り
+		expect(#tameshi("Ganzi", function(k)
+			k.shibori = nil
+		end)).toBe(2)
+		-- 絞った組でも、1 本も無い・予備兵なしで選べる文が無い（選べない）・最終離脱が無い、は誤り
+		expect(tameshi("Ganzi", function(k)
+			k.taihi = {}
+		end)).toEqual({
+			"組 Ganzi の一時退避が1本より少ない",
+			"組 Ganzi の予備兵なしで選べる文が1本より少ない",
+		})
+		expect(tameshi("Ganzi", function(k)
+			k.taihi = { { id = "TaihiGanzi1", hyojo = "Kumon", modoru = true } }
+		end)).toEqual({ "組 Ganzi の予備兵なしで選べる文が1本より少ない" })
+		expect(tameshi("Sakuya", function(k)
+			k.saigo = {}
+		end)).toEqual({ "組 Sakuya の最終離脱が無い" })
+		expect(TaihiSerifu.check()).toEqual({})
+	end
+)
+
+test(
+	"ステージで黙らせる人物は、一時退避も最終離脱も選ばず、記憶も残さない（仕組み。#159 の PM判断 2026-11-20）",
+	function()
+		-- 今は黙らせる人物を置いたステージが無い（伊賀2 の新しい配置の最初の出会いの咲耶・狐白は、#229 の PM判断 2026-12-01 で
+		-- 外した）。仕組みは残してあるので、置けば効くことを確かめる
+		for stageId, stage in Stages.definitions do
+			expect(stage.mugon).toBe(nil)
+			expect(Stages.mugonKa(stageId, "KariSakuya")).toBe(false)
+		end
 		expect(Stages.mugonKa("Nowhere", "KariSakuya")).toBe(false)
 		expect(Stages.mugonKa(nil, "KariSakuya")).toBe(false)
-		for stageId, stage in Stages.definitions do
-			expect(stage.mugon == nil or stageId == "Iga2Shin").toBe(true)
-		end
-		-- 黙らせる人物は組を持つ（黙らせなければ喋る）。黙らせると、どの移りでも選ばない（汎用の退避・最終離脱の文を出さない）
+		-- 置いている間だけ黙らせる。出会いごとの ID で見る（同じ人物の別の出会いは黙らせない。#224）
+		local stage = Stages.get("Iga2Shin") :: Stages.Stage
+		stage.mugon = { "KariSakuya", "KariKohaku" }
+		local oita = {
+			Stages.mugonKa("Iga2Shin", "KariSakuya"),
+			Stages.mugonKa("Iga2Shin", "KariKohaku"),
+			Stages.mugonKa("Iga2Shin", "KariSakuyaAto"),
+			Stages.mugonKa("Iga2Shin", "KariGanzi"),
+			Stages.mugonKa("Test", "KariSakuya"),
+		}
+		stage.mugon = nil
+		expect(oita).toEqual({ true, true, false, false, false })
+		expect(Stages.mugonKa("Iga2Shin", "KariSakuya")).toBe(false)
+		-- 黙らせる人物は組を持つ（黙らせなければ喋る）。黙らせると、どの移りでも選ばない
 		local state = TaihiSerifu.new()
-		for _, id in MUGON do
-			expect(TaihiSerifu.kumiOfJonin[id]).toBe("Fuma")
-			local mugon = Stages.mugonKa("Iga2Shin", id)
-			expect(TaihiSerifu.erabu(state, id, "Ikiteru", "Taihi", first, mugon)).toBe(nil)
-			expect(TaihiSerifu.erabu(state, id, "Ikiteru", "Fuka", first, mugon)).toBe(nil)
-			expect(TaihiSerifu.erabu(state, id, "Taihi", "Tettai", first, mugon)).toBe(nil)
-			expect(TaihiSerifu.erabu(state, id, "Ikiteru", "Tettai", first, mugon)).toBe(nil)
+		for _, id in { "KariSakuya", "KariKohaku" } do
+			expect(TaihiSerifu.kumiNameOf(id) ~= nil).toBe(true)
+			expect(TaihiSerifu.erabu(state, id, "Ikiteru", "Taihi", first, true)).toBe(nil)
+			expect(TaihiSerifu.erabu(state, id, "Ikiteru", "Fuka", first, true)).toBe(nil)
+			expect(TaihiSerifu.erabu(state, id, "Taihi", "Tettai", first, true)).toBe(nil)
+			expect(TaihiSerifu.erabu(state, id, "Ikiteru", "Tettai", first, true)).toBe(nil)
 		end
 		expect(state).toEqual(TaihiSerifu.new())
-		-- 同じ組のほかの上忍（追手・護衛）は今までどおり喋り、選び方は、黙らせた人物がいなかったときと同じ
+		-- 同じ組のほかの上忍は今までどおり喋り、選び方は、黙らせた人物がいなかったときと同じ
 		local hikaku = TaihiSerifu.new()
 		expect(idOf(TaihiSerifu.erabu(state, "KariOite1", "Ikiteru", "Taihi", first, false))).toBe(
 			idOf(TaihiSerifu.erabu(hikaku, "KariOite1", "Ikiteru", "Taihi", first))
 		)
-		-- 黙らせていないステージでは今までどおり喋る
+		-- 黙らせなければ喋る
 		local hoka = TaihiSerifu.new()
-		local mae = Stages.mugonKa("Test", "KariSakuya")
-		expect(idOf(TaihiSerifu.erabu(hoka, "KariSakuya", "Ikiteru", "Taihi", first, mae))).toBe("TaihiFuma1")
 		expect(
-			TaihiSerifu.isSaigo(idOf(TaihiSerifu.erabu(hoka, "KariSakuya", "Taihi", "Tettai", first, mae)) :: string)
+			TaihiSerifu.isTaihi(idOf(TaihiSerifu.erabu(hoka, "KariSakuya", "Ikiteru", "Taihi", first, false)) :: string)
+		).toBe(true)
+		expect(
+			TaihiSerifu.isSaigo(idOf(TaihiSerifu.erabu(hoka, "KariSakuya", "Taihi", "Tettai", first, false)) :: string)
 		).toBe(true)
 	end
 )
