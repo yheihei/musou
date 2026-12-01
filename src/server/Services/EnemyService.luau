@@ -1749,6 +1749,9 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 		end
 		DamageService.damage(targetPlayer, {
 			origin = origin,
+			-- 下忍の 1 撃に士気が効く相手は、下忍と将だけ（個体どうしの 1 撃と JoninService.semeDamageOf）。
+			-- プレイヤーと付いてくる人物が受ける 1 撃は、士気に関係なく固定のまま（本人の判断 2026-12-01「A 今のまま」#226）。
+			-- プレイヤーと人物にも効かせる案は、伊賀2 の強さが落ち着いてから検討する
 			-- 兵站切断の個体の1撃は下げる（#101）。プレイヤーの防御の軽減は受け口のまま
 			power = def.Damage * HeitanSetsudan.kogekiOf(enemy.heitanSetsudan == true),
 			reaction = def.Reaction,
