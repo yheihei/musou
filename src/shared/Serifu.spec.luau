@@ -395,8 +395,8 @@ test(
 		expect(kazu).toBe(13)
 		-- #199 の本人の依頼（2026-11-27「セリフを最低限に絞る」）で 36 行から 18 行（開始 3、狐白の一言 1、苦戦 4、助けた後 4、
 		-- 五の砦 2、七の砦 1、罠 1、アトザ 2）。発火の表（SenkyoSerifu.luau の Iga2Shin）の行と同じ
-		-- セリフの見直し（2026-11-28）で 2 行を足した・戻した
-		expect(kazuShin).toBe(20)
+		-- セリフの見直し（2026-11-28）で 2 行を足した・戻した。#231 で七の砦のハヤテの 1 行を足した
+		expect(kazuShin).toBe(21)
 		local shinGyo = SenkyoSerifu.entriesOf("Iga2Shin")
 		expect(#shinGyo).toBe(kazuShin)
 		for _, entry in shinGyo do

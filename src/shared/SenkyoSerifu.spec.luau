@@ -1075,8 +1075,8 @@ test(
 		okiru(dan("Goban"), { "Iga2ShinGoban2", "Iga2ShinGoban4" })
 		okiru(shinKusen("KariYui"), { "Iga2ShinKusenYui" })
 		okiru(dan("GobanGekiha"), { "Iga2ShinGobanGekiha" })
-		-- 七の砦: 結が咲耶の様子に気づく。3 人を倒した段には行が無い
-		okiru(dan("Nanaban"), { "Iga2ShinNanaban2" })
+		-- 七の砦: 3 人が同時に出たことをハヤテが言い（#231）、結が咲耶の様子に気づく。3 人を倒した段には行が無い
+		okiru(dan("Nanaban"), { "Iga2ShinNanaban1", "Iga2ShinNanaban2" })
 		okiru(dan("NanabanGekiha"), {})
 		-- 九の砦の紫苑、十の砦の餡音: 苦戦 → 砦を落として助けた。両方を落とした段（救出）には行が無い
 		okiru(shinKusen("KariShion"), { "Iga2ShinKusenShion" })
@@ -1090,13 +1090,13 @@ test(
 		okiru(dan("WanaGekiha"), {})
 		-- 最後の段はすぐ決着に入るので、表には置かない（締めは Ketchaku.luau の stageShime）
 		okiru(dan("Dasshutsu"), {})
-		-- この順で出た行が、表の全部の行（表の並びのまま 20 本。早く助けた人の苦戦の一言の分だけ、1 回の遊びでは減る）
+		-- この順で出た行が、表の全部の行（表の並びのまま 21 本。早く助けた人の苦戦の一言の分だけ、1 回の遊びでは減る）
 		local zenbu = {}
 		for _, e in SenkyoSerifu.entriesOf("Iga2Shin") do
 			table.insert(zenbu, e.id)
 		end
 		expect(deta).toEqual(zenbu)
-		expect(#deta).toBe(20)
+		expect(#deta).toBe(21)
 		-- 通した段は、段階の目標の段の全部（Dankai.luau の並びのまま）
 		local tooshita, danJun = {}, {}
 		for _, each in dekigoto do
@@ -1269,9 +1269,10 @@ test(
 		-- #199 の本人の依頼（2026-11-27「セリフを最低限に絞る」）で 36 行から 18 行（開始 3、狐白の一言 1、苦戦 4、助けた後 4、
 		-- 五の砦 2、七の砦 1、罠 1、アトザ 2。脱出の締めは Ketchaku.luau）
 		-- セリフの見直し（2026-11-28）で 2 行を足した・戻した（四の砦を落とす理由、4 人がそろった区切り）
-		expect(#entries).toBe(20)
-		-- 開発の仮の文（本人の原稿待ち。台本との照合から外す）は、セリフの見直しで足した 1 行だけ
-		local KARI_GYO: { [string]: boolean } = { Iga2ShinShurai4 = true }
+		-- #231（本人の依頼 2026-12-01）で、七の砦で 3 人が同時に出た時のハヤテの 1 行を足した
+		expect(#entries).toBe(21)
+		-- 開発の仮の文（本人の原稿待ち。台本との照合から外す）は、セリフの見直しで足した 1 行と、#231 のハヤテの 1 行
+		local KARI_GYO: { [string]: boolean } = { Iga2ShinShurai4 = true, Iga2ShinNanaban1 = true }
 		local TEKI_SANNIN: { [string]: boolean } = { KariSakuya = true, KariKohaku = true, KariGanzi = true }
 		local washa: { [string]: number } = {}
 		local mugonGyo = {}

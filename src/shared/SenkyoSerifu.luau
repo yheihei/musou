@@ -313,7 +313,7 @@ local definitions: { [string]: { Entry } } = {
 		},
 	},
 	-- 伊賀2 の新しい配置（#159）。#199 の本人の依頼（2026-11-27「セリフを最低限に絞る」）で、1 回の遊びで出るのは 17 本ほど
-	-- （前は最大 34 本）。文は Serifu.luau、写しは docs/map/iga-2.md。話者はハヤテと、付いてくる 4 人とアトザ（Dankai.luau の tsuiju）
+	-- （前は最大 34 本。後から足した行で、今は最大 21 本。2026-11-28 の見直しの 2 行と、#231 の七の砦のハヤテの 1 行）。文は Serifu.luau、写しは docs/map/iga-2.md。話者はハヤテと、付いてくる 4 人とアトザ（Dankai.luau の tsuiju）
 	-- - 咲耶・狐白・岩爺の行でここに置くのは、台本が書いた狐白の一言（開始の行と、初遭遇の「邪魔。どいて。」）だけ。倒れた時は、
 	--   3 人とも自分の人物の組の台詞を言う（TaihiSerifu.luau。#229・#230。前は Stages.luau の mugon で黙らせていた）。
 	--   無言の字幕（「...」）は #199 で外した
@@ -395,7 +395,17 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "KariYui",
 			hyojo = "Ikari",
 		},
-		-- 七の砦へ入った（岩爺・咲耶・狐白が出る）。敵の 3 人には喋らせない。結が咲耶の様子に気づく
+		-- 七の砦へ入った（岩爺・咲耶・狐白が出る）。3 人が同時に出たことをハヤテが言い（#231 の PM判断 2026-12-01。本人の
+		-- 依頼 2026-12-01「『三人同時』『しつこい』みたいなのを誰かに言わせて」。開発の仮の文）、結が咲耶の様子に気づく。
+		-- 敵の 3 人の行はここに置かない（倒れた時の台詞は TaihiSerifu.luau）
+		{
+			id = "Iga2ShinNanaban1",
+			kikkake = "Dankai",
+			dan = "Nanaban",
+			speaker = "Hayate",
+			hyojo = "Ikari",
+			kari = true,
+		},
 		{
 			id = "Iga2ShinNanaban2",
 			kikkake = "Dankai",

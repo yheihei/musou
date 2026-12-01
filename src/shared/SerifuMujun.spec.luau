@@ -149,8 +149,8 @@ test(
 			expect(IGA1[id] ~= nil or table.find(IGA1_NOKOSU, id) ~= nil).toBe(true)
 		end
 		-- #199（2026-11-27）で絞った 18 行（開始 3・狐白の初遭遇 1・苦戦 4・助けた後 4・五の砦 2・七の砦 1・罠 1・アトザ 2）
-		-- セリフの見直し（2026-11-28）で 2 行を足した・戻した
-		expect(shin).toBe(20)
+		-- セリフの見直し（2026-11-28）で 2 行を足した・戻した。#231 で七の砦のハヤテの 1 行を足した
+		expect(shin).toBe(21)
 		local hyo = 0
 		for _ in IGA1 do
 			hyo += 1

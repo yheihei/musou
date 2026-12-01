@@ -94,6 +94,7 @@ local definitions: { [string]: string } = {
 	DankaiIga2ShinWanaGekiha = "岩爺 3 人をすべて撃破せよ！",
 	DankaiIga2ShinDasshutsu = "六の門を抜けて脱出地点へ急げ！",
 	-- 伊賀2 の新しい配置の戦闘中の台詞（#199 の本人の依頼 2026-11-27「セリフを最低限に絞る」。1 回の遊びで出るのは 17 本ほど。
+	-- 後から足した行で、今は最大 21 本。2026-11-28 のセリフの見直しの 2 行と、#231 の七の砦のハヤテの 1 行。
 	-- 残した行は本人が清書した台本「2. 伊賀の城 炎上」のとおりで、Kaishi2・Kaishi7・Shurai2 と Kusen・GobanGekiha・Kyushutsu の
 	-- 行は、本人が案として見た文（清書で替わることがある）。句読点・空白・「...」と「…」の使い分けも原文のまま。きっかけと
 	-- 話者は SenkyoSerifu.luau の Iga2Shin、脱出の締めは Ketchaku.luau の stageShime、写しは docs/map/iga-2.md）。
@@ -125,6 +126,9 @@ local definitions: { [string]: string } = {
 	-- 七の砦で咲耶も同じだと結が気づく。文は本人が承認した案）
 	Iga2ShinGoban2 = "お父様！ なんで…！？",
 	Iga2ShinGoban4 = "目が虚ろ…。お父様、誰かに操られているのね",
+	-- 七の砦で岩爺・咲耶・狐白が同時に出た時のハヤテの一言（#231 の PM判断 2026-12-01。本人の依頼 2026-12-01「『三人同時』
+	-- 『しつこい』みたいなのを誰かに言わせて」。開発の仮の文。文・話者を直すときは #231 に書く）。結の行の前に出す
+	Iga2ShinNanaban1 = "岩爺に咲耶、狐白…三人同時か！ しつこい連中だ！",
 	Iga2ShinNanaban2 = "…咲耶も、様子がおかしい。母様、咲耶も同じよ！",
 	-- 終盤の延長（2026-11-27）の台詞。本人が承認した仮の文（NINJAMCP #013・#016 と伊賀1 の物語をもとにした案。本人の清書で
 	-- 替わる）。罠が閉じた時（段 Wana が済んだ）の令と、アトザが門を開けた時（段 WanaGekiha が済んだ）のアトザの 2 行
@@ -194,7 +198,7 @@ local monogatariIds: { [string]: true } = {
 	Iga1B35 = true,
 	Iga1B41 = true,
 	Iga1B42 = true,
-	-- 伊賀2 の新しい配置（#199 で 17 本ほどに絞った行の全部。出来事が重なっても押し出さない）。
+	-- 伊賀2 の新しい配置（#199 で 17 本ほどに絞った行と、後から足した行の全部で 21 本。出来事が重なっても押し出さない）。
 	-- 脱出の締め（Iga2ShinDasshutsu）は決着の後に 1 本だけ出るので入れない
 	Iga2ShinKaishi2 = true,
 	Iga2ShinKaishi3 = true,
@@ -212,6 +216,7 @@ local monogatariIds: { [string]: true } = {
 	Iga2ShinKyushutsuAnne = true,
 	Iga2ShinGoban2 = true,
 	Iga2ShinGoban4 = true,
+	Iga2ShinNanaban1 = true,
 	Iga2ShinNanaban2 = true,
 	Iga2ShinWana2 = true,
 	Iga2ShinAtoza1 = true,
