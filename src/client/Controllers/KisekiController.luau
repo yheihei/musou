@@ -12,7 +12,11 @@
 --   位置（R15 の体は前腕・すねの部品の関節の Attachment の WorldPosition、骨の体は関節の骨の TransformedWorldCFrame）から
 --   Kiseki.hashiOf の所へ動かす。骨を Trail の端に直接使える（Bone は Attachment の仲間）かを Studio で確かめていないので、
 --   R15 の体と同じ形にした。背面の Studio でも値を確かめられるよう、描画のたびでなく Heartbeat で回す
--- - 関節が見つからない手足（作りの違う体）には引かない。体が替わったら（再出現）、新しい体で作り直す
+-- - 関節が見つからない手足（作りの違う体と、読み込みの途中の体）には引かない。次の行動で探し直す。体が替わったら（再出現）、
+--   新しい体で作り直す
+-- - StreamingEnabled なので、離れたほかの人の体は HumanoidRootPart が読み込まれていないことがある。誰の体を見るかは Heartbeat
+--   ごとに見回り、読み込まれたら見始め、読み込みから外れたら片付ける（出現したときの1回だけで探すと、離れた所で出現した人の
+--   軌跡・弧・手元の光が、近づいても次に出現するまで出ない。#49・#175）
 -- - その体がその技で手足を動かすモーションを流さないとき（Kiseki.ugokuOf。今は R15 の体の手裏剣セットで、酉花など）は、軌跡も
 --   弧も手元の光も出さない。手足が止まったままで軌跡では技が見えないので、サーバーが仮の板を出す（#49 の PM判断 2026-10-30
 --   17:45 の1。二重に出さない）。
@@ -275,7 +279,7 @@ type Hirameki = {
 	chiri: { BasePart },
 }
 
--- キャラクター1体。te は手足ごとの軌跡（関節が見つからない手足は false）。yotei は今の行動の手足と出す間（無ければ出さない）、
+-- キャラクター1体。te は手足ごとの軌跡（関節が見つかった手足だけ）。yotei は今の行動の手足と出す間（無ければ出さない）、
 -- dashita は今の行動で軌跡を出したか。furinuki は今の行動の弧と手元の光（無ければ出さない）、koZumi は出した（か、遅れて
 -- 出さなかった）弧の番号、auraTeashi は手元の光を出す手足、waza は今の行動の技（確かめる値に書く）。hade は今の行動を
 -- 派手な見た目で描くか、shime と kaeshi は軌跡を締めと返しの見た目にしたか。ukeKasa と ukeShin は受けの集中光の暈と芯
@@ -284,7 +288,7 @@ type Rig = {
 	player: Player,
 	character: Model,
 	root: BasePart,
-	te: { [string]: Te | false },
+	te: { [string]: Te },
 	yotei: Kiseki.Yotei?,
 	startedAt: number,
 	dashita: boolean,
@@ -397,15 +401,14 @@ end
 -- 手足 teashi の軌跡。初めてなら関節を探して作る。関節が見つからなければ nil
 local function teOf(rig: Rig, teashi: Kiseki.Teashi): Te?
 	local known = rig.te[teashi]
-	if known ~= nil then
-		return if known then known else nil
+	if known then
+		return known
 	end
 	local kansetsu = Kiseki.KANSETSU[teashi]
 	local boneBody = Appearance.isBoneBody(rig.character)
 	local uchi = kansetsuOf(rig.character, boneBody, kansetsu.part, kansetsu.uchi)
 	local soto = kansetsuOf(rig.character, boneBody, kansetsu.part, kansetsu.soto)
 	if not uchi or not soto then
-		rig.te[teashi] = false
 		return nil
 	end
 	local name = `{TRAIL_PREFIX}{teashi}`
@@ -460,7 +463,7 @@ end
 -- 出している軌跡を止める（出た分は Lifetime で消える）。keika は止めた時の行動の開始からの秒
 local function tomeru(rig: Rig, keika: number)
 	for _, te in rig.te do
-		if te and te.trail.Enabled then
+		if te.trail.Enabled then
 			te.trail.Enabled = false
 			te.trail:SetAttribute("Owari", keika)
 		end
@@ -553,7 +556,7 @@ end
 -- 出している手元の光を消す。keika は消した時の行動の開始からの秒
 local function auraWoKesu(rig: Rig, keika: number)
 	for _, te in rig.te do
-		if te and te.auraDeteiru then
+		if te.auraDeteiru then
 			te.auraDeteiru = false
 			local aura = te.aura
 			if aura then
@@ -1149,10 +1152,13 @@ local function hazusu(character: Model)
 	if rig then
 		rig.connection:Disconnect()
 		rigs[character] = nil
+		-- 読み込みから外れた根元の部品は、同じ部品のまま戻ることがある。軌跡と両端を残すと、見直したときに二重に付く
 		for _, te in rig.te do
-			local aura = te and te.aura
-			if aura then
-				aura:Destroy()
+			te.trail:Destroy()
+			te.uchiHashi:Destroy()
+			te.sotoHashi:Destroy()
+			if te.aura then
+				te.aura:Destroy()
 			end
 		end
 		for _, part in { rig.ukeKasa, rig.ukeShin } do
@@ -1164,12 +1170,12 @@ local function hazusu(character: Model)
 	end
 end
 
-local function watch(player: Player, character: Model)
-	local root = character:WaitForChild("HumanoidRootPart", 10)
+-- 体 character を見始める。HumanoidRootPart が読み込まれていなければ何もしない（読み込まれるまで mawaru が毎回呼ぶ）
+local function miHajimeru(player: Player, character: Model)
+	local root = character:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") or character.Parent == nil then
 		return
 	end
-	hazusu(character)
 	local rig: Rig = {
 		player = player,
 		character = character,
@@ -1364,8 +1370,15 @@ end
 
 local function mawaru()
 	local now = workspace:GetServerTimeNow()
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		if character and not rigs[character] then
+			miHajimeru(player, character)
+		end
+	end
 	for character, rig in rigs do
-		if character.Parent == nil then
+		-- 体が消えたか、根元の部品が読み込みから外れた
+		if character.Parent == nil or rig.root.Parent ~= character then
 			hazusu(character)
 			continue
 		end
@@ -1409,19 +1422,7 @@ end
 
 function KisekiController.start()
 	folderOf()
-	local function track(player: Player)
-		player.CharacterAdded:Connect(function(character)
-			watch(player, character)
-		end)
-		player.CharacterRemoving:Connect(hazusu)
-		if player.Character then
-			task.spawn(watch, player, player.Character)
-		end
-	end
-	Players.PlayerAdded:Connect(track)
-	for _, player in Players:GetPlayers() do
-		track(player)
-	end
+	-- 誰の体を見るかは mawaru が毎回見回る（CharacterAdded では拾わない。離れた人の体は後から読み込まれる）
 	RunService.Heartbeat:Connect(mawaru)
 end
 
