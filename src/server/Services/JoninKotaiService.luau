@@ -795,25 +795,93 @@ local ENEMY_AITE: Aite = {
 local aiteByGun: { [Gun.Gun]: Aite } = { Tekigun = MEMBER_AITE, Mikatagun = ENEMY_AITE }
 
 -- 守る人物の体の相手（setGoeiAite で登録する。無ければ nil）。このファイルはトップレベルのローカルが Luau の上限（200）に
--- 近いので、ローカルを増やさずモジュールの表に持つ（下の ateruListOf も同じ理由で表の関数にする）
+-- 近いので、ローカルを増やさずモジュールの表に持つ（下の shoAite・tasuAiteList・ateruListOf も同じ理由で表に持つ）
 JoninKotaiService.goeiAite = nil :: GoeiAite?
 
--- 個体 kotai の型の判定を当てる相手の候補。相手 aite の一覧に、敵軍の個体なら守る人物の体を足す（狙う相手は aite.list のまま）
+-- 味方軍の上忍と首領の個体の相手（#228 の本人の依頼 2026-12-01「ハヤテが敵の無双乱舞の中にいてもダメージを食らってないようだった。
+-- 食らってほしい。他のキャラクターは大丈夫だった。特別なことやってたりする場合共通化してね」）。前は、敵軍の将の型の判定は
+-- プレイヤー・味方軍の下忍の体・守る人物の体にだけ当たり、味方軍の将の個体は、どのステージでも範囲の中にいても当たらなかった
+-- （ハヤテだけの分岐ではなく、将どうしの損害をデータの計算 Kosen.joninSenjoStep だけが数える作り）。守る人物の体と同じ形
+-- （GoeiAite）で、狙う相手には入れず、型の範囲に入ったときだけ当てる。人物・首領・ステージでは分けない。
+-- - 威力は、味方軍の将の型が敵軍の将へ当たるとき（engunAiteOf）と同じ倍率（Engun 節の ShoBairitsu。Engun.iryokuOf）を掛けて、
+--   将への正規の被ダメージの受け口（JoninService.damage。防御で軽減・無敵の間は減らない）へ渡す。新しい値は足していない
+-- - 反応は判定のまま渡す（のけぞり・吹き飛ばし・打ち上げ。守る人物の体と同じ。受け方は将の共通の受け ShoUke が決める）
+-- - 部隊の交戦で将どうしの相手になっている間は、データの計算の損害と重なる（味方軍の将の加勢 engunAiteOf と同じ扱い）
+JoninKotaiService.shoAite = {
+	list = function(): { HitShape.Target<Instance> }
+		local targets: { HitShape.Target<Instance> } = {}
+		for _, mikata in kotaiOf do
+			if mikata.gun == "Mikatagun" and not mikata.dying and mikata.humanoid.Health > 0 then
+				table.insert(
+					targets,
+					{ ref = mikata.model :: Instance, position = mikata.root.Position, radius = mikata.radius }
+				)
+			end
+		end
+		return targets
+	end,
+	hit = function(
+		ref: Instance,
+		origin: Vector3,
+		power: number,
+		hit: Config.HitDef,
+		sho: string?,
+		_kataId: string?
+	): HitResult?
+		local id = if ref:IsA("Model") then idOfModel[ref] else nil
+		local mikata = if id then kotaiOf[id] else nil
+		if not id or not mikata or mikata.gun ~= "Mikatagun" or mikata.dying then
+			return nil
+		end
+		local Engun = require(ReplicatedStorage.Shared.Engun)
+		local amount, _, fuseida = JoninService.damage(id, Engun.iryokuOf(power), nil, {
+			reaction = hit.Reaction,
+			origin = origin,
+			force = hit.Knockback,
+			tsuranuku = hit.Tsuranuku,
+			futtobi = hit.Futtobi,
+		}, "Jonin:" .. (sho or "?"))
+		if fuseida then
+			return { result = "Guard", amount = 0, health = mikata.humanoid.Health }
+		end
+		if amount <= 0 then
+			return nil
+		end
+		return { result = "Hit", amount = amount, health = mikata.humanoid.Health }
+	end,
+} :: GoeiAite
+
+-- 敵軍の将の型の判定を、範囲に入ったときだけ当てる相手（狙う相手には入れない）の並び。守る人物の体（登録されていれば）と
+-- 味方軍の将の個体。どれも同じ形（GoeiAite）で、当て方は持ち主が決める
+function JoninKotaiService.tasuAiteList(): { GoeiAite }
+	local list: { GoeiAite } = {}
+	local goei = JoninKotaiService.goeiAite
+	if goei then
+		table.insert(list, goei)
+	end
+	table.insert(list, JoninKotaiService.shoAite)
+	return list
+end
+
+-- 個体 kotai の型の判定を当てる相手の候補。相手 aite の一覧に、敵軍の個体なら範囲に入ったときだけ当てる相手（tasuAiteList）を足す
+-- （狙う相手は aite.list のまま）
 function JoninKotaiService.ateruListOf(kotai: Kotai, aite: Aite): { HitShape.Target<Instance> }
 	local targets = aite.list()
-	local goei = JoninKotaiService.goeiAite
-	if not goei or kotai.gun ~= "Tekigun" then
+	if kotai.gun ~= "Tekigun" then
 		return targets
 	end
-	local ok, tasu = pcall(goei.list)
-	if not ok or #tasu == 0 then
-		return targets
+	local result: { HitShape.Target<Instance> }? = nil
+	for _, tasuAite in JoninKotaiService.tasuAiteList() do
+		local ok, tasu = pcall(tasuAite.list)
+		if ok and #tasu > 0 then
+			local ireru = result or table.clone(targets)
+			result = ireru
+			for _, target in tasu do
+				table.insert(ireru, target)
+			end
+		end
 	end
-	local result = table.clone(targets)
-	for _, target in tasu do
-		table.insert(result, target)
-	end
-	return result
+	return result or targets
 end
 
 -- 軍 gun の個体が戦う相手を決める（nil で戦わせない）。相手の一覧と攻撃の当て方を渡せば、同じ戦い方を使える
@@ -1735,12 +1803,15 @@ local function applyHit(
 	end
 	-- 守る人物の体（#159）は、その体の持ち主の当て方で当てる（体力を減らし、判定の反応を始める。ガードの構えで防いだら
 	-- 光と音は持ち主が出す）。ほかは個体の相手の当て方
-	local goei = JoninKotaiService.goeiAite
-	local mamoru = if goei
-			and kotai.gun == "Tekigun"
-			and ref:IsA("Model")
-		then goei.hit(ref, origin, power, hit, kotai.id, kataId)
-		else nil
+	local mamoru: HitResult? = nil
+	if kotai.gun == "Tekigun" and ref:IsA("Model") then
+		for _, tasuAite in JoninKotaiService.tasuAiteList() do
+			mamoru = tasuAite.hit(ref, origin, power, hit, kotai.id, kataId)
+			if mamoru then
+				break
+			end
+		end
+	end
 	if mamoru and mamoru.result == "Hit" then
 		Vfx.hit(ref :: Model)
 		playHitSound((ref :: Model):GetPivot().Position)
