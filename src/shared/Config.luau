@@ -1783,6 +1783,7 @@ export type ShikiSection = {
 	Initial: number,
 	Min: number,
 	Max: number,
+	SageBairitsu: { Mikatagun: number, Tekigun: number },
 	Radius: number,
 	Duration: number,
 	Dekigoto: {
@@ -8499,6 +8500,11 @@ local Config: Config = {
 		Initial = 50, -- 軍全体の士気の開始時の値。部隊の士気も同じ値から始まる
 		Min = 0, -- 軍全体と部隊の士気の下限
 		Max = 100, -- 軍全体と部隊の士気の上限
+		-- 士気が下がる量に掛ける、下がる側の軍ごとの倍率（#233。本人の依頼 2026-12-01「敵の士気が落ちすぎ。落ち方を全ステージ半減」）。
+		-- 軍全体にも部隊にも、どの出来事にも同じ倍率を、下げる入口（Shiki.sageRyo）で1回だけ掛ける: 下の Dekigoto の Gun・Butai、
+		-- 率いる上忍を失った部隊（Butai 節の JoninGekihaShiki）、伏兵の奇襲（Fukuhei 節の KishuShiki）、大喝の動揺（Daikatsu 節の
+		-- Shiki）。それぞれの量は元のまま書いておき、上がる量には掛けない。敵軍 0.5 は仮で、落ち方の感じは本人が遊んで決める
+		SageBairitsu = { Mikatagun = 1, Tekigun = 0.5 },
 		Radius = 150, -- 出来事の補正が届く距離（スタッド）。出来事の位置で最大、この距離で 0 になる
 		Duration = 60, -- 出来事の補正が消えるまでの秒数。同じ速さで 0 へ戻る
 		-- 出来事の種類ごとの上下の量

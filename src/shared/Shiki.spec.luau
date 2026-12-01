@@ -10,6 +10,8 @@ local PARAMS: Shiki.Params = {
 	Initial = 50,
 	Min = 0,
 	Max = 100,
+	-- 今までのテストは、下がる量に倍率の掛からない形（どちらの軍も 1）で確かめる。倍率は HANGEN で確かめる
+	SageBairitsu = { Mikatagun = 1, Tekigun = 1 },
 	Radius = 100,
 	Duration = 60,
 	Dekigoto = {
@@ -19,6 +21,10 @@ local PARAMS: Shiki.Params = {
 	},
 	TochakuBairitsu = 1.5,
 }
+
+-- 敵軍の下がる量だけを半分にした引数（#233。Config.luau の Shiki 節の SageBairitsu と同じ形）
+local HANGEN: Shiki.Params = table.clone(PARAMS)
+HANGEN.SageBairitsu = { Mikatagun = 1, Tekigun = 0.5 }
 
 local KOSEN_PARAMS: Kosen.Params = {
 	StartDistance = 30,
@@ -110,6 +116,58 @@ test(
 			Shiki.applyToGun(gun, "KyotenKanraku", "Mikatagun", PARAMS)
 		end
 		expect(gun).toEqual({ Mikatagun = 100, Tekigun = 0 })
+	end
+)
+
+test(
+	"下がる量には下がる側の軍の倍率を掛ける。敵軍は半分、味方軍は同じで、下げない量には掛けない",
+	function()
+		expect(Shiki.sageRyo("Tekigun", 15, HANGEN)).toBe(7.5)
+		expect(Shiki.sageRyo("Mikatagun", 15, HANGEN)).toBe(15)
+		expect(Shiki.sageRyo("Tekigun", 0, HANGEN)).toBe(0)
+		expect(Shiki.sageRyo("Tekigun", -10, HANGEN)).toBe(-10)
+		-- Config.luau の値（本人の依頼 2026-12-01。敵軍の落ち方を全ステージ半分）
+		expect(Shiki.sageRyo("Tekigun", 10)).toBe(5)
+		expect(Shiki.sageRyo("Mikatagun", 10)).toBe(10)
+	end
+)
+
+test(
+	"軍全体の士気は、敵軍の下がる量だけが半分になる。上がる量と味方軍の下がる量は変わらない",
+	function()
+		-- 味方軍が得をする出来事: 味方軍 +10、敵軍は 10 の半分だけ下がる
+		local gun = Shiki.newGun(HANGEN)
+		Shiki.applyToGun(gun, "KyotenKanraku", "Mikatagun", HANGEN)
+		expect(gun).toEqual({ Mikatagun = 60, Tekigun = 45 })
+		-- 敵軍が得をする出来事: 敵軍 +10、味方軍は 10 そのまま下がる
+		gun = Shiki.newGun(HANGEN)
+		Shiki.applyToGun(gun, "KyotenKanraku", "Tekigun", HANGEN)
+		expect(gun).toEqual({ Mikatagun = 40, Tekigun = 60 })
+		-- 出来事の種類では分けない（どの種類も同じ倍率）
+		for _, kind in Shiki.kinds do
+			local ryo = HANGEN.Dekigoto[kind].Gun
+			local kakunin = Shiki.newGun(HANGEN)
+			Shiki.applyToGun(kakunin, kind, "Mikatagun", HANGEN)
+			expect(kakunin).toEqual({ Mikatagun = 50 + ryo, Tekigun = 50 - ryo / 2 })
+		end
+	end
+)
+
+test(
+	"部隊の出来事の補正は、敵軍の部隊を下げる量だけが半分になる。上げる量と味方軍の部隊を下げる量は変わらない",
+	function()
+		local gun = Shiki.newGun(HANGEN)
+		local mikataToku = { dekigoto("KyotenKanraku", "Mikatagun", 0, 0, 0) }
+		expect(Shiki.hosei(mikataToku[1], "Tekigun", { x = 0, z = 0 }, 0, HANGEN)).toBe(-15)
+		expect(Shiki.hosei(mikataToku[1], "Mikatagun", { x = 0, z = 0 }, 0, HANGEN)).toBe(30)
+		expect(Shiki.ofButai(gun, butai("Tekigun", 0, 0), mikataToku, 0, HANGEN)).toBe(35)
+		expect(Shiki.ofButai(gun, butai("Mikatagun", 0, 0), mikataToku, 0, HANGEN)).toBe(80)
+		-- 距離と時間で減った後の量にも同じ倍率（半分の距離で 15 の半分）
+		expect(Shiki.ofButai(gun, butai("Tekigun", 50, 0), mikataToku, 0, HANGEN)).toBe(42.5)
+		expect(Shiki.ofButai(gun, butai("Tekigun", 0, 0), mikataToku, 30, HANGEN)).toBe(42.5)
+		local tekiToku = { dekigoto("KyotenKanraku", "Tekigun", 0, 0, 0) }
+		expect(Shiki.ofButai(gun, butai("Tekigun", 0, 0), tekiToku, 0, HANGEN)).toBe(80)
+		expect(Shiki.ofButai(gun, butai("Mikatagun", 0, 0), tekiToku, 0, HANGEN)).toBe(20)
 	end
 )
 

@@ -5,6 +5,7 @@
 --
 -- - 出撃（StageService.started）で軍全体の士気を開始時の値に戻し、出来事を空にする。決着とロビーのフェーズへの戻りでも戻す
 -- - 出来事は notify（種類・位置・得をする軍）で知らせる。戦闘のフェーズの外では受け付けない。
+--   下がる側の軍の量には、軍ごとの倍率（Config.Shiki.SageBairitsu。#233）が計算の中（Shiki.sageRyo）で掛かる。ここでは掛けない。
 --   上忍の撃破は JoninService.defeated を受けてここで知らせる。拠点の陥落（#86・#90）と秘計（#93）は各処理が notify を呼ぶ
 -- - 軍全体の士気は ReplicatedStorage.Shiki（Configuration）の Attribute の Mikatagun・Tekigun でクライアントへ複製する。
 --   部隊の士気は ButaiService が部隊の Attribute の Shiki で複製する
@@ -188,6 +189,40 @@ local function registerDebugCommands()
 			gunShiki[gun :: Gun.Gun] = shiki
 			publishGun()
 			return `{gun} の軍全体の士気を {shiki} にした（部隊の士気は次の間隔で求め直す）`
+		end
+	)
+	-- 部隊の士気を下げる入口を、伏兵の奇襲・大喝を起こさずに確かめる（#233。下がる量に軍の倍率が掛かるか）
+	local function butaiOf(id: unknown): Butai.Butai
+		local butai = if type(id) == "string" then ButaiService.get(id) else nil
+		if not butai then
+			error(`部隊 {tostring(id)} がいない`, 0)
+		end
+		return butai :: Butai.Butai
+	end
+	DebugCommand.register(
+		"LowerButaiShiki",
+		"<部隊 ID> <量>",
+		"部隊の士気を量だけずっと下げる（伏兵の奇襲と同じ入口の ButaiService.lowerShiki。実際に下がる量は、部隊の軍の倍率 "
+			.. "Config.Shiki.SageBairitsu を掛けたもの。確認用）",
+		function(id, value)
+			local butai = butaiOf(id)
+			local mae = butai.shikiHosei
+			ButaiService.lowerShiki(butai.id, DebugCommand.toNumber(value, "量"))
+			local shiki = round(ShikiService.ofButai(butai))
+			return `{butai.id}（{butai.gun}）の部隊ごとの補正を {mae} から {butai.shikiHosei} にした。士気は {shiki}`
+		end
+	)
+	DebugCommand.register(
+		"SetButaiDoyo",
+		"<部隊 ID> <量|off>",
+		"部隊を動揺させる（大喝と同じ入口の ButaiService.setDoyo。動揺の間に引く量は、部隊の軍の倍率 Config.Shiki.SageBairitsu を"
+			.. "掛けたもの）。off で解く。大喝の期限では解けないので、確かめたら off にする（確認用）",
+		function(id, value)
+			local butai = butaiOf(id)
+			ButaiService.setDoyo(butai.id, if value == "off" then nil else DebugCommand.toNumber(value, "量"))
+			return `{butai.id}（{butai.gun}）の動揺で引く量は {tostring(butai.doyo)}。士気は {round(
+				butai.shiki
+			)}`
 		end
 	)
 	DebugCommand.register(

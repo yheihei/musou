@@ -888,7 +888,8 @@ function ButaiService.changeHeisu(
 	return heisu
 end
 
--- 率いる上忍を失わせる。部隊は残し、士気だけを Config.luau の Butai 節の JoninGekihaShiki 下げる。部隊がいなければ false
+-- 率いる上忍を失わせる。部隊は残し、士気だけを Config.luau の Butai 節の JoninGekihaShiki 下げる（実際に下がる量は、部隊の軍の
+-- 倍率を掛けたもの。Butai.lowerShiki。#233）。部隊がいなければ false
 function ButaiService.loseJonin(id: string): boolean
 	local butai = find(id)
 	if not butai then
@@ -899,7 +900,8 @@ function ButaiService.loseJonin(id: string): boolean
 	return true
 end
 
--- 士気を amount だけずっと下げる（奇襲されたときなど）。部隊がいなければ false
+-- 士気を amount だけずっと下げる（奇襲されたときなど。実際に下がる量は、部隊の軍の倍率を掛けたもの。Butai.lowerShiki。#233）。
+-- 部隊がいなければ false
 function ButaiService.lowerShiki(id: string, amount: number): boolean
 	local butai = find(id)
 	if not butai then
@@ -910,13 +912,14 @@ function ButaiService.lowerShiki(id: string, amount: number): boolean
 	return true
 end
 
--- 大喝で動揺させる（amount だけ士気を下げる）か、動揺を解く（nil を渡す）。士気はすぐ求め直す。部隊がいなければ false
+-- 大喝で動揺させる（amount だけ士気を下げる。実際に下がる量は、部隊の軍の倍率を掛けたもの。Butai.setDoyo。#233）か、動揺を解く
+-- （nil を渡す）。士気はすぐ求め直す。部隊がいなければ false
 function ButaiService.setDoyo(id: string, amount: number?): boolean
 	local butai = find(id)
 	if not butai then
 		return false
 	end
-	butai.doyo = amount
+	Butai.setDoyo(butai, amount)
 	local provider = shikiProvider
 	if provider then
 		butai.shiki = provider(butai)

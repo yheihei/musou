@@ -6,6 +6,7 @@
 -- Roblox の API は使わない。
 
 local Gun = require("./Gun")
+local Shiki = require("./Shiki")
 
 -- 水平の位置。x は東、z は南が +（ワールドの座標）
 export type Point = { x: number, z: number }
@@ -20,7 +21,7 @@ export type Butai = {
 	shiki: number,
 	-- 部隊ごとの士気の補正。軍全体の士気に足す（率いる上忍を失うと下がる）
 	shikiHosei: number,
-	-- 大喝で動揺している間、士気から引く量。動揺していなければ nil
+	-- 大喝で動揺している間、士気から引く量（setDoyo が軍の倍率を掛けた後の量）。動揺していなければ nil
 	doyo: number?,
 	-- 率いる上忍のキャラクター ID。率いる上忍のいない部隊は nil
 	jonin: string?,
@@ -142,19 +143,28 @@ function Butai.setMokutekichi(butai: Butai, mokutekichi: Point?, keiyuten: { Poi
 	butai.mokutekiKyoten = if mokutekichi then kyoten else nil
 end
 
--- 率いる上忍を失った部隊を残し、士気だけを shikiLoss 下げる（0 未満にはしない）。
--- 下げた分は部隊ごとの補正にも残し、軍全体の士気から士気を求め直しても下がったままにする
-function Butai.loseJonin(butai: Butai, shikiLoss: number)
-	butai.jonin = nil
-	butai.shiki = math.max(butai.shiki - shikiLoss, 0)
-	butai.shikiHosei -= shikiLoss
+-- 士気を amount だけずっと下げる（奇襲されたときなど）。下げた分は部隊ごとの補正にも残し、
+-- 軍全体の士気から士気を求め直しても下がったままにする。今の士気は 0 未満にはしない。
+-- 実際に下げる量は、amount に部隊の軍の倍率を掛けたもの（Shiki.sageRyo。#233、本人の依頼 2026-12-01「敵の士気が落ちすぎ」。
+-- 敵軍の部隊は半分）。部隊の士気をずっと下げる入口はここ1つで、下げた量を返す
+function Butai.lowerShiki(butai: Butai, amount: number, params: Shiki.Params?): number
+	local ryo = Shiki.sageRyo(butai.gun, amount, params)
+	butai.shiki = math.max(butai.shiki - ryo, 0)
+	butai.shikiHosei -= ryo
+	return ryo
 end
 
--- 士気を amount だけずっと下げる（奇襲されたときなど）。下げた分は部隊ごとの補正にも残し、
--- 軍全体の士気から士気を求め直しても下がったままにする。今の士気は 0 未満にはしない
-function Butai.lowerShiki(butai: Butai, amount: number)
-	butai.shiki = math.max(butai.shiki - amount, 0)
-	butai.shikiHosei -= amount
+-- 率いる上忍を失った部隊を残し、士気だけを shikiLoss 下げる（lowerShiki と同じ入口。軍の倍率が掛かり、0 未満にはしない）。
+-- 下げた分は部隊ごとの補正にも残し、軍全体の士気から士気を求め直しても下がったままにする
+function Butai.loseJonin(butai: Butai, shikiLoss: number, params: Shiki.Params?)
+	butai.jonin = nil
+	Butai.lowerShiki(butai, shikiLoss, params)
+end
+
+-- 大喝で動揺させる（動揺の間だけ士気を amount 下げる）か、動揺を解く（nil を渡す）。doyo に持つのは、amount に部隊の軍の
+-- 倍率を掛けた実際に引く量（Shiki.sageRyo。#233。窓口の DumpShiki の doyo と、実際の下がり方が食い違わない）
+function Butai.setDoyo(butai: Butai, amount: number?, params: Shiki.Params?)
+	butai.doyo = if amount then Shiki.sageRyo(butai.gun, amount, params) else nil
 end
 
 -- 兵数を delta だけ増減する。0 未満にはしない。増減した後の兵数を返す

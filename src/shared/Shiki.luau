@@ -8,6 +8,10 @@
 -- - 出来事の補正は、得をする軍の部隊では上げ、相手の軍の部隊では下げる。
 --   出来事の位置で最大になり、距離に比例して減って Radius で 0 になり、時間に比例して減って Duration で消える
 -- - 軍全体の士気と部隊の士気は Min から Max までに収める
+-- - 士気が下がる量には、下がる側の軍の倍率（SageBairitsu。味方軍 1・敵軍 0.5）を掛ける（sageRyo。#233、本人の依頼 2026-12-01
+--   「敵の士気が落ちすぎ。落ち方を全ステージ半減」）。軍全体（applyToGun の相手の軍）と部隊（hosei の相手の軍の部隊、Butai.luau の
+--   lowerShiki・loseJonin・setDoyo）の、下げる入口のどれもがこの関数を1回だけ通す。出来事の種類やステージでは分けない。
+--   上がる量には掛けない
 -- - 途中で着く将（#184。伊賀1はアトザ）が戦場に着くと、その将の軍全体の士気に、その時点の値へ TochakuBairitsu を1回だけ掛ける
 --   （tochakuKobu。#184 の PM判断追記 2026-11-10）。掛けた後も Min から Max までに収め、Max を超えた分は切り捨てる。
 --   掛けるのは軍全体の値だけで、部隊の士気は上の式のまま追従する（部隊の値には掛けない）。相手の軍の士気は変えない。
@@ -45,7 +49,7 @@ export type ButaiInput = {
 	position: Point,
 	-- 部隊ごとの補正。軍全体の士気に足す
 	shikiHosei: number,
-	-- 大喝で動揺している間、士気から引く量。動揺していなければ nil
+	-- 大喝で動揺している間、士気から引く量（Butai.setDoyo が sageRyo を通した後の量）。動揺していなければ nil
 	doyo: number?,
 }
 
@@ -70,19 +74,29 @@ local function clamp(value: number, p: Params): number
 	return math.clamp(value, p.Min, p.Max)
 end
 
+-- 軍 gun の士気（軍全体でも部隊でも）を下げる量。元の量 ryo に、下がる側の軍の倍率を掛ける（#233。本人の依頼 2026-12-01）。
+-- 士気を下げる入口はどれも、下げる前にこの関数を1回だけ通す（出来事ごとに倍率を書かない）。下げない量（0 以下）はそのまま返す
+function Shiki.sageRyo(gun: Gun.Gun, ryo: number, params: Params?): number
+	if ryo <= 0 then
+		return ryo
+	end
+	local p = params or Config.Shiki
+	return ryo * p.SageBairitsu[gun]
+end
+
 -- 開始時の軍全体の士気
 function Shiki.newGun(params: Params?): GunShiki
 	local p = params or Config.Shiki
 	return { Mikatagun = p.Initial, Tekigun = p.Initial }
 end
 
--- 出来事を軍全体の士気に反映する。得をする軍は上がり、相手の軍は下がる。gunShiki を書き換える
+-- 出来事を軍全体の士気に反映する。得をする軍は上がり、相手の軍は下がる（下がる量は sageRyo）。gunShiki を書き換える
 function Shiki.applyToGun(gunShiki: GunShiki, kind: Kind, gun: Gun.Gun, params: Params?)
 	local p = params or Config.Shiki
 	local amount = p.Dekigoto[kind].Gun
 	local opponent = Gun.opponentOf(gun)
 	gunShiki[gun] = clamp(gunShiki[gun] + amount, p)
-	gunShiki[opponent] = clamp(gunShiki[opponent] - amount, p)
+	gunShiki[opponent] = clamp(gunShiki[opponent] - Shiki.sageRyo(opponent, amount, p), p)
 end
 
 -- 軍 gun の軍全体の士気に ryo を足し、下限と上限に収める（#202。段の効果 ShikiAgeru。相手の軍は下げない）。gunShiki を
@@ -124,7 +138,7 @@ function Shiki.tochakuKobu(
 	return { gun = gun, mae = mae, ato = ato, yosu = yosu }
 end
 
--- 1つの出来事が、gun の軍の位置 position にいる部隊の士気に足す補正
+-- 1つの出来事が、gun の軍の位置 position にいる部隊の士気に足す補正。相手の軍の部隊を下げる量は sageRyo を通す
 function Shiki.hosei(dekigoto: Dekigoto, gun: Gun.Gun, position: Point, now: number, params: Params?): number
 	local p = params or Config.Shiki
 	local age = math.max(now - dekigoto.at, 0)
@@ -137,7 +151,7 @@ function Shiki.hosei(dekigoto: Dekigoto, gun: Gun.Gun, position: Point, now: num
 		return 0
 	end
 	local amount = p.Dekigoto[dekigoto.kind].Butai * (1 - distance / p.Radius) * (1 - age / p.Duration)
-	return if dekigoto.gun == gun then amount else -amount
+	return if dekigoto.gun == gun then amount else -Shiki.sageRyo(gun, amount, p)
 end
 
 -- 部隊の士気。軍全体の士気に、部隊ごとの補正と出来事の補正の和を足し、動揺の下げ幅を引いて、下限と上限に収める

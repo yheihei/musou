@@ -1,8 +1,19 @@
 --!strict
 local Butai = require("./Butai")
+local Config = require("./Config")
+local Shiki = require("./Shiki")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
+
+-- 士気を下げる量の倍率を固定する（Config.luau の値を調整してもテストが揺れないように）。TOBAI はどちらの軍も 1、
+-- HANGEN は敵軍だけ半分（#233）
+local function shikiParams(teki: number): Shiki.Params
+	local params = table.clone(Config.Shiki)
+	params.SageBairitsu = { Mikatagun = 1, Tekigun = teki }
+	return params
+end
+local TOBAI, HANGEN = shikiParams(1), shikiParams(0.5)
 
 local function newButai(position: Butai.Point): Butai.Butai
 	return {
@@ -124,25 +135,75 @@ test(
 test("率いる上忍を失った部隊は残り、士気だけが下がる", function()
 	local butai = newButai({ x = 0, z = 0 })
 	butai.jonin = "ShikenJonin1"
-	Butai.loseJonin(butai, 15)
+	Butai.loseJonin(butai, 15, TOBAI)
 	expect(butai.jonin).toBe(nil)
 	expect(butai.shiki).toBe(35)
 	expect(butai.shikiHosei).toBe(-15)
 	expect(butai.heisu).toBe(30)
-	Butai.loseJonin(butai, 100)
+	Butai.loseJonin(butai, 100, TOBAI)
 	expect(butai.shiki).toBe(0)
 	expect(butai.shikiHosei).toBe(-115)
 end)
 
 test("奇襲などで士気をずっと下げると、部隊ごとの補正にも残る", function()
 	local butai = newButai({ x = 0, z = 0 })
-	Butai.lowerShiki(butai, 15)
+	expect(Butai.lowerShiki(butai, 15, TOBAI)).toBe(15)
 	expect(butai.shiki).toBe(35)
 	expect(butai.shikiHosei).toBe(-15)
-	Butai.lowerShiki(butai, 100)
+	Butai.lowerShiki(butai, 100, TOBAI)
 	expect(butai.shiki).toBe(0)
 	expect(butai.shikiHosei).toBe(-115)
 end)
+
+test(
+	"部隊の士気を下げる量は、敵軍の部隊だけ半分になる（奇襲・率いる上忍を失う・大喝の動揺）。味方軍の部隊は同じ",
+	function()
+		local teki = newButai({ x = 0, z = 0 })
+		local mikata = newButai({ x = 0, z = 0 })
+		mikata.gun = "Mikatagun"
+		-- 奇襲
+		expect(Butai.lowerShiki(teki, 15, HANGEN)).toBe(7.5)
+		expect(teki.shiki).toBe(42.5)
+		expect(teki.shikiHosei).toBe(-7.5)
+		expect(Butai.lowerShiki(mikata, 15, HANGEN)).toBe(15)
+		expect(mikata.shiki).toBe(35)
+		expect(mikata.shikiHosei).toBe(-15)
+		-- 率いる上忍を失う
+		teki.jonin = "ShikenJonin1"
+		Butai.loseJonin(teki, 15, HANGEN)
+		expect(teki.jonin).toBe(nil)
+		expect(teki.shiki).toBe(35)
+		expect(teki.shikiHosei).toBe(-15)
+		Butai.loseJonin(mikata, 15, HANGEN)
+		expect(mikata.shiki).toBe(20)
+		expect(mikata.shikiHosei).toBe(-30)
+		-- 大喝の動揺。doyo に持つのは実際に引く量で、部隊の士気の式（Shiki.ofButai）はそれをそのまま引く
+		Butai.setDoyo(teki, 15, HANGEN)
+		expect(teki.doyo).toBe(7.5)
+		Butai.setDoyo(mikata, 15, HANGEN)
+		expect(mikata.doyo).toBe(15)
+		local gun = Shiki.newGun(HANGEN)
+		expect(Shiki.ofButai(gun, teki, {}, 0, HANGEN)).toBe(50 - 15 - 7.5)
+		expect(Shiki.ofButai(gun, mikata, {}, 0, HANGEN)).toBe(50 - 30 - 15)
+		Butai.setDoyo(teki, nil, HANGEN)
+		expect(teki.doyo).toBe(nil)
+		expect(Shiki.ofButai(gun, teki, {}, 0, HANGEN)).toBe(35)
+	end
+)
+
+test(
+	"引数を省くと Config.luau の倍率で下げる（敵軍の部隊は半分、味方軍の部隊は同じ）",
+	function()
+		local teki = newButai({ x = 0, z = 0 })
+		local mikata = newButai({ x = 0, z = 0 })
+		mikata.gun = "Mikatagun"
+		Butai.lowerShiki(teki, 10)
+		Butai.lowerShiki(mikata, 10)
+		expect(teki.shikiHosei).toBe(-10 * Config.Shiki.SageBairitsu.Tekigun)
+		expect(mikata.shikiHosei).toBe(-10 * Config.Shiki.SageBairitsu.Mikatagun)
+		expect(Config.Shiki.SageBairitsu).toEqual({ Mikatagun = 1, Tekigun = 0.5 })
+	end
+)
 
 test(
 	"進める一歩が通る点は、step と同じ進み方でたどり着く経由点と止まる位置（今の位置は含まず、部隊は書き換えない。#99）",

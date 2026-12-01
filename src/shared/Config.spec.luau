@@ -2729,6 +2729,7 @@ local SNAPSHOT = {
 		Initial = 50,
 		Min = 0,
 		Max = 100,
+		SageBairitsu = { Mikatagun = 1, Tekigun = 0.5 },
 		Radius = 150,
 		Duration = 60,
 		Dekigoto = {
