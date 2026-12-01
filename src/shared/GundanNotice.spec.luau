@@ -552,3 +552,51 @@ test(
 		expect(GundanNotice.isNotice(GundanNotice.SEIATSU_AIZU)).toBe(false)
 	end
 )
+
+test(
+	"敵将の撃破の札は 1 枚にまとめる。別の将は数を増やし、同じ将の 2 回目は増やさず、名前は 1 回（#213 の PM判断 2026-12-01 17:30）",
+	function()
+		local function uchitori(name: string, id: string?): GundanNotice.Notice
+			return { kind = "Uchitori", name = name, gun = "Tekigun", yobihei = 0, id = id }
+		end
+		-- 1 人なら、今までの見出しと同じ
+		local matome = GundanNotice.uchitoriNew()
+		expect(GundanNotice.uchitoriIreru(matome, uchitori("咲耶", "TekiSakuya"))).toBe(true)
+		expect(GundanNotice.uchitoriTitleOf(matome)).toBe("咲耶を撃破！")
+		expect(GundanNotice.uchitoriTitleOf(matome)).toBe(GundanNotice.titleOf(uchitori("咲耶", "TekiSakuya")))
+		-- 同じ将の 2 回目（倒した時と、残った兵が尽きた時）は増やさない
+		expect(GundanNotice.uchitoriIreru(matome, uchitori("咲耶", "TekiSakuya"))).toBe(false)
+		expect(matome.kazu).toBe(1)
+		expect(GundanNotice.uchitoriTitleOf(matome)).toBe("咲耶を撃破！")
+		-- 別の将は、名前を並べて数を添える（制圧の「×2」と同じ形）
+		expect(GundanNotice.uchitoriIreru(matome, uchitori("狐白", "TekiKohaku"))).toBe(true)
+		expect(GundanNotice.uchitoriTitleOf(matome)).toBe("咲耶・狐白を撃破！ ×2")
+		expect(GundanNotice.uchitoriIreru(matome, uchitori("狐白", "TekiKohaku"))).toBe(false)
+		expect(GundanNotice.uchitoriTitleOf(matome)).toBe("咲耶・狐白を撃破！ ×2")
+		-- 同じ表示名の別の将（十一の砦の岩爺 3 人）は、数だけ増やして名前は 1 回
+		local ganzi = GundanNotice.uchitoriNew()
+		for _, id in { "TekiWana1", "TekiWana2", "TekiWana3" } do
+			expect(GundanNotice.uchitoriIreru(ganzi, uchitori("岩爺", id))).toBe(true)
+		end
+		expect(GundanNotice.uchitoriIreru(ganzi, uchitori("岩爺", "TekiWana2"))).toBe(false)
+		expect(GundanNotice.uchitoriTitleOf(ganzi)).toBe("岩爺を撃破！ ×3")
+		-- 名前を並べるのは 3 人まで。超えた分は数だけ
+		local oi = GundanNotice.uchitoriNew()
+		for i, name in { "岩爺", "護衛", "近習", "追手甲" } do
+			GundanNotice.uchitoriIreru(oi, uchitori(name, `Teki{i}`))
+		end
+		expect(GundanNotice.uchitoriTitleOf(oi)).toBe("岩爺・護衛・近習を撃破！ ×4")
+		-- 軍団 ID の無い知らせは、表示名で見分ける
+		local na = GundanNotice.uchitoriNew()
+		expect(GundanNotice.uchitoriIreru(na, uchitori("上忍1"))).toBe(true)
+		expect(GundanNotice.uchitoriIreru(na, uchitori("上忍1"))).toBe(false)
+		expect(GundanNotice.uchitoriIreru(na, uchitori("上忍2"))).toBe(true)
+		expect(GundanNotice.uchitoriTitleOf(na)).toBe("上忍1・上忍2を撃破！ ×2")
+		-- 軍団 ID は文字列だけを受け付ける（無くてもよい）
+		expect(GundanNotice.isNotice(uchitori("咲耶", "TekiSakuya"))).toBe(true)
+		expect(GundanNotice.isNotice(uchitori("咲耶"))).toBe(true)
+		local warui = uchitori("咲耶") :: any
+		warui.id = 1
+		expect(GundanNotice.isNotice(warui)).toBe(false)
+	end
+)

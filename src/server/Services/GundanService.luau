@@ -271,6 +271,7 @@ local function sendNotice(gundan: Gundan.Gundan, kind: GundanNotice.Kind, saki: 
 		gun = gundan.gun,
 		yobihei = gundan.yobihei,
 		saki = if saki then kyotenNames[saki] or saki else nil,
+		id = gundan.id,
 	}
 	local title, detail = GundanNotice.titleOf(notice), GundanNotice.detailOf(notice)
 	table.insert(shiraseKiroku, {
@@ -352,7 +353,6 @@ local function notifyChanges(current: Gundan.State)
 		if ima == "Ikiteru" then
 			GundanService.sokuShirase[gundan.id] = nil
 		end
-		-- 倒れた上忍本人の一時退避と最終離脱の台詞（#125 の PM判断 2026-11-05 21:22。移りごとに1回）
 		local joninId = gundan.jonin
 		-- 幻として消えた上忍（JoninService.kesu。#159 の PM判断 2026-11-27）は、様子の記録だけ進めて、本人の台詞も
 		-- 撃破の知らせも出さない
@@ -360,11 +360,20 @@ local function notifyChanges(current: Gundan.State)
 			log(`知らせ（軍団 {gundan.id}）: 幻として消えた上忍なので送らない`)
 			continue
 		end
+		-- 敵将の退場（再起できない最終の離脱）は撃破の知らせ（#138 の PM判断 2026-10-23 20:10）
+		local kind = GundanNotice.kindFor(mae, ima, gundan.gun, PLAYER_GUN)
+		-- 敵将の撃破の札「〜を撃破！」は、倒れた本人の台詞より先に送る（#213 の PM判断 2026-12-01 17:30「将を倒した時の
+		-- 帯は 札 → 討ち取りの台詞 → 本人の台詞」。画面は届いた順に帯へ入れるので、本人の最終離脱の台詞が先に届くと、
+		-- 空いていた帯を台詞が取って札が 1 本分遅れた。2026-12-01 の通しで 37 秒後）。段の効果で先に出した撃破の知らせ
+		-- （gekihaShirase）は下で重ねない
+		local sakiFuda: GundanNotice.Notice? = nil
+		if kind == "Uchitori" and not GundanService.sakiShirase[gundan.id] then
+			sakiFuda = sendNotice(gundan, kind, nil)
+		end
+		-- 倒れた上忍本人の一時退避と最終離脱の台詞（#125 の PM判断 2026-11-05 21:22。移りごとに1回）
 		if joninId then
 			SenkyoSerifuService.yosuChanged(joninId, mae, ima)
 		end
-		-- 敵将の退場（再起できない最終の離脱）は撃破の知らせ（#138 の PM判断 2026-10-23 20:10）
-		local kind = GundanNotice.kindFor(mae, ima, gundan.gun, PLAYER_GUN)
 		if not kind then
 			continue
 		end
@@ -380,11 +389,11 @@ local function notifyChanges(current: Gundan.State)
 		local saki = if kind == "Saishutsugeki" then gundan.saihensaki or saikisakiOf(current, gundan.id) else nil
 		-- 段の効果で先に出した撃破の知らせ（gekihaShirase。#159 の PM判断 2026-11-27 13:20）は重ねない。撃破した人の台詞も
 		-- 先の知らせと一緒に出してあるので、ここでは出さない（2026-11-27 の Studio で、知らせの 9 秒後に台詞だけが出た）
-		if kind == "Uchitori" and GundanService.sakiShirase[gundan.id] then
+		if kind == "Uchitori" and not sakiFuda then
 			log(`知らせ（軍団 {gundan.id}）: 撃破は段の効果で先に知らせたので送らない`)
 			continue
 		end
-		local notice = sendNotice(gundan, kind, saki)
+		local notice = sakiFuda or sendNotice(gundan, kind, saki)
 		if kind == "Uchitori" then
 			-- 撃破したプレイヤーのキャラクターの台詞（帰属は退場の前の最後の撃破）。直接の最終撃破なら、同じ撃破の戦況の台詞
 			-- （戦況の台詞 Gekiha と差し込み）を省く印を付ける（#125 の PM判断 2026-11-05 22:59）

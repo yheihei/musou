@@ -12,6 +12,11 @@
 --   見張りが順に呼ぶ（枠は出す時に作るので、読ませる秒数は見せた時から数える）。呼んでも枠が出なかった知らせ（まとめた・
 --   ゆずった）は飛ばして次を出す
 -- - 台詞は、次の 1 本を出す前に yuzuru で待っている知らせを 1 件先に出すかを決めさせ、matsu で知らせが消えるまで待つ
+-- - 敵の将の撃破の札「〜を撃破！」は、待っている知らせの先頭で、次の台詞が何でも先に出す（#213 の PM判断 2026-12-01
+--   17:30。ObiJun.SAKI_JUN・warikomuOf）。札は「1 件だけ先に出す」に数えないので、台詞の側（SerifuController）は、
+--   知らせが消えるのを待った後にもう一度 yuzuru を呼ぶ（sumi に、札のほかの知らせにもうゆずったかを渡す）。出ている札に
+--   次の撃破をまとめて読ませる秒数を数え直したら（HikeiNoticeController）、nobashita で台詞が待つ秒数の上限も数え直す
+--   （札の上に台詞を積まない）
 -- - 戦闘が決着で終わった時（owari。#182 の PM判断 2026-11-29 13:10「撃破の手応えが最優先」）は、待っている知らせのうち
 --   敵の将の撃破の知らせ（「狐白を撃破！」）だけを残し、決着の演出（勝敗の表示・勝利の会話）が画面を使う前に、1 件ずつ
 --   短く出す（Config.luau の KaiwaObi 節の OwariUchitoriByo 秒ずつ。出ていた撃破の知らせも同じ秒数までに縮める）。
@@ -21,22 +26,40 @@
 --   勝敗の表示・勝利の会話の最初の台詞・決着の演出を抜けた時に owariShimeru で残りを消させる（決着・リザルトの画面の上に
 --   重ねない）。閉じた後に届いた撃破の知らせは出さない（次に戦闘の出撃メンバーの間へ入るまで。hairu）
 -- - 確認用に、記録（ObiJun.kirokuOf）を HikeiNoticeController が置いた書き先（List の Attribute の ObiJun）へ書く
+-- - 確認用に、帯に出したものの時刻の記録（rireki）を、同じく置かれた書き先（List の Attribute の ObiRireki）へ書く
+--   （#213 の PM判断 2026-12-01 17:30 の done「倒した将ごとに 撃破・札・討ち取り・本人の台詞 の時刻」）。新しい順に
+--   RIREKI_MAX 件を " | " でつなぐ。1 件は「時刻（このクライアントの os.clock。小数 2 桁）印 中身」で、文字は ASCII だけ
+--   （知らせは種類と軍団 ID など、台詞は台詞 ID と話者の ID）。印は
+--   G 敵の将の撃破の合図が届いた / N+ 知らせを待たせた / N> 知らせの出す処理を呼んだ（枠を出す）/ N= 出ている撃破の札に
+--   まとめた（x は札の将の数。same は同じ将の 2 回目）/ N- 知らせを出さずに捨てた（Jogen 上限・Kigire 待ちすぎ・Owari
+--   決着・OwariAto 決着の演出の後・Hazure 戦闘の外）/ S+ 台詞が届いた / S> 台詞を帯に出した / S- 台詞を出さずに外した
+--   （Kigen 一時退避の期限・Seiri 順番待ちの整理・Mujun 今の状態と矛盾・Suteru 戦闘のフェーズを離れた。SerifuController）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local HikeiNoticeHoji = require(ReplicatedStorage.Shared.HikeiNoticeHoji)
 local ObiJun = require(ReplicatedStorage.Shared.ObiJun)
 local Ui = require(script.Parent.Ui)
 
 local ObiKanri = {}
 
+-- 時刻の記録（rireki）に残す件数（確認用。通常操作の通し 1 回の、将の撃破の前後が残る数）
+local RIREKI_MAX = 240
+
 local jotai = ObiJun.new()
--- 待っている知らせの「出す処理」（ObiJun の番号 → 処理）
+-- 待っている知らせの「出す処理」（ObiJun の番号 → 処理）と、記録に書く名前
 local dasuOf: { [number]: () -> () } = {}
+local naOf: { [number]: string } = {}
 local serifuChu: (() -> boolean)? = nil
 local shiraseAru: (() -> boolean)? = nil
 local kirokuSaki: ((kiroku: string) -> ())? = nil
+-- 時刻の記録（新しい順）と、その書き先
+local rireki: { string } = {}
+local rirekiSaki: ((rireki: string) -> ())? = nil
+-- 台詞が、出ている知らせの消えるのを待つ期限（os.clock。matsu）
+local matsuKagiri = 0
 -- 帯が空いたときに呼ぶ処理と、前のコマに帯が空いていたか
 local aitaToki: { () -> () } = {}
 local maeAki = true
@@ -78,6 +101,37 @@ local function yobu(dasu: () -> ())
 	end
 end
 
+-- 確認用の時刻の記録に 1 件足す（nakami は ASCII だけ。印はファイルの先頭）
+function ObiKanri.rireki(nakami: string)
+	local zenbu = HikeiNoticeHoji.shiraseTasu(rireki, string.format("%.2f %s", os.clock(), nakami), RIREKI_MAX)
+	if rirekiSaki then
+		rirekiSaki(zenbu)
+	end
+end
+
+-- 待っていた知らせ id の「出す処理」を呼ぶ（もう無ければ何もしない）
+local function machiWoDasu(id: number)
+	local dasu = dasuOf[id]
+	local na = naOf[id]
+	dasuOf[id] = nil
+	naOf[id] = nil
+	if dasu then
+		ObiKanri.rireki(`N> {na or "-"}`)
+		yobu(dasu)
+	end
+end
+
+-- 待っていた知らせ ids を、出さずに捨てる（riyu は記録に書く理由）
+local function machiWoSuteru(ids: { number }, riyu: string)
+	for _, id in ids do
+		if dasuOf[id] then
+			ObiKanri.rireki(`N- {naOf[id] or "-"} {riyu}`)
+		end
+		dasuOf[id] = nil
+		naOf[id] = nil
+	end
+end
+
 local function owariAru(): boolean
 	return owariSaki ~= nil and owariSaki.aru()
 end
@@ -102,10 +156,11 @@ function ObiKanri.setSerifuChu(miru: () -> boolean)
 	serifuChu = miru
 end
 
--- HikeiNoticeController だけが呼ぶ。見えている知らせの枠があるかを返す処理と、記録の書き先を置く
-function ObiKanri.setShirase(miru: () -> boolean, kiroku: (kiroku: string) -> ())
+-- HikeiNoticeController だけが呼ぶ。見えている知らせの枠があるかを返す処理と、記録の書き先、時刻の記録の書き先を置く
+function ObiKanri.setShirase(miru: () -> boolean, kiroku: (kiroku: string) -> (), rirekiKaku: (rireki: string) -> ())
 	shiraseAru = miru
 	kirokuSaki = kiroku
+	rirekiSaki = rirekiKaku
 	kaku()
 end
 
@@ -122,14 +177,11 @@ local function zenbuDasu()
 			break
 		end
 		for _, id in narabi do
-			local dasu = dasuOf[id]
-			dasuOf[id] = nil
-			if dasu then
-				yobu(dasu)
-			end
+			machiWoDasu(id)
 		end
 	end
 	table.clear(dasuOf)
+	table.clear(naOf)
 	kaku()
 end
 
@@ -150,18 +202,12 @@ local function susumeru(serifuDemo: boolean): boolean
 	dashiChu = true
 	for _ = 1, 16 do
 		local narabi, kigire = ObiJun.toridasu(jotai, os.clock())
-		for _, id in kigire do
-			dasuOf[id] = nil
-		end
+		machiWoSuteru(kigire, "Kigire")
 		if #narabi == 0 then
 			break
 		end
 		for _, id in narabi do
-			local dasu = dasuOf[id]
-			dasuOf[id] = nil
-			if dasu then
-				yobu(dasu)
-			end
+			machiWoDasu(id)
 		end
 		-- 呼んでも枠が出なかった知らせ（まとめた・ゆずった・もう出さないと決めた）は飛ばして、次を出す
 		if ObiKanri.shiraseAru() then
@@ -187,20 +233,14 @@ local function owariSusumeru(serifuDemo: boolean)
 	dashiChu = true
 	for _ = 1, 16 do
 		local id, suteta = ObiJun.owariToridasu(jotai, os.clock() - at)
-		for _, each in suteta do
-			dasuOf[each] = nil
-		end
+		machiWoSuteru(suteta, "Owari")
 		if not id then
 			break
 		end
 		if owariSaki then
 			yobu(owariSaki.akeru)
 		end
-		local dasu = dasuOf[id]
-		dasuOf[id] = nil
-		if dasu then
-			yobu(dasu)
-		end
+		machiWoDasu(id)
 		if owariAru() then
 			break
 		end
@@ -209,70 +249,87 @@ local function owariSusumeru(serifuDemo: boolean)
 	kaku()
 end
 
--- 知らせを出す。shurui は種類、matome はまとめの鍵（同じ鍵の待っている知らせと一緒に出す。まとめなければ nil）、dasu は
--- 枠を作って出す処理。帯を使わない画面と、帯が空いていて待っている知らせが無いときは、その場で呼ぶ
-function ObiKanri.shirase(shurui: ObiJun.Shurui, matome: string?, dasu: () -> ())
+-- 知らせを出す。shurui は種類、matome はまとめの鍵（同じ鍵の待っている知らせと一緒に出す。まとめなければ nil。
+-- ObiJun.matomeOf）、dasu は枠を作って出す処理、na は確認用の時刻の記録に書く名前（ASCII。省くと種類）。帯を使わない
+-- 画面と、帯が空いていて待っている知らせが無いときは、その場で呼ぶ
+function ObiKanri.shirase(shurui: ObiJun.Shurui, matome: string?, dasu: () -> (), na: string?)
+	local namae = na or shurui
 	-- 決着の演出が画面を使い始めた後に届いた敵の将の撃破の知らせは出さない（決着・リザルトの画面の上に重ねない）
 	if owariSunda and shurui == "Uchitori" then
 		ObiJun.owariKitta(jotai)
+		ObiKanri.rireki(`N- {namae} OwariAto`)
 		kaku()
 		return
 	end
 	if not ObiKanri.tsukau() then
+		ObiKanri.rireki(`N> {namae}`)
 		dasu()
 		return
 	end
 	if #jotai.machi == 0 and not dashiChu and ObiJun.dasuOf(serifuIma(), ObiKanri.shiraseAru()) then
+		ObiKanri.rireki(`N> {namae}`)
 		dasu()
 		return
 	end
 	local id, suteta = ObiJun.ireru(jotai, shurui, matome, os.clock())
 	dasuOf[id] = dasu
-	for _, each in suteta do
-		dasuOf[each] = nil
-	end
+	naOf[id] = namae
+	ObiKanri.rireki(`N+ {namae}`)
+	machiWoSuteru(suteta, "Jogen")
 	kaku()
 end
 
--- SerifuController だけが呼ぶ。次の台詞を出す前に、帯を知らせにゆずるか。yusen は次の台詞が一時退避・最終離脱・討ち取りか。
--- 知らせが出ている（今出した・先に出ていた）なら、出している台詞の帯を kakusu で隠させて true（呼んだ側は matsu で待つ）
-function ObiKanri.yuzuru(yusen: boolean, kakusu: () -> ()): boolean
+-- SerifuController だけが呼ぶ。次の台詞を出す前に、帯を知らせにゆずるか。yusen は次の台詞が一時退避・最終離脱・討ち取りか、
+-- sumi はこの台詞の間で、敵の将の撃破の札のほかの知らせにもうゆずったか。知らせが出ている（今出した・先に出ていた）なら、
+-- 出している台詞の帯を kakusu で隠させて true（呼んだ側は matsu で待ち、帯が空いたらもう一度ここを呼ぶ）。
+-- 2 つ目の値は、ゆずった相手が撃破の札のほかか（「1 件だけ先に出す」に数える。待っていた撃破の札を今出した時だけ false）
+function ObiKanri.yuzuru(yusen: boolean, sumi: boolean, kakusu: () -> ()): (boolean, boolean)
 	if not ObiKanri.tsukau() then
-		return false
+		return false, false
 	end
 	if ObiKanri.shiraseAru() then
 		kakusu()
-		return true
+		return true, true
 	end
 	-- 戦闘の終わりの撃破の知らせが待っていれば、台詞（締め台詞）より先に出す
 	if owariAt and ObiJun.uchitoriKazuOf(jotai) > 0 then
 		kakusu()
 		owariSusumeru(true)
-		return true
+		return true, true
 	end
-	if #jotai.machi == 0 or not ObiJun.warikomuOf(jotai, os.clock(), yusen) then
-		return false
+	if #jotai.machi == 0 or not ObiJun.warikomuOf(jotai, os.clock(), yusen, nil, sumi) then
+		return false, false
 	end
+	-- 撃破の札が待っていれば、次に取り出すのはその札（ObiJun.SAKI_JUN の先頭）
+	local fuda = ObiJun.uchitoriKazuOf(jotai) > 0
 	kakusu()
 	if susumeru(true) then
 		ObiJun.warikonda(jotai)
 		kaku()
-		return true
+		return true, not fuda
 	end
-	return false
+	return false, false
 end
 
 -- SerifuController だけが呼ぶ。出ている知らせが消えるまで待つ（切らない）。tsuzukeru が false を返したら（順番待ちを
 -- 捨てた）待つのをやめる。Config.luau の KaiwaObi 節の SerifuMachiMax 秒を過ぎたら、待つのをやめて台詞を出させる。
--- 戦闘の終わりの撃破の知らせが待っている間も待つ（1 件が消えてから次が出るまでの間に台詞を出さない）
-function ObiKanri.matsu(tsuzukeru: () -> boolean)
-	local kagiri = os.clock() + Config.KaiwaObi.SerifuMachiMax
-	while (ObiKanri.shiraseAru() or owariChu()) and tsuzukeru() and os.clock() < kagiri and ObiKanri.tsukau() do
+-- 戦闘の終わりの撃破の知らせが待っている間も待つ（1 件が消えてから次が出るまでの間に台詞を出さない）。
+-- 帯が空いたら true（待つのをやめた・秒数を過ぎたなら false。呼んだ側は、もう一度ゆずるかを決め直さずに台詞を出す）
+function ObiKanri.matsu(tsuzukeru: () -> boolean): boolean
+	matsuKagiri = os.clock() + Config.KaiwaObi.SerifuMachiMax
+	while (ObiKanri.shiraseAru() or owariChu()) and tsuzukeru() and os.clock() < matsuKagiri and ObiKanri.tsukau() do
 		-- 台詞の側は帯を隠して待っている。台詞の順番待ちの処理は動いたままなので、戦闘の終わりの撃破の知らせの次の 1 件は
 		-- 毎コマの見張りでなくここで出す（見張りは、台詞の順番待ちが動いている間は出さない）
 		owariSusumeru(true)
 		task.wait()
 	end
+	return not (ObiKanri.shiraseAru() or owariChu())
+end
+
+-- HikeiNoticeController だけが呼ぶ。出ている撃破の札に次の撃破をまとめて、読ませる秒数を数え直した。台詞が待つ秒数の
+-- 上限（SerifuMachiMax）も、まとめた時から数え直す（数え直さないと、札が消える前に上限が来て、札の上に台詞が積まれる）
+function ObiKanri.nobashita()
+	matsuKagiri = math.max(matsuKagiri, os.clock() + Config.KaiwaObi.SerifuMachiMax)
 end
 
 -- HikeiNoticeController だけが呼ぶ。残して出す今の段の目標の枠を見せるか（ObiJun.nokoshiOf）。miseteiru は今見せているか、
@@ -290,8 +347,9 @@ end
 
 -- 待っている知らせをぜんぶ捨てる（戦闘の出撃メンバーの間から外れた。古い知らせを次の場面へ持ち越さない）
 function ObiKanri.suteru()
-	ObiJun.suteru(jotai)
+	machiWoSuteru(ObiJun.suteru(jotai), "Hazure")
 	table.clear(dasuOf)
+	table.clear(naOf)
 	kaku()
 end
 
@@ -308,9 +366,7 @@ function ObiKanri.owari(ketchaku: boolean)
 		ObiKanri.suteru()
 		return
 	end
-	for _, id in ObiJun.owari(jotai) do
-		dasuOf[id] = nil
-	end
+	machiWoSuteru(ObiJun.owari(jotai), "Owari")
 	owariAt = os.clock()
 	owariSunda = false
 	local saki = owariSaki
@@ -336,9 +392,7 @@ function ObiKanri.owariShimeru()
 	end
 	owariAt = nil
 	owariSunda = true
-	for _, id in ObiJun.owariKiru(jotai) do
-		dasuOf[id] = nil
-	end
+	machiWoSuteru(ObiJun.owariKiru(jotai), "Owari")
 	if owariSaki then
 		yobu(owariSaki.kesu)
 	end

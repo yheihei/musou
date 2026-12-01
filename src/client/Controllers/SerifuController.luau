@@ -48,6 +48,13 @@
 --   危機・目標の指示を 1 件だけ先に出させ（次が最終離脱か討ち取りなら目標の指示だけ）、その間は帯を隠して待つ。
 --   帯にできない狭い画面は今までどおり（ObiKanri.tsukau）。確認用に、知らせに帯をゆずって待った回数を ScreenGui の Attribute の
 --   ObiYuzutta に書く
+-- - 将を倒した時の帯の順は、札「〜を撃破！」→ 討ち取りの台詞 → 倒された将の本人の台詞（#213 の PM判断 2026-12-01 17:30。
+--   ObiJun.SHO_GEKIHA_JUN）。待っている撃破の札は、次の台詞が一時退避・最終離脱・討ち取りでも先に出させる。札は「1 件だけ
+--   先に出す」に数えないので、知らせが消えるのを待った後、もう一度ゆずるかを決め直す（obiWoMatsu）。討ち取りの台詞が
+--   待っている本人の台詞を追い越すのは TaihiSerifu.ichi
+-- - 確認用に、台詞が届いた・帯に出した・出さずに外した時刻を、足元の帯の時刻の記録（ObiKanri.rireki。知らせの並びの
+--   List の Attribute の ObiRireki。印は S+・S>・S-）に書く。期限切れで出さなかった一時退避の数は ScreenGui の
+--   Attribute の KigenGire
 -- - 置き場所と文字の大きさは KaiwaMado（ReplicatedStorage.Shared.KaiwaWaku）が画面の大きさと部品の位置から決める。長い台詞は
 --   折り返して枠を下へ伸ばし、文字を読めない大きさまで縮めない。画面の大きさ・タッチの配置が変わったら、出している台詞を
 --   新しい置き場所で出し直す
@@ -153,28 +160,61 @@ function SerifuController.start()
 		return queue.running
 	end)
 
+	-- 確認用の時刻の記録（ObiKanri.rireki）に、順番待ちから出さずに外れた台詞を書く。mae は外す前の順番待ちの写し、
+	-- nozoku は取り出した 1 本（出すので書かない）、riyu は理由
+	local function hazureKiroku(mae: { Line }, nozoku: Line?, riyu: string)
+		for _, line in mae do
+			if line ~= nozoku and not table.find(queue.items, line) then
+				ObiKanri.rireki(`S- {line.id} {line.speaker} {riyu}`)
+			end
+		end
+	end
+
+	-- 今の状態と矛盾する台詞を順番待ちから外して、外した数を足す
+	local function mujunWoHarau()
+		local mae = table.clone(queue.items)
+		local removed = TaihiSerifu.harau(queue, mujun)
+		if removed > 0 then
+			hazureKiroku(mae, nil, "Mujun")
+		end
+		addSeiri(removed)
+	end
+
 	-- 次の台詞を取り出す前に、足元の帯が空くのを待つ（帯を使う画面だけ）。出ている知らせは切らずに消えるまで待ち、長く
 	-- 待った知らせ・危機・目標の指示があれば 1 件だけ先に出させる（次の台詞が一時退避・最終離脱・討ち取りなら、目標の指示の
 	-- ほかは割り込ませない。TaihiSerifu.warikomasenai）。知らせに帯をゆずる間は、出している台詞の帯を隠す
-	-- （台本の「間」と同じ手順。順番待ちは SerifuIma に残す）。目標の指示の行は帯を使わないので待たない
+	-- （台本の「間」と同じ手順。順番待ちは SerifuIma に残す）。目標の指示の行は帯を使わないので待たない。
+	-- 敵の将の撃破の札は、次の台詞が何でも先に出させ、「1 件だけ」に数えない（#213 の PM判断 2026-12-01 17:30）。
+	-- 知らせが消えるのを待った後、帯が空いたらもう一度ゆずるかを決め直す: 待っている撃破の札があれば出させ、札のほかに
+	-- まだゆずっていなければ（sumi）、今までの決まりで 1 件だけ先に出させる。ふつうは 1 回、多くて 3 回（先に出ていた
+	-- 知らせ → 撃破の札、または 撃破の札 → 目標の指示など）。回る数は安全のために止める
 	local function obiWoMatsu(generation: number)
-		local saki = queue.items[1]
-		if not saki or Mokuhyo.isMokuhyo(saki.id) or not ObiKanri.tsukau() then
-			return
-		end
-		local yuzutta = ObiKanri.yuzuru(TaihiSerifu.warikomasenai(saki.id), function()
-			if current then
-				current = nil
-				SerifuIma.kesu()
-				KaiwaMado.kesu(gui.mado)
-				SerifuIma.narabu(machiOf(queue.items))
+		local sumi = false
+		for _ = 1, 4 do
+			local saki = queue.items[1]
+			if not saki or Mokuhyo.isMokuhyo(saki.id) or not ObiKanri.tsukau() then
+				return
 			end
-		end)
-		if yuzutta then
+			local yuzutta, hoka = ObiKanri.yuzuru(TaihiSerifu.warikomasenai(saki.id), sumi, function()
+				if current then
+					current = nil
+					SerifuIma.kesu()
+					KaiwaMado.kesu(gui.mado)
+					SerifuIma.narabu(machiOf(queue.items))
+				end
+			end)
+			if not yuzutta then
+				return
+			end
+			sumi = sumi or hoka
 			gui.screen:SetAttribute("ObiYuzutta", (gui.screen:GetAttribute("ObiYuzutta") :: number? or 0) + 1)
-			ObiKanri.matsu(function(): boolean
+			local aita = ObiKanri.matsu(function(): boolean
 				return Serifu.isCurrent(queue, generation)
 			end)
+			-- 待ちきれずに出す（SerifuMachiMax）・順番待ちを捨てたときは、決め直さない
+			if not aita or not Serifu.isCurrent(queue, generation) then
+				return
+			end
 		end
 	end
 
@@ -182,15 +222,21 @@ function SerifuController.start()
 	local function showAll(generation: number)
 		while true do
 			-- 待っている間に今の状態と矛盾した台詞を、出さずに外す
-			addSeiri(TaihiSerifu.harau(queue, mujun))
+			mujunWoHarau()
 			-- 帯が空くのを待ってから次の 1 本を取り出す（待つ間に届いた最終離脱・討ち取りが先に出て、一時退避の期限も
 			-- 出す時に確かめる）。待つ間に矛盾した台詞も外し直す
 			if Serifu.isCurrent(queue, generation) then
 				obiWoMatsu(generation)
-				addSeiri(TaihiSerifu.harau(queue, mujun))
+				mujunWoHarau()
 			end
+			local mae = table.clone(queue.items)
 			local line, kireta = TaihiSerifu.tsugi(queue, generation, os.clock())
 			addSeiri(kireta)
+			if kireta > 0 then
+				-- 期限（TaihiSerifu 節の MachiMax）の過ぎた一時退避を出さなかった
+				hazureKiroku(mae, line, "Kigen")
+				gui.screen:SetAttribute("KigenGire", (gui.screen:GetAttribute("KigenGire") :: number? or 0) + kireta)
+			end
 			if not line then
 				break
 			end
@@ -219,6 +265,7 @@ function SerifuController.start()
 			end
 			current = line
 			display(gui, line, queue.items)
+			ObiKanri.rireki(`S> {line.id} {line.speaker}`)
 			gui.screen:SetAttribute("SaigoId", line.id)
 			gui.screen:SetAttribute("Dashita", (gui.screen:GetAttribute("Dashita") :: number? or 0) + 1)
 			-- 枠に収まらず分けた文（スマホの小さい枠）は、この秒数を部分で分けて順に出す
@@ -237,7 +284,9 @@ function SerifuController.start()
 
 	-- 出している1本と順番待ちを捨てて枠を隠す
 	local function discard()
+		local mae = table.clone(queue.items)
 		local count = Serifu.discard(queue) + (if current then 1 else 0)
+		hazureKiroku(mae, nil, "Suteru")
 		current = nil
 		SerifuIma.kesu()
 		KaiwaMado.kesu(gui.mado)
@@ -298,14 +347,22 @@ function SerifuController.start()
 				text = text,
 				at = os.clock(),
 			}
+			ObiKanri.rireki(`S+ {line.id} {line.speaker}`)
 			-- 今の状態と矛盾する台詞は入れず、待っている矛盾した台詞も外す
 			if mujun(line) then
 				addSeiri(1)
+				ObiKanri.rireki(`S- {line.id} {line.speaker} Mujun`)
 				return
 			end
-			addSeiri(TaihiSerifu.harau(queue, mujun))
+			mujunWoHarau()
+			local mae = table.clone(queue.items)
 			local generation, removed = TaihiSerifu.ireru(queue, line)
 			addSeiri(removed)
+			if removed > 0 then
+				-- 順番待ちの整理で外した（同じ話者の古い一時退避・いっぱいの時の一番古い一般の台詞・入れなかった今の台詞）
+				table.insert(mae, line)
+				hazureKiroku(mae, nil, "Seiri")
+			end
 			-- 順番待ちが変わった（知らせの並びが、待っている退避の台詞を見る。#159 の PM判断 2026-11-19 11:45）。すぐ出る台詞は、
 			-- 下の showAll が取り出して枠に出すときにもう一度書き換える
 			SerifuIma.narabu(machiOf(queue.items))

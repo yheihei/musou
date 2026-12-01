@@ -14,6 +14,11 @@
 --   退場（Gundan.gekiha か残兵力の減りで Taijo）だけで、一時退避・予備兵なし・安全な再起先が無い待ちは確定にしない。
 --   残った兵が戦場にいる間は退場が遅れる（再起の決まりのまま）。予備兵が無くて再起できない敵将は、退場を待たずに、
 --   倒した瞬間にも「{名前}を撃破！」を出す（sokuUchitoriOf。#213 の PM判断 2026-11-30）
+-- - 敵将の撃破の札（Uchitori）は、札が出る前・出ている間に届いた分を 1 枚にまとめる（#213 の PM判断 2026-12-01 17:30。
+--   拠点の制圧の「×2」と同じ形。UchitoriMatome・uchitoriTitleOf）。将は軍団 ID（Notice の id）で見分け、同じ将の 2 回目
+--   （倒した時と、残った兵が尽きた時）は数も名前も増やさない。別の将は数を増やし、同じ表示名は 1 回だけ並べる
+--   （十一の砦の岩爺 3 人は「岩爺を撃破！ ×3」）。まとめるのは画面（待っている分は ObiJun のまとめの鍵、出ている札は
+--   HikeiNoticeController）で、サーバーは今までどおり 1 件ずつ送る
 -- - 部隊を失って生きたまま、補充（再編）のため再編先へ帰り始めた上忍は「{名前}が補充に戻る」と「{再編先}で部隊を立て直す」を、
 --   帰還ごとに1回だけ出す（#181 の PM判断 2026-10-22 18:46。種類は Kikan。kikanKaishiOf）。画面の文は本人の言葉に合わせて
 --   「補充」と書く（コードと CONTEXT.md では再編。撃破の後の再起の「再出撃」と同じ扱い）。再編先を選んで帰還に入ったときに出し、
@@ -52,6 +57,9 @@ export type Notice = {
 	yobihei: number,
 	-- 再出撃した拠点の名前（再出撃の知らせ）か、補充に戻る再編先の名前（補充の帰還の知らせ）。分からなければ nil
 	saki: string?,
+	-- 上忍の軍団 ID（同じ表示名の別の将と、同じ将の 2 回目を見分ける。撃破の札のまとめ uchitoriIreru が使う。無ければ
+	-- 表示名で見分ける）
+	id: string?,
 }
 
 local GundanNotice = {}
@@ -166,6 +174,46 @@ function GundanNotice.detailOf(notice: Notice): string
 	return "再出撃不可（兵が尽きた）"
 end
 
+-- 1 枚にまとめた敵将の撃破の札の中身
+export type UchitoriMatome = {
+	-- 並べる表示名（届いた順。同じ表示名は 1 回）
+	names: { string },
+	-- まとめた将（軍団 ID。無ければ表示名）
+	sho: { [string]: boolean },
+	-- まとめた将の数
+	kazu: number,
+}
+
+-- 見出しに名前を並べる将の数（超えた分の名前は並べず、数だけを添える。知らせの枠の幅に収める）
+local UCHITORI_NAMES = 3
+
+function GundanNotice.uchitoriNew(): UchitoriMatome
+	return { names = {}, sho = {}, kazu = 0 }
+end
+
+-- 1 枚にまとめた札 matome に、敵将の撃破の知らせ notice を入れる。中身が増えたら true。同じ将の 2 回目（倒した時と、
+-- 残った兵が尽きた時）は増やさず false（札の文も読ませる秒数も変えない）
+function GundanNotice.uchitoriIreru(matome: UchitoriMatome, notice: Notice): boolean
+	local kagi = notice.id or notice.name
+	if matome.sho[kagi] then
+		return false
+	end
+	matome.sho[kagi] = true
+	matome.kazu += 1
+	if not table.find(matome.names, notice.name) then
+		table.insert(matome.names, notice.name)
+	end
+	return true
+end
+
+-- 1 枚にまとめた敵将の撃破の札の見出し。1 人なら今までどおり「{名前}を撃破！」（titleOf と同じ）。2 人からは名前を
+-- 「・」で並べて数を添える（「岩爺・近習を撃破！ ×2」。拠点の制圧の「拠点制圧 ×2」と同じ形。新しい文は足さない）
+function GundanNotice.uchitoriTitleOf(matome: UchitoriMatome): string
+	local shown = table.concat(matome.names, "・", 1, math.min(#matome.names, UCHITORI_NAMES))
+	local title = `{shown}を撃破！`
+	return if matome.kazu >= 2 then `{title} ×{matome.kazu}` else title
+end
+
 -- 敵将の撃破の札（Uchitori。「{名前}を撃破！」）と撃破した人の台詞を、軍団の退場（残った兵が尽きる）を待たずに、倒した
 -- 瞬間に出すか（#213 の PM判断 2026-11-30。本人 2026-11-30「歓声と同じく出す」。撃破そのものに付ける共通動作で、
 -- ステージ・人物・段では分けない）。ima は撃破を帳簿に通した後の軍団の様子、gun は将の軍、kieta は幻として消えたか
@@ -219,6 +267,9 @@ function GundanNotice.isNotice(value: unknown): boolean
 		return false
 	end
 	if type(notice.name) ~= "string" or #(notice.name :: string) == 0 or type(notice.yobihei) ~= "number" then
+		return false
+	end
+	if notice.id ~= nil and type(notice.id) ~= "string" then
 		return false
 	end
 	return notice.saki == nil or type(notice.saki) == "string"

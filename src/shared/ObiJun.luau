@@ -12,14 +12,25 @@
 --   Uchitori）・自分の軍の拠点の制圧の知らせ（「拠点制圧」）は捨てない（上限を超えて待たせる。秘計は #144 の全文必須、
 --   撃破は #182 の PM判断 2026-11-29 13:10「撃破の手応えが最優先」、制圧は #225 の PM判断 2026-11-30「拠点制圧の音と
 --   札はいつも出す」。前は制圧を士気の次に捨て、待ちすぎでも捨てた。sutenaiOf）
--- - 出す順は、目標の指示 → 危機（拠点の危機・自分の軍の上忍の退避と撤退）→ ほかは届いた順（toridasu）。同じまとめの鍵
---   （制圧）の知らせは、最初の 1 件の番で一緒に取り出す（1 つの知らせにまとまる）
+-- - 出す順は、敵の将の撃破の知らせ → 目標の指示 → 危機（拠点の危機・自分の軍の上忍の退避と撤退）→ ほかは届いた順
+--   （toridasu）。同じまとめの鍵（制圧・敵の将の撃破。matomeOf）の知らせは、最初の 1 件の番で一緒に取り出す（1 つの
+--   知らせにまとまる）
 -- - ShiraseMachiMax 秒を超えて待った知らせは、古い戦況を後から出さないよう、出さずに捨てる（目標の指示・秘計の知らせ・
---   敵の将の撃破の知らせ・制圧の知らせは捨てない）。敵の将の撃破の知らせを出す順と割り込みは、秘計の知らせと同じ（届いた順）
+--   敵の将の撃破の知らせ・制圧の知らせは捨てない）
 -- - 台詞が続いて知らせが出られないままにしない（warikomuOf）。台詞を 1 本出し終えるたびに、待っている知らせを 1 件だけ
 --   先に出すかを決める: 目標の指示はいつも（台詞の順番待ちの、その指示の番で出す）。危機は次の台詞の前に。ほかは
 --   ShiraseWarikomiByo 秒より長く待っていれば。次の台詞が一時退避・最終離脱・討ち取り（yusen。TaihiSerifu.warikomasenai）なら、
 --   目標の指示のほかは割り込まない
+-- - 将を倒した時の順（#213 の PM判断 2026-12-01 17:30。本人 2026-11-30「歓声と同じく出す」。SHO_GEKIHA_JUN）は、
+--   札「〜を撃破！」→ 討ち取りの台詞 → 倒された将の本人の台詞（一時退避・最終離脱）。ステージ・人物では分けない
+--   - 撃破の札は、待っている知らせの先頭（目標の指示より前）。次の台詞が一時退避・最終離脱・討ち取りでも、その前に出す
+--     （上の「割り込まない」は撃破の札だけ外す。ほかの知らせは今までどおり）。出ている 1 本（台詞も知らせも）は切らない
+--   - 撃破の札は「1 件だけ先に出す」に数えない。札の後に、ほかの知らせを今までの決まりでもう 1 回だけ決める（warikomuOf の
+--     sumi。目標の指示が札の分だけ 1 本後ろへずれない）。先に出ていた知らせが消えるのを台詞が待った後も、撃破の札が待って
+--     いれば次の台詞より先に出す（ほかの知らせはもう出さない）
+--   - 札が出る前に届いた撃破は 1 枚にまとまる（まとめの鍵。制圧と同じ）。出ている札に後から届いた撃破を足すのは
+--     HikeiNoticeController（文は GundanNotice.uchitoriTitleOf）
+--   - 討ち取りの台詞は、待っている本人の台詞を追い越す（shoGekihaSakiOf。台詞の順番待ちは TaihiSerifu.ichi）
 -- - 残して出す今の段の目標の枠（#159）は、帯が空いていて待っている知らせが無いときだけ見せ始め、見せたら秒数まで隠さない
 --   （nokoshiOf）
 -- - 戦闘が決着で終わった時（owari）は、待っている知らせのうち敵の将の撃破の知らせだけを残して、ほかを捨てる。残した
@@ -65,8 +76,28 @@ export type Jotai = {
 -- 知らせ・制圧の知らせは入れない（捨てない）
 ObiJun.SUTERU_JUN = { "Shiki", "Gundan", "Kiki" } :: { Shurui }
 
--- 先に出す種類（先のものから）。ほかは届いた順
-ObiJun.SAKI_JUN = { "Mokuhyo", "Kiki" } :: { Shurui }
+-- 先に出す種類（先のものから）。ほかは届いた順。敵の将の撃破の知らせは目標の指示より前（#213 の PM判断 2026-12-01 17:30）
+ObiJun.SAKI_JUN = { "Uchitori", "Mokuhyo", "Kiki" } :: { Shurui }
+
+-- 将を倒した時に帯に出すもの。Fuda は札「〜を撃破！」、Uchitori は撃破した人の討ち取りの台詞、Honnin は倒された将の
+-- 本人の台詞（一時退避・最終離脱）
+export type ShoGekiha = "Fuda" | "Uchitori" | "Honnin"
+
+-- 将を倒した時に帯に出す順（先のものから。#213 の PM判断 2026-12-01 17:30）
+ObiJun.SHO_GEKIHA_JUN = { "Fuda", "Uchitori", "Honnin" } :: { ShoGekiha }
+
+-- 将を倒した時に、saki を ato より先に出すか（SHO_GEKIHA_JUN の順）
+function ObiJun.shoGekihaSakiOf(saki: ShoGekiha, ato: ShoGekiha): boolean
+	local s = table.find(ObiJun.SHO_GEKIHA_JUN, saki)
+	local a = table.find(ObiJun.SHO_GEKIHA_JUN, ato)
+	return s ~= nil and a ~= nil and s < a
+end
+
+-- 種類ごとのまとめの鍵（同じ鍵の待っている知らせは、一緒に取り出して 1 つの知らせにまとめる）。まとめるのは、自分の軍の
+-- 拠点の制圧と、敵の将の撃破（#213 の PM判断 2026-12-01 17:30「札が出る前・出ている間に届いた撃破は 1 枚にまとめる」）
+function ObiJun.matomeOf(shurui: Shurui): string?
+	return if shurui == "Seiatsu" or shurui == "Uchitori" then shurui else nil
+end
 
 function ObiJun.new(): Jotai
 	return { machi = {}, ban = 0, matta = 0, suteta = 0, kigire = 0, warikomi = 0, owari = 0, owariKiri = 0 }
@@ -174,9 +205,34 @@ function ObiJun.toridasu(jotai: Jotai, now: number, params: Config.KaiwaObiSecti
 	return dasu, kigire
 end
 
--- 台詞を 1 本出し終えて次の台詞を出す前に、待っている知らせを 1 件先に出すか。yusen は、次の台詞が一時退避・最終離脱・討ち取りか
-function ObiJun.warikomuOf(jotai: Jotai, now: number, yusen: boolean, params: Config.KaiwaObiSection?): boolean
+-- 待っている敵の将の撃破の知らせの数
+function ObiJun.uchitoriKazuOf(jotai: Jotai): number
+	local kazu = 0
+	for _, ken in jotai.machi do
+		if ken.shurui == "Uchitori" then
+			kazu += 1
+		end
+	end
+	return kazu
+end
+
+-- 台詞を 1 本出し終えて次の台詞を出す前に、待っている知らせを 1 件先に出すか。yusen は、次の台詞が一時退避・最終離脱・討ち取りか。
+-- sumi は、この台詞の間で、敵の将の撃破の知らせのほかの知らせにもうゆずったか（省くと false）。敵の将の撃破の知らせが
+-- 待っていれば、yusen でも sumi でも先に出す（toridasu がそれを先頭で取り出す）。sumi なら、ほかの知らせはもう出さない
+function ObiJun.warikomuOf(
+	jotai: Jotai,
+	now: number,
+	yusen: boolean,
+	params: Config.KaiwaObiSection?,
+	sumi: boolean?
+): boolean
 	local p = params or Config.KaiwaObi
+	if ObiJun.uchitoriKazuOf(jotai) > 0 then
+		return true
+	end
+	if sumi then
+		return false
+	end
 	local kiki = false
 	local nagai = false
 	for _, ken in jotai.machi do
@@ -204,17 +260,6 @@ function ObiJun.suteru(jotai: Jotai): { number }
 	end
 	table.clear(jotai.machi)
 	return suteta
-end
-
--- 待っている敵の将の撃破の知らせの数
-function ObiJun.uchitoriKazuOf(jotai: Jotai): number
-	local kazu = 0
-	for _, ken in jotai.machi do
-		if ken.shurui == "Uchitori" then
-			kazu += 1
-		end
-	end
-	return kazu
 end
 
 -- 種類が Uchitori か（uchitori）で待っている知らせを分け、当てはまるものを待ちから外して、外した番号を届いた順に返す

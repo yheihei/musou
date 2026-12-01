@@ -265,6 +265,13 @@ local GEKIHA_ORDER = -2 ^ 30
 local NOKOSHI_ORDER = 2 ^ 30
 local GEKIHA_FADE = 0.4
 
+-- 出している敵将の撃破の札（「〜を撃破！」）と、1 枚にまとめた中身（GundanNotice.UchitoriMatome）
+type UchitoriFuda = {
+	panel: Frame,
+	title: TextLabel,
+	matome: GundanNotice.UchitoriMatome,
+}
+
 -- 出している拠点の制圧の知らせ。消し始めたら nil にし、出している間の次の制圧はこの知らせにまとめる
 type Seiatsu = {
 	panel: Frame,
@@ -328,6 +335,10 @@ local seiatsu: Seiatsu? = nil
 local seiatsuOf: { [Frame]: Seiatsu } = {}
 -- 出した制圧の知らせの回数（まとめた制圧も数える）と、打ち切った飾りの回数（確認用の Attribute に書く）
 kaisu.seiatsuKaisu = 0
+-- 出している敵将の撃破の札（消し始めたら外れる。次の撃破をまとめる先。#213 の PM判断 2026-12-01 17:30）と、まとめた回数
+-- （確認用の Attribute に書く）。このファイルはトップレベルのローカルが上限に近いので、naibu と kaisu の欄に置く
+naibu.uchitoriFuda = nil :: UchitoriFuda?
+kaisu.uchitoriMatomeKaisu = 0
 kaisu.seiatsuAizuKaisu = 0
 kaisu.seiatsuUchikiriKaisu = 0
 -- 出した士気の知らせの回数（確認用の Attribute に書く）
@@ -2625,6 +2636,10 @@ remove = function(panel: Frame)
 	if seiatsu and seiatsu.panel == panel then
 		seiatsu = nil
 	end
+	local uchitoriFuda = naibu.uchitoriFuda
+	if uchitoriFuda and uchitoriFuda.panel == panel then
+		naibu.uchitoriFuda = nil
+	end
 	local index = table.find(shown, panel)
 	if index then
 		table.remove(shown, index)
@@ -2950,6 +2965,11 @@ fadeOut = function(panel: Frame)
 	if seiatsu and seiatsu.panel == panel then
 		seiatsu = nil
 	end
+	-- 消し始めた敵将の撃破の札にも、次の撃破をまとめない（離れて届いた撃破は、新しい札で出す）
+	local uchitoriFuda = naibu.uchitoriFuda
+	if uchitoriFuda and uchitoriFuda.panel == panel then
+		naibu.uchitoriFuda = nil
+	end
 	local labels = orikaeshiOf[panel]
 	if labels then
 		labels.kieru = true
@@ -3226,10 +3246,47 @@ local function show(notice: HikeiNotice.Notice)
 	haichi(panel)
 end
 
+-- 出している（消し始めていない）敵将の撃破の札に、次の撃破の知らせ notice をまとめる（#213 の PM判断 2026-12-01 17:30
+-- 「札が出る前・出ている間に届いた撃破は 1 枚にまとめる。制圧の『×2』と同じ形」）。まとめたら true。出している札が
+-- 無ければ false で、呼んだ側が新しい札を出す（離れて届いた 2 回目は今までどおり出る）。別の将なら見出しを書き換えて
+-- （GundanNotice.uchitoriTitleOf。「岩爺・近習を撃破！ ×2」）、最後の撃破から数えて消す（byo は戦闘の終わりの短い秒数。
+-- ObiKanri.owariByo）。同じ将の 2 回目（残った兵が尽きた時）は、札の文も消える時刻も変えない。効果音は呼ぶ側が今までどおり
+-- 届いた時に鳴らす。確認用に、まとめた回数を List の Attribute の UchitoriMatomeKaisu に書く
+function naibu.uchitoriMatomeru(notice: GundanNotice.Notice, byo: number?): boolean
+	local fuda = naibu.uchitoriFuda
+	if not fuda or not fuda.panel.Parent then
+		return false
+	end
+	local ObiKanri = require(script.Parent.Parent.ObiKanri)
+	local fueta = GundanNotice.uchitoriIreru(fuda.matome, notice)
+	if fueta then
+		fuda.title.Text = GundanNotice.uchitoriTitleOf(fuda.matome)
+		-- まとめた札は並びの一番上へ上げ、最後の撃破から数えて消す（制圧と同じ。帯の場所に出す画面は 1 件だけなので
+		-- 並びは変わらない）
+		order -= 1
+		fuda.panel.LayoutOrder = order
+		local index = table.find(shown, fuda.panel)
+		if index then
+			table.remove(shown, index)
+		end
+		table.insert(shown, 1, fuda.panel)
+		haichi()
+		scheduleFade(fuda.panel, byo)
+		-- 台詞が札の消えるのを待つ秒数の上限も数え直させる（札の上に台詞を積まない）
+		ObiKanri.nobashita()
+	end
+	kaisu.uchitoriMatomeKaisu += 1
+	list:SetAttribute("UchitoriMatomeKaisu", kaisu.uchitoriMatomeKaisu)
+	local kazu = if fueta then `x{fuda.matome.kazu}` else "same"
+	ObiKanri.rireki(`N= Uchitori {notice.id or "-"} {kazu}`)
+	return true
+end
+
 -- 上忍の軍団の知らせ（一時退避・再出撃・撤退・敵将の撃破）。帯は上忍の軍の色。自分の軍の上忍の一時退避・予備兵なし・撤退は
 -- 危機の知らせ（撃破の札の枠より先にする）。添える文の無い知らせ（敵将の撃破）は、見出しを枠の高さの真ん中に置く。
 -- byo は出しておく秒数（戦闘の終わりに短く出す敵将の撃破。ObiKanri.owariByo。省くとふだんの秒数）。敵将の撃破の枠には
--- Attribute の Uchitori を付ける（戦闘の終わりに、ObiKanri がこの枠だけを縮める・消す。start の setOwari）
+-- Attribute の Uchitori を付ける（戦闘の終わりに、ObiKanri がこの枠だけを縮める・消す。start の setOwari）。
+-- 敵将の撃破は、出している札があればそれにまとめる（uchitoriMatomeru。待っていた撃破を一緒に取り出した時の 2 件目から）
 function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 	local detail = GundanNotice.detailOf(notice)
 	local shurui = DaiEnshutsu.shiraseShuruiOfGundan(notice.kind, notice.gun, PLAYER_GUN)
@@ -3241,6 +3298,9 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 	-- 待ち始めたときの知らせの番号（待たなければ nil。番号は新しいほど小さい）
 	local machiOrder: number? = nil
 	local function dasu()
+		if notice.kind == "Uchitori" and naibu.uchitoriMatomeru(notice, byo) then
+			return
+		end
 		if yuzureru and taihiYuzuruIma(notice.name) then
 			taihiYuzuriKaku(notice.name)
 			return
@@ -3278,6 +3338,12 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 		end
 		if notice.kind == "Uchitori" then
 			panel:SetAttribute("Uchitori", true)
+			-- 次に届く撃破をまとめる先にする（押し出されてもう無い枠は覚えない）
+			if panel.Parent then
+				local matome = GundanNotice.uchitoriNew()
+				GundanNotice.uchitoriIreru(matome, notice)
+				naibu.uchitoriFuda = { panel = panel, title = title, matome = matome }
+			end
 		end
 		if byo and panel.Parent then
 			scheduleFade(panel, byo)
@@ -4062,7 +4128,7 @@ function naibu.seiatsuAizu(kyotenId: string)
 	else
 		require(script.Parent.Parent.ObiKanri).shirase("Seiatsu", "Seiatsu", function()
 			naibu.showSeiatsu(namae)
-		end)
+		end, `Seiatsu {kyotenId}`)
 	end
 end
 
@@ -4154,6 +4220,9 @@ function HikeiNoticeController.start()
 		return false
 	end, function(kiroku: string)
 		list:SetAttribute("ObiJun", kiroku)
+	end, function(rireki: string)
+		-- 帯に出したものの時刻の記録（確認用。印は ObiKanri.luau の先頭）
+		list:SetAttribute("ObiRireki", rireki)
 	end)
 	-- 帯が空いたら、隠していた今の段の目標の枠を見せるか決め直す
 	ObiKanri.onAita(nokoshiMieruKimeru)
@@ -4282,7 +4351,7 @@ function HikeiNoticeController.start()
 	MokuhyoKanri.teijiSareta:Connect(function(taisho: string, text: string, serifuId: string?)
 		ObiKanri.shirase("Mokuhyo", nil, function()
 			naibu.showMokuhyo(taisho, text, serifuId)
-		end)
+		end, `Mokuhyo {serifuId or "-"}`)
 	end)
 	GekihaHyoji.onHazureru(naibu.mokuhyoKesu)
 	-- 段階の目標（#159）の今の段の文を、戦闘の出撃メンバーの間、並びに残して出す
@@ -4333,6 +4402,9 @@ function HikeiNoticeController.start()
 		if notice == nil then
 			if GundanNotice.isSeiatsuAizu(aizu) and type(saki) == "string" then
 				naibu.seiatsuAizu(saki)
+			elseif GundanNotice.isGekihaAizu(aizu) then
+				-- 確認用の時刻の記録に、撃破の合図が届いた時刻を残す（札・台詞が出た時刻と比べる）
+				ObiKanri.rireki("G")
 			end
 			return
 		end
@@ -4342,11 +4414,17 @@ function HikeiNoticeController.start()
 		end
 		local received = notice :: GundanNotice.Notice
 		-- 自分の軍の上忍の一時退避・予備兵なし・撤退は、危機の知らせ（待たせるときも先に出す）。敵の将の撃破（Uchitori）は
-		-- 捨てない知らせ（上限を超えても待ちすぎでも出し、戦闘の終わりにも短く出す。ObiJun.gundanShuruiOf）
+		-- 捨てない知らせ（上限を超えても待ちすぎでも出し、戦闘の終わりにも短く出す。ObiJun.gundanShuruiOf）で、待っている
+		-- 知らせの先頭・次の台詞が何でも先に出す（#213 の PM判断 2026-12-01 17:30。ObiJun.SAKI_JUN・warikomuOf）。
+		-- 出している撃破の札があれば、帯を待たずにその場でまとめる（制圧と同じ。uchitoriMatomeru）。待たせる撃破は
+		-- まとめの鍵（ObiJun.matomeOf）で 1 枚にまとまる
 		local kiki = DaiEnshutsu.shiraseShuruiOfGundan(received.kind, received.gun, PLAYER_GUN) == "Kiki"
-		ObiKanri.shirase(ObiJun.gundanShuruiOf(kiki, received.kind == "Uchitori"), nil, function()
-			naibu.showGundan(received, ObiKanri.owariByo())
-		end)
+		local shurui = ObiJun.gundanShuruiOf(kiki, received.kind == "Uchitori")
+		if not (shurui == "Uchitori" and naibu.uchitoriMatomeru(received, ObiKanri.owariByo())) then
+			ObiKanri.shirase(shurui, ObiJun.matomeOf(shurui), function()
+				naibu.showGundan(received, ObiKanri.owariByo())
+			end, `{received.kind} {received.id or "-"}`)
+		end
 		HokokuOtoKanri.gundan(received.kind, received.gun, received.name, GekihaHyoji.isActive())
 	end)
 	local shikiRemote = remotes:WaitForChild("NotifyShiki") :: RemoteEvent
