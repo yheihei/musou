@@ -455,8 +455,24 @@ test(
 		end
 		-- 伊賀2 の新しい配置の岩爺・咲耶・狐白（どの出会いも）。予備兵なしなので、倒されると「一時退避（予備兵なし）」→ 兵が
 		-- 尽きて「撃破！」の順に移る。出すのは撃破だけ
-		for _, id in { "KariSakuya", "KariKohaku", "KariGanzi", "KariSakuyaAto", "KariKohakuAto", "KariGanziAto" } do
-			local mugon = Stages.mugonKa("Iga2Shin", id)
+		-- 札を出さない人物は人物で見る（Stages.tettaiFudaNashiKa。出会いごとの ID を表に書かない。#224）。十一の砦の罠の
+		-- 岩爺 3 人も同じ
+		expect(#((Stages.get("Iga2Shin") :: Stages.Stage).tettaiFudaNashi :: { string })).toBe(3)
+		for _, id in
+			{
+				"KariSakuya",
+				"KariKohaku",
+				"KariGanzi",
+				"KariSakuyaAto",
+				"KariKohakuAto",
+				"KariGanziAto",
+				"KariGanziGen1",
+				"KariGanziGen2",
+				"KariGanziGen3",
+			}
+		do
+			local mugon = Stages.tettaiFudaNashiKa("Iga2Shin", id)
+			expect(mugon).toBe(true)
 			local fuka = GundanNotice.kindFor("Ikiteru", "Fuka", "Tekigun", "Mikatagun") :: GundanNotice.Kind
 			local uchitori = GundanNotice.kindFor("Fuka", "Tettai", "Tekigun", "Mikatagun") :: GundanNotice.Kind
 			expect(fuka).toBe("Fuka")
@@ -468,12 +484,16 @@ test(
 			expect(GundanNotice.damaruOf(sugu, mugon)).toBe(false)
 		end
 		-- 岩爺の護衛と追手、ほかのステージの将は今までどおり出る
-		for _, id in { "KariGoei1", "KariGoei2", "KariOite1", "KariOite2", "KariOite3" } do
-			expect(GundanNotice.damaruOf("Fuka", Stages.mugonKa("Iga2Shin", id))).toBe(false)
-			expect(GundanNotice.damaruOf("Taihi", Stages.mugonKa("Iga2Shin", id))).toBe(false)
+		for _, id in { "KariGoei1", "KariGoei2", "KariOite1", "KariOite2", "KariOite3", "KariMugen1", "KariMugen2" } do
+			expect(GundanNotice.damaruOf("Fuka", Stages.tettaiFudaNashiKa("Iga2Shin", id))).toBe(false)
+			expect(GundanNotice.damaruOf("Taihi", Stages.tettaiFudaNashiKa("Iga2Shin", id))).toBe(false)
 		end
-		expect(GundanNotice.damaruOf("Taihi", Stages.mugonKa("Iga1", "Aun"))).toBe(false)
-		expect(GundanNotice.damaruOf("Taihi", Stages.mugonKa("Test", "KariSakuya"))).toBe(false)
+		expect(GundanNotice.damaruOf("Taihi", Stages.tettaiFudaNashiKa("Iga1", "Aun"))).toBe(false)
+		expect(GundanNotice.damaruOf("Taihi", Stages.tettaiFudaNashiKa("Test", "KariSakuya"))).toBe(false)
+		expect(Stages.tettaiFudaNashiKa(nil, "KariSakuya")).toBe(false)
+		for stageId, stage in Stages.definitions do
+			expect(stage.tettaiFudaNashi == nil or stageId == "Iga2Shin").toBe(true)
+		end
 	end
 )
 

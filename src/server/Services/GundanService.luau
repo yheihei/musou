@@ -368,11 +368,11 @@ local function notifyChanges(current: Gundan.State)
 		if not kind then
 			continue
 		end
-		-- このステージで黙らせる人物（Stages.luau の mugon）の退避・撤退の札は送らない（様子の記録と上の本人の台詞の判断、
-		-- 最終離脱の進行は済ませてある。敵将の撃破の札は下で今までどおり送る）
-		if joninId and GundanNotice.damaruOf(kind, Stages.mugonKa(stageId, joninId)) then
+		-- このステージで退避・撤退の札を出さない人物（Stages.luau の tettaiFudaNashi。人物で見る。#224）の札は送らない
+		-- （様子の記録と上の本人の台詞の判断、最終離脱の進行は済ませてある。敵将の撃破の札は下で今までどおり送る）
+		if joninId and GundanNotice.damaruOf(kind, Stages.tettaiFudaNashiKa(stageId, joninId)) then
 			log(
-				`知らせ（軍団 {gundan.id}）: {kind} は、このステージで黙らせている人物なので送らない`
+				`知らせ（軍団 {gundan.id}）: {kind} は、このステージで退避・撤退の札を出さない人物なので送らない`
 			)
 			continue
 		end

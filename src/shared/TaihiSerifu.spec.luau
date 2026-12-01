@@ -60,12 +60,11 @@ end)
 test(
 	"ステージで黙らせる人物は、一時退避も最終離脱も選ばず、記憶も残さない（#159 の PM判断 2026-11-20）",
 	function()
-		-- 伊賀2 の新しい配置は、咲耶・狐白・岩爺をどの出会いでも黙らせる（本人の依頼 2026-11-23「岩爺、咲耶、狐白の撤退
-		-- メッセージだけなし」）。岩爺の護衛と追手、ほかのステージは黙らせない
-		-- 十一の砦の罠の岩爺 3 人（KariGanziGen1〜3。幻術。2026-11-27）も同じ
-		local MUGON = {
-			"KariSakuya",
-			"KariKohaku",
+		-- 伊賀2 の新しい配置で黙らせるのは、最初の出会い（開始）の咲耶・狐白だけ（#159 の PM判断 2026-11-20。無限の追手も
+		-- 同じ ID）。岩爺と、七の砦の 2 度目・十一の砦の罠の出会いは黙らせない（#224 の PM判断 2026-11-30「黙らせるのは
+		-- 撤退の札だけ」）。岩爺の護衛と追手、ほかのステージも黙らせない
+		local MUGON = { "KariSakuya", "KariKohaku" }
+		local SHABERU = {
 			"KariGanzi",
 			"KariSakuyaAto",
 			"KariKohakuAto",
@@ -92,6 +91,17 @@ test(
 			}
 		do
 			expect(Stages.mugonKa("Iga2Shin", id)).toBe(false)
+		end
+		-- 岩爺と 2 度目の出会いは、倒れた時に組の台詞を言う（一時退避も最終離脱も）
+		for _, id in SHABERU do
+			expect(Stages.mugonKa("Iga2Shin", id)).toBe(false)
+			expect(TaihiSerifu.kumiOfJonin[id]).toBe("Fuma")
+			local shaberu = TaihiSerifu.new()
+			local mugon = Stages.mugonKa("Iga2Shin", id)
+			expect(TaihiSerifu.erabu(shaberu, id, "Ikiteru", "Fuka", first, mugon) ~= nil).toBe(true)
+			expect(TaihiSerifu.isSaigo(idOf(TaihiSerifu.erabu(shaberu, id, "Fuka", "Tettai", first, mugon)) :: string)).toBe(
+				true
+			)
 		end
 		expect(#((Stages.get("Iga2Shin") :: Stages.Stage).mugon :: { string })).toBe(#MUGON)
 		expect(Stages.mugonKa("Test", "KariSakuya")).toBe(false)

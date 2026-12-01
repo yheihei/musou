@@ -104,11 +104,16 @@ export type Stage = {
 	-- このステージで一言も喋らせない人物のキャラクター ID（#159 の PM判断 2026-11-20「咲耶と狐白は開始では完全に無言」）。
 	-- 倒れた本人の一時退避・最終離脱の台詞（TaihiSerifu.luau）を出さず、戦況の台詞の表（SenkyoSerifu.luau）と決着の締め台詞
 	-- （Ketchaku.luau）の話者にも置けない（mugonKa。検査は SenkyoSerifu.check と Ketchaku.spec）。台本に書かれた無言の字幕
-	-- （文が「...」だけの行。Serifu.isMugonJimaku）だけは戦況の台詞の表に置ける。
-	-- 軍団の知らせのうち、退避・撤退の札（一時退避・予備兵なしの一時退避・撤退）も出さない（本人の依頼 2026-11-23
-	-- 「岩爺、咲耶、狐白の撤退メッセージだけなし」。GundanNotice.damaruOf）。敵将の撃破の札「〜を撃破！」と再出撃の札、
-	-- 退避の動き・撃破の判定・段の進みは変えない。省くと誰も黙らせない
+	-- （文が「...」だけの行。Serifu.isMugonJimaku）と台本が書いた一言（Serifu.mugonGaIeru）だけは置ける。
+	-- 出会いごとの ID で書く（同じ人物の別の出会いは黙らせない。#224 の PM判断 2026-11-30）。退避・撤退の札は
+	-- tettaiFudaNashi で別に決める。省くと誰も黙らせない
 	mugon: { string }?,
+	-- 軍団の知らせのうち、退避・撤退の札（一時退避・予備兵なしの一時退避・撤退）を出さない人物（本人の依頼 2026-11-23
+	-- 「岩爺、咲耶、狐白の撤退メッセージだけなし」。GundanNotice.damaruOf）。人物で書く（Characters.honninOf。同じ人物の
+	-- 別の出会いとして ID を分けた役も同じ扱いになるので、出会いを足しても書き足さない。#224 の PM判断 2026-11-30
+	-- 「黙らせるのは撤退の札だけ。表は人物で書く」。tettaiFudaNashiKa）。倒れた本人の台詞・敵将の撃破の札「〜を撃破！」・
+	-- 再出撃の札・撃破の歓声、退避の動き・撃破の判定・段の進みは変えない。省くと誰の札も止めない
+	tettaiFudaNashi: { string }?,
 	-- このステージでは、プレイヤーに兵站切断（HeitanSetsudan.luau。能力値 0.8 と青い縁取り）を掛けないか（#159 の PM判断
 	-- 2026-11-20 09:45「do not make the intended in-castle rescue route start under continuous player supply penalty…
 	-- narrow stage-local exemption」）。道筋が切断の区域を通るしかないステージで使う。拠点の区分・兵站線・部隊と上忍の切断・
@@ -269,20 +274,15 @@ local definitions: { [string]: Stage } = {
 		-- 付いてくる 4 人（令・結・餡音・紫苑）と、終盤に加わるアトザに、兵 40 ずつの部隊を付ける（補充なし。プレイヤーが
 		-- 近くにいる間だけ戦う）。アトザの部隊は、アトザが付くまで両軍総兵力に数えない（Tsuiju.debanMaeKa。#200）
 		goeiButai = true,
-		-- 咲耶・狐白・岩爺は、どの出会いでも一言も喋らず、退避・撤退の札も出さない（最初の出会いと七の砦の 2 度目の出会いは
-		-- 別の ID。本人の依頼 2026-11-23）。台本の無言の字幕「...」だけは出す。岩爺の護衛と追手は今までどおり
-		-- 十一の砦の罠の岩爺 3 人（KariGanziGen1〜3。幻術。2026-11-27）も同じ
-		mugon = {
-			"KariSakuya",
-			"KariKohaku",
-			"KariGanzi",
-			"KariSakuyaAto",
-			"KariKohakuAto",
-			"KariGanziAto",
-			"KariGanziGen1",
-			"KariGanziGen2",
-			"KariGanziGen3",
-		},
+		-- 最初の出会い（開始）の咲耶・狐白は一言も喋らない（#159 の PM判断 2026-11-20「咲耶と狐白は開始では完全に無言」。
+		-- 台本の一言だけは出す。無限の追手の咲耶・狐白も同じ ID。#212）。岩爺と、七の砦の 2 度目の 3 人・十一の砦の罠の
+		-- 岩爺 3 人は黙らせない（倒れた時の自分の台詞を言う。#224 の PM判断 2026-11-30「黙らせるのは撤退の札だけ」。
+		-- 前は 9 つの ID を全部ここに書いていた）
+		mugon = { "KariSakuya", "KariKohaku" },
+		-- 咲耶・狐白・岩爺は、どの出会いでも退避・撤退の札を出さない（本人の依頼 2026-11-23「岩爺、咲耶、狐白の撤退
+		-- メッセージだけなし」。人物で書くので、七の砦の 2 度目と十一の砦の罠の岩爺 3 人も同じ扱い）。岩爺の護衛と追手は
+		-- 今までどおり出す
+		tettaiFudaNashi = { "KariSakuya", "KariKohaku", "KariGanzi" },
 		-- 取り込み済みの本番の体 7 体を既定で着せる（#193 の PM判断 2026-11-21）。最初の出会いの咲耶・狐白、五の砦の岩爺、
 		-- 七の砦の 3 人、付いてくる 4 人（付く前も後も）。岩爺の護衛 2 人と追手 3 人は下忍の体のまま
 		karada = {
@@ -371,6 +371,14 @@ function Stages.mugonKa(stageId: string?, characterId: string): boolean
 	local stage = if stageId then definitions[stageId] else nil
 	local mugon = if stage then stage.mugon else nil
 	return mugon ~= nil and table.find(mugon, characterId) ~= nil
+end
+
+-- キャラクター characterId が、ステージ stageId で退避・撤退の札を出さない人物か（ステージの定義の tettaiFudaNashi。
+-- 人物で見る。同じ人物の別の出会いの ID も true）。ステージが無ければ false
+function Stages.tettaiFudaNashiKa(stageId: string?, characterId: string): boolean
+	local stage = if stageId then definitions[stageId] else nil
+	local hito = if stage then stage.tettaiFudaNashi else nil
+	return hito ~= nil and table.find(hito, Characters.honninOf(characterId)) ~= nil
 end
 
 -- ステージ stageId が、味方軍の首領がリーダーに付いて行くステージか（ステージの定義の shuryoDoko）。ステージが無ければ false
