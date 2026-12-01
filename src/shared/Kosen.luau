@@ -348,7 +348,9 @@ function Kosen.senjoStep(
 end
 
 -- 上忍 side が opponent に与える 1 秒あたりのダメージ。味方軍の上忍は、率いる部隊の士気が相手より
--- JoninShikiThreshold 以上高くなければ 0。敵軍の上忍に士気の条件は無い
+-- JoninShikiThreshold 以上高くなければ 0。敵軍の上忍に士気の条件は無い。
+-- 味方軍だけの士気の条件は残す（#217 の PM判断 2026-11-30（本人 2026-11-30「おすすめですすめていいよ」）。理由は
+-- 「プレイヤーが主役」。画面の外の将どうしの戦いを、プレイヤーが士気を上げないと味方が押せない形にしておく）
 function Kosen.joninDamage(side: JoninSide, opponent: JoninSide, params: Params?): number
 	local p = params or Config.Kosen
 	if side.gun == "Mikatagun" and side.shiki - opponent.shiki < p.JoninShikiThreshold then

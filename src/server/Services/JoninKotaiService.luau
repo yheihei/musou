@@ -1381,6 +1381,9 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		machi = Kata.machiOf(Kata.listOf(jonin.shuryo, nil, id), now, id),
 		hamari = if hamariOf(id) then Hamari.new() else nil,
 		hannoPlayer = false,
+		-- 味方軍の将はガードしないままにする（#217 の PM判断 2026-11-30（本人 2026-11-30「おすすめですすめていいよ」）。
+		-- 理由は「プレイヤーが主役」。#108 の PM判断 2026-11-04 20:48「個体では敵軍の上忍と首領だけ」。付いてくる人物の
+		-- ガードは別の決まり）
 		tekiGuard = if jonin.gun == "Tekigun" then TekiGuard.new() else nil,
 		kamaeTrack = nil,
 		kamaeHikari = nil,

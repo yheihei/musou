@@ -321,7 +321,9 @@ function HikeiHandan.hasCondition(hikeiId: string): boolean
 end
 
 -- 様子の要約から、使う秘計の ID を返す。使える秘計を枚の順に見て、条件がそろった最初の秘計を選ぶ。
--- 敵軍でないか、条件がそろう秘計が無ければ nil
+-- 敵軍でないか、条件がそろう秘計が無ければ nil。
+-- 味方軍の将は秘計を使わないままにする（#217 の PM判断 2026-11-30（本人 2026-11-30「おすすめですすめていいよ」）。理由は
+-- 「プレイヤーが主役」。味方軍の秘計はプレイヤーが使う）
 function HikeiHandan.decide(situation: Situation, params: Params?): string?
 	local p: Params = params or Config
 	if situation.gun ~= "Tekigun" then
