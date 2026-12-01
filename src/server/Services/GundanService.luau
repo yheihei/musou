@@ -78,6 +78,12 @@
 -- - 上忍の軍団の様子が移るたびに SenkyoSerifuService.yosuChanged を呼び、倒れた本人の一時退避と最終離脱の台詞を出す（#125）。
 --   最終撃破の確定では UchitoriService.kakutei の判断を SenkyoSerifuService.uchitoriKakutei に渡す（直接の最終撃破で討ち取りの
 --   台詞が出るなら、同じ撃破の Gekiha の台詞を省く）
+-- - 予備兵が無くて再起できない敵将（撃破を帳簿に通した後の様子が予備兵なしの一時退避）は、残った兵が尽きる（退場）のを
+--   待たずに、倒した瞬間（onDefeated）に「{名前}を撃破！」を送り、撃破した人の台詞（UchitoriService.kakutei）も出す
+--   （#213 の PM判断 2026-11-30。本人 2026-11-30「歓声と同じく出す」。GundanNotice.sokuUchitoriOf。全ステージ共通）。
+--   予備兵があって再起する将の「一時退避」・予備兵なしの「一時退避」の札・首領・残った兵が尽きた時の退場の知らせ
+--   （2 回目の「{名前}を撃破！」）は今までどおり（#213 の open 2〜5。答えが来るまで変えない）。2 回目の時は撃破の帰属を
+--   使い切っているので、撃破した人の台詞は出ない
 -- - 再起できない敵将の最終撃破（#138 の PM判断 2026-10-23 20:10）。敵将の軍団が退場（Taijo）へ移ったら、撤退の代わりに
 --   「{名前}を撃破！」（種類 Uchitori。GundanNotice.kindFor）を送る。上忍の撃破のたびに撃破の帰属（JoninService.defeated の
 --   2つ目の値。体力を 0 にした攻撃のプレイヤー）を UchitoriService に渡し（帳簿が実際の撃破に数えたときだけ覚え直す）、撃破の
@@ -176,6 +182,9 @@ local shiraseKiroku: { { jikoku: number, gundan: string, kind: GundanNotice.Kind
 local kikanchuOf: { [string]: boolean } = {}
 -- 軍団 ID から引く、撃破の知らせを段の効果で先に出したか（gekihaShirase。退場のときに重ねない）
 GundanService.sakiShirase = {} :: { [string]: boolean }
+-- 軍団 ID から引く、今の撃破の「{名前}を撃破！」を倒した瞬間に出したか（#213。同じ撃破で重ねない。出し直しで消す）。
+-- 退場のときの知らせは止めない（残った兵が尽きた時の 2 回目は #213 の open 5。答えが来るまで今のまま出す）
+GundanService.sokuShirase = {} :: { [string]: boolean }
 -- 撃破の合図（gekihaAizu）を送った回数（サーバーを起こしてからの数。確認用）
 GundanService.gekihaAizuKaisu = 0
 -- 軍団 ID から引く、JoninService に渡した単騎の様子（Totsugeki・Toppa。窓口の記録と出来事の出力に使う）
@@ -320,6 +329,10 @@ local function notifyChanges(current: Gundan.State)
 			continue
 		end
 		noticeYosu[gundan.id] = ima
+		-- 戦場へ戻った（再起した）ら、次の撃破でまた倒した瞬間の知らせを出せるようにする（#213）
+		if ima == "Ikiteru" then
+			GundanService.sokuShirase[gundan.id] = nil
+		end
 		-- 倒れた上忍本人の一時退避と最終離脱の台詞（#125 の PM判断 2026-11-05 21:22。移りごとに1回）
 		local joninId = gundan.jonin
 		-- 幻として消えた上忍（JoninService.kesu。#159 の PM判断 2026-11-27）は、様子の記録だけ進めて、本人の台詞も
@@ -660,6 +673,24 @@ local function onDefeated(id: string, attacker: Player?)
 	end
 	-- 最終撃破の台詞に使う撃破の帰属を、退場の知らせ（publishNow）より先に渡す（重ねての知らせでは覚え直さない。#138）
 	UchitoriService.gekiha(gundan.id, attacker, counted)
+	-- 予備兵が無くて再起できない敵将は、残った兵が尽きる（退場）のを待たずに、倒した瞬間に「{名前}を撃破！」と撃破した
+	-- 人の台詞を出す（#213 の PM判断 2026-11-30。本人 2026-11-30「歓声と同じく出す」。GundanNotice.sokuUchitoriOf。
+	-- ステージ・人物・段では分けない）。段の効果で先に出していれば重ねない
+	if
+		counted
+		and not GundanService.sakiShirase[gundan.id]
+		and not GundanService.sokuShirase[gundan.id]
+		and GundanNotice.sokuUchitoriOf(
+			GundanNotice.yosuOf(gundan.jotai, gundan.reason),
+			gundan.gun,
+			PLAYER_GUN,
+			JoninService.isKieta(id)
+		)
+	then
+		GundanService.sokuShirase[gundan.id] = true
+		local notice = sendNotice(gundan, "Uchitori", nil)
+		UchitoriService.kakutei(gundan.id, notice.name)
+	end
 	if led then
 		-- 再編の間に再編先にとどめていた部隊と、再編中断で向かわせていた部隊は、上忍なしで方針に戻す（とどめていなければ
 		-- 何もしない。理由は次の判断まで選び直しにして、再編・再編中断を残さない）
@@ -1136,6 +1167,7 @@ local function clear()
 	table.clear(shiraseKiroku)
 	table.clear(kikanchuOf)
 	table.clear(GundanService.sakiShirase)
+	table.clear(GundanService.sokuShirase)
 	table.clear(GundanService.sotoShoki)
 	table.clear(GundanService.sotoSaidai)
 	table.clear(tankiYosu)
@@ -1752,6 +1784,11 @@ function GundanService.gekihaShirase(joninId: string): boolean
 				return false
 			end
 			GundanService.sakiShirase[gundan.id] = true
+			-- 倒した瞬間の共通の知らせ（#213。onDefeated）がもう出していれば、重ねて送らない。印だけ付けて、今までどおり
+			-- 退場のときの知らせを止める
+			if GundanService.sokuShirase[gundan.id] then
+				return true
+			end
 			local notice = sendNotice(gundan, "Uchitori", nil)
 			UchitoriService.kakutei(gundan.id, notice.name)
 			return true
@@ -1811,6 +1848,7 @@ function GundanService.dashinaosu(butaiId: string, heisu: number): boolean
 		return false
 	end
 	GundanService.sakiShirase[butaiId] = nil
+	GundanService.sokuShirase[butaiId] = nil
 	GundanService.wasureruYosu(butaiId)
 	log(`軍団 {butaiId} を兵 {heisu} で出し直した（敵軍 {Gundan.soheiryokuOf(current, "Tekigun")}）`)
 	return true

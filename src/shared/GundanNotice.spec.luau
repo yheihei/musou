@@ -492,3 +492,28 @@ test(
 		expect(GundanNotice.isNotice(GundanNotice.GEKIHA_AIZU)).toBe(false)
 	end
 )
+
+test(
+	"敵将の撃破の札は、予備兵が無くて再起できない敵将なら、兵が残っていても倒した瞬間に出す（#213）",
+	function()
+		-- 兵の残った再起しない将（伊賀2 の咲耶・狐白・岩爺・追手）: 帳簿は再起待ち・予備兵なし
+		local fuka = GundanNotice.yosuOf("Saikimachi", "NoYobihei")
+		expect(GundanNotice.sokuUchitoriOf(fuka, "Tekigun", "Mikatagun", false)).toBe(true)
+		-- 黙らせる人物かでは分けない（引数に取らない）。出す札は撃破で、黙らせる札ではない
+		expect(GundanNotice.damaruOf("Uchitori", true)).toBe(false)
+		-- 予備兵があって再起する将（伊賀1）は「一時退避」のまま
+		expect(GundanNotice.sokuUchitoriOf(GundanNotice.yosuOf("Saikimachi", nil), "Tekigun", "Mikatagun", false)).toBe(
+			false
+		)
+		-- その場で退場した将は、退場の知らせが撃破を出すので重ねない
+		expect(GundanNotice.sokuUchitoriOf(GundanNotice.yosuOf("Taijo", nil), "Tekigun", "Mikatagun", false)).toBe(
+			false
+		)
+		expect(GundanNotice.kindFor("Ikiteru", "Tettai", "Tekigun", "Mikatagun")).toBe("Uchitori")
+		-- 戦場にいる（撃破を数えなかった）・自分の軍の将・幻として消えた将・軍でない値は出さない
+		expect(GundanNotice.sokuUchitoriOf("Ikiteru", "Tekigun", "Mikatagun", false)).toBe(false)
+		expect(GundanNotice.sokuUchitoriOf(fuka, "Mikatagun", "Mikatagun", false)).toBe(false)
+		expect(GundanNotice.sokuUchitoriOf(fuka, "Tekigun", "Mikatagun", true)).toBe(false)
+		expect(GundanNotice.sokuUchitoriOf(fuka, "Chuuritsu", "Mikatagun", false)).toBe(false)
+	end
+)
