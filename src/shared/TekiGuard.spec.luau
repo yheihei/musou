@@ -84,6 +84,62 @@ test("攻撃の段の届く距離は判定の形の一番遠い所に前進量�
 end)
 
 test(
+	"ガードを引く機会は、届く距離に体の半径と余裕を足して上限で切り、壁越しの相手では機会にしない（#215）",
+	function()
+		local function mieru(): boolean
+			return true
+		end
+		-- 届く距離 5 + 1.5 の段。体の半径 1.5 と TodokuYoyu を足した所まで機会になる
+		local timeline = {
+			Startup = 0,
+			Active = 0,
+			Recovery = 0,
+			CancelFrom = 0,
+			Advance = 1.5,
+			Hits = { { Shape = { Kind = "Box", Range = 5, Width = 8 }, Power = 1, Reaction = "Flinch", Knockback = 0 } },
+		}
+		local todoku = 6.5 + 1.5 + PARAMS.TodokuYoyu
+		local chikai = vector.create(0, 0, -(todoku - 0.1))
+		local toi = vector.create(0, 0, -(todoku + 0.1))
+		expect(TekiGuard.hikuKikai(PARAMS, HERE, NORTH, 1.5, chikai, SOUTH, timeline, mieru)).toBe(true)
+		expect(TekiGuard.hikuKikai(PARAMS, HERE, NORTH, 1.5, toi, SOUTH, timeline, mieru)).toBe(false)
+		-- 向き合っていなければ機会にしない（kikai と同じ）
+		expect(TekiGuard.hikuKikai(PARAMS, HERE, NORTH, 1.5, BACK, NORTH, timeline, mieru)).toBe(false)
+		-- 長い直線の段でも、上限 TodokuJoshi より遠い相手は機会にしない
+		local nagai = Config.Bukishu.Shuriken.Attack[3]
+		local joshi = PARAMS.TodokuJoshi
+		expect(TekiGuard.hikuKikai(PARAMS, HERE, NORTH, 1.5, vector.create(0, 0, -(joshi - 0.1)), SOUTH, nagai, mieru)).toBe(
+			true
+		)
+		expect(TekiGuard.hikuKikai(PARAMS, HERE, NORTH, 1.5, vector.create(0, 0, -(joshi + 0.1)), SOUTH, nagai, mieru)).toBe(
+			false
+		)
+		-- 壁越し（見通せない）なら、届く距離で向き合っていても機会にしない。見通しには受ける側と相手の水平の位置を渡す
+		local watashita: { number } = {}
+		local function kabe(ax: number, az: number, bx: number, bz: number): boolean
+			watashita = { ax, az, bx, bz }
+			return false
+		end
+		expect(
+			TekiGuard.hikuKikai(
+				PARAMS,
+				vector.create(2, 0, 3),
+				NORTH,
+				1.5,
+				vector.create(2, 0, -2),
+				SOUTH,
+				timeline,
+				kabe
+			)
+		).toBe(false)
+		expect(watashita[1]).toBe(2)
+		expect(watashita[2]).toBe(3)
+		expect(watashita[3]).toBe(2)
+		expect(watashita[4]).toBe(-2)
+	end
+)
+
+test(
 	"外れたらその機会では構えず、当たったら反応の猶予の後に構え、上限で解いて間隔の間は引かない（#108）",
 	function()
 		local jotai = TekiGuard.new()

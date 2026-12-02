@@ -248,7 +248,30 @@ function Kamae.hajimeru(yado: Yado, mi: Mi, now: number, byo: number)
 	task.delay(byo, mitodoke)
 end
 
--- 機会になった体 mi のガードを 1 回引く（機会かどうかは持ち主が先に確かめる）。ritsu は開始率、roll は 0 以上 1 未満の乱数。
+-- 相手（位置 aite・攻撃の向き aiteMuki）が始めた攻撃の段 timeline が、体 mi のガードを引く機会か（届く距離で向き合っていて、
+-- 見通せる。TekiGuard.hikuKikai）。mitooshi は、その体の軍の見通し（道の障壁の壁と、その軍を止める落石の岩。持ち主が渡す）。
+-- 誰の体でも、壁や岩の向こうの相手には構えない（#215）
+function Kamae.kikaiKa(
+	mi: Mi,
+	timeline: Config.ActionTimeline,
+	aite: Vector3,
+	aiteMuki: Vector3,
+	mitooshi: (ax: number, az: number, bx: number, bz: number) -> boolean
+): boolean
+	local root = mi.root
+	return TekiGuard.hikuKikai(
+		Config.TekiGuard,
+		root.Position,
+		root.CFrame.LookVector,
+		mi.radius,
+		aite,
+		aiteMuki,
+		timeline,
+		mitooshi
+	)
+end
+
+-- 機会になった体 mi のガードを 1 回引く（機会かどうかは持ち主が先に確かめる。Kamae.kikaiKa）。ritsu は開始率、roll は 0 以上 1 未満の乱数。
 -- 構えられないときの理由は数えるだけで引かない。当たったら、反応の猶予の後に構える
 function Kamae.hiku(yado: Yado, mi: Mi, now: number, ritsu: number, roll: number)
 	local jotai = mi.tekiGuard

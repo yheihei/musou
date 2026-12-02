@@ -2605,6 +2605,8 @@ export type TsuijuSection = {
 		Kankaku: number,
 		KiruMa: number,
 		Damage: number,
+		Reaction: Reaction,
+		Knockback: number,
 	},
 	Kata: {
 		Suru: boolean,
@@ -9915,6 +9917,10 @@ local Config: Config = {
 			Kankaku = 2, -- 1 人の攻撃の間隔（秒）
 			KiruMa = 0.3, -- 攻撃を始めてから当てるまでの秒数（Genin 節の KiruMa と同じ。モーションの区間に合わせてある）
 			Damage = 10, -- 1 回のダメージ（下忍は 3 回で倒れる。4 人が当て続けて 1 分に約 40 体）
+			-- 当たった下忍の反応（#215。上忍と首領の個体の型と同じ当て方へ通す。前は反応も白い光も無かった）。型の通常の段と
+			-- 同じのけぞりで、吹き飛ばす強さは下忍の体の斬りと同じ 0
+			Reaction = "Flinch",
+			Knockback = 0,
 		},
 		-- 型で戦う人物（#206・#207。本人 2026-11-29「アトザのモーションと武器が伊賀1のときと違う。伊賀1と同じにしてほしい」
 		-- 「レイ、ゆい、あんね、しおんがあまり攻撃しない。ハヤテぐらい頑張ってほしい」）。Kata 節の Kojin に ID のある人物は、上の

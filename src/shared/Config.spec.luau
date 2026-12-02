@@ -3347,6 +3347,8 @@ local SNAPSHOT = {
 			Kankaku = 2,
 			KiruMa = 0.3,
 			Damage = 10,
+			Reaction = "Flinch",
+			Knockback = 0,
 		},
 		Kata = {
 			Suru = true,

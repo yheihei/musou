@@ -88,6 +88,25 @@ function TekiGuard.kikai(
 		and Guard.isFront(aite, aiteMuki, position, params.MukiKakudo)
 end
 
+-- 相手（位置 aite・攻撃の向き aiteMuki）が始めた攻撃の段 timeline が、受ける側の体（位置 position・向き facing・水平の半径
+-- radius）のガードを引く機会か。届く距離（段の届く距離 + 体の半径 + TodokuYoyu。TodokuJoshi まで）の中で向き合っていて（kikai）、
+-- 2 点の間を見通せる（mitooshi。壁や岩の向こうの相手には構えない）ときだけ機会になる。将の個体も付いてくる人物も、
+-- 構える体はここで機会を決める（#215。前は人物の側だけ見通しを見ていなかった）
+function TekiGuard.hikuKikai(
+	params: Params,
+	position: vector,
+	facing: vector,
+	radius: number,
+	aite: vector,
+	aiteMuki: vector,
+	timeline: Config.ActionTimeline,
+	mitooshi: (ax: number, az: number, bx: number, bz: number) -> boolean
+): boolean
+	local todoku = math.min(TekiGuard.todokuOf(timeline) + radius + params.TodokuYoyu, params.TodokuJoshi)
+	return TekiGuard.kikai(params, position, facing, aite, aiteMuki, todoku)
+		and mitooshi(position.x, position.z, aite.x, aite.z)
+end
+
 -- 構えの間か
 function TekiGuard.kamaeChu(jotai: Jotai, now: number): boolean
 	local made = jotai.kamaeMade

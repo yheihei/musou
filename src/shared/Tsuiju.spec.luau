@@ -1088,6 +1088,16 @@ test(
 	end
 )
 
+test(
+	"単発の攻撃は将の個体と同じ当て方へ通しても与ダメージが Damage のままで、反応はのけぞり（#215）",
+	function()
+		-- 当て方（JoninKotaiService.hitKarada）は Stats.damage の倍率 1・防御 0 で与ダメージを決める
+		expect(Stats.damage(1, params.Kogeki.Damage, 0)).toBe(params.Kogeki.Damage)
+		expect(params.Kogeki.Reaction).toBe("Flinch")
+		expect(params.Kogeki.Knockback).toBe(0)
+	end
+)
+
 test("アトザの型の威力と速さは伊賀1 の首領の値で、武器は右手の棍棒（#206）", function()
 	expect(Tsuiju.kataKogekiOf("Atoza")).toBe(Config.Stats.Shuryo.Attack)
 	expect(Tsuiju.kataHayasaOf("Atoza")).toBe(Config.Stats.Shuryo.AttackSpeed)

@@ -31,15 +31,19 @@
 --     Jonin）・吹き飛ぶ・打ち上がる・倒れて起き上がる。下忍の体の斬りは、単騎の上忍の個体と同じく押し戻すだけ（飛んでいる・
 --     倒れている間はダメージだけ）。反応の最中は歩かず、型も攻撃も出さず、出している型はやめる。骨の体は被弾の反応の
 --     モーションを流す。飛ばされて奈落へ落ちた体は消して出し直す
---   - ガード（Combat/Kamae。onTekiKata）: 敵軍の将の個体が型を出し始めたとき、届く距離にいて将の方を向いている人物が 1 回引き、
---     当たったら構えて、正面の型の当たりを被ダメージ 0・反応なしで防ぐ（率と秒は TekiGuard 節。無双は防げない。Kata.kogekiOf）。
---     構えの間は歩かず型も出さない。防いだ後の反撃は出さない
+--   - ガード（Combat/Kamae。onTekiKata）: 敵軍の将の個体が型を出し始めたとき、届く距離にいて将の方を向いている人物が 1 回引き
+--     （壁や岩の向こうの将には引かない。Kamae.kikaiKa。#215）、当たったら構えて、正面の型の当たりを被ダメージ 0・反応なしで
+--     防ぐ（率と秒は TekiGuard 節。無双は防げない。Kata.kogekiOf）。構えの間は歩かず型も出さない。防いだ後の反撃は出さない
+--   - 自分の攻撃が当たった相手の見え方も、上忍と首領の個体と同じ当て方へ通す（#215。JoninKotaiService の hitKarada・
+--     shoWoUtsu）。下忍の体は判定の反応と白い光と命中の音、敵軍の将の個体はのけぞらせず押し戻すだけと白い光と命中の音。
+--     与えるダメージ・間隔・とどめを刺さない決まり（Tsuiju.shoHeDamageOf。#214）は変えない
 --   - 体力は記録に持ち、体には持たせない（奈落へ落ちて体を出し直しても戻らない。救出・追従の開始でも回復しない）。体の
 --     Attribute の Tairyoku・TairyokuMax と、名札の下の体力バーに写す
 --   - 上限の HinshiRate 以下になったら、1 人 1 回だけ、フォルダの Attribute（Tsuiju.HINSHI_ATTRIBUTE）に連番と人物を書く
 --     （クライアントが「<名前>が危ない！ 救援を」を出す）
 --   - 誰か 1 人が 0 になったら、その人を倒れた状態（歩かない・攻撃しない・的にならない。体の Attribute の Taoreta）にし、
---     守る人物の敗北（ShohaiService.hokoku の GoeiShibo）を、その人の ID を添えて 1 回だけ知らせる。決着の後は減らない
+--     将の個体と同じくその場に寝かせて（nekaseru。#215）、守る人物の敗北（ShohaiService.hokoku の GoeiShibo）を、
+--     その人の ID を添えて 1 回だけ知らせる。決着の後は減らない
 --   - 囲まれている人物（段の表の kakomare。#199 の本人の依頼 2026-11-27）は、助けられる前、見直しのたびに時間で減る
 --     （出どころ Kakomare。Tsuiju 節の Kakomare の HeruByo）。助けられる前は、時間の減りでも敵の攻撃でも下限（KagenRate）で
 --     止まり、0 にならない（負けにならない）。助けた後は時間では減らず、今までどおり 0 で敗北。減る速さは人ごと
@@ -273,6 +277,8 @@ local kai = 0
 local folder: Folder? = nil
 -- 体のアニメーションの ID からトラックを引く（下で決める）
 local trackOf: (karada: Karada, content: string) -> AnimationTrack
+-- 倒れた人物の体を寝かせる（下で決める。出している型をやめさせるので、型の作りの後に置く）
+local nekaseru: (kiroku: Kiroku, karada: Karada) -> ()
 
 local function folderOf(): Folder
 	local current = folder
@@ -346,8 +352,8 @@ local function ukeru(kiroku: Kiroku, ryo: number, moto: string): boolean
 		kiroku.taoreta = true
 		local karada = kiroku.karada
 		if karada then
-			-- その場で止まる（歩かない・攻撃しない・的にならない）
-			karada.humanoid:MoveTo(karada.root.Position)
+			-- その場で止まって寝る（歩かない・攻撃しない・的にならない。上忍と首領の個体が倒れたときと同じ）
+			nekaseru(kiroku, karada)
 		end
 		utsusuTairyoku(kiroku)
 		print(
@@ -666,6 +672,10 @@ local function dasu(kiroku: Kiroku, aite: BasePart?, now: number)
 	kiroku.okureSince = nil
 	-- 体力は記録のまま写す（出し直しても回復しない）
 	utsusuTairyoku(kiroku)
+	-- 倒れた人の体を出し直したら、立たせずに寝かせる
+	if kiroku.taoreta then
+		nekaseru(kiroku, karada)
+	end
 end
 
 -- 奈落へ落ちたか、エンジンに外された体か（JoninKotaiService の ochita と同じ決まり）
@@ -802,7 +812,8 @@ end
 -- 型で戦う人物の型（#206・#207。Tsuiju 節の Kata）。上忍の個体の型（JoninKotaiService の fight・startRun・fireHit）と同じ
 -- 決まりを、付いてくる人物の体で出す: 一番近い相手との距離で型を選び（Kata.choose。Machi・HajimeMachi・MaaiUchi も同じ）、
 -- 相手へ向いて、予備動作の間は足元に範囲を描き（味方軍の色）、判定の時刻ごとに形の中の敵軍の下忍の個体へ威力 × 攻撃力を
--- 当て（のけぞり・吹き飛ばしも型のまま）、後隙が明けたら続きの型（Tsugi）か、Kata 節の Interval の後の次の型へ。
+-- 当て（のけぞり・吹き飛ばしも型のまま。当て方は上忍の個体と同じ JoninKotaiService.hitKarada）、後隙が明けたら続きの型
+-- （Tsugi）か、Kata 節の Interval の後の次の型へ。
 -- 型の間は歩かない（minaosu が進めない）。踏み込み（Fumikomi）と追従（Tsuibi）のある型（アトザの通常の 3 段。#206 の PM判断
 -- 2026-11-29 13:10「踏み込みと追従は伊賀1 の値で入れる」）は、上忍の個体と同じ FumikomiDosa で、予備動作の前半だけ相手の方へ
 -- 向き直り、判定の前に相手の方へ踏み込む（壁・道の障壁の手前と、相手の体へ食い込む手前で止まる）。波（Nami）は使わない。
@@ -963,24 +974,24 @@ function kataGakari.ateru(kiroku: Kiroku, karada: Karada, run: KataRun, hit: Con
 		Vfx.shape(shape, origin, Colors.Gun[GUN], 0.82)
 	end
 	local power = hit.Power * Tsuiju.kataKogekiOf(id)
-	local amount = Stats.damage(1, power, 0)
-	local reaction = { reaction = hit.Reaction, origin = origin.position, force = hit.Knockback, futtobi = hit.Futtobi }
 	local targets: { HitShape.Target<Model> } = {}
 	for _, target in aiteList(kiroku.shinro ~= nil) do
 		if not target.sho then
 			table.insert(targets, { ref = target.ref, position = target.position, radius = target.radius })
 		end
 	end
+	-- 下忍の体へは、上忍と首領の個体の型と同じ当て方（JoninKotaiService.hitKarada。威力のままのダメージ・判定の反応・白い光・
+	-- 命中の音）で当てる
 	for _, target in Hitbox.query(shape, origin, targets) do
-		if EnemyService.damage(target.ref, amount, nil, reaction, nil, id) then
-			Vfx.hit(target.ref)
+		if JoninKotaiService.hitKarada(target.ref, origin.position, power, hit, id) then
 			kiroku.atari += 1
 			if not EnemyService.isAlive(target.ref) then
 				kiroku.gekiha += 1
 			end
 		end
 	end
-	-- 敵軍の将の個体（助けた後の独立した軍団の人物だけ）。反応は起こさず、とどめは刺さない。1 つの型で当てる将は、形の中の
+	-- 敵軍の将の個体（助けた後の独立した軍団の人物だけ）。味方軍の将の加勢の型と同じ当て方（JoninKotaiService.shoWoUtsu。
+	-- のけぞらせず押し戻すだけ・白い光・命中の音。#215）で当て、とどめは刺さない。1 つの型で当てる将は、形の中の
 	-- 一番近い 1 人だけ・1 回だけ（#206 の PM判断 2026-11-29 13:10 の線。型の範囲に将が 3 人入ると 3 人に当たり、味方だけの将への
 	-- 合計が単発の攻撃の 1.5 倍を超えた = 2026-11-29 の Studio の罠の段で 60 秒に 164 回。#197「味方の強さは今のまま」）
 	if kiroku.shinro ~= nil and next(run.shoAteta) == nil then
@@ -998,7 +1009,7 @@ function kataGakari.ateru(kiroku: Kiroku, karada: Karada, run: KataRun, hit: Con
 			local ryo = Tsuiju.shoHeDamageOf(jonin.health, Config.Tsuiju.Shinro.ShoDamage)
 			run.shoAteta[sho] = true
 			if ryo > 0 then
-				local ataeta = JoninService.damage(sho, ryo, nil, nil, "Hito:" .. id)
+				local ataeta = JoninKotaiService.shoWoUtsu(sho, ryo, origin.position, "Hito:" .. id)
 				if ataeta > 0 then
 					kiroku.atari += 1
 					kiroku.shoAtari += 1
@@ -1199,6 +1210,22 @@ local kamaeYado: Kamae.Yado = {
 	fuseida = nil,
 }
 
+-- 体力が 0 になった人物の体を、その場に寝かせる（上忍と首領の個体が倒れたときと同じ。JoninKotaiService の onDefeated。#215。
+-- 前は立ったまま止まった）。出している型とガードの構えをやめ、Humanoid の体力を 0 にして、骨の体はその場で倒れる
+-- モーションで倒して寝たまま残す（Hanno.nekasu。飛んでいる・倒れている間なら、着地して寝たまま残る）。Humanoid の体力は
+-- ここでだけ書く（倒れた体の印。反応の部品 Combat/Hanno と構え Combat/Kamae が読む。Dead の状態は切ってあるので、
+-- エンジンは倒れた扱いにしない。人物の体力は記録のまま）。R15 の仮の見た目は、Dead の状態にしないので立ったまま止まる
+function nekaseru(kiroku: Kiroku, karada: Karada)
+	local now = os.clock()
+	kataGakari.yameru(kiroku, karada, now)
+	Kamae.yameru(karada, now)
+	karada.humanoid:MoveTo(karada.root.Position)
+	karada.humanoid.Health = 0
+	if karada.hone then
+		Hanno.nekasu(karada.body, now)
+	end
+end
+
 -- 敵軍の将の個体 shoId が型 kataId を出し始めた（JoninKotaiService.kataStarted）。その型が届く距離にいて、将の方を向いている
 -- 人物は、ガードを 1 回引く（機会の決まりと率は、敵軍の将がプレイヤーの攻撃の段の開始で引くのと同じ TekiGuard.kikai・
 -- Kamae.ritsuOf。#108）。防げない種類の型（無双）は機会にしない
@@ -1222,15 +1249,15 @@ local function onTekiKata(shoId: string, kataId: string)
 	local timeline = Kata.timelineOf(entry.def, jonin.stats.AttackSpeed)
 	local aite = shoRoot.Position
 	local muki = shoRoot.CFrame.LookVector
+	local mitooshi = JoninKotaiService.mitooshiOf(GUN)
 	local now = os.clock()
 	for _, kiroku in kirokuList do
 		local karada = kiroku.karada
 		if not karada or kiroku.taoreta or ochita(karada) then
 			continue
 		end
-		local here = karada.root.Position
-		local todoku = math.min(TekiGuard.todokuOf(timeline) + karada.radius + params.TodokuYoyu, params.TodokuJoshi)
-		if TekiGuard.kikai(params, here, karada.root.CFrame.LookVector, aite, muki, todoku) then
+		-- 届く距離で向き合っていて、壁や岩の向こうでない将だけが機会（Kamae.kikaiKa。見通しは味方軍の将の個体と同じ。#215）
+		if Kamae.kikaiKa(karada, timeline, aite, muki, mitooshi) then
 			Kamae.hiku(kamaeYado, karada, now, Kamae.ritsuOf(karada.id, false), math.random())
 		end
 	end
@@ -1274,7 +1301,8 @@ end
 -- 後も、間隔が空いていれば一番近い個体へ向き、下忍の攻撃のモーションを流して、斬る瞬間にまだ届けばダメージを与える。
 -- 攻撃した人を渡さないので、プレイヤーの撃破数には数えない。歩いている間は向きを変えない（歩く向きのまま振る）。
 -- 相手は aiteList（助けた後の独立した軍団の人物は、敵軍の将の個体も）。将への威力は Shinro の ShoDamage で、将の防御で
--- 軽減する（JoninService.damage。当たった反応は起こさない）。型と同じく、将の残りの体力を 1 より下へ減らさない
+-- 軽減する（JoninService.damage）。当たった下忍と将の反応・白い光・命中の音は、上忍と首領の個体と同じ当て方
+-- （JoninKotaiService の hitKarada・shoWoUtsu。#215）。型と同じく、将の残りの体力を 1 より下へ減らさない
 -- （Tsuiju.shoHeDamageOf。とどめはプレイヤーに残す。#214）
 local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 	-- 型で戦う人物（骨の体だけ。型のモーションは骨の体のもの）は、単発の攻撃の代わりに型を出す（#206・#207）
@@ -1362,7 +1390,7 @@ local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 			if ryo <= 0 then
 				return
 			end
-			local amount = JoninService.damage(sho, ryo, nil, nil, "Hito:" .. kiroku.hito.id)
+			local amount = JoninKotaiService.shoWoUtsu(sho, ryo, now2, "Hito:" .. kiroku.hito.id)
 			if amount > 0 then
 				kiroku.atari += 1
 				kiroku.shoAtari += 1
@@ -1377,7 +1405,11 @@ local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 		if not Tsuiju.todokuka(there.X - now2.X, there.Z - now2.Z, radius) then
 			return
 		end
-		if EnemyService.damage(model, Config.Tsuiju.Kogeki.Damage, nil) then
+		-- 型と同じく、上忍と首領の個体の当て方で当てる（反応・白い光・命中の音。#215）。威力は Damage のまま（防御 0 なので
+		-- 与ダメージも同じ）、反応は Kogeki の Reaction・Knockback。将の ID は添えない（兵数の減少の出どころは今までどおり）
+		local params = Config.Tsuiju.Kogeki
+		local atari = { Reaction = params.Reaction, Knockback = params.Knockback }
+		if JoninKotaiService.hitKarada(model, now2, params.Damage, atari, nil) then
 			kiroku.atari += 1
 			if not EnemyService.isAlive(model) then
 				kiroku.gekiha += 1

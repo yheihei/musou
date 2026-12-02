@@ -282,6 +282,13 @@ export type HitResult = {
 	health: number?,
 }
 
+-- 下忍の体へ当てる判定のうち、反応に要る欄（Config.HitDef の同じ欄。判定の形を持たない攻撃も同じ当て方に通せる）
+export type KaradaAtari = {
+	Reaction: Config.Reaction,
+	Knockback: number,
+	Futtobi: boolean?,
+}
+
 -- 個体が戦う相手。軍ごとに、狙う相手の候補の一覧と、攻撃の当て方を渡す
 export type Aite = {
 	-- 狙う相手と、判定を当てる相手の候補（位置と体の水平の半径）。ref は相手を見分ける値（プレイヤーは Player）
@@ -753,7 +760,8 @@ end
 -- 下忍の個体（EnemyService の体）に型の判定を当てる。下忍の個体は防御を持たないので、与ダメージは威力のまま（Stats.damage の
 -- 防御 0）。攻撃したプレイヤーを渡さないので、倒しても誰の撃破数にも数えない（倒れた個体は部隊の兵数を1減らす）。
 -- sho は攻撃した将のキャラクター ID（倒れた個体の兵数の減少の出どころに添える。#102）
-local function hitKarada(ref: Instance, origin: Vector3, power: number, hit: Config.HitDef, sho: string?): HitResult?
+-- hit は判定のうち反応に要る欄だけを読む（KaradaAtari。型の判定 Config.HitDef はそのまま渡せる）
+local function hitKarada(ref: Instance, origin: Vector3, power: number, hit: KaradaAtari, sho: string?): HitResult?
 	if not ref:IsA("Model") then
 		return nil
 	end
@@ -771,6 +779,32 @@ local function hitKarada(ref: Instance, origin: Vector3, power: number, hit: Con
 		amount = amount,
 		health = if humanoid then humanoid.Health else nil,
 	}
+end
+
+-- 付いてくる人物の攻撃（TsuijuService の型と単発の攻撃）も、同じ当て方で下忍の体に当てる（#215。前は人物の側に同じ式の写しが
+-- あり、単発の攻撃は反応も光も渡していなかった）。ローカルを増やさないよう、モジュールの表に持つ
+JoninKotaiService.hitKarada = hitKarada
+
+-- 将の個体 id に、将を止めない当たりを当てる（味方軍の将の加勢の型 engunAiteOf と、付いてくる人物の攻撃。#215）。
+-- 下忍の体の斬り（semeAtaru）と同じ反応（のけぞらせず押し戻すだけ。飛んでいる・倒れている・起き上がる間はダメージだけ。型は
+-- 止めない）を添えて、将への正規の被ダメージの受け口（JoninService.damage）へ防御で軽減する前の威力 power を渡し、体力が
+-- 減ったら白く光らせて命中の音を鳴らす。当たりの種類（kogeki）を付けないので構えでは防がれず、攻撃したプレイヤーも渡さない
+-- （撃破数に数えず、将の狙う相手も変えない）。威力と当てる回数は呼ぶ側が決める（ここでは変えない）。moto は当てた側の名札。
+-- 与えたダメージを返す（当たらなければ 0）
+function JoninKotaiService.shoWoUtsu(id: string, power: number, origin: Vector3, moto: string): number
+	local amount = JoninService.damage(
+		id,
+		power,
+		nil,
+		{ reaction = "Flinch", origin = origin, force = 0, dakeIfBusy = true },
+		moto
+	)
+	local teki = kotaiOf[id]
+	if amount > 0 and teki then
+		Vfx.hit(teki.model)
+		playHitSound(teki.root.Position)
+	end
+	return amount
 end
 
 -- 軍 gun の相手の軍の下忍の体（と、敵軍なら窓口で出した敵）。ref は体のモデル
@@ -990,18 +1024,10 @@ function JoninKotaiService.engunAiteOf(kotai: Kotai, base: Aite): Aite
 			if teki.gun == kotai.gun or teki.dying or not Engun.motteiru(waku, id, kotai.id) then
 				return nil
 			end
-			local amount = JoninService.damage(
-				id,
-				Engun.iryokuOf(power),
-				nil,
-				{ reaction = "Flinch", origin = origin, force = 0, dakeIfBusy = true },
-				"Jonin:" .. kotai.id
-			)
+			local amount = JoninKotaiService.shoWoUtsu(id, Engun.iryokuOf(power), origin, "Jonin:" .. kotai.id)
 			if amount <= 0 then
 				return nil
 			end
-			Vfx.hit(teki.model)
-			playHitSound(teki.root.Position)
 			local kiroku = JoninKotaiService.engunAtari[kotai.id] or { kaisu = 0, damage = 0 }
 			kiroku.kaisu += 1
 			kiroku.damage += amount
@@ -1785,6 +1811,9 @@ end
 local function mitooshiOf(gun: Gun.Gun): Rakuseki.Mitooshi
 	return Rakuseki.mitooshiOf(ButaiService.iwaOf(gun), MichiShohekiService.mitooshi) or MichiShohekiService.mitooshi
 end
+
+-- 付いてくる人物の体（TsuijuService）も、ガードの機会を同じ見通しで決める（#215。モジュールの表に持つ）
+JoninKotaiService.mitooshiOf = mitooshiOf
 
 -- 相手 ref に型の判定を当て、結果を覚える（確認用）
 local function applyHit(
@@ -3210,12 +3239,8 @@ local function onKogekiKikai(player: Player, action: string)
 		if not jotai or not jonin or kotai.dying then
 			continue
 		end
-		local here = kotai.root.Position
-		local todoku = math.min(TekiGuard.todokuOf(timeline) + kotai.radius + params.TodokuYoyu, params.TodokuJoshi)
-		if
-			not TekiGuard.kikai(params, here, kotai.root.CFrame.LookVector, aite, muki, todoku)
-			or not mitooshiOf(kotai.gun)(here.X, here.Z, aite.X, aite.Z)
-		then
+		-- 届く距離で向き合っていて、壁や岩の向こうでない相手だけが機会（Kamae.kikaiKa。付いてくる人物の体と同じ決まり）
+		if not Kamae.kikaiKa(kotai, timeline, aite, muki, mitooshiOf(kotai.gun)) then
 			continue
 		end
 		-- 構えられない理由は数えるだけ。当たったら、反応の猶予の後に構える（Kamae.hiku）。引くのは構えられるときだけ
