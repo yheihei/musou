@@ -28,6 +28,8 @@
 --   seiatsu）。拠点の軍の変化でなく、サーバーの制圧の合図（GundanNotice.SEIATSU_AIZU）で鳴らし、秘計の発動の音・撃破の
 --   音・ほかの良報と悪報の間隔・鳴らせない間（戦況を出していない間）で消さない。拠点の軍の変化（kyotenOf）から鳴らすのは
 --   自分の軍の拠点の陥落（悪報）だけ（クライアントの HokokuOtoKanri.kyoten。陥落は今までどおり間隔と鳴らせない間を見る）
+-- - 危機の札（「{名前}が危ない！ 救援を」）が出た時も、いかなるときも悪報の太鼓を鳴らす（#236 の PM判断 2026-12-02。kiki）。
+--   札を出す所（クライアントの HikeiNoticeController の showKyotenKiki）から呼ぶので、札が待たされた時は札と同じ時に鳴る
 -- - プレイヤーにとっての良報（敵将の最終撃破・自分の軍の拠点の制圧・上忍の軍団の知らせの良報）には、祝賀・良報の短い歓声の場面
 --   （Kanki.luau。#138 の PM判断 2026-10-30）を添える。歓声の素材を登録したら、クライアントがこの場面で法螺貝と専用の音の
 --   代わりに歓声を鳴らす（鳴らすか・間隔・まとめの判断はここのまま）。悪報には添えない
@@ -175,6 +177,16 @@ end
 function HokokuOto.seiatsu(state: State, now: number): (string, Kekka)
 	state.naratta.Ryoho = now
 	return HokokuOto.OTO.Ryoho, "Narasu"
+end
+
+-- 危機の札（「{名前}が危ない！ 救援を」。守る人物の瀕死と、味方軍の拠点の危機の案内）が出た時に、時刻 now に鳴らす音
+-- （Sounds.luau の登録表の名前。悪報の太鼓）と、判断の結果。札が出たら、いかなるときも鳴らす（#236 の PM判断 2026-12-02。
+-- 本人 2026-12-02「あれが出るとき、悪いことがおこったときの音を鳴らして」。秘計の発動の音・撃破の音・ほかの良報と悪報の
+-- 間隔で消さない。続けて出た札もそのたびに鳴らす）。鳴らしたら悪報の音を鳴らしたことにする（今までの決まりどおり、
+-- 間隔の中のほかの悪報と良報の音を重ねない）
+function HokokuOto.kiki(state: State, now: number): (string, Kekka)
+	state.naratta.Akuho = now
+	return HokokuOto.OTO.Akuho, "Narasu"
 end
 
 -- 時刻 now に届いた報告 hokoku に鳴らす音（Sounds.luau の登録表の名前。鳴らさなければ nil）と、判断の結果。kanou は今鳴らせるか

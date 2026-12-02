@@ -25,6 +25,9 @@
 --   「拠点制圧の音と札はいつも出す」）。秘計の発動の音・撃破の音・ほかの良報と悪報の間隔・戦況を出していない間でも鳴らす。
 --   拠点の軍の変化（BattleStatusController）から鳴らすのは、自分の軍の拠点の陥落だけ。確認用に、合図で鳴らした回数を
 --   Attribute の SeiatsuAizuKaisu に書く
+-- - 危機の札（「{名前}が危ない！ 救援を」）を出すたびに、悪報の太鼓を鳴らす（kiki。#236 の PM判断 2026-12-02「危機の札が
+--   出たら鳴らす」）。秘計の発動の音・撃破の音・ほかの良報と悪報の間隔の中でも鳴らす。確認用に、札で鳴らした回数を
+--   Attribute の KikiKaisu に書く
 -- - プレイヤーにとっての良報（敵将の最終撃破・自分の軍の拠点の制圧・上忍の軍団の知らせの良報）を鳴らすと決めたら、報告の歓声の
 --   場面（HokokuOto の kanki）で KankiKanri に祝賀・良報の短い歓声を頼む（#138 の PM判断 2026-10-30）。歓声の素材が無い間と
 --   読み込めていない間は、今までどおり法螺貝と専用の金属音を鳴らす。歓声を鳴らした（まとめた）ら、判断の行の音は Kanki
@@ -53,6 +56,7 @@ local narashitaKaisu = 0
 local osaetaKaisu = 0
 local shoGekihaKaisu = 0
 local seiatsuAizuKaisu = 0
+local kikiKaisu = 0
 local kiroku: { string } = {}
 local started = false
 -- 最終撃破の専用の音を鳴らす Sound（初めて鳴らすときに作る）
@@ -153,6 +157,19 @@ function HokokuOtoKanri.seiatsu()
 	script:SetAttribute("NarashitaKaisu", narashitaKaisu)
 	script:SetAttribute("SeiatsuAizuKaisu", seiatsuAizuKaisu)
 	kaku("Kyoten.Seiatsu", "Ryoho", kekka, oto)
+end
+
+-- 危機の札（「{名前}が危ない！ 救援を」。守る人物の瀕死と、味方軍の拠点の危機の案内）を出した。いかなるときも、悪報の
+-- 太鼓を鳴らす（#236 の PM判断 2026-12-02。秘計の発動の音・撃破の音・ほかの良報と悪報の間隔で消さない）。呼ぶのは札を
+-- 出す所（HikeiNoticeController の showKyotenKiki）なので、札が待たされた時は札と同じ時に鳴る
+function HokokuOtoKanri.kiki()
+	local oto, kekka = HokokuOto.kiki(state, os.clock())
+	SoundPlayer.playUi(oto)
+	narashitaKaisu += 1
+	kikiKaisu += 1
+	script:SetAttribute("NarashitaKaisu", narashitaKaisu)
+	script:SetAttribute("KikiKaisu", kikiKaisu)
+	kaku("Fuda.Kiki", "Akuho", kekka, oto)
 end
 
 -- 上忍の軍団の知らせ（種類 kind、上忍の軍 gun と表示名 name）が届いた。kanou は今鳴らせるか

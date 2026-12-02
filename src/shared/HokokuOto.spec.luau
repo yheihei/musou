@@ -417,3 +417,42 @@ test(
 		expect(select(2, HokokuOto.handan(state, kanraku, 40, true))).toBe("Narasu")
 	end
 )
+
+test(
+	"危機の札の音は、秘計の発動の音・撃破の音・良報と悪報の直後でも鳴らし、続けて出た札もそのたびに鳴らす（#236）",
+	function()
+		local state = HokokuOto.new()
+		-- 秘計の発動の音の直後
+		HokokuOto.hikeiHatsudo(state, 10)
+		local oto, kekka = HokokuOto.kiki(state, 10.1)
+		expect(oto).toBe(HokokuOto.OTO.Akuho)
+		expect(oto).toBe("Kanraku")
+		expect(kekka).toBe("Narasu")
+		-- 敵の将の撃破の音・制圧の音の直後
+		HokokuOto.gekiha(state, 20)
+		expect(select(2, HokokuOto.kiki(state, 20.1))).toBe("Narasu")
+		HokokuOto.seiatsu(state, 25)
+		expect(select(2, HokokuOto.kiki(state, 25.1))).toBe("Narasu")
+		-- 悪報（自分の軍の拠点の陥落）の直後
+		local kanraku = HokokuOto.kyotenOf("Mikatagun", "Tekigun", MINE) :: HokokuOto.Hokoku
+		expect(select(2, HokokuOto.handan(state, kanraku, 30, true))).toBe("Narasu")
+		expect(select(2, HokokuOto.kiki(state, 30.1))).toBe("Narasu")
+		-- 続けて出た札も、そのたびに鳴らす
+		expect(select(2, HokokuOto.kiki(state, 30.2))).toBe("Narasu")
+	end
+)
+
+test(
+	"危機の札の音の後の間隔の中は、今までの決まりどおり、ほかの悪報と良報の音を重ねない（#236）",
+	function()
+		local state = HokokuOto.new()
+		HokokuOto.kiki(state, 40)
+		local kanraku = HokokuOto.kyotenOf("Mikatagun", "Tekigun", MINE) :: HokokuOto.Hokoku
+		expect(select(2, HokokuOto.handan(state, kanraku, 40.1, true))).toBe("Kankaku")
+		local ryoho = HokokuOto.gundanOf("Saishutsugeki", "Mikatagun", "上忍3", MINE)
+		expect(select(2, HokokuOto.handan(state, ryoho, 40.2, true))).toBe("Kankaku")
+		-- 間隔が過ぎたら、今までどおり鳴る
+		local ato = 40 + Config.Sound.HokokuKankaku + 0.1
+		expect(select(2, HokokuOto.handan(state, kanraku, ato, true))).toBe("Narasu")
+	end
+)

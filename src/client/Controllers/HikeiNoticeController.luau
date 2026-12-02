@@ -3416,11 +3416,14 @@ end
 -- 味方軍の前線の拠点の危機の案内（#134 の PM判断 2026-11-15 11:45。文は ReplicatedStorage.Shared.KyotenKiki）。帯は自分の軍の色。
 -- 危機の知らせ（撃破の札の枠より先にする）で、添える文は無いので、見出しを枠の高さの真ん中に置く
 -- names は危険な拠点の名前（まとめた案内は 2 つ以上。#134 の PM判断 2026-11-15 13:45 の比較案）
+-- 守る人物（付いてくる人物）の瀕死の札もここを通る（names は人物の表示名 1 つ）
 function naibu.showKyotenKiki(names: { string })
 	local text = KyotenKiki.matomeTitleOf(names)
 	local _, title, detailLabel = showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true, "Kiki")
 	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 	detailLabel.Visible = false
+	-- 札と同じ時に、悪報の太鼓をいかなるときも鳴らす（#236。回数は HokokuOtoKanri の Attribute の KikiKaisu）
+	HokokuOtoKanri.kiki()
 	kaisu.kyotenKikiKaisu += 1
 	list:SetAttribute("KyotenKikiKaisu", kaisu.kyotenKikiKaisu)
 	list:SetAttribute("SaigoKyotenKiki", text)
