@@ -81,9 +81,10 @@
 -- - 予備兵が無くて再起できない敵将（撃破を帳簿に通した後の様子が予備兵なしの一時退避）は、残った兵が尽きる（退場）のを
 --   待たずに、倒した瞬間（onDefeated）に「{名前}を撃破！」を送り、撃破した人の台詞（UchitoriService.kakutei）も出す
 --   （#213 の PM判断 2026-11-30。本人 2026-11-30「歓声と同じく出す」。GundanNotice.sokuUchitoriOf。全ステージ共通）。
---   予備兵があって再起する将の「一時退避」・予備兵なしの「一時退避」の札・首領・残った兵が尽きた時の退場の知らせ
---   （2 回目の「{名前}を撃破！」）は今までどおり（#213 の open 2〜5。答えが来るまで変えない）。2 回目の時は撃破の帰属を
---   使い切っているので、撃破した人の台詞は出ない
+--   予備兵があって再起する将の「一時退避」・首領・残った兵が尽きた時の退場の知らせ（2 回目の「{名前}を撃破！」）は
+--   今までどおり（#213 の open 3〜5。答えが来るまで変えない）。2 回目の時は撃破の帰属を使い切っているので、撃破した
+--   人の台詞は出ない。倒した瞬間に「{名前}を撃破！」を送った将の「{名前}が一時退避」と「予備兵なし」の札は送らない
+--   （#213 の PM判断 2026-12-02 09:55「同じ撃破で 2 枚出さない」。GundanNotice.gekihaZumiOf。notifyChanges）
 -- - 再起できない敵将の最終撃破（#138 の PM判断 2026-10-23 20:10）。敵将の軍団が退場（Taijo）へ移ったら、撤退の代わりに
 --   「{名前}を撃破！」（種類 Uchitori。GundanNotice.kindFor）を送る。上忍の撃破のたびに撃破の帰属（JoninService.defeated の
 --   2つ目の値。体力を 0 にした攻撃のプレイヤー）を UchitoriService に渡し（帳簿が実際の撃破に数えたときだけ覚え直す）、撃破の
@@ -182,7 +183,9 @@ local shiraseKiroku: { { jikoku: number, gundan: string, kind: GundanNotice.Kind
 local kikanchuOf: { [string]: boolean } = {}
 -- 軍団 ID から引く、撃破の知らせを段の効果で先に出したか（gekihaShirase。退場のときに重ねない）
 GundanService.sakiShirase = {} :: { [string]: boolean }
--- 軍団 ID から引く、今の撃破の「{名前}を撃破！」を倒した瞬間に出したか（#213。同じ撃破で重ねない。出し直しで消す）。
+-- 軍団 ID から引く、今の撃破の「{名前}を撃破！」をもう出したか（#213。倒した瞬間の共通の知らせ onDefeated。段の効果
+-- gekihaShirase が出した時も立てる。同じ撃破で重ねない。戦場へ戻った時と出し直しで消す）。立っている間は、その将の
+-- 退避の札（一時退避・予備兵なしの一時退避）を送らない（GundanNotice.gekihaZumiOf。#213 の PM判断 2026-12-02 09:55）。
 -- 退場のときの知らせは止めない（残った兵が尽きた時の 2 回目は #213 の open 5。答えが来るまで今のまま出す）
 GundanService.sokuShirase = {} :: { [string]: boolean }
 -- 撃破の合図（gekihaAizu）を送った回数（サーバーを起こしてからの数。確認用）
@@ -362,8 +365,8 @@ local function notifyChanges(current: Gundan.State)
 		end
 		-- 敵将の退場（再起できない最終の離脱）は撃破の知らせ（#138 の PM判断 2026-10-23 20:10）
 		local kind = GundanNotice.kindFor(mae, ima, gundan.gun, PLAYER_GUN)
-		-- 敵将の撃破の札「〜を撃破！」は、倒れた本人の台詞より先に送る（#213 の PM判断 2026-12-01 17:30「撃破の
-		-- 札は出す順の先頭」。帯の順は 札 → 本人の台詞 → 討ち取りの台詞。ObiJun.SHO_GEKIHA_JUN）。画面は届いた順に帯へ入れるので、本人の最終離脱の台詞が先に届くと、
+		-- 敵将の撃破の札「〜を撃破！」は、倒れた本人の台詞より先に送る（#213 の PM判断 2026-12-01 17:30・2026-12-02 09:55
+		-- 「将を倒した時の帯は 札 → 討ち取りの台詞 → 本人の台詞」。画面は届いた順に帯へ入れるので、本人の最終離脱の台詞が先に届くと、
 		-- 空いていた帯を台詞が取って札が 1 本分遅れた。2026-12-01 の通しで 37 秒後）。段の効果で先に出した撃破の知らせ
 		-- （gekihaShirase）は下で重ねない
 		local sakiFuda: GundanNotice.Notice? = nil
@@ -375,6 +378,15 @@ local function notifyChanges(current: Gundan.State)
 			SenkyoSerifuService.yosuChanged(joninId, mae, ima)
 		end
 		if not kind then
+			continue
+		end
+		-- 今の撃破で「{名前}を撃破！」を送った将の退避の札（「{名前}が一時退避」と「予備兵なし」）は送らない（#213 の
+		-- PM判断 2026-12-02 09:55「同じ将に『撃破！』と『一時退避』は食い違う。同じ撃破で 2 枚出さない」。様子の記録と
+		-- 上の本人の台詞の判断は済ませてある。撃破の札を送っていない将の退避の札は今までどおり送る）
+		if GundanNotice.gekihaZumiOf(kind, GundanService.sokuShirase[gundan.id] == true) then
+			log(
+				`知らせ（軍団 {gundan.id}）: {kind} は、今の撃破で撃破の札を送ったので送らない`
+			)
 			continue
 		end
 		-- このステージで退避・撤退の札を出さない人物（Stages.luau の tettaiFudaNashi。人物で見る。#224）の札は送らない
@@ -1818,6 +1830,9 @@ function GundanService.gekihaShirase(joninId: string): boolean
 			if GundanService.sokuShirase[gundan.id] then
 				return true
 			end
+			-- 今の撃破で撃破の札を出した印（この後に予備兵が尽きた時の「一時退避 / 予備兵なし」を重ねない。
+			-- GundanNotice.gekihaZumiOf。同じ撃破の退避の札は、この処理より前の notifyChanges がもう送っている）
+			GundanService.sokuShirase[gundan.id] = true
 			local notice = sendNotice(gundan, "Uchitori", nil)
 			UchitoriService.kakutei(gundan.id, notice.name)
 			return true

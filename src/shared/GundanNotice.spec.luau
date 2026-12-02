@@ -586,6 +586,9 @@ test(
 			GundanNotice.uchitoriIreru(oi, uchitori(name, `Teki{i}`))
 		end
 		expect(GundanNotice.uchitoriTitleOf(oi)).toBe("岩爺・護衛・近習を撃破！ ×4")
+		-- 5 人目も名前は増やさず数だけ（「ほか N 人」のような新しい文は足さない。#213 の PM判断 2026-12-02 09:55）
+		GundanNotice.uchitoriIreru(oi, uchitori("追手乙", "Teki5"))
+		expect(GundanNotice.uchitoriTitleOf(oi)).toBe("岩爺・護衛・近習を撃破！ ×5")
 		-- 軍団 ID の無い知らせは、表示名で見分ける
 		local na = GundanNotice.uchitoriNew()
 		expect(GundanNotice.uchitoriIreru(na, uchitori("上忍1"))).toBe(true)
@@ -598,5 +601,56 @@ test(
 		local warui = uchitori("咲耶") :: any
 		warui.id = 1
 		expect(GundanNotice.isNotice(warui)).toBe(false)
+	end
+)
+
+test(
+	"撃破の札を出した将の「一時退避 / 予備兵なし」の札は出さない。撃破の札が出ない将の一時退避の札は今までどおり（#213 の PM判断 2026-12-02 09:55）",
+	function()
+		local MINE = "Mikatagun"
+		-- 将を倒した時にサーバーが送る札の種類を、送る順に並べる（GundanService の onDefeated → notifyChanges と同じ順。
+		-- mae は撃破の前の様子、ima は撃破を帳簿に通した後の様子）
+		local function fudaOf(mae: GundanNotice.Yosu, ima: GundanNotice.Yosu, gun: string): { GundanNotice.Kind }
+			local okuru: { GundanNotice.Kind } = {}
+			local gekihaFuda = GundanNotice.sokuUchitoriOf(ima, gun, MINE, false)
+			if gekihaFuda then
+				table.insert(okuru, "Uchitori")
+			end
+			local kind = GundanNotice.kindFor(mae, ima, gun, MINE)
+			if kind and not GundanNotice.gekihaZumiOf(kind, gekihaFuda) then
+				table.insert(okuru, kind)
+			end
+			return okuru
+		end
+		local fuka = GundanNotice.yosuOf("Saikimachi", "NoYobihei")
+		local taihi = GundanNotice.yosuOf("Saikimachi", nil)
+		local tettai = GundanNotice.yosuOf("Taijo", nil)
+		-- 予備兵が無くて再起できない敵将: 「〜を撃破！」の 1 枚だけ（前は「〜が一時退避」と「予備兵なし」の札も送った）
+		expect(fudaOf("Ikiteru", fuka, "Tekigun")).toEqual({ "Uchitori" })
+		-- 予備兵があって再起する敵将: 撃破の札は出ないので、「〜が一時退避」の札は今までどおり
+		expect(fudaOf("Ikiteru", taihi, "Tekigun")).toEqual({ "Taihi" })
+		-- その場で退場した敵将: 退場の知らせの「〜を撃破！」の 1 枚（今までどおり）
+		expect(fudaOf("Ikiteru", tettai, "Tekigun")).toEqual({ "Uchitori" })
+		-- 自分の軍の将は撃破の札が出ないので、「〜が一時退避」と「予備兵なし」も撤退も今までどおり
+		expect(fudaOf("Ikiteru", fuka, MINE)).toEqual({ "Fuka" })
+		expect(fudaOf("Ikiteru", taihi, MINE)).toEqual({ "Taihi" })
+		expect(fudaOf("Ikiteru", tettai, MINE)).toEqual({ "Tettai" })
+		-- 出さないのは退避の札（一時退避・予備兵なしの一時退避）だけ。撃破の札を出した将でも、再出撃・撤退・補充の帰還・
+		-- 残った兵が尽きた時の 2 回目の「〜を撃破！」は止めない
+		for _, kind in GundanNotice.kinds do
+			expect(GundanNotice.gekihaZumiOf(kind, true)).toBe(kind == "Taihi" or kind == "Fuka")
+			expect(GundanNotice.gekihaZumiOf(kind, false)).toBe(false)
+		end
+		-- 撃破の札を出した将が、待つ間に予備兵が戻って（一時退避へ。知らせなし）また尽きた時の「予備兵なし」も、同じ
+		-- 撃破なので出さない。撃破の札を出していない将（予備兵があって倒れ、待つ間に尽きた）の「予備兵なし」は出す
+		expect(GundanNotice.kindOf(fuka, taihi)).toBe(nil)
+		local mata = GundanNotice.kindOf(taihi, fuka) :: GundanNotice.Kind
+		expect(mata).toBe("Fuka")
+		expect(GundanNotice.gekihaZumiOf(mata, true)).toBe(true)
+		expect(GundanNotice.gekihaZumiOf(mata, false)).toBe(false)
+		-- 出さない札の文（この 2 枚が「〜を撃破！」と食い違う）
+		local n: GundanNotice.Notice = { kind = "Fuka", name = "上忍4", gun = "Tekigun", yobihei = 0 }
+		expect(GundanNotice.titleOf(n)).toBe("上忍4が一時退避")
+		expect(GundanNotice.detailOf(n)).toBe("予備兵なし")
 	end
 )

@@ -655,7 +655,7 @@ test(
 )
 
 test(
-	"門前→アウン最終離脱→討ち取り→アトザ到着の 8 本は 1 本も落ちず、最終離脱と討ち取りは先に待っている台本の行を追い越さない（#184）",
+	"門前→アウン最終離脱→討ち取り→アトザ到着の 8 本は 1 本も落ちず、最終離脱は先に待っている台本の行を追い越さない（#184）。討ち取りは待っている台本の行と本人の最終離脱より前（#213）",
 	function()
 		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<{ speaker: string, id: string }>
 		local generation = (TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B41"))) :: number
@@ -676,12 +676,14 @@ test(
 			local _, removed = TaihiSerifu.ireru(queue, gyo(line[1], line[2]))
 			expect(removed).toBe(0)
 		end
-		-- 届いた順のまま。アウンの門前の言葉（B42）の後に、アウンの最終離脱（B12）が出る（前は B12 と討ち取りが B42 を
-		-- 追い越し、離脱を告げた後にアウンが話していた。#184 の PM判断 2026-11-12 17:48）
+		-- アウンの門前の言葉（B42）の後に、アウンの最終離脱（B12）が出る（前は B12 と討ち取りが B42 を追い越し、離脱を
+		-- 告げた後にアウンが話していた。#184 の PM判断 2026-11-12 17:48）。討ち取りは、待っている台本の行（B42）も本人の
+		-- 最終離脱（B12）も追い越して先頭（#213 の PM判断 2026-12-01 17:30「札 → 討ち取りの台詞 → 本人の台詞」と
+		-- 2026-12-02 09:55「討ち取りは札の直後で、待っている目標の指示・台本の行より先」。前は B42 の後ろ）
 		expect(idsOf(queue.items)).toEqual({
+			"Uchitori",
 			"Iga1B42",
 			"Iga1B12",
-			"Uchitori",
 			"Iga1B28",
 			"Iga1B33",
 			"Iga1B34",
@@ -693,20 +695,22 @@ test(
 )
 
 test(
-	"最終離脱と討ち取りは、先に待っている最終離脱と討ち取りの後ろ・一般の台詞の前に並ぶ（#125 の PM判断 11/05 22:59）",
+	"最終離脱と討ち取りは一般の台詞の前に並ぶ。最終離脱は先に待っている最終離脱と討ち取りの後ろ、討ち取りは待っている最終離脱の前（#125 の PM判断 11/05 22:59、#213 の PM判断 12/01 17:30）",
 	function()
 		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<{ speaker: string, id: string }>
 		expect((TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B20"), 3))).toBe(0)
 		expect((TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B22"), 3))).toBe(nil)
 		TaihiSerifu.ireru(queue, gyo("Aun", "Iga1B12"), 3)
 		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Iga1B20", "Iga1B22" })
-		-- いっぱいなら一番古い一般の台詞を外してから、最終離脱の後ろへ入れる
+		-- いっぱいなら一番古い一般の台詞を外してから、待っている本人の最終離脱の前へ入れる（前は最終離脱の後ろ）
 		local _, removed = TaihiSerifu.ireru(queue, gyo("Jin", "Uchitori"), 3)
 		expect(removed).toBe(1)
-		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Uchitori", "Iga1B22" })
+		expect(idsOf(queue.items)).toEqual({ "Uchitori", "Iga1B12", "Iga1B22" })
 		-- 一般の台詞と一時退避は末尾へ
 		TaihiSerifu.ireru(queue, gyo("Karma", "TaihiKarma1"), 3)
-		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Uchitori", "TaihiKarma1" })
+		expect(idsOf(queue.items)).toEqual({ "Uchitori", "Iga1B12", "TaihiKarma1" })
+		-- 次の討ち取りは、先に待っている討ち取りの後ろ・最終離脱の前
+		expect(TaihiSerifu.ichi(queue.items, gyo("Jin", "Uchitori"))).toBe(2)
 		expect(TaihiSerifu.ichi(queue.items, gyo("Hayate", "Iga1B15"))).toBe(nil)
 		expect(TaihiSerifu.ichi(queue.items, gyo("Karma", "Iga1B13"))).toBe(3)
 		expect(TaihiSerifu.ichi({ gyo("Aun", "Iga1B12") }, gyo("Karma", "Iga1B13"))).toBe(nil)
@@ -727,19 +731,19 @@ test(
 		expect(removed).toBe(1)
 		local _, taihi = TaihiSerifu.ireru(queue, gyo("Aun", "TaihiAun1"), 3)
 		expect(taihi).toBe(1)
-		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Iga1B13", "Uchitori" })
-		-- 最終離脱と討ち取りは捨てずに末尾へ
+		expect(idsOf(queue.items)).toEqual({ "Uchitori", "Iga1B12", "Iga1B13" })
+		-- 最終離脱と討ち取りは捨てずに入れる（最終離脱は末尾、討ち取りは先に待っている討ち取りの後ろ）
 		local _, saigo = TaihiSerifu.ireru(queue, gyo("ShikenJonin4", "SaigoFuma1"))
 		expect(saigo).toBe(0)
 		TaihiSerifu.ireru(queue, gyo("Jin", "Uchitori"))
-		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Iga1B13", "Uchitori", "SaigoFuma1", "Uchitori" })
+		expect(idsOf(queue.items)).toEqual({ "Uchitori", "Uchitori", "Iga1B12", "Iga1B13", "SaigoFuma1" })
 		-- 上限より減れば、一般の台詞はまたふだんどおり入る
 		local generation = 0
 		for _ = 1, 3 do
 			Serifu.nextOf(queue, generation)
 		end
 		TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B15"))
-		expect(idsOf(queue.items)).toEqual({ "SaigoFuma1", "Uchitori", "Iga1B15" })
+		expect(idsOf(queue.items)).toEqual({ "Iga1B13", "SaigoFuma1", "Iga1B15" })
 	end
 )
 
@@ -792,14 +796,16 @@ test(
 		expect(TaihiSerifu.kigenGire("TaihiAun1", 10, 10 + machi + 0.1)).toBe(true)
 		expect(TaihiSerifu.kigenGire("Iga1B12", 10, 10 + machi + 100)).toBe(false)
 		expect(TaihiSerifu.kigenGire("Iga1B15", 10, 10 + machi + 100)).toBe(false)
-		-- 同時の3本の一時退避は、1本を BattleTime 秒ずつ出す間に、3本目が期限を過ぎる（短い順番待ちの決まり）
+		-- 同時の4本の一時退避は、1本を BattleTime 秒ずつ出す間に、4本目が期限を過ぎる（短い順番待ちの決まり。
+		-- #213 の PM判断 2026-12-02 09:55 で MachiMax を 8.5 → 16 にする前は、3本目が期限を過ぎた）
 		expect(TaihiSerifu.kigenGire("TaihiIga1", 0, Config.Serifu.BattleTime)).toBe(false)
-		expect(TaihiSerifu.kigenGire("TaihiFuma1", 0, Config.Serifu.BattleTime * 2)).toBe(true)
+		expect(TaihiSerifu.kigenGire("TaihiFuma1", 0, Config.Serifu.BattleTime * 2)).toBe(false)
+		expect(TaihiSerifu.kigenGire("TaihiFuma2", 0, Config.Serifu.BattleTime * 3)).toBe(true)
 	end
 )
 
 test(
-	"最終離脱と討ち取りは、待っている物語の行と目標の指示を追い越さず、その後ろの一般の台詞より前へ入る（#184 の PM判断 2026-11-12 17:48）",
+	"最終離脱は、待っている物語の行と目標の指示を追い越さず、その後ろの一般の台詞より前へ入る（#184 の PM判断 2026-11-12 17:48）。討ち取りだけは追い越す（#213 の PM判断 2026-12-02 09:55）",
 	function()
 		type Gyo = { speaker: string, id: string }
 		-- アトザの到着の行と目標が待っている所へ、アウンの最終離脱が届く
@@ -810,14 +816,13 @@ test(
 			gyo("Atoza", "MokuhyoAtoza"),
 		}
 		expect(TaihiSerifu.ichi(items, gyo("Aun", "Iga1B12"))).toBe(nil)
-		expect(TaihiSerifu.ichi(items, gyo("Jin", "Uchitori"))).toBe(nil)
-		-- 後ろに一般の台詞（一時退避・試験用の行）が待っていれば、その前へ入る
+		-- 討ち取りは、待っている物語の行と目標の指示を追い越して先頭（札の直後に出す）
+		expect(TaihiSerifu.ichi(items, gyo("Jin", "Uchitori"))).toBe(1)
+		-- 後ろに一般の台詞（一時退避・試験用の行）が待っていれば、最終離脱はその前へ入る
 		table.insert(items, gyo("Karma", "TaihiKarma1"))
 		table.insert(items, gyo("Hayate", "ShikenTsujo"))
 		expect(TaihiSerifu.ichi(items, gyo("Aun", "Iga1B12"))).toBe(5)
-		-- 討ち取りは、待っている本人の一時退避の後ろ・その後ろの一般の台詞の前（#213 の PM判断 2026-12-01 17:30 の do 2
-		-- 「順を 札 → 本人 → 討ち取り に」。前は一時退避も追い越して 5）
-		expect(TaihiSerifu.ichi(items, gyo("Jin", "Uchitori"))).toBe(6)
+		expect(TaihiSerifu.ichi(items, gyo("Jin", "Uchitori"))).toBe(1)
 		-- 開始の会話のシーンの行も追い越さない
 		local kaishi: { Gyo } = { gyo("Hayate", "Iga1Start.S11"), gyo("Aun", "MokuhyoAun") }
 		expect(TaihiSerifu.ichi(kaishi, gyo("Karma", "Iga1B13"))).toBe(nil)
@@ -829,50 +834,26 @@ test(
 		expect(TaihiSerifu.ichi(ippan, gyo("Aun", "Iga1B12"))).toBe(nil)
 		-- 最終離脱と討ち取りでない台詞は末尾のまま
 		expect(TaihiSerifu.ichi(items, gyo("Hayate", "Iga1B28"))).toBe(nil)
-		-- 討ち取りだけは、最終離脱を受ける行（ハヤテの B28）を今までどおり追い越す。B12 を出している間に B28 が待っていれば
-		-- 先頭へ入り、B12 → 討ち取り → B28（#125 の PM判断 11/05 22:59 の順のまま）
+		-- 討ち取りは、最終離脱を受ける行（ハヤテの B28）を今までどおり追い越す。B12 を出している間に B28 が待っていれば
+		-- 先頭へ入り、B12 → 討ち取り → B28
 		expect(TaihiSerifu.ichi({ gyo("Hayate", "Iga1B28") }, gyo("Jin", "Uchitori"))).toBe(1)
-		-- B12 も待っていれば、その後ろ・B28 の前
+		-- B12 も、先に待っている物語の行と目標の指示も追い越して先頭（討ち取り → 物語の行 → 目標 → 本人の最終離脱 B12 →
+		-- 受ける行 B28。#213 の PM判断 2026-12-02 09:55。前は物語の行と目標の後ろ・B12 の前）
 		local ukeru: { Gyo } = {
 			gyo("Atoza", "Iga1B31"),
 			gyo("Atoza", "MokuhyoAtoza"),
 			gyo("Aun", "Iga1B12"),
 			gyo("Hayate", "Iga1B28"),
 		}
-		expect(TaihiSerifu.ichi(ukeru, gyo("Jin", "Uchitori"))).toBe(4)
+		expect(TaihiSerifu.ichi(ukeru, gyo("Jin", "Uchitori"))).toBe(1)
+		-- 本人の一時退避（一般の台詞）も、今までどおり追い越す
+		expect(TaihiSerifu.ichi({ gyo("Karma", "TaihiKarma1") }, gyo("Jin", "Uchitori"))).toBe(1)
+		-- 先に待っている討ち取りは追い越さない（届いた順）。その後ろで、待っている目標の指示・物語の行・本人の台詞より前
+		local futari: { Gyo } = { gyo("Jin", "Uchitori"), gyo("Atoza", "MokuhyoAtoza"), gyo("Aun", "Iga1B12") }
+		expect(TaihiSerifu.ichi(futari, gyo("Jin", "Uchitori"))).toBe(2)
+		expect(TaihiSerifu.ichi({ gyo("Jin", "Uchitori") }, gyo("Jin", "Uchitori"))).toBe(nil)
 		-- 別の上忍の最終離脱は、受ける行も追い越さない（まとめて届いても起きた順のまま）
 		expect(TaihiSerifu.ichi(ukeru, gyo("Karma", "Iga1B13"))).toBe(nil)
-	end
-)
-
-test(
-	"討ち取りは、待っている倒れた本人の台詞（最終離脱も一時退避も）を追い越さない（#213 の PM判断 2026-12-01 17:30 の do 2）",
-	function()
-		type Gyo = { speaker: string, id: string }
-		-- 本人の一時退避だけが待っている（札が帯に出ている間）。討ち取りはその後ろ（前は先頭へ入り、札 4.3 秒 + 討ち取り
-		-- 5.5 秒の後ろで一時退避が期限 MachiMax 8.5 秒を過ぎて捨てられた）
-		expect(TaihiSerifu.ichi({ gyo("Karma", "TaihiKarma1") }, gyo("Jin", "Uchitori"))).toBe(nil)
-		-- 本人の最終離脱の後ろ（#125 の PM判断 11/05 22:59 の 本人 → 討ち取り のまま）
-		expect(TaihiSerifu.ichi({ gyo("Aun", "Iga1B12") }, gyo("Jin", "Uchitori"))).toBe(nil)
-		-- 一時退避の後ろで待っている一般の台詞は、今までどおり追い越す
-		local ato: { Gyo } = { gyo("Karma", "TaihiKarma1"), gyo("Hayate", "ShikenTsujo") }
-		expect(TaihiSerifu.ichi(ato, gyo("Jin", "Uchitori"))).toBe(2)
-		-- 一時退避の前で待っている一般の台詞は、追い越さなくなる（一時退避の位置は動かさない）
-		local mae: { Gyo } = { gyo("Hayate", "ShikenTsujo"), gyo("Karma", "TaihiKarma1") }
-		expect(TaihiSerifu.ichi(mae, gyo("Jin", "Uchitori"))).toBe(nil)
-		-- 最終離脱は、今までどおり待っている一時退避も一般の台詞も追い越す（討ち取りだけの決まり）
-		expect(TaihiSerifu.ichi(mae, gyo("Aun", "Iga1B12"))).toBe(1)
-		-- 順番待ちに入れても同じ順。2 人続けて倒した時は 本人 → 本人 → 討ち取り
-		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<Gyo>
-		TaihiSerifu.ireru(queue, gyo("Karma", "TaihiKarma1"))
-		TaihiSerifu.ireru(queue, gyo("Aun", "TaihiAun1"))
-		TaihiSerifu.ireru(queue, gyo("Jin", "Uchitori"))
-		TaihiSerifu.ireru(queue, gyo("Hayate", "ShikenTsujo"))
-		expect(idsOf(queue.items)).toEqual({ "TaihiKarma1", "TaihiAun1", "Uchitori", "ShikenTsujo" })
-		-- 段を進めた撃破: 本人の台詞の後ろに、同じ時に送られた次の目標の指示・台本の行が待っていると、0.6 秒後に届く
-		-- 討ち取りはそれらも追い越さない（#184 の決まりのまま。本人 → 目標 → 台本の行 → 討ち取り）
-		local susunda: { Gyo } = { gyo("Aun", "Iga1B12"), gyo("Atoza", "MokuhyoAtoza"), gyo("Atoza", "Iga1B31") }
-		expect(TaihiSerifu.ichi(susunda, gyo("Jin", "Uchitori"))).toBe(nil)
 	end
 )
 
@@ -923,5 +904,71 @@ test(
 		expect(TaihiSerifu.warikomasenai("ShikenTsujo")).toBe(false)
 		-- 順番待ちの前へ入れる台詞（sakiOf）は、最終離脱と討ち取りだけのまま
 		expect(TaihiSerifu.sakiOf(TaihiSerifu.kumi.Aun.taihi[1].id)).toBe(false)
+	end
+)
+
+test(
+	"段を進めた撃破は 討ち取り → 本人 → 目標 → 台本の行。討ち取りだけが待っている目標と台本の行を追い越し、本人の台詞は追い越さない（#213 の PM判断 2026-12-02 09:55）",
+	function()
+		type Gyo = { speaker: string, id: string }
+		-- 台詞を 1 本出している間に将を倒した。サーバーが送る順は 本人の台詞 → 次の目標の指示 → 台本の行 → 0.6 秒後に討ち取り
+		local function nagasu(honnin: Gyo): { string }
+			local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<Gyo>
+			local generation = (TaihiSerifu.ireru(queue, gyo("Hayate", "ShikenTsujo"))) :: number
+			expect((Serifu.nextOf(queue, generation) :: Gyo).id).toBe("ShikenTsujo")
+			for _, line in { honnin, gyo("Atoza", "MokuhyoAtoza"), gyo("Atoza", "Iga1B31"), gyo("Jin", "Uchitori") } do
+				local _, removed = TaihiSerifu.ireru(queue, line)
+				expect(removed).toBe(0)
+			end
+			return idsOf(queue.items)
+		end
+		-- 本人が最終離脱でも一時退避でも同じ順
+		expect(nagasu(gyo("Aun", "Iga1B12"))).toEqual({ "Uchitori", "Iga1B12", "MokuhyoAtoza", "Iga1B31" })
+		expect(nagasu(gyo("Aun", "TaihiAun1"))).toEqual({ "Uchitori", "TaihiAun1", "MokuhyoAtoza", "Iga1B31" })
+		-- 本人の台詞と目標・台本の行の間の順は今までどおり: 目標と台本の行が先に待っていれば、後から届いた最終離脱は
+		-- その後ろ（追い越さない）、一時退避は末尾。討ち取りだけが先頭へ入る
+		local saki: { Gyo } = { gyo("Atoza", "MokuhyoAtoza"), gyo("Atoza", "Iga1B31"), gyo("Hayate", "ShikenTsujo") }
+		expect(TaihiSerifu.ichi(saki, gyo("Aun", "Iga1B12"))).toBe(3)
+		expect(TaihiSerifu.ichi(saki, gyo("Aun", "TaihiAun1"))).toBe(nil)
+		expect(TaihiSerifu.ichi(saki, gyo("Jin", "Uchitori"))).toBe(1)
+		-- 追い越すのは討ち取りだけ（ほかの台詞を見分ける印は討ち取りにだけ立つ）
+		expect(TaihiSerifu.isUchitori("Uchitori")).toBe(true)
+		for _, id in { "Iga1B12", "TaihiAun1", "MokuhyoAtoza", "Iga1B31", "ShikenTsujo" } do
+			expect(TaihiSerifu.isUchitori(id)).toBe(false)
+		end
+	end
+)
+
+test(
+	"札 → 討ち取り → 本人 の順でも、本人の一時退避は期限（MachiMax）までに出る（帯が空・台詞 1 本が出ている時。#213 の PM判断 2026-12-02 09:55）",
+	function()
+		type Gyo = { speaker: string, id: string, at: number }
+		local p = Config.Serifu
+		-- 札「〜を撃破！」が帯にいる秒（読ませる NoticeTime 秒と、消える間 0.3 秒。HikeiNoticeController の FADE_TIME）
+		local FUDA = Config.Hikei.NoticeTime + 0.3
+		-- 討ち取りの台詞を出しておく秒（後ろで本人の台詞が 1 本待っている）
+		local uchitori = Serifu.battleTime(Serifu.textOf("Uchitori") :: string, 1)
+		expect(uchitori).toBe(p.BattleTime)
+		-- 撃破の時に出ていた台詞の残り nokori 秒から、本人の一時退避（撃破の時に届く）が出る時刻を出す
+		local function honninAt(nokori: number): number?
+			local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<Gyo>
+			local generation = (TaihiSerifu.ireru(queue, { speaker = "Aun", id = "TaihiAun1", at = 0 })) :: number
+			TaihiSerifu.ireru(queue, { speaker = "Jin", id = "Uchitori", at = 0.6 })
+			-- 出ている 1 本の後に札、その後に討ち取り
+			local at = nokori + FUDA
+			local saki = TaihiSerifu.tsugi(queue, generation, at)
+			expect((saki :: Gyo).id).toBe("Uchitori")
+			at += uchitori
+			local honnin = TaihiSerifu.tsugi(queue, generation, at)
+			return if honnin then at else nil
+		end
+		-- 帯が空: 札 0.0 → 討ち取り 4.3 → 本人 9.8（前の MachiMax 8.5 では出なかった）
+		expect(honninAt(0)).toBeNear(FUDA + p.BattleTime, 1e-6)
+		expect(FUDA + p.BattleTime > 8.5).toBe(true)
+		-- 台詞 1 本（BattleTime 秒）が出始めた時に倒した: 残り 5.5 + 札 4.3 + 討ち取り 5.5 = 15.3 秒後に出る
+		expect(honninAt(p.BattleTime)).toBeNear(p.BattleTime * 2 + FUDA, 1e-6)
+		expect(p.BattleTime * 2 + FUDA <= Config.TaihiSerifu.MachiMax).toBe(true)
+		-- 期限は残したまま（MachiMax を超えて待った一時退避は出さない）
+		expect(honninAt(Config.TaihiSerifu.MachiMax)).toBe(nil)
 	end
 )

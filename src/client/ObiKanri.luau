@@ -281,12 +281,14 @@ function ObiKanri.shirase(shurui: ObiJun.Shurui, matome: string?, dasu: () -> ()
 end
 
 -- SerifuController だけが呼ぶ。次の台詞を出す前に、帯を知らせにゆずるか。yusen は次の台詞が一時退避・最終離脱・討ち取りか、
--- sumi はこの台詞の間で、敵の将の撃破の札のほかの知らせにもうゆずったか。知らせが出ている（今出した・先に出ていた）なら、
+-- sumi はこの台詞の間で、敵の将の撃破の札のほかの知らせにもうゆずったか、uchitori は次の台詞が討ち取りの台詞か
+-- （討ち取りの前に出すのは撃破の札だけ。待っている目標の指示も先に出さない。#213 の PM判断 2026-12-02 09:55。
+-- ObiJun.warikomuOf）。知らせが出ている（今出した・先に出ていた）なら、
 -- 出している台詞の帯を kakusu で隠させて true（呼んだ側は matsu で待ち、帯が空いたらもう一度ここを呼ぶ）。
 -- 2 つ目の値は、ゆずった相手が撃破の札のほかか（「1 件だけ先に出す」に数える。待っていた撃破の札を今出した時と、
 -- 先に出ていたのが撃破の札の時は false。札が消えた後、呼んだ側がもう一度ここを呼び、ほかの知らせを今までの決まりで決める。
 -- 帯が空いていて届いてすぐ出た札の後ろで、同じ撃破で進んだ段の目標の指示が 1 本後ろへずれない）
-function ObiKanri.yuzuru(yusen: boolean, sumi: boolean, kakusu: () -> ()): (boolean, boolean)
+function ObiKanri.yuzuru(yusen: boolean, sumi: boolean, uchitori: boolean, kakusu: () -> ()): (boolean, boolean)
 	if not ObiKanri.tsukau() then
 		return false, false
 	end
@@ -300,7 +302,7 @@ function ObiKanri.yuzuru(yusen: boolean, sumi: boolean, kakusu: () -> ()): (bool
 		owariSusumeru(true)
 		return true, true
 	end
-	if #jotai.machi == 0 or not ObiJun.warikomuOf(jotai, os.clock(), yusen, nil, sumi) then
+	if #jotai.machi == 0 or not ObiJun.warikomuOf(jotai, os.clock(), yusen, nil, sumi, uchitori) then
 		return false, false
 	end
 	-- 撃破の札が待っていれば、次に取り出すのはその札（ObiJun.SAKI_JUN の先頭）

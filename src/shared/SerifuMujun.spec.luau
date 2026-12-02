@@ -397,7 +397,7 @@ test(
 )
 
 test(
-	"待っている行の話者が最終離脱したら、その行（B42）と一時退避の文を捨て、最終離脱の行 → 討ち取り → 受ける行の順は変わらない",
+	"待っている行の話者が最終離脱したら、その行（B42）と一時退避の文を捨て、討ち取り → 最終離脱の行 → 受ける行の順に出る（#213 の PM判断 2026-12-01 17:30・2026-12-02 09:55）",
 	function()
 		local ima = jotai()
 		local now = function()
@@ -410,10 +410,11 @@ test(
 		local removed = ireruAll(queue, { "Iga1B12", "Uchitori", "Iga1B28" }, suteru)
 		-- B41・B42・一時退避の 3 本
 		expect(removed).toBe(3)
-		-- 残った物語の行（B27）は最終離脱に追い越されず、一般の台詞は最終離脱と討ち取りの後ろ
-		expect(idsOf(queue)).toEqual({ "Iga1B27", "Iga1B12", "Uchitori", "ShikenTsujo", "Iga1B28" })
+		-- 残った物語の行（B27）は最終離脱に追い越されず、一般の台詞は最終離脱の後ろ。討ち取りは、待っている物語の行
+		-- （B27）も本人の最終離脱（B12）も追い越して先頭（2026-12-02 09:55。前は B27 の後ろ・B12 の前）
+		expect(idsOf(queue)).toEqual({ "Uchitori", "Iga1B27", "Iga1B12", "ShikenTsujo", "Iga1B28" })
 		local deta = dasu(queue, now, suteru)
-		expect(deta).toEqual({ "Iga1B27", "Iga1B12", "Uchitori", "ShikenTsujo", "Iga1B28" })
+		expect(deta).toEqual({ "Uchitori", "Iga1B27", "Iga1B12", "ShikenTsujo", "Iga1B28" })
 	end
 )
 

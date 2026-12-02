@@ -48,10 +48,11 @@
 --   危機・目標の指示を 1 件だけ先に出させ（次が最終離脱か討ち取りなら目標の指示だけ）、その間は帯を隠して待つ。
 --   帯にできない狭い画面は今までどおり（ObiKanri.tsukau）。確認用に、知らせに帯をゆずって待った回数を ScreenGui の Attribute の
 --   ObiYuzutta に書く
--- - 将を倒した時の帯の順は、札「〜を撃破！」→ 倒された将の本人の台詞 → 討ち取りの台詞（#213 の PM判断 2026-12-01 17:30
---   の do 2。ObiJun.SHO_GEKIHA_JUN）。待っている撃破の札は、次の台詞が一時退避・最終離脱・討ち取りでも先に出させる。札は「1 件だけ
---   先に出す」に数えないので、知らせが消えるのを待った後、もう一度ゆずるかを決め直す（obiWoMatsu）。討ち取りの台詞を
---   待っている本人の台詞の後ろへ入れるのは TaihiSerifu.ichi
+-- - 将を倒した時の帯の順は、札「〜を撃破！」→ 討ち取りの台詞 → 倒された将の本人の台詞（#213 の PM判断 2026-12-01 17:30・
+--   2026-12-02 09:55。ObiJun.SHO_GEKIHA_JUN）。待っている撃破の札は、次の台詞が一時退避・最終離脱・討ち取りでも先に出させる。
+--   札は「1 件だけ先に出す」に数えないので、知らせが消えるのを待った後、もう一度ゆずるかを決め直す（obiWoMatsu）。
+--   討ち取りの台詞が待っている本人の台詞・目標の指示・台本の行を追い越すのは TaihiSerifu.ichi。次の台詞が討ち取りなら、
+--   撃破の札のほかの知らせ（もう帯の待ちに入った目標の指示も）は先に出させない（討ち取りは札の直後。TaihiSerifu.isUchitori）
 -- - 確認用に、台詞が届いた・帯に出した・出さずに外した時刻を、足元の帯の時刻の記録（ObiKanri.rireki。知らせの並びの
 --   List の Attribute の ObiRireki。印は S+・S>・S-）に書く。期限切れで出さなかった一時退避の数は ScreenGui の
 --   Attribute の KigenGire
@@ -182,7 +183,8 @@ function SerifuController.start()
 
 	-- 次の台詞を取り出す前に、足元の帯が空くのを待つ（帯を使う画面だけ）。出ている知らせは切らずに消えるまで待ち、長く
 	-- 待った知らせ・危機・目標の指示があれば 1 件だけ先に出させる（次の台詞が一時退避・最終離脱・討ち取りなら、目標の指示の
-	-- ほかは割り込ませない。TaihiSerifu.warikomasenai）。知らせに帯をゆずる間は、出している台詞の帯を隠す
+	-- ほかは割り込ませない。TaihiSerifu.warikomasenai。次の台詞が討ち取りなら、目標の指示も割り込ませない）。
+	-- 知らせに帯をゆずる間は、出している台詞の帯を隠す
 	-- （台本の「間」と同じ手順。順番待ちは SerifuIma に残す）。目標の指示の行は帯を使わないので待たない。
 	-- 敵の将の撃破の札は、次の台詞が何でも先に出させ、「1 件だけ」に数えない（#213 の PM判断 2026-12-01 17:30）。
 	-- 知らせが消えるのを待った後、帯が空いたらもう一度ゆずるかを決め直す: 待っている撃破の札があれば出させ、札のほかに
@@ -195,7 +197,8 @@ function SerifuController.start()
 			if not saki or Mokuhyo.isMokuhyo(saki.id) or not ObiKanri.tsukau() then
 				return
 			end
-			local yuzutta, hoka = ObiKanri.yuzuru(TaihiSerifu.warikomasenai(saki.id), sumi, function()
+			local yusen, uchitori = TaihiSerifu.warikomasenai(saki.id), TaihiSerifu.isUchitori(saki.id)
+			local yuzutta, hoka = ObiKanri.yuzuru(yusen, sumi, uchitori, function()
 				if current then
 					current = nil
 					SerifuIma.kesu()

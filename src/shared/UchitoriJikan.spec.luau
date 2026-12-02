@@ -4,6 +4,10 @@
 -- SenkyoSerifuService.uchitoriKakutei）→ 次の順番の Gekiha（SenkyoSerifu.pick・dasu）と同じ順で共有の判断を流し、クライアントの
 -- SerifuController と同じ順番待ち（TaihiSerifu.ireru・tsugi。1本を IPPON 秒）で、各台詞の開始と終了の秒を出す。
 -- 秒はシミュレーション上の秒で、サーバーが送った時刻にそのまま届くとする（実機ではサーバーからクライアントへの片道の分だけ遅れる）
+-- この時刻表は台詞の順番待ちだけを流す（足元の帯の知らせは入れない）。帯を使う画面では、撃破の札「〜を撃破！」が先に
+-- 帯を使い、本人の台詞はその間待つので、0.6 秒後に届く討ち取りが本人の最終離脱も追い越す（札 → 討ち取り → 本人。#213 の
+-- PM判断 2026-12-01 17:30。ObiJun.spec）。ここでは、届いてすぐ出した本人の台詞は切らずに、待っている本人の台詞だけを
+-- 討ち取りが追い越す
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -382,7 +386,7 @@ test(
 )
 
 test(
-	"一般の台詞の再生中: 出している1本は切らず、最終離脱と討ち取りは待っている古い一般の台詞より前に出る",
+	"一般の台詞の再生中: 出している1本は切らず、討ち取り → 最終離脱が待っている古い一般の台詞より前に出る",
 	function()
 		local ba = newBa({ yhei = "Jin" })
 		chokusetsu(ba, "Teki1")
@@ -390,11 +394,12 @@ test(
 		okuru(ba, 0, "Hayate", "Iga1B20")
 		okuru(ba, 0.5, "Hayate", "Iga1B22")
 		gekiha(ba, 1, { "Teki1" }, "yhei")
-		-- 確定（1 秒）から、最終離脱は 3 秒後、討ち取りは 7 秒後に始まり 11 秒後に終わる。待っていた台詞は捨てずに後ろへ
+		-- 確定（1 秒）から、討ち取りは 3 秒後、本人の最終離脱は 7 秒後に始まり 11 秒後に終わる（#213 の PM判断 2026-12-01
+		-- 17:30 の順。前は最終離脱 → 討ち取り）。待っていた台詞は捨てずに後ろへ
 		expect(hyoOf(saisei(ba))).toEqual({
 			"Iga1B20 0.00-4.00",
-			"Iga1B12 4.00-8.00",
-			"Uchitori 8.00-12.00",
+			"Uchitori 4.00-8.00",
+			"Iga1B12 8.00-12.00",
 			"Iga1B22 12.00-16.00",
 		})
 		expect(shiraseOf(ba)).toEqual({ "Teki1:Uchitori 1.00" })
@@ -413,22 +418,23 @@ test(
 		gekiha(ba, 1, { "Teki1" }, "yhei")
 		local hyo = hyoOf(saisei(ba))
 		expect(hyo[1]).toBe("Iga1B20 0.00-4.00")
-		expect(hyo[2]).toBe("Iga1B12 4.00-8.00")
-		expect(hyo[3]).toBe("Uchitori 8.00-12.00")
+		expect(hyo[2]).toBe("Uchitori 4.00-8.00")
+		expect(hyo[3]).toBe("Iga1B12 8.00-12.00")
 	end
 )
 
 test(
-	"2将の同時の直接の最終撃破: 最終離脱を2本出してから討ち取りを1本（まとめ）。B15 と差し込みは出さず、知らせは2つ",
+	"2将の同時の直接の最終撃破: 討ち取りは1本（まとめ）で、待っている2人目の最終離脱の前に出る。B15 と差し込みは出さず、知らせは2つ",
 	function()
 		local ba = newBa({ yhei = "Jin" })
 		chokusetsu(ba, "Teki1")
 		chokusetsu(ba, "Teki2")
 		gekiha(ba, 0, { "Teki1", "Teki2" }, "yhei")
+		-- 1 人目の最終離脱は届いてすぐ出ている（切らない）。討ち取りは、待っている 2 人目の最終離脱を追い越す
 		expect(hyoOf(saisei(ba))).toEqual({
 			"Iga1B12 0.00-4.00",
-			"Iga1B13 4.00-8.00",
-			"Uchitori 8.00-12.00",
+			"Uchitori 4.00-8.00",
+			"Iga1B13 8.00-12.00",
 		})
 		expect(shiraseOf(ba)).toEqual({ "Teki1:Uchitori 0.00", "Teki2:Uchitori 0.00" })
 		expect(ba.kekka).toEqual({ "Dasu", "Matome" })
@@ -441,7 +447,7 @@ test(
 )
 
 test(
-	"一時退避と直接の最終撃破が同時: 最終離脱 → 討ち取りが、退避の側の B15・差し込みより前に出る",
+	"一時退避と直接の最終撃破が同時: 討ち取り → 最終離脱が、退避の側の B15・差し込みより前に出る",
 	function()
 		local ba = newBa({ yhei = "Jin" })
 		chokusetsu(ba, "Teki2")
@@ -449,8 +455,8 @@ test(
 		-- 一時退避の B15 と差し込みは残る（Teki1 の知らせの Gekiha）
 		expect(hyoOf(saisei(ba))).toEqual({
 			"TaihiAun1 0.00-4.00",
-			"Iga1B13 4.00-8.00",
-			"Uchitori 8.00-12.00",
+			"Uchitori 4.00-8.00",
+			"Iga1B13 8.00-12.00",
 			"Iga1B15 12.00-16.00",
 			"Iga1BJ1 16.00-20.00",
 		})

@@ -1,5 +1,7 @@
 --!strict
 local Config = require("./Config")
+local GundanNotice = require("./GundanNotice")
+local Mokuhyo = require("./Mokuhyo")
 local ObiJun = require("./ObiJun")
 local Serifu = require("./Serifu")
 local TaihiSerifu = require("./TaihiSerifu")
@@ -436,13 +438,13 @@ test(
 )
 
 test(
-	"将を倒した時の帯の順は、札「〜を撃破！」→ 倒された将の本人の台詞 → 討ち取りの台詞（#213 の PM判断 2026-12-01 17:30 の do 2）",
+	"将を倒した時の帯の順は、札「〜を撃破！」→ 討ち取りの台詞 → 倒された将の本人の台詞（#213 の PM判断 2026-12-01 17:30・2026-12-02 09:55）",
 	function()
-		expect(ObiJun.SHO_GEKIHA_JUN).toEqual({ "Fuda", "Honnin", "Uchitori" })
+		expect(ObiJun.SHO_GEKIHA_JUN).toEqual({ "Fuda", "Uchitori", "Honnin" })
 		expect(ObiJun.shoGekihaSakiOf("Fuda", "Uchitori")).toBe(true)
 		expect(ObiJun.shoGekihaSakiOf("Fuda", "Honnin")).toBe(true)
-		expect(ObiJun.shoGekihaSakiOf("Honnin", "Uchitori")).toBe(true)
-		expect(ObiJun.shoGekihaSakiOf("Uchitori", "Honnin")).toBe(false)
+		expect(ObiJun.shoGekihaSakiOf("Uchitori", "Honnin")).toBe(true)
+		expect(ObiJun.shoGekihaSakiOf("Honnin", "Uchitori")).toBe(false)
 		expect(ObiJun.shoGekihaSakiOf("Honnin", "Honnin")).toBe(false)
 		-- 台詞を出している間に将を倒した。目標の指示が先に待っている所へ、撃破の札が届いて待つ
 		local jotai = ObiJun.new()
@@ -456,40 +458,183 @@ test(
 		expect(ObiJun.dasuOf(true, false)).toBe(false)
 		TaihiSerifu.ireru(queue, { speaker = "Aun", id = "Iga1B12" })
 		TaihiSerifu.ireru(queue, { speaker = "Jin", id = "Uchitori" })
-		-- 討ち取りの台詞は、待っている本人の台詞を追い越さない
-		expect(queue.items[1].id).toBe("Iga1B12")
-		expect(queue.items[2].id).toBe("Uchitori")
-		-- 出している台詞が終わった。次の台詞（本人の最終離脱）は割り込ませない台詞（yusen）だが、撃破の札は先に出す。
+		-- 討ち取りの台詞は、待っている本人の台詞を追い越す
+		expect(queue.items[1].id).toBe("Uchitori")
+		expect(queue.items[2].id).toBe("Iga1B12")
+		-- 出している台詞が終わった。次の台詞（討ち取り）は割り込ませない台詞（yusen）だが、撃破の札は先に出す。
 		-- 先に待っていた目標の指示より前
-		local yusen = TaihiSerifu.warikomasenai(queue.items[1].id)
+		local function tsugiOf(): (boolean, boolean)
+			local id = queue.items[1].id
+			return TaihiSerifu.warikomasenai(id), TaihiSerifu.isUchitori(id)
+		end
+		local yusen, uchitori = tsugiOf()
 		expect(yusen).toBe(true)
-		expect(ObiJun.warikomuOf(jotai, 10.1, yusen)).toBe(true)
-		expect(ObiJun.toridasu(jotai, 10.1)[1]).toBe(fuda)
-		-- 札は「1 件だけ先に出す」に数えない。札が消えた後、目標の指示は今までどおりその番で出る
-		expect(ObiJun.warikomuOf(jotai, 14.4, yusen, nil, false)).toBe(true)
-		expect(ObiJun.toridasu(jotai, 14.4)[1]).toBe(mokuhyo)
-		-- 待っている知らせが無くなれば、台詞へ戻る（本人 → 討ち取り）
-		expect(ObiJun.warikomuOf(jotai, 19.4, yusen, nil, true)).toBe(false)
-		expect((Serifu.nextOf(queue, generation) :: Gyo).id).toBe("Iga1B12")
+		expect(uchitori).toBe(true)
+		expect(ObiJun.warikomuOf(jotai, 10.1, yusen, nil, false, uchitori)).toBe(true)
+		expect(ObiJun.toridasu(jotai, 10.1)).toEqual({ fuda })
+		-- 札が消えた。討ち取りは札の直後で、待っている目標の指示も先に出さない（2026-12-02 09:55。前は 札 → 目標 → 討ち取り）
+		expect(ObiJun.warikomuOf(jotai, 14.4, yusen, nil, false, uchitori)).toBe(false)
 		expect((Serifu.nextOf(queue, generation) :: Gyo).id).toBe("Uchitori")
-		-- 本人の台詞が一時退避（兵の残った将。一般の台詞で、待てるのは MachiMax 秒）でも、討ち取りは追い越さない。
-		-- 帯が空で札がすぐ出た時: 札（NoticeTime 4 秒 + 消える 0.3 秒）の後に一時退避が出て、期限に収まる
-		local taihi = Serifu.newBattleQueue() :: Serifu.BattleQueue<Gyo & { at: number }>
-		local ban = (TaihiSerifu.ireru(taihi, { speaker = "Karma", id = "TaihiKarma1", at = 0 })) :: number
-		TaihiSerifu.ireru(taihi, { speaker = "Jin", id = "Uchitori", at = 0.6 })
-		expect(taihi.items[1].id).toBe("TaihiKarma1")
-		expect(taihi.items[2].id).toBe("Uchitori")
-		local fudaGo = Config.Hikei.NoticeTime + 0.3
-		expect(fudaGo < Config.TaihiSerifu.MachiMax).toBe(true)
-		local saki = TaihiSerifu.tsugi(taihi, ban, fudaGo)
-		expect(saki and saki.id).toBe("TaihiKarma1")
-		-- 期限を過ぎた一時退避は出さずに外れ、討ち取りはすぐ出る（後ろで待ち続けない）
-		local osoi = Serifu.newBattleQueue() :: Serifu.BattleQueue<Gyo & { at: number }>
-		local osoiBan = (TaihiSerifu.ireru(osoi, { speaker = "Karma", id = "TaihiKarma1", at = 0 })) :: number
-		TaihiSerifu.ireru(osoi, { speaker = "Jin", id = "Uchitori", at = 0.6 })
-		local tsugi, kireta = TaihiSerifu.tsugi(osoi, osoiBan, Config.TaihiSerifu.MachiMax + 0.1)
-		expect(tsugi and tsugi.id).toBe("Uchitori")
-		expect(kireta).toBe(1)
+		-- 討ち取りが終わった。次の台詞（本人の最終離脱）の前に、目標の指示は今までどおりその番で出る
+		yusen, uchitori = tsugiOf()
+		expect(yusen).toBe(true)
+		expect(uchitori).toBe(false)
+		expect(ObiJun.warikomuOf(jotai, 19.9, yusen, nil, false, uchitori)).toBe(true)
+		expect(ObiJun.toridasu(jotai, 19.9)).toEqual({ mokuhyo })
+		-- 待っている知らせが無くなれば、台詞へ戻る（本人）
+		expect(ObiJun.warikomuOf(jotai, 24.9, yusen, nil, true, uchitori)).toBe(false)
+		expect((Serifu.nextOf(queue, generation) :: Gyo).id).toBe("Iga1B12")
+	end
+)
+
+test(
+	"次の台詞が討ち取りなら、先に出す知らせは撃破の札だけ。次の台詞が最終離脱・一時退避なら、目標の指示は今までどおり先に出す（#213 の PM判断 2026-12-02 09:55）",
+	function()
+		-- 待っているのが目標の指示だけ: 討ち取りの前には出さない。危機・長く待った知らせも出さない
+		local jotai = ObiJun.new()
+		local mokuhyo = ObiJun.ireru(jotai, "Mokuhyo", nil, 10)
+		ObiJun.ireru(jotai, "Kiki", nil, 0)
+		expect(ObiJun.warikomuOf(jotai, 12, true, nil, false, true)).toBe(false)
+		expect(ObiJun.warikomuOf(jotai, 12, false, nil, false, true)).toBe(false)
+		-- 目標の指示と撃破の札が待っている: ゆずって、取り出すのは札だけ（目標の指示は待ちに残る）
+		local fuda = ObiJun.ireru(jotai, "Uchitori", ObiJun.matomeOf("Uchitori"), 11)
+		expect(ObiJun.warikomuOf(jotai, 12, true, nil, false, true)).toBe(true)
+		expect(ObiJun.toridasu(jotai, 12)).toEqual({ fuda })
+		expect(ObiJun.warikomuOf(jotai, 16.3, true, nil, false, true)).toBe(false)
+		expect(idsOf(jotai)).toBe(`Mokuhyo{mokuhyo},Kiki2`)
+		-- 次の台詞が最終離脱・一時退避（yusen）や、ほかの台詞なら、今までどおり目標の指示にゆずる（uchitori を省いても同じ）
+		expect(ObiJun.warikomuOf(jotai, 16.3, true, nil, false, false)).toBe(true)
+		expect(ObiJun.warikomuOf(jotai, 16.3, true)).toBe(true)
+		expect(ObiJun.warikomuOf(jotai, 16.3, false, nil, false, false)).toBe(true)
+		expect(ObiJun.toridasu(jotai, 16.3)).toEqual({ mokuhyo })
+		-- 一時退避・最終離脱・討ち取りの台詞は yusen、討ち取りの印は討ち取りだけ
+		expect(TaihiSerifu.warikomasenai("Uchitori")).toBe(true)
+		expect(TaihiSerifu.isUchitori("Uchitori")).toBe(true)
+		for _, id in { "Iga1B12", TaihiSerifu.kumi.Aun.taihi[1].id } do
+			expect(TaihiSerifu.warikomasenai(id)).toBe(true)
+			expect(TaihiSerifu.isUchitori(id)).toBe(false)
+		end
+	end
+)
+
+test(
+	"段を進めた撃破の帯は 札 → 討ち取り → 本人 → 目標 → 台本の行。討ち取りは待っている目標と台本の行を追い越し、本人の台詞は追い越さない（#213 の PM判断 2026-12-02 09:55）",
+	function()
+		type Gyo = { speaker: string, id: string }
+		-- 帯に出た順を、SerifuController と同じ手順で並べる: 次の台詞の前にゆずるかを決め（札は「1 件だけ」に数えない）、
+		-- 目標の指示の行は、番が来たら知らせの待ちへ入れて次の台詞の前に出す
+		local function nagasu(todoku: { Gyo }): { string }
+			local jotai = ObiJun.new()
+			local shiraseNa: { [number]: string } = {}
+			local deta: { string } = {}
+			local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<Gyo>
+			-- 台詞を 1 本出している間に将を倒した。札は台詞の間なので待つ
+			local generation = (TaihiSerifu.ireru(queue, { speaker = "Hayate", id = "ShikenTsujo" })) :: number
+			expect((Serifu.nextOf(queue, generation) :: Gyo).id).toBe("ShikenTsujo")
+			shiraseNa[(ObiJun.ireru(jotai, "Uchitori", ObiJun.matomeOf("Uchitori"), 0))] = "Fuda"
+			for _, line in todoku do
+				TaihiSerifu.ireru(queue, line)
+			end
+			local now = 1
+			while #queue.items > 0 do
+				local sumi = false
+				for _ = 1, 4 do
+					local saki = queue.items[1]
+					if not saki or Mokuhyo.isMokuhyo(saki.id) then
+						break
+					end
+					local yusen, uchitori = TaihiSerifu.warikomasenai(saki.id), TaihiSerifu.isUchitori(saki.id)
+					if #jotai.machi == 0 or not ObiJun.warikomuOf(jotai, now, yusen, nil, sumi, uchitori) then
+						break
+					end
+					local fuda = ObiJun.uchitoriKazuOf(jotai) > 0
+					for _, id in (ObiJun.toridasu(jotai, now)) do
+						table.insert(deta, shiraseNa[id])
+					end
+					sumi = sumi or not fuda
+					now += 1
+				end
+				local line = Serifu.nextOf(queue, generation) :: Gyo
+				if Mokuhyo.isMokuhyo(line.id) then
+					shiraseNa[(ObiJun.ireru(jotai, "Mokuhyo", nil, now))] = line.id
+				else
+					table.insert(deta, line.id)
+					now += 1
+				end
+			end
+			for _, id in (ObiJun.toridasu(jotai, now)) do
+				table.insert(deta, shiraseNa[id])
+			end
+			return deta
+		end
+		local uchitori: Gyo = { speaker = "Jin", id = "Uchitori" }
+		local mokuhyo: Gyo = { speaker = "Atoza", id = "MokuhyoAtoza" }
+		local daihon: Gyo = { speaker = "Atoza", id = "Iga1B31" }
+		-- サーバーが送る順は 本人 → 目標 → 台本の行 → 0.6 秒後に討ち取り。本人が最終離脱でも一時退避でも同じ
+		for _, honnin in { "Iga1B12", "TaihiAun1" } do
+			expect(nagasu({ { speaker = "Aun", id = honnin }, mokuhyo, daihon, uchitori })).toEqual({
+				"Fuda",
+				"Uchitori",
+				honnin,
+				"MokuhyoAtoza",
+				"Iga1B31",
+			})
+		end
+		-- 本人の台詞が無い将（台詞の組が無い・もう言った）でも、討ち取りは札の直後で、目標と台本の行より前
+		expect(nagasu({ mokuhyo, daihon, uchitori })).toEqual({ "Fuda", "Uchitori", "MokuhyoAtoza", "Iga1B31" })
+		-- 本人の台詞は、先に待っている目標と台本の行を追い越さない（今までどおり）。最終離脱はその後ろ、一時退避は末尾
+		expect(nagasu({ mokuhyo, daihon, { speaker = "Aun", id = "Iga1B12" }, uchitori })).toEqual({
+			"Fuda",
+			"Uchitori",
+			"MokuhyoAtoza",
+			"Iga1B31",
+			"Iga1B12",
+		})
+		expect(nagasu({ mokuhyo, daihon, { speaker = "Aun", id = "TaihiAun1" }, uchitori })).toEqual({
+			"Fuda",
+			"Uchitori",
+			"MokuhyoAtoza",
+			"Iga1B31",
+			"TaihiAun1",
+		})
+	end
+)
+
+test(
+	"撃破の札を出した将の「一時退避 / 予備兵なし」の札は帯に届かない。待ちすぎ（Kigire）で捨てる知らせも作られない（#213 の PM判断 2026-12-02 09:55）",
+	function()
+		local MINE = "Mikatagun"
+		-- 敵の将を倒した時にサーバーが送る札を、帯の知らせの種類にして並べる（GundanService の onDefeated → notifyChanges の順。
+		-- yobihei は撃破を帳簿に通した後に予備兵があるか）
+		local function shuruiOf(yobihei: boolean): { ObiJun.Shurui }
+			local ima = GundanNotice.yosuOf("Saikimachi", if yobihei then nil else "NoYobihei")
+			local narabi: { ObiJun.Shurui } = {}
+			local gekihaFuda = GundanNotice.sokuUchitoriOf(ima, "Tekigun", MINE, false)
+			if gekihaFuda then
+				table.insert(narabi, ObiJun.gundanShuruiOf(false, true))
+			end
+			local kind = GundanNotice.kindFor("Ikiteru", ima, "Tekigun", MINE)
+			if kind and not GundanNotice.gekihaZumiOf(kind, gekihaFuda) then
+				table.insert(narabi, ObiJun.gundanShuruiOf(false, kind == "Uchitori"))
+			end
+			return narabi
+		end
+		-- 予備兵なしで倒した将（伊賀1 の上忍4 を予備兵 0 で・伊賀2 の護衛など）: 撃破の札の 1 枚だけ
+		expect(shuruiOf(false)).toEqual({ "Uchitori" })
+		-- 台詞の間に倒して待たせ、札 → 討ち取り → 本人 の後（15.3 秒 > ShiraseMachiMax）に見ても、待ちすぎで捨てる知らせが無い
+		-- （前は「〜が一時退避」と「予備兵なし」の札が待ちに入り、15 秒で Kigire になった）
+		local jotai = ObiJun.new()
+		for _, shurui in shuruiOf(false) do
+			ObiJun.ireru(jotai, shurui, ObiJun.matomeOf(shurui), 0)
+		end
+		expect(idsOf(jotai)).toBe("Uchitori1")
+		expect(#(ObiJun.toridasu(jotai, 5.5))).toBe(1)
+		local dasu, kigire = ObiJun.toridasu(jotai, P.ShiraseMachiMax + 0.35)
+		expect(#dasu).toBe(0)
+		expect(#kigire).toBe(0)
+		expect(jotai.kigire).toBe(0)
+		-- 撃破の札が出ない将（予備兵があって再起する将）の「〜が一時退避」の札は、今までどおり 1 枚届く
+		expect(shuruiOf(true)).toEqual({ "Gundan" })
 	end
 )
 

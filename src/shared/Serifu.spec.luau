@@ -336,9 +336,11 @@ test(
 		-- 3つ目の引数を省くか false なら、今までの結果のまま
 		expect(Serifu.battleTime(nagai, p.BattleIsogiMachi, false)).toBe(p.BattleIsogiTime)
 		expect(Serifu.battleTime(nagai, p.BattleIsogiMachi, nil)).toBe(p.BattleIsogiTime)
-		-- 一時退避の待ちは、一番長い1本より長く、起点の2本分より短い（TaihiSerifu の MachiMax の決まり）
+		-- 一時退避の待ちは、一番長い1本より長く、起点の3本分より短い（TaihiSerifu の MachiMax の決まり。#213 の PM判断
+		-- 2026-12-02 09:55 で 8.5 → 16。前は起点の2本分より短かった。将を倒した時の 札 → 討ち取り → 本人 の秒は
+		-- TaihiSerifu.spec が確かめる）
 		expect(Config.TaihiSerifu.MachiMax > p.BattleTimeMax).toBe(true)
-		expect(Config.TaihiSerifu.MachiMax < p.BattleTime * 2).toBe(true)
+		expect(Config.TaihiSerifu.MachiMax < p.BattleTime * 3).toBe(true)
 	end
 )
 

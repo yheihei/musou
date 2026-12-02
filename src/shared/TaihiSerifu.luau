@@ -29,7 +29,9 @@
 --
 -- 順番待ちの整理（クライアントの SerifuController は ireru で入れ、tsugi で次の1本を取り出す）
 -- - 待っている一時退避は、同じ話者の一時退避か最終離脱が届いたら外す（古い退避を最終離脱の後ろへも手前へも残さない）
--- - 待っている一時退避は MachiMax 秒を過ぎたら出さない（kigenGire）。同時に何人も倒れても短い順番待ちで終わる
+-- - 待っている一時退避は MachiMax 秒を過ぎたら出さない（kigenGire）。同時に何人も倒れても短い順番待ちで終わる。
+--   MachiMax は、将を倒した時の順（札 → 討ち取り → 本人。ObiJun.SHO_GEKIHA_JUN）で本人の一時退避が出るまでの秒
+--   （出ている 1 本の残り + 札 + 討ち取り）より長くしてある（#213 の PM判断 2026-12-02 09:55。Config.luau の TaihiSerifu 節）
 -- - 順番待ちがいっぱいのときは、最終離脱と討ち取りの台詞を押し出さず、ほかの一番古い台詞を外す
 -- - 最終離脱と討ち取りの台詞は、待っている一般の台詞（戦況の台詞・一時退避・差し込み）より前へ入れ、先に待っている
 --   最終離脱と討ち取りの台詞の後ろに並ぶ（#125 の PM判断 2026-11-05 22:59。古い一般の台詞の後ろに長く残さない）。
@@ -39,16 +41,14 @@
 -- - 物語の行（Serifu.isMonogatari。開始の会話のシーンの行と、ステージの台本の1回だけの行）も押し出さず、届いた順のまま
 --   末尾へ入れる（#184 の PM判断 2026-11-12 17:48「8本の待ち上限を超えるときも物語行と目標を黙って落とさず」。数は台本の
 --   行数まで）
--- - 最終離脱と討ち取りの台詞は、待っている物語の行と目標の指示を追い越さない（同じ PM判断「離脱を告げた後に在戦の到着台詞が
---   出る逆転を避ける」。先に届いた到着の台詞や目標の後ろに並び、その後ろの一般の台詞よりは前へ入る）。討ち取りの台詞だけは、
---   最終離脱を受ける行（発火の表の Saigo の行。ハヤテの B28）を今までどおり追い越す（倒れた本人の最終離脱 → 討ち取り →
---   受ける行。#125 の PM判断 2026-11-05 22:59 の順）
--- - 討ち取りの台詞は、待っている倒れた本人の台詞（最終離脱と一時退避）の後ろへ入れる（#213 の PM判断 2026-12-01 17:30 の
---   do 2「本人の台詞が期限で捨てられるなら、値を変えずに順を 札 → 本人 → 討ち取り に」。順は ObiJun.SHO_GEKIHA_JUN）。
---   前は、一般の台詞である一時退避を討ち取りが追い越し、札 4.3 秒 + 討ち取り 5.5 秒の後ろで一時退避が期限（MachiMax
---   8.5 秒）切れになった（2026-12-01 の Studio で、伊賀2 の岩爺が撃破の 9.8 秒後、伊賀1 の上忍4 が 15.1 秒後）。
---   待っている一時退避は期限が来れば出さずに外れるので、討ち取りが後ろで長く待つことはない。一時退避の前で待っている
---   一般の台詞は、討ち取りも追い越さなくなる（一時退避の位置は動かさない）
+-- - 最終離脱の台詞は、待っている物語の行と目標の指示を追い越さない（同じ PM判断「離脱を告げた後に在戦の到着台詞が
+--   出る逆転を避ける」。先に届いた到着の台詞や目標の後ろに並び、その後ろの一般の台詞よりは前へ入る）
+-- - 討ち取りの台詞は、先に待っている討ち取りの台詞の後ろ（無ければ先頭）へ入れる。待っている倒れた本人の台詞（最終離脱も
+--   一時退避も）、目標の指示、物語の行（最終離脱を受ける行＝ハヤテの B28 も）、一般の台詞を追い越す（#213 の PM判断
+--   2026-12-01 17:30「将を倒した時の帯は 札 → 討ち取りの台詞 → 本人の台詞」と 2026-12-02 09:55「討ち取りは札の直後で、
+--   待っている目標の指示・台本の行より先」。順は ObiJun.SHO_GEKIHA_JUN。#184 の PM判断 2026-11-12 17:48 の「追い越さない」は
+--   討ち取りだけ外した。前は #125 の PM判断 2026-11-05 22:59 の 本人 → 討ち取り → 受ける行）。出している 1 本は
+--   切らないので、本人の台詞をもう出していれば、その後ろに出る。本人の台詞と目標・物語の行の間の順は変えない
 -- - 今の状態と矛盾する台詞（前提にする将が最終離脱した・拠点の危機が解けた。SerifuMujun.luau）は、物語の行でも待ちから
 --   外す（#184 の PM判断 2026-11-13「古い危機や離脱済み人物の行を無条件に残さない」。harau）。順は変えない
 
@@ -58,7 +58,6 @@ local GundanNotice = require("./GundanNotice")
 local Mokuhyo = require("./Mokuhyo")
 local ObiJun = require("./ObiJun")
 local RemoteSchema = require("./RemoteSchema")
-local SenkyoSerifu = require("./SenkyoSerifu")
 local Serifu = require("./Serifu")
 
 -- 台詞の1本
@@ -220,16 +219,6 @@ for _, kumi in KUMI do
 	end
 end
 
--- 最終離脱を受ける行（発火の表のきっかけ Saigo の行。倒れた本人の最終離脱の後に別の人が言う。伊賀第1ステージはハヤテの B28）
-local UKERU_IDS: { [string]: boolean } = {}
-for _, entries in SenkyoSerifu.definitions do
-	for _, entry in entries do
-		if entry.kikkake == "Saigo" then
-			UKERU_IDS[entry.id] = true
-		end
-	end
-end
-
 function TaihiSerifu.new(): State
 	return { hanashiMae = {}, kumiMae = {}, saigo = {} }
 end
@@ -356,6 +345,11 @@ function TaihiSerifu.warikomasenai(id: string): boolean
 	return mamoru(id) or TAIHI_IDS[id] == true
 end
 
+-- 台詞 ID が討ち取りの台詞か（足元の帯の順番 ObiJun.warikomuOf の uchitori。討ち取りの前に出す知らせは撃破の札だけ）
+function TaihiSerifu.isUchitori(id: string): boolean
+	return id == UCHITORI_ID
+end
+
 -- 順番待ちから押し出さないもの。最終離脱と討ち取りの台詞（前へも入れる。mamoru）と、目標の指示と物語の行（末尾のまま）
 local function nokosu(id: string): boolean
 	return mamoru(id) or Mokuhyo.isMokuhyo(id) or Serifu.isMonogatari(id)
@@ -387,27 +381,25 @@ function TaihiSerifu.seiri<T>(items: { T }, item: T, queueMax: number?): number
 	return removed
 end
 
--- 順番待ち items に台詞 item を入れる位置（Serifu.push の index）。最終離脱と討ち取りの台詞は、待っている押し出さない台詞
+-- 順番待ち items に台詞 item を入れる位置（Serifu.push の index）。最終離脱の台詞は、待っている押し出さない台詞
 -- （先に待っている最終離脱と討ち取りの台詞・物語の行・目標の指示。nokosu）のうち一番後ろのものの次（その後ろで待っている
--- 一般の台詞より前。押し出さない台詞が待っていなければ先頭）。討ち取りの台詞は、最終離脱を受ける行（UKERU_IDS）を
--- 追い越す（数えない）。倒れた本人の台詞（最終離脱 SAIGO_IDS と一時退避 TAIHI_IDS）は、将を倒した時の順
--- （ObiJun.SHO_GEKIHA_JUN。#213 の PM判断 2026-12-01 17:30 の do 2）が 本人 → 討ち取り なので追い越さない（一般の台詞で
--- ある一時退避も、討ち取りには数える）。ほかの台詞と、後ろに追い越す台詞が待っていなければ nil（末尾）
+-- 一般の台詞より前。押し出さない台詞が待っていなければ先頭）。討ち取りの台詞は、先に待っている討ち取りの台詞の次
+-- （無ければ先頭）で、待っている目標の指示・物語の行・一般の台詞を追い越す（札の直後に出す。#213 の PM判断 2026-12-02
+-- 09:55）。倒れた本人の台詞（最終離脱 SAIGO_IDS と一時退避 TAIHI_IDS）は、将を倒した時の順（ObiJun.SHO_GEKIHA_JUN）が
+-- 討ち取り → 本人 なので追い越す。ほかの台詞と、後ろに追い越す台詞が待っていなければ nil（末尾）
 function TaihiSerifu.ichi<T>(items: { T }, item: T): number?
 	local atarashii = (item :: any).id
 	if not mamoru(atarashii) then
 		return nil
 	end
 	local uchitori = atarashii == UCHITORI_ID
-	local honninSaki = ObiJun.shoGekihaSakiOf("Honnin", "Uchitori")
+	local honninKosu = ObiJun.shoGekihaSakiOf("Uchitori", "Honnin")
 	local saigo = 0
 	for index, waiting in items do
 		local id = (waiting :: any).id
 		local kazoeru = nokosu(id)
-		if uchitori and UKERU_IDS[id] then
-			kazoeru = false
-		elseif uchitori and (SAIGO_IDS[id] or TAIHI_IDS[id]) then
-			kazoeru = honninSaki
+		if uchitori then
+			kazoeru = id == UCHITORI_ID or (not honninKosu and (SAIGO_IDS[id] == true or TAIHI_IDS[id] == true))
 		end
 		if kazoeru then
 			saigo = index

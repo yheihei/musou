@@ -511,9 +511,11 @@ test(
 		local mae = nagasu({ sento = true, mawasu = false }, dekigoto)
 		expect(ima).toEqual(mae)
 		local ids = kaishiIds()
+		-- 討ち取りは、待っている開始の行（物語の行）を追い越して、出している 1 本の次に出る（#213 の PM判断 2026-12-02
+		-- 09:55「討ち取りは札の直後で、待っている目標の指示・台本の行より先」。前は待っている開始の行の後ろ）
 		expect(idsOf(ima)).toEqual(
 			tsunagu(
-				{ ids[1], ids[2], "Iga1B41", "Iga1B42", ids[3], ids[4], ids[5], "Uchitori", ids[6] },
+				{ ids[1], ids[2], "Iga1B41", "Iga1B42", ids[3], "Uchitori", ids[4], ids[5], ids[6] },
 				{ "MokuhyoAun" }
 			)
 		)
@@ -525,7 +527,7 @@ test(
 		})
 		expect(idsOf(awase)).toEqual(
 			tsunagu(
-				{ ids[1], ids[2], "Iga1B41", "Iga1B42", ids[3], ids[4], ids[5], "Uchitori", ids[6] },
+				{ ids[1], ids[2], "Iga1B41", "Iga1B42", ids[3], "Uchitori", ids[4], ids[5], ids[6] },
 				{ "MokuhyoAun", "Iga1B25" }
 			)
 		)

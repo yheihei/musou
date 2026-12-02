@@ -3056,7 +3056,7 @@ local SNAPSHOT = {
 		KurikaeshiMachi = 45,
 	},
 	TaihiSerifu = {
-		MachiMax = 8.5,
+		MachiMax = 16,
 	},
 	Sound = {
 		Volume = {
