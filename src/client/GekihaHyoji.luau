@@ -5,11 +5,12 @@
 -- 仮の値は Config.luau の GekihaEnshutsu 節にある。HUDController が部品を作らせて HUD の ScreenGui に入れる。
 --
 -- - 数字は Player の Attribute の Gekihasu（サーバーが決めた本人の撃破数）を、届いたらすぐそのまま出す。桁が変わっても、
---   PC は数字の右端、タッチの配置は左端を動かさず、枠に入らない桁数では文字を小さくする（並びは GekihaEnshutsu の wakuOf・suujiOf）
+--   数字の右端を動かさず、枠に入らない桁数では文字を小さくする（並びは GekihaEnshutsu の wakuOf・suujiOf）
 -- - 意匠は暗い帯（左へ薄れる）・薄い金属の縁・琥珀の短い斜線（HudIsho）。数字は白から薄い金へ移る太字に暗い縁取り。
---   帯は枠の上端から上部の戦況の帯と同じ高さで描き、数字の上にも余白をあける（タッチの配置では、横に並ぶ上部の戦況の帯と
---   上端と下端がそろう。#182 の PM判断 10/21）。PC は数字のすぐ右に縦書きの「撃破」を寄せ（数字と見出しを1つのまとまりにする。
---   #182 の PM判断 10/21 20:52）、タッチの配置は左に読める横書きの「撃破」。「撃破」と数字の間は HUD の間隔の決まり（Kumi）
+--   帯は枠の高さいっぱいに描く。数字（斜めの太字）のすぐ右に、朱の印の縦書きの「撃破」を寄せる（数字と見出しを1つの
+--   まとまりにする。#182 の PM判断 10/21 20:52）。「撃破」と数字の間は HUD の間隔の決まり（Kumi）。タッチの配置（スマホ・
+--   タブレット）も PC と同じ形・同じ部品で、左上の空けてある範囲に収まる大きさへ枠ごと詰める（#221 の PM判断 2026-12-01。
+--   置き場所と倍率は TouchLayout.touchGekihasuOf。前は横書きの「撃破」と左寄せの数字の別の見た目だった）
 -- - 加算：1体は数字を小さく広げ、琥珀の光と短い斬線。2体以上は「+N」が短く動いて数字へ吸い込まれ、数字を大きく広げる。
 --   連続撃破の段階が上がるほど斬線を増やし（2段階から数字の残像）、札に「連続撃破 N」を出して、途切れたら静かに消す。
 --   札は PC では撃破の直下の帯（右下に置く窓は直上の帯）、タッチの配置では撃破の右。段階（3/10/20 体）で文字を
@@ -59,6 +60,7 @@ local GekihaEnshutsu = require(ReplicatedStorage.Shared.GekihaEnshutsu)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local DaiEnshutsuKanri = require(script.Parent.DaiEnshutsuKanri)
 local HudIsho = require(script.Parent.HudIsho)
 local KankiKanri = require(script.Parent.KankiKanri)
@@ -72,18 +74,17 @@ local player = Players.LocalPlayer
 local params = Config.GekihaEnshutsu
 
 -- 画面の端からの余白（HUD の間隔の決まりの HudKankaku.Hashi。ReplicatedStorage.Shared.TouchLayout の SCREEN_MARGIN も読む）と、
--- 撃破の表示の枠（設計の大きさのピクセル。TouchLayout の GEKIHASU_WIDTH・GEKIHASU_HEIGHT と同じ値）
+-- 撃破の表示の枠（縮める前のピクセル。GekihaEnshutsu.wakuOf）
 local MARGIN = HudKankaku.Hashi
--- 数字の文字の大きさ（平常時）と、数字の箱の高さと縦の中心
+-- 部品を作るときの数字の文字の大きさ（出すときの大きさは GekihaEnshutsu.suujiOf）
 local COUNT_SIZE = GekihaEnshutsu.COUNT_SIZE
--- PC の数字の書体（本人の指定「スタイリッシュに」「和風のダイナミックな文字」。斜めの太字）と傾き（度）、「撃破」の印の傾き（度）
-local PC_COUNT_FONT = Enum.Font.Bangers
-local PC_COUNT_ROTATION = -4
-local PC_LABEL_ROTATION = 5
--- 帯の上端と高さ（上部の戦況の帯と同じ高さ。タッチの配置では戦況と同じ高さの左上に置くので、上端と下端がそろう）、
--- 帯の地の透明度
+-- 数字の書体（本人の指定「スタイリッシュに」「和風のダイナミックな文字」。斜めの太字）と傾き（度）、「撃破」の印の傾き（度）。
+-- PC もタッチの配置も同じ
+local COUNT_FONT = Enum.Font.Bangers
+local COUNT_ROTATION = -4
+local LABEL_ROTATION = 5
+-- 帯の上端（高さは枠の高さ）と、帯の地の透明度
 local OBI_TOP = 0
-local OBI_HEIGHT = BattleStatus.PANEL_HEIGHT
 local OBI_TRANSPARENCY = 0.25
 -- 数字の下の琥珀の短い斜線（切り込み）の傾き（度。右上がり）。長さと位置は GekihaEnshutsu.wakuOf
 local KIRIKOMI_ANGLE = -6
@@ -209,11 +210,13 @@ local haitta: { () -> () } = {}
 local eventVisibleOf: () -> boolean = function(): boolean
 	return true
 end
--- 今の配置（タッチの配置か、その倍率）
+-- 今の配置（タッチの配置か、その倍率。札の置き場所の座標を直すのに使う。枠の見た目は分けない）
 local touchActive = false
 local touchScale = 1
--- 枠の中の並び（GekihaEnshutsu.wakuOf）と、数字の文と、文字の大きさ・左端と右端（設計の大きさ）
-local waku = GekihaEnshutsu.wakuOf(false)
+-- 枠を実際の画面で縮めている倍率（wakuBairitsuOf）と、枠の中の並び（GekihaEnshutsu.wakuOf）と、数字の文と、文字の大きさ・
+-- 左端と右端（縮める前のピクセル）
+local wakuBairitsu = 1
+local waku = GekihaEnshutsu.wakuOf(wakuBairitsu)
 local countText = ""
 local suuji: GekihaEnshutsu.Suuji = { size = COUNT_SIZE, left = waku.countRight, right = waku.countRight }
 -- 札の置き場所（再出撃の保護が無いときと、保護の間）。GekihaEnshutsu の置き場所の fushime（前の右下の大見出しの置き場所）は
@@ -302,7 +305,7 @@ end
 
 -- 太字の数字の文の幅（設計の大きさのピクセル）
 local function measureCount(text: string, size: number): number
-	return measure(text, size, if touchActive then Ui.Font.Heavy else PC_COUNT_FONT)
+	return measure(text, size, COUNT_FONT)
 end
 
 -- 数字の文字の大きさを、枠に入る大きさにする（数字の動かない端は GekihaEnshutsu.suujiOf が決める）
@@ -318,70 +321,45 @@ local function setCount(raw: unknown)
 	fitCount()
 end
 
--- 帯と線の薄れる向きを、PC（左へ薄れる）とタッチの配置（右へ薄れる）で入れ替える
-local function mirror(object: Instance, flipped: boolean)
-	local fade = object:FindFirstChild("Fade")
-	if fade and fade:IsA("UIGradient") then
-		fade.Rotation = if flipped then 180 else 0
+-- 枠を実際の画面で縮める倍率。HUDController が枠を置くのと同じ式（PC は TouchLayout.pcGekihasuOf、タッチの配置は戦闘の画面の
+-- 倍率 × TouchLayout.touchGekihasuOf）
+local function wakuBairitsuOf(): number
+	if touchActive then
+		return touchScale * TouchLayout.touchGekihasuOf().scale
 	end
+	local size = Ui.realSafeAreaSize()
+	return TouchLayout.pcGekihasuOf(size.X, size.Y, Ui.topbar()).scale
 end
 
--- 枠の中の並びを、PC（数字は右寄せ、縦書きの「撃破」は数字のすぐ右）とタッチの配置（横書きの「撃破」は左、数字は左寄せ）で
--- 決める（GekihaEnshutsu.wakuOf）
+-- 枠の中の並びを決める（GekihaEnshutsu.wakuOf。数字は右寄せ、縦書きの「撃破」は数字のすぐ右。PC もタッチの配置も同じで、
+-- 字の大きさの下限だけが枠の倍率で変わる）
 local function layoutFrame()
 	local g = getGui()
-	waku = GekihaEnshutsu.wakuOf(touchActive, touchScale)
+	wakuBairitsu = wakuBairitsuOf()
+	waku = GekihaEnshutsu.wakuOf(wakuBairitsu)
 	local label = waku.label
 	g.frame.Size = UDim2.fromOffset(waku.width, waku.height)
-	-- PC は斜めの太字と傾きで大きく見せ、「撃破」は朱の印に白抜きで置く
-	g.count.Font = if touchActive then Ui.Font.Heavy else PC_COUNT_FONT
-	g.count.Rotation = if touchActive then 0 else PC_COUNT_ROTATION
-	g.label.Rotation = if touchActive then 0 else PC_LABEL_ROTATION
-	g.label.BackgroundTransparency = if touchActive then 1 else 0.05
-	g.label.TextColor3 = if touchActive then HudIsho.Color.UsuKin else Color3.new(1, 1, 1)
-	g.label.Font = if touchActive then Ui.Font.Bold else Ui.Font.Heavy
-	g.obi.Size = UDim2.new(1, 0, 0, if touchActive then OBI_HEIGHT else waku.height)
+	g.obi.Size = UDim2.new(1, 0, 0, waku.height)
 	g.fuchi.Position = UDim2.fromOffset(waku.width / 2, OBI_TOP)
 	g.fuchi.Size = UDim2.fromOffset(waku.width, 1)
 	g.label.TextSize = waku.labelSize
-	g.label.AnchorPoint = Vector2.zero
 	g.label.Position = UDim2.fromOffset(label.x, label.y)
 	g.label.Size = UDim2.fromOffset(label.width, label.height)
-	g.label.LineHeight = 1
-	if waku.tate then
-		g.label.Text = "撃\n破"
-		g.label.TextXAlignment = Enum.TextXAlignment.Center
-		g.label.TextYAlignment = Enum.TextYAlignment.Center
-		g.count.AnchorPoint = Vector2.new(1, 0.5)
-		g.count.Position = UDim2.fromOffset(waku.countRight, waku.countY)
-		g.count.Size = UDim2.fromOffset(waku.countRight - waku.countLeft, waku.countHeight)
-		g.count.TextXAlignment = Enum.TextXAlignment.Right
-		g.hikari.AnchorPoint = Vector2.new(1, 0.5)
-		g.hikari.Position = UDim2.fromOffset(waku.countRight + 6, waku.countY)
-		g.hikari.Size = UDim2.fromOffset(waku.countRight + 12, HIKARI_HEIGHT)
-		g.kirikomi.Size = UDim2.fromOffset(waku.kirikomiLength, 3)
-	else
-		g.label.Text = "撃破"
-		g.label.TextXAlignment = Enum.TextXAlignment.Left
-		g.label.TextYAlignment = Enum.TextYAlignment.Bottom
-		g.count.AnchorPoint = Vector2.new(0, 0.5)
-		g.count.Position = UDim2.fromOffset(waku.countLeft, waku.countY)
-		g.count.Size = UDim2.fromOffset(waku.countRight - waku.countLeft, waku.countHeight)
-		g.count.TextXAlignment = Enum.TextXAlignment.Left
-		g.hikari.AnchorPoint = Vector2.new(0, 0.5)
-		g.hikari.Position = UDim2.fromOffset(label.width, waku.countY)
-		g.hikari.Size = UDim2.fromOffset(waku.width - label.width, HIKARI_HEIGHT)
-		g.kirikomi.Size = UDim2.fromOffset(waku.kirikomiLength, 2)
-	end
+	g.count.Position = UDim2.fromOffset(waku.countRight, waku.countY)
+	g.count.Size = UDim2.fromOffset(waku.countRight - waku.countLeft, waku.countHeight)
+	g.hikari.Position = UDim2.fromOffset(waku.countRight + 6, waku.countY)
+	g.hikari.Size = UDim2.fromOffset(waku.countRight + 12, HIKARI_HEIGHT)
+	g.kirikomi.Size = UDim2.fromOffset(waku.kirikomiLength, 3)
 	g.kirikomi.Position = UDim2.fromOffset(waku.kirikomiX, waku.kirikomiY)
-	mirror(g.obi, touchActive)
-	mirror(g.fuchi, touchActive)
-	mirror(g.kirikomi, touchActive)
 	fitCount()
 end
 
 -- 札の置き場所を決め直す。タッチの配置は配置の結果から、PC は安全な範囲の実際の大きさと秘計の枚の数から
 local function refreshBasho()
+	-- 窓の大きさやトップバーで枠の倍率が変わっていたら、枠の中の字の大きさも決め直す
+	if wakuBairitsuOf() ~= wakuBairitsu then
+		layoutFrame()
+	end
 	local layout = Ui.touchLayout()
 	local placement = layout.placement
 	if layout.active and placement then
@@ -524,14 +502,13 @@ local function zanzoNumber(delay: number)
 	label.TextTransparency = 1
 	label.Visible = true
 	frame.Visible = true
-	-- PC は左へ（数字が伸びる側）、タッチの配置は右へ流す
-	local drift = if touchActive then ZANZO_DRIFT else -ZANZO_DRIFT
 	task.delay(delay, function()
 		if token ~= soshoku.token then
 			return
 		end
 		label.TextTransparency = 0.45
-		track(soshoku.tweens, frame, ZANZO_TIME, { Position = home + UDim2.fromOffset(drift, 0) })
+		-- 左へ（数字が伸びる側）流す
+		track(soshoku.tweens, frame, ZANZO_TIME, { Position = home + UDim2.fromOffset(-ZANZO_DRIFT, 0) })
 		track(soshoku.tweens, label, ZANZO_TIME, { TextTransparency = 1 })
 	end)
 	task.delay(delay + ZANZO_TIME, function()
@@ -557,29 +534,20 @@ local function showKasan(count: number, landing: number, keigen: boolean)
 	kasan.busyUntil = now + duration
 	local token = kasan.token
 	local label = kasan.label
-	local left, right = numberSpan()
-	-- 数字の伸びる側の端の上から、KasanIdo ほど斜めに動いて数字へ入る
+	local left = numberSpan()
 	local dx, dy = params.KasanIdo, params.KasanIdo / 2
-	local from: UDim2
-	local to: UDim2
-	if touchActive then
-		label.AnchorPoint = Vector2.new(0, 0.5)
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		from = UDim2.fromOffset(right + dx / 2, 14)
-		to = UDim2.fromOffset(right - dx / 2, 14 + dy)
-	else
-		label.AnchorPoint = Vector2.new(1, 0.5)
-		label.TextXAlignment = Enum.TextXAlignment.Right
-		from = UDim2.fromOffset(left - dx / 2, 14)
-		to = UDim2.fromOffset(left + dx / 2, 14 + dy)
-	end
-	-- タッチの配置では、縮めた画面でも読める下限を下回らない大きさまで上げる
-	local size = if touchActive
-		then math.max(KASAN_SIZE, math.ceil(Config.SmallScreen.MinTextSize / touchScale))
-		else KASAN_SIZE
+	-- 縮めた画面でも読める下限を下回らない大きさまで上げる（PC の倍率では KASAN_SIZE のまま）
+	local size = math.max(KASAN_SIZE, math.ceil(Config.SmallScreen.MinTextSize / wakuBairitsu))
+	local text = GekihaEnshutsu.kasanText(count)
+	-- 数字の伸びる側（左）の端の上から、KasanIdo ほど斜めに動いて数字へ入る。枠が画面の左に寄っていて（タッチの配置の左上）
+	-- 数字が枠の左端まで伸びているときは、画面の左へはみ出さない位置まで寄せる（GekihaEnshutsu.kasanXOf）
+	local hidari = (g.frame.AbsolutePosition.X - Config.SmallScreen.Margin) / wakuBairitsu
+	local fromX, toX = GekihaEnshutsu.kasanXOf(left, dx, measure(text, size, Ui.Font.Heavy), hidari)
+	local from = UDim2.fromOffset(fromX, 14)
+	local to = UDim2.fromOffset(toX, 14 + dy)
 	label.TextSize = size
 	label.Size = UDim2.fromOffset(KASAN_WIDTH * size / KASAN_SIZE, KASAN_HEIGHT * size / KASAN_SIZE)
-	label.Text = GekihaEnshutsu.kasanText(count)
+	label.Text = text
 	label.Position = from
 	label.TextTransparency = 0
 	kasan.stroke.Transparency = 0.05
@@ -1298,9 +1266,11 @@ end
 local function buildKasan(index: number): Kasan
 	local label = Ui.text({
 		Name = `Kasan{index}`,
+		AnchorPoint = Vector2.new(1, 0.5),
 		Size = UDim2.fromOffset(KASAN_WIDTH, KASAN_HEIGHT),
 		Font = Ui.Font.Heavy,
 		TextSize = KASAN_SIZE,
+		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = HudIsho.Color.Kin,
 		ZIndex = 7,
 		Visible = false,
@@ -1342,36 +1312,45 @@ end
 
 -- 撃破の表示の枠（Gekihasu）と、連続撃破の札を置く画面全体の層（GekihaEnshutsu）を作る。HUDController が HUD の
 -- ScreenGui に入れる。置き場所は HUDController（Ui.fitTouchLayout。PC は TouchLayout.pcGekihasuOf、タッチの配置は
--- TouchLayout.gekihasuOf）
+-- TouchLayout.touchGekihasuOf）
 function GekihaHyoji.build(): (Frame, Frame)
+	-- 数字は斜めの太字と傾きで大きく見せ、右寄せにする（位置と大きさは layoutFrame）
 	local count = Ui.text({
 		Name = "Count",
-		Font = Ui.Font.Heavy,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Font = COUNT_FONT,
+		Rotation = COUNT_ROTATION,
 		TextSize = COUNT_SIZE,
+		TextXAlignment = Enum.TextXAlignment.Right,
 		Text = "0",
 		ZIndex = 5,
 		Active = false,
 	})
 	HudIsho.kinMoji(count, 2.5)
 	local countScale: UIScale = Ui.create("UIScale", { Name = "Punch", Parent = count })
-	-- 「撃破」。PC は縦書き、タッチの配置は横書き（文・大きさ・並びは layoutFrame）
+	-- 「撃破」は朱の印に白抜きの縦書きで置く（大きさと位置は layoutFrame）
 	local label = Ui.text({
 		Name = "Label",
-		Font = Ui.Font.Bold,
+		Font = Ui.Font.Heavy,
+		Rotation = LABEL_ROTATION,
 		TextSize = GekihaEnshutsu.LABEL_TATE_SIZE,
-		TextColor3 = HudIsho.Color.UsuKin,
-		Text = "撃破",
+		TextColor3 = Color3.new(1, 1, 1),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		LineHeight = 1,
+		Text = "撃\n破",
 		ZIndex = 5,
 		Active = false,
 	})
 	HudIsho.rinkaku(label, 1.5)
 	label.BackgroundColor3 = HudIsho.Color.Shu
+	label.BackgroundTransparency = 0.05
 	label.BorderSizePixel = 0
 	Ui.create("UICorner", { CornerRadius = UDim.new(0, 4), Parent = label })
 	local obi = HudIsho.obi({
 		Name = "Obi",
 		Position = UDim2.fromOffset(0, OBI_TOP),
-		Size = UDim2.new(1, 0, 0, OBI_HEIGHT),
+		Size = UDim2.new(1, 0, 0, waku.height),
 		ZIndex = 1,
 	}, OBI_TRANSPARENCY, "Left")
 	local fuchi = HudIsho.kirikomi({
@@ -1387,6 +1366,7 @@ function GekihaHyoji.build(): (Frame, Frame)
 	}, HudIsho.Color.Kohaku, KIRIKOMI_ANGLE, "Left")
 	local hikari: Frame = Ui.create("Frame", {
 		Name = "Hikari",
+		AnchorPoint = Vector2.new(1, 0.5),
 		BackgroundColor3 = HudIsho.Color.Kohaku,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,

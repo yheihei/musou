@@ -167,8 +167,10 @@ local TouchLayout = {}
 local SCREEN_MARGIN = HudKankaku.Hashi -- 画面の端（HUDController・SerifuController の MARGIN と、Ui.Minimap の Right）
 local STATUS_WIDTH = TairyokuWaku.WIDTH -- HUDController の PANEL_WIDTH（左下の体力と奥義ゲージの枠）
 local STATUS_HEIGHT = TairyokuWaku.HEIGHT -- HUDController の PANEL_HEIGHT
-local GEKIHASU_WIDTH = 240 -- HUDController の撃破数の枠
-local GEKIHASU_HEIGHT = 72 -- HUDController の GEKIHASU_HEIGHT
+-- 撃破数の枠をいつも空けておく範囲（PC の右下と、タッチの配置の左上）。枠は PC の形（PC_GEKIHASU_WIDTH x PC_GEKIHASU_HEIGHT）を
+-- この範囲に収まる倍率（gekihasuOsameOf）で出す
+local GEKIHASU_WIDTH = 240
+local GEKIHASU_HEIGHT = 72
 local BATTLE_STATUS_TOP = 8 -- BattleStatusController の TOP
 local BATTLE_STATUS_WIDTH = 560 -- BattleStatus.PANEL_WIDTH（BattleStatusController の枠の幅）
 local BATTLE_STATUS_HEIGHT = 68 -- BattleStatus.PANEL_HEIGHT（BattleStatusController の枠の高さ）
@@ -230,9 +232,9 @@ local PC_GEKIHASU_HEIGHT = 96
 -- 上部の戦況と撃破数の枠の間の幅と、撃破数の枠を縮める下限（これより小さくなる窓では右上に置かず、右下のままにする）
 local PC_TOP_YOSE = 6
 local PC_GEKIHASU_STATUS_GAP = 10
--- スマホの小さい画面のタッチの配置で、上部の戦況をトップバーの空きへ寄せるときの、空きの左右の端（Roblox の操作・ノッチ）
--- からあける幅（実際のピクセル。#182 の PM判断 2026-11-18）
-local SUMAHO_JOKYO_GAP = 8
+-- タッチの配置で、上部の戦況をトップバーの空きへ寄せるときの、空きの左右の端（Roblox の操作・ノッチ）からあける幅
+-- （実際のピクセル。#182 の PM判断 2026-11-18）
+local TOUCH_JOKYO_GAP = 8
 local PC_GEKIHASU_SCALE_MIN = 0.65
 -- GuiService の値を渡さないとき（テストと、窓の大きさだけの判断）に使うトップバーの高さと、左の Roblox のボタンの右端
 local PC_TOPBAR_HEIGHT = 58
@@ -338,10 +340,17 @@ function TouchLayout.jumpOf(width: number, height: number): Rect
 	return result
 end
 
--- タッチの配置での撃破数（HUD）の範囲（設計の大きさ）。左上の、画面上部の戦況と同じ高さに置く
+-- タッチの配置での撃破数（HUD）の範囲（設計の大きさ）。左上の、画面上部の戦況と同じ高さに置く。ほかの部品（秘計の枚・
+-- 連続撃破の札・墨帯）はこの範囲を避ける。枠そのものの範囲と倍率は touchGekihasuOf
 function TouchLayout.gekihasuOf(params: Config.TouchControlsSection?): Rect
 	local p = params or Config.TouchControls
 	return rect(p.Margin, BATTLE_STATUS_TOP, GEKIHASU_WIDTH, GEKIHASU_HEIGHT)
+end
+
+-- 撃破数の枠（PC の形。PC_GEKIHASU_WIDTH x PC_GEKIHASU_HEIGHT）を、縦横の比を変えずに範囲 r へ収める倍率（1 より大きくしない）。
+-- PC の右下とタッチの配置の左上で、同じ式を使う
+local function gekihasuOsameOf(r: Rect): number
+	return math.min(r.width / PC_GEKIHASU_WIDTH, r.height / PC_GEKIHASU_HEIGHT, 1)
 end
 
 -- タブレット（SmallScreen.isTablet）の小さい秘計の枚にするか（#119 の PM判断 2026-10-31）。scale は戦闘の画面の倍率。
@@ -401,8 +410,9 @@ export type Topbar = {
 	right: number,
 }
 
--- PC の撃破数の置き場所。migiue は右上に置けたか（置けなければ右下）、rect は安全な範囲の座標（右上は y が負で、トップバーの
--- 空きの中。枠はこの範囲の右上にそろえて置く）、scale は枠（GekihaEnshutsu.PC_WAKU_WIDTH の大きさ）を縮める倍率
+-- 撃破数の置き場所（PC は pcGekihasuOf、タッチの配置は touchGekihasuOf）。migiue は PC の右上に置けたか（置けなければ右下）、
+-- rect は PC では安全な範囲の座標（右上は y が負で、トップバーの空きの中。枠はこの範囲の右上にそろえて置く）、タッチの配置では
+-- 設計の大きさ（枠はこの範囲の左上にそろえて置く）、scale は枠（GekihaEnshutsu.PC_WAKU_WIDTH の大きさ）を縮める倍率
 export type PcGekihasu = {
 	migiue: boolean,
 	rect: Rect,
@@ -432,13 +442,14 @@ function TouchLayout.pcJokyoYOf(width: number, topbar: Topbar?): number
 	return BATTLE_STATUS_TOP
 end
 
--- スマホの小さい画面のタッチの配置での、上部の戦況の枠の上端の y（安全な範囲の座標。実際のピクセル）。#182 の PM判断
--- 2026-11-18（本人の「兵数と士気の表示のUIを上の画面のギリギリのとこまで」「目的はスマホ時の視認性」）。width は安全な範囲の
--- 幅（実際のピクセル）、scale は戦闘の画面を縮める倍率、topbar は狭く見積もったトップバーの値（Ui.sumahoTopbar）。
--- 縮めた枠が、トップバーの空きに左右とも SUMAHO_JOKYO_GAP をあけて入れば、トップバーの空きの中（画面の上端から
+-- タッチの配置（スマホもタブレットも）での、上部の戦況の枠の上端の y（安全な範囲の座標。実際のピクセル）。#182 の PM判断
+-- 2026-11-18（本人の「兵数と士気の表示のUIを上の画面のギリギリのとこまで」「目的はスマホ時の視認性」）で、スマホの小さい
+-- 画面を寄せた。タブレットも同じ式で寄せる（#221 の PM判断 2026-12-01。PC・スマホとそろえる）。width は安全な範囲の
+-- 幅（実際のピクセル）、scale は戦闘の画面を縮める倍率、topbar は狭く見積もったトップバーの値（Ui.touchTopbar）。
+-- 縮めた枠が、トップバーの空きに左右とも TOUCH_JOKYO_GAP をあけて入れば、トップバーの空きの中（画面の上端から
 -- PC_TOP_YOSE。y は負）。入らないか、トップバーの値が無ければ、今までどおりトップバーの下（BATTLE_STATUS_TOP × scale）。
 -- 入れるために枠を縮めない（文字の大きさは変えない）。枠は上へ動くだけなので、今までの範囲を避けている部品とは重ならない
-function TouchLayout.sumahoJokyoYOf(width: number, scale: number, topbar: Topbar?): number
+function TouchLayout.touchJokyoYOf(width: number, scale: number, topbar: Topbar?): number
 	local shita = BATTLE_STATUS_TOP * scale
 	if not topbar or topbar.height <= 0 then
 		return shita
@@ -447,10 +458,24 @@ function TouchLayout.sumahoJokyoYOf(width: number, scale: number, topbar: Topbar
 	local left = (width - placed) / 2
 	local akiLeft = math.max(topbar.left, 0)
 	local akiRight = math.min(topbar.right, width)
-	if left - SUMAHO_JOKYO_GAP < akiLeft or left + placed + SUMAHO_JOKYO_GAP > akiRight then
+	if left - TOUCH_JOKYO_GAP < akiLeft or left + placed + TOUCH_JOKYO_GAP > akiRight then
 		return shita
 	end
 	return math.min(PC_TOP_YOSE - topbar.height, shita)
+end
+
+-- タッチの配置での撃破数の枠の置き場所（#221 の PM判断 2026-12-01。見た目は PC の形にそろえ、操作ボタンに掛からないよう
+-- 大きさだけ詰める）。左上の空けてある範囲（gekihasuOf）の左上にそろえ、PC の形をその範囲に収まる倍率で置く（PC の右下と
+-- 同じ式。範囲の高さで決まり、すぐ下の秘計の枚との間 Gap は変わらない）。rect は枠の範囲（設計の大きさ）、scale は枠
+-- （PC_GEKIHASU_WIDTH の大きさ）を設計の大きさへ縮める倍率（実際の画面では、戦闘の画面の倍率も掛かる）。migiue は false
+function TouchLayout.touchGekihasuOf(params: Config.TouchControlsSection?): PcGekihasu
+	local slot = TouchLayout.gekihasuOf(params)
+	local scale = gekihasuOsameOf(slot)
+	return {
+		migiue = false,
+		rect = rect(slot.x, slot.y, PC_GEKIHASU_WIDTH * scale, PC_GEKIHASU_HEIGHT * scale),
+		scale = scale,
+	}
 end
 
 -- PC の撃破数を右上に置けないときの右下の枠の範囲（今までの大きさ。連続撃破の帯と秘計の枚はこの上に積む）
@@ -475,11 +500,8 @@ function TouchLayout.pcGekihasuOf(width: number, height: number, topbar: Topbar?
 	local scale = math.min(available / PC_GEKIHASU_WIDTH, yukaScale, 1)
 	local placedWidth = PC_GEKIHASU_WIDTH * scale
 	if scale < PC_GEKIHASU_SCALE_MIN or right > bar.right or right - placedWidth < bar.left then
-		return {
-			migiue = false,
-			rect = pcGekihasuMigishita(width, height),
-			scale = GEKIHASU_HEIGHT / PC_GEKIHASU_HEIGHT,
-		}
+		local migishita = pcGekihasuMigishita(width, height)
+		return { migiue = false, rect = migishita, scale = gekihasuOsameOf(migishita) }
 	end
 	return {
 		migiue = true,

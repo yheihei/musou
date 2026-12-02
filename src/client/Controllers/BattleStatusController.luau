@@ -68,8 +68,9 @@ local BattleStatusController = {}
 local SHIKI_STATE = "Shiki"
 -- 拠点ごとの Configuration を置くフォルダの名前（KyotenService.FOLDER）
 local KYOTEN_FOLDER = "Kyoten"
--- タッチの配置での画面の上端（Roblox のトップバーの下）からの余白（ピクセル）。PC は TouchLayout.pcJokyoYOf でトップバーの
--- 空きの中へ寄せる（#182 の本人の指定 2026-11-07）。変えたら TouchLayout の BATTLE_STATUS_TOP も直す。
+-- 画面の上端（Roblox のトップバーの下）からの余白（ピクセル。トップバーの空きに入らない画面の位置）。PC は
+-- TouchLayout.pcJokyoYOf、タッチの配置は TouchLayout.touchJokyoYOf で、入ればトップバーの空きの中へ寄せる（#182 の本人の
+-- 指定 2026-11-07）。変えたら TouchLayout の BATTLE_STATUS_TOP も直す。
 -- 枠の大きさは BattleStatus.PANEL_WIDTH・PANEL_HEIGHT
 local TOP = 8
 -- 帯の地の透明度と、縁の線の透明度
@@ -295,15 +296,12 @@ local function buildGui(): Gui
 	local screen = Ui.screenGui("BattleStatus", Ui.Layer.BattleStatus, { panel })
 	screen.Enabled = false
 	-- PC はトップバーの空きの中へ寄せる（入らない窓はトップバーの下）
-	-- スマホの小さい画面のタッチの配置も、縮めた枠がトップバーの空きに入ればその中へ寄せる（#182 の PM判断 2026-11-18。
-	-- 入らなければトップバーの下のまま。タブレットのタッチの配置は変えない）
+	-- タッチの配置も、縮めた枠がトップバーの空きに入ればその中へ寄せる（スマホは #182 の PM判断 2026-11-18、タブレットは
+	-- #221 の PM判断 2026-12-01 で同じ式にそろえた。入らなければトップバーの下のまま）
 	local refreshPanel = Ui.fitTouchLayout(panel, nil, nil, nil, function()
 		return UDim2.new(0.5, 0, 0, TouchLayout.pcJokyoYOf(Ui.realSafeAreaSize().X, Ui.topbar()))
 	end, function(scale: number): UDim2?
-		if not Ui.isSumaho() then
-			return nil
-		end
-		local y = TouchLayout.sumahoJokyoYOf(Ui.safeAreaSize().X, scale, Ui.sumahoTopbar(Ui.safeAreaYohakuX()))
+		local y = TouchLayout.touchJokyoYOf(Ui.safeAreaSize().X, scale, Ui.touchTopbar(Ui.safeAreaYohakuX()))
 		return UDim2.new(0.5, 0, 0, y)
 	end)
 	Ui.onSafeAreaChanged(refreshPanel)

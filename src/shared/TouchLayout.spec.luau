@@ -863,41 +863,168 @@ test("PC の狭い窓では、左下の台詞の枠と重なるなら詳細を�
 end)
 
 test(
-	"スマホの戦況は、縮めた枠がトップバーの空きに入れば空きの中へ寄せる（#182）",
+	"タッチの配置の戦況は、縮めた枠がトップバーの空きに入れば空きの中へ寄せる（#182）",
 	function()
 		-- 844×390 の端末の横画面（安全な範囲 750×332 を想定）。倍率 0.55 で枠の幅は 308、左端 221・右端 529
 		local topbar = { height = 58, left = 150, right = 750 }
-		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, topbar)).toBe(6 - 58)
+		expect(TouchLayout.touchJokyoYOf(750, 0.55, topbar)).toBe(6 - 58)
 		-- トップバーの高さが違っても、画面の上端からの余白は同じ
-		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, { height = 36, left = 150, right = 750 })).toBe(6 - 36)
+		expect(TouchLayout.touchJokyoYOf(750, 0.55, { height = 36, left = 150, right = 750 })).toBe(6 - 36)
 		-- 広い端末（932×430、安全な範囲 814）でも同じ
-		expect(TouchLayout.sumahoJokyoYOf(814, 0.6, { height = 58, left = 150, right = 814 })).toBe(6 - 58)
+		expect(TouchLayout.touchJokyoYOf(814, 0.6, { height = 58, left = 150, right = 814 })).toBe(6 - 58)
 	end
 )
 
 test(
-	"スマホの戦況は、トップバーの空きが左右どちらかで足りなければトップバーの下のまま（#182）",
+	"タッチの配置の戦況は、トップバーの空きが左右どちらかで足りなければトップバーの下のまま（#182）",
 	function()
 		-- 左の Roblox の操作が広い（枠の左端 221 から 8 あけられない）
-		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, { height = 58, left = 214, right = 750 })).toBe(8 * 0.55)
-		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, { height = 58, left = 213, right = 750 })).toBe(6 - 58)
+		expect(TouchLayout.touchJokyoYOf(750, 0.55, { height = 58, left = 214, right = 750 })).toBe(8 * 0.55)
+		expect(TouchLayout.touchJokyoYOf(750, 0.55, { height = 58, left = 213, right = 750 })).toBe(6 - 58)
 		-- 右が狭い（枠の右端 529 から 8 あけられない。ノッチの側のずれを引いた値）
-		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, { height = 58, left = 150, right = 536 })).toBe(8 * 0.55)
-		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, { height = 58, left = 150, right = 537 })).toBe(6 - 58)
+		expect(TouchLayout.touchJokyoYOf(750, 0.55, { height = 58, left = 150, right = 536 })).toBe(8 * 0.55)
+		expect(TouchLayout.touchJokyoYOf(750, 0.55, { height = 58, left = 150, right = 537 })).toBe(6 - 58)
 		-- 空きの右端が安全な範囲の幅を超えていても、幅までで数える
-		expect(TouchLayout.sumahoJokyoYOf(320, 0.55, { height = 58, left = 0, right = 9999 })).toBe(8 * 0.55)
+		expect(TouchLayout.touchJokyoYOf(320, 0.55, { height = 58, left = 0, right = 9999 })).toBe(8 * 0.55)
 		-- 倍率が大きく枠が広いと入らない（枠は縮めない）
-		expect(TouchLayout.sumahoJokyoYOf(750, 1, { height = 58, left = 150, right = 750 })).toBe(8)
+		expect(TouchLayout.touchJokyoYOf(750, 1, { height = 58, left = 150, right = 750 })).toBe(8)
 	end
 )
 
 test(
-	"スマホの戦況は、トップバーの値が無いか高さが無ければトップバーの下のまま（#182）",
+	"タッチの配置の戦況は、トップバーの値が無いか高さが無ければトップバーの下のまま（#182）",
 	function()
-		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, nil)).toBe(8 * 0.55)
-		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, { height = 0, left = 150, right = 750 })).toBe(8 * 0.55)
+		expect(TouchLayout.touchJokyoYOf(750, 0.55, nil)).toBe(8 * 0.55)
+		expect(TouchLayout.touchJokyoYOf(750, 0.55, { height = 0, left = 150, right = 750 })).toBe(8 * 0.55)
 		-- トップバーがごく低いときも、今までの位置より下げない
-		expect(TouchLayout.sumahoJokyoYOf(750, 0.55, { height = 2, left = 150, right = 750 })).toBe(4)
+		expect(TouchLayout.touchJokyoYOf(750, 0.55, { height = 2, left = 150, right = 750 })).toBe(4)
+	end
+)
+
+-- #221 の見比べる画面（安全な範囲の大きさとして計算に渡す）と、スマホかタブレットか
+local MIKURABE = {
+	{ name = "スマホ 844x390", width = 844, height = 390, sumaho = true, tablet = false },
+	{ name = "スマホ 667x375", width = 667, height = 375, sumaho = true, tablet = false },
+	{ name = "タブレット 1024x768", width = 1024, height = 768, sumaho = false, tablet = true },
+}
+
+test(
+	"タブレットの戦況も、スマホ・PC と同じくトップバーの空きへ寄せる（#221。844x390・667x375・1024x768・PC 1280x720）",
+	function()
+		-- トップバーは高さ 58、左の Roblox の操作の右端を 150（実機では未計測の仮の値）、右は安全な範囲の右端までとする
+		for _, gamen in MIKURABE do
+			local scale = TouchLayout.scaleOf(gamen.width, gamen.height)
+			local bar = { height = 58, left = 150, right = gamen.width }
+			local y = TouchLayout.touchJokyoYOf(gamen.width, scale, bar)
+			-- 画面の上端から 6（トップバーの空きの中）
+			expect(y).toBe(6 - 58)
+			-- 縮めた枠は、トップバーの空きの左右の端から 8 以上あけて入る
+			local haba = 560 * scale
+			local left = (gamen.width - haba) / 2
+			if left - 8 < bar.left or left + haba + 8 > bar.right then
+				error(`{gamen.name} の戦況（{left}〜{left + haba}）がトップバーの空きに入らない`)
+			end
+			-- 上へ動くだけ（今までの位置より下げない）
+			expect(y <= 8 * scale).toBe(true)
+		end
+		-- タブレット（倍率 0.914 で枠の幅 512、左端 256）は、左の操作が PC と同じ 208 まであっても入る
+		local tabletScale = TouchLayout.scaleOf(1024, 768)
+		expect(TouchLayout.touchJokyoYOf(1024, tabletScale, { height = 58, left = 208, right = 1024 })).toBe(6 - 58)
+		-- 入らなければ、タブレットも今までどおりトップバーの下（左端 256 から 8 あけられない）
+		expect(TouchLayout.touchJokyoYOf(1024, tabletScale, { height = 58, left = 249, right = 1024 })).toBe(
+			8 * tabletScale
+		)
+		expect(TouchLayout.touchJokyoYOf(1024, tabletScale, { height = 58, left = 248, right = 1024 })).toBe(6 - 58)
+		-- 667x375（枠の左端 169.4）は、左の操作の右端が 161 までなら入り、PC と同じ 208 では入らない
+		local sumahoScale = TouchLayout.scaleOf(667, 375)
+		expect(TouchLayout.touchJokyoYOf(667, sumahoScale, { height = 58, left = 161, right = 667 })).toBe(6 - 58)
+		expect(TouchLayout.touchJokyoYOf(667, sumahoScale, { height = 58, left = 208, right = 667 })).toBe(
+			8 * sumahoScale
+		)
+		-- PC（1280x720 の窓。安全な範囲は 1280x662）も画面の上端から 6
+		local pcBar = { height = 58, left = 208, right = 1280 }
+		expect(TouchLayout.pcJokyoYOf(1280, pcBar)).toBe(6 - 58)
+		expect((1280 - 560) / 2 >= pcBar.left).toBe(true)
+	end
+)
+
+test(
+	"タッチの配置の撃破数は、PC の形を左上の空けてある範囲に収まる大きさへ詰め、操作ボタン・ミニマップ・トップバーと重ならない（#221）",
+	function()
+		local p = Config.TouchControls
+		local place = TouchLayout.touchGekihasuOf()
+		-- 枠は PC の形（280x96）の縦横の比のまま、空けてある範囲（240x72）の高さに合わせた 0.75 倍（210x72）。位置は範囲の左上
+		expect(place.scale).toBe(0.75)
+		expect(place.rect).toEqual({ x = p.Margin, y = 8, width = 210, height = 72 })
+		expect(place.rect.width / place.rect.height).toBe(GekihaEnshutsu.PC_WAKU_WIDTH / GekihaEnshutsu.PC_WAKU_HEIGHT)
+		expect(place.rect.width).toBe(GekihaEnshutsu.PC_WAKU_WIDTH * place.scale)
+		-- PC の右下（右上に置けない窓）と同じ式の倍率
+		local migishita = TouchLayout.pcGekihasuOf(960, 640, { height = 58, left = 208, right = 960 })
+		expect(migishita.migiue).toBe(false)
+		expect(migishita.scale).toBe(place.scale)
+		-- 空けてある範囲（ほかの部品が避ける範囲）は変えない
+		expect(TouchLayout.gekihasuOf()).toEqual({ x = p.Margin, y = 8, width = 240, height = 72 })
+		local gamen: { { name: string, width: number, height: number, sumaho: boolean, tablet: boolean } } =
+			table.clone(MIKURABE)
+		for _, device in DEVICES do
+			local sumaho = math.min(device.width, device.height) < Config.SmallScreen.SumahoShortSide
+			table.insert(gamen, {
+				name = device.name,
+				width = device.width,
+				height = device.height,
+				sumaho = sumaho,
+				tablet = not sumaho,
+			})
+		end
+		for _, each in gamen do
+			local layout = TouchLayout.compute(each.width, each.height, nil, each.sumaho, each.tablet)
+			local screens = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale)
+			local r = place.rect
+			-- 空けてある範囲の中
+			local slot = screens.Gekihasu
+			expect(r.x >= slot.x and r.y >= slot.y).toBe(true)
+			expect(r.x + r.width <= slot.x + slot.width and r.y + r.height <= slot.y + slot.height).toBe(true)
+			-- トップバーの下（安全な範囲の中）で、画面の左の余白を守る
+			expect(r.y >= 0 and r.x >= p.Margin).toBe(true)
+			-- 操作ボタン（攻撃・チャージ・ガード・奥義・秘計の枚）とは Gap 以上あける。すぐ下の秘計の枚との間は Gap のまま
+			for _, button in buttonsOf(layout) do
+				if TouchLayout.overlaps(r, button.rect, p.Gap - 1e-6) then
+					error(`{each.name} で撃破数が {button.name} に Gap より近い`)
+				end
+			end
+			expect(layout.hikei[1].y - (r.y + r.height)).toBe(p.Gap)
+			-- ジャンプボタン・ミニマップ・上部の戦況・秘計の知らせとも重ならない
+			for name, other in
+				{
+					Jump = layout.jump,
+					Minimap = screens.Minimap,
+					BattleStatus = screens.BattleStatus,
+					HikeiNotice = layout.hikeiNotice,
+				}
+			do
+				if TouchLayout.overlaps(r, other) then
+					error(`{each.name} で撃破数が {name} に重なる`)
+				end
+			end
+		end
+	end
+)
+
+test(
+	"PC の撃破数（1280x720 の窓）は、トップバーの空きの中で、上部の戦況・ミニマップ・Roblox の操作と重ならない（#221 の見比べ）",
+	function()
+		-- 1280x720 の窓の安全な範囲は 1280x662（トップバー 58）
+		local bar = { height = 58, left = 208, right = 1280 }
+		local place = TouchLayout.pcGekihasuOf(1280, 662, bar)
+		local screens = TouchLayout.pcScreensOf(1280, 662, 3, bar)
+		expect(place.migiue).toBe(true)
+		expect(place.scale).toBe(1)
+		expect(place.rect).toEqual({ x = 976, y = 6 - 58, width = 280, height = 96 })
+		-- トップバーの空きの横の範囲の中（Roblox の操作に掛からない）
+		expect(place.rect.x >= bar.left and place.rect.x + place.rect.width <= bar.right).toBe(true)
+		expect(TouchLayout.overlaps(place.rect, screens.BattleStatus, 10 - 1e-6)).toBe(false)
+		expect(TouchLayout.overlaps(place.rect, screens.Minimap)).toBe(false)
+		expect(screens.BattleStatus).toEqual({ x = 360, y = 6 - 58, width = 560, height = 68 })
 	end
 )
 

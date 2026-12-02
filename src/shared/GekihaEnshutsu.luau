@@ -31,8 +31,10 @@
 --   ごとに大きくする数を出し、段階が上がったら数だけを 1.5 倍から戻す。札の下に、連続撃破が途切れるまでの窓の残りを金の細線で
 --   減らして見せる（nokoriOf）。知らせの並びの先頭の枠も、見出しと数を分けて同じ強弱と動きにし（shiraseNarabiOf。広げた数は
 --   枠からはみ出さない倍率まで）、段階が上がったときの払い・朱の斬線・金の飛沫は枠の中に収めて出す（shiraseKazariOf）
--- - 撃破の表示の枠の中の並び（wakuOf・suujiOf）。PC は数字の右に縦書きの「撃破」を寄せ、数字の右端を桁によらず動かさない。
---   タッチの配置は左に横書きの「撃破」（読める大きさ）、数字の左端を動かさない。琥珀の短い斜線は数字の動かない端に添える
+-- - 撃破の表示の枠の中の並び（wakuOf・suujiOf）。数字の右に縦書きの「撃破」を寄せ、数字の右端を桁によらず動かさない。
+--   琥珀の短い斜線は数字の動かない端に添える。タッチの配置も PC と同じ形で、枠の大きさだけを詰める（#221 の PM判断
+--   2026-12-01。置き場所と倍率は TouchLayout.touchGekihasuOf）。縮めた画面でも「撃破」が読める下限を下回らないよう、
+--   印に入る大きさまで字を上げる
 -- - 演出の軽減（KEIGEN_ATTRIBUTE。Auto なら Roblox の設定のモーションの軽減）の間は、広げる・動かす・残像・閃光を抑える
 --   （数と節目の文は出す）
 -- - 節目の音は、祝賀・良報の短い歓声の場面 Fushime（Kanki.luau。#182 の PM判断 2026-10-31 09:24。kankiOf）。歓声の素材が無い間と
@@ -112,18 +114,17 @@ export type RenzokuMie = {
 
 -- 撃破の表示の枠の中の並び（枠の左上からのピクセル。設計の大きさ）
 export type Waku = {
-	-- 枠の大きさ（設計の大きさのピクセル）と、数字の平常の大きさ・縦の中心・箱の高さ
+	-- 枠の大きさ（縮める前のピクセル）と、数字の平常の大きさ・桁が多いときに縮める下限・縦の中心・箱の高さ
 	width: number,
 	height: number,
 	countSize: number,
+	countMinSize: number,
 	countY: number,
 	countHeight: number,
-	-- 「撃破」を縦書きにするか（PC）。タッチの配置は横書き
-	tate: boolean,
-	-- 「撃破」の文字の大きさと箱
+	-- 縦書きの「撃破」の文字の大きさと箱（朱の印）
 	labelSize: number,
 	label: Rect,
-	-- 数字の箱の左端と右端。PC は右端、タッチの配置は左端を桁によらず動かさない
+	-- 数字の箱の左端と右端。右端を桁によらず動かさない
 	countLeft: number,
 	countRight: number,
 	-- 琥珀の短い斜線の中心と長さ
@@ -307,37 +308,28 @@ local SHIRASE_NOKORI_BOTTOM = 5
 local SHIRASE_HARAI_INSET = 8
 local SHIRASE_SHIBUKI_GAP = 6
 
--- 撃破の表示の枠（設計の大きさ。TouchLayout の GEKIHASU_WIDTH・GEKIHASU_HEIGHT と同じ値）と、数字の文字の大きさ（平常時と、
--- 桁が多くて枠に入らないときに縮める下限。タッチの一番小さい倍率 0.375 でも 12 ピクセル）、数字の縦の中心
+-- 撃破の表示をいつも空けておく範囲（PC の右下と、タッチの配置の左上。TouchLayout の GEKIHASU_WIDTH・GEKIHASU_HEIGHT と
+-- 同じ値。枠は下の PC の形をこの範囲に収めて出す）と、飾りの数字の文字の大きさ（作るときの値）、桁が多くて枠に入らないときに
+-- 数字を縮める下限
 GekihaEnshutsu.WAKU_WIDTH = 240
 GekihaEnshutsu.WAKU_HEIGHT = 72
 GekihaEnshutsu.COUNT_SIZE = 64
 GekihaEnshutsu.COUNT_MIN_SIZE = 32
-GekihaEnshutsu.COUNT_Y = 36
--- PC の撃破の表示の枠と数字（#182 の本人の指定 2026-11-07。右上で大きく目立たせる。TouchLayout の PC_GEKIHASU_WIDTH・
--- PC_GEKIHASU_HEIGHT と同じ値）。「撃破」は数字の右の朱の印に縦書きで置く
+-- 撃破の表示の枠と数字（#182 の本人の指定 2026-11-07。右上で大きく目立たせる。TouchLayout の PC_GEKIHASU_WIDTH・
+-- PC_GEKIHASU_HEIGHT と同じ値）。「撃破」は数字の右の朱の印に縦書きで置く。タッチの配置も同じ形（#221 の PM判断 2026-12-01）
 GekihaEnshutsu.PC_WAKU_WIDTH = 280
 GekihaEnshutsu.PC_WAKU_HEIGHT = 96
 GekihaEnshutsu.PC_COUNT_SIZE = 96
 GekihaEnshutsu.PC_COUNT_HEIGHT = 96
 GekihaEnshutsu.PC_COUNT_Y = 48
 GekihaEnshutsu.PC_LABEL_SIZE = 30
--- 「撃破」の文字の大きさ。PC は数字の右の縦書き（資料の A の 22px）、タッチの配置は数字の左の横書き（実際の画面で読める下限を
--- 下回らない大きさまで上げる。小さい画面は今までの読める横書きを残す）
+-- 縦書きの「撃破」の、部品を作るときの文字の大きさ（資料の A の 22px。出すときの大きさは wakuOf の labelSize）
 GekihaEnshutsu.LABEL_TATE_SIZE = 22
-GekihaEnshutsu.LABEL_YOKO_SIZE = 20
--- 琥珀の短い斜線の長さ（PC・タッチの配置）と、中心の高さ
--- タッチの配置の数字の箱の高さ（GekihaHyoji の今までの値）
-local TOUCH_COUNT_HEIGHT = 64
-local KIRIKOMI_TOUCH_LENGTH = 160
-local KIRIKOMI_Y = 66
--- PC の琥珀の斜線の長さと中心の高さ、「撃破」の印の幅と高さ
+-- 琥珀の斜線の長さと中心の高さ、「撃破」の印の幅と高さ
 local PC_KIRIKOMI_LENGTH = 168
 local PC_KIRIKOMI_Y = 88
 local PC_LABEL_WIDTH = 38
 local PC_LABEL_HEIGHT = 72
--- 横書きの「撃破」の下端の、枠の下端からの余白
-local LABEL_BOTTOM = 6
 
 -- 大見出し（PC）と札（タッチの配置）を縮めて試す倍率（大きい順）
 local FUSHIME_SCALES = { 1, 0.85, 0.7 }
@@ -656,45 +648,28 @@ function GekihaEnshutsu.shiraseKazariOf(waku: ShiraseWaku, narabi: ShiraseNarabi
 	}
 end
 
--- 撃破の表示の枠の中の並び。touch はタッチの配置か、touchScale はその倍率（横書きの「撃破」を読める大きさにする）。
--- PC は数字の右に縦書きの「撃破」を、数字の右端から HUD の間隔の決まりの Kumi だけあけて寄せる（数字と見出しを1つのまとまりに
--- 見せる）。琥珀の短い斜線は、数字の動かない端（PC は右端）から伸ばす
-function GekihaEnshutsu.wakuOf(touch: boolean, touchScale: number?): Waku
-	local width, height = GekihaEnshutsu.WAKU_WIDTH, GekihaEnshutsu.WAKU_HEIGHT
-	if touch then
-		local scale = touchScale or 1
-		local size = math.max(
-			GekihaEnshutsu.LABEL_YOKO_SIZE,
-			math.ceil(Config.SmallScreen.MinTextSize / (if scale > 0 then scale else 1))
-		)
-		local labelWidth = size * 2 + 4
-		return {
-			tate = false,
-			width = width,
-			height = height,
-			countSize = GekihaEnshutsu.COUNT_SIZE,
-			countY = GekihaEnshutsu.COUNT_Y,
-			countHeight = TOUCH_COUNT_HEIGHT,
-			labelSize = size,
-			label = rect(0, height - LABEL_BOTTOM - (size + 4), labelWidth, size + 4),
-			countLeft = labelWidth + HudKankaku.Kumi,
-			countRight = width,
-			kirikomiX = labelWidth + 4 + KIRIKOMI_TOUCH_LENGTH / 2,
-			kirikomiY = KIRIKOMI_Y,
-			kirikomiLength = KIRIKOMI_TOUCH_LENGTH,
-		}
-	end
+-- 撃破の表示の枠の中の並び（縮める前のピクセル。PC もタッチの配置も同じ形）。bairitsu は枠を実際の画面で縮める倍率
+-- （PC は TouchLayout.pcGekihasuOf の scale、タッチの配置は戦闘の画面の倍率 × TouchLayout.touchGekihasuOf の scale。省くと 1）。
+-- 数字の右に縦書きの「撃破」を、数字の右端から HUD の間隔の決まりの Kumi だけあけて寄せる（数字と見出しを1つのまとまりに
+-- 見せる）。琥珀の短い斜線は、数字の動かない端（右端）から伸ばす。「撃破」の字と、桁が多いときに数字を縮める下限は、実際の
+-- 画面で読める下限（Config.luau の SmallScreen 節の MinTextSize）を下回らない大きさまで上げる（PC の倍率では変わらない。
+-- 字は朱の印の箱に入る大きさまでで、箱と枠は広げない。操作ボタンに掛けない）
+function GekihaEnshutsu.wakuOf(bairitsu: number?): Waku
+	local s = if bairitsu and bairitsu > 0 then bairitsu else 1
+	local yomeru = math.ceil(Config.SmallScreen.MinTextSize / s)
+	-- 縦書きの2字が印の箱に入る一番大きい字
+	local labelMax = math.floor(math.min(PC_LABEL_WIDTH, PC_LABEL_HEIGHT / 2))
 	local pcWidth = GekihaEnshutsu.PC_WAKU_WIDTH
 	local labelX = pcWidth - PC_LABEL_WIDTH
 	local countRight = labelX - HudKankaku.Kumi
 	return {
-		tate = true,
 		width = pcWidth,
 		height = GekihaEnshutsu.PC_WAKU_HEIGHT,
 		countSize = GekihaEnshutsu.PC_COUNT_SIZE,
+		countMinSize = math.min(math.max(GekihaEnshutsu.COUNT_MIN_SIZE, yomeru), GekihaEnshutsu.PC_COUNT_SIZE),
 		countY = GekihaEnshutsu.PC_COUNT_Y,
 		countHeight = GekihaEnshutsu.PC_COUNT_HEIGHT,
-		labelSize = GekihaEnshutsu.PC_LABEL_SIZE,
+		labelSize = math.min(math.max(GekihaEnshutsu.PC_LABEL_SIZE, yomeru), labelMax),
 		label = rect(labelX, GekihaEnshutsu.PC_COUNT_Y - PC_LABEL_HEIGHT / 2, PC_LABEL_WIDTH, PC_LABEL_HEIGHT),
 		countLeft = 0,
 		countRight = countRight,
@@ -705,20 +680,25 @@ function GekihaEnshutsu.wakuOf(touch: boolean, touchScale: number?): Waku
 end
 
 -- 撃破数の文 text の文字の大きさと、文の左端と右端。measure(文, 文字の大きさ) は文の幅（クライアントは TextService で測る）。
--- 平常は COUNT_SIZE で、数字の箱に入らない桁数では入る大きさまで（COUNT_MIN_SIZE まで）小さくする。PC は右端、タッチの配置は
--- 左端を、桁によらず枠の同じ位置にする（桁が増えても枠と基準の位置を跳ねさせない）
+-- 平常は waku.countSize で、数字の箱に入らない桁数では入る大きさまで（waku.countMinSize まで）小さくする。右端を、桁に
+-- よらず枠の同じ位置にする（桁が増えても枠と基準の位置を跳ねさせない）
 function GekihaEnshutsu.suujiOf(text: string, waku: Waku, measure: (string, number) -> number): Suuji
 	local box = waku.countRight - waku.countLeft
 	local size = waku.countSize
 	local full = measure(text, size)
 	if full > box and full > 0 then
-		size = math.max(GekihaEnshutsu.COUNT_MIN_SIZE, math.floor(size * box / full))
+		size = math.max(waku.countMinSize, math.floor(size * box / full))
 	end
 	local width = math.min(measure(text, size), box)
-	if waku.tate then
-		return { size = size, left = waku.countRight - width, right = waku.countRight }
-	end
-	return { size = size, left = waku.countLeft, right = waku.countLeft + width }
+	return { size = size, left = waku.countRight - width, right = waku.countRight }
+end
+
+-- 「+N」の右端の x（枠の左上から。縮める前のピクセル）の、出す位置と数字へ入る位置。数字の左端 left の上から ido だけ右へ
+-- 動かす。haba は「+N」の文の幅、hidari は枠の左端から画面の左端までの幅（どちらも縮める前のピクセル）。数字が枠の左端まで
+-- 伸びる桁数で、枠が画面の左に寄っている（タッチの配置の左上）ときは、文が画面の左へはみ出さないところまで右へ寄せる
+function GekihaEnshutsu.kasanXOf(left: number, ido: number, haba: number, hidari: number): (number, number)
+	local from = math.max(left - ido / 2, haba - hidari)
+	return from, from + ido
 end
 
 -- count 体をまとめた加算。1体は Punch と LandingMin、2体以上はまとまりで、MatomeFull 体まで MatomePunch と LandingMax へ伸ばす

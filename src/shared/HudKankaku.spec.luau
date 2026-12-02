@@ -70,16 +70,23 @@ test(
 		if not string.find(mai, "local padX, padY = HudKankaku.FudaYoko, HudKankaku.FudaTate", 1, true) then
 			error("HikeiMai.luau が枚の内側を小さい札の余白で並べない")
 		end
-		-- 撃破の表示の「撃破」と数字の間は、PC（縦書き）もタッチの配置（横書き）も Kumi（並びは GekihaEnshutsu.wakuOf）
+		-- 撃破の表示の「撃破」と数字の間は、PC もタッチの配置も Kumi（同じ並びの GekihaEnshutsu.wakuOf。#221）
 		local gekiha = testkit.readFile("src/client/GekihaHyoji.luau") :: string
 		expect(gekiha ~= nil).toBe(true)
 		if not string.find(gekiha, "GekihaEnshutsu.wakuOf(", 1, true) then
 			error("GekihaHyoji.luau が GekihaEnshutsu.wakuOf で並べない")
 		end
-		local pc = GekihaEnshutsu.wakuOf(false)
-		expect(pc.label.x - pc.countRight).toBe(HudKankaku.Kumi)
-		local touch = GekihaEnshutsu.wakuOf(true, 1)
-		expect(touch.countLeft - (touch.label.x + touch.label.width)).toBe(HudKankaku.Kumi)
+		for _, bairitsu in { 1, 0.75, 0.4 } do
+			local narabi = GekihaEnshutsu.wakuOf(bairitsu)
+			expect(narabi.label.x - narabi.countRight).toBe(HudKankaku.Kumi)
+		end
+		-- タッチの配置だけの別の並び（横書きの「撃破」）を表示の側に残さない
+		if
+			string.find(gekiha, "横書きの「撃破」は左", 1, true)
+			or string.find(gekiha, "wakuOf(touchActive", 1, true)
+		then
+			error("GekihaHyoji.luau にタッチの配置だけの並びが残っている")
+		end
 	end
 )
 

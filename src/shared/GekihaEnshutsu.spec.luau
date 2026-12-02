@@ -470,11 +470,11 @@ local function measureDigits(text: string, size: number): number
 end
 
 test(
-	"PC の撃破の合計は、数字の右に縦書きの「撃破」を HUD の間隔の決まりの Kumi だけあけて寄せ、桁が増えても数字の右端と見出しを動かさない",
+	"撃破の合計は、数字の右に縦書きの「撃破」を HUD の間隔の決まりの Kumi だけあけて寄せ、桁が増えても数字の右端と見出しを動かさない",
 	function()
-		local waku = GekihaEnshutsu.wakuOf(false)
-		expect(waku.tate).toBe(true)
+		local waku = GekihaEnshutsu.wakuOf()
 		expect(waku.labelSize).toBe(GekihaEnshutsu.PC_LABEL_SIZE)
+		expect(waku.countMinSize).toBe(GekihaEnshutsu.COUNT_MIN_SIZE)
 		-- 見出しは枠の右端に置き、数字の縦の中心にそろえる
 		expect(waku.label.x + waku.label.width).toBe(GekihaEnshutsu.PC_WAKU_WIDTH)
 		expect(waku.label.y + waku.label.height / 2).toBe(GekihaEnshutsu.PC_COUNT_Y)
@@ -501,40 +501,96 @@ test(
 	end
 )
 
+-- 撃破の表示の枠を実際の画面で縮める倍率（タッチの配置。戦闘の画面の倍率 × 左上の範囲に収める倍率）
+local function touchWakuBairitsuOf(width: number, height: number): number
+	return TouchLayout.scaleOf(width, height) * TouchLayout.touchGekihasuOf().scale
+end
+
 test(
-	"タッチの配置の撃破は、左に横書きの「撃破」（画面で 12px 以上）、数字の左端を桁によらず動かさない",
+	"撃破の枠の中の並びは、PC もタッチの配置も同じ形（#221）。枠の倍率で変わるのは字の大きさの下限だけ",
 	function()
-		for _, scale in { 1, 0.714, 0.495, 0.445, 0.375 } do
-			local waku = GekihaEnshutsu.wakuOf(true, scale)
-			expect(waku.tate).toBe(false)
-			expect(waku.labelSize * scale >= Config.SmallScreen.MinTextSize - 1e-9).toBe(true)
-			expect(waku.countLeft - (waku.label.x + waku.label.width)).toBe(HudKankaku.Kumi)
-			expect(waku.label.y + waku.label.height <= GekihaEnshutsu.WAKU_HEIGHT).toBe(true)
-			for _, text in { "0", "101", "1001", "10001", "100001" } do
-				local suuji = GekihaEnshutsu.suujiOf(text, waku, measureDigits)
-				expect(suuji.left).toBe(waku.countLeft)
-				expect(suuji.right <= GekihaEnshutsu.WAKU_WIDTH + 1e-9).toBe(true)
-				expect(suuji.size * scale >= Config.SmallScreen.MinTextSize - 1e-9).toBe(true)
-			end
+		local pc = GekihaEnshutsu.wakuOf(1)
+		-- PC の枠の倍率（0.65〜1 と、右下の 0.75）では何も変わらない
+		for _, bairitsu in { 1, 0.75, 0.65 } do
+			expect(GekihaEnshutsu.wakuOf(bairitsu)).toEqual(pc)
+		end
+		for _, size in
+			{ { 844, 390 }, { 667, 375 }, { 1024, 768 }, { 750, 311 }, { 667, 317 }, { 640, 302 }, { 300, 240 } }
+		do
+			local waku = GekihaEnshutsu.wakuOf(touchWakuBairitsuOf(size[1], size[2]))
+			-- 字の大きさの下限のほかは、PC の並びと同じ値
+			local onaji = table.clone(waku)
+			onaji.labelSize, onaji.countMinSize = pc.labelSize, pc.countMinSize
+			expect(onaji).toEqual(pc)
 		end
 	end
 )
 
 test(
-	"タッチの配置でも、4桁から5桁（9999→10001）の数字は数字の箱に収まり（桁が欠けない）、読める大きさを保つ",
+	"タッチの配置の「撃破」と桁の多い数字は、縮めた画面でも読める下限（12px）を下回らず、「撃破」は朱の印の箱に入る（#221）",
 	function()
-		for _, scale in { 1, 0.714, 0.495, 0.445, 0.375 } do
-			local waku = GekihaEnshutsu.wakuOf(true, scale)
-			local box = waku.countRight - waku.countLeft
-			for _, text in { "999", "1001", "9999", "10001", "100001" } do
+		local floor = Config.SmallScreen.MinTextSize
+		-- 844×390・667×375・タブレットと、端末の安全な範囲（トップバーを除く。一番低い 640×302 まで）
+		local sizes = {
+			{ 844, 390 },
+			{ 667, 375 },
+			{ 1024, 768 },
+			{ 750, 311 },
+			{ 814, 351 },
+			{ 667, 317 },
+			{ 800, 302 },
+			{ 640, 302 },
+		}
+		for _, size in sizes do
+			local bairitsu = touchWakuBairitsuOf(size[1], size[2])
+			local waku = GekihaEnshutsu.wakuOf(bairitsu)
+			if waku.labelSize * bairitsu < floor - 1e-9 then
+				error(`{size[1]}x{size[2]} の「撃破」が {waku.labelSize * bairitsu}px`)
+			end
+			expect(waku.label.height >= waku.labelSize * 2).toBe(true)
+			expect(waku.label.width >= waku.labelSize).toBe(true)
+			for _, text in { "0", "101", "1001", "10001", "100001", "1000000000001" } do
 				local suuji = GekihaEnshutsu.suujiOf(text, waku, measureDigits)
-				local width = measureDigits(text, suuji.size)
-				if width > box + 1e-9 then
-					error(`倍率 {scale} の {text} が数字の箱（{box}）からはみ出す（{width}）`)
-				end
-				expect(suuji.size * scale >= Config.SmallScreen.MinTextSize - 1e-9).toBe(true)
+				expect(suuji.right).toBe(waku.countRight)
+				expect(suuji.left >= waku.countLeft - 1e-9).toBe(true)
+				expect(suuji.size * bairitsu >= floor - 1e-9).toBe(true)
 			end
 		end
+		-- 大きい画面では PC と同じ字の大きさのまま
+		expect(GekihaEnshutsu.wakuOf(touchWakuBairitsuOf(844, 390)).labelSize).toBe(GekihaEnshutsu.PC_LABEL_SIZE)
+		expect(GekihaEnshutsu.wakuOf(touchWakuBairitsuOf(1024, 768)).labelSize).toBe(GekihaEnshutsu.PC_LABEL_SIZE)
+		-- 安全な範囲の高さが 284 に満たない画面（倍率 0.444 未満）では、字を箱に入る大きさ（36）で止める。枠と箱は広げない
+		-- （下の秘計の枚に掛けない）ので、「撃破」は 12px を下回る
+		local chiisai = GekihaEnshutsu.wakuOf(touchWakuBairitsuOf(600, 240))
+		expect(chiisai.labelSize).toBe(36)
+		expect(chiisai.label).toEqual(GekihaEnshutsu.wakuOf(1).label)
+		expect(chiisai.height).toBe(GekihaEnshutsu.PC_WAKU_HEIGHT)
+		-- 倍率が 0 以下や省いたときは 1 として並べる
+		expect(GekihaEnshutsu.wakuOf(0)).toEqual(GekihaEnshutsu.wakuOf(1))
+		expect(GekihaEnshutsu.wakuOf()).toEqual(GekihaEnshutsu.wakuOf(1))
+	end
+)
+
+test(
+	"「+N」は数字の左端の上から KasanIdo だけ動かし、画面の左へはみ出す桁数では画面の中まで右へ寄せる（#221）",
+	function()
+		-- PC（枠の左に画面が広い）は、数字の左端の左右へ半分ずつ
+		local from, to = GekihaEnshutsu.kasanXOf(180, 16, 40, 900)
+		expect(from).toBe(172)
+		expect(to).toBe(188)
+		-- 数字が枠の左端まで伸びていても、PC は寄せない
+		from, to = GekihaEnshutsu.kasanXOf(0, 16, 40, 900)
+		expect(from).toBe(-8)
+		expect(to).toBe(8)
+		-- タッチの配置の左上（枠の左に 20 しかない）は、文（幅 40）の左端が画面の中に入るところまで寄せ、動く幅は変えない
+		from, to = GekihaEnshutsu.kasanXOf(0, 16, 40, 20)
+		expect(from).toBe(20)
+		expect(to).toBe(36)
+		expect(from - 40 >= -20).toBe(true)
+		-- 桁が少なく左に空きがあれば、タッチの配置でも PC と同じ位置
+		from, to = GekihaEnshutsu.kasanXOf(180, 16, 40, 20)
+		expect(from).toBe(172)
+		expect(to).toBe(188)
 	end
 )
 

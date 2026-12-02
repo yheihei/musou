@@ -42,8 +42,9 @@
 -- - 小さい画面（スマホ横画面。Ui.isSmallScreen）では、戦闘のフェーズの出撃メンバーにだけ出す。ロビー・リザルトと
 --   待機中の人には出さない（狭い画面を出撃前の画面と非公式の表記に使う。出す条件は画面上部の戦況と同じ BattleStatus.isVisible）
 -- - タッチの配置（スマホの戦闘の操作ボタンを出している間。Ui.touchLayout）では、右下を操作ボタンに空けるため、秘計の枚を隠し
---   （秘計の枚はタッチの操作ボタンが名前と使用済みを出す）、撃破数を左上（ReplicatedStorage.Shared.TouchLayout の gekihasuOf）へ
---   移して左に寄せる（並びは GekihaHyoji）。体力と奥義ゲージの枠と撃破数は、画面の大きさに合わせて縮める
+--   （秘計の枚はタッチの操作ボタンが名前と使用済みを出す）、撃破数を左上（ReplicatedStorage.Shared.TouchLayout の
+--   touchGekihasuOf）へ移す。見た目は PC と同じ形で、左上の空けてある範囲に収まる大きさへ詰める（#221 の PM判断 2026-12-01）。
+--   体力と奥義ゲージの枠と撃破数は、画面の大きさに合わせて縮める
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -470,14 +471,17 @@ local function buildGui(): Gui
 
 	screen = Ui.screenGui("HUD", Ui.Layer.Hud, { panel, gekihasu, hikeiRow, gekihaEnshutsu })
 
-	-- タッチの配置では、体力と奥義ゲージの枠を縮め、撃破数を左上へ移す
+	-- タッチの配置では、体力と奥義ゲージの枠を縮め、撃破数を左上へ移す。撃破数の枠は PC と同じ形のまま、左上の空けてある
+	-- 範囲に収まる倍率を戦闘の画面の倍率に掛ける（TouchLayout.touchGekihasuOf。#221 の PM判断 2026-12-01）
 	Ui.fitTouchLayout(panel)
-	local touchGekihasu = TouchLayout.gekihasuOf()
+	local touchGekihasu = TouchLayout.touchGekihasuOf()
 	local refreshGekihasu = Ui.fitTouchLayout(
 		gekihasu,
-		UDim2.fromOffset(touchGekihasu.x, touchGekihasu.y),
+		UDim2.fromOffset(touchGekihasu.rect.x, touchGekihasu.rect.y),
 		Vector2.zero,
-		nil,
+		function(scale: number): number
+			return scale * touchGekihasu.scale
+		end,
 		function()
 			local size = Ui.realSafeAreaSize()
 			local place = TouchLayout.pcGekihasuOf(size.X, size.Y, Ui.topbar())
@@ -537,6 +541,7 @@ local function refreshVisible()
 	local state = PartyClient.get()
 	local me = PartyClient.me()
 	local fighting = BattleStatus.isVisible(if state then state.phase else nil, me == nil or me.waiting, false)
+	-- 小さい画面は狭く、ロビー・リザルト・待機中は出撃前の画面などの窓に使うので、その間は HUD を隠す（#221 の PM判断 2026-12-01 で残す）
 	current.Enabled = eventVisible and not kaiwaTaihi and (fighting or not Ui.isSmallScreen())
 end
 

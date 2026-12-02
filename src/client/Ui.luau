@@ -424,7 +424,7 @@ end
 -- 元の位置と AnchorPoint は、呼んだときの値を覚えておき、タッチの配置をやめたら戻す。pcPlace を渡すと、タッチの配置でない間の
 -- 位置と AnchorPoint と倍率を pcPlace で決める（窓の大きさとトップバーで変わる部品。返り値の関数を呼ぶと置き直す）。
 -- touchPlace を渡すと、タッチの配置の間の位置を touchPlace で決める（倍率を受け取り、実際のピクセルの位置を返す。nil を
--- 返したら今までどおり。スマホの小さい画面でトップバーの空きへ寄せる上部の戦況。倍率と AnchorPoint は変えない）。
+-- 返したら今までどおり。タッチの配置でトップバーの空きへ寄せる上部の戦況。倍率と AnchorPoint は変えない）。
 -- layoutOf を渡すと、今のタッチの配置の代わりに layoutOf が返す配置に合わせる（知らせの並びの Ui.shiraseTouchLayout。
 -- 足元に積む間は、タッチの配置でも PC と同じ pcPlace で置く）
 function Ui.fitTouchLayout(
@@ -495,12 +495,12 @@ function Ui.topbar(): TouchLayout.Topbar
 	return { height = inset.Y, left = band.Min.X, right = band.Max.X }
 end
 
--- スマホの小さい画面のタッチの配置で、上部の戦況をトップバーの空きへ寄せるか（TouchLayout.sumahoJokyoYOf）を決めるための、
+-- タッチの配置（スマホもタブレットも）で、上部の戦況をトップバーの空きへ寄せるか（TouchLayout.touchJokyoYOf）を決めるための、
 -- 狭く見積もったトップバーの値（#182 の PM判断 2026-11-18）。ノッチのある端末で GuiService.TopbarInset の横の値が画面の左端
 -- からか安全な範囲の左端からかを実機で測っていないので、どちらでも Roblox の操作とノッチに掛からない範囲にする（左は値の
 -- まま、右は安全な範囲に入らない左右の幅の合計 origin（Ui.safeAreaYohakuX）を引く）。高さは、安全な範囲より上の高さと
 -- トップバーの空きの高さの小さいほう
-function Ui.sumahoTopbar(origin: number): TouchLayout.Topbar
+function Ui.touchTopbar(origin: number): TouchLayout.Topbar
 	local inset = GuiService:GetGuiInset()
 	local band = GuiService.TopbarInset
 	return {
@@ -793,7 +793,7 @@ function Ui.realSafeAreaSize(): Vector2
 	return getSafeAreaProbe().AbsoluteSize
 end
 
--- 画面の幅のうち、安全な範囲に入らない左右の幅の合計（ノッチのある端末の横画面で 0 より大きい。Ui.sumahoTopbar に渡す）。
+-- 画面の幅のうち、安全な範囲に入らない左右の幅の合計（ノッチのある端末の横画面で 0 より大きい。Ui.touchTopbar に渡す）。
 -- ScreenGui の AbsolutePosition は安全な範囲の左上が 0 なので、左だけのずれは読めない（2026-11-18 の Studio）。左右の合計を
 -- 左のずれとして使う（実際の左のずれ以上なので、狭く見積もる側）
 function Ui.safeAreaYohakuX(): number
