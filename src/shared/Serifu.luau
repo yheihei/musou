@@ -139,7 +139,12 @@ local definitions: { [string]: string } = {
 	Iga2ShinWana2 = "お父様の幻術よ。三人とも倒さないと解けない！",
 	Iga2ShinAtoza1 = "伊賀の忍、無事か！ 門は開けた、風魔も加勢する！",
 	Iga2ShinAtoza3 = "アウンの不義理に、この始末だ。借りはここで返す！",
-	Iga2ShinDasshutsu = "全員いるね、よかった…。餡音、勝ち名乗りは後！",
+	Iga2ShinDasshutsu = "全員いるね、よかった…。",
+	-- 脱出の締めの後に続けるアトザの行（#237。本人 2026-12-02。次の甲賀の城攻めへ繋げる。開発の仮の文。Ketchaku.luau の
+	-- stageShime の tsuzuki）
+	Iga2ShinDasshutsuAtoza1 = "風魔には退けと命じたはずだ。なのに狐白が暴走している。",
+	Iga2ShinDasshutsuAtoza2 = "あれは狐白じゃない。甲賀の岩爺も、様子がおかしかった。",
+	Iga2ShinDasshutsuAtoza3 = "確かめるぞ。次は甲賀の城だ！",
 
 	-- 上忍の一時退避と最終離脱（TaihiSerifu.luau。#125 の PM判断 2026-11-05 21:22 の仮案。本人の確定前）。
 	-- アウンとカルマの最終離脱は上の Iga1B12・Iga1B13。名の無い上忍は所属ごとの短い汎用文で、最終離脱は死を断定しない
@@ -202,7 +207,8 @@ local monogatariIds: { [string]: true } = {
 	Iga1B41 = true,
 	Iga1B42 = true,
 	-- 伊賀2 の新しい配置（#199 で 17 本ほどに絞った行と、後から足した行の全部で 21 本。出来事が重なっても押し出さない）。
-	-- 脱出の締め（Iga2ShinDasshutsu）は決着の後に 1 本だけ出るので入れない
+	-- 脱出の締め（Iga2ShinDasshutsu と、続けるアトザの行 Iga2ShinDasshutsuAtoza1〜3。#237）は決着の後にサーバーが 1 本ずつ
+	-- 送るので入れない
 	Iga2ShinKaishi2 = true,
 	Iga2ShinKaishi3 = true,
 	Iga2ShinKaishi7 = true,

@@ -264,22 +264,49 @@ test(
 )
 
 test(
-	"伊賀2 の新しい配置の脱出の勝ちは、令の締めの一言 → 勝敗の表示 → リザルトの順（#159 の PM判断 2026-11-20）",
+	"伊賀2 の新しい配置の脱出の勝ちは、令の締めの一言 → アトザの続きの行 → 勝敗の表示 → リザルトの順（#159・#237）",
 	function()
 		local shin = Stages.get("Iga2Shin") :: Stages.Stage
 		local plan = Ketchaku.planOf(shin, true, "Dasshutsu")
 		expect(plan.speaker).toBe("KariRei")
 		expect(plan.serifu).toBe("Iga2ShinDasshutsu")
-		expect(Serifu.textOf(plan.serifu :: string) ~= nil).toBe(true)
+		local rei = Serifu.textOf(plan.serifu :: string) :: string
+		expect(rei ~= nil).toBe(true)
+		-- 本人 2026-12-02「『あんね、勝ち名乗りは後！』…あれをなくす」（#237）
+		expect(string.find(rei, "勝ち名乗り", 1, true)).toBe(nil)
 		expect(plan.kaiwa).toBe(nil)
 		expect(plan.title).toBe("伊賀軍勝利！")
-		expect(plan.serifuSeconds).toBe(Config.Ketchaku.SerifuSeconds)
+		-- 続きの行はアトザの 3 行。前の行を読む秒数（Serifu.battleTime）が過ぎるたびに 1 行ずつ
+		local tsuzuki = plan.tsuzuki :: { Ketchaku.Tsuzuki }
+		expect(#tsuzuki).toBe(3)
+		local at = Config.Ketchaku.SerifuDelay
+		local mae = rei
+		for i, gyo in tsuzuki do
+			at += Serifu.battleTime(mae)
+			expect(gyo.speaker).toBe("Atoza")
+			expect(gyo.serifu).toBe(`Iga2ShinDasshutsuAtoza{i}`)
+			expect(gyo.at).toBe(at)
+			mae = Serifu.textOf(gyo.serifu) :: string
+			expect(mae ~= nil).toBe(true)
+		end
+		-- 勝敗の表示は、最後の行を出してから、締め台詞が 1 本の時と同じ間を置く
+		local saigo = tsuzuki[#tsuzuki].at
+		expect(plan.serifuSeconds).toBe(saigo - Config.Ketchaku.SerifuDelay + Config.Ketchaku.SerifuSeconds)
 		local junjo = Ketchaku.junjoOf(plan)
 		expect(junjo[1].nani).toBe("Serifu")
 		expect(junjo[1].id).toBe("Iga2ShinDasshutsu")
 		expect(junjo[1].speaker).toBe("KariRei")
-		expect(junjo[2].nani).toBe("Obi")
-		expect(junjo[3].nani).toBe("Result")
+		for i = 1, 3 do
+			expect(junjo[1 + i].nani).toBe("Serifu")
+			expect(junjo[1 + i].id).toBe(`Iga2ShinDasshutsuAtoza{i}`)
+			expect(junjo[1 + i].speaker).toBe("Atoza")
+			expect(junjo[1 + i].at > junjo[i].at).toBe(true)
+		end
+		expect(junjo[5].nani).toBe("Obi")
+		expect(junjo[5].at > junjo[4].at).toBe(true)
+		expect(junjo[5].at).toBe(plan.serifuSeconds)
+		expect(junjo[6].nani).toBe("Result")
+		expect(junjo[6].at).toBe(plan.serifuSeconds + Config.Ketchaku.YoinSeconds)
 		-- 負けと、ほかの理由の勝ちには出さない（敵軍の首領がいないので締め台詞なし）
 		for _, reason in { "SoloShibo", "HeiryokuZero", "TimeUp", "MikatagunHonjinKanraku" } do
 			local make = Ketchaku.planOf(shin, false, reason :: RemoteSchema.ResultReason)
@@ -307,9 +334,57 @@ test(
 				expect(Serifu.textOf(shime.id) ~= nil).toBe(true)
 				expect(table.find(RemoteSchema.hyojo, shime.hyojo) ~= nil).toBe(true)
 				expect(Stages.mugonKa(stageId, shime.speaker)).toBe(false)
+				-- 続ける行（#237）も、文と表情があり、話者を黙らせていない
+				for _, gyo in shime.tsuzuki or {} do
+					expect(Serifu.textOf(gyo.id) ~= nil).toBe(true)
+					expect(table.find(RemoteSchema.hyojo, gyo.hyojo) ~= nil).toBe(true)
+					expect(Stages.mugonKa(stageId, gyo.speaker)).toBe(false)
+				end
 				kazu += 1
 			end
 		end
 		expect(kazu).toBe(1)
+	end
+)
+
+test(
+	"締め台詞に続ける行が無ければ、今までどおり 1 本の秒数で、続ける行は nil（#237）",
+	function()
+		local tsuzuki, nobi = Ketchaku.tsuzukiOf({ speaker = "KariRei", id = "Iga2ShinDasshutsu", hyojo = "Yorokobi" })
+		expect(tsuzuki).toBe(nil)
+		expect(nobi).toBe(0)
+		local kara, karaNobi = Ketchaku.tsuzukiOf({
+			speaker = "KariRei",
+			id = "Iga2ShinDasshutsu",
+			hyojo = "Yorokobi",
+			tsuzuki = {},
+		})
+		expect(kara).toBe(nil)
+		expect(karaNobi).toBe(0)
+		expect(select(2, Ketchaku.tsuzukiOf(nil))).toBe(0)
+		-- 敵軍の首領の締め台詞（ステージの締め台詞でない）は、続ける行を持たない
+		local make = Ketchaku.planOf(iga1, false, "TimeUp")
+		expect(make.serifu).toBe("KetchakuAtozaJikan")
+		expect(make.tsuzuki).toBe(nil)
+		expect(make.serifuSeconds).toBe(Config.Ketchaku.SerifuSeconds)
+	end
+)
+
+test(
+	"続ける行は、どのステージ・どの話者でも同じ決まりで並ぶ（#237。伊賀2 だけの出し方にしない）",
+	function()
+		local tsuzuki, nobi = Ketchaku.tsuzukiOf({
+			speaker = "Hayate",
+			id = "Iga2ShinAtoza1",
+			hyojo = "Tsujo",
+			tsuzuki = { { speaker = "Atoza", id = "Iga2ShinAtoza3", hyojo = "Ikari" } },
+		})
+		local gyo = (tsuzuki :: { Ketchaku.Tsuzuki })[1]
+		local yomu = Serifu.battleTime(Serifu.textOf("Iga2ShinAtoza1") :: string)
+		expect(gyo.speaker).toBe("Atoza")
+		expect(gyo.hyojo).toBe("Ikari")
+		expect(gyo.serifu).toBe("Iga2ShinAtoza3")
+		expect(gyo.at).toBe(Config.Ketchaku.SerifuDelay + yomu)
+		expect(nobi).toBe(yomu)
 	end
 )

@@ -383,8 +383,9 @@ test(
 			-- 無限の追手の出撃の時の狐白の一言（Iga2ShinOiteMugen。#212）は、出撃のたびに出る汎用の行なので物語の行でない
 			-- （重なったら早送りし、順番待ちが溢れたら押し出してよい）
 			-- 追手の将に近づいた時のハヤテの一言（Iga2ShinOiteSoguu。#232）も、追手の出撃のたびに出るので物語の行でない
+			-- 脱出の締めと、続けるアトザの行（Iga2ShinDasshutsuAtoza1〜3。#237）は、決着の後にサーバーが 1 本ずつ送る
 			local shin = string.match(id, "^Iga2Shin") ~= nil
-				and id ~= "Iga2ShinDasshutsu"
+				and string.match(id, "^Iga2ShinDasshutsu") == nil
 				and id ~= "Iga2ShinOiteMugen"
 				and id ~= "Iga2ShinOiteSoguu"
 			expect(Serifu.isMonogatari(id)).toBe(iga1 or shin)
@@ -413,6 +414,7 @@ test(
 		expect(shinMonogatari).toBe(kazuShin)
 		expect(#shinGyo).toBe(kazuShin + 1)
 		expect(Serifu.isMonogatari("Iga2ShinDasshutsu")).toBe(false)
+		expect(Serifu.isMonogatari("Iga2ShinDasshutsuAtoza1")).toBe(false)
 		expect(Serifu.isMonogatari("Iga2ShinOiteMugen")).toBe(false)
 		expect(Serifu.isMonogatari("Iga2ShinOiteSoguu")).toBe(false)
 		expect(Serifu.isMonogatari("DankaiIga2ShinShurai")).toBe(false)

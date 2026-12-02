@@ -1,6 +1,6 @@
 --!strict
 -- 決着の演出（#126 の PM判断 2026-11-05 21:24・21:27）。StageService.ketchaku を受けて、体をその場で止め、出撃メンバーへ表示の文と秒数を送り、
--- 敵軍の首領の締め台詞を 1 回出す。計画は ReplicatedStorage.Shared.Ketchaku、時間は StageService が進める（クライアントの音や表示を待たない）。
+-- 敵軍の首領の締め台詞を 1 回出す（ステージの締め台詞に続ける行 tsuzuki があれば、その後に 1 行ずつ。#237）。計画は ReplicatedStorage.Shared.Ketchaku、時間は StageService が進める（クライアントの音や表示を待たない）。
 -- 戦闘の判定と AI の停止は、各サービスがフェーズ Ketchaku を見て行う。結果と報酬は StageService.finish が決着の時点で固定している。
 -- 勝利の会話のある計画（plan.kaiwa。#184 の PM判断 2026-11-10 の 2）は、シーン ID・差し込みの条件・秒数を同じ KetchakuEnshutsu に載せ、
 -- クライアントが勝敗の表示の前に会話窓で流す。全員がスキップしたら（StageService.kaiwaTobashi）、会話を飛ばした計画を tobashi 付きで送り直す。
@@ -86,6 +86,19 @@ local function onKetchaku(plan: Ketchaku.Plan)
 				SerifuService.play(speaker, hyojo, serifu, StageService.getMembers())
 			end
 		end)
+	end
+	-- 締め台詞の後に続ける行（Ketchaku.luau の stageShime の tsuzuki。#237）。前の行を読む秒数が過ぎるたびに 1 行ずつ送る。
+	-- 勝敗の表示の時刻は計画（serifuSeconds）で決まっているので、出せない行があっても進みは変わらない
+	if #members > 0 then
+		for _, gyo in plan.tsuzuki or {} do
+			if not JoninService.isTochakuMachi(gyo.speaker) then
+				task.delay(gyo.at, function()
+					if StageService.getPhase() == "Ketchaku" and lastPlan == plan then
+						SerifuService.play(gyo.speaker, gyo.hyojo, gyo.serifu, StageService.getMembers())
+					end
+				end)
+			end
+		end
 	end
 end
 

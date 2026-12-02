@@ -19,6 +19,7 @@ local Characters = require("./Characters")
 local Config = require("./Config")
 local EventScenes = require("./EventScenes")
 local RemoteSchema = require("./RemoteSchema")
+local Serifu = require("./Serifu")
 
 export type Plan = {
 	victory: boolean,
@@ -27,6 +28,8 @@ export type Plan = {
 	speaker: string?,
 	hyojo: RemoteSchema.Hyojo?,
 	serifu: string?,
+	-- 締め台詞の後に続けて出す行（ステージの締め台詞の tsuzuki）。at は決着からその行を送るまでの秒数。無ければ nil
+	tsuzuki: { Tsuzuki }?,
 	title: string,
 	sub: string?,
 	-- 勝敗の表示の前に戦闘画面のまま流す会話（EventScenes.luau のシーン ID）と、流す手順を決める条件。無ければ流さない
@@ -40,6 +43,9 @@ export type Plan = {
 	-- 勝敗の表示からリザルトまでの秒数
 	yoinSeconds: number,
 }
+
+-- 締め台詞の後に続けて出す 1 行。at は決着からその行を送るまでの秒数
+export type Tsuzuki = { at: number, speaker: string, hyojo: RemoteSchema.Hyojo, serifu: string }
 
 export type Stage = {
 	-- ステージ ID（ステージごとの締め台詞 stageShime を引く。省くと引かない）
@@ -82,11 +88,29 @@ Ketchaku.shime = {
 -- 段階の目標の最後の段（Dankai.luau）で勝つステージは、最後の段が済むとすぐ決着に入り、戦闘中の台詞は決着で捨てられるので、
 -- 脱出の成功の一言はここに置く（伊賀2 の新しい配置の灰箱。#159 の PM判断 2026-11-20。本人未承認の仮の文）。
 -- 勝利の会話（kachiKaiwa）のあるステージには置かない（会話が先に決まる）
-export type StageShime = { speaker: string, id: string, hyojo: RemoteSchema.Hyojo }
+--
+-- tsuzuki は、締め台詞の後に続けて出す行（話者は行ごと。どのステージ・どの理由にも書ける。#237 の PM判断 2026-12-02）。
+-- 前の行を読む秒数（戦闘中の台詞と同じ Serifu.battleTime）が過ぎるたびにサーバーが 1 行ずつ送り、勝敗の表示は最後の行を
+-- 出してから、締め台詞が 1 本の時と同じ間（Config.luau の Ketchaku 節の SerifuSeconds）を置いて出す。時間はサーバーが進めるので、
+-- 行を出せなかった時（話者がまだ戦場に着いていない）も、勝敗の表示とリザルトは同じ時刻に進む
+export type ShimeGyo = { speaker: string, id: string, hyojo: RemoteSchema.Hyojo }
+export type StageShime = { speaker: string, id: string, hyojo: RemoteSchema.Hyojo, tsuzuki: { ShimeGyo }? }
 
 Ketchaku.stageShime = {
 	Iga2Shin = {
-		Dasshutsu = { speaker = "KariRei", id = "Iga2ShinDasshutsu", hyojo = "Yorokobi" },
+		-- 令の一言の後に、アトザが次（甲賀の城攻め）へ繋げる（#237。本人 2026-12-02「アトザに喋らせて、風魔は撤退の指示を
+		-- したはずだがコハクが暴走している。あれはコハクじゃない。甲賀の岩爺もおかしかったみたいなセリフを」
+		-- 「次のステージは甲賀の城を攻める感じにする」。文は開発の仮の文）
+		Dasshutsu = {
+			speaker = "KariRei",
+			id = "Iga2ShinDasshutsu",
+			hyojo = "Yorokobi",
+			tsuzuki = {
+				{ speaker = "Atoza", id = "Iga2ShinDasshutsuAtoza1", hyojo = "Ikari" },
+				{ speaker = "Atoza", id = "Iga2ShinDasshutsuAtoza2", hyojo = "Ikari" },
+				{ speaker = "Atoza", id = "Iga2ShinDasshutsuAtoza3", hyojo = "Ikari" },
+			},
+		},
 	},
 } :: { [string]: { [RemoteSchema.ResultReason]: StageShime } }
 
@@ -131,6 +155,30 @@ function Ketchaku.kaiwaSecondsOf(scene: EventScenes.EventScene, joken: EventScen
 	return math.min(EventScenes.durationOf(scene, joken), Config.Ketchaku.KaiwaMax)
 end
 
+-- ステージの締め台詞 shime の後に続ける行を、送る時刻（決着からの秒）とともに並べる。前の行を読む秒数（Serifu.battleTime。
+-- 待ちの無い 1 本の秒数）が過ぎるたびに次の行を送る。2 つ目の値は、続ける行の分だけ勝敗の表示を遅らせる秒数（最後の行の
+-- ほかの全部の行を読む秒数の合計）。続ける行が無ければ nil と 0
+function Ketchaku.tsuzukiOf(shime: StageShime?): ({ Tsuzuki }?, number)
+	local gyo = if shime then shime.tsuzuki else nil
+	if not shime or not gyo or #gyo == 0 then
+		return nil, 0
+	end
+	local result: { Tsuzuki } = {}
+	local nobi = 0
+	local mae = shime.id
+	for _, each in gyo do
+		nobi += Serifu.battleTime(Serifu.textOf(mae) or "")
+		table.insert(result, {
+			at = Config.Ketchaku.SerifuDelay + nobi,
+			speaker = each.speaker,
+			hyojo = each.hyojo,
+			serifu = each.id,
+		})
+		mae = each.id
+	end
+	return result, nobi
+end
+
 -- joken は会話の差し込みを決める条件（出撃しているキャラクター）。会話の無い決着では使わない
 function Ketchaku.planOf(
 	stage: Stage,
@@ -147,6 +195,7 @@ function Ketchaku.planOf(
 	local stageShime = if stageTable then stageTable[reason] else nil
 	local speaker = if stageShime then stageShime.speaker elseif shime then boss else nil
 	local serifu = stageShime or shime
+	local tsuzuki, nobi = Ketchaku.tsuzukiOf(stageShime)
 	local kaiwa = kaiwaOf(stage, victory)
 	if kaiwa then
 		local seconds = Ketchaku.kaiwaSecondsOf(kaiwa, joken)
@@ -168,9 +217,10 @@ function Ketchaku.planOf(
 		speaker = speaker,
 		hyojo = if serifu then serifu.hyojo else nil,
 		serifu = if serifu then serifu.id else nil,
+		tsuzuki = tsuzuki,
 		title = if victory then `{gunName(stage.clan)}勝利！` else haibokuTitle(stage, reason, soloCharacterId),
 		sub = if victory then nil else `{gunName(stage.tekigun)}勝利`,
-		serifuSeconds = if serifu then params.SerifuSeconds else params.NoSerifuSeconds,
+		serifuSeconds = nobi + (if serifu then params.SerifuSeconds else params.NoSerifuSeconds),
 		yoinSeconds = params.YoinSeconds,
 	}
 end
@@ -209,7 +259,7 @@ function Ketchaku.kaiwaSerifuOf(plan: Plan): { EventScenes.Scheduled }
 	return result
 end
 
--- 決着からリザルトまでの出来事の順。締め台詞は KetchakuService が SerifuDelay 秒の後に出す
+-- 決着からリザルトまでの出来事の順。締め台詞は KetchakuService が SerifuDelay 秒の後に出し、続ける行（tsuzuki）は行ごとの at に出す
 function Ketchaku.junjoOf(plan: Plan): { Dekigoto }
 	local result: { Dekigoto } = {}
 	if plan.serifu then
@@ -217,6 +267,9 @@ function Ketchaku.junjoOf(plan: Plan): { Dekigoto }
 			result,
 			{ at = Config.Ketchaku.SerifuDelay, nani = "Serifu", id = plan.serifu, speaker = plan.speaker }
 		)
+	end
+	for _, gyo in plan.tsuzuki or {} do
+		table.insert(result, { at = gyo.at, nani = "Serifu", id = gyo.serifu, speaker = gyo.speaker })
 	end
 	for _, item in Ketchaku.kaiwaSerifuOf(plan) do
 		table.insert(result, { at = item.at, nani = "Kaiwa", id = item.step.id, speaker = item.step.speaker })
