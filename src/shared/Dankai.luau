@@ -116,7 +116,8 @@ export type Tsuiju = {
 	kakomare: boolean?,
 	-- true なら、首領の格の人物。体の反応の入れ物（Combat/ShoUke の newBody）へ、首領の個体と同じく shuryo = true を渡す
 	-- （のけぞりの窓が Hirumi 節の Shuryo になる。#215 の本人の判断 2026-12-02「伊賀1 と伊賀2 で同じアトザの止まりやすさを
-	-- 同じにする」）。書かない人物は上忍の格（Hirumi 節の Jonin）
+	-- 同じにする」）。同じ欄で、無双の最終段の吹き飛びの倍率の種類（MusouFuttobi 節の Shuryo・Jonin）も首領の個体と同じに
+	-- なる（2026-12-02 の値はどちらも 1）。書かない人物は上忍の格（Hirumi 節の Jonin）
 	shuryoKaku: boolean?,
 }
 

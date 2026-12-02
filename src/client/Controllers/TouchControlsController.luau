@@ -657,7 +657,10 @@ local function refresh()
 		me == nil or me.waiting,
 		EventSceneController.isPlaying()
 	)
-	local size = screen.AbsoluteSize
+	-- 大きさは安全な範囲の実際の大きさ（Ui.realSafeAreaSize。いつも出している測る用の ScreenGui）。この画面（screen）の
+	-- AbsoluteSize は、操作ボタンを 1 度も出していない間（最初からゲームパッドで遊ぶスマホ）は実際の大きさにならず、
+	-- スマホの小さい画面がタブレットと判断された（2026-12-02 の Studio の端末の模擬。iphone_14 で 706x600 のまま。#222）
+	local size = Ui.realSafeAreaSize()
 	local touchDevice = TouchControls.isTouchDevice(mode, device)
 	local tabletKonkyo = TouchControls.tabletKonkyoOf(mode, device)
 	local sumaho = SmallScreen.isSumaho(size.X, size.Y, touchDevice, player:GetAttribute(SmallScreen.SUMAHO_ATTRIBUTE))
@@ -832,6 +835,16 @@ function TouchControlsController.start()
 	end
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
 	player:GetAttributeChangedSignal(SmallScreen.SIZE_ATTRIBUTE):Connect(refresh)
+	-- 操作ボタンを出していない間は、この画面の AbsoluteSize が変わらないので、安全な範囲の実際の大きさが変わったときにも
+	-- 決め直す（Ui.onSafeAreaChanged はここで決めた値の変化でも届くので、大きさが変わったときだけ。#222）
+	local mitaOkisa = Ui.realSafeAreaSize()
+	Ui.onSafeAreaChanged(function()
+		local okisa = Ui.realSafeAreaSize()
+		if okisa ~= mitaOkisa then
+			mitaOkisa = okisa
+			refresh()
+		end
+	end)
 
 	-- 指を離した通知を、ボタンの見張りとは別にも受け、押したままにならないようにする
 	UserInputService.TouchEnded:Connect(function(input)
