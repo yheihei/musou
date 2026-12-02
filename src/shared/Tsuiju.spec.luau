@@ -4,6 +4,8 @@ local Characters = require("./Characters")
 local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Gundan = require("./Gundan")
+local Hirumi = require("./Hirumi")
+local Stages = require("./Stages")
 local Stats = require("./Stats")
 local Tsuiju = require("./Tsuiju")
 local testkit = require("@testkit")
@@ -30,7 +32,7 @@ test(
 		expect(ids).toEqual({ "KariRei", "KariYui", "KariAnne", "KariShion", "Atoza" })
 		expect({ hitobito[1].ban, hitobito[2].ban, hitobito[3].ban, hitobito[4].ban }).toEqual({ 1, 2, 3, 4 })
 		expect({ hitobito[5].ban, hitobito[5].tachiBan, hitobito[5].tachiKazu }).toEqual({ 5, 1, 1 })
-		expect(hitobito[5].teigi).toEqual({ id = "Atoza", kyoten = "DasshutsuChi", dan = "Wana" })
+		expect(hitobito[5].teigi).toEqual({ id = "Atoza", kyoten = "DasshutsuChi", dan = "Wana", shuryoKaku = true })
 		expect(Tsuiju.butaiIdOf("Atoza")).toBe("GoeiAtoza")
 		-- 4 人は別々の拠点（令は味方拠点、結は五の砦、餡音は十の砦、紫苑は九の砦）なので、どの拠点も 1 人
 		local kyoten = {}
@@ -1135,6 +1137,32 @@ test(
 		expect(Stats.damage(1, params.Kogeki.Damage, 0)).toBe(params.Kogeki.Damage)
 		expect(params.Kogeki.Reaction).toBe("Flinch")
 		expect(params.Kogeki.Knockback).toBe(0)
+	end
+)
+
+test(
+	"アトザののけぞりの窓は、付いてくる時（伊賀2）と敵軍の首領の時（伊賀1）で同じ値（首領の窓。#215）",
+	function()
+		-- 伊賀1: アトザは敵軍の首領（JoninService が shuryo = true で個体を作り、Hirumi.madoOf(true) を引く）
+		local iga1 = Stages.get("Iga1")
+		expect(iga1 ~= nil and iga1.shuryo.tekigun == "Atoza").toBe(true)
+		local shuryoNoMado = Hirumi.madoOf(true)
+		-- 伊賀2: 人物の定義の欄（shuryoKaku）から同じ関数で引く
+		local mita = 0
+		for _, hito in Tsuiju.narabu(teigi.tsuiju) do
+			local mado = Hirumi.madoOf(Tsuiju.shuryoKakuKa(hito.teigi))
+			if hito.id == "Atoza" then
+				mita += 1
+				expect(Tsuiju.shuryoKakuKa(hito.teigi)).toBe(true)
+				expect(mado).toBe(shuryoNoMado)
+				expect(mado).toBe(Config.Hirumi.Shuryo)
+			else
+				-- 令・結・餡音・紫苑は上忍の窓のまま
+				expect(Tsuiju.shuryoKakuKa(hito.teigi)).toBe(false)
+				expect(mado).toBe(Config.Hirumi.Jonin)
+			end
+		end
+		expect(mita).toBe(1)
 	end
 )
 

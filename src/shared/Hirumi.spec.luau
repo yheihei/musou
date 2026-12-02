@@ -209,6 +209,15 @@ test("首領の強い型（大地割り・衝撃波）だけが明示的に耐�
 	end
 end)
 
+test("のけぞりの窓は、首領の格なら Shuryo、上忍の格なら Jonin（madoOf。#215）", function()
+	expect(Hirumi.madoOf(true)).toBe(Config.Hirumi.Shuryo)
+	expect(Hirumi.madoOf(false)).toBe(Config.Hirumi.Jonin)
+	-- 2 つの窓は別の値（そろえない。首領はのけぞりが短く、合計の上限が早く、踏ん張る間が長い）
+	expect(Config.Hirumi.Shuryo.Byo < Config.Hirumi.Jonin.Byo).toBe(true)
+	expect(Config.Hirumi.Shuryo.Gendo < Config.Hirumi.Jonin.Gendo).toBe(true)
+	expect(Config.Hirumi.Shuryo.Taisei > Config.Hirumi.Jonin.Taisei).toBe(true)
+end)
+
 test("踏ん張る間を貫く攻撃はのけぞらせ、耐える型は貫かない（#108）", function()
 	local params = Config.Hirumi.Jonin
 	local jotai = Hirumi.new()

@@ -46,9 +46,9 @@ export type HannoMotion = {
 	hannoTrack: AnimationTrack?,
 }
 
--- 首領か上忍かで引く、のけぞりの窓の値
+-- 首領か上忍かで引く、のけぞりの窓の値（決まりは Shared.Hirumi の madoOf。Lune のテストからも同じ関数を読む）
 function ShoUke.hirumiOf(shuryo: boolean): Config.HirumiDef
-	return if shuryo then Config.Hirumi.Shuryo else Config.Hirumi.Jonin
+	return Hirumi.madoOf(shuryo)
 end
 
 -- 将の体の反応の入れ物を作る

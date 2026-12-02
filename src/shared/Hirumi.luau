@@ -58,6 +58,13 @@ local Hirumi = {}
 -- 境目ちょうどの合計を、使い切ったとみなす（時刻の足し算の丸めの誤差）
 local EPSILON = 1e-9
 
+-- 首領の格か上忍の格かで引く、のけぞりの窓の値（Config.luau の Hirumi 節）。体の持ち主は、役目から格を決めてここで引く:
+-- 上忍と首領の個体は首領か（JoninService の shuryo）、付いてくる人物は人物の定義の欄（Dankai.luau の tsuiju の
+-- shuryoKaku。Tsuiju.shuryoKakuKa）。同じ人が別のステージで別の役目でも、格が同じなら同じ窓になる（#215）
+function Hirumi.madoOf(shuryo: boolean): Params
+	return if shuryo then Config.Hirumi.Shuryo else Config.Hirumi.Jonin
+end
+
 -- まだ当たりを受けていない状態
 function Hirumi.new(): Jotai
 	return { tsumi = 0, kaisu = 0, akeru = -math.huge, taiseiMade = -math.huge, taoreHajime = nil }

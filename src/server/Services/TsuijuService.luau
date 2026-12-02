@@ -28,7 +28,7 @@
 -- - 攻撃を受けた反応とガードは、上忍と首領の個体と同じ部品を使う（本人の依頼 2026-11-29「普通の敵味方軍団と同じくのけぞったり
 --   吹っ飛んでほしい。ガードしたり、伊賀1 の上忍みたいに動いて。特別扱いの処理はやめて共通化して」。前は体力が減るだけだった）
 --   - 反応（Combat/ShoUke と Combat/Hanno。hannoSuru）: 敵軍の将の型の当たりは、判定のとおりにのけぞる（のけぞりの窓。Hirumi 節の
---     Jonin）・吹き飛ぶ・打ち上がる・倒れて起き上がる。下忍の体の斬りは、単騎の上忍の個体と同じく押し戻すだけ（飛んでいる・
+--     Jonin。首領の格の人物 = 人物の定義の shuryoKaku のアトザは Shuryo。#215）・吹き飛ぶ・打ち上がる・倒れて起き上がる。下忍の体の斬りは、単騎の上忍の個体と同じく押し戻すだけ（飛んでいる・
 --     倒れている間はダメージだけ）。反応の最中は歩かず、型も攻撃も出さず、出している型はやめる。骨の体は被弾の反応の
 --     モーションを流す。飛ばされて奈落へ落ちた体は消して出し直す
 --   - ガード（Combat/Kamae。onTekiKata）: 敵軍の将の個体が型を出し始めたとき、届く距離にいて将の方を向いている人物が 1 回引き
@@ -37,6 +37,11 @@
 --   - 自分の攻撃が当たった相手の見え方も、上忍と首領の個体と同じ当て方へ通す（#215。JoninKotaiService の hitKarada・
 --     shoWoUtsu）。下忍の体は判定の反応と白い光と命中の音、敵軍の将の個体はのけぞらせず押し戻すだけと白い光と命中の音。
 --     与えるダメージ・間隔・とどめを刺さない決まり（Tsuiju.shoHeDamageOf。#214）は変えない
+--   - 上忍と首領の個体と違うまま残す 4 つ（#215 の本人の判断 2026-12-02「今のまま残す」。理由は差のある所に書く）:
+--     ガードの後の反撃を出さない（kamaeYado）/ 受けるダメージは防御 0・下忍の斬りは固定値（ukeYado の ataru・hit）/
+--     敵の無双をガードできない（onTekiKata）/ 敵の大火計・爆破罠を受けない（下の行）
+--   - 敵の大火計・爆破罠は受けない。残す（本人 2026-12-02）: DaikakeiService・BakuhawanaService に人物を対象にする処理が無く、
+--     人物の体力は記録に持つ別の入口（ukeru）。人物のいるステージでは敵が秘計を持ち込まないので、今は見え方に差が出ない
 --   - 体力は記録に持ち、体には持たせない（奈落へ落ちて体を出し直しても戻らない。救出・追従の開始でも回復しない）。体の
 --     Attribute の Tairyoku・TairyokuMax と、名札の下の体力バーに写す
 --   - 上限の HinshiRate 以下になったら、1 人 1 回だけ、フォルダの Attribute（Tsuiju.HINSHI_ATTRIBUTE）に連番と人物を書く
@@ -645,9 +650,10 @@ local function dasu(kiroku: Kiroku, aite: BasePart?, now: number)
 		guardOshi = GuardOshi.new(),
 		hangeki = nil,
 		hone = hone ~= nil,
-		-- 攻撃を受けた反応は、上忍の個体と同じ入れ物（のけぞりの窓・吹き飛び・ダウン・起き上がり。Combat/ShoUke）
+		-- 攻撃を受けた反応は、上忍の個体と同じ入れ物（のけぞりの窓・吹き飛び・ダウン・起き上がり。Combat/ShoUke）。
+		-- 首領の格か（のけぞりの窓が首領の窓か上忍の窓か）は、人物の定義の欄から決める（Tsuiju.shuryoKakuKa。#215）
 		body = ShoUke.newBody(model, humanoid, root, {
-			shuryo = false,
+			shuryo = Tsuiju.shuryoKakuKa(kiroku.hito.teigi),
 			hone = hone,
 			hankei = KARADA_RADIUS,
 			-- 飛ばされて奈落へ落ちた体は消す（次の見直しが出し直す。体力は記録のまま）。
@@ -1194,7 +1200,9 @@ local function kirokuOf(karada: Karada): Kiroku?
 end
 
 -- ガードの構えの動き（Combat/Kamae。上忍の個体と同じ部品）に渡す、人物の体の側の決まり。型を出している間と倒れた後は
--- 構えない（型をキャンセルして構えない。上忍の個体と同じ）。防いだ後の反撃は、型の選び方が上忍の個体と別なので出さない
+-- 構えない（型をキャンセルして構えない。上忍の個体と同じ）。
+-- 防いだ後の反撃は出さない。残す（本人 2026-12-02）: 人物の型の選び方（Tsuiju.kataTsugiOf と kataGakari）が上忍の個体の抽選と
+-- 別で、反撃の型（TekiGuard 節の Charge・固有の無双）を選ぶ入口が無い
 local kamaeYado: Kamae.Yado = {
 	iru = function(mi: Kamae.Mi): boolean
 		local kiroku = kirokuOf(mi :: any)
@@ -1249,6 +1257,8 @@ local function onTekiKata(shoId: string, kataId: string)
 		or not shoRoot
 		or not shoRoot:IsA("BasePart")
 		or StageService.getPhase() ~= "Battle"
+		-- 敵の無双はガードできない（TekiGuard 節の Fusegu の Musou が false）。残す（本人 2026-12-02）: 上忍と首領の個体が
+		-- プレイヤーの奥義を防がないのと同じ表を読む。プレイヤーのガードとは別の決まり
 		or not TekiGuard.fusegeru(params, Kata.kogekiOf(entry.def))
 	then
 		return
@@ -1300,7 +1310,9 @@ local function hannoSuru(kiroku: Kiroku, karada: Karada, hit: ShoUke.Hit)
 		Kamae.yameru(karada, now)
 	end
 	if kekka then
-		kiroku.kataTsugiAt = Hirumi.tsugiKata(ShoUke.hirumiOf(false), kiroku.kataTsugiAt, kekka)
+		-- 踏ん張る間に入った後に次の型を選べるまでの秒も、体の入れ物と同じ窓から引く
+		kiroku.kataTsugiAt =
+			Hirumi.tsugiKata(ShoUke.hirumiOf(Tsuiju.shuryoKakuKa(kiroku.hito.teigi)), kiroku.kataTsugiAt, kekka)
 	end
 end
 
@@ -2194,6 +2206,8 @@ local function matoList(): { EnemyService.TankiMato }
 					if kiroku.karada ~= karada or kiroku.taoreta or StageService.getPhase() ~= "Battle" then
 						return false
 					end
+					-- 下忍の斬りは固定値（防御・士気を掛けない）。残す（本人 2026-12-02）: 人物の体力は守る対象の持ち時間として
+					-- 記録に持つ値で、将の Stats（防御・士気）を持たない。減り方は Tsuiju 節の Tairyoku で決める
 					ukeru(kiroku, Config.Tsuiju.Tairyoku.TekiHeiDamage, "TekiHei")
 					Vfx.hit(karada.model)
 					hannoSuru(kiroku, karada, { reaction = "Flinch", origin = origin, force = 0, dakeIfBusy = true })
@@ -2228,7 +2242,7 @@ local GOEI_AITE: JoninKotaiService.GoeiAite = {
 		return targets
 	end,
 	-- 敵軍の将の型の当たり。威力は防御で軽減せず（下忍の体と同じ Stats.damage の防御 0）、守る人物への倍率（Tsuiju.shoDamageOf）を
-	-- 掛けて体力を減らし、判定の反応（のけぞり・吹き飛ばし・打ち上げ）をそのまま体に始める。囲まれている人物が下限で減らない
+	-- 掛けて体力を減らし（防御 0 は残す。本人 2026-12-02: 上の下忍の斬りと同じ理由で、人物は将の Stats を持たない）、判定の反応（のけぞり・吹き飛ばし・打ち上げ）をそのまま体に始める。囲まれている人物が下限で減らない
 	-- ときも、反応は起こす
 	hit = function(
 		ref: Instance,

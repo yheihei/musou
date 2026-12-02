@@ -51,6 +51,13 @@ export type Kouho = {
 	ikiteiru: boolean,
 }
 
+-- 人物の定義 teigi が首領の格か（Dankai.luau の tsuiju の shuryoKaku）。体の反応の入れ物を作るとき（Combat/ShoUke の
+-- newBody の shuryo）と、のけぞりの窓を引くとき（ShoUke.hirumiOf = Hirumi.madoOf）に、上忍と首領の個体の jonin.shuryo と
+-- 同じ所へ渡す（#215。人物 ID・ステージ ID では決めない）
+function Tsuiju.shuryoKakuKa(teigi: Dankai.Tsuiju): boolean
+	return teigi.shuryoKaku == true
+end
+
 -- 段の表の tsuiju から、人物の並びを作る。並びの番号は書いた順、拠点での順番は同じ拠点の中で書いた順
 function Tsuiju.narabu(list: { Dankai.Tsuiju }?): { Hito }
 	local kazu: { [string]: number } = {}

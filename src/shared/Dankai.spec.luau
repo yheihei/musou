@@ -977,7 +977,7 @@ test(
 			{ id = "KariAnne", kyoten = "Toride10", seiatsu = "Toride10", kakomare = true },
 			{ id = "KariShion", kyoten = "Toride9", seiatsu = "Toride9", kakomare = true },
 			-- アトザは、岩爺 3 人が出た時（罠の段が済んだ時）に付く（#202。前は罠の将を 1 人倒した段）
-			{ id = "Atoza", kyoten = "DasshutsuChi", dan = "Wana" },
+			{ id = "Atoza", kyoten = "DasshutsuChi", dan = "Wana", shuryoKaku = true },
 		})
 		local kyoten = kyotenOf("Iga2Shin") :: { [string]: boolean }
 		local kyushutsu = (Dankai.danOf("Iga2Shin", "Kyushutsu") :: Dankai.Dan).joken.kyotenList :: { string }
