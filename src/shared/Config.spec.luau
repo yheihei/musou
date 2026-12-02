@@ -68,6 +68,7 @@ local SNAPSHOT = {
 		},
 		TsuyosaKumi = {
 			Oite = { MaxHealth = 1.5, Attack = 1.5 },
+			Doko = { MaxHealth = 0.56 },
 		},
 		MikatagunScale = 0.9,
 		DefenseHalf = 100,

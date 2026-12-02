@@ -187,6 +187,13 @@ test(
 		local gen = Stats.npcBaseOf(false, "KariGanziGen1", "Oite")
 		expect(gen.MaxHealth).toBeNear(jonin.MaxHealth * 1.5 * 1.5, 1e-9)
 		expect(gen.Attack).toBeNear(jonin.Attack * 1.5, 1e-9)
+		-- 同行する首領の組は体力だけ（#228。1500 × 0.56 = 840）。組の無い首領は役目の値のまま
+		local shuryo = Config.Stats.Shuryo
+		local doko = Stats.npcBaseOf(true, "Hayate", "Doko")
+		expect(doko.MaxHealth).toBeNear(840, 1e-9)
+		expect(doko.Attack).toBe(shuryo.Attack)
+		expect(doko.Defense).toBe(shuryo.Defense)
+		expect(Stats.npcBaseOf(true, "Hayate")).toEqual(shuryo)
 		-- 組の項目は能力値の名前で、倍率は正の数
 		for kumi, komoku in Config.Stats.TsuyosaKumi do
 			for name, bairitsu in komoku do

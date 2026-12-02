@@ -71,6 +71,10 @@ export type Stage = {
 	-- 同行」）。首領のまま（倒れたら味方軍の首領の撃破で敗北のまま）で、とどまる範囲がリーダーの近くへ動く。本陣の守備の
 	-- 部隊は本陣に残る。壁と閉じた門を越えては動かさない（TsuijuService が進める）
 	shuryoDoko: boolean?,
+	-- 首領の強さの組（Config.luau の Stats 節の TsuyosaKumi の組の名前。#228）。部隊の tsuyosa（Haichi.luau）と同じ仕組みで、
+	-- このステージに出る首領の基本の能力値に組の倍率が掛かる（Jonin.entriesOf）。人物でなくステージに書くので、同じ人物の
+	-- ほかのステージの値は変わらない。省いた軍は 1 倍
+	shuryoTsuyosa: { mikatagun: string?, tekigun: string? }?,
 	-- 敵軍に予備兵を持たせないか（#159 の PM判断 2026-11-21、本人「敵の兵力はかなり多くしつつ、イベント以外で
 	-- 再出撃しない」）。true のステージでは、敵軍の軍団は開始時も段の効果で出たときも予備兵 0（将の再起・増援なし）。
 	-- 拠点の守備は伊賀1 と同じく無償で補充される（本人 2026-11-21 夜「無限に出てほしい。じゃないと落とせない」）。
@@ -272,6 +276,8 @@ local definitions: { [string]: Stage } = {
 		tekiHojuNashi = true,
 		-- 首領ハヤテは本陣にとどまらず、リーダーに付いて救出へ行く
 		shuryoDoko = true,
+		-- 同行するハヤテの体力の上限は、付いてくる 4 人（600）より少し上（#228。倍率は Config.luau の Stats 節の TsuyosaKumi）
+		shuryoTsuyosa = { mikatagun = "Doko" },
 		-- 付いてくる 4 人（令・結・餡音・紫苑）と、終盤に加わるアトザに、兵 40 ずつの部隊を付ける（補充なし。プレイヤーが
 		-- 近くにいる間だけ戦う）。アトザの部隊は、アトザが付くまで両軍総兵力に数えない（Tsuiju.debanMaeKa。#200）
 		goeiButai = true,

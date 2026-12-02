@@ -242,6 +242,50 @@ test(
 	end
 )
 
+test(
+	"首領の強さの組はステージから引く。伊賀2 の同行するハヤテの体力の上限は 756（令たち 600 の 1.26 倍）で、ほかのステージのハヤテと敵軍の首領は変わらない（#228）",
+	function()
+		local scale = Config.Stats.MikatagunScale
+		local shuryoMax = Config.Stats.Shuryo.MaxHealth
+		for stageId, stage in Stages.definitions do
+			local haichi = Haichi.get(stageId)
+			if not haichi then
+				continue
+			end
+			-- ステージに書いた組は Config の表にある
+			for _, kumi in (stage.shuryoTsuyosa or {}) :: { [string]: string } do
+				expect(Config.Stats.TsuyosaKumi[kumi] ~= nil).toBe(true)
+			end
+			for _, e in Jonin.entriesOf(haichi, stage) do
+				if not e.shuryo then
+					continue
+				end
+				local shuryo = Jonin.new(e, { x = 0, z = 0 })
+				if stageId == "Iga2Shin" and e.gun == "Mikatagun" then
+					expect(e.id).toBe("Hayate")
+					expect(e.tsuyosa).toBe("Doko")
+					expect(shuryo.stats.MaxHealth).toBeNear(756, 1e-9)
+					expect(shuryo.health).toBe(shuryo.stats.MaxHealth)
+					-- 付いてくる人物より少し強い（本人 2026-12-02）。攻撃と防御は首領のまま
+					local hito = Config.Tsuiju.Tairyoku.Max
+					expect(shuryo.stats.MaxHealth > hito and shuryo.stats.MaxHealth < hito * 1.5).toBe(true)
+					expect(shuryo.stats.Attack).toBeNear(Config.Stats.Shuryo.Attack * scale, 1e-9)
+					expect(shuryo.stats.Defense).toBeNear(Config.Stats.Shuryo.Defense * scale, 1e-9)
+					-- 組は配置の組として残り、求め直しても戻らない（setTsuyosa の nil）
+					Jonin.setTsuyosa(shuryo, nil)
+					expect(shuryo.stats.MaxHealth).toBeNear(756, 1e-9)
+				else
+					expect(e.tsuyosa).toBe(nil)
+					expect(shuryo.stats.MaxHealth).toBeNear(
+						shuryoMax * (if e.gun == "Mikatagun" then scale else 1),
+						1e-9
+					)
+				end
+			end
+		end
+	end
+)
+
 test("味方軍の上忍と首領は人数で体力が変わらない", function()
 	local mikata = Jonin.new(
 		{ id = "Hayate", gun = "Mikatagun", butai = nil, shuryo = true, kyoten = "MikataHonjin" },
@@ -482,6 +526,8 @@ test(
 			KariOite3 = "Oite",
 			KariMugen1 = "Oite",
 			KariMugen2 = "Oite",
+			-- 同行する首領の組（ステージの shuryoTsuyosa。#228）
+			Hayate = "Doko",
 		})
 		for _, id in { "KariSakuya", "KariKohaku", "KariSakuyaAto", "KariKohakuAto", "KariGanzi" } do
 			expect(iru[id]).toBe(true)
