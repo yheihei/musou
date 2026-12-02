@@ -718,7 +718,7 @@ test(
 )
 
 test(
-	"待ちが全部 最終離脱と討ち取りでいっぱいなら、一般の台詞は入れず、最終離脱と討ち取りは上限を超えて末尾へ入れる",
+	"待ちが全部 最終離脱と討ち取りでいっぱいなら、一般の台詞は入れず、最終離脱と討ち取りは上限を超えて入れる（最終離脱は末尾、討ち取りは先に待っている討ち取りの次）",
 	function()
 		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<{ speaker: string, id: string }>
 		TaihiSerifu.ireru(queue, gyo("Aun", "Iga1B12"), 3)
@@ -737,13 +737,25 @@ test(
 		expect(saigo).toBe(0)
 		TaihiSerifu.ireru(queue, gyo("Jin", "Uchitori"))
 		expect(idsOf(queue.items)).toEqual({ "Uchitori", "Uchitori", "Iga1B12", "Iga1B13", "SaigoFuma1" })
+		-- いっぱい（上限 5）のまま届いても同じ位置: 最終離脱は末尾、討ち取りは先に待っている討ち取りの次（末尾ではない）
+		TaihiSerifu.ireru(queue, gyo("ShikenJonin3", "SaigoIga1"), 5)
+		TaihiSerifu.ireru(queue, gyo("Jin", "Uchitori"), 5)
+		expect(idsOf(queue.items)).toEqual({
+			"Uchitori",
+			"Uchitori",
+			"Uchitori",
+			"Iga1B12",
+			"Iga1B13",
+			"SaigoFuma1",
+			"SaigoIga1",
+		})
 		-- 上限より減れば、一般の台詞はまたふだんどおり入る
 		local generation = 0
 		for _ = 1, 3 do
 			Serifu.nextOf(queue, generation)
 		end
 		TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B15"))
-		expect(idsOf(queue.items)).toEqual({ "Iga1B13", "SaigoFuma1", "Iga1B15" })
+		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Iga1B13", "SaigoFuma1", "SaigoIga1", "Iga1B15" })
 	end
 )
 
@@ -931,6 +943,15 @@ test(
 		expect(TaihiSerifu.ichi(saki, gyo("Aun", "Iga1B12"))).toBe(3)
 		expect(TaihiSerifu.ichi(saki, gyo("Aun", "TaihiAun1"))).toBe(nil)
 		expect(TaihiSerifu.ichi(saki, gyo("Jin", "Uchitori"))).toBe(1)
+		-- 待ちが台本の行と目標の指示でいっぱい（上限 3）でも、討ち取りは末尾でなく先頭へ入る。最終離脱は末尾のまま
+		local ippai = Serifu.newBattleQueue() :: Serifu.BattleQueue<Gyo>
+		for _, line in { gyo("Atoza", "Iga1B31"), gyo("Atoza", "Iga1B32"), gyo("Atoza", "MokuhyoAtoza") } do
+			TaihiSerifu.ireru(ippai, line, 3)
+		end
+		local _, hazushita = TaihiSerifu.ireru(ippai, gyo("Aun", "Iga1B12"), 3)
+		expect(hazushita).toBe(0)
+		TaihiSerifu.ireru(ippai, gyo("Jin", "Uchitori"), 3)
+		expect(idsOf(ippai.items)).toEqual({ "Uchitori", "Iga1B31", "Iga1B32", "MokuhyoAtoza", "Iga1B12" })
 		-- 追い越すのは討ち取りだけ（ほかの台詞を見分ける印は討ち取りにだけ立つ）
 		expect(TaihiSerifu.isUchitori("Uchitori")).toBe(true)
 		for _, id in { "Iga1B12", "TaihiAun1", "MokuhyoAtoza", "Iga1B31", "ShikenTsujo" } do
