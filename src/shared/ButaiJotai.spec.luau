@@ -2668,3 +2668,46 @@ test("付いてくる人物の部隊の表示名は「{人物の名前}の隊」
 	expect(ButaiJotai.goeiNameOf("令")).toBe("令の隊")
 	expect(ButaiJotai.goeiNameOf("令") == ButaiJotai.zoenNameOf("令")).toBe(false)
 end)
+
+test(
+	"付いてくる人物が率いる部隊の詳細は、部隊の様子をそのまま書く。軍団の札や再出撃の文は出ない（#216）",
+	function()
+		-- 人物は上忍と同じ形でミニマップに載るので、詳細の2段の候補にもなる。人物の部隊は Attribute の Jonin も軍団の
+		-- Attribute も持たない（帳簿の外）ので、上忍の様子（3つ目の引数）は nil で読む
+		local function shosai(over: Settei, aite: Settei?): ButaiJotai.Shosai
+			local butai: Settei = { DisplayName = ButaiJotai.goeiNameOf("令"), Heisu = 40, Shiki = 100 }
+			for name, value in over do
+				butai[name] = value
+			end
+			local yonda = ButaiJotai.shosaiInputOf(
+				"GoeiKariRei",
+				attributesOf(butai),
+				nil,
+				if aite then attributesOf(aite) else nil,
+				NOW
+			) :: ButaiJotai.ShosaiInput
+			return ButaiJotai.shosaiOf(yonda)
+		end
+		local shingun = shosai({ Jotai = "Shingun", Ikisaki = "五の砦" })
+		expect(shingun.name).toBe(`{ButaiJotai.CHUMOKU_MARK} 令の隊`)
+		expect(shingun.jotai).toBe("進軍 → 五の砦")
+		expect(shingun.heisu).toBe("兵力 40")
+		expect(shingun.shiki).toBe("士気 100")
+		expect(shingun.fuda).toBe(nil)
+		local kosen = shosai({ Jotai = "Kosen", Kosen = "Teki1", Heisu = 31 }, { DisplayName = "幻夢" })
+		expect(kosen.jotai).toBe("交戦 vs 幻夢")
+		expect(kosen.heisu).toBe("兵力 31")
+		expect(kosen.fuda).toBe(nil)
+		local taiki = shosai({ Jotai = "Taiki" })
+		expect(taiki.jotai).toBe("待機")
+		expect(taiki.fuda).toBe(nil)
+		-- 部隊が全滅した後の人物は、部隊を失った上忍と同じ書き方
+		local nashi = ButaiJotai.joninShosaiOf(
+			ButaiJotai.joninShosaiInputOf("KariRei", attributesOf({ DisplayName = "令", Health = 300 })) :: ButaiJotai.JoninShosaiInput
+		)
+		expect(nashi.name).toBe(`{ButaiJotai.CHUMOKU_MARK} 令`)
+		expect(nashi.jotai).toBe("待機")
+		expect(nashi.shiki).toBe(ButaiJotai.BUTAI_NASHI)
+		expect(nashi.fuda).toBe(nil)
+	end
+)
