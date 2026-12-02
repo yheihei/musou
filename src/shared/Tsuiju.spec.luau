@@ -344,6 +344,46 @@ test(
 )
 
 test(
+	"人物は味方軍の将と同じ形で載る。出番の前は載らず、倒れたら体力 0（将と同じく印が消える）（#216）",
+	function()
+		local max = params.Tairyoku.Max
+		local ichi = { x = 12, z = -34 }
+		-- 囲まれている人物は、助けられる前から載る（位置・体力・率いる部隊）
+		expect(Tsuiju.shoOf(true, false, false, 120, ichi, "GoeiKariRei")).toEqual({
+			x = 12,
+			z = -34,
+			health = 120,
+			maxHealth = max,
+			butai = "GoeiKariRei",
+		})
+		-- 部隊を付けないステージと、部隊が全滅した後は、部隊を持たない将の形
+		local nashi = Tsuiju.shoOf(true, true, false, 120, ichi, nil) :: Tsuiju.Sho
+		expect(nashi.butai).toBe(nil)
+		-- 駆けつける人物（アトザ）は、付くまで載らない（到着を待っている将と同じ）
+		expect(Tsuiju.shoOf(nil, false, false, max, ichi, nil)).toBe(nil)
+		expect((Tsuiju.shoOf(nil, true, false, max, ichi, nil) :: Tsuiju.Sho).health).toBe(max)
+		-- 位置がまだ無い（体を出す前）なら載らない
+		expect(Tsuiju.shoOf(true, false, false, max, nil, nil)).toBe(nil)
+		-- 倒れた人物は体力 0（クライアントは体力が 0 以下の将を描かない）
+		expect((Tsuiju.shoOf(true, true, true, 0, ichi, nil) :: Tsuiju.Sho).health).toBe(0)
+		expect((Tsuiju.shoOf(true, true, true, 5, ichi, nil) :: Tsuiju.Sho).health).toBe(0)
+		-- 伊賀2 の新しい配置の人物の出撃直後。囲まれている 4 人だけが載り、頭文字は 1 人ずつ違う
+		local noru: { string } = {}
+		local moji: { [string]: boolean } = {}
+		for _, hito in teigi.tsuiju :: { Dankai.Tsuiju } do
+			if Tsuiju.shoOf(hito.kakomare, false, false, max, ichi, nil) then
+				table.insert(noru, hito.id)
+			end
+			local initial = Characters.initialOf(hito.id)
+			expect(utf8.len(initial)).toBe(1)
+			expect(moji[initial]).toBe(nil)
+			moji[initial] = true
+		end
+		expect(noru).toEqual({ "KariRei", "KariYui", "KariAnne", "KariShion" })
+	end
+)
+
+test(
 	"囲まれている間の時間の減りは、端数を持ち越して整数で減り、止まった時間では減らない（#199）",
 	function()
 		local heruByo = params.Kakomare.HeruByo

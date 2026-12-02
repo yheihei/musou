@@ -454,8 +454,11 @@ test(
 			["src/server/Services/JoninKotaiService.luau"] = { "Appearance.setNameTagText(model, jonin.displayName)" },
 			-- 部隊名（交戦の相手と迎え撃つ相手の名前にもなる）は、部隊の軍で同じ規則から決める
 			["src/server/Services/ButaiService.luau"] = { "Characters.senjoNameOf(spec.jonin, spec.gun, false)" },
-			-- ミニマップの部隊を失った上忍の詳細が読む名前
-			["src/server/Services/JoninService.luau"] = { 'instance:SetAttribute("DisplayName", jonin.displayName)' },
+			-- ミニマップの部隊を失った上忍の詳細が読む名前（将の Attribute を書く 1 つの入口 kakuSho へ、上忍のデータの名前を渡す。#216）
+			["src/server/Services/JoninService.luau"] = {
+				"\t\tjonin.id,\n\t\tjonin.displayName,\n",
+				'instance:SetAttribute("DisplayName", displayName)',
+			},
 			-- 秘計の知らせの使い手の名前。プレイヤーは表示名のまま
 			["src/server/Services/HikeiService.luau"] = {
 				"return if jonin then jonin.displayName else user",

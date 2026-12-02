@@ -75,6 +75,11 @@
 -- - NPC の体では Animate が動かないので、骨の体には待機と走りをサーバーが流し、歩きの加速と減速を寄せる（上忍の個体と同じ。
 --   JoninKarada.idoOf・yoseSakiOf、KaradaIdo.yose）
 -- - 奈落へ落ちた体は消して、次の見直しで出し直す
+-- - ミニマップと詳細には、味方軍の将と同じ形で載せる（#216 の PM判断 2026-12-01「味方の将と同じ決まりでミニマップに出す。
+--   人物専用の描き方を足さず、将の入口に人物を通す」）。見直しのたびに、上忍と首領と同じ ReplicatedStorage.Jonin へ位置・
+--   体力・軍・率いる部隊を書く（noseSho。決まりは Tsuiju.shoOf、置き場は JoninService.noseru）。クライアントは上忍と同じ丸と
+--   頭文字（Characters.initialOf）で描く。出番の前（付く前のアトザ）は載せず、倒れた人物は体力 0 で将と同じく印が消える。
+--   ステージ ID では分けない
 --
 -- 窓口
 -- - DumpTsuiju で、人物ごとの状態・位置・追っている相手・直接移した回数・体力と被ダメージの出どころを JSON で返す
@@ -304,10 +309,11 @@ local function kesu(kiroku: Kiroku)
 	end
 end
 
--- 全員の体を消して、記録を空にする
+-- 全員の体を消して、記録を空にする（将と同じ形で載せた分も外す）
 local function katazukeru()
 	for _, kiroku in kirokuList do
 		kesu(kiroku)
+		JoninService.orosu(kiroku.hito.id)
 	end
 	kirokuList = {}
 	stageId = nil
@@ -1818,6 +1824,40 @@ local function nafuda(kiroku: Kiroku, karada: Karada)
 	end
 end
 
+-- 人物を、味方軍の将と同じ形でミニマップと詳細へ載せる（#216。載せるかと値は Tsuiju.shoOf、置き場は上忍と首領と同じ
+-- JoninService）。位置は体の今の位置（体が無ければ最後にいた位置）、率いる部隊は残っている間だけ。載せない間は外す
+local function noseSho(kiroku: Kiroku)
+	local id = kiroku.hito.id
+	local karada = kiroku.karada
+	local ichi = kiroku.saigoIchi
+	if karada then
+		local position = karada.root.Position
+		ichi = { x = position.X, z = position.Z }
+	end
+	local butaiId = kiroku.butai
+	local sho = Tsuiju.shoOf(
+		kiroku.hito.teigi.kakomare,
+		kiroku.tsuiju,
+		kiroku.taoreta,
+		kiroku.health,
+		ichi,
+		if butaiId and ButaiService.get(butaiId) then butaiId else nil
+	)
+	if not sho then
+		JoninService.orosu(id)
+		return
+	end
+	local character = Characters.get(id)
+	JoninService.noseru(id, {
+		displayName = Tsuiju.nameTagOf(if character then character.displayName else id),
+		gun = GUN,
+		position = { x = sho.x, z = sho.z },
+		health = sho.health,
+		maxHealth = sho.maxHealth,
+		butai = sho.butai,
+	})
+end
+
 local function dokoSusumeru(aite: BasePart?, now: number)
 	local id = stageId
 	if not id or not Stages.shuryoDokoKa(id) or StageService.getPhase() ~= "Battle" then
@@ -1958,6 +1998,7 @@ local function minaosu(now: number)
 		if karada then
 			nafuda(kiroku, karada)
 		end
+		noseSho(kiroku)
 	end
 end
 

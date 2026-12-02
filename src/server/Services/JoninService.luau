@@ -42,6 +42,11 @@
 -- - 上忍と首領ごとに ReplicatedStorage.Jonin の下へキャラクター ID の名前で Configuration を置き、Attribute で
 --   位置（Position。Vector2 の X と Y にワールドの X と Z）・体力（Health・MaxHealth）・軍（Gun）・
 --   率いる部隊（Butai）・首領か（Shuryo）・名前（DisplayName）・個体として出ているか（Kotai）をクライアントへ複製する
+-- - 上忍と首領でない将（付いてくる人物。TsuijuService）も、同じフォルダへ同じ形の Attribute で載せる（noseru・orosu。#216 の
+--   PM判断 2026-12-01「味方の将と同じ決まりでミニマップに出す。人物専用の描き方を足さず、将の入口に人物を通す」）。
+--   クライアントは上忍と見分けず、ミニマップの丸と頭文字・縁・詳細の2段の候補を同じ決まりで出す。載せられるのは出撃から
+--   片付け（決着・ロビーへの戻り）までで、片付けでは上忍と首領と一緒に消える。同じ ID の上忍か首領（着く前も）がいる出撃では
+--   載せない（伊賀1 の敵首領のアトザ）。データ（joninList）には入れないので、交戦・軍団・方針の判断には加わらない
 -- - 部隊を失った上忍（#102）は、HoshinService が決めた拠点へ、つながりの道に沿って歩く（walkToKyoten。瞬間移動しない）。
 --   個体が出ていなければデータの位置を上忍の歩く速さで経由点に沿って進める。出ていれば、戻る位置（homeOf）を次の経由点へ
 --   向けて KIKAN_LEAD 先の点にして個体に歩かせ（追いかける範囲を個体のそばに保つ）、経由点に 0.5 秒で歩く距離まで近づいたら
@@ -185,6 +190,17 @@ type Poison = {
 
 local JoninService = {}
 
+-- 上忍と首領でない将（付いてくる人物）を、上忍と同じ形で載せるときの様子（noseru。#216）
+export type Noseru = {
+	displayName: string,
+	gun: Gun.Gun,
+	position: Jonin.Point,
+	health: number,
+	maxHealth: number,
+	-- 率いている部隊の ID（無ければ nil）
+	butai: string?,
+}
+
 -- 上忍と首領の Attribute を置くフォルダ（ReplicatedStorage の下）の名前
 JoninService.FOLDER = "Jonin"
 
@@ -210,6 +226,8 @@ local kotaiOf: { [string]: boolean } = {}
 local poisonOf: { [string]: Poison } = {}
 -- 無敵が切れる時刻（os.clock）。はめの無双の判定の終わりまで（#108）
 local mutekiMade: { [string]: number } = {}
+-- 上忍と首領でない将（付いてくる人物）を載せられる間か（出撃から片付けまで）と、載せているキャラクター ID（noseru。#216）
+local nose = { dekiru = false, id = {} :: { [string]: boolean } }
 -- キャラクター ID から引く、差し替えた目的地を返す関数（秘計の挑発で誘い出された上忍など）
 local overrideOf: { [string]: () -> Jonin.Point? } = {}
 -- 差し替えを外した後、率いる部隊へ歩いて戻る途中の上忍のキャラクター ID
@@ -354,23 +372,71 @@ function JoninService.list(): { Jonin.Jonin }
 	return table.clone(joninList)
 end
 
--- 今の状態を Attribute に書いてクライアントへ複製する
-local function publish(jonin: Jonin.Jonin)
-	local state = folder:FindFirstChild(jonin.id)
+-- 将 id の様子を置く Configuration（無ければ作る）に、クライアントが将を描くのに読む Attribute を書く。上忍と首領（publish）も、
+-- 上忍と首領でない将（noseru）も、ここを通る（形を 1 つにする。#216）
+local function kakuSho(
+	id: string,
+	displayName: string,
+	gun: Gun.Gun,
+	shuryo: boolean,
+	butai: string?,
+	position: Jonin.Point,
+	health: number,
+	maxHealth: number
+): Instance
+	local state = folder:FindFirstChild(id)
 	if not state then
 		local created = Instance.new("Configuration")
-		created.Name = jonin.id
+		created.Name = id
 		created.Parent = folder
 		state = created
 	end
 	local instance = state :: Instance
-	instance:SetAttribute("DisplayName", jonin.displayName)
-	instance:SetAttribute("Gun", jonin.gun)
-	instance:SetAttribute("Shuryo", jonin.shuryo)
-	instance:SetAttribute("Butai", jonin.butai)
-	instance:SetAttribute("Position", Vector2.new(jonin.position.x, jonin.position.z))
-	instance:SetAttribute("Health", jonin.health)
-	instance:SetAttribute("MaxHealth", jonin.stats.MaxHealth)
+	instance:SetAttribute("DisplayName", displayName)
+	instance:SetAttribute("Gun", gun)
+	instance:SetAttribute("Shuryo", shuryo)
+	instance:SetAttribute("Butai", butai)
+	instance:SetAttribute("Position", Vector2.new(position.x, position.z))
+	instance:SetAttribute("Health", health)
+	instance:SetAttribute("MaxHealth", maxHealth)
+	return instance
+end
+
+-- 上忍と首領でない将 id（付いてくる人物。TsuijuService）を、上忍と同じ形で載せる（#216）。載せたか。出撃から片付けまでの
+-- 間だけ載せられ、同じ ID の上忍か首領（着く前も）がいる出撃では載せない（書き手を 1 つにする）。呼ぶたびに今の様子で書き直す
+function JoninService.noseru(id: string, sho: Noseru): boolean
+	if not nose.dekiru or find(id) or tochakuMachi[id] then
+		return false
+	end
+	nose.id[id] = true
+	kakuSho(id, sho.displayName, sho.gun, false, sho.butai, sho.position, sho.health, sho.maxHealth)
+	return true
+end
+
+-- noseru で載せた将 id を外す（載せていなければ何もしない）
+function JoninService.orosu(id: string)
+	if not nose.id[id] then
+		return
+	end
+	nose.id[id] = nil
+	local state = folder:FindFirstChild(id)
+	if state and not find(id) then
+		state:Destroy()
+	end
+end
+
+-- 今の状態を Attribute に書いてクライアントへ複製する
+local function publish(jonin: Jonin.Jonin)
+	local instance = kakuSho(
+		jonin.id,
+		jonin.displayName,
+		jonin.gun,
+		jonin.shuryo,
+		jonin.butai,
+		jonin.position,
+		jonin.health,
+		jonin.stats.MaxHealth
+	)
 	instance:SetAttribute("Kotai", kotaiOf[jonin.id] == true)
 	-- 部隊を失った上忍の状態・理由・合流先（#102・#119）
 	local stranded = jonin.butai == nil
@@ -1269,12 +1335,16 @@ local function clear()
 	table.clear(tsuigekiKogekiOf)
 	table.clear(atozusariOf)
 	table.clear(atozusariOwariOf)
+	nose.dekiru = false
+	table.clear(nose.id)
 	folder:ClearAllChildren()
 end
 
 -- 出撃したステージの配置から上忍と首領を作る。配置の構成が無いステージでは作らない
 local function onStarted(info: StageService.StartInfo)
 	clear()
+	-- 上忍と首領でない将は、配置の構成の無いステージでも載せられる
+	nose.dekiru = true
 	startedAt = os.clock()
 	hidame.hajime = startedAt
 	table.clear(hidame.kiroku)

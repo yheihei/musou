@@ -682,4 +682,33 @@ function Tsuiju.hinshiKa(health: number): boolean
 	return health > 0 and health <= params.Max * params.HinshiRate
 end
 
+-- 味方軍の将と同じ形でクライアントへ載せる人物の様子（#216 の PM判断 2026-12-01「味方の将と同じ決まりでミニマップに出す。
+-- 人物専用の描き方を足さず、将の入口に人物を通す」。TsuijuService が JoninService.noseru へ渡し、上忍と首領と同じ
+-- ReplicatedStorage.Jonin の Attribute になる）。載せない間は nil。決まりは将と同じで、ステージでは分けない
+-- - 出番の前（debanMaeKa。戦の途中で駆けつける人物が付くまで）は載せない（到着を待っている将が載らないのと同じ）
+-- - 位置 ichi（体の位置。体が無ければ最後にいた位置）がまだ無ければ載せない
+-- - 倒れた人物は体力 0 で載せる（体力が 0 以下の将は、クライアントが点も頭文字も出さない）
+-- - butai は率いている部隊の ID（部隊を付けないステージと、全滅して外れた後は nil。部隊を失った将と同じ扱いになる）
+export type Sho = { x: number, z: number, health: number, maxHealth: number, butai: string? }
+
+function Tsuiju.shoOf(
+	kakomare: boolean?,
+	tsuiju: boolean,
+	taoreta: boolean,
+	health: number,
+	ichi: Point?,
+	butai: string?
+): Sho?
+	if not ichi or Tsuiju.debanMaeKa(kakomare, tsuiju) then
+		return nil
+	end
+	return {
+		x = ichi.x,
+		z = ichi.z,
+		health = if taoreta then 0 else math.max(health, 0),
+		maxHealth = Config.Tsuiju.Tairyoku.Max,
+		butai = butai,
+	}
+end
+
 return Tsuiju
