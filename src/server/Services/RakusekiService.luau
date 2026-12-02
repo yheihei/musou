@@ -19,7 +19,8 @@
 -- - 効果時間は Config.luau の Hikei 節の Duration.Rakuseki。過ぎるかステージが終わったら、岩を消して区間を戻す。
 --   同じ区間でほかの岩が同じ軍の兵站線を切っていれば、その軍の兵站線は切ったままにする
 -- - 岩を試合の終わり（決着・出撃し直し・ロビーへの戻り）まで残す設定（#114 の PM判断 2026-10-21 20:03 の比べる設定を、
---   22:25 の PM判断で既定の入にした）。使う間は、Config.luau の Rakuseki 節の Eizoku.Chiten に書いた地点の岩を、期限なしの効果にする。残すかは岩を落とした順に
+--   22:25 の PM判断で既定の入にした）。使う間は、どの区画のどの地点の岩も、期限なしの効果にする（Config.luau の Rakuseki 節の
+--   Eizoku.Hazusu に区画ごとに書いた地点の岩だけは残さない。#223 の PM判断 2026-12-01）。残すかは岩を落とした順に
 --   決め（Rakuseki.kimeru）、塞ぐと区間の両端がほかのつながりでつながらない地点（一本道）と、残している岩（岩はどちらの軍の
 --   移動も止めるので、どちらの軍が落とした岩も）と合わせて両端が切れる岩（分断）は残さずに今までの秒で消す。
 --   既定は Rakuseki 節の Eizoku.Enabled（入）。
@@ -146,7 +147,7 @@ local miokuriSaikin: { { [string]: any } } = {}
 -- 残さない理由の文（窓口の返り値）
 local RIYU_TEXT: { [Rakuseki.Riyu]: string } = {
 	Settei = "比べる設定が切",
-	Taishogai = "区画の残してよい地点に無い",
+	Taishogai = "区画の残さない地点（Eizoku.Hazusu）に書いてある",
 	Ipponmichi = "一本道。塞ぐと区間の両端がつながらない",
 	Bundan = "残している岩（どちらの軍が落とした岩も）と合わせると、区間の両端がつながらない",
 }
@@ -174,14 +175,28 @@ local function isEizoku(): boolean
 	return Config.Rakuseki.Eizoku.Enabled
 end
 
--- 出撃しているステージの区画と、その区画の残してよい地点。出撃していなければ区画は nil で、地点は空
-local function taishoNow(): ({ string }, string?)
+-- 出撃しているステージの区画と、その区画の残さない地点（Config の Eizoku.Hazusu。空なら、どの地点も残してよい）。
+-- 出撃していなければ区画は nil で、地点は空
+local function hazusuNow(): ({ string }, string?)
 	local stageId = StageService.getStage()
 	local stage = if stageId then Stages.get(stageId) else nil
 	if not stage then
 		return {}, nil
 	end
-	return Rakuseki.taishoOf(stage.kukaku), stage.kukaku
+	return Rakuseki.hazusuOf(stage.kukaku), stage.kukaku
+end
+
+-- 出撃しているステージの落石地点のうち、残してよい地点（残さない地点 hazusu に無い地点）の ID。ID の順
+local function taishoOf(hazusu: { string }): { string }
+	local hikei = HaichiService.getHikeiMejirushi()
+	local list: { string } = {}
+	for _, chiten in (if hikei then hikei.rakuseki else nil) or {} do
+		if Rakuseki.taishoKa(hazusu, chiten.id) then
+			table.insert(list, chiten.id)
+		end
+	end
+	table.sort(list)
+	return list
 end
 
 -- 出撃したステージのつながり（迂回できるかを決める形）
@@ -615,8 +630,8 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		table.insert(iwa, iwaOf(item.id, item.entry.kyotenA, item.entry.kyotenB, koukaOfEntry(item.entry)))
 	end
 	table.insert(iwa, iwaOf(chiten.id, chiten.kyotenA, chiten.kyotenB, kouka))
-	local taisho = taishoNow()
-	local kekka = Rakuseki.kimeru(iwa, isEizoku(), taisho, tsunagariNow())[#iwa]
+	local hazusu = hazusuNow()
+	local kekka = Rakuseki.kimeru(iwa, isEizoku(), hazusu, tsunagariNow())[#iwa]
 	local effect = HikeiService.addEffect({
 		hikei = HIKEI_ID,
 		user = context.user,
@@ -713,8 +728,8 @@ local function kimenaosu(): { string }
 	for _, item in list do
 		table.insert(iwa, iwaOf(item.id, item.entry.kyotenA, item.entry.kyotenB, koukaOfEntry(item.entry)))
 	end
-	local taisho = taishoNow()
-	local kekka = Rakuseki.kimeru(iwa, isEizoku(), taisho, tsunagariNow())
+	local hazusu = hazusuNow()
+	local kekka = Rakuseki.kimeru(iwa, isEizoku(), hazusu, tsunagariNow())
 	local duration = Hikei.durationOf(HIKEI_ID)
 	local now = HikeiService.now()
 	local lines = {}
@@ -773,7 +788,7 @@ end
 
 local function describe(): { [string]: any }
 	local now = HikeiService.now()
-	local taisho, kukaku = taishoNow()
+	local hazusu, kukaku = hazusuNow()
 	local tsunagari = tsunagariNow()
 	local hikei = HaichiService.getHikeiMejirushi()
 	local chitenList = {}
@@ -794,7 +809,7 @@ local function describe(): { [string]: any }
 		table.insert(chitenList, {
 			id = chiten.id,
 			kukan = `{chiten.kyotenA}-{chiten.kyotenB}`,
-			taisho = table.find(taisho, chiten.id) ~= nil,
+			taisho = Rakuseki.taishoKa(hazusu, chiten.id),
 			ukai = Rakuseki.ukaiDekiru(tsunagari, { kyotenA = chiten.kyotenA, kyotenB = chiten.kyotenB }),
 			blocked = blocked,
 			tsukoFuka = tsukoFuka,
@@ -821,7 +836,8 @@ local function describe(): { [string]: any }
 		duration = Hikei.durationOf(HIKEI_ID),
 		stage = StageService.getStage(),
 		kukaku = kukaku,
-		taisho = taisho,
+		taisho = taishoOf(hazusu),
+		hazusu = hazusu,
 		chiten = chitenList,
 		iwaKazu = rockCount(),
 		yose = { kazu = yoseKazu, saikin = yoseSaikin },
@@ -836,8 +852,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetRakusekiEizoku",
 		"<on|off|default>",
-		"落石の岩を試合の終わり（決着・出撃し直し・ロビーへの戻り）まで残すか（#114。既定は入）。残すのは Config.luau の"
-			.. " Rakuseki 節の Eizoku.Chiten に区画ごとに書いた地点の岩で、塞いでも区間の両端がほかのつながりでつながり、残している岩"
+		"落石の岩を試合の終わり（決着・出撃し直し・ロビーへの戻り）まで残すか（#114。既定は入）。残すのは、どの区画のどの地点の岩でも"
+			.. "（Config.luau の Rakuseki 節の Eizoku.Hazusu に区画ごとに書いた地点のほか全部）、塞いでも区間の両端がほかのつながりでつながり、残している岩"
 			.. "（どちらの軍が落とした岩も）と合わせても切れないときだけ。ほかの岩は Hikei 節の Duration.Rakuseki の秒で消える。戦闘の間に打つと"
 			.. "今の岩も決め直す（off にすると、残していた岩は落とした時からその秒で消える）。default で既定（Rakuseki 節の"
 			.. " Eizoku.Enabled。入）に戻す。テストプレイを止めれば既定に戻る",
@@ -849,7 +865,8 @@ local function registerDebugCommands()
 			if StageService.getPhase() ~= "Battle" then
 				return `次の出撃から、落石の岩を{setting}（今は戦闘のフェーズでない）`
 			end
-			local taisho, kukaku = taishoNow()
+			local hazusu, kukaku = hazusuNow()
+			local taisho = taishoOf(hazusu)
 			local where = if #taisho > 0
 				then `区画 {kukaku} の残してよい地点は {table.concat(taisho, "・")}`
 				else `区画 {tostring(kukaku)} に残してよい地点は無い`
@@ -862,7 +879,8 @@ local function registerDebugCommands()
 		"DumpRakuseki",
 		"",
 		"落石の比べる設定と岩を JSON で返す。設定 settei（今の eizoku・既定 kitei・窓口の切り替え kirikae）、効果時間 duration、"
-			.. "出撃しているステージ stage と区画 kukaku、区画の残してよい地点 taisho、落石地点ごとの chiten（地点 id・塞ぐ区間 kukan・"
+			.. "出撃しているステージ stage と区画 kukaku、区画の落石地点のうち残してよい地点 taisho（残さない地点 hazusu に無い地点。"
+			.. "hazusu は Config.luau の Eizoku.Hazusu の、その区画の地点）、落石地点ごとの chiten（地点 id・塞ぐ区間 kukan・"
 			.. "残してよい地点か taisho・塞いでも迂回できるか ukai・兵站線で区間を通れない軍 blocked・方針の道のりで区間を通れない軍"
 			.. " tsukoFuka・岩 iwa（兵站線を切った軍 heitansen・移動を止める軍 tomeru・落とした人 user・"
 			.. "試合の終わりまで残すか nokosu・残さない理由 riyu・落としてからの秒 keika・残りの秒 nokori・岩に止められる体のうち体の中心が"

@@ -6,7 +6,9 @@
 -- 出撃の間だけ見えなくするのは下の「見える柵」）、プレースには何も保存しない。サーバーが出撃のたびにプレースの実物の位置と
 -- 大きさを読んで作るので、置き直した蔵と柵にも付く。
 --
--- - 置くのは、Config の Kukaku の区画を使うステージに出撃している間だけ（伊賀1の区画 Iga1。同じ区画を使う試験用ステージにも付く）。
+-- - 置くのは、ステージに出撃している間。どの区画にも置き、Config の Hazusu に書いた区画だけ置かない（#223 の PM判断
+--   2026-12-01。前は Config の Kukaku に書いた区画だけで、伊賀1の区画 Iga1 だけだった）。蔵と柵のフォルダが無い区画では、
+--   空のフォルダ Workspace.OkimonoAtari だけを置く（数は 0）。
 --   使うかは Config の Yuko と、窓口の SetOkimonoAtari の上書き（on・off・default。出撃し直しても続き、テストプレイを止めれば消える）
 -- - 蔵（Stages.<区画>.Kura の子 1 つが 1 棟）は、胴の部品（腰板 Koshi と白壁 Do）をまとめた箱 1 つ。屋根・軒・戸・枠には付けない
 -- - 柵（Stages.<区画>.KariSenjo.Saku の部品）は、見えている部品と同じ箱。門の柱と笠木（KariSenjo.Mon）には付けない。
@@ -167,10 +169,11 @@ local function uses(): boolean
 	return Config.OkimonoAtari.Yuko
 end
 
--- ステージ id の区画が、当たりを置く区画なら、その名前
+-- ステージ id の区画が、当たりを置く区画なら、その名前。どの区画にも置き、置かない区画（Config の Hazusu）に書いた区画だけ
+-- 置かない（OkimonoAtari.okuKa。#223）
 local function kukakuOf(id: string): string?
 	local stage = Stages.get(id)
-	if stage and table.find(Config.OkimonoAtari.Kukaku, stage.kukaku) then
+	if stage and OkimonoAtari.okuKa(stage.kukaku, Config.OkimonoAtari.Hazusu) then
 		return stage.kukaku
 	end
 	return nil
@@ -316,7 +319,7 @@ local function build(id: string): string?
 	remove()
 	local kukaku = kukakuOf(id)
 	if not kukaku then
-		return `ステージ {id} の区画は当たりを置く区画（Config.luau の OkimonoAtari 節の Kukaku）ではない`
+		return `ステージ {id} の区画は当たりを置かない区画（Config.luau の OkimonoAtari 節の Hazusu）である`
 	end
 	local root = KukakuService.get(kukaku)
 	if not root then

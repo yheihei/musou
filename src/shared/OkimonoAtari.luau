@@ -3,6 +3,8 @@
 -- （#129 の PM判断 2026-11-20「倉庫とか、柵とかに接触判定つけて。通り抜けられないように」）。
 -- 置くのは OkimonoAtariService、値は Config.luau の OkimonoAtari 節。Roblox に依存しない。
 --
+-- - 置く区画は、どの区画でも。置かない区画（OkimonoAtari 節の Hazusu）に書いた区画だけ置かない（okuKa。#223 の PM判断
+--   2026-12-01「どの区画でも有効。外す所だけ書く」。前は置く区画を書く表で、表に無い区画には置かなかった）
 -- - 蔵は、胴に当たる部品（腰板と白壁）を 1 つの箱にまとめる（matome）。屋根・軒・戸・枠は入れない
 -- - 柵は、見えている部品と同じ箱にする。ただし、道の障壁の通れる範囲（MichiShoheki）が柵の線を横切る口のうち、
 --   柵に切れ目（門）が無い口は当たりにしない（sakuKukan）。伊賀の本陣の南と東西の柵は切れ目が無く、退避地点への通路が
@@ -88,6 +90,11 @@ local function hirogari(hako: Hako, jiku: Vec): number
 	return math.abs(dot(hako.x, jiku)) * hako.h.x
 		+ math.abs(dot(hako.y, jiku)) * hako.h.y
 		+ math.abs(dot(hako.z, jiku)) * hako.h.z
+end
+
+-- 区画 kukaku に当たりを置くか。置かない区画 hazusu（OkimonoAtari 節の Hazusu）に無ければ、どの区画にも置く（#223）
+function OkimonoAtari.okuKa(kukaku: string, hazusu: { string }): boolean
+	return table.find(hazusu, kukaku) == nil
 end
 
 -- 箱をまとめた箱。向きは最初の箱に合わせる（蔵の胴の部品はどれも同じ向きなので、すき間なく囲む）。空なら nil

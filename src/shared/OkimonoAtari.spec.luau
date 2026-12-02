@@ -1,6 +1,7 @@
 --!strict
 local Config = require("./Config")
 local OkimonoAtari = require("./OkimonoAtari")
+local Stages = require("./Stages")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -78,6 +79,43 @@ local function hanniOf(item: OkimonoAtari.SakuKekka): { { number } }
 	end)
 	return list
 end
+
+test(
+	"当たりは、どの区画にも置く。置かない区画（Hazusu）に書いた区画だけ置かない（#223。表に名前を書かない新しい区画にも置く）",
+	function()
+		local hazusu = Config.OkimonoAtari.Hazusu
+		-- 伊賀1は前と同じに置く
+		expect(OkimonoAtari.okuKa("Iga1", hazusu)).toBe(true)
+		-- 表に名前の無い新しい区画にも置く（前は、置く区画を書いた表に名前のある区画だけだった）
+		expect(table.find(hazusu, "MadaNaiKukaku")).toBe(nil)
+		expect(OkimonoAtari.okuKa("MadaNaiKukaku", hazusu)).toBe(true)
+		-- 置かない区画に書いた区画には置かず、書いていない区画には置く
+		expect(OkimonoAtari.okuKa("MadaNaiKukaku", { "MadaNaiKukaku" })).toBe(false)
+		expect(OkimonoAtari.okuKa("Iga1", { "MadaNaiKukaku" })).toBe(true)
+		expect(OkimonoAtari.okuKa("Iga1", { "MadaNaiKukaku", "Iga1" })).toBe(false)
+		-- 置かない区画は、ステージの定義表にある区画だけで、同じ名前を 2 回書かない（書き間違いと、消した区画の残りを見つける）
+		local aru: { [string]: boolean } = {}
+		for _, stage in Stages.definitions do
+			aru[stage.kukaku] = true
+		end
+		local mita: { [string]: boolean } = {}
+		for _, kukaku in hazusu do
+			if not aru[kukaku] then
+				error(`置かない区画 {kukaku} を使うステージが無い`)
+			end
+			if mita[kukaku] then
+				error(`置かない区画 {kukaku} を 2 回書いている`)
+			end
+			mita[kukaku] = true
+		end
+		-- 今は、どのステージの区画にも置く（置かない区画に書いたら、理由を Config.luau に書いて、ここを合わせる）
+		for id, stage in Stages.definitions do
+			if not OkimonoAtari.okuKa(stage.kukaku, hazusu) then
+				error(`ステージ {id} の区画 {stage.kukaku} に置かない`)
+			end
+		end
+	end
+)
 
 test(
 	"蔵の胴は、腰板と白壁をまとめた 1 つの箱になり、向きを変えても同じ大きさ（軒や屋根まで広げない）",

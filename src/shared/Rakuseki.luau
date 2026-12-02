@@ -22,9 +22,10 @@
 --
 -- 試合の終わりまで残すか
 -- - 試合の終わりは、決着・出撃し直し・ロビーへの戻り（秘計の効果をすべて解除するとき）。残した岩もそこで消える
--- - 残すのは、比べる設定が入っていて、区画の残してよい地点（Rakuseki 節の Eizoku.Chiten）に書いた地点の岩だけ。
---   残さない岩は、今までどおり Hikei 節の Duration.Rakuseki の秒で消える
--- - 書いた地点でも、塞ぐ区間（つながり）の両端が、その区間を通らずにほかのつながりでつながらなければ残さない（一本道）。
+-- - 残すのは、比べる設定が入っているときの、どの区画のどの地点の岩でも。区画の残さない地点（Rakuseki 節の Eizoku.Hazusu）に
+--   書いた地点の岩だけは残さない（#223 の PM判断 2026-12-01「どの区画でも有効。外す所だけ書く」。前は残してよい地点を区画ごとに
+--   書く表で、表に無い区画の岩は残らなかった）。残さない岩は、今までどおり Hikei 節の Duration.Rakuseki の秒で消える
+-- - どの地点でも、塞ぐ区間（つながり）の両端が、その区間を通らずにほかのつながりでつながらなければ残さない（一本道）。
 --   同じ軍の移動を止めて残している岩の区間も通れないものとして数え、合わせて両端が切れるなら残さない（分断）。岩はどちらの軍の
 --   移動も止めるので、どちらの軍が落とした岩も合わせて数える（#114 の PM判断 2026-10-24。前は兵站線を切る軍ごとに数えていて、
 --   両軍が別の地点に落とすと、残した岩どうしで自分の軍の本陣と前線の間を切りえた）。
@@ -60,7 +61,7 @@ export type Kukan = { kyotenA: string, kyotenB: string }
 
 -- 岩を残さない理由
 -- - Settei 比べる設定が切
--- - Taishogai 区画の残してよい地点（Rakuseki 節の Eizoku.Chiten）に無い
+-- - Taishogai 区画の残さない地点（Rakuseki 節の Eizoku.Hazusu）に書いてある
 -- - Ipponmichi 一本道。塞ぐと区間の両端がほかのつながりでつながらない
 -- - Bundan 分断。同じ軍の移動を止めて残している岩（どちらの軍が落とした岩も）と合わせると、区間の両端がつながらない
 export type Riyu = "Settei" | "Taishogai" | "Ipponmichi" | "Bundan"
@@ -143,9 +144,14 @@ function Rakuseki.tomeruKa(tomeru: { Gun.Gun }, gun: Gun.Gun?): boolean
 	return gun == nil or table.find(tomeru, gun) ~= nil
 end
 
--- 区画の残してよい地点の ID（Rakuseki 節の Eizoku.Chiten。表は写し）。書いていない区画は空
-function Rakuseki.taishoOf(kukaku: string): { string }
-	return table.clone(Config.Rakuseki.Eizoku.Chiten[kukaku] or {})
+-- 区画の残さない地点の ID（Rakuseki 節の Eizoku.Hazusu。表は写し）。書いていない区画は空（どの地点の岩も残してよい）
+function Rakuseki.hazusuOf(kukaku: string): { string }
+	return table.clone(Config.Rakuseki.Eizoku.Hazusu[kukaku] or {})
+end
+
+-- 落石地点 chiten が残してよい地点か。区画の残さない地点 hazusu に無ければ、どの地点でも残してよい（#223）
+function Rakuseki.taishoKa(hazusu: { string }, chiten: string): boolean
+	return table.find(hazusu, chiten) == nil
 end
 
 -- 区間を塞いでも、両端の拠点がほかのつながりでつながるか（迂回路があるか）。
@@ -184,9 +190,9 @@ function Rakuseki.ukaiDekiru(tsunagari: { Kukan }, kukan: Kukan, fusagi: { Kukan
 	return false
 end
 
--- 落とした順の岩ごとに、試合の終わりまで残すかを決める。enabled は比べる設定が入っているか、taisho は区画の残してよい地点、
--- tsunagari はステージのつながりの全部。返す表は岩と同じ順
-function Rakuseki.kimeru(iwa: { Iwa }, enabled: boolean, taisho: { string }, tsunagari: { Kukan }): { Kekka }
+-- 落とした順の岩ごとに、試合の終わりまで残すかを決める。enabled は比べる設定が入っているか、hazusu は区画の残さない地点
+-- （hazusuOf。空なら、どの地点も残してよい）、tsunagari はステージのつながりの全部。返す表は岩と同じ順
+function Rakuseki.kimeru(iwa: { Iwa }, enabled: boolean, hazusu: { string }, tsunagari: { Kukan }): { Kekka }
 	local result: { Kekka } = {}
 	-- 残すと決めた岩
 	local nokoshita: { Iwa } = {}
@@ -204,7 +210,7 @@ function Rakuseki.kimeru(iwa: { Iwa }, enabled: boolean, taisho: { string }, tsu
 		local kekka: Kekka
 		if not enabled then
 			kekka = { nokosu = false, riyu = "Settei" }
-		elseif not table.find(taisho, item.chiten) then
+		elseif not Rakuseki.taishoKa(hazusu, item.chiten) then
 			kekka = { nokosu = false, riyu = "Taishogai" }
 		elseif not Rakuseki.ukaiDekiru(tsunagari, item.kukan) then
 			kekka = { nokosu = false, riyu = "Ipponmichi" }

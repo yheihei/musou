@@ -158,7 +158,7 @@ test(
 		local kekka = Rakuseki.kimeru(
 			{ iwa(chiten, "R3", "Tekigun"), iwa(chiten, "R1", "Mikatagun") },
 			false,
-			Rakuseki.taishoOf("Iga1"),
+			Rakuseki.hazusuOf("Iga1"),
 			tsunagariOf("Iga1")
 		)
 		expect(nokosuOf(kekka)).toEqual({ false, false })
@@ -166,37 +166,64 @@ test(
 	end
 )
 
-test("比べる設定を入れると、残してよい地点の迂回できる岩だけを残す", function()
-	local chiten = testChiten()
-	local tsunagari = tsunagariOf("Test")
-	-- 試験用ステージの R1 は残してよい地点に無い
-	local kekka = Rakuseki.kimeru(
-		{ iwa(chiten, "R1", "Tekigun"), iwa(chiten, "R2", "Mikatagun") },
-		true,
-		Rakuseki.taishoOf("Test"),
-		tsunagari
-	)
-	expect(nokosuOf(kekka)).toEqual({ false, true })
-	expect(riyuOf(kekka)).toEqual({ "Taishogai", "-" })
-	-- 残してよい地点に書いても、一本道なら残さない
-	local ippon = Rakuseki.kimeru({ iwa(chiten, "R1", "Tekigun") }, true, { "R1", "R2" }, tsunagari)
-	expect(riyuOf(ippon)).toEqual({ "Ipponmichi" })
-	-- 区画に書いていない地点は残さない
-	expect(Rakuseki.taishoOf("Nai")).toEqual({})
-	local nai = Rakuseki.kimeru({ iwa(chiten, "R2", "Mikatagun") }, true, Rakuseki.taishoOf("Nai"), tsunagari)
-	expect(riyuOf(nai)).toEqual({ "Taishogai" })
-end)
+test(
+	"比べる設定を入れると、どの区画でも、残さない地点に書いていない迂回できる岩を残す（#223。表に名前を書かない新しい区画でも）",
+	function()
+		local chiten = testChiten()
+		local tsunagari = tsunagariOf("Test")
+		-- 試験用ステージの R1 は東への一本道なので残さない（残さない地点には書いていない。岩ごとの確かめで外れる）
+		expect(Rakuseki.hazusuOf("Test")).toEqual({})
+		local kekka = Rakuseki.kimeru(
+			{ iwa(chiten, "R1", "Tekigun"), iwa(chiten, "R2", "Mikatagun") },
+			true,
+			Rakuseki.hazusuOf("Test"),
+			tsunagari
+		)
+		expect(nokosuOf(kekka)).toEqual({ false, true })
+		expect(riyuOf(kekka)).toEqual({ "Ipponmichi", "-" })
+		-- 表に名前の無い区画は、残さない地点が空で、迂回できる岩を残す（前は、残してよい地点を書いた区画の岩だけを残した）
+		expect(Config.Rakuseki.Eizoku.Hazusu.MadaNaiKukaku).toBe(nil)
+		expect(Rakuseki.hazusuOf("MadaNaiKukaku")).toEqual({})
+		local atarashii = Rakuseki.kimeru(
+			{ iwa(chiten, "R2", "Mikatagun"), iwa(chiten, "R1", "Tekigun") },
+			true,
+			Rakuseki.hazusuOf("MadaNaiKukaku"),
+			tsunagari
+		)
+		expect(nokosuOf(atarashii)).toEqual({ true, false })
+		expect(riyuOf(atarashii)).toEqual({ "-", "Ipponmichi" })
+		-- 残さない地点に書いた地点の岩は、迂回できても残さない。書いていない地点は残す
+		expect(Rakuseki.taishoKa({ "R2" }, "R2")).toBe(false)
+		expect(Rakuseki.taishoKa({ "R2" }, "R1")).toBe(true)
+		expect(Rakuseki.taishoKa({}, "R2")).toBe(true)
+		local hazushita = Rakuseki.kimeru({ iwa(chiten, "R2", "Mikatagun") }, true, { "R2" }, tsunagari)
+		expect(nokosuOf(hazushita)).toEqual({ false })
+		expect(riyuOf(hazushita)).toEqual({ "Taishogai" })
+		local iga1 = iga1Chiten()
+		local hoka = Rakuseki.kimeru(
+			{ iwa(iga1, "R3", "Tekigun"), iwa(iga1, "R4", "Tekigun") },
+			true,
+			{ "R3" },
+			tsunagariOf("Iga1")
+		)
+		expect(riyuOf(hoka)).toEqual({ "Taishogai", "-" })
+		-- 返す表は写し（書き換えても Config は変わらない）
+		local utsushi = Rakuseki.hazusuOf("Iga1")
+		table.insert(utsushi, "R1")
+		expect(Rakuseki.hazusuOf("Iga1")).toEqual({})
+	end
+)
 
 test("残している岩と合わせて道を断つ岩は、落とした順の後のほうを残さない", function()
 	local chiten = iga1Chiten()
-	local taisho = Rakuseki.taishoOf("Iga1")
+	local hazusu = Rakuseki.hazusuOf("Iga1")
 	local tsunagari = tsunagariOf("Iga1")
 	-- 風魔の本陣へ着く3本を順に塞ぐと、3本目で本陣がほかの風魔の拠点から切れる
 	local kekka = Rakuseki.kimeru({
 		iwa(chiten, "R3", "Tekigun"),
 		iwa(chiten, "R4", "Tekigun"),
 		iwa(chiten, "R5", "Tekigun"),
-	}, true, taisho, tsunagari)
+	}, true, hazusu, tsunagari)
 	expect(nokosuOf(kekka)).toEqual({ true, true, false })
 	expect(riyuOf(kekka)).toEqual({ "-", "-", "Bundan" })
 	-- 落とした順で決まり、先に残した岩は変わらない
@@ -204,13 +231,13 @@ test("残している岩と合わせて道を断つ岩は、落とした順の�
 		iwa(chiten, "R5", "Tekigun"),
 		iwa(chiten, "R3", "Tekigun"),
 		iwa(chiten, "R4", "Tekigun"),
-	}, true, taisho, tsunagari)
+	}, true, hazusu, tsunagari)
 	expect(riyuOf(junban)).toEqual({ "-", "-", "Bundan" })
 	-- 敵軍が門前から竹林と川辺へ出る道を両方塞いでも、伊賀の本陣と門前を閉じ込めない
 	local monzen = Rakuseki.kimeru({
 		iwa(chiten, "R1", "Mikatagun"),
 		iwa(chiten, "R2", "Mikatagun"),
-	}, true, taisho, tsunagari)
+	}, true, hazusu, tsunagari)
 	expect(riyuOf(monzen)).toEqual({ "-", "Bundan" })
 end)
 
@@ -226,7 +253,7 @@ test(
 			iwa(chiten, "R5", "Mikatagun"),
 			iwa(chiten, "R1", "Mikatagun"),
 			iwa(chiten, "R2", "Tekigun"),
-		}, true, Rakuseki.taishoOf("Iga1"), tsunagari)
+		}, true, Rakuseki.hazusuOf("Iga1"), tsunagari)
 		-- 前は兵站線を切る軍ごとに数えて5つとも残し、風魔の本陣へ着く3本（R3〜R5）と、門前から出る2本（R1・R2）が両軍の移動で
 		-- 閉じていた
 		expect(nokosuOf(kekka)).toEqual({ true, true, false, true, false })
@@ -239,7 +266,7 @@ test(
 			{ chiten = "R3", kukan = kukanOf(chiten, "R3"), gun = "Tekigun", tomeru = { "Tekigun" } },
 			{ chiten = "R4", kukan = kukanOf(chiten, "R4"), gun = "Tekigun", tomeru = { "Tekigun" } },
 			{ chiten = "R5", kukan = kukanOf(chiten, "R5"), gun = "Mikatagun", tomeru = { "Mikatagun" } },
-		}, true, Rakuseki.taishoOf("Iga1"), tsunagari)
+		}, true, Rakuseki.hazusuOf("Iga1"), tsunagari)
 		expect(nokosuOf(katagawa)).toEqual({ true, true, true })
 	end
 )
@@ -262,7 +289,8 @@ test("既定は残し、残さない岩の効果時間は今までどおり 90 �
 end)
 
 test(
-	"残してよい地点は、出撃できるステージの区画にあり、どのステージのつながりでも迂回できる地点だけ",
+	"残さない地点（Hazusu）は、出撃できるステージの区画の、落石地点にある地点だけ。伊賀1の R1〜R5 と試験用ステージの R2 は"
+		.. "前と同じに残す（#223）",
 	function()
 		local kukakuOf: { [string]: { string } } = {}
 		for id, stage in Stages.definitions do
@@ -271,29 +299,51 @@ test(
 				table.insert(kukakuOf[stage.kukaku], id)
 			end
 		end
-		for kukaku, ids in Config.Rakuseki.Eizoku.Chiten do
-			local stageIds = kukakuOf[kukaku]
-			if not stageIds then
+		-- 書き間違いと、消した区画・地点の残りを見つける（書いた地点が無ければ、外したつもりの岩が残る）
+		for kukaku, ids in Config.Rakuseki.Eizoku.Hazusu do
+			if not kukakuOf[kukaku] then
 				error(`区画 {kukaku} に出撃できるステージが無い`)
 			end
 			local chiten = chitenOf(kukaku)
 			if not chiten then
 				error(`区画 {kukaku} の落石地点を読めない（検査に足す）`)
 			end
+			local mita: { [string]: boolean } = {}
 			for _, id in ids do
-				local kukan = kukanOf(chiten, id)
-				for _, stageId in stageIds do
-					if not Rakuseki.ukaiDekiru(tsunagariOf(stageId), kukan) then
-						error(
-							`{stageId} の {id}（{kukan.kyotenA}-{kukan.kyotenB}）は一本道なので残してよい地点に書かない`
-						)
-					end
+				kukanOf(chiten, id)
+				if mita[id] then
+					error(`区画 {kukaku} の {id} を 2 回書いている`)
+				end
+				mita[id] = true
+			end
+		end
+		-- 伊賀1の区画を使うどのステージでも、R1〜R5 は 1 つずつなら残す（前の表 Chiten の Iga1 と同じ）
+		local iga1 = iga1Chiten()
+		expect(#kukakuOf.Iga1 >= 1).toBe(true)
+		for _, stageId in kukakuOf.Iga1 do
+			for _, id in { "R1", "R2", "R3", "R4", "R5" } do
+				local kekka =
+					Rakuseki.kimeru({ iwa(iga1, id, "Tekigun") }, true, Rakuseki.hazusuOf("Iga1"), tsunagariOf(stageId))
+				if not kekka[1].nokosu then
+					error(`{stageId} の {id} を残さない（{tostring(kekka[1].riyu)}）`)
 				end
 			end
 		end
-		-- 一本道の試験用ステージの R1 は書かない
-		expect(table.find(Rakuseki.taishoOf("Test"), "R1")).toBe(nil)
-		expect(Rakuseki.taishoOf("Iga1")).toEqual({ "R1", "R2", "R3", "R4", "R5" })
+		-- 試験用ステージは R2 だけを残す（前の表 Chiten の Test と同じ。R1 は一本道）
+		local shiken = testChiten()
+		local nokosu = {}
+		for _, item in shiken do
+			local kekka = Rakuseki.kimeru(
+				{ iwa(shiken, item.id, "Tekigun") },
+				true,
+				Rakuseki.hazusuOf("Test"),
+				tsunagariOf("Test")
+			)
+			if kekka[1].nokosu then
+				table.insert(nokosu, item.id)
+			end
+		end
+		expect(nokosu).toEqual({ "R2" })
 	end
 )
 
