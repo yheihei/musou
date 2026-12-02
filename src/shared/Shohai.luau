@@ -5,6 +5,8 @@
 --
 -- - 勝ちは敵軍の首領の撃破（TekigunShuryoGekiha）と、敵軍の本陣の制圧（TekigunHonjinSeiatsu）。段階の目標のあるステージ
 --   （Dankai.luau。#159）は、この2つを勝ちにせず（kachiNozoku）、最後の段の脱出（Dasshutsu）で勝つ
+-- - 本陣の制圧と陥落は、配置でその本陣を持っていた軍（開始時の軍）が失った時だけ数える（honjinSeiatsuOf。#232）。
+--   取った相手の軍の本陣を取り返されても負けにしない
 -- - 負けは味方軍の首領の撃破（MikatagunShuryoGekiha）、味方軍の本陣の陥落（MikatagunHonjinKanraku）、
 --   ソロの戦いでプレイヤーが倒れたこと（SoloShibo）、守る人物の誰か 1 人の体力が 0 になったこと（GoeiShibo。#159 の
 --   PM判断 2026-11-21。付いてくる人物のいるステージだけ）、兵力0の状態でプレイヤーが倒れたこと（HeiryokuZero）、時間切れ（TimeUp）
@@ -102,9 +104,14 @@ function Shohai.shuryoGekihaOf(gun: Gun.Gun): RemoteSchema.ResultReason
 	return if gun == "Tekigun" then "TekigunShuryoGekiha" else "MikatagunShuryoGekiha"
 end
 
--- 本陣が制圧されたときの条件。gun は制圧された本陣の元の軍
-function Shohai.honjinSeiatsuOf(gun: Gun.Gun): RemoteSchema.ResultReason
-	return if gun == "Tekigun" then "TekigunHonjinSeiatsu" else "MikatagunHonjinKanraku"
+-- 本陣が制圧されたときの条件。haichiGun は配置でその本陣を持っていた軍（開始時の軍）、previous は制圧される直前の持ち主。
+-- 配置の軍が本陣を失った時だけ条件にする（敵軍の本陣なら制圧、味方軍の本陣なら陥落）。取った相手の軍の本陣を取り返された時
+-- （previous が配置の軍でない）は nil で、勝ちにも負けにもしない（#232 の PM判断 2026-12-02 09:50）
+function Shohai.honjinSeiatsuOf(haichiGun: Gun.Gun, previous: Gun.Gun): RemoteSchema.ResultReason?
+	if previous ~= haichiGun then
+		return nil
+	end
+	return if haichiGun == "Tekigun" then "TekigunHonjinSeiatsu" else "MikatagunHonjinKanraku"
 end
 
 -- ソロの初回死亡敗北が効く戦いか。enabled は切り替え、count は出撃したメンバーの数（途中で抜けても変えない）

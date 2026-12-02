@@ -3,7 +3,8 @@
 -- 同じ再開の中で起きた条件をまとめて ReplicatedStorage.Shared.Shohai で判定し、StageService.finish を1回だけ呼ぶ。
 --
 -- - 首領の撃破は JoninService.defeated で受ける。倒れたのが敵軍の首領なら勝ち、味方軍の首領なら負け。上忍は関わらない
--- - 本陣の制圧は KyotenService.seiatsu で受ける。制圧されたのが敵軍の本陣なら勝ち、味方軍の本陣なら負け（陥落）
+-- - 本陣の制圧は KyotenService.seiatsu で受ける。制圧されたのが敵軍の本陣なら勝ち、味方軍の本陣なら負け（陥落）。
+--   どちらの軍の本陣かは配置（開始時の軍）で見る。取った敵軍の本陣を取り返されても負けにしない（#232）
 -- - 兵力0の状態でプレイヤーが倒れたことは SaishutsugekiService.heiryokuZero で受け、負けにする
 -- - ソロの初回死亡敗北（#109 の PM判断 2026-10-20）。1人で出撃した戦いで戦闘のフェーズ中にプレイヤーが倒れたことは
 --   SaishutsugekiService.soloShibo で受け、負け（SoloShibo）にする。倒れた知らせ（Humanoid.Died）の受け手より先に
@@ -92,11 +93,26 @@ local function onJoninDefeated(id: string)
 	end
 end
 
--- 本陣が制圧されたら、制圧された本陣の元の軍で勝ちか負けの条件にする
+-- 配置で本陣の拠点 id を持っていた軍（開始時の軍）。本陣でないか、出撃したステージの配置に無ければ nil
+local function honjinHaichiGunOf(id: string): Gun.Gun?
+	local loaded = KyotenService.getHaichi()
+	if not loaded then
+		return nil
+	end
+	for _, kyoten in loaded.kyoten do
+		if kyoten.id == id then
+			return if kyoten.honjin then kyoten.gun else nil
+		end
+	end
+	return nil
+end
+
+-- 本陣が制圧されたら、配置でその本陣を持っていた軍が失った時だけ、勝ちか負けの条件にする（#232）
 local function onSeiatsu(id: string, _gun: Gun.Gun, previous: Gun.Gun)
-	local kyoten = KyotenService.get(id)
-	if kyoten and kyoten.honjin then
-		report(Shohai.honjinSeiatsuOf(previous))
+	local haichiGun = honjinHaichiGunOf(id)
+	local condition = if haichiGun then Shohai.honjinSeiatsuOf(haichiGun, previous) else nil
+	if condition then
+		report(condition)
 	end
 end
 

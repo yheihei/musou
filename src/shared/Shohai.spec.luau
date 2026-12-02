@@ -1,6 +1,10 @@
 --!strict
 local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
+local Dankai = require("./Dankai")
+local Gun = require("./Gun")
+local Haichi = require("./Haichi")
+local Kyoten = require("./Kyoten")
 local RemoteSchema = require("./RemoteSchema")
 local Shohai = require("./Shohai")
 local StagePhase = require("./StagePhase")
@@ -29,17 +33,112 @@ test("敵軍の首領の撃破で勝つ", function()
 	expect(Shohai.judge({ condition })).toEqual({ victory = true, reason = "TekigunShuryoGekiha" })
 end)
 
-test("敵軍の本陣の制圧で勝つ", function()
-	local condition = Shohai.honjinSeiatsuOf("Tekigun")
+-- 配置の拠点 haichiKyoten の今の様子 state を軍 gun が制圧した時の、勝敗の条件（ShohaiService.onSeiatsu と同じ引き方。
+-- 配置の軍は haichiKyoten.gun、直前の持ち主は制圧の前の state.gun）。state の持ち主を書き換える
+local function seiatsu(haichiKyoten: Haichi.Kyoten, state: Kyoten.Kyoten, gun: Gun.Gun): RemoteSchema.ResultReason?
+	local previous = state.gun
+	Kyoten.seiatsu(state, gun)
+	return Shohai.honjinSeiatsuOf(haichiKyoten.gun, previous)
+end
+
+-- ステージ stageId の判定（段階の目標のあるステージは、ShohaiService と同じに ふだんの勝ちを外す）
+local function hantei(stageId: string, conditions: { RemoteSchema.ResultReason }): Shohai.Shohai?
+	local teigi = Dankai.get(stageId)
+	return Shohai.judge(if teigi then Shohai.kachiNozoku(conditions, teigi.shori) else conditions)
+end
+
+-- 配置 haichi の、軍 gun の本陣（配置の拠点と、開始時の様子）
+local function honjinOf(haichi: Haichi.Haichi, gun: Gun.Gun): (Haichi.Kyoten, Kyoten.Kyoten)
+	local id = Haichi.honjinOf(haichi, gun)
+	for _, kyoten in haichi.kyoten do
+		if kyoten.id == id then
+			return kyoten, Kyoten.new(kyoten.id, kyoten.honjin, kyoten.gun, nil, haichi.stageId)
+		end
+	end
+	error(`{haichi.stageId} に {gun} の本陣が無い`)
+end
+
+test("敵軍の本陣（配置）を味方軍が制圧すると勝つ", function()
+	local condition = Shohai.honjinSeiatsuOf("Tekigun", "Tekigun")
 	expect(condition).toBe("TekigunHonjinSeiatsu")
-	expect(Shohai.judge({ condition })).toEqual({ victory = true, reason = "TekigunHonjinSeiatsu" })
+	expect(Shohai.judge({ condition :: RemoteSchema.ResultReason })).toEqual({
+		victory = true,
+		reason = "TekigunHonjinSeiatsu",
+	})
 end)
 
-test("味方軍の本陣の陥落で負ける", function()
-	local condition = Shohai.honjinSeiatsuOf("Mikatagun")
+test("味方軍の本陣（配置）を取られると陥落で負ける", function()
+	local condition = Shohai.honjinSeiatsuOf("Mikatagun", "Mikatagun")
 	expect(condition).toBe("MikatagunHonjinKanraku")
-	expect(Shohai.judge({ condition })).toEqual({ victory = false, reason = "MikatagunHonjinKanraku" })
+	expect(Shohai.judge({ condition :: RemoteSchema.ResultReason })).toEqual({
+		victory = false,
+		reason = "MikatagunHonjinKanraku",
+	})
 end)
+
+test("取った相手の軍の本陣を取り返されても、勝ちにも負けにもしない（#232）", function()
+	-- 配置で敵軍の本陣だった拠点を味方軍が持っていて、敵軍に取り返された（前は MikatagunHonjinKanraku で負けになった）
+	expect(Shohai.honjinSeiatsuOf("Tekigun", "Mikatagun")).toBe(nil)
+	-- 配置で味方軍の本陣だった拠点を敵軍が持っていて、味方軍が取り返した
+	expect(Shohai.honjinSeiatsuOf("Mikatagun", "Tekigun")).toBe(nil)
+end)
+
+test(
+	"どの配置でも、本陣の最初の制圧は今までどおり 配置の軍で勝ちか負けの条件になる（伊賀1 の勝敗は変わらない）",
+	function()
+		local kazu = 0
+		for stageId, haichi in Haichi.definitions do
+			for _, kyoten in haichi.kyoten do
+				if not kyoten.honjin then
+					continue
+				end
+				kazu += 1
+				local state = Kyoten.new(kyoten.id, kyoten.honjin, kyoten.gun, nil, stageId)
+				-- 直す前の決まり（直前の持ち主の軍だけで決める）と同じ理由
+				local mae: RemoteSchema.ResultReason = if kyoten.gun == "Tekigun"
+					then "TekigunHonjinSeiatsu"
+					else "MikatagunHonjinKanraku"
+				expect(seiatsu(kyoten, state, Gun.opponentOf(kyoten.gun))).toBe(mae)
+			end
+		end
+		expect(kazu >= 4).toBe(true)
+
+		-- 伊賀1 は段階の目標が無く、敵軍の本陣の制圧で勝ち・味方軍の本陣の陥落で負け
+		local iga1 = Haichi.get("Iga1") :: Haichi.Haichi
+		expect(Dankai.get("Iga1")).toBe(nil)
+		local tekiHonjin, tekiState = honjinOf(iga1, "Tekigun")
+		local kachi = seiatsu(tekiHonjin, tekiState, "Mikatagun") :: RemoteSchema.ResultReason
+		expect(hantei("Iga1", { kachi })).toEqual({ victory = true, reason = "TekigunHonjinSeiatsu" })
+		local mikataHonjin, mikataState = honjinOf(iga1, "Mikatagun")
+		local make = seiatsu(mikataHonjin, mikataState, "Tekigun") :: RemoteSchema.ResultReason
+		expect(hantei("Iga1", { make })).toEqual({ victory = false, reason = "MikatagunHonjinKanraku" })
+		-- 同じ間隔の中で両軍の本陣が落ちたら、今までどおり負けが先
+		expect(hantei("Iga1", { kachi, make })).toEqual({ victory = false, reason = "MikatagunHonjinKanraku" })
+	end
+)
+
+test(
+	"伊賀2 は、取った敵軍の本陣を取り返されても決着せず、味方軍の本陣の陥落だけで負ける（#232）",
+	function()
+		local iga2 = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		local tekiHonjin, tekiState = honjinOf(iga2, "Tekigun")
+		-- 味方軍が取る。条件は今までどおり敵軍の本陣の制圧で、段階の目標のあるステージなので勝ちにしない
+		local toru = seiatsu(tekiHonjin, tekiState, "Mikatagun")
+		expect(toru).toBe("TekigunHonjinSeiatsu")
+		expect(hantei("Iga2Shin", { toru :: RemoteSchema.ResultReason })).toBe(nil)
+		-- 追手に取り返される。何も知らせない
+		expect(seiatsu(tekiHonjin, tekiState, "Tekigun")).toBe(nil)
+		expect(tekiState.gun).toBe("Tekigun")
+		-- もう一度取って、また取り返されても同じ
+		expect(seiatsu(tekiHonjin, tekiState, "Mikatagun")).toBe("TekigunHonjinSeiatsu")
+		expect(seiatsu(tekiHonjin, tekiState, "Tekigun")).toBe(nil)
+
+		-- 配置で味方軍の本陣だった拠点を取られたら、今までどおり負け
+		local mikataHonjin, mikataState = honjinOf(iga2, "Mikatagun")
+		local make = seiatsu(mikataHonjin, mikataState, "Tekigun") :: RemoteSchema.ResultReason
+		expect(hantei("Iga2Shin", { make })).toEqual({ victory = false, reason = "MikatagunHonjinKanraku" })
+	end
+)
 
 test("味方軍の首領の撃破で負ける", function()
 	local condition = Shohai.shuryoGekihaOf("Mikatagun")
