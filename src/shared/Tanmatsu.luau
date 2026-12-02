@@ -1,8 +1,36 @@
 --!strict
--- 端末の種類（タッチの端末か PC か）。クライアントは種類だけをサーバーへ知らせ（Remotes.ReportCameraView の 5 つ目の値）、
+-- 端末と入力の判断の入口（#222 の PM判断 2026-12-02）。「重い端末か」「タッチで操作しているか」「画面が小さいか」
+-- 「今の入力の種類」の 4 つの問いを 1 つずつの関数にまとめ、画面と間引きはこの 4 つのどれかを読む。Roblox の API は使わない。
+-- クライアントの入口は src/client/Ui.luau（表の「Ui の入口」）で、TouchControlsController が端末の様子を集めて決める。
+--
+-- | 問い | 関数（ここ） | Ui の入口 | 決め方 | 窓口の上書き |
+-- |---|---|---|---|---|
+-- | 重い端末か | omoiOf | Ui.isOmoiTanmatsu | サーバーへ知らせる端末の種類が Touch（スマホ・タブレット。TouchControls.tabletKonkyoOf が nil でない。キーボードをつないだタブレットも含む）。入力の種類と画面の大きさは見ない | SetTouchControls on・SetDeviceGiji（クライアントとサーバーの両方）。SetTanmatsu はサーバーの下忍の数だけ |
+-- | タッチで操作しているか | touchSosaOf | Ui.isTouchInput | UserInputService.PreferredInput が Touch（TouchControls.isActive）。ゲームパッドやキーボードへ替えたら false | SetTouchControls on・off、SetDeviceGiji の tap |
+-- | 画面が小さいか | chiisaiOf | Ui.isSmallScreen | 安全な範囲の幅か高さが Config.luau の SmallScreen 節の Width x Height（1000 x 480）に満たない（SmallScreen.isSmall）。入力の種類と端末の種類は見ない | SetScreenSize |
+-- | 今の入力の種類 | nyuryokuOf（最初は shokiNyuryokuOf） | Ui.inputKind | 最後に使った入力（Keyboard・Gamepad・Touch。キーボードとマウスは Keyboard）。端末の種類と画面の大きさは見ない | SetInputKind |
+--
+-- 使いどころ（どの画面・どの間引きがどれを読むか）
+--
+-- | 問い | 読む所 |
+-- |---|---|
+-- | 重い端末か | 重さのための間引き 3 つ。下忍の個体の上限 0.7 倍（サーバー。組に 1 人でもいれば全員。GeninKotai.capOf、#204）、兵站切断の光の上限（HeitanSetsudanController。HikariMaxSumaho）、花吹雪の花びらの枚数 0.6 倍（HanabiraController。TouchBai） |
+-- | タッチで操作しているか | 戦闘の操作ボタンとタッチの配置（TouchControlsController。TouchControls.isShown）、スキップのボタンの大きさと位置（SkipController の place。押すキーの表記は今の入力の種類）、会話の枠が右上のスキップを避けるか（KaiwaMado）、足元の帯の置き場所（Ui.touchHaichi）、選択画面の指で押せる大きさの下限（ZenmenMado。SentakuZenmen.haichiOf）、ガードのカメラが読む標準のカメラの設定（GuardCameraController。GuardCamera.isFollow） |
+-- | 画面が小さいか | 詰めて並べる配置（SelectionController・SelectionZenmenController・LobbyWindow・NoticeController・BoshuAnnaiController・ResultController・TitleController・Dialogue・KikanSection）と、ロビー・リザルト・待機中に HUD を隠すか（HUDController） |
+-- | 今の入力の種類 | キーの表記を出す・隠す・替える所の全部（MenuHint、TitleController のはじめる、SkipController のスキップ、HikeiSection の案内と札、HUDController の秘計の枠のキーの札、ZenmenStage の送りの絵。Ui.label・Ui.glyph）と、ゲームパッドで画面のボタンを選ぶか（各画面の GuiService.SelectedObject） |
+--
+-- この 4 つとは別に、端末の種類と画面の大きさを合わせた配置の決まりが 2 つある（#119。SmallScreen.isSumaho・isTablet。
+-- Ui.isSumaho・Ui.isTablet）。ミニマップの下の詳細の2段・固定札・名札・秘計の枚の大きさなど、戦闘の HUD の配置だけが読む。
+-- 重さの間引きとキーの表記には使わない。
+--
+-- 端末の種類（タッチの端末か PC か）は、クライアントが種類だけをサーバーへ知らせ（Remotes.ReportCameraView の 5 つ目の値）、
 -- サーバーが下忍の個体の上限に倍率を掛ける（GeninKotai.capOf。#204 の PM判断 2026-11-29、本人「タブレットとスマホで重いので、
 -- 7掛けぐらいにできる？」）。個体はサーバーが出して全員に写るので、出撃メンバーに 1 人でもタッチの端末がいれば、その戦場の
--- 上限を下げる。ステージ ID では分けない
+-- 上限を下げる。クライアントの間引き（光・花びら）は各自の画面だけなので、自分の端末の種類で決める。ステージ ID では分けない
+
+local Config = require("./Config")
+local SmallScreen = require("./SmallScreen")
+local TouchControls = require("./TouchControls")
 
 local Tanmatsu = {}
 
@@ -34,7 +62,7 @@ function Tanmatsu.parseAtsukai(value: unknown): Atsukai?
 	return nil
 end
 
--- クライアントの判断（タッチの配置を出す端末か。TouchControls.tabletKonkyoOf が nil でない）を、知らせる種類にする
+-- クライアントの判断（重い端末か。omoiOf）を、知らせる種類にする
 function Tanmatsu.kindOf(touch: boolean): Kind
 	return if touch then "Touch" else "Pc"
 end
@@ -55,6 +83,54 @@ function Tanmatsu.touchAri(kinds: { Kind }): boolean
 		end
 	end
 	return false
+end
+
+-- 重い端末か（スマホ・タブレット）。重さのための間引き（下忍の数・兵站切断の光・花びら）はこれだけで決める。サーバーへ知らせる
+-- 端末の種類（kindOf）と同じ判断で、タブレットの判断の根拠（TouchControls.tabletKonkyoOf。タッチの配置の端末と、キーボードを
+-- つないだタブレット）があるか。PreferredInput・最後の入力の種類・画面の大きさは見ない（ゲームパッドやキーボードを使っても、
+-- 窓の大きさを変えても替わらない）。Studio のテストプレイは、窓口の SetTouchControls on か SetDeviceGiji が無ければ PC
+function Tanmatsu.omoiOf(mode: TouchControls.Mode, device: TouchControls.Device): boolean
+	return TouchControls.tabletKonkyoOf(mode, device) ~= nil
+end
+
+-- タッチで操作しているか（戦闘の操作ボタンを出す判断と同じ。TouchControls.isActive）。画面のボタンを指で押す前提の大きさと
+-- 置き場所はこれで決める。ゲームパッドやキーボードとマウスへ替えたら false。端末の種類と画面の大きさは見ない
+function Tanmatsu.touchSosaOf(mode: TouchControls.Mode, device: TouchControls.Device): boolean
+	return TouchControls.isActive(mode, device)
+end
+
+-- 画面が小さいか（詰めて並べる配置にするか。SmallScreen.isSmall）。安全な範囲の大きさ width x height だけで決め、入力の種類と
+-- 端末の種類は見ない（ゲームパッドをつないだスマホも、狭い PC の窓も、同じ大きさなら同じ答え）
+function Tanmatsu.chiisaiOf(width: number, height: number, params: Config.SmallScreenSection?): boolean
+	return SmallScreen.isSmall(width, height, params)
+end
+
+-- 今の入力の種類。キーの表記を出す・隠す・替える所はこれだけで決める。uwagaki は窓口の SetInputKind が書いた値
+-- （InputMap.KIND_ATTRIBUTE。Keyboard・Gamepad・Touch 以外は無いものとする）、saigo は最後に使った入力の種類。
+-- 端末の種類・タッチの操作ボタンを出しているか・画面の大きさは見ない
+function Tanmatsu.nyuryokuOf(uwagaki: unknown, saigo: TouchControls.InputKind): TouchControls.InputKind
+	if uwagaki == "Keyboard" or uwagaki == "Gamepad" or uwagaki == "Touch" then
+		return uwagaki :: TouchControls.InputKind
+	end
+	return saigo
+end
+
+-- 入室してすぐ（まだ何も入力していない間）の、最後に使った入力の種類の代わり。ゲームパッドをつないでいれば（gamepad）Gamepad、
+-- 入力の記録があれば（saigo。無ければ nil）その種類、どちらも無ければ、タッチがあってキーボードの無い端末は Touch、ほかは Keyboard
+function Tanmatsu.shokiNyuryokuOf(
+	gamepad: boolean,
+	saigo: TouchControls.InputKind?,
+	touchEnabled: boolean,
+	keyboardEnabled: boolean
+): TouchControls.InputKind
+	if gamepad then
+		return "Gamepad"
+	elseif saigo then
+		return saigo
+	elseif touchEnabled and not keyboardEnabled then
+		return "Touch"
+	end
+	return "Keyboard"
 end
 
 return Tanmatsu

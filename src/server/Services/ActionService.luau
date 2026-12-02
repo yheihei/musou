@@ -888,7 +888,10 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetTouchControls",
 		"<プレイヤー名> <on|off|auto>",
-		"スマホの戦闘の操作ボタンを出すかを決める。on は端末を問わず出し、off は出さず、auto は端末の入力で決める（どれも戦闘のフェーズの出撃メンバーにだけ出す）",
+		"スマホの戦闘の操作ボタンを出すかを決める。on は端末を問わず出し、off は出さず、auto は端末の入力で決める（どれも戦闘のフェーズの出撃メンバーにだけ出す）。"
+			.. "本人のタッチで操作しているか（スキップのボタンの置き方・ガードのカメラが読む設定）も同じ値で決まり、on の間は重い端末"
+			.. "（下忍の個体の上限・兵站切断の光の上限・花びらの枚数の間引き。PlayerGui.TouchControls の Attribute の Omoi）にもなる。"
+			.. "キーの表記は変えない（SetInputKind）。小さい画面の配置も変えない（SetScreenSize）",
 		function(name, value)
 			local player = DebugCommand.findPlayer(name)
 			local mode = TouchControls.parseMode(value)
@@ -902,7 +905,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetInputKind",
 		"<プレイヤー名> <Keyboard|Gamepad|Touch|auto>",
-		"本人の画面のボタン表記とゲームパッドで選ぶボタンの扱いを、その入力の種類に決める（auto で実際の入力に戻す。Studio の模擬入力はキーボード扱いで届くので、ゲームパッドの画面を確かめる用）",
+		"本人の画面のボタン表記（タイトル画面・操作の案内・スキップ・出撃前の秘計の欄・秘計の枠。Touch は表記を添えない）とゲームパッドで選ぶボタンの扱いを、その入力の種類に決める（auto で実際の入力に戻す。Studio の模擬入力はキーボード扱いで届くので、ゲームパッドやタッチの画面を確かめる用）。操作ボタンと配置は変えない（SetTouchControls・SetScreenSize）",
 		function(name, value)
 			local player = DebugCommand.findPlayer(name)
 			if value == "auto" then
@@ -919,7 +922,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetScreenSize",
 		"<プレイヤー名> <幅> <高さ>|off",
-		"本人の画面の配置（出撃前の画面・リザルト・タイトル画面・会話窓など）を、安全な範囲がその大きさの画面として決める（Studio でスマホの配置を確かめる用。iPhone SE は 667 317。SetTouchControls on の間はタッチの配置の倍率もこの大きさで決める）。off で実際の大きさに戻す。戦闘の画面のタッチの配置は実際の大きさのまま",
+		"本人の画面の配置（出撃前の画面・リザルト・タイトル画面・会話窓など）を、安全な範囲がその大きさの画面として決める（Studio でスマホの配置を確かめる用。iPhone SE は 667 317。幅 1000 か高さ 480 に満たなければ、入力の種類と端末を問わず小さい画面の配置になる。SetTouchControls on の間はタッチの配置の倍率もこの大きさで決める）。off で実際の大きさに戻す。戦闘の画面のタッチの配置は実際の大きさのまま",
 		function(name, width, height)
 			local player = DebugCommand.findPlayer(name)
 			if type(width) == "string" and string.lower(width) == "off" then

@@ -6,9 +6,10 @@
 --   KetchakuController の kaiwaStarted・kaiwaStopped で知り、同じボタンと同じ要求でスキップを送る
 -- - スキップは1回だけ送り、取り消せない。押した後は「スキップ済み」にする
 -- - 表示はボタンにもなっていて、クリックやタッチでもスキップを送れる
--- - ボタン表記は入力の種類で切り替える
--- - タッチで遊んでいる人（Ui.isTouchInput。戦闘の操作ボタンと同じ判断で、窓口の SetTouchControls で強制できる）には、
---   指で押せる大きさのボタン（Config.luau の SmallScreen 節の SkipWidth x SkipHeight）にして、押すキーを添えずに
+-- - ボタン表記は今の入力の種類（Ui.inputKind）だけで切り替える。Touch の間は押すキーを添えない（#222 の PM判断 2026-12-02。
+--   タイトル画面・操作の案内・秘計の欄と同じ条件。前はタッチで遊んでいるかで決めた）
+-- - タッチで操作している人（Ui.isTouchInput。戦闘の操作ボタンと同じ判断で、窓口の SetTouchControls で強制できる）には、
+--   指で押せる大きさのボタン（Config.luau の SmallScreen 節の SkipWidth x SkipHeight）にして、
 --   安全な範囲（トップバーとノッチの内側）の右上に置く（ReplicatedStorage.Shared.SmallScreen の skipOf）。押すと同じ要求を送る
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -46,7 +47,7 @@ local function refresh()
 	if skipped then
 		button.Text = `スキップ済み {people}`
 		button.TextColor3 = Ui.Color.Disabled
-	elseif Ui.isTouchInput() then
+	elseif Ui.inputKind() == "Touch" then
 		-- タッチでは押すキーを添えない（画面のボタンを押す）
 		button.Text = `スキップ {people}`
 		button.TextColor3 = Ui.Color.Text
@@ -160,11 +161,7 @@ function SkipController.start()
 			refresh()
 		end
 	end)
-	-- タッチで遊んでいるかと画面の大きさが変わったら置き直す
-	Ui.onTouchInputChanged(function()
-		place()
-		refresh()
-	end)
+	-- タッチで操作しているかと画面の大きさが変わったら置き直す（Ui.onSafeAreaChanged はタッチで操作しているかの変化でも届く）
 	Ui.onSafeAreaChanged(place)
 end
 

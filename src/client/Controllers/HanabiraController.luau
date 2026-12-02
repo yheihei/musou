@@ -5,7 +5,8 @@
 -- 決め、ここは見た目だけ（自分の画面にだけ置く。画像は使わない）。
 --
 -- - 花びらは楕円の薄い部品（Part と球の SpecialMesh）。使い終わった部品は捨てずに使い回す
--- - タッチの端末は枚数に TouchBai を掛ける。同時に舞う枚数が Saidai を超える分は出さない
+-- - 重い端末（スマホ・タブレット。Ui.isOmoiTanmatsu。#204 の下忍の個体の上限と同じ条件。#222 の PM判断 2026-12-02）は枚数に
+--   TouchBai を掛ける。キーボードやゲームパッドをつないでも替わらない。同時に舞う枚数が Saidai を超える分は出さない
 -- - 背面の Studio でも値を確かめられるよう、描画のたびでなく Heartbeat で回す
 -- - 確かめる用に、自分の画面の workspace.Hanabira の Attribute に、合図を受けた回数（Kai）・今舞っている枚数（Mai）・
 --   最後の合図で出した枚数（Saigo）・上限で出さなかった枚数（Habuita）を書く
@@ -121,7 +122,7 @@ local function dasu(model: Model)
 	local def = Config.Kata.Hanafubuki
 	local hana = def.Hanabira
 	local iro, iro2 = iroOf(hana.Iro), iroOf(hana.Iro2)
-	local dasuKazu = Hanabira.kazuOf(kazu, if Ui.isTouchInput() then hana.TouchBai else 1)
+	local dasuKazu = Hanabira.kazuOf(kazu, if Ui.isOmoiTanmatsu() then hana.TouchBai else 1)
 	local aki = math.max(0, hana.Saidai - maiKazu)
 	if dasuKazu > aki then
 		habuita += dasuKazu - aki

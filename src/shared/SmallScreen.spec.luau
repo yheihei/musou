@@ -43,22 +43,20 @@ local function overlaps(a: Rect, b: Rect): boolean
 	return a.x < b.x + b.width and b.x < a.x + a.width and a.y < b.y + b.height and b.y < a.y + a.height
 end
 
-test("小さい PC の窓でも、タッチでないときは元の配置を保つ", function()
-	for _, size in { { 667, 317 }, { 800, 600 }, { 1280, 400 } } do
+-- #222 の PM判断 2026-12-02: 詰めて並べる配置にするかは画面の大きさだけで決める（前はタッチで遊んでいる間だけ詰めた）
+test("小さい画面かは大きさだけで決まり、狭い PC の窓も小さい画面になる", function()
+	for _, size in { { 667, 317 }, { 800, 600 }, { 828, 653 }, { 1280, 400 } } do
 		expect(SmallScreen.isSmall(size[1], size[2])).toBe(true)
-		expect(SmallScreen.useCompactLayout(size[1], size[2], false)).toBe(false)
 	end
-end)
-
-test("同じスマホの大きさでも、入力を切り替えると元の配置へ戻る", function()
-	for _, phone in PHONES do
-		expect(SmallScreen.useCompactLayout(phone.width, phone.height, true)).toBe(true)
-		expect(SmallScreen.useCompactLayout(phone.width, phone.height, false)).toBe(false)
-		expect(SmallScreen.useCompactLayout(phone.width, phone.height, true)).toBe(true)
+	-- PC の普通の窓は大きい画面のまま
+	for _, size in { { 1179, 819 }, { 1468, 686 }, { 1280, 542 } } do
+		expect(SmallScreen.isSmall(size[1], size[2])).toBe(false)
 	end
-	for _, large in LARGE do
-		expect(SmallScreen.useCompactLayout(large.width, large.height, true)).toBe(false)
-	end
+	-- 境目は Config の Width x Height（どちらかに満たなければ小さい）
+	local p = Config.SmallScreen
+	expect(SmallScreen.isSmall(p.Width, p.Height)).toBe(false)
+	expect(SmallScreen.isSmall(p.Width - 1, p.Height)).toBe(true)
+	expect(SmallScreen.isSmall(p.Width, p.Height - 1)).toBe(true)
 end)
 
 test("スマホの横画面は小さい画面、PC の窓とタブレットは大きい画面", function()

@@ -11,8 +11,11 @@
 --   キーボードとマウスやゲームパッドに切り替えたら消す。Player の Attribute の TouchControls（窓口の SetTouchControls）で強制できる
 -- - 出している間は Ui.setTouchLayout でタッチの配置にする（戦闘の画面を画面の大きさに合わせて縮め、
 --   HUD の秘計の枚を隠し、撃破数を左上へ移す。台詞と秘計の知らせは配置の位置と倍率に置く）
--- - タッチで遊んでいるか（フェーズを問わない。TouchControls.isActive）を Ui.setTouchInput で知らせる
---   （イベントシーンのスキップのボタンなど、戦闘の外の画面が使う）
+-- - 端末と入力の 4 つの問い（#222 の PM判断 2026-12-02。一覧は ReplicatedStorage.Shared.Tanmatsu の頭）のうち、端末の様子で決まる
+--   2 つをここで決めて Ui に知らせる。タッチで操作しているか（フェーズを問わない。Tanmatsu.touchSosaOf）は Ui.setTouchInput
+--   （イベントシーンのスキップのボタンの置き方など、戦闘の外の画面が使う）、重い端末か（Tanmatsu.omoiOf。サーバーへ知らせる
+--   端末の種類と同じ答え）は Ui.setOmoiTanmatsu（兵站切断の光の上限と花吹雪の花びらの枚数が使う）。確認用に、
+--   PlayerGui.TouchControls の Attribute の Omoi に書く
 -- - スマホの小さい画面か（SmallScreen.isSumaho。タッチの端末（TouchControls.isTouchDevice）で、安全な範囲の短い辺が 480 未満）を
 --   Ui.setSumaho で知らせ、タッチの配置にも渡す（#119 の PM判断 2026-10-24 13:41・15:45。ミニマップの下の詳細の2段を出さず、
 --   中にいる拠点の固定札を省スペース版にする画面。操作ボタンを出していないときも決める。窓口の SetSumaho（Player の
@@ -620,11 +623,12 @@ end
 
 -- 端末の種類（タッチの端末か PC か）を、最初と替わったときにサーバーへ知らせる（Remotes.ReportCameraView の 5 つ目の値。カメラの
 -- 値は送らない。#204）。サーバーは、出撃メンバーに 1 人でもタッチの端末がいる戦場の下忍の個体の上限を下げる
--- （GeninKotai.capOf）。判断はタブレットの判断の根拠（TouchControls.tabletKonkyoOf。タッチの配置の端末と、キーボードを
--- つないだタブレット）にそろえ、PreferredInput と最後の入力の種類は見ない（ゲームパッドを使っても替わらない）
+-- （GeninKotai.capOf）。判断は重い端末か（Tanmatsu.omoiOf。タブレットの判断の根拠 TouchControls.tabletKonkyoOf があるか。
+-- タッチの配置の端末と、キーボードをつないだタブレット）で、PreferredInput と最後の入力の種類は見ない（ゲームパッドを使っても
+-- 替わらない）。同じ答えを Ui.setOmoiTanmatsu にも渡し、各自の画面の間引き（兵站切断の光・花びら）と条件をそろえる（#222）
 local tanmatsuOkutta: { kind: Tanmatsu.Kind? } = {}
-local function hokokuTanmatsu(touch: boolean)
-	local kind = Tanmatsu.kindOf(touch)
+local function hokokuTanmatsu(omoi: boolean)
+	local kind = Tanmatsu.kindOf(omoi)
 	if tanmatsuOkutta.kind == kind then
 		return
 	end
@@ -667,7 +671,11 @@ local function refresh()
 	screen:SetAttribute("Sumaho", sumaho)
 	screen:SetAttribute("Tablet", tablet)
 	screen:SetAttribute("TabletKonkyo", tabletKonkyo)
-	hokokuTanmatsu(tabletKonkyo ~= nil)
+	-- 重い端末か（サーバーへ知らせる種類と、各自の画面の間引きを同じ答えで決める。#222 の PM判断 2026-12-02）
+	local omoi = Tanmatsu.omoiOf(mode, device)
+	screen:SetAttribute("Omoi", omoi)
+	Ui.setOmoiTanmatsu(omoi)
+	hokokuTanmatsu(omoi)
 	screen:SetAttribute("DisplaySize", device.displaySize)
 	local layout = applyLayout(sumaho, tablet)
 	if not shown then
@@ -675,7 +683,7 @@ local function refresh()
 	end
 	screen.Enabled = shown
 	applyJump(shown, layout)
-	Ui.setTouchInput(TouchControls.isActive(mode, device))
+	Ui.setTouchInput(Tanmatsu.touchSosaOf(mode, device))
 	Ui.setTouchLayout(shown, layout)
 	Ui.setSumaho(sumaho)
 	Ui.setTablet(tablet)

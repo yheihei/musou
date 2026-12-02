@@ -3,7 +3,8 @@
 -- 値は Config.luau の SmallScreen 節にある。位置と大きさは、どれも安全な範囲（Roblox のトップバーと、端末のノッチや
 -- ホームバーを除いた範囲。クライアントの Ui.safeAreaSize）の左上を (0, 0) とする、実際の画面のピクセル（スマホでは端末の point）。
 --
--- - 安全な範囲の幅か高さが Width x Height に満たない画面を小さい画面とする。大きい画面（PC の窓とタブレット）は今の配置のまま
+-- - 安全な範囲の幅か高さが Width x Height に満たない画面を小さい画面とする。大きい画面（PC の窓とタブレット）は今の配置のまま。
+--   入力の種類と端末の種類は見ないので、Width x Height に満たない PC の窓も小さい画面の配置になる（#222 の PM判断 2026-12-02）
 -- - 小さい画面では、出撃前の画面・非公式の表記・待機中の表示・特技ツリーの窓・リザルト・タイトル画面・会話窓を、縮めずに
 --   詰めて並べ、収まらない分はスクロールする。文字とボタンは大きい画面と同じ大きさのまま使うので、文字は読める下限
 --   （MinTextSize）を、ボタンは指で押せる大きさ（MinTouchSize）を下回らない。高さが文の長さで決まる非公式の表記・
@@ -70,24 +71,15 @@ local function rect(x: number, y: number, width: number, height: number): Rect
 	return { x = x, y = y, width = width, height = height }
 end
 
--- 安全な範囲の大きさから、小さい画面か。大きさが決まる前（0 以下）は大きい画面として扱う
+-- 安全な範囲の大きさから、小さい画面か。大きさが決まる前（0 以下）は大きい画面として扱う。詰めて並べる配置にするかは
+-- この答えだけで決め、入力の種類と端末の種類は見ない（#222 の PM判断 2026-12-02。入口は Tanmatsu.chiisaiOf・Ui.isSmallScreen。
+-- 前はタッチで遊んでいる間だけ詰めたので、ゲームパッドをつないだスマホが大きい配置のままになった）
 function SmallScreen.isSmall(width: number, height: number, params: Config.SmallScreenSection?): boolean
 	local p = params or Config.SmallScreen
 	if width <= 0 or height <= 0 then
 		return false
 	end
 	return width < p.Width or height < p.Height
-end
-
--- スマホの配置にするか。小さい PC の窓でも、キーボード・マウス・ゲームパッドを使っている間は元の配置を保つ。
--- touchInput は TouchControls.isActive の結果（Studio で On にしたときも含む）を渡す。
-function SmallScreen.useCompactLayout(
-	width: number,
-	height: number,
-	touchInput: boolean,
-	params: Config.SmallScreenSection?
-): boolean
-	return touchInput and SmallScreen.isSmall(width, height, params)
 end
 
 -- スマホの小さい画面か（#119 の PM判断 2026-10-24 13:41。本人がスマホで、右上の武将の詳細の2段が戦場を覆うと報告した。

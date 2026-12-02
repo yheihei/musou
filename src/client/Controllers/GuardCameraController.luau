@@ -33,9 +33,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local GuardCamera = require(ReplicatedStorage.Shared.GuardCamera)
+local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
 local InputController = require(script.Parent.InputController)
 
@@ -83,12 +83,17 @@ local function canControl(character: Model?): boolean
 		and camera.CameraSubject == humanoid
 end
 
--- 標準のカメラが Follow の動かし方か（CameraModule と同じ設定から決める）
+-- 標準のカメラが Follow の動かし方か（CameraModule と同じ設定から決める）。タッチの設定とキーボードとマウスの設定のどちらを
+-- 読むかは、タッチで操作しているか（Ui.isTouchInput。端末と入力の 4 つの問いの 1 つ。#222 の PM判断 2026-12-02）で決める。
+-- 実機では UserInputService.PreferredInput が Touch かと同じ答えで、窓口の SetTouchControls の上書きが効く。上書きの間は
+-- CameraModule が実際に読む設定とずれることがある（on でキーボードとマウスなら、Classic のカメラでも Follow と答えて、回す間だけ
+-- Track に替える。Classic の動かし方のままなので向き合わせは効く。off と、Studio の端末の模擬で SetTouchControls on を打って
+-- いない間は、Follow のカメラでも Classic と答えて向き合わせが残らない。Studio でタッチのカメラを確かめるときは on にする）
 local function isFollow(): boolean
 	local player = Players.LocalPlayer
 	local userGameSettings = UserSettings():GetService("UserGameSettings")
 	return GuardCamera.isFollow({
-		touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch,
+		touch = Ui.isTouchInput(),
 		ichininsho = player.CameraMode == Enum.CameraMode.LockFirstPerson,
 		devTouch = player.DevTouchCameraMode.Name,
 		userTouch = userGameSettings.TouchCameraMovementMode.Name,

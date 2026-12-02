@@ -125,7 +125,8 @@ local function registerDebugCommands()
 		"プレイヤーの端末の扱いを替える（#204。touch はタッチの端末、pc は PC、auto はクライアントの知らせのまま）。"
 			.. "出撃メンバーに 1 人でもタッチの端末がいる戦場は、下忍の個体の上限に Config.luau の GeninKotai 節の TouchBairitsu を掛ける"
 			.. "（今の上限は DumpGeninKotai の cap、端末の様子は touch）。戦闘の間に打つと次の出し入れの判断から効き、下げた時は"
-			.. "今いる個体を消さずに減るのを待つ。操作の配置は変えない（配置は SetTouchControls）。テストプレイを止めれば消える",
+			.. "今いる個体を消さずに減るのを待つ。サーバーの下忍の数だけに効き、本人の画面の間引き（兵站切断の光の上限・花びらの枚数）と"
+			.. "操作の配置は変えない（どちらも SetTouchControls か SetDeviceGiji）。テストプレイを止めれば消える",
 		function(playerName, value)
 			local player = DebugCommand.findPlayer(playerName)
 			local atsukai = Tanmatsu.parseAtsukai(value)

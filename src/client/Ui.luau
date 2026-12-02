@@ -8,6 +8,9 @@
 -- - ゲームパッドで選んでいるボタン（フォーカス）は、ボタンの外側に水色の枠を出す。確定した選択（金色の枠と「選択中」）と
 --   見分けられるように、色と位置を分ける（#131）
 -- - 窓口の SetInputKind が Player の Attribute（InputMap.KIND_ATTRIBUTE）に入力の種類を書いたら、その種類に決めて扱う（確認用）
+-- - 端末と入力の判断は 4 つの問いにまとめてある（#222 の PM判断 2026-12-02。決め方と使いどころの一覧は
+--   ReplicatedStorage.Shared.Tanmatsu の頭）。重い端末か（isOmoiTanmatsu）・タッチで操作しているか（isTouchInput）・
+--   画面が小さいか（isSmallScreen）・今の入力の種類（inputKind）。UserInputService の PreferredInput などを各画面で直に読まない
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -17,6 +20,7 @@ local UserInputService = game:GetService("UserInputService")
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
+local Tanmatsu = require(ReplicatedStorage.Shared.Tanmatsu)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 
 local Ui = {}
@@ -204,36 +208,28 @@ local function inputKindOf(inputType: Enum.UserInputType): InputKind?
 end
 Ui.inputKindOf = inputKindOf
 
+-- 入室してすぐの種類（決め方は ReplicatedStorage.Shared.Tanmatsu の shokiNyuryokuOf）
 local function initialKind(): InputKind
-	if #UserInputService:GetConnectedGamepads() > 0 then
-		return "Gamepad"
-	end
-	local kind: InputKind? = inputKindOf(UserInputService:GetLastInputType())
-	if kind then
-		return kind
-	end
-	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
-		return "Touch"
-	end
-	return "Keyboard"
+	return Tanmatsu.shokiNyuryokuOf(
+		#UserInputService:GetConnectedGamepads() > 0,
+		inputKindOf(UserInputService:GetLastInputType()),
+		UserInputService.TouchEnabled,
+		UserInputService.KeyboardEnabled
+	)
 end
 
--- 窓口の SetInputKind で決めた入力の種類（Player の Attribute）。無ければ nil
-local function overrideKind(): InputKind?
-	local value = Players.LocalPlayer:GetAttribute(InputMap.KIND_ATTRIBUTE)
-	if value == "Keyboard" or value == "Gamepad" or value == "Touch" then
-		return value
-	end
-	return nil
+-- 実際の入力から決めた種類に、窓口の SetInputKind で決めた種類（Player の Attribute）を当てた今の種類
+-- （決め方は ReplicatedStorage.Shared.Tanmatsu の nyuryokuOf）
+local function kindNow(detected: InputKind): InputKind
+	return Tanmatsu.nyuryokuOf(Players.LocalPlayer:GetAttribute(InputMap.KIND_ATTRIBUTE), detected)
 end
 
--- 実際の入力から決めた種類と、窓口で決めた種類を当てた今の種類
 local detectedKind: InputKind = initialKind()
-local currentKind: InputKind = overrideKind() or detectedKind
+local currentKind: InputKind = kindNow(detectedKind)
 local kindChanged = Instance.new("BindableEvent")
 
 local function applyKind()
-	local kind = overrideKind() or detectedKind
+	local kind = kindNow(detectedKind)
 	if kind ~= currentKind then
 		currentKind = kind
 		kindChanged:Fire(kind)
@@ -262,7 +258,9 @@ UserInputService.LastInputTypeChanged:Connect(function(inputType)
 end)
 Players.LocalPlayer:GetAttributeChangedSignal(InputMap.KIND_ATTRIBUTE):Connect(applyKind)
 
--- 今の入力の種類
+-- 今の入力の種類（端末と入力の 4 つの問いの 1 つ。一覧は ReplicatedStorage.Shared.Tanmatsu の頭）。最後に使った入力で決め、
+-- 窓口の SetInputKind で決められる。キーの表記を出す・隠す・替える所は、どれもこれだけで決める（#222 の PM判断 2026-12-02。
+-- 端末の種類・タッチの操作ボタンを出しているか・画面の大きさでは決めない）
 function Ui.inputKind(): InputKind
 	return currentKind
 end
@@ -515,9 +513,10 @@ function Ui.onTopbarChanged(callback: () -> ()): RBXScriptConnection
 	return GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(callback)
 end
 
--- タッチで遊んでいるか（フェーズを問わない）。TouchControlsController が ReplicatedStorage.Shared.TouchControls の
--- isActive で決める（戦闘の操作ボタンを出すかと同じ判断。窓口の SetTouchControls で強制できる）。
--- イベントシーンのスキップのボタンなど、戦闘の外の画面もこれでタッチの見た目にする
+-- タッチで操作しているか（端末と入力の 4 つの問いの 1 つ。一覧は ReplicatedStorage.Shared.Tanmatsu の頭。フェーズを問わない）。
+-- TouchControlsController が Tanmatsu.touchSosaOf（TouchControls.isActive）で決める（戦闘の操作ボタンを出すかと同じ判断。
+-- 窓口の SetTouchControls で強制できる）。イベントシーンのスキップのボタンの大きさと位置など、指で押す前提の置き方に使う。
+-- キーの表記を出すかには使わない（Ui.inputKind）
 local touchInput = false
 local touchInputChanged = Instance.new("BindableEvent")
 
@@ -525,7 +524,7 @@ function Ui.isTouchInput(): boolean
 	return touchInput
 end
 
--- TouchControlsController だけが呼ぶ
+-- TouchControlsController だけが呼ぶ。変わったら、安全な範囲が変わったときと同じ知らせ（onSafeAreaChanged）で各画面が置き直す
 function Ui.setTouchInput(active: boolean)
 	if active ~= touchInput then
 		touchInput = active
@@ -533,9 +532,19 @@ function Ui.setTouchInput(active: boolean)
 	end
 end
 
--- タッチで遊んでいるかが変わったときに呼ぶ
-function Ui.onTouchInputChanged(callback: (boolean) -> ()): RBXScriptConnection
-	return touchInputChanged.Event:Connect(callback)
+-- 重い端末か（端末と入力の 4 つの問いの 1 つ。一覧は ReplicatedStorage.Shared.Tanmatsu の頭）。スマホ・タブレットで、サーバーへ
+-- 知らせる端末の種類（#204 の下忍の個体の上限 0.7 倍）と同じ判断（Tanmatsu.omoiOf）。TouchControlsController が決める。
+-- 各自の画面の重さのための間引き（兵站切断の光の上限・花吹雪の花びらの枚数）はこれで決める。入力の種類と画面の大きさを
+-- 見ないので、ゲームパッドやキーボードを使っても替わらない。窓口の SetTanmatsu はサーバーの下忍の数だけに効き、ここには効かない
+local omoiTanmatsu = false
+
+function Ui.isOmoiTanmatsu(): boolean
+	return omoiTanmatsu
+end
+
+-- TouchControlsController だけが呼ぶ（読む側は使うたびに読むので、変わった知らせは無い）
+function Ui.setOmoiTanmatsu(active: boolean)
+	omoiTanmatsu = active
 end
 
 -- スマホの小さい画面か（ReplicatedStorage.Shared.SmallScreen の isSumaho。タッチの端末で、安全な範囲の実際の大きさの短い辺が
@@ -748,7 +757,7 @@ end
 local safeAreaProbe: ScreenGui? = nil
 local safeAreaChanged = Instance.new("BindableEvent")
 
--- 入力がタッチとキーボード・ゲームパッドの間で切り替わったときも、各画面のスマホ配置を決め直す。
+-- タッチで操作しているかが変わったときも、指で押す前提の置き方（スキップのボタン・選択画面の押せる大きさの下限）を決め直す
 touchInputChanged.Event:Connect(function()
 	safeAreaChanged:Fire()
 end)
@@ -804,13 +813,16 @@ function Ui.safeAreaYohakuX(): number
 	return math.max(camera.ViewportSize.X - getSafeAreaProbe().AbsoluteSize.X, 0)
 end
 
--- 小さい画面でタッチを使っているか（スマホ横画面の配置にするか）
+-- 画面が小さいか（端末と入力の 4 つの問いの 1 つ。一覧は ReplicatedStorage.Shared.Tanmatsu の頭）。詰めて並べる配置
+-- （スマホ横画面の配置）にするかを、安全な範囲の大きさだけで決める（#222 の PM判断 2026-12-02。入力の種類と端末の種類は
+-- 見ないので、ゲームパッドをつないだスマホも、幅 1000・高さ 480 に満たない PC の窓も、詰めて並べる）
 function Ui.isSmallScreen(): boolean
 	local size = Ui.safeAreaSize()
-	return SmallScreen.useCompactLayout(size.X, size.Y, touchInput)
+	return Tanmatsu.chiisaiOf(size.X, size.Y)
 end
 
--- 安全な範囲の大きさかタッチ入力が変わったとき（窓口で仮の大きさを決めたときも）に呼ぶ
+-- 安全な範囲の大きさ・タッチで操作しているか・スマホの小さい画面か・タブレットかが変わったとき（窓口で仮の大きさを
+-- 決めたときも）に呼ぶ
 function Ui.onSafeAreaChanged(callback: () -> ()): RBXScriptConnection
 	getSafeAreaProbe()
 	return safeAreaChanged.Event:Connect(callback)

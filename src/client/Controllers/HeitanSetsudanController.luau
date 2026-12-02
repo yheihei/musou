@@ -7,7 +7,9 @@
 -- - 流れ落ちる帯（Beam）は全員。カメラへ向く1枚を頭頂から足元へ張り、柔らかい模様を下へ流して「力が抜ける」動きにする。動きはエンジンが流し、
 --   Lua は毎フレーム触らない。帯はカメラへ寄せて体の手前にも薄く重ねる（中心の面のままだと体に隠れて頭の上の煙にしか見えなかった。2026-11-05 の画面）
 -- - 全身の縁取りと薄い色（Highlight）は枠の数まで（Config.luau の HeitanSetsudan 節の HikariMax。Roblox の同時数の上限 31 のうち、将の予兆・
---   鬼神化・構え・当たりの光の分を残す）。自分、ほかのプレイヤー、将、カメラに近い下忍の順に渡す（HeitanSetsudan.hikariSentaku）
+--   鬼神化・構え・当たりの光の分を残す）。自分、ほかのプレイヤー、将、カメラに近い下忍の順に渡す（HeitanSetsudan.hikariSentaku）。
+--   重い端末（スマホ・タブレット。Ui.isOmoiTanmatsu）の枠は HikariMaxSumaho。確認用に、今の枠の数を
+--   Workspace.HeitanSetsudanHikari の Attribute の Jogen に書く
 -- - 下へ落ちる粒は主役（プレイヤーと将）だけ
 --
 -- 頭より上に煙を立てない（PM判断 2026-11-05 21:22「頭上の煙だけ除去、全身オーラは維持」）。形は HeitanSetsudan.auraKeiOf、値は Config.luau
@@ -344,8 +346,10 @@ local function mimawari()
 			end
 		end
 	end
-	local chosen =
-		HeitanSetsudan.hikariSentaku(koho, if Ui.isSumaho() then params.HikariMaxSumaho else params.HikariMax)
+	-- 重い端末（スマホ・タブレット。#204 の下忍の個体の上限と同じ条件。#222 の PM判断 2026-12-02）は枠を減らす
+	local jogen = if Ui.isOmoiTanmatsu() then params.HikariMaxSumaho else params.HikariMax
+	hikariFolder:SetAttribute("Jogen", jogen)
+	local chosen = HeitanSetsudan.hikariSentaku(koho, jogen)
 	for _, item in hyoji do
 		if item then
 			if chosen[item] then

@@ -7,8 +7,9 @@
 -- - 系統の中の秘計は、Config.luau の Jukurendo 節の並びに並べる
 -- - 本人が選んだ秘計は枠を光らせ、選んだ順に戦闘中のボタン（1〜3、十字キーの左・上・右）を添える
 -- - 他のメンバーが選んだ秘計は暗くし、選んだ人の名前を添える
--- - ボタン表記は入力の種類（キーボードかゲームパッド）で切り替える。タッチで遊んでいる間（Ui.isTouchInput。戦闘では
---   タッチの操作ボタンの枚を押し、キーの札を出さない）は、案内と枚にボタン表記を添えない（タイトル画面とスキップと同じ）
+-- - ボタン表記は今の入力の種類（Ui.inputKind。キーボードかゲームパッド）だけで切り替える。Touch の間（戦闘では
+--   タッチの操作ボタンの枚を押し、キーの札を出さない）は、案内と枚にボタン表記を添えない（タイトル画面とスキップと同じ条件。
+--   #222 の PM判断 2026-12-02。前はタッチで遊んでいるかで決めた）
 -- - 本人が選んだ秘計は金色の枠と背景にする（SectionKit.paintChoice。ゲームパッドで選んでいる水色の枠と見分ける）
 -- - 今のまま出撃すると本人の秘計が 0 枚になるときは、その理由を短く出す（サーバーの hikeiFusoku。#97 の PM判断 2026-11-04 17:43）。
 --   出撃は止めず、選択も動かさない
@@ -49,18 +50,18 @@ type KeitoBlock = {
 	cards: { Card },
 }
 
--- 戦闘中に slot 番目の枚を使うボタンの表記。タッチで遊んでいる間は nil（戦闘ではタッチの操作ボタンの枚を押す）
+-- 戦闘中に slot 番目の枚を使うボタンの表記。入力の種類が Touch の間は nil（戦闘ではタッチの操作ボタンの枚を押す）
 local function slotLabel(slot: number): string?
-	if Ui.isTouchInput() then
+	if Ui.inputKind() == "Touch" then
 		return nil
 	end
 	local binding = InputMap.Hikei[slot]
 	return if binding then Ui.label(binding.labels) else tostring(slot)
 end
 
--- 「選んだ順に 1・2・3 で使う」の案内。タッチで遊んでいる間は持ち込みの上限だけ
+-- 「選んだ順に 1・2・3 で使う」の案内。入力の種類が Touch の間は持ち込みの上限だけ
 local function hintText(): string
-	if Ui.isTouchInput() then
+	if Ui.inputKind() == "Touch" then
 		return `{Hikei.MOCHIKOMI_MAX}枚まで`
 	end
 	local labels = {}
@@ -299,8 +300,6 @@ function HikeiSection.build(context: SectionKit.Context): SectionKit.Section
 		render()
 	end
 	Ui.onInputKindChanged(refreshLabels)
-	-- タッチで遊んでいるかは TouchControlsController が決める（この欄を作った後にも変わる）
-	Ui.onTouchInputChanged(refreshLabels)
 	render()
 
 	-- 見えている最初の秘計の枚

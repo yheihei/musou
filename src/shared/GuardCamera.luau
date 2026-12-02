@@ -37,7 +37,8 @@ export type Turn = {
 
 -- 標準のカメラの動かし方を決める設定。値はどれも Enum の Name（Roblox の API を使わずに確かめるため）
 export type Settei = {
-	-- 使っている入力がタッチか（UserInputService.PreferredInput が Touch）
+	-- タッチで操作しているか（クライアントの Ui.isTouchInput。実機では UserInputService.PreferredInput が Touch かと同じで、
+	-- 窓口の SetTouchControls で上書きできる。#222）
 	touch: boolean,
 	-- 一人称に固定しているか（Player.CameraMode が LockFirstPerson）
 	ichininsho: boolean,
