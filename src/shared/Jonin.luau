@@ -209,6 +209,13 @@ function Jonin.setTsuyosa(jonin: Jonin, tsuyosa: string?)
 	jonin.health = math.min(jonin.health, jonin.stats.MaxHealth)
 end
 
+-- 将の軍を引く順（台詞の話者の名前の色。#182 の PM判断 2026-11-28、#216 の PM判断 2026-12-01）。戦場の上忍・首領の軍 jonin →
+-- 上忍と首領でない将（付いてくる人物。JoninService.setHitoGun で登録した軍）hito → プレイヤーが使っているキャラクターの軍
+-- player → 分からなければ nil（戦場にいない NPC）。同じ ID の上忍か首領がいる出撃では、人物の登録より上忍・首領の軍が先
+function Jonin.gunJunOf(jonin: Gun.Gun?, hito: Gun.Gun?, player: Gun.Gun?): Gun.Gun?
+	return jonin or hito or player
+end
+
 function Jonin.isDefeated(jonin: Jonin): boolean
 	return jonin.health <= 0
 end

@@ -19,7 +19,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Gun = require(ReplicatedStorage.Shared.Gun)
-local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
@@ -34,17 +33,17 @@ local remote: RemoteEvent
 local PLAYER_GUN: Gun.Gun = "Mikatagun"
 
 -- 話者の軍（クライアントが足元の帯の話者の名前の色に使う。#182 の PM判断 2026-11-28）。戦場の上忍と首領はその軍、
--- プレイヤーが使っているキャラクターは味方軍、ほか（戦場にいない NPC）は分からないので nil
-local function gunOf(characterId: string, jonin: Jonin.Jonin?): Gun.Gun?
-	if jonin then
-		return jonin.gun
-	end
+-- 付いてくる人物（上忍と首領でない将）も同じ入口から味方軍（#216 の PM判断 2026-12-01。JoninService.gunOf）、
+-- プレイヤーが使っているキャラクターは味方軍、ほか（戦場にいない NPC）は分からないので nil。順は Jonin.gunJunOf
+local function gunOf(characterId: string): Gun.Gun?
+	local playerGun: Gun.Gun? = nil
 	for _, player in Players:GetPlayers() do
 		if player:GetAttribute("CharacterId") == characterId then
-			return PLAYER_GUN
+			playerGun = PLAYER_GUN
+			break
 		end
 	end
-	return nil
+	return JoninService.gunOf(characterId, playerGun)
 end
 
 -- 台詞を出す。players を渡すとその人たちにだけ、省くと全員に送る。表情か台詞 ID が正しくなければ警告を出して false
@@ -70,7 +69,7 @@ function SerifuService.play(
 	end
 	local jonin = JoninService.get(characterId)
 	local name = Serifu.speakerNameOf(characterId, if jonin then jonin.displayName else nil)
-	local gun = gunOf(characterId, jonin)
+	local gun = gunOf(characterId)
 	if players then
 		for _, player in players do
 			remote:FireClient(player, characterId, hyojo, serifuId, name, gun)

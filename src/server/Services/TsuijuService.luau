@@ -79,7 +79,8 @@
 --   人物専用の描き方を足さず、将の入口に人物を通す」）。見直しのたびに、上忍と首領と同じ ReplicatedStorage.Jonin へ位置・
 --   体力・軍・率いる部隊を書く（noseSho。決まりは Tsuiju.shoOf、置き場は JoninService.noseru）。クライアントは上忍と同じ丸と
 --   頭文字（Characters.initialOf）で描く。出番の前（付く前のアトザ）は載せず、倒れた人物は体力 0 で将と同じく印が消える。
---   ステージ ID では分けない
+--   ステージ ID では分けない。台詞の名前の色も将と同じ入口（JoninService.gunOf）から引けるよう、軍は出撃の時点で登録する
+--   （setHitoGun。出番の前でまだ載せていない人物も。付いた直後の台詞に味方軍の色が付く）
 --
 -- 窓口
 -- - DumpTsuiju で、人物ごとの状態・位置・追っている相手・直接移した回数・体力と被ダメージの出どころを JSON で返す
@@ -1828,6 +1829,8 @@ end
 -- JoninService）。位置は体の今の位置（体が無ければ最後にいた位置）、率いる部隊は残っている間だけ。載せない間は外す
 local function noseSho(kiroku: Kiroku)
 	local id = kiroku.hito.id
+	-- 軍は、載せる前（出番の前の人物）から登録しておく（付いた直後の台詞の名前にも軍の色が付く。JoninService.gunOf）
+	JoninService.setHitoGun(id, GUN)
 	local karada = kiroku.karada
 	local ichi = kiroku.saigoIchi
 	if karada then
@@ -2114,6 +2117,8 @@ local function onStarted(info: StageService.StartInfo)
 	butaiKazu = { tashita = 0, susunda = 0, mon = 0, ridatsu = 0, kasei = 0 }
 	local teigi = Dankai.get(info.stageId)
 	for _, hito in Tsuiju.narabu(if teigi then teigi.tsuiju else nil) do
+		-- 軍は出撃の時点で登録する（台詞の名前の色。JoninService の出撃の処理より先に呼ばれても、見直しの noseSho が登録し直す）
+		JoninService.setHitoGun(hito.id, GUN)
 		table.insert(kirokuList, {
 			hito = hito,
 			tsuiju = false,

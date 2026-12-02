@@ -47,6 +47,8 @@
 --   クライアントは上忍と見分けず、ミニマップの丸と頭文字・縁・詳細の2段の候補を同じ決まりで出す。載せられるのは出撃から
 --   片付け（決着・ロビーへの戻り）までで、片付けでは上忍と首領と一緒に消える。同じ ID の上忍か首領（着く前も）がいる出撃では
 --   載せない（伊賀1 の敵首領のアトザ）。データ（joninList）には入れないので、交戦・軍団・方針の判断には加わらない
+-- - 将の軍を引く入口は gunOf の 1 つ（台詞の話者の名前の色。SerifuService）。上忍と首領はその軍、上忍と首領でない将は
+--   登録した軍（setHitoGun。出番の前でまだ載せていない人物も、出撃から登録する）。順は Jonin.gunJunOf
 -- - 部隊を失った上忍（#102）は、HoshinService が決めた拠点へ、つながりの道に沿って歩く（walkToKyoten。瞬間移動しない）。
 --   個体が出ていなければデータの位置を上忍の歩く速さで経由点に沿って進める。出ていれば、戻る位置（homeOf）を次の経由点へ
 --   向けて KIKAN_LEAD 先の点にして個体に歩かせ（追いかける範囲を個体のそばに保つ）、経由点に 0.5 秒で歩く距離まで近づいたら
@@ -227,7 +229,8 @@ local poisonOf: { [string]: Poison } = {}
 -- 無敵が切れる時刻（os.clock）。はめの無双の判定の終わりまで（#108）
 local mutekiMade: { [string]: number } = {}
 -- 上忍と首領でない将（付いてくる人物）を載せられる間か（出撃から片付けまで）と、載せているキャラクター ID（noseru。#216）
-local nose = { dekiru = false, id = {} :: { [string]: boolean } }
+-- gun は、上忍と首領でない将の登録した軍（setHitoGun。載せる前の出番の前の人物も持つ。台詞の話者の名前の色）
+local nose = { dekiru = false, id = {} :: { [string]: boolean }, gun = {} :: { [string]: Gun.Gun } }
 -- キャラクター ID から引く、差し替えた目的地を返す関数（秘計の挑発で誘い出された上忍など）
 local overrideOf: { [string]: () -> Jonin.Point? } = {}
 -- 差し替えを外した後、率いる部隊へ歩いて戻る途中の上忍のキャラクター ID
@@ -409,6 +412,7 @@ function JoninService.noseru(id: string, sho: Noseru): boolean
 		return false
 	end
 	nose.id[id] = true
+	nose.gun[id] = sho.gun
 	kakuSho(id, sho.displayName, sho.gun, false, sho.butai, sho.position, sho.health, sho.maxHealth)
 	return true
 end
@@ -423,6 +427,29 @@ function JoninService.orosu(id: string)
 	if state and not find(id) then
 		state:Destroy()
 	end
+end
+
+-- 上忍と首領でない将 id（付いてくる人物）の軍を登録する（#216）。ミニマップへ載せる（noseru）前の、出番の前の人物も
+-- 出撃から登録しておく（付いた直後の台詞の名前に軍の色が付く）。登録できるのは noseru と同じく出撃から片付けまでで、
+-- 片付けで上忍と首領のデータと一緒に消える。登録したか
+function JoninService.setHitoGun(id: string, gun: Gun.Gun): boolean
+	if not nose.dekiru then
+		return false
+	end
+	nose.gun[id] = gun
+	return true
+end
+
+-- 将 id の軍（台詞の話者の名前の色。SerifuService）。戦場の上忍と首領はその軍、上忍と首領でない将（付いてくる人物）は
+-- 登録した軍。player は、id がプレイヤーの使っているキャラクターならその軍（どちらでもないときに使う）。順は Jonin.gunJunOf。
+-- 同じ ID の上忍か首領がいる出撃（着く前も）では、人物の登録を読まない（伊賀1 の敵首領のアトザは敵軍のまま）
+function JoninService.gunOf(id: string, player: Gun.Gun?): Gun.Gun?
+	local jonin = find(id)
+	return Jonin.gunJunOf(
+		if jonin then jonin.gun else nil,
+		if jonin or tochakuMachi[id] then nil else nose.gun[id],
+		player
+	)
 end
 
 -- 今の状態を Attribute に書いてクライアントへ複製する
@@ -1337,6 +1364,7 @@ local function clear()
 	table.clear(atozusariOwariOf)
 	nose.dekiru = false
 	table.clear(nose.id)
+	table.clear(nose.gun)
 	folder:ClearAllChildren()
 end
 

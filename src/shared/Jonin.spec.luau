@@ -630,3 +630,16 @@ test(
 		expect(sakuya.stats).toEqual(moto)
 	end
 )
+
+test(
+	"将の軍は、上忍・首領 → 付いてくる人物の登録 → プレイヤーのキャラクター → nil の順に引く（台詞の名前の色。#216）",
+	function()
+		-- 付いてくる人物は登録した軍（味方軍）。上忍・首領と同じ入口から引く
+		expect(Jonin.gunJunOf(nil, "Mikatagun", nil)).toBe("Mikatagun")
+		-- 同じ ID の首領がいる出撃（伊賀1 の敵首領のアトザ）は、首領の軍が先
+		expect(Jonin.gunJunOf("Tekigun", "Mikatagun", "Mikatagun")).toBe("Tekigun")
+		-- プレイヤーが使っているキャラクターは、将でも人物でもないときだけ。どれでもなければ nil（戦場にいない NPC）
+		expect(Jonin.gunJunOf(nil, nil, "Mikatagun")).toBe("Mikatagun")
+		expect(Jonin.gunJunOf(nil, nil, nil)).toBe(nil)
+	end
+)
