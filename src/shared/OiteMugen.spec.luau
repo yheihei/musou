@@ -4,6 +4,7 @@ local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Haichi = require("./Haichi")
 local OiteMugen = require("./OiteMugen")
+local PartySize = require("./PartySize")
 local Serifu = require("./Serifu")
 local Stages = require("./Stages")
 local testkit = require("@testkit")
@@ -14,7 +15,7 @@ local test, expect = testkit.test, testkit.expect
 local SETTEI: OiteMugen.Settei = {
 	Kankaku = 60,
 	MumeiMax = 2,
-	Heisu = { TekiSakuya = 80, TekiKohaku = 80 },
+	Heisu = { Iga2Shin = { TekiSakuya = 80, TekiKohaku = 80 } },
 	AkiMachi = 5,
 	OiKankaku = 2,
 	OiNaoshi = 8,
@@ -77,11 +78,33 @@ test(
 		expect(TEIGI.namae).toEqual({ "TekiSakuya", "TekiKohaku" })
 		-- 既定は、八の砦が敵軍の拠点である間だけ出す
 		expect(TEIGI.dareNoKyotenDemo).toBe(nil)
-		-- 表のあるステージは伊賀2 の新しい配置だけ
+		-- 表（Dankai.luau の oiteMugen）を持つステージをたどる。持つステージだけ表と枠の並びが引け、どのステージでも、枠は表の
+		-- 順に並び、名の無い枠は同時に出る数の上限に足り、どの枠にも兵数がある。持たないステージは引けない
+		local motsu = 0
 		for stageId in Stages.definitions do
-			expect(OiteMugen.teigiOf(stageId) ~= nil).toBe(stageId == "Iga2Shin")
-			expect(OiteMugen.wakuOf(stageId) ~= nil).toBe(stageId == "Iga2Shin")
+			local dankai = Dankai.get(stageId)
+			local aru = dankai ~= nil and dankai.oiteMugen ~= nil
+			local teigi, hyo = OiteMugen.teigiOf(stageId), OiteMugen.wakuOf(stageId)
+			expect(teigi ~= nil).toBe(aru)
+			expect(hyo ~= nil).toBe(aru)
+			if not teigi or not hyo then
+				continue
+			end
+			motsu += 1
+			expect(#teigi.mumei >= Config.OiteMugen.MumeiMax).toBe(true)
+			for _, kumi in { { teigi.mumei, hyo.mumei, false }, { teigi.namae, hyo.namae, true } } :: { any } do
+				local ids = {}
+				for _, waku in kumi[2] :: { OiteMugen.Waku } do
+					table.insert(ids, waku.butai)
+					expect(waku.namae).toBe(kumi[3])
+					expect((OiteMugen.heisuOf(stageId, waku, nil) :: number) > 0).toBe(true)
+				end
+				expect(ids).toEqual(kumi[1])
+			end
 		end
+		-- 伊賀2 の新しい配置は表を持つ（上の TEIGI）
+		expect(motsu >= 1).toBe(true)
+		expect(OiteMugen.teigiOf("Iga2Shin")).toBe(TEIGI)
 		expect(OiteMugen.teigiOf(nil)).toBe(nil)
 		expect(OiteMugen.wakuOf("Nowhere")).toBe(nil)
 		-- 本人「1分間に1回」。名の無い上忍の枠の数は、同時に出る数の上限と同じ
@@ -170,10 +193,53 @@ test(
 		expect(OiteMugen.heisuOf("Iga2Shin", HYO.namae[1], nil)).toBe(80)
 		expect(OiteMugen.heisuOf("Iga2Shin", HYO.namae[2], nil)).toBe(80)
 		expect(Haichi.heisuOf("Iga2Shin", "TekiSakuya")).toBe(120)
-		-- 表に無い枠は配置の兵数
+		-- 表に無いステージ・表に無い枠は配置の兵数
 		local nashi = table.clone(SETTEI)
 		nashi.Heisu = {}
 		expect(OiteMugen.heisuOf("Iga2Shin", HYO.namae[1], nil, nashi)).toBe(120)
+		nashi.Heisu = { Iga2Shin = { TekiKohaku = 80 } }
+		expect(OiteMugen.heisuOf("Iga2Shin", HYO.namae[1], nil, nashi)).toBe(120)
+		expect(OiteMugen.heisuOf("Iga2Shin", HYO.namae[2], nil, nashi)).toBe(80)
+		-- 今の表（Config.luau の OiteMugen 節の Heisu）は、ステージ ID が先
+		expect(Config.OiteMugen.Heisu.Iga2Shin).toEqual({ TekiSakuya = 80, TekiKohaku = 80 })
+	end
+)
+
+test(
+	"兵数の表はステージ ID が先で、別のステージの同じ部隊 ID に別の数を置ける。ほかのステージに書いた数は引かない（#159）",
+	function()
+		-- 仮のステージ ID と仮の設定（本物の表にステージを足さない）。仮のステージは倍率の表（Butai 節の HeisuBairitsu）に無いので 1 倍
+		local KARI = "OiteMugenKariStage"
+		expect(Stages.get(KARI)).toBe(nil)
+		expect(Haichi.get(KARI)).toBe(nil)
+		local sakuya = HYO.namae[1]
+		expect(sakuya.butai).toBe("TekiSakuya")
+		local futatsu = table.clone(SETTEI)
+		futatsu.Heisu = { Iga2Shin = { TekiSakuya = 80 }, [KARI] = { TekiSakuya = 55 } }
+		expect(OiteMugen.heisuOf("Iga2Shin", sakuya, nil, futatsu)).toBe(80)
+		expect(OiteMugen.heisuOf(KARI, sakuya, nil, futatsu)).toBe(55)
+		-- 出撃人数の倍率は、どのステージの数にも同じく掛かる
+		for _, partySize in { 1, 2, 3, 4 } do
+			local a = OiteMugen.heisuOf("Iga2Shin", sakuya, partySize, futatsu) :: number
+			local b = OiteMugen.heisuOf(KARI, sakuya, partySize, futatsu) :: number
+			expect(a).toBe(Haichi.shokiHeiryokuOf("Iga2Shin", "Tekigun", 80, PartySize.joninHeisuOf(partySize)))
+			expect(b).toBe(Haichi.shokiHeiryokuOf(KARI, "Tekigun", 55, PartySize.joninHeisuOf(partySize)))
+			expect(a > b).toBe(true)
+		end
+		-- 別のステージにだけ書いた数は、伊賀2 には効かない（配置の最初の出会いの 120 のまま）。逆も同じ（仮のステージは配置に
+		-- 無いので、兵数が無い）
+		local hokaDake = table.clone(SETTEI)
+		hokaDake.Heisu = { [KARI] = { TekiSakuya = 55 } }
+		expect(OiteMugen.heisuOf("Iga2Shin", sakuya, nil, hokaDake)).toBe(120)
+		expect(OiteMugen.heisuOf(KARI, sakuya, nil, SETTEI)).toBe(nil)
+		-- 検査は、無限の追手の表を持たないステージの兵数を見つける（仮のステージも、表を持たない本物のステージも）
+		expect(OiteMugen.check(futatsu)).toEqual({
+			`OiteMugen 節の Heisu のステージ {KARI} は、無限の追手の表（Dankai.luau の oiteMugen）を持たない`,
+		})
+		local iga1 = table.clone(SETTEI)
+		iga1.Heisu = { Iga2Shin = { TekiSakuya = 80, TekiKohaku = 80 }, Iga1 = { TekiSakuya = 80 } }
+		expect(OiteMugen.teigiOf("Iga1")).toBe(nil)
+		expect(#OiteMugen.check(iga1)).toBe(1)
 	end
 )
 
@@ -599,10 +665,12 @@ test("表の誤りを見つける", function()
 	end)).toBe(0)
 	-- 元に戻っている
 	expect(OiteMugen.check(SETTEI)).toEqual({})
-	-- 兵数の表に、枠でない部隊は置けない
+	-- 兵数の表に、そのステージの枠でない部隊は置けない
 	local yokei = table.clone(SETTEI)
-	yokei.Heisu = { TekiSakuya = 80, TekiKohaku = 80, TekiGanzi = 80 }
-	expect(#OiteMugen.check(yokei)).toBe(1)
+	yokei.Heisu = { Iga2Shin = { TekiSakuya = 80, TekiKohaku = 80, TekiGanzi = 80 } }
+	expect(OiteMugen.check(yokei)).toEqual({
+		"OiteMugen 節の Heisu の Iga2Shin の部隊 TekiGanzi は、そのステージの枠でない",
+	})
 end)
 
 test(

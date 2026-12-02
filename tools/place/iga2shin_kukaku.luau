@@ -80,7 +80,7 @@ local function rgb(color: { number }): any
 	return Color3.fromRGB(color[1], color[2], color[3])
 end
 
--- 組み立て（Iga2ShinShiroKumitate.kumu）へ渡す、Roblox の型と Instance
+-- 組み立て（Iga2ShinShiroKumitate.kumu）へ渡す、Roblox の型と Instance（Folder の名前・印・版は、部品の表 env.shiro を渡す）
 Iga2ShinKukaku.API = {
 	Instance = Instance,
 	Vector3 = Vector3,
@@ -176,7 +176,7 @@ function Iga2ShinKukaku.build(
 
 	-- 城の見た目（サーバーが灰箱に重ねるものと同じ組み方。Shared.Iga2ShinShiroKumitate）。道具は床の上の面が高さ 0
 	local list = Shiro.buhinOf(Shiro.koseiOf(env.haichi))
-	local shiro, naiyo = env.kumitate.kumu(Iga2ShinKukaku.API, list, chushin.x, 0, chushin.z)
+	local shiro, naiyo = env.kumitate.kumu(Iga2ShinKukaku.API, Shiro, list, chushin.x, 0, chushin.z)
 	shiro.Parent = kukaku
 	return kukaku,
 		{

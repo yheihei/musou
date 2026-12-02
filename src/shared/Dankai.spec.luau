@@ -733,9 +733,83 @@ test(
 			{ shurui = "SetsudanMenjo", gun = "Tekigun", on = true },
 			{ shurui = "MonAkeru", mon = "Mon6" },
 		})
-		expect((Config.Dankai.ShikiAge :: { [string]: number }).Wana > 0).toBe(true)
+		expect((Dankai.shikiAgeOf("Iga2Shin", "Wana") :: number) > 0).toBe(true)
 		-- 3 人を倒したら、敵軍の弱体の免除を戻す。幻として消す効果は使わない
 		expect(teigi.dan[9].koka).toEqual({ { shurui = "SetsudanMenjo", gun = "Tekigun", on = false } })
+	end
+)
+
+test(
+	"士気の量の表はステージ ID が先で、別のステージの同じ段 ID に別の量を置ける。ほかのステージに書いた量は引かない（#159）",
+	function()
+		-- 仮のステージ ID と仮の表（本物の表にステージを足さない）
+		local hyo = { Iga2Shin = { Wana = 30 }, DankaiKariStage = { Wana = 5, Hoka = 12 } }
+		expect(Dankai.shikiAgeOf("Iga2Shin", "Wana", hyo)).toBe(30)
+		expect(Dankai.shikiAgeOf("DankaiKariStage", "Wana", hyo)).toBe(5)
+		expect(Dankai.shikiAgeOf("DankaiKariStage", "Hoka", hyo)).toBe(12)
+		expect(Dankai.shikiAgeOf("Iga2Shin", "Hoka", hyo)).toBe(nil)
+		expect(Dankai.shikiAgeOf("Nowhere", "Wana", hyo)).toBe(nil)
+		expect(Dankai.shikiAgeOf("Iga2Shin", "Wana", {})).toBe(nil)
+		-- 今の表（Config.luau の Dankai 節の ShikiAge）をたどる。どのステージも段の表を持ち、どの量も、効果 ShikiAgeru を持つ
+		-- 段の正の量
+		local kazu = 0
+		for stageId, stage in Config.Dankai.ShikiAge :: { [string]: { [string]: number } } do
+			for danId, ryo in stage do
+				kazu += 1
+				local dan = Dankai.danOf(stageId, danId) :: Dankai.Dan
+				local ageru = false
+				for _, koka in dan.koka or {} do
+					ageru = ageru or koka.shurui == "ShikiAgeru"
+				end
+				expect(ageru).toBe(true)
+				expect(ryo > 0).toBe(true)
+				expect(Dankai.shikiAgeOf(stageId, danId)).toBe(ryo)
+			end
+		end
+		expect(kazu >= 1).toBe(true)
+		-- 検査: 伊賀2 と同じ段 ID（Wana）で士気を上げる段を持つ仮のステージは、自分のステージ ID の量が無いので見つかる
+		-- （伊賀2 の量は借りない）。仮のステージの上忍・拠点・門・待つ部隊は、伊賀2 の配置を借りる
+		local function kensa(): { string }
+			local function kari<T>(fn: (stageId: string) -> T): (stageId: string) -> T
+				return function(stageId)
+					return fn(if stageId == MIHON_ID then "Iga2Shin" else stageId)
+				end
+			end
+			return Dankai.check(
+				kari(joninOf),
+				kari(kyotenOf),
+				function()
+					return true
+				end,
+				Shohai.isVictory,
+				kari(monOf),
+				kari(machiOf),
+				function(id)
+					return Characters.get(id) ~= nil
+				end
+			)
+		end
+		local nai = `{MIHON_ID} の段 Wana の士気の量が Config.Dankai.ShikiAge の {MIHON_ID} に無い`
+		expect(table.find(kensa(), nai)).toBe(nil)
+		local mihon: Dankai.Teigi = {
+			dan = {
+				{
+					id = "Wana",
+					mokuhyo = "DankaiMihonShurai",
+					joken = { shurui = "JoninGekiha", jonin = "KariKohaku" },
+					koka = { { shurui = "ShikiAgeru", gun = "Tekigun" } },
+				},
+			},
+			shori = "Dasshutsu",
+		}
+		Dankai.definitions[MIHON_ID] = mihon
+		local ok, problems = pcall(kensa)
+		Dankai.definitions[MIHON_ID] = nil
+		if not ok then
+			error(problems, 0)
+		end
+		expect(table.find(problems :: { string }, nai) ~= nil).toBe(true)
+		expect(Dankai.shikiAgeOf(MIHON_ID, "Wana")).toBe(nil)
 	end
 )
 

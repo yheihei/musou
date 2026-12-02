@@ -14,10 +14,11 @@
 - 置く道具は `tools/place/iga2shin_kukaku.luau`（検査は `iga2shin_kukaku.spec.luau`）。編集中のプレースで中身を流す。`MODE` を `check` にすると確かめるだけ、`remove` にすると区画を `ServerStorage.Iga2ShinKukakuHokan` へ移す（消さない）
 - 拠点・つながり・出撃地点の目印と、門の壁と扉、道の障壁（柵と石垣）は、今までどおりコードが出撃のたびに作る（`HaichiService`・`MonService`・`MichiShohekiService`）。位置がまだ仮の値なので、構成に持ったままにしてある
 - 城の部品の並びは `src/shared/Iga2ShinShiro.luau`（検査は `Iga2ShinShiro.spec.luau`）、並びから部品を組む処理は `src/shared/Iga2ShinShiroKumitate.luau`。道具とサーバーが同じ並びと同じ組み方を使う
+- サーバーがどの部品の表を使うかは、ステージの定義の `shiro`（`Stages.luau`。伊賀2 は `Iga2ShinShiro`）の名前で、登録簿 `src/shared/ShiroHyo.luau` から引く（#159。`KukakuService` にステージ ID と部品の表を直に書かない）。Folder の名前 `Shiro`・印 `Iga2ShinShiro`・版は部品の表が持ち、プレースに置いた城と照らすので変えない
 - プレースに区画が無いとき（道具の `remove` の後や、別のプレース）は、サーバーが灰箱の区画（床・外周の壁・範囲）を作り、同じ城の見た目を重ねる（`KukakuService.tsukuruKariKukaku`・`tsukuruShiro`）。今のプレースでは区画があるので、この道は動かない
 - **拠点・門・道の位置（`Haichi.luau`）や部品の並びを変えたら、道具を流し直す**。プレースの城は、置いたときの位置のまま動かない
 - **拠点の位置を変えたら、`Iga2ShinShiro.luau` の `MOTO`（承認した版の構成との差）と `Iga2ShinShiro.spec.luau` の期待値を直す**
-- 窓口 `DumpShiro` は、城の見た目の版・部品の数・当たりのある部品の数を返す（プレースの物でも同じ）。炎と明かりの数は `Shiro` の Attribute（`Honoo`・`Akari`・`Kazu`）。`SetShiro false` は、テストプレイの中でだけ城を外す
+- 窓口 `DumpShiro` は、城の見た目の版・部品の数・当たりのある部品の数を返す（プレースの物でも同じ）。炎と明かりの数は `Shiro` の Attribute（`Honoo`・`Akari`・`Kazu`）。`SetShiro false` は、テストプレイの中でだけ城を外す。どちらも最後にステージ ID を渡せる（城の欄を持つステージが 1 つの間は省ける）
 - 画: `docs/shots/154/2026-11-21-iga2shin-yoru-tsujo.jpg`（夜、通常の出撃とカメラ。上段 開幕 / 一の門 / 一の砦 / 味方拠点の前、下段 味方拠点 / 五の砦 / 三の門への道 / 七の砦と天守）、`docs/shots/154/2026-11-21-iga2shin-yoru-shiro.jpg`（自由なカメラ。天守 / 上から / 三の門の櫓門 / 開かない門）。前の版の画は `…-shiro-tameshi.jpg`・`…-place-tsujo.jpg`
 
 ## 置く物（部品 2918、まとまり 189）

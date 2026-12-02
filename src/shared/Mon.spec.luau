@@ -137,38 +137,51 @@ test(
 )
 
 test(
-	"閉じた扉を木戸の見た目にするのは伊賀2 の新しい配置だけ。飾りは扉の幅と高さの中で、両面から出る（#154）",
+	"閉じた扉を木戸の見た目にするのは、表（Mon 節の Kido の Stage）に書いたステージだけ。そのどのステージでも、飾りは扉の幅と高さの中で、両面から出る（#154）",
 	function()
 		local settei = Config.Mon
-		for stageId in Haichi.definitions do
-			expect(Mon.kidoKa(stageId)).toBe(stageId == "Iga2Shin")
+		-- 表に書くのは、配置のあるステージだけ
+		for stageId, kido in settei.Kido.Stage do
+			expect(kido).toBe(true)
+			expect(Haichi.definitions[stageId] ~= nil).toBe(true)
 		end
 		expect(Mon.kidoKa(nil)).toBe(false)
 		expect(Mon.kidoKa("Nowhere")).toBe(false)
-		local mejirushi = (Haichi.get("Iga2Shin") :: Haichi.Definition).shikenMejirushi
-		local mon = if mejirushi then mejirushi.mon else nil
-		if not mon then
-			error("Iga2Shin の配置に門が無い")
-		end
-		for _, ichi in mon do
-			local tobira = Mon.tobiraOf(ichi)
-			local shurui: { [string]: number } = {}
-			for _, kazari in Mon.kidoKazariOf(ichi) do
-				shurui[kazari.shurui] = (shurui[kazari.shurui] or 0) + 1
-				-- 扉の幅の中、地面から扉の上の端までの中
-				expect(kazari.x - kazari.sizeX / 2 >= tobira.x - tobira.sizeX / 2).toBe(true)
-				expect(kazari.x + kazari.sizeX / 2 <= tobira.x + tobira.sizeX / 2).toBe(true)
-				expect(kazari.y - kazari.sizeY / 2 >= 0).toBe(true)
-				expect(kazari.y + kazari.sizeY / 2 <= settei.Takasa).toBe(true)
-				-- 扉の両面から出る（面と重なってちらつかない）
-				expect(kazari.z).toBe(tobira.z)
-				expect(kazari.sizeZ > tobira.sizeZ).toBe(true)
+		-- 木戸のステージをたどる（伊賀2 の新しい配置は木戸。#154）。表に無いステージは木戸にしない
+		expect(Mon.kidoKa("Iga2Shin")).toBe(true)
+		local kidoKazu = 0
+		for stageId, haichi in Haichi.definitions do
+			if not Mon.kidoKa(stageId) then
+				expect(settei.Kido.Stage[stageId]).toBe(nil)
+				continue
 			end
-			-- 閉じていることを遠目に見分ける赤い帯は 1 本
-			expect(shurui.Obi).toBe(1)
-			expect(shurui.Tetsu).toBe(#settei.Kido.TetsuTakasa)
-			expect(shurui.Awase).toBe(1)
+			kidoKazu += 1
+			local mejirushi = haichi.shikenMejirushi
+			local mon = if mejirushi then mejirushi.mon else nil
+			if not mon or #mon == 0 then
+				error(`{stageId} の配置に門が無い`)
+			end
+			for _, ichi in mon do
+				local tobira = Mon.tobiraOf(ichi)
+				local shurui: { [string]: number } = {}
+				for _, kazari in Mon.kidoKazariOf(ichi) do
+					shurui[kazari.shurui] = (shurui[kazari.shurui] or 0) + 1
+					-- 扉の幅の中、地面から扉の上の端までの中
+					expect(kazari.x - kazari.sizeX / 2 >= tobira.x - tobira.sizeX / 2).toBe(true)
+					expect(kazari.x + kazari.sizeX / 2 <= tobira.x + tobira.sizeX / 2).toBe(true)
+					expect(kazari.y - kazari.sizeY / 2 >= 0).toBe(true)
+					expect(kazari.y + kazari.sizeY / 2 <= settei.Takasa).toBe(true)
+					-- 扉の両面から出る（面と重なってちらつかない）
+					expect(kazari.z).toBe(tobira.z)
+					expect(kazari.sizeZ > tobira.sizeZ).toBe(true)
+				end
+				-- 閉じていることを遠目に見分ける赤い帯は 1 本
+				expect(shurui.Obi).toBe(1)
+				expect(shurui.Tetsu).toBe(#settei.Kido.TetsuTakasa)
+				expect(shurui.Awase).toBe(1)
+			end
 		end
+		expect(kidoKazu >= 1).toBe(true)
 		-- 帯は、プレイヤーの体（高さ約 5）より上
 		expect(settei.Kido.ObiTakasa - settei.Kido.ObiHaba / 2 > 6).toBe(true)
 	end

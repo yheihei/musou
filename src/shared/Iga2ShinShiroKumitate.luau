@@ -1,7 +1,9 @@
 --!strict
--- 伊賀2 の新しい配置（Iga2Shin）の城の見た目の組み立て（#154）。部品の並び（Iga2ShinShiro.luau の buhinOf）から、Roblox の
+-- 城の見た目の組み立て（#154）。部品の並び（部品の表の buhinOf。今は伊賀2 の新しい配置の Iga2ShinShiro.luau）から、Roblox の
 -- Instance を組む。サーバー（KukakuService.tsukuruShiro）と、編集中のプレースへ置く道具（tools/place/iga2shin_kukaku.luau。
 -- Lune の検査からも @lune/roblox で動く）が、同じこの関数を呼ぶ。Roblox の型と Instance は引数の表（Api）で受け取る。
+-- Folder の名前・印・版と、平たい物の高さは、部品の表（ShiroHyo.luau の KumitateHyo の欄）を引数で受け取る（#159 の
+-- PM判断 2026-12-02。どの部品の表を使うかは、呼ぶ側がステージの定義から引く。ここにはステージも表も直に書かない）。
 --
 -- 組み方
 -- - まとまり（group）ごとに Model を 1 つ。ModelStreamingMode は Atomic（建物が欠けて届かない）。tooku の部品を持つまとまり
@@ -13,7 +15,7 @@
 -- - akari は PointLight（Shadows は false）。honoo は、伊賀1 の景色の火（tools/place/iga1_keshiki.luau の hi と kemuriOf）と
 --   同じ作りの炎・火の粉の ParticleEmitter と PointLight。kemuri が true なら黒い煙の ParticleEmitter も付ける。
 --   honoo と akari の両方を持つ部品は、PointLight を 1 つだけ付け、akari の値を使う
-local Iga2ShinShiro = require("./Iga2ShinShiro")
+local ShiroHyo = require("./ShiroHyo")
 
 local Iga2ShinShiroKumitate = {}
 
@@ -128,18 +130,20 @@ local function kemuriOf(api: Api, part: any, s: number)
 	kemuri.Parent = part
 end
 
--- 部品の並びを組んで、親なしの Folder（名前は Iga2ShinShiro.FOLDER。印と数の Attribute つき）で返す。
--- (cx, cz) は区画の中心、ue は床の上の面の高さ（道具は 0、サーバーは床の上の面）
+-- 部品の並びを組んで、親なしの Folder（名前は hyo.FOLDER。印 hyo.MARK に版 hyo.VERSION と、数の Attribute つき）で返す。
+-- hyo は部品の表（その並びを作った表のモジュール）。(cx, cz) は区画の中心、ue は床の上の面の高さ（道具は 0、サーバーは
+-- 床の上の面）
 function Iga2ShinShiroKumitate.kumu(
 	api: Api,
-	list: { Iga2ShinShiro.Buhin },
+	hyo: ShiroHyo.KumitateHyo,
+	list: { ShiroHyo.Buhin },
 	cx: number,
 	ue: number,
 	cz: number
 ): (any, Naiyo)
 	local naiyo: Naiyo = { buhin = 0, matomari = 0, akari = 0, honoo = 0, kemuri = 0, tooku = 0 }
 	local folder = api.Instance.new("Folder")
-	folder.Name = Iga2ShinShiro.FOLDER
+	folder.Name = hyo.FOLDER
 	local groups: { [string]: any } = {}
 	local tooku: { [string]: boolean } = {}
 	for _, buhin in list do
@@ -167,9 +171,9 @@ function Iga2ShinShiroKumitate.kumu(
 		part.CanTouch = false
 		part.CanQuery = false
 		local transparency = buhin.transparency or 0
-		local _, top = Iga2ShinShiro.takasaOf(buhin)
+		local _, top = hyo.takasaOf(buhin)
 		-- 影は、平たい物・見えない物・光る物（Neon）・細かい物（狭間・鋲・格子）には落とさせない
-		part.CastShadow = top > Iga2ShinShiro.HIRATAI
+		part.CastShadow = top > hyo.HIRATAI
 			and transparency < 1
 			and buhin.material ~= "Neon"
 			and math.max(buhin.sx, buhin.sy, buhin.sz) >= 2.5
@@ -201,7 +205,7 @@ function Iga2ShinShiroKumitate.kumu(
 		part.Parent = group
 		naiyo.buhin += 1
 	end
-	folder:SetAttribute(Iga2ShinShiro.MARK, Iga2ShinShiro.VERSION)
+	folder:SetAttribute(hyo.MARK, hyo.VERSION)
 	folder:SetAttribute("Kazu", naiyo.buhin)
 	folder:SetAttribute("Akari", naiyo.akari)
 	folder:SetAttribute("Honoo", naiyo.honoo)

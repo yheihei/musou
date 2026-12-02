@@ -7,8 +7,10 @@
 --   区画を作る（プレースには保存しない。拠点などの目印は HaichiService が構成の位置から作る）。プレースに同じ名前の区画が
 --   あれば何もしない。作るのは開発確認用の欄を出している間（Studio。Stages.SHIKEN_ENTRY）だけで、本番のサーバーには
 --   床を作らず、その区画の検査を省き、そのステージへの出撃を断る（#159 の PM判断 2026-11-17 19:54）
--- - 灰箱の区画 Iga2Shin を作ったら、その床と外周の壁の上に、城の見た目（Shared.Iga2ShinShiro の部品の並び。#154）を組んで
---   区画の下の Shiro に置く。見た目だけの部品で、プレースには保存しない。窓口の SetShiro で外して灰箱と見比べられる
+-- - 灰箱の区画を作ったステージの定義に城の見た目の欄（Stages.luau の shiro。今は伊賀2 の新しい配置）があれば、その床と
+--   外周の壁の上に、城の見た目（登録簿 Shared.ShiroHyo から引いた部品の表の並び。#154）を組んで区画の下に置く。どの表を
+--   使うかはステージの定義から引き、ここにはステージ ID も部品の表も直に書かない（#159 の PM判断 2026-12-02）。
+--   見た目だけの部品で、プレースには保存しない。窓口の SetShiro で外して灰箱と見比べられる
 -- - 起動時にタグ Mejirushi のパーツを透明にする（プレースには編集しやすいよう半透明で保存する）
 -- - 起動時に、ロビーの SpawnLocation がプレースで唯一か、ステージの定義表の区画に出撃地点がそろっているかを確かめる
 
@@ -18,8 +20,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
-local Iga2ShinShiro = require(ReplicatedStorage.Shared.Iga2ShinShiro)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
+local ShiroHyo = require(ReplicatedStorage.Shared.ShiroHyo)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 
@@ -243,29 +245,75 @@ function KukakuService.tsukuruKariKukaku(): { string }
 	return made
 end
 
--- 灰箱の区画 Iga2Shin の城の見た目（#154 の PM判断 2026-11-21 11:01）。サーバーが作った灰箱の区画の床の上に、
--- Shared.Iga2ShinShiro の部品の並びを組んで Shiro に置く。置いた部品の数を返す（置かなければ 0 と理由）。
--- プレースに同じ名前の区画があるとき（サーバーが床を作っていない）と、印の無い Shiro があるときは触らない。
+-- ステージ stageId の城の見た目の部品の表（ステージの定義の城の欄の名前で、登録簿 Shared.ShiroHyo から引く）。ステージの
+-- 定義に欄が無いか、登録簿に無い名前なら nil
+local function shiroHyoOf(stageId: string?): ShiroHyo.Hyo?
+	return ShiroHyo.get(Stages.shiroOf(stageId))
+end
+
+-- 城の見た目の部品の表を引けるステージ ID（ID の順）
+local function shiroStageIds(): { string }
+	local ids = {}
+	for stageId in Stages.definitions do
+		if shiroHyoOf(stageId) then
+			table.insert(ids, stageId)
+		end
+	end
+	table.sort(ids)
+	return ids
+end
+
+-- 窓口（SetShiro・DumpShiro）が扱うステージ。ステージ ID を渡せばそのステージ、省けば城の見た目の欄を持つステージ
+-- （1 つのときだけ決まる）。決まらなければ nil と理由
+local function shiroStageOf(arg: any): (string?, string?)
+	local ids = shiroStageIds()
+	if type(arg) == "string" and arg ~= "" then
+		if table.find(ids, arg) then
+			return arg, nil
+		end
+		return nil, `ステージ {arg} の定義に城の見た目の欄が無い`
+	end
+	if #ids == 1 then
+		return ids[1], nil
+	end
+	if #ids == 0 then
+		return nil, "城の見た目の欄を持つステージが無い"
+	end
+	return nil,
+		`城の見た目の欄を持つステージが {#ids} つあるので、ステージ ID を渡す（{table.concat(
+			ids,
+			"、"
+		)}）`
+end
+
+-- ステージ stageId の城の見た目（#154 の PM判断 2026-11-21 11:01）。ステージの定義の城の欄（Stages.luau の shiro）の
+-- 部品の表を登録簿から引き、そのステージでサーバーが作った灰箱の区画の床の上に、表の部品の並びを組んで置く（Folder の
+-- 名前は表が決める）。置いた部品の数を返す（置かなければ 0 と理由）。ステージの定義に城の欄が無いとき、プレースに同じ
+-- 名前の区画があるとき（サーバーが床を作っていない）、印の無い同じ名前の物があるときは触らない。
 -- 全部品が見た目だけ（Anchored、当たり・接触・空間クエリなし）なので、道筋・地面の高さ・門の壁は灰箱のまま
-function KukakuService.tsukuruShiro(): (number, string?)
-	local stage = Stages.get(Iga2ShinShiro.STAGE)
+function KukakuService.tsukuruShiro(stageId: string): (number, string?)
+	local stage = Stages.get(stageId)
+	local hyo = shiroHyoOf(stageId)
+	if not stage or not hyo then
+		return 0, "ステージの定義に城の見た目の欄が無い"
+	end
 	local stages = workspace:FindFirstChild(Mejirushi.STAGES)
-	local kukaku = if stage and stages then stages:FindFirstChild(stage.kukaku) else nil
-	if not stage or not kukaku or kariKukaku[stage.kukaku] ~= Iga2ShinShiro.STAGE then
+	local kukaku = if stages then stages:FindFirstChild(stage.kukaku) else nil
+	if not kukaku or kariKukaku[stage.kukaku] ~= stageId then
 		return 0, "サーバーの作った灰箱の区画が無い"
 	end
 	local yuka = kukaku:FindFirstChild("Floor")
-	local kosei = Iga2ShinShiro.koseiOf(Haichi.definitions[Iga2ShinShiro.STAGE])
+	local kosei = hyo.koseiOf(Haichi.definitions[stageId])
 	if not yuka or not yuka:IsA("BasePart") or not kosei then
 		return 0, "床か、配置の構成の門が無い"
 	end
-	local old = kukaku:FindFirstChild(Iga2ShinShiro.FOLDER)
-	if old and old:GetAttribute(Iga2ShinShiro.MARK) == nil then
-		return 0, `{Iga2ShinShiro.FOLDER} が印なしである（手で置いた物を上書きしない）`
+	local old = kukaku:FindFirstChild(hyo.FOLDER)
+	if old and old:GetAttribute(hyo.MARK) == nil then
+		return 0, `{hyo.FOLDER} が印なしである（手で置いた物を上書きしない）`
 	end
-	local list = Iga2ShinShiro.buhinOf(kosei)
-	if #list > Iga2ShinShiro.BUHIN_MAX then
-		return 0, `部品が {#list}（上限 {Iga2ShinShiro.BUHIN_MAX}）`
+	local list = hyo.buhinOf(kosei)
+	if #list > hyo.BUHIN_MAX then
+		return 0, `部品が {#list}（上限 {hyo.BUHIN_MAX}）`
 	end
 	-- 組み立ては、プレースへ置く道具（tools/place/iga2shin_kukaku.luau）と同じ関数（Shared.Iga2ShinShiroKumitate）。
 	-- 床の上の面の高さを足して置く
@@ -282,7 +330,7 @@ function KukakuService.tsukuruShiro(): (number, string?)
 		NumberSequenceKeypoint = NumberSequenceKeypoint,
 		ColorSequence = ColorSequence,
 		ColorSequenceKeypoint = ColorSequenceKeypoint,
-	}, list, yuka.Position.X, yuka.Position.Y + yuka.Size.Y / 2, yuka.Position.Z)
+	}, hyo, list, yuka.Position.X, yuka.Position.Y + yuka.Size.Y / 2, yuka.Position.Z)
 	if old then
 		old:Destroy()
 	end
@@ -398,19 +446,25 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"SetShiro",
-		"<true|false>",
-		"灰箱の区画 Iga2Shin の城の見た目（Shiro）を置き直すか外す（外すと灰箱だけ。見比べる用）",
-		function(value)
+		"<true|false> [ステージ ID]",
+		"城の見た目の欄を持つステージ（Stages.luau の shiro。今は伊賀2 の新しい配置だけなので、ステージ ID は省ける）の"
+			.. "灰箱の区画の城の見た目を置き直すか外す（外すと灰箱だけ。見比べる用）",
+		function(value, stageArg)
+			local stageId, erabenai = shiroStageOf(stageArg)
+			local hyo = shiroHyoOf(stageId)
 			if value == true or value == "true" then
-				local kazu, riyu = KukakuService.tsukuruShiro()
+				if not stageId or not hyo then
+					return `置かなかった（{erabenai}）`
+				end
+				local kazu, riyu = KukakuService.tsukuruShiro(stageId)
 				return if kazu > 0
-					then `城の見た目を置いた（版 {Iga2ShinShiro.VERSION}、部品 {kazu}）`
+					then `城の見た目を置いた（版 {hyo.VERSION}、部品 {kazu}）`
 					else `置かなかった（{riyu}）`
 			end
-			local stage = Stages.get(Iga2ShinShiro.STAGE)
+			local stage = if stageId then Stages.get(stageId) else nil
 			local kukaku = if stage then KukakuService.get(stage.kukaku) else nil
-			local shiro = if kukaku then kukaku:FindFirstChild(Iga2ShinShiro.FOLDER) else nil
-			if not shiro or shiro:GetAttribute(Iga2ShinShiro.MARK) == nil then
+			local shiro = if kukaku and hyo then kukaku:FindFirstChild(hyo.FOLDER) else nil
+			if not shiro or not hyo or shiro:GetAttribute(hyo.MARK) == nil then
 				return "城の見た目は無い（何も変えていない）"
 			end
 			shiro:Destroy()
@@ -419,14 +473,17 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"DumpShiro",
-		"",
-		"灰箱の区画 Iga2Shin の城の見た目（Shiro）の版・部品の数・まとまりの数・当たりのある部品の数を JSON で返す",
-		function()
-			local stage = Stages.get(Iga2ShinShiro.STAGE)
+		"[ステージ ID]",
+		"城の見た目の欄を持つステージ（Stages.luau の shiro。今は伊賀2 の新しい配置だけなので、ステージ ID は省ける）の"
+			.. "区画の城の見た目の版・部品の数・まとまりの数・当たりのある部品の数を JSON で返す（プレースに置いた物でも同じ）",
+		function(stageArg)
+			local stageId = shiroStageOf(stageArg)
+			local hyo = shiroHyoOf(stageId)
+			local stage = if stageId then Stages.get(stageId) else nil
 			local stages = workspace:FindFirstChild(Mejirushi.STAGES)
 			local kukaku = if stage and stages then stages:FindFirstChild(stage.kukaku) else nil
-			local shiro = if kukaku then kukaku:FindFirstChild(Iga2ShinShiro.FOLDER) else nil
-			if not shiro then
+			local shiro = if kukaku and hyo then kukaku:FindFirstChild(hyo.FOLDER) else nil
+			if not shiro or not hyo then
 				return HttpService:JSONEncode({ aru = false })
 			end
 			local buhin, atari, hi = 0, 0, 0
@@ -447,7 +504,7 @@ local function registerDebugCommands()
 			end
 			return HttpService:JSONEncode({
 				aru = true,
-				han = shiro:GetAttribute(Iga2ShinShiro.MARK),
+				han = shiro:GetAttribute(hyo.MARK),
 				buhin = buhin,
 				matomari = #shiro:GetChildren(),
 				atari = atari,
@@ -491,11 +548,20 @@ function KukakuService.start()
 	if #made > 0 then
 		print(`[Kukaku] 灰箱の区画を作った（{table.concat(made, "、")}）`)
 	end
-	local shiroKazu = KukakuService.tsukuruShiro()
-	if shiroKazu > 0 then
-		print(
-			`[Kukaku] {Iga2ShinShiro.STAGE} の城の見た目を置いた（版 {Iga2ShinShiro.VERSION}、部品 {shiroKazu}）`
-		)
+	-- 灰箱の区画を作ったステージのうち、定義に城の見た目の欄があるものに、城の見た目を重ねる（ステージ ID の順）
+	local shiroStages = {}
+	for _, stageId in kariKukaku do
+		if shiroHyoOf(stageId) then
+			table.insert(shiroStages, stageId)
+		end
+	end
+	table.sort(shiroStages)
+	for _, stageId in shiroStages do
+		local hyo = shiroHyoOf(stageId) :: ShiroHyo.Hyo
+		local shiroKazu = KukakuService.tsukuruShiro(stageId)
+		if shiroKazu > 0 then
+			print(`[Kukaku] {stageId} の城の見た目を置いた（版 {hyo.VERSION}、部品 {shiroKazu}）`)
+		end
 	end
 	local nashi = {}
 	for name in kariNashi do

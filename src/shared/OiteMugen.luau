@@ -148,10 +148,12 @@ function OiteMugen.wakuOf(stageId: string?): WakuHyo?
 	return { mumei = narabiOf(teigi.mumei, false), namae = narabiOf(teigi.namae, true) }
 end
 
--- 枠 waku の部隊を出すときの兵数。OiteMugen 節の Heisu にあればその数（敵軍の倍率と、敵将の部隊の出撃人数の倍率を掛ける。
--- Haichi.heisuOf と同じ掛け方）、無ければ配置の兵数（Haichi.heisuOf）。どちらにも無ければ nil
+-- 枠 waku の部隊を出すときの兵数。OiteMugen 節の Heisu の、ステージ stageId の表にあればその数（敵軍の倍率と、敵将の部隊の
+-- 出撃人数の倍率を掛ける。Haichi.heisuOf と同じ掛け方）、無ければ配置の兵数（Haichi.heisuOf）。どちらにも無ければ nil。
+-- 表はステージ ID が先なので、別のステージの同じ部隊 ID の数は引かない
 function OiteMugen.heisuOf(stageId: string, waku: Waku, partySize: number?, settei: Settei?): number?
-	local base = setteiOf(settei).Heisu[waku.butai]
+	local hyo = setteiOf(settei).Heisu[stageId]
+	local base = if hyo then hyo[waku.butai] else nil
 	if base == nil then
 		return Haichi.heisuOf(stageId, waku.butai, partySize)
 	end
@@ -422,12 +424,15 @@ function OiteMugen.check(settei: Settei?): { string }
 		table.insert(stageIds, stageId)
 	end
 	table.sort(stageIds)
-	local tsukatta: { [string]: boolean } = {}
+	-- ステージ ID → そのステージの枠の部隊 ID（表のあるステージだけ）
+	local tsukatta: { [string]: { [string]: boolean } } = {}
 	for _, stageId in stageIds do
 		local teigi = Dankai.definitions[stageId].oiteMugen
 		if not teigi then
 			continue
 		end
+		local waku: { [string]: boolean } = {}
+		tsukatta[stageId] = waku
 		local haichi = Haichi.get(stageId)
 		if not haichi then
 			table.insert(problems, `{stageId} の配置の構成が無い`)
@@ -482,7 +487,7 @@ function OiteMugen.check(settei: Settei?): { string }
 					table.insert(problems, `{stageId} の無限の追手の枠 {id} が 2 つある`)
 				end
 				mita[id] = true
-				tsukatta[id] = true
+				waku[id] = true
 				if not butai or not butai.jonin then
 					table.insert(
 						problems,
@@ -503,14 +508,14 @@ function OiteMugen.check(settei: Settei?): { string }
 						`{stageId} の無限の追手の枠 {id} の軍が、出撃する拠点 {teigi.kyoten} の開始時の軍と違う`
 					)
 				end
-				local waku: Waku = {
+				local item: Waku = {
 					butai = id,
 					jonin = butai.jonin,
 					honnin = Characters.honninOf(butai.jonin),
 					gun = butai.gun,
 					namae = false,
 				}
-				local heisu = OiteMugen.heisuOf(stageId, waku, nil, p)
+				local heisu = OiteMugen.heisuOf(stageId, item, nil, p)
 				if not heisu or heisu <= 0 then
 					table.insert(problems, `{stageId} の無限の追手の枠 {id} の兵数が無い`)
 				end
@@ -542,15 +547,33 @@ function OiteMugen.check(settei: Settei?): { string }
 			end
 		end
 	end
-	-- 兵数の表（OiteMugen 節の Heisu）は、どれかのステージの枠の部隊だけ
-	local heisuIds = {}
-	for id in p.Heisu do
-		table.insert(heisuIds, id)
+	-- 兵数の表（OiteMugen 節の Heisu）は、無限の追手の表を持つステージの、そのステージの枠の部隊だけ
+	local heisuStageIds = {}
+	for stageId in p.Heisu do
+		table.insert(heisuStageIds, stageId)
 	end
-	table.sort(heisuIds)
-	for _, id in heisuIds do
-		if not tsukatta[id] then
-			table.insert(problems, `OiteMugen 節の Heisu の部隊 {id} は、どのステージの枠でもない`)
+	table.sort(heisuStageIds)
+	for _, stageId in heisuStageIds do
+		local waku = tsukatta[stageId]
+		if not waku then
+			table.insert(
+				problems,
+				`OiteMugen 節の Heisu のステージ {stageId} は、無限の追手の表（Dankai.luau の oiteMugen）を持たない`
+			)
+			continue
+		end
+		local heisuIds = {}
+		for id in p.Heisu[stageId] do
+			table.insert(heisuIds, id)
+		end
+		table.sort(heisuIds)
+		for _, id in heisuIds do
+			if not waku[id] then
+				table.insert(
+					problems,
+					`OiteMugen 節の Heisu の {stageId} の部隊 {id} は、そのステージの枠でない`
+				)
+			end
 		end
 	end
 	return problems

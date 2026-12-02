@@ -125,11 +125,11 @@ local function totatsu(current: Dankai.State): boolean
 	return false
 end
 
--- 段 danId の効果 1 件を起こす
-local function okosuKoka(koka: Dankai.Koka, danId: string)
+-- ステージ stageId の段 danId の効果 1 件を起こす
+local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 	if koka.shurui == "ShikiAgeru" then
-		-- 軍全体の士気を上げる（#202。量は段ごとに Config.luau の Dankai 節の ShikiAge）
-		local kekka = ShikiService.ageru(koka.gun :: any, (Config.Dankai.ShikiAge or {})[danId] or 0)
+		-- 軍全体の士気を上げる（#202。量はステージと段ごとに Config.luau の Dankai 節の ShikiAge）
+		local kekka = ShikiService.ageru(koka.gun :: any, Dankai.shikiAgeOf(stageId, danId) or 0)
 		nokosu(
 			if kekka then "ShikiAgeru" else "ShikiAgeruShippai",
 			`{tostring(koka.gun)}:{if kekka then kekka.ato else 0}`
@@ -183,7 +183,7 @@ end
 local function okosu(current: Dankai.State, danId: string)
 	local dan = Dankai.danOf(current.stageId, danId)
 	for _, koka in if dan then dan.koka or {} else {} do
-		local ok, problem = pcall(okosuKoka, koka, danId)
+		local ok, problem = pcall(okosuKoka, koka, current.stageId, danId)
 		if not ok then
 			nokosu("KokaShippai", `{danId}:{koka.shurui}`)
 			warn(`[Dankai] 段 {danId} の効果 {koka.shurui} が失敗した: {problem}`)

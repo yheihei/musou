@@ -2035,15 +2035,16 @@ export type DankaiSection = {
 	TotatsuHankei: number,
 	TaihiYuzuriByo: number,
 	TaihiMachiByo: number,
-	-- 段が済んだときの効果 ShikiAgeru で、軍全体の士気に足す量（段 ID → 量。#202）
-	ShikiAge: { [string]: number }?,
+	-- 段が済んだときの効果 ShikiAgeru で、軍全体の士気に足す量（ステージ ID → 段 ID → 量。#202。引くのは Dankai.shikiAgeOf）
+	ShikiAge: { [string]: { [string]: number } }?,
 }
 
 export type OiteMugenSection = {
 	Kankaku: number,
 	MumeiMax: number,
-	-- 枠の部隊を出すときの兵数（部隊 ID → 兵数。無い枠は Butai 節の Heisu）
-	Heisu: { [string]: number },
+	-- 枠の部隊を出すときの兵数（ステージ ID → 部隊 ID → 兵数。無いステージ・無い枠は Butai 節の Heisu。引くのは
+	-- OiteMugen.heisuOf）
+	Heisu: { [string]: { [string]: number } },
 	AkiMachi: number,
 	OiKankaku: number,
 	OiNaoshi: number,
@@ -8912,10 +8913,11 @@ local Config: Config = {
 		-- 目標を残して出しているタッチの配置で、相手の軍の上忍の一時退避の知らせを出すのを待つ秒。段の進み（Attribute）が
 		-- 知らせの次のコマに届くことがあるので、ゆずるかを決めてから出す（2026-11-19 の Studio で 1 コマ後。遊んで決めた値でない）
 		TaihiMachiByo = 0.2,
-		-- 段が済んだときの効果 ShikiAgeru（Dankai.luau）で、効果の軍の軍全体の士気に足す量（段 ID ごと。相手の軍は下げない）。
+		-- 段が済んだときの効果 ShikiAgeru（Dankai.luau）で、効果の軍の軍全体の士気に足す量（ステージ ID → 段 ID ごと。相手の軍は
+		-- 下げない。同じ段 ID でも、ステージごとに別の量を置ける）。
 		-- 伊賀2 の十一の砦で岩爺 3 人が出た時（段 Wana が済んだ時）に、敵軍の士気を 50 → 80 へ（#202 の本人の依頼 2026-11-27
 		-- 「ガンジーが3体出たときは敵の士気が大きく上がって」）。仮の値
-		ShikiAge = { Wana = 30 },
+		ShikiAge = { Iga2Shin = { Wana = 30 } },
 		-- 段の効果で同じ拠点へ続けて出す部隊（Haichi.luau の machi）を、中心から東西へずらす幅（スタッド。#159 の
 		-- PM判断 2026-11-20。五の砦と七の砦に 3 隊ずつ出るので、将が 1 点に重ならないように）。遊んで決めた値でない
 		ShutsugenZure = 14,
@@ -8931,10 +8933,11 @@ local Config: Config = {
 		-- oiteMugen の mumei）の数もこの数にそろえる。将 1 人に個体の AI 1 体と兵 100 の部隊が付くので、五の砦の戦い
 		-- （岩爺・護衛 2 人・最初の追手 3 隊）に重なっても将が 8 人を超えない数。遊んで決めた値でない
 		MumeiMax = 2,
-		-- 枠の部隊を出すときの兵数（部隊 ID ごと。敵軍の倍率と出撃人数の倍率は Butai 節の Heisu と同じく掛ける）。無い枠は
-		-- Butai 節の Heisu（名の無い上忍 TekiMugen1・2 の 100）。咲耶と狐白は最初の出会いの部隊を出し直すので、最初の
-		-- 出会いの 120 でなく、七の砦の 2 度目（TekiSakuyaAto・TekiKohakuAto）と同じ 80 をここに置く
-		Heisu = { TekiSakuya = 80, TekiKohaku = 80 },
+		-- 枠の部隊を出すときの兵数（ステージ ID → 部隊 ID ごと。敵軍の倍率と出撃人数の倍率は Butai 節の Heisu と同じく掛ける。
+		-- 同じ部隊 ID でも、ステージごとに別の数を置ける）。無いステージ・無い枠は Butai 節の Heisu（伊賀2 の名の無い上忍
+		-- TekiMugen1・2 の 100）。伊賀2 の咲耶と狐白は最初の出会いの部隊を出し直すので、最初の出会いの 120 でなく、七の砦の
+		-- 2 度目（TekiSakuyaAto・TekiKohakuAto）と同じ 80 をここに置く
+		Heisu = { Iga2Shin = { TekiSakuya = 80, TekiKohaku = 80 } },
 		-- 部隊を外した枠（将が倒れて残りの兵が敗走した・出す前に残っていた兵を片付けた）を、出し直せるようになるまでの秒。
 		-- 外した部隊の下忍の個体が消える（GeninKotaiService の次の判断。GeninKotai 節の Interval）前と、倒れた将の体が
 		-- 消える（Jittaikaken 節の CorpseLifetime の 3 秒）前に、同じ部隊 ID・同じ将で作り直さない。この間に番が来たら、

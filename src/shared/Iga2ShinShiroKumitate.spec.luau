@@ -1,9 +1,14 @@
 --!strict
 -- 伊賀2 の新しい配置の城の見た目の組み立て（Iga2ShinShiroKumitate.luau）の検査（#154）。部品の並びから組んだ Instance が、
 -- 向きの順・形・見た目だけの決まり・炎と明かり・まとまりの届き方のとおりであることを、@lune/roblox の Instance で確かめる。
--- サーバー（床の上の面の高さを足す）と道具（高さ 0）の両方の置き方を見る。Studio の見た目の確かめの代わりにはしない
+-- サーバー（床の上の面の高さを足す）と道具（高さ 0）の両方の置き方を見る。Studio の見た目の確かめの代わりにはしない。
+-- Folder の名前・印・版は引数の部品の表から引くこと（#159 の PM判断 2026-12-02）と、伊賀2 の城の組み上がりが変わって
+-- いないこと（プレースに印つきの城が置いてある）も確かめる
+local Haichi = require("./Haichi")
 local Iga2ShinShiro = require("./Iga2ShinShiro")
 local Iga2ShinShiroKumitate = require("./Iga2ShinShiroKumitate")
+local ShiroHyo = require("./ShiroHyo")
+local Stages = require("./Stages")
 local roblox = require("@lune/roblox")
 local testkit = require("@testkit")
 
@@ -89,7 +94,7 @@ local list: { Iga2ShinShiro.Buhin } = {
 test(
 	"まとまりごとの Model（Atomic。tooku の部品を持つまとまりは Persistent）に、部品 1 つを Part 1 つで組む",
 	function()
-		local folder, naiyo = Iga2ShinShiroKumitate.kumu(api, list, 0, 0, 0)
+		local folder, naiyo = Iga2ShinShiroKumitate.kumu(api, Iga2ShinShiro, list, 0, 0, 0)
 		expect(folder.Name).toBe(Iga2ShinShiro.FOLDER)
 		expect(folder.Parent).toBe(nil)
 		expect(folder:GetAttribute(Iga2ShinShiro.MARK)).toBe(Iga2ShinShiro.VERSION)
@@ -124,7 +129,7 @@ test(
 	"位置は区画の中心と床の上の面の高さを足し、向きは yaw・pitch・roll の順。形は Shape に写す",
 	function()
 		-- サーバーの置き方（区画の中心 (0, -4500)、床の上の面 2）
-		local folder = Iga2ShinShiroKumitate.kumu(api, list, 100, 2, -4500)
+		local folder = Iga2ShinShiroKumitate.kumu(api, Iga2ShinShiro, list, 100, 2, -4500)
 		local ie = folder:FindFirstChild("Ie1") :: any
 		local kabe = ie:FindFirstChild("Kabe")
 		local p = kabe.CFrame.Position
@@ -172,7 +177,7 @@ test(
 test(
 	"炎は炎・火の粉の ParticleEmitter と明かり 1 つ（煙は kemuri のときだけ）。明かりは影なしで、Range は 60 まで",
 	function()
-		local folder = Iga2ShinShiroKumitate.kumu(api, list, 0, 0, 0)
+		local folder = Iga2ShinShiroKumitate.kumu(api, Iga2ShinShiro, list, 0, 0, 0)
 		local ie = folder:FindFirstChild("Ie1") :: any
 		local hi = ie:FindFirstChild("Hi")
 		expect(hi.Transparency).toBe(1)
@@ -220,13 +225,127 @@ test(
 )
 
 test(
-	"サーバー（KukakuService.tsukuruShiro）と道具（iga2shin_kukaku.luau）は、同じこの組み立てを呼ぶ",
+	"Folder の名前・印・版と、平たい物の高さは、引数の部品の表から引く（伊賀2 の表を直に引かない。#159）",
+	function()
+		-- 仮の部品の表（本物の登録簿に足さない）。高さ 6 以下を平たい物にする
+		local kari: ShiroHyo.KumitateHyo = {
+			FOLDER = "KariShiro",
+			MARK = "KariShiroMark",
+			VERSION = "kari.1",
+			HIRATAI = 6,
+			takasaOf = function(item)
+				return item.y - item.sy / 2, item.y + item.sy / 2
+			end,
+		}
+		local folder, naiyo = Iga2ShinShiroKumitate.kumu(api, kari, list, 0, 0, 0)
+		expect(folder.Name).toBe("KariShiro")
+		expect(folder:GetAttribute("KariShiroMark")).toBe("kari.1")
+		expect(folder:GetAttribute(Iga2ShinShiro.MARK)).toBe(nil)
+		expect(folder:GetAttribute("Kazu")).toBe(#list)
+		expect(naiyo.buhin).toBe(#list)
+		-- 壁（上の端 6.5）は影を落とし、同じ壁を 1 下げる（上の端 5.5）と、仮の表では平たい物になる（伊賀2 の表では落とす）
+		local kabe = (folder:FindFirstChild("Ie1") :: any):FindFirstChild("Kabe")
+		expect(kabe.CastShadow).toBe(true)
+		local hikui = { buhin("Ie1", "Kabe", { y = 4 }) }
+		local function kageOf(hyo: ShiroHyo.KumitateHyo): boolean
+			local f = Iga2ShinShiroKumitate.kumu(api, hyo, hikui, 0, 0, 0)
+			return (f:FindFirstChild("Ie1") :: any):FindFirstChild("Kabe").CastShadow
+		end
+		expect(kageOf(kari)).toBe(false)
+		expect(kageOf(Iga2ShinShiro)).toBe(true)
+	end
+)
+
+-- 組んだ Folder の中身の要約（部品の数・まとまりの数・影を落とす部品の数・名前と材質と形の並びのハッシュ・色の合計・
+-- 位置と大きさと透明度の合計）
+local function yoyakuOf(folder: any): { [string]: any }
+	local hash = 0
+	local kazu, matomari, kage = 0, 0, 0
+	local px, py, pz, sx, sy, sz, iro, toumei = 0, 0, 0, 0, 0, 0, 0, 0
+	for _, model in folder:GetChildren() do
+		matomari += 1
+		for _, part in model:GetChildren() do
+			kazu += 1
+			local text = `{model.Name}/{part.Name}/{part.Material.Name}/{part.Shape.Name};`
+			for i = 1, #text do
+				hash = (hash * 31 + string.byte(text, i)) % 4294967296
+			end
+			local p, s, c = part.CFrame.Position, part.Size, part.Color
+			px += p.X
+			py += p.Y
+			pz += p.Z
+			sx += s.X
+			sy += s.Y
+			sz += s.Z
+			iro += math.round(c.R * 255) + math.round(c.G * 255) + math.round(c.B * 255)
+			toumei += part.Transparency
+			if part.CastShadow then
+				kage += 1
+			end
+		end
+	end
+	return {
+		kazu = kazu,
+		matomari = matomari,
+		kage = kage,
+		namae = hash,
+		iro = iro,
+		ichi = { px, py, pz },
+		okisa = { sx, sy, sz },
+		toumei = toumei,
+	}
+end
+
+test(
+	"伊賀2 の城は、ステージの定義から引いた部品の表で、前と同じ Folder に組み上がる（名前 Shiro・印 Iga2ShinShiro・版・部品 2918。#159）",
+	function()
+		-- ステージの定義の城の欄 → 登録簿 → 配置の構成 → 部品の並び（サーバーの KukakuService.tsukuruShiro と同じ引き方）
+		local hyo = ShiroHyo.get(Stages.shiroOf("Iga2Shin")) :: ShiroHyo.Hyo
+		expect(hyo).toBe(Iga2ShinShiro :: any)
+		local iga2 = hyo.buhinOf(hyo.koseiOf(Haichi.definitions.Iga2Shin))
+		local folder, naiyo = Iga2ShinShiroKumitate.kumu(api, hyo, iga2, 0, 0, 0)
+		-- プレースに印つきの城が置いてある。名前か印が変わると、サーバーが無視するか 2 つ目を作る
+		expect(folder.Name).toBe("Shiro")
+		expect(folder:GetAttribute("Iga2ShinShiro")).toBe("2026-11-27.1")
+		-- 下の数は、引数の表から引く形へ直す前（main の dce7b34d）の kumu の出力から取った（版 2026-11-27.1）。部品の表の版を
+		-- 上げたら、ここも取り直す
+		expect(folder:GetAttribute("Kazu")).toBe(2918)
+		expect(folder:GetAttribute("Akari")).toBe(62)
+		expect(folder:GetAttribute("Honoo")).toBe(48)
+		expect(naiyo).toEqual({ buhin = 2918, matomari = 189, akari = 62, honoo = 48, kemuri = 15, tooku = 1 })
+		local yoyaku = yoyakuOf(folder)
+		expect(yoyaku.kazu).toBe(2918)
+		expect(yoyaku.matomari).toBe(189)
+		expect(yoyaku.kage).toBe(2288)
+		expect(yoyaku.namae).toBe(1097613690)
+		expect(yoyaku.iro).toBe(582152)
+		local function chikaiGokei(a: { number }, b: { number })
+			for i = 1, 3 do
+				expect(math.abs(a[i] - b[i]) < 0.01).toBe(true)
+			end
+		end
+		chikaiGokei(yoyaku.ichi, { 31341.787, 59952.060, -486345.852 })
+		chikaiGokei(yoyaku.okisa, { 83925.265, 9602.186, 15808.984 })
+		expect(math.abs(yoyaku.toumei - 51.6) < 0.01).toBe(true)
+	end
+)
+
+test(
+	"サーバー（KukakuService.tsukuruShiro）と道具（iga2shin_kukaku.luau）は、同じこの組み立てを呼ぶ。サーバーは部品の表をステージの定義から引く",
 	function()
 		local server = testkit.readFile("src/server/Services/KukakuService.luau") :: string
 		local dogu = testkit.readFile("tools/place/iga2shin_kukaku.luau") :: string
 		expect(string.find(server, "ReplicatedStorage.Shared.Iga2ShinShiroKumitate", 1, true) ~= nil).toBe(true)
 		expect(string.find(server, "Kumitate.kumu(", 1, true) ~= nil).toBe(true)
 		expect(string.find(dogu, "env.kumitate.kumu(", 1, true) ~= nil).toBe(true)
+		-- サーバーは、部品の表のモジュールとステージ ID を直に書かない（登録簿 ShiroHyo とステージの定義の城の欄から引く。#159）
+		expect(string.find(server, "ShiroHyo.get(Stages.shiroOf(stageId))", 1, true) ~= nil).toBe(true)
+		expect(string.find(server, "Shared.Iga2ShinShiro)", 1, true)).toBe(nil)
+		expect(string.find(server, "Iga2ShinShiro.", 1, true)).toBe(nil)
+		expect(string.find(server, '"Iga2Shin"', 1, true)).toBe(nil)
+		-- 組み立ては、部品の表を直に読まない
+		local kumitate = testkit.readFile("src/shared/Iga2ShinShiroKumitate.luau") :: string
+		expect(string.find(kumitate, 'require("./Iga2ShinShiro")', 1, true)).toBe(nil)
 		-- 前の版の炎（Fire・Smoke の Instance）を、どちらも作らない
 		for _, source in { server, dogu } do
 			expect(string.find(source, 'Instance.new("Fire")', 1, true)).toBe(nil)

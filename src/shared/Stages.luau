@@ -125,6 +125,10 @@ export type Stage = {
 	-- 攻略と帰還の判断は変えない（プレイヤーへの反映だけを外す。HeitanSetsudanService）。省くと今までどおり掛ける
 	playerSetsudanNashi: boolean?,
 	koritsuNashi: boolean?, -- どの拠点も孤立として扱わないか（#212。両軍・出撃の間ずっと。HeitanSetsudan.luau の「常時の免除」）
+	-- 区画に組む城の見た目（#154）の部品の表の名前（登録簿 ShiroHyo.luau の名前。#159 の PM判断 2026-12-02）。サーバーは
+	-- 灰箱の区画を作ったステージにこの欄があれば、その表で城の見た目を組んで重ねる（KukakuService.tsukuruShiro）。ここには
+	-- 名前だけを書き、部品の表のモジュールは読まない（クライアントに読ませない）。省くと組まない
+	shiro: string?,
 }
 
 local Stages = {}
@@ -310,6 +314,8 @@ local definitions: { [string]: Stage } = {
 		-- 隠れた前提にしないよう、プレイヤーには切断を掛けない（通常のプレイの後に見直す）
 		playerSetsudanNashi = true,
 		koritsuNashi = true, -- 孤立なし（#212。本人 2026-11-29「拠点の孤立オフ」「敵拠点も孤立なし」）
+		-- 城の見た目は、伊賀2 の城の部品の表（Iga2ShinShiro.luau。#154）
+		shiro = "Iga2ShinShiro",
 	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。
 	-- 出撃前の画面の開発確認用の欄（SHIKEN_ENTRY）か、窓口の Shutsugeki で出撃する
@@ -370,6 +376,12 @@ end
 function Stages.karadaOf(stageId: string?): { [string]: string }
 	local stage = if stageId then definitions[stageId] else nil
 	return if stage and stage.karada then stage.karada else {}
+end
+
+-- ステージ stageId の城の見た目の部品の表の名前（ステージの定義の shiro。登録簿は ShiroHyo.luau）。欄かステージが無ければ nil
+function Stages.shiroOf(stageId: string?): string?
+	local stage = if stageId then definitions[stageId] else nil
+	return if stage then stage.shiro else nil
 end
 
 -- キャラクター characterId が、ステージ stageId で一言も喋らせない人物か（ステージの定義の mugon）。ステージが無ければ false

@@ -1046,10 +1046,34 @@ test(
 		expect(HeitanSetsudan.jojiMenjoOf(nil)).toEqual({})
 		local joji = HeitanSetsudan.jojiMenjoOf(true)
 		expect(joji).toEqual({ Mikatagun = true, Tekigun = true })
-		-- 旗を持つのは伊賀2 の新しい配置だけ（伊賀1 とほかのステージは変えない）
+		-- 旗（Stages.luau の koritsuNashi）を持つステージをたどる。持つステージは、両軍に常時の免除が掛かり、配置のどの拠点も
+		-- 開始時から、兵站線の上で孤立していても孤立として扱わず、本陣へつながった扱い。持たないステージは空（今までどおり）
+		local motsu = 0
 		for id, stage in Stages.definitions do
-			expect(stage.koritsuNashi == true).toBe(id == "Iga2Shin")
+			local menjo = HeitanSetsudan.jojiMenjoOf(stage.koritsuNashi)
+			if stage.koritsuNashi ~= true then
+				expect(menjo).toEqual({})
+				continue
+			end
+			motsu += 1
+			expect(menjo).toEqual(joji)
+			local haichi = Haichi.get(id) :: Haichi.Haichi
+			local kyoten: { Heitansen.Kyoten } = {}
+			for _, item in haichi.kyoten do
+				table.insert(kyoten, { id = item.id, gun = item.gun, honjin = item.honjin })
+			end
+			expect(#kyoten > 0).toBe(true)
+			local result = Heitansen.compute(kyoten, Haichi.heitanMichiOf(haichi))
+			for _, item in haichi.kyoten do
+				local koritsu = result[item.gun].isolated[item.id] == true
+				local connected = Heitansen.isConnected(result, item.gun, item.id)
+				expect(HeitanSetsudan.koritsuKa(koritsu, item.gun, menjo)).toBe(false)
+				expect(HeitanSetsudan.renketsuKa(connected, item.gun, menjo)).toBe(true)
+			end
 		end
+		-- 伊賀2 の新しい配置は旗を持つ（#212）
+		expect(motsu >= 1).toBe(true)
+		expect(Stages.definitions.Iga2Shin.koritsuNashi).toBe(true)
 		-- 掛け外しの後の値。常時の免除が無ければ on のまま、あれば false にしても true のまま（罠の段 WanaGekiha の on = false）
 		for _, gun in { "Mikatagun", "Tekigun" } :: { any } do
 			for _, nashi in { false, {} } :: { any } do

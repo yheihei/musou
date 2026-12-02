@@ -26,7 +26,7 @@
 --   |            | 数えず、撃破の知らせ・軍全体の士気の出来事・台詞は出さない。率いていた部隊は上忍を失った部隊として残る |
 --   | GekihaShirase | 上忍 jonin のうち、倒された人の「{名前}を撃破！」を、率いていた部隊の全滅を待たずに今 1 回出す（#159 の PM判断 |
 --   |               | 2026-11-27 13:20。GundanService.gekihaShirase）。後で部隊が全滅しても、同じ人の知らせは重ねない |
---   | ShikiAgeru | 軍 gun の軍全体の士気を上げる（#202。量は Config.luau の Dankai 節の ShikiAge の、その段の値。相手の軍は下げない。 |
+--   | ShikiAgeru | 軍 gun の軍全体の士気を上げる（#202。量は Config.luau の Dankai 節の ShikiAge の、そのステージのその段の値。相手の軍は下げない。 |
 --   |            | ShikiService.ageru）。出撃メンバーに「敵の士気が上昇！」の知らせを出す |
 --   | SetsudanMenjo | 軍 gun に、兵站切断と孤立の弱体を掛けない（on が true）・また掛ける（false）（#202。HeitansenService.setMenjo）。 |
 --   |               | 免除の間、その軍は孤立していない時と同じ（切断の倍率なし・孤立した拠点も支配エリアを持ち、「孤立」の札を |
@@ -619,6 +619,14 @@ function Dankai.seiatsu(state: State, kyoten: string): boolean
 	return hajimete
 end
 
+-- ステージ stageId の段 danId が済んだときの効果 ShikiAgeru で、軍全体の士気に足す量（Config.luau の Dankai 節の ShikiAge。
+-- ステージ ID → 段 ID → 量）。表に無ければ nil。表はステージ ID が先なので、別のステージの同じ段 ID の量は引かない。
+-- hyo を渡すとその表から引く（検査用）
+function Dankai.shikiAgeOf(stageId: string, danId: string, hyo: { [string]: { [string]: number } }?): number?
+	local stage = (hyo or Config.Dankai.ShikiAge or {})[stageId]
+	return if stage then stage[danId] else nil
+end
+
 -- 段 id の定義。無ければ nil
 function Dankai.danOf(stageId: string, id: string): Dan?
 	local teigi = definitions[stageId]
@@ -939,10 +947,10 @@ function Dankai.check(
 							`{stageId} の段 {dan.id} の効果 {koka.shurui} の軍 {tostring(koka.gun)} は無い`
 						)
 					end
-					if koka.shurui == "ShikiAgeru" and (Config.Dankai.ShikiAge or {})[dan.id] == nil then
+					if koka.shurui == "ShikiAgeru" and Dankai.shikiAgeOf(stageId, dan.id) == nil then
 						table.insert(
 							problems,
-							`{stageId} の段 {dan.id} の士気の量が Config.Dankai.ShikiAge に無い`
+							`{stageId} の段 {dan.id} の士気の量が Config.Dankai.ShikiAge の {stageId} に無い`
 						)
 					end
 					if koka.shurui == "SetsudanMenjo" and type(koka.on) ~= "boolean" then
