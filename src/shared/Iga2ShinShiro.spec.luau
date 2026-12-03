@@ -15,6 +15,8 @@ local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
 local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
 local kosei = Iga2ShinShiro.koseiOf(haichi) :: Iga2ShinShiro.Kosei
 local list = Iga2ShinShiro.buhinOf(kosei)
+-- 炎上の手直し（2026-12-03。#253）の前までの並び（版 2026-11-27.1。2026-12-03 の時点でプレースに置いてある城）
+local enchoMade = Iga2ShinShiro.enchoMadeOf(kosei)
 
 -- 道の障壁の通れる範囲（Iga2ShinMichi.spec.luau の nyuryoku と同じ作り方）
 local function nyuryoku(): MichiShoheki.Nyuryoku
@@ -204,7 +206,7 @@ test(
 	"同じ構成からは同じ部品が組め、数は上限の内。まとまりの中で名前が重ならず、形と寸法が正しい",
 	function()
 		expect(Iga2ShinShiro.buhinOf(kosei)).toEqual(list)
-		expect(Iga2ShinShiro.VERSION).toBe("2026-11-27.1")
+		expect(Iga2ShinShiro.VERSION).toBe("2026-12-03.1")
 		expect(Iga2ShinShiro.BUHIN_MAX <= 3000).toBe(true)
 		expect(#list > 1500).toBe(true)
 		expect(#list <= Iga2ShinShiro.BUHIN_MAX).toBe(true)
@@ -250,8 +252,9 @@ test(
 		-- プレースに置いてある版の部品の数・明かり・炎
 		local motoKazu = Iga2ShinShiro.kazuOf(motoList)
 		expect({ motoKazu.buhin, motoKazu.akari, motoKazu.honoo }).toEqual({ 2472, 59, 45 })
+		-- 延長までの並び（炎上の手直しの前。手直しで動く物は、次の検査で数える）と比べる
 		local ima: { [string]: Iga2ShinShiro.Buhin } = {}
-		for _, buhin in list do
+		for _, buhin in enchoMade do
 			ima[`{buhin.group}/{buhin.name}`] = buhin
 		end
 		-- 同じまとまり・同じ名前で、位置・大きさ・向き・色・炎がそのまま残った数と、そうでない部品のまとまり
@@ -307,6 +310,67 @@ test(
 	end
 )
 
+test(
+	"炎上の手直し（2026-12-03）は、延長までの並び（版 2026-11-27.1。部品 2918・明かり 62・炎 48）から火 6 つだけを外すか付け替え、ほかの 2912 部品は動かさない",
+	function()
+		local maeKazu = Iga2ShinShiro.kazuOf(enchoMade)
+		expect({ maeKazu.buhin, maeKazu.akari, maeKazu.honoo, maeKazu.kemuri }).toEqual({ 2918, 62, 48, 15 })
+		expect(Iga2ShinShiro.enchoMadeOf(kosei)).toEqual(enchoMade)
+		local ima: { [string]: Iga2ShinShiro.Buhin } = {}
+		for _, buhin in list do
+			ima[`{buhin.group}/{buhin.name}`] = buhin
+		end
+		local mae: { [string]: boolean } = {}
+		local nokotta = 0
+		local kawatta: { string } = {}
+		for _, buhin in enchoMade do
+			local key = `{buhin.group}/{buhin.name}`
+			mae[key] = true
+			local now = ima[key]
+			local onaji = now ~= nil and pcall(function()
+				expect(now).toEqual(buhin)
+			end)
+			if onaji then
+				nokotta += 1
+			else
+				-- 動くのは炎の部品（見えない部品）だけ
+				expect(buhin.honoo ~= nil and buhin.transparency == 1).toBe(true)
+				table.insert(kawatta, key)
+			end
+		end
+		table.sort(kawatta)
+		-- 隅櫓の火 4 つは外した（区画の東西の端で、通常のカメラに写らない）。一の門の屋根の端の火と、天守の本陣と反対の側の
+		-- 火は、同じ名前のまま、写る高さへ下ろして幅を広げた
+		expect(kawatta).toEqual({
+			"SumiyaguraMon1Nishi/Hi",
+			"SumiyaguraMon2Higashi/Hi",
+			"SumiyaguraMon3Nishi/Hi",
+			"SumiyaguraMon4Higashi/Hi",
+			"Tenshu/Hi3",
+			"YaguramonMon1/Hi",
+		})
+		expect(nokotta).toBe(2912)
+		expect(ima["Tenshu/Hi3"] ~= nil and ima["YaguramonMon1/Hi"] ~= nil).toBe(true)
+		expect(ima["SumiyaguraMon1Nishi/Hi"]).toBe(nil)
+		-- 足した部品は、門の櫓の表（火と燃えさし）・天守の足元の燃えさし・道の突き当たりの焼け落ちた建物・脱出地点の篝火の炎
+		local tashita: { [string]: number } = {}
+		for _, buhin in list do
+			if not mae[`{buhin.group}/{buhin.name}`] then
+				tashita[buhin.group] = (tashita[buhin.group] or 0) + 1
+			end
+		end
+		expect(tashita).toEqual({
+			YaguramonMon1 = 3,
+			YaguramonMon3 = 2,
+			YaguramonMon6 = 2,
+			Tenshu = 1,
+			TaikaDasshutsuChi = 13,
+			TorideDasshutsuChi = 1,
+		})
+		expect(#list).toBe(2936)
+	end
+)
+
 test("どの部品も区画の中に収まる", function()
 	local hanX, hanZ = kosei.kukakuSizeX / 2, kosei.kukakuSizeZ / 2
 	for _, buhin in list do
@@ -337,6 +401,8 @@ test(
 		expect(kazu.Sumiyagura).toBe(12)
 		expect(kazu.Tenshu).toBe(1)
 		expect(kazu.Toride).toBe(14)
+		-- 道の突き当たりの焼け落ちた建物（炎上の手直し 2026-12-03）
+		expect(kazu.Taika).toBe(1)
 		expect(kazu.Yagura >= 8).toBe(true)
 		expect(kazu.Ie >= 10 and kazu.Ie <= 16).toBe(true)
 		expect(kazu.Ki >= 40 and kazu.Ki <= 70).toBe(true)
@@ -625,11 +691,12 @@ test(
 )
 
 test(
-	"天守は 1 つで高さ 70 以上、遠くからも見せる（tooku）。敵軍の本陣の西にあり、上の重が燃えている",
+	"天守は 1 つで高さ 70 以上、遠くからも見せる（tooku）。敵軍の本陣の西にあり、上の重が燃えている。本陣の側の足元にも、本陣の中から写る高さの火がある",
 	function()
 		local top = 0
-		local hi, kemuri = 0, 0
+		local hi, kemuri, ashimoto = 0, 0, 0
 		local minX, maxX = math.huge, -math.huge
+		local honjinX = kosei.kyoten.Toride7.x
 		for _, buhin in list do
 			if buhin.group == "Tenshu" then
 				top = math.max(top, ue(buhin))
@@ -638,10 +705,19 @@ test(
 				minX, maxX = math.min(minX, x0), math.max(maxX, x1)
 				if buhin.honoo then
 					hi += 1
-					-- 上の重（高さ 45 より上）
-					expect(buhin.y > 45).toBe(true)
 					if buhin.honoo.kemuri then
+						-- 上の重（高さ 45 より上）
+						expect(buhin.y > 45).toBe(true)
 						kemuri += 1
+					else
+						-- 足元（石垣の上の縁）。本陣の側の面に沿って広げてある。本陣の東の縁からの距離で、通常のカメラの上端
+						-- （高さ 8 + 距離 / 4.3。Studio の実測 2026-12-03）より下
+						ashimoto += 1
+						expect(buhin.x > -220 and buhin.x < honjinX).toBe(true)
+						expect(buhin.y >= 18 and buhin.y <= 24).toBe(true)
+						expect(buhin.sz >= 20 and buhin.sx <= 3).toBe(true)
+						local kyori = honjinX + kosei.kyoten.Toride7.sizeX / 2 - buhin.x
+						expect(buhin.y <= 8 + kyori / 4.3).toBe(true)
 					end
 				end
 			else
@@ -649,8 +725,9 @@ test(
 			end
 		end
 		expect(top >= 70 and top <= 90).toBe(true)
-		expect(hi >= 3).toBe(true)
-		expect(kemuri >= 2).toBe(true)
+		expect(hi).toBe(3)
+		expect(kemuri).toBe(2)
+		expect(ashimoto).toBe(1)
 		-- 七の砦（敵軍の本陣）の範囲の西
 		local honjin = kosei.kyoten.Toride7
 		expect(kosei.honjin.Toride7 and kosei.gun.Toride7 == "Tekigun").toBe(true)
@@ -660,22 +737,28 @@ test(
 )
 
 test(
-	"明かり（PointLight）は 64 個まで、炎は 49 個まで（承認した版の 60 と 45 に、延長の門 2 つの両脇の篝火 4 つ）。炎は見えない 1 スタッドの部品に付き、城の中の味方拠点の物見櫓が燃えている",
+	"明かり（PointLight）は 64 個まで、炎は 49 個まで（承認した版の 60 と 45 に、延長の門 2 つの両脇の篝火 4 つ。炎上の手直しでも上げない）。炎は見えない部品に付き、城の中の味方拠点の物見櫓が燃えている",
 	function()
 		expect(Iga2ShinShiro.AKARI_MAX <= 64).toBe(true)
 		expect(Iga2ShinShiro.HONOO_MAX <= 49).toBe(true)
 		local naiyo = Iga2ShinShiro.kazuOf(list)
 		expect(naiyo.akari <= Iga2ShinShiro.AKARI_MAX).toBe(true)
 		expect(naiyo.honoo <= Iga2ShinShiro.HONOO_MAX).toBe(true)
-		expect(naiyo.honoo >= 30).toBe(true)
-		expect(naiyo.kemuri >= 6).toBe(true)
+		expect({ naiyo.buhin, naiyo.akari, naiyo.honoo, naiyo.kemuri }).toEqual({ 2936, 63, 49, 15 })
 		local shuruiGoto: { [string]: number } = {}
-		local mikata = 0
+		local mikata, hiroi = 0, 0
 		for _, buhin in list do
 			local honoo, akari = buhin.honoo, buhin.akari
 			if honoo then
 				expect(buhin.transparency).toBe(1)
-				expect({ buhin.sx, buhin.sy, buhin.sz }).toEqual({ 1, 1, 1 })
+				-- 1 スタッドの部品。幅のある炎（炎上の手直し 2026-12-03）だけ、厚み 1 のまま横に長い
+				expect(buhin.sy).toBe(1)
+				if buhin.sx ~= 1 or buhin.sz ~= 1 then
+					hiroi += 1
+					local shurui = shuruiOf(buhin)
+					expect(shurui == "Yaguramon" or shurui == "Tenshu" or shurui == "Taika").toBe(true)
+					expect(math.max(buhin.sx, buhin.sz) <= 70 and math.min(buhin.sx, buhin.sz) <= 4).toBe(true)
+				end
 				expect(honoo.okisa > 0 and honoo.okisa <= 8).toBe(true)
 				shuruiGoto[shuruiOf(buhin)] = (shuruiGoto[shuruiOf(buhin)] or 0) + 1
 				if buhin.group == "TorideMikataKyoten" and buhin.y > 14 then
@@ -700,23 +783,173 @@ test(
 		end
 		-- 城の中の味方拠点（攻められている側）の物見櫓の上の炎
 		expect(mikata).toBe(1)
-		-- 燃えているのは、天守・家・櫓・隅櫓と、拠点と通路の篝火
+		-- 燃えているのは、天守・家・櫓・門の櫓の表・道の突き当たりの焼け落ちた建物と、拠点と通路の篝火。隅櫓の火は、
+		-- 炎上の手直し（2026-12-03）で外して門と突き当たりへ回した（焼けた姿と燃えさしは残る）
 		expect(shuruiGoto.Tenshu).toBe(3)
-		expect(shuruiGoto.Ie >= 5).toBe(true)
-		expect(shuruiGoto.Yagura >= 3).toBe(true)
-		expect(shuruiGoto.Sumiyagura >= 2).toBe(true)
-		expect(shuruiGoto.Toride).toBe(12)
-		expect(shuruiGoto.Komono >= 10).toBe(true)
-		-- 延長の範囲（承認した版の北の縁より北）の炎と明かりは、門の両脇の篝火だけ
+		expect(shuruiGoto.Ie).toBe(6)
+		expect(shuruiGoto.Yagura).toBe(5)
+		expect(shuruiGoto.Sumiyagura).toBe(nil)
+		expect(shuruiGoto.Yaguramon).toBe(4)
+		expect(shuruiGoto.Taika).toBe(1)
+		expect(shuruiGoto.Toride).toBe(13)
+		expect(shuruiGoto.Komono).toBe(17)
+		-- 幅のある炎は、門の櫓の袖 4 つ・天守の足元・突き当たり
+		expect(hiroi).toBe(6)
+		-- 延長の範囲（承認した版の北の縁より北）の炎と明かりは、六の門の両脇の篝火と、六の門の櫓の表・脱出地点の先の
+		-- 焼け落ちた建物・脱出地点の篝火（五の門の両脇の篝火は、縁のすぐ南）
 		local kita = -(kosei.moto :: Iga2ShinShiro.Kosei).kukakuSizeZ / 2
-		local encho = 0
+		local encho: { string } = {}
 		for _, buhin in list do
 			if (buhin.honoo or buhin.akari) and buhin.z < kita then
-				encho += 1
-				expect(string.sub(buhin.group, 1, 8)).toBe("MonAkari")
+				table.insert(encho, buhin.group)
 			end
 		end
-		expect(encho <= 4).toBe(true)
+		table.sort(encho)
+		expect(encho).toEqual({
+			"MonAkariMon6",
+			"MonAkariMon6",
+			"TaikaDasshutsuChi",
+			"TorideDasshutsuChi",
+			"YaguramonMon6",
+		})
+	end
+)
+
+-- 通常のカメラ（俯角 15 度。Studio の実測 2026-12-03）で、操作キャラからの水平の距離 kyori の所に写る高さの上端
+local function utsuruUe(kyori: number): number
+	return 8 + kyori / 4.3
+end
+
+test(
+	"開幕の正面（出撃地点にいちばん近い一の門）は、櫓の表の両方の袖が燃えている。出撃地点から写る高さで、口と道の上にはかからず、煙の根元も道の外",
+	function()
+		local saisho = (kosei.shutsugeki :: { { x: number, z: number } })[1]
+		local mon = kosei.mon[1]
+		for _, hoka in kosei.mon do
+			if math.abs(hoka.z - saisho.z) < math.abs(mon.z - saisho.z) then
+				mon = hoka
+			end
+		end
+		expect(mon.id).toBe("Mon1")
+		local higashi, nishi = 0, 0
+		for _, buhin in list do
+			local honoo = buhin.honoo
+			if buhin.group == `Yaguramon{mon.id}` and honoo then
+				-- 出撃地点の側の面（壁の中心から軒の先まで）
+				expect(buhin.z > mon.z and buhin.z - mon.z <= 12).toBe(true)
+				-- 口（幅 haba）の外で、袖の上
+				local x0, x1 = Iga2ShinShiro.hakoOf(buhin)
+				expect(math.min(math.abs(x0 - mon.x), math.abs(x1 - mon.x)) >= mon.haba / 2).toBe(true)
+				expect(math.max(math.abs(x0 - mon.x), math.abs(x1 - mon.x)) <= mon.haba / 2 + 15).toBe(true)
+				-- 扉の高さより上で、出撃地点から写る高さ（前は屋根の端の高さ 47 で、画面の上へ切れていた）
+				expect(shita(buhin) >= Iga2ShinShiro.KABE_TAKASA).toBe(true)
+				expect(buhin.y <= utsuruUe(saisho.z - buhin.z)).toBe(true)
+				expect(utsuruUe(saisho.z - mon.z) < 47).toBe(true)
+				-- すぐ分かる大きさ（幅 10 以上、大きさ 6 以上。前は 1 か所で大きさ 6）
+				expect(buhin.sx >= 10 and honoo.okisa >= 6 and honoo.kemuri).toBe(true)
+				if buhin.x > mon.x then
+					higashi += 1
+				else
+					nishi += 1
+				end
+			end
+		end
+		expect({ higashi, nishi }).toEqual({ 1, 1 })
+	end
+)
+
+test(
+	"北へ進む間の正面に、大きな火と煙が 2 か所以上ある（六の門の櫓の袖と、脱出地点の先）。五の砦から見る三の門の櫓の袖も燃えている",
+	function()
+		local moto = kosei.moto :: Iga2ShinShiro.Kosei
+		local kita = -moto.kukakuSizeZ / 2
+		local ookii: { [string]: Iga2ShinShiro.Buhin } = {}
+		local kazu = 0
+		for _, buhin in list do
+			local honoo = buhin.honoo
+			if honoo and honoo.okisa >= 4 and math.max(buhin.sx, buhin.sz) >= 10 and buhin.z < kita then
+				ookii[buhin.group] = buhin
+				kazu += 1
+			end
+		end
+		expect(kazu).toBe(2)
+		-- 六の門: 十一の砦の側の面の、東の袖。口（幅 haba）と道の外で、扉の高さより上。煙も上げる
+		local mon6 = ookii.YaguramonMon6
+		local mon, toride11, dasshutsu = kosei.mon[6], kosei.kyoten.Toride11, kosei.kyoten.DasshutsuChi
+		expect(mon.id).toBe("Mon6")
+		expect(mon6.z > mon.z and mon6.z - mon.z <= 12).toBe(true)
+		expect(mon6.x - mon6.sx / 2 >= mon.x + mon.haba / 2).toBe(true)
+		expect(mon6.sx >= 10 and (mon6.honoo :: Iga2ShinShiro.Honoo).okisa >= 6).toBe(true)
+		expect(shita(mon6) >= Iga2ShinShiro.KABE_TAKASA).toBe(true)
+		expect((mon6.honoo :: Iga2ShinShiro.Honoo).kemuri).toBe(true)
+		-- 十一の砦の南の縁から写る高さ（中心からは、炎の下の端だけが写る）
+		expect(mon6.y <= utsuruUe(toride11.z + toride11.sizeZ / 2 - mon6.z)).toBe(true)
+		-- 脱出地点の先: 道の向き（北）の柵のすぐ外。柵（高さ 19）より低い所から燃え上がり、脱出地点の南の縁から写る
+		local saki = ookii.TaikaDasshutsuChi
+		expect(saki.x).toBe(dasshutsu.x)
+		expect(saki.z < dasshutsu.z - dasshutsu.sizeZ / 2).toBe(true)
+		expect(dasshutsu.z - dasshutsu.sizeZ / 2 - saki.z <= 20).toBe(true)
+		expect(saki.sx >= 20 and (saki.honoo :: Iga2ShinShiro.Honoo).okisa >= 6).toBe(true)
+		expect((saki.honoo :: Iga2ShinShiro.Honoo).kemuri).toBe(true)
+		expect(saki.y < 19 and saki.y <= utsuruUe(dasshutsu.z + dasshutsu.sizeZ / 2 - saki.z)).toBe(true)
+		-- 脱出地点の中心から北を向くと、柵が画面の上端まで届いて外の物は写らない。写るのは範囲の中の篝火の炎だけ
+		expect(utsuruUe(dasshutsu.sizeZ / 2 + Config.MichiShoheki.KyotenYoyu) < 19).toBe(true)
+		local kagaribi = 0
+		for _, buhin in list do
+			if buhin.group == "TorideDasshutsuChi" and buhin.honoo then
+				kagaribi += 1
+				expect(buhin.z < dasshutsu.z and buhin.y < 10).toBe(true)
+			end
+		end
+		expect(kagaribi).toBe(1)
+		-- 三の門: 五の砦（南東）の側の面の、西の袖。五の砦からの道は壁のすぐ手前を東から来るので、東の袖は道の縁の上に
+		-- かかる。西の袖は道の外で、煙も上げる
+		local mon3, toride5 = kosei.mon[3], kosei.kyoten.Toride5
+		expect(mon3.id).toBe("Mon3")
+		local omote = 0
+		for _, buhin in list do
+			local honoo = buhin.honoo
+			if buhin.group == "YaguramonMon3" and honoo then
+				omote += 1
+				expect(buhin.x + buhin.sx / 2 <= mon3.x - mon3.haba / 2).toBe(true)
+				expect(buhin.z > mon3.z and toride5.z > mon3.z).toBe(true)
+				expect(buhin.sx >= 10 and honoo.okisa >= 6 and honoo.kemuri).toBe(true)
+				expect(shita(buhin) >= Iga2ShinShiro.KABE_TAKASA).toBe(true)
+				local kyori = math.sqrt((toride5.x - buhin.x) ^ 2 + (toride5.z - buhin.z) ^ 2)
+				expect(buhin.y <= utsuruUe(kyori)).toBe(true)
+			end
+		end
+		expect(omote).toBe(1)
+	end
+)
+
+test(
+	"煙の根元と大きな火（大きさ 4 以上）は、道と拠点の範囲の上に無い（煙で敵・味方・予兆・道を隠さない）。通れる範囲の中の炎は、篝火と味方拠点の物見櫓の上だけ",
+	function()
+		local kemuri = 0
+		for _, buhin in list do
+			local honoo = buhin.honoo
+			if not honoo then
+				continue
+			end
+			local x0, x1, z0, z1 = Iga2ShinShiro.hakoOf(buhin)
+			local naka = false
+			for _, ten in { { x0, z0 }, { x1, z0 }, { x1, z1 }, { x0, z1 }, { buhin.x, buhin.z } } do
+				naka = naka or MichiShoheki.contains(hani, ten[1], ten[2], 0)
+			end
+			if honoo.kemuri then
+				kemuri += 1
+			end
+			if naka and (honoo.kemuri or honoo.okisa >= 4) then
+				error(`{buhin.group}/{buhin.name} の煙の根元か大きな火が、通れる範囲の上にある`)
+			elseif naka then
+				-- 通れる範囲の中の炎は、拠点と門と道の脇の篝火（大きさ 1）と、城の中の味方拠点の物見櫓の上
+				local shurui = shuruiOf(buhin)
+				expect(shurui == "Komono" or shurui == "Toride").toBe(true)
+				expect(honoo.okisa <= 2.6).toBe(true)
+			end
+		end
+		expect(kemuri).toBe(15)
 	end
 )
 

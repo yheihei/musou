@@ -36,21 +36,33 @@
 --   両脇の篝火（門 1 つに 2 つ）だけを足し、ほかは 1 回目の割り当ての残りで賄う（残りが無ければ炭だけ）
 -- - 区画は原点対称に広げたので、南の縁も 650 から 1000 へ動いた。南の外周の壁の化粧と、東西の化粧の南の端は、承認した版の
 --   線（z 650）に残す（ハヤテの陣から南を見た景色を変えない。当たりの壁は z 1000 で、その間は道の障壁の外の空き地）
+--
+-- 炎上の手直し（2026-12-03。#253。本人「前にあった天守の炎上が見えなくなった」「めっちゃ攻められてる城感を出してほしい」）
+-- - 3 回目（enjo）。2 回目までの並び（版 2026-11-27.1。enchoMadeOf）は、火を付け替える部品のほかは動かさない
+-- - 通常のカメラ（俯角 15 度。Studio の実測 2026-12-03）に写るのは、操作キャラからの水平の距離 d の所で高さ 8 + d / 4.3 まで。
+--   柵（高さ 19）は約 47、門の壁（27）は約 82、櫓門（46）は約 163 より近いと、その向こうを全部隠す。だから火は、門の櫓の
+--   表の低い所（扉の高さのすぐ上）と、道の突き当たりの柵のすぐ外の低い所に、幅を広げて置く（炎の出る部品を横に長くする。
+--   炎の数は増えない）。高い所の火（櫓の屋根、天守の上の重）は、遠くからしか写らない
+-- - 炎と明かりの数の上限は変えない。通常のカメラにほぼ写らない隅櫓（区画の東西の端。道から 136 スタッド以上。見積もりでは、
+--   通れる範囲のどこから正面に見ても高さ 0〜5.6 度）の火 4 つを外して回す
 
 local Config = require("./Config")
 local MichiShoheki = require("./MichiShoheki")
 
 local Iga2ShinShiro = {}
 
-Iga2ShinShiro.VERSION = "2026-11-27.1"
+Iga2ShinShiro.VERSION = "2026-12-03.1"
 Iga2ShinShiro.STAGE = "Iga2Shin"
 Iga2ShinShiro.FOLDER = "Shiro"
 Iga2ShinShiro.MARK = "Iga2ShinShiro"
 -- 部品の数の上限。終盤の延長（2026-11-27）で 2600 から上げた: 承認した版 2472 から、延長の道と拠点にかかる 103 を外し、
--- 足した門 2 つの壁・櫓門・隅櫓 4 つ・北の外周の壁・拠点 4 つの物見櫓と旗・木戸で 549 を足して 2918
+-- 足した門 2 つの壁・櫓門・隅櫓 4 つ・北の外周の壁・拠点 4 つの物見櫓と旗・木戸で 549 を足して 2918。炎上の手直し
+-- （2026-12-03）で、火 6 つ（隅櫓 4・一の門の屋根の端・天守の西）を外し、門の櫓の表と天守の足元の火と燃えさし 10、
+-- 道の突き当たりの焼け落ちた建物 13、篝火の炎 1 を足して 2936
 Iga2ShinShiro.BUHIN_MAX = 3000
 -- 明かり（akari と honoo の PointLight）と炎（honoo）の数の上限。延長で、足した門 2 つの両脇の篝火の 4 つ分だけ上げた
--- （前は 60 と 45。延長のほかの物には炎も明かりも足していない。今は明かり 62、炎 48）
+-- （前は 60 と 45。延長のほかの物には炎も明かりも足していない。延長まで（2026-11-27.1）は明かり 62、炎 48）。炎上の手直し
+-- （2026-12-03）でも上げていない（隅櫓の火 4 つを外して 5 つ足し、明かり 63、炎 49）
 Iga2ShinShiro.AKARI_MAX = 64
 Iga2ShinShiro.HONOO_MAX = 49
 
@@ -130,6 +142,7 @@ export type Shurui =
 	| "Ki"
 	| "Komono"
 	| "Toride"
+	| "Taika"
 
 local SHURUI: { { string } } = {
 	{ "Jimen", "Hiratai" },
@@ -152,6 +165,7 @@ local SHURUI: { { string } } = {
 	{ "Nobori", "Komono" },
 	{ "Kido", "Komono" },
 	{ "Toride", "Toride" },
+	{ "Taika", "Taika" },
 }
 
 -- 通れる範囲の外に置く、大きい物の種類
@@ -162,6 +176,7 @@ Iga2ShinShiro.OOKII = {
 	Yagura = true,
 	Ie = true,
 	Ki = true,
+	Taika = true,
 }
 
 -- 炎の数の割り当て（種類ごと。合わせて HONOO_MAX 以内）と、炎のほかの明かりの数の割り当て（合わせて AKARI_MAX 以内）
@@ -1132,6 +1147,29 @@ local function monSode(w: Waku, han: number)
 	end
 end
 
+-- 出撃地点にいちばん近い門（開幕の正面に見える門）。出撃地点か門が無ければ nil
+local function saishoNoMon(k: Kumi): Mon?
+	local saisho = (k.kosei.shutsugeki or {})[1]
+	local chikai: Mon? = nil
+	if saisho then
+		for _, mon in k.monList do
+			if
+				not chikai
+				or (mon.x - saisho.x) ^ 2 + (mon.z - saisho.z) ^ 2 < (chikai.x - saisho.x) ^ 2 + (chikai.z - saisho.z) ^ 2
+			then
+				chikai = mon
+			end
+		end
+	end
+	return chikai
+end
+
+-- 門の、攻め寄せる側（構成の kyotenA の側）の向き。南なら 1、北なら -1
+local function temaeOf(k: Kumi, mon: Mon): number
+	local a = if mon.kyotenA then k.kosei.kyoten[mon.kyotenA] else nil
+	return if a and a.z < mon.z then -1 else 1
+end
+
 -- 櫓門（遊べる門）。口の中と、扉の高さより下の口の上は空ける
 local function yaguramon(k: Kumi, mon: Mon)
 	local w = wakuOf(k, `Yaguramon{mon.id}`, mon.x, mon.z, 0)
@@ -1742,8 +1780,8 @@ local function jouheki(k: Kumi)
 	end
 end
 
--- 天守。敵軍の本陣（一番北の本陣）の西の、通路と拠点の外。置けなければ西へずらして探す
-local function tenshuOku(k: Kumi)
+-- 敵軍の本陣（一番北の本陣）。無ければ nil
+local function tekiHonjinOf(k: Kumi): Kyoten?
 	local honjinId: string? = nil
 	for _, id in k.ids do
 		if k.kosei.honjin[id] and k.kosei.gun[id] == "Tekigun" then
@@ -1753,7 +1791,12 @@ local function tenshuOku(k: Kumi)
 			end
 		end
 	end
-	local honjin = if honjinId then k.kosei.kyoten[honjinId] else nil
+	return if honjinId then k.kosei.kyoten[honjinId] else nil
+end
+
+-- 天守。敵軍の本陣（一番北の本陣）の西の、通路と拠点の外。置けなければ西へずらして探す
+local function tenshuOku(k: Kumi)
+	local honjin = tekiHonjinOf(k)
 	if not honjin then
 		return
 	end
@@ -2218,8 +2261,8 @@ local ENCHO_MON_HI = 2
 -- 延長の乱数の種（今は使っていない。延長で乱数を使うようになっても、承認した版の並びをずらさないよう分けてある）
 local ENCHO_TANE = 1127
 
--- 承認した版の構成で組んだ状態（k1）から、今の構成の並びを作る（冒頭の「終盤の延長」）
-local function encho(k1: Kumi, kosei: Kosei): { Buhin }
+-- 承認した版の構成で組んだ状態（k1）から、今の構成の並びを作る（冒頭の「終盤の延長」）。組んだ状態を返す
+local function encho(k1: Kumi, kosei: Kosei): Kumi
 	local moto = k1.kosei
 	local k = kumiOf(kosei, ENCHO_TANE)
 	-- 名前の番号・置いた大きい物・炎と明かりの割り当ての残り・通し番号は、1 回目から引き継ぐ
@@ -2358,12 +2401,256 @@ local function encho(k1: Kumi, kosei: Kosei): { Buhin }
 		toride(k, id)
 	end
 	kidoNarabe(k, tashitaSuji)
-	return k.list
+	return k
 end
 
--- 部品の並びを組む（Roblox に依存しない。同じ構成からは同じ並びを返す）。承認した版の構成（moto）があれば、先にその構成で
--- 組み、今の構成との差だけを足す（冒頭の「終盤の延長」）
-function Iga2ShinShiro.buhinOf(kosei: Kosei): { Buhin }
+--------------------------------------------------------------------------------------------------------------------
+-- 炎上の手直し（延長までの並びへ、通常のカメラに写る火を足す。冒頭の「炎上の手直し」）
+--------------------------------------------------------------------------------------------------------------------
+
+local ENJO = {
+	-- 櫓の表（攻め寄せる側）が燃える門。値は燃える所: 1 は東の袖、-1 は西の袖（どちらも口と道の幅の外。通れる範囲の上に
+	-- かからなければ煙も上げる）、0 は口の上も含めた表の端から端まで（道の上にかかるので煙は付けない。幅が広く、門の正面
+	-- から写りやすい。今は使っていない）。出撃地点にいちばん近い門（開幕の正面）は、ここに書かなくても両方の袖が燃える。
+	-- 三の門は、五の砦からの道が壁のすぐ手前を東から来て、東の袖が道の縁の上にかかるので、西の袖
+	mon = { Mon3 = -1, Mon6 = 1 } :: { [string]: number },
+	-- 道の突き当たり（その拠点の、道と反対の側の柵のすぐ外）に、焼け落ちた建物と大きな火を置く拠点
+	saki = { "DasshutsuChi" },
+	-- 篝火に炎を足す拠点（延長で炎の割り当てが尽きて、炭だけになっていた拠点のうち）
+	kagaribi = { "DasshutsuChi" },
+}
+-- 門の櫓の表の火: 扉の高さからの高さ、壁の中心から表へ出す距離（軒の先）、袖の火の幅と大きさ、表の全部の火の大きさ
+local MON_HI_TAKASA = 5
+local MON_HI_DE = 10
+local MON_HI_SODE_HABA = 13
+local MON_HI_SODE_OKISA = 7
+local MON_HI_ZENBU_OKISA = 4.5
+-- 天守の足元（石垣の上の縁。敵軍の本陣の側）の火: 石垣の上からの高さ、面に沿った幅、大きさ
+local TENSHU_HI_TAKASA = 3
+local TENSHU_HI_HABA = 30
+local TENSHU_HI_OKISA = 6
+-- 道の突き当たりの焼け落ちた建物: 柵に沿った幅、奥行き、柱の高さ、火の大きさ
+local SAKI_HABA = 34
+local SAKI_OKUYUKI = 10
+local SAKI_TAKASA = 15
+local SAKI_OKISA = 8
+
+-- 幅のある炎を 1 つ足す（見えない横長の部品に honoo。炎は部品の幅いっぱいから上がる）。(u, v) は部品の中心、y は中心の高さ、
+-- su・sv は枠の u・v の向きの幅。数の割り当ては見ない（enjo が、外した数と足した数を合わせる）
+local function hiHiroku(
+	w: Waku,
+	u: number,
+	y: number,
+	v: number,
+	su: number,
+	sv: number,
+	okisa: number,
+	kemuri: boolean,
+	akari: Akari?
+)
+	hako(w, "Hi", u, y - 0.5, v, su, 1, sv, OKIBI, "SmoothPlastic", {
+		transparency = 1,
+		honoo = { okisa = okisa, kemuri = kemuri },
+		akari = akari,
+	})
+end
+
+-- まとまり group の炎の部品のうち erabu が true を返した物を並びから外し、外した数を返す。同じまとまりへ足し直す炎の名前が
+-- 前と同じ番号から続くように、名前の番号も戻す
+local function hiHazusu(k: Kumi, group: string, erabu: (buhin: Buhin) -> boolean): number
+	local nokoru: { Buhin } = {}
+	local kazu = 0
+	for _, buhin in k.list do
+		if buhin.group == group and buhin.honoo and erabu(buhin) then
+			kazu += 1
+		else
+			table.insert(nokoru, buhin)
+		end
+	end
+	k.list = nokoru
+	local key = `{group}/Hi`
+	if kazu > 0 and k.kazu[key] then
+		k.kazu[key] = if k.kazu[key] > kazu then k.kazu[key] - kazu else nil
+	end
+	return kazu
+end
+
+-- 門の櫓の表の火。muki は 1 で東の袖、-1 で西の袖、0 で表の端から端まで。櫓の床の縁の燃えさしも足す。
+-- 扉の高さより上なので、口と開閉の見え方には掛からない。袖の火は、通れる範囲の上にかからなければ煙も上げる
+local function monHi(k: Kumi, mon: Mon, muki: number)
+	local w = wakuOf(k, `Yaguramon{mon.id}`, mon.x, mon.z, 0)
+	local temae = temaeOf(k, mon)
+	local y = Iga2ShinShiro.KABE_TAKASA + MON_HI_TAKASA
+	local akari = { range = 46, brightness = 2.4, color = HI_AKARI }
+	if muki == 0 then
+		local haba = mon.haba + 26
+		hako(w, "Okibi", 0, y - 1.5, temae * 6.6, haba - 4, 0.4, 1.4, OKIBI, "Neon")
+		hiHiroku(w, 0, y, temae * MON_HI_DE, haba, 2, MON_HI_ZENBU_OKISA, false, akari)
+		return
+	end
+	local u = muki * (mon.haba / 2 + 1 + MON_HI_SODE_HABA / 2)
+	local kemuri = true
+	for _, hashi in { -1, 0, 1 } do
+		for _, zure in { -1, 1 } do
+			local x, z = sekai(w, u + hashi * MON_HI_SODE_HABA / 2, temae * MON_HI_DE + zure)
+			kemuri = kemuri and not MichiShoheki.contains(k.hani, x, z, 0)
+		end
+	end
+	hako(w, "Okibi", u, y - 1.5, temae * 6.6, MON_HI_SODE_HABA - 2, 0.4, 1.4, OKIBI, "Neon")
+	hiHiroku(w, u, y, temae * MON_HI_DE, MON_HI_SODE_HABA, 2, MON_HI_SODE_OKISA, kemuri, akari)
+end
+
+-- 焼け落ちた建物（石の土台・焦げて傾いた柱と梁・燃えさし）と、幅のある大きな炎と煙。枠の u が棟、+v が見る側
+local function yakeochi(w: Waku, haba: number, okuyuki: number, takasa: number, okisa: number)
+	hako(w, "Dodai", 0, 0, 0, haba, 1.2, okuyuki, ISHI_KOI, "Cobblestone")
+	local ushiro, mae = -okuyuki / 2 + 1.4, okuyuki / 2 - 1.4
+	-- 奥の列の柱（傾いて残る）と、その頭をつなぐ梁
+	local narabi = { -0.44, -0.16, 0.14, 0.42 }
+	local nobi = { 1, 0.78, 1.08, 0.7 }
+	for index, yoko in narabi do
+		local u = yoko * haba
+		local katamuki = (index % 2 * 2 - 1) * 1.1
+		bo(w, "Hashira", u, 1.2, ushiro, u + katamuki, takasa * nobi[index], ushiro + 0.6, 1.3, KOGE, "Wood")
+	end
+	bo(
+		w,
+		"Hari",
+		narabi[1] * haba - 1,
+		takasa * 0.96,
+		ushiro + 0.5,
+		narabi[3] * haba + 2,
+		takasa * 1.02,
+		ushiro + 0.5,
+		1.1,
+		KOGE,
+		"Wood"
+	)
+	-- 手前へ落ちた梁と、手前の列の焼け残り
+	bo(w, "Ochi", narabi[2] * haba, takasa * 0.74, ushiro + 0.4, narabi[2] * haba + 3, 1.7, mae, 1, KOGE, "Wood")
+	bo(w, "Ochi", narabi[4] * haba, takasa * 0.66, ushiro + 0.4, narabi[3] * haba, 1.7, mae - 1, 1, KOGE, "Wood")
+	for _, yoko in { -0.36, 0.3 } do
+		bo(w, "Kui", yoko * haba, 1.2, mae, yoko * haba + 0.5, takasa * 0.34, mae - 0.4, 1.2, KOGE, "Wood")
+	end
+	hako(w, "Okibi", -haba * 0.2, 1.2, 0, haba * 0.34, 0.4, okuyuki * 0.5, OKIBI, "Neon")
+	hako(w, "Okibi", haba * 0.24, 1.2, 0.6, haba * 0.26, 0.4, okuyuki * 0.4, OKIBI, "Neon")
+	hiHiroku(w, 0, takasa * 0.8, 0, haba * 0.7, okuyuki * 0.4, okisa, true, {
+		range = 60,
+		brightness = 3,
+		color = HI_AKARI,
+	})
+end
+
+-- 延長まで組んだ状態（k）へ、炎上の手直しを足す。外す火と足す火の数は、上限の中で合わせてある（検査が数を固定する）
+local function enjo(k: Kumi)
+	-- 隅櫓の火を外す（区画の東西の端で、道の障壁の柵に隠れて通常のカメラにほぼ写らない。焼けた姿と燃えさしは残す）
+	local nokoru: { Buhin } = {}
+	for _, buhin in k.list do
+		if not (buhin.honoo and Iga2ShinShiro.shuruiOf(buhin.group) == "Sumiyagura") then
+			table.insert(nokoru, buhin)
+		end
+	end
+	k.list = nokoru
+
+	-- 門の櫓の表。開幕の正面の門は、屋根の端の火（高くて、出撃地点からは画面の上へ切れる）を外して、両方の袖へ下ろす
+	local saisho = saishoNoMon(k)
+	if saisho then
+		hiHazusu(k, `Yaguramon{saisho.id}`, function()
+			return true
+		end)
+		monHi(k, saisho, 1)
+		monHi(k, saisho, -1)
+	end
+	for _, mon in k.monList do
+		local muki = ENJO.mon[mon.id]
+		if muki and mon ~= saisho then
+			monHi(k, mon, muki)
+		end
+	end
+
+	-- 天守。煙の無い火（本陣と反対の側の重の脇で、本陣からは天守の体に隠れる）を、本陣の側の足元（石垣の上の縁）へ下ろして
+	-- 面に沿って広げる。上の重の火と煙は動かさない。煙は付けない（上の重の火を、本陣の側から隠さない）
+	local tenshuX: number?, tenshuZ: number? = nil, nil
+	local tenshuUe = 0
+	for _, buhin in k.list do
+		if buhin.group == "Tenshu" and string.sub(buhin.name, 1, 8) == "Ishigaki" then
+			tenshuX, tenshuZ = buhin.x, buhin.z
+			tenshuUe = math.max(tenshuUe, buhin.y + buhin.sy / 2)
+		end
+	end
+	local honjin = tekiHonjinOf(k)
+	if tenshuX and tenshuZ and honjin then
+		local hazushita = hiHazusu(k, "Tenshu", function(buhin)
+			return not (buhin.honoo :: Honoo).kemuri
+		end)
+		if hazushita > 0 then
+			local w = wakuOf(k, "Tenshu", tenshuX, tenshuZ, 0, true)
+			local u = if honjin.x >= tenshuX then 28 else -28
+			hako(w, "Okibi", u, tenshuUe, 0, 2.4, 0.4, TENSHU_HI_HABA - 4, OKIBI, "Neon")
+			hiHiroku(w, u, tenshuUe + TENSHU_HI_TAKASA, 0, 2, TENSHU_HI_HABA, TENSHU_HI_OKISA, false, {
+				range = 60,
+				brightness = 2.4,
+				color = HI_AKARI,
+			})
+		end
+	end
+
+	-- 道の突き当たり。拠点へ入る道の向きの先（柵のすぐ外）へ、柵に沿って置く。置けなければ置かない
+	for _, id in ENJO.saki do
+		local item = k.kosei.kyoten[id]
+		local mae: Ten? = nil
+		for _, suji in k.suji do
+			if suji.b == id then
+				mae = suji.ten[#suji.ten - 1]
+			elseif suji.a == id then
+				mae = suji.ten[2]
+			end
+		end
+		if item and mae then
+			local dx, dz = item.x - mae.x, item.z - mae.z
+			-- 道は東西か南北のどちらかへ寄せて見る（拠点の範囲は軸に平行な四角）
+			local nx, nz, han = 0, 0, 0
+			if math.abs(dx) > math.abs(dz) then
+				nx, han = if dx > 0 then 1 else -1, item.sizeX / 2
+			else
+				nz, han = if dz > 0 then 1 else -1, item.sizeZ / 2
+			end
+			local hanare = han + Config.MichiShoheki.KyotenYoyu + OOKII_YOYU + SAKI_OKUYUKI / 2 + 0.5
+			local x, z = item.x + nx * hanare, item.z + nz * hanare
+			-- 枠の +v（見る側）を拠点へ向ける
+			local yaw = math.deg(math.atan2(-nx, -nz))
+			if okeru(k, x, z, SAKI_HABA, SAKI_OKUYUKI, yaw, OOKII_YOYU, 4) then
+				yakeochi(wakuOf(k, `Taika{id}`, x, z, yaw), SAKI_HABA, SAKI_OKUYUKI, SAKI_TAKASA, SAKI_OKISA)
+			end
+		end
+	end
+
+	-- 篝火の炎（炭の上。kagaribi と同じ大きさと明かり）
+	for _, id in ENJO.kagaribi do
+		local group = `Toride{id}`
+		local sumi: Buhin? = nil
+		local hi = false
+		for _, buhin in k.list do
+			if buhin.group == group then
+				if buhin.name == "Sumi" then
+					sumi = buhin
+				end
+				hi = hi or buhin.honoo ~= nil
+			end
+		end
+		if sumi and not hi then
+			k.honoo.Toride = (k.honoo.Toride or 0) + 1
+			hiOku(wakuOf(k, group, sumi.x, sumi.z, 0), "Toride", 0, 5.7, 0, 1, false, {
+				range = 28,
+				brightness = 2,
+				color = HI_AKARI,
+			})
+		end
+	end
+end
+
+-- 部品の並びを組む。承認した版の構成（moto）があれば、先にその構成で組み、今の構成との差だけを足す（冒頭の「終盤の延長」）。
+-- enjoSuru なら、その後に炎上の手直しを足す（冒頭の「炎上の手直し」。延長のある構成だけ）
+local function narabiOf(kosei: Kosei, enjoSuru: boolean): { Buhin }
 	local moto = kosei.moto
 	local k = kumiOf(moto or kosei, 154)
 	jimenToMichi(k)
@@ -2378,9 +2665,23 @@ function Iga2ShinShiro.buhinOf(kosei: Kosei): { Buhin }
 	kidoNarabe(k, k.suji)
 	michiAkari(k)
 	if moto then
-		return encho(k, kosei)
+		local k2 = encho(k, kosei)
+		if enjoSuru then
+			enjo(k2)
+		end
+		return k2.list
 	end
 	return k.list
+end
+
+-- 部品の並びを組む（Roblox に依存しない。同じ構成からは同じ並びを返す）
+function Iga2ShinShiro.buhinOf(kosei: Kosei): { Buhin }
+	return narabiOf(kosei, true)
+end
+
+-- 炎上の手直しの前までの並び（版 2026-11-27.1。2026-12-03 の時点でプレースに置いてある城）。検査が、動いた部品を数えるのに使う
+function Iga2ShinShiro.enchoMadeOf(kosei: Kosei): { Buhin }
+	return narabiOf(kosei, false)
 end
 
 -- 承認した版（2026-11-21.6）の構成と、今の構成（終盤の延長。Haichi.luau の Iga2Shin の 2026-11-27 の節）との差

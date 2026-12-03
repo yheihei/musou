@@ -11,12 +11,17 @@
 --   外周の壁の上に、城の見た目（登録簿 Shared.ShiroHyo から引いた部品の表の並び。#154）を組んで区画の下に置く。どの表を
 --   使うかはステージの定義から引き、ここにはステージ ID も部品の表も直に書かない（#159 の PM判断 2026-12-02）。
 --   見た目だけの部品で、プレースには保存しない。窓口の SetShiro で外して灰箱と見比べられる
+-- - プレースに区画があるステージ（今の伊賀2 の新しい配置）では、置いてある城の見た目をそのまま使う。部品の表の版と
+--   置いてある城の版（印の Attribute の値）は照らさない（違っていても警告も組み直しもしない。プレースの城は道具
+--   tools/place/iga2shin_kukaku.luau で置き直す）。部品の並びを変えた後の見え方は、窓口の SetShiro kumu で、テストプレイの
+--   中だけ今の並びに組み直して確かめる（#253。動いているサーバーの Workspace を替えるだけで、編集中のプレースには書かない）
 -- - 起動時にタグ Mejirushi のパーツを透明にする（プレースには編集しやすいよう半透明で保存する）
 -- - 起動時に、ロビーの SpawnLocation がプレースで唯一か、ステージの定義表の区画に出撃地点がそろっているかを確かめる
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
@@ -34,6 +39,10 @@ local showMejirushi = false
 local kariKukaku: { [string]: string } = {}
 -- 開発確認用の欄を出していないので作らなかった灰箱の区画（区画名 → ステージ ID）
 local kariNashi: { [string]: string } = {}
+-- 窓口の SetShiro kumu が外した、区画に置いてあった城の見た目（区画名 → 親を外した Folder。テストプレイの間だけ持ち、
+-- SetShiro modosu で戻す）と、組み直した城の見た目に付ける Attribute
+local shiroHikae: { [string]: Instance } = {}
+local KUMINAOSHI_ATTRIBUTE = "KumiNaoshi"
 -- 灰箱の区画に付ける Attribute（作ったステージ ID）
 local KARI_ATTRIBUTE = "KariKukaku"
 -- 灰箱の区画の床の厚みと色、範囲の目印の高さ（プレースの試験用ステージの区画と同じ）
@@ -286,6 +295,26 @@ local function shiroStageOf(arg: any): (string?, string?)
 		)}）`
 end
 
+-- 部品の並び list を、床 yuka の上に組む（親なしの Folder）。組み立ては、プレースへ置く道具
+-- （tools/place/iga2shin_kukaku.luau）と同じ関数（Shared.Iga2ShinShiroKumitate）。床の上の面の高さを足して置く
+local function kumitateru(hyo: ShiroHyo.Hyo, list: { ShiroHyo.Buhin }, yuka: BasePart): Instance
+	local Kumitate = require(ReplicatedStorage.Shared.Iga2ShinShiroKumitate)
+	local folder = Kumitate.kumu({
+		Instance = Instance,
+		Vector3 = Vector3,
+		Vector2 = Vector2,
+		CFrame = CFrame,
+		Color3 = Color3,
+		Enum = Enum,
+		NumberRange = NumberRange,
+		NumberSequence = NumberSequence,
+		NumberSequenceKeypoint = NumberSequenceKeypoint,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	}, hyo, list, yuka.Position.X, yuka.Position.Y + yuka.Size.Y / 2, yuka.Position.Z)
+	return folder
+end
+
 -- ステージ stageId の城の見た目（#154 の PM判断 2026-11-21 11:01）。ステージの定義の城の欄（Stages.luau の shiro）の
 -- 部品の表を登録簿から引き、そのステージでサーバーが作った灰箱の区画の床の上に、表の部品の並びを組んで置く（Folder の
 -- 名前は表が決める）。置いた部品の数を返す（置かなければ 0 と理由）。ステージの定義に城の欄が無いとき、プレースに同じ
@@ -315,27 +344,88 @@ function KukakuService.tsukuruShiro(stageId: string): (number, string?)
 	if #list > hyo.BUHIN_MAX then
 		return 0, `部品が {#list}（上限 {hyo.BUHIN_MAX}）`
 	end
-	-- 組み立ては、プレースへ置く道具（tools/place/iga2shin_kukaku.luau）と同じ関数（Shared.Iga2ShinShiroKumitate）。
-	-- 床の上の面の高さを足して置く
-	local Kumitate = require(ReplicatedStorage.Shared.Iga2ShinShiroKumitate)
-	local folder = Kumitate.kumu({
-		Instance = Instance,
-		Vector3 = Vector3,
-		Vector2 = Vector2,
-		CFrame = CFrame,
-		Color3 = Color3,
-		Enum = Enum,
-		NumberRange = NumberRange,
-		NumberSequence = NumberSequence,
-		NumberSequenceKeypoint = NumberSequenceKeypoint,
-		ColorSequence = ColorSequence,
-		ColorSequenceKeypoint = ColorSequenceKeypoint,
-	}, hyo, list, yuka.Position.X, yuka.Position.Y + yuka.Size.Y / 2, yuka.Position.Z)
+	local folder = kumitateru(hyo, list, yuka)
 	if old then
 		old:Destroy()
 	end
 	folder.Parent = kukaku
 	return #list, nil
+end
+
+-- ステージ stageId の区画の城の見た目を、今のコードの部品の並びで組み直す（窓口の SetShiro kumu。#253）。プレースに置いた
+-- 区画でも、サーバーの作った灰箱の区画でも同じ。部品の並びを変えた後、プレースへ置き直す前に、見え方を確かめるのに使う。
+-- Studio のテストプレイの中だけで動く（動いているサーバーの Workspace を替えるだけ。編集中のプレースには何も書かず、
+-- テストプレイを止めれば置いてあった城のまま）。置いてあった城の見た目は、消さずに親を外して持ち、modosuShiro で戻す。
+-- 組み方は tsukuruShiro と同じ（親なしで全部を組んでから、1 回で区画の下へ置く）。組んだ部品の数を返す（組まなければ 0 と理由）
+function KukakuService.kumiNaosuShiro(stageId: string): (number, string?)
+	if not RunService:IsStudio() then
+		return 0, "Studio のテストプレイの中だけで使う"
+	end
+	local stage = Stages.get(stageId)
+	local hyo = shiroHyoOf(stageId)
+	if not stage or not hyo then
+		return 0, "ステージの定義に城の見た目の欄が無い"
+	end
+	local stages = workspace:FindFirstChild(Mejirushi.STAGES)
+	local kukaku = if stages then stages:FindFirstChild(stage.kukaku) else nil
+	if not kukaku then
+		return 0, `区画 {stage.kukaku} が無い`
+	end
+	local yuka = kukaku:FindFirstChild("Floor")
+	local kosei = hyo.koseiOf(Haichi.definitions[stageId])
+	if not yuka or not yuka:IsA("BasePart") or not kosei then
+		return 0, "床か、配置の構成の門が無い"
+	end
+	local old = kukaku:FindFirstChild(hyo.FOLDER)
+	if old and old:GetAttribute(hyo.MARK) == nil then
+		return 0, `{hyo.FOLDER} が印なしである（手で置いた物を上書きしない）`
+	end
+	local list = hyo.buhinOf(kosei)
+	if #list > hyo.BUHIN_MAX then
+		return 0, `部品が {#list}（上限 {hyo.BUHIN_MAX}）`
+	end
+	local folder = kumitateru(hyo, list, yuka)
+	folder:SetAttribute(KUMINAOSHI_ATTRIBUTE, true)
+	if old then
+		if old:GetAttribute(KUMINAOSHI_ATTRIBUTE) or shiroHikae[stage.kukaku] then
+			-- 前に組み直した物か、控えをもう持っている
+			old:Destroy()
+		else
+			old.Parent = nil
+			shiroHikae[stage.kukaku] = old
+		end
+	end
+	folder.Parent = kukaku
+	return #list, nil
+end
+
+-- kumiNaosuShiro が外した、置いてあった城の見た目を戻す（窓口の SetShiro modosu）。組み直した物は消す。戻した城の版を返す
+-- （戻さなければ nil と理由）
+function KukakuService.modosuShiro(stageId: string): (string?, string?)
+	local stage = Stages.get(stageId)
+	local hyo = shiroHyoOf(stageId)
+	if not stage or not hyo then
+		return nil, "ステージの定義に城の見た目の欄が無い"
+	end
+	local hikae = shiroHikae[stage.kukaku]
+	if not hikae then
+		return nil, "外した城の見た目を持っていない（SetShiro kumu の前か、もう戻した）"
+	end
+	local stages = workspace:FindFirstChild(Mejirushi.STAGES)
+	local kukaku = if stages then stages:FindFirstChild(stage.kukaku) else nil
+	if not kukaku then
+		return nil, `区画 {stage.kukaku} が無い`
+	end
+	local ima = kukaku:FindFirstChild(hyo.FOLDER)
+	if ima and ima:GetAttribute(hyo.MARK) == nil then
+		return nil, `{hyo.FOLDER} が印なしである（手で置いた物を上書きしない）`
+	end
+	if ima then
+		ima:Destroy()
+	end
+	hikae.Parent = kukaku
+	shiroHikae[stage.kukaku] = nil
+	return tostring(hikae:GetAttribute(hyo.MARK)), nil
 end
 
 -- 区画 name がサーバーの作った灰箱の区画か
@@ -446,12 +536,32 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"SetShiro",
-		"<true|false> [ステージ ID]",
+		"<true|false|kumu|modosu> [ステージ ID]",
 		"城の見た目の欄を持つステージ（Stages.luau の shiro。今は伊賀2 の新しい配置だけなので、ステージ ID は省ける）の"
-			.. "灰箱の区画の城の見た目を置き直すか外す（外すと灰箱だけ。見比べる用）",
+			.. "灰箱の区画の城の見た目を置き直すか外す（外すと灰箱だけ。見比べる用）。kumu は、プレースに置いた区画でも、"
+			.. "置いてある城の見た目を外して今のコードの部品の並びで組み直す（テストプレイの中だけ。プレースには書かない）。"
+			.. "modosu は、kumu で外した城の見た目へ戻す",
 		function(value, stageArg)
 			local stageId, erabenai = shiroStageOf(stageArg)
 			local hyo = shiroHyoOf(stageId)
+			if value == "kumu" then
+				if not stageId or not hyo then
+					return `組まなかった（{erabenai}）`
+				end
+				local kazu, riyu = KukakuService.kumiNaosuShiro(stageId)
+				return if kazu > 0
+					then `城の見た目を組み直した（版 {hyo.VERSION}、部品 {kazu}。テストプレイの中だけ。戻すのは SetShiro modosu か、テストプレイの停止）`
+					else `組まなかった（{riyu}）`
+			end
+			if value == "modosu" then
+				if not stageId or not hyo then
+					return `戻さなかった（{erabenai}）`
+				end
+				local han, riyu = KukakuService.modosuShiro(stageId)
+				return if han
+					then `置いてあった城の見た目へ戻した（版 {han}）`
+					else `戻さなかった（{riyu}）`
+			end
 			if value == true or value == "true" then
 				if not stageId or not hyo then
 					return `置かなかった（{erabenai}）`
