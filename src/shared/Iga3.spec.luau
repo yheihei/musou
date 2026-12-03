@@ -71,7 +71,10 @@ test(
 		expect(stage.next).toBe(nil)
 		expect(stage.clan).toBe("Iga")
 		expect(stage.tekigun).toBe("Koga")
-		expect(stage.shuryo).toEqual({ mikatagun = "Hayate", tekigun = nil })
+		-- 敵軍の首領は岩爺（#265。伊賀1 のアトザと同じ役目）。首領は NPC の並びに書かない（伊賀1 と同じ）
+		expect(stage.shuryo).toEqual({ mikatagun = "Hayate", tekigun = "KariGanziJo" })
+		expect(table.find(stage.npcs, "KariGanziJo")).toBe(nil)
+		expect(table.find(stage.npcs, "KariSakuyaJo") ~= nil).toBe(true)
 		-- ストーリーは伊賀1 → 伊賀2 のまま（本編に入れる時に、shiken を外して order 3・伊賀2 の next を書く）
 		local story = {}
 		for _, item in Stages.storyOf("Iga") do
@@ -192,16 +195,17 @@ test(
 		expect(Shiki.shokiOf("Iga2Shin", "Tekigun")).toBe(60)
 		expect(Shiki.shokiOf("Iga2Shin", "Mikatagun")).toBe(Config.Shiki.Initial)
 		expect(Shiki.shokiOf("Iga1", "Tekigun")).toBe(Config.Shiki.Initial)
-		-- 軍団の帳簿が組める。画面の両軍総兵力に数える将の軍団は、味方 7（配置兵の 3 倍 = 予備兵 2 倍込み）と敵の咲耶・岩爺
+		-- 軍団の帳簿が組める。画面の両軍総兵力に数える将の軍団は、味方 7（配置兵の 3 倍 = 予備兵 2 倍込み）と敵の咲耶。
+		-- 岩爺は首領になったので（#265）、率いていた 180 は本丸の守備（首領の軍団）で、総兵力に数えない（前は 120 + 180 の 3 倍）
 		local state, problems = Gundan.forStage(STAGE_ID)
 		expect(problems).toEqual({})
 		expect(Gundan.shokiOf(state :: Gundan.State, "Mikatagun")).toBe((1600 - 200) * (1 + Config.Gundan.YobiheiRate))
-		expect(Gundan.shokiOf(state :: Gundan.State, "Tekigun")).toBe((120 + 180) * (1 + Config.Gundan.YobiheiRate))
+		expect(Gundan.shokiOf(state :: Gundan.State, "Tekigun")).toBe(120 * (1 + Config.Gundan.YobiheiRate))
 	end
 )
 
 test(
-	"敵軍は甲賀。岩爺は本丸、咲耶は東曲輪の防衛の将で、仮の将 5 人は門の外の拠点に待つ（狐白は置かない）",
+	"敵軍は甲賀。岩爺は敵軍の首領で本丸（敵軍の本陣）から出て部隊を率いず、率いていた兵は本丸の守備に残る（#265）。咲耶は東曲輪の防衛の将で、仮の将 5 人は門の外の拠点に待つ（狐白は置かない）",
 	function()
 		local tekiJonin: { [string]: Haichi.Butai } = {}
 		for _, butai in haichi.butai do
@@ -213,10 +217,43 @@ test(
 				expect(character.kari).toBe(true)
 			end
 		end
-		expect(tekiJonin.KariGanziJo.kyoten).toBe("Honmaru")
-		expect(tekiJonin.KariGanziJo.hoshin).toBe("Boei")
-		expect(tekiJonin.KariGanziJo.machi).toBe(nil)
+		-- 岩爺は部隊の将でない（首領は本陣から出す。Haichi.validate）。顔ぶれには、本丸にとどまる敵軍の首領として 1 回だけ入る
+		expect(tekiJonin.KariGanziJo).toBe(nil)
 		expect(Haichi.honjinOf(haichi, "Tekigun")).toBe("Honmaru")
+		local Jonin = require("./Jonin")
+		local ganzi = {}
+		for _, entry in Jonin.entriesOf(haichi, stage) do
+			if entry.id == "KariGanziJo" then
+				table.insert(ganzi, entry)
+			end
+		end
+		expect(ganzi).toEqual({
+			{ id = "KariGanziJo", gun = "Tekigun", butai = nil, shuryo = true, kyoten = "Honmaru", tsuyosa = nil },
+		})
+		expect(stage.shuryoTsuyosa).toBe(nil)
+		expect(stage.tochaku).toBe(nil)
+		expect(Characters.senjoNameOf("KariGanziJo", "Tekigun", true)).toBe("敵首領 岩爺")
+		-- 岩爺が率いていた兵 180 は、将のいない本丸の守備の 2 隊目として残る（兵数は変えない）。所属の拠点兵は先に書いた
+		-- 本丸の守備 100 のまま。どちらも首領の軍団（軍団長は岩爺）
+		local honmaru = {}
+		for _, butai in haichi.butai do
+			if butai.kyoten == "Honmaru" then
+				expect(butai.gun).toBe("Tekigun")
+				expect(butai.jonin).toBe(nil)
+				expect(butai.hoshin).toBe("Boei")
+				expect(butai.machi).toBe(nil)
+				table.insert(honmaru, `{butai.id}:{Haichi.heisuOf(STAGE_ID, butai.id)}`)
+			end
+		end
+		expect(honmaru).toEqual({ "TekiHonmaru:100", "TekiGanziJo:180" })
+		expect(Haichi.shozokuButaiOf(haichi.butai).Honmaru).toBe("TekiHonmaru")
+		local chobo = (Gundan.forStage(STAGE_ID)) :: Gundan.State
+		for _, id in { "TekiHonmaru", "TekiGanziJo" } do
+			local gundan = Gundan.ofButai(chobo, id) :: Gundan.Gundan
+			expect(gundan.kind).toBe("Shuryo")
+			expect(gundan.jonin).toBe("KariGanziJo")
+			expect(gundan.kyoten).toBe("Honmaru")
+		end
 		expect(tekiJonin.KariSakuyaJo.kyoten).toBe("HigashiKuruwa")
 		expect(tekiJonin.KariSakuyaJo.machi).toBe(nil)
 		local machi = 0
@@ -233,7 +270,7 @@ test(
 			expect(TaihiSerifu.kumiNameOf(id)).toBe("Koga")
 		end
 		expect(machi).toBe(5)
-		-- 後から出る 5 人は攻略の部隊（伊賀2 の追手と同じ出し方。防衛の部隊は開始時からいる咲耶と岩爺だけ）
+		-- 後から出る 5 人は攻略の部隊（伊賀2 の追手と同じ出し方。将の率いる防衛の部隊は開始時からいる咲耶だけ）
 		for _, id in { "KariOto", "KariUka", "KariKogaBan1", "KariKogaBan2", "KariKogaBan3" } do
 			expect(tekiJonin[id].hoshin).toBe("Koryaku")
 			expect(tekiJonin[id].yusen).toBe(nil)
@@ -538,6 +575,11 @@ test(
 		expect((kekka.tsugi :: Dankai.Dan).id).toBe("Honmaru")
 		expect(kekka.owari).toBe(false)
 		expect(Dankai.taishoListOf(state)).toEqual({ "KariGanziJo" })
+		-- 最後の段の対象は敵軍の首領（#265）。条件は上忍の撃破と同じ書き方（JoninGekiha）
+		expect((Dankai.imaOf(state) :: Dankai.Dan).joken).toEqual({
+			shurui = "JoninGekiha",
+			jonin = stage.shuryo.tekigun,
+		})
 		-- 本丸（敵軍の本陣）を落としても、岩爺を倒すまでは終わらない
 		Dankai.seiatsu(state, "Honmaru")
 		expect(Dankai.susumu(state, false).owari).toBe(false)
@@ -823,7 +865,7 @@ test(
 )
 
 test(
-	"勝ちの決着は、敵軍の首領を置かないままで組める（伊賀軍勝利！ → リザルト「敵軍の首領を討ち取った」）。負けの表示は甲賀軍",
+	"勝ちの決着は、敵軍の首領の岩爺に締め台詞が無いままで組める（伊賀軍勝利！ → リザルト「敵軍の首領を討ち取った」）。負けの表示は甲賀軍",
 	function()
 		local Ketchaku = require("./Ketchaku")
 		local ResultMessage = require("./ResultMessage")
@@ -836,6 +878,33 @@ test(
 		expect(kachi.kaiwa).toBe(nil)
 		expect(Ketchaku.totalOf(kachi) > 0).toBe(true)
 		expect(ResultMessage.reasons[teigi.shori]).toBe("敵軍の首領を討ち取った")
+		-- 岩爺が倒れると、首領の撃破のふだんの勝ちの条件が、表の勝ちの理由と同じ理由で届く（#265）。ShohaiService は、最後の段が
+		-- 済んだ知らせが届いた判定でだけ表の勝ちの理由を残す（todoita。届いていなければ nil を渡して、勝ちを全部外す）
+		local function hantei(conditions: { any }, todoita: boolean): Shohai.Shohai?
+			return Shohai.judge(Shohai.kachiNozoku(conditions, if todoita then teigi.shori else nil))
+		end
+		expect(Shohai.shuryoGekihaOf("Tekigun")).toBe(teigi.shori)
+		-- 最後の段の番より前に倒れた時（知らせなし）は勝ちにならない。撃破は段が覚えていて（段は進まない）、番が来た時に済む
+		expect(hantei({ "TekigunShuryoGekiha" }, false)).toBe(nil)
+		local saki = Dankai.new(STAGE_ID) :: Dankai.State
+		Dankai.okiru(saki, "KariGanziJo")
+		local sakiKekka = Dankai.susumu(saki, false)
+		expect(sakiKekka.sunda).toEqual({})
+		expect(sakiKekka.owari).toBe(false)
+		expect((Dankai.imaOf(saki) :: Dankai.Dan).id).toBe("Kaisen")
+		expect(saki.gekiha.KariGanziJo).toBe(true)
+		expect(hantei({ "TekigunShuryoGekiha", "TekigunHonjinSeiatsu" }, false)).toBe(nil)
+		-- 最後の段の番で倒れた時は、ふだんの条件と知らせの 2 つが届く。勝ちは 1 つで、理由は同じ
+		expect(hantei({ "TekigunShuryoGekiha", "TekigunShuryoGekiha" }, true)).toEqual({
+			victory = true,
+			reason = "TekigunShuryoGekiha",
+		})
+		-- 本丸の制圧は今までどおり外れて勝ちにならず、同じ時の負けは負けが先
+		expect(hantei({ "TekigunHonjinSeiatsu" }, true)).toBe(nil)
+		expect(hantei({ "TekigunShuryoGekiha", "SoloShibo" }, true)).toEqual({ victory = false, reason = "SoloShibo" })
+		expect(hantei({ "TekigunShuryoGekiha", "SoloShibo" }, false)).toEqual({ victory = false, reason = "SoloShibo" })
+		-- 首領の撃破の決着なので、倒れた岩爺の体は決着の演出の間残る（伊賀1 のアトザと同じ決まり）
+		expect(Ketchaku.shitaiWoNokosu(teigi.shori, true)).toBe(true)
 		local make = Ketchaku.planOf(stage, false, "MikatagunShuryoGekiha")
 		expect(make.title).toBe("ハヤテ敗走！")
 		expect(make.sub).toBe("甲賀軍勝利")
@@ -1046,7 +1115,7 @@ test(
 )
 
 test(
-	"部隊の将の首領の格: 伊賀3 のアトザは部隊を率いる将のまま（役目は首領でない）、のけぞりの窓は首領の窓。岩爺・咲耶とほかの将は上忍の窓、首領ハヤテは首領の窓（#243）",
+	"部隊の将の首領の格: 伊賀3 のアトザは部隊を率いる将のまま（役目は首領でない）、のけぞりの窓は首領の窓。咲耶とほかの将は上忍の窓、首領のハヤテと岩爺（#265）は首領の窓（#243）",
 	function()
 		local Hirumi = require("./Hirumi")
 		local Jonin = require("./Jonin")
@@ -1059,9 +1128,12 @@ test(
 				expect(entry.shuryo).toBe(false)
 				expect(entry.butai).toBe("MikataAtoza")
 				expect(mado).toBe(Config.Hirumi.Shuryo)
-			elseif entry.id == "Hayate" then
+			elseif entry.id == "Hayate" or entry.id == "KariGanziJo" then
+				-- 役目が首領（本陣にとどまる）。人物の欄（shuryoKaku）は書かない
 				expect(entry.shuryo).toBe(true)
+				expect(entry.butai).toBe(nil)
 				expect(mado).toBe(Config.Hirumi.Shuryo)
+				expect(Characters.shuryoKakuKa(entry.id)).toBe(false)
 			else
 				expect(entry.shuryo).toBe(false)
 				expect(mado).toBe(Config.Hirumi.Jonin)
@@ -1069,7 +1141,8 @@ test(
 		end
 		expect(kaku.Atoza).toBe(true)
 		expect(kaku.Hayate).toBe(true)
-		expect(kaku.KariGanziJo).toBe(false)
+		expect(kaku.KariGanziJo).toBe(true)
+		expect(Config.Hirumi.Shuryo.Byo).toBe(0.25)
 		expect(kaku.KariSakuyaJo).toBe(false)
 		expect(kaku.Aun).toBe(false)
 		expect(kaku.Karma).toBe(false)

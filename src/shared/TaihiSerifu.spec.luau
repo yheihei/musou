@@ -164,7 +164,10 @@ test(
 		for _, id in GANZI do
 			expect(TaihiSerifu.kumiNameOf(id, kumiOf)).toBe(nil)
 		end
-		expect((moreOf(kumiOf))).toEqual(GANZI)
+		-- 漏れの検査は配置の部隊の上忍を見る。伊賀3 の岩爺（KariGanziJo）は敵軍の首領で部隊の将でないので（#265）、出ない
+		local butaiNoGanzi = table.clone(GANZI)
+		table.remove(butaiNoGanzi, table.find(butaiNoGanzi, "KariGanziJo") :: number)
+		expect((moreOf(kumiOf))).toEqual(butaiNoGanzi)
 		-- 別の出会いの ID を表に書くと、誤りに出る（書いても使われない）
 		local kumiOfJonin = TaihiSerifu.kumiOfJonin
 		kumiOfJonin.KariGanziAto = "Fuma"

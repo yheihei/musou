@@ -27,6 +27,12 @@ local function joninOf(stageId: string): { [string]: boolean }?
 	return result
 end
 
+-- 敵軍の首領（Stages.luau の shuryo.tekigun。首領のいないステージは nil）。上忍の撃破の条件の対象に書ける（#265）
+local function shuryoOf(stageId: string): string?
+	local stage = Stages.get(stageId)
+	return if stage then stage.shuryo.tekigun else nil
+end
+
 local function kyotenOf(stageId: string): { [string]: boolean }?
 	local haichi = Haichi.get(stageId)
 	if not haichi then
@@ -98,8 +104,108 @@ test(
 			machiOf,
 			function(id)
 				return Characters.get(id) ~= nil
-			end
+			end,
+			shuryoOf
 		)).toEqual({})
+	end
+)
+
+test(
+	"上忍の撃破の条件の対象は、配置の部隊の上忍か敵軍の首領。味方軍の首領と、効果の消す上忍・撃破を知らせる上忍には首領を書けない（#265）",
+	function()
+		-- 見本のステージの上忍・拠点・門・待つ部隊は伊賀2 の配置を借り、敵軍の首領だけを渡した関数で決める
+		local function kensa(teigi: Dankai.Teigi, shuryo: ((stageId: string) -> string?)?): { string }
+			local function kari<T>(fn: (stageId: string) -> T): (stageId: string) -> T
+				return function(stageId)
+					return fn(if stageId == MIHON_ID then "Iga2Shin" else stageId)
+				end
+			end
+			local problems: { string } = {}
+			Dankai.definitions[MIHON_ID] = teigi
+			local ok, err = pcall(function()
+				problems = Dankai.check(
+					kari(joninOf),
+					kari(kyotenOf),
+					function()
+						return true
+					end,
+					Shohai.isVictory,
+					kari(monOf),
+					kari(machiOf),
+					function(id)
+						return Characters.get(id) ~= nil
+					end,
+					shuryo
+				)
+			end)
+			Dankai.definitions[MIHON_ID] = nil
+			if not ok then
+				error(err, 0)
+			end
+			-- 見本の段の将についての誤りだけを返す（借りた伊賀2 の配置の待つ部隊を出す段が無い、などは見ない）
+			local mihon = {}
+			for _, problem in problems do
+				if string.find(problem, `{MIHON_ID} の段 Saigo`, 1, true) then
+					table.insert(mihon, problem)
+				end
+			end
+			return mihon
+		end
+		local function shuryoWa(id: string?): (stageId: string) -> string?
+			return function(stageId)
+				return if stageId == MIHON_ID then id else shuryoOf(stageId)
+			end
+		end
+		local function teigiOf(joken: Dankai.Joken, koka: { Dankai.Koka }?): Dankai.Teigi
+			return {
+				dan = { { id = "Saigo", mokuhyo = "DankaiMihonShurai", joken = joken, koka = koka } },
+				shori = "TekigunShuryoGekiha",
+			}
+		end
+		local nai =
+			`{MIHON_ID} の段 Saigo の上忍 ShikenShuryo が配置の部隊の上忍にも敵軍の首領にも無い`
+		for _, joken in
+			{
+				{ shurui = "JoninGekiha", jonin = "ShikenShuryo" },
+				{ shurui = "JoninZenin", joninList = { "KariSakuya", "ShikenShuryo" } },
+				{ shurui = "JoninDareka", joninList = { "ShikenShuryo" } },
+			} :: { Dankai.Joken }
+		do
+			-- 敵軍の首領なら書ける
+			expect(kensa(teigiOf(joken), shuryoWa("ShikenShuryo"))).toEqual({})
+			-- 首領のいないステージ・別の人が首領のステージ・首領を渡さない検査では、今までどおり見つかる
+			expect(kensa(teigiOf(joken), shuryoWa(nil))).toEqual({ nai })
+			expect(kensa(teigiOf(joken), shuryoWa("Atoza"))).toEqual({ nai })
+			expect(kensa(teigiOf(joken), nil)).toEqual({ nai })
+		end
+		-- 配置の部隊の上忍は、首領のいるステージでも今までどおり書ける
+		expect(kensa(teigiOf({ shurui = "JoninGekiha", jonin = "KariSakuya" }), shuryoWa("ShikenShuryo"))).toEqual({})
+		-- 効果の対象（消す上忍・撃破を知らせる上忍）は配置の部隊の上忍だけで、敵軍の首領は書けない
+		for _, shurui in { "JoninKieru", "GekihaShirase" } :: { "JoninKieru" | "GekihaShirase" } do
+			local problems = kensa(
+				teigiOf(
+					{ shurui = "JoninGekiha", jonin = "KariSakuya" },
+					{ { shurui = shurui, jonin = { "ShikenShuryo" } } }
+				),
+				shuryoWa("ShikenShuryo")
+			)
+			expect(#problems).toBe(1)
+			expect(string.find(problems[1], "ShikenShuryo が配置の部隊の上忍に無い", 1, true) ~= nil).toBe(
+				true
+			)
+		end
+		-- 定義表の中で、敵軍の首領を対象にする段は伊賀3 の最後の段だけ
+		local aru = {}
+		for stageId, teigi in Dankai.definitions do
+			local shuryo = shuryoOf(stageId)
+			for _, dan in teigi.dan do
+				local joken = dan.joken
+				if shuryo and (joken.jonin == shuryo or table.find(joken.joninList or {}, shuryo) ~= nil) then
+					table.insert(aru, `{stageId}:{dan.id}:{shuryo}`)
+				end
+			end
+		end
+		expect(aru).toEqual({ "Iga3:Honmaru:KariGanziJo" })
 	end
 )
 

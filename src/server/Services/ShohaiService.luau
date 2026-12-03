@@ -13,7 +13,9 @@
 -- - 時間切れは StageService が制限時間の処理で決める（ここを通さない）
 -- - 段階の目標のあるステージ（Dankai.luau。#159。伊賀2「伊賀の城 炎上」の灰箱）では、首領の撃破と本陣の制圧を勝ちにしない
 --   （襲来 → 救出 → 脱出の段を飛ばして終わらないように。判定の前に外す）。勝ちは、DankaiService が最後の段が済んだときに
---   hokoku で知らせる表の理由（脱出）だけ。負けの条件はふだんどおり
+--   hokoku で知らせる表の理由（脱出）だけ。負けの条件はふだんどおり。表の勝ちの理由がふだんの勝ちと同じ理由のステージ
+--   （伊賀3 の敵軍の首領の撃破。#265）でも、hokoku で勝ちの知らせが届いた判定でだけ残す（最後の段の番より前に首領が
+--   倒れても、その場では勝ちにしない。撃破は段が覚えているので、番が来たときに済む）
 -- - 条件は戦闘のフェーズの間だけ受け付ける。受けたら溜めて、task.defer で今の再開の終わりにまとめて判定する。
 --   同じ再開の中で起きた条件（同じ間隔の中で両軍の本陣が落ちたときなど）は同時とみなし、負けを優先する。
 --   先に時間切れなどで決着していれば、finish は受け付けられず、先の勝敗が残る
@@ -38,6 +40,8 @@ local pending: { RemoteSchema.ResultReason } = {}
 local scheduled = false
 -- 守る人物の敗北（GoeiShibo。#159）を知らせてきた、倒れた人物のキャラクター ID（最初の 1 人。判定のたびに消す）
 local goeiTaoreta: string? = nil
+-- 今の再開の中で、hokoku が勝ちの理由を受けたか（段階の目標の最後の段が済んだ知らせ。判定のたびに消す。#265）
+local kachiHokoku = false
 
 -- 溜めた条件をまとめて判定し、勝敗が決まったらステージを終える
 local function judge()
@@ -46,14 +50,16 @@ local function judge()
 	pending = {}
 	local taoreta = goeiTaoreta
 	goeiTaoreta = nil
+	local hokokuAri = kachiHokoku
+	kachiHokoku = false
 	-- ソロの初回死亡敗北。倒れた知らせがまだ届いていなくても、倒れて横たわっている体があれば負けの条件に入れる
 	if not table.find(conditions, "SoloShibo") and SaishutsugekiService.soloShiboDown() then
 		table.insert(conditions, "SoloShibo")
 	end
-	-- 段階の目標のあるステージは、ふだんの勝ちを外す（表の勝ちの理由だけ残す）
+	-- 段階の目標のあるステージは、ふだんの勝ちを外す（表の勝ちの理由だけを、hokoku で勝ちの知らせが届いた判定でだけ残す）
 	local teigi = Dankai.get(StageService.getStage())
 	if teigi then
-		local nokotta = Shohai.kachiNozoku(conditions, teigi.shori)
+		local nokotta = Shohai.kachiNozoku(conditions, if hokokuAri then teigi.shori else nil)
 		if #nokotta < #conditions then
 			print(
 				`[Shohai] 段階の目標のあるステージなので、勝ちの条件を外した（受けた条件 {table.concat(
@@ -133,6 +139,9 @@ function ShohaiService.hokoku(condition: RemoteSchema.ResultReason, characterId:
 	end
 	if condition == "GoeiShibo" and characterId and not goeiTaoreta then
 		goeiTaoreta = characterId
+	end
+	if Shohai.isVictory(condition) then
+		kachiHokoku = true
 	end
 	report(condition)
 end

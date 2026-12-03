@@ -18,6 +18,11 @@
 --   |         | 書くと、kyotenList のうち kazu 個が1度ずつ制圧されたら済む（#246。どの組み合わせでも。省くと全部） |
 --   | HeikiZenin | 攻城兵器 heikiList の全部が働いた（#244。Heiki.luau。順は問わない。兵器は、この段の番の間だけ出るので、 |
 --   |            | 番の前には済まない。壊されて出し直した兵器も、働けば済む） |
+-- - 上忍の撃破の条件（JoninGekiha・JoninZenin・JoninDareka）の対象は、配置の部隊の上忍か、敵軍の首領（Stages.luau の
+--   shuryo.tekigun。#265。伊賀3 の最後の段の岩爺）。首領の撃破も JoninService.defeated で届くので、覚え方と進み方は上忍と同じ。
+--   表の勝ちの理由が敵軍の首領の撃破（TekigunShuryoGekiha）のステージでは、首領が倒れるとふだんの勝ちの条件も同じ理由で
+--   届く。ShohaiService は、最後の段が済んだ知らせ（hokoku）が届いた判定でだけ表の勝ちの理由を残すので、番より前に首領が
+--   倒れてもその場では勝たず、最後の段の番で倒れた時は同じ理由が 2 つ届いて決着は 1 回（Shohai.judge）
 -- - 制圧の段の数（kazu）も、1度でも味方軍に制圧された拠点を数える（今、誰の拠点かは見ない）。取り返されても数は減らず、
 --   同じ拠点を落とし直しても増えない。番の前に落とした拠点も数える（番が来たときに数が足りていれば、すぐ次の段へ進む）
 -- - 同じ人物が別の段でもう1度出るときは、出会いごとにキャラクター ID を分ける（撃破の記録は ID ごと。Characters.luau の
@@ -420,7 +425,7 @@ local definitions: { [string]: Teigi } = {
 				joken = { shurui = "Seiatsu", kyotenList = { "Ninomaru", "NinoNishi", "NinoHigashi" }, kazu = 2 },
 				koka = { { shurui = "MonAkeru", mon = "HonmaruMon" } },
 			},
-			-- 6 本丸: 総大将の岩爺を倒す → 勝ち（敵軍の首領を討ち取った）
+			-- 6 本丸: 総大将の岩爺（敵軍の首領。#265）を倒す → 勝ち（敵軍の首領を討ち取った）
 			{
 				id = "Honmaru",
 				mokuhyo = "DankaiIga3Honmaru",
@@ -937,7 +942,9 @@ end
 
 -- 表の誤りを日本語の文で返す。jonin は stageId から引く、配置の上忍のキャラクター ID の集合、kyoten は拠点 ID の集合、
 -- serifu は目標の指示の文があるか、victory は勝ちの理由か、monOf は門 ID の集合、machiOf は待っている部隊の ID から引く
--- 率いる上忍（上忍のいない部隊は空の文字列）、character はキャラクターの定義があるか
+-- 率いる上忍（上忍のいない部隊は空の文字列）、character はキャラクターの定義があるか、shuryoOf は stageId から引く
+-- 敵軍の首領のキャラクター ID（首領のいないステージは nil。省くと、どのステージも首領なしとして見る）。
+-- 敵軍の首領は、上忍の撃破の条件の対象にだけ書ける（効果の消す上忍・撃破を知らせる上忍は、配置の部隊の上忍だけ）
 function Dankai.check(
 	joninOf: (stageId: string) -> { [string]: boolean }?,
 	kyotenOf: (stageId: string) -> { [string]: boolean }?,
@@ -945,7 +952,8 @@ function Dankai.check(
 	victory: (reason: RemoteSchema.ResultReason) -> boolean,
 	monOf: (stageId: string) -> { [string]: boolean },
 	machiOf: (stageId: string) -> { [string]: string },
-	character: (id: string) -> boolean
+	character: (id: string) -> boolean,
+	shuryoOf: ((stageId: string) -> string?)?
 ): { string }
 	local problems = {}
 	local mokuhyoIds: { [string]: string } = {}
@@ -970,6 +978,11 @@ function Dankai.check(
 		end
 		local mon = monOf(stageId)
 		local machi = machiOf(stageId)
+		local shuryo = if shuryoOf then shuryoOf(stageId) else nil
+		-- 上忍の撃破の条件の対象にできる将か（配置の部隊の上忍か、敵軍の首領）
+		local function taishoKa(id: string): boolean
+			return jonin[id] == true or (shuryo ~= nil and id == shuryo)
+		end
 		-- 上忍 ID → 撃破の段、部隊 ID → 出す段
 		local joninDan: { [string]: string } = {}
 		local dasu: { [string]: string } = {}
@@ -997,10 +1010,10 @@ function Dankai.check(
 				)
 			end
 			if joken.shurui == "JoninGekiha" then
-				if not joken.jonin or not jonin[joken.jonin] then
+				if not joken.jonin or not taishoKa(joken.jonin) then
 					table.insert(
 						problems,
-						`{stageId} の段 {dan.id} の上忍 {tostring(joken.jonin)} が配置の部隊の上忍に無い`
+						`{stageId} の段 {dan.id} の上忍 {tostring(joken.jonin)} が配置の部隊の上忍にも敵軍の首領にも無い`
 					)
 				elseif joninDan[joken.jonin] then
 					table.insert(
@@ -1022,10 +1035,10 @@ function Dankai.check(
 					table.insert(problems, `{stageId} の段 {dan.id} の上忍が無い`)
 				end
 				for _, id in joken.joninList or {} do
-					if not jonin[id] then
+					if not taishoKa(id) then
 						table.insert(
 							problems,
-							`{stageId} の段 {dan.id} の上忍 {id} が配置の部隊の上忍に無い`
+							`{stageId} の段 {dan.id} の上忍 {id} が配置の部隊の上忍にも敵軍の首領にも無い`
 						)
 					end
 					if joninDan[id] then

@@ -328,8 +328,9 @@ local definitions: { [string]: Stage } = {
 	--   本番の選択画面には並ばず選択も断る（SHIKEN_HONBAN。SelectionRules）。進行（開放とクリア）にも記録しない。
 	--   本編に入れる時は、shiken を外して order = 3 にし、Iga2Shin の next にこの ID を書く（プレースの区画 #240 も要る。
 	--   区画が灰箱だけの間は、本番のサーバーでは出撃できない。Haichi.kariKukakuWake）
-	-- - 敵軍は甲賀（本人 2026-12-03）。敵軍の首領は置かない（岩爺は本丸で部隊を率いる将。最後の段で倒すと、段の表の
-	--   勝ちの理由「敵軍の首領を討ち取った」で勝つ。首領は段の対象にできない。Dankai.luau）
+	-- - 敵軍は甲賀（本人 2026-12-03）。敵軍の首領は岩爺（#265 の PM判断 2026-12-03 20:15。伊賀1 のアトザと同じ役目で、
+	--   開始時から敵軍の本陣の本丸にとどまる。能力値・のけぞりの窓・ガードの階級・名前の表記は首領の決まり）。最後の段の
+	--   対象で、倒すと段の表の勝ちの理由「敵軍の首領を討ち取った」で勝つ（Dankai.luau。前は本丸の部隊を率いる将だった）
 	-- - 味方の 7 人（西の手 = カルマ・令・結、大手 = アトザ、東の手 = アウン・餡音・紫苑）は、配置の部隊の将として各自の
 	--   戦線の目標へ進む（付いてくる人物にしない）。首領ハヤテは本陣にとどまる。風魔のアトザ・アウン・カルマは連合（rengo）
 	-- - 段と門は Dankai.luau・Haichi.luau の mon。区画は Studio でサーバーが作る灰箱だけ（プレースには置いていない）。
@@ -345,7 +346,7 @@ local definitions: { [string]: Stage } = {
 		tekigun = "Koga",
 		shuryo = {
 			mikatagun = "Hayate",
-			tekigun = nil,
+			tekigun = "KariGanziJo",
 		},
 		npcs = {
 			"Atoza",
@@ -355,7 +356,6 @@ local definitions: { [string]: Stage } = {
 			"KariYui",
 			"KariAnne",
 			"KariShion",
-			"KariGanziJo",
 			"KariSakuyaJo",
 			"KariOto",
 			"KariUka",

@@ -701,7 +701,9 @@ definitions.Iga2Shin = {
 --   攻める先の並び（sensen。下の IGA3_SENSEN_*）の次の拠点へ進み、たどれない間は自分の戦線の一番先の拠点で待つ。
 --   首領ハヤテは本陣にとどまり、直属の兵は本陣の守備
 -- - 3 段の攻城兵器（#244。投石機・衝車・火矢台。表は Heiki.luau）は、門の前の将 3 人の部隊（heiki）が壊しに来る
--- - 敵軍の総大将の岩爺は本丸、咲耶は東曲輪で、どちらも防衛の部隊を率いる。於兎・宇迦（奇襲）と門の前の将 3 人は待つ部隊で、
+-- - 敵軍の総大将の岩爺は敵軍の首領で、本丸（敵軍の本陣）にとどまる（#265。Stages.luau の shuryo。部隊は率いない。前に
+--   率いていた部隊 TekiGanziJo は、将のいない本丸の守備として兵を残す）。咲耶は東曲輪で防衛の部隊を率いる。
+--   於兎・宇迦（奇襲）と門の前の将 3 人は待つ部隊で、
 --   段の効果で門の外の拠点（竹林・沢・前線の陣）に出る。方針は攻略（伊賀2 の追手と同じ出し方）: 出た拠点が味方軍に
 --   落ちていれば、その場で攻めて取り返しにかかる。まだ敵軍の拠点なら、そこから連合の本陣へ攻め上がる（道の途中で味方の
 --   戦線の部隊と当たる）。この 5 人は撃破されたら再起しない（1 度の出会い）
@@ -824,9 +826,10 @@ definitions.Iga3 = {
 		{ id = "TekiNinomaruNishi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NinoNishi" },
 		{ id = "TekiNinomaruHigashi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NinoHigashi" },
 		{ id = "TekiHonmaru", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Honmaru" },
-		-- 咲耶 = 東曲輪、岩爺 = 本丸の総大将
+		-- 咲耶 = 東曲輪。本丸の総大将の岩爺は敵軍の首領なので部隊の将に書かない（#265）。TekiGanziJo は、岩爺が率いていた兵を
+		-- 本丸の守備の 2 隊目として残したもの（所属の拠点兵は先に書いた TekiHonmaru のまま）
 		{ id = "TekiSakuyaJo", gun = "Tekigun", jonin = "KariSakuyaJo", hoshin = "Boei", kyoten = "HigashiKuruwa" },
-		{ id = "TekiGanziJo", gun = "Tekigun", jonin = "KariGanziJo", hoshin = "Boei", kyoten = "Honmaru" },
+		{ id = "TekiGanziJo", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Honmaru" },
 		-- 2 段の奇襲（前線の陣を落としたら、西の竹林に於兎、東の沢に宇迦が出る）
 		{
 			id = "TekiOto",
