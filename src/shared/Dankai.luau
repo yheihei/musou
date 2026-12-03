@@ -363,6 +363,61 @@ local definitions: { [string]: Teigi } = {
 			Dasshutsu = { kyoten = { "DasshutsuChi" }, hito = { Atoza = { "Toride11" } } },
 		},
 	},
+	-- 伊賀3「甲賀の城攻め」の骨組み（#159 の PM判断 2026-12-03 14:20 の do 5。Stages.luau・Haichi.luau の Iga3）。本人の確定
+	-- （2026-12-03）の 6 段を、今ある条件・効果だけで仮に通す。文は仮。守るミッション・罠・櫓・援軍の門・「3 つのうち 2 つ」・
+	-- 倒せない強敵は、後の作業で足す（今は近い条件に替えてある。替えた所は docs/map/iga-3.md）
+	-- - 味方の将は付いてくる人物（tsuiju）にしない（配置の部隊の将。Haichi.luau）。無限の追手も無い
+	-- - 制圧と撃破は番の前に起きても覚えるので、味方の軍団が先に落とした拠点・倒した将は、番が来た時に済んでいる
+	Iga3 = {
+		dan = {
+			-- 1 開戦: 前線の陣を落とす → 西の竹林に於兎、東の沢に宇迦が出る（奇襲）
+			{
+				id = "Kaisen",
+				mokuhyo = "DankaiIga3Kaisen",
+				joken = { shurui = "Seiatsu", kyotenList = { "ZensenJin" } },
+				koka = { { shurui = "Shutsugen", butai = { "TekiOto", "TekiUka" } } },
+			},
+			-- 2 奇襲: 於兎と宇迦を倒す → 搦手門・大手門・水門の外の拠点に、門の前の将が 1 人ずつ出る
+			{
+				id = "Kishu",
+				mokuhyo = "DankaiIga3Kishu",
+				joken = { shurui = "JoninZenin", joninList = { "KariOto", "KariUka" } },
+				koka = { { shurui = "Shutsugen", butai = { "TekiBan1", "TekiBan2", "TekiBan3" } } },
+			},
+			-- 3 攻城: 門の前の将 3 人を倒す → 搦手門・大手門・水門が開く（攻城兵器を守るミッションの代わり）
+			{
+				id = "Kojo",
+				mokuhyo = "DankaiIga3Kojo",
+				joken = { shurui = "JoninZenin", joninList = { "KariKogaBan1", "KariKogaBan2", "KariKogaBan3" } },
+				koka = {
+					{ shurui = "MonAkeru", mon = "KarameteMon" },
+					{ shurui = "MonAkeru", mon = "OteMon" },
+					{ shurui = "MonAkeru", mon = "SuiMon" },
+				},
+			},
+			-- 4 三の丸: 西曲輪・大手曲輪・東曲輪を落とす（順は問わない）→ 二の丸門が開く
+			{
+				id = "Sannomaru",
+				mokuhyo = "DankaiIga3Sannomaru",
+				joken = { shurui = "Seiatsu", kyotenList = { "NishiKuruwa", "OteKuruwa", "HigashiKuruwa" } },
+				koka = { { shurui = "MonAkeru", mon = "NinomaruMon" } },
+			},
+			-- 5 二の丸: 二の丸・二の丸西・二の丸東を落とす → 本丸門が開く（「3 拠点のうち 2 つ」の代わりに 3 つとも）
+			{
+				id = "Ninomaru",
+				mokuhyo = "DankaiIga3Ninomaru",
+				joken = { shurui = "Seiatsu", kyotenList = { "Ninomaru", "NinoNishi", "NinoHigashi" } },
+				koka = { { shurui = "MonAkeru", mon = "HonmaruMon" } },
+			},
+			-- 6 本丸: 総大将の岩爺を倒す → 勝ち（敵軍の首領を討ち取った）
+			{
+				id = "Honmaru",
+				mokuhyo = "DankaiIga3Honmaru",
+				joken = { shurui = "JoninGekiha", jonin = "KariGanziJo" },
+			},
+		},
+		shori = "TekigunShuryoGekiha",
+	},
 }
 
 Dankai.definitions = definitions

@@ -156,7 +156,7 @@ test("開発確認用の欄は Studio では出し、本番では出さない（
 end)
 
 test(
-	"出撃前の画面に送って見せるステージは、伊賀1・伊賀2・試験用の順。本番は伊賀1と伊賀2だけ",
+	"出撃前の画面に送って見せるステージは、伊賀1・伊賀2・試験用（伊賀3 の骨組みも）の順。本番は伊賀1と伊賀2だけ",
 	function()
 		local function idsOf(clan: any): { string }
 			local ids = {}
@@ -165,7 +165,8 @@ test(
 			end
 			return ids
 		end
-		expect(idsOf("Iga")).toEqual({ "Iga1", "Iga2Shin", "Test" })
+		-- 伊賀3 の骨組み（#159）は、本編に入れるまで試験用ステージとして開発確認用の欄に並ぶ（ID の順）
+		expect(idsOf("Iga")).toEqual({ "Iga1", "Iga2Shin", "Iga3", "Test" })
 		expect(idsOf("Koga")).toEqual({})
 		-- 絵と題と出撃先を同じ定義から引く
 		local iga1, iga2 = Stages.get("Iga1"), Stages.get("Iga2Shin")
@@ -226,7 +227,7 @@ test(
 		for _, stage in Stages.shikenOf("Iga") do
 			table.insert(shiken, stage.id)
 		end
-		expect(shiken).toEqual({ "Test" })
+		expect(shiken).toEqual({ "Iga3", "Test" })
 		-- 内部の試験用ステージ。定義は窓口の出撃のために残す
 		expect(haiboku.naibu).toBe(true)
 		expect((Stages.get("Iga1Gundan") :: Stages.Stage).naibu).toBe(true)
@@ -245,7 +246,7 @@ test(
 		(Stages.definitions :: any).Kiroku = nil
 		expect(available).toBe(false)
 		expect(hikeru).toBe(true)
-		expect(narabi).toEqual({ "Test" })
+		expect(narabi).toEqual({ "Iga3", "Test" })
 		expect(Stages.isAvailable("Kiroku")).toBe(false)
 		expect((Stages.get("Iga1") :: Stages.Stage).eyecatch).toBe("Invasion")
 		expect((Stages.get("Iga2Shin") :: Stages.Stage).eyecatch).toBe("BurningCastle")
@@ -323,13 +324,28 @@ test(
 )
 
 test(
-	"本番の体をステージ単位で着せるのは伊賀2 の新しい配置だけで、仮の役 13 人に取り込み済みの型紙 7 体を着せる（#193）",
+	"本番の体をステージ単位で着せるのは伊賀2 の新しい配置と伊賀3 の骨組みだけで、伊賀2 は仮の役 13 人に取り込み済みの型紙 7 体を着せる（#193）",
 	function()
 		for id, stage in Stages.definitions do
-			if id ~= "Iga2Shin" then
+			if id ~= "Iga2Shin" and id ~= "Iga3" then
 				expect(stage.karada).toBe(nil)
 				expect(Stages.karadaOf(id)).toEqual({})
 			end
+		end
+		-- 伊賀3 の骨組み（#159）は、伊賀2 と同じ人物に同じ型紙を着せる（甲賀の城の岩爺・咲耶と、味方の部隊の将の 4 人）
+		local iga2, iga3 = Stages.karadaOf("Iga2Shin"), Stages.karadaOf("Iga3")
+		expect(iga3).toEqual({
+			KariGanziJo = "Ganzi",
+			KariSakuyaJo = "Sakuya",
+			KariRei = "Rei",
+			KariYui = "Yui",
+			KariAnne = "Anne",
+			KariShion = "Shion",
+		})
+		for id, source in iga3 do
+			local character = Characters.get(id) :: Characters.Character
+			expect(character ~= nil and character.kari == true).toBe(true)
+			expect(iga2[Characters.honninOf(id)]).toBe(source)
 		end
 		expect(Stages.karadaOf(nil)).toEqual({})
 		expect(Stages.karadaOf("Nowhere")).toEqual({})

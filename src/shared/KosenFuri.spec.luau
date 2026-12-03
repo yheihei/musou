@@ -240,6 +240,9 @@ test(
 			KariGanziGen1 = { kata = { "GanziHarai", "GanziKatsu" }, todoku = 12 },
 			KariGanziGen2 = { kata = { "GanziHarai", "GanziKatsu" }, todoku = 12 },
 			KariGanziGen3 = { kata = { "GanziHarai", "GanziKatsu" }, todoku = 12 },
+			-- 伊賀3 の甲賀の城の岩爺と咲耶（#159）も同じ表
+			KariGanziJo = { kata = { "GanziHarai", "GanziKatsu" }, todoku = 12 },
+			KariSakuyaJo = { kata = {}, todoku = -1 },
 		}
 		local sho: { [string]: string? } = { Jonin = nil }
 		for id in Config.Kata.Kojin or {} do

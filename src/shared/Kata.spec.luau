@@ -829,10 +829,13 @@ local KARI_YAKU = {
 	"KariGanziGen1",
 	"KariGanziGen2",
 	"KariGanziGen3",
+	-- 伊賀3 の甲賀の城の岩爺と咲耶（同じ人物の別の出会い。#159）
+	"KariGanziJo",
 	"KariKohaku",
 	"KariKohakuAto",
 	"KariSakuya",
 	"KariSakuyaAto",
+	"KariSakuyaJo",
 }
 local KARI_KATA = { "KariGanziJutsu", "KariKohakuKawarimi", "KariSakuyaKuchiyose", "KariSakuyaNage" }
 
@@ -857,6 +860,8 @@ SANNIN.KariGanziAto = SANNIN.KariGanzi
 for index = 1, 3 do
 	SANNIN[`KariGanziGen{index}`] = SANNIN.KariGanzi
 end
+SANNIN.KariGanziJo = SANNIN.KariGanzi
+SANNIN.KariSakuyaJo = SANNIN.KariSakuya
 
 test(
 	"試験用の型は既定では誰の一覧にも入らず、仮の役は人物の型だけを出して共通の型を出さない（#194）",
@@ -1259,9 +1264,10 @@ test("向きを上から見て時計回りに回す（北 → 東 → 南 → �
 end)
 
 test(
-	"仮の役の試験用の型は、伊賀2 の新しい配置だけ出撃したときから入れておく（#194 の PM追記 2026-11-23）",
+	"仮の役の試験用の型は、伊賀2 の新しい配置と、同じ人物（岩爺・咲耶）の出る伊賀3 の骨組みだけ出撃したときから入れておく（#194 の PM追記 2026-11-23、#159）",
 	function()
 		expect(Kata.kariKiteiOf("Iga2Shin")).toBe(true)
+		expect(Kata.kariKiteiOf("Iga3")).toBe(true)
 		expect(Kata.kariKiteiOf("Iga1")).toBe(false)
 		expect(Kata.kariKiteiOf("Test")).toBe(false)
 		expect(Kata.kariKiteiOf(nil)).toBe(false)

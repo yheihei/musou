@@ -5,7 +5,8 @@
 -- - 門のある配置のステージへ出撃したら（StageService.started）、Workspace.Mon に壁と扉を置く。前の出撃の門が残っていれば
 --   先に片付ける（やり直しはロビーを通らない）。ロビーのフェーズへ戻ったら片付ける。プレースには保存しない
 -- - 区画の中心は区画の範囲の目印（KukakuService.bounds）の位置、床の高さは口の中心の地面（Ground.heightAt）
--- - 壁は門ごとに口の左右の 2 枚（<門 ID>Nishi・<門 ID>Higashi）で、区画を東西に端から端まで仕切る。扉（<門 ID>Tobira）は
+-- - 壁は門ごとに口の左右の 2 枚（<門 ID>Nishi・<門 ID>Higashi）で、区画を東西に端から端まで仕切る。同じ z に並べた門は
+--   1 枚の壁に口が並び、門ごとの壁は隣の門との真ん中で分ける（Mon.hashiOf。#159 の伊賀3）。扉（<門 ID>Tobira）は
 --   口を塞ぐ 1 枚。どれも上が平らな板で、跳び越えられない高さ（Takasa）。両軍の個体も止める（衝突のグループは既定）
 -- - 扉は、閉じている間は当たり判定のある赤い板、開いている間は当たり判定の無い薄い緑の板。扉の Attribute の Aki にも書く
 -- - 壁と閉じた扉は、道の障壁と同じく地面の高さの計算（Ground）から外さない（吹き飛んだ個体が Ground.raycast で当たって止まる。
@@ -22,16 +23,23 @@
 --   敵軍の部隊と上忍はデータの上では閉じた門を抜ける（六の砦で再起した咲耶が、閉じた三の門を抜けて五の砦へ歩いた。
 --   同じ日の Studio。個体の体は扉で止まる）。直し方は未決（#159 の ask）。2026-11-21 から一〜三の砦は兵站だけのつながりで
 --   敵軍の兵站線に入り、味方拠点を攻める部隊と追手は孤立した攻略の部隊ではなくなった（Haichi.luau の heitanTsunagari）
+-- - 配置の門に tojiTomeru（閉じている間に止める軍）を書くと、開始時から閉じている門でも、閉じている間はその軍のつながり
+--   kyotenA-kyotenB を止める（#159 の伊賀3。味方軍の攻略の部隊が、データの上で閉じた門を抜けて城の中の拠点を落とさない
+--   ように。HeitansenService.block は方針の道のりにも効く。RakusekiService.tsukoFukaOf）。開けたら戻し、閉じ直したらまた
+--   止める。HeitansenService は拠点ができた時につながりを作り直すので、求め直しの知らせ（changed）のたびに止め直す
+--   （出撃の時の順に頼らない）。書いていない門は今までどおり
 --
 -- 窓口
 -- - SetMon <門 ID> <true|false> で開け閉め（true で開ける）
--- - DumpMon で、門ごとの aki・位置・後から閉じたか・兵站線を止めているか・移した記録を JSON で返す
+-- - DumpMon で、門ごとの aki・位置・後から閉じたか・兵站線を止めているか（tometa。配置の tojiTomeru で止めている軍は
+--   tojiTometa）・移した記録を JSON で返す
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Mon = require(ReplicatedStorage.Shared.Mon)
 local Stages = require(ReplicatedStorage.Shared.Stages)
@@ -61,6 +69,8 @@ type Jotai = {
 	atoKara: boolean,
 	-- 敵軍の兵站線を止めているか
 	tometa: boolean,
+	-- 配置の tojiTomeru で、閉じている間のつながりを止めている軍
+	tojiTometa: { [Gun.Gun]: boolean },
 	tobira: Part,
 	-- 木戸の飾り（Config.luau の Mon 節の Kido のステージだけ。#154）。当たりは無く、閉じている間だけ見せる
 	kazari: { Part }?,
@@ -202,6 +212,30 @@ local function tomeru(placed: Current, jotai: Jotai)
 	})
 end
 
+-- 閉じている門のうち、配置に tojiTomeru（閉じている間に止める軍）のある門のつながりを、その軍に止める。もう止めていれば
+-- 何もしない（HeitansenService がつながりを作り直した後にも呼ぶ）
+local function tojiTomeru()
+	local placed = current
+	if not placed then
+		return
+	end
+	for _, jotai in placed.narabi do
+		local ichi = jotai.ichi
+		for _, gun in if jotai.aki then {} else ichi.tojiTomeru or {} do
+			if HeitansenService.blockedOf(ichi.kyotenA, ichi.kyotenB)[gun] then
+				jotai.tojiTometa[gun] = true
+				continue
+			end
+			local ok = HeitansenService.block(ichi.kyotenA, ichi.kyotenB, gun, {
+				id = ichi.id,
+				x = placed.chushinX + ichi.x,
+				z = placed.chushinZ + ichi.z,
+			})
+			jotai.tojiTometa[gun] = if ok then true else nil
+		end
+	end
+end
+
 -- ステージ stageId の配置に門があれば、壁と扉を置く
 local function build(stageId: string)
 	remove()
@@ -242,7 +276,7 @@ local function build(stageId: string)
 		end
 		-- 床の高さは口の中心の地面。見つからなければ灰箱の床の高さ（0）
 		placed.yuka = Ground.heightAt(chushin.X + ichi.x, chushin.Z + ichi.z) or 0
-		local kabe = Mon.kabeOf(ichi, mejirushi.kukakuSizeX)
+		local kabe = Mon.kabeOf(ichi, mejirushi.kukakuSizeX, list)
 		for index, shikaku in kabe do
 			local nishi = shikaku.x < ichi.x
 			local part = newPart(`{ichi.id}{if nishi then "Nishi" else "Higashi"}`, shikaku, placed)
@@ -258,6 +292,7 @@ local function build(stageId: string)
 			aki = ichi.aki,
 			atoKara = false,
 			tometa = false,
+			tojiTometa = {},
 			tobira = tobira,
 			kazari = if Mon.kidoKa(stageId) then kazaru(ichi, placed) else nil,
 		}
@@ -267,6 +302,7 @@ local function build(stageId: string)
 	end
 	folder.Parent = workspace
 	current = placed
+	tojiTomeru()
 	print(`[Mon] ステージ {stageId} に門を {#placed.narabi} つ置いた`)
 end
 
@@ -339,6 +375,10 @@ function MonService.akeru(id: string): boolean
 		jotai.tometa = false
 		HeitansenService.unblock(jotai.ichi.kyotenA, jotai.ichi.kyotenB, TOMERU_GUN)
 	end
+	for gun in jotai.tojiTometa do
+		HeitansenService.unblock(jotai.ichi.kyotenA, jotai.ichi.kyotenB, gun)
+	end
+	table.clear(jotai.tojiTometa)
 	print(`[Mon] 門 {id} を開けた`)
 	changedEvent:Fire(id, true)
 	return true
@@ -359,6 +399,7 @@ function MonService.shimeru(id: string): boolean
 	jotai.atoKara = true
 	nuru(jotai)
 	tomeru(placed, jotai)
+	tojiTomeru()
 	print(`[Mon] 門 {id} を閉じた`)
 	changedEvent:Fire(id, false)
 	shiraberu()
@@ -383,6 +424,15 @@ local function kazariMieru(list: { Part }): number
 		end
 	end
 	return kazu
+end
+
+local function tojiTometaOf(jotai: Jotai): { string }
+	local list = {}
+	for gun in jotai.tojiTometa do
+		table.insert(list, gun)
+	end
+	table.sort(list)
+	return list
 end
 
 local function describe(): { [string]: any }
@@ -410,6 +460,8 @@ local function describe(): { [string]: any }
 			kaishiAki = ichi.aki,
 			atoKara = jotai.atoKara,
 			tometa = jotai.tometa,
+			-- 配置の tojiTomeru で止めている軍（ID の順）
+			tojiTometa = tojiTometaOf(jotai),
 			x = round(placed.chushinX + ichi.x),
 			z = round(placed.chushinZ + ichi.z),
 			haba = ichi.haba,
@@ -503,6 +555,8 @@ function MonService.start()
 			remove()
 		end
 	end)
+	-- つながりが作り直されたら（拠点ができた時）、閉じている門の止める軍を掛け直す
+	HeitansenService.changed:Connect(tojiTomeru)
 	task.spawn(function()
 		while true do
 			task.wait(Config.Mon.Kankaku)

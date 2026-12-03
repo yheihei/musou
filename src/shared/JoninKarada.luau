@@ -28,17 +28,19 @@ function JoninKarada.templateKeyOf(gun: string, characterId: string, karada: str
 end
 
 -- キャラクター characterId が軍 gun で自分の型紙の体の代わりに借りる型紙の ID。試験の上忍と首領と、本番の体がまだ無い仮の役
--- （Characters.luau の kari。#159）だけで、ほかは nil（#143）
+-- （Characters.luau の kari。#159）だけで、ほかは nil（#143）。仮の役は、自分のクランの行があればその下忍の型紙
+-- （Config.luau の KariKaradaClan。甲賀の仮の将は甲賀の下忍）、無ければ軍の下忍の型紙
 function JoninKarada.kariKaradaOf(characterId: string, gun: string): string?
 	local character = Characters.get(characterId)
 	if not character or not (character.shiken or character.kari) then
 		return nil
 	end
-	return Config.Appearance.ShikenKarada[gun]
+	local clan = if character.kari then Config.Appearance.KariKaradaClan[character.clan] else nil
+	return clan or Config.Appearance.ShikenKarada[gun]
 end
 
 -- キャラクター characterId の骨の体の見た目の倍率（KaradaService.scaleBody に渡す）。下忍の型紙を借りるキャラクターだけ大きくし、
--- ほかは 1（#143）。karada は着せる体の型紙の ID。渡すと、借りる下忍の型紙（ShikenKarada）でない体（ステージの本番の体か
+-- ほかは 1（#143）。karada は着せる体の型紙の ID。渡すと、借りる下忍の型紙（ShikenKarada・KariKaradaClan）でない体（ステージの本番の体か
 -- 窓口の代役。目の高さをそろえて作ってある）は大きくしない（#193）。省くと、キャラクターだけで決める
 function JoninKarada.scaleOf(characterId: string, karada: string?): number
 	local character = Characters.get(characterId)
@@ -47,9 +49,11 @@ function JoninKarada.scaleOf(characterId: string, karada: string?): number
 	end
 	if karada then
 		local geninNoKarada = false
-		for _, id in Config.Appearance.ShikenKarada do
-			if id == karada then
-				geninNoKarada = true
+		for _, hyo in { Config.Appearance.ShikenKarada, Config.Appearance.KariKaradaClan } do
+			for _, id in hyo do
+				if id == karada then
+					geninNoKarada = true
+				end
 			end
 		end
 		if not geninNoKarada then

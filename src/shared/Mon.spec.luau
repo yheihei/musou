@@ -56,6 +56,37 @@ test("Mon: 壁は口の左右の 2 枚で、区画の端から口の端まで", 
 	expect(#Mon.kabeOf(hashi, 800)).toBe(1)
 end)
 
+test(
+	"Mon: 同じ z に並べた門は 1 枚の壁に口が並び、門ごとの壁は隣の口との真ん中で分ける。z の違う門と自分は数えない（#159 の伊賀3）",
+	function()
+		local nishi: Mon.Ichi = { id = "Nishi", x = -240, z = 65, haba = 40, kyotenA = "A1", kyotenB = "B1" }
+		local naka: Mon.Ichi = { id = "Naka", x = 0, z = 65, haba = 60, kyotenA = "A2", kyotenB = "B2" }
+		local higashi: Mon.Ichi = { id = "Higashi", x = 260, z = 65, haba = 40, kyotenA = "A3", kyotenB = "B3" }
+		local betsu: Mon.Ichi = { id = "Betsu", x = 100, z = -155, haba = 40, kyotenA = "B2", kyotenB = "C" }
+		local narabi = { nishi, naka, higashi, betsu }
+		expect(Mon.onajiSen(nishi, naka)).toBe(true)
+		expect(Mon.onajiSen(naka, naka)).toBe(false)
+		expect(Mon.onajiSen(naka, betsu)).toBe(false)
+		-- 分け目は、向かい合う口の端（-220 と -30、30 と 240）の真ん中
+		expect({ Mon.hashiOf(nishi, 800, narabi) }).toEqual({ -400, -125 })
+		expect({ Mon.hashiOf(naka, 800, narabi) }).toEqual({ -125, 135 })
+		expect({ Mon.hashiOf(higashi, 800, narabi) }).toEqual({ 135, 400 })
+		expect({ Mon.hashiOf(betsu, 800, narabi) }).toEqual({ -400, 400 })
+		expect(Mon.kabeOf(naka, 800, narabi)).toEqual({
+			{ x = -77.5, z = 65, sizeX = 95, sizeZ = Config.Mon.Atsusa },
+			{ x = 82.5, z = 65, sizeX = 105, sizeZ = Config.Mon.Atsusa },
+		})
+		expect(Mon.kabeOf(nishi, 800, narabi)).toEqual({
+			{ x = -330, z = 65, sizeX = 140, sizeZ = Config.Mon.Atsusa },
+			{ x = -172.5, z = 65, sizeX = 95, sizeZ = Config.Mon.Atsusa },
+		})
+		-- 並びを渡さなければ、今までどおり区画の端から端まで。z の違う門は、並びを渡しても同じ
+		expect({ Mon.hashiOf(naka, 800) }).toEqual({ -400, 400 })
+		expect(Mon.kabeOf(betsu, 800, narabi)).toEqual(Mon.kabeOf(betsu, 800))
+		expect(Mon.kabeOf(MON1, 800, { MON1 })).toEqual(Mon.kabeOf(MON1, 800))
+	end
+)
+
 test("Mon: 扉は口と同じ幅で、壁と同じ厚み", function()
 	expect(Mon.tobiraOf(MON1)).toEqual({ x = 0, z = 440, sizeX = 40, sizeZ = Config.Mon.Atsusa })
 end)

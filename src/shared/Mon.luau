@@ -5,6 +5,8 @@
 --
 -- - 座標は区画の中心からのスタッド（X は東、Z は南が +）。Haichi.luau の mon・kyoten と同じ
 -- - 門のある壁は、z の位置で区画を東西に端から端まで（kukakuSizeX）仕切り、x を中心に幅 haba の口を開ける
+-- - 同じ z に門を並べると、1 枚の壁に口が並ぶ（#159 の伊賀3。搦手門・大手門・水門）。門ごとの壁は、隣の門との間を 2 つの口の
+--   真ん中で分けて持つ（hashiOf）。合わせると区画を端から端まで仕切る 1 枚で、口ごとに扉が付く。門が 1 つの線は今までどおり
 -- - 門の側は、壁を挟んで kyotenA の拠点がある側（A）と kyotenB の拠点がある側（B）。向き（mukiOf）は、門の線から見た
 --   kyotenA の側の Z の向き（+1 は南、-1 は北）
 -- - 門の線から B の側へ、扉の厚みの半分と余裕（GawaYoyu）より先にいなければ A の側とみなす（扉に埋まった人も A の側）
@@ -35,17 +37,42 @@ function Mon.mukiOf(mon: Ichi, kyoten: { [string]: { x: number, z: number } }): 
 	return 1
 end
 
--- 口の左右（西・東）の壁。区画の端から口の端まで。口が区画の端に届いて幅が残らない側は返さない
-function Mon.kabeOf(mon: Ichi, kukakuSizeX: number): { Shikaku }
+-- 門 mon の壁が受け持つ東西の範囲（西の端と東の端の x）。ふつうは区画の端から端まで。narabi（同じ配置の門の並び）に
+-- 同じ z の門があれば、その門との間は、2 つの口の向かい合う端の真ん中まで（同じ線の門の壁が重ならず、すき間も空かない）
+function Mon.hashiOf(mon: Ichi, kukakuSizeX: number, narabi: { Ichi }?): (number, number)
+	local nishi, higashi = -kukakuSizeX / 2, kukakuSizeX / 2
+	for _, tonari in narabi or {} do
+		if tonari.id ~= mon.id and tonari.z == mon.z then
+			if tonari.x < mon.x then
+				nishi = math.max(nishi, (tonari.x + tonari.haba / 2 + mon.x - mon.haba / 2) / 2)
+			else
+				higashi = math.min(higashi, (mon.x + mon.haba / 2 + tonari.x - tonari.haba / 2) / 2)
+			end
+		end
+	end
+	return nishi, higashi
+end
+
+-- 門 a と門 b が同じ線（同じ z）に並ぶか
+function Mon.onajiSen(a: Ichi, b: Ichi): boolean
+	return a.id ~= b.id and a.z == b.z
+end
+
+-- 口の左右（西・東）の壁。壁が受け持つ範囲の端（hashiOf。ふつうは区画の端）から口の端まで。口が端に届いて幅が残らない
+-- 側は返さない。narabi は同じ配置の門の並び（省くと、同じ線のほかの門を見ない）
+function Mon.kabeOf(mon: Ichi, kukakuSizeX: number, narabi: { Ichi }?): { Shikaku }
 	local atsusa = Config.Mon.Atsusa
-	local hashi = kukakuSizeX / 2
+	local nishiHashi, higashiHashi = Mon.hashiOf(mon, kukakuSizeX, narabi)
 	local nishi, higashi = mon.x - mon.haba / 2, mon.x + mon.haba / 2
 	local result = {}
-	if nishi > -hashi then
-		table.insert(result, { x = (-hashi + nishi) / 2, z = mon.z, sizeX = nishi + hashi, sizeZ = atsusa })
+	if nishi > nishiHashi then
+		table.insert(result, { x = (nishiHashi + nishi) / 2, z = mon.z, sizeX = nishi - nishiHashi, sizeZ = atsusa })
 	end
-	if higashi < hashi then
-		table.insert(result, { x = (higashi + hashi) / 2, z = mon.z, sizeX = hashi - higashi, sizeZ = atsusa })
+	if higashi < higashiHashi then
+		table.insert(
+			result,
+			{ x = (higashi + higashiHashi) / 2, z = mon.z, sizeX = higashiHashi - higashi, sizeZ = atsusa }
+		)
 	end
 	return result
 end

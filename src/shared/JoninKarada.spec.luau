@@ -142,8 +142,14 @@ test(
 			-- 本番の体がまだ無い仮の役（kari。#159）も借りる
 			if character.shiken or character.kari then
 				count += 1
-				expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe("GeninFuma")
-				expect(JoninKarada.kariKaradaOf(id, "Mikatagun")).toBe("GeninIga")
+				-- 仮の役は、自分のクランの行があればその下忍の型紙（甲賀の仮の将は甲賀の下忍。#159 の伊賀3）。試験の上忍と、
+				-- 行の無いクランの仮の役は、今までどおり軍の下忍の型紙
+				local clan = if character.kari then Config.Appearance.KariKaradaClan[character.clan] else nil
+				expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe(clan or "GeninFuma")
+				expect(JoninKarada.kariKaradaOf(id, "Mikatagun")).toBe(clan or "GeninIga")
+				if character.clan ~= "Koga" then
+					expect(clan).toBe(nil)
+				end
 			else
 				expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe(nil)
 				expect(JoninKarada.kariKaradaOf(id, "Mikatagun")).toBe(nil)
@@ -151,6 +157,14 @@ test(
 		end
 		expect(count > 0).toBe(true)
 		expect(JoninKarada.kariKaradaOf("Nobody", "Tekigun")).toBe(nil)
+		-- 甲賀の仮の将は、どちらの軍に付いても甲賀の下忍の型紙を借り、借りた下忍の体は今までどおり大きくする
+		expect(Config.Appearance.KariKaradaClan).toEqual({ Koga = "GeninKoga" })
+		for _, id in { "KariOto", "KariUka", "KariKogaBan1", "KariGanziJo" } do
+			expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe("GeninKoga")
+			expect(JoninKarada.scaleOf(id, "GeninKoga")).toBe(Config.Appearance.ShikenKaradaScale)
+		end
+		expect(JoninKarada.scaleOf("KariGanziJo", "Ganzi")).toBe(1)
+		expect(JoninKarada.neOf("GeninKoga")).toBe(JoninKarada.neOf("GeninFuma"))
 		-- カルマとアウンとアトザは自分の型紙の体で、大きくしない（#143）
 		for _, id in { "Karma", "Aun", "Atoza" } do
 			expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe(nil)
@@ -161,6 +175,9 @@ test(
 )
 
 test("借りる型紙は assets/karada にある（#143）", function()
+	for _, id in Config.Appearance.KariKaradaClan do
+		expect(testkit.readFile(`assets/karada/{id}.rbxmx`) ~= nil).toBe(true)
+	end
 	for _, id in Config.Appearance.ShikenKarada do
 		expect(testkit.readFile(`assets/karada/{id}.rbxmx`) ~= nil).toBe(true)
 	end

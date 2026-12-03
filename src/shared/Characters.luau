@@ -467,6 +467,81 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "紫",
 	},
+	-- 伊賀3「甲賀の城攻め」の骨組み（Stages.luau の Iga3。#159 の PM判断 2026-12-03 14:20）の敵軍（甲賀）の仮の役。
+	-- 1つの軍は1クラン（Haichi.validate）なので、甲賀軍の部隊の将には甲賀の ID が要る（今までの Kari* は伊賀2 の敵軍に
+	-- 合わせた風魔）。岩爺と咲耶は伊賀2 と同じ人物の別の出会い（honnin。顔・退避の台詞の組は人物で引く。体・型・動きは
+	-- ID で引く表に行を足してある: Stages.luau の karada、Config.luau の Kata 節の Kojin・Hamari・Kari、Ugoki.luau の HITO）。
+	-- 公式のクランは 2 人とも甲賀
+	-- - KariGanziJo は本丸の総大将（最後の段で倒す相手）、KariSakuyaJo は東曲輪の将
+	-- - KariOto・KariUka は 2 段の奇襲の将（本人の確定 2026-12-03「西に於兎の伏兵、東に宇迦の油の火」）。KariKogaBan1〜3 は
+	--   3 段の搦手門・大手門・水門の前の将（於兎・宇迦のほかの新しい敵将 3 人の場所。誰をどの門に置くかは未決なので、
+	--   名前は役で呼ぶ）。5 人とも体は甲賀の下忍の型紙を借りる（JoninKarada.kariKaradaOf）。本番の体・顔・武器・型は
+	--   確定の「分ける作業」の 8・9 で作り、この 5 つは消す
+	KariGanziJo = {
+		id = "KariGanziJo",
+		displayName = "岩爺",
+		honnin = "KariGanzi",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "翁",
+	},
+	KariSakuyaJo = {
+		id = "KariSakuyaJo",
+		displayName = "咲耶",
+		honnin = "KariSakuya",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "姫",
+	},
+	KariOto = {
+		id = "KariOto",
+		displayName = "於兎",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "兎",
+	},
+	KariUka = {
+		id = "KariUka",
+		displayName = "宇迦",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "宇",
+	},
+	KariKogaBan1 = {
+		id = "KariKogaBan1",
+		displayName = "搦手番",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "搦",
+	},
+	KariKogaBan2 = {
+		id = "KariKogaBan2",
+		displayName = "大手番",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "番",
+	},
+	KariKogaBan3 = {
+		id = "KariKogaBan3",
+		displayName = "水門番",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "水",
+	},
 }
 
 Characters.definitions = definitions

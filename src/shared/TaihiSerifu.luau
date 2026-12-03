@@ -141,6 +141,17 @@ local KUMI: { [string]: Kumi } = {
 			{ id = "SaigoFuma2", hyojo = "Kumon" },
 		},
 	},
+	-- 名の無い甲賀の上忍（#159 の伊賀3「甲賀の城攻め」の仮の将。於兎・宇迦と門の前の将 3 人）。開発の仮の文で、本数は
+	-- 仮の範囲に絞る（PM判断 2026-12-03 14:20「台詞の確定はしない。仮の 1〜3 行まで」）。新しい敵将 5 人の人物の組は、
+	-- 台詞を決める時（確定の「分ける作業」の 10）に分ける
+	Koga = {
+		taihi = {
+			{ id = "TaihiKoga1", hyojo = "Kumon" },
+			{ id = "TaihiKoga2", hyojo = "Ikari", modoru = true },
+		},
+		saigo = { { id = "SaigoKoga1", hyojo = "Kumon" } },
+		shibori = true,
+	},
 	-- 人物の組（#229 の PM判断 2026-12-01）。岩爺と咲耶は、逃走（一時退避）でも撃破（最終離脱）でも、元気なく「一時撤退する...」
 	-- （本人の依頼 2026-12-01。表情は 5 種の中で元気の無い Kumon）。戻るとは約束しない文なので modoru は付けない。
 	-- 2 人を別の組にしてあるので、人物ごとに文を足せる・変えられる。人物の組は、出し直しで言い直す（iinaosu）
@@ -203,6 +214,21 @@ local KUMI_OF: { [string]: string } = {
 	-- 無限の追手（#212）の名の無い上忍の枠
 	KariMugen1 = "Fuma",
 	KariMugen2 = "Fuma",
+	-- 伊賀3「甲賀の城攻め」の骨組み（#159 の PM判断 2026-12-03 14:20）。甲賀軍の仮の将 5 人は名の無い甲賀の上忍の組。
+	-- 甲賀軍の岩爺・咲耶（KariGanziJo・KariSakuyaJo）は人物で引くので、書かなくても伊賀2 と同じ人物の組になる。
+	-- 味方の部隊の将は、今ある組の流用（仮）: 令・結・餡音・紫苑は名の無い伊賀の上忍の組（4 人は伊賀2 では付いてくる
+	-- 人物で、部隊の将としての退避の台詞を持っていなかった。人物ごとの文は台詞を決める時に）。カルマとアウンは伊賀1 と
+	-- 同じ人物の組。アトザは組を足さない（伊賀1 では首領で、組が無いので最終離脱の行を出さない。Mokuhyo.spec。組は人物で
+	-- 引くので、ここに足すと伊賀1 も変わる）。伊賀3 のアトザは、退避しても台詞を出さない
+	KariOto = "Koga",
+	KariUka = "Koga",
+	KariKogaBan1 = "Koga",
+	KariKogaBan2 = "Koga",
+	KariKogaBan3 = "Koga",
+	KariRei = "Iga",
+	KariYui = "Iga",
+	KariAnne = "Iga",
+	KariShion = "Iga",
 }
 
 TaihiSerifu.kumi = KUMI

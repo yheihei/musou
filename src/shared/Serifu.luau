@@ -93,6 +93,13 @@ local definitions: { [string]: string } = {
 	DankaiIga2ShinWana = "最後の門を抜けて脱出せよ！",
 	DankaiIga2ShinWanaGekiha = "岩爺 3 人をすべて撃破せよ！",
 	DankaiIga2ShinDasshutsu = "六の門を抜けて脱出地点へ急げ！",
+	-- 伊賀3「甲賀の城攻め」の骨組みの段階の目標（#159 の PM判断 2026-12-03 14:20。Dankai.luau の Iga3。開発の仮の文）
+	DankaiIga3Kaisen = "前線の陣を落とせ！",
+	DankaiIga3Kishu = "西の竹林の於兎と東の沢の宇迦を撃破せよ！",
+	DankaiIga3Kojo = "門の前の敵将 3 人を撃破せよ！",
+	DankaiIga3Sannomaru = "西曲輪・大手曲輪・東曲輪を落とせ！",
+	DankaiIga3Ninomaru = "二の丸の 3 つの拠点を落とせ！",
+	DankaiIga3Honmaru = "本丸の岩爺を撃破せよ！",
 	-- 伊賀2 の新しい配置の戦闘中の台詞（#199 の本人の依頼 2026-11-27「セリフを最低限に絞る」。1 回の遊びで出るのは 17 本ほど。
 	-- 後から足した行で、今は最大 21 本。2026-11-28 のセリフの見直しの 2 行と、#231 の七の砦のハヤテの 1 行。
 	-- 残した行は本人が清書した台本「2. 伊賀の城 炎上」のとおりで、Kaishi2・Kaishi7・Shurai2 と Kusen・GobanGekiha・Kyushutsu の
@@ -164,6 +171,10 @@ local definitions: { [string]: string } = {
 	TaihiFuma3 = "隊をまとめて出直す",
 	SaigoFuma1 = "兵が尽きたか…。ここまでだ",
 	SaigoFuma2 = "これ以上は戦えん…。戦場を離れる",
+	-- 名の無い甲賀の上忍（#159 の伊賀3 の仮の将。開発の仮の文で、本人の確定前。TaihiSerifu.luau の組 Koga）
+	TaihiKoga1 = "ここは退く。城は渡さぬ",
+	TaihiKoga2 = "立て直して、また来る",
+	SaigoKoga1 = "兵が尽きたか…。甲賀の城へ下がる",
 	-- 人物の組（TaihiSerifu.luau の組を人物で引く。#229）。岩爺と咲耶は、一時退避でも最終離脱でも元気なく同じ文を言う
 	-- （本人の依頼 2026-12-01「二人とも、元気なく『一時撤退する...』って言わせてね」。「...」は本人の言葉のまま）。
 	-- 文は同じでも、一時退避と最終離脱で ID を分ける（順番待ちの扱いが違う。TaihiSerifu.luau の先頭）。人物ごとに直せるよう、

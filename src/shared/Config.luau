@@ -1707,6 +1707,7 @@ export type AppearanceSection = {
 		Byo: number,
 	},
 	ShikenKarada: { [string]: string },
+	KariKaradaClan: { [string]: string },
 	ShikenKaradaScale: number,
 	BoneKotaiIdo: {
 		MoveThreshold: number,
@@ -5967,6 +5968,7 @@ local Config: Config = {
 				Hayate = { Takasa = 0.42, Katamuki = 10 },
 				GeninIga = { Takasa = 0.68, Katamuki = 10 },
 				GeninFuma = { Takasa = 0.68, Katamuki = 10 },
+				GeninKoga = { Takasa = 0.68, Katamuki = 10 }, -- 甲賀の下忍の型紙は伊賀・風魔と同じ骨（#159 の伊賀3。値は同じで、甲賀の体では測っていない）
 				Kohaku = { Takasa = 0.68, Katamuki = 10 }, -- 狐白は咲耶の体を借りる（#193）。値は前の仮の体のままで、咲耶の体では測っていない
 			},
 		},
@@ -7380,6 +7382,9 @@ local Config: Config = {
 				KariGanziGen3 = "Ganzi",
 				KariKohaku = "Kohaku",
 				KariKohakuAto = "Kohaku",
+				-- 伊賀3 の甲賀軍の岩爺と咲耶（同じ人物の別の出会い。#159）
+				KariGanziJo = "Ganzi",
+				KariSakuyaJo = "Sakuya",
 			},
 			-- 入れている間、咲耶と岩爺の仮の役は右手の代役の忍者刀を見えなくする（#194 の PM判断 2026-11-20 13:45。投げと術の
 			-- 振りかぶりで刀が頭の上に上がって見えた）。切ると元に戻す。見た目だけで、今の刀の型（袈裟斬りなど）も刀なしで振る。
@@ -7389,7 +7394,8 @@ local Config: Config = {
 			-- 人物ごとの個別モーションを実際に組み込む」）。伊賀2 の新しい配置では、咲耶の投げと口寄せ・岩爺の術・狐白の変わり身を
 			-- 通常の出撃で抽選に入れる。型の秒・予兆・当たり・間合い・重み・変わり身の距離は変えていない（咲耶の口寄せの予兆
 			-- 0.9 秒と変わり身の 10 スタッド・0.4 秒は、人の操作での確認待ちのまま）。窓口 SetKariKata off で前の型だけに戻せる
-			Stage = { Iga2Shin = true },
+			-- 伊賀3 の甲賀の城の岩爺と咲耶（#159）も、伊賀2 と同じ人物の型を出す
+			Stage = { Iga2Shin = true, Iga3 = true },
 			Kata = {
 				Sakuya = {
 					-- 投げ（動きは Ugoki.luau の咲耶の Nage。2.1 秒）。右手を離す 0.62 秒に手裏剣を 1 枚飛ばす。秒は前に借りていた
@@ -7770,6 +7776,39 @@ local Config: Config = {
 				-- この数（出し直しも同じ）。咲耶と狐白の出し直しの兵数は OiteMugen 節の Heisu
 				TekiMugen1 = 100,
 				TekiMugen2 = 100,
+			},
+			-- 伊賀3「甲賀の城攻め」の骨組み（#159 の PM判断 2026-12-03 14:20。Haichi.luau の Iga3）。どれも仮の数で、遊んで決める。
+			-- 味方軍は本人の確定（2026-12-03）の仮の値: ハヤテ直属 200（本陣の守備。首領ハヤテは本陣にとどまる）・カルマ 150・
+			-- 令 200・結 150（西の手）・アトザ 400（大手）・アウン 250・餡音 150・紫苑 100（東の手）で、合計 1600。
+			-- 将の部隊には、この数の 2 倍の予備兵が付く（Gundan 節の YobiheiRate。伊賀1 と同じ決まり）。
+			-- 敵軍（甲賀）は開発の仮の数（本人・PM の指定なし）。開始時は拠点の守備 10 と咲耶・岩爺の部隊で 1060、段の効果で
+			-- 出る兵が +160（於兎・宇迦）・+300（門の前の将 3 人）。守備は伊賀2 の砦（45）より厚く、城の奥ほど多い
+			Iga3 = {
+				MikataHonjin = 200,
+				MikataKarma = 150,
+				MikataRei = 200,
+				MikataYui = 150,
+				MikataAtoza = 400,
+				MikataAun = 250,
+				MikataAnne = 150,
+				MikataShion = 100,
+				TekiZensen = 80,
+				TekiChikurin = 60,
+				TekiSawa = 60,
+				TekiNishi = 80,
+				TekiOte = 100,
+				TekiHigashi = 80,
+				TekiNinomaru = 80,
+				TekiNinomaruNishi = 60,
+				TekiNinomaruHigashi = 60,
+				TekiHonmaru = 100,
+				TekiSakuyaJo = 120,
+				TekiGanziJo = 180,
+				TekiOto = 80,
+				TekiUka = 80,
+				TekiBan1 = 100,
+				TekiBan2 = 100,
+				TekiBan3 = 100,
 			},
 			-- 試験用ステージ。率いる上忍のいる部隊は 30、本陣の守備は 40
 			Test = {
@@ -8243,6 +8282,10 @@ local Config: Config = {
 		-- ShikenKaradaScale は、下忍の群れに紛れないよう見た目を大きくする倍率（KaradaService.scaleBody）。目安 1.15〜1.25 の
 		-- 真ん中で決めた仮の値で、Studio で未確認
 		ShikenKarada = { Tekigun = "GeninFuma", Mikatagun = "GeninIga" },
+		-- 仮の役（Characters の kari）が、自分のクランで借りる下忍の型紙の ID（#159 の伊賀3。敵軍が甲賀のステージの仮の将を、
+		-- 風魔の下忍でなく甲賀の下忍の体で出す）。行のあるクランの仮の役は、軍の型紙（ShikenKarada）より先にこれを借りる。
+		-- 大きくする倍率は同じ。試験の上忍と加勢の上忍（shiken。どの軍にも付く）は今までどおり軍で決める
+		KariKaradaClan = { Koga = "GeninKoga" },
 		ShikenKaradaScale = 1.2,
 		-- 骨の体の上忍と首領の個体（JoninKotaiService。#143）の待機と移動のモーションと歩き（決まりは JoninKarada.luau）。
 		-- NPC の体では Animate が動かないので、サーバーが Ninja パックの待機と走りを体の水平の速さで選んで流す。
@@ -8532,7 +8575,9 @@ local Config: Config = {
 		-- コードにステージ ID の分岐を書かない）。軍全体の値で、部隊の士気は軍全体の値から求めるので、開始時の部隊は同じ値から
 		-- 始まり、戦闘の途中で出る部隊（追手・罠・出し直し）は、その時点の軍全体の士気（この値から上下した後の値）から始まる。
 		-- 60 は仮で、手応えは本人が遊んで決める
-		StageInitial = { Iga2Shin = { Tekigun = 60 } },
+		-- 伊賀3 は敵 80・味方 50（#159 の本人の確定 2026-12-03 の仮の値「開始 敵80・味方50」。味方の 50 は Initial と同じ値だが、
+		-- 確定の値として書いておく）
+		StageInitial = { Iga2Shin = { Tekigun = 60 }, Iga3 = { Tekigun = 80, Mikatagun = 50 } },
 		Min = 0, -- 軍全体と部隊の士気の下限
 		Max = 100, -- 軍全体と部隊の士気の上限
 		-- 士気が下がる量に掛ける、下がる側の軍ごとの倍率（#233。本人の依頼 2026-12-01「敵の士気が落ちすぎ。落ち方を全ステージ半減」）。
@@ -10404,6 +10449,11 @@ do
 	for index = 1, 3 do
 		kojin[`KariGanziGen{index}`] = kojin.KariGanzi
 		hamari[`KariGanziGen{index}`] = hamari.KariGanzi
+	end
+	-- 伊賀3 の甲賀の城の岩爺と咲耶（KariGanziJo・KariSakuyaJo。#159）も、同じ人物の同じ表を使う
+	for _, id in { "KariGanzi", "KariSakuya" } do
+		kojin[id .. "Jo"] = kojin[id]
+		hamari[id .. "Jo"] = hamari[id]
 	end
 end
 

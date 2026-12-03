@@ -42,6 +42,11 @@ end)
 -- （Iga・Fuma）が本人のクランと違う上忍の ID（重なりなし、ID の順）と、見た上忍の数（ステージごとに数える）、見た加勢の上忍の
 -- ID。加勢の上忍は配置の表に書かないので（Haichi.KASEI_BUTAI_PREFIX）、足す人数が一番多い人数で出撃した配置
 -- （KaseiJonin.haichiOf）を見る（#219。前は配置の表だけを見て、加勢の上忍の書き漏れに気付かなかった）
+-- 組を持たないまま部隊の将として出る上忍（ステージ ID → キャラクター ID）。伊賀3 の骨組み（#159）のアトザだけ。アトザは
+-- 伊賀1 では首領で、組が無いので最終離脱の行を出さない（下の「組の無いキャラクターは台詞を出さない」と Mokuhyo.spec）。組は
+-- 人物で引くので、伊賀3 のために足すと伊賀1 も変わる。伊賀3 のアトザは、台詞を決めるまで退避の台詞を出さない
+local KUMI_MADA: { [string]: { [string]: boolean } } = { Iga3 = { Atoza = true } }
+
 local function moreOf(kumiOf: { [string]: string }): ({ string }, number, { [string]: boolean })
 	local more: { [string]: boolean } = {}
 	local kasei: { [string]: boolean } = {}
@@ -54,6 +59,11 @@ local function moreOf(kumiOf: { [string]: string }): ({ string }, number, { [str
 		for _, butai in KaseiJonin.haichiOf(haichi, #Config.KaseiJonin.Ninzu, nil, stage).butai do
 			local jonin = butai.jonin
 			if not jonin or jonin == stage.shuryo.mikatagun or jonin == stage.shuryo.tekigun then
+				continue
+			end
+			if KUMI_MADA[stageId] and KUMI_MADA[stageId][jonin] then
+				-- 組が付いたら、この表から外す
+				expect(TaihiSerifu.kumiNameOf(jonin, kumiOf)).toBe(nil)
 				continue
 			end
 			count += 1
@@ -116,8 +126,9 @@ test("加勢の上忍を組の表から外すと、漏れの検査に掛かる�
 end)
 
 -- 伊賀2 の新しい配置の岩爺と咲耶の、どの出会いの ID も（#229。無限の追手は最初の出会いと同じ ID）
-local GANZI = { "KariGanzi", "KariGanziAto", "KariGanziGen1", "KariGanziGen2", "KariGanziGen3" }
-local SAKUYA = { "KariSakuya", "KariSakuyaAto" }
+-- 伊賀3 の甲賀の城の岩爺・咲耶（KariGanziJo・KariSakuyaJo。#159）も同じ人物の別の出会い
+local GANZI = { "KariGanzi", "KariGanziAto", "KariGanziGen1", "KariGanziGen2", "KariGanziGen3", "KariGanziJo" }
+local SAKUYA = { "KariSakuya", "KariSakuyaAto", "KariSakuyaJo" }
 -- 狐白の、どの出会いの ID も（#230。無限の追手は最初の出会いと同じ ID）
 local KOHAKU = { "KariKohaku", "KariKohakuAto" }
 

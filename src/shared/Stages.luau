@@ -129,6 +129,11 @@ export type Stage = {
 	-- 灰箱の区画を作ったステージにこの欄があれば、その表で城の見た目を組んで重ねる（KukakuService.tsukuruShiro）。ここには
 	-- 名前だけを書き、部品の表のモジュールは読まない（クライアントに読ませない）。省くと組まない
 	shiro: string?,
+	-- 軍の部隊の将に、軍のクランのほかに認めるクラン（#159 の伊賀3「甲賀の城攻め」。本人 2026-12-02「風魔が伊賀に手を貸す形」。
+	-- 連合軍の首領はハヤテ）。「部隊の将のクランは軍のクランと同じ」の検査（Haichi.validate）で、ここに書いたクランの人物も
+	-- その軍の部隊の将にできる（joninClanKa）。人物の ID・体・型・動きはそのまま使い、援軍用の別の ID を作らない。配下の兵の
+	-- 体・軍の色・軍の名前・首領は軍のクランのまま。省くと軍のクランだけ
+	rengo: { mikatagun: { ClanId }?, tekigun: { ClanId }? }?,
 }
 
 local Stages = {}
@@ -317,6 +322,64 @@ local definitions: { [string]: Stage } = {
 		-- 城の見た目は、伊賀2 の城の部品の表（Iga2ShinShiro.luau。#154）
 		shiro = "Iga2ShinShiro",
 	},
+	-- 伊賀3「甲賀の城攻め」の骨組み（#159 の PM判断 2026-12-03 14:20。本人の確定 2026-12-03。地図は docs/map/iga-3.md）。
+	-- 連合軍（伊賀と、手を貸す風魔）が南の本陣から 3 つの戦線（西の手・大手・東の手）で甲賀の城を攻め、本丸の岩爺を倒す。
+	-- - 本編に入れる前なので、試験用ステージ（shiken）として置く。Studio の開発確認用の欄と窓口の Shutsugeki で出られ、
+	--   本番の選択画面には並ばず選択も断る（SHIKEN_HONBAN。SelectionRules）。進行（開放とクリア）にも記録しない。
+	--   本編に入れる時は、shiken を外して order = 3 にし、Iga2Shin の next にこの ID を書く（プレースの区画 #240 も要る。
+	--   区画が灰箱だけの間は、本番のサーバーでは出撃できない。Haichi.kariKukakuWake）
+	-- - 敵軍は甲賀（本人 2026-12-03）。敵軍の首領は置かない（岩爺は本丸で部隊を率いる将。最後の段で倒すと、段の表の
+	--   勝ちの理由「敵軍の首領を討ち取った」で勝つ。首領は段の対象にできない。Dankai.luau）
+	-- - 味方の 7 人（西の手 = カルマ・令・結、大手 = アトザ、東の手 = アウン・餡音・紫苑）は、配置の部隊の将として各自の
+	--   戦線の目標へ進む（付いてくる人物にしない）。首領ハヤテは本陣にとどまる。風魔のアトザ・アウン・カルマは連合（rengo）
+	-- - 段と門は Dankai.luau・Haichi.luau の mon。区画は Studio でサーバーが作る灰箱だけ（プレースには置いていない）。
+	--   城の見た目（shiro）は引かない（伊賀2 の部品の表は門ごとに区画の端から端までの飾りの壁を描くので、同じ線に並ぶ
+	--   搦手門・大手門・水門の口を隣の門の飾りの壁が横切る。炎上する伊賀の城の見た目でもある）
+	-- - 道の障壁・景色・イベントシーン・戦況の台詞はまだ無い（骨組み）
+	Iga3 = {
+		id = "Iga3",
+		displayName = "甲賀の城攻め",
+		clan = "Iga",
+		order = 0,
+		next = nil,
+		tekigun = "Koga",
+		shuryo = {
+			mikatagun = "Hayate",
+			tekigun = nil,
+		},
+		npcs = {
+			"Atoza",
+			"Aun",
+			"Karma",
+			"KariRei",
+			"KariYui",
+			"KariAnne",
+			"KariShion",
+			"KariGanziJo",
+			"KariSakuyaJo",
+			"KariOto",
+			"KariUka",
+			"KariKogaBan1",
+			"KariKogaBan2",
+			"KariKogaBan3",
+		},
+		kukaku = "Iga3",
+		eventScenes = {},
+		shiken = true,
+		kyotenBan = true,
+		gundan = true,
+		rengo = { mikatagun = { "Fuma" } },
+		-- 取り込み済みの本番の体を着せる（伊賀2 と同じ型紙）。於兎・宇迦と門の前の将 3 人は、甲賀の下忍の型紙を借りる
+		-- （書かない。JoninKarada.kariKaradaOf）。アトザ・アウン・カルマは自分の型紙
+		karada = {
+			KariGanziJo = "Ganzi",
+			KariSakuyaJo = "Sakuya",
+			KariRei = "Rei",
+			KariYui = "Yui",
+			KariAnne = "Anne",
+			KariShion = "Shion",
+		},
+	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。
 	-- 出撃前の画面の開発確認用の欄（SHIKEN_ENTRY）か、窓口の Shutsugeki で出撃する
 	Test = {
@@ -428,6 +491,16 @@ end
 -- ステージの軍のクラン。味方軍はストーリーのクラン、敵軍は敵軍のクラン
 function Stages.clanOf(stage: Stage, gun: Gun.Gun): ClanId
 	return if gun == "Mikatagun" then stage.clan else stage.tekigun
+end
+
+-- クラン clan の人物を、ステージ stage の軍 gun の部隊の将にできるか。軍のクランか、連合のクラン（ステージの定義の rengo）
+function Stages.joninClanKa(stage: Stage, gun: Gun.Gun, clan: ClanId): boolean
+	if clan == Stages.clanOf(stage, gun) then
+		return true
+	end
+	local rengo = stage.rengo
+	local list = if not rengo then nil elseif gun == "Mikatagun" then rengo.mikatagun else rengo.tekigun
+	return list ~= nil and table.find(list, clan) ~= nil
 end
 
 -- クランのストーリーの最初のステージ

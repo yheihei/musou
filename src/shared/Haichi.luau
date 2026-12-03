@@ -101,8 +101,21 @@ export type EventSceneIchi = {
 export type ShutsugekiIchi = { x: number, z: number, facing: number }
 -- 門（#159 の PM判断 2026-11-20）。区画を東西に端から端まで仕切る壁を z の位置に立て、x を中心に幅 haba の口を開ける。
 -- 口は閉じている間、扉で塞ぐ（プレイヤーは通れない。MonService）。kyotenA と kyotenB は門をくぐるつながりの両端、
--- aki は開始時に開いているか。開け閉めは段階の目標の効果（Dankai.luau の koka）と窓口の SetMon
-export type MonIchi = { id: string, x: number, z: number, haba: number, kyotenA: string, kyotenB: string, aki: boolean }
+-- aki は開始時に開いているか。開け閉めは段階の目標の効果（Dankai.luau の koka）と窓口の SetMon。
+-- 同じ z に門を並べると、1 枚の壁に口が並ぶ（#159 の伊賀3 の搦手門・大手門・水門。壁の分け方は Mon.hashiOf）。
+-- tojiTomeru は、閉じている間この門のつながり kyotenA-kyotenB を通さない軍（#159 の伊賀3）。書いた軍の部隊と上忍は、門が
+-- 閉じている間（開始時から閉じている門も）そのつながりを経路に選ばず、兵站線も延ばさない（MonService が止め、開けたら戻す）。
+-- 省くと今までどおり（開始時から閉じている門は誰も止めず、後から閉じた門は敵軍だけ止める。MonService の先頭）
+export type MonIchi = {
+	id: string,
+	x: number,
+	z: number,
+	haba: number,
+	kyotenA: string,
+	kyotenB: string,
+	aki: boolean,
+	tojiTomeru: { Gun.Gun }?,
+}
 export type ShikenMejirushi = {
 	-- 区画の大きさ（プレースの区画の範囲の目印と同じ値にする）
 	kukakuSizeX: number,
@@ -656,6 +669,291 @@ definitions.Iga2Shin = {
 	},
 }
 
+-- 伊賀3「甲賀の城攻め」の骨組み（#159 の PM判断 2026-12-03 14:20。本人の確定 2026-12-03。Stages.luau の Iga3）。地図の写しと
+-- 図から替えた所は docs/map/iga-3.md。南が連合軍の本陣、北が甲賀の城の本丸で、本陣から 3 つの戦線で攻め上がる:
+--   西の手: 連合軍の本陣 — 西の竹林 — 搦手門 — 西曲輪 ┐
+--   大手:   連合軍の本陣 — 前線の陣 — 大手門 — 大手曲輪 — 二の丸門 — 二の丸 ┬ 二の丸西
+--   東の手: 連合軍の本陣 — 東の沢   — 水門   — 東曲輪 ┘                    ├ 二の丸東
+--                                                                          └ 本丸門 — 本丸
+-- - 縮尺は図の 1 = 1 スタッド。区画は 800 × 1000 で、位置は区画の中心（図の 400,500）から（x = 図の x − 400、z = 図の y − 500）
+-- - 門のある壁は東西にしか立てられない（Mon.luau）ので、三の丸の南の線（z 65）に搦手門・大手門・水門を並べる（1 枚の壁に
+--   口が 3 つ。図では搦手門と水門は西と東の壁）。二の丸の線（z -155）に二の丸門、本丸の線（z -305）に本丸門。郭の南北の壁と
+--   堀は灰箱に出ない（線は区画を東西に端から端まで仕切る）
+-- - 門は 5 つとも開始時は閉じていて、段の効果で開く（Dankai.luau）。閉じている間は味方軍のつながりを止める（tojiTomeru。
+--   味方軍の部隊がデータの上で閉じた門を抜けて、城の中の拠点を先に落とさないように）。敵軍は止めない（門の外の陣と
+--   竹林・沢は敵軍の兵站線に入ったまま）
+-- - 西の竹林と東の沢は、図の道の途中の場所を敵軍の通常拠点にした（図の拠点は 9。ここでは 11）。段の効果で出す敵の将
+--   （Shutsugen）は配置の拠点にしか出せず、開始時に敵軍の拠点から始める決まりなので、門の外に敵軍の拠点が要る。味方の
+--   西の手と東の手の最初の攻略目標にもなる（優先の攻略目標 yusen は、たどれなくなると外れて戻らないので、門の外に置く）
+-- - 味方の 7 人は本陣から攻略で出て、戦線ごとの最初の目標（西の竹林・前線の陣・東の沢）へ向かう。落とした後は、ふだんの
+--   攻略の判断（道のりが一番近い、たどれる相手の拠点）。首領ハヤテは本陣にとどまり、直属の兵は本陣の守備
+-- - 敵軍の総大将の岩爺は本丸、咲耶は東曲輪で、どちらも防衛の部隊を率いる。於兎・宇迦（奇襲）と門の前の将 3 人は待つ部隊で、
+--   段の効果で門の外の拠点（竹林・沢・前線の陣）に出る。方針は攻略（伊賀2 の追手と同じ出し方）: 出た拠点が味方軍に
+--   落ちていれば、その場で攻めて取り返しにかかる。まだ敵軍の拠点なら、そこから連合の本陣へ攻め上がる（道の途中で味方の
+--   戦線の部隊と当たる）。この 5 人は撃破されたら再起しない（1 度の出会い）
+-- - 位置・兵数は仮の値。区画がプレースにできたら（#240）目印へ移し、shikenMejirushi を外す
+definitions.Iga3 = {
+	stageId = "Iga3",
+	kyoten = {
+		-- 図の「連合軍の本陣」。名札と再出撃の知らせの行に入る長さにする（LabelSentaku.spec・GundanNotice.spec）
+		{ id = "RengoJin", honjin = true, gun = "Mikatagun", name = "連合の本陣" },
+		{ id = "ZensenJin", honjin = false, gun = "Tekigun", name = "前線の陣" },
+		{ id = "NishiTake", honjin = false, gun = "Tekigun", name = "西の竹林" },
+		{ id = "HigashiSawa", honjin = false, gun = "Tekigun", name = "東の沢" },
+		{ id = "NishiKuruwa", honjin = false, gun = "Tekigun", name = "西曲輪" },
+		{ id = "OteKuruwa", honjin = false, gun = "Tekigun", name = "大手曲輪" },
+		{ id = "HigashiKuruwa", honjin = false, gun = "Tekigun", name = "東曲輪" },
+		{ id = "Ninomaru", honjin = false, gun = "Tekigun", name = "二の丸" },
+		{ id = "NinoNishi", honjin = false, gun = "Tekigun", name = "二の丸西" },
+		{ id = "NinoHigashi", honjin = false, gun = "Tekigun", name = "二の丸東" },
+		{ id = "Honmaru", honjin = true, gun = "Tekigun", name = "本丸" },
+	},
+	tsunagari = {
+		{ kyotenA = "RengoJin", kyotenB = "ZensenJin" },
+		{ kyotenA = "RengoJin", kyotenB = "NishiTake" },
+		{ kyotenA = "RengoJin", kyotenB = "HigashiSawa" },
+		{ kyotenA = "NishiTake", kyotenB = "NishiKuruwa" },
+		{ kyotenA = "ZensenJin", kyotenB = "OteKuruwa" },
+		{ kyotenA = "HigashiSawa", kyotenB = "HigashiKuruwa" },
+		{ kyotenA = "NishiKuruwa", kyotenB = "OteKuruwa" },
+		{ kyotenA = "HigashiKuruwa", kyotenB = "OteKuruwa" },
+		{ kyotenA = "OteKuruwa", kyotenB = "Ninomaru" },
+		{ kyotenA = "Ninomaru", kyotenB = "NinoNishi" },
+		{ kyotenA = "Ninomaru", kyotenB = "NinoHigashi" },
+		{ kyotenA = "Ninomaru", kyotenB = "Honmaru" },
+	},
+	butai = {
+		-- 連合軍。ハヤテ直属は本陣の守備（首領ハヤテは本陣から出す。Stages.luau の shuryo）
+		{ id = "MikataHonjin", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "RengoJin" },
+		-- 西の手（搦手口）= カルマ・令・結
+		{
+			id = "MikataKarma",
+			gun = "Mikatagun",
+			jonin = "Karma",
+			hoshin = "Koryaku",
+			kyoten = "RengoJin",
+			yusen = "NishiTake",
+		},
+		{
+			id = "MikataRei",
+			gun = "Mikatagun",
+			jonin = "KariRei",
+			hoshin = "Koryaku",
+			kyoten = "RengoJin",
+			yusen = "NishiTake",
+		},
+		{
+			id = "MikataYui",
+			gun = "Mikatagun",
+			jonin = "KariYui",
+			hoshin = "Koryaku",
+			kyoten = "RengoJin",
+			yusen = "NishiTake",
+		},
+		-- 大手（正面）= アトザの本隊
+		{
+			id = "MikataAtoza",
+			gun = "Mikatagun",
+			jonin = "Atoza",
+			hoshin = "Koryaku",
+			kyoten = "RengoJin",
+			yusen = "ZensenJin",
+		},
+		-- 東の手（沢口）= アウン・餡音・紫苑
+		{
+			id = "MikataAun",
+			gun = "Mikatagun",
+			jonin = "Aun",
+			hoshin = "Koryaku",
+			kyoten = "RengoJin",
+			yusen = "HigashiSawa",
+		},
+		{
+			id = "MikataAnne",
+			gun = "Mikatagun",
+			jonin = "KariAnne",
+			hoshin = "Koryaku",
+			kyoten = "RengoJin",
+			yusen = "HigashiSawa",
+		},
+		{
+			id = "MikataShion",
+			gun = "Mikatagun",
+			jonin = "KariShion",
+			hoshin = "Koryaku",
+			kyoten = "RengoJin",
+			yusen = "HigashiSawa",
+		},
+		-- 甲賀軍の拠点の守備
+		{ id = "TekiZensen", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "ZensenJin" },
+		{ id = "TekiChikurin", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NishiTake" },
+		{ id = "TekiSawa", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HigashiSawa" },
+		{ id = "TekiNishi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NishiKuruwa" },
+		{ id = "TekiOte", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "OteKuruwa" },
+		{ id = "TekiHigashi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HigashiKuruwa" },
+		{ id = "TekiNinomaru", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Ninomaru" },
+		{ id = "TekiNinomaruNishi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NinoNishi" },
+		{ id = "TekiNinomaruHigashi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NinoHigashi" },
+		{ id = "TekiHonmaru", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Honmaru" },
+		-- 咲耶 = 東曲輪、岩爺 = 本丸の総大将
+		{ id = "TekiSakuyaJo", gun = "Tekigun", jonin = "KariSakuyaJo", hoshin = "Boei", kyoten = "HigashiKuruwa" },
+		{ id = "TekiGanziJo", gun = "Tekigun", jonin = "KariGanziJo", hoshin = "Boei", kyoten = "Honmaru" },
+		-- 2 段の奇襲（前線の陣を落としたら、西の竹林に於兎、東の沢に宇迦が出る）
+		{
+			id = "TekiOto",
+			gun = "Tekigun",
+			jonin = "KariOto",
+			hoshin = "Koryaku",
+			kyoten = "NishiTake",
+			machi = true,
+			saikiNashi = true,
+		},
+		{
+			id = "TekiUka",
+			gun = "Tekigun",
+			jonin = "KariUka",
+			hoshin = "Koryaku",
+			kyoten = "HigashiSawa",
+			machi = true,
+			saikiNashi = true,
+		},
+		-- 3 段の門の前の将（奇襲の 2 人を倒したら、搦手門・大手門・水門の外の拠点に出る）
+		{
+			id = "TekiBan1",
+			gun = "Tekigun",
+			jonin = "KariKogaBan1",
+			hoshin = "Koryaku",
+			kyoten = "NishiTake",
+			machi = true,
+			saikiNashi = true,
+		},
+		{
+			id = "TekiBan2",
+			gun = "Tekigun",
+			jonin = "KariKogaBan2",
+			hoshin = "Koryaku",
+			kyoten = "ZensenJin",
+			machi = true,
+			saikiNashi = true,
+		},
+		{
+			id = "TekiBan3",
+			gun = "Tekigun",
+			jonin = "KariKogaBan3",
+			hoshin = "Koryaku",
+			kyoten = "HigashiSawa",
+			machi = true,
+			saikiNashi = true,
+		},
+	},
+	shikenMejirushi = {
+		kukakuSizeX = 800,
+		kukakuSizeZ = 1000,
+		-- ロビー（原点）・伊賀1（x 3000）・試験用ステージ（x -3000）・伊賀2（z -5500〜-3500）から離した、さらに北の空いた場所
+		kariKukaku = { x = 0, z = -8000 },
+		-- 出撃地点は連合軍の本陣の中に、北（前線の陣）を向けて並べる
+		shutsugekiChiten = {
+			{ x = -18, z = 445, facing = 0 },
+			{ x = -6, z = 445, facing = 0 },
+			{ x = 6, z = 445, facing = 0 },
+			{ x = 18, z = 445, facing = 0 },
+		},
+		kyoten = {
+			RengoJin = { x = 0, z = 425, sizeX = 100, sizeZ = 100 },
+			ZensenJin = { x = 0, z = 270, sizeX = 90, sizeZ = 90 },
+			NishiTake = { x = -260, z = 180, sizeX = 90, sizeZ = 90 },
+			HigashiSawa = { x = 305, z = 190, sizeX = 90, sizeZ = 90 },
+			NishiKuruwa = { x = -220, z = -30, sizeX = 90, sizeZ = 90 },
+			OteKuruwa = { x = 0, z = -10, sizeX = 90, sizeZ = 90 },
+			HigashiKuruwa = { x = 215, z = -30, sizeX = 90, sizeZ = 90 },
+			Ninomaru = { x = 0, z = -232, sizeX = 80, sizeZ = 80 },
+			NinoNishi = { x = -135, z = -250, sizeX = 80, sizeZ = 80 },
+			NinoHigashi = { x = 135, z = -250, sizeX = 80, sizeZ = 80 },
+			Honmaru = { x = 0, z = -355, sizeX = 90, sizeZ = 90 },
+		},
+		tsunagari = {
+			{ kyotenA = "RengoJin", kyotenB = "ZensenJin", keiyuten = {} },
+			-- 西の丘（図の 140,790）を回って竹林へ
+			{ kyotenA = "RengoJin", kyotenB = "NishiTake", keiyuten = { { x = -260, z = 290 } } },
+			{ kyotenA = "RengoJin", kyotenB = "HigashiSawa", keiyuten = { { x = 305, z = 300 } } },
+			-- 門の口をまっすぐ南北にくぐる（口へ斜めに入らない。伊賀2 の三の門と同じ置き方）
+			{
+				kyotenA = "NishiTake",
+				kyotenB = "NishiKuruwa",
+				keiyuten = { { x = -240, z = 95 }, { x = -240, z = 35 } },
+			},
+			{ kyotenA = "ZensenJin", kyotenB = "OteKuruwa", keiyuten = {} },
+			{
+				kyotenA = "HigashiSawa",
+				kyotenB = "HigashiKuruwa",
+				keiyuten = { { x = 260, z = 95 }, { x = 260, z = 35 } },
+			},
+			{ kyotenA = "NishiKuruwa", kyotenB = "OteKuruwa", keiyuten = {} },
+			{ kyotenA = "HigashiKuruwa", kyotenB = "OteKuruwa", keiyuten = {} },
+			{ kyotenA = "OteKuruwa", kyotenB = "Ninomaru", keiyuten = {} },
+			{ kyotenA = "Ninomaru", kyotenB = "NinoNishi", keiyuten = {} },
+			{ kyotenA = "Ninomaru", kyotenB = "NinoHigashi", keiyuten = {} },
+			{ kyotenA = "Ninomaru", kyotenB = "Honmaru", keiyuten = {} },
+		},
+		rakusekiChiten = {},
+		daikakeiChiiki = {},
+		mon = {
+			-- 三の丸の南の線に 3 つ並べる（1 枚の壁に口が 3 つ）。3 段の門の前の将 3 人を倒すと 3 つとも開く
+			{
+				id = "KarameteMon",
+				x = -240,
+				z = 65,
+				haba = 40,
+				kyotenA = "NishiTake",
+				kyotenB = "NishiKuruwa",
+				aki = false,
+				tojiTomeru = { "Mikatagun" },
+			},
+			{
+				id = "OteMon",
+				x = 0,
+				z = 65,
+				haba = 40,
+				kyotenA = "ZensenJin",
+				kyotenB = "OteKuruwa",
+				aki = false,
+				tojiTomeru = { "Mikatagun" },
+			},
+			{
+				id = "SuiMon",
+				x = 260,
+				z = 65,
+				haba = 40,
+				kyotenA = "HigashiSawa",
+				kyotenB = "HigashiKuruwa",
+				aki = false,
+				tojiTomeru = { "Mikatagun" },
+			},
+			-- 二の丸門は西・大手・東の曲輪を落とすと開き、本丸門は二の丸の 3 拠点を落とすと開く
+			{
+				id = "NinomaruMon",
+				x = 0,
+				z = -155,
+				haba = 40,
+				kyotenA = "OteKuruwa",
+				kyotenB = "Ninomaru",
+				aki = false,
+				tojiTomeru = { "Mikatagun" },
+			},
+			{
+				id = "HonmaruMon",
+				x = 0,
+				z = -305,
+				haba = 40,
+				kyotenA = "Ninomaru",
+				kyotenB = "Honmaru",
+				aki = false,
+				tojiTomeru = { "Mikatagun" },
+			},
+		},
+	},
+}
+
 -- 伊賀1・敗北確認（#134）。伊賀第1ステージの仮版と同じ区画の目印を使うので、拠点とつながりは仮版の表をそのまま引く
 -- （#117 で足した崖上・峠の中腹・水源は部隊が始まらず、補充の守備で守る）。
 -- 部隊と兵数は仮版の前の顔ぶれ（#117 で足す前の7部隊。Config.luau の Butai 節の Heisu.Iga1Haiboku）で、上忍のいない守備だった
@@ -882,14 +1180,36 @@ local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, 
 				table.insert(problems, `門 {mon.id} の壁が拠点 {id} の範囲に掛かる`)
 			end
 		end
-		-- 壁をまたぐつながりは、この門をくぐるつながりだけ（ほかのつながりが壁を抜けない）
+		for _, gun in mon.tojiTomeru or {} do
+			if not table.find(Gun.list, gun) then
+				table.insert(problems, `門 {mon.id} の閉じている間に止める軍 {tostring(gun)} は無い`)
+			end
+		end
+		-- 同じ z に並ぶ門（1 枚の壁に口が並ぶ。#159）は、口が重ならず、間に壁が残る。くぐるつながりは門ごとに別
+		local onajiSen: { [string]: boolean } = {}
+		for _, tonari in mejirushi.mon or {} do
+			if tonari.id ~= mon.id and tonari.z == mon.z then
+				local key = Haichi.pairKey(tonari.kyotenA, tonari.kyotenB)
+				onajiSen[key] = true
+				if math.abs(tonari.x - mon.x) <= (tonari.haba + mon.haba) / 2 then
+					table.insert(problems, `門 {mon.id} と門 {tonari.id} の口が重なる`)
+				end
+				if key == Haichi.pairKey(mon.kyotenA, mon.kyotenB) then
+					table.insert(problems, `門 {mon.id} と門 {tonari.id} が同じつながりをくぐる`)
+				end
+			end
+		end
+		-- 壁をまたぐつながりは、この門をくぐるつながりだけ（ほかのつながりが壁を抜けない）。同じ z に並ぶ門のつながりは、
+		-- その門の口をくぐる
 		for _, tsunagari in haichi.tsunagari do
 			local ta, tb = mejirushi.kyoten[tsunagari.kyotenA], mejirushi.kyoten[tsunagari.kyotenB]
+			local key = Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)
 			if
 				ta
 				and tb
 				and (ta.z - mon.z) * (tb.z - mon.z) < 0
-				and Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB) ~= Haichi.pairKey(mon.kyotenA, mon.kyotenB)
+				and key ~= Haichi.pairKey(mon.kyotenA, mon.kyotenB)
+				and not onajiSen[key]
 			then
 				table.insert(
 					problems,
@@ -1202,7 +1522,7 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 				if character.playable then
 					table.insert(problems, `部隊 {butai.id} の上忍 {jonin} は操作キャラクター`)
 				end
-				if character.clan ~= Stages.clanOf(stage, butai.gun) then
+				if not Stages.joninClanKa(stage, butai.gun, character.clan) then
 					table.insert(
 						problems,
 						`部隊 {butai.id} の上忍 {jonin} のクランが {butai.gun} のクランと違う`

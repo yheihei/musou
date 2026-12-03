@@ -123,6 +123,9 @@ do
 	for index = 1, 3 do
 		TAIOU[`KariGanziGen{index}`] = sannin.KariGanzi
 	end
+	-- 伊賀3 の甲賀の城の岩爺と咲耶（#159）も同じ表
+	TAIOU.KariGanziJo = sannin.KariGanzi
+	TAIOU.KariSakuyaJo = sannin.KariSakuya
 end
 
 -- 型の入れ物の名前と型を順に呼ぶ
