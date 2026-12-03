@@ -15,9 +15,15 @@
 -- | 問い | 読む所 |
 -- |---|---|
 -- | 重い端末か | 重さのための間引き 3 つ。下忍の個体の上限 0.7 倍（サーバー。組に 1 人でもいれば全員。GeninKotai.capOf、#204）、兵站切断の光の上限（HeitanSetsudanController。HikariMaxSumaho）、花吹雪の花びらの枚数 0.6 倍（HanabiraController。TouchBai） |
--- | タッチで操作しているか | 戦闘の操作ボタンとタッチの配置（TouchControlsController。TouchControls.isShown）、スキップのボタンの大きさと位置（SkipController の place。押すキーの表記は今の入力の種類）、会話の枠が右上のスキップを避けるか（KaiwaMado）、足元の帯の置き場所（Ui.touchHaichi）、選択画面の指で押せる大きさの下限（ZenmenMado。SentakuZenmen.haichiOf）、ガードのカメラが読む標準のカメラの設定（GuardCameraController。GuardCamera.isFollow） |
--- | 画面が小さいか | 詰めて並べる配置（SelectionZenmenController の入口・LobbyWindow・NoticeController・BoshuAnnaiController・ResultController・TitleController・Dialogue・KikanSection）と、ロビー・リザルト・待機中に HUD を隠すか（HUDController） |
+-- | タッチで操作しているか | 戦闘の操作ボタン（TouchControlsController。TouchControls.isShown。戦闘の HUD をタッチの配置にするかは下の表）、スキップのボタンの大きさと位置（SkipController の place。押すキーの表記は今の入力の種類）、会話の枠が右上のスキップを避けるか（KaiwaMado）、足元の帯の置き場所（Ui.touchHaichi。画面が小さい人も同じ置き場所。下の表の hudTouchHaichiOf）、選択画面の指で押せる大きさの下限（ZenmenMado。SentakuZenmen.haichiOf）、ガードのカメラが読む標準のカメラの設定（GuardCameraController。GuardCamera.isFollow） |
+-- | 画面が小さいか | 詰めて並べる配置（SelectionZenmenController の入口・LobbyWindow・NoticeController・BoshuAnnaiController・ResultController・TitleController・Dialogue・KikanSection）と、ロビー・リザルト・待機中に HUD を隠すか（HUDController）、戦闘の HUD をタッチの配置にするか（下の表） |
 -- | 今の入力の種類 | キーの表記を出す・隠す・替える所の全部（MenuHint、TitleController のはじめる、SkipController のスキップ、HUDController の秘計の枠のキーの札、ZenmenStage の送りの絵。Ui.label・Ui.glyph）と、ゲームパッドで画面のボタンを選ぶか（各画面の GuiService.SelectedObject） |
+--
+-- 4 つの問いの答えを組み合わせて決めるもの（新しい問いは足さない）
+--
+-- | 決めること | 関数（ここ） | Ui の入口 | 決め方 | 読む所 |
+-- |---|---|---|---|---|
+-- | 戦闘の HUD をタッチの配置にするか | hudTouchHaichiOf | Ui.touchLayout の active（操作ボタンを出しているかは botan） | タッチの操作ボタンを出している（タッチで操作している人の戦闘の画面）か、画面が小さい人の戦闘の画面（#222 の PM判断 2026-12-03。前は操作ボタンを出している間だけで、ゲームパッドをつないだスマホは PC の配置のまま体力の枠・秘計の枠・ミニマップが重なった）。端末の種類は見ない（狭い PC の窓も同じ） | HUD の情報の枠（体力・奥義・秘計・ミニマップ・戦況・撃破数）と、同じ配置に並ぶ台詞・知らせ・固定札・墨帯。操作ボタンを出すか（botan）は「タッチで操作しているか」のままで、HUD の秘計の枚を隠すか（操作ボタンの枚が代わりに出る）だけが botan を読む |
 --
 -- この 4 つとは別に、端末の種類と画面の大きさを合わせた配置の決まりが 2 つある（#119。SmallScreen.isSumaho・isTablet。
 -- Ui.isSumaho・Ui.isTablet）。ミニマップの下の詳細の2段・固定札・名札・秘計の枚の大きさなど、戦闘の HUD の配置だけが読む。
@@ -103,6 +109,18 @@ end
 -- 端末の種類は見ない（ゲームパッドをつないだスマホも、狭い PC の窓も、同じ大きさなら同じ答え）
 function Tanmatsu.chiisaiOf(width: number, height: number, params: Config.SmallScreenSection?): boolean
 	return SmallScreen.isSmall(width, height, params)
+end
+
+-- 戦闘の HUD の情報の枠（体力・奥義・秘計・ミニマップ・戦況・撃破数）をタッチの配置（スマホ横画面の配置。TouchLayout.compute）に
+-- するか（#222 の PM判断 2026-12-03）。タッチの操作ボタンを出している（botan。タッチで操作している人の戦闘の画面。
+-- TouchControls.isShown）か、画面が小さい（chiisai。chiisaiOf）人の戦闘の画面（sento。戦況を出す条件と同じ BattleStatus.isVisible）。
+-- 操作ボタンを出すかは変えない（タッチで操作しているかのまま）ので、ゲームパッドをつないだスマホは、操作ボタンの無いタッチの
+-- 配置になる（ボタンの跡は空ける）。端末の種類は見ないので、幅 1000・高さ 480 に満たない PC の窓も同じ。戦闘の画面でない間
+-- （ロビー・イベントシーン・決着・リザルト・待機中）は、前と同じくタッチの配置にしない（小さい画面はその間 HUD を隠す）。
+-- フェーズを問わずに「タッチの配置で並べる人か」を知りたい所（足元の帯の置き場所。Ui.touchHaichi）は、botan にタッチで操作して
+-- いるか、sento に true を渡す
+function Tanmatsu.hudTouchHaichiOf(botan: boolean, chiisai: boolean, sento: boolean): boolean
+	return botan or (chiisai and sento)
 end
 
 -- 今の入力の種類。キーの表記を出す・隠す・替える所はこれだけで決める。uwagaki は窓口の SetInputKind が書いた値

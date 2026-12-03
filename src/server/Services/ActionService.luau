@@ -922,7 +922,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetScreenSize",
 		"<プレイヤー名> <幅> <高さ>|off",
-		"本人の画面の配置（出撃前の画面・リザルト・タイトル画面・会話窓など）を、安全な範囲がその大きさの画面として決める（Studio でスマホの配置を確かめる用。iPhone SE は 667 317。幅 1000 か高さ 480 に満たなければ、入力の種類と端末を問わず小さい画面の配置になる。SetTouchControls on の間はタッチの配置の倍率もこの大きさで決める）。off で実際の大きさに戻す。戦闘の画面のタッチの配置は実際の大きさのまま",
+		"本人の画面の配置（出撃前の画面・リザルト・タイトル画面・会話窓など）を、安全な範囲がその大きさの画面として決める（Studio でスマホの配置を確かめる用。iPhone SE は 667 317。幅 1000 か高さ 480 に満たなければ、入力の種類と端末を問わず小さい画面の配置になり、戦闘の HUD も、操作ボタンを出していなくてもタッチの配置になる。タッチの配置の倍率と並びはこの大きさで決める）。off で実際の大きさに戻す",
 		function(name, width, height)
 			local player = DebugCommand.findPlayer(name)
 			if type(width) == "string" and string.lower(width) == "off" then

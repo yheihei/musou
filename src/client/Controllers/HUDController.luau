@@ -32,7 +32,7 @@
 --   名前を少し広げ、画面の上寄りに墨帯のカットイン（SumiobiHyoji。顔・朱の「秘計」の印・秘計の名前・系統の札・説明。#182 の
 --   PM判断 2026-10-22 15:37・15:47）を Config.luau の DaiEnshutsu 節の HikeiTime 秒出して Kieru 秒で消す（前の枚の上の墨の払いと
 --   金の線は、帯に置き換えた）。使用済みの印はすぐ出し、帯を待たない。大演出は同時に1件で、危機の間は出さない
---   （DaiEnshutsuKanri。出している節目の帯は打ち切る）。演出の軽減の間とタッチの配置では出さない（タッチの配置の枚の金の光と
+--   （DaiEnshutsuKanri。出している節目の帯は打ち切る）。演出の軽減の間と操作ボタンを出している間は出さない（操作ボタンを出している間の枚の金の光と
 --   「済」の判子と帯は TouchControlsController が出す）。確かめる用に、枚の並び（Hikei）の Attribute に、光と帯を出した回数
 --   （HaraiKaisu）と最後の出し方（SaigoHaraiKatachi。Midashi か Hashi）を書く
 -- - イベントシーンの再生中は setVisible で隠す
@@ -41,10 +41,14 @@
 --   会話を終えたら（流しきった・全員がスキップ・演出を抜けた）戻す。確かめる用に、隠しているかを ScreenGui の Attribute KaiwaTaihi に書く
 -- - 小さい画面（スマホ横画面。Ui.isSmallScreen）では、戦闘のフェーズの出撃メンバーにだけ出す。ロビー・リザルトと
 --   待機中の人には出さない（狭い画面を出撃前の画面と非公式の表記に使う。出す条件は画面上部の戦況と同じ BattleStatus.isVisible）
--- - タッチの配置（スマホの戦闘の操作ボタンを出している間。Ui.touchLayout）では、右下を操作ボタンに空けるため、秘計の枚を隠し
---   （秘計の枚はタッチの操作ボタンが名前と使用済みを出す）、撃破数を左上（ReplicatedStorage.Shared.TouchLayout の
---   touchGekihasuOf）へ移す。見た目は PC と同じ形で、左上の空けてある範囲に収まる大きさへ詰める（#221 の PM判断 2026-12-01）。
---   体力と奥義ゲージの枠と撃破数は、画面の大きさに合わせて縮める
+-- - タッチの配置（スマホの戦闘の操作ボタンを出している間と、画面が小さい人の戦闘の画面。Ui.touchLayout の active）では、
+--   右下を操作ボタンに空けるため、撃破数を左上（ReplicatedStorage.Shared.TouchLayout の touchGekihasuOf）へ移す。見た目は PC と
+--   同じ形で、左上の空けてある範囲に収まる大きさへ詰める（#221 の PM判断 2026-12-01）。体力と奥義ゲージの枠と撃破数は、
+--   画面の大きさに合わせて縮める
+-- - 操作ボタンを出している間（Ui.touchLayout の botan）は、秘計の枚を隠す（秘計の枚はタッチの操作ボタンが名前と使用済みを出す）。
+--   タッチの配置でも操作ボタンを出していない間（ゲームパッドをつないだスマホ・狭い PC の窓。#222 の PM判断 2026-12-03）は、
+--   キーの札つきの秘計の枚を、タッチの配置が秘計の枚に空けてある左上（撃破数の下。TouchLayout の hikei）へ収めて出す
+--   （HikeiMai.touchWakuOf。縮めた分だけ文字を大きくして読める下限を保つ）。自分の秘計を使った枚の光と墨帯もここが出す
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -231,16 +235,37 @@ type Gui = {
 	hogoKaijo: TextLabel,
 }
 
+-- タッチの配置で操作ボタンを出していない間（ゲームパッドをつないだスマホ・狭い PC の窓。#222 の PM判断 2026-12-03）の、秘計の枚の
+-- 並べ方（HikeiMai.touchWakuOf）と、並びの左上の位置（実際の画面のピクセル。タッチの配置が秘計の枚に空けてある範囲の左上）。
+-- PC の配置と、操作ボタンを出している間（枚を隠す）は nil
+local function touchHikeiWakuOf(): (HikeiMai.TouchWaku?, number, number)
+	local layout = Ui.touchLayout()
+	local placement = layout.placement
+	if not layout.active or layout.botan or not placement then
+		return nil, 0, 0
+	end
+	local s = placement.scale
+	local ichi, ni = placement.hikei[1], placement.hikei[2]
+	if not ichi then
+		return nil, 0, 0
+	end
+	local pitch = if ni then (ni.x - ichi.x) * s else ichi.width * s
+	return HikeiMai.touchWakuOf(ichi.width * s, ichi.height * s, pitch), ichi.x * s, ichi.y * s
+end
+
 -- 持ち込んだ秘計の枚を並べる。枚は秘計のボタンの数だけ作り、持ち込みの無い枚は隠す
 local function buildHikeiRow(): (Frame, { HikeiSlot })
 	local slots: { HikeiSlot } = {}
 	local children: { Instance } = {
 		Ui.create("UIListLayout", {
+			Name = "Narabi",
 			FillDirection = Enum.FillDirection.Horizontal,
 			HorizontalAlignment = Enum.HorizontalAlignment.Right,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			Padding = UDim.new(0, HIKEI_GAP),
 		}),
+		-- タッチの配置で操作ボタンを出していない間に、並びを縮める（placeHikeiRow）
+		Ui.create("UIScale", { Name = "TouchScale" }),
 	}
 	for slot = 1, #InputMap.Hikei do
 		-- 枚の中の並び（位置と大きさ）は refreshHikei が HikeiMai で決める。キーの札は小さい札（縁と角の丸み）にする
@@ -488,9 +513,27 @@ local function buildGui(): Gui
 			return UDim2.fromOffset(place.rect.x + place.rect.width, place.rect.y), Vector2.new(1, 0), place.scale
 		end
 	)
-	-- 撃破数を右上へ移した窓は秘計の枚を画面の下の余白にそろえ、右下に置く窓は撃破の表示と連続撃破の帯の上に積む
+	-- 撃破数を右上へ移した窓は秘計の枚を画面の下の余白にそろえ、右下に置く窓は撃破の表示と連続撃破の帯の上に積む。
+	-- タッチの配置で操作ボタンを出していない間は、タッチの配置が秘計の枚に空けてある左上の範囲へ、枚の順に左から収める
+	-- （touchHikeiWakuOf。操作ボタンの枚と同じ場所。操作ボタンを出している間は refreshHikei が隠す）
+	local hikeiNarabi = hikeiRow:FindFirstChild("Narabi") :: UIListLayout
+	local hikeiScale = hikeiRow:FindFirstChild("TouchScale") :: UIScale
 	local function placeHikeiRow()
 		refreshGekihasu()
+		local waku, x, y = touchHikeiWakuOf()
+		hikeiRow:SetAttribute("TouchWaku", waku ~= nil)
+		if waku then
+			hikeiScale.Scale = waku.scale
+			hikeiNarabi.HorizontalAlignment = Enum.HorizontalAlignment.Left
+			hikeiNarabi.Padding = UDim.new(0, waku.aida)
+			hikeiRow.AnchorPoint = Vector2.zero
+			hikeiRow.Position = UDim2.fromOffset(x, y)
+			return
+		end
+		hikeiScale.Scale = 1
+		hikeiNarabi.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		hikeiNarabi.Padding = UDim.new(0, HIKEI_GAP)
+		hikeiRow.AnchorPoint = Vector2.new(1, 1)
 		local size = Ui.realSafeAreaSize()
 		local place = TouchLayout.pcGekihasuOf(size.X, size.Y, Ui.topbar())
 		local above = if place.migiue then 0 else place.rect.height + HIKEI_ABOVE
@@ -499,6 +542,7 @@ local function buildGui(): Gui
 	placeHikeiRow()
 	Ui.onSafeAreaChanged(placeHikeiRow)
 	Ui.onTopbarChanged(placeHikeiRow)
+	Ui.onTouchLayoutChanged(placeHikeiRow)
 
 	return {
 		healthBar = healthBar,
@@ -629,12 +673,17 @@ function HUDController.start()
 	end)
 
 	-- 持ち込んだ秘計の枚に、名前と切るボタンのキーの札を出す（並びは HikeiMai）。使用済みの枚は暗くし、キーの札を「済」にする。
-	-- 使用済みが新しく増えた枚（自分の秘計を使った）は光らせて墨帯を出す。タッチの配置では、タッチの操作ボタンが枚を出すので隠す
+	-- 使用済みが新しく増えた枚（自分の秘計を使った）は光らせて墨帯を出す。操作ボタンを出している間（Ui.touchLayout の botan）は、
+	-- タッチの操作ボタンが枚を出すので隠す。タッチの配置で操作ボタンを出していない間は、縮めた枚の文字を読める大きさにする
+	-- （touchHikeiWakuOf。置き場所と倍率は buildGui の placeHikeiRow）
 	local lastUsed: { string }? = nil
 	local function refreshHikei()
 		local mochikomi = Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
 		local used = Hikei.decodeList(player:GetAttribute(Hikei.USED_ATTRIBUTE))
-		local touch = Ui.touchLayout().active
+		local touch = Ui.touchLayout().botan
+		local waku = touchHikeiWakuOf()
+		local keySize = if waku then waku.keySize else HikeiMai.KEY_SIZE
+		local nameSize = if waku then waku.nameSize else HikeiMai.NAME_SIZE
 		local shinki = DaiEnshutsu.shinkiShiyoOf(lastUsed, used)
 		lastUsed = used
 		gui.hikeiRow.Visible = #mochikomi > 0 and not touch
@@ -648,7 +697,9 @@ function HUDController.start()
 			end
 			local isUsed = table.find(used, definition.id) ~= nil
 			local keyText = Ui.label(InputMap.Hikei[slot].labels)
-			local haichi = HikeiMai.haichiOf(keyText, definition.displayName)
+			local haichi = HikeiMai.haichiOf(keyText, definition.displayName, keySize, nameSize)
+			view.key.TextSize = keySize
+			view.name.TextSize = nameSize
 			-- キーの札は真ん中を要に置く（「済」の判子を真ん中から広げる）
 			view.key.AnchorPoint = Vector2.new(0.5, 0.5)
 			view.key.Position =
@@ -665,7 +716,7 @@ function HUDController.start()
 			view.keyFuchi.Color = if isUsed then HudIsho.NibuKinzoku else HudIsho.Color.Kin
 			view.name.TextColor3 = if isUsed then Ui.Color.Disabled else Ui.Color.Text
 			view.sen.Visible = isUsed
-			-- 自分の秘計を使った枚の光と墨帯（戦闘の出撃メンバーの間だけ。軽減の間とタッチの配置では出さない）
+			-- 自分の秘計を使った枚の光と墨帯（戦闘の出撃メンバーの間だけ。軽減の間と操作ボタンを出している間は出さない）
 			if table.find(shinki, definition.id) and GekihaHyoji.isActive() and not touch then
 				-- 「済」の判子を広げてから戻す（使用済みはすぐ出したまま。危機の間も出す。軽減の間は広げない）
 				view.keyPop.Scale = 1
@@ -776,7 +827,8 @@ function HUDController.start()
 	-- 秘計の枚のボタン表記は入力の種類で替える
 	Ui.onInputKindChanged(refreshHikei)
 	RunService.Heartbeat:Connect(refreshHogo)
-	-- タッチの配置では秘計の枚を隠す（左上へ移した撃破数の並びは GekihaHyoji、枠の位置と縮めるのは Ui.fitTouchLayout）
+	-- 操作ボタンを出している間は秘計の枚を隠し、タッチの配置で出していない間は左上へ収める（左上へ移した撃破数の並びは
+	-- GekihaHyoji、枠の位置と縮めるのは Ui.fitTouchLayout）
 	Ui.onTouchLayoutChanged(refreshHikei)
 	PartyClient.changed:Connect(refreshVisible)
 	Ui.onSafeAreaChanged(refreshVisible)

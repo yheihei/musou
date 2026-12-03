@@ -385,3 +385,149 @@ test(
 		expect(HikeiMai.sumiPopOf(nakami.sumi, 88, 56)).toBe(HikeiMai.SUMI_POP)
 	end
 )
+
+-- タッチの配置で操作ボタンを出していない間（#222 の PM判断 2026-12-03）の、PC の枚（キーの札つき）の並べ方。
+-- 画面の大きさ（安全な範囲）と、スマホの小さい画面か・タブレットかから、タッチの配置の秘計の枚の範囲（実際の画面のピクセル）と並べ方
+local function touchWakuAt(width: number, height: number, sumaho: boolean, tablet: boolean)
+	local layout = TouchLayout.compute(width, height, nil, sumaho, tablet)
+	local s = layout.scale
+	local ichi, ni = layout.hikei[1], layout.hikei[2]
+	local slotWidth, slotHeight, pitch = ichi.width * s, ichi.height * s, (ni.x - ichi.x) * s
+	return HikeiMai.touchWakuOf(slotWidth, slotHeight, pitch), slotWidth, slotHeight, pitch, layout
+end
+
+-- ゲームパッドをつないだスマホの横画面・狭い PC の窓・幅 1000 に満たないタブレット（名前, 幅, 高さ, スマホの小さい画面, タブレット）。
+-- 文字が読める下限に届く画面（安全な範囲が幅 566・高さ 324 以上）
+local BOTAN_NASHI: { { any } } = {
+	{ "iPhone 14（Studio の端末の模擬）", 749, 388, true, false },
+	{ "iPhone 14 Pro Max", 844, 390, true, false },
+	{ "狭い PC の窓", 900, 600, false, false },
+	{ "低い PC の窓", 1468, 479, false, false },
+	{ "幅 1000 に満たないタブレット", 960, 600, false, true },
+}
+
+test(
+	"操作ボタンの無いタッチの配置では、キーの札つきの枚を、タッチの配置の秘計の枚の範囲へ比を変えずに収める",
+	function()
+		for _, gamen in BOTAN_NASHI do
+			local where = gamen[1] :: string
+			local waku, slotWidth, slotHeight, pitch = touchWakuAt(gamen[2], gamen[3], gamen[4], gamen[5])
+			-- 枚は範囲からはみ出さず（縦横の比は UIScale の 1 つの倍率）、大きくはしない
+			if
+				HikeiMai.WIDTH * waku.scale > slotWidth + 1e-6
+				or HikeiMai.HEIGHT * waku.scale > slotHeight + 1e-6
+				or waku.scale > 1
+			then
+				error(`{where}: 枚（倍率 {waku.scale}）が範囲 {slotWidth}x{slotHeight} からはみ出す`)
+			end
+			-- 幅か高さのどちらかは範囲いっぱい（余計に縮めない）。縮めない画面は倍率 1
+			expect(
+				waku.scale == 1
+					or math.abs(HikeiMai.WIDTH * waku.scale - slotWidth) < 1e-6
+					or math.abs(HikeiMai.HEIGHT * waku.scale - slotHeight) < 1e-6
+			).toBe(true)
+			-- 枚の左端は、操作ボタンの枚の左端にそろう（枚どうしが重ならない）
+			expect(math.abs((HikeiMai.WIDTH + waku.aida) * waku.scale - pitch) < 1e-6).toBe(true)
+			expect(waku.aida >= 0).toBe(true)
+		end
+	end
+)
+
+test(
+	"操作ボタンの無いタッチの配置の枚は、キーの札（十字キーの表記）と名前が読める下限を下回らず、枚に収まる",
+	function()
+		local minText = Config.SmallScreen.MinTextSize
+		for _, gamen in BOTAN_NASHI do
+			local where = gamen[1] :: string
+			local waku = touchWakuAt(gamen[2], gamen[3], gamen[4], gamen[5])
+			-- 実際の画面での文字の大きさ
+			if waku.keySize * waku.scale < minText - 1e-6 or waku.nameSize * waku.scale < minText - 1e-6 then
+				error(
+					`{where}: 文字が読める下限より小さい（キー {waku.keySize}・名前 {waku.nameSize}・倍率 {waku.scale}）`
+				)
+			end
+			-- 文字を小さくはしない
+			expect(waku.keySize >= HikeiMai.KEY_SIZE and waku.nameSize >= HikeiMai.NAME_SIZE).toBe(true)
+			for slot, binding in InputMap.Hikei do
+				for _, key in { binding.labels.Keyboard, binding.labels.Gamepad } do
+					for _, name in names() do
+						local haichi = HikeiMai.haichiOf(key, name, waku.keySize, waku.nameSize)
+						if not (inside(haichi.key) and inside(haichi.name)) then
+							error(`{where}: {slot} 枚目の {name}（{key}）が枚からはみ出す`)
+						end
+						expect(overlaps(haichi.key, haichi.name)).toBe(false)
+						-- 文字は札と欄の幅と高さに入る
+						if
+							BattleStatus.textWidth(key, waku.keySize) > haichi.key.width
+							or BattleStatus.textWidth(HikeiMai.SUMI_TEXT, waku.keySize) > haichi.key.width
+							or BattleStatus.textWidth(name, waku.nameSize) > haichi.name.width
+							or waku.keySize > haichi.key.height
+							or waku.nameSize > haichi.name.height
+						then
+							error(`{where}: {slot} 枚目の {name}（{key}）の文字が札か欄からはみ出す`)
+						end
+					end
+				end
+			end
+		end
+		-- iPhone 14 の横画面（749x388。倍率 0.606）は、枚を 0.758 倍に縮め、キーの札の文字を 14 → 16、名前は 18 のまま
+		-- （実際の画面で 12.1 と 13.6 ピクセル）
+		local waku = touchWakuAt(749, 388, true, false)
+		expect(math.abs(waku.scale - 140 * (388 / 640) / 112) < 1e-9).toBe(true)
+		expect({ waku.keySize, waku.nameSize }).toEqual({ 16, 18 })
+		-- 縮めない画面（狭い PC の窓）は、PC の枚と同じ文字の大きさ
+		local pc = touchWakuAt(900, 600, false, false)
+		expect({ pc.scale, pc.keySize, pc.nameSize }).toEqual({ 1, HikeiMai.KEY_SIZE, HikeiMai.NAME_SIZE })
+		-- 文字の大きさを渡さない並び（PC の配置）は前のまま
+		expect(HikeiMai.haichiOf("十字キー左", "鬼神化", HikeiMai.KEY_SIZE, HikeiMai.NAME_SIZE)).toEqual(
+			HikeiMai.haichiOf("十字キー左", "鬼神化")
+		)
+		expect(HikeiMai.keyWidthOf("1", HikeiMai.KEY_SIZE)).toBe(HikeiMai.keyWidthOf("1"))
+	end
+)
+
+test(
+	"十字キーの表記が札に入る大きさで文字を止める（幅 566・高さ 324 に満たない画面だけ、キーの札の文字が読める下限を少し下回る）",
+	function()
+		local minText = Config.SmallScreen.MinTextSize
+		-- 境目の画面（戦闘の画面の倍率 0.506。枚の倍率 0.632）は下限に届く
+		local sakai = touchWakuAt(567, 324, true, false)
+		expect(sakai.keySize * sakai.scale >= minText).toBe(true)
+		-- 667x317（倍率 0.495）は、キーの札の文字が 19 で止まり、実際の画面で 11.7 ピクセル（下限 12 に 0.3 足りない）。
+		-- 名前は下限に届き、どの表記と名前も札と欄に入る
+		local hikui, slotWidth, slotHeight = touchWakuAt(667, 317, true, false)
+		expect(HikeiMai.WIDTH * hikui.scale <= slotWidth + 1e-6 and HikeiMai.HEIGHT * hikui.scale <= slotHeight + 1e-6).toBe(
+			true
+		)
+		expect(hikui.keySize).toBe(19)
+		expect(hikui.keySize * hikui.scale < minText and hikui.keySize * hikui.scale > minText - 0.3).toBe(true)
+		expect(hikui.nameSize * hikui.scale >= minText).toBe(true)
+		for _, binding in InputMap.Hikei do
+			for _, key in { binding.labels.Keyboard, binding.labels.Gamepad } do
+				for _, name in names() do
+					local haichi = HikeiMai.haichiOf(key, name, hikui.keySize, hikui.nameSize)
+					expect(inside(haichi.key) and inside(haichi.name)).toBe(true)
+					expect(BattleStatus.textWidth(key, hikui.keySize) <= haichi.key.width).toBe(true)
+					expect(BattleStatus.textWidth(name, hikui.nameSize) <= haichi.name.width).toBe(true)
+					-- 1 つ大きい文字だと、十字キーの表記は札に入らない
+					if key == binding.labels.Gamepad then
+						local okii = HikeiMai.haichiOf(key, name, hikui.keySize + 1, hikui.nameSize)
+						expect(BattleStatus.textWidth(key, hikui.keySize + 1) > okii.key.width).toBe(true)
+					end
+				end
+			end
+		end
+		-- 欄の高さを超える文字にはしない
+		local semai = HikeiMai.touchWakuOf(HikeiMai.WIDTH * 0.4, HikeiMai.HEIGHT, HikeiMai.WIDTH * 0.4 + 6)
+		expect(semai.keySize <= HikeiMai.haichiOf("1", "鬼神化").key.height).toBe(true)
+		expect(semai.nameSize <= HikeiMai.haichiOf("1", "鬼神化").name.height).toBe(true)
+		-- 大きさが決まる前（0）は縮めない
+		local zero = HikeiMai.touchWakuOf(0, 0, 0)
+		expect({ zero.scale, zero.keySize, zero.nameSize, zero.aida }).toEqual({
+			1,
+			HikeiMai.KEY_SIZE,
+			HikeiMai.NAME_SIZE,
+			0,
+		})
+	end
+)

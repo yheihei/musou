@@ -58,7 +58,7 @@
 --   Ui.shiraseKaiwaWaku で読む。足元に積む間は「タッチの配置でない・会話の枠なし」が返り、並びを縮めず、幅と件数は PC の値、
 --   置き場所は元の場所だけ）。下のタッチの配置の決まり（縮める・件数・幅・操作ボタンをよけて上へ移す・絞る・保持する・
 --   残す目標の枠と 2 段・退避の知らせをゆずる）は、帯にできない狭い画面のタッチの配置だけに残る
--- - タッチの配置（スマホの戦闘の操作ボタンを出している間）では、画面の大きさに合わせて並びごと縮める（Ui.fitTouchLayout）。
+-- - タッチの配置（スマホの戦闘の操作ボタンを出している間と、画面が小さい人の戦闘の画面。Ui.touchLayout の active）では、画面の大きさに合わせて並びごと縮める（Ui.fitTouchLayout）。
 --   ただし一番小さい文字（Detail の Ui.TextSize.Small）が読める下限（Config.luau の SmallScreen 節の MinTextSize）を
 --   下回るほどは縮めず（TouchLayout.hikeiNoticeScaleOf）、その分、出しておく件数を Config.luau の TouchControls 節の
 --   HikeiNoticeMax までにし、左の秘計の枚に近づく画面では幅を狭める（Ui.touchLayout の placement の hikeiNoticeWidth）。

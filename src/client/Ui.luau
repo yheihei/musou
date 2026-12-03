@@ -362,18 +362,22 @@ function Ui.label(labels: Labels, kind: InputKind?): string
 	return labels.Keyboard
 end
 
--- タッチの配置。タッチの操作ボタンを出している間（TouchControlsController が決める）は、戦闘の画面を
--- 同じ倍率で縮め、縮める前の大きさの画面に置いたように並べる（計算は ReplicatedStorage.Shared.TouchLayout）
+-- タッチの配置。タッチの操作ボタンを出している間と、画面が小さい人の戦闘の画面（TouchControlsController が
+-- Tanmatsu.hudTouchHaichiOf で決める。#222 の PM判断 2026-12-03）は、戦闘の画面を同じ倍率で縮め、縮める前の大きさの画面に
+-- 置いたように並べる（計算は ReplicatedStorage.Shared.TouchLayout）。操作ボタンを出しているか（botan）は別の値で、
+-- ゲームパッドをつないだスマホは active だけが true（操作ボタンの跡を空けたタッチの配置）
 export type TouchLayout = {
-	-- タッチの操作ボタンを出しているか
+	-- 戦闘の画面をタッチの配置にしているか（HUD の情報の枠・台詞・知らせ・固定札・墨帯の置き方はこれを読む）
 	active: boolean,
-	-- 戦闘の画面を縮める倍率。出していないときは 1
+	-- タッチの操作ボタンを出しているか（true なら active も true）。操作ボタンの枚が代わりに出るもの（HUD の秘計の枚）だけが読む
+	botan: boolean,
+	-- 戦闘の画面を縮める倍率。タッチの配置でないときは 1
 	scale: number,
-	-- 出しているときの配置（TouchLayout.compute の結果）。台詞と秘計の知らせは、ここから位置と倍率を読む
+	-- タッチの配置のときの配置（TouchLayout.compute の結果）。台詞と秘計の知らせは、ここから位置と倍率を読む
 	placement: TouchLayout.Layout?,
 }
 
-local touchLayout: TouchLayout = { active = false, scale = 1, placement = nil }
+local touchLayout: TouchLayout = { active = false, botan = false, scale = 1, placement = nil }
 local touchLayoutChanged = Instance.new("BindableEvent")
 
 -- 今のタッチの配置
@@ -384,25 +388,36 @@ end
 -- 今の画面の大きさで決めたタッチの配置（操作ボタンを出していない間も、TouchControlsController が決め直すたびに覚える）
 local touchKouho: TouchLayout.Layout? = nil
 
--- タッチで遊んでいる人の、今の画面のタッチの配置。操作ボタンを出していない間（決着の演出の勝利の会話）も返す。
--- 足元の帯を、戦闘中と同じ場所に置くために読む（KaiwaMado。本人 2026-11-30「中央下に統一してほしい」）。
--- タッチで遊んでいなければ nil（PC の置き方）
+-- 戦闘の画面をタッチの配置で見る人（タッチで遊んでいる人と、画面が小さい人。Tanmatsu.hudTouchHaichiOf）の、今の画面の
+-- タッチの配置。タッチの配置にしていない間（決着の演出の勝利の会話）も返す。足元の帯を、戦闘中と同じ場所に置くために読む
+-- （KaiwaMado。本人 2026-11-30「中央下に統一してほしい」）。どちらでもなければ nil（PC の置き方）
 function Ui.touchHaichi(): TouchLayout.Layout?
-	return touchLayout.placement or (if Ui.isTouchInput() then touchKouho else nil)
+	if touchLayout.placement then
+		return touchLayout.placement
+	end
+	return if Tanmatsu.hudTouchHaichiOf(Ui.isTouchInput(), Ui.isSmallScreen(), true) then touchKouho else nil
 end
 
--- タッチの配置を切り替える。placement は今の画面の大きさで決めた配置。TouchControlsController だけが呼ぶ
-function Ui.setTouchLayout(active: boolean, placement: TouchLayout.Layout)
+-- タッチの配置を切り替える。active は戦闘の画面をタッチの配置にするか、placement は今の画面の大きさで決めた配置、botan は
+-- タッチの操作ボタンを出しているか（出しているなら active も true で渡す）。TouchControlsController だけが呼ぶ
+function Ui.setTouchLayout(active: boolean, placement: TouchLayout.Layout, botan: boolean)
 	touchKouho = placement
 	local nextScale = if active then placement.scale else 1
 	local previous = touchLayout.placement
 	-- 同じ大きさでも、スマホの小さい画面かが変わって詳細の2段を置くか・固定札の置き場所か形が変われば、置き直す
 	-- （TouchLayout.sameHaichi。詳細の2段がどちらも無い画面でも、固定札を前の位置と形のまま残さない）
 	local samePlacement = not active or TouchLayout.sameHaichi(previous, placement)
-	if active == touchLayout.active and nextScale == touchLayout.scale and samePlacement then
+	-- 配置が同じでも、操作ボタンを出しているかが変われば知らせる（小さい画面でタッチとゲームパッドを替えたとき、HUD の秘計の
+	-- 枚を出す・隠すを替える）
+	if
+		active == touchLayout.active
+		and botan == touchLayout.botan
+		and nextScale == touchLayout.scale
+		and samePlacement
+	then
 		return
 	end
-	touchLayout = { active = active, scale = nextScale, placement = if active then placement else nil }
+	touchLayout = { active = active, botan = botan, scale = nextScale, placement = if active then placement else nil }
 	touchLayoutChanged:Fire()
 end
 
@@ -676,7 +691,7 @@ end
 -- 知らせの並び（HikeiNoticeController）が読むタッチの配置。足元に積む間は、タッチの配置を出していても出していない配置を返す
 -- （並びの倍率・幅・件数・置き場所の決め方を PC と同じにする。操作ボタンをよけて上へ移す・絞る・保持する決まりは使わない。
 -- 帯が操作ボタンやサムスティックに重なっても、位置と大きさを変えない）。帯にできない狭い画面は今のタッチの配置のまま
-local TOUCH_NASHI: TouchLayout = { active = false, scale = 1, placement = nil }
+local TOUCH_NASHI: TouchLayout = { active = false, botan = false, scale = 1, placement = nil }
 function Ui.shiraseTouchLayout(): TouchLayout
 	return if touchLayout.active and Ui.obiShiraseShita() then TOUCH_NASHI else touchLayout
 end

@@ -1,4 +1,5 @@
 --!strict
+local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local Tanmatsu = require("./Tanmatsu")
 local TouchControls = require("./TouchControls")
@@ -238,3 +239,96 @@ test("入室してすぐの入力の種類。スマホは最初のタッチの�
 	expect(Tanmatsu.shokiNyuryokuOf(true, nil, true, false)).toBe("Gamepad")
 	expect(Tanmatsu.shokiNyuryokuOf(true, "Touch", true, false)).toBe("Gamepad")
 end)
+
+-- 戦闘の HUD をタッチの配置にするか（#222 の PM判断 2026-12-03）。操作ボタンを出している × 画面が小さい × 戦闘の画面か
+local HUD_HYO: { { any } } = {
+	-- 操作ボタン, 画面が小さい, 戦闘の画面 → タッチの配置
+	{ true, true, true, true }, -- スマホ + タッチ
+	{ true, false, true, true }, -- タブレット + タッチ
+	{ false, true, true, true }, -- スマホ + ゲームパッド（操作ボタンの無いタッチの配置。この PM判断で替わった行）
+	{ false, false, true, false }, -- PC・タブレット + キーボード
+	-- 戦闘の画面でない間（ロビー・イベントシーン・決着・リザルト・待機中。操作ボタンは出ない）は、画面が小さくても前のまま
+	{ false, true, false, false },
+	{ false, false, false, false },
+}
+
+test(
+	"戦闘の HUD をタッチの配置にするのは、操作ボタンを出しているか、画面が小さい人の戦闘の画面",
+	function()
+		for _, gyo in HUD_HYO do
+			local kotae = Tanmatsu.hudTouchHaichiOf(gyo[1], gyo[2], gyo[3])
+			if kotae ~= gyo[4] then
+				error(
+					`操作ボタン {tostring(gyo[1])} × 小さい {tostring(gyo[2])} × 戦闘 {tostring(gyo[3])} が {tostring(
+						kotae
+					)}（表は {tostring(gyo[4])}）`
+				)
+			end
+		end
+	end
+)
+
+-- 端末 × 入力 × 安全な範囲の大きさの代表の行。操作ボタンを出すか（TouchControls.isShown。前はこれがタッチの配置の条件）と、
+-- タッチの配置にするか。前と同じ行は 2 つの答えが同じで、替わるのは「操作ボタン false・タッチの配置 true」の行だけ
+local DAIHYO: { { any } } = {
+	-- 名前, 端末, 入力, 幅, 高さ → 操作ボタン, タッチの配置
+	{ "PC の普通の窓", "Pc", "Keyboard", 1468, 686, false, false },
+	{ "PC + ゲームパッド", "Pc", "Gamepad", 1468, 686, false, false },
+	{ "スマホ + タッチ", "Sumaho", "Touch", 749, 388, true, true },
+	{ "タブレット + タッチ", "Tablet", "Touch", 1023, 768, true, true },
+	{ "タブレット + キーボード", "Tablet", "Keyboard", 1023, 768, false, false },
+	{ "タブレット + ゲームパッド", "Tablet", "Gamepad", 1023, 768, false, false },
+	-- 替わった行
+	{ "スマホ + ゲームパッド", "Sumaho", "Gamepad", 749, 388, false, true },
+	{ "スマホ + キーボード", "Sumaho", "Keyboard", 749, 388, false, true },
+	{ "狭い PC の窓", "Pc", "Keyboard", 900, 600, false, true },
+	{ "低い PC の窓", "Pc", "Gamepad", 1468, 479, false, true },
+	{ "幅 1000 に満たないタブレット + キーボード", "Tablet", "Keyboard", 960, 600, false, true },
+}
+
+test(
+	"端末 × 入力の代表の行で、操作ボタンを出すかは前のまま、タッチの配置は小さい画面にも広がる",
+	function()
+		for _, gyo in DAIHYO do
+			local device = deviceOf(gyo[2] :: Tanmatsu3, gyo[3] :: TouchControls.InputKind)
+			local chiisai = Tanmatsu.chiisaiOf(gyo[4], gyo[5])
+			for _, bamen in
+				{
+					{ "Battle", false, false, true },
+					{ "Battle", true, false, false },
+					{ "Battle", false, true, false },
+					{ "Lobby", false, false, false },
+					{ "Result", false, false, false },
+				} :: { { any } }
+			do
+				local sento = BattleStatus.isVisible(bamen[1], bamen[2], bamen[3])
+				expect(sento).toBe(bamen[4])
+				local botan = TouchControls.isShown("Auto", device, bamen[1], bamen[2], bamen[3])
+				local haichi = Tanmatsu.hudTouchHaichiOf(botan, chiisai, sento)
+				-- 操作ボタンを出す条件は、タッチで操作している人の戦闘の画面のまま
+				expect(botan).toBe(sento and Tanmatsu.touchSosaOf("Auto", device))
+				if botan ~= (sento and gyo[6]) or haichi ~= (sento and gyo[7]) then
+					error(
+						`{gyo[1]}（{bamen[1]}）が 操作ボタン {tostring(botan)}・タッチの配置 {tostring(
+							haichi
+						)}（表は {tostring(gyo[6])}・{tostring(gyo[7])}）`
+					)
+				end
+				-- 操作ボタンを出していれば、いつもタッチの配置（操作ボタンだけが PC の配置に出ることは無い）
+				if botan then
+					expect(haichi).toBe(true)
+				end
+			end
+		end
+	end
+)
+
+test(
+	"足元の帯の置き場所（フェーズを問わない）は、タッチで操作している人と画面が小さい人がタッチの配置",
+	function()
+		-- Ui.touchHaichi は、botan にタッチで操作しているか、sento に true を渡す
+		expect(Tanmatsu.hudTouchHaichiOf(true, false, true)).toBe(true)
+		expect(Tanmatsu.hudTouchHaichiOf(false, true, true)).toBe(true)
+		expect(Tanmatsu.hudTouchHaichiOf(false, false, true)).toBe(false)
+	end
+)

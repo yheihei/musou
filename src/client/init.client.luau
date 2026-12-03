@@ -140,7 +140,7 @@ MokuhyoHikariController.start()
 HikeiHakkaController.start()
 -- 爆破罠の爆発の現地の演出（爆発の中心の閃光・広がる輪・墨の煙）。爆発した瞬間に出撃メンバー全員に届き、戦場の中にだけ描く
 BakuhatsuController.start()
--- スマホの戦闘の操作ボタン。出している間は戦闘の画面をタッチの配置にする（Ui.setTouchLayout）
+-- スマホの戦闘の操作ボタン。出している間と、画面が小さい人の戦闘の画面はタッチの配置にする（Ui.setTouchLayout）
 TouchControlsController.start()
 -- BGM は PartyState と StageResult から場面を決めて流す。曲の読み込みは BgmController が別スレッドで行う
 BgmController.start()

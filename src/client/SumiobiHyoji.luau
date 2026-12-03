@@ -620,8 +620,9 @@ local function setsumeiTakasaOf(bun: string, s: number, haba: number): number
 	return TextService:GetTextSize(bun, s, Ui.Font.Bold, Vector2.new(haba, 8192)).Y
 end
 
--- 操作ボタンを出している配置（okibaAt と同じ判定。Ui.setTouchLayout の active は、TouchControlsController が操作ボタンを
--- 出しているかで決める）なら、その配置の結果。操作ボタンの無い PC の配置は nil
+-- タッチの配置（okibaAt と同じ判定。Ui.touchLayout の active。操作ボタンを出している間と、画面が小さい人の戦闘の画面。
+-- 後者は操作ボタンを出していないが、配置は同じなので操作ボタンの範囲を避けたままにする。#222 の PM判断 2026-12-03）なら、
+-- その配置の結果。PC の配置は nil
 local function touchPlacement()
 	local layout = Ui.touchLayout()
 	return if layout.active then layout.placement else nil

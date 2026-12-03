@@ -11,6 +11,11 @@
 --   キーボードとマウスやゲームパッドに切り替えたら消す。Player の Attribute の TouchControls（窓口の SetTouchControls）で強制できる
 -- - 出している間は Ui.setTouchLayout でタッチの配置にする（戦闘の画面を画面の大きさに合わせて縮め、
 --   HUD の秘計の枚を隠し、撃破数を左上へ移す。台詞と秘計の知らせは配置の位置と倍率に置く）
+-- - 操作ボタンを出していなくても、画面が小さい人（Ui.isSmallScreen）の戦闘の画面はタッチの配置にする（#222 の PM判断 2026-12-03。
+--   条件は Tanmatsu.hudTouchHaichiOf。ゲームパッドをつないだスマホで、PC の配置のまま体力の枠・秘計の枠・ミニマップが重なった）。
+--   操作ボタンを出す条件は変えない（タッチで操作している人だけ）ので、この間は操作ボタンの跡を空けたタッチの配置になり、
+--   秘計の枚は HUD がキーの札つきで左上の同じ場所に出す（HUDController。Ui.touchLayout の botan が false）。確認用に、
+--   PlayerGui.TouchControls の Attribute の HudTouch（タッチの配置にしているか）に書く
 -- - 端末と入力の 4 つの問い（#222 の PM判断 2026-12-02。一覧は ReplicatedStorage.Shared.Tanmatsu の頭）のうち、端末の様子で決まる
 --   2 つをここで決めて Ui に知らせる。タッチで操作しているか（フェーズを問わない。Tanmatsu.touchSosaOf）は Ui.setTouchInput
 --   （イベントシーンのスキップのボタンの置き方など、戦闘の外の画面が使う）、重い端末か（Tanmatsu.omoiOf。サーバーへ知らせる
@@ -73,6 +78,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DaiEnshutsu = require(ReplicatedStorage.Shared.DaiEnshutsu)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
@@ -555,11 +561,16 @@ local function placeHikei(view: View, rect: TouchLayout.Rect, layout: TouchLayou
 end
 
 -- 画面の大きさから配置を決めてボタンを置き、配置を返す。sumaho（スマホの小さい画面）なら、配置に詳細の2段を置かない。
--- tablet（タブレット）なら、配置に詳細の2段を置かず、秘計の枚を小さい枚にする
-local function applyLayout(sumaho: boolean, tablet: boolean): TouchLayout.Layout
-	-- 窓口の SetScreenSize の仮の大きさがあれば、その大きさの倍率と配置にする（Studio で狭い画面を確かめる用。#178）
+-- tablet（タブレット）なら、配置に詳細の2段を置かず、秘計の枚を小さい枚にする。botan は、操作ボタンを出すか
+-- （出さない間は、操作ボタンが収まらない画面の警告を出さない。狭い PC の窓をキーボードで遊ぶ人に、出していないボタンの
+-- 警告を出さない）
+local function applyLayout(sumaho: boolean, tablet: boolean, botan: boolean): TouchLayout.Layout
+	-- 窓口の SetScreenSize の仮の大きさがあれば、その大きさの倍率と配置にする（Studio で狭い画面を確かめる用。#178）。
+	-- 無ければ安全な範囲の実際の大きさ（Ui.realSafeAreaSize。この画面（screen）と同じ作りの、いつも出している測る用の
+	-- ScreenGui）。この画面の AbsoluteSize は、操作ボタンを出していない間は実際の大きさにならないので使わない（操作ボタンを
+	-- 出さないままタッチの配置にする、ゲームパッドをつないだスマホの配置が、別の大きさで決まらないように。#222）
 	local giji = player:GetAttribute(SmallScreen.SIZE_ATTRIBUTE)
-	local size = if typeof(giji) == "Vector2" then giji else screen.AbsoluteSize
+	local size = if typeof(giji) == "Vector2" then giji else Ui.realSafeAreaSize()
 	local layout = TouchLayout.compute(size.X, size.Y, nil, sumaho, tablet)
 	ougiMode = if layout.tabletBotan then "Tap" else "Oshi"
 	local p = Config.TouchControls
@@ -584,7 +595,7 @@ local function applyLayout(sumaho: boolean, tablet: boolean): TouchLayout.Layout
 		card.sumiPop = HikeiMai.sumiPopOf(sumi, w, h)
 	end
 	screen:SetAttribute("HikeiChiisai", layout.hikeiChiisai)
-	if not layout.fits and size.X > 0 and size.Y > 0 and warnedSize ~= size then
+	if botan and not layout.fits and size.X > 0 and size.Y > 0 and warnedSize ~= size then
 		warnedSize = size
 		warn(`TouchControlsController: タッチの操作ボタンが画面（{size.X}x{size.Y}）に収まらない`)
 	end
@@ -637,7 +648,8 @@ local function hokokuTanmatsu(omoi: boolean)
 	remote:FireServer(nil, nil, nil, nil, kind)
 end
 
--- 出すかを決め直し、出すならボタンを置き直してタッチの配置にする。タッチで遊んでいるか（フェーズを問わない）も
+-- 出すかを決め直し、出すならボタンを置き直してタッチの配置にする。出さなくても、画面が小さい人の戦闘の画面はタッチの配置に
+-- する（Tanmatsu.hudTouchHaichiOf。#222 の PM判断 2026-12-03）。タッチで遊んでいるか（フェーズを問わない）も
 -- Ui.setTouchInput で知らせる（イベントシーンのスキップのボタンなど、戦闘の外の画面が使う）。
 -- スマホの小さい画面か（SmallScreen.isSumaho。タッチの端末で、安全な範囲の実際の大きさの短い辺が 480 未満）も決め、配置に使い、
 -- Ui.setSumaho で知らせる（#119 の PM判断 2026-10-24 13:41。ミニマップの下の詳細の2段を出さない。ゲームパッドに切り替えて
@@ -650,13 +662,13 @@ local function refresh()
 	local me = PartyClient.me()
 	local mode = TouchControls.modeOf(player:GetAttribute(TouchControls.ATTRIBUTE))
 	local device = deviceOf()
-	local shown = TouchControls.isShown(
-		mode,
-		device,
-		if state then state.phase else nil,
-		me == nil or me.waiting,
-		EventSceneController.isPlaying()
-	)
+	local phase = if state then state.phase else nil
+	local waiting = me == nil or me.waiting
+	local playing = EventSceneController.isPlaying()
+	local shown = TouchControls.isShown(mode, device, phase, waiting, playing)
+	-- 戦闘の画面をタッチの配置にするか。操作ボタンを出している間と、画面が小さい人の戦闘の画面（戦況を出す条件と同じ）。
+	-- 画面が小さいかは窓口の SetScreenSize の仮の大きさも読む（Ui.isSmallScreen）
+	local haichi = Tanmatsu.hudTouchHaichiOf(shown, Ui.isSmallScreen(), BattleStatus.isVisible(phase, waiting, playing))
 	-- 大きさは安全な範囲の実際の大きさ（Ui.realSafeAreaSize。いつも出している測る用の ScreenGui）。この画面（screen）の
 	-- AbsoluteSize は、操作ボタンを 1 度も出していない間（最初からゲームパッドで遊ぶスマホ）は実際の大きさにならず、
 	-- スマホの小さい画面がタブレットと判断された（2026-12-02 の Studio の端末の模擬。iphone_14 で 706x600 のまま。#222）
@@ -680,14 +692,15 @@ local function refresh()
 	Ui.setOmoiTanmatsu(omoi)
 	hokokuTanmatsu(omoi)
 	screen:SetAttribute("DisplaySize", device.displaySize)
-	local layout = applyLayout(sumaho, tablet)
+	screen:SetAttribute("HudTouch", haichi)
+	local layout = applyLayout(sumaho, tablet, shown)
 	if not shown then
 		releaseAll()
 	end
 	screen.Enabled = shown
 	applyJump(shown, layout)
 	Ui.setTouchInput(Tanmatsu.touchSosaOf(mode, device))
-	Ui.setTouchLayout(shown, layout)
+	Ui.setTouchLayout(haichi, layout, shown)
 	Ui.setSumaho(sumaho)
 	Ui.setTablet(tablet)
 end
