@@ -10,6 +10,7 @@
 local Characters = require("./Characters")
 local Config = require("./Config")
 local Gun = require("./Gun")
+local Heiki = require("./Heiki")
 local PartySize = require("./PartySize")
 local Heitansen = require("./Heitansen")
 local Hikei = require("./Hikei")
@@ -58,6 +59,11 @@ export type Butai = {
 	-- 無い拠点 = ほかの戦線の拠点へ向かわない。Hoshin.luau の sensenOf）。部隊を失った上忍も同じ並びで動く。並びのある部隊は
 	-- 優先の攻略目標（yusen）を見ないので、両方書くなら yusen は並びの先頭と同じ拠点にする。省くと今までどおり
 	sensen: { string }?,
+	-- 壊しに行く攻城兵器の ID（#244 の PM判断 2026-12-03 17:10。Heiki.luau のそのステージの表）。攻略の部隊だけに書ける。書くと、
+	-- その兵器が出て守られている間は、ほかの判断（孤立・撤退・戦線・攻略）より先に、兵器の場所へまっすぐ向かう（Hoshin.luau の
+	-- 「兵器」）。兵器が出ていない間（出る前・働いた後・壊されて出し直しを待つ間）は、今までどおりの判断。兵器へのダメージは、
+	-- この欄を書いた部隊の兵数で決まる（Heiki.damageOf）。省くと今までどおり
+	heiki: string?,
 	-- 開始時は戦場に出さず、段階の目標の効果（Dankai.luau の koka の Shutsugen）で出す部隊か（#159 の PM判断 2026-11-20）。
 	-- 率いる上忍も一緒に待ち、出すときに配置の拠点へ現れる。省くと開始時からいる
 	machi: boolean?,
@@ -694,6 +700,7 @@ definitions.Iga2Shin = {
 -- - 味方の 7 人は本陣から攻略で出て、戦線ごとの最初の目標（西の竹林・前線の陣・東の沢）へ向かう。落とした後は、戦線の
 --   攻める先の並び（sensen。下の IGA3_SENSEN_*）の次の拠点へ進み、たどれない間は自分の戦線の一番先の拠点で待つ。
 --   首領ハヤテは本陣にとどまり、直属の兵は本陣の守備
+-- - 3 段の攻城兵器（#244。投石機・衝車・火矢台。表は Heiki.luau）は、門の前の将 3 人の部隊（heiki）が壊しに来る
 -- - 敵軍の総大将の岩爺は本丸、咲耶は東曲輪で、どちらも防衛の部隊を率いる。於兎・宇迦（奇襲）と門の前の将 3 人は待つ部隊で、
 --   段の効果で門の外の拠点（竹林・沢・前線の陣）に出る。方針は攻略（伊賀2 の追手と同じ出し方）: 出た拠点が味方軍に
 --   落ちていれば、その場で攻めて取り返しにかかる。まだ敵軍の拠点なら、そこから連合の本陣へ攻め上がる（道の途中で味方の
@@ -839,7 +846,8 @@ definitions.Iga3 = {
 			machi = true,
 			saikiNashi = true,
 		},
-		-- 3 段の門の前の将（奇襲の 2 人を倒したら、搦手門・大手門・水門の外の拠点に出る）
+		-- 3 段の門の前の将（奇襲の 2 人を倒したら、搦手門・大手門・水門の外の拠点に出る）。攻城兵器を壊しに来る隊（#244。
+		-- 搦手番 → 投石機、大手番 → 衝車、水門番 → 火矢台。兵器が出て守られている間は、兵器の場所へ向かう）
 		{
 			id = "TekiBan1",
 			gun = "Tekigun",
@@ -848,6 +856,7 @@ definitions.Iga3 = {
 			kyoten = "NishiTake",
 			machi = true,
 			saikiNashi = true,
+			heiki = "Tosekiki",
 		},
 		{
 			id = "TekiBan2",
@@ -857,6 +866,7 @@ definitions.Iga3 = {
 			kyoten = "ZensenJin",
 			machi = true,
 			saikiNashi = true,
+			heiki = "Shosha",
 		},
 		{
 			id = "TekiBan3",
@@ -866,6 +876,7 @@ definitions.Iga3 = {
 			kyoten = "HigashiSawa",
 			machi = true,
 			saikiNashi = true,
+			heiki = "Hiyadai",
 		},
 	},
 	shikenMejirushi = {
@@ -920,7 +931,7 @@ definitions.Iga3 = {
 		rakusekiChiten = {},
 		daikakeiChiiki = {},
 		mon = {
-			-- 三の丸の南の線に 3 つ並べる（1 枚の壁に口が 3 つ）。3 段の門の前の将 3 人を倒すと 3 つとも開く
+			-- 三の丸の南の線に 3 つ並べる（1 枚の壁に口が 3 つ）。3 段の攻城兵器が働くと、その兵器の門が開く（#244。Heiki.luau）
 			{
 				id = "KarameteMon",
 				x = -240,
@@ -1510,6 +1521,21 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 				table.insert(
 					problems,
 					`部隊 {butai.id} の yusenTodomaru は、戦線（sensen）のある部隊に書けない`
+				)
+			end
+		end
+		local heiki = butai.heiki
+		if heiki then
+			if butai.hoshin ~= "Koryaku" then
+				table.insert(problems, `部隊 {butai.id} の兵器（heiki）は攻略の部隊にしか書けない`)
+			end
+			if not Heiki.get(haichi.stageId, heiki) then
+				table.insert(problems, `部隊 {butai.id} の兵器（heiki）{heiki} が兵器の表に無い`)
+			end
+			if butai.yusenTodomaru then
+				table.insert(
+					problems,
+					`部隊 {butai.id} の yusenTodomaru は、兵器（heiki）のある部隊に書けない`
 				)
 			end
 		end

@@ -1162,6 +1162,127 @@ test(
 )
 
 test(
+	"攻城兵器の段（HeikiZenin。#244）は、挙げた兵器が全部働いたら済む。将の撃破や拠点の制圧では済まず、順は問わない",
+	function()
+		local teigi: Dankai.Teigi = {
+			dan = {
+				{
+					id = "Kojo",
+					mokuhyo = "DankaiMihonShurai",
+					joken = { shurui = "HeikiZenin", heikiList = { "Tosekiki", "Shosha" } },
+				},
+				{
+					id = "Ato",
+					mokuhyo = "DankaiMihonKyushutsu",
+					joken = { shurui = "JoninGekiha", jonin = "KariSakuya" },
+				},
+			},
+			shori = "Dasshutsu",
+		}
+		teigiDe(teigi, function()
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			expect(state.heiki).toEqual({})
+			expect(Dankai.susumu(state, true).sunda).toEqual({})
+			expect(Dankai.nokoriOf(state)).toEqual({ "Tosekiki", "Shosha" })
+			Dankai.okiru(state, "KariSakuya")
+			Dankai.seiatsu(state, "Toride4")
+			expect(Dankai.susumu(state, true).sunda).toEqual({})
+			Dankai.hataraita(state, "Shosha")
+			expect(Dankai.susumu(state, false).sunda).toEqual({})
+			expect(Dankai.nokoriOf(state)).toEqual({ "Tosekiki" })
+			-- 同じ兵器が 2 度働いても数は増えない
+			Dankai.hataraita(state, "Shosha")
+			expect(Dankai.susumu(state, false).sunda).toEqual({})
+			Dankai.hataraita(state, "Tosekiki")
+			-- 続く段（番の前に倒した将）もそのまま済む
+			expect(Dankai.susumu(state, false).sunda).toEqual({ "Kojo", "Ato" })
+			expect(Dankai.nokoriOf(state)).toEqual({})
+			expect(Dankai.taishoListOf(state)).toEqual({})
+		end)
+		-- 窓口で飛ばす（tobasu）と、働いた記録を書かずに 1 つ進む
+		teigiDe(teigi, function()
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			expect(Dankai.tobasu(state).sunda).toEqual({ "Kojo" })
+			expect(state.heiki).toEqual({})
+		end)
+	end
+)
+
+test(
+	"表の検査は、攻城兵器の段の、兵器の表に無い兵器・出る段の違う兵器・空の並び・2 つある兵器と、ほかの条件に書いた兵器の欄を見つける（#244）",
+	function()
+		local function kensa(stageId: string, teigi: Dankai.Teigi): { string }
+			local function kari<T>(fn: (stageId: string) -> T): (stageId: string) -> T
+				return function(id)
+					return fn(if id == stageId then "Iga2Shin" else id)
+				end
+			end
+			local problems: { string } = {}
+			local moto = Dankai.definitions[stageId]
+			Dankai.definitions[stageId] = teigi
+			local ok, err = pcall(function()
+				problems = Dankai.check(
+					kari(joninOf),
+					kari(kyotenOf),
+					function()
+						return true
+					end,
+					Shohai.isVictory,
+					kari(monOf),
+					kari(machiOf),
+					function(id)
+						return Characters.get(id) ~= nil
+					end
+				)
+			end)
+			Dankai.definitions[stageId] = moto
+			if not ok then
+				error(err, 0)
+			end
+			return problems
+		end
+		local function mihon(heikiList: { string }?, shurui: any): Dankai.Teigi
+			return {
+				dan = {
+					{
+						id = "Heiki",
+						mokuhyo = "DankaiMihonShurai",
+						joken = { shurui = shurui, heikiList = heikiList, jonin = "KariSakuya" },
+					},
+				},
+				shori = "Dasshutsu",
+			}
+		end
+		-- 兵器の表の無いステージ ID では、どの兵器も表に無い
+		expect(
+			table.find(
+				kensa(MIHON_ID, mihon({ "Shosha" }, "HeikiZenin")),
+				`{MIHON_ID} の段 Heiki の兵器 Shosha が兵器の表に無い`
+			) ~= nil
+		).toBe(true)
+		expect(
+			table.find(kensa(MIHON_ID, mihon({}, "HeikiZenin")), `{MIHON_ID} の段 Heiki の兵器が無い`) ~= nil
+		).toBe(true)
+		expect(
+			table.find(kensa(MIHON_ID, mihon(nil, "HeikiZenin")), `{MIHON_ID} の段 Heiki の兵器が無い`) ~= nil
+		).toBe(true)
+		expect(
+			table.find(
+				kensa(MIHON_ID, mihon({ "Shosha" }, "JoninGekiha")),
+				`{MIHON_ID} の段 Heiki の兵器の欄は、攻城兵器の条件にだけ書く`
+			) ~= nil
+		).toBe(true)
+		-- 伊賀3 の表の兵器でも、出る段（Kojo）と違う段に書けば誤り。同じ兵器を 2 つ書いても誤り
+		local chigau = kensa("Iga3", mihon({ "Shosha", "Shosha" }, "HeikiZenin"))
+		expect(Dankai.get("Iga3") ~= nil and #(Dankai.get("Iga3") :: Dankai.Teigi).dan == 6).toBe(true)
+		expect(
+			table.find(chigau, "Iga3 の段 Heiki の兵器 Shosha の出る段 Kojo が、この段でない") ~= nil
+		).toBe(true)
+		expect(table.find(chigau, "Iga3 の段 Heiki の兵器 Shosha が2つある") ~= nil).toBe(true)
+	end
+)
+
+test(
 	"前の出会いの撃破では、後の出会いの段は済まない（同じ人物でも ID が別）",
 	function()
 		local state = shin()

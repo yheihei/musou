@@ -17,6 +17,7 @@
 -- - 制圧の段の番の間に拠点を 1 つ初めて落として残りがあるときは、同じ指示をもう 1 回送って残りを示し直す
 --   （Dankai.shimeshiNaosuOf。記録は MokuhyoNaoshi）
 -- - 味方軍の拠点の制圧（KyotenService.seiatsu）も覚える（制圧の段。#159 の PM判断 2026-11-20）
+-- - 攻城兵器が働いたこと（heikiHataraita。#244。HeikiService が知らせる）も覚える（攻城兵器の段 HeikiZenin）
 -- - 段が済んだら、表の効果（koka）を済んだ順に起こす。門の開け閉めは MonService、待っている部隊の出現は
 --   ButaiService.dasuMachi → GundanService.dasuMachi（帳簿）→ JoninService.tochaku（率いる上忍）の順。起こした後に
 --   sunda（ステージ ID、段 ID）で知らせる（TsuijuService が付いてくる人物を動かす）
@@ -228,6 +229,20 @@ local function hyoka(kyosei: boolean?)
 	end
 end
 
+-- 攻城兵器 heikiId が働いた（#244。HeikiService が、兵器の働き = 門を開けるなどを起こした後に呼ぶ）。覚えて、済んだ段を進める
+-- （攻城兵器の段 HeikiZenin）。段階の目標の無いステージとロビーでは何もしない
+function DankaiService.heikiHataraita(heikiId: string)
+	local current = state
+	if not current then
+		return
+	end
+	Dankai.hataraita(current, heikiId)
+	nokosu("Heiki", heikiId)
+	hyoka()
+	-- 段が進まなくても、働いた兵器の戦線の拠点を今の段の対象から外す
+	publish()
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpDankai",
@@ -250,6 +265,11 @@ local function registerDebugCommands()
 				table.insert(seiatsu, id)
 			end
 			table.sort(seiatsu)
+			local heiki = {}
+			for id in current.heiki do
+				table.insert(heiki, id)
+			end
+			table.sort(heiki)
 			local kyoten = Dankai.totatsuOf(current)
 			local center = if kyoten then KyotenService.centerOf(kyoten) else nil
 			local kyori = {}
@@ -277,6 +297,8 @@ local function registerDebugCommands()
 				owari = Dankai.owatta(current),
 				gekiha = gekiha,
 				seiatsu = seiatsu,
+				-- 働いた攻城兵器（#244。攻城兵器の段の nokori は、まだ働いていない兵器の ID、taisho はその戦線の拠点）
+				heiki = heiki,
 				nokori = Dankai.nokoriOf(current),
 				-- 今の番が制圧の段のとき、あといくつ落とせば済むか（#246。数の欄のある段は nokori の数より少ない。ほかの段は出ない）
 				seiatsuAto = Dankai.seiatsuAtoOf(current),

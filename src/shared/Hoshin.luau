@@ -27,6 +27,10 @@
 --   ある、落石）は、並びの中の、たどれる自分の軍の拠点のうち一番先（並びの後ろ）の拠点で待つ（理由は守備・帰還。担当の拠点
 --   = 本陣へ戻らず、ほかの戦線の拠点へも向かわない）。待つ拠点も無ければ、今までどおり担当の拠点へ戻る。孤立・撤退は
 --   今までどおり先に見る。並びのある部隊は優先の攻略目標（yusen）を見ない（外しもしない）。決めるのは sensenOf
+-- - 兵器（部隊の heiki。配置の Haichi.luau の heiki の攻城兵器が出て守られている間だけ、HoshinService がその場所を渡す。#244 の
+--   PM判断 2026-12-03 17:10）。攻略の部隊は、ほかのどの判断（とどまる・孤立・撤退・戦線・攻略）より先に、兵器の場所へまっすぐ
+--   向かう（判断は相手の部隊を迎え撃つのと同じ Butai で、相手の部隊 butai は無く、位置 position だけ。理由は攻略 Koryaku）。
+--   場所を渡されない間（兵器が出ていない・働いた・壊されて待っている）は、今までどおりの判断。決めるのは heikiOf
 -- - 防衛・救援の部隊の担当の拠点を相手の軍に取られたら、取り返しに向かう（奪回 Dakkai。#102 の PM判断 2026-10-28 09:45 の1。
 --   decideDakkai）。たどれる間は担当の拠点へ向かい、中にとどまって落とすまで攻める（取られた拠点へ「帰還」「守備」と書かない。
 --   防衛は取られた拠点のそばの相手を迎え撃たず、救援は救援が要る拠点があればそちらが先）。攻略の部隊と同じ兵站の決まり
@@ -275,6 +279,9 @@ export type Butai = {
 	todomaru: boolean?,
 	-- 戦線の攻める先の並び（攻略の部隊だけ。配置の sensen。#243）。書いていない部隊は nil で、今までどおりの選び方
 	sensen: { string }?,
+	-- 壊しに行く攻城兵器の場所（攻略の部隊だけ。配置の heiki の兵器が出て守られている間だけ渡す。#244）。渡さない間は nil で、
+	-- 今までどおりの選び方
+	heiki: Point?,
 	-- 今の位置から、自分の軍を止める落石の岩を越えずに向かえる拠点と道のり（上忍の hashi。道の障壁の計算 MichiShoheki.hashiOf で
 	-- 求める。部隊は渡さず、iwa から道に沿って求める）
 	hashi: { [string]: number }?,
@@ -1576,6 +1583,17 @@ function Hoshin.sensenOf(butai: Butai, kyotenList: { Kyoten }, reach: { [string]
 	return { saki = saki, tadoreru = false, machi = machi }
 end
 
+-- 攻略の部隊の、壊しに行く攻城兵器への判断（#244 の PM判断 2026-12-03 17:10）。兵器の場所（butai.heiki）を渡されていない部隊と、
+-- 攻略でない部隊は nil（今までどおりの判断）。渡されていれば、兵器の場所へまっすぐ向かう（迎え撃ちと同じ Butai の判断で、
+-- 相手の部隊は無い。理由は攻略）。着いた後も同じ判断を返し、部隊は兵器の場所にとどまる
+function Hoshin.heikiOf(butai: Butai): Decision?
+	local heiki = butai.heiki
+	if not heiki or butai.hoshin ~= "Koryaku" then
+		return nil
+	end
+	return { kind = "Butai", butai = nil, position = { x = heiki.x, z = heiki.z }, riyu = "Koryaku" }
+end
+
 -- 部隊の今の位置から測った、戦線の攻める先と待つ拠点（判断 decide と同じ道のりで sensenOf を引く。窓口の DumpHoshin が今の値を
 -- 読むのに使う）。並びの無い部隊は nil
 function Hoshin.sensenImaOf(butai: Butai, kyotenList: { Kyoten }, tsunagariList: { Tsunagari }): Sensen?
@@ -1597,6 +1615,12 @@ function Hoshin.decide(
 	local byId = indexById(kyotenList)
 	local reach = reachOf(butai, kyotenList, tsunagariList)
 	local opponent = Gun.opponentOf(butai.gun)
+
+	-- 壊しに行く攻城兵器が出て守られている間は、ほかの判断より先に兵器の場所へ向かう（#244）
+	local heiki = Hoshin.heikiOf(butai)
+	if heiki then
+		return heiki
+	end
 
 	-- 優先の攻略目標にとどまる攻略の部隊（todomaru。#159 の本人の依頼 2026-11-24。伊賀2 の新しい配置の最初の咲耶と狐白）は、
 	-- 孤立・撤退・突破を判断せず、落とした後も yusen の拠点を目指してとどまる（後方の拠点を取られても、離れた拠点を攻めている

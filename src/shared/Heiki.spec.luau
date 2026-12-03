@@ -1,0 +1,384 @@
+--!strict
+-- 攻城兵器（#244 の PM判断 2026-12-03 17:10）の状態の移りとダメージの計算、兵器の表を確かめる
+local Config = require("./Config")
+local Dankai = require("./Dankai")
+local Haichi = require("./Haichi")
+local Heiki = require("./Heiki")
+local Hoshin = require("./Hoshin")
+local Shiki = require("./Shiki")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+-- 検査用の値（Config の値を変えても、移り方の検査は変わらない）
+local PARAMS: Heiki.Params = {
+	Interval = 1,
+	MamoruByo = 60,
+	DashiNaoshiByo = 60,
+	MaxTaikyu = 1000,
+	KogekiKyori = 30,
+	DamagePerHei = 0.5,
+	KosenBairitsu = 0,
+	KikiRate = 0.5,
+	ShikiMamotta = 15,
+	ShikiKowasareta = 25,
+	HatarakiShikiSage = { Mihon = { Hiyadai = 20 } },
+}
+
+local function nyuryoku(ban: boolean, kyotenMikata: boolean, damage: number?): Heiki.Nyuryoku
+	return { ban = ban, kyotenMikata = kyotenMikata, damage = damage or 0 }
+end
+
+-- state を秒 byo だけ、1 秒ずつ進める。起きた出来事を順に返す
+local function susumeru(state: Heiki.State, byo: number, input: Heiki.Nyuryoku): { Heiki.Dekigoto }
+	local result: { Heiki.Dekigoto } = {}
+	for _ = 1, byo do
+		for _, dekigoto in Heiki.susumu(state, 1, input, PARAMS) do
+			table.insert(result, dekigoto)
+		end
+	end
+	return result
+end
+
+local function kyotenOf(stageId: string): { [string]: boolean }?
+	local haichi = Haichi.get(stageId)
+	if not haichi then
+		return nil
+	end
+	local result = {}
+	for _, kyoten in haichi.kyoten do
+		result[kyoten.id] = true
+	end
+	return result
+end
+
+local function monOf(stageId: string): { [string]: boolean }?
+	local haichi = Haichi.get(stageId)
+	local result = {}
+	for _, mon in if haichi and haichi.shikenMejirushi then haichi.shikenMejirushi.mon or {} else {} do
+		result[mon.id] = true
+	end
+	return result
+end
+
+local function danOf(stageId: string): { [string]: boolean }?
+	local teigi = Dankai.get(stageId)
+	if not teigi then
+		return nil
+	end
+	local result = {}
+	for _, dan in teigi.dan do
+		result[dan.id] = true
+	end
+	return result
+end
+
+test("段の番の前と、手前の拠点が味方軍のものでない間は出ない", function()
+	local state = Heiki.new("Shosha")
+	expect(state.jotai).toBe("Machi")
+	expect(susumeru(state, 5, nyuryoku(false, true))).toEqual({})
+	expect(state.jotai).toBe("Machi")
+	expect(susumeru(state, 5, nyuryoku(true, false))).toEqual({})
+	expect(state.jotai).toBe("Machi")
+	expect(Heiki.nerauKa(state)).toBe(false)
+	expect(Heiki.nokoriTextOf(state)).toBe("")
+end)
+
+test(
+	"出る → 守る → 働く。段の番で手前の拠点が味方軍のものなら、耐久を満たして出て、60 秒残れば働く",
+	function()
+		local state = Heiki.new("Shosha")
+		expect(Heiki.susumu(state, 1, nyuryoku(true, true), PARAMS)).toEqual({ "Deta" })
+		expect(state).toEqual({
+			id = "Shosha",
+			jotai = "Mamoru",
+			taikyu = 1000,
+			nokori = 60,
+			deta = 1,
+			kowasareta = 0,
+			kiki = false,
+		})
+		expect(Heiki.nerauKa(state)).toBe(true)
+		expect(Heiki.nokoriTextOf(state)).toBe("あと 60 秒")
+		expect(susumeru(state, 59, nyuryoku(true, true))).toEqual({})
+		expect(state.jotai).toBe("Mamoru")
+		expect(state.nokori).toBe(1)
+		expect(Heiki.susumu(state, 1, nyuryoku(true, true), PARAMS)).toEqual({ "Hataraita" })
+		expect(state.jotai).toBe("Hataraita")
+		expect(state.nokori).toBe(0)
+		expect(Heiki.nerauKa(state)).toBe(false)
+		expect(Heiki.nokoriTextOf(state)).toBe("作動")
+		-- 働いた兵器は、ダメージを受けても、段の番が過ぎても、働いたまま
+		expect(susumeru(state, 3, nyuryoku(true, true, 5000))).toEqual({})
+		expect(susumeru(state, 3, nyuryoku(false, false))).toEqual({})
+		expect(state.jotai).toBe("Hataraita")
+		expect(state.kowasareta).toBe(0)
+	end
+)
+
+test("出た後に手前の拠点を取り返されても、兵器は残って秒を数える", function()
+	local state = Heiki.new("Shosha")
+	Heiki.susumu(state, 1, nyuryoku(true, true), PARAMS)
+	expect(susumeru(state, 60, nyuryoku(true, false))).toEqual({ "Hataraita" })
+end)
+
+test(
+	"壊れる → 待つ → 出し直し → 守り直して働く。耐久が尽きたら壊され、60 秒後に同じ耐久と秒で出し直す",
+	function()
+		local state = Heiki.new("Tosekiki")
+		Heiki.susumu(state, 1, nyuryoku(true, true), PARAMS)
+		-- 10 秒守った所で、毎秒 400 のダメージ。半分以下で危機を 1 回、3 秒目に壊される
+		susumeru(state, 10, nyuryoku(true, true))
+		expect(Heiki.susumu(state, 1, nyuryoku(true, true, 400), PARAMS)).toEqual({})
+		expect(Heiki.susumu(state, 1, nyuryoku(true, true, 400), PARAMS)).toEqual({ "Kiki" })
+		expect(state.taikyu).toBe(200)
+		expect(Heiki.susumu(state, 1, nyuryoku(true, true, 400), PARAMS)).toEqual({ "Kowasareta" })
+		expect(state.jotai).toBe("Kowasareta")
+		expect(state.taikyu).toBe(0)
+		expect(state.nokori).toBe(60)
+		expect(state.kowasareta).toBe(1)
+		expect(Heiki.nerauKa(state)).toBe(false)
+		expect(Heiki.nokoriTextOf(state)).toBe("再設置まで 60 秒")
+		-- 待つ間はダメージを受けない。60 秒後に出し直す
+		expect(susumeru(state, 59, nyuryoku(true, true, 400))).toEqual({})
+		expect(Heiki.susumu(state, 1, nyuryoku(true, true, 400), PARAMS)).toEqual({ "Deta" })
+		expect(state.jotai).toBe("Mamoru")
+		expect(state.taikyu).toBe(1000)
+		expect(state.nokori).toBe(60)
+		expect(state.deta).toBe(2)
+		expect(state.kiki).toBe(false)
+		-- 守り直して働く。壊された回数は残る
+		expect(susumeru(state, 60, nyuryoku(true, true))).toEqual({ "Hataraita" })
+		expect(state.kowasareta).toBe(1)
+	end
+)
+
+test(
+	"出し直す時に手前の拠点が味方軍のものでなければ、味方軍のものになるまで待つ",
+	function()
+		local state = Heiki.new("Tosekiki")
+		Heiki.susumu(state, 1, nyuryoku(true, true), PARAMS)
+		expect(Heiki.susumu(state, 1, nyuryoku(true, true, 1000), PARAMS)).toEqual({ "Kowasareta" })
+		expect(susumeru(state, 90, nyuryoku(true, false))).toEqual({})
+		expect(state.jotai).toBe("Kowasareta")
+		expect(state.nokori).toBe(0)
+		expect(Heiki.susumu(state, 1, nyuryoku(true, true), PARAMS)).toEqual({ "Deta" })
+	end
+)
+
+test(
+	"同じ回に耐久が尽きて秒も満ちたら、壊された方を先にする。危機は出るたびに 1 回だけ",
+	function()
+		local state = Heiki.new("Hiyadai")
+		Heiki.susumu(state, 1, nyuryoku(true, true), PARAMS)
+		susumeru(state, 59, nyuryoku(true, true))
+		expect(Heiki.susumu(state, 1, nyuryoku(true, true, 1000), PARAMS)).toEqual({ "Kowasareta" })
+		local kiki = Heiki.new("Hiyadai")
+		Heiki.susumu(kiki, 1, nyuryoku(true, true), PARAMS)
+		expect(Heiki.susumu(kiki, 1, nyuryoku(true, true, 600), PARAMS)).toEqual({ "Kiki" })
+		expect(Heiki.susumu(kiki, 1, nyuryoku(true, true, 100), PARAMS)).toEqual({})
+	end
+)
+
+test(
+	"段の番が過ぎたら、守っている兵器と壊されて待つ兵器は片付ける。出ていない兵器は待ったまま",
+	function()
+		local mamoru = Heiki.new("Shosha")
+		Heiki.susumu(mamoru, 1, nyuryoku(true, true), PARAMS)
+		expect(Heiki.susumu(mamoru, 1, nyuryoku(false, true), PARAMS)).toEqual({ "Owari" })
+		expect(mamoru.jotai).toBe("Owari")
+		expect(susumeru(mamoru, 5, nyuryoku(true, true))).toEqual({})
+		local koware = Heiki.new("Shosha")
+		Heiki.susumu(koware, 1, nyuryoku(true, true), PARAMS)
+		Heiki.susumu(koware, 1, nyuryoku(true, true, 1000), PARAMS)
+		expect(Heiki.susumu(koware, 1, nyuryoku(false, true), PARAMS)).toEqual({ "Owari" })
+		local machi = Heiki.new("Shosha")
+		expect(Heiki.susumu(machi, 1, nyuryoku(false, true), PARAMS)).toEqual({})
+		expect(machi.jotai).toBe("Machi")
+	end
+)
+
+test("窓口の耐久は、守っている間だけ決められる（0 にすると次に壊される）", function()
+	local state = Heiki.new("Shosha")
+	expect(Heiki.setTaikyu(state, 0, PARAMS)).toBe(false)
+	Heiki.susumu(state, 1, nyuryoku(true, true), PARAMS)
+	expect(Heiki.setTaikyu(state, 5000, PARAMS)).toBe(true)
+	expect(state.taikyu).toBe(1000)
+	expect(Heiki.setTaikyu(state, 0, PARAMS)).toBe(true)
+	expect(Heiki.susumu(state, 1, nyuryoku(true, true), PARAMS)).toEqual({ "Kowasareta" })
+end)
+
+test(
+	"ダメージは、範囲の中の、交戦していない壊しに来る隊の兵数で決まる。全滅か交戦なら 0",
+	function()
+		-- 兵 100 が邪魔されなければ毎秒 50（20 秒で壊す）
+		expect(Heiki.damageOf({ { heisu = 100, kyori = 10, kosen = false } }, 1, PARAMS)).toBe(50)
+		expect(Heiki.damageOf({ { heisu = 100, kyori = 30, kosen = false } }, 2, PARAMS)).toBe(100)
+		-- 範囲の外・交戦している・全滅
+		expect(Heiki.damageOf({ { heisu = 100, kyori = 30.1, kosen = false } }, 1, PARAMS)).toBe(0)
+		expect(Heiki.damageOf({ { heisu = 100, kyori = 10, kosen = true } }, 1, PARAMS)).toBe(0)
+		expect(Heiki.damageOf({ { heisu = 0, kyori = 10, kosen = false } }, 1, PARAMS)).toBe(0)
+		expect(Heiki.damageOf({}, 1, PARAMS)).toBe(0)
+		-- 2 隊は足す
+		expect(
+			Heiki.damageOf(
+				{ { heisu = 40, kyori = 5, kosen = false }, { heisu = 20, kyori = 5, kosen = false } },
+				1,
+				PARAMS
+			)
+		).toBe(30)
+		-- 兵を 33 より少なくすれば、60 秒では壊れない
+		expect(Heiki.damageOf({ { heisu = 33, kyori = 5, kosen = false } }, 60, PARAMS) < PARAMS.MaxTaikyu).toBe(true)
+		expect(Heiki.damageOf({ { heisu = 100, kyori = 5, kosen = false } }, 60, PARAMS) > PARAMS.MaxTaikyu).toBe(true)
+	end
+)
+
+test("耐久の割合と、危機の合図の文字列", function()
+	local state = Heiki.new("Shosha")
+	expect(Heiki.wariaiOf(state, PARAMS)).toBe(0)
+	Heiki.susumu(state, 1, nyuryoku(true, true), PARAMS)
+	expect(Heiki.wariaiOf(state, PARAMS)).toBe(1)
+	Heiki.susumu(state, 1, nyuryoku(true, true, 250), PARAMS)
+	expect(Heiki.wariaiOf(state, PARAMS)).toBe(0.75)
+	expect(Heiki.kikiTextOf(3, "Shosha")).toBe("3:Shosha")
+	expect(Heiki.kikiIdOf("3:Shosha")).toBe("Shosha")
+	expect(Heiki.kikiIdOf(nil)).toBe(nil)
+	expect(Heiki.kikiIdOf("Shosha")).toBe(nil)
+	expect(Heiki.nameOf("Shosha")).toBe("衝車")
+	expect(Heiki.nameOf("Nai")).toBe(nil)
+end)
+
+test(
+	"Config の値（仮）: 60 秒守る・60 秒後に出し直す・守り切り +15・壊され +25・火矢台の士気 20",
+	function()
+		expect(Config.Heiki).toEqual({
+			Interval = 1,
+			MamoruByo = 60,
+			DashiNaoshiByo = 60,
+			MaxTaikyu = 1000,
+			KogekiKyori = 30,
+			DamagePerHei = 0.5,
+			KosenBairitsu = 0,
+			KikiRate = 0.5,
+			ShikiMamotta = 15,
+			ShikiKowasareta = 25,
+			HatarakiShikiSage = { Iga3 = { Hiyadai = 20 } },
+		})
+		expect(Heiki.shikiSageOf("Iga3", "Hiyadai")).toBe(20)
+		expect(Heiki.shikiSageOf("Iga3", "Shosha")).toBe(nil)
+		expect(Heiki.shikiSageOf("Iga1", "Hiyadai")).toBe(nil)
+	end
+)
+
+test(
+	"士気を下げる入口（Shiki.sageru）は、下がる側の軍の倍率を通し、相手の軍を変えない",
+	function()
+		local gun = Shiki.newGun(nil, "Iga3")
+		local mikata = gun.Mikatagun
+		local mae, ato = Shiki.sageru(gun, "Tekigun", 20)
+		expect(mae).toBe(80)
+		expect(ato).toBe(80 - 20 * Config.Shiki.SageBairitsu.Tekigun)
+		expect(gun.Tekigun).toBe(ato)
+		expect(gun.Mikatagun).toBe(mikata)
+		-- 下限で止まる
+		local _, soko = Shiki.sageru(gun, "Tekigun", 100000)
+		expect(soko).toBe(Config.Shiki.Min)
+	end
+)
+
+test(
+	"兵器の表に誤りが無い。表のあるステージは伊賀3 だけで、伊賀1・伊賀2 には兵器も、兵器を狙う部隊も無い",
+	function()
+		expect(Heiki.check(kyotenOf, monOf, danOf)).toEqual({})
+		local stageIds = {}
+		for stageId in Heiki.definitions do
+			table.insert(stageIds, stageId)
+		end
+		expect(stageIds).toEqual({ "Iga3" })
+		expect(Heiki.listOf("Iga1")).toEqual({})
+		expect(Heiki.listOf("Iga2Shin")).toEqual({})
+		expect(Heiki.listOf(nil)).toEqual({})
+		for stageId, haichi in Haichi.definitions do
+			for _, butai in haichi.butai do
+				if stageId ~= "Iga3" then
+					expect(butai.heiki).toBe(nil)
+				end
+			end
+		end
+		-- 誤りは見つかる（門が無い・段が無い）
+		local nashi = Heiki.check(kyotenOf, function()
+			return {}
+		end, function()
+			return {}
+		end)
+		expect(table.find(nashi, "Iga3 の兵器 Shosha の門 OteMon が配置に無い") ~= nil).toBe(true)
+		expect(table.find(nashi, "Iga3 の兵器 Shosha の段 Kojo が無い") ~= nil).toBe(true)
+	end
+)
+
+test(
+	"伊賀3 の兵器は 3 つ（投石機 = 竹林・搦手門、衝車 = 前線の陣・大手門、火矢台 = 沢・士気と水門）。場所は図から",
+	function()
+		local list = Heiki.listOf("Iga3")
+		local yoyaku = {}
+		for _, teigi in list do
+			local hataraki = {}
+			for _, item in teigi.hataraki do
+				table.insert(hataraki, `{item.shurui}:{item.mon or item.gun}`)
+			end
+			table.insert(
+				yoyaku,
+				`{teigi.id}/{teigi.name}/{teigi.dan}/{teigi.kyoten}/{teigi.x},{teigi.z}/{table.concat(hataraki, "+")}`
+			)
+		end
+		expect(yoyaku).toEqual({
+			-- 図の 165,760・400,625・712,700（x − 400、y − 500）
+			"Tosekiki/投石機/Kojo/NishiTake/-235,260/MonAkeru:KarameteMon",
+			"Shosha/衝車/Kojo/ZensenJin/0,125/MonAkeru:OteMon",
+			"Hiyadai/火矢台/Kojo/HigashiSawa/312,200/ShikiSageru:Tekigun+MonAkeru:SuiMon",
+		})
+		-- 壊しに来る隊（配置の部隊の heiki）: 搦手番 → 投石機、大手番 → 衝車、水門番 → 火矢台。ほかの部隊は狙わない
+		local nerau = {}
+		for _, butai in (Haichi.get("Iga3") :: Haichi.Haichi).butai do
+			if butai.heiki then
+				table.insert(nerau, `{butai.id}:{butai.heiki}`)
+				expect(butai.gun).toBe("Tekigun")
+				expect(butai.hoshin).toBe("Koryaku")
+			end
+		end
+		expect(nerau).toEqual({ "TekiBan1:Tosekiki", "TekiBan2:Shosha", "TekiBan3:Hiyadai" })
+	end
+)
+
+test(
+	"壊しに来る攻略の部隊は、兵器の場所を渡されている間だけ兵器へまっすぐ向かう（渡されなければ今までどおり）",
+	function()
+		local butai: Hoshin.Butai = {
+			id = "TekiBan2",
+			gun = "Tekigun",
+			position = { x = 0, z = 270 },
+			hoshin = "Koryaku",
+			tanto = "A",
+			kyoten = "A",
+			atKyoten = true,
+		}
+		local kyotenList: { Hoshin.Kyoten } = {
+			{ id = "A", gun = "Tekigun", honjin = true, x = 0, z = 270, taikyuRate = 1, kogeki = false },
+			{ id = "B", gun = "Mikatagun", honjin = true, x = 0, z = 400, taikyuRate = 1, kogeki = false },
+		}
+		local tsunagari: { Hoshin.Tsunagari } = { { kyotenA = "A", kyotenB = "B" } }
+		expect(Hoshin.heikiOf(butai)).toBe(nil)
+		local mae = Hoshin.decide(butai, kyotenList, tsunagari, {})
+		expect(mae.kind).toBe("Kyoten")
+		expect(mae.kyoten).toBe("B")
+		butai.heiki = { x = 0, z = 125 }
+		local decision = Hoshin.decide(butai, kyotenList, tsunagari, {})
+		expect(decision.kind).toBe("Butai")
+		expect(decision.butai).toBe(nil)
+		expect(decision.position).toEqual({ x = 0, z = 125 })
+		expect(decision.riyu).toBe("Koryaku")
+		-- 攻略でない部隊は、渡されても向かわない
+		butai.hoshin = "Boei"
+		expect(Hoshin.heikiOf(butai)).toBe(nil)
+	end
+)

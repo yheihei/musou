@@ -4489,6 +4489,34 @@ function HikeiNoticeController.start()
 	for _, child in Workspace:GetChildren() do
 		watchTsuiju(child)
 	end
+	-- 攻城兵器（#244 の PM判断 2026-12-03 17:10）の危機の合図。サーバーの HeikiService が、兵器を置くフォルダの Attribute
+	-- （Heiki.KIKI_ATTRIBUTE）に連番と兵器を書く。守る人物の瀕死と同じ枠・文の形（「<名前>が危ない！ 救援を」）で出す。
+	-- 名前は兵器の表から引く（箱が読み込まれていなくても出せる）。最初に見た値は覚えるだけ
+	local Heiki = require(ReplicatedStorage.Shared.Heiki)
+	local function watchHeiki(folder: Instance)
+		if folder.Name ~= Heiki.FOLDER then
+			return
+		end
+		local shitteiru = folder:GetAttribute(Heiki.KIKI_ATTRIBUTE)
+		folder:GetAttributeChangedSignal(Heiki.KIKI_ATTRIBUTE):Connect(function()
+			local ima = folder:GetAttribute(Heiki.KIKI_ATTRIBUTE)
+			if ima == shitteiru then
+				return
+			end
+			shitteiru = ima
+			local id = Heiki.kikiIdOf(ima)
+			if id and GekihaHyoji.isActive() then
+				local names = { Heiki.nameOf(id) or id }
+				ObiKanri.shirase("Kiki", nil, function()
+					naibu.showKyotenKiki(names)
+				end)
+			end
+		end)
+	end
+	Workspace.ChildAdded:Connect(watchHeiki)
+	for _, child in Workspace:GetChildren() do
+		watchHeiki(child)
+	end
 end
 
 return HikeiNoticeController

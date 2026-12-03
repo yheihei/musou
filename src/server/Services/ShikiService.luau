@@ -128,6 +128,17 @@ function ShikiService.ageru(gun: Gun.Gun, ryo: number): Shiki.Kobu?
 	return kekka
 end
 
+-- 軍 gun の軍全体の士気を ryo だけ下げる（相手の軍は上げない。#244 の攻城兵器の働き ShikiSageru）。下がる側の軍の倍率は
+-- 計算の中（Shiki.sageru → sageRyo）で掛かる。知らせは送らない。下げたら、下げる前と後の値を返す。戦闘のフェーズの外では nil
+function ShikiService.sageru(gun: Gun.Gun, ryo: number): (number?, number?)
+	if StageService.getPhase() ~= "Battle" or not Gun.isGun(gun) then
+		return nil, nil
+	end
+	local mae, ato = Shiki.sageru(gunShiki, gun, ryo)
+	publishGun()
+	return mae, ato
+end
+
 -- 軍全体の士気を開始時の値（出撃しているステージと軍の値。ロビーではどの軍も Initial。#235）に戻し、出来事を空にする。
 -- 途中で着いた将の鼓舞の記憶も戻す。部隊の士気は軍全体の値から求めるので、もういる部隊はすぐ求め直させる
 -- （ButaiService が started で部隊を先に作っていても、次の間隔を待たずに開始時の値になる）

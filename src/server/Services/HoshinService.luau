@@ -151,6 +151,8 @@ type Entry = {
 	yusen: Yusen?,
 	-- 戦線の攻める先の並び（配置の sensen。#243）。再編や増援の合流で作り直した部隊と、部隊を失った上忍も同じ並びを使う
 	sensen: { string }?,
+	-- 壊しに行く攻城兵器の ID（配置の heiki。#244）。再編や増援の合流で作り直した部隊も同じ兵器を狙う
+	heiki: string?,
 }
 
 -- 外から差し替えた目的地。拠点か位置のどちらか。untilTime（os.clock）を過ぎたら方針の判断に戻す。
@@ -207,6 +209,8 @@ local saisetsuzokuProvider: (() -> boolean)? = nil
 -- きっかけの敵将を追っている伏兵部隊の ID（FukuheiService が setTsuigeki で渡す。#113 の PM判断 2026-10-24 00:40）
 local tsuigekiOf: { [string]: boolean } = {}
 local enabled = true
+-- 攻城兵器の ID から、その兵器が出て守られている間だけ場所を返す関数（HeikiService が渡す。#244）
+local heikiProvider: ((heikiId: string) -> Butai.Point?)? = nil
 
 -- 相手の制圧で切れた後の再接続を使う関数を渡す（nil で外し、今までどおりその場で待たせる。#181）
 function HoshinService.setSaisetsuzokuProvider(provider: (() -> boolean)?)
@@ -250,6 +254,17 @@ function HoshinService.isGouryu(butaiId: string): boolean
 	return override ~= nil and override.gouryu == true
 end
 
+-- 攻城兵器の場所を返す関数を渡す（#244。nil で外す）。配置の heiki のある攻略の部隊は、関数が場所を返す間、兵器へ向かう
+function HoshinService.setHeikiProvider(provider: ((heikiId: string) -> Butai.Point?)?)
+	heikiProvider = provider
+end
+
+-- 部隊 butaiId が壊しに行く攻城兵器の ID（配置の heiki。再編で作り直した部隊も引き継ぐ）。無ければ nil
+function HoshinService.heikiOf(butaiId: string): string?
+	local entry = entries[butaiId]
+	return if entry then entry.heiki else nil
+end
+
 -- 部隊 fromId の配置の方針と担当の拠点を、部隊 butaiId にも使わせる（軍団の帳簿の再編で作り直した部隊。#181）。
 -- fromId が方針で動かす部隊でなければ false
 function HoshinService.inheritHoshin(butaiId: string, fromId: string): boolean
@@ -257,7 +272,13 @@ function HoshinService.inheritHoshin(butaiId: string, fromId: string): boolean
 	if not entry then
 		return false
 	end
-	entries[butaiId] = { hoshin = entry.hoshin, tanto = entry.tanto, yusen = entry.yusen, sensen = entry.sensen }
+	entries[butaiId] = {
+		hoshin = entry.hoshin,
+		tanto = entry.tanto,
+		yusen = entry.yusen,
+		sensen = entry.sensen,
+		heiki = entry.heiki,
+	}
 	return true
 end
 
@@ -1067,6 +1088,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		yusen = yusenInputOf(entry),
 		todomaru = if entry.yusen then entry.yusen.todomaru else nil,
 		sensen = entry.sensen,
+		heiki = if entry.heiki and heikiProvider then heikiProvider(entry.heiki) else nil,
 		iwa = iwaInput,
 		yokogiru = if iwaInput then yokogiruInputOf(butai.position.x, butai.position.z, iwaInput) else nil,
 	}
@@ -1492,6 +1514,7 @@ local function onStarted(info: StageService.StartInfo)
 			tanto = butai.kyoten,
 			yusen = if butai.yusen then { kyoten = butai.yusen, kaijo = nil, todomaru = butai.yusenTodomaru } else nil,
 			sensen = butai.sensen,
+			heiki = butai.heiki,
 		}
 		if butai.jonin then
 			haichiButaiOf[butai.jonin] = butai.id
@@ -1576,6 +1599,9 @@ local function describe(): { [string]: any }
 			yusen = if entry and entry.yusen then entry.yusen.kyoten else nil,
 			yusenKaijo = if entry and entry.yusen then entry.yusen.kaijo else nil,
 			-- 戦線の攻める先の並びと、今の位置から測った攻める先・たどれるか・待つ拠点（#243。判断と同じ Hoshin.sensenOf）
+			-- 壊しに行く攻城兵器（#244。配置の heiki）と、今その兵器へ向かっているか（兵器が出て守られている間だけ）
+			heiki = if entry then entry.heiki else nil,
+			heikiNerau = if input then input.heiki ~= nil else nil,
 			sensen = if entry then entry.sensen else nil,
 			sensenIma = if input then Hoshin.sensenImaOf(input, kyotenList, tsunagariList) else nil,
 			kyoten = butai.kyoten,

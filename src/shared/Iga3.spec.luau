@@ -438,7 +438,7 @@ test(
 )
 
 test(
-	"段は 6 つ。前線の陣 → 奇襲の 2 人 → 門の前の 3 人（外の門 3 つが開く）→ 三の丸の 3 拠点（二の丸門）→ 二の丸の 3 拠点のうち 2 つ（本丸門）→ 岩爺で、敵軍の首領を討ち取った勝ち",
+	"段は 6 つ。前線の陣 → 奇襲の 2 人 → 攻城兵器 3 つを守り切る（#244。外の門 3 つが開く）→ 三の丸の 3 拠点（二の丸門）→ 二の丸の 3 拠点のうち 2 つ（本丸門）→ 岩爺で、敵軍の首領を討ち取った勝ち",
 	function()
 		local ids = {}
 		for _, dan in teigi.dan do
@@ -496,10 +496,25 @@ test(
 		kekka = Dankai.susumu(state, false)
 		expect(kekka.sunda).toEqual({ "Kishu" })
 		expect((kekka.tsugi :: Dankai.Dan).id).toBe("Kojo")
+		-- 3 段は攻城兵器（#244。Heiki.luau）。門の前の将 3 人を倒しても済まない（門は開かない）。対象は、まだ働いていない
+		-- 兵器の戦線の拠点（竹林・前線の陣・沢）で、働いた兵器の拠点から外れる。3 つとも働いたら済む
+		expect((Dankai.imaOf(state) :: Dankai.Dan).joken).toEqual({
+			shurui = "HeikiZenin",
+			heikiList = { "Tosekiki", "Shosha", "Hiyadai" },
+		})
 		for _, id in { "KariKogaBan1", "KariKogaBan2", "KariKogaBan3" } do
-			expect(Dankai.susumu(state, false).sunda).toEqual({})
 			Dankai.okiru(state, id)
 		end
+		expect(Dankai.susumu(state, false).sunda).toEqual({})
+		expect(Dankai.nokoriOf(state)).toEqual({ "Tosekiki", "Shosha", "Hiyadai" })
+		expect(Dankai.taishoListOf(state)).toEqual({ "NishiTake", "ZensenJin", "HigashiSawa" })
+		Dankai.hataraita(state, "Shosha")
+		expect(Dankai.susumu(state, false).sunda).toEqual({})
+		expect(Dankai.nokoriOf(state)).toEqual({ "Tosekiki", "Hiyadai" })
+		expect(Dankai.taishoListOf(state)).toEqual({ "NishiTake", "HigashiSawa" })
+		Dankai.hataraita(state, "Hiyadai")
+		expect(Dankai.susumu(state, false).sunda).toEqual({})
+		Dankai.hataraita(state, "Tosekiki")
 		kekka = Dankai.susumu(state, false)
 		expect(kekka.sunda).toEqual({ "Kojo" })
 		expect((kekka.tsugi :: Dankai.Dan).id).toBe("Sannomaru")

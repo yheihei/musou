@@ -1,0 +1,374 @@
+--!strict
+-- 攻城兵器（#244 の PM判断 2026-12-03 17:10。伊賀3「甲賀の城攻め」の 3 段の投石機・衝車・火矢台）。耐久のある置物として
+-- 戦場に出し、敵が壊しに来る。決まった秒数だけ守り切ると働く。ステージごとの兵器の表と、状態の移り・ダメージの計算を持つ。
+-- Roblox の API は使わない。秒・耐久・士気は Config.luau の Heiki 節。動かすのは HeikiService
+--
+-- 決まり
+-- - 兵器は、段階の目標（Dankai.luau）の段 dan の番の間だけ出る。番の間に、手前の拠点 kyoten が味方軍のものなら、置く場所
+--   （x, z。区画の中心から）へ直接出る（運ばない。プレイヤーの操作は無い）
+-- - 出てから MamoruByo 秒のあいだ耐久が残れば働く（Hataraita）。働いた兵器は、その出撃の間ずっと働いたまま（壊れない）
+-- - 耐久が 0 になったら壊される（Kowasareta）。DashiNaoshiByo 秒の後に、同じ場所へ耐久を満たして出し直し、MamoruByo 秒を
+--   初めから数える。何度でも出し直す（負けにはならない）
+-- - 手前の拠点を見るのは、出る時と出し直す時だけ。出た後に拠点を取り返されても、兵器は残って秒を数え続ける。出し直す時に
+--   拠点が味方軍のものでなければ、味方軍のものになるまで待つ
+-- - 段の番が過ぎたら（窓口で段を飛ばした時も）、働いていない兵器は片付ける（Owari）。働いた兵器は残す
+-- - 壊しに来るのは、配置の部隊の欄 heiki（Haichi.luau）にこの兵器を書いた部隊。兵器を守っている間、その部隊は兵器の場所へ
+--   向かう（Hoshin.luau の「兵器」）
+-- - ダメージ（damageOf）は、壊しに来る部隊のうち、兵器から KogekiKyori スタッド以内にいる部隊の兵数で決める
+--   （兵 1 人あたり毎秒 DamagePerHei）。交戦している部隊（相手の部隊と戦っている）は KosenBairitsu 倍（既定は 0 = 壊せない）。
+--   プレイヤーや味方の部隊が、壊しに来る隊の兵を減らすか交戦させれば守れる。隊が全滅していれば MamoruByo 秒で働く。
+--   部隊を失った上忍だけでは壊せない
+-- - 耐久が上限の KikiRate 以下になったら、出るたびに 1 回だけ危機を知らせる（Kiki。画面は「<名前>が危ない！ 救援を」の札）
+-- - 働き（hataraki。並べた順に起こす）
+--   | shurui | 起きること |
+--   |---|---|
+--   | MonAkeru | 門 mon を開ける（MonService） |
+--   | ShikiSageru | 軍 gun の軍全体の士気を下げる（量は Config.luau の Heiki 節の HatarakiShikiSage の、そのステージのその兵器の値。 |
+--   |             | 下がる側の軍の倍率 Shiki.sageRyo を通す） |
+-- - 守り切ったら味方軍の士気を ShikiMamotta、壊されたら敵軍の士気を ShikiKowasareta だけ上げる（相手の軍は下げない。
+--   ShikiService.ageru）
+
+local Config = require("./Config")
+
+export type Params = Config.HeikiSection
+
+export type Hataraki = {
+	shurui: "MonAkeru" | "ShikiSageru",
+	-- MonAkeru: 門 ID
+	mon: string?,
+	-- ShikiSageru: 士気を下げる軍
+	gun: ("Mikatagun" | "Tekigun")?,
+}
+
+export type Teigi = {
+	id: string,
+	-- 画面に出す名前（頭上の帯と危機の札）
+	name: string,
+	-- この段の番の間だけ出る（Dankai.luau の段 ID）
+	dan: string,
+	-- 手前の拠点。味方軍のものなら出る
+	kyoten: string,
+	-- 置く場所（区画の中心から。x は東、z は南が +）
+	x: number,
+	z: number,
+	hataraki: { Hataraki },
+}
+
+-- Machi はまだ出ていない（段の番か手前の拠点を待っている）、Mamoru は出ていて守っている、Hataraita は働いた、
+-- Kowasareta は壊されて出し直しを待っている、Owari は働かないまま段の番が過ぎて片付けた
+export type Jotai = "Machi" | "Mamoru" | "Hataraita" | "Kowasareta" | "Owari"
+
+export type State = {
+	id: string,
+	jotai: Jotai,
+	-- 耐久（Mamoru の間。ほかは 0。Hataraita は働いた時の値のまま）
+	taikyu: number,
+	-- Mamoru: 働くまでの残り秒。Kowasareta: 出し直しまでの残り秒。ほかは 0
+	nokori: number,
+	-- 出た回数と、壊された回数
+	deta: number,
+	kowasareta: number,
+	-- 今の出番で、危機を知らせたか
+	kiki: boolean,
+}
+
+export type Nyuryoku = {
+	-- 兵器の段の番の間か
+	ban: boolean,
+	-- 手前の拠点が味方軍のものか
+	kyotenMikata: boolean,
+	-- この間に受けたダメージ
+	damage: number,
+}
+
+-- Deta は出た（出し直しも）、Hataraita は働いた、Kowasareta は壊された、Kiki は耐久が減って危ない、Owari は片付けた
+export type Dekigoto = "Deta" | "Hataraita" | "Kowasareta" | "Kiki" | "Owari"
+
+-- 壊しに来る部隊 1 つ。heisu は兵数、kyori は兵器までの水平の距離、kosen は相手の部隊と交戦しているか
+export type Kogekite = { heisu: number, kyori: number, kosen: boolean }
+
+local Heiki = {}
+
+-- 兵器を置くフォルダ（workspace の下）の名前と、危機の合図の Attribute（フォルダに書く。連番と兵器を kikiTextOf の形で）
+Heiki.FOLDER = "Heiki"
+Heiki.KIKI_ATTRIBUTE = "KikiShirase"
+
+local definitions: { [string]: { Teigi } } = {
+	-- 伊賀3 の 3 段（攻城）。場所は docs/map/iga-3.md の図の 投石機 165,760・衝車 400,625・火矢台 712,700 を、区画の中心から
+	-- の位置（x = 図の x − 400、z = 図の y − 500）へ直したもの。3 つとも働いたら 4 段へ（Dankai.luau の HeikiZenin）
+	Iga3 = {
+		{
+			id = "Tosekiki",
+			name = "投石機",
+			dan = "Kojo",
+			kyoten = "NishiTake",
+			x = -235,
+			z = 260,
+			hataraki = { { shurui = "MonAkeru", mon = "KarameteMon" } },
+		},
+		{
+			id = "Shosha",
+			name = "衝車",
+			dan = "Kojo",
+			kyoten = "ZensenJin",
+			x = 0,
+			z = 125,
+			hataraki = { { shurui = "MonAkeru", mon = "OteMon" } },
+		},
+		{
+			id = "Hiyadai",
+			name = "火矢台",
+			dan = "Kojo",
+			kyoten = "HigashiSawa",
+			x = 312,
+			z = 200,
+			hataraki = {
+				{ shurui = "ShikiSageru", gun = "Tekigun" },
+				{ shurui = "MonAkeru", mon = "SuiMon" },
+			},
+		},
+	},
+}
+
+Heiki.definitions = definitions
+
+-- ステージ stageId の兵器の表。無いステージは空
+function Heiki.listOf(stageId: string?): { Teigi }
+	return if stageId then definitions[stageId] or {} else {}
+end
+
+-- ステージ stageId の兵器 id の定義。無ければ nil
+function Heiki.get(stageId: string?, id: string): Teigi?
+	for _, teigi in Heiki.listOf(stageId) do
+		if teigi.id == id then
+			return teigi
+		end
+	end
+	return nil
+end
+
+-- 兵器 id の画面に出す名前（どのステージの表でも。危機の札が、出撃しているステージを知らずに引く）。無ければ nil
+function Heiki.nameOf(id: string): string?
+	for _, list in definitions do
+		for _, teigi in list do
+			if teigi.id == id then
+				return teigi.name
+			end
+		end
+	end
+	return nil
+end
+
+-- 兵器 id の働き ShikiSageru で下げる量（Config.luau の Heiki 節の HatarakiShikiSage。ステージ ID → 兵器 ID → 量）。無ければ nil
+function Heiki.shikiSageOf(stageId: string, id: string, params: Params?): number?
+	local p = params or Config.Heiki
+	local stage = p.HatarakiShikiSage[stageId]
+	return if stage then stage[id] else nil
+end
+
+-- 出撃ごとの、兵器 id の記録（まだ出ていない）
+function Heiki.new(id: string): State
+	return { id = id, jotai = "Machi", taikyu = 0, nokori = 0, deta = 0, kowasareta = 0, kiki = false }
+end
+
+local function dasu(state: State, p: Params)
+	state.jotai = "Mamoru"
+	state.taikyu = p.MaxTaikyu
+	state.nokori = p.MamoruByo
+	state.deta += 1
+	state.kiki = false
+end
+
+-- dt 秒だけ進める。起きた出来事を起きた順に返す（無ければ空）。state を書き換える
+-- - 出た回（Deta）は、その回のダメージを受けない
+-- - 同じ回に耐久が尽きて秒も満ちたら、壊された方を先にする（働かない）
+function Heiki.susumu(state: State, dt: number, nyuryoku: Nyuryoku, params: Params?): { Dekigoto }
+	local p = params or Config.Heiki
+	local dekigoto: { Dekigoto } = {}
+	local jotai = state.jotai
+	if jotai == "Hataraita" or jotai == "Owari" then
+		return dekigoto
+	end
+	if not nyuryoku.ban then
+		-- 番の前はそのまま待つ。番が過ぎたら（出たことがあるか、壊されて待っている）片付ける
+		if jotai ~= "Machi" then
+			state.jotai = "Owari"
+			state.taikyu = 0
+			state.nokori = 0
+			table.insert(dekigoto, "Owari")
+		end
+		return dekigoto
+	end
+	if jotai == "Machi" then
+		if nyuryoku.kyotenMikata then
+			dasu(state, p)
+			table.insert(dekigoto, "Deta")
+		end
+	elseif jotai == "Mamoru" then
+		local damage = nyuryoku.damage
+		local taikyu = state.taikyu - (if damage > 0 then damage else 0)
+		if taikyu <= 0 then
+			state.jotai = "Kowasareta"
+			state.taikyu = 0
+			state.nokori = p.DashiNaoshiByo
+			state.kowasareta += 1
+			table.insert(dekigoto, "Kowasareta")
+			return dekigoto
+		end
+		state.taikyu = taikyu
+		if not state.kiki and taikyu <= p.MaxTaikyu * p.KikiRate then
+			state.kiki = true
+			table.insert(dekigoto, "Kiki")
+		end
+		local nokori = state.nokori - dt
+		if nokori <= 0 then
+			state.jotai = "Hataraita"
+			state.nokori = 0
+			table.insert(dekigoto, "Hataraita")
+		else
+			state.nokori = nokori
+		end
+	elseif jotai == "Kowasareta" then
+		local nokori = state.nokori - dt
+		state.nokori = if nokori > 0 then nokori else 0
+		if nokori <= 0 and nyuryoku.kyotenMikata then
+			dasu(state, p)
+			table.insert(dekigoto, "Deta")
+		end
+	end
+	return dekigoto
+end
+
+-- 守っている兵器の耐久を value にする（窓口の確認用。0 から上限までに収める）。守っていなければ何もせず false。
+-- 0 にした兵器は、次に進めた時に壊される
+function Heiki.setTaikyu(state: State, value: number, params: Params?): boolean
+	local p = params or Config.Heiki
+	if state.jotai ~= "Mamoru" then
+		return false
+	end
+	state.taikyu = math.clamp(value, 0, p.MaxTaikyu)
+	return true
+end
+
+-- 壊しに来る部隊の一覧 list が、dt 秒の間に兵器へ与えるダメージ
+function Heiki.damageOf(list: { Kogekite }, dt: number, params: Params?): number
+	local p = params or Config.Heiki
+	local heisu = 0
+	for _, kogekite in list do
+		if kogekite.kyori <= p.KogekiKyori and kogekite.heisu > 0 then
+			heisu += kogekite.heisu * (if kogekite.kosen then p.KosenBairitsu else 1)
+		end
+	end
+	return heisu * p.DamagePerHei * dt
+end
+
+-- 壊しに来る部隊が、今その兵器へ向かうか（守っている間だけ。出る前・働いた後・壊されて待つ間・片付けた後は向かわない）
+function Heiki.nerauKa(state: State): boolean
+	return state.jotai == "Mamoru"
+end
+
+-- 残り秒を画面に出す文（頭上の帯の 2 行目）。守っている間は「あと N 秒」、壊されて待つ間は「再設置まで N 秒」、
+-- 働いた後は「作動」。ほかは空
+function Heiki.nokoriTextOf(state: State): string
+	local byo = math.ceil(state.nokori)
+	if state.jotai == "Mamoru" then
+		return `あと {byo} 秒`
+	elseif state.jotai == "Kowasareta" then
+		return `再設置まで {byo} 秒`
+	elseif state.jotai == "Hataraita" then
+		return "作動"
+	end
+	return ""
+end
+
+-- 耐久の割合（0〜1。頭上の帯の長さ）
+function Heiki.wariaiOf(state: State, params: Params?): number
+	local p = params or Config.Heiki
+	if p.MaxTaikyu <= 0 then
+		return 0
+	end
+	return math.clamp(state.taikyu / p.MaxTaikyu, 0, 1)
+end
+
+-- 危機の合図の Attribute に書く文字列（連番と兵器 ID。同じ兵器の 2 回目も値が変わる）と、そこから読む兵器 ID
+function Heiki.kikiTextOf(kaisu: number, id: string): string
+	return `{kaisu}:{id}`
+end
+
+function Heiki.kikiIdOf(text: unknown): string?
+	if type(text) ~= "string" then
+		return nil
+	end
+	local id = string.match(text, "^%d+:(.+)$")
+	return id
+end
+
+-- 表の誤りを日本語の文で返す。kyotenOf は stageId から引く拠点 ID の集合、monOf は門 ID の集合、danOf は段 ID の集合
+-- （どれも無いステージは nil）
+function Heiki.check(
+	kyotenOf: (stageId: string) -> { [string]: boolean }?,
+	monOf: (stageId: string) -> { [string]: boolean }?,
+	danOf: (stageId: string) -> { [string]: boolean }?,
+	params: Params?
+): { string }
+	local p = params or Config.Heiki
+	local problems = {}
+	local stageIds = {}
+	for stageId in definitions do
+		table.insert(stageIds, stageId)
+	end
+	table.sort(stageIds)
+	for _, stageId in stageIds do
+		local kyoten = kyotenOf(stageId)
+		local mon = monOf(stageId) or {}
+		local dan = danOf(stageId)
+		if not kyoten or not dan then
+			table.insert(problems, `{stageId} の配置か段階の目標が無い`)
+			continue
+		end
+		local ids: { [string]: boolean } = {}
+		for _, teigi in definitions[stageId] do
+			if ids[teigi.id] then
+				table.insert(problems, `{stageId} の兵器 {teigi.id} が2つある`)
+			end
+			ids[teigi.id] = true
+			if teigi.name == "" then
+				table.insert(problems, `{stageId} の兵器 {teigi.id} の名前が無い`)
+			end
+			if not dan[teigi.dan] then
+				table.insert(problems, `{stageId} の兵器 {teigi.id} の段 {teigi.dan} が無い`)
+			end
+			if not kyoten[teigi.kyoten] then
+				table.insert(problems, `{stageId} の兵器 {teigi.id} の拠点 {teigi.kyoten} が配置に無い`)
+			end
+			for _, hataraki in teigi.hataraki do
+				if hataraki.shurui == "MonAkeru" then
+					if not hataraki.mon or not mon[hataraki.mon] then
+						table.insert(
+							problems,
+							`{stageId} の兵器 {teigi.id} の門 {tostring(hataraki.mon)} が配置に無い`
+						)
+					end
+				elseif hataraki.shurui == "ShikiSageru" then
+					if hataraki.gun ~= "Mikatagun" and hataraki.gun ~= "Tekigun" then
+						table.insert(problems, `{stageId} の兵器 {teigi.id} の士気を下げる軍が無い`)
+					end
+					if Heiki.shikiSageOf(stageId, teigi.id, p) == nil then
+						table.insert(
+							problems,
+							`{stageId} の兵器 {teigi.id} の士気の量が Config.Heiki.HatarakiShikiSage の {stageId} に無い`
+						)
+					end
+				else
+					table.insert(
+						problems,
+						`{stageId} の兵器 {teigi.id} の働き {tostring(hataraki.shurui)} は無い`
+					)
+				end
+			end
+		end
+	end
+	return problems
+end
+
+return Heiki

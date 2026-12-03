@@ -96,7 +96,7 @@ local definitions: { [string]: string } = {
 	-- 伊賀3「甲賀の城攻め」の骨組みの段階の目標（#159 の PM判断 2026-12-03 14:20。Dankai.luau の Iga3。開発の仮の文）
 	DankaiIga3Kaisen = "前線の陣を落とせ！",
 	DankaiIga3Kishu = "西の竹林の於兎と東の沢の宇迦を撃破せよ！",
-	DankaiIga3Kojo = "門の前の敵将 3 人を撃破せよ！",
+	DankaiIga3Kojo = "攻城兵器を守り切れ！",
 	DankaiIga3Sannomaru = "西曲輪・大手曲輪・東曲輪を落とせ！",
 	DankaiIga3Ninomaru = "二の丸の 3 つの拠点のうち 2 つを落とせ！",
 	DankaiIga3Honmaru = "本丸の岩爺を撃破せよ！",

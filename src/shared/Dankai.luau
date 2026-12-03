@@ -16,6 +16,8 @@
 --   | JoninDareka | 上忍 joninList の誰か 1 人が1度撃破された（本人の指示 2026-11-27「敵将を1人倒すと開く」） |
 --   | Seiatsu | 拠点 kyotenList の全部が、1度ずつ味方軍に制圧された（順は問わない。取り返されても済んだまま）。数の欄 kazu を |
 --   |         | 書くと、kyotenList のうち kazu 個が1度ずつ制圧されたら済む（#246。どの組み合わせでも。省くと全部） |
+--   | HeikiZenin | 攻城兵器 heikiList の全部が働いた（#244。Heiki.luau。順は問わない。兵器は、この段の番の間だけ出るので、 |
+--   |            | 番の前には済まない。壊されて出し直した兵器も、働けば済む） |
 -- - 制圧の段の数（kazu）も、1度でも味方軍に制圧された拠点を数える（今、誰の拠点かは見ない）。取り返されても数は減らず、
 --   同じ拠点を落とし直しても増えない。番の前に落とした拠点も数える（番が来たときに数が足りていれば、すぐ次の段へ進む）
 -- - 同じ人物が別の段でもう1度出るときは、出会いごとにキャラクター ID を分ける（撃破の記録は ID ごと。Characters.luau の
@@ -64,10 +66,11 @@
 -- - susumu は、済んだ段と、新しく番の来た段（目標の指示を出す段）と、全部済んだかを返す
 
 local Config = require("./Config")
+local Heiki = require("./Heiki")
 local RemoteSchema = require("./RemoteSchema")
 
 export type Joken = {
-	shurui: "JoninGekiha" | "Totatsu" | "JoninZenin" | "JoninDareka" | "Seiatsu",
+	shurui: "JoninGekiha" | "Totatsu" | "JoninZenin" | "JoninDareka" | "Seiatsu" | "HeikiZenin",
 	-- JoninGekiha: 撃破する上忍のキャラクター ID
 	jonin: string?,
 	-- Totatsu: たどり着く拠点 ID（半径は Config.luau の Dankai 節の TotatsuHankei）
@@ -79,6 +82,8 @@ export type Joken = {
 	kyotenList: { string }?,
 	-- Seiatsu: kyotenList のうち、この数だけ制圧すれば済む（1 以上、kyotenList の数以下の整数。#246）。省くと全部
 	kazu: number?,
+	-- HeikiZenin: 全部が働けば済む攻城兵器の ID（1つ以上。Heiki.luau のそのステージの表。兵器の段 dan はこの段）
+	heikiList: { string }?,
 }
 
 -- 段が済んだときの効果
@@ -189,6 +194,8 @@ export type State = {
 	seiatsu: { [string]: boolean },
 	-- 目標の指示を出した段の ID
 	dashita: { [string]: boolean },
+	-- 働いた攻城兵器（#244）
+	heiki: { [string]: boolean },
 }
 
 -- susumu の結果
@@ -366,7 +373,7 @@ local definitions: { [string]: Teigi } = {
 		},
 	},
 	-- 伊賀3「甲賀の城攻め」の骨組み（#159 の PM判断 2026-12-03 14:20 の do 5。Stages.luau・Haichi.luau の Iga3）。本人の確定
-	-- （2026-12-03）の 6 段を、今ある条件・効果だけで仮に通す。文は仮。守るミッション・罠・櫓・援軍の門・
+	-- （2026-12-03）の 6 段を、今ある条件・効果だけで仮に通す。文は仮。3 段は攻城兵器を守る（#244）。罠・櫓・援軍の門・
 	-- 倒せない強敵は、後の作業で足す（今は近い条件に替えてある。替えた所は docs/map/iga-3.md）
 	-- - 味方の将は付いてくる人物（tsuiju）にしない（配置の部隊の将。Haichi.luau）。無限の追手も無い
 	-- - 制圧と撃破は番の前に起きても覚えるので、味方の軍団が先に落とした拠点・倒した将は、番が来た時に済んでいる
@@ -386,11 +393,13 @@ local definitions: { [string]: Teigi } = {
 				joken = { shurui = "JoninZenin", joninList = { "KariOto", "KariUka" } },
 				koka = { { shurui = "Shutsugen", butai = { "TekiBan1", "TekiBan2", "TekiBan3" } } },
 			},
-			-- 3 攻城: 門の前の将 3 人を倒す → 搦手門・大手門・水門が開く（攻城兵器を守るミッションの代わり）
+			-- 3 攻城: 投石機・衝車・火矢台を守り切って 3 つとも働かせる（#244。Heiki.luau。働いた兵器がその門を先に開ける）→
+			-- 搦手門・大手門・水門が開く（効果の 3 つは、窓口で段を飛ばした時にも門が開くように残す。開いている門には何も起きない）。
+			-- 門の前の将 3 人（搦手番・大手番・水門番）は兵器を壊しに来る（配置の部隊の heiki）。倒しても門は開かない
 			{
 				id = "Kojo",
 				mokuhyo = "DankaiIga3Kojo",
-				joken = { shurui = "JoninZenin", joninList = { "KariKogaBan1", "KariKogaBan2", "KariKogaBan3" } },
+				joken = { shurui = "HeikiZenin", heikiList = { "Tosekiki", "Shosha", "Hiyadai" } },
 				koka = {
 					{ shurui = "MonAkeru", mon = "KarameteMon" },
 					{ shurui = "MonAkeru", mon = "OteMon" },
@@ -651,7 +660,7 @@ function Dankai.new(stageId: string): State?
 	if not definitions[stageId] then
 		return nil
 	end
-	return { stageId = stageId, ima = 1, gekiha = {}, seiatsu = {}, dashita = {} }
+	return { stageId = stageId, ima = 1, gekiha = {}, seiatsu = {}, dashita = {}, heiki = {} }
 end
 
 -- 今の番の段。全部済んでいれば nil
@@ -675,6 +684,11 @@ function Dankai.seiatsu(state: State, kyoten: string): boolean
 	local hajimete = state.seiatsu[kyoten] ~= true
 	state.seiatsu[kyoten] = true
 	return hajimete
+end
+
+-- 攻城兵器 heiki が働いたことを覚える（#244。HeikiService が知らせる）
+function Dankai.hataraita(state: State, heiki: string)
+	state.heiki[heiki] = true
 end
 
 -- ステージ stageId の段 danId が済んだときの効果 ShikiAgeru で、軍全体の士気に足す量（Config.luau の Dankai 節の ShikiAge。
@@ -759,6 +773,11 @@ function Dankai.nokoriOf(state: State): { string }
 			end
 		end
 	end
+	for _, id in if joken.shurui == "HeikiZenin" then joken.heikiList or {} else {} do
+		if not state.heiki[id] then
+			table.insert(result, id)
+		end
+	end
 	return result
 end
 
@@ -774,11 +793,22 @@ function Dankai.gekihaSuguOf(state: State, id: string): boolean
 end
 
 -- 今の番の段の、目標の指示で示す対象（戦場の光とミニマップの丸い強調を出す上忍か拠点の ID。表の順）。撃破と制圧の段はまだ済んで
--- いない対象（nokoriOf）、到達の段はたどり着く拠点。全部済んだ後は空
+-- いない対象（nokoriOf）、到達の段はたどり着く拠点。攻城兵器の段は、まだ働いていない兵器の手前の拠点（#244。画面は
+-- 上忍と拠点の ID しか場所を引けないので、兵器を置く戦線の拠点で示す。同じ拠点は 1 回）。全部済んだ後は空
 function Dankai.taishoListOf(state: State): { string }
 	local dan = Dankai.imaOf(state)
 	if dan and dan.joken.shurui == "Totatsu" then
 		return if dan.joken.kyoten then { dan.joken.kyoten } else {}
+	end
+	if dan and dan.joken.shurui == "HeikiZenin" then
+		local result: { string } = {}
+		for _, id in Dankai.nokoriOf(state) do
+			local teigi = Heiki.get(state.stageId, id)
+			if teigi and not table.find(result, teigi.kyoten) then
+				table.insert(result, teigi.kyoten)
+			end
+		end
+		return result
 	end
 	return Dankai.nokoriOf(state)
 end
@@ -843,6 +873,14 @@ local function sundaKa(state: State, dan: Dan, totatsu: boolean): boolean
 		return false
 	elseif joken.shurui == "Seiatsu" then
 		return #(joken.kyotenList or {}) > 0 and seiatsuAto(state, joken) == 0
+	elseif joken.shurui == "HeikiZenin" then
+		local list = joken.heikiList or {}
+		for _, id in list do
+			if not state.heiki[id] then
+				return false
+			end
+		end
+		return #list > 0
 	end
 	return totatsu
 end
@@ -952,6 +990,12 @@ function Dankai.check(
 			if joken.kazu ~= nil and joken.shurui ~= "Seiatsu" then
 				table.insert(problems, `{stageId} の段 {dan.id} の数の欄は、制圧の条件にだけ書く`)
 			end
+			if joken.heikiList ~= nil and joken.shurui ~= "HeikiZenin" then
+				table.insert(
+					problems,
+					`{stageId} の段 {dan.id} の兵器の欄は、攻城兵器の条件にだけ書く`
+				)
+			end
 			if joken.shurui == "JoninGekiha" then
 				if not joken.jonin or not jonin[joken.jonin] then
 					table.insert(
@@ -1008,6 +1052,26 @@ function Dankai.check(
 						problems,
 						`{stageId} の段 {dan.id} の制圧の数 {tostring(kazu)} は、1 以上で拠点の数 {#(joken.kyotenList or {})} 以下の整数でない`
 					)
+				end
+			elseif joken.shurui == "HeikiZenin" then
+				-- 攻城兵器（#244）は、そのステージの表（Heiki.luau）にあり、兵器の出る段がこの段
+				if not joken.heikiList or #joken.heikiList == 0 then
+					table.insert(problems, `{stageId} の段 {dan.id} の兵器が無い`)
+				end
+				local heikiIds: { [string]: boolean } = {}
+				for _, id in joken.heikiList or {} do
+					local heiki = Heiki.get(stageId, id)
+					if heikiIds[id] then
+						table.insert(problems, `{stageId} の段 {dan.id} の兵器 {id} が2つある`)
+					elseif not heiki then
+						table.insert(problems, `{stageId} の段 {dan.id} の兵器 {id} が兵器の表に無い`)
+					elseif heiki.dan ~= dan.id then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の兵器 {id} の出る段 {heiki.dan} が、この段でない`
+						)
+					end
+					heikiIds[id] = true
 				end
 			else
 				table.insert(problems, `{stageId} の段 {dan.id} の条件 {tostring(joken.shurui)} は無い`)

@@ -122,6 +122,17 @@ function Shiki.ageru(gunShiki: GunShiki, gun: Gun.Gun, ryo: number, params: Para
 	return { gun = gun, mae = mae, ato = ato, yosu = yosu }
 end
 
+-- 軍 gun の軍全体の士気を ryo だけ下げ、下限と上限に収める（#244。攻城兵器の働き ShikiSageru。相手の軍は上げない）。下げる量は
+-- ほかの下げる入口と同じく、下がる側の軍の倍率（sageRyo）を 1 回通す。gunShiki を書き換え、下げる前と後の値を返す
+function Shiki.sageru(gunShiki: GunShiki, gun: Gun.Gun, ryo: number, params: Params?): (number, number)
+	local p = params or Config.Shiki
+	local mae = gunShiki[gun]
+	local sage = Shiki.sageRyo(gun, ryo, p)
+	local ato = clamp(mae - (if sage > 0 then sage else 0), p)
+	gunShiki[gun] = ato
+	return mae, ato
+end
+
 -- 出撃ごとの、途中で着いた将の鼓舞の記憶（まだ済ませていない）
 function Shiki.newKobu(): KobuJotai
 	return { zumi = false }

@@ -2038,6 +2038,21 @@ export type DankaiSection = {
 	ShikiAge: { [string]: { [string]: number } }?,
 }
 
+export type HeikiSection = {
+	Interval: number,
+	MamoruByo: number,
+	DashiNaoshiByo: number,
+	MaxTaikyu: number,
+	KogekiKyori: number,
+	DamagePerHei: number,
+	KosenBairitsu: number,
+	KikiRate: number,
+	ShikiMamotta: number,
+	ShikiKowasareta: number,
+	-- 働き ShikiSageru で下げる量（ステージ ID → 兵器 ID → 量。引くのは Heiki.shikiSageOf）
+	HatarakiShikiSage: { [string]: { [string]: number } },
+}
+
 export type OiteMugenSection = {
 	Kankaku: number,
 	MumeiMax: number,
@@ -2772,6 +2787,7 @@ export type Config = {
 	Kaishi: KaishiSection,
 	Mokuhyo: MokuhyoSection,
 	Dankai: DankaiSection,
+	Heiki: HeikiSection,
 	OiteMugen: OiteMugenSection,
 	KyotenKiki: KyotenKikiSection,
 	SenkyoSerifu: SenkyoSerifuSection,
@@ -8965,6 +8981,29 @@ local Config: Config = {
 		-- 段の効果で同じ拠点へ続けて出す部隊（Haichi.luau の machi）を、中心から東西へずらす幅（スタッド。#159 の
 		-- PM判断 2026-11-20。五の砦と七の砦に 3 隊ずつ出るので、将が 1 点に重ならないように）。遊んで決めた値でない
 		ShutsugenZure = 14,
+	},
+
+	-- 攻城兵器（#244 の PM判断 2026-12-03 17:10。伊賀3 の 3 段の投石機・衝車・火矢台。どこに何を出すか・働きは Heiki.luau の表、
+	-- 動かすのは HeikiService）。どれも仮の値で、遊んで決める
+	Heiki = {
+		Interval = 1, -- 兵器を進める間隔（秒。ダメージと残り秒をこの間隔で数える）
+		MamoruByo = 60, -- 出てからこの秒数だけ耐久が残れば働く（本文「約 60 秒守り切ると働く」）
+		DashiNaoshiByo = 60, -- 壊されてから、同じ場所へ出し直すまでの秒（本文「約 60 秒後に出し直して守り直す」）
+		MaxTaikyu = 1000, -- 出た時の耐久
+		-- 壊しに来る部隊が、兵器からこの距離（スタッド）以内にいればダメージを与える
+		KogekiKyori = 30,
+		-- 壊しに来る部隊の兵 1 人が、毎秒与えるダメージ。兵 100 の隊が邪魔されなければ 20 秒で壊す（60 秒は持たない）。
+		-- 兵を 33 より少なくすれば、交戦させなくても 60 秒持つ
+		DamagePerHei = 0.5,
+		-- 相手の部隊と交戦している隊のダメージの倍率（0 = 交戦している間は壊せない）
+		KosenBairitsu = 0,
+		-- 耐久が上限のこの割合以下になったら、出るたびに 1 回だけ「<名前>が危ない！ 救援を」の札を出す
+		KikiRate = 0.5,
+		ShikiMamotta = 15, -- 守り切って働いた時に、味方軍の軍全体の士気に足す量（相手の軍は下げない）
+		ShikiKowasareta = 25, -- 壊された時に、敵軍の軍全体の士気に足す量（相手の軍は下げない）
+		-- 働き ShikiSageru（Heiki.luau）で、働きの軍の軍全体の士気を下げる量（ステージ ID → 兵器 ID ごと）。下がる側の軍の倍率
+		-- （Shiki 節の SageBairitsu。敵軍 0.5）が掛かるので、伊賀3 の火矢台は敵軍の士気を実際には 10 下げる
+		HatarakiShikiSage = { Iga3 = { Hiyadai = 20 } },
 	},
 
 	-- 無限の追手（#212。本人の依頼 2026-11-29「もう少し敵に追われる感じを出したい。1分間に一回左側の敵拠点から、追手の
