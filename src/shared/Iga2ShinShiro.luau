@@ -39,10 +39,11 @@
 --
 -- 炎上の手直し（2026-12-03。#253。本人「前にあった天守の炎上が見えなくなった」「めっちゃ攻められてる城感を出してほしい」）
 -- - 3 回目（enjo）。2 回目までの並び（版 2026-11-27.1。enchoMadeOf）は、火を付け替える部品のほかは動かさない
--- - 通常のカメラ（俯角 15 度。Studio の実測 2026-12-03）に写るのは、操作キャラからの水平の距離 d の所で高さ 8 + d / 4.3 まで。
---   柵（高さ 19）は約 47、門の壁（27）は約 82、櫓門（46）は約 163 より近いと、その向こうを全部隠す。だから火は、門の櫓の
---   表の低い所（扉の高さのすぐ上）と、道の突き当たりの柵のすぐ外の低い所に、幅を広げて置く（炎の出る部品を横に長くする。
---   炎の数は増えない）。高い所の火（櫓の屋根、天守の上の重）は、遠くからしか写らない
+-- - 通常のカメラ（俯角 15 度。Studio の実測 2026-12-03）に写るのは、操作キャラからの水平の距離 d の所で、仰角 19 度ほど
+--   （高さ 8 + d × 0.34）まで。仰角 13 度（高さ 8 + d / 4.3）より上は HUD の文字が重なるが、透けて見える。
+--   柵（高さ 19）や門の壁（27）は、近いとその向こうを隠す。だから火は、門の櫓の表（扉の高さのすぐ上か、遠くの拠点から
+--   見せる門は屋根の棟）・天守の本陣の側の面・道の突き当たりの柵のすぐ外に、幅を広げて置く（炎の出る部品を横に長くする。
+--   炎の数は増えない）。門の表の火は口と道の上にかかるので、煙は道の外の袖か、門の無い所の火からだけ上げる
 -- - 炎と明かりの数の上限は変えない。通常のカメラにほぼ写らない隅櫓（区画の東西の端。道から 136 スタッド以上。見積もりでは、
 --   通れる範囲のどこから正面に見ても高さ 0〜5.6 度）の火 4 つを外して回す
 
@@ -51,14 +52,14 @@ local MichiShoheki = require("./MichiShoheki")
 
 local Iga2ShinShiro = {}
 
-Iga2ShinShiro.VERSION = "2026-12-03.1"
+Iga2ShinShiro.VERSION = "2026-12-03.2"
 Iga2ShinShiro.STAGE = "Iga2Shin"
 Iga2ShinShiro.FOLDER = "Shiro"
 Iga2ShinShiro.MARK = "Iga2ShinShiro"
 -- 部品の数の上限。終盤の延長（2026-11-27）で 2600 から上げた: 承認した版 2472 から、延長の道と拠点にかかる 103 を外し、
 -- 足した門 2 つの壁・櫓門・隅櫓 4 つ・北の外周の壁・拠点 4 つの物見櫓と旗・木戸で 549 を足して 2918。炎上の手直し
--- （2026-12-03）で、火 6 つ（隅櫓 4・一の門の屋根の端・天守の西）を外し、門の櫓の表と天守の足元の火と燃えさし 10、
--- 道の突き当たりの焼け落ちた建物 13、篝火の炎 1 を足して 2936
+-- （2026-12-03）で、火 6 つ（隅櫓 4・一の門の屋根の端・天守の西）を外し、門の櫓の表と天守の本陣の側の面の火と
+-- 燃えさし 9、道の突き当たりの焼け落ちた建物 13、篝火の炎 1 を足して 2935
 Iga2ShinShiro.BUHIN_MAX = 3000
 -- 明かり（akari と honoo の PointLight）と炎（honoo）の数の上限。延長で、足した門 2 つの両脇の篝火の 4 つ分だけ上げた
 -- （前は 60 と 45。延長のほかの物には炎も明かりも足していない。延長まで（2026-11-27.1）は明かり 62、炎 48）。炎上の手直し
@@ -2409,11 +2410,11 @@ end
 --------------------------------------------------------------------------------------------------------------------
 
 local ENJO = {
-	-- 櫓の表（攻め寄せる側）が燃える門。値は燃える所: 1 は東の袖、-1 は西の袖（どちらも口と道の幅の外。通れる範囲の上に
-	-- かからなければ煙も上げる）、0 は口の上も含めた表の端から端まで（道の上にかかるので煙は付けない。幅が広く、門の正面
-	-- から写りやすい。今は使っていない）。出撃地点にいちばん近い門（開幕の正面）は、ここに書かなくても両方の袖が燃える。
-	-- 三の門は、五の砦からの道が壁のすぐ手前を東から来て、東の袖が道の縁の上にかかるので、西の袖
-	mon = { Mon3 = -1, Mon6 = 1 } :: { [string]: number },
+	-- 櫓の表（攻め寄せる側）が、端から端まで燃える門。値は炎の出る高さ: "noki" は扉の高さのすぐ上（櫓の床の縁。門の正面の
+	-- 100 スタッド前後から写る）、"yane" は屋根の棟（手前の柵や塀の上に出る。150 スタッド以上離れた拠点から写る）。口と道の
+	-- 上にかかるので煙は付けない。出撃地点にいちばん近い門（開幕の正面）は、ここに書かなくても "noki" で燃え、東の袖
+	-- （口と道の幅の外）から煙も上がる。三の門は、五の砦の中心から約 164 離れ、砦の柵と手前の塀の上に出る高さが要るので棟
+	mon = { Mon3 = "yane", Mon6 = "noki" } :: { [string]: string },
 	-- 道の突き当たり（その拠点の、道と反対の側の柵のすぐ外）に、焼け落ちた建物と大きな火を置く拠点
 	saki = { "DasshutsuChi" },
 	-- 篝火に炎を足す拠点（延長で炎の割り当てが尽きて、炭だけになっていた拠点のうち）
@@ -2424,9 +2425,14 @@ local MON_HI_TAKASA = 5
 local MON_HI_DE = 10
 local MON_HI_SODE_HABA = 13
 local MON_HI_SODE_OKISA = 7
-local MON_HI_ZENBU_OKISA = 4.5
--- 天守の足元（石垣の上の縁。敵軍の本陣の側）の火: 石垣の上からの高さ、面に沿った幅、大きさ
-local TENSHU_HI_TAKASA = 3
+-- 表の端から端までの火: 扉の高さからの高さと大きさ（軒の下と、屋根の棟）。軒の下は、炎の粒の下の端が扉の高さより上
+local MON_HI_NOKI_TAKASA = 7
+local MON_HI_NOKI_OKISA = 6
+local MON_HI_YANE_TAKASA = 22
+local MON_HI_YANE_OKISA = 8
+-- 天守の本陣の側の面（一重目の屋根の軒のあたり）の火: 石垣の上からの高さ、面に沿った幅、大きさ。本陣の中心（距離約 72）
+-- から、砦の柵の上と画面の上端の間（仰角 14〜19 度。高さ 26〜33）に炎の中心が入る高さ（Studio の実測 2026-12-03）
+local TENSHU_HI_TAKASA = 12
 local TENSHU_HI_HABA = 30
 local TENSHU_HI_OKISA = 6
 -- 道の突き当たりの焼け落ちた建物: 柵に沿った幅、奥行き、柱の高さ、火の大きさ
@@ -2475,19 +2481,27 @@ local function hiHazusu(k: Kumi, group: string, erabu: (buhin: Buhin) -> boolean
 	return kazu
 end
 
--- 門の櫓の表の火。muki は 1 で東の袖、-1 で西の袖、0 で表の端から端まで。櫓の床の縁の燃えさしも足す。
--- 扉の高さより上なので、口と開閉の見え方には掛からない。袖の火は、通れる範囲の上にかからなければ煙も上げる
-local function monHi(k: Kumi, mon: Mon, muki: number)
+-- 門の櫓の表の、端から端までの火（口の上も含む。煙は付けない）。doko は "noki"（櫓の床の縁。扉の高さのすぐ上）か
+-- "yane"（屋根の棟）。櫓の床の縁の燃えさしも足す。扉の高さより上なので、口と開閉の見え方には掛からない
+local function monHiZenbu(k: Kumi, mon: Mon, doko: string)
+	local w = wakuOf(k, `Yaguramon{mon.id}`, mon.x, mon.z, 0)
+	local temae = temaeOf(k, mon)
+	local haba = mon.haba + 26
+	local akari = { range = 46, brightness = 2.4, color = HI_AKARI }
+	hako(w, "Okibi", 0, Iga2ShinShiro.KABE_TAKASA + 3.5, temae * 6.6, haba - 4, 0.4, 1.4, OKIBI, "Neon")
+	if doko == "yane" then
+		hiHiroku(w, 0, Iga2ShinShiro.KABE_TAKASA + MON_HI_YANE_TAKASA, 0, haba, 2, MON_HI_YANE_OKISA, false, akari)
+	else
+		local y = Iga2ShinShiro.KABE_TAKASA + MON_HI_NOKI_TAKASA
+		hiHiroku(w, 0, y, temae * MON_HI_DE, haba, 2, MON_HI_NOKI_OKISA, false, akari)
+	end
+end
+
+-- 門の櫓の表の、袖（口と道の幅の外）の火。muki は 1 で東、-1 で西。通れる範囲の上にかからなければ煙も上げる
+local function monHiSode(k: Kumi, mon: Mon, muki: number)
 	local w = wakuOf(k, `Yaguramon{mon.id}`, mon.x, mon.z, 0)
 	local temae = temaeOf(k, mon)
 	local y = Iga2ShinShiro.KABE_TAKASA + MON_HI_TAKASA
-	local akari = { range = 46, brightness = 2.4, color = HI_AKARI }
-	if muki == 0 then
-		local haba = mon.haba + 26
-		hako(w, "Okibi", 0, y - 1.5, temae * 6.6, haba - 4, 0.4, 1.4, OKIBI, "Neon")
-		hiHiroku(w, 0, y, temae * MON_HI_DE, haba, 2, MON_HI_ZENBU_OKISA, false, akari)
-		return
-	end
 	local u = muki * (mon.haba / 2 + 1 + MON_HI_SODE_HABA / 2)
 	local kemuri = true
 	for _, hashi in { -1, 0, 1 } do
@@ -2496,8 +2510,11 @@ local function monHi(k: Kumi, mon: Mon, muki: number)
 			kemuri = kemuri and not MichiShoheki.contains(k.hani, x, z, 0)
 		end
 	end
-	hako(w, "Okibi", u, y - 1.5, temae * 6.6, MON_HI_SODE_HABA - 2, 0.4, 1.4, OKIBI, "Neon")
-	hiHiroku(w, u, y, temae * MON_HI_DE, MON_HI_SODE_HABA, 2, MON_HI_SODE_OKISA, kemuri, akari)
+	hiHiroku(w, u, y, temae * MON_HI_DE, MON_HI_SODE_HABA, 2, MON_HI_SODE_OKISA, kemuri, {
+		range = 46,
+		brightness = 2.4,
+		color = HI_AKARI,
+	})
 end
 
 -- 焼け落ちた建物（石の土台・焦げて傾いた柱と梁・燃えさし）と、幅のある大きな炎と煙。枠の u が棟、+v が見る側
@@ -2551,24 +2568,25 @@ local function enjo(k: Kumi)
 	end
 	k.list = nokoru
 
-	-- 門の櫓の表。開幕の正面の門は、屋根の端の火（高くて、出撃地点からは画面の上へ切れる）を外して、両方の袖へ下ろす
+	-- 門の櫓の表。開幕の正面の門は、屋根の端の火（高くて、出撃地点からは画面の上へ切れる）を外して、表の端から端までへ
+	-- 下ろし、煙は東の袖から上げる
 	local saisho = saishoNoMon(k)
 	if saisho then
 		hiHazusu(k, `Yaguramon{saisho.id}`, function()
 			return true
 		end)
-		monHi(k, saisho, 1)
-		monHi(k, saisho, -1)
+		monHiZenbu(k, saisho, "noki")
+		monHiSode(k, saisho, 1)
 	end
 	for _, mon in k.monList do
-		local muki = ENJO.mon[mon.id]
-		if muki and mon ~= saisho then
-			monHi(k, mon, muki)
+		local doko = ENJO.mon[mon.id]
+		if doko and mon ~= saisho then
+			monHiZenbu(k, mon, doko)
 		end
 	end
 
-	-- 天守。煙の無い火（本陣と反対の側の重の脇で、本陣からは天守の体に隠れる）を、本陣の側の足元（石垣の上の縁）へ下ろして
-	-- 面に沿って広げる。上の重の火と煙は動かさない。煙は付けない（上の重の火を、本陣の側から隠さない）
+	-- 天守。煙の無い火（本陣と反対の側の重の脇で、本陣からは天守の体に隠れる）を、本陣の側の面の一重目の屋根の軒のあたりへ
+	-- 下ろして面に沿って広げる（石垣の上の縁に燃えさし）。上の重の火と煙は動かさない。煙は付けない（上の重の火を隠さない）
 	local tenshuX: number?, tenshuZ: number? = nil, nil
 	local tenshuUe = 0
 	for _, buhin in k.list do
