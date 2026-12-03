@@ -98,7 +98,7 @@ local definitions: { [string]: string } = {
 	DankaiIga3Kishu = "西の竹林の於兎と東の沢の宇迦を撃破せよ！",
 	DankaiIga3Kojo = "門の前の敵将 3 人を撃破せよ！",
 	DankaiIga3Sannomaru = "西曲輪・大手曲輪・東曲輪を落とせ！",
-	DankaiIga3Ninomaru = "二の丸の 3 つの拠点を落とせ！",
+	DankaiIga3Ninomaru = "二の丸の 3 つの拠点のうち 2 つを落とせ！",
 	DankaiIga3Honmaru = "本丸の岩爺を撃破せよ！",
 	-- 伊賀2 の新しい配置の戦闘中の台詞（#199 の本人の依頼 2026-11-27「セリフを最低限に絞る」。1 回の遊びで出るのは 17 本ほど。
 	-- 後から足した行で、今は最大 21 本。2026-11-28 のセリフの見直しの 2 行と、#231 の七の砦のハヤテの 1 行。

@@ -438,7 +438,7 @@ test(
 )
 
 test(
-	"段は 6 つ。前線の陣 → 奇襲の 2 人 → 門の前の 3 人（外の門 3 つが開く）→ 三の丸の 3 拠点（二の丸門）→ 二の丸の 3 拠点（本丸門）→ 岩爺で、敵軍の首領を討ち取った勝ち",
+	"段は 6 つ。前線の陣 → 奇襲の 2 人 → 門の前の 3 人（外の門 3 つが開く）→ 三の丸の 3 拠点（二の丸門）→ 二の丸の 3 拠点のうち 2 つ（本丸門）→ 岩爺で、敵軍の首領を討ち取った勝ち",
 	function()
 		local ids = {}
 		for _, dan in teigi.dan do
@@ -511,10 +511,13 @@ test(
 		kekka = Dankai.susumu(state, false)
 		expect(kekka.sunda).toEqual({ "Sannomaru" })
 		expect((kekka.tsugi :: Dankai.Dan).id).toBe("Ninomaru")
-		for _, id in { "Ninomaru", "NinoNishi", "NinoHigashi" } do
-			expect(Dankai.susumu(state, false).sunda).toEqual({})
-			Dankai.seiatsu(state, id)
-		end
+		-- 二の丸は 3 つのうち 2 つで済む（#246。条件の表は Dankai.spec.luau）。1 つ目の後は残りの 2 つが対象のまま
+		expect((Dankai.imaOf(state) :: Dankai.Dan).joken.kazu).toBe(2)
+		expect(Dankai.taishoListOf(state)).toEqual({ "Ninomaru", "NinoNishi", "NinoHigashi" })
+		Dankai.seiatsu(state, "NinoHigashi")
+		expect(Dankai.susumu(state, false).sunda).toEqual({})
+		expect(Dankai.taishoListOf(state)).toEqual({ "Ninomaru", "NinoNishi" })
+		Dankai.seiatsu(state, "Ninomaru")
 		kekka = Dankai.susumu(state, false)
 		expect(kekka.sunda).toEqual({ "Ninomaru" })
 		expect((kekka.tsugi :: Dankai.Dan).id).toBe("Honmaru")

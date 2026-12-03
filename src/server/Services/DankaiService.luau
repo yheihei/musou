@@ -232,7 +232,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpDankai",
 		"",
-		"段階の目標（#159）の今の段・覚えた上忍の撃破・済んだ段と送った目標の記録・到達の段の拠点と各メンバーの距離を JSON で返す",
+		"段階の目標（#159）の今の段・覚えた上忍の撃破と拠点の制圧・残りの対象（nokori）・制圧の段であといくつ落とすか（seiatsuAto）・"
+			.. "済んだ段と送った目標の記録・到達の段の拠点と各メンバーの距離を JSON で返す",
 		function()
 			local current = state
 			if not current then
@@ -277,6 +278,8 @@ local function registerDebugCommands()
 				gekiha = gekiha,
 				seiatsu = seiatsu,
 				nokori = Dankai.nokoriOf(current),
+				-- 今の番が制圧の段のとき、あといくつ落とせば済むか（#246。数の欄のある段は nokori の数より少ない。ほかの段は出ない）
+				seiatsuAto = Dankai.seiatsuAtoOf(current),
 				taisho = Dankai.taishoListOf(current),
 				kai = kai,
 				machi = ButaiService.machiList(),

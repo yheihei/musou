@@ -14,7 +14,10 @@
 --   | Totatsu | 出撃メンバーの誰かが、拠点 kyoten の中心から TotatsuHankei スタッド以内にいる |
 --   | JoninZenin | 上忍 joninList の全員が1度ずつ撃破された（順は問わない。#159 の PM判断 2026-11-20） |
 --   | JoninDareka | 上忍 joninList の誰か 1 人が1度撃破された（本人の指示 2026-11-27「敵将を1人倒すと開く」） |
---   | Seiatsu | 拠点 kyotenList の全部が、1度ずつ味方軍に制圧された（順は問わない。取り返されても済んだまま） |
+--   | Seiatsu | 拠点 kyotenList の全部が、1度ずつ味方軍に制圧された（順は問わない。取り返されても済んだまま）。数の欄 kazu を |
+--   |         | 書くと、kyotenList のうち kazu 個が1度ずつ制圧されたら済む（#246。どの組み合わせでも。省くと全部） |
+-- - 制圧の段の数（kazu）も、1度でも味方軍に制圧された拠点を数える（今、誰の拠点かは見ない）。取り返されても数は減らず、
+--   同じ拠点を落とし直しても増えない。番の前に落とした拠点も数える（番が来たときに数が足りていれば、すぐ次の段へ進む）
 -- - 同じ人物が別の段でもう1度出るときは、出会いごとにキャラクター ID を分ける（撃破の記録は ID ごと。Characters.luau の
 --   KariGanzi と KariGanziAto）。前の出会いの撃破で、後の出会いの段は済まない
 -- - 段が済んだときの効果（koka。#159 の PM判断 2026-11-20）。サーバー（DankaiService）が済んだ順に1回ずつ起こす
@@ -47,7 +50,8 @@
 --   のを待たない。1 つの指示で効果音は 1 回）
 -- - 制圧の段は、番の間に拠点を 1 つ初めて落として、まだ残りがあるとき、同じ指示をもう 1 回出して残りを示し直す
 --   （shimeshiNaosuOf。三の砦を落としたら四の砦、逆の順でも。番の前に落としていた拠点は、番が来たときに初めから外れている。
---   取り返された拠点を落とし直したときと、段が済んだときは出さない）
+--   取り返された拠点を落とし直したときと、段が済んだときは出さない）。数の欄のある段は、数が足りるまで、まだ落として
+--   いない拠点の全部が対象（どれを落としてもよい）。数が足りたら段が済むので、落とさなかった拠点は対象に残らない
 -- - 今の段の目標の文は、戦闘の出撃メンバーの間、知らせの並びに1枠だけ残して出す（nokosuBunOf。段が進んだら同じ枠の文を
 --   替える。届いた指示は効果音だけを足す。todokiOf）
 -- - 残した枠は、見えていた秒の合計が Config.luau の Mokuhyo 節の BunByo 秒に達したら消す（#201 の本人の依頼 2026-11-27
@@ -73,6 +77,8 @@ export type Joken = {
 	joninList: { string }?,
 	-- Seiatsu: 全部を制圧する拠点 ID（1つ以上）
 	kyotenList: { string }?,
+	-- Seiatsu: kyotenList のうち、この数だけ制圧すれば済む（1 以上、kyotenList の数以下の整数。#246）。省くと全部
+	kazu: number?,
 }
 
 -- 段が済んだときの効果
@@ -364,7 +370,7 @@ local definitions: { [string]: Teigi } = {
 		},
 	},
 	-- 伊賀3「甲賀の城攻め」の骨組み（#159 の PM判断 2026-12-03 14:20 の do 5。Stages.luau・Haichi.luau の Iga3）。本人の確定
-	-- （2026-12-03）の 6 段を、今ある条件・効果だけで仮に通す。文は仮。守るミッション・罠・櫓・援軍の門・「3 つのうち 2 つ」・
+	-- （2026-12-03）の 6 段を、今ある条件・効果だけで仮に通す。文は仮。守るミッション・罠・櫓・援軍の門・
 	-- 倒せない強敵は、後の作業で足す（今は近い条件に替えてある。替えた所は docs/map/iga-3.md）
 	-- - 味方の将は付いてくる人物（tsuiju）にしない（配置の部隊の将。Haichi.luau）。無限の追手も無い
 	-- - 制圧と撃破は番の前に起きても覚えるので、味方の軍団が先に落とした拠点・倒した将は、番が来た時に済んでいる
@@ -402,11 +408,11 @@ local definitions: { [string]: Teigi } = {
 				joken = { shurui = "Seiatsu", kyotenList = { "NishiKuruwa", "OteKuruwa", "HigashiKuruwa" } },
 				koka = { { shurui = "MonAkeru", mon = "NinomaruMon" } },
 			},
-			-- 5 二の丸: 二の丸・二の丸西・二の丸東を落とす → 本丸門が開く（「3 拠点のうち 2 つ」の代わりに 3 つとも）
+			-- 5 二の丸: 二の丸・二の丸西・二の丸東のうち 2 つを落とす（どの 2 つでも。#246）→ 本丸門が開く
 			{
 				id = "Ninomaru",
 				mokuhyo = "DankaiIga3Ninomaru",
-				joken = { shurui = "Seiatsu", kyotenList = { "Ninomaru", "NinoNishi", "NinoHigashi" } },
+				joken = { shurui = "Seiatsu", kyotenList = { "Ninomaru", "NinoNishi", "NinoHigashi" }, kazu = 2 },
 				koka = { { shurui = "MonAkeru", mon = "HonmaruMon" } },
 			},
 			-- 6 本丸: 総大将の岩爺を倒す → 勝ち（敵軍の首領を討ち取った）
@@ -694,7 +700,46 @@ function Dankai.danOf(stageId: string, id: string): Dan?
 	return nil
 end
 
--- 今の番の段の条件のうち、まだ済んでいない対象（上忍か拠点の ID。表の順）。到達の段と全部済んだ後は空
+-- 制圧の条件 joken で、制圧すれば済む拠点の数（#246）。数の欄 kazu があればその数、省いていれば kyotenList の全部。
+-- 表の誤り（1 より小さい・kyotenList の数より大きい・整数でない。Dankai.check が弾く）は、全部として扱う
+function Dankai.seiatsuKazuOf(joken: Joken): number
+	local zenbu = #(joken.kyotenList or {})
+	local kazu = joken.kazu
+	if kazu ~= nil and kazu >= 1 and kazu <= zenbu and kazu % 1 == 0 then
+		return kazu
+	end
+	return zenbu
+end
+
+-- 制圧の条件 joken の拠点のうち、この出撃で 1 度でも味方軍に制圧された数（取り返されても減らず、落とし直しても増えない）
+local function seiatsuZumiKazu(state: State, joken: Joken): number
+	local kazu = 0
+	for _, id in joken.kyotenList or {} do
+		if state.seiatsu[id] then
+			kazu += 1
+		end
+	end
+	return kazu
+end
+
+-- 制圧の条件 joken が済むまでに、あといくつ制圧するか（足りていれば 0）
+local function seiatsuAto(state: State, joken: Joken): number
+	local ato = Dankai.seiatsuKazuOf(joken) - seiatsuZumiKazu(state, joken)
+	return if ato > 0 then ato else 0
+end
+
+-- 今の番が制圧の段のとき、段が済むまでに、あといくつ拠点を制圧するか（窓口の確認用。数の欄のある段は、残りの対象の数
+-- nokoriOf より少ないことがある）。ほかの段と全部済んだ後は nil
+function Dankai.seiatsuAtoOf(state: State): number?
+	local dan = Dankai.imaOf(state)
+	if not dan or dan.joken.shurui ~= "Seiatsu" then
+		return nil
+	end
+	return seiatsuAto(state, dan.joken)
+end
+
+-- 今の番の段の条件のうち、まだ済んでいない対象（上忍か拠点の ID。表の順）。到達の段と全部済んだ後は空。
+-- 数の欄のある制圧の段は、数が足りるまではまだ落としていない拠点の全部、足りたら空（落とさなかった拠点を残さない）
 function Dankai.nokoriOf(state: State): { string }
 	local dan = Dankai.imaOf(state)
 	local result = {}
@@ -711,9 +756,11 @@ function Dankai.nokoriOf(state: State): { string }
 			table.insert(result, id)
 		end
 	end
-	for _, id in if joken.shurui == "Seiatsu" then joken.kyotenList or {} else {} do
-		if not state.seiatsu[id] then
-			table.insert(result, id)
+	if joken.shurui == "Seiatsu" and seiatsuAto(state, joken) > 0 then
+		for _, id in joken.kyotenList or {} do
+			if not state.seiatsu[id] then
+				table.insert(result, id)
+			end
 		end
 	end
 	return result
@@ -742,6 +789,7 @@ end
 
 -- 拠点 kyoten を制圧したのを覚えた直後に、今の段の目標の指示をもう 1 回出して残りの拠点を示し直すか。hajimete は
 -- Dankai.seiatsu の返り値（この出撃で初めて覚えたか）。今の番が制圧の段で、その段の拠点で、初めてで、まだ残りがあるときだけ
+-- （数の欄のある段は、数が足りたら残りは無い。nokoriOf）
 function Dankai.shimeshiNaosuOf(state: State, kyoten: string, hajimete: boolean): boolean
 	local dan = Dankai.imaOf(state)
 	if not hajimete or not dan or dan.joken.shurui ~= "Seiatsu" then
@@ -798,13 +846,7 @@ local function sundaKa(state: State, dan: Dan, totatsu: boolean): boolean
 		end
 		return false
 	elseif joken.shurui == "Seiatsu" then
-		local list = joken.kyotenList or {}
-		for _, id in list do
-			if not state.seiatsu[id] then
-				return false
-			end
-		end
-		return #list > 0
+		return #(joken.kyotenList or {}) > 0 and seiatsuAto(state, joken) == 0
 	end
 	return totatsu
 end
@@ -911,6 +953,9 @@ function Dankai.check(
 				table.insert(problems, `{stageId} の段 {dan.id} の目標の指示 {dan.mokuhyo} の文が無い`)
 			end
 			local joken = dan.joken
+			if joken.kazu ~= nil and joken.shurui ~= "Seiatsu" then
+				table.insert(problems, `{stageId} の段 {dan.id} の数の欄は、制圧の条件にだけ書く`)
+			end
 			if joken.shurui == "JoninGekiha" then
 				if not joken.jonin or not jonin[joken.jonin] then
 					table.insert(
@@ -956,6 +1001,17 @@ function Dankai.check(
 					if not kyoten[id] then
 						table.insert(problems, `{stageId} の段 {dan.id} の拠点 {id} が配置に無い`)
 					end
+				end
+				-- 数の欄（#246）は、1 以上で拠点の数以下の整数。省けば全部
+				local kazu = joken.kazu
+				if
+					kazu ~= nil
+					and (type(kazu) ~= "number" or kazu < 1 or kazu > #(joken.kyotenList or {}) or kazu % 1 ~= 0)
+				then
+					table.insert(
+						problems,
+						`{stageId} の段 {dan.id} の制圧の数 {tostring(kazu)} は、1 以上で拠点の数 {#(joken.kyotenList or {})} 以下の整数でない`
+					)
 				end
 			else
 				table.insert(problems, `{stageId} の段 {dan.id} の条件 {tostring(joken.shurui)} は無い`)

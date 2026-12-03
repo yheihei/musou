@@ -908,6 +908,259 @@ test(
 	end
 )
 
+-- 数の欄のある制圧の段の見本（#246。将 1 人の撃破 → 3 拠点のうち kazu 個の制圧 → 到達）。どのステージにも無い。
+-- 上忍と拠点の ID は伊賀2 の新しい配置のものを借りる
+local KAZU_KYOTEN = { "Toride9", "Toride10", "Toride11" }
+local function kazuMihon(kazu: number?): Dankai.Teigi
+	return {
+		dan = {
+			{ id = "Mae", mokuhyo = "DankaiMihonKazuMae", joken = { shurui = "JoninGekiha", jonin = "KariKohaku" } },
+			{
+				id = "Kazu",
+				mokuhyo = "DankaiMihonKazu",
+				joken = { shurui = "Seiatsu", kyotenList = table.clone(KAZU_KYOTEN), kazu = kazu },
+			},
+			{
+				id = "Ato",
+				mokuhyo = "DankaiMihonKazuAto",
+				joken = { shurui = "Totatsu", kyoten = "DasshutsuChi" },
+			},
+		},
+		shori = "Dasshutsu",
+	}
+end
+
+-- 見本の表 teigi を置いている間だけ fn を呼ぶ（ほかの検査とほかの spec に見本を残さない）
+local function teigiDe(teigi: Dankai.Teigi, fn: () -> ())
+	Dankai.definitions[MIHON_ID] = teigi
+	local ok, err = pcall(fn)
+	Dankai.definitions[MIHON_ID] = nil
+	if not ok then
+		error(err, 0)
+	end
+end
+
+-- 見本の記録を、今の番が数の欄の段（Kazu）になるまで進める（先の将を倒す）
+local function kazuNoBan(): Dankai.State
+	local state = Dankai.new(MIHON_ID) :: Dankai.State
+	Dankai.susumu(state, false)
+	Dankai.okiru(state, "KariKohaku")
+	expect(Dankai.susumu(state, false).sunda).toEqual({ "Mae" })
+	return state
+end
+
+-- 並び list から、id を除いた並び（順はそのまま）
+local function nozoku(list: { string }, nozokuList: { string }): { string }
+	local result = {}
+	for _, id in list do
+		if not table.find(nozokuList, id) then
+			table.insert(result, id)
+		end
+	end
+	return result
+end
+
+test(
+	"数の欄のある制圧の段（3 拠点のうち 2 つ）は、0・1 個では済まず、どの 2 つをどの順で落としても 2 個目で済む（#246）",
+	function()
+		teigiDe(kazuMihon(2), function()
+			-- 0 個: 済まない。3 つとも対象で、あと 2 つ
+			local zero = kazuNoBan()
+			expect(Dankai.susumu(zero, false).sunda).toEqual({})
+			expect(Dankai.nokoriOf(zero)).toEqual(KAZU_KYOTEN)
+			expect(Dankai.taishoListOf(zero)).toEqual(KAZU_KYOTEN)
+			expect(Dankai.seiatsuAtoOf(zero)).toBe(2)
+			for _, saki in KAZU_KYOTEN do
+				for _, ato in nozoku(KAZU_KYOTEN, { saki }) do
+					local state = kazuNoBan()
+					-- 1 個: 済まない。残りの 2 つが対象（どちらを落としてもよい）で、残りを示し直す。あと 1 つ
+					local hajimete = Dankai.seiatsu(state, saki)
+					expect(hajimete).toBe(true)
+					expect(Dankai.shimeshiNaosuOf(state, saki, hajimete)).toBe(true)
+					expect(Dankai.susumu(state, false).sunda).toEqual({})
+					expect(Dankai.nokoriOf(state)).toEqual(nozoku(KAZU_KYOTEN, { saki }))
+					expect(Dankai.taishoListOf(state)).toEqual(nozoku(KAZU_KYOTEN, { saki }))
+					expect(Dankai.seiatsuAtoOf(state)).toBe(1)
+					-- 2 個: 済む。段が進む前でも、落とさなかった 1 つは対象に残らず、示し直さない（次の段の指示が 1 回出るだけ）
+					local futatsume = Dankai.seiatsu(state, ato)
+					expect(Dankai.shimeshiNaosuOf(state, ato, futatsume)).toBe(false)
+					expect(Dankai.nokoriOf(state)).toEqual({})
+					expect(Dankai.taishoListOf(state)).toEqual({})
+					expect(Dankai.seiatsuAtoOf(state)).toBe(0)
+					local kekka = Dankai.susumu(state, false)
+					expect(kekka.sunda).toEqual({ "Kazu" })
+					expect((kekka.tsugi :: Dankai.Dan).id).toBe("Ato")
+					expect(Dankai.taishoListOf(state)).toEqual({ "DasshutsuChi" })
+					expect(Dankai.seiatsuAtoOf(state)).toBe(nil)
+					-- 段が済んだ後に 3 個目を落としても、何も起きない（示し直さず、段も戻らない）
+					local nokotta = nozoku(KAZU_KYOTEN, { saki, ato })[1]
+					expect(Dankai.shimeshiNaosuOf(state, nokotta, Dankai.seiatsu(state, nokotta))).toBe(false)
+					expect(Dankai.susumu(state, false).sunda).toEqual({})
+					expect((Dankai.imaOf(state) :: Dankai.Dan).id).toBe("Ato")
+				end
+			end
+			-- 段の拠点でない砦は数えない
+			local hoka = kazuNoBan()
+			Dankai.seiatsu(hoka, "Toride9")
+			expect(Dankai.shimeshiNaosuOf(hoka, "Toride1", Dankai.seiatsu(hoka, "Toride1"))).toBe(false)
+			expect(Dankai.susumu(hoka, false).sunda).toEqual({})
+			expect(Dankai.seiatsuAtoOf(hoka)).toBe(1)
+		end)
+	end
+)
+
+test(
+	"数の欄のある制圧の段は、1 度でも落とした拠点を数える。取り返された拠点を落とし直しても 2 個に数えず、取り返されても数は減らない（全部の段と同じ決まり。#246）",
+	function()
+		teigiDe(kazuMihon(2), function()
+			-- 九の砦を落とす → 取り返される（記録は消さない。Dankai に取り返しの知らせは無い）→ 落とし直す: 1 個のまま
+			local state = kazuNoBan()
+			expect(Dankai.seiatsu(state, "Toride9")).toBe(true)
+			local mata = Dankai.seiatsu(state, "Toride9")
+			expect(mata).toBe(false)
+			expect(Dankai.shimeshiNaosuOf(state, "Toride9", mata)).toBe(false)
+			expect(Dankai.susumu(state, false).sunda).toEqual({})
+			expect(Dankai.seiatsuAtoOf(state)).toBe(1)
+			expect(Dankai.nokoriOf(state)).toEqual({ "Toride10", "Toride11" })
+			-- 九の砦を取り返されたままでも、別の 1 つを落とせば 2 個で済む（取り返されても済んだまま）
+			Dankai.seiatsu(state, "Toride11")
+			expect(Dankai.susumu(state, false).sunda).toEqual({ "Kazu" })
+		end)
+	end
+)
+
+test(
+	"数の欄のある制圧の段は、番の前に落とした拠点も数える（2 つ落としていれば番が来た時にすぐ済み、1 つなら残りの 2 つが対象。3 つでも同じ。#246）",
+	function()
+		teigiDe(kazuMihon(2), function()
+			for kosu = 1, 3 do
+				local state = Dankai.new(MIHON_ID) :: Dankai.State
+				Dankai.susumu(state, false)
+				for i = 1, kosu do
+					-- 番の前は示し直さない
+					local hajimete = Dankai.seiatsu(state, KAZU_KYOTEN[i])
+					expect(Dankai.shimeshiNaosuOf(state, KAZU_KYOTEN[i], hajimete)).toBe(false)
+				end
+				expect(Dankai.susumu(state, false).sunda).toEqual({})
+				expect(Dankai.seiatsuAtoOf(state)).toBe(nil)
+				Dankai.okiru(state, "KariKohaku")
+				local kekka = Dankai.susumu(state, false)
+				if kosu == 1 then
+					expect(kekka.sunda).toEqual({ "Mae" })
+					expect((kekka.tsugi :: Dankai.Dan).id).toBe("Kazu")
+					expect(Dankai.taishoListOf(state)).toEqual({ "Toride10", "Toride11" })
+					expect(Dankai.seiatsuAtoOf(state)).toBe(1)
+				else
+					expect(kekka.sunda).toEqual({ "Mae", "Kazu" })
+					expect((kekka.tsugi :: Dankai.Dan).id).toBe("Ato")
+					expect(Dankai.taishoListOf(state)).toEqual({ "DasshutsuChi" })
+				end
+			end
+		end)
+	end
+)
+
+test(
+	"数の欄を省いた制圧の段は今までどおり全部で、拠点の数と同じ数を書いた時と同じ結果になる。1 を書けば 1 個目で済む（#246）",
+	function()
+		expect(Dankai.seiatsuKazuOf(kazuMihon(nil).dan[2].joken)).toBe(3)
+		expect(Dankai.seiatsuKazuOf(kazuMihon(3).dan[2].joken)).toBe(3)
+		expect(Dankai.seiatsuKazuOf(kazuMihon(2).dan[2].joken)).toBe(2)
+		expect(Dankai.seiatsuKazuOf(kazuMihon(1).dan[2].joken)).toBe(1)
+		-- 表の誤り（Dankai.check が弾く値）は、全部として扱う（段が勝手に済まない）
+		for _, ayamari in { 0, -1, 1.5, 4 } do
+			expect(Dankai.seiatsuKazuOf(kazuMihon(ayamari).dan[2].joken)).toBe(3)
+		end
+		for _, kazu in { false :: any, 3 } do
+			teigiDe(kazuMihon(if kazu then kazu else nil), function()
+				local state = kazuNoBan()
+				expect(Dankai.seiatsuAtoOf(state)).toBe(3)
+				local ichi = Dankai.seiatsu(state, "Toride10")
+				expect(Dankai.shimeshiNaosuOf(state, "Toride10", ichi)).toBe(true)
+				expect(Dankai.susumu(state, false).sunda).toEqual({})
+				local ni = Dankai.seiatsu(state, "Toride9")
+				expect(Dankai.shimeshiNaosuOf(state, "Toride9", ni)).toBe(true)
+				expect(Dankai.susumu(state, false).sunda).toEqual({})
+				expect(Dankai.nokoriOf(state)).toEqual({ "Toride11" })
+				expect(Dankai.seiatsuAtoOf(state)).toBe(1)
+				local san = Dankai.seiatsu(state, "Toride11")
+				expect(Dankai.shimeshiNaosuOf(state, "Toride11", san)).toBe(false)
+				expect(Dankai.susumu(state, false).sunda).toEqual({ "Kazu" })
+			end)
+		end
+		teigiDe(kazuMihon(1), function()
+			for _, id in KAZU_KYOTEN do
+				local state = kazuNoBan()
+				expect(Dankai.nokoriOf(state)).toEqual(KAZU_KYOTEN)
+				local hajimete = Dankai.seiatsu(state, id)
+				expect(Dankai.shimeshiNaosuOf(state, id, hajimete)).toBe(false)
+				expect(Dankai.nokoriOf(state)).toEqual({})
+				expect(Dankai.susumu(state, false).sunda).toEqual({ "Kazu" })
+			end
+		end)
+		-- 今の表: 数の欄は伊賀3 の二の丸の段だけ。伊賀2 の制圧の段は省いたまま（全部）
+		local aru = {}
+		for stageId, teigi in Dankai.definitions do
+			for _, dan in teigi.dan do
+				if dan.joken.kazu ~= nil then
+					table.insert(aru, `{stageId}:{dan.id}:{dan.joken.kazu}/{#(dan.joken.kyotenList :: { string })}`)
+				end
+			end
+		end
+		expect(aru).toEqual({ "Iga3:Ninomaru:2/3" })
+	end
+)
+
+test(
+	"表の検査は、制圧の数が拠点の数より多い・1 より小さい・整数でない段と、制圧でない条件に数の欄を書いた段を見つける（#246）",
+	function()
+		local function kensa(teigi: Dankai.Teigi): { string }
+			local function kari<T>(fn: (stageId: string) -> T): (stageId: string) -> T
+				return function(stageId)
+					return fn(if stageId == MIHON_ID then "Iga2Shin" else stageId)
+				end
+			end
+			local problems: { string } = {}
+			teigiDe(teigi, function()
+				problems = Dankai.check(
+					kari(joninOf),
+					kari(kyotenOf),
+					function()
+						return true
+					end,
+					Shohai.isVictory,
+					kari(monOf),
+					kari(machiOf),
+					function(id)
+						return Characters.get(id) ~= nil
+					end
+				)
+			end)
+			return problems
+		end
+		local function bun(kazu: number): string
+			return `{MIHON_ID} の段 Kazu の制圧の数 {kazu} は、1 以上で拠点の数 3 以下の整数でない`
+		end
+		for _, kazu in { 4, 5, 0, -1, 1.5, 2.5 } do
+			expect(table.find(kensa(kazuMihon(kazu)), bun(kazu)) ~= nil).toBe(true)
+		end
+		for _, kazu in { 1, 2, 3 } do
+			expect(table.find(kensa(kazuMihon(kazu)), bun(kazu))).toBe(nil)
+		end
+		-- 省いた段は、数の誤りを 1 つも出さない
+		for _, problem in kensa(kazuMihon(nil)) do
+			expect(string.find(problem, "制圧の数", 1, true)).toBe(nil)
+			expect(string.find(problem, "数の欄", 1, true)).toBe(nil)
+		end
+		-- 制圧でない条件（将の撃破）に数の欄を書いた段
+		local hoka = kazuMihon(2)
+		hoka.dan[1].joken.kazu = 1
+		expect(table.find(kensa(hoka), `{MIHON_ID} の段 Mae の数の欄は、制圧の条件にだけ書く`) ~= nil).toBe(
+			true
+		)
+	end
+)
+
 test(
 	"前の出会いの撃破では、後の出会いの段は済まない（同じ人物でも ID が別）",
 	function()
