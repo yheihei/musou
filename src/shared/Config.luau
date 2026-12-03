@@ -2045,7 +2045,6 @@ export type HeikiSection = {
 	MaxTaikyu: number,
 	KogekiKyori: number,
 	DamagePerHei: number,
-	KosenBairitsu: number,
 	KikiRate: number,
 	ShikiMamotta: number,
 	ShikiKowasareta: number,
@@ -8992,11 +8991,9 @@ local Config: Config = {
 		MaxTaikyu = 1000, -- 出た時の耐久
 		-- 壊しに来る部隊が、兵器からこの距離（スタッド）以内にいればダメージを与える
 		KogekiKyori = 30,
-		-- 壊しに来る部隊の兵 1 人が、毎秒与えるダメージ。兵 100 の隊が邪魔されなければ 20 秒で壊す（60 秒は持たない）。
-		-- 兵を 33 より少なくすれば、交戦させなくても 60 秒持つ
+		-- 壊しに来る部隊の兵 1 人が、毎秒与えるダメージ（相手の部隊と交戦していても同じ。#244 の PM判断 2026-12-03 20:15）。
+		-- 兵 100 の隊の兵が減らなければ 20 秒で壊す（60 秒は持たない）。60 秒の間の兵数の平均を 33 より少なくすれば持つ
 		DamagePerHei = 0.5,
-		-- 相手の部隊と交戦している隊のダメージの倍率（0 = 交戦している間は壊せない）
-		KosenBairitsu = 0,
 		-- 耐久が上限のこの割合以下になったら、出るたびに 1 回だけ「<名前>が危ない！ 救援を」の札を出す
 		KikiRate = 0.5,
 		ShikiMamotta = 15, -- 守り切って働いた時に、味方軍の軍全体の士気に足す量（相手の軍は下げない）

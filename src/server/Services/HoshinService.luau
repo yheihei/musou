@@ -211,6 +211,8 @@ local tsuigekiOf: { [string]: boolean } = {}
 local enabled = true
 -- 攻城兵器の ID から、その兵器が出て守られている間だけ場所を返す関数（HeikiService が渡す。#244）
 local heikiProvider: ((heikiId: string) -> Butai.Point?)? = nil
+-- 軍 gun の守られている攻城兵器の、手前の拠点 ID → 兵器の場所を返す関数（HeikiService が渡す。#244 の PM判断 2026-12-03 20:15）
+local heikiMachiProvider: ((gun: Gun.Gun) -> { [string]: Butai.Point }?)? = nil
 
 -- 相手の制圧で切れた後の再接続を使う関数を渡す（nil で外し、今までどおりその場で待たせる。#181）
 function HoshinService.setSaisetsuzokuProvider(provider: (() -> boolean)?)
@@ -263,6 +265,18 @@ end
 function HoshinService.heikiOf(butaiId: string): string?
 	local entry = entries[butaiId]
 	return if entry then entry.heiki else nil
+end
+
+-- 守られている攻城兵器の、手前の拠点 ID → 兵器の場所を返す関数を渡す（#244 の PM判断 2026-12-03 20:15。nil で外す）。戦線の
+-- 攻める先の並び（配置の sensen）のある部隊は、待つ拠点が表にある間、拠点でなく兵器の場所で待つ（Hoshin.luau の「兵器を守る」）
+function HoshinService.setHeikiMachiProvider(provider: ((gun: Gun.Gun) -> { [string]: Butai.Point }?)?)
+	heikiMachiProvider = provider
+end
+
+-- 部隊 butaiId の戦線の攻める先の並び（配置の sensen。再編で作り直した部隊も引き継ぐ）。無ければ nil
+function HoshinService.sensenOf(butaiId: string): { string }?
+	local entry = entries[butaiId]
+	return if entry then entry.sensen else nil
 end
 
 -- 部隊 fromId の配置の方針と担当の拠点を、部隊 butaiId にも使わせる（軍団の帳簿の再編で作り直した部隊。#181）。
@@ -1089,6 +1103,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		todomaru = if entry.yusen then entry.yusen.todomaru else nil,
 		sensen = entry.sensen,
 		heiki = if entry.heiki and heikiProvider then heikiProvider(entry.heiki) else nil,
+		heikiMachi = if entry.sensen and heikiMachiProvider then heikiMachiProvider(butai.gun) else nil,
 		iwa = iwaInput,
 		yokogiru = if iwaInput then yokogiruInputOf(butai.position.x, butai.position.z, iwaInput) else nil,
 	}
@@ -1602,6 +1617,8 @@ local function describe(): { [string]: any }
 			-- 壊しに行く攻城兵器（#244。配置の heiki）と、今その兵器へ向かっているか（兵器が出て守られている間だけ）
 			heiki = if entry then entry.heiki else nil,
 			heikiNerau = if input then input.heiki ~= nil else nil,
+			-- 兵器の場所で待っているか（#244。待つ拠点が、守られている兵器の手前の拠点。判断は Butai・Shubi）
+			heikiMamoru = if decision then decision.kind == "Butai" and decision.riyu == "Shubi" else nil,
 			sensen = if entry then entry.sensen else nil,
 			sensenIma = if input then Hoshin.sensenImaOf(input, kyotenList, tsunagariList) else nil,
 			kyoten = butai.kyoten,

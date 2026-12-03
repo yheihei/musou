@@ -13,11 +13,14 @@
 --   拠点が味方軍のものでなければ、味方軍のものになるまで待つ
 -- - 段の番が過ぎたら（窓口で段を飛ばした時も）、働いていない兵器は片付ける（Owari）。働いた兵器は残す
 -- - 壊しに来るのは、配置の部隊の欄 heiki（Haichi.luau）にこの兵器を書いた部隊。兵器を守っている間、その部隊は兵器の場所へ
---   向かう（Hoshin.luau の「兵器」）
+--   向かう（Hoshin.luau の「兵器」）。段の効果で出る隊は、兵器のそば（配置の部隊の欄 deruZure）に出す
+-- - 守りに来るのは、兵器を持つ軍の、戦線の攻める先の並び（配置の部隊の欄 sensen）に手前の拠点 kyoten のある部隊（mamoruKa。
+--   #244 の PM判断 2026-12-03 20:15）。兵器を守っている間、手前の拠点で待つ代わりに兵器の場所で待つ（Hoshin.luau の「兵器」）
+-- - 両軍が兵器へ向かうのは、守っている間と、次に進めた時に出る間（mukauKa）
 -- - ダメージ（damageOf）は、壊しに来る部隊のうち、兵器から KogekiKyori スタッド以内にいる部隊の兵数で決める
---   （兵 1 人あたり毎秒 DamagePerHei）。交戦している部隊（相手の部隊と戦っている）は KosenBairitsu 倍（既定は 0 = 壊せない）。
---   プレイヤーや味方の部隊が、壊しに来る隊の兵を減らすか交戦させれば守れる。隊が全滅していれば MamoruByo 秒で働く。
---   部隊を失った上忍だけでは壊せない
+--   （兵 1 人あたり毎秒 DamagePerHei）。相手の部隊と交戦していても同じ（#244 の PM判断 2026-12-03 20:15。前は交戦している隊を
+--   0 倍にしていて、放っておいても壊されなかった）。プレイヤーや味方の部隊が、壊しに来る隊の兵を減らせば減りが遅くなる。
+--   隊が全滅していれば MamoruByo 秒で働く。部隊を失った上忍だけでは壊せない
 -- - 耐久が上限の KikiRate 以下になったら、出るたびに 1 回だけ危機を知らせる（Kiki。画面は「<名前>が危ない！ 救援を」の札）
 -- - 働き（hataraki。並べた順に起こす）
 --   | shurui | 起きること |
@@ -84,8 +87,9 @@ export type Nyuryoku = {
 -- Deta は出た（出し直しも）、Hataraita は働いた、Kowasareta は壊された、Kiki は耐久が減って危ない、Owari は片付けた
 export type Dekigoto = "Deta" | "Hataraita" | "Kowasareta" | "Kiki" | "Owari"
 
--- 壊しに来る部隊 1 つ。heisu は兵数、kyori は兵器までの水平の距離、kosen は相手の部隊と交戦しているか
-export type Kogekite = { heisu: number, kyori: number, kosen: boolean }
+-- 壊しに来る部隊 1 つ。heisu は兵数、kyori は兵器までの水平の距離。id（部隊 ID）と kosen（相手の部隊と交戦しているか）は
+-- 窓口に出すための欄で、ダメージの計算は見ない（HeikiService は、守りに来る部隊も同じ形で窓口に出す）
+export type Kogekite = { heisu: number, kyori: number, id: string?, kosen: boolean? }
 
 local Heiki = {}
 
@@ -250,21 +254,35 @@ function Heiki.setTaikyu(state: State, value: number, params: Params?): boolean
 	return true
 end
 
--- 壊しに来る部隊の一覧 list が、dt 秒の間に兵器へ与えるダメージ
+-- 壊しに来る部隊の一覧 list が、dt 秒の間に兵器へ与えるダメージ（範囲の中の隊の兵数に比例。交戦していても同じ）
 function Heiki.damageOf(list: { Kogekite }, dt: number, params: Params?): number
 	local p = params or Config.Heiki
 	local heisu = 0
 	for _, kogekite in list do
 		if kogekite.kyori <= p.KogekiKyori and kogekite.heisu > 0 then
-			heisu += kogekite.heisu * (if kogekite.kosen then p.KosenBairitsu else 1)
+			heisu += kogekite.heisu
 		end
 	end
 	return heisu * p.DamagePerHei * dt
 end
 
--- 壊しに来る部隊が、今その兵器へ向かうか（守っている間だけ。出る前・働いた後・壊されて待つ間・片付けた後は向かわない）
-function Heiki.nerauKa(state: State): boolean
-	return state.jotai == "Mamoru"
+-- 壊しに来る部隊と守りに来る部隊が、今その兵器の場所へ向かうか。守っている間と、次に進めた時に出る間（まだ出ていないか、
+-- 出し直しの秒が尽きていて、段の番で、手前の拠点が味方軍のもの）。出る 1 回前から向かわせるので、段の効果で出た隊が、
+-- 兵器の出る前の判断で手前の拠点へ歩き出さない。ban と kyotenMikata は susumu に渡すのと同じ値
+function Heiki.mukauKa(state: State, ban: boolean, kyotenMikata: boolean): boolean
+	if state.jotai == "Mamoru" then
+		return true
+	end
+	if not ban or not kyotenMikata then
+		return false
+	end
+	return state.jotai == "Machi" or (state.jotai == "Kowasareta" and state.nokori <= 0)
+end
+
+-- 戦線の攻める先の並び sensen（配置の部隊の欄。無ければ nil）を持つ部隊が、兵器 teigi の戦線の部隊か（並びに、兵器の手前の
+-- 拠点がある）。兵器を持つ軍の部隊かどうかは呼ぶ側が見る
+function Heiki.mamoruKa(teigi: Teigi, sensen: { string }?): boolean
+	return sensen ~= nil and table.find(sensen, teigi.kyoten) ~= nil
 end
 
 -- 残り秒を画面に出す文（頭上の帯の 2 行目）。守っている間は「あと N 秒」、壊されて待つ間は「再設置まで N 秒」、

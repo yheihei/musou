@@ -6,12 +6,16 @@
 -- - 出撃（StageService.started）で、出撃したステージの兵器の表から記録を作る。置く場所は、区画の範囲の目印の中心 + 表の位置
 --   （門と同じ決め方。MonService）。ロビーへ戻ったら片付ける
 -- - 戦闘のフェーズの間、Interval 秒ごとに進める（Heiki.susumu）。兵器の段の番か（DankaiService.imaOf）、手前の拠点が味方軍の
---   ものか（KyotenService）、壊しに来る部隊のダメージ（配置の heiki がこの兵器の部隊。HoshinService.heikiOf。兵数・兵器までの
---   距離・交戦しているか ButaiService.aiteOf）を渡す
+--   ものか（KyotenService）、壊しに来る部隊のダメージ（配置の heiki がこの兵器の部隊。HoshinService.heikiOf。兵数と兵器までの
+--   距離。相手の部隊と交戦していても減らす。#244 の PM判断 2026-12-03 20:15）を渡す
 -- - 出たら、置く場所に灰箱の箱（当たり・接触・空間クエリなし。地面の高さの計算に入らない）と頭上の帯（BillboardGui。名前・
 --   耐久の帯・残り秒）を workspace.Heiki の下に置く。壊されたら箱を薄くして「再設置まで N 秒」、出し直したら元に戻す。
 --   働いたら「作動」（帯は働いた時の耐久のまま）。段の番が過ぎたら、働いていない兵器は消す（働いた兵器は残す）
--- - 壊しに来る部隊は、兵器を守っている間だけ兵器の場所へ向かう（HoshinService.setHeikiProvider に場所を返す関数を渡す）
+-- - 壊しに来る部隊は、兵器を守っている間（と、次に進めた時に出る間。Heiki.mukauKa）だけ兵器の場所へ向かう
+--   （HoshinService.setHeikiProvider に場所を返す関数を渡す）
+-- - 兵器を持つ軍の、その兵器の戦線の部隊（戦線の攻める先の並びに、兵器の手前の拠点がある。Heiki.mamoruKa）は、同じ間、
+--   手前の拠点で待つ代わりに兵器の場所で待つ（HoshinService.setHeikiMachiProvider に、手前の拠点 ID → 兵器の場所を返す関数を
+--   渡す。#244 の PM判断 2026-12-03 20:15）
 -- - 働いたら、表の働き（門を開ける MonService.akeru・士気を下げる ShikiService.sageru）を並べた順に起こし、味方軍の士気を
 --   ShikiMamotta だけ上げ（ShikiService.ageru。「味方の士気が上昇！」の知らせ）、DankaiService.heikiHataraita で段の条件
 --   （HeikiZenin）へ知らせる。門を先に開けてから段へ知らせる
@@ -21,8 +25,9 @@
 -- - 箱の Model の Attribute に、DisplayName・Jotai・Taikyu・MaxTaikyu・Nokori（残り秒の切り上げ）を書く
 --
 -- 窓口
--- - DumpHeiki で、兵器ごとの状態（id・jotai・taikyu・maxTaikyu・nokori・deta・kowasareta・hataraita・ban・kyotenMikata・
---   壊しに来る部隊の兵数と距離と交戦）と、出来事の記録を JSON で返す（文字は ASCII だけ）
+-- - DumpHeiki で、兵器ごとの状態（id・jotai・taikyu・maxTaikyu・nokori・deta・kowasareta・hataraita・ban・kyotenMikata・mukau・
+--   壊しに来る部隊 kogekite と、守りに来る部隊 mamorite の、部隊 ID・兵数・兵器までの距離・交戦しているか・壊せる距離の内か）
+--   と、出来事の記録を JSON で返す（文字は ASCII だけ）
 -- - SetHeikiTaikyu <兵器 ID> <耐久> で、守っている兵器の耐久を決める（0 で、次に進めた時に壊される）
 -- - DamageHeiki <兵器 ID> <量> で、守っている兵器に、次に進めた時のダメージを足す
 
@@ -214,25 +219,36 @@ local function utsusu(okimono: Okimono)
 	end
 end
 
--- 兵器 okimono を壊しに来る部隊（配置の heiki がこの兵器の、相手の軍の部隊）
-local function kogekiteOf(okimono: Okimono): { Heiki.Kogekite }
-	local result: { Heiki.Kogekite } = {}
+-- 兵器 okimono に関わる部隊。1 つ目は壊しに来る部隊（配置の heiki がこの兵器の、相手の軍の部隊）、2 つ目は守りに来る部隊
+-- （兵器を持つ軍の、戦線の攻める先の並びに兵器の手前の拠点がある部隊。窓口用）
+local function kakawariOf(okimono: Okimono): ({ Heiki.Kogekite }, { Heiki.Kogekite })
+	local kogekite: { Heiki.Kogekite } = {}
+	local mamorite: { Heiki.Kogekite } = {}
+	local teigi = okimono.teigi
 	for _, butai in ButaiService.list() do
-		if butai.gun ~= MOCHINUSHI and HoshinService.heikiOf(butai.id) == okimono.teigi.id then
+		local kogeki = butai.gun ~= MOCHINUSHI and HoshinService.heikiOf(butai.id) == teigi.id
+		local mamori = butai.gun == MOCHINUSHI and Heiki.mamoruKa(teigi, HoshinService.sensenOf(butai.id))
+		if kogeki or mamori then
 			local dx, dz = butai.position.x - okimono.x, butai.position.z - okimono.z
-			table.insert(result, {
+			table.insert(if kogeki then kogekite else mamorite, {
+				id = butai.id,
 				heisu = butai.heisu,
 				kyori = math.sqrt(dx * dx + dz * dz),
 				kosen = ButaiService.aiteOf(butai.id) ~= nil,
 			})
 		end
 	end
-	return result
+	return kogekite, mamorite
 end
 
 local function kyotenMikata(okimono: Okimono): boolean
 	local kyoten = KyotenService.get(okimono.teigi.kyoten)
 	return kyoten ~= nil and kyoten.gun == MOCHINUSHI
+end
+
+-- 両軍の部隊が、今この兵器の場所へ向かうか（守っている間と、次に進めた時に出る間。Heiki.mukauKa）
+local function mukauKa(okimono: Okimono): boolean
+	return Heiki.mukauKa(okimono.state, DankaiService.imaOf() == okimono.teigi.dan, kyotenMikata(okimono))
 end
 
 -- 働いた兵器の働きを、表の順に起こす
@@ -286,7 +302,8 @@ local function susumeru(dt: number)
 		local damage = okimono.tashi
 		okimono.tashi = 0
 		if state.jotai == "Mamoru" then
-			damage += Heiki.damageOf(kogekiteOf(okimono), dt)
+			local kogekite = kakawariOf(okimono)
+			damage += Heiki.damageOf(kogekite, dt)
 		end
 		local dekigotoList = Heiki.susumu(state, dt, {
 			ban = ima == okimono.teigi.dan,
@@ -341,17 +358,53 @@ local function onStarted(info: StageService.StartInfo)
 	end
 end
 
--- 兵器 heikiId が出て守られている間、その場所（ワールド）。ほかは nil（壊しに来る部隊の判断へ渡す。HoshinService）
+-- 兵器 heikiId が出て守られている間（と、次に進めた時に出る間）、その場所（ワールド）。ほかは nil（壊しに来る部隊の判断へ
+-- 渡す。HoshinService）
 function HeikiService.ichiOf(heikiId: string): Butai.Point?
 	local okimono = find(heikiId)
-	if not okimono or not Heiki.nerauKa(okimono.state) then
+	if not okimono or not mukauKa(okimono) then
 		return nil
 	end
 	return { x = okimono.x, z = okimono.z }
 end
 
+-- 軍 gun の兵器のうち、出て守られている（か、次に進めた時に出る）兵器の、手前の拠点 ID → 兵器の場所（ワールド）。兵器を
+-- 持たない軍と、当てはまる兵器が無い間は nil（守りに来る部隊の判断へ渡す。HoshinService）。同じ拠点が手前の兵器が 2 つ
+-- あれば、表の先の兵器
+function HeikiService.machiOf(gun: Gun.Gun): { [string]: Butai.Point }?
+	if gun ~= MOCHINUSHI then
+		return nil
+	end
+	local result: { [string]: Butai.Point }? = nil
+	for _, okimono in okimonoList do
+		local kyoten = okimono.teigi.kyoten
+		if mukauKa(okimono) and not (result and result[kyoten]) then
+			local hyo = result or {}
+			hyo[kyoten] = { x = okimono.x, z = okimono.z }
+			result = hyo
+		end
+	end
+	return result
+end
+
 local function round(value: number): number
 	return math.round(value * 10) / 10
+end
+
+-- 兵器に関わる部隊の一覧を、窓口に出す形にする（距離を丸め、兵器を壊せる距離の内か uchi を添える。壊しに来る部隊は、
+-- 内にいて兵が残っていれば耐久を減らしている）
+local function marumeru(list: { Heiki.Kogekite }): { { [string]: any } }
+	local result = {}
+	for _, item in list do
+		table.insert(result, {
+			id = item.id,
+			heisu = item.heisu,
+			kyori = round(item.kyori),
+			kosen = item.kosen,
+			uchi = item.kyori <= Config.Heiki.KogekiKyori,
+		})
+	end
+	return result
 end
 
 local function registerDebugCommands()
@@ -359,24 +412,14 @@ local function registerDebugCommands()
 		"DumpHeiki",
 		"",
 		"攻城兵器（#244）ごとの状態（jotai は Machi・Mamoru・Hataraita・Kowasareta・Owari）・耐久・残り秒・出た回数・壊された回数・"
-			.. "働いたか・段の番か・手前の拠点が味方軍か・壊しに来る部隊（兵数・距離・交戦）と、出来事の記録を JSON で返す",
+			.. "働いたか・段の番か・手前の拠点が味方軍か・両軍が兵器へ向かう間か（mukau）・壊しに来る部隊 kogekite と守りに来る"
+			.. "部隊 mamorite（部隊 ID・兵数・兵器までの距離 kyori・交戦 kosen・壊せる距離の内か uchi）と、出来事の記録を JSON で返す",
 		function()
 			local ima = DankaiService.imaOf()
 			local list = {}
 			for _, okimono in okimonoList do
 				local state = okimono.state
-				local kogekite = {}
-				for _, butai in ButaiService.list() do
-					if butai.gun ~= MOCHINUSHI and HoshinService.heikiOf(butai.id) == okimono.teigi.id then
-						local dx, dz = butai.position.x - okimono.x, butai.position.z - okimono.z
-						table.insert(kogekite, {
-							id = butai.id,
-							heisu = butai.heisu,
-							kyori = round(math.sqrt(dx * dx + dz * dz)),
-							kosen = ButaiService.aiteOf(butai.id) ~= nil,
-						})
-					end
-				end
+				local kogekite, mamorite = kakawariOf(okimono)
 				table.insert(list, {
 					id = okimono.teigi.id,
 					jotai = state.jotai,
@@ -391,10 +434,12 @@ local function registerDebugCommands()
 					ban = ima == okimono.teigi.dan,
 					kyoten = okimono.teigi.kyoten,
 					kyotenMikata = kyotenMikata(okimono),
+					mukau = mukauKa(okimono),
 					x = round(okimono.x),
 					z = round(okimono.z),
 					model = okimono.model ~= nil,
-					kogekite = kogekite,
+					kogekite = marumeru(kogekite),
+					mamorite = marumeru(mamorite),
 				})
 			end
 			return HttpService:JSONEncode({
@@ -445,6 +490,7 @@ end
 function HeikiService.start()
 	registerDebugCommands()
 	HoshinService.setHeikiProvider(HeikiService.ichiOf)
+	HoshinService.setHeikiMachiProvider(HeikiService.machiOf)
 	StageService.started:Connect(onStarted)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then

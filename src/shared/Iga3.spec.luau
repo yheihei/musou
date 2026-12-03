@@ -8,6 +8,7 @@ local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Gundan = require("./Gundan")
 local Haichi = require("./Haichi")
+local Heiki = require("./Heiki")
 local Hoshin = require("./Hoshin")
 local JoninKarada = require("./JoninKarada")
 local KaoGraphic = require("./KaoGraphic")
@@ -810,6 +811,140 @@ test(
 	end
 )
 
+test(
+	"3 段の攻城兵器を壊しに来る 3 隊は、兵器を壊せる距離の内の、門の口の側に出る（#244 の PM判断 2026-12-03 20:15。出た所で交戦になって動けなくても、兵器の耐久を減らせる）",
+	function()
+		local function kyoriOf(ax: number, az: number, bx: number, bz: number): number
+			return math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
+		end
+		local deru = {}
+		for _, butai in haichi.butai do
+			local heiki = if butai.heiki then Heiki.get(STAGE_ID, butai.heiki) else nil
+			if not heiki then
+				-- 兵器を壊しに来ない部隊は、今までどおり拠点の中心に出る
+				expect(butai.deruZure).toBe(nil)
+				continue
+			end
+			expect(butai.machi).toBe(true)
+			local zure = butai.deruZure :: { x: number, z: number }
+			local chushin = mejirushi.kyoten[butai.kyoten]
+			local x, z = chushin.x + zure.x, chushin.z + zure.z
+			table.insert(deru, `{butai.id}:{x},{z}`)
+			-- 交戦した部隊は動かない（ButaiService）ので、出た所が、兵器を壊せる距離の内（余裕 5）
+			local kyori = kyoriOf(x, z, heiki.x, heiki.z)
+			expect(kyori <= Config.Heiki.KogekiKyori - 5).toBe(true)
+			-- 門の口の側（兵器より、その兵器が開ける門に近い）
+			local mon: Haichi.MonIchi? = nil
+			for _, hataraki in heiki.hataraki do
+				for _, item in monList do
+					if hataraki.shurui == "MonAkeru" and item.id == hataraki.mon then
+						mon = item
+					end
+				end
+			end
+			local kuchi = mon :: Haichi.MonIchi
+			expect(kyoriOf(x, z, kuchi.x, kuchi.z) < kyoriOf(heiki.x, heiki.z, kuchi.x, kuchi.z)).toBe(true)
+			-- 門の線（壁）の外（南）で、区画の中
+			expect(z > kuchi.z + Config.Mon.Atsusa).toBe(true)
+			expect(math.abs(x) < (mejirushi.kukakuSizeX :: number) / 2).toBe(true)
+			expect(math.abs(z) < (mejirushi.kukakuSizeZ :: number) / 2).toBe(true)
+		end
+		expect(deru).toEqual({ "TekiBan1:-236,236", "TekiBan2:0,100", "TekiBan3:303,177" })
+		-- 待つ部隊でない部隊には書けない
+		local utsushi = table.clone(haichi)
+		utsushi.butai = table.clone(haichi.butai)
+		for index, butai in utsushi.butai do
+			if butai.id == "TekiZensen" then
+				local kaeta = table.clone(butai)
+				kaeta.deruZure = { x = 0, z = -30 }
+				utsushi.butai[index] = kaeta
+			end
+		end
+		expect(
+			table.find(
+				Haichi.validate(utsushi, stage),
+				"部隊 TekiZensen の出る場所のずれ（deruZure）は、待つ部隊（machi）にしか書けない"
+			) ~= nil
+		).toBe(true)
+	end
+)
+
+test(
+	"味方の 7 部隊は、自分の戦線の攻城兵器が守られている間、手前の拠点でなく兵器の場所で待つ。兵器が済んだら拠点で待ち、手前の拠点を取り返されたら取り返しに行く（#244 の PM判断 2026-12-03 20:15）",
+	function()
+		local kyotenList, tsunagariList = hoshinNyuryoku(ZENBU, SOTO_OCHITA)
+		-- 守られている兵器の、手前の拠点 → 兵器の場所（HeikiService.machiOf が HoshinService へ渡すのと同じ形）
+		local machi: { [string]: Hoshin.Point } = {}
+		for _, heiki in Heiki.listOf(STAGE_ID) do
+			machi[heiki.kyoten] = { x = heiki.x, z = heiki.z }
+		end
+		-- 部隊 id を、位置 ichi にいる部隊として判断する（最後に着いた拠点は戦線の門の外の拠点）
+		local function mamoruHandan(
+			id: string,
+			ichi: Hoshin.Point,
+			hyo: { [string]: Hoshin.Point }?,
+			kyoten: { Hoshin.Kyoten }
+		): Hoshin.Decision
+			local butai = butaiOf(id)
+			local soto = SENSEN[id].soto
+			local han = mejirushi.kyoten[soto]
+			return Hoshin.decide({
+				id = id,
+				gun = butai.gun,
+				position = { x = ichi.x, z = ichi.z },
+				hoshin = butai.hoshin,
+				tanto = butai.kyoten,
+				kyoten = soto,
+				mokutekiKyoten = nil,
+				atKyoten = math.abs(ichi.x - han.x) <= han.sizeX / 2 and math.abs(ichi.z - han.z) <= han.sizeZ / 2,
+				heisu = Haichi.heisuOf(STAGE_ID, id),
+				sensen = butai.sensen,
+				heikiMachi = hyo,
+			}, kyoten, tsunagariList, {})
+		end
+		local torikaesareta, _ = hoshinNyuryoku(ZENBU, { ZensenJin = "Mikatagun", HigashiSawa = "Mikatagun" })
+		local basho: { [string]: number } = {}
+		for id, sensen in SENSEN do
+			local chushin = mejirushi.kyoten[sensen.soto]
+			local heiki = machi[sensen.soto]
+			-- 手前の拠点から、兵器の場所へ（理由は守備）
+			local decision = mamoruHandan(id, chushin, machi, kyotenList)
+			expect(decision.kind).toBe("Butai")
+			expect(decision.butai).toBe(nil)
+			expect(decision.position).toEqual(heiki)
+			expect(decision.riyu).toBe("Shubi")
+			basho[`{heiki.x},{heiki.z}`] = (basho[`{heiki.x},{heiki.z}`] or 0) + 1
+			-- 兵器の場所に着いた後も、同じ判断のままとどまる（本陣へ戻らない）
+			local tsuita = mamoruHandan(id, heiki, machi, kyotenList)
+			expect(tsuita.kind).toBe("Butai")
+			expect(tsuita.position).toEqual(heiki)
+			-- 兵器が働いたか壊されたら（表が無くなったら）、兵器の場所から手前の拠点へ帰って待つ
+			local modoru = mamoruHandan(id, heiki, nil, kyotenList)
+			expect(modoru.kind).toBe("Kyoten")
+			expect(modoru.kyoten).toBe(sensen.soto)
+			expect(modoru.riyu == "Shubi" or modoru.riyu == "Kikan").toBe(true)
+			-- 自分の戦線でない兵器だけが守られている間は、手前の拠点で待つ
+			local hoka: { [string]: Hoshin.Point } = {}
+			for kyotenId, point in machi do
+				if kyotenId ~= sensen.soto then
+					hoka[kyotenId] = point
+				end
+			end
+			expect(mamoruHandan(id, chushin, hoka, kyotenList).kyoten).toBe(sensen.soto)
+		end
+		-- 西の手 3 部隊 → 投石機、大手 1 部隊 → 衝車、東の手 3 部隊 → 火矢台
+		expect(basho).toEqual({ ["-235,260"] = 3, ["0,125"] = 1, ["312,200"] = 3 })
+		-- 兵器が出た後に西の竹林を取り返されたら、西の手は兵器の場所から取り返しに行く（出し直しは拠点が味方軍のものの時だけ）
+		for _, id in { "MikataKarma", "MikataRei", "MikataYui" } do
+			local decision = mamoruHandan(id, machi.NishiTake, machi, torikaesareta)
+			expect(decision.kind).toBe("Kyoten")
+			expect(decision.kyoten).toBe("NishiTake")
+			-- 本陣からつながっているので攻略（孤立していれば再接続）。どちらも西の竹林を取り返しに行く
+			expect(decision.riyu == "Koryaku" or decision.riyu == "Saisetsuzoku").toBe(true)
+		end
+	end
+)
+
 -- 伊賀3 の配置を写し、門の並びを kaeru で書き換えたものの検査の問題
 local function monKaete(kaeru: (mon: { Haichi.MonIchi }) -> ()): { string }
 	local mon = {}
@@ -1158,6 +1293,16 @@ test(
 		for ninzu = 1, Config.Party.MaxMembers do
 			local yomu = KaseiJonin.haichiOfStage(STAGE_ID, ninzu) :: Haichi.Haichi
 			local mita = 0
+			-- 攻城兵器を壊しに来る 3 隊の兵器と出る場所のずれ（#244）も、サービスが読む配置に残る（ButaiService.dasuMachi と
+			-- HoshinService が読むのは、HaichiService.load がこの並びを写したもの）
+			local deru = {}
+			for _, butai in yomu.butai do
+				local zure = butai.deruZure
+				if butai.heiki or zure then
+					table.insert(deru, `{butai.id}:{tostring(butai.heiki)}:{if zure then `{zure.x},{zure.z}` else "-"}`)
+				end
+			end
+			expect(deru).toEqual({ "TekiBan1:Tosekiki:24,56", "TekiBan2:Shosha:0,-170", "TekiBan3:Hiyadai:-2,-13" })
 			for _, butai in yomu.butai do
 				local sensen = SENSEN_BUTAI[butai.id]
 				if sensen then
