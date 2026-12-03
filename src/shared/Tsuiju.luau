@@ -25,6 +25,7 @@
 -- - 体力を持ち、敵軍の攻撃で減る（ukeru・shoDamageOf。#159 の PM判断 2026-11-21）。誰か 1 人が 0 になったらチームの敗北。
 --   回復はしない。上限の HinshiRate 以下になったら瀕死の合図を 1 回出す（hinshiKa）
 
+local Characters = require("./Characters")
 local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Kata = require("./Kata")
@@ -51,11 +52,12 @@ export type Kouho = {
 	ikiteiru: boolean,
 }
 
--- 人物の定義 teigi が首領の格か（Dankai.luau の tsuiju の shuryoKaku）。体の反応の入れ物を作るとき（Combat/ShoUke の
--- newBody の shuryo）と、のけぞりの窓を引くとき（ShoUke.hirumiOf = Hirumi.madoOf）に、上忍と首領の個体の jonin.shuryo と
--- 同じ所へ渡す（#215。人物 ID・ステージ ID では決めない）
+-- 人物の定義 teigi の人物が首領の格か（キャラクターの定義表の shuryoKaku。Characters.shuryoKakuKa）。体の反応の入れ物を作る
+-- とき（Combat/ShoUke の newBody の shuryo）と、のけぞりの窓を引くとき（ShoUke.hirumiOf = Hirumi.madoOf）に、上忍と首領の個体
+-- （Jonin.shuryoKakuKa）と同じ所へ渡す（#215。サービスの中で人物 ID・ステージ ID の分岐では決めない）。#243 の PM判断
+-- 2026-12-03 17:10 の do 2 で、欄を段の表の tsuiju からキャラクターの定義表へ移した（部隊の将も同じ欄を読む）
 function Tsuiju.shuryoKakuKa(teigi: Dankai.Tsuiju): boolean
-	return teigi.shuryoKaku == true
+	return Characters.shuryoKakuKa(teigi.id)
 end
 
 -- 段の表の tsuiju から、人物の並びを作る。並びの番号は書いた順、拠点での順番は同じ拠点の中で書いた順

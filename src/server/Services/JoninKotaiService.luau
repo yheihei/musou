@@ -1451,7 +1451,9 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		radius = hankei,
 		-- 反応の入れ物は将の体の共通の作り（Combat/ShoUke。のけぞりの窓・吹き飛びの倍率・押し戻し・骨の体の寝姿）
 		body = ShoUke.newBody(model, humanoid, root, {
-			shuryo = jonin.shuryo == true,
+			-- 首領の格か（のけぞりの窓・無双の最終段の吹き飛びの種類）は、役目が首領か、人物が首領の格か（Jonin.shuryoKakuKa。
+			-- 人物の欄は付いてくる人物と同じキャラクターの定義表の shuryoKaku。#243）。下の shuryo（役目）は変えない
+			shuryo = Jonin.shuryoKakuKa(jonin),
 			hone = hone,
 			hankei = hankei,
 			onFell = function()
@@ -3302,7 +3304,7 @@ local function onDamaged(id: string, _amount: number, hit: JoninService.Hit?, at
 			end
 		end
 		if kekka then
-			kotai.nextKataAt = Hirumi.tsugiKata(ShoUke.hirumiOf(jonin.shuryo == true), kotai.nextKataAt, kekka)
+			kotai.nextKataAt = Hirumi.tsugiKata(ShoUke.hirumiOf(Jonin.shuryoKakuKa(jonin)), kotai.nextKataAt, kekka)
 		end
 	end
 end
@@ -3600,7 +3602,8 @@ local function registerDebugCommands()
 			.. "（oshi。押し戻す距離 kyori・壁で打ち切った後の距離 ugoki・踏ん張ったか funbari・受けてからの秒数 mae）・"
 			.. "のけぞりの窓 hirumi（最後に地上でのけぞりの攻撃を受けたときの決め方 saigo（Hirumu・Taisei・Taeru）と受けてからの秒数 mae・"
 			.. "のけぞりの残り nokori・踏ん張る間の残り taisei・今の連なりでのけぞった秒数の合計 tsumi と回数 kaisu・連なりが続いているか"
-			.. " tsuzuku・決め方ごとの回数 kazu。#99 の PM判断 2026-10-30）・出している型が明示的に耐える残りの秒数 taeru・"
+			.. " tsuzuku・決め方ごとの回数 kazu。#99 の PM判断 2026-10-30）・体の反応の格 kaku（Shuryo は首領の窓、Jonin は上忍の窓。"
+			.. "役目が首領か、人物が首領の格。#243）・出している型が明示的に耐える残りの秒数 taeru・"
 			.. "空中でのけぞりの攻撃を受けて浮かせ直した回数 ukase・下忍の体の斬りを受けた回数 semeUke（反応を足した hanno と、"
 			.. "飛んでいる・倒れている・起き上がる間でダメージだけにした dake。#99）・"
 			.. "倒れて消えるのを待つか dying・倒れてからの秒数 taoreta・寿命の後も首領の撃破の決着の演出の間だけ残しているか"
@@ -3661,6 +3664,8 @@ local function registerDebugCommands()
 					hanno = if kotai.dying then nil else Hanno.kindOf(kotai.body),
 					oshi = Hanno.oshiKirokuOf(kotai.body, now),
 					hirumi = Hanno.hirumiKirokuOf(kotai.body, now),
+					-- 体の反応の格（Shuryo・Jonin。のけぞりの窓と無双の最終段の吹き飛びの種類。Jonin.shuryoKakuKa。#243）
+					kaku = kotai.body.futtobi,
 					taeru = if kotai.run
 							and kotai.run.taeruMade
 							and now < kotai.run.taeruMade

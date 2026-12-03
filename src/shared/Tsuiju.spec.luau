@@ -32,7 +32,7 @@ test(
 		expect(ids).toEqual({ "KariRei", "KariYui", "KariAnne", "KariShion", "Atoza" })
 		expect({ hitobito[1].ban, hitobito[2].ban, hitobito[3].ban, hitobito[4].ban }).toEqual({ 1, 2, 3, 4 })
 		expect({ hitobito[5].ban, hitobito[5].tachiBan, hitobito[5].tachiKazu }).toEqual({ 5, 1, 1 })
-		expect(hitobito[5].teigi).toEqual({ id = "Atoza", kyoten = "DasshutsuChi", dan = "Wana", shuryoKaku = true })
+		expect(hitobito[5].teigi).toEqual({ id = "Atoza", kyoten = "DasshutsuChi", dan = "Wana" })
 		expect(Tsuiju.butaiIdOf("Atoza")).toBe("GoeiAtoza")
 		-- 4 人は別々の拠点（令は味方拠点、結は五の砦、餡音は十の砦、紫苑は九の砦）なので、どの拠点も 1 人
 		local kyoten = {}
@@ -1147,7 +1147,7 @@ test(
 		local iga1 = Stages.get("Iga1")
 		expect(iga1 ~= nil and iga1.shuryo.tekigun == "Atoza").toBe(true)
 		local shuryoNoMado = Hirumi.madoOf(true)
-		-- 伊賀2: 人物の定義の欄（shuryoKaku）から同じ関数で引く
+		-- 伊賀2: 人物の欄（キャラクターの定義表の shuryoKaku。Characters.shuryoKakuKa）から同じ関数で引く
 		local mita = 0
 		for _, hito in Tsuiju.narabu(teigi.tsuiju) do
 			local mado = Hirumi.madoOf(Tsuiju.shuryoKakuKa(hito.teigi))
@@ -1163,6 +1163,11 @@ test(
 			end
 		end
 		expect(mita).toBe(1)
+		-- 欄は段の表の tsuiju でなく、キャラクターの定義表にある（#243。部隊の将の Jonin.shuryoKakuKa と同じ源）
+		expect(Characters.shuryoKakuKa("Atoza")).toBe(true)
+		for _, item in teigi.tsuiju :: { Dankai.Tsuiju } do
+			expect((item :: any).shuryoKaku).toBe(nil)
+		end
 	end
 )
 

@@ -108,6 +108,14 @@ function Jonin.entriesOf(haichi: Haichi.Haichi, stage: Stages.Stage): { Entry }
 	return entries
 end
 
+-- 上忍か首領 jonin が首領の格か（体の反応の入れ物 Combat/ShoUke の newBody の shuryo と、のけぞりの窓 ShoUke.hirumiOf に渡す。
+-- #243 の PM判断 2026-12-03 17:10 の do 2）。役目が首領（shuryo）か、人物が首領の格（キャラクターの定義表の shuryoKaku。
+-- 付いてくる人物の Tsuiju.shuryoKakuKa と同じ欄）。部隊を率いる将でも、首領の格の人物（伊賀3 のアトザ）は首領の窓になる。
+-- 役目の shuryo（本陣にとどまる・型の表・能力値・名前の表記・ガードの階級）は変えない
+function Jonin.shuryoKakuKa(jonin: { id: string, shuryo: boolean }): boolean
+	return jonin.shuryo or Characters.shuryoKakuKa(jonin.id)
+end
+
 -- 軍ごとの能力値の補正。味方軍は体力・攻撃・防御に MikatagunScale を掛ける
 function Jonin.modifiersOf(gun: Gun.Gun): { Stats.Modifier }
 	if gun ~= "Mikatagun" then

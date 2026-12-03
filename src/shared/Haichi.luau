@@ -52,6 +52,12 @@ export type Butai = {
 	-- 判断をしない（Hoshin.luau の todomaru）。部隊を失った上忍も同じ。率いる上忍の個体は部隊の位置の周りでだけ戦うので、
 	-- 離れた拠点を攻めているプレイヤーを追って行かない。yusen のある攻略の部隊にだけ書ける。省くと今までどおり
 	yusenTodomaru: boolean?,
+	-- 戦線の攻める先の並び（拠点 ID。#243 の PM判断 2026-12-03 17:10 の do 1。伊賀3 の 3 つの戦線）。攻略の部隊だけに書ける。
+	-- 書くと、道のりが一番近い相手の拠点の代わりに、並びの中でまだ自分の軍の拠点でない最初の拠点を攻める。そこへたどれない間
+	-- （門が閉じている、間に相手の拠点がある）は、並びの中の、たどれる自分の軍の拠点のうち一番先で待つ（本陣へ戻らず、並びに
+	-- 無い拠点 = ほかの戦線の拠点へ向かわない。Hoshin.luau の sensenOf）。部隊を失った上忍も同じ並びで動く。並びのある部隊は
+	-- 優先の攻略目標（yusen）を見ないので、両方書くなら yusen は並びの先頭と同じ拠点にする。省くと今までどおり
+	sensen: { string }?,
 	-- 開始時は戦場に出さず、段階の目標の効果（Dankai.luau の koka の Shutsugen）で出す部隊か（#159 の PM判断 2026-11-20）。
 	-- 率いる上忍も一緒に待ち、出すときに配置の拠点へ現れる。省くと開始時からいる
 	machi: boolean?,
@@ -685,13 +691,22 @@ definitions.Iga2Shin = {
 -- - 西の竹林と東の沢は、図の道の途中の場所を敵軍の通常拠点にした（図の拠点は 9。ここでは 11）。段の効果で出す敵の将
 --   （Shutsugen）は配置の拠点にしか出せず、開始時に敵軍の拠点から始める決まりなので、門の外に敵軍の拠点が要る。味方の
 --   西の手と東の手の最初の攻略目標にもなる（優先の攻略目標 yusen は、たどれなくなると外れて戻らないので、門の外に置く）
--- - 味方の 7 人は本陣から攻略で出て、戦線ごとの最初の目標（西の竹林・前線の陣・東の沢）へ向かう。落とした後は、ふだんの
---   攻略の判断（道のりが一番近い、たどれる相手の拠点）。首領ハヤテは本陣にとどまり、直属の兵は本陣の守備
+-- - 味方の 7 人は本陣から攻略で出て、戦線ごとの最初の目標（西の竹林・前線の陣・東の沢）へ向かう。落とした後は、戦線の
+--   攻める先の並び（sensen。下の IGA3_SENSEN_*）の次の拠点へ進み、たどれない間は自分の戦線の一番先の拠点で待つ。
+--   首領ハヤテは本陣にとどまり、直属の兵は本陣の守備
 -- - 敵軍の総大将の岩爺は本丸、咲耶は東曲輪で、どちらも防衛の部隊を率いる。於兎・宇迦（奇襲）と門の前の将 3 人は待つ部隊で、
 --   段の効果で門の外の拠点（竹林・沢・前線の陣）に出る。方針は攻略（伊賀2 の追手と同じ出し方）: 出た拠点が味方軍に
 --   落ちていれば、その場で攻めて取り返しにかかる。まだ敵軍の拠点なら、そこから連合の本陣へ攻め上がる（道の途中で味方の
 --   戦線の部隊と当たる）。この 5 人は撃破されたら再起しない（1 度の出会い）
 -- - 位置・兵数は仮の値。区画がプレースにできたら（#240）目印へ移し、shikenMejirushi を外す
+-- - 3 つの戦線の攻める先の並び（部隊の sensen。#243 の PM判断 2026-12-03 17:10 の do 1）。味方の 7 部隊は、自分の戦線の拠点を
+--   手前から順に攻め、最後は 3 戦線とも本丸。門が閉じている間と、次の拠点へたどれない間（西の手と東の手の二の丸西・二の丸東は、
+--   大手曲輪と二の丸が味方軍のものになるまでたどれない。つながりに西曲輪—二の丸西・東曲輪—二の丸東は無い）は、自分の戦線の
+--   一番先の拠点で待つ（連合の本陣へ戻らず、ほかの戦線の拠点へ集まらない）
+local IGA3_SENSEN_NISHI = { "NishiTake", "NishiKuruwa", "NinoNishi", "Honmaru" }
+local IGA3_SENSEN_OTE = { "ZensenJin", "OteKuruwa", "Ninomaru", "Honmaru" }
+local IGA3_SENSEN_HIGASHI = { "HigashiSawa", "HigashiKuruwa", "NinoHigashi", "Honmaru" }
+
 definitions.Iga3 = {
 	stageId = "Iga3",
 	kyoten = {
@@ -733,6 +748,7 @@ definitions.Iga3 = {
 			hoshin = "Koryaku",
 			kyoten = "RengoJin",
 			yusen = "NishiTake",
+			sensen = IGA3_SENSEN_NISHI,
 		},
 		{
 			id = "MikataRei",
@@ -741,6 +757,7 @@ definitions.Iga3 = {
 			hoshin = "Koryaku",
 			kyoten = "RengoJin",
 			yusen = "NishiTake",
+			sensen = IGA3_SENSEN_NISHI,
 		},
 		{
 			id = "MikataYui",
@@ -749,6 +766,7 @@ definitions.Iga3 = {
 			hoshin = "Koryaku",
 			kyoten = "RengoJin",
 			yusen = "NishiTake",
+			sensen = IGA3_SENSEN_NISHI,
 		},
 		-- 大手（正面）= アトザの本隊
 		{
@@ -758,6 +776,7 @@ definitions.Iga3 = {
 			hoshin = "Koryaku",
 			kyoten = "RengoJin",
 			yusen = "ZensenJin",
+			sensen = IGA3_SENSEN_OTE,
 		},
 		-- 東の手（沢口）= アウン・餡音・紫苑
 		{
@@ -767,6 +786,7 @@ definitions.Iga3 = {
 			hoshin = "Koryaku",
 			kyoten = "RengoJin",
 			yusen = "HigashiSawa",
+			sensen = IGA3_SENSEN_HIGASHI,
 		},
 		{
 			id = "MikataAnne",
@@ -775,6 +795,7 @@ definitions.Iga3 = {
 			hoshin = "Koryaku",
 			kyoten = "RengoJin",
 			yusen = "HigashiSawa",
+			sensen = IGA3_SENSEN_HIGASHI,
 		},
 		{
 			id = "MikataShion",
@@ -783,6 +804,7 @@ definitions.Iga3 = {
 			hoshin = "Koryaku",
 			kyoten = "RengoJin",
 			yusen = "HigashiSawa",
+			sensen = IGA3_SENSEN_HIGASHI,
 		},
 		-- 甲賀軍の拠点の守備
 		{ id = "TekiZensen", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "ZensenJin" },
@@ -1452,6 +1474,42 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 				table.insert(
 					problems,
 					`部隊 {butai.id} の優先の攻略目標 {yusen} は開始時に自分の軍の拠点`
+				)
+			end
+		end
+		local sensen = butai.sensen
+		if sensen then
+			if butai.hoshin ~= "Koryaku" then
+				table.insert(problems, `部隊 {butai.id} の戦線（sensen）は攻略の部隊にしか書けない`)
+			end
+			if #sensen == 0 then
+				table.insert(problems, `部隊 {butai.id} の戦線（sensen）が空`)
+			end
+			local mita: { [string]: boolean } = {}
+			for _, id in sensen do
+				local mokuhyo = byId[id]
+				if mita[id] then
+					table.insert(problems, `部隊 {butai.id} の戦線（sensen）に拠点 {id} が2つある`)
+				elseif not mokuhyo then
+					table.insert(problems, `部隊 {butai.id} の戦線（sensen）の拠点 {id} が無い`)
+				elseif mokuhyo.gun == butai.gun then
+					table.insert(
+						problems,
+						`部隊 {butai.id} の戦線（sensen）の拠点 {id} は開始時に自分の軍の拠点`
+					)
+				end
+				mita[id] = true
+			end
+			if yusen and yusen ~= sensen[1] then
+				table.insert(
+					problems,
+					`部隊 {butai.id} の優先の攻略目標 {yusen} が戦線（sensen）の先頭と違う`
+				)
+			end
+			if butai.yusenTodomaru then
+				table.insert(
+					problems,
+					`部隊 {butai.id} の yusenTodomaru は、戦線（sensen）のある部隊に書けない`
 				)
 			end
 		end

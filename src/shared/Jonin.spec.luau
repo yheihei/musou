@@ -643,3 +643,49 @@ test(
 		expect(Jonin.gunJunOf(nil, nil, nil)).toBe(nil)
 	end
 )
+
+test(
+	"首領の格（体の反応の窓と吹き飛びの種類）は、役目が首領か、人物が首領の格か。伊賀1・伊賀2 の上忍と首領の格は前と同じで、変わるのは伊賀3 の部隊の将のアトザだけ（#243）",
+	function()
+		-- 役目が首領なら、どの人物でも首領の格。役目が上忍なら、人物の欄（キャラクターの定義表の shuryoKaku）で決まる
+		expect(Jonin.shuryoKakuKa(entry("ShikenJonin1", true))).toBe(true)
+		expect(Jonin.shuryoKakuKa(entry("ShikenJonin1", false))).toBe(false)
+		expect(Jonin.shuryoKakuKa(entry("Atoza", false))).toBe(true)
+		expect(Jonin.shuryoKakuKa(entry("Atoza", true))).toBe(true)
+		expect(Jonin.shuryoKakuKa(entry("Nai", false))).toBe(false)
+		-- 人物の欄があるのはアトザだけ（岩爺・咲耶の役には無い）
+		local aru: { string } = {}
+		for id, character in Characters.definitions do
+			if character.shuryoKaku then
+				table.insert(aru, id)
+			end
+			expect(Characters.shuryoKakuKa(id)).toBe(character.shuryoKaku == true)
+		end
+		expect(aru).toEqual({ "Atoza" })
+		-- どのステージでも、格が役目（前の決まり）と違うのは、伊賀3 の味方の部隊の将のアトザだけ
+		local chigau: { string } = {}
+		for stageId, haichi in Haichi.definitions do
+			local stage = Stages.get(stageId)
+			if not stage then
+				continue
+			end
+			for _, item in Jonin.entriesOf(haichi, stage) do
+				if Jonin.shuryoKakuKa(item) ~= item.shuryo then
+					table.insert(chigau, `{stageId}.{item.id}`)
+				end
+			end
+		end
+		expect(chigau).toEqual({ "Iga3.Atoza" })
+		-- 伊賀1 のアトザは敵軍の首領（役目で首領の格。前と同じ）
+		local iga1 = Jonin.entriesOf(Haichi.get("Iga1") :: Haichi.Haichi, Stages.get("Iga1") :: Stages.Stage)
+		local mita = false
+		for _, item in iga1 do
+			if item.id == "Atoza" then
+				mita = true
+				expect(item.shuryo).toBe(true)
+				expect(Jonin.shuryoKakuKa(item)).toBe(true)
+			end
+		end
+		expect(mita).toBe(true)
+	end
+)

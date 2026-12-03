@@ -1312,3 +1312,63 @@ test(
 		).toBe(true)
 	end
 )
+
+test(
+	"戦線の攻める先の並び（sensen）は伊賀3 の味方の 7 部隊だけにあり、伊賀1・伊賀2 とほかのステージの部隊には無い（#243）",
+	function()
+		local aru: { string } = {}
+		for stageId, haichi in Haichi.definitions do
+			for _, butai in haichi.butai do
+				if butai.sensen then
+					table.insert(aru, `{stageId}.{butai.id}`)
+					expect(butai.gun).toBe("Mikatagun")
+					expect(butai.hoshin).toBe("Koryaku")
+				end
+			end
+		end
+		table.sort(aru)
+		expect(aru).toEqual({
+			"Iga3.MikataAnne",
+			"Iga3.MikataAtoza",
+			"Iga3.MikataAun",
+			"Iga3.MikataKarma",
+			"Iga3.MikataRei",
+			"Iga3.MikataShion",
+			"Iga3.MikataYui",
+		})
+	end
+)
+
+test(
+	"戦線の並びの誤り（攻略でない部隊、空、無い拠点、同じ拠点が2つ、開始時に自分の軍の拠点、yusen が先頭と違う、yusenTodomaru と一緒）を見つける",
+	function()
+		-- 試験用ステージの Teki1 は攻略（中央から）、Teki2 は防衛（東）。西と味方の本陣は、敵軍から見て相手の軍の拠点
+		local haichi = testHaichi(function(copy)
+			copy.butai[3].sensen = { "Nishi", "MikataHonjin" }
+		end)
+		expect(Haichi.validate(haichi, TEST_STAGE)).toEqual({})
+		-- yusen は、並びの先頭と同じ拠点なら一緒に書ける
+		haichi = testHaichi(function(copy)
+			copy.butai[3].sensen = { "Nishi", "MikataHonjin" }
+			copy.butai[3].yusen = "Nishi"
+		end)
+		expect(Haichi.validate(haichi, TEST_STAGE)).toEqual({})
+		haichi = testHaichi(function(copy)
+			copy.butai[3].sensen = { "Nishi", "Nai", "Nishi", "Higashi" }
+			copy.butai[3].yusen = "MikataHonjin"
+			copy.butai[3].yusenTodomaru = true
+			copy.butai[4].sensen = {}
+		end)
+		local problems = Haichi.validate(haichi, TEST_STAGE)
+		table.sort(problems)
+		expect(problems).toEqual({
+			"部隊 Teki1 の yusenTodomaru は、戦線（sensen）のある部隊に書けない",
+			"部隊 Teki1 の優先の攻略目標 MikataHonjin が戦線（sensen）の先頭と違う",
+			"部隊 Teki1 の戦線（sensen）に拠点 Nishi が2つある",
+			"部隊 Teki1 の戦線（sensen）の拠点 Higashi は開始時に自分の軍の拠点",
+			"部隊 Teki1 の戦線（sensen）の拠点 Nai が無い",
+			"部隊 Teki2 の戦線（sensen）が空",
+			"部隊 Teki2 の戦線（sensen）は攻略の部隊にしか書けない",
+		})
+	end
+)

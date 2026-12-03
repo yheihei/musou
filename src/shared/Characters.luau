@@ -45,6 +45,13 @@ export type Character = {
 	-- 試験用の NPC の番号。戦場の名前で「試験の上忍」を縮めた「上忍」へすぐ続けて書く（「上忍1」）。
 	-- 首領に使う試験用の NPC は持たない（表記だけの「敵首領」）
 	bango: string?,
+	-- 首領の格の人物か（#215 の本人の判断 2026-12-02「伊賀1 と伊賀2 で同じアトザの止まりやすさを同じにする」、#243 の PM判断
+	-- 2026-12-03 17:10 の do 2）。true の人物の将の体は、役目が首領でなくても（付いてくる人物・部隊の将）、体の反応の入れ物
+	-- （Combat/ShoUke の newBody）へ首領の個体と同じく shuryo = true を渡す。のけぞりの窓が Hirumi 節の Shuryo になり、無双の
+	-- 最終段の吹き飛びの倍率の種類（MusouFuttobi 節の Shuryo・Jonin）も首領の個体と同じになる。人物ごとの 1 つの源で、
+	-- 付いてくる人物（Tsuiju.shuryoKakuKa）と上忍・首領の個体（Jonin.shuryoKakuKa）が同じ欄を読む（shuryoKakuKa）。
+	-- 役目（首領として本陣にとどまる・型の表・能力値・名前の表記）は変えない。書かない人物は、役目が首領の時だけ首領の格
+	shuryoKaku: boolean?,
 }
 
 local Characters = {}
@@ -146,6 +153,8 @@ local definitions: { [string]: Character } = {
 		playable = false,
 		buki = "Club",
 		initial = "ト",
+		-- 伊賀1 では敵軍の首領なので、付いてくる時（伊賀2）と味方の部隊の将の時（伊賀3）も首領の格（#215・#243）
+		shuryoKaku = true,
 	},
 	-- 試験用ステージの敵軍の首領と上忍、味方軍の上忍。表示名の1文字目がそろって「試」になるので、ミニマップの頭文字を分ける。
 	-- 戦場の名前は「試験の上忍」を縮めて「上忍1」「上忍3」、首領は「敵首領」（仮の名前。人選の確定で替える）
@@ -548,6 +557,12 @@ Characters.definitions = definitions
 
 function Characters.get(id: string): Character?
 	return definitions[id]
+end
+
+-- キャラクター id が首領の格の人物か（定義の shuryoKaku。定義表に無い ID は false）
+function Characters.shuryoKakuKa(id: string): boolean
+	local character = definitions[id]
+	return character ~= nil and character.shuryoKaku == true
 end
 
 -- クランの操作キャラクターを ID の順に返す

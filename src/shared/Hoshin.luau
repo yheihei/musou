@@ -21,6 +21,12 @@
 --   遠回りの道でたどれる間は外さず、目標はそのままで道筋だけが変わる）か、一覧に無ければ（Fumei）、
 --   その判断から道のりが一番近い相手の拠点へ戻り、外した理由を判断の yusenKaijo に添える。呼ぶ側は外した後 yusen を渡さない
 --   （一度外したら、取り返されても道が開いても戻さない。同じ拠点の間を行き来しない。yusenOf）
+-- - 戦線（部隊の sensen。配置の Haichi.luau の sensen を HoshinService が渡す。#243 の PM判断 2026-12-03 17:10 の do 1）。攻める先の
+--   並びを持つ攻略の部隊は、道のりが一番近い相手の拠点の代わりに、並びの中でまだ自分の軍の拠点でない最初の拠点を攻める
+--   （取り返された拠点は、並びの手前にあればそこへ戻って取り返す）。そこへたどれない間（門が閉じている、間に相手の拠点が
+--   ある、落石）は、並びの中の、たどれる自分の軍の拠点のうち一番先（並びの後ろ）の拠点で待つ（理由は守備・帰還。担当の拠点
+--   = 本陣へ戻らず、ほかの戦線の拠点へも向かわない）。待つ拠点も無ければ、今までどおり担当の拠点へ戻る。孤立・撤退は
+--   今までどおり先に見る。並びのある部隊は優先の攻略目標（yusen）を見ない（外しもしない）。決めるのは sensenOf
 -- - 防衛・救援の部隊の担当の拠点を相手の軍に取られたら、取り返しに向かう（奪回 Dakkai。#102 の PM判断 2026-10-28 09:45 の1。
 --   decideDakkai）。たどれる間は担当の拠点へ向かい、中にとどまって落とすまで攻める（取られた拠点へ「帰還」「守備」と書かない。
 --   防衛は取られた拠点のそばの相手を迎え撃たず、救援は救援が要る拠点があればそちらが先）。攻略の部隊と同じ兵站の決まり
@@ -267,6 +273,8 @@ export type Butai = {
 	-- yusen の拠点にとどまるか（配置の yusenTodomaru。#159 の本人の依頼 2026-11-24）。true なら、孤立・撤退・突破を判断せず、
 	-- yusen の拠点が相手の軍の拠点でなくなっても（落とした後も）そこを目指してとどまる（decide）
 	todomaru: boolean?,
+	-- 戦線の攻める先の並び（攻略の部隊だけ。配置の sensen。#243）。書いていない部隊は nil で、今までどおりの選び方
+	sensen: { string }?,
 	-- 今の位置から、自分の軍を止める落石の岩を越えずに向かえる拠点と道のり（上忍の hashi。道の障壁の計算 MichiShoheki.hashiOf で
 	-- 求める。部隊は渡さず、iwa から道に沿って求める）
 	hashi: { [string]: number }?,
@@ -375,8 +383,24 @@ export type ZoenKikan = { kyoten: string, points: { Point }, tochaku: boolean }
 
 -- 増援で進軍を続ける上忍（decideTanki の mode Zoen）が使う、配置の部隊の方針と担当の拠点。yusen は配置の部隊の優先の攻略目標
 -- （外していない間だけ渡す。増援と突撃の攻略の上忍が、率いていた部隊と同じ拠点を目指し続ける）
--- todomaru は配置の部隊の yusenTodomaru（部隊を失っても yusen の拠点にとどまる）
-export type TankiHoshin = { hoshin: Haichi.Hoshin, tanto: string, yusen: string?, todomaru: boolean? }
+-- todomaru は配置の部隊の yusenTodomaru（部隊を失っても yusen の拠点にとどまる）。sensen は配置の部隊の戦線の攻める先の並び
+-- （#243。部隊を失っても、率いていた部隊と同じ戦線の拠点を攻め、同じ拠点で待つ）
+export type TankiHoshin = {
+	hoshin: Haichi.Hoshin,
+	tanto: string,
+	yusen: string?,
+	todomaru: boolean?,
+	sensen: { string }?,
+}
+
+-- 戦線の攻める先（sensenOf）。saki は並びの中で、まだ部隊の軍の拠点でない最初の拠点（全部が部隊の軍の拠点なら nil）、
+-- tadoreru は saki へ今の位置からたどれるか（たどれれば攻める）、machi は攻めない間に待つ拠点（並びの中の、たどれる部隊の軍の
+-- 拠点のうち一番後ろ。攻める間と、そういう拠点が無ければ nil）
+export type Sensen = {
+	saki: string?,
+	tadoreru: boolean,
+	machi: string?,
+}
 
 -- 撤退か突破で動く部隊の、今の交戦の相手か手前で待たせている交戦中の相手（ridatsuAite）。inSemesaki は相手が元の攻め先の
 -- 範囲の中にいるか
@@ -1516,6 +1540,51 @@ function Hoshin.yusenOf(butai: Butai, kyotenList: { Kyoten }, reach: { [string]:
 	return yusen, nil
 end
 
+-- 攻略の部隊の戦線の攻める先と、待つ拠点（#243 の PM判断 2026-12-03 17:10 の do 1）。reach は今の位置からの道のり（Hoshin.reach・
+-- reachFrom。門が閉じている間のつながりと、相手の拠点の先はたどれない）。並び（butai.sensen）を渡していないか攻略でない部隊は nil
+-- （今までどおりの選び方）。
+-- - 攻める先 saki は、並びの中で、まだ部隊の軍の拠点でない最初の拠点（相手の軍の拠点と、どちらにも属さない拠点。一覧に無い
+--   拠点は飛ばす）。手前の拠点を取り返されたら、それが攻める先になる
+-- - saki へたどれれば攻める（tadoreru）。たどれなければ、並びの中の、たどれる部隊の軍の拠点のうち一番後ろ（一番先の拠点）で待つ
+--   （machi）。ほかの戦線の拠点（並びに無い拠点）は、攻める先にも待つ拠点にもならない
+-- - 並びの全部が部隊の軍の拠点なら、saki は nil で、同じ決め方の拠点（並びの一番後ろのたどれる拠点）で待つ
+function Hoshin.sensenOf(butai: Butai, kyotenList: { Kyoten }, reach: { [string]: Reach }): Sensen?
+	local sensen = butai.sensen
+	if not sensen or butai.hoshin ~= "Koryaku" then
+		return nil
+	end
+	local byId = indexById(kyotenList)
+	local saki: string? = nil
+	for _, id in sensen do
+		local kyoten = byId[id]
+		if kyoten and kyoten.gun ~= butai.gun then
+			saki = id
+			break
+		end
+	end
+	if saki and reach[saki] then
+		return { saki = saki, tadoreru = true, machi = nil }
+	end
+	local machi: string? = nil
+	for index = #sensen, 1, -1 do
+		local kyoten = byId[sensen[index]]
+		if kyoten and kyoten.gun == butai.gun and reach[kyoten.id] then
+			machi = kyoten.id
+			break
+		end
+	end
+	return { saki = saki, tadoreru = false, machi = machi }
+end
+
+-- 部隊の今の位置から測った、戦線の攻める先と待つ拠点（判断 decide と同じ道のりで sensenOf を引く。窓口の DumpHoshin が今の値を
+-- 読むのに使う）。並びの無い部隊は nil
+function Hoshin.sensenImaOf(butai: Butai, kyotenList: { Kyoten }, tsunagariList: { Tsunagari }): Sensen?
+	if not butai.sensen then
+		return nil
+	end
+	return Hoshin.sensenOf(butai, kyotenList, reachOf(butai, kyotenList, tsunagariList))
+end
+
 -- 部隊の方針から、目指す拠点か迎え撃つ相手の部隊を決める
 function Hoshin.decide(
 	butai: Butai,
@@ -1560,7 +1629,23 @@ function Hoshin.decide(
 
 	-- 優先の攻略目標を外した理由（外した判断にだけ添える。下の担当の拠点へ戻る判断にも添える）
 	local yusenKaijo: YusenKaijo? = nil
-	if butai.hoshin == "Koryaku" then
+	local sensen = Hoshin.sensenOf(butai, kyotenList, reach)
+	if sensen then
+		-- 戦線の攻める先の並びのある攻略の部隊（#243）。並びの攻める先へたどれれば攻め、たどれなければ自分の戦線の拠点で待つ。
+		-- 道のりが一番近い相手の拠点（ほかの戦線の拠点）は選ばない。待つ拠点も無ければ、下の担当の拠点へ戻る判断にする
+		local saki = sensen.saki
+		if saki and sensen.tadoreru then
+			return toward(reach, saki, "Koryaku")
+		end
+		local machi = sensen.machi
+		if machi then
+			local decision = toward(reach, machi, "Shubi")
+			if decision.next then
+				decision.riyu = "Kikan"
+			end
+			return decision
+		end
+	elseif butai.hoshin == "Koryaku" then
 		-- 優先の攻略目標が有効な間はそれを、外れたら道のりが一番近い相手の拠点を目指す（#117 の PM判断追記 2026-11-10）
 		local yusen, kaijo = Hoshin.yusenOf(butai, kyotenList, reach)
 		yusenKaijo = kaijo
@@ -2099,6 +2184,8 @@ function Hoshin.decideTanki(
 		walker.yusen = hoshin.yusen
 		-- yusen の拠点にとどまる部隊の上忍は、部隊を失ってもとどまる（#159 の本人の依頼 2026-11-24）
 		walker.todomaru = hoshin.todomaru
+		-- 戦線の攻める先の並びのある部隊の上忍は、部隊を失っても同じ戦線の拠点を攻め、同じ拠点で待つ（#243）
+		walker.sensen = hoshin.sensen
 	end
 	if mode == "Zoen" then
 		local decision = Hoshin.decide(walker, kyotenList, tsunagariList, tekiList, p)

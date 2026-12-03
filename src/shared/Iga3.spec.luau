@@ -589,7 +589,8 @@ local function hoshinNyuryoku(
 	return kyotenList, tsunagariList
 end
 
--- 味方の部隊 id を、拠点 at の中にとどまっている部隊として判断する（yusen を渡すのは、優先の攻略目標を外す前だけ）
+-- 味方の部隊 id を、拠点 at の中にとどまっている部隊として判断する（yusen を渡すのは、優先の攻略目標を外す前だけ）。
+-- 戦線の攻める先の並び（sensen。#243）は、HoshinService と同じくいつも渡す
 local function handan(
 	id: string,
 	at: string,
@@ -610,6 +611,7 @@ local function handan(
 		atKyoten = true,
 		heisu = Haichi.heisuOf(STAGE_ID, id),
 		yusen = if yusen then butai.yusen else nil,
+		sensen = butai.sensen,
 	}, kyotenList, tsunagariList, {})
 end
 
@@ -626,7 +628,7 @@ local SENSEN = {
 }
 
 test(
-	"開始時、味方の 7 部隊は 3 つの戦線に分かれて門の外の目標へ向かう。門が閉じている間は、門の向こうの拠点を目指さない",
+	"開始時、味方の 7 部隊は 3 つの戦線に分かれて門の外の目標へ向かう。門が閉じている間は、門の向こうの拠点を目指さず、自分の戦線の拠点で待つ（#243）",
 	function()
 		local kyotenList, tsunagariList = hoshinNyuryoku(ZENBU, {})
 		local saki: { [string]: number } = {}
@@ -639,12 +641,14 @@ test(
 			saki[sensen.soto] = (saki[sensen.soto] or 0) + 1
 		end
 		expect(saki).toEqual({ NishiTake = 3, ZensenJin = 1, HigashiSawa = 3 })
-		-- 門の外の 3 拠点を落とした後。門が閉じている間は、攻める先が無いので本陣へ戻って待つ（閉じた門を抜けない）
+		-- 門の外の 3 拠点を落とした後。門が閉じている間は、落とした自分の戦線の拠点で待つ（閉じた門を抜けず、本陣へも戻らない。
+		-- #243 の PM判断 2026-12-03 17:10 の do 1。前は攻める先が無いので本陣へ戻った）
 		kyotenList, tsunagariList = hoshinNyuryoku(ZENBU, SOTO_OCHITA)
 		for id, sensen in SENSEN do
 			local decision = handan(id, sensen.soto, false, kyotenList, tsunagariList)
-			expect(decision.kyoten).toBe("RengoJin")
-			expect(decision.riyu).toBe("Kikan")
+			expect(decision.kyoten).toBe(sensen.soto)
+			expect(decision.next).toBe(nil)
+			expect(decision.riyu).toBe("Shubi")
 		end
 		-- 止めていなければ（tojiTomeru が無ければ）、閉じた門の向こうの曲輪をデータの上で攻めに行く。止める理由
 		local akeppanashi, tsunagariAke = hoshinNyuryoku({}, SOTO_OCHITA)
@@ -666,13 +670,20 @@ test(
 		kyotenList, tsunagariList = hoshinNyuryoku(nakaToji, sannomaru)
 		for id, sensen in SENSEN do
 			local decision = handan(id, sensen.kuruwa, false, kyotenList, tsunagariList)
-			expect(decision.kyoten ~= "Ninomaru").toBe(true)
-			expect(decision.riyu).toBe("Kikan")
+			expect(decision.kyoten).toBe(sensen.kuruwa)
+			expect(decision.riyu).toBe("Shubi")
 		end
-		-- 二の丸門が開けば二の丸へ
+		-- 二の丸門が開けば、大手の部隊は二の丸へ。西の手と東の手は、二の丸が落ちるまで自分の曲輪で待つ（二の丸へ集まらない）
 		kyotenList, tsunagariList = hoshinNyuryoku({ HonmaruMon = true }, sannomaru)
 		for id, sensen in SENSEN do
-			expect(handan(id, sensen.kuruwa, false, kyotenList, tsunagariList).kyoten).toBe("Ninomaru")
+			local decision = handan(id, sensen.kuruwa, false, kyotenList, tsunagariList)
+			if sensen.kuruwa == "OteKuruwa" then
+				expect(decision.kyoten).toBe("Ninomaru")
+				expect(decision.riyu).toBe("Koryaku")
+			else
+				expect(decision.kyoten).toBe(sensen.kuruwa)
+				expect(decision.riyu).toBe("Shubi")
+			end
 		end
 	end
 )
@@ -714,13 +725,30 @@ test(
 )
 
 test(
-	"今の決まりの限り: 門が開いた時に本陣へ戻っていた部隊は、道のりが一番近い大手曲輪へそろって向かう（戦線ごとの次の目標は、部隊の仕組みにまだ無い）",
+	"門が開いた時に本陣にいる部隊（再編の後など）も、自分の戦線の曲輪へ向かう。戦線の並びを渡さなければ、前の決まりのとおり道のりが一番近い大手曲輪へそろって向かう（#243）",
 	function()
 		local kyotenList, tsunagariList = hoshinNyuryoku({ NinomaruMon = true, HonmaruMon = true }, SOTO_OCHITA)
-		for id in SENSEN do
+		for id, sensen in SENSEN do
 			local decision = handan(id, "RengoJin", false, kyotenList, tsunagariList)
-			expect(decision.kyoten).toBe("OteKuruwa")
-			expect(decision.next).toBe("ZensenJin")
+			expect(decision.kyoten).toBe(sensen.kuruwa)
+			expect(decision.next).toBe(sensen.soto)
+			expect(decision.riyu).toBe("Koryaku")
+			-- 並びの無い部隊の選び方は変えていない（欄の無い部隊は今までどおり）
+			local butai = butaiOf(id)
+			local ichi = mejirushi.kyoten.RengoJin
+			local mae = Hoshin.decide({
+				id = id,
+				gun = butai.gun,
+				position = { x = ichi.x, z = ichi.z },
+				hoshin = butai.hoshin,
+				tanto = butai.kyoten,
+				kyoten = "RengoJin",
+				mokutekiKyoten = nil,
+				atKyoten = true,
+				heisu = Haichi.heisuOf(STAGE_ID, id),
+			}, kyotenList, tsunagariList, {})
+			expect(mae.kyoten).toBe("OteKuruwa")
+			expect(mae.next).toBe("ZensenJin")
 		end
 	end
 )
@@ -813,5 +841,247 @@ test(
 		-- 人物で引くのは退避の台詞の組だけ。アウンとカルマは、伊賀3 でも伊賀1 と同じ最終離脱の行を言う（台詞を決める時に見直す）
 		expect(TaihiSerifu.kumi.Aun.saigo[1].id).toBe("Iga1B12")
 		expect(TaihiSerifu.kumi.Karma.saigo[1].id).toBe("Iga1B13")
+	end
+)
+
+-- 戦線の攻める先の並び（部隊の sensen。#243 の PM判断 2026-12-03 17:10 の do 1）と、部隊の将の首領の格（do 2）。
+-- 戦線ごとの拠点は、配置の欄から引かずにここへ書く（欄が自分の戦線の拠点と本丸だけかを、欄と別の表で確かめる）
+local SENSEN_KYOTEN: { [string]: { string } } = {
+	Nishi = { "NishiTake", "NishiKuruwa", "NinoNishi" },
+	Ote = { "ZensenJin", "OteKuruwa", "Ninomaru" },
+	Higashi = { "HigashiSawa", "HigashiKuruwa", "NinoHigashi" },
+}
+local SENSEN_BUTAI: { [string]: string } = {
+	MikataKarma = "Nishi",
+	MikataRei = "Nishi",
+	MikataYui = "Nishi",
+	MikataAtoza = "Ote",
+	MikataAun = "Higashi",
+	MikataAnne = "Higashi",
+	MikataShion = "Higashi",
+}
+
+test(
+	"戦線の欄: 味方の 7 部隊の攻める先の並びは、自分の戦線の拠点（手前から）と本丸だけ。ほかの部隊には無い（#243）",
+	function()
+		local mita = 0
+		for _, butai in haichi.butai do
+			local sensen = SENSEN_BUTAI[butai.id]
+			if not sensen then
+				expect(butai.sensen).toBe(nil)
+				continue
+			end
+			mita += 1
+			local narabi = butai.sensen :: { string }
+			local jibun = SENSEN_KYOTEN[sensen]
+			-- 西 = 竹林 → 西曲輪 → 二の丸西 / 大手 = 前線の陣 → 大手曲輪 → 二の丸 / 東 = 沢 → 東曲輪 → 二の丸東、最後は本丸
+			expect(narabi).toEqual({ jibun[1], jibun[2], jibun[3], "Honmaru" })
+			-- ほかの戦線の拠点と連合の本陣は並びに無い
+			for hoka, kyotenList in SENSEN_KYOTEN do
+				if hoka ~= sensen then
+					for _, id in kyotenList do
+						expect(table.find(narabi, id)).toBe(nil)
+					end
+				end
+			end
+			expect(table.find(narabi, "RengoJin")).toBe(nil)
+			-- 最初の目標（yusen）は並びの先頭と同じ拠点で、門の外
+			expect(butai.yusen).toBe(narabi[1])
+			expect(SOTO[narabi[1]]).toBe(true)
+			expect(butai.yusenTodomaru).toBe(nil)
+		end
+		expect(mita).toBe(7)
+		-- 3 つの戦線の拠点と本丸・連合の本陣で、配置の 11 拠点をちょうど覆う
+		local kazu = 2
+		for _, kyotenList in SENSEN_KYOTEN do
+			kazu += #kyotenList
+		end
+		expect(kazu).toBe(#haichi.kyoten)
+		expect(Haichi.validate(haichi, stage)).toEqual({})
+	end
+)
+
+test(
+	"戦線: 門と拠点が進むごとに、味方の 7 部隊は自分の戦線の次の拠点を攻め、たどれない間は自分の戦線の一番先の拠点で待つ。行き先（札に出る拠点）にほかの戦線の拠点は出ない（#243）",
+	function()
+		-- 場面ごとの、閉じている門・味方軍が落とした拠点・部隊のいる所（戦線の何番目の拠点か。0 は連合の本陣）と、戦線ごとの
+		-- 行き先（戦線の何番目の拠点か。4 は本丸）と理由
+		type Kitai = { saki: number, riyu: string }
+		type Bamen = {
+			toji: { [string]: boolean },
+			ochita: { string },
+			iru: number,
+			kitai: { [string]: Kitai },
+		}
+		local function onaji(saki: number, riyu: string): { [string]: Kitai }
+			local kitai = { saki = saki, riyu = riyu }
+			return { Nishi = kitai, Ote = kitai, Higashi = kitai }
+		end
+		local soto = { "NishiTake", "ZensenJin", "HigashiSawa" }
+		local kuruwa = { "NishiTake", "ZensenJin", "HigashiSawa", "NishiKuruwa", "OteKuruwa", "HigashiKuruwa" }
+		local ninomaru = table.clone(kuruwa)
+		table.insert(ninomaru, "Ninomaru")
+		local ninoZenbu = table.clone(ninomaru)
+		table.insert(ninoZenbu, "NinoNishi")
+		table.insert(ninoZenbu, "NinoHigashi")
+		local nakaToji = { NinomaruMon = true, HonmaruMon = true }
+		local bamenList: { Bamen } = {
+			-- 1 段: 開始時。門は全部閉じている。戦線ごとの門の外の拠点へ
+			{ toji = ZENBU, ochita = {}, iru = 0, kitai = onaji(1, "Koryaku") },
+			-- 2・3 段: 門の外を落とした後。外の門が開くまで、落とした拠点で待つ
+			{ toji = ZENBU, ochita = soto, iru = 1, kitai = onaji(1, "Shubi") },
+			-- 4 段: 外の門 3 つが開いた。西曲輪・大手曲輪・東曲輪へ分かれる
+			{ toji = nakaToji, ochita = soto, iru = 1, kitai = onaji(2, "Koryaku") },
+			-- 曲輪を落とした後。二の丸門が開くまで、自分の曲輪で待つ
+			{ toji = nakaToji, ochita = kuruwa, iru = 2, kitai = onaji(2, "Shubi") },
+			-- 5 段: 二の丸門が開いた。大手は二の丸へ。西と東は、二の丸が落ちるまで二の丸西・二の丸東へたどれないので曲輪で待つ
+			{
+				toji = { HonmaruMon = true },
+				ochita = kuruwa,
+				iru = 2,
+				kitai = {
+					Nishi = { saki = 2, riyu = "Shubi" },
+					Ote = { saki = 3, riyu = "Koryaku" },
+					Higashi = { saki = 2, riyu = "Shubi" },
+				},
+			},
+			-- 二の丸が落ちた。西は二の丸西、東は二の丸東へ（大手曲輪と二の丸を通る）。大手は本丸門が開くまで二の丸で待つ
+			{
+				toji = { HonmaruMon = true },
+				ochita = ninomaru,
+				iru = 2,
+				kitai = {
+					Nishi = { saki = 3, riyu = "Koryaku" },
+					Ote = { saki = 3, riyu = "Kikan" },
+					Higashi = { saki = 3, riyu = "Koryaku" },
+				},
+			},
+			-- 二の丸の 3 拠点を落とした後。本丸門が開くまで、自分の戦線の二の丸の拠点で待つ
+			{ toji = { HonmaruMon = true }, ochita = ninoZenbu, iru = 3, kitai = onaji(3, "Shubi") },
+			-- 6 段: 本丸門が開いた。3 戦線とも本丸へ
+			{ toji = {}, ochita = ninoZenbu, iru = 3, kitai = onaji(4, "Koryaku") },
+		}
+		for ban, bamen in bamenList do
+			local gun: { [string]: any } = {}
+			for _, id in bamen.ochita do
+				gun[id] = "Mikatagun"
+			end
+			local kyotenList, tsunagariList = hoshinNyuryoku(bamen.toji, gun)
+			for id, sensen in SENSEN_BUTAI do
+				local jibun = SENSEN_KYOTEN[sensen]
+				local at = if bamen.iru == 0 then "RengoJin" else jibun[bamen.iru]
+				local decision = handan(id, at, false, kyotenList, tsunagariList)
+				local kitai = bamen.kitai[sensen]
+				local saki = if kitai.saki == 4 then "Honmaru" else jibun[kitai.saki]
+				expect({ ban, id, decision.kind, decision.kyoten, decision.riyu } :: { any }).toEqual({
+					ban,
+					id,
+					"Kyoten",
+					saki,
+					kitai.riyu,
+				} :: { any })
+				-- 行き先は、自分の戦線の拠点か本丸（札の「攻略 → 拠点」「帰還 → 拠点」に、ほかの戦線の拠点が出ない）
+				expect(decision.kyoten == "Honmaru" or table.find(jibun, decision.kyoten :: string) ~= nil).toBe(true)
+				-- 優先の攻略目標（yusen）を渡しても同じ（並びのある部隊は yusen を見ず、外しもしない）
+				local yusenAri = handan(id, at, true, kyotenList, tsunagariList)
+				expect({ yusenAri.kyoten, yusenAri.riyu, yusenAri.yusenKaijo } :: { any }).toEqual({
+					saki,
+					kitai.riyu,
+					nil,
+				} :: { any })
+			end
+		end
+	end
+)
+
+test(
+	"戦線: 門が開いた後に自分の戦線の手前の拠点を取り返されたら、戻って取り返す。西曲輪—二の丸西・東曲輪—二の丸東のつながりは無いまま（#243）",
+	function()
+		-- 外の門が開き、3 つの曲輪を落とした後に、西の竹林だけ取り返された。西の手は西曲輪から竹林へ戻る。大手と東は曲輪で待つ
+		local gun = {
+			ZensenJin = "Mikatagun",
+			HigashiSawa = "Mikatagun",
+			NishiKuruwa = "Mikatagun",
+			OteKuruwa = "Mikatagun",
+			HigashiKuruwa = "Mikatagun",
+		}
+		local kyotenList, tsunagariList = hoshinNyuryoku({ NinomaruMon = true, HonmaruMon = true }, gun)
+		for id, sensen in SENSEN_BUTAI do
+			local jibun = SENSEN_KYOTEN[sensen]
+			local decision = handan(id, jibun[2], false, kyotenList, tsunagariList)
+			if sensen == "Nishi" then
+				expect({ decision.kyoten, decision.next, decision.riyu } :: { any }).toEqual({
+					"NishiTake",
+					"NishiTake",
+					"Koryaku",
+				})
+			else
+				expect({ decision.kyoten, decision.riyu } :: { any }).toEqual({ jibun[2], "Shubi" })
+			end
+		end
+		-- 辺は足していない（西と東の 3 つ目の拠点へは、大手曲輪と二の丸を通る）
+		for _, pair in { { "NishiKuruwa", "NinoNishi" }, { "HigashiKuruwa", "NinoHigashi" } } do
+			for _, tsunagari in haichi.tsunagari do
+				expect(Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB) == Haichi.pairKey(pair[1], pair[2])).toBe(
+					false
+				)
+			end
+		end
+	end
+)
+
+test(
+	"部隊の将の首領の格: 伊賀3 のアトザは部隊を率いる将のまま（役目は首領でない）、のけぞりの窓は首領の窓。岩爺・咲耶とほかの将は上忍の窓、首領ハヤテは首領の窓（#243）",
+	function()
+		local Hirumi = require("./Hirumi")
+		local Jonin = require("./Jonin")
+		local kaku: { [string]: boolean } = {}
+		for _, entry in Jonin.entriesOf(haichi, stage) do
+			kaku[entry.id] = Jonin.shuryoKakuKa(entry)
+			local mado = Hirumi.madoOf(Jonin.shuryoKakuKa(entry))
+			if entry.id == "Atoza" then
+				-- 役目は部隊の将（本陣にとどまらず、型の表・能力値・名前の表記も上忍のまま）
+				expect(entry.shuryo).toBe(false)
+				expect(entry.butai).toBe("MikataAtoza")
+				expect(mado).toBe(Config.Hirumi.Shuryo)
+			elseif entry.id == "Hayate" then
+				expect(entry.shuryo).toBe(true)
+				expect(mado).toBe(Config.Hirumi.Shuryo)
+			else
+				expect(entry.shuryo).toBe(false)
+				expect(mado).toBe(Config.Hirumi.Jonin)
+			end
+		end
+		expect(kaku.Atoza).toBe(true)
+		expect(kaku.Hayate).toBe(true)
+		expect(kaku.KariGanziJo).toBe(false)
+		expect(kaku.KariSakuyaJo).toBe(false)
+		expect(kaku.Aun).toBe(false)
+		expect(kaku.Karma).toBe(false)
+		-- 人物の欄はキャラクターの定義表（伊賀2 の付いてくるアトザと同じ欄）
+		expect(Characters.shuryoKakuKa("Atoza")).toBe(true)
+	end
+)
+
+test(
+	"戦線の欄は、サービスが読む配置（出撃した人数ぶんの加勢の上忍を足した配置。KaseiJonin.haichiOfStage）でも味方の 7 部隊に残る（#243）",
+	function()
+		local KaseiJonin = require("./KaseiJonin")
+		for ninzu = 1, Config.Party.MaxMembers do
+			local yomu = KaseiJonin.haichiOfStage(STAGE_ID, ninzu) :: Haichi.Haichi
+			local mita = 0
+			for _, butai in yomu.butai do
+				local sensen = SENSEN_BUTAI[butai.id]
+				if sensen then
+					mita += 1
+					local jibun = SENSEN_KYOTEN[sensen]
+					expect(butai.sensen).toEqual({ jibun[1], jibun[2], jibun[3], "Honmaru" })
+				else
+					-- 加勢の上忍の部隊（敵軍）には並びが無い（今までどおり、道のりが一番近い相手の拠点を攻める）
+					expect(butai.sensen).toBe(nil)
+				end
+			end
+			expect(mita).toBe(7)
+		end
 	end
 )

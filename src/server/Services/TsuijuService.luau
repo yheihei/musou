@@ -28,7 +28,7 @@
 -- - 攻撃を受けた反応とガードは、上忍と首領の個体と同じ部品を使う（本人の依頼 2026-11-29「普通の敵味方軍団と同じくのけぞったり
 --   吹っ飛んでほしい。ガードしたり、伊賀1 の上忍みたいに動いて。特別扱いの処理はやめて共通化して」。前は体力が減るだけだった）
 --   - 反応（Combat/ShoUke と Combat/Hanno。hannoSuru）: 敵軍の将の型の当たりは、判定のとおりにのけぞる（のけぞりの窓。Hirumi 節の
---     Jonin。首領の格の人物 = 人物の定義の shuryoKaku のアトザは Shuryo。#215）・吹き飛ぶ・打ち上がる・倒れて起き上がる。下忍の体の斬りは、単騎の上忍の個体と同じく押し戻すだけ（飛んでいる・
+--     Jonin。首領の格の人物 = キャラクターの定義表の shuryoKaku のアトザは Shuryo。#215）・吹き飛ぶ・打ち上がる・倒れて起き上がる。下忍の体の斬りは、単騎の上忍の個体と同じく押し戻すだけ（飛んでいる・
 --     倒れている間はダメージだけ）。反応の最中は歩かず、型も攻撃も出さず、出している型はやめる。骨の体は被弾の反応の
 --     モーションを流す。飛ばされて奈落へ落ちた体は消して出し直す
 --   - ガード（Combat/Kamae。onTekiKata）: 敵軍の将の個体が型を出し始めたとき、届く距離にいて将の方を向いている人物が 1 回引き
@@ -651,7 +651,7 @@ local function dasu(kiroku: Kiroku, aite: BasePart?, now: number)
 		hangeki = nil,
 		hone = hone ~= nil,
 		-- 攻撃を受けた反応は、上忍の個体と同じ入れ物（のけぞりの窓・吹き飛び・ダウン・起き上がり。Combat/ShoUke）。
-		-- 首領の格か（のけぞりの窓が首領の窓か上忍の窓か）は、人物の定義の欄から決める（Tsuiju.shuryoKakuKa。#215）
+		-- 首領の格か（のけぞりの窓が首領の窓か上忍の窓か）は、人物の欄（キャラクターの定義表の shuryoKaku）から決める（Tsuiju.shuryoKakuKa。#215）
 		body = ShoUke.newBody(model, humanoid, root, {
 			shuryo = Tsuiju.shuryoKakuKa(kiroku.hito.teigi),
 			hone = hone,

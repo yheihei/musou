@@ -149,6 +149,8 @@ type Entry = {
 	hoshin: Haichi.Hoshin,
 	tanto: string,
 	yusen: Yusen?,
+	-- 戦線の攻める先の並び（配置の sensen。#243）。再編や増援の合流で作り直した部隊と、部隊を失った上忍も同じ並びを使う
+	sensen: { string }?,
 }
 
 -- 外から差し替えた目的地。拠点か位置のどちらか。untilTime（os.clock）を過ぎたら方針の判断に戻す。
@@ -255,7 +257,7 @@ function HoshinService.inheritHoshin(butaiId: string, fromId: string): boolean
 	if not entry then
 		return false
 	end
-	entries[butaiId] = { hoshin = entry.hoshin, tanto = entry.tanto, yusen = entry.yusen }
+	entries[butaiId] = { hoshin = entry.hoshin, tanto = entry.tanto, yusen = entry.yusen, sensen = entry.sensen }
 	return true
 end
 
@@ -972,6 +974,7 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 						tanto = entry.tanto,
 						yusen = yusenInputOf(entry),
 						todomaru = if entry.yusen then entry.yusen.todomaru else nil,
+						sensen = entry.sensen,
 					}
 					else nil
 			)
@@ -1063,6 +1066,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		previous = decisions[butai.id],
 		yusen = yusenInputOf(entry),
 		todomaru = if entry.yusen then entry.yusen.todomaru else nil,
+		sensen = entry.sensen,
 		iwa = iwaInput,
 		yokogiru = if iwaInput then yokogiruInputOf(butai.position.x, butai.position.z, iwaInput) else nil,
 	}
@@ -1487,6 +1491,7 @@ local function onStarted(info: StageService.StartInfo)
 			hoshin = butai.hoshin,
 			tanto = butai.kyoten,
 			yusen = if butai.yusen then { kyoten = butai.yusen, kaijo = nil, todomaru = butai.yusenTodomaru } else nil,
+			sensen = butai.sensen,
 		}
 		if butai.jonin then
 			haichiButaiOf[butai.jonin] = butai.id
@@ -1570,6 +1575,9 @@ local function describe(): { [string]: any }
 			tanto = if entry then entry.tanto else nil,
 			yusen = if entry and entry.yusen then entry.yusen.kyoten else nil,
 			yusenKaijo = if entry and entry.yusen then entry.yusen.kaijo else nil,
+			-- 戦線の攻める先の並びと、今の位置から測った攻める先・たどれるか・待つ拠点（#243。判断と同じ Hoshin.sensenOf）
+			sensen = if entry then entry.sensen else nil,
+			sensenIma = if input then Hoshin.sensenImaOf(input, kyotenList, tsunagariList) else nil,
 			kyoten = butai.kyoten,
 			mokutekiKyoten = butai.mokutekiKyoten,
 			decision = if decision
@@ -1704,7 +1712,10 @@ local function registerDebugCommands()
 		"DumpHoshin",
 		"",
 		"方針で動く部隊ごとの方針・担当の拠点・優先の攻略目標 yusen と外した理由 yusenKaijo（Shozoku 相手の軍の拠点でなくなった・"
-			.. "KeiroNashi たどれない・Fumei 拠点が無い。外していなければ無い。#117）・今いる拠点・向かっている拠点・最後の判断（撤退の続きなら後方を失った攻め先 semesaki）・"
+			.. "KeiroNashi たどれない・Fumei 拠点が無い。外していなければ無い。#117）・戦線の攻める先の並び sensen と、今の位置から測った"
+			.. "攻める先 sensenIma.saki（並びの中で、まだ自分の軍の拠点でない最初の拠点）・そこへたどれるか sensenIma.tadoreru・"
+			.. "たどれない間に待つ拠点 sensenIma.machi（並びの無い部隊には無い。#243）・"
+			.. "今いる拠点・向かっている拠点・最後の判断（撤退の続きなら後方を失った攻め先 semesaki）・"
 			.. "差し替えた目的地・位置と、撤退の続きを始めてからの秒数（tettaiByo）・離れた相手（tettaiAite）・行き先へ動いているか"
 			.. "（tettaiIdo。個体がプレイヤーを狙わずに部隊について歩く間）・今いる道（michi）と道のりを測り始める拠点までの道のり"
 			.. "（kiten）・部隊の軍を止める落石の岩ごとの、部隊の位置の岩の並びの真ん中の線から区間の向き（kyotenA から kyotenB）への"
@@ -1774,6 +1785,7 @@ local function registerDebugCommands()
 				hoshin = hoshin :: Haichi.Hoshin,
 				tanto = kyoten,
 				yusen = if entry then entry.yusen else nil,
+				sensen = if entry then entry.sensen else nil,
 			}
 			return `部隊 {butaiId} の方針を {hoshin}（担当の拠点 {kyoten}）にした`
 		end

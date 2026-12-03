@@ -5910,3 +5910,210 @@ test(
 		end
 	end
 )
+
+-- 戦線の攻める先の並び（部隊の sensen。#243 の PM判断 2026-12-03 17:10 の do 1）の確かめに使う地図。
+--   Honjin（味方）— A — B — C   自分の戦線（A・B・C）
+--   Honjin — X — B              ほかの戦線の拠点 X（本陣からは A より近い）
+-- 本陣の印は付けない（孤立と撤退を判断させず、戦線の選び方だけを見る）。gun は開始時（A・B・C・X は敵軍）から替えた所属、
+-- toji は味方軍に通れないつながり（閉じた門）
+local SENSEN_NARABI = { "A", "B", "C" }
+
+local function sensenChizu(
+	gun: { [string]: any }?,
+	toji: { [string]: boolean }?
+): ({ Hoshin.Kyoten }, { Hoshin.Tsunagari })
+	local function gunOf(id: string): any
+		local kaeta = if gun then gun[id] else nil
+		if kaeta == "Nashi" then
+			return nil
+		end
+		return kaeta or "Tekigun"
+	end
+	local kyotenList = {
+		kyoten("Honjin", "Mikatagun", 0, 0),
+		kyoten("A", gunOf("A"), 0, -200),
+		kyoten("B", gunOf("B"), 0, -400),
+		kyoten("C", gunOf("C"), 0, -600),
+		kyoten("X", gunOf("X"), 100, 0),
+	}
+	local tsunagariList: { Hoshin.Tsunagari } = {}
+	for _, pair in { { "Honjin", "A" }, { "A", "B" }, { "B", "C" }, { "Honjin", "X" }, { "X", "B" } } do
+		local tojita = toji ~= nil and toji[Haichi.pairKey(pair[1], pair[2])] == true
+		table.insert(tsunagariList, {
+			kyotenA = pair[1],
+			kyotenB = pair[2],
+			blocked = if tojita then { Mikatagun = true } else nil,
+		})
+	end
+	return kyotenList, tsunagariList
+end
+
+-- 拠点 at の中にとどまっている、並びを持つ味方軍の攻略の部隊（担当の拠点は本陣）
+local function sensenButai(at: string, kyotenList: { Hoshin.Kyoten }): Hoshin.Butai
+	local item = butai("Koryaku", "Mikatagun", at, "Honjin")
+	for _, entry in kyotenList do
+		if entry.id == at then
+			item.position = { x = entry.x, z = entry.z }
+		end
+	end
+	item.sensen = SENSEN_NARABI
+	return item
+end
+
+test(
+	"戦線の並びのある攻略の部隊は、道のりが一番近い相手の拠点でなく、並びの中でまだ自分の軍の拠点でない最初の拠点を攻める（#243）",
+	function()
+		local kyotenList, tsunagariList = sensenChizu()
+		-- 並びが無ければ今までどおり、道のりが一番近い X へ
+		local nashi = butai("Koryaku", "Mikatagun", "Honjin")
+		expect(Hoshin.decide(nashi, kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("X")
+		expect(Hoshin.sensenOf(nashi, kyotenList, Hoshin.reach(kyotenList, tsunagariList, "Mikatagun", "Honjin"))).toBe(
+			nil
+		)
+		expect(Hoshin.sensenImaOf(nashi, kyotenList, tsunagariList)).toBe(nil)
+		-- 並びがあれば A へ
+		local item = sensenButai("Honjin", kyotenList)
+		local decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kind, decision.kyoten, decision.next, decision.riyu } :: { any }).toEqual({
+			"Kyoten",
+			"A",
+			"A",
+			"Koryaku",
+		})
+		expect(Hoshin.sensenImaOf(item, kyotenList, tsunagariList)).toEqual({ saki = "A", tadoreru = true })
+		-- A の中で攻めている間は、A にとどまる（中にいる相手の拠点からは先へたどれるが、並びの先へ飛ばさない）
+		item = sensenButai("A", kyotenList)
+		decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kyoten, decision.next, decision.riyu } :: { any }).toEqual({ "A", nil, "Koryaku" })
+		-- A を落としたら B、B も落としたら C
+		kyotenList, tsunagariList = sensenChizu({ A = "Mikatagun" })
+		expect(Hoshin.decide(sensenButai("A", kyotenList), kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("B")
+		kyotenList, tsunagariList = sensenChizu({ A = "Mikatagun", B = "Mikatagun" })
+		expect(Hoshin.decide(sensenButai("B", kyotenList), kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("C")
+		-- どちらにも属さない拠点も、まだ自分の軍の拠点でないので攻める先
+		kyotenList, tsunagariList = sensenChizu({ A = "Nashi" })
+		expect(Hoshin.decide(sensenButai("Honjin", kyotenList), kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("A")
+		-- 攻略でない部隊は並びを見ない
+		local boei = sensenButai("Honjin", kyotenList)
+		boei.hoshin = "Boei"
+		expect(Hoshin.sensenImaOf(boei, kyotenList, tsunagariList)).toBe(nil)
+		expect(Hoshin.decide(boei, kyotenList, tsunagariList, {}, PARAMS).riyu).toBe("Shubi")
+	end
+)
+
+test(
+	"戦線の攻める先へたどれない間は、並びの中の、たどれる自分の軍の拠点のうち一番先で待つ。本陣へ戻らず、ほかの戦線の拠点へも向かわない（#243）",
+	function()
+		-- A を落とした後、A—B の門が閉じている。X（ほかの戦線。たどれる相手の拠点）へは向かわず、A で待つ
+		local toji = { [Haichi.pairKey("A", "B")] = true }
+		local kyotenList, tsunagariList = sensenChizu({ A = "Mikatagun" }, toji)
+		local item = sensenButai("A", kyotenList)
+		local decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kind, decision.kyoten, decision.next, decision.riyu } :: { any }).toEqual({
+			"Kyoten",
+			"A",
+			nil,
+			"Shubi",
+		})
+		expect(decision.yusenKaijo).toBe(nil)
+		expect(Hoshin.sensenImaOf(item, kyotenList, tsunagariList)).toEqual({
+			saki = "B",
+			tadoreru = false,
+			machi = "A",
+		})
+		-- 本陣にいれば（再編の後など）、A へ戻って待つ（理由は帰還）
+		item = sensenButai("Honjin", kyotenList)
+		decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kyoten, decision.next, decision.riyu } :: { any }).toEqual({ "A", "A", "Kikan" })
+		-- 門が開けば B へ
+		kyotenList, tsunagariList = sensenChizu({ A = "Mikatagun" })
+		expect(Hoshin.decide(sensenButai("A", kyotenList), kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("B")
+		-- ほかの戦線の味方が X を落として X—B からたどれるようになっても、攻める先は並びの B のまま（道筋だけが X を通る）
+		kyotenList, tsunagariList = sensenChizu({ A = "Mikatagun", X = "Mikatagun" }, toji)
+		decision = Hoshin.decide(sensenButai("A", kyotenList), kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kyoten, decision.next, decision.riyu } :: { any }).toEqual({ "B", "Honjin", "Koryaku" })
+		-- B まで落とした後、B—C が閉じていれば B（一番先）で待つ。A にいれば B へ進んで待つ
+		toji = { [Haichi.pairKey("B", "C")] = true }
+		kyotenList, tsunagariList = sensenChizu({ A = "Mikatagun", B = "Mikatagun" }, toji)
+		decision = Hoshin.decide(sensenButai("B", kyotenList), kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kyoten, decision.next, decision.riyu } :: { any }).toEqual({ "B", nil, "Shubi" })
+		decision = Hoshin.decide(sensenButai("A", kyotenList), kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kyoten, decision.next, decision.riyu } :: { any }).toEqual({ "B", "B", "Kikan" })
+		-- 並びを全部落としたら、一番先の C で待つ（X が相手の拠点でも向かわない）
+		kyotenList, tsunagariList = sensenChizu({ A = "Mikatagun", B = "Mikatagun", C = "Mikatagun" })
+		item = sensenButai("C", kyotenList)
+		decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kyoten, decision.next, decision.riyu } :: { any }).toEqual({ "C", nil, "Shubi" })
+		expect(Hoshin.sensenImaOf(item, kyotenList, tsunagariList)).toEqual({ tadoreru = false, machi = "C" })
+		-- 最初の攻める先へたどれず、並びに自分の軍の拠点も無ければ、今までどおり担当の拠点（本陣）にとどまる
+		kyotenList, tsunagariList = sensenChizu(nil, { [Haichi.pairKey("Honjin", "A")] = true })
+		item = sensenButai("Honjin", kyotenList)
+		decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kyoten, decision.next, decision.riyu } :: { any }).toEqual({ "Honjin", nil, "Shubi" })
+		expect(Hoshin.sensenImaOf(item, kyotenList, tsunagariList)).toEqual({ saki = "A", tadoreru = false })
+	end
+)
+
+test(
+	"戦線の手前の拠点を取り返されたら、そこが攻める先になる。たどれなければ、並びの一番先の自分の軍の拠点で待つ（#243）",
+	function()
+		-- B にいる間に A を取り返された。攻める先は A（並びの中で、自分の軍の拠点でない最初の拠点）で、B から戻って取り返す
+		local kyotenList, tsunagariList = sensenChizu({ B = "Mikatagun" })
+		local item = sensenButai("B", kyotenList)
+		local decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kyoten, decision.next, decision.riyu } :: { any }).toEqual({ "A", "A", "Koryaku" })
+		-- A—B が閉じていて A へたどれなければ、B（並びの一番先の自分の軍の拠点）で待つ。X や C へは向かわない
+		kyotenList, tsunagariList = sensenChizu({ B = "Mikatagun" }, { [Haichi.pairKey("A", "B")] = true })
+		item = sensenButai("B", kyotenList)
+		decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kyoten, decision.next, decision.riyu } :: { any }).toEqual({ "B", nil, "Shubi" })
+		expect(Hoshin.sensenImaOf(item, kyotenList, tsunagariList)).toEqual({
+			saki = "A",
+			tadoreru = false,
+			machi = "B",
+		})
+	end
+)
+
+test(
+	"戦線の並びのある部隊は優先の攻略目標を見ず、外しもしない。孤立の判断は今までどおり先に見る。部隊を失った上忍も同じ並びで動く（#243）",
+	function()
+		-- yusen が X でも、並びの A を攻める（配置の検査は、yusen を並びの先頭と同じ拠点に限る）
+		local kyotenList, tsunagariList = sensenChizu()
+		local item = sensenButai("Honjin", kyotenList)
+		item.yusen = "X"
+		local decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kyoten).toBe("A")
+		expect(decision.yusenKaijo).toBe(nil)
+		-- 本陣のある地図で、B にいる間に A と X を取り返されて孤立したら、戦線の判断より先に再接続の判断になる（今までどおり）
+		kyotenList, tsunagariList = sensenChizu({ B = "Mikatagun" })
+		kyotenList[1].honjin = true
+		item = sensenButai("B", kyotenList)
+		decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kyoten, decision.riyu } :: { any }).toEqual({ "A", "Saisetsuzoku" })
+		-- 部隊を失った上忍（突撃・増援の攻略）も、率いていた部隊の並びで攻め、たどれなければ同じ拠点で待つ
+		kyotenList, tsunagariList = sensenChizu({ A = "Mikatagun" }, { [Haichi.pairKey("A", "B")] = true })
+		local jonin: Hoshin.Jonin = {
+			id = "J",
+			gun = "Mikatagun",
+			position = { x = 0, z = -200 },
+			kyoten = "A",
+			mokutekiKyoten = nil,
+			atKyoten = true,
+		}
+		local hoshin: Hoshin.TankiHoshin = { hoshin = "Koryaku", tanto = "Honjin", sensen = SENSEN_NARABI }
+		for _, mode in { "Totsugeki", "Zoen" } do
+			local tanki = Hoshin.decideTanki(jonin, mode, nil, kyotenList, tsunagariList, {}, PARAMS, hoshin)
+			expect({ tanki.kyoten, tanki.next, tanki.riyu } :: { any }).toEqual({ "A", nil, "Shubi" })
+			-- 並びを渡さなければ今までどおり、たどれる一番近い相手の拠点 X へ
+			local nashi = Hoshin.decideTanki(jonin, mode, nil, kyotenList, tsunagariList, {}, PARAMS, {
+				hoshin = "Koryaku",
+				tanto = "Honjin",
+			})
+			expect(nashi.kyoten).toBe("X")
+		end
+		kyotenList, tsunagariList = sensenChizu({ A = "Mikatagun" })
+		local susumu = Hoshin.decideTanki(jonin, "Totsugeki", nil, kyotenList, tsunagariList, {}, PARAMS, hoshin)
+		expect({ susumu.kyoten, susumu.riyu } :: { any }).toEqual({ "B", "Koryaku" })
+	end
+)
