@@ -1,22 +1,33 @@
 --!strict
--- 出撃前の画面の全画面の配置（#185 の v2。本人が採用した案 2026-11-13）。SelectionController が、旗
--- （SentakuZenmen.hata。Config.luau の SentakuZenmen 節。Studio のテストで有効、本番のサーバーは確認が済むまで無効）が
--- 立っているときだけ、今までの右寄せのパネルの代わりにこれを始める。
--- 出す条件・選択の送り方・閉じ方・開き直す入口・ゲームパッドの段の決まりは SelectionController と同じで、同じ処理を
--- 写してある（旗が無効の経路を 1 行も変えないため。本番で有効にした後に、古い方を消して 1 つにする）。
+-- 出撃前の画面（全画面の配置。#185 の v2。本人が採用した案 2026-11-13）。ロビーのフェーズで、待機中でない人に出す。
+-- 出撃前の画面はこれ 1 つで、本番と Studio で同じものを出す（旗と、前の右寄せのパネルは #242 で消した）。
+-- 選択は Remotes で送り、受け付けるかはサーバーが決める。画面は届いた PartyState（PartyClient）だけを映し、
+-- 先回りして変えない。拒否の理由は SelectionRejected で届き、下の帯の知らせに出す。
 -- 窓と欄は src/client/Selection の Zenmen で始まるモジュール。
 --
 -- - 画面は幕で全体を覆い、3 列（人数と組の枠・ストーリーとステージ・キャラクターと秘計）か、狭い画面ではタブ 3 つで出す
 --   （ZenmenMado）。左上の「出撃の準備」の見出し・奥義の説明・熟練度の表記・特技の欄は出さない
--- - 右上の ×・下の帯のキャンセル・最上位の B は同じ「閉じる」。募集の組（PartyState の jogen がある）にいる間は
---   Remotes.TaishutsuKumi を送る退出、主のパーティーでは画面を閉じるだけでサーバーへ何も送らず、閉じている間は開き直す入口
---   （SelectionIriguchi.Hiraku「出撃の準備」。ゲームパッドは Y）を出す（#185 の PM判断 2026-11-13・11-14。出し分けは
---   ReplicatedStorage.Shared.SentakuHiraki）。閉じた直後（Ui.MENU_SWITCH_GUARD 秒）は入口を受けない
+-- - タイトル画面（TitleController）を出している間と、切符からの出撃を待つ間（IdoClient.machi）は出さない
+--   （後ろのボタンをゲームパッドで選べないように）
+-- - 右上の ×・下の帯のキャンセル・最上位の B は同じ「閉じる」。人数・ステージ・キャラクターを選んでいなくても閉じられる。
+--   募集の組（PartyState の jogen がある）にいる間は Remotes.TaishutsuKumi を送る退出で、サーバーが本人だけを組から
+--   抜けさせて、空の PartyState で画面が閉じる。主のパーティー（募集が無効のサーバーと戦闘のサーバー）では画面を閉じるだけで
+--   サーバーへ何も送らず、所属・リーダー・人数・選択は変わらない。閉じている間は開き直す入口
+--   （SelectionIriguchi.Hiraku「出撃の準備」。ゲームパッドは Y）を出し、戦闘から戻ったときと募集の組に入ったときは画面を
+--   出し直す（#185 の PM判断 2026-11-13・11-14。出し分けは ReplicatedStorage.Shared.SentakuHiraki）。
+--   閉じた直後（Ui.MENU_SWITCH_GUARD 秒）は入口を受けない
 -- - 特技ツリーの入口（Zenmen.Tokugi）は出さない（#150 の 2026-11-16 の PM判断）
--- - ゲームパッドの段は、公開ロビーへ戻る → （人数）→ ストーリー → ステージ → キャラクター → （特技）→ 秘計 → 出撃。
---   かっこの段は進むときと戻るときに飛ばす。B で前の段へ戻し、Y で出撃ボタンへ移す。タブの配置では、選ぶ前にその段の
---   タブへ切り替える
+-- - ゲームパッドのときは、画面が開いたら最初のボタンを選ぶ（スティックと十字キーで移動、A で決定）。
+--   タイトル画面を閉じた直後は Ui.MENU_SWITCH_GUARD 秒あけ、A を離してから選ぶ（連打と長押しで最初のボタンを押さないように）
+-- - ゲームパッドの段は、公開ロビーへ戻る → （人数）→ ストーリー → ステージ → キャラクター → 秘計 → 出撃。
+--   かっこの段は進むときと戻るときに飛ばす（順の決まりは ReplicatedStorage.Shared.SentakuDan）。決定して選択が通ったら
+--   次の段へ進め、B（InputMap の Modoru）で前の段へ戻し、Y（ShutsugekiHe）で出撃ボタンへ移す。どちらも出している間だけ
+--   割り当てる（#131）。タブの配置では、選ぶ前にその段のタブへ切り替える
+-- - 拒否の音は Cancel。ゲームパッドやキーの操作で選んでいるボタンが移ったら Cursor を鳴らす。
+--   画面を閉じた後に届いた拒否（出撃を続けて押した2回目の NotLobby など）は、出さず鳴らさない
 -- - 拒否の理由と、サーバーを移れなかった理由と今いる場所の文（IdoClient.shippai）は、下の帯の上の知らせに出す
+--   （画面の上の浮いた文は幕に重なるので、IdoClient.shiraseAzukaru で隠す。出しておく秒は Config の Ido 節の ShippaiHyoji）。
+--   着いたサーバーが出撃を中止した後は、帰還の欄（KikanSection）が同じ文を常設するので、知らせには出さない（#190）
 -- - 幕の下に隠れる左上の非公式の表記（NoticeController）は、出している間は消し（Player の Attribute の
 --   SentakuZenmenHiraki）、同じ表記を下の帯に出す（ZenmenObi）
 -- - 確認用に、今ゲームパッドで移れる段の名前（上から順）を ScreenGui の Attribute の Dan にコンマ区切りで置く
@@ -59,17 +70,17 @@ local SelectionZenmenController = {}
 
 -- 決定して送った選択が通るのを待つ秒数の上限（過ぎたら次の欄へ進めない）
 local PENDING_TIME = 3
--- 戻る（B）と出撃へ（Y）の操作の名前（SelectionController と同じ。どちらか一方だけが動く）
+-- 戻る（B）と出撃へ（Y）の操作の名前
 local MODORU_ACTION = "SelectionModoru"
 local SHUTSUGEKI_HE_ACTION = "SelectionShutsugekiHe"
 -- 閉じた画面を開き直す入口（Y）の操作の名前と、入口のボタンの大きさ・画面の端からの余白・上の部品とあける間（ピクセル）。
--- 置き場所は今までの画面と同じ（PC は右上の撃破数の下、小さい画面は右上）で、× の下端より下にする
+-- 置き場所は、PC は右上の撃破数の下、小さい画面は右上（SmallScreen.lobbyOf の panel の右上）で、× の下端より下にする
 local HIRAKU_ACTION = "SelectionHiraku"
 local IRIGUCHI_WIDTH = 200
 local IRIGUCHI_HEIGHT = 44
 local IRIGUCHI_GAP = 12
 local MARGIN = 16
--- 今までの画面の見出しの高さ（入口を同じ場所に置くのに使う）
+-- 入口を画面の上の端から下げる高さ（大きい画面と小さい画面。前の右寄せのパネルの見出しの高さで、入口の場所を変えずに残した）
 local HEADER_HEIGHT = 40
 local SMALL_HEADER_HEIGHT = 36
 
@@ -185,7 +196,7 @@ function SelectionZenmenController.start()
 	tasu(hikei.steps)
 	tasu(obi.steps)
 
-	-- 入口を置く。今までの画面と同じ場所で、× の下端より下（× と同じ場所だと、続けて押した 2 回目で開き直す）
+	-- 入口を置く。× の下端より下（× と同じ場所だと、続けて押した 2 回目で開き直す）
 	local function okuIriguchi()
 		local shita = gamen.tojiruShita() + IRIGUCHI_GAP
 		if Ui.isSmallScreen() then
@@ -382,7 +393,7 @@ function SelectionZenmenController.start()
 		end
 	end
 
-	-- 戻ると出撃へを、画面を出している間だけ割り当てる。特技ツリーの窓（LobbyWindow）は、より高い優先度で戻るを受ける
+	-- 戻ると出撃へを、画面を出している間だけ割り当てる
 	local bound = false
 	local function bindMenu(value: boolean)
 		if value == bound then

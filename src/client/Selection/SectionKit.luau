@@ -1,7 +1,7 @@
 --!strict
 -- 出撃前の画面の欄に共通する型と部品。欄は見出しと中身を持ち、PartyState が届くたびに update で映し直す。
 -- 欄はゲームパッドで選ぶボタンのまとまり（ステップ）を持つ。画面はステップの並びで、決定の後に選ぶボタンを次の欄へ進め、
--- 戻る（B）で前の欄へ戻す（SelectionController。#131）。
+-- 戻る（B）で前の欄へ戻す（SelectionZenmenController。#131）。
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

@@ -905,7 +905,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetInputKind",
 		"<プレイヤー名> <Keyboard|Gamepad|Touch|auto>",
-		"本人の画面のボタン表記（タイトル画面・操作の案内・スキップ・出撃前の秘計の欄・秘計の枠。Touch は表記を添えない）とゲームパッドで選ぶボタンの扱いを、その入力の種類に決める（auto で実際の入力に戻す。Studio の模擬入力はキーボード扱いで届くので、ゲームパッドやタッチの画面を確かめる用）。操作ボタンと配置は変えない（SetTouchControls・SetScreenSize）",
+		"本人の画面のボタン表記（タイトル画面・出撃前の画面のキャンセルと出撃と入口・スキップ・秘計の枠。Touch は表記を添えない）とゲームパッドで選ぶボタンの扱いを、その入力の種類に決める（auto で実際の入力に戻す。Studio の模擬入力はキーボード扱いで届くので、ゲームパッドやタッチの画面を確かめる用）。操作ボタンと配置は変えない（SetTouchControls・SetScreenSize）",
 		function(name, value)
 			local player = DebugCommand.findPlayer(name)
 			if value == "auto" then

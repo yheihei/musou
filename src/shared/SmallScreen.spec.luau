@@ -113,7 +113,7 @@ test("収まる倍率は、収まれば 1、収まらなければ縮め、下限
 end)
 
 test(
-	"スマホのロビーは、左上に非公式の表記、右に出撃前の画面を、重ねずに画面の中へ並べる",
+	"スマホのロビーは、左上に非公式の表記、右に右の枠（待機中の表示と入口の場所）を、重ねずに画面の中へ並べる",
 	function()
 		local p = Config.SmallScreen
 		for _, phone in PHONES do
@@ -125,15 +125,11 @@ test(
 				end
 			end
 			if overlaps(lobby.notice, lobby.panel) or overlaps(lobby.notice, lobby.waiting) then
-				error(`{where}: 非公式の表記と出撃前の画面が重なる`)
+				error(`{where}: 非公式の表記と右の枠が重なる`)
 			end
 			expect(lobby.notice.x).toBe(p.Margin)
 			expect(lobby.panel.x + lobby.panel.width).toBe(phone.width - p.Margin)
 			expect(lobby.panel.width >= p.PanelMinWidth and lobby.panel.width <= p.PanelMaxWidth).toBe(true)
-			-- 出撃前の画面の欄のスクロールに 100 以上残る（見出しと出撃の帯を除く）
-			if lobby.body < 100 then
-				error(`{where}: 欄のスクロールが {lobby.body} しかない`)
-			end
 		end
 	end
 )
@@ -148,7 +144,7 @@ test(
 			-- 間は余白と同じ
 			expect(lobby.panel.x - (lobby.notice.x + lobby.notice.width)).toBe(p.Margin)
 		end
-		-- 広い小さい画面では、出撃前の画面は大きい画面と同じ幅にし、残りを表記に使う
+		-- 広い小さい画面では、右の枠は幅の上限（PanelMaxWidth）にし、残りを表記に使う
 		local wide = SmallScreen.lobbyOf(990, 400)
 		expect(wide.panel.width).toBe(p.PanelMaxWidth)
 		expect(wide.notice.width > p.NoticeMinWidth).toBe(true)

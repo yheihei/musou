@@ -85,8 +85,6 @@ export type IdoSection = {
 -- ロビーの募集（複数の組と募集エリア。Boshu、PartyService、BoshuService）
 -- 出撃前の画面の全画面の配置（#185）
 export type SentakuZenmenSection = {
-	Yukou: boolean,
-	YukouStudio: boolean,
 	SaishoMoji: number,
 	SaishoOsu: number,
 }
@@ -3072,10 +3070,9 @@ local Config: Config = {
 	},
 
 	-- 出撃前の画面の全画面の配置（#185。本人 2026-11-13「全画面でもいいぐらい」「PCは一画面で全部見通せるように」）。
-	-- 左から人数と組の枠・ストーリーとステージ・キャラクターと秘計の 3 列、狭い画面はタブ 3 つ。配置の計算は SentakuZenmen.luau
+	-- 左から人数と組の枠・ストーリーとステージ・キャラクターと秘計の 3 列、狭い画面はタブ 3 つ。配置の計算は SentakuZenmen.luau。
+	-- 出撃前の画面はこの 1 つだけで、本番と Studio を分ける旗は無い（#242。前の右寄せのパネルは消した）
 	SentakuZenmen = {
-		Yukou = false, -- 本番のサーバーで全画面の配置を使うか。false なら今までの右寄せのパネル（Studio・スマホ・ゲームパッドの確認が済むまで無効）
-		YukouStudio = true, -- Studio のテストで全画面の配置を使うか
 		SaishoMoji = 12, -- 3 列の配置を縮めてよい下限の、いちばん小さい文字（基準 14）の大きさ。下回る画面はタブの配置にする
 		SaishoOsu = 44, -- タッチで 3 列の配置を使ってよい下限の、いちばん小さい押せる部品（基準 44）の大きさ
 	},

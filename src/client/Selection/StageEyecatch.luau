@@ -126,18 +126,4 @@ function StageEyecatch.add(parent: Frame, style: string): ()
 	end)
 end
 
--- 44px の開発確認ボタンと縦並びの選択画面用の小さい絵。
-function StageEyecatch.thumbnail(parent: GuiObject, style: string): Frame
-	local frame = Instance.new("Frame")
-	frame.Name = "Eyecatch"
-	frame.AnchorPoint = Vector2.new(0, 0.5)
-	frame.Position = UDim2.new(0, 4, 0.5, 0)
-	frame.Size = UDim2.new(0, 58, 1, -8)
-	frame.BorderSizePixel = 0
-	frame.ClipsDescendants = true
-	frame.Parent = parent
-	StageEyecatch.add(frame, style)
-	return frame
-end
-
 return StageEyecatch

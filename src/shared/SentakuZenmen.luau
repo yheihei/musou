@@ -1,5 +1,6 @@
 --!strict
--- 出撃前の画面の全画面の配置の計算（#185）。Roblox の API は使わない。
+-- 出撃前の画面（全画面の配置）の計算（#185）。Roblox の API は使わない。出撃前の画面はこの配置の 1 つだけで、
+-- 本番と Studio で同じものを出す（#242）。
 -- 画面は安全な範囲（Roblox のトップバーとノッチを除いた範囲）に置き、基準の大きさで組んだ配置を 1 つの倍率で拡大・縮小する。
 --
 -- - 3 列（Pc）: 基準 1366 × 710（1366 × 768 の窓の安全な範囲）。左から人数と組の枠・ストーリーとステージ・キャラクターと秘計。
@@ -55,11 +56,6 @@ export type Rect = {
 
 local function rect(x: number, y: number, width: number, height: number): Rect
 	return { x = x, y = y, width = width, height = height }
-end
-
--- 全画面の配置を使うか（Studio と本番で別の旗）
-function SentakuZenmen.hata(isStudio: boolean): boolean
-	return if isStudio then Config.SentakuZenmen.YukouStudio else Config.SentakuZenmen.Yukou
 end
 
 -- 3 列の配置を使ってよい倍率の下限。タッチは押せる部品、それ以外は文字の下限で決める

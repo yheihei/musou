@@ -1,7 +1,8 @@
 --!strict
 -- 出撃前の画面の全画面の配置（#185）の、キャラクターの欄。
 -- 画面に出しているストーリー（SelectionRules.shownStory。ステージの欄と同じ）のクランの操作キャラクターを、顔と名前の札で
--- 横に並べ、押すと Remotes.SelectCharacter で選ぶ。選べるかはサーバーが判定する（決まりは CharacterSection と同じ）。
+-- 横に並べ、押すと Remotes.SelectCharacter で選ぶ。選べるか（首領、NPC、他のメンバーとの重なりなど）はサーバーが判定する
+-- （暗くする理由は SelectionRules.checkCharacter をクライアントでも呼んで出す）。
 --
 -- - 顔は顔グラフィックの登録表（KaoGraphic）の通常の表情の公式原画を、正方形のままそのまま出す（切り抜かない・角を丸めない）
 -- - 本人が選んだキャラクターは、金の太枠と塗りと、名前の右の印（ZenmenKit.mark）で見せる。「選択中」の字は出さない

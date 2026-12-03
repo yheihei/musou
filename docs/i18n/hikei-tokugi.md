@@ -4,6 +4,7 @@
 秘計の知らせと戦場の札は [hud.md](hud.md) にある。
 出典の行は `210076b` の時点のもの。
 列と状態の意味は [README](README.md) にある。
+#242 から、出撃前の画面は全画面の配置の 1 つだけになり、前の右寄せのパネルの秘計の欄（`HikeiSection.luau`）はコードから消した。秘計の欄は `ZenmenHikei.luau` で、欄の案内（何枚まで・戦闘中に使うボタン）・札の「N枚目」とボタンの表記・長い効果の説明は出さず、札には短い説明（`Hikei.tanbunOf`）と選んだ順の番号を出す。`HikeiSection.luau` を出典にした行は消す前の時点のままで、照合はしていない。
 `bda9337c`（#150・#151 の PM判断 2026-11-16）から、成長要素（特技ツリー・巻物・熟練度・秘計の習得条件）を通常の遊び方から外したので、系統の見出しの `Keito.Title`・`Keito.ProgressAll`・`Keito.ProgressNext`、特技の欄と特技ツリーの窓（`TokugiWindow.*`）の行 は画面に出ない（行と訳は残す。コードに文が残っているものもある）。
 秘計の記録の読み込み中と読めなかったときの文（`Selection.Hikei.Loading`・`Selection.Hikei.LoadFailed`）の2行は、文が `HikeiSection.luau` から消えているので、PM判断（2026-11-18 13:48）で表から外した（README の「消した文言」）。
 

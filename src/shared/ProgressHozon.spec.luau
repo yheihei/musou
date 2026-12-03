@@ -463,7 +463,7 @@ test(
 )
 
 test("未保存の様子が出撃前の画面につながっている（#150）", function()
-	local section = testkit.readFile("src/client/Selection/StageSection.luau") :: string
+	local section = testkit.readFile("src/client/Selection/ZenmenStage.luau") :: string
 	expect(string.find(section, "Progress.MIHOZON_ATTRIBUTE", 1, true) ~= nil).toBe(true)
 	expect(string.find(section, "Progress.HOZON_SHIPPAI_TEXT", 1, true) ~= nil).toBe(true)
 end)

@@ -1,7 +1,6 @@
 --!strict
 local Config = require("./Config")
 local NinzuHyoji = require("./NinzuHyoji")
-local Shohai = require("./Shohai")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -27,12 +26,6 @@ test("設定人数・現在の人数・準備できた人数を、別の数で�
 	expect(sorotta.settei).toBe(2)
 	expect(sorotta.genzai).toBe(2)
 	expect(sorotta.junbi).toBe(2)
-end)
-
-test("数の文は、名前と数を並べる", function()
-	expect(NinzuHyoji.kazuText(NinzuHyoji.SETTEI, 2)).toBe("設定 2")
-	expect(NinzuHyoji.kazuText(NinzuHyoji.GENZAI, 1)).toBe("現在 1")
-	expect(NinzuHyoji.kazuText(NinzuHyoji.JUNBI, 0)).toBe("準備 0")
 end)
 
 test("設定 1 の組の枠は、本人の枠のほかが全部閉じている", function()
@@ -84,51 +77,5 @@ test("設定人数まであと何人かを返し、そろっていれば 0", fun
 	expect(NinzuHyoji.fusokuOf(1, 4)).toBe(3)
 	expect(NinzuHyoji.fusokuOf(2, 2)).toBe(0)
 	expect(NinzuHyoji.machiText(1)).toBe("あと1人を待っています")
+	expect(NinzuHyoji.machiText(3)).toBe("あと3人を待っています")
 end)
-
-test(
-	"検査が無効な間と主のパーティーは、ソロの説明を今までどおりそのまま返す",
-	function()
-		local setsumei = Shohai.SOLO_SHIBO_SETSUMEI
-		-- 検査が無効な組（設定 2・現在 1 でも変えない）
-		local kumiSolo, kumiMachi = NinzuHyoji.annaiOf(false, 2, 1, setsumei)
-		expect(kumiSolo).toBe(setsumei)
-		expect(kumiMachi).toBe(nil)
-		local kumiNashi, kumiNashiMachi = NinzuHyoji.annaiOf(false, 2, 1, nil)
-		expect(kumiNashi).toBe(nil)
-		expect(kumiNashiMachi).toBe(nil)
-		-- 主のパーティー（jogen が無い）
-		local mainSolo, mainMachi = NinzuHyoji.annaiOf(true, nil, 1, setsumei)
-		expect(mainSolo).toBe(setsumei)
-		expect(mainMachi).toBe(nil)
-		local mainNashi, mainNashiMachi = NinzuHyoji.annaiOf(true, nil, 1, nil)
-		expect(mainNashi).toBe(nil)
-		expect(mainNashiMachi).toBe(nil)
-	end
-)
-
-test("設定 1 の組は、ソロの説明のまま", function()
-	local solo, machi = NinzuHyoji.annaiOf(true, 1, 1, Shohai.SOLO_SHIBO_SETSUMEI)
-	expect(solo).toBe(Shohai.SOLO_SHIBO_SETSUMEI)
-	expect(machi).toBe(nil)
-end)
-
-test("設定 2・現在 1 の組は、ソロの説明を出さず、そろうのを待つ案内を出す", function()
-	local solo, machi = NinzuHyoji.annaiOf(true, 2, 1, Shohai.SOLO_SHIBO_SETSUMEI)
-	expect(solo).toBe(nil)
-	expect(machi).toBe("あと1人を待っています")
-	local _, machi4 = NinzuHyoji.annaiOf(true, 4, 1, Shohai.SOLO_SHIBO_SETSUMEI)
-	expect(machi4).toBe("あと3人を待っています")
-end)
-
-test(
-	"そろった組は待つ案内を出さず、1 人で出撃する（ほかが待機中）ならソロの説明を出す",
-	function()
-		local solo, machi = NinzuHyoji.annaiOf(true, 2, 2, Shohai.SOLO_SHIBO_SETSUMEI)
-		expect(solo).toBe(Shohai.SOLO_SHIBO_SETSUMEI)
-		expect(machi).toBe(nil)
-		local nashi, machiNashi = NinzuHyoji.annaiOf(true, 2, 2, nil)
-		expect(nashi).toBe(nil)
-		expect(machiNashi).toBe(nil)
-	end
-)

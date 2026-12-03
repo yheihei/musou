@@ -9,8 +9,8 @@
 -- - 残り時間は TimeWarning 秒以下で注意、TimeDanger 秒以下で危険として強調する。画面に出す秒で比べる
 -- - 兵力は「兵力 7」と書き、0 なら危険として強調する（次に誰かが倒れると負ける）
 -- - ソロの初回死亡敗北が効いている出撃（#109。workspace の Attribute の SoloShibo）では、兵力（再出撃の残り回数）を出さず、
---   代わりの文も出さない（showsHeiryoku）。倒れたら敗北になることは出撃前の画面で知らせ（Shohai.soloShiboSetsumeiOf）、
---   戦闘中の上部には常設しない（#182 の PM判断 10/21）
+--   代わりの文も出さない（showsHeiryoku）。倒れたら敗北になることは、戦闘中の上部には常設しない（#182 の PM判断 10/21。
+--   前の右寄せの出撃前の画面が知らせていたが、今の出撃前の画面は出さない。Shohai.soloShiboSetsumeiOf。#242）
 -- - 士気のゲージの長さは、Config.luau の Shiki 節の Min から Max までを 0 から 1 に直した割合
 -- - 両軍の総兵力（#181 の帳簿の軍団の残兵力の合計。#119・#182）は、帳簿が有効な戦闘の間だけサーバーが workspace の
 --   Attribute（GundanShiken・SoheiryokuMikatagun・SoheiryokuTekigun）に置く。そろっていなければ総兵力を出さない

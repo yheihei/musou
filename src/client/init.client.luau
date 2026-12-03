@@ -28,7 +28,7 @@ local BattleStatusController = require(Controllers:WaitForChild("BattleStatusCon
 local MinimapController = require(Controllers:WaitForChild("MinimapController"))
 local NoticeController = require(Controllers:WaitForChild("NoticeController"))
 local BoshuAnnaiController = require(Controllers:WaitForChild("BoshuAnnaiController"))
-local SelectionController = require(Controllers:WaitForChild("SelectionController"))
+local SelectionZenmenController = require(Controllers:WaitForChild("SelectionZenmenController"))
 local ResultController = require(Controllers:WaitForChild("ResultController"))
 local SerifuController = require(Controllers:WaitForChild("SerifuController"))
 local KetchakuController = require(Controllers:WaitForChild("KetchakuController"))
@@ -96,7 +96,8 @@ MinimapController.start()
 NoticeController.start()
 -- 募集の組に入ろうとして定員で断られた本人への、満員の案内（#191）
 BoshuAnnaiController.start()
-SelectionController.start()
+-- 出撃前の画面（全画面の配置の 1 つだけ。本番と Studio で同じ。#242）
+SelectionZenmenController.start()
 ResultController.start()
 SerifuController.start()
 KetchakuController.start()

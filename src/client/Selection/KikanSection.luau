@@ -14,7 +14,7 @@
 --   画面を開いたときに最初に選ぶボタンにはしない（A の連打で帰還を送らないように）
 -- - 着いたサーバーが出撃を中止した後（workspace の Attribute の ShutsugekiTochaku が Chushi。#190 の PM判断 2026-11-14）は、
 --   中止の理由と今いる場所（Chushi）、本人だけの帰還のボタン、最後の帰還が移れなかった理由（Shippai）を常設する。
---   その間は欄の Attribute の Kotei を true にし、画面（SelectionController）が欄ごとスクロールしない帯（Panel.Josetsu）へ移す
+--   その間は欄の Attribute の Kotei を true にし、タブの配置では窓（ZenmenMado）が欄を左に常設する（どのタブでも見えるように）
 --   （消える失敗の文に頼らない。画面を閉じて開き直しても、サーバーが置いた値と最後に終わった試行から出し直す）。
 --   ボタンはリーダーでなくても押せて、Remotes.KobetsuKikan を送る。移るのは本人だけで、人数によらずすぐ下にそう書く
 --   （IdoHyoji.modoruJibunSetsumei）。受け付けるかはサーバーが決める（IdoService。決まりは KobetsuKikan）。

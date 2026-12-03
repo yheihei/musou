@@ -2,23 +2,16 @@
 -- 募集の組の人数の見せ方（#191 の PM判断 2026-11-12）。設定人数がそろうまで出撃できない検査（Config.Boshu.SoroiYukou、
 -- 窓口の SetNinzuSoroi。PartyState の soroi）が有効な間だけ使う。検査が無効な間は、どの関数も今までの表示のままを返す。
 --
--- - 設定人数（リーダーが選ぶ組の上限）・現在の人数（在籍）・準備できた人数を、別の数として出す（kazuOf）
+-- - 設定人数（リーダーが選ぶ組の上限）・現在の人数（在籍）・準備できた人数を、別の数として数える（kazuOf。欄の Attribute）
 -- - 人数の欄には、設定できる最大の人数ぶんの枠を並べる（wakuOf）。在籍の人が入った枠、空いている枠、閉じた枠で、
 --   設定人数を増やすと閉じた枠が空きになって人が入れることを、配置で見せる
 -- - 在籍の人数が設定人数と同じ組は満員（maninOf。人数の欄の Attribute）。募集エリアの札の満員は検査の旗と別で、
 --   Boshu.manin が決める（#191 の PM判断 2026-11-13）
--- - 設定人数に足りない間は、ソロの初回死亡敗北の説明（Shohai.SOLO_SHIBO_SETSUMEI）を出さず、あと何人を待っているかを出す（annaiOf）。
---   設定人数 1 の組と、そろった後に 1 人で出撃する組（ほかの人が待機中）は、ソロの説明のまま
--- Roblox の API は使わない。画面は src/client/Selection の NinzuSection と ShutsugekiBar、札の印の文（MANIN）は src/server/Services/BoshuService
+-- - 設定人数に足りない間は、あと何人を待っているかを出す（fusokuOf・machiText。下の帯の待ちの文は SentakuZenmen.machiOf）
+-- Roblox の API は使わない。画面は src/client/Selection の ZenmenNinzu と ZenmenObi、札の印の文（MANIN）は src/server/Services/BoshuService
 
 local NinzuHyoji = {}
 
--- 人数の欄の 3 つの数の名前
-NinzuHyoji.SETTEI = "設定"
-NinzuHyoji.GENZAI = "現在"
-NinzuHyoji.JUNBI = "準備"
--- 空いている枠の文
-NinzuHyoji.AKI = "空き"
 -- 満員の組の札の印
 NinzuHyoji.MANIN = "満員"
 
@@ -55,11 +48,6 @@ function NinzuHyoji.kazuOf(jogen: number, members: { Member }): Kazu
 	return { settei = jogen, genzai = #members, junbi = junbi }
 end
 
--- 数の文（「設定 2」）。namae は SETTEI・GENZAI・JUNBI
-function NinzuHyoji.kazuText(namae: string, kazu: number): string
-	return `{namae} {kazu}`
-end
-
 -- 枠の並び。saidai は設定できる最大の人数（Config.Party.MaxMembers）。メンバーは入った順に前の枠から入る
 function NinzuHyoji.wakuOf(jogen: number, members: { Member }, saidai: number): { Waku }
 	local waku: { Waku } = {}
@@ -89,20 +77,6 @@ end
 -- 設定人数に足りない間の案内
 function NinzuHyoji.machiText(fusoku: number): string
 	return `あと{fusoku}人を待っています`
-end
-
--- 出撃の帯の、メンバーの行の下の案内。solo は今までの決まりで出すソロの説明（Shohai.soloShiboSetsumeiOf。出さなければ nil）。
--- 返すのは、出すソロの説明と、そろうのを待つ案内（どちらも出さなければ nil。両方は出さない）。
--- 検査が無効か、主のパーティー（jogen が無い）なら、solo をそのまま返す
-function NinzuHyoji.annaiOf(soroi: boolean, jogen: number?, ninzu: number, solo: string?): (string?, string?)
-	if not soroi or not jogen then
-		return solo, nil
-	end
-	local fusoku = NinzuHyoji.fusokuOf(ninzu, jogen)
-	if fusoku > 0 then
-		return nil, NinzuHyoji.machiText(fusoku)
-	end
-	return solo, nil
 end
 
 return NinzuHyoji

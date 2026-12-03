@@ -1,13 +1,13 @@
 --!strict
 -- 出撃前の画面の全画面の配置（#185）の、人数と組の枠の欄。
--- 上に人数の上限を選ぶボタン（募集の組にいるときだけ。決まりは NinzuSection と同じで、リーダーだけ、今の人数より少なくは
--- できない）、下に組の枠を 1〜最大人数まで縦に並べる。
+-- 上に人数の上限を選ぶボタン（募集の組にいるときだけ。#191。1〜パーティーの最大人数から選び、選べるのはリーダーだけで、
+-- 今の人数より少なくはできない。上限 1 の組にはほかの人が入れない。Remotes.SetKumiJogen）、下に組の枠を 1〜最大人数まで縦に並べる。
 --
 -- - 枠の様子は文字で書かない。キャラクターを選んだ人は公式の顔、まだの人は空き枠、空いた席は薄い線の枠、閉じた席は暗い枠
 -- - リーダーには「リーダー」の札。3 列の配置では、名前の下に選んだキャラクターの名前と秘計の数を出す
 -- - 見出しの右に「今の人数/上限」（募集の組でなければ今の人数）
 -- - 確認用に、枠（Waku1〜）の Attribute の Jotai（Junbi・Sentaku・Aki・Toji）と、検査が有効な間は欄の Attribute の
---   Settei・Genzai・Junbi・Manin を NinzuSection と同じ意味で書く
+--   Settei（設定人数）・Genzai（在籍の人数）・Junbi（準備できた人数）・Manin（満員か）を書く（NinzuHyoji）
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

@@ -738,17 +738,19 @@ test(
 
 test("出撃前の画面とリザルトに特技・巻物・熟練度が出ない（#150・#151）", function()
 	local result = testkit.readFile("src/client/Controllers/ResultController.luau") :: string
-	local bar = testkit.readFile("src/client/Selection/ShutsugekiBar.luau") :: string
-	local kyu = testkit.readFile("src/client/Controllers/SelectionController.luau") :: string
 	local zenmen = testkit.readFile("src/client/Controllers/SelectionZenmenController.luau") :: string
 	expect(aru(result, "makimono.Visible = false")).toBe(true)
 	expect(aru(result, "jukurendo.Visible = false")).toBe(true)
-	expect(aru(bar, "TokugiNashi")).toBe(false)
-	expect(aru(kyu, "TokugiSection")).toBe(false)
-	expect(aru(zenmen, "TokugiWindow")).toBe(false)
-	for _, path in { "src/client/Selection/HikeiSection.luau", "src/client/Selection/ZenmenHikei.luau" } do
-		local hikei = testkit.readFile(path) :: string
-		expect(aru(hikei, "local learned = Hikei.selectable()")).toBe(true)
-		expect(aru(hikei, "JukurendoClient")).toBe(false)
+	-- 出撃前の画面は全画面の 1 つだけ（#242）。下の帯と人数の枠に「特技なし」を出さず、特技の欄と窓を開かない
+	for _, path in { "src/client/Selection/ZenmenObi.luau", "src/client/Selection/ZenmenNinzu.luau" } do
+		local source = testkit.readFile(path) :: string
+		expect(aru(source, "TokugiNashi")).toBe(false)
+		expect(aru(source, "NASHI_TEXT")).toBe(false)
+		expect(aru(source, '"特技なし"')).toBe(false)
 	end
+	expect(aru(zenmen, "TokugiSection")).toBe(false)
+	expect(aru(zenmen, "TokugiWindow")).toBe(false)
+	local hikei = testkit.readFile("src/client/Selection/ZenmenHikei.luau") :: string
+	expect(aru(hikei, "local learned = Hikei.selectable()")).toBe(true)
+	expect(aru(hikei, "JukurendoClient")).toBe(false)
 end)

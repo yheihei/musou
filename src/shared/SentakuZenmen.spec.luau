@@ -6,11 +6,33 @@ local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
-test("全画面の配置は Studio で有効、本番は確認が済むまで無効", function()
-	expect(SentakuZenmen.hata(true)).toBe(Config.SentakuZenmen.YukouStudio)
-	expect(SentakuZenmen.hata(false)).toBe(Config.SentakuZenmen.Yukou)
-	expect(Config.SentakuZenmen.YukouStudio).toBe(true)
-	expect(Config.SentakuZenmen.Yukou).toBe(false)
+test("出撃前の画面は全画面の 1 つだけで、Studio と本番で分けない（#242）", function()
+	-- 旗が無い
+	local config = Config.SentakuZenmen :: any
+	expect(config.Yukou).toBe(nil)
+	expect(config.YukouStudio).toBe(nil)
+	expect((SentakuZenmen :: any).hata).toBe(nil)
+	-- 入口は全画面の画面を直接始め、画面と欄は Studio かどうかを見ない
+	local iriguchi = testkit.readFile("src/client/init.client.luau") :: string
+	expect(string.find(iriguchi, "SelectionZenmenController.start()", 1, true) ~= nil).toBe(true)
+	for _, path in
+		{
+			"src/client/Controllers/SelectionZenmenController.luau",
+			"src/client/Selection/ZenmenMado.luau",
+			"src/client/Selection/ZenmenNinzu.luau",
+			"src/client/Selection/ZenmenStage.luau",
+			"src/client/Selection/ZenmenCharacter.luau",
+			"src/client/Selection/ZenmenHikei.luau",
+			"src/client/Selection/ZenmenObi.luau",
+			"src/client/Selection/ZenmenKit.luau",
+			"src/client/Selection/KikanSection.luau",
+			"src/client/Selection/SectionKit.luau",
+			"src/shared/SentakuZenmen.luau",
+		}
+	do
+		local source = testkit.readFile(path) :: string
+		expect(string.find(source, "IsStudio", 1, true)).toBe(nil)
+	end
 end)
 
 test(

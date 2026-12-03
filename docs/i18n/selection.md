@@ -5,6 +5,7 @@
 キャラクター・クラン・ステージの名前は [names.md](names.md) にある。
 出典の行は `210076b` の時点のもの。
 列と状態の意味は [README](README.md) にある。
+#242 から、出撃前の画面は全画面の配置（下の「全画面の配置（v2）」）の 1 つだけで、本番と Studio で同じものを出す。前の右寄せのパネル（`SelectionController.luau` と `NinzuSection.luau`・`StageSection.luau`・`CharacterSection.luau`・`HikeiSection.luau`・`ShutsugekiBar.luau`）はコードから消した。これらのファイルを出典にした行と訳は残してあり、出典の行は消す前の時点のままで、今の画面に出るかは照合していない。
 `bda9337c`（#150・#151 の PM判断 2026-11-16）から、成長要素（特技ツリー・巻物・熟練度・秘計の習得条件）を通常の遊び方から外したので、`Selection.Shutsugeki.TokugiNashi`・`Reject.HikeiNotLoaded`・`Reject.HikeiNotLearned`・`Reject.TokugiNotLoaded` と特技の欄の行 は画面に出ない（行と訳は残す。コードに文が残っているものもある）。
 
 ## 見出しと操作の案内
@@ -208,7 +209,7 @@
 ## 全画面の配置（v2）
 
 #185 の `b9ea4207`・`456a4138`（本人 2026-11-13 の採用案）から、出撃前の画面に全画面の配置がある（`SelectionZenmenController.luau` と `src/client/Selection` の `Zenmen` で始まるモジュール）。
-旗（`Config.luau` の SentakuZenmen 節。`YukouStudio` は true、`Yukou` は false）で、Studio のテストは全画面の配置、本番のサーバーは今までの右寄せのパネルを出す。
+前は旗（`Config.luau` の SentakuZenmen 節の `YukouStudio`・`Yukou`）で、Studio のテストは全画面の配置、本番のサーバーは右寄せのパネルを出していた。#242 で旗と右寄せのパネルを消し、本番も Studio も全画面の配置を出す（下の表の備考の「Studio のテストだけ」は、その前の時点の注記）。
 左から人数と組の枠・ストーリーとステージ・キャラクターと秘計の3列で、狭い画面はタブ3つになる。
 下の表は、全画面の配置にだけある文である。出典は `8e4a5454` の時点の行である。
 コードを読んで書いた。英語の表示は入れていない。幅は見積もっていない。

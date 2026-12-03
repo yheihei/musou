@@ -5,8 +5,9 @@
 --
 -- - 安全な範囲の幅か高さが Width x Height に満たない画面を小さい画面とする。大きい画面（PC の窓とタブレット）は今の配置のまま。
 --   入力の種類と端末の種類は見ないので、Width x Height に満たない PC の窓も小さい画面の配置になる（#222 の PM判断 2026-12-02）
--- - 小さい画面では、出撃前の画面・非公式の表記・待機中の表示・特技ツリーの窓・リザルト・タイトル画面・会話窓を、縮めずに
---   詰めて並べ、収まらない分はスクロールする。文字とボタンは大きい画面と同じ大きさのまま使うので、文字は読める下限
+-- - 小さい画面では、非公式の表記・待機中の表示・特技ツリーの窓・リザルト・タイトル画面・会話窓を、縮めずに
+--   詰めて並べ、収まらない分はスクロールする（出撃前の画面は別で、基準の配置を 1 つの倍率で縮める。SentakuZenmen.luau）。
+--   文字とボタンは大きい画面と同じ大きさのまま使うので、文字は読める下限
 --   （MinTextSize）を、ボタンは指で押せる大きさ（MinTouchSize）を下回らない。高さが文の長さで決まる非公式の表記・
 --   待機中の表示・タイトル画面は、収まらなければ、読める下限と押せる大きさを下回らない倍率まで縮める（fitScale）
 -- - 戦闘の画面はタッチの配置（TouchLayout.luau）で画面の大きさに合わせて縮める。戦闘中の台詞と秘計の知らせのように
@@ -34,11 +35,10 @@ export type Rect = {
 export type Lobby = {
 	-- 非公式の表記（左上）。高さは置ける上限
 	notice: Rect,
-	-- 出撃前の画面（右）
+	-- 右の枠。閉じた出撃前の画面を開き直す入口（SelectionIriguchi）を、この右上の角に置く
+	-- （前は右寄せの出撃前の画面の場所だった。場所は変えていない。#242）
 	panel: Rect,
-	-- 出撃前の画面の中の、欄を並べてスクロールする部分の高さ（見出しと出撃の帯を除く）
-	body: number,
-	-- 待機中の表示。待機中の人には出撃前の画面を出さないので、同じ場所に置く。高さは置ける上限
+	-- 待機中の表示と満員の案内（BoshuAnnaiController）。右の枠と同じ場所に置く。高さは置ける上限
 	waiting: Rect,
 }
 
@@ -61,11 +61,6 @@ SmallScreen.SIZE_MAX = 4096
 SmallScreen.SUMAHO_ATTRIBUTE = "Sumaho"
 -- 窓口の SetTablet が、タブレットか（isTablet）の決め方（On・Off・Auto）を書く Player の Attribute
 SmallScreen.TABLET_ATTRIBUTE = "Tablet"
-
--- 小さい画面の出撃前の画面の見出しの高さ（SelectionController の SMALL_HEADER_HEIGHT）と、
--- 出撃の帯の高さ（ShutsugekiBar.HEIGHT）。変えたらここも直す
-local LOBBY_HEADER_HEIGHT = 36
-local SHUTSUGEKI_BAR_HEIGHT = 104
 
 local function rect(x: number, y: number, width: number, height: number): Rect
 	return { x = x, y = y, width = width, height = height }
@@ -188,8 +183,8 @@ function SmallScreen.innerOf(width: number, height: number, params: Config.Small
 	return rect(p.Margin, p.Margin, width - p.Margin * 2, height - p.Margin * 2)
 end
 
--- 小さい画面のロビー。左上に非公式の表記、右に出撃前の画面（高さいっぱい）を並べる。
--- 出撃前の画面の幅は PanelMinWidth から PanelMaxWidth の間で、表記に NoticeMinWidth を残す（画面の幅が
+-- 小さい画面のロビー。左上に非公式の表記、右に右の枠（高さいっぱい。待機中の表示・満員の案内・入口の場所）を並べる。
+-- 右の枠の幅は PanelMinWidth から PanelMaxWidth の間で、表記に NoticeMinWidth を残す（画面の幅が
 -- 余白と両方の下限の和に満たなければ、表記を狭くする）。左下は標準のサムスティックのために空ける
 function SmallScreen.lobbyOf(width: number, height: number, params: Config.SmallScreenSection?): Lobby
 	local p = params or Config.SmallScreen
@@ -199,7 +194,6 @@ function SmallScreen.lobbyOf(width: number, height: number, params: Config.Small
 	return {
 		notice = rect(m, m, width - m * 3 - panelWidth, inner),
 		panel = rect(width - m - panelWidth, m, panelWidth, inner),
-		body = inner - LOBBY_HEADER_HEIGHT - SHUTSUGEKI_BAR_HEIGHT,
 		waiting = rect(width - m - panelWidth, m, panelWidth, inner),
 	}
 end
