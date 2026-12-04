@@ -49,10 +49,10 @@ local function michisujiOf(item: Haichi.TsunagariIchi): { MichiShoheki.Point }
 end
 
 test(
-	"道の障壁を使うのは、伊賀1 の区画のステージと伊賀2 の新しい配置だけ（試験用ステージは今までどおり）",
+	"道の障壁を使うのは、伊賀1 の区画のステージと伊賀2 の新しい配置と伊賀3（#282。試験用ステージは今までどおり）",
 	function()
 		for id, stage in Stages.definitions do
-			local tsukau = stage.kukaku == "Iga1" or id == "Iga2Shin"
+			local tsukau = stage.kukaku == "Iga1" or id == "Iga2Shin" or id == "Iga3"
 			expect(stage.michiShoheki == true).toBe(tsukau)
 		end
 	end

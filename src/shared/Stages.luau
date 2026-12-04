@@ -394,6 +394,8 @@ local definitions: { [string]: Stage } = {
 		},
 		-- 城の見た目は、甲賀の城の部品の表（Iga3Shiro.luau。#240）
 		shiro = "Iga3Shiro",
+		-- 城の見た目には当たりが無いので、伊賀2 と同じ道の障壁で、通れる範囲（拠点・道・足場）の外の天守・櫓・袖へ入れなくする（#282）
+		michiShoheki = true,
 	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。
 	-- 出撃前の画面の開発確認用の欄（SHIKEN_ENTRY）か、窓口の Shutsugeki で出撃する

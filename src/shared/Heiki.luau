@@ -170,11 +170,12 @@ local definitions: { [string]: { Teigi } } = {
 Heiki.definitions = definitions
 
 -- 櫓の表。伊賀3 は二の丸の線（二の丸門の東西）の 2 つ。場所は docs/map/iga-3.md の図の 227,337・573,337 を、区画の中心からの
--- 位置（x = 図の x − 400、z = 図の y − 500）へ直したもの
+-- 位置（x = 図の x − 400、z = 図の y − 500）へ直したもの。z は、二の丸門の線の石垣（z −162 まで張り出す）に櫓（12 × 12）が
+-- 食い込まないよう、図より北へ 6 寄せて −169（#282。石垣との間 1）
 local yaguraDefinitions: { [string]: { Yagura } } = {
 	Iga3 = {
-		{ id = "NinoYaguraNishi", name = "二の丸の西の櫓", x = -173, z = -163 },
-		{ id = "NinoYaguraHigashi", name = "二の丸の東の櫓", x = 173, z = -163 },
+		{ id = "NinoYaguraNishi", name = "二の丸の西の櫓", x = -173, z = -169 },
+		{ id = "NinoYaguraHigashi", name = "二の丸の東の櫓", x = 173, z = -169 },
 	},
 }
 

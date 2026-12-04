@@ -352,7 +352,7 @@ test(
 )
 
 test(
-	"二の丸の櫓 2 つ（サーバーの灰箱の塔。12 × 12、中心が二の丸門の線から北へ 8）にかかるのは、その線の壁の化粧だけ（石垣が 3、屋根の軒が 3.2 食い込む）",
+	"二の丸の櫓 2 つ（サーバーの灰箱の塔。12 × 12、中心が二の丸門の線から北へ 14）に、城の部品は食い込まない（#282。石垣との間 1）",
 	function()
 		local yagura = Heiki.yaguraListOf(STAGE)
 		expect(#yagura).toBe(2)
@@ -367,8 +367,8 @@ test(
 					fukasa = math.max(fukasa, item.z + 6 - z0)
 				end
 			end
-			expect(kakaru).toEqual({ KabeNinomaruMon = true })
-			expect(math.abs(fukasa - 3.2) < 0.001).toBe(true)
+			expect(kakaru).toEqual({})
+			expect(fukasa).toBe(0)
 		end
 	end
 )

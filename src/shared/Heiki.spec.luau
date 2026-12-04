@@ -584,8 +584,8 @@ test(
 		end
 		-- 図の 227,337・573,337（x − 400、y − 500）
 		expect(ichi).toEqual({
-			"NinoYaguraNishi/二の丸の西の櫓/-173,-163",
-			"NinoYaguraHigashi/二の丸の東の櫓/173,-163",
+			"NinoYaguraNishi/二の丸の西の櫓/-173,-169",
+			"NinoYaguraHigashi/二の丸の東の櫓/173,-169",
 		})
 		expect(Heiki.yaguraListOf("Iga1")).toEqual({})
 		expect(Heiki.yaguraListOf("Iga2Shin")).toEqual({})
