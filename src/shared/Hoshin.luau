@@ -297,6 +297,9 @@ export type Butai = {
 	-- 潜んでいる伏兵部隊を率いる・倒れた・消えた将を除いたもの。戦線の並びのある攻略の部隊にだけ渡す）。渡さない間は nil で、
 	-- 今までどおりの選び方
 	shoMokuhyo: { ShoMokuhyo }?,
+	-- 自分の戦線の部隊（同じ軍で同じ戦線の並びの部隊）の兵数の合計（#274 の PM判断 2026-12-04 20:05。段の目標の将の部隊の兵と比べる。
+	-- Hoshin.sensenHeiOf）。渡さなければ自分の部隊の兵数で比べる
+	sensenHei: number?,
 	-- 今の位置から、自分の軍を止める落石の岩を越えずに向かえる拠点と道のり（上忍の hashi。道の障壁の計算 MichiShoheki.hashiOf で
 	-- 求める。部隊は渡さず、iwa から道に沿って求める）
 	hashi: { [string]: number }?,
@@ -319,11 +322,20 @@ export type Butai = {
 	massugu: boolean?,
 }
 
--- 段の目標の将（#274）。id は将のキャラクター ID、butai は率いている部隊（部隊を失った将は nil。ミニマップの行き先に出す）
+-- 段の目標の将（#274）。id は将のキャラクター ID、butai は率いている部隊（部隊を失った将は nil。ミニマップの行き先に出す）、
+-- heisu は率いている部隊の兵数（部隊を失った将は 0。省くと 0）
 export type ShoMokuhyo = {
 	id: string,
 	position: Point,
 	butai: string?,
+	heisu: number?,
+}
+
+-- 戦線の部隊の兵数の合計に数える部隊（sensenHeiOf）
+export type SensenHei = {
+	gun: Gun.Gun,
+	sensen: { string }?,
+	heisu: number,
 }
 
 -- 迎え撃つ候補の部隊（潜んでいる伏兵部隊は入れない）
@@ -1619,11 +1631,35 @@ function Hoshin.heikiOf(butai: Butai): Decision?
 	return { kind = "Butai", butai = nil, position = { x = heiki.x, z = heiki.z }, riyu = "Koryaku" }
 end
 
+-- 同じ軍 gun で同じ戦線の並び sensen の部隊の兵数の合計（#274。並びは拠点 ID の列が同じなら同じ戦線）。並びが無ければ 0
+function Hoshin.sensenHeiOf(list: { SensenHei }, gun: Gun.Gun, sensen: { string }?): number
+	if not sensen then
+		return 0
+	end
+	local key = table.concat(sensen, ">")
+	local total = 0
+	for _, item in list do
+		if item.gun == gun and item.sensen and table.concat(item.sensen, ">") == key then
+			total += math.max(item.heisu, 0)
+		end
+	end
+	return total
+end
+
+-- 段の目標の将の部隊の兵と比べる、自分の側の値（自分の戦線の部隊の兵の合計 × ShoMokuhyoHeiHi。合計を渡されていなければ自分の部隊の
+-- 兵数で比べる。窓口の DumpHoshin も同じ値を返す）
+function Hoshin.shoMokuhyoMikataHeiOf(butai: Butai, params: Params?): number
+	local p = params or Config.Hoshin
+	return (butai.sensenHei or butai.heisu or 0) * p.ShoMokuhyoHeiHi
+end
+
 -- 戦線の並びのある攻略の部隊が、段の目標の将へ向かう判断（#274 の PM判断。部隊の方針の共通の決まり）。
 -- 戦線の今の拠点（攻める先へたどれればその拠点、たどれなければ待つ拠点。どちらも無ければ最後に着いた拠点）の中心から
 -- ShoMokuhyoDistance の中に段の目標の将がいて、部隊もその拠点の中心から ShoMokuhyoDistance の中にいれば、一番近い将の今の位置へ
 -- まっすぐ向かう（迎え撃ちと同じ Butai の判断。理由は攻略）。まっすぐ向かう道筋が自分の軍を止める落石の岩の並びを横切る将は選ばない。
 -- 部隊が遠ければ nil で、今までどおり戦線の拠点へ道に沿って向かう（近づいたら将へ）。将が倒れたら（渡されなくなったら）戦線へ戻る。
+-- 将の部隊の兵が、自分の戦線の部隊の兵の合計（sensenHei）× ShoMokuhyoHeiHi より少ない将だけを選ぶ（PM判断 2026-12-04 20:05。
+-- 多い間は戦線の拠点で受けて減らしてから向かう。部隊を失った将は兵 0 なのでいつも選ぶ）。
 -- 戦線の並びの無い部隊・攻略でない部隊・将を渡されていない部隊は nil
 function Hoshin.shoMokuhyoOf(butai: Butai, sensen: Sensen?, byId: { [string]: Kyoten }, params: Params?): Decision?
 	local list = butai.shoMokuhyo
@@ -1642,11 +1678,14 @@ function Hoshin.shoMokuhyoOf(butai: Butai, sensen: Sensen?, byId: { [string]: Ky
 	end
 	local best: ShoMokuhyo? = nil
 	local bestDistance = math.huge
+	local mikataHei = Hoshin.shoMokuhyoMikataHeiOf(butai, p)
 	for _, sho in list do
 		local gap = distance(butai.position.x, butai.position.z, sho.position.x, sho.position.z)
+		local shoHei = sho.heisu or 0
 		if
 			distance(ima.x, ima.z, sho.position.x, sho.position.z) <= limit
 			and gap < bestDistance
+			and (shoHei <= 0 or shoHei < mikataHei)
 			and not yokogiruOf(butai, sho.position)
 		then
 			best = sho

@@ -18,6 +18,7 @@ local PARAMS: Hoshin.Params = {
 	Interval = 2,
 	GeigekiDistance = 100,
 	ShoMokuhyoDistance = 160,
+	ShoMokuhyoHeiHi = 1.0,
 	KyuenRate = 0.8,
 	SaisetsuzokuRate = 1,
 	AnzenDistance = 90,
@@ -6176,6 +6177,78 @@ test(
 		expect(Hoshin.shoMokuhyoOf(nashi, nil, {}, PARAMS)).toBe(nil)
 	end
 )
+
+test(
+	"段の目標の将へ向かうのは、将の部隊の兵が自分の戦線の部隊の兵の合計より少ない時だけ。部隊を失った将へはいつも向かう（#274）",
+	function()
+		local kyotenList, tsunagariList = sensenChizu()
+		local item = sensenButai("Honjin", kyotenList)
+		item.position = { x = 0, z = -100 }
+		item.heisu = 30
+		item.sensenHei = 50
+		local function sho(heisu: number?): { Hoshin.ShoMokuhyo }
+			return {
+				{
+					id = "Uka",
+					position = { x = 0, z = -110 },
+					butai = if heisu and heisu > 0 then "TekiUka" else nil,
+					heisu = heisu,
+				},
+			}
+		end
+		-- 将の部隊の兵 53 > 戦線の合計 50: 向かわず、今までどおり戦線の拠点 A へ
+		item.shoMokuhyo = sho(53)
+		expect(Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("A")
+		-- 同じ数でも向かわない
+		item.shoMokuhyo = sho(50)
+		expect(Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("A")
+		-- 少なくなれば向かう
+		item.shoMokuhyo = sho(49)
+		local decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kind, decision.butai } :: { any }).toEqual({ "Butai", "TekiUka" })
+		-- 単騎（兵 0）なら、戦線の兵が少なくても向かう
+		item.sensenHei = 1
+		item.shoMokuhyo = sho(0)
+		decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kind, decision.butai } :: { any }).toEqual({ "Butai", nil })
+		-- 合計を渡されていなければ自分の部隊の兵数（30）で比べる
+		item.sensenHei = nil
+		item.shoMokuhyo = sho(30)
+		expect(Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("A")
+		item.shoMokuhyo = sho(29)
+		expect(Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS).kind).toBe("Butai")
+		-- 比（ShoMokuhyoHeiHi）を掛けた数と比べる
+		local hi = table.clone(PARAMS)
+		hi.ShoMokuhyoHeiHi = 2
+		item.shoMokuhyo = sho(55)
+		expect(Hoshin.decide(item, kyotenList, tsunagariList, {}, hi).kind).toBe("Butai")
+		expect(Hoshin.shoMokuhyoMikataHeiOf(item, hi)).toBe(60)
+		-- 多い将と少ない将がいれば、近くても多い将は選ばない
+		item.sensenHei = 50
+		item.shoMokuhyo = {
+			{ id = "Uka", position = { x = 0, z = -110 }, butai = "TekiUka", heisu = 60 },
+			{ id = "Oto", position = { x = 40, z = -200 }, butai = "TekiOto", heisu = 10 },
+		}
+		decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kind, decision.butai } :: { any }).toEqual({ "Butai", "TekiOto" })
+	end
+)
+
+test("戦線の部隊の兵数の合計は、同じ軍で同じ並びの部隊だけを足す（#274）", function()
+	local nishi = { "A", "B" }
+	local list: { Hoshin.SensenHei } = {
+		{ gun = "Mikatagun", sensen = nishi, heisu = 20 },
+		{ gun = "Mikatagun", sensen = { "A", "B" }, heisu = 15 },
+		{ gun = "Mikatagun", sensen = { "X", "B" }, heisu = 40 },
+		{ gun = "Tekigun", sensen = nishi, heisu = 99 },
+		{ gun = "Mikatagun", sensen = nil, heisu = 7 },
+		{ gun = "Mikatagun", sensen = nishi, heisu = -3 },
+	}
+	expect(Hoshin.sensenHeiOf(list, "Mikatagun", nishi)).toBe(35)
+	expect(Hoshin.sensenHeiOf(list, "Mikatagun", { "X", "B" })).toBe(40)
+	expect(Hoshin.sensenHeiOf(list, "Mikatagun", nil)).toBe(0)
+	expect(Hoshin.sensenHeiOf({}, "Mikatagun", nishi)).toBe(0)
+end)
 
 test("戦線の攻める先へたどれない間は、待つ拠点の近くの将へ向かう（#274）", function()
 	-- A を落とし、B へのつながりが閉じている。待つ拠点は A

@@ -295,6 +295,7 @@ local function shoMokuhyoOf(gun: Gun.Gun): { Hoshin.ShoMokuhyo }?
 			id = id,
 			position = { x = jonin.position.x, z = jonin.position.z },
 			butai = if butai and butai.heisu > 0 then butai.id else nil,
+			heisu = if butai then math.max(butai.heisu, 0) else 0,
 		})
 	end
 	return result
@@ -1139,6 +1140,18 @@ local function yokogiruInputOf(x: number, z: number, list: { Rakuseki.Fusagi }):
 	end
 end
 
+-- 軍 gun の、戦線の並び sensen の部隊の兵数の合計（#274。段の目標の将の部隊の兵と比べる）
+local function sensenHeiOf(gun: Gun.Gun, sensen: { string }): number
+	local list: { Hoshin.SensenHei } = {}
+	for _, butai in ButaiService.list() do
+		local entry = entries[butai.id]
+		if entry and entry.sensen then
+			table.insert(list, { gun = butai.gun, sensen = entry.sensen, heisu = butai.heisu })
+		end
+	end
+	return Hoshin.sensenHeiOf(list, gun, sensen)
+end
+
 -- 方針で動かす部隊を判断に渡す形にする（think と窓口の DumpHoshin が使う）。最後に着いた拠点の無い部隊（拠点の外に置いて
 -- 奇襲した伏兵部隊。#113）は、担当の拠点（奇襲した位置に一番近い自分の軍の拠点）から来たものとして渡す（道のりは今いる道の
 -- 両端から測り、担当の拠点へもまっすぐ向かえるものとする）。
@@ -1168,6 +1181,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		heiki = if entry.heiki and heikiProvider then heikiProvider(entry.heiki) else nil,
 		heikiMachi = if entry.sensen and heikiMachiProvider then heikiMachiProvider(butai.gun) else nil,
 		shoMokuhyo = if entry.sensen then shoMokuhyoOf(butai.gun) else nil,
+		sensenHei = if entry.sensen then sensenHeiOf(butai.gun, entry.sensen) else nil,
 		iwa = iwaInput,
 		yokogiru = if iwaInput then yokogiruInputOf(butai.position.x, butai.position.z, iwaInput) else nil,
 	}
@@ -1694,6 +1708,17 @@ local function describe(): { [string]: any }
 						table.insert(ids, sho.id)
 					end
 					return ids
+				end)()
+				else nil,
+			-- 将へ向かうかを決める比べの 2 つの値（#274。自分の戦線の部隊の兵の合計 × ShoMokuhyoHeiHi と、将ごとの部隊の兵）
+			shoMokuhyoMikataHei = if input and input.shoMokuhyo then Hoshin.shoMokuhyoMikataHeiOf(input) else nil,
+			shoMokuhyoHei = if input and input.shoMokuhyo
+				then (function()
+					local hei = {}
+					for _, sho in input.shoMokuhyo :: { Hoshin.ShoMokuhyo } do
+						table.insert(hei, sho.heisu or 0)
+					end
+					return hei
 				end)()
 				else nil,
 			kyoten = butai.kyoten,
