@@ -82,8 +82,9 @@ local HAKO_SIZE = Vector3.new(10, 8, 10)
 local HAKO_COLOR = Color3.fromRGB(150, 130, 100)
 local KOWARE_COLOR = Color3.fromRGB(70, 65, 60)
 -- 帯は、兵器のそばで戦う将の名札（頭の上 2.4 + 頭の持ち上げ。Appearance.luau）より上に出す（#271。6 ではスマホ幅で
--- 名札と同じ高さに重なった）
-local OBI_TAKASA = 13
+-- 名札と同じ高さに重なった）。13 ではスマホ幅でカメラが近い時（兵器の 18 南）に帯が画面の上の外へ出たので 10（#271 の
+-- PM判断 2026-12-04 17:10。近い時に見えることを先にする）
+local OBI_TAKASA = 10
 local OBI_SIZE = Vector2.new(170, 50)
 local OBI_COLOR = Color3.fromRGB(110, 190, 120)
 -- 櫓の灰箱の塔（胴と屋根）の大きさと色、崩れた後の残骸の高さと色
