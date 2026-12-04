@@ -1,0 +1,16 @@
+Use image generation to create exactly one image, then copy the generated PNG into the current working directory as kiki.png (look in ~/.codex/generated_images for the newest file if needed). Reply with the path of the saved file and its pixel size. Do not write any other files.
+
+Image to generate:
+Two separate game-icon illustrations side by side on a pure white background, landscape 3:2, with a wide empty white gap between them (they must not touch or overlap, and nothing touches the image edges).
+
+- LEFT object: a generic modern game controller (gamepad) seen straight from the front/top. Two analog sticks, a cross-shaped d-pad, four round face buttons, two shoulder buttons visible at the top. All buttons are blank.
+- RIGHT object: a compact computer keyboard seen from a slightly raised front view with a computer mouse placed right next to it on its right side, drawn close together as one group. All keycaps are blank.
+
+Style:
+- Bright pop anime ninja game icon style: thick confident sumi-ink black outlines, simple cel shading, flat vivid colors. Bodies in dark charcoal ink color, accents in vermilion red and gold, small cream highlights.
+- Simple and bold so it stays readable when shrunk to a 150 pixel tall icon.
+
+Strictly forbidden:
+- No text of any kind: no letters, no numbers, no symbols on buttons or keys, no logos, no brand marks.
+- No shadows on the ground, no background shapes, no frame. Pure white (#FFFFFF) background only.
+- No hands, no people.

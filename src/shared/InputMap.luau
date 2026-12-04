@@ -12,6 +12,8 @@
 -- - スマホの戦闘の操作ボタンは TouchControlsController が出す（ここには置かない。ジャンプはスマホも標準のジャンプボタン）
 -- - 戦闘の HUD の操作の案内と、それを出し直す入力（H・十字キー下）は、#182 の PM判断 2026-10-22 18:46（常時 HUD の引き算）で
 --   消した。H と十字キー下は戦闘で使っていない
+-- - 割り当てか表記を変えたら、ロビーの高札の絵（プレースの Workspace.Lobby.Kosatsu。#277）も直す。assets/kosatsu/kosatsu.py の
+--   頭の表を直して作り直し、左右の絵を upload_image で上げて、Kosatsu.Ita.E の Hidari・Migi の Image を替える
 
 export type Labels = {
 	Keyboard: string,

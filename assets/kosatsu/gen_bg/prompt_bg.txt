@@ -1,0 +1,20 @@
+Use image generation to create exactly one image, then copy the generated PNG into the current working directory as bg.png (look in ~/.codex/generated_images for the newest file if needed). Reply with the path of the saved file and its pixel size. Do not write any other files.
+
+Image to generate:
+A flat, front-facing illustration of the face of a Japanese wooden notice board (kosatsu / edo-period public signboard), used as a background plate for a game's controls poster.
+
+Composition (must be followed exactly):
+- Wide landscape image. Use a 2:1 aspect ratio if the tool allows it, otherwise 3:2 landscape at the largest size.
+- Straight-on orthographic view, no perspective, no tilt. The board fills the entire image from edge to edge: no scenery, no posts, no roof, no ground, no margin outside the board.
+- A sturdy warm honey-brown wooden frame runs along all four edges. The frame is thin: about 5% of the image height on every side. Gold metal corner fittings on the four corners of the frame, a few small gold nail heads along the frame.
+- Everything inside the frame is ONE big sheet of plain cream-colored washi paper pasted on the board. The paper is completely blank and empty, flat, evenly lit, with only a very subtle paper-fiber texture. No folds, no stains, no shadows across it, no patterns in the middle.
+- Small decorations are allowed only on the frame itself and within a thin strip right next to the frame: short vermilion-red ink brush strokes, a little gold leaf dust, two or three tiny red maple leaves. Nothing may reach more than 6% of the image width into the paper.
+- The design is left-right symmetric.
+
+Style:
+- Bright, cheerful, pop anime ninja game look. Clean bold outlines, simple cel shading, vivid saturated colors: warm wood, vermilion red, gold, a little sumi-ink black.
+- Not dark, not gritty, not photorealistic.
+
+Strictly forbidden:
+- No text of any kind: no letters, no kanji, no kana, no numbers, no calligraphy, no seals or stamps, no logos, no signatures.
+- No people, no characters, no animals, no weapons in the middle of the paper.
