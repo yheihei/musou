@@ -7494,6 +7494,70 @@ local Config: Config = {
 					},
 				},
 			},
+			-- コンガ（#279。伊賀3 の大手番 KariKogaBan2 の体と型）。前へ幅の広い帯（分身 3 体が並ぶ幅）が赤く光り、約 1.2 秒後に
+			-- 帯の上を突進する（判定 3 回で 1 回ごとに踏み込む）。帯の外（横）へ出れば当たらない。分身の絵は無い（仮）
+			KariKogaBan2 = {
+				KongaTosshin = {
+					Maai = 20,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 1.2,
+					Active = 0.5,
+					Recovery = 1.6,
+					Fumikomi = 6,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 26, Width = 9 },
+							Delay = 0,
+							Repeat = 3,
+							Interval = 0.15,
+							Power = 0.8,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 4,
+							Mitame = "Funshutsu",
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+			},
+			-- イズナ（#279。伊賀3 の二丸番 KariKogaBan4 の体と型）。狙う相手へ向いた直線が予兆で光り、約 1.2 秒後に管狐の弾が
+			-- 0.3 秒おきに 3 発、直線に沿って飛ぶ（飛ぶ物は手裏剣のモデルの仮。狐火の絵は無い）。直線の外へ動けば当たらない
+			KariKogaBan4 = {
+				IzunaKudagitsune = {
+					Maai = 30,
+					MaaiUchi = 6,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 1.2,
+					Active = 0.9,
+					Recovery = 1.4,
+					Tsuibi = 30,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Saegirareru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Line", Length = 36, Width = 4, Speed = 70 },
+							Delay = 0,
+							Repeat = 3,
+							Interval = 0.3,
+							Power = 0.8,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 4,
+							Mitame = "Shuriken",
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+			},
 		},
 		-- キャラクターごとの、型の待ち（Machi と HajimeMachi）に掛ける倍率（#202）。型の表は岩爺（KariGanzi）と同じものを使い、
 		-- 待ちだけを短くする（型 ID は増やさない。五の砦と七の砦の岩爺は変えない）。十一の砦の罠の岩爺 3 人は、乱舞（GanziShikkoku）を
@@ -7663,6 +7727,9 @@ local Config: Config = {
 			KariOto = { Kata = "OtoUsagi", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
 			KariUka = { Kata = "UkaKyubi", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 22 },
 			KariOen = { Kata = "OenIto", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 22 },
+			-- コンガ・イズナ（#279）。Todoku は帯・直線の長さ
+			KariKogaBan2 = { Kata = "KongaTosshin", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 26 },
+			KariKogaBan4 = { Kata = "IzunaKudagitsune", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 36 },
 		},
 		-- 逢魔刻の夕闇の色。値は見た目の仮で、判定には関係しない。Todoku は AggroRange と同じ（狙われる距離で色が付く）
 		OmagatokiMitame = {
@@ -10680,10 +10747,10 @@ do
 	hamari.KariKohakuJo = hamari.KariKohaku
 end
 
--- 伊賀3 の甲賀の敵将（#251）は、人物の大技に加えて、上忍の共通の型（Jonin）を通常の型として持つ
+-- 伊賀3 の甲賀の敵将（#251・#279）は、人物の大技に加えて、上忍の共通の型（Jonin）を通常の型として持つ
 do
 	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
-	for _, id in { "KariOto", "KariUka", "KariOen" } do
+	for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4" } do
 		for name, def in Config.Kata.Jonin :: { [string]: KataDef } do
 			if kojin[id][name] == nil then
 				kojin[id][name] = def

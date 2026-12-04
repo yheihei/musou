@@ -186,10 +186,11 @@ test(
 			expect(params.Genkai).toBe(karma.Genkai)
 			expect(params.Kaiho).toBe(karma.Kaiho)
 			expect(params.Kigen).toBe(karma.Kigen)
-			-- Todoku は判定の一番外の半径
+			-- Todoku は判定の一番外の半径（帯・直線の大技は長さ。#279）
 			local hankei = 0
 			for _, hit in def.Hits do
-				hankei = math.max(hankei, (hit.Shape :: any).Radius)
+				local shape = hit.Shape :: any
+				hankei = math.max(hankei, shape.Radius or shape.Range or shape.Length)
 			end
 			expect(params.Todoku).toBe(hankei)
 		end

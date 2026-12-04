@@ -546,12 +546,12 @@ local definitions: { [string]: Character } = {
 	},
 	KariKogaBan2 = {
 		id = "KariKogaBan2",
-		displayName = "大手番",
+		displayName = "コンガ",
 		clan = "Koga",
 		playable = false,
 		buki = "Ninjato",
 		kari = true,
-		initial = "番",
+		initial = "剛",
 	},
 	KariKogaBan3 = {
 		id = "KariKogaBan3",
@@ -577,12 +577,12 @@ local definitions: { [string]: Character } = {
 	-- 5 段の井楼を壊しに来る隊の将（#245。後のイズナの仮の役）
 	KariKogaBan4 = {
 		id = "KariKogaBan4",
-		displayName = "二丸番",
+		displayName = "イズナ",
 		clan = "Koga",
 		playable = false,
 		buki = "Ninjato",
 		kari = true,
-		initial = "二",
+		initial = "管",
 	},
 }
 

@@ -249,6 +249,8 @@ test(
 			KariOto = { kata = { "Kesagiri", "Renzan" }, todoku = 7 },
 			KariUka = { kata = { "Kesagiri", "Renzan" }, todoku = 7 },
 			KariOen = { kata = { "Kesagiri", "Renzan" }, todoku = 7 },
+			KariKogaBan2 = { kata = { "Kesagiri", "Renzan" }, todoku = 7 },
+			KariKogaBan4 = { kata = { "Kesagiri", "Renzan" }, todoku = 7 },
 		}
 		local sho: { [string]: string? } = { Jonin = nil }
 		for id in Config.Kata.Kojin or {} do

@@ -47,6 +47,9 @@ test(
 			OtoUsagi = true,
 			UkaKyubi = true,
 			OenIto = true,
+			-- コンガ・イズナ（#279）
+			KongaTosshin = true,
+			IzunaKudagitsune = true,
 		})
 		for id in found do
 			expect((Kata.get(id) :: Kata.Entry).def.MusouHatsudo).toBe(true)

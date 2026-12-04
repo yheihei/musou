@@ -1331,6 +1331,9 @@ test(
 			KariOto = { "OtoUsagi", 1.0, 1.0, 1.0 },
 			KariUka = { "UkaKyubi", 1.4, 1.4, 2.1 },
 			KariOen = { "OenIto", 1.5, 1.5, 1.8 },
+			-- コンガ・イズナ（#279）
+			KariKogaBan2 = { "KongaTosshin", 1.2, 1.2, 1.5 },
+			KariKogaBan4 = { "IzunaKudagitsune", 1.2, 1.2, 1.8 },
 		}
 		for id, row in kitai do
 			local kataId = row[1] :: string

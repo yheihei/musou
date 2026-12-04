@@ -129,7 +129,15 @@ do
 	-- 伊賀3 の 4 段の倒せない強敵（狐白の体。#249）も狐白の同じ表
 	TAIOU.KariKohakuJo = sannin.KariKohaku
 	-- 伊賀3 の甲賀の敵将（#251）は、上忍の共通の型に人物の大技（無双）を 1 つ足した表
-	for id, musou in { KariOto = "OtoUsagi", KariUka = "UkaKyubi", KariOen = "OenIto" } do
+	for id, musou in
+		{
+			KariOto = "OtoUsagi",
+			KariUka = "UkaKyubi",
+			KariOen = "OenIto",
+			KariKogaBan2 = "KongaTosshin",
+			KariKogaBan4 = "IzunaKudagitsune",
+		}
+	do
 		local list = table.clone(TAIOU.Jonin)
 		list[musou] = "Musou"
 		TAIOU[id] = list
