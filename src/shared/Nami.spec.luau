@@ -360,20 +360,24 @@ test(
 	end
 )
 
-test("衝撃波は逢魔刻だけ。アウンの一撃は 1 発・半径 20・威力 3 のまま", function()
-	local aun = KOJIN.Aun.AunKyojin
-	expect(#aun.Hits).toBe(1)
-	expect(aun.Hits[1].Shape.Kind).toBe("Sphere")
-	expect(aun.Hits[1].Shape.Radius).toBe(20)
-	expect(aun.Hits[1].Power).toBe(3)
-	expect(aun.Hits[1].Knockback).toBe(55)
-	expect(aun.Hits[1].Futtobi).toBe(true)
-	expect(aun.Hits[1].Nami).toBe(nil)
-	for _, kata in KOJIN do
-		for id, def in kata do
-			for _, hit in def.Hits do
-				expect(hit.Nami ~= nil).toBe(id == "AtozaOmagatoki")
+test(
+	"衝撃波は逢魔刻と於兎の兎だけ。アウンの一撃は 1 発・半径 20・威力 3 のまま",
+	function()
+		local aun = KOJIN.Aun.AunKyojin
+		expect(#aun.Hits).toBe(1)
+		expect(aun.Hits[1].Shape.Kind).toBe("Sphere")
+		expect(aun.Hits[1].Shape.Radius).toBe(20)
+		expect(aun.Hits[1].Power).toBe(3)
+		expect(aun.Hits[1].Knockback).toBe(55)
+		expect(aun.Hits[1].Futtobi).toBe(true)
+		expect(aun.Hits[1].Nami).toBe(nil)
+		for _, kata in KOJIN do
+			for id, def in kata do
+				for _, hit in def.Hits do
+					-- 於兎の兎の群れ（#251）も外へ走る輪
+					expect(hit.Nami ~= nil).toBe(id == "AtozaOmagatoki" or id == "OtoUsagi")
+				end
 			end
 		end
 	end
-end)
+)

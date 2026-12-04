@@ -1321,3 +1321,31 @@ test(
 		expect(Kata.machiByoOf(nashi, "KariGanziGen1")).toBe(nil)
 	end
 )
+
+test("伊賀3 の甲賀の敵将の大技は、予兆の秒と当たりの秒が表から引ける（#251）", function()
+	local kojin = Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }
+	-- 予兆（予備動作）の秒・最初の当たりの秒・最後の当たりの秒（攻撃の速さ 1）
+	local kitai = {
+		KariOto = { "OtoUsagi", 1.0, 1.0, 1.0 },
+		KariUka = { "UkaKyubi", 1.4, 1.4, 2.1 },
+		KariOen = { "OenIto", 1.5, 1.5, 1.8 },
+	}
+	for id, row in kitai do
+		local kataId = row[1] :: string
+		local def = kojin[id][kataId]
+		expect(`{id}:{def ~= nil}`).toBe(`{id}:true`)
+		expect(def.MusouHatsudo).toBe(true)
+		expect(def.YochoNokoru).toBe(true)
+		local timeline = Kata.timelineOf(def)
+		local times = Kata.hitTimesOf(timeline)[1]
+		expect(timeline.Startup).toBe(row[2])
+		expect(math.abs(times[1] - (row[3] :: number)) < 1e-9).toBe(true)
+		expect(math.abs(times[#times] - (row[4] :: number)) < 1e-9).toBe(true)
+		-- 通常の型（上忍の共通の型）も持つ
+		local ids = {}
+		for _, entry in Kata.listOf(false, nil, id) do
+			ids[entry.id] = true
+		end
+		expect(ids.Kesagiri and ids.Renzan and ids[kataId]).toBe(true)
+	end
+end)

@@ -7403,6 +7403,95 @@ local Config: Config = {
 					},
 				},
 			},
+			-- 伊賀3 の甲賀の敵将（#251 の PM判断 2026-12-04 17:10。体は #250 で入れ替わるまで仮の将の体）。人物ごとの大技を 1 つずつ足し、
+			-- 通常の型は上忍の共通の型（Jonin）をそのまま使う（このファイルの終わりで写す）。大技は予兆（足元の範囲）から当たりまで見える形で、
+			-- 秒・形・威力は開発の仮の値（本人が遊んで直す）。見た目は今ある仮のエフェクト（Funshutsu・扇形）で、巻物・兎・尾・糸の絵は無い
+			-- 於兎（巻物の兎）。足元に円が光り、約 1 秒後に円の中心から外へ兎の群れが走り出る（輪の衝撃波 Nami。外へ歩けば遅れて届く）
+			KariOto = {
+				OtoUsagi = {
+					Maai = 16,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 1.0,
+					Active = 0.8,
+					Recovery = 1.6,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 20, Height = 8 },
+							Power = 1.6,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+							Mitame = "Funshutsu",
+							Nami = { Haba = 5 },
+						},
+					},
+				},
+			},
+			-- 宇迦（九尾の火）。前の扇形の地面が赤く光り、約 1.4 秒後に火柱が 3 回立つ。扇の外（横か後ろ）へ出れば当たらない
+			KariUka = {
+				UkaKyubi = {
+					Maai = 18,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 1.4,
+					Active = 0.9,
+					Recovery = 1.8,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 22, Angle = 100, Height = 10 },
+							Delay = 0,
+							Repeat = 3,
+							Interval = 0.35,
+							Power = 0.7,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 4,
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+			},
+			-- おえん（笈の糸）。足元から光る糸の円が広く張られ、約 1.5 秒後に締まって、円の中の相手を中心へ引き寄せて止め（のけぞり）、
+			-- 0.3 秒後に弾く（無双の締めは吹き飛ばす決まり）。円の外へ出れば当たらない
+			KariOen = {
+				OenIto = {
+					Maai = 18,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 1.5,
+					Active = 0.4,
+					Recovery = 1.6,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 22, Height = 8 },
+							Delay = 0,
+							Repeat = 2,
+							Interval = 0.3,
+							Power = 0.8,
+							-- 1 回目は円の中心へ引き寄せる（押し戻しの向きを逆に）、締めで弾く（無双の決まり）
+							Reaction = "Flinch",
+							Oshi = -3,
+							Tsuranuku = true,
+							Knockback = 0,
+							Mitame = "Funshutsu",
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+			},
 		},
 		-- キャラクターごとの、型の待ち（Machi と HajimeMachi）に掛ける倍率（#202）。型の表は岩爺（KariGanzi）と同じものを使い、
 		-- 待ちだけを短くする（型 ID は増やさない。五の砦と七の砦の岩爺は変えない）。十一の砦の罠の岩爺 3 人は、乱舞（GanziShikkoku）を
@@ -7568,6 +7657,10 @@ local Config: Config = {
 			KariSakuya = { Kata = "SakuyaRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
 			KariKohaku = { Kata = "KohakuRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 16 },
 			KariGanzi = { Kata = "GanziShikkoku", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
+			-- 伊賀3 の甲賀の敵将（#251）。Todoku は大技の円・扇の半径
+			KariOto = { Kata = "OtoUsagi", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
+			KariUka = { Kata = "UkaKyubi", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 22 },
+			KariOen = { Kata = "OenIto", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 22 },
 		},
 		-- 逢魔刻の夕闇の色。値は見た目の仮で、判定には関係しない。Todoku は AggroRange と同じ（狙われる距離で色が付く）
 		OmagatokiMitame = {
@@ -10580,6 +10673,18 @@ do
 	-- 伊賀3 の 4 段の倒せない強敵「狐白でない者」（KariKohakuJo。#249）は、狐白の同じ表を使う
 	kojin.KariKohakuJo = kojin.KariKohaku
 	hamari.KariKohakuJo = hamari.KariKohaku
+end
+
+-- 伊賀3 の甲賀の敵将（#251）は、人物の大技に加えて、上忍の共通の型（Jonin）を通常の型として持つ
+do
+	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
+	for _, id in { "KariOto", "KariUka", "KariOen" } do
+		for name, def in Config.Kata.Jonin :: { [string]: KataDef } do
+			if kojin[id][name] == nil then
+				kojin[id][name] = def
+			end
+		end
+	end
 end
 
 return Config

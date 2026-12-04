@@ -245,6 +245,10 @@ test(
 			KariSakuyaJo = { kata = {}, todoku = -1 },
 			-- 伊賀3 の 4 段の倒せない強敵（狐白の体。#249）も狐白の同じ表
 			KariKohakuJo = { kata = { "KohakuKesa", "KohakuOroshi" }, todoku = 12 },
+			-- 伊賀3 の甲賀の敵将（#251）は上忍の共通の型を持つ
+			KariOto = { kata = { "Kesagiri", "Renzan" }, todoku = 7 },
+			KariUka = { kata = { "Kesagiri", "Renzan" }, todoku = 7 },
+			KariOen = { kata = { "Kesagiri", "Renzan" }, todoku = 7 },
 		}
 		local sho: { [string]: string? } = { Jonin = nil }
 		for id in Config.Kata.Kojin or {} do

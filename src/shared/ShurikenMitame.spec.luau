@@ -56,6 +56,10 @@ test(
 		end
 		-- 上忍と首領の手裏剣打ち（#108）
 		expected["Config.Kata.Jonin.Shurikenuchi.Hits.1"] = "Shuriken"
+		-- 伊賀3 の甲賀の敵将（#251）は上忍の共通の型を写して持つ
+		for _, id in { "KariOto", "KariUka", "KariOen" } do
+			expected[`Config.Kata.Kojin.{id}.Shurikenuchi.Hits.1`] = "Shuriken"
+		end
 		-- 咲耶の投げの候補（#194 の試験用の型。手裏剣打ちの判定の借り物で、既定では出さない）
 		expected["Config.Kata.Kari.Kata.Sakuya.KariSakuyaNage.Hits.1"] = "Shuriken"
 		-- 咲耶の通常の 3 段（#194 の本人の試遊 2026-11-24。2 度目の出会いも同じ表）
