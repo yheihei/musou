@@ -252,9 +252,17 @@ end
 
 -- 知らせを出す。shurui は種類、matome はまとめの鍵（同じ鍵の待っている知らせと一緒に出す。まとめなければ nil。
 -- ObiJun.matomeOf）、dasu は枠を作って出す処理、na は確認用の時刻の記録に書く名前（ASCII。省くと種類）。帯を使わない
--- 画面と、帯が空いていて待っている知らせが無いときは、その場で呼ぶ
-function ObiKanri.shirase(shurui: ObiJun.Shurui, matome: string?, dasu: () -> (), na: string?)
+-- 画面と、帯が空いていて待っている知らせが無いときは、その場で呼ぶ。
+-- kiken は、当たりまでの予兆がある自分の近くの発動の知らせ（#287。HikeiNotice の yocho）。待たせずにその場で呼ぶ
+-- （台詞を出していれば、並びは帯の上に積まれる。出している台詞は切らない。記録の印は N!）
+function ObiKanri.shirase(shurui: ObiJun.Shurui, matome: string?, dasu: () -> (), na: string?, kiken: boolean?)
 	local namae = na or shurui
+	if kiken and not owariSunda then
+		ObiKanri.rireki(`N! {namae}`)
+		dasu()
+		kaku()
+		return
+	end
 	-- 決着の演出が画面を使い始めた後に届いた敵の将の撃破の知らせは出さない（決着・リザルトの画面の上に重ねない）
 	if owariSunda and shurui == "Uchitori" then
 		ObiJun.owariKitta(jotai)

@@ -4420,9 +4420,10 @@ function HikeiNoticeController.start()
 			return
 		end
 		local received = notice :: HikeiNotice.Notice
+		-- 当たりまでの秒が付いた発動（自分の近くの罠。#287）は、帯の順番待ちを通さずに出す
 		ObiKanri.shirase("Hikei", nil, function()
 			show(received)
-		end)
+		end, nil, received.kind == "Hatsudo" and received.yocho ~= nil)
 		if received.kind == "Hatsudo" then
 			SoundPlayer.playUi("HikeiHatsudo")
 			HokokuOtoKanri.hikeiHatsudo()

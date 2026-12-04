@@ -248,6 +248,10 @@ function HikeiNotice.isNotice(value: unknown): boolean
 	if notice.uketa ~= nil and not table.find(HikeiNotice.uketa, notice.uketa :: any) then
 		return false
 	end
+	-- 当たりまでの秒（#287）は 0 以上の数
+	if notice.yocho ~= nil and (type(notice.yocho) ~= "number" or not ((notice.yocho :: number) >= 0)) then
+		return false
+	end
 	if notice.hikei ~= nil and (type(notice.hikei) ~= "string" or not Hikei.get(notice.hikei :: string)) then
 		return false
 	end

@@ -435,3 +435,16 @@ test(
 		expect(HikeiNoticeBunrui.okuruOf(kigen, "Wana:Bakuha", "12", "Mikatagun", nil, hokoku).yocho).toBe(nil)
 	end
 )
+
+test("当たりまでの秒 yocho は 0 以上の数だけ正しい知らせ（#287）", function()
+	local base = { kind = "Hatsudo", hikei = "Bakuhawana", userName = "爆破罠", gun = "Tekigun" }
+	expect(HikeiNotice.isNotice(table.clone(base))).toBe(true)
+	local ok = table.clone(base) :: any
+	ok.yocho = 2
+	expect(HikeiNotice.isNotice(ok)).toBe(true)
+	local ng = table.clone(base) :: any
+	ng.yocho = "2"
+	expect(HikeiNotice.isNotice(ng)).toBe(false)
+	ng.yocho = -1
+	expect(HikeiNotice.isNotice(ng)).toBe(false)
+end)
