@@ -59,6 +59,9 @@ export type Dogu = {
 	) -> (),
 	-- 濃さ kosa（1 が濃い）と、いちばん濃いときの透明度 moto から、今の透明度
 	toumeiOf: (moto: number, kosa: number) -> number,
+	-- カメラから見て、地面の位置 ichi に立つ見た目（幅の半分 haba）が、この画面の操作キャラの手前に重なる度合い（0〜1。
+	-- KataEnshutsu.temaeOf。#307）。大きい見た目の部品は、これに合わせて透かして、操作キャラの体と足元の予兆を隠さない
+	temaeOf: (ichi: Vector3, haba: number) -> number,
 	tasu: (koka: Koka) -> (),
 	-- 締めの当たり。近くにいれば、カメラを揺らし（def.Yure）、画面の色を替え始める（def.Gamen）
 	shime: (def: Def, chushin: Vector3, hankei: number) -> (),

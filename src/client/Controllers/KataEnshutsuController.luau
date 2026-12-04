@@ -236,6 +236,16 @@ local DOGU: KataEgakuDogu.Dogu = {
 	waWoTsukuru = waWoTsukuru,
 	waWoOku = waWoOku,
 	toumeiOf = toumeiOf,
+	temaeOf = function(ichi: Vector3, haba: number): number
+		local camera = workspace.CurrentCamera
+		local character = Players.LocalPlayer.Character
+		if not camera or not character then
+			return 0
+		end
+		local me = camera.CFrame.Position
+		local chara = character:GetPivot().Position
+		return KataEnshutsu.temaeOf(me.X, me.Z, chara.X, chara.Z, ichi.X, ichi.Z, haba)
+	end,
 	tasu = tasu,
 	shime = shime,
 	hirogaruWa = hirogaruWa,

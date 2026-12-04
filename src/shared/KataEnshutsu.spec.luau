@@ -330,3 +330,34 @@ test(
 		expect(KataEnshutsu.hankeiOf(kata({ Kind = "Sector", Radius = 12, Angle = 90 }))).toBe(12)
 	end
 )
+
+test(
+	"カメラと操作キャラの間に立つ見た目は手前に重なり、横・奥・カメラの後ろは重ならない（#307）",
+	function()
+		-- カメラは (0, 12)、操作キャラは (0, 0)。北（-z）を向いている
+		local function temae(x: number, z: number, haba: number): number
+			return KataEnshutsu.temaeOf(0, 12, 0, 0, x, z, haba)
+		end
+		-- 線の上と、線から haba まで
+		expect(temae(0, 4, 3)).toBe(1)
+		expect(temae(3, 4, 3)).toBe(1)
+		expect(temae(-3, 8, 3)).toBe(1)
+		-- haba の 1.5 倍で半分、2 倍から外は 0
+		expect(temae(4.5, 4, 3)).toBe(0.5)
+		expect(temae(6, 4, 3)).toBe(0)
+		expect(temae(-9, 4, 3)).toBe(0)
+		-- 操作キャラの足もとまでは手前。その奥（将の側）は重ならない
+		expect(temae(0, 0, 3)).toBe(1)
+		expect(temae(0, -0.5, 3)).toBe(1)
+		expect(temae(0, -0.6, 3)).toBe(0)
+		expect(temae(0, -8, 3)).toBe(0)
+		-- カメラの後ろ
+		expect(temae(0, 12.1, 3)).toBe(0)
+		-- カメラが操作キャラの真上（線分の長さ 0）と、幅 0 は 0
+		expect(KataEnshutsu.temaeOf(0, 0, 0, 0, 0, 0, 3)).toBe(0)
+		expect(temae(0, 4, 0)).toBe(0)
+		-- 斜めのカメラでも同じ（カメラ (10, 10) → 操作キャラ (0, 0) の線の上の (5, 5)）
+		expect(KataEnshutsu.temaeOf(10, 10, 0, 0, 5, 5, 2)).toBe(1)
+		expect(KataEnshutsu.temaeOf(10, 10, 0, 0, 5, -5, 2)).toBe(0)
+	end
+)

@@ -150,4 +150,32 @@ function KataEnshutsu.gamenOf(def: Def, t: number, kyori: number, hankei: number
 	return def.Gamen * (1 - t / def.GamenByo) ^ 2
 end
 
+-- カメラから見て、地面の位置 (x, z) に立つ見た目が、操作キャラの手前に重なる度合い（0〜1。#307）。水平の位置だけで見る。
+-- カメラ (cameraX, cameraZ) から操作キャラ (charaX, charaZ) へ引いた線分からの距離が haba 以下なら 1、haba の 2 倍以上なら 0、
+-- 間は直線でつなぐ。カメラの後ろと、操作キャラより TEMAE_OKU を超えて奥に立つ見た目は 0（操作キャラの向こうに見えるだけで、
+-- 体を隠さない）。描き手は、これが大きい見た目の部品を透かして、操作キャラの体と足元の予兆を隠さない
+local TEMAE_OKU = 0.5
+function KataEnshutsu.temaeOf(
+	cameraX: number,
+	cameraZ: number,
+	charaX: number,
+	charaZ: number,
+	x: number,
+	z: number,
+	haba: number
+): number
+	local dx, dz = charaX - cameraX, charaZ - cameraZ
+	local nagasa = math.sqrt(dx * dx + dz * dz)
+	if nagasa < 0.01 or haba <= 0 then
+		return 0
+	end
+	local px, pz = x - cameraX, z - cameraZ
+	local susumi = (px * dx + pz * dz) / nagasa
+	if susumi < 0 or susumi > nagasa + TEMAE_OKU then
+		return 0
+	end
+	local hanare = math.abs(px * dz - pz * dx) / nagasa
+	return math.clamp((haba * 2 - hanare) / haba, 0, 1)
+end
+
 return KataEnshutsu
