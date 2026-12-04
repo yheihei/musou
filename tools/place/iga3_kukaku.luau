@@ -8,7 +8,7 @@
 -- - SotoKabeKita・Minami・Higashi・Nishi: 外周の壁（門の壁と同じ高さ・厚み・色）
 -- - Mejirushi.Bounds: 区画の範囲の目印（タグ Mejirushi）
 -- - Shiro: 甲賀の城の見た目（部品の並びは src/shared/Iga3Shiro.luau、組み立ては src/shared/Iga2ShinShiroKumitate.luau。
---   サーバーが灰箱に重ねるものと同じ。見た目だけで、当たり・接触・空間クエリなし。炎・煙・明かりは無い）
+--   サーバーが灰箱に重ねるものと同じ。見た目だけで、当たり・接触・空間クエリなし。篝火と石灯籠の炎・明かりがある。#283）
 -- 置かない物（今までどおりコードが出撃のたびに作る）
 -- - 拠点・つながり・出撃地点・大火計地域・退避地点の目印（HaichiService が配置の構成 shikenMejirushi から作る）と、門の壁と
 --   扉（MonService）、攻城兵器と櫓（HeikiService）、罠の置物。位置がまだ仮の値なので、構成に持ったままにする
@@ -20,7 +20,7 @@
 -- 使い方
 -- - 編集中のプレースで流す: Studio の execute_luau（Edit）かコマンドバー。Team Create のプレースでは、そのままクラウドの保存に乗る
 -- - テストプレイ中は流せない（サーバーが作った灰箱の区画がある。城の見た目だけを見比べるなら窓口 SetShiro … Iga3）
--- - src/shared の Iga3Shiro・Mon・Iga2ShinShiro が Rojo で同期された後に流す（Shared の写しから読む）
+-- - src/shared の Iga3Shiro・Mon・Iga2ShinShiro・Okiba が Rojo で同期された後に流す（Shared の写しから読む）
 --
 -- 失敗しても前の状態を失わない進め方
 -- 1. 何も変えずに確かめる: プレース ID、編集中か、Workspace.Stages、配置の構成と部品の並び、拠点・門の座標が地図
@@ -493,7 +493,7 @@ function Iga3Kukaku.studioEnv(): Env
 	local CollectionService = game:GetService("CollectionService")
 	-- Shared は写しを読む（親なしの写し。プレースには入れない）。編集中のプレースの require は、前に読んだモジュールの古い中身を
 	-- 覚えていることがある（2026-11-21 の伊賀2 の道具）。写しは新しい Instance なので、今の Source で読み直される。
-	-- モジュールどうしの require("./…")（Iga3Shiro → Iga2ShinShiro・Mon → Config）は写しの中で解決する
+	-- モジュールどうしの require("./…")（Iga3Shiro → Iga2ShinShiro・Mon・Okiba・Heiki → Config・Haichi・Wana）は写しの中で解決する
 	local moto = game:GetService("ReplicatedStorage"):FindFirstChild("Shared")
 	local shared = if moto then moto:Clone() else nil
 	local function yomu(name: string): any

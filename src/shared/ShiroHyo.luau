@@ -47,7 +47,7 @@ local ShiroHyo = {}
 -- 名前 → 部品の表のモジュール
 local hyo: { [string]: Hyo } = {
 	Iga2ShinShiro = Iga2ShinShiro :: any,
-	-- 伊賀3 の甲賀の城（#240。骨組み）
+	-- 伊賀3 の甲賀の城（#240・#283）
 	Iga3Shiro = Iga3Shiro :: any,
 }
 

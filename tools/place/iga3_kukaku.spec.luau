@@ -163,9 +163,9 @@ test(
 		expect(#lines).toBe(3)
 		expect(lines[1]).toBe(`[Iga3Kukaku] 版 {Iga3Kukaku.VERSION}、MODE check`)
 		expect(lines[2]).toBe(
-			`床 1、外周の壁 4、範囲 1、城の見た目 {#list}（版 {Iga3Shiro.VERSION}、まとまり 23、明かり 0、炎 0、煙 0）、区画 800 × 1000・中心 (0, -8000)、拠点 11・門 5 の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで 1024 以上（いちばん近い Iga2Shin まで 2000）`
+			`床 1、外周の壁 4、範囲 1、城の見た目 {#list}（版 {Iga3Shiro.VERSION}、まとまり 124、明かり 29、炎 15、煙 0）、区画 800 × 1000・中心 (0, -8000)、拠点 11・門 5 の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで 1024 以上（いちばん近い Iga2Shin まで 2000）`
 		)
-		expect(#list).toBe(752)
+		expect(#list).toBe(1306)
 		expect(lines[3]).toBe("確かめただけ（何も変えていない）")
 		expect(s.stages:FindFirstChild("Iga3")).toBe(nil)
 		expect(#s.serverStorage:GetChildren()).toBe(0)
@@ -251,14 +251,17 @@ test(
 		expect(bounds.CanQuery).toBe(false)
 		-- 拠点・つながり・出撃地点の目印は置かない（コードが出撃のたびに作る）
 		expect(#kukaku:FindFirstChild("Mejirushi"):GetChildren()).toBe(1)
-		-- 城の見た目: 共有の部品の並びのとおりで、見た目だけ。炎・煙・明かりは無い
+		-- 城の見た目: 共有の部品の並びのとおりで、見た目だけ。明かりと炎（篝火と石灯籠。#283）は並びの数のとおりで、
+		-- 伊賀2 と同じ上限の内。煙は無い
 		local list = Iga3Shiro.buhinOf(Iga3Shiro.koseiOf(haichi) :: Iga3Shiro.Kosei)
+		local kazu = Iga3Shiro.kazuOf(list)
 		local shiro = kukaku:FindFirstChild(Iga3Shiro.FOLDER) :: any
 		expect(shiro:GetAttribute(Iga3Shiro.MARK)).toBe(Iga3Shiro.VERSION)
 		expect(shiro:GetAttribute("Kazu")).toBe(#list)
-		expect(shiro:GetAttribute("Akari")).toBe(0)
-		expect(shiro:GetAttribute("Honoo")).toBe(0)
-		local parts = 0
+		expect(shiro:GetAttribute("Akari")).toBe(kazu.akari)
+		expect(shiro:GetAttribute("Honoo")).toBe(kazu.honoo)
+		expect({ kazu.akari, kazu.honoo, kazu.kemuri }).toEqual({ 29, 15, 0 })
+		local parts, akari, honoo, hinoko, kemuri = 0, 0, 0, 0, 0
 		for _, d in shiro:GetDescendants() do
 			if d:IsA("BasePart") then
 				parts += 1
@@ -269,10 +272,25 @@ test(
 				local ichi = d.CFrame.Position
 				expect(math.abs(ichi.X) <= 400 and math.abs(ichi.Z + 8000) <= 500).toBe(true)
 				expect(ichi.Y > -1).toBe(true)
+			elseif d:IsA("PointLight") then
+				akari += 1
+				expect(d.Shadows).toBe(false)
+				expect(d.Range <= 60).toBe(true)
+			elseif d:IsA("ParticleEmitter") then
+				if d.Name == "Honoo" then
+					honoo += 1
+				elseif d.Name == "Hinoko" then
+					hinoko += 1
+				elseif d.Name == "Kemuri" then
+					kemuri += 1
+				end
 			end
-			expect(d:IsA("PointLight") or d:IsA("ParticleEmitter") or d:IsA("Fire") or d:IsA("Smoke")).toBe(false)
+			expect(d:IsA("Fire") or d:IsA("Smoke")).toBe(false)
 		end
 		expect(parts).toBe(#list)
+		expect({ akari, honoo, hinoko, kemuri }).toEqual({ kazu.akari, kazu.honoo, kazu.honoo, 0 })
+		expect(akari <= Iga3Shiro.AKARI_MAX and honoo <= Iga3Shiro.HONOO_MAX).toBe(true)
+		expect(Iga3Shiro.AKARI_MAX <= 64 and Iga3Shiro.HONOO_MAX <= 49).toBe(true)
 		-- まとまりごとの Model（Atomic。天守だけ Persistent）で、部品の位置が並びのとおり
 		local groups: { [string]: boolean } = {}
 		for _, buhin in list do
@@ -294,7 +312,7 @@ test(
 				else roblox.Enum.ModelStreamingMode.Atomic
 			expect(model.ModelStreamingMode).toBe(mode)
 		end
-		expect(matomari).toBe(23)
+		expect(matomari).toBe(124)
 	end
 )
 

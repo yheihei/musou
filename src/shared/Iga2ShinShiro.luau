@@ -110,6 +110,11 @@ export type Kosei = {
 	heitanTsunagari: { Tsunagari },
 	-- 出撃地点（道の障壁の足場になる。省ける）
 	shutsugeki: { { x: number, z: number } }?,
+	-- サーバーが置き、誰かが近づく物の場所（兵器・罠の置物・拠点の中心からずれて出る将。Okiba.luau。道の障壁の足場になる。
+	-- #283。省くと無し。伊賀2 の構成には付けない）
+	okimono: { { id: string, x: number, z: number } }?,
+	-- 通路の中の小物を置かない四角（{ x0, x1, z0, z1 }。サーバーが出撃のたびに置く物の周りと大火計地域。#283。省くと無し）
+	sakeru: { { number } }?,
 	-- 拠点 ID から引く、開始時の軍（Mikatagun・Tekigun）と本陣か
 	gun: { [string]: string },
 	honjin: { [string]: boolean },
@@ -160,6 +165,7 @@ export type Shurui =
 	| "Komono"
 	| "Toride"
 	| "Taika"
+	| "Hori"
 
 local SHURUI: { { string } } = {
 	{ "Jimen", "Hiratai" },
@@ -183,6 +189,8 @@ local SHURUI: { { string } } = {
 	{ "Kido", "Komono" },
 	{ "Toride", "Toride" },
 	{ "Taika", "Taika" },
+	-- 堀（水の板と岸の石。伊賀3 の甲賀の城。#283）
+	{ "Hori", "Hori" },
 }
 
 -- 通れる範囲の外に置く、大きい物の種類
@@ -853,6 +861,12 @@ local function komonoOk(k: Kumi, x: number, z: number, hankei: number): boolean
 			return false
 		end
 	end
+	-- サーバーが出撃のたびに置く物の周りと大火計地域（構成の sakeru。#283）
+	for _, s in k.kosei.sakeru or {} do
+		if x > s[1] - hankei and x < s[2] + hankei and z > s[3] - hankei and z < s[4] + hankei then
+			return false
+		end
+	end
 	return true
 end
 
@@ -1187,6 +1201,21 @@ local function temaeOf(k: Kumi, mon: Mon): number
 	return if a and a.z < mon.z then -1 else 1
 end
 
+-- 扉の両脇の篝火（攻め寄せる側）と、向こう側の石灯籠
+local function monAkari(k: Kumi, mon: Mon)
+	local a = if mon.kyotenA then k.kosei.kyoten[mon.kyotenA] else nil
+	local temae = if a and a.z < mon.z then -1 else 1
+	for _, muki in { -1, 1 } do
+		local x = mon.x + muki * (mon.haba / 2 - 6)
+		if komonoOk(k, x, mon.z + temae * 14.5, 1.3) then
+			kagaribi(wakuOf(k, `MonAkari{mon.id}`, x, mon.z + temae * 14.5, 0), "Mon")
+		end
+		if komonoOk(k, x, mon.z - temae * 14.5, 1.5) then
+			toro(wakuOf(k, `MonAkari{mon.id}`, x, mon.z - temae * 14.5, 0), false)
+		end
+	end
+end
+
 -- 櫓門（遊べる門）。口の中と、扉の高さより下の口の上は空ける
 local function yaguramon(k: Kumi, mon: Mon)
 	local w = wakuOf(k, `Yaguramon{mon.id}`, mon.x, mon.z, 0)
@@ -1213,18 +1242,7 @@ local function yaguramon(k: Kumi, mon: Mon)
 			})
 		end
 	end
-	-- 扉の両脇の篝火（攻め寄せる側）と、向こう側の石灯籠
-	local a = if mon.kyotenA then k.kosei.kyoten[mon.kyotenA] else nil
-	local temae = if a and a.z < mon.z then -1 else 1
-	for _, muki in { -1, 1 } do
-		local x = mon.x + muki * (mon.haba / 2 - 6)
-		if komonoOk(k, x, mon.z + temae * 14.5, 1.3) then
-			kagaribi(wakuOf(k, `MonAkari{mon.id}`, x, mon.z + temae * 14.5, 0), "Mon")
-		end
-		if komonoOk(k, x, mon.z - temae * 14.5, 1.5) then
-			toro(wakuOf(k, `MonAkari{mon.id}`, x, mon.z - temae * 14.5, 0), false)
-		end
-	end
+	monAkari(k, mon)
 end
 
 -- 開かない門（兵站だけのつながりが門の壁を越える所）。太い木の扉・鉄の帯・閂・鋲を壁の両面に付け、上に二重の櫓を載せる。
@@ -1334,6 +1352,16 @@ local function sumiMukiOf(k: Kumi, mon: Mon): { number }
 	return result
 end
 
+-- 壁の化粧の 1 区間（勾配のある石垣・漆喰・瓦の屋根。高さ 26.6）。枠の u が壁に沿う向きで、nagasa はその長さ。門の壁の
+-- 化粧（monKabe）と、門の無い郭の壁（伊賀3 の甲賀の城。#283）が同じ断面で使う
+local function kabeKesho(w: Waku, nagasa: number)
+	local atsusa = Iga2ShinShiro.KABE_ATSUSA
+	hako(w, "Ishigaki", 0, 0, 0, nagasa, 5, atsusa + 6, ISHI_KOI, "Cobblestone")
+	hako(w, "IshigakiUe", 0, 5, 0, nagasa, 5, atsusa + 3.6, ISHI, "Slate")
+	hako(w, "Shikkui", 0, 10, 0, nagasa, 12.6, atsusa + 1.2, SHIKKUI, "Plaster")
+	yane(w, "Yane", 0, 22.6, 0, nagasa, atsusa + 6.4, 4, 0, KAWARA, "Slate")
+end
+
 -- 門の壁の化粧（サーバーが置く厚み 4・高さ 24 の灰色の板を、勾配のある石垣・漆喰・瓦の屋根で包む）と、門の近くの狭間と
 -- 控え柱。門の口と開かない門の所は空ける。akazu は、この壁にある開かない門の x。受け持つ範囲は kabeHashiOf（同じ線の
 -- ほかの門の口は、その門の壁が受け持つ。隣の門の口を横切らない）
@@ -1349,11 +1377,7 @@ local function monKabe(k: Kumi, mon: Mon, akazu: { number })
 	local kukan = kukanOf(nishi, higashi, nuki)
 	for _, item in kukan do
 		local nagasa = item[2] - item[1]
-		local w = wakuOf(k, group, (item[1] + item[2]) / 2, mon.z, 0)
-		hako(w, "Ishigaki", 0, 0, 0, nagasa, 5, atsusa + 6, ISHI_KOI, "Cobblestone")
-		hako(w, "IshigakiUe", 0, 5, 0, nagasa, 5, atsusa + 3.6, ISHI, "Slate")
-		hako(w, "Shikkui", 0, 10, 0, nagasa, 12.6, atsusa + 1.2, SHIKKUI, "Plaster")
-		yane(w, "Yane", 0, 22.6, 0, nagasa, atsusa + 6.4, 4, 0, KAWARA, "Slate")
+		kabeKesho(wakuOf(k, group, (item[1] + item[2]) / 2, mon.z, 0), nagasa)
 	end
 	-- 門の両脇の狭間（壁の両面）と控え柱（城の内の面 = 北）
 	local w = wakuOf(k, group, 0, mon.z, 0)
@@ -2002,10 +2026,10 @@ local function ieNarabe(k: Kumi)
 	fuchiNarabe(k, "Iwakabe", 30, 18, 1, tameshi)
 end
 
--- 松。通路の外の、塀から近い所（塀越しに梢が見える）へ決め打ちの乱数で散らす
-local function matsuNarabe(k: Kumi)
+-- 松。通路の外の、塀から近い所（塀越しに梢が見える）へ決め打ちの乱数で散らす。max は本数の上限（省くと 52。伊賀2）
+local function matsuNarabe(k: Kumi, max: number?)
 	local hanX, hanZ = k.kosei.kukakuSizeX / 2, k.kosei.kukakuSizeZ / 2
-	local MAX = 52
+	local MAX = max or 52
 	local kazu = 0
 	for _ = 1, 3000 do
 		if kazu >= MAX then
@@ -2238,6 +2262,7 @@ local function kumiOf(kosei: Kosei, tane: number): Kumi
 			shutsugeki = shutsugeki,
 			taihi = {},
 			rakuseki = {},
+			okimono = kosei.okimono,
 		}),
 		sen = sen,
 		suji = suji,
@@ -2962,7 +2987,18 @@ end
 -- - monKabe・sumiMukiOf・sotoKabeMeguri: 門の線の決まりを持つ物（同じ線に並ぶ門は 1 枚の壁に口が並び、隅櫓と外周の壁の
 --   切れ目は線ごと）。monSode・monYagura・sumiyagura・michiOku: 門の袖と櫓・隅櫓・道の帯
 -- - IRO: 色。JIMEN_UE: 曲輪の地面の上の面の高さ。SUMI_OKU: 区画の縁から隅櫓の中心までの距離
+-- - 郭の壁・堀・明かり・松（#283）: kabeKesho（壁の化粧の 1 区間）・kukanOf（区間から抜く）・tsuroKyori（点から通れる範囲
+--   までの距離）と OOKII_YOYU（大きい物を通れる範囲の縁から離す距離）・monAkari と michiAkari（門の両脇と道沿いの篝火・
+--   石灯籠・幟。通路の中の小物で、構成の sakeru を避ける。数は Kumi の honoo・akari の割り当てまで）・matsuNarabe（松。
+--   置いた大きい物の箱 Kumi の sumi を避ける）
 Iga2ShinShiro.dogu = {
+	kabeKesho = kabeKesho,
+	kukanOf = kukanOf,
+	tsuroKyori = tsuroKyori,
+	monAkari = monAkari,
+	michiAkari = michiAkari,
+	matsuNarabe = matsuNarabe,
+	OOKII_YOYU = OOKII_YOYU,
 	kumiOf = kumiOf,
 	koseiOf = kihonKoseiOf,
 	wakuOf = wakuOf,
