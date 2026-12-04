@@ -7662,9 +7662,178 @@ local Config: Config = {
 					},
 				},
 			},
-			-- 宇迦（九尾の火）。前の扇形の地面が赤く光り、約 1.4 秒後に火柱が 3 回立つ。扇の外（横か後ろ）へ出れば当たらない
+			-- 宇迦（護符・九尾の焔。#295。NINJAMCP #015「狐を使役して戦う」）。少し離れた所から護符を投げる。通常は 札打ち → 二枚返し →
+			-- 狐火の札 の 3 段、溜めてから前の扇へ 5 枚を放つチャージ（焔札・扇）、背に九本の尾を開いて火柱を立てる乱舞（九尾の焔）。
+			-- 上忍の共通の型は出さない（このファイルの終わりで写さなくなる）。動きは人物のリグで作った骨の動き（UgokiUka.luau）で、秒は
+			-- 攻撃の速さで割らない（Tosoku）。飛ぶ護符・地面の札・火の線・尾・火柱は、型の Enshutsu を人物の描き手（Client の KataEgaku の Uka）が
+			-- 描く（判定に Mitame は付けない。手裏剣のモデルも青白い狐火の玉も飛ばさない）。色は橙・朱・金（姉のイズナの青白い狐火と分ける）。
+			-- 当たりの形・威力・秒は開発の仮の値
 			KariUka = {
+				-- 1 段目（札打ち）。護符を指に挟んで右の頭の横へ振りかぶり、手首を返して 1 枚を前へ打つ。護符は直線を飛び（速さ 60）、
+				-- 届いた相手をのけぞらせる。幅 3 の細い直線なので、横へ動いて避ける。岩と道の障壁の壁に遮られる
+				UkaFudaUchi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "UkaFuda",
+						Iro = { 255, 244, 222 },
+						Iro2 = { 236, 70, 34 },
+						Kazu = 1,
+						Nobi = 0.3,
+						Nokori = 0.16,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Maai = 12,
+					Weight = 5,
+					YobiDosa = 0.45,
+					Active = 0.1,
+					Recovery = 0.25,
+					Fumikomi = 1,
+					Tsuibi = 20,
+					Saegirareru = true,
+					Tsugi = "UkaNimai",
+					Hits = {
+						{
+							Shape = { Kind = "Line", Length = 18, Width = 3, Speed = 60 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2 段目（二枚返し）。返す手で 2 枚を左右へ開いて打つ（正面から左右へ 14 度ずつ開いた 2 本の直線）。続きだけで出す（Weight 0）。
+				-- 2 本の間（離れるほど広い）か外へ動いて避ける。体のすぐ前では 2 本が重なる。のけぞらない間を貫く
+				UkaNimai = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "UkaNimai",
+						Iro = { 255, 244, 222 },
+						Iro2 = { 236, 70, 34 },
+						Kazu = 2,
+						Nobi = 0.33,
+						Nokori = 0.16,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Maai = 14,
+					Weight = 0,
+					YobiDosa = 0.35,
+					Active = 0.1,
+					Recovery = 0.35,
+					Fumikomi = 1,
+					Tsuibi = 20,
+					Saegirareru = true,
+					Tsugi = "UkaKitsunebi",
+					Hits = {
+						{
+							Shape = { Kind = "Line", Length = 20, Width = 3, Speed = 60 },
+							Yaw = -14,
+							Power = 0.7,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 6,
+						},
+						{
+							Shape = { Kind = "Line", Length = 20, Width = 3, Speed = 60 },
+							Yaw = 14,
+							Power = 0.7,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 6,
+						},
+					},
+				},
+				-- 3 段目（狐火の札）。片膝をついて前の地面に札を貼る。札から前へ細い朱の筋が伸び、0.7 秒後に筋の上を狐火が走って燃え上がり、
+				-- 吹き飛ばす。少し離れた相手へも単独で出す（MaaiUchi より遠いとき）。体から前へ伸びる幅 6 の帯なので、横へ歩いて避ける。
+				-- 地面に手をついたまま残る後隙 0.9 秒の間に反撃できる
+				UkaKitsunebi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "UkaKitsunebi",
+						Iro = { 255, 138, 36 },
+						Iro2 = { 255, 244, 214 },
+						Kazu = 5,
+						Nobi = 0.14,
+						Nokori = 0.4,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.15,
+					},
+					Maai = 15,
+					MaaiUchi = 6,
+					Weight = 2,
+					YobiDosa = 0.7,
+					Active = 0.1,
+					Recovery = 0.9,
+					Tsuibi = 25,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 16, Width = 6 },
+							Power = 1.6,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- チャージ（焔札・扇）。護符を 5 枚の扇に広げて頭の上へ掲げ、前の扇（半径 16・110 度）の地面に細い火の線が 5 本伸びる。
+				-- 1.1 秒後に振り下ろし、札が線に沿って燃えながら飛んで吹き飛ばす。扇の横か後ろへ出て避ける。振り抜いた姿の後隙 1.1 秒が
+				-- 反撃の機会。10 秒に 1 回まで。敵のガードの反撃にも選ぶ（このファイルの終わりで TekiGuard 節の Charge に入る）
+				UkaHomuraOgi = {
+					Tosoku = true,
+					Charge = true,
+					Enshutsu = {
+						Kind = "UkaHomuraOgi",
+						Iro = { 255, 138, 36 },
+						Iro2 = { 255, 244, 222 },
+						Kazu = 5,
+						Nobi = 0.18,
+						Nokori = 0.4,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.2,
+					},
+					Maai = 12,
+					Weight = 3,
+					Machi = 10,
+					HajimeMachi = 4,
+					YobiDosa = 1.1,
+					Active = 0.1,
+					Recovery = 1.1,
+					Taeru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 16, Angle = 110 },
+							Power = 1.5,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 乱舞（九尾の焔。#251 の大技。予兆の形と秒・判定の回数と間隔は土台のまま）。印を結んで尾を呼び、溜めの間に背へ狐火の色の尾が
+				-- 1 本ずつ開いて 9 本になる。前の扇形（半径 22・100 度）の地面が赤く光り、約 1.4 秒後から 0.35 秒おきに 3 回、腕を振り下ろす
+				-- たびに尾が 3 本ずつ前へ落ちて扇の中に火柱が立つ。当たるたびにのけぞり、最後の 1 回で吹き飛ばす。扇の外（横か後ろ）へ出れば
+				-- 当たらない。片膝で息を整える後隙 1.8 秒が大きな反撃の機会
 				UkaKyubi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "UkaKyubi",
+						Iro = { 255, 138, 36 },
+						Iro2 = { 255, 222, 120 },
+						Kazu = 9,
+						Nobi = 0.2,
+						Nokori = 0.4,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.35,
+					},
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
 					Maai = 18,
 					Weight = 1.5,
 					Machi = 45,
