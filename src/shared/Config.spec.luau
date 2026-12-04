@@ -3526,6 +3526,17 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Kata.Hanafubuki = Config.Kata.Hanafubuki
 	-- 狐火の光る玉の見た目（#293。値は ShurikenMitame.spec.luau が確かめる）
 	SNAPSHOT.Kata.Kitsunebi = Config.Kata.Kitsunebi
+	-- 型の間、戦場を闇にする見た目（#299。値は Yami.spec.luau が確かめる）
+	SNAPSHOT.Kata.YamiMitame = Config.Kata.YamiMitame
+	-- 伊賀3 の甲賀の敵将 5 人のチャージの型（#294〜#298）は、Config の終わりで敵のガードの反撃の表にも入る
+	-- （表と型がそろうことは MusouFuttobi.spec.luau と TekiGuard.spec.luau が確かめる）
+	for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4" } do
+		for name, def in (Config.Kata.Kojin :: any)[id] do
+			if def.Charge then
+				SNAPSHOT.TekiGuard.Charge[name] = true
+			end
+		end
+	end
 	SNAPSHOT.Action.Kizetsu = Config.Action.Kizetsu
 	SNAPSHOT.Damage.KizetsuImmunity = Config.Damage.KizetsuImmunity
 	-- 刀セットと斬馬刀セットは手で作ったクリップに合わせて発生と受付と倍率を決め直した（#141）

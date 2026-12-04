@@ -1311,6 +1311,29 @@ export type OmagatokiMitameDef = {
 	Todoku: number,
 }
 
+-- 型の間、戦場を闇にする見た目（#299。岩爺の幻術 漆黒が本丸を闇にする）。見た目だけで、判定には関係しない。どの人物のどの型で
+-- 闇にするかはステージの定義（Stages.luau の kataYami）、計算は Yami.luau、描くのはクライアントの YamiController（自分の画面だけ）。
+-- Iro は画面に掛ける色（RGB）、Akarusa・Kontorasuto・Azayaka は ColorCorrectionEffect の Brightness・Contrast・Saturation
+-- （いちばん暗い時の値）、Nobi は型の始めから闇が付き切るまでの秒（溜めの間に暗くなる）、Modori は締めの当たりの後に晴れる秒、
+-- YameModori は型がやめられたか離れたときに戻す秒、Todoku は闇が掛かる、個体からの距離。
+-- HerasuBai は、動きを減らす設定（GuiService.ReducedMotionEnabled）の端末で闇の強さに掛ける倍率。
+-- Jibun は自分のキャラクターの周りに残す明かり（PointLight。足もとと予兆を見失わないため）で、Hikari は明るさ、Todoku は届く距離。
+-- Tenshu は城の天守（区画の Shiro の Tenshu）の光で、Iro は色、Nuri は塗りの透明度（いちばん光った時）、Hikari は明かりの明るさ、
+-- Todoku は明かりの届く距離
+export type YamiMitameDef = {
+	Iro: { number },
+	Akarusa: number,
+	Kontorasuto: number,
+	Azayaka: number,
+	Nobi: number,
+	Modori: number,
+	YameModori: number,
+	Todoku: number,
+	HerasuBai: number,
+	Jibun: { Iro: { number }, Hikari: number, Todoku: number },
+	Tenshu: { Iro: { number }, Nuri: number, Hikari: number, Todoku: number },
+}
+
 -- 地面から噴き上がる衝撃の見た目（#108）。判定は変わらない。Takasa は板の伸びる高さ、Kankaku は板の間隔の目安、Kazu は列ごとの板の数の上限、
 -- RetsuHaba は輪の幅がこれより広いと2列にする幅、Ume は列の幅に板が占める割合、Nokori は消えるまでの秒、Okure は箱の根元から先までの遅れの秒、
 -- Iro は色（RGB）、Toumei は始めの透明度
@@ -1458,6 +1481,8 @@ export type KataSection = {
 	Hamari: { [string]: HamariDef }?,
 	-- 逢魔刻の夕闇の色と、噴き上がる衝撃の見た目（#108）
 	OmagatokiMitame: OmagatokiMitameDef,
+	-- 型の間、戦場を闇にする見た目（#299）
+	YamiMitame: YamiMitameDef,
 	Funshutsu: FunshutsuDef,
 	Hanafubuki: HanafubukiDef,
 	-- 狐火の光る玉の見た目（#293）
@@ -7786,6 +7811,22 @@ local Config: Config = {
 			Modori = 0.8,
 			YameModori = 0.3,
 			Todoku = 50,
+		},
+		-- 岩爺の幻術 漆黒が本丸を闇にする見た目（#299。伊賀3 の総大将の岩爺の乱舞だけ。Stages.luau の kataYami）。溜め 2.2 秒の
+		-- うち 1.6 秒で暗くなり、締めの当たりの後 1.2 秒で晴れる。予兆の円（光る部品）と自分の周りは読める暗さに留める
+		-- （値は見た目の仮。本人が遊んで直す）
+		YamiMitame = {
+			Iro = { 150, 120, 215 },
+			Akarusa = -0.3,
+			Kontorasuto = 0.2,
+			Azayaka = -0.45,
+			Nobi = 1.6,
+			Modori = 1.2,
+			YameModori = 0.5,
+			Todoku = 140,
+			HerasuBai = 0.5,
+			Jibun = { Iro = { 225, 205, 255 }, Hikari = 1.4, Todoku = 30 },
+			Tenshu = { Iro = { 170, 90, 255 }, Nuri = 0.35, Hikari = 6, Todoku = 60 },
 		},
 		-- 結の花吹雪の見た目（#208 の本人の依頼 2026-11-29「扇子をつかって花吹雪で攻撃する感じ。範囲大きめで」）。判定の扇形・輪の
 		-- 端まで、花びらが舞って落ちる。値は見た目の仮で、判定には関係しない。

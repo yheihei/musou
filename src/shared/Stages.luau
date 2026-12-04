@@ -88,6 +88,11 @@ export type Stage = {
 	-- 開発確認用の欄に並べず、通常の選択（選び直し・出撃・古い ID の切符）も断る。定義と配置は残し、
 	-- 窓口の Shutsugeki <名前> <ステージ ID> では出られる
 	naibu: boolean?,
+	-- 型の間、戦場を闇にする人物と型（#299。キャラクター ID → 型 ID。岩爺の幻術 漆黒が本丸を闇にする）。見た目だけで、判定には
+	-- 関係しない。その人物がその型を出している間、近くのプレイヤーの画面が暗くなり、区画の城の天守が光る（値は Config.luau の
+	-- Kata 節の YamiMitame、計算は Yami.luau、描くのは YamiController）。同じ人物のほかのステージの出会い（別のキャラクター ID）は
+	-- 闇にならない。省くと闇にしない
+	kataYami: { [string]: string }?,
 	-- 道の障壁（#129 の可逆の試験。MichiShohekiService）を出撃の間だけ置くか。通れる範囲（拠点の広場・つながりの道・
 	-- 出撃と退避の足場）の外側に岩壁と柵を置き、プレイヤーも両軍の NPC も道の外を横切れなくする。省くと置かない。
 	-- 窓口の SetMichiShoheki で上書きできる。正式な地形（#37）ができたら、地形で通れなくしてこの項目を外す
@@ -394,6 +399,8 @@ local definitions: { [string]: Stage } = {
 		},
 		-- 城の見た目は、甲賀の城の部品の表（Iga3Shiro.luau。#240）
 		shiro = "Iga3Shiro",
+		-- 総大将の岩爺の乱舞（幻術 漆黒）の間、本丸を闇にして天守を紫に光らせる（#299。伊賀2 の岩爺は別の ID なので闇にならない）
+		kataYami = { KariGanziJo = "GanziShikkoku" },
 		-- 城の見た目には当たりが無いので、伊賀2 と同じ道の障壁で、通れる範囲（拠点・道・足場）の外の天守・櫓・袖へ入れなくする（#282）。
 		-- 投石機・罠の置物・ずれて出る将は、拠点と道の外でも足場で範囲に入る（Okiba.luau。Okiba.spec.luau）
 		michiShoheki = true,
@@ -460,6 +467,18 @@ function Stages.karadaOf(stageId: string?): { [string]: string }
 end
 
 -- ステージ stageId の城の見た目の部品の表の名前（ステージの定義の shiro。登録簿は ShiroHyo.luau）。欄かステージが無ければ nil
+-- キャラクター characterId が型 kataId を出している間、戦場を闇にするステージ（#299。kataYami）。無ければ nil。
+-- キャラクター ID はステージの出会いごとに別なので、今のステージを知らないクライアントも ID と型から引ける
+function Stages.kataYamiOf(characterId: string, kataId: string): Stage?
+	for _, stage in definitions do
+		local yami = stage.kataYami
+		if yami and yami[characterId] == kataId then
+			return stage
+		end
+	end
+	return nil
+end
+
 function Stages.shiroOf(stageId: string?): string?
 	local stage = if stageId then definitions[stageId] else nil
 	return if stage then stage.shiro else nil
