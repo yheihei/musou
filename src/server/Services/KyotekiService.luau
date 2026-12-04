@@ -74,7 +74,7 @@ local function mitsukeru()
 		jotai.made = os.clock() + byo
 		jotai.butai = jonin.butai
 		JoninService.setMuteki(jotai.teigi.jonin, os.clock() + byo + 10)
-		local mae, ato = ShikiService.sageru("Mikatagun", Config.Kyoteki.ShikiSage)
+		local mae, ato = ShikiService.sageru("Mikatagun", Config.Kyoteki.ShikiSage, "Kyoteki")
 		nokosu("Deta", jotai.teigi.jonin)
 		nokosu("ShikiSageru", `Mikatagun:{tostring(mae)}>{tostring(ato)}`)
 		serifu(jotai.teigi.deru)

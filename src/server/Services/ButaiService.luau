@@ -201,6 +201,8 @@ local KASEI_HAKO = Vector3.new(5, 6, 5)
 local kumiState: KosenKumi.State = KosenKumi.new()
 -- 部隊の今の士気を返す関数（ShikiService が渡す）
 local shikiProvider: ((Butai.Butai) -> number)? = nil
+-- 部隊ごとの士気の補正が動いたら呼ぶ関数（ShikiService が渡す。士気の記録 #281。ryo は動いた量）
+local shikiKirokuHook: ((Butai.Butai, string, number) -> ())? = nil
 -- 部隊の交戦の押す力に掛ける支配エリアの倍率を返す関数（ShihaiAreaService が渡す）
 local shihaiAreaProvider: ((Butai.Butai) -> number)? = nil
 -- 部隊のいる地点が自軍の兵站切断の区域かを返す関数（ShihaiAreaService が渡す。#101）
@@ -897,19 +899,31 @@ function ButaiService.loseJonin(id: string): boolean
 	if not butai then
 		return false
 	end
+	local mae = butai.shikiHosei
 	Butai.loseJonin(butai, Config.Butai.JoninGekihaShiki)
+	if shikiKirokuHook then
+		shikiKirokuHook(butai, "JoninUshinau", butai.shikiHosei - mae)
+	end
 	publish(butai)
 	return true
 end
 
 -- 士気を amount だけずっと下げる（奇襲されたときなど。実際に下がる量は、部隊の軍の倍率を掛けたもの。Butai.lowerShiki。#233）。
--- 部隊がいなければ false
-function ButaiService.lowerShiki(id: string, amount: number): boolean
+-- 部隊がいなければ false。kind は士気の記録（#281）の種類（省くと "LowerShiki"）
+-- 部隊ごとの士気の補正が動いたら呼ぶ関数を渡す（ShikiService。#281）
+function ButaiService.setShikiKirokuHook(hook: (Butai.Butai, string, number) -> ())
+	shikiKirokuHook = hook
+end
+
+function ButaiService.lowerShiki(id: string, amount: number, kind: string?): boolean
 	local butai = find(id)
 	if not butai then
 		return false
 	end
-	Butai.lowerShiki(butai, amount)
+	local ryo = Butai.lowerShiki(butai, amount)
+	if shikiKirokuHook then
+		shikiKirokuHook(butai, kind or "LowerShiki", -ryo)
+	end
 	publish(butai)
 	return true
 end
@@ -921,7 +935,11 @@ function ButaiService.setDoyo(id: string, amount: number?): boolean
 	if not butai then
 		return false
 	end
+	local mae = butai.doyo or 0
 	Butai.setDoyo(butai, amount)
+	if shikiKirokuHook then
+		shikiKirokuHook(butai, "Doyo", mae - (butai.doyo or 0))
+	end
 	local provider = shikiProvider
 	if provider then
 		butai.shiki = provider(butai)

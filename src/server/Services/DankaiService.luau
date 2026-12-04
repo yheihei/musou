@@ -132,7 +132,7 @@ end
 local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 	if koka.shurui == "ShikiAgeru" then
 		-- 軍全体の士気を上げる（#202。量はステージと段ごとに Config.luau の Dankai 節の ShikiAge）
-		local kekka = ShikiService.ageru(koka.gun :: any, Dankai.shikiAgeOf(stageId, danId) or 0)
+		local kekka = ShikiService.ageru(koka.gun :: any, Dankai.shikiAgeOf(stageId, danId) or 0, "Dankai")
 		nokosu(
 			if kekka then "ShikiAgeru" else "ShikiAgeruShippai",
 			`{tostring(koka.gun)}:{if kekka then kekka.ato else 0}`

@@ -25,6 +25,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Shiki = require(ReplicatedStorage.Shared.Shiki)
 local ShikiNotice = require(ReplicatedStorage.Shared.ShikiNotice)
+local ShikiRireki = require(ReplicatedStorage.Shared.ShikiRireki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
@@ -49,6 +50,37 @@ ShikiService.ageKiroku = nil :: Shiki.Kobu?
 local noticeRemote: RemoteEvent? = nil
 -- 知らせの文を書くときのプレイヤーの軍
 local PLAYER_GUN: Gun.Gun = "Mikatagun"
+-- 士気の上下の記録（#281。窓口の DumpShikiRireki）と、出撃の時刻（記録の秒の起点）
+local rireki: ShikiRireki.Rireki = ShikiRireki.new()
+local kaishiAt = os.clock()
+
+-- 位置にいちばん近い軍 gun の部隊 ID（記録の戦線）。位置が無いか、部隊がいなければ "-"
+local function sensenOf(gun: string, position: Shiki.Point?): string
+	if not position then
+		return "-"
+	end
+	local best, bestD = "-", math.huge
+	for _, butai in ButaiService.list() do
+		if butai.gun == gun then
+			local d = (butai.position.x - position.x) ^ 2 + (butai.position.z - position.z) ^ 2
+			if d < bestD then
+				best, bestD = butai.id, d
+			end
+		end
+	end
+	return best
+end
+
+-- 士気が動いた量（ato − mae）を記録する。sensen は部隊 ID か、位置から近い部隊を引く
+local function kiroku(kind: string, gun: string, mae: number, ato: number, sensen: string)
+	ShikiRireki.add(rireki, {
+		byo = math.round((os.clock() - kaishiAt) * 10) / 10,
+		gun = gun,
+		sensen = sensen,
+		kind = kind,
+		ryo = ato - mae,
+	})
+end
 
 local function publishGun()
 	for _, gun in Gun.list do
@@ -84,7 +116,11 @@ function ShikiService.notify(kind: Shiki.Kind, position: Shiki.Point, gun: Gun.G
 		gun = gun,
 		at = os.clock(),
 	})
+	local mae = table.clone(gunShiki)
 	Shiki.applyToGun(gunShiki, kind, gun)
+	for _, g in Gun.list do
+		kiroku(kind, g, mae[g], gunShiki[g], sensenOf(g, position))
+	end
 	publishGun()
 	return true
 end
@@ -96,6 +132,7 @@ function ShikiService.tochakuKobu(gun: Gun.Gun): Shiki.Kobu?
 	if not kobu then
 		return nil
 	end
+	kiroku("Tochaku", kobu.gun, kobu.mae, kobu.ato, "-")
 	kobuKiroku = kobu
 	publishGun()
 	local remote = noticeRemote
@@ -110,12 +147,14 @@ function ShikiService.tochakuKobu(gun: Gun.Gun): Shiki.Kobu?
 end
 
 -- 軍 gun の軍全体の士気に ryo を足し（相手の軍は下げない）、知らせを出撃メンバー全員に送る（#202。段の効果 ShikiAgeru）。
--- 足したら結果を返す。戦闘のフェーズの外では何もせず nil。ageKiroku は最後に足した結果（窓口の DumpShiki 用）
-function ShikiService.ageru(gun: Gun.Gun, ryo: number): Shiki.Kobu?
+-- 足したら結果を返す。戦闘のフェーズの外では何もせず nil。ageKiroku は最後に足した結果（窓口の DumpShiki 用）。
+-- kind・position は記録（#281）の種類と位置（省くと "Ageru" と位置なし）
+function ShikiService.ageru(gun: Gun.Gun, ryo: number, kind: string?, position: Shiki.Point?): Shiki.Kobu?
 	if StageService.getPhase() ~= "Battle" or not Gun.isGun(gun) then
 		return nil
 	end
 	local kekka = Shiki.ageru(gunShiki, gun, ryo)
+	kiroku(kind or "Ageru", gun, kekka.mae, kekka.ato, sensenOf(gun, position))
 	ShikiService.ageKiroku = kekka
 	publishGun()
 	local remote = noticeRemote
@@ -129,12 +168,14 @@ function ShikiService.ageru(gun: Gun.Gun, ryo: number): Shiki.Kobu?
 end
 
 -- 軍 gun の軍全体の士気を ryo だけ下げる（相手の軍は上げない。#244 の攻城兵器の働き ShikiSageru）。下がる側の軍の倍率は
--- 計算の中（Shiki.sageru → sageRyo）で掛かる。知らせは送らない。下げたら、下げる前と後の値を返す。戦闘のフェーズの外では nil
-function ShikiService.sageru(gun: Gun.Gun, ryo: number): (number?, number?)
+-- 計算の中（Shiki.sageru → sageRyo）で掛かる。知らせは送らない。下げたら、下げる前と後の値を返す。戦闘のフェーズの外では nil。
+-- kind・position は記録（#281）の種類と位置（省くと "Sageru" と位置なし）
+function ShikiService.sageru(gun: Gun.Gun, ryo: number, kind: string?, position: Shiki.Point?): (number?, number?)
 	if StageService.getPhase() ~= "Battle" or not Gun.isGun(gun) then
 		return nil, nil
 	end
 	local mae, ato = Shiki.sageru(gunShiki, gun, ryo)
+	kiroku(kind or "Sageru", gun, mae, ato, sensenOf(gun, position))
 	publishGun()
 	return mae, ato
 end
@@ -149,6 +190,8 @@ local function reset()
 	kobuKiroku = nil
 	kobuShiraseKaisu = 0
 	ShikiService.ageKiroku = nil
+	rireki = ShikiRireki.new()
+	kaishiAt = os.clock()
 	publishGun()
 	ButaiService.refreshShiki()
 end
@@ -167,6 +210,29 @@ local function round(value: number): number
 end
 
 local function registerDebugCommands()
+	DebugCommand.register(
+		"DumpShikiRireki",
+		"[list の始めの番号]",
+		"士気の上下の記録（#281）。軍全体と部隊の補正が実際に動いた量を、種類ごとの合計（goukei の 1 行）と、"
+			.. "番号から 60 件の一覧（byo gun sensen kind ryo）で返す。今の軍全体の士気 gun も返す（確認用）",
+		function(from)
+			local start = if from then DebugCommand.toNumber(from, "番号") else 1
+			local list = {}
+			for i = start, math.min(start + 59, #rireki.list) do
+				local k = rireki.list[i]
+				table.insert(list, string.format("%.1f %s %s %s %+.1f", k.byo, k.gun, k.sensen, k.kind, k.ryo))
+			end
+			return HttpService:JSONEncode({
+				n = #rireki.list,
+				gun = { Mikatagun = round(gunShiki.Mikatagun), Tekigun = round(gunShiki.Tekigun) },
+				goukei = {
+					Mikatagun = ShikiRireki.gyoOf(rireki, "Mikatagun"),
+					Tekigun = ShikiRireki.gyoOf(rireki, "Tekigun"),
+				},
+				list = list,
+			})
+		end
+	)
 	DebugCommand.register(
 		"ShikiDekigoto",
 		`<{table.concat(Shiki.kinds, "|")}> <得をする軍> <部隊 ID か x z>`,
@@ -314,6 +380,10 @@ function ShikiService.start()
 	noticeRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("NotifyShiki") :: RemoteEvent
 
 	ButaiService.setShikiProvider(ShikiService.ofButai)
+	-- 部隊ごとの士気の補正（奇襲・上忍を失う・動揺）の動きも記録する（#281）
+	ButaiService.setShikiKirokuHook(function(butai, kind, ryo)
+		kiroku(kind, butai.gun, 0, ryo, butai.id)
+	end)
 	-- 率いる部隊の無い単騎の上忍（#181）は、軍全体の士気で戦う
 	JoninService.setShikiProvider(ShikiService.ofGun)
 	JoninService.defeated:Connect(onJoninDefeated)

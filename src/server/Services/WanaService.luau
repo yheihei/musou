@@ -224,11 +224,14 @@ local function okosu(okimono: Okimono, dekigoto: Wana.Dekigoto)
 		if not ok then
 			nokosu("HatsudoShippai", `{id}:{tostring(failure)}`)
 		end
-		local mae, ato = ShikiService.sageru(MIKATA, Config.Wana.ShikiKakaru)
+		local mae, ato =
+			ShikiService.sageru(MIKATA, Config.Wana.ShikiKakaru, "WanaKakatta", { x = center.X, z = center.Z })
 		nokosu("ShikiSageru", `{MIKATA}:{tostring(mae)}>{tostring(ato)}`)
 		print(`[Wana] 罠 {id} にかかった`)
 	elseif dekigoto == "Hazureta" then
-		local kekka = ShikiService.ageru(MIKATA, Config.Wana.ShikiHazusu)
+		local hazure = okimono.chiiki.cframe.Position
+		local kekka =
+			ShikiService.ageru(MIKATA, Config.Wana.ShikiHazusu, "WanaHazushita", { x = hazure.X, z = hazure.Z })
 		nokosu("ShikiAgeru", `{MIKATA}:{if kekka then `{kekka.mae}>{kekka.ato}` else "-"}`)
 		print(`[Wana] 罠 {id} を外した`)
 	elseif dekigoto == "Modotta" then

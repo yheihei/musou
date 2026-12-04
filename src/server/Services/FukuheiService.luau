@@ -604,7 +604,7 @@ local function kishu(
 	local aiteKosen = if target then ButaiService.aiteOf(target) else nil
 	local kosen = false
 	if target then
-		ButaiService.lowerShiki(target, Config.Fukuhei.KishuShiki)
+		ButaiService.lowerShiki(target, Config.Fukuhei.KishuShiki, "Kishu")
 		kosen = ButaiService.startKosen(entry.butai, target)
 		if kosen then
 			kishuAiteOf[entry.butai] = target

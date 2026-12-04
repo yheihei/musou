@@ -367,7 +367,7 @@ local function kuzusuYagura(id: string): boolean
 			yaguraTsukuru(yagura)
 			nokosu("YaguraKuzureta", id)
 			local aite = Gun.opponentOf(MOCHINUSHI)
-			local mae, ato = ShikiService.sageru(aite, Config.Heiki.YaguraShikiSage)
+			local mae, ato = ShikiService.sageru(aite, Config.Heiki.YaguraShikiSage, "YaguraKuzusu")
 			nokosu("ShikiSageru", `{aite}:{tostring(mae)}>{tostring(ato)}`)
 			print(`[Heiki] 櫓 {id} が崩れた`)
 			return true
@@ -385,7 +385,7 @@ local function hataraku(okimono: Okimono, stage: string)
 			nokosu(if MonService.akeru(mon) then "MonAkeru" else "MonAkeruShippai", mon)
 		elseif hataraki.shurui == "ShikiSageru" then
 			local gun = hataraki.gun :: Gun.Gun
-			local mae, ato = ShikiService.sageru(gun, Heiki.shikiSageOf(stage, teigi.id) or 0)
+			local mae, ato = ShikiService.sageru(gun, Heiki.shikiSageOf(stage, teigi.id) or 0, "HeikiHataraita")
 			nokosu("ShikiSageru", `{gun}:{tostring(mae)}>{tostring(ato)}`)
 		elseif hataraki.shurui == "YaguraKuzusu" then
 			for _, id in hataraki.yagura or {} do
@@ -393,7 +393,7 @@ local function hataraku(okimono: Okimono, stage: string)
 			end
 		end
 	end
-	local kekka = ShikiService.ageru(MOCHINUSHI, Config.Heiki.ShikiMamotta)
+	local kekka = ShikiService.ageru(MOCHINUSHI, Config.Heiki.ShikiMamotta, "HeikiMamotta")
 	nokosu("ShikiMamotta", `{MOCHINUSHI}:{if kekka then `{kekka.mae}>{kekka.ato}` else "-"}`)
 	DankaiService.heikiHataraita(teigi.id)
 end
@@ -484,7 +484,7 @@ local function okosu(okimono: Okimono, dekigoto: Heiki.Dekigoto, stage: string)
 	elseif dekigoto == "Kowasareta" then
 		print(`[Heiki] {stage} の兵器 {id} が壊された（{okimono.state.kowasareta} 回目）`)
 		local aite = Gun.opponentOf(MOCHINUSHI)
-		local kekka = ShikiService.ageru(aite, Config.Heiki.ShikiKowasareta)
+		local kekka = ShikiService.ageru(aite, Config.Heiki.ShikiKowasareta, "HeikiKowashita")
 		nokosu("ShikiKowasareta", `{aite}:{if kekka then `{kekka.mae}>{kekka.ato}` else "-"}`)
 	elseif dekigoto == "Kiki" then
 		kikiKaisu += 1
