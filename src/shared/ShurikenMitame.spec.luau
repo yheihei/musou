@@ -364,7 +364,11 @@ test(
 	function()
 		local found = {}
 		collectKitsunebi(Config, "Config", found)
-		expect(found).toEqual({ ["Config.Kata.Kojin.KariKogaBan4.IzunaKudagitsune.Hits.1"] = true })
+		expect(found).toEqual({
+			["Config.Kata.Kojin.KariKogaBan4.IzunaKudagitsune.Hits.1"] = true,
+			-- イズナの通常の 3 段目の狐火（#298）も、同じ狐火の玉を 1 発投げる
+			["Config.Kata.Kojin.KariKogaBan4.IzunaKitsunebi.Hits.1"] = true,
+		})
 
 		local def = (Kata.get("IzunaKudagitsune", Config.Kata) :: Kata.Entry).def
 		-- 判定・秒・予兆は手裏剣のモデルを仮に飛ばしていたときのまま
@@ -386,10 +390,17 @@ test(
 		local kazu, ma = ShurikenMitame.renshaOf(nage)
 		expect(kazu).toBe(3)
 		expect(ma).toBeNear(0.3)
-		-- 攻撃の速さで割っても数は同じで、間隔だけ縮む
+		-- 人物の動きの秒に合わせる型（Tosoku。#298）なので、攻撃の速さが違っても数も間隔も同じ
+		expect(def.Tosoku).toBe(true)
 		local hayaiKazu, hayaiMa = ShurikenMitame.renshaOf(ShurikenMitame.nageOf(Kata.timelineOf(def, 1.5)))
 		expect(hayaiKazu).toBe(3)
-		expect(hayaiMa).toBeNear(0.2)
+		expect(hayaiMa).toBeNear(0.3)
+		-- 攻撃の速さで割る型なら数は同じで、間隔だけ縮む
+		local waru = table.clone(def)
+		waru.Tosoku = nil
+		local waruKazu, waruMa = ShurikenMitame.renshaOf(ShurikenMitame.nageOf(Kata.timelineOf(waru, 1.5)))
+		expect(waruKazu).toBe(3)
+		expect(waruMa).toBeNear(0.2)
 
 		-- 玉の芯は判定の直線の太さより細く、包む玉は芯より大きい。尾と火の粉は飛ぶ間（長さ ÷ 速さ）より短く残る
 		local mitame = Config.Kata.Kitsunebi

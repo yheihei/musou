@@ -8260,10 +8260,168 @@ local Config: Config = {
 					},
 				},
 			},
-			-- イズナ（#279。伊賀3 の二丸番 KariKogaBan4 の体と型）。狙う相手へ向いた直線が予兆で光り、約 1.2 秒後に管狐の弾が
-			-- 0.3 秒おきに 3 発、直線に沿って飛ぶ（飛ぶ物は狐火の光る玉。Mitame の Kitsunebi。#293）。直線の外へ動けば当たらない
+			-- イズナ（#279・#298。伊賀3 の二丸番 KariKogaBan4 の体と型）。飯綱の法 = 管狐（竹筒に入る細長い小さな狐の使い魔）と狐火を
+			-- 印と袖と掌で操る、武器を持たない術者。通常は 管狐噛み→二匹走り→狐火の 3 段で、近くは袖から飛び出す管狐、3 段目だけ
+			-- 遠くへ狐火を投げる。自分の周りに狐火を巡らせて弾けさせるチャージを混ぜる。見た目は青白い光と白く細長い管狐
+			-- （描き手は src/client/KataEgaku/Izuna.luau。妹の宇迦の橙・朱・金の火と色で分ける）
 			KariKogaBan4 = {
+				-- 1 段目。管狐噛み。左手で印を立て、右の袖を振りかぶって前へしならせると、袖から管狐が飛び出して前を噛む。
+				-- 幅 5 の細長い箱なので、正面から外れれば当たらない
+				IzunaKami = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "IzunaKami",
+						Iro = { 235, 246, 255 },
+						Iro2 = { 110, 180, 255 },
+						Kazu = 1,
+						Nobi = 0.12,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Maai = 9,
+					Weight = 5,
+					YobiDosa = 0.45,
+					Active = 0.1,
+					Recovery = 0.35,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "IzunaNihiki",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 10, Width = 5 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2 段目。二匹走り。両の袖を胸の前で交差させ、踏み込んで左右へ払って開くと、両の袖から管狐が 2 匹、左右へ弧を描いて走る。
+				-- 前の扇（半径 10・130 度）なので、横か後ろへ出る。続きだけで出す（Weight 0）
+				IzunaNihiki = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "IzunaNihiki",
+						Iro = { 235, 246, 255 },
+						Iro2 = { 110, 180, 255 },
+						Kazu = 2,
+						Nobi = 0.14,
+						Nokori = 0.22,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Maai = 10,
+					Weight = 0,
+					YobiDosa = 0.35,
+					Active = 0.1,
+					Recovery = 0.35,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "IzunaKitsunebi",
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 10, Angle = 130 },
+							Power = 1,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 8,
+						},
+					},
+				},
+				-- 3 段目。狐火。右の掌に狐火を灯して頭の横へ掲げ、踏み込んで掌を押し出して投げる（飛ぶ物は狐火の光る玉。Mitame の
+				-- Kitsunebi。#293）。狙う相手へ向いた直線（長さ 28・幅 4）を速さ 65 で飛び、当たれば吹き飛ばす。少し離れた相手へも
+				-- 単独で出す（MaaiUchi より遠いとき）。掌に火が灯ってから投げるまで 0.7 秒あるので、直線の横へ歩いて避ける。
+				-- 押し出した姿の残る後隙 0.9 秒の間に反撃できる。岩と道の障壁の壁に遮られる
+				IzunaKitsunebi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "IzunaKitsunebi",
+						Iro = { 200, 236, 255 },
+						Iro2 = { 70, 150, 255 },
+						Kazu = 1,
+						Nobi = 0.16,
+						Nokori = 0.24,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Maai = 24,
+					MaaiUchi = 6,
+					Weight = 2,
+					YobiDosa = 0.7,
+					Active = 0.1,
+					Recovery = 0.9,
+					Tsuibi = 25,
+					Saegirareru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Line", Length = 28, Width = 4, Speed = 65 },
+							Power = 1.6,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+							Mitame = "Kitsunebi",
+						},
+					},
+				},
+				-- チャージ。飯綱・惑い火。両の掌で狐火をすくい、腕を広げてひと回り舞うと、体の周りを狐火 6 つが尾を引いてだんだん速く
+				-- 外へ巡る。両腕を天へ掲げて止め、払い下ろすと狐火が外へ弾けて爆ぜる。予備動作 1.1 秒の間に、半径 11 の円の外へ出て
+				-- 避ける。払った姿の残る後隙 1.1 秒が反撃の機会。10 秒に 1 回まで。敵のガードの反撃にも選ばれる
+				IzunaMadoibi = {
+					Tosoku = true,
+					Charge = true,
+					Enshutsu = {
+						Kind = "IzunaMadoibi",
+						Iro = { 200, 236, 255 },
+						Iro2 = { 70, 150, 255 },
+						Kazu = 6,
+						Nobi = 0.2,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.2,
+					},
+					Maai = 9,
+					Weight = 3,
+					Machi = 10,
+					HajimeMachi = 4,
+					YobiDosa = 1.1,
+					Active = 0.1,
+					Recovery = 1.1,
+					Taeru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 11, Angle = 360 },
+							Power = 1.5,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 乱舞。飯綱の法・管狐乱舞。両手で印を結んで天を指すと、管狐 3 匹が頭上を輪になって回り、狙う相手へ向いた直線が
+				-- 予兆で光る。約 1.2 秒後から、指で相手を指すたびに管狐 1 匹が狐火の玉になって 0.3 秒おきに 3 発、直線に沿って飛ぶ
+				-- （飛ぶ物は狐火の光る玉。Mitame の Kitsunebi。#293）。当たるたびにのけぞり、最後の 1 発で吹き飛ばす。
+				-- 直線の外（横）へ動けば当たらない。息を整える後隙 1.4 秒が反撃の機会
 				IzunaKudagitsune = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "IzunaKudagitsune",
+						Iro = { 200, 236, 255 },
+						Iro2 = { 70, 150, 255 },
+						Kazu = 3,
+						Nobi = 0.2,
+						Nokori = 0.25,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.25,
+					},
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
 					Maai = 30,
 					MaaiUchi = 6,
 					Weight = 1.5,
