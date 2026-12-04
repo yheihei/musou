@@ -240,6 +240,75 @@ test("間合いの外の型は選ばず、どれも外なら選ばない", funct
 	expect(Kata.choose(entries, 20.1, 0)).toBe(nil)
 end)
 
+test("抽選で候補から外れる理由は、遠い・近すぎる・重み 0・待ちの順に見る", function()
+	local nage = Kata.get("Nage", PARAMS) :: Kata.Entry
+	local def = table.clone(nage.def)
+	def.MaaiUchi = 6
+	local entry: Kata.Entry = { id = "Nage", def = def, shuryo = false }
+	expect(Kata.hazureRiyuOf(entry, 20.1)).toBe("Toi")
+	expect(Kata.hazureRiyuOf(entry, 5.9)).toBe("Chikai")
+	expect(Kata.hazureRiyuOf(entry, 6)).toBe(nil)
+	expect(Kata.hazureRiyuOf(entry, 20)).toBe(nil)
+	expect(Kata.hazureRiyuOf(entry, 10, { Nage = 5 }, 4.9)).toBe("Machi")
+	expect(Kata.hazureRiyuOf(entry, 10, { Nage = 5 }, 5)).toBe(nil)
+	-- 待ちより距離を先に見る（近すぎて外れた型は、待ちが明けても外れたまま）
+	expect(Kata.hazureRiyuOf(entry, 5, { Nage = 5 }, 4)).toBe("Chikai")
+	local omomi = table.clone(def)
+	omomi.Weight = 0
+	expect(Kata.hazureRiyuOf({ id = "Nage", def = omomi, shuryo = false }, 10)).toBe("Omomi")
+	-- choose は同じ決まりで候補を決める
+	expect(Kata.choose({ entry }, 5.9, 0)).toBe(nil)
+	expect(Kata.choose({ entry }, 6, 0)).toBe("Nage")
+end)
+
+test(
+	"抽選の記録は、型ごとに候補に入った回数と外れた理由と選んだ回数を数える",
+	function()
+		local entries = Kata.listOf(false, PARAMS)
+		-- 距離 5: Kiri と Nage が候補、Kiri を選んだ
+		local k = Kata.erabiKiroku(nil, entries, 5, nil, nil, false, "Kiri")
+		-- 距離 9: Kiri は遠い、Nage は待ち。選ばない
+		k = Kata.erabiKiroku(k, entries, 9, { Nage = 10 }, 3, false, nil)
+		expect(k.kaisu).toBe(2)
+		expect(k.kyoriWa).toBe(14)
+		expect(k.kyoriMin).toBe(5)
+		expect(k.kyoriMax).toBe(9)
+		expect(k.kata.Kiri).toEqual({ Koho = 1, Eranda = 1, Toi = 1 })
+		expect(k.kata.Nage).toEqual({ Koho = 1, Machi = 1 })
+		-- 無双を選べない相手の間は、無双の型を MusouFuka と数える（ほかの型は今までどおり）
+		local musou = table.clone((Kata.get("Nage", PARAMS) :: Kata.Entry).def)
+		musou.MusouHatsudo = true
+		local m = Kata.erabiKiroku(nil, { { id = "M", def = musou, shuryo = false } }, 5, nil, nil, true, nil)
+		expect(m.kata.M).toEqual({ MusouFuka = 1 })
+	end
+)
+
+test(
+	"人物の型を持つ人物の無双は、将が止まる距離で候補に入り、通常とチャージも 1 つ以上候補に入る",
+	function()
+		-- 将は狙う相手から Config.Kata.Maai の位置で止まって戦う（approachPoint）。そこで無双が MaaiUchi で外れると、
+		-- 近接で戦う間は 1 回も出ない（#298。イズナの管狐乱舞が MaaiUchi 6 で外れていた）。待ちは見ない
+		local tomaru = Config.Kata.Maai
+		local kazu = 0
+		for id in Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } } do
+			local musou, hoka = 0, 0
+			for _, entry in Kata.listOf(false, nil, id) do
+				local riyu = Kata.hazureRiyuOf(entry, tomaru)
+				if entry.def.MusouHatsudo then
+					expect(riyu).toBe(nil)
+					musou += 1
+				elseif riyu == nil then
+					hoka += 1
+				end
+			end
+			expect(musou).toBe(1)
+			expect(hoka >= 1).toBe(true)
+			kazu += 1
+		end
+		expect(kazu >= 14).toBe(true)
+	end
+)
+
 test("首領は首領だけの型も重みで選ぶ", function()
 	-- 距離 5 の重みは Kiri 3・Nage 1・Ookiri 2（合計 6）。乱数 0.9 は 5.4 で Ookiri
 	local entries = Kata.listOf(true, PARAMS)

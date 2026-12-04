@@ -505,6 +505,8 @@ type Kotai = {
 	oiKyokaiSoto: { [Player]: boolean }?,
 	-- 最後の判断で、狙う相手へ近づいて止まる位置（追いかける範囲と道の障壁へ寄せた後。窓口の DumpJoninKotai の semeSaki。#196）
 	semeSaki: Kata.Point?,
+	-- 普段の抽選の記録（型ごとの、候補に入った回数と外れた理由。確認用。窓口の DumpJoninKotai の erabi。#298）
+	erabi: Kata.ErabiKiroku?,
 }
 
 local JoninKotaiService = {}
@@ -2995,13 +2997,11 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	if now >= kotai.nextKataAt then
 		-- 試験用の型（#194）は、入れている間のこの抽選と、上の敵のガードの反撃に加える（拠点の攻撃・見た目だけの型には加えない）
 		local list = Kata.listOf(jonin.shuryo, nil, kotai.id, kariKata)
-		local kataId = Kata.choose(
-			if musouWoEraberu(kotai, chosen, candidates, aite) then list else Kata.musouNashi(list),
-			Kata.distance(here, center),
-			random:NextNumber(),
-			kotai.machi,
-			now
-		)
+		local musouKa = musouWoEraberu(kotai, chosen, candidates, aite)
+		local kyori = Kata.distance(here, center)
+		local kataId =
+			Kata.choose(if musouKa then list else Kata.musouNashi(list), kyori, random:NextNumber(), kotai.machi, now)
+		kotai.erabi = Kata.erabiKiroku(kotai.erabi, list, kyori, kotai.machi, now, not musouKa, kataId)
 		local entry = if kataId then Kata.get(kataId) else nil
 		if entry and chosen then
 			startRun(kotai, jonin, entry, targetPosition, aite, now, chosen)
@@ -3662,6 +3662,9 @@ local function registerDebugCommands()
 			.. "倒れて消えるのを待つか dying・倒れてからの秒数 taoreta・寿命の後も首領の撃破の決着の演出の間だけ残しているか"
 			.. " nokoshi（#126）・位置・一番近いメンバーまでの距離・"
 			.. "狙っている相手 target・最後の判断で相手へ近づいて止まる位置 semeSaki（x, z。追いかける範囲と道の障壁へ寄せた後）・"
+			.. "普段の抽選の記録 erabi（#298。抽選した回数 kaisu・その時の相手までの距離の合計 kyoriWa と最小 kyoriMin と最大 kyoriMax・"
+			.. "型ごとの回数 kata（Koho 候補に入った・Eranda 選んだ・外れた理由 Toi 遠い・Chikai MaaiUchi より近い・Omomi 重み 0・"
+			.. "Machi 待ち・MusouFuka 無双を選べない相手））・"
 			.. "同じ相手を狙う敵軍の将がほかにいる間は semeNarabi（#196。同じ相手を狙う将の数 ninzu・ずらした側 gawa（1・-1。0 は"
 			.. "ずらしていない）・相手から見た今の向き moto とずらした後の向き kaku とその差 zure（度。東が 0、+z の側が正）・相手の周りの"
 			.. "止まる位置 saki（寄せる前）・判断からの秒数 mae。1 人だけで狙う間と SetKasanari off の間は無い）・"
@@ -3737,6 +3740,7 @@ local function registerDebugCommands()
 						then { round(kotai.semeSaki.x), round(kotai.semeSaki.z) }
 						else nil,
 					semeNarabi = if kotai.target then Kasanari.shoSemeYosuOf(kotai.model) else nil,
+					erabi = kotai.erabi,
 					kata = if kotai.run then kotai.run.id else nil,
 					furi = if kotai.run and kotai.run.furi then true else nil,
 					kosenFuri = if kotai.run and kotai.run.kosen then true else nil,

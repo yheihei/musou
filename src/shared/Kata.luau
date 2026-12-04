@@ -327,9 +327,73 @@ function Kata.tsugiOf(def: Def, distance: number, params: Params?): Entry?
 	return entry
 end
 
+-- 型 entry が、狙う相手までの水平の距離 distance の抽選（choose）で候補から外れる理由。候補に入るなら nil。
+-- Toi は型の Maai より遠い、Chikai は MaaiUchi より近い、Omomi は重みが 0（続きでだけ出す型）、Machi は Machi・HajimeMachi で
+-- 待っている（machi の表の時刻が now より後）。choose がこの関数で候補を決め、確認用の記録（erabiKiroku）も同じ関数で数える
+function Kata.hazureRiyuOf(entry: Entry, distance: number, machi: { [string]: number }?, now: number?): string?
+	if distance > entry.def.Maai then
+		return "Toi"
+	end
+	if distance < (entry.def.MaaiUchi or 0) then
+		return "Chikai"
+	end
+	if entry.def.Weight <= 0 then
+		return "Omomi"
+	end
+	local machiAt = if machi then machi[entry.id] else nil
+	if machiAt ~= nil and now ~= nil and now < machiAt then
+		return "Machi"
+	end
+	return nil
+end
+
+-- 抽選の記録（確認用。窓口の DumpJoninKotai の erabi。#298）。kaisu は抽選した回数、kyoriWa・kyoriMin・kyoriMax は抽選した時の
+-- 狙う相手までの水平の距離の合計・最小・最大、kata は型 ID ごとの回数（Koho 候補に入った・Eranda 選んだ・hazureRiyuOf の理由・
+-- MusouFuka 無双を選べない相手だった）
+export type ErabiKiroku = {
+	kaisu: number,
+	kyoriWa: number,
+	kyoriMin: number,
+	kyoriMax: number,
+	kata: { [string]: { [string]: number } },
+}
+
+-- 抽選 1 回を記録 kiroku に足して返す（kiroku が nil なら新しく作る）。entries は無双を除く前の一覧、musouFuka は無双を選べない
+-- 相手だったか（狙う相手がプレイヤーでない・気絶している人が届く所にいる）、eranda は choose が返した型 ID
+function Kata.erabiKiroku(
+	kiroku: ErabiKiroku?,
+	entries: { Entry },
+	distance: number,
+	machi: { [string]: number }?,
+	now: number?,
+	musouFuka: boolean,
+	eranda: string?
+): ErabiKiroku
+	local k: ErabiKiroku = kiroku or { kaisu = 0, kyoriWa = 0, kyoriMin = math.huge, kyoriMax = 0, kata = {} }
+	k.kaisu += 1
+	k.kyoriWa += distance
+	k.kyoriMin = math.min(k.kyoriMin, distance)
+	k.kyoriMax = math.max(k.kyoriMax, distance)
+	for _, entry in entries do
+		local riyu = if musouFuka and entry.def.MusouHatsudo
+			then "MusouFuka"
+			else Kata.hazureRiyuOf(entry, distance, machi, now) or "Koho"
+		local kazu = k.kata[entry.id]
+		if not kazu then
+			kazu = {}
+			k.kata[entry.id] = kazu
+		end
+		kazu[riyu] = (kazu[riyu] or 0) + 1
+		if eranda == entry.id then
+			kazu.Eranda = (kazu.Eranda or 0) + 1
+		end
+	end
+	return k
+end
+
 -- 狙う相手までの水平の距離 distance で、間合い（型の Maai）に入っている型から、重みに比例して1つ選んで型 ID を返す。
 -- roll は 0 以上 1 未満の乱数。間合いに入っている型が無ければ nil。近すぎる相手へ出さない型（MaaiUchi）は除く。
--- machi を渡すと、表の時刻が now より後の型（Machi・HajimeMachi で待っている型）も除く
+-- machi を渡すと、表の時刻が now より後の型（Machi・HajimeMachi で待っている型）も除く（外す決まりは hazureRiyuOf）
 function Kata.choose(
 	entries: { Entry },
 	distance: number,
@@ -340,14 +404,7 @@ function Kata.choose(
 	local usable: { Entry } = {}
 	local total = 0
 	for _, entry in entries do
-		local machiAt = if machi then machi[entry.id] else nil
-		local matsu = machiAt ~= nil and now ~= nil and now < machiAt
-		if
-			distance <= entry.def.Maai
-			and distance >= (entry.def.MaaiUchi or 0)
-			and entry.def.Weight > 0
-			and not matsu
-		then
+		if Kata.hazureRiyuOf(entry, distance, machi, now) == nil then
 			table.insert(usable, entry)
 			total += entry.def.Weight
 		end
