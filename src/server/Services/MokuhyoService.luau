@@ -38,6 +38,7 @@
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local SerifuMujun = require(ReplicatedStorage.Shared.SerifuMujun)
@@ -74,6 +75,19 @@ local function nokosu(id: string, kikkake: string, kekka: string, riyu: string?,
 	end
 end
 
+-- 今の目標の文と対象を、段階の目標と同じ Attribute に書く（#227 の PM判断 2026-12-01。段階の目標の無いステージだけ。
+-- 段階の目標のあるステージは DankaiService が書く）。クライアントは段階の目標と同じ入口で、知らせの並びに文を残し、
+-- 戦場の光とミニマップの丸い強調を出す
+local function kakuIma()
+	local stageId = StageService.getStage() or shutsugekiStage
+	if not stageId or Dankai.get(stageId) then
+		return
+	end
+	local bun, taisho = Mokuhyo.imaOf(state, hyo(), TochakuService.taijoOf())
+	workspace:SetAttribute(Dankai.MOKUHYO_ATTRIBUTE, bun or "")
+	workspace:SetAttribute(Dankai.TAISHO_ATTRIBUTE, Dankai.taishoText(taisho))
+end
+
 -- 目標 entry を出撃メンバーへ送る
 local function okuru(entry: Mokuhyo.Entry): boolean
 	return SerifuService.play(entry.jonin, Mokuhyo.HYOJO :: any, entry.id, StageService.getMembers())
@@ -98,6 +112,7 @@ local function hyokaSuru(kikkake: Mokuhyo.Kikkake, jonin: string?): number
 		elseif okuru(entry) then
 			okutta += 1
 			nokosu(entry.id, dankai, "Okutta")
+			kakuIma()
 		else
 			nokosu(entry.id, dankai, "OkurenaiKeikoku")
 		end
@@ -195,6 +210,7 @@ end
 function MokuhyoService.taijo()
 	local taijo = TochakuService.taijoOf()
 	workspace:SetAttribute(Mokuhyo.OWARI_ATTRIBUTE, Mokuhyo.owariText(taijo))
+	kakuIma()
 	for _, suteta in Mokuhyo.suteru(state, hyo(), "Taijo", taijo) do
 		nokosu(suteta.entry.id, "Taijo", "Haki", "Taijo", nil, suteta.mae)
 	end

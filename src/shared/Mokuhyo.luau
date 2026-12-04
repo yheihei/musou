@@ -263,6 +263,24 @@ function Mokuhyo.textOf(serifuId: string): string?
 	return if taishoOfId[serifuId] then Serifu.textOf(serifuId) else nil
 end
 
+-- 段階の目標の無いステージの、今の目標（#227 の PM判断 2026-12-01。目標の見せ方を段階の目標と同じ入口に通す）。送った目標
+-- （state.okutta）のうち、対象が最終離脱していない（taijo に無い）ものを表の順に見て、文は最後のもの、対象はその全部
+-- （ID の順）。無ければ nil。サーバーは段階の目標と同じ Attribute（Dankai.MOKUHYO_ATTRIBUTE・TAISHO_ATTRIBUTE）に書く
+function Mokuhyo.imaOf(state: State, entries: { Entry }, taijo: { [string]: boolean }): (string?, { string })
+	local bun: string? = nil
+	local taisho: { string } = {}
+	for _, entry in entries do
+		if state.okutta[entry.id] and not taijo[entry.jonin] then
+			bun = Mokuhyo.textOf(entry.id) or bun
+			if not table.find(taisho, entry.jonin) then
+				table.insert(taisho, entry.jonin)
+			end
+		end
+	end
+	table.sort(taisho)
+	return bun, taisho
+end
+
 -- 出撃ごとの記録を新しく作る（再出撃で作り直す）
 function Mokuhyo.new(): State
 	return { okutta = {}, sunda = {}, haki = {}, tochaku = {}, tochakuJun = {}, teiji = {} }

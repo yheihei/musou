@@ -486,6 +486,8 @@ test(
 		-- 伊賀1の目標は、残している文があっても無くても今までどおり
 		expect(Dankai.todokiOf(false, "アウンを撃破せよ！", nil)).toBe("Ichiji")
 		expect(Dankai.todokiOf(false, "アウンを撃破せよ！", ima)).toBe("Ichiji")
+		-- 段階の目標でなくても、残している枠と同じ文なら音だけ（伊賀1 の目標も同じ入口。#227）
+		expect(Dankai.todokiOf(false, "アウンを撃破せよ！", "アウンを撃破せよ！")).toBe("Oto")
 		-- 段階の目標の文は、どれも Serifu にあって空でない（残して出す文になる）
 		for id in Dankai.taishoOfMokuhyo() do
 			local text = Serifu.textOf(id)

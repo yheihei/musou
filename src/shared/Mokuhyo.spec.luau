@@ -1472,3 +1472,29 @@ test(
 		expect(Mokuhyo.hikariShoKyotenOf(betsu, sho(100), kyoten, p.ShoKyotenByo * 2 - 0.5)).toEqual({ "MikataKyoten" })
 	end
 )
+
+test(
+	"段階の目標の無いステージの今の目標は、送った目標のうち最終離脱していない最後の文と、その全部の対象（#227）",
+	function()
+		local entries = Mokuhyo.entriesOf("Iga1")
+		local state = Mokuhyo.new()
+		local bun, taisho = Mokuhyo.imaOf(state, entries, {})
+		expect(bun).toBe(nil)
+		expect(taisho).toEqual({})
+		state.okutta.MokuhyoAun = true
+		bun, taisho = Mokuhyo.imaOf(state, entries, {})
+		expect(bun).toBe(Mokuhyo.textOf("MokuhyoAun"))
+		expect(taisho).toEqual({ "Aun" })
+		state.okutta.MokuhyoAtoza = true
+		bun, taisho = Mokuhyo.imaOf(state, entries, {})
+		expect(bun).toBe(Mokuhyo.textOf("MokuhyoAtoza"))
+		expect(taisho).toEqual({ "Atoza", "Aun" })
+		-- アトザが最終離脱したら、残りのアウンの文へ戻る
+		bun, taisho = Mokuhyo.imaOf(state, entries, { Atoza = true })
+		expect(bun).toBe(Mokuhyo.textOf("MokuhyoAun"))
+		expect(taisho).toEqual({ "Aun" })
+		bun, taisho = Mokuhyo.imaOf(state, entries, { Atoza = true, Aun = true })
+		expect(bun).toBe(nil)
+		expect(taisho).toEqual({})
+	end
+)

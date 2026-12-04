@@ -550,10 +550,11 @@ export type Todoki = "Oto" | "Suteru" | "Ichiji"
 -- | Suteru | 段階の目標だが今の段の文ではない（遅れて届いた前の段）。出さない |
 -- | Ichiji | 段階の目標でない（伊賀1の「〜を撃破せよ！」など）。今までどおり、決まった秒数だけ出す |
 function Dankai.todokiOf(dankai: boolean, text: string, nokoshi: string?): Todoki
-	if not dankai then
-		return "Ichiji"
+	-- 残している枠と同じ文なら、段階の目標でなくても（伊賀1 の「〜を撃破せよ！」。#227）音だけ
+	if nokoshi ~= nil and text == nokoshi then
+		return "Oto"
 	end
-	return if nokoshi ~= nil and text == nokoshi then "Oto" else "Suteru"
+	return if dankai then "Suteru" else "Ichiji"
 end
 
 -- 知らせの並びに出しておける件数の上限。目標を残して出している間は、その1枠ぶん減らす（並びの高さを今までより伸ばさない）

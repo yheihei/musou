@@ -40,7 +40,8 @@
 -- taihiMotsuOwariOf。確認用に TaihiMotsu（持った数）・TaihiMotsuDashita（台詞が出ずに知らせを出した数）・TaihiMotsuSuteta
 -- （同じ上忍の次の知らせか戦闘の外で、出さずに捨てた数））。予備兵なしの
 -- 一時退避（添える文「予備兵なし」）はゆずらず、今までどおり出す（同じ PM判断。Dankai.taihiShiraseOf）
--- 段階の目標の無いステージ（伊賀1など）は今までどおり
+-- 段階の目標の無いステージ（伊賀1など）も、サーバー（MokuhyoService）が今の目標の文と対象を同じ Attribute に書くので、同じ決まりで
+-- 残して出す（#227 の PM判断 2026-12-01。ステージ ID で分けない）
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、戦闘中の台詞と同じ系統に
 --   そろえる（HUD 監査の 17）。消すときは地・帯・文字と一緒に縁も薄くする
@@ -3514,9 +3515,16 @@ end
 -- 今の段の文でなければ（遅れて届いた前の段）出さない（Dankai.todokiOf。出さなかった回数は List の Attribute の MokuhyoSuteta）
 function naibu.showMokuhyo(taisho: string, text: string, serifuId: string?)
 	local todoki: Dankai.Todoki = "Ichiji"
-	if serifuId and DANKAI_MOKUHYO[serifuId] then
+	-- 段階の目標の無いステージ（伊賀1）の目標も、サーバーが今の目標の文を同じ Attribute に書くので、同じ入口を通す（#227）
+	if
+		serifuId
+		and (
+			DANKAI_MOKUHYO[serifuId]
+			or Dankai.nokosuBunOf(workspace:GetAttribute(Dankai.MOKUHYO_ATTRIBUTE), true) == text
+		)
+	then
 		nokoshiKimeru()
-		todoki = Dankai.todokiOf(true, text, if nokoshi then nokoshi.text else nil)
+		todoki = Dankai.todokiOf(DANKAI_MOKUHYO[serifuId] ~= nil, text, if nokoshi then nokoshi.text else nil)
 		if todoki == "Oto" then
 			-- 今の段の指示が届いた。目標の枠を BunByo 秒の初めから見せ直す（時間で消えていたら出し直す。#201）
 			nokoshiKimeru(todoki)
