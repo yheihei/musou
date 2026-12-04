@@ -551,6 +551,16 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "水",
 	},
+	-- 5 段の井楼を壊しに来る隊の将（#245。後のイズナの仮の役）
+	KariKogaBan4 = {
+		id = "KariKogaBan4",
+		displayName = "二丸番",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "二",
+	},
 }
 
 Characters.definitions = definitions

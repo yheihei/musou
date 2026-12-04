@@ -2049,6 +2049,7 @@ export type HeikiSection = {
 	KikiRate: number,
 	ShikiMamotta: number,
 	ShikiKowasareta: number,
+	YaguraShikiSage: number,
 	-- 働き ShikiSageru で下げる量（ステージ ID → 兵器 ID → 量。引くのは Heiki.shikiSageOf）
 	HatarakiShikiSage: { [string]: { [string]: number } },
 }
@@ -7825,6 +7826,7 @@ local Config: Config = {
 				TekiBan1 = 100,
 				TekiBan2 = 100,
 				TekiBan3 = 100,
+				TekiBan4 = 100,
 			},
 			-- 試験用ステージ。率いる上忍のいる部隊は 30、本陣の守備は 40
 			Test = {
@@ -9004,6 +9006,9 @@ local Config: Config = {
 		KikiRate = 0.5,
 		ShikiMamotta = 15, -- 守り切って働いた時に、味方軍の軍全体の士気に足す量（相手の軍は下げない）
 		ShikiKowasareta = 25, -- 壊された時に、敵軍の軍全体の士気に足す量（相手の軍は下げない）
+		-- 櫓（Heiki.luau の櫓の表。#245）を 1 つ崩した時に、敵軍の軍全体の士気を下げる量（本人の確定「櫓を 1 つ崩す 敵 −8」）。
+		-- 下がる側の軍の倍率（Shiki 節の SageBairitsu。敵軍 0.5）が掛かるので、実際には 1 つにつき 4 下がる
+		YaguraShikiSage = 8,
 		-- 働き ShikiSageru（Heiki.luau）で、働きの軍の軍全体の士気を下げる量（ステージ ID → 兵器 ID ごと）。下がる側の軍の倍率
 		-- （Shiki 節の SageBairitsu。敵軍 0.5）が掛かるので、伊賀3 の火矢台は敵軍の士気を実際には 10 下げる
 		HatarakiShikiSage = { Iga3 = { Hiyadai = 20 } },

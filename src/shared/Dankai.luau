@@ -411,19 +411,22 @@ local definitions: { [string]: Teigi } = {
 					{ shurui = "MonAkeru", mon = "SuiMon" },
 				},
 			},
-			-- 4 三の丸: 西曲輪・大手曲輪・東曲輪を落とす（順は問わない）→ 二の丸門が開く
+			-- 4 三の丸: 西曲輪・大手曲輪・東曲輪を落とす（順は問わない）→ 二の丸門の外に、井楼を壊しに来る二の丸番が出る
+			-- （#245。二の丸門はここでは開かない。5 段の井楼が開ける）
 			{
 				id = "Sannomaru",
 				mokuhyo = "DankaiIga3Sannomaru",
 				joken = { shurui = "Seiatsu", kyotenList = { "NishiKuruwa", "OteKuruwa", "HigashiKuruwa" } },
-				koka = { { shurui = "MonAkeru", mon = "NinomaruMon" } },
+				koka = { { shurui = "Shutsugen", butai = { "TekiBan4" } } },
 			},
-			-- 5 二の丸: 二の丸・二の丸西・二の丸東のうち 2 つを落とす（どの 2 つでも。#246）→ 本丸門が開く
+			-- 5 二の丸: 頭に、二の丸門の前の井楼を守り切って二の丸門を開ける（#245。Heiki.luau の Seiro。二の丸の櫓 2 つが崩れる
+			-- まで井楼は出ない。櫓は 3 段の投石機が崩す）。その後、二の丸・二の丸西・二の丸東のうち 2 つを落とす（どの 2 つでも。
+			-- #246）→ 本丸門が開く（二の丸門も、窓口で段を飛ばした時に開くように効果に残す。開いている門には何も起きない）
 			{
 				id = "Ninomaru",
 				mokuhyo = "DankaiIga3Ninomaru",
 				joken = { shurui = "Seiatsu", kyotenList = { "Ninomaru", "NinoNishi", "NinoHigashi" }, kazu = 2 },
-				koka = { { shurui = "MonAkeru", mon = "HonmaruMon" } },
+				koka = { { shurui = "MonAkeru", mon = "NinomaruMon" }, { shurui = "MonAkeru", mon = "HonmaruMon" } },
 			},
 			-- 6 本丸: 総大将の岩爺（敵軍の首領。#265）を倒す → 勝ち（敵軍の首領を討ち取った）
 			{

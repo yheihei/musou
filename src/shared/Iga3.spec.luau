@@ -507,7 +507,8 @@ test(
 			"Kojo:KarameteMon",
 			"Kojo:OteMon",
 			"Kojo:SuiMon",
-			"Sannomaru:NinomaruMon",
+			-- 二の丸門は 5 段の井楼が開ける（#245）。段の効果は、窓口で段を飛ばした時のために 5 段に残してある
+			"Ninomaru:NinomaruMon",
 			"Ninomaru:HonmaruMon",
 		})
 		expect(dashita).toEqual({
@@ -516,6 +517,7 @@ test(
 			"Kishu:TekiBan1",
 			"Kishu:TekiBan2",
 			"Kishu:TekiBan3",
+			"Sannomaru:TekiBan4",
 		})
 		-- 通しでたどる
 		local state = Dankai.new(STAGE_ID) :: Dankai.State
@@ -849,7 +851,7 @@ test(
 			expect(math.abs(x) < (mejirushi.kukakuSizeX :: number) / 2).toBe(true)
 			expect(math.abs(z) < (mejirushi.kukakuSizeZ :: number) / 2).toBe(true)
 		end
-		expect(deru).toEqual({ "TekiBan1:-236,236", "TekiBan2:0,100", "TekiBan3:303,177" })
+		expect(deru).toEqual({ "TekiBan1:-236,236", "TekiBan2:0,100", "TekiBan3:303,177", "TekiBan4:0,-125" })
 		-- 待つ部隊でない部隊には書けない
 		local utsushi = table.clone(haichi)
 		utsushi.butai = table.clone(haichi.butai)
@@ -870,7 +872,7 @@ test(
 )
 
 test(
-	"出し直した兵器へ、壊しに来る 3 隊は同じ部隊 ID で出し直せる。兵は 100 → 60 → 36。将が倒れて兵が残る間は出し直せず、残りを敗走で外した後に出る（#267）",
+	"出し直した兵器へ、壊しに来る 4 隊は同じ部隊 ID で出し直せる。兵は 100 → 60 → 36。将が倒れて兵が残る間は出し直せず、残りを敗走で外した後に出る（#267）",
 	function()
 		local state = Gundan.forStage(STAGE_ID) :: Gundan.State
 		local mita = 0
@@ -909,7 +911,7 @@ test(
 			end
 			mita += 1
 		end
-		expect(mita).toBe(3)
+		expect(mita).toBe(4)
 	end
 )
 
@@ -1379,7 +1381,12 @@ test(
 					table.insert(deru, `{butai.id}:{tostring(butai.heiki)}:{if zure then `{zure.x},{zure.z}` else "-"}`)
 				end
 			end
-			expect(deru).toEqual({ "TekiBan1:Tosekiki:24,56", "TekiBan2:Shosha:0,-170", "TekiBan3:Hiyadai:-2,-13" })
+			expect(deru).toEqual({
+				"TekiBan1:Tosekiki:24,56",
+				"TekiBan2:Shosha:0,-170",
+				"TekiBan3:Hiyadai:-2,-13",
+				"TekiBan4:Seiro:0,-115",
+			})
 			for _, butai in yomu.butai do
 				local sensen = SENSEN_BUTAI[butai.id]
 				if sensen then

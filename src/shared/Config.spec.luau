@@ -2549,6 +2549,7 @@ local SNAPSHOT = {
 				TekiBan1 = 100,
 				TekiBan2 = 100,
 				TekiBan3 = 100,
+				TekiBan4 = 100,
 			},
 			Test = {
 				Mikata1 = 30,

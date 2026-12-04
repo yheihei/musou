@@ -22,6 +22,7 @@ local PARAMS: Heiki.Params = {
 	KikiRate = 0.5,
 	ShikiMamotta = 15,
 	ShikiKowasareta = 25,
+	YaguraShikiSage = 8,
 	HatarakiShikiSage = { Mihon = { Hiyadai = 20 } },
 }
 
@@ -290,6 +291,7 @@ test(
 			KikiRate = 0.5,
 			ShikiMamotta = 15,
 			ShikiKowasareta = 25,
+			YaguraShikiSage = 8,
 			HatarakiShikiSage = { Iga3 = { Hiyadai = 20 } },
 		})
 		expect(Heiki.shikiSageOf("Iga3", "Hiyadai")).toBe(20)
@@ -350,14 +352,14 @@ test(
 )
 
 test(
-	"伊賀3 の兵器は 3 つ（投石機 = 竹林・搦手門、衝車 = 前線の陣・大手門、火矢台 = 沢・士気と水門）。場所は図から",
+	"伊賀3 の兵器は 4 つ（投石機 = 竹林・搦手門と二の丸の櫓、衝車 = 前線の陣・大手門、火矢台 = 沢・士気と水門、井楼 = 大手曲輪・二の丸門）。場所は図から",
 	function()
 		local list = Heiki.listOf("Iga3")
 		local yoyaku = {}
 		for _, teigi in list do
 			local hataraki = {}
 			for _, item in teigi.hataraki do
-				table.insert(hataraki, `{item.shurui}:{item.mon or item.gun}`)
+				table.insert(hataraki, `{item.shurui}:{item.mon or item.gun or table.concat(item.yagura or {}, ",")}`)
 			end
 			table.insert(
 				yoyaku,
@@ -366,9 +368,11 @@ test(
 		end
 		expect(yoyaku).toEqual({
 			-- 図の 165,760・400,625・712,700（x − 400、y − 500）
-			"Tosekiki/投石機/Kojo/NishiTake/-235,260/MonAkeru:KarameteMon",
+			"Tosekiki/投石機/Kojo/NishiTake/-235,260/MonAkeru:KarameteMon+YaguraKuzusu:NinoYaguraNishi,NinoYaguraHigashi",
 			"Shosha/衝車/Kojo/ZensenJin/0,125/MonAkeru:OteMon",
 			"Hiyadai/火矢台/Kojo/HigashiSawa/312,200/ShikiSageru:Tekigun+MonAkeru:SuiMon",
+			-- 5 段の井楼（#245）。二の丸門（0,-155）の外側（南）55
+			"Seiro/井楼/Ninomaru/OteKuruwa/0,-100/MonAkeru:NinomaruMon",
 		})
 		-- 壊しに来る隊（配置の部隊の heiki）: 搦手番 → 投石機、大手番 → 衝車、水門番 → 火矢台。ほかの部隊は狙わない
 		local nerau = {}
@@ -379,7 +383,7 @@ test(
 				expect(butai.hoshin).toBe("Koryaku")
 			end
 		end
-		expect(nerau).toEqual({ "TekiBan1:Tosekiki", "TekiBan2:Shosha", "TekiBan3:Hiyadai" })
+		expect(nerau).toEqual({ "TekiBan1:Tosekiki", "TekiBan2:Shosha", "TekiBan3:Hiyadai", "TekiBan4:Seiro" })
 		-- 守りに来る隊（#244 の PM判断 2026-12-03 20:15）: 兵器の手前の拠点が戦線の攻める先の並びにある味方の部隊。
 		-- 西の手 → 投石機、大手 → 衝車、東の手 → 火矢台。並びの無い部隊（本陣の守備・敵軍）は守りに来ない
 		local mamoru = {}
@@ -391,14 +395,22 @@ test(
 				end
 			end
 		end
+		-- 5 段の井楼（手前の拠点は大手曲輪）は、7 部隊とも守りに来る（西・東の並びにも大手曲輪がある。#264 の案 B・#245）
 		expect(mamoru).toEqual({
 			"MikataKarma:Tosekiki",
+			"MikataKarma:Seiro",
 			"MikataRei:Tosekiki",
+			"MikataRei:Seiro",
 			"MikataYui:Tosekiki",
+			"MikataYui:Seiro",
 			"MikataAtoza:Shosha",
+			"MikataAtoza:Seiro",
 			"MikataAun:Hiyadai",
+			"MikataAun:Seiro",
 			"MikataAnne:Hiyadai",
+			"MikataAnne:Seiro",
 			"MikataShion:Hiyadai",
+			"MikataShion:Seiro",
 		})
 		local shosha = Heiki.get("Iga3", "Shosha") :: Heiki.Teigi
 		expect(Heiki.mamoruKa(shosha, nil)).toBe(false)
@@ -554,5 +566,69 @@ test(
 		expect(handan(true, false, true, false, false)).toBe("Katazuke")
 		expect(handan(true, false, true, true, true)).toBe("Katazuke")
 		expect(handan(true, false, true, false, true)).toBe("Dasu")
+	end
+)
+
+test(
+	"櫓（#245）: 伊賀3 は二の丸の線の 2 つ。投石機の働きで崩れ、2 つとも崩れるまで井楼は出ない（段の番で、手前の拠点が味方軍のものでも待つ）。井楼が働くと二の丸門。伊賀1・伊賀2 に櫓は無い",
+	function()
+		local ichi = {}
+		for _, yagura in Heiki.yaguraListOf("Iga3") do
+			table.insert(ichi, `{yagura.id}/{yagura.name}/{yagura.x},{yagura.z}`)
+		end
+		-- 図の 227,337・573,337（x − 400、y − 500）
+		expect(ichi).toEqual({
+			"NinoYaguraNishi/二の丸の西の櫓/-173,-163",
+			"NinoYaguraHigashi/二の丸の東の櫓/173,-163",
+		})
+		expect(Heiki.yaguraListOf("Iga1")).toEqual({})
+		expect(Heiki.yaguraListOf("Iga2Shin")).toEqual({})
+		expect(Heiki.yaguraListOf(nil)).toEqual({})
+		expect(Config.Heiki.YaguraShikiSage).toBe(8)
+		-- 崩すのは投石機（3 段）。井楼（5 段）は 2 つとも崩れるまで出ない
+		local tosekiki = Heiki.get("Iga3", "Tosekiki") :: Heiki.Teigi
+		local seiro = Heiki.get("Iga3", "Seiro") :: Heiki.Teigi
+		expect(tosekiki.hataraki[2]).toEqual({
+			shurui = "YaguraKuzusu",
+			yagura = { "NinoYaguraNishi", "NinoYaguraHigashi" },
+		})
+		expect(seiro.yagura).toEqual({ "NinoYaguraNishi", "NinoYaguraHigashi" })
+		expect(seiro.hataraki).toEqual({ { shurui = "MonAkeru", mon = "NinomaruMon" } })
+		expect(Heiki.dekiruKa(seiro, {})).toBe(false)
+		expect(Heiki.dekiruKa(seiro, { NinoYaguraNishi = true })).toBe(false)
+		expect(Heiki.dekiruKa(seiro, { NinoYaguraNishi = true, NinoYaguraHigashi = true })).toBe(true)
+		-- 欄の無い兵器は、櫓を見ない
+		expect(Heiki.dekiruKa(tosekiki, {})).toBe(true)
+		-- 櫓が残る間は待ったまま。両軍も兵器の場所へ向かわない
+		local state = Heiki.new("Seiro")
+		local matsu = nyuryoku(true, true)
+		matsu.dekiru = false
+		for _ = 1, 5 do
+			expect(Heiki.susumu(state, 1, matsu, PARAMS)).toEqual({})
+		end
+		expect(state.jotai).toBe("Machi")
+		expect(Heiki.mukauKa(state, true, true, false)).toBe(false)
+		expect(Heiki.mukauKa(state, true, true, true)).toBe(true)
+		-- 崩れたら出る。守り切ると働く
+		local deru = nyuryoku(true, true)
+		deru.dekiru = true
+		expect(Heiki.susumu(state, 1, deru, PARAMS)).toEqual({ "Deta" })
+		local hataraita = false
+		for _ = 1, PARAMS.MamoruByo do
+			for _, dekigoto in Heiki.susumu(state, 1, deru, PARAMS) do
+				hataraita = hataraita or dekigoto == "Hataraita"
+			end
+		end
+		expect(hataraita).toBe(true)
+		-- 壊された後の出し直しも、櫓を見る
+		local kowasu = Heiki.new("Seiro")
+		Heiki.susumu(kowasu, 1, deru, PARAMS)
+		expect(Heiki.susumu(kowasu, 1, nyuryoku(true, true, PARAMS.MaxTaikyu), PARAMS)).toEqual({ "Kowasareta" })
+		for _ = 1, PARAMS.DashiNaoshiByo + 3 do
+			expect(Heiki.susumu(kowasu, 1, matsu, PARAMS)).toEqual({})
+		end
+		expect(Heiki.susumu(kowasu, 1, deru, PARAMS)).toEqual({ "Deta" })
+		-- 表の誤り: 崩す兵器の無い櫓を待つ兵器・表に無い櫓
+		expect(Heiki.check(kyotenOf, monOf, danOf)).toEqual({})
 	end
 )

@@ -225,6 +225,7 @@ local KUMI_OF: { [string]: string } = {
 	KariKogaBan1 = "Koga",
 	KariKogaBan2 = "Koga",
 	KariKogaBan3 = "Koga",
+	KariKogaBan4 = "Koga",
 	KariRei = "Iga",
 	KariYui = "Iga",
 	KariAnne = "Iga",

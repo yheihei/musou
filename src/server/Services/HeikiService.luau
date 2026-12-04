@@ -27,6 +27,9 @@
 --   回数だけ重ねた数（Heiki.dashiNaoshiTaiHeisuOf）。出し直した隊は、将が倒れたら残りの兵が敗走する（帳簿の出し直しの決まり）
 --   - 将が生きている隊は、まだ戦場にいるので出し直さない
 --   - 将が倒れて兵だけが残っている隊は、兵器が壊されて待つ間に、残りを敗走で外しておく（出し直す時に同じ部隊 ID を使う）
+-- - 櫓（Heiki.luau の櫓の表。#245 の PM判断 2026-12-03 20:15）は、出撃で灰箱の塔を置く（当たり・接触・空間クエリなし）。
+--   兵器の働き YaguraKuzusu で崩す: 低く暗い残骸に替え、敵軍の軍全体の士気を YaguraShikiSage だけ下げる（ShikiService.sageru。
+--   1 つにつき 1 回）。兵器の欄 yagura の櫓が全部崩れるまで、その兵器は出ない（Heiki.dekiruKa を susumu と mukauKa へ渡す）
 -- - 耐久が減って危ない時（Heiki の Kiki）は、フォルダの Attribute（Heiki.KIKI_ATTRIBUTE）に連番と兵器を書く。クライアント
 --   （HikeiNoticeController）が「<名前>が危ない！ 救援を」の札を出す（守る人物の瀕死と同じ形。新しい Remote は作らない）
 -- - 箱の Model の Attribute に、DisplayName・Jotai・Taikyu・MaxTaikyu・Nokori（残り秒の切り上げ）を書く
@@ -37,6 +40,7 @@
 --   と、出来事の記録を JSON で返す（文字は ASCII だけ）
 -- - SetHeikiTaikyu <兵器 ID> <耐久> で、守っている兵器の耐久を決める（0 で、次に進めた時に壊される）
 -- - DamageHeiki <兵器 ID> <量> で、守っている兵器に、次に進めた時のダメージを足す
+-- - KuzusuYagura <櫓 ID か all> で、櫓を崩す（投石機を働かせずに井楼の番を確かめる）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -75,6 +79,13 @@ local KOWARE_COLOR = Color3.fromRGB(70, 65, 60)
 local OBI_TAKASA = 6
 local OBI_SIZE = Vector2.new(170, 50)
 local OBI_COLOR = Color3.fromRGB(110, 190, 120)
+-- 櫓の灰箱の塔（胴と屋根）の大きさと色、崩れた後の残骸の高さと色
+local YAGURA_SIZE = Vector3.new(12, 30, 12)
+local YAGURA_YANE = Vector3.new(17, 3, 17)
+local YAGURA_COLOR = Color3.fromRGB(120, 100, 80)
+local YAGURA_YANE_COLOR = Color3.fromRGB(60, 60, 70)
+local YAGURA_ZANGAI_TAKASA = 5
+local YAGURA_ZANGAI_COLOR = Color3.fromRGB(55, 50, 48)
 
 type Okimono = {
 	teigi: Heiki.Teigi,
@@ -95,6 +106,10 @@ local kikiKaisu = 0
 -- 出来事の記録（窓口用。出撃ごとに空にする）
 local kiroku: { { at: number, dekigoto: string, id: string } } = {}
 local battleAt: number? = nil
+-- この出撃の櫓（表の順）と、崩れた櫓の ID の集合
+type YaguraOkimono = { teigi: Heiki.Yagura, x: number, z: number, model: Model? }
+local yaguraList: { YaguraOkimono } = {}
+local kuzureta: { [string]: boolean } = {}
 -- 兵器 ID → 壊しに来る隊（配置の heiki がその兵器の、相手の軍の部隊。サービスが読む配置から）と、この出撃の人数
 local taiOf: { [string]: { Haichi.Butai } } = {}
 local partySize: number? = nil
@@ -261,9 +276,96 @@ local function kyotenMikata(okimono: Okimono): boolean
 	return kyoten ~= nil and kyoten.gun == MOCHINUSHI
 end
 
+-- 兵器が出てよいか（欄 yagura の櫓が全部崩れているか）
+local function dekiruKa(okimono: Okimono): boolean
+	return Heiki.dekiruKa(okimono.teigi, kuzureta)
+end
+
 -- 両軍の部隊が、今この兵器の場所へ向かうか（守っている間と、次に進めた時に出る間。Heiki.mukauKa）
 local function mukauKa(okimono: Okimono): boolean
-	return Heiki.mukauKa(okimono.state, DankaiService.imaOf() == okimono.teigi.dan, kyotenMikata(okimono))
+	return Heiki.mukauKa(
+		okimono.state,
+		DankaiService.imaOf() == okimono.teigi.dan,
+		kyotenMikata(okimono),
+		dekiruKa(okimono)
+	)
+end
+
+local function yaguraBuhin(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.Material = Enum.Material.Wood
+	part.Color = color
+	part.Size = size
+	part.CFrame = cframe
+	part.Parent = parent
+	return part
+end
+
+-- 櫓の灰箱の塔を置く（立っている姿か、崩れた残骸）。前の姿は消す
+local function yaguraTsukuru(yagura: YaguraOkimono)
+	local old = yagura.model
+	if old then
+		old:Destroy()
+	end
+	local y = Ground.heightAt(yagura.x, yagura.z) or 0
+	local model = Instance.new("Model")
+	model.Name = yagura.teigi.id
+	model:SetAttribute("DisplayName", yagura.teigi.name)
+	local taoreta = kuzureta[yagura.teigi.id] == true
+	model:SetAttribute("Jotai", if taoreta then "Kuzureta" else "Tatsu")
+	if taoreta then
+		local takasa = YAGURA_ZANGAI_TAKASA
+		local hako = yaguraBuhin(
+			"Hako",
+			Vector3.new(YAGURA_SIZE.X + 4, takasa, YAGURA_SIZE.Z + 4),
+			CFrame.new(yagura.x, y + takasa / 2, yagura.z),
+			YAGURA_ZANGAI_COLOR,
+			model
+		)
+		model.PrimaryPart = hako
+		yaguraBuhin(
+			"Yane",
+			YAGURA_YANE,
+			CFrame.new(yagura.x + 5, y + takasa + 1, yagura.z + 3) * CFrame.Angles(math.rad(24), 0, math.rad(-18)),
+			YAGURA_YANE_COLOR,
+			model
+		)
+	else
+		local hako =
+			yaguraBuhin("Hako", YAGURA_SIZE, CFrame.new(yagura.x, y + YAGURA_SIZE.Y / 2, yagura.z), YAGURA_COLOR, model)
+		model.PrimaryPart = hako
+		yaguraBuhin(
+			"Yane",
+			YAGURA_YANE,
+			CFrame.new(yagura.x, y + YAGURA_SIZE.Y + YAGURA_YANE.Y / 2, yagura.z),
+			YAGURA_YANE_COLOR,
+			model
+		)
+	end
+	model.Parent = folderOf()
+	yagura.model = model
+end
+
+-- 櫓 id を崩す。崩したら true（もう崩れているか、無ければ false）。敵軍の軍全体の士気を下げる
+local function kuzusuYagura(id: string): boolean
+	for _, yagura in yaguraList do
+		if yagura.teigi.id == id and not kuzureta[id] then
+			kuzureta[id] = true
+			yaguraTsukuru(yagura)
+			nokosu("YaguraKuzureta", id)
+			local aite = Gun.opponentOf(MOCHINUSHI)
+			local mae, ato = ShikiService.sageru(aite, Config.Heiki.YaguraShikiSage)
+			nokosu("ShikiSageru", `{aite}:{tostring(mae)}>{tostring(ato)}`)
+			print(`[Heiki] 櫓 {id} が崩れた`)
+			return true
+		end
+	end
+	return false
 end
 
 -- 働いた兵器の働きを、表の順に起こす
@@ -277,6 +379,10 @@ local function hataraku(okimono: Okimono, stage: string)
 			local gun = hataraki.gun :: Gun.Gun
 			local mae, ato = ShikiService.sageru(gun, Heiki.shikiSageOf(stage, teigi.id) or 0)
 			nokosu("ShikiSageru", `{gun}:{tostring(mae)}>{tostring(ato)}`)
+		elseif hataraki.shurui == "YaguraKuzusu" then
+			for _, id in hataraki.yagura or {} do
+				kuzusuYagura(id)
+			end
 		end
 	end
 	local kekka = ShikiService.ageru(MOCHINUSHI, Config.Heiki.ShikiMamotta)
@@ -395,6 +501,7 @@ local function susumeru(dt: number)
 			ban = ima == okimono.teigi.dan,
 			kyotenMikata = kyotenMikata(okimono),
 			damage = damage,
+			dekiru = dekiruKa(okimono),
 		})
 		-- 見た目を先に写してから、働きと士気を起こす（1 件が失敗しても、ほかの兵器を止めない）
 		utsusu(okimono)
@@ -413,6 +520,13 @@ local function clear()
 		kesu(okimono)
 	end
 	table.clear(okimonoList)
+	for _, yagura in yaguraList do
+		if yagura.model then
+			yagura.model:Destroy()
+		end
+	end
+	table.clear(yaguraList)
+	table.clear(kuzureta)
 	table.clear(kiroku)
 	table.clear(taiOf)
 	partySize = nil
@@ -443,6 +557,12 @@ local function onStarted(info: StageService.StartInfo)
 			model = nil,
 			tashi = 0,
 		})
+	end
+	-- 櫓は出撃の時から立っている
+	for _, teigi in Heiki.yaguraListOf(info.stageId) do
+		local yagura: YaguraOkimono = { teigi = teigi, x = chushin.X + teigi.x, z = chushin.Z + teigi.z, model = nil }
+		table.insert(yaguraList, yagura)
+		yaguraTsukuru(yagura)
 	end
 	-- 壊しに来る隊（HoshinService と同じ、出撃した人数ぶんの加勢の上忍を足した配置から）
 	partySize = info.partySize
@@ -512,7 +632,8 @@ local function registerDebugCommands()
 		"",
 		"攻城兵器（#244）ごとの状態（jotai は Machi・Mamoru・Hataraita・Kowasareta・Owari）・耐久・残り秒・出た回数・壊された回数・"
 			.. "働いたか・段の番か・手前の拠点が味方軍か・両軍が兵器へ向かう間か（mukau）・壊しに来る部隊 kogekite と守りに来る"
-			.. "部隊 mamorite（部隊 ID・兵数・兵器までの距離 kyori・交戦 kosen・壊せる距離の内か uchi）と、出来事の記録を JSON で返す",
+			.. "部隊 mamorite（部隊 ID・兵数・兵器までの距離 kyori・交戦 kosen・壊せる距離の内か uchi）と、櫓（#245。yagura。"
+			.. "崩れたか kuzureta）・兵器が出てよいか（dekiru。櫓が残る間は false）と、出来事の記録を JSON で返す",
 		function()
 			local ima = DankaiService.imaOf()
 			local list = {}
@@ -533,6 +654,7 @@ local function registerDebugCommands()
 					ban = ima == okimono.teigi.dan,
 					kyoten = okimono.teigi.kyoten,
 					kyotenMikata = kyotenMikata(okimono),
+					dekiru = dekiruKa(okimono),
 					mukau = mukauKa(okimono),
 					x = round(okimono.x),
 					z = round(okimono.z),
@@ -541,12 +663,37 @@ local function registerDebugCommands()
 					mamorite = marumeru(mamorite),
 				})
 			end
+			local yagura = {}
+			for _, item in yaguraList do
+				table.insert(yagura, {
+					id = item.teigi.id,
+					kuzureta = kuzureta[item.teigi.id] == true,
+					x = round(item.x),
+					z = round(item.z),
+				})
+			end
 			return HttpService:JSONEncode({
 				stage = stageId or StageService.getStage(),
 				ima = ima,
 				heiki = list,
+				yagura = yagura,
 				kiroku = kiroku,
 			})
+		end
+	)
+	DebugCommand.register(
+		"KuzusuYagura",
+		"<櫓 ID か all>",
+		"櫓（#245。Heiki.luau の櫓の表）を崩す（投石機を働かせずに、井楼の番を確かめる）。崩した櫓の ID を「,」でつないで返す。"
+			.. "崩せる櫓が無ければ None",
+		function(id: unknown)
+			local kuzushita = {}
+			for _, yagura in table.clone(yaguraList) do
+				if (id == "all" or id == yagura.teigi.id) and kuzusuYagura(yagura.teigi.id) then
+					table.insert(kuzushita, yagura.teigi.id)
+				end
+			end
+			return if #kuzushita > 0 then table.concat(kuzushita, ",") else "None"
 		end
 	)
 	DebugCommand.register(

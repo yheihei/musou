@@ -36,11 +36,24 @@ local Config = require("./Config")
 export type Params = Config.HeikiSection
 
 export type Hataraki = {
-	shurui: "MonAkeru" | "ShikiSageru",
+	shurui: "MonAkeru" | "ShikiSageru" | "YaguraKuzusu",
 	-- MonAkeru: 門 ID
 	mon: string?,
 	-- ShikiSageru: 士気を下げる軍
 	gun: ("Mikatagun" | "Tekigun")?,
+	-- YaguraKuzusu: 崩す櫓の ID（そのステージの櫓の表。1 つ以上。#245）
+	yagura: { string }?,
+}
+
+-- 櫓（壊せる置物。#245 の PM判断 2026-12-03 20:15）。兵器の働き YaguraKuzusu で崩れる。崩れると、櫓を持つ軍（兵器を壊しに
+-- 来る側）の軍全体の士気が Config.luau の Heiki 節の YaguraShikiSage だけ下がる。兵器の欄 yagura に書くと、その櫓が全部
+-- 崩れるまで兵器は出ない。櫓は見た目だけで、当たりも攻撃も無い（味方を射る矢は後の作業）
+export type Yagura = {
+	id: string,
+	name: string,
+	-- 置く場所（区画の中心から。x は東、z は南が +）
+	x: number,
+	z: number,
 }
 
 export type Teigi = {
@@ -55,6 +68,8 @@ export type Teigi = {
 	x: number,
 	z: number,
 	hataraki: { Hataraki },
+	-- この櫓（そのステージの櫓の表の ID）が全部崩れるまで出ない（#245）。省くと、段の番と手前の拠点だけで出る
+	yagura: { string }?,
 }
 
 -- Machi はまだ出ていない（段の番か手前の拠点を待っている）、Mamoru は出ていて守っている、Hataraita は働いた、
@@ -82,6 +97,8 @@ export type Nyuryoku = {
 	kyotenMikata: boolean,
 	-- この間に受けたダメージ
 	damage: number,
+	-- 出てよいか（兵器の欄 yagura の櫓が全部崩れているか。Heiki.dekiruKa）。省くと出てよい
+	dekiru: boolean?,
 }
 
 -- Deta は出た（出し直しも）、Hataraita は働いた、Kowasareta は壊された、Kiki は耐久が減って危ない、Owari は片付けた
@@ -108,7 +125,11 @@ local definitions: { [string]: { Teigi } } = {
 			kyoten = "NishiTake",
 			x = -235,
 			z = 260,
-			hataraki = { { shurui = "MonAkeru", mon = "KarameteMon" } },
+			-- 搦手門を破り、二の丸の櫓 2 つを崩す（#245。櫓が残る間は井楼を出せない）
+			hataraki = {
+				{ shurui = "MonAkeru", mon = "KarameteMon" },
+				{ shurui = "YaguraKuzusu", yagura = { "NinoYaguraNishi", "NinoYaguraHigashi" } },
+			},
 		},
 		{
 			id = "Shosha",
@@ -131,10 +152,48 @@ local definitions: { [string]: { Teigi } } = {
 				{ shurui = "MonAkeru", mon = "SuiMon" },
 			},
 		},
+		-- 5 段（二の丸）の頭の井楼（#245 の PM判断 2026-12-03 20:15）。二の丸門（区画の中心から 0,-155）の外側（南）55 の所に
+		-- 出る。手前の拠点は大手曲輪。二の丸の櫓 2 つが崩れるまで出ない。守り切ると二の丸門が開く
+		{
+			id = "Seiro",
+			name = "井楼",
+			dan = "Ninomaru",
+			kyoten = "OteKuruwa",
+			x = 0,
+			z = -100,
+			hataraki = { { shurui = "MonAkeru", mon = "NinomaruMon" } },
+			yagura = { "NinoYaguraNishi", "NinoYaguraHigashi" },
+		},
 	},
 }
 
 Heiki.definitions = definitions
+
+-- 櫓の表。伊賀3 は二の丸の線（二の丸門の東西）の 2 つ。場所は docs/map/iga-3.md の図の 227,337・573,337 を、区画の中心からの
+-- 位置（x = 図の x − 400、z = 図の y − 500）へ直したもの
+local yaguraDefinitions: { [string]: { Yagura } } = {
+	Iga3 = {
+		{ id = "NinoYaguraNishi", name = "二の丸の西の櫓", x = -173, z = -163 },
+		{ id = "NinoYaguraHigashi", name = "二の丸の東の櫓", x = 173, z = -163 },
+	},
+}
+
+Heiki.yaguraDefinitions = yaguraDefinitions
+
+-- ステージ stageId の櫓の表。無いステージは空
+function Heiki.yaguraListOf(stageId: string?): { Yagura }
+	return if stageId then yaguraDefinitions[stageId] or {} else {}
+end
+
+-- 兵器 teigi が出てよいか（欄 yagura の櫓が全部崩れているか。kuzureta は崩れた櫓の ID の集合）。欄が無ければ出てよい
+function Heiki.dekiruKa(teigi: Teigi, kuzureta: { [string]: boolean }): boolean
+	for _, id in teigi.yagura or {} do
+		if not kuzureta[id] then
+			return false
+		end
+	end
+	return true
+end
 
 -- ステージ stageId の兵器の表。無いステージは空
 function Heiki.listOf(stageId: string?): { Teigi }
@@ -204,7 +263,7 @@ function Heiki.susumu(state: State, dt: number, nyuryoku: Nyuryoku, params: Para
 		return dekigoto
 	end
 	if jotai == "Machi" then
-		if nyuryoku.kyotenMikata then
+		if nyuryoku.kyotenMikata and nyuryoku.dekiru ~= false then
 			dasu(state, p)
 			table.insert(dekigoto, "Deta")
 		end
@@ -235,7 +294,7 @@ function Heiki.susumu(state: State, dt: number, nyuryoku: Nyuryoku, params: Para
 	elseif jotai == "Kowasareta" then
 		local nokori = state.nokori - dt
 		state.nokori = if nokori > 0 then nokori else 0
-		if nokori <= 0 and nyuryoku.kyotenMikata then
+		if nokori <= 0 and nyuryoku.kyotenMikata and nyuryoku.dekiru ~= false then
 			dasu(state, p)
 			table.insert(dekigoto, "Deta")
 		end
@@ -302,12 +361,12 @@ end
 
 -- 壊しに来る部隊と守りに来る部隊が、今その兵器の場所へ向かうか。守っている間と、次に進めた時に出る間（まだ出ていないか、
 -- 出し直しの秒が尽きていて、段の番で、手前の拠点が味方軍のもの）。出る 1 回前から向かわせるので、段の効果で出た隊が、
--- 兵器の出る前の判断で手前の拠点へ歩き出さない。ban と kyotenMikata は susumu に渡すのと同じ値
-function Heiki.mukauKa(state: State, ban: boolean, kyotenMikata: boolean): boolean
+-- 兵器の出る前の判断で手前の拠点へ歩き出さない。ban・kyotenMikata・dekiru は susumu に渡すのと同じ値（dekiru は省くと出てよい）
+function Heiki.mukauKa(state: State, ban: boolean, kyotenMikata: boolean, dekiru: boolean?): boolean
 	if state.jotai == "Mamoru" then
 		return true
 	end
-	if not ban or not kyotenMikata then
+	if not ban or not kyotenMikata or dekiru == false then
 		return false
 	end
 	return state.jotai == "Machi" or (state.jotai == "Kowasareta" and state.nokori <= 0)
@@ -378,8 +437,36 @@ function Heiki.check(
 			table.insert(problems, `{stageId} の配置か段階の目標が無い`)
 			continue
 		end
+		local yaguraIds: { [string]: boolean } = {}
+		for _, yagura in yaguraDefinitions[stageId] or {} do
+			if yaguraIds[yagura.id] then
+				table.insert(problems, `{stageId} の櫓 {yagura.id} が2つある`)
+			end
+			yaguraIds[yagura.id] = true
+			if yagura.name == "" then
+				table.insert(problems, `{stageId} の櫓 {yagura.id} の名前が無い`)
+			end
+		end
+		local kuzusu: { [string]: boolean } = {}
+		for _, teigi in definitions[stageId] do
+			for _, hataraki in teigi.hataraki do
+				if hataraki.shurui == "YaguraKuzusu" then
+					for _, id in hataraki.yagura or {} do
+						kuzusu[id] = true
+					end
+				end
+			end
+		end
 		local ids: { [string]: boolean } = {}
 		for _, teigi in definitions[stageId] do
+			for _, id in teigi.yagura or {} do
+				if not yaguraIds[id] then
+					table.insert(problems, `{stageId} の兵器 {teigi.id} の櫓 {id} が櫓の表に無い`)
+				elseif not kuzusu[id] then
+					-- 崩す兵器が無い櫓を待つ兵器は、出られない
+					table.insert(problems, `{stageId} の兵器 {teigi.id} の櫓 {id} を崩す兵器が無い`)
+				end
+			end
 			if ids[teigi.id] then
 				table.insert(problems, `{stageId} の兵器 {teigi.id} が2つある`)
 			end
@@ -410,6 +497,19 @@ function Heiki.check(
 							problems,
 							`{stageId} の兵器 {teigi.id} の士気の量が Config.Heiki.HatarakiShikiSage の {stageId} に無い`
 						)
+					end
+				elseif hataraki.shurui == "YaguraKuzusu" then
+					local list = hataraki.yagura or {}
+					if #list == 0 then
+						table.insert(problems, `{stageId} の兵器 {teigi.id} の崩す櫓が無い`)
+					end
+					for _, id in list do
+						if not yaguraIds[id] then
+							table.insert(
+								problems,
+								`{stageId} の兵器 {teigi.id} の崩す櫓 {id} が櫓の表に無い`
+							)
+						end
 					end
 				else
 					table.insert(

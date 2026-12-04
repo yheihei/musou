@@ -362,6 +362,7 @@ local definitions: { [string]: Stage } = {
 			"KariKogaBan1",
 			"KariKogaBan2",
 			"KariKogaBan3",
+			"KariKogaBan4",
 		},
 		kukaku = "Iga3",
 		eventScenes = {},

@@ -898,6 +898,19 @@ definitions.Iga3 = {
 			heiki = "Hiyadai",
 			deruZure = { x = -2, z = -13 },
 		},
+		-- 5 段の井楼を壊しに来る隊（#245。二の丸番。後のイズナの仮の隊）。3 曲輪を落としたら（4 段が済んだら）、閉じた二の丸門の
+		-- 外側（南）の、井楼から門の口の方へ 25 寄った所（区画の中心から 0,-125）に出る。門が閉じたままでも井楼に届く
+		{
+			id = "TekiBan4",
+			gun = "Tekigun",
+			jonin = "KariKogaBan4",
+			hoshin = "Koryaku",
+			kyoten = "OteKuruwa",
+			machi = true,
+			saikiNashi = true,
+			heiki = "Seiro",
+			deruZure = { x = 0, z = -115 },
+		},
 	},
 	shikenMejirushi = {
 		kukakuSizeX = 800,
