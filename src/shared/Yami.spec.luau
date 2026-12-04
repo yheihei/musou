@@ -111,3 +111,23 @@ test(
 		expect(DEF.Jibun.Todoku >= 20 and DEF.Jibun.Hikari > 0).toBe(true)
 	end
 )
+
+test(
+	"天守の光の柱と将へ注ぐ帯（#305）: 闇が無い時は見えず、いちばん濃い時に表の透明度。柱は空へ高く、帯は将の頭上へ",
+	function()
+		local hashira0, obi0 = Yami.hashiraOf(DEF, 0)
+		expect(hashira0).toBe(1)
+		expect(obi0).toBe(1)
+		local hashira1, obi1 = Yami.hashiraOf(DEF, 1)
+		expect(math.abs(hashira1 - DEF.Tenshu.Hashira.Tomei) < 1e-9).toBe(true)
+		expect(math.abs(obi1 - DEF.Tenshu.Obi.Tomei) < 1e-9).toBe(true)
+		local hashiraHan = Yami.hashiraOf(DEF, 0.5)
+		expect(hashiraHan > hashira1 and hashiraHan < 1).toBe(true)
+		-- 濃さは 0〜1 に丸める
+		expect(math.abs((Yami.hashiraOf(DEF, 2)) - DEF.Tenshu.Hashira.Tomei) < 1e-9).toBe(true)
+		-- 柱は本丸のどこからでも空に見える高さ（闇の届く距離より高い）。帯は将の頭より上で、将の側が細い
+		expect(DEF.Tenshu.Hashira.Takasa > DEF.Todoku).toBe(true)
+		expect(DEF.Tenshu.Obi.Takasa > 10).toBe(true)
+		expect(DEF.Tenshu.Obi.SakiHaba < DEF.Tenshu.Obi.MotoHaba).toBe(true)
+	end
+)

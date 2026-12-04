@@ -1331,7 +1331,17 @@ export type YamiMitameDef = {
 	Todoku: number,
 	HerasuBai: number,
 	Jibun: { Iro: { number }, Hikari: number, Todoku: number },
-	Tenshu: { Iro: { number }, Nuri: number, Hikari: number, Todoku: number },
+	Tenshu: {
+		Iro: { number },
+		Nuri: number,
+		Hikari: number,
+		Todoku: number,
+		-- 天守の上から空へ立つ光の柱（#305）。Takasa は高さ、Haba は根元の幅、Tomei はいちばん濃い時の透明度
+		Hashira: { Takasa: number, Haba: number, Tomei: number },
+		-- 天守の上から、闇にしている将の頭上へ注ぐ光の帯（#305。将のそばで戦う本人の通常のカメラに必ず入る）。Takasa は将の
+		-- 足もとからの高さ、MotoHaba・SakiHaba は天守の側と将の側の幅、Tomei はいちばん濃い時の透明度
+		Obi: { Takasa: number, MotoHaba: number, SakiHaba: number, Tomei: number },
+	},
 }
 
 -- 地面から噴き上がる衝撃の見た目（#108）。判定は変わらない。Takasa は板の伸びる高さ、Kankaku は板の間隔の目安、Kazu は列ごとの板の数の上限、
@@ -8640,16 +8650,28 @@ local Config: Config = {
 		-- （値は見た目の仮。本人が遊んで直す）
 		YamiMitame = {
 			Iro = { 150, 120, 215 },
-			Akarusa = -0.3,
-			Kontorasuto = 0.2,
+			-- 明るさ −0.3・コントラスト 0.2 では、普段の戦い（下忍と味方の将がいる本丸）で、壁と自分の明かりの外の体が黒く
+			-- つぶれて輪郭が読めなかった（#305 の Studio 2026-12-05）。色を掛けて暗くするのは残し、つぶれない値へ
+			Akarusa = -0.16,
+			Kontorasuto = 0.1,
 			Azayaka = -0.45,
 			Nobi = 1.6,
 			Modori = 1.2,
 			YameModori = 0.5,
 			Todoku = 140,
 			HerasuBai = 0.5,
-			Jibun = { Iro = { 225, 205, 255 }, Hikari = 1.4, Todoku = 30 },
-			Tenshu = { Iro = { 170, 90, 255 }, Nuri = 0.35, Hikari = 6, Todoku = 60 },
+			-- 自分の周りの明かりは、足もとの予兆の円（半径 20 前後）とそばの下忍・味方の将まで届かせる（#305。前は 1.4・30）
+			Jibun = { Iro = { 225, 205, 255 }, Hikari = 2.2, Todoku = 44 },
+			-- 天守の光は、塗りと明かりだけでは北向きの通常のカメラの端に写るだけだった（#299 の画）。天守の上から空へ立つ柱
+			-- （Hashira）と、天守から闇にしている将の頭上へ注ぐ帯（Obi）を足す（#305。値は見た目の仮）
+			Tenshu = {
+				Iro = { 170, 90, 255 },
+				Nuri = 0.35,
+				Hikari = 6,
+				Todoku = 60,
+				Hashira = { Takasa = 320, Haba = 16, Tomei = 0.25 },
+				Obi = { Takasa = 26, MotoHaba = 14, SakiHaba = 5, Tomei = 0.3 },
+			},
 		},
 		-- 結の花吹雪の見た目（#208 の本人の依頼 2026-11-29「扇子をつかって花吹雪で攻撃する感じ。範囲大きめで」）。判定の扇形・輪の
 		-- 端まで、花びらが舞って落ちる。値は見た目の仮で、判定には関係しない。

@@ -46,4 +46,10 @@ function Yami.tenshuOf(def: Def, omo: number): (number, number)
 	return 1 - (1 - def.Tenshu.Nuri) * w, def.Tenshu.Hikari * w
 end
 
+-- 濃さ omo のときの、天守の光の柱と、将へ注ぐ光の帯の透明度（#305。0 で見えない 1、いちばん濃い時にそれぞれの Tomei）
+function Yami.hashiraOf(def: Def, omo: number): (number, number)
+	local w = math.clamp(omo, 0, 1)
+	return 1 - (1 - def.Tenshu.Hashira.Tomei) * w, 1 - (1 - def.Tenshu.Obi.Tomei) * w
+end
+
 return Yami

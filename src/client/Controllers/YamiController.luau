@@ -10,6 +10,9 @@
 -- - 闇の間、自分のキャラクターに明かり（PointLight。KataYamiAkari）を付け、足もとと予兆を見失わないようにする
 -- - 闇の間、そのステージの区画の城の天守（workspace.Stages.<区画>.Shiro.Tenshu。城の無い区画では何もしない）を紫に光らせる
 --   （Highlight と PointLight。どちらも自分の画面だけ）
+-- - 天守の上から空へ光の柱を立て、天守の上から闇にしている将の頭上へ光の帯を注ぐ（#305。Beam。塗りと明かりだけでは、
+--   北向きの通常のカメラの端に写るだけで、本丸の戦いの中で気づけなかった。帯は将のそばに届くので、将と戦っている本人の
+--   画面に必ず入る）。値は Config.luau の Kata 節の YamiMitame の Tenshu の Hashira・Obi、濃さは Yami.hashiraOf
 -- - 型がやめられたら・個体から離れたら、YameModori 秒で戻す
 -- - 画面が描かれていない間も値が進むよう Heartbeat で動かす。確かめるときは Lighting.KataYami の Enabled と Brightness、
 --   workspace.KataYamiTenshu の有無を読む
@@ -39,7 +42,17 @@ local effect: ColorCorrectionEffect? = nil
 -- 自分の周りの明かり
 local akari: PointLight? = nil
 -- 天守の光（光らせている天守・塗り・明かりを置く部品）
-local tenshu: { model: Model, nuri: Highlight, moto: Part, hikari: PointLight }? = nil
+local tenshu: {
+	model: Model,
+	nuri: Highlight,
+	moto: Part,
+	hikari: PointLight,
+	hashira: Beam,
+	obi: Beam,
+	-- 帯の先（闇にしている将の頭上へ動かす）
+	saki: Attachment,
+}? =
+	nil
 -- 今、闇にしているステージ（天守を探す区画）
 local imaStage: Stages.Stage? = nil
 
@@ -47,18 +60,43 @@ local function iroOf(rgb: { number }): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 end
 
--- いちばん濃い闇の目標と、そのステージ
-local function mokuhyoOf(): (number, Stages.Stage?)
+local function hikariNoObi(
+	name: string,
+	moto: Attachment,
+	saki: Attachment,
+	haba0: number,
+	haba1: number,
+	parent: Instance
+): Beam
+	local beam = Instance.new("Beam")
+	beam.Name = name
+	beam.Attachment0 = moto
+	beam.Attachment1 = saki
+	beam.FaceCamera = true
+	beam.Width0 = haba0
+	beam.Width1 = haba1
+	beam.Color = ColorSequence.new(iroOf(Config.Kata.YamiMitame.Tenshu.Iro))
+	beam.LightEmission = 1
+	beam.LightInfluence = 0
+	beam.Segments = 1
+	beam.Transparency = NumberSequence.new(1)
+	beam.Parent = parent
+	return beam
+end
+
+-- いちばん濃い闇の目標と、そのステージ、闇にしている将の足もとの位置
+local function mokuhyoOf(): (number, Stages.Stage?, Vector3?)
 	local folder = workspace:FindFirstChild(FOLDER_NAME)
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not folder or not root then
-		return 0, nil
+		return 0, nil, nil
 	end
 	local def = Config.Kata.YamiMitame
 	local serverNow = workspace:GetServerTimeNow()
 	local mokuhyo = 0
 	local doko: Stages.Stage? = nil
+	local sho: Vector3? = nil
 	for _, child in folder:GetChildren() do
 		local at = child:GetAttribute(Kusari.AT)
 		local kataId = child:GetAttribute(Kusari.KATA)
@@ -80,9 +118,10 @@ local function mokuhyoOf(): (number, Stages.Stage?)
 		if omo > mokuhyo then
 			mokuhyo = omo
 			doko = stage
+			sho = moto.Position
 		end
 	end
-	return mokuhyo, doko
+	return mokuhyo, doko, sho
 end
 
 local function tenshuWoKesu()
@@ -94,8 +133,9 @@ local function tenshuWoKesu()
 	end
 end
 
--- ステージ stage の区画の城の天守を、濃さ omo で光らせる（城か天守が無ければ何もしない）
-local function tenshuWoHikaraseru(stage: Stages.Stage, omo: number)
+-- ステージ stage の区画の城の天守を、濃さ omo で光らせる（城か天守が無ければ何もしない）。sho は闇にしている将の足もとの
+-- 位置（分かる間だけ。光の帯の先をその頭上へ動かす）
+local function tenshuWoHikaraseru(stage: Stages.Stage, omo: number, sho: Vector3?)
 	local def = Config.Kata.YamiMitame
 	local current = tenshu
 	if not current or not current.model:IsDescendantOf(workspace) then
@@ -134,13 +174,45 @@ local function tenshuWoHikaraseru(stage: Stages.Stage, omo: number)
 		nuri.FillTransparency = 1
 		nuri.OutlineTransparency = 1
 		nuri.Parent = moto
-		current = { model = model, nuri = nuri, moto = moto, hikari = hikari }
+		-- 光の柱（天守の屋根の上から空へ）と、将へ注ぐ光の帯（#305）。Attachment は moto（向きを回さない部品）の下に置く
+		moto.CFrame = CFrame.new(moto.Position)
+		local ue = Instance.new("Attachment")
+		ue.Name = "Ue"
+		ue.Position = Vector3.new(0, size.Y / 4, 0)
+		ue.Parent = moto
+		local sora = Instance.new("Attachment")
+		sora.Name = "Sora"
+		sora.Position = Vector3.new(0, size.Y / 4 + def.Tenshu.Hashira.Takasa, 0)
+		sora.Parent = moto
+		local saki = Instance.new("Attachment")
+		saki.Name = "Saki"
+		saki.Position = ue.Position
+		saki.Parent = moto
+		local hashira = hikariNoObi("Hashira", ue, sora, def.Tenshu.Hashira.Haba, def.Tenshu.Hashira.Haba / 4, moto)
+		local obi = hikariNoObi("Obi", ue, saki, def.Tenshu.Obi.MotoHaba, def.Tenshu.Obi.SakiHaba, moto)
+		current = {
+			model = model,
+			nuri = nuri,
+			moto = moto,
+			hikari = hikari,
+			hashira = hashira,
+			obi = obi,
+			saki = saki,
+		}
 		tenshu = current
 	end
 	local nuriToumei, akarusa = Yami.tenshuOf(def, omo)
 	current.nuri.FillTransparency = nuriToumei
 	current.nuri.OutlineTransparency = math.clamp(1 - omo, 0, 1)
 	current.hikari.Brightness = akarusa
+	local hashiraToumei, obiToumei = Yami.hashiraOf(def, omo)
+	current.hashira.Transparency = NumberSequence.new(hashiraToumei, 1)
+	if sho then
+		current.saki.WorldPosition = sho + Vector3.new(0, def.Tenshu.Obi.Takasa, 0)
+	end
+	current.obi.Transparency = NumberSequence.new(obiToumei)
+	-- 確かめる用（濃さと、帯の先が将の頭上にあるか）
+	current.moto:SetAttribute("Omo", math.round(omo * 100) / 100)
 end
 
 -- 自分のキャラクターの周りの明かりを、濃さ omo に合わせる（0 なら外す）
@@ -174,7 +246,7 @@ end
 
 local function step(dt: number)
 	local def = Config.Kata.YamiMitame
-	local mokuhyo, stage = mokuhyoOf()
+	local mokuhyo, stage, sho = mokuhyoOf()
 	if stage then
 		imaStage = stage
 	end
@@ -200,7 +272,7 @@ local function step(dt: number)
 	akariWoAwaseru(ima)
 	local doko = imaStage
 	if ima > 0 and doko then
-		tenshuWoHikaraseru(doko, ima)
+		tenshuWoHikaraseru(doko, ima, sho)
 	else
 		tenshuWoKesu()
 		imaStage = nil
