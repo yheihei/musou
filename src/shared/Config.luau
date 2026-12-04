@@ -2042,6 +2042,7 @@ export type HeikiSection = {
 	Interval: number,
 	MamoruByo: number,
 	DashiNaoshiByo: number,
+	DashiNaoshiTaiRate: number,
 	MaxTaikyu: number,
 	KogekiKyori: number,
 	DamagePerHei: number,
@@ -8988,6 +8989,9 @@ local Config: Config = {
 		Interval = 1, -- 兵器を進める間隔（秒。ダメージと残り秒をこの間隔で数える）
 		MamoruByo = 60, -- 出てからこの秒数だけ耐久が残れば働く（本文「約 60 秒守り切ると働く」）
 		DashiNaoshiByo = 60, -- 壊されてから、同じ場所へ出し直すまでの秒（本文「約 60 秒後に出し直して守り直す」）
+		-- 兵器を出し直した時に、壊しに来る隊を出し直す兵数の倍率（配置の兵数に、壊された回数だけ重ねて掛ける。1 回目 0.6、
+		-- 2 回目 0.36。#267 の PM判断 2026-12-04 09:15。仮の値）
+		DashiNaoshiTaiRate = 0.6,
 		MaxTaikyu = 1000, -- 出た時の耐久
 		-- 壊しに来る部隊が、兵器からこの距離（スタッド）以内にいればダメージを与える
 		KogekiKyori = 30,

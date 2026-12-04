@@ -20,6 +20,13 @@
 --   ShikiMamotta だけ上げ（ShikiService.ageru。「味方の士気が上昇！」の知らせ）、DankaiService.heikiHataraita で段の条件
 --   （HeikiZenin）へ知らせる。門を先に開けてから段へ知らせる
 -- - 壊されたら、敵軍の士気を ShikiKowasareta だけ上げる（「敵の士気が上昇！」の知らせ）
+-- - 壊された兵器を出し直した時に、壊しに来る隊（配置の heiki がこの兵器の部隊）も出し直す（#267 の PM判断 2026-12-04 09:15。
+--   前は、隊が尽きていて守り直しが 60 秒待つだけになった）。入口は無限の追手（#212。OiteMugenService）と同じ出し直し:
+--   GundanService.dashinaosu で帳簿を健在へ戻し、配置の拠点 + 出る場所のずれ（deruZure）に同じ部隊 ID の部隊を作り、
+--   JoninService.saiki と setButai で将を体力いっぱいで戻して率いさせる。兵数は配置の兵数 × DashiNaoshiTaiRate を壊された
+--   回数だけ重ねた数（Heiki.dashiNaoshiTaiHeisuOf）。出し直した隊は、将が倒れたら残りの兵が敗走する（帳簿の出し直しの決まり）
+--   - 将が生きている隊は、まだ戦場にいるので出し直さない
+--   - 将が倒れて兵だけが残っている隊は、兵器が壊されて待つ間に、残りを敗走で外しておく（出し直す時に同じ部隊 ID を使う）
 -- - 耐久が減って危ない時（Heiki の Kiki）は、フォルダの Attribute（Heiki.KIKI_ATTRIBUTE）に連番と兵器を書く。クライアント
 --   （HikeiNoticeController）が「<名前>が危ない！ 救援を」の札を出す（守る人物の瀕死と同じ形。新しい Remote は作らない）
 -- - 箱の Model の Attribute に、DisplayName・Jotai・Taikyu・MaxTaikyu・Nokori（残り秒の切り上げ）を書く
@@ -38,13 +45,18 @@ local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Heiki = require(ReplicatedStorage.Shared.Heiki)
+local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local DankaiService = require(script.Parent.DankaiService)
+local GundanService = require(script.Parent.GundanService)
 local HoshinService = require(script.Parent.HoshinService)
+local JoninService = require(script.Parent.JoninService)
 local KukakuService = require(script.Parent.KukakuService)
 local KyotenService = require(script.Parent.KyotenService)
 local MonService = require(script.Parent.MonService)
@@ -83,6 +95,9 @@ local kikiKaisu = 0
 -- 出来事の記録（窓口用。出撃ごとに空にする）
 local kiroku: { { at: number, dekigoto: string, id: string } } = {}
 local battleAt: number? = nil
+-- 兵器 ID → 壊しに来る隊（配置の heiki がその兵器の、相手の軍の部隊。サービスが読む配置から）と、この出撃の人数
+local taiOf: { [string]: { Haichi.Butai } } = {}
+local partySize: number? = nil
 
 local function folderOf(): Folder
 	local folder = workspace:FindFirstChild(Heiki.FOLDER)
@@ -269,10 +284,76 @@ local function hataraku(okimono: Okimono, stage: string)
 	DankaiService.heikiHataraita(teigi.id)
 end
 
+-- 壊しに来る隊 entry の、兵器を出し直す時の扱い（Heiki.taiHandanOf）
+local function taiHandan(entry: Haichi.Butai): Heiki.TaiHandan
+	local jonin = if entry.jonin then JoninService.get(entry.jonin) else nil
+	return Heiki.taiHandanOf({
+		joninAru = jonin ~= nil,
+		shuryo = jonin ~= nil and jonin.shuryo,
+		taoreta = jonin ~= nil and Jonin.isDefeated(jonin),
+		butaiAru = ButaiService.get(entry.id) ~= nil,
+		taijo = GundanService.jotaiOf(entry.id) == "Taijo",
+	})
+end
+
+-- 壊されて出し直しを待つ兵器の、将が倒れて兵だけが残っている隊を、敗走で外す（出し直す時に同じ部隊 ID を使えるようにする）
+local function katazukeruTai(okimono: Okimono)
+	for _, entry in taiOf[okimono.teigi.id] or {} do
+		if taiHandan(entry) == "Katazuke" and GundanService.haisoSaseru(entry.id) > 0 then
+			nokosu("TaiKatazuke", entry.id)
+		end
+	end
+end
+
+-- 出し直した兵器へ、壊しに来る隊を出し直す（冒頭の説明）
+local function dashinaosuTai(okimono: Okimono, stage: string)
+	local kaisu = okimono.state.kowasareta
+	for _, entry in taiOf[okimono.teigi.id] or {} do
+		local handan = taiHandan(entry)
+		local joninId = entry.jonin
+		local center = ButaiService.kyotenPosition(entry.kyoten)
+		local moto = Haichi.heisuOf(stage, entry.id, partySize)
+		local heisu = if moto then Heiki.dashiNaoshiTaiHeisuOf(moto, kaisu) else 0
+		if handan ~= "Dasu" or not joninId or not center or heisu <= 0 then
+			nokosu(`Tai{handan}`, entry.id)
+			continue
+		end
+		if not GundanService.dashinaosu(entry.id, heisu) then
+			nokosu("TaiShippai", `{entry.id}:chobo`)
+			continue
+		end
+		local zure = entry.deruZure
+		local butai = ButaiService.add({
+			id = entry.id,
+			gun = entry.gun,
+			heisu = heisu,
+			position = { x = center.x + (if zure then zure.x else 0), z = center.z + (if zure then zure.z else 0) },
+			jonin = joninId,
+			kyoten = entry.kyoten,
+		})
+		if not butai then
+			-- 同じ ID の部隊がいないことは先に確かめてあるので、起きないはず（帳簿だけ健在の軍団が残る。DumpGundan の問題に出る）
+			nokosu("TaiShippai", `{entry.id}:butai`)
+			warn(`[Heiki] 壊しに来る隊 {entry.id} を作れなかった`)
+			continue
+		end
+		JoninService.saiki(joninId, entry.kyoten, { x = butai.position.x, z = butai.position.z }, 1)
+		JoninService.setButai(joninId, entry.id)
+		nokosu("TaiDashinaoshi", `{entry.id}:{heisu}`)
+		print(
+			`[Heiki] {stage} の兵器 {okimono.teigi.id} を壊しに来る隊 {entry.id} を兵 {heisu} で出し直した（{kaisu} 回目）`
+		)
+	end
+end
+
 local function okosu(okimono: Okimono, dekigoto: Heiki.Dekigoto, stage: string)
 	local id = okimono.teigi.id
 	nokosu(dekigoto, id)
-	if dekigoto == "Hataraita" then
+	if dekigoto == "Deta" then
+		if okimono.state.kowasareta > 0 then
+			dashinaosuTai(okimono, stage)
+		end
+	elseif dekigoto == "Hataraita" then
 		print(`[Heiki] {stage} の兵器 {id} が働いた`)
 		hataraku(okimono, stage)
 	elseif dekigoto == "Kowasareta" then
@@ -304,6 +385,11 @@ local function susumeru(dt: number)
 		if state.jotai == "Mamoru" then
 			local kogekite = kakawariOf(okimono)
 			damage += Heiki.damageOf(kogekite, dt)
+		elseif state.jotai == "Kowasareta" then
+			local ok, problem = pcall(katazukeruTai, okimono)
+			if not ok then
+				warn(`[Heiki] 兵器 {okimono.teigi.id} の隊の片付けが失敗した: {problem}`)
+			end
 		end
 		local dekigotoList = Heiki.susumu(state, dt, {
 			ban = ima == okimono.teigi.dan,
@@ -328,6 +414,8 @@ local function clear()
 	end
 	table.clear(okimonoList)
 	table.clear(kiroku)
+	table.clear(taiOf)
+	partySize = nil
 	stageId = nil
 	battleAt = nil
 end
@@ -355,6 +443,17 @@ local function onStarted(info: StageService.StartInfo)
 			model = nil,
 			tashi = 0,
 		})
+	end
+	-- 壊しに来る隊（HoshinService と同じ、出撃した人数ぶんの加勢の上忍を足した配置から）
+	partySize = info.partySize
+	local haichi = KaseiJonin.haichiOfStage(info.stageId, info.partySize)
+	for _, butai in if haichi then haichi.butai else {} do
+		local heikiId = butai.heiki
+		if heikiId and butai.gun ~= MOCHINUSHI then
+			local tai = taiOf[heikiId] or {}
+			table.insert(tai, butai)
+			taiOf[heikiId] = tai
+		end
 	end
 end
 

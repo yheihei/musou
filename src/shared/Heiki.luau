@@ -266,6 +266,40 @@ function Heiki.damageOf(list: { Kogekite }, dt: number, params: Params?): number
 	return heisu * p.DamagePerHei * dt
 end
 
+-- 兵器を出し直した時に、壊しに来る隊を出し直す兵数（#267）。moto は配置の兵数、kaisu はその兵器が壊された回数（1 回目の
+-- 出し直しで 1）。倍率を回数だけ重ねて掛け、四捨五入する（1 人は残す）。壊されていなければ（kaisu が 0 以下）配置の兵数
+function Heiki.dashiNaoshiTaiHeisuOf(moto: number, kaisu: number, params: Params?): number
+	local p = params or Config.Heiki
+	if moto <= 0 then
+		return 0
+	end
+	if kaisu <= 0 then
+		return moto
+	end
+	return math.max(math.floor(moto * p.DashiNaoshiTaiRate ^ kaisu + 0.5), 1)
+end
+
+-- 壊しに来る隊の今の様子から、兵器を出し直す時にその隊をどうするか（#267）
+-- - Nashi: 将がいないか首領（出し直さない）
+-- - Iru: 将が生きている（隊はまだ戦場にいる。出し直さない）
+-- - Katazuke: 将が倒れて兵だけが残っている（残りを敗走で外す。外した回は出し直さない。同じ部隊 ID を、外した部隊の個体が
+--   消える前に使い直さない。無限の追手 #212 と同じ決まり）
+-- - Dasu: 将が倒れて軍団が退場している（同じ部隊 ID・同じ将で出し直す）
+export type TaiYosu = { joninAru: boolean, shuryo: boolean, taoreta: boolean, butaiAru: boolean, taijo: boolean }
+export type TaiHandan = "Nashi" | "Iru" | "Katazuke" | "Dasu"
+function Heiki.taiHandanOf(yosu: TaiYosu): TaiHandan
+	if not yosu.joninAru or yosu.shuryo then
+		return "Nashi"
+	end
+	if not yosu.taoreta then
+		return "Iru"
+	end
+	if yosu.butaiAru or not yosu.taijo then
+		return "Katazuke"
+	end
+	return "Dasu"
+end
+
 -- 壊しに来る部隊と守りに来る部隊が、今その兵器の場所へ向かうか。守っている間と、次に進めた時に出る間（まだ出ていないか、
 -- 出し直しの秒が尽きていて、段の番で、手前の拠点が味方軍のもの）。出る 1 回前から向かわせるので、段の効果で出た隊が、
 -- 兵器の出る前の判断で手前の拠点へ歩き出さない。ban と kyotenMikata は susumu に渡すのと同じ値

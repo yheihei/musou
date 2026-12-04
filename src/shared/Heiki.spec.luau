@@ -15,6 +15,7 @@ local PARAMS: Heiki.Params = {
 	Interval = 1,
 	MamoruByo = 60,
 	DashiNaoshiByo = 60,
+	DashiNaoshiTaiRate = 0.6,
 	MaxTaikyu = 1000,
 	KogekiKyori = 30,
 	DamagePerHei = 0.5,
@@ -282,6 +283,7 @@ test(
 			Interval = 1,
 			MamoruByo = 60,
 			DashiNaoshiByo = 60,
+			DashiNaoshiTaiRate = 0.6,
 			MaxTaikyu = 1000,
 			KogekiKyori = 30,
 			DamagePerHei = 0.3,
@@ -510,5 +512,47 @@ test(
 		local moto = Hoshin.decide(narabiNashi, kyotenList, tsunagari, {})
 		narabiNashi.heikiMachi = { A = { x = 0, z = 330 }, B = { x = 0, z = 125 } }
 		expect(Hoshin.decide(narabiNashi, kyotenList, tsunagari, {})).toEqual(moto)
+	end
+)
+
+test(
+	"兵器を出し直した時の壊しに来る隊の兵数は、配置の兵数に倍率 0.6 を壊された回数だけ重ねる（1 回目 60、2 回目 36。1 人は残す。#267）",
+	function()
+		expect(Config.Heiki.DashiNaoshiTaiRate).toBe(0.6)
+		expect(Heiki.dashiNaoshiTaiHeisuOf(100, 0)).toBe(100)
+		expect(Heiki.dashiNaoshiTaiHeisuOf(100, 1)).toBe(60)
+		expect(Heiki.dashiNaoshiTaiHeisuOf(100, 2)).toBe(36)
+		expect(Heiki.dashiNaoshiTaiHeisuOf(100, 3)).toBe(22)
+		expect(Heiki.dashiNaoshiTaiHeisuOf(150, 1)).toBe(90)
+		expect(Heiki.dashiNaoshiTaiHeisuOf(1, 9)).toBe(1)
+		expect(Heiki.dashiNaoshiTaiHeisuOf(0, 1)).toBe(0)
+		-- 倍率は渡した値でも引ける
+		local hanbun = table.clone(Config.Heiki)
+		hanbun.DashiNaoshiTaiRate = 0.5
+		expect(Heiki.dashiNaoshiTaiHeisuOf(100, 2, hanbun)).toBe(25)
+	end
+)
+
+test(
+	"兵器を出し直す時の隊の扱い: 将が生きていれば出し直さない。将が倒れて兵が残るか軍団が退場していなければ残りを片付け、退場していれば出し直す（#267）",
+	function()
+		local function handan(joninAru: boolean, shuryo: boolean, taoreta: boolean, butaiAru: boolean, taijo: boolean)
+			return Heiki.taiHandanOf({
+				joninAru = joninAru,
+				shuryo = shuryo,
+				taoreta = taoreta,
+				butaiAru = butaiAru,
+				taijo = taijo,
+			})
+		end
+		expect(handan(false, false, false, false, true)).toBe("Nashi")
+		expect(handan(true, true, true, false, true)).toBe("Nashi")
+		expect(handan(true, false, false, true, false)).toBe("Iru")
+		-- 将だけ生きて兵が尽きた（単騎）も、将がいる間は出し直さない
+		expect(handan(true, false, false, false, false)).toBe("Iru")
+		expect(handan(true, false, true, true, false)).toBe("Katazuke")
+		expect(handan(true, false, true, false, false)).toBe("Katazuke")
+		expect(handan(true, false, true, true, true)).toBe("Katazuke")
+		expect(handan(true, false, true, false, true)).toBe("Dasu")
 	end
 )

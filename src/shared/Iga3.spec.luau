@@ -870,6 +870,50 @@ test(
 )
 
 test(
+	"出し直した兵器へ、壊しに来る 3 隊は同じ部隊 ID で出し直せる。兵は 100 → 60 → 36。将が倒れて兵が残る間は出し直せず、残りを敗走で外した後に出る（#267）",
+	function()
+		local state = Gundan.forStage(STAGE_ID) :: Gundan.State
+		local mita = 0
+		for _, heiki in Heiki.listOf(STAGE_ID) do
+			local tai: { Haichi.Butai } = {}
+			for _, butai in haichi.butai do
+				if butai.heiki == heiki.id then
+					table.insert(tai, butai)
+				end
+			end
+			-- 兵器 1 つに、壊しに来る隊は 1 つ。敵軍の、将のいる待つ部隊で、出る場所のずれがある（出し直しも同じ場所）
+			expect(#tai).toBe(1)
+			local entry = tai[1]
+			expect({ entry.gun, entry.machi, entry.saikiNashi } :: { any }).toEqual({ "Tekigun", true, true })
+			expect(entry.jonin ~= nil and entry.deruZure ~= nil).toBe(true)
+			local moto = Haichi.heisuOf(STAGE_ID, entry.id) :: number
+			expect(moto).toBe(100)
+			-- 段の効果で出た後、将が倒れた。兵が残る間は再起待ちで、出し直せない（残りを片付ける）
+			expect(Gundan.dasuMachi(state, haichi, entry.id)).toBe(nil)
+			local gundan = Gundan.get(state, entry.id) :: Gundan.Gundan
+			expect((Gundan.gekiha(state, entry.id, 100))).toBe("Saikimachi")
+			expect(Gundan.dashinaosu(state, entry.id, entry.id, 60) ~= nil).toBe(true)
+			expect(Gundan.removeButai(state, entry.id, "Haiso")).toBe(moto)
+			expect(gundan.jotai).toBe("Taijo")
+			-- 退場した後は、壊された回数ぶん減らした兵で出し直せる。出し直した隊は、将が倒れたら残りが敗走する
+			for kaisu, kitai in { 60, 36 } do
+				local heisu = Heiki.dashiNaoshiTaiHeisuOf(moto, kaisu)
+				expect(heisu).toBe(kitai)
+				expect(Gundan.dashinaosu(state, entry.id, entry.id, heisu)).toBe(nil)
+				expect(gundan.jotai).toBe("Kenzai")
+				expect(gundan.heisu).toEqual({ [entry.id] = heisu })
+				expect(gundan.gekihaHaiso).toBe(true)
+				expect(gundan.dashinaoshi).toBe(kaisu)
+				expect(Gundan.removeButai(state, entry.id, "Haiso")).toBe(heisu)
+				expect((Gundan.gekiha(state, entry.id, 200 + kaisu))).toBe("Taijo")
+			end
+			mita += 1
+		end
+		expect(mita).toBe(3)
+	end
+)
+
+test(
 	"味方の 7 部隊は、自分の戦線の攻城兵器が守られている間、手前の拠点でなく兵器の場所で待つ。兵器が済んだら拠点で待ち、手前の拠点を取り返されたら取り返しに行く（#244 の PM判断 2026-12-03 20:15）",
 	function()
 		local kyotenList, tsunagariList = hoshinNyuryoku(ZENBU, SOTO_OCHITA)
