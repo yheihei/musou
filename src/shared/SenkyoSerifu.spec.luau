@@ -1550,9 +1550,10 @@ test(
 			"Atoza:Iga3Kaishi2",
 			"KariRei:Iga3Kaishi3",
 		})
-		expect(ids({ kikkake = "Dankai", dan = "Sannomaru" }, {})).toEqual({
+		expect(ids({ kikkake = "Dankai", dan = "Sannomaru" }, {})).toEqual({ "KariYui:Iga3Ninomaru2" })
+		-- 二の丸門は井楼が働いて開く（#245）
+		expect(ids({ kikkake = "Heiki", heiki = "Seiro", dekigoto = "Hataraita" }, {})).toEqual({
 			"KariRei:Iga3Ninomaru1",
-			"KariYui:Iga3Ninomaru2",
 		})
 		expect(ids({ kikkake = "Shutsugen", jonin = "KariGanziJo" }, {})).toEqual({
 			"KariRei:Iga3GanziDeru1",
