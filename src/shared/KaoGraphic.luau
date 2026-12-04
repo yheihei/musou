@@ -51,6 +51,13 @@ local genga: { [string]: Genga } = {
 	KariGanzi = { ninja = "#016", assetId = 85996151222303 },
 	KariSakuya = { ninja = "#002", assetId = 70975733898983 },
 	KariKohaku = { ninja = "#003", assetId = 131036815649335 },
+	-- 伊賀3 の甲賀の敵将 5 人（#284 の PM判断 2026-12-05。公式原画の切り抜き。2026-12-05 に upload_image で登録）。
+	-- コンガ・イズナは伊賀3 の大手番・二丸番（KariKogaBan2・KariKogaBan4）の人物
+	KariOto = { ninja = "#006", assetId = 99780134091312 },
+	KariUka = { ninja = "#015", assetId = 90078417691206 },
+	KariOen = { ninja = "#036", assetId = 89521731149228 },
+	KariKogaBan2 = { ninja = "#030", assetId = 120556447634959 },
+	KariKogaBan4 = { ninja = "#037", assetId = 114471687433795 },
 }
 
 -- 旧の生成画像（Codex で作った5表情。公式原画を登録するまでの代わりと、戻すときのために残す）
