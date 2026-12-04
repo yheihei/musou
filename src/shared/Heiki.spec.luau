@@ -638,3 +638,43 @@ test(
 		expect(Heiki.check(kyotenOf, monOf, danOf)).toEqual({})
 	end
 )
+
+test(
+	"罠にかかった部隊は、置物の場所を渡されている間、方針によらず置物へまっすぐ向かう。渡されなくなれば元の判断（#289）",
+	function()
+		local butai: Hoshin.Butai = {
+			id = "MikataRei",
+			gun = "Mikatagun",
+			position = { x = 0, z = 400 },
+			hoshin = "Koryaku",
+			tanto = "B",
+			kyoten = "B",
+			atKyoten = true,
+		}
+		local kyotenList: { Hoshin.Kyoten } = {
+			{ id = "A", gun = "Tekigun", honjin = true, x = 0, z = 270, taikyuRate = 1, kogeki = false },
+			{ id = "B", gun = "Mikatagun", honjin = true, x = 0, z = 400, taikyuRate = 1, kogeki = false },
+		}
+		local tsunagari: { Hoshin.Tsunagari } = { { kyotenA = "A", kyotenB = "B" } }
+		expect(Hoshin.wanaOf(butai)).toBe(nil)
+		local mae = Hoshin.decide(butai, kyotenList, tsunagari, {})
+		expect(mae.kind).toBe("Kyoten")
+		expect(mae.kyoten).toBe("A")
+		butai.wana = { x = 45, z = 330 }
+		local decision = Hoshin.decide(butai, kyotenList, tsunagari, {})
+		expect(decision.kind).toBe("Butai")
+		expect(decision.butai).toBe(nil)
+		expect(decision.position).toEqual({ x = 45, z = 330 })
+		-- 防衛の部隊も向かう（罠ごと・方針ごとの分岐は無い）
+		butai.hoshin = "Boei"
+		expect((Hoshin.decide(butai, kyotenList, tsunagari, {})).position).toEqual({ x = 45, z = 330 })
+		-- 壊した後（渡されない）は元の目標へ戻る
+		butai.hoshin = "Koryaku"
+		butai.wana = nil
+		expect((Hoshin.decide(butai, kyotenList, tsunagari, {})).kyoten).toBe("A")
+		-- 兵器を壊しに行く隊は兵器が先
+		butai.heiki = { x = 0, z = 125 }
+		butai.wana = { x = 45, z = 330 }
+		expect((Hoshin.decide(butai, kyotenList, tsunagari, {})).position).toEqual({ x = 0, z = 125 })
+	end
+)

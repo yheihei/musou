@@ -9,7 +9,8 @@
 -- - 掛け手（おえん）が生きている間は ModoruByo 秒で置物が戻る（倒れたら戻らない）
 -- - 出る段（表の dan。#278）のある罠は、その段に入るまで置物を置かず、地域も隠す（HaichiService.setDaikakeiKakushi。地面の枠を
 --   出さず、大火計の的にもならない）。段に入った見回りで置物を置き、地域を戻す
--- - 窓口: DumpWana（罠ごとの状態と記録）、KowasuWana <罠 id>（置物を外す）、HairuWana <罠 id>（かかったことにする）
+-- - 罠にかかった味方の部隊は、置物が立っている間、壊しに行く（#289。HoshinService.setWanaProvider に場所を渡す。Wana.luau）
+-- - 窓口: DumpWana（罠ごとの状態と記録、壊しに行く部隊 kowashini）、KowasuWana <罠 id>（置物を外す）、HairuWana <罠 id>（かかったことにする）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -25,7 +26,9 @@ local DankaiService = require(script.Parent.DankaiService)
 local HaichiService = require(script.Parent.HaichiService)
 local HikeiService = require(script.Parent.HikeiService)
 local JoninService = require(script.Parent.JoninService)
+local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local ShikiService = require(script.Parent.ShikiService)
+local HoshinService = require(script.Parent.HoshinService)
 local StageService = require(script.Parent.StageService)
 
 local WanaService = {}
@@ -58,6 +61,8 @@ local danJun: { string } = {}
 -- 隠している地域の ID（まだ出ていない罠の地域。#278）
 local kakushi: { [string]: boolean } = {}
 local kiroku: { { at: number, dekigoto: string, id: string } } = {}
+-- 罠にかかった味方の部隊 ID → その罠 ID（#289。置物が立っている間、壊しに行く。置物を外したら消す）
+local kowashini: { [string]: string } = {}
 local startAt = os.clock()
 
 local function folderOf(): Folder
@@ -88,6 +93,7 @@ local function clear()
 		HaichiService.setDaikakeiKakushi(id, false)
 	end
 	table.clear(kakushi)
+	table.clear(kowashini)
 	local folder = workspace:FindFirstChild(FOLDER)
 	if folder then
 		folder:ClearAllChildren()
@@ -213,10 +219,18 @@ local function chiikiNaka(chiiki: HaichiService.LoadedDaikakei, x: number, z: nu
 	return math.abs(offset.X) <= chiiki.size.X / 2 and math.abs(offset.Z) <= chiiki.size.Z / 2
 end
 
-local function okosu(okimono: Okimono, dekigoto: Wana.Dekigoto)
+local function okosu(okimono: Okimono, dekigoto: Wana.Dekigoto, haitta: { string }?)
 	local id = okimono.teigi.id
 	nokosu(dekigoto, id)
 	if dekigoto == "Kakatta" then
+		-- かかった味方の部隊は、置物が立っている間、壊しに行く（#289。操作キャラと窓口は除く）
+		for _, haittaId in haitta or {} do
+			local butai = ButaiService.get(haittaId)
+			if butai and butai.gun == MIKATA then
+				kowashini[haittaId] = id
+				nokosu("KowashiniIku", `{id}:{haittaId}`)
+			end
+		end
 		local center = okimono.chiiki.cframe.Position
 		-- 地域を渡すので、どの秘計も地域の形で効く（予兆は地域の枠の点滅。#275）
 		local ok, failure =
@@ -229,6 +243,11 @@ local function okosu(okimono: Okimono, dekigoto: Wana.Dekigoto)
 		nokosu("ShikiSageru", `{MIKATA}:{tostring(mae)}>{tostring(ato)}`)
 		print(`[Wana] 罠 {id} にかかった`)
 	elseif dekigoto == "Hazureta" then
+		for butaiId, wanaId in kowashini do
+			if wanaId == id then
+				kowashini[butaiId] = nil
+			end
+		end
 		local hazure = okimono.chiiki.cframe.Position
 		local kekka =
 			ShikiService.ageru(MIKATA, Config.Wana.ShikiHazusu, "WanaHazushita", { x = hazure.X, z = hazure.Z })
@@ -286,7 +305,7 @@ local function susumeru(dt: number)
 			end
 		end
 		local mae = okimono.jotai.taikyu
-		local dekigoto = Wana.susumeru(okimono.jotai, {
+		local dekigoto, haitta = Wana.susumeru(okimono.jotai, {
 			now = now,
 			dt = dt,
 			heisu = heisu,
@@ -295,7 +314,7 @@ local function susumeru(dt: number)
 			kaketeIkiteru = ikiteru,
 		})
 		if dekigoto then
-			okosu(okimono, dekigoto)
+			okosu(okimono, dekigoto, haitta)
 		elseif math.ceil(mae) ~= math.ceil(okimono.jotai.taikyu) then
 			miseru(okimono)
 		end
@@ -339,9 +358,18 @@ local function registerDebugCommands()
 			for _, teigi in machi do
 				table.insert(mada, { id = teigi.id, dan = teigi.dan, chiiki = teigi.chiiki })
 			end
+			-- かかって置物を壊しに行く部隊（#289。部隊 ID → 罠 ID と、今向かっているか iku）
+			local kowashiniList = {}
+			for butaiId, wanaId in kowashini do
+				table.insert(
+					kowashiniList,
+					{ butai = butaiId, wana = wanaId, iku = WanaService.kowasuIchiOf(butaiId) ~= nil }
+				)
+			end
 			return HttpService:JSONEncode({
 				kakete = kakete,
 				ikiteru = kaketeIkiteru(),
+				kowashini = kowashiniList,
 				ima = DankaiService.imaOf(),
 				wana = wana,
 				mada = mada,
@@ -390,8 +418,55 @@ local function registerDebugCommands()
 	end)
 end
 
+-- 部隊 butaiId が壊しに行く罠の置物の場所（#289。HoshinService へ渡す）。かかった罠の置物が立っていて、部隊から置物への道筋が
+-- 地域を横切らない間だけ返す（Wana.kowashiniIkuKa）。置物が倒れて戻らない（掛け手が倒れた）なら、覚えを消す
+function WanaService.kowasuIchiOf(butaiId: string): { x: number, z: number }?
+	local wanaId = kowashini[butaiId]
+	if not wanaId then
+		return nil
+	end
+	local okimono = nil
+	for _, item in list do
+		if item.teigi.id == wanaId then
+			okimono = item
+		end
+	end
+	if not okimono then
+		kowashini[butaiId] = nil
+		return nil
+	end
+	-- 部隊が今いなくても覚えは残す（再編で同じ ID の部隊が出直したら、また置物へ向かう）
+	local butai = ButaiService.get(butaiId)
+	if not butai or butai.heisu <= 0 then
+		return nil
+	end
+	local jotai = okimono.jotai
+	if not jotai.kakatte and not jotai.modoruAt then
+		kowashini[butaiId] = nil
+		return nil
+	end
+	-- 部隊の位置から置物までの道筋（道の障壁があれば範囲の中を通る）を、地域の向きで測る（地域の中心が原点）
+	local cframe = okimono.chiiki.cframe
+	local function chiikiKara(x: number, z: number): { x: number, z: number }
+		local offset = cframe:PointToObjectSpace(Vector3.new(x, cframe.Position.Y, z))
+		return { x = offset.X, z = offset.Z }
+	end
+	local michisuji = { chiikiKara(butai.position.x, butai.position.z) }
+	local route =
+		MichiShohekiService.route(butai.position.x, butai.position.z, { { x = okimono.ichi.X, z = okimono.ichi.Z } })
+	for _, point in route do
+		table.insert(michisuji, chiikiKara(point.x, point.z))
+	end
+	local size = okimono.chiiki.size
+	if not Wana.kowashiniIkuKa(jotai.kakatte, michisuji, { x = 0, z = 0, sizeX = size.X, sizeZ = size.Z }) then
+		return nil
+	end
+	return { x = okimono.ichi.X, z = okimono.ichi.Z }
+end
+
 function WanaService.start()
 	registerDebugCommands()
+	HoshinService.setWanaProvider(WanaService.kowasuIchiOf)
 	StageService.started:Connect(onStarted)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then

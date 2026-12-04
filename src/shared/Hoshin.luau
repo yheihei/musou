@@ -31,6 +31,8 @@
 --   PM判断 2026-12-03 17:10）。攻略の部隊は、ほかのどの判断（とどまる・孤立・撤退・戦線・攻略）より先に、兵器の場所へまっすぐ
 --   向かう（判断は相手の部隊を迎え撃つのと同じ Butai で、相手の部隊 butai は無く、位置 position だけ。理由は攻略 Koryaku）。
 --   場所を渡されない間（兵器が出ていない・働いた・壊されて待っている）は、今までどおりの判断。決めるのは heikiOf
+-- - 罠の置物（部隊の wana。#289 の PM判断 2026-12-05 02:06）。罠にかかった部隊は、その罠の置物が立っている間、兵器の次に、
+--   ほかのどの判断より先に置物の場所へまっすぐ向かう（Butai で位置 position だけ。理由は攻略）。決めるのは wanaOf
 -- - 兵器を守る（部隊の heikiMachi。#244 の PM判断 2026-12-03 20:15。守られている攻城兵器の、手前の拠点 ID → 兵器の場所。
 --   HoshinService が、兵器を持つ軍の部隊にだけ渡す）。戦線の攻める先の並びを持つ攻略の部隊は、攻める先へたどれずに自分の
 --   戦線の拠点で待つ時、その拠点が表にあれば、拠点で待つ代わりに兵器の場所で待つ（判断は Butai で位置 position だけ。理由は
@@ -293,6 +295,9 @@ export type Butai = {
 	-- 守られている攻城兵器の、手前の拠点 ID → 兵器の場所（兵器を持つ軍の部隊にだけ渡す。#244）。戦線の拠点で待つ部隊は、
 	-- 待つ拠点がこの表にあれば兵器の場所で待つ。渡さない間と、表に無い拠点で待つ間は、今までどおりの選び方
 	heikiMachi: { [string]: Point }?,
+	-- 壊しに行く罠の置物の場所（#289。この部隊がかかった罠の置物が立っていて、地域を横切らずに向かえる間だけ渡す。Wana.luau）。
+	-- 渡さない間は nil で、今までどおりの判断
+	wana: Point?,
 	-- 今の段の目標で撃破する相手の軍の将のうち、姿を現している将（#274。段の条件の上忍の撃破の対象から、まだ着いていない・
 	-- 潜んでいる伏兵部隊を率いる・倒れた・消えた将を除いたもの。戦線の並びのある攻略の部隊にだけ渡す）。渡さない間は nil で、
 	-- 今までどおりの選び方
@@ -1631,6 +1636,17 @@ function Hoshin.heikiOf(butai: Butai): Decision?
 	return { kind = "Butai", butai = nil, position = { x = heiki.x, z = heiki.z }, riyu = "Koryaku" }
 end
 
+-- 罠にかかった部隊の、置物を壊しに行く判断（#289 の PM判断 2026-12-05 02:06。共通の決まり）。置物の場所（butai.wana）を渡されて
+-- いない部隊は nil（今までどおりの判断）。渡されていれば、方針によらず置物の場所へまっすぐ向かう（兵器と同じ Butai の判断で、
+-- 相手の部隊は無い。理由は攻略）。壊すと渡されなくなり、元の判断へ戻る
+function Hoshin.wanaOf(butai: Butai): Decision?
+	local wana = butai.wana
+	if not wana then
+		return nil
+	end
+	return { kind = "Butai", butai = nil, position = { x = wana.x, z = wana.z }, riyu = "Koryaku" }
+end
+
 -- 同じ軍 gun で同じ戦線の並び sensen の部隊の兵数の合計（#274。並びは拠点 ID の列が同じなら同じ戦線）。並びが無ければ 0
 function Hoshin.sensenHeiOf(list: { SensenHei }, gun: Gun.Gun, sensen: { string }?): number
 	if not sensen then
@@ -1732,6 +1748,11 @@ function Hoshin.decide(
 	local heiki = Hoshin.heikiOf(butai)
 	if heiki then
 		return heiki
+	end
+	-- かかった罠の置物が立っている間は、ほかの判断より先に壊しに行く（#289）
+	local wana = Hoshin.wanaOf(butai)
+	if wana then
+		return wana
 	end
 
 	-- 優先の攻略目標にとどまる攻略の部隊（todomaru。#159 の本人の依頼 2026-11-24。伊賀2 の新しい配置の最初の咲耶と狐白）は、

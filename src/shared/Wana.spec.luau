@@ -218,3 +218,71 @@ test(
 		expect(niDan).toEqual({ HiNoHori = true, AburaNoSawa = true, Rakuseki = true, Bakuha = true })
 	end
 )
+
+test(
+	"かかった時は、外から地域に入った者の ID を返す（前から中にいた者は入れない。#289）",
+	function()
+		local jotai = Wana.shoki()
+		-- 置物が戻った時から中にいた者
+		jotai.naka = { Mae = true }
+		local dekigoto, haitta =
+			Wana.susumeru(jotai, nyuryoku({ naka = { Mae = true, MikataB = true, MikataA = true } }))
+		expect(dekigoto).toBe("Kakatta")
+		expect(haitta).toEqual({ "MikataA", "MikataB" })
+		-- 外す・戻るでは返さない
+		local hei = Wana.shoki()
+		local hazureta, nashi = Wana.susumeru(hei, nyuryoku({ heisu = 100000 }))
+		expect(hazureta).toBe("Hazureta")
+		expect(nashi).toBe(nil)
+	end
+)
+
+test(
+	"かかった部隊は、置物が立っていて、置物への道筋が地域を横切らない間だけ壊しに行く（#289）",
+	function()
+		-- 伊賀3 の油の沢: 地域 D3 (229, 331) 40 × 40、置物は本陣の側の道の脇
+		local stage = Wana.get("Iga3") :: Wana.StageTeigi
+		local teigi
+		for _, item in stage.list do
+			if item.id == "AburaNoSawa" then
+				teigi = item
+			end
+		end
+		local chiiki = { x = 229, z = 331, sizeX = 40, sizeZ = 40 }
+		local okimono = { x = chiiki.x + teigi.okimono.x, z = chiiki.z + teigi.okimono.z }
+		-- 本陣 (0, 425) から沢へ向かう部隊は、地域に入る前に置物に寄れる
+		expect(Wana.kowashiniIkuKa(true, { { x = 60, z = 400 }, okimono }, chiiki)).toBe(true)
+		-- 地域の中にいる部隊は、出て置物へ向かう
+		expect(Wana.kowashiniIkuKa(true, { { x = 229, z = 331 }, okimono }, chiiki)).toBe(true)
+		-- 沢の拠点 (305, 190) へ抜けた部隊は、道（曲がり角 (305, 300) → 本陣の側）を戻ると地域を横切るので行かない
+		expect(
+			Wana.kowashiniIkuKa(
+				true,
+				{ { x = 305, z = 190 }, { x = 305, z = 300 }, { x = 170, z = 355 }, okimono },
+				chiiki
+			)
+		).toBe(false)
+		-- 同じ場所からでも、道の障壁が無くまっすぐ行ける（地域にかからない）なら行く
+		expect(Wana.kowashiniIkuKa(true, { { x = 305, z = 190 }, okimono }, chiiki)).toBe(true)
+		-- 置物が倒れている（発動した後、掛け直しを待つ）間は行かない
+		expect(Wana.kowashiniIkuKa(false, { { x = 60, z = 400 }, okimono }, chiiki)).toBe(false)
+	end
+)
+
+test(
+	"伊賀3 の罠の置物は、本陣から地域へ向かう部隊が地域を横切らずに寄れる側にある（#289）",
+	function()
+		local haichi = Haichi.get("Iga3") :: Haichi.Haichi
+		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
+		local honjin = mejirushi.kyoten.RengoJin
+		for _, teigi in (Wana.get("Iga3") :: Wana.StageTeigi).list do
+			for _, chiiki in mejirushi.daikakeiChiiki do
+				if chiiki.id == teigi.chiiki then
+					local okimono = { x = chiiki.x + teigi.okimono.x, z = chiiki.z + teigi.okimono.z }
+					local iku = Wana.kowashiniIkuKa(true, { { x = honjin.x, z = honjin.z }, okimono }, chiiki)
+					expect(`{teigi.id} {iku}`).toBe(`{teigi.id} true`)
+				end
+			end
+		end
+	end
+)

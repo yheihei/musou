@@ -214,6 +214,8 @@ local tsuigekiOf: { [string]: boolean } = {}
 local enabled = true
 -- 攻城兵器の ID から、その兵器が出て守られている間だけ場所を返す関数（HeikiService が渡す。#244）
 local heikiProvider: ((heikiId: string) -> Butai.Point?)? = nil
+-- 部隊 ID → 壊しに行く罠の置物の場所（#289。WanaService が渡す）
+local wanaProvider: ((butaiId: string) -> Butai.Point?)? = nil
 -- 今の段の目標で撃破する将のキャラクター ID を返す関数（#274。DankaiService が渡す）。戦線の部隊が、姿を現した将へ向かう
 local shoMokuhyoProvider: (() -> { string })? = nil
 -- 段の目標の将へ向かう決まりを窓口で切っているか（#274。比べる出撃用。SetShoMokuhyo）
@@ -303,6 +305,11 @@ end
 
 function HoshinService.setHeikiProvider(provider: ((heikiId: string) -> Butai.Point?)?)
 	heikiProvider = provider
+end
+
+-- 部隊 ID から、その部隊が壊しに行く罠の置物の場所を返す関数を渡す（#289。nil で外す。Hoshin.luau の「罠の置物」）
+function HoshinService.setWanaProvider(provider: ((butaiId: string) -> Butai.Point?)?)
+	wanaProvider = provider
 end
 
 -- 部隊 butaiId が壊しに行く攻城兵器の ID（配置の heiki。再編で作り直した部隊も引き継ぐ）。無ければ nil
@@ -1180,6 +1187,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		sensenTojita = sensenTojitaOf(entry),
 		heiki = if entry.heiki and heikiProvider then heikiProvider(entry.heiki) else nil,
 		heikiMachi = if entry.sensen and heikiMachiProvider then heikiMachiProvider(butai.gun) else nil,
+		wana = if wanaProvider then wanaProvider(butai.id) else nil,
 		shoMokuhyo = if entry.sensen then shoMokuhyoOf(butai.gun) else nil,
 		sensenHei = if entry.sensen then sensenHeiOf(butai.gun, entry.sensen) else nil,
 		iwa = iwaInput,

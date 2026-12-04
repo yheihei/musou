@@ -17,6 +17,10 @@
 --   戻らない（戻る時刻も捨てる）
 -- - 出る段（dan。#278）: 行に段の ID を書いた罠は、その段に入るまで置物も地域の枠も出さない（地域は大火計の的にもならない）。
 --   その段に入ってから置き、出した後は戻さない。省いた罠は開幕から出る
+-- - 罠にかかった味方の部隊は、その罠の置物が立っている（kakatte）間、置物を次の目標にして壊しに行く。壊したら（外したら）
+--   元の目標へ戻る（#289 の PM判断 2026-12-05 02:06。共通の決まり）。発動すると置物は倒れて掛け直しを待つので、待つ間は目標に
+--   しない。部隊から置物への道筋（道の障壁の範囲の中の道筋）が地域を横切る（もう地域の向こうにいる）間も目標にしない
+--   （kowashiniIkuKa。戻る途中で同じ罠にかからない）
 -- - 罠ごとの専用の処理は書かない。足すときはこの表の行だけ
 
 local Config = require("./Config")
@@ -136,18 +140,20 @@ function Wana.shoki(): Jotai
 end
 
 -- 1 回の見回りで罠を進める。起きたことを返す（無ければ nil）。jotai を書き換える
-function Wana.susumeru(jotai: Jotai, nyuryoku: Nyuryoku, params: Config.WanaSection?): Dekigoto?
+-- 2 つ目の値は、かかった（Kakatta）時の、外から地域に入った者の ID の並び（#289。かかった部隊が置物を壊しに行く）。ほかは nil
+function Wana.susumeru(jotai: Jotai, nyuryoku: Nyuryoku, params: Config.WanaSection?): (Dekigoto?, { string }?)
 	local p = params or Config.Wana
 	-- 外から地域に入った者がいるか（前の見回りで中にいなかった者が今は中にいる）。置物が戻った時に中にいた者は数えない
 	local mae = jotai.naka
 	jotai.naka = table.clone(nyuryoku.naka)
-	local haitta = false
+	local haittaIds: { string } = {}
 	for id in nyuryoku.naka do
 		if not mae[id] then
-			haitta = true
-			break
+			table.insert(haittaIds, id)
 		end
 	end
+	table.sort(haittaIds)
+	local haitta = #haittaIds > 0
 	if not nyuryoku.kaketeIkiteru then
 		jotai.modoruAt = nil
 	end
@@ -168,7 +174,7 @@ function Wana.susumeru(jotai: Jotai, nyuryoku: Nyuryoku, params: Config.WanaSect
 	end
 	if haitta then
 		hazusu()
-		return "Kakatta"
+		return "Kakatta", haittaIds
 	end
 	local damage = (nyuryoku.heisu * p.DamagePerHei + nyuryoku.ninzu * p.DamagePerPlayer) * nyuryoku.dt
 	if damage > 0 then
@@ -179,6 +185,52 @@ function Wana.susumeru(jotai: Jotai, nyuryoku: Nyuryoku, params: Config.WanaSect
 		end
 	end
 	return nil
+end
+
+-- かかった部隊が、罠の置物を壊しに行くか（#289）。michisuji は部隊の今の位置から置物までの道筋（点の並び。最初が部隊の位置、
+-- 最後が置物。道の障壁があれば範囲の中を通る道筋、無ければまっすぐの 2 点）。置物が立っていて（kakatte）、道筋が地域（中心
+-- x, z・大きさ sizeX × sizeZ。向きは回さない）を横切らない時だけ行く。部隊が地域の中にいれば行く（出て置物へ）
+function Wana.kowashiniIkuKa(
+	kakatte: boolean,
+	michisuji: { { x: number, z: number } },
+	chiiki: { x: number, z: number, sizeX: number, sizeZ: number }
+): boolean
+	if not kakatte or #michisuji < 2 then
+		return false
+	end
+	local hx, hz = chiiki.sizeX / 2, chiiki.sizeZ / 2
+	local hajime = michisuji[1]
+	if math.abs(hajime.x - chiiki.x) <= hx and math.abs(hajime.z - chiiki.z) <= hz then
+		return true
+	end
+	-- 線分と軸に沿った四角の交わり（スラブ法）
+	local function yokogiru(a: { x: number, z: number }, b: { x: number, z: number }): boolean
+		local t0, t1 = 0, 1
+		for _, axis in { { a.x - chiiki.x, b.x - a.x, hx }, { a.z - chiiki.z, b.z - a.z, hz } } do
+			local p0, d, h = axis[1], axis[2], axis[3]
+			if math.abs(d) < 1e-9 then
+				if math.abs(p0) > h then
+					return false
+				end
+			else
+				local near, far = (-h - p0) / d, (h - p0) / d
+				if near > far then
+					near, far = far, near
+				end
+				t0, t1 = math.max(t0, near), math.min(t1, far)
+				if t0 > t1 then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	for index = 1, #michisuji - 1 do
+		if yokogiru(michisuji[index], michisuji[index + 1]) then
+			return false
+		end
+	end
+	return true
 end
 
 -- 置物が地域の外か（地域の中心からのずれ okimono が、大きさ sizeX × sizeZ の地域の縁より外。向きは回さない）
