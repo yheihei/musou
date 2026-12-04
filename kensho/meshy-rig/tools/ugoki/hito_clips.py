@@ -2,6 +2,7 @@
 
 使い方（リポジトリの直下で）:
   python3 -I kensho/meshy-rig/tools/ugoki/hito_clips.py                      全員を解いて src/shared/Ugoki<人物>.luau を書く
+  python3 -I kensho/meshy-rig/tools/ugoki/hito_clips.py <人物>...             その人物だけを書く（例 Oto）
   python3 -I kensho/meshy-rig/tools/ugoki/hito_clips.py e <人物> <動き> <出力.png> [コマ数] [始め 終わり]   棒人形の下見（hito_e.py）
   python3 -I kensho/meshy-rig/tools/ugoki/hito_clips.py te <人物> <動き> <秒>...   その秒の手の向き（指・掌）を出す
 
@@ -28,6 +29,12 @@ RIG_OF = {
     "Yui": "yui",
     "Anne": "anne",
     "Shion": "shion",
+    # 伊賀3 の甲賀の敵将 5 人（#294〜#298）。キーは人物ごとの別のファイル（下の KOGA）
+    "Oto": "oto",
+    "Uka": "uka",
+    "Oen": "oen",
+    "Konga": "konga",
+    "Izuna": "izuna",
 }
 ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 KIZAMI = 1900
@@ -1283,6 +1290,25 @@ HITO = {
     "Shion": shion,
 }
 
+# 伊賀3 の甲賀の敵将 5 人（#294〜#298。於兎・宇迦・おえん・コンガ・イズナ）のキーは、人物ごとの別のファイル hito_<id>.py に書く
+# （このファイルと同じフォルダ。関数名は <id>。例 hito_oto.py の oto(h)）。そのファイルは部品（K・P・Clip・kamae・mawaru・
+# furi_no_karada・furi_no_kagi・手の向きの定数）を `from hito_clips import ...` で読む。ファイルのある人物だけを足す
+KOGA = {"Oto": "oto", "Uka": "uka", "Oen": "oen", "Konga": "konga", "Izuna": "izuna"}
+
+
+def _koga(mod):
+    def yobu(h):
+        import importlib
+
+        return getattr(importlib.import_module("hito_" + mod), mod)(h)
+
+    return yobu
+
+
+for _name, _mod in KOGA.items():
+    if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), f"hito_{_mod}.py")):
+        HITO[_name] = _koga(_mod)
+
 
 def encode(value):
     n = int(round((max(-1.0, min(1.0, value)) + 1.0) * KIZAMI))
@@ -1292,7 +1318,7 @@ def encode(value):
 def luau_of(name, clips, baked):
     lines = [
         "--!strict",
-        f"-- {name} の動き（#194）。kensho/meshy-rig/tools/ugoki/hito_clips.py が書いた生成物で、手では直さない。",
+        f"-- {name} の動き（{'#294〜#298' if name in KOGA else '#194'}）。kensho/meshy-rig/tools/ugoki/hito_clips.py が書いた生成物で、手では直さない。",
         "-- 形と読み方は Ugoki.luau。koma は 1 コマ 1 行で、骨 22 本の Bone.Transform の回転（x・y・z・w を 2 文字ずつ）、",
         "-- koshi は 1 コマに 3 つで、Hips の Transform の位置（型紙の骨の長さ。体の縮尺を掛けて使う）",
         "",
@@ -1386,7 +1412,8 @@ def main():
                 yubi, hira = hito.te_no_muki(c, side)
                 print(f"{name} {mei} {t:.2f} {side} yubi=({yubi[0]:.2f},{yubi[1]:.2f},{yubi[2]:.2f}) hira=({hira[0]:.2f},{hira[1]:.2f},{hira[2]:.2f})")
         return
-    for name in HITO:
+    # 引数に人物の名前を並べると、その人物だけを書く（例: hito_clips.py Oto）
+    for name in args or HITO:
         rig, clips, baked = solve(name)
         path = os.path.join(REPO, "src", "shared", f"Ugoki{name}.luau")
         with open(path, "w") as f:

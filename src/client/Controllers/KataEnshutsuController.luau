@@ -18,6 +18,9 @@
 --     閃光の玉と輪が判定の半径まで広がり、近くのプレイヤーの画面が一瞬だけ紫に滲む（操作は変えない）
 -- - 画面の色とぼかしは、当たりの中心から判定の半径の 1.3 倍以内にいるプレイヤーだけ。動きを減らす設定
 --   （GuiService.ReducedMotionEnabled）では出さない。カメラの揺れは KameraYureController（同じ設定を見る）
+-- - 上の 4 つのほかの種類（伊賀3 の甲賀の敵将 5 人。#294〜#298）は、人物ごとの描き手（Client の KataEgaku フォルダの
+--   ModuleScript。種類 → 描き手の表を返す。形と道具は KataEgakuDogu.luau）が描く。ここは種類で引いて呼ぶだけで、
+--   人物 ID の分岐は書かない
 
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -31,6 +34,7 @@ local Kata = require(ReplicatedStorage.Shared.Kata)
 local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
 local Kusari = require(ReplicatedStorage.Shared.Kusari)
 local KameraYureController = require(script.Parent.KameraYureController)
+local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
 
 local KataEnshutsuController = {}
 
@@ -50,19 +54,16 @@ local CHIJIMU_BYO = 0.5
 type Def = Config.KataEnshutsuDef
 
 -- 一定の時間だけ動く見た目（当たりごとの弧・手裏剣・輪・柱）
-type Koka = { hajime: number, nagasa: number, koshin: (t: number) -> (), kesu: () -> () }
+type Koka = KataEgakuDogu.Koka
 
 -- 型を出している個体の見た目
-type Jotai = {
-	at: number,
-	kata: string,
-	mae: number,
-	-- 溜めの間の縮む輪を出した回数
-	chijimu: number,
-	-- 続いている見た目を毎回動かす関数と、片付ける関数
-	koshin: ((t: number, root: BasePart, ashimoto: number) -> ())?,
-	kesu: { () -> () },
-}
+type Jotai = KataEgakuDogu.Jotai
+
+-- 人物ごとの描き手（種類 → 描き手。Client の KataEgaku フォルダの ModuleScript が返す表を合わせたもの）
+local EGAKITE_FOLDER = "KataEgaku"
+local egakiteOf: { [string]: KataEgakuDogu.Egakite } = {}
+-- 描き手の無い種類を 1 回だけ知らせる
+local shiraseta: { [string]: boolean } = {}
 
 local folder: Folder? = nil
 local kokaList: { Koka } = {}
@@ -223,6 +224,41 @@ local function chirasu(ichi: Vector3, texture: string, color: Color3, kazu: numb
 	task.delay(0.8, function()
 		moto:Destroy()
 	end)
+end
+
+-- 人物ごとの描き手に渡す道具
+local DOGU: KataEgakuDogu.Dogu = {
+	KEMURI = KEMURI,
+	KIRAMEKI = KIRAMEKI,
+	iroOf = iroOf,
+	buhin = buhin,
+	kesuAll = kesuAll,
+	waWoTsukuru = waWoTsukuru,
+	waWoOku = waWoOku,
+	toumeiOf = toumeiOf,
+	tasu = tasu,
+	shime = shime,
+	hirogaruWa = hirogaruWa,
+	chirasu = chirasu,
+}
+
+-- 種類 kind の人物ごとの描き手。上の 4 つの種類と、描き手の無い種類は nil（無い種類は 1 回だけ知らせる）
+local function egakiteWo(kind: string): KataEgakuDogu.Egakite?
+	local egakite = egakiteOf[kind]
+	if egakite then
+		return egakite
+	end
+	if
+		kind ~= "Zangeki"
+		and kind ~= "Shuriken"
+		and kind ~= "Shikkoku"
+		and kind ~= "Genjutsu"
+		and not shiraseta[kind]
+	then
+		shiraseta[kind] = true
+		warn(`KataEnshutsuController: 見た目の種類 {kind} の描き手が無い`)
+	end
+	return nil
 end
 
 -- 狐白: 当たりごとの斬撃の弧
@@ -704,7 +740,9 @@ local function step()
 			katazukeru(model)
 			continue
 		end
+		local hajimeta = false
 		if not jotai then
+			hajimeta = true
 			local created: Jotai = { at = at, kata = entry.id, mae = t - 0.05, chijimu = 0, koshin = nil, kesu = {} }
 			jotaiOf[model] = created
 			jotai = created
@@ -718,6 +756,23 @@ local function step()
 		end
 		local current = jotai :: Jotai
 		local ashimoto = ashimotoOf(model, root)
+		-- 人物ごとの描き手（#294〜#298）。型を出し始めた時と、判定の時刻ごとに呼ぶ
+		local egakite = egakiteWo(def.Kind)
+		local bamen: KataEgakuDogu.Bamen? = if egakite
+			then {
+				model = model,
+				root = root,
+				ashimoto = ashimoto,
+				hankei = hankei,
+				def = def,
+				kata = entry.def,
+				timeline = timeline,
+				jotai = current,
+			}
+			else nil
+		if egakite and bamen and hajimeta and egakite.hajime then
+			egakite.hajime(DOGU, bamen)
+		end
 		local koshin = current.koshin
 		if koshin then
 			koshin(t, root, ashimoto)
@@ -743,6 +798,8 @@ local function step()
 				shikkoku(def, root, ashimoto, hankei, ban, #times)
 			elseif def.Kind == "Genjutsu" then
 				genjutsu(def, root, ashimoto, hankei)
+			elseif egakite and bamen and egakite.atari then
+				egakite.atari(DOGU, bamen, ban, #times)
 			end
 		end
 		current.mae = t
@@ -762,6 +819,16 @@ local function step()
 end
 
 function KataEnshutsuController.start()
+	-- 人物ごとの描き手を読む（種類 → 描き手の表を返す ModuleScript）
+	local oki = script.Parent.Parent:FindFirstChild(EGAKITE_FOLDER)
+	for _, child in if oki then oki:GetChildren() else {} do
+		if child:IsA("ModuleScript") then
+			local hyo = (require :: any)(child) :: { [string]: KataEgakuDogu.Egakite }
+			for kind, egakite in hyo do
+				egakiteOf[kind] = egakite
+			end
+		end
+	end
 	local effect = Instance.new("ColorCorrectionEffect")
 	effect.Name = "KataEnshutsu"
 	effect.Enabled = false

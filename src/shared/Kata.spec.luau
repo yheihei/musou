@@ -9,6 +9,7 @@ local MichiShoheki = require("./MichiShoheki")
 local Rakuseki = require("./Rakuseki")
 local Stages = require("./Stages")
 local Stats = require("./Stats")
+local Ugoki = require("./Ugoki")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -1018,7 +1019,10 @@ test("試験用の型の秒は攻撃の速さで割らず、今の型は今ま�
 	end
 	for characterId, kojin in Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } } do
 		for _, def in kojin do
-			if KARI.Yaku[characterId] then
+			-- 伊賀3 の甲賀の敵将 5 人（#294〜#298）の人物の型も同じ（人物の動きのある型に Tosoku が付くことは Ugoki.spec.luau が
+			-- 確かめる。上忍の共通の型を写している間の、写した型と動きの無い大技は割る）
+			local koga = Ugoki.hitoOf(characterId) ~= nil and not KARI.Yaku[characterId] and def.Tosoku == true
+			if KARI.Yaku[characterId] or koga then
 				-- 伊賀2 の襲来側 3 人の人物の型は、人物の動き（Ugoki.luau）の秒に合わせるので割らない。予備動作はある
 				expect(def.Tosoku).toBe(true)
 				expect(def.YobiDosa > 0).toBe(true)
@@ -1346,12 +1350,23 @@ test(
 			expect(timeline.Startup).toBe(row[2])
 			expect(math.abs(times[1] - (row[3] :: number)) < 1e-9).toBe(true)
 			expect(math.abs(times[#times] - (row[4] :: number)) < 1e-9).toBe(true)
-			-- 通常の型（上忍の共通の型）も持つ
+			-- 通常の型も持つ。人物の通常の型（#294〜#298）を持つ人物は自分の型だけ（通常の 3 段・チャージ・乱舞の 5 つ以上）、
+			-- まだ持たない人物は上忍の共通の型
 			local ids = {}
+			local kazu = 0
 			for _, entry in Kata.listOf(false, nil, id) do
 				ids[entry.id] = true
+				kazu += 1
 			end
-			expect(ids.Kesagiri and ids.Renzan and ids[kataId]).toBe(true)
+			expect(ids[kataId]).toBe(true)
+			if ids.Kesagiri then
+				expect(ids.Kesagiri and ids.Renzan).toBe(true)
+			else
+				expect({ id, kazu >= 5 } :: { any }).toEqual({ id, true } :: { any })
+				for name in Config.Kata.Jonin :: { [string]: Config.KataDef } do
+					expect({ id, name, ids[name] } :: { any }).toEqual({ id, name, nil } :: { any })
+				end
+			end
 		end
 	end
 )

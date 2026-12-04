@@ -15,14 +15,21 @@
 --   Kata の Kojin）。型を出さない設定（Tsuiju 節の Kata の Suru が false）の間は、前の単発の攻撃（KOGEKI）に戻る
 -- - 型の動き（KATA の表）は上忍の個体（JoninKotaiService）と、型で戦う付いてくる人物（TsuijuService の kataGakari）が始める。
 --   攻撃（KOGEKI）は付いてくる人物（TsuijuService）が始める。構え（KAMAE）は合図なしで、止まっている間だけ UgokiController がくり返す
+-- - 伊賀3 の甲賀の敵将 5 人（於兎・宇迦・おえん・コンガ・イズナ）も、通常の 3 段・チャージ・乱舞をこの動きで出す
+--   （2026-12-05。#294〜#298。型は Kata 節の Kojin。動きの名前は型 ID と同じ）
 -- - 人物と根拠（公式の設定と、解釈の資料）は docs/jinbutsu-ugoki.md
 
 local UgokiAnne = require("./UgokiAnne")
 local UgokiGanzi = require("./UgokiGanzi")
+local UgokiIzuna = require("./UgokiIzuna")
 local UgokiKohaku = require("./UgokiKohaku")
+local UgokiKonga = require("./UgokiKonga")
+local UgokiOen = require("./UgokiOen")
+local UgokiOto = require("./UgokiOto")
 local UgokiRei = require("./UgokiRei")
 local UgokiSakuya = require("./UgokiSakuya")
 local UgokiShion = require("./UgokiShion")
+local UgokiUka = require("./UgokiUka")
 local UgokiYui = require("./UgokiYui")
 
 local Ugoki = {}
@@ -133,6 +140,12 @@ Ugoki.HYO = {
 	Yui = UgokiYui,
 	Anne = UgokiAnne,
 	Shion = UgokiShion,
+	-- 伊賀3 の甲賀の敵将 5 人（#294〜#298。通常の 3 段・チャージ・乱舞と構え）
+	Oto = UgokiOto,
+	Uka = UgokiUka,
+	Oen = UgokiOen,
+	Konga = UgokiKonga,
+	Izuna = UgokiIzuna,
 } :: { [string]: { [string]: Clip } }
 
 -- キャラクター ID から人物へ。上忍の仮の役は前と後の 2 つの ID が同じ人物
@@ -155,6 +168,12 @@ Ugoki.HITO = {
 	KariSakuyaJo = "Sakuya",
 	-- 伊賀3 の 4 段の倒せない強敵（狐白の体。#249）
 	KariKohakuJo = "Kohaku",
+	-- 伊賀3 の甲賀の敵将 5 人（#294〜#298。於兎・宇迦・おえん・コンガ・イズナ）
+	KariOto = "Oto",
+	KariUka = "Uka",
+	KariOen = "Oen",
+	KariKogaBan2 = "Konga",
+	KariKogaBan4 = "Izuna",
 } :: { [string]: string }
 
 -- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞
@@ -191,6 +210,32 @@ Ugoki.KATA = {
 	ShionKaki = "ShionKaki",
 	ShionKaeshi = "ShionKaeshi",
 	ShionAzami = "ShionAzami",
+	-- 伊賀3 の甲賀の敵将 5 人（#294〜#298）。通常の 3 段・チャージ・乱舞。型は Kata 節の Kojin、動きの名前は型 ID と同じ
+	OtoHarai = "OtoHarai",
+	OtoKaeshi = "OtoKaeshi",
+	OtoKorogashi = "OtoKorogashi",
+	OtoHaneUsagi = "OtoHaneUsagi",
+	OtoUsagi = "OtoUsagi",
+	UkaFudaUchi = "UkaFudaUchi",
+	UkaNimai = "UkaNimai",
+	UkaKitsunebi = "UkaKitsunebi",
+	UkaHomuraOgi = "UkaHomuraOgi",
+	UkaKyubi = "UkaKyubi",
+	OenItomuchi = "OenItomuchi",
+	OenKaeshi = "OenKaeshi",
+	OenKarame = "OenKarame",
+	OenItowana = "OenItowana",
+	OenIto = "OenIto",
+	KongaGoken = "KongaGoken",
+	KongaKaeshi = "KongaKaeshi",
+	KongaTatakiwari = "KongaTatakiwari",
+	KongaJihibiki = "KongaJihibiki",
+	KongaTosshin = "KongaTosshin",
+	IzunaKami = "IzunaKami",
+	IzunaNihiki = "IzunaNihiki",
+	IzunaKitsunebi = "IzunaKitsunebi",
+	IzunaMadoibi = "IzunaMadoibi",
+	IzunaKudagitsune = "IzunaKudagitsune",
 } :: { [string]: string }
 
 -- 文字から値へ（0〜61）。hito_clips.py の ALPHA と同じ並び

@@ -57,8 +57,11 @@ test(
 		-- 上忍と首領の手裏剣打ち（#108）
 		expected["Config.Kata.Jonin.Shurikenuchi.Hits.1"] = "Shuriken"
 		-- 伊賀3 の甲賀の敵将（#251）は上忍の共通の型を写して持つ
+		-- （人物の通常の型を持つ人物には写さない。#294〜#298）
 		for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4" } do
-			expected[`Config.Kata.Kojin.{id}.Shurikenuchi.Hits.1`] = "Shuriken"
+			if (Config.Kata.Kojin :: any)[id].Shurikenuchi then
+				expected[`Config.Kata.Kojin.{id}.Shurikenuchi.Hits.1`] = "Shuriken"
+			end
 		end
 		-- イズナの管狐の弾（#279）は、手裏剣ではなく狐火の光る玉を飛ばす（Kitsunebi。#293。下の検査）
 		-- 咲耶の投げの候補（#194 の試験用の型。手裏剣打ちの判定の借り物で、既定では出さない）

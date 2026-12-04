@@ -2019,13 +2019,14 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	end
 	-- 瞳術はクライアントが目の閃きと視線を描くので、体から出る光の棒を出さない（#108 の PM判断 2026-11-03 10:00）。衝撃波は波の先に合わせて輪を描く
 	-- 人物の型の見た目のある型（Enshutsu。#194 の本人の依頼 2026-11-24）も、クライアントが当たりごとの弧・手裏剣・輪を描く
-	-- （KataEnshutsuController）ので、仮エフェクトの光の棒は出さない
+	-- （KataEnshutsuController）ので、仮エフェクトの光の棒は出さない。判定の見た目（Mitame。噴き上がりなど）は、Enshutsu の
+	-- ある型でも出す（#294〜#298。Mitame を先に見る。Enshutsu のある伊賀2 の 4 つの型の判定に Mitame は無いので、前と同じ）
 	if
 		not nami
 		and not run.entry.def.Kusari
 		and not run.entry.def.Hitomi
-		and not run.entry.def.Enshutsu
 		and not (mitame and Vfx.mitame(mitame, shape, origin))
+		and not run.entry.def.Enshutsu
 	then
 		Vfx.shape(shape, origin, KATA_COLOR, KATA_TOUMEI)
 	end

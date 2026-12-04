@@ -37,11 +37,12 @@ local ONIBI_OWARI = math.rad(420)
 local ONIBI_UCHI = 0.22
 local ONIBI_SOTO = 0.5
 
--- 型の定義の、見た目の大きさの基準にする半径（最初の判定の形の Radius）。半径の無い形なら nil
+-- 型の定義の、見た目の大きさの基準にする半径（最初の判定の形の Radius）。半径の無い形は、前へ届く長さ（箱の Range、
+-- 直線の Length。#294〜#298 の甲賀の敵将の帯と直線の型）。どれも無い形なら nil
 function KataEnshutsu.hankeiOf(def: Config.KataDef): number?
 	local hit = def.Hits[1]
 	local shape = if hit then hit.Shape :: any else nil
-	local radius = if shape then shape.Radius else nil
+	local radius = if shape then shape.Radius or shape.Range or shape.Length else nil
 	return if type(radius) == "number" and radius > 0 then radius else nil
 end
 

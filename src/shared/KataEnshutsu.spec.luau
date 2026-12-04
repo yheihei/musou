@@ -17,8 +17,11 @@ local KOHAKU = KOJIN.KariKohaku.KohakuRanbu
 local GANZI = KOJIN.KariGanzi.GanziShikkoku
 local JUTSU = Config.Kata.Kari.Kata.Ganzi.KariGanziJutsu
 
+-- 伊賀3 の甲賀の敵将 5 人（#294〜#298）。キャラクター ID → 人物
+local KOGA = { KariOto = "Oto", KariUka = "Uka", KariOen = "Oen", KariKogaBan2 = "Konga", KariKogaBan4 = "Izuna" }
+
 test(
-	"見た目のある型は、伊賀2 の岩爺・咲耶・狐白の無双と岩爺の術だけ（#194 の本人の依頼 2026-11-24）。後半の別の個体も同じ表を引く",
+	"見た目のある型は、伊賀2 の岩爺・咲耶・狐白の無双と岩爺の術と、伊賀3 の甲賀の敵将 5 人の型だけ（#194 の本人の依頼 2026-11-24、#294〜#298）。後半の別の個体も同じ表を引く",
 	function()
 		local aru: { string } = {}
 		local mita: { [any]: boolean } = {}
@@ -32,8 +35,10 @@ test(
 		end
 		miru(Config.Kata.Jonin)
 		miru(Config.Kata.Shuryo)
-		for _, hyo in KOJIN do
-			miru(hyo)
+		for id, hyo in KOJIN do
+			if not KOGA[id] then
+				miru(hyo)
+			end
 		end
 		for _, hyo in Config.Kata.Kari.Kata :: { [string]: { [string]: Config.KataDef } } do
 			miru(hyo)
@@ -252,5 +257,76 @@ test(
 		expect(KataEnshutsu.gamenOf(e, 0, 14 * 1.3, 14) > 0).toBe(true)
 		-- 替えない型は 0
 		expect(KataEnshutsu.gamenOf(SAKUYA.Enshutsu :: Config.KataEnshutsuDef, 0, 1, 20)).toBe(0)
+	end
+)
+
+test(
+	"伊賀3 の甲賀の敵将 5 人の見た目は、種類が人物の名前で始まり（ほかの人物と重ならない）、乱舞には必ず付き、値は決まりの範囲（#294〜#298）",
+	function()
+		local jonin = Config.Kata.Jonin :: { [string]: Config.KataDef }
+		local shurui: { [string]: string } = {}
+		for characterId, hito in KOGA do
+			-- 上忍の共通の型を写している間（人物の通常の型がまだ無い）は、乱舞の見た目が無くてもよい
+			local utsushi = false
+			for kataId in KOJIN[characterId] do
+				if jonin[kataId] then
+					utsushi = true
+				end
+			end
+			for kataId, def in KOJIN[characterId] do
+				local label = `{characterId} {kataId}`
+				local e = def.Enshutsu
+				if not e then
+					if def.MusouHatsudo and not utsushi then
+						error(`{label} の乱舞に見た目（Enshutsu）が無い`)
+					end
+					continue
+				end
+				-- 写した共通の型には付けない
+				expect({ label, jonin[kataId] == nil } :: { any }).toEqual({ label, true } :: { any })
+				expect({ label, string.sub(e.Kind, 1, #hito) } :: { any }).toEqual({ label, hito } :: { any })
+				-- 1 つの種類は 1 つの型だけ（型ごとに描き分ける）
+				expect({ label, shurui[e.Kind] } :: { any }).toEqual({ label, nil } :: { any })
+				shurui[e.Kind] = kataId
+				for _, iro in { e.Iro, e.Iro2 } do
+					expect(#iro).toBe(3)
+					for _, value in iro do
+						expect(value >= 0 and value <= 255).toBe(true)
+					end
+				end
+				expect(e.Kazu >= 1).toBe(true)
+				expect(e.Nobi > 0 and e.Nokori > 0).toBe(true)
+				expect(e.Gamen >= 0 and e.Gamen <= 1).toBe(true)
+				expect(e.GamenByo < 1).toBe(true)
+				expect(e.Yure >= 0 and e.Yure <= 0.5).toBe(true)
+				-- 続けて当たる型は、当たりの見た目が次の判定までに広がりきる
+				local hit = def.Hits[1]
+				if hit.Interval and (hit.Repeat or 1) > 1 then
+					expect({ label, e.Nobi < hit.Interval } :: { any }).toEqual({ label, true } :: { any })
+				end
+				-- 見た目の大きさの基準（判定の半径か、前へ届く長さ）が引ける
+				expect({ label, KataEnshutsu.hankeiOf(def) ~= nil } :: { any }).toEqual({ label, true } :: { any })
+			end
+		end
+	end
+)
+
+test(
+	"見た目の大きさの基準は、半径の無い形では前へ届く長さ（箱の Range・直線の Length）",
+	function()
+		local function kata(shape: any): Config.KataDef
+			return {
+				Maai = 1,
+				Weight = 1,
+				YobiDosa = 1,
+				Active = 1,
+				Recovery = 1,
+				Hits = { { Shape = shape, Power = 1, Reaction = "Flinch", Knockback = 0 } },
+			} :: any
+		end
+		expect(KataEnshutsu.hankeiOf(kata({ Kind = "Box", Range = 26, Width = 9 }))).toBe(26)
+		expect(KataEnshutsu.hankeiOf(kata({ Kind = "Line", Length = 36, Width = 4, Speed = 70 }))).toBe(36)
+		expect(KataEnshutsu.hankeiOf(kata({ Kind = "Ring", Inner = 0, Radius = 20 }))).toBe(20)
+		expect(KataEnshutsu.hankeiOf(kata({ Kind = "Sector", Radius = 12, Angle = 90 }))).toBe(12)
 	end
 )

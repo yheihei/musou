@@ -245,13 +245,26 @@ test(
 			KariSakuyaJo = { kata = {}, todoku = -1 },
 			-- 伊賀3 の 4 段の倒せない強敵（狐白の体。#249）も狐白の同じ表
 			KariKohakuJo = { kata = { "KohakuKesa", "KohakuOroshi" }, todoku = 12 },
-			-- 伊賀3 の甲賀の敵将（#251）は上忍の共通の型を持つ
-			KariOto = { kata = { "Kesagiri", "Renzan" }, todoku = 7 },
-			KariUka = { kata = { "Kesagiri", "Renzan" }, todoku = 7 },
-			KariOen = { kata = { "Kesagiri", "Renzan" }, todoku = 7 },
-			KariKogaBan2 = { kata = { "Kesagiri", "Renzan" }, todoku = 7 },
-			KariKogaBan4 = { kata = { "Kesagiri", "Renzan" }, todoku = 7 },
 		}
+		-- 伊賀3 の甲賀の敵将（#251）は、人物の通常の型（#294〜#298）をまだ持たない間は上忍の共通の型を持つ。人物の通常の型を
+		-- 持つ人物は、そのうち重みがあって見た目だけの型として出せるもの（判定に見た目を持たない、チャージでも無双でもない型）
+		for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4" } do
+			local kojin = (Config.Kata.Kojin :: any)[id] :: { [string]: Config.KataDef }
+			if kojin.Kesagiri then
+				kitai[id] = { kata = { "Kesagiri", "Renzan" }, todoku = 7 }
+			else
+				local kata: { string } = {}
+				local todoku = -1
+				for kataId, def in kojin do
+					if def.Weight > 0 and KosenFuri.daseru(def) then
+						table.insert(kata, kataId)
+						todoku = math.max(todoku, def.Maai)
+					end
+				end
+				table.sort(kata)
+				kitai[id] = { kata = kata, todoku = todoku }
+			end
+		end
 		local sho: { [string]: string? } = { Jonin = nil }
 		for id in Config.Kata.Kojin or {} do
 			sho[id] = id

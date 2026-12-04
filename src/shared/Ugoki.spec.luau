@@ -16,18 +16,43 @@ local test, expect = testkit.test, testkit.expect
 
 local KARI = Config.Kata.Kari :: Config.KariKataSection
 
-test("7 人とも、その人物だけの動きの表を持ち、構えを持つ", function()
+-- 伊賀3 の甲賀の敵将 5 人（#294〜#298）。キャラクター ID → 人物
+local KOGA = { KariOto = "Oto", KariUka = "Uka", KariOen = "Oen", KariKogaBan2 = "Konga", KariKogaBan4 = "Izuna" }
+local KOGA_HITO: { [string]: boolean } = {}
+for _, hito in KOGA do
+	KOGA_HITO[hito] = true
+end
+
+test("12 人とも、その人物だけの動きの表を持ち、構えを持つ", function()
 	local hito: { string } = {}
 	for name in Ugoki.HYO do
 		table.insert(hito, name)
 	end
 	table.sort(hito)
-	expect(hito).toEqual({ "Anne", "Ganzi", "Kohaku", "Rei", "Sakuya", "Shion", "Yui" })
+	-- 伊賀2 の 7 人と、伊賀3 の甲賀の敵将 5 人（Izuna・Konga・Oen・Oto・Uka。#294〜#298）
+	expect(hito).toEqual({
+		"Anne",
+		"Ganzi",
+		"Izuna",
+		"Kohaku",
+		"Konga",
+		"Oen",
+		"Oto",
+		"Rei",
+		"Sakuya",
+		"Shion",
+		"Uka",
+		"Yui",
+	})
 	-- 表は人物ごとに別（同じ表を 2 人で使い回さない）
 	local seen: { [any]: string } = {}
 	for name, hyo in Ugoki.HYO do
 		expect(seen[hyo]).toBe(nil)
 		seen[hyo] = name
+		-- 甲賀の 5 人のうち、まだ動きを作っていない人物の表は空（上忍の共通の型を写している間だけ。下の甲賀の検査）
+		if KOGA_HITO[name] and next(hyo) == nil then
+			continue
+		end
 		local kamae = hyo[Ugoki.KAMAE]
 		expect(kamae ~= nil).toBe(true)
 		expect(kamae.loop).toBe(true)
@@ -173,6 +198,118 @@ test(
 		end
 		-- 比べる相手: 護衛の上忍（共通の型）は公開済みのクリップを流す
 		expect(Motions.forKata("KariGoei1", "Kesagiri", "Bone") ~= 0).toBe(true)
+	end
+)
+
+test(
+	"伊賀3 の甲賀の敵将 5 人は、通常の 3 段・チャージ・乱舞を人物の型と人物の動きで出し、動きの長さと打つ姿が型の秒に合う（#294〜#298）",
+	function()
+		local kojin = Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }
+		local jonin = Config.Kata.Jonin :: { [string]: Config.KataDef }
+		for characterId, hito in KOGA do
+			expect(Ugoki.hitoOf(characterId)).toBe(hito)
+			local hyo = Ugoki.HYO[hito]
+			-- 上忍の共通の型を写している間（人物の通常の型がまだ無い）は、動きのある型だけを確かめる
+			local utsushi = false
+			for kataId in kojin[characterId] do
+				if jonin[kataId] then
+					utsushi = true
+				end
+			end
+			local tsujo, charge, ranbu = 0, 0, 0
+			for kataId, def in kojin[characterId] do
+				if jonin[kataId] then
+					continue
+				end
+				local label = `{characterId} {kataId}`
+				-- 人物の型の ID は人物の名前で始まり、動きの名前は型 ID と同じ
+				expect({ label, string.sub(kataId, 1, #hito) } :: { any }).toEqual({ label, hito } :: { any })
+				expect({ label, Ugoki.KATA[kataId] } :: { any }).toEqual({ label, kataId } :: { any })
+				local clip = hyo[kataId]
+				if not clip then
+					if not utsushi then
+						error(`{label} の動きが無い`)
+					end
+					continue
+				end
+				if def.MusouHatsudo then
+					ranbu += 1
+				elseif def.Charge then
+					charge += 1
+				else
+					tsujo += 1
+				end
+				expect(clip.loop).toBe(false)
+				-- ほかの人物の ID では引けない
+				for hokaId, hokaHito in Ugoki.HITO do
+					expect({ label, hokaId, Ugoki.kataMeiOf(hokaId, kataId) } :: { any }).toEqual(
+						{ label, hokaId, if hokaHito == hito then kataId else nil } :: { any }
+					)
+				end
+				-- 割らない型（Tosoku）なので、動きの秒がそのまま型の秒
+				expect({ label, def.Tosoku } :: { any }).toEqual({ label, true } :: { any })
+				for _, rate in { 1, 1.2, 0.8 } do
+					local timeline = Kata.timelineOf(def, rate)
+					if math.abs(clip.length - ActionState.duration(timeline)) > 1e-6 then
+						error(
+							`{label} の動きの長さ {clip.length} が型の長さ {ActionState.duration(timeline)} と違う`
+						)
+					end
+					local times = KogekiYotei.timesOf(timeline)
+					if clip.utsu == nil then
+						error(`{label} の動きに当たる時刻（utsu）が無い`)
+					end
+					local retsu = clip.utsuRetsu or { clip.utsu :: number }
+					expect({ label, #retsu } :: { any }).toEqual({ label, #times } :: { any })
+					for index, at in times do
+						if math.abs(retsu[index] - at) > 1e-6 then
+							error(
+								`{label} の {index} 回目の打つ姿 {retsu[index]} が判定の時刻 {at} と違う`
+							)
+						end
+					end
+					-- 最後の当たりの後に、戻る間（後隙）が残る
+					expect(retsu[#retsu] < clip.length).toBe(true)
+				end
+			end
+			if utsushi then
+				continue
+			end
+			-- 作り終えた人物: 通常の 3 段（1 段目から続く）・チャージ・乱舞と構え。出す型のどれにも人物の動きがあり、
+			-- 公開済みのクリップを流す型が 1 つも無い
+			expect({ characterId, tsujo, charge >= 1, ranbu } :: { any }).toEqual(
+				{ characterId, 3, true, 1 } :: { any }
+			)
+			local kamae = hyo[Ugoki.KAMAE]
+			expect(kamae ~= nil and kamae.loop).toBe(true)
+			local hajime: string? = nil
+			for kataId, def in kojin[characterId] do
+				if not def.MusouHatsudo and not def.Charge and def.Weight > 0 and def.Tsugi then
+					hajime = kataId
+				end
+			end
+			if not hajime then
+				error(`{characterId} の通常の 1 段目（重みがあって続く型）が無い`)
+			end
+			local nidan = kojin[characterId][hajime :: string].Tsugi :: string
+			local sandan = kojin[characterId][nidan].Tsugi :: string
+			expect(kojin[characterId][nidan].Weight).toBe(0)
+			expect(kojin[characterId][sandan] ~= nil).toBe(true)
+			expect(kojin[characterId][sandan].Tsugi).toBe(nil)
+			for _, shuryo in { false, true } do
+				for _, entry in Kata.listOf(shuryo, nil, characterId, false) do
+					local label = `{characterId} {entry.id}`
+					expect({ label, Ugoki.kataMeiOf(characterId, entry.id) } :: { any }).toEqual(
+						{ label, entry.id } :: { any }
+					)
+					for _, body in { "Bone", "R15" } do
+						expect({ label, Motions.forKata(characterId, entry.id, body :: any) } :: { any }).toEqual(
+							{ label, 0 } :: { any }
+						)
+					end
+				end
+			end
+		end
 	end
 )
 

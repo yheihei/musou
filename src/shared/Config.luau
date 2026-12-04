@@ -1202,13 +1202,15 @@ export type KawashiDef = {
 -- 部品の色だけ（新しい画像・音・メッシュは無い）。
 -- Kind は種類。Zangeki は刀の軌跡と、当たりごとの斬撃の弧（狐白）。Shuriken は当たりごとに放射に飛ぶ手裏剣と残光（咲耶）。
 -- Shikkoku は体にまとう闇と、当たりごとに広がる闇の輪と柱（岩爺の無双）。Genjutsu は予備動作の間に広がる陣と巡る鬼火、
--- 当たりの閃光（岩爺の術）。
+-- 当たりの閃光（岩爺の術）。この 4 つは KataEnshutsuController が描く。
+-- 伊賀3 の甲賀の敵将 5 人（#294〜#298）の種類は、人物の名前で始まる名前にし（例 OtoUsagi）、人物ごとの描き手
+-- （src/client/KataEgaku/<人物>.luau）が描く（描き手の形は src/client/KataEgakuDogu.luau。Kazu の意味は描き手ごと）。
 -- Iro は主の色、Iro2 は副の色（{ r, g, b }。0〜255）。Kazu は種類ごとの数（Zangeki は弧の開きの度、Shuriken は 1 回に飛ぶ枚数、
 -- Shikkoku は 1 回に立つ柱の数、Genjutsu は鬼火の数）。Nobi は当たりの見た目が判定の半径まで届く秒数（判定の間隔より短く）、
 -- Nokori はその後に消えるまでの秒数。Gamen は締めの当たりで近くのプレイヤーの画面の色を替える強さ（0〜1。0 は替えない）、
 -- GamenByo はその秒数。Yure は締めの当たりのカメラの揺れの強さ（0 は揺らさない）
 export type KataEnshutsuDef = {
-	Kind: "Zangeki" | "Shuriken" | "Shikkoku" | "Genjutsu",
+	Kind: string,
 	Iro: { number },
 	Iro2: { number },
 	Kazu: number,
@@ -10818,13 +10820,29 @@ do
 	hamari.KariKohakuJo = hamari.KariKohaku
 end
 
--- 伊賀3 の甲賀の敵将（#251・#279）は、人物の大技に加えて、上忍の共通の型（Jonin）を通常の型として持つ
+-- 伊賀3 の甲賀の敵将（#251・#279）のうち、人物の通常の型（乱舞でもチャージでもない、重みのある型。#294〜#298）をまだ
+-- 持たない人物は、人物の大技に加えて、上忍の共通の型（Jonin）を通常の型として持つ。人物の通常の型を持つ人物には写さない
+-- （咲耶・狐白・岩爺と同じく、自分の型だけを出す）
 do
 	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
 	for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4" } do
-		for name, def in Config.Kata.Jonin :: { [string]: KataDef } do
-			if kojin[id][name] == nil then
-				kojin[id][name] = def
+		local tsujo = false
+		for _, def in kojin[id] do
+			if not def.MusouHatsudo and not def.Charge and def.Weight > 0 then
+				tsujo = true
+			end
+		end
+		if not tsujo then
+			for name, def in Config.Kata.Jonin :: { [string]: KataDef } do
+				if kojin[id][name] == nil then
+					kojin[id][name] = def
+				end
+			end
+		end
+		-- 人物のチャージの型（Charge）は、敵のガードの反撃が選ぶ型の表（TekiGuard 節の Charge）にも入れる（2 か所に書かない）
+		for name, def in kojin[id] do
+			if def.Charge then
+				(Config.TekiGuard.Charge :: { [string]: boolean })[name] = true
 			end
 		end
 	end
