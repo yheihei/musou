@@ -611,7 +611,7 @@ function SenkyoSerifuService.yosuChanged(joninId: string, mae: GundanNotice.Yosu
 	end
 	local line = TaihiSerifu.erabu(taihi, joninId, mae, ima, function(n: number): number
 		return taihiRandom:NextInteger(1, n)
-	end, mugon)
+	end, mugon, stageId)
 	local function kiroku(id: string)
 		table.insert(taihiKiroku, { at = os.clock(), jonin = joninId, mae = mae, ima = ima, id = id })
 		while #taihiKiroku > TAIHI_KIROKU_MAX do
@@ -1001,6 +1001,14 @@ function SenkyoSerifuService.start()
 		end
 		-- 同じ制圧で済んだ段の行を、その制圧の行の後ろに並べる
 		task.defer(handle, { kikkake = "Dankai", dan = danId })
+	end)
+	-- 攻城兵器の出来事（#252）。HeikiService は DankaiService を読むので、同じくここで読む（循環を避ける）
+	local HeikiService = require(script.Parent.HeikiService) :: any
+	HeikiService.dekigoto:Connect(function(heikiStage: string, heikiId: string, dekigoto: string)
+		if heikiStage ~= stageId then
+			return
+		end
+		task.defer(handle, { kikkake = "Heiki", heiki = heikiId, dekigoto = dekigoto })
 	end)
 	-- 付いてくる人物の状態。TsuijuService は DankaiService を読むので、同じくここで読む（循環を避ける）
 	local TsuijuService = require(script.Parent.TsuijuService) :: any

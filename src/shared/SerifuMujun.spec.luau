@@ -129,7 +129,16 @@ test(
 	function()
 		local kazu = 0
 		local shin = 0
+		local iga3 = 0
 		for id in Serifu.monogatariIds do
+			-- 伊賀3 の行（#252）は、話者の最終離脱で捨てるかの依存を発火の表から引ける。危機では捨てない
+			if string.match(id, "^Iga3") then
+				iga3 += 1
+				local izon = SerifuMujun.izonOf(id)
+				expect(izon ~= nil).toBe(true)
+				expect((izon :: SerifuMujun.Izon).kiki).toBe(false)
+				continue
+			end
 			if string.match(id, "^Iga2Shin") then
 				-- 伊賀2 の新しい配置の行は、話者の最終離脱で捨てる 2 行のほかは、どの上忍の最終離脱でも危機でも捨てない
 				shin += 1
@@ -151,6 +160,8 @@ test(
 		-- #199（2026-11-27）で絞った 18 行（開始 3・狐白の初遭遇 1・苦戦 4・助けた後 4・五の砦 2・七の砦 1・罠 1・アトザ 2）
 		-- セリフの見直し（2026-11-28）で 2 行を足した・戻した。#231 で七の砦のハヤテの 1 行を足した
 		expect(shin).toBe(21)
+		-- 伊賀3 の 17 行（開始 3・段 6・兵器 6・岩爺が出る 2。#252）
+		expect(iga3).toBe(17)
 		local hyo = 0
 		for _ in IGA1 do
 			hyo += 1

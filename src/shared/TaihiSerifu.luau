@@ -117,6 +117,24 @@ local KUMI: { [string]: Kumi } = {
 		},
 		saigo = { { id = "Iga1B13", hyojo = "Kumon" } },
 	},
+	-- 伊賀3 で味方の部隊を率いるアトザ（#252 の do 2。伊賀1 では首領で組が無い。ステージの組 STAGE_KUMI_OF で引く）
+	AtozaIga3 = {
+		taihi = {
+			{ id = "TaihiAtoza1", hyojo = "Ikari" },
+			{ id = "TaihiAtoza2", hyojo = "Kumon" },
+			{ id = "TaihiAtoza3", hyojo = "Ikari", modoru = true },
+		},
+		saigo = { { id = "SaigoAtoza", hyojo = "Kumon" } },
+	},
+	-- 伊賀3 のカルマ（#252 の do 2）。一時退避は伊賀1 と同じ。最終離脱の伊賀1 の行（Iga1B13）はプレイヤーの敵としての文なので替える
+	KarmaIga3 = {
+		taihi = {
+			{ id = "TaihiKarma1", hyojo = "Tsujo" },
+			{ id = "TaihiKarma2", hyojo = "Tsujo" },
+			{ id = "TaihiKarma3", hyojo = "Ikari", modoru = true },
+		},
+		saigo = { { id = "SaigoKarmaIga3", hyojo = "Kumon" } },
+	},
 	-- 名の無い伊賀の上忍（部隊を率いる将）
 	Iga = {
 		taihi = {
@@ -232,8 +250,19 @@ local KUMI_OF: { [string]: string } = {
 	KariShion = "Iga",
 }
 
+-- ステージ ID から引く、そのステージだけ人物の組を替える表（人物の ID → 組の名前。#252 の do 2。12/03 17:10 の PM判断
+-- 「退避・最終離脱をステージごとに組で引く」）。ここに無い人物は KUMI_OF。アウンは伊賀1 の「兄者、すまねえ…！」が伊賀3 にも
+-- 合うので替えない
+local STAGE_KUMI_OF: { [string]: { [string]: string } } = {
+	Iga3 = {
+		Atoza = "AtozaIga3",
+		Karma = "KarmaIga3",
+	},
+}
+
 TaihiSerifu.kumi = KUMI
 TaihiSerifu.kumiOfJonin = KUMI_OF
+TaihiSerifu.stageKumiOf = STAGE_KUMI_OF
 
 local TAIHI_IDS: { [string]: boolean } = {}
 local SAIGO_IDS: { [string]: boolean } = {}
@@ -253,8 +282,14 @@ end
 -- 上忍 characterId の組の名前。人物で引く（Characters.honninOf。同じ人物の別の出会いの ID は最初の出会いの組。人物の定義に
 -- 別の出会いと書いていない ID は、その ID のまま引く）。組の無い上忍は nil。
 -- kumiOf は引く表（省くと KUMI_OF。spec が、行を外した表で漏れの検査を確かめるのに渡す）
-function TaihiSerifu.kumiNameOf(characterId: string, kumiOf: { [string]: string }?): string?
-	return (kumiOf or KUMI_OF)[Characters.honninOf(characterId)]
+-- stageId を渡すと、そのステージの組（STAGE_KUMI_OF）を先に引く
+function TaihiSerifu.kumiNameOf(characterId: string, kumiOf: { [string]: string }?, stageId: string?): string?
+	local honnin = Characters.honninOf(characterId)
+	local stageKumi = if stageId then STAGE_KUMI_OF[stageId] else nil
+	if stageKumi and stageKumi[honnin] then
+		return stageKumi[honnin]
+	end
+	return (kumiOf or KUMI_OF)[honnin]
 end
 
 -- 退場した上忍 characterId が戦場へ出し直された（無限の追手。GundanService.dashinaosu。#212）。出し直しで言い直す組
@@ -317,17 +352,18 @@ end
 -- 上忍 characterId の様子が mae から ima へ移ったときに出す1本を選び、state に覚える。出さなければ nil。
 -- rand(n) は 1 から n の整数を返す。組の無い上忍は nil。
 -- mugon が true なら（ステージで黙らせる人物。Stages.mugonKa。#159 の PM判断 2026-11-20）、組があっても選ばず、state にも
--- 覚えない（同じ組を使うほかの上忍の文の選び方を変えない）
+-- 覚えない（同じ組を使うほかの上忍の文の選び方を変えない）。stageId は出撃しているステージ（そのステージの組を先に引く。#252）
 function TaihiSerifu.erabu(
 	state: State,
 	characterId: string,
 	mae: GundanNotice.Yosu,
 	ima: GundanNotice.Yosu,
 	rand: (number) -> number,
-	mugon: boolean?
+	mugon: boolean?,
+	stageId: string?
 ): Line?
 	local kikkake = TaihiSerifu.kikkakeOf(mae, ima)
-	local kumiName = TaihiSerifu.kumiNameOf(characterId)
+	local kumiName = TaihiSerifu.kumiNameOf(characterId, nil, stageId)
 	if mugon or not kikkake or not kumiName or state.saigo[characterId] then
 		return nil
 	end

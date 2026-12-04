@@ -112,6 +112,19 @@ Ketchaku.stageShime = {
 			},
 		},
 	},
+	-- 伊賀3 は岩爺（敵軍の首領）を倒して勝つ。倒れた岩爺が正気に戻り、令・岩爺・アトザが続ける（#252。開発の仮の文）
+	Iga3 = {
+		TekigunShuryoGekiha = {
+			speaker = "KariGanziJo",
+			id = "Iga3GanziTaoreru",
+			hyojo = "Kumon",
+			tsuzuki = {
+				{ speaker = "KariRei", id = "Iga3Shori1", hyojo = "Yorokobi" },
+				{ speaker = "KariGanziJo", id = "Iga3Shori2", hyojo = "Kumon" },
+				{ speaker = "Atoza", id = "Iga3Shori3", hyojo = "Ikari" },
+			},
+		},
+	},
 } :: { [string]: { [RemoteSchema.ResultReason]: StageShime } }
 
 local function gunName(clan: Characters.ClanId): string

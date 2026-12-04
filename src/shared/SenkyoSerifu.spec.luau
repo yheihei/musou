@@ -465,7 +465,14 @@ test("試験用ステージの表は、途中到着と遭遇を除くどのき�
 		-- 試験用ステージの首領は途中で着かない（Stages.luau の tochaku）。遭遇の行は、伊賀1の仮の行を確定原稿で外したので今は無い（#184）
 		-- 試験用ステージに段階の目標と付いてくる人物は無い（Dankai の行は伊賀2 の新しい配置の表にある。Sesshoku の行は
 		-- #199 でどの表からも無くなり、仕組みだけ残る）
-		if kikkake ~= "Tochaku" and kikkake ~= "Soguu" and kikkake ~= "Dankai" and kikkake ~= "Sesshoku" then
+		-- 攻城兵器（Heiki。#252）は伊賀3 の表にだけある（試験用ステージに兵器は無い）
+		if
+			kikkake ~= "Tochaku"
+			and kikkake ~= "Soguu"
+			and kikkake ~= "Dankai"
+			and kikkake ~= "Sesshoku"
+			and kikkake ~= "Heiki"
+		then
 			expect(found[kikkake] == true).toBe(true)
 		end
 	end
@@ -1506,5 +1513,50 @@ test(
 		expect(has("Iga2ShinKaishi7x） は繰り返し出す行なのに、物語の行")).toBe(true)
 		expect(#problems).toBe(5)
 		expect(SenkyoSerifu.check()).toEqual({})
+	end
+)
+
+test(
+	"伊賀3 の攻城兵器の行は、兵器と出来事ごとに戦線の将が言い、出し直して 2 回出ても 1 出撃 1 回（#252）",
+	function()
+		local entries = SenkyoSerifu.entriesOf("Iga3")
+		local function ids(henka: SenkyoSerifu.Henka, played: { [string]: boolean }): { string }
+			local result = {}
+			for _, gyo in SenkyoSerifu.dasu(SenkyoSerifu.pick(entries, henka, played, {}), played) do
+				table.insert(result, `{gyo.speaker}:{gyo.id}`)
+			end
+			return result
+		end
+		local played: { [string]: boolean } = {}
+		expect(ids({ kikkake = "Heiki", heiki = "Shosha", dekigoto = "Deta" }, played)).toEqual({
+			"Atoza:Iga3DetaShosha",
+		})
+		-- 壊されて出し直した 2 回目の Deta では言わない
+		expect(ids({ kikkake = "Heiki", heiki = "Shosha", dekigoto = "Deta" }, played)).toEqual({})
+		expect(ids({ kikkake = "Heiki", heiki = "Tosekiki", dekigoto = "Deta" }, played)).toEqual({
+			"KariYui:Iga3DetaTosekiki",
+		})
+		expect(ids({ kikkake = "Heiki", heiki = "Hiyadai", dekigoto = "Hataraita" }, played)).toEqual({
+			"Aun:Iga3HataraitaHiyadai",
+		})
+		-- 壊された時はどの兵器でもハヤテが 1 回
+		expect(ids({ kikkake = "Heiki", heiki = "Hiyadai", dekigoto = "Kowasareta" }, played)).toEqual({
+			"Hayate:Iga3Kowasareta",
+		})
+		expect(ids({ kikkake = "Heiki", heiki = "Shosha", dekigoto = "Kowasareta" }, played)).toEqual({})
+		-- 段の行と開始の行も、出来事ごとに組で引ける
+		expect(ids({ kikkake = "Kaishi" }, {})).toEqual({
+			"Hayate:Iga3Kaishi1",
+			"Atoza:Iga3Kaishi2",
+			"KariRei:Iga3Kaishi3",
+		})
+		expect(ids({ kikkake = "Dankai", dan = "Sannomaru" }, {})).toEqual({
+			"KariRei:Iga3Ninomaru1",
+			"KariYui:Iga3Ninomaru2",
+		})
+		expect(ids({ kikkake = "Shutsugen", jonin = "KariGanziJo" }, {})).toEqual({
+			"KariRei:Iga3GanziDeru1",
+			"Hayate:Iga3GanziDeru2",
+		})
 	end
 )

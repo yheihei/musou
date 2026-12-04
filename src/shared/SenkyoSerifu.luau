@@ -34,6 +34,7 @@
 -- | Nokori | 戦闘の残り時間が seconds 秒を切った | seconds |
 -- | Heiryoku | 兵力が value まで減った | value |
 -- | Dankai | 段階の目標（Dankai.luau）の段 dan が済んだ（効果を起こした後。最後の段は、すぐ決着に入って戦闘中の台詞が捨てられるので置かない。締めは Ketchaku.luau の stageShime） | dan |
+-- | Heiki | 攻城兵器（Heiki.luau）に出来事 dekigoto（Deta 出た・Hataraita 守り切って働いた・Kowasareta 壊された）が起きた。heiki を置くとその兵器だけ（省くとどの兵器でも）。出し直しの Deta でも合うが、行は 1 出撃 1 回（#252） | dekigoto |
 --
 -- - 拠点は、honjin を true にすると軍 gun の本陣、shubi に上忍のキャラクター ID を置くと、配置でその上忍の部隊が始まる拠点
 --   （担当の拠点。令の守る拠点など）、kyoten に拠点 ID を置くとその拠点を指す
@@ -90,6 +91,7 @@ export type Kikkake =
 	| "Nokori"
 	| "Heiryoku"
 	| "Dankai"
+	| "Heiki"
 
 -- 発火の表の1行
 export type Entry = {
@@ -127,6 +129,9 @@ export type Entry = {
 	value: number?,
 	-- 済んだ段の ID（Dankai。Dankai.luau の段の id）
 	dan: string?,
+	-- 攻城兵器の ID と出来事（Heiki。Heiki.luau のそのステージの表の id と Heiki.Dekigoto）
+	heiki: string?,
+	dekigoto: string?,
 	-- 開始のイベントシーン（Stages.luau の eventScenes の start）がこの ID のステージでだけ流れる行（シーンの続きの言葉）
 	kaishiScene: string?,
 	-- true なら、jonin と zaisen と taijo の将が出るステージでだけ流れる行。表を引くステージにその将がいなくても誤りにしない（伊賀1の敵将の台詞。#108）
@@ -154,6 +159,9 @@ export type Henka = {
 	kyoten: string?,
 	-- 済んだ段の ID（Dankai）
 	dan: string?,
+	-- 攻城兵器の ID と出来事（Heiki）
+	heiki: string?,
+	dekigoto: string?,
 	-- 近づいた部隊を率いる上忍（Sekkin）。率いる上忍のいない部隊は nil
 	butaiJonin: string?,
 	-- 上忍か首領のキャラクター ID（Oshi・Hikei・Kishu・Gekiha・Shutsugen・TairyokuHanbun）
@@ -209,6 +217,7 @@ SenkyoSerifu.kikkakeList = {
 	"Nokori",
 	"Heiryoku",
 	"Dankai",
+	"Heiki",
 } :: { Kikkake }
 
 local definitions: { [string]: { Entry } } = {
@@ -505,6 +514,116 @@ local definitions: { [string]: { Entry } } = {
 	},
 	-- 試験用ステージ。どのきっかけも1本ずつ確かめられるよう、伊賀第1ステージの台本のきっかけを試験用の上忍と首領に置き換えた。
 	-- 味方軍は首領ハヤテと上忍3（西の Mikata1）、敵軍は首領と上忍1（中央の Teki1）・上忍2（東の Teki2）
+	-- 伊賀3「甲賀の城攻め」（#252 の PM判断 2026-12-04 13:20。案の表を仮の文として入れた。文は Serifu.luau）。
+	-- - 開始は、ハヤテ → アトザ → 令。続けて最初の段の目標が出る
+	-- - 段の行は、前の段が済んだ時（次の段の目標と一緒）に 1 本。5 段（二の丸）は令と結の 2 本（結は援軍の門。#247）
+	-- - 兵器の行は、その兵器の戦線の将が、出た時と守り切った時に 1 出撃 1 回。壊された時はハヤテが 1 出撃 1 回。
+	--   「兵器が危ない」は今の札「<名前>が危ない！ 救援を」と重なるので置かない
+	-- - 岩爺が個体として出た時に令とハヤテ。倒れた時と勝利は決着に入るので Ketchaku.luau の stageShime
+	-- - 4 段の強敵の 2 行は Dankai.luau の kyoteki（#249）
+	Iga3 = {
+		{ id = "Iga3Kaishi1", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Ikari", kari = true },
+		{ id = "Iga3Kaishi2", kikkake = "Kaishi", speaker = "Atoza", hyojo = "Tsujo", kari = true },
+		{ id = "Iga3Kaishi3", kikkake = "Kaishi", speaker = "KariRei", hyojo = "Kumon", kari = true },
+		{ id = "Iga3Kishu", kikkake = "Dankai", dan = "Kaisen", speaker = "Karma", hyojo = "Tsujo", kari = true },
+		{ id = "Iga3Kojo", kikkake = "Dankai", dan = "Kishu", speaker = "Hayate", hyojo = "Ikari", kari = true },
+		{ id = "Iga3Sannomaru", kikkake = "Dankai", dan = "Kojo", speaker = "Hayate", hyojo = "Ikari", kari = true },
+		{
+			id = "Iga3Ninomaru1",
+			kikkake = "Dankai",
+			dan = "Sannomaru",
+			speaker = "KariRei",
+			hyojo = "Odoroki",
+			kari = true,
+		},
+		{
+			id = "Iga3Ninomaru2",
+			kikkake = "Dankai",
+			dan = "Sannomaru",
+			speaker = "KariYui",
+			hyojo = "Odoroki",
+			kari = true,
+		},
+		{ id = "Iga3Honmaru", kikkake = "Dankai", dan = "Ninomaru", speaker = "Hayate", hyojo = "Ikari", kari = true },
+		{
+			id = "Iga3DetaTosekiki",
+			kikkake = "Heiki",
+			heiki = "Tosekiki",
+			dekigoto = "Deta",
+			speaker = "KariYui",
+			hyojo = "Tsujo",
+			kari = true,
+		},
+		{
+			id = "Iga3DetaShosha",
+			kikkake = "Heiki",
+			heiki = "Shosha",
+			dekigoto = "Deta",
+			speaker = "Atoza",
+			hyojo = "Ikari",
+			kari = true,
+		},
+		{
+			id = "Iga3DetaHiyadai",
+			kikkake = "Heiki",
+			heiki = "Hiyadai",
+			dekigoto = "Deta",
+			speaker = "KariAnne",
+			hyojo = "Yorokobi",
+			kari = true,
+		},
+		{
+			id = "Iga3HataraitaTosekiki",
+			kikkake = "Heiki",
+			heiki = "Tosekiki",
+			dekigoto = "Hataraita",
+			speaker = "Karma",
+			hyojo = "Tsujo",
+			kari = true,
+		},
+		{
+			id = "Iga3HataraitaShosha",
+			kikkake = "Heiki",
+			heiki = "Shosha",
+			dekigoto = "Hataraita",
+			speaker = "Atoza",
+			hyojo = "Ikari",
+			kari = true,
+		},
+		{
+			id = "Iga3HataraitaHiyadai",
+			kikkake = "Heiki",
+			heiki = "Hiyadai",
+			dekigoto = "Hataraita",
+			speaker = "Aun",
+			hyojo = "Yorokobi",
+			kari = true,
+		},
+		{
+			id = "Iga3Kowasareta",
+			kikkake = "Heiki",
+			dekigoto = "Kowasareta",
+			speaker = "Hayate",
+			hyojo = "Kumon",
+			kari = true,
+		},
+		{
+			id = "Iga3GanziDeru1",
+			kikkake = "Shutsugen",
+			jonin = "KariGanziJo",
+			speaker = "KariRei",
+			hyojo = "Odoroki",
+			kari = true,
+		},
+		{
+			id = "Iga3GanziDeru2",
+			kikkake = "Shutsugen",
+			jonin = "KariGanziJo",
+			speaker = "Hayate",
+			hyojo = "Ikari",
+			kari = true,
+		},
+	},
 	Test = {
 		{ id = "ShikenKaishi", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Tsujo" },
 		{ id = "ShikenSeiatsuTeki", kikkake = "Seiatsu", gun = "Tekigun", speaker = "Hayate", hyojo = "Ikari" },
@@ -769,6 +888,10 @@ function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): bool
 		return value ~= nil and before ~= nil and before > value and henka.after == value
 	elseif kikkake == "Dankai" then
 		return entry.dan ~= nil and entry.dan == henka.dan
+	elseif kikkake == "Heiki" then
+		return entry.dekigoto ~= nil
+			and entry.dekigoto == henka.dekigoto
+			and (entry.heiki == nil or entry.heiki == henka.heiki)
 	end
 	return false
 end
@@ -864,6 +987,7 @@ local REQUIRED: { [Kikkake]: { string } } = {
 	Nokori = { "seconds" },
 	Heiryoku = { "value" },
 	Dankai = { "dan" },
+	Heiki = { "dekigoto" },
 }
 
 -- ステージの、段階の目標の付いてくる人物（Dankai.luau の tsuiju）のキャラクター ID。戦場に仮の姿で出て、台詞の話者になれる

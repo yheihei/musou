@@ -343,7 +343,8 @@ test(
 				kazu += 1
 			end
 		end
-		expect(kazu).toBe(1)
+		-- 伊賀2 の新しい配置の脱出と、伊賀3 の岩爺の撃破（#252）
+		expect(kazu).toBe(2)
 	end
 )
 

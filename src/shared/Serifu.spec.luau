@@ -388,7 +388,13 @@ test(
 				and string.match(id, "^Iga2ShinDasshutsu") == nil
 				and id ~= "Iga2ShinOiteMugen"
 				and id ~= "Iga2ShinOiteSoguu"
-			expect(Serifu.isMonogatari(id)).toBe(iga1 or shin)
+			-- 伊賀3（#252）。決着の後に送る岩爺と勝利の行・壊された時の行・強敵の行（#249）は物語の行でない
+			local iga3 = string.match(id, "^Iga3") ~= nil
+				and string.match(id, "^Iga3Shori") == nil
+				and string.match(id, "^Iga3Kyoteki") == nil
+				and id ~= "Iga3GanziTaoreru"
+				and id ~= "Iga3Kowasareta"
+			expect(Serifu.isMonogatari(id)).toBe(iga1 or shin or iga3)
 			if iga1 then
 				kazu += 1
 			elseif shin then

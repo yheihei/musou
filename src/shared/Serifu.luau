@@ -104,6 +104,30 @@ local definitions: { [string]: string } = {
 	-- 文の確定は本人）。倒せないことと、構わず先へ進んでよいことを伝える
 	Iga3KyotekiDeru = "…狐白。いや、違うな。あれには構うな、俺が止める！",
 	Iga3KyotekiSaru = "消えたか…。追うのは後だ。先へ進め！",
+	-- 伊賀3 の会話と戦況の台詞（#252 の PM判断 2026-12-04 13:20。案の表 https://github.com/yheihei/musou/issues/252#issuecomment-7397435163
+	-- を仮の文として入れた。本人は遊んで直したい行だけ言う）。出し方は SenkyoSerifu.luau の Iga3 と Ketchaku.luau の stageShime
+	Iga3Kaishi1 = "甲賀の城だ。岩爺を止めて、正気に戻す！ 三手に分かれて攻めるぞ！",
+	Iga3Kaishi2 = "大手は風魔が受け持つ。伊賀への借りは、ここで返す",
+	Iga3Kaishi3 = "お父様…今、行きます",
+	Iga3Kishu = "竹林に伏兵、沢に火の手…。見えているよ。返り討ちにしよう",
+	Iga3Kojo = "兵器を出すぞ！ 門を破るまで、敵を寄せるな！",
+	Iga3Sannomaru = "門が破れた！ 三つの曲輪へなだれ込め！",
+	Iga3Ninomaru1 = "二の丸が開いた…！ お父様は、この奥よ",
+	Iga3Ninomaru2 = "西と東の門から援軍が来てる…！ 門を落とせば止まるよ",
+	Iga3Honmaru = "本丸の門が開いた。全軍、岩爺のもとへ！",
+	Iga3DetaTosekiki = "投石機を据えたよ！ 撃つまで守って！",
+	Iga3DetaShosha = "衝車を出す。門に届くまで、指一本触れさせるな！",
+	Iga3DetaHiyadai = "火矢台、準備おっけー！ ちょっとだけ時間ちょうだい！",
+	Iga3HataraitaTosekiki = "…当たった。搦手門が崩れるよ",
+	Iga3HataraitaShosha = "大手門、破ったぞ！ 続け！",
+	Iga3HataraitaHiyadai = "兵糧庫が燃えてるぜ、兄者！ 水門も割ってやる！",
+	Iga3Kowasareta = "兵器をやられたか…。出し直す、次は守り抜け！",
+	Iga3GanziDeru1 = "お父様！ 目を覚まして！",
+	Iga3GanziDeru2 = "目が虚ろなままだ。倒して止めるしかない！",
+	Iga3GanziTaoreru = "…ここは…。令、結…何をしておった…",
+	Iga3Shori1 = "お父様…！ よかった…",
+	Iga3Shori2 = "すまぬ…。何者かに、心を奪われておった",
+	Iga3Shori3 = "狐白の姿をしたあれは、城から消えた。決着をつけに行くぞ",
 	-- 伊賀2 の新しい配置の戦闘中の台詞（#199 の本人の依頼 2026-11-27「セリフを最低限に絞る」。1 回の遊びで出るのは 17 本ほど。
 	-- 後から足した行で、今は最大 21 本。2026-11-28 のセリフの見直しの 2 行と、#231 の七の砦のハヤテの 1 行。
 	-- 残した行は本人が清書した台本「2. 伊賀の城 炎上」のとおりで、Kaishi2・Kaishi7・Shurai2 と Kusen・GobanGekiha・Kyushutsu の
@@ -170,6 +194,13 @@ local definitions: { [string]: string } = {
 	TaihiIga3 = "隊を立て直して戻る",
 	SaigoIga1 = "兵が尽きた…。後は頼む",
 	SaigoIga2 = "もう隊を保てぬ…。戦場を離れる",
+	-- 伊賀3 で味方の部隊を率いるアトザと、カルマの最終離脱（#252 の do 2。ステージの組 TaihiSerifu.luau の STAGE_KUMI_OF。
+	-- 開発の仮の文。伊賀1 では 2 人とも敵なので、伊賀1 の行は伊賀3 に合わない）
+	TaihiAtoza1 = "ちっ…一度退く。大手は任せたぞ",
+	TaihiAtoza2 = "下がって兵をまとめる",
+	TaihiAtoza3 = "立て直したら、すぐ戻る",
+	SaigoAtoza = "ここまでか…。借りは、まだ返し切れていない",
+	SaigoKarmaIga3 = "見えていたのに…。アウン様、後は頼みます",
 	TaihiFuma1 = "くそっ、一度引く！",
 	TaihiFuma2 = "ここは退く。風魔はまだ折れん",
 	TaihiFuma3 = "隊をまとめて出直す",
@@ -224,6 +255,24 @@ local monogatariIds: { [string]: true } = {
 	-- 伊賀2 の新しい配置（#199 で 17 本ほどに絞った行と、後から足した行の全部で 21 本。出来事が重なっても押し出さない）。
 	-- 脱出の締め（Iga2ShinDasshutsu と、続けるアトザの行 Iga2ShinDasshutsuAtoza1〜3。#237）は決着の後にサーバーが 1 本ずつ
 	-- 送るので入れない
+	-- 伊賀3（#252。仮の文）。決着の後に送る岩爺と勝利の行（Iga3GanziTaoreru・Iga3Shori1〜3）は入れない
+	Iga3Kaishi1 = true,
+	Iga3Kaishi2 = true,
+	Iga3Kaishi3 = true,
+	Iga3Kishu = true,
+	Iga3Kojo = true,
+	Iga3Sannomaru = true,
+	Iga3Ninomaru1 = true,
+	Iga3Ninomaru2 = true,
+	Iga3Honmaru = true,
+	Iga3DetaTosekiki = true,
+	Iga3DetaShosha = true,
+	Iga3DetaHiyadai = true,
+	Iga3HataraitaTosekiki = true,
+	Iga3HataraitaShosha = true,
+	Iga3HataraitaHiyadai = true,
+	Iga3GanziDeru1 = true,
+	Iga3GanziDeru2 = true,
 	Iga2ShinKaishi2 = true,
 	Iga2ShinKaishi3 = true,
 	Iga2ShinKaishi7 = true,

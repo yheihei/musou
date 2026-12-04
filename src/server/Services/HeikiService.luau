@@ -70,6 +70,10 @@ local StageService = require(script.Parent.StageService)
 
 local HeikiService = {}
 
+-- 兵器の出来事（Deta・Hataraita・Kowasareta など。Heiki.Dekigoto）が起きた。戦況の台詞（SenkyoSerifuService）が受ける（#252）
+local dekigotoEvent = Instance.new("BindableEvent")
+HeikiService.dekigoto = dekigotoEvent.Event :: RBXScriptSignal<string, string, string>
+
 -- 兵器を持つ軍（守る側）と、壊しに来る軍
 local MOCHINUSHI: Gun.Gun = "Mikatagun"
 
@@ -468,6 +472,7 @@ end
 local function okosu(okimono: Okimono, dekigoto: Heiki.Dekigoto, stage: string)
 	local id = okimono.teigi.id
 	nokosu(dekigoto, id)
+	dekigotoEvent:Fire(stage, id, dekigoto)
 	if dekigoto == "Deta" then
 		if okimono.state.kowasareta > 0 then
 			dashinaosuTai(okimono, stage)

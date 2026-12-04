@@ -1121,9 +1121,9 @@ test(
 		local kachi = Ketchaku.planOf(stage, true, teigi.shori)
 		expect(kachi.victory).toBe(true)
 		expect(kachi.title).toBe("伊賀軍勝利！")
-		-- 締め台詞・勝利の会話は、まだ無い（台詞は後の作業）
-		expect(kachi.serifu).toBe(nil)
-		expect(kachi.speaker).toBe(nil)
+		-- 締め台詞は、倒れた岩爺の一言と、令・岩爺・アトザの続き（#252。Ketchaku.luau の stageShime）。勝利の会話のシーンは無い
+		expect(kachi.serifu).toBe("Iga3GanziTaoreru")
+		expect(kachi.speaker).toBe("KariGanziJo")
 		expect(kachi.kaiwa).toBe(nil)
 		expect(Ketchaku.totalOf(kachi) > 0).toBe(true)
 		expect(ResultMessage.reasons[teigi.shori]).toBe("敵軍の首領を討ち取った")
@@ -1168,12 +1168,20 @@ test(
 		local SenkyoSerifu = require("./SenkyoSerifu")
 		expect(stage.senkyoSerifu).toBe(nil)
 		expect(Mokuhyo.entriesOf(STAGE_ID)).toEqual({})
-		expect(SenkyoSerifu.entriesOf(STAGE_ID)).toEqual({})
+		-- 伊賀3 の戦況の台詞は伊賀3 の表の行だけ（#252）。伊賀1 の行は混ざらない
+		for _, entry in SenkyoSerifu.entriesOf(STAGE_ID) do
+			expect(string.sub(entry.id, 1, 4)).toBe("Iga3")
+		end
 		expect(#Mokuhyo.entriesOf("Iga1")).toBe(2)
 		expect(#SenkyoSerifu.entriesOf("Iga1") > 0).toBe(true)
-		-- 人物で引くのは退避の台詞の組だけ。アウンとカルマは、伊賀3 でも伊賀1 と同じ最終離脱の行を言う（台詞を決める時に見直す）
+		-- 退避の台詞の組は人物で引き、伊賀3 ではステージの組を先に引く（#252 の do 2）。アウンは伊賀1 と同じ「兄者、すまねえ」、
+		-- カルマとアトザは伊賀3 の組
 		expect(TaihiSerifu.kumi.Aun.saigo[1].id).toBe("Iga1B12")
 		expect(TaihiSerifu.kumi.Karma.saigo[1].id).toBe("Iga1B13")
+		expect(TaihiSerifu.kumiNameOf("Aun", nil, STAGE_ID)).toBe("Aun")
+		expect(TaihiSerifu.kumiNameOf("Karma", nil, STAGE_ID)).toBe("KarmaIga3")
+		expect(TaihiSerifu.kumiNameOf("Atoza", nil, STAGE_ID)).toBe("AtozaIga3")
+		expect(TaihiSerifu.kumiNameOf("Atoza", nil, "Iga1")).toBe(nil)
 	end
 )
 

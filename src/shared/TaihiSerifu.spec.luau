@@ -603,20 +603,30 @@ test("予備兵なしの一時退避では、戻ると約束する文を選ば�
 			end
 		end
 		local jonin = nil
+		local stageId: string? = nil
 		for characterId, kumiName in TaihiSerifu.kumiOfJonin do
 			if kumiName == name then
 				jonin = characterId
 				break
 			end
 		end
+		-- ステージの組（#252）は、そのステージの人物で引く
+		for id, hyo in TaihiSerifu.stageKumiOf do
+			for characterId, kumiName in hyo do
+				if not jonin and kumiName == name then
+					jonin = characterId
+					stageId = id
+				end
+			end
+		end
 		for _, rand in { first, last } do
 			for mae = 0, 1 do
 				local state = TaihiSerifu.new()
 				if mae == 1 then
-					TaihiSerifu.erabu(state, jonin :: string, "Ikiteru", "Fuka", rand)
-					TaihiSerifu.erabu(state, jonin :: string, "Fuka", "Ikiteru", rand)
+					TaihiSerifu.erabu(state, jonin :: string, "Ikiteru", "Fuka", rand, nil, stageId)
+					TaihiSerifu.erabu(state, jonin :: string, "Fuka", "Ikiteru", rand, nil, stageId)
 				end
-				local id = idOf(TaihiSerifu.erabu(state, jonin :: string, "Ikiteru", "Fuka", rand))
+				local id = idOf(TaihiSerifu.erabu(state, jonin :: string, "Ikiteru", "Fuka", rand, nil, stageId))
 				expect(id ~= nil and not modoru[id :: string]).toBe(true)
 			end
 		end
