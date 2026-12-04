@@ -139,6 +139,14 @@ function Wana.shoki(): Jotai
 	return { kakatte = true, taikyu = Config.Wana.Taikyu, modoruAt = nil, naka = {} }
 end
 
+-- 部隊が罠にかかる（罠を起こす）対象か（#301）。zoen は増援の部隊が合流する上忍の ID（ButaiService.zoenOf。増援の部隊で
+-- なければ nil）。増援の小隊は罠を起こさず、かからない（方針で動かず、覚えた罠の置物を先に壊す決まりの外なので、掛け直しの
+-- 直後の罠に兵 5 ほどの小隊がかかって軍の士気が下がっていた）。罠の対象は、方針で動く部隊と操作キャラ。地域の中にいる者の
+-- 集まり（Nyuryoku の naka）に入れる前にこれで見る。置物の近くにいる兵数（置物を削る量）には今までどおり数える
+function Wana.kakaruKa(zoen: string?): boolean
+	return zoen == nil
+end
+
 -- 1 回の見回りで罠を進める。起きたことを返す（無ければ nil）。jotai を書き換える
 -- 2 つ目の値は、かかった（Kakatta）時の、外から地域に入った者の ID の並び（#289。かかった部隊が置物を壊しに行く）。ほかは nil
 function Wana.susumeru(jotai: Jotai, nyuryoku: Nyuryoku, params: Config.WanaSection?): (Dekigoto?, { string }?)

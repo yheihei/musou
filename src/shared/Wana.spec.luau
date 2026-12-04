@@ -311,3 +311,33 @@ test(
 		end
 	end
 )
+
+test(
+	"増援の小隊は罠を起こさない・かからない（#301）: 地域へ入っても Kakatta にならず、方針で動く部隊は今までどおりかかる",
+	function()
+		-- 地域の中にいる部隊（ID → 増援の部隊が合流する上忍。増援でなければ false）から、罠にかかる者の集まりを作る
+		local function nakaOf(butai: { [string]: string | boolean }): { [string]: boolean }
+			local naka: { [string]: boolean } = {}
+			for id, zoen in butai do
+				if Wana.kakaruKa(if type(zoen) == "string" then zoen else nil) then
+					naka[id] = true
+				end
+			end
+			return naka
+		end
+		expect(Wana.kakaruKa(nil)).toBe(true)
+		expect(Wana.kakaruKa("Anne")).toBe(false)
+		-- 増援の小隊だけが外から入る: 罠は掛かったまま（士気も下がらない）
+		local jotai = Wana.shoki()
+		local dekigoto = Wana.susumeru(jotai, nyuryoku({ now = 0, naka = nakaOf({ MikataAnneZoen40 = "Anne" }) }))
+		expect(dekigoto).toBe(nil)
+		expect(jotai.kakatte).toBe(true)
+		-- 増援の小隊が中にいる間に、方針で動く部隊が入る: かかる。入った者の並びに増援の小隊は無い
+		local kakatta, haitta = Wana.susumeru(
+			jotai,
+			nyuryoku({ now = 1, naka = nakaOf({ MikataAnneZoen40 = "Anne", MikataAnne = false }) })
+		)
+		expect(kakatta).toBe("Kakatta")
+		expect(table.concat(haitta or {}, ",")).toBe("MikataAnne")
+	end
+)

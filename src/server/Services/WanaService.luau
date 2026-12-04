@@ -283,7 +283,8 @@ local function susumeru(dt: number)
 				continue
 			end
 			local x, z = butai.position.x, butai.position.z
-			if chiikiNaka(okimono.chiiki, x, z) then
+			-- 増援の小隊は罠を起こさない・かからない（#301。Wana.kakaruKa）
+			if chiikiNaka(okimono.chiiki, x, z) and Wana.kakaruKa(ButaiService.zoenOf(butai.id)) then
 				naka[butai.id] = true
 			end
 			if (Vector2.new(x, z) - Vector2.new(ichi.X, ichi.Z)).Magnitude <= kyori then
@@ -395,21 +396,38 @@ local function registerDebugCommands()
 			return `罠 {okimono.teigi.id}: {tostring(dekigoto)}`
 		end
 	)
-	DebugCommand.register("HairuWana", "<罠 id>", "罠にかかったことにする（確認用）", function(id)
-		local okimono = find(id)
-		local dekigoto = Wana.susumeru(okimono.jotai, {
-			now = os.clock(),
-			dt = 0,
-			heisu = 0,
-			ninzu = 0,
-			naka = { Madoguchi = true },
-			kaketeIkiteru = kaketeIkiteru(),
-		})
-		if dekigoto then
-			okosu(okimono, dekigoto)
+	DebugCommand.register(
+		"HairuWana",
+		"<罠 id> [部隊 ID]",
+		"罠にかかったことにする（確認用）。部隊 ID を渡すと、その部隊が地域へ外から入ったことにする（見回りと同じ判断を通す。"
+			.. "増援の小隊は罠を起こさないので Kakaranai を返す。#301）",
+		function(id, butaiId)
+			local okimono = find(id)
+			local naka: { [string]: boolean } = { Madoguchi = true }
+			if butaiId ~= nil then
+				local butai = if type(butaiId) == "string" then ButaiService.get(butaiId) else nil
+				if not butai then
+					return "NoButai"
+				end
+				if not Wana.kakaruKa(ButaiService.zoenOf(butai.id)) then
+					return `罠 {okimono.teigi.id}: Kakaranai（増援の小隊 {butai.id}）`
+				end
+				naka = { [butai.id] = true }
+			end
+			local dekigoto = Wana.susumeru(okimono.jotai, {
+				now = os.clock(),
+				dt = 0,
+				heisu = 0,
+				ninzu = 0,
+				naka = naka,
+				kaketeIkiteru = kaketeIkiteru(),
+			})
+			if dekigoto then
+				okosu(okimono, dekigoto)
+			end
+			return `罠 {okimono.teigi.id}: {tostring(dekigoto)}`
 		end
-		return `罠 {okimono.teigi.id}: {tostring(dekigoto)}`
-	end)
+	)
 end
 
 -- 味方の部隊 butai が、行き先 saki へ向かう前に壊しに行く罠の置物の場所（#289。HoshinService へ渡す）。味方の軍が知っている
