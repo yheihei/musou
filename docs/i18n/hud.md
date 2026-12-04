@@ -916,6 +916,37 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Mokuhyo.Dankai.Iga2Shin.NanabanGekiha` | 同じ（七の砦に着いた後） | 岩爺・咲耶・狐白を撃破せよ！ | Defeat Ganzi, Sakuya, and Kohaku! | なし | `src/shared/Serifu.luau:92`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用の灰箱、名前は names.md の `Character.KariGanziAto.Name`・`Character.KariSakuyaAto.Name`・`Character.KariKohakuAto.Name` |
 | `Mokuhyo.Dankai.Iga2Shin.Dasshutsu` | 同じ（七の砦の3人を倒した後） | 最後の門を抜けて脱出せよ！ | Go through the last gate and escape! | なし | `src/shared/Serifu.luau:93`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用の灰箱、脱出地点（names.md の `Kyoten.Iga2Shin.DasshutsuChi.Name`）に着くと `Result.Reason.Dasshutsu`（result.md）の勝ち |
 
+### 段階の目標（伊賀3）
+
+#159 の PM判断（2026-12-03 14:20）から、伊賀3「甲賀の城攻め」（開発確認用。names.md の「伊賀3（開発確認用）」）は、6つの段階の目標を順に出す（開戦 → 奇襲 → 攻城 → 三の丸 → 二の丸 → 本丸。`Dankai.luau` の `Iga3`）。
+出し方は上の伊賀2の新しい配置の灰箱と同じで、段が進むたびに目標の指示と同じ金の帯と見出しで知らせの並びへ出し、今の段の文を並びの枠1つに残す。
+文は開発の仮で（`Serifu.luau` の注釈）、人物の名は仮の役の表示名、場所は拠点の名前と兵器の名前である。
+3段と5段では攻城兵器（下の `Heiki.Iga3.*`）を守る。兵器の耐久が減ると出す危機の札は、拠点の危機の案内と同じ文の `KyotenKiki.Title`（上の「拠点の危機の案内」）で、`{kyoten}` に兵器の名前が入る（`HikeiNoticeController.luau` の `showKyotenKiki`。比較案でなく、いつも出る）。行は足していない。
+二の丸の櫓2つ（`Heiki.luau` の櫓の表の「二の丸の西の櫓」「二の丸の東の櫓」）は、名前を置物の Attribute（`DisplayName`）に書くだけで、名札も知らせも無く画面に出ないので、行にしていない。
+戦況の台詞（`Serifu.luau` の `Iga3*`・`TaihiIga3`・`SaigoKarmaIga3`）は、今までの台詞と同じく表に入れていない（README の「範囲」）。
+出典は `4c590526` の時点の行である。コードを読んで書いた。画面では確かめていない。英語の表示は入れていない。幅は見積もっておらず、測ってもいない（兵器の頭上の帯と罠の札の文字は `TextScaled` で、入らなければ縮む）。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Mokuhyo.Dankai.Iga3.Kaisen` | 目標の指示の見出しと、知らせの並びに残す今の段の目標（出撃の直後） | 前線の陣を落とせ！ | Capture the Forward Camp! | なし | `src/shared/Serifu.luau:97`（段の表は `src/shared/Dankai.luau:411`。出すのは `src/client/Controllers/HikeiNoticeController.luau` の `showMokuhyo`・`nokoshiKimeru`） | 訳案 | 仮訳、開発確認用、落とすは制圧の Capture（`Mokuhyo.Dankai.Iga2Shin.Kyushutsu` と同じ）、拠点は names.md の `Kyoten.Iga3.ZensenJin.Name` |
+| `Mokuhyo.Dankai.Iga3.Kishu` | 同じ（前線の陣を制圧した後） | 西の竹林の於兎と東の沢の宇迦を撃破せよ！ | Defeat Oto at West Bamboo Grove and Uka at East Creek! | なし | `src/shared/Serifu.luau:98`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、撃破の訳は `Mokuhyo.Dankai.Iga2Shin.Shurai` と同じ、名前と拠点は names.md の `Character.KariOto.Name`・`Character.KariUka.Name`・`Kyoten.Iga3.NishiTake.Name`・`Kyoten.Iga3.HigashiSawa.Name` |
+| `Mokuhyo.Dankai.Iga3.Kojo` | 同じ（於兎と宇迦を倒した後） | 攻城兵器を守り切れ！ | Protect the siege weapons! | なし | `src/shared/Serifu.luau:99`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、兵器は下の `Heiki.Iga3.Tosekiki.Name`・`Heiki.Iga3.Shosha.Name`・`Heiki.Iga3.Hiyadai.Name` の3つ（3つとも働くと済む）、守り切るは決まった秒数を守ることで Protect にした |
+| `Mokuhyo.Dankai.Iga3.Sannomaru` | 同じ（3つの兵器が働いた後） | 西曲輪・大手曲輪・東曲輪を落とせ！ | Capture West Bailey, Front Bailey, and East Bailey! | なし | `src/shared/Serifu.luau:100`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、名前の区切りの「・」は文の中なので「, 」と and で並べた（`SeiatsuNotice.DetailHoka` と同じ）、拠点は names.md の `Kyoten.Iga3.*Kuruwa.Name`、順は問わない |
+| `Mokuhyo.Dankai.Iga3.Ninomaru` | 同じ（3つの曲輪を制圧した後） | 井楼を守り、二の丸の拠点を 2 つ落とせ！ | Protect the Siege Tower and capture 2 Second Bailey bases! | なし | `src/shared/Serifu.luau:101`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、井楼は下の `Heiki.Iga3.Seiro.Name`、二の丸の拠点は二の丸・二の丸西・二の丸東のどれか2つ（names.md の `Kyoten.Iga3.Ninomaru.Name`・`NinoNishi`・`NinoHigashi`）、用語 拠点、日本語の数の前後の半角の空白は原文のまま |
+| `Mokuhyo.Dankai.Iga3.Honmaru` | 同じ（二の丸の拠点を2つ制圧した後） | 本丸の岩爺を撃破せよ！ | Defeat Ganzi in the Inner Bailey! | なし | `src/shared/Serifu.luau:102`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、岩爺は敵軍の首領（names.md の `Character.KariGanziJo.Name`）、本丸は `Kyoten.Iga3.Honmaru.Name`、倒すと `Result.Reason.TekigunShuryoGekiha`（result.md）の勝ち |
+| `Heiki.Iga3.Tosekiki.Name` | 攻城兵器の頭上の帯の1行目と、危機の札の `{kyoten}` | 投石機 | Catapult | なし | `src/shared/Heiki.luau:123`（帯は `src/server/Services/HeikiService.luau:198`、危機の札は `src/client/Controllers/HikeiNoticeController.luau` の `watchHeiki`） | 訳案 | 仮訳、開発確認用、3段の西の手の兵器、働くと搦手門が開き二の丸の櫓2つが崩れる |
+| `Heiki.Iga3.Shosha.Name` | 同じ | 衝車 | Battering Ram | なし | `src/shared/Heiki.luau:136`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、3段の大手の兵器、働くと大手門が開く |
+| `Heiki.Iga3.Hiyadai.Name` | 同じ | 火矢台 | Fire Arrow Rack | なし | `src/shared/Heiki.luau:145`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、3段の東の手の兵器、働くと敵軍の士気が下がり水門が開く |
+| `Heiki.Iga3.Seiro.Name` | 同じ | 井楼 | Siege Tower | なし | `src/shared/Heiki.luau:159`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、5段の頭の兵器（二の丸の櫓2つが崩れるまで出ない）、働くと二の丸門が開く |
+| `Heiki.Nokori.Mamoru` | 攻城兵器の頭上の帯の2行目（守っている間） | あと {seconds} 秒 | {seconds}s left | `{seconds}` 働くまでの残りの秒数（切り上げた整数。コードの変数は `byo`） | `src/shared/Heiki.luau:393`（帯は `src/server/Services/HeikiService.luau:256`） | 訳案 | 仮訳、開発確認用、秒の書き方は `Hud.Hogo.Time` の {seconds}s にそろえた |
+| `Heiki.Nokori.Kowasareta` | 攻城兵器の頭上の帯の2行目（壊されて出し直しを待つ間） | 再設置まで {seconds} 秒 | Redeploy in {seconds}s | `{seconds}` 出し直しまでの残りの秒数（切り上げた整数） | `src/shared/Heiki.luau:395`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、同じ場所へ耐久を満たして出し直す |
+| `Heiki.Nokori.Hataraita` | 攻城兵器の頭上の帯の2行目（働いた後） | 作動 | Activated | なし | `src/shared/Heiki.luau:397`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、働いた兵器はその出撃の間ずっと残る |
+| `Wana.Iga3.HiNoHori.Name` | 敵の罠の置物の札と、罠が発動した秘計の知らせの `{user}`（`HikeiNotice.Hatsudo`） | 火の堀 | Fire Moat | なし | `src/shared/Wana.luau:69`（札は `src/server/Services/WanaService.luau:90`、知らせは `HikeiService.useAt` の `name`） | 訳案 | 仮訳、開発確認用、大手門の前の大火計の罠 |
+| `Wana.Iga3.AburaNoSawa.Name` | 同じ | 油の沢 | Oil Creek | なし | `src/shared/Wana.luau:71`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、本陣から東の沢へ向かう道の大火計の罠、沢は `Kyoten.Iga3.HigashiSawa.Name` と同じ Creek |
+| `Wana.Iga3.Rakuseki.Name` | 同じ | 落石 | Rockfall | なし | `src/shared/Wana.luau:73`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、本陣から西の竹林へ向かう斜面の落石の罠、秘計の名前の `Hikei.Rakuseki.Name`（hikei-tokugi.md）と同じ |
+| `Wana.Iga3.Bakuha.Name` | 同じ | 爆破罠 | Blast Trap | なし | `src/shared/Wana.luau:75`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、二の丸門の下の罠、秘計の名前の `Hikei.Bakuhawana.Name`（hikei-tokugi.md）と同じ |
+| `Wana.Fuda.Taikyu` | 敵の罠の置物の札（罠が掛かっている間） | {name} {taikyu} | {name} {taikyu} | `{name}` 罠の名前（上の `Wana.Iga3.*.Name`）、`{taikyu}` 置物の耐久（切り上げた整数） | `src/server/Services/WanaService.luau:90` | 訳案 | 開発確認用、外れている間は名前だけを出す、語順は変えない |
+
 ### 受けた結果の文（比較案）
 
 #144 の `fb2b2efb`（PM判断 2026-11-15 09:45）から、敵の発動の効果を本人が実際に受けた知らせの添える文を、「{user}が発動」（`HikeiNotice.Hatsudo`）でなく受けた結果として書く比較案がある（既定は出さない。`Config.luau` の TouchControls 節の `HikeiNoticeBunrui`）。

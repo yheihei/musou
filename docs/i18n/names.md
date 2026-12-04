@@ -369,3 +369,55 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 | `Character.KariOite1.Initial` | ミニマップの頭文字 | 甲 | A | なし | `src/shared/Characters.luau:351` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、甲・乙・丙は A・B・C |
 | `Character.KariOite2.Initial` | ミニマップの頭文字 | 乙 | B | なし | `src/shared/Characters.luau:360` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、上と同じ |
 | `Character.KariOite3.Initial` | ミニマップの頭文字 | 丙 | C | なし | `src/shared/Characters.luau:369` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、上と同じ |
+
+## 伊賀3（開発確認用）
+
+#159 の PM判断（2026-12-03 14:20）から、伊賀3「甲賀の城攻め」の骨組みがある（`Stages.luau` の `Iga3`。試験用ステージで、ストーリーには並べない）。
+出撃のしかたと、ステージの名前の出る場所は、上の伊賀2の新しい配置の灰箱と同じである（`shiken`。ステージの ID で分ける所は無い）。
+拠点は11で、味方軍（伊賀と風魔の連合）の本陣は連合の本陣、敵軍（甲賀）の本陣は本丸である。本丸の岩爺は敵軍の首領なので、戦場の名前は「敵首領 岩爺」の形になる（上の「戦場の上忍と首領の名前」）。ほかの敵将は名前だけになる。
+門は5つ（搦手門・大手門・水門・二の丸門・本丸門）あるが、門の名前は表示用の表に無く（`Haichi.luau` の `mon` は ID だけ）、台詞の文の中にだけ出る。下の英語は Back Gate・Front Gate・Water Gate を仮に当てた（門番の名前に使う）。
+岩爺・咲耶・狐白は伊賀2と同じ人物の別の出会いで、出会いごとに ID を分け、`honnin` に最初の出会いの ID を持つ。表示名は同じ人物の名前で、頭文字だけを出会いで分ける。
+令・結・餡音・紫苑は、このステージでは付いてくる人物でなく味方軍の部隊を率いる上忍なので（`Haichi.luau` の Iga3 の `butai`）、ミニマップに `initial` の令・結・餡・紫が出る。表示名の行は上の伊賀2の新しい配置の灰箱にあるので、頭文字の4行だけを足した。
+英名の Oto・Uka・Oen は、NINJAMCP の #006・#015・#036 を 2026-12-04 に `list_characters`（甲賀）で照合した（#036 の英名は小文字の oen で、名前なので頭を大文字にした）。Ganzi・Sakuya・Kohaku は上の表と同じである。
+門番の Guard、拠点の名前の英訳案（曲輪と丸の Bailey、陣の Camp、沢の Creek）は開発の仮訳である（PM判断は受けていない）。
+英語の頭文字は、このステージに出る上忍と首領の18人（味方軍のハヤテ H・カルマ K・アトザ T・アウン U・令 R・結 Y・餡音 A・紫苑 S と、敵軍の10人）で重ならないように置いた。英語の頭の1字が重なる人（於兎とおえん、宇迦とアウン、咲耶と紫苑、狐白とカルマ。搦手番は Rear にすると令と重なる）は、日本語の `initial` の意味か名前の別の字にした。
+出典は `4c590526` の時点の行である。コードを読んで書いた。画面では確かめていない。英語の表示は入れていない。幅は見積もっていない。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Stage.Iga3.Name` | ステージの名前 | 甲賀の城攻め | Siege of Koga Castle | なし | `src/shared/Stages.luau:342` | 未照合 | #159 の PM判断（2026-12-03 14:20）で足した、開発確認用の試験用ステージ、甲賀は暫定表示の Koga（未照合） |
+| `Kyoten.Iga3.RengoJin.Name` | 拠点の名前（伊賀3。味方軍の本陣） | 連合の本陣 | Alliance Main Camp | なし | `src/shared/Haichi.luau:747` | 訳案 | 開発確認用、用語 本陣、連合は伊賀と風魔の連合で Alliance（`Kyoten.Test.MikataHonjin.Name` の Allied Main Camp と分けた）、名札と再出撃の知らせの行に入る長さにする（`Haichi.luau` の注釈。英語は見積もっていない） |
+| `Kyoten.Iga3.ZensenJin.Name` | 拠点の名前（伊賀3） | 前線の陣 | Forward Camp | なし | `src/shared/Haichi.luau:748` | 訳案 | 開発確認用、陣は `Kyoten.Iga2Shin.HayateJin.Name` と同じ Camp、Front は大手（Front Gate・Front Bailey）に使うので Forward にした |
+| `Kyoten.Iga3.NishiTake.Name` | 拠点の名前（伊賀3） | 西の竹林 | West Bamboo Grove | なし | `src/shared/Haichi.luau:749` | 訳案 | 開発確認用、竹林は `Kyoten.Iga1.Chikurin.Name` と同じ Bamboo Grove |
+| `Kyoten.Iga3.HigashiSawa.Name` | 拠点の名前（伊賀3） | 東の沢 | East Creek | なし | `src/shared/Haichi.luau:750` | 訳案 | 開発確認用、沢は Creek（hud.md の罠の `Wana.Iga3.AburaNoSawa.Name` と同じ） |
+| `Kyoten.Iga3.NishiKuruwa.Name` | 拠点の名前（伊賀3） | 西曲輪 | West Bailey | なし | `src/shared/Haichi.luau:751` | 訳案 | 開発確認用、曲輪は Bailey |
+| `Kyoten.Iga3.OteKuruwa.Name` | 拠点の名前（伊賀3） | 大手曲輪 | Front Bailey | なし | `src/shared/Haichi.luau:752` | 訳案 | 開発確認用、大手は Front（大手門は Front Gate） |
+| `Kyoten.Iga3.HigashiKuruwa.Name` | 拠点の名前（伊賀3） | 東曲輪 | East Bailey | なし | `src/shared/Haichi.luau:753` | 訳案 | 開発確認用、上と同じ |
+| `Kyoten.Iga3.Ninomaru.Name` | 拠点の名前（伊賀3） | 二の丸 | Second Bailey | なし | `src/shared/Haichi.luau:754` | 訳案 | 開発確認用、丸も Bailey |
+| `Kyoten.Iga3.NinoNishi.Name` | 拠点の名前（伊賀3。援軍の門） | 二の丸西 | Second Bailey West | なし | `src/shared/Haichi.luau:760` | 訳案 | 開発確認用、敵軍のものの間、5段の番から二の丸の守備へ兵が足される |
+| `Kyoten.Iga3.NinoHigashi.Name` | 拠点の名前（伊賀3。援軍の門） | 二の丸東 | Second Bailey East | なし | `src/shared/Haichi.luau:767` | 訳案 | 開発確認用、上と同じ |
+| `Kyoten.Iga3.Honmaru.Name` | 拠点の名前（伊賀3。敵軍の本陣） | 本丸 | Inner Bailey | なし | `src/shared/Haichi.luau:770` | 訳案 | 開発確認用、敵軍の首領の岩爺がいる、Main は本陣の Main Camp と紛れるので Inner にした |
+| `Character.KariGanziJo.Name` | キャラクターの名前（仮の役） | 岩爺 | Ganzi | なし | `src/shared/Characters.luau:491` | 訳案 | 開発確認用、本丸の総大将（敵軍の首領）、表示名は `Character.KariGanzi.Name` と同じ、NINJAMCP #016 |
+| `Character.KariSakuyaJo.Name` | キャラクターの名前（仮の役） | 咲耶 | Sakuya | なし | `src/shared/Characters.luau:501` | 訳案 | 開発確認用、東曲輪の防衛の上忍、NINJAMCP #002 |
+| `Character.KariOto.Name` | キャラクターの名前（仮の役） | 於兎 | Oto | なし | `src/shared/Characters.luau:511` | 訳案 | 開発確認用、2段の奇襲の将（西の竹林）、NINJAMCP #006（2026-12-04 に照合） |
+| `Character.KariUka.Name` | キャラクターの名前（仮の役） | 宇迦 | Uka | なし | `src/shared/Characters.luau:531` | 訳案 | 開発確認用、2段の奇襲の将（東の沢）、NINJAMCP #015（2026-12-04 に照合） |
+| `Character.KariOen.Name` | キャラクターの名前（仮の役） | おえん | Oen | なし | `src/shared/Characters.luau:522` | 訳案 | 開発確認用、大手曲輪の奥の将で、生きている間は罠を掛け直す、NINJAMCP #036（2026-12-04 に照合。英名は小文字の oen で、頭を大文字にした） |
+| `Character.KariKogaBan1.Name` | キャラクターの名前（仮の役） | 搦手番 | Back Gate Guard | なし | `src/shared/Characters.luau:540` | 訳案 | 開発確認用、3段の搦手門の前の将（投石機を壊しに来る）、固有の人物でない仮の名前、Rear は頭文字が令の R と重なるので Back にした |
+| `Character.KariKogaBan2.Name` | キャラクターの名前（仮の役） | 大手番 | Front Gate Guard | なし | `src/shared/Characters.luau:549` | 訳案 | 開発確認用、3段の大手門の前の将（衝車を壊しに来る）、固有の人物でない仮の名前 |
+| `Character.KariKogaBan3.Name` | キャラクターの名前（仮の役） | 水門番 | Water Gate Guard | なし | `src/shared/Characters.luau:558` | 訳案 | 開発確認用、3段の水門の前の将（火矢台を壊しに来る）、固有の人物でない仮の名前 |
+| `Character.KariKogaBan4.Name` | キャラクターの名前（仮の役） | 二丸番 | Second Bailey Guard | なし | `src/shared/Characters.luau:580` | 訳案 | 開発確認用、5段の井楼を壊しに来る将、固有の人物でない仮の名前、二丸は二の丸（`Kyoten.Iga3.Ninomaru.Name`） |
+| `Character.KariKohakuJo.Name` | キャラクターの名前（仮の役） | 狐白 | Kohaku | なし | `src/shared/Characters.luau:569` | 訳案 | 開発確認用、4段の倒せない強敵「狐白でない者」（約60秒で去る）、表示名は `Character.KariKohaku.Name` と同じ、NINJAMCP #003 |
+| `Character.KariGanziJo.Initial` | ミニマップの頭文字 | 翁 | G | なし | `src/shared/Characters.luau:497` | 訳案 | 開発確認用、英語は Ganzi の頭の1字（このステージでは岩爺の出会いは1つ） |
+| `Character.KariSakuyaJo.Initial` | ミニマップの頭文字 | 姫 | P | なし | `src/shared/Characters.luau:507` | 訳案 | 開発確認用、S は紫苑と重なるので、姫の Princess の P |
+| `Character.KariOto.Initial` | ミニマップの頭文字 | 兎 | O | なし | `src/shared/Characters.luau:516` | 訳案 | 開発確認用、Oto の頭の1字 |
+| `Character.KariUka.Initial` | ミニマップの頭文字 | 宇 | N | なし | `src/shared/Characters.luau:536` | 訳案 | 開発確認用、U・K・A がアウン・カルマ・餡音と重なるので、NINJAMCP #015 の忍術の Nine-Tailed の N（仮） |
+| `Character.KariOen.Initial` | ミニマップの頭文字 | 艶 | E | なし | `src/shared/Characters.luau:527` | 訳案 | 開発確認用、O は於兎と重なるので、Oen の2字目 |
+| `Character.KariKogaBan1.Initial` | ミニマップの頭文字 | 搦 | B | なし | `src/shared/Characters.luau:545` | 訳案 | 開発確認用、Back Gate Guard の B |
+| `Character.KariKogaBan2.Initial` | ミニマップの頭文字 | 番 | F | なし | `src/shared/Characters.luau:554` | 訳案 | 開発確認用、Front Gate Guard の F |
+| `Character.KariKogaBan3.Initial` | ミニマップの頭文字 | 水 | W | なし | `src/shared/Characters.luau:563` | 訳案 | 開発確認用、Water Gate Guard の W |
+| `Character.KariKogaBan4.Initial` | ミニマップの頭文字 | 二 | 2 | なし | `src/shared/Characters.luau:585` | 訳案 | 開発確認用、二の丸の Second の 2（数字の頭文字は `Character.ShikenJonin2.Initial` と同じ形。同じステージには出ない） |
+| `Character.KariKohakuJo.Initial` | ミニマップの頭文字 | 偽 | X | なし | `src/shared/Characters.luau:575` | 訳案 | 開発確認用、K はカルマと重なるので、偽（正体が分からない者）の X（仮） |
+| `Character.KariRei.Initial` | ミニマップの頭文字 | 令 | R | なし | `src/shared/Characters.luau:443` | 訳案 | 伊賀3では味方軍の部隊を率いる上忍なので出る（伊賀2の新しい配置の灰箱では付いてくる人物で出ない）、Rei の頭の1字 |
+| `Character.KariYui.Initial` | ミニマップの頭文字 | 結 | Y | なし | `src/shared/Characters.luau:454` | 訳案 | 上と同じ、Yui の頭の1字 |
+| `Character.KariAnne.Initial` | ミニマップの頭文字 | 餡 | A | なし | `src/shared/Characters.luau:465` | 訳案 | 上と同じ、Anne の頭の1字 |
+| `Character.KariShion.Initial` | ミニマップの頭文字 | 紫 | S | なし | `src/shared/Characters.luau:477` | 訳案 | 上と同じ、Shion の頭の1字 |
