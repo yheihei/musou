@@ -216,6 +216,8 @@ local enabled = true
 local heikiProvider: ((heikiId: string) -> Butai.Point?)? = nil
 -- 今の段の目標で撃破する将のキャラクター ID を返す関数（#274。DankaiService が渡す）。戦線の部隊が、姿を現した将へ向かう
 local shoMokuhyoProvider: (() -> { string })? = nil
+-- 段の目標の将へ向かう決まりを窓口で切っているか（#274。比べる出撃用。SetShoMokuhyo）
+local shoMokuhyoKiru = false
 -- 軍 gun の守られている攻城兵器の、手前の拠点 ID → 兵器の場所を返す関数（HeikiService が渡す。#244 の PM判断 2026-12-03 20:15）
 local heikiMachiProvider: ((gun: Gun.Gun) -> { [string]: Butai.Point }?)? = nil
 
@@ -269,7 +271,7 @@ end
 -- 段の目標の将のうち、gun の相手の軍で姿を現している将（#274）。まだ着いていない将・倒れた将・消えた将・潜んでいる伏兵部隊を
 -- 率いる将は入れない（伏兵の潜む場所を部隊の動きで見せない）。段の目標の無い間は nil
 local function shoMokuhyoOf(gun: Gun.Gun): { Hoshin.ShoMokuhyo }?
-	local ids = if shoMokuhyoProvider then shoMokuhyoProvider() else nil
+	local ids = if shoMokuhyoProvider and not shoMokuhyoKiru then shoMokuhyoProvider() else nil
 	if not ids or #ids == 0 then
 		return nil
 	end
@@ -1824,6 +1826,18 @@ local function describeRiyu(): { [string]: any }
 end
 
 local function registerDebugCommands()
+	DebugCommand.register(
+		"SetShoMokuhyo",
+		"<on|off>",
+		"戦線の部隊が段の目標の将へ向かう決まり（#274）を入れる・切る（比べる出撃用。テストプレイを止めれば入に戻る）",
+		function(value)
+			if value ~= "on" and value ~= "off" then
+				return "on か off"
+			end
+			shoMokuhyoKiru = value == "off"
+			return if shoMokuhyoKiru then "off" else "on"
+		end
+	)
 	DebugCommand.register(
 		"DumpHoshin",
 		"",
