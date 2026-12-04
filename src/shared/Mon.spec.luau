@@ -87,6 +87,52 @@ test(
 	end
 )
 
+test(
+	"Mon: 門の線は同じ z の門をまとめて北から並べ、線の中は西から。区画の端に届くのは、線のいちばん西といちばん東の門だけ（#240）",
+	function()
+		local nishi: Mon.Ichi = { id = "Nishi", x = -240, z = 65, haba = 40, kyotenA = "A1", kyotenB = "B1" }
+		local naka: Mon.Ichi = { id = "Naka", x = 0, z = 65, haba = 60, kyotenA = "A2", kyotenB = "B2" }
+		local higashi: Mon.Ichi = { id = "Higashi", x = 260, z = 65, haba = 40, kyotenA = "A3", kyotenB = "B3" }
+		local betsu: Mon.Ichi = { id = "Betsu", x = 100, z = -155, haba = 40, kyotenA = "B2", kyotenB = "C" }
+		-- 並びの順によらない
+		for _, narabi in { { nishi, naka, higashi, betsu }, { higashi, betsu, naka, nishi } } do
+			local sen = Mon.senOf(narabi)
+			expect(#sen).toBe(2)
+			expect(sen[1].z).toBe(-155)
+			expect(sen[1].mon).toEqual({ betsu })
+			expect(sen[2].z).toBe(65)
+			expect(sen[2].mon).toEqual({ nishi, naka, higashi })
+			expect({ Mon.hashiKa(nishi, 800, narabi) }).toEqual({ true, false })
+			expect({ Mon.hashiKa(naka, 800, narabi) }).toEqual({ false, false })
+			expect({ Mon.hashiKa(higashi, 800, narabi) }).toEqual({ false, true })
+			expect({ Mon.hashiKa(betsu, 800, narabi) }).toEqual({ true, true })
+		end
+		-- 並びを渡さなければ、門が 1 つの線と同じ
+		expect({ Mon.hashiKa(naka, 800) }).toEqual({ true, true })
+		expect(Mon.senOf({})).toEqual({})
+		-- 門が 1 つずつの配置（伊賀2）は、線の数 = 門の数で、どの門も両端に届く
+		local iga2 = (
+				(Haichi.get("Iga2Shin") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi
+			).mon :: { Haichi.MonIchi }
+		expect(#Mon.senOf(iga2)).toBe(#iga2)
+		for _, mon in iga2 do
+			expect({ Mon.hashiKa(mon, 800, iga2) }).toEqual({ true, true })
+		end
+		-- 伊賀3 は門 5 つで線 3 本（本丸門・二の丸門・外の門 3 つ）
+		local iga3 = (
+				(Haichi.get("Iga3") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi
+			).mon :: { Haichi.MonIchi }
+		local sen3 = Mon.senOf(iga3)
+		expect(#iga3).toBe(5)
+		expect(#sen3).toBe(3)
+		local ids = {}
+		for _, mon in sen3[3].mon do
+			table.insert(ids, mon.id)
+		end
+		expect(ids).toEqual({ "KarameteMon", "OteMon", "SuiMon" })
+	end
+)
+
 test("Mon: 扉は口と同じ幅で、壁と同じ厚み", function()
 	expect(Mon.tobiraOf(MON1)).toEqual({ x = 0, z = 440, sizeX = 40, sizeZ = Config.Mon.Atsusa })
 end)

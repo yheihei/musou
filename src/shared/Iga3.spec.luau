@@ -103,8 +103,9 @@ test(
 		-- 区画は灰箱だけなので、本番のサーバーには作らない（出撃も断られる）
 		expect(table.find(Haichi.kariKukakuWake(false).tsukuranai, STAGE_ID) ~= nil).toBe(true)
 		expect(table.find(Haichi.kariKukakuWake(true).tsukuru, STAGE_ID) ~= nil).toBe(true)
-		-- 伊賀2 だけの欄は写していない（UI・カメラ・HUD・道の障壁・城の見た目・イベントシーンを足していない）
-		expect(stage.shiro).toBe(nil)
+		-- 伊賀2 だけの欄は写していない（UI・カメラ・HUD・道の障壁・イベントシーンを足していない）。城の見た目は、伊賀2 の
+		-- 表でなく甲賀の城の部品の表（#240。Iga3Shiro.luau。ShiroHyo.spec.luau）
+		expect(stage.shiro).toBe("Iga3Shiro")
 		expect(stage.eyecatch).toBe(nil)
 		expect(stage.eventScenes).toEqual({})
 		expect(stage.michiShoheki).toBe(nil)

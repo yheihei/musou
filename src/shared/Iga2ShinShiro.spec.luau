@@ -1054,3 +1054,111 @@ test(
 		expect(mokoshi > 20).toBe(true)
 	end
 )
+
+-- 部品の並びの印（部品の数だけでは気づけない、位置・寸法・名前・順のずれを見つける）。全部の欄を順に文字へ直して畳む
+local SHIRUSHI_RAN = {
+	"group",
+	"name",
+	"x",
+	"y",
+	"z",
+	"sx",
+	"sy",
+	"sz",
+	"yaw",
+	"material",
+	"shape",
+	"pitch",
+	"roll",
+	"transparency",
+	"tooku",
+}
+local function shirushiOf(narabi: { Iga2ShinShiro.Buhin }): number
+	local h = 7
+	for _, buhin in narabi do
+		local parts = {}
+		for _, ran in SHIRUSHI_RAN do
+			table.insert(parts, tostring((buhin :: any)[ran]))
+		end
+		table.insert(parts, table.concat(buhin.color, ","))
+		local a, f = buhin.akari, buhin.honoo
+		table.insert(parts, if a then `{a.range},{a.brightness},{table.concat(a.color, ",")}` else "-")
+		table.insert(parts, if f then `{f.okisa},{f.kemuri}` else "-")
+		local s = table.concat(parts, "|")
+		for index = 1, #s do
+			h = (h * 131 + string.byte(s, index)) % 4294967291
+		end
+	end
+	return h
+end
+
+test(
+	"門の線の決まりを共通にしても（#240。同じ線に並ぶ門は 1 枚の壁に口が並ぶ）、伊賀2 の並びは 1 部品も変わらない（008af67d の並びの印）",
+	function()
+		-- 印は、決まりを入れる前の main（008af67d。版 2026-12-04.2）で取った値。部品の並びをわざと変えたら、版と一緒に取り直す
+		expect(#list).toBe(2948)
+		expect(shirushiOf(list)).toBe(4145631365)
+		expect(#enchoMade).toBe(2918)
+		expect(shirushiOf(enchoMade)).toBe(1666548355)
+		-- 伊賀2 は線 1 本に門 1 つ。隅櫓は門ごとに東西の 2 つ
+		expect(groupKazu("Sumiyagura")).toBe(#kosei.mon * 2)
+	end
+)
+
+test(
+	"同じ線に並ぶ門のある配置（伊賀3）をこの表で組んでも、隣の門の壁が口を横切らず、隅櫓は線の両端に 1 つずつ（#243 の done 4）",
+	function()
+		local iga3 = Iga2ShinShiro.koseiOf(Haichi.get("Iga3")) :: Iga2ShinShiro.Kosei
+		local narabi = Iga2ShinShiro.buhinOf(iga3)
+		expect(#narabi > 0 and #narabi <= Iga2ShinShiro.BUHIN_MAX).toBe(true)
+		-- 口（幅 haba、壁の線の前後 12）には、扉の高さより下に物を置かない（前は、隣の門の壁の化粧 6 部品が横切った）
+		local yokogiru = 0
+		for _, mon in iga3.mon do
+			local han = mon.haba / 2
+			for _, buhin in narabi do
+				local _, top = Iga2ShinShiro.takasaOf(buhin)
+				local bottom = Iga2ShinShiro.takasaOf(buhin)
+				local x0, x1, z0, z1 = Iga2ShinShiro.hakoOf(buhin)
+				if
+					top > Iga2ShinShiro.HIRATAI
+					and bottom < Iga2ShinShiro.KABE_TAKASA
+					and x0 < mon.x + han
+					and x1 > mon.x - han
+					and z0 < mon.z + 12
+					and z1 > mon.z - 12
+				then
+					yokogiru += 1
+				end
+			end
+		end
+		expect(yokogiru).toBe(0)
+		-- 隅櫓は、線 3 本の両端に 1 つずつ（門 5 つ × 2 ではない）。同じ場所に重ねない
+		local sumi: { [string]: string } = {}
+		local kazu = 0
+		for _, buhin in narabi do
+			if Iga2ShinShiro.shuruiOf(buhin.group) == "Sumiyagura" and buhin.name == "Ishigaki" then
+				local key = `{buhin.x},{buhin.z}`
+				expect(sumi[key]).toBe(nil)
+				sumi[key] = buhin.group
+				kazu += 1
+			end
+		end
+		expect(kazu).toBe(6)
+		-- 門ごとの壁の化粧は、その門の受け持ち（隣の口との真ん中まで）の中。屋根の棟だけ、端から 0.4 出る（同じ色・同じ
+		-- 高さの棟どうしが分け目で 0.8 重なる）
+		local Mon = require("./Mon")
+		for _, mon in iga3.mon do
+			local nishi, higashi = Mon.hashiOf(mon :: any, iga3.kukakuSizeX, iga3.mon :: any)
+			for _, buhin in narabi do
+				if buhin.group == `Kabe{mon.id}` then
+					local x0, x1 = Iga2ShinShiro.hakoOf(buhin)
+					if x0 < nishi - 0.41 or x1 > higashi + 0.41 then
+						error(
+							`{buhin.group}/{buhin.name} が受け持ち（{nishi}〜{higashi}）の外（{x0}〜{x1}）`
+						)
+					end
+				end
+			end
+		end
+	end
+)

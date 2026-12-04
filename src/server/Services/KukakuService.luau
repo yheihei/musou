@@ -7,13 +7,13 @@
 --   区画を作る（プレースには保存しない。拠点などの目印は HaichiService が構成の位置から作る）。プレースに同じ名前の区画が
 --   あれば何もしない。作るのは開発確認用の欄を出している間（Studio。Stages.SHIKEN_ENTRY）だけで、本番のサーバーには
 --   床を作らず、その区画の検査を省き、そのステージへの出撃を断る（#159 の PM判断 2026-11-17 19:54）
--- - 灰箱の区画を作ったステージの定義に城の見た目の欄（Stages.luau の shiro。今は伊賀2 の新しい配置）があれば、その床と
+-- - 灰箱の区画を作ったステージの定義に城の見た目の欄（Stages.luau の shiro。伊賀2 の新しい配置と伊賀3）があれば、その床と
 --   外周の壁の上に、城の見た目（登録簿 Shared.ShiroHyo から引いた部品の表の並び。#154）を組んで区画の下に置く。どの表を
 --   使うかはステージの定義から引き、ここにはステージ ID も部品の表も直に書かない（#159 の PM判断 2026-12-02）。
 --   見た目だけの部品で、プレースには保存しない。窓口の SetShiro で外して灰箱と見比べられる
 -- - プレースに区画があるステージ（今の伊賀2 の新しい配置）では、置いてある城の見た目をそのまま使う。部品の表の版と
 --   置いてある城の版（印の Attribute の値）は照らさない（違っていても警告も組み直しもしない。プレースの城は道具
---   tools/place/iga2shin_kukaku.luau で置き直す）。部品の並びを変えた後の見え方は、窓口の SetShiro kumu で、テストプレイの
+--   tools/place/iga2shin_kukaku.luau・iga3_kukaku.luau で置き直す）。部品の並びを変えた後の見え方は、窓口の SetShiro kumu で、テストプレイの
 --   中だけ今の並びに組み直して確かめる（#253。動いているサーバーの Workspace を替えるだけで、編集中のプレースには書かない）
 -- - 起動時にタグ Mejirushi のパーツを透明にする（プレースには編集しやすいよう半透明で保存する）
 -- - 起動時に、ロビーの SpawnLocation がプレースで唯一か、ステージの定義表の区画に出撃地点がそろっているかを確かめる
@@ -296,7 +296,7 @@ local function shiroStageOf(arg: any): (string?, string?)
 end
 
 -- 部品の並び list を、床 yuka の上に組む（親なしの Folder）。組み立ては、プレースへ置く道具
--- （tools/place/iga2shin_kukaku.luau）と同じ関数（Shared.Iga2ShinShiroKumitate）。床の上の面の高さを足して置く
+-- （tools/place/iga2shin_kukaku.luau・iga3_kukaku.luau）と同じ関数（Shared.Iga2ShinShiroKumitate）。床の上の面の高さを足して置く
 local function kumitateru(hyo: ShiroHyo.Hyo, list: { ShiroHyo.Buhin }, yuka: BasePart): Instance
 	local Kumitate = require(ReplicatedStorage.Shared.Iga2ShinShiroKumitate)
 	local folder = Kumitate.kumu({
@@ -537,7 +537,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetShiro",
 		"<true|false|kumu|modosu> [ステージ ID]",
-		"城の見た目の欄を持つステージ（Stages.luau の shiro。今は伊賀2 の新しい配置だけなので、ステージ ID は省ける）の"
+		"城の見た目の欄を持つステージ（Stages.luau の shiro。伊賀2 の新しい配置 Iga2Shin と伊賀3 Iga3。欄を持つステージが"
+			.. " 2 つ以上あるので、ステージ ID を渡す。省くと、何もせずに ID の並びを返す）の"
 			.. "灰箱の区画の城の見た目を置き直すか外す（外すと灰箱だけ。見比べる用）。kumu は、プレースに置いた区画でも、"
 			.. "置いてある城の見た目を外して今のコードの部品の並びで組み直す（テストプレイの中だけ。プレースには書かない）。"
 			.. "modosu は、kumu で外した城の見た目へ戻す",
@@ -550,7 +551,7 @@ local function registerDebugCommands()
 				end
 				local kazu, riyu = KukakuService.kumiNaosuShiro(stageId)
 				return if kazu > 0
-					then `城の見た目を組み直した（版 {hyo.VERSION}、部品 {kazu}。テストプレイの中だけ。戻すのは SetShiro modosu か、テストプレイの停止）`
+					then `城の見た目を組み直した（版 {hyo.VERSION}、部品 {kazu}。テストプレイの中だけ。戻すのは SetShiro modosu {stageId} か、テストプレイの停止）`
 					else `組まなかった（{riyu}）`
 			end
 			if value == "modosu" then
@@ -571,7 +572,10 @@ local function registerDebugCommands()
 					then `城の見た目を置いた（版 {hyo.VERSION}、部品 {kazu}）`
 					else `置かなかった（{riyu}）`
 			end
-			local stage = if stageId then Stages.get(stageId) else nil
+			if not stageId then
+				return `外さなかった（{erabenai}）`
+			end
+			local stage = Stages.get(stageId)
 			local kukaku = if stage then KukakuService.get(stage.kukaku) else nil
 			local shiro = if kukaku and hyo then kukaku:FindFirstChild(hyo.FOLDER) else nil
 			if not shiro or not hyo or shiro:GetAttribute(hyo.MARK) == nil then
@@ -584,17 +588,21 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpShiro",
 		"[ステージ ID]",
-		"城の見た目の欄を持つステージ（Stages.luau の shiro。今は伊賀2 の新しい配置だけなので、ステージ ID は省ける）の"
+		"城の見た目の欄を持つステージ（Stages.luau の shiro。伊賀2 の新しい配置 Iga2Shin と伊賀3 Iga3。欄を持つステージが"
+			.. " 2 つ以上あるので、ステージ ID を渡す。省くと aru = false と理由 riyu を返す）の"
 			.. "区画の城の見た目の版・部品の数・まとまりの数・当たりのある部品の数を JSON で返す（プレースに置いた物でも同じ）",
 		function(stageArg)
-			local stageId = shiroStageOf(stageArg)
+			local stageId, erabenai = shiroStageOf(stageArg)
+			if not stageId then
+				return HttpService:JSONEncode({ aru = false, riyu = erabenai })
+			end
 			local hyo = shiroHyoOf(stageId)
-			local stage = if stageId then Stages.get(stageId) else nil
+			local stage = Stages.get(stageId)
 			local stages = workspace:FindFirstChild(Mejirushi.STAGES)
 			local kukaku = if stage and stages then stages:FindFirstChild(stage.kukaku) else nil
 			local shiro = if kukaku and hyo then kukaku:FindFirstChild(hyo.FOLDER) else nil
 			if not shiro or not hyo then
-				return HttpService:JSONEncode({ aru = false })
+				return HttpService:JSONEncode({ aru = false, stage = stageId })
 			end
 			local buhin, atari, hi = 0, 0, 0
 			for _, descendant in shiro:GetDescendants() do
@@ -614,6 +622,7 @@ local function registerDebugCommands()
 			end
 			return HttpService:JSONEncode({
 				aru = true,
+				stage = stageId,
 				han = shiro:GetAttribute(hyo.MARK),
 				buhin = buhin,
 				matomari = #shiro:GetChildren(),

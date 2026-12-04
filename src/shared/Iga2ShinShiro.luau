@@ -27,6 +27,12 @@
 --
 -- 屋根のくさびは、必ず kusabi（向きの決まりはそこに書く）を通す。切妻は yane、裳階は koshiyane
 --
+-- 門の線の決まり（#240 の PM判断 2026-12-03 17:10。Mon.luau の hashiOf・hashiKa・senOf）
+-- - 同じ線（同じ z）に並ぶ門は、1 枚の壁に口が並ぶ。門ごとの壁の化粧は、隣の口との真ん中までを受け持ち（kabeHashiOf）、
+--   隣の門の口を横切らない。隅櫓は線の両端に 1 つずつ（sumiMukiOf）、外周の壁の切れ目と曲輪の地面の帯は線ごとに数える
+-- - 伊賀2 は線 1 本に門 1 つなので、並びは前と 1 部品も変わらない（検査が並びの印で確かめる）
+-- - 部品の作り方と上の決まりは、末尾の dogu で、ほかの城の部品の表（伊賀3 の Iga3Shiro.luau）にも貸す
+--
 -- 終盤の延長（2026-11-27。九〜十一の砦・五の門・六の門を足し、脱出地点を北へ移して、区画の南北を 1300 から 2000 へ）
 -- - 本人が見て承認した版（2026-11-21.6。プレースに置いてある城）の範囲の見た目を動かさないため、2 回に分けて組む。
 --   1 回目は、承認した版の構成（Kosei の moto。koseiOf が MOTO の差から作る）で、前と同じ手順・同じ乱数の並びで全部を組む。
@@ -57,6 +63,8 @@
 
 local Config = require("./Config")
 local MichiShoheki = require("./MichiShoheki")
+-- 門の線の決まり（同じ z に並ぶ門は 1 枚の壁。Mon.luau の hashiOf・hashiKa・senOf）。型の Mon（下）と名前を分ける
+local MonKeisan = require("./Mon")
 
 local Iga2ShinShiro = {}
 
@@ -260,7 +268,7 @@ type Michisuji = { a: string, b: string, ten: { Ten } }
 type Ayumi = { x: number, z: number, dx: number, dz: number }
 
 -- 組んでいる間の状態
-type Kumi = {
+export type Kumi = {
 	list: { Buhin },
 	kazu: { [string]: number },
 	kosei: Kosei,
@@ -284,7 +292,7 @@ type Kumi = {
 }
 
 -- 枠。水平の位置 (x, z) と向き yaw（度）を持つ局所の座標。u は枠の右（yaw 0 で東）、v は枠の手前（yaw 0 で南）
-type Waku = { k: Kumi, group: string, x: number, z: number, yaw: number, c: number, s: number, tooku: boolean }
+export type Waku = { k: Kumi, group: string, x: number, z: number, yaw: number, c: number, s: number, tooku: boolean }
 
 local function round(value: number): number
 	return math.floor(value * 1000 + 0.5) / 1000
@@ -1301,19 +1309,44 @@ local function kukanOf(x0: number, x1: number, nuki: { { number } }): { { number
 	return result
 end
 
+-- 門 mon の壁の化粧が受け持つ東西の範囲（西の端と東の端の x）。門の壁（MonService）と同じ決まり（Mon.hashiOf）で、
+-- 同じ線（同じ z）に並ぶ門とは、2 つの口の真ん中で分ける（合わせて 1 枚の壁に口が並ぶ。#240）。区画の端に届く側は、
+-- 隅櫓の石垣に少し食い込む所まで。門が 1 つの線は、今までどおり両端とも隅櫓まで
+local function kabeHashiOf(k: Kumi, mon: Mon): (number, number)
+	local sizeX = k.kosei.kukakuSizeX
+	local sumi = sizeX / 2 - SUMI_OKU - SUMI_HABA / 2 + 0.5
+	local nishi, higashi = MonKeisan.hashiOf(mon :: any, sizeX, k.monList :: any)
+	local nishiHashi, higashiHashi = MonKeisan.hashiKa(mon :: any, sizeX, k.monList :: any)
+	return if nishiHashi then -sumi else nishi, if higashiHashi then sumi else higashi
+end
+
+-- 門 mon の壁が区画の端（外周の壁）に当たる側（-1 は西、1 は東。西から順）。隅櫓を立てる所。門が 1 つの線は両方。
+-- 同じ線に並ぶ門は、いちばん西の門が西だけ、いちばん東の門が東だけ、間の門は無し（線 1 本に隅櫓は 2 つ）
+local function sumiMukiOf(k: Kumi, mon: Mon): { number }
+	local nishi, higashi = MonKeisan.hashiKa(mon :: any, k.kosei.kukakuSizeX, k.monList :: any)
+	local result = {}
+	if nishi then
+		table.insert(result, -1)
+	end
+	if higashi then
+		table.insert(result, 1)
+	end
+	return result
+end
+
 -- 門の壁の化粧（サーバーが置く厚み 4・高さ 24 の灰色の板を、勾配のある石垣・漆喰・瓦の屋根で包む）と、門の近くの狭間と
--- 控え柱。門の口と開かない門の所は空ける。akazu は、この壁にある開かない門の x
+-- 控え柱。門の口と開かない門の所は空ける。akazu は、この壁にある開かない門の x。受け持つ範囲は kabeHashiOf（同じ線の
+-- ほかの門の口は、その門の壁が受け持つ。隣の門の口を横切らない）
 local function monKabe(k: Kumi, mon: Mon, akazu: { number })
 	local atsusa = Iga2ShinShiro.KABE_ATSUSA
-	local hanX = k.kosei.kukakuSizeX / 2
 	local group = `Kabe{mon.id}`
 	local nuki = { { mon.x - mon.haba / 2 - MON_SODE, mon.x + mon.haba / 2 + MON_SODE } }
 	for _, px in akazu do
 		table.insert(nuki, { px - AKAZU_HABA / 2 - MON_SODE, px + AKAZU_HABA / 2 + MON_SODE })
 	end
-	-- 両端は隅櫓の石垣に少し食い込ませる
-	local hashi = hanX - SUMI_OKU - SUMI_HABA / 2 + 0.5
-	local kukan = kukanOf(-hashi, hashi, nuki)
+	-- 区画の端に届く側は、隅櫓の石垣に少し食い込ませる
+	local nishi, higashi = kabeHashiOf(k, mon)
+	local kukan = kukanOf(nishi, higashi, nuki)
 	for _, item in kukan do
 		local nagasa = item[2] - item[1]
 		local w = wakuOf(k, group, (item[1] + item[2]) / 2, mon.z, 0)
@@ -1710,8 +1743,10 @@ local function jimenToMichi(k: Kumi)
 		{ name = "Ninomaru", color = JARI, material = "Pebble" },
 		{ name = "Sannomaru", color = TSUCHI, material = "Ground" },
 	}
+	-- 帯は門の線（同じ z に並ぶ門は 1 本）で数える
+	local sen = MonKeisan.senOf(k.monList :: any)
 	for index, item in obi do
-		local kita, minami = k.monList[index], k.monList[index + 1]
+		local kita, minami = sen[index], sen[index + 1]
 		if kita and minami then
 			oku(
 				k,
@@ -1743,8 +1778,16 @@ local function akazuOf(k: Kumi): { [string]: { number } }
 	for _, tsunagari in k.kosei.heitanTsunagari do
 		for _, point in tsunagari.keiyuten or {} do
 			for _, mon in k.monList do
-				if math.abs(point.z - mon.z) < 0.5 and not table.find(akazu[mon.id], point.x) then
+				-- 同じ線に並ぶ門では、その x を受け持つ門の壁にだけ付ける（1 か所に 1 つ）
+				local nishi, higashi = MonKeisan.hashiOf(mon :: any, k.kosei.kukakuSizeX, k.monList :: any)
+				if
+					math.abs(point.z - mon.z) < 0.5
+					and point.x >= nishi
+					and point.x <= higashi
+					and not table.find(akazu[mon.id], point.x)
+				then
 					table.insert(akazu[mon.id], point.x)
+					break
 				end
 			end
 		end
@@ -1752,11 +1795,27 @@ local function akazuOf(k: Kumi): { [string]: { number } }
 	return akazu
 end
 
--- 城壁（門の壁と外周の壁の化粧）・櫓門・開かない門・隅櫓
-local function jouheki(k: Kumi)
+-- 外周の壁の化粧を 4 辺に巡らせる。北と南は端から端まで、東と西は隅櫓の所（門の線ごとに 1 か所）で切る
+local function sotoKabeMeguri(k: Kumi)
 	local kosei = k.kosei
 	local hanX, hanZ = kosei.kukakuSizeX / 2, kosei.kukakuSizeZ / 2
-	local atsusa = Iga2ShinShiro.KABE_ATSUSA
+	local soto = Iga2ShinShiro.KABE_ATSUSA / 2
+	sotoKabe(k, "SotoKabeKita", 0, -hanZ + soto, 0, kosei.kukakuSizeX - 1)
+	sotoKabe(k, "SotoKabeMinami", 0, hanZ - soto, 180, kosei.kukakuSizeX - 1)
+	local nuki: { { number } } = {}
+	for _, sen in MonKeisan.senOf(k.monList :: any) do
+		table.insert(nuki, { sen.z - SUMI_HABA / 2 + 0.5, sen.z + SUMI_HABA / 2 - 0.5 })
+	end
+	for _, item in kukanOf(-hanZ + 6, hanZ - 6, nuki) do
+		local chushin, nagasa = (item[1] + item[2]) / 2, item[2] - item[1]
+		sotoKabe(k, "SotoKabeHigashi", hanX - soto, chushin, -90, nagasa)
+		sotoKabe(k, "SotoKabeNishi", -hanX + soto, chushin, 90, nagasa)
+	end
+end
+
+-- 城壁（門の壁と外周の壁の化粧）・櫓門・開かない門・隅櫓
+local function jouheki(k: Kumi)
+	local hanX = k.kosei.kukakuSizeX / 2
 	local akazu = akazuOf(k)
 	local sumiBango = 0
 	for _, mon in k.monList do
@@ -1765,8 +1824,8 @@ local function jouheki(k: Kumi)
 		for _, px in akazu[mon.id] do
 			akazuNoMon(k, px, mon)
 		end
-		-- 隅櫓。門の壁が外周の壁に当たる東西の端。半分は焼けている
-		for _, muki in { -1, 1 } do
+		-- 隅櫓。門の壁が外周の壁に当たる東西の端（同じ線に並ぶ門は、線の両端だけ。sumiMukiOf）。半分は焼けている
+		for _, muki in sumiMukiOf(k, mon) do
 			sumiBango += 1
 			local yake = sumiBango % 4 == 2 or sumiBango % 4 == 3
 			local group = `Sumiyagura{mon.id}{if muki < 0 then "Nishi" else "Higashi"}`
@@ -1774,19 +1833,7 @@ local function jouheki(k: Kumi)
 			sumiyagura(wakuOf(k, group, muki * (hanX - SUMI_OKU), mon.z, 0), yake, yake, mune)
 		end
 	end
-	-- 外周の壁。北と南は端から端まで、東と西は隅櫓の所で切る
-	local soto = atsusa / 2
-	sotoKabe(k, "SotoKabeKita", 0, -hanZ + soto, 0, kosei.kukakuSizeX - 1)
-	sotoKabe(k, "SotoKabeMinami", 0, hanZ - soto, 180, kosei.kukakuSizeX - 1)
-	local nuki: { { number } } = {}
-	for _, mon in k.monList do
-		table.insert(nuki, { mon.z - SUMI_HABA / 2 + 0.5, mon.z + SUMI_HABA / 2 - 0.5 })
-	end
-	for _, item in kukanOf(-hanZ + 6, hanZ - 6, nuki) do
-		local chushin, nagasa = (item[1] + item[2]) / 2, item[2] - item[1]
-		sotoKabe(k, "SotoKabeHigashi", hanX - soto, chushin, -90, nagasa)
-		sotoKabe(k, "SotoKabeNishi", -hanX + soto, chushin, 90, nagasa)
-	end
+	sotoKabeMeguri(k)
 end
 
 -- 敵軍の本陣（一番北の本陣）。無ければ nil
@@ -2406,7 +2453,7 @@ local function encho(k1: Kumi, kosei: Kosei): Kumi
 		for _, px in akazu[mon.id] do
 			akazuNoMon(k, px, mon)
 		end
-		for _, muki in { -1, 1 } do
+		for _, muki in sumiMukiOf(k, mon) do
 			local group = `Sumiyagura{mon.id}{if muki < 0 then "Nishi" else "Higashi"}`
 			local mune = if (index + (muki + 1) / 2) % 2 == 0 then 0 else 90
 			sumiyagura(wakuOf(k, group, muki * (hanX - SUMI_OKU), mon.z, 0), false, false, mune)
@@ -2874,8 +2921,8 @@ local function motoOf(kosei: Kosei): Kosei?
 	}
 end
 
--- 配置の構成（Haichi.luau の定義）から、この道具の読む形を作る
-function Iga2ShinShiro.koseiOf(haichi: any): Kosei?
+-- 配置の構成（Haichi.luau の定義）から、読む形を作る（承認した版の構成 moto は付けない。どの城の部品の表も同じ形を読む）
+local function kihonKoseiOf(haichi: any): Kosei?
 	local mejirushi = haichi and haichi.shikenMejirushi
 	if not mejirushi or not mejirushi.mon then
 		return nil
@@ -2885,7 +2932,7 @@ function Iga2ShinShiro.koseiOf(haichi: any): Kosei?
 		gun[kyoten.id] = kyoten.gun
 		honjin[kyoten.id] = kyoten.honjin == true
 	end
-	local kosei: Kosei = {
+	return {
 		kukakuSizeX = mejirushi.kukakuSizeX,
 		kukakuSizeZ = mejirushi.kukakuSizeZ,
 		kyoten = mejirushi.kyoten,
@@ -2896,8 +2943,56 @@ function Iga2ShinShiro.koseiOf(haichi: any): Kosei?
 		gun = gun,
 		honjin = honjin,
 	}
-	kosei.moto = motoOf(kosei)
+end
+
+-- 配置の構成（Haichi.luau の定義）から、この道具の読む形を作る
+function Iga2ShinShiro.koseiOf(haichi: any): Kosei?
+	local kosei = kihonKoseiOf(haichi)
+	if kosei then
+		kosei.moto = motoOf(kosei)
+	end
 	return kosei
 end
+
+-- 共通の組み立ての道具（#240 の PM判断 2026-12-03 17:10）。ほかの城の部品の表（Iga3Shiro.luau）が、同じ部品の作り方・
+-- 同じ門の線の決まりで自分の並びを組むのに使う。置き方（どこに何を置くか・火と明かりの割り当て）は、表ごとに持つ。
+-- 道具の中身は今はこのモジュールにある（部品の作り方を別のモジュールへ移すのは後。伊賀2 の並びを動かさないため）
+-- - kumiOf・koseiOf: 組んでいる間の状態と、配置の構成から読む形。wakuOf・oku・hako・yane・koshiyane・sumiSori・mado:
+--   部品を足す（屋根のくさびは yane・koshiyane を通す）
+-- - monKabe・sumiMukiOf・sotoKabeMeguri: 門の線の決まりを持つ物（同じ線に並ぶ門は 1 枚の壁に口が並び、隅櫓と外周の壁の
+--   切れ目は線ごと）。monSode・monYagura・sumiyagura・michiOku: 門の袖と櫓・隅櫓・道の帯
+-- - IRO: 色。JIMEN_UE: 曲輪の地面の上の面の高さ。SUMI_OKU: 区画の縁から隅櫓の中心までの距離
+Iga2ShinShiro.dogu = {
+	kumiOf = kumiOf,
+	koseiOf = kihonKoseiOf,
+	wakuOf = wakuOf,
+	oku = oku,
+	hako = hako,
+	yane = yane,
+	koshiyane = koshiyane,
+	sumiSori = sumiSori,
+	mado = mado,
+	monKabe = monKabe,
+	sumiMukiOf = sumiMukiOf,
+	sotoKabeMeguri = sotoKabeMeguri,
+	monSode = monSode,
+	monYagura = monYagura,
+	sumiyagura = sumiyagura,
+	michiOku = michiOku,
+	IRO = {
+		ISHI = ISHI,
+		ISHI_KOI = ISHI_KOI,
+		SHIKKUI = SHIKKUI,
+		KAWARA = KAWARA,
+		KI_KOI = KI_KOI,
+		KIN = KIN,
+		MADO = MADO,
+		TSUCHI = TSUCHI,
+		JARI = JARI,
+		ISHIDATAMI = ISHIDATAMI,
+	},
+	JIMEN_UE = JIMEN_UE,
+	SUMI_OKU = SUMI_OKU,
+}
 
 return Iga2ShinShiro

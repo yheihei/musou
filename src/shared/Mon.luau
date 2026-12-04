@@ -58,6 +58,41 @@ function Mon.onajiSen(a: Ichi, b: Ichi): boolean
 	return a.id ~= b.id and a.z == b.z
 end
 
+-- 門 mon の壁が、区画の西の端・東の端まで届くか（hashiOf の端が区画の端か）。同じ線に並ぶ門のうち、いちばん西の門だけが
+-- 西の端に、いちばん東の門だけが東の端に届く。門が 1 つの線は両方 true
+function Mon.hashiKa(mon: Ichi, kukakuSizeX: number, narabi: { Ichi }?): (boolean, boolean)
+	local nishi, higashi = Mon.hashiOf(mon, kukakuSizeX, narabi)
+	return nishi <= -kukakuSizeX / 2, higashi >= kukakuSizeX / 2
+end
+
+-- 門の線（同じ z に並ぶ門のまとまり。壁 1 枚）。mon は西（x が小さい方）から順
+export type Sen = { z: number, mon: { Ichi } }
+
+-- 門の並び narabi を、線（同じ z）ごとにまとめる。線は北（z が小さい方）から順。城の見た目（Iga2ShinShiro.luau・
+-- Iga3Shiro.luau）が、壁の線の数で決まる物（外周の壁の切れ目・曲輪の地面の帯）を、門の数でなく線の数で数えるのに使う
+function Mon.senOf(narabi: { Ichi }): { Sen }
+	local sorted = table.clone(narabi)
+	table.sort(sorted, function(a, b)
+		if a.z ~= b.z then
+			return a.z < b.z
+		end
+		if a.x ~= b.x then
+			return a.x < b.x
+		end
+		return a.id < b.id
+	end)
+	local result: { Sen } = {}
+	for _, mon in sorted do
+		local saigo = result[#result]
+		if saigo and saigo.z == mon.z then
+			table.insert(saigo.mon, mon)
+		else
+			table.insert(result, { z = mon.z, mon = { mon } })
+		end
+	end
+	return result
+end
+
 -- 口の左右（西・東）の壁。壁が受け持つ範囲の端（hashiOf。ふつうは区画の端）から口の端まで。口が端に届いて幅が残らない
 -- 側は返さない。narabi は同じ配置の門の並び（省くと、同じ線のほかの門を見ない）
 function Mon.kabeOf(mon: Ichi, kukakuSizeX: number, narabi: { Ichi }?): { Shikaku }

@@ -1,9 +1,10 @@
 --!strict
 -- 城の見た目の部品の表の登録簿（ShiroHyo.luau）の検査（#159 の PM判断 2026-12-02）。ステージの定義の城の欄（Stages.luau の
 -- shiro）から部品の表が引けること、欄の無いステージでは引けない（サーバーが組まない）こと、登録簿に無い名前を検査が見つける
--- ことを確かめる。組み上がりは Iga2ShinShiroKumitate.spec.luau、部品の並びは Iga2ShinShiro.spec.luau
+-- ことを確かめる。組み上がりは Iga2ShinShiroKumitate.spec.luau、部品の並びは Iga2ShinShiro.spec.luau・Iga3Shiro.spec.luau
 local Haichi = require("./Haichi")
 local Iga2ShinShiro = require("./Iga2ShinShiro")
+local Iga3Shiro = require("./Iga3Shiro")
 local ShiroHyo = require("./ShiroHyo")
 local Stages = require("./Stages")
 local testkit = require("@testkit")
@@ -45,7 +46,22 @@ test(
 			-- Folder の名前と印は空でなく、版は文字
 			expect(#hyo.FOLDER > 0 and #hyo.MARK > 0 and #hyo.VERSION > 0).toBe(true)
 		end
-		expect(motsu >= 1).toBe(true)
+		expect(motsu).toBe(2)
+	end
+)
+
+test(
+	"伊賀3 の城の欄は、甲賀の城の部品の表（#240）。伊賀2 の表とは別のモジュールで、Folder の名前は同じ・印は別",
+	function()
+		expect(Stages.shiroOf("Iga3")).toBe("Iga3Shiro")
+		local hyo = ShiroHyo.get(Stages.shiroOf("Iga3"))
+		expect(hyo).toBe(Iga3Shiro :: any)
+		expect(hyo ~= (Iga2ShinShiro :: any)).toBe(true)
+		-- 区画の下の Folder の名前は伊賀2 と同じ Shiro（区画が違うので重ならない）。印は表ごと
+		expect(Iga3Shiro.FOLDER).toBe("Shiro")
+		expect(Iga3Shiro.MARK).toBe("Iga3Shiro")
+		-- 版は部品の並びを変えたら上げる。プレースへ置いた後は、道具（tools/place/iga3_kukaku.luau）で置き直す
+		expect(Iga3Shiro.VERSION).toBe("2026-12-04.1")
 	end
 )
 
@@ -116,6 +132,7 @@ test(
 		-- 欄の足りない表（仮の登録簿）
 		local toroku = {
 			Iga2ShinShiro = Iga2ShinShiro,
+			Iga3Shiro = Iga3Shiro,
 			KariShiro = { FOLDER = "KariShiro", MARK = "", VERSION = "kari.1", HIRATAI = 0.5, BUHIN_MAX = 10 },
 		}
 		expect(ShiroHyo.check(shiroOf(), haichiOf, toroku)).toEqual({
@@ -124,7 +141,7 @@ test(
 		-- 部品の数の上限を超える表（仮の登録簿。伊賀2 の表の上限だけを下げた写し）
 		local semai = table.clone(Iga2ShinShiro) :: any
 		semai.BUHIN_MAX = 10
-		local problems = ShiroHyo.check(shiroOf(), haichiOf, { Iga2ShinShiro = semai })
+		local problems = ShiroHyo.check(shiroOf(), haichiOf, { Iga2ShinShiro = semai, Iga3Shiro = Iga3Shiro })
 		expect(#problems).toBe(1)
 		expect(string.find(problems[1], "上限 10", 1, true) ~= nil).toBe(true)
 	end

@@ -9,6 +9,7 @@
 -- - 検査（check）は、ステージの定義の名前が登録簿にあること・表の欄がそろうこと・ステージの配置から部品の並びが作れることを見る
 
 local Iga2ShinShiro = require("./Iga2ShinShiro")
+local Iga3Shiro = require("./Iga3Shiro")
 
 -- 部品 1 つ（どの部品の表も同じ形。組み立てが Part 1 つにする）
 export type Buhin = Iga2ShinShiro.Buhin
@@ -46,6 +47,8 @@ local ShiroHyo = {}
 -- 名前 → 部品の表のモジュール
 local hyo: { [string]: Hyo } = {
 	Iga2ShinShiro = Iga2ShinShiro :: any,
+	-- 伊賀3 の甲賀の城（#240。骨組み）
+	Iga3Shiro = Iga3Shiro :: any,
 }
 
 -- 名前 name の部品の表。名前が無い（ステージの定義に城の欄が無い）か、登録簿に無ければ nil
