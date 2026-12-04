@@ -211,7 +211,7 @@ test(
 	"同じ構成からは同じ部品が組め、数は上限の内。まとまりの中で名前が重ならず、形と寸法が正しい",
 	function()
 		expect(Iga2ShinShiro.buhinOf(kosei)).toEqual(list)
-		expect(Iga2ShinShiro.VERSION).toBe("2026-12-04.1")
+		expect(Iga2ShinShiro.VERSION).toBe("2026-12-04.2")
 		expect(Iga2ShinShiro.BUHIN_MAX <= 3000).toBe(true)
 		expect(#list > 1500).toBe(true)
 		expect(#list <= Iga2ShinShiro.BUHIN_MAX).toBe(true)
@@ -374,11 +374,12 @@ test(
 			YaguramonMon1 = 2,
 			YaguramonMon3 = 2,
 			YaguramonMon6 = 2,
-			Tenshu = 2,
+			-- 天守は燃えさし 2 と、炎の形の光る部品 12（#273）
+			Tenshu = 14,
 			TaikaDasshutsuChi = 13,
 			TorideDasshutsuChi = 1,
 		})
-		expect(#list).toBe(2936)
+		expect(#list).toBe(2948)
 	end
 )
 
@@ -776,7 +777,7 @@ test(
 		local naiyo = Iga2ShinShiro.kazuOf(list)
 		expect(naiyo.akari <= Iga2ShinShiro.AKARI_MAX).toBe(true)
 		expect(naiyo.honoo <= Iga2ShinShiro.HONOO_MAX).toBe(true)
-		expect({ naiyo.buhin, naiyo.akari, naiyo.honoo, naiyo.kemuri }).toEqual({ 2936, 63, 49, 12 })
+		expect({ naiyo.buhin, naiyo.akari, naiyo.honoo, naiyo.kemuri }).toEqual({ 2948, 63, 49, 12 })
 		local shuruiGoto: { [string]: number } = {}
 		local mikata, hiroi = 0, 0
 		for _, buhin in list do
@@ -803,10 +804,10 @@ test(
 				expect(akari.brightness > 0).toBe(true)
 				expect(#akari.color).toBe(3)
 			end
-			-- Neon は炭・燃えさしと、窓・灯籠・提灯の灯りだけ
+			-- Neon は炭・燃えさしと、窓・灯籠・提灯の灯りと、炎の形の光る部品（#273）だけ
 			if buhin.material == "Neon" then
 				local ok = false
-				for _, word in { "Okibi", "Sumi", "Mado", "Hibukuro", "Chochin" } do
+				for _, word in { "Okibi", "Sumi", "Mado", "Hibukuro", "Chochin", "HonooKata" } do
 					ok = ok or string.find(buhin.name, word, 1, true) ~= nil
 				end
 				if not ok then

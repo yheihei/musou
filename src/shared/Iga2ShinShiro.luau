@@ -52,12 +52,15 @@
 --   体の外の、暗い空を背にする所へ出して大きくする: 本陣へ入る道が来る側の脇（三重目の高さ。煙つき）と、その反対の側の
 --   本陣寄りの角（四重目の軒）。六の砦 → 七の砦の道は天守へまっすぐ向き、距離 150〜270 で HUD の文字より下に写る
 
+-- - 炎の形の光る部品（2026-12-04。版 2026-12-04.2。#273）。低い画質では炎の粒が間引かれるので、天守の火 3 か所に Neon の
+--   細長い舌を 4 つずつ立て、クライアントが大きさと透明度を揺らす（HONOO_KATA。明かりは足さない）
+
 local Config = require("./Config")
 local MichiShoheki = require("./MichiShoheki")
 
 local Iga2ShinShiro = {}
 
-Iga2ShinShiro.VERSION = "2026-12-04.1"
+Iga2ShinShiro.VERSION = "2026-12-04.2"
 Iga2ShinShiro.STAGE = "Iga2Shin"
 Iga2ShinShiro.FOLDER = "Shiro"
 Iga2ShinShiro.MARK = "Iga2ShinShiro"
@@ -1787,6 +1790,30 @@ local function jouheki(k: Kumi)
 end
 
 -- 敵軍の本陣（一番北の本陣）。無ければ nil
+-- 炎の形の光る部品（#273 の PM判断 2026-12-04 17:10）。炎の粒は低い画質（スマホ実機を含む）で間引かれてまばらになるので、
+-- 天守の火 3 か所に Neon の細長い舌を 4 つずつ（計 12）立てる。明かりは足さない。大きさと透明度をゆっくり揺らすのは
+-- クライアントの ShiroHonooController（名前が HonooKata の部品）。並びは { 横のずれ, 奥のずれ, 高さの割合, 傾き }
+local HONOO_KATA = { { 0, 0, 1, 0 }, { 1.5, 0.8, 0.7, 14 }, { -1.4, -0.6, 0.75, -12 }, { 0.3, -1.1, 0.55, 6 } }
+local HONOO_KATA_IRO = { { 255, 110, 30 }, { 255, 70, 25 }, { 255, 150, 40 }, { 255, 200, 80 } }
+-- 炎の形の光る部品を 4 つ立てる（#273）。(u, v) を中心に、下の端 y0 から高さ takasa、太さ futosa
+local function honooKata(w: Waku, u: number, y0: number, v: number, takasa: number, futosa: number)
+	for index, item in HONOO_KATA do
+		hako(
+			w,
+			"HonooKata",
+			u + item[1] * futosa,
+			y0,
+			v + item[2] * futosa,
+			futosa,
+			takasa * item[3],
+			futosa,
+			HONOO_KATA_IRO[index],
+			"Neon",
+			{ yaw = 45, roll = item[4], transparency = 0.35 }
+		)
+	end
+end
+
 local function tekiHonjinOf(k: Kumi): (Kyoten?, string?)
 	local honjinId: string? = nil
 	for _, id in k.ids do
@@ -2677,6 +2704,15 @@ local function enjo(k: Kumi)
 					false,
 					akari
 				)
+				honooKata(w, higashi * kado.de, tenshuUe + kado.takasa - 2, -michi * kado.de, 12, 2.2)
+			end
+			honooKata(w, higashi * waki.yori, tenshuUe + waki.takasa - 3, michi * waki.de, 14, 2.4)
+		end
+		-- 上の重の屋根の火（動かさない火）にも炎の形を立てる（#273）
+		for _, buhin in table.clone(k.list) do
+			if buhin.group == "Tenshu" and buhin.honoo and buhin.y >= ichiban then
+				honooKata(wakuOf(k, "Tenshu", buhin.x, buhin.z, 0, true), 0, buhin.y - 3, 0, 11, 2)
+				break
 			end
 		end
 	end
