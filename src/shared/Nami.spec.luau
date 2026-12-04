@@ -361,7 +361,7 @@ test(
 )
 
 test(
-	"衝撃波は逢魔刻と於兎の兎だけ。アウンの一撃は 1 発・半径 20・威力 3 のまま",
+	"衝撃波は逢魔刻と於兎の兎とコンガの地響きだけ。アウンの一撃は 1 発・半径 20・威力 3 のまま",
 	function()
 		local aun = KOJIN.Aun.AunKyojin
 		expect(#aun.Hits).toBe(1)
@@ -374,8 +374,8 @@ test(
 		for _, kata in KOJIN do
 			for id, def in kata do
 				for _, hit in def.Hits do
-					-- 於兎の兎の群れ（#251）も外へ走る輪
-					expect(hit.Nami ~= nil).toBe(id == "AtozaOmagatoki" or id == "OtoUsagi")
+					-- 於兎の兎の群れ（#251）とコンガの地響き（#297）も外へ走る輪
+					expect(hit.Nami ~= nil).toBe(id == "AtozaOmagatoki" or id == "OtoUsagi" or id == "KongaJihibiki")
 				end
 			end
 		end

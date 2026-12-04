@@ -7725,11 +7725,181 @@ local Config: Config = {
 					},
 				},
 			},
-			-- コンガ（#279。伊賀3 の大手番 KariKogaBan2 の体と型）。前へ幅の広い帯（分身 3 体が並ぶ幅）が赤く光り、約 1.2 秒後に
-			-- 帯の上を突進する（判定 3 回で 1 回ごとに踏み込む）。帯の外（横）へ出れば当たらない。突進の間（Active）だけ、体の左右に
-			-- 半透明の体の写しが 1 体ずつ並んで付いてくる（Bunshin。#293。見た目だけで、帯の幅 9 の中に収まる）
+			-- コンガ（#279・#297。伊賀3 の大手番 KariKogaBan2 の体と型。拳・影分身。甲賀のくのいちを指導するコーチで、ゴリラの体）。
+			-- 通常は 剛拳 → 返し拳 → 叩き割り の 3 段（素手。重く大きく振る）。胸を叩いて吼えてから両の拳で地面を叩くチャージ（地響き）を
+			-- 混ぜ、大技は影分身の突進。見た目は拳の衝撃と地割れ（明るい紫と紫紺、土の茶）
 			KariKogaBan2 = {
+				-- 1 段目（剛拳）。右の拳を耳の後ろまで大きく引いて踏み込み、真っすぐ打つ。前の箱 8×6 なので、正面から外れて避ける
+				KongaGoken = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "KongaKenatsu",
+						Iro = { 196, 140, 255 },
+						Iro2 = { 84, 50, 150 },
+						Kazu = 3,
+						Nobi = 0.12,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Oto = {
+						Furi = { Sound = "ZanbatoSwing", Volume = 0.4 },
+						Atari = { Sound = "ZanbatoHit", Volume = 0.45 },
+					},
+					Maai = 7,
+					Weight = 5,
+					YobiDosa = 0.45,
+					Active = 0.1,
+					Recovery = 0.25,
+					Fumikomi = 2,
+					Tsuibi = 20,
+					Tsugi = "KongaKaeshi",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 6 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2 段目（返し拳）。打った体を返し、左の拳を外から横へ大きく振り抜く。続きだけで出す（Weight 0）。前の扇（半径 8・140 度）
+				-- なので、横へ回っても当たる。後ろへ下がって避ける
+				KongaKaeshi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "KongaKenko",
+						Iro = { 196, 140, 255 },
+						Iro2 = { 84, 50, 150 },
+						Kazu = 140,
+						Nobi = 0.12,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Oto = {
+						Furi = { Sound = "ZanbatoSwing", Volume = 0.4 },
+						Atari = { Sound = "ZanbatoHit", Volume = 0.45 },
+					},
+					Maai = 9,
+					Weight = 0,
+					YobiDosa = 0.35,
+					Active = 0.1,
+					Recovery = 0.3,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "KongaTatakiwari",
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 8, Angle = 140 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 8,
+						},
+					},
+				},
+				-- 3 段目（叩き割り）。両の拳を頭の上で組んで伸び上がり、踏み込んで地面へ叩きつける。叩いた所から前へ地割れが走り、吹き飛ばす。
+				-- 少し離れた相手へも単独で出す（MaaiUchi より遠いとき）。前の箱 11×6 なので、横へ歩いて避ける。拳を地面についたまま残る後隙
+				-- 1 秒の間に反撃できる
+				KongaTatakiwari = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "KongaJiware",
+						Iro = { 206, 150, 255 },
+						Iro2 = { 150, 96, 52 },
+						Kazu = 3,
+						Nobi = 0.16,
+						Nokori = 0.45,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.2,
+					},
+					Oto = {
+						Furi = { Sound = "ZanbatoChargeKogeki", Volume = 0.5 },
+						Atari = { Sound = "ZanbatoHit", Volume = 0.5 },
+					},
+					Maai = 11,
+					MaaiUchi = 6,
+					Weight = 2,
+					YobiDosa = 0.7,
+					Active = 0.1,
+					Recovery = 1,
+					Fumikomi = 2.5,
+					Tsuibi = 25,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 11, Width = 6 },
+							Power = 1.7,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- チャージ（地響き）。胸を両の拳で交互に叩いて吼え、両の拳を頭の上へ掲げて溜めてから、足元の地面を叩く。衝撃の輪が足元から
+				-- 外へ走り（Nami。0.4 秒で半径 14 の外周へ = 35 スタッド/秒）、届いた相手を 1 回だけ吹き飛ばす。予備動作 1.3 秒の間に
+				-- 円の外へ出て避ける（胸を叩き始めたら離れる）。拳を地面についたまま残る後隙 1.1 秒が反撃の機会。10 秒に 1 回まで。
+				-- 敵のガードの反撃にも選ぶ（このファイルの終わりで TekiGuard 節の Charge に入る）
+				KongaJihibiki = {
+					Tosoku = true,
+					Charge = true,
+					Enshutsu = {
+						Kind = "KongaJihibiki",
+						Iro = { 206, 150, 255 },
+						Iro2 = { 150, 96, 52 },
+						Kazu = 8,
+						Nobi = 0.4,
+						Nokori = 0.5,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.3,
+					},
+					Oto = { Furi = { Sound = "ZanbatoChargeKogeki", Volume = 0.55 } },
+					Maai = 10,
+					Weight = 3,
+					Machi = 10,
+					HajimeMachi = 4,
+					YobiDosa = 1.3,
+					Active = 0.4,
+					Recovery = 1.1,
+					Taeru = true,
+					YochoNokoru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 14, Height = 8 },
+							Power = 1.5,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+							Mitame = "Funshutsu",
+							Nami = { Haba = 4 },
+						},
+					},
+				},
+				-- 乱舞（影分身・百烈突進。#279 の大技。形・予兆の秒・判定の回数と間隔は前のまま）。片方の拳を地面について低く構えて溜め、
+				-- 前へ幅の広い帯（分身 3 体が並ぶ幅）が赤く光り、約 1.2 秒後に帯の上を突進する（判定 3 回で 1 回ごとに踏み込む）。帯の外（横）へ
+				-- 出れば当たらない。溜めの間は体の両脇に影が湧き、突進の間（Active）だけ、体の左右に半透明の体の写しが 1 体ずつ並んで
+				-- 付いてくる（Bunshin。#293。見た目だけで、帯の幅 9 の中に収まる）。締めの 1 回で吹き飛ばす。肩で息をする後隙 1.6 秒が反撃の機会
 				KongaTosshin = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "KongaKagebunshin",
+						Iro = { 186, 128, 255 },
+						Iro2 = { 70, 42, 128 },
+						Kazu = 3,
+						Nobi = 0.12,
+						Nokori = 0.24,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.35,
+					},
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
 					Maai = 20,
 					Weight = 1.5,
 					Machi = 45,

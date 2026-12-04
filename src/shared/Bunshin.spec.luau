@@ -66,7 +66,14 @@ test(
 		local kara, made = Bunshin.aidaOf(Kata.timelineOf(def, 1))
 		expect(kara).toBeNear(1.2)
 		expect(made).toBeNear(1.7)
-		local hayaiKara, hayaiMade = Bunshin.aidaOf(Kata.timelineOf(def, 2))
+		-- 突進は人物の動きの秒に合わせて、攻撃の速さで割らない（Tosoku。#297）。割る型なら一緒に縮む（欄を外した写しで確かめる）
+		expect(def.Tosoku).toBe(true)
+		local onajiKara, onajiMade = Bunshin.aidaOf(Kata.timelineOf(def, 2))
+		expect(onajiKara).toBeNear(1.2)
+		expect(onajiMade).toBeNear(1.7)
+		local waru = table.clone(def)
+		waru.Tosoku = nil
+		local hayaiKara, hayaiMade = Bunshin.aidaOf(Kata.timelineOf(waru, 2))
 		expect(hayaiKara).toBeNear(0.6)
 		expect(hayaiMade).toBeNear(0.85)
 
