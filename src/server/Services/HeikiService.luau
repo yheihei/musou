@@ -25,7 +25,8 @@
 --   GundanService.dashinaosu で帳簿を健在へ戻し、配置の拠点 + 出る場所のずれ（deruZure）に同じ部隊 ID の部隊を作り、
 --   JoninService.saiki と setButai で将を体力いっぱいで戻して率いさせる。兵数は配置の兵数 × DashiNaoshiTaiRate を壊された
 --   回数だけ重ねた数（Heiki.dashiNaoshiTaiHeisuOf）。出し直した隊は、将が倒れたら残りの兵が敗走する（帳簿の出し直しの決まり）
---   - 将が生きている隊は、まだ戦場にいるので出し直さない
+--   - 将が生きている隊は、まだ戦場にいるので出し直さない。出し直す兵数より多く残っていれば、その兵数まで減らす
+--     （Heiki.taiHerasuOf。壊した隊が同じ兵数のまま残ると、動かない出撃で同じ兵器を何度でも壊して 3 段が進まなかった）
 --   - 将が倒れて兵だけが残っている隊は、兵器が壊されて待つ間に、残りを敗走で外しておく（出し直す時に同じ部隊 ID を使う）
 -- - 櫓（Heiki.luau の櫓の表。#245 の PM判断 2026-12-03 20:15）は、出撃で灰箱の塔を置く（当たり・接触・空間クエリなし）。
 --   兵器の働き YaguraKuzusu で崩す: 低く暗い残骸に替え、敵軍の軍全体の士気を YaguraShikiSage だけ下げる（ShikiService.sageru。
@@ -420,6 +421,16 @@ local function dashinaosuTai(okimono: Okimono, stage: string)
 		local center = ButaiService.kyotenPosition(entry.kyoten)
 		local moto = Haichi.heisuOf(stage, entry.id, partySize)
 		local heisu = if moto then Heiki.dashiNaoshiTaiHeisuOf(moto, kaisu) else 0
+		if handan == "Iru" and moto then
+			-- 将が生きて残っている隊は、出し直す兵数まで減らす（帳簿の損耗は、次の間隔に帳簿が部隊の兵数へ合わせて数える）
+			local butai = ButaiService.get(entry.id)
+			local herasu = if butai then Heiki.taiHerasuOf(butai.heisu, moto, kaisu) else 0
+			if herasu > 0 then
+				ButaiService.changeHeisu(entry.id, -herasu, true)
+				nokosu("TaiHerasu", `{entry.id}:{heisu}`)
+				continue
+			end
+		end
 		if handan ~= "Dasu" or not joninId or not center or heisu <= 0 then
 			nokosu(`Tai{handan}`, entry.id)
 			continue

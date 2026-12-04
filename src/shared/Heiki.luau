@@ -338,9 +338,16 @@ function Heiki.dashiNaoshiTaiHeisuOf(moto: number, kaisu: number, params: Params
 	return math.max(math.floor(moto * p.DashiNaoshiTaiRate ^ kaisu + 0.5), 1)
 end
 
+-- 兵器を出し直した時に、将が生きていて戦場に残っている隊から減らす兵数（#267。出し直すたびに兵数を重ねて減らす決まりを、
+-- 残っている隊にも掛ける。壊した隊がそのまま残ると、同じ兵数で何度でも壊せてしまう）。今の兵数 ima が、出し直す兵数
+-- （dashiNaoshiTaiHeisuOf）より多ければその差、多くなければ 0
+function Heiki.taiHerasuOf(ima: number, moto: number, kaisu: number, params: Params?): number
+	return math.max(ima - Heiki.dashiNaoshiTaiHeisuOf(moto, kaisu, params), 0)
+end
+
 -- 壊しに来る隊の今の様子から、兵器を出し直す時にその隊をどうするか（#267）
 -- - Nashi: 将がいないか首領（出し直さない）
--- - Iru: 将が生きている（隊はまだ戦場にいる。出し直さない）
+-- - Iru: 将が生きている（隊はまだ戦場にいる。出し直さず、出し直す兵数より多ければそこまで減らす。taiHerasuOf）
 -- - Katazuke: 将が倒れて兵だけが残っている（残りを敗走で外す。外した回は出し直さない。同じ部隊 ID を、外した部隊の個体が
 --   消える前に使い直さない。無限の追手 #212 と同じ決まり）
 -- - Dasu: 将が倒れて軍団が退場している（同じ部隊 ID・同じ将で出し直す）

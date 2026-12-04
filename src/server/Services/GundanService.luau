@@ -569,6 +569,24 @@ local function hojuOf(kyotenId: string, gun: Gun.Gun, butaiId: string, want: num
 	return moved
 end
 
+-- 部隊 butaiId（拠点の守備の部隊）へ、拠点の補充と同じ帳簿の決まりで want まで足せる兵数を返し、帳簿に書く（#247 の援軍の門。
+-- Gundan.kyotenHoju。拠点の兵を切り離す間は無償）。呼ぶ側が、返した数だけ部隊の兵数を増やす。帳簿を使わないステージは want、
+-- 帳簿に無い部隊は 0
+function GundanService.kyotenHoju(butaiId: string, want: number): number
+	local current = state
+	if not current then
+		return want
+	end
+	if not Gundan.ofButai(current, butaiId) then
+		return 0
+	end
+	local moved = Gundan.kyotenHoju(current, butaiId, want)
+	if moved > 0 then
+		log(`部隊 {butaiId} に援軍の門から {moved} を補充した`)
+	end
+	return moved
+end
+
 -- 帳簿を使うステージに出撃しているか
 function GundanService.isActive(): boolean
 	return state ~= nil

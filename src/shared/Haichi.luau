@@ -25,6 +25,10 @@ export type Kyoten = {
 	-- 画面に出す拠点の名前（拠点の名札と固定札・部隊の詳細の行き先・守備の部隊の名前・上忍の再出撃の知らせ・拠点制圧の知らせ）。
 	-- 省くと拠点 ID が出るので、今のステージは全部の拠点に付ける（Haichi.spec で確かめる）
 	name: string?,
+	-- 援軍の門（#247 の PM判断 2026-12-03 20:15。EngunMon.luau）。この拠点が開始時の軍 gun のものの間、段 dan の番から後、
+	-- つながっている拠点 saki の守備の部隊へ兵を足す（saki も同じ軍のものの間。間隔と人数は Config.luau の EngunMon 節）。
+	-- 相手の軍がこの拠点を取ると止まり、取り返されたら戻る。省くと何もしない
+	engunMon: { dan: string, saki: string }?,
 }
 
 export type Tsunagari = {
@@ -740,8 +744,21 @@ definitions.Iga3 = {
 		{ id = "OteKuruwa", honjin = false, gun = "Tekigun", name = "大手曲輪" },
 		{ id = "HigashiKuruwa", honjin = false, gun = "Tekigun", name = "東曲輪" },
 		{ id = "Ninomaru", honjin = false, gun = "Tekigun", name = "二の丸" },
-		{ id = "NinoNishi", honjin = false, gun = "Tekigun", name = "二の丸西" },
-		{ id = "NinoHigashi", honjin = false, gun = "Tekigun", name = "二の丸東" },
+		-- 二の丸西・二の丸東は援軍の門（#247）。敵軍のものの間、5 段の番から二の丸の守備へ兵が足される
+		{
+			id = "NinoNishi",
+			honjin = false,
+			gun = "Tekigun",
+			name = "二の丸西",
+			engunMon = { dan = "Ninomaru", saki = "Ninomaru" },
+		},
+		{
+			id = "NinoHigashi",
+			honjin = false,
+			gun = "Tekigun",
+			name = "二の丸東",
+			engunMon = { dan = "Ninomaru", saki = "Ninomaru" },
+		},
 		{ id = "Honmaru", honjin = true, gun = "Tekigun", name = "本丸" },
 	},
 	tsunagari = {

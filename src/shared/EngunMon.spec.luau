@@ -1,0 +1,134 @@
+--!strict
+local Config = require("./Config")
+local Dankai = require("./Dankai")
+local EngunMon = require("./EngunMon")
+local Haichi = require("./Haichi")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+-- Config.luau の値を調整しても変わらないよう、判断のテストでは決まった値を使う
+local PARAMS: EngunMon.Params = { Interval = 10, Heisu = 10, Jogen = 1.5 }
+local MON: EngunMon.Mon = { mon = "NinoNishi", gun = "Tekigun", dan = "Ninomaru", saki = "Ninomaru" }
+
+local function danIdsOf(stageId: string): { string }?
+	local teigi = Dankai.get(stageId)
+	if not teigi then
+		return nil
+	end
+	local ids = {}
+	for _, dan in teigi.dan do
+		table.insert(ids, dan.id)
+	end
+	return ids
+end
+
+local function yosu(hajimatta: boolean, monGun: string?, sakiGun: string?, heisu: number?, moto: number?): EngunMon.Yosu
+	return { hajimatta = hajimatta, monGun = monGun, sakiGun = sakiGun, heisu = heisu, moto = moto }
+end
+
+test(
+	"Config の値（仮）: 門 1 つが 10 秒ごとに 10 人、送り先の守備は配置の兵数の 1.5 倍まで",
+	function()
+		expect(Config.EngunMon).toEqual({ Interval = 10, Heisu = 10, Jogen = 1.5 })
+	end
+)
+
+test(
+	"拠点の持ち主と補充の表: 門が敵軍のものなら出る / 味方軍が取ると止まる / 取り返されると戻る。段の番の前と、送り先が落ちた後は出ない",
+	function()
+		-- 5 段の番で、門も送り先も敵軍のもの → 出る
+		expect(EngunMon.handanOf(MON, yosu(true, "Tekigun", "Tekigun", 80, 80), PARAMS)).toBe("Dasu")
+		expect(EngunMon.ryoOf(MON, yosu(true, "Tekigun", "Tekigun", 80, 80), PARAMS)).toBe(10)
+		-- 味方軍が門の拠点を取った（門を閉じた）→ 止まる
+		expect(EngunMon.handanOf(MON, yosu(true, "Mikatagun", "Tekigun", 80, 80), PARAMS)).toBe("Tojita")
+		expect(EngunMon.ryoOf(MON, yosu(true, "Mikatagun", "Tekigun", 80, 80), PARAMS)).toBe(0)
+		-- 取り返された → 戻る
+		expect(EngunMon.ryoOf(MON, yosu(true, "Tekigun", "Tekigun", 60, 80), PARAMS)).toBe(10)
+		-- 段の番の前は出ない
+		expect(EngunMon.handanOf(MON, yosu(false, "Tekigun", "Tekigun", 80, 80), PARAMS)).toBe("Mae")
+		expect(EngunMon.ryoOf(MON, yosu(false, "Tekigun", "Tekigun", 80, 80), PARAMS)).toBe(0)
+		-- 送り先が味方軍のもの・送り先の守備の部隊がいない → 出ない
+		expect(EngunMon.handanOf(MON, yosu(true, "Tekigun", "Mikatagun", 80, 80), PARAMS)).toBe("SakiNashi")
+		expect(EngunMon.handanOf(MON, yosu(true, "Tekigun", "Tekigun", nil, nil), PARAMS)).toBe("SakiNashi")
+		expect(EngunMon.ryoOf(MON, yosu(true, "Tekigun", "Tekigun", nil, nil), PARAMS)).toBe(0)
+		-- 拠点が無い（持ち主が引けない）→ 閉じた扱い
+		expect(EngunMon.handanOf(MON, yosu(true, nil, "Tekigun", 80, 80), PARAMS)).toBe("Tojita")
+	end
+)
+
+test(
+	"送り先の守備は、配置の兵数 × 1.5（切り上げ）まで。上限までの残りより多くは足さない",
+	function()
+		expect(EngunMon.jogenOf(80, PARAMS)).toBe(120)
+		expect(EngunMon.jogenOf(45, PARAMS)).toBe(68)
+		expect(EngunMon.ryoOf(MON, yosu(true, "Tekigun", "Tekigun", 109, 80), PARAMS)).toBe(10)
+		expect(EngunMon.ryoOf(MON, yosu(true, "Tekigun", "Tekigun", 114, 80), PARAMS)).toBe(6)
+		expect(EngunMon.handanOf(MON, yosu(true, "Tekigun", "Tekigun", 120, 80), PARAMS)).toBe("Ippai")
+		expect(EngunMon.ryoOf(MON, yosu(true, "Tekigun", "Tekigun", 120, 80), PARAMS)).toBe(0)
+		expect(EngunMon.ryoOf(MON, yosu(true, "Tekigun", "Tekigun", 130, 80), PARAMS)).toBe(0)
+	end
+)
+
+test(
+	"段の番: 欄の段の番と、その後の段と、全部済んだ後は始まっている。前の段と、並びに無い段は始まっていない",
+	function()
+		local ids = { "Kaisen", "Kishu", "Kojo", "Sannomaru", "Ninomaru", "Honmaru" }
+		expect(EngunMon.hajimattaKa(ids, "Kaisen", "Ninomaru")).toBe(false)
+		expect(EngunMon.hajimattaKa(ids, "Sannomaru", "Ninomaru")).toBe(false)
+		expect(EngunMon.hajimattaKa(ids, "Ninomaru", "Ninomaru")).toBe(true)
+		expect(EngunMon.hajimattaKa(ids, "Honmaru", "Ninomaru")).toBe(true)
+		expect(EngunMon.hajimattaKa(ids, nil, "Ninomaru")).toBe(true)
+		expect(EngunMon.hajimattaKa(ids, "Ninomaru", "Nai")).toBe(false)
+		expect(EngunMon.hajimattaKa({}, nil, "Ninomaru")).toBe(false)
+	end
+)
+
+test(
+	"援軍の門があるのは伊賀3 の二の丸西・二の丸東だけ（敵軍。5 段の番から、二の丸の守備へ）。伊賀1・伊賀2 とほかの配置には無く、欄に誤りが無い",
+	function()
+		local ari = {}
+		for stageId, haichi in Haichi.definitions do
+			local list = EngunMon.listOf(haichi)
+			if #list > 0 then
+				table.insert(ari, stageId)
+			end
+			expect(EngunMon.check(haichi, danIdsOf(stageId))).toEqual({})
+		end
+		expect(ari).toEqual({ "Iga3" })
+		expect(EngunMon.listOf(nil)).toEqual({})
+		expect(EngunMon.listOf(Haichi.get("Iga3"))).toEqual({
+			{ mon = "NinoNishi", gun = "Tekigun", dan = "Ninomaru", saki = "Ninomaru" },
+			{ mon = "NinoHigashi", gun = "Tekigun", dan = "Ninomaru", saki = "Ninomaru" },
+		})
+		-- 送り先の二の丸の守備の部隊は、配置の兵数 80（上限 120）
+		expect(Haichi.heisuOf("Iga3", "TekiNinomaru")).toBe(80)
+		expect(EngunMon.jogenOf(80)).toBe(120)
+	end
+)
+
+test(
+	"欄の誤り: 無い段・無い送り先・軍の違う送り先・自分・つながっていない送り先",
+	function()
+		local haichi = table.clone(Haichi.get("Iga3") :: Haichi.Haichi)
+		local function kaeru(ran: { dan: string, saki: string }): { string }
+			haichi.kyoten = table.clone((Haichi.get("Iga3") :: Haichi.Haichi).kyoten)
+			for index, kyoten in haichi.kyoten do
+				if kyoten.id == "NinoNishi" then
+					local utsushi = table.clone(kyoten)
+					utsushi.engunMon = ran
+					haichi.kyoten[index] = utsushi
+				end
+			end
+			return EngunMon.check(haichi, danIdsOf("Iga3"))
+		end
+		expect(#kaeru({ dan = "Nai", saki = "Ninomaru" })).toBe(1)
+		expect(#kaeru({ dan = "Ninomaru", saki = "Nai" })).toBe(2)
+		expect(#kaeru({ dan = "Ninomaru", saki = "RengoJin" })).toBe(2)
+		expect(#kaeru({ dan = "Ninomaru", saki = "NinoNishi" })).toBe(2)
+		expect(#kaeru({ dan = "Ninomaru", saki = "Honmaru" })).toBe(1)
+		expect(kaeru({ dan = "Ninomaru", saki = "Ninomaru" })).toEqual({})
+		-- 段階の目標の無いステージに書いた門は、段が無い
+		expect(#EngunMon.check(haichi, nil)).toBe(2)
+	end
+)

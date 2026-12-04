@@ -542,6 +542,12 @@ test(
 		local hanbun = table.clone(Config.Heiki)
 		hanbun.DashiNaoshiTaiRate = 0.5
 		expect(Heiki.dashiNaoshiTaiHeisuOf(100, 2, hanbun)).toBe(25)
+		-- 将が生きて残っている隊は、出し直す兵数まで減らす（多くなければ減らさない）
+		expect(Heiki.taiHerasuOf(100, 100, 1)).toBe(40)
+		expect(Heiki.taiHerasuOf(60, 100, 2)).toBe(24)
+		expect(Heiki.taiHerasuOf(36, 100, 2)).toBe(0)
+		expect(Heiki.taiHerasuOf(5, 100, 1)).toBe(0)
+		expect(Heiki.taiHerasuOf(60, 100, 2, hanbun)).toBe(35)
 	end
 )
 

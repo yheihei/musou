@@ -3557,6 +3557,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Dankai = Config.Dankai
 	-- 攻城兵器（#244。仮の値。値は Heiki.spec.luau が確かめる）
 	SNAPSHOT.Heiki = Config.Heiki
+	-- 援軍の門（#247。仮の値。値は EngunMon.spec.luau が確かめる）
+	SNAPSHOT.EngunMon = Config.EngunMon
 	-- 無限の追手（#212。仮の値。値は OiteMugen.spec.luau が確かめる）
 	SNAPSHOT.OiteMugen = Config.OiteMugen
 	-- 門（#159。灰箱の仮の値。値は Mon.spec.luau が確かめる）

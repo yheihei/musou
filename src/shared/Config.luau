@@ -2038,6 +2038,12 @@ export type DankaiSection = {
 	ShikiAge: { [string]: { [string]: number } }?,
 }
 
+export type EngunMonSection = {
+	Interval: number,
+	Heisu: number,
+	Jogen: number,
+}
+
 export type HeikiSection = {
 	Interval: number,
 	MamoruByo: number,
@@ -2789,6 +2795,7 @@ export type Config = {
 	Mokuhyo: MokuhyoSection,
 	Dankai: DankaiSection,
 	Heiki: HeikiSection,
+	EngunMon: EngunMonSection,
 	OiteMugen: OiteMugenSection,
 	KyotenKiki: KyotenKikiSection,
 	SenkyoSerifu: SenkyoSerifuSection,
@@ -9012,6 +9019,14 @@ local Config: Config = {
 		-- 働き ShikiSageru（Heiki.luau）で、働きの軍の軍全体の士気を下げる量（ステージ ID → 兵器 ID ごと）。下がる側の軍の倍率
 		-- （Shiki 節の SageBairitsu。敵軍 0.5）が掛かるので、伊賀3 の火矢台は敵軍の士気を実際には 10 下げる
 		HatarakiShikiSage = { Iga3 = { Hiyadai = 20 } },
+	},
+
+	-- 援軍の門（#247 の PM判断 2026-12-03 20:15。伊賀3 の二の丸西・二の丸東。どの拠点が門かは Haichi.luau の拠点の欄 engunMon、
+	-- 判断は EngunMon.luau、動かすのは EngunMonService）。どれも仮の値で、遊んで決める
+	EngunMon = {
+		Interval = 10, -- 門 1 つが、送り先の守備へ兵を足す間隔（秒）
+		Heisu = 10, -- 1 回に足す兵数（門 1 つにつき）
+		Jogen = 1.5, -- 送り先の守備の上限（配置の兵数に掛ける。ここまで来たら足さない）
 	},
 
 	-- 無限の追手（#212。本人の依頼 2026-11-29「もう少し敵に追われる感じを出したい。1分間に一回左側の敵拠点から、追手の
