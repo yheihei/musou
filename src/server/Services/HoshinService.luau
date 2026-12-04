@@ -1684,6 +1684,16 @@ local function describe(): { [string]: any }
 			heikiMamoru = if decision then decision.kind == "Butai" and decision.riyu == "Shubi" else nil,
 			sensen = if entry then entry.sensen else nil,
 			sensenIma = if input then Hoshin.sensenImaOf(input, kyotenList, tsunagariList) else nil,
+			-- 戦線の部隊に渡した段の目標の将（#274。姿を現した将の ID）
+			shoMokuhyo = if input and input.shoMokuhyo
+				then (function()
+					local ids = {}
+					for _, sho in input.shoMokuhyo :: { Hoshin.ShoMokuhyo } do
+						table.insert(ids, sho.id)
+					end
+					return ids
+				end)()
+				else nil,
 			kyoten = butai.kyoten,
 			mokutekiKyoten = butai.mokutekiKyoten,
 			decision = if decision
