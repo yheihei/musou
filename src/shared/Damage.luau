@@ -49,6 +49,9 @@ export type Attack = {
 	tsuranuku: boolean?,
 	-- 吹き飛ばす当たりなら、技の吹き飛ばす強さ（Knockback）。省くとその場で倒れる
 	futtobi: number?,
+	-- のけぞりの押し戻しの倍率（Config.luau の HitDef の Oshi。将の型の当たり。#251）。省くと 1。負なら攻撃元へ引き寄せる。
+	-- 受け方（resolve）は変えず、動かす距離と向きだけを窓口（DamageService）が Oshimodoshi.oshiOf で決める
+	oshi: number?,
 	-- 攻撃した側の名札（確認用の記録だけに使う。受け方は変えない。下忍は「Genin:<部隊 ID>」。#159）
 	moto: string?,
 }

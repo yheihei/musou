@@ -287,6 +287,7 @@ export type KaradaAtari = {
 	Reaction: Config.Reaction,
 	Knockback: number,
 	Futtobi: boolean?,
+	Oshi: number?,
 }
 
 -- 個体が戦う相手。軍ごとに、狙う相手の候補の一覧と、攻撃の当て方を渡す
@@ -723,6 +724,8 @@ local MEMBER_AITE: Aite = {
 			power = power,
 			reaction = hit.Reaction,
 			tsuranuku = hit.Tsuranuku,
+			-- 技ごとの押し戻しの倍率（負なら引き寄せ。#251）
+			oshi = hit.Oshi,
 			-- 受けた当たりの出どころの名札（確認用の集計 DumpHidame だけが読む。受け方は変えない。#159）
 			moto = if sho then `Jonin:{sho}` else nil,
 			-- 吹き飛ばす当たりは体ごと飛ばす（#108 の PM判断 2026-11-04 21:04）
@@ -767,7 +770,8 @@ local function hitKarada(ref: Instance, origin: Vector3, power: number, hit: Kar
 	end
 	local model = ref :: Model
 	local amount = Stats.damage(1, power, 0)
-	local reaction = { reaction = hit.Reaction, origin = origin, force = hit.Knockback, futtobi = hit.Futtobi }
+	local reaction =
+		{ reaction = hit.Reaction, origin = origin, force = hit.Knockback, futtobi = hit.Futtobi, oshi = hit.Oshi }
 	if not EnemyService.damage(model, amount, nil, reaction, nil, sho) then
 		return nil
 	end
@@ -872,6 +876,7 @@ JoninKotaiService.shoAite = {
 			reaction = hit.Reaction,
 			origin = origin,
 			force = hit.Knockback,
+			oshi = hit.Oshi,
 			tsuranuku = hit.Tsuranuku,
 			futtobi = hit.Futtobi,
 		}, "Jonin:" .. (sho or "?"))

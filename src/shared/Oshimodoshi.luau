@@ -13,6 +13,9 @@
 -- - 壁（受ける側の衝突のグループで止まる面）の手前で、体の半径と隙間を残して打ち切る。打ち切るのは距離だけで、
 --   ダメージは足さない
 -- - 進み方は、初めに速く終わりに遅い（ease out）。押し戻しの間に次の当たりを受けたら、そこから押し直す
+-- - 当たりの倍率（HitDef の Oshi）が負なら引き寄せる（#251 の PM判断 2026-12-04 20:05。おえんの糸）。攻撃元（円の中心）へ寄る向きへ
+--   距離 × 倍率の絶対値だけ動かし、攻撃元の手前に HIKIYOSE_NOKOSU を残して打ち切る（中心を通り過ぎない）。操作キャラ
+--   （DamageService）・将と兵の体（Combat/Hanno）で同じ決め方（oshiOf）
 
 local Config = require("./Config")
 
@@ -26,6 +29,9 @@ local Oshimodoshi = {}
 
 -- 壁の手前に、体の半径のほかに残す隙間（スタッド）
 Oshimodoshi.GAP = 0.1
+
+-- 引き寄せ（負の倍率）で、攻撃元の手前に残す距離（スタッド）
+Oshimodoshi.HIKIYOSE_NOKOSU = 4
 
 local ZERO = vector.create(0, 0, 0)
 
@@ -59,6 +65,18 @@ function Oshimodoshi.direction(attacker: vector, target: vector, back: vector): 
 		return away
 	end
 	return flatUnit(back)
+end
+
+-- 当たりの押し戻しの倍率 oshi（HitDef の Oshi。省くと 1）から、動く向きの符号と距離を決める。kihon は受ける側の押し戻す距離、
+-- aida は攻撃元までの水平の距離。0 以上の倍率は攻撃元から離れる向き（1）へ kihon × 倍率。負の倍率は攻撃元へ寄る向き（-1）へ
+-- kihon × 倍率の絶対値で、攻撃元の手前に HIKIYOSE_NOKOSU を残して打ち切る（もう近ければ 0）
+function Oshimodoshi.oshiOf(kihon: number, oshi: number?, aida: number): (number, number)
+	local bairitsu = oshi or 1
+	if bairitsu >= 0 then
+		return 1, math.max(kihon, 0) * bairitsu
+	end
+	local kyori = math.max(kihon, 0) * -bairitsu
+	return -1, math.clamp(aida - Oshimodoshi.HIKIYOSE_NOKOSU, 0, kyori)
 end
 
 -- 押し戻してよい距離。distance は押し戻す距離、hitDistance は受ける側の中心から押し戻す向きの壁までの距離（無ければ nil）、

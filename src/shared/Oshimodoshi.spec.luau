@@ -149,3 +149,36 @@ test(
 		end
 	end
 )
+
+test(
+	"当たりの倍率が 0 以上なら攻撃元から離れる向きへ距離 × 倍率、省くと 1 倍（#141）",
+	function()
+		expect({ Oshimodoshi.oshiOf(0.5, nil, 10) }).toEqual({ 1, 0.5 })
+		expect({ Oshimodoshi.oshiOf(0.5, 4, 10) }).toEqual({ 1, 2 })
+		expect({ Oshimodoshi.oshiOf(0.5, 0, 10) }).toEqual({ 1, 0 })
+		expect({ Oshimodoshi.oshiOf(-1, 2, 10) }).toEqual({ 1, 0 })
+	end
+)
+
+test(
+	"当たりの倍率が負なら攻撃元（円の中心）へ寄る向きへ引き寄せ、中心の手前で打ち切る（#251）",
+	function()
+		local nokosu = Oshimodoshi.HIKIYOSE_NOKOSU
+		-- 16 離れた相手を 0.5 × 16 = 8 寄せる
+		expect({ Oshimodoshi.oshiOf(0.5, -16, 16) }).toEqual({ -1, 8 })
+		-- 将の体（0.25）は 4
+		expect({ Oshimodoshi.oshiOf(0.25, -16, 16) }).toEqual({ -1, 4 })
+		-- 近い相手は、中心の手前（HIKIYOSE_NOKOSU）までしか寄せない。通り過ぎない
+		expect({ Oshimodoshi.oshiOf(0.5, -16, nokosu + 3) }).toEqual({ -1, 3 })
+		-- もう手前にいれば動かさない
+		expect({ Oshimodoshi.oshiOf(0.5, -16, nokosu) }).toEqual({ -1, 0 })
+		expect({ Oshimodoshi.oshiOf(0.5, -16, 1) }).toEqual({ -1, 0 })
+		-- 寄った後の位置は、元の位置より中心に近い（相手が中心へ寄る）
+		local aida = 16
+		local fugo, kyori = Oshimodoshi.oshiOf(0.5, -16, aida)
+		local away = Oshimodoshi.direction(vector.create(0, 0, 0), vector.create(0, 0, aida), vector.create(0, 0, 1))
+		local ato = vector.create(0, 0, aida) + away * (fugo * kyori)
+		expect(vector.magnitude(ato)).toBeNear(8)
+		expect(vector.magnitude(ato) < aida).toBe(true)
+	end
+)

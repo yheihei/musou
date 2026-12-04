@@ -7482,9 +7482,10 @@ local Config: Config = {
 							Repeat = 2,
 							Interval = 0.3,
 							Power = 0.8,
-							-- 1 回目は円の中心へ引き寄せる（押し戻しの向きを逆に）、締めで弾く（無双の決まり）
+							-- 1 回目は円の中心へ引き寄せる（押し戻しの向きを逆に。負の倍率 = 引き寄せ。Oshimodoshi.oshiOf）、締めで弾く
+							-- （無双の決まり）。操作キャラと下忍は 0.5 × 16 = 8 スタッド、将は 0.25 × 16 = 4 スタッド寄る（仮。#251）
 							Reaction = "Flinch",
-							Oshi = -3,
+							Oshi = -16,
 							Tsuranuku = true,
 							Knockback = 0,
 							Mitame = "Funshutsu",

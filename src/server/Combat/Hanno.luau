@@ -211,7 +211,7 @@ export type Hit = {
 	origin: Vector3,
 	-- 技の吹き飛ばす強さ（Config.luau の HitDef の Knockback）
 	force: number,
-	-- のけぞりの押し戻しの倍率（Config.luau の HitDef の Oshi。#141）。省くと 1
+	-- のけぞりの押し戻しの倍率（Config.luau の HitDef の Oshi。#141）。省くと 1。負なら攻撃元へ引き寄せる（#251）
 	oshi: number?,
 	-- 踏ん張る間を貫いてのけぞらせるか（Config.luau の HitDef の Tsuranuku。#108）
 	tsuranuku: boolean?,
@@ -859,8 +859,11 @@ end
 -- 壁までの距離は始めに1回だけ測り、体の半径を残して打ち切る（打ち切って 0 なら動かさない）
 local function startPush(body: Body, origin: Vector3, now: number, oshi: number?)
 	local root = body.root
-	local direction = Oshimodoshi.direction(origin, root.Position, -root.CFrame.LookVector)
-	local kyori = body.pushDistance * (oshi or 1)
+	local away = Oshimodoshi.direction(origin, root.Position, -root.CFrame.LookVector)
+	-- 倍率が負なら攻撃元へ引き寄せる（#251。Oshimodoshi.oshiOf）
+	local aida = Vector3.new(root.Position.X - origin.X, 0, root.Position.Z - origin.Z).Magnitude
+	local fugo, kyori = Oshimodoshi.oshiOf(body.pushDistance, oshi, aida)
+	local direction = away * fugo
 	local ugoki = 0
 	if kyori > 0 and direction.Magnitude > 0.5 then
 		local length = kyori + body.radius + Oshimodoshi.GAP

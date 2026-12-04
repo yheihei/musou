@@ -40,6 +40,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Damage = require(ReplicatedStorage.Shared.Damage)
 local MusouFuttobi = require(ReplicatedStorage.Shared.MusouFuttobi)
 local GuardOshi = require(ReplicatedStorage.Shared.GuardOshi)
+local Oshimodoshi = require(ReplicatedStorage.Shared.Oshimodoshi)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -213,11 +214,15 @@ end
 -- のけぞりを始めたプレイヤーを、水平の向き direction へ押し戻す。のけぞりで前進を止める処理（CombatService の
 -- ActionService.started の Push.stop）より後にするため、今の再開の終わりに回す（シグナルが即時でも遅延でも、止める処理の後に
 -- なる）。それまでにのけぞりが別の行動（奥義の割り込みなど）に変わっていたら押さない
-local function oshimodosu(player: Player, root: BasePart, direction: Vector3)
-	local distance, duration = DamageService.oshimodoshi()
+-- 当たりの倍率 oshi が負なら、攻撃元 origin へ引き寄せる（#251。距離と向きは Oshimodoshi.oshiOf。将と兵の体と同じ決め方）
+local function oshimodosu(player: Player, root: BasePart, away: Vector3, oshi: number?, origin: vector)
+	local kihon, duration = DamageService.oshimodoshi()
+	local aida = Vector3.new(root.Position.X - origin.x, 0, root.Position.Z - origin.z).Magnitude
+	local fugo, distance = Oshimodoshi.oshiOf(kihon, oshi, aida)
 	if distance <= 0 then
 		return
 	end
+	local direction = away * fugo
 	local _, flinchedAt = ActionService.current(player)
 	task.defer(function()
 		local action, startedAt = ActionService.current(player)
@@ -470,7 +475,7 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 		end
 		local muki = outcome.oshimodoshi
 		if muki and outcome.action == "Flinch" then
-			oshimodosu(player, root, Vector3.new(muki.x, 0, muki.z))
+			oshimodosu(player, root, Vector3.new(muki.x, 0, muki.z), attack.oshi, attack.origin)
 		end
 		local tobiMuki = outcome.futtobi
 		if tobiMuki and attack.futtobi and outcome.action == "Down" then
