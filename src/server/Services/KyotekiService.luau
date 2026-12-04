@@ -12,9 +12,19 @@
 --   （GundanService.haisoSaseru）。足止めの部隊を方針の判断へ戻す（HoshinService.release）。表の台詞（saru）を送る
 -- - 見せ方は今ある部品だけ（名札・体力の帯・台詞）
 --
+-- 「この段が済むまで倒せない」（#309。表の taoseruDan・byoDeSaru・taoseru。伊賀4 の準備で、今の表に書いた行は無い）
+-- - 今は倒せないか・倒せるか・去るかと、無敵を何秒掛けるかは ReplicatedStorage.Shared.Kyoteki が決める（ここは呼ぶだけ）。
+--   秒は「去るまで」、段は「倒せるようになるまで」。taoseruDan の無い行は上のまま（1 つも変えない）
+-- - 済んだ段は、段が済んだ知らせ（DankaiService.sunda の段 ID）を出撃ごとに覚える
+-- - taoseruDan の行: 倒せない間、見直しのたびに無敵を掛け直す。段が済んだら（知らせのその場か、次の見直しで）掛け直しを
+--   やめ、表の台詞（taoseru）を 1 本送る。秒で去らない行（byoDeSaru を書かない）は、倒されるまで戦場にいる
+-- - 倒せるようになった後に撃破されたら（ふつうの将と同じ道。撃破の札・撃破数・段の条件もふつうの将と同じ）、幻として
+--   消さず、兵も敗走させず、足止めの部隊を方針の判断へ戻して終える（秒で去らない行は、倒せない間に倒れても終える）
+--
 -- 窓口
--- - DumpKyoteki で、強敵ごとの出たか・残り秒・体力・無敵か・去ったかと、記録を JSON で返す
--- - SusumeKyoteki で、出ている強敵の残り秒を 0 にする（次の見直しで去る）
+-- - DumpKyoteki で、強敵ごとの出たか・残り秒・体力・無敵か・去ったか・倒せないか・倒されたかと、記録を JSON で返す
+-- - SusumeKyoteki で、出ている強敵の残り秒を 0 にする（次の見直しで去る。秒で去らない行は数えない。倒せるようにするには
+--   SusumeDankai で段を進める）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +32,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local Kyoteki = require(ReplicatedStorage.Shared.Kyoteki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local DankaiService = require(script.Parent.DankaiService)
@@ -35,10 +46,22 @@ local StageService = require(script.Parent.StageService)
 local KyotekiService = {}
 
 type Kiroku = { at: number, dekigoto: string, id: string }
-type Jotai = { teigi: Dankai.Kyoteki, deta: number?, made: number?, satta: boolean, butai: string? }
+-- made は去る時刻（秒で去らない行は nil）。taosenai は最後に見た時に倒せなかったか（倒せるようになった変わり目で台詞を
+-- 1 本出す）。taosareta は撃破されて終えたか（Kyoteki.taosaretaKa）
+type Jotai = {
+	teigi: Dankai.Kyoteki,
+	deta: number?,
+	made: number?,
+	satta: boolean,
+	butai: string?,
+	taosenai: boolean,
+	taosareta: boolean,
+}
 
 local stageId: string? = nil
 local list: { Jotai } = {}
+-- この出撃で済んだ段（段 ID → true。DankaiService.sunda で覚える）
+local sunda: Kyoteki.Sunda = {}
 local kiroku: { Kiroku } = {}
 local startAt = os.clock()
 
@@ -49,6 +72,7 @@ end
 local function clear()
 	stageId = nil
 	table.clear(list)
+	table.clear(sunda)
 	table.clear(kiroku)
 end
 
@@ -70,16 +94,50 @@ local function mitsukeru()
 			continue
 		end
 		local byo = Config.Kyoteki.Byo
-		jotai.deta = os.clock()
-		jotai.made = os.clock() + byo
+		local now = os.clock()
+		local saruByo = Kyoteki.saruByoOf(jotai.teigi, byo)
+		jotai.deta = now
+		jotai.made = if saruByo then now + saruByo else nil
 		jotai.butai = jonin.butai
-		JoninService.setMuteki(jotai.teigi.jonin, os.clock() + byo + 10)
+		jotai.taosenai = Kyoteki.taosenaiKa(jotai.teigi, sunda)
+		local muteki = Kyoteki.mutekiByoOf(jotai.teigi, byo, sunda, true)
+		if muteki then
+			JoninService.setMuteki(jotai.teigi.jonin, now + muteki)
+		end
 		local mae, ato = ShikiService.sageru("Mikatagun", Config.Kyoteki.ShikiSage, "Kyoteki")
 		nokosu("Deta", jotai.teigi.jonin)
 		nokosu("ShikiSageru", `Mikatagun:{tostring(mae)}>{tostring(ato)}`)
 		serifu(jotai.teigi.deru)
-		print(`[Kyoteki] {jotai.teigi.jonin} が現れた（{byo} 秒で去る）`)
+		local itsu = if saruByo then `{saruByo} 秒で去る` else "秒では去らない"
+		local dan = jotai.teigi.taoseruDan
+		local made = if dan then `。段 {dan} が済むまで倒せない` else ""
+		print(`[Kyoteki] {jotai.teigi.jonin} が現れた（{itsu}{made}）`)
 	end
+end
+
+-- 倒せるようになった変わり目なら（表の taoseruDan の段が済んだ）、表の台詞（taoseru）を 1 本送る。無敵は掛け直しをやめて
+-- 切れるのを待つ（Kyoteki.luau の「無敵の掛け方」）。taoseruDan の無い行には何も起きない
+local function tokeru(jotai: Jotai)
+	if not jotai.taosenai or Kyoteki.taosenaiKa(jotai.teigi, sunda) then
+		return
+	end
+	jotai.taosenai = false
+	nokosu("Taoseru", jotai.teigi.jonin)
+	serifu(jotai.teigi.taoseru)
+	print(
+		`[Kyoteki] {jotai.teigi.jonin} が倒せるようになった（段 {tostring(jotai.teigi.taoseruDan)} が済んだ）`
+	)
+end
+
+-- 撃破された（倒せるようになった後か、秒で去らない行。Kyoteki.taosaretaKa）。幻として消さず、兵も敗走させず（ふつうの将の撃破と同じ）、足止めの部隊だけ戻す
+local function taosareta(jotai: Jotai)
+	jotai.taosareta = true
+	nokosu("Taosareta", jotai.teigi.jonin)
+	local ashidome = jotai.teigi.ashidome
+	if ashidome then
+		HoshinService.release(ashidome)
+	end
+	print(`[Kyoteki] {jotai.teigi.jonin} が倒された`)
 end
 
 local function saru(jotai: Jotai)
@@ -107,14 +165,26 @@ local function susumeru()
 	end
 	mitsukeru()
 	for _, jotai in list do
-		if not jotai.deta or jotai.satta then
+		if not jotai.deta or jotai.satta or jotai.taosareta then
 			continue
 		end
-		if os.clock() >= (jotai.made :: number) then
+		local now = os.clock()
+		local jonin = JoninService.get(jotai.teigi.jonin)
+		-- 倒せる間（taoseruDan の段が済んだ後）に撃破されたら終える。秒で去る倒せない行（#249 の形）はここを通らない
+		local taoreta = not jonin or Jonin.isDefeated(jonin)
+		if Kyoteki.taosaretaKa(jotai.taosenai, jotai.made ~= nil, taoreta) then
+			taosareta(jotai)
+			continue
+		end
+		if Kyoteki.handanOf(jotai.teigi, if jotai.made then jotai.made - now else nil, sunda) == "Saru" then
 			saru(jotai)
 			continue
 		end
-		local jonin = JoninService.get(jotai.teigi.jonin)
+		tokeru(jotai)
+		local muteki = Kyoteki.mutekiByoOf(jotai.teigi, Config.Kyoteki.Byo, sunda, false)
+		if muteki then
+			JoninService.setMuteki(jotai.teigi.jonin, now + muteki)
+		end
 		local ashidome = jotai.teigi.ashidome
 		if jonin and ashidome then
 			HoshinService.overridePosition(ashidome, jonin.position, Config.Kyoteki.OiKankaku + 1)
@@ -131,7 +201,15 @@ local function onStarted(info: StageService.StartInfo)
 	stageId = info.stageId
 	startAt = os.clock()
 	for _, item in teigi do
-		table.insert(list, { teigi = item, deta = nil, made = nil, satta = false, butai = nil })
+		table.insert(list, {
+			teigi = item,
+			deta = nil,
+			made = nil,
+			satta = false,
+			butai = nil,
+			taosenai = true,
+			taosareta = false,
+		})
 	end
 end
 
@@ -139,7 +217,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpKyoteki",
 		"",
-		"倒せない強敵（#249）ごとの、出たか deta・残り秒 nokori・体力 health・無敵か muteki・去ったか satta と、記録を JSON で返す",
+		"倒せない強敵（#249）ごとの、出たか deta・残り秒 nokori（秒で去らない行は無し）・体力 health・無敵か muteki・去ったか satta・"
+			.. "倒せない段 taoseruDan・今は倒せないか taosenai・倒されたか taosareta（#309）と、記録を JSON で返す",
 		function()
 			local result = {}
 			for _, jotai in list do
@@ -154,6 +233,9 @@ local function registerDebugCommands()
 					muteki = JoninService.isMuteki(jotai.teigi.jonin),
 					satta = jotai.satta,
 					ashidome = jotai.teigi.ashidome,
+					taoseruDan = jotai.teigi.taoseruDan,
+					taosenai = jotai.taosenai,
+					taosareta = jotai.taosareta,
 				})
 			end
 			return HttpService:JSONEncode({ stage = stageId, kyoteki = result, kiroku = kiroku })
@@ -162,11 +244,11 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SusumeKyoteki",
 		"",
-		"出ている倒せない強敵（#249）の残り秒を 0 にする（次の見直しで去る）。0 にした数を返す",
+		"出ている倒せない強敵（#249）の残り秒を 0 にする（次の見直しで去る。秒で去らない行は数えない）。0 にした数を返す",
 		function()
 			local kazu = 0
 			for _, jotai in list do
-				if jotai.deta and not jotai.satta then
+				if jotai.deta and jotai.made and not jotai.satta and not jotai.taosareta then
 					jotai.made = os.clock()
 					kazu += 1
 				end
@@ -184,8 +266,19 @@ function KyotekiService.start()
 			clear()
 		end
 	end)
-	DankaiService.sunda:Connect(function()
-		local ok, problem = pcall(mitsukeru)
+	DankaiService.sunda:Connect(function(_stage: string, danId: string)
+		-- 済んだ段を覚え、出ている強敵が倒せるようになったかをその場で見る（次の見直しを待たない）
+		if type(danId) == "string" then
+			sunda[danId] = true
+		end
+		local ok, problem = pcall(function()
+			mitsukeru()
+			for _, jotai in list do
+				if jotai.deta and not jotai.satta and not jotai.taosareta then
+					tokeru(jotai)
+				end
+			end
+		end)
 		if not ok then
 			warn(`[Kyoteki] 強敵を見つけるのに失敗した: {problem}`)
 		end

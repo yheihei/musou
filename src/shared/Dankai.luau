@@ -207,11 +207,25 @@ export type Teigi = {
 -- 倒せない強敵（#249 の PM判断 2026-12-04 09:25）。jonin の上忍が戦場に出たら（段の効果 Shutsugen）、Config.luau の Kyoteki 節の
 -- 秒だけ無敵で戦い、現れた時に味方軍の士気を下げ、足止めの部隊 ashidome をその場へ向かわせ、秒が尽きたら幻として消える
 -- （撃破ではない）。serifu は現れた時と去った時の台詞（話者・表情・Serifu.luau の ID）。動かすのは KyotekiService
+--
+-- 「この段が済むまで倒せない」（#309。伊賀4 の準備）。秒と段は役目を分ける（判断は Kyoteki.luau、表の検査も）
+-- - 秒（Kyoteki 節の Byo）は「去るまで」。現れてから秒が尽きたら、倒せても倒せなくても幻として消える
+-- - 段（taoseruDan）は「倒せるようになるまで」。その段が済むまで無敵で、済んだら無敵が解け、ふつうの将と同じに撃破できる
+--   （撃破の札・歓声・撃破数・段の条件 JoninGekiha も、ふつうの将と同じ）。解けた時に taoseru の台詞を 1 本出す
+-- - taoseruDan を省くと、戦場にいる間ずっと倒せず、秒で去る（#249 のまま。伊賀3 の行は何も足さない）
+-- - taoseruDan を書くと、秒では去らない（段が済むまで居座り、済んだら倒せる）。秒でも去らせたい行だけ byoDeSaru = true を
+--   足す（両方: 段が済めば倒せるが、倒されないまま秒が尽きたら幻として消える。段が済む前に秒が尽きても消える）
 export type Kyoteki = {
 	jonin: string,
 	ashidome: string?,
 	deru: { speaker: string, hyojo: RemoteSchema.Hyojo, id: string }?,
 	saru: { speaker: string, hyojo: RemoteSchema.Hyojo, id: string }?,
+	-- この段（同じステージの段の ID）が済むまで倒せない。省くと、戦場にいる間ずっと倒せない
+	taoseruDan: string?,
+	-- 秒（Kyoteki 節の Byo）で幻として去るか。省くと、taoseruDan が無ければ去り（#249）、あれば去らない
+	byoDeSaru: boolean?,
+	-- 倒せるようになった時（taoseruDan の段が済んだ時）の台詞。taoseruDan を書くなら必ず書く（Kyoteki.kensa）
+	taoseru: { speaker: string, hyojo: RemoteSchema.Hyojo, id: string }?,
 }
 
 -- 1回の出撃の記録
