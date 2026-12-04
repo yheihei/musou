@@ -51,6 +51,9 @@ Mejirushi.EVENT_SCENE = "EventScene"
 Mejirushi.CAMERA = "Camera"
 Mejirushi.YAKUSHA = "Yakusha"
 
+-- 大火計地域の目印に付ける、まだ出ていない地域の印の Attribute（true の間、地面の枠を出さず、大火計の的にもしない。#278 の
+-- まだ出ていない罠の地域。HaichiService.setDaikakeiKakushi が書く）
+Mejirushi.KAKUSHI = "Kakushi"
 -- つながりの道筋のフォルダと落石地点に付ける、両端の拠点 ID の Attribute
 Mejirushi.KYOTEN_A = "KyotenA"
 Mejirushi.KYOTEN_B = "KyotenB"

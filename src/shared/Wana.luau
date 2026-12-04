@@ -13,6 +13,8 @@
 --   耐久が 0 = 外した（味方の士気 +ShikiHazusu）
 -- - 掛け直し: 罠の掛け手（kakete。おえん）が生きている間は、外した・発動した罠の置物が ModoruByo 秒で戻る。掛け手が倒れたら
 --   戻らない（戻る時刻も捨てる）
+-- - 出る段（dan。#278）: 行に段の ID を書いた罠は、その段に入るまで置物も地域の枠も出さない（地域は大火計の的にもならない）。
+--   その段に入ってから置き、出した後は戻さない。省いた罠は開幕から出る
 -- - 罠ごとの専用の処理は書かない。足すときはこの表の行だけ
 
 local Config = require("./Config")
@@ -27,6 +29,8 @@ export type Teigi = {
 	chiiki: string,
 	-- 置物の場所。地域の中心からのずれ（スタッド。x は東、z は南が +）
 	okimono: { x: number, z: number },
+	-- 出る段（段階の目標の段の ID。#278）。その段に入ってから置物と地域の枠を出す。省くと開幕から
+	dan: string?,
 }
 
 export type StageTeigi = {
@@ -68,11 +72,33 @@ local definitions: { [string]: StageTeigi } = {
 			-- 火の堀（大手門の前。大火計地域 D2）。置物は堀の東の外
 			{ id = "HiNoHori", name = "火の堀", hikei = "Daikakei", chiiki = "D2", okimono = { x = 45, z = 8 } },
 			-- 油の沢（本陣から東の沢へ向かう道の上。地域 D3。沢の拠点の外。#275）。置物は道の北の外
-			{ id = "AburaNoSawa", name = "油の沢", hikei = "Daikakei", chiiki = "D3", okimono = { x = 0, z = -40 } },
+			-- 開幕の進軍にかからないよう、2 段（奇襲）から出す（#278。仮）
+			{
+				id = "AburaNoSawa",
+				name = "油の沢",
+				hikei = "Daikakei",
+				chiiki = "D3",
+				okimono = { x = 0, z = -40 },
+				dan = "Kishu",
+			},
 			-- 落石（本陣から西の竹林へ向かう斜面の道。地域 D4。道を塞がず石のダメージだけ。#275）。置物は道の北の外
-			{ id = "Rakuseki", name = "落石", hikei = "Rakuseki", chiiki = "D4", okimono = { x = 0, z = -40 } },
+			{
+				id = "Rakuseki",
+				name = "落石",
+				hikei = "Rakuseki",
+				chiiki = "D4",
+				okimono = { x = 0, z = -40 },
+				dan = "Kishu",
+			},
 			-- 爆破罠（二の丸門の下、大手曲輪の側。地域 D5。地域の中心で爆ぜる。#275）。置物は地域の東の外
-			{ id = "Bakuha", name = "爆破罠", hikei = "Bakuhawana", chiiki = "D5", okimono = { x = 35, z = 0 } },
+			{
+				id = "Bakuha",
+				name = "爆破罠",
+				hikei = "Bakuhawana",
+				chiiki = "D5",
+				okimono = { x = 35, z = 0 },
+				dan = "Kishu",
+			},
 		},
 	},
 }
@@ -81,6 +107,26 @@ Wana.definitions = definitions
 
 function Wana.get(stageId: string?): StageTeigi?
 	return if stageId then definitions[stageId] else nil
+end
+
+-- 罠 teigi が出ているか（#278）。danJun はステージの段の ID の並び（段階の目標の表の順）、ima は今の段の ID（全部の段が済んだ後と
+-- 段階の目標の無いステージは nil）。出る段を書いていない罠と、段の並びに無い段を書いた罠は開幕から出る。今の段が出る段より前の
+-- 間だけ false
+function Wana.deteiruOf(teigi: Teigi, danJun: { string }, ima: string?): boolean
+	local dan = teigi.dan
+	if not dan then
+		return true
+	end
+	local deru = table.find(danJun, dan)
+	if not deru then
+		return true
+	end
+	local imaIndex = if ima then table.find(danJun, ima) else nil
+	if not imaIndex then
+		-- 全部の段が済んだ後
+		return true
+	end
+	return imaIndex >= deru
 end
 
 function Wana.shoki(): Jotai

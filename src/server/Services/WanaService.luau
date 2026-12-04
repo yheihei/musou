@@ -7,17 +7,21 @@
 -- - かかった: 敵軍の側で秘計を地域の中心で使う（HikeiService.useAt。大火計は 2 秒の予兆と知らせ。#269）。味方の士気 −ShikiKakaru
 -- - 外した: 味方の士気 +ShikiHazusu
 -- - 掛け手（おえん）が生きている間は ModoruByo 秒で置物が戻る（倒れたら戻らない）
+-- - 出る段（表の dan。#278）のある罠は、その段に入るまで置物を置かず、地域も隠す（HaichiService.setDaikakeiKakushi。地面の枠を
+--   出さず、大火計の的にもならない）。段に入った見回りで置物を置き、地域を戻す
 -- - 窓口: DumpWana（罠ごとの状態と記録）、KowasuWana <罠 id>（置物を外す）、HairuWana <罠 id>（かかったことにする）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Wana = require(ReplicatedStorage.Shared.Wana)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
+local DankaiService = require(script.Parent.DankaiService)
 local HaichiService = require(script.Parent.HaichiService)
 local HikeiService = require(script.Parent.HikeiService)
 local JoninService = require(script.Parent.JoninService)
@@ -49,6 +53,10 @@ local kakete: string? = nil
 local list: { Okimono } = {}
 -- まだ置いていない罠（大火計地域の目印は出撃の後に読み込まれるので、見回りのたびに置き直しを試す）
 local machi: { Wana.Teigi } = {}
+-- ステージの段の ID の並び（出る段と比べる。#278）
+local danJun: { string } = {}
+-- 隠している地域の ID（まだ出ていない罠の地域。#278）
+local kakushi: { [string]: boolean } = {}
 local kiroku: { { at: number, dekigoto: string, id: string } } = {}
 local startAt = os.clock()
 
@@ -75,6 +83,11 @@ local function clear()
 	kakete = nil
 	table.clear(list)
 	table.clear(machi)
+	table.clear(danJun)
+	for id in kakushi do
+		HaichiService.setDaikakeiKakushi(id, false)
+	end
+	table.clear(kakushi)
 	local folder = workspace:FindFirstChild(FOLDER)
 	if folder then
 		folder:ClearAllChildren()
@@ -149,16 +162,36 @@ local function onStarted(info: StageService.StartInfo)
 	kakete = teigi.kakete
 	startAt = os.clock()
 	table.clear(kiroku)
+	local dankai = Dankai.get(info.stageId)
+	for _, dan in if dankai then dankai.dan else {} do
+		table.insert(danJun, dan.id)
+	end
+	-- 出撃の時の今の段は最初の段（DankaiService の受け手が後に走っても、最初の段として見る）
+	local ima = DankaiService.imaOf() or danJun[1]
 	for _, item in teigi.list do
 		table.insert(machi, item)
+		-- 出る段の前の罠の地域は、出撃の時から隠す（開幕に地面の枠を見せない。#278）
+		if not Wana.deteiruOf(item, danJun, ima) then
+			kakushi[item.chiiki] = true
+			HaichiService.setDaikakeiKakushi(item.chiiki, true)
+		end
 	end
 end
 
--- まだ置いていない罠を、地域が読み込まれていれば置く
+-- まだ置いていない罠を、出る段に入っていて（#278）地域が読み込まれていれば置く
 local function okiNaosu()
+	local ima = DankaiService.imaOf()
 	for index = #machi, 1, -1 do
-		local okimono = oku(machi[index])
+		local teigi = machi[index]
+		if not Wana.deteiruOf(teigi, danJun, ima) then
+			continue
+		end
+		local okimono = oku(teigi)
 		if okimono then
+			if kakushi[teigi.chiiki] then
+				kakushi[teigi.chiiki] = nil
+				HaichiService.setDaikakeiKakushi(teigi.chiiki, false)
+			end
 			table.insert(list, okimono)
 			table.remove(machi, index)
 			nokosu("Oita", okimono.teigi.id)
@@ -280,6 +313,7 @@ local function registerDebugCommands()
 		"DumpWana",
 		"",
 		"出撃したステージの敵の罠（#270）: 罠ごとの掛かっているか kakatte・耐久 taikyu・戻るまでの秒 modoru・地域 chiiki・置物の位置、"
+			.. "まだ出ていない罠 mada（出る段 dan の前。#278）と今の段 ima、"
 			.. "掛け手 kakete と生きているか ikiteru、記録 kiroku（Kakatta・Hazureta・Modotta・士気）を JSON で返す",
 		function()
 			local HttpService = game:GetService("HttpService")
@@ -297,7 +331,19 @@ local function registerDebugCommands()
 					z = math.round(okimono.ichi.Z),
 				})
 			end
-			return HttpService:JSONEncode({ kakete = kakete, ikiteru = kaketeIkiteru(), wana = wana, kiroku = kiroku })
+			-- まだ出ていない罠（出る段の前。#278）
+			local mada = {}
+			for _, teigi in machi do
+				table.insert(mada, { id = teigi.id, dan = teigi.dan, chiiki = teigi.chiiki })
+			end
+			return HttpService:JSONEncode({
+				kakete = kakete,
+				ikiteru = kaketeIkiteru(),
+				ima = DankaiService.imaOf(),
+				wana = wana,
+				mada = mada,
+				kiroku = kiroku,
+			})
 		end
 	)
 	DebugCommand.register(

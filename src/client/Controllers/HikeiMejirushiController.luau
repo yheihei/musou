@@ -139,10 +139,10 @@ local function buildFrame(marker: BasePart): (Model, Chiten)
 		}
 end
 
-local function remove(instance: Instance)
-	if not instance:IsA("BasePart") then
-		return
-	end
+-- まだ出ていない地域の印（Mejirushi.KAKUSHI。#278）の見張り。目印ごとに 1 つ
+local kakushiMiharu: { [Instance]: RBXScriptConnection } = {}
+
+local function kesu(instance: Instance)
 	local display = displays[instance]
 	if display then
 		displays[instance] = nil
@@ -151,8 +151,30 @@ local function remove(instance: Instance)
 	end
 end
 
+local function remove(instance: Instance)
+	if not instance:IsA("BasePart") then
+		return
+	end
+	local miharu = kakushiMiharu[instance]
+	if miharu then
+		miharu:Disconnect()
+		kakushiMiharu[instance] = nil
+	end
+	kesu(instance)
+end
+
 local function add(instance: Instance)
-	if not instance:IsA("BasePart") or displays[instance] then
+	if not instance:IsA("BasePart") then
+		return
+	end
+	-- まだ出ていない地域（サーバーが Attribute を書いている間）は枠も名札も出さず、外れたら出す（#278）
+	if not kakushiMiharu[instance] then
+		kakushiMiharu[instance] = instance:GetAttributeChangedSignal(Mejirushi.KAKUSHI):Connect(function()
+			kesu(instance)
+			add(instance)
+		end)
+	end
+	if displays[instance] or instance:GetAttribute(Mejirushi.KAKUSHI) == true then
 		return
 	end
 	local parent = instance.Parent

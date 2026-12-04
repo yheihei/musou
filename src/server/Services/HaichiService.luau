@@ -152,6 +152,8 @@ local playerSotoProvider: Rakuseki.PlayerSoto? = nil
 -- 大火計地域に誰かが入れるか（道の障壁の通れる範囲と重なるか）を返す関数（MichiShohekiService が渡す。
 -- MichiShohekiService はこのモジュールを読むので、ここからは読めない）
 local daikakeiHairuProvider: ((chiiki: LoadedDaikakei) -> boolean)? = nil
+-- まだ出ていない大火計地域の ID（#278。setDaikakeiKakushi）。地面の枠を出さず、nearestDaikakeiChiiki が選ばない
+local daikakeiKakushi: { [string]: boolean } = {}
 
 local function makeMarker(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -425,6 +427,7 @@ function HaichiService.loadHikeiMejirushi(stageId: string): LoadedHikeiMejirushi
 	local daikakeiIds = {}
 	for _, part in daikakeiParts do
 		settleMarker(part)
+		part:SetAttribute(Mejirushi.KAKUSHI, if daikakeiKakushi[part.Name] then true else nil)
 		table.insert(daikakeiIds, part.Name)
 	end
 	local usableDaikakei, daikakeiProblems = Haichi.checkDaikakeiChiiki(daikakeiIds)
@@ -544,7 +547,7 @@ function HaichiService.nearestDaikakeiChiiki(position: Vector3): LoadedDaikakei?
 	local hairu = daikakeiHairuProvider
 	local candidates = {}
 	for _, chiiki in current.daikakei do
-		if hairu and not hairu(chiiki) then
+		if daikakeiKakushi[chiiki.id] or (hairu and not hairu(chiiki)) then
 			continue
 		end
 		local offset = chiiki.cframe:PointToObjectSpace(Vector3.new(position.X, chiiki.cframe.Position.Y, position.Z))
@@ -780,6 +783,7 @@ local function describeHikei(loaded: LoadedHikeiMejirushi, ima: boolean): { [str
 			size = { round(chiiki.size.X), round(chiiki.size.Z) },
 			muki = round(math.deg(yaw)),
 			hairu = if ima then (if hairu then hairu(chiiki) else true) else nil,
+			kakushi = if ima and daikakeiKakushi[chiiki.id] then true else nil,
 		})
 	end
 	return { stageId = loaded.stageId, rakuseki = rakuseki, daikakei = daikakei, warnings = loaded.warnings }
@@ -916,6 +920,24 @@ local function registerDebugCommands()
 			return HttpService:JSONEncode(summarize(loaded, partySize))
 		end
 	)
+end
+
+-- 大火計地域 id を、まだ出ていない地域にする・戻す（#278。まだ出ていない罠の地域）。隠している間は、目印の Attribute
+-- （Mejirushi.KAKUSHI）でクライアントが地面の枠を出さず、nearestDaikakeiChiiki が選ばない（大火計の的にならない）。
+-- daikakeiChiikiOf は隠していても返す。出撃の前に呼んでもよい（目印を読み込む時に Attribute を書く）。呼んだ側が戻す
+function HaichiService.setDaikakeiKakushi(id: string, kakusu: boolean)
+	daikakeiKakushi[id] = if kakusu then true else nil
+	local stage = if currentHikei then Stages.get(currentHikei.stageId) else nil
+	local folder = if stage then KukakuService.mejirushiOf(stage.kukaku) else nil
+	local chiikiFolder = if folder then folder:FindFirstChild(Mejirushi.DAIKAKEI_CHIIKI) else nil
+	local part = if chiikiFolder then chiikiFolder:FindFirstChild(id) else nil
+	if part and part:IsA("BasePart") then
+		part:SetAttribute(Mejirushi.KAKUSHI, if kakusu then true else nil)
+	end
+end
+
+function HaichiService.isDaikakeiKakushi(id: string): boolean
+	return daikakeiKakushi[id] == true
 end
 
 -- 大火計地域に誰かが入れるか（道の障壁の通れる範囲と重なるか）を返す関数を登録する（MichiShohekiService が渡す。nil で外す）。

@@ -1,5 +1,6 @@
 --!strict
 local Config = require("./Config")
+local Dankai = require("./Dankai")
 local Haichi = require("./Haichi")
 local Hikei = require("./Hikei")
 local Wana = require("./Wana")
@@ -162,5 +163,58 @@ test(
 				expect(`{wana.id}:{kyotenId}:{kasanaru}`).toBe(`{wana.id}:{kyotenId}:false`)
 			end
 		end
+	end
+)
+
+test(
+	"出る段のある罠は、その段に入るまで出ない。入った後と全部の段が済んだ後は出る。省いた罠は開幕から出る（#278）",
+	function()
+		local jun = { "Kaisen", "Kishu", "Kojo" }
+		local wana: Wana.Teigi =
+			{ id = "W", name = "罠", hikei = "Rakuseki", chiiki = "D4", okimono = { x = 0, z = -40 }, dan = "Kishu" }
+		expect(Wana.deteiruOf(wana, jun, "Kaisen")).toBe(false)
+		expect(Wana.deteiruOf(wana, jun, "Kishu")).toBe(true)
+		expect(Wana.deteiruOf(wana, jun, "Kojo")).toBe(true)
+		-- 全部の段が済んだ後（今の段が無い）
+		expect(Wana.deteiruOf(wana, jun, nil)).toBe(true)
+		-- 出る段を書いていない罠は開幕から
+		local kaimaku: Wana.Teigi =
+			{ id = "K", name = "罠", hikei = "Daikakei", chiiki = "D2", okimono = { x = 45, z = 8 } }
+		expect(Wana.deteiruOf(kaimaku, jun, "Kaisen")).toBe(true)
+		-- 段の並びに無い段・段階の目標の無いステージ（並びが空）は開幕から
+		expect(Wana.deteiruOf(wana, { "Kaisen" }, "Kaisen")).toBe(true)
+		expect(Wana.deteiruOf(wana, {}, nil)).toBe(true)
+	end
+)
+
+test(
+	"表の出る段は、そのステージの段階の目標の段にある。伊賀3 の落石・油の沢・爆破罠は 2 段（奇襲）から、開幕は出ない（#278）",
+	function()
+		for stageId, teigi in Wana.definitions do
+			local dankai = Dankai.get(stageId)
+			local jun: { string } = {}
+			for _, dan in if dankai then dankai.dan else {} do
+				table.insert(jun, dan.id)
+			end
+			for _, wana in teigi.list do
+				if wana.dan then
+					expect(table.find(jun, wana.dan) ~= nil).toBe(true)
+				end
+			end
+		end
+		local iga3 = Wana.get("Iga3") :: Wana.StageTeigi
+		local dankai = Dankai.get("Iga3") :: Dankai.Teigi
+		local jun: { string } = {}
+		for _, dan in dankai.dan do
+			table.insert(jun, dan.id)
+		end
+		local kaimaku: { [string]: boolean } = {}
+		local niDan: { [string]: boolean } = {}
+		for _, wana in iga3.list do
+			kaimaku[wana.id] = Wana.deteiruOf(wana, jun, jun[1])
+			niDan[wana.id] = Wana.deteiruOf(wana, jun, jun[2])
+		end
+		expect(kaimaku).toEqual({ HiNoHori = true, AburaNoSawa = false, Rakuseki = false, Bakuha = false })
+		expect(niDan).toEqual({ HiNoHori = true, AburaNoSawa = true, Rakuseki = true, Bakuha = true })
 	end
 )
