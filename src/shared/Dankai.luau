@@ -807,6 +807,17 @@ function Dankai.seiatsuAtoOf(state: State): number?
 	return seiatsuAto(state, dan.joken)
 end
 
+-- 今の番の段の条件のうち、まだ撃破していない上忍のキャラクター ID（上忍の撃破の条件 JoninGekiha・JoninZenin・JoninDareka の
+-- 対象。表の順）。ほかの条件の段と全部済んだ後は空。戦線の部隊が段の目標の将へ向かうのに使う（#274）
+function Dankai.nokoriJoninOf(state: State): { string }
+	local dan = Dankai.imaOf(state)
+	local shurui = if dan then dan.joken.shurui else nil
+	if shurui ~= "JoninGekiha" and shurui ~= "JoninZenin" and shurui ~= "JoninDareka" then
+		return {}
+	end
+	return Dankai.nokoriOf(state)
+end
+
 -- 今の番の段の条件のうち、まだ済んでいない対象（上忍か拠点の ID。表の順）。到達の段と全部済んだ後は空。
 -- 数の欄のある制圧の段は、数が足りるまではまだ落としていない拠点の全部、足りたら空（落とさなかった拠点を残さない）
 function Dankai.nokoriOf(state: State): { string }

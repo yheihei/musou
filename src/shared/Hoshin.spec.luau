@@ -17,6 +17,7 @@ local test, expect = testkit.test, testkit.expect
 local PARAMS: Hoshin.Params = {
 	Interval = 2,
 	GeigekiDistance = 100,
+	ShoMokuhyoDistance = 160,
 	KyuenRate = 0.8,
 	SaisetsuzokuRate = 1,
 	AnzenDistance = 90,
@@ -6117,3 +6118,74 @@ test(
 		expect({ susumu.kyoten, susumu.riyu } :: { any }).toEqual({ "B", "Koryaku" })
 	end
 )
+
+-- #274: 戦線の部隊が、段の目標の将へ向かう
+test(
+	"戦線の部隊は、戦線の今の拠点の近くに姿を現した段の目標の将へまっすぐ向かい、遠い将・将の無い時は今までどおり（#274）",
+	function()
+		local kyotenList, tsunagariList = sensenChizu()
+		-- 本陣の中にいて、攻める先は A (0, -200)
+		local item = sensenButai("Honjin", kyotenList)
+		-- 将を渡さなければ今までどおり A へ
+		expect(Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("A")
+		-- 本陣の中から A の中心までは 200（> 160）なので、まだ将へ向かわない（戦線の拠点へ道に沿って向かう）
+		item.shoMokuhyo = { { id = "Oto", position = { x = 0, z = -110 }, butai = "TekiOto" } }
+		expect(Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("A")
+		-- A へ近づいた（A の中心から 100）ら、A から 90 の将へまっすぐ向かう
+		item.position = { x = 0, z = -100 }
+		local decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kind, decision.butai, decision.riyu } :: { any }).toEqual({ "Butai", "TekiOto", "Koryaku" })
+		expect(decision.position).toEqual({ x = 0, z = -110 })
+		-- 将が戦線の今の拠点から 160 より遠ければ向かわない
+		item.shoMokuhyo = { { id = "Oto", position = { x = 300, z = -200 }, butai = "TekiOto" } }
+		expect(Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("A")
+		-- 2 人いれば部隊に近い方。部隊を失った将（butai nil）も向かう
+		item.shoMokuhyo = {
+			{ id = "Uka", position = { x = 100, z = -250 }, butai = nil },
+			{ id = "Oto", position = { x = 0, z = -130 }, butai = "TekiOto" },
+		}
+		decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kind, decision.butai } :: { any }).toEqual({ "Butai", "TekiOto" })
+		item.shoMokuhyo = { { id = "Uka", position = { x = 100, z = -250 }, butai = nil } }
+		decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ decision.kind, decision.butai } :: { any }).toEqual({ "Butai", nil })
+		expect(decision.position).toEqual({ x = 100, z = -250 })
+		-- 将が倒れた（渡されなくなった）ら戦線へ戻る
+		item.shoMokuhyo = {}
+		expect(Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("A")
+	end
+)
+
+test(
+	"段の目標の将へ向かうのは、戦線の並びのある攻略の部隊だけ（並びの無い部隊・防衛の部隊は今までどおり。#274）",
+	function()
+		local kyotenList, tsunagariList = sensenChizu()
+		local sho = { { id = "Oto", position = { x = 0, z = -110 }, butai = "TekiOto" } }
+		-- 並びの無い攻略の部隊（伊賀1・伊賀2 の部隊）
+		local nashi = butai("Koryaku", "Mikatagun", "Honjin")
+		nashi.position = { x = 0, z = -100 }
+		nashi.shoMokuhyo = sho
+		expect(Hoshin.decide(nashi, kyotenList, tsunagariList, {}, PARAMS).kind).toBe("Kyoten")
+		-- 防衛の部隊
+		local boei = sensenButai("Honjin", kyotenList)
+		boei.hoshin = "Boei"
+		boei.position = { x = 0, z = -100 }
+		boei.shoMokuhyo = sho
+		expect(Hoshin.decide(boei, kyotenList, tsunagariList, {}, PARAMS).kind).toBe("Kyoten")
+		-- 戦線の拠点が無い時（sensen nil）は shoMokuhyoOf も nil
+		expect(Hoshin.shoMokuhyoOf(nashi, nil, {}, PARAMS)).toBe(nil)
+	end
+)
+
+test("戦線の攻める先へたどれない間は、待つ拠点の近くの将へ向かう（#274）", function()
+	-- A を落とし、B へのつながりが閉じている。待つ拠点は A
+	local kyotenList, tsunagariList = sensenChizu(
+		{ A = "Mikatagun" },
+		{ [Haichi.pairKey("A", "B")] = true, [Haichi.pairKey("X", "B")] = true }
+	)
+	local item = sensenButai("A", kyotenList)
+	expect(Hoshin.sensenImaOf(item, kyotenList, tsunagariList)).toEqual({ saki = "B", tadoreru = false, machi = "A" })
+	item.shoMokuhyo = { { id = "Oto", position = { x = 50, z = -150 }, butai = "TekiOto" } }
+	local decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+	expect({ decision.kind, decision.butai } :: { any }).toEqual({ "Butai", "TekiOto" })
+end)

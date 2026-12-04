@@ -2568,6 +2568,7 @@ local SNAPSHOT = {
 	Hoshin = {
 		Interval = 2,
 		GeigekiDistance = 120,
+		ShoMokuhyoDistance = 160,
 		KyuenRate = 0.8,
 		SaisetsuzokuRate = 1,
 		AnzenDistance = 90,

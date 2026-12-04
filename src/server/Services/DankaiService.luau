@@ -43,6 +43,7 @@ local ButaiService = require(script.Parent.ButaiService)
 local GundanService = require(script.Parent.GundanService)
 local HeitansenService = require(script.Parent.HeitansenService)
 local HikeiService = require(script.Parent.HikeiService)
+local HoshinService = require(script.Parent.HoshinService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
 local MonService = require(script.Parent.MonService)
@@ -332,6 +333,14 @@ end
 
 function DankaiService.start()
 	registerDebugCommands()
+	-- 戦線の部隊が、今の段の目標の将（姿を現した将）へ向かう（#274）
+	HoshinService.setShoMokuhyoProvider(function(): { string }
+		local current = state
+		if not current or StageService.getPhase() ~= "Battle" then
+			return {}
+		end
+		return Dankai.nokoriJoninOf(current)
+	end)
 	DebugCommand.register(
 		"SusumeDankai",
 		"",

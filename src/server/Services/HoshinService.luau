@@ -214,6 +214,8 @@ local tsuigekiOf: { [string]: boolean } = {}
 local enabled = true
 -- 攻城兵器の ID から、その兵器が出て守られている間だけ場所を返す関数（HeikiService が渡す。#244）
 local heikiProvider: ((heikiId: string) -> Butai.Point?)? = nil
+-- 今の段の目標で撃破する将のキャラクター ID を返す関数（#274。DankaiService が渡す）。戦線の部隊が、姿を現した将へ向かう
+local shoMokuhyoProvider: (() -> { string })? = nil
 -- 軍 gun の守られている攻城兵器の、手前の拠点 ID → 兵器の場所を返す関数（HeikiService が渡す。#244 の PM判断 2026-12-03 20:15）
 local heikiMachiProvider: ((gun: Gun.Gun) -> { [string]: Butai.Point }?)? = nil
 
@@ -260,6 +262,42 @@ function HoshinService.isGouryu(butaiId: string): boolean
 end
 
 -- 攻城兵器の場所を返す関数を渡す（#244。nil で外す）。配置の heiki のある攻略の部隊は、関数が場所を返す間、兵器へ向かう
+function HoshinService.setShoMokuhyoProvider(provider: (() -> { string })?)
+	shoMokuhyoProvider = provider
+end
+
+-- 段の目標の将のうち、gun の相手の軍で姿を現している将（#274）。まだ着いていない将・倒れた将・消えた将・潜んでいる伏兵部隊を
+-- 率いる将は入れない（伏兵の潜む場所を部隊の動きで見せない）。段の目標の無い間は nil
+local function shoMokuhyoOf(gun: Gun.Gun): { Hoshin.ShoMokuhyo }?
+	local ids = if shoMokuhyoProvider then shoMokuhyoProvider() else nil
+	if not ids or #ids == 0 then
+		return nil
+	end
+	local result: { Hoshin.ShoMokuhyo } = {}
+	for _, id in ids do
+		local jonin = JoninService.get(id)
+		if
+			not jonin
+			or jonin.gun == gun
+			or Jonin.isDefeated(jonin)
+			or JoninService.isKieta(id)
+			or JoninService.isTochakuMachi(id)
+		then
+			continue
+		end
+		local butai = if jonin.butai then ButaiService.get(jonin.butai) else nil
+		if butai and butai.fukuhei then
+			continue
+		end
+		table.insert(result, {
+			id = id,
+			position = { x = jonin.position.x, z = jonin.position.z },
+			butai = if butai and butai.heisu > 0 then butai.id else nil,
+		})
+	end
+	return result
+end
+
 function HoshinService.setHeikiProvider(provider: ((heikiId: string) -> Butai.Point?)?)
 	heikiProvider = provider
 end
@@ -1127,6 +1165,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		sensenTojita = sensenTojitaOf(entry),
 		heiki = if entry.heiki and heikiProvider then heikiProvider(entry.heiki) else nil,
 		heikiMachi = if entry.sensen and heikiMachiProvider then heikiMachiProvider(butai.gun) else nil,
+		shoMokuhyo = if entry.sensen then shoMokuhyoOf(butai.gun) else nil,
 		iwa = iwaInput,
 		yokogiru = if iwaInput then yokogiruInputOf(butai.position.x, butai.position.z, iwaInput) else nil,
 	}

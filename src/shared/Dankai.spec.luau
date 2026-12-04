@@ -1868,3 +1868,19 @@ test(
 		end
 	end
 )
+
+test("撃破の段の残りの将だけを引く（制圧の段は空。#274）", function()
+	local state = shin()
+	Dankai.okiru(state, "KariKohaku")
+	expect(Dankai.nokoriJoninOf(state)).toEqual({ "KariSakuya" })
+	local yonban = shinMade("Yonban")
+	expect(Dankai.nokoriOf(yonban)).toEqual({ "Toride4" })
+	expect(Dankai.nokoriJoninOf(yonban)).toEqual({})
+	-- 伊賀3 の 2 段（奇襲）は於兎と宇迦
+	local iga3 = Dankai.new("Iga3") :: Dankai.State
+	Dankai.seiatsu(iga3, "ZensenJin")
+	Dankai.susumu(iga3, false)
+	expect(Dankai.nokoriJoninOf(iga3)).toEqual({ "KariOto", "KariUka" })
+	Dankai.okiru(iga3, "KariOto")
+	expect(Dankai.nokoriJoninOf(iga3)).toEqual({ "KariUka" })
+end)
