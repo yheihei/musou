@@ -38,6 +38,9 @@ Buki.ids = {
 	"Aikuchi",
 	"Kagizume",
 	"Dango",
+	"Makimono",
+	"Gofu",
+	"OiIto",
 }
 
 -- 下忍の体が持つ武器のモデルの ID（#142）。軍とクランによらず同じ。試験の上忍と首領も持つ（#143）。武器種（bukishuOf）は無い
@@ -54,6 +57,11 @@ Buki.KUNAI = "Kunai"
 
 -- 武器の画面に出す名前
 Buki.names = {
+	-- 伊賀3 の甲賀の敵将の持ち物（#285）。部品で組んだ見た目だけのモデルで、武器種は無い（Characters.luau の teBuki）。
+	-- 於兎の巻物（巻いた紙に軸と赤い紐、垂れる紙）、宇迦の護符（3 枚の札と朱の火）、おえんの笈と糸（手から下げる木の箱と光る糸）
+	Makimono = "巻物",
+	Gofu = "護符",
+	OiIto = "笈と糸",
 	Shuriken = "手裏剣",
 	-- 酉花の手裏剣。NINJAMCP の武器は手裏剣で、毒は奥義の名前で言うので、武器の名前は手裏剣のまま
 	DokuShuriken = "手裏剣",
@@ -240,6 +248,25 @@ Buki.boneMigi = {
 	-- モデルの X 軸（migi）は掌の向く向きで、突きの帯の両端（KisekiMoto2・KisekiSaki2）がこの軸に並ぶ（突きでは掌が横を向くので帯が水平になる）
 	Dango = {
 		ichi = 0.5,
+		migi = MIGI_HIRA,
+		ue = vector.cross(MIGI_HIRA, MIGI_YUBI),
+		mae = MIGI_YUBI,
+	},
+	-- 巻物・護符・笈と糸（#285）も手の続きに持つ（伸びる向き mae が指の向き）
+	Makimono = {
+		ichi = 0.5,
+		migi = MIGI_HIRA,
+		ue = vector.cross(MIGI_HIRA, MIGI_YUBI),
+		mae = MIGI_YUBI,
+	},
+	Gofu = {
+		ichi = 0.5,
+		migi = MIGI_HIRA,
+		ue = vector.cross(MIGI_HIRA, MIGI_YUBI),
+		mae = MIGI_YUBI,
+	},
+	OiIto = {
+		ichi = 0.45,
 		migi = MIGI_HIRA,
 		ue = vector.cross(MIGI_HIRA, MIGI_YUBI),
 		mae = MIGI_YUBI,

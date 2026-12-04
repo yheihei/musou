@@ -1,0 +1,614 @@
+{
+  "ClassName": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "Makimono.Handle"
+  },
+  "Children": [
+    {
+      "Name": "Handle",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Makimono.Handle"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.42,
+          0.42,
+          1.2
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.93,
+          0.88,
+          0.74
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Grip",
+          "ClassName": "Attachment",
+          "Properties": {
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        {
+          "Name": "KisekiMoto",
+          "ClassName": "Attachment",
+          "Properties": {
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        {
+          "Name": "KisekiSaki",
+          "ClassName": "Attachment",
+          "Properties": {
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  -0.7
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "JikuMae",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Makimono.JikuMae"
+      },
+      "Properties": {
+        "Material": "Wood",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.5,
+          0.5,
+          0.12
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0,
+              -0.64
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.42,
+          0.24,
+          0.12
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Makimono.Handle",
+            "Rojo_Target_Part1": "Makimono.JikuMae"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  -0.64
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "JikuAto",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Makimono.JikuAto"
+      },
+      "Properties": {
+        "Material": "Wood",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.5,
+          0.5,
+          0.12
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0,
+              0.64
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.42,
+          0.24,
+          0.12
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Makimono.Handle",
+            "Rojo_Target_Part1": "Makimono.JikuAto"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0.64
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Himo",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Makimono.Himo"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.46,
+          0.46,
+          0.08
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0,
+              -0.2
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.72,
+          0.1,
+          0.1
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Makimono.Handle",
+            "Rojo_Target_Part1": "Makimono.Himo"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  -0.2
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Tareru",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Makimono.Tareru"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.03,
+          0.75,
+          1.0
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.21,
+              -0.38,
+              0
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.93,
+          0.88,
+          0.74
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Makimono.Handle",
+            "Rojo_Target_Part1": "Makimono.Tareru"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0.21,
+                  -0.38,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Shirushi",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Makimono.Shirushi"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.04,
+          0.3,
+          0.3
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.23,
+              -0.5,
+              0
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.72,
+          0.1,
+          0.1
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Makimono.Handle",
+            "Rojo_Target_Part1": "Makimono.Shirushi"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0.23,
+                  -0.5,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,707 @@
+{
+  "ClassName": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "Gofu.Handle"
+  },
+  "Children": [
+    {
+      "Name": "Handle",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Gofu.Handle"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.04,
+          0.34,
+          1.0
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.97,
+          0.93,
+          0.8
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Grip",
+          "ClassName": "Attachment",
+          "Properties": {
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        {
+          "Name": "KisekiMoto",
+          "ClassName": "Attachment",
+          "Properties": {
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        {
+          "Name": "KisekiSaki",
+          "ClassName": "Attachment",
+          "Properties": {
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  -0.7
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Fuda2",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Gofu.Fuda2"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.04,
+          0.34,
+          1.0
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.07,
+              0.14,
+              -0.12
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.97,
+          0.93,
+          0.8
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Gofu.Handle",
+            "Rojo_Target_Part1": "Gofu.Fuda2"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0.07,
+                  0.14,
+                  -0.12
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Fuda3",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Gofu.Fuda3"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.04,
+          0.34,
+          1.0
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.07,
+              -0.14,
+              -0.12
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.97,
+          0.93,
+          0.8
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Gofu.Handle",
+            "Rojo_Target_Part1": "Gofu.Fuda3"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  -0.07,
+                  -0.14,
+                  -0.12
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Ji1",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Gofu.Ji1"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.05,
+          0.07,
+          0.7
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0,
+              -0.05
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.72,
+          0.1,
+          0.1
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Gofu.Handle",
+            "Rojo_Target_Part1": "Gofu.Ji1"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  -0.05
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Ji2",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Gofu.Ji2"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.05,
+          0.07,
+          0.7
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.07,
+              0.14,
+              -0.17
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.72,
+          0.1,
+          0.1
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Gofu.Handle",
+            "Rojo_Target_Part1": "Gofu.Ji2"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0.07,
+                  0.14,
+                  -0.17
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Ji3",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Gofu.Ji3"
+      },
+      "Properties": {
+        "Material": "SmoothPlastic",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.05,
+          0.07,
+          0.7
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.07,
+              -0.14,
+              -0.17
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.72,
+          0.1,
+          0.1
+        ]
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Gofu.Handle",
+            "Rojo_Target_Part1": "Gofu.Ji3"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  -0.07,
+                  -0.14,
+                  -0.17
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Hi",
+      "ClassName": "Part",
+      "attributes": {
+        "Rojo_Id": "Gofu.Hi"
+      },
+      "Properties": {
+        "Material": "Neon",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Size": [
+          0.2,
+          0.2,
+          0.2
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0,
+              -0.68
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          1.0,
+          0.45,
+          0.1
+        ],
+        "Shape": "Ball",
+        "Transparency": 0.2
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "Gofu.Handle",
+            "Rojo_Target_Part1": "Gofu.Hi"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  -0.68
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

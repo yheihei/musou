@@ -50,8 +50,19 @@ test(
 					and id ~= "KariRei"
 					and id ~= "KariShion"
 					and id ~= "KariAnne"
+					and id ~= "KariOto"
+					and id ~= "KariUka"
+					and id ~= "KariOen"
+					and id ~= "KariKogaBan2"
+					and id ~= "KariKogaBan4"
 			)
 		end
+		-- 伊賀3 の甲賀の敵将の持ち物（#285）。コンガは拳、イズナは武器なしで、何も持たない
+		expect(Characters.teBukiOf("KariOto")).toBe("Makimono")
+		expect(Characters.teBukiOf("KariUka")).toBe("Gofu")
+		expect(Characters.teBukiOf("KariOen")).toBe("OiIto")
+		expect(Characters.teBukiOf("KariKogaBan2")).toBe(nil)
+		expect(Characters.teBukiOf("KariKogaBan4")).toBe(nil)
 		-- 餡音は右手に団子の串（#207）
 		expect(Characters.teBukiOf("KariAnne")).toBe("Dango")
 		expect(Characters.hidariBukiOf("KariAnne")).toBe(nil)
