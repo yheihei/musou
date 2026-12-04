@@ -374,8 +374,10 @@ local definitions: { [string]: Stage } = {
 		-- 敵軍の連合の風魔は、4 段の倒せない強敵「狐白でない者」（#249。狐白の体）のため。部隊の上忍のクランの検査を欄で通す
 		rengo = { mikatagun = { "Fuma" }, tekigun = { "Fuma" } },
 		-- 取り込み済みの本番の体を着せる（伊賀2 と同じ型紙）。於兎・宇迦・おえんは自分の型紙（#250。2026-12-04 に取り込んだ。
-		-- 頭 0.90 倍、目の高さ 4.0）。門の前の将 3 人は、甲賀の下忍の型紙を借りる（書かない。JoninKarada.kariKaradaOf）。
-		-- アトザ・アウン・カルマは自分の型紙
+		-- 頭 0.90 倍、目の高さ 4.0）。コンガとイズナの体も同じ日に取り込み、役で呼ぶ仮の将に着せる（#250）: イズナは 5 段の
+		-- 井楼を壊しに来る隊の将（KariKogaBan4。Characters.luau「後のイズナの仮の役」）、コンガは大手門の前の将
+		-- （KariKogaBan2。どの門に置くかは未決で、拳の将を正面に置く仮の割り当て）。搦手門と水門の前の将は、甲賀の下忍の
+		-- 型紙を借りる（書かない。JoninKarada.kariKaradaOf）。アトザ・アウン・カルマは自分の型紙
 		karada = {
 			KariGanziJo = "Ganzi",
 			KariSakuyaJo = "Sakuya",
@@ -387,6 +389,8 @@ local definitions: { [string]: Stage } = {
 			KariOto = "KariOto",
 			KariUka = "KariUka",
 			KariOen = "KariOen",
+			KariKogaBan2 = "Konga",
+			KariKogaBan4 = "Izuna",
 		},
 		-- 城の見た目は、甲賀の城の部品の表（Iga3Shiro.luau。#240）
 		shiro = "Iga3Shiro",

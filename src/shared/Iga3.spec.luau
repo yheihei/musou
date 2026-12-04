@@ -263,7 +263,10 @@ test(
 		end
 		expect(tekiJonin.KariSakuyaJo.kyoten).toBe("HigashiKuruwa")
 		expect(tekiJonin.KariSakuyaJo.machi).toBe(nil)
-		local JIBUN_NO_KARADA = { KariOto = "KariOto", KariUka = "KariUka" }
+		local JIBUN_NO_KARADA = { KariOto = "KariOto", KariUka = "KariUka", KariKogaBan2 = "Konga" }
+		-- 5 段の井楼を壊しに来る隊の将はイズナの体（#250）
+		expect(Stages.karadaOf(STAGE_ID).KariKogaBan4).toBe("Izuna")
+		expect(JoninKarada.scaleOf("KariKogaBan4", "Izuna")).toBe(1)
 		-- おえんも自分の型紙で、大きくしない（#250）
 		expect(Stages.karadaOf(STAGE_ID).KariOen).toBe("KariOen")
 		expect(JoninKarada.scaleOf("KariOen", "KariOen")).toBe(1)
@@ -275,8 +278,8 @@ test(
 			expect(butai.saikiNashi).toBe(true)
 			-- 門の外の拠点に出る（門が閉じていても、プレイヤーが着ける）
 			expect(SOTO[butai.kyoten]).toBe(true)
-			-- 於兎と宇迦は自分の型紙（#250）。門の前の将 3 人は甲賀の下忍の型紙を借りる。型紙を組めていない時の体は
-			-- 5 人とも甲賀の下忍
+			-- 於兎と宇迦は自分の型紙、大手門の前の将はコンガの型紙（#250）。搦手門と水門の前の将は甲賀の下忍の型紙を
+			-- 借りる。型紙を組めていない時の体は 5 人とも甲賀の下忍
 			expect(Stages.karadaOf(STAGE_ID)[id]).toBe(JIBUN_NO_KARADA[id])
 			expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe("GeninKoga")
 			expect(TaihiSerifu.kumiNameOf(id)).toBe("Koga")

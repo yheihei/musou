@@ -346,11 +346,15 @@ test(
 			KariOto = "KariOto",
 			KariUka = "KariUka",
 			KariOen = "KariOen",
+			KariKogaBan2 = "Konga",
+			KariKogaBan4 = "Izuna",
 		})
+		-- コンガとイズナは、役で呼ぶ仮の将に人物の型紙を着せる（#250。コンガの門は仮の割り当て）
+		local ATARASHII = { Konga = true, Izuna = true }
 		for id, source in iga3 do
 			local character = Characters.get(id) :: Characters.Character
 			expect(character ~= nil and character.kari == true).toBe(true)
-			if source == id then
+			if source == id or ATARASHII[source] then
 				expect(iga2[id]).toBe(nil)
 				expect(testkit.readFile(`assets/karada/{source}.rbxmx`) ~= nil).toBe(true)
 			else
