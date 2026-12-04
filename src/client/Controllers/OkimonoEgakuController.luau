@@ -1,5 +1,5 @@
 --!strict
--- サーバーが置く置物（攻城兵器。#303）を、部品の模型で自分の画面に描く。形と節・飛ぶ物は
+-- サーバーが置く置物（攻城兵器 #303、櫓と罠の置物 #304）を、部品の模型で自分の画面に描く。形と節・飛ぶ物は
 -- ReplicatedStorage.Shared.OkimonoMitame（見た目の種類 → 状態 → 部品の並び）、秒と振れ幅は Config.luau の OkimonoMitame 節。
 -- サーバーは見えない錨の箱と今の状態（Attribute）だけを持ち、ここは見た目だけ（当たり・接触・空間クエリなしの止めた部品。
 -- 判定は無い）。兵器 ID・ステージ ID の分岐は書かない（Model の Attribute の Mitame で形の表を引く）。
@@ -274,6 +274,13 @@ local function egaku(okimono: Okimono, jotai: string?)
 		end
 		if buhin.honoo then
 			hiWoTsukeru(part, buhin.honoo.okisa)
+		elseif buhin.akari then
+			local akari = Instance.new("PointLight")
+			akari.Color = iroOf(buhin.akari.color)
+			akari.Range = buhin.akari.range
+			akari.Brightness = buhin.akari.brightness
+			akari.Shadows = false
+			akari.Parent = part
 		end
 		local fushi = katachi.fushi[buhin.group]
 		if fushi then

@@ -10243,6 +10243,18 @@ local Config: Config = {
 			TobuTakasa = 6,
 			Okure = 0,
 		},
+		-- 櫓（#304）: 崩れる変わり目を見てから、投石機の石が着く（TobuHajime 0.3 + TobuByo 2.6）まで立った姿で待ち、土煙を
+		-- 1.2 秒の間に 3 回出す
+		Sumiyagura = {
+			KamaeHaba = 0,
+			KamaeShuki = 1,
+			IchidoByo = 1.2,
+			TobuHajime = 0,
+			TobuKankaku = 0,
+			TobuByo = 0,
+			TobuTakasa = 0,
+			Okure = 2.9,
+		},
 	},
 
 	-- 倒せない強敵（#249 の PM判断 2026-12-04 09:25。伊賀3 の 4 段の「狐白でない者」。誰が強敵か・足止めする部隊は

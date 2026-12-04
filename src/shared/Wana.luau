@@ -37,6 +37,8 @@ export type Teigi = {
 	okimono: { x: number, z: number },
 	-- 出る段（段階の目標の段の ID。#278）。その段に入ってから置物と地域の枠を出す。省くと開幕から
 	dan: string?,
+	-- 置物の見た目の種類（#304。形の表 OkimonoMitame.luau の行。部品の模型を、クライアントの描き手が描く）
+	mitame: string,
 }
 
 export type StageTeigi = {
@@ -71,12 +73,25 @@ export type Nyuryoku = {
 
 local Wana = {}
 
+-- 置物を置くフォルダ（workspace の下）の名前。置物の Model の Attribute の Jotai は、掛かっている間 KAKATTE、外れている・
+-- 発動した後は HAZURE（#304。クライアントの描き手 OkimonoEgakuController が読む）
+Wana.FOLDER = "Wana"
+Wana.KAKATTE = "Kakatte"
+Wana.HAZURE = "Hazure"
+
 local definitions: { [string]: StageTeigi } = {
 	Iga3 = {
 		kakete = "KariOen",
 		list = {
 			-- 火の堀（大手門の前。大火計地域 D2）。置物は堀の手前（南）の道の東の脇
-			{ id = "HiNoHori", name = "火の堀", hikei = "Daikakei", chiiki = "D2", okimono = { x = 45, z = 30 } },
+			{
+				id = "HiNoHori",
+				name = "火の堀",
+				hikei = "Daikakei",
+				chiiki = "D2",
+				okimono = { x = 45, z = 30 },
+				mitame = "Kagari",
+			},
 			-- 油の沢（本陣から東の沢へ向かう道の上。地域 D3。沢の拠点の外。#275）。置物は地域の手前（本陣の側）の道の北の脇
 			-- 開幕の進軍にかからないよう、2 段（奇襲）から出す（#278。仮）
 			{
@@ -86,6 +101,7 @@ local definitions: { [string]: StageTeigi } = {
 				chiiki = "D3",
 				okimono = { x = -65, z = -5 },
 				dan = "Kishu",
+				mitame = "AburaTsubo",
 			},
 			-- 落石（本陣から西の竹林へ向かう斜面の道。地域 D4。道を塞がず石のダメージだけ。#275）。置物は地域の手前（本陣の側）の道の北の脇
 			{
@@ -95,6 +111,7 @@ local definitions: { [string]: StageTeigi } = {
 				chiiki = "D4",
 				okimono = { x = 69, z = 2 },
 				dan = "Kishu",
+				mitame = "Rakuseki",
 			},
 			-- 爆破罠（二の丸門の下、大手曲輪の側。地域 D5。地域の中心で爆ぜる。#275）。置物は地域の手前（南）の道の東の脇
 			{
@@ -104,6 +121,7 @@ local definitions: { [string]: StageTeigi } = {
 				chiiki = "D5",
 				okimono = { x = 35, z = 26 },
 				dan = "Kishu",
+				mitame = "KayakuTaru",
 			},
 		},
 	},

@@ -28,8 +28,9 @@
 --   - 将が生きている隊は、まだ戦場にいるので出し直さない。出し直す兵数より多く残っていれば、その兵数まで減らす
 --     （Heiki.taiHerasuOf。壊した隊が同じ兵数のまま残ると、動かない出撃で同じ兵器を何度でも壊して 3 段が進まなかった）
 --   - 将が倒れて兵だけが残っている隊は、兵器が壊されて待つ間に、残りを敗走で外しておく（出し直す時に同じ部隊 ID を使う）
--- - 櫓（Heiki.luau の櫓の表。#245 の PM判断 2026-12-03 20:15）は、出撃で灰箱の塔を置く（当たり・接触・空間クエリなし）。
---   兵器の働き YaguraKuzusu で崩す: 低く暗い残骸に替え、敵軍の軍全体の士気を YaguraShikiSage だけ下げる（ShikiService.sageru。
+-- - 櫓（Heiki.luau の櫓の表。#245 の PM判断 2026-12-03 20:15）は、出撃で見えない錨の箱を置く（当たり・接触・空間クエリなし。
+--   模型はクライアントの描き手が描く。#304）。兵器の働き YaguraKuzusu で崩す: Attribute の Jotai を Kuzureta に替え、
+--   敵軍の軍全体の士気を YaguraShikiSage だけ下げる（ShikiService.sageru。
 --   1 つにつき 1 回）。兵器の欄 yagura の櫓が全部崩れるまで、その兵器は出ない（Heiki.dekiruKa を susumu と mukauKa へ渡す）
 -- - 耐久が減って危ない時（Heiki の Kiki）は、フォルダの Attribute（Heiki.KIKI_ATTRIBUTE）に連番と兵器を書く。クライアント
 --   （HikeiNoticeController）が「<名前>が危ない！ 救援を」の札を出す（守る人物の瀕死と同じ形。新しい Remote は作らない）
@@ -91,13 +92,8 @@ local HAKO_SIZE = Vector3.new(10, 8, 10)
 local OBI_TAKASA = 8
 local OBI_SIZE = Vector2.new(170, 50)
 local OBI_COLOR = Color3.fromRGB(110, 190, 120)
--- 櫓の灰箱の塔（胴と屋根）の大きさと色、崩れた後の残骸の高さと色
+-- 櫓の見えない錨の箱の大きさ
 local YAGURA_SIZE = Vector3.new(12, 30, 12)
-local YAGURA_YANE = Vector3.new(17, 3, 17)
-local YAGURA_COLOR = Color3.fromRGB(120, 100, 80)
-local YAGURA_YANE_COLOR = Color3.fromRGB(60, 60, 70)
-local YAGURA_ZANGAI_TAKASA = 5
-local YAGURA_ZANGAI_COLOR = Color3.fromRGB(55, 50, 48)
 
 type Okimono = {
 	teigi: Heiki.Teigi,
@@ -306,64 +302,36 @@ local function mukauKa(okimono: Okimono): boolean
 	)
 end
 
-local function yaguraBuhin(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanTouch = false
-	part.CanQuery = false
-	part.Material = Enum.Material.Wood
-	part.Color = color
-	part.Size = size
-	part.CFrame = cframe
-	part.Parent = parent
-	return part
-end
-
--- 櫓の灰箱の塔を置く（立っている姿か、崩れた残骸）。前の姿は消す
+-- 櫓の見えない錨の箱を置き、今の姿（立っている Tatsu か、崩れた Kuzureta）を Attribute の Jotai に写す（#304）。部品の模型
+-- （城の隅櫓と同じ見た目・崩れた後の残骸と傾いた屋根）は、クライアントの描き手（OkimonoEgakuController）が、櫓の表の見た目の
+-- 種類（Attribute の Mitame）で描く。崩れる変わり目をクライアントが見られるよう、Model は作り直さない
 local function yaguraTsukuru(yagura: YaguraOkimono)
-	local old = yagura.model
-	if old then
-		old:Destroy()
+	local model = yagura.model
+	if not model or not model.Parent then
+		local y = Ground.heightAt(yagura.x, yagura.z) or 0
+		local made = Instance.new("Model")
+		made.Name = yagura.teigi.id
+		made:SetAttribute("DisplayName", yagura.teigi.name)
+		made:SetAttribute("Mitame", yagura.teigi.mitame)
+		made:SetAttribute("Ichi", Vector3.new(yagura.x, y, yagura.z))
+		made:SetAttribute("Muki", 0)
+		made:SetAttribute("Jotai", "Tatsu")
+		local hako = Instance.new("Part")
+		hako.Name = "Hako"
+		hako.Anchored = true
+		hako.CanCollide = false
+		hako.CanTouch = false
+		hako.CanQuery = false
+		hako.Transparency = 1
+		hako.Size = YAGURA_SIZE
+		hako.CFrame = CFrame.new(yagura.x, y + YAGURA_SIZE.Y / 2, yagura.z)
+		hako.Parent = made
+		made.PrimaryPart = hako
+		made.Parent = folderOf()
+		yagura.model = made
+		model = made
 	end
-	local y = Ground.heightAt(yagura.x, yagura.z) or 0
-	local model = Instance.new("Model")
-	model.Name = yagura.teigi.id
-	model:SetAttribute("DisplayName", yagura.teigi.name)
-	local taoreta = kuzureta[yagura.teigi.id] == true
-	model:SetAttribute("Jotai", if taoreta then "Kuzureta" else "Tatsu")
-	if taoreta then
-		local takasa = YAGURA_ZANGAI_TAKASA
-		local hako = yaguraBuhin(
-			"Hako",
-			Vector3.new(YAGURA_SIZE.X + 4, takasa, YAGURA_SIZE.Z + 4),
-			CFrame.new(yagura.x, y + takasa / 2, yagura.z),
-			YAGURA_ZANGAI_COLOR,
-			model
-		)
-		model.PrimaryPart = hako
-		yaguraBuhin(
-			"Yane",
-			YAGURA_YANE,
-			CFrame.new(yagura.x + 5, y + takasa + 1, yagura.z + 3) * CFrame.Angles(math.rad(24), 0, math.rad(-18)),
-			YAGURA_YANE_COLOR,
-			model
-		)
-	else
-		local hako =
-			yaguraBuhin("Hako", YAGURA_SIZE, CFrame.new(yagura.x, y + YAGURA_SIZE.Y / 2, yagura.z), YAGURA_COLOR, model)
-		model.PrimaryPart = hako
-		yaguraBuhin(
-			"Yane",
-			YAGURA_YANE,
-			CFrame.new(yagura.x, y + YAGURA_SIZE.Y + YAGURA_YANE.Y / 2, yagura.z),
-			YAGURA_YANE_COLOR,
-			model
-		)
-	end
-	model.Parent = folderOf()
-	yagura.model = model
+	model:SetAttribute("Jotai", if kuzureta[yagura.teigi.id] == true then "Kuzureta" else "Tatsu")
 end
 
 -- 櫓 id を崩す。崩したら true（もう崩れているか、無ければ false）。敵軍の軍全体の士気を下げる

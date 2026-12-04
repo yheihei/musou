@@ -54,6 +54,8 @@ export type Yagura = {
 	-- 置く場所（区画の中心から。x は東、z は南が +）
 	x: number,
 	z: number,
+	-- 見た目の種類（#304。形の表 OkimonoMitame.luau の行）
+	mitame: string,
 }
 
 export type Teigi = {
@@ -180,8 +182,8 @@ Heiki.definitions = definitions
 -- 食い込まないよう、図より北へ 6 寄せて −169（#282。石垣との間 1）
 local yaguraDefinitions: { [string]: { Yagura } } = {
 	Iga3 = {
-		{ id = "NinoYaguraNishi", name = "二の丸の西の櫓", x = -173, z = -169 },
-		{ id = "NinoYaguraHigashi", name = "二の丸の東の櫓", x = 173, z = -169 },
+		{ id = "NinoYaguraNishi", name = "二の丸の西の櫓", x = -173, z = -169, mitame = "Sumiyagura" },
+		{ id = "NinoYaguraHigashi", name = "二の丸の東の櫓", x = 173, z = -169, mitame = "Sumiyagura" },
 	},
 }
 

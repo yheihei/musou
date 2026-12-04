@@ -1,7 +1,9 @@
 --!strict
 -- 敵の罠（#270）。表と判定は ReplicatedStorage.Shared.Wana、値は Config.luau の Wana 節にある。
 --
--- - 出撃したステージに罠の表があれば、罠ごとに置物（灰箱と札）を地域の外に置く。地域は配置の大火計地域（HaichiService）
+-- - 出撃したステージに罠の表があれば、罠ごとに置物（見えない錨の箱と札。部品の模型は、クライアントの描き手
+--   OkimonoEgakuController が Model の Attribute の Mitame・Ichi・Jotai から描く。#304）を地域の外に置く。地域は配置の
+--   大火計地域（HaichiService）
 -- - Config の Wana 節の間隔（Interval が無いので 0.5 秒）ごとに、置物の近くの味方軍の部隊の兵数と操作キャラの人数、地域の中に
 --   いる味方軍の部隊と操作キャラ（ID の集まり。外から入った時だけかかる。#275）を数えて Wana.susumeru に渡す
 -- - かかった: 敵軍の側で秘計を地域の中心で使う（HikeiService.useAt。大火計は 2 秒の予兆と知らせ。#269）。味方の士気 −ShikiKakaru
@@ -38,10 +40,8 @@ local WanaService = {}
 local INTERVAL = 0.5
 local MIKATA = "Mikatagun"
 local TEKI = "Tekigun"
-local FOLDER = "Wana"
+local FOLDER = Wana.FOLDER
 local HAKO_SIZE = Vector3.new(6, 4, 6)
-local HAKO_COLOR = Color3.fromRGB(120, 60, 40)
-local HAZURE_COLOR = Color3.fromRGB(70, 65, 60)
 local KIROKU_MAX = 60
 
 type Okimono = {
@@ -49,6 +49,7 @@ type Okimono = {
 	jotai: Wana.Jotai,
 	chiiki: HaichiService.LoadedDaikakei,
 	ichi: Vector3,
+	model: Model,
 	hako: Part,
 	fuda: TextLabel,
 }
@@ -107,7 +108,7 @@ end
 
 local function miseru(okimono: Okimono)
 	local kakatte = okimono.jotai.kakatte
-	okimono.hako.Color = if kakatte then HAKO_COLOR else HAZURE_COLOR
+	okimono.model:SetAttribute("Jotai", if kakatte then Wana.KAKATTE else Wana.HAZURE)
 	okimono.hako.Size = if kakatte then HAKO_SIZE else Vector3.new(HAKO_SIZE.X, 1, HAKO_SIZE.Z)
 	local y = okimono.ichi.Y
 	okimono.hako.CFrame = CFrame.new(okimono.ichi.X, y + okimono.hako.Size.Y / 2, okimono.ichi.Z)
@@ -125,13 +126,18 @@ local function oku(teigi: Wana.Teigi): Okimono?
 	local ichi = Vector3.new(x, Ground.heightAt(x, z) or center.Y, z)
 	local model = Instance.new("Model")
 	model.Name = teigi.id
+	-- 見た目の Attribute は、クライアントが Model を受け取った時に読めるよう、親に付ける前に書く（#304）
+	model:SetAttribute("Mitame", teigi.mitame)
+	model:SetAttribute("Ichi", ichi)
+	model:SetAttribute("Jotai", Wana.KAKATTE)
 	local hako = Instance.new("Part")
 	hako.Name = "Hako"
 	hako.Anchored = true
 	hako.CanCollide = false
 	hako.CanTouch = false
 	hako.CanQuery = false
-	hako.Material = Enum.Material.Wood
+	-- 見えない錨（札の Adornee と PrimaryPart）
+	hako.Transparency = 1
 	hako.Parent = model
 	model.PrimaryPart = hako
 	local billboard = Instance.new("BillboardGui")
@@ -156,6 +162,7 @@ local function oku(teigi: Wana.Teigi): Okimono?
 		jotai = Wana.shoki(),
 		chiiki = chiiki,
 		ichi = ichi,
+		model = model,
 		hako = hako,
 		fuda = fuda,
 	}

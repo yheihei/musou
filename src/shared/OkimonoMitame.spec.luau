@@ -1,11 +1,12 @@
 --!strict
--- 置物の見た目の形の表（#303）を確かめる: 兵器の表の見た目の欄が形の表から引けること、状態ごとの姿、部品の数、動かす部品の数、
+-- 置物の見た目の形の表（#303 #304）を確かめる: 兵器・櫓・罠の表の見た目の欄が形の表から引けること、状態ごとの姿、部品の数、動かす部品の数、
 -- 節の値・飛ぶ物の弧・一度きりの動きを出す変わり目・狙う先
 local Config = require("./Config")
 local Haichi = require("./Haichi")
 local Heiki = require("./Heiki")
 local Iga2ShinShiro = require("./Iga2ShinShiro")
 local OkimonoMitame = require("./OkimonoMitame")
+local Wana = require("./Wana")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -23,6 +24,14 @@ local MATERIAL = {
 	Plaster = true,
 }
 local SHAPE = { Block = true, Wedge = true, Cylinder = true, Ball = true }
+
+-- 兵器の見た目の種類（兵器の表の欄から。表の順）
+local HEIKI: { string } = {}
+for _, list in Heiki.definitions do
+	for _, teigi in list do
+		table.insert(HEIKI, teigi.mitame)
+	end
+end
 
 local function katachi(shurui: string, jotai: string): OkimonoMitame.Katachi
 	local result = OkimonoMitame.katachiOf(shurui, jotai)
@@ -84,7 +93,7 @@ test(
 	"兵器 4 種の部品の数と動かす部品の数（状態ごと。飛ぶ物を含めて 1 種 80 まで）",
 	function()
 		local kazu: { [string]: { number } } = {}
-		for shurui in OkimonoMitame.definitions do
+		for _, shurui in HEIKI do
 			local mamoru, hataraita, koware =
 				katachi(shurui, "Mamoru"), katachi(shurui, "Hataraita"), katachi(shurui, "Kowasareta")
 			kazu[shurui] = {
@@ -171,7 +180,7 @@ test(
 		expect(seiro > 26).toBe(true)
 		-- 炎は火矢台の火種だけ
 		local honoo = 0
-		for shurui in OkimonoMitame.definitions do
+		for _, shurui in HEIKI do
 			for _, buhin in katachi(shurui, "Mamoru").buhin do
 				if buhin.honoo then
 					honoo += 1
@@ -186,7 +195,7 @@ test(
 test(
 	"壊れた姿は低い残骸: 光る部品と炎を残さず、暗い色で、上の端が ZANGAI_TAKASA まで",
 	function()
-		for shurui in OkimonoMitame.definitions do
+		for _, shurui in HEIKI do
 			local koware = katachi(shurui, "Kowasareta")
 			expect(#koware.buhin <= OkimonoMitame.ZANGAI_MAX).toBe(true)
 			local _, ue = takasaOf(koware.buhin)
@@ -239,7 +248,7 @@ test(
 		tomeru.KamaeHaba = 0
 		expect(OkimonoMitame.fushiAtai(ude, tomeru, true, 1, nil)).toBe(40)
 		-- 値の並びの秒の割合は 0 から 1 へ昇る
-		for shurui in OkimonoMitame.definitions do
+		for _, shurui in HEIKI do
 			for _, fushi in katachi(shurui, "Mamoru").fushi do
 				local mae = -1
 				for _, ten in fushi.ichido or {} do
@@ -252,7 +261,8 @@ test(
 )
 
 test("一度きりの動きは、守っている → 働いた の変わり目を見た時だけ", function()
-	for _, teigi in OkimonoMitame.definitions do
+	for _, shurui in HEIKI do
+		local teigi = OkimonoMitame.get(shurui) :: OkimonoMitame.Teigi
 		expect(OkimonoMitame.ichidoKa(teigi, "Mamoru", "Hataraita")).toBe(true)
 		-- 初めから働いた後（途中参加・描き手が後から起きた時）は出さない
 		expect(OkimonoMitame.ichidoKa(teigi, nil, "Hataraita")).toBe(false)
@@ -357,5 +367,200 @@ test(
 		expect(OkimonoMitame.neraiOf("Shosha", { { shurui = "MonAkeru", mon = "Nai" } }, monOf, yaguraOf)).toEqual({})
 		expect(OkimonoMitame.neraiOf("Nai", { { shurui = "MonAkeru", mon = "OteMon" } }, monOf, yaguraOf)).toEqual({})
 		expect(OkimonoMitame.neraiMukiOf(0, 0, {})).toBe(0)
+	end
+)
+
+test(
+	"櫓の表の全部の行に見た目の欄があり、城の隅櫓を足もと 12 × 12 に縮めた姿と、崩れた後の姿が引ける（#304）",
+	function()
+		local kazu = 0
+		for _, list in Heiki.yaguraDefinitions do
+			for _, yagura in list do
+				kazu += 1
+				expect(OkimonoMitame.get(yagura.mitame) ~= nil).toBe(true)
+				expect(OkimonoMitame.katachiOf(yagura.mitame, "Tatsu") ~= nil).toBe(true)
+				expect(OkimonoMitame.katachiOf(yagura.mitame, "Kuzureta") ~= nil).toBe(true)
+			end
+		end
+		expect(kazu).toBe(2)
+		local tatsu, kuzureta = katachi("Sumiyagura", "Tatsu"), katachi("Sumiyagura", "Kuzureta")
+		expect({ #tatsu.buhin, #kuzureta.buhin, tatsu.ugokuKazu, kuzureta.ugokuKazu }).toEqual({ 27, 16, 0, 0 })
+		expect(tatsu.ugoku).toBe(false)
+		-- 立っている姿は、城の隅櫓（Iga3Shiro と同じ組み立て）と同じ部品の名前・色・素材で、足もとが 12 × 12（櫓の表の場所は
+		-- この大きさで石垣に食い込まないよう決めてある）、高さが前の灰箱（胴 30 + 屋根 3）と同じくらい
+		local k = Iga2ShinShiro.dogu.kumiOf({
+			kukakuSizeX = 0,
+			kukakuSizeZ = 0,
+			kyoten = {},
+			tsunagari = {},
+			mon = {},
+			heitanTsunagari = {},
+			gun = {},
+			honjin = {},
+		}, 1)
+		Iga2ShinShiro.dogu.sumiyagura(Iga2ShinShiro.dogu.wakuOf(k, "Moto", 0, 0, 0), false, false, 0)
+		expect(#k.list).toBe(#tatsu.buhin)
+		for index, moto in k.list do
+			local buhin = tatsu.buhin[index]
+			expect({ buhin.name, buhin.material, buhin.shape, buhin.yaw }).toEqual({
+				moto.name,
+				moto.material,
+				moto.shape,
+				moto.yaw,
+			})
+			expect(buhin.color).toEqual(moto.color)
+			-- 水平と縦を別の倍率で縮めても崩れない向き（yaw だけ。90 度刻み）
+			expect(moto.pitch).toBe(nil)
+			expect(moto.roll).toBe(nil)
+			expect(moto.yaw % 90).toBe(0)
+			expect(math.abs(buhin.sy - moto.sy * OkimonoMitame.YAGURA_TATE) < 1e-3).toBe(true)
+			expect(math.abs(buhin.sx - moto.sx * OkimonoMitame.YAGURA_YOKO) < 1e-3).toBe(true)
+		end
+		local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+		for _, buhin in tatsu.buhin do
+			local a, b, c, d = Iga2ShinShiro.hakoOf(buhin)
+			x0, x1, z0, z1 = math.min(x0, a), math.max(x1, b), math.min(z0, c), math.max(z1, d)
+		end
+		-- 丸めの分（0.001）だけ余裕を見る
+		expect(x0 >= -6.001 and x1 <= 6.001 and z0 >= -6.001 and z1 <= 6.001).toBe(true)
+		expect(x1 - x0 > 11.9 and z1 - z0 > 11.9).toBe(true)
+		local _, ue = takasaOf(tatsu.buhin)
+		expect(ue > 33 and ue < 35).toBe(true)
+		-- 崩れた後は、石垣の根と瓦礫の低い残骸に、傾いた屋根が載る
+		local _, zangai = takasaOf(kuzureta.buhin)
+		expect(zangai < 13).toBe(true)
+		local katamuki = 0
+		for _, buhin in kuzureta.buhin do
+			if string.sub(buhin.name, 1, 4) == "Yane" then
+				katamuki += 1
+				expect((buhin.pitch or 0) ~= 0 or (buhin.roll or 0) ~= 0).toBe(true)
+			end
+		end
+		expect(katamuki).toBe(7)
+		-- 一度きりの動き（土煙）は、立っている → 崩れた の変わり目だけ。見た目を替えるのは、櫓を崩す兵器の石が着く時
+		local teigi = OkimonoMitame.get("Sumiyagura") :: OkimonoMitame.Teigi
+		expect(OkimonoMitame.ichidoKa(teigi, "Tatsu", "Kuzureta")).toBe(true)
+		expect(OkimonoMitame.ichidoKa(teigi, nil, "Kuzureta")).toBe(false)
+		for _, list in Heiki.definitions do
+			for _, heiki in list do
+				for _, hataraki in heiki.hataraki do
+					if hataraki.shurui == "YaguraKuzusu" then
+						local _, tsuku = OkimonoMitame.tobuByoOf(OkimonoMitame.ugokiOf(heiki.mitame), 1)
+						expect(OkimonoMitame.ugokiOf("Sumiyagura").Okure).toBe(tsuku)
+					end
+				end
+			end
+		end
+	end
+)
+
+test("mawasu: 並びをひとかたまりのまま回して動かす（位置と向き）", function()
+	local moto: { OkimonoMitame.Buhin } = {
+		{
+			group = "A",
+			name = "Bo",
+			x = 2,
+			y = 0,
+			z = 0,
+			sx = 4,
+			sy = 1,
+			sz = 1,
+			yaw = 0,
+			color = { 1, 2, 3 },
+			material = "Wood",
+		},
+	}
+	-- roll 90 で、右（+x）にあった部品が真上へ立つ
+	local tatta = OkimonoMitame.mawasu(moto, 0, 0, 90, 0, 1, 0)[1]
+	expect({ tatta.x, tatta.y, tatta.z }).toEqual({ 0, 3, 0 })
+	local shita, ue = Iga2ShinShiro.takasaOf(tatta)
+	expect({ math.floor(shita * 100 + 0.5) / 100, math.floor(ue * 100 + 0.5) / 100 }).toEqual({ 1, 5 })
+	-- yaw 90 で、右にあった部品が北（−z）へ回る。元の並びは書き換えない
+	local mawatta = OkimonoMitame.mawasu(moto, 90, 0, 0, 0, 0, 0)[1]
+	expect({ mawatta.x, mawatta.y, mawatta.z, mawatta.yaw }).toEqual({ 0, 0, -2, 90 })
+	expect(moto[1].x).toBe(2)
+	expect(mawatta.group).toBe(OkimonoMitame.KARADA)
+end)
+
+test(
+	"罠の表の全部の行に見た目の欄があり、掛かっている間の形と、外れている間の倒れた形が引ける（#304）",
+	function()
+		local kazu: { [string]: { number } } = {}
+		local mitame: { [string]: string } = {}
+		for _, stage in Wana.definitions do
+			for _, teigi in stage.list do
+				mitame[teigi.id] = teigi.mitame
+				expect(OkimonoMitame.get(teigi.mitame) ~= nil).toBe(true)
+				local kakatte, hazure = katachi(teigi.mitame, Wana.KAKATTE), katachi(teigi.mitame, Wana.HAZURE)
+				kazu[teigi.mitame] = { #kakatte.buhin, #hazure.buhin, kakatte.ugokuKazu, hazure.ugokuKazu }
+				-- 動かす部品は無い（Heartbeat を回さない）
+				expect(kakatte.ugoku).toBe(false)
+				expect(hazure.ugoku).toBe(false)
+				-- 立った形は、錨の箱（6 × 4 × 6）と札（地面から 7）に収まる大きさ。倒れた形はそれより低い
+				local shita, ue = takasaOf(kakatte.buhin)
+				-- 斜めの脚の角は、地面に少し埋まる
+				expect(shita > -0.6 and ue <= 6).toBe(true)
+				for _, buhin in kakatte.buhin do
+					local x0, x1, z0, z1 = Iga2ShinShiro.hakoOf(buhin)
+					expect(x0 >= -3.5 and x1 <= 3.5 and z0 >= -3.5 and z1 <= 3.5).toBe(true)
+				end
+				local _, taore = takasaOf(hazure.buhin)
+				expect(taore <= 3.5).toBe(true)
+				for _, buhin in hazure.buhin do
+					expect(buhin.honoo).toBe(nil)
+					expect(buhin.material ~= "Neon").toBe(true)
+				end
+				-- 土煙は、掛かっている → 外れた の変わり目だけ（戻った時・初めから外れている時は出さない）
+				local row = OkimonoMitame.get(teigi.mitame) :: OkimonoMitame.Teigi
+				expect(OkimonoMitame.ichidoKa(row, Wana.KAKATTE, Wana.HAZURE)).toBe(true)
+				expect(OkimonoMitame.ichidoKa(row, Wana.HAZURE, Wana.KAKATTE)).toBe(false)
+				expect(OkimonoMitame.ichidoKa(row, nil, Wana.HAZURE)).toBe(false)
+			end
+		end
+		-- 落石 = 岩を支える木組みと綱、油の沢 = 油壺の台、火の堀 = 火種の篝、爆破罠 = 火薬樽と導火線
+		expect(mitame).toEqual({
+			Rakuseki = "Rakuseki",
+			AburaNoSawa = "AburaTsubo",
+			HiNoHori = "Kagari",
+			Bakuha = "KayakuTaru",
+		})
+		-- { 掛かっている, 外れている, 動かす部品（掛かっている・外れている） }
+		expect(kazu).toEqual({
+			Rakuseki = { 13, 13, 0, 0 },
+			AburaTsubo = { 15, 15, 0, 0 },
+			Kagari = { 12, 11, 0, 0 },
+			KayakuTaru = { 13, 12, 0, 0 },
+		})
+		-- 炎は篝だけ
+		for shurui in kazu do
+			local honoo = 0
+			for _, buhin in katachi(shurui, Wana.KAKATTE).buhin do
+				if buhin.honoo then
+					honoo += 1
+				end
+			end
+			expect(honoo).toBe(if shurui == "Kagari" then 1 else 0)
+		end
+		-- 描き手が見張るフォルダに、罠のフォルダがある
+		expect(table.find(OkimonoMitame.FOLDERS, Wana.FOLDER) ~= nil).toBe(true)
+	end
+)
+
+test(
+	"形の表の全部の種類の全部の姿が、部品の数の上限（飛ぶ物を含めて 80）の内",
+	function()
+		local shuruiKazu = 0
+		for shurui, teigi in OkimonoMitame.definitions do
+			shuruiKazu += 1
+			expect(teigi.shurui).toBe(shurui)
+			for jotai in teigi.sugata do
+				expect(#katachi(shurui, jotai).buhin + tobuKazuOf(shurui) <= OkimonoMitame.BUHIN_MAX).toBe(true)
+			end
+			local ichido = teigi.ichido
+			if ichido then
+				expect(teigi.sugata[ichido.mae] ~= nil and teigi.sugata[ichido.ato] ~= nil).toBe(true)
+			end
+		end
+		expect(shuruiKazu).toBe(9)
 	end
 )

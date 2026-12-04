@@ -1,5 +1,5 @@
 --!strict
--- サーバーが置く置物（攻城兵器 #303。櫓と罠の置物は #304）の見た目の形の表。見た目の種類（置物の表の欄 mitame。Heiki.luau）
+-- サーバーが置く置物（攻城兵器 #303、櫓と罠の置物 #304）の見た目の形の表。見た目の種類（置物の表の欄 mitame。Heiki.luau）
 -- と状態から、部品の並びと動かし方を返す。Roblox の API は使わない。秒と振れ幅は Config.luau の OkimonoMitame 節。
 -- 描くのはクライアントの描き手（OkimonoEgakuController）で、サーバーは今の状態（Attribute）だけを書く。
 --
@@ -85,7 +85,7 @@ export type Teigi = {
 local OkimonoMitame = {}
 
 -- 描き手が見張るフォルダ（workspace の下）の名前。置物の Model の Attribute の Mitame が種類
-OkimonoMitame.FOLDERS = { "Heiki" }
+OkimonoMitame.FOLDERS = { "Heiki", "Wana" }
 -- 描き手が部品を組むフォルダ（workspace の下。クライアントだけ）と、確認用の Attribute（足した部品の数・動かす部品の数・
 -- 一度きりの動きを出した回数）
 OkimonoMitame.EGAKU_FOLDER = "OkimonoEgaku"
@@ -113,6 +113,10 @@ local KAWA = { 104, 66, 46 }
 local AO = { 60, 84, 140 }
 local HADA = { 222, 184, 150 }
 local HI = { 255, 150, 60 }
+local AKA = { 170, 50, 40 }
+local TSUBO = { 70, 52, 40 }
+local ABURA = { 28, 24, 20 }
+local SHIKKUI = { 150, 152, 162 }
 
 type Kumi = Iga2ShinShiro.Kumi
 type Opt = {
@@ -527,6 +531,192 @@ function OkimonoMitame.zangaiOf(moto: { Buhin }): { Buhin }
 	return result
 end
 
+-- 向きの行列（行の順に 9 つ。R = Ry(yaw) · Rx(pitch) · Rz(roll)。度。Iga2ShinShiro の部品の向きと同じ）
+local function gyoretsuOf(yaw: number, pitch: number, roll: number): { number }
+	local a, b, c = math.rad(yaw), math.rad(pitch), math.rad(roll)
+	local ca, sa = math.cos(a), math.sin(a)
+	local cb, sb = math.cos(b), math.sin(b)
+	local cc, sc = math.cos(c), math.sin(c)
+	return {
+		ca * cc + sa * sb * sc,
+		-ca * sc + sa * sb * cc,
+		sa * cb,
+		cb * sc,
+		cb * cc,
+		-sb,
+		-sa * cc + ca * sb * sc,
+		sa * sc + ca * sb * cc,
+		ca * cb,
+	}
+end
+
+local function marume(value: number): number
+	return math.floor(value * 1000 + 0.5) / 1000
+end
+
+-- 並び moto を、ひとかたまりのまま原点の周りに回して（yaw・pitch・roll。度）から (dx, dy, dz) だけ動かした並び（全部 Karada）。
+-- 部品の向きは、回した行列から yaw・pitch・roll へ直す（pitch = asin(−r23)、yaw = atan2(r13, r33)、roll = atan2(r21, r22)）
+function OkimonoMitame.mawasu(
+	moto: { Buhin },
+	yaw: number,
+	pitch: number,
+	roll: number,
+	dx: number,
+	dy: number,
+	dz: number
+): { Buhin }
+	local r = gyoretsuOf(yaw, pitch, roll)
+	local result: { Buhin } = {}
+	for _, buhin in moto do
+		local m = gyoretsuOf(buhin.yaw, buhin.pitch or 0, buhin.roll or 0)
+		local n: { number } = {}
+		for gyo = 0, 2 do
+			for retsu = 1, 3 do
+				n[gyo * 3 + retsu] = r[gyo * 3 + 1] * m[retsu]
+					+ r[gyo * 3 + 2] * m[3 + retsu]
+					+ r[gyo * 3 + 3] * m[6 + retsu]
+			end
+		end
+		local kawari = table.clone(buhin)
+		kawari.group = KARADA
+		kawari.x = marume(r[1] * buhin.x + r[2] * buhin.y + r[3] * buhin.z + dx)
+		kawari.y = marume(r[4] * buhin.x + r[5] * buhin.y + r[6] * buhin.z + dy)
+		kawari.z = marume(r[7] * buhin.x + r[8] * buhin.y + r[9] * buhin.z + dz)
+		kawari.pitch = marume(math.deg(math.asin(math.clamp(-n[6], -1, 1))))
+		kawari.yaw = marume(math.deg(math.atan2(n[3], n[9])))
+		kawari.roll = marume(math.deg(math.atan2(n[4], n[5])))
+		table.insert(result, kawari)
+	end
+	return result
+end
+
+--------------------------------------------------------------------------------------------------------------------
+-- 櫓と罠の置物（#304）
+--------------------------------------------------------------------------------------------------------------------
+
+-- 櫓。城の隅櫓（Iga2ShinShiro の sumiyagura。伊賀3 の城 Iga3Shiro.luau の隅櫓と同じ組み立て）を、足もと 12 × 12（櫓の表の
+-- 場所は 12 × 12 で二の丸門の線の石垣に食い込まないよう決めてある。Heiki.luau）・高さ約 34 へ縮める。隅櫓の部品は yaw だけ
+-- （90 度刻み）なので、水平と縦を別の倍率で縮めても形が崩れない（検査が確かめる）
+OkimonoMitame.YAGURA_YOKO = 0.5
+OkimonoMitame.YAGURA_TATE = 0.75
+local function sumiyagura(k: Kumi, sugata: string): { [string]: Fushi }
+	local moto = kumiOf()
+	D.sumiyagura(D.wakuOf(moto, KARADA, 0, 0, 0), false, false, 0)
+	local yoko, tate = OkimonoMitame.YAGURA_YOKO, OkimonoMitame.YAGURA_TATE
+	for _, buhin in moto.list do
+		buhin.x, buhin.z, buhin.y = marume(buhin.x * yoko), marume(buhin.z * yoko), marume(buhin.y * tate)
+		buhin.sx, buhin.sz, buhin.sy = marume(buhin.sx * yoko), marume(buhin.sz * yoko), marume(buhin.sy * tate)
+	end
+	if sugata ~= "Kuzureta" then
+		table.move(moto.list, 1, #moto.list, 1, k.list)
+		return {}
+	end
+	-- 崩れた後: 石垣の根だけが残り、その上と周りに瓦礫、傾いた屋根が載る（前の灰箱の「低い残骸と傾いた屋根」と同じ決まり）
+	local ne = moto.list[1]
+	table.insert(k.list, ne)
+	local rand = ransu(31)
+	for i = 1, 8 do
+		local kaku = (i + rand()) / 8 * math.pi * 2
+		-- 奇数は石垣の上、偶数は石垣の外の地面
+		local ue = i % 2 == 1
+		local r = if ue then 1 + rand() * 3 else 6.4 + rand() * 0.8
+		local sy = 1 + rand() * 1.4
+		local shikkui = i % 4 < 2
+		D.oku(
+			k,
+			KARADA,
+			"Gareki",
+			math.cos(kaku) * r,
+			(if ue then ne.sy else 0) + sy / 2,
+			math.sin(kaku) * r,
+			2 + rand() * 1.6,
+			sy,
+			1.5 + rand() * 1.5,
+			if shikkui then kuraku(SHIKKUI) else KI_KOI,
+			if shikkui then "Plaster" else "Wood",
+			{ yaw = math.floor(rand() * 90), roll = math.floor(rand() * 20 - 10) }
+		)
+	end
+	local yane: { Buhin } = {}
+	local shita = math.huge
+	for _, buhin in moto.list do
+		if string.sub(buhin.name, 1, 4) == "Yane" then
+			table.insert(yane, buhin)
+			shita = math.min(shita, (Iga2ShinShiro.takasaOf(buhin)))
+		end
+	end
+	for _, buhin in yane do
+		buhin.y -= shita
+	end
+	for _, buhin in OkimonoMitame.mawasu(yane, 0, 24, -18, 1.5, ne.sy + 1, 1) do
+		table.insert(k.list, buhin)
+	end
+	return {}
+end
+
+-- 落石の罠の置物。2 組の合掌と梁の木組みの棚に岩を載せ、杭へ綱で留める
+local function rakuseki(k: Kumi, _sugata: string): { [string]: Fushi }
+	for _, muki in { -1, 1 } do
+		bo(k, KARADA, "Gassho", muki * 2.4, 0, -2, muki * 2.4, 3.4, 0, 0.5, KI, "Wood")
+		bo(k, KARADA, "Gassho", muki * 2.4, 0, 2, muki * 2.4, 3.4, 0, 0.5, KI, "Wood")
+		hako(k, KARADA, "Kui", muki * 1.6, 0, -2.7, 0.4, 1.2, 0.4, KI_KOI, "Wood")
+		bo(k, KARADA, "Tsuna", muki * 1.6, 1.1, -2.7, muki * 1.2, 3.2, -0.6, 0.18, NAWA, "Fabric")
+	end
+	maru(k, KARADA, "Hari", 0, 3.4, 0, 5.6, 0.5, "X", KI_KOI, "Wood")
+	D.oku(k, KARADA, "Tana", 0, 2.3, 0.2, 4.4, 0.3, 3.4, KI, "WoodPlanks", { pitch = -12 })
+	tama(k, KARADA, "Iwa", -1.2, 3.7, 0.3, 2.4, ISHI, "Slate")
+	tama(k, KARADA, "Iwa", 1.1, 3.5, 0.6, 2, ISHI, "Slate")
+	tama(k, KARADA, "Iwa", 0.1, 5, 0.4, 1.8, ISHI, "Slate")
+	return {}
+end
+
+-- 油の沢の罠の置物。台に油壺を 3 つ並べ、足もとに油がこぼれている
+local function aburaTsubo(k: Kumi, _sugata: string): { [string]: Fushi }
+	hako(k, KARADA, "Dai", 0, 1.5, 0, 4.8, 0.35, 2.4, KI, "WoodPlanks")
+	for _, muki in { -1, 1 } do
+		for _, mae in { -1, 1 } do
+			hako(k, KARADA, "Ashi", muki * 2.1, 0, mae * 0.9, 0.4, 1.5, 0.4, KI_KOI, "Wood")
+		end
+	end
+	for _, x in { -1.5, 0, 1.5 } do
+		maru(k, KARADA, "Tsubo", x, 2.6, 0, 1.5, 1.3, "Y", TSUBO, "Slate")
+		tama(k, KARADA, "Kata", x, 3.35, 0, 1.1, TSUBO, "Slate")
+		maru(k, KARADA, "Futa", x, 3.95, 0, 0.2, 0.7, "Y", KI, "Wood")
+	end
+	maru(k, KARADA, "Abura", 0.6, 0.06, -2, 0.12, 2.6, "Y", ABURA, "SmoothPlastic")
+	return {}
+end
+
+-- 火の堀の罠の置物。3 本脚の篝（鉄の籠に薪と炎）と、足もとの薪
+local function kagari(k: Kumi, _sugata: string): { [string]: Fushi }
+	for i = 0, 2 do
+		local kaku = math.rad(i * 120 + 90)
+		local c, s = math.cos(kaku), math.sin(kaku)
+		bo(k, KARADA, "Ashi", 1.7 * c, 0, 1.7 * s, -0.5 * c, 3.3, -0.5 * s, 0.3, TETSU, "Metal")
+		maru(k, KARADA, "Maki", 0.4 * c, 4.2, 0.4 * s, 1.6, 0.4, if i == 1 then "X" else "Z", KI_KOI, "Wood")
+		local tsumi = if i == 2 then 0.4 else 0
+		maru(k, KARADA, "Takigi", 2.3, 0.25 + tsumi, -0.3 + (i % 2) * 0.5, 1.8, 0.45, "X", KI, "Wood")
+	end
+	maru(k, KARADA, "Kago", 0, 3.5, 0, 1, 2.1, "Y", TETSU, "Metal")
+	maru(k, KARADA, "Wa", 0, 4.05, 0, 0.15, 2.3, "Y", TETSU, "Metal")
+	tama(k, KARADA, "Hi", 0, 4.7, 0, 1.2, HI, "Neon", { honoo = { okisa = 1.2, kemuri = false } })
+	return {}
+end
+
+-- 爆破罠の置物。火薬樽 3 つと、地面を這う導火線（先に火花）
+local function kayakuTaru(k: Kumi, _sugata: string): { [string]: Fushi }
+	for _, ten in { { -1.1, 0.4 }, { 1.1, 0.2 }, { 0, -1.4 } } do
+		maru(k, KARADA, "Taru", ten[1], 1.15, ten[2], 2.3, 1.9, "Y", KI, "WoodPlanks")
+		maru(k, KARADA, "Taga", ten[1], 0.5, ten[2], 0.2, 2, "Y", TETSU, "Metal")
+		maru(k, KARADA, "Taga", ten[1], 1.8, ten[2], 0.2, 2, "Y", TETSU, "Metal")
+	end
+	hako(k, KARADA, "Fuda", -1.1, 2.3, 0.4, 1.2, 0.08, 1.2, AKA, "Fabric")
+	bo(k, KARADA, "Dokasen", 0, 0.12, -2.3, 1.5, 0.12, -2.8, 0.15, NAWA, "Fabric")
+	bo(k, KARADA, "Dokasen", 1.5, 0.12, -2.8, 2.5, 0.12, -1.6, 0.15, NAWA, "Fabric")
+	tama(k, KARADA, "Hibana", 2.5, 0.25, -1.6, 0.4, HI, "Neon")
+	return {}
+end
+
 --------------------------------------------------------------------------------------------------------------------
 -- 種類の表
 --------------------------------------------------------------------------------------------------------------------
@@ -551,9 +741,18 @@ local KUMU: { [string]: (k: Kumi, sugata: string) -> { [string]: Fushi } } = {
 	Tosekiki = tosekiki,
 	Hiyadai = hiyadai,
 	Seiro = seiro,
+	Sumiyagura = sumiyagura,
+	Rakuseki = rakuseki,
+	AburaTsubo = aburaTsubo,
+	Kagari = kagari,
+	KayakuTaru = kayakuTaru,
 }
 
 local HEIKI_SUGATA = { Mamoru = KAMAE, Hataraita = ATO, Kowasareta = ZANGAI }
+-- 罠の置物（#304）: 掛かっている間は立った形、外れている・発動した後は倒れて崩れた形（残骸）。倒れる変わり目に小さな土煙
+local WANA_SUGATA = { Kakatte = ATO, Hazure = ZANGAI }
+local WANA_ICHIDO: Ichido =
+	{ mae = "Kakatte", ato = "Hazure", kemuri = { { toki = 0, x = 0, y = 1.5, z = 0, kazu = 8, okisa = 2 } } }
 
 local TEIGI: { [string]: Teigi } = {
 	-- 衝車: 丸太が門を打つ（打つたびに前へ土煙）
@@ -626,6 +825,24 @@ local TEIGI: { [string]: Teigi } = {
 		nerai = "Mon",
 		ichido = { mae = "Mamoru", ato = "Hataraita", tobu = YA, kemuri = {} },
 	},
+	-- 櫓（#304）: 立っている姿と、崩れた後の姿。崩れる変わり目（投石機の石が着く時。Config の Okure だけ待つ）に土煙
+	Sumiyagura = {
+		shurui = "Sumiyagura",
+		sugata = { Tatsu = "Tatsu", Kuzureta = "Kuzureta" },
+		ichido = {
+			mae = "Tatsu",
+			ato = "Kuzureta",
+			kemuri = {
+				{ toki = 0, x = 0, y = 16, z = 0, kazu = 30, okisa = 7 },
+				{ toki = 0.3, x = 0, y = 6, z = 0, kazu = 30, okisa = 8 },
+				{ toki = 0.7, x = 0, y = 2, z = 0, kazu = 20, okisa = 6 },
+			},
+		},
+	},
+	Rakuseki = { shurui = "Rakuseki", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
+	AburaTsubo = { shurui = "AburaTsubo", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
+	Kagari = { shurui = "Kagari", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
+	KayakuTaru = { shurui = "KayakuTaru", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
 }
 
 OkimonoMitame.definitions = TEIGI
