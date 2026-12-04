@@ -175,9 +175,9 @@ local HASHIRA_AKARI = 0.8
 -- カメラから見て操作キャラの手前に重なる柱（dogu.temaeOf）は、さらに透かす。重なりきった時の外の柱と芯の透明度と、
 -- 重なりを見る幅に足す体の幅の半分。締めの火の粉と煙も、手前に重なる時は減らす（HASHIRA_TEMAE_KONA は残す割合）
 local HASHIRA_TEMAE_SOTO = 0.96
-local HASHIRA_TEMAE_SHIN = 0.78
+local HASHIRA_TEMAE_SHIN = 0.9
 local HASHIRA_TEMAE_KARADA = 1.6
-local HASHIRA_TEMAE_KONA = 0.25
+local HASHIRA_TEMAE_KONA = 0.15
 
 -- 火柱を立てる。TATSU 秒で立ち上がり、揺らぎながら細って Nokori 秒で消える。akari なら芯に明かりを付ける
 local function hibashira(dogu: Dogu, def: Def, list: { Hashira }, akari: boolean)
