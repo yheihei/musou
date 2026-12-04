@@ -178,7 +178,7 @@ local function tsubuteWoKesu(list: { Tsubute })
 end
 
 -- 剛拳: 拳の先から前へ飛ぶ拳圧の輪と芯の光
-local function kenatsu(dogu: Dogu, bamen: Bamen)
+local function kenatsu(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 	local def = bamen.def
 	local muki, _ = mukiOf(bamen.root)
 	local here = bamen.root.Position
@@ -228,7 +228,7 @@ local function kenatsu(dogu: Dogu, bamen: Bamen)
 end
 
 -- 返し拳: 体の左から右へ走る横の弧と、弧の先を走る拳の光の玉
-local function kenko(dogu: Dogu, bamen: Bamen)
+local function kenko(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 	local def = bamen.def
 	local muki, _ = mukiOf(bamen.root)
 	local here = bamen.root.Position
@@ -270,7 +270,7 @@ local function kenko(dogu: Dogu, bamen: Bamen)
 end
 
 -- 叩き割り: 叩いた所から前へ走る地割れの線と、跳ね上がる土のつぶて、叩いた所の輪
-local function jiware(dogu: Dogu, bamen: Bamen)
+local function jiware(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 	local def = bamen.def
 	local muki, migi = mukiOf(bamen.root)
 	local here = bamen.root.Position
@@ -417,7 +417,7 @@ local function jihibikiTame(dogu: Dogu, bamen: Bamen)
 end
 
 -- 地響き: 足元から放射に走る地割れの線と、線の上で跳ねる土のつぶて、足元の閃き
-local function jihibiki(dogu: Dogu, bamen: Bamen)
+local function jihibiki(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 	local def = bamen.def
 	local here = bamen.root.Position
 	local jimen = Vector3.new(here.X, bamen.ashimoto + JIMEN_UKI, here.Z)

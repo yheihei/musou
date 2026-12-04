@@ -13,14 +13,16 @@ from hito_clips import furi_no_karada, furi_no_kagi, kamae
 
 # 手の向き（指の向き, 掌の向く向き）。o 外・u 上・f 前
 SAGE = ((0, -1, 0.25), (0, -0.25, -1))  # 下げた拳（指は下、甲を前へ。ゴリラの立ち姿）
-TSUKI = ((0, 0, 1), (0, -1, 0))  # 前へ突く拳（甲を上へ）
-HIKI = ((0, 0.1, 1), (-1, 0, 0))  # 脇へ引いた拳（甲を外へ）
 KUMU = ((-0.35, 1, 0), (-1, -0.3, 0))  # 頭の上で組んだ拳（指は上、掌を内へ）
 TATAKU = ((0, -1, 0.2), (-1, 0, 0))  # 地面へ叩きつける拳（指は下、掌を内へ）
-MUNE = ((-1, 0.25, 0.1), (0, 0, -1))  # 胸を叩く拳（指は内、掌を胸へ）
 KAKAGE = ((0.2, 1, 0), (0, 0, 1))  # 掲げた拳（指は上、掌を前へ）
 KAGI = ((-0.8, 0, 0.6), (0, -1, 0))  # 横から振る拳（指は内と前、甲を上へ）
 JIMEN = ((0, -1, 0.15), (0, -0.15, -1))  # 地面についた拳（指は下、甲を前へ）
+
+
+def massugu(o, u, f):
+    """腕の向き（肩から手首。o 外・u 上・f 前）へ真っすぐ向けた拳（甲は上）。手首を横へ折らない"""
+    return ((o, u, f), (0, -1, 0))
 
 
 def konga(h):
@@ -33,8 +35,11 @@ def konga(h):
         lgo=0.14, rgo=0.14, lgy=18, rgy=18,
     ), r=SAGE, l=SAGE)
     # 脇へ引いた拳（引き手）。肘は後ろへ
-    hiki_r = dict(ro=0.3, ru=-0.5, rf=-0.12, relb=30, relbz=1.4)
-    hiki_l = dict(lo=0.3, lu=-0.5, lf=-0.12, lelb=30, lelbz=1.4)
+    # 手は前腕の続きに握る（手首を折らない。rtw・ltw は前腕のねじりで、甲を外へ向ける）
+    hiki_r = dict(ro=0.3, ru=-0.5, rf=-0.12, relb=30, relbz=1.4, rtw=50, rwf=0, rws=0)
+    hiki_l = dict(lo=0.3, lu=-0.5, lf=-0.12, lelb=30, lelbz=1.4, ltw=50, lwf=0, lws=0)
+    # 耳の後ろへ引いた拳（前腕の続きに握り、掌を頭の側へ）
+    mimi_r = dict(rtw=90, rwf=10, rws=0)
 
     # ----- 通常 1 段目（KongaGoken。0.8 秒、0.45 で当たる）。剛拳 -----
     # 左手を前へ伸ばして狙い、右の拳を体の外から耳の後ろまで大きく引いて伸び上がり、左足を踏み込んで腰を返し、真っすぐ打ち抜く。
@@ -42,22 +47,22 @@ def konga(h):
     g_kaburi, g_ataru, g_nuki = furi_no_karada(tachi, 1, "l", fumu=0.32, shizumi=0.16, nobi=0.04)
     g_soto = M(P(
         tachi, hyaw=-14, cyaw=-22, hy=tachi["hy"] + 0.02, hz=-0.04, hpitch=4, cpitch=4,
-        ro=0.56, ru=-0.46, rf=-0.08, relb=20, relbz=1.0,
+        ro=0.56, ru=-0.46, rf=-0.08, relb=20, relbz=1.0, rtw=30, rwf=0, rws=0,
         lo=-0.02, lu=-0.4, lf=0.7, lelb=55, lelbz=0.0,
-    ), r=HIKI, l=TSUKI)
+    ), l=massugu(-0.02, -0.4, 0.7))
     g_kaburi = M(P(
         g_kaburi, cpitch=-2,
-        ro=0.5, ru=0.3, rf=-0.4, relb=30, relbz=1.2,
+        ro=0.5, ru=0.3, rf=-0.4, relb=30, relbz=1.2, **mimi_r,
         lo=-0.2, lu=0.0, lf=0.86, lelb=50, lelbz=0.0,
-    ), r=((0, 0.3, 1), (-1, 0, 0)), l=((0, 0.6, 0.8), (0, -0.8, 0.6)))
+    ), l=((0, 0.6, 0.8), (0, -0.8, 0.6)))
     g_ataru = M(P(
         g_ataru, hpitch=14, cpitch=8, cyaw=34,
         ro=-0.3, ru=0.02, rf=0.91, relb=70, relbz=0.0, **hiki_l,
-    ), r=TSUKI, l=HIKI)
+    ), r=massugu(-0.2, 0.02, 0.91))
     g_nuki = M(P(
         g_nuki, hpitch=16, cpitch=10,
         ro=-0.42, ru=-0.06, rf=0.85, relb=70, relbz=0.0, **hiki_l,
-    ), r=TSUKI, l=HIKI)
+    ), r=massugu(-0.3, -0.06, 0.85))
     goken = Clip("KongaGoken", 0.8, [
         K(0.0, tachi),
         K(0.1, g_soto),
@@ -72,21 +77,20 @@ def konga(h):
     # ----- 通常 2 段目（KongaKaeshi。0.75 秒、0.35 で当たる）。返し拳 -----
     # 打った体を右へ流して左の拳を外へ大きく引き、右足を踏み越えて腰を回し、横から水平に振り抜く。右の拳は顎の前に構える
     k_kaburi, k_ataru, k_nuki = furi_no_karada(tachi, -1, "r", fumu=0.28, shizumi=0.14, nobi=0.03)
-    kamae_r = dict(ro=0.1, ru=-0.25, rf=0.55, relb=50, relbz=0.2)
-    te_r = ((0, 0.8, 0.6), (-1, 0, 0))
+    kamae_r = dict(ro=0.1, ru=-0.25, rf=0.55, relb=50, relbz=0.2, rtw=60, rwf=0, rws=0)
     k_kaburi = M(P(
         k_kaburi, cpitch=4,
-        lo=0.84, lu=0.06, lf=-0.26, lelb=10, lelbz=1.0, **kamae_r,
-    ), l=((0.8, 0, 0.6), (0, -1, 0)), r=te_r)
+        lo=0.84, lu=0.06, lf=-0.26, lelb=10, lelbz=1.0, ltw=0, lwf=0, lws=0, **kamae_r,
+    ))
     k_ataru = M(P(
         k_ataru, hpitch=12, cpitch=8, cyaw=-30,
         lo=-0.3, lu=0.04, lf=0.84, lelb=88, lelbz=0.0, **kamae_r,
-    ), l=KAGI, r=te_r)
+    ), l=KAGI)
     k_nuki = M(P(
         k_nuki, hpitch=12, cpitch=8,
         lo=-0.78, lu=0.1, lf=0.36, lelb=30, lelbz=0.3,
-        ro=0.3, ru=-0.4, rf=0.3, relb=40, relbz=0.8,
-    ), l=((-1, 0, 0.1), (0, -1, 0)), r=te_r)
+        ro=0.3, ru=-0.4, rf=0.3, relb=40, relbz=0.8, rtw=60, rwf=0, rws=0,
+    ), l=massugu(-0.9, 0.1, 0.3))
     kaeshi = Clip(
         "KongaKaeshi", 0.75,
         furi_no_kagi(0.75, 0.35, tachi, k_kaburi, k_ataru, k_nuki, tame=dict(cyaw=52), nokoshi=dict(lu=0.14)),
@@ -137,10 +141,10 @@ def konga(h):
     # 拳を地面についたまま波を見送り、ゆっくり立つ
     j_haru = M(P(
         tachi, hy=-0.02, hpitch=-4, cpitch=-10, hdpitch=-14,
-        ro=0.0, ru=-0.1, rf=0.62, relb=85, relbz=0.2,
-        lo=0.0, lu=-0.1, lf=0.62, lelb=85, lelbz=0.2,
+        ro=0.0, ru=-0.1, rf=0.62, relb=85, relbz=0.2, rtw=60, rwf=15, rws=0,
+        lo=0.0, lu=-0.1, lf=0.62, lelb=85, lelbz=0.2, ltw=60, lwf=15, lws=0,
         lgo=0.2, rgo=0.2,
-    ), r=MUNE, l=MUNE)
+    ))
     j_keys = [K(0.0, tachi), K(0.22, j_haru)]
     # 0.3 から 0.1 秒おきに、右・左・右・左・右・左と胸を叩く（叩く手は胸へ、もう片方は前へ離す）
     for i in range(6):
@@ -150,9 +154,9 @@ def konga(h):
         j_keys.append(K(t, j_haru, cyaw=(-7 if migi else 7), hy=-0.02 + 0.012 * (i % 2), hdpitch=-14 - i, **utsu_te))
     j_mae = M(P(
         j_haru, hy=-0.04, hpitch=0, cpitch=-4, hdpitch=-14,
-        ro=0.2, ru=0.4, rf=0.72, relb=80, relbz=0.0,
-        lo=0.2, lu=0.4, lf=0.72, lelb=80, lelbz=0.0,
-    ), r=KAKAGE, l=KAKAGE)
+        ro=0.2, ru=0.4, rf=0.72, relb=80, relbz=0.0, rtw=0, rwf=-10, rws=0,
+        lo=0.2, lu=0.4, lf=0.72, lelb=80, lelbz=0.0, ltw=0, lwf=-10, lws=0,
+    ))
     j_kakage = M(P(
         tachi, hy=0.0, hz=-0.04, hpitch=-8, cpitch=-14, hdpitch=-18,
         ro=0.36, ru=0.9, rf=-0.04, relb=85, relbz=0.2,
@@ -192,31 +196,31 @@ def konga(h):
         tachi, hy=-0.5, hz=-0.04, hpitch=42, cpitch=34, hdpitch=-6, hyaw=-10, cyaw=-12,
         lo=-0.1, lu=-0.9, lf=0.28, lelb=40, lelbz=0.0,
         lgf=0.3, rgf=-0.34, rgp=48, lgo=0.16, rgo=0.16, **hiki_r,
-    ), l=JIMEN, r=HIKI)
+    ), l=JIMEN)
     s_migi = M(P(
         tachi, hy=-0.3, hz=0.1, hpitch=30, cpitch=18, hdpitch=-8, hyaw=6, cyaw=30,
         ro=-0.3, ru=-0.1, rf=0.9, relb=70, relbz=0.0,
         lgf=0.46, rgf=-0.44, rgp=50, lgo=0.1, rgo=0.1, **hiki_l,
-    ), r=TSUKI, l=HIKI)
+    ), r=massugu(-0.2, -0.1, 0.9))
     s_hidari = M(P(
         tachi, hy=-0.3, hz=0.1, hpitch=30, cpitch=18, hdpitch=-8, hyaw=-6, cyaw=-30,
         lo=-0.3, lu=-0.1, lf=0.9, lelb=70, lelbz=0.0,
         rgf=0.46, lgf=-0.44, lgp=50, lgo=0.1, rgo=0.1, **hiki_r,
-    ), l=TSUKI, r=HIKI)
+    ), l=massugu(-0.2, -0.1, 0.9))
     s_kaburi = M(P(
         s_hidari, cyaw=-44, hy=-0.26,
-        ro=0.52, ru=0.2, rf=-0.3, relb=30, relbz=1.2,
+        ro=0.52, ru=0.2, rf=-0.3, relb=30, relbz=1.2, **mimi_r,
         lo=-0.2, lu=-0.14, lf=0.8,
-    ), r=((0, 0.3, 1), (-1, 0, 0)), l=TSUKI)
+    ), l=massugu(-0.14, -0.14, 0.8))
     s_furu = M(P(
         tachi, hy=-0.26, hz=0.14, hpitch=22, cpitch=12, hdpitch=-4, hyaw=10, cyaw=40,
         ro=-0.34, ru=0.16, rf=0.86, relb=85, relbz=0.0,
         lgf=0.5, rgf=-0.42, rgp=50, lgo=0.12, rgo=0.12, **hiki_l,
-    ), r=((-0.5, 0.2, 0.85), (0, -1, 0)), l=HIKI)
+    ), r=((-0.5, 0.2, 0.85), (0, -1, 0)))
     s_nuki = M(P(
         s_furu, hy=-0.3, hpitch=24, hyaw=18, cyaw=62, hdyaw=-12,
         ro=-0.8, ru=-0.12, rf=0.38, relb=30, relbz=0.3,
-    ), r=((-1, -0.1, 0.1), (0, -1, 0)), l=HIKI)
+    ), r=massugu(-0.9, -0.1, 0.35))
     s_iki = M(P(
         tachi, hy=-0.2, hpitch=22, cpitch=18, hdpitch=10,
         ro=0.1, ru=-0.82, rf=0.34, lo=0.1, lu=-0.82, lf=0.34,
