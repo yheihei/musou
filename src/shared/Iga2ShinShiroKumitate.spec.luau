@@ -297,7 +297,7 @@ local function yoyakuOf(folder: any): { [string]: any }
 end
 
 test(
-	"伊賀2 の城は、ステージの定義から引いた部品の表で、前と同じ Folder に組み上がる（名前 Shiro・印 Iga2ShinShiro・版・部品 2935。#159）",
+	"伊賀2 の城は、ステージの定義から引いた部品の表で、前と同じ Folder に組み上がる（名前 Shiro・印 Iga2ShinShiro・版・部品 2936。#159）",
 	function()
 		-- ステージの定義の城の欄 → 登録簿 → 配置の構成 → 部品の並び（サーバーの KukakuService.tsukuruShiro と同じ引き方）
 		local hyo = ShiroHyo.get(Stages.shiroOf("Iga2Shin")) :: ShiroHyo.Hyo
@@ -306,26 +306,26 @@ test(
 		local folder, naiyo = Iga2ShinShiroKumitate.kumu(api, hyo, iga2, 0, 0, 0)
 		-- プレースに印つきの城が置いてある。名前か印が変わると、サーバーが無視するか 2 つ目を作る
 		expect(folder.Name).toBe("Shiro")
-		expect(folder:GetAttribute("Iga2ShinShiro")).toBe("2026-12-03.2")
-		-- 下の数は、kumu の出力から取った（版 2026-12-03.2。炎上の手直し #253。前の版 2026-11-27.1 は部品 2918・まとまり 189・
+		expect(folder:GetAttribute("Iga2ShinShiro")).toBe("2026-12-04.1")
+		-- 下の数は、kumu の出力から取った（版 2026-12-04.1。炎上の手直し #253。前の版 2026-11-27.1 は部品 2918・まとまり 189・
 		-- 明かり 62・炎 48・煙 15）。部品の表の版を上げたら、ここも取り直す
-		expect(folder:GetAttribute("Kazu")).toBe(2935)
+		expect(folder:GetAttribute("Kazu")).toBe(2936)
 		expect(folder:GetAttribute("Akari")).toBe(63)
 		expect(folder:GetAttribute("Honoo")).toBe(49)
-		expect(naiyo).toEqual({ buhin = 2935, matomari = 190, akari = 63, honoo = 49, kemuri = 12, tooku = 1 })
+		expect(naiyo).toEqual({ buhin = 2936, matomari = 190, akari = 63, honoo = 49, kemuri = 12, tooku = 1 })
 		local yoyaku = yoyakuOf(folder)
-		expect(yoyaku.kazu).toBe(2935)
+		expect(yoyaku.kazu).toBe(2936)
 		expect(yoyaku.matomari).toBe(190)
 		expect(yoyaku.kage).toBe(2298)
-		expect(yoyaku.namae).toBe(4148926663)
-		expect(yoyaku.iro).toBe(585574)
+		expect(yoyaku.namae).toBe(736508376)
+		expect(yoyaku.iro).toBe(585910)
 		local function chikaiGokei(a: { number }, b: { number })
 			for i = 1, 3 do
 				expect(math.abs(a[i] - b[i]) < 0.01).toBe(true)
 			end
 		end
-		chikaiGokei(yoyaku.ichi, { 32656.827, 60040.410, -501393.052 })
-		chikaiGokei(yoyaku.okisa, { 84505.196, 9617.486, 15905.884 })
+		chikaiGokei(yoyaku.ichi, { 32417.927, 60109.010, -501762.552 })
+		chikaiGokei(yoyaku.okisa, { 84517.796, 9618.086, 15857.884 })
 		expect(math.abs(yoyaku.toumei - 52.6) < 0.01).toBe(true)
 	end
 )

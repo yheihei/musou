@@ -47,12 +47,17 @@
 -- - 炎と明かりの数の上限は変えない。通常のカメラにほぼ写らない隅櫓（区画の東西の端。道から 136 スタッド以上。見積もりでは、
 --   通れる範囲のどこから正面に見ても高さ 0〜5.6 度）の火 4 つを外して回す
 
+-- - 天守の火の付け替え（2026-12-04。版 2026-12-04.1）。炎は光を足す描き方なので、白い壁の手前では写らない（Studio の実測。
+--   本陣の側の面に沿わせた前の版の火は、本陣からも道からも見分けられなかった）。上の重の屋根の火は動かさず、残りの 2 つを
+--   体の外の、暗い空を背にする所へ出して大きくする: 本陣へ入る道が来る側の脇（三重目の高さ。煙つき）と、その反対の側の
+--   本陣寄りの角（四重目の軒）。六の砦 → 七の砦の道は天守へまっすぐ向き、距離 150〜270 で HUD の文字より下に写る
+
 local Config = require("./Config")
 local MichiShoheki = require("./MichiShoheki")
 
 local Iga2ShinShiro = {}
 
-Iga2ShinShiro.VERSION = "2026-12-03.2"
+Iga2ShinShiro.VERSION = "2026-12-04.1"
 Iga2ShinShiro.STAGE = "Iga2Shin"
 Iga2ShinShiro.FOLDER = "Shiro"
 Iga2ShinShiro.MARK = "Iga2ShinShiro"
@@ -1782,7 +1787,7 @@ local function jouheki(k: Kumi)
 end
 
 -- 敵軍の本陣（一番北の本陣）。無ければ nil
-local function tekiHonjinOf(k: Kumi): Kyoten?
+local function tekiHonjinOf(k: Kumi): (Kyoten?, string?)
 	local honjinId: string? = nil
 	for _, id in k.ids do
 		if k.kosei.honjin[id] and k.kosei.gun[id] == "Tekigun" then
@@ -1792,7 +1797,7 @@ local function tekiHonjinOf(k: Kumi): Kyoten?
 			end
 		end
 	end
-	return if honjinId then k.kosei.kyoten[honjinId] else nil
+	return if honjinId then k.kosei.kyoten[honjinId] else nil, honjinId
 end
 
 -- 天守。敵軍の本陣（一番北の本陣）の西の、通路と拠点の外。置けなければ西へずらして探す
@@ -2430,11 +2435,12 @@ local MON_HI_NOKI_TAKASA = 7
 local MON_HI_NOKI_OKISA = 6
 local MON_HI_YANE_TAKASA = 22
 local MON_HI_YANE_OKISA = 8
--- 天守の本陣の側の面（一重目の屋根の軒のあたり）の火: 石垣の上からの高さ、面に沿った幅、大きさ。本陣の中心（距離約 72）
--- から、砦の柵の上と画面の上端の間（仰角 14〜19 度。高さ 26〜33）に炎の中心が入る高さ（Studio の実測 2026-12-03）
-local TENSHU_HI_TAKASA = 12
-local TENSHU_HI_HABA = 30
-local TENSHU_HI_OKISA = 6
+-- 天守の脇の火（体の外。暗い空を背にする）: 大きさ、道の来る側の脇の火（天守の中心からの本陣寄りのずれ・脇への出・石垣の上
+-- からの高さ）、反対の側の本陣寄りの角の火（中心からの出・石垣の上からの高さ）。六の砦 → 七の砦の道（距離 150〜270）から
+-- HUD の文字より下（高さ 8 + 距離 / 4.3）に炎の根元が写る高さ（Studio の実測 2026-12-04）
+local TENSHU_HI_OKISA = 9
+local TENSHU_HI_WAKI = { yori = 6, de = 23, takasa = 25 }
+local TENSHU_HI_KADO = { de = 21, takasa = 30 }
 -- 道の突き当たりの焼け落ちた建物: 柵に沿った幅、奥行き、柱の高さ、火の大きさ
 local SAKI_HABA = 34
 local SAKI_OKUYUKI = 10
@@ -2585,30 +2591,93 @@ local function enjo(k: Kumi)
 		end
 	end
 
-	-- 天守。煙の無い火（本陣と反対の側の重の脇で、本陣からは天守の体に隠れる）を、本陣の側の面の一重目の屋根の軒のあたりへ
-	-- 下ろして面に沿って広げる（石垣の上の縁に燃えさし）。上の重の火と煙は動かさない。煙は付けない（上の重の火を隠さない）
+	-- 天守。上の重の屋根の火（いちばん高い火。煙つき）は動かさない。残りの 2 つ（五重目の脇の煙つきの火と、本陣と反対の側の
+	-- 煙の無い火）を外し、体の外の空を背にする所へ大きくして出す（冒頭の「天守の火の付け替え」）。根元の軒に燃えさし
 	local tenshuX: number?, tenshuZ: number? = nil, nil
 	local tenshuUe = 0
+	local ichiban = -math.huge
 	for _, buhin in k.list do
-		if buhin.group == "Tenshu" and string.sub(buhin.name, 1, 8) == "Ishigaki" then
-			tenshuX, tenshuZ = buhin.x, buhin.z
-			tenshuUe = math.max(tenshuUe, buhin.y + buhin.sy / 2)
+		if buhin.group == "Tenshu" then
+			if string.sub(buhin.name, 1, 8) == "Ishigaki" then
+				tenshuX, tenshuZ = buhin.x, buhin.z
+				tenshuUe = math.max(tenshuUe, buhin.y + buhin.sy / 2)
+			end
+			if buhin.honoo then
+				ichiban = math.max(ichiban, buhin.y)
+			end
 		end
 	end
-	local honjin = tekiHonjinOf(k)
+	local honjin, honjinId = tekiHonjinOf(k)
 	if tenshuX and tenshuZ and honjin then
 		local hazushita = hiHazusu(k, "Tenshu", function(buhin)
-			return not (buhin.honoo :: Honoo).kemuri
+			return buhin.y < ichiban
 		end)
 		if hazushita > 0 then
+			-- 本陣へ入る道が来る側（南北）。道が無ければ南
+			local michi = 1
+			for _, suji in k.suji do
+				local mae: Ten? = nil
+				if suji.b == honjinId then
+					mae = suji.ten[#suji.ten - 1]
+				elseif suji.a == honjinId then
+					mae = suji.ten[2]
+				end
+				if mae and mae.x * (honjin.x - tenshuX) > honjin.x * (honjin.x - tenshuX) then
+					michi = if mae.z >= tenshuZ then 1 else -1
+				end
+			end
+			local higashi = if honjin.x >= tenshuX then 1 else -1
 			local w = wakuOf(k, "Tenshu", tenshuX, tenshuZ, 0, true)
-			local u = if honjin.x >= tenshuX then 28 else -28
-			hako(w, "Okibi", u, tenshuUe, 0, 2.4, 0.4, TENSHU_HI_HABA - 4, OKIBI, "Neon")
-			hiHiroku(w, u, tenshuUe + TENSHU_HI_TAKASA, 0, 2, TENSHU_HI_HABA, TENSHU_HI_OKISA, false, {
-				range = 60,
-				brightness = 2.4,
-				color = HI_AKARI,
-			})
+			local akari = { range = 60, brightness = 2.4, color = HI_AKARI }
+			local waki, kado = TENSHU_HI_WAKI, TENSHU_HI_KADO
+			hako(
+				w,
+				"Okibi",
+				higashi * waki.yori,
+				tenshuUe + waki.takasa - 3,
+				michi * (waki.de - 1),
+				12,
+				0.5,
+				3,
+				OKIBI,
+				"Neon"
+			)
+			hiHiroku(
+				w,
+				higashi * waki.yori,
+				tenshuUe + waki.takasa,
+				michi * waki.de,
+				1,
+				1,
+				TENSHU_HI_OKISA,
+				true,
+				akari
+			)
+			if hazushita > 1 then
+				hako(
+					w,
+					"Okibi",
+					higashi * (kado.de - 1.5),
+					tenshuUe + kado.takasa - 0.5,
+					-michi * (kado.de - 1.5),
+					4,
+					0.5,
+					4,
+					OKIBI,
+					"Neon"
+				)
+				hiHiroku(
+					w,
+					higashi * kado.de,
+					tenshuUe + kado.takasa,
+					-michi * kado.de,
+					1,
+					1,
+					TENSHU_HI_OKISA,
+					false,
+					akari
+				)
+			end
 		end
 	end
 

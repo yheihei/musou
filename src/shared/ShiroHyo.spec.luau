@@ -61,7 +61,7 @@ test(
 		expect(Iga2ShinShiro.MARK).toBe("Iga2ShinShiro")
 		-- 版は部品の並びを変えたら上げる（2026-12-03 の炎上の手直し #253）。サーバーは版を照らさない: プレースに区画があれば、
 		-- 置いてある城（前の版 2026-11-27.1 でも）をそのまま使い、警告も組み直しもしない。プレースの城は道具で置き直す
-		expect(Iga2ShinShiro.VERSION).toBe("2026-12-03.2")
+		expect(Iga2ShinShiro.VERSION).toBe("2026-12-04.1")
 	end
 )
 
