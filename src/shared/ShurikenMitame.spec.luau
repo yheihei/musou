@@ -60,8 +60,7 @@ test(
 		for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4" } do
 			expected[`Config.Kata.Kojin.{id}.Shurikenuchi.Hits.1`] = "Shuriken"
 		end
-		-- イズナの管狐の弾（#279）は、手裏剣のモデルを仮に飛ばす直線
-		expected["Config.Kata.Kojin.KariKogaBan4.IzunaKudagitsune.Hits.1"] = "Shuriken"
+		-- イズナの管狐の弾（#279）は、手裏剣ではなく狐火の光る玉を飛ばす（Kitsunebi。#293。下の検査）
 		-- 咲耶の投げの候補（#194 の試験用の型。手裏剣打ちの判定の借り物で、既定では出さない）
 		expected["Config.Kata.Kari.Kata.Sakuya.KariSakuyaNage.Hits.1"] = "Shuriken"
 		-- 咲耶の通常の 3 段（#194 の本人の試遊 2026-11-24。2 度目の出会いも同じ表）
@@ -328,3 +327,159 @@ test("手裏剣打ちの型は1枚投げ、手元から判定の直線の端へ�
 	expect(kasanaru.z).toBe(-1)
 	expect(zero).toBe(0)
 end)
+
+-- Config の中で見た目 Kitsunebi を持つ判定の場所を集める
+local function collectKitsunebi(value: any, path: string, found: { [string]: boolean })
+	if type(value) ~= "table" then
+		return
+	end
+	if value.Mitame == "Kitsunebi" then
+		found[path] = true
+	end
+	for key, child in value do
+		collectKitsunebi(child, `{path}.{key}`, found)
+	end
+end
+
+test("飛ぶ物の見た目は Shuriken と Kitsunebi で、回すのは手裏剣だけ（#293）", function()
+	expect(ShurikenMitame.tobuOf("Shuriken")).toBe(true)
+	expect(ShurikenMitame.tobuOf("Kitsunebi")).toBe(true)
+	expect(ShurikenMitame.mawaruOf("Shuriken")).toBe(true)
+	expect(ShurikenMitame.mawaruOf("Kitsunebi")).toBe(false)
+	for _, mitame in { "Kiseki", "Kemuri", "Shogeki", "Hankyu", "Funshutsu", "Hanafubuki", "Shiranai" } do
+		expect(ShurikenMitame.tobuOf(mitame)).toBe(false)
+		expect(ShurikenMitame.mawaruOf(mitame)).toBe(false)
+	end
+	expect(ShurikenMitame.tobuOf(nil)).toBe(false)
+	expect(ShurikenMitame.mawaruOf(nil)).toBe(false)
+	-- 手裏剣セットの手裏剣は見た目 Shuriken のまま届く
+	expect(ShurikenMitame.nageOf(SET.Attack[3])[1].mitame).toBe("Shuriken")
+end)
+
+test(
+	"見た目 Kitsunebi はイズナの管狐の弾の直線にだけ付き、0.3 秒おきに 3 発を狐火の玉で投げる（#293）",
+	function()
+		local found = {}
+		collectKitsunebi(Config, "Config", found)
+		expect(found).toEqual({ ["Config.Kata.Kojin.KariKogaBan4.IzunaKudagitsune.Hits.1"] = true })
+
+		local def = (Kata.get("IzunaKudagitsune", Config.Kata) :: Kata.Entry).def
+		-- 判定・秒・予兆は手裏剣のモデルを仮に飛ばしていたときのまま
+		expect(def.YobiDosa).toBe(1.2)
+		expect(def.Active).toBe(0.9)
+		expect(def.Hits[1].Shape).toEqual({ Kind = "Line", Length = 36, Width = 4, Speed = 70 })
+		expect(def.Hits[1].Repeat).toBe(3)
+		expect(def.Hits[1].Interval).toBe(0.3)
+
+		local nage = ShurikenMitame.nageOf(Kata.timelineOf(def, 1))
+		expect(#nage).toBe(3)
+		for index, item in nage do
+			expect(item.at).toBeNear(1.2 + (index - 1) * 0.3)
+			expect(item.yaw).toBe(0)
+			expect(item.length).toBe(36)
+			expect(item.speed).toBe(70)
+			expect(item.mitame).toBe("Kitsunebi")
+		end
+		local kazu, ma = ShurikenMitame.renshaOf(nage)
+		expect(kazu).toBe(3)
+		expect(ma).toBeNear(0.3)
+		-- 攻撃の速さで割っても数は同じで、間隔だけ縮む
+		local hayaiKazu, hayaiMa = ShurikenMitame.renshaOf(ShurikenMitame.nageOf(Kata.timelineOf(def, 1.5)))
+		expect(hayaiKazu).toBe(3)
+		expect(hayaiMa).toBeNear(0.2)
+
+		-- 玉の芯は判定の直線の太さより細く、包む玉は芯より大きい。尾と火の粉は飛ぶ間（長さ ÷ 速さ）より短く残る
+		local mitame = Config.Kata.Kitsunebi
+		expect(mitame.Shin > 0 and mitame.Shin < (def.Hits[1].Shape.Width :: number)).toBe(true)
+		expect(mitame.Soto > mitame.Shin).toBe(true)
+		expect(mitame.SotoTomei > 0 and mitame.SotoTomei < 1).toBe(true)
+		local tobu = ShurikenMitame.jikanOf(36, 70)
+		expect(mitame.O.Byo > 0 and mitame.O.Byo < tobu).toBe(true)
+		expect(mitame.O.Haba > 0 and mitame.O.Haba <= mitame.Soto).toBe(true)
+		expect(mitame.Kona.Jumyo[1] > 0 and mitame.Kona.Jumyo[1] <= mitame.Kona.Jumyo[2]).toBe(true)
+		expect(mitame.Kona.Jumyo[2] < tobu).toBe(true)
+		expect(mitame.Kona.Hayasa[1] <= mitame.Kona.Hayasa[2]).toBe(true)
+		expect(mitame.Kona.Rate > 0).toBe(true)
+		expect(mitame.Hikari.Akarusa > 0 and mitame.Hikari.Todoku > 0).toBe(true)
+		for _, iro in
+			{ mitame.ShinIro, mitame.SotoIro, mitame.Hikari.Iro, mitame.O.Iro, mitame.O.SakiIro, mitame.Kona.Iro }
+		do
+			expect(#iro).toBe(3)
+			-- 青白い（青が赤より強い）
+			expect(iro[3] >= iro[1]).toBe(true)
+		end
+	end
+)
+
+test(
+	"続けて投げる数と間隔は、初発と同じ向き・長さ・速さ・見た目で同じ間隔の発だけを数える（#293）",
+	function()
+		local function nageAt(at: number, yaw: number?, mitame: Config.Mitame?): ShurikenMitame.Nage
+			return { at = at, yaw = yaw or 0, length = 30, speed = 90, mitame = mitame or "Shuriken" }
+		end
+		local kara, karaMa = ShurikenMitame.renshaOf({})
+		expect(kara).toBe(0)
+		expect(karaMa).toBe(0)
+		-- 手裏剣打ちは 1 発で、間隔は 0
+		local uchi =
+			ShurikenMitame.nageOf(Kata.timelineOf((Kata.get("Shurikenuchi", Config.Kata) :: Kata.Entry).def, 1))
+		local hitotsu, hitotsuMa = ShurikenMitame.renshaOf(uchi)
+		expect(hitotsu).toBe(1)
+		expect(hitotsuMa).toBe(0)
+		-- 同じ時刻の扇（向きが違う）は 1 発と数える（今までどおり初発だけを描く）
+		local ogi = ShurikenMitame.renshaOf({ nageAt(1, -15), nageAt(1, 0), nageAt(1, 15) })
+		expect(ogi).toBe(1)
+		local onaji = ShurikenMitame.renshaOf({ nageAt(1), nageAt(1) })
+		expect(onaji).toBe(1)
+		-- 間隔が途中で変わったら、そこまで
+		local kawaru, kawaruMa = ShurikenMitame.renshaOf({ nageAt(1), nageAt(1.3), nageAt(1.6), nageAt(2.5) })
+		expect(kawaru).toBe(3)
+		expect(kawaruMa).toBeNear(0.3)
+		-- 見た目が途中で変わったら、そこまで
+		local mitame = ShurikenMitame.renshaOf({ nageAt(1), nageAt(1.3, 0, "Kitsunebi") })
+		expect(mitame).toBe(1)
+	end
+)
+
+test(
+	"発ごとの投げる時刻は初発から間隔ごとに並び、時刻の来た数を数えられる（#293）",
+	function()
+		expect(ShurikenMitame.kataHasshaOf(100, 3, 0.3)).toEqual({ 100, 100.3, 100.6 })
+		expect(ShurikenMitame.kataHasshaOf(100, 1, 0)).toEqual({ 100 })
+		-- 数が届いていない（0 以下）ときも初発は投げる
+		expect(ShurikenMitame.kataHasshaOf(100, 0, 0.3)).toEqual({ 100 })
+		expect(ShurikenMitame.sugitaOf(100, 3, 0.3, 99.9)).toBe(0)
+		expect(ShurikenMitame.sugitaOf(100, 3, 0.3, 100)).toBe(1)
+		expect(ShurikenMitame.sugitaOf(100, 3, 0.3, 100.45)).toBe(2)
+		expect(ShurikenMitame.sugitaOf(100, 3, 0.3, 105)).toBe(3)
+		expect(ShurikenMitame.sugitaOf(100, 1, 0, 99)).toBe(0)
+		expect(ShurikenMitame.sugitaOf(100, 1, 0, 100.1)).toBe(1)
+	end
+)
+
+test(
+	"型をやめたら投げなかった最初の発から後だけを取り消し、先に投げた発は残す（#293）",
+	function()
+		-- 1 発の型は今までどおり、投げる前なら投げる時刻を知らせ、投げた後は知らせない
+		expect(ShurikenMitame.yametaOf(100, 1, 0, 0)).toBe(100)
+		expect(ShurikenMitame.yametaOf(100, 1, 0, 1)).toBe(nil)
+		-- 3 発の型で 1 発投げた後にやめたら、2 発目の時刻を知らせる
+		expect(ShurikenMitame.yametaOf(100, 3, 0.3, 0)).toBe(100)
+		expect(ShurikenMitame.yametaOf(100, 3, 0.3, 1)).toBeNear(100.3)
+		expect(ShurikenMitame.yametaOf(100, 3, 0.3, 2)).toBeNear(100.6)
+		expect(ShurikenMitame.yametaOf(100, 3, 0.3, 3)).toBe(nil)
+		local yameta = ShurikenMitame.yametaOf(100, 3, 0.3, 1) :: number
+		local kesu = {}
+		for _, hassha in ShurikenMitame.kataHasshaOf(100, 3, 0.3) do
+			table.insert(kesu, ShurikenMitame.torikesuOf(100, hassha, yameta))
+		end
+		expect(kesu).toEqual({ false, true, true })
+		-- 1 発の型は、知らせと同じ時刻の 1 枚を消す
+		expect(ShurikenMitame.torikesuOf(100, 100, 100)).toBe(true)
+		-- 前の型で投げた発（もっと前の時刻）は消さない
+		expect(ShurikenMitame.torikesuOf(90, 90, yameta)).toBe(false)
+		-- やめた型の次に出した型（初発が知らせより後）の発は消さない
+		expect(ShurikenMitame.torikesuOf(100.9, 100.9, yameta)).toBe(false)
+		expect(ShurikenMitame.torikesuOf(100.9, 101.2, yameta)).toBe(false)
+	end
+)

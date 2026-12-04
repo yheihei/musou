@@ -46,6 +46,7 @@ local SettchiController = require(Controllers:WaitForChild("SettchiController"))
 local KusariController = require(Controllers:WaitForChild("KusariController"))
 local UgokiController = require(Controllers:WaitForChild("UgokiController"))
 local KyojinController = require(Controllers:WaitForChild("KyojinController"))
+local BunshinController = require(Controllers:WaitForChild("BunshinController"))
 local OmagatokiController = require(Controllers:WaitForChild("OmagatokiController"))
 local KeshikiController = require(Controllers:WaitForChild("KeshikiController"))
 local KisekiController = require(Controllers:WaitForChild("KisekiController"))
@@ -119,6 +120,8 @@ KusariController.start()
 -- 伊賀2 の 7 人の人物ごとの動きを骨に書く（#194。待機の姿と分銅の後に書く）
 UgokiController.start()
 KyojinController.start()
+-- 分身の出る型の間、将の体の写しを左右に並べる（#293。そのコマのモーションと人物ごとの動きが骨に書かれた後に写す）
+BunshinController.start()
 OmagatokiController.start()
 -- 出撃した区画の景色（空・光・霧・色・漂う粒）を、範囲の中にいる本人の画面にだけ当てる（伊賀1は夜明け前から朝日へ）
 KeshikiController.start()

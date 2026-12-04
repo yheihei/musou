@@ -18,6 +18,11 @@
 --   ActionStartedAt）が投げる時刻より後なら、サーバーは投げている（nagetaOf）
 -- - 上忍と首領の型の手裏剣（#108）は、投げた手元から判定の直線の端へ飛ぶ（kataMichiOf）。投げる時刻・向き・届く長さ・速さは
 --   個体の Attribute（KATA_NAGE_*。JoninKotaiService が型の始めに書く）で届く。行動の Attribute は個体に無い
+-- - 飛ぶ物は判定の Mitame で選ぶ（#293）。Shuriken は武器の手裏剣のモデル、Kitsunebi は狐火の光る玉（部品だけで組む。値は
+--   Config.luau の Kata 節の Kitsunebi）。位置と時刻の決め方は同じで、玉は回さない（tobuOf・mawaruOf）。型の飛ぶ物の Mitame も
+--   個体の Attribute（KATA_NAGE_MITAME）で届く
+-- - 続けて投げる型（判定の Repeat。イズナの管狐の弾の 3 発。#293）は、型の始めに初発の時刻・数・間隔を書き（renshaOf）、
+--   クライアントが全部の発の時刻を並べて待つ（kataHasshaOf）。サーバーが投げなかった発から後だけを取り消す（yametaOf・torikesuOf）
 
 local ActionState = require("./ActionState")
 local Config = require("./Config")
@@ -30,8 +35,19 @@ ShurikenMitame.KATA_NAGE_AT = "KataNageAt"
 ShurikenMitame.KATA_NAGE_MUKI = "KataNageMuki"
 ShurikenMitame.KATA_NAGE_NAGASA = "KataNageNagasa"
 ShurikenMitame.KATA_NAGE_HAYASA = "KataNageHayasa"
--- サーバーが投げなかった手裏剣の、投げるはずだった時刻。描いていれば消す
+-- サーバーが投げなかった手裏剣の、投げるはずだった時刻。描いていれば消す。続けて投げる型では、この時刻から後の発をすべて消す（#293）
 ShurikenMitame.KATA_NAGE_YAMETA = "KataNageYameta"
+-- 飛ぶ物の見た目（判定の Mitame）と、続けて投げる数と間隔（秒）。どれも KATA_NAGE_AT より前に書く（#293）
+ShurikenMitame.KATA_NAGE_MITAME = "KataNageMitame"
+ShurikenMitame.KATA_NAGE_KAZU = "KataNageKazu"
+ShurikenMitame.KATA_NAGE_MA = "KataNageMa"
+
+-- 判定の直線に沿って物を飛ばす見た目（Config.Mitame）と、飛ぶ物を縦の軸の周りに回すか（#293）。手裏剣は回し、狐火の玉は回さない
+-- （尾の向きがねじれる）
+local TOBU: { [string]: boolean } = { Shuriken = true, Kitsunebi = false }
+
+-- 取り消す時刻と投げる時刻を比べるときの、同じ時刻とみなす幅（秒）。続けて投げる間隔よりずっと短い
+local ONAJI_JIKOKU = 1e-3
 
 -- 投げる手裏剣1枚（判定1つ）
 export type Nage = {
@@ -42,6 +58,8 @@ export type Nage = {
 	-- 直線の長さ（スタッド）と飛ぶ速さ（スタッド/秒）
 	length: number,
 	speed: number,
+	-- 飛ぶ物の見た目（判定の Mitame。Shuriken か Kitsunebi。#293）
+	mitame: Config.Mitame,
 }
 
 -- 時刻 now の手裏剣の様子。Mada は投げる前、Tobu は飛んでいる間、Owari は飛び終えた後
@@ -84,19 +102,33 @@ function ShurikenMitame.kaitenOf(t: number): number
 	return math.rad(ShurikenMitame.KAITEN) * math.max(t, 0)
 end
 
--- タイムライン timeline（攻撃の速さで伸び縮みさせたもの）の中の、見た目 Shuriken の直線の判定を、投げる順に並べる。
+-- 見た目 mitame が、判定の直線に沿って物を飛ばす見た目か（Shuriken と Kitsunebi。#293）
+function ShurikenMitame.tobuOf(mitame: string?): boolean
+	return mitame ~= nil and TOBU[mitame] ~= nil
+end
+
+-- 見た目 mitame の飛ぶ物を、縦の軸の周りに回すか（手裏剣だけ。#293）
+function ShurikenMitame.mawaruOf(mitame: string?): boolean
+	return mitame ~= nil and TOBU[mitame] == true
+end
+
+-- タイムライン timeline（攻撃の速さで伸び縮みさせたもの）の中の、物を飛ばす見た目（tobuOf）の直線の判定を、投げる順に並べる。
 -- 繰り返す判定は回数だけ並べる（ActionState.hits）。同じ時刻の判定の並びは決めない。見た目の無い判定と直線でない判定は入れない
 function ShurikenMitame.nageOf(timeline: Config.ActionTimeline): { Nage }
 	local list: { Nage } = {}
 	for _, scheduled in ActionState.hits(timeline) do
 		local hit = scheduled.hit
-		if hit.Mitame == "Shuriken" then
+		local mitame = hit.Mitame
+		if mitame and ShurikenMitame.tobuOf(mitame) then
 			local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
 			if shape.kind == "Line" then
-				table.insert(
-					list,
-					{ at = scheduled.at, yaw = hit.Yaw or 0, length = shape.length, speed = shape.speed }
-				)
+				table.insert(list, {
+					at = scheduled.at,
+					yaw = hit.Yaw or 0,
+					length = shape.length,
+					speed = shape.speed,
+					mitame = mitame,
+				})
 			end
 		end
 	end
@@ -142,6 +174,68 @@ function ShurikenMitame.kataMichiOf(te: vector, moto: vector, muki: vector, naga
 		return muki, 0
 	end
 	return along / kyori, kyori
+end
+
+-- 上忍と首領の型が続けて投げる数と間隔（秒。#293）。投げる順の並び list（nageOf）の先頭から、初発と同じ向き・長さ・速さ・見た目で、
+-- 同じ間隔で続く発を数える（判定の Repeat と Interval）。1 発だけなら間隔は 0。並びが空なら 0
+function ShurikenMitame.renshaOf(list: { Nage }): (number, number)
+	local first = list[1]
+	if not first then
+		return 0, 0
+	end
+	local kazu, ma = 1, 0
+	for index = 2, #list do
+		local nage = list[index]
+		local aida = nage.at - list[index - 1].at
+		if
+			nage.yaw ~= first.yaw
+			or nage.length ~= first.length
+			or nage.speed ~= first.speed
+			or nage.mitame ~= first.mitame
+			or aida <= 0
+			or (index > 2 and math.abs(aida - ma) > ONAJI_JIKOKU)
+		then
+			break
+		end
+		kazu, ma = index, if index == 2 then aida else ma
+	end
+	return kazu, ma
+end
+
+-- 初発を投げるサーバーの時刻 at から、間隔 ma 秒で kazu 発を投げる型の、発ごとの投げる時刻（#293）。数が 1 より小さければ 1 発
+function ShurikenMitame.kataHasshaOf(at: number, kazu: number, ma: number): { number }
+	local list: { number } = {}
+	for index = 0, math.max(math.floor(kazu), 1) - 1 do
+		table.insert(list, at + index * math.max(ma, 0))
+	end
+	return list
+end
+
+-- 続けて投げる型の発のうち、時刻 now までに投げる時刻の来た数（#293。判定を出さない見た目だけの型で、投げた発を数える）
+function ShurikenMitame.sugitaOf(at: number, kazu: number, ma: number, now: number): number
+	local sugita = 0
+	for _, hassha in ShurikenMitame.kataHasshaOf(at, kazu, ma) do
+		if hassha <= now then
+			sugita += 1
+		end
+	end
+	return sugita
+end
+
+-- 型をやめたときに、サーバーが投げなかった最初の発の投げるはずだった時刻（KATA_NAGE_YAMETA に書く。#293）。nageta は投げた数。
+-- 全部投げていれば nil（取り消す発は無い）
+function ShurikenMitame.yametaOf(at: number, kazu: number, ma: number, nageta: number): number?
+	if nageta >= math.max(math.floor(kazu), 1) then
+		return nil
+	end
+	return at + math.max(nageta, 0) * math.max(ma, 0)
+end
+
+-- 初発の時刻が shohatsu の型の、投げる時刻 hassha の発を、取り消しの知らせ（KATA_NAGE_YAMETA の時刻 yameta）で消すか（#293）。
+-- 知らせの時刻から後の発を消し、先に投げた発は残す。知らせより後に初発を投げる型（やめた型の次に出した型。知らせは初発より前には
+-- ならない）の発は消さない
+function ShurikenMitame.torikesuOf(shohatsu: number, hassha: number, yameta: number): boolean
+	return shohatsu <= yameta + ONAJI_JIKOKU and hassha >= yameta - ONAJI_JIKOKU
 end
 
 return ShurikenMitame

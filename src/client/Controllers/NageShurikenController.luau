@@ -38,6 +38,15 @@
 --   型をやめたら消す）を見張り、その時刻に右手の関節の位置から判定の直線の端へ飛ばす（ShurikenMitame.kataMichiOf。壁に遮られる
 --   型は壁の手前の端まで）。手裏剣の Attribute の Waza は「Kata」で、Folder の Attribute の Kata に出した数を書く（Kaisu より前）。
 --   サーバーが投げなかったと知らせたら（KataNageYameta に投げるはずだった時刻）、待っていれば出さず、描いていれば消す（Torikeshi）
+-- - 飛ぶ物は判定の Mitame で選ぶ（#293。ShurikenMitame.tobuOf）。Shuriken は武器の手裏剣のモデル、Kitsunebi は狐火の光る玉で、
+--   青白い Neon の芯の玉を薄い光の玉で包み、PointLight・尾（Trail）・火の粉（ParticleEmitter）を付けたものをここで部品から組む
+--   （値は Config.luau の Kata 節の Kitsunebi。画像は使わない）。玉は回さず、派手な版の残光も引かない（自分の尾を引く）。
+--   玉の Model の名前は NageKitsunebi で、手裏剣と同じ Attribute に加えて Mitame を書き、Folder の Attribute の Kitsunebi に出した数を書く。
+--   プレイヤーの技の判定に付けても同じに飛ぶ。型の飛ぶ物の Mitame は個体の Attribute の KataNageMitame で届く
+-- - 続けて投げる型（#293。イズナの管狐の弾の 3 発）は、KataNageAt（初発の時刻）と KataNageKazu（数）・KataNageMa（間隔）から発ごとの
+--   時刻を並べて待ち（ShurikenMitame.kataHasshaOf）、それぞれの時刻に、そのときの向きと届く長さ（KataNageMuki・KataNageNagasa。
+--   狙いを追う型はサーバーが書き直す）で投げる。KataNageAt が消えたら待っている発を捨て、KataNageYameta の時刻から後の発だけを
+--   取り消す（ShurikenMitame.torikesuOf。先に投げた発はそのまま飛ぶ）
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -60,6 +69,10 @@ local NageShurikenController = {}
 local SHURIKEN_BUKI = "Shuriken"
 local DOKU_BUKI = "DokuShuriken"
 local SHURIKEN_NAME = "NageShuriken"
+-- 狐火の光る玉（#293）の Model と、芯の玉・包む玉の名前
+local KITSUNEBI_NAME = "NageKitsunebi"
+local KITSUNEBI_SHIN = "Shin"
+local KITSUNEBI_SOTO = "Soto"
 local FOLDER_NAME = "ShurikenMitame"
 -- 個体を置くフォルダ（JoninKotaiService.FOLDER）
 local KOTAI_FOLDER = "JoninKotai"
@@ -102,10 +115,22 @@ local container: Folder? = nil
 local lastHajime: { [Model]: number } = {}
 local machi: { Machi } = {}
 local tobi: { Tobi } = {}
-local kazu: { [string]: number } =
-	{ Kaisu = 0, Okurete = 0, Owatte = 0, Yameta = 0, Torikeshi = 0, Zanko = 0, ZankoShime = 0, Kata = 0 }
--- 手裏剣を投げる型を出している個体と、投げるサーバーの時刻（#108）
-local kataMachi: { [Model]: number } = {}
+local kazu: { [string]: number } = {
+	Kaisu = 0,
+	Okurete = 0,
+	Owatte = 0,
+	Yameta = 0,
+	Torikeshi = 0,
+	Zanko = 0,
+	ZankoShime = 0,
+	Kata = 0,
+	Kitsunebi = 0,
+}
+-- 手裏剣を投げる型を出している個体と、初発の時刻 shohatsu と、まだ投げていない発の投げるサーバーの時刻 list
+-- （#108。続けて投げる型は発の数だけ並ぶ。#293）
+local kataMachi: { [Model]: { shohatsu: number, list: { number } } } = {}
+-- 狐火の光る玉の写す元（1回だけ組み、投げるたびに写す。#293）
+local kitsunebi: Model? = nil
 
 local function folderOf(): Folder
 	local folder = container
@@ -159,6 +184,90 @@ local function genkeiOf(bukiId: string): Model?
 	model:ScaleTo(ShurikenMitame.OKISA)
 	genkei[bukiId] = model
 	return model
+end
+
+local function iroOf(rgb: { number }): Color3
+	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
+
+-- 狐火の玉を1つ作る。光る材質の球で、固定して当たり判定・接触・空間クエリ・影から外す
+local function tamaOf(name: string, chokkei: number, iro: Color3, tomei: number): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Shape = Enum.PartType.Ball
+	part.Size = Vector3.one * chokkei
+	part.Material = Enum.Material.Neon
+	part.Color = iro
+	part.Transparency = tomei
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	return part
+end
+
+-- 狐火の光る玉の写す元（#293）。青白い芯の玉を薄い光の玉で包み、芯に光（PointLight）と、上下の Attachment をつなぐ尾（Trail）と、
+-- 後ろへこぼれる火の粉（ParticleEmitter。粒の絵は標準のまま）を付ける。値は Config.luau の Kata 節の Kitsunebi
+local function kitsunebiOf(): Model
+	local cached = kitsunebi
+	if cached then
+		return cached
+	end
+	local def = Config.Kata.Kitsunebi
+	local model = Instance.new("Model")
+	model.Name = KITSUNEBI_NAME
+	local shin = tamaOf(KITSUNEBI_SHIN, def.Shin, iroOf(def.ShinIro), 0)
+	local soto = tamaOf(KITSUNEBI_SOTO, def.Soto, iroOf(def.SotoIro), def.SotoTomei)
+	local hikari = Instance.new("PointLight")
+	hikari.Color = iroOf(def.Hikari.Iro)
+	hikari.Brightness = def.Hikari.Akarusa
+	hikari.Range = def.Hikari.Todoku
+	hikari.Shadows = false
+	hikari.Parent = shin
+	local ue = Instance.new("Attachment")
+	ue.Name = "OUe"
+	ue.Position = Vector3.new(0, def.O.Haba / 2, 0)
+	ue.Parent = shin
+	local shita = Instance.new("Attachment")
+	shita.Name = "OShita"
+	shita.Position = Vector3.new(0, -def.O.Haba / 2, 0)
+	shita.Parent = shin
+	local o = Instance.new("Trail")
+	o.Attachment0 = ue
+	o.Attachment1 = shita
+	o.Lifetime = def.O.Byo
+	o.Color = ColorSequence.new(iroOf(def.O.Iro), iroOf(def.O.SakiIro))
+	o.Transparency = NumberSequence.new(def.O.Tomei, 1)
+	o.WidthScale = NumberSequence.new(1, 0)
+	o.LightEmission = 1
+	o.LightInfluence = 0
+	o.FaceCamera = true
+	o.Parent = shin
+	local kona = Instance.new("ParticleEmitter")
+	kona.Rate = def.Kona.Rate
+	kona.Lifetime = NumberRange.new(def.Kona.Jumyo[1], def.Kona.Jumyo[2])
+	kona.Speed = NumberRange.new(def.Kona.Hayasa[1], def.Kona.Hayasa[2])
+	kona.SpreadAngle = Vector2.new(180, 180)
+	kona.Size = NumberSequence.new(def.Kona.Okisa, 0)
+	kona.Color = ColorSequence.new(iroOf(def.Kona.Iro))
+	kona.Transparency = NumberSequence.new(def.Kona.Tomei, 1)
+	kona.LightEmission = 1
+	kona.LightInfluence = 0
+	kona.Parent = shin
+	shin.Parent = model
+	soto.Parent = model
+	model.PrimaryPart = shin
+	kitsunebi = model
+	return model
+end
+
+-- 見た目 mitame の飛ぶ物の写す元（#293）。狐火は部品から組んだ玉、ほかは武器 bukiId の手裏剣のモデル（無ければ nil）
+local function motoOf(mitame: string, bukiId: string): Model?
+	if mitame == "Kitsunebi" then
+		return kitsunebiOf()
+	end
+	return genkeiOf(bukiId)
 end
 
 -- キャラクターの ID。見た目を当てた後はキャラクターの Attribute に、その前は Player の Attribute にある
@@ -231,6 +340,8 @@ type TobasuArgs = {
 	keika: number,
 	shime: boolean,
 	doku: boolean,
+	-- 飛ぶ物の見た目（判定の Mitame。#293）
+	mitame: string,
 }
 
 -- 手裏剣を写して、投げてからの秒の所へ置き、飛んでいる手裏剣に加える。写した手裏剣と、残光を引いたかを返す
@@ -240,10 +351,12 @@ local function tobasu(args: TobasuArgs): (Model, boolean)
 	local position, forward = args.position, args.forward
 	local facing = CFrame.lookAt(position, position + forward)
 	local length, speed = args.length, args.speed
-	-- 派手な版なら、飛ぶ向きの分かる短い残光を引く（投げるときに決める）
+	-- 手裏剣は回し、狐火の玉は回さない（尾がねじれる。#293）
+	local mawaru = ShurikenMitame.mawaruOf(args.mitame)
+	-- 派手な版なら、飛ぶ向きの分かる短い残光を引く（投げるときに決める）。狐火の玉は自分の尾を引くので引かない
 	local zankoNagasa = 0
 	local dai: BasePart?, ato: Attachment? = nil, nil
-	if HibanaHade.hadeOf(workspace:GetAttribute(HibanaHade.ATTRIBUTE)) then
+	if mawaru and HibanaHade.hadeOf(workspace:GetAttribute(HibanaHade.ATTRIBUTE)) then
 		local def = Config.HibanaHade.Zanko
 		zankoNagasa = if args.shime then def.ShimeNagasa else def.Nagasa
 		dai, ato = zankoOf(model, args.shime, args.doku)
@@ -251,7 +364,7 @@ local function tobasu(args: TobasuArgs): (Model, boolean)
 	local function place(t: number)
 		local kyori = ShurikenMitame.kyoriOf(length, speed, t)
 		local moved = facing + forward * kyori
-		model:PivotTo(moved * CFrame.Angles(0, ShurikenMitame.kaitenOf(t), 0) * SHURIKEN_FLAT)
+		model:PivotTo(if mawaru then moved * CFrame.Angles(0, ShurikenMitame.kaitenOf(t), 0) * SHURIKEN_FLAT else moved)
 		-- 残光の台は回さず、手裏剣の位置で飛ぶ向き（-Z）へ向け、後ろの端を投げた所の手前までの後ろ（+Z）へ置く
 		if dai and ato then
 			dai.CFrame = moved
@@ -266,6 +379,10 @@ local function tobasu(args: TobasuArgs): (Model, boolean)
 	model:SetAttribute("Kyori", ShurikenMitame.kyoriOf(length, speed, keika))
 	model:SetAttribute("Zanko", zankoNagasa)
 	model:SetAttribute("Shime", args.shime)
+	model:SetAttribute("Mitame", args.mitame)
+	if args.mitame == "Kitsunebi" then
+		count("Kitsunebi")
+	end
 	model.Parent = folderOf()
 	local seconds = ShurikenMitame.jikanOf(length, speed)
 	-- 動かすのが止まっても、残りの飛ぶ秒で消す
@@ -297,7 +414,7 @@ local function nageru(item: Machi, now: number)
 		count("Owatte")
 		return
 	end
-	local source = genkeiOf(item.buki)
+	local source = motoOf(nage.mitame, item.buki)
 	if not source then
 		return
 	end
@@ -319,6 +436,7 @@ local function nageru(item: Machi, now: number)
 		keika = keika,
 		shime = item.shime,
 		doku = item.buki == DOKU_BUKI,
+		mitame = nage.mitame,
 	})
 	model:SetAttribute("Waza", item.waza)
 	model:SetAttribute("Okurete", item.okurete)
@@ -357,8 +475,9 @@ local function teOf(kotai: Model, root: BasePart): Vector3
 	return root.Position
 end
 
--- 型を出している個体 kotai の手裏剣を、時刻 now に手元から判定の直線の端へ投げる。型をやめていれば Attribute が消えて呼ばれない（#108）
-local function kataNageru(kotai: Model, hassha: number, now: number)
+-- 型を出している個体 kotai の手裏剣を、時刻 now に手元から判定の直線の端へ投げる。型をやめていれば Attribute が消えて呼ばれない（#108）。
+-- shohatsu はその型の初発の時刻（続けて投げる型の発をまとめて見分ける。#293）
+local function kataNageru(kotai: Model, shohatsu: number, hassha: number, now: number)
 	local root = kotai:FindFirstChild("HumanoidRootPart")
 	local muki = kotai:GetAttribute(ShurikenMitame.KATA_NAGE_MUKI)
 	local nagasa = numberAttribute(kotai, ShurikenMitame.KATA_NAGE_NAGASA)
@@ -369,7 +488,10 @@ local function kataNageru(kotai: Model, hassha: number, now: number)
 	local te = teOf(kotai, root)
 	local forward, kyori = ShurikenMitame.kataMichiOf(te :: any, root.Position :: any, muki :: any, nagasa)
 	local jotai, keika = ShurikenMitame.jotaiOf(hassha, now, kyori, hayasa)
-	local source = genkeiOf(SHURIKEN_BUKI)
+	-- 飛ぶ物は型の判定の Mitame で選ぶ（#293）。届いていないか知らない値なら手裏剣
+	local todoita = kotai:GetAttribute(ShurikenMitame.KATA_NAGE_MITAME)
+	local mitame = if type(todoita) == "string" and ShurikenMitame.tobuOf(todoita) then todoita else "Shuriken"
+	local source = motoOf(mitame, SHURIKEN_BUKI)
 	if jotai == "Owari" or not source then
 		return
 	end
@@ -380,11 +502,12 @@ local function kataNageru(kotai: Model, hassha: number, now: number)
 		forward = forward :: any,
 		length = kyori,
 		speed = hayasa,
-		hajime = hassha,
+		hajime = shohatsu,
 		hassha = hassha,
 		keika = keika,
 		shime = false,
 		doku = false,
+		mitame = mitame,
 	})
 	model:SetAttribute("Waza", "Kata")
 	if zanko then
@@ -503,13 +626,24 @@ local function update()
 		machi = nokori
 	end
 
-	-- 型の手裏剣を、投げる時刻になった個体の手元から投げる
-	for kotai, hassha in kataMachi do
+	-- 型の手裏剣を、投げる時刻になった個体の手元から投げる。続けて投げる型は、時刻の来た発だけを投げて残りを待たせる（#293）
+	for kotai, item in kataMachi do
 		if kotai.Parent == nil then
 			kataMachi[kotai] = nil
-		elseif now >= hassha then
-			kataMachi[kotai] = nil
-			kataNageru(kotai, hassha, now)
+		elseif now >= item.list[1] then
+			local nokori: { number } = {}
+			for _, hassha in item.list do
+				if now >= hassha then
+					kataNageru(kotai, item.shohatsu, hassha, now)
+				else
+					table.insert(nokori, hassha)
+				end
+			end
+			if #nokori > 0 then
+				item.list = nokori
+			else
+				kataMachi[kotai] = nil
+			end
 		end
 	end
 
@@ -531,13 +665,29 @@ local function update()
 	end
 end
 
--- サーバーが投げなかった個体 kotai の、投げるはずだった時刻 hassha の手裏剣を、待っていれば出さず、描いていれば消す（#108）
-local function kataTorikeshi(kotai: Model, hassha: number)
-	if kataMachi[kotai] == hassha then
-		kataMachi[kotai] = nil
+-- サーバーが投げなかった個体 kotai の、投げるはずだった時刻 yameta から後の手裏剣を、待っていれば出さず、描いていれば消す（#108）。
+-- 続けて投げる型で先に投げた発は、そのまま飛ばす（#293。ShurikenMitame.torikesuOf）
+local function kataTorikeshi(kotai: Model, yameta: number)
+	local machiItem = kataMachi[kotai]
+	if machiItem then
+		local nokori: { number } = {}
+		for _, hassha in machiItem.list do
+			if not ShurikenMitame.torikesuOf(machiItem.shohatsu, hassha, yameta) then
+				table.insert(nokori, hassha)
+			end
+		end
+		if #nokori > 0 then
+			machiItem.list = nokori
+		else
+			kataMachi[kotai] = nil
+		end
 	end
 	for _, item in tobi do
-		if item.character == kotai and item.hassha == hassha and item.model.Parent then
+		if
+			item.character == kotai
+			and ShurikenMitame.torikesuOf(item.hajime, item.hassha, yameta)
+			and item.model.Parent
+		then
 			item.model:Destroy()
 			count("Torikeshi")
 		end
@@ -549,10 +699,24 @@ local function kataWoMiru(child: Instance)
 	if not child:IsA("Model") then
 		return
 	end
+	-- 初発の時刻と、続けて投げる数と間隔から、発ごとの投げる時刻を並べる（#293）。時刻が消えたら（型を終えた・やめた）待ちを捨てる。
+	-- 数と間隔は時刻より前に書かれるが、知らせの届く順に頼らないよう、数と間隔が変わったときも今の時刻から並べ直す
 	local function kawatta()
-		kataMachi[child] = numberAttribute(child, ShurikenMitame.KATA_NAGE_AT)
+		local at = numberAttribute(child, ShurikenMitame.KATA_NAGE_AT)
+		kataMachi[child] = if at
+			then {
+				shohatsu = at,
+				list = ShurikenMitame.kataHasshaOf(
+					at,
+					numberAttribute(child, ShurikenMitame.KATA_NAGE_KAZU) or 1,
+					numberAttribute(child, ShurikenMitame.KATA_NAGE_MA) or 0
+				),
+			}
+			else nil
 	end
 	child:GetAttributeChangedSignal(ShurikenMitame.KATA_NAGE_AT):Connect(kawatta)
+	child:GetAttributeChangedSignal(ShurikenMitame.KATA_NAGE_KAZU):Connect(kawatta)
+	child:GetAttributeChangedSignal(ShurikenMitame.KATA_NAGE_MA):Connect(kawatta)
 	kawatta()
 	child:GetAttributeChangedSignal(ShurikenMitame.KATA_NAGE_YAMETA):Connect(function()
 		local hassha = numberAttribute(child, ShurikenMitame.KATA_NAGE_YAMETA)

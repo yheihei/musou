@@ -34,6 +34,13 @@ test("寝姿は決めた型紙だけ値を持ち、ほかの型紙と R15 の体
 		expect((takasa :: number) > 0.3 and (takasa :: number) < 1).toBe(true)
 		expect((katamuki :: number) > 0 and (katamuki :: number) < 15).toBe(true)
 	end
+	-- 伊賀3 の甲賀の敵将 5 人（#286）。型紙があり、体の軸の回る所が肩の近くなので傾きは 0 か、脚を下げる小さな負の値
+	for _, karada in { "KariOto", "KariUka", "KariOen", "Konga", "Izuna" } do
+		local t, k = JoninKarada.neOf(karada)
+		expect(`{karada} {(t :: number) > 0.3 and (t :: number) < 1}`).toBe(`{karada} true`)
+		expect(`{karada} {(k :: number) >= -5 and (k :: number) <= 0}`).toBe(`{karada} true`)
+		expect(testkit.readFile(`assets/karada/{karada}.rbxmx`) ~= nil).toBe(true)
+	end
 	local takasa, katamuki = JoninKarada.neOf("Jin")
 	expect(takasa).toBe(nil)
 	expect(katamuki).toBe(nil)

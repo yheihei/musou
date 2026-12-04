@@ -157,7 +157,9 @@ export type ShapeDef = {
 -- （形と予定は MutoDoriMitame.luau と MutoDoriMitame 節、描くのは MutoDoriController。#141 #106 の PM判断 2026-11-02 17:53）
 -- Funshutsu は地面から噴き上がる衝撃（輪と箱だけ。サーバーの Combat/Vfx.funshutsu が判定の面に合わせて描く。アトザの型。#108）。
 -- Hanafubuki は花吹雪（扇形と輪だけ。サーバーの Combat/Vfx.hanafubuki が判定の面へ花びらの粒を散らす。結の型。#208）。
-export type Mitame = "Shuriken" | "Kiseki" | "Kemuri" | "Shogeki" | "Hankyu" | "Funshutsu" | "Hanafubuki"
+-- Kitsunebi は狐火の光る玉（直線だけ。#293）。Shuriken と同じ経路で判定の直線に沿って飛び、飛ぶ物だけが青白い玉と光と尾に替わる
+-- （部品だけで組む。値は Kata 節の Kitsunebi、飛ぶ物の Mitame の決まりは ShurikenMitame.luau、描くのは NageShurikenController）
+export type Mitame = "Shuriken" | "Kiseki" | "Kemuri" | "Shogeki" | "Hankyu" | "Funshutsu" | "Hanafubuki" | "Kitsunebi"
 
 -- 技の判定1つ。発生（Startup）から Delay 秒後に出て、Repeat 回を Interval 秒ごとに繰り返す
 export type HitDef = {
@@ -1270,6 +1272,16 @@ export type KataDef = {
 	-- 人物らしい軌跡・飛翔体・術の見た目（#194 の本人の依頼 2026-11-24。伊賀2 の岩爺・咲耶・狐白の無双と、岩爺の術）。
 	-- 見た目だけで、判定の形・秒・威力には関わらない。描くのはクライアントの KataEnshutsuController、計算は KataEnshutsu.luau
 	Enshutsu: KataEnshutsuDef?,
+	-- 判定の出ている間（Active）だけ、体の左右に半透明の体の写しを並べる（分身。#293）。見た目だけで、判定の形・秒・威力には
+	-- 関わらない。描くのはクライアントの BunshinController、計算は Bunshin.luau
+	Bunshin: BunshinDef?,
+}
+
+-- 分身の見た目（#293）。Kazu は写しの数（右・左・右…の順に並べる）、Yoko は隣との横の間隔（スタッド）、Tomei は写しの透明度
+export type BunshinDef = {
+	Kazu: number,
+	Yoko: number,
+	Tomei: number,
 }
 
 -- 仮の役の試験用の型（#194 の PM判断 2026-11-20 11:45）。Yaku は仮の役のキャラクター ID → 人物、Kata は人物ごとの型（型 ID は
@@ -1312,6 +1324,22 @@ export type HanafubukiDef = {
 	Iro: { number },
 	Iro2: { number },
 	Hanabira: HanabiraDef,
+}
+
+-- 狐火の光る玉の見た目（#293）。部品だけで組む（画像は上げない）。Shin は芯の玉の直径（スタッド）、Soto は芯を包む薄い光の玉の直径、
+-- ShinIro・SotoIro は色（RGB）、SotoTomei は包む玉の透明度。Hikari は玉の光（PointLight）の色・明るさ・届く距離。
+-- O は尾（Trail）で、Haba は根元の幅、Byo は残る秒、Iro・SakiIro は根元と先の色、Tomei は根元の透明度（先は消える）。
+-- Kona は玉からこぼれる火の粉（ParticleEmitter）で、Rate は 1 秒の粒の数、Jumyo は残る秒（下限と上限）、Hayasa は散る速さ
+-- （下限と上限）、Okisa は出たときの大きさ（消えるまでに 0 へ）、Iro は色、Tomei は出たときの透明度
+export type KitsunebiDef = {
+	Shin: number,
+	Soto: number,
+	ShinIro: { number },
+	SotoIro: { number },
+	SotoTomei: number,
+	Hikari: { Iro: { number }, Akarusa: number, Todoku: number },
+	O: { Haba: number, Byo: number, Iro: { number }, SakiIro: { number }, Tomei: number },
+	Kona: { Rate: number, Jumyo: { number }, Hayasa: { number }, Okisa: number, Iro: { number }, Tomei: number },
 }
 
 -- 花吹雪の花びら（#208 の追加分。花びらの形の薄い部品を各端末が舞わせる。舞い方は Hanabira.luau）。Kazu・WaKazu は扇形と輪の
@@ -1430,6 +1458,8 @@ export type KataSection = {
 	OmagatokiMitame: OmagatokiMitameDef,
 	Funshutsu: FunshutsuDef,
 	Hanafubuki: HanafubukiDef,
+	-- 狐火の光る玉の見た目（#293）
+	Kitsunebi: KitsunebiDef,
 }
 
 -- 部隊の交戦で上忍どうしが戦う間の、個体の見た目だけの型（KosenFuri.luau。#102）
@@ -6024,6 +6054,14 @@ local Config: Config = {
 				GeninFuma = { Takasa = 0.68, Katamuki = 10 },
 				GeninKoga = { Takasa = 0.68, Katamuki = 10 }, -- 甲賀の下忍の型紙は伊賀・風魔と同じ骨（#159 の伊賀3。値は同じで、甲賀の体では測っていない）
 				Kohaku = { Takasa = 0.68, Katamuki = 10 }, -- 狐白は咲耶の体を借りる（#193）。値は前の仮の体のままで、咲耶の体では測っていない
+				-- 伊賀3 の甲賀の敵将 5 人（#286）。寝姿の写しを横から撮り、輪郭の一番下と地面の差を測って決めた（頭の後ろ・背・
+				-- かかとが地面に着く値。体の軸の回る所が肩の近くなので、傾きを増やすと脚だけが浮く。於兎とイズナは脚を下げる向きに −3 度。
+				-- イズナは腰の下の尾が地面へ 0.13 入る）
+				KariOto = { Takasa = 0.45, Katamuki = -3 },
+				KariUka = { Takasa = 0.47, Katamuki = 0 },
+				KariOen = { Takasa = 0.47, Katamuki = 0 },
+				Konga = { Takasa = 0.73, Katamuki = 0 },
+				Izuna = { Takasa = 0.55, Katamuki = -3 },
 			},
 		},
 		JoninScale = 0.5, -- 上忍の吹き飛び・打ち上げ・浮かせ直しの初速に掛ける倍率（飛ぶ距離は下忍の 0.25 倍）
@@ -7498,7 +7536,8 @@ local Config: Config = {
 				},
 			},
 			-- コンガ（#279。伊賀3 の大手番 KariKogaBan2 の体と型）。前へ幅の広い帯（分身 3 体が並ぶ幅）が赤く光り、約 1.2 秒後に
-			-- 帯の上を突進する（判定 3 回で 1 回ごとに踏み込む）。帯の外（横）へ出れば当たらない。分身の絵は無い（仮）
+			-- 帯の上を突進する（判定 3 回で 1 回ごとに踏み込む）。帯の外（横）へ出れば当たらない。突進の間（Active）だけ、体の左右に
+			-- 半透明の体の写しが 1 体ずつ並んで付いてくる（Bunshin。#293。見た目だけで、帯の幅 9 の中に収まる）
 			KariKogaBan2 = {
 				KongaTosshin = {
 					Maai = 20,
@@ -7512,6 +7551,7 @@ local Config: Config = {
 					Taeru = true,
 					YochoNokoru = true,
 					MusouHatsudo = true,
+					Bunshin = { Kazu = 2, Yoko = 3, Tomei = 0.6 },
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 26, Width = 9 },
@@ -7529,7 +7569,7 @@ local Config: Config = {
 				},
 			},
 			-- イズナ（#279。伊賀3 の二丸番 KariKogaBan4 の体と型）。狙う相手へ向いた直線が予兆で光り、約 1.2 秒後に管狐の弾が
-			-- 0.3 秒おきに 3 発、直線に沿って飛ぶ（飛ぶ物は手裏剣のモデルの仮。狐火の絵は無い）。直線の外へ動けば当たらない
+			-- 0.3 秒おきに 3 発、直線に沿って飛ぶ（飛ぶ物は狐火の光る玉。Mitame の Kitsunebi。#293）。直線の外へ動けば当たらない
 			KariKogaBan4 = {
 				IzunaKudagitsune = {
 					Maai = 30,
@@ -7555,7 +7595,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Tsuranuku = true,
 							Knockback = 4,
-							Mitame = "Shuriken",
+							Mitame = "Kitsunebi",
 							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						},
 					},
@@ -7777,6 +7817,25 @@ local Config: Config = {
 				Iro = { 255, 95, 165 },
 				Iro2 = { 255, 165, 205 },
 				Usui = 0.15,
+			},
+		},
+		-- 狐火の光る玉の見た目（#293。イズナの管狐の弾）。青白い芯の玉を薄い光の玉で包み、光と尾と火の粉を付ける。芯は判定の直線の
+		-- 太さ（4）より細くして、玉が通る所の外では当たらないように見せる。値は見た目の仮で、判定には関係しない
+		Kitsunebi = {
+			Shin = 1.5,
+			Soto = 2.6,
+			ShinIro = { 215, 240, 255 },
+			SotoIro = { 90, 170, 255 },
+			SotoTomei = 0.6,
+			Hikari = { Iro = { 120, 190, 255 }, Akarusa = 3, Todoku = 14 },
+			O = { Haba = 1.4, Byo = 0.22, Iro = { 190, 230, 255 }, SakiIro = { 60, 120, 255 }, Tomei = 0.15 },
+			Kona = {
+				Rate = 60,
+				Jumyo = { 0.25, 0.45 },
+				Hayasa = { 1, 4 },
+				Okisa = 0.9,
+				Iro = { 130, 195, 255 },
+				Tomei = 0.25,
 			},
 		},
 		-- 地面から噴き上がる衝撃の見た目。値は見た目の仮で、判定には関係しない。1回の板は列ごとに Kazu 枚まで（輪は2列まで）

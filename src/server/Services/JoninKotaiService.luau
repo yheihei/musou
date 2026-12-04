@@ -147,6 +147,9 @@
 --   Machi 秒は選ばない（Kata.choose。出した時刻を machi に書く）。続きのある型（Tsugi）は、後隙が明けたら次の判断を待たずに続きを
 --   出す（tsugiWoDasu。のけぞった型は cancelRun で run が消えるので続かない）。足元の範囲は YochoNokoru の型だけ判定の終わりまで残す。
 --   分銅の型は個体の Attribute（Kusari.KATA・AT・BAI）に出している型を書き、描くのはクライアントの KusariController
+-- - 見た目を型の表の欄で決める大技（#293）。飛ぶ物は判定の Mitame（手裏剣か狐火の玉）で選び、続けて投げる型は初発の時刻・数・間隔を
+--   個体の Attribute に書く（kataNageWo。描くのは NageShurikenController）。分身の出る型（Bunshin）は、型 ID と分身の出る間の時刻を
+--   書く（kusariWo。Bunshin.luau の KATA・KARA・MADE。描くのは BunshinController）。どちらも判定・秒・予兆は変えない
 -- - 追う境界（#159 の PM判断 2026-11-20 15:45。計算は OiKyokai.luau、値は Config.luau の Kata 節の OiKyokai）。配置の部隊の oiKyokai
 --   （Haichi.luau。今は Iga2Shin の七の砦の 3 部隊）を持つ個体は、moto の拠点の中心から saki の拠点の中心へ向かう軸の上で Deru を
 --   超えたプレイヤーを、狙う相手の候補から外す（fight。Modoru を下回るまで外したまま）。候補がいなくなれば、今までどおり戻る位置へ
@@ -367,8 +370,12 @@ type Run = {
 	kyoten: string?,
 	-- 明示的に耐える型か、踏ん張る間に出し始めた型なら、のけぞらずに踏ん張る間が切れる時刻（判定の終わり。os.clock。#99）
 	taeruMade: number?,
-	-- 手裏剣を投げる型の、投げるサーバーの時刻（kataNageWo。#108）
+	-- 手裏剣を投げる型の、投げるサーバーの時刻（kataNageWo。#108）。続けて投げる型は初発の時刻（#293）
 	nageAt: number?,
+	-- 続けて投げる型（#293。イズナの管狐の弾）の、投げる数と間隔（秒）と、判定を出して投げた数（fireHit が数える）
+	nageKazu: number?,
+	nageMa: number?,
+	nageta: number?,
 	-- 戦う相手と、狙う相手（続きの型を出すときに使う。#108）
 	aite: Aite?,
 	aiteRef: Instance?,
@@ -1149,10 +1156,21 @@ local function showPoisonLook(kotai: Kotai)
 	fire.Parent = kotai.root
 end
 
--- 手裏剣を投げなかったことをクライアントへ知らせ、複製の遅れの間に描いた分を消させる（#108）
+-- 手裏剣を投げなかったことをクライアントへ知らせ、複製の遅れの間に描いた分を消させる（#108）。続けて投げる型（#293）は、
+-- 投げなかった最初の発の時刻を書き、クライアントはその発から後だけを消す（先に投げた発はそのまま飛ぶ）。全部投げていれば書かない。
+-- 判定を出さない見た目だけの型は、投げる時刻の来た発を投げた発に数える
 local function nageYameru(kotai: Kotai, run: Run)
-	if run.nageAt then
-		kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_YAMETA, run.nageAt)
+	local at = run.nageAt
+	if not at then
+		return
+	end
+	local kazu, ma = run.nageKazu or 1, run.nageMa or 0
+	local nageta = if run.furi
+		then ShurikenMitame.sugitaOf(at, kazu, ma, workspace:GetServerTimeNow())
+		else run.nageta or 0
+	local yameta = ShurikenMitame.yametaOf(at, kazu, ma, nageta)
+	if yameta then
+		kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_YAMETA, yameta)
 	end
 end
 
@@ -1174,13 +1192,13 @@ local function cancelRun(kotai: Kotai, now: number)
 		kotai.kosenFuriAt = KosenFuri.tsugiOf(now, kosenRandom:NextNumber())
 		return
 	end
-	-- 投げる時刻より前にやめたら投げていない。後なら投げた手裏剣はそのまま飛ぶ
-	if run.nageAt and workspace:GetServerTimeNow() < run.nageAt then
-		nageYameru(kotai, run)
-	end
+	-- 投げる前にやめたら投げていない。投げた手裏剣はそのまま飛ぶ（続けて投げる型は、まだ投げていない発だけを取り消す。#293）
+	nageYameru(kotai, run)
 	kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, nil)
 	kotai.model:SetAttribute(Kusari.AT, nil)
 	kotai.model:SetAttribute(KATA_OWARI_ATTRIBUTE, nil)
+	-- 分身（#293）も消す。このファイルはローカル変数の数が上限に近いので、require をその場に書く
+	kotai.model:SetAttribute(require(ReplicatedStorage.Shared.Bunshin).MADE, nil)
 	-- 人物ごとの動き（#194。Ugoki.luau）も止める。このファイルはローカル変数の数が上限に近いので、require をその場に書く
 	require(ReplicatedStorage.Shared.Ugoki).kesu(kotai.model)
 	-- 打つ前にやめたら判定の時刻も消す（打たない時刻に顔が前を向かない）。打った後は顔の戻りのために残す
@@ -1995,6 +2013,10 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	-- 手裏剣はクライアントが手元から描く（kataNageWo。#108）。分銅の型もクライアントが分銅を描く（KusariController）。ほかの型は仮エフェクト
 	local mitame = hit.Mitame
 	local nami = hit.Nami
+	-- 飛ぶ物を投げた数を数える（#293。続けて投げる型をやめたときに、投げなかった発から後だけを取り消す。nageYameru）
+	if run.nageAt and shape.kind == "Line" and ShurikenMitame.tobuOf(mitame) then
+		run.nageta = (run.nageta or 0) + 1
+	end
 	-- 瞳術はクライアントが目の閃きと視線を描くので、体から出る光の棒を出さない（#108 の PM判断 2026-11-03 10:00）。衝撃波は波の先に合わせて輪を描く
 	-- 人物の型の見た目のある型（Enshutsu。#194 の本人の依頼 2026-11-24）も、クライアントが当たりごとの弧・手裏剣・輪を描く
 	-- （KataEnshutsuController）ので、仮エフェクトの光の棒は出さない
@@ -2111,9 +2133,12 @@ local function turnAreas(kotai: Kotai, run: Run, from: Vector3, to: Vector3)
 end
 
 -- 手裏剣を投げる型なら、クライアントが手元から描けるよう、投げる時刻・向き・届く長さ・速さを個体の Attribute に書く（#108）。
--- 向きが予備動作の間に変わらない型（Tsuibi・Fumikomi が無い）だけが手裏剣を投げるので、型の始めに決まる
-local function kataNageWo(kotai: Kotai, run: Run)
-	local nage = ShurikenMitame.nageOf(run.timeline)[1]
+-- 飛ぶ物の見た目（判定の Mitame。手裏剣か狐火の玉）と、続けて投げる数と間隔も書く（#293。イズナの管狐の弾は 0.3 秒おきに 3 発。
+-- 時刻は初発だけを書き、クライアントが残りの発の時刻を並べる）。向きと届く長さは投げる時に読まれるので、予備動作の前半に狙いを
+-- 追う型（Tsuibi）は、狙いが変わるたびに mukiDake で向きと届く長さだけを書き直す（startRun の onAim）
+local function kataNageWo(kotai: Kotai, run: Run, mukiDake: boolean?)
+	local list = ShurikenMitame.nageOf(run.timeline)
+	local nage = list[1]
 	if not nage then
 		return
 	end
@@ -2126,7 +2151,14 @@ local function kataNageWo(kotai: Kotai, run: Run)
 		ShurikenMitame.KATA_NAGE_NAGASA,
 		Kata.todokuNagasaOf(run.entry.def, position.X, position.Z, muki.X, muki.Z, nage.length, mitooshiOf(kotai.gun))
 	)
+	if mukiDake then
+		return
+	end
 	model:SetAttribute(ShurikenMitame.KATA_NAGE_HAYASA, nage.speed)
+	model:SetAttribute(ShurikenMitame.KATA_NAGE_MITAME, nage.mitame)
+	run.nageKazu, run.nageMa = ShurikenMitame.renshaOf(list)
+	model:SetAttribute(ShurikenMitame.KATA_NAGE_KAZU, run.nageKazu)
+	model:SetAttribute(ShurikenMitame.KATA_NAGE_MA, run.nageMa)
 	run.nageAt = workspace:GetServerTimeNow() + nage.at
 	model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, run.nageAt)
 end
@@ -2134,6 +2166,17 @@ end
 -- 分銅か目の光か体の大きさか空の色の変わる型か、人物の型の見た目（Enshutsu。#194 の本人の依頼 2026-11-24）のある型なら、
 -- クライアントが描けるよう、型 ID・攻撃の速さ・型を出し始めたサーバーの時刻を個体の Attribute に書く（#108）
 local function kusariWo(kotai: Kotai, entry: Kata.Entry, attackSpeed: number, furi: boolean?)
+	-- 分身の出る型（Bunshin。#293）は、型 ID と、分身の出る間（判定の出ている間）のサーバーの時刻を個体の Attribute に書く。
+	-- 描くのはクライアントの BunshinController。単騎の見た目だけの型（判定なし）では出さない。分銅の型の Attribute（Kusari.AT）は
+	-- 待機の姿などほかの見た目も読むので、使い回さない
+	if entry.def.Bunshin and not furi then
+		local Bunshin = require(ReplicatedStorage.Shared.Bunshin)
+		local kara, made = Bunshin.aidaOf(Kata.timelineOf(entry.def, attackSpeed))
+		local ima = workspace:GetServerTimeNow()
+		kotai.model:SetAttribute(Bunshin.KATA, entry.id)
+		kotai.model:SetAttribute(Bunshin.KARA, ima + kara)
+		kotai.model:SetAttribute(Bunshin.MADE, ima + made)
+	end
 	-- 単騎の見た目だけの型（判定なし）では、空の色を替えず、人物の型の見た目（画面の色と当たりの見た目を含む）も出さない
 	if furi and (entry.def.Omagatoki or entry.def.Enshutsu) then
 		return
@@ -2321,6 +2364,10 @@ local function startRun(
 					drawAreas(kotai, run, newLook, allowed)
 				elseif previous ~= newLook then
 					turnAreas(kotai, run, previous, newLook)
+				end
+				-- 狙いを追う間に向きが変わったら、飛ぶ物の向きと届く長さも判定の直線に合わせて書き直す（#293）
+				if previous ~= newLook and run.nageAt then
+					kataNageWo(kotai, run, true)
 				end
 			end,
 		})

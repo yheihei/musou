@@ -252,6 +252,11 @@ function Vfx.mitame(mitame: Config.Mitame, shape: HitShape.Shape, origin: HitSha
 	if mitame == "Shuriken" then
 		return shuriken(shape, origin)
 	end
+	-- 狐火の光る玉は、クライアントが部品で組んで判定の直線に沿って飛ばす（NageShurikenController。#293）ので、サーバーは何も描かない。
+	-- 直線でなければクライアントも描かない
+	if mitame == "Kitsunebi" then
+		return shape.kind == "Line"
+	end
 	-- 斬る・蹴る判定は、クライアントが技の手足に軌跡を引く（KisekiController）ので、サーバーは何も描かない（軌跡を引かない体には
 	-- CombatService がここを呼ばずに仮エフェクトを出す）
 	if mitame == "Kiseki" then

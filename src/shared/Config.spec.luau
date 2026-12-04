@@ -3524,6 +3524,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Kata.OmagatokiMitame = Config.Kata.OmagatokiMitame
 	SNAPSHOT.Kata.Funshutsu = Config.Kata.Funshutsu
 	SNAPSHOT.Kata.Hanafubuki = Config.Kata.Hanafubuki
+	-- 狐火の光る玉の見た目（#293。値は ShurikenMitame.spec.luau が確かめる）
+	SNAPSHOT.Kata.Kitsunebi = Config.Kata.Kitsunebi
 	SNAPSHOT.Action.Kizetsu = Config.Action.Kizetsu
 	SNAPSHOT.Damage.KizetsuImmunity = Config.Damage.KizetsuImmunity
 	-- 刀セットと斬馬刀セットは手で作ったクリップに合わせて発生と受付と倍率を決め直した（#141）
