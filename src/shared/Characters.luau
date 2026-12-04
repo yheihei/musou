@@ -484,7 +484,7 @@ local definitions: { [string]: Character } = {
 	-- - KariGanziJo は本丸の総大将（最後の段で倒す相手）、KariSakuyaJo は東曲輪の将
 	-- - KariOto・KariUka は 2 段の奇襲の将（本人の確定 2026-12-03「西に於兎の伏兵、東に宇迦の油の火」）。KariKogaBan1〜3 は
 	--   3 段の搦手門・大手門・水門の前の将（於兎・宇迦のほかの新しい敵将 3 人の場所。誰をどの門に置くかは未決なので、
-	--   名前は役で呼ぶ）。5 人とも体は甲賀の下忍の型紙を借りる（JoninKarada.kariKaradaOf）。本番の体・顔・武器・型は
+	--   名前は役で呼ぶ）。於兎・宇迦は伊賀3 で自分の型紙を着る（#250。Stages.luau の karada）。門の 3 人は甲賀の下忍の型紙を借りる（JoninKarada.kariKaradaOf）。本番の顔・武器・型は
 	--   確定の「分ける作業」の 8・9 で作り、この 5 つは消す
 	KariGanziJo = {
 		id = "KariGanziJo",
@@ -515,7 +515,7 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "兎",
 	},
-	-- おえん（#270 の PM判断 2026-12-04 13:20。#250 を待たない甲賀の下忍の体の仮の将）。大手曲輪の奥で、生きている間は伊賀3 の
+	-- おえん（#270 の PM判断 2026-12-04 13:20。体は #250 で 2026-12-04 に自分の型紙にした）。大手曲輪の奥で、生きている間は伊賀3 の
 	-- 敵の罠を掛け直す（Wana.luau）
 	KariOen = {
 		id = "KariOen",

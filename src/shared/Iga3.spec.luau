@@ -263,6 +263,10 @@ test(
 		end
 		expect(tekiJonin.KariSakuyaJo.kyoten).toBe("HigashiKuruwa")
 		expect(tekiJonin.KariSakuyaJo.machi).toBe(nil)
+		local JIBUN_NO_KARADA = { KariOto = "KariOto", KariUka = "KariUka" }
+		-- おえんも自分の型紙で、大きくしない（#250）
+		expect(Stages.karadaOf(STAGE_ID).KariOen).toBe("KariOen")
+		expect(JoninKarada.scaleOf("KariOen", "KariOen")).toBe(1)
 		local machi = 0
 		for _, id in { "KariOto", "KariUka", "KariKogaBan1", "KariKogaBan2", "KariKogaBan3" } do
 			machi += 1
@@ -271,8 +275,9 @@ test(
 			expect(butai.saikiNashi).toBe(true)
 			-- 門の外の拠点に出る（門が閉じていても、プレイヤーが着ける）
 			expect(SOTO[butai.kyoten]).toBe(true)
-			-- 体は甲賀の下忍の型紙を借りる（新しい体は作らない）
-			expect(Stages.karadaOf(STAGE_ID)[id]).toBe(nil)
+			-- 於兎と宇迦は自分の型紙（#250）。門の前の将 3 人は甲賀の下忍の型紙を借りる。型紙を組めていない時の体は
+			-- 5 人とも甲賀の下忍
+			expect(Stages.karadaOf(STAGE_ID)[id]).toBe(JIBUN_NO_KARADA[id])
 			expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe("GeninKoga")
 			expect(TaihiSerifu.kumiNameOf(id)).toBe("Koga")
 		end

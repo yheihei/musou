@@ -332,7 +332,8 @@ test(
 				expect(Stages.karadaOf(id)).toEqual({})
 			end
 		end
-		-- 伊賀3 の骨組み（#159）は、伊賀2 と同じ人物に同じ型紙を着せる（甲賀の城の岩爺・咲耶と、味方の部隊の将の 4 人）
+		-- 伊賀3 の骨組み（#159）は、伊賀2 と同じ人物に同じ型紙を着せる（甲賀の城の岩爺・咲耶と、味方の部隊の将の 4 人）。
+		-- 於兎・宇迦・おえんは伊賀3 で初めて出る人物で、自分の ID の型紙を着せる（#250）
 		local iga2, iga3 = Stages.karadaOf("Iga2Shin"), Stages.karadaOf("Iga3")
 		expect(iga3).toEqual({
 			KariGanziJo = "Ganzi",
@@ -342,11 +343,19 @@ test(
 			KariYui = "Yui",
 			KariAnne = "Anne",
 			KariShion = "Shion",
+			KariOto = "KariOto",
+			KariUka = "KariUka",
+			KariOen = "KariOen",
 		})
 		for id, source in iga3 do
 			local character = Characters.get(id) :: Characters.Character
 			expect(character ~= nil and character.kari == true).toBe(true)
-			expect(iga2[Characters.honninOf(id)]).toBe(source)
+			if source == id then
+				expect(iga2[id]).toBe(nil)
+				expect(testkit.readFile(`assets/karada/{source}.rbxmx`) ~= nil).toBe(true)
+			else
+				expect(iga2[Characters.honninOf(id)]).toBe(source)
+			end
 		end
 		expect(Stages.karadaOf(nil)).toEqual({})
 		expect(Stages.karadaOf("Nowhere")).toEqual({})
