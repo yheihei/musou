@@ -2546,6 +2546,7 @@ local SNAPSHOT = {
 				TekiGanziJo = 180,
 				TekiOto = 80,
 				TekiUka = 80,
+				TekiOen = 60,
 				TekiBan1 = 100,
 				TekiBan2 = 100,
 				TekiBan3 = 100,
@@ -3565,6 +3566,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.EngunMon = Config.EngunMon
 	-- 倒せない強敵（#249。仮の値。値は Iga3.spec.luau が確かめる）
 	SNAPSHOT.Kyoteki = Config.Kyoteki
+	-- 敵の罠（#270。仮の値。値は Wana.spec.luau が確かめる）
+	SNAPSHOT.Wana = Config.Wana
 	-- 無限の追手（#212。仮の値。値は OiteMugen.spec.luau が確かめる）
 	SNAPSHOT.OiteMugen = Config.OiteMugen
 	-- 門（#159。灰箱の仮の値。値は Mon.spec.luau が確かめる）

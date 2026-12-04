@@ -204,7 +204,8 @@ test(
 		local state, problems = Gundan.forStage(STAGE_ID)
 		expect(problems).toEqual({})
 		expect(Gundan.shokiOf(state :: Gundan.State, "Mikatagun")).toBe((1600 - 200) * (1 + Config.Gundan.YobiheiRate))
-		expect(Gundan.shokiOf(state :: Gundan.State, "Tekigun")).toBe(120 * (1 + Config.Gundan.YobiheiRate))
+		-- 罠を掛け直すおえん（#270。兵 60）の軍団も数える
+		expect(Gundan.shokiOf(state :: Gundan.State, "Tekigun")).toBe((120 + 60) * (1 + Config.Gundan.YobiheiRate))
 	end
 )
 

@@ -136,7 +136,8 @@ test(
 		-- 沢の大火計地域と、於兎の出る場所（竹林の中心から道の曲がり角へ）
 		local haichi = Haichi.get("Iga3") :: Haichi.Haichi
 		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
-		expect(#mejirushi.daikakeiChiiki).toBe(1)
+		-- 沢の D1 と、敵の罠の火の堀 D2（#270）
+		expect(#mejirushi.daikakeiChiiki).toBe(2)
 		for _, butai in haichi.butai do
 			if butai.id == "TekiOto" then
 				expect(butai.deruZure).toEqual({ x = 0, z = 110 })

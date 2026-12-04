@@ -515,6 +515,17 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "兎",
 	},
+	-- おえん（#270 の PM判断 2026-12-04 13:20。#250 を待たない甲賀の下忍の体の仮の将）。大手曲輪の奥で、生きている間は伊賀3 の
+	-- 敵の罠を掛け直す（Wana.luau）
+	KariOen = {
+		id = "KariOen",
+		displayName = "おえん",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "艶",
+	},
 	KariUka = {
 		id = "KariUka",
 		displayName = "宇迦",

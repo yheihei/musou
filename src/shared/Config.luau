@@ -2039,6 +2039,16 @@ export type DankaiSection = {
 	ShikiAge: { [string]: { [string]: number } }?,
 }
 
+export type WanaSection = {
+	Taikyu: number,
+	KowasuKyori: number,
+	DamagePerHei: number,
+	DamagePerPlayer: number,
+	ModoruByo: number,
+	ShikiHazusu: number,
+	ShikiKakaru: number,
+}
+
 export type KyotekiSection = {
 	Byo: number,
 	ShikiSage: number,
@@ -2804,6 +2814,7 @@ export type Config = {
 	Heiki: HeikiSection,
 	EngunMon: EngunMonSection,
 	Kyoteki: KyotekiSection,
+	Wana: WanaSection,
 	OiteMugen: OiteMugenSection,
 	KyotenKiki: KyotenKikiSection,
 	SenkyoSerifu: SenkyoSerifuSection,
@@ -7840,6 +7851,7 @@ local Config: Config = {
 				TekiGanziJo = 180,
 				TekiOto = 80,
 				TekiUka = 80,
+				TekiOen = 60, -- おえん（#270 の PM判断「兵 60」）
 				TekiBan1 = 100,
 				TekiBan2 = 100,
 				TekiBan3 = 100,
@@ -9044,6 +9056,17 @@ local Config: Config = {
 		Byo = 60, -- 現れてから去るまでの秒（本文「約 60 秒で去る」）。この間は無敵（体力の帯が減らない）
 		ShikiSage = 10, -- 現れた時に、味方軍の軍全体の士気を下げる量（本人の確定「狐白でない者が現れる 味方 −10」）
 		OiKankaku = 3, -- 足止めする部隊の行き先（強敵の今の位置）を見直す間隔（秒）
+	},
+
+	-- 敵の罠（#270 の PM判断 2026-12-04 13:20。表は Wana.luau、動かすのは WanaService）。どれも仮の値で、遊んで決める
+	Wana = {
+		Taikyu = 100, -- 罠の置物の耐久。0 で外れる
+		KowasuKyori = 20, -- 置物の中心からこの距離（水平）にいる味方軍の部隊と操作キャラが置物を削る
+		DamagePerHei = 0.05, -- 部隊の兵 1 人の毎秒のダメージ（兵 100 で毎秒 5）
+		DamagePerPlayer = 25, -- 操作キャラ 1 人の毎秒のダメージ（約 4 秒で外せる）
+		ModoruByo = 45, -- おえんが生きている間、外した・発動した罠が掛け直されるまでの秒
+		ShikiHazusu = 5, -- 罠を外した時に上がる味方軍の士気
+		ShikiKakaru = 10, -- 罠にかかった時に下がる味方軍の士気
 	},
 
 	-- 援軍の門（#247 の PM判断 2026-12-03 20:15。伊賀3 の二の丸西・二の丸東。どの拠点が門かは Haichi.luau の拠点の欄 engunMon、

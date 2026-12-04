@@ -341,7 +341,8 @@ test(
 		-- 十一の砦の罠の岩爺 3 人（KariGanziGen1〜3。2026-11-27）で 15 から 18。無限の追手の名の無い上忍の枠 2 人
 		-- （KariMugen1・2。#212）で 20。伊賀3 の甲賀軍の仮の役 7 人（岩爺・咲耶の別の出会いと、於兎・宇迦・門の前の将 3 人。
 		-- #159 の PM判断 2026-12-03）で 27。5 段の井楼を壊しに来る二丸番（#245）で 28。4 段の倒せない強敵（狐白の体。#249）で 29
-		expect(count).toBe(29)
+		-- 罠を掛け直すおえん（#270）で 30
+		expect(count).toBe(30)
 		expect(Characters.senjoNameOf("KariGanzi", "Tekigun", true)).toBe("敵首領 岩爺")
 	end
 )

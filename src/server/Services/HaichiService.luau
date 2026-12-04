@@ -520,6 +520,20 @@ function HaichiService.nearestRakusekiChiten(position: Vector3): LoadedRakuseki?
 	return nil
 end
 
+-- 出撃しているステージの大火計地域 id（#270 の罠の地域）。無ければ nil
+function HaichiService.daikakeiChiikiOf(id: string): LoadedDaikakei?
+	local current = currentHikei
+	if not current then
+		return nil
+	end
+	for _, chiiki in current.daikakei do
+		if chiiki.id == id then
+			return chiiki
+		end
+	end
+	return nil
+end
+
 -- 出撃しているステージの大火計地域のうち、position から距離の上限（TargetRange.Daikakei）以内で一番近いもの。
 -- 距離は地域の縁までの水平の距離で（高さは見ない）、地域の中なら 0。誰も入れない地域は選ばない。無ければ nil
 function HaichiService.nearestDaikakeiChiiki(position: Vector3): LoadedDaikakei?

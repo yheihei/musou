@@ -865,6 +865,15 @@ definitions.Iga3 = {
 		{ id = "TekiSawa", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HigashiSawa" },
 		{ id = "TekiNishi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NishiKuruwa" },
 		{ id = "TekiOte", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "OteKuruwa" },
+		-- おえん（#270）。大手曲輪の奥で守る。生きている間は敵の罠（Wana.luau）を掛け直す。再起しない（倒せば掛け直しが止まる）
+		{
+			id = "TekiOen",
+			gun = "Tekigun",
+			jonin = "KariOen",
+			hoshin = "Boei",
+			kyoten = "OteKuruwa",
+			saikiNashi = true,
+		},
 		{ id = "TekiHigashi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HigashiKuruwa" },
 		{ id = "TekiNinomaru", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Ninomaru" },
 		{ id = "TekiNinomaruNishi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NinoNishi" },
@@ -1014,6 +1023,8 @@ definitions.Iga3 = {
 		-- 開始から見えている
 		daikakeiChiiki = {
 			{ id = "D1", x = 305, z = 215, sizeX = 100, sizeZ = 110 },
+			-- 火の堀（#270 の敵の罠。Wana.luau）。大手門（z 65）の前で、衝車（z 125）と前線の陣（z 225〜315）にはかからない
+			{ id = "D2", x = 0, z = 92, sizeX = 60, sizeZ = 30 },
 		},
 		mon = {
 			-- 三の丸の南の線に 3 つ並べる（1 枚の壁に口が 3 つ）。3 段の攻城兵器が働くと、その兵器の門が開く（#244。Heiki.luau）

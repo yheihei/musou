@@ -240,6 +240,7 @@ local KUMI_OF: { [string]: string } = {
 	-- 引くので、ここに足すと伊賀1 も変わる）。伊賀3 のアトザは、退避しても台詞を出さない
 	KariOto = "Koga",
 	KariUka = "Koga",
+	KariOen = "Koga",
 	KariKogaBan1 = "Koga",
 	KariKogaBan2 = "Koga",
 	KariKogaBan3 = "Koga",

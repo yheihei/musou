@@ -383,6 +383,43 @@ local function joninUser(jonin: Jonin.Jonin): User
 	}
 end
 
+-- 秘計 id の処理 handler を context で発動する（use と、罠の useAt の共通。#269・#270）。予兆を挟む秘計（敵軍の大火計。
+-- Hikei.yochoByoOf）は、今は対象を確かめて予兆を見せるだけにして、効果は秒の後に出す（出撃し直していたら出さない）。
+-- 発動できれば true、できなければ false と失敗の理由
+local function kakeru(id: string, handler: Handler, context: Context): (boolean, Hikei.UseFailure?)
+	local yochoByo = Hikei.yochoByoOf(id, context.gun)
+	if yochoByo > 0 and handler.yokoku then
+		local okYokoku, yokokuOk, yokokuFailure = pcall(handler.yokoku :: any, context, yochoByo)
+		if not okYokoku then
+			warn(`HikeiService: {id} の予兆を出せなかった: {yokokuOk}`)
+		end
+		if not okYokoku or not yokokuOk then
+			return false, if okYokoku and yokokuFailure then yokokuFailure else "NoTarget"
+		end
+		local activate = handler.activate
+		local kai = shutsugekiKai
+		task.delay(yochoByo, function()
+			-- 予兆の間にステージが終わっていれば（出撃し直していれば）効かせない
+			if StageService.getPhase() ~= "Battle" or shutsugekiKai ~= kai then
+				return
+			end
+			local okLater, laterErr = pcall(activate, context)
+			if not okLater then
+				warn(`HikeiService: {id} を予兆の後に発動できなかった: {laterErr}`)
+			end
+		end)
+		return true, nil
+	end
+	local ok, activated, activateFailure = pcall(handler.activate, context)
+	if not ok then
+		warn(`HikeiService: {id} を発動できなかった: {activated}`)
+	end
+	if not ok or not activated then
+		return false, if ok and activateFailure then activateFailure else "NoTarget"
+	end
+	return true, nil
+end
+
 -- slot 番目の枚を発動する。発動したら true と秘計 ID、できなければ false と秘計 ID（枚が無ければ nil）と失敗の理由を返す
 local function use(user: User, slot: number): (boolean, string?, Hikei.UseFailure?)
 	local mochikomi = mochikomiOf[user.id] or {}
@@ -418,47 +455,14 @@ local function use(user: User, slot: number): (boolean, string?, Hikei.UseFailur
 	-- プレイヤーが使うときは、効果より先に再出撃の保護を外す（守られたまま攻撃させない）。
 	-- 対象が無いなどで発動できなければ、保護を戻す（出せなかった秘計では保護を失わない。#117 の PM判断 10/18）
 	local restore = if user.player then ActionService.beginOffense(user.player, "Hikei") else nil
-	-- 予兆を挟む秘計（敵軍の大火計。#269）は、今は対象を確かめて予兆を見せるだけにして、効果は byo 秒後に出す。知らせ・使用
-	-- 記録・士気は今出す（予兆の間に知らせが見えるように）
-	local yochoByo = Hikei.yochoByoOf(id, user.gun)
-	if yochoByo > 0 and handler.yokoku then
-		local okYokoku, yokokuOk, yokokuFailure = pcall(handler.yokoku :: any, context, yochoByo)
-		if not okYokoku then
-			warn(`HikeiService: {id} の予兆を出せなかった: {yokokuOk}`)
+	local hatsudo, hatsudoFailure = kakeru(id, handler, context)
+	if not hatsudo then
+		if restore then
+			restore()
 		end
-		if not okYokoku or not yokokuOk then
-			if restore then
-				restore()
-			end
-			local reason: Hikei.UseFailure = if okYokoku and yokokuFailure then yokokuFailure else "NoTarget"
-			failedEvent:Fire(user.id, id, reason, sousa)
-			return false, id, reason
-		end
-		local activate = handler.activate
-		local kai = shutsugekiKai
-		task.delay(yochoByo, function()
-			-- 予兆の間にステージが終わっていれば（出撃し直していれば）効かせない
-			if StageService.getPhase() ~= "Battle" or shutsugekiKai ~= kai then
-				return
-			end
-			local okLater, laterErr = pcall(activate, context)
-			if not okLater then
-				warn(`HikeiService: {id} を予兆の後に発動できなかった: {laterErr}`)
-			end
-		end)
-	else
-		local ok, activated, activateFailure = pcall(handler.activate, context)
-		if not ok then
-			warn(`HikeiService: {id} を発動できなかった: {activated}`)
-		end
-		if not ok or not activated then
-			if restore then
-				restore()
-			end
-			local reason: Hikei.UseFailure = if ok and activateFailure then activateFailure else "NoTarget"
-			failedEvent:Fire(user.id, id, reason, sousa)
-			return false, id, reason
-		end
+		local reason: Hikei.UseFailure = hatsudoFailure or "NoTarget"
+		failedEvent:Fire(user.id, id, reason, sousa)
+		return false, id, reason
 	end
 	Hikei.markUsed(usage, user.id, id)
 	if user.player then
@@ -484,6 +488,38 @@ function HikeiService.useByJonin(joninId: string, slot: number): (boolean, strin
 		return false, nil, "NoSlot"
 	end
 	return use(joninUser(jonin), slot)
+end
+
+-- 持ち込み・使用記録を通さずに、軍 gun の秘計 hikeiId を位置 position で発動する（敵の罠。#270。WanaService）。userId は
+-- 効果と知らせの発動者の ID（罠ごとに別）、name は知らせの名前。予兆（敵軍の大火計）・発動の知らせは秘計の入口と同じ。
+-- 使用記録・士気の「秘計を使った」は付けない（罠の士気は WanaService が決める）。発動できれば true、できなければ false と理由
+function HikeiService.useAt(
+	userId: string,
+	name: string,
+	gun: Gun.Gun,
+	hikeiId: string,
+	position: Vector3
+): (boolean, Hikei.UseFailure?)
+	local handler = handlers[hikeiId]
+	if StageService.getPhase() ~= "Battle" or not handler then
+		return false, "NotReady"
+	end
+	local context: Context = {
+		hikei = hikeiId,
+		user = userId,
+		userName = name,
+		gun = gun,
+		player = nil,
+		jonin = nil,
+		position = position,
+		now = HikeiService.now(),
+		eikyo = { hokoku = false, uketa = {} },
+	}
+	local ok, failure = kakeru(hikeiId, handler, context)
+	if ok then
+		activatedEvent:Fire(userId, name, gun, hikeiId, nil, context.eikyo)
+	end
+	return ok, failure
 end
 
 -- 出撃したら、前のステージの効果を解除し、ロビーで選んだ秘計を持ち込みとして決めて、使用記録を空にする。
