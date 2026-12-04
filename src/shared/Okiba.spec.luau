@@ -1,0 +1,248 @@
+--!strict
+-- サーバーが置き、誰かが近づく物（Okiba.luau）と、拠点・出撃地点・退避地点・大火計地域が、どのステージでも道の障壁の通れる
+-- 範囲（MichiShoheki.luau）の中にあることを、配置の目印の表（Haichi.luau の shikenMejirushi）だけで確かめる（#282 の PM判断
+-- 2026-12-05 02:06）。目印がプレースにあるステージ（伊賀1）は、置物の表に行が無いこと（範囲を足す物が無い）を確かめる。
+-- Studio の歩きの確かめの代わりにはしない
+local Config = require("./Config")
+local Haichi = require("./Haichi")
+local MichiShoheki = require("./MichiShoheki")
+local Okiba = require("./Okiba")
+local Stages = require("./Stages")
+local Wana = require("./Wana")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+local FUCHI = Config.MichiShoheki.KotaiFuchi
+
+-- 区画の中心からの目印の位置で、範囲の入力を作る（置物の場所も区画の中心から）
+local function nyuryokuOf(stageId: string, mejirushi: Haichi.ShikenMejirushi): (MichiShoheki.Nyuryoku, { string })
+	local kyoten = {}
+	for id, item in mejirushi.kyoten do
+		table.insert(kyoten, { id = id, x = item.x, z = item.z, sizeX = item.sizeX, sizeZ = item.sizeZ })
+	end
+	table.sort(kyoten, function(a, b)
+		return a.id < b.id
+	end)
+	local tsunagari = {}
+	for _, item in mejirushi.tsunagari do
+		table.insert(tsunagari, { kyotenA = item.kyotenA, kyotenB = item.kyotenB, keiyuten = item.keiyuten })
+	end
+	local shutsugeki = {}
+	for index, chiten in mejirushi.shutsugekiChiten or {} do
+		table.insert(shutsugeki, { id = tostring(index), x = chiten.x, z = chiten.z })
+	end
+	local taihi = {}
+	for _, chiten in mejirushi.taihiChiten or {} do
+		table.insert(taihi, { id = chiten.id, x = chiten.x, z = chiten.z })
+	end
+	local rakuseki = {}
+	for _, chiten in mejirushi.rakusekiChiten do
+		table.insert(
+			rakuseki,
+			{ id = chiten.id, kyotenA = chiten.kyotenA, kyotenB = chiten.kyotenB, x = chiten.x, z = chiten.z }
+		)
+	end
+	local okimono, mondai = Okiba.resolve(Okiba.listOf(stageId), { x = 0, z = 0 }, function(ref)
+		local item = mejirushi.kyoten[ref]
+		return if item then { x = item.x, z = item.z } else nil
+	end, function(ref)
+		for _, chiiki in mejirushi.daikakeiChiiki do
+			if chiiki.id == ref then
+				return { x = chiiki.x, z = chiiki.z }
+			end
+		end
+		return nil
+	end)
+	return {
+		kyoten = kyoten,
+		tsunagari = tsunagari,
+		shutsugeki = shutsugeki,
+		taihi = taihi,
+		rakuseki = rakuseki,
+		okimono = okimono,
+	},
+		mondai
+end
+
+-- 範囲の外の物を「ステージ 物 (x, z)」の文で返す
+local function sotoOf(stageId: string, mejirushi: Haichi.ShikenMejirushi): { string }
+	local nyuryoku, mondai = nyuryokuOf(stageId, mejirushi)
+	local hani = MichiShoheki.build(nyuryoku)
+	local soto = table.clone(mondai)
+	local function miru(name: string, x: number, z: number)
+		if not MichiShoheki.contains(hani, x, z, FUCHI) then
+			table.insert(soto, `{stageId} {name} ({x}, {z})`)
+		end
+	end
+	for _, chiten in nyuryoku.okimono or {} do
+		miru(chiten.id, chiten.x, chiten.z)
+	end
+	for _, item in nyuryoku.kyoten do
+		miru(`Kyoten:{item.id}`, item.x, item.z)
+	end
+	for _, chiten in nyuryoku.shutsugeki do
+		miru(`Shutsugeki:{chiten.id}`, chiten.x, chiten.z)
+	end
+	for _, chiten in nyuryoku.taihi do
+		miru(`Taihi:{chiten.id}`, chiten.x, chiten.z)
+	end
+	local chiiki = {}
+	for _, item in mejirushi.daikakeiChiiki do
+		table.insert(
+			chiiki,
+			{ id = item.id, x = item.x, z = item.z, ux = 1, uz = 0, hu = item.sizeX / 2, hv = item.sizeZ / 2 }
+		)
+	end
+	for _, id in MichiShoheki.hairenaiOf(hani, chiiki) do
+		table.insert(soto, `{stageId} Daikakei:{id}`)
+	end
+	return soto
+end
+
+local function sortedStageIds(): { string }
+	local ids = {}
+	for id in Stages.definitions do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	return ids
+end
+
+test(
+	"どのステージでも、兵器・罠の置物・ずれて出る将・拠点・出撃地点・退避地点が範囲の中で、入れない大火計地域が無い（#282）",
+	function()
+		local soto = {}
+		local mita = {}
+		for _, id in sortedStageIds() do
+			local haichi = Haichi.get(id)
+			local mejirushi = if haichi then haichi.shikenMejirushi else nil
+			if mejirushi and next(mejirushi.kyoten) ~= nil then
+				table.insert(mita, id)
+				for _, line in sotoOf(id, mejirushi) do
+					table.insert(soto, line)
+				end
+			end
+		end
+		expect(soto).toEqual({})
+		-- 伊賀2 の新しい配置と伊賀3 は、目印の表で確かめている
+		expect(table.find(mita, "Iga2Shin") ~= nil).toBe(true)
+		expect(table.find(mita, "Iga3") ~= nil).toBe(true)
+	end
+)
+
+test("目印がプレースにあるステージ（伊賀1）には、範囲へ足す置物が無い", function()
+	for _, id in sortedStageIds() do
+		local haichi = Haichi.get(id)
+		local mejirushi = if haichi then haichi.shikenMejirushi else nil
+		if haichi and not (mejirushi and next(mejirushi.kyoten) ~= nil) then
+			expect(`{id} {#Okiba.listOf(id)}`).toBe(`{id} 0`)
+		end
+	end
+end)
+
+test(
+	"伊賀3 の置物は、投石機・衝車・火矢台・井楼、罠の置物 4 つ、ずれて出る将を並べ、櫓は並べない",
+	function()
+		local ids = {}
+		for _, basho in Okiba.listOf("Iga3") do
+			table.insert(ids, basho.id)
+		end
+		for _, id in
+			{ "Heiki:Tosekiki", "Heiki:Seiro", "Wana:Bakuha", "Wana:Rakuseki", "Deru:TekiBan1", "Deru:TekiOto" }
+		do
+			expect(table.find(ids, id) ~= nil).toBe(true)
+		end
+		for _, id in ids do
+			expect(string.find(id, "Yagura", 1, true)).toBe(nil)
+		end
+	end
+)
+
+test("範囲の外の置物だけに足場を足し、拠点と道の中の置物には足さない", function()
+	local nyuryoku: MichiShoheki.Nyuryoku = {
+		kyoten = {
+			{ id = "A", x = 0, z = 0, sizeX = 80, sizeZ = 80 },
+			{ id = "B", x = 300, z = 0, sizeX = 80, sizeZ = 80 },
+		},
+		tsunagari = { { kyotenA = "A", kyotenB = "B", keiyuten = {} } },
+		shutsugeki = {},
+		taihi = {},
+		rakuseki = {},
+		okimono = { { id = "Naka", x = 150, z = 0 }, { id = "Soto", x = 150, z = 60 } },
+	}
+	local hani = MichiShoheki.build(nyuryoku)
+	local ashiba = {}
+	for _, s in hani.shikaku do
+		if s.kind == "Ashiba" then
+			table.insert(ashiba, s.id)
+		end
+	end
+	expect(ashiba).toEqual({ "Ashiba:Okimono:Soto" })
+	expect(MichiShoheki.contains(hani, 150, 60, FUCHI)).toBe(true)
+	-- 通路で道へつながる（道の真ん中から歩いて行ける）
+	expect(MichiShoheki.contains(hani, 150, 40, FUCHI)).toBe(true)
+	-- 置物を省くと今までと同じ
+	nyuryoku.okimono = nil
+	expect(MichiShoheki.contains(MichiShoheki.build(nyuryoku), 150, 60, FUCHI)).toBe(false)
+end)
+
+test("伊賀3 の置物の足場は、別のつながりの道どうしをつなぐ近道を作らない", function()
+	local haichi = Haichi.get("Iga3") :: Haichi.Haichi
+	local nyuryoku = nyuryokuOf("Iga3", haichi.shikenMejirushi :: Haichi.ShikenMejirushi)
+	expect(MichiShoheki.chikamichiOf(MichiShoheki.build(nyuryoku))).toEqual({})
+end)
+
+test(
+	"罠の置物の足場が道とつながる口は、その罠の地域の外（壊しに行く途中で地域に入らない。#282）",
+	function()
+		local yoyu = Config.MichiShoheki.AshibaHaba / 2
+		local naka = {}
+		for _, id in sortedStageIds() do
+			local haichi = Haichi.get(id)
+			local mejirushi = if haichi then haichi.shikenMejirushi else nil
+			local wana = Wana.get(id)
+			if not (mejirushi and wana) then
+				continue
+			end
+			local hani = MichiShoheki.build((nyuryokuOf(id, mejirushi)))
+			for _, teigi in wana.list do
+				local chiiki
+				for _, item in mejirushi.daikakeiChiiki do
+					if item.id == teigi.chiiki then
+						chiiki = item
+					end
+				end
+				if not chiiki then
+					continue
+				end
+				for i, s in hani.shikaku do
+					if string.find(s.id, `Wana:{teigi.id}`, 1, true) == nil then
+						continue
+					end
+					for j, kuchi in hani.kuchi[i] or {} do
+						if string.find(hani.shikaku[j].id, "Okimono", 1, true) == nil then
+							local dx = math.max(math.abs(kuchi.x - chiiki.x) - chiiki.sizeX / 2, 0)
+							local dz = math.max(math.abs(kuchi.z - chiiki.z) - chiiki.sizeZ / 2, 0)
+							if math.sqrt(dx * dx + dz * dz) < yoyu then
+								table.insert(naka, `{id} {teigi.id}`)
+							end
+						end
+					end
+				end
+			end
+		end
+		expect(naka).toEqual({})
+	end
+)
+
+test(
+	"伊賀2 の新しい配置の範囲は、置物を入れても変わらない（足す置物が無い）",
+	function()
+		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		local nyuryoku = nyuryokuOf("Iga2Shin", haichi.shikenMejirushi :: Haichi.ShikenMejirushi)
+		local ari = #MichiShoheki.build(nyuryoku).shikaku
+		nyuryoku.okimono = nil
+		expect(ari).toBe(#MichiShoheki.build(nyuryoku).shikaku)
+	end
+)

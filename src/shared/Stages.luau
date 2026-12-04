@@ -394,7 +394,9 @@ local definitions: { [string]: Stage } = {
 		},
 		-- 城の見た目は、甲賀の城の部品の表（Iga3Shiro.luau。#240）
 		shiro = "Iga3Shiro",
-		-- 道の障壁（michiShoheki）は入れていない（#282。入れると、投石機と罠の置物 4 つが通れる範囲の外になる。2026-12-05 の照合）
+		-- 城の見た目には当たりが無いので、伊賀2 と同じ道の障壁で、通れる範囲（拠点・道・足場）の外の天守・櫓・袖へ入れなくする（#282）。
+		-- 投石機・罠の置物・ずれて出る将は、拠点と道の外でも足場で範囲に入る（Okiba.luau。Okiba.spec.luau）
+		michiShoheki = true,
 	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。
 	-- 出撃前の画面の開発確認用の欄（SHIKEN_ENTRY）か、窓口の Shutsugeki で出撃する

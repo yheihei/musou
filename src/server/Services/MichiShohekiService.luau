@@ -54,6 +54,7 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local MichiShoheki = require(ReplicatedStorage.Shared.MichiShoheki)
+local Okiba = require(ReplicatedStorage.Shared.Okiba)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
@@ -223,12 +224,37 @@ local function nyuryokuOf(id: string): (MichiShoheki.Nyuryoku?, number)
 			})
 		end
 	end
+	-- サーバーが置き、誰かが近づく物（兵器・罠の置物・ずれて出る将。Okiba.luau。#282）。拠点と道の中に無ければ足場で範囲へ入れる
+	local okimono: { MichiShoheki.NyuryokuChiten } = {}
+	local bounds = KukakuService.bounds(stage.kukaku)
+	if bounds then
+		local kyotenCenter: { [string]: Okiba.Point } = {}
+		for _, item in kyoten do
+			kyotenCenter[item.id] = { x = item.x, z = item.z }
+		end
+		local resolved, mondai = Okiba.resolve(
+			Okiba.listOf(id),
+			{ x = bounds.Position.X, z = bounds.Position.Z },
+			function(ref: string): Okiba.Point?
+				return kyotenCenter[ref]
+			end,
+			function(ref: string): Okiba.Point?
+				local chiiki = HaichiService.daikakeiChiikiOf(ref)
+				return if chiiki then { x = chiiki.cframe.Position.X, z = chiiki.cframe.Position.Z } else nil
+			end
+		)
+		for _, message in mondai do
+			warn(`MichiShohekiService: ステージ {id} の道の障壁: {message}`)
+		end
+		okimono = resolved
+	end
 	return {
 		kyoten = kyoten,
 		tsunagari = tsunagari,
 		shutsugeki = shutsugeki,
 		taihi = taihi,
 		rakuseki = rakuseki,
+		okimono = okimono,
 	},
 		yuka
 end

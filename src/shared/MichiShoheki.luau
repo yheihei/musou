@@ -153,6 +153,9 @@ export type Nyuryoku = {
 	shutsugeki: { NyuryokuChiten },
 	taihi: { NyuryokuChiten },
 	rakuseki: { NyuryokuRakuseki },
+	-- サーバーが置き、誰かが近づく物の場所（兵器・罠の置物・拠点の中心からずれて出る将。Okiba.luau。#282）。拠点と道の
+	-- 縁から OKIMONO_FUCHI 内側に無い物は、退避地点と同じ足場で範囲へ入れる。省くと無し
+	okimono: { NyuryokuChiten }?,
 }
 
 -- 範囲の大きさを決める値（Config.luau の MichiShoheki 節の一部）
@@ -240,6 +243,9 @@ local MAGARI_MAX = 2
 local BUHIN_KUKAN_MIN = 0.05
 -- 岩壁の部品ごとに足す面の高さの段（スタッド）と段の数（部品ごとに少し変えて岩らしく見せる。一番低い部品は Takasa）。
 -- 落石地点の狭めの岩は、Takasa に段を段の数だけ足した高さ（sebameTakasaOf）
+-- 置物（Nyuryoku.okimono）が拠点と道の四角の、縁からこの距離より内側に無ければ、足場で範囲へ入れる（スタッド。個体を出す
+-- 位置の内側の幅 Config.MichiShoheki.KotaiFuchi 2 に、体の半分を足した広さ）
+local OKIMONO_FUCHI = 4
 local IWA_TAKASA_STEP = 0.75
 local IWA_TAKASA_KAZU = 4
 
@@ -789,7 +795,7 @@ function MichiShoheki.build(nyuryoku: Nyuryoku, settei: Settei?): TsukoHani
 			end
 		end
 	end
-	-- 足場。出撃地点はまとめて1つ（地点を囲む東西南北の向きの四角を AshibaYoyu だけ広げる）、退避地点は1つずつ。
+	-- 足場。出撃地点はまとめて1つ（地点を囲む東西南北の向きの四角を AshibaYoyu だけ広げる）、退避地点と、拠点と道の中に無い置物（okimono）は1つずつ。
 	-- 拠点と道（と先につないだ足場）に重ならなければ、一番近い拠点か道の四角へ通路でつなぐ
 	local omo = table.clone(hani.shikaku)
 	local ashibaList: { { ref: string, x: number, z: number, hx: number, hz: number } } = {}
@@ -812,6 +818,21 @@ function MichiShoheki.build(nyuryoku: Nyuryoku, settei: Settei?): TsukoHani
 			ashibaList,
 			{ ref = `Taihi:{chiten.id}`, x = chiten.x, z = chiten.z, hx = s.AshibaYoyu, hz = s.AshibaYoyu }
 		)
+	end
+	for _, chiten in nyuryoku.okimono or {} do
+		local naka = false
+		for _, other in omo do
+			if inShikaku(other, chiten.x, chiten.z, OKIMONO_FUCHI) then
+				naka = true
+				break
+			end
+		end
+		if not naka then
+			table.insert(
+				ashibaList,
+				{ ref = `Okimono:{chiten.id}`, x = chiten.x, z = chiten.z, hx = s.AshibaYoyu, hz = s.AshibaYoyu }
+			)
+		end
 	end
 	for _, item in ashibaList do
 		local ashiba: Shikaku = {
