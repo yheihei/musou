@@ -171,6 +171,8 @@ export type Hokoku = {
 	hokoku: boolean,
 	uketa: { [string]: boolean },
 	owari: { [string]: boolean }?,
+	-- 発動から当たりまでの秒を載せる受け手（UserId の文字列 → 秒。#287。予兆のある発動の近くにいた人）
+	yocho: { [string]: number }?,
 }
 
 -- 被ダメージの結果（DamageService.damage の返り値）から、その攻撃の効果が実際にかかったか。受けなかった（倒れている・決着の
@@ -210,6 +212,9 @@ function HikeiNoticeBunrui.okuruOf(
 		okuru.eikyo = HikeiNoticeBunrui.eikyoOf(hokoku.hokoku, hokoku.uketa[ukete] == true)
 		if okuru.eikyo == "Jibun" and hokoku.owari and hokoku.owari[ukete] then
 			okuru.uketa = "Owari"
+		end
+		if hokoku.yocho then
+			okuru.yocho = hokoku.yocho[ukete]
 		end
 	end
 	return okuru

@@ -415,6 +415,8 @@ type Hakari = {
 type HikeiWaku = {
 	-- 保持の記録（HikeiNoticeHoji）の番号と、知らせの種類（HikeiNotice の kind）
 	id: number,
+	-- 当たるまで守る時刻（#287。予兆のある発動の近くにいて、知らせに yocho が付いたときだけ）
+	kikenMade: number?,
 	shurui: string,
 	title: TextLabel,
 	detail: TextLabel,
@@ -491,6 +493,13 @@ type HikeiWaku = {
 	owari: string?,
 }
 local orikaeshiOf: { [Frame]: HikeiWaku } = {}
+-- 当たりまでの秒の付いた発動の知らせ（#287）が、当たるまで守る間か。守る間は、ほかの知らせに押し出されず、保持にも戻らず、
+-- 並びの件数にも数えない（帯の 1 件の上に一時的に積む）。ステージやどの罠かでは分けない（知らせの yocho だけを見る）
+function naibu.kikenChu(panel: Frame): boolean
+	local labels = orikaeshiOf[panel]
+	local made = labels and labels.kikenMade
+	return made ~= nil and os.clock() < made
+end
 -- 新しい知らせに表示枠をゆずって隠している知らせ（古い知らせ → 新しい秘計の知らせ）。新しい知らせを実際に見せたら消し、
 -- 新しい知らせが保持になったら戻す（新しい知らせがまだ出せないのに、読めていた知らせを消さない）
 local yuzuriOf: { [Frame]: Frame } = {}
@@ -1909,7 +1918,7 @@ function naibu.haichiIkkai(dashita: Frame?): boolean
 	local max = maxNotices()
 	local hyoji = 0
 	for _, panel in shown do
-		if hyojiChu(panel) and not mokuhyoOf[panel] then
+		if hyojiChu(panel) and not mokuhyoOf[panel] and not naibu.kikenChu(panel) then
 			hyoji += 1
 		end
 	end
@@ -1971,6 +1980,7 @@ function naibu.haichiIkkai(dashita: Frame?): boolean
 				hyojiChu(each)
 				and not mokuhyoOf[each]
 				and not yuzuru[each]
+				and not naibu.kikenChu(each)
 				and (eachLabels == nil or eachLabels.mietaKoto)
 			then
 				-- 受けた結果は、見えている本人の操作の結果にゆずらせない（分類を効かせる切り替えのときだけ分類が付く）。
@@ -2714,7 +2724,12 @@ local function afureWoKesu()
 		for index = #shown, 1, -1 do
 			local panel = shown[index]
 			local labels = orikaeshiOf[panel]
-			if not mokuhyoOf[panel] and not yuzuriOf[panel] and not (labels and (labels.hoji or labels.shin)) then
+			if
+				not mokuhyoOf[panel]
+				and not yuzuriOf[panel]
+				and not (labels and (labels.hoji or labels.shin))
+				and not naibu.kikenChu(panel)
+			then
 				kazu += 1
 				furui = furui or panel
 			end
@@ -3237,9 +3252,16 @@ local function show(notice: HikeiNotice.Notice)
 		yomi = 0,
 		mk = "",
 		owari = nil,
+		kikenMade = if notice.kind == "Hatsudo" and notice.yocho then now + notice.yocho else nil,
 	}
 	orikaeshiOf[panel] = labels
 	panel:SetAttribute("Id", labels.id)
+	-- 当たりまで守る知らせ（#287）。守り終えたら、件数を超えている分を今の決まりで押し出す
+	local yocho = labels.kikenMade and notice.yocho
+	if yocho then
+		panel:SetAttribute("Yocho", yocho)
+		task.delay(yocho + 0.05, afureWoKesu)
+	end
 	-- 置き場所が決まるまで見せない（読ませる時間は見せてから数える）。元の場所に置ける知らせは、同じ処理の中ですぐ見せる
 	panel:SetAttribute("KieruJikoku", nil)
 	kakusu(panel, labels)

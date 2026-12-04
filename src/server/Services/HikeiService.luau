@@ -536,6 +536,25 @@ function HikeiService.useAt(
 		eikyo = { hokoku = false, uketa = {} },
 		chiiki = chiiki,
 	}
+	-- 地域の予兆（Config.Wana.YochoByo 秒の後に当たる）のある発動は、地域の近くにいる受け手の知らせに当たりまでの秒を載せる
+	-- （#287。受け手の帯はその秒まで押し出されない）
+	if chiiki then
+		local yocho: { [string]: number } = {}
+		for _, member in StageService.getMembers() do
+			local character = member.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if
+				root
+				and root:IsA("BasePart")
+				and Vector3.new(root.Position.X - position.X, 0, root.Position.Z - position.Z).Magnitude
+					<= Config.Wana.ShiraseChikaku
+			then
+				yocho[userIdOf(member)] = Config.Wana.YochoByo
+			end
+		end
+		local eikyo = context.eikyo :: Eikyo
+		eikyo.yocho = yocho
+	end
 	local ok, failure = kakeru(hikeiId, handler, context)
 	if ok then
 		activatedEvent:Fire(userId, name, gun, hikeiId, nil, context.eikyo)

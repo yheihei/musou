@@ -420,3 +420,18 @@ test(
 		expect(HikeiNoticeHoji.yuzuruOf(HikeiNoticeBunrui.bunruiOf(kigengire), sousa)).toBe(true)
 	end
 )
+
+test(
+	"予兆のある発動の近くにいた受け手にだけ、当たりまでの秒 yocho を載せる（#287）",
+	function()
+		local bakuha: HikeiNotice.Notice =
+			{ kind = "Hatsudo", hikei = "Bakuhawana", userName = "爆破罠", gun = "Tekigun" }
+		local hokoku = { hokoku = false, uketa = {}, yocho = { ["12"] = 2 } }
+		expect(HikeiNoticeBunrui.okuruOf(bakuha, "Wana:Bakuha", "12", "Mikatagun", nil, hokoku).yocho).toBe(2)
+		expect(HikeiNoticeBunrui.okuruOf(bakuha, "Wana:Bakuha", "13", "Mikatagun", nil, hokoku).yocho).toBe(nil)
+		-- 発動でない知らせには載せない
+		local kigen: HikeiNotice.Notice =
+			{ kind = "Kigengire", hikei = "Bakuhawana", userName = "爆破罠", gun = "Tekigun" }
+		expect(HikeiNoticeBunrui.okuruOf(kigen, "Wana:Bakuha", "12", "Mikatagun", nil, hokoku).yocho).toBe(nil)
+	end
+)

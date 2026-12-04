@@ -33,6 +33,9 @@ export type Notice = {
 	-- 受け取る本人の分を知っているときだけ付く（大喝で強化を打ち消されただけなら Owari）。無ければ秘計の表
 	-- （HikeiNoticeBunrui.HYO の uketa）で決める
 	uketa: Uketa?,
+	-- 発動から当たりまでの秒（#287）。予兆のある発動（敵の罠の地域）の近くにいる受け手にだけ付く。付いた知らせは、当たるまで
+	-- 並びから押し出さず、保持にも戻さない（HikeiNoticeController）
+	yocho: number?,
 }
 
 export type Dare = "Honnin" | "Mikata" | "Teki"
