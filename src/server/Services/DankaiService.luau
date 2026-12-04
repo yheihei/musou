@@ -283,8 +283,12 @@ end
 -- 目標の Attribute を書き直し、拠点を取りに行く指示から元の目標へ戻った時は、今の段の指示をもう 1 回送る（#300。
 -- クライアントは残している枠と同じ文として、枠を見せ直して音を足す。Dankai.todokiOf の Oto）
 local function torikaesuMinaosu()
-	publish()
+	-- 段階の目標の無いステージとロビーでは書き直さない（伊賀1 の今の目標の文は MokuhyoService が同じ Attribute に書く。#227）
 	local current = state
+	if not current then
+		return
+	end
+	publish()
 	if not modoshiMachi then
 		return
 	end
