@@ -833,6 +833,7 @@ local KARI_YAKU = {
 	"KariGanziJo",
 	"KariKohaku",
 	"KariKohakuAto",
+	"KariKohakuJo",
 	"KariSakuya",
 	"KariSakuyaAto",
 	"KariSakuyaJo",
@@ -862,6 +863,7 @@ for index = 1, 3 do
 end
 SANNIN.KariGanziJo = SANNIN.KariGanzi
 SANNIN.KariSakuyaJo = SANNIN.KariSakuya
+SANNIN.KariKohakuJo = SANNIN.KariKohaku
 
 test(
 	"試験用の型は既定では誰の一覧にも入らず、仮の役は人物の型だけを出して共通の型を出さない（#194）",

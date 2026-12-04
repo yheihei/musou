@@ -2550,6 +2550,7 @@ local SNAPSHOT = {
 				TekiBan2 = 100,
 				TekiBan3 = 100,
 				TekiBan4 = 100,
+				TekiNise = 40,
 			},
 			Test = {
 				Mikata1 = 30,
@@ -3559,6 +3560,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Heiki = Config.Heiki
 	-- 援軍の門（#247。仮の値。値は EngunMon.spec.luau が確かめる）
 	SNAPSHOT.EngunMon = Config.EngunMon
+	-- 倒せない強敵（#249。仮の値。値は Iga3.spec.luau が確かめる）
+	SNAPSHOT.Kyoteki = Config.Kyoteki
 	-- 無限の追手（#212。仮の値。値は OiteMugen.spec.luau が確かめる）
 	SNAPSHOT.OiteMugen = Config.OiteMugen
 	-- 門（#159。灰箱の仮の値。値は Mon.spec.luau が確かめる）

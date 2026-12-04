@@ -186,6 +186,18 @@ export type Teigi = {
 	gunMokuhyo: { [string]: GunMokuhyo }?,
 	-- 無限の追手（#212）。省くと出さない
 	oiteMugen: OiteMugen?,
+	-- 倒せない強敵（#249）。省くと無い
+	kyoteki: { Kyoteki }?,
+}
+
+-- 倒せない強敵（#249 の PM判断 2026-12-04 09:25）。jonin の上忍が戦場に出たら（段の効果 Shutsugen）、Config.luau の Kyoteki 節の
+-- 秒だけ無敵で戦い、現れた時に味方軍の士気を下げ、足止めの部隊 ashidome をその場へ向かわせ、秒が尽きたら幻として消える
+-- （撃破ではない）。serifu は現れた時と去った時の台詞（話者・表情・Serifu.luau の ID）。動かすのは KyotekiService
+export type Kyoteki = {
+	jonin: string,
+	ashidome: string?,
+	deru: { speaker: string, hyojo: RemoteSchema.Hyojo, id: string }?,
+	saru: { speaker: string, hyojo: RemoteSchema.Hyojo, id: string }?,
 }
 
 -- 1回の出撃の記録
@@ -409,6 +421,8 @@ local definitions: { [string]: Teigi } = {
 					{ shurui = "MonAkeru", mon = "KarameteMon" },
 					{ shurui = "MonAkeru", mon = "OteMon" },
 					{ shurui = "MonAkeru", mon = "SuiMon" },
+					-- 4 段の番に、大手に倒せない強敵が出る（#249。下の kyoteki）
+					{ shurui = "Shutsugen", butai = { "TekiNise" } },
 				},
 			},
 			-- 4 三の丸: 西曲輪・大手曲輪・東曲輪を落とす（順は問わない）→ 二の丸門の外に、井楼を壊しに来る二の丸番が出る
@@ -436,10 +450,25 @@ local definitions: { [string]: Teigi } = {
 			},
 		},
 		shori = "TekigunShuryoGekiha",
+		-- 4 段の「狐白でない者」（#249）。アトザの部隊が足止めに向かい、約 60 秒で去る。台詞は開発の仮の文（#252 の案）
+		kyoteki = {
+			{
+				jonin = "KariKohakuJo",
+				ashidome = "MikataAtoza",
+				deru = { speaker = "Atoza", hyojo = "Ikari", id = "Iga3KyotekiDeru" },
+				saru = { speaker = "Atoza", hyojo = "Tsujo", id = "Iga3KyotekiSaru" },
+			},
+		},
 	},
 }
 
 Dankai.definitions = definitions
+
+-- ステージ stageId の倒せない強敵（#249）。無いステージは空
+function Dankai.kyotekiOf(stageId: string?): { Kyoteki }
+	local teigi = if stageId then definitions[stageId] else nil
+	return if teigi then teigi.kyoteki or {} else {}
+end
 
 -- ステージ stageId の段階の目標の表。無いステージは nil
 function Dankai.get(stageId: string?): Teigi?

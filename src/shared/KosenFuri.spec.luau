@@ -243,6 +243,8 @@ test(
 			-- 伊賀3 の甲賀の城の岩爺と咲耶（#159）も同じ表
 			KariGanziJo = { kata = { "GanziHarai", "GanziKatsu" }, todoku = 12 },
 			KariSakuyaJo = { kata = {}, todoku = -1 },
+			-- 伊賀3 の 4 段の倒せない強敵（狐白の体。#249）も狐白の同じ表
+			KariKohakuJo = { kata = { "KohakuKesa", "KohakuOroshi" }, todoku = 12 },
 		}
 		local sho: { [string]: string? } = { Jonin = nil }
 		for id in Config.Kata.Kojin or {} do

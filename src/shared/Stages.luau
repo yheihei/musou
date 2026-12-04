@@ -363,18 +363,21 @@ local definitions: { [string]: Stage } = {
 			"KariKogaBan2",
 			"KariKogaBan3",
 			"KariKogaBan4",
+			"KariKohakuJo",
 		},
 		kukaku = "Iga3",
 		eventScenes = {},
 		shiken = true,
 		kyotenBan = true,
 		gundan = true,
-		rengo = { mikatagun = { "Fuma" } },
+		-- 敵軍の連合の風魔は、4 段の倒せない強敵「狐白でない者」（#249。狐白の体）のため。部隊の上忍のクランの検査を欄で通す
+		rengo = { mikatagun = { "Fuma" }, tekigun = { "Fuma" } },
 		-- 取り込み済みの本番の体を着せる（伊賀2 と同じ型紙）。於兎・宇迦と門の前の将 3 人は、甲賀の下忍の型紙を借りる
 		-- （書かない。JoninKarada.kariKaradaOf）。アトザ・アウン・カルマは自分の型紙
 		karada = {
 			KariGanziJo = "Ganzi",
 			KariSakuyaJo = "Sakuya",
+			KariKohakuJo = "Kohaku",
 			KariRei = "Rei",
 			KariYui = "Yui",
 			KariAnne = "Anne",

@@ -153,6 +153,8 @@ Ugoki.HITO = {
 	-- 伊賀3 の甲賀軍の岩爺と咲耶（同じ人物の別の出会い。#159）
 	KariGanziJo = "Ganzi",
 	KariSakuyaJo = "Sakuya",
+	-- 伊賀3 の 4 段の倒せない強敵（狐白の体。#249）
+	KariKohakuJo = "Kohaku",
 } :: { [string]: string }
 
 -- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞

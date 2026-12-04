@@ -37,6 +37,7 @@ local DankaiService = require(Services:WaitForChild("DankaiService"))
 local TsuijuService = require(Services:WaitForChild("TsuijuService"))
 local HeikiService = require(Services:WaitForChild("HeikiService"))
 local EngunMonService = require(Services:WaitForChild("EngunMonService"))
+local KyotekiService = require(Services:WaitForChild("KyotekiService"))
 local ShihaiAreaService = require(Services:WaitForChild("ShihaiAreaService"))
 local HeitanSetsudanService = require(Services:WaitForChild("HeitanSetsudanService"))
 local HoshinService = require(Services:WaitForChild("HoshinService"))
@@ -112,6 +113,7 @@ TsuijuService.start()
 -- 攻城兵器（#244）。段の番を DankaiService から読み、働いたら段へ知らせるので、その後に始める
 HeikiService.start()
 EngunMonService.start()
+KyotekiService.start()
 -- 武器の見た目のメッシュ（#210）。武器を写す前に作り始める（作り終わる前に写した武器は部品のまま）
 BukiMitameService.start()
 -- 骨の体を組み始めてから、入室した人を出す（出現は組み終わるのを待つ）

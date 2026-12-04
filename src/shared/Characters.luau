@@ -551,6 +551,18 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "水",
 	},
+	-- 伊賀3 の 4 段の倒せない強敵「狐白でない者」（#249。狐白の体と型。正体と決着は伊賀4）。敵軍は甲賀で、この人物は風魔
+	-- なので、伊賀3 の敵軍の連合のクラン（Stages.luau の rengo.tekigun）に風魔を書いて部隊の将にしている
+	KariKohakuJo = {
+		id = "KariKohakuJo",
+		displayName = "狐白",
+		honnin = "KariKohaku",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "偽",
+	},
 	-- 5 段の井楼を壊しに来る隊の将（#245。後のイズナの仮の役）
 	KariKogaBan4 = {
 		id = "KariKogaBan4",

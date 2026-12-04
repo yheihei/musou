@@ -2038,6 +2038,12 @@ export type DankaiSection = {
 	ShikiAge: { [string]: { [string]: number } }?,
 }
 
+export type KyotekiSection = {
+	Byo: number,
+	ShikiSage: number,
+	OiKankaku: number,
+}
+
 export type EngunMonSection = {
 	Interval: number,
 	Heisu: number,
@@ -2796,6 +2802,7 @@ export type Config = {
 	Dankai: DankaiSection,
 	Heiki: HeikiSection,
 	EngunMon: EngunMonSection,
+	Kyoteki: KyotekiSection,
 	OiteMugen: OiteMugenSection,
 	KyotenKiki: KyotenKikiSection,
 	SenkyoSerifu: SenkyoSerifuSection,
@@ -7409,6 +7416,8 @@ local Config: Config = {
 				-- 伊賀3 の甲賀軍の岩爺と咲耶（同じ人物の別の出会い。#159）
 				KariGanziJo = "Ganzi",
 				KariSakuyaJo = "Sakuya",
+				-- 伊賀3 の 4 段の倒せない強敵（狐白の体。#249）
+				KariKohakuJo = "Kohaku",
 			},
 			-- 入れている間、咲耶と岩爺の仮の役は右手の代役の忍者刀を見えなくする（#194 の PM判断 2026-11-20 13:45。投げと術の
 			-- 振りかぶりで刀が頭の上に上がって見えた）。切ると元に戻す。見た目だけで、今の刀の型（袈裟斬りなど）も刀なしで振る。
@@ -7834,6 +7843,7 @@ local Config: Config = {
 				TekiBan2 = 100,
 				TekiBan3 = 100,
 				TekiBan4 = 100,
+				TekiNise = 40,
 			},
 			-- 試験用ステージ。率いる上忍のいる部隊は 30、本陣の守備は 40
 			Test = {
@@ -9019,6 +9029,14 @@ local Config: Config = {
 		-- 働き ShikiSageru（Heiki.luau）で、働きの軍の軍全体の士気を下げる量（ステージ ID → 兵器 ID ごと）。下がる側の軍の倍率
 		-- （Shiki 節の SageBairitsu。敵軍 0.5）が掛かるので、伊賀3 の火矢台は敵軍の士気を実際には 10 下げる
 		HatarakiShikiSage = { Iga3 = { Hiyadai = 20 } },
+	},
+
+	-- 倒せない強敵（#249 の PM判断 2026-12-04 09:25。伊賀3 の 4 段の「狐白でない者」。誰が強敵か・足止めする部隊は
+	-- Dankai.luau の段の表の kyoteki、動かすのは KyotekiService）。どれも仮の値で、遊んで決める
+	Kyoteki = {
+		Byo = 60, -- 現れてから去るまでの秒（本文「約 60 秒で去る」）。この間は無敵（体力の帯が減らない）
+		ShikiSage = 10, -- 現れた時に、味方軍の軍全体の士気を下げる量（本人の確定「狐白でない者が現れる 味方 −10」）
+		OiKankaku = 3, -- 足止めする部隊の行き先（強敵の今の位置）を見直す間隔（秒）
 	},
 
 	-- 援軍の門（#247 の PM判断 2026-12-03 20:15。伊賀3 の二の丸西・二の丸東。どの拠点が門かは Haichi.luau の拠点の欄 engunMon、
@@ -10517,6 +10535,9 @@ do
 		kojin[id .. "Jo"] = kojin[id]
 		hamari[id .. "Jo"] = hamari[id]
 	end
+	-- 伊賀3 の 4 段の倒せない強敵「狐白でない者」（KariKohakuJo。#249）は、狐白の同じ表を使う
+	kojin.KariKohakuJo = kojin.KariKohaku
+	hamari.KariKohakuJo = hamari.KariKohaku
 end
 
 return Config

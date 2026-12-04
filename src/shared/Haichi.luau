@@ -915,6 +915,18 @@ definitions.Iga3 = {
 			heiki = "Hiyadai",
 			deruZure = { x = -2, z = -13 },
 		},
+		-- 4 段の倒せない強敵「狐白でない者」（#249）。外の門 3 つが開いたら（3 段が済んだら）、大手門をくぐった先（大手曲輪の
+		-- 南の縁。区画の中心から 0,30）に出る。約 60 秒で去る（KyotekiService）。再起しない
+		{
+			id = "TekiNise",
+			gun = "Tekigun",
+			jonin = "KariKohakuJo",
+			hoshin = "Koryaku",
+			kyoten = "OteKuruwa",
+			machi = true,
+			saikiNashi = true,
+			deruZure = { x = 0, z = 40 },
+		},
 		-- 5 段の井楼を壊しに来る隊（#245。二の丸番。後のイズナの仮の隊）。3 曲輪を落としたら（4 段が済んだら）、閉じた二の丸門の
 		-- 外側（南）の、井楼から門の口の方へ 25 寄った所（区画の中心から 0,-125）に出る。門が閉じたままでも井楼に届く
 		{

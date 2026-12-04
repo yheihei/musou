@@ -118,7 +118,7 @@ test(
 )
 
 test(
-	"連合のクラン（rengo）は伊賀3 の味方軍の風魔だけ。外すと、風魔の 3 人は味方軍の部隊の将にできない",
+	"連合のクラン（rengo）は伊賀3 の味方軍の風魔と、敵軍の風魔（倒せない強敵。#249）だけ。外すと、風魔の 3 人は味方軍の部隊の将に、狐白の体の強敵は敵軍の部隊の将にできない",
 	function()
 		for id, item in Stages.definitions do
 			if id ~= STAGE_ID then
@@ -128,16 +128,18 @@ test(
 			expect(Stages.joninClanKa(item, "Mikatagun", item.clan)).toBe(true)
 			expect(Stages.joninClanKa(item, "Tekigun", item.tekigun)).toBe(true)
 		end
-		expect(stage.rengo).toEqual({ mikatagun = { "Fuma" } })
+		-- 敵軍の風魔は、4 段の倒せない強敵（狐白の体。#249）のため
+		expect(stage.rengo).toEqual({ mikatagun = { "Fuma" }, tekigun = { "Fuma" } })
 		expect(Stages.joninClanKa(stage, "Mikatagun", "Fuma")).toBe(true)
 		expect(Stages.joninClanKa(stage, "Mikatagun", "Koga")).toBe(false)
+		expect(Stages.joninClanKa(stage, "Tekigun", "Fuma")).toBe(true)
+		expect(Stages.joninClanKa(stage, "Tekigun", "Iga")).toBe(false)
 		expect(Stages.joninClanKa(stage, "Tekigun", "Koga")).toBe(true)
-		expect(Stages.joninClanKa(stage, "Tekigun", "Fuma")).toBe(false)
 		expect(Stages.joninClanKa(stage, "Tekigun", "Iga")).toBe(false)
 		-- 伊賀1 では、風魔は敵軍だけ
 		local iga1 = Stages.get("Iga1") :: Stages.Stage
 		expect(Stages.joninClanKa(iga1, "Mikatagun", "Fuma")).toBe(false)
-		-- 連合を外した定義では、クランの検査に 3 人が掛かる（ほかの問題は出ない）
+		-- 連合を外した定義では、クランの検査に 3 人と、敵軍の倒せない強敵（#249）が掛かる（ほかの問題は出ない）
 		local hazushita = table.clone(stage)
 		hazushita.rengo = nil
 		local problems = Haichi.validate(haichi, hazushita)
@@ -146,6 +148,7 @@ test(
 			"部隊 MikataAtoza の上忍 Atoza のクランが Mikatagun のクランと違う",
 			"部隊 MikataAun の上忍 Aun のクランが Mikatagun のクランと違う",
 			"部隊 MikataKarma の上忍 Karma のクランが Mikatagun のクランと違う",
+			"部隊 TekiNise の上忍 KariKohakuJo のクランが Tekigun のクランと違う",
 		})
 		expect(Haichi.validate(haichi, stage)).toEqual({})
 	end
@@ -214,7 +217,8 @@ test(
 			if butai.gun == "Tekigun" and jonin then
 				tekiJonin[jonin] = butai
 				local character = Characters.get(jonin) :: Characters.Character
-				expect(character.clan).toBe("Koga")
+				-- 4 段の倒せない強敵（#249）だけは狐白の体で風魔（敵軍の連合のクラン）
+				expect(character.clan).toBe(if jonin == "KariKohakuJo" then "Fuma" else "Koga")
 				expect(character.kari).toBe(true)
 			end
 		end
@@ -278,8 +282,9 @@ test(
 		end
 		expect(tekiJonin.KariOto.kyoten).toBe("NishiTake")
 		expect(tekiJonin.KariUka.kyoten).toBe("HigashiSawa")
+		-- 狐白の体の人物は、4 段の倒せない強敵（#249）だけ
 		for _, id in stage.npcs do
-			expect(Characters.honninOf(id) ~= "KariKohaku").toBe(true)
+			expect(Characters.honninOf(id) ~= "KariKohaku" or id == "KariKohakuJo").toBe(true)
 		end
 		-- 開始時に孤立している拠点は無い（門は兵站線を切らない）
 		expect(haichi.koritsuKa).toBe(nil)
@@ -517,6 +522,7 @@ test(
 			"Kishu:TekiBan1",
 			"Kishu:TekiBan2",
 			"Kishu:TekiBan3",
+			"Kojo:TekiNise",
 			"Sannomaru:TekiBan4",
 		})
 		-- 通しでたどる
@@ -823,8 +829,8 @@ test(
 		for _, butai in haichi.butai do
 			local heiki = if butai.heiki then Heiki.get(STAGE_ID, butai.heiki) else nil
 			if not heiki then
-				-- 兵器を壊しに来ない部隊は、今までどおり拠点の中心に出る
-				expect(butai.deruZure).toBe(nil)
+				-- 兵器を壊しに来ない部隊は、今までどおり拠点の中心に出る（4 段の倒せない強敵だけは大手門をくぐった先。#249）
+				expect(butai.deruZure).toEqual(if butai.id == "TekiNise" then { x = 0, z = 40 } else nil)
 				continue
 			end
 			expect(butai.machi).toBe(true)
@@ -1385,6 +1391,7 @@ test(
 				"TekiBan1:Tosekiki:24,56",
 				"TekiBan2:Shosha:0,-170",
 				"TekiBan3:Hiyadai:-2,-13",
+				"TekiNise:nil:0,40",
 				"TekiBan4:Seiro:0,-115",
 			})
 			for _, butai in yomu.butai do
@@ -1399,5 +1406,65 @@ test(
 			end
 			expect(mita).toBe(7)
 		end
+	end
+)
+
+test(
+	"倒せない強敵（#249）: 4 段の番（3 段が済んだ時）に、大手門をくぐった先に狐白の体の「狐白でない者」が出る。60 秒で去り、現れた時に味方の士気 −10。アトザの部隊が足止めに向かう",
+	function()
+		expect(Config.Kyoteki).toEqual({ Byo = 60, ShikiSage = 10, OiKankaku = 3 })
+		expect(Dankai.kyotekiOf(STAGE_ID)).toEqual({
+			{
+				jonin = "KariKohakuJo",
+				ashidome = "MikataAtoza",
+				deru = { speaker = "Atoza", hyojo = "Ikari", id = "Iga3KyotekiDeru" },
+				saru = { speaker = "Atoza", hyojo = "Tsujo", id = "Iga3KyotekiSaru" },
+			},
+		})
+		expect(Dankai.kyotekiOf("Iga1")).toEqual({})
+		expect(Dankai.kyotekiOf("Iga2Shin")).toEqual({})
+		expect(Dankai.kyotekiOf(nil)).toEqual({})
+		-- 出るのは 3 段（攻城）の効果の Shutsugen。部隊は待つ部隊で、再起しない
+		local kojo = Dankai.danOf(STAGE_ID, "Kojo") :: Dankai.Dan
+		local deru = false
+		for _, koka in kojo.koka or {} do
+			if koka.shurui == "Shutsugen" and table.find(koka.butai or {}, "TekiNise") then
+				deru = true
+			end
+		end
+		expect(deru).toBe(true)
+		local butai: Haichi.Butai? = nil
+		for _, item in haichi.butai do
+			if item.jonin == "KariKohakuJo" then
+				butai = item
+			end
+		end
+		local nise = butai :: Haichi.Butai
+		expect({ nise.id, nise.gun, nise.kyoten, nise.machi, nise.saikiNashi } :: { any }).toEqual({
+			"TekiNise",
+			"Tekigun",
+			"OteKuruwa",
+			true,
+			true,
+		})
+		-- 狐白の体・型・顔（同じ人物の別の出会い）
+		expect(Characters.honninOf("KariKohakuJo")).toBe("KariKohaku")
+		expect(Stages.karadaOf(STAGE_ID).KariKohakuJo).toBe("Kohaku")
+		local kojin = Config.Kata.Kojin :: { [string]: any }
+		expect(kojin.KariKohakuJo).toBe(kojin.KariKohaku)
+		-- 足止めの部隊は味方軍のアトザ。台詞は表にある
+		local ashidome: Haichi.Butai? = nil
+		for _, item in haichi.butai do
+			if item.id == "MikataAtoza" then
+				ashidome = item
+			end
+		end
+		expect((ashidome :: Haichi.Butai).gun).toBe("Mikatagun")
+		expect(Serifu.definitions.Iga3KyotekiDeru ~= nil and Serifu.definitions.Iga3KyotekiSaru ~= nil).toBe(true)
+		-- 4 段の済みの条件（3 曲輪）は変えない
+		expect((Dankai.danOf(STAGE_ID, "Sannomaru") :: Dankai.Dan).joken).toEqual({
+			shurui = "Seiatsu",
+			kyotenList = { "NishiKuruwa", "OteKuruwa", "HigashiKuruwa" },
+		})
 	end
 )

@@ -337,6 +337,7 @@ test(
 		expect(iga3).toEqual({
 			KariGanziJo = "Ganzi",
 			KariSakuyaJo = "Sakuya",
+			KariKohakuJo = "Kohaku",
 			KariRei = "Rei",
 			KariYui = "Yui",
 			KariAnne = "Anne",

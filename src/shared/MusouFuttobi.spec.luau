@@ -126,6 +126,8 @@ do
 	-- 伊賀3 の甲賀の城の岩爺と咲耶（#159）も同じ表
 	TAIOU.KariGanziJo = sannin.KariGanzi
 	TAIOU.KariSakuyaJo = sannin.KariSakuya
+	-- 伊賀3 の 4 段の倒せない強敵（狐白の体。#249）も狐白の同じ表
+	TAIOU.KariKohakuJo = sannin.KariKohaku
 end
 
 -- 型の入れ物の名前と型を順に呼ぶ
