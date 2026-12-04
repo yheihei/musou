@@ -42,6 +42,7 @@ local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local GundanService = require(script.Parent.GundanService)
 local HeitansenService = require(script.Parent.HeitansenService)
+local HikeiService = require(script.Parent.HikeiService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
 local MonService = require(script.Parent.MonService)
@@ -156,6 +157,21 @@ local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 				JoninService.tochaku(butai.jonin)
 			end
 			nokosu("Shutsugen", butaiId)
+		end
+	elseif koka.shurui == "HikeiTsukau" then
+		-- 上忍が持ち込んだ秘計を今の場所で使う（#248。秘計の入口を通すので、1 戦 1 回と断られた枚が残る決まりはそのまま）
+		local hikeiId = koka.hikei :: string
+		for _, id in koka.jonin or {} do
+			local mochikomi = HikeiService.getJoninMochikomi(id)
+			local slot = table.find(mochikomi, hikeiId)
+			local ok, _, failure = false, nil, "NoSlot"
+			if slot then
+				ok, _, failure = HikeiService.useByJonin(id, slot)
+			end
+			nokosu(
+				if ok then "HikeiTsukau" else "HikeiTsukauShippai",
+				`{id}:{hikeiId}{if ok then "" else `:{tostring(failure)}`}`
+			)
 		end
 	elseif koka.shurui == "GekihaShirase" then
 		-- 倒された人だけ（幻として消える人は、この後に並ぶ JoninKieru が消すので、ここではまだ倒れていない）。撃破の知らせ

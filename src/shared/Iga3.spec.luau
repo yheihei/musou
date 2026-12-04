@@ -492,9 +492,11 @@ test(
 		expect(teigi.shori).toBe("TekigunShuryoGekiha")
 		expect(Shohai.isVictory(teigi.shori)).toBe(true)
 		expect(Dankai.kachiTomeru(STAGE_ID)).toBe(true)
-		-- 効果は門を開けるのと待つ部隊を出すのだけ（今ある効果）。5 つの門を 1 回ずつ開け、待つ 5 部隊を 1 回ずつ出す
+		-- 効果は門を開ける・待つ部隊を出す・奇襲の秘計を使う・返り討ちの士気（#248）だけ（今ある効果）。5 つの門を 1 回ずつ開け、
+		-- 待つ部隊を 1 回ずつ出す
 		local aketa: { string } = {}
 		local dashita: { string } = {}
+		local sonota: { string } = {}
 		for _, dan in teigi.dan do
 			for _, koka in dan.koka or {} do
 				if koka.shurui == "MonAkeru" then
@@ -503,6 +505,10 @@ test(
 					for _, id in koka.butai or {} do
 						table.insert(dashita, `{dan.id}:{id}`)
 					end
+				elseif koka.shurui == "HikeiTsukau" then
+					table.insert(sonota, `{dan.id}:{koka.shurui}:{table.concat(koka.jonin or {}, ",")}:{koka.hikei}`)
+				elseif koka.shurui == "ShikiAgeru" then
+					table.insert(sonota, `{dan.id}:{koka.shurui}:{koka.gun}`)
 				else
 					error(`伊賀3 の段 {dan.id} に、門と出現のほかの効果 {koka.shurui} がある`)
 				end
@@ -525,6 +531,7 @@ test(
 			"Kojo:TekiNise",
 			"Sannomaru:TekiBan4",
 		})
+		expect(sonota).toEqual({ "Kaisen:HikeiTsukau:KariOto:Fukuhei", "Kishu:ShikiAgeru:Mikatagun" })
 		-- 通しでたどる
 		local state = Dankai.new(STAGE_ID) :: Dankai.State
 		local kekka = Dankai.susumu(state, false)
@@ -829,8 +836,13 @@ test(
 		for _, butai in haichi.butai do
 			local heiki = if butai.heiki then Heiki.get(STAGE_ID, butai.heiki) else nil
 			if not heiki then
-				-- 兵器を壊しに来ない部隊は、今までどおり拠点の中心に出る（4 段の倒せない強敵だけは大手門をくぐった先。#249）
-				expect(butai.deruZure).toEqual(if butai.id == "TekiNise" then { x = 0, z = 40 } else nil)
+				-- 兵器を壊しに来ない部隊は、今までどおり拠点の中心に出る（4 段の倒せない強敵だけは大手門をくぐった先。#249。
+				-- 2 段の於兎は本陣から竹林へ向かう道の曲がり角。#248）
+				local zure = if butai.id == "TekiNise"
+					then { x = 0, z = 40 }
+					elseif butai.id == "TekiOto" then { x = 0, z = 110 }
+					else nil
+				expect(butai.deruZure).toEqual(zure)
 				continue
 			end
 			expect(butai.machi).toBe(true)
@@ -1388,6 +1400,7 @@ test(
 				end
 			end
 			expect(deru).toEqual({
+				"TekiOto:nil:0,110",
 				"TekiBan1:Tosekiki:24,56",
 				"TekiBan2:Shosha:0,-170",
 				"TekiBan3:Hiyadai:-2,-13",

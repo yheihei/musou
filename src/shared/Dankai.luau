@@ -38,6 +38,9 @@
 --   |               | 2026-11-27 13:20。GundanService.gekihaShirase）。後で部隊が全滅しても、同じ人の知らせは重ねない |
 --   | ShikiAgeru | 軍 gun の軍全体の士気を上げる（#202。量は Config.luau の Dankai 節の ShikiAge の、そのステージのその段の値。相手の軍は下げない。 |
 --   |            | ShikiService.ageru）。出撃メンバーに「敵の士気が上昇！」の知らせを出す |
+--   | HikeiTsukau | 上忍 jonin が、持ち込んだ秘計 hikei を今の場所で使う（#248。HikeiService.useByJonin。1戦1枚1回・断られた枚は |
+--   |             | 残る決まりは秘計の入口のまま。使えたか・断られた理由は記録 HikeiTsukau・HikeiTsukauShippai）。同じ段の Shutsugen |
+--   |             | の後に並べると、出た場所で使う。持ち込みは配置の mochikomi に書く |
 --   | SetsudanMenjo | 軍 gun に、兵站切断と孤立の弱体を掛けない（on が true）・また掛ける（false）（#202。HeitansenService.setMenjo）。 |
 --   |               | 免除の間、その軍は孤立していない時と同じ（切断の倍率なし・孤立した拠点も支配エリアを持ち、「孤立」の札を |
 --   |               | 出さない。HeitanSetsudan.luau の「弱体の免除」）。兵站線は変えない。出撃が終わると元に戻る |
@@ -72,6 +75,7 @@
 
 local Config = require("./Config")
 local Heiki = require("./Heiki")
+local Hikei = require("./Hikei")
 local RemoteSchema = require("./RemoteSchema")
 
 export type Joken = {
@@ -93,7 +97,14 @@ export type Joken = {
 
 -- 段が済んだときの効果
 export type Koka = {
-	shurui: "MonAkeru" | "MonShimeru" | "Shutsugen" | "JoninKieru" | "GekihaShirase" | "ShikiAgeru" | "SetsudanMenjo",
+	shurui: "MonAkeru"
+		| "MonShimeru"
+		| "Shutsugen"
+		| "JoninKieru"
+		| "GekihaShirase"
+		| "ShikiAgeru"
+		| "SetsudanMenjo"
+		| "HikeiTsukau",
 	-- MonAkeru・MonShimeru: 門 ID
 	mon: string?,
 	-- ShikiAgeru: 士気を上げる軍。SetsudanMenjo: 兵站切断の弱体を掛けない軍
@@ -104,7 +115,10 @@ export type Koka = {
 	butai: { string }?,
 	-- JoninKieru: 消す上忍のキャラクター ID（配置の部隊の上忍）
 	-- GekihaShirase: 倒されていれば撃破の知らせを出す上忍のキャラクター ID（配置の部隊の上忍）
+	-- HikeiTsukau: 秘計を使う上忍のキャラクター ID（配置の部隊の上忍）
 	jonin: { string }?,
+	-- HikeiTsukau: 使う秘計の ID（上忍の持ち込みにあるもの）
+	hikei: string?,
 }
 
 export type Dan = {
@@ -396,19 +410,27 @@ local definitions: { [string]: Teigi } = {
 	-- - 制圧と撃破は番の前に起きても覚えるので、味方の軍団が先に落とした拠点・倒した将は、番が来た時に済んでいる
 	Iga3 = {
 		dan = {
-			-- 1 開戦: 前線の陣を落とす → 西の竹林に於兎、東の沢に宇迦が出る（奇襲）
+			-- 1 開戦: 前線の陣を落とす → 西の竹林に於兎、東の沢に宇迦が出る（奇襲）。於兎は出た所（本陣から竹林へ向かう道）に
+			-- 伏兵を潜ませる（#248）。宇迦の油の火は、沢の大火計地域（Haichi.luau）に相手が入った時に、敵軍の秘計の判断が使う
 			{
 				id = "Kaisen",
 				mokuhyo = "DankaiIga3Kaisen",
 				joken = { shurui = "Seiatsu", kyotenList = { "ZensenJin" } },
-				koka = { { shurui = "Shutsugen", butai = { "TekiOto", "TekiUka" } } },
+				koka = {
+					{ shurui = "Shutsugen", butai = { "TekiOto", "TekiUka" } },
+					{ shurui = "HikeiTsukau", jonin = { "KariOto" }, hikei = "Fukuhei" },
+				},
 			},
-			-- 2 奇襲: 於兎と宇迦を倒す → 搦手門・大手門・水門の外の拠点に、門の前の将が 1 人ずつ出る
+			-- 2 奇襲: 於兎と宇迦を倒す → 奇襲を返り討ちにして味方の士気が上がり（#248）、搦手門・大手門・水門の外の拠点に、
+			-- 門の前の将が 1 人ずつ出る
 			{
 				id = "Kishu",
 				mokuhyo = "DankaiIga3Kishu",
 				joken = { shurui = "JoninZenin", joninList = { "KariOto", "KariUka" } },
-				koka = { { shurui = "Shutsugen", butai = { "TekiBan1", "TekiBan2", "TekiBan3" } } },
+				koka = {
+					{ shurui = "ShikiAgeru", gun = "Mikatagun" },
+					{ shurui = "Shutsugen", butai = { "TekiBan1", "TekiBan2", "TekiBan3" } },
+				},
 			},
 			-- 3 攻城: 投石機・衝車・火矢台を守り切って 3 つとも働かせる（#244。Heiki.luau。働いた兵器がその門を先に開ける）→
 			-- 搦手門・大手門・水門が開く（効果の 3 つは、窓口で段を飛ばした時にも門が開くように残す。開いている門には何も起きない）。
@@ -976,7 +998,9 @@ end
 -- serifu は目標の指示の文があるか、victory は勝ちの理由か、monOf は門 ID の集合、machiOf は待っている部隊の ID から引く
 -- 率いる上忍（上忍のいない部隊は空の文字列）、character はキャラクターの定義があるか、shuryoOf は stageId から引く
 -- 敵軍の首領のキャラクター ID（首領のいないステージは nil。省くと、どのステージも首領なしとして見る）。
--- 敵軍の首領は、上忍の撃破の条件の対象にだけ書ける（効果の消す上忍・撃破を知らせる上忍は、配置の部隊の上忍だけ）
+-- 敵軍の首領は、上忍の撃破の条件の対象にだけ書ける（効果の消す上忍・撃破を知らせる上忍は、配置の部隊の上忍だけ）。
+-- mochikomiOf は stageId から引く、上忍のキャラクター ID → 持ち込む秘計 ID（Haichi.mochikomiOf。省くと、効果 HikeiTsukau の
+-- 秘計が持ち込みにあるかを見ない）
 function Dankai.check(
 	joninOf: (stageId: string) -> { [string]: boolean }?,
 	kyotenOf: (stageId: string) -> { [string]: boolean }?,
@@ -985,7 +1009,8 @@ function Dankai.check(
 	monOf: (stageId: string) -> { [string]: boolean },
 	machiOf: (stageId: string) -> { [string]: string },
 	character: (id: string) -> boolean,
-	shuryoOf: ((stageId: string) -> string?)?
+	shuryoOf: ((stageId: string) -> string?)?,
+	mochikomiOf: ((stageId: string) -> { [string]: { string } })?
 ): { string }
 	local problems = {}
 	local mokuhyoIds: { [string]: string } = {}
@@ -1011,6 +1036,7 @@ function Dankai.check(
 		local mon = monOf(stageId)
 		local machi = machiOf(stageId)
 		local shuryo = if shuryoOf then shuryoOf(stageId) else nil
+		local mochikomi = if mochikomiOf then mochikomiOf(stageId) else nil
 		-- 上忍の撃破の条件の対象にできる将か（配置の部隊の上忍か、敵軍の首領）
 		local function taishoKa(id: string): boolean
 			return jonin[id] == true or (shuryo ~= nil and id == shuryo)
@@ -1154,6 +1180,26 @@ function Dankai.check(
 							table.insert(
 								problems,
 								`{stageId} の段 {dan.id} の{nani} {id} が配置の部隊の上忍に無い`
+							)
+						end
+					end
+				elseif koka.shurui == "HikeiTsukau" then
+					if not koka.jonin or #koka.jonin == 0 then
+						table.insert(problems, `{stageId} の段 {dan.id} の秘計を使う上忍が無い`)
+					end
+					if not koka.hikei or not Hikei.get(koka.hikei) then
+						table.insert(problems, `{stageId} の段 {dan.id} の秘計 {tostring(koka.hikei)} は無い`)
+					end
+					for _, id in koka.jonin or {} do
+						if not jonin[id] then
+							table.insert(
+								problems,
+								`{stageId} の段 {dan.id} の秘計を使う上忍 {id} が配置の部隊の上忍に無い`
+							)
+						elseif mochikomi and not table.find(mochikomi[id] or {}, koka.hikei) then
+							table.insert(
+								problems,
+								`{stageId} の段 {dan.id} の秘計 {tostring(koka.hikei)} が {id} の持ち込みに無い`
 							)
 						end
 					end

@@ -105,8 +105,89 @@ test(
 			function(id)
 				return Characters.get(id) ~= nil
 			end,
-			shuryoOf
+			shuryoOf,
+			Haichi.mochikomiOf
 		)).toEqual({})
+	end
+)
+
+test(
+	"伊賀3 の 2 段の奇襲（#248）: 於兎は出た所で伏兵を使い、宇迦は大火計を持つ。返り討ちで味方の士気 +8",
+	function()
+		local kaisen = Dankai.danOf("Iga3", "Kaisen") :: Dankai.Dan
+		local koka = kaisen.koka :: { Dankai.Koka }
+		-- 出す効果の後に使う（出た場所で使う）。秘計を使う効果は開戦の段だけ
+		expect(koka[1].shurui).toBe("Shutsugen")
+		expect(koka[2]).toEqual({ shurui = "HikeiTsukau", jonin = { "KariOto" }, hikei = "Fukuhei" })
+		local tsukau = 0
+		for _, dan in (Dankai.get("Iga3") :: Dankai.Teigi).dan do
+			for _, k in dan.koka or {} do
+				if k.shurui == "HikeiTsukau" then
+					tsukau += 1
+				end
+			end
+		end
+		expect(tsukau).toBe(1)
+		expect(Haichi.mochikomiOf("Iga3")).toEqual({ KariOto = { "Fukuhei" }, KariUka = { "Daikakei" } })
+		-- 返り討ち（奇襲の段が済む）で味方軍の士気を上げる。量は Config
+		local kishu = Dankai.danOf("Iga3", "Kishu") :: Dankai.Dan
+		expect((kishu.koka :: { Dankai.Koka })[1]).toEqual({ shurui = "ShikiAgeru", gun = "Mikatagun" })
+		expect(Dankai.shikiAgeOf("Iga3", "Kishu")).toBe(8)
+		-- 沢の大火計地域と、於兎の出る場所（竹林の中心から道の曲がり角へ）
+		local haichi = Haichi.get("Iga3") :: Haichi.Haichi
+		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
+		expect(#mejirushi.daikakeiChiiki).toBe(1)
+		for _, butai in haichi.butai do
+			if butai.id == "TekiOto" then
+				expect(butai.deruZure).toEqual({ x = 0, z = 110 })
+			end
+		end
+	end
+)
+
+test(
+	"効果 HikeiTsukau の誤り（上忍が配置に無い・秘計が無い・持ち込みに無い）を弾く（#248）",
+	function()
+		local saved = Dankai.definitions.Iga3
+		local function kensa(k: Dankai.Koka): { string }
+			local teigi = table.clone(saved)
+			local dan = table.clone(teigi.dan)
+			dan[1] = table.clone(dan[1])
+			dan[1].koka = { (dan[1].koka :: { Dankai.Koka })[1], k }
+			teigi.dan = dan
+			Dankai.definitions.Iga3 = teigi
+			local ok, kekka = pcall(function()
+				return Dankai.check(
+					joninOf,
+					kyotenOf,
+					function(id)
+						return Serifu.textOf(id) ~= nil
+					end,
+					Shohai.isVictory,
+					monOf,
+					machiOf,
+					function(id)
+						return Characters.get(id) ~= nil
+					end,
+					shuryoOf,
+					Haichi.mochikomiOf
+				)
+			end)
+			Dankai.definitions.Iga3 = saved
+			assert(ok, kekka)
+			return kekka
+		end
+		expect(kensa({ shurui = "HikeiTsukau", jonin = { "KariOto" }, hikei = "Fukuhei" })).toEqual({})
+		expect(kensa({ shurui = "HikeiTsukau", jonin = { "KariOto" }, hikei = "Daikakei" })).toEqual({
+			"Iga3 の段 Kaisen の秘計 Daikakei が KariOto の持ち込みに無い",
+		})
+		expect(kensa({ shurui = "HikeiTsukau", jonin = { "KariOto" }, hikei = "Nai" })).toEqual({
+			"Iga3 の段 Kaisen の秘計 Nai は無い",
+			"Iga3 の段 Kaisen の秘計 Nai が KariOto の持ち込みに無い",
+		})
+		expect(kensa({ shurui = "HikeiTsukau", jonin = { "Daremo" }, hikei = "Fukuhei" })).toEqual({
+			"Iga3 の段 Kaisen の秘計を使う上忍 Daremo が配置の部隊の上忍に無い",
+		})
 	end
 )
 

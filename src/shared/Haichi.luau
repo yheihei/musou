@@ -860,6 +860,8 @@ definitions.Iga3 = {
 		{ id = "TekiSakuyaJo", gun = "Tekigun", jonin = "KariSakuyaJo", hoshin = "Boei", kyoten = "HigashiKuruwa" },
 		{ id = "TekiGanziJo", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Honmaru" },
 		-- 2 段の奇襲（前線の陣を落としたら、西の竹林に於兎、東の沢に宇迦が出る）
+		-- 於兎は、本陣から竹林へ向かう道の曲がり角 (-260, 290) に出て、そこに伏兵を潜ませる（#248。Dankai.luau の HikeiTsukau）。
+		-- 竹林の中心に出すと、竹林を攻めている味方の部隊が伏兵の設置を断る距離（Fukuhei 節の SecchiKinshiRadius）に入る
 		{
 			id = "TekiOto",
 			gun = "Tekigun",
@@ -868,6 +870,7 @@ definitions.Iga3 = {
 			kyoten = "NishiTake",
 			machi = true,
 			saikiNashi = true,
+			deruZure = { x = 0, z = 110 },
 		},
 		{
 			id = "TekiUka",
@@ -991,7 +994,12 @@ definitions.Iga3 = {
 			{ kyotenA = "Ninomaru", kyotenB = "Honmaru", keiyuten = {} },
 		},
 		rakusekiChiten = {},
-		daikakeiChiiki = {},
+		-- 東の沢の油（#248）。宇迦が沢に出た後、この中に相手が DaikakeiAite（HikeiHandan 節）以上いると、敵軍の秘計の判断が
+		-- 大火計を使う。沢の拠点と、本陣から沢へ上る道の終わり（z 270 まで）を覆う。地面の枠（HikeiMejirushiController）は
+		-- 開始から見えている
+		daikakeiChiiki = {
+			{ id = "D1", x = 305, z = 215, sizeX = 100, sizeZ = 110 },
+		},
 		mon = {
 			-- 三の丸の南の線に 3 つ並べる（1 枚の壁に口が 3 つ）。3 段の攻城兵器が働くと、その兵器の門が開く（#244。Heiki.luau）
 			{
@@ -1046,6 +1054,12 @@ definitions.Iga3 = {
 				tojiTomeru = { "Mikatagun" },
 			},
 		},
+	},
+	-- 2 段の奇襲の将の秘計（#248）。於兎の伏兵は出た時に段の効果（Dankai.luau の HikeiTsukau）で使う。宇迦の大火計は敵軍の秘計の
+	-- 判断（HikeiHandan.luau）が、沢の大火計地域に相手が入った時に使う。どちらも 1 戦 1 回（秘計の入口の決まり）
+	mochikomi = {
+		KariOto = { "Fukuhei" },
+		KariUka = { "Daikakei" },
 	},
 }
 
