@@ -338,6 +338,8 @@ local function kawatta(okimono: Okimono)
 		else
 			egaku(okimono, ato)
 			ichidoWoHajimeru(okimono, teigi)
+			-- 次の Heartbeat を待たずに、一度きりの動きの始めの値（構えの姿）を書く（働いた後の姿が 1 コマ見えないように）
+			ugokasu(okimono, os.clock(), 0)
 		end
 	elseif ato ~= okimono.egaita or not okimono.e then
 		egaku(okimono, ato)
