@@ -7475,9 +7475,170 @@ local Config: Config = {
 			-- 伊賀3 の甲賀の敵将（#251 の PM判断 2026-12-04 17:10。体は #250 で入れ替わるまで仮の将の体）。人物ごとの大技を 1 つずつ足し、
 			-- 通常の型は上忍の共通の型（Jonin）をそのまま使う（このファイルの終わりで写す）。大技は予兆（足元の範囲）から当たりまで見える形で、
 			-- 秒・形・威力は開発の仮の値（本人が遊んで直す）。見た目は今ある仮のエフェクト（Funshutsu・扇形）で、巻物・兎・尾・糸の絵は無い
-			-- 於兎（巻物の兎）。足元に円が光り、約 1 秒後に円の中心から外へ兎の群れが走り出る（輪の衝撃波 Nami。外へ歩けば遅れて届く）
+			-- 於兎（巻物・口寄せ。兎を呼ぶ。#294）。通常は、巻物の 払い上げ→跳ねて叩きつけ→地面へ投げ転がす の 3 段。巻物を開いて大兎を
+			-- 前へ跳ばすチャージを混ぜる。見た目（紙の帯・兎・陣）は Client の KataEgaku/Oto が描く
 			KariOto = {
+				-- 1 段目（巻物払い）。巻物を左の腰の前へ低く引き付け、踏み込んで左下から右上へ斜めに払い上げる。紙の帯が前を左から右へ走る
+				OtoHarai = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "OtoHarai",
+						Iro = { 255, 244, 214 },
+						Iro2 = { 255, 150, 190 },
+						Kazu = 1,
+						Nobi = 0.12,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Maai = 8,
+					Weight = 5,
+					YobiDosa = 0.45,
+					Active = 0.1,
+					Recovery = 0.25,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "OtoKaeshi",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 9, Width = 8 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2 段目（巻物返し）。右の頭上へ抜けた巻物を担いで跳ね、着地しながら前へ叩きつける。紙の帯が頭の上から前の地面へ落ちる。
+				-- 続きだけで出す（Weight 0）
+				OtoKaeshi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "OtoKaeshi",
+						Iro = { 255, 244, 214 },
+						Iro2 = { 255, 150, 190 },
+						Kazu = 1,
+						Nobi = 0.12,
+						Nokori = 0.22,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Maai = 10,
+					Weight = 0,
+					YobiDosa = 0.35,
+					Active = 0.1,
+					Recovery = 0.35,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "OtoKorogashi",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 9, Width = 8 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 8,
+						},
+					},
+				},
+				-- 3 段目（転がし巻）。左膝を上げて巻物を振りかぶり、大きく踏み込んで低く沈み、前の地面へ投げ転がす。開いていく巻物が前の直線
+				-- （長さ 24・幅 4）を 0.4 秒で走り、届いた相手を吹き飛ばす。離れた相手へも単独で出す（MaaiUchi より遠いとき）。細い直線なので、
+				-- 予兆 0.7 秒の間に横へ歩いて避ける。低く伸び切った後隙 0.9 秒の間に反撃できる。岩と道の障壁の向こうには当たらない
+				OtoKorogashi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "OtoKorogashi",
+						Iro = { 255, 244, 214 },
+						Iro2 = { 255, 150, 190 },
+						Kazu = 12,
+						Nobi = 0.4,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.15,
+					},
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+					},
+					Maai = 20,
+					MaaiUchi = 6,
+					Weight = 2,
+					YobiDosa = 0.7,
+					Active = 0.1,
+					Recovery = 0.9,
+					Tsuibi = 25,
+					Saegirareru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Line", Length = 24, Width = 4, Speed = 60 },
+							Power = 1.6,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- チャージ（口寄せ・跳ね兎）。巻物を両手で左右へ大きく引き開き、開いた面を足もとへ向けて深くしゃがむ（足もとに小さな陣）。
+				-- 溜め切ると陣から大兎が前へ弧を描いて跳び、着地で前の箱（長さ 16・幅 9）を吹き飛ばす。予備動作 1.1 秒の間に箱の横へ出て避ける。
+				-- 前を指して胸を張る後隙 1.1 秒が反撃の機会。10 秒に 1 回まで。敵のガードの反撃にも選ぶ
+				OtoHaneUsagi = {
+					Tosoku = true,
+					Charge = true,
+					Enshutsu = {
+						Kind = "OtoHaneUsagi",
+						Iro = { 255, 150, 190 },
+						Iro2 = { 255, 255, 255 },
+						Kazu = 1,
+						Nobi = 0.2,
+						Nokori = 0.35,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.25,
+					},
+					Oto = {
+						Furi = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
+					Maai = 13,
+					Weight = 3,
+					Machi = 10,
+					HajimeMachi = 4,
+					YobiDosa = 1.1,
+					Active = 0.1,
+					Recovery = 1.1,
+					Tsuibi = 20,
+					Taeru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 16, Width = 9 },
+							Power = 1.5,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 乱舞（口寄せ・百兎走。#251 の大技。判定の形と秒は土台のまま）。巻物を両手で頭の上へ掲げて大きく開き（宙に紙の輪、足もとに
+				-- 半径 20 の陣）、高く跳ねて両の掌を陣へ叩きつける。約 1 秒後に陣の中心から外へ兎の群れが走り出る（輪の衝撃波 Nami。外へ歩けば
+				-- 遅れて届き、陣の外へ出れば当たらない）。群れが走り切る頃に大兎が中心へ落ちる。跳ね起きて決め、膝に手をついて息をする
+				-- 後隙 1.6 秒が大きな反撃の機会
 				OtoUsagi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "OtoUsagi",
+						Iro = { 255, 150, 190 },
+						Iro2 = { 255, 255, 255 },
+						Kazu = 14,
+						Nobi = 0.8,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.35,
+					},
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
 					Maai = 16,
 					Weight = 1.5,
 					Machi = 45,
