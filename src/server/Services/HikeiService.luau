@@ -85,6 +85,9 @@ export type Handler = {
 	activate: (context: Context) -> (boolean, Hikei.UseFailure?),
 	-- 効果が終わったときに、効果ごとに1回呼ぶ
 	finish: ((effect: Hikei.Effect, reason: FinishReason) -> ())?,
+	-- 予兆の秒（Hikei.yochoByoOf。敵軍の大火計など）がある時に、発動の前に呼ぶ（#269）。対象を確かめて予兆を見せられたら true、
+	-- できなければ false と失敗の理由。true なら、知らせはすぐ出し、activate は byo 秒後に呼ぶ。省いた秘計は予兆を挟まない
+	yokoku: ((context: Context, byo: number) -> (boolean, Hikei.UseFailure?))?,
 }
 
 local HikeiService = {}
@@ -102,6 +105,8 @@ local effects: { Hikei.Effect } = Hikei.newEffects()
 local noticeRemote: RemoteEvent
 -- 知らせの種類・発動者・秘計から引く、最後に送った時刻（os.clock）
 local lastNotice: { [string]: number } = {}
+-- 出撃の回数（予兆の後の効果を、出撃し直した後に効かせない。#269）
+local shutsugekiKai = 0
 -- 実発火の知らせ（Remotes.NotifyHikeiHakka）と、実発火を知らせた仕掛けの効果（同じ効果は1回だけ）
 local hakkaRemote: RemoteEvent
 local hakkaZumi = HikeiHakka.newZumi()
@@ -279,6 +284,9 @@ function HikeiService.dispelKyoka(gun: Gun.Gun, targets: { string }?): { Hikei.E
 	return taken
 end
 
+-- 敵軍の実発火を全員に知らせる（connectNotices で決める。#269）
+local notifyHakka: ((effect: Hikei.Effect) -> ())? = nil
+
 -- 遅れて効く秘計の仕掛け effect が実際に決まった（実発火。伏兵の奇襲・爆破罠の爆発）ことを知らせる（#182 の PM判断 2026-10-22 18:47）。
 -- kind は実発火の種類（HikeiHakka.kindOf と合うもの）、kyoten は爆破罠を仕掛けた拠点の ID。設置した人がプレイヤーなら、その本人にだけ
 -- Remotes.NotifyHikeiHakka を送る（どこにいても届ける）。上忍と首領の仕掛けは送らずに記録だけ残す。同じ仕掛けは1回だけで、
@@ -295,6 +303,10 @@ function HikeiService.hakka(effect: Hikei.Effect, kind: HikeiHakka.Kind, kyoten:
 	if player then
 		local hakka: HikeiHakka.Hakka = { hikei = effect.hikei, kind = kind, kyoten = kyoten }
 		hakkaRemote:FireClient(player, hakka)
+	end
+	-- 敵軍の秘計が効いた瞬間（伏兵の奇襲など）は、出撃メンバー全員に発動の知らせを出す（#269。置いた時は場所を見せない）
+	if effect.gun == "Tekigun" and notifyHakka then
+		notifyHakka(effect)
 	end
 	table.insert(hakkaKiroku, {
 		hikei = effect.hikei,
@@ -406,17 +418,47 @@ local function use(user: User, slot: number): (boolean, string?, Hikei.UseFailur
 	-- プレイヤーが使うときは、効果より先に再出撃の保護を外す（守られたまま攻撃させない）。
 	-- 対象が無いなどで発動できなければ、保護を戻す（出せなかった秘計では保護を失わない。#117 の PM判断 10/18）
 	local restore = if user.player then ActionService.beginOffense(user.player, "Hikei") else nil
-	local ok, activated, activateFailure = pcall(handler.activate, context)
-	if not ok then
-		warn(`HikeiService: {id} を発動できなかった: {activated}`)
-	end
-	if not ok or not activated then
-		if restore then
-			restore()
+	-- 予兆を挟む秘計（敵軍の大火計。#269）は、今は対象を確かめて予兆を見せるだけにして、効果は byo 秒後に出す。知らせ・使用
+	-- 記録・士気は今出す（予兆の間に知らせが見えるように）
+	local yochoByo = Hikei.yochoByoOf(id, user.gun)
+	if yochoByo > 0 and handler.yokoku then
+		local okYokoku, yokokuOk, yokokuFailure = pcall(handler.yokoku :: any, context, yochoByo)
+		if not okYokoku then
+			warn(`HikeiService: {id} の予兆を出せなかった: {yokokuOk}`)
 		end
-		local reason: Hikei.UseFailure = if ok and activateFailure then activateFailure else "NoTarget"
-		failedEvent:Fire(user.id, id, reason, sousa)
-		return false, id, reason
+		if not okYokoku or not yokokuOk then
+			if restore then
+				restore()
+			end
+			local reason: Hikei.UseFailure = if okYokoku and yokokuFailure then yokokuFailure else "NoTarget"
+			failedEvent:Fire(user.id, id, reason, sousa)
+			return false, id, reason
+		end
+		local activate = handler.activate
+		local kai = shutsugekiKai
+		task.delay(yochoByo, function()
+			-- 予兆の間にステージが終わっていれば（出撃し直していれば）効かせない
+			if StageService.getPhase() ~= "Battle" or shutsugekiKai ~= kai then
+				return
+			end
+			local okLater, laterErr = pcall(activate, context)
+			if not okLater then
+				warn(`HikeiService: {id} を予兆の後に発動できなかった: {laterErr}`)
+			end
+		end)
+	else
+		local ok, activated, activateFailure = pcall(handler.activate, context)
+		if not ok then
+			warn(`HikeiService: {id} を発動できなかった: {activated}`)
+		end
+		if not ok or not activated then
+			if restore then
+				restore()
+			end
+			local reason: Hikei.UseFailure = if ok and activateFailure then activateFailure else "NoTarget"
+			failedEvent:Fire(user.id, id, reason, sousa)
+			return false, id, reason
+		end
 	end
 	Hikei.markUsed(usage, user.id, id)
 	if user.player then
@@ -448,6 +490,7 @@ end
 -- 1枚も選んでいない人には、その人が覚えた秘計のうち、誰も選んでいない秘計を配る。
 -- 敵軍の上忍と首領の持ち込みは配置の構成から決める
 local function onStarted(info: StageService.StartInfo)
+	shutsugekiKai += 1
 	finishAll()
 	table.clear(mochikomiOf)
 	table.clear(nuketaName)
@@ -515,6 +558,15 @@ local function notifyMembers(notice: HikeiNotice.Notice, user: string, merge: bo
 end
 
 local function connectNotices()
+	notifyHakka = function(effect: Hikei.Effect)
+		notifyMembers(
+			{ kind = "Hatsudo", hikei = effect.hikei, userName = nameOf(effect.user), gun = effect.gun, reason = nil },
+			effect.user,
+			false,
+			nil,
+			nil
+		)
+	end
 	HikeiService.activated:Connect(
 		function(user: string, userName: string, gun: Gun.Gun, hikeiId: string, sousa: number?, eikyo: Eikyo?)
 			notifyMembers(

@@ -604,4 +604,13 @@ function Hikei.dispelKyoka(effects: { Effect }, gun: Gun.Gun, now: number, targe
 	end)
 end
 
+-- 秘計 hikeiId を軍 gun が使った時の、発動から効果までの予兆の秒（#269）。敵軍だけ Config.luau の Hikei 節の TekiYochoByo を
+-- 引く。味方軍と、表に無い秘計は 0（発動と同時に効く）
+function Hikei.yochoByoOf(hikeiId: string, gun: Gun.Gun): number
+	if gun ~= "Tekigun" then
+		return 0
+	end
+	return Config.Hikei.TekiYochoByo[hikeiId] or 0
+end
+
 return Hikei

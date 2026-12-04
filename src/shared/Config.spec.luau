@@ -2787,6 +2787,9 @@ local SNAPSHOT = {
 		},
 		TickInterval = 0.5,
 		NoticeTime = 4,
+		TekiYochoByo = {
+			Daikakei = 2,
+		},
 	},
 	Fukuhei = {
 		Heisu = 20,

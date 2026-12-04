@@ -1800,6 +1800,7 @@ export type HikeiSection = {
 	TargetRange: { [string]: number },
 	TickInterval: number,
 	NoticeTime: number,
+	TekiYochoByo: { [string]: number },
 }
 
 -- 秘計の伏兵。潜ませる伏兵部隊の兵数と奇襲
@@ -8650,6 +8651,11 @@ local Config: Config = {
 		},
 		TickInterval = 0.5, -- 効果の期限切れを確かめる間隔（秒）
 		NoticeTime = 4, -- 秘計の発動・打ち消し・期限切れ・失敗の知らせを画面に出しておく秒数
+		-- 敵軍が使った秘計の、発動（知らせ）から効果までの予兆の秒（#269。仮の値）。ここに無い秘計と味方軍の秘計は 0 で、
+		-- 今までどおり発動と同時に効く。予兆の間は対象の地点の地面の枠が点滅する（大火計）
+		TekiYochoByo = {
+			Daikakei = 2,
+		},
 	},
 
 	-- 秘計の伏兵。発動者の足元に潜ませる伏兵部隊と、近づいた相手への奇襲。判定は Fukuhei.luau にある。

@@ -551,3 +551,16 @@ test(
 		expect(Hikei.fusokuTextOf("Nokori") ~= Hikei.fusokuTextOf("Oboe")).toBe(true)
 	end
 )
+
+test(
+	"敵軍の大火計だけ、発動から効果まで予兆の秒を挟む。味方軍と、予兆の無い秘計は 0（#269）",
+	function()
+		expect(Hikei.yochoByoOf("Daikakei", "Tekigun")).toBe(Config.Hikei.TekiYochoByo.Daikakei)
+		expect(Hikei.yochoByoOf("Daikakei", "Tekigun") > 0).toBe(true)
+		expect(Hikei.yochoByoOf("Daikakei", "Mikatagun")).toBe(0)
+		expect(Hikei.yochoByoOf("Fukuhei", "Tekigun")).toBe(0)
+		for id in Config.Hikei.TekiYochoByo do
+			expect(Hikei.get(id) ~= nil).toBe(true)
+		end
+	end
+)

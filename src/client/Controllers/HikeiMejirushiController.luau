@@ -180,6 +180,63 @@ function HikeiMejirushiController.list(): { Chiten }
 	return result
 end
 
+-- 敵軍の大火計の予兆（#269）。サーバーが workspace.Hikei.Daikakei の Attribute Yocho_<地域 ID> に予兆の終わる時刻を書くと、
+-- その地域の地面の枠をその時刻まで点滅させる（新しい部品は足さず、今の枠の色と光り方を替える）
+local YOCHO_COLOR = Color3.fromRGB(255, 240, 120)
+local YOCHO_KANKAKU = 0.15
+
+local function frameOf(chiikiId: string): Model?
+	for instance, entry in chiten do
+		if entry.kind == "Daikakei" and entry.id == chiikiId then
+			return displays[instance]
+		end
+	end
+	return nil
+end
+
+local function tenmetsu(chiikiId: string, owari: number)
+	local model = frameOf(chiikiId)
+	if not model then
+		return
+	end
+	local parts: { BasePart } = {}
+	for _, child in model:GetChildren() do
+		if child:IsA("BasePart") and child.Name ~= "Center" then
+			table.insert(parts, child)
+		end
+	end
+	local hikaru = false
+	while workspace:GetServerTimeNow() < owari and model.Parent do
+		hikaru = not hikaru
+		for _, part in parts do
+			part.Color = if hikaru then YOCHO_COLOR else FRAME_COLOR
+			part.Material = if hikaru then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			part.Size = Vector3.new(part.Size.X, if hikaru then FRAME_HEIGHT * 3 else FRAME_HEIGHT, part.Size.Z)
+		end
+		task.wait(YOCHO_KANKAKU)
+	end
+	for _, part in parts do
+		part.Color = FRAME_COLOR
+		part.Material = Enum.Material.SmoothPlastic
+		part.Size = Vector3.new(part.Size.X, FRAME_HEIGHT, part.Size.Z)
+	end
+end
+
+local function watchYocho(folder: Instance)
+	local function miru(name: string)
+		local chiikiId = string.match(name, "^Yocho_(.+)$")
+		local owari = folder:GetAttribute(name)
+		if chiikiId and type(owari) == "number" and owari > workspace:GetServerTimeNow() then
+			task.spawn(tenmetsu, chiikiId, owari)
+		end
+	end
+	folder.AttributeChanged:Connect(miru)
+	-- フォルダと一緒に届いた値（作った直後に書いた予兆）も見る
+	for name in folder:GetAttributes() do
+		miru(name)
+	end
+end
+
 function HikeiMejirushiController.start()
 	local folder = Instance.new("Folder")
 	folder.Name = "HikeiMejirushi"
@@ -191,6 +248,10 @@ function HikeiMejirushiController.start()
 	for _, instance in CollectionService:GetTagged(Mejirushi.TAG) do
 		add(instance)
 	end
+	task.spawn(function()
+		local hikei = workspace:WaitForChild("Hikei", math.huge)
+		watchYocho(hikei:WaitForChild("Daikakei", math.huge))
+	end)
 end
 
 return HikeiMejirushiController

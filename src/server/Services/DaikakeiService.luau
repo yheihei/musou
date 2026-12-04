@@ -22,6 +22,8 @@
 --   救援数は、撃破の知らせで KyotenService が数える（個体の分は兵数の割合に入れないので、二重に数えない）
 -- - 同じ軍は対象にしない（味方を巻き込まない）
 -- - 地域の中に、炎の仮の見た目を FireTime 秒だけ出す
+-- - 敵軍が使うと、発動（知らせ）から効果まで予兆の秒を挟み、その間は地域の地面の枠が点滅する（#269。yokoku。秒は
+--   Config.luau の Hikei 節の TekiYochoByo）。効果の対象は、予兆の後に地域の中にいる相手
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -205,8 +207,22 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 	return true, nil
 end
 
+-- 予兆（#269。敵軍の大火計）。発動と同じ地域を選び、地域の ID の Attribute（Yocho_<地域 ID>）に予兆の終わる時刻
+-- （workspace:GetServerTimeNow()）を書く。クライアントの地面の枠（HikeiMejirushiController）がその時刻まで点滅する。
+-- 選ぶ地域が無ければ発動と同じく NoTarget
+local function yokoku(context: HikeiService.Context, byo: number): (boolean, Hikei.UseFailure?)
+	local chiiki = HaichiService.nearestDaikakeiChiiki(context.position)
+	if not chiiki then
+		return false, "NoTarget"
+	end
+	HikeiService.folderOf(HIKEI_ID):SetAttribute(`Yocho_{chiiki.id}`, workspace:GetServerTimeNow() + byo)
+	return true, nil
+end
+
 function DaikakeiService.start()
-	HikeiService.register(HIKEI_ID, { activate = activate })
+	HikeiService.register(HIKEI_ID, { activate = activate, yokoku = yokoku })
+	-- 予兆の Attribute を書くフォルダを先に作っておく（クライアントが開始から見張れるように）
+	HikeiService.folderOf(HIKEI_ID)
 end
 
 return DaikakeiService
