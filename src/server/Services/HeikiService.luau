@@ -625,6 +625,23 @@ function HeikiService.machiOf(gun: Gun.Gun): { [string]: Butai.Point }?
 	return result
 end
 
+-- 今の段の番の兵器が、手前の拠点が味方軍のものでないために出られずに待っている、その拠点の ID（#300。表の順。同じ拠点は
+-- 1 回）。待っている兵器が無ければ空（段の目標を拠点を取りに行く指示に替える判断へ渡す。DankaiService）
+function HeikiService.kyotenMachiOf(): { string }
+	local result: { string } = {}
+	local ima = DankaiService.imaOf()
+	for _, okimono in okimonoList do
+		local kyoten = okimono.teigi.kyoten
+		if
+			not table.find(result, kyoten)
+			and Heiki.kyotenMachiKa(okimono.state, ima == okimono.teigi.dan, kyotenMikata(okimono), dekiruKa(okimono))
+		then
+			table.insert(result, kyoten)
+		end
+	end
+	return result
+end
+
 local function round(value: number): number
 	return math.round(value * 10) / 10
 end
@@ -756,6 +773,7 @@ function HeikiService.start()
 	registerDebugCommands()
 	HoshinService.setHeikiProvider(HeikiService.ichiOf)
 	HoshinService.setHeikiMachiProvider(HeikiService.machiOf)
+	DankaiService.setTorikaesuProvider(HeikiService.kyotenMachiOf)
 	StageService.started:Connect(onStarted)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then

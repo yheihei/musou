@@ -18,6 +18,12 @@
 --   （Dankai.shimeshiNaosuOf。記録は MokuhyoNaoshi）
 -- - 味方軍の拠点の制圧（KyotenService.seiatsu）も覚える（制圧の段。#159 の PM判断 2026-11-20）
 -- - 攻城兵器が働いたこと（heikiHataraita。#244。HeikiService が知らせる）も覚える（攻城兵器の段 HeikiZenin）
+-- - 今の段の番の攻城兵器が、手前の拠点が味方軍のものでないために出られずに待っている間（#300 の PM判断 2026-12-05 05:10。
+--   HeikiService が setTorikaesuProvider で渡す拠点の並び）、目標の文と対象の Attribute を「<拠点の名>を取り返せ！」と
+--   その拠点に替える（文は Heiki.torikaeseTextOf。この出撃で 1 度も落としていない拠点が混じれば「落とせ！」）。拠点が
+--   味方軍に戻ったら元の文と対象へ戻し、今の段の指示をもう 1 回送る（記録は Torikaesu・TorikaesuOwari・MokuhyoModoshi）。
+--   替えるのは Attribute だけなので、残す目標の枠・目標の行・戦場の光・ミニマップは今までの道筋で替わる。拠点の持ち主と
+--   兵器の状態は合図を待たず、段を調べる間隔ごとに見直す
 -- - 段が済んだら、表の効果（koka）を済んだ順に起こす。門の開け閉めは MonService、待っている部隊の出現は
 --   ButaiService.dasuMachi → GundanService.dasuMachi（帳簿）→ JoninService.tochaku（率いる上忍）の順。起こした後に
 --   sunda（ステージ ID、段 ID）で知らせる（TsuijuService が付いてくる人物を動かす）
@@ -34,6 +40,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
+local Heiki = require(ReplicatedStorage.Shared.Heiki)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local Stages = require(ReplicatedStorage.Shared.Stages)
@@ -89,16 +96,72 @@ function DankaiService.seiatsuZumi(kyotenId: string): boolean
 	return ima ~= nil and ima.seiatsu[kyotenId] == true
 end
 
+local function nokosu(dekigoto: string, id: string)
+	table.insert(kiroku, { at = os.clock(), dekigoto = dekigoto, id = id })
+end
+
+-- 今の段の番の攻城兵器が待っている、手前の拠点（#300。表の順。同じ拠点は 1 回）。HeikiService が渡す。無ければ空
+local torikaesuProvider: (() -> { string })? = nil
+-- 今、目標の文と対象を拠点を取りに行く指示に替えているか（Attribute に書いた対象の文字列。替えていなければ nil）
+local torikaesuIma: string? = nil
+-- 拠点を取りに行く指示から元の目標へ戻ったので、今の段の指示を送り直すのを待っているか（次の見直しで送る）
+local modoshiMachi = false
+
+function DankaiService.setTorikaesuProvider(provider: () -> { string })
+	torikaesuProvider = provider
+end
+
+-- 今の段の番の間に兵器が待っている拠点（戦闘のフェーズの間だけ）
+local function torikaesuOf(dan: Dankai.Dan?): { string }
+	local provider = torikaesuProvider
+	if not dan or not provider or StageService.getPhase() ~= "Battle" then
+		return {}
+	end
+	return provider()
+end
+
+-- 待たれている拠点 list を取りに行く指示の文（Heiki.torikaeseTextOf）。名前の無い拠点があれば nil（元の文のまま）
+local function torikaesuBunOf(current: Dankai.State, list: { string }): string?
+	local names: { string } = {}
+	local ubawareta = true
+	for _, id in list do
+		local name = KyotenService.nameOf(id)
+		if not name then
+			return nil
+		end
+		table.insert(names, name)
+		ubawareta = ubawareta and current.seiatsu[id] == true
+	end
+	return Heiki.torikaeseTextOf(names, ubawareta)
+end
+
+-- 今の段の ID・目標の文・対象を Attribute に書く。兵器が拠点を待っている間は、文と対象を拠点を取りに行く指示に替える（#300）。
+-- 替えていた指示から元の目標へ戻った時は、今の段の指示の送り直しを予約する（modoshiMachi。送るのは torikaesuMinaosu）
 local function publish()
 	local current = state
 	local dan = if current then Dankai.imaOf(current) else nil
+	local torikaesu = torikaesuOf(dan)
+	local bun = if current and #torikaesu > 0 then torikaesuBunOf(current, torikaesu) else nil
+	local mae = torikaesuIma
 	workspace:SetAttribute(IMA_ATTRIBUTE, if dan then dan.id else "")
+	if bun then
+		local taisho = Dankai.taishoText(torikaesu)
+		workspace:SetAttribute(MOKUHYO_ATTRIBUTE, bun)
+		workspace:SetAttribute(TAISHO_ATTRIBUTE, taisho)
+		if mae ~= taisho then
+			torikaesuIma = taisho
+			nokosu("Torikaesu", taisho)
+		end
+		modoshiMachi = false
+		return
+	end
 	workspace:SetAttribute(MOKUHYO_ATTRIBUTE, if dan then Serifu.textOf(dan.mokuhyo) or "" else "")
 	workspace:SetAttribute(TAISHO_ATTRIBUTE, if current then Dankai.taishoText(Dankai.taishoListOf(current)) else "")
-end
-
-local function nokosu(dekigoto: string, id: string)
-	table.insert(kiroku, { at = os.clock(), dekigoto = dekigoto, id = id })
+	if mae then
+		torikaesuIma = nil
+		nokosu("TorikaesuOwari", mae)
+		modoshiMachi = dan ~= nil
+	end
 end
 
 -- 出撃メンバー player の、今立っている位置（倒れているかキャラクターが無ければ nil）
@@ -217,6 +280,24 @@ local function okuruMokuhyo(current: Dankai.State, dan: Dankai.Dan): boolean
 	return SerifuService.play(washa, Mokuhyo.HYOJO :: any, dan.mokuhyo, StageService.getMembers())
 end
 
+-- 目標の Attribute を書き直し、拠点を取りに行く指示から元の目標へ戻った時は、今の段の指示をもう 1 回送る（#300。
+-- クライアントは残している枠と同じ文として、枠を見せ直して音を足す。Dankai.todokiOf の Oto）
+local function torikaesuMinaosu()
+	publish()
+	local current = state
+	if not modoshiMachi then
+		return
+	end
+	modoshiMachi = false
+	if not current or StageService.getPhase() ~= "Battle" then
+		return
+	end
+	local dan = Dankai.imaOf(current)
+	if dan and current.dashita[dan.id] == true then
+		nokosu(if okuruMokuhyo(current, dan) then "MokuhyoModoshi" else "MokuhyoShippai", dan.id)
+	end
+end
+
 -- 済んだ段を進め、番の来た段の目標の指示を送り、全部済んだら勝ちの理由を知らせる。戦闘のフェーズの間だけ。
 -- kyosei が true なら、今の段を条件を満たしたことにして 1 つ進める（窓口の SusumeDankai）
 local function hyoka(kyosei: boolean?)
@@ -320,6 +401,8 @@ local function registerDebugCommands()
 				-- 今の番が制圧の段のとき、あといくつ落とせば済むか（#246。数の欄のある段は nokori の数より少ない。ほかの段は出ない）
 				seiatsuAto = Dankai.seiatsuAtoOf(current),
 				taisho = Dankai.taishoListOf(current),
+				torikaesu = torikaesuOf(dan),
+				mokuhyoIma = workspace:GetAttribute(MOKUHYO_ATTRIBUTE),
 				kai = kai,
 				machi = ButaiService.machiList(),
 				totatsuKyoten = kyoten,
@@ -427,6 +510,11 @@ function DankaiService.start()
 			local ok, problem = pcall(hyoka)
 			if not ok then
 				warn(`[Dankai] 段の評価が失敗した: {problem}`)
+			end
+			-- 兵器が手前の拠点を待っているかを見直す（#300。拠点の持ち主と兵器の状態は合図を待たない）
+			local okMinaosu, problemMinaosu = pcall(torikaesuMinaosu)
+			if not okMinaosu then
+				warn(`[Dankai] 目標の見直しが失敗した: {problemMinaosu}`)
 			end
 		end
 	end)

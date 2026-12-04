@@ -692,3 +692,63 @@ test(
 		expect(Config.Hoshin.OkimonoTemae < Config.Heiki.KogekiKyori).toBe(true)
 	end
 )
+
+test(
+	"手前の拠点を待つ兵器（#300）: 段の番で、出る前か壊された後で、拠点が味方軍のものでない間だけ",
+	function()
+		local state = Heiki.new("Seiro")
+		expect(Heiki.kyotenMachiKa(state, true, false)).toBe(true)
+		-- 拠点が味方軍のもの・段の番でない・櫓が残っている間は、拠点を待っているのではない
+		expect(Heiki.kyotenMachiKa(state, true, true)).toBe(false)
+		expect(Heiki.kyotenMachiKa(state, false, false)).toBe(false)
+		expect(Heiki.kyotenMachiKa(state, true, false, false)).toBe(false)
+		-- 出た後に拠点を取り返されても、兵器は残って秒を数える（待っていない）
+		Heiki.susumu(state, 1, nyuryoku(true, true), PARAMS)
+		expect(state.jotai).toBe("Mamoru")
+		expect(Heiki.kyotenMachiKa(state, true, false)).toBe(false)
+		-- 壊された後は、出し直しの秒の途中でも、拠点が戻らなければ待っている
+		Heiki.susumu(state, 1, nyuryoku(true, false, PARAMS.MaxTaikyu), PARAMS)
+		expect(state.jotai).toBe("Kowasareta")
+		expect(state.nokori > 0).toBe(true)
+		expect(Heiki.kyotenMachiKa(state, true, false)).toBe(true)
+		expect(Heiki.kyotenMachiKa(state, true, true)).toBe(false)
+		-- 働いた兵器と片付けた兵器は待たない
+		local hataraita = Heiki.new("Shosha")
+		Heiki.susumu(hataraita, 1, nyuryoku(true, true), PARAMS)
+		Heiki.susumu(hataraita, PARAMS.MamoruByo, nyuryoku(true, false), PARAMS)
+		expect(hataraita.jotai).toBe("Hataraita")
+		expect(Heiki.kyotenMachiKa(hataraita, true, false)).toBe(false)
+	end
+)
+
+test(
+	"手前の拠点を待つ間の目標の文（#300）: 名前を並べ、3 つからは「拠点」。1 度も落としていなければ「落とせ」",
+	function()
+		expect(Heiki.torikaeseTextOf({}, true)).toBe(nil)
+		expect(Heiki.torikaeseTextOf({ "大手曲輪" }, true)).toBe("大手曲輪を取り返せ！")
+		expect(Heiki.torikaeseTextOf({ "西の竹林", "東の沢" }, true)).toBe(
+			"西の竹林・東の沢を取り返せ！"
+		)
+		expect(Heiki.torikaeseTextOf({ "前線の陣", "西の竹林", "東の沢" }, true)).toBe(
+			"拠点を取り返せ！"
+		)
+		expect(Heiki.torikaeseTextOf({ "西の竹林" }, false)).toBe("西の竹林を落とせ！")
+		expect(Heiki.torikaeseTextOf({ "前線の陣", "西の竹林", "東の沢" }, false)).toBe(
+			"拠点を落とせ！"
+		)
+		-- 兵器の表の手前の拠点は、配置の拠点の名前から文が作れる
+		for stageId, list in Heiki.definitions do
+			local haichi = Haichi.get(stageId)
+			for _, teigi in list do
+				local name: string? = nil
+				for _, kyoten in if haichi then haichi.kyoten else {} do
+					if kyoten.id == teigi.kyoten then
+						name = kyoten.name
+					end
+				end
+				expect(name ~= nil).toBe(true)
+				expect(Heiki.torikaeseTextOf({ name :: string }, true)).toBe(`{name :: string}を取り返せ！`)
+			end
+		end
+	end
+)

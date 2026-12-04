@@ -380,6 +380,30 @@ function Heiki.mukauKa(state: State, ban: boolean, kyotenMikata: boolean, dekiru
 	return state.jotai == "Machi" or (state.jotai == "Kowasareta" and state.nokori <= 0)
 end
 
+-- 兵器が、手前の拠点が味方軍のものでないために出られずに待っているか（#300 の PM判断 2026-12-05 05:10）。段の番で、欄 yagura の
+-- 櫓は崩れていて、まだ出ていない（Machi）か壊された後（Kowasareta。出し直しの秒の途中でも、拠点が戻らなければ出ない）。
+-- 待っている間、段の目標の文と対象は、その拠点を取りに行く指示に替える（DankaiService。torikaeseTextOf）。
+-- ban・kyotenMikata・dekiru は susumu に渡すのと同じ値（dekiru は省くと出てよい）
+function Heiki.kyotenMachiKa(state: State, ban: boolean, kyotenMikata: boolean, dekiru: boolean?): boolean
+	if not ban or kyotenMikata or dekiru == false then
+		return false
+	end
+	return state.jotai == "Machi" or state.jotai == "Kowasareta"
+end
+
+-- 兵器が手前の拠点を待っている間の、段の目標の文（#300）。names は待たれている拠点の名前（表の順。同じ拠点は 1 回）、
+-- ubawareta は、その全部がこの出撃で 1 度は味方軍のものだったか（取り返された拠点。まだ 1 度も落としていない拠点が
+-- 混じれば false）。1 つ・2 つは名前を「・」で並べ、TORIKAESE_NARABERU を超えたら「拠点」とだけ書く。無ければ nil
+Heiki.TORIKAESE_NARABERU = 2
+
+function Heiki.torikaeseTextOf(names: { string }, ubawareta: boolean): string?
+	if #names == 0 then
+		return nil
+	end
+	local taisho = if #names > Heiki.TORIKAESE_NARABERU then "拠点" else table.concat(names, "・")
+	return if ubawareta then `{taisho}を取り返せ！` else `{taisho}を落とせ！`
+end
+
 -- 戦線の攻める先の並び sensen（配置の部隊の欄。無ければ nil）を持つ部隊が、兵器 teigi の戦線の部隊か（並びに、兵器の手前の
 -- 拠点がある）。兵器を持つ軍の部隊かどうかは呼ぶ側が見る
 function Heiki.mamoruKa(teigi: Teigi, sensen: { string }?): boolean

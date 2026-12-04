@@ -941,6 +941,12 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Heiki.Nokori.Mamoru` | 攻城兵器の頭上の帯の2行目（守っている間） | あと {seconds} 秒 | {seconds}s left | `{seconds}` 働くまでの残りの秒数（切り上げた整数。コードの変数は `byo`） | `src/shared/Heiki.luau:393`（帯は `src/server/Services/HeikiService.luau:256`） | 訳案 | 仮訳、開発確認用、秒の書き方は `Hud.Hogo.Time` の {seconds}s にそろえた |
 | `Heiki.Nokori.Kowasareta` | 攻城兵器の頭上の帯の2行目（壊されて出し直しを待つ間） | 再設置まで {seconds} 秒 | Redeploy in {seconds}s | `{seconds}` 出し直しまでの残りの秒数（切り上げた整数） | `src/shared/Heiki.luau:395`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、同じ場所へ耐久を満たして出し直す |
 | `Heiki.Nokori.Hataraita` | 攻城兵器の頭上の帯の2行目（働いた後） | 作動 | Activated | なし | `src/shared/Heiki.luau:397`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、働いた兵器はその出撃の間ずっと残る |
+| `Heiki.Torikaese.Hitotsu` | 段の目標の文（今の段の番の攻城兵器が、取り返された手前の拠点を待っている間。残す目標の枠・目標の行） | {kyoten}を取り返せ！ | Retake {kyoten}! | `{kyoten}` 兵器の手前の拠点の名前（names.md の `Kyoten.*.Name`） | `src/shared/Heiki.luau:399`（`torikaeseTextOf`。出すのは `src/server/Services/DankaiService.luau` の `publish`） | 訳案 | 仮訳、開発確認用、#300。拠点が味方軍に戻ると元の段の文へ戻る |
+| `Heiki.Torikaese.Futatsu` | 同じ（待たれている拠点が 2 つ） | {kyoten1}・{kyoten2}を取り返せ！ | Retake {kyoten1} and {kyoten2}! | `{kyoten1}`・`{kyoten2}` 拠点の名前（兵器の表の順） | 同じ（名前を「・」でつなぐ） | 訳案 | 仮訳、開発確認用、英語はつなぎが and になるので ID を分けた |
+| `Heiki.Torikaese.Matome` | 同じ（待たれている拠点が 3 つ以上） | 拠点を取り返せ！ | Retake the bases! | なし | 同じ（`TORIKAESE_NARABERU` を超えたら名前を並べない） | 訳案 | 仮訳、開発確認用 |
+| `Heiki.Otose.Hitotsu` | 段の目標の文（待たれている拠点に、この出撃で 1 度も落としていない拠点が混じる間） | {kyoten}を落とせ！ | Capture {kyoten}! | `{kyoten}` 拠点の名前 | 同じ（`ubawareta` が false） | 訳案 | 仮訳、開発確認用、#300。動詞は段の文「前線の陣を落とせ！」の訳にそろえる |
+| `Heiki.Otose.Futatsu` | 同じ（2 つ） | {kyoten1}・{kyoten2}を落とせ！ | Capture {kyoten1} and {kyoten2}! | `{kyoten1}`・`{kyoten2}` 拠点の名前 | 同じ | 訳案 | 仮訳、開発確認用 |
+| `Heiki.Otose.Matome` | 同じ（3 つ以上） | 拠点を落とせ！ | Capture the bases! | なし | 同じ | 訳案 | 仮訳、開発確認用 |
 | `Wana.Iga3.HiNoHori.Name` | 敵の罠の置物の札と、罠が発動した秘計の知らせの `{user}`（`HikeiNotice.Hatsudo`） | 火の堀 | Fire Moat | なし | `src/shared/Wana.luau:69`（札は `src/server/Services/WanaService.luau:90`、知らせは `HikeiService.useAt` の `name`） | 訳案 | 仮訳、開発確認用、大手門の前の大火計の罠 |
 | `Wana.Iga3.AburaNoSawa.Name` | 同じ | 油の沢 | Oil Creek | なし | `src/shared/Wana.luau:71`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、本陣から東の沢へ向かう道の大火計の罠、沢は `Kyoten.Iga3.HigashiSawa.Name` と同じ Creek |
 | `Wana.Iga3.Rakuseki.Name` | 同じ | 落石 | Rockfall | なし | `src/shared/Wana.luau:73`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、本陣から西の竹林へ向かう斜面の落石の罠、秘計の名前の `Hikei.Rakuseki.Name`（hikei-tokugi.md）と同じ |

@@ -643,6 +643,12 @@ function KyotenService.get(id: string): Kyoten.Kyoten?
 	return if entry then entry.state else nil
 end
 
+-- 拠点の画面に出す名前（配置の欄 name）。出撃したステージの拠点に無いか、名前が無ければ nil
+function KyotenService.nameOf(id: string): string?
+	local entry = find(id)
+	return if entry then entry.name else nil
+end
+
 -- 配置の順の拠点の一覧（表は写し。拠点の表はそのもの）
 function KyotenService.list(): { Kyoten.Kyoten }
 	local result = {}
