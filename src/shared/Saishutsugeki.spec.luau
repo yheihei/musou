@@ -67,7 +67,7 @@ test("兵力は1ずつ使い、0 になったら使えない", function()
 	expect({ Saishutsugeki.consume(2) }).toEqual({ true, 1 })
 	expect({ Saishutsugeki.consume(1) }).toEqual({ true, 0 })
 	expect({ Saishutsugeki.consume(0) }).toEqual({ false, 0 })
-	expect(Config.Stage.Heiryoku > 0).toBe(true)
+	expect(Config.PartySize.Heiryoku[1] > 0).toBe(true)
 end)
 
 -- #117 の再出撃の安全。試験用ステージの範囲の大きさと向き（本陣 110、通常拠点 80、どれも北向き）

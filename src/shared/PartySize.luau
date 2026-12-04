@@ -5,7 +5,7 @@
 -- - 人数は出撃したときのパーティーの人数で決め、途中で抜けても変えない（呼ぶ側が出撃したときの人数を渡す）
 -- - 人数は 1 から表の長さまでに収める
 -- - 味方軍の上忍と首領は人数で変えない
--- - 兵力は Config.luau の Stage 節の Heiryoku に倍率を掛け、端数は四捨五入する
+-- - 兵力（再出撃の残り回数）は倍率ではなく、表の人数の位置の回数をそのまま使う（#276）
 -- - 難易度は M1 では「普通」の1つだけなので、難易度による違いは持たない
 
 local Config = require("./Config")
@@ -37,10 +37,14 @@ function PartySize.joninHeisuOf(count: number, params: Params?): number
 	return PartySize.multiplier(p.JoninHeisu, count)
 end
 
--- 人数 count で出撃したときの兵力。base は 1 人のときの兵力（Stage 節の Heiryoku）
-function PartySize.heiryokuOf(base: number, count: number, params: Params?): number
+-- 人数 count で出撃したときの兵力（パーティーで共有する再出撃の残り回数）。表の人数の位置の回数で、表の外の人数は端の値。
+-- 表が空なら 0
+function PartySize.heiryokuOf(count: number, params: Params?): number
 	local p = params or Config.PartySize
-	return math.floor(base * PartySize.multiplier(p.Heiryoku, count) + 0.5)
+	if #p.Heiryoku == 0 then
+		return 0
+	end
+	return math.max(0, math.floor(PartySize.multiplier(p.Heiryoku, count)))
 end
 
 -- 人数 count で出撃したときの、上忍と首領の能力値の補正。敵軍だけ体力の最大を上げ、味方軍は空。

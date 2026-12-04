@@ -1922,7 +1922,7 @@ export type PartySection = {
 	MaxMembers: number,
 }
 
--- 人数による調整。パーティーの人数ごとの倍率を、1人から順に並べる
+-- 人数による調整。パーティーの人数ごとの倍率（Heiryoku は回数）を、1人から順に並べる
 export type PartySizeSection = {
 	JoninHealth: { number },
 	JoninHeisu: { number },
@@ -1945,7 +1945,6 @@ export type StageSection = {
 	TimeLimit: number,
 	SoloShiboHaiboku: boolean,
 	SaishutsugekiDelay: number,
-	Heiryoku: number,
 	SaishutsugekiSpacing: number,
 	SaishutsugekiKiken: number,
 	SaishutsugekiButaiKiken: number,
@@ -2865,7 +2864,9 @@ local Config: Config = {
 		-- Butai 節の HeisuBairitsu と一緒に掛けて 1 回だけ四捨五入する（Haichi.heisuOf。伊賀1の 45 は 68・81・101・135）。
 		-- 増援の定員と予備兵（兵数 × YobiheiRate）も、この兵数から出るので同じ割合で増える。首領の配下と守備、味方軍は変えない
 		JoninHeisu = { 1, 1.2, 1.5, 2 },
-		Heiryoku = { 1, 1.5, 2, 2.5 }, -- 兵力の倍率。Stage 節の Heiryoku に掛け、端数は四捨五入する
+		-- 兵力（パーティーで共有する再出撃の残り回数）。倍率ではなく、人数ごとの回数をそのまま並べる（本人 2026-12-04「再出撃は総数で
+		-- 2 にしようか。4人プレイ時は3に。」#276）。1人の値は、ソロの初回死亡敗北（Stage 節の SoloShiboHaiboku）を切った戦いでだけ使う
+		Heiryoku = { 10, 2, 2, 3 },
 	},
 
 	-- 加勢の上忍（#134 の PM判断 2026-11-11）。出撃したときのパーティーの人数（PartySize 節と同じ人数。窓口の SetPartySize の
@@ -2904,7 +2905,6 @@ local Config: Config = {
 		-- false で、1人でも今までの兵力と再出撃に戻す。窓口の SetSoloShibo で次の出撃から上書きできる
 		SoloShiboHaiboku = true,
 		SaishutsugekiDelay = 5, -- 倒れてから再出撃するまでの秒数
-		Heiryoku = 10, -- 1人のときの兵力（パーティーで共有する再出撃の残り回数）。出撃したときの兵力は PartySize 節の人数の倍率を掛けた数。ソロの初回死亡敗北が効く戦いでは持たない
 		SaishutsugekiSpacing = 6, -- 拠点から再出撃するときに、出撃した順に横へ並べる間隔（スタッド）
 		-- 再出撃する拠点の安全（#117 の仮採用。計算は Saishutsugeki.luau）。交戦中の拠点と、次の距離の中に敵がいる拠点は選ばない
 		SaishutsugekiKiken = 80, -- 拠点の中心からこの距離（スタッド）の中に敵の体がいたら危険（敵軍の体が狙う距離 EnemyAI 節の AggroRange と同じ）
@@ -7971,7 +7971,7 @@ local Config: Config = {
 		-- 引き、無いステージと軍は 1。上の Heisu の部隊の兵数（配置兵）に掛けて四捨五入し（Haichi.heisuOf。配置・帳簿・増援の定員が
 		-- 同じ数を使う）、予備兵はその兵数から Gundan 節の YobiheiRate で出す（予備兵にもう一度掛けない）。部隊の無い守備の軍団の
 		-- 予備兵（守備の上限 × (1 + YobiheiRate)）にも掛ける（Gundan.fromHaichi）。守備の上限と目標（Kyoten 節の Shubi・
-		-- ShubiMokuhyo）・増援の便（Zoen 節）・敵将・拠点の耐久・再出撃の兵力（Stage 節と PartySize 節の Heiryoku）には掛けない
+		-- ShubiMokuhyo）・増援の便（Zoen 節）・敵将・拠点の耐久・再出撃の兵力（PartySize 節の Heiryoku）には掛けない
 		HeisuBairitsu = {
 			-- 伊賀第1ステージの敵軍だけ。開始時の敵軍の帳簿は配置 519・予備 1173 の 1692（上の Heisu に掛けた数と、その 2 倍の予備兵、
 			-- 峠のふもとの部隊の無い守備の予備兵 135）

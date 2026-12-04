@@ -14,7 +14,7 @@
 -- - 負けの決まり（兵力0、本陣の陥落と首領の撃破による戦闘のフェーズの終わり）を先に見る。退避は味方軍の本陣があるときだけ
 -- - 再出撃のたびに、出した拠点・決め方・外した拠点と退避地点と理由を出力の [Saishutsugeki] の行に書き、窓口の DumpHeiryoku でも返す
 --
--- - 出撃（StageService.started）で兵力を Config.luau の Stage 節の Heiryoku に人数の倍率を掛けた数にし
+-- - 出撃（StageService.started）で兵力を Config.luau の PartySize 節の Heiryoku の人数ごとの回数にし
 --   （ReplicatedStorage.Shared.PartySize。人数は出撃したときの人数で、途中で抜けても変えない）、
 --   workspace の Attribute の Heiryoku でクライアントへ複製する。ロビーのフェーズに戻ったら消す
 -- - 兵力が0の状態で出撃メンバーが倒れたら、再出撃させずに heiryokuZero で知らせる。
@@ -1105,7 +1105,7 @@ function SaishutsugekiService.start()
 			initialHeiryoku = nil
 			chobo = nil
 		else
-			initialHeiryoku = PartySize.heiryokuOf(Config.Stage.Heiryoku, info.partySize)
+			initialHeiryoku = PartySize.heiryokuOf(info.partySize)
 			-- 前のステージの途中の再出撃は前の帳簿を書き換えるだけにし、今のステージの兵力と予約に混ぜない
 			chobo = Saishutsugeki.newChobo(initialHeiryoku)
 		end

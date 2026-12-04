@@ -118,7 +118,7 @@ end)
 
 test("兵力は「兵力 7」と書く", function()
 	expect(BattleStatus.heiryokuText(7)).toBe("兵力 7")
-	expect(BattleStatus.heiryokuText(Config.Stage.Heiryoku)).toBe(`兵力 {Config.Stage.Heiryoku}`)
+	expect(BattleStatus.heiryokuText(Config.PartySize.Heiryoku[1])).toBe(`兵力 {Config.PartySize.Heiryoku[1]}`)
 	expect(BattleStatus.heiryokuText(0)).toBe("兵力 0")
 end)
 
@@ -147,7 +147,7 @@ test("兵力0は危険として強調し、1 以上と兵力が無いときは�
 	expect(BattleStatus.heiryokuEmphasis(-1)).toBe("Danger")
 	expect(BattleStatus.heiryokuEmphasis(0.5)).toBe("Danger")
 	expect(BattleStatus.heiryokuEmphasis(1)).toBe("None")
-	expect(BattleStatus.heiryokuEmphasis(Config.Stage.Heiryoku)).toBe("None")
+	expect(BattleStatus.heiryokuEmphasis(Config.PartySize.Heiryoku[1])).toBe("None")
 	expect(BattleStatus.heiryokuEmphasis(nil)).toBe("None")
 end)
 
@@ -315,7 +315,7 @@ local function checkHaichi(haichi: BattleStatus.Haichi, input: BattleStatus.Haic
 end
 
 -- 総兵力がある形の検査で使う総兵力と中央の文（nil はソロの初回死亡敗北が効いている出撃で、中央の文を出さない。
--- 多人の再出撃の兵力は Stage 節の Heiryoku 10 の人数の倍率 2.5 倍の 25 まで）
+-- 再出撃の兵力は PartySize 節の Heiryoku の人数ごとの回数。検査は前の上限の 25 まで見る）
 local SOHEIRYOKU_CASES: { BattleStatus.Soheiryoku } = {
 	{ mikatagun = 99999, tekigun = 0 },
 	{ mikatagun = 0, tekigun = 99999 },

@@ -21,7 +21,7 @@ local SNAPSHOT = {
 	PartySize = {
 		JoninHealth = { 1, 1.5, 2, 2.5 },
 		JoninHeisu = { 1, 1.2, 1.5, 2 },
-		Heiryoku = { 1, 1.5, 2, 2.5 },
+		Heiryoku = { 10, 2, 2, 3 }, -- #276
 	},
 	KaseiJonin = {
 		Ninzu = { 0, 1, 2, 3 },
@@ -37,7 +37,6 @@ local SNAPSHOT = {
 		TimeLimit = 2400,
 		SoloShiboHaiboku = true,
 		SaishutsugekiDelay = 5,
-		Heiryoku = 10,
 		SaishutsugekiSpacing = 6,
 		SaishutsugekiKiken = 80,
 		SaishutsugekiButaiKiken = 90,
