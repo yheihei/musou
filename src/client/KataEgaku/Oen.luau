@@ -6,8 +6,10 @@
 -- 結び目だけ）。素材は部品の色と、組み込みの粒の絵（火花）だけ。
 -- - OenSensuji（乱舞 OenIto。糸脈・千筋）: 予兆の間、足もとから糸が放射に判定の半径まで走り、同心の輪の糸が内から順に
 --   張られて蜘蛛の巣になる（輪は糸と糸を結ぶまっすぐな線）。頭より上にも、頭上から外へ下りる斜めの糸を張る。1 回目の判定
---   （引き寄せ）で網が中心へ締まり、2 回目（締め）で糸が弾けて外・上へ跳ね上がり、火花が散る
--- - OenWana（チャージ OenItowana。糸罠）: 同じ網の小さい版。判定の時刻に、網が締まりながら跳ね上がる
+--   （引き寄せ）で糸が白くひらめいて太く張りつめ（引き絞る合図。網の大きさは変えない）、2 回目（締め）の判定まで網は判定の
+--   半径いっぱいに張ったまま（2 回目も同じ半径で当たる。#306）。2 回目の後に糸が弾けて跳ね上がりながら締まり、火花が散る
+-- - OenWana（チャージ OenItowana。糸罠）: 同じ網の小さい版。判定の時刻まで半径いっぱいで、その後に締まりながら跳ね上がる
+-- 網の見た目の半径（締まり方と放射の糸の伸び）は AmiEnshutsu.luau が決める（倍率と秒は型の Enshutsu の Shime・ShimeMachi）
 -- - OenKarame（通常 3 段目 OenKarame。絡め取り）: 投げた糸の束が前の直線を先まで走り、届いた時刻に張りつめて手前へ縮む。
 --   締めは、糸が右から左へ打ち払われる線の残像
 -- - OenMuchi・OenKaeshi（通常 1・2 段目）: 当たりの時刻に、糸が判定の箱を斜めに横切る線の残像（1 段目は右上から左下、
@@ -17,6 +19,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ActionState = require(ReplicatedStorage.Shared.ActionState)
+local AmiEnshutsu = require(ReplicatedStorage.Shared.AmiEnshutsu)
 local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
 
@@ -29,10 +32,12 @@ local JI_HABA = 0.3
 local JI_ATSUSA = 0.1
 -- 宙の糸の太さ
 local SORA_FUTOSA = 0.16
--- 締まった網の、判定の半径に対する割合
-local SHIME = 0.34
--- 網が動く前の、糸が張りつめていく秒数（色が副の色へ寄る）
+-- 最初の判定の前の、糸が張りつめていく秒数（色が副の色へ寄る）
 local HARI_BYO = 0.35
+-- 引き絞る合図（続けて当たる網の、最初の判定から）: 糸が白くひらめく秒数と、糸の太さに足す割合
+local AIZU_HIRAMEKI = 0.22
+local AIZU_FUTORI = 0.9
+local SHIRO = Color3.new(1, 1, 1)
 -- 頭上から外へ下りる糸の、根元と先の高さ（足もとから）と、先の届く所（判定の半径に対する割合）
 local SORA_MOTO = 7.4
 local SORA_SAKI = 3.9
@@ -103,18 +108,20 @@ local function atariNoToki(bamen: Bamen): { number }
 end
 
 -- 糸の網（乱舞と糸罠）。waWariai は同心の輪の半径（判定の半径に対する割合。内から）、soraKazu は頭上から下りる糸の数。
--- niDan なら、最初の判定で締まり、最後の判定で弾ける（乱舞）。そうでなければ、最後の判定で締まりながら跳ね上がる（糸罠）。
+-- 網は最後の判定まで判定の半径いっぱいに張ったままで、その後に弾けて締まりながら跳ね上がる（半径の倍率は
+-- AmiEnshutsu.bairitsuOf）。続けて当たる網（乱舞）は、最初の判定で糸がひらめいて太くなる（引き絞る合図）。
 -- 放射の糸の数は型の Enshutsu の Kazu
-local function ami(dogu: Dogu, bamen: Bamen, waWariai: { number }, soraKazu: number, niDan: boolean)
+local function ami(dogu: Dogu, bamen: Bamen, waWariai: { number }, soraKazu: number)
 	local def = bamen.def
 	local hankei = bamen.hankei
 	local iro, iro2 = dogu.iroOf(def.Iro), dogu.iroOf(def.Iro2)
-	local kazu = math.clamp(math.floor(def.Kazu), 6, 18)
+	local kazu = AmiEnshutsu.sujiKazuOf(def)
 	local yobi = bamen.timeline.Startup
 	local times = atariNoToki(bamen)
-	local hajikuAt = times[#times] or yobi
-	local shimeAt: number? = if niDan and #times >= 2 then times[1] else nil
-	local ugokuAt = shimeAt or hajikuAt
+	local hajimeAt = times[1] or yobi
+	local saigoAt = times[#times] or yobi
+	local hajikuAt = AmiEnshutsu.shimeHajimeOf(def, saigoAt)
+	local aizuAt: number? = if #times >= 2 then hajimeAt else nil
 	local suji: { Part } = {}
 	for index = 1, kazu do
 		suji[index] = dogu.buhin(Vector3.new(JI_HABA, JI_ATSUSA, 1), iro, 1)
@@ -134,19 +141,18 @@ local function ami(dogu: Dogu, bamen: Bamen, waWariai: { number }, soraKazu: num
 	local mukiRetsu: { Vector3 } = table.create(kazu, Vector3.new(0, 0, -1))
 	local kizami = math.pi * 2 / kazu
 	bamen.jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
-		-- 段: 張る（最初の判定まで）、締まる（乱舞の 1 回目の判定から）、弾ける（最後の判定から。消えるまで）
-		local shukushaku, hari, hane, kosa = 1, 0, 0, 1
+		-- 段: 張る（最初の判定まで）、引き絞る合図（乱舞の 1 回目の判定から）、弾けて締まる（最後の判定の後から。消えるまで）
+		local shukushaku = AmiEnshutsu.bairitsuOf(def, saigoAt, t)
+		local hari = math.clamp((t - (hajimeAt - HARI_BYO)) / HARI_BYO, 0, 1)
+		local aizu, hirameki, hane, kosa = 0, 0, 0, 1
+		if aizuAt and t >= aizuAt then
+			aizu = nameraka((t - aizuAt) / def.Nobi)
+			hirameki = 1 - math.clamp((t - aizuAt) / AIZU_HIRAMEKI, 0, 1)
+		end
 		if t >= hajikuAt then
 			local u = t - hajikuAt
 			hane = nameraka(u / def.Nobi)
 			kosa = if u <= def.Nobi then 1 else 1 - (u - def.Nobi) / def.Nokori
-			shukushaku = if shimeAt then SHIME + (1 - SHIME) * hane else 1 - (1 - SHIME) * hane
-			hari = 1
-		elseif shimeAt and t >= shimeAt then
-			shukushaku = 1 - (1 - SHIME) * nameraka((t - shimeAt) / def.Nobi)
-			hari = 1
-		else
-			hari = math.clamp((t - (ugokuAt - HARI_BYO)) / HARI_BYO, 0, 1)
 		end
 		if kosa <= 0 then
 			kakusu(suji)
@@ -162,14 +168,15 @@ local function ami(dogu: Dogu, bamen: Bamen, waWariai: { number }, soraKazu: num
 		for index = 1, kazu do
 			mukiRetsu[index] = mawasu(muki, (index - 0.5) * kizami)
 		end
-		-- 張りつめるほど副の色（淡い金）へ寄り、線が濃く太くなる
-		local color = iro:Lerp(iro2, hari)
+		-- 張りつめるほど副の色（淡い金）へ寄り、線が濃く太くなる。引き絞る合図で白くひらめき、さらに太くなる
+		local color = iro:Lerp(iro2, hari):Lerp(SHIRO, hirameki)
 		local toumei = dogu.toumeiOf(0.28 - 0.24 * hari, kosa)
-		local haba = JI_HABA * (1 + 0.4 * hari)
+		local futori = 1 + AIZU_FUTORI * aizu
+		local haba = JI_HABA * (1 + 0.4 * hari) * futori
+		local soraFutosa = SORA_FUTOSA * futori
 		-- 放射の糸。足もとから外へ、糸ごとに少しずつ遅れて走る。弾けたら外の端が跳ね上がる
 		for index, part in suji do
-			local okure = ((index * 5) % kazu) / kazu * yobi * 0.12
-			local r = hankei * nameraka((t - okure) / (yobi * 0.5)) * shukushaku
+			local r = hankei * AmiEnshutsu.sujiNobiOf(yobi, index, kazu, t) * shukushaku
 			local saki = ji + mukiRetsu[index] * r
 			if hane > 0 then
 				local takasa = (3 + 3.2 * ((index * 3) % 5) / 4) * hane
@@ -212,8 +219,8 @@ local function ami(dogu: Dogu, bamen: Bamen, waWariai: { number }, soraKazu: num
 				part,
 				ue,
 				Vector3.new(here.X, ashimoto + takasa, here.Z) + d * r,
-				SORA_FUTOSA,
-				SORA_FUTOSA,
+				soraFutosa,
+				soraFutosa,
 				if soraNobi > 0 then dogu.toumeiOf(0.2 - 0.18 * hari, kosa) else 1
 			)
 		end
@@ -234,7 +241,7 @@ local function amiNoAtari(dogu: Dogu, bamen: Bamen, ban: number, kazu: number, h
 	local chushin = Vector3.new(here.X, bamen.ashimoto + 3.6, here.Z)
 	local iro2 = dogu.iroOf(def.Iro2)
 	if ban < kazu then
-		-- 締まる: 中心へ寄る糸の擦れる光
+		-- 引き絞る合図（引き寄せの判定）: 中心で糸の擦れる光
 		dogu.chirasu(chushin, dogu.KIRAMEKI, iro2, 14, 0.7, bamen.hankei * 0.5)
 		return
 	end
@@ -338,7 +345,7 @@ local egakite: { [string]: KataEgakuDogu.Egakite } = {}
 -- 乱舞（OenIto。糸脈・千筋）
 egakite.OenSensuji = {
 	hajime = function(dogu: Dogu, bamen: Bamen)
-		ami(dogu, bamen, { 0.38, 0.68, 0.97 }, 6, true)
+		ami(dogu, bamen, { 0.38, 0.68, 0.97 }, 6)
 	end,
 	atari = function(dogu: Dogu, bamen: Bamen, ban: number, kazu: number)
 		amiNoAtari(dogu, bamen, ban, kazu, 6)
@@ -348,7 +355,7 @@ egakite.OenSensuji = {
 -- チャージ（OenItowana。糸罠）
 egakite.OenWana = {
 	hajime = function(dogu: Dogu, bamen: Bamen)
-		ami(dogu, bamen, { 0.5, 0.97 }, 4, false)
+		ami(dogu, bamen, { 0.5, 0.97 }, 4)
 	end,
 	atari = function(dogu: Dogu, bamen: Bamen, ban: number, kazu: number)
 		amiNoAtari(dogu, bamen, ban, kazu, 4)

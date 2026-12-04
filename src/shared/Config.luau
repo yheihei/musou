@@ -1219,6 +1219,10 @@ export type KataEnshutsuDef = {
 	Gamen: number,
 	GamenByo: number,
 	Yure: number,
+	-- 糸の網の見た目（#306。計算は AmiEnshutsu.luau）。Shime は締まりきった網の、判定の半径に対する倍率（無ければ 1 = 締まらない）。
+	-- ShimeMachi は最後の判定から網が締まり始めるまでの秒（無ければ 0）。最後の判定の瞬間まで、網は判定の半径いっぱいに張ったまま
+	Shime: number?,
+	ShimeMachi: number?,
 }
 
 export type KataDef = {
@@ -8013,6 +8017,7 @@ local Config: Config = {
 						Gamen = 0,
 						GamenByo = 0,
 						Yure = 0.25,
+						Shime = 0.34,
 					},
 					Maai = 9,
 					Weight = 3,
@@ -8035,7 +8040,9 @@ local Config: Config = {
 				-- 乱舞（糸脈・千筋。#251 の大技）。両手を広げて糸を地面へ走らせ、足元から光る糸が放射に伸びて広い円（半径 22）の網になる。
 				-- 約 1.5 秒後に両手を握って引き絞ると網が締まって、円の中の相手を中心へ引き寄せて止め（のけぞり）、0.3 秒後に両腕を開いて
 				-- 糸を弾けさせ、吹き飛ばす（無双の締めは吹き飛ばす決まり）。網が張り切る前に円の外へ出れば当たらない。
-				-- 判定の形・予兆の秒・回数と間隔は #251 のまま（見た目 Enshutsu と音と Tosoku だけを足した）
+				-- 判定の形・予兆の秒・回数と間隔は #251 のまま（見た目 Enshutsu と音と Tosoku だけを足した）。
+				-- 網の見た目は、2 回目（最後）の判定の瞬間まで半径いっぱいに張ったまま（引き絞る合図は糸の光と太さ）。最後の判定から
+				-- ShimeMachi 秒おいて、弾けながら Shime 倍へ締まる（#306。2 回目も半径 22 で当たるので、網の外に見える所で当てない）
 				OenIto = {
 					Tosoku = true,
 					Enshutsu = {
@@ -8048,6 +8055,8 @@ local Config: Config = {
 						Gamen = 0,
 						GamenByo = 0,
 						Yure = 0.35,
+						Shime = 0.34,
+						ShimeMachi = 0.08,
 					},
 					Oto = {
 						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
