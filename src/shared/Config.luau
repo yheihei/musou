@@ -7529,10 +7529,173 @@ local Config: Config = {
 					},
 				},
 			},
-			-- おえん（笈の糸）。足元から光る糸の円が広く張られ、約 1.5 秒後に締まって、円の中の相手を中心へ引き寄せて止め（のけぞり）、
-			-- 0.3 秒後に弾く（無双の締めは吹き飛ばす決まり）。円の外へ出れば当たらない
+			-- おえん（笈の糸・糸脈。#296）。通常は、笈から引き出した光る糸の 鞭打ち→打ち返し→絡め取り の 3 段。足元に糸の網を張って
+			-- 締める糸罠（チャージ）を混ぜ、乱舞は広い糸の網（糸脈・千筋）。どの型も人物の動きの秒に合わせる（Tosoku）
 			KariOen = {
+				-- 1 段目（糸鞭）。右手の糸を右肩の後ろへ高く引き出し、右上から左下へ斜めに鞭打つ。前の細長い範囲（長さ 11・幅 6）なので、
+				-- 正面から外れれば当たらない
+				OenItomuchi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "OenMuchi",
+						Iro = { 236, 242, 255 },
+						Iro2 = { 255, 220, 140 },
+						Kazu = 1,
+						Nobi = 0.1,
+						Nokori = 0.18,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Maai = 9,
+					Weight = 5,
+					YobiDosa = 0.45,
+					Active = 0.1,
+					Recovery = 0.25,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "OenKaeshi",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 11, Width = 6 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2 段目（返し糸）。左の腰へ流れた糸を、手首を返して左下から右上へ打ち返す。続きだけで出す（Weight 0）
+				OenKaeshi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "OenKaeshi",
+						Iro = { 236, 242, 255 },
+						Iro2 = { 255, 220, 140 },
+						Kazu = 1,
+						Nobi = 0.1,
+						Nokori = 0.18,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Maai = 11,
+					Weight = 0,
+					YobiDosa = 0.35,
+					Active = 0.1,
+					Recovery = 0.3,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "OenKarame",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 11, Width = 7 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 8,
+						},
+					},
+				},
+				-- 3 段目（絡め取り）。糸を前へまっすぐ投げ、当たった相手を手前へ引き寄せて（のけぞり。負の Oshi = 引き寄せ。乱舞と同じ道）、
+				-- 0.4 秒後に両手で手繰った糸を横へ打ち払って吹き飛ばす。少し離れた相手へも単独で出す（MaaiUchi より遠いとき）。
+				-- 投げる糸は幅 4 の細い直線（長さ 18）なので、横へ歩いて避ける。引き寄せは操作キャラと下忍が 0.5 × 24 = 12 スタッド、
+				-- 将が 0.25 × 24 = 6 スタッド（攻撃元の手前 4 で止まる）で、長さ 18 の端で当たっても締めの範囲（長さ 12）に入る。
+				-- 判定が 2 つあるので踏み込まない（Fumikomi は判定の時刻ごとに踏む）。振り抜いたままの後隙 0.9 秒の間に反撃できる
+				OenKarame = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "OenKarame",
+						Iro = { 236, 242, 255 },
+						Iro2 = { 255, 220, 140 },
+						Kazu = 3,
+						Nobi = 0.12,
+						Nokori = 0.22,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.15,
+					},
+					Maai = 16,
+					MaaiUchi = 6,
+					Weight = 2,
+					YobiDosa = 0.7,
+					Active = 0.5,
+					Recovery = 0.9,
+					Tsuibi = 25,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 18, Width = 4 },
+							Power = 0.5,
+							Reaction = "Flinch",
+							Oshi = -24,
+							Tsuranuku = true,
+							Knockback = 0,
+						},
+						{
+							Shape = { Kind = "Box", Range = 12, Width = 6 },
+							Delay = 0.4,
+							Power = 1.2,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- チャージ（糸罠）。片膝をついて地面に右手をつき、足元から光る糸の網（半径 12 の円）を張る。予備動作 1.3 秒の間に網が外へ
+				-- 張られていき、立ち上がりながら両手で引き絞ると網が締まって上の者を弾き飛ばす。網の外へ出れば当たらない。
+				-- 引き絞った姿の後隙 1.1 秒が反撃の機会。10 秒に 1 回まで。敵のガードの反撃にも選ばれる
+				OenItowana = {
+					Tosoku = true,
+					Charge = true,
+					Enshutsu = {
+						Kind = "OenWana",
+						Iro = { 236, 242, 255 },
+						Iro2 = { 255, 220, 140 },
+						Kazu = 10,
+						Nobi = 0.14,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.25,
+					},
+					Maai = 9,
+					Weight = 3,
+					Machi = 10,
+					HajimeMachi = 4,
+					YobiDosa = 1.3,
+					Active = 0.1,
+					Recovery = 1.1,
+					Taeru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 12, Height = 8 },
+							Power = 1.5,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 乱舞（糸脈・千筋。#251 の大技）。両手を広げて糸を地面へ走らせ、足元から光る糸が放射に伸びて広い円（半径 22）の網になる。
+				-- 約 1.5 秒後に両手を握って引き絞ると網が締まって、円の中の相手を中心へ引き寄せて止め（のけぞり）、0.3 秒後に両腕を開いて
+				-- 糸を弾けさせ、吹き飛ばす（無双の締めは吹き飛ばす決まり）。網が張り切る前に円の外へ出れば当たらない。
+				-- 判定の形・予兆の秒・回数と間隔は #251 のまま（見た目 Enshutsu と音と Tosoku だけを足した）
 				OenIto = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "OenSensuji",
+						Iro = { 236, 242, 255 },
+						Iro2 = { 255, 220, 140 },
+						Kazu = 14,
+						Nobi = 0.16,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.35,
+					},
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
 					Maai = 18,
 					Weight = 1.5,
 					Machi = 45,
