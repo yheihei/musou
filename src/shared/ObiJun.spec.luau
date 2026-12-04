@@ -711,3 +711,19 @@ test(
 		expect(#jotai.machi).toBe(0)
 	end
 )
+
+test(
+	"狭い配置で予兆つきの知らせが出ている間は、残す目標の枠を引っ込める（#302）: 出る帯は 1 本",
+	function()
+		-- 見せている途中でも引っ込める（今までは、見せ始めたら秒数まで隠さなかったので 2 本並んだ）
+		expect(ObiJun.nokoshiOf(true, 1, false, 0, true)).toBe(false)
+		expect(ObiJun.nokoshiOf(false, 1, false, 0, true)).toBe(false)
+		expect(ObiJun.nokoshiOf(false, 0, false, 0, true)).toBe(false)
+		-- 予兆つきの知らせが消えたら、今までの決まりで戻す（ほかの知らせ・台詞・待ちが無ければ見せる）
+		expect(ObiJun.nokoshiOf(false, 0, false, 0, false)).toBe(true)
+		expect(ObiJun.nokoshiOf(false, 1, false, 0, false)).toBe(false)
+		-- 広い配置（PC・タブレット）は今までどおり: 見せている枠は、予兆つきの知らせが出ても隠さない（2 本並ぶ）
+		expect(ObiJun.nokoshiOf(true, 1, false, 0, false)).toBe(true)
+		expect(ObiJun.nokoshiOf(true, 1, false, 0)).toBe(true)
+	end
+)

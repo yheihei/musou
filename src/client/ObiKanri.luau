@@ -346,16 +346,19 @@ function ObiKanri.nobashita()
 end
 
 -- HikeiNoticeController だけが呼ぶ。残して出す今の段の目標の枠を見せるか（ObiJun.nokoshiOf）。miseteiru は今見せているか、
--- hoka は出ているほかの知らせの数。帯を使わない画面ではいつも true（今までの決まりのまま）
-function ObiKanri.nokoshiYoi(miseteiru: boolean, hoka: number): boolean
+-- hoka は出ているほかの知らせの数。帯を使わない画面ではいつも true（今までの決まりのまま）。
+-- kiken は、当たりまでの予兆がある知らせ（罠・敵の秘計）が出ているか（#302）。スマホの小さい画面（帯を並べられない狭い配置）
+-- では、その間は見せている途中でも引っ込める（ObiJun.nokoshiOf の kikenSemai）。広い配置（PC・タブレット）は今までどおり
+function ObiKanri.nokoshiYoi(miseteiru: boolean, hoka: number, kiken: boolean?): boolean
 	if not ObiKanri.tsukau() then
 		return true
 	end
+	local kikenSemai = kiken == true and Ui.isSumaho()
 	-- 待っていた目標の指示を出している途中は、その指示が今の番（台詞の順番待ちが動いていても見せる）
 	if dashiChu then
-		return ObiJun.nokoshiOf(miseteiru, hoka, false, 0)
+		return ObiJun.nokoshiOf(miseteiru, hoka, false, 0, kikenSemai)
 	end
-	return ObiJun.nokoshiOf(miseteiru, hoka, serifuIma(), #jotai.machi)
+	return ObiJun.nokoshiOf(miseteiru, hoka, serifuIma(), #jotai.machi, kikenSemai)
 end
 
 -- 待っている知らせをぜんぶ捨てる（戦闘の出撃メンバーの間から外れた。古い知らせを次の場面へ持ち越さない）

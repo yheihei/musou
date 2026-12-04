@@ -329,8 +329,21 @@ function ObiJun.owariKitta(jotai: Jotai)
 end
 
 -- 残して出す今の段の目標の枠を見せるか。miseteiru は今見せているか（見せたら秒数まで隠さない）、hoka は出ているほかの
--- 知らせの数、serifu は台詞を出している・台詞が順番を待っているか、machi は待っている知らせの数
-function ObiJun.nokoshiOf(miseteiru: boolean, hoka: number, serifu: boolean, machi: number): boolean
+-- 知らせの数、serifu は台詞を出している・台詞が順番を待っているか、machi は待っている知らせの数。
+-- kikenSemai は、帯を並べられない狭い配置（スマホの小さい画面）で、当たりまでの予兆がある知らせ（罠・敵の秘計。待たせずに
+-- その場で出す。#287）が出ているか（#302）。その間は、見せている途中でも引っ込める（急ぐものが先。狭い配置の真ん中の帯は
+-- 1 本まで。2 本並ぶと操作キャラの体と足元の予兆の枠を覆う）。予兆つきの知らせが消えたら、今までの決まりで戻す（隠れて
+-- いた間は見せておく秒を減らさない。Dankai.bunNokoriOf）。省くと false（広い配置は今までどおり並べる）
+function ObiJun.nokoshiOf(
+	miseteiru: boolean,
+	hoka: number,
+	serifu: boolean,
+	machi: number,
+	kikenSemai: boolean?
+): boolean
+	if kikenSemai then
+		return false
+	end
 	return miseteiru or (hoka == 0 and not serifu and machi == 0)
 end
 

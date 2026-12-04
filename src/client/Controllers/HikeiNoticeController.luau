@@ -973,6 +973,8 @@ local function nokoshiMieruKimeru()
 		return
 	end
 	local hoka = 0
+	-- 当たりまでの予兆がある知らせ（罠・敵の秘計。#287）が出ているか（#302。狭い配置では、その間は残す枠を引っ込める）
+	local kiken = false
 	for _, panel in shown do
 		local labels = orikaeshiOf[panel]
 		if
@@ -984,12 +986,13 @@ local function nokoshiMieruKimeru()
 		then
 			hoka += 1
 		end
+		kiken = kiken or naibu.kikenChu(panel)
 	end
 	local mieru =
 		Dankai.nokoshiMieruOf(Ui.shiraseTouchLayout().active, Ui.isSumaho(), niDanAki, hoka, gekiha.panel.Visible)
 	-- 足元の帯は 1 本・1 つずつ（#182 の PM判断 2026-11-29）。帯を使う画面では、帯が空いていて待っている知らせが無い
 	-- ときだけ見せ始め、見せたら秒数まで隠さない（ObiKanri.nokoshiYoi。帯を使わない画面ではいつも true）
-	mieru = mieru and require(script.Parent.Parent.ObiKanri).nokoshiYoi(current.dete or current.gire, hoka)
+	mieru = mieru and require(script.Parent.Parent.ObiKanri).nokoshiYoi(current.dete or current.gire, hoka, kiken)
 	current.dete = mieru
 	if current.panel.Visible ~= mieru then
 		current.panel.Visible = mieru
