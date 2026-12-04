@@ -7472,9 +7472,9 @@ local Config: Config = {
 					},
 				},
 			},
-			-- 伊賀3 の甲賀の敵将（#251 の PM判断 2026-12-04 17:10。体は #250 で入れ替わるまで仮の将の体）。人物ごとの大技を 1 つずつ足し、
-			-- 通常の型は上忍の共通の型（Jonin）をそのまま使う（このファイルの終わりで写す）。大技は予兆（足元の範囲）から当たりまで見える形で、
-			-- 秒・形・威力は開発の仮の値（本人が遊んで直す）。見た目は今ある仮のエフェクト（Funshutsu・扇形）で、巻物・兎・尾・糸の絵は無い
+			-- 伊賀3 の甲賀の敵将 5 人（於兎・宇迦・おえん・コンガ・イズナ。#251・#279 の大技が乱舞の土台）。通常の 3 段・チャージ・乱舞を
+			-- 人物の型で持ち、上忍の共通の型（Jonin）は出さない（#294〜#298。2026-12-05）。乱舞は予兆（足元の範囲）から当たりまで見える形で、
+			-- 秒・形・威力は開発の仮の値（本人が遊んで直す）。見た目は型の Enshutsu（描くのは Client の KataEgaku の人物ごとの描き手）
 			-- 於兎（巻物・口寄せ。兎を呼ぶ。#294）。通常は、巻物の 払い上げ→跳ねて叩きつけ→地面へ投げ転がす の 3 段。巻物を開いて大兎を
 			-- 前へ跳ばすチャージを混ぜる。見た目（紙の帯・兎・陣）は Client の KataEgaku/Oto が描く
 			KariOto = {
@@ -11684,25 +11684,11 @@ do
 	hamari.KariKohakuJo = hamari.KariKohaku
 end
 
--- 伊賀3 の甲賀の敵将（#251・#279）のうち、人物の通常の型（乱舞でもチャージでもない、重みのある型。#294〜#298）をまだ
--- 持たない人物は、人物の大技に加えて、上忍の共通の型（Jonin）を通常の型として持つ。人物の通常の型を持つ人物には写さない
--- （咲耶・狐白・岩爺と同じく、自分の型だけを出す）
+-- 伊賀3 の甲賀の敵将 5 人（#294〜#298）は、咲耶・狐白・岩爺と同じく自分の型だけを出す（上忍の共通の型は写さない。
+-- Ugoki.spec.luau が確かめる）
 do
 	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
 	for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4" } do
-		local tsujo = false
-		for _, def in kojin[id] do
-			if not def.MusouHatsudo and not def.Charge and def.Weight > 0 then
-				tsujo = true
-			end
-		end
-		if not tsujo then
-			for name, def in Config.Kata.Jonin :: { [string]: KataDef } do
-				if kojin[id][name] == nil then
-					kojin[id][name] = def
-				end
-			end
-		end
 		-- 人物のチャージの型（Charge）は、敵のガードの反撃が選ぶ型の表（TekiGuard 節の Charge）にも入れる（2 か所に書かない）
 		for name, def in kojin[id] do
 			if def.Charge then

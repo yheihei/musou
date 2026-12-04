@@ -209,13 +209,14 @@ test(
 		for characterId, hito in KOGA do
 			expect(Ugoki.hitoOf(characterId)).toBe(hito)
 			local hyo = Ugoki.HYO[hito]
-			-- 上忍の共通の型を写している間（人物の通常の型がまだ無い）は、動きのある型だけを確かめる
+			-- 5 人とも作り終えた（2026-12-05）。上忍の共通の型（袈裟斬り・連斬・旋風・手裏剣打ち）は 1 つも持たない
 			local utsushi = false
 			for kataId in kojin[characterId] do
 				if jonin[kataId] then
 					utsushi = true
 				end
 			end
+			expect({ characterId, utsushi } :: { any }).toEqual({ characterId, false } :: { any })
 			local tsujo, charge, ranbu = 0, 0, 0
 			for kataId, def in kojin[characterId] do
 				if jonin[kataId] then
