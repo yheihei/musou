@@ -11,7 +11,8 @@
 --   向きの線）。当たりの時刻から、兎の群れが波の先（半径 × 経過 / Active）に合わせて放射に跳ねて走り、判定の端で消える。
 --   群れが走り切る頃に、大兎が於兎の後ろへ落ちて白い粒を上げる
 --
--- 色は桜色（Iro か Iro2）と白と生成りの紙。兎は白い玉の体に桜色の長い耳（遠くからは耳で兎と分かる）
+-- 色は桜色（Iro か Iro2）と白と生成りの紙。陣・紙・輪は光る部品（Neon）。兎は光らせない（#308。昼の戦場で白く飛んで玉に
+-- 見えた）。体・頭・耳・顔を色で分けた 12 部品で組む（下の USAGI_BUHIN）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -32,16 +33,137 @@ local HANE_JIN_MAE = 2.7
 local HANE_TOBU = 0.42
 local HANE_CHAKUCHI = 0.58
 local HANE_SAKI = 0.74
+-- 大兎の体の中心から一番下までの長さ（大きさ 1 の時）。地面に着く時（着地と、次のひと跳ねの始め）は跳ぶ向きへいっぱいに
+-- 傾いていて、水平の時の 0.75 より腹と足が下がる
+local HANE_SOKO = 0.88
 -- 乱舞の兎が判定の端までに跳ねる回数と、跳ねる高さ（足もとから。下と上）
 local HYAKU_HANE = 3
 local HYAKU_SHITA = 2.4
 local HYAKU_UE = 5.4
--- 乱舞の群れの兎の大きさ（1 で体の玉が 1.5 スタッド）
+-- 乱舞の群れの兎の大きさ（1 で体の高さが 1.3、鼻の先から尾まで 2.7 スタッド）と、判定の端の手前で止める、体の中心から
+-- 鼻と耳の先までの長さ（下りで前へ傾いた耳の先が 1.45 × 大きさ）
 local HYAKU_OKISA = 1.6
+local HYAKU_HANASAKI = 2.4
 -- 乱舞の大兎が落ち始める、走り切るまでの秒数と、落ちた後に残る秒数、於兎の後ろへ離す距離
 local OUSAGI_OCHIRU = 0.4
 local OUSAGI_NOKORU = 0.75
 local OUSAGI_USHIRO = 3.4
+
+-- 口寄せの兎（#308）。昼の明るい地面（草・土・白い石）でも形が読めるよう、光らない素材の色で体・頭・耳・顔を分ける。
+-- 頭・耳の外・尾は白、体は頭より少し暗い薄い灰、下の側に濃い灰の腹と足（輪郭の代わり）、耳の内側に桃色、目は濃い赤、鼻は桃色
+local USAGI_SHIRO = Color3.fromRGB(246, 244, 240)
+local USAGI_KARADA = Color3.fromRGB(224, 220, 224)
+local USAGI_HARA = Color3.fromRGB(158, 146, 156)
+local USAGI_ASHI = Color3.fromRGB(112, 100, 112)
+local USAGI_MIMI = Color3.fromRGB(235, 105, 150)
+local USAGI_ME = Color3.fromRGB(176, 22, 48)
+local USAGI_HANA = Color3.fromRGB(226, 92, 132)
+
+-- 兎の部品 1 つ。katachi は Tama（球）・Daen（楕円の球。Part と球の SpecialMesh）・Tsutsu（円柱。軸は X）。
+-- okisa と ichi は兎の大きさ 1 の時の値（兎の大きさを掛ける）。ichi は体の中心から（前が -Z、上が +Y）
+type UsagiBuhin = { na: string, katachi: "Tama" | "Daen" | "Tsutsu", okisa: Vector3, ichi: CFrame, iro: Color3 }
+
+-- 耳（長さ 1.5 = 頭の 1.5 倍）。付け根は頭の上の中、後ろへ 20 度倒し、外へ 12 度開く
+local function mimiNoIchi(gawa: number): CFrame
+	return CFrame.new(0.26 * gawa, 0.8, -0.73)
+		* CFrame.Angles(math.rad(20), 0, math.rad(-12) * gawa)
+		* CFrame.new(0, 0.66, 0)
+end
+-- 耳の内側（耳の前の面から少し出す）
+local MIMI_UCHI = CFrame.new(0, -0.04, -0.08)
+
+-- 兎 1 匹の部品（12）。一番下（足の裏・腹の下）は体の中心から 0.75 下（水平に立たせる時は、中心を足もと + 0.75 × 大きさ に
+-- 置く。傾けて着地する跳ね兎は HANE_SOKO）。
+-- 一番前は鼻の先の 1.35、一番後ろは尾の 1.37。体は前後に長い楕円、頭は体の前の端に半分出た別の球、耳は頭より長い
+local USAGI_BUHIN: { UsagiBuhin } = {
+	{
+		na = "Karada",
+		katachi = "Daen",
+		okisa = Vector3.new(1.4, 1.3, 1.9),
+		ichi = CFrame.new(0, 0.02, 0.15),
+		iro = USAGI_KARADA,
+	},
+	-- 腹。体より下へずらした濃い灰の楕円（体の下の 3 割と後ろの下に、濃い縁として見える）
+	{
+		na = "Hara",
+		katachi = "Daen",
+		okisa = Vector3.new(1.3, 1.18, 1.8),
+		ichi = CFrame.new(0, -0.16, 0.17),
+		iro = USAGI_HARA,
+	},
+	{
+		na = "Atama",
+		katachi = "Tama",
+		okisa = Vector3.new(1, 1, 1),
+		ichi = CFrame.new(0, 0.42, -0.8),
+		iro = USAGI_SHIRO,
+	},
+	{
+		na = "MimiHidari",
+		katachi = "Daen",
+		okisa = Vector3.new(0.38, 1.5, 0.2),
+		ichi = mimiNoIchi(-1),
+		iro = USAGI_SHIRO,
+	},
+	{
+		na = "MimiMigi",
+		katachi = "Daen",
+		okisa = Vector3.new(0.38, 1.5, 0.2),
+		ichi = mimiNoIchi(1),
+		iro = USAGI_SHIRO,
+	},
+	{
+		na = "MimiUchiHidari",
+		katachi = "Daen",
+		okisa = Vector3.new(0.22, 1.12, 0.14),
+		ichi = mimiNoIchi(-1) * MIMI_UCHI,
+		iro = USAGI_MIMI,
+	},
+	{
+		na = "MimiUchiMigi",
+		katachi = "Daen",
+		okisa = Vector3.new(0.22, 1.12, 0.14),
+		ichi = mimiNoIchi(1) * MIMI_UCHI,
+		iro = USAGI_MIMI,
+	},
+	-- 目。頭を横に貫く 1 本の円柱の両端が、頭の左右の前寄りに出る（横からは丸、前からは頭の両脇の濃い赤）
+	{
+		na = "Me",
+		katachi = "Tsutsu",
+		okisa = Vector3.new(0.96, 0.22, 0.22),
+		ichi = CFrame.new(0, 0.5, -1.05),
+		iro = USAGI_ME,
+	},
+	{
+		na = "Hana",
+		katachi = "Tama",
+		okisa = Vector3.new(0.16, 0.16, 0.16),
+		ichi = CFrame.new(0, 0.35, -1.265),
+		iro = USAGI_HANA,
+	},
+	{
+		na = "Shippo",
+		katachi = "Tama",
+		okisa = Vector3.new(0.5, 0.5, 0.5),
+		ichi = CFrame.new(0, 0.2, 1.12),
+		iro = USAGI_SHIRO,
+	},
+	-- 後ろ足。腹の両脇の下に、前へ長い濃い灰の楕円
+	{
+		na = "AshiHidari",
+		katachi = "Daen",
+		okisa = Vector3.new(0.42, 0.3, 1.25),
+		ichi = CFrame.new(-0.5, -0.6, -0.1),
+		iro = USAGI_ASHI,
+	},
+	{
+		na = "AshiMigi",
+		katachi = "Daen",
+		okisa = Vector3.new(0.42, 0.3, 1.25),
+		ichi = CFrame.new(0.5, -0.6, -0.1),
+		iro = USAGI_ASHI,
+	},
+}
 
 -- 体の向き（水平）
 local function mukiOf(root: BasePart): Vector3
@@ -50,74 +172,58 @@ local function mukiOf(root: BasePart): Vector3
 	return if muki.Magnitude > 0.01 then muki.Unit else Vector3.new(0, 0, -1)
 end
 
--- 兎（部品）。karada は白い玉の体、mimi は桜色の耳 2 本。くわしい兎（大兎）は頭と尾も持つ
-type Usagi = { karada: Part, mimi: { Part }, atama: Part?, shippo: Part? }
+-- 兎（部品）。parts は USAGI_BUHIN と同じ並び。oki は今の大きさでの部品の置き場所（体の中心から）
+type Usagi = { parts: { Part }, oki: { CFrame }, okisa: number, toumei: number }
 
-local function usagiWoTsukuru(dogu: Dogu, shiro: Color3, momo: Color3, kuwashii: boolean): Usagi
-	local function tama(color: Color3): Part
-		local part = dogu.buhin(Vector3.new(1, 1, 1), color, 1)
-		part.Shape = Enum.PartType.Ball
-		return part
-	end
-	local usagi: Usagi = {
-		karada = tama(shiro),
-		mimi = { dogu.buhin(Vector3.new(0.2, 1, 0.3), momo, 1), dogu.buhin(Vector3.new(0.2, 1, 0.3), momo, 1) },
-	}
-	if kuwashii then
-		usagi.atama = tama(shiro)
-		usagi.shippo = tama(shiro)
+-- 兎を作る（見えないまま。usagiWoOku で置く）。dogu.buhin の光る素材（Neon）を、光らない素材に替える
+local function usagiWoTsukuru(dogu: Dogu): Usagi
+	local usagi: Usagi = { parts = {}, oki = {}, okisa = 0, toumei = 1 }
+	for index, buhin in USAGI_BUHIN do
+		local part = dogu.buhin(buhin.okisa, buhin.iro, 1)
+		part.Name = "Usagi" .. buhin.na
+		part.Material = Enum.Material.SmoothPlastic
+		if buhin.katachi == "Tama" then
+			part.Shape = Enum.PartType.Ball
+		elseif buhin.katachi == "Tsutsu" then
+			part.Shape = Enum.PartType.Cylinder
+		else
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = part
+		end
+		usagi.parts[index] = part
+		usagi.oki[index] = buhin.ichi
 	end
 	return usagi
 end
 
--- 兎を置く。cframe は体の中心と向き（前が -Z）、okisa は大きさ（1 で体の玉が 1.5 スタッド）
+-- 兎を置く。cframe は体の中心と向き（前が -Z）、okisa は大きさ（1 で体の高さが 1.3、足の裏から耳の先まで 2.85、
+-- 鼻の先から尾まで 2.7 スタッド）。大きさと透明度は変わった時だけ書き、見えない間は動かさない
 local function usagiWoOku(usagi: Usagi, cframe: CFrame, okisa: number, toumei: number)
-	local karada = 1.5 * okisa
-	usagi.karada.Size = Vector3.new(karada, karada, karada)
-	usagi.karada.CFrame = cframe
-	usagi.karada.Transparency = toumei
-	-- 耳の付け根（頭があれば頭の上、無ければ体の上の前寄り）
-	local ne = CFrame.new(0, 0.62 * okisa, -0.3 * okisa)
-	local atama = usagi.atama
-	if atama then
-		local okisaAtama = 1.05 * okisa
-		atama.Size = Vector3.new(okisaAtama, okisaAtama, okisaAtama)
-		atama.CFrame = cframe * CFrame.new(0, 0.55 * okisa, -0.8 * okisa)
-		atama.Transparency = toumei
-		ne = CFrame.new(0, 0.95 * okisa, -0.8 * okisa)
+	if usagi.toumei ~= toumei then
+		usagi.toumei = toumei
+		for _, part in usagi.parts do
+			part.Transparency = toumei
+		end
 	end
-	local shippo = usagi.shippo
-	if shippo then
-		local okisaShippo = 0.5 * okisa
-		shippo.Size = Vector3.new(okisaShippo, okisaShippo, okisaShippo)
-		shippo.CFrame = cframe * CFrame.new(0, 0.15 * okisa, 0.8 * okisa)
-		shippo.Transparency = toumei
+	if toumei >= 1 then
+		return
 	end
-	local nagasa = 1.3 * okisa
-	for index, mimi in usagi.mimi do
-		local gawa = if index == 1 then -1 else 1
-		mimi.Size = Vector3.new(0.24 * okisa, nagasa, 0.34 * okisa)
-		-- 後ろへ少し倒し、外へ少し開く
-		mimi.CFrame = cframe
-			* ne
-			* CFrame.new(0.3 * okisa * gawa, 0, 0)
-			* CFrame.Angles(math.rad(22), 0, math.rad(-12) * gawa)
-			* CFrame.new(0, nagasa / 2, 0)
-		mimi.Transparency = toumei
+	if usagi.okisa ~= okisa then
+		usagi.okisa = okisa
+		for index, buhin in USAGI_BUHIN do
+			usagi.parts[index].Size = buhin.okisa * okisa
+			usagi.oki[index] = CFrame.new(buhin.ichi.Position * okisa) * buhin.ichi.Rotation
+		end
+	end
+	for index, part in usagi.parts do
+		part.CFrame = cframe * usagi.oki[index]
 	end
 end
 
 local function usagiWoKesu(usagi: Usagi)
-	usagi.karada:Destroy()
-	for _, mimi in usagi.mimi do
-		mimi:Destroy()
-	end
-	local atama, shippo = usagi.atama, usagi.shippo
-	if atama then
-		atama:Destroy()
-	end
-	if shippo then
-		shippo:Destroy()
+	for _, part in usagi.parts do
+		part:Destroy()
 	end
 end
 
@@ -283,9 +389,9 @@ local function haneUsagiHajime(dogu: Dogu, bamen: Bamen)
 	local soto = dogu.waWoTsukuru(16, momo)
 	-- 内の輪は 6 つの辺（六角。外の輪と逆に回る）
 	local uchi = dogu.waWoTsukuru(6, momo)
-	local usagi = usagiWoTsukuru(dogu, dogu.iroOf(def.Iro2), momo, true)
+	local usagi = usagiWoTsukuru(dogu)
 	local okisa = 2.6
-	local hankeiUsagi = 0.75 * okisa
+	local hankeiUsagi = HANE_SOKO * okisa
 	local chakuchi = nagasa * HANE_CHAKUCHI
 	local saki = nagasa * HANE_SAKI
 	bamen.jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
@@ -490,7 +596,7 @@ local function hyakuAtari(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 	dogu.chirasu(Vector3.new(here.X, ashimoto + 6.6, here.Z), dogu.KIRAMEKI, KAMI, 24, 0.9, 16)
 	local mure: { Usagi } = {}
 	for index = 1, kazu do
-		mure[index] = usagiWoTsukuru(dogu, shiro, momo, false)
+		mure[index] = usagiWoTsukuru(dogu)
 	end
 	dogu.tasu({
 		hajime = os.clock(),
@@ -498,7 +604,7 @@ local function hyakuAtari(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 		koshin = function(t: number)
 			-- 波の先 = 半径 × 経過 / Active。終わりの 15% で薄れて、判定の端で消える
 			local susumi = math.clamp(t / active, 0, 1)
-			local kyori = math.max((hankei - 1.6) * susumi, 1.2)
+			local kyori = math.max((hankei - HYAKU_HANASAKI) * susumi, 1.2)
 			local toumei = dogu.toumeiOf(0, (1 - susumi) / 0.15)
 			for index, usagi in mure do
 				local kakudo = moto + (index - 1) * math.pi * 2 / kazu
@@ -519,7 +625,7 @@ local function hyakuAtari(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 		end,
 	})
 	-- 大兎
-	local ousagi = usagiWoTsukuru(dogu, shiro, momo, true)
+	local ousagi = usagiWoTsukuru(dogu)
 	local okisa = 3
 	local tatsu = Vector3.new(here.X, ashimoto + 0.75 * okisa, here.Z) - muki * OUSAGI_USHIRO
 	local ochiru = active - OUSAGI_OCHIRU
