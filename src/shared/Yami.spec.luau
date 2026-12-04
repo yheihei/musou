@@ -125,9 +125,9 @@ test(
 		expect(hashiraHan > hashira1 and hashiraHan < 1).toBe(true)
 		-- 濃さは 0〜1 に丸める
 		expect(math.abs((Yami.hashiraOf(DEF, 2)) - DEF.Tenshu.Hashira.Tomei) < 1e-9).toBe(true)
-		-- 柱は本丸のどこからでも空に見える高さ（闇の届く距離より高い）。帯は将の頭より上で、将の側が細い
+		-- 柱は本丸のどこからでも空に見える高さ（闇の届く距離より高い）。帯の先は将の頭のすぐ上（通常のカメラに入る高さ）で、将の側が細い
 		expect(DEF.Tenshu.Hashira.Takasa > DEF.Todoku).toBe(true)
-		expect(DEF.Tenshu.Obi.Takasa > 10).toBe(true)
+		expect(DEF.Tenshu.Obi.Takasa > 6 and DEF.Tenshu.Obi.Takasa < 16).toBe(true)
 		expect(DEF.Tenshu.Obi.SakiHaba < DEF.Tenshu.Obi.MotoHaba).toBe(true)
 	end
 )

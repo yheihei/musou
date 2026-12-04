@@ -8685,7 +8685,8 @@ local Config: Config = {
 				Hikari = 6,
 				Todoku = 60,
 				Hashira = { Takasa = 320, Haba = 16, Tomei = 0.25 },
-				Obi = { Takasa = 26, MotoHaba = 14, SakiHaba = 5, Tomei = 0.3 },
+				-- 帯の先は将の頭のすぐ上（26 では、将のそばで戦う通常のカメラの上の外に出て、帯が画面に入らなかった）
+				Obi = { Takasa = 9, MotoHaba = 14, SakiHaba = 5, Tomei = 0.3 },
 			},
 		},
 		-- 結の花吹雪の見た目（#208 の本人の依頼 2026-11-29「扇子をつかって花吹雪で攻撃する感じ。範囲大きめで」）。判定の扇形・輪の
