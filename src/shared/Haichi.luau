@@ -718,12 +718,15 @@ definitions.Iga2Shin = {
 --   本陣へ攻め上がる（道の途中で味方の戦線の部隊と当たる）。この 5 人は撃破されたら再起しない（1 度の出会い）
 -- - 位置・兵数は仮の値。区画がプレースにできたら（#240）目印へ移し、shikenMejirushi を外す
 -- - 3 つの戦線の攻める先の並び（部隊の sensen。#243 の PM判断 2026-12-03 17:10 の do 1）。味方の 7 部隊は、自分の戦線の拠点を
---   手前から順に攻め、最後は 3 戦線とも本丸。門が閉じている間と、次の拠点へたどれない間（西の手と東の手の二の丸西・二の丸東は、
---   大手曲輪と二の丸が味方軍のものになるまでたどれない。つながりに西曲輪—二の丸西・東曲輪—二の丸東は無い）は、自分の戦線の
---   一番先の拠点で待つ（連合の本陣へ戻らず、ほかの戦線の拠点へ集まらない）
-local IGA3_SENSEN_NISHI = { "NishiTake", "NishiKuruwa", "NinoNishi", "Honmaru" }
+--   手前から順に攻め、最後は 3 戦線とも本丸。門が閉じている間と、次の拠点へたどれない間は、並びの中の一番先の味方軍の拠点で
+--   待つ（連合の本陣へ戻らない）
+-- - 西の手と東の手は、自分の曲輪の次に大手曲輪 → 二の丸を攻め、その後に二の丸西・二の丸東へ分かれる（#264 の PM判断
+--   2026-12-04 09:20 の案 B。つながりに西曲輪—二の丸西・東曲輪—二の丸東は無く、二の丸西・二の丸東へは大手曲輪と二の丸を
+--   通る。前は、二の丸が落ちるまで自分の曲輪で待っていた）。4 段で自分の曲輪を落とした部隊は大手曲輪へ進み、二の丸門が開くまで
+--   大手曲輪で待つ。5 段は 3 戦線が二の丸で 1 本になる。門と辺は足していない
+local IGA3_SENSEN_NISHI = { "NishiTake", "NishiKuruwa", "OteKuruwa", "Ninomaru", "NinoNishi", "Honmaru" }
 local IGA3_SENSEN_OTE = { "ZensenJin", "OteKuruwa", "Ninomaru", "Honmaru" }
-local IGA3_SENSEN_HIGASHI = { "HigashiSawa", "HigashiKuruwa", "NinoHigashi", "Honmaru" }
+local IGA3_SENSEN_HIGASHI = { "HigashiSawa", "HigashiKuruwa", "OteKuruwa", "Ninomaru", "NinoHigashi", "Honmaru" }
 
 definitions.Iga3 = {
 	stageId = "Iga3",
