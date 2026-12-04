@@ -131,6 +131,7 @@ local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
+local MonService = require(script.Parent.MonService)
 local RakusekiService = require(script.Parent.RakusekiService)
 local StageService = require(script.Parent.StageService)
 
@@ -151,6 +152,8 @@ type Entry = {
 	yusen: Yusen?,
 	-- 戦線の攻める先の並び（配置の sensen。#243）。再編や増援の合流で作り直した部隊と、部隊を失った上忍も同じ並びを使う
 	sensen: { string }?,
+	-- 戦線の並びの拠点 → 開くまでその拠点を攻めない門（配置の sensenMon。#268）
+	sensenMon: { [string]: string }?,
 	-- 壊しに行く攻城兵器の ID（配置の heiki。#244）。再編や増援の合流で作り直した部隊も同じ兵器を狙う
 	heiki: string?,
 }
@@ -273,6 +276,23 @@ function HoshinService.setHeikiMachiProvider(provider: ((gun: Gun.Gun) -> { [str
 	heikiMachiProvider = provider
 end
 
+-- 戦線の並びの拠点のうち、配置の sensenMon の門が今閉じている拠点（#268）。門の無いステージ（isAki が nil）は開いているとみなす
+local function sensenTojitaOf(entry: Entry): { [string]: boolean }?
+	local sensenMon = entry.sensenMon
+	if not sensenMon then
+		return nil
+	end
+	local tojita: { [string]: boolean } = {}
+	local aru = false
+	for kyoten, mon in sensenMon do
+		if MonService.isAki(mon) == false then
+			tojita[kyoten] = true
+			aru = true
+		end
+	end
+	return if aru then tojita else nil
+end
+
 -- 部隊 butaiId の戦線の攻める先の並び（配置の sensen。再編で作り直した部隊も引き継ぐ）。無ければ nil
 function HoshinService.sensenOf(butaiId: string): { string }?
 	local entry = entries[butaiId]
@@ -291,6 +311,7 @@ function HoshinService.inheritHoshin(butaiId: string, fromId: string): boolean
 		tanto = entry.tanto,
 		yusen = entry.yusen,
 		sensen = entry.sensen,
+		sensenMon = entry.sensenMon,
 		heiki = entry.heiki,
 	}
 	return true
@@ -1010,6 +1031,7 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 						yusen = yusenInputOf(entry),
 						todomaru = if entry.yusen then entry.yusen.todomaru else nil,
 						sensen = entry.sensen,
+						sensenTojita = sensenTojitaOf(entry),
 					}
 					else nil
 			)
@@ -1102,6 +1124,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		yusen = yusenInputOf(entry),
 		todomaru = if entry.yusen then entry.yusen.todomaru else nil,
 		sensen = entry.sensen,
+		sensenTojita = sensenTojitaOf(entry),
 		heiki = if entry.heiki and heikiProvider then heikiProvider(entry.heiki) else nil,
 		heikiMachi = if entry.sensen and heikiMachiProvider then heikiMachiProvider(butai.gun) else nil,
 		iwa = iwaInput,
@@ -1529,6 +1552,7 @@ local function onStarted(info: StageService.StartInfo)
 			tanto = butai.kyoten,
 			yusen = if butai.yusen then { kyoten = butai.yusen, kaijo = nil, todomaru = butai.yusenTodomaru } else nil,
 			sensen = butai.sensen,
+			sensenMon = butai.sensenMon,
 			heiki = butai.heiki,
 		}
 		if butai.jonin then

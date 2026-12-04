@@ -284,6 +284,9 @@ export type Butai = {
 	todomaru: boolean?,
 	-- 戦線の攻める先の並び（攻略の部隊だけ。配置の sensen。#243）。書いていない部隊は nil で、今までどおりの選び方
 	sensen: { string }?,
+	-- 戦線の並びの拠点のうち、門が閉じているので今は攻める先にしない拠点（配置の sensenMon の門が閉じている拠点。#268）。
+	-- 攻める先がこの表にあれば、たどれても攻めず、並びの中の待つ拠点で待つ。省くと今までどおり
+	sensenTojita: { [string]: boolean }?,
 	-- 壊しに行く攻城兵器の場所（攻略の部隊だけ。配置の heiki の兵器が出て守られている間だけ渡す。#244）。渡さない間は nil で、
 	-- 今までどおりの選び方
 	heiki: Point?,
@@ -406,6 +409,7 @@ export type TankiHoshin = {
 	yusen: string?,
 	todomaru: boolean?,
 	sensen: { string }?,
+	sensenTojita: { [string]: boolean }?,
 }
 
 -- 戦線の攻める先（sensenOf）。saki は並びの中で、まだ部隊の軍の拠点でない最初の拠点（全部が部隊の軍の拠点なら nil）、
@@ -1577,7 +1581,9 @@ function Hoshin.sensenOf(butai: Butai, kyotenList: { Kyoten }, reach: { [string]
 			break
 		end
 	end
-	if saki and reach[saki] then
+	-- 門が開くまで攻めない拠点（#268）は、たどれても攻めずに待つ
+	local tojita = saki ~= nil and butai.sensenTojita ~= nil and butai.sensenTojita[saki] == true
+	if saki and reach[saki] and not tojita then
 		return { saki = saki, tadoreru = true, machi = nil }
 	end
 	local machi: string? = nil
@@ -2224,6 +2230,7 @@ function Hoshin.decideTanki(
 		walker.todomaru = hoshin.todomaru
 		-- 戦線の攻める先の並びのある部隊の上忍は、部隊を失っても同じ戦線の拠点を攻め、同じ拠点で待つ（#243）
 		walker.sensen = hoshin.sensen
+		walker.sensenTojita = hoshin.sensenTojita
 	end
 	if mode == "Zoen" then
 		local decision = Hoshin.decide(walker, kyotenList, tsunagariList, tekiList, p)

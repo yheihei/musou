@@ -63,6 +63,10 @@ export type Butai = {
 	-- 無い拠点 = ほかの戦線の拠点へ向かわない。Hoshin.luau の sensenOf）。部隊を失った上忍も同じ並びで動く。並びのある部隊は
 	-- 優先の攻略目標（yusen）を見ないので、両方書くなら yusen は並びの先頭と同じ拠点にする。省くと今までどおり
 	sensen: { string }?,
+	-- 戦線の並びの拠点 → その拠点を攻める前に開いていなければならない門の ID（#268 の PM判断 2026-12-04 13:20）。並び（sensen）に
+	-- ある拠点にだけ書ける。書くと、その拠点が攻める先になっても、門が閉じている間は（ほかの道でたどれても）攻めず、並びの中の
+	-- 一番先の自分の軍の拠点で待つ（Hoshin.luau の sensenOf の sensenTojita）。部隊を失った上忍も同じ。省くと今までどおり
+	sensenMon: { [string]: string }?,
 	-- 壊しに行く攻城兵器の ID（#244 の PM判断 2026-12-03 17:10。Heiki.luau のそのステージの表）。攻略の部隊だけに書ける。書くと、
 	-- その兵器が出て守られている間は、ほかの判断（孤立・撤退・戦線・攻略）より先に、兵器の場所へまっすぐ向かう（Hoshin.luau の
 	-- 「兵器」）。兵器が出ていない間（出る前・働いた後・壊されて出し直しを待つ間）は、今までどおりの判断。兵器へのダメージは、
@@ -731,6 +735,10 @@ definitions.Iga2Shin = {
 local IGA3_SENSEN_NISHI = { "NishiTake", "NishiKuruwa", "OteKuruwa", "Ninomaru", "NinoNishi", "Honmaru" }
 local IGA3_SENSEN_OTE = { "ZensenJin", "OteKuruwa", "Ninomaru", "Honmaru" }
 local IGA3_SENSEN_HIGASHI = { "HigashiSawa", "HigashiKuruwa", "OteKuruwa", "Ninomaru", "NinoHigashi", "Honmaru" }
+-- 大手曲輪は大手門が開くまで攻めない（#268 の PM判断 2026-12-04 13:20）。西・東の手は自分の曲輪を落とした後、搦手門・水門の
+-- 側から横の道で大手曲輪へ回れるが、大手門が開くまでは自分の曲輪で待つ（4 段の三の丸を残す）。大手のアトザは前線の陣
+-- （衝車が守られている間は衝車のそば）で待つ
+local IGA3_SENSEN_MON = { OteKuruwa = "OteMon" }
 
 definitions.Iga3 = {
 	stageId = "Iga3",
@@ -787,6 +795,7 @@ definitions.Iga3 = {
 			kyoten = "RengoJin",
 			yusen = "NishiTake",
 			sensen = IGA3_SENSEN_NISHI,
+			sensenMon = IGA3_SENSEN_MON,
 		},
 		{
 			id = "MikataRei",
@@ -796,6 +805,7 @@ definitions.Iga3 = {
 			kyoten = "RengoJin",
 			yusen = "NishiTake",
 			sensen = IGA3_SENSEN_NISHI,
+			sensenMon = IGA3_SENSEN_MON,
 		},
 		{
 			id = "MikataYui",
@@ -805,6 +815,7 @@ definitions.Iga3 = {
 			kyoten = "RengoJin",
 			yusen = "NishiTake",
 			sensen = IGA3_SENSEN_NISHI,
+			sensenMon = IGA3_SENSEN_MON,
 		},
 		-- 大手（正面）= アトザの本隊
 		{
@@ -815,6 +826,7 @@ definitions.Iga3 = {
 			kyoten = "RengoJin",
 			yusen = "ZensenJin",
 			sensen = IGA3_SENSEN_OTE,
+			sensenMon = IGA3_SENSEN_MON,
 		},
 		-- 東の手（沢口）= アウン・餡音・紫苑
 		{
@@ -825,6 +837,7 @@ definitions.Iga3 = {
 			kyoten = "RengoJin",
 			yusen = "HigashiSawa",
 			sensen = IGA3_SENSEN_HIGASHI,
+			sensenMon = IGA3_SENSEN_MON,
 		},
 		{
 			id = "MikataAnne",
@@ -834,6 +847,7 @@ definitions.Iga3 = {
 			kyoten = "RengoJin",
 			yusen = "HigashiSawa",
 			sensen = IGA3_SENSEN_HIGASHI,
+			sensenMon = IGA3_SENSEN_MON,
 		},
 		{
 			id = "MikataShion",
@@ -843,6 +857,7 @@ definitions.Iga3 = {
 			kyoten = "RengoJin",
 			yusen = "HigashiSawa",
 			sensen = IGA3_SENSEN_HIGASHI,
+			sensenMon = IGA3_SENSEN_MON,
 		},
 		-- 甲賀軍の拠点の守備
 		{ id = "TekiZensen", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "ZensenJin" },
@@ -1598,6 +1613,20 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 					problems,
 					`部隊 {butai.id} の yusenTodomaru は、戦線（sensen）のある部隊に書けない`
 				)
+			end
+		end
+		local sensenMon = butai.sensenMon
+		if sensenMon then
+			for monKyoten, mon in sensenMon do
+				if not sensen or not table.find(sensen, monKyoten) then
+					table.insert(
+						problems,
+						`部隊 {butai.id} の sensenMon の拠点 {monKyoten} が戦線（sensen）に無い`
+					)
+				end
+				if mon == "" then
+					table.insert(problems, `部隊 {butai.id} の sensenMon の拠点 {monKyoten} の門が空`)
+				end
 			end
 		end
 		local heiki = butai.heiki

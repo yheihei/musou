@@ -669,10 +669,19 @@ local function handan(
 	at: string,
 	yusen: boolean,
 	kyotenList: { Hoshin.Kyoten },
-	tsunagariList: { Hoshin.Tsunagari }
+	tsunagariList: { Hoshin.Tsunagari },
+	toji: { [string]: boolean }?
 ): Hoshin.Decision
 	local butai = butaiOf(id)
 	local ichi = mejirushi.kyoten[at]
+	-- 門が開くまで攻めない戦線の拠点（sensenMon。#268）。HoshinService の sensenTojitaOf と同じく、閉じた門の拠点だけ渡す
+	local tojita: { [string]: boolean }? = nil
+	for kyoten, mon in butai.sensenMon or {} do
+		if toji and toji[mon] then
+			tojita = tojita or {}
+			(tojita :: { [string]: boolean })[kyoten] = true
+		end
+	end
 	return Hoshin.decide({
 		id = id,
 		gun = butai.gun,
@@ -685,6 +694,7 @@ local function handan(
 		heisu = Haichi.heisuOf(STAGE_ID, id),
 		yusen = if yusen then butai.yusen else nil,
 		sensen = butai.sensen,
+		sensenTojita = tojita,
 	}, kyotenList, tsunagariList, {})
 end
 
@@ -757,6 +767,46 @@ test(
 				local decision = handan(id, at, false, kyotenList, tsunagariList)
 				expect({ decision.kyoten, decision.riyu } :: { any }).toEqual({ "Ninomaru", "Koryaku" })
 			end
+		end
+	end
+)
+
+test(
+	"大手門が開くまで、西・東の手は自分の曲輪から大手曲輪へ横から回らず、アトザは前線の陣で待つ（#268）",
+	function()
+		-- 欄の門は目印の門にある（Haichi.check は目印を見ないのでここで確かめる）
+		for id in SENSEN do
+			for _, mon in butaiOf(id).sensenMon or {} do
+				local aru = false
+				for _, ichi in mejirushi.mon or {} do
+					aru = aru or ichi.id == mon
+				end
+				expect(`{id}:{mon}:{aru}`).toBe(`{id}:{mon}:true`)
+			end
+		end
+		-- 投石機・火矢台が先に働いて搦手門・水門が開き、大手門だけ閉じている
+		local toji = { OteMon = true, NinomaruMon = true, HonmaruMon = true }
+		local kuruwa = table.clone(SOTO_OCHITA)
+		kuruwa.NishiKuruwa = "Mikatagun"
+		kuruwa.HigashiKuruwa = "Mikatagun"
+		local kyotenList, tsunagariList = hoshinNyuryoku(toji, kuruwa)
+		for id, sensen in SENSEN do
+			-- 欄が無ければ、西・東の手は横の道で大手曲輪を攻める（直す前の動き）
+			local mae = handan(id, sensen.kuruwa, false, kyotenList, tsunagariList)
+			if sensen.kuruwa ~= "OteKuruwa" then
+				expect(mae.kyoten).toBe("OteKuruwa")
+			end
+			local at = if sensen.kuruwa == "OteKuruwa" then sensen.soto else sensen.kuruwa
+			local decision = handan(id, at, false, kyotenList, tsunagariList, toji)
+			expect({ decision.kyoten, decision.riyu } :: { any }).toEqual({ at, "Shubi" })
+		end
+		-- 大手門が開けば、3 戦線とも大手曲輪へ
+		local ake = { NinomaruMon = true, HonmaruMon = true }
+		kyotenList, tsunagariList = hoshinNyuryoku(ake, kuruwa)
+		for id, sensen in SENSEN do
+			local at = if sensen.kuruwa == "OteKuruwa" then sensen.soto else sensen.kuruwa
+			local decision = handan(id, at, false, kyotenList, tsunagariList, ake)
+			expect({ decision.kyoten, decision.riyu } :: { any }).toEqual({ "OteKuruwa", "Koryaku" })
 		end
 	end
 )
