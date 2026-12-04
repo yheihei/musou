@@ -31,8 +31,9 @@
 --   PM判断 2026-12-03 17:10）。攻略の部隊は、ほかのどの判断（とどまる・孤立・撤退・戦線・攻略）より先に、兵器の場所へまっすぐ
 --   向かう（判断は相手の部隊を迎え撃つのと同じ Butai で、相手の部隊 butai は無く、位置 position だけ。理由は攻略 Koryaku）。
 --   場所を渡されない間（兵器が出ていない・働いた・壊されて待っている）は、今までどおりの判断。決めるのは heikiOf
--- - 罠の置物（部隊の wana。#289 の PM判断 2026-12-05 02:06）。罠にかかった部隊は、その罠の置物が立っている間、兵器の次に、
---   ほかのどの判断より先に置物の場所へまっすぐ向かう（Butai で位置 position だけ。理由は攻略）。決めるのは wanaOf
+-- - 罠の置物（部隊の wana。#289 の PM判断 2026-12-05 02:06）。行き先への道筋が、味方の軍が一度かかった罠の地域に入る部隊は、
+--   その置物が立っている間、兵器の次に、ほかのどの判断より先に置物の手前へ向かう（Butai で位置 position だけ。理由は攻略）。
+--   場所を渡すのは HoshinService（1 度判断して行き先を出し、WanaService に聞いて、渡されたら判断し直す）。決めるのは wanaOf
 -- - 兵器を守る（部隊の heikiMachi。#244 の PM判断 2026-12-03 20:15。守られている攻城兵器の、手前の拠点 ID → 兵器の場所。
 --   HoshinService が、兵器を持つ軍の部隊にだけ渡す）。戦線の攻める先の並びを持つ攻略の部隊は、攻める先へたどれずに自分の
 --   戦線の拠点で待つ時、その拠点が表にあれば、拠点で待つ代わりに兵器の場所で待つ（判断は Butai で位置 position だけ。理由は
@@ -295,8 +296,8 @@ export type Butai = {
 	-- 守られている攻城兵器の、手前の拠点 ID → 兵器の場所（兵器を持つ軍の部隊にだけ渡す。#244）。戦線の拠点で待つ部隊は、
 	-- 待つ拠点がこの表にあれば兵器の場所で待つ。渡さない間と、表に無い拠点で待つ間は、今までどおりの選び方
 	heikiMachi: { [string]: Point }?,
-	-- 壊しに行く罠の置物の場所（#289。この部隊がかかった罠の置物が立っていて、地域を横切らずに向かえる間だけ渡す。Wana.luau）。
-	-- 渡さない間は nil で、今までどおりの判断
+	-- 先に壊しに行く罠の置物の場所（#289。味方の軍が知っている罠の置物が立っていて、行き先への道筋がその地域に入り、地域を
+	-- 横切らずに置物へ向かえる間だけ渡す。Wana.luau）。渡さない間は nil で、今までどおりの判断
 	wana: Point?,
 	-- 今の段の目標で撃破する相手の軍の将のうち、姿を現している将（#274。段の条件の上忍の撃破の対象から、まだ着いていない・
 	-- 潜んでいる伏兵部隊を率いる・倒れた・消えた将を除いたもの。戦線の並びのある攻略の部隊にだけ渡す）。渡さない間は nil で、
@@ -1625,18 +1626,30 @@ function Hoshin.sensenOf(butai: Butai, kyotenList: { Kyoten }, reach: { [string]
 	return { saki = saki, tadoreru = false, machi = machi }
 end
 
+-- 置物（攻城兵器・罠の置物）へ向かう部隊の止まる場所（#291 の PM判断 2026-12-05 02:06。共通の決まり）。置物の中心から部隊の
+-- 側へ OkimonoTemae 離れた点（置物の箱に将の体が埋まらない）。もうそれより近ければ、今いる場所にとどまる
+function Hoshin.okimonoTemaeOf(butai: Butai, okimono: Point, params: Params?): Point
+	local temae = (params or Config.Hoshin).OkimonoTemae
+	local dx, dz = butai.position.x - okimono.x, butai.position.z - okimono.z
+	local kyori = math.sqrt(dx * dx + dz * dz)
+	if kyori <= temae then
+		return { x = butai.position.x, z = butai.position.z }
+	end
+	return { x = okimono.x + dx / kyori * temae, z = okimono.z + dz / kyori * temae }
+end
+
 -- 攻略の部隊の、壊しに行く攻城兵器への判断（#244 の PM判断 2026-12-03 17:10）。兵器の場所（butai.heiki）を渡されていない部隊と、
--- 攻略でない部隊は nil（今までどおりの判断）。渡されていれば、兵器の場所へまっすぐ向かう（迎え撃ちと同じ Butai の判断で、
--- 相手の部隊は無い。理由は攻略）。着いた後も同じ判断を返し、部隊は兵器の場所にとどまる
+-- 攻略でない部隊は nil（今までどおりの判断）。渡されていれば、兵器の手前（okimonoTemaeOf）へまっすぐ向かう（迎え撃ちと同じ
+-- Butai の判断で、相手の部隊は無い。理由は攻略）。着いた後も同じ判断を返し、部隊は兵器の手前にとどまる
 function Hoshin.heikiOf(butai: Butai): Decision?
 	local heiki = butai.heiki
 	if not heiki or butai.hoshin ~= "Koryaku" then
 		return nil
 	end
-	return { kind = "Butai", butai = nil, position = { x = heiki.x, z = heiki.z }, riyu = "Koryaku" }
+	return { kind = "Butai", butai = nil, position = Hoshin.okimonoTemaeOf(butai, heiki), riyu = "Koryaku" }
 end
 
--- 罠にかかった部隊の、置物を壊しに行く判断（#289 の PM判断 2026-12-05 02:06。共通の決まり）。置物の場所（butai.wana）を渡されて
+-- 罠の置物を壊しに行く判断（#289 の PM判断 2026-12-05 02:06。共通の決まり）。置物の場所（butai.wana）を渡されて
 -- いない部隊は nil（今までどおりの判断）。渡されていれば、方針によらず置物の場所へまっすぐ向かう（兵器と同じ Butai の判断で、
 -- 相手の部隊は無い。理由は攻略）。壊すと渡されなくなり、元の判断へ戻る
 function Hoshin.wanaOf(butai: Butai): Decision?
@@ -1644,7 +1657,7 @@ function Hoshin.wanaOf(butai: Butai): Decision?
 	if not wana then
 		return nil
 	end
-	return { kind = "Butai", butai = nil, position = { x = wana.x, z = wana.z }, riyu = "Koryaku" }
+	return { kind = "Butai", butai = nil, position = Hoshin.okimonoTemaeOf(butai, wana), riyu = "Koryaku" }
 end
 
 -- 同じ軍 gun で同じ戦線の並び sensen の部隊の兵数の合計（#274。並びは拠点 ID の列が同じなら同じ戦線）。並びが無ければ 0
@@ -1805,7 +1818,12 @@ function Hoshin.decide(
 			-- 部隊は兵器の場所にとどまる）
 			local mamoru = if butai.heikiMachi then butai.heikiMachi[machi] else nil
 			if mamoru then
-				return { kind = "Butai", butai = nil, position = { x = mamoru.x, z = mamoru.z }, riyu = "Shubi" }
+				return {
+					kind = "Butai",
+					butai = nil,
+					position = Hoshin.okimonoTemaeOf(butai, mamoru, p),
+					riyu = "Shubi",
+				}
 			end
 			local decision = toward(reach, machi, "Shubi")
 			if decision.next then

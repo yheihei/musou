@@ -24,6 +24,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Stats = require(ReplicatedStorage.Shared.Stats)
+local Wana = require(ReplicatedStorage.Shared.Wana)
 local ButaiService = require(script.Parent.ButaiService)
 local DamageService = require(script.Parent.DamageService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -37,7 +38,7 @@ local ChiikiHikeiService = {}
 
 -- 石が空から地面まで落ちる高さと秒
 local ISHI_TAKASA = 45
-local ISHI_BYO = 0.5
+local ISHI_BYO = Wana.atariOkureOf("Rakuseki")
 
 type Atari = {
 	power: number,

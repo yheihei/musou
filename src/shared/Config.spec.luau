@@ -2566,6 +2566,7 @@ local SNAPSHOT = {
 	},
 	Hoshin = {
 		Interval = 2,
+		OkimonoTemae = 12,
 		GeigekiDistance = 120,
 		ShoMokuhyoDistance = 160,
 		ShoMokuhyoHeiHi = 1.0,

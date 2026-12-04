@@ -17,10 +17,10 @@
 --   戻らない（戻る時刻も捨てる）
 -- - 出る段（dan。#278）: 行に段の ID を書いた罠は、その段に入るまで置物も地域の枠も出さない（地域は大火計の的にもならない）。
 --   その段に入ってから置き、出した後は戻さない。省いた罠は開幕から出る
--- - 罠にかかった味方の部隊は、その罠の置物が立っている（kakatte）間、置物を次の目標にして壊しに行く。壊したら（外したら）
---   元の目標へ戻る（#289 の PM判断 2026-12-05 02:06。共通の決まり）。発動すると置物は倒れて掛け直しを待つので、待つ間は目標に
---   しない。部隊から置物への道筋（道の障壁の範囲の中の道筋）が地域を横切る（もう地域の向こうにいる）間も目標にしない
---   （kowashiniIkuKa。戻る途中で同じ罠にかからない）
+-- - 味方の軍は、一度かかった罠を覚える。覚えた罠の置物が立っている（kakatte）間、行き先への道筋がその地域に入る味方の部隊は、
+--   先に置物を壊しに行く。壊したら（外したら）元の目標へ戻る（#289 の PM判断 2026-12-05 02:06。共通の決まり）。発動すると置物は
+--   倒れて掛け直しを待つので、待つ間は目標にしない。置物への道筋が地域を横切る（もう地域の向こうにいる）部隊も行かない
+--   （kowashiniIkuKa）。部隊ごとでなく軍で覚える（再編した部隊は ID が変わるので、部隊ごとでは同じ将の隊が何度もかかる）
 -- - 罠ごとの専用の処理は書かない。足すときはこの表の行だけ
 
 local Config = require("./Config")
@@ -187,24 +187,30 @@ function Wana.susumeru(jotai: Jotai, nyuryoku: Nyuryoku, params: Config.WanaSect
 	return nil
 end
 
--- かかった部隊が、罠の置物を壊しに行くか（#289）。michisuji は部隊の今の位置から置物までの道筋（点の並び。最初が部隊の位置、
--- 最後が置物。道の障壁があれば範囲の中を通る道筋、無ければまっすぐの 2 点）。置物が立っていて（kakatte）、道筋が地域（中心
--- x, z・大きさ sizeX × sizeZ。向きは回さない）を横切らない時だけ行く。部隊が地域の中にいれば行く（出て置物へ）
+-- 味方の部隊が、罠の置物を壊しに行くか（#289）。道筋は点の並びで、最初が部隊の今の位置（道の障壁があれば範囲の中を通る
+-- 道筋、無ければまっすぐの 2 点）。saki は部隊の今の行き先までの道筋、okimono は置物までの道筋。地域は中心 x, z・大きさ
+-- sizeX × sizeZ（向きは回さない）。行くのは次が全部そろう時だけ:
+-- - 置物が立っている（kakatte）
+-- - 味方の軍がその罠を知っている（shitteru。一度かかった罠）
+-- - 行き先への道筋が地域に外から入る（このまま進むとかかる。地域の中にいる部隊は、もう入っているのでかからない）
+-- - 置物への道筋が地域を横切らない（壊しに行く途中でかからない）
 function Wana.kowashiniIkuKa(
 	kakatte: boolean,
-	michisuji: { { x: number, z: number } },
+	shitteru: boolean,
+	saki: { { x: number, z: number } },
+	okimono: { { x: number, z: number } },
 	chiiki: { x: number, z: number, sizeX: number, sizeZ: number }
 ): boolean
-	if not kakatte or #michisuji < 2 then
+	if not kakatte or not shitteru or #saki < 2 or #okimono < 2 then
 		return false
 	end
 	local hx, hz = chiiki.sizeX / 2, chiiki.sizeZ / 2
-	local hajime = michisuji[1]
+	local hajime = saki[1]
 	if math.abs(hajime.x - chiiki.x) <= hx and math.abs(hajime.z - chiiki.z) <= hz then
-		return true
+		return false
 	end
 	-- 線分と軸に沿った四角の交わり（スラブ法）
-	local function yokogiru(a: { x: number, z: number }, b: { x: number, z: number }): boolean
+	local function kakaru(a: { x: number, z: number }, b: { x: number, z: number }): boolean
 		local t0, t1 = 0, 1
 		for _, axis in { { a.x - chiiki.x, b.x - a.x, hx }, { a.z - chiiki.z, b.z - a.z, hz } } do
 			local p0, d, h = axis[1], axis[2], axis[3]
@@ -225,12 +231,26 @@ function Wana.kowashiniIkuKa(
 		end
 		return true
 	end
-	for index = 1, #michisuji - 1 do
-		if yokogiru(michisuji[index], michisuji[index + 1]) then
-			return false
+	local function yokogiru(michisuji: { { x: number, z: number } }): boolean
+		for index = 1, #michisuji - 1 do
+			if kakaru(michisuji[index], michisuji[index + 1]) then
+				return true
+			end
 		end
+		return false
 	end
-	return true
+	return yokogiru(saki) and not yokogiru(okimono)
+end
+
+-- 罠の秘計 hikeiId の、効果が始まってから当たるまでの秒（Config の AtariOkure。無い秘計は 0。#292）
+function Wana.atariOkureOf(hikeiId: string, params: Config.WanaSection?): number
+	return (params or Config.Wana).AtariOkure[hikeiId] or 0
+end
+
+-- 罠の秘計 hikeiId の、かかってから当たるまでの秒（予兆 YochoByo + atariOkureOf。#292）。知らせの帯を守る秒に使う。罠ごとの
+-- 分岐は書かない（表の値だけ）
+function Wana.atariByoOf(hikeiId: string, params: Config.WanaSection?): number
+	return (params or Config.Wana).YochoByo + Wana.atariOkureOf(hikeiId, params)
 end
 
 -- 置物が地域の外か（地域の中心からのずれ okimono が、大きさ sizeX × sizeZ の地域の縁より外。向きは回さない）

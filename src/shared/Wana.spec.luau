@@ -238,7 +238,7 @@ test(
 )
 
 test(
-	"かかった部隊は、置物が立っていて、置物への道筋が地域を横切らない間だけ壊しに行く（#289）",
+	"知っている罠の置物が立っていて、行き先への道筋が地域に入り、置物への道筋が地域を横切らない部隊だけが壊しに行く（#289）",
 	function()
 		-- 伊賀3 の油の沢: 地域 D3 (229, 331) 40 × 40、置物は本陣の側の道の脇
 		local stage = Wana.get("Iga3") :: Wana.StageTeigi
@@ -250,22 +250,23 @@ test(
 		end
 		local chiiki = { x = 229, z = 331, sizeX = 40, sizeZ = 40 }
 		local okimono = { x = chiiki.x + teigi.okimono.x, z = chiiki.z + teigi.okimono.z }
-		-- 本陣 (0, 425) から沢へ向かう部隊は、地域に入る前に置物に寄れる
-		expect(Wana.kowashiniIkuKa(true, { { x = 60, z = 400 }, okimono }, chiiki)).toBe(true)
-		-- 地域の中にいる部隊は、出て置物へ向かう
-		expect(Wana.kowashiniIkuKa(true, { { x = 229, z = 331 }, okimono }, chiiki)).toBe(true)
-		-- 沢の拠点 (305, 190) へ抜けた部隊は、道（曲がり角 (305, 300) → 本陣の側）を戻ると地域を横切るので行かない
-		expect(
-			Wana.kowashiniIkuKa(
-				true,
-				{ { x = 305, z = 190 }, { x = 305, z = 300 }, { x = 170, z = 355 }, okimono },
-				chiiki
-			)
-		).toBe(false)
-		-- 同じ場所からでも、道の障壁が無くまっすぐ行ける（地域にかからない）なら行く
-		expect(Wana.kowashiniIkuKa(true, { { x = 305, z = 190 }, okimono }, chiiki)).toBe(true)
-		-- 置物が倒れている（発動した後、掛け直しを待つ）間は行かない
-		expect(Wana.kowashiniIkuKa(false, { { x = 60, z = 400 }, okimono }, chiiki)).toBe(false)
+		local magari = { x = 305, z = 300 }
+		local sawa = { x = 305, z = 190 }
+		-- 本陣から沢へ向かう部隊（道は曲がり角 (305, 300) を通る）は、地域に入る前に置物に寄る
+		local honjin = { x = 60, z = 400 }
+		expect(Wana.kowashiniIkuKa(true, true, { honjin, magari, sawa }, { honjin, okimono }, chiiki)).toBe(true)
+		-- 味方の軍がまだ知らない罠（一度もかかっていない）には寄らない
+		expect(Wana.kowashiniIkuKa(true, false, { honjin, magari, sawa }, { honjin, okimono }, chiiki)).toBe(false)
+		-- 置物が倒れている（発動した後、掛け直しを待つ）間は寄らない
+		expect(Wana.kowashiniIkuKa(false, true, { honjin, magari, sawa }, { honjin, okimono }, chiiki)).toBe(false)
+		-- 行き先への道筋が地域に入らない部隊（本陣から前線の陣へ）は寄らない
+		expect(Wana.kowashiniIkuKa(true, true, { honjin, { x = 0, z = 270 } }, { honjin, okimono }, chiiki)).toBe(false)
+		-- 沢の拠点から本陣へ戻る部隊は、道を戻ると地域に入るが、置物は地域の向こうなので寄らない
+		local modoru = { sawa, magari, { x = 170, z = 355 }, okimono }
+		expect(Wana.kowashiniIkuKa(true, true, { sawa, magari, { x = 0, z = 425 } }, modoru, chiiki)).toBe(false)
+		-- 地域の中にいる部隊は、もう入っているので寄らない（出るだけではかからない）
+		local naka = { x = 229, z = 331 }
+		expect(Wana.kowashiniIkuKa(true, true, { naka, magari, sawa }, { naka, okimono }, chiiki)).toBe(false)
 	end
 )
 
@@ -278,11 +279,35 @@ test(
 		for _, teigi in (Wana.get("Iga3") :: Wana.StageTeigi).list do
 			for _, chiiki in mejirushi.daikakeiChiiki do
 				if chiiki.id == teigi.chiiki then
+					local hajime = { x = honjin.x, z = honjin.z }
 					local okimono = { x = chiiki.x + teigi.okimono.x, z = chiiki.z + teigi.okimono.z }
-					local iku = Wana.kowashiniIkuKa(true, { { x = honjin.x, z = honjin.z }, okimono }, chiiki)
+					local saki = { hajime, { x = chiiki.x, z = chiiki.z } }
+					local iku = Wana.kowashiniIkuKa(true, true, saki, { hajime, okimono }, chiiki)
 					expect(`{teigi.id} {iku}`).toBe(`{teigi.id} true`)
 				end
 			end
+		end
+	end
+)
+
+test(
+	"当たりまでの秒は、予兆の秒に秘計ごとの当たりの遅れ（表の値）を足す。落石は石が落ちる分だけ遅い（#292）",
+	function()
+		local p = Config.Wana
+		expect(Wana.atariByoOf("Daikakei")).toBe(p.YochoByo)
+		expect(Wana.atariByoOf("Bakuhawana")).toBe(p.YochoByo)
+		expect(Wana.atariOkureOf("Rakuseki")).toBe(0.5)
+		expect(Wana.atariByoOf("Rakuseki")).toBe(p.YochoByo + 0.5)
+		-- 表に行のある秘計は、どれかの罠が使う秘計（使わない行を残さない）
+		local tsukau = {}
+		for _, stage in Wana.definitions do
+			for _, teigi in stage.list do
+				tsukau[teigi.hikei] = true
+			end
+		end
+		for id, okure in p.AtariOkure do
+			expect(tsukau[id] == true).toBe(true)
+			expect(okure > 0).toBe(true)
 		end
 	end
 )

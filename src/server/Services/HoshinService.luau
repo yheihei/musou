@@ -214,8 +214,8 @@ local tsuigekiOf: { [string]: boolean } = {}
 local enabled = true
 -- 攻城兵器の ID から、その兵器が出て守られている間だけ場所を返す関数（HeikiService が渡す。#244）
 local heikiProvider: ((heikiId: string) -> Butai.Point?)? = nil
--- 部隊 ID → 壊しに行く罠の置物の場所（#289。WanaService が渡す）
-local wanaProvider: ((butaiId: string) -> Butai.Point?)? = nil
+-- 部隊と今の行き先 → 先に壊しに行く罠の置物の場所（#289。WanaService が渡す）
+local wanaProvider: ((butai: Butai.Butai, saki: Butai.Point) -> Butai.Point?)? = nil
 -- 今の段の目標で撃破する将のキャラクター ID を返す関数（#274。DankaiService が渡す）。戦線の部隊が、姿を現した将へ向かう
 local shoMokuhyoProvider: (() -> { string })? = nil
 -- 段の目標の将へ向かう決まりを窓口で切っているか（#274。比べる出撃用。SetShoMokuhyo）
@@ -307,8 +307,8 @@ function HoshinService.setHeikiProvider(provider: ((heikiId: string) -> Butai.Po
 	heikiProvider = provider
 end
 
--- 部隊 ID から、その部隊が壊しに行く罠の置物の場所を返す関数を渡す（#289。nil で外す。Hoshin.luau の「罠の置物」）
-function HoshinService.setWanaProvider(provider: ((butaiId: string) -> Butai.Point?)?)
+-- 部隊と今の行き先から、その部隊が先に壊しに行く罠の置物の場所を返す関数を渡す（#289。nil で外す。Hoshin.luau の「罠の置物」）
+function HoshinService.setWanaProvider(provider: ((butai: Butai.Butai, saki: Butai.Point) -> Butai.Point?)?)
 	wanaProvider = provider
 end
 
@@ -1187,7 +1187,6 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		sensenTojita = sensenTojitaOf(entry),
 		heiki = if entry.heiki and heikiProvider then heikiProvider(entry.heiki) else nil,
 		heikiMachi = if entry.sensen and heikiMachiProvider then heikiMachiProvider(butai.gun) else nil,
-		wana = if wanaProvider then wanaProvider(butai.id) else nil,
 		shoMokuhyo = if entry.sensen then shoMokuhyoOf(butai.gun) else nil,
 		sensenHei = if entry.sensen then sensenHeiOf(butai.gun, entry.sensen) else nil,
 		iwa = iwaInput,
@@ -1203,7 +1202,19 @@ local function decideButai(
 	tsunagariList: { Hoshin.Tsunagari },
 	tekiList: { Hoshin.Teki }
 )
-	local decision = Hoshin.decide(butaiInputOf(butai, entry), kyotenList, tsunagariList, tekiList)
+	local input = butaiInputOf(butai, entry)
+	local decision = Hoshin.decide(input, kyotenList, tsunagariList, tekiList)
+	-- 行き先への道筋が、味方の軍が知っている罠の地域に入るなら、先にその置物を壊しに行く（#289。行き先は次に向かう拠点か位置）
+	local provider = wanaProvider
+	if provider then
+		local sakiKyoten = if decision.kind == "Kyoten" then decision.next or decision.kyoten else nil
+		local saki = if sakiKyoten then ButaiService.kyotenPosition(sakiKyoten) else decision.position
+		local wana = if saki then provider(butai, saki) else nil
+		if wana then
+			input.wana = wana
+			decision = Hoshin.decide(input, kyotenList, tsunagariList, tekiList)
+		end
+	end
 	trackYusen(entry, decision)
 	decisions[butai.id] = decision
 	apply(butai, decision)

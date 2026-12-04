@@ -1499,6 +1499,7 @@ export type ButaiSection = {
 -- 上忍が部隊を率いて方針（攻略・防衛・救援）に沿って動くときの間隔と距離。孤立・撤退・部隊を失った上忍の合流の値（#102）
 export type HoshinSection = {
 	Interval: number,
+	OkimonoTemae: number,
 	GeigekiDistance: number,
 	KyuenRate: number,
 	SaisetsuzokuRate: number,
@@ -2051,6 +2052,7 @@ export type WanaSection = {
 	ShikiHazusu: number,
 	ShikiKakaru: number,
 	YochoByo: number,
+	AtariOkure: { [string]: number },
 	ShiraseChikaku: number,
 	IshiPower: number,
 	IshiHeisuRate: number,
@@ -8052,6 +8054,9 @@ local Config: Config = {
 	-- 方針。上忍が部隊を率いて、配置で決めた方針（攻略・防衛・救援）に沿って目的地を決める。判断は Hoshin.luau にある
 	Hoshin = {
 		Interval = 2, -- 方針を判断し直す間隔（秒）
+		-- 置物（攻城兵器・罠の置物）へ向かう部隊が止まる、置物の中心からの距離（スタッド。#291）。兵器の箱（10 × 10）に将の体が
+		-- 埋まらない広さで、兵器を削る距離（Heiki 節の KogekiKyori 30）と罠の置物を削る距離（Wana 節の KowasuKyori 20）より近い
+		OkimonoTemae = 12,
 		GeigekiDistance = 120, -- 防衛の部隊が迎え撃つ相手の部隊の、担当の拠点の中心からの距離の上限（スタッド）
 		ShoMokuhyoDistance = 160, -- 戦線の部隊が段の目標の将へ向かう、戦線の今の拠点の中心からの距離（スタッド。#274。仮）
 		-- 段の目標の将へ向かうのは、将の部隊の兵が、自分の戦線の部隊の兵の合計にこの値を掛けた数より少ない時だけ（#274 の PM判断
@@ -9241,7 +9246,10 @@ local Config: Config = {
 		ModoruByo = 45, -- おえんが生きている間、外した・発動した罠が掛け直されるまでの秒
 		ShikiHazusu = 5, -- 罠を外した時に上がる味方軍の士気
 		ShikiKakaru = 10, -- 罠にかかった時に下がる味方軍の士気
-		YochoByo = 2, -- かかってから当たるまでの予兆の秒（地域の枠の点滅。#275。どの秘計も同じ）
+		YochoByo = 2, -- かかってから効果が始まるまでの予兆の秒（地域の枠の点滅。#275。どの秘計も同じ）
+		-- 予兆の後、効果が始まってから当たるまでの秒（秘計 ID ごと。無い秘計は 0 = 予兆の終わりに当たる。#292）。落石は石が落ちる
+		-- 間。当たりまでの秒（YochoByo + これ。Wana.atariByoOf）の間、近くの受け手の知らせの帯を順番待ちから守る
+		AtariOkure = { Rakuseki = 0.5 },
 		-- 発動の知らせに当たりまでの秒（yocho）を載せる、地域の中心からの水平の距離（#287。この中にいる受け手の帯は当たるまで
 		-- 押し出さず先に出す）
 		ShiraseChikaku = 40,

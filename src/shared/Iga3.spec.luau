@@ -1035,13 +1035,16 @@ test(
 			local decision = mamoruHandan(id, chushin, machi, kyotenList)
 			expect(decision.kind).toBe("Butai")
 			expect(decision.butai).toBe(nil)
-			expect(decision.position).toEqual(heiki)
+			-- 兵器の中心から、手前の拠点の側へ OkimonoTemae 離れた所（#291。兵器の箱に将の体が埋まらない）
+			local temae = decision.position :: Hoshin.Point
+			local kyori = math.sqrt((temae.x - heiki.x) ^ 2 + (temae.z - heiki.z) ^ 2)
+			expect(math.abs(kyori - Config.Hoshin.OkimonoTemae) < 1e-6).toBe(true)
 			expect(decision.riyu).toBe("Shubi")
 			basho[`{heiki.x},{heiki.z}`] = (basho[`{heiki.x},{heiki.z}`] or 0) + 1
 			-- 兵器の場所に着いた後も、同じ判断のままとどまる（本陣へ戻らない）
-			local tsuita = mamoruHandan(id, heiki, machi, kyotenList)
+			local tsuita = mamoruHandan(id, temae, machi, kyotenList)
 			expect(tsuita.kind).toBe("Butai")
-			expect(tsuita.position).toEqual(heiki)
+			expect(tsuita.position).toEqual(temae)
 			-- 兵器が働いたか壊されたら（表が無くなったら）、兵器の場所から手前の拠点へ帰って待つ
 			local modoru = mamoruHandan(id, heiki, nil, kyotenList)
 			expect(modoru.kind).toBe("Kyoten")

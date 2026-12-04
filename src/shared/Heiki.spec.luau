@@ -444,8 +444,12 @@ test(
 		local decision = Hoshin.decide(butai, kyotenList, tsunagari, {})
 		expect(decision.kind).toBe("Butai")
 		expect(decision.butai).toBe(nil)
-		expect(decision.position).toEqual({ x = 0, z = 125 })
+		-- 兵器の中心でなく、部隊の側へ OkimonoTemae 手前で止まる（#291。箱に将の体が埋まらない）
+		expect(decision.position).toEqual({ x = 0, z = 125 + Config.Hoshin.OkimonoTemae })
 		expect(decision.riyu).toBe("Koryaku")
+		-- 手前に着いた後は、その場にとどまる
+		butai.position = { x = 0, z = 125 + Config.Hoshin.OkimonoTemae }
+		expect((Hoshin.decide(butai, kyotenList, tsunagari, {})).position).toEqual(butai.position)
 		-- 攻略でない部隊は、渡されても向かわない
 		butai.hoshin = "Boei"
 		expect(Hoshin.heikiOf(butai)).toBe(nil)
@@ -486,15 +490,17 @@ test(
 		local mamoru = Hoshin.decide(butai, kyotenList, tsunagari, {})
 		expect(mamoru.kind).toBe("Butai")
 		expect(mamoru.butai).toBe(nil)
-		expect(mamoru.position).toEqual({ x = 0, z = 125 })
+		-- 兵器の中心でなく、部隊の側（拠点 B の側）へ OkimonoTemae 手前（#291）
+		local temae = { x = 0, z = 125 + Config.Hoshin.OkimonoTemae }
+		expect(mamoru.position).toEqual(temae)
 		expect(mamoru.riyu).toBe("Shubi")
-		-- 兵器の場所に着いた後（拠点の外）も、同じ判断のままとどまる
-		butai.position = { x = 0, z = 125 }
+		-- 兵器の手前に着いた後（拠点の外）も、同じ判断のままとどまる
+		butai.position = temae
 		butai.atKyoten = false
 		butai.previous = mamoru
 		local tsuita = Hoshin.decide(butai, kyotenList, tsunagari, {})
 		expect(tsuita.kind).toBe("Butai")
-		expect(tsuita.position).toEqual({ x = 0, z = 125 })
+		expect(tsuita.position).toEqual(temae)
 		expect(tsuita.riyu).toBe("Shubi")
 		-- ほかの拠点が手前の兵器だけなら、拠点で待つ
 		butai.heikiMachi = { A = { x = 0, z = 330 } }
@@ -640,7 +646,7 @@ test(
 )
 
 test(
-	"罠にかかった部隊は、置物の場所を渡されている間、方針によらず置物へまっすぐ向かう。渡されなくなれば元の判断（#289）",
+	"罠の置物の場所を渡された部隊は、渡されている間、方針によらず置物の手前へ向かう。渡されなくなれば元の判断（#289）",
 	function()
 		local butai: Hoshin.Butai = {
 			id = "MikataRei",
@@ -664,10 +670,15 @@ test(
 		local decision = Hoshin.decide(butai, kyotenList, tsunagari, {})
 		expect(decision.kind).toBe("Butai")
 		expect(decision.butai).toBe(nil)
-		expect(decision.position).toEqual({ x = 45, z = 330 })
+		-- 置物の手前（OkimonoTemae。#291）で止まる
+		local temae = Hoshin.okimonoTemaeOf(butai, { x = 45, z = 330 })
+		local kyori = math.sqrt((temae.x - 45) ^ 2 + (temae.z - 330) ^ 2)
+		expect(math.abs(kyori - Config.Hoshin.OkimonoTemae) < 1e-6).toBe(true)
+		expect(kyori < Config.Wana.KowasuKyori).toBe(true)
+		expect(decision.position).toEqual(temae)
 		-- 防衛の部隊も向かう（罠ごと・方針ごとの分岐は無い）
 		butai.hoshin = "Boei"
-		expect((Hoshin.decide(butai, kyotenList, tsunagari, {})).position).toEqual({ x = 45, z = 330 })
+		expect((Hoshin.decide(butai, kyotenList, tsunagari, {})).position).toEqual(temae)
 		-- 壊した後（渡されない）は元の目標へ戻る
 		butai.hoshin = "Koryaku"
 		butai.wana = nil
@@ -675,6 +686,9 @@ test(
 		-- 兵器を壊しに行く隊は兵器が先
 		butai.heiki = { x = 0, z = 125 }
 		butai.wana = { x = 45, z = 330 }
-		expect((Hoshin.decide(butai, kyotenList, tsunagari, {})).position).toEqual({ x = 0, z = 125 })
+		expect((Hoshin.decide(butai, kyotenList, tsunagari, {})).position).toEqual(
+			Hoshin.okimonoTemaeOf(butai, { x = 0, z = 125 })
+		)
+		expect(Config.Hoshin.OkimonoTemae < Config.Heiki.KogekiKyori).toBe(true)
 	end
 )
