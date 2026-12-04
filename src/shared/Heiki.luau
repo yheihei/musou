@@ -70,6 +70,8 @@ export type Teigi = {
 	hataraki: { Hataraki },
 	-- この櫓（そのステージの櫓の表の ID）が全部崩れるまで出ない（#245）。省くと、段の番と手前の拠点だけで出る
 	yagura: { string }?,
+	-- 見た目の種類（#303。形の表 OkimonoMitame.luau の行。部品の模型と働く動きを、クライアントの描き手が描く）
+	mitame: string,
 }
 
 -- Machi はまだ出ていない（段の番か手前の拠点を待っている）、Mamoru は出ていて守っている、Hataraita は働いた、
@@ -125,6 +127,7 @@ local definitions: { [string]: { Teigi } } = {
 			kyoten = "NishiTake",
 			x = -235,
 			z = 260,
+			mitame = "Tosekiki",
 			-- 搦手門を破り、二の丸の櫓 2 つを崩す（#245。櫓が残る間は井楼を出せない）
 			hataraki = {
 				{ shurui = "MonAkeru", mon = "KarameteMon" },
@@ -138,6 +141,7 @@ local definitions: { [string]: { Teigi } } = {
 			kyoten = "ZensenJin",
 			x = 0,
 			z = 125,
+			mitame = "Shosha",
 			hataraki = { { shurui = "MonAkeru", mon = "OteMon" } },
 		},
 		{
@@ -147,6 +151,7 @@ local definitions: { [string]: { Teigi } } = {
 			kyoten = "HigashiSawa",
 			x = 312,
 			z = 200,
+			mitame = "Hiyadai",
 			hataraki = {
 				{ shurui = "ShikiSageru", gun = "Tekigun" },
 				{ shurui = "MonAkeru", mon = "SuiMon" },
@@ -161,6 +166,7 @@ local definitions: { [string]: { Teigi } } = {
 			kyoten = "OteKuruwa",
 			x = 0,
 			z = -100,
+			mitame = "Seiro",
 			hataraki = { { shurui = "MonAkeru", mon = "NinomaruMon" } },
 			yagura = { "NinoYaguraNishi", "NinoYaguraHigashi" },
 		},

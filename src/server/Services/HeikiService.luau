@@ -8,8 +8,8 @@
 -- - 戦闘のフェーズの間、Interval 秒ごとに進める（Heiki.susumu）。兵器の段の番か（DankaiService.imaOf）、手前の拠点が味方軍の
 --   ものか（KyotenService）、壊しに来る部隊のダメージ（配置の heiki がこの兵器の部隊。HoshinService.heikiOf。兵数と兵器までの
 --   距離。相手の部隊と交戦していても減らす。#244 の PM判断 2026-12-03 20:15）を渡す
--- - 出たら、置く場所に灰箱の箱（当たり・接触・空間クエリなし。地面の高さの計算に入らない）と頭上の帯（BillboardGui。名前・
---   耐久の帯・残り秒）を workspace.Heiki の下に置く。壊されたら箱を薄くして「再設置まで N 秒」、出し直したら元に戻す。
+-- - 出たら、置く場所に見えない錨の箱（当たり・接触・空間クエリなし。地面の高さの計算に入らない）と頭上の帯（BillboardGui。
+--   名前・耐久の帯・残り秒）を workspace.Heiki の下に置く。壊されたら「再設置まで N 秒」、出し直したら元に戻す。
 --   働いたら「作動」（帯は働いた時の耐久のまま）。段の番が過ぎたら、働いていない兵器は消す（働いた兵器は残す）
 -- - 壊しに来る部隊は、兵器を守っている間（と、次に進めた時に出る間。Heiki.mukauKa）だけ兵器の場所へ向かう
 --   （HoshinService.setHeikiProvider に場所を返す関数を渡す）
@@ -34,6 +34,11 @@
 -- - 耐久が減って危ない時（Heiki の Kiki）は、フォルダの Attribute（Heiki.KIKI_ATTRIBUTE）に連番と兵器を書く。クライアント
 --   （HikeiNoticeController）が「<名前>が危ない！ 救援を」の札を出す（守る人物の瀕死と同じ形。新しい Remote は作らない）
 -- - 箱の Model の Attribute に、DisplayName・Jotai・Taikyu・MaxTaikyu・Nokori（残り秒の切り上げ）を書く
+-- - 見た目（#303）: 箱は見えない錨（Transparency 1。頭上の帯の Adornee と PrimaryPart）で、部品の模型と働く動きは
+--   クライアントの描き手（OkimonoEgakuController）が、表の見た目の種類（Heiki.luau の欄 mitame。形は OkimonoMitame.luau）で
+--   描く。サーバーは Model の Attribute に、Mitame（見た目の種類）・Ichi（置く場所。Y は地面の高さ）・Muki（模型の正面を
+--   狙う先へ向ける yaw。度）・Nerai1・Nerai2…（狙う先。表の働きの門・櫓の場所。Y は地面の高さ）を、置く時に 1 度だけ書く。
+--   狙う先は表（配置の門の表と櫓の表）から引き、門や櫓の Instance は探さない
 --
 -- 窓口
 -- - DumpHeiki で、兵器ごとの状態（id・jotai・taikyu・maxTaikyu・nokori・deta・kowasareta・hataraita・ban・kyotenMikata・mukau・
@@ -53,6 +58,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Heiki = require(ReplicatedStorage.Shared.Heiki)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local OkimonoMitame = require(ReplicatedStorage.Shared.OkimonoMitame)
 local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
@@ -77,10 +83,8 @@ HeikiService.dekigoto = dekigotoEvent.Event :: RBXScriptSignal<string, string, s
 -- 兵器を持つ軍（守る側）と、壊しに来る軍
 local MOCHINUSHI: Gun.Gun = "Mikatagun"
 
--- 灰箱の箱の大きさ（スタッド）と色、頭上の帯の高さ（箱の上から）と大きさ（ピクセル）
+-- 見えない錨の箱の大きさ（スタッド）、頭上の帯の高さ（箱の上から）と大きさ（ピクセル）
 local HAKO_SIZE = Vector3.new(10, 8, 10)
-local HAKO_COLOR = Color3.fromRGB(150, 130, 100)
-local KOWARE_COLOR = Color3.fromRGB(70, 65, 60)
 -- 帯は、兵器のそばで戦う将の名札（頭の上 2.4 + 頭の持ち上げ。Appearance.luau）より上に出す（#271。6 ではスマホ幅で
 -- 名札と同じ高さに重なった）。13 ではスマホ幅でカメラが近い時（兵器の 18 南）に帯が画面の上の外へ出たので 10（#271 の
 -- PM判断 2026-12-04 17:10。近い時に見えることを先にする）。10 では近い時に上の HUD（士気の帯と目標の行）に重なったので 8
@@ -104,6 +108,9 @@ type Okimono = {
 	model: Model?,
 	-- 窓口で足した、次に進めた時のダメージ
 	tashi: number,
+	-- 見た目の狙う先（ワールド。表の働きの門・櫓の場所）と、模型の正面の向き（yaw。度）
+	nerai: { OkimonoMitame.Ten },
+	muki: number,
 }
 
 -- この出撃の兵器（表の順）。兵器の表の無いステージとロビーでは空
@@ -166,7 +173,8 @@ local function label(name: string, y: number, height: number, parent: Instance):
 	return text
 end
 
--- 置く場所に、灰箱の箱と頭上の帯を作る。もうあれば作らない
+-- 置く場所に、見えない錨の箱と頭上の帯を作る。もうあれば作らない。見た目の Attribute は、クライアントが Model を受け取った
+-- 時に読めるよう、親に付ける前に書く
 local function tsukuru(okimono: Okimono): Model
 	local old = okimono.model
 	if old and old.Parent then
@@ -176,6 +184,12 @@ local function tsukuru(okimono: Okimono): Model
 	local model = Instance.new("Model")
 	model.Name = okimono.teigi.id
 	model:SetAttribute("DisplayName", okimono.teigi.name)
+	model:SetAttribute("Mitame", okimono.teigi.mitame)
+	model:SetAttribute("Ichi", Vector3.new(okimono.x, y, okimono.z))
+	model:SetAttribute("Muki", okimono.muki)
+	for index, ten in okimono.nerai do
+		model:SetAttribute(`Nerai{index}`, Vector3.new(ten.x, Ground.heightAt(ten.x, ten.z) or y, ten.z))
+	end
 	local hako = Instance.new("Part")
 	hako.Name = "Hako"
 	hako.Anchored = true
@@ -183,8 +197,7 @@ local function tsukuru(okimono: Okimono): Model
 	hako.CanCollide = false
 	hako.CanTouch = false
 	hako.CanQuery = false
-	hako.Material = Enum.Material.Wood
-	hako.Color = HAKO_COLOR
+	hako.Transparency = 1
 	hako.Size = HAKO_SIZE
 	hako.CFrame = CFrame.new(okimono.x, y + HAKO_SIZE.Y / 2, okimono.z)
 	hako.Parent = model
@@ -226,7 +239,7 @@ local function kesu(okimono: Okimono)
 	end
 end
 
--- 今の状態を、箱と頭上の帯と Attribute に写す
+-- 今の状態を、頭上の帯と Attribute に写す（模型の姿は、クライアントの描き手が Attribute の Jotai から描く）
 local function utsusu(okimono: Okimono)
 	local state = okimono.state
 	local jotai = state.jotai
@@ -239,12 +252,6 @@ local function utsusu(okimono: Okimono)
 	model:SetAttribute("Taikyu", math.ceil(state.taikyu))
 	model:SetAttribute("MaxTaikyu", Config.Heiki.MaxTaikyu)
 	model:SetAttribute("Nokori", math.ceil(state.nokori))
-	local hako = model:FindFirstChild("Hako")
-	if hako and hako:IsA("BasePart") then
-		local koware = jotai == "Kowasareta"
-		hako.Color = if koware then KOWARE_COLOR else HAKO_COLOR
-		hako.Transparency = if koware then 0.6 else 0
-	end
 	local billboard = model:FindFirstChild("Obi")
 	local waku = if billboard then billboard:FindFirstChild("Waku") else nil
 	local nakami = if waku then waku:FindFirstChild("Nakami") else nil
@@ -567,7 +574,32 @@ local function onStarted(info: StageService.StartInfo)
 	end
 	stageId = info.stageId
 	local chushin = bounds.Position
+	-- 見た目の狙う先を引く表（区画の中心から。配置の門の表と、櫓の表）
+	local haichiMoto = Haichi.get(info.stageId)
+	local shiken = if haichiMoto then haichiMoto.shikenMejirushi else nil
+	local function monOf(id: string): OkimonoMitame.Ten?
+		for _, mon in if shiken then shiken.mon or {} else {} do
+			if mon.id == id then
+				return { x = mon.x, z = mon.z }
+			end
+		end
+		return nil
+	end
+	local function yaguraOf(id: string): OkimonoMitame.Ten?
+		for _, yagura in Heiki.yaguraListOf(info.stageId) do
+			if yagura.id == id then
+				return { x = yagura.x, z = yagura.z }
+			end
+		end
+		return nil
+	end
 	for _, teigi in list do
+		local nerai = OkimonoMitame.neraiOf(teigi.mitame, teigi.hataraki, monOf, yaguraOf)
+		local muki = OkimonoMitame.neraiMukiOf(teigi.x, teigi.z, nerai)
+		for _, ten in nerai do
+			ten.x += chushin.X
+			ten.z += chushin.Z
+		end
 		table.insert(okimonoList, {
 			teigi = teigi,
 			state = Heiki.new(teigi.id),
@@ -575,6 +607,8 @@ local function onStarted(info: StageService.StartInfo)
 			z = chushin.Z + teigi.z,
 			model = nil,
 			tashi = 0,
+			nerai = nerai,
+			muki = muki,
 		})
 	end
 	-- 櫓は出撃の時から立っている

@@ -2154,6 +2154,20 @@ export type HeikiSection = {
 	HatarakiShikiSage: { [string]: { [string]: number } },
 }
 
+-- 置物の見た目の動き（#303。種類ごと。形は OkimonoMitame.luau）
+export type OkimonoMitameUgoki = {
+	KamaeHaba: number,
+	KamaeShuki: number,
+	IchidoByo: number,
+	TobuHajime: number,
+	TobuKankaku: number,
+	TobuByo: number,
+	TobuTakasa: number,
+	Okure: number,
+}
+
+export type OkimonoMitameSection = { [string]: OkimonoMitameUgoki }
+
 export type OiteMugenSection = {
 	Kankaku: number,
 	MumeiMax: number,
@@ -2889,6 +2903,7 @@ export type Config = {
 	Mokuhyo: MokuhyoSection,
 	Dankai: DankaiSection,
 	Heiki: HeikiSection,
+	OkimonoMitame: OkimonoMitameSection,
 	EngunMon: EngunMonSection,
 	Kyoteki: KyotekiSection,
 	Wana: WanaSection,
@@ -10174,6 +10189,60 @@ local Config: Config = {
 		-- 働き ShikiSageru（Heiki.luau）で、働きの軍の軍全体の士気を下げる量（ステージ ID → 兵器 ID ごと）。下がる側の軍の倍率
 		-- （Shiki 節の SageBairitsu。敵軍 0.5）が掛かるので、伊賀3 の火矢台は敵軍の士気を実際には 10 下げる
 		HatarakiShikiSage = { Iga3 = { Hiyadai = 20 } },
+	},
+
+	-- 置物の見た目の動き（#303。攻城兵器の模型の、守っている間の小さな動きと、働いた時の一度きりの動き。見た目の種類
+	-- （Heiki.luau の欄 mitame）ごと。形と節は OkimonoMitame.luau、描くのは OkimonoEgakuController。見た目だけで、判定は無い）
+	-- - KamaeHaba: 守っている間の節の振れ幅の倍率（1 で形の表の幅。0 で止める）。KamaeShuki: その周期（秒）
+	-- - IchidoByo: 働いた時の一度きりの節の動き（丸太が打つ・腕が振れる）の長さ（秒）
+	-- - 飛ぶ物（石・火矢・矢）: TobuHajime は一度きりの動きの始めから最初の 1 つが出るまでの秒、TobuKankaku は 1 つごとの
+	--   遅れ、TobuByo は飛ぶ秒、TobuTakasa は弧の高さ（スタッド）。飛ぶ物の無い種類は 0
+	-- - Okure: 状態の変わり目を見てから、見た目を替えて一度きりの動きを始めるまでの秒
+	OkimonoMitame = {
+		-- 衝車: 丸太を引いて打つのを 3 回
+		Shosha = {
+			KamaeHaba = 1,
+			KamaeShuki = 2.6,
+			IchidoByo = 3,
+			TobuHajime = 0,
+			TobuKankaku = 0,
+			TobuByo = 0,
+			TobuTakasa = 0,
+			Okure = 0,
+		},
+		-- 投石機: 腕が振れて 0.3 秒で石を放し、石は 2.6 秒で櫓へ着く（約 430〜590 スタッド先）
+		Tosekiki = {
+			KamaeHaba = 1,
+			KamaeShuki = 3.4,
+			IchidoByo = 3,
+			TobuHajime = 0.3,
+			TobuKankaku = 0,
+			TobuByo = 2.6,
+			TobuTakasa = 70,
+			Okure = 0,
+		},
+		-- 火矢台: 火矢 10 本を 0.06 秒おきに放つ
+		Hiyadai = {
+			KamaeHaba = 1,
+			KamaeShuki = 2.2,
+			IchidoByo = 1.2,
+			TobuHajime = 0.2,
+			TobuKankaku = 0.06,
+			TobuByo = 1.8,
+			TobuTakasa = 28,
+			Okure = 0,
+		},
+		-- 井楼: 上の兵が矢 8 本を 0.12 秒おきに射る
+		Seiro = {
+			KamaeHaba = 1,
+			KamaeShuki = 1.5,
+			IchidoByo = 2,
+			TobuHajime = 0.1,
+			TobuKankaku = 0.12,
+			TobuByo = 1,
+			TobuTakasa = 6,
+			Okure = 0,
+		},
 	},
 
 	-- 倒せない強敵（#249 の PM判断 2026-12-04 09:25。伊賀3 の 4 段の「狐白でない者」。誰が強敵か・足止めする部隊は
