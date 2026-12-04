@@ -1100,7 +1100,6 @@ test(
 			end
 			mita += 1
 			local narabi = butai.sensen :: { string }
-			local jibun = SENSEN_KYOTEN[sensen]
 			-- 西 = 竹林 → 西曲輪 → 大手曲輪 → 二の丸 → 二の丸西 / 大手 = 前線の陣 → 大手曲輪 → 二の丸 /
 			-- 東 = 沢 → 東曲輪 → 大手曲輪 → 二の丸 → 二の丸東、最後は本丸
 			expect(narabi).toEqual(narabiOf(sensen))
