@@ -13,7 +13,7 @@ local function nyuryoku(fields: { [string]: any }): Wana.Nyuryoku
 		dt = fields.dt or 1,
 		heisu = fields.heisu or 0,
 		ninzu = fields.ninzu or 0,
-		hairu = fields.hairu == true,
+		naka = fields.naka or (if fields.hairu then { A = true } else {}),
 		kaketeIkiteru = fields.kaketeIkiteru ~= false,
 	}
 end
@@ -102,5 +102,65 @@ test(
 		expect(kakete.kyoten).toBe("OteKuruwa")
 		expect(Haichi.heisuOf("Iga3", kakete.id)).toBe(60)
 		expect(Wana.get("Iga1")).toBe(nil)
+	end
+)
+
+test(
+	"罠は外から地域に入った時だけかかり、置物が戻った時に地域の中にいた者ではかからない（#275）",
+	function()
+		local p = Config.Wana
+		local jotai = Wana.shoki()
+		-- 入った時にかかる
+		expect(Wana.susumeru(jotai, nyuryoku({ now = 0, naka = { B1 = true } }))).toBe("Kakatta")
+		-- 中にとどまったまま、置物が戻る
+		expect(Wana.susumeru(jotai, nyuryoku({ now = 10, naka = { B1 = true } }))).toBe(nil)
+		expect(Wana.susumeru(jotai, nyuryoku({ now = p.ModoruByo, naka = { B1 = true } }))).toBe("Modotta")
+		-- 戻った時に中にいた者ではかからない
+		expect(Wana.susumeru(jotai, nyuryoku({ now = p.ModoruByo + 1, naka = { B1 = true } }))).toBe(nil)
+		expect(Wana.susumeru(jotai, nyuryoku({ now = p.ModoruByo + 2, naka = { B1 = true } }))).toBe(nil)
+		expect(jotai.kakatte).toBe(true)
+		-- 別の者が外から入ればかかる
+		expect(Wana.susumeru(jotai, nyuryoku({ now = p.ModoruByo + 3, naka = { B1 = true, P1 = true } }))).toBe(
+			"Kakatta"
+		)
+		-- 一度出て入り直してもかかる
+		local nido = Wana.shoki()
+		nido.naka = { B1 = true }
+		expect(Wana.susumeru(nido, nyuryoku({ now = 0, naka = { B1 = true } }))).toBe(nil)
+		expect(Wana.susumeru(nido, nyuryoku({ now = 1, naka = {} }))).toBe(nil)
+		expect(Wana.susumeru(nido, nyuryoku({ now = 2, naka = { B1 = true } }))).toBe("Kakatta")
+	end
+)
+
+test(
+	"伊賀3 の罠は 4 つ（火の堀・油の沢・落石・爆破罠）で、油の沢の地域は沢の拠点の外（#275）",
+	function()
+		local teigi = Wana.get("Iga3") :: Wana.StageTeigi
+		local hikeiOf = {}
+		for _, wana in teigi.list do
+			hikeiOf[wana.id] = wana.hikei
+		end
+		expect(hikeiOf).toEqual({
+			HiNoHori = "Daikakei",
+			AburaNoSawa = "Daikakei",
+			Rakuseki = "Rakuseki",
+			Bakuha = "Bakuhawana",
+		})
+		local haichi = Haichi.get("Iga3") :: Haichi.Haichi
+		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
+		for _, wana in teigi.list do
+			local chiiki: any = nil
+			for _, item in mejirushi.daikakeiChiiki do
+				if item.id == wana.chiiki then
+					chiiki = item
+				end
+			end
+			-- どの拠点の範囲とも重ならない（拠点にいる間に置物が戻るたびにかからない）
+			for kyotenId, k in (mejirushi :: any).kyoten or {} do
+				local kasanaru = math.abs(chiiki.x - k.x) < (chiiki.sizeX + k.sizeX) / 2
+					and math.abs(chiiki.z - k.z) < (chiiki.sizeZ + k.sizeZ) / 2
+				expect(`{wana.id}:{kyotenId}:{kasanaru}`).toBe(`{wana.id}:{kyotenId}:false`)
+			end
+		end
 	end
 )

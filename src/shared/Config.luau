@@ -2050,6 +2050,10 @@ export type WanaSection = {
 	ModoruByo: number,
 	ShikiHazusu: number,
 	ShikiKakaru: number,
+	YochoByo: number,
+	IshiPower: number,
+	IshiHeisuRate: number,
+	IshiKazu: number,
 }
 
 export type KyotekiSection = {
@@ -9071,6 +9075,10 @@ local Config: Config = {
 		ModoruByo = 45, -- おえんが生きている間、外した・発動した罠が掛け直されるまでの秒
 		ShikiHazusu = 5, -- 罠を外した時に上がる味方軍の士気
 		ShikiKakaru = 10, -- 罠にかかった時に下がる味方軍の士気
+		YochoByo = 2, -- かかってから当たるまでの予兆の秒（地域の枠の点滅。#275。どの秘計も同じ）
+		IshiPower = 40, -- 落石の罠（道を塞がない落石。#275）の石が地域の中の相手に与える威力
+		IshiHeisuRate = 0.1, -- 落石の罠の石が、地域の中の相手の部隊の兵数（個体で出ていない分）を減らす割合
+		IshiKazu = 8, -- 落石の罠で地域へ落とす石の数（見た目）
 	},
 
 	-- 援軍の門（#247 の PM判断 2026-12-03 20:15。伊賀3 の二の丸西・二の丸東。どの拠点が門かは Haichi.luau の拠点の欄 engunMon、

@@ -3,7 +3,7 @@
 --
 -- - 出撃したステージに罠の表があれば、罠ごとに置物（灰箱と札）を地域の外に置く。地域は配置の大火計地域（HaichiService）
 -- - Config の Wana 節の間隔（Interval が無いので 0.5 秒）ごとに、置物の近くの味方軍の部隊の兵数と操作キャラの人数、地域の中に
---   味方軍の部隊か操作キャラがいるかを数えて Wana.susumeru に渡す
+--   いる味方軍の部隊と操作キャラ（ID の集まり。外から入った時だけかかる。#275）を数えて Wana.susumeru に渡す
 -- - かかった: 敵軍の側で秘計を地域の中心で使う（HikeiService.useAt。大火計は 2 秒の予兆と知らせ。#269）。味方の士気 −ShikiKakaru
 -- - 外した: 味方の士気 +ShikiHazusu
 -- - 掛け手（おえん）が生きている間は ModoruByo 秒で置物が戻る（倒れたら戻らない）
@@ -185,7 +185,9 @@ local function okosu(okimono: Okimono, dekigoto: Wana.Dekigoto)
 	nokosu(dekigoto, id)
 	if dekigoto == "Kakatta" then
 		local center = okimono.chiiki.cframe.Position
-		local ok, failure = HikeiService.useAt(`Wana:{id}`, okimono.teigi.name, TEKI, okimono.teigi.hikei, center)
+		-- 地域を渡すので、どの秘計も地域の形で効く（予兆は地域の枠の点滅。#275）
+		local ok, failure =
+			HikeiService.useAt(`Wana:{id}`, okimono.teigi.name, TEKI, okimono.teigi.hikei, center, okimono.chiiki.id)
 		if not ok then
 			nokosu("HatsudoShippai", `{id}:{tostring(failure)}`)
 		end
@@ -211,19 +213,20 @@ local function susumeru(dt: number)
 	end
 	local ikiteru = kaketeIkiteru()
 	local now = os.clock()
-	local players: { Vector3 } = {}
+	local players: { { id: string, position: Vector3 } } = {}
 	for _, player in StageService.getMembers() do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if root and humanoid and humanoid.Health > 0 then
-			table.insert(players, root.Position)
+			table.insert(players, { id = `Player:{player.UserId}`, position = root.Position })
 		end
 	end
 	local butaiList = ButaiService.list()
 	local kyori = Config.Wana.KowasuKyori
 	for _, okimono in list do
-		local heisu, ninzu, hairu = 0, 0, false
+		local heisu, ninzu = 0, 0
+		local naka: { [string]: boolean } = {}
 		local ichi = okimono.ichi
 		for _, butai in butaiList do
 			if butai.gun ~= MIKATA or butai.heisu <= 0 then
@@ -231,15 +234,16 @@ local function susumeru(dt: number)
 			end
 			local x, z = butai.position.x, butai.position.z
 			if chiikiNaka(okimono.chiiki, x, z) then
-				hairu = true
+				naka[butai.id] = true
 			end
 			if (Vector2.new(x, z) - Vector2.new(ichi.X, ichi.Z)).Magnitude <= kyori then
 				heisu += butai.heisu
 			end
 		end
-		for _, position in players do
+		for _, item in players do
+			local position = item.position
 			if chiikiNaka(okimono.chiiki, position.X, position.Z) then
-				hairu = true
+				naka[item.id] = true
 			end
 			if (Vector2.new(position.X, position.Z) - Vector2.new(ichi.X, ichi.Z)).Magnitude <= kyori then
 				ninzu += 1
@@ -251,7 +255,7 @@ local function susumeru(dt: number)
 			dt = dt,
 			heisu = heisu,
 			ninzu = ninzu,
-			hairu = hairu,
+			naka = naka,
 			kaketeIkiteru = ikiteru,
 		})
 		if dekigoto then
@@ -311,7 +315,7 @@ local function registerDebugCommands()
 				dt = 1,
 				heisu = 0,
 				ninzu = 1,
-				hairu = false,
+				naka = okimono.jotai.naka,
 				kaketeIkiteru = kaketeIkiteru(),
 			})
 			if dekigoto then
@@ -327,7 +331,7 @@ local function registerDebugCommands()
 			dt = 0,
 			heisu = 0,
 			ninzu = 0,
-			hairu = true,
+			naka = { Madoguchi = true },
 			kaketeIkiteru = kaketeIkiteru(),
 		})
 		if dekigoto then

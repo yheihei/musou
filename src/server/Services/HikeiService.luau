@@ -73,6 +73,9 @@ export type Context = {
 	-- （範囲にいても無敵などでかからなかった人は入れない。受けた効果がその瞬間に終わった人は owari にも入れる）。書かなければ
 	-- 知らせには載らない（分からない扱い）
 	eikyo: Eikyo?,
+	-- 地域で使う時の大火計地域の ID（敵の罠。#275。HikeiService.useAt）。渡すと、registerChiiki した地域の形の処理で効き、
+	-- 予兆は Config.luau の Wana 節の YochoByo 秒（地域の枠の点滅）
+	chiiki: string?,
 }
 
 export type Eikyo = HikeiNoticeBunrui.Hokoku
@@ -98,6 +101,8 @@ local NOTICE_MERGE_TIME = 1
 local handlers: { [string]: Handler } = {}
 -- 窓口で登録した仮の処理の秘計
 local kariHandlers: { [string]: boolean } = {}
+-- 地域で使う時の処理（#275。落石は道を塞がず石を落とす、爆破罠は地域の中心で爆ぜる）。無い秘計はふだんの処理で効く
+local chiikiHandlers: { [string]: Handler } = {}
 -- 発動者の ID から引く持ち込み
 local mochikomiOf: { [string]: { string } } = {}
 local usage: Hikei.Usage = Hikei.newUsage()
@@ -158,6 +163,12 @@ function HikeiService.folderOf(hikeiId: string): Folder
 	created.Name = hikeiId
 	created.Parent = container
 	return created
+end
+
+-- 地域で使う時の秘計の処理を登録する（#275。HikeiService.useAt に地域を渡した時だけ使う）
+function HikeiService.registerChiiki(hikeiId: string, handler: Handler)
+	assert(Hikei.get(hikeiId) ~= nil, `HikeiService: 秘計 {hikeiId} は定義に無い`)
+	chiikiHandlers[hikeiId] = handler
 end
 
 -- 秘計の処理を登録する。同じ秘計は1回だけ（窓口の仮の処理は本物の処理で置き換えられる）
@@ -387,9 +398,17 @@ end
 -- Hikei.yochoByoOf）は、今は対象を確かめて予兆を見せるだけにして、効果は秒の後に出す（出撃し直していたら出さない）。
 -- 発動できれば true、できなければ false と失敗の理由
 local function kakeru(id: string, handler: Handler, context: Context): (boolean, Hikei.UseFailure?)
-	local yochoByo = Hikei.yochoByoOf(id, context.gun)
-	if yochoByo > 0 and handler.yokoku then
-		local okYokoku, yokokuOk, yokokuFailure = pcall(handler.yokoku :: any, context, yochoByo)
+	local chiiki = context.chiiki
+	local yochoByo = if chiiki then Config.Wana.YochoByo else Hikei.yochoByoOf(id, context.gun)
+	-- 地域で使う時の予兆は、どの秘計も地域の枠の点滅（大火計の予兆と同じ Attribute。#275）
+	local yokoku = if chiiki
+		then function(_context: Context, byo: number): (boolean, Hikei.UseFailure?)
+			HikeiService.folderOf("Daikakei"):SetAttribute(`Yocho_{chiiki}`, workspace:GetServerTimeNow() + byo)
+			return true, nil
+		end
+		else handler.yokoku
+	if yochoByo > 0 and yokoku then
+		local okYokoku, yokokuOk, yokokuFailure = pcall(yokoku :: any, context, yochoByo)
 		if not okYokoku then
 			warn(`HikeiService: {id} の予兆を出せなかった: {yokokuOk}`)
 		end
@@ -498,9 +517,10 @@ function HikeiService.useAt(
 	name: string,
 	gun: Gun.Gun,
 	hikeiId: string,
-	position: Vector3
+	position: Vector3,
+	chiiki: string?
 ): (boolean, Hikei.UseFailure?)
-	local handler = handlers[hikeiId]
+	local handler = if chiiki then chiikiHandlers[hikeiId] or handlers[hikeiId] else handlers[hikeiId]
 	if StageService.getPhase() ~= "Battle" or not handler then
 		return false, "NotReady"
 	end
@@ -514,6 +534,7 @@ function HikeiService.useAt(
 		position = position,
 		now = HikeiService.now(),
 		eikyo = { hokoku = false, uketa = {} },
+		chiiki = chiiki,
 	}
 	local ok, failure = kakeru(hikeiId, handler, context)
 	if ok then

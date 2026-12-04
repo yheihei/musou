@@ -5,14 +5,15 @@
 -- - 地域は配置の大火計地域（Haichi.luau の daikakeiChiiki の id）。発動の効果は今ある秘計（hikei）を敵軍の側で、地域の中心で使う
 --   （HikeiService.useAt。予兆・知らせは秘計の入口のまま。敵軍の大火計は 2 秒の予兆。#269）
 -- - 置物は地域の外に置く（okimono は地域の中心からのずれ。地域の中に置くと、壊しに近づくだけで発動する。check で確かめる）
--- - 置物が残っている（kakatte）間に、味方軍の部隊か操作キャラが地域に入る = 発動してかかった（味方の士気 −ShikiKakaru）
+-- - 置物が残っている（kakatte）間に、味方軍の部隊か操作キャラが地域の外から入る = 発動してかかった（味方の士気 −ShikiKakaru）。
+--   置物が戻った時に地域の中にいた者ではかからない（一度出て入り直せばかかる。#275）
+-- - 地域で使う秘計は地域の形で効く（HikeiService.useAt に地域を渡す。#275）: 大火計は地域を焼く、落石は道を塞がずに地域へ石を
+--   落とす（石のダメージだけ）、爆破罠は地域の中心で爆ぜる。どれも 2 秒の予兆（地域の枠の点滅）と知らせの後に当たる
 -- - 置物の近く（KowasuKyori）の味方軍の部隊（兵数 × DamagePerHei）と操作キャラ（人数 × DamagePerPlayer）が置物を削り、
 --   耐久が 0 = 外した（味方の士気 +ShikiHazusu）
 -- - 掛け直し: 罠の掛け手（kakete。おえん）が生きている間は、外した・発動した罠の置物が ModoruByo 秒で戻る。掛け手が倒れたら
 --   戻らない（戻る時刻も捨てる）
 -- - 罠ごとの専用の処理は書かない。足すときはこの表の行だけ
--- - 落石（西の斜面）と爆破罠（二の丸門の下）は、今の秘計が「地域に入ると発動」の形でない（落石は道を塞ぐ、爆破罠は拠点の
---   耐久で爆発）ので、まだ表に無い（#270 の DEV の ask）
 
 local Config = require("./Config")
 
@@ -20,7 +21,7 @@ export type Teigi = {
 	id: string,
 	-- 画面の名前（置物の札・知らせ）
 	name: string,
-	-- 発動する秘計の ID（今は Daikakei だけ）
+	-- 発動する秘計の ID（Daikakei・Rakuseki・Bakuhawana。地域の形で効く。#275）
 	hikei: string,
 	-- 地域（配置の大火計地域の id）
 	chiiki: string,
@@ -40,6 +41,8 @@ export type Jotai = {
 	taikyu: number,
 	-- 戻る時刻（掛け直しを待つ間だけ）
 	modoruAt: number?,
+	-- 前の見回りで地域の中にいた者（部隊 ID・操作キャラの ID。#275。外から入った時だけかける）
+	naka: { [string]: boolean },
 }
 
 export type Dekigoto = "Hazureta" | "Kakatta" | "Modotta"
@@ -50,8 +53,8 @@ export type Nyuryoku = {
 	-- 置物の近くの味方軍の兵数と操作キャラの人数
 	heisu: number,
 	ninzu: number,
-	-- 味方軍の部隊か操作キャラが地域の中にいるか
-	hairu: boolean,
+	-- 地域の中にいる味方軍の部隊と操作キャラ（ID の集まり。#275）
+	naka: { [string]: boolean },
 	-- 掛け手が生きているか
 	kaketeIkiteru: boolean,
 }
@@ -64,8 +67,12 @@ local definitions: { [string]: StageTeigi } = {
 		list = {
 			-- 火の堀（大手門の前。大火計地域 D2）。置物は堀の東の外
 			{ id = "HiNoHori", name = "火の堀", hikei = "Daikakei", chiiki = "D2", okimono = { x = 45, z = 8 } },
-			-- 油の沢（東の沢。宇迦の大火計と同じ地域 D1 で、置物つきの罠として別に持つ）。置物は沢の南の外（本陣からの道の上）
-			{ id = "AburaNoSawa", name = "油の沢", hikei = "Daikakei", chiiki = "D1", okimono = { x = 0, z = 67 } },
+			-- 油の沢（本陣から東の沢へ向かう道の上。地域 D3。沢の拠点の外。#275）。置物は道の北の外
+			{ id = "AburaNoSawa", name = "油の沢", hikei = "Daikakei", chiiki = "D3", okimono = { x = 0, z = -40 } },
+			-- 落石（本陣から西の竹林へ向かう斜面の道。地域 D4。道を塞がず石のダメージだけ。#275）。置物は道の北の外
+			{ id = "Rakuseki", name = "落石", hikei = "Rakuseki", chiiki = "D4", okimono = { x = 0, z = -40 } },
+			-- 爆破罠（二の丸門の下、大手曲輪の側。地域 D5。地域の中心で爆ぜる。#275）。置物は地域の東の外
+			{ id = "Bakuha", name = "爆破罠", hikei = "Bakuhawana", chiiki = "D5", okimono = { x = 35, z = 0 } },
 		},
 	},
 }
@@ -77,12 +84,22 @@ function Wana.get(stageId: string?): StageTeigi?
 end
 
 function Wana.shoki(): Jotai
-	return { kakatte = true, taikyu = Config.Wana.Taikyu, modoruAt = nil }
+	return { kakatte = true, taikyu = Config.Wana.Taikyu, modoruAt = nil, naka = {} }
 end
 
 -- 1 回の見回りで罠を進める。起きたことを返す（無ければ nil）。jotai を書き換える
 function Wana.susumeru(jotai: Jotai, nyuryoku: Nyuryoku, params: Config.WanaSection?): Dekigoto?
 	local p = params or Config.Wana
+	-- 外から地域に入った者がいるか（前の見回りで中にいなかった者が今は中にいる）。置物が戻った時に中にいた者は数えない
+	local mae = jotai.naka
+	jotai.naka = table.clone(nyuryoku.naka)
+	local haitta = false
+	for id in nyuryoku.naka do
+		if not mae[id] then
+			haitta = true
+			break
+		end
+	end
 	if not nyuryoku.kaketeIkiteru then
 		jotai.modoruAt = nil
 	end
@@ -101,7 +118,7 @@ function Wana.susumeru(jotai: Jotai, nyuryoku: Nyuryoku, params: Config.WanaSect
 		jotai.taikyu = 0
 		jotai.modoruAt = if nyuryoku.kaketeIkiteru then nyuryoku.now + p.ModoruByo else nil
 	end
-	if nyuryoku.hairu then
+	if haitta then
 		hazusu()
 		return "Kakatta"
 	end

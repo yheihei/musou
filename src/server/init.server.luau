@@ -42,6 +42,7 @@ local WanaService = require(Services:WaitForChild("WanaService"))
 local ShihaiAreaService = require(Services:WaitForChild("ShihaiAreaService"))
 local HeitanSetsudanService = require(Services:WaitForChild("HeitanSetsudanService"))
 local HoshinService = require(Services:WaitForChild("HoshinService"))
+local ChiikiHikeiService = require(Services:WaitForChild("ChiikiHikeiService"))
 local MinimapService = require(Services:WaitForChild("MinimapService"))
 local ShikiService = require(Services:WaitForChild("ShikiService"))
 local SerifuService = require(Services:WaitForChild("SerifuService"))
@@ -116,6 +117,8 @@ HeikiService.start()
 EngunMonService.start()
 KyotekiService.start()
 WanaService.start()
+-- 地域で使う秘計（#275。罠の落石・爆破罠）
+ChiikiHikeiService.start()
 -- 武器の見た目のメッシュ（#210）。武器を写す前に作り始める（作り終わる前に写した武器は部品のまま）
 BukiMitameService.start()
 -- 骨の体を組み始めてから、入室した人を出す（出現は組み終わるのを待つ）
