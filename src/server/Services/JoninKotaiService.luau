@@ -1211,8 +1211,9 @@ local function cancelRun(kotai: Kotai, now: number)
 	if type(hantei) == "number" and workspace:GetServerTimeNow() < hantei then
 		kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, nil)
 	end
+	-- 無双の理由だけを外す（倒せない強敵の無敵は残す。#310）
 	if run.musou then
-		JoninService.setMuteki(kotai.id, nil)
+		JoninService.setMuteki(kotai.id, "Musou", nil)
 	end
 	local dosa = run.dosa
 	if dosa then
@@ -2319,7 +2320,7 @@ local function startRun(
 	-- 無双は判定の終わりまで無敵で、飛ばされない。後隙は反撃の機会なので無敵にしない
 	if entry.def.MusouHatsudo then
 		run.musou = true
-		JoninService.setMuteki(kotai.id, run.taeruMade)
+		JoninService.setMuteki(kotai.id, "Musou", run.taeruMade)
 		-- 大技の予兆の開始を残す（#202 の計測用。動きは変えない）
 		require(ReplicatedStorage.Shared.YochoRireki).kaku(JoninKotaiService.yochoRireki, {
 			jonin = kotai.id,

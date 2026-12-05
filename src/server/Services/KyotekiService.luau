@@ -5,7 +5,8 @@
 --
 -- - 出るのは今ある段の効果 Shutsugen（待つ部隊を出す）。段が済んだ知らせ（DankaiService.sunda）のたびに、表の強敵が戦場に
 --   出ていれば、その時から数え始める（1 出撃 1 回）
--- - 出たら: 秒が尽きるまで無敵（JoninService.setMuteki。体力の帯が減らない）。味方軍の軍全体の士気を ShikiSage だけ下げる
+-- - 出たら: 秒が尽きるまで無敵（JoninService.setMuteki の強敵の理由。体力の帯が減らない。無双の理由とは別なので、乱舞を
+--   出し終えても外れない。#310）。味方軍の軍全体の士気を ShikiSage だけ下げる
 --   （ShikiService.sageru）。足止めの部隊（表の ashidome）を、強敵の今の位置へ向かわせる（HoshinService.overridePosition。
 --   OiKankaku ごとに見直す）。表の台詞（deru）を出撃メンバーへ 1 本送る
 -- - 秒が尽きたら: 幻として消す（JoninService.kesu。撃破の札・歓声・撃破数は出ない）。率いていた兵は敗走で外す
@@ -16,8 +17,9 @@
 -- - 今は倒せないか・倒せるか・去るかと、無敵を何秒掛けるかは ReplicatedStorage.Shared.Kyoteki が決める（ここは呼ぶだけ）。
 --   秒は「去るまで」、段は「倒せるようになるまで」。taoseruDan の無い行は上のまま（1 つも変えない）
 -- - 済んだ段は、段が済んだ知らせ（DankaiService.sunda の段 ID）を出撃ごとに覚える
--- - taoseruDan の行: 倒せない間、見直しのたびに無敵を掛け直す。段が済んだら（知らせのその場か、次の見直しで）掛け直しを
---   やめ、表の台詞（taoseru）を 1 本送る。秒で去らない行（byoDeSaru を書かない）は、倒されるまで戦場にいる
+-- - taoseruDan の行: 倒せない間は、現れた時に掛けた強敵の理由の無敵（切れない期限）が続く。段が済んだら（知らせの
+--   その場か、次の見直しで）強敵の理由だけを外し、表の台詞（taoseru）を 1 本送る。秒で去らない行（byoDeSaru を書かない）は、
+--   倒されるまで戦場にいる
 -- - 倒せるようになった後に撃破されたら（ふつうの将と同じ道。撃破の札・撃破数・段の条件もふつうの将と同じ）、幻として
 --   消さず、兵も敗走させず、足止めの部隊を方針の判断へ戻して終える（秒で去らない行は、倒せない間に倒れても終える）
 --
@@ -100,9 +102,9 @@ local function mitsukeru()
 		jotai.made = if saruByo then now + saruByo else nil
 		jotai.butai = jonin.butai
 		jotai.taosenai = Kyoteki.taosenaiKa(jotai.teigi, sunda)
-		local muteki = Kyoteki.mutekiByoOf(jotai.teigi, byo, sunda, true)
+		local muteki = Kyoteki.mutekiByoOf(jotai.teigi, byo, sunda)
 		if muteki then
-			JoninService.setMuteki(jotai.teigi.jonin, now + muteki)
+			JoninService.setMuteki(jotai.teigi.jonin, "Kyoteki", now + muteki)
 		end
 		local mae, ato = ShikiService.sageru("Mikatagun", Config.Kyoteki.ShikiSage, "Kyoteki")
 		nokosu("Deta", jotai.teigi.jonin)
@@ -115,13 +117,14 @@ local function mitsukeru()
 	end
 end
 
--- 倒せるようになった変わり目なら（表の taoseruDan の段が済んだ）、表の台詞（taoseru）を 1 本送る。無敵は掛け直しをやめて
--- 切れるのを待つ（Kyoteki.luau の「無敵の掛け方」）。taoseruDan の無い行には何も起きない
+-- 倒せるようになった変わり目なら（表の taoseruDan の段が済んだ）、強敵の理由の無敵だけを外し（Kyoteki.luau の「無敵の
+-- 掛け方」。大技の途中の無敵は無双の理由で残る）、表の台詞（taoseru）を 1 本送る。taoseruDan の無い行には何も起きない
 local function tokeru(jotai: Jotai)
 	if not jotai.taosenai or Kyoteki.taosenaiKa(jotai.teigi, sunda) then
 		return
 	end
 	jotai.taosenai = false
+	JoninService.setMuteki(jotai.teigi.jonin, "Kyoteki", nil)
 	nokosu("Taoseru", jotai.teigi.jonin)
 	serifu(jotai.teigi.taoseru)
 	print(
@@ -132,6 +135,7 @@ end
 -- 撃破された（倒せるようになった後か、秒で去らない行。Kyoteki.taosaretaKa）。幻として消さず、兵も敗走させず（ふつうの将の撃破と同じ）、足止めの部隊だけ戻す
 local function taosareta(jotai: Jotai)
 	jotai.taosareta = true
+	JoninService.setMuteki(jotai.teigi.jonin, "Kyoteki", nil)
 	nokosu("Taosareta", jotai.teigi.jonin)
 	local ashidome = jotai.teigi.ashidome
 	if ashidome then
@@ -143,7 +147,7 @@ end
 local function saru(jotai: Jotai)
 	jotai.satta = true
 	local id = jotai.teigi.jonin
-	JoninService.setMuteki(id, nil)
+	JoninService.setMuteki(id, "Kyoteki", nil)
 	if JoninService.kesu(id) then
 		nokosu("Satta", id)
 	end
@@ -181,10 +185,6 @@ local function susumeru()
 			continue
 		end
 		tokeru(jotai)
-		local muteki = Kyoteki.mutekiByoOf(jotai.teigi, Config.Kyoteki.Byo, sunda, false)
-		if muteki then
-			JoninService.setMuteki(jotai.teigi.jonin, now + muteki)
-		end
 		local ashidome = jotai.teigi.ashidome
 		if jonin and ashidome then
 			HoshinService.overridePosition(ashidome, jonin.position, Config.Kyoteki.OiKankaku + 1)
@@ -217,7 +217,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpKyoteki",
 		"",
-		"倒せない強敵（#249）ごとの、出たか deta・残り秒 nokori（秒で去らない行は無し）・体力 health・無敵か muteki・去ったか satta・"
+		"倒せない強敵（#249）ごとの、出たか deta・残り秒 nokori（秒で去らない行は無し）・体力 health・無敵か muteki・"
+			.. "今残っている無敵の理由 mutekiRiyu（#310。Kyoteki 強敵・Musou 無双の判定の終わりまで）・去ったか satta・"
 			.. "倒せない段 taoseruDan・今は倒せないか taosenai・倒されたか taosareta（#309）と、記録を JSON で返す",
 		function()
 			local result = {}
@@ -231,6 +232,7 @@ local function registerDebugCommands()
 						else nil,
 					health = if jonin then math.round(jonin.health) else nil,
 					muteki = JoninService.isMuteki(jotai.teigi.jonin),
+					mutekiRiyu = JoninService.mutekiRiyuOf(jotai.teigi.jonin),
 					satta = jotai.satta,
 					ashidome = jotai.teigi.ashidome,
 					taoseruDan = jotai.teigi.taoseruDan,

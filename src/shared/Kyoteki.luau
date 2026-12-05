@@ -14,11 +14,15 @@
 -- | 有り | true | 段が済むまで | 秒が尽きた時（段が済む前でも後でも。倒されていなければ） |
 -- | 無し | false | ずっと | 去らない（倒せず去らない。表の誤りとして kensa が拾う） |
 --
--- 無敵の掛け方（JoninService.setMuteki は将の大技も同じ枠を使う。大技の終わりに解かれる）
--- - 段の欄が無く秒で去る行（#249 のまま）は、現れた時に 1 回、秒 + MUTEKI_YOYU だけ掛ける（今までと同じ呼び方。変えない）
--- - ほかの行は、倒せない間、見直しのたびに KAKE_NAOSHI 秒だけ掛け直す（終わりの時刻が決まらないので）。倒せるようになったら
---   掛け直しをやめ、残りが切れるのを待つ（nil で解かない。大技の途中の無敵を消さないため。遅れは長くて KAKE_NAOSHI 秒）
+-- 無敵の掛け方（#310 の PM判断 2026-12-05 09:15。将の無敵は理由ごとの期限で持つ。Muteki.luau・JoninService.setMuteki）
+-- - 強敵の理由（Kyoteki）で、現れた時に 1 回だけ掛ける。無双（大技）の理由とは別なので、大技を出し終えても外れない
+--   （前は同じ枠で、乱舞を 1 回出すと残りの秒は無敵でなかった）
+-- - 段の欄が無く秒で去る行（#249 のまま）は、秒 + Kyoteki 節の MutekiYoyu（去る前に切れない）
+-- - ほかの行は、終わりの時刻が決まらないので切れない期限（math.huge）。倒せるようになった時に、強敵の理由だけを外す
+--   （その場で倒せる。大技の途中なら、無双の理由が判定の終わりまで残る。見直しのたびの掛け直しは要らなくなった）
+-- - 去る時・撃破で終えた時も、強敵の理由を外す
 
+local Config = require("./Config")
 local Dankai = require("./Dankai")
 
 local Kyoteki = {}
@@ -28,11 +32,6 @@ export type Handan = "Taosenai" | "Taoseru" | "Saru"
 
 -- 済んだ段の集合（段の ID → true）
 export type Sunda = { [string]: boolean }
-
--- 段の欄が無く秒で去る行の、現れた時の無敵に足す余り（秒。去る見直しが遅れても、去る前に無敵が切れない）
-Kyoteki.MUTEKI_YOYU = 10
--- 見直しのたびに掛け直す無敵の長さ（秒。見直しは 1 秒ごとなので、1 回遅れても切れない）
-Kyoteki.KAKE_NAOSHI = 2
 
 -- 行 teigi が、秒（Kyoteki 節の Byo）で幻として去るか。byoDeSaru を省くと、taoseruDan が無ければ去り、あれば去らない
 function Kyoteki.byoDeSaruKa(teigi: Dankai.Kyoteki): boolean
@@ -70,17 +69,16 @@ function Kyoteki.taosaretaKa(taosenai: boolean, saruAri: boolean, taoreta: boole
 	return taoreta and (not taosenai or not saruAri)
 end
 
--- 今から何秒の無敵を掛けるか。掛けない（そのままにする）なら nil。hajime は現れた時か（false は見直しのたび）。
--- 倒せる間は掛けない。段の欄が無く秒で去る行（#249 のまま）は現れた時の 1 回だけ（秒 + MUTEKI_YOYU）、ほかの行は倒せない間
--- 毎回 KAKE_NAOSHI 秒
-function Kyoteki.mutekiByoOf(teigi: Dankai.Kyoteki, byo: number, sunda: Sunda, hajime: boolean): number?
+-- 現れた時に、強敵の理由で何秒の無敵を掛けるか。倒せるなら掛けない（nil）。段の欄が無く秒で去る行（#249 のまま）は
+-- 秒 + yoyu（省くと Kyoteki 節の MutekiYoyu）、ほかの行は切れない期限（math.huge。倒せるようになった時に呼ぶ側が外す）
+function Kyoteki.mutekiByoOf(teigi: Dankai.Kyoteki, byo: number, sunda: Sunda, yoyu: number?): number?
 	if not Kyoteki.taosenaiKa(teigi, sunda) then
 		return nil
 	end
 	if teigi.taoseruDan == nil and Kyoteki.byoDeSaruKa(teigi) then
-		return if hajime then byo + Kyoteki.MUTEKI_YOYU else nil
+		return byo + (yoyu or Config.Kyoteki.MutekiYoyu)
 	end
-	return Kyoteki.KAKE_NAOSHI
+	return math.huge
 end
 
 -- 強敵の表 list の検査。danIds は同じステージの段の ID。問題の文の並びを返す（無ければ空）

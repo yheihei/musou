@@ -1534,7 +1534,7 @@ test(
 test(
 	"倒せない強敵（#249）: 4 段の番（3 段が済んだ時）に、大手門をくぐった先に狐白の体の「狐白でない者」が出る。60 秒で去り、現れた時に味方の士気 −10。アトザの部隊が足止めに向かう",
 	function()
-		expect(Config.Kyoteki).toEqual({ Byo = 60, ShikiSage = 10, OiKankaku = 3 })
+		expect(Config.Kyoteki).toEqual({ Byo = 60, ShikiSage = 10, OiKankaku = 3, MutekiYoyu = 10 })
 		expect(Dankai.kyotekiOf(STAGE_ID)).toEqual({
 			{
 				jonin = "KariKohakuJo",

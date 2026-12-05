@@ -4,6 +4,7 @@ local Dankai = require("./Dankai")
 local HojuTempo = require("./HojuTempo")
 local Kyoteki = require("./Kyoteki")
 local Kyoten = require("./Kyoten")
+local Muteki = require("./Muteki")
 local Serifu = require("./Serifu")
 local testkit = require("@testkit")
 
@@ -23,10 +24,19 @@ local RYOHO: Dankai.Kyoteki = { jonin = "Nise", taoseruDan = "Tokeru", byoDeSaru
 -- 秒だけ（#249 の形。何も足さない）
 local BYO_DAKE: Dankai.Kyoteki = { jonin = "Nise", ashidome = "MikataA" }
 
--- KyotekiService の見直しをなぞる（1 秒ごと。無敵の枠は JoninService.setMuteki と同じ「この時刻まで」）。
--- sundaAt は段 ID → 済む時刻。owari 秒まで流し、時刻ごとの判断と、その時刻に当たるか（無敵でないか）を返す
-type Koma = { t: number, handan: Kyoteki.Handan, ataru: boolean, kaketa: boolean }
-local function nagasu(teigi: Dankai.Kyoteki, byo: number, sundaAt: { [string]: number }, owari: number): { Koma }
+-- KyotekiService の見直しをなぞる（1 秒ごと。無敵は JoninService.setMuteki と同じ、理由ごとの「この時刻まで」。#310）。
+-- sundaAt は段 ID → 済む時刻。owari 秒まで流し、時刻ごとの判断と、その時刻に当たるか（無敵でないか）を返す。
+-- musou は、強敵が出す無双（大技）の並び（at に出し、判定の終わりは at + nagasa。yameru は途中でやめる時刻。
+-- JoninKotaiService は出す時に無双の理由で掛け、やめた時に無双の理由だけ外す）
+type Koma = { t: number, handan: Kyoteki.Handan, ataru: boolean, riyu: { string } }
+type Musou = { at: number, nagasa: number, yameru: number? }
+local function nagasu(
+	teigi: Dankai.Kyoteki,
+	byo: number,
+	sundaAt: { [string]: number },
+	owari: number,
+	musou: { Musou }?
+): { Koma }
 	local function sundaOf(t: number): Kyoteki.Sunda
 		local sunda = {}
 		for id, at in sundaAt do
@@ -39,27 +49,36 @@ local function nagasu(teigi: Dankai.Kyoteki, byo: number, sundaAt: { [string]: n
 	local koma: { Koma } = {}
 	local saruByo = Kyoteki.saruByoOf(teigi, byo)
 	local made: number? = saruByo
-	local mutekiMade: number? = nil
-	local hajime = Kyoteki.mutekiByoOf(teigi, byo, sundaOf(0), true)
+	local muteki: Muteki.Jotai = {}
+	-- 現れた時に 1 回だけ、強敵の理由で掛ける
+	local taosenai = Kyoteki.taosenaiKa(teigi, sundaOf(0))
+	local hajime = Kyoteki.mutekiByoOf(teigi, byo, sundaOf(0), 10)
 	if hajime then
-		mutekiMade = hajime
+		Muteki.kakeru(muteki, "Kyoteki", hajime)
 	end
 	for t = 0, owari do
+		for _, m in musou or {} do
+			if m.at == t then
+				Muteki.kakeru(muteki, "Musou", m.at + m.nagasa)
+			end
+			if m.yameru == t then
+				Muteki.kakeru(muteki, "Musou", nil)
+			end
+		end
 		local sunda = sundaOf(t)
 		local handan = Kyoteki.handanOf(teigi, if made then made - t else nil, sunda)
-		local kaketa = false
-		if handan ~= "Saru" then
-			local muteki = Kyoteki.mutekiByoOf(teigi, byo, sunda, false)
-			if muteki then
-				mutekiMade = t + muteki
-				kaketa = true
-			end
+		if handan == "Saru" then
+			Muteki.kakeru(muteki, "Kyoteki", nil)
+		elseif taosenai and not Kyoteki.taosenaiKa(teigi, sunda) then
+			-- 倒せるようになった変わり目に、強敵の理由だけ外す
+			taosenai = false
+			Muteki.kakeru(muteki, "Kyoteki", nil)
 		end
 		table.insert(koma, {
 			t = t,
 			handan = handan,
-			ataru = handan ~= "Saru" and not (mutekiMade ~= nil and t < mutekiMade),
-			kaketa = kaketa,
+			ataru = handan ~= "Saru" and not Muteki.ka(muteki, t),
+			riyu = Muteki.riyuOf(muteki, t),
 		})
 		if handan == "Saru" then
 			break
@@ -81,11 +100,10 @@ test(
 		-- 秒では去らない（去る時刻を持たない）
 		expect(Kyoteki.byoDeSaruKa(DAN)).toBe(false)
 		expect(Kyoteki.saruByoOf(DAN, BYO)).toBe(nil)
-		-- 倒せない間は現れた時も見直しのたびにも無敵を掛け直し、倒せるようになったら掛けない
-		expect(Kyoteki.mutekiByoOf(DAN, BYO, {}, true)).toBe(Kyoteki.KAKE_NAOSHI)
-		expect(Kyoteki.mutekiByoOf(DAN, BYO, {}, false)).toBe(Kyoteki.KAKE_NAOSHI)
-		expect(Kyoteki.mutekiByoOf(DAN, BYO, { Tokeru = true }, true)).toBe(nil)
-		expect(Kyoteki.mutekiByoOf(DAN, BYO, { Tokeru = true }, false)).toBe(nil)
+		-- 倒せない間は切れない期限で無敵を掛け（終わりの時刻が決まらない）、倒せるなら掛けない
+		expect(Kyoteki.mutekiByoOf(DAN, BYO, {})).toBe(math.huge)
+		expect(Kyoteki.mutekiByoOf(DAN, BYO, { Deru = true })).toBe(math.huge)
+		expect(Kyoteki.mutekiByoOf(DAN, BYO, { Tokeru = true })).toBe(nil)
 
 		-- 見直しをなぞる: 150 秒で段が済む。秒（60）を過ぎても去らず、済むまで 1 度も当たらない
 		local koma = nagasu(DAN, BYO, { Deru = 0, Tokeru = 150 }, 300)
@@ -94,21 +112,25 @@ test(
 			if k.t < 150 then
 				expect({ k.t, k.handan, k.ataru } :: { any }).toEqual({ k.t, "Taosenai", false })
 			else
-				expect({ k.t, k.handan } :: { any }).toEqual({ k.t, "Taoseru" })
-				-- 掛け直しをやめる。最後に掛けた分（149 秒 + KAKE_NAOSHI）が切れたら当たる
-				expect(k.kaketa).toBe(false)
-				expect(k.ataru).toBe(k.t >= 149 + Kyoteki.KAKE_NAOSHI)
+				-- 強敵の理由だけを外すので、済んだ見直しのその場で当たる（前の掛け直しの残りを待つ遅れは無い。#310）
+				expect({ k.t, k.handan, k.ataru } :: { any }).toEqual({ k.t, "Taoseru", true })
 			end
 		end
-		-- 見直しは 1 秒ごとなので、掛け直す長さはそれより長い（1 回遅れても切れない）
-		expect(Kyoteki.KAKE_NAOSHI > 1).toBe(true)
+		-- 大技の途中に段が済んだら、無双の判定の終わりまでは当たらず（無双の理由が残る）、その後に当たる
+		local waza = nagasu(DAN, BYO, { Deru = 0, Tokeru = 150 }, 160, { { at = 148, nagasa = 5 } })
+		expect({ waza[150].t, waza[150].ataru } :: { any }).toEqual({ 149, false })
+		expect(waza[150].riyu).toEqual({ "Kyoteki", "Musou" })
+		expect({ waza[151].t, waza[151].handan, waza[151].ataru } :: { any }).toEqual({ 150, "Taoseru", false })
+		expect(waza[151].riyu).toEqual({ "Musou" })
+		expect({ waza[153].t, waza[153].ataru } :: { any }).toEqual({ 152, false })
+		expect({ waza[154].t, waza[154].ataru } :: { any }).toEqual({ 153, true })
 	end
 )
 
 test("現れた時にもう段が済んでいれば、始めから倒せる（無敵を掛けない）", function()
 	local koma = nagasu(DAN, BYO, { Deru = 0, Tokeru = 0 }, 5)
 	for _, k in koma do
-		expect({ k.handan, k.ataru, k.kaketa } :: { any }).toEqual({ "Taoseru", true, false })
+		expect({ k.handan, k.ataru } :: { any }).toEqual({ "Taoseru", true })
 	end
 end)
 
@@ -125,10 +147,9 @@ test(
 		expect(Kyoteki.handanOf(RYOHO, 0, {})).toBe("Saru")
 		expect(Kyoteki.handanOf(RYOHO, 0, { Tokeru = true })).toBe("Saru")
 		expect(Kyoteki.handanOf(RYOHO, -3, { Tokeru = true })).toBe("Saru")
-		-- 無敵は段の行と同じ掛け方（倒せない間だけ掛け直す）
-		expect(Kyoteki.mutekiByoOf(RYOHO, BYO, {}, true)).toBe(Kyoteki.KAKE_NAOSHI)
-		expect(Kyoteki.mutekiByoOf(RYOHO, BYO, {}, false)).toBe(Kyoteki.KAKE_NAOSHI)
-		expect(Kyoteki.mutekiByoOf(RYOHO, BYO, { Tokeru = true }, false)).toBe(nil)
+		-- 無敵は段の行と同じ掛け方（倒せない間は切れない期限、倒せるなら掛けない）
+		expect(Kyoteki.mutekiByoOf(RYOHO, BYO, {})).toBe(math.huge)
+		expect(Kyoteki.mutekiByoOf(RYOHO, BYO, { Tokeru = true })).toBe(nil)
 
 		-- 20 秒で段が済む: 20 秒までは当たらず、その後は当たり、60 秒で去る
 		local hayai = nagasu(RYOHO, BYO, { Tokeru = 20 }, 200)
@@ -150,8 +171,7 @@ test(
 		-- byoDeSaru = true は、段が無ければ省いたのと同じ（#249 の形）
 		local saru: Dankai.Kyoteki = { jonin = "Nise", byoDeSaru = true }
 		expect(Kyoteki.saruByoOf(saru, BYO)).toBe(BYO)
-		expect(Kyoteki.mutekiByoOf(saru, BYO, {}, true)).toBe(BYO + Kyoteki.MUTEKI_YOYU)
-		expect(Kyoteki.mutekiByoOf(saru, BYO, {}, false)).toBe(nil)
+		expect(Kyoteki.mutekiByoOf(saru, BYO, {})).toBe(BYO + Config.Kyoteki.MutekiYoyu)
 	end
 )
 
@@ -160,30 +180,28 @@ test(
 	function()
 		expect(Kyoteki.byoDeSaruKa(BYO_DAKE)).toBe(true)
 		expect(Kyoteki.saruByoOf(BYO_DAKE, BYO)).toBe(BYO)
-		-- 現れた時に 1 回だけ、秒 + 10（#249 の KyotekiService の os.clock() + byo + 10）。見直しでは掛け直さない
-		expect(Kyoteki.MUTEKI_YOYU).toBe(10)
-		expect(Kyoteki.mutekiByoOf(BYO_DAKE, BYO, {}, true)).toBe(BYO + 10)
-		expect(Kyoteki.mutekiByoOf(BYO_DAKE, BYO, {}, false)).toBe(nil)
+		-- 現れた時に 1 回だけ、秒 + 10（#249 の KyotekiService の os.clock() + byo + 10。余りは Kyoteki 節の MutekiYoyu へ
+		-- 移した。#310。値は同じ）
+		expect(Config.Kyoteki.MutekiYoyu).toBe(10)
+		expect(Kyoteki.mutekiByoOf(BYO_DAKE, BYO, {})).toBe(BYO + 10)
+		expect(Kyoteki.mutekiByoOf(BYO_DAKE, BYO, {}, 4)).toBe(BYO + 4)
 		-- どの段が済んでも変わらない
 		local zenbu = { Deru = true, Tokeru = true, Taosu = true }
 		for _, sunda in { {}, { Deru = true }, zenbu } :: { Kyoteki.Sunda } do
 			expect(Kyoteki.taosenaiKa(BYO_DAKE, sunda)).toBe(true)
-			expect(Kyoteki.mutekiByoOf(BYO_DAKE, BYO, sunda, true)).toBe(BYO + 10)
+			expect(Kyoteki.mutekiByoOf(BYO_DAKE, BYO, sunda)).toBe(BYO + 10)
 			for nokori = BYO, 1, -1 do
 				expect(Kyoteki.handanOf(BYO_DAKE, nokori, sunda)).toBe("Taosenai")
 			end
 			expect(Kyoteki.handanOf(BYO_DAKE, 0, sunda)).toBe("Saru")
 		end
-		-- 見直しをなぞる: 段が途中で済んでも、60 秒まで 1 度も当たらず、掛け直さず、60 秒で去る
+		-- 見直しをなぞる: 段が途中で済んでも、60 秒まで 1 度も当たらず、60 秒で去る
 		for _, sundaAt in { {}, { Deru = 0, Tokeru = 10, Taosu = 30 } } :: { { [string]: number } } do
 			local koma = nagasu(BYO_DAKE, BYO, sundaAt, 200)
 			expect(#koma).toBe(BYO + 1)
 			for i = 1, BYO do
-				expect({ koma[i].handan, koma[i].ataru, koma[i].kaketa } :: { any }).toEqual({
-					"Taosenai",
-					false,
-					false,
-				})
+				expect({ koma[i].handan, koma[i].ataru } :: { any }).toEqual({ "Taosenai", false })
+				expect(koma[i].riyu).toEqual({ "Kyoteki" })
 			end
 			expect(koma[BYO + 1].handan).toBe("Saru")
 		end
@@ -204,8 +222,7 @@ test(
 		local byo = Config.Kyoteki.Byo
 		expect(byo).toBe(60)
 		expect(Kyoteki.saruByoOf(nise, byo)).toBe(60)
-		expect(Kyoteki.mutekiByoOf(nise, byo, {}, true)).toBe(70)
-		expect(Kyoteki.mutekiByoOf(nise, byo, {}, false)).toBe(nil)
+		expect(Kyoteki.mutekiByoOf(nise, byo, {})).toBe(70)
 		-- 伊賀3 の段がどこまで済んでいても（強敵は 3 段が済んだ時に出る）、判断は残りの秒だけで決まる
 		local teigi = Dankai.get("Iga3") :: Dankai.Teigi
 		local sundaAt: { [string]: number } = {}
@@ -226,15 +243,45 @@ test(
 			local koma = nagasu(nise, byo, each, 200)
 			expect(#koma).toBe(61)
 			for i = 1, 60 do
-				expect({ koma[i].t, koma[i].handan, koma[i].ataru, koma[i].kaketa } :: { any }).toEqual({
-					i - 1,
-					"Taosenai",
-					false,
-					false,
-				})
+				expect({ koma[i].t, koma[i].handan, koma[i].ataru } :: { any }).toEqual({ i - 1, "Taosenai", false })
 			end
 			expect({ koma[61].t, koma[61].handan } :: { any }).toEqual({ 60, "Saru" })
 		end
+	end
+)
+
+test(
+	"伊賀3 の「狐白でない者」は、乱舞を出し終えても・途中でやめても、60 秒の間 1 度も当たらない（#310。前は乱舞を 1 回出すと無敵が外れた）",
+	function()
+		local nise = Dankai.kyotekiOf("Iga3")[1]
+		local byo = Config.Kyoteki.Byo
+		-- 乱舞（KohakuRanbu）は出てから 30 秒より後に自然に出る（HajimeMachi 30）。予兆 2 秒 + 判定
+		local ranbu = (Config.Kata.Kojin :: any).KariKohakuJo.KohakuRanbu
+		expect(ranbu.MusouHatsudo).toBe(true)
+		expect(ranbu.HajimeMachi).toBe(30)
+		local nagasa = math.ceil(ranbu.YobiDosa + ranbu.Active)
+		for _, musou in
+			{
+				-- 出し終える（期限が切れる）
+				{ { at = 31, nagasa = nagasa } },
+				-- のけぞりなどで途中でやめる（無双の理由だけ外す）
+				{ { at = 31, nagasa = nagasa, yameru = 32 } },
+				-- 現れてすぐ（窓口の UseKata）と、去る間際の 2 回
+				{ { at = 2, nagasa = nagasa }, { at = 57, nagasa = nagasa } },
+			} :: { { any } }
+		do
+			local koma = nagasu(nise, byo, {}, 200, musou)
+			expect(#koma).toBe(61)
+			for i = 1, 60 do
+				expect({ koma[i].t, koma[i].handan, koma[i].ataru } :: { any }).toEqual({ i - 1, "Taosenai", false })
+				expect(table.find(koma[i].riyu, "Kyoteki") ~= nil).toBe(true)
+			end
+			expect({ koma[61].t, koma[61].handan } :: { any }).toEqual({ 60, "Saru" })
+		end
+		-- 乱舞の間は、強敵と無双の両方の理由が残る
+		local koma = nagasu(nise, byo, {}, 200, { { at = 31, nagasa = nagasa } })
+		expect(koma[33].riyu).toEqual({ "Kyoteki", "Musou" })
+		expect(koma[32 + nagasa].riyu).toEqual({ "Kyoteki" })
 	end
 )
 

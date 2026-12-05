@@ -226,8 +226,9 @@ local shuryoIchiOf: { [string]: Jonin.Point } = {}
 local kotaiOf: { [string]: boolean } = {}
 -- キャラクター ID から引く、毒の中身
 local poisonOf: { [string]: Poison } = {}
--- 無敵が切れる時刻（os.clock）。はめの無双の判定の終わりまで（#108）
-local mutekiMade: { [string]: number } = {}
+-- 将の ID から引く、理由ごとの無敵が切れる時刻（os.clock。#310。ReplicatedStorage.Shared.Muteki の Jotai）。どれか 1 つでも
+-- 残っていれば無敵。無双の判定の終わりまで（#108）と、倒せない強敵の倒せない間（#249）
+local mutekiMade: { [string]: { [string]: number } } = {}
 -- 上忍と首領でない将（付いてくる人物）を載せられる間か（出撃から片付けまで）と、載せているキャラクター ID（noseru。#216）
 -- gun は、上忍と首領でない将の登録した軍（setHitoGun。載せる前の出番の前の人物も持つ。台詞の話者の名前の色）
 local nose = { dekiru = false, id = {} :: { [string]: boolean }, gun = {} :: { [string]: Gun.Gun } }
@@ -635,15 +636,29 @@ function JoninService.setGuardProvider(provider: (id: string, hit: Hit, attacker
 	guardProvider = provider
 end
 
--- made（os.clock の時刻）まで無敵にする。nil で解く（#108。はめの無双の判定の終わりまで）
-function JoninService.setMuteki(id: string, made: number?)
-	mutekiMade[id] = made
+-- 理由 riyu（Muteki.riyuList。Musou は無双の判定の終わりまで #108、Kyoteki は倒せない強敵の倒せない間 #249）の無敵を、
+-- made（os.clock の時刻。切れないなら math.huge）まで掛ける。nil で、その理由だけを外す（#310 の PM判断 2026-12-05 09:15。
+-- 前は将 1 人に期限が 1 つで、無双の終わりが強敵の無敵まで外していた）。ほかの理由の期限は変えない
+function JoninService.setMuteki(id: string, riyu: string, made: number?)
+	local jotai = mutekiMade[id]
+	if not jotai then
+		if made == nil then
+			return
+		end
+		jotai = {}
+		mutekiMade[id] = jotai
+	end
+	require(ReplicatedStorage.Shared.Muteki).kakeru(jotai, riyu, made)
 end
 
--- 無敵の間か
+-- 無敵の間か（どれか 1 つの理由が残っている）
 function JoninService.isMuteki(id: string): boolean
-	local made = mutekiMade[id]
-	return made ~= nil and os.clock() < made
+	return require(ReplicatedStorage.Shared.Muteki).ka(mutekiMade[id], os.clock())
+end
+
+-- 今残っている無敵の理由の並び（確認用の窓口）
+function JoninService.mutekiRiyuOf(id: string): { string }
+	return require(ReplicatedStorage.Shared.Muteki).riyuOf(mutekiMade[id], os.clock())
 end
 
 -- 幻として消えた上忍の印（kesu。#159 の PM判断 2026-11-27）。トップレベルのローカルを増やさず、モジュールの表に持つ
@@ -2460,7 +2475,7 @@ local function registerDebugCommands()
 		"上忍か首領の体力を書き換える。0 にすると倒れ、率いていた部隊の士気が下がる（確認用）",
 		function(id, value)
 			local health = DebugCommand.toNumber(value, "体力")
-			-- 窓口は無敵の間でも書き換える
+			-- 窓口は無敵の間でも書き換える（理由ごとの無敵を全部外す。倒せない強敵の無敵も外れたままになる）
 			if type(id) == "string" then
 				mutekiMade[id] = nil
 			end

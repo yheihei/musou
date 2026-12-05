@@ -2144,6 +2144,7 @@ export type KyotekiSection = {
 	Byo: number,
 	ShikiSage: number,
 	OiKankaku: number,
+	MutekiYoyu: number,
 }
 
 export type EngunMonSection = {
@@ -10577,6 +10578,9 @@ local Config: Config = {
 		Byo = 60, -- 現れてから去るまでの秒（本文「約 60 秒で去る」）。この間は無敵（体力の帯が減らない）
 		ShikiSage = 10, -- 現れた時に、味方軍の軍全体の士気を下げる量（本人の確定「狐白でない者が現れる 味方 −10」）
 		OiKankaku = 3, -- 足止めする部隊の行き先（強敵の今の位置）を見直す間隔（秒）
+		-- 秒で去る強敵の無敵（強敵の理由。Kyoteki.mutekiByoOf）に足す余り（秒。去る見直しが遅れても、去る前に無敵が切れない。
+		-- #310 で Kyoteki.luau の MUTEKI_YOYU から移した。値は同じ）
+		MutekiYoyu = 10,
 	},
 
 	-- 敵の罠（#270 の PM判断 2026-12-04 13:20。表は Wana.luau、動かすのは WanaService）。どれも仮の値で、遊んで決める
