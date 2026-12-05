@@ -126,14 +126,49 @@ local KUMI: { [string]: Kumi } = {
 		},
 		saigo = { { id = "SaigoAtoza", hyojo = "Kumon" } },
 	},
-	-- 伊賀3 のカルマ（#252 の do 2）。一時退避は伊賀1 と同じ。最終離脱の伊賀1 の行（Iga1B13）はプレイヤーの敵としての文なので替える
+	-- 伊賀3 のカルマ（#252 の do 2）。伊賀1 の行（一時退避 TaihiKarma1〜3・最終離脱 Iga1B13）はプレイヤーの敵としての文なので、
+	-- 一時退避も最終離脱も城を攻める味方としての文（#328）
 	KarmaIga3 = {
 		taihi = {
-			{ id = "TaihiKarma1", hyojo = "Tsujo" },
-			{ id = "TaihiKarma2", hyojo = "Tsujo" },
-			{ id = "TaihiKarma3", hyojo = "Ikari", modoru = true },
+			{ id = "TaihiKarmaMikata1", hyojo = "Tsujo" },
+			{ id = "TaihiKarmaMikata2", hyojo = "Tsujo" },
+			{ id = "TaihiKarmaMikata3", hyojo = "Ikari", modoru = true },
 		},
 		saigo = { { id = "SaigoKarmaIga3", hyojo = "Kumon" } },
+	},
+	-- 伊賀3 で味方の部隊を率いる令・結・餡音・紫苑（#328。ステージの組 STAGE_KUMI_OF で引く）。文は岩爺のいる城を攻める
+	-- 場面のものなので、人物の行（KUMI_OF）でなく伊賀3 だけで引く。伊賀2 の 4 人は付いてくる人物で、退避の台詞を出さない
+	ReiIga3 = {
+		taihi = {
+			{ id = "TaihiRei1", hyojo = "Kumon" },
+			{ id = "TaihiRei2", hyojo = "Kumon" },
+			{ id = "TaihiRei3", hyojo = "Tsujo", modoru = true },
+		},
+		saigo = { { id = "SaigoRei1", hyojo = "Kumon" } },
+	},
+	YuiIga3 = {
+		taihi = {
+			{ id = "TaihiYui1", hyojo = "Kumon" },
+			{ id = "TaihiYui2", hyojo = "Odoroki" },
+			{ id = "TaihiYui3", hyojo = "Tsujo", modoru = true },
+		},
+		saigo = { { id = "SaigoYui1", hyojo = "Kumon" } },
+	},
+	AnneIga3 = {
+		taihi = {
+			{ id = "TaihiAnne1", hyojo = "Kumon" },
+			{ id = "TaihiAnne2", hyojo = "Odoroki" },
+			{ id = "TaihiAnne3", hyojo = "Yorokobi", modoru = true },
+		},
+		saigo = { { id = "SaigoAnne1", hyojo = "Kumon" } },
+	},
+	ShionIga3 = {
+		taihi = {
+			{ id = "TaihiShion1", hyojo = "Odoroki" },
+			{ id = "TaihiShion2", hyojo = "Kumon" },
+			{ id = "TaihiShion3", hyojo = "Kumon", modoru = true },
+		},
+		saigo = { { id = "SaigoShion1", hyojo = "Kumon" } },
 	},
 	-- 名の無い伊賀の上忍（部隊を率いる将）
 	Iga = {
@@ -286,9 +321,9 @@ local KUMI_OF: { [string]: string } = {
 	-- 伊賀3「甲賀の城攻め」の骨組み（#159 の PM判断 2026-12-03 14:20）。甲賀軍の敵将 5 人（於兎・宇迦・おえん・大手番の
 	-- コンガ・二丸番のイズナ）は人物の組（#324）、名の無い搦手番・水門番は名の無い甲賀の上忍の組。
 	-- 甲賀軍の岩爺・咲耶（KariGanziJo・KariSakuyaJo）は人物で引くので、書かなくても伊賀2 と同じ人物の組になる。
-	-- 味方の部隊の将は、今ある組の流用（仮）: 令・結・餡音・紫苑は名の無い伊賀の上忍の組（4 人は伊賀2 では付いてくる
-	-- 人物で、部隊の将としての退避の台詞を持っていなかった。人物ごとの文は台詞を決める時に）。カルマとアウンは伊賀1 と
-	-- 同じ人物の組。アトザは組を足さない（伊賀1 では首領で、組が無いので最終離脱の行を出さない。Mokuhyo.spec。組は人物で
+	-- 味方の部隊の将: 令・結・餡音・紫苑の人物の行は名の無い伊賀の上忍の組のまま（4 人は伊賀2 では付いてくる人物で、
+	-- 退避の台詞を出さない）。伊賀3 では下のステージの組で、人物ごとの文を引く（#328）。カルマとアウンは伊賀1 と
+	-- 同じ人物の組（カルマは伊賀3 だけステージの組）。アトザは組を足さない（伊賀1 では首領で、組が無いので最終離脱の行を出さない。Mokuhyo.spec。組は人物で
 	-- 引くので、ここに足すと伊賀1 も変わる）。伊賀3 のアトザは、退避しても台詞を出さない
 	KariOto = "Oto",
 	KariUka = "Uka",
@@ -310,6 +345,11 @@ local STAGE_KUMI_OF: { [string]: { [string]: string } } = {
 	Iga3 = {
 		Atoza = "AtozaIga3",
 		Karma = "KarmaIga3",
+		-- 令・結・餡音・紫苑は、岩爺のいる城を攻める場面の人物の文（#328）
+		KariRei = "ReiIga3",
+		KariYui = "YuiIga3",
+		KariAnne = "AnneIga3",
+		KariShion = "ShionIga3",
 	},
 }
 

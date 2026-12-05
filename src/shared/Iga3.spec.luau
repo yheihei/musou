@@ -339,7 +339,10 @@ test(
 			-- 部隊の将としての人物の型はまだ無い（付いてくる人物の型は Tsuiju 節）。上忍の共通の型で戦う
 			expect(kojin[id]).toBe(nil)
 			expect(Kata.listOf(false, nil, id)).toEqual(Kata.listOf(false))
+			-- 退避の台詞は、人物の行は名の無い伊賀の上忍の組のままで、伊賀3 だけ人物の組（#328）
 			expect(TaihiSerifu.kumiNameOf(id)).toBe("Iga")
+			expect(TaihiSerifu.kumiNameOf(id, nil, "Iga2Shin")).toBe("Iga")
+			expect(TaihiSerifu.kumiNameOf(id, nil, STAGE_ID)).toBe(`{string.sub(id, 5)}Iga3`)
 		end
 		-- 風魔の 3 人は自分の体と型のまま。アトザは退避の台詞の組を持たない（伊賀1 の首領のアトザを変えない）
 		for _, id in { "Atoza", "Aun", "Karma" } do
@@ -1641,5 +1644,56 @@ test(
 		for _, id in { "TaihiKoga1", "TaihiKoga2", "SaigoKoga1" } do
 			expect(mita[Serifu.textOf(id) :: string]).toBe(nil)
 		end
+	end
+)
+
+test(
+	"味方の武将（令・結・餡音・紫苑・カルマ）は、伊賀3 で人物ごとの固有の一時退避・最終離脱の台詞を持つ。同じ文が 2 人から出ず、名の無い上忍の文は変わらない（#328）",
+	function()
+		local HITO = {
+			KariRei = "ReiIga3",
+			KariYui = "YuiIga3",
+			KariAnne = "AnneIga3",
+			KariShion = "ShionIga3",
+			Karma = "KarmaIga3",
+		}
+		local mita: { [string]: string } = {}
+		-- 名の無い上忍（伊賀・風魔・甲賀）とアウン・アトザの文を先に並べ、人物の文がどれとも重ならないことを見る
+		for _, name in { "Iga", "Fuma", "Koga", "Aun", "AtozaIga3", "Karma" } do
+			for _, list in { TaihiSerifu.kumi[name].taihi, TaihiSerifu.kumi[name].saigo } do
+				for _, line in list do
+					mita[Serifu.textOf(line.id) :: string] = name
+				end
+			end
+		end
+		for id, name in HITO do
+			expect(TaihiSerifu.kumiNameOf(id, nil, STAGE_ID)).toBe(name)
+			local kumi = TaihiSerifu.kumi[name]
+			-- 絞った組にしない（一時退避 3 本。戻ると約束する文は 1 本で、予備兵なしでも 2 本から選べる）
+			expect(kumi.shibori).toBe(nil)
+			expect(#kumi.taihi).toBe(3)
+			local modoru = 0
+			for _, list in { kumi.taihi, kumi.saigo } do
+				for _, line in list do
+					local text = Serifu.textOf(line.id) :: string
+					expect(mita[text]).toBe(nil)
+					mita[text] = name
+					modoru += if line.modoru then 1 else 0
+				end
+			end
+			expect(modoru).toBe(1)
+			-- 顔の画がある（一時退避と最終離脱の表情）
+			for _, list in { kumi.taihi, kumi.saigo } do
+				for _, line in list do
+					expect(KaoGraphic.get(id, line.hyojo) ~= nil).toBe(true)
+				end
+			end
+		end
+		-- 名の無い伊賀の上忍の文は今までどおり（本人「上忍はそのままでいい」）
+		expect(Serifu.textOf("TaihiIga1")).toBe("不覚を取った。一度下がる")
+		expect(Serifu.textOf("SaigoIga1")).toBe("兵が尽きた…。後は頼む")
+		-- 伊賀1 のカルマ（敵）の一時退避は変えない
+		expect(TaihiSerifu.kumiNameOf("Karma", nil, "Iga1")).toBe("Karma")
+		expect(TaihiSerifu.kumi.Karma.taihi[1].id).toBe("TaihiKarma1")
 	end
 )
