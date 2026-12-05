@@ -138,12 +138,13 @@ test(
 			end
 		end
 		local butai = oen :: Haichi.Butai
-		expect({ butai.id, butai.gun, butai.kyoten, butai.machi, butai.saikiNashi } :: { any }).toEqual({
+		-- 倒れた後、1 回だけ再出撃する（#366）
+		expect({ butai.id, butai.gun, butai.kyoten, butai.machi, butai.saikiKaisu } :: { any }).toEqual({
 			"TekiOen",
 			"Tekigun",
 			"OkuNaka",
 			true,
-			true,
+			1,
 		} :: { any })
 		expect(Haichi.heisuOf("Iga3", butai.id)).toBe(120)
 	end

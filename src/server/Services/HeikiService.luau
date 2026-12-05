@@ -52,6 +52,9 @@
 --   - 将が生きている隊は、まだ戦場にいるので出し直さない。出し直す兵数より多く残っていれば、その兵数まで減らす
 --     （Heiki.taiHerasuOf。壊した隊が同じ兵数のまま残ると、動かない出撃で同じ兵器を何度でも壊して 3 段が進まなかった）
 --   - 将が倒れて兵だけが残っている隊は、兵器が壊されて待つ間に、残りを敗走で外しておく（出し直す時に同じ部隊 ID を使う）
+--   - 将が倒れているが、待てば自分で戦場に戻る隊（帳簿の再起待ちで予備兵がある。GundanService.modoruMachiKa。#366）は、
+--     残りの兵を外さず、出し直さない（Heiki.taiHandanOf の Matsu。将は帳簿の再起で戻り、配置の heiki の方針で兵器へ向かう。
+--     記録は TaiMatsu）。もう戻らない撃破の後は、上の 2 行のとおり
 -- - 櫓（Heiki.luau の櫓の表。#245 の PM判断 2026-12-03 20:15）は、出撃で見えない錨の箱を置く（当たり・接触・空間クエリなし。
 --   模型はクライアントの描き手が描く。#304）。兵器の働き YaguraKuzusu で崩す: Attribute の Jotai を Kuzureta に替え、
 --   敵軍の軍全体の士気を YaguraShikiSage だけ下げる（ShikiService.sageru。
@@ -489,6 +492,7 @@ local function taiHandan(entry: Haichi.Butai): Heiki.TaiHandan
 		taoreta = jonin ~= nil and Jonin.isDefeated(jonin),
 		butaiAru = ButaiService.get(entry.id) ~= nil,
 		taijo = GundanService.jotaiOf(entry.id) == "Taijo",
+		modoru = GundanService.modoruMachiKa(entry.id),
 	})
 end
 

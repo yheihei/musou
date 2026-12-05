@@ -162,13 +162,15 @@ local function fukuheiOf(teigi: Dankai.Kyuchi): Kyuchi.Fukuhei
 	}
 end
 
--- 戦場に出した罠の主の部隊 ID → 主の上忍が倒されたか（倒された主だけ。#343）
+-- 戦場に出した罠の主の部隊 ID → 主の上忍が倒されたか（倒された主だけ。#343）。「1 度倒れた」で見る（#366。帳簿の軍団が
+-- 数えた撃破。GundanService.taoretaKotoAru。主の軍団 ID は部隊 ID と同じ）ので、主が再出撃して戦場に戻っても倒された
+-- ままで、大伏兵や囲みは戻らない
 local function nushiTaoretaOf(): { [string]: boolean }
 	local taoreta: { [string]: boolean } = {}
 	for butaiId in nushiDashita do
 		local joninId = nushiJonin[butaiId]
 		local jonin = if joninId then JoninService.get(joninId) else nil
-		if not jonin or Jonin.isDefeated(jonin) then
+		if not jonin or Jonin.isDefeated(jonin) or GundanService.taoretaKotoAru(butaiId) then
 			taoreta[butaiId] = true
 		end
 	end

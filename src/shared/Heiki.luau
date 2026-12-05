@@ -582,17 +582,31 @@ end
 -- 壊しに来る隊の今の様子から、兵器を出し直す時にその隊をどうするか（#267）
 -- - Nashi: 将がいないか首領（出し直さない）
 -- - Iru: 将が生きている（隊はまだ戦場にいる。出し直さず、出し直す兵数より多ければそこまで減らす。taiHerasuOf）
+-- - Matsu: 将が倒れているが、待てば自分で戦場に戻る（欄 modoru。#366。帳簿の再起待ちで予備兵がある。Gundan.modoruMachiKa）。
+--   残った兵を外さず、出し直さない（戻る口は帳簿の再起の 1 つだけにする。出し直しと再起が重なって将が 2 度戻らない）。
+--   戻った後は Iru、もう戻らない撃破の後は下の Katazuke・Dasu
 -- - Katazuke: 将が倒れて兵だけが残っている（残りを敗走で外す。外した回は出し直さない。同じ部隊 ID を、外した部隊の個体が
 --   消える前に使い直さない。無限の追手 #212 と同じ決まり）
 -- - Dasu: 将が倒れて軍団が退場している（同じ部隊 ID・同じ将で出し直す）
-export type TaiYosu = { joninAru: boolean, shuryo: boolean, taoreta: boolean, butaiAru: boolean, taijo: boolean }
-export type TaiHandan = "Nashi" | "Iru" | "Katazuke" | "Dasu"
+export type TaiYosu = {
+	joninAru: boolean,
+	shuryo: boolean,
+	taoreta: boolean,
+	butaiAru: boolean,
+	taijo: boolean,
+	-- 倒れた将が、待てば自分で戦場に戻るか（省くと戻らない。兵器の側は、戻る仕組み（再起の回数など）を知らない）
+	modoru: boolean?,
+}
+export type TaiHandan = "Nashi" | "Iru" | "Matsu" | "Katazuke" | "Dasu"
 function Heiki.taiHandanOf(yosu: TaiYosu): TaiHandan
 	if not yosu.joninAru or yosu.shuryo then
 		return "Nashi"
 	end
 	if not yosu.taoreta then
 		return "Iru"
+	end
+	if yosu.modoru then
+		return "Matsu"
 	end
 	if yosu.butaiAru or not yosu.taijo then
 		return "Katazuke"

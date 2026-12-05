@@ -417,8 +417,17 @@ export type Gundan = {
 	saihenAt: number?,
 	-- 再起した回数
 	saikiCount: number,
+	-- 上忍が実際に撃破された回数（gekiha が数えた撃破。重ねての知らせは数えない。再起しても出し直しても減らない。#366。
+	-- 「1 度倒れたか」の問い taoretaKotoAru が読む）
+	gekihaKaisu: number,
 	-- 上忍が撃破されたら再起させない軍団か（Haichi.luau の部隊の saikiNashi）。撃破の時に予備兵を損耗にする（gekiha）
 	saikiNashi: boolean?,
+	-- 再起してよい回数の上限（Haichi.luau の部隊の saikiKaisu。#366）。再起した回数がこの数に達した後の撃破は、再起させない
+	-- 軍団と同じ（gekiha が予備兵を損耗にする）。nil なら上限なし（今までどおり、予備兵が尽きるまで再起する）
+	saikiKaisu: number?,
+	-- 再起先の候補の拠点 ID の並び（Haichi.luau の部隊の saikiSaki。#366）。再起先を選ぶ時に saikisakiOf へ渡す。nil なら
+	-- 今までどおりの選び方
+	saikiSaki: { string }?,
 	-- 上忍が撃破されたら、残った兵が敗走する軍団か（#212 の無限の追手。setGekihaHaiso・dashinaosu が付ける）。撃破の時に
 	-- 呼ぶ側（GundanService）が軍団の部隊を敗走で外すので、軍団はその場で退場し、同じ ID で出し直せる。予備兵も
 	-- 再起させない軍団と同じく損耗にする（gekiha）
@@ -467,6 +476,9 @@ export type AddSpec = {
 	yobihei: number,
 	-- 上忍が撃破されたら再起させないか（上忍の軍団でだけ使う。省くと再起する）
 	saikiNashi: boolean?,
+	-- 再起してよい回数の上限と、再起先の候補の拠点 ID の並び（上忍の軍団でだけ使う。省くと今までどおり。#366）
+	saikiKaisu: number?,
+	saikiSaki: { string }?,
 }
 
 -- 首領のキャラクター ID。軍で引く。首領のいない軍は nil
@@ -736,7 +748,10 @@ function Gundan.add(state: State, spec: AddSpec): (Gundan?, string?)
 		gekihaAt = nil,
 		saihenAt = nil,
 		saikiCount = 0,
+		gekihaKaisu = 0,
 		saikiNashi = if spec.kind == "Jonin" and spec.saikiNashi then true else nil,
+		saikiKaisu = if spec.kind == "Jonin" and spec.saikiKaisu then count(spec.saikiKaisu) else nil,
+		saikiSaki = if spec.kind == "Jonin" and spec.saikiSaki then table.clone(spec.saikiSaki) else nil,
 		saihenCount = 0,
 	}
 	state.gundan[spec.id] = gundan
@@ -807,6 +822,8 @@ local function joninSpecOf(butai: Haichi.Butai, heisu: number, p: Params, nashi:
 				heisu * (if Haichi.isKaseiButai(butai.id) then Config.KaseiJonin.YobiheiRate else p.YobiheiRate)
 			),
 		saikiNashi = butai.saikiNashi,
+		saikiKaisu = butai.saikiKaisu,
+		saikiSaki = butai.saikiSaki,
 	}
 end
 
@@ -1453,9 +1470,46 @@ function Gundan.kanraku(state: State, kyotenId: string, gun: Gun.Gun, haisoButai
 	return haiso + kanraku
 end
 
+-- 上忍の軍団 gundan が、この先あと何回再起してよいか（#366）。上限なし（今までどおり、予備兵が尽きるまで）なら nil。
+-- 再起させない印（saikiNashi）と残った兵が敗走する印（gekihaHaiso）の軍団は 0。再起してよい回数（saikiKaisu）のある軍団は、
+-- 上限から再起した回数を引いた数（0 より小さくしない）。予備兵があるかは見ない（再起の元は今までどおり予備兵）
+function Gundan.saikiNokoriOf(gundan: Gundan): number?
+	if gundan.saikiNashi or gundan.gekihaHaiso then
+		return 0
+	end
+	local jogen = gundan.saikiKaisu
+	if jogen == nil then
+		return nil
+	end
+	return math.max(jogen - gundan.saikiCount, 0)
+end
+
+-- 上忍の軍団 gundan の再起してよい回数の上限（窓口用。#366）。上限なしなら nil、再起させない印の軍団は 0
+function Gundan.saikiJogenOf(gundan: Gundan): number?
+	if gundan.saikiNashi then
+		return 0
+	end
+	return gundan.saikiKaisu
+end
+
+-- 軍団 gundan の上忍が 1 度でも実際に撃破されたか（#366。再起して戦場に戻っていても true のまま。罠の主が倒れたかを、再起の
+-- 欄を知らずに聞く。KyuchiService）
+function Gundan.taoretaKotoAru(gundan: Gundan): boolean
+	return gundan.gekihaKaisu > 0
+end
+
+-- 軍団 gundan の上忍が倒れていて、このまま待てば自分で戦場に戻るか（#366。再起待ちで予備兵がある。安全な再起先が無くて
+-- 待っている間も true）。予備兵が無い再起待ち（再起しない）と退場は false。兵器を壊しに来る隊の出し直し（Heiki.taiHandanOf）が、
+-- 再起の欄を知らずに「戻るのを待つか」を聞く
+function Gundan.modoruMachiKa(gundan: Gundan): boolean
+	return gundan.kind == "Jonin" and gundan.jotai == "Saikimachi" and gundan.yobihei > 0
+end
+
 -- 上忍の軍団の上忍が撃破された。残兵力があれば再起待ち（撃破された時刻 now から数える）、0 なら退場にして、状態と、
--- 実際の撃破として数えたか（撃破数と士気に数えてよいか）を返す。再起させない軍団（saikiNashi。#159）は、先に予備兵を
--- 敗走の損耗にするので、残った部隊が無ければその場で退場、あれば予備兵なしの再起待ちになる（再起しない）。率いていた部隊と、合流する前の増援の部隊（増援の印を外す）は、
+-- 実際の撃破として数えたか（撃破数と士気に数えてよいか）を返す。もう再起させない軍団（saikiNokoriOf が 0。再起させない印
+-- saikiNashi #159・再起してよい回数 saikiKaisu を使い切った #366・残った兵が敗走する印 gekihaHaiso #212）は、先に予備兵を
+-- 敗走の損耗にするので、残った部隊が無ければその場で退場、あれば予備兵なしの再起待ちになる（再起しない）。数えた撃破は
+-- gekihaKaisu に足す（taoretaKotoAru）。率いていた部隊と、合流する前の増援の部隊（増援の印を外す）は、
 -- 上忍なしで同じ軍団に残る（現役の兵を予備兵へ移さない）。予備兵が 0 なら理由を NoYobihei にする（残兵力があるので退場にしない）。
 -- もう再起待ちか退場なら何もせず、数えない（撃破を二重に数えない）。首領と守備の軍団は変えない（首領の撃破は勝敗で決着し、
 -- 首領は再起しない。数えるかは呼ぶ側の決まりのまま）。軍団が無ければ nil
@@ -1481,9 +1535,11 @@ function Gundan.gekiha(state: State, gundanId: string, now: number): (Jotai?, bo
 	gundan.reason = nil
 	gundan.chudan = nil
 	gundan.kikenAt = nil
-	-- 再起させない軍団（saikiNashi）は、残っていた予備兵を敗走の損耗にして再起の元を残さない。残った部隊がいれば下の
-	-- 「予備兵なしの再起待ち」になり（残った兵は戦い続ける）、その兵が尽きたら退場する。伏兵を持たない上忍なら予備兵は戻らない
-	if (gundan.saikiNashi or gundan.gekihaHaiso) and gundan.yobihei > 0 then
+	gundan.gekihaKaisu += 1
+	-- もう再起させない軍団（再起させない印・再起してよい回数を使い切った・残った兵が敗走する印）は、残っていた予備兵を
+	-- 敗走の損耗にして再起の元を残さない。残った部隊がいれば下の「予備兵なしの再起待ち」になり（残った兵は戦い続ける）、
+	-- その兵が尽きたら退場する。伏兵を持たない上忍なら予備兵は戻らない
+	if Gundan.saikiNokoriOf(gundan) == 0 and gundan.yobihei > 0 then
 		addSonmo(gundan, gundan.yobihei, "Haiso")
 		gundan.yobihei = 0
 	end
@@ -2305,8 +2361,18 @@ function Gundan.keiroMatome(state: State): { KeiroKazu }
 end
 
 -- 再起先。軍 gun の拠点のうち、兵站線につながり安全な通常拠点で本陣に一番近いもの、無ければ安全な本陣。
--- どちらも無ければ nil と理由（軍の拠点が無ければ NoCandidate、あってもどれも使えなければ Kiken）
-function Gundan.saikisakiOf(kouho: { Kouho }, gun: Gun.Gun): (string?, Reason?)
+-- どちらも無ければ nil と理由（軍の拠点が無ければ NoCandidate、あってもどれも使えなければ Kiken）。
+-- saki（軍団の再起先の候補の並び。Haichi.luau の部隊の saikiSaki。#366）を渡すと、並びの先頭から、軍 gun のもので安全な
+-- 最初の拠点を先に選ぶ（兵站線につながっているかと本陣からの距離は見ない。本陣も選べる）。並びのどれも使えなければ、
+-- 上の今までどおりの選び方に落ちる
+function Gundan.saikisakiOf(kouho: { Kouho }, gun: Gun.Gun, saki: { string }?): (string?, Reason?)
+	for _, id in saki or {} do
+		for _, kyoten in kouho do
+			if kyoten.id == id and kyoten.gun == gun and kyoten.anzen then
+				return id, nil
+			end
+		end
+	end
 	local best: Kouho? = nil
 	local honjin: Kouho? = nil
 	local owned = false
@@ -2510,6 +2576,12 @@ function Gundan.describe(gundan: Gundan): { [string]: any }
 		zanheiryoku = Gundan.zanheiryokuOf(gundan),
 		-- 上忍が撃破されたら再起させない軍団か（Haichi.luau の saikiNashi。印が無ければ nil）
 		saikiNashi = gundan.saikiNashi,
+		-- 再起してよい回数の上限（#366。上限なしなら nil、再起させない印の軍団は 0。使った数は下の saikiCount）と、あと何回
+		-- 再起してよいか（上限なしなら nil）・再起先の候補の並び（無ければ nil）・上忍が実際に撃破された回数
+		saikiJogen = Gundan.saikiJogenOf(gundan),
+		saikiNokori = Gundan.saikiNokoriOf(gundan),
+		saikiSaki = if gundan.saikiSaki then table.clone(gundan.saikiSaki) else nil,
+		gekihaKaisu = gundan.gekihaKaisu,
 		-- 上忍が撃破されたら残った兵が敗走する軍団か（#212。印が無ければ nil）と、退場の後に出し直した回数（無ければ nil）
 		gekihaHaiso = gundan.gekihaHaiso,
 		dashinaoshi = gundan.dashinaoshi,

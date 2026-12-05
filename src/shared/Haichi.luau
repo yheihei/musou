@@ -85,6 +85,18 @@ export type Butai = {
 	-- 兵数・予備兵・増援・攻め方は変えない）。上忍の部隊にだけ書ける。省くと今までどおり再起する。待つ部隊（machi）にも書ける
 	-- （13:45 の PM判断で、Iga2Shin の五の砦の 3 人にも付けた）
 	saikiNashi: boolean?,
+	-- 率いる上忍が再起してよい回数（#366 の本人の依頼 2026-12-06「一回ぐらい再出撃してほしい」）。0 以上の整数。書くと、
+	-- この回数だけ今までどおり再起し（撃破から Config.luau の Gundan 節の SaikiDelay 秒、予備兵から。知らせは「一時退避」→
+	-- 「再出撃」）、使い切った後の撃破は再起させない部隊（saikiNashi）と同じになる（予備兵を敗走の損耗にして退場、
+	-- 「{名前}を撃破！」。Gundan.luau の saikiNokoriOf・gekiha）。0 は saikiNashi と同じ意味で、saikiNashi と両方は書かない。
+	-- 予備兵が先に尽きていれば、回数が残っていても再起しない（再起の元は今までどおり予備兵）。上忍の部隊にだけ書ける。
+	-- 省くと今までどおり（予備兵が尽きるまで何度でも）
+	saikiKaisu: number?,
+	-- 率いる上忍の再起先の候補の拠点 ID の並び（#366）。書くと、再起する時に、並びの先頭から、自分の軍のもので安全な（相手の
+	-- 軍の部隊が範囲にいない）最初の拠点に戻る。どれも使えなければ今までどおりの選び方（兵站線につながり安全な通常拠点で
+	-- 本陣に一番近い所、無ければ安全な本陣。Gundan.saikisakiOf）。戻った後の方針は変えない。上忍の部隊にだけ書ける。
+	-- 省くと今までどおり
+	saikiSaki: { string }?,
 	-- 率いる上忍が追う境界（#159 の PM判断 2026-11-20 15:45「E7-only boss pursuit boundary at the E6/E7 approach」。計算は
 	-- OiKyokai.luau、値は Config.luau の Kata 節の OiKyokai）。moto の拠点の中心から saki の拠点の中心へ向かう軸の上で、射影した
 	-- 距離が Deru を超えたプレイヤーを、この部隊の上忍の個体は狙う相手の候補から外す（Modoru を下回るまで外したまま）。saki の
@@ -758,7 +770,7 @@ definitions.Iga2Shin = {
 --   攻略（伊賀2 の追手と同じ出し方）: 出た拠点が味方軍に落ちていれば、その場で攻めて取り返しにかかる。まだ敵軍の拠点なら、
 --   そこから連合の本陣へ攻め上がる（道の途中で味方の戦線の部隊と当たる）。於兎・宇迦の方針は防衛（#320）: 出た拠点
 --   （竹林・沢）にとどまって守り、近づいた相手だけ迎え撃って戻る（Hoshin.luau の防衛。拠点が落ちていても、そこへ戻って
---   戦う）。この 5 人は撃破されたら再起しない（1 度の出会い）
+--   戦う）。門の前の将 3 人は撃破されたら再起しない（1 度の出会い）。於兎・宇迦は 1 回だけ再出撃する（saikiKaisu。#366）
 -- - 位置・兵数は仮の値。区画がプレースにできたら（#240）目印へ移し、shikenMejirushi を外す
 -- - 3 つの戦線の攻める先の並び（部隊の sensen。#243 の PM判断 2026-12-03 17:10 の do 1）。味方の 7 部隊は、自分の戦線の拠点を
 --   手前から順に攻め、最後は 3 戦線とも本丸。門が閉じている間と、次の拠点へたどれない間は、並びの中の一番先の味方軍の拠点で
@@ -939,7 +951,9 @@ definitions.Iga3 = {
 		-- 守る（方針は防衛。#320 の本人の依頼 2026-12-05「門前の敵拠点を守る形にしたい」。前は攻略で、連合の本陣の方へ出て
 		-- いって孤立した）。於兎の伏兵は、本陣から竹林へ向かう道の曲がり角 (-260, 290) から竹林までの地域で、味方の将を囲む
 		-- 窮地（#339。Kyuchi.luau。前は段の効果 HikeiTsukau で曲がり角に潜ませた秘計の伏兵で、近くに味方の部隊がいると
-		-- 断られた）
+		-- 断られた）。2 人は倒れた後、1 回だけ再出撃する（saikiKaisu。#366 の本人の依頼 2026-12-06「すぐ退場しちゃって寂しい。
+		-- 一回ぐらい再出撃してほしい」。前は再起しなかった）。再起先は、守っていた拠点（竹林・沢）が敵軍のもので安全ならそこ、
+		-- 無ければその門の内の曲輪（saikiSaki）。2 段の条件は 1 度目の撃破で済んだまま（Dankai.luau）
 		{
 			id = "TekiOto",
 			gun = "Tekigun",
@@ -947,7 +961,8 @@ definitions.Iga3 = {
 			hoshin = "Boei",
 			kyoten = "NishiTake",
 			machi = true,
-			saikiNashi = true,
+			saikiKaisu = 1,
+			saikiSaki = { "NishiTake", "NishiKuruwa" },
 		},
 		{
 			id = "TekiUka",
@@ -956,7 +971,8 @@ definitions.Iga3 = {
 			hoshin = "Boei",
 			kyoten = "HigashiSawa",
 			machi = true,
-			saikiNashi = true,
+			saikiKaisu = 1,
+			saikiSaki = { "HigashiSawa", "HigashiKuruwa" },
 		},
 		-- 3 段の門の前の将（奇襲の 2 人を倒したら、搦手門・大手門・水門の外に出る）。攻城兵器を壊しに来る隊（#244。
 		-- 搦手番 → 投石機、大手番 → 衝車、水門番 → 火矢台。兵器が出て守られている間は、兵器の場所へ向かう）。出る場所は、
@@ -1014,7 +1030,9 @@ definitions.Iga3 = {
 		},
 		-- 6 段の衝車（兵器の ID は Seiro。#344 で井楼から替えた）を壊しに来る隊（#245。二の丸番。後のイズナの仮の隊）。奥曲輪の 3 拠点を落としたら（5 段が済んだら。#340。
 		-- 前は 3 曲輪を落とした時）、閉じた二の丸門の外側（南）の、衝車から門の口の方へ 25 寄った所（区画の中心から 0,-137。
-		-- 中の櫓台の北の縁から 7、門の線から 18）に出る。門が閉じたままでも衝車に届く
+		-- 中の櫓台の北の縁から 7、門の線から 18）に出る。門が閉じたままでも衝車に届く。倒れた後、1 回だけ再出撃する（#366。
+		-- 再起先は中の櫓台、無ければ二の丸）。再起を待つ間に衝車が出し直されても、隊は出し直さない（戻るのを待つ。Heiki.luau の
+		-- taiHandanOf の Matsu）。2 回目に倒れた後は今までどおり（衝車の出し直しで隊も出し直す。#267）
 		{
 			id = "TekiBan4",
 			gun = "Tekigun",
@@ -1022,13 +1040,16 @@ definitions.Iga3 = {
 			hoshin = "Koryaku",
 			kyoten = "OkuNaka",
 			machi = true,
-			saikiNashi = true,
+			saikiKaisu = 1,
+			saikiSaki = { "OkuNaka", "Ninomaru" },
 			heiki = "Seiro",
 			deruZure = { x = 0, z = -47 },
 		},
 		-- おえん（#270）。5 段（奥曲輪）の大伏兵の罠の主（#343。Dankai.luau の窮地の行の nushi）。奥曲輪の大伏兵が最初に発動した時
 		-- （味方のどれかの戦線の将が奥曲輪の範囲へ入った時）に、中の櫓台の中心に出て守る（出すのは窮地で、段の効果には
-		-- 書かない）。倒すと、その時に囲まれている将が全員自由になる。再起しない。前は開始時から大手曲輪の奥で守っていた
+		-- 書かない）。倒すと、その時に囲まれている将が全員自由になる。倒れた後、1 回だけ再出撃する（#366。再起先は中の櫓台、
+		-- 無ければ二の丸）。再出撃しても、大伏兵と囲みは戻らない（罠の主は「1 度倒れた」で覚える。KyuchiService の
+		-- nushiTaoretaOf）。前は開始時から大手曲輪の奥で守っていた
 		-- （4 段の三の丸の守備。#343 で 5 段へ移した）。中の櫓台に屋根のある建物は無い（城の部品 Iga3Shiro.luau）ので、
 		-- 地面の拠点の中心に出す
 		{
@@ -1038,7 +1059,8 @@ definitions.Iga3 = {
 			hoshin = "Boei",
 			kyoten = "OkuNaka",
 			machi = true,
-			saikiNashi = true,
+			saikiKaisu = 1,
+			saikiSaki = { "OkuNaka", "Ninomaru" },
 		},
 		-- 窮地（#339。Kyuchi.luau）の伏兵の頭の部隊。2 段の番に、味方の将（西は令、東は紫苑）が罠の地域に入ると、その将の
 		-- そばに出て囲む（出す場所は KyuchiService が渡す。拠点の中心には出さない）。再起しない。頭を倒すと残りの兵は敗走する
@@ -2072,6 +2094,48 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 				problems,
 				`再起させない部隊 {butai.id} に率いる上忍がいない（再起するのは上忍だけ）`
 			)
+		end
+		local saikiKaisu = butai.saikiKaisu
+		if saikiKaisu ~= nil then
+			if not butai.jonin then
+				table.insert(
+					problems,
+					`再起してよい回数のある部隊 {butai.id} に率いる上忍がいない（再起するのは上忍だけ）`
+				)
+			end
+			if saikiKaisu < 0 or saikiKaisu % 1 ~= 0 then
+				table.insert(
+					problems,
+					`部隊 {butai.id} の再起してよい回数（saikiKaisu）が 0 以上の整数でない`
+				)
+			end
+			if butai.saikiNashi then
+				table.insert(
+					problems,
+					`部隊 {butai.id} に再起させない印（saikiNashi）と再起してよい回数（saikiKaisu）の両方がある`
+				)
+			end
+		end
+		local saikiSaki = butai.saikiSaki
+		if saikiSaki then
+			if not butai.jonin then
+				table.insert(
+					problems,
+					`再起先の候補のある部隊 {butai.id} に率いる上忍がいない（再起するのは上忍だけ）`
+				)
+			end
+			if #saikiSaki == 0 then
+				table.insert(problems, `部隊 {butai.id} の再起先の候補（saikiSaki）が空`)
+			end
+			local sakiAtta: { [string]: boolean } = {}
+			for _, id in saikiSaki do
+				if not byId[id] then
+					table.insert(problems, `部隊 {butai.id} の再起先の候補の拠点 {id} が無い`)
+				elseif sakiAtta[id] then
+					table.insert(problems, `部隊 {butai.id} の再起先の候補に拠点 {id} が 2 回ある`)
+				end
+				sakiAtta[id] = true
+			end
 		end
 		local oiKyokai = butai.oiKyokai
 		if oiKyokai then

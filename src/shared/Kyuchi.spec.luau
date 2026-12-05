@@ -1390,8 +1390,8 @@ test(
 			end
 		end
 		local butai = oen :: Haichi.Butai
-		expect({ butai.id, butai.kyoten, butai.machi, butai.saikiNashi, butai.hoshin } :: { any }).toEqual(
-			{ "TekiOen", "OkuNaka", true, true, "Boei" } :: { any }
+		expect({ butai.id, butai.kyoten, butai.machi, butai.saikiKaisu, butai.hoshin } :: { any }).toEqual(
+			{ "TekiOen", "OkuNaka", true, 1, "Boei" } :: { any }
 		)
 		-- 大手曲輪に開始時からいる敵軍は、守備の部隊だけ
 		expect(ote).toBe(1)

@@ -31,7 +31,8 @@
 --       再開する。向かえる先が無ければ理由を持って待ち、方針の判断の間隔で選び直す
 --     - 挑発・交戦・落石は今までどおり先に効く（交戦中の部隊は動かず、落石で塞がれた道は選ばない）。瞬間移動・無償の補充はしない
 --   - 再起待ちの上忍は、SaikiDelay 秒たち予備兵があれば、再起先（Gundan.saikisakiOf。兵站線につながり安全な通常拠点で
---     本陣に一番近いもの、無ければ安全な本陣）に体力を上限の SaikiHealth（1。2026-10-21 20:14 の PM判断で 100%）で戻す
+--     本陣に一番近いもの、無ければ安全な本陣。配置の部隊に再起先の候補 saikiSaki があれば、並びの中の自分の軍の安全な
+--     最初の拠点が先。#366）に体力を上限の SaikiHealth（1。2026-10-21 20:14 の PM判断で 100%）で戻す
 --     （JoninService.saiki。兵数は満たさない）。再起先にとどまって再編せず（#181 の PM判断 2026-10-23 20:00「再起後も自然増援へ
 --     統一」）、予備兵が残れば増援、尽きれば突撃の単騎で今の方針のまま進軍・交戦し、同じ間隔から ZoenService.step が予備兵の
 --     増援を将へ走らせる（最初の便は FirstDelay 秒。上忍なしで残った部隊と、撃破の前に合流していなかった増援は数えない）
@@ -888,7 +889,8 @@ local function stepSaiki(current: Gundan.State, gundan: Gundan.Gundan, jonin: Jo
 	if not Gundan.isSaikiReady(gundan, now) then
 		return
 	end
-	local saki, reason = Gundan.saikisakiOf(kouhoOf(gundan.gun), gundan.gun)
+	-- 再起先の候補の並び（配置の部隊の saikiSaki。#366）のある軍団は、並びの中の自分の軍の安全な最初の拠点を先に選ぶ
+	local saki, reason = Gundan.saikisakiOf(kouhoOf(gundan.gun), gundan.gun, gundan.saikiSaki)
 	local rate, failure = Gundan.saiki(current, gundan.id, saki, now, reason)
 	if not rate or not saki then
 		if failure then
@@ -1424,6 +1426,8 @@ local function describe(): { [string]: any }
 		-- 予備兵 0 で補充か再編ができなかった秒数・再起待ちの秒数の合計・再編中断の回数・再編先の危険が続いている秒数
 		description.hojuFuka = byosu(kiroku.hojuFuka[gundan.id])
 		description.saikiMachiGoukei = byosu(kiroku.saikiMachi[gundan.id])
+		-- 一番新しい再起で戻った拠点（#366。再起していなければ nil。再起の回数は saikiCount / 上限 saikiJogen、候補は saikiSaki）
+		description.saikiModotta = saikisakiOf(current, gundan.id)
 		description.chudanKaisu = kiroku.chudan[gundan.id]
 		description.kiken = if gundan.kikenAt then round(now - gundan.kikenAt) else nil
 		-- 増援の様子（#181 の PM判断 2026-10-23 00:38。次の便までの秒 tsugi・最後の便の判断の理由 riyu・続いている出せない理由 fusei・
@@ -1687,6 +1691,8 @@ local function registerDebugCommands()
 			.. "軍団ごとの状態 jotai・現在兵 genzaihei・予備兵 yobihei・残兵力 zanheiryoku・開始時の残兵力 shoki・"
 			.. "定員（増援が目指す率いる兵の数）teiin・部隊の内訳 butai・率いる部隊 hikiiru・"
 			.. "再編先 saihensaki・理由 reason・再編中断の理由 chudan・損耗の内訳 sonmo・再起の回数 saikiCount・再起待ちの秒数 saikiMachi・"
+			.. "再起してよい回数の上限 saikiJogen（#366。無ければ上限なし。再起させない部隊は 0）と残り saikiNokori・"
+			.. "再起先の候補 saikiSaki・一番新しい再起で戻った拠点 saikiModotta・上忍が撃破された回数 gekihaKaisu・"
 			.. "予備兵なしの再起待ちの秒数 noYobihei・予備兵 0 で補充か再編ができなかった秒数 hojuFuka・再起待ちの秒数の合計 saikiMachiGoukei・"
 			.. "再編中断の回数 chudanKaisu・再編先の危険が続いている秒数 kiken、記録 kiroku（陥落ごとにまとめて減った量 kanraku、"
 			.. "陥落した拠点で守備を作れなかった秒数 shubiFuka、所属不整合 fuseigo、伏兵の不発の回数 fuhatsu、選んだ再編先 saki"
@@ -1961,6 +1967,22 @@ function GundanService.jotaiOf(gundanId: string): Gundan.Jotai?
 	local current = state
 	local gundan = if current then Gundan.get(current, gundanId) else nil
 	return if gundan then gundan.jotai else nil
+end
+
+-- 軍団 gundanId の上忍が 1 度でも実際に撃破されたか（#366。再起して戦場に戻っていても true のまま。Gundan.taoretaKotoAru）。
+-- 帳簿を使わないステージか、軍団が無ければ false。罠の主が倒れたか（KyuchiService）を、再起の欄を知らずに聞く
+function GundanService.taoretaKotoAru(gundanId: string): boolean
+	local current = state
+	local gundan = if current then Gundan.get(current, gundanId) else nil
+	return gundan ~= nil and Gundan.taoretaKotoAru(gundan)
+end
+
+-- 軍団 gundanId の上忍が倒れていて、待てば自分で戦場に戻るか（#366。再起待ちで予備兵がある。Gundan.modoruMachiKa）。
+-- 帳簿を使わないステージか、軍団が無ければ false。兵器を壊しに来る隊の出し直し（HeikiService）が、再起を待つかを聞く
+function GundanService.modoruMachiKa(gundanId: string): boolean
+	local current = state
+	local gundan = if current then Gundan.get(current, gundanId) else nil
+	return gundan ~= nil and Gundan.modoruMachiKa(gundan)
 end
 
 -- 軍団 gundanId の戦場の部隊（上忍が率いる部隊と、上忍が倒れた後に残った部隊・合流する前の増援）を全部、敗走で外す

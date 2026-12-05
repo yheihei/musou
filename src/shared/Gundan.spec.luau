@@ -918,6 +918,110 @@ for _, gun in Gun.list do
 	)
 
 	test(
+		`{gun}: 再起してよい回数（saikiKaisu。#366）が 1 の軍団は、1 回目の撃破で再起を待ち、再起した後の撃破で予備兵を敗走の損耗にして再起しない`,
+		function()
+			local state = newState()
+			local gundan = getOf(state, id)
+			gundan.saikiKaisu = 1
+			expect(Gundan.saikiJogenOf(gundan)).toBe(1)
+			expect(Gundan.saikiNokoriOf(gundan)).toBe(1)
+			expect(Gundan.taoretaKotoAru(gundan)).toBe(false)
+			-- 1 回目の撃破: 予備兵を残して再起を待つ（印の無い軍団と同じ）
+			local jotai, counted = Gundan.gekiha(state, id, 100)
+			expect({ jotai, counted } :: { any }).toEqual({ "Saikimachi", true })
+			expect(gundan.yobihei).toBe(60)
+			expect(gundan.reason).toBe(nil)
+			expect(gundan.sonmo.Haiso).toBe(0)
+			expect(Gundan.modoruMachiKa(gundan)).toBe(true)
+			expect(Gundan.taoretaKotoAru(gundan)).toBe(true)
+			expect(gundan.gekihaKaisu).toBe(1)
+			-- 重ねての知らせは数えない
+			expect(select(2, Gundan.gekiha(state, id, 101))).toBe(false)
+			expect(gundan.gekihaKaisu).toBe(1)
+			-- 共通の秒で再起する（再起の損耗も共通の値）
+			expect(Gundan.isSaikiReady(gundan, 144, PARAMS)).toBe(false)
+			expect(Gundan.isSaikiReady(gundan, 145, PARAMS)).toBe(true)
+			expect(Gundan.saiki(state, id, kyoten, 145, nil, PARAMS)).toBe(0.5)
+			expect(gundan.jotai).toBe("Zoen")
+			expect(gundan.saikiCount).toBe(1)
+			expect(gundan.yobihei).toBe(50)
+			expect(Gundan.saikiNokoriOf(gundan)).toBe(0)
+			expect(Gundan.modoruMachiKa(gundan)).toBe(false)
+			-- 戦場に戻っても「1 度倒れた」は覚えたまま
+			expect(Gundan.taoretaKotoAru(gundan)).toBe(true)
+			-- 再起した後の撃破: 再起させない軍団と同じ（予備兵を敗走の損耗にする。残った部隊は戦い続け、尽きたら退場）
+			local before = Gundan.soheiryokuOf(state, gun)
+			local jotai2, counted2 = Gundan.gekiha(state, id, 200)
+			expect({ jotai2, counted2 } :: { any }).toEqual({ "Saikimachi", true })
+			expect(gundan.reason).toBe("NoYobihei")
+			expect(gundan.yobihei).toBe(0)
+			expect(gundan.sonmo.Haiso).toBe(50)
+			expect(gundan.gekihaKaisu).toBe(2)
+			expect(Gundan.soheiryokuOf(state, gun)).toBe(before - 50)
+			expect(Gundan.modoruMachiKa(gundan)).toBe(false)
+			expect(Gundan.isSaikiReady(gundan, 200 + PARAMS.SaikiDelay, PARAMS)).toBe(false)
+			local health, failure = Gundan.saiki(state, id, kyoten, 200 + PARAMS.SaikiDelay, nil, PARAMS)
+			expect({ health, failure } :: { any }).toEqual({ nil, "NoYobihei" })
+			expect(Gundan.removeButai(state, id, "Haiso")).toBe(30)
+			expect(gundan.jotai).toBe("Taijo")
+			expectKensaOk(state)
+			local d = Gundan.describe(gundan)
+			expect({ d.saikiCount, d.saikiJogen, d.saikiNokori, d.gekihaKaisu } :: { any }).toEqual({ 1, 1, 0, 2 })
+			-- 率いる部隊を先に失っていれば、再起した後の撃破でその場で退場する
+			local other = newState()
+			local lone = getOf(other, id)
+			lone.saikiKaisu = 1
+			expect(Gundan.gekiha(other, id, 100)).toBe("Saikimachi")
+			expect(Gundan.removeButai(other, id, "Haiso")).toBe(30)
+			expect(Gundan.saiki(other, id, kyoten, 145, nil, PARAMS)).toBe(0.5)
+			expect(Gundan.gekiha(other, id, 200)).toBe("Taijo")
+			expect(lone.yobihei).toBe(0)
+			expectKensaOk(other)
+		end
+	)
+
+	test(
+		`{gun}: 再起してよい回数が 0 の軍団は再起させない軍団（saikiNashi）と同じ。回数の無い軍団は今までどおり何度でも再起する`,
+		function()
+			-- 0 回: 最初の撃破で予備兵を敗走の損耗にする
+			local state = newState()
+			local zero = getOf(state, id)
+			zero.saikiKaisu = 0
+			expect(Gundan.saikiNokoriOf(zero)).toBe(0)
+			expect(Gundan.gekiha(state, id, 100)).toBe("Saikimachi")
+			expect({ zero.reason, zero.yobihei, zero.sonmo.Haiso } :: { any }).toEqual({ "NoYobihei", 0, 60 })
+			expect(Gundan.modoruMachiKa(zero)).toBe(false)
+			-- 再起させない印: 上限は 0、残りも 0（回数の欄が無くても）
+			local nashi = getOf(newState(), id)
+			nashi.saikiNashi = true
+			expect({ Gundan.saikiJogenOf(nashi), Gundan.saikiNokoriOf(nashi) } :: { any }).toEqual({ 0, 0 })
+			-- 残った兵が敗走する印（#212 の出し直し）: 残りは 0
+			local haiso = getOf(newState(), id)
+			haiso.gekihaHaiso = true
+			expect(Gundan.saikiNokoriOf(haiso)).toBe(0)
+			-- 欄なし: 上限なし（nil）。再起を重ねても予備兵を残して待つ
+			local futsuState = newState()
+			local futsu = getOf(futsuState, id)
+			expect({ Gundan.saikiJogenOf(futsu), Gundan.saikiNokoriOf(futsu) } :: { any }).toEqual({ nil, nil })
+			local now = 100
+			for kaisu = 1, 3 do
+				expect(Gundan.gekiha(futsuState, id, now)).toBe("Saikimachi")
+				expect(futsu.reason).toBe(nil)
+				expect(futsu.sonmo.Haiso).toBe(0)
+				expect(Gundan.modoruMachiKa(futsu)).toBe(true)
+				now += PARAMS.SaikiDelay
+				expect(Gundan.saiki(futsuState, id, kyoten, now, nil, PARAMS)).toBe(0.5)
+				expect(futsu.saikiCount).toBe(kaisu)
+				expect(Gundan.saikiNokoriOf(futsu)).toBe(nil)
+				now += 10
+			end
+			expect(futsu.yobihei).toBe(30)
+			expect(futsu.gekihaKaisu).toBe(3)
+			expectKensaOk(futsuState)
+		end
+	)
+
+	test(
 		`{gun}: 上忍撃破＋兵あり。再起待ちの後、予備兵から再起の損耗を払って再起先に戻り、再編に入らずに増援で進み、増援の合流で健在に戻る`,
 		function()
 			local state = newState()
@@ -1601,6 +1705,18 @@ test(
 		expect(Gundan.saikisakiOf({ list[1], list[4], list[5] }, "Tekigun")).toBe("Honjin")
 		expect(select(2, Gundan.saikisakiOf({ list[4] }, "Tekigun"))).toBe("Kiken")
 		expect(select(2, Gundan.saikisakiOf({ list[6] }, "Tekigun"))).toBe("NoCandidate")
+		-- 再起先の候補の並び（#366）: 並びの先頭から、自分の軍のもので安全な最初の拠点。兵站線と本陣からの距離は見ない
+		expect(Gundan.saikisakiOf(list, "Tekigun", { "Toi", "Chikai" })).toBe("Toi")
+		expect(Gundan.saikisakiOf(list, "Tekigun", { "Koritsu", "Toi" })).toBe("Koritsu")
+		-- 危険な拠点・相手の軍の拠点・一覧に無い拠点は飛ばして、次の候補
+		expect(Gundan.saikisakiOf(list, "Tekigun", { "Kiken", "Teki", "Nai", "Toi" })).toBe("Toi")
+		-- 本陣も候補にできる
+		expect(Gundan.saikisakiOf(list, "Tekigun", { "Honjin", "Toi" })).toBe("Honjin")
+		-- どれも使えなければ今までどおりの選び方に落ちる（理由も）。空の並びと並びなしは同じ
+		expect(Gundan.saikisakiOf(list, "Tekigun", { "Kiken", "Teki" })).toBe("Chikai")
+		expect(Gundan.saikisakiOf(list, "Tekigun", {})).toBe("Chikai")
+		expect(select(2, Gundan.saikisakiOf({ list[4] }, "Tekigun", { "Kiken" }))).toBe("Kiken")
+		expect(select(2, Gundan.saikisakiOf({ list[6] }, "Tekigun", { "Teki" }))).toBe("NoCandidate")
 	end
 )
 

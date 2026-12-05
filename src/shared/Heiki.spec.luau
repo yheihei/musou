@@ -3,6 +3,7 @@
 local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Haichi = require("./Haichi")
+local Gundan = require("./Gundan")
 local Heiki = require("./Heiki")
 local Hoshin = require("./Hoshin")
 local OkimonoMitame = require("./OkimonoMitame")
@@ -629,6 +630,80 @@ test(
 		expect(handan(true, false, true, false, false)).toBe("Katazuke")
 		expect(handan(true, false, true, true, true)).toBe("Katazuke")
 		expect(handan(true, false, true, false, true)).toBe("Dasu")
+	end
+)
+
+test(
+	"兵器を出し直す時の隊の扱い: 倒れた将が待てば自分で戻る間（帳簿の再起待ち。#366）は、残りを片付けず出し直さない（Matsu）。戻った後は Iru、もう戻らない撃破の後は今までどおり",
+	function()
+		-- 欄 modoru だけで決まる（兵器の側は、戻る仕組みを知らない）
+		local function handan(taoreta: boolean, butaiAru: boolean, taijo: boolean, modoru: boolean?)
+			return Heiki.taiHandanOf({
+				joninAru = true,
+				shuryo = false,
+				taoreta = taoreta,
+				butaiAru = butaiAru,
+				taijo = taijo,
+				modoru = modoru,
+			})
+		end
+		expect(handan(true, true, false, true)).toBe("Matsu")
+		expect(handan(true, false, false, true)).toBe("Matsu")
+		-- 将が生きていれば、欄があっても Iru。欄が false・省いた時は今までどおり
+		expect(handan(false, true, false, true)).toBe("Iru")
+		expect(handan(true, true, false, false)).toBe("Katazuke")
+		expect(handan(true, false, true, false)).toBe("Dasu")
+		expect(handan(true, false, true, nil)).toBe("Dasu")
+		expect(Heiki.taiHandanOf({
+			joninAru = false,
+			shuryo = false,
+			taoreta = true,
+			butaiAru = false,
+			taijo = true,
+			modoru = true,
+		})).toBe("Nashi")
+
+		-- 帳簿と合わせて通す（HeikiService の taiHandan と同じ読み方。再起してよい回数 1 の隊）
+		local state = Gundan.new()
+		assert(Gundan.add(state, {
+			id = "Tai",
+			gun = "Tekigun",
+			kind = "Jonin",
+			jonin = "TaiSho",
+			saihenMax = 30,
+			heisu = { Tai = 30 },
+			butai = "Tai",
+			yobihei = 60,
+			saikiKaisu = 1,
+		}))
+		local gundan = Gundan.get(state, "Tai") :: Gundan.Gundan
+		local function ima(): Heiki.TaiHandan
+			local taoreta = gundan.jotai == "Saikimachi" or gundan.jotai == "Taijo"
+			return handan(taoreta, gundan.heisu.Tai ~= nil, gundan.jotai == "Taijo", Gundan.modoruMachiKa(gundan))
+		end
+		expect(ima()).toBe("Iru")
+		-- 1 回目の撃破: 再起を待つ。残った兵がいても、敗走で外された後も、出し直さない（帳簿も出し直しを断る）
+		Gundan.gekiha(state, "Tai", 100)
+		expect(ima()).toBe("Matsu")
+		expect(Gundan.removeButai(state, "Tai", "Haiso")).toBe(30)
+		expect(ima()).toBe("Matsu")
+		expect(Gundan.dashinaosu(state, "Tai", "Tai", 20) ~= nil).toBe(true)
+		-- 再起で戻った: 戦場にいる
+		expect(Gundan.saiki(state, "Tai", "Kyoten", 100 + Config.Gundan.SaikiDelay, nil)).toBe(
+			Config.Gundan.SaikiHealth
+		)
+		expect(ima()).toBe("Iru")
+		-- 2 回目の撃破: もう戻らない。軍団が退場しているので出し直す（今までどおり）
+		expect(Gundan.gekiha(state, "Tai", 300)).toBe("Taijo")
+		expect(ima()).toBe("Dasu")
+		expect(Gundan.dashinaosu(state, "Tai", "Tai", 20)).toBe(nil)
+		expect(ima()).toBe("Iru")
+		-- 出し直した隊は、将が倒れたら戻らない（残った兵が敗走する印。#212）。兵が残る間は片付け
+		Gundan.gekiha(state, "Tai", 400)
+		expect(Gundan.modoruMachiKa(gundan)).toBe(false)
+		expect(ima()).toBe("Katazuke")
+		expect(Gundan.removeButai(state, "Tai", "Haiso")).toBe(20)
+		expect(ima()).toBe("Dasu")
 	end
 )
 

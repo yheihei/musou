@@ -581,6 +581,67 @@ test(
 )
 
 test(
+	"再起してよい回数（saikiKaisu）と再起先の候補（saikiSaki）は上忍の部隊にだけ書ける。回数は 0 以上の整数で、再起させない印と両方は書けない。候補は在る拠点を 1 回ずつ（#366）",
+	function()
+		-- 試験用ステージの 3 つ目の部隊（上忍が率いる）に書けば、問題は無い
+		local haichi = testHaichi(function(copy)
+			expect(copy.butai[3].jonin ~= nil).toBe(true)
+			copy.butai[3].saikiKaisu = 1
+			copy.butai[3].saikiSaki = { "Chuo", "TekiHonjin" }
+		end)
+		expect(Haichi.validate(haichi, TEST_STAGE)).toEqual({})
+		haichi = testHaichi(function(copy)
+			copy.butai[3].saikiKaisu = 0
+		end)
+		expect(Haichi.validate(haichi, TEST_STAGE)).toEqual({})
+		-- 誤り
+		haichi = testHaichi(function(copy)
+			copy.butai[3].saikiKaisu = 1.5
+			copy.butai[3].saikiSaki = { "Chuo", "Nai", "Chuo" }
+			copy.butai[4].saikiKaisu = -1
+			copy.butai[4].saikiNashi = true
+			copy.butai[4].saikiSaki = {}
+			for _, butai in copy.butai do
+				if not butai.jonin then
+					butai.saikiKaisu = 1
+					butai.saikiSaki = { "Chuo" }
+					return
+				end
+			end
+			error("試験用ステージに上忍のいない部隊が無い")
+		end)
+		local problems = Haichi.validate(haichi, TEST_STAGE)
+		local id3, id4 = haichi.butai[3].id, haichi.butai[4].id
+		for _, fragment in
+			{
+				`部隊 {id3} の再起してよい回数（saikiKaisu）が 0 以上の整数でない`,
+				`部隊 {id3} の再起先の候補の拠点 Nai が無い`,
+				`部隊 {id3} の再起先の候補に拠点 Chuo が 2 回ある`,
+				`部隊 {id4} の再起してよい回数（saikiKaisu）が 0 以上の整数でない`,
+				`部隊 {id4} に再起させない印（saikiNashi）と再起してよい回数（saikiKaisu）の両方がある`,
+				`部隊 {id4} の再起先の候補（saikiSaki）が空`,
+				"に率いる上忍がいない（再起するのは上忍だけ）",
+				"再起してよい回数のある部隊",
+				"再起先の候補のある部隊",
+			}
+		do
+			expect({ fragment, contains(problems, fragment) } :: { any }).toEqual({ fragment, true })
+		end
+		-- 今のステージで欄を書いているのは伊賀3 の 4 部隊だけ（ほかのステージの再起は今までどおり）
+		local kaita = {}
+		for stageId, teigi in Haichi.definitions do
+			for _, butai in teigi.butai do
+				if butai.saikiKaisu ~= nil or butai.saikiSaki ~= nil then
+					table.insert(kaita, `{stageId}:{butai.id}`)
+				end
+			end
+		end
+		table.sort(kaita)
+		expect(kaita).toEqual({ "Iga3:TekiBan4", "Iga3:TekiOen", "Iga3:TekiOto", "Iga3:TekiUka" })
+	end
+)
+
+test(
 	"優先の攻略目標の誤り（攻略でない部隊、無い拠点、開始時に自分の軍の拠点）を見つける",
 	function()
 		-- 試験用ステージの Teki1 は攻略（中央から）、Teki2 は防衛（東）
