@@ -260,6 +260,8 @@ type Kiroku = {
 	-- 残りの兵数（部隊を足す前と、部隊を付けないステージでは nil。全滅したら 0）
 	butai: string?,
 	butaiSaki: Vector3?,
+	-- 最後に渡した行き先で、落石の岩を迂回させたか（#334）
+	butaiUkai: boolean?,
 	heisu: number?,
 	-- 部隊の役割（#197。Tsuiju.Yakuwari）と向かっている相手の部隊、人物の陣が部隊の位置か、敵へ近づいているか
 	yakuwari: string?,
@@ -1465,6 +1467,8 @@ local dokoJotai: {
 	heisu: number?,
 	butaiAite: string?,
 	butaiSaki: Vector3?,
+	-- 最後に渡した行き先で、落石の岩を迂回させたか（#334）
+	butaiUkai: boolean?,
 } =
 	{}
 
@@ -1613,14 +1617,22 @@ local function butaiSusumeru(
 		return
 	end
 	local sakiV = Vector3.new(saki.x, 0, saki.z)
-	local mae = kiroku.butaiSaki
-	if mae and (sakiV - mae).Magnitude <= params.Torinaoshi then
-		return
-	end
 	-- 持ち場・並びの位置へ進む間（向かう相手の部隊がいない間）は、落とされた落石の岩にかかる道筋を、岩を除いた迂回路に
 	-- 替えさせる（#334。無限の追手と同じ口。岩の手前で止まり続けない）。敵軍の部隊へ向かう間は今までどおり
-	if ButaiService.setMokutekichi(butaiId, saki, nil, nil, aiteId, aiteId == nil) then
+	local ukai = aiteId == nil
+	local mae = kiroku.butaiSaki
+	-- 岩がある間は、行き先が近くても、迂回させるかが前に渡した時と違えば渡し直す（敵軍の部隊へ向かった道筋のまま、
+	-- すぐ近くの持ち場へ岩越しに進もうとしない）。岩が無い間は今までどおり
+	if
+		mae
+		and (sakiV - mae).Magnitude <= params.Torinaoshi
+		and (TsuijuService.iwaKagi == "" or kiroku.butaiUkai == ukai)
+	then
+		return
+	end
+	if ButaiService.setMokutekichi(butaiId, saki, nil, nil, aiteId, ukai) then
 		kiroku.butaiSaki = sakiV
+		kiroku.butaiUkai = ukai
 		butaiKazu.susunda += 1
 	end
 end
@@ -1681,13 +1693,19 @@ local function dokoButaiSusumeru(shuryo: string, chushin: Tsuiju.Point, speed: n
 		return
 	end
 	local sakiV = Vector3.new(saki.x, 0, saki.z)
+	-- 人物の部隊と同じく、首領のとどまる範囲の中心へ進む間は、岩にかかる道筋を迂回路に替えさせる（#334）
+	local ukai = aiteId == nil
 	local mae = dokoJotai.butaiSaki
-	if mae and (sakiV - mae).Magnitude <= params.Torinaoshi then
+	if
+		mae
+		and (sakiV - mae).Magnitude <= params.Torinaoshi
+		and (TsuijuService.iwaKagi == "" or dokoJotai.butaiUkai == ukai)
+	then
 		return
 	end
-	-- 人物の部隊と同じく、首領のとどまる範囲の中心へ進む間は、岩にかかる道筋を迂回路に替えさせる（#334）
-	if ButaiService.setMokutekichi(butaiId, saki, nil, nil, aiteId, aiteId == nil) then
+	if ButaiService.setMokutekichi(butaiId, saki, nil, nil, aiteId, ukai) then
 		dokoJotai.butaiSaki = sakiV
+		dokoJotai.butaiUkai = ukai
 		dokoKazu.butaiSusunda += 1
 	end
 end
