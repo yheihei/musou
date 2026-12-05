@@ -6,6 +6,8 @@
 --   炎の形の光る部品）。置いてある城の見た目（部品の表。プレースに置く）は変えない。全部が見た目だけで、当たりは無い
 -- - 表は区画の名前で引く（景色の Keshiki.luau と同じ。クライアントは出撃した区画の名前しか知らない）。ステージ ID・段 ID で
 --   分ける処理は書かない。段の並びは、行のステージ（stage）の段階の目標の表から読む
+-- - 火と煙は、その段で操作キャラが戦う場所から北（城の奥）を見た通常のカメラの画に入る所へ置く（#348 の PM判断 2026-12-06。
+--   3 段 = 門の前の兵器のそば、4 段 = 三の丸の曲輪、5 段 = 奥曲輪、6 段 = 二の丸。検査 Iga3Shiro.spec.luau が画の中の位置を計算する）
 -- - 行は、その段の番が来たら出る（dan）。owari を書いた行は、その段の番が来たら消える（門が破れた時の土煙・燃え広がる前の
 --   細い煙など）。段が全部済んだ後（勝った後）と決着の後は、最後の段のまま燃え続ける（bangoOf）
 -- - 場所は区画の中心からの位置（東が +x、南が +z）と、床の上の面からの高さ。行の tatemono は燃えている建物（城の部品の表の
@@ -16,6 +18,7 @@
 -- - 低い画質では炎の粒が間引かれるので、大きい炎には炎の形の光る部品（kata。Neon の舌 4 つ。#273）と照り返し（akari）を付ける
 
 local Dankai = require("./Dankai")
+local ShiroHonoo = require("./ShiroHonoo")
 
 -- 煙の種類ごとの作り（ShiroHonoo.kemuri に渡す。欄の意味は ShiroHonoo.Kemuri）。大きさは行の okisa を掛ける
 export type KemuriTsukuri = {
@@ -81,7 +84,8 @@ ShiroEnjo.HONOO_MAX = 49
 ShiroEnjo.KATA_MAX = 8
 
 -- 煙の種類。Shiro は昼に遠くから見える白い細い煙（#348 の PM判断 2026-12-05 12:09）、Kuro は燃える建物の黒い煙（伊賀2 と
--- 同じ作り）、Tsuchi は門が破れた時の土煙（低く広がってすぐ消える）
+-- 同じ作り）、Tsuchi は門が破れた時の土煙（低く広がってすぐ消える）、Hashira は壁と門の屋根の上へ抜ける太い黒い煙の柱
+-- （#348 の PM判断 2026-12-06。Kuro より速く上がり、南へ流れにくく、濃い。戦う場所から見上げた空に段の進みを出す）
 ShiroEnjo.KEMURI = {
 	Shiro = {
 		iro = { 236, 236, 230 },
@@ -92,6 +96,15 @@ ShiroEnjo.KEMURI = {
 		toumei = 0.5,
 	},
 	Kuro = {},
+	Hashira = {
+		rate = 3.2,
+		jumyo = { 10, 14 },
+		hayasa = { 12, 16 },
+		okisa = { 12, 46 },
+		toumei = 0.3,
+		kaze = { 0, 0.5, 1.4 },
+		hirogari = 6,
+	},
 	Tsuchi = {
 		iro = { 176, 150, 118 },
 		rate = 3,
@@ -110,44 +123,53 @@ local hyo: { [string]: Teigi } = {
 	Iga3 = {
 		stage = "Iga3",
 		hi = {
-			-- 3 段（攻城）: 城の中から白い細い煙が 3 本。火矢台（水門を破る）の火矢が着いた水門の櫓と壁に小さな火
+			-- 火と煙は、その段で操作キャラが戦う場所から北（城の奥）を見た通常のカメラの画に入る所へ置く（#348 の PM判断
+			-- 2026-12-06。前は破った後ろの線に置いていて、北を向いた画に入らなかった）。攻めている先の線が先に燃える:
+			-- 3 段は外の門の線（z 65）と城の中の煙、4・5 段は二の丸門の線（z -155）、6 段は本丸門の線（z -305）、7 段は本丸。
+			-- 画に入るのは、手前の柵（19）・岩壁・壁（27）の上から、画の上の端（仰角 20〜22 度。真ん中と右は HUD の帯で 15 度）
+			-- までの狭い帯なので、壁の上の火は 60〜170 先の壁に、煙は壁の屋根の上へ抜ける柱にする（検査が画の中の位置を計算する）。
+			-- 煙は、本陣から天守の三重目から上への見通し（二の丸門の線の上で x 66〜92、本丸門の線の上で x 87〜114 のあたり）に
+			-- かけない（7 段の天守炎上を本陣から見せる。だから、その下の壁の火 2 つ（x 70・80）には煙を付けない。検査）
+			--
+			-- 3 段（攻城）: 兵器のそばから見える所に、城の中から白い細い煙が 3 本（二の丸門の線の壁の西の端・西寄り・東寄り。
+			-- 4 段で黒い煙と火に替わる）。火矢台（水門を破る）の火矢が着いた水門の櫓と西の袖の壁に小さな火と黒い煙
 			{
 				id = "KojoKemuriNishi",
 				dan = "Kojo",
-				owari = "Ninomaru",
+				owari = "Sannomaru",
 				tatemono = "KabeNinomaruMon",
-				x = -150,
+				x = -370,
 				y = 26,
 				z = -156,
-				kemuri = { shurui = "Shiro", okisa = 1 },
+				kemuri = { shurui = "Shiro", okisa = 1.2 },
+			},
+			{
+				id = "KojoKemuriNaka",
+				dan = "Kojo",
+				owari = "Sannomaru",
+				tatemono = "KabeNinomaruMon",
+				x = -130,
+				y = 26,
+				z = -156,
+				kemuri = { shurui = "Shiro", okisa = 1.5 },
 			},
 			{
 				id = "KojoKemuriHigashi",
 				dan = "Kojo",
-				owari = "Ninomaru",
+				owari = "Sannomaru",
 				tatemono = "KabeNinomaruMon",
-				x = 170,
+				x = 110,
 				y = 26,
 				z = -156,
-				kemuri = { shurui = "Shiro", okisa = 1.1 },
-			},
-			{
-				id = "KojoKemuriOku",
-				dan = "Kojo",
-				owari = "Honmaru",
-				tatemono = "KabeKuruwaHonmaruNishi",
-				x = -90,
-				y = 26,
-				z = -360,
-				kemuri = { shurui = "Shiro", okisa = 1.3 },
+				kemuri = { shurui = "Shiro", okisa = 1.2 },
 			},
 			{
 				id = "KojoSuiMonYagura",
 				dan = "Kojo",
 				tatemono = "YaguramonSuiMon",
-				x = 250,
+				x = 236,
 				y = 45,
-				z = 64,
+				z = 60,
 				honoo = 1.6,
 				akari = true,
 			},
@@ -155,13 +177,15 @@ local hyo: { [string]: Teigi } = {
 				id = "KojoSuiMonKabe",
 				dan = "Kojo",
 				tatemono = "KabeSuiMon",
-				x = 318,
+				x = 220,
 				y = 27,
 				z = 64,
 				honoo = 1.4,
+				kemuri = { shurui = "Kuro", okisa = 0.6 },
 			},
-			-- 4 段（三の丸。外の門が破れた）: 3 つの門の脇に土煙（次の段で消える）。搦手門と大手門の櫓にも火が移る。
-			-- 大手門の火は櫓の西の端（本陣から天守への見通しは櫓の東を抜けるので、煙で塞がない）
+			-- 4 段（三の丸。外の門が破れた）: 3 つの門の脇に土煙（次の段で消える）。搦手門と大手門の櫓の北の端に火（曲輪から
+			-- 振り返ると見える。大手門の火は櫓の西寄りで、本陣から天守への見通しは櫓の東を抜けるので、煙で塞がない）。
+			-- 曲輪から北を見た先の、二の丸門の線の壁の 3 か所に火が付き、黒い煙の柱が壁の屋根の上へ抜ける
 			{
 				id = "MonTsuchiKaramete",
 				dan = "Sannomaru",
@@ -198,7 +222,7 @@ local hyo: { [string]: Teigi } = {
 				tatemono = "YaguramonKarameteMon",
 				x = -252,
 				y = 45,
-				z = 64,
+				z = 57,
 				honoo = 1.8,
 			},
 			{
@@ -207,122 +231,146 @@ local hyo: { [string]: Teigi } = {
 				tatemono = "YaguramonOteMon",
 				x = -24,
 				y = 45,
-				z = 64,
+				z = 57,
 				honoo = 1.8,
 			},
-			-- 5 段（奥曲輪。三の丸が燃える）: 外の線の隅櫓 2 つと城壁、三の丸の郭の壁。黒い煙が空に流れる
 			{
-				id = "OkuSumiNishi",
-				dan = "Okukuruwa",
-				tatemono = "SumiyaguraKarameteMonNishi",
-				x = -386,
-				y = 44,
-				z = 65,
-				honoo = 3,
-				akari = true,
-				kemuri = { shurui = "Kuro", okisa = 1 },
-				kata = { takasa = 12, futosa = 2.2 },
-			},
-			{
-				id = "OkuSumiHigashi",
-				dan = "Okukuruwa",
-				tatemono = "SumiyaguraSuiMonHigashi",
-				x = 386,
-				y = 44,
-				z = 65,
-				honoo = 3,
-				akari = true,
-				kemuri = { shurui = "Kuro", okisa = 1 },
-				kata = { takasa = 12, futosa = 2.2 },
-			},
-			{
-				id = "OkuKabeKaramete",
-				dan = "Okukuruwa",
-				tatemono = "KabeKarameteMon",
-				x = -160,
+				id = "SannomaruNinoKabeNishi",
+				dan = "Sannomaru",
+				tatemono = "KabeNinomaruMon",
+				x = -210,
 				y = 27,
-				z = 64,
+				z = -156,
 				honoo = 2,
+				kemuri = { shurui = "Hashira", okisa = 0.9 },
 			},
 			{
-				id = "OkuKabeSui",
-				dan = "Okukuruwa",
-				tatemono = "KabeSuiMon",
-				x = 180,
+				id = "SannomaruNinoKabeNaka",
+				dan = "Sannomaru",
+				tatemono = "KabeNinomaruMon",
+				x = -120,
 				y = 27,
-				z = 64,
+				z = -156,
 				honoo = 2,
-			},
-			{
-				id = "OkuKuruwaNishi",
-				dan = "Okukuruwa",
-				tatemono = "KabeKuruwaSannomaruNishi",
-				x = -310,
-				y = 27,
-				z = -40,
-				honoo = 2.4,
-				kemuri = { shurui = "Kuro", okisa = 0.8 },
-			},
-			{
-				id = "OkuKuruwaHigashi",
-				dan = "Okukuruwa",
-				tatemono = "KabeKuruwaSannomaruHigashi",
-				x = 310,
-				y = 27,
-				z = -60,
-				honoo = 2.4,
-			},
-			-- 6 段（二の丸。奥曲輪が燃える）: 二の丸門の櫓と壁、二の丸の線の隅櫓 2 つ（白い細い煙の上がっていた壁に火が回る）
-			{
-				id = "NinoMonYagura",
-				dan = "Ninomaru",
-				tatemono = "YaguramonNinomaruMon",
-				x = -24,
-				y = 45,
-				z = -155,
-				honoo = 2.6,
 				akari = true,
-				kata = { takasa = 12, futosa = 2.2 },
+				kemuri = { shurui = "Hashira", okisa = 1 },
 			},
 			{
-				id = "NinoKabeNishi",
-				dan = "Ninomaru",
+				id = "SannomaruNinoKabeHigashi",
+				dan = "Sannomaru",
+				tatemono = "KabeNinomaruMon",
+				x = 130,
+				y = 27,
+				z = -156,
+				honoo = 2,
+				kemuri = { shurui = "Hashira", okisa = 1 },
+			},
+			-- 5 段（奥曲輪。二の丸門の線が燃える）: 奥曲輪の 3 拠点のすぐ北の壁に大きな火 3 つ（西と東は炎の形の光る部品と
+			-- 照り返しつき、真ん中は黒い煙の柱）と、二の丸門の櫓。天守の三重目の足もとから太い黒い煙の柱（7 段の天守炎上で炎に替わる）
+			{
+				id = "OkuNinoKabeNishi",
+				dan = "Okukuruwa",
 				tatemono = "KabeNinomaruMon",
 				x = -150,
 				y = 27,
 				z = -156,
-				honoo = 2.2,
-				kemuri = { shurui = "Kuro", okisa = 0.8 },
-			},
-			{
-				id = "NinoKabeHigashi",
-				dan = "Ninomaru",
-				tatemono = "KabeNinomaruMon",
-				x = 170,
-				y = 27,
-				z = -156,
-				honoo = 2.2,
-			},
-			{
-				id = "NinoSumiNishi",
-				dan = "Ninomaru",
-				tatemono = "SumiyaguraNinomaruMonNishi",
-				x = -386,
-				y = 44,
-				z = -155,
 				honoo = 3,
 				akari = true,
-				kemuri = { shurui = "Kuro", okisa = 1 },
+				kata = { takasa = 12, futosa = 2.2 },
 			},
 			{
-				id = "NinoSumiHigashi",
-				dan = "Ninomaru",
-				tatemono = "SumiyaguraNinomaruMonHigashi",
-				x = 386,
-				y = 44,
-				z = -155,
+				id = "OkuNinoKabeNaka",
+				dan = "Okukuruwa",
+				tatemono = "KabeNinomaruMon",
+				x = -50,
+				y = 27,
+				z = -156,
+				honoo = 2.6,
+				kemuri = { shurui = "Hashira", okisa = 1 },
+			},
+			{
+				id = "OkuNinoKabeHigashi",
+				dan = "Okukuruwa",
+				tatemono = "KabeNinomaruMon",
+				x = 70,
+				y = 27,
+				z = -156,
 				honoo = 3,
-				kemuri = { shurui = "Kuro", okisa = 1 },
+				akari = true,
+				kata = { takasa = 12, futosa = 2.2 },
+			},
+			{
+				id = "OkuNinoMonYagura",
+				dan = "Okukuruwa",
+				tatemono = "YaguramonNinomaruMon",
+				x = -24,
+				y = 45,
+				z = -150,
+				honoo = 2.6,
+			},
+			{
+				id = "TenshuKemuri",
+				dan = "Okukuruwa",
+				owari = "Honmaru",
+				tatemono = "Tenshu",
+				x = 114,
+				y = 69,
+				z = -392,
+				kemuri = { shurui = "Hashira", okisa = 2 },
+			},
+			-- 6 段（二の丸。本丸門の線が燃える）: 二の丸の 3 拠点のすぐ北の壁に大きな火 3 つ（西と真ん中は黒い煙の柱、真ん中は
+			-- 炎の形の光る部品と照り返しつき）と、天守へ続く本丸の東の郭の壁。天守の台の上（一重目の足もと）に小さな火（7 段の天守炎上で消える）
+			{
+				id = "NinoHonKabeNishi",
+				dan = "Ninomaru",
+				tatemono = "KabeHonmaruMon",
+				x = -180,
+				y = 27,
+				z = -306,
+				honoo = 3,
+				kemuri = { shurui = "Hashira", okisa = 1 },
+			},
+			{
+				id = "NinoHonKabeNaka",
+				dan = "Ninomaru",
+				tatemono = "KabeHonmaruMon",
+				x = -50,
+				y = 27,
+				z = -306,
+				honoo = 3,
+				akari = true,
+				kemuri = { shurui = "Hashira", okisa = 1 },
+				kata = { takasa = 12, futosa = 2.2 },
+			},
+			{
+				id = "NinoHonKabeHigashi",
+				dan = "Ninomaru",
+				tatemono = "KabeHonmaruMon",
+				x = 80,
+				y = 27,
+				z = -306,
+				honoo = 3,
+			},
+			{
+				id = "NinoHonKuruwaHigashi",
+				dan = "Ninomaru",
+				tatemono = "KabeKuruwaHonmaruHigashi",
+				x = 90,
+				y = 27,
+				z = -340,
+				honoo = 2.4,
+			},
+			{
+				id = "TenshuKobi",
+				dan = "Ninomaru",
+				owari = "Honmaru",
+				tatemono = "Tenshu",
+				x = 100,
+				y = 41,
+				z = -385,
+				honoo = 2.6,
+				akari = true,
+				kata = { takasa = 9, futosa = 1.8 },
 			},
 			-- 7 段（本丸）: 天守炎上。本陣から見える三重目から上（高さ 68 から）の、南（本陣の側）の面と棟に大きな炎 3 つ
 			-- （炎の形の光る部品と照り返しつき。低い画質でも炎に見える）、二重目の西の軒、本丸門の櫓、本丸の郭の壁。
@@ -506,28 +554,102 @@ function ShiroEnjo.kazuOf(teigi: Teigi, bango: number): Kazu
 	return result
 end
 
+-- 煙の粒が見える時間の見積もり（寿命の下限と上限の真ん中の、この割合まで。その先は薄れて空に溶ける）
+ShiroEnjo.KEMURI_MIERU = 0.65
+
+-- 行の煙の粒が見える秒数の見積もり。煙の無い行は nil
+function ShiroEnjo.kemuriByoOf(row: Hi): number?
+	local kemuri = row.kemuri
+	local tsukuri = if kemuri then ShiroEnjo.KEMURI[kemuri.shurui] else nil
+	if not tsukuri then
+		return nil
+	end
+	local jumyo = tsukuri.jumyo or ShiroHonoo.KEMURI_KITEI.jumyo
+	return (jumyo[1] + jumyo[2]) / 2 * ShiroEnjo.KEMURI_MIERU
+end
+
+-- 行の煙の粒の、出てから t 秒後の場所（根もとからのずれ。東・上・南）と太さ（粒の大きさ）の見積もり。速さと寿命は下限と
+-- 上限の真ん中で、真上へ出た粒（ShiroHonoo.kemuri と同じ式: 速さ × 大きさ、加速は kaze）。煙の無い行は nil
+function ShiroEnjo.kemuriIchiOf(row: Hi, t: number): (number?, number, number, number)
+	local kemuri = row.kemuri
+	local tsukuri = if kemuri then ShiroEnjo.KEMURI[kemuri.shurui] else nil
+	if not kemuri or not tsukuri then
+		return nil, 0, 0, 0
+	end
+	local kitei = ShiroHonoo.KEMURI_KITEI
+	local jumyo = tsukuri.jumyo or kitei.jumyo
+	local hayasa = tsukuri.hayasa or kitei.hayasa
+	local okisa = tsukuri.okisa or kitei.okisa
+	local kaze = tsukuri.kaze or kitei.kaze
+	local v = (hayasa[1] + hayasa[2]) / 2 * kemuri.okisa
+	local wari = math.clamp(t / ((jumyo[1] + jumyo[2]) / 2), 0, 1)
+	local futosa = (okisa[1] + (okisa[2] - okisa[1]) * wari) * kemuri.okisa
+	return kaze[1] * t * t / 2, v * t + kaze[2] * t * t / 2, kaze[3] * t * t / 2, futosa
+end
+
+-- 行の煙の頂（見える見積もりの終わり）の高さ（床の上の面から）と、そこまでに南へ流れる距離。煙の無い行は nil
+function ShiroEnjo.kemuriItadakiOf(row: Hi): (number?, number)
+	local byo = ShiroEnjo.kemuriByoOf(row)
+	if not byo then
+		return nil, 0
+	end
+	local _, dy, dz = ShiroEnjo.kemuriIchiOf(row, byo)
+	return row.y + dy, dz
+end
+
 -- 火矢の行の撃つ向き（単位ベクトルの x・y・z。x は東、y は上、z は南）
 function ShiroEnjo.yaMukiOf(row: Ya): (number, number, number)
 	local muki, gyokaku = math.rad(row.muki), math.rad(row.gyokaku)
 	return math.sin(muki) * math.cos(gyokaku), math.sin(gyokaku), -math.cos(muki) * math.cos(gyokaku)
 end
 
--- 区画 kukaku の、段 danId のときに出ている行の ID と数（窓口の DumpDankai。表の無い区画・並びに無い段は nil）
-function ShiroEnjo.dumpOf(kukaku: unknown, danId: unknown): { [string]: any }?
+-- 区画 kukaku の、段 danId のときに出ている行の ID と数（窓口の DumpDankai。表の無い区画・並びに無い段は nil）。
+-- basho は行ごとの場所（表の順。Studio でカメラを向ける先に使う）: x・y・z は区画の中心からの位置と床の上の面からの高さ
+-- （表の値）、dan はその行が出た段の番号、honoo は炎の大きさ、kemuriUe は煙の頂の高さ・kemuriMinami はそこまでに南へ
+-- 流れる距離（見積もり。kemuriItadakiOf）。genten（区画の床の真ん中の上の面のワールド座標）を渡すと、ワールド座標の
+-- wx・wy・wz も付ける
+function ShiroEnjo.dumpOf(
+	kukaku: unknown,
+	danId: unknown,
+	genten: { x: number, y: number, z: number }?
+): { [string]: any }?
 	local teigi = ShiroEnjo.of(kukaku)
 	local bango = if teigi then ShiroEnjo.bangoOf(teigi, danId, 0) else 0
 	if not teigi or bango == 0 then
 		return nil
 	end
-	local hi, ya = {}, {}
+	local hi, ya, basho = {}, {}, {}
 	for _, row in ShiroEnjo.hiOf(teigi, bango) do
 		table.insert(hi, row.id)
+		local itadaki, minami = ShiroEnjo.kemuriItadakiOf(row)
+		table.insert(basho, {
+			id = row.id,
+			dan = ShiroEnjo.danBangoOf(teigi, row.dan),
+			x = row.x,
+			y = row.y,
+			z = row.z,
+			wx = if genten then genten.x + row.x else nil,
+			wy = if genten then genten.y + row.y else nil,
+			wz = if genten then genten.z + row.z else nil,
+			honoo = row.honoo,
+			kemuriUe = if itadaki then math.round(itadaki) else nil,
+			kemuriMinami = if itadaki then math.round(minami) else nil,
+		})
 	end
 	for _, row in ShiroEnjo.yaOf(teigi, bango) do
 		table.insert(ya, row.id)
 	end
 	local kazu = ShiroEnjo.kazuOf(teigi, bango)
-	return { bango = bango, hi = hi, ya = ya, honoo = kazu.honoo, akari = kazu.akari, kemuri = kazu.kemuri }
+	return {
+		bango = bango,
+		hi = hi,
+		ya = ya,
+		honoo = kazu.honoo,
+		akari = kazu.akari,
+		kemuri = kazu.kemuri,
+		kata = kazu.kata,
+		basho = basho,
+	}
 end
 
 -- 表の誤りを、日本語の文で返す（無ければ空）。段の ID が段の並びにあるか、owari が dan より後か、ID が重ならないか、

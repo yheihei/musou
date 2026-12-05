@@ -13,6 +13,7 @@ local MichiShoheki = require("./MichiShoheki")
 local Mon = require("./Mon")
 local Okiba = require("./Okiba")
 local OkimonoMitame = require("./OkimonoMitame")
+local ShiroEnjo = require("./ShiroEnjo")
 local Wana = require("./Wana")
 local testkit = require("@testkit")
 
@@ -859,7 +860,18 @@ test(
 
 -- 見通しを遮る箱（向きのある水平の四角と、下の端・上の端の高さ）: 道の障壁の壁（柵は上の端 19、岩壁は 21.25 まで）、天守の
 -- ほかの城の部品（外接の箱。屋根のくさびも箱で数えるので、実際より少し広く遮る）、閉じた門の扉
-type Saegiri = { x: number, z: number, ux: number, uz: number, hu: number, hv: number, y0: number, y1: number }
+type Saegiri = {
+	x: number,
+	z: number,
+	ux: number,
+	uz: number,
+	hu: number,
+	hv: number,
+	y0: number,
+	y1: number,
+	-- 城の部品のまとまりの名前（道の障壁の壁と門の扉は nil）
+	group: string?,
+}
 
 local function saegiriOf(): { Saegiri }
 	local result: { Saegiri } = {}
@@ -887,6 +899,7 @@ local function saegiriOf(): { Saegiri }
 				hv = (z1 - z0) / 2,
 				y0 = shita(buhin),
 				y1 = ue(buhin),
+				group = buhin.group,
 			})
 		end
 	end
@@ -905,7 +918,7 @@ local function saegiriOf(): { Saegiri }
 	return result
 end
 
--- 目 (ex, ey, ez) から点 (tx, ty, tz) への線分が、遮る箱のどれかを通るか
+-- 目 (ex, ey, ez) から点 (tx, ty, tz) への線分が、遮る箱のどれかを通るか。nozoku は数えないまとまり（点の載っている建物）
 local function saegiru(
 	saegiri: { Saegiri },
 	ex: number,
@@ -913,10 +926,14 @@ local function saegiru(
 	ez: number,
 	tx: number,
 	ty: number,
-	tz: number
+	tz: number,
+	nozoku: string?
 ): boolean
 	local dx, dy, dz = tx - ex, ty - ey, tz - ez
 	for _, o in saegiri do
+		if nozoku and o.group == nozoku then
+			continue
+		end
 		local px, pz = ex - o.x, ez - o.z
 		local s0, s1 = 0, 0.999
 		local soto = false
@@ -1437,5 +1454,218 @@ test(
 		end
 		-- 伊賀3 は、3 段の大手門の衝車と 6 段の二の丸門の衝車（#344）
 		expect(mita).toBe(2)
+	end
+)
+
+-- 段で燃え広がる城の炎（#348。表は ShiroEnjo.luau）の行 row が、通常のカメラ k の画に入る点の数（炎, 煙）。
+-- - 炎は、根もとの 1 上から炎の高さ（大きさの 4 倍か、炎の形の光る部品の高さ）まで 1 おきの点。煙は、粒が出てから 0.25 秒おきの
+--   場所（見える見積もりの終わりまで。南へ流れる。ShiroEnjo.kemuriIchiOf）
+-- - 数えるのは、画の中にあり、HUD の四角（拠点の札は fuda のときだけ）にかからず、手前の柵・岩壁・城の部品・閉じた門の扉に
+--   遮られない点（行の載っている建物は数えない。天守は saegiriOf に入っていない）
+local function enjoMieruOf(saegiri: { Saegiri }, k: Kamera, row: ShiroEnjo.Hi, fuda: boolean): (number, number)
+	local function mieru(x: number, y: number, z: number): boolean
+		local sx, sy, oku = gamenOf(k, x, y, z)
+		if oku <= 1 or sx < 0 or sx > GAMEN_W or sy < 0 or sy > GAMEN_H then
+			return false
+		end
+		for name, shikaku in HUD do
+			if
+				(name ~= "Fuda" or fuda)
+				and sx >= shikaku[1]
+				and sx <= shikaku[2]
+				and sy >= shikaku[3]
+				and sy <= shikaku[4]
+			then
+				return false
+			end
+		end
+		return not saegiru(saegiri, k.x, k.y, k.z, x, y, z, row.tatemono)
+	end
+	local honoo, kemuri = 0, 0
+	if row.honoo then
+		local takasa = math.max(4 * row.honoo, if row.kata then row.kata.takasa else 0)
+		for y = 1, math.floor(takasa) do
+			if mieru(row.x, row.y + y, row.z) then
+				honoo += 1
+			end
+		end
+	end
+	local byo = ShiroEnjo.kemuriByoOf(row)
+	if byo then
+		local t = 0.25
+		while t <= byo do
+			local dx, dy, dz = ShiroEnjo.kemuriIchiOf(row, t)
+			if dx and mieru(row.x + dx, row.y + dy, row.z + dz) then
+				kemuri += 1
+			end
+			t += 0.25
+		end
+	end
+	return honoo, kemuri
+end
+
+test(
+	"段で燃える城の火と煙は、その段で戦う場所から北を向いた通常のカメラ（俯角 13 度と 15 度）の画に入る: 3 段は兵器のそば、4 段は三の丸の曲輪、5 段は奥曲輪、6 段は二の丸。その段で出た行が、HUD の外・手前の柵と壁の上に見える（#348 の PM判断 2026-12-06）",
+	function()
+		local teigi = ShiroEnjo.of(STAGE) :: ShiroEnjo.Teigi
+		local saegiri = saegiriOf()
+		local kyoten = mejirushi.kyoten
+		local shoshaX, shoshaZ = goeiIchiOf("Shosha")
+		local tosekikiX, tosekikiZ = goeiIchiOf("Tosekiki")
+		expect({ maru(shoshaX), maru(shoshaZ) }).toEqual({ 0, 137 })
+		expect(maru(tosekikiX) < -244 and maru(tosekikiZ) > 110 and maru(tosekikiZ) < 135).toBe(true)
+		local hiyadai = Heiki.get(STAGE, "Hiyadai") :: Heiki.Teigi
+		expect({ hiyadai.x, hiyadai.z }).toEqual({ 312, 200 })
+		-- 段の番号・立つ所（x, z）・その画に入る、その段で出た行（炎か煙の点が 2 つ以上）。真ん中の行は Studio で撮る所
+		-- （docs/map/iga-3.md の「景色と燃える城」）
+		local basho: { { bango: number, x: number, z: number, hi: { string } } } = {
+			-- 3 段: 火矢台のそば（東の沢の拠点の中。火矢台から 23）・衝車を護衛する隊が止まる所・投石機を護衛する隊が止まる所
+			{ bango = 3, x = 300, z = 180, hi = { "KojoKemuriHigashi", "KojoSuiMonYagura", "KojoSuiMonKabe" } },
+			{ bango = 3, x = shoshaX, z = shoshaZ, hi = { "KojoKemuriNaka" } },
+			{ bango = 3, x = tosekikiX, z = tosekikiZ, hi = { "KojoKemuriNishi" } },
+			-- 4 段: 西曲輪（西寄り）と、三の丸の 3 曲輪の中心
+			{ bango = 4, x = -240, z = -30, hi = { "SannomaruNinoKabeNishi", "SannomaruNinoKabeNaka" } },
+			{ bango = 4, x = kyoten.NishiKuruwa.x, z = kyoten.NishiKuruwa.z, hi = { "SannomaruNinoKabeNishi" } },
+			{ bango = 4, x = kyoten.OteKuruwa.x, z = kyoten.OteKuruwa.z, hi = { "SannomaruNinoKabeNaka" } },
+			{ bango = 4, x = kyoten.HigashiKuruwa.x, z = kyoten.HigashiKuruwa.z, hi = { "SannomaruNinoKabeHigashi" } },
+			-- 5 段: 中の櫓台（南寄り。天守の煙も入る）と、奥曲輪の 3 拠点の中心
+			{ bango = 5, x = 10, z = -60, hi = { "OkuNinoKabeNaka", "OkuNinoKabeHigashi", "TenshuKemuri" } },
+			{ bango = 5, x = kyoten.OkuNishi.x, z = kyoten.OkuNishi.z, hi = { "OkuNinoKabeNishi", "OkuNinoKabeNaka" } },
+			{ bango = 5, x = kyoten.OkuNaka.x, z = kyoten.OkuNaka.z, hi = { "OkuNinoKabeNaka", "OkuNinoKabeHigashi" } },
+			{ bango = 5, x = kyoten.OkuHigashi.x, z = kyoten.OkuHigashi.z, hi = { "OkuNinoKabeHigashi" } },
+			-- 6 段: 二の丸（南寄り。天守の小さな火も入る）と、二の丸の 3 拠点の中心
+			{ bango = 6, x = 10, z = -205, hi = { "NinoHonKabeNaka", "NinoHonKabeHigashi", "TenshuKobi" } },
+			{ bango = 6, x = kyoten.Ninomaru.x, z = kyoten.Ninomaru.z, hi = { "NinoHonKabeNaka", "TenshuKobi" } },
+			{ bango = 6, x = kyoten.NinoNishi.x, z = kyoten.NinoNishi.z, hi = { "NinoHonKabeNishi" } },
+			{ bango = 6, x = kyoten.NinoHigashi.x, z = kyoten.NinoHigashi.z, hi = { "NinoHonKabeHigashi" } },
+		}
+		local mita: { [number]: number } = {}
+		for _, item in basho do
+			mita[item.bango] = (mita[item.bango] or 0) + 1
+			-- 立つ所は通れる範囲の中（柵から 4 以上）
+			expect(MichiShoheki.contains(hani, item.x, item.z, -4)).toBe(true)
+			local fuda = false
+			for _, k in kyoten :: { [string]: any } do
+				fuda = fuda or (math.abs(item.x - k.x) <= k.sizeX / 2 and math.abs(item.z - k.z) <= k.sizeZ / 2)
+			end
+			local gyo: { [string]: ShiroEnjo.Hi } = {}
+			for _, row in ShiroEnjo.hiOf(teigi, item.bango) do
+				gyo[row.id] = row
+			end
+			for _, id in item.hi do
+				local row = gyo[id]
+				assert(row, `{item.bango} 段に行 {id} が出ていない`)
+				-- その段で出た行（前の段から燃えている行では、段の進みが画に出ない）
+				expect(ShiroEnjo.danBangoOf(teigi, row.dan)).toBe(item.bango)
+				for _, fukaku in FUKAKU do
+					local honoo, kemuri = enjoMieruOf(saegiri, kameraOf(item.x, item.z, fukaku), row, fuda)
+					if honoo + kemuri < 2 then
+						error(
+							`{item.bango} 段の ({item.x}, {item.z}) から、俯角 {fukaku} 度で {id} が見えない（炎 {honoo}・煙 {kemuri}）`
+						)
+					end
+				end
+			end
+		end
+		expect(mita).toEqual({ [3] = 3, [4] = 4, [5] = 4, [6] = 4 })
+		-- 動かす前の場所（破った後ろの線。4 段の大手門の櫓の火は大手曲輪の南、5 段の外の線の隅櫓は奥曲輪の南）は、
+		-- 北を向いたカメラの後ろで、画に入らなかった
+		local k = kameraOf(kyoten.OteKuruwa.x, kyoten.OteKuruwa.z, 13)
+		local _, _, oku = gamenOf(k, -24, 45, 64)
+		expect(oku < 0).toBe(true)
+		-- 4 段に出る門の櫓の火（振り返ると見える北の端）は、今も北を向いた画には入らない
+		for _, row in ShiroEnjo.hiOf(teigi, 4) do
+			if row.id == "SannomaruOteYagura" or row.id == "SannomaruKarameteYagura" then
+				expect(row.z < 65).toBe(true)
+				local honoo, kemuri = enjoMieruOf(saegiri, k, row, true)
+				expect(honoo + kemuri).toBe(0)
+			end
+		end
+	end
+)
+
+-- 行 row の煙の粒（出てから 0.25 秒おきの場所と太さ。ShiroEnjo.kemuriIchiOf）が、目 (ex, ME, ez) から的 (tx, ty, tz) への
+-- 見通しの線に、粒の半分の太さ + Iga3Shiro.MITOSHI_YOYU より近づくか
+local function kemuriKakaru(
+	row: ShiroEnjo.Hi,
+	me: number,
+	ex: number,
+	ez: number,
+	tx: number,
+	ty: number,
+	tz: number
+): boolean
+	local byo = ShiroEnjo.kemuriByoOf(row)
+	local t = 0.25
+	while byo and t <= byo do
+		local dx, dy, dz, futosa = ShiroEnjo.kemuriIchiOf(row, t)
+		local s = (row.z + dz - ez) / (tz - ez)
+		if dx and s > 0 and s < 1 then
+			local hankei = futosa / 2 + Iga3Shiro.MITOSHI_YOYU
+			local lx, ly = ex + (tx - ex) * s, me + (ty - me) * s
+			if math.abs(row.x + dx - lx) < hankei and math.abs(row.y + dy - ly) < hankei then
+				return true
+			end
+		end
+		t += 0.25
+	end
+	return false
+end
+
+test(
+	"段で燃える城の煙（土煙と天守の行のほか）は、本陣の 1 番・2 番の出撃地点と真ん中から、天守の三重目から上の南の面への見通しにかからない（7 段の天守炎上を本陣から見せる。#283・#348）",
+	function()
+		local ME = 5
+		local teigi = ShiroEnjo.of(STAGE) :: ShiroEnjo.Teigi
+		local chiten = mejirushi.shutsugekiChiten :: { Haichi.ShutsugekiIchi }
+		local honjin = mejirushi.kyoten.RengoJin
+		local me = { { chiten[1].x, chiten[1].z }, { chiten[2].x, chiten[2].z }, { honjin.x, chiten[1].z } }
+		-- 的: 三重目・四重目・五重目の南の面の、東西の端と真ん中 × 下の端と上の端
+		local mato: { { number } } = {}
+		for _, buhin in list do
+			if buhin.group == "Tenshu" and (buhin.name == "Kai3" or buhin.name == "Kai4" or buhin.name == "Kai5") then
+				local x0, x1, _, z1 = Iga3Shiro.hakoOf(buhin)
+				for _, x in { x0, (x0 + x1) / 2, x1 } do
+					for _, y in { shita(buhin), ue(buhin) } do
+						table.insert(mato, { x, y, z1 })
+					end
+				end
+			end
+		end
+		expect(#mato).toBe(18)
+		local function kakaru(row: ShiroEnjo.Hi): boolean
+			for _, m in me do
+				for _, ten in mato do
+					if kemuriKakaru(row, ME, m[1], m[2], ten[1], ten[2], ten[3]) then
+						return true
+					end
+				end
+			end
+			return false
+		end
+		local mita = 0
+		for _, row in teigi.hi do
+			if row.kemuri and row.kemuri.shurui ~= "Tsuchi" and row.tatemono ~= "Tenshu" then
+				mita += 1
+				if kakaru(row) then
+					error(`{row.id} の煙が、本陣から天守への見通しにかかる`)
+				end
+			end
+		end
+		expect(mita).toBe(12)
+		-- 見通しの下の壁の火（二の丸門の線の x 70・本丸門の線の x 80）に煙の柱を付けると、かかる（だから付けていない）
+		for _, id in { "OkuNinoKabeHigashi", "NinoHonKabeHigashi" } do
+			local moto: ShiroEnjo.Hi? = nil
+			for _, row in teigi.hi do
+				if row.id == id then
+					moto = row
+				end
+			end
+			assert(moto, `行 {id} が無い`)
+			expect(moto.kemuri).toBe(nil)
+			local tameshi = table.clone(moto)
+			tameshi.kemuri = { shurui = "Hashira", okisa = 1 }
+			expect(kakaru(tameshi)).toBe(true)
+		end
 	end
 )

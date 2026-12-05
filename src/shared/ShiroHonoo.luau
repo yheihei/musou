@@ -43,6 +43,18 @@ export type Kemuri = {
 	hirogari: number?,
 }
 
+-- 煙の作りの省いた欄の値（黒い煙。伊賀2 の天守の炎上と同じ値。#348 で、煙の届く高さを見積もる ShiroEnjo.luau も読む）
+ShiroHonoo.KEMURI_KITEI = {
+	iro = { 62, 58, 56 },
+	rate = 2.4,
+	jumyo = { 10, 16 },
+	hayasa = { 7, 11 },
+	okisa = { 9, 44 },
+	toumei = 0.45,
+	kaze = { 0, 0.6, 3.2 },
+	hirogari = 8,
+}
+
 -- 空を飛ぶ火矢の作り（当たりなし。遠景）。rate は 1 秒に飛ぶ本数、hayasa は速さの下限と上限、ochiru は下向きの加速、
 -- jumyo は消えるまでの秒の下限と上限、okisa は粒の大きさ、hirogari は向きの広がり（度）
 export type Ya = {
@@ -151,15 +163,16 @@ end
 -- 煙（伊賀1 の kemuriOf と同じ作り。s は大きさ）を part に付ける。opt を省くと今までの黒い煙
 function ShiroHonoo.kemuri(api: Api, part: any, s: number, opt: Kemuri?)
 	local o: Kemuri = opt or {}
-	local jumyo = o.jumyo or { 10, 16 }
-	local hayasa = o.hayasa or { 7, 11 }
-	local okisa = o.okisa or { 9, 44 }
-	local kaze = o.kaze or { 0, 0.6, 3.2 }
-	local hirogari = o.hirogari or 8
+	local kitei = ShiroHonoo.KEMURI_KITEI
+	local jumyo = o.jumyo or kitei.jumyo
+	local hayasa = o.hayasa or kitei.hayasa
+	local okisa = o.okisa or kitei.okisa
+	local kaze = o.kaze or kitei.kaze
+	local hirogari = o.hirogari or kitei.hirogari
 	local kemuri = api.Instance.new("ParticleEmitter")
 	kemuri.Name = "Kemuri"
 	kemuri.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	kemuri.Rate = o.rate or 2.4
+	kemuri.Rate = o.rate or kitei.rate
 	kemuri.Lifetime = api.NumberRange.new(jumyo[1], jumyo[2])
 	kemuri.Speed = api.NumberRange.new(hayasa[1] * s, hayasa[2] * s)
 	kemuri.SpreadAngle = api.Vector2.new(hirogari, hirogari)
@@ -167,10 +180,10 @@ function ShiroHonoo.kemuri(api: Api, part: any, s: number, opt: Kemuri?)
 	kemuri.Size = seq(api, okisa[1] * s, okisa[2] * s)
 	kemuri.Transparency = api.NumberSequence.new({
 		api.NumberSequenceKeypoint.new(0, 1),
-		api.NumberSequenceKeypoint.new(0.08, o.toumei or 0.45),
+		api.NumberSequenceKeypoint.new(0.08, o.toumei or kitei.toumei),
 		api.NumberSequenceKeypoint.new(1, 1),
 	})
-	kemuri.Color = api.ColorSequence.new(rgb(api, o.iro or { 62, 58, 56 }))
+	kemuri.Color = api.ColorSequence.new(rgb(api, o.iro or kitei.iro))
 	kemuri.LightInfluence = 1
 	kemuri.Rotation = api.NumberRange.new(0, 360)
 	kemuri.RotSpeed = api.NumberRange.new(-15, 15)

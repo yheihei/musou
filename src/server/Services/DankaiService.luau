@@ -432,7 +432,17 @@ end
 -- ステージ stageId の区画の、段 dan で燃えている城の場所（窓口の DumpDankai。#348）。表の無い区画・段の無い間は nil
 local function enjoOf(stageId: string, dan: Dankai.Dan?): { [string]: any }?
 	local stage = Stages.get(stageId)
-	return if stage and dan then ShiroEnjo.dumpOf(stage.kukaku, dan.id) else nil
+	if not stage or not dan then
+		return nil
+	end
+	-- 行ごとの場所にワールド座標も付ける（原点は、画面の描き手と同じ区画の床の真ん中の上の面）
+	local stages = workspace:FindFirstChild("Stages")
+	local model = if stages then stages:FindFirstChild(stage.kukaku) else nil
+	local yuka = if model then model:FindFirstChild("Floor") else nil
+	local genten = if yuka and yuka:IsA("BasePart")
+		then { x = yuka.Position.X, y = yuka.Position.Y + yuka.Size.Y / 2, z = yuka.Position.Z }
+		else nil
+	return ShiroEnjo.dumpOf(stage.kukaku, dan.id, genten)
 end
 
 local function registerDebugCommands()
@@ -443,7 +453,8 @@ local function registerDebugCommands()
 			.. "今の段が、済む時にまだ発動していない窮地を発動させる段か（kyuchiOkosu。#343。済んだ時は記録に KyuchiOkosu）・"
 			.. "区画の景色が今の段で向かう進みと時刻（keshiki。#341。段で進む区画だけ。画面の今の値はクライアントの Lighting の"
 			.. " Attribute の KeshikiSusumi）・"
-			.. "今の段で燃えている城の場所（enjo。#348。表のある区画だけ。画面に置いた数はクライアントの workspace.ShiroEnjo の"
+			.. "今の段で燃えている城の場所（enjo。#348。表のある区画だけ。basho は行ごとの場所で、x・y・z は区画の中心から、"
+			.. "wx・wy・wz はワールド座標、kemuriUe は煙の頂の高さ。画面に置いた数はクライアントの workspace.ShiroEnjo の"
 			.. " Attribute）・"
 			.. "済んだ段と送った目標の記録・到達の段の拠点と各メンバーの距離を JSON で返す",
 		function()
@@ -503,8 +514,8 @@ local function registerDebugCommands()
 				kyuchiOkosu = dan ~= nil and dan.kyuchiOkosu == true,
 				-- 区画の景色が今の段で向かう進み（#341。段で進む区画だけ。全部済んだ後は最後の段の値を画面が持つので出さない）
 				keshiki = keshikiOf(current.stageId, dan),
-				-- 今の段で燃えている城の場所（#348。表 ShiroEnjo.luau の行の ID と、炎・照り返し・煙の数。表のある区画だけ。
-				-- 画面に置いた数は、クライアントの workspace.ShiroEnjo の Attribute）
+				-- 今の段で燃えている城の場所（#348。表 ShiroEnjo.luau の行の ID と、炎・照り返し・煙・炎の形の数、行ごとの場所
+				-- basho。表のある区画だけ。画面に置いた数は、クライアントの workspace.ShiroEnjo の Attribute）
 				enjo = enjoOf(current.stageId, dan),
 				taisho = Dankai.taishoListOf(current),
 				torikaesu = torikaesuOf(dan),
