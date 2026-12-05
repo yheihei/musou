@@ -88,10 +88,9 @@ test(
 		expect(teigi.ue).toBe(true)
 		expect(Aura.obiHayasaOf(teigi) < 0).toBe(true)
 		expect(Aura.tsubuKasokuOf(teigi) > 0).toBe(true)
-		-- 兵站切断より速く流れ、濃く、明るい
+		-- 兵站切断より速く流れ、濃く、明るい（粒の数は比べない。#363 で 32 → 16 に減らし、兵站切断の 18 より少ない）
 		expect(teigi.obiHayasa > setsudan.obiHayasa).toBe(true)
 		expect(teigi.obiHikari > setsudan.obiHikari).toBe(true)
-		expect(teigi.tsubuRate > setsudan.tsubuRate).toBe(true)
 		local function saishoTomei(oresen: { { number } }): number
 			local saisho = 1
 			for _, ten in oresen do
@@ -104,6 +103,9 @@ test(
 		for _, value in teigi.hikariIro do
 			expect(value >= 230).toBe(true)
 		end
+		-- 体の塗りはごく薄く、縁取りは残す（#363。前の塗り 0.55 は、そばに来た体が白い影になり顔と衣装が読めなかった）
+		expect(teigi.hikariTomei >= 0.9 and teigi.hikariTomei <= 1).toBe(true)
+		expect(teigi.fuchiTomei).toBe(0)
 		local aka, midori, ao = teigi.fuchiIro[1], teigi.fuchiIro[2], teigi.fuchiIro[3]
 		expect(midori >= 180 and ao >= 180 and aka <= 110).toBe(true)
 		expect(math.abs(midori - ao) <= 30).toBe(true)
@@ -168,11 +170,11 @@ test(
 		local akari = teigi.akari :: Config.AuraAkari
 		expect(#teigi.obiKasane >= 2).toBe(true)
 		-- 強敵の帯は、透明度の折れ線の点（主役 7 点）が読まれる数に分ける（1 だと上端と下端の値だけになり、頭の上の
-		-- 柱が出ない。2026-12-05 の Studio の画）。明るさは 1 より上で、上げすぎない
+		-- 柱が出ない。2026-12-05 の Studio の画）。明るさは 1 より上で、上げすぎない（#363 で 3 → 1.75。上限は 2）
 		expect(teigi.obiBunkatsu >= 10).toBe(true)
 		expect(teigi.obiBunkatsu <= 20).toBe(true)
 		expect(teigi.obiAkarusa > 1).toBe(true)
-		expect(teigi.obiAkarusa <= 4).toBe(true)
+		expect(teigi.obiAkarusa <= 2).toBe(true)
 		expect(wa ~= nil).toBe(true)
 		expect(akari ~= nil).toBe(true)
 
@@ -198,11 +200,22 @@ test(
 			end
 			expect(saisho <= 0.15).toBe(true)
 			expect(saishoWari < atamaWari).toBe(true)
-			-- 体の間は兵站切断（0.6）より濃いが、塗りつぶさない（体の動きと予兆を読ませる）
+			-- 体の間は薄い（#363。透明度 0.75 以上で、消し切らない。顔・衣装・刃の動きと予兆を読ませる。前は 0.3〜0.6）
 			for _, wari in { 0.6, 0.75, 0.9 } do
 				local tomei = tomeiAt(oresen, wari)
-				expect(tomei < 0.6 and tomei >= 0.3).toBe(true)
+				expect(tomei >= 0.75 and tomei < 1).toBe(true)
 			end
+			-- 帯が読まれるのは分けた点だけ（Beam.Segments）。目の高さ（0.6）から足元までの点も同じ薄さで、頭頂（0.5）の
+			-- 点も柱の濃さを残さない。足元を体の間より濃くしない
+			for ten = 0, teigi.obiBunkatsu do
+				local wari = ten / teigi.obiBunkatsu
+				if wari >= 0.6 then
+					expect(tomeiAt(oresen, wari) >= 0.75).toBe(true)
+				elseif wari >= atamaWari then
+					expect(tomeiAt(oresen, wari) >= 0.6).toBe(true)
+				end
+			end
+			expect(tomeiAt(oresen, 1) >= tomeiAt(oresen, 0.9)).toBe(true)
 			-- 上端では消える
 			expect(tomeiAt(oresen, 0)).toBe(1)
 		end
@@ -221,6 +234,10 @@ test(
 			expect(kasane.Moyo ~= teigi.obiMoyo).toBe(true)
 			expect(Aura.nagareOf(teigi, kasane.Hayasa)).toBe(-kasane.Hayasa)
 			expect(tomeiAt(kasane.Tomei, 0)).toBe(1)
+			-- 重ねる帯も体の間は主の帯より薄い（#363。体の上に光の幕を掛けない）
+			for _, wari in { 0.6, 0.75, 0.9 } do
+				expect(tomeiAt(kasane.Tomei, wari) >= tomeiAt(teigi.obiTomeiShuyaku, wari)).toBe(true)
+			end
 			if index < #teigi.obiKasane then
 				expect(kasane.HabaShita > shin.HabaShita).toBe(true)
 				-- 芯でない帯は浅葱
@@ -230,8 +247,11 @@ test(
 		for _, value in shin.Iro do
 			expect(value >= 230).toBe(true)
 		end
-		-- 芯は体の間では薄い（顔と体を白く塗りつぶさない）
-		expect(tomeiAt(shin.Tomei, 0.75) >= 0.7).toBe(true)
+		-- 芯は体の間ではほぼ消す（顔と体を白く塗りつぶさない。#363 で 0.95 以上。前は 0.7 以上）。頭の上の柱には残す
+		for _, wari in { 0.6, 0.75, 0.9 } do
+			expect(tomeiAt(shin.Tomei, wari) >= 0.95).toBe(true)
+		end
+		expect(tomeiAt(shin.Tomei, 0.4) <= 0.3).toBe(true)
 		-- 落ちる種類なら正（向きは種類の Muki）
 		expect(Aura.nagareOf(setsudan, 2)).toBe(2)
 
@@ -250,14 +270,16 @@ test(
 			expect(waKei.uchi > 0 and waKei.uchi < waKei.soto).toBe(true)
 		end
 
-		-- 明かり: 浅葱（赤が弱い）。体の中心から足元（3）と隣の下忍に届き、戦場を塗りつぶさない距離
+		-- 明かり: 浅葱（赤が弱い）。体の中心から足元（3）に届き、そばに来ても画面を浅葱に寄せない弱さと距離（#363。
+		-- 前は明るさ 4・届く 18。仮の値を Studio の画で詰められるよう、幅で見る）
 		expect(akari.Iro[1] < akari.Iro[2] and akari.Iro[1] < akari.Iro[3]).toBe(true)
-		expect(akari.Akarusa >= 1 and akari.Akarusa <= 8).toBe(true)
-		expect(akari.Todoku >= 10 and akari.Todoku <= 30).toBe(true)
+		expect(akari.Akarusa >= 0.5 and akari.Akarusa <= 2).toBe(true)
+		expect(akari.Todoku >= 6 and akari.Todoku <= 14).toBe(true)
 
-		-- 粒の数は前の上限のまま
-		expect(teigi.tsubuRate).toBe(32)
+		-- 粒は減らした（#363。32 → 16、光り方 0.9 → 0.5）。低い画質と重い端末の数は前のまま
+		expect(teigi.tsubuRate).toBe(16)
 		expect(teigi.tsubuRateHikui).toBe(12)
+		expect(teigi.tsubuHikari).toBe(0.5)
 	end
 )
 
