@@ -284,7 +284,9 @@ test(
 			-- 借りる。型紙を組めていない時の体は 5 人とも甲賀の下忍
 			expect(Stages.karadaOf(STAGE_ID)[id]).toBe(JIBUN_NO_KARADA[id])
 			expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe("GeninKoga")
-			expect(TaihiSerifu.kumiNameOf(id)).toBe("Koga")
+			-- 於兎・宇迦・コンガ（大手番）は人物の組、名の無い搦手番・水門番は名の無い甲賀の上忍の組（#324）
+			local KUMI = { KariOto = "Oto", KariUka = "Uka", KariKogaBan2 = "Konga" }
+			expect(TaihiSerifu.kumiNameOf(id)).toBe(KUMI[id] or "Koga")
 		end
 		expect(machi).toBe(5)
 		-- 門の前の将 3 人は攻略の部隊（伊賀2 の追手と同じ出し方）。2 段の於兎・宇迦は、出た拠点（竹林・沢）を守る防衛の
@@ -1588,6 +1590,56 @@ test(
 		local byId = Config.Kyoten.StageTaikyu.Iga3.Tekigun.ById :: { [string]: number }
 		for id in byId do
 			expect(mejirushi.kyoten[id] ~= nil).toBe(true)
+		end
+	end
+)
+
+test(
+	"甲賀の敵将 5 人（於兎・宇迦・おえん・コンガ・イズナ）は、出る時・一時退避・最終離脱に人物ごとの固有の台詞を持つ。名の無い搦手番・水門番は名の無い甲賀の上忍の組のまま（#324）",
+	function()
+		local SenkyoSerifu = require("./SenkyoSerifu")
+		local HITO = {
+			KariOto = { kumi = "Oto", deru = "Iga3OtoDeru" },
+			KariUka = { kumi = "Uka", deru = "Iga3UkaDeru" },
+			KariOen = { kumi = "Oen", deru = "Iga3OenDeru" },
+			KariKogaBan2 = { kumi = "Konga", deru = "Iga3KongaDeru" },
+			KariKogaBan4 = { kumi = "Izuna", deru = "Iga3IzunaDeru" },
+		}
+		-- 文は人物の組ごとに別（同じ文が 2 人から出ない）。再起しないので、戻ると約束する文は無い
+		local mita: { [string]: string } = {}
+		for id, hito in HITO do
+			expect(TaihiSerifu.kumiNameOf(id, nil, STAGE_ID)).toBe(hito.kumi)
+			local kumi = TaihiSerifu.kumi[hito.kumi]
+			expect(#kumi.taihi >= 1 and #kumi.saigo >= 1).toBe(true)
+			for _, list in { kumi.taihi, kumi.saigo } do
+				for _, line in list do
+					local text = Serifu.textOf(line.id) :: string
+					expect(mita[text]).toBe(nil)
+					mita[text] = id
+					expect(line.modoru).toBe(nil)
+				end
+			end
+			-- 出る時の一言は本人が言う。顔の画がある
+			local deru = Serifu.textOf(hito.deru) :: string
+			expect(mita[deru]).toBe(nil)
+			mita[deru] = id
+			local gyo = SenkyoSerifu.pick(
+				SenkyoSerifu.entriesOf(STAGE_ID),
+				{ kikkake = "Shutsugen", jonin = id } :: any,
+				{},
+				{}
+			)
+			expect(#gyo).toBe(1)
+			expect({ gyo[1].id, gyo[1].speaker } :: { any }).toEqual({ hito.deru, id })
+		end
+		-- 名の無い上忍の文は人物の組と重ならず、今までどおり
+		for _, id in { "KariKogaBan1", "KariKogaBan3" } do
+			expect(TaihiSerifu.kumiNameOf(id, nil, STAGE_ID)).toBe("Koga")
+		end
+		expect(Serifu.textOf("TaihiKoga1")).toBe("ここは退く。城は渡さぬ")
+		expect(Serifu.textOf("SaigoKoga1")).toBe("兵が尽きたか…。甲賀の城へ下がる")
+		for _, id in { "TaihiKoga1", "TaihiKoga2", "SaigoKoga1" } do
+			expect(mita[Serifu.textOf(id) :: string]).toBe(nil)
 		end
 	end
 )

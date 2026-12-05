@@ -126,6 +126,12 @@ local definitions: { [string]: string } = {
 	Iga3HataraitaShosha = "大手門、破ったぞ！ 続け！",
 	Iga3HataraitaHiyadai = "兵糧庫が燃えてるぜ、兄者！ 水門も割ってやる！",
 	Iga3Kowasareta = "兵器をやられたか…。出し直す、次は守り抜け！",
+	-- 甲賀の敵将 5 人が姿を現した時の本人の一言（#324。岩爺の命で、不本意ながら戦っている。開発の仮の文）
+	Iga3OtoDeru = "頭領の命だから…ごめんね、竹林は通せないの",
+	Iga3UkaDeru = "岩爺様のご命令…。燃やしたくなど、ないのだけれど",
+	Iga3OenDeru = "糸を張れと言われたから張るだけ。恨まないでね",
+	Iga3KongaDeru = "頭領の命とあらば拳を振るう。…気は進まんがな",
+	Iga3IzunaDeru = "ここで止めろと言われたの。…行くよ、管狐たち",
 	Iga3GanziDeru1 = "お父様！ 目を覚まして！",
 	Iga3GanziDeru2 = "目が虚ろなままだ。倒して止めるしかない！",
 	Iga3GanziTaoreru = "…ここは…。令、結…何をしておった…",
@@ -214,6 +220,29 @@ local definitions: { [string]: string } = {
 	TaihiKoga1 = "ここは退く。城は渡さぬ",
 	TaihiKoga2 = "立て直して、また来る",
 	SaigoKoga1 = "兵が尽きたか…。甲賀の城へ下がる",
+	-- 伊賀3 の甲賀の敵将 5 人の人物の組（#324 の本人の依頼 2026-12-05「岩爺と咲耶以外は操られておらず、岩爺の指示に従って
+	-- 不本意ながら戦に参加してる体で」「一時たいひや撃破されたときの…セリフ、固有のものになおしてね」。開発の仮の文）。
+	-- 5 人は再起しないので、戻ると約束する文は置かない（将が倒れて兵が残る間が一時退避、兵も尽きたら最終離脱）。
+	-- NINJAMCP の公式設定から: 於兎 #006 は兎の口寄せで宇迦のライバル、宇迦 #015 は狐を使役しイズナの妹、おえん #036 は
+	-- 実家が雑賀で甲賀へ修行に来ている、コンガ #030 は拳と影分身で甲賀のくのいちの指導役、イズナ #037 は飯綱の法で宇迦の姉。
+	-- 口調と一人称は公式設定に無いので開発の案
+	TaihiOto1 = "もう…こんな戦、したくなかったのに",
+	TaihiOto2 = "兎たち、下がって…！ これ以上は無理よ",
+	SaigoOto1 = "負けたなんて…宇迦には、内緒にしてね",
+	TaihiUka1 = "…これで、火を止められる",
+	TaihiUka2 = "狐たち、もういいわ。お下がり",
+	SaigoUka1 = "姉様…あとは、お願いします",
+	TaihiOen1 = "糸が切れた…。もう、いいでしょう？",
+	TaihiOen2 = "修行に来ただけなのに、こんな戦…聞いてないよ",
+	SaigoOen1 = "頭領…あんな目をする人じゃなかったのに",
+	TaihiKonga1 = "ぐっ…いい腕だ。気の乗らん拳では、勝てんか",
+	TaihiKonga2 = "分身も尽きた。…ここは下がる",
+	SaigoKonga1 = "教え子たちに、合わせる顔がないな…",
+	SaigoKonga2 = "頭領を…頼む。あの人を、止めてやってくれ",
+	TaihiIzuna1 = "管狐たち、戻って…。もう十分よ",
+	TaihiIzuna2 = "…宇迦は、無事かしら",
+	SaigoIzuna1 = "伊賀の人…頭領を、元に戻して",
+	SaigoIzuna2 = "これで、やっと止まれる…",
 	-- 人物の組（TaihiSerifu.luau の組を人物で引く。#229）。岩爺と咲耶は、一時退避でも最終離脱でも元気なく同じ文を言う
 	-- （本人の依頼 2026-12-01「二人とも、元気なく『一時撤退する...』って言わせてね」。「...」は本人の言葉のまま）。
 	-- 文は同じでも、一時退避と最終離脱で ID を分ける（順番待ちの扱いが違う。TaihiSerifu.luau の先頭）。人物ごとに直せるよう、
@@ -275,6 +304,11 @@ local monogatariIds: { [string]: true } = {
 	Iga3HataraitaTosekiki = true,
 	Iga3HataraitaShosha = true,
 	Iga3HataraitaHiyadai = true,
+	Iga3OtoDeru = true,
+	Iga3UkaDeru = true,
+	Iga3OenDeru = true,
+	Iga3KongaDeru = true,
+	Iga3IzunaDeru = true,
 	Iga3GanziDeru1 = true,
 	Iga3GanziDeru2 = true,
 	Iga2ShinKaishi2 = true,

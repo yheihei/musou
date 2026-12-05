@@ -610,6 +610,48 @@ local definitions: { [string]: { Entry } } = {
 			hyojo = "Kumon",
 			kari = true,
 		},
+		-- 甲賀の敵将 5 人が姿を現した時の、本人の一言（#324。岩爺の命で不本意ながら戦っている。大手番 KariKogaBan2 は
+		-- コンガ、二丸番 KariKogaBan4 はイズナ。出し直しでまた出ても 1 回だけ）
+		{
+			id = "Iga3OtoDeru",
+			kikkake = "Shutsugen",
+			jonin = "KariOto",
+			speaker = "KariOto",
+			hyojo = "Kumon",
+			kari = true,
+		},
+		{
+			id = "Iga3UkaDeru",
+			kikkake = "Shutsugen",
+			jonin = "KariUka",
+			speaker = "KariUka",
+			hyojo = "Kumon",
+			kari = true,
+		},
+		{
+			id = "Iga3OenDeru",
+			kikkake = "Shutsugen",
+			jonin = "KariOen",
+			speaker = "KariOen",
+			hyojo = "Tsujo",
+			kari = true,
+		},
+		{
+			id = "Iga3KongaDeru",
+			kikkake = "Shutsugen",
+			jonin = "KariKogaBan2",
+			speaker = "KariKogaBan2",
+			hyojo = "Ikari",
+			kari = true,
+		},
+		{
+			id = "Iga3IzunaDeru",
+			kikkake = "Shutsugen",
+			jonin = "KariKogaBan4",
+			speaker = "KariKogaBan4",
+			hyojo = "Tsujo",
+			kari = true,
+		},
 		{
 			id = "Iga3GanziDeru1",
 			kikkake = "Shutsugen",

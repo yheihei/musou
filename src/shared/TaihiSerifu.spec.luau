@@ -340,7 +340,7 @@ test(
 test(
 	"出し直しで言い直すのは人物の組だけ。名の無い組の上忍は、出し直されても最終離脱は 1 回だけ（#229 の PM判断 2026-12-01 20:15）",
 	function()
-		-- 欄を立てているのは人物の組（岩爺・咲耶・狐白）だけ
+		-- 欄を立てているのは人物の組だけ（岩爺・咲耶・狐白と、伊賀3 の兵器の出し直しでまた出るコンガ・イズナ。#324）
 		local tateta = {}
 		for name, kumi in TaihiSerifu.kumi do
 			if kumi.iinaosu then
@@ -348,7 +348,7 @@ test(
 			end
 		end
 		table.sort(tateta)
-		expect(tateta).toEqual({ "Ganzi", "Kohaku", "Sakuya" })
+		expect(tateta).toEqual({ "Ganzi", "Izuna", "Kohaku", "Konga", "Sakuya" })
 		-- 無限の追手の名の無い上忍（風魔の組）は、同じ ID で何度出し直されて倒れても、最終離脱は最初の 1 回だけ
 		local state = TaihiSerifu.new()
 		local a = idOf(TaihiSerifu.erabu(state, "KariMugen1", "Ikiteru", "Tettai", first))
