@@ -1163,6 +1163,13 @@ export type EngunSection = {
 	ShoBairitsu: number,
 }
 
+-- 将の登場の煙（#336）。決まりは Tojo.luau
+export type TojoSection = {
+	Okure: number,
+	Takasa: number,
+	Kasane: boolean,
+}
+
 export type JittaikakenSection = {
 	AppearRadius: number,
 	DisappearRadius: number,
@@ -2875,6 +2882,7 @@ export type Config = {
 	KotaiFuka: KotaiFukaSection,
 	Kasanari: KasanariSection,
 	Engun: EngunSection,
+	Tojo: TojoSection,
 	Jittaikaken: JittaikakenSection,
 	Kata: KataSection,
 	Kosen: KosenSection,
@@ -6514,6 +6522,19 @@ local Config: Config = {
 		-- 味方軍の将の型が敵軍の将へ与える威力の倍率（型の威力に掛けて、将への正規の被ダメージの受け口へ渡す）。
 		-- 味方だけで敵将を片付けないよう小さくする（付いてくる人物の 1 撃は Tsuiju 節の Shinro の ShoDamage 3）
 		ShoBairitsu = 0.5,
+	},
+
+	-- 将の登場の煙（#336。本人 2026-12-05「ぱっと出てくると変なので拠点兵の補充の時みたいに煙がでてから出現みたいにしたい」）。
+	-- 将が登場した時（JoninService.tochaku・saiki）だけ、体を出す前に拠点兵と同じ煙（Vfx.smoke）を出す。決まりは Tojo.luau、
+	-- 出すのは JoninKotaiService。どれも仮の値で、遊んで決める
+	Tojo = {
+		-- 煙を出してから体を見せるまでの秒（目安 0.2〜0.3 秒）。体の出し入れは Jittaikaken 節の Interval（0.25 秒）ごとに
+		-- 確かめるので、Interval 以下なら次の回（0.25 秒後）に体が出る
+		Okure = 0.2,
+		Takasa = 2.5, -- 煙の中心の、地面からの高さ（スタッド。全高 5 の体の中ほど）
+		-- 体を見せる瞬間にも同じ煙をもう 1 回重ねるか（Vfx.smoke は 0.6 秒で消え、0.25 秒後には 7 割ほど透けているので、
+		-- 体が煙の中から現れるように重ねる。false にすると最初の 1 回だけ）
+		Kasane = true,
 	},
 
 	-- 実体化圏。プレイヤーの周りに入った上忍と首領（両軍）と両軍の部隊の下忍を個体として出し、全員のプレイヤーから離れたら

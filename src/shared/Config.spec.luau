@@ -3602,6 +3602,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.EngunMon = Config.EngunMon
 	-- 倒せない強敵（#249。仮の値。値は Iga3.spec.luau が確かめる）
 	SNAPSHOT.Kyoteki = Config.Kyoteki
+	-- 将の登場の煙（#336。仮の値。値は Tojo.spec.luau が確かめる）
+	SNAPSHOT.Tojo = Config.Tojo
 	-- 敵の罠（#270。仮の値。値は Wana.spec.luau が確かめる）
 	SNAPSHOT.Wana = Config.Wana
 	-- 無限の追手（#212。仮の値。値は OiteMugen.spec.luau が確かめる）

@@ -649,6 +649,11 @@ end
 -- 幻として消えた上忍の印（kesu。#159 の PM判断 2026-11-27）。トップレベルのローカルを増やさず、モジュールの表に持つ
 JoninService.kieta = {} :: { [string]: boolean }
 
+-- 将の登場の印（#336。ReplicatedStorage.Shared.Tojo）。将が登場した時（下の tochaku と saiki）だけ立て、体を出し入れする
+-- 側（JoninKotaiService）が、体を出す所で見て煙を先に出す。段・追手・再起・兵器の側は印を知らなくてよい。
+-- トップレベルのローカルを増やさず、モジュールの表に持つ（require もその場に書く）
+JoninService.tojo = require(ReplicatedStorage.Shared.Tojo).new()
+
 -- 上忍 id が、倒されたのではなく幻として消えたか（kesu）。撃破の知らせ・軍全体の士気の出来事・台詞・倒れる体を出さない側が見る
 function JoninService.isKieta(id: string): boolean
 	return JoninService.kieta[id] == true
@@ -1208,6 +1213,8 @@ function JoninService.saiki(
 	kikanRiyuOf[id] = nil
 	kikanIkisakiOf[id] = nil
 	publish(jonin)
+	-- 登場の印（#336。体を出す側が煙を先に出す）
+	require(ReplicatedStorage.Shared.Tojo).tateru(JoninService.tojo, id, "Saiki", os.clock())
 	return true
 end
 
@@ -1320,12 +1327,14 @@ function JoninService.kesu(id: string): boolean
 		return false
 	end
 	JoninService.kieta[id] = true
+	require(ReplicatedStorage.Shared.Tojo).hazusu(JoninService.tojo, id)
 	mutekiMade[id] = nil
 	return JoninService.setHealth(id, 0, nil, "Sonota:Kesu")
 end
 
 local function clear()
 	table.clear(JoninService.kieta)
+	require(ReplicatedStorage.Shared.Tojo).clear(JoninService.tojo)
 	table.clear(joninList)
 	table.clear(tochakuMachi)
 	table.clear(honjinRangeOf)
@@ -1463,6 +1472,8 @@ function JoninService.tochaku(id: string, tsuyosa: string?): boolean
 		honjinRangeOf[machi.entry.id] = machi.range
 	end
 	publish(jonin)
+	-- 登場の印（#336。体を出す側が煙を先に出す）
+	require(ReplicatedStorage.Shared.Tojo).tateru(JoninService.tojo, id, "Tochaku", os.clock())
 	return true
 end
 
@@ -2155,7 +2166,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpJonin",
 		"",
-		"出撃したステージの上忍と首領（体力・攻撃・防御・強さの組 tsuyosa（#232。組の倍率は kihon に入る）・支配エリアの中か・秘計の効果の補正・個体として出ているか・毒の残り秒数・"
+		"出撃したステージの上忍と首領（体力・攻撃・防御・強さの組 tsuyosa（#232。組の倍率は kihon に入る）・登場の印の最後の出来事 tojo"
+			.. "（#336。<Tochaku|Saiki>:<Tatsu 印が立った|Kemuri 煙を出した|Dasu 煙の後に体を出した|Suteru 見える所でなく捨てた>）・支配エリアの中か・秘計の効果の補正・個体として出ているか・毒の残り秒数・"
 			.. "差し替えた目的地・部隊へ戻る途中か・位置。部隊を失った上忍は、複製した状態 jotai・理由 riyu・合流先 ikisaki と、"
 			.. "最後に着いた拠点 joninKyoten・歩いて向かっている拠点と残りの経由点の数 kikan・とどまる位置 stranded。部隊へ戻る道を"
 			.. "落石の岩に切られた上忍（#129）は、とどまる位置 kirihanashi・歩いている拠点 kikan・着いた拠点 joninKyoten。単騎で戦う"
@@ -2200,6 +2212,8 @@ local function registerDebugCommands()
 					attackSpeed = round(jonin.stats.AttackSpeed),
 					kihon = Stats.npcBaseOf(jonin.shuryo, jonin.id, jonin.tsuyosa),
 					tsuyosa = jonin.tsuyosa,
+					-- 登場の印の最後の出来事（#336。<Tochaku|Saiki>:<Tatsu|Kemuri|Dasu|Suteru>。登場していない将は無し）
+					tojo = JoninService.tojo.saigo[jonin.id],
 					shihaiArea = jonin.shihaiArea,
 					heitanSetsudan = if jonin.heitanSetsudan then true else nil,
 					hikeiHosei = if #hikeiHosei > 0 then hikeiHosei else nil,

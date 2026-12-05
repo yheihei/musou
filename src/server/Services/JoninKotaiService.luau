@@ -3459,10 +3459,25 @@ local function step(jonin: Jonin.Jonin, points: { Jittaikaken.Point }, now: numb
 	local present = kotai ~= nil and not kotai.dying
 	local distance = Jittaikaken.nearestDistance(jonin.position, points)
 	local appear = Jittaikaken.shouldAppear(present, distance)
-	if appear and not kotai then
+	-- 登場の印（#336。JoninService.tochaku・saiki が立てる。決まりは Tojo.luau）のある将は、体を出す前に拠点兵と同じ煙を
+	-- 出し、Tojo 節の Okure 秒の後に体を見せる。印の無い将（近づいたので出す・奈落から戻す）は今までどおりすぐ出す。
+	-- 待つのは体だけで、データの上の将（段・撃破・兵数）は印を見ない
+	local tojo = require(ReplicatedStorage.Shared.Tojo).susumeru(JoninService.tojo, jonin.id, now, appear, kotai ~= nil)
+	if tojo == "Kemuri" then
+		local x, z = MichiShohekiService.clamp(jonin.position.x, jonin.position.z)
+		local y = if Ground.hasGroundAt(x, z) then Ground.heightAt(x, z) else nil
+		if y then
+			Vfx.smoke(Vector3.new(x, y + Config.Tojo.Takasa, z))
+		end
+	end
+	if appear and not kotai and not require(ReplicatedStorage.Shared.Tojo).matsuKa(tojo) then
 		kotai = spawn(jonin, now)
 		if kotai then
 			preloadKata(kotai, jonin)
+			-- 体を見せる瞬間にも同じ煙を重ねる（体が煙の中から現れる。Tojo 節の Kasane）
+			if tojo == "Dasu" and Config.Tojo.Kasane then
+				Vfx.smoke(kotai.root.Position)
+			end
 		end
 	elseif not appear and kotai and not kotai.dying then
 		-- 落ちている途中（体が消える高さの上）で全員から離れた個体も、データの位置の真下に地面が無ければ、落ちたときと同じく
