@@ -154,6 +154,11 @@ test(
 		expect(setsudan.obiKasane).toEqual({})
 		expect(setsudan.wa).toBe(nil)
 		expect(setsudan.akari).toBe(nil)
+		-- 帯の分け方と明るさも書かない（Beam.Segments 1・Brightness 1。前のまま）
+		expect(def.ObiBunkatsu).toBe(nil)
+		expect(def.ObiAkarusa).toBe(nil)
+		expect(setsudan.obiBunkatsu).toBe(1)
+		expect(setsudan.obiAkarusa).toBe(1)
 		for _, karada in KARADA do
 			expect(Aura.waKeiOf(setsudan, Aura.keiOf(setsudan, karada.atama, karada.ashi))).toBe(nil)
 		end
@@ -162,6 +167,12 @@ test(
 		local wa = teigi.wa :: Config.AuraWa
 		local akari = teigi.akari :: Config.AuraAkari
 		expect(#teigi.obiKasane >= 2).toBe(true)
+		-- 強敵の帯は、透明度の折れ線の点（主役 7 点）が読まれる数に分ける（1 だと上端と下端の値だけになり、頭の上の
+		-- 柱が出ない。2026-12-05 の Studio の画）。明るさは 1 より上で、上げすぎない
+		expect(teigi.obiBunkatsu >= 10).toBe(true)
+		expect(teigi.obiBunkatsu <= 20).toBe(true)
+		expect(teigi.obiAkarusa > 1).toBe(true)
+		expect(teigi.obiAkarusa <= 4).toBe(true)
 		expect(wa ~= nil).toBe(true)
 		expect(akari ~= nil).toBe(true)
 
@@ -195,8 +206,9 @@ test(
 			-- 上端では消える
 			expect(tomeiAt(oresen, 0)).toBe(1)
 		end
-		-- 前は白に近い色をほぼ足し算（0.85）で重ねて、明るい背景に溶けた。足し算を弱めて浅葱を濃くする
-		expect(teigi.obiHikari <= 0.5).toBe(true)
+		-- 前は白に近い色をほぼ足し算（0.85）で重ねた。足し算を少し弱めて浅葱を濃くする（柱が写らなかった本当の理由は
+		-- 帯の分け方で、0.7・明るさ 3 の画で柱が読めた。2026-12-05 15:30）
+		expect(teigi.obiHikari <= 0.75).toBe(true)
 		expect(teigi.obiIro[1] <= 110 and teigi.obiIro[2] >= 180 and teigi.obiIro[3] >= 180).toBe(true)
 
 		-- 重ねる帯: 主の帯より細く、同じ向きへ主の帯より速く流れる。最後の 1 枚は白い芯で一番細い

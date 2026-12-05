@@ -289,14 +289,16 @@ local function obiWoHaru(
 	iro: ColorSequence,
 	tomei: NumberSequence,
 	mae: number,
-	hikari: number
+	hikari: number,
+	bunkatsu: number,
+	akarusa: number
 ): Beam
 	local obi = Instance.new("Beam")
 	obi.Name = namae
 	obi.Attachment0 = ue
 	obi.Attachment1 = shita
 	obi.FaceCamera = true
-	obi.Segments = 1
+	obi.Segments = bunkatsu
 	obi.Width0 = habaUe
 	obi.Width1 = habaShita
 	obi.Texture = OBI_TEXTURE
@@ -307,6 +309,7 @@ local function obiWoHaru(
 	obi.Transparency = tomei
 	obi.ZOffset = mae
 	obi.LightEmission = hikari
+	obi.Brightness = akarusa
 	obi.LightInfluence = 0
 	obi.Enabled = false
 	obi.Parent = ue
@@ -348,7 +351,9 @@ local function tsukuru(
 		mitame.obiIro,
 		if isGenin then mitame.obiTomeiGenin else mitame.obiTomeiShuyaku,
 		if isGenin then teigi.obiMaeGenin else teigi.obiMaeShuyaku,
-		teigi.obiHikari
+		teigi.obiHikari,
+		teigi.obiBunkatsu,
+		teigi.obiAkarusa
 	)
 
 	local kuchi: Attachment? = nil
@@ -372,7 +377,9 @@ local function tsukuru(
 					item.iro,
 					item.tomei,
 					teigi.obiMaeShuyaku + index * 0.05,
-					item.def.Hikari
+					item.def.Hikari,
+					teigi.obiBunkatsu,
+					teigi.obiAkarusa
 				)
 			)
 		end

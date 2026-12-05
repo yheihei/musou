@@ -68,6 +68,9 @@ export type Teigi = {
 	obiKasane: { Config.AuraKasane },
 	wa: Config.AuraWa?,
 	akari: Config.AuraAkari?,
+	-- 帯の分け方（Beam.Segments）と明るさ（Beam.Brightness）。欄が無ければ 1
+	obiBunkatsu: number,
+	obiAkarusa: number,
 }
 
 -- 足元の輪の形。y は HumanoidRootPart の中心からの高さ、soto・uchi は外側と内側の半径（スタッド）
@@ -152,6 +155,8 @@ function Aura.teigiOf(shurui: string?, params: Params?, kihon: Config.HeitanSets
 		obiKasane = def.ObiKasane or {},
 		wa = def.Wa,
 		akari = def.Akari,
+		obiBunkatsu = def.ObiBunkatsu or 1,
+		obiAkarusa = def.ObiAkarusa or 1,
 	}
 end
 
