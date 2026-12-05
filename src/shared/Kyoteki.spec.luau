@@ -215,7 +215,7 @@ test(
 )
 
 test(
-	"伊賀3 の「狐白でない者」（#249）の秒の振る舞いは変わらない: 新しい欄は無く、60 秒は倒せず、60 秒で去り、無敵は現れた時の 70 秒を 1 回",
+	"伊賀3 の「狐白でない者」（#249）の秒の振る舞いは変わらない: 新しい欄は無く、180 秒は倒せず、180 秒で去り、無敵は現れた時の 190 秒を 1 回（#364 で 60 → 180）",
 	function()
 		local list = Dankai.kyotekiOf("Iga3")
 		expect(#list).toBe(1)
@@ -225,10 +225,11 @@ test(
 		expect(nise.taoseruDan).toBe(nil)
 		expect(nise.byoDeSaru).toBe(nil)
 		expect(nise.taoseru).toBe(nil)
+		-- 秒は Config の値 1 つ（#364 の本人の依頼 2026-12-06「3分ぐらい滞在してくれない？」で 60 → 180。無敵は余りの 10 を足す）
 		local byo = Config.Kyoteki.Byo
-		expect(byo).toBe(60)
-		expect(Kyoteki.saruByoOf(nise, byo)).toBe(60)
-		expect(Kyoteki.mutekiByoOf(nise, byo, {})).toBe(70)
+		expect(byo).toBe(180)
+		expect(Kyoteki.saruByoOf(nise, byo)).toBe(180)
+		expect(Kyoteki.mutekiByoOf(nise, byo, {})).toBe(190)
 		-- 伊賀3 の段がどこまで済んでいても（強敵は 3 段が済んだ時に出る）、判断は残りの秒だけで決まる
 		local teigi = Dankai.get("Iga3") :: Dankai.Teigi
 		local sundaAt: { [string]: number } = {}
@@ -239,25 +240,25 @@ test(
 			zenbu[dan.id] = true
 		end
 		for _, sunda in { {}, zenbu } :: { Kyoteki.Sunda } do
-			for nokori = 60, 1, -1 do
+			for nokori = byo, 1, -1 do
 				expect(Kyoteki.handanOf(nise, nokori, sunda)).toBe("Taosenai")
 			end
 			expect(Kyoteki.handanOf(nise, 0, sunda)).toBe("Saru")
 			expect(Kyoteki.handanOf(nise, -1, sunda)).toBe("Saru")
 		end
 		for _, each in { {}, sundaAt } do
-			local koma = nagasu(nise, byo, each, 200)
-			expect(#koma).toBe(61)
-			for i = 1, 60 do
+			local koma = nagasu(nise, byo, each, 400)
+			expect(#koma).toBe(181)
+			for i = 1, 180 do
 				expect({ koma[i].t, koma[i].handan, koma[i].ataru } :: { any }).toEqual({ i - 1, "Taosenai", false })
 			end
-			expect({ koma[61].t, koma[61].handan } :: { any }).toEqual({ 60, "Saru" })
+			expect({ koma[181].t, koma[181].handan } :: { any }).toEqual({ 180, "Saru" })
 		end
 	end
 )
 
 test(
-	"伊賀3 の「狐白でない者」は、乱舞を出し終えても・途中でやめても、60 秒の間 1 度も当たらない（#310。前は乱舞を 1 回出すと無敵が外れた）",
+	"伊賀3 の「狐白でない者」は、乱舞を出し終えても・途中でやめても、180 秒の間 1 度も当たらない（#310。前は乱舞を 1 回出すと無敵が外れた）",
 	function()
 		local nise = Dankai.kyotekiOf("Iga3")[1]
 		local byo = Config.Kyoteki.Byo
@@ -273,16 +274,16 @@ test(
 				-- のけぞりなどで途中でやめる（無双の理由だけ外す）
 				{ { at = 31, nagasa = nagasa, yameru = 32 } },
 				-- 現れてすぐ（窓口の UseKata）と、去る間際の 2 回
-				{ { at = 2, nagasa = nagasa }, { at = 57, nagasa = nagasa } },
+				{ { at = 2, nagasa = nagasa }, { at = byo - 3, nagasa = nagasa } },
 			} :: { { any } }
 		do
-			local koma = nagasu(nise, byo, {}, 200, musou)
-			expect(#koma).toBe(61)
-			for i = 1, 60 do
+			local koma = nagasu(nise, byo, {}, 400, musou)
+			expect(#koma).toBe(181)
+			for i = 1, 180 do
 				expect({ koma[i].t, koma[i].handan, koma[i].ataru } :: { any }).toEqual({ i - 1, "Taosenai", false })
 				expect(table.find(koma[i].riyu, "Kyoteki") ~= nil).toBe(true)
 			end
-			expect({ koma[61].t, koma[61].handan } :: { any }).toEqual({ 60, "Saru" })
+			expect({ koma[181].t, koma[181].handan } :: { any }).toEqual({ 180, "Saru" })
 		end
 		-- 乱舞の間は、強敵と無双の両方の理由が残る
 		local koma = nagasu(nise, byo, {}, 200, { { at = 31, nagasa = nagasa } })

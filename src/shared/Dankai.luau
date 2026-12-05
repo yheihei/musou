@@ -566,7 +566,7 @@ local definitions: { [string]: Teigi } = {
 			},
 		},
 		shori = "TekigunShuryoGekiha",
-		-- 4 段の「狐白でない者」（#249）。アトザの部隊が足止めに向かい、約 60 秒で去る。台詞は開発の仮の文（#252 の案）
+		-- 4 段の「狐白でない者」（#249）。アトザの部隊が足止めに向かい、約 180 秒（Config.Kyoteki.Byo。#364）で去る。台詞は開発の仮の文（#252 の案）
 		kyoteki = {
 			{
 				jonin = "KariKohakuJo",
