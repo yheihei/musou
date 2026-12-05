@@ -1050,7 +1050,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Ketchaku.Title.Victory` | 帯の大きい文（勝利） | {clan}軍勝利！ | {clan} Victory! | `{clan}` 自軍のクランの名前（names.md の `Clan.*.Name`） | `src/shared/Ketchaku.luau:99`（`bcdbddd` から、勝利の会話のある計画は `bcdbddd` の136行にも同じ文。軍の形は `src/shared/Ketchaku.luau:59`。出すのは `src/client/Controllers/KetchakuController.luau:52`） | 訳案 | 勝利は `Result.Headline.Victory`、軍の Forces は帯の文なので省いた（用語 軍。`Label.Kyoten.Detail.*` と同じく省く形） |
+| `Ketchaku.Title.Victory` | 帯の大きい文（勝利） | {clan}軍勝利 | {clan} Victory | `{clan}` 自軍のクランの名前（names.md の `Clan.*.Name`） | `src/shared/Ketchaku.luau:99`（`bcdbddd` から、勝利の会話のある計画は `bcdbddd` の136行にも同じ文。軍の形は `src/shared/Ketchaku.luau:59`。出すのは `src/client/Controllers/KetchakuController.luau:52`） | 訳案 | 勝利は `Result.Headline.Victory`、軍の Forces は帯の文なので省いた（用語 軍。`Label.Kyoten.Detail.*` と同じく省く形） |
 | `Ketchaku.Title.Senshi` | 帯の大きい文（ソロで倒れた本人の敗北） | {name}戦死！ | {name} Has Fallen! | `{name}` キャラクターの表示名（names.md の `Character.*.Name`） | `src/shared/Ketchaku.luau:67` | 訳案 | 戦死は用語の表に無い語 |
 | `Ketchaku.Title.Haiso` | 帯の大きい文（味方の首領が撃破された敗北） | {name}敗走！ | {name} Routed! | `{name}` キャラクターの表示名（names.md の `Character.*.Name`） | `src/shared/Ketchaku.luau:69` | 訳案 | 撃破は戦闘離脱で死亡ではない（#184 の PM判断 2026-11-10） |
 | `Ketchaku.Title.SoloFallback` | 帯の大きい文（ソロの敗北で本人のキャラクターが分からないとき） | 力尽きた！ | You Went Down! | なし | `src/shared/Ketchaku.luau:70` | 訳案 | `Result.Reason.SoloShibo` にそろえた、分かるときは `Ketchaku.Title.Senshi` |

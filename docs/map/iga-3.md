@@ -296,4 +296,4 @@
 2. 通常操作で前線の陣を落とす → 目標の文が 2 段の文に替わり、西の竹林と東の沢に将が出る。ミニマップで、味方の将が西・大手・東に分かれて進む
 3. 残りは通常操作か `SusumeDankai`（段を 1 つ進める。効果も起きる）。3 段が済むと外の門 3 つ、5 段の井楼が働くと二の丸門、5 段が済むと本丸門が開く（`DumpMon` の `aki`）。`DumpHeiki` の `yagura` に櫓（`kuzureta`）、兵器ごとの `dekiru` に出てよいか
    - 3 段の攻城兵器は `DumpHeiki`（`jotai`・`taikyu`・`nokori`・`kowasareta`・壊しに来る隊 `kogekite`・守りに来る隊 `mamorite`。隊ごとに `id`・`heisu`・`kyori`・`kosen`・30 以内か `uchi`）。守り切ると、その兵器の門が開き、`DumpShiki` の味方が +15。`SetHeikiTaikyu <兵器 ID> 0` か `DamageHeiki <兵器 ID> <量>` で壊させると、敵が +25、`jotai` が `Kowasareta`、60 秒後に `Mamoru` へ戻る
-4. 岩爺を倒すと「伊賀軍勝利！」→ リザルト「敵軍の首領を討ち取った」（`DumpStage` の `result`）
+4. 岩爺を倒すと「伊賀軍勝利」→ リザルト「敵軍の首領を討ち取った」（`DumpStage` の `result`）

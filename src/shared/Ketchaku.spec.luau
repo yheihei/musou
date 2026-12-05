@@ -16,7 +16,7 @@ local kari = { clan = "Iga", tekigun = "Fuma", shuryo = { mikatagun = nil, tekig
 
 test("勝利は自軍の名前で、添え書きなし", function()
 	local plan = Ketchaku.planOf(iga1, true, "TekigunShuryoGekiha")
-	expect(plan.title).toBe("伊賀軍勝利！")
+	expect(plan.title).toBe("伊賀軍勝利")
 	expect(plan.sub).toBe(nil)
 end)
 
@@ -50,7 +50,7 @@ test(
 			expect(plan.kaiwa).toBe("Iga1Victory")
 			-- 締め台詞は出さない（アトザの一言 E01 と重ねない）
 			expect(plan.serifu).toBe(nil)
-			expect(plan.title).toBe("伊賀軍勝利！")
+			expect(plan.title).toBe("伊賀軍勝利")
 			local junjo = Ketchaku.junjoOf(plan)
 			-- 出撃したキャラクターの差し込み（旧 E04〜E07）は確定原稿（#184 の PM判断 2026-11-11）で外した
 			expect(idsOf(junjo)).toEqual({ "E01", "E02", "E09", "E03", "E08", "Obi", "Result" })
@@ -275,7 +275,7 @@ test(
 		-- 本人 2026-12-02「『あんね、勝ち名乗りは後！』…あれをなくす」（#237）
 		expect(string.find(rei, "勝ち名乗り", 1, true)).toBe(nil)
 		expect(plan.kaiwa).toBe(nil)
-		expect(plan.title).toBe("伊賀軍勝利！")
+		expect(plan.title).toBe("伊賀軍勝利")
 		-- 続きの行はアトザの 3 行。前の行を読む秒数（Serifu.battleTime）が過ぎるたびに 1 行ずつ
 		local tsuzuki = plan.tsuzuki :: { Ketchaku.Tsuzuki }
 		expect(#tsuzuki).toBe(3)
@@ -387,5 +387,27 @@ test(
 		expect(gyo.serifu).toBe("Iga2ShinAtoza3")
 		expect(gyo.at).toBe(Config.Ketchaku.SerifuDelay + yomu)
 		expect(nobi).toBe(yomu)
+	end
+)
+
+test(
+	"勝利の帯は伊賀1〜3 とも「伊賀軍勝利」（「！」なし・添え書きなし）。大きい文は添え書きが無ければ帯の真ん中、あれば上寄り（#333）",
+	function()
+		-- 伊賀1 は勝利の会話のあるステージ、伊賀2・伊賀3 は無いステージ。どちらの計画も同じ文
+		local RIYU: { [string]: any } =
+			{ Iga1 = "TekigunShuryoGekiha", Iga2Shin = "Dasshutsu", Iga3 = "TekigunShuryoGekiha" }
+		for stageId, reason in RIYU do
+			local stage = Stages.get(stageId) :: any
+			local plan = Ketchaku.planOf(stage, true, reason)
+			expect(plan.title).toBe("伊賀軍勝利")
+			expect(plan.sub).toBe(nil)
+			expect(string.find(plan.title, "！", 1, true)).toBe(nil)
+		end
+		-- 敗北の文の「！」と添え書きは今までどおり
+		local make = Ketchaku.planOf(Stages.get("Iga1") :: any, false, "TimeUp")
+		expect(make.title).toBe("時間切れ！")
+		expect(make.sub).toBe("風魔軍勝利")
+		expect(Ketchaku.titleYOf(false)).toBe(0.5)
+		expect(Ketchaku.titleYOf(true)).toBe(0.4)
 	end
 )

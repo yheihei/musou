@@ -1144,13 +1144,13 @@ test(
 )
 
 test(
-	"勝ちの決着は、敵軍の首領の岩爺に締め台詞が無いままで組める（伊賀軍勝利！ → リザルト「敵軍の首領を討ち取った」）。負けの表示は甲賀軍",
+	"勝ちの決着は、敵軍の首領の岩爺に締め台詞が無いままで組める（伊賀軍勝利 → リザルト「敵軍の首領を討ち取った」）。負けの表示は甲賀軍",
 	function()
 		local Ketchaku = require("./Ketchaku")
 		local ResultMessage = require("./ResultMessage")
 		local kachi = Ketchaku.planOf(stage, true, teigi.shori)
 		expect(kachi.victory).toBe(true)
-		expect(kachi.title).toBe("伊賀軍勝利！")
+		expect(kachi.title).toBe("伊賀軍勝利")
 		-- 締め台詞は、倒れた岩爺の一言と、令・岩爺・アトザの続き（#252。Ketchaku.luau の stageShime）。勝利の会話のシーンは無い
 		expect(kachi.serifu).toBe("Iga3GanziTaoreru")
 		expect(kachi.speaker).toBe("KariGanziJo")

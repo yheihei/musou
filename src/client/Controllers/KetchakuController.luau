@@ -136,6 +136,8 @@ local function showTitle(enshutsu: RemoteSchema.KetchakuEnshutsu)
 	titleLabel.Text = enshutsu.title
 	subLabel.Text = enshutsu.sub or ""
 	subLabel.Visible = enshutsu.sub ~= nil
+	-- 添え書きの無い表示（勝利）は、大きい文を帯の縦の真ん中に出す（#333）
+	titleLabel.Position = UDim2.fromScale(0.5, Ketchaku.titleYOf(enshutsu.sub ~= nil))
 	scale.Scale = TITLE_SCALE_FROM
 	obi.Visible = true
 	TweenService:Create(
@@ -212,7 +214,8 @@ local function build()
 	obi = HudIsho.obi({
 		Name = "Obi",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.42),
+		-- 帯は画面の縦横の真ん中（#333 の本人の依頼 2026-12-05。前は縦 0.42 で、真ん中より上だった）
+		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(1, 0.26),
 		Visible = false,
 		Parent = gui,
@@ -225,7 +228,7 @@ local function build()
 	titleLabel.Name = "Title"
 	titleLabel.BackgroundTransparency = 1
 	titleLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-	titleLabel.Position = UDim2.fromScale(0.5, 0.4)
+	titleLabel.Position = UDim2.fromScale(0.5, Ketchaku.titleYOf(true))
 	titleLabel.Size = UDim2.fromScale(0.94, 0.7)
 	titleLabel.Font = Ui.Font.Heavy
 	titleLabel.TextSize = TITLE_TEXT_SIZE

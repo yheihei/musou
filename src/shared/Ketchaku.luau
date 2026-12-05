@@ -3,7 +3,9 @@
 -- ジングルと勝敗の表示 → 短い余韻 → 今までどおりのリザルトへ進む。ここは勝敗の理由とステージから、話者・台詞・表示の文・秒数を決める。
 -- Roblox の API は使わない。流すのは StageService（時間）と KetchakuService（止める・送る）と KetchakuController（表示と音）。
 --
--- - 勝利の表示は「<自軍>軍勝利！」。敗北は実際の原因を大きく出し、その下に「<敵軍>軍勝利」を添える
+-- - 勝利の表示は「<自軍>軍勝利」（「！」は付けない。#333 の本人の依頼 2026-12-05。文を組むのは shoriTitle の 1 か所）。
+--   敗北は実際の原因を大きく出し、その下に「<敵軍>軍勝利」を添える
+-- - 帯の中の大きい文は、添え書きが無ければ帯の縦の真ん中、あれば添え書きの分だけ上（titleYOf。#333。ステージでは分けない）
 -- - 「<名前>戦死！」はソロで倒れた本人だけ。味方の首領の撃破は戦闘離脱で死亡ではないので「<名前>敗走！」（#184 の PM判断 2026-11-10）。
 --   多人の一時退避は Shohai が敗北にしないので、ここへは来ない
 -- - 締め台詞の無い首領（試験用の仮の首領）は台詞を飛ばし、短い間だけ置く。音が鳴らなくても時間はサーバーが進める
@@ -136,6 +138,17 @@ local function namaeTsuki(characterId: string?, gobi: string, fallback: string):
 	return if character then `{character.displayName}{gobi}` else fallback
 end
 
+-- 勝利の帯の大きい文「<自軍>軍勝利」（#333。勝利の会話のあるステージも無いステージも、ここで組む）
+local function shoriTitle(stage: Stage): string
+	return `{gunName(stage.clan)}勝利`
+end
+
+-- 帯の中の大きい文の縦の位置（帯の高さに対する割合。#333）。添え書き（敗北の「<敵軍>軍勝利」）が無ければ帯の真ん中、
+-- あれば添え書きの分だけ上（今までの並び）。添え書きの位置（0.86）は KetchakuController
+function Ketchaku.titleYOf(subAri: boolean): number
+	return if subAri then 0.4 else 0.5
+end
+
 -- 敗北の原因の表示。soloCharacterId は倒れた人物のキャラクター ID（ソロで倒れた本人か、体力が 0 になった守る人物。#159）
 local function haibokuTitle(stage: Stage, reason: RemoteSchema.ResultReason, soloCharacterId: string?): string
 	if reason == "SoloShibo" then
@@ -215,7 +228,7 @@ function Ketchaku.planOf(
 		return {
 			victory = victory,
 			reason = reason,
-			title = `{gunName(stage.clan)}勝利！`,
+			title = shoriTitle(stage),
 			kaiwa = kaiwa.id,
 			kaiwaJoken = joken,
 			kaiwaMae = params.KaiwaMae,
@@ -231,7 +244,7 @@ function Ketchaku.planOf(
 		hyojo = if serifu then serifu.hyojo else nil,
 		serifu = if serifu then serifu.id else nil,
 		tsuzuki = tsuzuki,
-		title = if victory then `{gunName(stage.clan)}勝利！` else haibokuTitle(stage, reason, soloCharacterId),
+		title = if victory then shoriTitle(stage) else haibokuTitle(stage, reason, soloCharacterId),
 		sub = if victory then nil else `{gunName(stage.tekigun)}勝利`,
 		serifuSeconds = nobi + (if serifu then params.SerifuSeconds else params.NoSerifuSeconds),
 		yoinSeconds = params.YoinSeconds,
