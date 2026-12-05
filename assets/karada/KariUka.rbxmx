@@ -2,7 +2,7 @@
   <Item class="Model" referent="0">
     <Properties>
       <string name="Name">KariUka</string>
-      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAABg/66fPwcAAABNZXNoVXJpAhsAAAByYnhhc3NldGlkOi8vOTk1MDE5NzQwNzM3MjkKAAAAVGV4dHVyZVVyaQIcAAAAcmJ4YXNzZXRpZDovLzEyMDU2NDQ3NTYxMzg1NA==</BinaryString>
+      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAADAsmCiPwcAAABNZXNoVXJpAhwAAAByYnhhc3NldGlkOi8vMTIzMzc5ODk3MDE2MDUzCgAAAFRleHR1cmVVcmkCHAAAAHJieGFzc2V0aWQ6Ly8xMjU3OTYwNDY2NTM2ODY=</BinaryString>
       <Ref name="PrimaryPart">1</Ref>
     </Properties>
     <Item class="Part" referent="1">
@@ -11,16 +11,16 @@
         <bool name="Anchored">true</bool>
         <CoordinateFrame name="CFrame">
           <X>0</X>
-          <Y>82.57631</Y>
+          <Y>74.55289</Y>
           <Z>0</Z>
           <R00>1</R00>
-          <R01>-0</R01>
+          <R01>0</R01>
           <R02>0</R02>
           <R10>0</R10>
           <R11>1</R11>
           <R12>0</R12>
-          <R20>-0</R20>
-          <R21>-0</R21>
+          <R20>0</R20>
+          <R21>0</R21>
           <R22>1</R22>
         </CoordinateFrame>
         <bool name="CanCollide">false</bool>
@@ -28,8 +28,8 @@
         <bool name="CanTouch">false</bool>
         <Vector3 name="size">
           <X>124.181946</X>
-          <Y>165.1526</Y>
-          <Z>47.026825</Z>
+          <Y>149.10576</Y>
+          <Z>48.237167</Z>
         </Vector3>
         <float name="Transparency">1</float>
       </Properties>
@@ -38,8 +38,8 @@
           <string name="Name">Hips</string>
           <CoordinateFrame name="CFrame">
             <X>0.36672974</X>
-            <Y>5.9445343</Y>
-            <Z>-6.66304</Z>
+            <Y>-4.2602234</Y>
+            <Z>-6.405884</Z>
             <R00>0.99993896</R00>
             <R01>-0.008224487</R01>
             <R02>-0.008132935</R02>
@@ -145,9 +145,9 @@
                     <Properties>
                       <string name="Name">headfront</string>
                       <CoordinateFrame name="CFrame">
-                        <X>-0.6027374</X>
-                        <Y>1.0318909</Y>
-                        <Z>-13.190308</Z>
+                        <X>-0.63287354</X>
+                        <Y>1.0834808</Y>
+                        <Z>-13.849838</Z>
                         <R00>-0.99775696</R00>
                         <R01>-0.045516968</R01>
                         <R02>-0.04914856</R02>
@@ -340,7 +340,7 @@
               <string name="Name">LeftLeg</string>
               <CoordinateFrame name="CFrame">
                 <X>0</X>
-                <Y>36.259567</Y>
+                <Y>26.469498</Y>
                 <Z>-0</Z>
                 <R00>0.9998932</R00>
                 <R01>0.012893677</R01>
@@ -358,8 +358,8 @@
                 <string name="Name">LeftFoot</string>
                 <CoordinateFrame name="CFrame">
                   <X>-0.000015258789</X>
-                  <Y>31.90477</Y>
-                  <Z>0</Z>
+                  <Y>23.290482</Y>
+                  <Z>-0</Z>
                   <R00>0.9410553</R00>
                   <R01>-0.20259094</R01>
                   <R02>0.27087402</R02>
@@ -416,7 +416,7 @@
               <string name="Name">RightLeg</string>
               <CoordinateFrame name="CFrame">
                 <X>0</X>
-                <Y>35.968964</Y>
+                <Y>26.257355</Y>
                 <Z>-0</Z>
                 <R00>0.9998627</R00>
                 <R01>-0.01612854</R01>
@@ -434,7 +434,7 @@
                 <string name="Name">RightFoot</string>
                 <CoordinateFrame name="CFrame">
                   <X>0.000015258789</X>
-                  <Y>32.630035</Y>
+                  <Y>23.819916</Y>
                   <Z>-0</Z>
                   <R00>0.95703125</R00>
                   <R01>0.17611694</R01>
@@ -453,7 +453,7 @@
                   <CoordinateFrame name="CFrame">
                     <X>-0.000061035156</X>
                     <Y>9.822296</Y>
-                    <Z>-0.000015258789</Z>
+                    <Z>-0</Z>
                     <R00>-0.8435669</R00>
                     <R01>0.40005493</R01>
                     <R02>-0.3582611</R02>

@@ -6420,9 +6420,11 @@ local Config: Config = {
 				-- 伊賀3 の甲賀の敵将 5 人（#286）。寝姿の写しを横から撮り、輪郭の一番下と地面の差を測って決めた（頭の後ろ・背・
 				-- かかとが地面に着く値。体の軸の回る所が肩の近くなので、傾きを増やすと脚だけが浮く。於兎とイズナは脚を下げる向きに −3 度。
 				-- イズナは腰の下の尾が地面へ 0.13 入る）
-				KariOto = { Takasa = 0.45, Katamuki = -3 },
-				KariUka = { Takasa = 0.47, Katamuki = 0 },
-				KariOen = { Takasa = 0.47, Katamuki = 0 },
+				-- 於兎・宇迦・おえんは #326 で頭身を咲耶に寄せた体（脚の骨を 0.70〜0.75 倍、取り込み縮尺が 1.15〜1.20 倍）に替えた。
+				-- 高さは前の測った値（0.45・0.47・0.47）に縮尺の比を掛けた見込みで、新しい体の写しではまだ測っていない
+				KariOto = { Takasa = 0.54, Katamuki = -3 },
+				KariUka = { Takasa = 0.55, Katamuki = 0 },
+				KariOen = { Takasa = 0.53, Katamuki = 0 },
 				Konga = { Takasa = 0.73, Katamuki = 0 },
 				Izuna = { Takasa = 0.55, Katamuki = -3 },
 			},
