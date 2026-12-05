@@ -46,7 +46,20 @@ local Gun = require("./Gun")
 -- 再編先へ帰り始めた）・敵将の撃破（Uchitori。相手の軍の上忍の退場）
 -- Kyoteki は倒せない強敵が現れた（#331。「強敵 {名前} 現る」。軍団の状態の移りではなく、KyotekiService が現れた時に
 -- GundanService.kyotekiShirase で 1 回送る。添える文は無い）
-export type Kind = "Taihi" | "Saishutsugeki" | "Fuka" | "Tettai" | "Kikan" | "Uchitori" | "Kyoteki"
+-- Kyuchi は味方の将が伏兵に囲まれた（#339 の窮地。「{名前}が伏兵に囲まれた！」。同じ時に囲まれた将は名前を 1 本にまとめ
+-- （matomeNameOf。Notice の ninzu が人数）、「{名前}・{名前}が囲まれた！」）、Utareta は囲まれた将が倒された
+-- （「{名前}が討たれた…」。同じ撃破の「{名前}が一時退避」の札は出さない。GundanService.kyuchiShirase）。どちらも
+-- KyuchiService が送り、添える文は無い
+export type Kind =
+	"Taihi"
+	| "Saishutsugeki"
+	| "Fuka"
+	| "Tettai"
+	| "Kikan"
+	| "Uchitori"
+	| "Kyoteki"
+	| "Kyuchi"
+	| "Utareta"
 
 -- 知らせで見る上忍の軍団の様子。戦場にいる（Ikiteru。健在・帰還・再編など）・一時退避（再起待ちで予備兵がある）・
 -- 予備兵なしの一時退避（Fuka。再起待ちで予備兵が無い。伏兵の返却で戻れば一時退避へ）・撤退（退場。戻らない）
@@ -65,11 +78,45 @@ export type Notice = {
 	-- 上忍の軍団 ID（同じ表示名の別の将と、同じ将の 2 回目を見分ける。撃破の札のまとめ uchitoriIreru が使う。無ければ
 	-- 表示名で見分ける）
 	id: string?,
+	-- name にまとめた将の数（#339 の窮地の知らせ。省くと 1 人）
+	ninzu: number?,
 }
 
 local GundanNotice = {}
 
-GundanNotice.kinds = { "Taihi", "Saishutsugeki", "Fuka", "Tettai", "Kikan", "Uchitori", "Kyoteki" } :: { Kind }
+GundanNotice.kinds = {
+	"Taihi",
+	"Saishutsugeki",
+	"Fuka",
+	"Tettai",
+	"Kikan",
+	"Uchitori",
+	"Kyoteki",
+	"Kyuchi",
+	"Utareta",
+} :: { Kind }
+
+-- 何人かの将の名前を 1 本の知らせにまとめる時のつなぎ（#339 の窮地。「令・紫苑」）
+GundanNotice.NAME_TSUNAGI = "・"
+-- まとめた名前の文字数の上限。超えたら、最初の名前と人数だけにする（「カルマら3人」。知らせの枠の幅に収める）
+GundanNotice.MATOME_NAME_MAX = 8
+-- 「伏兵に囲まれた！」を縮めずに書ける名前の文字数の上限（表示名はどれも 4 文字まで。上忍のデータが引けなくて
+-- キャラクター ID が名前になった時などは、タッチの配置で一番狭い知らせの幅に入らないので「伏兵に」を省く）
+GundanNotice.KYUCHI_NAME_MAX = 5
+
+local function mojisu(text: string): number
+	return utf8.len(text) or #text
+end
+
+-- 何人かの将の表示名 names（並べた順）を、知らせと目標の文に書く 1 本の名前にまとめる（#339）。「令・紫苑」。長ければ
+-- 「カルマら3人」
+function GundanNotice.matomeNameOf(names: { string }): string
+	local tsunaida = table.concat(names, GundanNotice.NAME_TSUNAGI)
+	if #names <= 1 or mojisu(tsunaida) <= GundanNotice.MATOME_NAME_MAX then
+		return tsunaida
+	end
+	return `{names[1]}ら{#names}人`
+end
 GundanNotice.yosuList = { "Ikiteru", "Taihi", "Fuka", "Tettai" } :: { Yosu }
 
 -- 上忍の軍団の状態のコード（Gundan.luau の Jotai）と理由のコード（Reason）から、知らせで見る様子を決める
@@ -169,6 +216,14 @@ function GundanNotice.titleOf(notice: Notice): string
 		return `{notice.name}を撃破！`
 	elseif notice.kind == "Kyoteki" then
 		return `強敵 {notice.name} 現る`
+	elseif notice.kind == "Kyuchi" then
+		-- 何人かをまとめた知らせと、名前の長い知らせは、枠の幅に収まるよう「伏兵に」を省く
+		if (notice.ninzu or 1) > 1 or mojisu(notice.name) > GundanNotice.KYUCHI_NAME_MAX then
+			return `{notice.name}が囲まれた！`
+		end
+		return `{notice.name}が伏兵に囲まれた！`
+	elseif notice.kind == "Utareta" then
+		return `{notice.name}が討たれた…`
 	end
 	return `{notice.name}が撤退`
 end
@@ -185,7 +240,12 @@ function GundanNotice.detailOf(notice: Notice): string
 		return "予備兵なし"
 	elseif notice.kind == "Kikan" then
 		return if notice.saki then `{notice.saki}で部隊を立て直す` else "部隊を立て直す"
-	elseif notice.kind == "Uchitori" or notice.kind == "Kyoteki" then
+	elseif
+		notice.kind == "Uchitori"
+		or notice.kind == "Kyoteki"
+		or notice.kind == "Kyuchi"
+		or notice.kind == "Utareta"
+	then
 		return ""
 	end
 	return "再出撃不可（兵が尽きた）"
@@ -288,6 +348,9 @@ function GundanNotice.isNotice(value: unknown): boolean
 		return false
 	end
 	if notice.id ~= nil and type(notice.id) ~= "string" then
+		return false
+	end
+	if notice.ninzu ~= nil and type(notice.ninzu) ~= "number" then
 		return false
 	end
 	return notice.saki == nil or type(notice.saki) == "string"

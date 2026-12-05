@@ -2255,6 +2255,38 @@ export type WanaSection = {
 	IshiKazu: number,
 }
 
+-- 窮地（#339）の伏兵の強さの組 1 つ。TaoreruByo は、囲まれた時の体力が、伏兵が 1 人も減らないまま尽きるまでの秒。
+-- KashiraWari は、兵が減っても残る減りの割合（伏兵の頭の分。0〜1）
+export type KyuchiTsuyosa = {
+	TaoreruByo: number,
+	KashiraWari: number,
+}
+
+-- 窮地の士気の上下の組 1 つ。Tasuketa は救えた時に味方軍へ足す量。Utareta・UtaretaTeki は、囲まれた将が倒された時の
+-- 味方軍の下がりと敵軍の上がりの合計（将が倒れた時の共通の上下 = Shiki 節の Dekigoto の JoninGekiha の Gun を含む）
+export type KyuchiShiki = {
+	Tasuketa: number,
+	Utareta: number,
+	UtaretaTeki: number,
+}
+
+-- 窮地の見た目の種類 1 つ。Araware は、予兆と伏兵の頭の現れに出す演出（Aura 節の Araware の種類）
+export type KyuchiMitame = {
+	Araware: string,
+}
+
+export type KyuchiSection = {
+	Interval: number,
+	YochoByo: number,
+	YochoKazu: number,
+	YochoHankei: number,
+	KashiraZure: number,
+	DojiJogen: number,
+	Tsuyosa: { [string]: KyuchiTsuyosa },
+	Shiki: { [string]: KyuchiShiki },
+	Mitame: { [string]: KyuchiMitame },
+}
+
 export type KyotekiSection = {
 	Byo: number,
 	ShikiSage: number,
@@ -3043,6 +3075,7 @@ export type Config = {
 	EngunMon: EngunMonSection,
 	Kyoteki: KyotekiSection,
 	Wana: WanaSection,
+	Kyuchi: KyuchiSection,
 	OiteMugen: OiteMugenSection,
 	Raishu: RaishuSection,
 	KyotenKiki: KyotenKikiSection,
@@ -9384,7 +9417,7 @@ local Config: Config = {
 			-- 令 200・結 150（西の手）・アトザ 400（大手）・アウン 250・餡音 150・紫苑 100（東の手）で、合計 1600。
 			-- 将の部隊には、この数の 2 倍の予備兵が付く（Gundan 節の YobiheiRate。伊賀1 と同じ決まり）。
 			-- 敵軍（甲賀）は開発の仮の数（本人・PM の指定なし）。開始時は拠点の守備 10 と咲耶の部隊と本丸の守備の 2 隊目（TekiGanziJo。首領の岩爺が率いていた兵。#265）で 1060、段の効果で
-			-- 出る兵が +160（於兎・宇迦）・+300（門の前の将 3 人）。守備は伊賀2 の砦（45）より厚く、城の奥ほど多い
+			-- 出る兵が +160（於兎・宇迦）・+300（門の前の将 3 人）、窮地の伏兵（#339）が +90。守備は伊賀2 の砦（45）より厚く、城の奥ほど多い
 			Iga3 = {
 				MikataHonjin = 200,
 				MikataKarma = 150,
@@ -9414,6 +9447,10 @@ local Config: Config = {
 				TekiBan3 = 100,
 				TekiBan4 = 100,
 				TekiNise = 40,
+				-- 窮地（#339）の伏兵の頭の部隊（囲む伏兵の兵数。敵軍の倍率で 2 倍になり、西 100・東 80）。囲まれた部隊だけの
+				-- 交戦では、将が倒れる（Kyuchi 節の TaoreruByo）前に伏兵が尽きない数にする（Kyuchi.spec.luau）。仮の値
+				TekiKyuchi1 = 50,
+				TekiKyuchi2 = 40,
 			},
 			-- 試験用ステージ。率いる上忍のいる部隊は 30、本陣の守備は 40
 			Test = {
@@ -9434,7 +9471,7 @@ local Config: Config = {
 			-- 峠のふもとの部隊の無い守備の予備兵 135）
 			Iga1 = { Tekigun = 1.5 },
 			-- 伊賀3 の敵軍は 2 倍（#321 の本人の依頼 2026-12-05「敵兵力、今の2倍ぐらいにして良い」）。部隊の兵数は 1720 → 3440
-			-- （開始時 1120 → 2240、段で出る隊 600 → 1200）。門の前の将の隊は 100 → 200 で、兵器を削る速さ（Heiki 節の
+			-- （開始時 1120 → 2240、段で出る隊 600 → 1200。後から足した窮地の伏兵 90 → 180 は数えていない。#339）。門の前の将の隊は 100 → 200 で、兵器を削る速さ（Heiki 節の
 			-- DamagePerHei）も倍になる。画面に出る下忍の数の上限（GeninKotai 節の MaxKotai）は変えない
 			Iga3 = { Tekigun = 2 },
 		},
@@ -10290,6 +10327,39 @@ local Config: Config = {
 				Oto = "ZanbatoHit",
 				OtoOkisa = 1,
 			},
+			-- 土煙（#339 の窮地の予兆と、伏兵の頭の現れ）。低く太い土色の柱が立って消え、足元に輪が広がり、土の粒が舞う。
+			-- 音は斬馬刀の振り（地面を蹴る音の代わり。新しい素材は足さない）。予兆では将の周りに何本か並ぶので音は小さめ。仮の値
+			Tsuchikemuri = {
+				Byo = 1,
+				Takasa = 7,
+				Haba = 6,
+				ShinIro = { 214, 196, 160 },
+				ShinTomei = 0.45,
+				SotoIro = { 150, 124, 88 },
+				SotoTomei = 0.6,
+				WaHankei = 8,
+				TsubuTexture = "rbxasset://textures/particles/smoke_main.dds",
+				TsubuKazu = 20,
+				TsubuKazuHikui = 8,
+				Oto = "ZanbatoSwing",
+				OtoOkisa = 0.6,
+			},
+			-- 白い糸（#339 の窮地の見た目の種類「糸」）。細く高い白の柱が何本か立つ。音は刀の振り。仮の値
+			Kumoito = {
+				Byo = 1,
+				Takasa = 14,
+				Haba = 1.6,
+				ShinIro = { 255, 255, 255 },
+				ShinTomei = 0.1,
+				SotoIro = { 214, 222, 232 },
+				SotoTomei = 0.5,
+				WaHankei = 6,
+				TsubuTexture = "rbxasset://textures/particles/sparkles_main.dds",
+				TsubuKazu = 14,
+				TsubuKazuHikui = 6,
+				Oto = "KatanaSwing",
+				OtoOkisa = 0.6,
+			},
 		},
 	},
 
@@ -10879,6 +10949,34 @@ local Config: Config = {
 		-- 秒で去る強敵の無敵（強敵の理由。Kyoteki.mutekiByoOf）に足す余り（秒。去る見直しが遅れても、去る前に無敵が切れない。
 		-- #310 で Kyoteki.luau の MUTEKI_YOYU から移した。値は同じ）
 		MutekiYoyu = 10,
+	},
+
+	-- 窮地（#339 の本人の依頼 2026-12-05「罠が発動 -> 味方将を救え -> 救えないと士気が下がる」。表は Kyuchi.luau、動かすのは
+	-- KyuchiService）。制限時間は無く、囲まれた将が伏兵に倒されるかどうかで決まる（本人 2026-12-05 12:03）。どれも仮の値で、
+	-- 遊んで決める。伏兵の兵数は Butai 節の Heisu の伏兵の頭の部隊の行
+	Kyuchi = {
+		Interval = 0.5, -- 見回る間隔（秒）
+		YochoByo = 1, -- 予兆（土煙と音）から伏兵が出るまでの秒（本文「出る 1 秒前」）
+		YochoKazu = 4, -- 予兆を出す点の数（囲まれる将の周りに等しい角度で並べる）
+		YochoHankei = 9, -- 予兆を出す点の、将からの距離（スタッド。下忍の広がり GeninKotai 節の Spread 10 の内）
+		KashiraZure = 7, -- 伏兵の頭の部隊を出す場所の、将からの距離（スタッド。将から見て地域の中心の側）
+		DojiJogen = 3, -- 同時に窮地にできる将の数（本文「3 人まで」。予兆の間の将も数える）
+		-- 伏兵の強さの組（行の tsuyosa）。囲まれた時の体力が TaoreruByo 秒で尽きる速さで減る（本文の仮の目安「何もしなくて
+		-- 60〜90 秒で倒れる」の上の端。伊賀3 の 2 段は西と東が同時に発動しうるので、片方を救ってからもう片方へ走れる長さに
+		-- する）。伏兵の兵が減ると、減りは KashiraWari まで緩む（兵が半分なら 0.85 倍）
+		Tsuyosa = {
+			Futsu = { TaoreruByo = 90, KashiraWari = 0.7 },
+		},
+		-- 士気の上下の組（行の shiki）。本文の仮の値「救えた +8、倒された 味方 −15・敵 +10」
+		Shiki = {
+			Futsu = { Tasuketa = 8, Utareta = 15, UtaretaTeki = 10 },
+		},
+		-- 見た目の種類（行の mitame。見た目だけ違って流れは同じ）。伏兵は土煙、糸は白い糸、狐火は狐火の柱（#331 と同じ）
+		Mitame = {
+			Fukuhei = { Araware = "Tsuchikemuri" },
+			Ito = { Araware = "Kumoito" },
+			Kitsunebi = { Araware = "Kitsunebi" },
+		},
 	},
 
 	-- 敵の罠（#270 の PM判断 2026-12-04 13:20。表は Wana.luau、動かすのは WanaService）。どれも仮の値で、遊んで決める

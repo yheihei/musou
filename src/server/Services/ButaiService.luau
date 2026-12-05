@@ -1235,8 +1235,10 @@ end
 
 -- 待っている部隊 id（Haichi.luau の machi。#159 の PM判断 2026-11-20）を、配置の拠点に出す。待っていなければ nil。
 -- 同じ拠点に続けて出す部隊が重ならないよう、出すたびに中心から少しずらす。出る場所のずれ（配置の deruZure。#244 の PM判断
--- 2026-12-03 20:15）のある部隊は、拠点の中心からそのずれの場所に出す（続けて出す部隊のずらしは掛けず、数にも入れない）
-function ButaiService.dasuMachi(id: string): Butai.Butai?
+-- 2026-12-03 20:15）のある部隊は、拠点の中心からそのずれの場所に出す（続けて出す部隊のずらしは掛けず、数にも入れない）。
+-- ichi（ワールドの位置）を渡すと、拠点の中心でなくその場所に出す（#339 の窮地の伏兵。囲む将のそばに出す。ずらしは掛けず、
+-- 数にも入れない。所属の拠点は配置のまま）
+function ButaiService.dasuMachi(id: string, ichi: Butai.Point?): Butai.Butai?
 	local machi = machiOf[id]
 	if not machi then
 		return nil
@@ -1253,13 +1255,15 @@ function ButaiService.dasuMachi(id: string): Butai.Butai?
 	local deruZure = entry.deruZure
 	-- 0 番は中心、1 番からは東西へ交互に zure ずつ
 	local dx = if bango == 0 then 0 else (if bango % 2 == 1 then 1 else -1) * math.ceil(bango / 2) * zure
+	local position = if ichi
+		then { x = ichi.x, z = ichi.z }
+		elseif deruZure then { x = center.x + deruZure.x, z = center.z + deruZure.z }
+		else { x = center.x + dx, z = center.z }
 	local butai = ButaiService.add({
 		id = entry.id,
 		gun = entry.gun,
 		heisu = heisu,
-		position = if deruZure
-			then { x = center.x + deruZure.x, z = center.z + deruZure.z }
-			else { x = center.x + dx, z = center.z },
+		position = position,
 		jonin = entry.jonin,
 		kyoten = entry.kyoten,
 		shubi = entry.hoshin == "Boei",
@@ -1267,7 +1271,7 @@ function ButaiService.dasuMachi(id: string): Butai.Butai?
 	-- 足せたときだけ、待ちから外す（足せなければ、次にもう 1 度出せる）
 	if butai then
 		machiOf[id] = nil
-		if not deruZure then
+		if not deruZure and not ichi then
 			machiDashita[entry.kyoten] = bango + 1
 		end
 	end

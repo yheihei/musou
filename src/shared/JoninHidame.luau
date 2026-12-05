@@ -9,7 +9,8 @@
 -- - Hei:<部隊 ID>                  下忍の個体の斬り（EnemyService の斬りかかり）
 -- - Keisan:<相手を + でつないだ並び>  データの計算（部隊の交戦の上忍同士・単騎の戦い・伏兵の追撃）。相手は Jonin:<ID> と
 --   Butai:<部隊 ID>。1 回の間隔に何人かが同時に削った分は分けず、つないだ名札 1 つに足す。kazu は当たりでなく間隔の数
--- - Sonota:<種類>                  秘計（Daikakei・Bakuhawana）・毒（Doku）・窓口（Madoguchi）・消去（Kesu）・名札なし（-）
+-- - Sonota:<種類>                  秘計（Daikakei・Bakuhawana）・毒（Doku）・窓口（Madoguchi）・消去（Kesu）・名札なし（-）・
+--   窮地で囲む伏兵の減り（Kyuchi。#339）
 
 local JoninHidame = {}
 

@@ -578,7 +578,7 @@ test(
 		expect(teigi.shori).toBe("TekigunShuryoGekiha")
 		expect(Shohai.isVictory(teigi.shori)).toBe(true)
 		expect(Dankai.kachiTomeru(STAGE_ID)).toBe(true)
-		-- 効果は門を開ける・待つ部隊を出す・奇襲の秘計を使う・返り討ちの士気（#248）だけ（今ある効果）。5 つの門を 1 回ずつ開け、
+		-- 効果は門を開ける・待つ部隊を出す・返り討ちの士気（#248）だけ（今ある効果）。5 つの門を 1 回ずつ開け、
 		-- 待つ部隊を 1 回ずつ出す
 		local aketa: { string } = {}
 		local dashita: { string } = {}
@@ -617,7 +617,8 @@ test(
 			"Kojo:TekiNise",
 			"Sannomaru:TekiBan4",
 		})
-		expect(sonota).toEqual({ "Kaisen:HikeiTsukau:KariOto:Fukuhei", "Kishu:ShikiAgeru:Mikatagun" })
+		-- 於兎の伏兵の秘計を使う効果は、窮地（#339。段の表の kyuchi）に置き換えて外した
+		expect(sonota).toEqual({ "Kishu:ShikiAgeru:Mikatagun" })
 		-- 通しでたどる
 		local state = Dankai.new(STAGE_ID) :: Dankai.State
 		local kekka = Dankai.susumu(state, false)

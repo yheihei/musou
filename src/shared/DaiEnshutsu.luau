@@ -59,8 +59,10 @@ function DaiEnshutsu.kikenTairyokuOf(health: number, maxHealth: number): boolean
 	return ratio <= DaiEnshutsu.KIKEN_TAIRYOKU
 end
 
--- 危機にする上忍の軍団の知らせの種類（一時退避・再出撃不可・撤退。再出撃と補充の帰還（Kikan。生きて補充へ戻るだけ）は危機にしない）
-local KIKI_GUNDAN: { [GundanNotice.Kind]: boolean } = { Taihi = true, Fuka = true, Tettai = true }
+-- 危機にする上忍の軍団の知らせの種類（一時退避・再出撃不可・撤退。再出撃と補充の帰還（Kikan。生きて補充へ戻るだけ）は危機にしない）。
+-- 窮地（#339）の「伏兵に囲まれた」「討たれた」も、自分の軍の将なら危機（待たせるときも先に出す）
+local KIKI_GUNDAN: { [GundanNotice.Kind]: boolean } =
+	{ Taihi = true, Fuka = true, Tettai = true, Kyuchi = true, Utareta = true }
 
 function DaiEnshutsu.new(): State
 	return { dashite = {}, kikiUntil = -math.huge, kusenUntil = -math.huge, hakka = false }

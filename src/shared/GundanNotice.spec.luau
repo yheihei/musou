@@ -654,3 +654,93 @@ test(
 		expect(GundanNotice.detailOf(n)).toBe("予備兵なし")
 	end
 )
+
+test(
+	"窮地の知らせ（#339）は、今ある上忍の軍団の知らせの種類。「{名前}が伏兵に囲まれた！」、何人かは 1 本にまとめて「令・紫苑が囲まれた！」、倒されたら「{名前}が討たれた…」。添える文は無い",
+	function()
+		local function kyuchi(name: string, ninzu: number?): GundanNotice.Notice
+			return { kind = "Kyuchi", name = name, gun = "Mikatagun", yobihei = 0, id = "KariRei", ninzu = ninzu }
+		end
+		expect(table.find(GundanNotice.kinds, "Kyuchi") ~= nil).toBe(true)
+		expect(table.find(GundanNotice.kinds, "Utareta") ~= nil).toBe(true)
+		expect(GundanNotice.isNotice(kyuchi("令", 1))).toBe(true)
+		expect(GundanNotice.isNotice(kyuchi("令"))).toBe(true)
+		local wrong = kyuchi("令") :: any
+		wrong.ninzu = "2"
+		expect(GundanNotice.isNotice(wrong)).toBe(false)
+		expect(GundanNotice.titleOf(kyuchi("令", 1))).toBe("令が伏兵に囲まれた！")
+		expect(GundanNotice.titleOf(kyuchi("令"))).toBe("令が伏兵に囲まれた！")
+		expect(GundanNotice.detailOf(kyuchi("令"))).toBe("")
+		-- 名前のまとめ方: 「・」でつなぎ、長ければ最初の名前と人数
+		expect(GundanNotice.matomeNameOf({ "令" })).toBe("令")
+		expect(GundanNotice.matomeNameOf({ "令", "紫苑" })).toBe("令・紫苑")
+		expect(GundanNotice.matomeNameOf({ "令", "紫苑", "餡音" })).toBe("令・紫苑・餡音")
+		expect(GundanNotice.matomeNameOf({ "カルマ", "アトザ", "アウン" })).toBe("カルマら3人")
+		expect(GundanNotice.titleOf(kyuchi(GundanNotice.matomeNameOf({ "令", "紫苑" }), 2))).toBe(
+			"令・紫苑が囲まれた！"
+		)
+		expect(GundanNotice.titleOf(kyuchi("カルマら3人", 3))).toBe("カルマら3人が囲まれた！")
+		-- 上忍のデータが引けなくてキャラクター ID が名前になった時は「伏兵に」を省く（一番狭い知らせの幅に入れる）
+		expect(GundanNotice.titleOf(kyuchi("KariShion", 1))).toBe("KariShionが囲まれた！")
+		local utareta: GundanNotice.Notice = { kind = "Utareta", name = "紫苑", gun = "Mikatagun", yobihei = 0 }
+		expect(GundanNotice.isNotice(utareta)).toBe(true)
+		expect(GundanNotice.titleOf(utareta)).toBe("紫苑が討たれた…")
+		expect(GundanNotice.detailOf(utareta)).toBe("")
+		-- 囲まれている間に倒された将の退避の札は出さない（代わりに「討たれた」。#213 の「同じ撃破で 2 枚出さない」と同じ決まり）。
+		-- 窮地の 2 種類そのものは止めない
+		expect(GundanNotice.gekihaZumiOf("Taihi", true)).toBe(true)
+		expect(GundanNotice.gekihaZumiOf("Kyuchi", true)).toBe(false)
+		expect(GundanNotice.gekihaZumiOf("Utareta", true)).toBe(false)
+		expect(GundanNotice.damaruOf("Kyuchi", true)).toBe(false)
+		expect(GundanNotice.damaruOf("Utareta", true)).toBe(false)
+	end
+)
+
+test(
+	"窮地の知らせは、どのステージの味方の将を 1〜3 人まとめても、タッチの配置で一番狭い知らせの行に縮める下限の文字で入る（同時に窮地の将は 3 人まで）",
+	function()
+		local narrowest = touchNoticesOf()
+		local rowWidth = narrowest - 6 - 20
+		local hairanai: { string } = {}
+		local kazu = 0
+		for stageId, haichi in Haichi.definitions do
+			local names: { string } = {}
+			for _, entry in Jonin.entriesOf(haichi, Stages.get(stageId) :: Stages.Stage) do
+				if not entry.shuryo and entry.gun == "Mikatagun" then
+					table.insert(names, Jonin.new(entry, { x = 0, z = 0 }).displayName)
+				end
+			end
+			local function check(list: { string })
+				kazu += 1
+				for _, kind in { "Kyuchi", "Utareta" } :: { GundanNotice.Kind } do
+					local title = GundanNotice.titleOf({
+						kind = kind,
+						name = GundanNotice.matomeNameOf(list),
+						gun = "Mikatagun",
+						yobihei = 0,
+						ninzu = #list,
+					})
+					local width = BattleStatus.textWidth(title, CHIISAI)
+					if width > rowWidth then
+						table.insert(hairanai, `{stageId}「{title}」{width}`)
+					end
+				end
+			end
+			for a = 1, #names do
+				check({ names[a] })
+				for b = 1, #names do
+					if b ~= a then
+						check({ names[a], names[b] })
+						for c = 1, #names do
+							if c ~= a and c ~= b then
+								check({ names[a], names[b], names[c] })
+							end
+						end
+					end
+				end
+			end
+		end
+		expect(kazu > 100).toBe(true)
+		expect(hairanai).toEqual({})
+	end
+)

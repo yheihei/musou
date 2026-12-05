@@ -589,6 +589,27 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "管",
 	},
+	-- 窮地（#339。Kyuchi.luau）で味方の将を囲む伏兵の頭（名の無い甲賀の上忍）。西は於兎の伏兵、東は宇迦の伏兵（狐火）。
+	-- 体は甲賀の下忍の型紙を借り、型は名の無い上忍の共通の型。倒すと残った伏兵は敗走し、囲まれた将が自由になる。
+	-- 同じ戦場に 2 人出るので名前を分ける（名前が重なってよいのは同じ人物の出会いどうしだけ）
+	KariKakomi1 = {
+		id = "KariKakomi1",
+		displayName = "伏兵頭",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "伏",
+	},
+	KariKakomi2 = {
+		id = "KariKakomi2",
+		displayName = "狐火頭",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "火",
+	},
 }
 
 Characters.definitions = definitions

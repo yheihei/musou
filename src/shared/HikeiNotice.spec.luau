@@ -123,12 +123,12 @@ test(
 				end
 			end
 		end
-		-- 秘計を持ち込む敵軍の上忍と首領（伊賀1・敗北確認と試験用ステージ。伊賀3 の 2 段の奇襲の 2 人。#248）
+		-- 秘計を持ち込む敵軍の上忍と首領（伊賀1・敗北確認と試験用ステージ。伊賀3 の 2 段の奇襲の宇迦。#248。於兎の伏兵は
+		-- 窮地に置き換えて外した。#339）
 		expect(users).toEqual({
 			["上忍1"] = true,
 			["上忍2"] = true,
 			["敵首領"] = true,
-			["於兎"] = true,
 			["宇迦"] = true,
 		})
 		expect(HikeiNotice.detailOf(notice("Hatsudo", "Kishinka"))).toBe("刃が発動")

@@ -112,19 +112,14 @@ test(
 )
 
 test(
-	"伊賀3 の 2 段の奇襲（#248）: 於兎は道の曲がり角で伏兵を使い（場所は効果の ichi。#320）、宇迦は大火計を持つ。返り討ちで味方の士気 +8",
+	"伊賀3 の 2 段の奇襲（#248）: 於兎の伏兵は窮地に置き換えて段の効果と持ち込みから外し（#339）、宇迦は大火計を持つ。返り討ちで味方の士気 +8",
 	function()
 		local kaisen = Dankai.danOf("Iga3", "Kaisen") :: Dankai.Dan
 		local koka = kaisen.koka :: { Dankai.Koka }
-		-- 出す効果の後に使う（倒れていない上忍だけが使える）。秘計を使う効果は開戦の段だけ。伏兵の場所は、将の立つ場所
-		-- （竹林の中心）と切り離して、効果に持つ（竹林の中心から南へ 110 = 本陣から竹林へ向かう道の曲がり角 -260, 290。#320）
+		-- 開戦の段の効果は 2 人を出すだけ。於兎の伏兵は窮地（Kyuchi.luau の表）が 2 段の番に起こすので、秘計を使う効果は
+		-- どの段にも無く、於兎は伏兵の秘計を持たない（持たせたままだと、敵軍の秘計の判断が竹林の中心で使って二重に出る）
+		expect(#koka).toBe(1)
 		expect(koka[1].shurui).toBe("Shutsugen")
-		expect(koka[2]).toEqual({
-			shurui = "HikeiTsukau",
-			jonin = { "KariOto" },
-			hikei = "Fukuhei",
-			ichi = { kyoten = "NishiTake", zure = { x = 0, z = 110 } },
-		})
 		local tsukau = 0
 		for _, dan in (Dankai.get("Iga3") :: Dankai.Teigi).dan do
 			for _, k in dan.koka or {} do
@@ -133,8 +128,8 @@ test(
 				end
 			end
 		end
-		expect(tsukau).toBe(1)
-		expect(Haichi.mochikomiOf("Iga3")).toEqual({ KariOto = { "Fukuhei" }, KariUka = { "Daikakei" } })
+		expect(tsukau).toBe(0)
+		expect(Haichi.mochikomiOf("Iga3")).toEqual({ KariUka = { "Daikakei" } })
 		-- 返り討ち（奇襲の段が済む）で味方軍の士気を上げる。量は Config
 		local kishu = Dankai.danOf("Iga3", "Kishu") :: Dankai.Dan
 		expect((kishu.koka :: { Dankai.Koka })[1]).toEqual({ shurui = "ShikiAgeru", gun = "Mikatagun" })
@@ -185,28 +180,28 @@ test(
 			assert(ok, kekka)
 			return kekka
 		end
-		expect(kensa({ shurui = "HikeiTsukau", jonin = { "KariOto" }, hikei = "Fukuhei" })).toEqual({})
+		expect(kensa({ shurui = "HikeiTsukau", jonin = { "KariUka" }, hikei = "Daikakei" })).toEqual({})
 		-- 使う場所の拠点は配置の拠点（#320）
 		expect(kensa({
 			shurui = "HikeiTsukau",
-			jonin = { "KariOto" },
-			hikei = "Fukuhei",
+			jonin = { "KariUka" },
+			hikei = "Daikakei",
 			ichi = { kyoten = "NishiTake", zure = { x = 0, z = 110 } },
 		})).toEqual({})
 		expect(kensa({
 			shurui = "HikeiTsukau",
-			jonin = { "KariOto" },
-			hikei = "Fukuhei",
+			jonin = { "KariUka" },
+			hikei = "Daikakei",
 			ichi = { kyoten = "Nai", zure = { x = 0, z = 0 } },
 		})).toEqual({ "Iga3 の段 Kaisen の秘計を使う場所の拠点 Nai が配置に無い" })
-		expect(kensa({ shurui = "HikeiTsukau", jonin = { "KariOto" }, hikei = "Daikakei" })).toEqual({
-			"Iga3 の段 Kaisen の秘計 Daikakei が KariOto の持ち込みに無い",
+		expect(kensa({ shurui = "HikeiTsukau", jonin = { "KariUka" }, hikei = "Fukuhei" })).toEqual({
+			"Iga3 の段 Kaisen の秘計 Fukuhei が KariUka の持ち込みに無い",
 		})
-		expect(kensa({ shurui = "HikeiTsukau", jonin = { "KariOto" }, hikei = "Nai" })).toEqual({
+		expect(kensa({ shurui = "HikeiTsukau", jonin = { "KariUka" }, hikei = "Nai" })).toEqual({
 			"Iga3 の段 Kaisen の秘計 Nai は無い",
-			"Iga3 の段 Kaisen の秘計 Nai が KariOto の持ち込みに無い",
+			"Iga3 の段 Kaisen の秘計 Nai が KariUka の持ち込みに無い",
 		})
-		expect(kensa({ shurui = "HikeiTsukau", jonin = { "Daremo" }, hikei = "Fukuhei" })).toEqual({
+		expect(kensa({ shurui = "HikeiTsukau", jonin = { "Daremo" }, hikei = "Daikakei" })).toEqual({
 			"Iga3 の段 Kaisen の秘計を使う上忍 Daremo が配置の部隊の上忍に無い",
 		})
 	end

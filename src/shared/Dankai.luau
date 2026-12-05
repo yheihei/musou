@@ -48,6 +48,9 @@
 -- - 段の gekihaSugu が true なら、その段の番の間に倒された対象の上忍の「{名前}を撃破！」を、部隊の全滅を待たずにその場で出す
 --   （#202 の本文 2026-11-28「倒した 1 人ごとに『岩爺を撃破！』を出してよい」。GekihaShirase と同じ知らせで、重ねない）
 -- - 助けた後にリーダーへ付いてくる人物（tsuiju）。段 dan が済むか、拠点 seiatsu が味方軍に制圧されたら付いてくる（TsuijuService）
+-- - 窮地（kyuchi。#339 の本人の依頼 2026-12-05）は、行の段の番の間に、味方の将を伏兵が囲む罠（下の Kyuchi の型。判断は
+--   Kyuchi.luau、動かすのは KyuchiService）。段の効果では起こさない。伏兵の頭の部隊（待つ部隊）は窮地が出すので、
+--   効果 Shutsugen には書かない（check）
 -- - 囲まれている人物（tsuiju の kakomare。#199 の本人の依頼 2026-11-27）は、助けられるまで体力が時間で減り、下限で止まる
 --   （助けられる前は負けにならない。数値は Config.luau の Tsuiju 節の Kakomare、計算は Tsuiju.luau）
 -- - 撃破は、その段の番が来る前に起きても覚えておく（okiru）。番が来たときに済んでいれば、すぐ次の段へ進む
@@ -208,6 +211,33 @@ export type Teigi = {
 	oiteMugen: OiteMugen?,
 	-- 倒せない強敵（#249）。省くと無い
 	kyoteki: { Kyoteki }?,
+	-- 窮地（#339）。省くと無い
+	kyuchi: { Kyuchi }?,
+}
+
+-- 窮地（#339 の本人の依頼 2026-12-05「罠が発動 -> 味方将を救え -> 救えないと士気が下がる、を一連の流れにしたい」）の罠 1 つ。
+-- 流れはどの行も同じ: 発動（味方の将が地域に入る）→ 予兆 → 伏兵が将を囲む → 救えた（伏兵の頭を倒すか、囲む兵を全部倒す）/
+-- 救えなかった（囲まれた将が倒される）。制限時間は無い。判断は Kyuchi.luau（表の検査も）、動かすのは KyuchiService。
+-- 行ごとの専用の処理は書かない。足すときはこの表の行と、配置の伏兵の頭の部隊（Haichi.luau の machi）、兵数（Config.luau の
+-- Butai 節の Heisu）だけ
+export type Kyuchi = {
+	id: string,
+	-- 出る段（同じステージの段の ID）。この段の番の間だけ仕掛かっていて、味方の将が来ないまま段が進んだら消える
+	dan: string,
+	-- 罠の地域。拠点の中心から zure ずれた所が中心で、size は東西（x）と南北（z）の大きさ（スタッド。x は東、z は南が +）
+	chiiki: { kyoten: string, zure: { x: number, z: number }, size: { x: number, z: number } },
+	-- 囲む伏兵。伏兵の頭（名の無い上忍の将）が率いる待つ部隊の ID（配置の machi。兵数は Butai 節の Heisu のその部隊の行）
+	fukuhei: string,
+	-- 囲む相手の決め方。kimekata の Saisho は、仕掛かっている間に最初に地域に入った味方の将（もう中にいれば、その将）。
+	-- kouho を書くと、その将（キャラクター ID）だけを囲む（並びの順は、同時に入った時にどちらを先にするか）。省くと味方の
+	-- 部隊を率いる将の誰でも。操作キャラ・首領・増援の部隊は相手にしない
+	aite: { kimekata: "Saisho", kouho: { string }? },
+	-- 伏兵の強さの組（Config.luau の Kyuchi 節の Tsuyosa の名前。囲まれた将の体力の減りの速さ）
+	tsuyosa: string,
+	-- 士気の上下の組（Kyuchi 節の Shiki の名前）
+	shiki: string,
+	-- 見た目の種類（Kyuchi 節の Mitame の名前。伏兵・糸・狐火。予兆と伏兵の頭の現れの演出が変わるだけで、流れは同じ）
+	mitame: string,
 }
 
 -- 倒せない強敵（#249 の PM判断 2026-12-04 09:25）。jonin の上忍が戦場に出たら（段の効果 Shutsugen）、Config.luau の Kyoteki 節の
@@ -436,22 +466,16 @@ local definitions: { [string]: Teigi } = {
 	-- - 制圧と撃破は番の前に起きても覚えるので、味方の軍団が先に落とした拠点・倒した将は、番が来た時に済んでいる
 	Iga3 = {
 		dan = {
-			-- 1 開戦: 前線の陣を落とす → 西の竹林に於兎、東の沢に宇迦が出て、その拠点を守る（#320）。於兎は、本陣から竹林へ
-			-- 向かう道の曲がり角（区画の中心から -260, 290。竹林の中心から南へ 110）に伏兵を潜ませる（#248。伏兵の場所は将の
-			-- 立つ場所と切り離して、効果の ichi に持つ）。宇迦の油の火は、沢の大火計地域（Haichi.luau）に相手が入った時に、
-			-- 敵軍の秘計の判断が使う
+			-- 1 開戦: 前線の陣を落とす → 西の竹林に於兎、東の沢に宇迦が出て、その拠点を守る（#320）。2 段の番の間、於兎の
+			-- 伏兵（西）と宇迦の伏兵（東）が、罠の地域に入った味方の将を囲む（窮地。#339。表は Kyuchi.luau で、段の効果では
+			-- 起こさない。前の効果 HikeiTsukau の於兎の伏兵は外した）。宇迦の油の火は、沢の大火計地域（Haichi.luau）に相手が
+			-- 入った時に、敵軍の秘計の判断が使う
 			{
 				id = "Kaisen",
 				mokuhyo = "DankaiIga3Kaisen",
 				joken = { shurui = "Seiatsu", kyotenList = { "ZensenJin" } },
 				koka = {
 					{ shurui = "Shutsugen", butai = { "TekiOto", "TekiUka" } },
-					{
-						shurui = "HikeiTsukau",
-						jonin = { "KariOto" },
-						hikei = "Fukuhei",
-						ichi = { kyoten = "NishiTake", zure = { x = 0, z = 110 } },
-					},
 				},
 			},
 			-- 2 奇襲: 於兎と宇迦を倒す → 奇襲を返り討ちにして味方の士気が上がり（#248）、搦手門・大手門・水門の外の拠点に、
@@ -517,10 +541,42 @@ local definitions: { [string]: Teigi } = {
 				araware = "Kitsunebi",
 			},
 		},
+		-- 2 段の窮地（#339）。西の手で於兎の伏兵が令を、東の手で宇迦の伏兵（見た目は狐火）が紫苑を囲む。地域は、本陣から
+		-- 拠点へ向かう道の曲がり角（西 -260, 290・東 305, 300。前の於兎の伏兵の場所）から拠点（竹林・沢）までを覆う
+		-- （拠点の中心から南へ 55 が中心で、東西 100・南北 200。2 段に入った時に相手の将がもう曲がり角を過ぎて拠点で
+		-- 戦っていても囲む。#320 の確認では、開戦の段が済んだ時に西の手はもう竹林に着いていた）。台詞は開発の仮の文
+		kyuchi = {
+			{
+				id = "OtoFukuhei",
+				dan = "Kishu",
+				chiiki = { kyoten = "NishiTake", zure = { x = 0, z = 55 }, size = { x = 100, z = 200 } },
+				fukuhei = "TekiKyuchi1",
+				aite = { kimekata = "Saisho", kouho = { "KariRei" } },
+				tsuyosa = "Futsu",
+				shiki = "Futsu",
+				mitame = "Fukuhei",
+			},
+			{
+				id = "UkaFukuhei",
+				dan = "Kishu",
+				chiiki = { kyoten = "HigashiSawa", zure = { x = 0, z = 55 }, size = { x = 100, z = 200 } },
+				fukuhei = "TekiKyuchi2",
+				aite = { kimekata = "Saisho", kouho = { "KariShion" } },
+				tsuyosa = "Futsu",
+				shiki = "Futsu",
+				mitame = "Kitsunebi",
+			},
+		},
 	},
 }
 
 Dankai.definitions = definitions
+
+-- ステージ stageId の窮地（#339）の罠の表。無いステージは空
+function Dankai.kyuchiOf(stageId: string?): { Kyuchi }
+	local teigi = if stageId then definitions[stageId] else nil
+	return if teigi then teigi.kyuchi or {} else {}
+end
 
 -- ステージ stageId の倒せない強敵（#249）。無いステージは空
 function Dankai.kyotekiOf(stageId: string?): { Kyoteki }
@@ -1289,6 +1345,17 @@ function Dankai.check(
 						dasu[id] = oite.hajime
 					end
 				end
+			end
+		end
+		-- 窮地（#339）の伏兵の頭の部隊は、段の効果でなく窮地が、行の段の番に出す（行の検査は Kyuchi.kensa）
+		for _, wana in teigi.kyuchi or {} do
+			if dasu[wana.fukuhei] then
+				table.insert(
+					problems,
+					`{stageId} の窮地 {wana.id} の伏兵 {wana.fukuhei} を段 {dasu[wana.fukuhei]} でも出す`
+				)
+			elseif machi[wana.fukuhei] ~= nil then
+				dasu[wana.fukuhei] = wana.dan
 			end
 		end
 		-- 待つ部隊は、どれかの段で出す。待つ上忍の撃破の段は、その上忍を出す段より後

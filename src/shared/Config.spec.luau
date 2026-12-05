@@ -2556,6 +2556,8 @@ local SNAPSHOT = {
 				TekiBan3 = 100,
 				TekiBan4 = 100,
 				TekiNise = 40,
+				TekiKyuchi1 = 50,
+				TekiKyuchi2 = 40,
 			},
 			Test = {
 				Mikata1 = 30,
@@ -3613,6 +3615,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Aura = Config.Aura
 	-- 敵の罠（#270。仮の値。値は Wana.spec.luau が確かめる）
 	SNAPSHOT.Wana = Config.Wana
+	-- 窮地（#339。仮の値。値は Kyuchi.spec.luau が確かめる）
+	SNAPSHOT.Kyuchi = Config.Kyuchi
 	-- 無限の追手（#212。仮の値。値は OiteMugen.spec.luau が確かめる）
 	SNAPSHOT.OiteMugen = Config.OiteMugen
 	-- 増援の来襲の知らせ（#330。仮の値。値は RaishuNotice.spec.luau が確かめる）

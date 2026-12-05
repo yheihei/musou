@@ -24,6 +24,10 @@
 --   味方軍に戻ったら元の文と対象へ戻し、今の段の指示をもう 1 回送る（記録は Torikaesu・TorikaesuOwari・MokuhyoModoshi）。
 --   替えるのは Attribute だけなので、残す目標の枠・目標の行・戦場の光・ミニマップは今までの道筋で替わる。拠点の持ち主と
 --   兵器の状態は合図を待たず、段を調べる間隔ごとに見直す
+-- - 味方の将が伏兵に囲まれている間（#339 の窮地。KyuchiService が setKyuchiProvider で渡す文と対象）、目標の文と対象の
+--   Attribute を「<将の名>を救え！」と伏兵の頭に替える（上の拠点を取りに行く指示より先。将の体力が減っていく間だけの
+--   急ぐ指示）。救えたか将が倒されたら元の文と対象へ戻し、今の段の指示をもう 1 回送る（記録は Kyuchi・KyuchiOwari・
+--   MokuhyoModoshi）
 -- - 段が済んだら、表の効果（koka）を済んだ順に起こす。門の開け閉めは MonService、待っている部隊の出現は
 --   ButaiService.dasuMachi → GundanService.dasuMachi（帳簿）→ JoninService.tochaku（率いる上忍）の順。起こした後に
 --   sunda（ステージ ID、段 ID）で知らせる（TsuijuService が付いてくる人物を動かす）
@@ -111,6 +115,25 @@ function DankaiService.setTorikaesuProvider(provider: () -> { string })
 	torikaesuProvider = provider
 end
 
+-- 今、味方の将が伏兵に囲まれている（#339 の窮地）時の、目標の文と対象（将の ID）。KyuchiService が渡す。囲まれていなければ
+-- 文は nil。拠点を取りに行く指示（#300）より先に見る（将の体力が減っていく間だけの、急ぐ指示）
+local kyuchiProvider: (() -> (string?, { string }))? = nil
+-- 今の差し替えが窮地の指示か（記録の名前を分ける。拠点を取りに行く指示なら false）
+local kyuchiIma = false
+
+function DankaiService.setKyuchiProvider(provider: () -> (string?, { string }))
+	kyuchiProvider = provider
+end
+
+-- 今の段の番の間の、窮地の目標の文と対象（戦闘のフェーズの間だけ）
+local function kyuchiOf(dan: Dankai.Dan?): (string?, { string })
+	local provider = kyuchiProvider
+	if not dan or not provider or StageService.getPhase() ~= "Battle" then
+		return nil, {}
+	end
+	return provider()
+end
+
 -- 今の段の番の間に兵器が待っている拠点（戦闘のフェーズの間だけ）
 local function torikaesuOf(dan: Dankai.Dan?): { string }
 	local provider = torikaesuProvider
@@ -136,21 +159,27 @@ local function torikaesuBunOf(current: Dankai.State, list: { string }): string?
 end
 
 -- 今の段の ID・目標の文・対象を Attribute に書く。兵器が拠点を待っている間は、文と対象を拠点を取りに行く指示に替える（#300）。
+-- 味方の将が伏兵に囲まれている間は、文と対象を将を救う指示に替える（#339。拠点を取りに行く指示より先）。
 -- 替えていた指示から元の目標へ戻った時は、今の段の指示の送り直しを予約する（modoshiMachi。送るのは torikaesuMinaosu）
 local function publish()
 	local current = state
 	local dan = if current then Dankai.imaOf(current) else nil
-	local torikaesu = torikaesuOf(dan)
-	local bun = if current and #torikaesu > 0 then torikaesuBunOf(current, torikaesu) else nil
+	local kyuchiBun, kyuchiTaisho = kyuchiOf(dan)
+	local torikaesu = if kyuchiBun then kyuchiTaisho else torikaesuOf(dan)
+	local bun = kyuchiBun
+	if not bun and current and #torikaesu > 0 then
+		bun = torikaesuBunOf(current, torikaesu)
+	end
 	local mae = torikaesuIma
 	workspace:SetAttribute(IMA_ATTRIBUTE, if dan then dan.id else "")
 	if bun then
 		local taisho = Dankai.taishoText(torikaesu)
 		workspace:SetAttribute(MOKUHYO_ATTRIBUTE, bun)
 		workspace:SetAttribute(TAISHO_ATTRIBUTE, taisho)
-		if mae ~= taisho then
+		if mae ~= taisho or kyuchiIma ~= (kyuchiBun ~= nil) then
 			torikaesuIma = taisho
-			nokosu("Torikaesu", taisho)
+			kyuchiIma = kyuchiBun ~= nil
+			nokosu(if kyuchiIma then "Kyuchi" else "Torikaesu", taisho)
 		end
 		modoshiMachi = false
 		return
@@ -159,7 +188,8 @@ local function publish()
 	workspace:SetAttribute(TAISHO_ATTRIBUTE, if current then Dankai.taishoText(Dankai.taishoListOf(current)) else "")
 	if mae then
 		torikaesuIma = nil
-		nokosu("TorikaesuOwari", mae)
+		nokosu(if kyuchiIma then "KyuchiOwari" else "TorikaesuOwari", mae)
+		kyuchiIma = false
 		modoshiMachi = dan ~= nil
 	end
 end

@@ -294,9 +294,10 @@ test(
 			kindsOf[stageId] = kinds
 		end
 		expect(duplicates).toEqual({})
-		-- 持ち込む秘計は7種（大火計は持たない）。伊賀3 は 2 段の奇襲の 2 人だけ（#248。於兎の伏兵・宇迦の大火計）
+		-- 持ち込む秘計は7種（大火計は持たない）。伊賀3 は 2 段の奇襲の宇迦の大火計だけ（#248。於兎の伏兵は窮地に
+		-- 置き換えて外した。#339）
 		local sevenKinds = { "Bakuhawana", "Chohatsu", "Daikatsu", "Fukuhei", "Hyoroko", "Kishinka", "Rakuseki" }
-		expect(kindsOf).toEqual({ Iga1Haiboku = sevenKinds, Iga3 = { "Daikakei", "Fukuhei" }, Test = sevenKinds })
+		expect(kindsOf).toEqual({ Iga1Haiboku = sevenKinds, Iga3 = { "Daikakei" }, Test = sevenKinds })
 	end
 )
 

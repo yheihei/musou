@@ -189,6 +189,10 @@ GundanService.sakiShirase = {} :: { [string]: boolean }
 -- 退避の札（一時退避・予備兵なしの一時退避）を送らない（GundanNotice.gekihaZumiOf。#213 の PM判断 2026-12-02 09:55）。
 -- 退場のときの知らせは止めない（残った兵が尽きた時の 2 回目は #213 の open 5。答えが来るまで今のまま出す）
 GundanService.sokuShirase = {} :: { [string]: boolean }
+-- 上忍のキャラクター ID から引く、今の撃破の退避の札（一時退避・予備兵なしの一時退避）を、別の札が代わりに出るので送らないか
+-- （#339 の窮地。囲まれている間に倒された将は「{名前}が討たれた…」を KyuchiService が送る。#213 の「同じ撃破で 2 枚出さない」と
+-- 同じ決まり）。囲んだ時に立て、救えた時に外す（setTaihiFudaNashi）。戦場へ戻った時と出撃の始めにも消す。撤退の札は止めない
+GundanService.taihiFudaNashi = {} :: { [string]: boolean }
 -- 撃破の合図（gekihaAizu）を送った回数（サーバーを起こしてからの数。確認用）
 GundanService.gekihaAizuKaisu = 0
 -- 制圧の合図（seiatsuAizu。#225）を送った回数（サーバーを起こしてからの数。確認用）
@@ -318,6 +322,40 @@ function GundanService.kyotekiShirase(id: string): boolean
 	return true
 end
 
+-- 窮地（#339）の知らせを出撃メンバー全員に送る。kind は Kyuchi（「{名前}が伏兵に囲まれた！」。何人かなら名前を「・」で
+-- つないで「{名前}・{名前}が囲まれた！」の 1 本）か Utareta（「{名前}が討たれた…」）。ids は将のキャラクター ID（並べた順）。
+-- 今ある上忍の軍団の知らせと同じ Remote と並びで出す（自分の軍の将なら危機の知らせ。DaiEnshutsu の KIKI_GUNDAN）。
+-- 軍団の帳簿は見ない。名前の引けない将は飛ばし、1 人も引けなければ送らずに false
+function GundanService.kyuchiShirase(kind: "Kyuchi" | "Utareta", ids: { string }): boolean
+	local remote = noticeRemote
+	local names: { string } = {}
+	local gun: Gun.Gun? = nil
+	for _, id in ids do
+		local jonin = JoninService.get(id)
+		if jonin then
+			table.insert(names, jonin.displayName)
+			gun = gun or jonin.gun
+		end
+	end
+	if not remote or not gun or #names == 0 then
+		return false
+	end
+	local notice: GundanNotice.Notice = {
+		kind = kind,
+		name = GundanNotice.matomeNameOf(names),
+		gun = gun,
+		yobihei = 0,
+		saki = nil,
+		id = table.concat(ids, "+"),
+		ninzu = #names,
+	}
+	log(`知らせ（窮地 {notice.id}）: {GundanNotice.titleOf(notice)}`)
+	for _, member in StageService.getMembers() do
+		remote:FireClient(member, notice)
+	end
+	return true
+end
+
 -- 将（上忍と首領）id が倒された（JoninService.defeated）。敵軍の将なら、撃破の合図（GundanNotice.GEKIHA_AIZU。Remotes.NotifyGundan
 -- の 2 つ目の値）を出撃メンバー全員に送る（本人の指示 2026-11-30「撃破時はいかなるときも歓声を鳴らす。共通動作に」）。札を
 -- 出すか・黙らせる人物か・軍団の状態・帳簿を使うステージか・誰が倒したかでは分けない。幻として消えた将（JoninService.kesu）
@@ -399,10 +437,13 @@ local function notifyChanges(current: Gundan.State)
 		end
 		noticeYosu[gundan.id] = ima
 		-- 戦場へ戻った（再起した）ら、次の撃破でまた倒した瞬間の知らせを出せるようにする（#213）
+		local joninId = gundan.jonin
 		if ima == "Ikiteru" then
 			GundanService.sokuShirase[gundan.id] = nil
+			if joninId then
+				GundanService.taihiFudaNashi[joninId] = nil
+			end
 		end
-		local joninId = gundan.jonin
 		-- 幻として消えた上忍（JoninService.kesu。#159 の PM判断 2026-11-27）は、様子の記録だけ進めて、本人の台詞も
 		-- 撃破の知らせも出さない
 		if joninId and JoninService.isKieta(joninId) then
@@ -432,6 +473,13 @@ local function notifyChanges(current: Gundan.State)
 		if GundanNotice.gekihaZumiOf(kind, GundanService.sokuShirase[gundan.id] == true) then
 			log(
 				`知らせ（軍団 {gundan.id}）: {kind} は、今の撃破で撃破の札を送ったので送らない`
+			)
+			continue
+		end
+		-- 窮地で囲まれている間に倒された将の退避の札も送らない（#339。代わりに「{名前}が討たれた…」が出る。同じ決まり）
+		if GundanNotice.gekihaZumiOf(kind, joninId ~= nil and GundanService.taihiFudaNashi[joninId] == true) then
+			log(
+				`知らせ（軍団 {gundan.id}）: {kind} は、窮地の「討たれた」の札が代わりに出るので送らない`
 			)
 			continue
 		end
@@ -1272,6 +1320,7 @@ local function clear()
 	table.clear(kikanchuOf)
 	table.clear(GundanService.sakiShirase)
 	table.clear(GundanService.sokuShirase)
+	table.clear(GundanService.taihiFudaNashi)
 	table.clear(GundanService.sotoShoki)
 	table.clear(GundanService.sotoSaidai)
 	table.clear(tankiYosu)

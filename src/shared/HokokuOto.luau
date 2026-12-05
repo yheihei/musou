@@ -92,10 +92,15 @@ HokokuOto.GUNDAN_KEI = {
 	Uchitori = "Akuho",
 	-- 倒せない強敵が現れた（#331。その軍には良く、相手には悪い。敵の強敵は悪報の太鼓）
 	Kyoteki = "Ryoho",
+	-- 窮地（#339）。味方の将が伏兵に囲まれた・囲まれた将が倒された（どちらも将の軍には悪報）
+	Kyuchi = "Akuho",
+	Utareta = "Akuho",
 } :: { [string]: Kei }
 
 -- 同じ上忍の撃破から続く知らせの種類（最初の1件だけを音の候補にする）と、まとめを解く種類
-HokokuOto.GEKIHA_TSUZUKI = { Taihi = true, Fuka = true, Tettai = true, Uchitori = true } :: { [string]: boolean }
+-- 窮地で倒された知らせ（Utareta。#339）も同じ撃破から続く（すぐ後の撤退の札と音を重ねない）
+HokokuOto.GEKIHA_TSUZUKI =
+	{ Taihi = true, Fuka = true, Tettai = true, Uchitori = true, Utareta = true } :: { [string]: boolean }
 HokokuOto.MATOME_KAIJO = { Saishutsugeki = true } :: { [string]: boolean }
 -- 撃破の音をいかなるときも鳴らす、敵将の撃破の知らせの種類
 HokokuOto.UCHITORI = { Uchitori = true } :: { [string]: boolean }

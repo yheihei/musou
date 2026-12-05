@@ -332,6 +332,9 @@ local KUMI_OF: { [string]: string } = {
 	KariKogaBan2 = "Konga",
 	KariKogaBan3 = "Koga",
 	KariKogaBan4 = "Izuna",
+	-- 窮地（#339）の伏兵の頭は名の無い甲賀の上忍の組
+	KariKakomi1 = "Koga",
+	KariKakomi2 = "Koga",
 	KariRei = "Iga",
 	KariYui = "Iga",
 	KariAnne = "Iga",

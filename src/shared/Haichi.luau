@@ -919,8 +919,9 @@ definitions.Iga3 = {
 		{ id = "TekiGanziJo", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Honmaru" },
 		-- 2 段の奇襲（前線の陣を落としたら、西の竹林に於兎、東の沢に宇迦が出る）。2 人は出た拠点の中心に出て、その拠点を
 		-- 守る（方針は防衛。#320 の本人の依頼 2026-12-05「門前の敵拠点を守る形にしたい」。前は攻略で、連合の本陣の方へ出て
-		-- いって孤立した）。於兎の伏兵は、本陣から竹林へ向かう道の曲がり角 (-260, 290) に潜ませたまま（#248。場所は段の効果
-		-- Dankai.luau の HikeiTsukau の ichi に持ち、将の立つ場所から切り離す）
+		-- いって孤立した）。於兎の伏兵は、本陣から竹林へ向かう道の曲がり角 (-260, 290) から竹林までの地域で、味方の将を囲む
+		-- 窮地（#339。Kyuchi.luau。前は段の効果 HikeiTsukau で曲がり角に潜ませた秘計の伏兵で、近くに味方の部隊がいると
+		-- 断られた）
 		{
 			id = "TekiOto",
 			gun = "Tekigun",
@@ -1003,6 +1004,27 @@ definitions.Iga3 = {
 			saikiNashi = true,
 			heiki = "Seiro",
 			deruZure = { x = 0, z = -115 },
+		},
+		-- 窮地（#339。Kyuchi.luau）の伏兵の頭の部隊。2 段の番に、味方の将（西は令、東は紫苑）が罠の地域に入ると、その将の
+		-- そばに出て囲む（出す場所は KyuchiService が渡す。拠点の中心には出さない）。再起しない。頭を倒すと残りの兵は敗走する
+		-- （出す時に軍団に印を付ける。無限の追手と同じ）。囲んだ将を倒した後は、担当の拠点（竹林・沢）の防衛に回る
+		{
+			id = "TekiKyuchi1",
+			gun = "Tekigun",
+			jonin = "KariKakomi1",
+			hoshin = "Boei",
+			kyoten = "NishiTake",
+			machi = true,
+			saikiNashi = true,
+		},
+		{
+			id = "TekiKyuchi2",
+			gun = "Tekigun",
+			jonin = "KariKakomi2",
+			hoshin = "Boei",
+			kyoten = "HigashiSawa",
+			machi = true,
+			saikiNashi = true,
 		},
 	},
 	shikenMejirushi = {
@@ -1124,10 +1146,10 @@ definitions.Iga3 = {
 			},
 		},
 	},
-	-- 2 段の奇襲の将の秘計（#248）。於兎の伏兵は出た時に段の効果（Dankai.luau の HikeiTsukau）で使う。宇迦の大火計は敵軍の秘計の
-	-- 判断（HikeiHandan.luau）が、沢の大火計地域に相手が入った時に使う。どちらも 1 戦 1 回（秘計の入口の決まり）
+	-- 2 段の奇襲の将の秘計（#248）。宇迦の大火計は敵軍の秘計の判断（HikeiHandan.luau）が、沢の大火計地域に相手が入った時に使う
+	-- （1 戦 1 回。秘計の入口の決まり）。於兎の伏兵の秘計は、窮地（#339。Kyuchi.luau の行 OtoFukuhei）に置き換えて外した
+	-- （持たせたままだと、敵軍の秘計の判断が竹林の中心で使い、伏兵が二重に出る）
 	mochikomi = {
-		KariOto = { "Fukuhei" },
 		KariUka = { "Daikakei" },
 	},
 }
