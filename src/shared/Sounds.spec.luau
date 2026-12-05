@@ -1,4 +1,5 @@
 --!strict
+local Bgm = require("./Bgm")
 local Config = require("./Config")
 local Gun = require("./Gun")
 local Sounds = require("./Sounds")
@@ -45,6 +46,9 @@ test("登録表には、決めた場面の効果音だけがある", function()
 		"KatanaHit",
 		"KatanaSwing",
 		"KinkyuKaihi",
+		"NiwaMizu",
+		"NiwaShishiodoshi",
+		"NiwaTori",
 		"Ougi",
 		"Seiatsu",
 		"Swing",
@@ -231,5 +235,90 @@ test(
 		-- 刃と酉花の音は行動の始めのまま
 		expect(Sounds.furiOtoMachiOf("Shuriken", "Swing", 0.5)).toBe(0)
 		expect(Sounds.furiOtoMachiOf("Doku", "ChargeKogeki", 0.5)).toBe(0)
+	end
+)
+
+test(
+	"環境音はロビーの場面だけ。池の水と鳥の声が鳴り続け、鹿威しが時々鳴る。ほかの場面（出撃した後）には無い（#338）",
+	function()
+		local lobby = Sounds.kankyoOf("Lobby")
+		expect(lobby).toEqual({
+			{ name = "NiwaMizu", loop = true },
+			{ name = "NiwaTori", loop = true },
+			{ name = "NiwaShishiodoshi", loop = false },
+		})
+		-- BGM の場面のうち、環境音があるのはロビーだけ（イベントシーン・戦闘・勝利・敗北・決着の演出では止まる）
+		for _, scene in Bgm.scenes do
+			if scene ~= "Lobby" then
+				expect(Sounds.kankyoOf(scene)).toEqual({})
+			end
+		end
+		expect(Sounds.kankyoOf("Ketchaku")).toEqual({})
+		expect(Sounds.kankyoOf(nil)).toEqual({})
+		expect(Sounds.kankyoOf(1)).toEqual({})
+		-- 表の場面は BGM の場面の名前で、環境音は登録表にある
+		local scenes: { [string]: boolean } = {}
+		for _, scene in Bgm.scenes do
+			scenes[scene] = true
+		end
+		for scene, list in Sounds.kankyo do
+			expect(scenes[scene]).toBe(true)
+			for _, item in list do
+				expect(Sounds.get(item.name) ~= nil).toBe(true)
+			end
+		end
+	end
+)
+
+test(
+	"環境音は BGM の邪魔をしない音量。鳴り続ける音は長い素材、時々鳴る音は短い素材で、間隔は素材より長い（#338）",
+	function()
+		local kankaku = Config.Sound.Kankyo.Kankaku
+		local tokidoki: { [string]: boolean } = {}
+		for scene, list in Sounds.kankyo do
+			local bgm = Config.Bgm.Volume[scene]
+			expect(type(bgm)).toBe("number")
+			for _, item in list do
+				local definition = Sounds.get(item.name) :: Sounds.Definition
+				local volume = Config.Sound.Volume[item.name]
+				-- その場面の曲より小さい
+				expect(volume < bgm).toBe(true)
+				if item.loop then
+					-- 鳴り続ける音は、曲の半分より小さく、繰り返しの継ぎ目が目立たない長さ
+					expect(volume <= bgm / 2).toBe(true)
+					expect(definition.duration >= 20).toBe(true)
+					expect(kankaku[item.name]).toBe(nil)
+				else
+					tokidoki[item.name] = true
+					local haba = kankaku[item.name]
+					expect(#haba).toBe(2)
+					expect(haba[1] <= haba[2]).toBe(true)
+					expect(definition.duration <= 3).toBe(true)
+					expect(haba[1] > definition.duration).toBe(true)
+					-- 次に鳴らすまでの秒は、下限と上限の間
+					expect(Sounds.kankyoKankakuOf(item.name, 0)).toBe(haba[1])
+					expect(Sounds.kankyoKankakuOf(item.name, 1)).toBe(haba[2])
+					expect(Sounds.kankyoKankakuOf(item.name, 0.5)).toBeNear((haba[1] + haba[2]) / 2, 1e-9)
+					expect(Sounds.kankyoKankakuOf(item.name, 7)).toBe(haba[2])
+				end
+			end
+		end
+		-- 間隔の表にあるのは、時々鳴らす環境音だけ
+		for name in kankaku do
+			expect(tokidoki[name]).toBe(true)
+		end
+		expect(Sounds.kankyoKankakuOf("Swing", 0.5)).toBe(nil)
+		expect(Sounds.kankyoKankakuOf("X", 0.5, { X = { 8, 4 } })).toBe(6)
+		expect(Config.Sound.Kankyo.Fade > 0).toBe(true)
+	end
+)
+
+test(
+	"鳴らせる素材があるのは、登録表にあってアセット ID が 0 より大きい効果音（#338）",
+	function()
+		for _, name in Sounds.names() do
+			expect(Sounds.aruKa(name)).toBe(true)
+		end
+		expect(Sounds.aruKa("Nai")).toBe(false)
 	end
 )

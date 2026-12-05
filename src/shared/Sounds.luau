@@ -11,6 +11,9 @@
 -- - 祝賀・良報の短い歓声（OtoLogic の素材）はこの表に入れず、Kanki.luau と Config.luau の Kanki 節に置く
 -- - 攻撃の音は武器種ごとに替える（#138。#141 の PM判断 2026-11-01 16:07）。武器種から音の名前を引くのは bukishuOtoOf、命中の音の
 --   間隔は hitIntervalOf。表に無い武器種（刃の手裏剣）は今までの音のまま。上忍と首領は武器種を問わず今までの音を鳴らす
+-- - 環境音（#338）は、BGM の場面（Bgm.luau の Scene）ごとの表 kankyo に、登録表の名前で置く。その場面の間だけ本人の画面で
+--   鳴らす（鳴らし続ける音と、時々鳴らす音。SoundPlayer.setKankyo。場面はクライアントの BgmController が BGM と同じ判断で
+--   渡す）。場所には依らない。今はロビーの庭の水・鳥・鹿威しだけ。アセット ID が 0 の効果音は、欄だけあって鳴らさない（aruKa）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -101,6 +104,15 @@ local definitions: { [string]: Definition } = {
 	DokuChargeKogeki = proSoundEffects(9119991802, "Termite Sprays Acid Hissing Bursts 3 (SFX)", 1.9),
 	-- 毒の手裏剣の命中（小さい水音）
 	DokuHit = proSoundEffects(9119294004, "Small Splat 4 (SFX)", 0.7),
+	-- ロビーの庭の環境音（#338。本人 2026-12-05「屋敷の庭園みたいな」）。Creator Store の名前と説明から選んだ。まだ誰も聞いて
+	-- いない。長さは Creator Store の説明の Duration の値
+	-- 池へ注ぐ水（近くで録った、細い流れのせせらぎ。説明は Stream Babble, CU, Water Trickle）
+	NiwaMizu = proSoundEffects(9119645884, "Stream Babble 1 (SFX)", 56),
+	-- 鳥の声（さえずりだけ。説明は Morning Birds, Active, Chirping。犬・車の入る素材は外した）
+	NiwaTori = proSoundEffects(9116969794, "Morning Birds 5 (SFX)", 73.7),
+	-- 鹿威しの一打（竹が石を打つ「コン」の代役。Pro Sound Effects に鹿威し・竹を打つ音の素材は無く、柔らかく響く木の一打で
+	-- 代える。説明は Soft Impacts on Temple Blocks, Soft Resonant Clunks）
+	NiwaShishiodoshi = proSoundEffects(9120917438, "Wood Impacts Soft Impacts On Temple Blocks 1 (SFX)", 0.6),
 }
 
 Sounds.definitions = definitions
@@ -114,8 +126,56 @@ local bukishuOto: { [string]: { [string]: string } } = {
 
 Sounds.bukishuOto = bukishuOto
 
+-- 環境音 1 つ。name は登録表の名前。loop は鳴らし続けるか（false は時々鳴らす。間隔は Config.luau の Sound 節の Kankyo.Kankaku）
+export type Kankyo = { name: string, loop: boolean }
+
+-- 場面（Bgm.luau の Scene）ごとの環境音（#338）。表に無い場面は環境音なし
+local kankyo: { [string]: { Kankyo } } = {
+	-- ロビー（屋敷の庭）。池へ注ぐ水と鳥の声が鳴り続け、鹿威しが時々鳴る
+	Lobby = {
+		{ name = "NiwaMizu", loop = true },
+		{ name = "NiwaTori", loop = true },
+		{ name = "NiwaShishiodoshi", loop = false },
+	},
+}
+
+Sounds.kankyo = kankyo
+
 function Sounds.get(name: string): Definition?
 	return definitions[name]
+end
+
+-- 効果音 name に鳴らせる素材があるか（登録表にあり、アセット ID が 0 より大きい）。素材をまだ決めていない効果音は、
+-- ID を 0 にして欄だけ置ける（鳴らさず、読み込まず、警告も出さない）
+function Sounds.aruKa(name: string): boolean
+	local definition = definitions[name]
+	return definition ~= nil and definition.id > 0
+end
+
+-- 場面 scene（Bgm.luau の Scene。BgmController が今流している場面）の間に鳴らす環境音（#338）。表に無い場面・名前でない値は
+-- 空。鳴らせる素材の無い効果音（aruKa）は外す
+function Sounds.kankyoOf(scene: unknown): { Kankyo }
+	local result: { Kankyo } = {}
+	if type(scene) ~= "string" then
+		return result
+	end
+	for _, item in kankyo[scene] or {} do
+		if Sounds.aruKa(item.name) then
+			table.insert(result, item)
+		end
+	end
+	return result
+end
+
+-- 時々鳴らす環境音 name を、次に鳴らすまでの秒。rand は 0〜1 の乱数。hyo（省くと Config.luau の Sound 節の Kankyo.Kankaku）の
+-- 下限と上限の間。表に無い名前は nil（鳴らさない）
+function Sounds.kankyoKankakuOf(name: string, rand: number, hyo: { [string]: { number } }?): number?
+	local haba = (hyo or Config.Sound.Kankyo.Kankaku)[name]
+	if not haba then
+		return nil
+	end
+	local shita, ue = math.min(haba[1], haba[2]), math.max(haba[1], haba[2])
+	return shita + (ue - shita) * math.clamp(rand, 0, 1)
 end
 
 -- 効果音 name を鳴らし始める位置（素材の先頭からの秒）。hyo（省くと Config.luau の Sound 節の Hajime）にある登録表の名前だけ、

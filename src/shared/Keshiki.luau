@@ -2,6 +2,7 @@
 -- 区画の景色（空・光・霧・色・漂う火の粉）の計算。出撃した区画の景色を、戦闘の経過と勝ちで夜明け前（Hajime）から
 -- 朝日（Owari）へ進める。値は Config.luau の Keshiki 節（区画の名前ごと）。判定と当たりには関係しない。
 -- 進みの元は行で選ぶ（#341。戦闘の時間か、段階の目標の今の段。susumiMotoOf）。ステージ ID では分けない。
+-- 出撃した区画の範囲の外（ロビー）にいる間は、ロビーの行（LOBBY）を同じ当て方で当てる（#338。irubekiOf・kirikaeOf）。
 -- 画面に当てるのはクライアントの KeshikiController で、自分の画面だけを変える（サーバーの Lighting は変えない）。
 -- Roblox の API は使わない。
 
@@ -15,6 +16,10 @@ local Keshiki = {}
 -- 出撃している区画の名前を書く workspace の Attribute。MinimapService が範囲（Minimap の CENTER・SIZE）と一緒に書き、
 -- ロビーへ戻ると消す
 Keshiki.KUKAKU_ATTRIBUTE = "ShutsugekiKukaku"
+
+-- 出撃した区画の範囲の外にいる間の景色の行の名前（ロビー。#338。Config.luau の Keshiki 節の Lobby）。workspace の
+-- Attribute（KUKAKU_ATTRIBUTE）には書かない（出撃した区画の名前だけを書く。暗転と蔵の透かしが読む）
+Keshiki.LOBBY = "Lobby"
 
 -- 区画の景色の定義。無い区画（試験用ステージなど）と名前でない値は nil
 function Keshiki.of(kukaku: unknown): Def?
@@ -169,6 +174,46 @@ function Keshiki.yoseru(ima: number, mokuhyo: number, dt: number, byo: number): 
 	end
 	local kagiri = dt / byo
 	return ima + math.clamp(mokuhyo - ima, -kagiri, kagiri)
+end
+
+-- 体がいる所に当てる景色の行の名前（#338）。kukaku は出撃している区画の名前（workspace の Attribute。無ければ nil）、
+-- hannai は体がその区画の範囲の中か。範囲の中ならその区画の行（景色の無い区画は nil。試験用ステージには何も当てない）、
+-- 範囲の外（ロビーで待つ人・ロビーへ戻った後・誰も出撃していない間）ならロビーの行
+function Keshiki.irubekiOf(kukaku: unknown, hannai: boolean): string?
+	if hannai then
+		return if type(kukaku) == "string" and Config.Keshiki[kukaku] then kukaku else nil
+	end
+	return if Config.Keshiki[Keshiki.LOBBY] then Keshiki.LOBBY else nil
+end
+
+-- 景色の行の切り替え（#338）。ima は今当てている行の名前（無ければ nil）、iru は体がいる所の行の名前（irubekiOf）、
+-- omomi は今の重み。当てる行の名前・重みの目標・乗り換えか、を返す
+-- | 場面 | 当てる行 | 重みの目標 | 乗り換え |
+-- |---|---|---|---|
+-- | 同じ行のまま | ima | 1（行が無ければ 0） | いいえ |
+-- | 何も当てていない所から行へ | iru | 1 | いいえ（元の景色から重み 0 → 1） |
+-- | 行から、景色の無い所へ | 重みが 0 になるまで ima、なったら nil | 0 | いいえ（元の景色へ戻す） |
+-- | 行から別の行へ（ロビー ⇔ 戦場） | iru | 1 | はい |
+-- 乗り換えのとき、呼ぶ側は、今の画面の姿を出発点にして重みを 0 に戻し、進みの状態（時間・段・勝ち）を始めに戻す
+-- （前の戦闘の勝ちの進みを、ロビーと次の出撃へ持ち越さない）
+function Keshiki.kirikaeOf(ima: string?, iru: string?, omomi: number): (string?, number, boolean)
+	if ima == iru then
+		return ima, if ima then 1 else 0, false
+	elseif ima == nil then
+		return iru, 1, false
+	elseif iru == nil then
+		if omomi <= 0 then
+			return nil, 0, false
+		end
+		return ima, 0, false
+	end
+	return iru, 1, true
+end
+
+-- 戦場へ出るときの暗転に待ってもらうか（#352）。体がいる所の行 iru がまだ当たりきっていない間（別の行 ima を当てている・
+-- 重み omomi が 1 に届いていない）。景色の無い所へ出るときは待たせない
+function Keshiki.matsuKa(ima: string?, iru: string?, omomi: number): boolean
+	return iru ~= nil and (ima ~= iru or omomi < 1 - 1e-3)
 end
 
 -- 体の位置 (x, z) が、出撃した区画の範囲（中心 (cx, cz)・ワールドの軸にそろえた大きさ (sx, sz)）の中か

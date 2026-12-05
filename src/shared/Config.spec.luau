@@ -3154,6 +3154,9 @@ local SNAPSHOT = {
 			DokuSwing = 0.4,
 			DokuChargeKogeki = 0.45,
 			DokuHit = 0.45,
+			NiwaMizu = 0.1,
+			NiwaTori = 0.08,
+			NiwaShishiodoshi = 0.24,
 		},
 		Hajime = { Down = 0.78 },
 		RollOffMinDistance = 10,
@@ -3161,6 +3164,7 @@ local SNAPSHOT = {
 		HitInterval = 0.06,
 		HitIntervalBukishu = { Katana = 0.07, Zanbato = 0.2, Doku = 0.1 },
 		HokokuKankaku = 0.8,
+		Kankyo = { Fade = 1.5, Kankaku = { NiwaShishiodoshi = { 14, 24 } } },
 	},
 	Uchitori = {
 		Oto = { Sound = "Guard", Speed = 1, Volume = 0.6 },

@@ -14,6 +14,8 @@
 --   kaiwaBgmSceneOf。戦闘の曲を小さく続ける Sento・イベントシーンの曲 Scene・無音 Muon。窓口の SetKetchakuKaiwa Bgm で聞き比べる）の
 --   曲を流し、会話を終えたら下げて止める（#126 の PM判断 2026-11-10 10:58。ジングルは KetchakuController）
 -- - 流している場面を Bgm フォルダの Attribute の Scene に、向かっている音量を Volume に書く（テストプレイでの確認用）
+-- - 場面が変わったら、環境音（#338。Sounds.luau の kankyo。ロビーの庭の水・鳥・鹿威し）も同じ場面のものに切り替える
+--   （SoundPlayer.setKankyo。場面の判断は BGM と同じ 1 つ）
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,6 +25,7 @@ local TweenService = game:GetService("TweenService")
 local Bgm = require(ReplicatedStorage.Shared.Bgm)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
+local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local KetchakuController = require(script.Parent.KetchakuController)
 
@@ -84,6 +87,8 @@ local function switchTo(scene: Bgm.SceneOrSilence, rate: number)
 	end
 	current = scene
 	currentRate = rate
+	-- 環境音（#338。Sounds.luau の kankyo）も、同じ場面のものに切り替える（ロビーにいる間だけ庭の音。出撃したら止まる）
+	SoundPlayer.setKankyo(scene)
 	folder:SetAttribute(SCENE_ATTRIBUTE, scene)
 	folder:SetAttribute("Volume", if Config.Bgm.Volume[scene] then Config.Bgm.Volume[scene] * rate else 0)
 	for name, track in tracks do

@@ -1,20 +1,24 @@
 --!strict
--- 出撃した区画の景色（Keshiki.luau。空・光・霧・色・漂う粒）を、区画の範囲の中にいる本人の画面にだけ当てる。
--- サーバーの Lighting は変えない。
+-- 景色（Keshiki.luau。空・光・霧・色・漂う粒）を、本人の画面にだけ当てる。出撃した区画の範囲の中にいる間はその区画の行、
+-- 範囲の外（ロビーで待つメンバー・ロビーへ戻った後・誰も出撃していない間）はロビーの行（#338）。サーバーの Lighting は変えない。
 --
 -- - 区画は workspace の Attribute（Keshiki.KUKAKU_ATTRIBUTE。MinimapService が範囲の Minimap.CENTER・SIZE と一緒に書く）。
---   体が範囲の外（ロビーで待つメンバー・ロビーへ戻った後）なら当てない。体が無い間（倒れて出直す間）は今のまま
--- - 当てる前の Lighting のプロパティと、Atmosphere・BloomEffect・SunRaysEffect・Terrain の Clouds の値を覚え、区画を出たら
---   Kirikae 秒で戻してから元の値を書き戻す。無かった物と色の補正（Lighting.Keshiki）・漂う粒（カメラの子の見えない箱）は、
---   この画面で作って消す
+--   体がいる所の行は Keshiki.irubekiOf、行の切り替えは Keshiki.kirikaeOf が決める（ロビーも区画も同じ当て方で、ロビー専用の
+--   処理は無い）。体が無い間（倒れて出直す間）は今のまま
+-- - 当てる前の Lighting のプロパティと、Atmosphere・BloomEffect・SunRaysEffect・Terrain の Clouds の値を覚える。景色の行の
+--   無い所（試験用ステージ）へ出たら、Kirikae 秒で戻してから元の値を書き戻す。無かった物と色の補正（Lighting.Keshiki）・
+--   漂う粒（カメラの子の見えない箱）は、この画面で作って消す
+-- - 別の行へ乗り換えるとき（ロビー ⇔ 戦場）は、乗り換える直前の画面の姿から、新しい行へ Kirikae 秒で寄せる（元の景色を
+--   経由しない）。進みの状態（時間・段・勝ち）は始めに戻す（前の戦闘の朝日・残光を、ロビーと次の出撃へ持ち越さない）
 -- - 夜明け前から朝日への進みは、戦闘の残り時間（StagePhase.DEADLINE_ATTRIBUTE）と勝ち（KetchakuEnshutsu の victory）から
 --   決める。残り時間が消えた後（決着の後）は最後の値のまま。進みの元は区画の行で選ぶ（#341。Keshiki.susumiMotoOf）:
 --   段で進む区画は、段階の目標の今の段（workspace の Attribute の Dankai.IMA_ATTRIBUTE）の進み。段が全部済んだ後・決着の
 --   後（Attribute が空）は最後の段の進みのまま。新しい戦闘（残り時間の期限が替わる）で始めに戻す。ステージ ID では分けない
--- - 区画の景色へ切り替えている間（重みが 1 に届くまで）だけ、戦場へ出るときの暗転に待ってもらう（AntenClient.matsu。#352。
---   切り替わる途中の空と光を見せない）。区画を出るときと、書くのを止めている間は待たせない
+-- - 体がいる所の行が当たりきるまで（別の行を当てている・重みが 1 に届いていない間）、戦場へ出るときの暗転に待ってもらう
+--   （AntenClient.matsu。#352。切り替わる途中の空と光を見せない。Keshiki.matsuKa）。景色の無い所へ出るときと、書くのを
+--   止めている間は待たせない
 -- - 画面が描かれていない間も値が進むよう Heartbeat で動かす。確かめるときは Lighting.Keshiki の Enabled と Attribute の
---   KeshikiOmomi（入れ替えの重み）・KeshikiSusumi（夜明けの進み）を読む
+--   KeshikiKukaku（当てている行の名前）・KeshikiOmomi（入れ替えの重み）・KeshikiSusumi（進み）を読む
 -- - 見た目の値を Studio で試すときは、Lighting の Attribute の KeshikiTomeru を true にすると、ここは書くのを止める
 --   （その間に Lighting の値を手で変えて見比べ、決めた値を Config.luau の Keshiki 節へ写す）
 
@@ -48,9 +52,16 @@ type Moto = {
 	tsukutta: { Instance },
 }
 
+-- 今当てている行の名前（区画の名前かロビー。何も当てていなければ nil）と、その定義
+local ima: string? = nil
 local def: Keshiki.Def? = nil
 local moto: Moto? = nil
 local omomi = 0
+-- 最後に画面へ当てた姿と、別の行から乗り換えている間の出発点（乗り換える直前の画面の姿。乗り換えが済んだら nil）
+local dashita: Sugata? = nil
+local kara: Sugata? = nil
+-- 行を当て始めた最初の回か（進みを寄せずにそのまま置く）
+local hajimete = false
 local susumi = 0
 local kattaAt: number? = nil
 local deadline: number? = nil
@@ -279,7 +290,7 @@ local function kesuTadayoi()
 	table.clear(tadayoi)
 end
 
--- 区画を出きったので、元の値を書き戻し、作った物を消す
+-- 景色の無い所へ出きったので、元の値を書き戻し、作った物を消す
 local function modosu(m: Moto)
 	ateru(m, m.sugata)
 	for _, instance in m.tsukutta do
@@ -290,41 +301,40 @@ local function modosu(m: Moto)
 		iroEffect = nil
 	end
 	kesuTadayoi()
+	Lighting:SetAttribute("KeshikiKukaku", nil)
 	Lighting:SetAttribute("KeshikiOmomi", nil)
 	Lighting:SetAttribute("KeshikiSusumi", nil)
 end
 
--- 今いる区画の景色。範囲の外か、景色の無い区画なら nil。体が無い間は今のまま
-local function mokuhyoOf(): (Keshiki.Def?, boolean)
-	local found = Keshiki.of(workspace:GetAttribute(Keshiki.KUKAKU_ATTRIBUTE))
-	if not found then
-		return nil, false
-	end
-	local center = workspace:GetAttribute(Minimap.CENTER_ATTRIBUTE)
-	local size = workspace:GetAttribute(Minimap.SIZE_ATTRIBUTE)
-	if typeof(center) ~= "Vector2" or typeof(size) ~= "Vector2" then
-		return nil, false
-	end
+-- 体がいる所に当てる景色の行の名前（Keshiki.irubekiOf。出撃した区画の範囲の中ならその区画、外ならロビー）。体が無い間
+-- （倒れて出直す間）は今の行のまま。まだ何も当てていなければ、範囲の外として決める
+local function iruOf(): string?
+	local kukaku = workspace:GetAttribute(Keshiki.KUKAKU_ATTRIBUTE)
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not (root and root:IsA("BasePart")) then
-		return def, true
+		return ima or Keshiki.irubekiOf(kukaku, false)
 	end
-	local position = root.Position
-	if not Keshiki.hannaiOf(position.X, position.Z, center.X, center.Y, size.X, size.Y) then
-		return nil, false
+	local center = workspace:GetAttribute(Minimap.CENTER_ATTRIBUTE)
+	local size = workspace:GetAttribute(Minimap.SIZE_ATTRIBUTE)
+	local hannai = false
+	if typeof(center) == "Vector2" and typeof(size) == "Vector2" then
+		local position = root.Position
+		hannai = Keshiki.hannaiOf(position.X, position.Z, center.X, center.Y, size.X, size.Y)
 	end
-	return found, false
+	return Keshiki.irubekiOf(kukaku, hannai)
 end
 
 local function nokoriOf(): number?
 	local value = workspace:GetAttribute(StagePhase.DEADLINE_ATTRIBUTE)
 	if type(value) == "number" then
 		if value ~= deadline then
-			-- 新しい戦闘（出撃・やり直し）。勝ちの記録を消す
+			-- 新しい戦闘（出撃・やり直し）。勝ちの記録を消し、進みは寄せずに始めの値へ置き直す（区画の中にいたままの
+			-- やり直しで、日が逆向きにゆっくり戻らない）
 			deadline = value
 			kattaAt = nil
 			danSusumi = 0
+			hajimete = true
 		end
 		nokoriSaigo = math.max(value - workspace:GetServerTimeNow(), 0)
 	end
@@ -349,9 +359,31 @@ local function step(dt: number)
 		matsu(false)
 		return
 	end
-	local mokuhyo, mama = mokuhyoOf()
-	if mokuhyo and mokuhyo ~= def then
-		def = mokuhyo
+	local iru = iruOf()
+	local tsugi, mokuhyoOmomi, norikae = Keshiki.kirikaeOf(ima, iru, omomi)
+	if tsugi ~= ima then
+		if norikae then
+			-- 別の行へ乗り換える（ロビー ⇔ 戦場）: 今の画面の姿を出発点にして、新しい行へ重み 0 から寄せる
+			kara = dashita
+			omomi = 0
+		elseif not tsugi then
+			-- 景色の無い所へ出きった: 元の値を書き戻し、作った物を消す
+			if moto then
+				modosu(moto)
+				moto = nil
+			end
+			kara = nil
+			dashita = nil
+		end
+		ima = tsugi
+		def = Keshiki.of(tsugi)
+		-- 進みの状態を始めに戻す（前の戦闘の時間・段・勝ちの進みを、ロビーと次の出撃へ持ち越さない）
+		susumi = 0
+		kattaAt = nil
+		deadline = nil
+		nokoriSaigo = nil
+		danSusumi = 0
+		hajimete = true
 		kesuTadayoi()
 	end
 	local current = def
@@ -359,30 +391,24 @@ local function step(dt: number)
 		matsu(false)
 		return
 	end
-	local mokuhyoOmomi = if mokuhyo or mama then 1 else 0
 	omomi = Keshiki.yoseru(omomi, mokuhyoOmomi, dt, current.Kirikae)
-	matsu(mokuhyoOmomi == 1 and omomi < 1 - EPS)
-	if omomi <= 0 and mokuhyoOmomi == 0 then
-		if moto then
-			modosu(moto)
-			moto = nil
-		end
-		def = nil
-		susumi = 0
-		kattaAt = nil
-		deadline = nil
-		nokoriSaigo = nil
-		danSusumi = 0
-		return
+	matsu(Keshiki.matsuKa(ima, iru, omomi))
+	if omomi >= 1 then
+		-- 乗り換えが済んだ（次に景色の無い所へ出るときは、元の景色へ戻す）
+		kara = nil
 	end
 	local m = moto
 	if not m then
 		m = oboeru()
 		moto = m
-		susumi = susumiMokuhyoOf(current, nil)
 	end
 	if not m then
 		return
+	end
+	if hajimete then
+		-- 行を当て始めるときは、進みを目標へ寄せずにそのまま置く（途中から入った戦場を、始めの姿から動かさない）
+		hajimete = false
+		susumi = susumiMokuhyoOf(current, nil)
 	end
 	local kattaKara = if kattaAt then os.clock() - kattaAt else nil
 	local mokuhyoSusumi = susumiMokuhyoOf(current, kattaKara)
@@ -390,12 +416,15 @@ local function step(dt: number)
 		then mokuhyoSusumi
 		else Keshiki.yoseru(susumi, mokuhyoSusumi, dt, Keshiki.susumiByoOf(current))
 	local sugata = Keshiki.mazeru(current.Hajime, current.Owari, susumi)
-	ateru(m, Keshiki.mazeru(m.sugata, sugata, omomi))
+	local dasu = Keshiki.mazeru(kara or m.sugata, sugata, omomi)
+	ateru(m, dasu)
+	dashita = dasu
 	for _, item in current.Tadayoi do
 		local entry = tadayoiOf(item)
 		entry.emitter.Rate = Keshiki.tadayoiRateOf(item, susumi) * omomi
 	end
 	yoseruTadayoi()
+	Lighting:SetAttribute("KeshikiKukaku", ima)
 	Lighting:SetAttribute("KeshikiOmomi", math.round(omomi * 1000) / 1000)
 	Lighting:SetAttribute("KeshikiSusumi", math.round(susumi * 1000) / 1000)
 end

@@ -13,6 +13,11 @@
 -- - ガードカウンターの成功音（GuardCounterEnshutsu.seikoOtoOf）は playSeiko で鳴らす。本人が選んだ音を登録してあればその音、
 --   無ければ登録表の音（#56）
 -- - 画面の効果音は stopUi で止められる（目標の指示の音を、戦闘のフェーズを離れた後へ残さない。#184）
+-- - 環境音（#338。場面ごとの表は Sounds.luau の kankyo）は setKankyo で切り替える。クライアントの BgmController が、BGM と同じ
+--   場面を渡す。その場面の環境音を本人にだけ鳴らし（鳴らし続ける音は Fade 秒で上げ、時々鳴らす音は Kankaku の間隔で鳴らす）、
+--   場面を離れたら Fade 秒で下げて止める。Sound は SoundService の Kankyo フォルダに置き、鳴らしている場面を Attribute の
+--   Scene に書く（テストプレイでの確認用。環境音の無い場面は空）
+-- - アセット ID が 0 の効果音（素材をまだ決めていない欄。Sounds.aruKa）は、鳴らさず、読み込まず、警告も出さない
 -- - setLogging(true) の間は、鳴らした効果音を [Sound] の行でコンソールに出す（テストプレイでは音を聞けないので、確認用）。
 --   切り替えはこのモジュールの Attribute の Log に書き、サーバーから書けばクライアントにも複製される
 
@@ -20,6 +25,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 
 local Config = require("./Config")
 local GuardCounterEnshutsu = require("./GuardCounterEnshutsu")
@@ -73,8 +79,10 @@ local function definitionOf(name: string): Sounds.Definition?
 	local definition = Sounds.get(name)
 	if not definition then
 		warn(`SoundPlayer: 効果音 {name} は登録表に無い`)
+		return nil
 	end
-	return definition
+	-- 素材をまだ決めていない欄（ID が 0）は鳴らさない
+	return if Sounds.aruKa(name) then definition else nil
 end
 
 -- 作った Sound を where（パーツか位置）で鳴らし、lifetime 秒で消す
@@ -220,6 +228,126 @@ function SoundPlayer.stopUi(name: string)
 		sound:Stop()
 		log(`{name}（止めた）`, "画面")
 	end
+end
+
+-- 環境音（#338）。名前から引く Sound（SoundService の Kankyo フォルダの下）と、音量を動かしている Tween
+local kankyoFolder: Folder? = nil
+local kankyoSounds: { [string]: Sound } = {}
+local kankyoTweens: { [string]: Tween } = {}
+-- 今の場面と、場面を切り替えた回数（時々鳴らす音の繰り返しを、場面が替わったら止める）
+local kankyoScene: string? = nil
+local kankyoKai = 0
+
+local function kankyoFolderOf(): Folder
+	local folder = kankyoFolder
+	if not folder then
+		local created = Instance.new("Folder")
+		created.Name = "Kankyo"
+		created.Parent = SoundService
+		kankyoFolder = created
+		folder = created
+	end
+	return folder :: Folder
+end
+
+local function kankyoSound(name: string): Sound?
+	local sound = kankyoSounds[name]
+	if sound then
+		return sound
+	end
+	local definition = definitionOf(name)
+	if not definition then
+		return nil
+	end
+	local created = create(name, definition)
+	created.Volume = 0
+	created.Parent = kankyoFolderOf()
+	kankyoSounds[name] = created
+	return created
+end
+
+local function kankyoTomeru(name: string)
+	local tween = kankyoTweens[name]
+	if tween then
+		kankyoTweens[name] = nil
+		tween:Cancel()
+	end
+end
+
+-- 環境音 name の音量を Fade 秒かけて volume にする。0 まで下げきったら止める
+local function kankyoFade(name: string, sound: Sound, volume: number)
+	kankyoTomeru(name)
+	local tween = TweenService:Create(
+		sound,
+		TweenInfo.new(Config.Sound.Kankyo.Fade, Enum.EasingStyle.Linear),
+		{ Volume = volume }
+	)
+	kankyoTweens[name] = tween
+	tween.Completed:Connect(function(state: Enum.PlaybackState)
+		if kankyoTweens[name] ~= tween then
+			return
+		end
+		kankyoTweens[name] = nil
+		if state == Enum.PlaybackState.Completed and volume == 0 then
+			sound:Stop()
+		end
+	end)
+	tween:Play()
+end
+
+-- 環境音を場面 scene（Bgm.luau の Scene。無ければ nil）のものに切り替える（#338）。クライアントから呼ぶ。その場面の環境音
+-- （Sounds.kankyoOf）を本人にだけ鳴らし、ほかの場面の環境音は下げて止める。同じ場面なら何もしない
+function SoundPlayer.setKankyo(scene: string?)
+	if scene == kankyoScene then
+		return
+	end
+	kankyoScene = scene
+	kankyoKai += 1
+	local kai = kankyoKai
+	local list = Sounds.kankyoOf(scene)
+	local iru: { [string]: boolean } = {}
+	for _, item in list do
+		local sound = kankyoSound(item.name)
+		if not sound then
+			continue
+		end
+		local name = item.name
+		local volume = Config.Sound.Volume[name] or 0.5
+		iru[name] = true
+		if item.loop then
+			sound.Looped = true
+			if not sound.IsPlaying then
+				sound.Volume = 0
+				sound:Play()
+			end
+			kankyoFade(name, sound, volume)
+		else
+			task.spawn(function()
+				while kankyoKai == kai do
+					local machi = Sounds.kankyoKankakuOf(name, math.random())
+					if not machi then
+						return
+					end
+					task.wait(machi)
+					if kankyoKai ~= kai then
+						return
+					end
+					kankyoTomeru(name)
+					sound.Volume = volume
+					sound.TimePosition = Sounds.hajimeOf(name)
+					sound:Play()
+					log(name, "環境")
+				end
+			end)
+		end
+	end
+	for name, sound in kankyoSounds do
+		if not iru[name] and sound.IsPlaying then
+			kankyoFade(name, sound, 0)
+		end
+	end
+	kankyoFolderOf():SetAttribute("Scene", if #list > 0 then scene else nil)
+	log(`環境音 {if #list > 0 and scene then scene else "なし"}`, "画面")
 end
 
 -- 登録表の全部の効果音を読み込む。読み込めた数と全体の数を返す。クライアントの起動時に別スレッドで呼ぶ

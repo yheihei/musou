@@ -2543,6 +2543,9 @@ export type SoundSection = {
 	HitIntervalBukishu: { [string]: number },
 	FuriMae: { [string]: number },
 	HokokuKankaku: number,
+	-- 環境音（#338。Sounds.luau の kankyo の表）。Fade は場面が変わったときに上げきる・下げきる秒、Kankaku は時々鳴らす
+	-- 効果音の、次に鳴らすまでの秒の下限と上限（登録表の名前ごと）
+	Kankyo: { Fade: number, Kankaku: { [string]: { number } } },
 }
 
 -- 撃破の演出で鳴らす音1つ。Sounds.luau の登録表の名前、再生の速さ（1 より大きいと高い音）、音量
@@ -3146,6 +3149,31 @@ export type Config = {
 	Narukami: NarukamiSection,
 	OkimonoAtari: OkimonoAtariSection,
 	TairyokuBar: TairyokuBarSection,
+}
+
+-- ロビーの景色の姿（Keshiki 節の Lobby。#338）。秋の昼下がり。日は南西へ少し傾き（ClockTime 15.2）、暖かい色の日差しと
+-- 薄い霞。紅葉の赤と松の緑が沈まないよう、彩度を少し上げる
+local LOBBY_SUGATA: KeshikiSugata = {
+	ClockTime = 15.2,
+	GeographicLatitude = 45,
+	Brightness = 2.8,
+	ExposureCompensation = 0.1,
+	Ambient = { 104, 94, 86 },
+	OutdoorAmbient = { 168, 154, 140 },
+	EnvironmentDiffuseScale = 0.9,
+	EnvironmentSpecularScale = 0.6,
+	Kiri = {
+		Density = 0.22,
+		Offset = 0.2,
+		Color = { 226, 208, 184 },
+		Decay = { 206, 160, 120 },
+		Glare = 0.5,
+		Haze = 1.3,
+	},
+	Iro = { Brightness = 0.01, Contrast = 0.08, Saturation = 0.14, TintColor = { 255, 244, 228 } },
+	Bloom = { Intensity = 0.55, Size = 26, Threshold = 1.2 },
+	SunRays = { Intensity = 0.08, Spread = 0.7 },
+	Kumo = { Cover = 0.42, Density = 0.4, Color = { 255, 246, 232 } },
 }
 
 local Config: Config = {
@@ -11388,6 +11416,17 @@ local Config: Config = {
 	-- 値は見た目の仮で、判定には関係しない。伊賀1は台本の「夜明け前で、谷に霧が残っている」から始め、時間で少しずつ白み、
 	-- 勝つと朝日になる（docs/story/iga-1.md）。日の出の向きは GeographicLatitude で北東へ寄せ、北の峠（風魔の本陣）の側を明るくする
 	Keshiki = {
+		-- ロビー（屋敷の庭。#338。本人 2026-12-05「屋敷の庭園みたいな」、季節は秋の紅葉）。出撃した区画の範囲の外にいる間の
+		-- 景色（Keshiki.LOBBY）。秋の昼下がり: 少し傾いた暖かい日差しと薄い霞。時間でも勝ちでも進めないので、始めと終わりは
+		-- 同じ姿（下の LOBBY_SUGATA）。光の効果は区画の行と同じ種類だけで、漂う粒は出さない（スマホで重くしない）。値は見た目の仮
+		Lobby = {
+			Hajime = LOBBY_SUGATA,
+			Owari = LOBBY_SUGATA,
+			JikanSusumi = 0,
+			KattaByo = 10,
+			Kirikae = 1.2,
+			Tadayoi = {},
+		},
 		Iga1 = {
 			-- 夜明け前。北東（峠の向こう）の空だけが白み、谷は青く沈む。篝火と灯籠の火が映える明るさ
 			Hajime = {
@@ -11703,6 +11742,11 @@ local Config: Config = {
 			DokuSwing = 0.4,
 			DokuChargeKogeki = 0.45,
 			DokuHit = 0.45,
+			-- ロビーの庭の環境音（#338）。音を聞いて合わせる前の仮の値。BGM の邪魔をしないよう、ロビーの曲（Bgm 節の
+			-- Volume.Lobby 0.3）より小さくする。水と鳥は鳴り続けるので特に小さく、鹿威しは時々の一打なので少し前に出す
+			NiwaMizu = 0.1,
+			NiwaTori = 0.08,
+			NiwaShishiodoshi = 0.24,
 		},
 		-- 効果音ごとの鳴らし始めの位置（素材の先頭からの秒。Sound.TimePosition）。素材の頭の無音を飛ばしたい効果音だけ、登録表の
 		-- 名前で置く（無い名前は先頭から鳴らす）。SoundPlayer の playAt と playUi の両方で効く（Sounds.hajimeOf）
@@ -11735,6 +11779,12 @@ local Config: Config = {
 		-- この間に1回まで、悪報の後は良報も、秘計の発動の音（HikeiHatsudo）の後は両方とも鳴らさない。#138 の PM判断（10/22）の
 		-- 仮の 0.8 で、音を聞いて決めた値ではない
 		HokokuKankaku = 0.8,
+		-- 環境音（#338。場面ごとの表は Sounds.luau の kankyo）。Fade は場面が変わったときに上げきる・下げきる秒（BGM の
+		-- FadeTime と同じ）。Kankaku は時々鳴らす音の、次に鳴らすまでの秒の下限と上限（鹿威しは水がたまって落ちるまでの間）
+		Kankyo = {
+			Fade = 1.5,
+			Kankaku = { NiwaShishiodoshi = { 14, 24 } },
+		},
 	},
 
 	-- 再起できない敵将の最終撃破（討ち取り）の演出（#138 の PM判断 2026-10-23 20:10）。右上の「{名前}を撃破！」に専用の短い音を

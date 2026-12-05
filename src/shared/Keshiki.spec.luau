@@ -99,7 +99,8 @@ test(
 		end
 		table.sort(kukaku)
 		-- 伊賀3 の行は #341 で足した（下の検査）
-		expect(kukaku).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
+		-- ロビーの行は #338 で足した（下の検査）
+		expect(kukaku).toEqual({ "Iga1", "Iga2Shin", "Iga3", "Lobby" })
 		-- 夜（日の出の前）で、時間では進まない
 		expect(def.Hajime.ClockTime < 4 or def.Hajime.ClockTime > 20).toBe(true)
 		expect(def.JikanSusumi).toBe(0)
@@ -335,5 +336,184 @@ test(
 		expect(Keshiki.terikaeshiOf(honoo, 2) > Keshiki.terikaeshiOf(honoo, 1)).toBe(true)
 		expect(Keshiki.terikaeshiOf(honoo, 100)).toBe(60)
 		expect(Keshiki.terikaeshiOf(honoo, -5)).toBe(t.Range)
+	end
+)
+
+test(
+	"体がいる所の行は、出撃した区画の範囲の中ならその区画、外ならロビー（#338）",
+	function()
+		expect(Keshiki.LOBBY).toBe("Lobby")
+		expect(Keshiki.of(Keshiki.LOBBY)).toBe(Config.Keshiki.Lobby)
+		-- 出撃した区画の中
+		expect(Keshiki.irubekiOf("Iga1", true)).toBe("Iga1")
+		expect(Keshiki.irubekiOf("Iga2Shin", true)).toBe("Iga2Shin")
+		expect(Keshiki.irubekiOf("Iga3", true)).toBe("Iga3")
+		-- 景色の無い区画（試験用ステージ）の中には、何も当てない（ロビーの光を戦場へ持ち込まない）
+		expect(Keshiki.irubekiOf("Test", true)).toBe(nil)
+		expect(Keshiki.irubekiOf(nil, true)).toBe(nil)
+		expect(Keshiki.irubekiOf(3, true)).toBe(nil)
+		-- 範囲の外: ロビーで待つ人（誰かが出撃している）・誰も出撃していない間・ロビーへ戻った後
+		expect(Keshiki.irubekiOf("Iga1", false)).toBe("Lobby")
+		expect(Keshiki.irubekiOf("Test", false)).toBe("Lobby")
+		expect(Keshiki.irubekiOf(nil, false)).toBe("Lobby")
+		expect(Keshiki.irubekiOf(3, false)).toBe("Lobby")
+		-- ロビーの行の名前は、出撃する区画の名前と重ならない（区画の名前を書く Attribute にロビーは書かない）
+		for _, stage in Stages.definitions do
+			expect(stage.kukaku ~= Keshiki.LOBBY).toBe(true)
+		end
+	end
+)
+
+test(
+	"行の切り替え: ロビーと戦場は乗り換え（進みを始めに戻す）、景色の無い所へは元の景色へ戻してから外す（#338）",
+	function()
+		-- 同じ行のまま
+		local a, omomi, norikae = Keshiki.kirikaeOf("Lobby", "Lobby", 0.4)
+		expect(a).toBe("Lobby")
+		expect(omomi).toBe(1)
+		expect(norikae).toBe(false)
+		a, omomi, norikae = Keshiki.kirikaeOf(nil, nil, 0)
+		expect(a).toBe(nil)
+		expect(omomi).toBe(0)
+		expect(norikae).toBe(false)
+		-- 何も当てていない所から（起動した直後のロビー）
+		a, omomi, norikae = Keshiki.kirikaeOf(nil, "Lobby", 0)
+		expect(a).toBe("Lobby")
+		expect(omomi).toBe(1)
+		expect(norikae).toBe(false)
+		-- ロビー → 出撃した区画、区画 → ロビー。重みの途中でも、すぐ乗り換える
+		for _, w in { 0, 0.3, 1 } do
+			a, omomi, norikae = Keshiki.kirikaeOf("Lobby", "Iga1", w)
+			expect(a).toBe("Iga1")
+			expect(omomi).toBe(1)
+			expect(norikae).toBe(true)
+			a, omomi, norikae = Keshiki.kirikaeOf("Iga3", "Lobby", w)
+			expect(a).toBe("Lobby")
+			expect(omomi).toBe(1)
+			expect(norikae).toBe(true)
+		end
+		-- 景色の無い所（試験用ステージ）へ: 重みが 0 になるまで今の行を下げ、なったら外す
+		a, omomi, norikae = Keshiki.kirikaeOf("Lobby", nil, 0.6)
+		expect(a).toBe("Lobby")
+		expect(omomi).toBe(0)
+		expect(norikae).toBe(false)
+		a, omomi, norikae = Keshiki.kirikaeOf("Lobby", nil, 0)
+		expect(a).toBe(nil)
+		expect(omomi).toBe(0)
+		expect(norikae).toBe(false)
+	end
+)
+
+-- KeshikiController の毎フレームの流れを、行の名前・重み・勝ちの進みだけで写した物（切り替えの決まりは Keshiki.luau）
+local function nagasu(
+	jotai: { ima: string?, omomi: number, katta: boolean },
+	kukaku: string?,
+	hannai: boolean,
+	byo: number
+): { string }
+	local kiroku: { string } = {}
+	local dt = 0.1
+	for _ = 1, math.round(byo / dt) do
+		local iru = Keshiki.irubekiOf(kukaku, hannai)
+		local tsugi, mokuhyo, norikae = Keshiki.kirikaeOf(jotai.ima, iru, jotai.omomi)
+		if tsugi ~= jotai.ima then
+			if norikae then
+				jotai.omomi = 0
+			end
+			jotai.ima = tsugi
+			-- 進みの状態を始めに戻す
+			jotai.katta = false
+			table.insert(kiroku, tsugi or "-")
+		end
+		local def = Keshiki.of(jotai.ima)
+		if def then
+			jotai.omomi = Keshiki.yoseru(jotai.omomi, mokuhyo, dt, def.Kirikae)
+		end
+	end
+	return kiroku
+end
+
+test(
+	"出撃 → 勝ち → ロビーへ戻る → 次の出撃で、区画の光とロビーの光が切り替わり、勝ちの進みを持ち越さない（#338）",
+	function()
+		local jotai = { ima = nil :: string?, omomi = 0, katta = false }
+		-- 起動した直後: ロビーの光が Kirikae 秒で当たる。当たりきるまで暗転に待ってもらう
+		expect(nagasu(jotai, nil, false, 0.5)).toEqual({ "Lobby" })
+		expect(jotai.omomi < 1).toBe(true)
+		expect(Keshiki.matsuKa(jotai.ima, "Lobby", jotai.omomi)).toBe(true)
+		nagasu(jotai, nil, false, 2)
+		expect(jotai.omomi).toBe(1)
+		expect(Keshiki.matsuKa(jotai.ima, "Lobby", jotai.omomi)).toBe(false)
+		-- 仲間が出撃しても、ロビーで待つ人（範囲の外）はロビーのまま
+		expect(nagasu(jotai, "Iga1", false, 1)).toEqual({})
+		expect(jotai.ima).toBe("Lobby")
+		-- 自分が戦場へ出る: 伊賀1 の行へ乗り換え、重み 0 から当て直す。その間、暗転に待ってもらう
+		expect(Keshiki.matsuKa(jotai.ima, "Iga1", jotai.omomi)).toBe(true)
+		expect(nagasu(jotai, "Iga1", true, 0.3)).toEqual({ "Iga1" })
+		expect(jotai.omomi > 0 and jotai.omomi < 1).toBe(true)
+		expect(Keshiki.matsuKa(jotai.ima, "Iga1", jotai.omomi)).toBe(true)
+		nagasu(jotai, "Iga1", true, 2)
+		expect(jotai.omomi).toBe(1)
+		expect(Keshiki.matsuKa(jotai.ima, "Iga1", jotai.omomi)).toBe(false)
+		-- 勝って朝日へ進んだ後、ロビーへ戻る: ロビーの行へ乗り換え、勝ちの進みは始めに戻る
+		jotai.katta = true
+		expect(nagasu(jotai, nil, false, 2)).toEqual({ "Lobby" })
+		expect(jotai.katta).toBe(false)
+		expect(jotai.omomi).toBe(1)
+		-- 次の出撃（伊賀3）。前の戦闘の進みは残っていない
+		expect(nagasu(jotai, "Iga3", true, 2)).toEqual({ "Iga3" })
+		expect(jotai.katta).toBe(false)
+		-- 景色の無い区画（試験用ステージ）へ出ると、ロビーの光を下げきってから外す。戻るとロビーの光
+		nagasu(jotai, nil, false, 2)
+		expect(nagasu(jotai, "Test", true, 0.5)).toEqual({})
+		expect(jotai.ima).toBe("Lobby")
+		expect(jotai.omomi < 1).toBe(true)
+		expect(Keshiki.matsuKa(jotai.ima, nil, jotai.omomi)).toBe(false)
+		expect(nagasu(jotai, "Test", true, 2)).toEqual({ "-" })
+		expect(jotai.ima).toBe(nil)
+		expect(nagasu(jotai, nil, false, 2)).toEqual({ "Lobby" })
+		expect(jotai.omomi).toBe(1)
+	end
+)
+
+test(
+	"ロビーは秋の昼下がり。時間でも勝ちでも進まず、霧は伊賀1 より薄く、漂う粒は出さない（#338）",
+	function()
+		local def = Config.Keshiki.Lobby
+		-- 始めと終わりは同じ姿（進みが何でも同じ画）
+		expect(def.Owari).toBe(def.Hajime)
+		expect(def.JikanSusumi).toBe(0)
+		expect(Keshiki.danDeSusumu(def)).toBe(false)
+		expect(Keshiki.honooOf("Lobby")).toBe(nil)
+		for _, susumi in { 0, 0.5, 1 } do
+			expect(Keshiki.mazeru(def.Hajime, def.Owari, susumi)).toEqual(Keshiki.mazeru(def.Hajime, def.Hajime, 0))
+		end
+		local sugata = def.Hajime
+		-- 昼下がり（正午を過ぎ、夕暮れの前）。日は少し傾く
+		expect(sugata.ClockTime >= 14 and sugata.ClockTime <= 16).toBe(true)
+		-- 暖かい色の日差しと霞（赤 ≥ 緑 ≥ 青）
+		for _, rgb in { sugata.Iro.TintColor, sugata.Kiri.Color, sugata.OutdoorAmbient } do
+			expect(rgb[1] >= rgb[2] and rgb[2] >= rgb[3]).toBe(true)
+		end
+		for _, rgb in
+			{
+				sugata.Ambient,
+				sugata.OutdoorAmbient,
+				sugata.Kiri.Color,
+				sugata.Kiri.Decay,
+				sugata.Iro.TintColor,
+				sugata.Kumo.Color,
+			}
+		do
+			expect(#rgb).toBe(3)
+			for _, value in rgb do
+				expect(value >= 0 and value <= 255).toBe(true)
+			end
+		end
+		-- 薄い霞（伊賀1 より濃くしない）。光の効果は区画の行と同じ種類だけで、漂う粒は無い（スマホで重くしない）
+		expect(sugata.Kiri.Density <= Config.Keshiki.Iga1.Owari.Kiri.Density).toBe(true)
+		expect(#def.Tadayoi).toBe(0)
+		expect(sugata.Bloom.Threshold >= 1).toBe(true)
+		expect(def.Kirikae > 0).toBe(true)
 	end
 )
