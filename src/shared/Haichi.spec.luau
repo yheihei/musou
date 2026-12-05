@@ -1041,8 +1041,9 @@ test(
 		expect(haichi.koritsuKa).toEqual({ "MikataKyoten", "DasshutsuChi" })
 		-- 歩く道（tsunagari）だけでは、一〜三の砦は切れたまま（道を足していない）
 		expect(koritsuOf(haichi, haichi.tsunagari).Tekigun).toEqual({ "Toride1", "Toride2", "Toride3" })
-		-- 終盤の延長（2026-11-27）の九・十・十一の砦は、七の砦から道でつながるので兵站だけのつながりは足していない
-		expect(#haichi.tsunagari).toBe(13)
+		-- 終盤の延長（2026-11-27）の九・十・十一の砦は、七の砦から道でつながるので兵站だけのつながりは足していない。
+		-- 13 本に、八の砦 → 七の砦の抜け道（#334）
+		expect(#haichi.tsunagari).toBe(14)
 		for _, tsunagari in haichi.heitanTsunagari or {} do
 			local key = Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)
 			for _, michi in haichi.tsunagari do
@@ -1169,7 +1170,8 @@ test(
 			mon[item.id] = item
 			kazu += 1
 		end
-		expect(kazu).toBe(6)
+		-- 一〜六の門と、三の門の壁の西の抜け道の門（#334）
+		expect(kazu).toBe(7)
 		expect(mon.Mon4.kyotenB).toBe("Toride9")
 		expect(mon.Mon5).toEqual({
 			id = "Mon5",

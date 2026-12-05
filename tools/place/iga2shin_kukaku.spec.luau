@@ -139,7 +139,7 @@ test(
 		expect(hinoko).toBe(kazu.honoo)
 		expect(kemuri).toBe(kazu.kemuri)
 		expect(akari <= Iga2ShinShiro.AKARI_MAX and honoo <= Iga2ShinShiro.HONOO_MAX).toBe(true)
-		expect(Iga2ShinShiro.AKARI_MAX <= 64 and Iga2ShinShiro.HONOO_MAX <= 49).toBe(true)
+		expect(Iga2ShinShiro.AKARI_MAX <= 66 and Iga2ShinShiro.HONOO_MAX <= 51).toBe(true)
 		expect(
 			aru(
 				out,

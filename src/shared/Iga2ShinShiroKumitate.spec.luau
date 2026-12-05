@@ -297,7 +297,7 @@ local function yoyakuOf(folder: any): { [string]: any }
 end
 
 test(
-	"伊賀2 の城は、ステージの定義から引いた部品の表で、前と同じ Folder に組み上がる（名前 Shiro・印 Iga2ShinShiro・版・部品 2948。#159）",
+	"伊賀2 の城は、ステージの定義から引いた部品の表で、前と同じ Folder に組み上がる（名前 Shiro・印 Iga2ShinShiro・版・部品 3058。#159）",
 	function()
 		-- ステージの定義の城の欄 → 登録簿 → 配置の構成 → 部品の並び（サーバーの KukakuService.tsukuruShiro と同じ引き方）
 		local hyo = ShiroHyo.get(Stages.shiroOf("Iga2Shin")) :: ShiroHyo.Hyo
@@ -306,27 +306,27 @@ test(
 		local folder, naiyo = Iga2ShinShiroKumitate.kumu(api, hyo, iga2, 0, 0, 0)
 		-- プレースに印つきの城が置いてある。名前か印が変わると、サーバーが無視するか 2 つ目を作る
 		expect(folder.Name).toBe("Shiro")
-		expect(folder:GetAttribute("Iga2ShinShiro")).toBe("2026-12-04.2")
-		-- 下の数は、kumu の出力から取った（版 2026-12-04.2。炎の形の光る部品 12 を足した #273。2026-12-04.1 は部品 2936。炎上の手直し #253。前の版 2026-11-27.1 は部品 2918・まとまり 189・
+		expect(folder:GetAttribute("Iga2ShinShiro")).toBe("2026-12-05.1")
+		-- 下の数は、kumu の出力から取った（版 2026-12-05.1。抜け道の門と道を足した #334。2026-12-04.2 は部品 2948・まとまり 190・明かり 63・炎 49。その版は、炎の形の光る部品 12 を足した #273。2026-12-04.1 は部品 2936。炎上の手直し #253。前の版 2026-11-27.1 は部品 2918・まとまり 189・
 		-- 明かり 62・炎 48・煙 15）。部品の表の版を上げたら、ここも取り直す
-		expect(folder:GetAttribute("Kazu")).toBe(2948)
-		expect(folder:GetAttribute("Akari")).toBe(63)
-		expect(folder:GetAttribute("Honoo")).toBe(49)
-		expect(naiyo).toEqual({ buhin = 2948, matomari = 190, akari = 63, honoo = 49, kemuri = 12, tooku = 1 })
+		expect(folder:GetAttribute("Kazu")).toBe(3058)
+		expect(folder:GetAttribute("Akari")).toBe(65)
+		expect(folder:GetAttribute("Honoo")).toBe(51)
+		expect(naiyo).toEqual({ buhin = 3058, matomari = 192, akari = 65, honoo = 51, kemuri = 12, tooku = 1 })
 		local yoyaku = yoyakuOf(folder)
-		expect(yoyaku.kazu).toBe(2948)
-		expect(yoyaku.matomari).toBe(190)
-		expect(yoyaku.kage).toBe(2298)
-		expect(yoyaku.namae).toBe(2865520212)
-		expect(yoyaku.iro).toBe(591085)
+		expect(yoyaku.kazu).toBe(3058)
+		expect(yoyaku.matomari).toBe(192)
+		expect(yoyaku.kage).toBe(2370)
+		expect(yoyaku.namae).toBe(3749303302)
+		expect(yoyaku.iro).toBe(613673)
 		local function chikaiGokei(a: { number }, b: { number })
 			for i = 1, 3 do
 				expect(math.abs(a[i] - b[i]) < 0.01).toBe(true)
 			end
 		end
-		chikaiGokei(yoyaku.ichi, { 29876.567, 60782.510, -506200.492 })
-		chikaiGokei(yoyaku.okisa, { 84544.196, 9729.086, 15884.284 })
-		expect(math.abs(yoyaku.toumei - 56.8) < 0.01).toBe(true)
+		chikaiGokei(yoyaku.ichi, { 18137.876, 62754.617, -527364.801 })
+		chikaiGokei(yoyaku.okisa, { 85130.847, 10072.179, 16396.490 })
+		expect(math.abs(yoyaku.toumei - 59.1) < 0.01).toBe(true)
 	end
 )
 

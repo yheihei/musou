@@ -385,7 +385,7 @@ local definitions: { [string]: Haichi } = {
 -- 伊賀2「伊賀の城 炎上」の新しい配置の灰箱（#159・#154 の PM判断 2026-11-20。Stages.luau の Iga2Shin）。本人の手描きの地図の
 -- つながりをそのまま写す（南が外、北が脱出）:
 --   ハヤテの陣（外）— 一の門 — 一の砦 — 二の砦 — 味方拠点 ┬ 三の砦
---                                                        └ 四の砦 — 二の門 — 五の砦 ┬ 八の砦
+--                                                        └ 四の砦 — 二の門 — 五の砦 ┬ 八の砦 — 抜け道の門 ┐
 --                                                                                   └ 三の門 — 六の砦 — 七の砦 — 最後の門 — 九の砦
 --   九の砦 — 十の砦 — 五の門 — 十一の砦（罠）— 六の門 — 脱出地点（外）
 -- - 門のある壁（mon）が区画を東西に端から端まで仕切るので、門の口のほかは通れない。一の門だけ開始時に開いている
@@ -411,6 +411,11 @@ local definitions: { [string]: Haichi } = {
 --   三の砦と四の砦に人はいない（ふつうの敵軍の砦）
 -- - 八の砦は地図にあるが、この回の段には使わない（PM判断「E8 has no required trigger」）。襲来の段が済んだ後は、無限の追手が
 --   ここから出る（#212。本人の依頼 2026-11-29）
+-- - 八の砦 → 七の砦の抜け道（#334。本人の依頼 2026-12-05「落石地点一個ぐらい設けたい。終盤に8の砦の増援を遠回りさせる
+--   ようなところに」「普通にひけいの落石使う感じで」）。つながりが木の形だと、岩を落としても追手が止まるだけで岩も残らない
+--   ので、西に近道を 1 本足して輪にした。抜け道の門は三の門と同じ壁の西の口で、五の砦の 3 人を倒すと三の門と一緒に開く。
+--   開いた後、八の砦から出る無限の追手は抜け道で七の砦へ近道する（約 270。五の砦・六の砦を回る道は約 880）。抜け道の
+--   落石地点（R1）に秘計の落石を落とすと、追手は長い道へ回る。値は仮
 -- - 位置・兵数・追手の数は仮の値。区画がプレースにできたら（#154）目印へ移し、shikenMejirushi を外す
 definitions.Iga2Shin = {
 	stageId = "Iga2Shin",
@@ -444,6 +449,8 @@ definitions.Iga2Shin = {
 		{ kyotenA = "Toride9", kyotenB = "Toride10" },
 		{ kyotenA = "Toride10", kyotenB = "Toride11" },
 		{ kyotenA = "Toride11", kyotenB = "DasshutsuChi" },
+		-- 八の砦 → 七の砦の抜け道（#334。本人の依頼 2026-12-05）。抜け道の門（NukeMon）が開くまでは、両軍とも通れない
+		{ kyotenA = "Toride8", kyotenB = "Toride7" },
 	},
 	heitanTsunagari = {
 		-- 本人の地図の ①—⑧。二の砦・味方拠点と三の砦の間（x -120）を南北に通り、二の門の壁を開かない門で越える
@@ -678,8 +685,19 @@ definitions.Iga2Shin = {
 			{ kyotenA = "Toride9", kyotenB = "Toride10", keiyuten = {} },
 			{ kyotenA = "Toride10", kyotenB = "Toride11", keiyuten = {} },
 			{ kyotenA = "Toride11", kyotenB = "DasshutsuChi", keiyuten = {} },
+			-- 抜け道（#334）。八の砦の北の口から出て、三の門の壁（z -200）の西の口 (-110, -200) をまっすぐ北へくぐり、
+			-- 七の砦の南の口へ入る。門の口へ斜めに入らないよう、壁の前後 28 に経由点を置く（上の五の砦—六の砦と同じ）
+			{
+				kyotenA = "Toride8",
+				kyotenB = "Toride7",
+				keiyuten = { { x = -110, z = -172 }, { x = -110, z = -228 } },
+			},
 		},
-		rakusekiChiten = {},
+		-- 抜け道の落石地点（#334。門より七の砦の側の、道の中心線の上）。秘計の落石で塞ぐと、八の砦から出る無限の追手は
+		-- 五の砦・三の門・六の砦を回る。輪の上なので、岩は試合の終わりまで残る（Rakuseki.luau の kimeru）
+		rakusekiChiten = {
+			{ id = "R1", kyotenA = "Toride8", kyotenB = "Toride7", x = -114, z = -285 },
+		},
 		daikakeiChiiki = {},
 		mon = {
 			{ id = "Mon1", x = 0, z = 440, haba = 40, kyotenA = "HayateJin", kyotenB = "Toride1", aki = true },
@@ -690,6 +708,20 @@ definitions.Iga2Shin = {
 			-- 六の門は将を 1 人倒すとアトザが外から開ける
 			{ id = "Mon5", x = 80, z = -655, haba = 40, kyotenA = "Toride10", kyotenB = "Toride11", aki = false },
 			{ id = "Mon6", x = 80, z = -845, haba = 40, kyotenA = "Toride11", kyotenB = "DasshutsuChi", aki = false },
+			-- 抜け道の門（#334）。三の門と同じ壁（z -200）の西の口で、三の門と同じ段の効果で一緒に開く（Dankai.luau の
+			-- GobanGekiha）。前に開くと、五の砦の 3 人を倒さずに七の砦へ行けるので、閉じている間は両軍のつながりを止める
+			-- （tojiTomeru。部隊と上忍がデータの上で閉じた門を抜けず、兵站線も延びない。開くまでは、つながりを足す前と同じ
+			-- 道のり）。同じ壁の門を見る所（門の手前で待つ位置）が今までどおり三の門を選ぶよう、並びの最後に置く
+			{
+				id = "NukeMon",
+				x = -110,
+				z = -200,
+				haba = 40,
+				kyotenA = "Toride8",
+				kyotenB = "Toride7",
+				aki = false,
+				tojiTomeru = { "Mikatagun", "Tekigun" },
+			},
 		},
 	},
 }

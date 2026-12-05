@@ -61,6 +61,14 @@
 -- - 炎の形の光る部品（2026-12-04。版 2026-12-04.2。#273）。低い画質では炎の粒が間引かれるので、天守の火 3 か所に Neon の
 --   細長い舌を 4 つずつ立て、クライアントが大きさと透明度を揺らす（HONOO_KATA。明かりは足さない）
 
+-- - 抜け道（2026-12-05。版 2026-12-05.1。#334。本人「落石地点一個ぐらい設けたい。終盤に8の砦の増援を遠回りさせるような
+--   ところに」）。八の砦 → 七の砦のつながりと、三の門の壁（同じ線）の西の門を足した。4 回目（encho をもう 1 度）。
+--   3 回目までの並び（版 2026-12-04.2）は、抜け道を足す前の構成（Kosei の mae。koseiOf が NUKEMICHI の差から作る）で組み、
+--   抜け道にかかる物（道の上の蔵と松、道が増えて角の変わった八の砦と七の砦の物見櫓・旗・篝火）だけを外すか組み直す。
+--   三の門の壁の化粧は、抜け道の門の口との真ん中で分け直し（三の門の側は口の周りの並びを保つ）、抜け道の門の壁・櫓門・
+--   両脇の篝火と石灯籠・道の帯・木戸を足す。隅櫓は線の両端に前からある物のまま。炎と明かりの数の上限は、延長の門と同じく、
+--   抜け道の門の両脇の篝火の 2 つ分だけ上げた
+
 local Config = require("./Config")
 local MichiShoheki = require("./MichiShoheki")
 -- 門の線の決まり（同じ z に並ぶ門は 1 枚の壁。Mon.luau の hashiOf・hashiKa・senOf）。型の Mon（下）と名前を分ける
@@ -68,20 +76,23 @@ local MonKeisan = require("./Mon")
 
 local Iga2ShinShiro = {}
 
-Iga2ShinShiro.VERSION = "2026-12-04.2"
+Iga2ShinShiro.VERSION = "2026-12-05.1"
 Iga2ShinShiro.STAGE = "Iga2Shin"
 Iga2ShinShiro.FOLDER = "Shiro"
 Iga2ShinShiro.MARK = "Iga2ShinShiro"
 -- 部品の数の上限。終盤の延長（2026-11-27）で 2600 から上げた: 承認した版 2472 から、延長の道と拠点にかかる 103 を外し、
 -- 足した門 2 つの壁・櫓門・隅櫓 4 つ・北の外周の壁・拠点 4 つの物見櫓と旗・木戸で 549 を足して 2918。炎上の手直し
 -- （2026-12-03）で、火 6 つ（隅櫓 4・一の門の屋根の端・天守の西）を外し、門の櫓の表と天守の本陣の側の面の火と
--- 燃えさし 9、道の突き当たりの焼け落ちた建物 13、篝火の炎 1 を足して 2935
-Iga2ShinShiro.BUHIN_MAX = 3000
+-- 燃えさし 9、道の突き当たりの焼け落ちた建物 13、篝火の炎 1 を足して 2935。抜け道（2026-12-05。#334）で 3000 から上げた:
+-- 版 2026-12-04.2 の 2948 から、抜け道にかかる蔵 1 と松 2（19）と三の門の西の壁の 6 を外し、分け直した三の門の壁 6・
+-- 抜け道の門の壁 36・櫓門 52・両脇の篝火と石灯籠 26・木戸 12・道の帯 3 を足して 3058
+Iga2ShinShiro.BUHIN_MAX = 3100
 -- 明かり（akari と honoo の PointLight）と炎（honoo）の数の上限。延長で、足した門 2 つの両脇の篝火の 4 つ分だけ上げた
 -- （前は 60 と 45。延長のほかの物には炎も明かりも足していない。延長まで（2026-11-27.1）は明かり 62、炎 48）。炎上の手直し
--- （2026-12-03）でも上げていない（隅櫓の火 4 つを外して 5 つ足し、明かり 63、炎 49）
-Iga2ShinShiro.AKARI_MAX = 64
-Iga2ShinShiro.HONOO_MAX = 49
+-- （2026-12-03）でも上げていない（隅櫓の火 4 つを外して 5 つ足し、明かり 63、炎 49）。抜け道（2026-12-05。#334）で、
+-- 抜け道の門の両脇の篝火の 2 つ分だけ上げた（前は 64 と 49。明かり 65、炎 51）
+Iga2ShinShiro.AKARI_MAX = 66
+Iga2ShinShiro.HONOO_MAX = 51
 
 -- 門の壁（Config.luau の Mon 節）
 Iga2ShinShiro.KABE_TAKASA = Config.Mon.Takasa
@@ -102,6 +113,9 @@ export type Mon = { id: string, x: number, z: number, haba: number, kyotenA: str
 export type Kosei = {
 	-- 承認した版の構成（先にこの構成で組む。延長が無ければ nil。koseiOf が作る）
 	moto: Kosei?,
+	-- 抜け道（#334）を足す前の構成（延長と炎上の手直しまでをこの構成で組み、抜け道の差だけを後から足す。抜け道が
+	-- 無ければ nil。koseiOf が作る）
+	mae: Kosei?,
 	kukakuSizeX: number,
 	kukakuSizeZ: number,
 	kyoten: { [string]: Kyoten },
@@ -2298,7 +2312,9 @@ end
 -- - 拠点の範囲の中にかかる（その拠点のまとまりのほか）
 -- - 大きい物が、通れる範囲か道の障壁の柵にかかる、または足した門の壁の線に近い
 -- - 扉の高さより下の物が、道の上（小物は KOMONO_AKI、ほかは MICHI_AKI）か、足した門の口にかかる。城壁は通路へ出る
-local function awanai(k: Kumi, buhin: Buhin, tashitaMon: { Mon }): boolean
+-- motoSen は、前の構成にもある門の線（z）。その線へ足した門は、壁の線が前からあるので「壁の線に近い大きい物」を見ない
+-- （線の両端の隅櫓を外さない。口にかかる物は見る）
+local function awanai(k: Kumi, buhin: Buhin, tashitaMon: { Mon }, motoSen: { [number]: boolean }): boolean
 	local shita, ue = Iga2ShinShiro.takasaOf(buhin)
 	if ue <= Iga2ShinShiro.HIRATAI then
 		return false
@@ -2317,7 +2333,7 @@ local function awanai(k: Kumi, buhin: Buhin, tashitaMon: { Mon }): boolean
 	local ookii = shurui ~= nil and Iga2ShinShiro.OOKII[shurui] == true
 	local hikui = shita < Iga2ShinShiro.KABE_TAKASA
 	for _, mon in tashitaMon do
-		if ookii and z0 < mon.z + MON_AKI and z1 > mon.z - MON_AKI then
+		if ookii and not motoSen[mon.z] and z0 < mon.z + MON_AKI and z1 > mon.z - MON_AKI then
 			return true
 		end
 		local han = mon.haba / 2
@@ -2366,7 +2382,10 @@ local ENCHO_MON_HI = 2
 -- 延長の乱数の種（今は使っていない。延長で乱数を使うようになっても、承認した版の並びをずらさないよう分けてある）
 local ENCHO_TANE = 1127
 
--- 承認した版の構成で組んだ状態（k1）から、今の構成の並びを作る（冒頭の「終盤の延長」）。組んだ状態を返す
+-- 承認した版の構成で組んだ状態（k1）から、今の構成の並びを作る（冒頭の「終盤の延長」）。組んだ状態を返す。
+-- 抜け道（#334。冒頭の「抜け道」）も、同じ手順で前の構成との差だけを足す。前の構成にもある線（同じ z）へ足した門は、
+-- その線の前からの門の壁の化粧を受け持ちの区間ごと組み直し（隣の口との真ん中で分け直す）、隅櫓は足さない（線の両端の
+-- 隅櫓は前からある）。今の構成に合わずに外れた拠点の物（道が増えて、道から一番遠い角が変わった拠点）は組み直す
 local function encho(k1: Kumi, kosei: Kosei): Kumi
 	local moto = k1.kosei
 	local k = kumiOf(kosei, ENCHO_TANE)
@@ -2385,6 +2404,21 @@ local function encho(k1: Kumi, kosei: Kosei): Kumi
 	for index = #k.monList, 1, -1 do
 		if not motoMon[k.monList[index].id] then
 			table.insert(tashitaMon, k.monList[index])
+		end
+	end
+	-- 前の構成にもある線（同じ z）と、その線へ門を足したので壁の化粧を組み直す、前からの門
+	local motoSen: { [number]: boolean } = {}
+	for _, mon in moto.mon do
+		motoSen[mon.z] = true
+	end
+	local naosuMon: { Mon } = {}
+	for _, mon in k.monList do
+		if motoMon[mon.id] then
+			for _, tashita in tashitaMon do
+				if tashita.z == mon.z and not table.find(naosuMon, mon) then
+					table.insert(naosuMon, mon)
+				end
+			end
 		end
 	end
 	local motoSuji: { [string]: boolean } = {}
@@ -2441,9 +2475,18 @@ local function encho(k1: Kumi, kosei: Kosei): Kumi
 	if hanZ ~= motoHanZ then
 		hazusu.SotoKabeKita = true
 	end
+	for _, mon in naosuMon do
+		hazusu[`Kabe{mon.id}`] = true
+	end
 	for _, buhin in k1.list do
-		if not hazusu[buhin.group] and awanai(k, buhin, tashitaMon) then
+		if not hazusu[buhin.group] and awanai(k, buhin, tashitaMon, motoSen) then
 			hazusu[buhin.group] = true
+		end
+	end
+	-- 場所も軍も変わっていないのに、今の構成に合わずに外れた拠点の物は、組み直す
+	for _, id in k1.ids do
+		if hazusu[`Toride{id}`] and onaji(id) and not table.find(tashitaKyoten, id) then
+			table.insert(tashitaKyoten, id)
 		end
 	end
 	-- 外す道の帯（無くなった道筋。まとまり Michi の中の、道筋の名前の部品）
@@ -2471,6 +2514,9 @@ local function encho(k1: Kumi, kosei: Kosei): Kumi
 
 	-- 足した門の壁の化粧・櫓門・開かない門・隅櫓（燃やさない）。門の両脇の篝火の分だけ、炎の割り当てを足す
 	local akazu = akazuOf(k)
+	for _, mon in naosuMon do
+		monKabe(k, mon, akazu[mon.id])
+	end
 	for index, mon in tashitaMon do
 		k.honoo.Mon = (k.honoo.Mon or 0) + ENCHO_MON_HI
 		monKabe(k, mon, akazu[mon.id])
@@ -2478,7 +2524,7 @@ local function encho(k1: Kumi, kosei: Kosei): Kumi
 		for _, px in akazu[mon.id] do
 			akazuNoMon(k, px, mon)
 		end
-		for _, muki in sumiMukiOf(k, mon) do
+		for _, muki in if motoSen[mon.z] then {} else sumiMukiOf(k, mon) do
 			local group = `Sumiyagura{mon.id}{if muki < 0 then "Nishi" else "Higashi"}`
 			local mune = if (index + (muki + 1) / 2) % 2 == 0 then 0 else 90
 			sumiyagura(wakuOf(k, group, muki * (hanX - SUMI_OKU), mon.z, 0), false, false, mune)
@@ -2845,7 +2891,9 @@ end
 
 -- 部品の並びを組む。承認した版の構成（moto）があれば、先にその構成で組み、今の構成との差だけを足す（冒頭の「終盤の延長」）。
 -- enjoSuru なら、その後に炎上の手直しを足す（冒頭の「炎上の手直し」。延長のある構成だけ）
-local function narabiOf(kosei: Kosei, enjoSuru: boolean): { Buhin }
+local function narabiOf(ima: Kosei, enjoSuru: boolean): { Buhin }
+	-- 抜け道（#334）のある構成は、足す前の構成（mae）で延長と炎上の手直しまでを組み、最後に抜け道の差を足す
+	local kosei = ima.mae or ima
 	local moto = kosei.moto
 	local k = kumiOf(moto or kosei, 154)
 	jimenToMichi(k)
@@ -2863,6 +2911,12 @@ local function narabiOf(kosei: Kosei, enjoSuru: boolean): { Buhin }
 		local k2 = encho(k, kosei)
 		if enjoSuru then
 			enjo(k2)
+			if ima.mae then
+				-- 抜け道の道の帯は、今までの帯より下の高さに置く（道の帯は 1 本ごとに 0.004 ずつ高くしてあり、続きの番号だと
+				-- 上の面が床から 0.15 を超える。区間は 3 つ。重なる帯どうしの高さは今までどおり違う）
+				k2.michiKazu = -4
+				return encho(k2, ima).list
+			end
 		end
 		return k2.list
 	end
@@ -2970,11 +3024,58 @@ local function kihonKoseiOf(haichi: any): Kosei?
 	}
 end
 
+-- 抜け道（#334。本人の依頼 2026-12-05。Haichi.luau の Iga2Shin の八の砦 → 七の砦のつながりと、三の門の壁の西の門）で
+-- 足したつながり（両端の拠点 ID）と門。版 2026-12-04.2 までの並びは、これを除いた構成で組む
+local NUKEMICHI = {
+	tsunagari = { { "Toride8", "Toride7" } },
+	mon = { "NukeMon" },
+}
+
+-- 抜け道を足す前の構成（今の構成から NUKEMICHI の差を引く）。抜け道の無い構成なら nil
+local function maeOf(kosei: Kosei): Kosei?
+	local function nuke(item: Tsunagari): boolean
+		for _, pair in NUKEMICHI.tsunagari do
+			if
+				(item.kyotenA == pair[1] and item.kyotenB == pair[2])
+				or (item.kyotenA == pair[2] and item.kyotenB == pair[1])
+			then
+				return true
+			end
+		end
+		return false
+	end
+	local tsunagari: { Tsunagari } = {}
+	for _, item in kosei.tsunagari do
+		if not nuke(item) then
+			table.insert(tsunagari, item)
+		end
+	end
+	local mon: { Mon } = {}
+	for _, item in kosei.mon do
+		if not table.find(NUKEMICHI.mon, item.id) then
+			table.insert(mon, item)
+		end
+	end
+	if #tsunagari == #kosei.tsunagari and #mon == #kosei.mon then
+		return nil
+	end
+	local mae = table.clone(kosei)
+	mae.tsunagari = tsunagari
+	mae.mon = mon
+	mae.mae = nil
+	return mae
+end
+
 -- 配置の構成（Haichi.luau の定義）から、この道具の読む形を作る
 function Iga2ShinShiro.koseiOf(haichi: any): Kosei?
 	local kosei = kihonKoseiOf(haichi)
 	if kosei then
-		kosei.moto = motoOf(kosei)
+		local mae = maeOf(kosei)
+		kosei.moto = motoOf(mae or kosei)
+		if mae then
+			mae.moto = kosei.moto
+			kosei.mae = mae
+		end
 	end
 	return kosei
 end

@@ -110,13 +110,17 @@ test(
 		-- 並びを渡さなければ、門が 1 つの線と同じ
 		expect({ Mon.hashiKa(naka, 800) }).toEqual({ true, true })
 		expect(Mon.senOf({})).toEqual({})
-		-- 門が 1 つずつの配置（伊賀2）は、線の数 = 門の数で、どの門も両端に届く
+		-- 伊賀2 は、三の門の壁にだけ門が 2 つ並ぶ（西の抜け道の門。#334）。ほかの線は門が 1 つで、両端に届く
 		local iga2 = (
 				(Haichi.get("Iga2Shin") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi
 			).mon :: { Haichi.MonIchi }
-		expect(#Mon.senOf(iga2)).toBe(#iga2)
+		expect(#Mon.senOf(iga2)).toBe(#iga2 - 1)
 		for _, mon in iga2 do
-			expect({ Mon.hashiKa(mon, 800, iga2) }).toEqual({ true, true })
+			local hashi = if mon.id == "NukeMon"
+				then { true, false }
+				elseif mon.id == "Mon3" then { false, true }
+				else { true, true }
+			expect({ Mon.hashiKa(mon, 800, iga2) }).toEqual(hashi)
 		end
 		-- 伊賀3 は門 5 つで線 3 本（本丸門・二の丸門・外の門 3 つ）
 		local iga3 = (

@@ -167,6 +167,8 @@ type Override = {
 	untilTime: number?,
 	riyu: string?,
 	gouryu: boolean?,
+	-- 位置へ向かわせる間、部隊の軍を止める落石の岩にかかる道筋を迂回路に替えるか（overridePosition の ukai。#334）
+	ukai: boolean?,
 }
 
 local HoshinService = {}
@@ -550,7 +552,7 @@ local function applyOverride(butai: Butai.Butai, override: Override, now: number
 		local position = override.position :: Butai.Point
 		local mokutekichi = butai.mokutekichi
 		if not mokutekichi or mokutekichi.x ~= position.x or mokutekichi.z ~= position.z then
-			ButaiService.setMokutekichi(butai.id, position)
+			ButaiService.setMokutekichi(butai.id, position, nil, nil, nil, override.ukai)
 		end
 	end
 	return true
@@ -1283,6 +1285,12 @@ local function rethinkIwa(gun: Gun.Gun)
 	local tekiList = tekiInputs()
 	for _, butai in ButaiService.list() do
 		local entry = entries[butai.id]
+		local override = overrides[butai.id]
+		if butai.gun == gun and override and override.ukai and override.position then
+			-- 岩を迂回させる差し替え（#334）は、落ちた岩を除いた道筋をすぐ引き直す（前の道筋のまま岩の手前で止まらない）
+			ButaiService.setMokutekichi(butai.id, override.position, nil, nil, nil, true)
+			continue
+		end
 		if
 			butai.gun ~= gun
 			or not entry
@@ -1518,17 +1526,30 @@ function HoshinService.overrideGouryu(butaiId: string, riyu: string?): boolean
 	return true
 end
 
--- 部隊を位置へまっすぐ向かわせ、seconds 秒（省くと release まで）方針の判断で目的地を変えない。部隊がいなければ false
-function HoshinService.overridePosition(butaiId: string, position: Butai.Point, seconds: number?): boolean
+-- 部隊を位置へまっすぐ向かわせ、seconds 秒（省くと release まで）方針の判断で目的地を変えない。部隊がいなければ false。
+-- ukai が true なら、道の障壁を置いている間、部隊の軍を止める落石の岩にかかる道筋を、岩の並びを除いた迂回路に替える
+-- （#334。無限の追手が、落とされた岩の手前で止まり続けずに遠回りする。向かわせている間に岩が落ちたら、その時に道筋を
+-- 引き直す。rethinkIwa）。迂回路が無ければ今までどおり岩の手前で止まる。省くと今までどおり
+function HoshinService.overridePosition(
+	butaiId: string,
+	position: Butai.Point,
+	seconds: number?,
+	ukai: boolean?
+): boolean
 	if not ButaiService.get(butaiId) then
 		return false
 	end
 	local target = { x = position.x, z = position.z }
-	overrides[butaiId] = { kyoten = nil, position = target, untilTime = if seconds then os.clock() + seconds else nil }
+	overrides[butaiId] = {
+		kyoten = nil,
+		position = target,
+		untilTime = if seconds then os.clock() + seconds else nil,
+		ukai = ukai,
+	}
 	gouryuDecisions[butaiId] = nil
 	saisetsuzokuDecisions[butaiId] = nil
 	forgetTettai(butaiId)
-	ButaiService.setMokutekichi(butaiId, target)
+	ButaiService.setMokutekichi(butaiId, target, nil, nil, nil, ukai)
 	return true
 end
 

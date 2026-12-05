@@ -960,18 +960,19 @@ function ButaiService.reveal(id: string): boolean
 end
 
 -- 道の障壁を置いている間、部隊の目的地と経由点を、今の位置から通れる範囲の中だけを通る道筋に直す（MichiShohekiService.route）。
--- 置いていなければそのまま返す
+-- 置いていなければそのまま返す。ukai が true なら、部隊の軍を止める落石の岩にかかる区間を迂回路に替える（#334）
 local function michiOf(
 	butai: Butai.Butai,
 	mokutekichi: Butai.Point?,
-	keiyuten: { Butai.Point }?
+	keiyuten: { Butai.Point }?,
+	ukai: boolean?
 ): (Butai.Point?, { Butai.Point }?)
 	if not mokutekichi or not MichiShohekiService.isActive() then
 		return mokutekichi, keiyuten
 	end
 	local points = table.clone(keiyuten or {})
 	table.insert(points, mokutekichi)
-	local route = MichiShohekiService.route(butai.position.x, butai.position.z, points)
+	local route = MichiShohekiService.route(butai.position.x, butai.position.z, points, if ukai then butai.gun else nil)
 	local last = table.remove(route)
 	if not last then
 		return mokutekichi, keiyuten
@@ -980,19 +981,21 @@ local function michiOf(
 end
 
 -- 目的地を差し替える。mokutekichi を nil にすると、その場で止まる。aite は迎え撃ちに向かう相手の部隊 ID
--- （ミニマップの行き先に出す）。部隊がいなければ false
+-- （ミニマップの行き先に出す）。ukai が true なら、道の障壁を置いている間、部隊の軍を止める落石の岩にかかる道筋を、岩の
+-- 並びを除いた迂回路に替える（#334。省くと今までどおり、岩の手前で止まる道筋のまま）。部隊がいなければ false
 function ButaiService.setMokutekichi(
 	id: string,
 	mokutekichi: Butai.Point?,
 	keiyuten: { Butai.Point }?,
 	kyoten: string?,
-	aite: string?
+	aite: string?,
+	ukai: boolean?
 ): boolean
 	local butai = find(id)
 	if not butai then
 		return false
 	end
-	local michiMokutekichi, michiKeiyuten = michiOf(butai, mokutekichi, keiyuten)
+	local michiMokutekichi, michiKeiyuten = michiOf(butai, mokutekichi, keiyuten, ukai)
 	Butai.setMokutekichi(butai, michiMokutekichi, michiKeiyuten, kyoten)
 	geigekiOf[id] = if mokutekichi then aite else nil
 	publish(butai)

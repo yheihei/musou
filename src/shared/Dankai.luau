@@ -291,12 +291,13 @@ local definitions: { [string]: Teigi } = {
 				joken = { shurui = "Totatsu", kyoten = "Toride5" },
 				koka = { { shurui = "Shutsugen", butai = { "TekiGanzi", "TekiGoei1", "TekiGoei2" } } },
 			},
-			-- p3: 3 人を倒す → 三の門が開き、五の砦で囲まれていた結が付いてくる
+			-- p3: 3 人を倒す → 三の門が開き、五の砦で囲まれていた結が付いてくる。同じ壁の西の抜け道の門（八の砦 → 七の砦。
+			-- #334）も一緒に開く
 			{
 				id = "GobanGekiha",
 				mokuhyo = "DankaiIga2ShinGobanGekiha",
 				joken = { shurui = "JoninZenin", joninList = { "KariGanzi", "KariGoei1", "KariGoei2" } },
-				koka = { { shurui = "MonAkeru", mon = "Mon3" } },
+				koka = { { shurui = "MonAkeru", mon = "Mon3" }, { shurui = "MonAkeru", mon = "NukeMon" } },
 			},
 			-- p4: 七の砦へ入る → 岩爺・咲耶・狐白が別の出会いとして出る
 			{

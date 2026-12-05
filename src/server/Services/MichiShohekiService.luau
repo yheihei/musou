@@ -607,8 +607,16 @@ function MichiShohekiService.mitooshi(ax: number, az: number, bx: number, bz: nu
 end
 
 -- 部隊のデータの道筋（points の順にたどる）を、範囲の中だけを通る道筋に直す（from を含まない）。
--- 障壁を置いていなければ points の写し
-function MichiShohekiService.route(fromX: number, fromZ: number, points: { MichiShoheki.Point }): { MichiShoheki.Point }
+-- 障壁を置いていなければ points の写し。ukaiGun を渡すと、その軍を止める落石の岩の並びにかかる区間を、岩の並びを除いた
+-- 迂回路に替える（#334。目的地を差し替えた部隊が、落とされた岩の手前で止まり続けないように。迂回路が無ければ今までの
+-- 道筋のまま）。渡すのは岩の並びだけで、通り抜けない拠点（上忍の歩きの tooranai）は見ない（部隊のデータは今までも
+-- 相手の軍の拠点の中を通る。見ると、相手の軍の拠点を挟む回り道が無くなる）。省くか、その軍を止める岩が無ければ今までどおり
+function MichiShohekiService.route(
+	fromX: number,
+	fromZ: number,
+	points: { MichiShoheki.Point },
+	ukaiGun: Gun.Gun?
+): { MichiShoheki.Point }
 	local placed = current
 	if not placed then
 		local copy = {}
@@ -617,7 +625,8 @@ function MichiShohekiService.route(fromX: number, fromZ: number, points: { Michi
 		end
 		return copy
 	end
-	return MichiShoheki.route(placed.hani, fromX, fromZ, points, 0)
+	local kisei = if ukaiGun then kiseiOf(ukaiGun) else nil
+	return MichiShoheki.route(placed.hani, fromX, fromZ, points, 0, if kisei then { fusagi = kisei.fusagi } else nil)
 end
 
 -- 個体として出ていない上忍のデータの位置を、(fromX, fromZ) から (toX, toZ) へ kyori だけ歩かせる（MichiShoheki.aruku）。

@@ -215,7 +215,8 @@ test(
 		expect(naiyo.buhin).toBe(#list)
 		expect({ naiyo.akari, naiyo.honoo, naiyo.kemuri }).toEqual({ 29, 15, 0 })
 		-- 上限は伊賀2 の表と同じ値（#283）
-		expect({ Iga3Shiro.AKARI_MAX, Iga3Shiro.HONOO_MAX }).toEqual({ 64, 49 })
+		-- 伊賀2 の上限は、抜け道の門の両脇の篝火の 2 つ分だけ上がった（#334。前は 64 と 49）。伊賀3 の割り当てと並びは変えていない
+		expect({ Iga3Shiro.AKARI_MAX, Iga3Shiro.HONOO_MAX }).toEqual({ 66, 51 })
 		expect({ Iga3Shiro.AKARI_MAX, Iga3Shiro.HONOO_MAX }).toEqual({
 			Iga2ShinShiro.AKARI_MAX,
 			Iga2ShinShiro.HONOO_MAX,

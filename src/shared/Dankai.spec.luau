@@ -1579,7 +1579,8 @@ test(
 			end
 		end
 		-- 六の門は、岩爺 3 人が出た時（罠の段が済んだ時）に外のアトザが開ける。五の門は開けたら閉じない（#202）
-		expect(akeru).toEqual({ "Mon2", "Mon3", "Mon4", "Mon5", "Mon6" })
+		-- 抜け道の門（#334）は、三の門と同じ段の効果で一緒に開く
+		expect(akeru).toEqual({ "Mon2", "Mon3", "NukeMon", "Mon4", "Mon5", "Mon6" })
 		expect(shimeru).toEqual({ "Mon1" })
 		expect(dasu).toBe(12)
 		-- 敵軍の士気を上げるのは岩爺 3 人が出た時だけ。敵軍の弱体の免除は、3 人が出た時から 3 人を倒すまで

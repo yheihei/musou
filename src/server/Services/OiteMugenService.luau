@@ -21,7 +21,8 @@
 --   残りは敗走の損耗。兵が尽きた扱いで「〜を撃破！」が出る）、待ち（AkiMachi）の後に出し直す。外した判断の中では作り直さない
 --   （外した部隊の下忍の個体が消える前に、同じ部隊 ID を使い直さない）
 -- - 出した枠の部隊は、上忍が生きている間、いちばん近い出撃メンバーの今の位置へ向かわせる（HoshinService.overridePosition。
---   見直すのは OiKankaku ごと。道の障壁を置いている間は ButaiService が道筋を通す）。閉じた門の向こうのメンバーへは、
+--   見直すのは OiKankaku ごと。道の障壁を置いている間は ButaiService が道筋を通す。落とされた落石の岩にかかる道筋は、
+--   岩を除いた迂回路に替えさせる。#334）。閉じた門の向こうのメンバーへは、
 --   門の手前で待つ（OiteMugen.oisakiOf）。上忍の個体は、部隊の位置の周りで近くのプレイヤーを狙う今までの動きのまま
 --   （JoninKotaiService は変えていない）
 -- - 兵を失って単騎になった上忍（部隊は兵が 0 になると消える）にも、同じ先を追わせる（OiteMugen 節の TankiOu）。秘計の挑発と
@@ -248,7 +249,8 @@ local function ou(
 	end
 	local mae = if sugu then nil else HoshinService.overrideIchiOf(waku.butai)
 	if OiteMugen.naosuKa(mae, saki, Config.OiteMugen.OiNaoshi) then
-		HoshinService.overridePosition(waku.butai, saki)
+		-- 落とされた落石の岩にかかる道筋は、岩を除いた迂回路に替えさせる（#334。岩の手前で止まり続けない）
+		HoshinService.overridePosition(waku.butai, saki, nil, true)
 	end
 end
 

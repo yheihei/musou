@@ -31,7 +31,8 @@
 -- - kasanaru で、向きのある四角（大火計地域）が範囲と重なるか（誰かが入れるか）を見る。hairenaiOf で、重ならない（誰も入れない）
 --   大火計地域の ID を返す。その一覧は、障壁のフォルダー（FOLDER）の Attribute（HAIRENAI_ATTRIBUTE）でクライアントへ知らせる
 --   （encodeHairenai・decodeHairenai。#124 の PM判断 2026-10-27 の暫定 C）
--- - route で、部隊のデータの道筋（経由点と目的地）を、範囲の中だけを通る道筋に直す
+-- - route で、部隊のデータの道筋（経由点と目的地）を、範囲の中だけを通る道筋に直す。落石の岩の並びを渡すと、岩にかかる
+--   区間を迂回路に替える（#334。目的地を差し替えた部隊。迂回路が無ければ今までの道筋のまま）
 -- - aruku で、個体として出ていない上忍のデータの位置を、個体と同じ nextPoint をたどって歩かせる（範囲の外を横切らず、
 --   落石の岩の並び（Fusagi）の手前で止まる。#129 の PM判断 2026-10-21 22:20）
 --
@@ -2019,38 +2020,81 @@ function MichiShoheki.iwaKoeru(hani: TsukoHani?, ax: number, az: number, bx: num
 end
 
 -- 部隊のデータの道筋（points の順にたどる）を、(fx, fz) から範囲の中だけを通る道筋に直す。範囲の外の点は中へ寄せ、
--- まっすぐ行けない区間には、道のりの短い道の口を挟む（まっすぐ行ける口は飛ばす）。返す道筋は (fx, fz) を含まない
-function MichiShoheki.route(hani: TsukoHani, fx: number, fz: number, points: { Point }, fuchi: number?): { Point }
+-- まっすぐ行けない区間には、道のりの短い道の口を挟む（まっすぐ行ける口は飛ばす）。返す道筋は (fx, fz) を含まない。
+-- 決まり kisei に落石の岩の並びがあれば（#334。目的地を差し替えた部隊が、落とされた岩の手前で止まり続けないように）、
+-- 今までの道筋が岩の並びにかかる区間だけ、岩の並びを除いた迂回路（上忍の歩きと同じ図。michisujiOf）に替える。迂回路が
+-- 無ければ今までの道筋のまま（岩の手前で止まる）。岩にかからない区間と、kisei を渡さないか岩の並びが空のときは、
+-- 今までと同じ値を返す
+function MichiShoheki.route(
+	hani: TsukoHani,
+	fx: number,
+	fz: number,
+	points: { Point },
+	fuchi: number?,
+	kisei: Kisei?
+): { Point }
 	local f = fuchi or 0
+	local gurafu = gurafuOfKisei(hani, kisei, f)
 	local result: { Point } = {}
 	local cx, cz = fx, fz
 	if not MichiShoheki.contains(hani, cx, cz, f) then
 		cx, cz = MichiShoheki.clamp(hani, cx, cz, f)
 		table.insert(result, { x = cx, z = cz })
 	end
-	for _, point in points do
-		local tx, tz = MichiShoheki.clamp(hani, point.x, point.z, f)
-		if not MichiShoheki.segmentClear(hani, cx, cz, tx, tz, f) then
-			local narabi = kuchiNoNarabi(hani, cx, cz, tx, tz, f)
-			table.insert(narabi, { x = tx, z = tz })
-			local k = 1
-			while k < #narabi do
-				-- 今の点からまっすぐ行ける一番先の点まで飛ばす
-				local reach = k
-				for candidate = #narabi, k + 1, -1 do
-					local p = narabi[candidate]
-					if MichiShoheki.segmentClear(hani, cx, cz, p.x, p.z, f) then
-						reach = candidate
-						break
-					end
-				end
-				if reach == #narabi then
+	-- 今の点から narabi（最後が行き先）をたどる道筋を足す。miru でまっすぐ行ける一番先の点まで飛ばす
+	local function tadoru(narabi: { Point }, miru: (ax: number, az: number, bx: number, bz: number) -> boolean)
+		local k = 1
+		while k < #narabi do
+			local reach = k
+			for candidate = #narabi, k + 1, -1 do
+				local p = narabi[candidate]
+				if miru(cx, cz, p.x, p.z) then
+					reach = candidate
 					break
 				end
-				local p = narabi[reach]
-				table.insert(result, { x = p.x, z = p.z })
-				cx, cz = p.x, p.z
-				k = reach + 1
+			end
+			if reach == #narabi then
+				break
+			end
+			local p = narabi[reach]
+			table.insert(result, { x = p.x, z = p.z })
+			cx, cz = p.x, p.z
+			k = reach + 1
+		end
+	end
+	local function mieru(ax: number, az: number, bx: number, bz: number): boolean
+		return MichiShoheki.segmentClear(hani, ax, az, bx, bz, f)
+	end
+	for _, point in points do
+		local tx, tz = MichiShoheki.clamp(hani, point.x, point.z, f)
+		local sx, sz, mae = cx, cz, #result
+		if not mieru(cx, cz, tx, tz) then
+			local narabi = kuchiNoNarabi(hani, cx, cz, tx, tz, f)
+			table.insert(narabi, { x = tx, z = tz })
+			tadoru(narabi, mieru)
+		end
+		if gurafu and kisei then
+			-- 今までの道筋（sx, sz → 足した口 → 行き先）が岩の並びにかかるか
+			local iwa = gurafu.iwa
+			local kakaru = false
+			local px, pz = sx, sz
+			for index = mae + 1, #result do
+				local p = result[index]
+				kakaru = kakaru or iwaKakaru(iwa, px, pz, p.x, p.z)
+				px, pz = p.x, p.z
+			end
+			kakaru = kakaru or iwaKakaru(iwa, px, pz, tx, tz)
+			local ukai = if kakaru then michisujiOf(hani, gurafu, sx, sz, tx, tz, kisei.tooranai) else nil
+			if ukai then
+				for _ = mae + 1, #result do
+					table.remove(result)
+				end
+				cx, cz = sx, sz
+				local narabi = table.clone(ukai)
+				table.insert(narabi, { x = tx, z = tz })
+				tadoru(narabi, function(ax: number, az: number, bx: number, bz: number): boolean
+					return mieru(ax, az, bx, bz) and not iwaKakaru(iwa, ax, az, bx, bz)
+				end)
 			end
 		end
 		table.insert(result, { x = tx, z = tz })

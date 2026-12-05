@@ -290,7 +290,7 @@ test(
 		expect(parts).toBe(#list)
 		expect({ akari, honoo, hinoko, kemuri }).toEqual({ kazu.akari, kazu.honoo, kazu.honoo, 0 })
 		expect(akari <= Iga3Shiro.AKARI_MAX and honoo <= Iga3Shiro.HONOO_MAX).toBe(true)
-		expect(Iga3Shiro.AKARI_MAX <= 64 and Iga3Shiro.HONOO_MAX <= 49).toBe(true)
+		expect(Iga3Shiro.AKARI_MAX <= 66 and Iga3Shiro.HONOO_MAX <= 51).toBe(true)
 		-- まとまりごとの Model（Atomic。天守だけ Persistent）で、部品の位置が並びのとおり
 		local groups: { [string]: boolean } = {}
 		for _, buhin in list do

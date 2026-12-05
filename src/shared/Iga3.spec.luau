@@ -480,6 +480,16 @@ test(
 			end
 			for _, ichi in mon do
 				kazu += 1
+				-- 伊賀2 の三の門の壁には、西に抜け道の門を並べた（#334。同じ線の決まりを使う。閉じている間に両軍を止めるのは
+				-- 抜け道の門だけ）。この 2 つは下で確かめ、ほかの門は今までどおり
+				if ichi.id == "Mon3" or ichi.id == "NukeMon" then
+					local aite = if ichi.id == "Mon3" then "NukeMon" else "Mon3"
+					for _, tonari in mon do
+						expect(Mon.onajiSen(ichi, tonari)).toBe(tonari.id == aite)
+					end
+					expect(ichi.tojiTomeru ~= nil).toBe(ichi.id == "NukeMon")
+					continue
+				end
 				expect(ichi.tojiTomeru).toBe(nil)
 				for _, tonari in mon do
 					expect(Mon.onajiSen(ichi, tonari)).toBe(false)
@@ -489,7 +499,7 @@ test(
 				expect({ Mon.hashiOf(ichi, sizeX, mon) }).toEqual({ -sizeX / 2, sizeX / 2 })
 			end
 		end
-		expect(kazu).toBe(6)
+		expect(kazu).toBe(7)
 		-- 灰箱の区画どうしは、ワールドで重ならない（伊賀2 の新しい配置と伊賀3）
 		local kukaku = {}
 		for stageId, item in Haichi.definitions do
