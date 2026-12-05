@@ -37,8 +37,16 @@
 -- - 兵器を守る（部隊の heikiMachi。#244 の PM判断 2026-12-03 20:15。守られている攻城兵器の、手前の拠点 ID → 兵器の場所。
 --   HoshinService が、兵器を持つ軍の部隊にだけ渡す）。戦線の攻める先の並びを持つ攻略の部隊は、攻める先へたどれずに自分の
 --   戦線の拠点で待つ時、その拠点が表にあれば、拠点で待つ代わりに兵器の場所で待つ（判断は Butai で位置 position だけ。理由は
---   守備 Shubi）。孤立・撤退と、たどれる攻める先（取り返された手前の拠点）は今までどおり先。表に無い間（兵器が出ていない・
---   働いた・壊されて待っている）は、今までどおり拠点で待つ
+--   護衛 Goei。#346 の本人の依頼 2026-12-05。前は守備 Shubi。判断に置物 okimono = 兵器の場所と名前を添える）。孤立・撤退と、
+--   たどれる攻める先（取り返された手前の拠点）は今までどおり先。表に無い間（兵器が出ていない・働いた・壊されて待っている）は、
+--   今までどおり拠点で待つ
+-- - 護衛（#346。共通の決まり。兵器・人物・ステージで分けない）。護衛の判断の部隊は、兵器のそば（兵器から GoeiHankei の内）に
+--   着くまで、どの相手とも交戦しない（交戦していたら切り上げて兵器へ向かう。交戦している部隊は動かないので、前は、兵器が出た時に
+--   離れた所で交戦していた守りの隊が来なかった）。そばに着いたら、そこにとどまって今までどおり近づいた相手と交戦し、兵器から
+--   GoeiAiteKyori の内に来た相手の部隊とは、交戦を始める距離の外でも交戦を始める。決めるのは goeiOf、離す・始めるのは
+--   HoshinService（ButaiService.ridatsu・keepRidatsu・startKosen）
+-- - 護衛の判断は、外からの位置の差し替え（HoshinService.overridePosition。倒せない強敵の足止めなど）より先にする
+--   （SASHIKAE_YORI_SAKI の表。#346「重なった時は護衛を先」）
 -- - 防衛・救援の部隊の担当の拠点を相手の軍に取られたら、取り返しに向かう（奪回 Dakkai。#102 の PM判断 2026-10-28 09:45 の1。
 --   decideDakkai）。たどれる間は担当の拠点へ向かい、中にとどまって落とすまで攻める（取られた拠点へ「帰還」「守備」と書かない。
 --   防衛は取られた拠点のそばの相手を迎え撃たず、救援は救援が要る拠点があればそちらが先）。攻略の部隊と同じ兵站の決まり
@@ -146,6 +154,9 @@ export type Params = Config.HoshinSection
 -- 水平の位置。x は東、z は南が +（ワールドの座標）
 export type Point = { x: number, z: number }
 
+-- 守る置物（攻城兵器。#346）の場所と、画面に出す名前（部隊の詳細の「護衛 → {名前}」。無ければ理由だけ）
+export type Okimono = { x: number, z: number, name: string? }
+
 export type Kyoten = {
 	id: string,
 	-- 所属の軍。どちらにも属さない拠点は nil
@@ -199,6 +210,7 @@ export type Tsunagari = {
 -- - Toppa 突破（攻め先の後方を失い、帰り道を開く最初の相手の拠点へ向かうか、中で攻めている）
 -- - KeiroNashi 経路なし（行ける先が無いので待つ）
 -- - Dakkai 奪回（防衛・救援の部隊が、相手の軍に取られた担当の拠点へ向かうか、中で攻めている。#102 の PM判断 2026-10-28 09:45 の1）
+-- - Goei 護衛（守られている攻城兵器のそばへ向かうか、そばにとどまっている。#346）
 -- 部隊を出し入れするサービスが足すもの
 -- - Junban 交戦の順番待ち、Senpuku 潜伏（潜んでいる伏兵部隊）、Sashikae 目的地の差し替え（秘計・窓口）、
 --   Teishi 判断の停止（窓口の SetHoshinAI false）
@@ -217,6 +229,7 @@ export type Riyu =
 	| "Toppa"
 	| "KeiroNashi"
 	| "Dakkai"
+	| "Goei"
 	| "Junban"
 	| "Senpuku"
 	| "Sashikae"
@@ -258,6 +271,9 @@ export type Decision = {
 	-- 優先の攻略目標（部隊の yusen）を、この判断で外した理由。外していなければ nil（yusen を渡していない判断も nil）。
 	-- 呼ぶ側は、これが付いた判断の後は yusen を渡さない
 	yusenKaijo: YusenKaijo?,
+	-- 護衛の判断（理由 Goei。#346）で守る置物（攻城兵器）の場所と名前。position は置物の手前の止まる場所なので、置物の中心は
+	-- ここから読む。ほかの判断は nil
+	okimono: Okimono?,
 }
 
 -- 方針で動かす部隊
@@ -293,9 +309,9 @@ export type Butai = {
 	-- 壊しに行く攻城兵器の場所（攻略の部隊だけ。配置の heiki の兵器が出て守られている間だけ渡す。#244）。渡さない間は nil で、
 	-- 今までどおりの選び方
 	heiki: Point?,
-	-- 守られている攻城兵器の、手前の拠点 ID → 兵器の場所（兵器を持つ軍の部隊にだけ渡す。#244）。戦線の拠点で待つ部隊は、
-	-- 待つ拠点がこの表にあれば兵器の場所で待つ。渡さない間と、表に無い拠点で待つ間は、今までどおりの選び方
-	heikiMachi: { [string]: Point }?,
+	-- 守られている攻城兵器の、手前の拠点 ID → 兵器の場所と名前（兵器を持つ軍の部隊にだけ渡す。#244）。戦線の拠点で待つ部隊は、
+	-- 待つ拠点がこの表にあれば兵器のそばで護衛する（#346）。渡さない間と、表に無い拠点で待つ間は、今までどおりの選び方
+	heikiMachi: { [string]: Okimono }?,
 	-- 先に壊しに行く罠の置物の場所（#289。味方の軍が知っている罠の置物が立っていて、行き先への道筋がその地域に入り、地域を
 	-- 横切らずに置物へ向かえる間だけ渡す。Wana.luau）。渡さない間は nil で、今までどおりの判断
 	wana: Point?,
@@ -465,6 +481,22 @@ export type Ridatsu = {
 	aite: { [string]: boolean },
 }
 
+-- 護衛する部隊から見た相手の軍の部隊（goeiOf。#346）。kosen は今その部隊と交戦しているか
+export type GoeiAite = {
+	id: string,
+	position: Point,
+	kosen: boolean,
+}
+
+-- 護衛する部隊の交戦の扱い（goeiOf の結果。#346）。soba は兵器のそば（GoeiHankei の内）にいるか、hanareru は今の交戦を
+-- 切り上げるか、hanarete は交戦を始めないままにする相手の部隊 ID、hajimeru は今すぐ交戦を始める相手の部隊 ID（どれも渡した順）
+export type Goei = {
+	soba: boolean,
+	hanareru: boolean,
+	hanarete: { string },
+	hajimeru: { string },
+}
+
 -- 撤退か突破で行き先へ歩く単騎の上忍が、戦いから離れた相手（hanareteiru。#102 の PM判断 2026-10-28 09:45 の2）。aite は離れたまま
 -- にする相手の部隊 ID か上忍のキャラクター ID、untilTime はその期限（os.clock。呼ぶ側が判断の間隔ごとに延ばす）
 export type TankiRidatsu = {
@@ -487,6 +519,7 @@ Hoshin.riyuList = {
 	"Toppa",
 	"KeiroNashi",
 	"Dakkai",
+	"Goei",
 	"Junban",
 	"Senpuku",
 	"Sashikae",
@@ -1660,6 +1693,43 @@ function Hoshin.wanaOf(butai: Butai): Decision?
 	return { kind = "Butai", butai = nil, position = Hoshin.okimonoTemaeOf(butai, wana), riyu = "Koryaku" }
 end
 
+-- 護衛する部隊（判断の理由 Goei。位置 position）の交戦の扱い（#346。共通の決まり）。okimono は守る兵器の場所、aiteList は
+-- 相手の軍の部隊（潜んでいる伏兵・将へ走る増援など、交戦の相手にならない部隊は呼ぶ側が除く）
+-- - 兵器のそば（兵器から GoeiHankei の内。ちょうどを含む）にいない間は、今の交戦をみな切り上げ（hanareru）、着くまでどの相手とも
+--   交戦を始めない（hanarete に全部の相手）。交戦している部隊は動かないので、切り上げないと兵器へ向かえない
+-- - そばにいる間は、切り上げず、離したままの相手も無い（今までどおり、交戦を始める距離の内に来た相手と交戦する）。兵器から
+--   GoeiAiteKyori の内（ちょうどを含む）に来た相手のうち、まだ交戦していない相手とは、今すぐ交戦を始める（hajimeru。兵器を
+--   挟んだ向こう側の、壊しに来る隊を放っておかない）
+function Hoshin.goeiOf(position: Point, okimono: Point, aiteList: { GoeiAite }, params: Params?): Goei
+	local p = params or Config.Hoshin
+	local result: Goei = {
+		soba = distance(position.x, position.z, okimono.x, okimono.z) <= p.GoeiHankei,
+		hanareru = false,
+		hanarete = {},
+		hajimeru = {},
+	}
+	for _, aite in aiteList do
+		if not result.soba then
+			result.hanareru = result.hanareru or aite.kosen
+			table.insert(result.hanarete, aite.id)
+		elseif
+			not aite.kosen and distance(aite.position.x, aite.position.z, okimono.x, okimono.z) <= p.GoeiAiteKyori
+		then
+			table.insert(result.hajimeru, aite.id)
+		end
+	end
+	return result
+end
+
+-- 方針の判断のうち、外からの位置の差し替え（HoshinService.overridePosition。倒せない強敵の足止め・無限の追手）より先にする
+-- 判断の理由（#346「足止めと重なった時は護衛を先」。先後はこの表で決め、部隊 ID・人物 ID では分けない）。ここに無い理由の
+-- 判断は、今までどおり差し替えが先
+Hoshin.SASHIKAE_YORI_SAKI = { "Goei" } :: { Riyu }
+
+function Hoshin.sashikaeYoriSakiKa(decision: Decision): boolean
+	return decision.riyu ~= nil and table.find(Hoshin.SASHIKAE_YORI_SAKI, decision.riyu) ~= nil
+end
+
 -- 同じ軍 gun で同じ戦線の並び sensen の部隊の兵数の合計（#274。並びは拠点 ID の列が同じなら同じ戦線）。並びが無ければ 0
 function Hoshin.sensenHeiOf(list: { SensenHei }, gun: Gun.Gun, sensen: { string }?): number
 	if not sensen then
@@ -1814,15 +1884,16 @@ function Hoshin.decide(
 		end
 		local machi = sensen.machi
 		if machi then
-			-- 待つ拠点が手前の拠点の攻城兵器が守られている間は、拠点でなく兵器の場所で待つ（#244。着いた後も同じ判断を返し、
-			-- 部隊は兵器の場所にとどまる）
+			-- 待つ拠点が手前の拠点の攻城兵器が守られている間は、拠点でなく兵器のそばで護衛する（#244・#346。着いた後も同じ判断を
+			-- 返し、部隊は兵器のそばにとどまる。交戦の扱いは goeiOf）
 			local mamoru = if butai.heikiMachi then butai.heikiMachi[machi] else nil
 			if mamoru then
 				return {
 					kind = "Butai",
 					butai = nil,
 					position = Hoshin.okimonoTemaeOf(butai, mamoru, p),
-					riyu = "Shubi",
+					riyu = "Goei",
+					okimono = { x = mamoru.x, z = mamoru.z, name = mamoru.name },
 				}
 			end
 			local decision = toward(reach, machi, "Shubi")
@@ -1894,6 +1965,23 @@ function Hoshin.decide(
 	local decision = stay("KeiroNashi")
 	decision.yusenKaijo = yusenKaijo
 	return decision
+end
+
+-- 位置を差し替えられている部隊 butai の方針の判断が、差し替えより先にする判断（SASHIKAE_YORI_SAKI。#346）ならその判断、
+-- 違えば nil。表の理由（今は護衛だけ）を返しうる入力（守られている攻城兵器の表 heikiMachi）の無い部隊は、判断せずに nil
+-- （位置を差し替えた部隊を判断ごとに 2 度判断しない）
+function Hoshin.sashikaeYoriSakiOf(
+	butai: Butai,
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari },
+	tekiList: { Teki },
+	params: Params?
+): Decision?
+	if not butai.heikiMachi then
+		return nil
+	end
+	local decision = Hoshin.decide(butai, kyotenList, tsunagariList, tekiList, params)
+	return if Hoshin.sashikaeYoriSakiKa(decision) then decision else nil
 end
 
 -- 撤退か突破で動く部隊が、交戦の相手か順番待ちの相手 aite から離れてよいか。相手が元の攻め先の範囲の中にいる

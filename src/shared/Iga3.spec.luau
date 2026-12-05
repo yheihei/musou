@@ -3,6 +3,7 @@
 -- 仕組みの定義だけで通ることを確かめる。定義の検査（Haichi.validate・Dankai.check）は Haichi.spec・Dankai.spec が全ステージを
 -- たどるので、ここでは伊賀3 の中身（本編の 3 番目で伊賀2 の次・連合のクラン・3 つの戦線・同じ線に並ぶ門・6 段・甲賀の仮の将）と、
 -- 足した決まりがほかのステージを変えないことを見る。Studio の出撃と通しの確かめの代わりにはしない
+local Butai = require("./Butai")
 local Characters = require("./Characters")
 local Config = require("./Config")
 local Dankai = require("./Dankai")
@@ -12,6 +13,7 @@ local Heiki = require("./Heiki")
 local Hoshin = require("./Hoshin")
 local JoninKarada = require("./JoninKarada")
 local KaoGraphic = require("./KaoGraphic")
+local Kosen = require("./Kosen")
 local Kata = require("./Kata")
 local Mon = require("./Mon")
 local Progress = require("./Progress")
@@ -1076,19 +1078,19 @@ test(
 )
 
 test(
-	"味方の 7 部隊は、自分の戦線の攻城兵器が守られている間、手前の拠点でなく兵器の場所で待つ。兵器が済んだら拠点で待ち、手前の拠点を取り返されたら取り返しに行く（#244 の PM判断 2026-12-03 20:15）",
+	"味方の 7 部隊は、自分の戦線の攻城兵器が守られている間、手前の拠点でなく兵器のそばで護衛する。兵器が済んだら拠点で待ち、手前の拠点を取り返されたら取り返しに行く（#244 の PM判断 2026-12-03 20:15・#346）",
 	function()
 		local kyotenList, tsunagariList = hoshinNyuryoku(ZENBU, SOTO_OCHITA)
-		-- 守られている兵器の、手前の拠点 → 兵器の場所（HeikiService.machiOf が HoshinService へ渡すのと同じ形）
-		local machi: { [string]: Hoshin.Point } = {}
+		-- 守られている兵器の、手前の拠点 → 兵器の場所と名前（HeikiService.machiOf が HoshinService へ渡すのと同じ形）
+		local machi: { [string]: Hoshin.Okimono } = {}
 		for _, heiki in Heiki.listOf(STAGE_ID) do
-			machi[heiki.kyoten] = { x = heiki.x, z = heiki.z }
+			machi[heiki.kyoten] = { x = heiki.x, z = heiki.z, name = heiki.name }
 		end
 		-- 部隊 id を、位置 ichi にいる部隊として判断する（最後に着いた拠点は戦線の門の外の拠点）
 		local function mamoruHandan(
 			id: string,
 			ichi: Hoshin.Point,
-			hyo: { [string]: Hoshin.Point }?,
+			hyo: { [string]: Hoshin.Okimono }?,
 			kyoten: { Hoshin.Kyoten }
 		): Hoshin.Decision
 			local butai = butaiOf(id)
@@ -1113,15 +1115,16 @@ test(
 		for id, sensen in SENSEN do
 			local chushin = mejirushi.kyoten[sensen.soto]
 			local heiki = machi[sensen.soto]
-			-- 手前の拠点から、兵器の場所へ（理由は守備）
+			-- 手前の拠点から、兵器の場所へ（理由は護衛。札は「護衛 → {兵器の名前}」。#346）
 			local decision = mamoruHandan(id, chushin, machi, kyotenList)
 			expect(decision.kind).toBe("Butai")
 			expect(decision.butai).toBe(nil)
+			expect(decision.okimono).toEqual(heiki)
 			-- 兵器の中心から、手前の拠点の側へ OkimonoTemae 離れた所（#291。兵器の箱に将の体が埋まらない）
 			local temae = decision.position :: Hoshin.Point
 			local kyori = math.sqrt((temae.x - heiki.x) ^ 2 + (temae.z - heiki.z) ^ 2)
 			expect(math.abs(kyori - Config.Hoshin.OkimonoTemae) < 1e-6).toBe(true)
-			expect(decision.riyu).toBe("Shubi")
+			expect(decision.riyu).toBe("Goei")
 			basho[`{heiki.x},{heiki.z}`] = (basho[`{heiki.x},{heiki.z}`] or 0) + 1
 			-- 兵器の場所に着いた後も、同じ判断のままとどまる（本陣へ戻らない）
 			local tsuita = mamoruHandan(id, temae, machi, kyotenList)
@@ -1133,7 +1136,7 @@ test(
 			expect(modoru.kyoten).toBe(sensen.soto)
 			expect(modoru.riyu == "Shubi" or modoru.riyu == "Kikan").toBe(true)
 			-- 自分の戦線でない兵器だけが守られている間は、手前の拠点で待つ
-			local hoka: { [string]: Hoshin.Point } = {}
+			local hoka: { [string]: Hoshin.Okimono } = {}
 			for kyotenId, point in machi do
 				if kyotenId ~= sensen.soto then
 					hoka[kyotenId] = point
@@ -1151,6 +1154,171 @@ test(
 			-- 本陣からつながっているので攻略（孤立していれば再接続）。どちらも西の竹林を取り返しに行く
 			expect(decision.riyu == "Koryaku" or decision.riyu == "Saisetsuzoku").toBe(true)
 		end
+	end
+)
+
+-- 3 段の大手の、部隊のデータの動き（#346）。ButaiService.tick と同じ順（組を決める → 交戦していない部隊だけ進める。
+-- 交戦の損害は数えない）を、本物の判断（Hoshin.decide）・進み方（Butai.step）・組の決め方（Kosen.match）で回す。
+-- 衝車は初めから終わりまで守られている。アトザの部隊は、前線の陣の南で、落ちた陣の守備の残り（陣の範囲の外にいて敗走
+-- しなかった隊。奪回で陣へ向かう）と交戦している。大手番の隊は出る場所（deruZure）から衝車へ向かう。
+-- goei が true なら、護衛の判断のたびに HoshinService.goeiTsukeru と同じ扱い（Hoshin.goeiOf → 交戦を切り上げる・離したままに
+-- する・交戦を始める）をする。false は #346 の前の動き。byo 秒の後の、アトザの部隊の衝車からの距離・交戦の相手・
+-- 衝車のそば（GoeiHankei の内）に着いてからの一番遠い距離（着いていなければ nil）を返す
+local function goeiSim(goei: boolean, byo: number): { kyori: number, aite: { [string]: boolean }, sobaSaidai: number? }
+	local kyotenList, tsunagariList = hoshinNyuryoku(ZENBU, SOTO_OCHITA)
+	local shosha = Heiki.get(STAGE_ID, "Shosha") :: Heiki.Teigi
+	local okimono: Hoshin.Okimono = { x = shosha.x, z = shosha.z, name = shosha.name }
+	local zensen = mejirushi.kyoten.ZensenJin
+	local zure = butaiOf("TekiBan2").deruZure :: { x: number, z: number }
+	type Tai = { butai: Butai.Butai, aite: { [string]: boolean } }
+	local function tsukuru(id: string, x: number, z: number): Tai
+		local entry = butaiOf(id)
+		return {
+			butai = {
+				id = id,
+				gun = entry.gun,
+				position = { x = x, z = z },
+				heisu = Haichi.heisuOf(STAGE_ID, id) or 1,
+				shiki = 50,
+				shikiHosei = 0,
+				keiyuten = {},
+				kyoten = "ZensenJin",
+			},
+			aite = {},
+		}
+	end
+	local narabi = { "MikataAtoza", "TekiBan2", "TekiZensen" }
+	local tai: { [string]: Tai } = {
+		MikataAtoza = tsukuru("MikataAtoza", zensen.x, zensen.z + 60),
+		TekiBan2 = tsukuru("TekiBan2", zensen.x + zure.x, zensen.z + zure.z),
+		TekiZensen = tsukuru("TekiZensen", zensen.x, zensen.z + 30),
+	}
+	tai.MikataAtoza.aite.TekiZensen = true
+	tai.TekiZensen.aite.MikataAtoza = true
+	local function naka(kyotenId: string, at: Hoshin.Point): boolean
+		local han = mejirushi.kyoten[kyotenId]
+		return math.abs(at.x - han.x) <= han.sizeX / 2 and math.abs(at.z - han.z) <= han.sizeZ / 2
+	end
+	local function kyoriOf(id: string): number
+		local at = tai[id].butai.position
+		return math.sqrt((at.x - okimono.x) ^ 2 + (at.z - okimono.z) ^ 2)
+	end
+	-- 離したままにする相手（ButaiService の ridatsuOf と同じ。護衛の判断ごとに書き直す）
+	local apart: { [string]: { [string]: boolean } } = {}
+	local function kimeru(id: string)
+		local butai, entry = tai[id].butai, butaiOf(id)
+		local kyoten = butai.kyoten :: string
+		local decision = Hoshin.decide({
+			id = id,
+			gun = butai.gun,
+			position = butai.position,
+			hoshin = entry.hoshin,
+			tanto = entry.kyoten,
+			kyoten = kyoten,
+			mokutekiKyoten = butai.mokutekiKyoten,
+			atKyoten = naka(kyoten, butai.position),
+			heisu = butai.heisu,
+			sensen = entry.sensen,
+			sensenTojita = if entry.sensenMon then { OteKuruwa = true } else nil,
+			heiki = if entry.heiki then { x = okimono.x, z = okimono.z } else nil,
+			heikiMachi = if butai.gun == "Mikatagun" then { [shosha.kyoten] = okimono } else nil,
+		}, kyotenList, tsunagariList, {})
+		-- HoshinService の apply と同じ（つながりの経由点は、前線の陣の周りには無い）
+		if decision.kind == "Kyoten" then
+			local saki = decision.next or decision.kyoten :: string
+			if decision.next or not naka(saki, butai.position) then
+				local at = mejirushi.kyoten[saki]
+				Butai.setMokutekichi(butai, { x = at.x, z = at.z }, {}, saki)
+			else
+				Butai.setMokutekichi(butai, nil)
+			end
+		elseif decision.kind == "Butai" then
+			Butai.setMokutekichi(butai, decision.position)
+		else
+			Butai.setMokutekichi(butai, nil)
+		end
+		if not goei or decision.riyu ~= "Goei" then
+			return
+		end
+		-- HoshinService.goeiTsukeru と同じ
+		local aiteList: { Hoshin.GoeiAite } = {}
+		for _, otherId in narabi do
+			local other = tai[otherId]
+			if other.butai.gun ~= butai.gun then
+				table.insert(aiteList, {
+					id = otherId,
+					position = other.butai.position,
+					kosen = tai[id].aite[otherId] == true,
+				})
+			end
+		end
+		local kekka = Hoshin.goeiOf(butai.position, decision.okimono :: Hoshin.Okimono, aiteList)
+		if kekka.hanareru then
+			for aiteId in tai[id].aite do
+				tai[aiteId].aite[id] = nil
+			end
+			table.clear(tai[id].aite)
+		end
+		apart[id] = {}
+		for _, aiteId in kekka.hanarete do
+			apart[id][aiteId] = true
+		end
+		for _, aiteId in kekka.hajimeru do
+			tai[id].aite[aiteId] = true
+			tai[aiteId].aite[id] = true
+		end
+	end
+	local dt = Config.Butai.MoveInterval
+	local sobaSaidai: number? = nil
+	for koma = 0, math.floor(byo / dt) do
+		if koma % math.floor(Config.Hoshin.Interval / dt) == 0 then
+			for _, id in narabi do
+				kimeru(id)
+			end
+		end
+		local units: { Kosen.Unit } = {}
+		local engaged: { [string]: boolean } = {}
+		for _, id in narabi do
+			table.insert(units, { id = id, gun = tai[id].butai.gun, position = tai[id].butai.position })
+			if next(tai[id].aite) ~= nil then
+				engaged[id] = true
+			end
+		end
+		for _, kumi in Kosen.match(units, engaged, Config.Kosen.StartDistance, apart).pairs do
+			tai[kumi.a].aite[kumi.b] = true
+			tai[kumi.b].aite[kumi.a] = true
+		end
+		for _, id in narabi do
+			if next(tai[id].aite) == nil then
+				Butai.step(tai[id].butai, Config.Butai.Speed, dt)
+			end
+		end
+		local kyori = kyoriOf("MikataAtoza")
+		if sobaSaidai or kyori <= Config.Hoshin.GoeiHankei then
+			sobaSaidai = math.max(sobaSaidai or 0, kyori)
+		end
+	end
+	return { kyori = kyoriOf("MikataAtoza"), aite = tai.MikataAtoza.aite, sobaSaidai = sobaSaidai }
+end
+
+test(
+	"護衛（#346）: 衝車が出た時に離れた所で交戦していたアトザの部隊は、前は動かなかった。今は交戦を切り上げて衝車のそばへ行き、そばを離れずに大手番の隊と交戦する",
+	function()
+		-- 前（原因）: 交戦している部隊は動かない（ButaiService.tick）。判断は衝車の場所でも、陣の南で交戦したまま来ない
+		local mae = goeiSim(false, 60)
+		expect(mae.kyori > 200).toBe(true)
+		expect(mae.aite).toEqual({ TekiZensen = true })
+		expect(mae.sobaSaidai).toBe(nil)
+		-- 今: 陣の守備の残りとの交戦を切り上げ、衝車まで約 205 を歩いて（速さ 12 で約 16 秒）そばに着き、大手番の隊と交戦する
+		local ima = goeiSim(true, 30)
+		expect(ima.kyori <= Config.Hoshin.GoeiHankei).toBe(true)
+		expect(ima.aite).toEqual({ TekiBan2 = true })
+		-- 着いた後は、兵器が守られている間ずっとそばを離れない（離れた相手を追わない）
+		local ato = goeiSim(true, 120)
+		expect(ato.aite).toEqual({ TekiBan2 = true })
+		expect((ato.sobaSaidai :: number) <= Config.Hoshin.GoeiHankei).toBe(true)
+		-- 大手番の隊は、衝車を壊せる距離の内で止まっている（壊しに来る隊の決まりは変えていない）
+		expect(Config.Hoshin.GoeiAiteKyori).toBe(Config.Heiki.KogekiKyori)
 	end
 )
 

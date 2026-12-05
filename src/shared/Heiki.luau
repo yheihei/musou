@@ -15,7 +15,8 @@
 -- - 壊しに来るのは、配置の部隊の欄 heiki（Haichi.luau）にこの兵器を書いた部隊。兵器を守っている間、その部隊は兵器の場所へ
 --   向かう（Hoshin.luau の「兵器」）。段の効果で出る隊は、兵器のそば（配置の部隊の欄 deruZure）に出す
 -- - 守りに来るのは、兵器を持つ軍の、戦線の攻める先の並び（配置の部隊の欄 sensen）に手前の拠点 kyoten のある部隊（mamoruKa。
---   #244 の PM判断 2026-12-03 20:15）。兵器を守っている間、手前の拠点で待つ代わりに兵器の場所で待つ（Hoshin.luau の「兵器」）
+--   #244 の PM判断 2026-12-03 20:15）。兵器を守っている間、手前の拠点で待つ代わりに兵器のそばで護衛する（#346。Hoshin.luau の
+--   「兵器を守る」「護衛」。離れた所で交戦していても切り上げて兵器へ向かい、そばにとどまって、兵器に近づいた相手と戦う）
 -- - 両軍が兵器へ向かうのは、守っている間と、次に進めた時に出る間（mukauKa）
 -- - ダメージ（damageOf）は、壊しに来る部隊のうち、兵器から KogekiKyori スタッド以内にいる部隊の兵数で決める
 --   （兵 1 人あたり毎秒 DamagePerHei）。相手の部隊と交戦していても同じ（#244 の PM判断 2026-12-03 20:15。前は交戦している隊を
@@ -108,9 +109,17 @@ export type Nyuryoku = {
 -- Deta は出た（出し直しも）、Hataraita は働いた、Kowasareta は壊された、Kiki は耐久が減って危ない、Owari は片付けた
 export type Dekigoto = "Deta" | "Hataraita" | "Kowasareta" | "Kiki" | "Owari"
 
--- 壊しに来る部隊 1 つ。heisu は兵数、kyori は兵器までの水平の距離。id（部隊 ID）と kosen（相手の部隊と交戦しているか）は
+-- 壊しに来る部隊 1 つ。heisu は兵数、kyori は兵器までの水平の距離。id（部隊 ID）・kosen（相手の部隊と交戦しているか）・
+-- aite（交戦の相手の部隊 ID を「,」でつないだもの。#346）・goei（この兵器を護衛する判断で動いているか。守りに来る部隊だけ）は
 -- 窓口に出すための欄で、ダメージの計算は見ない（HeikiService は、守りに来る部隊も同じ形で窓口に出す）
-export type Kogekite = { heisu: number, kyori: number, id: string?, kosen: boolean? }
+export type Kogekite = {
+	heisu: number,
+	kyori: number,
+	id: string?,
+	kosen: boolean?,
+	aite: string?,
+	goei: boolean?,
+}
 
 local Heiki = {}
 
@@ -386,6 +395,23 @@ function Heiki.mukauKa(state: State, ban: boolean, kyotenMikata: boolean, dekiru
 		return false
 	end
 	return state.jotai == "Machi" or (state.jotai == "Kowasareta" and state.nokori <= 0)
+end
+
+-- まだ出ていない兵器（Machi）が待っているもの（窓口の DumpHeiki の machi。#346。兵器が出るまでの秒を読み分ける）。段の番を
+-- 待っていれば Ban、手前の拠点が味方軍のものになるのを待っていれば Kyoten、欄 yagura の櫓が崩れるのを待っていれば Yagura
+-- （この順に見る）。待っていない兵器（出ている・済んだ・次に進めた時に出る）は nil。守りに来る部隊は条件に無い
+-- （susumu。兵器は部隊が着くのを待たない）。ban・kyotenMikata・dekiru は susumu に渡すのと同じ値
+function Heiki.machiRiyuOf(state: State, ban: boolean, kyotenMikata: boolean, dekiru: boolean?): string?
+	if state.jotai ~= "Machi" then
+		return nil
+	elseif not ban then
+		return "Ban"
+	elseif not kyotenMikata then
+		return "Kyoten"
+	elseif dekiru == false then
+		return "Yagura"
+	end
+	return nil
 end
 
 -- 兵器が、手前の拠点が味方軍のものでないために出られずに待っているか（#300 の PM判断 2026-12-05 05:10）。段の番で、欄 yagura の

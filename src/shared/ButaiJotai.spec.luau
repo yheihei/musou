@@ -265,6 +265,32 @@ test(
 )
 
 test(
+	"攻城兵器を護衛する部隊は、向かう間もそばにとどまる間も「護衛 → {兵器の名前}」（#346。守備・進軍と書かない）",
+	function()
+		local Heiki = require("./Heiki")
+		-- どのステージのどの兵器の名前でも（兵器の名前は表から。兵器で分けない）
+		for _, list in Heiki.definitions do
+			for _, teigi in list do
+				local text = `護衛 → {teigi.name}`
+				expect(ButaiJotai.shosaiOf(input({ jotai = "Shingun", riyu = "Goei", mokuhyo = teigi.name })).jotai).toBe(
+					text
+				)
+				expect(ButaiJotai.shosaiOf(input({ riyu = "Goei", mokuhyo = teigi.name })).jotai).toBe(text)
+			end
+		end
+		expect(ButaiJotai.shosaiOf(input({ jotai = "Shingun", riyu = "Goei", mokuhyo = "衝車" })).jotai).toBe(
+			"護衛 → 衝車"
+		)
+		-- 名前が届いていなければ理由だけ
+		expect(ButaiJotai.shosaiOf(input({ riyu = "Goei" })).jotai).toBe("護衛")
+		-- 壊しに来る隊と戦う間は、今までどおり交戦の相手
+		expect(
+			ButaiJotai.shosaiOf(input({ jotai = "Kosen", aite = "大手番", riyu = "Goei", mokuhyo = "衝車" })).jotai
+		).toBe("交戦 vs 大手番")
+	end
+)
+
+test(
 	"相手の拠点の中にとどまって攻める部隊は、向かう間と同じく「攻略 → {拠点}」（再接続・突破も同じ）。"
 		.. "経路なし・戦力不足などの本当の待機は待つ理由のまま",
 	function()

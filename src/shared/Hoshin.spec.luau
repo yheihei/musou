@@ -3284,6 +3284,109 @@ test(
 	end
 )
 
+test(
+	"護衛する部隊は、兵器のそばに着くまでどの相手とも交戦せず（交戦していたら切り上げる）、着いたらとどまって、兵器に近づいた相手と交戦を始める（#346）",
+	function()
+		-- 半径 25・兵器に近づいた相手の距離 30・止まる場所 12 に固定する（Config.luau の値を調整してもテストが揺れない）
+		local p = table.clone(PARAMS)
+		p.OkimonoTemae = 12
+		p.GoeiHankei = 25
+		p.GoeiAiteKyori = 30
+		local heiki = { x = 0, z = 125 }
+		-- 兵器から遠い所（手前の拠点の南）で、拠点の守備の残りと交戦している護衛の隊。壊しに来る隊は兵器の北 12 にいる
+		local tooi = { x = 0, z = 330 }
+		local aite: { Hoshin.GoeiAite } = {
+			{ id = "Zansen", position = { x = 0, z = 300 }, kosen = true },
+			{ id = "Kowashi", position = { x = 0, z = 113 }, kosen = false },
+		}
+		local mukau = Hoshin.goeiOf(tooi, heiki, aite, p)
+		expect(mukau.soba).toBe(false)
+		-- 交戦を切り上げ、着くまでどの相手とも交戦を始めない（壊しに来る隊とも、着いてから）
+		expect(mukau.hanareru).toBe(true)
+		expect(mukau.hanarete).toEqual({ "Zansen", "Kowashi" })
+		expect(mukau.hajimeru).toEqual({})
+		-- 交戦していなければ切り上げるものは無いが、向かう間は同じく交戦を始めない
+		local aruku = Hoshin.goeiOf(tooi, heiki, {
+			{ id = "Zansen", position = { x = 0, z = 300 }, kosen = false },
+		}, p)
+		expect(aruku.hanareru).toBe(false)
+		expect(aruku.hanarete).toEqual({ "Zansen" })
+		-- 半径のちょうど外はまだ向かう間、ちょうど上からはそば
+		expect(Hoshin.goeiOf({ x = 0, z = 125 + p.GoeiHankei + 0.5 }, heiki, aite, p).soba).toBe(false)
+		local soba = Hoshin.goeiOf({ x = 0, z = 125 + p.GoeiHankei }, heiki, aite, p)
+		expect(soba.soba).toBe(true)
+		-- そばでは交戦を切り上げず、離したままの相手も無い（とどまって戦う）。兵器の向こう側（交戦を始める距離の外）でも、
+		-- 兵器に近づいた壊しに来る隊とは交戦を始める
+		expect(soba.hanareru).toBe(false)
+		expect(soba.hanarete).toEqual({})
+		expect(soba.hajimeru).toEqual({ "Kowashi" })
+		-- （壊しに来る隊は兵器の 12 手前で止まる。25 + 12 は交戦を始める距離 30 より遠い）
+		-- もう交戦している相手は足さない。兵器から GoeiAiteKyori より遠い相手とは、こちらからは始めない（そばを離れて追わない）
+		local temae = { x = 0, z = 125 + p.OkimonoTemae }
+		local tatakau = Hoshin.goeiOf(temae, heiki, {
+			{ id = "Kowashi", position = { x = 0, z = 113 }, kosen = true },
+			{ id = "Chikai", position = { x = p.GoeiAiteKyori, z = 125 }, kosen = false },
+			{ id = "Tooi", position = { x = p.GoeiAiteKyori + 1, z = 125 }, kosen = false },
+		}, p)
+		expect(tatakau.hanareru).toBe(false)
+		expect(tatakau.hanarete).toEqual({})
+		expect(tatakau.hajimeru).toEqual({ "Chikai" })
+		-- 相手がいなければ何もしない
+		local hitori = Hoshin.goeiOf(tooi, heiki, {}, p)
+		expect(hitori.hanareru).toBe(false)
+		expect(hitori.hanarete).toEqual({})
+		expect(hitori.hajimeru).toEqual({})
+		-- 値を渡せば、その半径で決める
+		local hiroi = table.clone(p)
+		hiroi.GoeiHankei = 300
+		expect(Hoshin.goeiOf(tooi, heiki, aite, hiroi).soba).toBe(true)
+	end
+)
+
+test(
+	"護衛の判断は、外からの位置の差し替え（倒せない強敵の足止め）より先。護衛でない判断は差し替えが先（#346）",
+	function()
+		-- A（自分の軍の本陣）— B（落とした自分の戦線の拠点）— C（相手の拠点。B—C は門が閉じていて通れない）
+		local kyotenList: { Hoshin.Kyoten } = {
+			{ id = "A", gun = "Mikatagun", honjin = true, x = 0, z = 400, taikyuRate = 1, kogeki = false },
+			{ id = "B", gun = "Mikatagun", honjin = false, x = 0, z = 270, taikyuRate = 1, kogeki = false },
+			{ id = "C", gun = "Tekigun", honjin = true, x = 0, z = 0, taikyuRate = 1, kogeki = false },
+		}
+		local toji = { Mikatagun = true }
+		local tsunagari: { Hoshin.Tsunagari } = {
+			{ kyotenA = "A", kyotenB = "B" },
+			{ kyotenA = "B", kyotenB = "C", blocked = toji, heitansen = toji },
+		}
+		local mamorite: Hoshin.Butai = {
+			id = "Mikata",
+			gun = "Mikatagun",
+			position = { x = 0, z = 270 },
+			hoshin = "Koryaku",
+			tanto = "A",
+			kyoten = "B",
+			atKyoten = true,
+			sensen = { "B", "C" },
+		}
+		expect(Hoshin.SASHIKAE_YORI_SAKI).toEqual({ "Goei" })
+		-- 守られている兵器が無い間は、差し替えが先（判断もしない）
+		expect(Hoshin.sashikaeYoriSakiOf(mamorite, kyotenList, tsunagari, {})).toBe(nil)
+		-- 自分の戦線の兵器が守られていれば、護衛が先
+		mamorite.heikiMachi = { B = { x = 0, z = 125, name = "衝車" } }
+		local goei = Hoshin.sashikaeYoriSakiOf(mamorite, kyotenList, tsunagari, {}) :: Hoshin.Decision
+		expect(goei.riyu).toBe("Goei")
+		expect(Hoshin.sashikaeYoriSakiKa(goei)).toBe(true)
+		-- ほかの戦線の兵器だけが守られている間（判断は守備）は、差し替えが先
+		mamorite.heikiMachi = { A = { x = 0, z = 330, name = "投石機" } }
+		expect(Hoshin.sashikaeYoriSakiOf(mamorite, kyotenList, tsunagari, {})).toBe(nil)
+		expect(Hoshin.sashikaeYoriSakiKa({ kind = "Kyoten", kyoten = "B", riyu = "Shubi" })).toBe(false)
+		expect(Hoshin.sashikaeYoriSakiKa({ kind = "Stay" })).toBe(false)
+		-- 表の理由は、理由の一覧にある
+		for _, riyu in Hoshin.SASHIKAE_YORI_SAKI do
+			expect(table.find(Hoshin.riyuList, riyu) ~= nil).toBe(true)
+		end
+	end
+)
+
 test("理由の一覧は重ならない", function()
 	local seen: { [string]: boolean } = {}
 	for _, riyu in Hoshin.riyuList do

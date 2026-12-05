@@ -1585,6 +1585,9 @@ export type ButaiSection = {
 export type HoshinSection = {
 	Interval: number,
 	OkimonoTemae: number,
+	-- 攻城兵器を護衛する部隊（#346）がとどまる、兵器からの半径と、兵器からこの距離の内に来た相手の部隊と交戦する距離（スタッド）
+	GoeiHankei: number,
+	GoeiAiteKyori: number,
 	GeigekiDistance: number,
 	KyuenRate: number,
 	SaisetsuzokuRate: number,
@@ -9485,6 +9488,13 @@ local Config: Config = {
 		-- 置物（攻城兵器・罠の置物）へ向かう部隊が止まる、置物の中心からの距離（スタッド。#291）。兵器の箱（10 × 10）に将の体が
 		-- 埋まらない広さで、兵器を削る距離（Heiki 節の KogekiKyori 30）と罠の置物を削る距離（Wana 節の KowasuKyori 20）より近い
 		OkimonoTemae = 12,
+		-- 攻城兵器を護衛する部隊（守りに来る隊。#346 の本人の依頼 2026-12-05「アトザが衝車を護衛しつつ、コンガと戦うように」）が
+		-- とどまる、兵器からの半径（スタッド）。この外にいる間は交戦を切り上げて兵器へ向かい、内に着いてから戦う。止まる場所
+		-- （OkimonoTemae 12）より広い。仮の値
+		GoeiHankei = 25,
+		-- 護衛する部隊が兵器のそばにいる間、兵器からこの距離（スタッド）の内に来た相手の部隊と交戦を始める（交戦を始める距離
+		-- Kosen 節の StartDistance 30 の外でも。兵器を削る距離 Heiki 節の KogekiKyori 30 と同じ）。仮の値
+		GoeiAiteKyori = 30,
 		GeigekiDistance = 120, -- 防衛の部隊が迎え撃つ相手の部隊の、担当の拠点の中心からの距離の上限（スタッド）
 		ShoMokuhyoDistance = 160, -- 戦線の部隊が段の目標の将へ向かう、戦線の今の拠点の中心からの距離（スタッド。#274。仮）
 		-- 段の目標の将へ向かうのは、将の部隊の兵が、自分の戦線の部隊の兵の合計にこの値を掛けた数より少ない時だけ（#274 の PM判断

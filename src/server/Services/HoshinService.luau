@@ -222,8 +222,9 @@ local wanaProvider: ((butai: Butai.Butai, saki: Butai.Point) -> Butai.Point?)? =
 local shoMokuhyoProvider: (() -> { string })? = nil
 -- 段の目標の将へ向かう決まりを窓口で切っているか（#274。比べる出撃用。SetShoMokuhyo）
 local shoMokuhyoKiru = false
--- 軍 gun の守られている攻城兵器の、手前の拠点 ID → 兵器の場所を返す関数（HeikiService が渡す。#244 の PM判断 2026-12-03 20:15）
-local heikiMachiProvider: ((gun: Gun.Gun) -> { [string]: Butai.Point }?)? = nil
+-- 軍 gun の守られている攻城兵器の、手前の拠点 ID → 兵器の場所と名前を返す関数（HeikiService が渡す。#244 の PM判断 2026-12-03
+-- 20:15。名前は部隊の詳細の「護衛 → {名前}」に出す。#346）
+local heikiMachiProvider: ((gun: Gun.Gun) -> { [string]: Hoshin.Okimono }?)? = nil
 
 -- 相手の制圧で切れた後の再接続を使う関数を渡す（nil で外し、今までどおりその場で待たせる。#181）
 function HoshinService.setSaisetsuzokuProvider(provider: (() -> boolean)?)
@@ -322,8 +323,57 @@ end
 
 -- 守られている攻城兵器の、手前の拠点 ID → 兵器の場所を返す関数を渡す（#244 の PM判断 2026-12-03 20:15。nil で外す）。戦線の
 -- 攻める先の並び（配置の sensen）のある部隊は、待つ拠点が表にある間、拠点でなく兵器の場所で待つ（Hoshin.luau の「兵器を守る」）
-function HoshinService.setHeikiMachiProvider(provider: ((gun: Gun.Gun) -> { [string]: Butai.Point }?)?)
+function HoshinService.setHeikiMachiProvider(provider: ((gun: Gun.Gun) -> { [string]: Hoshin.Okimono }?)?)
 	heikiMachiProvider = provider
+end
+
+-- 部隊 butaiId が今、攻城兵器を護衛しているなら（判断の理由 Goei。#346）、その兵器の場所と名前。護衛していなければ nil
+-- （窓口の DumpHeiki が、守りに来る隊の様子に出す）
+function HoshinService.goeiOf(butaiId: string): Hoshin.Okimono?
+	local decision = decisions[butaiId]
+	return if decision and decision.riyu == "Goei" then decision.okimono else nil
+end
+
+-- 護衛の判断（理由 Goei。#346）の部隊の交戦を、判断ごとに決め直す（Hoshin.goeiOf。兵器・人物・ステージで分けない）。
+-- 兵器のそばに着くまでは、今の交戦を切り上げ（ButaiService.ridatsu。交戦している部隊は動かない）、相手の軍のどの部隊とも
+-- 交戦を始めない間を RidatsuTime だけ延ばす（keepRidatsu。判断の間隔ごとに延ばすので、向かう間は切れない）。そばに着いたら
+-- 離したままの相手を外し、兵器に近づいた相手とは交戦を始める距離の外でも交戦を始める（startKosen）。護衛をやめた判断
+-- （mae が護衛で decision が違う）でも、離したままの相手を外す。兵数・体力は変えない
+function HoshinService.goeiTsukeru(butai: Butai.Butai, decision: Hoshin.Decision, mae: Hoshin.Decision?)
+	local okimono = decision.okimono
+	if decision.riyu ~= "Goei" or not okimono then
+		if mae and mae.riyu == "Goei" and ButaiService.ridatsuRemaining(butai.id) then
+			ButaiService.keepRidatsu(butai.id, 0, {})
+		end
+		return
+	end
+	local kosen: { [string]: boolean } = {}
+	for _, aiteId in ButaiService.aiteListOf(butai.id) do
+		kosen[aiteId] = true
+	end
+	local aiteList: { Hoshin.GoeiAite } = {}
+	for _, other in ButaiService.list() do
+		if
+			other.gun ~= butai.gun
+			and other.heisu > 0
+			and not other.fukuhei
+			and not ButaiService.zoenOf(other.id)
+			and not ButaiService.kosenMachiOf(other.id)
+		then
+			table.insert(aiteList, { id = other.id, position = other.position, kosen = kosen[other.id] == true })
+		end
+	end
+	local goei = Hoshin.goeiOf(butai.position, okimono, aiteList)
+	if goei.hanareru then
+		ButaiService.ridatsu(butai.id, Config.Hoshin.RidatsuTime, goei.hanarete)
+	elseif #goei.hanarete > 0 then
+		ButaiService.keepRidatsu(butai.id, Config.Hoshin.RidatsuTime, goei.hanarete)
+	elseif ButaiService.ridatsuRemaining(butai.id) then
+		ButaiService.keepRidatsu(butai.id, 0, {})
+	end
+	for _, aiteId in goei.hajimeru do
+		ButaiService.startKosen(butai.id, aiteId)
+	end
 end
 
 -- 戦線の並びの拠点のうち、配置の sensenMon の門が今閉じている拠点（#268）。門の無いステージ（isAki が nil）は開いているとみなす
@@ -1218,10 +1268,18 @@ local function decideButai(
 		end
 	end
 	trackYusen(entry, decision)
+	local mae = decisions[butai.id]
 	decisions[butai.id] = decision
 	apply(butai, decision)
-	ButaiService.setRiyu(butai.id, decision.riyu, if decision.kind == "Kyoten" then decision.kyoten else nil)
+	-- 目指す先の名前は、拠点を目指す判断は拠点、護衛の判断（#346）は守る兵器の名前（「護衛 → 衝車」）
+	local okimono = decision.okimono
+	ButaiService.setRiyu(
+		butai.id,
+		decision.riyu,
+		if decision.kind == "Kyoten" then decision.kyoten elseif okimono then okimono.name else nil
+	)
 	trackTettai(butai, decision)
+	HoshinService.goeiTsukeru(butai, decision, mae)
 end
 
 -- 方針で動かす部隊の目的地と、部隊を失った上忍の合流先を決め直す
@@ -1254,6 +1312,18 @@ local function think()
 			forgetTettai(butai.id)
 			continue
 		end
+		local entry = entries[butai.id]
+		-- 位置の差し替え（倒せない強敵の足止めなど）より先にする判断（護衛。Hoshin.SASHIKAE_YORI_SAKI。#346）の部隊は、
+		-- 差し替えを使わずに方針の判断で動かす（差し替えは外さない。護衛が終わった時に残っていれば、差し替えへ戻る）
+		if
+			override
+			and override.position
+			and entry
+			and Hoshin.sashikaeYoriSakiOf(butaiInputOf(butai, entry), kyotenList, tsunagariList, tekiList)
+		then
+			decideButai(butai, entry, kyotenList, tsunagariList, tekiList)
+			continue
+		end
 		if override and applyOverride(butai, override, now) then
 			ButaiService.setRiyu(butai.id, override.riyu or "Sashikae", override.kyoten)
 			-- 差し替えが外れたら、前の判断を引き継がずに最新の兵站で判断し直す
@@ -1261,7 +1331,6 @@ local function think()
 			forgetTettai(butai.id)
 			continue
 		end
-		local entry = entries[butai.id]
 		if not entry then
 			-- 方針で動かさない部隊（守備の補充・秘計・窓口で足した部隊）は、差し替えが外れたら理由を外す
 			ButaiService.setRiyu(butai.id, nil)
@@ -1549,7 +1618,12 @@ function HoshinService.overridePosition(
 	gouryuDecisions[butaiId] = nil
 	saisetsuzokuDecisions[butaiId] = nil
 	forgetTettai(butaiId)
-	ButaiService.setMokutekichi(butaiId, target, nil, nil, nil, ukai)
+	-- 差し替えより先にする判断（護衛。#346）で動いている部隊は、差し替えを覚えるだけで、今は向かわせない（次の判断までの間に
+	-- 兵器のそばを離れない）
+	local ima = decisions[butaiId]
+	if not (ima and Hoshin.sashikaeYoriSakiKa(ima)) then
+		ButaiService.setMokutekichi(butaiId, target, nil, nil, nil, ukai)
+	end
 	return true
 end
 
@@ -1736,8 +1810,11 @@ local function describe(): { [string]: any }
 			-- 壊しに行く攻城兵器（#244。配置の heiki）と、今その兵器へ向かっているか（兵器が出て守られている間だけ）
 			heiki = if entry then entry.heiki else nil,
 			heikiNerau = if input then input.heiki ~= nil else nil,
-			-- 兵器の場所で待っているか（#244。待つ拠点が、守られている兵器の手前の拠点。判断は Butai・Shubi）
-			heikiMamoru = if decision then decision.kind == "Butai" and decision.riyu == "Shubi" else nil,
+			-- 兵器を護衛しているか（#244・#346。待つ拠点が、守られている兵器の手前の拠点。判断は Butai・Goei）と、その兵器の場所
+			heikiMamoru = if decision then decision.kind == "Butai" and decision.riyu == "Goei" else nil,
+			goei = if decision and decision.okimono
+				then { x = round(decision.okimono.x), z = round(decision.okimono.z) }
+				else nil,
 			sensen = if entry then entry.sensen else nil,
 			sensenIma = if input then Hoshin.sensenImaOf(input, kyotenList, tsunagariList) else nil,
 			-- 戦線の部隊に渡した段の目標の将（#274。姿を現した将の ID）

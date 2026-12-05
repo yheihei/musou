@@ -457,7 +457,7 @@ test(
 )
 
 test(
-	"戦線の拠点で待つ部隊は、待つ拠点が手前の拠点の兵器が守られている間、兵器の場所で待つ。済んだら拠点で待つ（#244 の PM判断 2026-12-03 20:15）",
+	"戦線の拠点で待つ部隊は、待つ拠点が手前の拠点の兵器が守られている間、兵器のそばで護衛する。済んだら拠点で待つ（#244 の PM判断 2026-12-03 20:15・#346）",
 	function()
 		-- A（自分の軍の本陣）— B（落とした自分の戦線の拠点）— C（相手の拠点。B—C は門が閉じていて通れない）
 		local kyotenList: { Hoshin.Kyoten } = {
@@ -485,15 +485,18 @@ test(
 		expect(mae.kind).toBe("Kyoten")
 		expect(mae.kyoten).toBe("B")
 		expect(mae.riyu).toBe("Shubi")
-		-- 待つ拠点 B が手前の拠点の兵器が守られている間は、兵器の場所で待つ（札の理由は守備）
-		butai.heikiMachi = { B = { x = 0, z = 125 } }
+		-- 待つ拠点 B が手前の拠点の兵器が守られている間は、兵器のそばで護衛する（理由は護衛。守る兵器の場所と名前を添える。#346）
+		butai.heikiMachi = { B = { x = 0, z = 125, name = "衝車" } }
 		local mamoru = Hoshin.decide(butai, kyotenList, tsunagari, {})
 		expect(mamoru.kind).toBe("Butai")
 		expect(mamoru.butai).toBe(nil)
 		-- 兵器の中心でなく、部隊の側（拠点 B の側）へ OkimonoTemae 手前（#291）
 		local temae = { x = 0, z = 125 + Config.Hoshin.OkimonoTemae }
 		expect(mamoru.position).toEqual(temae)
-		expect(mamoru.riyu).toBe("Shubi")
+		expect(mamoru.riyu).toBe("Goei")
+		expect(mamoru.okimono).toEqual({ x = 0, z = 125, name = "衝車" })
+		-- 止まる場所は、護衛の隊がとどまる半径の内
+		expect(Config.Hoshin.OkimonoTemae <= Config.Hoshin.GoeiHankei).toBe(true)
 		-- 兵器の手前に着いた後（拠点の外）も、同じ判断のままとどまる
 		butai.position = temae
 		butai.atKyoten = false
@@ -501,7 +504,7 @@ test(
 		local tsuita = Hoshin.decide(butai, kyotenList, tsunagari, {})
 		expect(tsuita.kind).toBe("Butai")
 		expect(tsuita.position).toEqual(temae)
-		expect(tsuita.riyu).toBe("Shubi")
+		expect(tsuita.riyu).toBe("Goei")
 		-- ほかの拠点が手前の兵器だけなら、拠点で待つ
 		butai.heikiMachi = { A = { x = 0, z = 330 } }
 		expect(Hoshin.decide(butai, kyotenList, tsunagari, {}).kyoten).toBe("B")
@@ -750,5 +753,29 @@ test(
 				expect(Heiki.torikaeseTextOf({ name :: string }, true)).toBe(`{name :: string}を取り返せ！`)
 			end
 		end
+	end
+)
+
+test(
+	"兵器が出るのは、段の番と手前の拠点（と櫓）だけで決まる。守りに来る部隊が着くのを待たない（#346 の do 0。#322 の 110 秒の Machi は手前の拠点を待っていた）",
+	function()
+		-- 段の番でも、手前の拠点が味方軍のものでない間は、何秒進めても出ない（待っているのは拠点）
+		local state = Heiki.new("Shosha")
+		for _ = 1, 110 do
+			expect(Heiki.susumu(state, 1, { ban = true, kyotenMikata = false, damage = 0 })).toEqual({})
+		end
+		expect(state.jotai).toBe("Machi")
+		expect(Heiki.machiRiyuOf(state, true, false)).toBe("Kyoten")
+		-- 手前の拠点が味方軍のものになった次の回に出る。入力に部隊は無い（守りに来る部隊がどこにいても同じ）
+		expect(Heiki.machiRiyuOf(state, true, true)).toBe(nil)
+		expect(Heiki.susumu(state, 1, { ban = true, kyotenMikata = true, damage = 0 })).toEqual({ "Deta" })
+		expect(state.jotai).toBe("Mamoru")
+		expect(Heiki.machiRiyuOf(state, true, true)).toBe(nil)
+		-- 待っているものは、段の番 → 手前の拠点 → 櫓 の順に見る
+		local machi = Heiki.new("Seiro")
+		expect(Heiki.machiRiyuOf(machi, false, false, false)).toBe("Ban")
+		expect(Heiki.machiRiyuOf(machi, true, false, false)).toBe("Kyoten")
+		expect(Heiki.machiRiyuOf(machi, true, true, false)).toBe("Yagura")
+		expect(Heiki.machiRiyuOf(machi, true, true, true)).toBe(nil)
 	end
 )
