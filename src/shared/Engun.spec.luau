@@ -193,6 +193,200 @@ test("瀕死の間は、どちらの決まりでも近づかない", function()
 	expect(Engun.neraiOf({ kyori = 8, aiteAri = true, dochu = true, hinshi = true }, P)).toBe(nil)
 end)
 
+-- #361 の PM判断 2026-12-06 03:20 の side 1・2・3・5（道中を今までと変えないための足し）
+
+test(
+	"side 1: 敵軍の将へ向かっている将は、その将より近い下忍の体が出た時だけ下忍へ替える",
+	function()
+		local function jokyo(geninKyori: number?, mukatteiru: boolean): Engun.NeraiJokyo
+			return {
+				kyori = 6,
+				aiteAri = geninKyori ~= nil,
+				dochu = false,
+				hinshi = false,
+				mukatteiru = mukatteiru,
+				geninKyori = geninKyori,
+			}
+		end
+		-- 向かっている将（将まで 6）: 遠い下忍（30）が出ても将のまま。枠は持たない側（AiteNashi）のまま
+		local nerai, wake = Engun.handanOf(jokyo(30, true), P)
+		expect(nerai).toBe("AiteNashi")
+		expect(wake).toBe("MukauMama")
+		-- 将と同じ距離の下忍でも替えない（より近い時だけ）
+		expect(Engun.neraiOf(jokyo(6, true), P)).toBe("AiteNashi")
+		-- 将より近い下忍（5.9）が出たら、将を狙わない（下忍へ替える）
+		nerai, wake = Engun.handanOf(jokyo(5.9, true), P)
+		expect(nerai).toBe(nil)
+		expect(wake).toBe("ChikaiGenin")
+		-- 向かっていない将（下忍と戦っている将）は今までどおり: 下忍がいる間は、遠い下忍でも将へ向かわない（行き来しない）
+		nerai, wake = Engun.handanOf(jokyo(30, false), P)
+		expect(nerai).toBe(nil)
+		expect(wake).toBe("Nashi")
+		-- 下忍がいなくなれば、また向かう
+		expect(Engun.neraiOf(jokyo(nil, false), P)).toBe("AiteNashi")
+	end
+)
+
+test(
+	"side 1: 向かっている将でも、距離の上限を出たら続けず、道中の決まりで狙える間は枠に入る",
+	function()
+		-- 上限（50）の外の将は、向かっていても続けない
+		local nerai, wake = Engun.handanOf(
+			{ kyori = 50.1, aiteAri = true, dochu = false, hinshi = false, mukatteiru = true, geninKyori = 60 },
+			P
+		)
+		expect(nerai).toBe(nil)
+		expect(wake).toBe("Nashi")
+		-- ほかに戦う相手がいて道中の決まりで狙える（実戦の最中・候補の距離・枠が空き）なら、今までどおり枠に入る（Dochu）。
+		-- 道中で敵の下忍がいる間の枠 1 人は変わらない
+		nerai, wake = Engun.handanOf(
+			{ kyori = 6, aiteAri = true, dochu = true, hinshi = false, mukatteiru = true, geninKyori = 30 },
+			P
+		)
+		expect(nerai).toBe("Dochu")
+		expect(wake).toBe("Dochu")
+		-- 近い下忍が出ても同じ（枠で入る将は、今までどおり下忍より将が先）
+		nerai = Engun.neraiOf(
+			{ kyori = 6, aiteAri = true, dochu = true, hinshi = false, mukatteiru = true, geninKyori = 3 },
+			P
+		)
+		expect(nerai).toBe("Dochu")
+	end
+)
+
+test(
+	"side 2: 枠を持っている将は、下忍が一時いなくなっても枠を持ったまま（AiteNashi へ替えない）",
+	function()
+		local waku: Engun.Waku = {}
+		-- 下忍がいる間に、道中の決まりで枠に入る
+		local nerai = Engun.neraiOf({ kyori = 8, aiteAri = true, dochu = true, hinshi = false, wakuMochi = false }, P)
+		expect(Engun.neraiKimeru(waku, "A", "Teki", nerai, P)).toBe("Dochu")
+		expect(Engun.motteiru(waku, "Teki", "A")).toBe(true)
+		-- 下忍がいなくなった判断: 枠を持っていて、道中の決まりで狙える（実戦の最中で RidatsuHani 以内）→ Dochu のまま
+		local motteiru = Engun.motteiru(waku, "Teki", "A")
+		local dochu = Engun.kohoKa(30, motteiru, true, P) and Engun.haireru(waku, "Teki", "A", P)
+		expect(dochu).toBe(true)
+		local tsugi, wake =
+			Engun.handanOf({ kyori = 30, aiteAri = false, dochu = dochu, hinshi = false, wakuMochi = motteiru }, P)
+		expect(tsugi).toBe("Dochu")
+		expect(wake).toBe("WakuMochi")
+		expect(Engun.neraiKimeru(waku, "A", "Teki", tsugi, P)).toBe("Dochu")
+		expect(Engun.motteiru(waku, "Teki", "A")).toBe(true)
+		expect(Engun.todomeNashi(tsugi)).toBe(false)
+		-- 枠を持っていない将は今までどおり、下忍がいなければ AiteNashi（枠を数えない）
+		local hoka = Engun.neraiOf({ kyori = 8, aiteAri = false, dochu = false, hinshi = false, wakuMochi = false }, P)
+		expect(hoka).toBe("AiteNashi")
+		expect(Engun.neraiKimeru(waku, "B", "Teki", hoka, P)).toBe("AiteNashi")
+		expect(#waku.Teki).toBe(1)
+	end
+)
+
+test(
+	"side 2: 枠を持つ将の敵軍の将が実戦をやめた・離れた時は、今までどおり枠を手放す",
+	function()
+		local waku: Engun.Waku = {}
+		Engun.kimeru(waku, "A", "Teki", P)
+		-- 実戦の最中でなくなった（道中の決まりで狙えない）: 下忍がいなければ AiteNashi で向かい、枠は手放す
+		local dochu = Engun.kohoKa(8, true, false, P) and Engun.haireru(waku, "Teki", "A", P)
+		expect(dochu).toBe(false)
+		local nerai, wake =
+			Engun.handanOf({ kyori = 8, aiteAri = false, dochu = dochu, hinshi = false, wakuMochi = true }, P)
+		expect(nerai).toBe("AiteNashi")
+		expect(wake).toBe("AiteNashi")
+		expect(Engun.neraiKimeru(waku, "A", "Teki", nerai, P)).toBe("AiteNashi")
+		expect(next(waku)).toBe(nil)
+		-- RidatsuHani（35）より離れた: 下忍がいれば狙わず、枠を手放す
+		Engun.kimeru(waku, "A", "Teki", P)
+		local toi = Engun.kohoKa(35.1, true, true, P) and Engun.haireru(waku, "Teki", "A", P)
+		expect(toi).toBe(false)
+		local hanare = Engun.neraiOf({ kyori = 35.1, aiteAri = true, dochu = toi, hinshi = false, wakuMochi = true }, P)
+		expect(hanare).toBe(nil)
+		expect(Engun.neraiKimeru(waku, "A", nil, hanare, P)).toBe(nil)
+		expect(next(waku)).toBe(nil)
+	end
+)
+
+test(
+	"side 3: 守備のいない敵軍の拠点を攻撃できる将は、敵軍の将へ替えない。その拠点の中の将だけは拠点より先",
+	function()
+		-- 下忍はいないが拠点を攻撃できる: 拠点の外の将（兵のいない将が近くにいても）へは向かわない
+		local nerai, wake = Engun.handanOf(
+			{ kyori = 20, aiteAri = false, dochu = false, hinshi = false, kyotenSen = true, kyotenNai = false },
+			P
+		)
+		expect(nerai).toBe(nil)
+		expect(wake).toBe("KyotenSen")
+		-- その拠点の範囲の中にいる将は、拠点より先に狙う（本丸の将と戦っていて拠点兵が切れた時に、拠点の攻撃へ移らない）
+		nerai, wake = Engun.handanOf(
+			{ kyori = 20, aiteAri = false, dochu = false, hinshi = false, kyotenSen = true, kyotenNai = true },
+			P
+		)
+		expect(nerai).toBe("AiteNashi")
+		expect(wake).toBe("KyotenNai")
+		-- 拠点を攻撃できない将（部隊を率いる将・守備のいる拠点）は今までどおり、兵のいない将へ向かう
+		nerai = Engun.neraiOf(
+			{ kyori = 20, aiteAri = false, dochu = false, hinshi = false, kyotenSen = false, kyotenNai = false },
+			P
+		)
+		expect(nerai).toBe("AiteNashi")
+		-- 拠点を攻撃できる将でも、道中の決まりで狙える将（実戦の最中・候補の距離・枠が空き）へは今までどおり加勢する
+		nerai, wake = Engun.handanOf(
+			{ kyori = 20, aiteAri = false, dochu = true, hinshi = false, kyotenSen = true, kyotenNai = false },
+			P
+		)
+		expect(nerai).toBe("Dochu")
+		expect(wake).toBe("Dochu")
+		-- もう敵軍の将へ向かっている将は、足元の拠点の守備が切れても将のまま
+		nerai, wake = Engun.handanOf({
+			kyori = 20,
+			aiteAri = false,
+			dochu = false,
+			hinshi = false,
+			kyotenSen = true,
+			kyotenNai = false,
+			mukatteiru = true,
+		}, P)
+		expect(nerai).toBe("AiteNashi")
+		expect(wake).toBe("MukauMama")
+	end
+)
+
+test("side 5: 閉じた門の向こう・見通せない敵軍の将は、どの決まりでも狙わない", function()
+	for _, saegi in { "MonNoMuko", "Mienai" } :: { Engun.Saegi } do
+		-- ほかに戦う相手がいなくて上限の内でも
+		local nerai, wake =
+			Engun.handanOf({ kyori = 20, aiteAri = false, dochu = false, hinshi = false, saegi = saegi }, P)
+		expect(nerai).toBe(nil)
+		expect(wake).toBe(saegi)
+		-- 道中の決まり（陣の近く）でも、向かっている最中でも
+		nerai = Engun.neraiOf({ kyori = 20, aiteAri = true, dochu = true, hinshi = false, saegi = saegi }, P)
+		expect(nerai).toBe(nil)
+		nerai = Engun.neraiOf(
+			{ kyori = 20, aiteAri = false, dochu = false, hinshi = false, saegi = saegi, mukatteiru = true },
+			P
+		)
+		expect(nerai).toBe(nil)
+	end
+	-- 遮るものが無ければ今までどおり
+	local nerai = Engun.neraiOf({ kyori = 20, aiteAri = false, dochu = false, hinshi = false, saegi = nil }, P)
+	expect(nerai).toBe("AiteNashi")
+end)
+
+test("足した欄を省いた呼び方は、今までの決まりと同じ結果と訳になる", function()
+	local nerai, wake = Engun.handanOf({ kyori = 8, aiteAri = false, dochu = false, hinshi = false }, P)
+	expect(nerai).toBe("AiteNashi")
+	expect(wake).toBe("AiteNashi")
+	nerai, wake = Engun.handanOf({ kyori = 8, aiteAri = true, dochu = true, hinshi = false }, P)
+	expect(nerai).toBe("Dochu")
+	expect(wake).toBe("Dochu")
+	nerai, wake = Engun.handanOf({ kyori = 8, aiteAri = true, dochu = false, hinshi = false }, P)
+	expect(nerai).toBe(nil)
+	expect(wake).toBe("Nashi")
+	nerai, wake = Engun.handanOf({ kyori = 8, aiteAri = false, dochu = true, hinshi = true }, P)
+	expect(nerai).toBe(nil)
+	expect(wake).toBe("Hinshi")
+end)
+
 test(
 	"ほかに戦う相手がいなくて向かった将は、枠を数えない（何人でも向かえて、枠は空いたまま）",
 	function()

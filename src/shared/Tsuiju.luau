@@ -186,6 +186,17 @@ function Tsuiju.hedateKa(z0: number, z1: number, kabe: { number }): boolean
 	return false
 end
 
+-- 人物（z0）から見た敵軍の将の個体（z1）を、的にできない訳（#361 の PM判断 2026-12-06 03:20 の side 5。hitoSakiOf の
+-- mato の saegi）。間に閉じた門の壁の線があれば MonNoMuko（進路と同じ hedateKa。開いた門・線の上は隔てない）、mieru が
+-- false（呼ぶ側が、上忍と首領の個体が相手を選ぶ時と同じ見通しで確かめた。道の障壁の壁・落石の岩）なら Mienai。
+-- 的にできれば nil
+function Tsuiju.shoSaegiOf(z0: number, z1: number, kabe: { number }, mieru: boolean): Engun.Saegi?
+	if Tsuiju.hedateKa(z0, z1, kabe) then
+		return "MonNoMuko"
+	end
+	return if mieru then nil else "Mienai"
+end
+
 -- 相手の位置 (ax, az) と向き (lx, lz)（水平の成分。長さは問わない）から、並びの番号 ban の人物が向かう位置。
 -- 向きが取れない（長さ 0）ときは -z を向いているとみなす
 function Tsuiju.sakiOf(ax: number, az: number, lx: number, lz: number, ban: number): (number, number)
@@ -224,8 +235,27 @@ function Tsuiju.utsusuka(kyori: number, takasa: number, okureByo: number): boole
 end
 
 -- 攻撃の的（敵軍の下忍の個体）。位置と体の半径。sho は敵軍の将（上忍・首領）の個体か（hitoSakiOf が、近づく決まりを
--- 分けるのに読む。#361。省くと下忍の個体）
-export type Mato = { x: number, z: number, radius: number, sho: boolean? }
+-- 分けるのに読む。#361。省くと下忍の個体）。将の的には、呼ぶ側が次の 2 つを書ける（#361 の PM判断 2026-12-06 03:20。
+-- 省くと今までどおり）: mukatteiru は、前の判断で、ほかに戦う相手がいなくてこの将へ向かっていたか（side 1）。saegi は、
+-- 人物から見て閉じた門の壁の線の向こう（MonNoMuko）か、道の障壁の壁・落石の岩で見通せない（Mienai）か（side 5。
+-- shoSaegiOf）
+export type Mato = {
+	x: number,
+	z: number,
+	radius: number,
+	sho: boolean?,
+	mukatteiru: boolean?,
+	saegi: Engun.Saegi?,
+}
+
+-- hitoSakiOf が歩く先を決めた時の判断（#361 の確認用。DumpTsuiju の shoHandan）。aiteAri はほかに戦う相手（陣の近くの
+-- 敵軍の下忍）がいたか、geninKyori はその下忍のうち人物に一番近い体までの距離（中心まで。いなければ nil）、sho は
+-- mato の中の番号ごとの、敵軍の将への判断の訳（Engun.Handan）と人物からの距離（中心まで）
+export type HitoHandan = {
+	aiteAri: boolean,
+	geninKyori: number?,
+	sho: { [number]: { handan: Engun.Handan, kyori: number } },
+}
 
 -- 体の半径 radius の相手までの、体の縁からの水平の距離（重なっていれば 0）。(dx, dz) は相手までの水平の差
 local function fuchiKyori(dx: number, dz: number, radius: number): number
@@ -482,11 +512,14 @@ end
 -- それより近ければ今の位置）。相手がいないか、瀕死（hinshi）なら、陣の周りの自分の位置（陣から JinZure。奇数の番号は -x の側、
 -- 偶数の番号は +x の側で、並びの位置の左右（Narabi の Yoko の符号）と同じ。1・2 番は -z の側、3・4 番は +z の側）。
 -- jinButai が false（陣が並びの位置）なら、陣そのもの。
--- 敵軍の将の個体（mato の sho）へ近づくかは、味方軍の上忍と首領の個体と同じ決まり（Engun.neraiOf。#361）で決める。道中の
+-- 敵軍の将の個体（mato の sho）へ近づくかは、味方軍の上忍と首領の個体と同じ決まり（Engun.handanOf。#361）で決める。道中の
 -- 決まりは今までどおり陣から SemeHani 以内。ほかに戦う相手（陣から SemeHani 以内の敵軍の下忍）がいなければ、陣からの距離で
 -- 切らずに、人物から Engun 節の AiteNashiHani 以内（中心まで）の将へ近づく。瀕死の間は近づかない。
+-- - そうして将へ向かっている間（mato の mukatteiru）は、陣の近くに下忍が出ても、その将より人物に近い下忍（中心までの
+--   距離で比べる）が出るまで将のまま（side 1。将をそのまま選び、近さで下忍と比べ直さない）
+-- - 閉じた門の向こう・見通せない将（mato の saegi）へは近づかない（side 5）
 -- 3 つ目の返り値は、近づく相手が敵軍の将のときの理由（Dochu 陣から SemeHani 以内・AiteNashi ほかに戦う相手がいないので
--- 向かった。下忍か相手なしなら nil）
+-- 向かった。下忍か相手なしなら nil）。4 つ目は判断の中身（確認用。HitoHandan）
 function Tsuiju.hitoSakiOf(
 	here: Point,
 	jin: Point,
@@ -495,35 +528,53 @@ function Tsuiju.hitoSakiOf(
 	mato: { Mato },
 	hinshi: boolean,
 	semeHani: number?
-): (Point, number?, Engun.Nerai?)
+): (Point, number?, Engun.Nerai?, HitoHandan)
 	local params = Config.Tsuiju.Butai
 	-- 型で戦う人物は、近づく距離を広げる（semeHani。Tsuiju 節の Kata の SemeHani。#207）
 	local seme = semeHani or params.SemeHani
-	-- ほかに戦う相手（陣から seme 以内の敵軍の下忍）がいるか
+	-- ほかに戦う相手（陣から seme 以内の敵軍の下忍）がいるかと、そのうち人物に一番近い体までの距離（中心まで）
 	local aiteAri = false
+	local geninKyori: number? = nil
 	for _, item in mato do
 		if not item.sho and fuchiKyori(item.x - jin.x, item.z - jin.z, item.radius) <= seme then
 			aiteAri = true
-			break
+			local dx, dz = item.x - here.x, item.z - here.z
+			local kyori = math.sqrt(dx * dx + dz * dz)
+			if geninKyori == nil or kyori < geninKyori then
+				geninKyori = kyori
+			end
 		end
 	end
+	local handan: HitoHandan = { aiteAri = aiteAri, geninKyori = geninKyori, sho = {} }
 	local best: number? = nil
 	local bestKyori = math.huge
 	local bestNerai: Engun.Nerai? = nil
+	-- 向かっている将をそのまま選んだか（選んだら、近さで比べ直さない）
+	local mama = false
 	for index, item in mato do
 		local jinNai = fuchiKyori(item.x - jin.x, item.z - jin.z, item.radius) <= seme
 		local dx, dz = item.x - here.x, item.z - here.z
-		-- 敵軍の将は Engun.neraiOf（瀕死の間は近づかない、もここで決まる）。下忍は今までどおり、瀕死でなく陣から seme 以内
+		-- 敵軍の将は Engun.handanOf（瀕死の間は近づかない、もここで決まる）。下忍は今までどおり、瀕死でなく陣から seme 以内
 		local nerai: Engun.Nerai? = nil
 		if item.sho then
-			nerai = Engun.neraiOf({
-				kyori = math.sqrt(dx * dx + dz * dz),
+			local chushin = math.sqrt(dx * dx + dz * dz)
+			local shoNerai, wake = Engun.handanOf({
+				kyori = chushin,
 				aiteAri = aiteAri,
 				dochu = jinNai,
 				hinshi = hinshi,
+				mukatteiru = item.mukatteiru,
+				geninKyori = geninKyori,
+				saegi = item.saegi,
 			})
+			nerai = shoNerai
+			handan.sho[index] = { handan = wake, kyori = chushin }
+			if wake == "MukauMama" and not mama then
+				mama = true
+				best, bestKyori, bestNerai = index, fuchiKyori(dx, dz, item.radius), nerai
+			end
 		end
-		if if item.sho then nerai ~= nil else jinNai and not hinshi then
+		if not mama and (if item.sho then nerai ~= nil else jinNai and not hinshi) then
 			local kyori = fuchiKyori(dx, dz, item.radius)
 			if kyori < bestKyori then
 				best, bestKyori, bestNerai = index, kyori, nerai
@@ -533,20 +584,20 @@ function Tsuiju.hitoSakiOf(
 	if best then
 		local item = mato[best]
 		if bestKyori <= params.SemeMaai then
-			return { x = here.x, z = here.z }, best, bestNerai
+			return { x = here.x, z = here.z }, best, bestNerai, handan
 		end
 		local dx, dz = here.x - item.x, here.z - item.z
 		local nagasa = math.sqrt(dx * dx + dz * dz)
 		local tomaru = item.radius + params.SemeMaai
-		return { x = item.x + dx / nagasa * tomaru, z = item.z + dz / nagasa * tomaru }, best, bestNerai
+		return { x = item.x + dx / nagasa * tomaru, z = item.z + dz / nagasa * tomaru }, best, bestNerai, handan
 	end
 	if not jinButai then
-		return { x = jin.x, z = jin.z }, nil, nil
+		return { x = jin.x, z = jin.z }, nil, nil, handan
 	end
 	local zure = params.JinZure / math.sqrt(2)
 	local yoko = if ban % 2 == 1 then -zure else zure
 	local tate = if (ban - 1) // 2 % 2 == 0 then -zure else zure
-	return { x = jin.x + yoko, z = jin.z + tate }, nil, nil
+	return { x = jin.x + yoko, z = jin.z + tate }, nil, nil, handan
 end
 
 -- 人物 hitoId の歩く速さと、その部隊の進む速さ（スタッド/秒。本人の依頼 2026-11-24「実際の移動速度は刃が基準、結・餡音は

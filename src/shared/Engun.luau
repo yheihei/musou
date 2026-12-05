@@ -18,6 +18,18 @@
 --   付いてくる人物の道中の決まりは、陣からの距離（Tsuiju 節の SemeHani）。ステージ・人物・敵軍の将では分けない
 -- - 威力は、同じ敵軍の将へ向かっている味方軍の将の人数で 1 人分（ShoBairitsu）を割る（iryokuOf の ninzu。合計を今と大きく
 --   変えない）。ほかに戦う相手がいなくて向かった将は、とどめを刺さない（呼ぶ側が Tsuiju.shoHeDamageOf を通す。#214）
+--
+-- 道中を今までと変えないための足し（#361 の PM判断 2026-12-06 03:20 の side 1・2・3・5。どれも handanOf の中で決める。
+-- 欄を省いた呼び方は、上の決まりのまま）
+-- - side 1: ほかに戦う相手がいなくて敵軍の将へ向かっている将（mukatteiru）は、狙える敵軍の下忍の体が出ても、その将より
+--   近い体（geninKyori < kyori）が出た時だけ下忍へ替える（前は 1 体出るたびに届く将が離れた）。替えた後は今までどおり、
+--   狙える体がいなくなるまで下忍と戦う（行き来しない）
+-- - side 2: 枠を持っている将（wakuMochi）は、道中の決まりで狙える間（実戦の最中で RidatsuHani 以内）は、下忍が一時
+--   いなくなっても枠を持ったまま（Dochu のまま。とどめも今までどおり）。敵軍の将が倒れた・離れた時は今までどおり手放す
+-- - side 3: 守備のいない敵軍の拠点を攻撃できる将（kyotenSen。KyotenKogeki.fukaOf）は、ほかに戦う相手がいるのと同じに
+--   数える（敵軍の将へ替えない）。ただし、その拠点の範囲の中にいる敵軍の将（kyotenNai）は拠点より先に狙う
+-- - side 5: 閉じた門の向こう・見通せない敵軍の将（saegi）は狙わない（付いてくる人物の的。上忍と首領の個体は、今までどおり
+--   呼ぶ側の見通しと追いかける範囲で外す）
 
 local Config = require("./Config")
 
@@ -128,6 +140,28 @@ end
 -- 狙える。上忍と首領の個体は加勢の枠、付いてくる人物は陣からの距離）、AiteNashi は、ほかに戦う相手がいないので向かう
 export type Nerai = "Dochu" | "AiteNashi"
 
+-- 敵軍の将を狙えない訳のうち、呼ぶ側が先に確かめて渡すもの（#361 の side 5）。MonNoMuko は閉じた門の壁の線の向こう、
+-- Mienai は道の障壁の壁か落石の岩で見通せない
+export type Saegi = "MonNoMuko" | "Mienai"
+
+-- 判断の訳（#361。確認用に窓口の Dump へそのまま出す）。狙う時: Dochu 道中の決まり・WakuMochi 枠を持ったまま（Dochu）・
+-- AiteNashi ほかに戦う相手がいない・MukauMama 向かっている将をそのまま（AiteNashi）・KyotenNai 攻撃できる拠点の中の将
+-- （AiteNashi）。狙わない時: Hinshi 瀕死・MonNoMuko 閉じた門の向こう・Mienai 見通せない・ChikaiGenin 向かっていた将より
+-- 近い下忍の体が出た・KyotenSen 守備のいない敵軍の拠点を攻撃できる・Nashi それ以外（遠い、ほかに戦う相手がいて道中の
+-- 決まりでも狙えない。細かい訳は呼ぶ側が持つ）
+export type Handan =
+	"Dochu"
+	| "WakuMochi"
+	| "AiteNashi"
+	| "MukauMama"
+	| "KyotenNai"
+	| "Hinshi"
+	| "MonNoMuko"
+	| "Mienai"
+	| "ChikaiGenin"
+	| "KyotenSen"
+	| "Nashi"
+
 export type NeraiJokyo = {
 	-- 味方の将から敵軍の将までの水平の距離
 	kyori: number,
@@ -138,22 +172,74 @@ export type NeraiJokyo = {
 	dochu: boolean,
 	-- 瀕死か（付いてくる人物。瀕死の間は近づかない。上忍と首領の個体は false）
 	hinshi: boolean,
+	-- ここから下は省ける（#361 の side 1・2・3・5。省くと、上の 4 つだけの今までの決まり）
+	-- この敵軍の将へ、ほかに戦う相手がいなくて向かっている最中か（前の判断の理由が AiteNashi で、相手がこの将）
+	mukatteiru: boolean?,
+	-- 狙える敵軍の下忍の体のうち、味方の将に一番近い体までの水平の距離（kyori と同じ測り方。いなければ nil）
+	geninKyori: number?,
+	-- この敵軍の将の加勢の枠を持っているか（上忍と首領の個体。Engun.motteiru）
+	wakuMochi: boolean?,
+	-- 守備のいない敵軍の拠点を今攻撃できるか（上忍と首領の個体。KyotenService.joninKogekiSakiOf が拠点を返す間）
+	kyotenSen: boolean?,
+	-- この敵軍の将が、その攻撃できる拠点の範囲の中にいるか
+	kyotenNai: boolean?,
+	-- 呼ぶ側が先に確かめた、狙えない訳（付いてくる人物。閉じた門の向こう・見通せない）
+	saegi: Saegi?,
 }
 
--- 味方の将が敵軍の将を狙ってよいかと、その理由（狙わなければ nil）。上忍と首領の個体も付いてくる人物もここを通る（#361）。
--- - 瀕死の間は狙わない
--- - ほかに戦う相手がいなければ、AiteNashiHani 以内の敵軍の将を狙う（AiteNashi。枠・候補の距離・実戦の最中・陣からの距離を
---   見ない。枠も持たない）
--- - それ以外は、道中の決まりで狙える相手だけ（Dochu。ほかに戦う相手のいる将は、今までの決まりのまま）
-function Engun.neraiOf(jokyo: NeraiJokyo, params: Params?): Nerai?
+-- 味方の将が敵軍の将を狙ってよいかと、その理由（狙わなければ nil）と、判断の訳。上忍と首領の個体も付いてくる人物も
+-- ここを通る（#361）。上から順に
+-- 1. 瀕死の間は狙わない（Hinshi）
+-- 2. 閉じた門の向こう・見通せない将は狙わない（MonNoMuko・Mienai。side 5）
+-- 3. 枠を持っていて、道中の決まりで狙える間は、ほかに戦う相手がいなくても Dochu のまま（WakuMochi。side 2）
+-- 4. AiteNashiHani 以内の将は、ほかに戦う相手がいなければ狙う（AiteNashi。枠・候補の距離・実戦の最中・陣からの距離を
+--    見ない。枠も持たない）。「ほかに戦う相手」には、守備のいない敵軍の拠点の攻撃も数える（KyotenSen。side 3）。ただし
+--    その拠点の中にいる将は拠点より先（KyotenNai）で、もう向かっている将はそのまま（MukauMama）
+-- 5. AiteNashiHani 以内の将へもう向かっている将は、ほかに戦う相手ができても、その将より近い下忍の体が出るまで替えない
+--    （MukauMama。出たら ChikaiGenin。side 1）。ほかに戦う相手がいて道中の決まりで狙える間は、6 が先（今までどおり
+--    枠に入る。道中の枠 1 人を変えない）
+-- 6. それ以外は、道中の決まりで狙える相手だけ（Dochu。ほかに戦う相手のいる将は、今までの決まりのまま）
+function Engun.handanOf(jokyo: NeraiJokyo, params: Params?): (Nerai?, Handan)
 	local p = params or Config.Engun
 	if jokyo.hinshi then
-		return nil
+		return nil, "Hinshi"
 	end
-	if not jokyo.aiteAri and jokyo.kyori <= p.AiteNashiHani then
-		return "AiteNashi"
+	local saegi = jokyo.saegi
+	if saegi then
+		return nil, saegi
 	end
-	return if jokyo.dochu then "Dochu" else nil
+	if jokyo.wakuMochi and jokyo.dochu then
+		return "Dochu", "WakuMochi"
+	end
+	local wake: Handan = "Nashi"
+	if jokyo.kyori <= p.AiteNashiHani then
+		if not jokyo.aiteAri then
+			if not jokyo.kyotenSen then
+				return "AiteNashi", "AiteNashi"
+			elseif jokyo.kyotenNai then
+				return "AiteNashi", "KyotenNai"
+			elseif jokyo.mukatteiru then
+				return "AiteNashi", "MukauMama"
+			end
+			wake = "KyotenSen"
+		elseif jokyo.mukatteiru and not jokyo.dochu then
+			local genin = jokyo.geninKyori
+			if genin == nil or genin >= jokyo.kyori then
+				return "AiteNashi", "MukauMama"
+			end
+			wake = "ChikaiGenin"
+		end
+	end
+	if jokyo.dochu then
+		return "Dochu", "Dochu"
+	end
+	return nil, wake
+end
+
+-- 味方の将が敵軍の将を狙ってよいかと、その理由（狙わなければ nil）。handanOf の 1 つ目の値
+function Engun.neraiOf(jokyo: NeraiJokyo, params: Params?): Nerai?
+	local nerai = Engun.handanOf(jokyo, params)
+	return nerai
 end
 
 -- 味方軍の将 mikata が、敵軍の将 teki を理由 nerai で狙う（teki か nerai が nil なら、敵軍の将を狙わない）ときの枠の持ち直しと、

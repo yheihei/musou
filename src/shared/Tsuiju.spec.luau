@@ -810,6 +810,151 @@ test(
 	end
 )
 
+-- #361 の PM判断 2026-12-06 03:20 の side 1・5（付いてくる人物の的）
+
+test(
+	"敵軍の将へ向かっている人物は、陣の近くに下忍が出ても、その将より近い下忍が出るまで将のまま（#361 side 1）",
+	function()
+		local seme = params.Kata.SemeHani
+		local jin = { x = 0, z = 0 }
+		-- 人物は陣から 60、将は人物から 6（陣から SemeHani の外）。前の判断で、ほかに戦う相手がいなくて向かっていた
+		local here = { x = 60, z = 0 }
+		local sho = { x = 66, z = 0, radius = 2, sho = true, mukatteiru = true }
+		expect(sho.x - sho.radius > seme).toBe(true)
+		-- 陣の近くに下忍が 1 体出た（人物から 40。将より遠い）→ 将のまま
+		local toiGenin = { x = 20, z = 0, radius = 1 }
+		local _, aite, nerai, handan = Tsuiju.hitoSakiOf(here, jin, true, 1, { toiGenin, sho }, false, seme)
+		expect(aite).toBe(2)
+		expect(nerai).toBe("AiteNashi")
+		expect(handan.aiteAri).toBe(true)
+		chikai(handan.geninKyori :: number, 40)
+		expect(handan.sho[2].handan).toBe("MukauMama")
+		chikai(handan.sho[2].kyori, 6)
+		-- 向かっていなかった人物（印なし）は今までどおり、下忍がいる間は陣の外の将へ向かわない（下忍へ）
+		local shoMae = { x = 66, z = 0, radius = 2, sho = true }
+		local _, aite2, nerai2, handan2 = Tsuiju.hitoSakiOf(here, jin, true, 1, { toiGenin, shoMae }, false, seme)
+		expect(aite2).toBe(1)
+		expect(nerai2).toBe(nil)
+		expect(handan2.sho[2].handan).toBe("Nashi")
+		-- 将より近い下忍（陣の近くで、人物から 5）が出たら、下忍へ替える
+		local jin2 = { x = 40, z = 0 }
+		local sho2 = { x = 40 + seme + 5, z = 0, radius = 2, sho = true, mukatteiru = true }
+		expect(sho2.x - sho2.radius - jin2.x > seme).toBe(true)
+		local here2 = { x = sho2.x - 6, z = 0 }
+		local chikaiGenin = { x = here2.x - 5, z = 0, radius = 1 }
+		expect(chikaiGenin.x - chikaiGenin.radius - jin2.x <= seme).toBe(true)
+		local _, aite3, nerai3, handan3 = Tsuiju.hitoSakiOf(here2, jin2, true, 1, { chikaiGenin, sho2 }, false, seme)
+		expect(aite3).toBe(1)
+		expect(nerai3).toBe(nil)
+		expect(handan3.sho[2].handan).toBe("ChikaiGenin")
+	end
+)
+
+test(
+	"向かっている将は、体の大きい下忍が縁では近くても、中心の距離で遠ければ将のまま選ぶ（#361 side 1。比べ直さない）",
+	function()
+		local seme = params.Kata.SemeHani
+		local jin = { x = 0, z = 0 }
+		local here = { x = 30, z = 0 }
+		-- 将は中心まで 8（縁まで 7.5）、下忍は中心まで 9（縁まで 4）
+		local sho = { x = 38, z = 0, radius = 0.5, sho = true, mukatteiru = true }
+		local genin = { x = 21, z = 0, radius = 5 }
+		local _, aite, _, handan = Tsuiju.hitoSakiOf(here, jin, true, 1, { genin, sho }, false, seme)
+		-- 陣から SemeHani の内の将なので道中の決まり（Dochu）でも狙えて、その時は今までどおり縁の近さで比べる
+		expect(handan.sho[2].handan).toBe("Dochu")
+		expect(aite).toBe(1)
+		-- 陣から SemeHani の外の将（道中の決まりでは狙えない）は、向かっているなら将のまま
+		local jinToi = { x = -22, z = 0 }
+		expect(sho.x - sho.radius - jinToi.x > seme).toBe(true)
+		expect(genin.x - genin.radius - jinToi.x <= seme).toBe(true)
+		local _, aite2, nerai2, handan2 = Tsuiju.hitoSakiOf(here, jinToi, true, 1, { genin, sho }, false, seme)
+		expect(handan2.sho[2].handan).toBe("MukauMama")
+		expect(aite2).toBe(2)
+		expect(nerai2).toBe("AiteNashi")
+	end
+)
+
+test(
+	"閉じた門の向こう・見通せない敵軍の将へは、下忍がいなくて上限の内でも近づかない（#361 side 5）",
+	function()
+		local seme = params.Kata.SemeHani
+		local jin = { x = 0, z = 0 }
+		local here = { x = 0, z = 10 }
+		-- 閉じた門の壁の線が z = -5、将はその向こうの z = -20（人物から 30。上限 50 の内、陣から SemeHani の内）
+		local kabe = { -5 }
+		local saegi = Tsuiju.shoSaegiOf(here.z, -20, kabe, true)
+		expect(saegi).toBe("MonNoMuko")
+		local sho = { x = 0, z = -20, radius = 2, sho = true, saegi = saegi }
+		local saki, aite, nerai, handan = Tsuiju.hitoSakiOf(here, jin, true, 1, { sho }, false, seme)
+		expect(aite).toBe(nil)
+		expect(nerai).toBe(nil)
+		expect(handan.sho[1].handan).toBe("MonNoMuko")
+		chikai(handan.sho[1].kyori, 30)
+		-- 歩く先は陣の自分の位置（門の向こうへ歩かない）
+		chikai(math.sqrt(saki.x * saki.x + saki.z * saki.z), params.Butai.JinZure)
+		-- 門が開けば（壁の線が無ければ）近づく
+		local aita = { x = 0, z = -20, radius = 2, sho = true, saegi = Tsuiju.shoSaegiOf(here.z, -20, {}, true) }
+		local _, aite2, nerai2 = Tsuiju.hitoSakiOf(here, jin, true, 1, { aita }, false, seme)
+		expect(aite2).toBe(1)
+		expect(nerai2).toBe("AiteNashi")
+		-- 見通せない将（道の障壁の壁・落石の岩の向こう）も同じ
+		local mienai = { x = 0, z = -20, radius = 2, sho = true, saegi = Tsuiju.shoSaegiOf(here.z, -20, {}, false) }
+		local _, aite3, nerai3, handan3 = Tsuiju.hitoSakiOf(here, jin, true, 1, { mienai }, false, seme)
+		expect(aite3).toBe(nil)
+		expect(nerai3).toBe(nil)
+		expect(handan3.sho[1].handan).toBe("Mienai")
+		-- 門の向こうの将は的にしないが、手前の下忍は今までどおり
+		local genin = { x = 0, z = 20, radius = 1 }
+		local _, aite4 = Tsuiju.hitoSakiOf(here, jin, true, 1, { sho, genin }, false, seme)
+		expect(aite4).toBe(2)
+	end
+)
+
+test(
+	"将を的にできない訳は、門が先で、同じ側なら見通し（#361 side 5。Tsuiju.shoSaegiOf）",
+	function()
+		-- 同じ側（線をまたがない）で見通せる: 的にできる
+		expect(Tsuiju.shoSaegiOf(10, 40, { -5 }, true)).toBe(nil)
+		-- 線の上は隔てない（hedateKa と同じ）
+		expect(Tsuiju.shoSaegiOf(-5, -40, { -5 }, true)).toBe(nil)
+		-- 線をまたぐ: 門の向こう（見通せなくても門が先）
+		expect(Tsuiju.shoSaegiOf(10, -40, { 100, -5 }, false)).toBe("MonNoMuko")
+		-- 同じ側で見通せない
+		expect(Tsuiju.shoSaegiOf(10, 40, { -5 }, false)).toBe("Mienai")
+	end
+)
+
+test(
+	"伊賀2 の場面の値: 兵のいない敵軍の将が人物から 30 にいて、下忍の体が無ければ AiteNashi で近づく（#361 の do 伊賀2）",
+	function()
+		-- 窓口 TsukuruShoBamen が作る場面（人物の体と部隊を将の南 30 へ。下忍の体は 0）。部隊の位置が陣
+		local seme = params.Kata.SemeHani
+		local sho = { x = 230, z = -100, radius = 2, sho = true }
+		local here = { x = 230, z = -70 }
+		local saki, aite, nerai, handan = Tsuiju.hitoSakiOf(here, { x = 230, z = -70 }, true, 1, { sho }, false, seme)
+		expect(aite).toBe(1)
+		expect(nerai).toBe("AiteNashi")
+		expect(handan.aiteAri).toBe(false)
+		chikai(saki.z, sho.z + sho.radius + params.Butai.SemeMaai)
+		-- 前の回の場面（人物は味方拠点 (0, 100) の陣、岩爺は五の砦 (230, -100)。配置の値。操作キャラだけを岩爺へ寄せた）:
+		-- 人物から 305 で上限 50 の外なので、的に入っていても近づかない（訳は Nashi = 遠い）
+		local toi, nashi, nashiNerai, toiHandan = Tsuiju.hitoSakiOf(
+			{ x = 0, z = 100 },
+			{ x = 0, z = 100 },
+			true,
+			1,
+			{ sho },
+			false,
+			seme
+		)
+		expect(nashi).toBe(nil)
+		expect(nashiNerai).toBe(nil)
+		expect(toiHandan.sho[1].handan).toBe("Nashi")
+		chikai(toiHandan.sho[1].kyori, math.sqrt(230 * 230 + 200 * 200))
+		chikai(math.sqrt(toi.x * toi.x + (toi.z - 100) * (toi.z - 100)), params.Butai.JinZure)
+	end
+)
+
 -- 独立した軍団の目標（#197 の本人の依頼 2026-11-24「護衛兵みたいな扱いではなく、一個の軍団として、ストーリーに沿った動きをしてほしい。
 -- プレイヤーに付き従う必要はない」）
 
