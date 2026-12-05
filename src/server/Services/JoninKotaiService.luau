@@ -1011,6 +1011,9 @@ end
 -- - 上の候補と枠は、ほかに戦う相手（狙える敵軍の下忍の体）のいる将にだけ効く（道中）。ほかに戦う相手のいない将は、枠を
 --   数えず、実戦の最中と KohoHani も見ずに、AiteNashiHani 以内の敵軍の将を狙う（#361 の PM判断 2026-12-05 20:21。決まりは
 --   付いてくる人物と同じ Engun.neraiOf。fight が engunKohoWo で決める。持ち場からの上限は今までどおり追いかける範囲）
+-- - 道中を変えないための足し（#361 の PM判断 2026-12-06 03:20。Engun.handanOf）: 敵軍の将へ向かっている将は、その将より
+--   近い下忍の体が出た時だけ下忍へ替える。枠を持っている将は、下忍が一時いなくなっても枠を持ったまま。守備のいない
+--   敵軍の拠点を攻撃できる将（kyotenSen）は敵軍の将へ替えず、その拠点の中にいる将だけを拠点より先に狙う
 -- - 当てるのは狙っている敵軍の将だけ（型の範囲に入ったほかの敵軍の将には当てない）
 -- - 当てた型は、威力に ShoBairitsu を掛け、同じ将へ向かっている味方軍の将の人数（engunMukauOf）で割って、将への正規の
 --   被ダメージの受け口（JoninService.damage）へ渡す。攻撃したプレイヤーを渡さないので、倒しても誰の撃破数にも数えない。
@@ -1113,11 +1116,21 @@ function JoninKotaiService.engunMukauOf(model: Instance): { string }
 end
 
 -- 味方軍の個体 kotai が、この判断で狙える敵軍の将の個体を決めて返す（#361。fight が、ほかに戦う相手 = 狙える敵軍の下忍の
--- 体がいるか aiteAri を決めてから呼ぶ）。決まりは Engun.neraiOf（付いてくる人物と同じ関数）。道中の決まりは今までの加勢の
--- 候補と枠（実戦の最中・KohoHani・いったん入ったら RidatsuHani・ShoWaku）。狙えた相手ごとの理由を kotai.engunKoho に、
--- 敵軍の将の ID ごとの結果を kotai.engunHandan に書く（狙えなかった相手は Jissen 実戦の最中でない・Toi 遠い・Waku 枠が
--- いっぱい。見通しと追いかける範囲で外れた相手は、fight が Mienai・HaniGai に書き直す）
-function JoninKotaiService.engunKohoWo(kotai: Kotai, aiteAri: boolean): { HitShape.Target<Instance> }
+-- 体がいるか aiteAri と、そのうち一番近い体までの距離 geninKyori、守備のいない敵軍の拠点を今攻撃できるならその拠点
+-- kyotenId を決めてから呼ぶ）。決まりは Engun.handanOf（付いてくる人物と同じ関数）。道中の決まりは今までの加勢の
+-- 候補と枠（実戦の最中・KohoHani・いったん入ったら RidatsuHani・ShoWaku）。#361 の PM判断 2026-12-06 03:20 の足しも
+-- handanOf が決める: 敵軍の将へ向かっている個体（前の判断の相手がその将で、理由が AiteNashi）は、その将より近い下忍の
+-- 体が出るまで替えない（side 1）。枠を持っている個体は、下忍が一時いなくなっても枠を持ったまま（side 2）。拠点を
+-- 攻撃できる個体は、その拠点の範囲の中にいる将だけを拠点より先に狙う（side 3。範囲は KyotenService.contains）。
+-- 狙えた相手ごとの理由を kotai.engunKoho に、敵軍の将の ID ごとの判断の訳を kotai.engunHandan に書く（handanOf の訳。
+-- 訳の無い狙えなかった相手は Jissen 実戦の最中でない・Toi 遠い・Waku 枠がいっぱい。見通しと追いかける範囲で外れた
+-- 相手は、fight が Mienai・HaniGai に書き直す）
+function JoninKotaiService.engunKohoWo(
+	kotai: Kotai,
+	aiteAri: boolean,
+	geninKyori: number?,
+	kyotenId: string?
+): { HitShape.Target<Instance> }
 	local Engun = require(ReplicatedStorage.Shared.Engun)
 	local waku = JoninKotaiService.engunWaku
 	local targets: { HitShape.Target<Instance> } = {}
@@ -1133,17 +1146,25 @@ function JoninKotaiService.engunKohoWo(kotai: Kotai, aiteAri: boolean): { HitSha
 		local dx, dz = there.X - here.X, there.Z - here.Z
 		local kyori = math.sqrt(dx * dx + dz * dz)
 		local jissen = Engun.jissenKa(teki.target ~= nil, now, teki.lastAttackedAt)
-		local chikai = Engun.kohoKa(kyori, Engun.motteiru(waku, id, kotai.id), jissen)
-		local nerai = Engun.neraiOf({
+		local motteiru = Engun.motteiru(waku, id, kotai.id)
+		local chikai = Engun.kohoKa(kyori, motteiru, jissen)
+		local nerai, wake = Engun.handanOf({
 			kyori = kyori,
 			aiteAri = aiteAri,
 			dochu = chikai and Engun.haireru(waku, id, kotai.id),
 			hinshi = false,
+			mukatteiru = kotai.target == teki.model and kotai.engunNerai == "AiteNashi",
+			geninKyori = geninKyori,
+			wakuMochi = motteiru,
+			kyotenSen = kyotenId ~= nil,
+			kyotenNai = kyotenId ~= nil and KyotenService.contains(kyotenId, { x = there.X, z = there.Z }),
 		})
 		if nerai then
 			koho[teki.model] = nerai
-			handan[id] = nerai
+			handan[id] = wake
 			table.insert(targets, { ref = teki.model, position = there, radius = teki.radius })
+		elseif wake ~= "Nashi" then
+			handan[id] = wake
 		else
 			handan[id] = if not aiteAri or (jissen and not chikai) then "Toi" elseif not jissen then "Jissen" else "Waku"
 		end
@@ -1200,8 +1221,10 @@ end
 -- その人数 ninzu（威力を割る数）。味方軍の将は、枠を持っている敵軍の将の ID saki、加勢で当てた回数 atari・与えたダメージ
 -- damage、今狙っている敵軍の将を狙う理由 nerai（Dochu 枠で入った・AiteNashi ほかに戦う相手がいないので向かった。敵軍の将を
 -- 狙っていない間は無い）、最後の判断でほかに戦う相手（狙える敵軍の下忍の体）がいたか aiteAri、最後の判断の敵軍の将の ID
--- ごとの結果 handan（Dochu・AiteNashi は狙えた。狙えなかった理由は Jissen 実戦の最中でない・Toi 遠い・Waku 枠がいっぱい・
--- Mienai 道の障壁か岩で見通せない・HaniGai 個体から Kata 節の AggroRange より遠いか追いかける範囲 = 持ち場の外）
+-- ごとの結果 handan（狙えた: Dochu 道中の決まり・WakuMochi 枠を持ったまま・AiteNashi ほかに戦う相手がいない・MukauMama
+-- 向かっている将をそのまま・KyotenNai 攻撃できる拠点の中の将。狙えなかった: ChikaiGenin 向かっていた将より近い下忍の
+-- 体が出た・KyotenSen 守備のいない敵軍の拠点を攻撃できる・Jissen 実戦の最中でない・Toi 遠い・Waku 枠がいっぱい・
+-- Mienai 道の障壁か岩で見通せない・HaniGai 個体から Kata 節の AggroRange より遠いか追いかける範囲 = 持ち場の外。#361）
 function JoninKotaiService.engunDumpOf(id: string, gun: Gun.Gun): { [string]: any }?
 	local waku = JoninKotaiService.engunWaku
 	local kotai = kotaiOf[id]
@@ -3062,15 +3085,22 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	-- 味方軍の個体は、敵軍の将の個体も相手の候補にする（#102・#361。決まりは Engun.neraiOf）。ほかに戦う相手（狙える敵軍の
 	-- 下忍の体 = 上の候補のうち、今までの決まり Kata.canTarget で狙える相手）がいる間は、今までの加勢の候補と枠のまま（道中）。
 	-- いなければ、枠を数えず、AiteNashiHani 以内の敵軍の将を狙う。見通しと追いかける範囲は下忍の体と同じ決まりで効く
+	-- #361 の PM判断 2026-12-06 03:20: 敵軍の将へ向かっている個体は、その将より近い下忍の体（geninKyori）が出るまで替えず、
+	-- 守備のいない敵軍の拠点を攻撃できる個体（相手がいなければ updateKotai が kyotenSen へ進める個体。
+	-- KyotenService.joninKogekiSakiOf）は、その拠点の中にいる将だけを拠点より先に狙う（決めるのは Engun.handanOf）
 	if engun then
 		local aiteAri = false
+		local geninKyori: number? = nil
 		for _, candidate in candidates do
 			if Kata.canTarget(candidate, nil, uchi) then
 				aiteAri = true
-				break
+				if geninKyori == nil or candidate.distance < geninKyori then
+					geninKyori = candidate.distance
+				end
 			end
 		end
-		for _, target in JoninKotaiService.engunKohoWo(kotai, aiteAri) do
+		local kyotenId: string? = if aiteAri then nil else (KyotenService.joninKogekiSakiOf(kotai.id))
+		for _, target in JoninKotaiService.engunKohoWo(kotai, aiteAri, geninKyori, kyotenId) do
 			local at: Vector3 = target.position
 			local candidate = Kata.candidateOf(target.ref, here, { x = at.X, z = at.Z }, karadaZone)
 			local mieru = mitooshi(here.x, here.z, at.X, at.Z)
@@ -3883,7 +3913,9 @@ local function registerDebugCommands()
 			.. "狙っている相手 target・最後の判断で相手へ近づいて止まる位置 semeSaki（x, z。追いかける範囲と道の障壁へ寄せた後）・"
 			.. "加勢の様子 engun（#102・#361。敵軍の将は枠の将 kasei・実戦の最中か jissen・向かっている味方軍の将 mukau と人数 ninzu。"
 			.. "味方軍の将は枠の相手 saki・当てた回数 atari・与えたダメージ damage・敵軍の将を狙う理由 nerai（Dochu 枠・AiteNashi "
-			.. "ほかに戦う相手がいない）・ほかに戦う相手がいたか aiteAri・敵軍の将ごとの判断 handan（狙えなかった理由は Jissen・Toi・"
+			.. "ほかに戦う相手がいない）・ほかに戦う相手がいたか aiteAri・敵軍の将ごとの判断 handan（狙えた: Dochu・WakuMochi 枠を"
+			.. "持ったまま・AiteNashi・MukauMama 向かっている将をそのまま・KyotenNai 攻撃できる拠点の中の将。狙えなかった: "
+			.. "ChikaiGenin 向かっていた将より近い下忍が出た・KyotenSen 守備のいない敵軍の拠点を攻撃できる・Jissen・Toi・"
 			.. "Waku・Mienai・HaniGai））・"
 			.. "普段の抽選の記録 erabi（#298。抽選した回数 kaisu・その時の相手までの距離の合計 kyoriWa と最小 kyoriMin と最大 kyoriMax・"
 			.. "型ごとの回数 kata（Koho 候補に入った・Eranda 選んだ・外れた理由 Toi 遠い・Chikai MaaiUchi より近い・Omomi 重み 0・"

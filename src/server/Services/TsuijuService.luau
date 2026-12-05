@@ -271,6 +271,12 @@ type Kiroku = {
 	-- 近づいている相手が敵軍の将の個体のときの理由（#361。Engun.Nerai。Dochu 陣から SemeHani 以内・AiteNashi ほかに戦う
 	-- 相手がいないので向かった。下忍へ近づいている間と相手なしは nil）
 	shoNerai: string?,
+	-- 近づいている敵軍の将の ID（shoNerai のある間だけ。次の判断で、ほかに戦う相手がいなくて向かっている将 = Tsuiju.Mato の
+	-- mukatteiru を決めるのに読む。#361 の PM判断 2026-12-06 03:20 の side 1）
+	shoSaki: string?,
+	-- 最後に歩く先を決めた時（Tsuiju.hitoSakiOf）に渡した値と結果（#361 の確認用。DumpTsuiju の shoHandan が窓口の形に
+	-- する）。at 決めた時刻・jin 陣・jinButai・mato 的の数・handan（Tsuiju.HitoHandan）・shoIdOf（的の番号 → 将の ID）
+	shoHandan: { [string]: any }?,
 	-- 独立した軍団として動いている間の、今目指している拠点の ID（Dankai.luau の gunMokuhyo のステージだけ。#197 の本人の依頼
 	-- 2026-11-24）。リーダーを追う間と、助けられる前は nil
 	mokuhyo: string?,
@@ -1804,15 +1810,27 @@ local function hitoSusumeru(
 	end
 	local jin, jinButai = Tsuiju.jinOf(butaiIchi, hedate, aiteKyori, narabi)
 	-- 近づく相手。独立した軍団として動く人物は、敵軍の将の個体へも近づく（aiteList）。将へ近づくかは、味方軍の上忍と首領の
-	-- 個体と同じ決まり（Engun.neraiOf。#361。ほかに戦う相手 = 陣の近くの敵軍の下忍がいなければ、陣からの距離で切らない）
+	-- 個体と同じ決まり（Engun.handanOf。#361。ほかに戦う相手 = 陣の近くの敵軍の下忍がいなければ、陣からの距離で切らない）。
+	-- 将の的には、前の判断でほかに戦う相手がいなくて向かっていた将か（mukatteiru。その将より近い下忍が出るまで替えない）と、
+	-- 人物から見て閉じた門の壁の線の向こうか・見通せないか（saegi。Tsuiju.shoSaegiOf。見通しは上忍と首領の個体が相手を
+	-- 選ぶ時と同じ JoninKotaiService.mitooshiOf、門は進路と同じ Tsuiju.hedateKa）を書く（#361 の PM判断 2026-12-06 03:20）
 	local mato: { Tsuiju.Mato } = {}
+	local shoIdOf: { [number]: string } = {}
 	if StageService.getPhase() == "Battle" then
+		local mitooshi = JoninKotaiService.mitooshiOf(GUN)
 		for index, target in aiteList(mokuhyo ~= nil) do
-			mato[index] =
-				{ x = target.position.X, z = target.position.Z, radius = target.radius, sho = target.sho ~= nil }
+			local at = target.position
+			local item: Tsuiju.Mato = { x = at.X, z = at.Z, radius = target.radius, sho = target.sho ~= nil }
+			local sho = target.sho
+			if sho then
+				shoIdOf[index] = sho
+				item.mukatteiru = kiroku.shoSaki == sho and kiroku.shoNerai == "AiteNashi"
+				item.saegi = Tsuiju.shoSaegiOf(here.Z, at.Z, kabe, mitooshi(here.X, here.Z, at.X, at.Z))
+			end
+			mato[index] = item
 		end
 	end
-	local saki, semeAite, shoNerai = Tsuiju.hitoSakiOf(
+	local saki, semeAite, shoNerai, handan = Tsuiju.hitoSakiOf(
 		{ x = here.X, z = here.Z },
 		jin,
 		jinButai,
@@ -1824,6 +1842,9 @@ local function hitoSusumeru(
 	kiroku.jinButai = jinButai
 	kiroku.semeru = semeAite ~= nil
 	kiroku.shoNerai = shoNerai
+	kiroku.shoSaki = if semeAite and shoNerai then shoIdOf[semeAite] else nil
+	-- 確認用（DumpTsuiju の shoHandan）: hitoSakiOf へ渡した陣・的の数と、将ごとの判断の訳・人物からの距離
+	kiroku.shoHandan = { at = now, jin = jin, jinButai = jinButai, mato = #mato, handan = handan, shoIdOf = shoIdOf }
 	local dx, dz = saki.x - here.X, saki.z - here.Z
 	if kiroku.tsuiju and aite and not mokuhyo then
 		-- 遅れは、追う相手の後ろの並びの位置へ向かっている間だけ数える（陣で戦っている間は、離れすぎと高さだけを見る）
@@ -2221,6 +2242,9 @@ local function onStarted(info: StageService.StartInfo)
 			butaiAite = nil,
 			jinButai = nil,
 			semeru = nil,
+			shoNerai = nil,
+			shoSaki = nil,
+			shoHandan = nil,
 			mokuhyo = nil,
 			shinro = nil,
 			shinroSho = nil,
@@ -2403,6 +2427,29 @@ local function butaiOf(kiroku: Kiroku): { [string]: any }?
 end
 
 local function registerDebugCommands()
+	-- 人物が最後に歩く先を決めた時の判断（#361 の確認用。DumpTsuiju の shoHandan。hitoSusumeru が書いた kiroku.shoHandan を
+	-- 窓口の形にする）。まだ決めていなければ nil
+	local function shoHandanOf(kiroku: Kiroku): { [string]: any }?
+		local kaita = kiroku.shoHandan
+		if not kaita then
+			return nil
+		end
+		local handan: Tsuiju.HitoHandan = kaita.handan
+		local sho: { [string]: any } = {}
+		for index, each in handan.sho do
+			sho[kaita.shoIdOf[index]] = { handan = each.handan, kyori = maru(each.kyori) }
+		end
+		return {
+			mae = maru(os.clock() - kaita.at),
+			jin = { x = maru(kaita.jin.x), z = maru(kaita.jin.z) },
+			jinButai = kaita.jinButai,
+			mato = kaita.mato,
+			aiteAri = handan.aiteAri,
+			geninKyori = if handan.geninKyori then maru(handan.geninKyori) else nil,
+			sho = sho,
+		}
+	end
+
 	DebugCommand.register(
 		"SetTsuijuKata",
 		"<on|off|default>",
@@ -2460,6 +2507,13 @@ local function registerDebugCommands()
 			.. "追っている相手 aite・独立した軍団として動いている間の今目指している拠点 mokuhyo（その間は aite と saki が無く、"
 			.. "utsushita は増えない）・近づいている相手が敵軍の将の個体のときの理由 shoNerai（#361。Dochu 陣から SemeHani 以内・"
 			.. "AiteNashi ほかに戦う相手 = 陣の近くの敵軍の下忍がいないので向かった。DumpJoninKotai の engun の nerai と同じ決まり）・"
+			.. "その将の ID shoSaki・最後に歩く先を決めた時の判断 shoHandan（#361。Tsuiju.hitoSakiOf へ渡した値と結果: 何秒前か mae・"
+			.. "陣 jin と陣が部隊の位置か jinButai・的の数 mato（下忍と将）・ほかに戦う相手がいたか aiteAri・その下忍のうち一番近い"
+			.. "体までの距離 geninKyori・敵軍の将の ID ごとの sho = 人物からの距離 kyori と判断の訳 handan。訳は Engun.Handan: "
+			.. "Dochu・AiteNashi・MukauMama 向かっている将をそのまま、は近づく。Hinshi 瀕死・MonNoMuko 閉じた門の向こう・Mienai "
+			.. "道の障壁か岩で見通せない・ChikaiGenin 向かっていた将より近い下忍が出た・Nashi 遠いか、陣の近くに下忍がいて陣の外、"
+			.. "は近づかない。sho が空なら、的に将が 1 人も入っていない = 個体として出ている敵軍の将がいないか、独立した軍団として"
+			.. "動いていない）・"
 			.. "向かう位置 saki・相手までの水平の距離 kyori・流しているモーション ido・相手の近くへ直接移した"
 			.. "回数 utsushita・体を出し直した回数 dashinaoshi・攻撃を始めた回数 kogeki・当てた回数 atari・とどめの数 gekiha・"
 			.. "体力 health と上限 maxHealth・倒れたか taoreta・瀕死の合図を出したか hinshi・受けた回数 uke・出どころごとの"
@@ -2501,6 +2555,9 @@ local function registerDebugCommands()
 					shoDamage = maru(kiroku.shoDamage),
 					-- 近づいている相手が敵軍の将の個体のときの理由（#361。Dochu・AiteNashi。上忍と首領の個体の engun の nerai と同じ）
 					shoNerai = kiroku.shoNerai,
+					-- 近づいている敵軍の将の ID と、最後に歩く先を決めた時の判断（#361）
+					shoSaki = kiroku.shoSaki,
+					shoHandan = shoHandanOf(kiroku),
 					saki = if saki then { x = maru(saki.X), z = maru(saki.Z) } else nil,
 					kyori = kyori,
 					ido = if karada then karada.ido else nil,
@@ -2732,6 +2789,96 @@ local function registerDebugCommands()
 				return "none"
 			end
 			return `ok {table.concat(moved, ",")} x={math.round(wx)} z={math.round(wz)}`
+		end
+	)
+
+	DebugCommand.register(
+		"TsukuruShoBamen",
+		"<プレイヤー名> <人物 ID> <敵将 ID> [距離] [門 ID]",
+		"付いてくる人物が、ほかに戦う相手がいなくて敵軍の将へ向かう場面を作る（#361 の確認用。独立した軍団として動くステージ = "
+			.. "伊賀2 で、助けた後の人物に使う）。下忍の個体の出し入れを止めて片付け（SetSpawning false・ClearEnemies。敵軍の下忍の"
+			.. "体を 0 にする。将の部隊は残すので、将は退場しない）、人物の体と部隊を敵軍の将の南（+z）へ距離（既定 30）だけ"
+			.. "離して置き（WarpTsuiju）、プレイヤーを将のそばへ移して個体を出させる（WarpToJonin）。期待: DumpTsuiju のその人物の "
+			.. "shoNerai が AiteNashi、shoAtari が増える。門 ID（閉じている門）を渡すと、将とその部隊を門の壁の線から今いる側へ"
+			.. "距離の半分、人物を反対側へ距離の半分の所に置く（方針の判断を止める = SetHoshinAI false。部隊を率いる将に使う）。"
+			.. "期待: 人物は門の向こうの将へ歩かず、shoHandan の sho のその将が MonNoMuko。返り値は「ok hito=<ID> <x>,<z> "
+			.. "sho=<ID> <x>,<z> kyori=<人物から将> mon=<門 ID か -> hedate=<閉じた門に隔てられるか> mieru=<見通せるか> "
+			.. "kotai=<将の個体が出ているか>」。戻すのは SetSpawning true（門を渡したら SetHoshinAI true も）",
+		function(name, characterId, shoId, kyoriArg, monId)
+			local player = DebugCommand.findPlayer(name)
+			local kiroku = motomeru(characterId)
+			local karada = kiroku.karada
+			if not karada or ochita(karada) or kiroku.taoreta then
+				error(`{kiroku.hito.id} の体が出ていないか、倒れている`, 0)
+			end
+			if not kiroku.tsuiju then
+				error(
+					`{kiroku.hito.id} はまだ助けられていない（SetTsuiju {kiroku.hito.id} true か、きっかけの段を進める）`,
+					0
+				)
+			end
+			local jonin = if type(shoId) == "string" then JoninService.get(shoId) else nil
+			if not jonin or jonin.gun == GUN or jonin.health <= 0 or JoninService.isTochakuMachi(jonin.id) then
+				error(`{tostring(shoId)} は、出ていて倒れていない敵軍の上忍か首領でない`, 0)
+			end
+			local kyori = if kyoriArg == nil then 30 else math.clamp(DebugCommand.toNumber(kyoriArg, "距離"), 6, 200)
+			local id = stageId
+			DebugCommand.invoke("SetSpawning", false)
+			DebugCommand.invoke("ClearEnemies")
+			local sx, sz = jonin.position.x, jonin.position.z
+			local hx, hz = sx, sz + kyori
+			local monText = "-"
+			if monId ~= nil then
+				local stage = if id then Stages.get(id) else nil
+				local haichi = if id then Haichi.get(id) else nil
+				local mejirushi = if haichi then haichi.shikenMejirushi else nil
+				local bounds = if stage then KukakuService.bounds(stage.kukaku) else nil
+				local mx: number? = nil
+				local mz: number? = nil
+				if mejirushi and mejirushi.mon and bounds then
+					for _, mon in mejirushi.mon do
+						if mon.id == monId then
+							mx, mz = bounds.Position.X + mon.x, bounds.Position.Z + mon.z
+						end
+					end
+				end
+				if not mx or not mz then
+					error(`門 {tostring(monId)} が、出撃したステージの配置に無い`, 0)
+				end
+				if MonService.isAki(monId) ~= false then
+					error(
+						`門 {monId} は開いている（閉じている門を渡すか、SetMon {monId} false で閉じる）`,
+						0
+					)
+				end
+				-- 将は今いる側のまま、門の壁の線の近くへ。人物は反対側
+				local gawa = if sz >= mz then 1 else -1
+				sx, sz = MichiShohekiService.clamp(mx, mz + gawa * kyori / 2)
+				hx, hz = mx, mz - gawa * kyori / 2
+				DebugCommand.invoke("SetHoshinAI", false)
+				local butaiId = jonin.butai
+				if butaiId and ButaiService.get(butaiId) then
+					DebugCommand.invoke("SetButaiPosition", butaiId, sx, sz)
+				end
+				JoninService.setPosition(jonin.id, { x = sx, z = sz })
+				local model = JoninKotaiService.modelOf(jonin.id)
+				if model then
+					Ground.placeCharacter(model, sx, sz)
+				end
+				monText = monId
+			end
+			DebugCommand.invoke("WarpTsuiju", kiroku.hito.id, hx, hz)
+			DebugCommand.invoke("WarpToJonin", player.Name, jonin.id)
+			local here = karada.root.Position
+			local dx, dz = sx - here.X, sz - here.Z
+			local hedate = id ~= nil and Tsuiju.hedateKa(here.Z, sz, tojitaKabe(id))
+			local mieru = JoninKotaiService.mitooshiOf(GUN)(here.X, here.Z, sx, sz)
+			local kotai = JoninKotaiService.modelOf(jonin.id) ~= nil
+			local hitoIchi = `{math.round(here.X)},{math.round(here.Z)}`
+			local shoIchi = `{math.round(sx)},{math.round(sz)}`
+			local hanare = math.round(math.sqrt(dx * dx + dz * dz))
+			return `ok hito={kiroku.hito.id} {hitoIchi} sho={jonin.id} {shoIchi} kyori={hanare} mon={monText} `
+				.. `hedate={hedate} mieru={mieru} kotai={kotai}`
 		end
 	)
 
