@@ -26,11 +26,7 @@ def job(args):
     outdir, index, label, chara, cand = args
     pos, uv, idx, blob = kn.rg.load(kn.glb_of(chara))
     if cand:
-        a, b = kn.vertices(f"{kn.BASE}/{chara}/{kn.RIG_FBX}"), kn.vertices(f"{kn.BASE}/{cand}")
-        pos = [
-            (p[0] + (b[i * 3] - a[i * 3]) * 0.01, p[1] + (b[i * 3 + 1] - a[i * 3 + 1]) * 0.01, p[2] + (b[i * 3 + 2] - a[i * 3 + 2]) * 0.01)
-            for i, p in enumerate(pos)
-        ]
+        pos = kn.ateru(pos, chara, cand)
     ys = [p[1] for p in pos]
     y0, k = min(ys), 5.0 / (max(ys) - min(ys))
     pts = [(p[0] * k, (p[1] - y0) * k, p[2] * k) for p in pos]

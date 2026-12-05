@@ -109,22 +109,39 @@ def vertices(path):
 
 
 def glb_of(chara):
-    for name in ("rig.animations.id0.animation_glb.glb", "rig.animations.0.animation_glb.glb", "rig.rigged_character_glb.glb"):
+    """キャラの色と姿勢を読む GLB。クランの色違い（clan_colors.py の <キャラ>.glb）は最後に探す。"""
+    for name in ("rig.animations.id0.animation_glb.glb", "rig.animations.0.animation_glb.glb", "rig.rigged_character_glb.glb", f"{chara}.glb"):
         path = f"{BASE}/{chara}/{name}"
         if os.path.exists(path):
             return path
     raise FileNotFoundError(chara)
 
 
+def moto_fbx_of(chara):
+    """候補と比べる元の FBX。クランの色違いは rig.rigged_character_fbx.fbx が無く、<キャラ>.fbx が元。"""
+    for name in (RIG_FBX, f"{chara}.fbx"):
+        path = f"{BASE}/{chara}/{name}"
+        if os.path.exists(path):
+            return path
+    raise FileNotFoundError(f"{chara} の元の FBX")
+
+
+def ateru(pos, chara, cand):
+    """GLB の頂点 pos（m）に、候補の FBX と元の FBX の頂点の差（cm）を当てる。頂点の数が合わなければ止める。"""
+    a, b = vertices(moto_fbx_of(chara)), vertices(f"{BASE}/{cand}")
+    if not (len(a) == len(b) == len(pos) * 3):
+        raise ValueError(f"頂点の数が合わない: GLB {len(pos)}・元の FBX {len(a) // 3}・候補 {len(b) // 3}（{chara}・{cand}）")
+    return [
+        (p[0] + (b[i * 3] - a[i * 3]) * 0.01, p[1] + (b[i * 3 + 1] - a[i * 3 + 1]) * 0.01, p[2] + (b[i * 3 + 2] - a[i * 3 + 2]) * 0.01)
+        for i, p in enumerate(pos)
+    ]
+
+
 def job(args):
     label, chara, cand, view, outdir, index = args
     pos, uv, idx, blob = rg.load(glb_of(chara))
     if cand:
-        a, b = vertices(f"{BASE}/{chara}/{RIG_FBX}"), vertices(f"{BASE}/{cand}")
-        pos = [
-            (p[0] + (b[i * 3] - a[i * 3]) * 0.01, p[1] + (b[i * 3 + 1] - a[i * 3 + 1]) * 0.01, p[2] + (b[i * 3 + 2] - a[i * 3 + 2]) * 0.01)
-            for i, p in enumerate(pos)
-        ]
+        pos = ateru(pos, chara, cand)
     ys = [p[1] for p in pos]
     y0, k = min(ys), 5.0 / (max(ys) - min(ys))
     pts = [(p[0] * k, (p[1] - y0) * k, p[2] * k) for p in pos]
