@@ -801,6 +801,17 @@ function Dankai.kaeMachiOf(machi: string?, mae: Kae?, ima: Kae?): string?
 	return if machi == ima.bun then machi else nil
 end
 
+-- 次の見直しで「前に差し替えていた目標」（kaeOtoOf・kaeMachiOf の mae）として覚えておくもの（#314）。mae は今覚えている
+-- 目標、ima は今差し替えた目標（差し替えていなければ nil）、sento は戦闘のフェーズの間か。戦闘のフェーズの外（途中の
+-- イベントシーンなど）は差し替えを止めているだけなので、前の目標を覚えたままにする（戻った時に同じ文なら、段の指示と
+-- 同じく鳴らし直さない）。戦闘のフェーズの間に差し替えが終わったら忘れる
+function Dankai.kaeMaeOf(mae: Kae?, ima: Kae?, sento: boolean): Kae?
+	if ima then
+		return ima
+	end
+	return if sento then nil else mae
+end
+
 -- 順番の来た合図（KAE_MOKUHYO）で鳴らす文（#314）。kae は合図の Attribute（KAE_ATTRIBUTE）の値、mokuhyo は今の目標の文の
 -- Attribute（MOKUHYO_ATTRIBUTE）の値。合図の文が今の目標の文と同じなら、その文。違う（待っている間に元の目標へ戻った・
 -- 別の文へ替わった）か空なら nil（鳴らさない）

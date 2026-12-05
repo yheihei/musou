@@ -229,13 +229,15 @@ local function publish()
 		end
 		local ima: Dankai.Kae = { bun = bun, shurui = shurui, taisho = torikaesu }
 		kae.machi = Dankai.kaeMachiOf(kae.machi, kae.mae, ima)
-		kae.mae = ima
+		kae.mae = Dankai.kaeMaeOf(kae.mae, ima, true)
 		modoshiMachi = false
 		return
 	end
-	-- 元の目標へ戻った。待っている合図は送らず、遅れて順番の来る合図も鳴らさない（合図の Attribute を空にする。#314）
+	-- 元の目標へ戻った。待っている合図は送らず、遅れて順番の来る合図も鳴らさない（合図の Attribute を空にする。#314）。
+	-- 戦闘のフェーズの外（途中のイベントシーンなど）で差し替えを止めている間は、前の目標を覚えたままにする（戻った時に
+	-- 同じ文なら鳴らし直さない。Dankai.kaeMaeOf）。出撃が終わっていれば忘れる
 	kae.machi = Dankai.kaeMachiOf(kae.machi, kae.mae, nil)
-	kae.mae = nil
+	kae.mae = Dankai.kaeMaeOf(kae.mae, nil, current == nil or StageService.getPhase() == "Battle")
 	workspace:SetAttribute(Dankai.KAE_ATTRIBUTE, "")
 	workspace:SetAttribute(MOKUHYO_ATTRIBUTE, if dan then Serifu.textOf(dan.mokuhyo) or "" else "")
 	workspace:SetAttribute(TAISHO_ATTRIBUTE, if current then Dankai.taishoText(Dankai.taishoListOf(current)) else "")
@@ -639,6 +641,8 @@ function DankaiService.start()
 		shirase = false
 		kai += 1
 		partySize = info.partySize
+		kae.mae = nil
+		kae.machi = nil
 		kae.okutta = nil
 		kae.kaisu = 0
 		publish()

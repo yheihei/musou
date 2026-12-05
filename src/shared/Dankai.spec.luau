@@ -2146,6 +2146,44 @@ test(
 )
 
 test(
+	"戦闘のフェーズの外で差し替えを止めていた間は、戻った時に同じ文なら合図を立て直さない（#314）",
+	function()
+		local ote = kaeOf("Torikaese", "大手曲輪を取り返せ！", { "OteKuruwa" })
+		local mae: Dankai.Kae? = nil
+		local machi: string? = nil
+		local kazu = 0
+		local function minaosu(ima: Dankai.Kae?, sento: boolean)
+			machi = Dankai.kaeMachiOf(machi, mae, ima)
+			mae = Dankai.kaeMaeOf(mae, ima, sento)
+			if sento and machi then
+				kazu += 1
+				machi = nil
+			end
+		end
+		minaosu(ote, true)
+		expect(kazu).toBe(1)
+		-- 途中のイベントシーンの間は差し替えない（文は段の文へ戻る）。戻って同じ文なら、もう鳴らさない
+		minaosu(nil, false)
+		minaosu(nil, false)
+		expect(mae).toBe(ote)
+		minaosu(kaeOf("Torikaese", ote.bun, { "OteKuruwa" }), true)
+		expect(kazu).toBe(1)
+		-- イベントシーンの間に、別の拠点が取られていたら鳴らす
+		minaosu(nil, false)
+		minaosu(kaeOf("Torikaese", "大手曲輪・西曲輪を取り返せ！", { "OteKuruwa", "NishiKuruwa" }), true)
+		expect(kazu).toBe(2)
+		-- 戦闘のフェーズの間に取り返して元の目標へ戻ったら忘れる（また取られたら鳴らす）
+		minaosu(nil, true)
+		expect(mae).toBe(nil)
+		minaosu(ote, true)
+		expect(kazu).toBe(3)
+		-- 差し替えている間は、いつも今の目標を覚える
+		expect(Dankai.kaeMaeOf(nil, ote, true)).toBe(ote)
+		expect(Dankai.kaeMaeOf(nil, nil, false)).toBe(nil)
+	end
+)
+
+test(
 	"順番の来た合図は、合図の文が今の目標の文と同じ時だけ、その文で出す（#314）",
 	function()
 		local bun = "大手曲輪を取り返せ！"
