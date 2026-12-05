@@ -125,6 +125,26 @@ function DankaiService.setKyuchiProvider(provider: () -> (string?, { string }))
 	kyuchiProvider = provider
 end
 
+-- 窮地を待つ段（Dankai.luau の段の欄 kyuchiMatsu。#343）が、まだ窮地の発動を待つか（段の ID と欄の数を受ける）。KyuchiService が
+-- 渡す（判断は Kyuchi.danMatsuKa）。渡されていない・失敗した時は待たない（段を止めない）
+local kyuchiMatsuProvider: ((danId: string, kazu: number) -> boolean)? = nil
+
+function DankaiService.setKyuchiMatsuProvider(provider: (danId: string, kazu: number) -> boolean)
+	kyuchiMatsuProvider = provider
+end
+
+local function kyuchiMatsu(danId: string, kazu: number): boolean
+	local provider = kyuchiMatsuProvider
+	if not provider then
+		return false
+	end
+	local ok, matsu = pcall(provider, danId, kazu)
+	if not ok then
+		warn(`[Dankai] 段 {danId} が窮地を待つかを読めなかった: {matsu}`)
+	end
+	return ok and matsu == true
+end
+
 -- 今の段の番の間の、窮地の目標の文と対象（戦闘のフェーズの間だけ）
 local function kyuchiOf(dan: Dankai.Dan?): (string?, { string })
 	local provider = kyuchiProvider
@@ -351,7 +371,7 @@ local function hyoka(kyosei: boolean?)
 	if not current or StageService.getPhase() ~= "Battle" then
 		return
 	end
-	local kekka = if kyosei then Dankai.tobasu(current) else Dankai.susumu(current, totatsu(current))
+	local kekka = if kyosei then Dankai.tobasu(current) else Dankai.susumu(current, totatsu(current), kyuchiMatsu)
 	for _, id in kekka.sunda do
 		nokosu("Sunda", id)
 		print(`[Dankai] {current.stageId} の段 {id} が済んだ（出撃 {kai}）`)
@@ -392,6 +412,7 @@ local function registerDebugCommands()
 		"DumpDankai",
 		"",
 		"段階の目標（#159）の今の段・覚えた上忍の撃破と拠点の制圧・残りの対象（nokori）・制圧の段であといくつ落とすか（seiatsuAto）・"
+			.. "条件は済んでいて窮地の発動を待っているか（kyuchiMachi。#343）・"
 			.. "済んだ段と送った目標の記録・到達の段の拠点と各メンバーの距離を JSON で返す",
 		function()
 			local current = state
@@ -446,6 +467,11 @@ local function registerDebugCommands()
 				nokori = Dankai.nokoriOf(current),
 				-- 今の番が制圧の段のとき、あといくつ落とせば済むか（#246。数の欄のある段は nokori の数より少ない。ほかの段は出ない）
 				seiatsuAto = Dankai.seiatsuAtoOf(current),
+				-- 今の段が、条件は済んでいて、窮地の発動を待っているか（#343。段の欄 kyuchiMatsu）
+				kyuchiMachi = dan ~= nil and dan.kyuchiMatsu ~= nil and Dankai.jokenSundaKa(current) and kyuchiMatsu(
+					dan.id,
+					dan.kyuchiMatsu
+				),
 				taisho = Dankai.taishoListOf(current),
 				torikaesu = torikaesuOf(dan),
 				mokuhyoIma = workspace:GetAttribute(MOKUHYO_ATTRIBUTE),

@@ -1912,3 +1912,143 @@ test("撃破の段の残りの将だけを引く（制圧の段は空。#274）"
 	Dankai.okiru(iga3, "KariOto")
 	expect(Dankai.nokoriJoninOf(iga3)).toEqual({ "KariUka" })
 end)
+
+-- 窮地を待つ段（段の欄 kyuchiMatsu。#343）
+
+test(
+	"窮地を待つ段（#343）: 数を書いた段は、条件を満たしても、待つ間は済まない。欄の無い段は聞かれず、今までどおり進む。窓口の tobasu は待たない",
+	function()
+		local saved = Dankai.definitions[MIHON_ID]
+		local teigi = table.clone(MIHON)
+		teigi.dan = table.clone(MIHON.dan)
+		teigi.dan[2] = table.clone(MIHON.dan[2])
+		teigi.dan[2].kyuchiMatsu = 2
+		Dankai.definitions[MIHON_ID] = teigi
+		local ok, err = pcall(function()
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			local kikareta: { string } = {}
+			local matsuIma = true
+			local function matsu(danId: string, kazu: number): boolean
+				table.insert(kikareta, `{danId}:{kazu}`)
+				return matsuIma
+			end
+			-- 2 段の条件を、番の前に済ませておく（先に倒した）
+			Dankai.okiru(state, "KariSakuya")
+			expect(Dankai.susumu(state, false, matsu).sunda).toEqual({})
+			-- 1 段は欄が無いので聞かれない
+			expect(kikareta).toEqual({})
+			Dankai.okiru(state, "KariKohaku")
+			-- 1 段が済み、2 段は条件が済んでいても待つ（番が来た段として、目標の指示は出す）
+			local kekka = Dankai.susumu(state, false, matsu)
+			expect(kekka.sunda).toEqual({ "Shurai" })
+			expect((kekka.tsugi :: Dankai.Dan).id).toBe("Kyushutsu")
+			expect(kikareta).toEqual({ "Kyushutsu:2" })
+			expect(Dankai.jokenSundaKa(state)).toBe(true)
+			expect((Dankai.imaOf(state) :: Dankai.Dan).id).toBe("Kyushutsu")
+			-- 何度見ても、待つ間は済まない
+			expect(Dankai.susumu(state, false, matsu).sunda).toEqual({})
+			-- 待たなくなったら済む
+			matsuIma = false
+			kekka = Dankai.susumu(state, false, matsu)
+			expect(kekka.sunda).toEqual({ "Kyushutsu" })
+			expect((Dankai.imaOf(state) :: Dankai.Dan).id).toBe("Dasshutsu")
+			-- 待たせる関数を渡さない呼び方（今までの呼び方）は待たない
+			local betsu = Dankai.new(MIHON_ID) :: Dankai.State
+			Dankai.okiru(betsu, "KariKohaku")
+			Dankai.okiru(betsu, "KariSakuya")
+			expect(Dankai.susumu(betsu, false).sunda).toEqual({ "Shurai", "Kyushutsu" })
+			-- 条件が済んでいない段は、聞かずに止まる
+			local mada = Dankai.new(MIHON_ID) :: Dankai.State
+			Dankai.okiru(mada, "KariKohaku")
+			kikareta = {}
+			matsuIma = false
+			expect(Dankai.susumu(mada, false, matsu).sunda).toEqual({ "Shurai" })
+			expect(kikareta).toEqual({})
+			expect(Dankai.jokenSundaKa(mada)).toBe(false)
+			-- 窓口の tobasu は、待つ段も 1 つ進める
+			local mado = Dankai.new(MIHON_ID) :: Dankai.State
+			Dankai.tobasu(mado)
+			expect(Dankai.tobasu(mado).sunda).toEqual({ "Kyushutsu" })
+		end)
+		Dankai.definitions[MIHON_ID] = saved
+		assert(ok, err)
+	end
+)
+
+test(
+	"窮地を待つ段の数と、罠の主の部隊の誤りを弾く（#343）。伊賀3 の罠の主（おえんの部隊）は、段の効果で出さない待つ部隊として通る",
+	function()
+		local saved = Dankai.definitions.Iga3
+		local function kensa(kaeru: (teigi: Dankai.Teigi) -> ()): { string }
+			local teigi = table.clone(saved)
+			teigi.dan = table.clone(saved.dan)
+			for index, dan in teigi.dan do
+				teigi.dan[index] = table.clone(dan)
+			end
+			teigi.kyuchi = table.clone(saved.kyuchi :: { Dankai.Kyuchi })
+			kaeru(teigi)
+			Dankai.definitions.Iga3 = teigi
+			local ok, kekka = pcall(function()
+				return Dankai.check(
+					joninOf,
+					kyotenOf,
+					function(id)
+						return Serifu.textOf(id) ~= nil
+					end,
+					Shohai.isVictory,
+					monOf,
+					machiOf,
+					function(id)
+						return Characters.get(id) ~= nil
+					end,
+					shuryoOf,
+					Haichi.mochikomiOf
+				)
+			end)
+			Dankai.definitions.Iga3 = saved
+			assert(ok, kekka)
+			return kekka
+		end
+		local function danOf(teigi: Dankai.Teigi, id: string): Dankai.Dan
+			for _, dan in teigi.dan do
+				if dan.id == id then
+					return dan
+				end
+			end
+			error(`段 {id} が無い`)
+		end
+		expect(kensa(function() end)).toEqual({})
+		-- 数は 1 以上の整数で、その段の窮地の行の数（奥曲輪は 3）以下
+		for _, kazu in { 2, 3 } do
+			expect(kensa(function(teigi)
+				danOf(teigi, "Okukuruwa").kyuchiMatsu = kazu
+			end)).toEqual({})
+		end
+		for _, kazu in { 0, 1.5, 4 } do
+			expect(kensa(function(teigi)
+				danOf(teigi, "Okukuruwa").kyuchiMatsu = kazu
+			end)).toEqual({
+				`Iga3 の段 Okukuruwa の kyuchiMatsu {kazu} は、1 以上でその段の窮地の行の数（3）以下の整数にする`,
+			})
+		end
+		-- 窮地の行の無い段には書けない
+		expect(kensa(function(teigi)
+			danOf(teigi, "Sannomaru").kyuchiMatsu = 1
+		end)).toEqual({
+			"Iga3 の段 Sannomaru の kyuchiMatsu 1 は、1 以上でその段の窮地の行の数（0）以下の整数にする",
+		})
+		-- 罠の主の部隊を段の効果でも出すと弾く
+		expect(kensa(function(teigi)
+			local dan = danOf(teigi, "Sannomaru")
+			dan.koka = { { shurui = "Shutsugen", butai = { "TekiOen" } } }
+		end)).toEqual({ "Iga3 の窮地 OenNishi の罠の主 TekiOen を段 Sannomaru でも出す" })
+		-- 罠の主を外すと、おえんの部隊を出す段が無くなる（待つ部隊は、どこかで必ず出す）
+		expect(kensa(function(teigi)
+			local rows = teigi.kyuchi :: { Dankai.Kyuchi }
+			for index, row in rows do
+				rows[index] = table.clone(row)
+				rows[index].nushi = nil
+			end
+		end)).toEqual({ "Iga3 の待つ部隊 TekiOen を出す段が無い" })
+	end
+)

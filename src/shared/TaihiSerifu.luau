@@ -335,6 +335,9 @@ local KUMI_OF: { [string]: string } = {
 	-- 窮地（#339）の伏兵の頭は名の無い甲賀の上忍の組
 	KariKakomi1 = "Koga",
 	KariKakomi2 = "Koga",
+	KariKakomi3 = "Koga",
+	KariKakomi4 = "Koga",
+	KariKakomi5 = "Koga",
 	KariRei = "Iga",
 	KariYui = "Iga",
 	KariAnne = "Iga",

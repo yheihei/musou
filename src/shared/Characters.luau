@@ -516,8 +516,9 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "兎",
 	},
-	-- おえん（#270 の PM判断 2026-12-04 13:20。体は #250 で 2026-12-04 に自分の型紙にした）。大手曲輪の奥で、生きている間は伊賀3 の
-	-- 敵の罠を掛け直す（Wana.luau）
+	-- おえん（#270 の PM判断 2026-12-04 13:20。体は #250 で 2026-12-04 に自分の型紙にした）。伊賀3 の 5 段の奥曲輪の大伏兵の
+	-- 罠の主（#343。Dankai.luau の窮地の行の nushi。大伏兵が発動した時に中の櫓台に出て、倒すと囲まれている将が全員自由に
+	-- なる）。前は大手曲輪の奥で、生きている間は敵の罠を掛け直した（Wana.luau。#342 で外した）
 	KariOen = {
 		id = "KariOen",
 		displayName = "おえん",
@@ -609,6 +610,36 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "火",
+	},
+	-- 奥曲輪の大伏兵（#343。おえんの糸）で、3 つの戦線の将を 1 人ずつ囲む伏兵の頭（名の無い甲賀の上忍。上の 2 人と同じ扱い）。
+	-- 同じ戦場に 3 人出るので名前と頭文字を分ける（名前は 3 字まで。会話の枠の名前の幅 KaiwaWaku.spec）。おえんを倒すと、
+	-- 囲んでいる頭は幻として消える（Kyuchi.luau の罠の主）
+	KariKakomi3 = {
+		id = "KariKakomi3",
+		displayName = "西糸頭",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "西",
+	},
+	KariKakomi4 = {
+		id = "KariKakomi4",
+		displayName = "中糸頭",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "中",
+	},
+	KariKakomi5 = {
+		id = "KariKakomi5",
+		displayName = "東糸頭",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "東",
 	},
 }
 

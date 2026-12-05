@@ -18,12 +18,18 @@
 --   GeninKotaiService で、ここは付けて外すだけ（救えた・倒された・消えたで外す。部隊が無くなれば ButaiService が忘れる）
 -- - 囲んでいる間（Heri）: 将の体力を減らす（JoninService.setHealth。名札は Sonota:Kyuchi）。0 になれば今ある撃破の流れ
 --   （一時退避か最終離脱）へそのまま入る。目標の文「{名前}を救え！」と対象（伏兵の頭 = 目標の光とミニマップの輪）は、
---   DankaiService へ渡す（setKyuchiProvider。何人かは 1 本にまとめる）
+--   DankaiService へ渡す（setKyuchiProvider。何人かは 1 本にまとめる）。囲んでいる行に罠の主（#343）がいて戦場に出て
+--   いれば、主も対象に足す（主を倒しても救える）
 -- - 救えた（Tasuketa）: 将と部隊を放し、味方軍の士気を上げ、将のお礼の台詞を 1 本送る。囲む兵が尽きて頭が残った時は、
 --   頭は部隊を失った敵の上忍としてそのまま残る（共通の決まり）
 -- - 救えなかった（Utareta）: 知らせ「{名前}が討たれた…」を送り（同じ撃破の「一時退避」の札は出さない。
 --   GundanService.taihiFudaNashi。伏兵の減りで倒れる時は、体力を 0 にする直前に送って、撤退の札と本人の台詞より前に並べる）、味方軍の士気を下げ、敵軍の士気を上げる（将が倒れた時の共通の上下に足して、合計が
 --   組の値になる量）。伏兵は敵の部隊として残り、配置の方針（担当の拠点の防衛）へ戻る
+-- - 罠の主（行の欄 nushi。#343）: この主を持つ行が最初に発動した時（予兆）に、主の部隊を率いる上忍と一緒に配置の拠点へ出す
+--   （出す順は段の効果 Shutsugen と同じ）。主の上忍が倒されたら、Kyuchi.susumeru が囲まれている将を救えた（理由 Nushi）で
+--   返すので、囲んでいた伏兵の頭を幻として消し（JoninService.kesu。残りの兵は、頭を倒した時と同じ印で敗走する）、
+--   ほかの救えたと同じに将を放して士気を上げ、お礼の台詞を送る。主ごと・ステージごとの分岐は無い
+-- - 窮地を待つ段（段の欄 kyuchiMatsu。#343）: 段がまだ窮地の発動を待つかを DankaiService へ渡す（setKyuchiMatsuProvider）
 -- - 伏兵の頭の現れの演出は、将の見た目の欄として JoninService へ渡す（addMitameProvider。強敵と同じ道）
 --
 -- 窓口
@@ -73,6 +79,9 @@ local kashiraOf: { [string]: string } = {}
 local dashita: { [string]: boolean } = {}
 -- 「討たれた」の知らせを、体力を 0 にする直前にもう送った将（キャラクター ID → true。倒れた後の見回りで重ねない）
 local utaretaZumi: { [string]: boolean } = {}
+-- 罠の主（行の欄 nushi。#343）の部隊 ID → 率いる上忍のキャラクター ID（配置から）と、戦場に出した主（部隊 ID → true）
+local nushiJonin: { [string]: string } = {}
+local nushiDashita: { [string]: boolean } = {}
 local kiroku: { Kiroku } = {}
 
 local function round(value: number): number
@@ -92,6 +101,8 @@ local function clear()
 	table.clear(kashiraOf)
 	table.clear(dashita)
 	table.clear(utaretaZumi)
+	table.clear(nushiJonin)
+	table.clear(nushiDashita)
 	table.clear(kiroku)
 end
 
@@ -139,9 +150,44 @@ local function fukuheiOf(teigi: Dankai.Kyuchi): Kyuchi.Fukuhei
 	}
 end
 
+-- 戦場に出した罠の主の部隊 ID → 主の上忍が倒されたか（倒された主だけ。#343）
+local function nushiTaoretaOf(): { [string]: boolean }
+	local taoreta: { [string]: boolean } = {}
+	for butaiId in nushiDashita do
+		local joninId = nushiJonin[butaiId]
+		local jonin = if joninId then JoninService.get(joninId) else nil
+		if not jonin or Jonin.isDefeated(jonin) then
+			taoreta[butaiId] = true
+		end
+	end
+	return taoreta
+end
+
+-- 行 teigi の罠の主（#343）を、まだ出していなければ戦場に出す（率いる上忍と一緒に配置の拠点へ。段の効果 Shutsugen と同じ順）
+local function dasuNushi(teigi: Dankai.Kyuchi)
+	local nushi = teigi.nushi
+	if not nushi or nushiDashita[nushi] then
+		return
+	end
+	local butai = ButaiService.dasuMachi(nushi)
+	if not butai then
+		nokosu("NushiShippai", nushi)
+		warn(`[Kyuchi] {teigi.id}: 罠の主の部隊 {nushi} を出せなかった`)
+		return
+	end
+	nushiDashita[nushi] = true
+	GundanService.dasuMachi(nushi, partySize)
+	if butai.jonin then
+		JoninService.tochaku(butai.jonin)
+	end
+	nokosu("Nushi", `{teigi.id}:{nushi}`)
+	print(`[Kyuchi] {teigi.id}: 罠の主 {nushi} が出た`)
+end
+
 -- 予兆。将の周りに現れの演出を並べ、将の部隊をその場に止める
 local function yocho(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi)
 	local ichi = d.ichi :: Kyuchi.Point
+	dasuNushi(teigi)
 	-- 部隊は今の位置に止める（将の位置へ寄せない）
 	local butai = if d.butai then ButaiService.get(d.butai) else nil
 	if butai then
@@ -296,6 +342,14 @@ local function okosu(current: Kyuchi.State, list: { Kyuchi.Dekigoto })
 				JoninService.setHealth(d.sho, ato, nil, MOTO)
 			end
 		elseif d.shurui == "Tasuketa" then
+			if d.riyu == "Nushi" then
+				-- 罠の主が倒されて自由になった（#343）。囲んでいた伏兵の頭は幻として消す（撃破に数えない）。頭を失った伏兵は、
+				-- 囲む時に付けた印（頭を倒したら敗走）で敗走する
+				local kashira = kashiraOf[teigi.id]
+				if kashira and JoninService.kesu(kashira) then
+					nokosu("KashiraKieru", kashira)
+				end
+			end
 			tasuketa(d, teigi, wana)
 		elseif d.shurui == "Utareta" then
 			utareta(d, teigi, wana)
@@ -345,6 +399,7 @@ local function nyuryokuOf(current: Kyuchi.State, dt: number): Kyuchi.Nyuryoku
 		sho = shoList(),
 		chushin = chushin,
 		fukuhei = fukuhei,
+		nushiTaoreta = nushiTaoretaOf(),
 	}
 end
 
@@ -371,6 +426,9 @@ local function onStarted(info: StageService.StartInfo)
 			if butai.id == wana.teigi.fukuhei and butai.jonin then
 				kashiraOf[wana.teigi.id] = butai.jonin
 			end
+			if butai.id == wana.teigi.nushi and butai.jonin then
+				nushiJonin[butai.id] = butai.jonin
+			end
 		end
 	end
 end
@@ -383,6 +441,8 @@ local function mokuhyoOf(): (string?, { string })
 	end
 	local names: { string } = {}
 	local taisho: { string } = {}
+	-- 囲んでいる行の罠の主（#343。倒すと囲まれている将が全員自由になる）。戦場に出ていて倒れていなければ、主も対象にする
+	local nushiTaisho: { string } = {}
 	for _, wana in Kyuchi.kakomiListOf(current) do
 		local jonin = if wana.sho then JoninService.get(wana.sho) else nil
 		if jonin and not Jonin.isDefeated(jonin) then
@@ -391,7 +451,16 @@ local function mokuhyoOf(): (string?, { string })
 			if kashira then
 				table.insert(taisho, kashira)
 			end
+			local nushi = wana.teigi.nushi
+			local nushiId = if nushi and nushiDashita[nushi] then nushiJonin[nushi] else nil
+			local nushiSho = if nushiId then JoninService.get(nushiId) else nil
+			if nushiId and nushiSho and not Jonin.isDefeated(nushiSho) and not table.find(nushiTaisho, nushiId) then
+				table.insert(nushiTaisho, nushiId)
+			end
 		end
+	end
+	for _, id in nushiTaisho do
+		table.insert(taisho, id)
 	end
 	return Kyuchi.mokuhyoTextOf(names), taisho
 end
@@ -406,7 +475,8 @@ local function registerDebugCommands()
 			.. "伏兵の部隊 fukuhei と兵数 hei・出た時 hei0・頭 kashira と生きているか ikiteru・囲んでいる間に伏兵の部隊へ"
 			.. "付けている欄（輪の席の数 wa と半径 waHankei・枠の優先 saki。#356。席の個体は DumpNarabi）・地域の中心と大きさ・"
 			.. "今地域の中にいる相手 naka と、今の段 ima・同時の数 doji・両軍の士気 shiki・目標を替えているか mokuhyoKae・"
-			.. "目標の対象 taisho・記録 kiroku を JSON で返す",
+			.. "目標の対象 taisho・記録 kiroku と、罠の主（#343。行の nushi）ごとの部隊 butai・上忍 jonin・戦場に出たか deta・"
+			.. "倒されたか taoreta を JSON で返す",
 		function()
 			local current = state
 			local now = os.clock()
@@ -436,6 +506,7 @@ local function registerDebugCommands()
 					jotai = wana.jotai,
 					dan = teigi.dan,
 					mitame = teigi.mitame,
+					nushi = teigi.nushi,
 					sho = wana.sho,
 					butai = wana.butai,
 					yocho = byoOf(wana.yochoAt),
@@ -464,7 +535,18 @@ local function registerDebugCommands()
 				})
 			end
 			local bun, taisho = mokuhyoOf()
+			local taoreta = nushiTaoretaOf()
+			local nushiList = {}
+			for _, butaiId in if current then Kyuchi.nushiListOf(current) else {} do
+				table.insert(nushiList, {
+					butai = butaiId,
+					jonin = nushiJonin[butaiId],
+					deta = nushiDashita[butaiId] == true,
+					taoreta = taoreta[butaiId] == true,
+				})
+			end
 			return HttpService:JSONEncode({
+				nushi = nushiList,
 				stage = if current then current.stageId else nil,
 				ima = DankaiService.imaOf(),
 				doji = if current then Kyuchi.dojiOf(current) else 0,
@@ -528,6 +610,11 @@ function KyuchiService.start()
 		return nil
 	end)
 	DankaiService.setKyuchiProvider(mokuhyoOf)
+	-- 窮地を待つ段（#343）が、まだ窮地の発動を待つか
+	DankaiService.setKyuchiMatsuProvider(function(danId: string, kazu: number): boolean
+		local current = state
+		return current ~= nil and Kyuchi.danMatsuKa(current, danId, kazu, shoList(), nushiTaoretaOf())
+	end)
 	StageService.started:Connect(onStarted)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then

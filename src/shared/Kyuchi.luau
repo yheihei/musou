@@ -20,6 +20,13 @@
 --   地域に入ったのが早い行から発動する（同じ時刻なら表の順）。欄の無い行は今までどおり重ねる
 -- - 囲む相手の決め方 Saisho: 仕掛かっている間に最初に地域に入った将。同じ見回りで入った将どうしは、行の kouho の順、
 --   その次にキャラクター ID の順
+-- - 罠の主（行の欄 nushi。#343 の本人の依頼 2026-12-05「そこで伏兵とか発動して皆が窮地に陥ってほしい」の、奥曲輪の大伏兵）:
+--   伏兵を操る敵の将の率いる待つ部隊。この主を持つ行のどれかが最初に発動した時（予兆）に、主が戦場に出る（動かす側）。主の
+--   上忍が倒されると、この主を持つ行で囲まれている将は全員自由になる（救えた。理由 Nushi。士気と台詞は、ほかの救えたと同じで
+--   1 人ごと）。予兆の間の行は囲まずに消え、まだ発動していない行も消える（理由 NushiNashi。主のいない伏兵は出ない）。
+--   欄の無い行は今までどおり
+-- - 窮地を待つ段（段の欄 kyuchiMatsu。Dankai.luau）: その段の窮地が欄の数だけ発動する（予兆に入る）まで、段は条件を満たしても
+--   済まない（danMatsuKa）。待っている行に、囲める将（行の相手で、生きて部隊を率いている将）が 1 人も残っていなければ待たない
 -- - 囲んでいる間の見え方（#356）: 囲む部隊に、部隊の省ける欄を 2 つ付けるだけ（個体の並び方 = 囲まれた将を中心にした輪
 --   narabiOf、枠の優先 = 輪の数までは先に出す wakuSakiOf）。個体を出すのは GeninKotaiService で、窮地の分岐は持たない。
 --   救えた・倒された・消えたで外す
@@ -36,8 +43,9 @@ export type Point = { x: number, z: number }
 -- 罠の様子。待ち（仕掛かる前と仕掛かっている間）・予兆・囲んでいる・救えた・救えなかった・消えた
 export type Jotai = "Machi" | "Yocho" | "Kakomi" | "Tasuketa" | "Utareta" | "Kieta"
 
--- 終わった理由。伏兵の頭が倒れた・囲む兵が尽きた・将が倒された・来ないまま段が進んだ・伏兵を出せなかった
-export type Riyu = "Kashira" | "Zenmetsu" | "Utareta" | "DanOwari" | "FukuheiNashi"
+-- 終わった理由。伏兵の頭が倒れた・囲む兵が尽きた・将が倒された・来ないまま段が進んだ・伏兵を出せなかった・
+-- 罠の主が倒されて自由になった（#343）・発動する前（予兆の間も）に罠の主が倒された
+export type Riyu = "Kashira" | "Zenmetsu" | "Utareta" | "DanOwari" | "FukuheiNashi" | "Nushi" | "NushiNashi"
 
 export type Wana = {
 	teigi: Dankai.Kyuchi,
@@ -91,6 +99,8 @@ export type Nyuryoku = {
 	chushin: { [string]: Point },
 	-- 罠の ID → 出ている伏兵。出していない罠は入れない
 	fukuhei: { [string]: Fukuhei },
+	-- 罠の主の部隊 ID → 主の上忍が倒されたか（#343。戦場に出た後に倒された主だけを入れる。省くと誰も倒されていない）
+	nushiTaoreta: { [string]: boolean }?,
 }
 
 export type Shurui = "Yocho" | "Modosu" | "Kakomu" | "Heri" | "Tasuketa" | "Utareta" | "Kieta"
@@ -118,6 +128,12 @@ local Kyuchi = {}
 Kyuchi.OREI = {
 	KariRei = { hyojo = "Yorokobi", id = "KyuchiOreiRei" },
 	KariShion = { hyojo = "Yorokobi", id = "KyuchiOreiShion" },
+	-- 奥曲輪の大伏兵（#343）で囲まれる、3 つの戦線の残りの将
+	Karma = { hyojo = "Tsujo", id = "KyuchiOreiKarma" },
+	KariYui = { hyojo = "Yorokobi", id = "KyuchiOreiYui" },
+	Atoza = { hyojo = "Tsujo", id = "KyuchiOreiAtoza" },
+	Aun = { hyojo = "Yorokobi", id = "KyuchiOreiAun" },
+	KariAnne = { hyojo = "Yorokobi", id = "KyuchiOreiAnne" },
 } :: { [string]: { hyojo: RemoteSchema.Hyojo, id: string } }
 
 function Kyuchi.oreiOf(joninId: string): { hyojo: RemoteSchema.Hyojo, id: string }?
@@ -242,6 +258,13 @@ function Kyuchi.heriOf(
 	return ryo, gokei - ryo
 end
 
+-- 罠 wana の主（行の欄 nushi）が倒されているか。欄の無い行は false
+local function nushiTaoretaKa(wana: Wana, input: { nushiTaoreta: { [string]: boolean }? }): boolean
+	local nushi = wana.teigi.nushi
+	local taoreta = input.nushiTaoreta
+	return nushi ~= nil and taoreta ~= nil and taoreta[nushi] == true
+end
+
 local function shoOf(list: { Sho }, id: string?): Sho?
 	for _, sho in list do
 		if sho.id == id then
@@ -325,6 +348,10 @@ function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Deki
 				wana.jotai = "Machi"
 				wana.sho, wana.butai, wana.ichi, wana.yochoAt = nil, nil, nil, nil
 				table.clear(wana.haitta)
+			elseif nushiTaoretaKa(wana, input) then
+				-- 予兆の間に罠の主が倒された。囲まずに消える（止めた部隊は放す）
+				table.insert(dekigoto, { shurui = "Modosu", wana = id, sho = wana.sho, butai = wana.butai })
+				table.insert(dekigoto, owaru(wana, "Kieta", "NushiNashi", now))
 			elseif now - (wana.yochoAt :: number) >= p.YochoByo then
 				wana.jotai = "Kakomi"
 				wana.kakomiAt = now
@@ -341,6 +368,9 @@ function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Deki
 			local fukuhei = input.fukuhei[id]
 			if not sho then
 				table.insert(dekigoto, owaru(wana, "Utareta", "Utareta", now))
+			elseif nushiTaoretaKa(wana, input) then
+				-- 罠の主が倒された。囲まれている将は自由になる（#343）
+				table.insert(dekigoto, owaru(wana, "Tasuketa", "Nushi", now))
 			elseif not fukuhei then
 				-- 出した伏兵が 1 度も見えないまま無い = 出せなかった。見えた後に無い = 尽きた
 				if wana.hajimeHeisu == nil then
@@ -376,6 +406,11 @@ function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Deki
 			continue
 		end
 		local jun = state.danJun[wana.teigi.dan]
+		if nushiTaoretaKa(wana, input) then
+			-- 発動する前に罠の主が倒された（主のいない伏兵は出ない）
+			table.insert(dekigoto, owaru(wana, "Kieta", "NushiNashi", now))
+			continue
+		end
 		if input.zenbuSunda or (imaJun ~= nil and jun ~= nil and imaJun > jun) then
 			-- 味方の将が来ないまま段が進んだ
 			table.insert(dekigoto, owaru(wana, "Kieta", "DanOwari", now))
@@ -414,6 +449,58 @@ function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Deki
 		)
 	end
 	return dekigoto
+end
+
+-- 罠が発動したか（予兆に入ったことがある。予兆の間に将が倒れて待ちへ戻った罠と、発動する前に消えた罠は数えない）
+function Kyuchi.hatsudoKa(wana: Wana): boolean
+	return wana.jotai == "Yocho" or wana.jotai == "Kakomi" or wana.jotai == "Tasuketa" or wana.jotai == "Utareta"
+end
+
+-- 窮地を待つ段（Dankai.luau の段の欄 kyuchiMatsu。#343）が、まだ窮地の発動を待つか。段 danId の罠が kazu 個発動していれば
+-- 待たない。足りなくても、待っている罠（主が倒されていない行）に、囲める将（行の相手で、生きて兵のいる部隊を率いている将。
+-- shoList は見回りの入力と同じ並び）が 1 人も残っていなければ待たない（進まなくなる形にしない）
+function Kyuchi.danMatsuKa(
+	state: State,
+	danId: string,
+	kazu: number,
+	shoList: { Sho },
+	nushiTaoreta: { [string]: boolean }?
+): boolean
+	local hatsudo = 0
+	local dekiru = false
+	for _, wana in state.list do
+		if wana.teigi.dan ~= danId then
+			continue
+		end
+		if Kyuchi.hatsudoKa(wana) then
+			hatsudo += 1
+		elseif wana.jotai == "Machi" and not nushiTaoretaKa(wana, { nushiTaoreta = nushiTaoreta }) then
+			for _, sho in shoList do
+				if
+					sho.butai ~= nil
+					and sho.heisu > 0
+					and sho.health > 0
+					and Kyuchi.kouhoJunOf(wana.teigi, sho.id) ~= nil
+				then
+					dekiru = true
+					break
+				end
+			end
+		end
+	end
+	return hatsudo < kazu and dekiru
+end
+
+-- ステージの罠の主の部隊 ID（行の欄 nushi。表の順。同じ主は 1 回）
+function Kyuchi.nushiListOf(state: State): { string }
+	local list: { string } = {}
+	for _, wana in state.list do
+		local nushi = wana.teigi.nushi
+		if nushi and not table.find(list, nushi) then
+			table.insert(list, nushi)
+		end
+	end
+	return list
 end
 
 -- 待っている罠 id を、段と地域を見ずに将 sho で発動させる（窓口の OkosuKyuchi。確認用）。予兆から先は見回りと同じ。
@@ -558,6 +645,15 @@ function Kyuchi.kensa(
 			table.insert(mondai, `窮地 {id} の伏兵 {teigi.fukuhei} は {fukuhei[teigi.fukuhei]} も使う`)
 		end
 		fukuhei[teigi.fukuhei] = id
+		-- 罠の主（#343）は、将の率いる待つ部隊で、兵数がある（何行でも同じ主を書ける。伏兵の頭の部隊とは別の部隊）
+		local nushi = teigi.nushi
+		if nushi ~= nil then
+			if machi[nushi] == nil then
+				table.insert(mondai, `窮地 {id} の罠の主 {nushi} が、将の率いる待つ部隊に無い`)
+			elseif (heisuOf(nushi) or 0) <= 0 then
+				table.insert(mondai, `窮地 {id} の罠の主 {nushi} の兵数が Butai 節の Heisu に無い`)
+			end
+		end
 		if teigi.aite.kimekata ~= "Saisho" then
 			table.insert(mondai, `窮地 {id} の相手の決め方 {tostring(teigi.aite.kimekata)} は無い`)
 		end
@@ -588,6 +684,15 @@ function Kyuchi.kensa(
 			table.insert(
 				mondai,
 				`窮地 {id} の mitame {teigi.mitame} の演出 {araware} は Aura 節の Araware に無い`
+			)
+		end
+	end
+	for _, teigi in list do
+		local nushi = teigi.nushi
+		if nushi ~= nil and fukuhei[nushi] then
+			table.insert(
+				mondai,
+				`窮地 {teigi.id} の罠の主 {nushi} は、窮地 {fukuhei[nushi]} の伏兵の部隊`
 			)
 		end
 	end

@@ -382,7 +382,7 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 令・結・餡音・紫苑は、このステージでは付いてくる人物でなく味方軍の部隊を率いる上忍なので（`Haichi.luau` の Iga3 の `butai`）、ミニマップに `initial` の令・結・餡・紫が出る。表示名の行は上の伊賀2の新しい配置の灰箱にあるので、頭文字の4行だけを足した。
 英名の Oto・Uka・Oen は、NINJAMCP の #006・#015・#036 を 2026-12-04 に `list_characters`（甲賀）で照合した（#036 の英名は小文字の oen で、名前なので頭を大文字にした）。Ganzi・Sakuya・Kohaku は上の表と同じである。
 門番の Guard、拠点の名前の英訳案（曲輪と丸の Bailey、陣の Camp、沢の Creek）は開発の仮訳である（PM判断は受けていない）。
-英語の頭文字は、このステージに出る上忍と首領の18人（味方軍のハヤテ H・カルマ K・アトザ T・アウン U・令 R・結 Y・餡音 A・紫苑 S と、敵軍の10人）で重ならないように置いた。英語の頭の1字が重なる人（於兎とおえん、宇迦とアウン、咲耶と紫苑、狐白とカルマ。搦手番は Rear にすると令と重なる）は、日本語の `initial` の意味か名前の別の字にした。
+英語の頭文字は、このステージに出る上忍と首領の18人（味方軍のハヤテ H・カルマ K・アトザ T・アウン U・令 R・結 Y・餡音 A・紫苑 S と、敵軍の10人）で重ならないように置いた。英語の頭の1字が重なる人（於兎とおえん、宇迦とアウン、咲耶と紫苑、狐白とカルマ。搦手番は Rear にすると令と重なる）は、日本語の `initial` の意味か名前の別の字にした。#343 で足した奥曲輪の大伏兵の頭 3 人（西糸頭・中糸頭・東糸頭）は、この 18 人に入れておらず、英語の頭文字を置いていない。
 出典は `4c590526` の時点の行である。コードを読んで書いた。画面では確かめていない。英語の表示は入れていない。幅は見積もっていない。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
@@ -403,7 +403,7 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 | `Character.KariSakuyaJo.Name` | キャラクターの名前（仮の役） | 咲耶 | Sakuya | なし | `src/shared/Characters.luau:501` | 訳案 | 開発確認用、東曲輪の防衛の上忍、NINJAMCP #002 |
 | `Character.KariOto.Name` | キャラクターの名前（仮の役） | 於兎 | Oto | なし | `src/shared/Characters.luau:511` | 訳案 | 開発確認用、2段の奇襲の将（西の竹林）、NINJAMCP #006（2026-12-04 に照合） |
 | `Character.KariUka.Name` | キャラクターの名前（仮の役） | 宇迦 | Uka | なし | `src/shared/Characters.luau:531` | 訳案 | 開発確認用、2段の奇襲の将（東の沢）、NINJAMCP #015（2026-12-04 に照合） |
-| `Character.KariOen.Name` | キャラクターの名前（仮の役） | おえん | Oen | なし | `src/shared/Characters.luau:522` | 訳案 | 開発確認用、大手曲輪の奥の将で、生きている間は罠を掛け直す、NINJAMCP #036（2026-12-04 に照合。英名は小文字の oen で、頭を大文字にした） |
+| `Character.KariOen.Name` | キャラクターの名前（仮の役） | おえん | Oen | なし | `src/shared/Characters.luau:522` | 訳案 | 開発確認用、5段の奥曲輪の大伏兵の罠の主（#343。前は大手曲輪の奥の将で、生きている間は罠を掛け直した）、NINJAMCP #036（2026-12-04 に照合。英名は小文字の oen で、頭を大文字にした） |
 | `Character.KariKogaBan1.Name` | キャラクターの名前（仮の役） | 搦手番 | Back Gate Guard | なし | `src/shared/Characters.luau:540` | 訳案 | 開発確認用、3段の搦手門の前の将（投石機を壊しに来る）、固有の人物でない仮の名前、Rear は頭文字が令の R と重なるので Back にした |
 | `Character.KariKogaBan2.Name` | キャラクターの名前（仮の役） | 大手番 | Front Gate Guard | なし | `src/shared/Characters.luau:549` | 訳案 | 開発確認用、3段の大手門の前の将（衝車を壊しに来る）、固有の人物でない仮の名前 |
 | `Character.KariKogaBan3.Name` | キャラクターの名前（仮の役） | 水門番 | Water Gate Guard | なし | `src/shared/Characters.luau:558` | 訳案 | 開発確認用、3段の水門の前の将（火矢台を壊しに来る）、固有の人物でない仮の名前 |
@@ -411,6 +411,9 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 | `Character.KariKohakuJo.Name` | キャラクターの名前（仮の役） | 狐白 | Kohaku | なし | `src/shared/Characters.luau:569` | 訳案 | 開発確認用、4段の倒せない強敵「狐白でない者」（約60秒で去る）、表示名は `Character.KariKohaku.Name` と同じ、NINJAMCP #003 |
 | `Character.KariKakomi1.Name` | キャラクターの名前（仮の役） | 伏兵頭 | Ambush Leader | なし | `src/shared/Characters.luau:597` | 訳案 | #339 で足した、開発確認用、2段の窮地で令を囲む於兎の伏兵の頭、固有の人物でない仮の名前、伏兵は `Hikei.Fukuhei.Name` と同じ Ambush |
 | `Character.KariKakomi2.Name` | キャラクターの名前（仮の役） | 狐火頭 | Foxfire Leader | なし | `src/shared/Characters.luau:606` | 訳案 | #339 で足した、開発確認用、2段の窮地で紫苑を囲む宇迦の伏兵の頭、固有の人物でない仮の名前、狐火は Foxfire（仮） |
+| `Character.KariKakomi3.Name` | キャラクターの名前（仮の役） | 西糸頭 | West Thread Leader | なし | `src/shared/Characters.luau` の `KariKakomi3` | 訳案 | #343 で足した、開発確認用、5段の奥曲輪の大伏兵（おえんの糸）で西の手の将を囲む伏兵の頭、固有の人物でない仮の名前、糸は Thread（仮） |
+| `Character.KariKakomi4.Name` | キャラクターの名前（仮の役） | 中糸頭 | Center Thread Leader | なし | `src/shared/Characters.luau` の `KariKakomi4` | 訳案 | #343 で足した、開発確認用、同じく大手の将を囲む伏兵の頭 |
+| `Character.KariKakomi5.Name` | キャラクターの名前（仮の役） | 東糸頭 | East Thread Leader | なし | `src/shared/Characters.luau` の `KariKakomi5` | 訳案 | #343 で足した、開発確認用、同じく東の手の将を囲む伏兵の頭 |
 | `Character.KariGanziJo.Initial` | ミニマップの頭文字 | 翁 | G | なし | `src/shared/Characters.luau:497` | 訳案 | 開発確認用、英語は Ganzi の頭の1字（このステージでは岩爺の出会いは1つ） |
 | `Character.KariSakuyaJo.Initial` | ミニマップの頭文字 | 姫 | P | なし | `src/shared/Characters.luau:507` | 訳案 | 開発確認用、S は紫苑と重なるので、姫の Princess の P |
 | `Character.KariOto.Initial` | ミニマップの頭文字 | 兎 | O | なし | `src/shared/Characters.luau:516` | 訳案 | 開発確認用、Oto の頭の1字 |
@@ -423,6 +426,9 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 | `Character.KariKohakuJo.Initial` | ミニマップの頭文字 | 偽 | X | なし | `src/shared/Characters.luau:575` | 訳案 | 開発確認用、K はカルマと重なるので、偽（正体が分からない者）の X（仮） |
 | `Character.KariKakomi1.Initial` | ミニマップの頭文字 | 伏 | L | なし | `src/shared/Characters.luau:602` | 訳案 | #339 で足した、開発確認用、Ambush の A は味方の将と重なるので Leader の L（仮。同じステージのほかの頭文字との重なりは確かめていない） |
 | `Character.KariKakomi2.Initial` | ミニマップの頭文字 | 火 | F | なし | `src/shared/Characters.luau:611` | 訳案 | #339 で足した、開発確認用、Foxfire の F（仮。大手番の `Character.KariKogaBan2.Initial` と同じ字で、2 人は別の段に出る。重なりは確かめていない） |
+| `Character.KariKakomi3.Initial` | ミニマップの頭文字 | 西 | 未定 | なし | `src/shared/Characters.luau` の `KariKakomi3` | 訳案なし | #343 で足した、開発確認用、英語の頭文字は置いていない（West の W は水門番と重なる。同じステージのほかの頭文字との重なりは確かめていない） |
+| `Character.KariKakomi4.Initial` | ミニマップの頭文字 | 中 | 未定 | なし | `src/shared/Characters.luau` の `KariKakomi4` | 訳案なし | #343 で足した、開発確認用、英語の頭文字は置いていない |
+| `Character.KariKakomi5.Initial` | ミニマップの頭文字 | 東 | 未定 | なし | `src/shared/Characters.luau` の `KariKakomi5` | 訳案なし | #343 で足した、開発確認用、英語の頭文字は置いていない（East の E はおえんと重なる） |
 | `Character.KariRei.Initial` | ミニマップの頭文字 | 令 | R | なし | `src/shared/Characters.luau:443` | 訳案 | 伊賀3では味方軍の部隊を率いる上忍なので出る（伊賀2の新しい配置の灰箱では付いてくる人物で出ない）、Rei の頭の1字 |
 | `Character.KariYui.Initial` | ミニマップの頭文字 | 結 | Y | なし | `src/shared/Characters.luau:454` | 訳案 | 上と同じ、Yui の頭の1字 |
 | `Character.KariAnne.Initial` | ミニマップの頭文字 | 餡 | A | なし | `src/shared/Characters.luau:465` | 訳案 | 上と同じ、Anne の頭の1字 |

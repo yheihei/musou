@@ -117,7 +117,7 @@ local MIHON_CHIIKI: { [string]: { x: number, z: number, sizeX: number, sizeZ: nu
 }
 
 test(
-	"伊賀3 に罠の行は無い（#342）: 火の堀・油の沢・落石・爆破罠と、東の沢の大火計地域 D1・宇迦の大火計の持ち込み・おえんの掛け直しを外した。おえんの部隊は大手曲輪に残る",
+	"伊賀3 に罠の行は無い（#342）: 火の堀・油の沢・落石・爆破罠と、東の沢の大火計地域 D1・宇迦の大火計の持ち込み・おえんの掛け直しを外した。おえんは 5 段の奥曲輪の大伏兵の主として、中の櫓台に待つ部隊（#343）",
 	function()
 		expect(Wana.get("Iga3")).toBe(nil)
 		expect(Wana.get("Iga1")).toBe(nil)
@@ -129,7 +129,8 @@ test(
 		expect(mejirushi.rakusekiChiten).toEqual({})
 		-- 宇迦は大火計を持たない（敵軍の秘計の判断が使う秘計が無い）
 		expect(Haichi.mochikomiOf("Iga3")).toEqual({})
-		-- おえんは部隊の将のまま（掛け直しだけが無い）。配置 60 × 敵軍の倍率 2（#321）
+		-- おえんは部隊の将のまま（掛け直しだけが無い）。配置 60 × 敵軍の倍率 2（#321）。前は開始時から大手曲輪の守備で、
+		-- #343 で、5 段の大伏兵が最初に発動した時に中の櫓台へ出る待つ部隊にした
 		local oen: Haichi.Butai? = nil
 		for _, butai in haichi.butai do
 			if butai.jonin == "KariOen" then
@@ -137,12 +138,13 @@ test(
 			end
 		end
 		local butai = oen :: Haichi.Butai
-		expect({ butai.id, butai.gun, butai.kyoten, butai.saikiNashi }).toEqual({
+		expect({ butai.id, butai.gun, butai.kyoten, butai.machi, butai.saikiNashi } :: { any }).toEqual({
 			"TekiOen",
 			"Tekigun",
-			"OteKuruwa",
+			"OkuNaka",
 			true,
-		})
+			true,
+		} :: { any })
 		expect(Haichi.heisuOf("Iga3", butai.id)).toBe(120)
 	end
 )

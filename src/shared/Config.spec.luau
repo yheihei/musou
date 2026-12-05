@@ -2561,6 +2561,9 @@ local SNAPSHOT = {
 				TekiNise = 40,
 				TekiKyuchi1 = 100,
 				TekiKyuchi2 = 100,
+				TekiKyuchi3 = 100,
+				TekiKyuchi4 = 100,
+				TekiKyuchi5 = 100,
 			},
 			Test = {
 				Mikata1 = 30,

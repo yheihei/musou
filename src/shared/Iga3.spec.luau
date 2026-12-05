@@ -251,10 +251,11 @@ test(
 		local state, problems = Gundan.forStage(STAGE_ID)
 		expect(problems).toEqual({})
 		expect(Gundan.shokiOf(state :: Gundan.State, "Mikatagun")).toBe((1600 - 200) * (1 + Config.Gundan.YobiheiRate))
-		-- 罠を掛け直すおえん（#270。兵 60）の軍団も数える。敵軍は開始時の兵力の倍率 2（#321。咲耶 120 → 240、おえん 60 → 120）
+		-- 敵軍は開始時の兵力の倍率 2（#321。咲耶 120 → 240）。おえん（#270。兵 60）は 5 段の奥曲輪の大伏兵で出る待つ部隊に
+		-- なったので（#343）、ほかの待つ将と同じく、出るまでは総兵力に数えない（前は開始時から大手曲輪にいて 120 + 60）
 		expect(Haichi.bairitsuOf(STAGE_ID, "Tekigun")).toBe(2)
 		expect(Haichi.bairitsuOf(STAGE_ID, "Mikatagun")).toBe(1)
-		expect(Gundan.shokiOf(state :: Gundan.State, "Tekigun")).toBe((120 + 60) * 2 * (1 + Config.Gundan.YobiheiRate))
+		expect(Gundan.shokiOf(state :: Gundan.State, "Tekigun")).toBe(120 * 2 * (1 + Config.Gundan.YobiheiRate))
 	end
 )
 

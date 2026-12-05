@@ -922,16 +922,6 @@ definitions.Iga3 = {
 		{ id = "TekiSawa", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HigashiSawa" },
 		{ id = "TekiNishi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NishiKuruwa" },
 		{ id = "TekiOte", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "OteKuruwa" },
-		-- おえん（#270）。大手曲輪の奥で守る。再起しない。前は、生きている間に敵の罠（Wana.luau）を掛け直した（#342 で罠と
-		-- 一緒に外した）
-		{
-			id = "TekiOen",
-			gun = "Tekigun",
-			jonin = "KariOen",
-			hoshin = "Boei",
-			kyoten = "OteKuruwa",
-			saikiNashi = true,
-		},
 		{ id = "TekiHigashi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HigashiKuruwa" },
 		-- 奥曲輪の守備（#340。兵は曲輪と同じ）
 		{ id = "TekiOkuNishi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "OkuNishi" },
@@ -1036,6 +1026,20 @@ definitions.Iga3 = {
 			heiki = "Seiro",
 			deruZure = { x = 0, z = -47 },
 		},
+		-- おえん（#270）。5 段（奥曲輪）の大伏兵の罠の主（#343。Dankai.luau の窮地の行の nushi）。奥曲輪の大伏兵が最初に発動した時
+		-- （味方のどれかの戦線の将が奥曲輪の範囲へ入った時）に、中の櫓台の中心に出て守る（出すのは窮地で、段の効果には
+		-- 書かない）。倒すと、その時に囲まれている将が全員自由になる。再起しない。前は開始時から大手曲輪の奥で守っていた
+		-- （4 段の三の丸の守備。#343 で 5 段へ移した）。中の櫓台に屋根のある建物は無い（城の部品 Iga3Shiro.luau）ので、
+		-- 地面の拠点の中心に出す
+		{
+			id = "TekiOen",
+			gun = "Tekigun",
+			jonin = "KariOen",
+			hoshin = "Boei",
+			kyoten = "OkuNaka",
+			machi = true,
+			saikiNashi = true,
+		},
 		-- 窮地（#339。Kyuchi.luau）の伏兵の頭の部隊。2 段の番に、味方の将（西は令、東は紫苑）が罠の地域に入ると、その将の
 		-- そばに出て囲む（出す場所は KyuchiService が渡す。拠点の中心には出さない）。再起しない。頭を倒すと残りの兵は敗走する
 		-- （出す時に軍団に印を付ける。無限の追手と同じ）。囲んだ将を倒した後は、担当の拠点（竹林・沢）の防衛に回る
@@ -1054,6 +1058,36 @@ definitions.Iga3 = {
 			jonin = "KariKakomi2",
 			hoshin = "Boei",
 			kyoten = "HigashiSawa",
+			machi = true,
+			saikiNashi = true,
+		},
+		-- 5 段（奥曲輪）の大伏兵（#343）の伏兵の頭の部隊。3 つの戦線の将を 1 人ずつ囲む（西の手 = 3、大手 = 4、東の手 = 5）。
+		-- 出方は上の 2 つと同じ（囲む将のそばに出る。再起しない。頭を倒すと残りの兵は敗走する）。囲んだ将を倒した後は、
+		-- 担当の拠点（西の馬出し・中の櫓台・東の蔵屋敷）の防衛に回る
+		{
+			id = "TekiKyuchi3",
+			gun = "Tekigun",
+			jonin = "KariKakomi3",
+			hoshin = "Boei",
+			kyoten = "OkuNishi",
+			machi = true,
+			saikiNashi = true,
+		},
+		{
+			id = "TekiKyuchi4",
+			gun = "Tekigun",
+			jonin = "KariKakomi4",
+			hoshin = "Boei",
+			kyoten = "OkuNaka",
+			machi = true,
+			saikiNashi = true,
+		},
+		{
+			id = "TekiKyuchi5",
+			gun = "Tekigun",
+			jonin = "KariKakomi5",
+			hoshin = "Boei",
+			kyoten = "OkuHigashi",
 			machi = true,
 			saikiNashi = true,
 		},
