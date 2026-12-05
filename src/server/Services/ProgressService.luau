@@ -8,9 +8,12 @@
 -- - クリアを記録したらすぐ保存し、退室時とサーバーの終了時（BindToClose）にも保存する
 -- - 保存が全部失敗している間は、本人の Player の Attribute（Progress.MIHOZON_ATTRIBUTE）で本人の画面に伝える。全部書けたら消える
 -- - 保存済みの進行を読めていない間のクリアは、新しく開放したかが分からないので未確認として返す（リザルトで「新しく」と言わない）
+-- - 進行を消す口は置かない（保存は和集合で、本人の記録を減らさない）。開放の確かめには、窓口 SetShinkoKari の開放の見せかけを使う
+--   （Studio のテストプレイだけ。保存には触らない。#319）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Stages = require(ReplicatedStorage.Shared.Stages)
@@ -38,6 +41,12 @@ local store: PlayerStore.Store<Progress.Data, string> = PlayerStore.new({
 -- 窓口 SetShinkoMikakunin が作る、保存済みの進行を読めていない様子（クリアの記録の返す未確認だけ）。読み込みと保存そのものには触らない
 local kariMikakunin: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
+-- 窓口 SetShinkoKari が作る、開放の見せかけ（Studio のテストプレイだけ。#319）。「クリア済みがこのステージだけの保存データで
+-- 入った人」の進行で、開放済みのステージ（getUnlocked・isUnlocked。選択画面と出撃の検査が読む）だけをこれで返す。保存済みの
+-- 進行・クリア済みの一覧（getCleared）・読み込みと保存には触らない。見せかけの間のクリアは、本物の進行に今までどおり記録して
+-- 保存し、見せかけにも当てる（新しく開放したステージは見せかけと比べて返す）
+local kariShinko: { [Player]: Progress.Data } = setmetatable({}, { __mode = "k" }) :: any
+
 local changed = Instance.new("BindableEvent")
 -- プレイヤーの進行を読み終えたときと、読み終えた後に進行や保存の様子が変わったときに、プレイヤーで発火する
 ProgressService.changed = changed.Event
@@ -59,7 +68,7 @@ end
 
 -- 開放済みのステージ ID（ID の順）。読み終える前は新規の進行に、読み終える前に記録したクリアを足したものとみなす
 function ProgressService.getUnlocked(player: Player): { string }
-	return table.clone(store.get(player).unlocked)
+	return table.clone((kariShinko[player] or store.get(player)).unlocked)
 end
 
 function ProgressService.isUnlocked(player: Player, stageId: string): boolean
@@ -81,6 +90,12 @@ function ProgressService.recordClear(
 		-- 書く前に確かめる（メモリの保存先は change の中で書き終える）
 		local unknown = not store.isLoaded(player) or kariMikakunin[player] == true
 		local data, newly = Progress.recordClear(before, stageId)
+		-- 開放の見せかけ（SetShinkoKari）の間は、見せかけにも当て、新しく開放したステージは見せかけと比べる。保存の知らせ
+		-- （store.change の中の changed）が選択を確かめ直すので、先に当てる
+		local kari = kariShinko[player]
+		if kari and data ~= before then
+			kariShinko[player], newly = Progress.recordClear(kari, stageId)
+		end
 		-- 定義表に無いステージと試験用ステージは記録も保存もしない
 		if data == before or store.change(player, stageId) then
 			result[player] = newly
@@ -137,13 +152,54 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpProgress",
 		"<プレイヤー名>",
-		"プレイヤーの進行と保存先を JSON で返す",
+		"プレイヤーの進行と保存先を JSON で返す（data は本物の進行。開放の見せかけ SetShinkoKari の間は kari にその進行が付く）",
 		function(name)
 			local player = DebugCommand.findPlayer(name)
 			local info = store.describe(player)
 			info.dirty = info.pending > 0
 			info.data = store.get(player)
+			info.kari = kariShinko[player]
 			return HttpService:JSONEncode(info)
+		end
+	)
+	DebugCommand.register(
+		"SetShinkoKari",
+		"<プレイヤー名> <off|none|クリア済みにするステージ ID（カンマ区切り）>",
+		"Studio のテストプレイの間、開放済みのステージだけを見せかけにする（#319。本物の進行と保存には触らない。本番では何もしない）。"
+			.. "「クリア済みが渡したステージだけの保存データで入った人」の開放（各ストーリーの最初 + クリア済み + その次。Progress.normalize）で、"
+			.. "選択画面と出撃の検査がこれを読む。none はクリアなし（新規の人）、off で本物の進行に戻す。見せかけの間のクリアは本物にも"
+			.. "見せかけにも記録する。返事は kari=<on|off> cleared=<ID> unlocked=<ID>（本番は honban=nanimoshinai）",
+		function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			if type(value) ~= "string" or value == "" then
+				error("SetShinkoKari: off | none | stage IDs (comma separated)", 0)
+			end
+			if not RunService:IsStudio() then
+				return "honban=nanimoshinai"
+			end
+			if value == "off" then
+				kariShinko[player] = nil
+				changed:Fire(player)
+				return `kari=off unlocked={table.concat(ProgressService.getUnlocked(player), ",")}`
+			end
+			local cleared: { string } = {}
+			if value ~= "none" then
+				for _, stageId in string.split(value, ",") do
+					local stage = Stages.get(stageId)
+					-- 試験用ステージはクリアに残らない（Progress.recordClear）ので、見せかけにも書かせない
+					if not stage or stage.shiken then
+						error(`SetShinkoKari: {stageId} is not a story stage ID`, 0)
+					end
+					table.insert(cleared, stageId)
+				end
+			end
+			-- 保存データを読む時と同じ計算（クリア済みのステージの次を開く）。保存の形（version・unlocked・cleared）のまま渡す
+			local data =
+				Progress.normalize({ version = Progress.VERSION, unlocked = cleared, cleared = cleared }) :: Progress.Data
+			kariShinko[player] = data
+			changed:Fire(player)
+			local sumi = if #data.cleared > 0 then table.concat(data.cleared, ",") else "none"
+			return `kari=on cleared={sumi} unlocked={table.concat(data.unlocked, ",")}`
 		end
 	)
 	-- 使用保留（#190 の PM判断 2026-11-14 21:59）。前は Studio のテストプレイの間、既存の保存先の保存を失敗させた。

@@ -250,9 +250,9 @@ local definitions: { [string]: Stage } = {
 		eyecatch = "BurningCastle",
 		displayName = "伊賀の城 炎上",
 		clan = "Iga",
-		-- 伊賀1 の次の本編（本人 2026-11-27）
+		-- 伊賀1 の次の本編（本人 2026-11-27）。次は伊賀3（#319。勝つと伊賀3 が開く）
 		order = 2,
-		next = nil,
+		next = "Iga3",
 		tekigun = "Fuma",
 		shuryo = {
 			mikatagun = "Hayate",
@@ -329,10 +329,11 @@ local definitions: { [string]: Stage } = {
 	},
 	-- 伊賀3「甲賀の城 総攻め」の骨組み（#159 の PM判断 2026-12-03 14:20。本人の確定 2026-12-03。地図は docs/map/iga-3.md）。
 	-- 連合軍（伊賀と、手を貸す風魔）が南の本陣から 3 つの戦線（西の手・大手・東の手）で甲賀の城を攻め、本丸の岩爺を倒す。
-	-- - 本編に入れる前なので、試験用ステージ（shiken）として置く。Studio の開発確認用の欄と窓口の Shutsugeki で出られ、
-	--   本番の選択画面には並ばず選択も断る（SHIKEN_HONBAN。SelectionRules）。進行（開放とクリア）にも記録しない。
-	--   本編に入れる時は、shiken を外して order = 3 にし、Iga2Shin の next にこの ID を書く（プレースの区画 #240 も要る。
-	--   区画が灰箱だけの間は、本番のサーバーでは出撃できない。Haichi.kariKukakuWake）
+	-- - 伊賀2 の次の本編（#319。本人 2026-12-02「伊賀3、伊賀4までを今年中に作って、本公開したい」）。伊賀2 を勝つと開き、
+	--   選択画面のストーリーの 3 枚目に並ぶ（開放・クリアの記録・札の「第3ステージ」は伊賀1・伊賀2 と同じ決まり。ステージ ID で
+	--   分ける所は無い）。伊賀2 を前にクリアした人の保存済みの進行でも、読んだ時に開く（Progress.normalize）。2026-12-05 までは
+	--   試験用ステージ（shiken。開発確認用の欄）だった。本番のサーバーは灰箱の区画を作らないので、プレースに区画
+	--   （Workspace.Stages.Iga3。#240）が無いと出撃を KukakuMissing で断る（伊賀2 と同じ。Haichi.kariKukakuWake）
 	-- - 敵軍は甲賀（本人 2026-12-03）。敵軍の首領は岩爺（#265 の PM判断 2026-12-03 20:15。伊賀1 のアトザと同じ役目で、
 	--   開始時から敵軍の本陣の本丸にとどまる。能力値・のけぞりの窓・ガードの階級・名前の表記は首領の決まり）。最後の段の
 	--   対象で、倒すと段の表の勝ちの理由「敵軍の首領を討ち取った」で勝つ（Dankai.luau。前は本丸の部隊を率いる将だった）
@@ -347,7 +348,8 @@ local definitions: { [string]: Stage } = {
 		eyecatch = "Siege",
 		displayName = "甲賀の城 総攻め",
 		clan = "Iga",
-		order = 0,
+		-- 伊賀2 の次の本編（#319）。伊賀4 ができたら next に書く
+		order = 3,
 		next = nil,
 		tekigun = "Koga",
 		shuryo = {
@@ -374,7 +376,6 @@ local definitions: { [string]: Stage } = {
 		},
 		kukaku = "Iga3",
 		eventScenes = {},
-		shiken = true,
 		kyotenBan = true,
 		gundan = true,
 		-- 敵軍の連合の風魔は、4 段の倒せない強敵「狐白でない者」（#249。狐白の体）のため。部隊の上忍のクランの検査を欄で通す

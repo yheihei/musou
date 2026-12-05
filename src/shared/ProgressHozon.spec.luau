@@ -547,3 +547,116 @@ test("未確認の様子がリザルトの見出しにつながっている（#1
 	expect(string.find(result, "member.unlockedMikakunin == true", 1, true) ~= nil).toBe(true)
 	expect(string.find(result, "ResultMessage.unlockedTitleOf(", 1, true) ~= nil).toBe(true)
 end)
+
+-- 本物の定義表（Stages.luau）のまま動かす世界（伊賀2 の次が伊賀3。#319）
+local function newHonmono(saved: any, options: DataStoreWorld.Options?)
+	local world = DataStoreWorld.newWorld(saved, options)
+	local service = world.loadProgressService()
+	service.start()
+	return world, service
+end
+
+test(
+	"本編の伊賀3: 伊賀2 までクリア済みの保存データで入ると伊賀3 が開いていて、伊賀3 の勝利は保存に残る。保存の形は変えない（#319）",
+	function()
+		-- 伊賀3 が本編に入る前のサーバーが書いた保存データ（伊賀3 の開放は書かれていない）
+		local world, service = newHonmono({
+			version = 1,
+			unlocked = { "Iga1", "Iga2Shin" },
+			cleared = { "Iga1", "Iga2Shin" },
+		})
+		local player = newPlayer()
+		world.added.fire(player)
+		world.clock.advance(0.2)
+		expect(service.isLoaded(player)).toBe(true)
+		expect(service.getUnlocked(player)).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
+		expect(service.isUnlocked(player, "Iga3")).toBe(true)
+		-- 読んだだけでは書かない（保存データは次のクリアの時に書き足される）
+		expect(world.writes).toBe(0)
+		expect(world.saved.unlocked).toEqual({ "Iga1", "Iga2Shin" })
+		-- 伊賀3 の勝利。前から開いているので新しく開くものは無く、クリアが保存に残る
+		local newly, mikakunin = service.recordClear({ player }, "Iga3")
+		expect(newly[player]).toEqual({})
+		expect(mikakunin[player]).toBe(nil)
+		world.clock.advance(0.1)
+		expect(world.saved.cleared).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
+		expect(world.saved.unlocked).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
+		local keys = {}
+		for key in world.saved do
+			table.insert(keys, key)
+		end
+		table.sort(keys)
+		expect(keys).toEqual({ "cleared", "unlocked", "version" })
+		expect(world.saved.version).toBe(Progress.VERSION)
+		-- 伊賀1 だけクリアした人が伊賀2 を勝つと、伊賀3 が新しく開く
+		local world2, service2 = newHonmono({ version = 1, unlocked = { "Iga1", "Iga2Shin" }, cleared = { "Iga1" } })
+		local player2 = newPlayer()
+		world2.added.fire(player2)
+		world2.clock.advance(0.2)
+		expect(service2.isUnlocked(player2, "Iga3")).toBe(false)
+		expect(service2.recordClear({ player2 }, "Iga2Shin")[player2]).toEqual({ "Iga3" })
+		expect(world2.commands.RecordClear(player2, "Iga3")).toBe(
+			"A の Iga3 のクリアを記録した（新しく開放: なし）"
+		)
+		-- 2 つの保存は 1 つずつ書く
+		world2.clock.advance(1)
+		expect(world2.saved.cleared).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
+	end
+)
+
+test(
+	"窓口: SetShinkoKari は開放済みのステージだけを見せかけにし、本物の進行と保存は変えない。本番では何もしない（#319）",
+	function()
+		local world, service = newWorld(savedOf({ IGA1 }), { studio = true })
+		local player = newPlayer()
+		world.added.fire(player)
+		world.clock.advance(0.2)
+		local shirase = 0
+		service.changed:Connect(function()
+			shirase += 1
+		end)
+		expect(service.getUnlocked(player)).toEqual({ IGA1, IGA2, KOGA1 })
+		-- クリアなし（新規の人）の開放にする。伊賀2 は閉じる
+		expect(world.commands.SetShinkoKari(player, "none")).toBe("kari=on cleared=none unlocked=Iga1,Koga1")
+		world.clock.advance(0)
+		expect(shirase).toBe(1)
+		expect(service.getUnlocked(player)).toEqual({ IGA1, KOGA1 })
+		expect(service.isUnlocked(player, IGA2)).toBe(false)
+		-- 本物の進行・クリア済みの一覧・保存はそのまま
+		expect(service.getCleared(player)).toEqual({ IGA1 })
+		expect(world.writes).toBe(0)
+		expect(world.saved.unlocked).toEqual({ IGA1, IGA2, KOGA1 })
+		local dumped = world.commands.DumpProgress(player)
+		expect(string.find(dumped, '"kari":{', 1, true) ~= nil).toBe(true)
+		-- クリア済みを渡すと、その次まで開く（保存データを読む時と同じ計算）
+		expect(world.commands.SetShinkoKari(player, "Iga1")).toBe("kari=on cleared=Iga1 unlocked=Iga1,Iga2,Koga1")
+		expect(world.commands.SetShinkoKari(player, "none")).toBe("kari=on cleared=none unlocked=Iga1,Koga1")
+		-- 見せかけの間のクリアは、本物にも見せかけにも記録する。新しく開放したステージは見せかけと比べる
+		expect(world.commands.RecordClear(player, IGA1)).toBe(
+			"A の Iga1 のクリアを記録した（新しく開放: Iga2）"
+		)
+		expect(service.getUnlocked(player)).toEqual({ IGA1, IGA2, KOGA1 })
+		world.clock.advance(0.2)
+		expect(world.saved.cleared).toEqual({ IGA1 })
+		-- 止めると本物の進行に戻る
+		expect(world.commands.SetShinkoKari(player, "none")).toBe("kari=on cleared=none unlocked=Iga1,Koga1")
+		expect(world.commands.SetShinkoKari(player, "off")).toBe("kari=off unlocked=Iga1,Iga2,Koga1")
+		expect(service.getUnlocked(player)).toEqual({ IGA1, IGA2, KOGA1 })
+		expect(string.find(world.commands.DumpProgress(player), '"kari"', 1, true)).toBe(nil)
+		-- 定義表に無い ID と試験用ステージは断り、見せかけを作らない
+		for _, id in { "NoSuchStage", "Test", "Iga1,Test", "" } do
+			local ok, message = pcall(world.commands.SetShinkoKari, player, id)
+			expect(ok).toBe(false)
+			expect(string.find(tostring(message), "SetShinkoKari", 1, true) ~= nil).toBe(true)
+		end
+		expect(string.find(world.commands.DumpProgress(player), '"kari"', 1, true)).toBe(nil)
+		-- 本番では何もしない
+		local honban, honbanService = newWorld(savedOf({ IGA1 }))
+		local honbanPlayer = newPlayer()
+		honban.added.fire(honbanPlayer)
+		honban.clock.advance(0.2)
+		expect(honban.commands.SetShinkoKari(honbanPlayer, "none")).toBe("honban=nanimoshinai")
+		expect(honbanService.getUnlocked(honbanPlayer)).toEqual({ IGA1, IGA2, KOGA1 })
+		expect(string.find(honban.commands.DumpProgress(honbanPlayer), '"kari"', 1, true)).toBe(nil)
+	end
+)

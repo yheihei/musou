@@ -1,7 +1,7 @@
 --!strict
 -- 伊賀3「甲賀の城 総攻め」の骨組み（#159 の PM判断 2026-12-03 14:20。Stages.luau・Haichi.luau・Dankai.luau の Iga3）が、今ある
 -- 仕組みの定義だけで通ることを確かめる。定義の検査（Haichi.validate・Dankai.check）は Haichi.spec・Dankai.spec が全ステージを
--- たどるので、ここでは伊賀3 の中身（本番の選択に出ない・連合のクラン・3 つの戦線・同じ線に並ぶ門・6 段・甲賀の仮の将）と、
+-- たどるので、ここでは伊賀3 の中身（本編の 3 番目で伊賀2 の次・連合のクラン・3 つの戦線・同じ線に並ぶ門・6 段・甲賀の仮の将）と、
 -- 足した決まりがほかのステージを変えないことを見る。Studio の出撃と通しの確かめの代わりにはしない
 local Characters = require("./Characters")
 local Config = require("./Config")
@@ -14,6 +14,7 @@ local JoninKarada = require("./JoninKarada")
 local KaoGraphic = require("./KaoGraphic")
 local Kata = require("./Kata")
 local Mon = require("./Mon")
+local Progress = require("./Progress")
 local SelectionRules = require("./SelectionRules")
 local Serifu = require("./Serifu")
 local Shiki = require("./Shiki")
@@ -65,11 +66,12 @@ local function monOfTsunagari(kyotenA: string, kyotenB: string): Haichi.MonIchi?
 end
 
 test(
-	"伊賀3 は試験用ステージで、本番の選択画面に並ばず選択も断る。ストーリーの順と伊賀2 の次は変えない",
+	"伊賀3 は本編の 3 番目で、伊賀2 の次。本番の選択画面にも並び、開放済みなら選べて、未開放なら断る（#319）",
 	function()
-		expect(stage.shiken).toBe(true)
+		expect(stage.shiken).toBe(nil)
 		expect(stage.naibu).toBe(nil)
-		expect(stage.order).toBe(0)
+		expect(stage.order).toBe(3)
+		-- 伊賀4 はまだ無いので、ストーリーの最後
 		expect(stage.next).toBe(nil)
 		expect(stage.clan).toBe("Iga")
 		expect(stage.tekigun).toBe("Koga")
@@ -77,32 +79,37 @@ test(
 		expect(stage.shuryo).toEqual({ mikatagun = "Hayate", tekigun = "KariGanziJo" })
 		expect(table.find(stage.npcs, "KariGanziJo")).toBe(nil)
 		expect(table.find(stage.npcs, "KariSakuyaJo") ~= nil).toBe(true)
-		-- ストーリーは伊賀1 → 伊賀2 のまま（本編に入れる時に、shiken を外して order 3・伊賀2 の next を書く）
+		-- ストーリーは伊賀1 → 伊賀2 → 伊賀3（2026-12-05 までは試験用ステージで、伊賀2 が最後だった）
 		local story = {}
 		for _, item in Stages.storyOf("Iga") do
 			table.insert(story, item.id)
 		end
-		expect(story).toEqual({ "Iga1", "Iga2Shin" })
+		expect(story).toEqual({ "Iga1", "Iga2Shin", STAGE_ID })
 		expect((Stages.get("Iga1") :: Stages.Stage).next).toBe("Iga2Shin")
-		expect((Stages.get("Iga2Shin") :: Stages.Stage).next).toBe(nil)
-		expect(Stages.nextOf("Iga2Shin")).toBe(nil)
-		-- 本番（開発確認用の欄を出さない）では並ばず、開放済みの一覧に書いてあっても選べない。Studio では選べる
+		expect((Stages.get("Iga2Shin") :: Stages.Stage).next).toBe(STAGE_ID)
+		local tsugi = Stages.nextOf("Iga2Shin")
+		expect(tsugi and tsugi.id).toBe(STAGE_ID)
+		-- 本番（開発確認用の欄を出さない）でも Studio でも、並びと選べるかは同じ: 開放済みなら選べて、未開放なら StageLocked
+		-- （前は試験用ステージで、Studio では開放を問わず選べ、本番では UnknownStage だった）
 		expect(Stages.shikenEntryOf(false)).toBe(false)
 		local moto = Stages.SHIKEN_ENTRY
-		Stages.SHIKEN_ENTRY = false
-		local honban = {}
-		for _, item in Stages.sentakuOf("Iga") do
-			table.insert(honban, item.id)
+		for _, entry in { false, true } do
+			Stages.SHIKEN_ENTRY = entry
+			local narabi = {}
+			for _, item in Stages.sentakuOf("Iga") do
+				table.insert(narabi, item.id)
+			end
+			local hiraita = SelectionRules.checkStageId(STAGE_ID, { "Iga1", "Iga2Shin", STAGE_ID })
+			local tojita = SelectionRules.checkStageId(STAGE_ID, { "Iga1", "Iga2Shin" })
+			Stages.SHIKEN_ENTRY = moto
+			expect({ narabi[1], narabi[2], narabi[3] }).toEqual({ "Iga1", "Iga2Shin", STAGE_ID })
+			expect(hiraita).toBe(nil)
+			expect(tojita).toBe("StageLocked")
 		end
-		local kotowaru = SelectionRules.checkStageId(STAGE_ID, { "Iga1", "Iga2Shin", STAGE_ID })
-		Stages.SHIKEN_ENTRY = true
-		local studio = SelectionRules.checkStageId(STAGE_ID, {})
-		Stages.SHIKEN_ENTRY = moto
-		expect(honban).toEqual({ "Iga1", "Iga2Shin" })
-		expect(kotowaru).toBe("UnknownStage")
-		expect(studio).toBe(nil)
-		-- 区画は灰箱だけなので、本番のサーバーには作らない（出撃も断られる）
+		-- 灰箱の区画は、本番のサーバーには作らない（伊賀2 と同じ。プレースに区画 Workspace.Stages.Iga3 が要る。無ければ出撃は
+		-- KukakuMissing。StageService の basho）。Studio はプレースに無い時だけ作る
 		expect(table.find(Haichi.kariKukakuWake(false).tsukuranai, STAGE_ID) ~= nil).toBe(true)
+		expect(table.find(Haichi.kariKukakuWake(false).tsukuranai, "Iga2Shin") ~= nil).toBe(true)
 		expect(table.find(Haichi.kariKukakuWake(true).tsukuru, STAGE_ID) ~= nil).toBe(true)
 		-- 伊賀2 だけの欄は写していない（UI・カメラ・HUD・イベントシーンを足していない）。城の見た目は、伊賀2 の
 		-- 表でなく甲賀の城の部品の表（#240。Iga3Shiro.luau。ShiroHyo.spec.luau）。道の障壁は城に当たりを付けるために入れる（#282）
@@ -117,6 +124,41 @@ test(
 		expect(stage.koritsuNashi).toBe(nil)
 		expect(stage.playerSetsudanNashi).toBe(nil)
 		expect(stage.gundan).toBe(true)
+	end
+)
+
+test(
+	"進行: 伊賀2 を勝つと伊賀3 が開き、伊賀3 の勝利はクリアに残る。伊賀2 までクリア済みの保存データでも、読んだ時に伊賀3 が開く（#319）",
+	function()
+		-- 新規の人は伊賀1 だけ。伊賀1 → 伊賀2 → 伊賀3 の順に開く
+		local data = Progress.new()
+		expect(data.unlocked).toEqual({ "Iga1" })
+		expect(SelectionRules.checkStageId(STAGE_ID, data.unlocked)).toBe("StageLocked")
+		local newly
+		data, newly = Progress.recordClear(data, "Iga1")
+		expect(newly).toEqual({ "Iga2Shin" })
+		expect(Progress.isUnlocked(data, STAGE_ID)).toBe(false)
+		data, newly = Progress.recordClear(data, "Iga2Shin")
+		expect(newly).toEqual({ STAGE_ID })
+		expect(SelectionRules.checkStageId(STAGE_ID, data.unlocked)).toBe(nil)
+		-- リザルトの「新しく開放」の行（順番と名前は定義から）
+		local ResultMessage = require("./ResultMessage")
+		expect(ResultMessage.stageName(STAGE_ID)).toBe("第3ステージ　甲賀の城 総攻め")
+		-- 伊賀3 の勝利は、試験用ステージだった時と違ってクリアに残る。次はまだ無いので、新しく開くものは無い
+		data, newly = Progress.recordClear(data, STAGE_ID)
+		expect(newly).toEqual({})
+		expect(data.cleared).toEqual({ "Iga1", "Iga2Shin", STAGE_ID })
+		expect(data.unlocked).toEqual({ "Iga1", "Iga2Shin", STAGE_ID })
+		-- 伊賀3 が本編に入る前に伊賀2 までクリアした人の保存データ（伊賀3 の開放は書かれていない）。保存の形は変えずに、
+		-- 読んだ時にクリア済みのステージの次を開く（Progress.normalize）
+		local mae = { version = 1, unlocked = { "Iga1", "Iga2Shin" }, cleared = { "Iga1", "Iga2Shin" } }
+		local yonda = Progress.normalize(mae) :: Progress.Data
+		expect(yonda.version).toBe(1)
+		expect(yonda.cleared).toEqual({ "Iga1", "Iga2Shin" })
+		expect(yonda.unlocked).toEqual({ "Iga1", "Iga2Shin", STAGE_ID })
+		-- 伊賀1 だけクリアした人には開かない
+		local ichi = Progress.normalize({ version = 1, unlocked = { "Iga1", "Iga2Shin" }, cleared = { "Iga1" } })
+		expect((ichi :: Progress.Data).unlocked).toEqual({ "Iga1", "Iga2Shin" })
 	end
 )
 

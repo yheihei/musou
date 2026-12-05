@@ -6,8 +6,8 @@
 
 ## 今の持ち方
 
-- ステージの定義は `src/shared/Stages.luau` の `Iga3`。本編に入れるまで試験用ステージ（`shiken`）で、Studio の開発確認用の欄と窓口の `Shutsugeki <プレイヤー名> Iga3` で出る。本番の選択画面には並ばず、選択も断る。進行（開放とクリア）に記録しない
-- 本編に入れる時は、`shiken` を外して `order = 3` にし、`Iga2Shin` の `next` に `Iga3` を書く。プレースの区画（#240）も要る（灰箱だけの間は、本番のサーバーで出撃できない）
+- ステージの定義は `src/shared/Stages.luau` の `Iga3`。伊賀2 の次の本編（#319。`order = 3`、`Iga2Shin` の `next`。2026-12-05 までは試験用ステージ `shiken`）で、伊賀2 を勝つと開き、選択画面のストーリーの 3 枚目に「第3ステージ 甲賀の城 総攻め」で並ぶ。勝利は進行（開放とクリア）に記録する。伊賀2 を前にクリアした人は、保存済みの進行を読んだ時に開く。窓口の `Shutsugeki <プレイヤー名> Iga3` は開放を問わず出る
+- 本番のサーバーは灰箱の区画を作らないので、プレースに区画（`Workspace.Stages.Iga3`。#240。下の「区画と城の見た目」）が無いと出撃を `KukakuMissing` で断る（伊賀2 と同じ）。編集中のプレースには置いてある。公開したプレースに入っているかは、公開の時に `DumpKukaku Iga3` で見る
 - 構成と位置は `src/shared/Haichi.luau` の `Iga3`（位置は灰箱の間だけコードに持つ `shikenMejirushi`）、兵数は `Config.luau` の `Butai.Heisu.Iga3`、開始の士気は `Shiki.StageInitial.Iga3`（敵 80・味方 50）
 - 段の表は `src/shared/Dankai.luau` の `Iga3`、目標の文は `Serifu.luau` の `DankaiIga3…`
 - 区画 `Workspace.Stages.Iga3` はプレースにまだ無い（置く道具は下の「区画と城の見た目」。#240）。無い間は、Studio のテストプレイで、サーバーが起動のたびに灰箱（床・外周の壁・範囲）を作り、甲賀の城の見た目（`src/shared/Iga3Shiro.luau`）を重ねる。目印は構成の位置から、門の壁と扉は出撃のたびに MonService が置く
