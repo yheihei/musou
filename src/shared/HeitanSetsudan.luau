@@ -175,7 +175,7 @@ local HeitanSetsudan = {}
 -- 切断の状態の体に付けるタグ（CollectionService）。読み込みから外れて戻っても付いたままなので、StreamingEnabled でも読める
 HeitanSetsudan.TAG = "HeitanSetsudan"
 
--- 全身の縁取り（Highlight）の枠を渡す順（HeitanSetsudanController）
+-- 全身の縁取り（Highlight）の枠を渡す順（AuraController）
 HeitanSetsudan.JUNI = { Jibun = 1, Nakama = 2, Sho = 3, Genin = 4 }
 
 -- 切断になる区分

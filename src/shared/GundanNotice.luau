@@ -44,7 +44,9 @@ local Gun = require("./Gun")
 
 -- 知らせの種類。一時退避・再出撃・予備兵なしの一時退避（Fuka）・撤退（自分の軍の上忍の退場）・補充の帰還（部隊を失って
 -- 再編先へ帰り始めた）・敵将の撃破（Uchitori。相手の軍の上忍の退場）
-export type Kind = "Taihi" | "Saishutsugeki" | "Fuka" | "Tettai" | "Kikan" | "Uchitori"
+-- Kyoteki は倒せない強敵が現れた（#331。「強敵 {名前} 現る」。軍団の状態の移りではなく、KyotekiService が現れた時に
+-- GundanService.kyotekiShirase で 1 回送る。添える文は無い）
+export type Kind = "Taihi" | "Saishutsugeki" | "Fuka" | "Tettai" | "Kikan" | "Uchitori" | "Kyoteki"
 
 -- 知らせで見る上忍の軍団の様子。戦場にいる（Ikiteru。健在・帰還・再編など）・一時退避（再起待ちで予備兵がある）・
 -- 予備兵なしの一時退避（Fuka。再起待ちで予備兵が無い。伏兵の返却で戻れば一時退避へ）・撤退（退場。戻らない）
@@ -67,7 +69,7 @@ export type Notice = {
 
 local GundanNotice = {}
 
-GundanNotice.kinds = { "Taihi", "Saishutsugeki", "Fuka", "Tettai", "Kikan", "Uchitori" } :: { Kind }
+GundanNotice.kinds = { "Taihi", "Saishutsugeki", "Fuka", "Tettai", "Kikan", "Uchitori", "Kyoteki" } :: { Kind }
 GundanNotice.yosuList = { "Ikiteru", "Taihi", "Fuka", "Tettai" } :: { Yosu }
 
 -- 上忍の軍団の状態のコード（Gundan.luau の Jotai）と理由のコード（Reason）から、知らせで見る様子を決める
@@ -165,6 +167,8 @@ function GundanNotice.titleOf(notice: Notice): string
 		return `{notice.name}が補充に戻る`
 	elseif notice.kind == "Uchitori" then
 		return `{notice.name}を撃破！`
+	elseif notice.kind == "Kyoteki" then
+		return `強敵 {notice.name} 現る`
 	end
 	return `{notice.name}が撤退`
 end
@@ -181,7 +185,7 @@ function GundanNotice.detailOf(notice: Notice): string
 		return "予備兵なし"
 	elseif notice.kind == "Kikan" then
 		return if notice.saki then `{notice.saki}で部隊を立て直す` else "部隊を立て直す"
-	elseif notice.kind == "Uchitori" then
+	elseif notice.kind == "Uchitori" or notice.kind == "Kyoteki" then
 		return ""
 	end
 	return "再出撃不可（兵が尽きた）"

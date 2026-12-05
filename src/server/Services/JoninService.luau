@@ -664,6 +664,33 @@ end
 -- 幻として消えた上忍の印（kesu。#159 の PM判断 2026-11-27）。トップレベルのローカルを増やさず、モジュールの表に持つ
 JoninService.kieta = {} :: { [string]: boolean }
 
+-- 将の見た目の欄（#331。全身のオーラの種類 aura と、登場した所に出す現れの演出の種類 araware。Config.luau の Aura 節の
+-- 名前）を返す関数の並び。どの将にどの見た目を付けるかを知っている側（強敵は KyotekiService）が、起動の時に 1 回だけ足す
+-- （出撃ごとに消える表に書かない）。体を出し入れする側（JoninKotaiService）が、体にオーラのタグを付け、登場の印に現れの
+-- 演出を載せる。人物 ID・ステージ ID では分けない
+JoninService.mitameProviders = {} :: { (id: string) -> { aura: string?, araware: string? }? }
+
+function JoninService.addMitameProvider(provider: (id: string) -> { aura: string?, araware: string? }?)
+	table.insert(JoninService.mitameProviders, provider)
+end
+
+-- 将 id の見た目の欄（最初に答えた関数の値）。どの関数も答えなければ nil
+function JoninService.mitameOf(id: string): { aura: string?, araware: string? }?
+	for _, provider in JoninService.mitameProviders do
+		local mitame = provider(id)
+		if mitame then
+			return mitame
+		end
+	end
+	return nil
+end
+
+-- 登場の印に載せる現れの演出の種類（将の見た目の欄から。無ければ nil）
+function JoninService.arawareOf(id: string): string?
+	local mitame = JoninService.mitameOf(id)
+	return if mitame then mitame.araware else nil
+end
+
 -- 将の登場の印（#336。ReplicatedStorage.Shared.Tojo）。将が登場した時（下の tochaku と saiki）だけ立て、体を出し入れする
 -- 側（JoninKotaiService）が、体を出す所で見て煙を先に出す。段・追手・再起・兵器の側は印を知らなくてよい。
 -- トップレベルのローカルを増やさず、モジュールの表に持つ（require もその場に書く）
@@ -1229,7 +1256,8 @@ function JoninService.saiki(
 	kikanIkisakiOf[id] = nil
 	publish(jonin)
 	-- 登場の印（#336。体を出す側が煙を先に出す）
-	require(ReplicatedStorage.Shared.Tojo).tateru(JoninService.tojo, id, "Saiki", os.clock())
+	local araware = JoninService.arawareOf(id)
+	require(ReplicatedStorage.Shared.Tojo).tateru(JoninService.tojo, id, "Saiki", os.clock(), araware)
 	return true
 end
 
@@ -1488,7 +1516,8 @@ function JoninService.tochaku(id: string, tsuyosa: string?): boolean
 	end
 	publish(jonin)
 	-- 登場の印（#336。体を出す側が煙を先に出す）
-	require(ReplicatedStorage.Shared.Tojo).tateru(JoninService.tojo, id, "Tochaku", os.clock())
+	local araware = JoninService.arawareOf(id)
+	require(ReplicatedStorage.Shared.Tojo).tateru(JoninService.tojo, id, "Tochaku", os.clock(), araware)
 	return true
 end
 

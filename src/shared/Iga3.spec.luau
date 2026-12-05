@@ -1541,6 +1541,8 @@ test(
 				ashidome = "MikataAtoza",
 				deru = { speaker = "Atoza", hyojo = "Ikari", id = "Iga3KyotekiDeru" },
 				saru = { speaker = "Atoza", hyojo = "Tsujo", id = "Iga3KyotekiSaru" },
+				aura = "Kyoteki",
+				araware = "Kitsunebi",
 			},
 		})
 		expect(Dankai.kyotekiOf("Iga1")).toEqual({})

@@ -3029,7 +3029,7 @@ end
 -- 部隊の下忍の個体へ兵站切断の状態を写す（#101。HeitanSetsudan.luau。HeitanSetsudanService が間隔ごとに呼ぶ。setsudanOf は部隊 ID を受けて、
 -- 部隊の位置が自軍の切断の区域かを返す）。同じ部隊の個体は同じ状態で、遠近の切り替えで出し直した個体も次の間隔でそろう。倍率は状態から毎回
 -- 求めるので重ならない。変わった個体だけ歩く速さを当て直し、表示のタグ（HeitanSetsudan.TAG）を付け外しする（PM判断 2026-11-05 18:29 で全員に
--- 付ける。負荷はクライアントの HeitanSetsudanController が軽い帯と数を絞った縁取りで抑える）
+-- 付ける。負荷はクライアントの AuraController が軽い帯と数を絞った縁取りで抑える）
 function EnemyService.syncHeitanSetsudan(setsudanOf: (butaiId: string) -> boolean)
 	local jotai: { [string]: boolean } = {}
 	for model, enemy in enemies do

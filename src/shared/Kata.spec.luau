@@ -862,6 +862,39 @@ test(
 	end
 )
 
+test(
+	"強敵の攻撃の速さ 1.4 でも、狐白の型の予兆・判定・後隙は書いた秒のまま（見てから避ける長さを保つ。#331）",
+	function()
+		-- 強敵の強さの組（Stats 節の TsuyosaKumi の Kyoteki。伊賀3 の「狐白でない者」）の攻撃の速さ
+		local hayasa = Stats.npcBaseOf(false, "KariKohakuJo", "Kyoteki").AttackSpeed
+		expect(hayasa).toBeNear(1.4, 1e-9)
+		-- 通常の出撃で抽選に入る型（人物の型と、仮の役の変わり身）は全部、秒を攻撃の速さで割らない（Tosoku）
+		local list = Kata.listOf(false, nil, "KariKohakuJo", true)
+		expect(#list >= 6).toBe(true)
+		local yobi: { [string]: number } = {}
+		for _, entry in list do
+			local def = entry.def
+			expect(def.Tosoku).toBe(true)
+			local hayai = Kata.timelineOf(def, hayasa)
+			local moto = Kata.timelineOf(def, 1)
+			expect(hayai.Startup).toBe(def.YobiDosa)
+			expect(hayai.Active).toBe(def.Active)
+			expect(hayai.Recovery).toBe(def.Recovery)
+			expect(Kata.hitTimesOf(hayai)).toEqual(Kata.hitTimesOf(moto))
+			yobi[entry.id] = hayai.Startup
+		end
+		-- 見てから避ける型の予兆は今の長さ（居合 0.95 秒・乱舞 2 秒）
+		expect(yobi.KohakuIai).toBe(0.95)
+		expect(yobi.KohakuRanbu).toBe(2)
+		-- 伊賀2 の狐白と同じ型の表（強敵の専用の型は無い）
+		local kojin = Config.Kata.Kojin :: { [string]: any }
+		expect(kojin.KariKohakuJo).toBe(kojin.KariKohaku)
+		-- 秒を割る型（上忍の共通の型）は、同じ速さで短くなる（割らないのは Tosoku の型だけ）
+		local kesagiri = Config.Kata.Jonin.Kesagiri
+		expect(Kata.timelineOf(kesagiri, hayasa).Startup).toBeNear(kesagiri.YobiDosa / 1.4, 1e-9)
+	end
+)
+
 test("先に狙う相手を狙える間は、その相手だけに絞る（#102）", function()
 	local zone = Kata.circle({ x = 0, z = 0 }, 40)
 	local here = { x = 0, z = 0 }

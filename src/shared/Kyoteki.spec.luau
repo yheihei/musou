@@ -2,8 +2,14 @@
 local Config = require("./Config")
 local Dankai = require("./Dankai")
 local HojuTempo = require("./HojuTempo")
+local Aura = require("./Aura")
+local DaiEnshutsu = require("./DaiEnshutsu")
+local GundanNotice = require("./GundanNotice")
+local HokokuOto = require("./HokokuOto")
+local KataOmomi = require("./KataOmomi")
 local Kyoteki = require("./Kyoteki")
 local Kyoten = require("./Kyoten")
+local Stats = require("./Stats")
 local Muteki = require("./Muteki")
 local Serifu = require("./Serifu")
 local testkit = require("@testkit")
@@ -348,6 +354,90 @@ test(
 		-- 倒せるようになった時の汎用の一言（物語の行でない。待ちが重なったら早送りしてよい）
 		expect(Serifu.textOf(TAOSERU.id)).toBe("奴の守りが解けた！ 今なら倒せるぞ！")
 		expect(Serifu.isMonogatari(TAOSERU.id)).toBe(false)
+	end
+)
+
+test(
+	"伊賀3 の「狐白でない者」の行に、全身のオーラと現れの演出の種類がある。見た目の欄として渡すだけで、無敵とは結ばない（#331）",
+	function()
+		local list = Dankai.kyotekiOf("Iga3")
+		local nise = list[1]
+		expect({ nise.aura, nise.araware } :: { any }).toEqual({ "Kyoteki", "Kitsunebi" })
+		expect(Kyoteki.mitameOf(nise)).toEqual({ aura = "Kyoteki", araware = "Kitsunebi" })
+		expect(Kyoteki.mitameOfJonin(list, "KariKohakuJo")).toEqual({ aura = "Kyoteki", araware = "Kitsunebi" })
+		-- 表に無い将と、欄を書いていない行は無し
+		expect(Kyoteki.mitameOfJonin(list, "KariGanziJo")).toBe(nil)
+		expect(Kyoteki.mitameOf(BYO_DAKE)).toBe(nil)
+		expect(Kyoteki.mitameOf({ jonin = "Nise", aura = "Kyoteki" })).toEqual({ aura = "Kyoteki" })
+		-- 種類は Aura 節の表にある
+		expect(Aura.teigiOf(nise.aura) ~= nil).toBe(true)
+		expect(Aura.arawareOf(nise.araware) ~= nil).toBe(true)
+		-- 見た目の欄は、倒せるか・済んだ段・残りの秒を引数に取らない（戦場にいる間ずっと同じ。無敵が外れても出たまま）
+		for _, sunda in { {}, { Tokeru = true } } :: { Kyoteki.Sunda } do
+			local dan: Dankai.Kyoteki =
+				{ jonin = "Nise", taoseruDan = "Tokeru", taoseru = TAOSERU, aura = "Kyoteki", araware = "Kitsunebi" }
+			expect(Kyoteki.mutekiByoOf(dan, BYO, sunda) ~= nil).toBe(sunda.Tokeru == nil)
+			expect(Kyoteki.mitameOf(dan)).toEqual({ aura = "Kyoteki", araware = "Kitsunebi" })
+		end
+		-- 書き間違いは検査が拾う
+		expect(Kyoteki.kensa({ { jonin = "Nise", aura = "Kyotek" } }, DAN_IDS)).toEqual({
+			"Nise の aura Kyotek は Aura 節の Shurui に無い",
+		})
+		expect(Kyoteki.kensa({ { jonin = "Nise", araware = "Kitsune" } }, DAN_IDS)).toEqual({
+			"Nise の araware Kitsune は Aura 節の Araware に無い",
+		})
+	end
+)
+
+test(
+	"伊賀4 の表に同じ行を書けば、同じ見た目と速さになる（#272。表に書くだけで、人物・ステージの分かれ道は無い）",
+	function()
+		-- 作り物の伊賀4 の行（段が済むまで倒せない形。#309）と、強さの組を書いた部隊
+		local iga4: Dankai.Kyoteki = {
+			jonin = "NiseIga4",
+			ashidome = "MikataA",
+			taoseruDan = "Tokeru",
+			taoseru = TAOSERU,
+			aura = "Kyoteki",
+			araware = "Kitsunebi",
+		}
+		expect(Kyoteki.kensa({ iga4 }, DAN_IDS)).toEqual({})
+		local mitame = Kyoteki.mitameOfJonin({ iga4 }, "NiseIga4") :: Kyoteki.Mitame
+		-- オーラ: 行の種類から、伊賀3 と同じ定義・同じタグ
+		local iga3 = Kyoteki.mitameOfJonin(Dankai.kyotekiOf("Iga3"), "KariKohakuJo") :: Kyoteki.Mitame
+		expect(mitame).toEqual(iga3)
+		expect(Aura.tagOf(mitame.aura)).toBe(Aura.tagOf(iga3.aura))
+		expect(Aura.teigiOf(mitame.aura)).toEqual(Aura.teigiOf(iga3.aura))
+		expect(Aura.arawareOf(mitame.araware)).toBe(Aura.arawareOf(iga3.araware))
+		-- 速さ: 部隊の強さの組を書けば、人物によらず同じ倍率
+		local moto = Stats.npcBaseOf(false, "NiseIga4")
+		local hayai = Stats.npcBaseOf(false, "NiseIga4", "Kyoteki")
+		expect(hayai.WalkSpeed).toBeNear(moto.WalkSpeed * 1.6, 1e-9)
+		expect(hayai.AttackSpeed).toBeNear(moto.AttackSpeed * 1.4, 1e-9)
+		expect(hayai).toEqual(Stats.npcBaseOf(false, "KariKohakuJo", "Kyoteki"))
+		-- 変わり身の重みも、組で決まる（人物の ID を見ない）
+		expect(KataOmomi.hyoOf("Kyoteki")).toEqual({ Kawashi = 2 })
+	end
+)
+
+test(
+	"強敵が現れた知らせは、今ある上忍の軍団の知らせの種類の 1 つ。「強敵 狐白 現る」と悪報の太鼓（#331。新しい HUD は足さない）",
+	function()
+		local notice: GundanNotice.Notice =
+			{ kind = "Kyoteki", name = "狐白", gun = "Tekigun", yobihei = 0, id = "KariKohakuJo" }
+		expect(table.find(GundanNotice.kinds, "Kyoteki") ~= nil).toBe(true)
+		expect(GundanNotice.isNotice(notice)).toBe(true)
+		expect(GundanNotice.titleOf(notice)).toBe("強敵 狐白 現る")
+		-- 添える文は無い（見出しだけ）
+		expect(GundanNotice.detailOf(notice)).toBe("")
+		-- 敵軍の強敵は、プレイヤーにとって悪報（太鼓）。味方軍の強敵なら良報
+		expect(HokokuOto.keiOfGundan("Kyoteki", "Tekigun", "Mikatagun")).toBe("Akuho")
+		expect(HokokuOto.keiOfGundan("Kyoteki", "Mikatagun", "Mikatagun")).toBe("Ryoho")
+		-- 知らせの並びでは今までの上忍の軍団の知らせと同じ扱い（危機の知らせの枠は自分の軍の退避のまま）
+		expect(DaiEnshutsu.shiraseShuruiOfGundan("Kyoteki", "Tekigun", "Mikatagun")).toBe("Tsujo")
+		-- 黙らせる人物・撃破の札を出した将の決まりは、退避の札だけに効く（強敵の知らせは止めない）
+		expect(GundanNotice.damaruOf("Kyoteki", true)).toBe(false)
+		expect(GundanNotice.gekihaZumiOf("Kyoteki", true)).toBe(false)
 	end
 )
 

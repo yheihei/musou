@@ -581,6 +581,30 @@ function Vfx.smoke(position: Vector3)
 	end
 end
 
+-- 現れの演出の目印（#331。Config.luau の Aura 節の Araware の種類 shurui）を、足元の位置 ashimoto に置く。見えない部品に
+-- タグと種類の Attribute を付けるだけで、柱・輪・粒・音は各クライアントの AuraController が自分の画面に出す（サーバーで
+-- 作った直後の粒はクライアントに写らないので、サーバーでは描かない）。当たり判定は持たない
+function Vfx.araware(ashimoto: Vector3, shurui: string)
+	local Aura = require(ReplicatedStorage.Shared.Aura)
+	if not Aura.arawareOf(shurui) then
+		return
+	end
+	local part = Instance.new("Part")
+	part.Name = "Araware"
+	part.Size = Vector3.one
+	part.CFrame = CFrame.new(ashimoto)
+	part.Transparency = 1
+	part.CastShadow = false
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part:SetAttribute(Aura.ARAWARE_ATTRIBUTE, shurui)
+	part:AddTag(Aura.ARAWARE_TAG)
+	part.Parent = workspace
+	Debris:AddItem(part, Config.Aura.ArawareNokoru)
+end
+
 -- 幻が消える煙（#159 の PM判断 2026-11-27 13:20「通常カメラで 1 秒以上見える煙」）。position（体の中ほど）の周りに、岩爺の術の
 -- 玉と同じ紫の玉を足もとから頭の上まで重ねて出し、膨らませながら消す。はじめの 1 秒は濃いまま残し、その後に薄くする。
 -- 見た目だけで、当たり判定は持たない。数（玉の数・広がり・大きさ・高さ・透明度・残す秒数）はこの関数の中だけで使う

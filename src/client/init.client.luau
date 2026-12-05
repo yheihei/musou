@@ -77,7 +77,7 @@ local MokuhyoGyoController = require(Controllers:WaitForChild("MokuhyoGyoControl
 local KintonController = require(Controllers:WaitForChild("KintonController"))
 local TemaeTomeiController = require(Controllers:WaitForChild("TemaeTomeiController"))
 local KuraSukashiController = require(Controllers:WaitForChild("KuraSukashiController"))
-local HeitanSetsudanController = require(Controllers:WaitForChild("HeitanSetsudanController"))
+local AuraController = require(Controllers:WaitForChild("AuraController"))
 
 -- 入室直後の PartyState と特技と秘計の熟練度の記録を受け取るため、画面より先に始める
 PartyClient.start()
@@ -183,7 +183,7 @@ TemaeTomeiController.start()
 -- カメラから自分の体を遮る蔵の部品を自分の画面でだけ透かす（KuraSukashi.luau。#184）
 KuraSukashiController.start()
 -- 兵站切断の体の足元の沈んだ色と下へ落ちる粒と短い文を自分の画面で出す（#101。判定はサーバーだけが決める）
-HeitanSetsudanController.start()
+AuraController.start()
 -- 効果音を先に読み込み、最初に鳴らすときの遅れを無くす
 task.spawn(SoundPlayer.preload)
 -- 倒れるモーションを先に読み込む。読み込む前は、最初に倒したときに約 0.3 秒だけ基本の姿（両腕を広げて立つ姿）が見える（#142）

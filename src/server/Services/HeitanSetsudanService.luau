@@ -7,7 +7,7 @@
 --   攻撃の速さの 0.8 を1度だけ足す。補正は getStats が基本値から毎回求めるので累積しない。体力の最大と今の体力は変えない
 -- - 攻撃と防御と攻撃の速さは使うときに getStats から読むので、次の判定・次の被弾・次の行動から効く（出している行動のタイムラインは始めた時の
 --   速さのまま）。歩く速さは出現と行動の変わり目でしか当てないので、切断の状態が変わったら ActionService.refreshWalkSpeed で当て直す
--- - 切断の間、体にタグ（HeitanSetsudan.TAG）を付ける。クライアントの HeitanSetsudanController が表示を出す。
+-- - 切断の間、体にタグ（HeitanSetsudan.TAG）を付ける。クライアントの AuraController が表示を出す。
 --   出現し直した体にも次の見回りで付ける。戦闘の外では図が無いので外れる
 -- - 下忍の個体は部隊の位置で決める（EnemyService.syncHeitanSetsudan）
 -- - プレイヤーに切断を掛けないステージ（Stages.luau の playerSetsudanNashi。#159）では、地点の区分が切断でもプレイヤーの

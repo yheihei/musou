@@ -300,6 +300,24 @@ local function sendNotice(gundan: Gundan.Gundan, kind: GundanNotice.Kind, saki: 
 	return notice
 end
 
+-- 倒せない強敵 id が現れた知らせ（#331。「強敵 {名前} 現る」。GundanNotice の種類 Kyoteki）を出撃メンバー全員に送る。
+-- 今ある上忍の軍団の知らせと同じ Remote と並び（右上）で出し、音は良し悪しの表（HokokuOto。敵の強敵は悪報の太鼓）。
+-- 軍団の帳簿は見ない（帳簿を使わないステージでも送る）。送ったら true
+function GundanService.kyotekiShirase(id: string): boolean
+	local jonin = JoninService.get(id)
+	local remote = noticeRemote
+	if not jonin or not remote then
+		return false
+	end
+	local notice: GundanNotice.Notice =
+		{ kind = "Kyoteki", name = jonin.displayName, gun = jonin.gun, yobihei = 0, saki = nil, id = id }
+	log(`知らせ（強敵 {id}）: {GundanNotice.titleOf(notice)}`)
+	for _, member in StageService.getMembers() do
+		remote:FireClient(member, notice)
+	end
+	return true
+end
+
 -- 将（上忍と首領）id が倒された（JoninService.defeated）。敵軍の将なら、撃破の合図（GundanNotice.GEKIHA_AIZU。Remotes.NotifyGundan
 -- の 2 つ目の値）を出撃メンバー全員に送る（本人の指示 2026-11-30「撃破時はいかなるときも歓声を鳴らす。共通動作に」）。札を
 -- 出すか・黙らせる人物か・軍団の状態・帳簿を使うステージか・誰が倒したかでは分けない。幻として消えた将（JoninService.kesu）

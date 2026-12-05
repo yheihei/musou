@@ -27,6 +27,7 @@ export type StatsSection = {
 	NpcBairitsu: { [string]: number },
 	NpcKomoku: { [string]: { [string]: number } },
 	TsuyosaKumi: { [string]: { [string]: number } },
+	KataOmomi: { [string]: { [string]: number } },
 	MikatagunScale: number,
 	DefenseHalf: number,
 	MinDamage: number,
@@ -1821,6 +1822,77 @@ export type ShihaiAreaSection = {
 }
 
 -- 兵站切断（#101）。切断の区分（前線の先と孤立）にいる者の、体力以外の能力値の倍率と、プレイヤーと下忍の個体を見回る間隔
+-- 全身のオーラの種類 1 つ（#331。決まりは Aura.luau、描くのは AuraController）。
+-- Tag は体に付けるタグ、Yusen は 1 つの体に 2 種類が付いた時に出す順（大きいほうを出す）、Saki は全身の縁取り（Highlight）の
+-- 枠を自分・将より先に取るか、Muki は流れる向き（Shita は頭から足元へ落ちる、Ue は足元から頭の上へ立ちのぼる）、UeNobi は
+-- 帯の上端を頭頂より上へ伸ばす長さ（スタッド）。色は { 赤, 緑, 青 }（0〜255）。Hikari・Fuchi は縁取りの塗りと縁、Obi は帯
+-- （Moyo は模様 1 つの長さ、Hayasa は流す速さ、Hikari は LightEmission、Mae はカメラへ寄せる量）、Tsubu は粒（Rate は 1 秒の
+-- 数、RateHikui は低い画質と重い端末での数、IroSaki は消える時の色、SizeSaki は消える時の大きさ、Tomei は { 寿命の割合, 透明度 }
+-- の折れ線）。省ける欄（帯の幅と透明度の折れ線・粒の大きさと速さと寿命と広がりと加速）は、省くと HeitanSetsudan 節の同じ名前の値
+export type AuraShurui = {
+	Tag: string,
+	Yusen: number,
+	Saki: boolean,
+	Muki: string,
+	UeNobi: number,
+	HikariIro: { number },
+	HikariTomei: number,
+	FuchiIro: { number },
+	FuchiTomei: number,
+	ObiIro: { number },
+	ObiMoyo: number,
+	ObiHayasa: number,
+	ObiHikari: number,
+	ObiMaeShuyaku: number,
+	ObiMaeGenin: number,
+	ObiHabaUe: number?,
+	ObiHabaShita: number?,
+	ObiTomeiShuyaku: { { number } }?,
+	ObiTomeiGenin: { { number } }?,
+	TsubuTexture: string,
+	TsubuIro: { number },
+	TsubuIroSaki: { number }?,
+	TsubuHikari: number,
+	TsubuRate: number,
+	TsubuRateHikui: number,
+	TsubuTomei: { { number } },
+	TsubuSizeSaki: number,
+	TsubuSize: number?,
+	TsubuSpeedMin: number?,
+	TsubuSpeedMax: number?,
+	TsubuLifeMin: number?,
+	TsubuLifeMax: number?,
+	TsubuSpread: number?,
+	TsubuGravity: number?,
+}
+
+-- 現れの演出の種類 1 つ（#331。将が登場した所に短く立つ柱と輪と粒と音。登場の印 Tojo に載せ、描くのは AuraController）。
+-- Byo は消えるまでの秒、Takasa・Haba は柱の高さと太さ、Shin・Soto は柱の芯と外側の色と透明度、WaHankei は足元の輪が広がる
+-- 半径、TsubuTexture・TsubuKazu は舞い上がる粒の模様と数（Hikui は低い画質と重い端末）、Oto は Sounds.luau の登録表の名前、
+-- OtoOkisa は音量
+export type AuraAraware = {
+	Byo: number,
+	Takasa: number,
+	Haba: number,
+	ShinIro: { number },
+	ShinTomei: number,
+	SotoIro: { number },
+	SotoTomei: number,
+	WaHankei: number,
+	TsubuTexture: string,
+	TsubuKazu: number,
+	TsubuKazuHikui: number,
+	Oto: string,
+	OtoOkisa: number,
+}
+
+export type AuraSection = {
+	HikuiGashitsu: number,
+	ArawareNokoru: number,
+	Shurui: { [string]: AuraShurui },
+	Araware: { [string]: AuraAraware },
+}
+
 export type HeitanSetsudanSection = {
 	Attack: number,
 	Defense: number,
@@ -2903,6 +2975,7 @@ export type Config = {
 	LabelSentaku: LabelSentakuSection,
 	Appearance: AppearanceSection,
 	ShihaiArea: ShihaiAreaSection,
+	Aura: AuraSection,
 	HeitanSetsudan: HeitanSetsudanSection,
 	MichiShoheki: MichiShohekiSection,
 	Shiki: ShikiSection,
@@ -3066,9 +3139,19 @@ local Config: Config = {
 		-- 一の砦の追手 3 隊・無限の追手の名の無い 2 隊・無限の追手として出し直した回の咲耶と狐白。兵数は変えない）
 		-- Doko は同行する味方軍の首領（伊賀2 のハヤテ。Stages.luau の shuryoTsuyosa。本人 2026-12-02「ハヤテのHPの方を調整しようか。
 		-- レイたちよりちょっと強いぐらいに」#228）。体力の上限 1500 × 0.56 × MikatagunScale 0.9 = 756（令たち 600 の 1.26 倍）
+		-- Kyoteki は倒せない強敵（#331 の本人の依頼 2026-12-05「めっちゃオーラ出して素早くして、いかにも強敵みたいにして」。
+		-- 伊賀3 の「狐白でない者」の部隊 TekiNise。移動 14 → 22.4、攻撃の速さ 1 → 1.4。仮の値で、遊んで決める）。攻撃の速さは、
+		-- 秒を攻撃の速さで割らない型（Tosoku。人物ごとに作った骨の動きの型）の予兆・判定・後隙を縮めない
 		TsuyosaKumi = {
 			Oite = { MaxHealth = 1.5, Attack = 1.5 },
 			Doko = { MaxHealth = 0.56 },
+			Kyoteki = { WalkSpeed = 1.6, AttackSpeed = 1.4 },
+		},
+		-- 強さの組ごとの、型の抽選の重みに掛ける倍率（#331。KataOmomi.luau。型の表は写さず、抽選の時だけ掛ける。組の無い将と
+		-- 表に無い組は 1 倍）。Kawashi は横へ抜ける動きを持つ型（型の Kawashi。狐白の変わり身）で、強敵は多く選んで動き回る
+		-- （間合いの中の抽選で、変わり身 4/14 → 8/18）。仮の値
+		KataOmomi = {
+			Kyoteki = { Kawashi = 2 },
 		},
 		-- 味方軍の将を敵軍の将より弱くする差は残す（#217 の PM判断 2026-11-30（本人 2026-11-30「おすすめですすめていいよ」）。理由は
 		-- 「プレイヤーが主役」。味方の将が強いと、プレイヤーが戦わなくても戦況が進む）
@@ -9995,6 +10078,104 @@ local Config: Config = {
 		Defense = 1.2, -- 支配エリアの中の上忍と首領の防御の倍率
 	},
 
+	-- 全身のオーラ（#331 の本人の依頼 2026-12-05。兵站切断の全身オーラ #101 を共通の部品にして、種類を表で持つ）。どの体に
+	-- どの種類を出すかは、サーバーが体にタグ（種類の Tag）を付けて渡す。決まりは Aura.luau、描くのは AuraController。
+	-- 枠の数（HikariMax など）と体の形（AuraTakasaMax・KaoWariai）は下の HeitanSetsudan 節のまま、どの種類も同じ値を使う
+	Aura = {
+		-- 画質の設定（UserGameSettings.SavedQualityLevel の 1〜10。0 は自動）がこの値以下の間と、重い端末（スマホ・タブレット）
+		-- では、粒を少ないほうの数（TsubuRateHikui・TsubuKazuHikui）にする。帯と縁取りと柱は粒でないので、低い画質でも残る
+		HikuiGashitsu = 3,
+		ArawareNokoru = 3, -- 現れの演出の目印（サーバーが置く見えない部品）を残す秒
+		Shurui = {
+			-- 兵站切断（#101）。くすんだ青灰が頭から足元へ流れ落ちる弱いオーラ。値は前の HeitanSetsudanController にあった定数を
+			-- そのまま写した（見た目は変えない。Aura.spec.luau が確かめる）。帯の幅と透明度・粒の形は HeitanSetsudan 節
+			HeitanSetsudan = {
+				Tag = "HeitanSetsudan",
+				Yusen = 1,
+				Saki = false,
+				Muki = "Shita",
+				UeNobi = 0,
+				HikariIro = { 84, 100, 150 },
+				HikariTomei = 0.45,
+				FuchiIro = { 178, 192, 235 },
+				FuchiTomei = 0,
+				ObiIro = { 150, 165, 215 },
+				ObiMoyo = 2.2,
+				ObiHayasa = 0.9,
+				ObiHikari = 0.25,
+				ObiMaeShuyaku = 3,
+				ObiMaeGenin = 1,
+				TsubuTexture = "rbxasset://textures/particles/smoke_main.dds",
+				TsubuIro = { 165, 180, 230 },
+				TsubuHikari = 0.25,
+				TsubuRate = 18,
+				TsubuRateHikui = 18,
+				TsubuTomei = { { 0, 1 }, { 0.2, 0.35 }, { 0.7, 0.45 }, { 1, 1 } },
+				TsubuSizeSaki = 0.2,
+			},
+			-- 倒せない強敵（#331。伊賀3 の「狐白でない者」）。狐の面の白を芯に、隈取りの浅葱を縁にした、足元から頭の上へ
+			-- 立ちのぼる強いオーラ（兵站切断の「下へ落ちる弱いオーラ」と逆の向き）。縁取りの枠は自分・将より先に取る。
+			-- 鬼神化の赤・毒の緑・敵味方の赤と青・兵站切断の青灰・風魔の下忍の紫を避ける。どれも仮の値で、画で確かめて決める
+			Kyoteki = {
+				Tag = "AuraKyoteki",
+				Yusen = 2,
+				Saki = true,
+				Muki = "Ue",
+				UeNobi = 1.5,
+				HikariIro = { 235, 252, 250 },
+				HikariTomei = 0.72,
+				FuchiIro = { 64, 201, 204 },
+				FuchiTomei = 0,
+				ObiIro = { 150, 235, 232 },
+				ObiMoyo = 2.6,
+				ObiHayasa = 2.4,
+				ObiHikari = 0.85,
+				ObiMaeShuyaku = 3,
+				ObiMaeGenin = 1,
+				ObiHabaUe = 0.5,
+				ObiHabaShita = 1,
+				-- 頭の上で消え、体の間は兵站切断（0.6）より濃い
+				ObiTomeiShuyaku = { { 0, 1 }, { 0.2, 0.65 }, { 0.5, 0.35 }, { 0.85, 0.3 }, { 1, 0.75 } },
+				ObiTomeiGenin = { { 0, 1 }, { 0.2, 0.65 }, { 0.5, 0.35 }, { 0.85, 0.3 }, { 1, 0.75 } },
+				-- 狐火の粒。白く出て、浅葱になって消える
+				TsubuTexture = "rbxasset://textures/particles/sparkles_main.dds",
+				TsubuIro = { 245, 255, 255 },
+				TsubuIroSaki = { 64, 201, 204 },
+				TsubuHikari = 0.9,
+				TsubuRate = 32,
+				TsubuRateHikui = 12,
+				TsubuTomei = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
+				TsubuSizeSaki = 0.1,
+				TsubuSize = 0.7,
+				TsubuSpeedMin = 3,
+				TsubuSpeedMax = 5,
+				TsubuLifeMin = 0.9,
+				TsubuLifeMax = 1.3,
+				TsubuSpread = 30,
+				TsubuGravity = 2,
+			},
+		},
+		Araware = {
+			-- 狐火の柱（#331）。白い芯と浅葱の外側の柱が立って細く消え、足元に輪が広がり、狐火の粒が舞い上がる。音は重い
+			-- 打撃（斬馬刀の命中の流用。新しい素材は足さない）。画面全体の効果は出さない。仮の値
+			Kitsunebi = {
+				Byo = 0.9,
+				Takasa = 16,
+				Haba = 4.5,
+				ShinIro = { 245, 255, 255 },
+				ShinTomei = 0.15,
+				SotoIro = { 64, 201, 204 },
+				SotoTomei = 0.55,
+				WaHankei = 9,
+				TsubuTexture = "rbxasset://textures/particles/sparkles_main.dds",
+				TsubuKazu = 28,
+				TsubuKazuHikui = 10,
+				Oto = "ZanbatoHit",
+				OtoOkisa = 1,
+			},
+		},
+	},
+
 	-- 兵站切断（#101 の PM判断 2026-11-04 20:49。本人の「兵站が切れた場所で戦っているとHP以外の能力値が0.8倍」「敵も同じ」）。
 	-- 交差拠点を越えた前線の先と、自軍の孤立した拠点にいるプレイヤー・上忍・首領・部隊の下忍の能力値に1度だけ掛ける（PM判断 2026-11-05 18:30）。
 	-- 分類と適用の決まりは HeitanSetsudan.luau（固定の距離は持たない）。体力の最大と今の体力は変えない。下の倍率は Stats の補正の multiply で、
@@ -10005,7 +10186,7 @@ local Config: Config = {
 		WalkSpeed = 0.8,
 		AttackSpeed = 0.8,
 		Interval = 0.25, -- プレイヤーと部隊の下忍の個体を見回る間隔（秒）。上忍と首領は部隊を進める間隔（Butai 節の MoveInterval）
-		-- 全身のオーラの負荷（PM判断 2026-11-05 18:29。出し方は HeitanSetsudanController）。全身の縁取り（Highlight）を一度に出す数。Roblox の同時数の
+		-- 全身のオーラの負荷（PM判断 2026-11-05 18:29。出し方は AuraController）。全身の縁取り（Highlight）を一度に出す数。Roblox の同時数の
 		-- 上限 31 のうち、将の予兆・鬼神化・構え・当たりの光の分を残す。自分、ほかのプレイヤー、将、カメラに近い下忍の順に渡す
 		HikariMax = 14,
 		-- 重い端末（スマホ・タブレット。Tanmatsu.omoiOf。#204 の下忍の個体の上限と同じ条件。#222 の PM判断 2026-12-02。前は

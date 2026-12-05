@@ -81,7 +81,28 @@ function Kyoteki.mutekiByoOf(teigi: Dankai.Kyoteki, byo: number, sunda: Sunda, y
 	return math.huge
 end
 
+-- 将の見た目の欄（#331）。行 teigi の、全身のオーラの種類 aura と現れの演出の種類 araware。どちらも無ければ nil。
+-- KyotekiService が JoninService の見た目の欄へ渡すだけで、付けるのは体を出し入れする側（JoninKotaiService）
+export type Mitame = { aura: string?, araware: string? }
+function Kyoteki.mitameOf(teigi: Dankai.Kyoteki): Mitame?
+	if teigi.aura == nil and teigi.araware == nil then
+		return nil
+	end
+	return { aura = teigi.aura, araware = teigi.araware }
+end
+
+-- 強敵の表 list から、将 joninId の見た目の欄を引く。表に無い将と、欄を書いていない行は nil
+function Kyoteki.mitameOfJonin(list: { Dankai.Kyoteki }, joninId: string): Mitame?
+	for _, teigi in list do
+		if teigi.jonin == joninId then
+			return Kyoteki.mitameOf(teigi)
+		end
+	end
+	return nil
+end
+
 -- 強敵の表 list の検査。danIds は同じステージの段の ID。問題の文の並びを返す（無ければ空）
+-- - aura・araware が Config.luau の Aura 節の表に無い（書き間違えると、何も出ない。#331）
 -- - taoseruDan が同じステージの段に無い（書き間違えると、ずっと倒せない）
 -- - taoseruDan が無いのに byoDeSaru = false（倒せず、去らない）
 -- - taoseruDan があるのに taoseru の台詞が無い（倒せるようになったことが画面から分からない）
@@ -89,6 +110,12 @@ end
 function Kyoteki.kensa(list: { Dankai.Kyoteki }, danIds: { string }): { string }
 	local mondai = {}
 	for _, teigi in list do
+		if teigi.aura ~= nil and Config.Aura.Shurui[teigi.aura] == nil then
+			table.insert(mondai, `{teigi.jonin} の aura {teigi.aura} は Aura 節の Shurui に無い`)
+		end
+		if teigi.araware ~= nil and Config.Aura.Araware[teigi.araware] == nil then
+			table.insert(mondai, `{teigi.jonin} の araware {teigi.araware} は Aura 節の Araware に無い`)
+		end
 		local dan = teigi.taoseruDan
 		if dan ~= nil and not table.find(danIds, dan) then
 			table.insert(mondai, `{teigi.jonin} の taoseruDan {dan} は段の表に無い`)

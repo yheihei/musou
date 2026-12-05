@@ -68,6 +68,10 @@ local SNAPSHOT = {
 		TsuyosaKumi = {
 			Oite = { MaxHealth = 1.5, Attack = 1.5 },
 			Doko = { MaxHealth = 0.56 },
+			Kyoteki = { WalkSpeed = 1.6, AttackSpeed = 1.4 },
+		},
+		KataOmomi = {
+			Kyoteki = { Kawashi = 2 },
 		},
 		MikatagunScale = 0.9,
 		DefenseHalf = 100,
@@ -3604,6 +3608,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Kyoteki = Config.Kyoteki
 	-- 将の登場の煙（#336。仮の値。値は Tojo.spec.luau が確かめる）
 	SNAPSHOT.Tojo = Config.Tojo
+	-- 全身のオーラの種類と現れの演出（#331。仮の値。値は Aura.spec.luau が確かめる）
+	SNAPSHOT.Aura = Config.Aura
 	-- 敵の罠（#270。仮の値。値は Wana.spec.luau が確かめる）
 	SNAPSHOT.Wana = Config.Wana
 	-- 無限の追手（#212。仮の値。値は OiteMugen.spec.luau が確かめる）

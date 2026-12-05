@@ -11,7 +11,14 @@
 --   OiKankaku ごとに見直す）。表の台詞（deru）を出撃メンバーへ 1 本送る
 -- - 秒が尽きたら: 幻として消す（JoninService.kesu。撃破の札・歓声・撃破数は出ない）。率いていた兵は敗走で外す
 --   （GundanService.haisoSaseru）。足止めの部隊を方針の判断へ戻す（HoshinService.release）。表の台詞（saru）を送る
--- - 見せ方は今ある部品だけ（名札・体力の帯・台詞）
+-- - 見せ方（#331 の本人の依頼 2026-12-05「めっちゃオーラ出して素早くして、いかにも強敵みたいにして」）。どれも表から渡す
+--   だけで、ここは描かない
+--   - 全身のオーラ（表の aura）と現れの演出（表の araware）は、将の見た目の欄として JoninService へ渡す
+--     （addMitameProvider。体に付けるのは JoninKotaiService、描くのはクライアントの AuraController）。戦場にいる間ずっと出て、
+--     無敵とは結ばない
+--   - 速さは部隊の強さの組（Haichi.luau の部隊の tsuyosa。Stats 節の TsuyosaKumi）
+--   - 現れた時に、右上の知らせ「強敵 {名前} 現る」を出撃メンバーへ送る（GundanService.kyotekiShirase。今ある知らせの並びと
+--     悪報の太鼓。新しい HUD は足さない）
 --
 -- 「この段が済むまで倒せない」（#309。表の taoseruDan・byoDeSaru・taoseru。伊賀4 の準備で、今の表に書いた行は無い）
 -- - 今は倒せないか・倒せるか・去るかと、無敵を何秒掛けるかは ReplicatedStorage.Shared.Kyoteki が決める（ここは呼ぶだけ）。
@@ -109,6 +116,8 @@ local function mitsukeru()
 		local mae, ato = ShikiService.sageru("Mikatagun", Config.Kyoteki.ShikiSage, "Kyoteki")
 		nokosu("Deta", jotai.teigi.jonin)
 		nokosu("ShikiSageru", `Mikatagun:{tostring(mae)}>{tostring(ato)}`)
+		local okutta = GundanService.kyotekiShirase(jotai.teigi.jonin)
+		nokosu(if okutta then "Shirase" else "ShiraseShippai", jotai.teigi.jonin)
 		serifu(jotai.teigi.deru)
 		local itsu = if saruByo then `{saruByo} 秒で去る` else "秒では去らない"
 		local dan = jotai.teigi.taoseruDan
@@ -219,6 +228,7 @@ local function registerDebugCommands()
 		"",
 		"倒せない強敵（#249）ごとの、出たか deta・残り秒 nokori（秒で去らない行は無し）・体力 health・無敵か muteki・"
 			.. "今残っている無敵の理由 mutekiRiyu（#310。Kyoteki 強敵・Musou 無双の判定の終わりまで）・去ったか satta・"
+			.. "全身のオーラの種類 aura・現れの演出の種類 araware（#331）・"
 			.. "倒せない段 taoseruDan・今は倒せないか taosenai・倒されたか taosareta（#309）と、記録を JSON で返す",
 		function()
 			local result = {}
@@ -236,6 +246,8 @@ local function registerDebugCommands()
 					satta = jotai.satta,
 					ashidome = jotai.teigi.ashidome,
 					taoseruDan = jotai.teigi.taoseruDan,
+					aura = jotai.teigi.aura,
+					araware = jotai.teigi.araware,
 					taosenai = jotai.taosenai,
 					taosareta = jotai.taosareta,
 				})
@@ -262,6 +274,15 @@ end
 
 function KyotekiService.start()
 	registerDebugCommands()
+	-- 将の見た目の欄（全身のオーラと現れの演出。#331）を、今のステージの強敵の表から答える
+	JoninService.addMitameProvider(function(id: string)
+		for _, jotai in list do
+			if jotai.teigi.jonin == id then
+				return Kyoteki.mitameOf(jotai.teigi)
+			end
+		end
+		return nil
+	end)
 	StageService.started:Connect(onStarted)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then

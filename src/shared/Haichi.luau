@@ -986,6 +986,9 @@ definitions.Iga3 = {
 			kyoten = "OteKuruwa",
 			machi = true,
 			saikiNashi = true,
+			-- 強敵の強さの組（#331 の本人の依頼 2026-12-05「素早くして」。移動と攻撃の速さ。倍率は Config.luau の Stats 節の
+			-- TsuyosaKumi、変わり身を多く選ぶ重みは KataOmomi。兵数は変えない）
+			tsuyosa = "Kyoteki",
 			deruZure = { x = 0, z = 40 },
 		},
 		-- 5 段の井楼を壊しに来る隊（#245。二の丸番。後のイズナの仮の隊）。3 曲輪を落としたら（4 段が済んだら）、閉じた二の丸門の

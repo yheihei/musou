@@ -446,6 +446,8 @@ type Kotai = {
 	nokoshi: boolean?,
 	-- 兵站切断の表示のタグ（HeitanSetsudan.TAG）を付けているか（#101）
 	heitanSetsudan: boolean?,
+	-- 体に付けている全身のオーラのタグ（#331。将の見た目の欄 JoninService.mitameOf の aura の種類のタグ。無ければ nil）
+	auraTag: string?,
 	-- プレイヤーへの当たりの音を最後に鳴らした時刻（os.clock。KataOto.luau）
 	atariOtoAt: number,
 	-- 体力バーに出している残りの割合
@@ -3000,7 +3002,11 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	end
 	if now >= kotai.nextKataAt then
 		-- 試験用の型（#194）は、入れている間のこの抽選と、上の敵のガードの反撃に加える（拠点の攻撃・見た目だけの型には加えない）
-		local list = Kata.listOf(jonin.shuryo, nil, kotai.id, kariKata)
+		-- 強さの組ごとの重みの倍率（#331。Stats 節の KataOmomi。強敵は横へ抜ける型を多く選ぶ）は、抽選の時だけ掛ける
+		local list = require(ReplicatedStorage.Shared.KataOmomi).kakeru(
+			Kata.listOf(jonin.shuryo, nil, kotai.id, kariKata),
+			jonin.tsuyosa
+		)
 		local musouKa = musouWoEraberu(kotai, chosen, candidates, aite)
 		local kyori = Kata.distance(here, center)
 		local kataId =
@@ -3028,6 +3034,19 @@ local function syncHeitanSetsudan(kotai: Kotai, jonin: Jonin.Jonin)
 		else
 			CollectionService:RemoveTag(kotai.model, HeitanSetsudan.TAG)
 		end
+	end
+	-- 将の見た目の欄の全身のオーラ（#331。強敵の表の aura など）を、種類のタグで体に写す（描くのはクライアントの
+	-- AuraController）。体は距離で出し直されるので、登場の時でなく体を進めるたびに合わせる
+	local mitame = JoninService.mitameOf(kotai.id)
+	local auraTag = if mitame then require(ReplicatedStorage.Shared.Aura).tagOf(mitame.aura) else nil
+	if kotai.auraTag ~= auraTag then
+		if kotai.auraTag then
+			CollectionService:RemoveTag(kotai.model, kotai.auraTag)
+		end
+		if auraTag then
+			CollectionService:AddTag(kotai.model, auraTag)
+		end
+		kotai.auraTag = auraTag
 	end
 	local humanoid = kotai.humanoid
 	-- WalkSpeed は float で持つので差で比べる
@@ -3469,6 +3488,11 @@ local function step(jonin: Jonin.Jonin, points: { Jittaikaken.Point }, now: numb
 		local y = if Ground.hasGroundAt(x, z) then Ground.heightAt(x, z) else nil
 		if y then
 			Vfx.smoke(Vector3.new(x, y + Config.Tojo.Takasa, z))
+			-- 現れの演出（#331。印に載った種類。強敵の狐火の柱など）も、煙と同じ時に足元へ出す
+			local shirushi = JoninService.tojo.shirushi[jonin.id]
+			if shirushi and shirushi.araware then
+				Vfx.araware(Vector3.new(x, y, z), shirushi.araware)
+			end
 		end
 	end
 	if appear and not kotai and not require(ReplicatedStorage.Shared.Tojo).matsuKa(tojo) then

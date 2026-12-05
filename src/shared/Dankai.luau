@@ -232,6 +232,11 @@ export type Kyoteki = {
 	byoDeSaru: boolean?,
 	-- 倒せるようになった時（taoseruDan の段が済んだ時）の台詞。taoseruDan を書くなら必ず書く（Kyoteki.kensa）
 	taoseru: { speaker: string, hyojo: RemoteSchema.Hyojo, id: string }?,
+	-- 戦場にいる間ずっと体に出す全身のオーラの種類（#331。Config.luau の Aura 節の Shurui の名前）。省くと出さない。
+	-- 無敵とは結ばない（倒せるようになっても、去るか倒れるまで出たまま）
+	aura: string?,
+	-- 登場した所に出す現れの演出の種類（#331。Aura 節の Araware の名前。将の登場の煙 #336 と同じ時に出す）。省くと煙だけ
+	araware: string?,
 }
 
 -- 1回の出撃の記録
@@ -507,6 +512,9 @@ local definitions: { [string]: Teigi } = {
 				ashidome = "MikataAtoza",
 				deru = { speaker = "Atoza", hyojo = "Ikari", id = "Iga3KyotekiDeru" },
 				saru = { speaker = "Atoza", hyojo = "Tsujo", id = "Iga3KyotekiSaru" },
+				-- ひと目で強敵と分かる見た目（#331）。速さは部隊の強さの組（Haichi.luau の TekiNise の tsuyosa）
+				aura = "Kyoteki",
+				araware = "Kitsunebi",
 			},
 		},
 	},
