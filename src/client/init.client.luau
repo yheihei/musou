@@ -90,6 +90,9 @@ PartyClient.start()
 -- 戦場へ出るときの暗転（#352）。自分のフェーズと体の出現を見て黒にし、組み上がったらフェードで明ける。
 -- 着いた後の準備が戦場に出ないまま終わったら（出撃の中止・あきらめ・期限）、起動したときに置いた黒を明ける
 AntenClient.start()
+-- 暗転が明け始めて戦場が見えるようになったら、サーバーへ知らせる（#358。サーバーは出撃の幕開けとして、開始の会話を
+-- ここから始める。暗転の側は会話を知らない）
+AntenClient.mieta:Connect(CameraViewController.gamenAketa)
 IdoClient.changed:Connect(function()
 	if not IdoClient.busy() then
 		AntenClient.yameru()

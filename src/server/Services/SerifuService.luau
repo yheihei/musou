@@ -9,6 +9,11 @@
 -- 戦況の台詞と討ち取りの台詞（UchitoriService）は戦闘のフェーズの間だけ送る。クライアント（SerifuController）は、戦闘の
 -- フェーズを離れたら出している台詞と順番待ちを捨てる（#125 の PM判断 2026-10-29 朝）。窓口の PlaySerifu はフェーズを
 -- 問わず送り、戦闘中に出したものは戦闘を離れたときに一緒に捨てられ、戦闘の外で出したものはそのまま出る
+-- 出撃メンバーへ送る台詞と目標の指示（players を渡した呼び出し）は、出撃の幕開け（#358。StageService.makuakeMatsu。出撃
+-- メンバーの誰かの画面が戦場を映し始めたか、上限の秒）の前に頼まれたら、済むのを待って、頼まれた順のまま送る。開始の行を
+-- 送り始める処理（SenkyoSerifuService）が先に待っているので、開始の行 → 待っていた行（最初の段の目標など）の順は、待たない
+-- ときと変わらない。待っている間にフェーズが変わった行（決着・ロビー）は送らない。幕開けが済んだ後（戦闘中の再出撃・途中参加の
+-- 後も）はその場で送る。窓口の PlaySerifu（全員へ）は待たない
 -- 台詞 ID は Serifu.luau の表の ID のほか、イベントシーンの台本の行（「シーン ID.台本の ID」。開始の会話を戦闘の画面で流す
 -- 出撃。#87）も送れる。文は ReplicatedStorage.Shared.KaishiKaiwa の textOf がどちらからも引く（クライアントも同じ）
 
@@ -24,6 +29,7 @@ local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local JoninService = require(script.Parent.JoninService)
+local StageService = require(script.Parent.StageService)
 
 local SerifuService = {}
 
@@ -46,7 +52,8 @@ local function gunOf(characterId: string): Gun.Gun?
 	return JoninService.gunOf(characterId, playerGun)
 end
 
--- 台詞を出す。players を渡すとその人たちにだけ、省くと全員に送る。表情か台詞 ID が正しくなければ警告を出して false
+-- 台詞を出す。players を渡すとその人たちにだけ、省くと全員に送る。表情か台詞 ID が正しくなければ警告を出して false。
+-- players を渡した呼び出しは、出撃の幕開け（#358）の前なら、済むのを待って頼まれた順に送る（受け付けたら true）
 function SerifuService.play(
 	characterId: string,
 	hyojo: RemoteSchema.Hyojo,
@@ -71,9 +78,18 @@ function SerifuService.play(
 	local name = Serifu.speakerNameOf(characterId, if jonin then jonin.displayName else nil)
 	local gun = gunOf(characterId)
 	if players then
-		for _, player in players do
-			remote:FireClient(player, characterId, hyojo, serifuId, name, gun)
-		end
+		local phase = StageService.getPhase()
+		StageService.makuakeMatsu(function()
+			-- 待っている間にフェーズが変わった行は送らない（その場で送るときは、いつも同じフェーズ）
+			if StageService.getPhase() ~= phase then
+				return
+			end
+			for _, player in players do
+				if player.Parent then
+					remote:FireClient(player, characterId, hyojo, serifuId, name, gun)
+				end
+			end
+		end)
 	else
 		remote:FireAllClients(characterId, hyojo, serifuId, name, gun)
 	end

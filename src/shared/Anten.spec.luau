@@ -283,3 +283,31 @@ test(
 		)
 	end
 )
+
+test(
+	"戦場が見えるようになった明け方は、戦場にいるのを見た黒が条件か上限で明けたときだけ",
+	function()
+		local kuro = Anten.kuraku(Anten.new(), 100, true, "Phase")
+		-- 出していない・まだ黒い間は違う
+		expect(Anten.mietaOf(Anten.new())).toBe(false)
+		expect(Anten.mietaOf(kuro)).toBe(false)
+		-- 条件がそろって明けた・上限で明けた
+		expect(Anten.mietaOf(Anten.toki(kuro, 102, joken()))).toBe(true)
+		expect(Anten.mietaOf(Anten.toki(kuro, 100 + C.Jogen, joken({ aizu = false })))).toBe(true)
+		-- ロビーへ戻って明けた（全員が抜けた）
+		local modotta = Anten.toki(kuro, 101, joken({ sento = false }))
+		expect(modotta.riyu).toBe("Modotta")
+		expect(Anten.mietaOf(modotta)).toBe(false)
+		-- 切符を持って着いて、戦場に出ないまま明けた（中止）・戦場を見ないまま上限で明けた
+		local tochaku = Anten.kuraku(Anten.new(), 100, false, "Tochaku")
+		expect(Anten.mietaOf(Anten.yameru(tochaku, 101))).toBe(false)
+		expect(Anten.mietaOf(Anten.toki(tochaku, 100 + C.Jogen, joken({ sento = false })))).toBe(false)
+		-- 着いた後に戦場を見て、条件がそろって明けた
+		local mita = Anten.toki(tochaku, 103, joken({ yomikomi = false }))
+		expect(Anten.mietaOf(Anten.toki(mita, 105, joken()))).toBe(true)
+		-- 明けるフェードが終わった後は、もう知らせる時ではない
+		local owari = Anten.toki(Anten.toki(kuro, 102, joken()), 102 + C.Fade + 0.5, joken())
+		expect(owari.dan).toBe("Nashi")
+		expect(Anten.mietaOf(owari)).toBe(false)
+	end
+)

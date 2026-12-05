@@ -29,7 +29,7 @@
 -- | NotifyShiki | S→C | ShikiNotice.Notice（途中で着いた将の鼓舞で、軍全体の士気が上がった・上限のまま・増えない） |
 -- | TokugiState | S→C | Tokugi.State（本人のキャラクターごとの巻物と覚えた特技） |
 -- | JukurendoState | S→C | Jukurendo.State（本人の系統ごとの熟練度と覚えた秘計） |
--- | ReportCameraView | C→S | カメラの位置（Vector3）、向き（Vector3）、縦の画角（度）、画面の横と縦の比。検証は CameraView.validate。5 つ目は端末の種類（"Touch"・"Pc"。Tanmatsu.parse。種類だけを知らせるときは前の 4 つを nil にする。#204） |
+-- | ReportCameraView | C→S | カメラの位置（Vector3）、向き（Vector3）、縦の画角（度）、画面の横と縦の比。検証は CameraView.validate。5 つ目は端末の種類（"Touch"・"Pc"。Tanmatsu.parse。種類だけを知らせるときは前の 4 つを nil にする。#204）。6 つ目は画面が明けて戦場が見えるようになった知らせ（"Aketa"。CameraView.gamenAketaOf。前の 5 つは nil。サーバーは CameraViewService.gamenAketa で配り、StageService が出撃の幕開けに使う。#358） |
 
 local Characters = require("./Characters")
 

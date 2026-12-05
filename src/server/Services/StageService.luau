@@ -48,6 +48,15 @@
 --   false、started を受ける処理が一通り済んだ次のフレームで true にする。クライアントの暗転（AntenClient）が明ける条件の
 --   1 つに読む（戦闘中の再出撃と途中参加では元から true）。窓口の SetAntenTome on の間は true にしない（暗転が上限の秒で
 --   明けるのを確かめる）。今の値は窓口の DumpAnten
+-- - 出撃の幕開け（#358。ReplicatedStorage.Shared.Makuake）。出撃のたびに待ち始め、出撃して残っているメンバーの誰か 1 人の
+--   画面が明けた知らせ（CameraViewService.gamenAketa。準備の合図が立っている間だけ受ける）か、出撃してからの上限の秒
+--   （Config.luau の Anten 節の Jogen。別の時計と、読まれるたびの 2 つの道）で、その出撃の間 1 度だけ開く。開始の会話は
+--   これを待って始める: 開始のイベントシーンはここで待ってから流し（待つ間は開始のイベントシーンのフェーズのまま、シーンを
+--   流していないのでスキップは数えない）、戦闘の画面で流す開始の行は SenkyoSerifuService が makuakeMatsu で待って送り始め、
+--   その前に頼まれた出撃メンバーへの台詞と目標の指示（最初の段の目標など）は SerifuService が同じ口で待って、頼まれた順に
+--   送る（待つ処理は登録の順に呼ぶので、開始の行が先）。待たせるのは画面に出す会話だけで、戦闘のフェーズ・戦闘の時計・
+--   敵の動き・段の進みは待たせない。1 度開いたら開いたままなので、戦闘中の再出撃と途中参加は何も待たない。画面が何で
+--   隠れていたか（暗転）は、ここも待つ側も知らない。様子は窓口の DumpAnten
 -- - 片付けは各サービスが started・finished・phaseChanged を受けて行う
 
 local HttpService = game:GetService("HttpService")
@@ -60,6 +69,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
+local Makuake = require(ReplicatedStorage.Shared.Makuake)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
@@ -71,6 +81,7 @@ local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local CameraViewService = require(script.Parent.CameraViewService)
 local KukakuService = require(script.Parent.KukakuService)
 local PartyService = require(script.Parent.PartyService)
 local PlayerService = require(script.Parent.PlayerService)
@@ -133,6 +144,9 @@ local partySizeOverride: number? = nil
 local ichidanOverride: boolean? = nil
 -- 戦場の準備の合図（#352）。sunda は今の出撃の準備が済んだか、tome は窓口の SetAntenTome で合図を止めているか
 local junbi = { sunda = false, tome = false }
+-- 出撃の幕開け（#358）の状態と、開くのを待っている処理（登録の順。開いたら呼んで空にし、出撃し直すかロビーへ戻ったら
+-- 呼ばずに捨てる）
+local makuake = { state = Makuake.new(), machi = {} :: { () -> () } }
 local rejectedRemote: RemoteEvent
 local resultRemote: RemoteEvent
 local playEventSceneRemote: RemoteEvent
@@ -220,6 +234,65 @@ local function setJunbi(sunda: boolean)
 	workspace:SetAttribute(Anten.JUNBI_ATTRIBUTE, sunda and not junbi.tome)
 end
 
+-- 出撃の幕開けの状態を替える。待っている状態から開いたら、待っていた処理を登録の順に呼ぶ（1 つが失敗しても残りを呼ぶ）
+local function setMakuake(next: Makuake.State)
+	local mae = makuake.state
+	makuake.state = next
+	if mae.dan ~= "Machi" or next.dan ~= "Aita" then
+		return
+	end
+	print(`[Makuake] {Makuake.bun(next, os.clock())}`)
+	local machi = makuake.machi
+	makuake.machi = {}
+	for _, fn in machi do
+		task.spawn(fn)
+	end
+end
+
+-- 出撃した。幕開けを待ち始め、上限の秒の別の時計を掛ける（知らせが来なくても、読む処理が無くても、必ず開く）
+local function makuakeHajimeru()
+	makuake.machi = {}
+	local state = Makuake.hajimeru(makuake.state, os.clock())
+	makuake.state = state
+	task.delay(Config.Anten.Jogen, function()
+		if makuake.state.ban == state.ban then
+			setMakuake(Makuake.jogen(makuake.state, os.clock()))
+		end
+	end)
+end
+
+-- 出撃の幕開け（#358）が済んだか。出撃していない間も true。上限の秒は、読まれるたびにも見る
+local function makuakeSunda(): boolean
+	setMakuake(Makuake.toki(makuake.state, os.clock()))
+	return Makuake.sunda(makuake.state)
+end
+
+-- 出撃の幕開け（#358）を待って fn を呼ぶ。もう済んでいれば（出撃していない間も）その場で呼ぶ。待っている間に出撃し直すか
+-- ロビーへ戻ったら、fn は呼ばずに捨てる。fn は呼ばれた時に、自分の出撃がまだ続いているかを確かめる
+function StageService.makuakeMatsu(fn: () -> ())
+	if makuakeSunda() then
+		fn()
+		return
+	end
+	table.insert(makuake.machi, fn)
+end
+
+-- 開始の会話の行（か開始のイベントシーン）を送った。幕開けの後の最初の 1 本だけ、時刻と ID を覚える（窓口の DumpAnten）
+function StageService.kaishiGyo(id: string)
+	makuake.state = Makuake.gyo(makuake.state, os.clock(), id)
+end
+
+-- クライアントが、画面が明けて戦場が見えるようになったと知らせた（CameraViewService.gamenAketa）。出撃して残っている
+-- メンバー（待機中でない）からの、準備の合図が立っている間の知らせだけを、出撃の幕開けとして受ける（判断は Makuake.aizu）
+local function onGamenAketa(player: Player)
+	local member = table.find(StageService.getMembers(), player) ~= nil and not PartyService.isWaiting(player)
+	setMakuake(Makuake.aizu(makuake.state, os.clock(), {
+		member = member,
+		junbi = junbi.sunda and not junbi.tome,
+		dare = player.Name,
+	}))
+end
+
 -- 上部の戦況の1段案の切り替え。窓口の SetJokyoIchidan の上書きがあればそれ、無ければ Config.luau の BattleStatus 節の Ichidan
 local function ichidanEnabled(): boolean
 	if ichidanOverride ~= nil then
@@ -268,6 +341,13 @@ local function transition(event: StagePhase.Event): boolean
 		clearSoheiryokuShikenchi()
 		-- 戦場の準備の合図を下ろす（出撃のたびと、ロビーへ戻すとき。#352）
 		setJunbi(false)
+	end
+	-- 出撃の幕開け（#358）。出撃のたびに待ち始め、ロビーへ戻すときにやめる（待っていた処理は捨てる）
+	if event == "Shutsugeki" then
+		makuakeHajimeru()
+	elseif next == "Lobby" then
+		makuake.machi = {}
+		makuake.state = Makuake.yameru(makuake.state)
 	end
 	if next == "Lobby" then
 		-- ステージを終えたので、出撃したときに固定した特技の補正を外す
@@ -381,6 +461,9 @@ local function beginScene(current: Session, sceneId: string?)
 	current.scene = run
 	for _, member in members do
 		playEventSceneRemote:FireClient(member, scene.id, setting)
+	end
+	if phase == "StartScene" then
+		StageService.kaishiGyo(scene.id)
 	end
 	-- 再生の始めから「スキップ 0/人数」を出させる
 	sendSkipCount(run)
@@ -661,7 +744,18 @@ function StageService.shutsugeki(
 		end
 	end)
 	-- 戦闘の画面で流す出撃は、イベントシーンのフェーズをすぐ抜けて戦闘を始める（開始のイベントシーンの無いステージと同じ道）
-	beginScene(current, if kaishiSento then nil else startId)
+	local sceneId = if kaishiSento then nil else startId
+	if EventScenes.get(sceneId) then
+		-- 開始のイベントシーンは、出撃の幕開け（#358）を待って流す。待つ間は開始のイベントシーンのフェーズのままで、シーンを
+		-- 流していない（スキップは数えない）。待っている間に全員が抜けたら流さない
+		StageService.makuakeMatsu(function()
+			if session == current and phase == "StartScene" and current.scene == nil then
+				beginScene(current, sceneId)
+			end
+		end)
+	else
+		beginScene(current, sceneId)
+	end
 	return nil
 end
 
@@ -1017,7 +1111,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"StartEventScene",
 		"<シーン ID> [ステージ ID]",
-		"出撃するメンバー全員でステージ（既定は Test）へ出撃し、そのシーンを開始のイベントシーンとして流す（確認用）",
+		"出撃するメンバー全員でステージ（既定は Test）へ出撃し、そのシーンを開始のイベントシーンとして流す（確認用）。流し始めるのは出撃の幕開け（#358。誰かの暗転が明けるか上限の秒）の後",
 		function(sceneId, stageId)
 			if type(sceneId) ~= "string" or not EventScenes.get(sceneId) then
 				local ids = {}
@@ -1045,7 +1139,7 @@ local function registerDebugCommands()
 			if reason then
 				return `{id} への出撃を拒否した（{reason}）`
 			end
-			return `{id} に出撃し、イベントシーン {sceneId} を流した（フェーズ {phase}）`
+			return `{id} に出撃した。イベントシーン {sceneId} は出撃の幕開け（#358。DumpAnten の kaiwa）の後に流す（フェーズ {phase}）`
 		end
 	)
 	DebugCommand.register(
@@ -1180,7 +1274,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetAntenTome",
 		"<on|off>",
-		"戦場の準備の合図（workspace の Attribute の SentoJunbi。#352）を止める。on の間の出撃は合図が立たず、クライアントの暗転が上限の秒（Config.luau の Anten 節の Jogen）で明ける。戦闘中の再出撃は合図が立っている間だけ暗転するので、on の間は暗転しない。off で、準備の済んだ出撃の合図をすぐ立てる。このサーバーの間だけ",
+		"戦場の準備の合図（workspace の Attribute の SentoJunbi。#352）を止める。on の間の出撃は合図が立たず、クライアントの暗転が上限の秒（Config.luau の Anten 節の Jogen）で明ける。画面が明けた知らせも受けないので、開始の会話も出撃してから同じ上限の秒で始まる（#358。DumpAnten が riyu=Jogen）。戦闘中の再出撃は合図が立っている間だけ暗転するので、on の間は暗転しない。off で、準備の済んだ出撃の合図をすぐ立てる。このサーバーの間だけ",
 		function(value)
 			if value ~= "on" and value ~= "off" then
 				error(`on か off で指定する（{tostring(value)}）`, 0)
@@ -1195,14 +1289,17 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpAnten",
 		"",
-		"戦場の準備の合図（#352）の状態を 1 行で返す（junbi は workspace の Attribute の SentoJunbi、sunda は今の出撃の準備が済んだか、tome は SetAntenTome で止めているか、phase は今のフェーズ）。明けた理由と黒だった秒はクライアントの LocalPlayer の Attribute の AntenGamen",
+		"戦場の準備の合図（#352）と出撃の幕開け（#358）の状態を 1 行で返す（junbi は workspace の Attribute の SentoJunbi、sunda は今の出撃の準備が済んだか、tome は SetAntenTome で止めているか、phase は今のフェーズ。kaiwa は開始の会話を待たせているか（Machi は待たせている、Aita は始めてよい、Nashi は出撃していない）、riyu は始めた理由（Aizu は出撃メンバーの画面が明けた知らせ、Jogen は上限の秒）、dare は知らせた人、ake は出撃してから知らせ（か上限）までの秒、gyo1 は出撃してから開始の会話の最初の 1 本を送るまでの秒、id はその台詞 ID かシーン ID、nokori は待たせている間の上限までの残りの秒。ロビーへ戻った後も次の出撃までは riyu から後ろを残す）。明けた理由と黒だった秒はクライアントの LocalPlayer の Attribute の AntenGamen",
 		function()
+			local now = os.clock()
+			setMakuake(Makuake.toki(makuake.state, now))
 			return string.format(
-				"junbi=%s sunda=%s tome=%s phase=%s",
+				"junbi=%s sunda=%s tome=%s phase=%s %s",
 				tostring(workspace:GetAttribute(Anten.JUNBI_ATTRIBUTE)),
 				tostring(junbi.sunda),
 				tostring(junbi.tome),
-				phase
+				phase,
+				Makuake.bun(makuake.state, now)
 			)
 		end
 	)
@@ -1258,6 +1355,7 @@ function StageService.start()
 	local skipRemote = remotes:WaitForChild("SkipEventScene") :: RemoteEvent
 	skipRemote.OnServerEvent:Connect(onSkipEventScene)
 	PartyService.changed:Connect(onPartyChanged)
+	CameraViewService.gamenAketa:Connect(onGamenAketa)
 	setJunbi(false)
 	publishIchidan()
 	registerDebugCommands()

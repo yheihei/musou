@@ -7,6 +7,9 @@
 -- - 点の周りの半径 margin の球が視界に少しでもかかれば、見えているとみなす（部隊の広がりと体の大きさの分）
 -- - カメラから far より遠い点は見えないとみなす（離れた仲間のカメラが、こちらの周りを丸ごと見ていることにしないため）
 -- - 地形や建物で隠れることは考えない（見えている側に倒す）
+-- - 画面が明けて戦場が見えるようになった知らせ（#358）も、同じ Remote の 6 つ目の値で届く（GAMEN_AKETA。カメラの値は
+--   添えない）。画面を隠していた物（戦場へ出るときの暗転。#352）が外れた、という視界の知らせで、サーバーは
+--   CameraViewService.gamenAketa で配るだけ。誰が何に使うかは、ここも CameraViewService も知らない
 
 local Config = require("./Config")
 
@@ -24,6 +27,14 @@ export type View = {
 }
 
 local CameraView = {}
+
+-- 画面が明けて戦場が見えるようになった知らせの値（Remotes.ReportCameraView の 6 つ目の値。#358）
+CameraView.GAMEN_AKETA = "Aketa"
+
+-- クライアントから届いた 6 つ目の値が、画面が明けた知らせか
+function CameraView.gamenAketaOf(value: unknown): boolean
+	return value == CameraView.GAMEN_AKETA
+end
 
 -- 受け付ける縦の画角（度）と、画面の横と縦の比の範囲。ゲームはカメラの画角を変えない（既定の 70 度）ので、
 -- 広すぎる画角で周りを丸ごと見ていると送られないよう狭める。比の上限は 32:9 の画面まで

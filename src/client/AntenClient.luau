@@ -17,6 +17,8 @@
 --   押させず、明け始めたらすぐ押せる。明けたら ScreenGui を止める
 -- - 戦場に出ないまま着いた後の準備が終わったとき（出撃の中止・あきらめ・期限・もう戦いが始まっていた）は yameru で明ける
 --   （init.client が IdoClient.changed からつなぐ。ここは移動の事情を知らない）
+-- - 明け始めて戦場が見えるようになったとき（Anten.mietaOf。条件がそろうか上限の秒で明けたとき）は、mieta を発火する
+--   （#358）。誰が聞いて何に使うかは知らない（init.client がつなぐ）。聞く側の失敗で、明ける処理を止めない
 -- - 確認用に、LocalPlayer の Attribute の AntenGamen（明けるたびの 1 行。Anten.keisokuBun）と AntenJotai（今の段階と
 --   足りない条件）を書き、明けるたびに出力へ [AntenKeisoku] を出す
 
@@ -37,6 +39,10 @@ local PartyClient = require(script.Parent.PartyClient)
 local Ui = require(script.Parent.Ui)
 
 local AntenClient = {}
+
+local mietaEvent = Instance.new("BindableEvent")
+-- 黒が明け始めて、戦場が見えるようになったときに発火する（#358。ロビーへ戻って明けた・戦場に出ないまま明けた、では出さない）
+AntenClient.mieta = mietaEvent.Event
 
 -- 別の時計（hoken）が上限の秒に足して待つ秒（毎フレームの側が先に明ける）
 local HOKEN_YOYU = 1
@@ -235,10 +241,15 @@ local function kiroku(now: number)
 	print(`[AntenKeisoku] {text}`)
 end
 
--- 黒が明け始めた。部品を数えるのをやめ、計測を残す
+-- 黒が明け始めた。部品を数えるのをやめ、計測を残す。戦場が見えるようになった明け方なら、外へ知らせる
 local function aketa(now: number)
 	kazoeOwari()
 	pcall(kiroku, now)
+	if Anten.mietaOf(state) then
+		pcall(function()
+			mietaEvent:Fire()
+		end)
+	end
 end
 
 local function onFrame()

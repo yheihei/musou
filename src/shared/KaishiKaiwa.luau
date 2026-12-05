@@ -27,6 +27,10 @@
 --   （先送りしない。先に並べると待ちが消える）。最初の行の前と最後の行の後の待ちは数えない。待ちは次の行を送る前の
 --   サーバーの待ちなので、戦闘のフェーズを抜けるか出撃し直すと残らない（SenkyoSerifuService が出撃の番号で見分ける）。
 --   開始のイベントシーン（Scene）をスキップしたときも、シーンごと終わるので残らない
+-- - 計画の時刻（Line.at・okuruOf・nagasaOf の「戦闘のフェーズの開始からの秒」）の起点は、サーバーが開始の行を送り始めた時。
+--   SenkyoSerifuService は、戦闘のフェーズを始めた後、出撃の幕開け（#358。出撃メンバーの誰かの画面が戦場を映し始めたか、
+--   上限の秒。StageService.makuakeMatsu）を待ってから送り始めるので、実際の時刻は待った秒だけ後ろへずれる（行の間隔と順は
+--   変わらない）。Scene の開始のイベントシーンも、StageService が同じ合図を待ってから流す
 
 local Config = require("./Config")
 local EventScenes = require("./EventScenes")

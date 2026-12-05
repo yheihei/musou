@@ -2,9 +2,11 @@
 -- カメラの位置・向き・縦の画角・画面の横と縦の比を、戦闘のフェーズの間だけ Config.luau の CameraView 節の Interval ごとに
 -- Remotes.ReportCameraView でサーバーへ送る。サーバーはこれで下忍を出撃メンバーの視界の外に出す（CameraViewService）。
 -- 待機中の人とイベントシーンの再生中は送らない（サーバーはキャラクターの向きで代える）。
+-- 画面が明けて戦場が見えるようになった知らせ（#358。gamenAketa）も、同じ Remote の 6 つ目の値で送る（カメラの値は添えない）。
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CameraView = require(ReplicatedStorage.Shared.CameraView)
 local Config = require(ReplicatedStorage.Shared.Config)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -19,6 +21,17 @@ local function shouldSend(): boolean
 		and me ~= nil
 		and not me.waiting
 		and not EventSceneController.isPlaying()
+end
+
+-- 画面を隠していた物が外れて、戦場が見えるようになったことをサーバーへ知らせる（#358。戦場へ出るときの暗転が明け始めた
+-- ときに init.client がつなぐ）。待たない・失敗させない（呼ぶ側の明ける処理を止めない）。Remote がまだ無ければ送らない
+-- （サーバーは上限の秒で先へ進む）
+function CameraViewController.gamenAketa()
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local remote = if remotes then remotes:FindFirstChild("ReportCameraView") else nil
+	if remote and remote:IsA("RemoteEvent") then
+		remote:FireServer(nil, nil, nil, nil, nil, CameraView.GAMEN_AKETA)
+	end
 end
 
 function CameraViewController.start()

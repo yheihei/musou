@@ -10,6 +10,11 @@
 --     すぐには拾わず、開始のイベントシーンの台本の行を計画（ReplicatedStorage.Shared.KaishiKaiwa の planOf）の時刻に合わせて
 --     1本ずつ送り、最後の行を出しきった後に Kaishi の行を続ける。戦闘のフェーズを抜けるか出撃し直したら、残りは送らない
 --     （出撃の番号 kaishiBan で見分ける）。窓口で止めている間の行は送らずに飛ばす
+--   - どちらの形も、開始の行を送り始めるのは出撃の幕開け（#358。StageService.makuakeMatsu。出撃メンバーの誰かの画面が
+--     戦場を映し始めたか、上限の秒）を待ってから。戦闘のフェーズはその前に始まっていて、待つ間は Kaishi の段階が済んで
+--     いないので、到着の台詞・目標・kaishiGo の行は今までどおり開始の行の後へ回る。待つ間に発火したほかの台詞と最初の
+--     段の目標は、SerifuService が同じ合図を待って頼まれた順に送る（ここの待ちが先に登録されるので、開始の行の後）。
+--     もう幕開けが済んでいれば（開始のイベントシーンを見た後など）待たない。待っている間に戦闘のフェーズを抜けたら流さない
 -- - Seiatsu は KyotenService.seiatsu（拠点 ID を添える。表の行は kyoten で拠点を絞れる）、Dankai は DankaiService.sunda
 --   （段階の目標の段が済んで効果を起こした後。#159 の PM判断 2026-11-20。同じ制圧で済んだ段の行が、制圧の行の後ろに並ぶよう
 --   次の順番へ送る。最後の段はすぐ決着に入るので、送る前に戦闘のフェーズを抜けて出ない。締めは Ketchaku.luau の stageShime）。
@@ -159,6 +164,8 @@ local kaishiScene: string? = nil
 local kaishiHajime: number? = nil
 local kaishiKeikaku: { string } = {}
 local kaishiNagashita: { string } = {}
+-- 戦闘のフェーズを始めてから、開始の行を送り始めるまでに出撃の幕開け（#358）を待った秒（窓口用。まだ待っている間は nil）
+local kaishiOkure: number? = nil
 -- 戦闘のフェーズを始めてから、出撃メンバーの体力が最初に減った秒とその人（窓口用。敵の攻撃が届き始める目安）と、その見張り
 local kaishiHidame: { at: number, player: string }? = nil
 local hidameConnections: { RBXScriptConnection } = {}
@@ -227,12 +234,14 @@ local function maru(byo: number): number
 	return math.round(byo * 10) / 10
 end
 
--- 開始の行を送ったことを、戦闘のフェーズの開始からの秒とともに残す
+-- 開始の行を送ったことを、戦闘のフェーズの開始からの秒とともに残す。最初の 1 本は StageService にも知らせる
+-- （窓口の DumpAnten の gyo1。#358）
 local function kaishiKiroku(id: string)
 	local hajime = kaishiHajime
 	if hajime then
 		table.insert(kaishiNagashita, `{id}@{string.format("%.1f", os.clock() - hajime)}`)
 	end
+	StageService.kaishiGyo(id)
 end
 
 local function hidameWoYameru()
@@ -391,7 +400,7 @@ local function erabuGyo(henka: SenkyoSerifu.Henka): { Mokuhyo.TochakuGyo }
 	return gyo
 end
 
--- 開始の会話を戦闘の画面で流す（#87）。計画の行を、戦闘のフェーズを始めてからの送る時刻（KaishiKaiwa.okuruOf。
+-- 開始の会話を戦闘の画面で流す（#87）。計画の行を、送り始めてから（出撃の幕開けを待った後。#358）の送る時刻（KaishiKaiwa.okuruOf。
 -- 2本目からは前の行を出しきる少し前）に1本ずつ送る。
 -- ban は始めたときの出撃の番号で、戦闘のフェーズを抜けるか出撃し直して番号が進んでいたら、残りは送らない
 local function kaishiWoNagasu(ban: number, plan: { KaishiKaiwa.Line })
@@ -458,6 +467,28 @@ local function remainingTime(): number?
 	return math.max(deadline - workspace:GetServerTimeNow(), 0)
 end
 
+-- 開始の行を送り始める（begin が、出撃の幕開けを待ってから呼ぶ。#358）
+local function kaishiWoHajimeru()
+	local hajime = kaishiHajime
+	kaishiOkure = if hajime then os.clock() - hajime else nil
+	local sceneId = kaishiScene
+	if not sceneId then
+		handle({ kikkake = "Kaishi" })
+		-- 開始のイベントシーンを見終えたかスキップした後。出撃しているキャラクターの行で、開始の段階が済んだ（#184）
+		MokuhyoService.sunda("Kaishi")
+		return
+	end
+	local shutsugeki: { string } = {}
+	for id in sortiedCharacters(StageService.getMembers()) do
+		table.insert(shutsugeki, id)
+	end
+	local plan = KaishiKaiwa.planOf(sceneId, stageId, shutsugeki)
+	for _, line in plan do
+		table.insert(kaishiKeikaku, `{line.id}@{string.format("%.1f", line.at)}`)
+	end
+	task.spawn(kaishiWoNagasu, kaishiBan, plan)
+end
+
 local function begin()
 	stageId = StageService.getStage()
 	entries = SenkyoSerifu.nagareruOf(stageId)
@@ -484,26 +515,18 @@ local function begin()
 	kaishiHajime = os.clock()
 	kaishiScene = StageService.getKaishiSento()
 	kaishiKata = if kaishiScene then "Sento" else "Scene"
+	kaishiOkure = nil
 	table.clear(kaishiKeikaku)
 	table.clear(kaishiNagashita)
-	local members = StageService.getMembers()
-	hidameWoMiharu(members)
-	local sceneId = kaishiScene
-	if not sceneId then
-		handle({ kikkake = "Kaishi" })
-		-- 開始のイベントシーンを見終えたかスキップした後。出撃しているキャラクターの行で、開始の段階が済んだ（#184）
-		MokuhyoService.sunda("Kaishi")
-		return
-	end
-	local shutsugeki: { string } = {}
-	for id in sortiedCharacters(members) do
-		table.insert(shutsugeki, id)
-	end
-	local plan = KaishiKaiwa.planOf(sceneId, stageId, shutsugeki)
-	for _, line in plan do
-		table.insert(kaishiKeikaku, `{line.id}@{string.format("%.1f", line.at)}`)
-	end
-	task.spawn(kaishiWoNagasu, kaishiBan, plan)
+	hidameWoMiharu(StageService.getMembers())
+	-- 開始の行は、出撃の幕開け（#358）を待って送り始める。もう済んでいればその場で始める。待っている間に戦闘のフェーズを
+	-- 抜けるか出撃し直したら（出撃の番号が進む）始めない
+	local ban = kaishiBan
+	StageService.makuakeMatsu(function()
+		if ban == kaishiBan and active and StageService.getPhase() == "Battle" then
+			kaishiWoHajimeru()
+		end
+	end)
 end
 
 local function stop()
@@ -900,7 +923,8 @@ local function registerDebugCommands()
 			.. "全体の既定 kitei とステージごとの既定 stageKitei、"
 			.. "戦闘画面で流すシーン scene、Sento の計画 keikaku（台詞 ID@画面に出る秒）と、戦闘のフェーズでサーバーが送った開始の行 "
 			.. "nagashita（台詞 ID@送った秒。Sento の2本目からは出る秒より Kaishi 節の SentoSakiokuri 秒早い。台本の待ちの後の行は出る秒）、戦闘の開始からの秒 keika、"
-			.. "出撃メンバーの体力が最初に減った秒 hidame（どれも戦闘の開始からの秒。次の戦闘のフェーズまで残す）",
+			.. "出撃メンバーの体力が最初に減った秒 hidame（どれも戦闘の開始からの秒。次の戦闘のフェーズまで残す）。"
+			.. "開始の行は出撃の幕開け（#358）を待って送り始めるので、nagashita の秒は keikaku より待った秒 okure だけ遅い（待っている間は okure が出ない）",
 		function()
 			local hajime = kaishiHajime
 			local hidame = kaishiHidame
@@ -913,6 +937,7 @@ local function registerDebugCommands()
 				scene = kaishiScene,
 				keikaku = kaishiKeikaku,
 				nagashita = kaishiNagashita,
+				okure = if kaishiOkure then maru(kaishiOkure) else nil,
 				keika = if hajime and active then maru(os.clock() - hajime) else nil,
 				hidame = if hidame then { at = maru(hidame.at), player = hidame.player } else nil,
 			})

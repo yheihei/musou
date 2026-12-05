@@ -14,6 +14,8 @@
 --   数え直す（mita。フェーズがロビーへ戻らない限り 2 回目は無いので、黒の合計は Jogen の 2 倍を越えない）
 -- - 戦場にいるのを見た後でロビーへ戻ったら（全員が抜けた・帰還）、すぐ明ける（Modotta）。戦場を見ないまま、着いた後の
 --   準備が終わったら（出撃の中止など）、画面の側が yameru で明ける（Yameta）
+-- - 明けて戦場が見えるようになったか（mietaOf。#358）は、画面の側が外へ知らせるのに使う。知らせを誰が何に使うかは、
+--   ここも画面の側も知らない
 -- - Roblox の API は使わない
 
 local Config = require("./Config")
@@ -198,6 +200,13 @@ function Anten.yameru(state: State, now: number): State
 		return state
 	end
 	return Anten.akeru(state, now, "Yameta")
+end
+
+-- 明けて、戦場が見えるようになったか（#358）。戦場にいるのを見た黒が、条件がそろうか上限の秒で明けたときだけ。
+-- ロビーへ戻って明けた・戦場に出ないまま明けた・まだ黒い・出していない、は違う。画面の側は、明け始めたときにこれが
+-- true なら「戦場が見えるようになった」と外へ知らせる（誰が聞くかは知らない）
+function Anten.mietaOf(state: State): boolean
+	return state.dan == "Ake" and state.mita and (state.riyu == "Sorotta" or state.riyu == "Jogen")
 end
 
 -- 黒の濃さ（1 で真っ黒、0 で出していない）。明けるフェードの間は、まっすぐ 0 へ下げる

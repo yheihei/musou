@@ -197,3 +197,14 @@ test(
 		expect(CameraView.chushiUeOf("Battle", false, p)).toBe(0)
 	end
 )
+
+test("画面が明けた知らせは、決まった値だけを受ける", function()
+	expect(CameraView.gamenAketaOf(CameraView.GAMEN_AKETA)).toBe(true)
+	expect(CameraView.gamenAketaOf("Aketa")).toBe(true)
+	-- カメラだけ・端末の種類だけの知らせ（6 つ目が nil）と、ほかの値は違う
+	expect(CameraView.gamenAketaOf(nil)).toBe(false)
+	expect(CameraView.gamenAketaOf(true)).toBe(false)
+	expect(CameraView.gamenAketaOf("aketa")).toBe(false)
+	expect(CameraView.gamenAketaOf("Touch")).toBe(false)
+	expect(CameraView.gamenAketaOf({})).toBe(false)
+end)

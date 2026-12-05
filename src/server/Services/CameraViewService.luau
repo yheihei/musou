@@ -8,6 +8,9 @@
 -- - 倒れた人も、体が残っている間はカメラが戦場を映しているので、同じように扱う
 -- - キャラクターがいない人（体が片付いて再出撃を待つ人など）は、何も見ていないとみなす
 -- - カメラから FarDistance より遠い位置は、見えないとみなす
+-- - 画面が明けて戦場が見えるようになった知らせ（#358。同じ Remote の 6 つ目の値。CameraView.gamenAketaOf）は、
+--   gamenAketa でその Player を配るだけ（カメラの値は読まず、捨てた回数にも数えない）。画面が何で隠れていたかも、
+--   誰が何に使うかも知らない。クライアントの言い分なので、受ける側が、その人が今それを言える立場かを確かめる
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -25,6 +28,10 @@ type Report = {
 }
 
 local CameraViewService = {}
+
+local gamenAketaEvent = Instance.new("BindableEvent")
+-- クライアントが「画面が明けて戦場が見えるようになった」と知らせたときに、その Player で発火する（#358）
+CameraViewService.gamenAketa = gamenAketaEvent.Event
 
 local reports: { [Player]: Report } = {}
 -- 不正な値を捨てた回数（確認用）
@@ -49,8 +56,14 @@ local function onReport(
 	look: unknown,
 	fovY: unknown,
 	aspect: unknown,
-	tanmatsu: unknown
+	tanmatsu: unknown,
+	gamen: unknown
 )
+	-- 6 つ目の値は、画面が明けて戦場が見えるようになった知らせ（#358）。カメラの値は添えないので、配ってここで終える
+	if CameraView.gamenAketaOf(gamen) then
+		gamenAketaEvent:Fire(player)
+		return
+	end
 	-- 5 つ目の値は端末の種類（#204）。種類だけの知らせ（カメラの値が nil。戦闘の外でも届く）は、ここで終える
 	local kind = Tanmatsu.parse(tanmatsu)
 	if kind then
