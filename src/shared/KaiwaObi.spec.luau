@@ -12,7 +12,7 @@ local P = Config.KaiwaObi
 local function pcOf(width: number, height: number, lift: number?): KaiwaObi.Input
 	local screens = TouchLayout.pcScreensOf(width, height, 3)
 	local yokeru: { KaiwaObi.Rect } = {}
-	for _, name in { "Hikei", "Gekihasu", "Renzoku" } do
+	for _, name in { "Hikei", "Gekihasu" } do
 		if screens[name] then
 			table.insert(yokeru, screens[name])
 		end
