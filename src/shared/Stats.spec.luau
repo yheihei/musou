@@ -194,15 +194,24 @@ test(
 		expect(doko.Attack).toBe(shuryo.Attack)
 		expect(doko.Defense).toBe(shuryo.Defense)
 		expect(Stats.npcBaseOf(true, "Hayate")).toEqual(shuryo)
-		-- 組の項目は能力値の名前で、倍率は正の数
+		-- 組の項目は能力値の名前か、型の間隔の倍率（KataKankaku。能力値ではない。#331）で、倍率は正の数
 		for kumi, komoku in Config.Stats.TsuyosaKumi do
 			for name, bairitsu in komoku do
-				if not Stats.isName(name) or bairitsu <= 0 then
+				if (not Stats.isName(name) and name ~= "KataKankaku") or bairitsu <= 0 then
 					error(
-						`強さの組 {kumi} の項目 {name} が能力値の名前でないか、倍率が正の数でない`
+						`強さの組 {kumi} の項目 {name} が能力値の名前でも KataKankaku でもないか、倍率が正の数でない`
 					)
 				end
 			end
 		end
+		-- 型の間隔の倍率は能力値に掛からない（組に書いても、能力値は書いた項目だけが変わる）
+		expect(Stats.isName("KataKankaku")).toBe(false)
+		local kyoteki = Stats.npcBaseOf(false, "KariSakuya", "Kyoteki")
+		expect(kyoteki.WalkSpeed).toBeNear(jonin.WalkSpeed * 1.6, 1e-9)
+		expect(kyoteki.AttackSpeed).toBeNear(jonin.AttackSpeed * 1.4, 1e-9)
+		expect(kyoteki.MaxHealth).toBe(jonin.MaxHealth)
+		expect(kyoteki.Attack).toBe(jonin.Attack)
+		expect(kyoteki.Defense).toBe(jonin.Defense)
+		expect((kyoteki :: any).KataKankaku).toBe(nil)
 	end
 )

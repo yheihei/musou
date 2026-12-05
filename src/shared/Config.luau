@@ -26,6 +26,7 @@ export type StatsSection = {
 	Shuryo: StatValues,
 	NpcBairitsu: { [string]: number },
 	NpcKomoku: { [string]: { [string]: number } },
+	-- 強さの組ごとの倍率。項目は能力値の名前（Stats.names）と、型の間隔の倍率 KataKankaku（#331。省くと 1）
 	TsuyosaKumi: { [string]: { [string]: number } },
 	KataOmomi: { [string]: { [string]: number } },
 	MikatagunScale: number,
@@ -1830,7 +1831,9 @@ export type ShihaiAreaSection = {
 -- 帯の上端を頭頂より上へ伸ばす長さ（スタッド）。色は { 赤, 緑, 青 }（0〜255）。Hikari・Fuchi は縁取りの塗りと縁、Obi は帯
 -- （Moyo は模様 1 つの長さ、Hayasa は流す速さ、Hikari は LightEmission、Mae はカメラへ寄せる量）、Tsubu は粒（Rate は 1 秒の
 -- 数、RateHikui は低い画質と重い端末での数、IroSaki は消える時の色、SizeSaki は消える時の大きさ、Tomei は { 寿命の割合, 透明度 }
--- の折れ線）。省ける欄（帯の幅と透明度の折れ線・粒の大きさと速さと寿命と広がりと加速）は、省くと HeitanSetsudan 節の同じ名前の値
+-- の折れ線）。省ける欄（帯の幅と透明度の折れ線・粒の大きさと速さと寿命と広がりと加速）は、省くと HeitanSetsudan 節の同じ名前の値。
+-- ObiKasane・Wa・Akari は主役（プレイヤーと将）だけに足す強いオーラの部品で、省くと出さない（兵站切断は書かない。#331 の
+-- PM判断 2026-12-05 13:20）。どれも粒でないので、低い画質でも残る
 export type AuraShurui = {
 	Tag: string,
 	Yusen: number,
@@ -1866,6 +1869,40 @@ export type AuraShurui = {
 	TsubuLifeMax: number?,
 	TsubuSpread: number?,
 	TsubuGravity: number?,
+	ObiKasane: { AuraKasane }?,
+	Wa: AuraWa?,
+	Akari: AuraAkari?,
+}
+
+-- 主役の帯に重ねる帯 1 枚（#331。同じ上端と足元の間に張り、太さ・模様・速さをずらして濃くする。白い芯もここに書く）。
+-- Iro は色、HabaUe・HabaShita は上端と下端の幅（体の高さに掛ける割合）、Moyo は模様 1 つの長さ、Hayasa は流す速さ（向きは
+-- 種類の Muki）、Hikari は LightEmission、Tomei は透明度の折れ線（{ 上端からの割合, 透明度 }）
+export type AuraKasane = {
+	Iro: { number },
+	HabaUe: number,
+	HabaShita: number,
+	Moyo: number,
+	Hayasa: number,
+	Hikari: number,
+	Tomei: { { number } },
+}
+
+-- 足元の輪（#331。穴のある円柱の面を寝かせて体に付ける）。Iro は色、Tomei は透明度、Hankei は外側の半径（スタッド）、
+-- Futosa は輪の幅（内側の半径は Hankei − Futosa）、Uki は足の裏から浮かせる高さ（地面と重ねない）
+export type AuraWa = {
+	Iro: { number },
+	Tomei: number,
+	Hankei: number,
+	Futosa: number,
+	Uki: number,
+}
+
+-- 体のまわりの明かり（#331。体の中心の PointLight。影は落とさない）。Iro は色、Akarusa は明るさ（Brightness）、Todoku は
+-- 届く距離（Range。スタッド。Roblox の上限 60）
+export type AuraAkari = {
+	Iro: { number },
+	Akarusa: number,
+	Todoku: number,
 }
 
 -- 現れの演出の種類 1 つ（#331。将が登場した所に短く立つ柱と輪と粒と音。登場の印 Tojo に載せ、描くのは AuraController）。
@@ -3144,10 +3181,14 @@ local Config: Config = {
 		-- Kyoteki は倒せない強敵（#331 の本人の依頼 2026-12-05「めっちゃオーラ出して素早くして、いかにも強敵みたいにして」。
 		-- 伊賀3 の「狐白でない者」の部隊 TekiNise。移動 14 → 22.4、攻撃の速さ 1 → 1.4。仮の値で、遊んで決める）。攻撃の速さは、
 		-- 秒を攻撃の速さで割らない型（Tosoku。人物ごとに作った骨の動きの型）の予兆・判定・後隙を縮めない
+		-- KataKankaku は能力値でなく、型の間隔（Kata 節の Interval + IntervalRandom の乱数。型を出し終えてから次の型を選ぶまでの
+		-- 秒）に掛ける倍率（#331 の PM判断 2026-12-05 13:20。Kata.kankakuBairitsuOf・Kata.nextTime。省くと 1）。強敵は 0.7
+		-- （= 1/1.4。1.2〜2.0 秒 → 0.84〜1.4 秒）で攻めの手数だけを増やす。予兆・判定・後隙と、型ごとの待ち（Machi・HajimeMachi）は
+		-- 縮めない
 		TsuyosaKumi = {
 			Oite = { MaxHealth = 1.5, Attack = 1.5 },
 			Doko = { MaxHealth = 0.56 },
-			Kyoteki = { WalkSpeed = 1.6, AttackSpeed = 1.4 },
+			Kyoteki = { WalkSpeed = 1.6, AttackSpeed = 1.4, KataKankaku = 0.7 },
 		},
 		-- 強さの組ごとの、型の抽選の重みに掛ける倍率（#331。KataOmomi.luau。型の表は写さず、抽選の時だけ掛ける。組の無い将と
 		-- 表に無い組は 1 倍）。Kawashi は横へ抜ける動きを持つ型（型の Kawashi。狐白の変わり身）で、強敵は多く選んで動き回る
@@ -10122,28 +10163,88 @@ local Config: Config = {
 			},
 			-- 倒せない強敵（#331。伊賀3 の「狐白でない者」）。狐の面の白を芯に、隈取りの浅葱を縁にした、足元から頭の上へ
 			-- 立ちのぼる強いオーラ（兵站切断の「下へ落ちる弱いオーラ」と逆の向き）。縁取りの枠は自分・将より先に取る。
-			-- 鬼神化の赤・毒の緑・敵味方の赤と青・兵站切断の青灰・風魔の下忍の紫を避ける。どれも仮の値で、画で確かめて決める
+			-- 鬼神化の赤・毒の緑・敵味方の赤と青・兵站切断の青灰・風魔の下忍の紫を避ける。どれも仮の値で、画で確かめて決める。
+			-- 2026-12-05 13:20 の PM判断で強めた（前は、昼の明るい地面と緑の下忍の群れの中で、細い縁取りと足元の粒しか
+			-- 読めなかった。docs/shots/331/2026-12-05-aura-q21-q01.jpg）:
+			-- - 帯は頭の上 5 まで（全高 5 の体で長さ 10。前は 1.5）。足元の幅 6.5・上端 4（前は 5・2.5）。前は白に近い色を
+			--   ほぼ足し算（ObiHikari 0.85）で重ねていて明るい背景に溶けたので、浅葱を濃くして足し算を弱める（0.4）
+			-- - 頭の上の柱を一番濃くし（群れの頭越しに見える）、体の間は動きが読める濃さに留める
+			-- - 同じ帯を 1 枚（模様と速さをずらす）と白い芯 1 枚を重ねる（ObiKasane）。足元に浅葱の輪（Wa）、体のまわりに
+			--   明かり（Akari。地面と近くの下忍が浅葱に照る）
+			-- - 粒の数は前のまま（TsubuRate 32・低い画質と重い端末は 12）。帯・輪・縁取りは粒でないので、低い画質でも残る
 			Kyoteki = {
 				Tag = "AuraKyoteki",
 				Yusen = 2,
 				Saki = true,
 				Muki = "Ue",
-				UeNobi = 1.5,
+				UeNobi = 5,
 				HikariIro = { 235, 252, 250 },
-				HikariTomei = 0.72,
+				HikariTomei = 0.55,
 				FuchiIro = { 64, 201, 204 },
 				FuchiTomei = 0,
-				ObiIro = { 150, 235, 232 },
-				ObiMoyo = 2.6,
-				ObiHayasa = 2.4,
-				ObiHikari = 0.85,
+				ObiIro = { 80, 215, 220 },
+				ObiMoyo = 3.2,
+				ObiHayasa = 3.2,
+				ObiHikari = 0.4,
 				ObiMaeShuyaku = 3,
 				ObiMaeGenin = 1,
-				ObiHabaUe = 0.5,
-				ObiHabaShita = 1,
-				-- 頭の上で消え、体の間は兵站切断（0.6）より濃い
-				ObiTomeiShuyaku = { { 0, 1 }, { 0.2, 0.65 }, { 0.5, 0.35 }, { 0.85, 0.3 }, { 1, 0.75 } },
-				ObiTomeiGenin = { { 0, 1 }, { 0.2, 0.65 }, { 0.5, 0.35 }, { 0.85, 0.3 }, { 1, 0.75 } },
+				ObiHabaUe = 0.8,
+				ObiHabaShita = 1.3,
+				-- { 上端からの割合, 透明度 }。全高 5 の体では 0.5 が頭頂。上端で消え、頭の上の柱（0.1〜0.5）が一番濃く、
+				-- 体の間（0.6〜0.9）は兵站切断（0.6）より濃いが体の動きは読める
+				ObiTomeiShuyaku = {
+					{ 0, 1 },
+					{ 0.1, 0.45 },
+					{ 0.3, 0.1 },
+					{ 0.5, 0.15 },
+					{ 0.6, 0.4 },
+					{ 0.9, 0.4 },
+					{ 1, 0.6 },
+				},
+				ObiTomeiGenin = {
+					{ 0, 1 },
+					{ 0.1, 0.45 },
+					{ 0.3, 0.1 },
+					{ 0.5, 0.15 },
+					{ 0.6, 0.4 },
+					{ 0.9, 0.4 },
+					{ 1, 0.6 },
+				},
+				ObiKasane = {
+					-- 2 枚目の浅葱。少し細く、模様を短く速くして、1 枚目の模様のすき間を埋める
+					{
+						Iro = { 64, 201, 204 },
+						HabaUe = 0.55,
+						HabaShita = 1,
+						Moyo = 2.1,
+						Hayasa = 4.4,
+						Hikari = 0.5,
+						Tomei = {
+							{ 0, 1 },
+							{ 0.15, 0.4 },
+							{ 0.35, 0.1 },
+							{ 0.5, 0.2 },
+							{ 0.6, 0.5 },
+							{ 0.9, 0.5 },
+							{ 1, 0.7 },
+						},
+					},
+					-- 白い芯。細く速い。頭の上で一番濃く、体の間は薄い（顔と体を白く塗りつぶさない）
+					{
+						Iro = { 245, 255, 255 },
+						HabaUe = 0.2,
+						HabaShita = 0.5,
+						Moyo = 1.8,
+						Hayasa = 5.5,
+						Hikari = 0.9,
+						Tomei = { { 0, 1 }, { 0.2, 0.5 }, { 0.4, 0.15 }, { 0.5, 0.3 }, { 0.6, 0.75 }, { 1, 0.85 } },
+					},
+				},
+				-- 足元の浅葱の輪。予兆の範囲（敵軍は赤）とは色が別で、体に別の光（予兆・構え・当たり）が付いている間は
+				-- 縁取りと一緒に止める（足元の予兆の範囲を読ませる。Aura.waDasuKa）
+				Wa = { Iro = { 64, 201, 204 }, Tomei = 0.2, Hankei = 3.5, Futosa = 0.6, Uki = 0.25 },
+				-- 体のまわりの浅葱の明かり。昼の地面でも色が乗る明るさにする
+				Akari = { Iro = { 120, 235, 235 }, Akarusa = 4, Todoku = 18 },
 				-- 狐火の粒。白く出て、浅葱になって消える
 				TsubuTexture = "rbxasset://textures/particles/sparkles_main.dds",
 				TsubuIro = { 245, 255, 255 },

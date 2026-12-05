@@ -131,6 +131,178 @@ test(
 	end
 )
 
+-- 透明度の折れ線 oresen（{ 割合, 透明度 }）の、割合 t での透明度（間は直線）
+local function tomeiAt(oresen: { { number } }, t: number): number
+	for index = 2, #oresen do
+		local mae, ato = oresen[index - 1], oresen[index]
+		if t <= ato[1] then
+			return mae[2] + (ato[2] - mae[2]) * (t - mae[1]) / (ato[1] - mae[1])
+		end
+	end
+	return oresen[#oresen][2]
+end
+
+test(
+	"強いオーラの部品（重ねる帯・足元の輪・明かり）は種類の表の省ける欄: 兵站切断には無く、強敵にはある（#331 の PM判断 2026-12-05 13:20）",
+	function()
+		-- 兵站切断は欄を書かない: 重ねる帯は空、輪と明かりは無い（見た目は前のまま）
+		local def = Config.Aura.Shurui.HeitanSetsudan
+		expect(def.ObiKasane).toBe(nil)
+		expect(def.Wa).toBe(nil)
+		expect(def.Akari).toBe(nil)
+		local setsudan = Aura.teigiOf("HeitanSetsudan") :: Aura.Teigi
+		expect(setsudan.obiKasane).toEqual({})
+		expect(setsudan.wa).toBe(nil)
+		expect(setsudan.akari).toBe(nil)
+		for _, karada in KARADA do
+			expect(Aura.waKeiOf(setsudan, Aura.keiOf(setsudan, karada.atama, karada.ashi))).toBe(nil)
+		end
+		-- 強敵は 3 つとも持つ
+		local teigi = Aura.teigiOf("Kyoteki") :: Aura.Teigi
+		local wa = teigi.wa :: Config.AuraWa
+		local akari = teigi.akari :: Config.AuraAkari
+		expect(#teigi.obiKasane >= 2).toBe(true)
+		expect(wa ~= nil).toBe(true)
+		expect(akari ~= nil).toBe(true)
+
+		-- 帯: 頭の上 4 以上まで立ちのぼり、兵站切断より太い
+		expect(teigi.ueNobi >= 4).toBe(true)
+		expect(teigi.obiHabaUe > setsudan.obiHabaUe).toBe(true)
+		expect(teigi.obiHabaShita > setsudan.obiHabaShita).toBe(true)
+		local kei = Aura.keiOf(teigi, 5, 3)
+		local atamaY = kei.takasa - 3
+		expect(kei.ueY - atamaY >= 4).toBe(true)
+		-- 全高 5 の体で、帯の長さに対する頭頂の割合と、頭の上 4 の割合
+		local nagasa = kei.ueY - kei.shitaY
+		local atamaWari = (kei.ueY - atamaY) / nagasa
+		local ue4Wari = (kei.ueY - (atamaY + 4)) / nagasa
+		for _, oresen in { teigi.obiTomeiShuyaku, teigi.obiTomeiGenin } do
+			-- 頭の上 4 でも半分より濃く、頭の上の柱で一番濃い（群れの頭越しに見える）
+			expect(tomeiAt(oresen, ue4Wari) <= 0.5).toBe(true)
+			local saisho, saishoWari = 1, 0
+			for _, ten in oresen do
+				if ten[2] < saisho then
+					saisho, saishoWari = ten[2], ten[1]
+				end
+			end
+			expect(saisho <= 0.15).toBe(true)
+			expect(saishoWari < atamaWari).toBe(true)
+			-- 体の間は兵站切断（0.6）より濃いが、塗りつぶさない（体の動きと予兆を読ませる）
+			for _, wari in { 0.6, 0.75, 0.9 } do
+				local tomei = tomeiAt(oresen, wari)
+				expect(tomei < 0.6 and tomei >= 0.3).toBe(true)
+			end
+			-- 上端では消える
+			expect(tomeiAt(oresen, 0)).toBe(1)
+		end
+		-- 前は白に近い色をほぼ足し算（0.85）で重ねて、明るい背景に溶けた。足し算を弱めて浅葱を濃くする
+		expect(teigi.obiHikari <= 0.5).toBe(true)
+		expect(teigi.obiIro[1] <= 110 and teigi.obiIro[2] >= 180 and teigi.obiIro[3] >= 180).toBe(true)
+
+		-- 重ねる帯: 主の帯より細く、同じ向きへ主の帯より速く流れる。最後の 1 枚は白い芯で一番細い
+		local shin = teigi.obiKasane[#teigi.obiKasane]
+		for index, kasane in teigi.obiKasane do
+			expect(kasane.HabaUe < teigi.obiHabaUe).toBe(true)
+			expect(kasane.HabaShita < teigi.obiHabaShita).toBe(true)
+			expect(kasane.HabaUe < kasane.HabaShita).toBe(true)
+			expect(kasane.Hayasa > teigi.obiHayasa).toBe(true)
+			expect(kasane.Moyo ~= teigi.obiMoyo).toBe(true)
+			expect(Aura.nagareOf(teigi, kasane.Hayasa)).toBe(-kasane.Hayasa)
+			expect(tomeiAt(kasane.Tomei, 0)).toBe(1)
+			if index < #teigi.obiKasane then
+				expect(kasane.HabaShita > shin.HabaShita).toBe(true)
+				-- 芯でない帯は浅葱
+				expect(kasane.Iro[1] <= 110 and kasane.Iro[2] >= 180 and kasane.Iro[3] >= 180).toBe(true)
+			end
+		end
+		for _, value in shin.Iro do
+			expect(value >= 230).toBe(true)
+		end
+		-- 芯は体の間では薄い（顔と体を白く塗りつぶさない）
+		expect(tomeiAt(shin.Tomei, 0.75) >= 0.7).toBe(true)
+		-- 落ちる種類なら正（向きは種類の Muki）
+		expect(Aura.nagareOf(setsudan, 2)).toBe(2)
+
+		-- 足元の輪: 縁取りと同じ浅葱。体（幅 2〜3）の外に出る半径で、足の裏から少しだけ浮かせる
+		expect(wa.Iro).toEqual(teigi.fuchiIro)
+		expect(wa.Hankei >= 2.5 and wa.Hankei <= 6).toBe(true)
+		expect(wa.Futosa >= 0.3 and wa.Futosa <= 1.5).toBe(true)
+		expect(wa.Tomei >= 0 and wa.Tomei <= 0.5).toBe(true)
+		expect(wa.Uki > 0 and wa.Uki <= 0.5).toBe(true)
+		for _, karada in KARADA do
+			local k = Aura.keiOf(teigi, karada.atama, karada.ashi)
+			local waKei = Aura.waKeiOf(teigi, k) :: Aura.WaKei
+			expect(waKei.y).toBeNear(-karada.ashi + wa.Uki, 1e-9)
+			expect(waKei.soto).toBe(wa.Hankei)
+			expect(waKei.uchi).toBeNear(wa.Hankei - wa.Futosa, 1e-9)
+			expect(waKei.uchi > 0 and waKei.uchi < waKei.soto).toBe(true)
+		end
+
+		-- 明かり: 浅葱（赤が弱い）。体の中心から足元（3）と隣の下忍に届き、戦場を塗りつぶさない距離
+		expect(akari.Iro[1] < akari.Iro[2] and akari.Iro[1] < akari.Iro[3]).toBe(true)
+		expect(akari.Akarusa >= 1 and akari.Akarusa <= 8).toBe(true)
+		expect(akari.Todoku >= 10 and akari.Todoku <= 30).toBe(true)
+
+		-- 粒の数は前の上限のまま
+		expect(teigi.tsubuRate).toBe(32)
+		expect(teigi.tsubuRateHikui).toBe(12)
+	end
+)
+
+test(
+	"足元の輪は、帯を出している間で、体に別の光（予兆・構え・当たり）が無い時だけ見せる（足元の予兆の範囲を読ませる）",
+	function()
+		expect(Aura.waDasuKa(true, false)).toBe(true)
+		expect(Aura.waDasuKa(true, true)).toBe(false)
+		expect(Aura.waDasuKa(false, false)).toBe(false)
+		expect(Aura.waDasuKa(false, true)).toBe(false)
+		local fs = require("@lune/fs")
+		local controller = fs.readFile("src/client/Controllers/AuraController.luau")
+		expect(
+			string.find(
+				controller,
+				'Aura.waDasuKa(item.obi.Enabled, item.model:FindFirstChildOfClass("Highlight") ~= nil)',
+				1,
+				true
+			) ~= nil
+		).toBe(true)
+	end
+)
+
+test(
+	"強いオーラの部品は粒でない（低い画質でも帯・輪・縁取りが残る）。描き手は表の欄から作り、主役にだけ足す",
+	function()
+		local fs = require("@lune/fs")
+		local controller = fs.readFile("src/client/Controllers/AuraController.luau")
+		local function kazuOf(moji: string): number
+			local kazu, ichi = 0, 1
+			while true do
+				local hajime, owari = string.find(controller, moji, ichi, true)
+				if not hajime or not owari then
+					return kazu
+				end
+				kazu += 1
+				ichi = owari + 1
+			end
+		end
+		-- 帯は Beam（主の帯と重ねる帯は同じ作り方の 1 か所）、輪は穴のある円柱の面、明かりは PointLight
+		expect(kazuOf('Instance.new("Beam")')).toBe(1)
+		expect(kazuOf('Instance.new("CylinderHandleAdornment")')).toBe(1)
+		expect(kazuOf('Instance.new("PointLight")')).toBe(1)
+		-- 粒は今までの 2 か所（全身の粒と現れの演出）だけ。足していない
+		expect(kazuOf('Instance.new("ParticleEmitter")')).toBe(2)
+		-- 表の欄から作る（種類の名前では分けない）
+		for _, yomu in { "mitame.kasane", "Aura.waKeiOf(teigi, kei)", "teigi.akari" } do
+			expect(kazuOf(yomu) >= 1).toBe(true)
+		end
+		-- 画質で変わるのは粒の数だけ（少ないほうの数にする決まりを通すのは粒の 2 か所）
+		expect(kazuOf("Aura.tsubuRateOf(")).toBe(2)
+		expect(kazuOf("Aura.arawareTsubuOf(")).toBe(1)
+		-- 影は落とさない
+		expect(kazuOf("light.Shadows = false")).toBe(1)
+	end
+)
+
 test(
 	"粒は、低い画質の設定と重い端末で少ないほうの数にする。0 にはしない（低画質でもオーラと分かる量は残す）",
 	function()
@@ -292,6 +464,66 @@ test(
 		expect(tameshi(function(def)
 			def.TsubuRateHikui = 0
 		end)).toEqual({ "種類 Kyoteki の少ないほうの粒の数が 0 以下か、ふつうの数より多い" })
+		-- 強いオーラの部品（#331）: 欄を外しても通る（省ける）。書き間違いは拾う
+		expect(tameshi(function(def)
+			def.ObiKasane = nil
+			def.Wa = nil
+			def.Akari = nil
+		end)).toEqual({})
+		expect(tameshi(function(def)
+			local kasane = table.clone(def.ObiKasane[1])
+			kasane.HabaUe = 0
+			def.ObiKasane = { kasane }
+		end)).toEqual({
+			"種類 Kyoteki の重ねる帯 1 の色・折れ線・幅・模様・速さ・光のどれかが範囲の外",
+		})
+		expect(tameshi(function(def)
+			local kasane = table.clone(def.ObiKasane[2])
+			kasane.Tomei = { { 0, 1 }, { 1, 1.5 } }
+			def.ObiKasane = { def.ObiKasane[1], kasane }
+		end)).toEqual({
+			"種類 Kyoteki の重ねる帯 2 の色・折れ線・幅・模様・速さ・光のどれかが範囲の外",
+		})
+		for _, kaeru in
+			{
+				function(wa: any)
+					wa.Futosa = wa.Hankei
+				end,
+				function(wa: any)
+					wa.Tomei = 1
+				end,
+				function(wa: any)
+					wa.Iro = { 64, 201, 300 }
+				end,
+				function(wa: any)
+					wa.Uki = -0.1
+				end,
+			}
+		do
+			expect(tameshi(function(def)
+				def.Wa = table.clone(def.Wa)
+				kaeru(def.Wa)
+			end)).toEqual({
+				"種類 Kyoteki の足元の輪の色・透明度・半径・幅・高さのどれかが範囲の外",
+			})
+		end
+		for _, kaeru in
+			{
+				function(akari: any)
+					akari.Todoku = 61
+				end,
+				function(akari: any)
+					akari.Akarusa = 0
+				end,
+			}
+		do
+			expect(tameshi(function(def)
+				def.Akari = table.clone(def.Akari)
+				kaeru(def.Akari)
+			end)).toEqual({
+				"種類 Kyoteki の明かりの色・明るさ・届く距離のどれかが範囲の外",
+			})
+		end
 	end
 )
 

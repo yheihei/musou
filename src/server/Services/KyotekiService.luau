@@ -16,7 +16,7 @@
 --   - 全身のオーラ（表の aura）と現れの演出（表の araware）は、将の見た目の欄として JoninService へ渡す
 --     （addMitameProvider。体に付けるのは JoninKotaiService、描くのはクライアントの AuraController）。戦場にいる間ずっと出て、
 --     無敵とは結ばない
---   - 速さは部隊の強さの組（Haichi.luau の部隊の tsuyosa。Stats 節の TsuyosaKumi）
+--   - 速さと攻めの手数（型の間隔の倍率）は部隊の強さの組（Haichi.luau の部隊の tsuyosa。Stats 節の TsuyosaKumi）
 --   - 現れた時に、右上の知らせ「強敵 {名前} 現る」を出撃メンバーへ送る（GundanService.kyotekiShirase。今ある知らせの並びと
 --     悪報の太鼓。新しい HUD は足さない）
 --

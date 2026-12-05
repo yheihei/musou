@@ -22,6 +22,11 @@
 --   Workspace.HeitanSetsudanHikari の Attribute の Jogen に書く
 -- - 粒は主役（プレイヤーと将）だけ。低い画質の設定と重い端末では少ないほうの数（Aura.hikuiKa・tsubuRateOf。確認用に
 --   Workspace.HeitanSetsudanHikari の Attribute の Hikui）
+-- - 強いオーラの部品（#331 の PM判断 2026-12-05 13:20。種類の表の省ける欄。書いた種類の主役だけ）: 重ねる帯（ObiKasane。
+--   同じ上端と足元の間に、太さ・模様・速さをずらした帯と白い芯の Beam）、足元の輪（Wa。穴のある円柱の面
+--   CylinderHandleAdornment を寝かせて体に付ける）、体のまわりの明かり（Akari。PointLight。影は落とさない）。どれも粒で
+--   ないので、低い画質でも残る。動きはエンジンが流し、Lua は毎フレーム作り直さない。欄の無い種類（兵站切断）には作らない。
+--   確認用に、今出している数を Workspace.HeitanSetsudanHikari の Attribute の KasaneKazu・WaKazu・AkariKazu に書く
 --
 -- 落ちる種類は、頭より上に煙を立てない（PM判断 2026-11-05 21:22「頭上の煙だけ除去、全身オーラは維持」）。形は Aura.keiOf
 -- - 帯の上端は頭頂で、上へ余白を足さない。高さは武器を含めない体で測る（骨の体は char1 の大きさ、R15 の体は頭の部品の上の面。
@@ -32,13 +37,13 @@
 --
 -- 読ませるものを隠さない
 -- - 体に別の光（将の予兆・構え・鬼神化・当たり。どれも体の Model の直下の Highlight）が付いている間は、どの種類も縁取りを
---   止めてそちらを見せる。帯と粒は残す
+--   止めてそちらを見せる。足元の輪も一緒に止める（足元の予兆の範囲を読ませる。Aura.waDasuKa）。帯と粒と明かりは残す
 -- - 全画面の効果は出さない
 -- - 倒れた体（体力 0）と、戦闘の画面の外（BattleStatus.isVisible。イベントシーンの再生中も）では隠す。カメラのすぐ手前の下忍
 --   （TemaeTomei で薄くする距離）と遠い下忍にも出さない
 -- - タグが外れたら（区域の外・復旧・戦闘の外・倒れた個体）すぐ消す。1 つの体に 2 種類が付いたら、Yusen の大きいほうだけを出す
 -- - タグは読み込みから外れて戻っても付いたまま。体が読み込まれていなければ待ち、読み込みから外れた部品の分は作り直す
--- - 帯と粒の部品は体の HumanoidRootPart の下に、光は自分のフォルダに置く（サーバーへは複製しない）
+-- - 帯と粒と輪と明かりの部品は体の HumanoidRootPart の下に、光は自分のフォルダに置く（サーバーへは複製しない）
 -- - 体の部品（char1 か頭）が読み込まれるまでは作らない
 --
 -- 現れの演出（Aura 節の Araware。#331）: サーバーが将の登場の煙（#336）と同じ時に置く見えない目印の部品（Aura.ARAWARE_TAG）を
@@ -99,6 +104,10 @@ type Mitame = {
 	tsubuSpeed: NumberRange,
 	tsubuSpread: Vector2,
 	tsubuKasoku: Vector3,
+	-- 主役に重ねる帯（種類の ObiKasane の順）の色と透明度、足元の輪と明かりの色（欄が無ければ空・nil）
+	kasane: { { def: Config.AuraKasane, iro: ColorSequence, tomei: NumberSequence } },
+	waIro: Color3?,
+	akariIro: Color3?,
 }
 
 local mitameHyo: { [string]: Mitame } = {}
@@ -111,6 +120,10 @@ local function mitameOf(shurui: string): Mitame?
 	local teigi = Aura.teigiOf(shurui)
 	if not teigi then
 		return nil
+	end
+	local kasane = {}
+	for _, def in teigi.obiKasane do
+		table.insert(kasane, { def = def, iro = ColorSequence.new(iroOf(def.Iro)), tomei = tomeiOf(def.Tomei) })
 	end
 	local mitame: Mitame = {
 		teigi = teigi,
@@ -126,6 +139,9 @@ local function mitameOf(shurui: string): Mitame?
 		tsubuSpeed = NumberRange.new(teigi.tsubuSpeedMin, teigi.tsubuSpeedMax),
 		tsubuSpread = Vector2.new(teigi.tsubuSpread, teigi.tsubuSpread),
 		tsubuKasoku = Vector3.new(0, Aura.tsubuKasokuOf(teigi), 0),
+		kasane = kasane,
+		waIro = if teigi.wa then iroOf(teigi.wa.Iro) else nil,
+		akariIro = if teigi.akari then iroOf(teigi.akari.Iro) else nil,
 	}
 	mitameHyo[shurui] = mitame
 	return mitame
@@ -149,6 +165,10 @@ type Hyoji = {
 	-- 粒の出る点の Attachment と粒（主役だけ）
 	kuchi: Attachment?,
 	tsubu: ParticleEmitter?,
+	-- 重ねる帯（上端の Attachment の下。主役だけ。無ければ空）と、足元の輪・体のまわりの明かり（主役だけ。種類に欄があれば）
+	kasane: { Beam },
+	wa: CylinderHandleAdornment?,
+	akari: PointLight?,
 	-- 渡している光。枠から外れていれば無い
 	hikari: Highlight?,
 }
@@ -157,6 +177,8 @@ type Hyoji = {
 local hyoji: { [Instance]: Hyoji | false } = {}
 -- 光を持っている体
 local hikariMochi: { [Hyoji]: boolean } = {}
+-- 足元の輪を持っている体
+local waMochi: { [Hyoji]: boolean } = {}
 -- 使っていない光
 local hikariAki: { Highlight } = {}
 local hikariFolder: Folder
@@ -201,11 +223,21 @@ end
 
 local function kesu(item: Hyoji)
 	hikariWoKaesu(item)
+	waMochi[item] = nil
+	-- 重ねる帯は上端の Attachment と一緒に消える
 	item.ue:Destroy()
 	item.shita:Destroy()
 	local kuchi = item.kuchi
 	if kuchi then
 		kuchi:Destroy()
+	end
+	local wa = item.wa
+	if wa then
+		wa:Destroy()
+	end
+	local akari = item.akari
+	if akari then
+		akari:Destroy()
 	end
 end
 
@@ -244,6 +276,43 @@ local function hikuiKa(): boolean
 	return Aura.hikuiKa(Ui.isOmoiTanmatsu(), if ok then gashitsu else 0)
 end
 
+-- 上端 ue から足元 shita へ、カメラへ向く帯を 1 枚張る（止めたまま返す）。hayasa は Beam.TextureSpeed（正で上端から足元へ流れ、
+-- 負で立ちのぼる）
+local function obiWoHaru(
+	namae: string,
+	ue: Attachment,
+	shita: Attachment,
+	habaUe: number,
+	habaShita: number,
+	moyo: number,
+	hayasa: number,
+	iro: ColorSequence,
+	tomei: NumberSequence,
+	mae: number,
+	hikari: number
+): Beam
+	local obi = Instance.new("Beam")
+	obi.Name = namae
+	obi.Attachment0 = ue
+	obi.Attachment1 = shita
+	obi.FaceCamera = true
+	obi.Segments = 1
+	obi.Width0 = habaUe
+	obi.Width1 = habaShita
+	obi.Texture = OBI_TEXTURE
+	obi.TextureMode = Enum.TextureMode.Wrap
+	obi.TextureLength = moyo
+	obi.TextureSpeed = hayasa
+	obi.Color = iro
+	obi.Transparency = tomei
+	obi.ZOffset = mae
+	obi.LightEmission = hikari
+	obi.LightInfluence = 0
+	obi.Enabled = false
+	obi.Parent = ue
+	return obi
+end
+
 local function tsukuru(
 	model: Model,
 	root: BasePart,
@@ -268,30 +337,75 @@ local function tsukuru(
 	shita.Position = Vector3.new(0, kei.shitaY, 0)
 	shita.Parent = root
 
-	local obi = Instance.new("Beam")
-	obi.Name = namae .. "Obi"
-	obi.Attachment0 = ue
-	obi.Attachment1 = shita
-	obi.FaceCamera = true
-	obi.Segments = 1
-	obi.Width0 = kei.habaUe
-	obi.Width1 = kei.habaShita
-	obi.Texture = OBI_TEXTURE
-	obi.TextureMode = Enum.TextureMode.Wrap
-	obi.TextureLength = teigi.obiMoyo
-	-- 正で Attachment0 の頭から Attachment1 の足元へ流れ、負で立ちのぼる
-	obi.TextureSpeed = Aura.obiHayasaOf(teigi)
-	obi.Color = mitame.obiIro
-	obi.Transparency = if isGenin then mitame.obiTomeiGenin else mitame.obiTomeiShuyaku
-	obi.ZOffset = if isGenin then teigi.obiMaeGenin else teigi.obiMaeShuyaku
-	obi.LightEmission = teigi.obiHikari
-	obi.LightInfluence = 0
-	obi.Enabled = false
-	obi.Parent = ue
+	local obi = obiWoHaru(
+		namae .. "Obi",
+		ue,
+		shita,
+		kei.habaUe,
+		kei.habaShita,
+		teigi.obiMoyo,
+		Aura.obiHayasaOf(teigi),
+		mitame.obiIro,
+		if isGenin then mitame.obiTomeiGenin else mitame.obiTomeiShuyaku,
+		if isGenin then teigi.obiMaeGenin else teigi.obiMaeShuyaku,
+		teigi.obiHikari
+	)
 
 	local kuchi: Attachment? = nil
 	local tsubu: ParticleEmitter? = nil
+	local kasane: { Beam } = {}
+	local wa: CylinderHandleAdornment? = nil
+	local akari: PointLight? = nil
 	if not isGenin then
+		-- 重ねる帯（種類の ObiKasane。後の帯ほど少しカメラへ寄せて、芯を手前に描く）
+		for index, item in mitame.kasane do
+			table.insert(
+				kasane,
+				obiWoHaru(
+					`{namae}Obi{index + 1}`,
+					ue,
+					shita,
+					kei.takasa * item.def.HabaUe,
+					kei.takasa * item.def.HabaShita,
+					item.def.Moyo,
+					Aura.nagareOf(teigi, item.def.Hayasa),
+					item.iro,
+					item.tomei,
+					teigi.obiMaeShuyaku + index * 0.05,
+					item.def.Hikari
+				)
+			)
+		end
+		-- 足元の輪（種類の Wa）。円柱の面は Z が軸なので寝かせる（予兆の輪 Vfx.waNoIta・影の輪 UgokiController と同じ作り）
+		local waKei = Aura.waKeiOf(teigi, kei)
+		if waKei and teigi.wa and mitame.waIro then
+			local men = Instance.new("CylinderHandleAdornment")
+			men.Name = namae .. "Wa"
+			men.Height = 0.1
+			men.Radius = waKei.soto
+			men.InnerRadius = waKei.uchi
+			men.CFrame = CFrame.new(0, waKei.y, 0) * CFrame.Angles(math.rad(90), 0, 0)
+			men.Color3 = mitame.waIro
+			men.Transparency = teigi.wa.Tomei
+			men.AlwaysOnTop = false
+			men.ZIndex = 0
+			men.Visible = false
+			men.Adornee = root
+			men.Parent = root
+			wa = men
+		end
+		-- 体のまわりの明かり（種類の Akari）。体の中心から照らす
+		if teigi.akari and mitame.akariIro then
+			local light = Instance.new("PointLight")
+			light.Name = namae .. "Akari"
+			light.Color = mitame.akariIro
+			light.Brightness = teigi.akari.Akarusa
+			light.Range = teigi.akari.Todoku
+			light.Shadows = false
+			light.Enabled = false
+			light.Parent = root
+			akari = light
+		end
 		local deguchi = Instance.new("Attachment")
 		deguchi.Name = namae .. "Kuchi"
 		deguchi.Position = Vector3.new(0, kei.tsubuY, 0)
@@ -332,6 +446,9 @@ local function tsukuru(
 		obi = obi,
 		kuchi = kuchi,
 		tsubu = tsubu,
+		kasane = kasane,
+		wa = wa,
+		akari = akari,
 		hikari = nil,
 	}
 end
@@ -353,7 +470,11 @@ local function dekireba(instance: Instance, shurui: string): Hyoji | false
 	if not atama then
 		return false
 	end
-	return tsukuru(model, root, humanoid, ashi, atama, mitame)
+	local item = tsukuru(model, root, humanoid, ashi, atama, mitame)
+	if item.wa then
+		waMochi[item] = true
+	end
+	return item
 end
 
 local function hazusu(instance: Instance)
@@ -387,10 +508,20 @@ local function isVisible(): boolean
 	)
 end
 
--- 帯と粒の出し入れ（イベントシーンが粒を止めて戻すので、変わったかは部品の値で見る）
+-- 帯と粒と明かりの出し入れ（イベントシーンが粒を止めて戻すので、変わったかは部品の値で見る）。足元の輪は、帯を出している間で
+-- 体に別の光が無い時だけ見せるので、毎フレーム step が決める
 local function kirikae(item: Hyoji, dasu: boolean, hikui: boolean)
 	if item.obi.Enabled ~= dasu then
 		item.obi.Enabled = dasu
+	end
+	for _, obi in item.kasane do
+		if obi.Enabled ~= dasu then
+			obi.Enabled = dasu
+		end
+	end
+	local akari = item.akari
+	if akari and akari.Enabled ~= dasu then
+		akari.Enabled = dasu
 	end
 	local tsubu = item.tsubu
 	if tsubu then
@@ -414,6 +545,7 @@ local function mimawari()
 	local hikui = hikuiKa()
 	local params = Config.HeitanSetsudan
 	local koho: { HeitanSetsudan.HikariKoho } = {}
+	local kasaneKazu, waKazu, akariKazu = 0, 0, 0
 	for instance, item in hyoji do
 		-- 出す種類を決め直す（タグが外れて、どの種類も無くなった体と、もう消えた体は消す。タグの外れた知らせの順に依らない）
 		local shurui = if instance:IsDescendantOf(game) then shuruiOf(instance) else nil
@@ -441,6 +573,9 @@ local function mimawari()
 			kirikae(current, dasu, hikui)
 			if dasu then
 				table.insert(koho, { key = current, juni = current.juni, kyori = kyori, ima = current.hikari ~= nil })
+				kasaneKazu += #current.kasane
+				waKazu += if current.wa then 1 else 0
+				akariKazu += if current.akari then 1 else 0
 			end
 		end
 	end
@@ -448,6 +583,10 @@ local function mimawari()
 	local jogen = if Ui.isOmoiTanmatsu() then params.HikariMaxSumaho else params.HikariMax
 	hikariFolder:SetAttribute("Jogen", jogen)
 	hikariFolder:SetAttribute("Hikui", hikui)
+	-- 強いオーラの部品を出している数（確認用。重ねる帯・足元の輪・明かり。輪は別の光の間だけ隠れる）
+	hikariFolder:SetAttribute("KasaneKazu", kasaneKazu)
+	hikariFolder:SetAttribute("WaKazu", waKazu)
+	hikariFolder:SetAttribute("AkariKazu", akariKazu)
 	local chosen = HeitanSetsudan.hikariSentaku(koho, jogen)
 	for _, item in hyoji do
 		if item then
@@ -476,6 +615,16 @@ local function step(dt: number)
 			local enabled = Aura.fuchiDasuKa(true, item.model:FindFirstChildOfClass("Highlight") ~= nil)
 			if hikari.Enabled ~= enabled then
 				hikari.Enabled = enabled
+			end
+		end
+	end
+	-- 足元の輪も、体に別の光が付いている間は止める（足元の予兆の範囲を読ませる）。帯を出していない体には出さない
+	for item in waMochi do
+		local wa = item.wa
+		if wa then
+			local visible = Aura.waDasuKa(item.obi.Enabled, item.model:FindFirstChildOfClass("Highlight") ~= nil)
+			if wa.Visible ~= visible then
+				wa.Visible = visible
 			end
 		end
 	end

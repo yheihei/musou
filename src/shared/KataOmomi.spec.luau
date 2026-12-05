@@ -38,7 +38,8 @@ end
 test(
 	"強敵の強さの組は、移動 14 → 22.4・攻撃の速さ 1 → 1.4。体力・攻撃・防御は変えない（#331 の仮の値）",
 	function()
-		expect(Config.Stats.TsuyosaKumi.Kyoteki).toEqual({ WalkSpeed = 1.6, AttackSpeed = 1.4 })
+		-- 型の間隔の倍率（KataKankaku。能力値ではない）は Kata.spec.luau が確かめる
+		expect(Config.Stats.TsuyosaKumi.Kyoteki).toEqual({ WalkSpeed = 1.6, AttackSpeed = 1.4, KataKankaku = 0.7 })
 		local moto = Config.Stats.Jonin
 		local kyoteki = Stats.npcBaseOf(false, "KariKohakuJo", "Kyoteki")
 		expect(kyoteki.WalkSpeed).toBeNear(22.4, 1e-9)

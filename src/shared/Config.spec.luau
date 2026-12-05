@@ -68,7 +68,7 @@ local SNAPSHOT = {
 		TsuyosaKumi = {
 			Oite = { MaxHealth = 1.5, Attack = 1.5 },
 			Doko = { MaxHealth = 0.56 },
-			Kyoteki = { WalkSpeed = 1.6, AttackSpeed = 1.4 },
+			Kyoteki = { WalkSpeed = 1.6, AttackSpeed = 1.4, KataKankaku = 0.7 },
 		},
 		KataOmomi = {
 			Kyoteki = { Kawashi = 2 },

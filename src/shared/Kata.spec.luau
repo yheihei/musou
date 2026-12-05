@@ -347,6 +347,134 @@ test("次の型は、出し終えてから間隔に乱数の秒数を足した�
 end)
 
 test(
+	"型の間隔の倍率は強さの組の欄（KataKankaku）。欄の無い組・組の無い将は 1、強敵は 0.7（= 1/1.4）で間隔だけが縮む（#331）",
+	function()
+		-- 欄の無い組・表に無い組・組の無い将は 1（今までどおり）
+		expect(Kata.kankakuBairitsuOf(nil)).toBe(1)
+		expect(Kata.kankakuBairitsuOf("Inai")).toBe(1)
+		expect(Config.Stats.TsuyosaKumi.Oite.KataKankaku).toBe(nil)
+		expect(Config.Stats.TsuyosaKumi.Doko.KataKankaku).toBe(nil)
+		expect(Kata.kankakuBairitsuOf("Oite")).toBe(1)
+		expect(Kata.kankakuBairitsuOf("Doko")).toBe(1)
+		-- 強敵は 0.7（攻撃の速さ 1.4 の逆数を小数 1 桁に丸めた値）
+		expect(Kata.KANKAKU_KOMOKU).toBe("KataKankaku")
+		expect(Config.Stats.TsuyosaKumi.Kyoteki.KataKankaku).toBe(0.7)
+		expect(Kata.kankakuBairitsuOf("Kyoteki")).toBe(0.7)
+		expect(Kata.kankakuBairitsuOf("Kyoteki")).toBeNear(1 / 1.4, 0.02)
+		-- 表を渡せば、どの組にも書ける（人物では分けない）
+		local hyo = { Hayai = { KataKankaku = 0.5 }, Futsu = { Attack = 2 } }
+		expect(Kata.kankakuBairitsuOf("Hayai", hyo)).toBe(0.5)
+		expect(Kata.kankakuBairitsuOf("Futsu", hyo)).toBe(1)
+		-- 倍率は、間隔（Interval + 乱数 × IntervalRandom）の全体に掛かる。省くと 1 倍
+		expect(Kata.nextTime(10, 0, PARAMS, 1)).toBeNear(11, 1e-9)
+		expect(Kata.nextTime(10, 0, PARAMS, 0.7)).toBeNear(10.7, 1e-9)
+		expect(Kata.nextTime(10, 0.5, PARAMS, 0.7)).toBeNear(10 + 1.25 * 0.7, 1e-9)
+		expect(Kata.nextTime(10, 0.5, PARAMS, nil)).toBe(Kata.nextTime(10, 0.5, PARAMS))
+		-- 今の値では 1.2〜2.0 秒 → 0.84〜1.4 秒
+		local bairitsu = Kata.kankakuBairitsuOf("Kyoteki")
+		expect(Kata.nextTime(0, 0, nil, bairitsu)).toBeNear(Config.Kata.Interval * 0.7, 1e-9)
+		expect(Kata.nextTime(0, 0, nil, bairitsu)).toBeNear(0.84, 1e-9)
+		expect(Kata.nextTime(0, 1, nil, bairitsu)).toBeNear(1.4, 1e-9)
+		expect(Kata.nextTime(0, 0)).toBeNear(1.2, 1e-9)
+		-- 伊賀3 の「狐白でない者」の部隊の組は強敵。伊賀2 の狐白の部隊には組が無い（間隔は今までどおり）
+		local function tsuyosaOf(stageId: string, joninId: string): string?
+			for _, butai in (Haichi.get(stageId) :: Haichi.Haichi).butai do
+				if butai.jonin == joninId then
+					return butai.tsuyosa
+				end
+			end
+			error(`{stageId} に {joninId} の部隊が無い`)
+		end
+		expect(Kata.kankakuBairitsuOf(tsuyosaOf("Iga3", "KariKohakuJo"))).toBe(0.7)
+		expect(Kata.kankakuBairitsuOf(tsuyosaOf("Iga2Shin", "KariKohaku"))).toBe(1)
+		-- 予兆・判定・後隙は倍率を受け取らない（timelineOf は攻撃の速さだけ。狐白の型は下の検査のとおり書いた秒のまま）。
+		-- 型ごとの待ち（Machi・HajimeMachi）も、強さの組では変わらない
+		local kojin = (Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }).KariKohakuJo
+		expect(Kata.machiByoOf(kojin.KohakuRanbu, "KariKohakuJo")).toBe(kojin.KohakuRanbu.Machi)
+		expect(Kata.machiByoOf(kojin.KohakuIai, "KariKohakuJo")).toBe(kojin.KohakuIai.Machi)
+	end
+)
+
+test(
+	"個体の次の型の時刻は、どこで決めても強さの組の型の間隔の倍率を通す（#331。素の Kata.nextTime を残さない）",
+	function()
+		local fs = require("@lune/fs")
+		local kotai = fs.readFile("src/server/Services/JoninKotaiService.luau")
+		local kazu = 0
+		for gyo in string.gmatch(kotai, "[^\n]+") do
+			if string.find(gyo, "Kata.nextTime(", 1, true) then
+				kazu += 1
+				-- 4 つ目の引数（倍率）まで渡している
+				expect(string.find(gyo, "Kata%.nextTime%(.+, nil, .+%)") ~= nil).toBe(true)
+			end
+		end
+		-- 出たばかりの個体と、出し終えた・やめた後（tsugiKataAt）の 2 か所
+		expect(kazu).toBe(2)
+		expect(string.find(kotai, "Kata.kankakuBairitsuOf(jonin.tsuyosa)", 1, true) ~= nil).toBe(true)
+		expect(string.find(kotai, "Kata.kankakuBairitsuOf(if jonin then jonin.tsuyosa else nil)", 1, true) ~= nil).toBe(
+			true
+		)
+		local _, tsugi = string.gsub(kotai, "kotai%.nextKataAt = JoninKotaiService%.tsugiKataAt%(kotai, ", "")
+		expect(tsugi).toBe(2)
+		-- 人物 ID・組の名前では分けない
+		for _, kinshi in { '"Kyoteki"', "KataKankaku" } do
+			expect(string.find(kotai, kinshi, 1, true)).toBe(nil)
+		end
+	end
+)
+
+test(
+	"型の間隔の記録は、引いた間隔と、出し終えてから次の型を出し始めるまでの実際の秒を数える（#331）",
+	function()
+		expect(Kata.kankakuDumpOf(nil)).toBe(nil)
+		expect(Kata.kankakuHajime(nil, 5)).toBe(nil)
+		-- 出し終えて 1.4 秒の間隔を引き、1.5 秒後に次の型を出し始めた
+		local k = Kata.kankakuOwari(nil, 10, 11.4, 0.7)
+		expect(Kata.kankakuDumpOf(k)).toEqual({
+			bairitsu = 0.7,
+			kaisu = 1,
+			machi = 1.4,
+			saigo = 1.4,
+			akiKaisu = 0,
+			aki = 0,
+		})
+		k = Kata.kankakuHajime(k, 11.5) :: Kata.KankakuKiroku
+		expect(k.owariAt).toBe(nil)
+		expect(Kata.kankakuDumpOf(k)).toEqual({
+			bairitsu = 0.7,
+			kaisu = 1,
+			machi = 1.4,
+			saigo = 1.4,
+			akiKaisu = 1,
+			aki = 1.5,
+		})
+		-- 出し終える前にもう一度出し始めても数えない（反撃・拠点の攻撃など、抽選でない型をはさんだ時）
+		k = Kata.kankakuHajime(k, 12) :: Kata.KankakuKiroku
+		expect(k.akiKaisu).toBe(1)
+		-- 2 回目: 0.84 秒を引き、1 秒後に出し始めた。平均は (1.4 + 0.84) / 2 と (1.5 + 1) / 2
+		k = Kata.kankakuOwari(k, 20, 20.84, 0.7)
+		k = Kata.kankakuHajime(k, 21) :: Kata.KankakuKiroku
+		expect(Kata.kankakuDumpOf(k)).toEqual({
+			bairitsu = 0.7,
+			kaisu = 2,
+			machi = 1.12,
+			saigo = 0.84,
+			akiKaisu = 2,
+			aki = 1.25,
+		})
+		-- 続けて出し終えた（やめて、また出し終えた）時は、最後の時刻から測る
+		k = Kata.kankakuOwari(k, 30, 31, 1)
+		k = Kata.kankakuOwari(k, 32, 33, 1)
+		k = Kata.kankakuHajime(k, 33.5) :: Kata.KankakuKiroku
+		local dump = Kata.kankakuDumpOf(k) :: { [string]: number }
+		expect(dump.bairitsu).toBe(1)
+		expect(dump.kaisu).toBe(4)
+		expect(dump.akiKaisu).toBe(3)
+		expect(dump.aki).toBeNear((1.5 + 1 + 1.5) / 3, 0.006)
+	end
+)
+
+test(
 	"Config の型は、上忍と首領で ID が重ならず、止まる距離から出せて、判定が予備動作と持続の間に出る",
 	function()
 		local params = Config.Kata

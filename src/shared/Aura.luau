@@ -15,6 +15,10 @@
 --   粒に頼らず、帯（Beam）と縁取りで「オーラが出ている」と読めるようにする（#273 の炎と同じ考え）
 -- - 省ける欄（帯の幅と透明度・粒の形）は、省くと HeitanSetsudan 節の同じ名前の値（teigiOf が埋める）。体の高さの上限と
 --   顔の割合は、どの種類も HeitanSetsudan 節の値
+-- - 強いオーラの部品（#331 の PM判断 2026-12-05 13:20）は、種類の表の省ける欄で、主役（プレイヤーと将）にだけ足す:
+--   重ねる帯（ObiKasane。同じ上端と足元の間に、太さ・模様・速さをずらした帯と白い芯）、足元の輪（Wa）、体のまわりの
+--   明かり（Akari）。どれも粒でないので低い画質でも残る。欄を書かない種類（兵站切断）は今までの見た目のまま
+-- - 足元の輪は、体に別の光が付いている間は縁取りと一緒に止める（waDasuKa。足元の予兆の範囲を読ませる）。帯・粒・明かりは残す
 --
 -- 現れの演出（Araware）: 将が登場した所（登場の印 Tojo。#336）に短く出す柱と輪と粒と音。サーバーは煙を出す時に、見えない
 -- 目印の部品（ARAWARE_TAG のタグと、種類の Attribute）を置くだけで、描くのは AuraController
@@ -60,6 +64,17 @@ export type Teigi = {
 	tsubuLifeMax: number,
 	tsubuSpread: number,
 	tsubuGravity: number,
+	-- 主役に重ねる帯（無ければ空）・足元の輪・体のまわりの明かり（無ければ nil）
+	obiKasane: { Config.AuraKasane },
+	wa: Config.AuraWa?,
+	akari: Config.AuraAkari?,
+}
+
+-- 足元の輪の形。y は HumanoidRootPart の中心からの高さ、soto・uchi は外側と内側の半径（スタッド）
+export type WaKei = {
+	y: number,
+	soto: number,
+	uchi: number,
 }
 
 -- 全身のオーラの形。高さは HumanoidRootPart の中心から（スタッド）。ueY・shitaY は帯の上端と下端、tsubuY は粒の出る点
@@ -134,6 +149,9 @@ function Aura.teigiOf(shurui: string?, params: Params?, kihon: Config.HeitanSets
 		tsubuLifeMax = def.TsubuLifeMax or k.TsubuLifeMax,
 		tsubuSpread = def.TsubuSpread or k.TsubuSpread,
 		tsubuGravity = def.TsubuGravity or k.TsubuGravity,
+		obiKasane = def.ObiKasane or {},
+		wa = def.Wa,
+		akari = def.Akari,
 	}
 end
 
@@ -187,6 +205,26 @@ end
 -- 帯の模様を流す速さ（Beam.TextureSpeed。帯は頭の側から足元の側へ張るので、正で落ち、負で立ちのぼる）
 function Aura.obiHayasaOf(teigi: Teigi): number
 	return if teigi.ue then -teigi.obiHayasa else teigi.obiHayasa
+end
+
+-- 重ねる帯などの模様を速さ hayasa で流す時の Beam.TextureSpeed（向きは種類の Muki。落ちる種類は正、立ちのぼる種類は負）
+function Aura.nagareOf(teigi: Teigi, hayasa: number): number
+	return if teigi.ue then -hayasa else hayasa
+end
+
+-- 足元の輪の形（種類に輪が無ければ nil）。kei は keiOf の形。輪は足の裏から Uki だけ浮かせる
+function Aura.waKeiOf(teigi: Teigi, kei: Kei): WaKei?
+	local wa = teigi.wa
+	if not wa then
+		return nil
+	end
+	return { y = kei.shitaY + wa.Uki, soto = wa.Hankei, uchi = math.max(wa.Hankei - wa.Futosa, 0) }
+end
+
+-- 足元の輪を出すか。dasu はその体のオーラを出しているか（帯と同じ。倒れた体・戦闘の画面の外では出さない）、hokaNoHikari は
+-- 体に別の光（将の予兆・構え・鬼神化・当たり）が付いているか。別の光の間は縁取りと同じく止めて、足元の予兆の範囲を読ませる
+function Aura.waDasuKa(dasu: boolean, hokaNoHikari: boolean): boolean
+	return dasu and not hokaNoHikari
 end
 
 -- 粒の加速の縦の向き（スタッド毎秒毎秒。落ちる種類は下へ、立ちのぼる種類は上へ）
@@ -301,6 +339,47 @@ function Aura.kensa(params: Params?, kihon: Config.HeitanSetsudanSection?): { st
 		end
 		if teigi.ueNobi < 0 or (not teigi.ue and teigi.ueNobi ~= 0) then
 			table.insert(mondai, `種類 {shurui} の UeNobi が負か、落ちる種類なのに 0 でない`)
+		end
+		for index, kasane in teigi.obiKasane do
+			if
+				not iroKa(kasane.Iro)
+				or not oresenKa(kasane.Tomei)
+				or kasane.HabaUe <= 0
+				or kasane.HabaShita <= 0
+				or kasane.Moyo <= 0
+				or kasane.Hayasa <= 0
+				or kasane.Hikari < 0
+				or kasane.Hikari > 1
+			then
+				table.insert(
+					mondai,
+					`種類 {shurui} の重ねる帯 {index} の色・折れ線・幅・模様・速さ・光のどれかが範囲の外`
+				)
+			end
+		end
+		local wa = teigi.wa
+		if
+			wa
+			and (
+				not iroKa(wa.Iro)
+				or wa.Tomei < 0
+				or wa.Tomei >= 1
+				or wa.Futosa <= 0
+				or wa.Hankei <= wa.Futosa
+				or wa.Uki < 0
+			)
+		then
+			table.insert(
+				mondai,
+				`種類 {shurui} の足元の輪の色・透明度・半径・幅・高さのどれかが範囲の外`
+			)
+		end
+		local akari = teigi.akari
+		if akari and (not iroKa(akari.Iro) or akari.Akarusa <= 0 or akari.Todoku <= 0 or akari.Todoku > 60) then
+			table.insert(
+				mondai,
+				`種類 {shurui} の明かりの色・明るさ・届く距離のどれかが範囲の外`
+			)
 		end
 	end
 	for shurui, araware in p.Araware do

@@ -515,6 +515,8 @@ type Kotai = {
 	semeSaki: Kata.Point?,
 	-- 普段の抽選の記録（型ごとの、候補に入った回数と外れた理由。確認用。窓口の DumpJoninKotai の erabi。#298）
 	erabi: Kata.ErabiKiroku?,
+	-- 型の間隔の記録（掛けた倍率・引いた間隔・実際に空いた秒。確認用。窓口の DumpJoninKotai の kankaku。#331）
+	kankaku: Kata.KankakuKiroku?,
 }
 
 local JoninKotaiService = {}
@@ -1205,6 +1207,18 @@ local function nageYameru(kotai: Kotai, run: Run)
 	end
 end
 
+-- 個体 kotai が時刻 now に型を出し終えた（やめた）後、次の型を選べる時刻を返す。将の今の強さの組（部隊の tsuyosa → 将。
+-- Jonin.setTsuyosa）の型の間隔の倍率（Stats 節の TsuyosaKumi の組の欄。Kata.kankakuBairitsuOf。#331）を掛け、確認用の
+-- 記録（窓口の DumpJoninKotai の kankaku）に足す。組は出撃のたびに決め直されるので、その場で引く。
+-- このファイルはローカル変数の数が上限に近いので、モジュールの表の関数にする
+function JoninKotaiService.tsugiKataAt(kotai: Kotai, now: number): number
+	local jonin = JoninService.get(kotai.id)
+	local bairitsu = Kata.kankakuBairitsuOf(if jonin then jonin.tsuyosa else nil)
+	local tsugiAt = Kata.nextTime(now, random:NextNumber(), nil, bairitsu)
+	kotai.kankaku = Kata.kankakuOwari(kotai.kankaku, now, tsugiAt, bairitsu)
+	return tsugiAt
+end
+
 -- 出している型をやめる。予備動作の見た目とモーションを消し、次の型を選べる時刻を決め直す
 local function cancelRun(kotai: Kotai, now: number)
 	local run = kotai.run
@@ -1259,7 +1273,7 @@ local function cancelRun(kotai: Kotai, now: number)
 	if track then
 		track:Stop(MOTION_FADE_TIME)
 	end
-	kotai.nextKataAt = Kata.nextTime(now, random:NextNumber())
+	kotai.nextKataAt = JoninKotaiService.tsugiKataAt(kotai, now)
 end
 
 -- 近方の将の拠点の攻撃をやめる（#134）。構えていたら KyotenService に外したことを知らせ、その拠点の時間の減りに戻す
@@ -1531,8 +1545,8 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		target = nil,
 		lastAttacker = nil,
 		lastAttackedAt = -math.huge,
-		-- 出てすぐには型を出さない
-		nextKataAt = Kata.nextTime(now, random:NextNumber()),
+		-- 出てすぐには型を出さない（間隔には、強さの組の型の間隔の倍率を掛ける。#331）
+		nextKataAt = Kata.nextTime(now, random:NextNumber(), nil, Kata.kankakuBairitsuOf(jonin.tsuyosa)),
 		machi = Kata.machiOf(Kata.listOf(jonin.shuryo, nil, id), now, id),
 		hamari = if hamariOf(id) then Hamari.new() else nil,
 		hannoPlayer = false,
@@ -2114,7 +2128,7 @@ local function finishRun(kotai: Kotai, run: Run)
 	kotai.model:SetAttribute(Kusari.AT, nil)
 	require(ReplicatedStorage.Shared.Ugoki).kesu(kotai.model)
 	if not tsugiWoDasu(kotai, run) then
-		kotai.nextKataAt = Kata.nextTime(os.clock(), random:NextNumber())
+		kotai.nextKataAt = JoninKotaiService.tsugiKataAt(kotai, os.clock())
 	end
 end
 
@@ -3038,6 +3052,8 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 		kotai.erabi = Kata.erabiKiroku(kotai.erabi, list, kyori, kotai.machi, now, not musouKa, kataId)
 		local entry = if kataId then Kata.get(kataId) else nil
 		if entry and chosen then
+			-- 前の型を出し終えてから、この型を出し始めるまでの実際の秒を記録する（確認用。#331）
+			kotai.kankaku = Kata.kankakuHajime(kotai.kankaku, now)
 			startRun(kotai, jonin, entry, targetPosition, aite, now, chosen)
 		end
 	end
@@ -3733,6 +3749,9 @@ local function registerDebugCommands()
 			.. "普段の抽選の記録 erabi（#298。抽選した回数 kaisu・その時の相手までの距離の合計 kyoriWa と最小 kyoriMin と最大 kyoriMax・"
 			.. "型ごとの回数 kata（Koho 候補に入った・Eranda 選んだ・外れた理由 Toi 遠い・Chikai MaaiUchi より近い・Omomi 重み 0・"
 			.. "Machi 待ち・MusouFuka 無双を選べない相手））・"
+			.. "型の間隔の記録 kankaku（#331。強さの組の倍率 bairitsu・型を出し終えて間隔を引いた回数 kaisu・引いた間隔の平均 machi と"
+			.. "最後の値 saigo・出し終えてから次の型を抽選で出し始めるまでの実際の秒を測った回数 akiKaisu と平均 aki。型を出し終える"
+			.. "までは無い）・"
 			.. "同じ相手を狙う敵軍の将がほかにいる間は semeNarabi（#196。同じ相手を狙う将の数 ninzu・ずらした側 gawa（1・-1。0 は"
 			.. "ずらしていない）・相手から見た今の向き moto とずらした後の向き kaku とその差 zure（度。東が 0、+z の側が正）・相手の周りの"
 			.. "止まる位置 saki（寄せる前）・判断からの秒数 mae。1 人だけで狙う間と SetKasanari off の間は無い）・"
@@ -3809,6 +3828,7 @@ local function registerDebugCommands()
 						else nil,
 					semeNarabi = if kotai.target then Kasanari.shoSemeYosuOf(kotai.model) else nil,
 					erabi = kotai.erabi,
+					kankaku = Kata.kankakuDumpOf(kotai.kankaku),
 					kata = if kotai.run then kotai.run.id else nil,
 					furi = if kotai.run and kotai.run.furi then true else nil,
 					kosenFuri = if kotai.run and kotai.run.kosen then true else nil,

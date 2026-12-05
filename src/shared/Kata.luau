@@ -570,10 +570,78 @@ function Kata.mawasu(x: number, z: number, kakudo: number): (number, number)
 	return x * cos - z * sin, x * sin + z * cos
 end
 
--- 型を出し終えた時刻 finishedAt から、次の型を選べる時刻。Interval 秒に roll（0 以上 1 未満の乱数）× IntervalRandom 秒を足す
-function Kata.nextTime(finishedAt: number, roll: number, params: Params?): number
+-- 強さの組の欄の名前: 型の間隔の倍率（Config.luau の Stats 節の TsuyosaKumi の組に書く。能力値ではない。#331）
+Kata.KANKAKU_KOMOKU = "KataKankaku"
+
+-- 強さの組 tsuyosa（部隊の tsuyosa → 将の今の組。Jonin.luau）の、型の間隔に掛ける倍率（#331 の PM判断 2026-12-05 13:20）。
+-- 組の無い将・表に無い組・欄の無い組は 1（今までどおり）。人物では分けず、同じ人物でも出方（組）で間隔が変わる。
+-- 縮むのは型を出し終えてから次の型を選ぶまでの秒だけで、予兆・判定・後隙（timelineOf）と型ごとの待ち（Machi）は変えない
+function Kata.kankakuBairitsuOf(tsuyosa: string?, hyo: { [string]: { [string]: number } }?): number
+	local kumi = if tsuyosa then (hyo or Config.Stats.TsuyosaKumi)[tsuyosa] else nil
+	return if kumi then kumi[Kata.KANKAKU_KOMOKU] or 1 else 1
+end
+
+-- 型を出し終えた時刻 finishedAt から、次の型を選べる時刻。Interval 秒に roll（0 以上 1 未満の乱数）× IntervalRandom 秒を足す。
+-- bairitsu は間隔に掛ける倍率（kankakuBairitsuOf。省くと 1）
+function Kata.nextTime(finishedAt: number, roll: number, params: Params?, bairitsu: number?): number
 	local p = params or Config.Kata
-	return finishedAt + p.Interval + roll * p.IntervalRandom
+	return finishedAt + (p.Interval + roll * p.IntervalRandom) * (bairitsu or 1)
+end
+
+-- 型の間隔の記録（確認用。窓口の DumpJoninKotai の kankaku。#331）。bairitsu は最後に掛けた倍率、kaisu は型を出し終えて
+-- 間隔を引いた回数、machiWa は引いた間隔（秒）の合計、saigo は最後に引いた間隔、owariAt は最後に出し終えた時刻（次の型の
+-- 出し始めで消す）、akiKaisu・akiWa は、出し終えてから次の型を抽選で出し始めるまでの実際の秒を測った回数と合計
+export type KankakuKiroku = {
+	bairitsu: number,
+	kaisu: number,
+	machiWa: number,
+	saigo: number,
+	owariAt: number?,
+	akiKaisu: number,
+	akiWa: number,
+}
+
+-- 型を時刻 owariAt に出し終え、次の型を選べる時刻を tsugiAt（nextTime）に決めたことを記録に足して返す（nil なら新しく作る）
+function Kata.kankakuOwari(kiroku: KankakuKiroku?, owariAt: number, tsugiAt: number, bairitsu: number): KankakuKiroku
+	local k: KankakuKiroku = kiroku or { bairitsu = 1, kaisu = 0, machiWa = 0, saigo = 0, akiKaisu = 0, akiWa = 0 }
+	local machi = math.max(tsugiAt - owariAt, 0)
+	k.bairitsu = bairitsu
+	k.kaisu += 1
+	k.machiWa += machi
+	k.saigo = machi
+	k.owariAt = owariAt
+	return k
+end
+
+-- 抽選で次の型を時刻 now に出し始めたことを記録に足して返す。前の型を出し終えていなければ（記録が無い・もう数えた）そのまま
+function Kata.kankakuHajime(kiroku: KankakuKiroku?, now: number): KankakuKiroku?
+	local owariAt = if kiroku then kiroku.owariAt else nil
+	if not kiroku or not owariAt then
+		return kiroku
+	end
+	kiroku.akiKaisu += 1
+	kiroku.akiWa += math.max(now - owariAt, 0)
+	kiroku.owariAt = nil
+	return kiroku
+end
+
+-- 型の間隔の記録を、窓口で返す形（数だけ）にする。bairitsu は倍率、kaisu は間隔を引いた回数、machi は引いた間隔の平均、
+-- saigo は最後に引いた間隔、akiKaisu・aki は実際に空いた秒を測った回数と平均（どれも秒は小数 2 桁）。記録が無ければ nil
+function Kata.kankakuDumpOf(kiroku: KankakuKiroku?): { [string]: number }?
+	if not kiroku then
+		return nil
+	end
+	local function marume(value: number): number
+		return math.floor(value * 100 + 0.5) / 100
+	end
+	return {
+		bairitsu = kiroku.bairitsu,
+		kaisu = kiroku.kaisu,
+		machi = if kiroku.kaisu > 0 then marume(kiroku.machiWa / kiroku.kaisu) else 0,
+		saigo = marume(kiroku.saigo),
+		akiKaisu = kiroku.akiKaisu,
+		aki = if kiroku.akiKaisu > 0 then marume(kiroku.akiWa / kiroku.akiKaisu) else 0,
+	}
 end
 
 -- 軍 gun の個体が判定を出したときの仮エフェクト（見た目 Mitame の無い判定に一瞬出す半透明の板）の色（0〜255 の赤・緑・青。
