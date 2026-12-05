@@ -207,7 +207,7 @@ test(
 			expect(tomeiAt(oresen, 0)).toBe(1)
 		end
 		-- 前は白に近い色をほぼ足し算（0.85）で重ねた。足し算を少し弱めて浅葱を濃くする（柱が写らなかった本当の理由は
-		-- 帯の分け方で、0.7・明るさ 3 の画で柱が読めた。2026-12-05 15:30）
+		-- 帯の分け方で、0.7・明るさ 3 の画で柱が読めた。2026-12-05 14:50）
 		expect(teigi.obiHikari <= 0.75).toBe(true)
 		expect(teigi.obiIro[1] <= 110 and teigi.obiIro[2] >= 180 and teigi.obiIro[3] >= 180).toBe(true)
 
