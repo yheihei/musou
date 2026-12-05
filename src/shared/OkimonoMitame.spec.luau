@@ -913,6 +913,32 @@ test(
 )
 
 test(
+	"発ごとの着く所（#345）: サーバーが放す時に書く値は、発の番号と場所が 1 つ。描き手は、その発の番号の値だけを読む（前の発の値・無い値・形の違う値は、まだ届いていない扱い）",
+	function()
+		expect(OkimonoMitame.UTSU_MATO_ATTRIBUTE).toBe("UtsuMato")
+		local text = OkimonoMitame.utsuMatoTextOf(3, -241.25, 12.5, 80)
+		expect(text).toBe("3:-241.25:12.50:80.00")
+		expect({ OkimonoMitame.utsuMatoOf(text, 3) }).toEqual({ -241.25, 12.5, 80 })
+		-- 前の発（3 発目）の値のままなら、4 発目はまだ届いていない
+		expect({ OkimonoMitame.utsuMatoOf(text, 4) }).toEqual({})
+		expect({ OkimonoMitame.utsuMatoOf(text, 2) }).toEqual({})
+		expect({ OkimonoMitame.utsuMatoOf(nil, 1) }).toEqual({})
+		expect({ OkimonoMitame.utsuMatoOf(12, 1) }).toEqual({})
+		expect({ OkimonoMitame.utsuMatoOf("", 1) }).toEqual({})
+		expect({ OkimonoMitame.utsuMatoOf("1:2:3", 1) }).toEqual({})
+		expect({ OkimonoMitame.utsuMatoOf("1:a:3:4", 1) }).toEqual({})
+		expect({ OkimonoMitame.utsuMatoOf("1:1.2.3:3:4", 1) }).toEqual({})
+		-- 0.01 に丸めた値は、書いて読んでも同じ値（サーバーの当たりと描き手の弧が同じ所になる）
+		for _, atai in { 0, -0.004, 300.126, -243.995, 1234.5, 77.77 } do
+			local marume = OkimonoMitame.utsuMatoMarumeOf(atai)
+			expect(math.abs(marume - atai) <= 0.005 + 1e-9).toBe(true)
+			local x, y, z = OkimonoMitame.utsuMatoOf(OkimonoMitame.utsuMatoTextOf(15, marume, marume, marume), 15)
+			expect(x == marume and y == marume and z == marume).toBe(true)
+		end
+	end
+)
+
+test(
 	"撃つ動き: 投石機の腕は、放す UtsuMae 秒前から振り始めて放す時に振り切り、巻き下ろして構えへ戻る。動きの外と、撃たない間は守っている間の小さな動き",
 	function()
 		local ugoki = Config.OkimonoMitame.Tosekiki

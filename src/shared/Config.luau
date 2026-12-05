@@ -2331,6 +2331,8 @@ export type HeikiSection = {
 	GoeiChuBairitsu: number,
 	KikiRate: number,
 	UtsuKnockback: number,
+	UtsuYoseMin: number,
+	UtsuTodoku: number,
 	ShikiMamotta: number,
 	ShikiKowasareta: number,
 	YaguraShikiSage: number,
@@ -10996,6 +10998,12 @@ local Config: Config = {
 		-- 敵の下忍の個体を、着弾の中心から吹き飛ばす強さ（爆破罠の Knockback 45 より弱く。仮の値）。撃つ間隔・着弾の場所・
 		-- 当たりの半径・1 発で倒す数は行の欄、飛ぶ秒は OkimonoMitame 節
 		UtsuKnockback = 30,
+		-- 撃ち続ける兵器の着く所を、撃つたびに敵へ寄せる（#345 の PM判断 2026-12-06。Heiki.yoseOf。仮の値）: 兵器から
+		-- UtsuYoseMin 以上・UtsuTodoku 以内（行の欄 todoku で兵器ごとに替えられる）にいる敵の下忍の個体のうち、いちばん
+		-- 固まっている所へ落とす。いなければ行の場所。前は行の決まった 1 点で、60 秒で火矢台 15 回 0 体・投石機 10 発 4 体
+		-- だった（下忍の個体は操作キャラの近くにしか出ず、壊しに来る隊は兵器のそば 12 にいる）
+		UtsuYoseMin = 10,
+		UtsuTodoku = 45,
 		ShikiMamotta = 15, -- 守り切って働いた時に、味方軍の軍全体の士気に足す量（相手の軍は下げない）
 		ShikiKowasareta = 25, -- 壊された時に、敵軍の軍全体の士気に足す量（相手の軍は下げない）
 		-- 櫓（Heiki.luau の櫓の表。#245）を 1 つ崩した時に、敵軍の軍全体の士気を下げる量（本人の確定「櫓を 1 つ崩す 敵 −8」）。

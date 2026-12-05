@@ -28,11 +28,17 @@
 -- - 壊されたら、敵軍の士気を ShikiKowasareta だけ上げる（「敵の士気が上昇！」の知らせ）
 -- - 表の行の欄 utsu を書いた兵器（#345。投石機と火矢台）は、守っている間、撃ち続ける。出た時（出し直しも）に、時刻
 --   （workspace:GetServerTimeNow()）を Model の Attribute の UtsuAt に書き、行の欄から UtsuHajime・UtsuKankaku・UtsuSaki
---   （着弾の中心。ワールド。Y は地面の高さ）・UtsuChirashi を置く時に書く。弧と着弾の絵は、クライアントの描き手がこの
---   Attribute と形の表から描く（新しい Remote は作らない）
+--   （行の着弾の中心。敵がいない時に着く所で、模型が始めに向く先。ワールド。Y は地面の高さ）・UtsuChirashi を置く時に書く。
+--   弧と着弾の絵は、クライアントの描き手がこの Attribute と形の表から描く（新しい Remote は作らない）
 --   - 放す秒と着く秒は OkimonoMitame.utsuByoOf（描き手と同じ計算。進める間隔 Interval には乗せず、発ごとに待つ）。放す時に
 --     まだ同じ出番で守っていれば、飛ぶ秒の後に着弾の当たりを出す（放した発は、状態が変わった後も着く。出撃し直した・
 --     ロビーへ戻った時は出さない）
+--   - 着く所の中心は、撃つたびに、放す時に決める（#345 の PM判断 2026-12-06。Heiki.yoseOf）: 兵器から Config.luau の Heiki 節の
+--     UtsuYoseMin 以上・届く距離（行の欄 todoku。省くと UtsuTodoku）以内にいる敵軍の下忍の個体のうち、いちばん固まっている
+--     所。いなければ行の場所（UtsuSaki と同じ）。決めた中心（0.01 に丸める。Y は地面の高さ）は、発の番号と一緒に Model の
+--     Attribute の UtsuMato（「発の番号:x:y:z」。OkimonoMitame.utsuMatoTextOf）に書き、描き手は同じ値から弧と着弾を描く。
+--     着弾の当たりも同じ値を使う（着くまでに敵が動いても変えない）。発ごとのずれ（OkimonoMitame.utsuZureOf）は、この
+--     中心に足す。出るたびに UtsuMato は消す（前の出番の値を残さない）
 --   - 着弾の当たりは Heiki.ataruOf（着弾から半径の内の、敵軍の下忍の個体を、近い順に上限まで）。倒すのは EnemyService.damage
 --     （個体が倒れた時の共通の口。部隊の兵数が 1 減る。silent で渡すので、拠点の耐久には数えない）。吹き飛ぶ当たり（欄
 --     futtobi）は着弾の中心から吹き飛ばす。プレイヤー・味方の体・将（上忍と首領の個体）・拠点・兵器には何もしない
@@ -64,8 +70,11 @@
 -- - DumpHeiki で、兵器ごとの状態（id・jotai・taikyu・maxTaikyu・nokori・deta・kowasareta・hataraita・ban・kyotenMikata・mukau・
 --   働きを起こすまでの待ち monMachi（秒。待たない兵器は 0）・進む秒 susumuByo・打つ秒 utsuByo（働いた時から。並び）・
 --   働きを起こす予定 hatarakuAt と起こした時 hatarakiAt（出撃からの秒。まだなら無い。#312）・
---   撃ち続ける兵器の utsu（#345。1 発目の秒 hajime・間隔 kankaku・飛ぶ秒 tobuByo・着弾の中心 x, z・半径 hankei・1 発の
---   上限 kazu と、この出撃で放した数 hanatta・着いた数 chakudan・倒した数 taoshita・最後の着弾 saigo）・
+--   撃ち続ける兵器の utsu（#345。1 発目の秒 hajime・間隔 kankaku・飛ぶ秒 tobuByo・行の着弾の中心 x, z・半径 hankei・1 発の
+--   上限 kazu・寄せる時のいちばん近い距離 yoseMin と届く距離 todoku と、この出撃で放した数 hanatta・着いた数 chakudan・
+--   倒した数 taoshita・寄せた発の数 yoseta・最後に放した発の着く所 mato（発の番号 n・放した時 at・中心 x, z・寄せたか
+--   yoseta・数えた敵の下忍の個体の数 yose。0 なら行の場所）・最後の着弾 saigo（着いた所 x, z はずれを足した後。その発の
+--   中心 matoX, matoZ と yose も）・
 --   壊しに来る部隊 kogekite と、守りに来る部隊 mamorite の、部隊 ID・兵数・兵器までの距離 kyori・交戦の相手の部隊 ID kosen
 --   （「,」でつなぐ。交戦していなければ false。#346）・壊せる距離の内か uchi。守りに来る部隊は、護衛の判断で動いているか
 --   goei・兵器のそばにいるか soba も）と、出撃からの秒（now・段が番になった banAt・手前の拠点が味方軍のものになった
@@ -150,7 +159,13 @@ type Okimono = {
 	utsuChakudan: number,
 	utsuTaoshita: number,
 	utsuSaigo: { [string]: any }?,
+	-- 着く所を敵へ寄せた発の数と、最後に放した発の着く所（窓口用。#345 の PM判断 2026-12-06）
+	utsuYoseta: number,
+	utsuMato: { [string]: any }?,
 }
+
+-- 放す時に決めた、その発の着く所の中心（ワールド。発ごとのずれを足す前）と、数えた敵の下忍の個体の数（0 なら行の場所）
+type UtsuMato = { x: number, y: number, z: number, yose: number }
 
 -- 着弾で下忍の個体に与えるダメージ（必ず倒す。1 発で倒す数は、表の行の欄 utsu の kazu で決める）
 local UTSU_DAMAGE = 1e6
@@ -249,8 +264,8 @@ local function tsukuru(okimono: Okimono): Model
 		-- 狙う先が門なら、その門の ID（描き手が、打つたびに扉を揺らす。#312）
 		model:SetAttribute(`NeraiMon{index}`, ten.mon)
 	end
-	-- 守っている間に撃ち続ける兵器（#345）の、1 発目の秒・間隔・着弾の中心・散らばり（描き手が弧と着弾を描く。出た時刻
-	-- UtsuAt は、出るたびに書く。utsuHajimeru）
+	-- 守っている間に撃ち続ける兵器（#345）の、1 発目の秒・間隔・行の着弾の中心・散らばり（描き手が弧と着弾を描く。出た時刻
+	-- UtsuAt は、出るたびに書く。utsuHajimeru。発ごとの着く所 UtsuMato は、放すたびに書く。utsuNerau）
 	local utsu = okimono.teigi.utsu
 	if utsu then
 		local ux, uz = okimono.x - okimono.teigi.x + utsu.x, okimono.z - okimono.teigi.z + utsu.z
@@ -573,12 +588,9 @@ local function utsuHitoOf(okimono: Okimono): Player?
 	return hito
 end
 
--- 撃ち続ける兵器の n 発目が着いた（#345）。着弾の当たりを出す（冒頭の説明）
-local function utsuChakudan(okimono: Okimono, utsu: Heiki.Utsu, n: number)
-	local zx, zz = OkimonoMitame.utsuZureOf(n, utsu.chirashi)
-	local x = okimono.x - okimono.teigi.x + utsu.x + zx
-	local z = okimono.z - okimono.teigi.z + utsu.z + zz
-	-- 候補は両軍の体（選ぶのは Heiki.ataruOf。味方の軍の体と将の体は選ばれない）
+-- 着弾と、着く所を寄せる先の候補（両軍の体。選ぶのは Heiki.ataruOf・yoseOf。味方の軍の体と将の体は選ばれない）。
+-- 2 つ目は、候補と同じ並びの体
+local function utsuKouhoOf(): ({ Heiki.Mato }, { Model })
 	local mato: { Heiki.Mato } = {}
 	local refs: { Model } = {}
 	for _, gun in { MOCHINUSHI, Gun.opponentOf(MOCHINUSHI) } do
@@ -593,6 +605,40 @@ local function utsuChakudan(okimono: Okimono, utsu: Heiki.Utsu, n: number)
 			table.insert(refs, target.ref)
 		end
 	end
+	return mato, refs
+end
+
+-- 撃ち続ける兵器が n 発目を放す時に、着く所の中心を決めて Attribute に書く（#345 の PM判断 2026-12-06。冒頭の説明）
+local function utsuNerau(okimono: Okimono, utsu: Heiki.Utsu, model: Model, n: number): UtsuMato
+	-- 行の場所（ワールド。UtsuSaki と同じ）
+	local tx, tz = okimono.x - okimono.teigi.x + utsu.x, okimono.z - okimono.teigi.z + utsu.z
+	local kouho = utsuKouhoOf()
+	local yx, yz, yose = Heiki.yoseOf(utsu, okimono.x, okimono.z, tx, tz, kouho, MOCHINUSHI)
+	local x, z = OkimonoMitame.utsuMatoMarumeOf(yx), OkimonoMitame.utsuMatoMarumeOf(yz)
+	local jimen = Ground.heightAt(x, z) or Ground.heightAt(okimono.x, okimono.z) or 0
+	local y = OkimonoMitame.utsuMatoMarumeOf(jimen)
+	model:SetAttribute(OkimonoMitame.UTSU_MATO_ATTRIBUTE, OkimonoMitame.utsuMatoTextOf(n, x, y, z))
+	if yose > 0 then
+		okimono.utsuYoseta += 1
+	end
+	okimono.utsuMato = {
+		n = n,
+		at = keikaOf(),
+		x = math.round(x * 10) / 10,
+		z = math.round(z * 10) / 10,
+		yoseta = yose > 0,
+		yose = yose,
+	}
+	return { x = x, y = y, z = z, yose = yose }
+end
+
+-- 撃ち続ける兵器の n 発目が着いた（#345）。放す時に決めた中心 chushin に、発ごとのずれを足した所へ、着弾の当たりを出す
+-- （冒頭の説明）
+local function utsuChakudan(okimono: Okimono, utsu: Heiki.Utsu, n: number, chushin: UtsuMato)
+	local zx, zz = OkimonoMitame.utsuZureOf(n, utsu.chirashi)
+	local x = chushin.x + zx
+	local z = chushin.z + zz
+	local mato, refs = utsuKouhoOf()
 	local hito = utsuHitoOf(okimono)
 	local origin = Vector3.new(x, Ground.heightAt(x, z) or 0, z)
 	local taoshita = 0
@@ -619,6 +665,9 @@ local function utsuChakudan(okimono: Okimono, utsu: Heiki.Utsu, n: number)
 		kouho = #mato,
 		taoshita = taoshita,
 		hito = if hito then hito.Name else false,
+		matoX = math.round(chushin.x * 10) / 10,
+		matoZ = math.round(chushin.z * 10) / 10,
+		yose = chushin.yose,
 	}
 end
 
@@ -631,6 +680,8 @@ local function utsuHajimeru(okimono: Okimono)
 	end
 	local deta = okimono.state.deta
 	local at = workspace:GetServerTimeNow()
+	-- 前の出番の最後の発の着く所を消してから、出た時刻を書く（描き手が、新しい出番の同じ番号の発に前の値を使わない）
+	model:SetAttribute(OkimonoMitame.UTSU_MATO_ATTRIBUTE, nil)
 	model:SetAttribute("UtsuAt", at)
 	local ugoki = OkimonoMitame.ugokiOf(okimono.teigi.mitame)
 	task.spawn(function()
@@ -652,11 +703,18 @@ local function utsuHajimeru(okimono: Okimono)
 			end
 			okimono.utsuHanatta += 1
 			local ban = n
+			-- 着く所は放す時に決める（着くまでに敵が動いても変えない）。決められなかった発は出さない（次の発は続ける）
+			local kimatta, chushin = pcall(utsuNerau, okimono, utsu, model, ban)
+			if not kimatta then
+				nokosu("Shippai", `{okimono.teigi.id}:UtsuNerau`)
+				warn(`[Heiki] 兵器 {okimono.teigi.id} の着く所を決められなかった: {tostring(chushin)}`)
+				continue
+			end
 			task.delay(tsuku - hanatsu, function()
 				if table.find(okimonoList, okimono) == nil then
 					return
 				end
-				local ok, problem = pcall(utsuChakudan, okimono, utsu, ban)
+				local ok, problem = pcall(utsuChakudan, okimono, utsu, ban, chushin)
 				if not ok then
 					nokosu("Shippai", `{okimono.teigi.id}:Utsu`)
 					warn(`[Heiki] 兵器 {okimono.teigi.id} の着弾が失敗した: {problem}`)
@@ -839,6 +897,8 @@ local function onStarted(info: StageService.StartInfo)
 			utsuChakudan = 0,
 			utsuTaoshita = 0,
 			utsuSaigo = nil,
+			utsuYoseta = 0,
+			utsuMato = nil,
 		})
 	end
 	-- 櫓は出撃の時から立っている
@@ -939,8 +999,9 @@ local function registerDebugCommands()
 		"",
 		"攻城兵器（#244）ごとの状態（jotai は Machi・Mamoru・Hataraita・Kowasareta・Owari）・耐久・残り秒・出た回数・壊された回数・"
 			.. "働いたか・働きを起こすまでの待ち（monMachi 秒。門の前まで進んで打つ兵器だけ。進む秒 susumuByo・打つ秒 utsuByo・"
-			.. "起こす予定 hatarakuAt・起こした時 hatarakiAt。#312）・撃ち続ける兵器の utsu（間隔・着弾の中心・この出撃で放した数 "
-			.. "hanatta・着いた数 chakudan・倒した下忍の個体の数 taoshita・最後の着弾 saigo。#345）・"
+			.. "起こす予定 hatarakuAt・起こした時 hatarakiAt。#312）・撃ち続ける兵器の utsu（間隔・行の着弾の中心・この出撃で放した数 "
+			.. "hanatta・着いた数 chakudan・倒した下忍の個体の数 taoshita・着く所を敵へ寄せた発の数 yoseta・最後に放した発の"
+			.. "着く所 mato（中心 x, z・寄せたか yoseta・数えた敵の下忍の個体の数 yose）・最後の着弾 saigo。#345）・"
 			.. "段の番か・手前の拠点が味方軍か・両軍が兵器へ向かう間か（mukau）・壊しに来る部隊 kogekite と守りに来る"
 			.. "部隊 mamorite（部隊 ID・兵数・兵器までの距離 kyori・交戦の相手の部隊 ID kosen（いなければ false）・壊せる距離の"
 			.. "内か uchi。守りに来る部隊は、護衛の判断か goei・兵器のそばか soba も。#346）と、出撃からの秒（now・段が番に"
@@ -974,9 +1035,13 @@ local function registerDebugCommands()
 						z = round(okimono.z - okimono.teigi.z + teigiUtsu.z),
 						hankei = teigiUtsu.hankei,
 						kazu = teigiUtsu.kazu,
+						yoseMin = Config.Heiki.UtsuYoseMin,
+						todoku = Heiki.todokuOf(teigiUtsu),
 						hanatta = okimono.utsuHanatta,
 						chakudan = okimono.utsuChakudan,
 						taoshita = okimono.utsuTaoshita,
+						yoseta = okimono.utsuYoseta,
+						mato = okimono.utsuMato,
 						saigo = okimono.utsuSaigo,
 					}
 					else nil

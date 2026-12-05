@@ -24,6 +24,8 @@ local PARAMS: Heiki.Params = {
 	GoeiChuBairitsu = 0.5,
 	KikiRate = 0.5,
 	UtsuKnockback = 30,
+	UtsuYoseMin = 10,
+	UtsuTodoku = 45,
 	ShikiMamotta = 15,
 	ShikiKowasareta = 25,
 	YaguraShikiSage = 8,
@@ -330,6 +332,8 @@ test(
 			GoeiChuBairitsu = 0.5,
 			KikiRate = 0.5,
 			UtsuKnockback = 30,
+			UtsuYoseMin = 10,
+			UtsuTodoku = 45,
 			ShikiMamotta = 15,
 			ShikiKowasareta = 25,
 			YaguraShikiSage = 8,
@@ -1003,6 +1007,108 @@ test(
 )
 
 test(
+	"着く所を敵へ寄せる（#345 の PM判断 2026-12-06）: 敵の下忍の個体がいなければ行の場所。味方の軍の体と将の体は数えない。兵器から 10 未満と、届く距離の外は数えない",
+	function()
+		local utsu: Heiki.Utsu = { hajime = 2, kankaku = 6, x = 0, z = 0, chirashi = 8, hankei = 9, kazu = 3 }
+		-- 兵器は (100, 200)、行の場所は (104, 168)
+		local function yose(mato: { Heiki.Mato }, kae: Heiki.Utsu?, mochinushi: string?): { number }
+			return { Heiki.yoseOf(kae or utsu, 100, 200, 104, 168, mato, mochinushi or "Mikatagun", PARAMS) }
+		end
+		-- 誰もいなければ行の場所（数えた体は 0）
+		expect(yose({})).toEqual({ 104, 168, 0 })
+		-- 味方の軍の下忍・敵の将の体・種類の分からない体だけなら、行の場所のまま
+		expect(yose({
+			{ x = 100, z = 180, gun = "Mikatagun", shurui = "Genin" },
+			{ x = 100, z = 180, gun = "Tekigun", shurui = "Jonin" },
+			{ x = 100, z = 180, gun = "Tekigun", shurui = "" },
+		})).toEqual({ 104, 168, 0 })
+		-- 兵器から 10 未満（9.9）と、届く距離 45 の外（45.1）は数えない
+		expect(yose({
+			{ x = 100, z = 190.1, gun = "Tekigun", shurui = "Genin" },
+			{ x = 100, z = 154.9, gun = "Tekigun", shurui = "Genin" },
+			{ x = 107, z = 207, gun = "Tekigun", shurui = "Genin" },
+		})).toEqual({ 104, 168, 0 })
+		-- ちょうど 10 と、ちょうど 45 は数える（1 体なら、その体の所）
+		expect(yose({ { x = 100, z = 190, gun = "Tekigun", shurui = "Genin" } })).toEqual({ 100, 190, 1 })
+		expect(yose({ { x = 145, z = 200, gun = "Tekigun", shurui = "Genin" } })).toEqual({ 145, 200, 1 })
+		-- 数えない体は、固まりの数にも重心にも入らない
+		expect(yose({
+			{ x = 100, z = 180, gun = "Tekigun", shurui = "Genin" },
+			{ x = 102, z = 180, gun = "Mikatagun", shurui = "Genin" },
+			{ x = 104, z = 180, gun = "Tekigun", shurui = "Jonin" },
+			{ x = 100, z = 192, gun = "Tekigun", shurui = "Genin" }, -- 兵器から 8
+		})).toEqual({ 100, 180, 1 })
+		-- 持ち主の軍を替えると、数える軍が替わる（軍の名前を決め打ちにしていない）
+		expect(yose({
+			{ x = 100, z = 180, gun = "Tekigun", shurui = "Genin" },
+			{ x = 120, z = 200, gun = "Mikatagun", shurui = "Genin" },
+		}, nil, "Tekigun")).toEqual({ 120, 200, 1 })
+	end
+)
+
+test(
+	"着く所を敵へ寄せる（#345）: いちばん固まっている所（半径の内の数が多い中心）の、仲間の重心。同じ数なら兵器に近い方。届く距離は行の欄 todoku で替えられる",
+	function()
+		local utsu: Heiki.Utsu = { hajime = 2, kankaku = 6, x = 0, z = 0, chirashi = 8, hankei = 9, kazu = 3 }
+		local function teki(x: number, z: number): Heiki.Mato
+			return { x = x, z = z, gun = "Tekigun", shurui = "Genin" }
+		end
+		local function yose(mato: { Heiki.Mato }, kae: Heiki.Utsu?): { number }
+			return { Heiki.yoseOf(kae or utsu, 0, 0, 4, -32, mato, "Mikatagun", PARAMS) }
+		end
+		-- 近くの 1 体（兵器から 12）より、遠くの 3 体の固まり（兵器から約 30）へ。着く所は 3 体の重心
+		expect(yose({ teki(12, 0), teki(0, -30), teki(3, -30), teki(-3, -33) })).toEqual({ 0, -31, 4 })
+		-- 半径 9 の外の体は、同じ固まりに数えない（2 体と 1 体。2 体の重心へ）
+		expect(yose({ teki(20, 0), teki(26, 0), teki(40, 0) })).toEqual({ 23, 0, 3 })
+		-- 同じ数の固まりが 2 つなら、中心の体が兵器に近い方（並びの順では決めない）
+		expect(yose({ teki(0, -30), teki(0, -34), teki(15, 0), teki(19, 0) })).toEqual({ 17, 0, 4 })
+		expect(yose({ teki(15, 0), teki(19, 0), teki(0, -30), teki(0, -34) })).toEqual({ 17, 0, 4 })
+		-- 兵器からの距離も同じなら、並びの先
+		expect(yose({ teki(0, -20), teki(20, 0) })).toEqual({ 0, -20, 2 })
+		-- 長く並んだ列は、半径の内の数がいちばん多い中心の周りだけを数える（列の全部の重心にしない）
+		expect(yose({ teki(12, 0), teki(18, 0), teki(24, 0), teki(30, 0), teki(36, 0) })).toEqual({ 18, 0, 5 })
+		-- 兵器を囲む固まりは、重心が兵器から 10 より近くなる。その時は中心の体の所（兵器の足もとへ落とさない）
+		-- （中心 (10, 0) の両脇の 2 体は、兵器からちょうど 10・中心から約 8.9。3 体の重心は兵器から約 7.3）
+		expect(yose({ teki(6, 8), teki(10, 0), teki(6, -8) })).toEqual({ 10, 0, 3 })
+		-- 届く距離は、省くと Config の値（45）。行の欄 todoku で替えられる
+		expect(Heiki.todokuOf(utsu, PARAMS)).toBe(45)
+		expect(Heiki.todokuOf(utsu)).toBe(Config.Heiki.UtsuTodoku)
+		local mijikai = table.clone(utsu)
+		mijikai.todoku = 25
+		expect(Heiki.todokuOf(mijikai, PARAMS)).toBe(25)
+		expect(yose({ teki(0, -30), teki(3, -30), teki(-3, -33), teki(12, 0) }, mijikai)).toEqual({ 12, 0, 1 })
+		local nagai = table.clone(utsu)
+		nagai.todoku = 60
+		expect(yose({ teki(0, -55) }, nagai)).toEqual({ 0, -55, 1 })
+		expect(yose({ teki(0, -55) })).toEqual({ 4, -32, 0 })
+		-- 寄せた所へ落とせば、固まりの体に当たる（当たりは今までどおり、近い順に上限 3 体）
+		local mato = { teki(12, 0), teki(0, -30), teki(3, -30), teki(-3, -33), teki(1, -36) }
+		local x, z = Heiki.yoseOf(utsu, 0, 0, 4, -32, mato, "Mikatagun", PARAMS)
+		expect(#Heiki.ataruOf(utsu, x, z, mato, "Mikatagun")).toBe(3)
+		-- 行の場所（前の決まった 1 点）が遠ければ、前は当たらなかった
+		expect(#Heiki.ataruOf(utsu, 30, 30, mato, "Mikatagun")).toBe(0)
+	end
+)
+
+test(
+	"伊賀3 の撃ち続ける兵器（#345）: 届く距離は Config の値（行で替えていない）。行の場所は届く距離の内で、兵器から 10 以上",
+	function()
+		for _, teigi in Heiki.listOf("Iga3") do
+			local utsu = teigi.utsu
+			if utsu then
+				expect(utsu.todoku).toBe(nil)
+				local dx, dz = utsu.x - teigi.x, utsu.z - teigi.z
+				local kyori = math.sqrt(dx * dx + dz * dz)
+				expect(kyori >= Config.Heiki.UtsuYoseMin and kyori <= Heiki.todokuOf(utsu)).toBe(true)
+			end
+		end
+		-- 値（仮。#345 の PM判断 2026-12-06）
+		expect(Config.Heiki.UtsuYoseMin).toBe(10)
+		expect(Config.Heiki.UtsuTodoku).toBe(45)
+	end
+)
+
+test(
 	"撃ち続ける欄の誤り（間隔 0・1 発目が守る秒より後・半径 0・上限 0）は、表の検査に出る",
 	function()
 		local teigi = Heiki.get("Iga3", "Tosekiki") :: Heiki.Teigi
@@ -1030,6 +1136,11 @@ test(
 		expect(kensa({ kazu = 0 })).toEqual({
 			"Iga3 の兵器 Tosekiki の着弾の半径・数・散らばりが正しくない",
 		})
+		-- 届く距離が、寄せる時のいちばん近い距離（10）より短い
+		expect(kensa({ todoku = 9 })).toEqual({
+			"Iga3 の兵器 Tosekiki の届く距離が正しくない",
+		})
+		expect(kensa({ todoku = 10 })).toEqual({})
 		expect(Heiki.check(kyotenOf, monOf, danOf)).toEqual({})
 	end
 )

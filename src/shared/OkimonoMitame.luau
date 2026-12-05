@@ -25,6 +25,9 @@
 --   utsuByoOf、着弾のずれは utsuZureOf（サーバーの HeikiService が着弾の当たりを出すのと同じ計算。兵器が出た時刻は、
 --   サーバーが Attribute の UtsuAt に workspace:GetServerTimeNow() で書く）。守っている間は撃ち続ける先を向き、働いた時に
 --   Config の MukiByo 秒で狙う先へ向きを変えてから一度きりの動きを始める
+--   - 着く所の中心は、撃つたびにサーバーが放す時に決める（敵の下忍の個体が固まっている所へ寄せる。Heiki.yoseOf。#345 の
+--     PM判断 2026-12-06）。サーバーは、発の番号と場所を 1 つの値（utsuMatoTextOf）で Attribute の UtsuMato に書き、描き手は
+--     その発の番号の値（utsuMatoOf）が届いてから弧を描く。着弾のずれ utsuZureOf は、この中心に足す
 -- - 部品の数は、飛ぶ物を含めて 1 種 BUHIN_MAX まで（検査 OkimonoMitame.spec.luau が固定する）
 -- - 兵器 ID・ステージ ID の分岐は書かない。足すときは、種類の行（TEIGI）と形（KUMU）だけ
 
@@ -165,6 +168,9 @@ OkimonoMitame.ICHIDO_ATTRIBUTE = "Ichido"
 -- 守っている間に撃ち続ける動き（#345）の確認用の Attribute（描き手のフォルダ。この画面で放した発の数と、着いた発の数）
 OkimonoMitame.UTSU_ATTRIBUTE = "Utsu"
 OkimonoMitame.CHAKUDAN_ATTRIBUTE = "Chakudan"
+-- 撃ち続ける兵器の、いちばん新しく放した発の着く所（サーバーの錨の箱の Model の Attribute。「発の番号:x:y:z」。
+-- utsuMatoTextOf・utsuMatoOf。#345 の PM判断 2026-12-06）
+OkimonoMitame.UTSU_MATO_ATTRIBUTE = "UtsuMato"
 -- 兵器の頭上の帯（サーバーの錨の箱に付く BillboardGui。HeikiService）の名前。描き手が、模型が錨の箱から離れた時（門の前へ
 -- 進んだ衝車。#312）に、自分の画面でだけ模型の上へずらす
 OkimonoMitame.OBI = "Obi"
@@ -1418,6 +1424,33 @@ end
 function OkimonoMitame.utsuZureOf(n: number, chirashi: number): (number, number)
 	local rand = ransu(n * 104729 + 13)
 	return (rand() - 0.5) * chirashi, (rand() - 0.5) * chirashi
+end
+
+-- n 発目の着く所の中心（ワールド。発ごとのずれを足す前）を、サーバーが放す時に Attribute（UTSU_MATO_ATTRIBUTE）へ書く形
+-- （#345 の PM判断 2026-12-06。着く所は撃つたびにサーバーが敵へ寄せるので、発の番号と一緒に 1 つの値で渡す）。
+-- 場所は 0.01 に丸めた値を utsuMatoMarumeOf で先に作り、サーバーの当たりも描き手の弧も同じ値を使う
+function OkimonoMitame.utsuMatoMarumeOf(atai: number): number
+	return math.round(atai * 100) / 100
+end
+
+function OkimonoMitame.utsuMatoTextOf(n: number, x: number, y: number, z: number): string
+	return string.format("%d:%.2f:%.2f:%.2f", n, x, y, z)
+end
+
+-- Attribute の値 text が n 発目の着く所なら、その中心 (x, y, z)。まだ届いていない（前の発のまま・値が無い・形が違う）なら nil
+function OkimonoMitame.utsuMatoOf(text: unknown, n: number): (number?, number?, number?)
+	if type(text) ~= "string" then
+		return nil, nil, nil
+	end
+	local bango, x, y, z = string.match(text, "^(%d+):(-?[%d%.]+):(-?[%d%.]+):(-?[%d%.]+)$")
+	if tonumber(bango) ~= n then
+		return nil, nil, nil
+	end
+	local nx, ny, nz = tonumber(x), tonumber(y), tonumber(z)
+	if not nx or not ny or not nz then
+		return nil, nil, nil
+	end
+	return nx, ny, nz
 end
 
 -- 兵器が出てから keika 秒目の、節の撃つ動きの秒（いちばん新しく始めた撃つ動きの始めから。n 発目の動きは、放す UtsuMae 秒前に

@@ -25,6 +25,11 @@
 --   着く秒・着弾のずれは OkimonoMitame.utsuByoOf・utsuZureOf（サーバーが着弾の当たりを出すのと同じ計算）。守っている間に
 --   放した発は、状態が変わった後も着くまで飛ぶ（飛ぶ物は模型の下に置かない）。後から見た画面は、過ぎた発を出し直さない。
 --   守っている間の模型は撃ち続ける先を向き、働いた時に Config の MukiByo 秒で狙う先へ向きを変えてから一度きりの動きを始める
+--   - 着く所の中心は、撃つたびにサーバーが放す時に決める（敵の下忍の個体が固まっている所へ寄せる。#345 の PM判断
+--     2026-12-06）。サーバーが Attribute の UtsuMato（「発の番号:x:y:z」。OkimonoMitame.utsuMatoOf）に書いた、その発の番号の
+--     値が届いてから、その所へ弧と着弾を描く（UtsuSaki は、敵がいない時に着く行の場所で、発を放すまで模型が向く先）。
+--     放す秒を過ぎても届いていなければ待ち、届いた時に、弧の途中（サーバーの時計の割合）から飛ばす。着く秒を過ぎても
+--     届かなかった発は描かない。発を放すたびに、模型の正面をその着く所へ向ける（自分の画面でだけ）
 -- - 飛ぶ物（石・火矢）は、Config の TobuOkisa 倍の大きさにして、TobuO 秒ぶんの尾（Trail。粒でないので低い画質でも残る）を引く
 -- - 粒は組み込みの絵（煙）と Fire・PointLight だけ。画像は足さない。音は Sounds.luau の登録表にある音だけ。土煙の粒は、低い
 --   画質の設定と重い端末で減らす（オーラと同じ見方 Aura.hikuiKa。OkimonoMitame.tsubuKazuOf）。撃ち続ける火矢は、低い画質の
@@ -82,11 +87,11 @@ type UtsuTobu = { part: BasePart, bango: number, hanatsu: number, tsuku: number,
 type Utsu = {
 	teigi: OkimonoMitame.Utsu,
 	shurui: string,
-	-- 兵器が出た時刻（サーバーの時計）・1 発目の秒・間隔・着弾の中心・発ごとの散らばり（サーバーの Attribute）
+	-- 兵器が出た時刻（サーバーの時計）・1 発目の秒・間隔・発ごとの散らばり（サーバーの Attribute）。着く所の中心は、発ごとに
+	-- Attribute の UtsuMato から読む
 	at: number,
 	hajime: number,
 	kankaku: number,
-	saki: Vector3,
 	chirashi: number,
 	-- この画面で数え終えた発の数と、守っている間が終わった時（出てからの秒。まだなら nil）
 	dashita: number,
@@ -115,6 +120,8 @@ type Okimono = {
 	korogari: number,
 	obi: Vector3?,
 	utsu: Utsu?,
+	-- いちばん新しく放した発の着く所へ向けた、模型の正面の yaw（度。#345。まだ放していなければ nil で、UtsuSaki を向く）
+	utsuMuki: number?,
 	conns: { RBXScriptConnection },
 }
 
@@ -346,18 +353,19 @@ local function kesu(okimono: Okimono)
 	okimono.korogari = 0
 end
 
--- 撃ち続ける先（サーバーの Attribute の UtsuSaki。#345）へ模型の正面を向ける yaw（度）。撃ち続けない置物は nil
-local function utsuMukiOf(model: Model): number?
+-- 撃ち続ける先へ模型の正面を向ける yaw（度。#345）。発を放した後は、いちばん新しい発の着く所（muki。Okimono の utsuMuki）、
+-- まだなら行の場所（サーバーの Attribute の UtsuSaki）。撃ち続けない置物は nil
+local function utsuMukiOf(model: Model, muki: number?): number?
 	local ichi, saki = model:GetAttribute("Ichi"), model:GetAttribute("UtsuSaki")
 	if typeof(ichi) ~= "Vector3" or typeof(saki) ~= "Vector3" then
 		return nil
 	end
-	return OkimonoMitame.mukiOf(saki.X - ichi.X, saki.Z - ichi.Z)
+	return muki or OkimonoMitame.mukiOf(saki.X - ichi.X, saki.Z - ichi.Z)
 end
 
 -- 置物の場所と向き。サーバーの Attribute（Ichi・Muki）から。Ichi が無ければ錨の箱の底から。kamae（守っている間の姿）は、
--- 撃ち続ける先があれば、そちらを向く（#345）
-local function baseOf(model: Model, kamae: boolean?): CFrame?
+-- 撃ち続ける先があれば、そちらを向く（#345。utsuMuki は、いちばん新しい発の着く所へ向けた yaw）
+local function baseOf(model: Model, kamae: boolean?, utsuMuki: number?): CFrame?
 	local ichi = model:GetAttribute("Ichi")
 	if typeof(ichi) ~= "Vector3" then
 		local hako = model.PrimaryPart
@@ -366,7 +374,7 @@ local function baseOf(model: Model, kamae: boolean?): CFrame?
 		end
 		ichi = hako.Position - Vector3.new(0, hako.Size.Y / 2, 0)
 	end
-	local muki = (if kamae then utsuMukiOf(model) else nil) or model:GetAttribute("Muki")
+	local muki = (if kamae then utsuMukiOf(model, utsuMuki) else nil) or model:GetAttribute("Muki")
 	return CFrame.new(ichi :: Vector3) * CFrame.Angles(0, math.rad(if type(muki) == "number" then muki else 0), 0)
 end
 
@@ -464,7 +472,7 @@ local function egaku(okimono: Okimono, jotai: string?)
 	local model = okimono.model
 	local katachi = OkimonoMitame.katachiOf(model:GetAttribute("Mitame"), jotai)
 	-- 守っている間の姿は、撃ち続ける先（あれば）を向く（#345）
-	local oita = baseOf(model, katachi ~= nil and katachi.ugoku)
+	local oita = baseOf(model, katachi ~= nil and katachi.ugoku, okimono.utsuMuki)
 	if not katachi or not oita then
 		return
 	end
@@ -540,7 +548,7 @@ local function ichidoWoHajimeru(okimono: Okimono, teigi: OkimonoMitame.Teigi)
 	end
 	-- 守っている間、撃ち続ける先を向いていた種類（#345）は、その向きから始めて、MukiByo 秒で狙う先へ向きを変える
 	local mawasu: Mawasu? = nil
-	local utsuMuki = utsuMukiOf(okimono.model)
+	local utsuMuki = utsuMukiOf(okimono.model, okimono.utsuMuki)
 	if not susumu and oita and utsuMuki and ugoki.MukiByo > 0 then
 		local muki = okimono.model:GetAttribute("Muki")
 		mawasu = { moto = oita, kara = utsuMuki - (if type(muki) == "number" then muki else 0), byo = ugoki.MukiByo }
@@ -608,6 +616,7 @@ local function utsuWoMiru(okimono: Okimono)
 		and type(at) == "number"
 		and type(hajime) == "number"
 		and type(kankaku) == "number"
+		-- 行の着弾の中心（発を放すまで模型が向く先）。着く所は、発ごとの UtsuMato から読む
 		and typeof(saki) == "Vector3"
 	then
 		if mae and mae.at == at and not mae.owari then
@@ -622,7 +631,6 @@ local function utsuWoMiru(okimono: Okimono)
 			at = at,
 			hajime = hajime,
 			kankaku = kankaku,
-			saki = saki,
 			chirashi = if type(chirashi) == "number" then chirashi else 0,
 			-- 後から見た画面は、過ぎた発を出し直さない
 			dashita = OkimonoMitame.utsuKazuOf(hajime, kankaku, workspace:GetServerTimeNow() - at),
@@ -633,6 +641,25 @@ local function utsuWoMiru(okimono: Okimono)
 	elseif mae and not mae.owari then
 		mae.owari = workspace:GetServerTimeNow() - mae.at
 	end
+end
+
+-- 守っている間の模型の正面を、放した発の着く所 (x, z) へ向ける（自分の画面でだけ。#345 の PM判断 2026-12-06。着く所が
+-- 撃つたびに変わるので、飛ぶ物が模型の正面から出るようにする）。向きは覚えておき、描き直す時と、働いた時に狙う先へ
+-- 向きを変える始めに使う（utsuMukiOf）
+local function utsuWoMukeru(okimono: Okimono, x: number, z: number)
+	local model = okimono.model
+	local ichi, muki = model:GetAttribute("Ichi"), model:GetAttribute("Muki")
+	local moto = baseOf(model)
+	if typeof(ichi) ~= "Vector3" or not moto then
+		return
+	end
+	local dx, dz = x - ichi.X, z - ichi.Z
+	if dx * dx + dz * dz < 1 then
+		return
+	end
+	local saki = OkimonoMitame.mukiOf(dx, dz)
+	okimono.utsuMuki = saki
+	zentaiWoUgokasu(okimono, moto, 0, 0, saki - (if type(muki) == "number" then muki else 0))
 end
 
 -- 撃ち続ける動きを進める。守っている間が終わって、飛ぶ物も無くなったら false
@@ -646,16 +673,27 @@ local function utsuWoSusumeru(okimono: Okimono, utsu: Utsu): boolean
 	-- 放す（守っている間が終わるまでに放す秒が来た発だけ）
 	local kazu = OkimonoMitame.utsuKazuOf(utsu.hajime, utsu.kankaku, if owari then math.min(owari, keika) else keika)
 	while utsu.dashita < kazu do
-		utsu.dashita += 1
-		local n = utsu.dashita
+		local n = utsu.dashita + 1
 		local hanatsu, tsuku = OkimonoMitame.utsuByoOf(ugoki, utsu.hajime, utsu.kankaku, n)
 		if keika >= tsuku then
+			-- 着く秒を過ぎた発（後から見た・着く所が届かなかった）は描かない
+			utsu.dashita = n
 			continue
 		end
+		-- サーバーが放す時に決めた、この発の着く所の中心（#345 の PM判断 2026-12-06）。まだ届いていなければ、次のコマで見直す
+		local mx, my, mz = OkimonoMitame.utsuMatoOf(okimono.model:GetAttribute(OkimonoMitame.UTSU_MATO_ATTRIBUTE), n)
+		if not mx or not my or not mz then
+			break
+		end
+		utsu.dashita = n
 		utsuKaisu += 1
 		folderOf():SetAttribute(OkimonoMitame.UTSU_ATTRIBUTE, utsuKaisu)
+		-- 守っている間だけ向ける（放した直後に状態が変わった発は飛ばすが、替わった後の姿は回さない）
+		if owari == nil then
+			utsuWoMukeru(okimono, mx, mz)
+		end
 		local zx, zz = OkimonoMitame.utsuZureOf(n, utsu.chirashi)
-		local chushin = utsu.saki + Vector3.new(zx, 0, zz)
+		local chushin = Vector3.new(mx + zx, my, mz + zz)
 		for bango = 1, tobu.kazu do
 			local kx, ky, kz, sx, sz = OkimonoMitame.tobuKaraOf(tobu, bango)
 			local part = tobuWoTsukuru(tobu, ugoki, tobu.hi and not hikui)

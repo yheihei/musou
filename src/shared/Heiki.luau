@@ -43,6 +43,10 @@
 --     味方の体・将（上忍と首領）・拠点の耐久・兵器の耐久には当てない（HeikiService は、倒れた個体を「個体が倒れた時」の
 --     共通の口 EnemyService.damage に通す。部隊の兵数が 1 ずつ減り、拠点の耐久には数えない）
 --   - 守っている間に放した発は、状態が変わった後（働いた・壊された）も着く。まだ放していない発は出ない
+--   - 着く所は、撃つたびに、放す時に敵へ寄せる（yoseOf。#345 の PM判断 2026-12-06）: 兵器から Config.luau の Heiki 節の
+--     UtsuYoseMin 以上・届く距離（行の欄 todoku。省くと UtsuTodoku）以内にいる、相手の軍の下忍の個体のうち、いちばん
+--     固まっている所。いなければ行の場所（x, z）。放した後は、着くまでに敵が動いても変えない。発ごとのずれ（chirashi）は、
+--     寄せた所を中心に今までどおり足す。サーバーが放す時に選び、Attribute で描き手へ渡す（HeikiService）
 
 local Config = require("./Config")
 
@@ -85,6 +89,8 @@ export type Utsu = {
 	kazu: number,
 	-- 当たった個体を着弾の中心から吹き飛ばすか（投石機の石）。省くと、その場で倒れる（火矢）
 	futtobi: boolean?,
+	-- 着く所を敵へ寄せる時に届く距離（兵器から。スタッド）。省くと Config.luau の Heiki 節の UtsuTodoku
+	todoku: number?,
 }
 
 -- 着弾の候補の体。gun は軍、shurui は体の種類（Genin は下忍の個体。将の体は Jonin）
@@ -441,6 +447,71 @@ function Heiki.ataruOf(utsu: Utsu, x: number, z: number, mato: { Mato }, mochinu
 	return result
 end
 
+-- 着く所を敵へ寄せる時に届く距離（兵器から。行の欄 todoku。省くと Heiki 節の UtsuTodoku）
+function Heiki.todokuOf(utsu: Utsu, params: Params?): number
+	local p = params or Config.Heiki
+	local todoku = utsu.todoku
+	if todoku then
+		return todoku
+	end
+	return p.UtsuTodoku
+end
+
+-- 放す時に決める、着く所の中心（#345 の PM判断 2026-12-06。発ごとのずれ chirashi を足す前）。兵器 (hx, hz) から
+-- UtsuYoseMin 以上・届く距離以内にいる、兵器を持つ軍 mochinushi の相手の軍の下忍の個体（候補の並び mato の、shurui が Genin の
+-- 体）のうち、いちばん固まっている所を返す。味方の軍の体・将の体・近すぎる体・届かない体は数えない。
+-- - 固まり: 数える体のそれぞれを中心に、当たりの半径 utsu.hankei 以内にいる数える体（自分も入れる）の数。いちばん多い
+--   中心を選ぶ（同じ数なら兵器に近い中心、それも同じなら並びの先）。着く所は、その固まりの体の重心
+-- - 重心が兵器から UtsuYoseMin より近くなる時（兵器を囲む固まり）は、選んだ中心の体の所にする（兵器の足もとへ落とさない）
+-- - 数える体がいなければ、行の場所 (tx, tz) をそのまま返す
+-- 3 つ目の返り値は、数えた体の数（0 なら寄せていない）。場所はどれも同じ座標（ワールドでも区画の中心からでもよい）で渡す
+function Heiki.yoseOf(
+	utsu: Utsu,
+	hx: number,
+	hz: number,
+	tx: number,
+	tz: number,
+	mato: { Mato },
+	mochinushi: string,
+	params: Params?
+): (number, number, number)
+	local p = params or Config.Heiki
+	local todoku = Heiki.todokuOf(utsu, p)
+	local kouho: { { x: number, z: number, kyori: number } } = {}
+	for _, item in mato do
+		if item.gun ~= mochinushi and item.shurui == "Genin" then
+			local dx, dz = item.x - hx, item.z - hz
+			local kyori = math.sqrt(dx * dx + dz * dz)
+			if kyori >= p.UtsuYoseMin and kyori <= todoku then
+				table.insert(kouho, { x = item.x, z = item.z, kyori = kyori })
+			end
+		end
+	end
+	if #kouho == 0 then
+		return tx, tz, 0
+	end
+	local erabi, erabiKazu, erabiX, erabiZ = kouho[1], 0, 0, 0
+	for _, chushin in kouho do
+		local kazu, sx, sz = 0, 0, 0
+		for _, nakama in kouho do
+			local dx, dz = nakama.x - chushin.x, nakama.z - chushin.z
+			if math.sqrt(dx * dx + dz * dz) <= utsu.hankei then
+				kazu += 1
+				sx += nakama.x
+				sz += nakama.z
+			end
+		end
+		if kazu > erabiKazu or (kazu == erabiKazu and chushin.kyori < erabi.kyori) then
+			erabi, erabiKazu, erabiX, erabiZ = chushin, kazu, sx / kazu, sz / kazu
+		end
+	end
+	local dx, dz = erabiX - hx, erabiZ - hz
+	if math.sqrt(dx * dx + dz * dz) < p.UtsuYoseMin then
+		return erabi.x, erabi.z, #kouho
+	end
+	return erabiX, erabiZ, #kouho
+end
+
 -- 壊しに来る部隊の交戦の相手の部隊 ID の一覧 aiteList に、この兵器を護衛している隊（goeiIds の ID）がいるか
 function Heiki.goeiChuKa(aiteList: { string }, goeiIds: { [string]: boolean }): boolean
 	for _, id in aiteList do
@@ -668,6 +739,10 @@ function Heiki.check(
 						problems,
 						`{stageId} の兵器 {teigi.id} の着弾の半径・数・散らばりが正しくない`
 					)
+				end
+				-- 届く距離（省いた時は Heiki 節の UtsuTodoku）が、寄せる時のいちばん近い距離より短い行は、寄せる所が無い
+				if Heiki.todokuOf(utsu, p) < p.UtsuYoseMin then
+					table.insert(problems, `{stageId} の兵器 {teigi.id} の届く距離が正しくない`)
 				end
 			end
 			for _, hataraki in teigi.hataraki do
