@@ -1013,7 +1013,7 @@ test(
 			expect(math.abs(x) < (mejirushi.kukakuSizeX :: number) / 2).toBe(true)
 			expect(math.abs(z) < (mejirushi.kukakuSizeZ :: number) / 2).toBe(true)
 		end
-		expect(deru).toEqual({ "TekiBan1:-236,236", "TekiBan2:0,100", "TekiBan3:303,177", "TekiBan4:0,-125" })
+		expect(deru).toEqual({ "TekiBan1:-242,86", "TekiBan2:0,100", "TekiBan3:303,177", "TekiBan4:0,-125" })
 		-- 待つ部隊でない部隊には書けない
 		local utsushi = table.clone(haichi)
 		utsushi.butai = table.clone(haichi.butai)
@@ -1145,7 +1145,7 @@ test(
 			expect(mamoruHandan(id, chushin, hoka, kyotenList).kyoten).toBe(sensen.soto)
 		end
 		-- 西の手 3 部隊 → 投石機、大手 1 部隊 → 衝車、東の手 3 部隊 → 火矢台
-		expect(basho).toEqual({ ["-235,260"] = 3, ["0,125"] = 1, ["312,200"] = 3 })
+		expect(basho).toEqual({ ["-244,110"] = 3, ["0,125"] = 1, ["312,200"] = 3 })
 		-- 兵器が出た後に西の竹林を取り返されたら、西の手は兵器の場所から取り返しに行く（出し直しは拠点が味方軍のものの時だけ）
 		for _, id in { "MikataKarma", "MikataRei", "MikataYui" } do
 			local decision = mamoruHandan(id, machi.NishiTake, machi, torikaesareta)
@@ -1721,7 +1721,7 @@ test(
 				end
 			end
 			expect(deru).toEqual({
-				"TekiBan1:Tosekiki:24,56",
+				"TekiBan1:Tosekiki:18,-94",
 				"TekiBan2:Shosha:0,-170",
 				"TekiBan3:Hiyadai:-2,-13",
 				"TekiNise:nil:0,40",

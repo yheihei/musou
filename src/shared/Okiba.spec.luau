@@ -158,6 +158,78 @@ test(
 	end
 )
 
+test(
+	"伊賀3 の 3 段の兵器・壊しに来る隊の出る所・護衛の隊の止まる所は、足場が無くても拠点か道の中（範囲の外の足場の先・壁の陰に置かない。#311）",
+	function()
+		local Heiki = require("./Heiki")
+		local haichi = Haichi.get("Iga3") :: Haichi.Haichi
+		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
+		local nyuryoku = nyuryokuOf("Iga3", mejirushi)
+		-- 足場になった置物（置物の表を入れた範囲で、足場の四角を持つもの）。投石機と搦手番は、前は竹林の南の足場にあった
+		local ashiba: { [string]: boolean } = {}
+		for _, s in MichiShoheki.build(nyuryoku).shikaku do
+			if s.kind == "Ashiba" and string.find(s.id, "Okimono", 1, true) then
+				ashiba[s.ref] = true
+			end
+		end
+		for _, id in { "Tosekiki", "Shosha", "Hiyadai" } do
+			expect(ashiba[`Okimono:Heiki:{id}`]).toBe(nil)
+		end
+		for _, id in { "TekiBan1", "TekiBan2", "TekiBan3" } do
+			expect(ashiba[`Okimono:Deru:{id}`]).toBe(nil)
+		end
+		-- 置物を省いた範囲（拠点と道と出撃地点だけ）でも中
+		nyuryoku.okimono = nil
+		local hani = MichiShoheki.build(nyuryoku)
+		local soto = {}
+		local function miru(name: string, x: number, z: number)
+			if not MichiShoheki.contains(hani, x, z, FUCHI) then
+				table.insert(soto, `{name} ({x}, {z})`)
+			end
+		end
+		local mita = 0
+		for _, heiki in Heiki.listOf("Iga3") do
+			if heiki.dan ~= "Kojo" then
+				continue
+			end
+			mita += 1
+			miru(`兵器 {heiki.id}`, heiki.x, heiki.z)
+			-- 護衛の隊が止まる所（手前の拠点の中心から来て、兵器の OkimonoTemae 手前。Hoshin.okimonoTemaeOf）と、そこまでの道筋
+			local kyoten = mejirushi.kyoten[heiki.kyoten]
+			local dx, dz = kyoten.x - heiki.x, kyoten.z - heiki.z
+			local kyori = math.sqrt(dx * dx + dz * dz)
+			if kyori > Config.Hoshin.OkimonoTemae then
+				local tx = heiki.x + dx / kyori * Config.Hoshin.OkimonoTemae
+				local tz = heiki.z + dz / kyori * Config.Hoshin.OkimonoTemae
+				miru(`護衛の止まる所 {heiki.id}`, tx, tz)
+				if not MichiShoheki.segmentClear(hani, kyoten.x, kyoten.z, tx, tz) then
+					table.insert(soto, `護衛の道筋 {heiki.id}`)
+				end
+			end
+			for _, butai in haichi.butai do
+				local zure = butai.deruZure
+				if butai.heiki == heiki.id and zure then
+					local c = mejirushi.kyoten[butai.kyoten]
+					miru(`出る所 {butai.id}`, c.x + zure.x, c.z + zure.z)
+					-- 出た所から兵器へ、範囲の中をまっすぐ歩ける
+					if not MichiShoheki.segmentClear(hani, c.x + zure.x, c.z + zure.z, heiki.x, heiki.z) then
+						table.insert(soto, `壊しに来る道筋 {butai.id}`)
+					end
+				end
+			end
+		end
+		expect(mita).toBe(3)
+		expect(soto).toEqual({})
+		-- 投石機は西の竹林の拠点の範囲の外で、範囲の縁から護衛の半径（GoeiHankei）以上離れる（護衛の隊が兵器のそばに着いて
+		-- 交戦を始める所が拠点の範囲に入らない。範囲の中で味方の兵が倒れると拠点の耐久が減る）
+		local tosekiki = Heiki.get("Iga3", "Tosekiki") :: Heiki.Teigi
+		local take = mejirushi.kyoten.NishiTake
+		local ex = math.max(math.abs(tosekiki.x - take.x) - take.sizeX / 2, 0)
+		local ez = math.max(math.abs(tosekiki.z - take.z) - take.sizeZ / 2, 0)
+		expect(math.sqrt(ex * ex + ez * ez) >= Config.Hoshin.GoeiHankei).toBe(true)
+	end
+)
+
 test("範囲の外の置物だけに足場を足し、拠点と道の中の置物には足さない", function()
 	local nyuryoku: MichiShoheki.Nyuryoku = {
 		kyoten = {

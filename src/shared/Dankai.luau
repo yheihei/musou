@@ -512,7 +512,7 @@ local definitions: { [string]: Teigi } = {
 				joken = { shurui = "Seiatsu", kyotenList = { "NishiKuruwa", "OteKuruwa", "HigashiKuruwa" } },
 				koka = { { shurui = "Shutsugen", butai = { "TekiBan4" } } },
 			},
-			-- 5 二の丸: 頭に、二の丸門の前の井楼を守り切って二の丸門を開ける（#245。Heiki.luau の Seiro。二の丸の櫓 2 つが崩れる
+			-- 5 二の丸: 頭に、二の丸門の前の井楼を守り切って二の丸門を開ける（#245。Heiki.luau の Seiro。櫓 2 つが崩れる
 			-- まで井楼は出ない。櫓は 3 段の投石機が崩す）。その後、二の丸・二の丸西・二の丸東のうち 2 つを落とす（どの 2 つでも。
 			-- #246）→ 本丸門が開く（二の丸門も、窓口で段を飛ばした時に開くように効果に残す。開いている門には何も起きない）
 			{

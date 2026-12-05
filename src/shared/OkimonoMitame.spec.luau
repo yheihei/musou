@@ -357,12 +357,12 @@ test(
 		end
 		expect(nerai).toEqual({
 			Shosha = { { x = 0, z = 65 } },
-			Tosekiki = { { x = -173, z = -169 }, { x = 173, z = -169 } },
+			Tosekiki = { { x = -174, z = 48 }, { x = 56, z = 48 } },
 			Hiyadai = { { x = 260, z = 65 } },
 			Seiro = { { x = 0, z = -155 } },
 		})
-		-- 衝車と井楼は真北の門へ、投石機は北東（櫓 2 つの真ん中）へ、火矢台は北西の水門へ
-		expect(muki).toEqual({ Shosha = 0, Tosekiki = -29, Hiyadai = 21, Seiro = 0 })
+		-- 衝車と井楼は真北の門へ、投石機は東北東（櫓 2 つの真ん中。#311 で櫓を外の門の線の内側へ動かした）へ、火矢台は北西の水門へ
+		expect(muki).toEqual({ Shosha = 0, Tosekiki = -71, Hiyadai = 21, Seiro = 0 })
 		-- 引けない ID・狙う先の無い種類は並べない
 		expect(OkimonoMitame.neraiOf("Shosha", { { shurui = "MonAkeru", mon = "Nai" } }, monOf, yaguraOf)).toEqual({})
 		expect(OkimonoMitame.neraiOf("Nai", { { shurui = "MonAkeru", mon = "OteMon" } }, monOf, yaguraOf)).toEqual({})
@@ -371,7 +371,7 @@ test(
 )
 
 test(
-	"櫓の表の全部の行に見た目の欄があり、城の隅櫓を足もと 12 × 12 に縮めた姿と、崩れた後の姿が引ける（#304）",
+	"櫓の表の全部の行に見た目の欄があり、城の隅櫓を高い石垣の台（一辺 17・高さ 26）に載せた姿と、崩れた後の姿が引ける（#304・#311）",
 	function()
 		local kazu = 0
 		for _, list in Heiki.yaguraDefinitions do
@@ -384,10 +384,14 @@ test(
 		end
 		expect(kazu).toBe(2)
 		local tatsu, kuzureta = katachi("Sumiyagura", "Tatsu"), katachi("Sumiyagura", "Kuzureta")
-		expect({ #tatsu.buhin, #kuzureta.buhin, tatsu.ugokuKazu, kuzureta.ugokuKazu }).toEqual({ 27, 16, 0, 0 })
+		expect({ #tatsu.buhin, #kuzureta.buhin, tatsu.ugokuKazu, kuzureta.ugokuKazu }).toEqual({ 29, 18, 0, 0 })
 		expect(tatsu.ugoku).toBe(false)
-		-- 立っている姿は、城の隅櫓（Iga3Shiro と同じ組み立て）と同じ部品の名前・色・素材で、足もとが 12 × 12（櫓の表の場所は
-		-- この大きさで石垣に食い込まないよう決めてある）、高さが前の灰箱（胴 30 + 屋根 3）と同じくらい
+		-- 立っている姿は、台の 2 段（Dai・Dai2）の上に、城の隅櫓（Iga3Shiro と同じ組み立て）と同じ部品の名前・色・素材。
+		-- 足もとは台の 17 × 17（櫓の表の場所は、この大きさで門の線の壁と櫓門に食い込まないよう決めてある。Iga3Shiro.spec）、
+		-- 上の端は約 71（道の障壁の壁と門の線の壁の上に、屋根と上の階が見える高さ。見通しの検査は Iga3Shiro.spec）
+		local DAI = 2
+		expect({ tatsu.buhin[1].name, tatsu.buhin[2].name }).toEqual({ "Dai", "Dai2" })
+		expect({ kuzureta.buhin[1].name, kuzureta.buhin[2].name }).toEqual({ "Dai", "Dai2" })
 		local k = Iga2ShinShiro.dogu.kumiOf({
 			kukakuSizeX = 0,
 			kukakuSizeZ = 0,
@@ -399,9 +403,9 @@ test(
 			honjin = {},
 		}, 1)
 		Iga2ShinShiro.dogu.sumiyagura(Iga2ShinShiro.dogu.wakuOf(k, "Moto", 0, 0, 0), false, false, 0)
-		expect(#k.list).toBe(#tatsu.buhin)
+		expect(#k.list).toBe(#tatsu.buhin - DAI)
 		for index, moto in k.list do
-			local buhin = tatsu.buhin[index]
+			local buhin = tatsu.buhin[index + DAI]
 			expect({ buhin.name, buhin.material, buhin.shape, buhin.yaw }).toEqual({
 				moto.name,
 				moto.material,
@@ -415,20 +419,45 @@ test(
 			expect(moto.yaw % 90).toBe(0)
 			expect(math.abs(buhin.sy - moto.sy * OkimonoMitame.YAGURA_TATE) < 1e-3).toBe(true)
 			expect(math.abs(buhin.sx - moto.sx * OkimonoMitame.YAGURA_YOKO) < 1e-3).toBe(true)
+			-- 台の高さだけ持ち上げる
+			expect(math.abs(buhin.y - (moto.y * OkimonoMitame.YAGURA_TATE + OkimonoMitame.YAGURA_DAI)) < 1e-3).toBe(
+				true
+			)
 		end
+		-- 台は地面から台の高さまでを隙間なく積み、上の段を絞る。色と素材は櫓の石垣の根と同じ
+		local dai1, dai2 = tatsu.buhin[1], tatsu.buhin[2]
+		expect({ dai1.sx, dai1.sz }).toEqual({ OkimonoMitame.YAGURA_DAI_HABA, OkimonoMitame.YAGURA_DAI_HABA })
+		expect(dai2.sx < dai1.sx and dai2.sx >= tatsu.buhin[3].sx).toBe(true)
+		expect(math.abs((dai1.y - dai1.sy / 2) - 0) < 1e-3).toBe(true)
+		expect(math.abs((dai1.y + dai1.sy / 2) - (dai2.y - dai2.sy / 2)) < 1e-3).toBe(true)
+		expect(math.abs((dai2.y + dai2.sy / 2) - OkimonoMitame.YAGURA_DAI) < 1e-3).toBe(true)
+		expect({ dai1.material, dai2.material }).toEqual({ tatsu.buhin[3].material, tatsu.buhin[4].material })
 		local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
 		for _, buhin in tatsu.buhin do
 			local a, b, c, d = Iga2ShinShiro.hakoOf(buhin)
 			x0, x1, z0, z1 = math.min(x0, a), math.max(x1, b), math.min(z0, c), math.max(z1, d)
 		end
 		-- 丸めの分（0.001）だけ余裕を見る
-		expect(x0 >= -6.001 and x1 <= 6.001 and z0 >= -6.001 and z1 <= 6.001).toBe(true)
-		expect(x1 - x0 > 11.9 and z1 - z0 > 11.9).toBe(true)
+		local han = OkimonoMitame.YAGURA_DAI_HABA / 2 + 0.001
+		expect(x0 >= -han and x1 <= han and z0 >= -han and z1 <= han).toBe(true)
+		expect(x1 - x0 > 16.9 and z1 - z0 > 16.9).toBe(true)
 		local _, ue = takasaOf(tatsu.buhin)
-		expect(ue > 33 and ue < 35).toBe(true)
-		-- 崩れた後は、石垣の根と瓦礫の低い残骸に、傾いた屋根が載る
+		expect(ue > 70 and ue < 73).toBe(true)
+		-- 崩れた後は、台と石垣の根と瓦礫の残骸に、傾いた屋根が載る。立っている姿の二階（高さ 48 から）より低い
 		local _, zangai = takasaOf(kuzureta.buhin)
-		expect(zangai < 13).toBe(true)
+		expect(zangai < OkimonoMitame.YAGURA_DAI + 16).toBe(true)
+		-- 投石機の石は、台の上の櫓の二階あたりへ飛ぶ。崩れる土煙の 1 つ目も同じ高さ
+		local tosekiki = OkimonoMitame.get("Tosekiki") :: OkimonoMitame.Teigi
+		local tobu = (tosekiki.ichido :: OkimonoMitame.Ichido).tobu :: OkimonoMitame.Tobu
+		expect(tobu.sakiTakasa).toBe(OkimonoMitame.YAGURA_DAI + 24)
+		expect(tobu.sakiTakasa > OkimonoMitame.YAGURA_DAI and tobu.sakiTakasa < ue).toBe(true)
+		-- 広がり（どの状態・どの向きでも収まる半径。城の見た目の表が周りを空ける幅に使う。#311）
+		expect(math.ceil(OkimonoMitame.hankeiOf("Sumiyagura"))).toBe(13)
+		expect(math.ceil(OkimonoMitame.hankeiOf("Tosekiki"))).toBe(13)
+		expect(math.ceil(OkimonoMitame.hankeiOf("Shosha"))).toBe(12)
+		expect(math.ceil(OkimonoMitame.hankeiOf("Hiyadai"))).toBe(8)
+		expect(math.ceil(OkimonoMitame.hankeiOf("Seiro"))).toBe(16)
+		expect(OkimonoMitame.hankeiOf("Nai")).toBe(0)
 		local katamuki = 0
 		for _, buhin in kuzureta.buhin do
 			if string.sub(buhin.name, 1, 4) == "Yane" then

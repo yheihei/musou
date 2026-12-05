@@ -594,32 +594,44 @@ end
 -- 櫓と罠の置物（#304）
 --------------------------------------------------------------------------------------------------------------------
 
--- 櫓。城の隅櫓（Iga2ShinShiro の sumiyagura。伊賀3 の城 Iga3Shiro.luau の隅櫓と同じ組み立て）を、足もと 12 × 12（櫓の表の
--- 場所は 12 × 12 で二の丸門の線の石垣に食い込まないよう決めてある。Heiki.luau）・高さ約 34 へ縮める。隅櫓の部品は yaw だけ
--- （90 度刻み）なので、水平と縦を別の倍率で縮めても形が崩れない（検査が確かめる）
-OkimonoMitame.YAGURA_YOKO = 0.5
-OkimonoMitame.YAGURA_TATE = 0.75
+-- 櫓。城の隅櫓（Iga2ShinShiro の sumiyagura。伊賀3 の城 Iga3Shiro.luau の隅櫓と同じ組み立て）を、水平だけ 0.65 倍に縮め
+-- （足もと 15.6 × 15.6・高さ約 45.5）、二段の高い石垣の台（一辺 17・高さ YAGURA_DAI 26。上の端は約 71）に載せる（#311。櫓の表の場所は、外の門の
+-- 線の壁の内側。道の障壁の壁と門の線の壁の上に、屋根と上の階が見える高さにする。前は足もと 12 × 12・高さ約 34 で地面に
+-- 立ち、二の丸の線にあってどこからも見えなかった。Heiki.luau）。隅櫓の部品は yaw だけ（90 度刻み）なので、水平と縦を別の
+-- 倍率で縮めても形が崩れない（検査が確かめる）
+OkimonoMitame.YAGURA_YOKO = 0.65
+OkimonoMitame.YAGURA_TATE = 1
+OkimonoMitame.YAGURA_DAI = 26
+OkimonoMitame.YAGURA_DAI_HABA = 17
 local function sumiyagura(k: Kumi, sugata: string): { [string]: Fushi }
 	local moto = kumiOf()
 	D.sumiyagura(D.wakuOf(moto, KARADA, 0, 0, 0), false, false, 0)
 	local yoko, tate = OkimonoMitame.YAGURA_YOKO, OkimonoMitame.YAGURA_TATE
+	local dai, haba = OkimonoMitame.YAGURA_DAI, OkimonoMitame.YAGURA_DAI_HABA
 	for _, buhin in moto.list do
-		buhin.x, buhin.z, buhin.y = marume(buhin.x * yoko), marume(buhin.z * yoko), marume(buhin.y * tate)
+		buhin.x, buhin.z, buhin.y = marume(buhin.x * yoko), marume(buhin.z * yoko), marume(buhin.y * tate + dai)
 		buhin.sx, buhin.sz, buhin.sy = marume(buhin.sx * yoko), marume(buhin.sz * yoko), marume(buhin.sy * tate)
 	end
+	-- 台（高い石垣）。下の段は一辺 haba、上の段は少し絞る。色と材質は櫓の石垣の根（並びの 1 つ目と 2 つ目）と同じ。
+	-- 崩れた後も残る
+	local ne = moto.list[1]
+	local ne2 = moto.list[2]
+	D.oku(k, KARADA, "Dai", 0, dai * 0.3, 0, haba, dai * 0.6, haba, ne.color, ne.material)
+	D.oku(k, KARADA, "Dai2", 0, dai * 0.8, 0, haba - 0.8, dai * 0.4, haba - 0.8, ne2.color, ne2.material)
 	if sugata ~= "Kuzureta" then
-		table.move(moto.list, 1, #moto.list, 1, k.list)
+		table.move(moto.list, 1, #moto.list, #k.list + 1, k.list)
 		return {}
 	end
-	-- 崩れた後: 石垣の根だけが残り、その上と周りに瓦礫、傾いた屋根が載る（前の灰箱の「低い残骸と傾いた屋根」と同じ決まり）
-	local ne = moto.list[1]
+	-- 崩れた後: 台と石垣の根だけが残り、その上と台の周りの地面に瓦礫、傾いた屋根が根の上に載る（前の灰箱の「低い残骸と
+	-- 傾いた屋根」と同じ決まり）
 	table.insert(k.list, ne)
+	local neUe = dai + ne.sy
 	local rand = ransu(31)
 	for i = 1, 8 do
 		local kaku = (i + rand()) / 8 * math.pi * 2
-		-- 奇数は石垣の上、偶数は石垣の外の地面
+		-- 奇数は石垣の上、偶数は台の外の地面
 		local ue = i % 2 == 1
-		local r = if ue then 1 + rand() * 3 else 6.4 + rand() * 0.8
+		local r = if ue then 1 + rand() * 3 else haba / 2 + 0.4 + rand() * 0.8
 		local sy = 1 + rand() * 1.4
 		local shikkui = i % 4 < 2
 		D.oku(
@@ -627,7 +639,7 @@ local function sumiyagura(k: Kumi, sugata: string): { [string]: Fushi }
 			KARADA,
 			"Gareki",
 			math.cos(kaku) * r,
-			(if ue then ne.sy else 0) + sy / 2,
+			(if ue then neUe else 0) + sy / 2,
 			math.sin(kaku) * r,
 			2 + rand() * 1.6,
 			sy,
@@ -648,7 +660,7 @@ local function sumiyagura(k: Kumi, sugata: string): { [string]: Fushi }
 	for _, buhin in yane do
 		buhin.y -= shita
 	end
-	for _, buhin in OkimonoMitame.mawasu(yane, 0, 24, -18, 1.5, ne.sy + 1, 1) do
+	for _, buhin in OkimonoMitame.mawasu(yane, 0, 24, -18, 1.5, neUe + 1, 1) do
 		table.insert(k.list, buhin)
 	end
 	return {}
@@ -782,7 +794,8 @@ local TEIGI: { [string]: Teigi } = {
 				kazu = 2,
 				kara = { 0, UDE_JIKU + 9, 3 },
 				karaHaba = 0,
-				sakiTakasa = 22,
+				-- 台の上の櫓の二階あたり（#311。前は地面に立つ櫓の 22）
+				sakiTakasa = OkimonoMitame.YAGURA_DAI + 24,
 				chirashi = 0,
 				shape = "Ball",
 				size = { 2.4, 2.4, 2.4 },
@@ -826,6 +839,7 @@ local TEIGI: { [string]: Teigi } = {
 		ichido = { mae = "Mamoru", ato = "Hataraita", tobu = YA, kemuri = {} },
 	},
 	-- 櫓（#304）: 立っている姿と、崩れた後の姿。崩れる変わり目（投石機の石が着く時。Config の Okure だけ待つ）に土煙
+	-- （台の上の櫓の中ほど → 台の上 → 台の足もと。#311 で台の高さだけ上げた）
 	Sumiyagura = {
 		shurui = "Sumiyagura",
 		sugata = { Tatsu = "Tatsu", Kuzureta = "Kuzureta" },
@@ -833,9 +847,9 @@ local TEIGI: { [string]: Teigi } = {
 			mae = "Tatsu",
 			ato = "Kuzureta",
 			kemuri = {
-				{ toki = 0, x = 0, y = 16, z = 0, kazu = 30, okisa = 7 },
-				{ toki = 0.3, x = 0, y = 6, z = 0, kazu = 30, okisa = 8 },
-				{ toki = 0.7, x = 0, y = 2, z = 0, kazu = 20, okisa = 6 },
+				{ toki = 0, x = 0, y = OkimonoMitame.YAGURA_DAI + 24, z = 0, kazu = 30, okisa = 9 },
+				{ toki = 0.3, x = 0, y = OkimonoMitame.YAGURA_DAI + 8, z = 0, kazu = 30, okisa = 10 },
+				{ toki = 0.7, x = 0, y = 2, z = 0, kazu = 20, okisa = 8 },
 			},
 		},
 	},
@@ -882,6 +896,32 @@ function OkimonoMitame.katachiOf(shurui: unknown, jotai: unknown): Katachi?
 	end
 	katachiCache[key] = katachi
 	return katachi
+end
+
+-- 種類 shurui の模型の、足もとの真ん中からの水平の広がり（どの状態でも・どの向きでも収まる半径。部品の水平の箱の角までの
+-- 距離のいちばん遠いもの。残骸の広がりを含む。飛ぶ物は含まない）。城の見た目の表（Iga3Shiro.luau）が、置物の周りを空ける幅に
+-- 使う（#311。前は決め打ちの 8〜10 で、井楼の残骸 約 16・投石機の腕 約 13 がはみ出した）。表に無い種類は 0
+local hankeiCache: { [string]: number } = {}
+function OkimonoMitame.hankeiOf(shurui: unknown): number
+	local teigi = OkimonoMitame.get(shurui)
+	if not teigi then
+		return 0
+	end
+	local cached = hankeiCache[teigi.shurui]
+	if cached then
+		return cached
+	end
+	local hankei = 0
+	for jotai in teigi.sugata do
+		local katachi = OkimonoMitame.katachiOf(teigi.shurui, jotai)
+		for _, buhin in if katachi then katachi.buhin else {} do
+			local x0, x1, z0, z1 = Iga2ShinShiro.hakoOf(buhin)
+			local x, z = math.max(math.abs(x0), math.abs(x1)), math.max(math.abs(z0), math.abs(z1))
+			hankei = math.max(hankei, math.sqrt(x * x + z * z))
+		end
+	end
+	hankeiCache[teigi.shurui] = hankei
+	return hankei
 end
 
 -- 種類 shurui の秒と振れ幅（Config の OkimonoMitame 節。無い種類は全部 0）

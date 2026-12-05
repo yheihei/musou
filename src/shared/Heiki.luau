@@ -128,18 +128,22 @@ Heiki.FOLDER = "Heiki"
 Heiki.KIKI_ATTRIBUTE = "KikiShirase"
 
 local definitions: { [string]: { Teigi } } = {
-	-- 伊賀3 の 3 段（攻城）。場所は docs/map/iga-3.md の図の 投石機 165,760・衝車 400,625・火矢台 712,700 を、区画の中心から
-	-- の位置（x = 図の x − 400、z = 図の y − 500）へ直したもの。3 つとも働いたら 4 段へ（Dankai.luau の HeikiZenin）
+	-- 伊賀3 の 3 段（攻城）。場所は docs/map/iga-3.md の図の 衝車 400,625・火矢台 712,700 を、区画の中心からの位置
+	-- （x = 図の x − 400、z = 図の y − 500）へ直したもの。3 つとも働いたら 4 段へ（Dankai.luau の HeikiZenin）。
+	-- 投石機は図の 165,760（区画の中心から -235,260。本陣から竹林へ上る道の脇の足場で、道の障壁の壁に囲まれて拠点からも
+	-- 道からも見えなかった）から、西の竹林の拠点の北の口を出てすぐの、搦手門へ向かう道の上へ動かした（#311 の本人の
+	-- 依頼 2026-12-05「投石機が拠点ではなく隠れた変なところに置かれてた」）。拠点の中心（-260,180）から道の真ん中を
+	-- 北へ 72。拠点の範囲の縁（z 135）から 25 離す（護衛の隊が止まる所が拠点の範囲に入らない。Hoshin 節の GoeiHankei）
 	Iga3 = {
 		{
 			id = "Tosekiki",
 			name = "投石機",
 			dan = "Kojo",
 			kyoten = "NishiTake",
-			x = -235,
-			z = 260,
+			x = -244,
+			z = 110,
 			mitame = "Tosekiki",
-			-- 搦手門を破り、二の丸の櫓 2 つを崩す（#245。櫓が残る間は井楼を出せない）
+			-- 搦手門を破り、門の東脇の櫓 2 つを崩す（#245。櫓が残る間は井楼を出せない）
 			hataraki = {
 				{ shurui = "MonAkeru", mon = "KarameteMon" },
 				{ shurui = "YaguraKuzusu", yagura = { "NinoYaguraNishi", "NinoYaguraHigashi" } },
@@ -169,7 +173,7 @@ local definitions: { [string]: { Teigi } } = {
 			},
 		},
 		-- 5 段（二の丸）の頭の井楼（#245 の PM判断 2026-12-03 20:15）。二の丸門（区画の中心から 0,-155）の外側（南）55 の所に
-		-- 出る。手前の拠点は大手曲輪。二の丸の櫓 2 つが崩れるまで出ない。守り切ると二の丸門が開く
+		-- 出る。手前の拠点は大手曲輪。櫓 2 つが崩れるまで出ない。守り切ると二の丸門が開く
 		{
 			id = "Seiro",
 			name = "井楼",
@@ -186,13 +190,17 @@ local definitions: { [string]: { Teigi } } = {
 
 Heiki.definitions = definitions
 
--- 櫓の表。伊賀3 は二の丸の線（二の丸門の東西）の 2 つ。場所は docs/map/iga-3.md の図の 227,337・573,337 を、区画の中心からの
--- 位置（x = 図の x − 400、z = 図の y − 500）へ直したもの。z は、二の丸門の線の石垣（z −162 まで張り出す）に櫓（12 × 12）が
--- 食い込まないよう、図より北へ 6 寄せて −169（#282。石垣との間 1）
+-- 櫓の表。伊賀3 は外の門の線（z 65）の内側の、搦手門と大手門の東脇の 2 つ（#311。3 段で兵器を守る所から、屋根と上の階が
+-- 壁の上に見える場所と高さ。前は二の丸門の東西（図の 227,337・573,337 = 区画の中心から ±173,-169）で、道の障壁の壁と
+-- 外の門の線の壁の陰になり、高さ 131 より下はどこからも見えなかった。検査 Iga3Shiro.spec.luau が見通しを計算する）。
+-- 見た目は高い石垣の台に載せた櫓（OkimonoMitame.luau の Sumiyagura。台の一辺 17・高さ 26、上の端 約 71）。場所は、櫓門の屋根の
+-- 東の端（搦手門 x -204・大手門 x 36）から東へ 20〜30 離す（門のすぐ脇だと、道から見て櫓門の屋根の陰になる。離しすぎると
+-- 道の障壁の壁の陰が高くなる）。門の線の壁の控えの貫（z 57.8 まで張り出す）から 1.3 離す。
+-- ID は前のまま（NinoYagura…。兵器の表と窓口の KuzusuYagura が引く）
 local yaguraDefinitions: { [string]: { Yagura } } = {
 	Iga3 = {
-		{ id = "NinoYaguraNishi", name = "二の丸の西の櫓", x = -173, z = -169, mitame = "Sumiyagura" },
-		{ id = "NinoYaguraHigashi", name = "二の丸の東の櫓", x = 173, z = -169, mitame = "Sumiyagura" },
+		{ id = "NinoYaguraNishi", name = "搦手門の櫓", x = -174, z = 48, mitame = "Sumiyagura" },
+		{ id = "NinoYaguraHigashi", name = "大手門の櫓", x = 56, z = 48, mitame = "Sumiyagura" },
 	},
 }
 

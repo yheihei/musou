@@ -352,7 +352,7 @@ test(
 )
 
 test(
-	"伊賀3 の兵器は 4 つ（投石機 = 竹林・搦手門と二の丸の櫓、衝車 = 前線の陣・大手門、火矢台 = 沢・士気と水門、井楼 = 大手曲輪・二の丸門）。場所は図から",
+	"伊賀3 の兵器は 4 つ（投石機 = 竹林・搦手門と櫓 2 つ、衝車 = 前線の陣・大手門、火矢台 = 沢・士気と水門、井楼 = 大手曲輪・二の丸門）。衝車と火矢台の場所は図から、投石機は竹林の北の口の先（#311）",
 	function()
 		local list = Heiki.listOf("Iga3")
 		local yoyaku = {}
@@ -367,8 +367,9 @@ test(
 			)
 		end
 		expect(yoyaku).toEqual({
-			-- 図の 165,760・400,625・712,700（x − 400、y − 500）
-			"Tosekiki/投石機/Kojo/NishiTake/-235,260/MonAkeru:KarameteMon+YaguraKuzusu:NinoYaguraNishi,NinoYaguraHigashi",
+			-- 図の 400,625・712,700（x − 400、y − 500）。投石機は、図の 165,760（-235,260。壁に囲まれた足場）から、西の竹林の
+			-- 拠点の北の口を出てすぐの道の上へ動かした（#311）
+			"Tosekiki/投石機/Kojo/NishiTake/-244,110/MonAkeru:KarameteMon+YaguraKuzusu:NinoYaguraNishi,NinoYaguraHigashi",
 			"Shosha/衝車/Kojo/ZensenJin/0,125/MonAkeru:OteMon",
 			"Hiyadai/火矢台/Kojo/HigashiSawa/312,200/ShikiSageru:Tekigun+MonAkeru:SuiMon",
 			-- 5 段の井楼（#245）。二の丸門（0,-155）の外側（南）55
@@ -585,16 +586,16 @@ test(
 )
 
 test(
-	"櫓（#245）: 伊賀3 は二の丸の線の 2 つ。投石機の働きで崩れ、2 つとも崩れるまで井楼は出ない（段の番で、手前の拠点が味方軍のものでも待つ）。井楼が働くと二の丸門。伊賀1・伊賀2 に櫓は無い",
+	"櫓（#245・#311）: 伊賀3 は外の門の線の内側の、搦手門と大手門の東脇の 2 つ。投石機の働きで崩れ、2 つとも崩れるまで井楼は出ない（段の番で、手前の拠点が味方軍のものでも待つ）。井楼が働くと二の丸門。伊賀1・伊賀2 に櫓は無い",
 	function()
 		local ichi = {}
 		for _, yagura in Heiki.yaguraListOf("Iga3") do
 			table.insert(ichi, `{yagura.id}/{yagura.name}/{yagura.x},{yagura.z}`)
 		end
-		-- 図の 227,337・573,337（x − 400、y − 500）
+		-- 前は図の 227,337・573,337（二の丸門の東西。-173,-169 と 173,-169）。どこからも見えなかったので動かした（#311）
 		expect(ichi).toEqual({
-			"NinoYaguraNishi/二の丸の西の櫓/-173,-169",
-			"NinoYaguraHigashi/二の丸の東の櫓/173,-169",
+			"NinoYaguraNishi/搦手門の櫓/-174,48",
+			"NinoYaguraHigashi/大手門の櫓/56,48",
 		})
 		expect(Heiki.yaguraListOf("Iga1")).toEqual({})
 		expect(Heiki.yaguraListOf("Iga2Shin")).toEqual({})
