@@ -1487,6 +1487,9 @@ export type KataSection = {
 	YochoRirekiMax: number?,
 	-- キャラクターごとの型（#108）。ここに置いたキャラクターは Jonin と Shuryo の型の代わりにこの型だけを出す。型 ID は重ねない
 	Kojin: { [string]: { [string]: KataDef } }?,
+	-- 味方の人物の型（令・結・餡音・紫苑。#207・#332）。Kojin と同じく、ここに置いたキャラクターはこの型だけを出す
+	-- （付いてくる人物も部隊の将も。Kata.kojinOf）。はめの見張り（Hamari）は持たない。型 ID は重ねない
+	MikataKojin: { [string]: { [string]: KataDef } }?,
 	-- 仮の役の試験用の型（#194。既定では出さない）
 	Kari: KariKataSection?,
 	-- 将が追う境界（#159。OiKyokai.luau）。配置の部隊の oiKyokai（Haichi.luau）を持つ将だけに効く
@@ -2750,7 +2753,6 @@ export type TsuijuSection = {
 		Nerau: number,
 		SemeHani: number,
 		Buki: { [string]: boolean },
-		Kojin: { [string]: { [string]: KataDef } },
 	},
 	Tairyoku: {
 		Max: number,
@@ -8497,6 +8499,251 @@ local Config: Config = {
 		-- 大技（MusouHatsudo の型）の予兆の記録を残す件数（#202 の計測用。窓口の DumpYochoRireki。3 人が 6 秒に 1 回ほど出して
 		-- 約 6 分ぶん）。記録するだけで、型の抽選・待ち・予兆・当たりは変えない
 		YochoRirekiMax = 60,
+		-- 味方の人物の型（令・結・餡音・紫苑。#207・#332）。Kojin と同じく、ここに ID のある人物は Jonin と Shuryo の型の代わりに
+		-- この型だけを出す（Kata.kojinOf・Kata.listOf・Kata.get）。人物ごとの型の定義はここ 1 つだけで、伊賀2 の付いてくる人物
+		-- （TsuijuService → Tsuiju.kataListOf）も、伊賀3 の部隊の将（JoninKotaiService）も、同じ口（Kata.listOf）からこの表を読む
+		-- （#332 の本人の依頼 2026-12-05「伊賀2と同じモーションにしてね」。表を写さない。前は Tsuiju 節の Kata の Kojin にあり、
+		-- 付いてくる人物だけが読んでいた）。上の Kojin は敵軍の将の型の入れ物（はめ抜けの無双 Hamari・上忍どうしの見た目の型などの
+		-- 決まりが掛かる。Hamari.spec.luau）なので、無双乱舞を持たない味方の人物の型は分けて置く。敵のガードの反撃が選ぶ型の表
+		-- （TekiGuard 節の Charge）にも入れない。型 ID は Jonin・Shuryo・Kojin・Kari と重ねない（MikataKojin.spec.luau）
+		MikataKojin = {
+			-- 伊賀2 の味方の 4 人（令・結・餡音・紫苑。#207 の本人の感想 2026-11-29「レイ、ゆい、あんね、しおんがあまり攻撃しない。
+			-- ハヤテぐらい頑張ってほしい。モーションもしょぼい」）。人物ごとに、通常の 2 段（1 段目から Tsugi で続く）と、範囲のある
+			-- チャージ（Charge。出したら Machi 秒は選ばない）を持つ。無双乱舞は持たない。
+			-- 秒は書いたまま（Tosoku）で、モーション（Ugoki.luau の人物ごとの骨の動き）の長さと当たる時刻をこれに合わせる。
+			-- 威力に掛ける攻撃力と当てる相手は、出す側が決める（型の表は同じ）。付いてくる人物（伊賀2。TsuijuService の kataGakari）は
+			-- Tsuiju 節の Kata の KogekiKitei（10。威力 1 で下忍は 3 回）を掛け、敵軍の将へは型の威力を渡さず小さい威力のまま
+			-- （Tsuiju.shoHeDamageOf。とどめはプレイヤー）。部隊の将（伊賀3。JoninKotaiService）は、ほかの上忍の個体と同じく将の
+			-- Stats の Attack を掛ける。値はどれも仮
+			-- 令: 逆手の匕首。横に薙いで返し、チャージは回って周りを払う
+			KariRei = {
+				ReiNagi = {
+					Tosoku = true,
+					Maai = 8,
+					Weight = 5,
+					YobiDosa = 0.3,
+					Active = 0.1,
+					Recovery = 0.2,
+					Tsugi = "ReiKaeshi",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 9, Width = 8 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				ReiKaeshi = {
+					Tosoku = true,
+					Maai = 10,
+					Weight = 0,
+					YobiDosa = 0.25,
+					Active = 0.1,
+					Recovery = 0.35,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 9, Width = 9 },
+							Power = 1.2,
+							Reaction = "Flinch",
+							Knockback = 10,
+						},
+					},
+				},
+				ReiMawari = {
+					Tosoku = true,
+					Charge = true,
+					Maai = 8,
+					Weight = 3,
+					Machi = 6,
+					HajimeMachi = 2,
+					YobiDosa = 0.6,
+					Active = 0.1,
+					Recovery = 0.6,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 11, Height = 10 },
+							Power = 1.8,
+							Reaction = "Knockback",
+							Knockback = 40,
+							Futtobi = true,
+						},
+					},
+				},
+			},
+			-- 結: 扇子であおいで花吹雪を前へ放つ（#208 の本人の依頼 2026-11-29「扇子をつかって花吹雪で攻撃する感じ。範囲大きめで」）。
+			-- 通常は前方の広い扇形（半径 16・18）、チャージは全周の花吹雪（半径 20。咲耶の乱舞と同じ広さ）
+			KariYui = {
+				YuiAogi = {
+					Tosoku = true,
+					Maai = 14,
+					Weight = 5,
+					YobiDosa = 0.4,
+					Active = 0.1,
+					Recovery = 0.4,
+					Tsugi = "YuiKaeshi",
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 16, Angle = 100 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 10,
+							Mitame = "Hanafubuki",
+						},
+					},
+				},
+				YuiKaeshi = {
+					Tosoku = true,
+					Maai = 16,
+					Weight = 0,
+					YobiDosa = 0.35,
+					Active = 0.1,
+					Recovery = 0.45,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 18, Angle = 120 },
+							Power = 1.2,
+							Reaction = "Flinch",
+							Knockback = 14,
+							Mitame = "Hanafubuki",
+						},
+					},
+				},
+				YuiHanafubuki = {
+					Tosoku = true,
+					Charge = true,
+					Maai = 16,
+					Weight = 3,
+					Machi = 7,
+					HajimeMachi = 2,
+					YobiDosa = 0.8,
+					Active = 0.1,
+					Recovery = 0.7,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 20, Height = 10 },
+							Power = 2,
+							Reaction = "Knockback",
+							Knockback = 45,
+							Mitame = "Hanafubuki",
+							Futtobi = true,
+						},
+					},
+				},
+			},
+			-- 餡音: 団子の串。突いて払い、チャージは串を足もとへ打ちつける影縫い（周りを払う）
+			KariAnne = {
+				AnneTsuki = {
+					Tosoku = true,
+					Maai = 9,
+					Weight = 5,
+					YobiDosa = 0.3,
+					Active = 0.1,
+					Recovery = 0.2,
+					Tsugi = "AnneHarai",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 11, Width = 6 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				AnneHarai = {
+					Tosoku = true,
+					Maai = 10,
+					Weight = 0,
+					YobiDosa = 0.25,
+					Active = 0.1,
+					Recovery = 0.35,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 9, Width = 10 },
+							Power = 1.2,
+							Reaction = "Flinch",
+							Knockback = 10,
+						},
+					},
+				},
+				AnneKagenui = {
+					Tosoku = true,
+					Charge = true,
+					Maai = 12,
+					Weight = 3,
+					Machi = 6,
+					HajimeMachi = 2,
+					YobiDosa = 0.6,
+					Active = 0.1,
+					Recovery = 0.6,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 12, Height = 10 },
+							Power = 1.6,
+							Reaction = "Knockback",
+							Knockback = 30,
+							Futtobi = true,
+						},
+					},
+				},
+			},
+			-- 紫苑: 鉤爪。右、左と掻き、チャージは回りながら周りを掻き払う（野アザミ）
+			KariShion = {
+				ShionKaki = {
+					Tosoku = true,
+					Maai = 7,
+					Weight = 5,
+					YobiDosa = 0.25,
+					Active = 0.1,
+					Recovery = 0.2,
+					Tsugi = "ShionKaeshi",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 8 },
+							Power = 0.9,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				ShionKaeshi = {
+					Tosoku = true,
+					Maai = 9,
+					Weight = 0,
+					YobiDosa = 0.2,
+					Active = 0.1,
+					Recovery = 0.35,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 9 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Knockback = 8,
+						},
+					},
+				},
+				ShionAzami = {
+					Tosoku = true,
+					Charge = true,
+					Maai = 8,
+					Weight = 3,
+					Machi = 6,
+					HajimeMachi = 2,
+					YobiDosa = 0.55,
+					Active = 0.1,
+					Recovery = 0.6,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 10, Height = 10 },
+							Power = 1.8,
+							Reaction = "Knockback",
+							Knockback = 40,
+							Futtobi = true,
+						},
+					},
+				},
+			},
+		},
 		-- 仮の役の試験用の型（#194 の PM判断 2026-11-20 11:45。伊賀2 の襲来側 3 人の「その人らしい動き」の候補を、元に戻せる形で見る）。
 		-- 既定では誰も出さない。窓口 SetKariKata on の間だけ、Yaku の仮の役が今の型（2026-11-24 からは上の Kojin の人物の通常・チャージ・乱舞。
 		-- 前は Jonin の共通の型）に加えて抽選と敵のガードの反撃で出す。UseKata では切ったままでもその仮の役に 1 回ずつ出せる。
@@ -11343,7 +11590,7 @@ local Config: Config = {
 			Knockback = 0,
 		},
 		-- 型で戦う人物（#206・#207。本人 2026-11-29「アトザのモーションと武器が伊賀1のときと違う。伊賀1と同じにしてほしい」
-		-- 「レイ、ゆい、あんね、しおんがあまり攻撃しない。ハヤテぐらい頑張ってほしい」）。Kata 節の Kojin に ID のある人物は、上の
+		-- 「レイ、ゆい、あんね、しおんがあまり攻撃しない。ハヤテぐらい頑張ってほしい」）。Kata 節の Kojin か MikataKojin に ID のある人物は、上の
 		-- 単発の攻撃の代わりに、その型（予兆の足元の範囲・当たりの形・のけぞりと吹き飛ばし・型のモーション）を出す
 		-- （TsuijuService の kataKogeki。型を選ぶ決まりは上忍と同じ Kata.choose、出し終えてから次までの間も Kata 節の Interval）。
 		-- 無双乱舞（MusouHatsudo）の型は、上忍の味方と同じく出さない。値はどれも仮
@@ -11364,244 +11611,8 @@ local Config: Config = {
 			-- 令は逆手の匕首（Aikuchi。#210）、紫苑は両手の鉤爪（Kagizume。#209。左手は Characters.hidariBukiOf）、
 			-- 餡音は団子の串（Dango。#207）
 			Buki = { Atoza = true, KariYui = true, KariRei = true, KariShion = true, KariAnne = true },
-			-- 人物ごとの型（ここに ID のある人物はこの型、無ければ Kata 節の Kojin の型。Tsuiju.kataListOf）。Kata 節の Kojin は
-			-- 敵軍の将の型の入れ物（はめ抜けの無双・上忍どうしの見た目の型などの決まりが掛かる）なので、味方の人物の型は分けて置く
-			Kojin = {
-				-- 伊賀2 の味方の 4 人（令・結・餡音・紫苑。#207 の本人の感想 2026-11-29「レイ、ゆい、あんね、しおんがあまり攻撃しない。
-				-- ハヤテぐらい頑張ってほしい。モーションもしょぼい」）。付いてくる人物（TsuijuService の kataGakari）が出す型で、人物ごとに
-				-- 通常の 2 段（1 段目から Tsugi で続く）と、範囲のあるチャージ（Charge。出したら Machi 秒は選ばない）を持つ。
-				-- 秒は書いたまま（Tosoku）で、モーション（Ugoki.luau の人物ごとの骨の動き）の長さと当たる時刻をこれに合わせる。
-				-- 威力に掛ける攻撃力は Tsuiju 節の Kata の KogekiKitei（10。威力 1 で下忍は 3 回）。敵軍の将へは型の威力を渡さず、
-				-- 小さい威力のまま（Tsuiju.shoHeDamageOf。とどめはプレイヤー）。値はどれも仮
-				-- 令: 逆手の匕首。横に薙いで返し、チャージは回って周りを払う
-				KariRei = {
-					ReiNagi = {
-						Tosoku = true,
-						Maai = 8,
-						Weight = 5,
-						YobiDosa = 0.3,
-						Active = 0.1,
-						Recovery = 0.2,
-						Tsugi = "ReiKaeshi",
-						Hits = {
-							{
-								Shape = { Kind = "Box", Range = 9, Width = 8 },
-								Power = 1,
-								Reaction = "Flinch",
-								Knockback = 6,
-							},
-						},
-					},
-					ReiKaeshi = {
-						Tosoku = true,
-						Maai = 10,
-						Weight = 0,
-						YobiDosa = 0.25,
-						Active = 0.1,
-						Recovery = 0.35,
-						Hits = {
-							{
-								Shape = { Kind = "Box", Range = 9, Width = 9 },
-								Power = 1.2,
-								Reaction = "Flinch",
-								Knockback = 10,
-							},
-						},
-					},
-					ReiMawari = {
-						Tosoku = true,
-						Charge = true,
-						Maai = 8,
-						Weight = 3,
-						Machi = 6,
-						HajimeMachi = 2,
-						YobiDosa = 0.6,
-						Active = 0.1,
-						Recovery = 0.6,
-						Hits = {
-							{
-								Shape = { Kind = "Ring", Inner = 0, Radius = 11, Height = 10 },
-								Power = 1.8,
-								Reaction = "Knockback",
-								Knockback = 40,
-								Futtobi = true,
-							},
-						},
-					},
-				},
-				-- 結: 扇子であおいで花吹雪を前へ放つ（#208 の本人の依頼 2026-11-29「扇子をつかって花吹雪で攻撃する感じ。範囲大きめで」）。
-				-- 通常は前方の広い扇形（半径 16・18）、チャージは全周の花吹雪（半径 20。咲耶の乱舞と同じ広さ）
-				KariYui = {
-					YuiAogi = {
-						Tosoku = true,
-						Maai = 14,
-						Weight = 5,
-						YobiDosa = 0.4,
-						Active = 0.1,
-						Recovery = 0.4,
-						Tsugi = "YuiKaeshi",
-						Hits = {
-							{
-								Shape = { Kind = "Sector", Radius = 16, Angle = 100 },
-								Power = 1,
-								Reaction = "Flinch",
-								Knockback = 10,
-								Mitame = "Hanafubuki",
-							},
-						},
-					},
-					YuiKaeshi = {
-						Tosoku = true,
-						Maai = 16,
-						Weight = 0,
-						YobiDosa = 0.35,
-						Active = 0.1,
-						Recovery = 0.45,
-						Hits = {
-							{
-								Shape = { Kind = "Sector", Radius = 18, Angle = 120 },
-								Power = 1.2,
-								Reaction = "Flinch",
-								Knockback = 14,
-								Mitame = "Hanafubuki",
-							},
-						},
-					},
-					YuiHanafubuki = {
-						Tosoku = true,
-						Charge = true,
-						Maai = 16,
-						Weight = 3,
-						Machi = 7,
-						HajimeMachi = 2,
-						YobiDosa = 0.8,
-						Active = 0.1,
-						Recovery = 0.7,
-						Hits = {
-							{
-								Shape = { Kind = "Ring", Inner = 0, Radius = 20, Height = 10 },
-								Power = 2,
-								Reaction = "Knockback",
-								Knockback = 45,
-								Mitame = "Hanafubuki",
-								Futtobi = true,
-							},
-						},
-					},
-				},
-				-- 餡音: 団子の串。突いて払い、チャージは串を足もとへ打ちつける影縫い（周りを払う）
-				KariAnne = {
-					AnneTsuki = {
-						Tosoku = true,
-						Maai = 9,
-						Weight = 5,
-						YobiDosa = 0.3,
-						Active = 0.1,
-						Recovery = 0.2,
-						Tsugi = "AnneHarai",
-						Hits = {
-							{
-								Shape = { Kind = "Box", Range = 11, Width = 6 },
-								Power = 1,
-								Reaction = "Flinch",
-								Knockback = 6,
-							},
-						},
-					},
-					AnneHarai = {
-						Tosoku = true,
-						Maai = 10,
-						Weight = 0,
-						YobiDosa = 0.25,
-						Active = 0.1,
-						Recovery = 0.35,
-						Hits = {
-							{
-								Shape = { Kind = "Box", Range = 9, Width = 10 },
-								Power = 1.2,
-								Reaction = "Flinch",
-								Knockback = 10,
-							},
-						},
-					},
-					AnneKagenui = {
-						Tosoku = true,
-						Charge = true,
-						Maai = 12,
-						Weight = 3,
-						Machi = 6,
-						HajimeMachi = 2,
-						YobiDosa = 0.6,
-						Active = 0.1,
-						Recovery = 0.6,
-						Hits = {
-							{
-								Shape = { Kind = "Ring", Inner = 0, Radius = 12, Height = 10 },
-								Power = 1.6,
-								Reaction = "Knockback",
-								Knockback = 30,
-								Futtobi = true,
-							},
-						},
-					},
-				},
-				-- 紫苑: 鉤爪。右、左と掻き、チャージは回りながら周りを掻き払う（野アザミ）
-				KariShion = {
-					ShionKaki = {
-						Tosoku = true,
-						Maai = 7,
-						Weight = 5,
-						YobiDosa = 0.25,
-						Active = 0.1,
-						Recovery = 0.2,
-						Tsugi = "ShionKaeshi",
-						Hits = {
-							{
-								Shape = { Kind = "Box", Range = 8, Width = 8 },
-								Power = 0.9,
-								Reaction = "Flinch",
-								Knockback = 6,
-							},
-						},
-					},
-					ShionKaeshi = {
-						Tosoku = true,
-						Maai = 9,
-						Weight = 0,
-						YobiDosa = 0.2,
-						Active = 0.1,
-						Recovery = 0.35,
-						Hits = {
-							{
-								Shape = { Kind = "Box", Range = 8, Width = 9 },
-								Power = 1.1,
-								Reaction = "Flinch",
-								Knockback = 8,
-							},
-						},
-					},
-					ShionAzami = {
-						Tosoku = true,
-						Charge = true,
-						Maai = 8,
-						Weight = 3,
-						Machi = 6,
-						HajimeMachi = 2,
-						YobiDosa = 0.55,
-						Active = 0.1,
-						Recovery = 0.6,
-						Hits = {
-							{
-								Shape = { Kind = "Ring", Inner = 0, Radius = 10, Height = 10 },
-								Power = 1.8,
-								Reaction = "Knockback",
-								Knockback = 40,
-								Futtobi = true,
-							},
-						},
-					},
-				},
-			},
+			-- 人物ごとの型は Kata 節に 1 つだけ置く（Kojin と、令・結・餡音・紫苑の MikataKojin。Tsuiju.kataListOf が Kata.listOf から
+			-- 読む。#332。前はここに 4 人の型の表があった）
 		},
 		-- 体力（#159 の PM判断 2026-11-21。本人「レイ、ゆい、あんね、しおんのどれかが体力ゼロになったら敗北」）。付いてくる前
 		-- （拠点で戦っている間）も後も、敵軍の攻撃で減り、誰か 1 人が 0 になったらチームの敗北（Shohai の GoeiShibo）。

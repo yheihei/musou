@@ -21,6 +21,9 @@
 -- - キャラクターごとの型（Kojin。#108）を持つキャラクターは、Jonin と Shuryo の型の代わりにその型だけを出す（listOf）。型には、
 --   近すぎる相手へ選ばない距離（MaaiUchi）・出した後に選べない秒数（Machi）・出てから初めて選べるまでの秒数（HajimeMachi。machiOf）・
 --   続けて出す型（Tsugi。tsugiOf）がある
+-- - 味方の人物の型（MikataKojin。令・結・餡音・紫苑。#207・#332）も、Kojin と同じく、その人物はその型だけを出す。人物の型の
+--   表を引く口は kojinOf の 1 つで、listOf・get・付いてくる人物の Tsuiju.kataListOf がここから読む（付いてくる人物か部隊の将かは
+--   この口の外。表を写さない）。MikataKojin は敵軍の将の決まり（はめの見張り Hamari）を掛けない入れ物
 -- - 仮の役の試験用の型（Kari。#194 の PM判断 2026-11-20 11:45）は、既定では一覧に入れない。listOf に kari を渡したときだけ、
 --   仮の役の今の型に加える（kariOf）。秒は攻撃の速さで割らない（Tosoku。timelineOf）。入れている間に武器を見えなくする仮の役は
 --   kariBukiNashi、型の間の横への移動（Kawashi）の計算は Kawarimi.luau
@@ -214,13 +217,45 @@ function Kata.kariKiteiOf(stageId: string?, params: Params?): boolean
 	return stageId ~= nil and stage ~= nil and stage[stageId] == true
 end
 
+-- キャラクター characterId の人物の型の表（型 ID → 型）。Kojin（敵軍の将の決まりが掛かる人物）か MikataKojin（味方の人物。
+-- 令・結・餡音・紫苑）に ID のある人物だけが持ち、無ければ nil（上忍の共通の型で戦う）。人物の型を引く口はここ 1 つで、
+-- 上忍の個体（listOf・get）も付いてくる人物（Tsuiju.kataListOf）もここから読む（#332）
+function Kata.kojinOf(characterId: string?, params: Params?): { [string]: Def }?
+	local p = params or Config.Kata
+	if not characterId then
+		return nil
+	end
+	local kojin = if p.Kojin then p.Kojin[characterId] else nil
+	if kojin then
+		return kojin
+	end
+	return if p.MikataKojin then p.MikataKojin[characterId] else nil
+end
+
+-- 人物の型を持つキャラクターの ID（Kojin と MikataKojin。ID の順）
+function Kata.kojinIds(params: Params?): { string }
+	local p = params or Config.Kata
+	local ids: { string } = {}
+	local mita: { [string]: boolean } = {}
+	for _, hyo in { p.Kojin or {}, p.MikataKojin or {} } do
+		for characterId in hyo do
+			if not mita[characterId] then
+				mita[characterId] = true
+				table.insert(ids, characterId)
+			end
+		end
+	end
+	table.sort(ids)
+	return ids
+end
+
 -- 出せる型を ID の順に並べる。上忍は Jonin の型だけ、首領は Shuryo の型も足す。
--- キャラクターごとの型（Kojin）を持つキャラクター characterId は、その型だけ。
+-- 人物の型（kojinOf。Kojin か MikataKojin）を持つキャラクター characterId は、その型だけ。
 -- kari が true のときだけ、仮の役の試験用の型（kariOf）を加える（省くか false なら今までどおりで、Kari の表を見ない）
 function Kata.listOf(shuryo: boolean, params: Params?, characterId: string?, kari: boolean?): { Entry }
 	local p = params or Config.Kata
 	local entries: { Entry } = {}
-	local kojin = if characterId and p.Kojin then p.Kojin[characterId] else nil
+	local kojin = Kata.kojinOf(characterId, p)
 	if kojin then
 		for id, def in kojin do
 			table.insert(entries, { id = id, def = def, shuryo = false })
@@ -257,10 +292,12 @@ function Kata.get(id: string, params: Params?): Entry?
 	if shuryo then
 		return { id = id, def = shuryo, shuryo = true }
 	end
-	for _, kojin in p.Kojin or {} do
-		local def = kojin[id]
-		if def then
-			return { id = id, def = def, shuryo = false }
+	for _, hyo in { p.Kojin or {}, p.MikataKojin or {} } do
+		for _, kojin in hyo do
+			local def = kojin[id]
+			if def then
+				return { id = id, def = def, shuryo = false }
+			end
 		end
 	end
 	local kari = p.Kari

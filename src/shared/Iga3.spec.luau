@@ -20,6 +20,7 @@ local Shiki = require("./Shiki")
 local Shohai = require("./Shohai")
 local Stages = require("./Stages")
 local TaihiSerifu = require("./TaihiSerifu")
+local Tsuiju = require("./Tsuiju")
 local Ugoki = require("./Ugoki")
 local testkit = require("@testkit")
 
@@ -311,7 +312,7 @@ test(
 )
 
 test(
-	"甲賀の城の岩爺・咲耶は伊賀2 と同じ人物で、体・型・はめの見張り・動き・顔・退避の台詞の組が同じ。味方の 4 人も伊賀2 と同じ体",
+	"甲賀の城の岩爺・咲耶は伊賀2 と同じ人物で、体・型・はめの見張り・動き・顔・退避の台詞の組が同じ。味方の 4 人も伊賀2 と同じ体・同じ型（#332）",
 	function()
 		local kojin = Config.Kata.Kojin :: { [string]: any }
 		local hamari = Config.Kata.Hamari :: { [string]: any }
@@ -336,9 +337,19 @@ test(
 		for _, id in { "KariRei", "KariYui", "KariAnne", "KariShion" } do
 			expect(Stages.karadaOf(STAGE_ID)[id]).toBe(iga2[id])
 			expect(Ugoki.hitoOf(id) ~= nil).toBe(true)
-			-- 部隊の将としての人物の型はまだ無い（付いてくる人物の型は Tsuiju 節）。上忍の共通の型で戦う
+			-- 部隊の将としても、伊賀2 の付いてくる人物と同じ人物の型（通常の 2 段とチャージ）を同じ口から読む（#332。型の表は
+			-- Kata 節の MikataKojin の 1 つだけ。上忍の共通の型では戦わない。細かい検査は MikataKojin.spec.luau）。
+			-- 敵軍の将の入れ物（Kojin）とはめの見張りには入れず、無双乱舞は持たない
 			expect(kojin[id]).toBe(nil)
-			expect(Kata.listOf(false, nil, id)).toEqual(Kata.listOf(false))
+			expect(hamari[id]).toBe(nil)
+			local ichiran = Kata.listOf(false, nil, id)
+			expect(ichiran).toEqual(Tsuiju.kataListOf(id))
+			expect(#ichiran).toBe(3)
+			for _, entry in ichiran do
+				expect(entry.def).toBe((Config.Kata.MikataKojin :: any)[id][entry.id])
+				expect(entry.def.MusouHatsudo).toBe(nil)
+				expect(Ugoki.kataMeiOf(id, entry.id)).toBe(entry.id)
+			end
 			-- 退避の台詞は、人物の行は名の無い伊賀の上忍の組のままで、伊賀3 だけ人物の組（#328）
 			expect(TaihiSerifu.kumiNameOf(id)).toBe("Iga")
 			expect(TaihiSerifu.kumiNameOf(id, nil, "Iga2Shin")).toBe("Iga")

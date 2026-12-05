@@ -143,7 +143,10 @@
 --   AutoRotate を戻して、次の判断から今までどおり戦う。AI を止めている間（SetJoninAI false）も、隙の間は後ずさる
 -- - 狙う相手が変わったら targetChanged、型を出し始めたら kataStarted で知らせる（首領戦の記録が受ける）
 -- - 窓口の SetJoninAI false で戦いと秘計の判断を止める（個体は戻る位置へ戻る）。UseKata で型を1回出させる（続きのある型は続きも出る）
--- - キャラクターごとの型（Config.luau の Kata 節の Kojin。#108 のカルマ）を持つ個体は、その型だけを選ぶ（Kata.listOf）。型を出したら
+-- - キャラクターごとの型（Config.luau の Kata 節の Kojin。#108 のカルマ）を持つ個体は、その型だけを選ぶ（Kata.listOf）。
+--   味方の人物の型（Kata 節の MikataKojin）も同じ口（Kata.kojinOf）から読む。令・結・餡音・紫苑は、伊賀2 の付いてくる人物と同じ
+--   型の表を、伊賀3 の部隊の将としてここで出す（#332。ここに人物ごとの分岐は無い。はめの見張り Hamari と敵のガードの反撃の
+--   型は持たない）。型を出したら
 --   Machi 秒は選ばない（Kata.choose。出した時刻を machi に書く）。続きのある型（Tsugi）は、後隙が明けたら次の判断を待たずに続きを
 --   出す（tsugiWoDasu。のけぞった型は cancelRun で run が消えるので続かない）。足元の範囲は YochoNokoru の型だけ判定の終わりまで残す。
 --   分銅の型は個体の Attribute（Kusari.KATA・AT・BAI）に出している型を書き、描くのはクライアントの KusariController
@@ -3587,7 +3590,8 @@ local function kataIds(): { string }
 	end
 	-- 同じ表を使うキャラクター（伊賀2 の襲来側の 2 度目の出会い。#194）の型は 1 回だけ並べる
 	local narabeta: { [string]: boolean } = {}
-	for characterId in Config.Kata.Kojin or {} do
+	-- 人物の型は、敵軍の将の Kojin も味方の人物の MikataKojin（令・結・餡音・紫苑。#332）も並べる
+	for _, characterId in Kata.kojinIds() do
 		for _, entry in Kata.listOf(false, nil, characterId) do
 			if not narabeta[entry.id] then
 				narabeta[entry.id] = true

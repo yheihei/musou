@@ -236,27 +236,14 @@ function Tsuiju.kogekiDekiruka(saigo: number?, now: number): boolean
 	return params.Suru and (saigo == nil or now - saigo >= params.Kankaku)
 end
 
--- 人物 id が出す型の一覧（#206・#207）。Kata 節の Kojin に ID のある人物だけが型を持ち、無双乱舞（MusouHatsudo）の型は
--- 除く（上忍の味方と同じ）。型で戦わない設定（Tsuiju 節の Kata の Suru が false）と、型の無い人物は空（単発の攻撃のまま）
+-- 人物 id が出す型の一覧（#206・#207）。人物の型（Kata.kojinOf。Kata 節の Kojin か MikataKojin に ID のある人物）を持つ人物だけが
+-- 型を持ち、無双乱舞（MusouHatsudo）の型は除く（上忍の味方と同じ）。型の表は上忍の個体と同じ口（Kata.listOf）から読み、
+-- ここには持たない（#332。令・結・餡音・紫苑は伊賀3 の部隊の将としても同じ型を出す）。
+-- 型で戦わない設定（Tsuiju 節の Kata の Suru が false）と、型の無い人物は空（単発の攻撃のまま）
 function Tsuiju.kataListOf(id: string, kata: Config.KataSection?, params: Config.TsuijuSection?): { Kata.Entry }
 	local p = params or Config.Tsuiju
 	local k = kata or Config.Kata
-	if not p.Kata.Suru then
-		return {}
-	end
-	-- 味方の人物の型（Tsuiju 節の Kata の Kojin。令・結・餡音・紫苑。#207）。型 ID の順
-	local jibun = p.Kata.Kojin[id]
-	if jibun then
-		local entries: { Kata.Entry } = {}
-		for kataId, def in jibun do
-			table.insert(entries, { id = kataId, def = def, shuryo = false })
-		end
-		table.sort(entries, function(a, b)
-			return a.id < b.id
-		end)
-		return entries
-	end
-	if not (k.Kojin and k.Kojin[id]) then
+	if not p.Kata.Suru or not Kata.kojinOf(id, k) then
 		return {}
 	end
 	return Kata.musouNashi(Kata.listOf(false, k, id))

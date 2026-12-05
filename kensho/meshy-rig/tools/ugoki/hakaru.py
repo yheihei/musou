@@ -22,7 +22,7 @@ hito_clips.py のキーを同じリグで解き（src/shared/Ugoki<人物>.luau 
 - 頭と地面: 手首と武器（握り〜先の線）が頭の球（hito_e.py の棒人形と同じ球。髪は入らない）の表面に一番近づいた距離（負は球の中）と、
   先の一番低い高さ（負は地面の下）
 - 見た目: 軌跡を引く間（furi）と帯の数・幅・残る秒、その間に帯の両端（KisekiMoto〜KisekiSaki）が掃いた面積、
-  型の当たりの形と見た目（Config.luau の Tsuiju 節の Kata の Kojin）
+  型の当たりの形と見た目（Config.luau の Kata 節の MikataKojin）
 
 長さはスタッド。体は型紙（assets/karada/<人物>.rbxmx）の ImportScale で GLB の長さからスタッドへ直す（武器は体の縮尺に
 掛からない実寸なので、体と武器を同じ物差しで比べるため。型紙を読めない人物は rig.py の STUD = 34）。体の大きさで割った値
@@ -146,13 +146,12 @@ class Buki:
 
 
 def kata_of(chara):
-    """Config.luau の Tsuiju 節の Kata の Kojin から、型 ID → (予備動作, 当たり, 後隙, 形, 見た目)"""
+    """Config.luau の Kata 節の MikataKojin（#332 で Tsuiju 節の Kata の Kojin から移した）から、型 ID → (予備動作, 当たり, 後隙, 形, 見た目)"""
     with open(os.path.join(REPO, "src", "shared", "Config.luau")) as f:
         text = f.read()
-    start = text.index("Tsuiju = {")
-    start = text.index(f"\t{chara} = {{", text.index("Kojin = {", start))
+    start = text.index(f"\t{chara} = {{", text.index("\tMikataKojin = {"))
     out = {}
-    for m in re.finditer(r"\n\t{5}(\w+) = \{\n(.*?)\n\t{5}\},", text[start:start + 6000], re.S):
+    for m in re.finditer(r"\n\t{4}(\w+) = \{\n(.*?)\n\t{4}\},", text[start:start + 6000], re.S):
         body = m.group(2)
 
         def num(key):
@@ -391,7 +390,7 @@ def hyo(all_rows, kijun):
                 f"| {f(n['saki_takasa'])} | {f(n['saki_toi'])}（{shi}） |"
             )
     out.append("")
-    out.append("## 見た目の効果と型（型の秒・形は Config.luau の Tsuiju 節の Kata の Kojin）")
+    out.append("## 見た目の効果と型（型の秒・形は Config.luau の Kata 節の MikataKojin）")
     out.append(f"軌跡の帯の残る秒（Ugoki.KISEKI.JUMYO）= {jumyo:g}")
     out.append("| 人物 | 動き | 軌跡を引く間（furi） | 帯の数・幅 | 帯が掃いた面積 | 型の秒（予備・当たり・後隙） | 当たりの形 | 当たりの見た目 | 確かめ（届かない長さ・pop） |")
     out.append("|---|---|---|---|---|---|---|---|---|")

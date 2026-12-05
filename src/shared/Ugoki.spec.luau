@@ -314,8 +314,9 @@ test(
 	end
 )
 
--- 付いてくる 4 人（令・結・餡音・紫苑）の型（キャラクター ID → 型 ID → 型）。Tsuiju 節の Kata の Kojin（#207・#208）
-local YONIN = Config.Tsuiju.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }
+-- 付いてくる 4 人（令・結・餡音・紫苑）の型（キャラクター ID → 型 ID → 型）。Kata 節の MikataKojin（#207・#208。伊賀3 の部隊の将と
+-- しても同じ表を読む。#332）
+local YONIN = Config.Kata.MikataKojin :: { [string]: { [string]: Config.KataDef } }
 
 test(
 	"付いてくる 4 人の型の動きは型の長さと同じで、打つ姿が判定の時刻に来る。動きの名前は型 ID と同じ（#207・#208）",

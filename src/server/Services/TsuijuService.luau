@@ -10,8 +10,9 @@
 -- - 体は、本番の体が無い仮の役（Characters.luau の kari）なので、上忍の個体と同じく味方軍の下忍の型紙を借りる
 --   （JoninKarada.kariKaradaOf・scaleOf、KaradaService.readyBodyOf・scaleBody）。武器は持たせず、頭上に表示名の名札を付ける
 --   （Appearance.attachNameTag）。型紙を組めていなければ R15 の仮の見た目（Appearance.createModel）
--- - 型で戦う人物（Config.luau の Kata 節の Kojin に ID のある人物。Tsuiju.kataListOf。#206・#207）は、下の単発の攻撃の代わりに
---   その型を出す（kataGakari。予兆の足元の範囲・当たりの形・のけぞりと吹き飛ばし・型のモーション）。アトザは伊賀1 の首領と
+-- - 型で戦う人物（Config.luau の Kata 節の Kojin か MikataKojin に ID のある人物。Tsuiju.kataListOf。#206・#207・#332）は、
+--   下の単発の攻撃の代わりにその型を出す（kataGakari。予兆の足元の範囲・当たりの形・のけぞりと吹き飛ばし・型のモーション）。
+--   型の表は上忍の個体と同じ口（Kata.listOf）から読み、ここには持たない。アトザは伊賀1 の首領と
 --   同じ型・同じモーションで、右手に同じ棍棒を持つ（Tsuiju 節の Kata の Buki。#206 の本人の依頼 2026-11-29）
 -- - 近くの敵軍の下忍の個体を間隔ごとに攻撃する（kogeki。Config.luau の Tsuiju 節の Kogeki。#159 の PM判断 2026-11-20 の
 --   「立っているだけにしない」の最初の形。助けられる前は上忍・首領を狙わず、助けた後の独立した軍団の人物は将の個体も
@@ -2364,6 +2365,33 @@ local function registerDebugCommands()
 			return `付いてくる人物の型: {if kataGakari.kirikae == false
 				then "off（単発の攻撃）"
 				else "on"}`
+		end
+	)
+
+	DebugCommand.register(
+		"DumpTsuijuKata",
+		"[キャラクター ID]",
+		"付いてくる人物が出す型の ID を「KariRei=ReiKaeshi,ReiMawari,ReiNagi」の形で返す（Tsuiju.kataListOf。型 ID の順。#332 の確認用）。"
+			.. "ID を省くと、出撃したステージの付いてくる人物の全員を空白で区切って並べる。型で戦わない人物は -。"
+			.. "SetTsuijuKata の切り替えは見ない（Config.luau のとおりの一覧）",
+		function(characterId)
+			local ids: { string } = {}
+			if characterId ~= nil then
+				table.insert(ids, tostring(characterId))
+			else
+				for _, kiroku in kirokuList do
+					table.insert(ids, kiroku.hito.id)
+				end
+			end
+			local lines = {}
+			for _, id in ids do
+				local kata = {}
+				for _, entry in Tsuiju.kataListOf(id) do
+					table.insert(kata, entry.id)
+				end
+				table.insert(lines, `{id}={if #kata > 0 then table.concat(kata, ",") else "-"}`)
+			end
+			return if #lines > 0 then table.concat(lines, " ") else "付いてくる人物がいない"
 		end
 	)
 

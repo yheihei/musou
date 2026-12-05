@@ -1105,7 +1105,7 @@ test(
 )
 
 test(
-	"型で戦う人物は Kata 節の Kojin に ID のある人物だけで、無双乱舞の型は出さない。アトザは伊賀1 と同じ型（#206）",
+	"型で戦う人物は Kata 節の Kojin か MikataKojin に ID のある人物だけで、無双乱舞の型は出さない。アトザは伊賀1 と同じ型（#206）",
 	function()
 		local ids = {}
 		for _, entry in Tsuiju.kataListOf("Atoza") do
@@ -1288,8 +1288,10 @@ test(
 			local entries = Tsuiju.kataListOf(id)
 			expect(#entries).toBe(3)
 			expect(Tsuiju.kataMotsuka(id)).toBe(true)
-			-- 敵軍の将の型の入れ物（Kata 節の Kojin）には置かない（はめ抜けの無双などの決まりを掛けない）
+			-- 敵軍の将の型の入れ物（Kata 節の Kojin）には置かない（はめ抜けの無双などの決まりを掛けない）。味方の人物の入れ物
+			-- （Kata 節の MikataKojin）に置き、上忍の個体と同じ口（Kata.listOf）から読む（#332）
 			expect((Config.Kata.Kojin :: any)[id]).toBe(nil)
+			expect((Config.Kata.MikataKojin :: any)[id] ~= nil).toBe(true)
 			local tsujo, tsuzuki, charge = 0, 0, 0
 			for _, entry in entries do
 				local def = entry.def
@@ -1340,7 +1342,7 @@ test(
 	"結の型は扇形の広い花吹雪で、チャージは咲耶の乱舞と同じ半径 20 の全周（#208）",
 	function()
 		local HitShape = require("./HitShape")
-		local yui = params.Kata.Kojin.KariYui
+		local yui = (Config.Kata.MikataKojin :: any).KariYui
 		local aogi = HitShape.fromDef(yui.YuiAogi.Hits[1].Shape, Config.Hitbox.Height) :: any
 		local kaeshi = HitShape.fromDef(yui.YuiKaeshi.Hits[1].Shape, Config.Hitbox.Height) :: any
 		local hana = HitShape.fromDef(yui.YuiHanafubuki.Hits[1].Shape, Config.Hitbox.Height) :: any
