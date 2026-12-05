@@ -339,6 +339,16 @@ function Heiki.setTaikyu(state: State, value: number, params: Params?): boolean
 	return true
 end
 
+-- 守っている兵器の働くまでの残り秒か、壊された兵器の出し直しまでの残り秒を value にする（窓口の確認用。0 以上。0 にすると、
+-- 次に進めた時に働く・出し直す。#311 で、60 秒待たずに働く所を見るために足した）。どちらでもなければ何もせず false
+function Heiki.setNokori(state: State, value: number): boolean
+	if state.jotai ~= "Mamoru" and state.jotai ~= "Kowasareta" then
+		return false
+	end
+	state.nokori = math.max(value, 0)
+	return true
+end
+
 -- 壊しに来る部隊の一覧 list が、dt 秒の間に兵器へ与えるダメージ（範囲の中の隊の兵数に比例。交戦していても同じ）
 function Heiki.damageOf(list: { Kogekite }, dt: number, params: Params?): number
 	local p = params or Config.Heiki

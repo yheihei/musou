@@ -758,6 +758,32 @@ test(
 )
 
 test(
+	"窓口で残り秒を決めると、守っている兵器は次に進めた時に働き、壊された兵器は出し直す。待っている・済んだ兵器は変えない",
+	function()
+		local state = Heiki.new("Tosekiki")
+		expect(Heiki.setNokori(state, 3)).toBe(false)
+		Heiki.susumu(state, 1, { ban = true, kyotenMikata = true, damage = 0 })
+		expect(state.jotai).toBe("Mamoru")
+		expect(state.nokori).toBe(Config.Heiki.MamoruByo)
+		expect(Heiki.setNokori(state, 3)).toBe(true)
+		expect(state.nokori).toBe(3)
+		expect(Heiki.susumu(state, 1, { ban = true, kyotenMikata = true, damage = 0 })).toEqual({})
+		-- 負の値は 0。次に進めた時に働く
+		expect(Heiki.setNokori(state, -5)).toBe(true)
+		expect(state.nokori).toBe(0)
+		expect(Heiki.susumu(state, 1, { ban = true, kyotenMikata = true, damage = 0 })).toEqual({ "Hataraita" })
+		expect(Heiki.setNokori(state, 3)).toBe(false)
+		-- 壊された兵器は、出し直しまでの秒
+		local kowasu = Heiki.new("Shosha")
+		Heiki.susumu(kowasu, 1, { ban = true, kyotenMikata = true, damage = 0 })
+		Heiki.susumu(kowasu, 1, { ban = true, kyotenMikata = true, damage = Config.Heiki.MaxTaikyu })
+		expect(kowasu.jotai).toBe("Kowasareta")
+		expect(Heiki.setNokori(kowasu, 0)).toBe(true)
+		expect(Heiki.susumu(kowasu, 1, { ban = true, kyotenMikata = true, damage = 0 })).toEqual({ "Deta" })
+	end
+)
+
+test(
 	"兵器が出るのは、段の番と手前の拠点（と櫓）だけで決まる。守りに来る部隊が着くのを待たない（#346 の do 0。#322 の 110 秒の Machi は手前の拠点を待っていた）",
 	function()
 		-- 段の番でも、手前の拠点が味方軍のものでない間は、何秒進めても出ない（待っているのは拠点）

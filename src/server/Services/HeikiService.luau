@@ -49,6 +49,8 @@
 --   kyotenAt・出た detaAt。まだなら無い）・まだ出ていない兵器が待っているもの machi（Ban・Kyoten・Yagura）と、出来事の記録を
 --   JSON で返す（文字は ASCII だけ）
 -- - SetHeikiTaikyu <兵器 ID> <耐久> で、守っている兵器の耐久を決める（0 で、次に進めた時に壊される）
+-- - SetHeikiNokori <兵器 ID> <秒> で、守っている兵器の働くまでの残り秒（壊された兵器は出し直しまでの残り秒）を決める
+--   （0 で、次に進めた時に働く・出し直す。#311）
 -- - DamageHeiki <兵器 ID> <量> で、守っている兵器に、次に進めた時のダメージを足す
 -- - KuzusuYagura <櫓 ID か all> で、櫓を崩す（投石機を働かせずに井楼の番を確かめる）
 
@@ -796,6 +798,24 @@ local function registerDebugCommands()
 			end
 			utsusu(okimono)
 			return `Set:{okimono.state.taikyu}`
+		end
+	)
+	DebugCommand.register(
+		"SetHeikiNokori",
+		"<兵器 ID> <秒>",
+		"守っている攻城兵器の働くまでの残り秒か、壊された兵器の出し直しまでの残り秒を決める（0 以上。0 にすると、次に"
+			.. "進めた時に働く・出し直す。60 秒待たずに働く所を見る。#311）。決めたら Set:<秒>、守っても壊されてもいなければ "
+			.. "NotMamoru、兵器が無ければ NoHeiki を返す",
+		function(id: unknown, value: unknown)
+			local okimono = find(id)
+			if not okimono then
+				return "NoHeiki"
+			end
+			if not Heiki.setNokori(okimono.state, DebugCommand.toNumber(value, "秒")) then
+				return "NotMamoru"
+			end
+			utsusu(okimono)
+			return `Set:{okimono.state.nokori}`
 		end
 	)
 	DebugCommand.register(
