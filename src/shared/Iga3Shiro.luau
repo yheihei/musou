@@ -1,5 +1,5 @@
 --!strict
--- 伊賀3「甲賀の城攻め」（Iga3）の、甲賀の城の見た目の部品の並び（#240 の PM判断 2026-12-03 14:20・17:10、#283）。
+-- 伊賀3「甲賀の城 総攻め」（Iga3）の、甲賀の城の見た目の部品の並び（#240 の PM判断 2026-12-03 14:20・17:10、#283）。
 -- Roblox に依存しない。伊賀2 の城の部品の表（Iga2ShinShiro.luau）と同じ仕組みで、登録簿（ShiroHyo.luau）からステージの
 -- 定義の城の欄（Stages.luau の shiro = "Iga3Shiro"）で引く。組み立ては Iga2ShinShiroKumitate.luau（サーバーの
 -- KukakuService.tsukuruShiro と、プレースへ置く道具 tools/place/iga3_kukaku.luau が同じ関数を呼ぶ）。

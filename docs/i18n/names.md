@@ -372,7 +372,7 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 
 ## 伊賀3（開発確認用）
 
-#159 の PM判断（2026-12-03 14:20）から、伊賀3「甲賀の城攻め」の骨組みがある（`Stages.luau` の `Iga3`。試験用ステージで、ストーリーには並べない）。
+#159 の PM判断（2026-12-03 14:20）から、伊賀3「甲賀の城 総攻め」の骨組みがある（`Stages.luau` の `Iga3`。試験用ステージで、ストーリーには並べない）。
 出撃のしかたと、ステージの名前の出る場所は、上の伊賀2の新しい配置の灰箱と同じである（`shiken`。ステージの ID で分ける所は無い）。
 拠点は11で、味方軍（伊賀と風魔の連合）の本陣は連合の本陣、敵軍（甲賀）の本陣は本丸である。本丸の岩爺は敵軍の首領なので、戦場の名前は「敵首領 岩爺」の形になる（上の「戦場の上忍と首領の名前」）。ほかの敵将は名前だけになる。
 門は5つ（搦手門・大手門・水門・二の丸門・本丸門）あるが、門の名前は表示用の表に無く（`Haichi.luau` の `mon` は ID だけ）、台詞の文の中にだけ出る。下の英語は Back Gate・Front Gate・Water Gate を仮に当てた（門番の名前に使う）。
@@ -385,7 +385,7 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Stage.Iga3.Name` | ステージの名前 | 甲賀の城攻め | Siege of Koga Castle | なし | `src/shared/Stages.luau:342` | 未照合 | #159 の PM判断（2026-12-03 14:20）で足した、開発確認用の試験用ステージ、甲賀は暫定表示の Koga（未照合） |
+| `Stage.Iga3.Name` | ステージの名前 | 甲賀の城 総攻め | Koga Castle, All-Out Assault | なし | `src/shared/Stages.luau:348` | 未照合 | #159 の PM判断（2026-12-03 14:20）で足した、開発確認用の試験用ステージ、甲賀は暫定表示の Koga（未照合）、#353 で名前を「甲賀の城攻め」（Siege of Koga Castle）から替えた（伊賀2「伊賀の城 炎上」と同じ「場所 + 起きること」の形）、英語は 28 字で `Stage.Iga1.Name` の The Fuma Raid（13 字）の 2 倍あまり・前の訳（20 字）より 8 字長い、札の幅に入らなければ Storming Koga Castle（20 字）にする（英語の表示は入れていないので、幅は測っていない） |
 | `Kyoten.Iga3.RengoJin.Name` | 拠点の名前（伊賀3。味方軍の本陣） | 連合の本陣 | Alliance Main Camp | なし | `src/shared/Haichi.luau:747` | 訳案 | 開発確認用、用語 本陣、連合は伊賀と風魔の連合で Alliance（`Kyoten.Test.MikataHonjin.Name` の Allied Main Camp と分けた）、名札と再出撃の知らせの行に入る長さにする（`Haichi.luau` の注釈。英語は見積もっていない） |
 | `Kyoten.Iga3.ZensenJin.Name` | 拠点の名前（伊賀3） | 前線の陣 | Forward Camp | なし | `src/shared/Haichi.luau:748` | 訳案 | 開発確認用、陣は `Kyoten.Iga2Shin.HayateJin.Name` と同じ Camp、Front は大手（Front Gate・Front Bailey）に使うので Forward にした |
 | `Kyoten.Iga3.NishiTake.Name` | 拠点の名前（伊賀3） | 西の竹林 | West Bamboo Grove | なし | `src/shared/Haichi.luau:749` | 訳案 | 開発確認用、竹林は `Kyoten.Iga1.Chikurin.Name` と同じ Bamboo Grove |

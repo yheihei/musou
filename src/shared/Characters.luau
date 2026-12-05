@@ -476,7 +476,7 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "紫",
 	},
-	-- 伊賀3「甲賀の城攻め」の骨組み（Stages.luau の Iga3。#159 の PM判断 2026-12-03 14:20）の敵軍（甲賀）の仮の役。
+	-- 伊賀3「甲賀の城 総攻め」の骨組み（Stages.luau の Iga3。#159 の PM判断 2026-12-03 14:20）の敵軍（甲賀）の仮の役。
 	-- 1つの軍は1クラン（Haichi.validate）なので、甲賀軍の部隊の将には甲賀の ID が要る（今までの Kari* は伊賀2 の敵軍に
 	-- 合わせた風魔）。岩爺と咲耶は伊賀2 と同じ人物の別の出会い（honnin。顔・退避の台詞の組は人物で引く。体・型・動きは
 	-- ID で引く表に行を足してある: Stages.luau の karada、Config.luau の Kata 節の Kojin・Hamari・Kari、Ugoki.luau の HITO）。

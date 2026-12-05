@@ -5,7 +5,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local StageEyecatch = {}
 
 -- 承認済みの v2。Creator Dashboard の画像 ID（デカール本体ではない）、yhei_hei 所有、Restricted。
--- Siege は伊賀3「甲賀の城攻め」（#327。絵と指示文は assets/eyecatch/iga3）
+-- Siege は伊賀3「甲賀の城 総攻め」（#327。絵と指示文は assets/eyecatch/iga3）
 local IMAGES: { [string]: string } = {
 	Invasion = "rbxassetid://122422701212895",
 	BurningCastle = "rbxassetid://83658618284250",

@@ -1,5 +1,5 @@
 --!strict
--- 伊賀3「甲賀の城攻め」（Iga3）の区画を、プレースの Workspace.Stages.Iga3 に置く道具（#240 の PM判断 2026-12-03 14:20・
+-- 伊賀3「甲賀の城 総攻め」（Iga3）の区画を、プレースの Workspace.Stages.Iga3 に置く道具（#240 の PM判断 2026-12-03 14:20・
 -- 2026-12-04 20:05「check が通れば place までしてよい」）。伊賀2 の区画の道具（iga2shin_kukaku.luau）と同じ形。ゲームには
 -- 入らない（Rojo の同期の外）。中身をそのまま流して使う。Lune の検査（iga3_kukaku.spec.luau）からも読む。
 --

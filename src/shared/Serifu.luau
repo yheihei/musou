@@ -97,7 +97,7 @@ local definitions: { [string]: string } = {
 	DankaiIga2ShinWana = "最後の門を抜けて脱出せよ！",
 	DankaiIga2ShinWanaGekiha = "岩爺 3 人をすべて撃破せよ！",
 	DankaiIga2ShinDasshutsu = "六の門を抜けて脱出地点へ急げ！",
-	-- 伊賀3「甲賀の城攻め」の骨組みの段階の目標（#159 の PM判断 2026-12-03 14:20。Dankai.luau の Iga3。開発の仮の文）
+	-- 伊賀3「甲賀の城 総攻め」の骨組みの段階の目標（#159 の PM判断 2026-12-03 14:20。Dankai.luau の Iga3。開発の仮の文）
 	DankaiIga3Kaisen = "前線の陣を落とせ！",
 	DankaiIga3Kishu = "西の竹林の於兎と東の沢の宇迦を撃破せよ！",
 	DankaiIga3Kojo = "攻城兵器を守り切れ！",

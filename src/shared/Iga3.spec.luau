@@ -1,5 +1,5 @@
 --!strict
--- 伊賀3「甲賀の城攻め」の骨組み（#159 の PM判断 2026-12-03 14:20。Stages.luau・Haichi.luau・Dankai.luau の Iga3）が、今ある
+-- 伊賀3「甲賀の城 総攻め」の骨組み（#159 の PM判断 2026-12-03 14:20。Stages.luau・Haichi.luau・Dankai.luau の Iga3）が、今ある
 -- 仕組みの定義だけで通ることを確かめる。定義の検査（Haichi.validate・Dankai.check）は Haichi.spec・Dankai.spec が全ステージを
 -- たどるので、ここでは伊賀3 の中身（本番の選択に出ない・連合のクラン・3 つの戦線・同じ線に並ぶ門・6 段・甲賀の仮の将）と、
 -- 足した決まりがほかのステージを変えないことを見る。Studio の出撃と通しの確かめの代わりにはしない
