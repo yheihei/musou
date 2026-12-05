@@ -7,6 +7,7 @@ local Config = require("../../src/shared/Config")
 local Haichi = require("../../src/shared/Haichi")
 local Iga2ShinShiroKumitate = require("../../src/shared/Iga2ShinShiroKumitate")
 local Iga3Shiro = require("../../src/shared/Iga3Shiro")
+local Kamon = require("../../src/shared/Kamon")
 local Mejirushi = require("../../src/shared/Mejirushi")
 local Iga3Kukaku = require("./iga3_kukaku")
 local roblox = require("@lune/roblox")
@@ -163,9 +164,10 @@ test(
 		expect(#lines).toBe(3)
 		expect(lines[1]).toBe(`[Iga3Kukaku] 版 {Iga3Kukaku.VERSION}、MODE check`)
 		expect(lines[2]).toBe(
-			`床 1、外周の壁 4、範囲 1、城の見た目 {#list}（版 {Iga3Shiro.VERSION}、まとまり 134、明かり 38、炎 20、煙 0）、区画 800 × 1000・中心 (0, -8000)、拠点 14・門 5 の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで 1024 以上（いちばん近い Iga2Shin まで 2000）`
+			`床 1、外周の壁 4、範囲 1、城の見た目 {#list}（版 {Iga3Shiro.VERSION}、まとまり 148、明かり 38、炎 20、煙 0、所属で替える印 119、紋の面 180）、区画 800 × 1000・中心 (0, -8000)、拠点 14・門 5 の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで 1024 以上（いちばん近い Iga2Shin まで 2000）`
 		)
-		expect(#list).toBe(1372)
+		-- 拠点の陣の飾り 212（まとまり 14）を足した（#351。前は 1372・まとまり 134）
+		expect(#list).toBe(1584)
 		expect(lines[3]).toBe("確かめただけ（何も変えていない）")
 		expect(s.stages:FindFirstChild("Iga3")).toBe(nil)
 		expect(#s.serverStorage:GetChildren()).toBe(0)
@@ -262,9 +264,19 @@ test(
 		expect(shiro:GetAttribute("Honoo")).toBe(kazu.honoo)
 		expect({ kazu.akari, kazu.honoo, kazu.kemuri }).toEqual({ 38, 20, 0 })
 		local parts, akari, honoo, hinoko, kemuri = 0, 0, 0, 0, 0
+		local iro, men = 0, 0
 		for _, d in shiro:GetDescendants() do
-			if d:IsA("BasePart") then
+			if d:IsA("Decal") then
+				-- 紋の面（#351）。名前は Kamon で、白い紋に生成りの白を掛ける
+				men += 1
+				expect(d.ClassName).toBe("Decal")
+				expect(d.Name).toBe(Kamon.MEN)
+				expect(d.Parent:IsA("BasePart")).toBe(true)
+			elseif d:IsA("BasePart") then
 				parts += 1
+				if d:HasTag("KyotenIro") then
+					iro += 1
+				end
 				expect(d.Anchored).toBe(true)
 				expect(d.CanCollide).toBe(false)
 				expect(d.CanTouch).toBe(false)
@@ -288,10 +300,15 @@ test(
 			expect(d:IsA("Fire") or d:IsA("Smoke")).toBe(false)
 		end
 		expect(parts).toBe(#list)
+		expect({ iro, men }).toEqual({ 119, 180 })
 		expect({ akari, honoo, hinoko, kemuri }).toEqual({ kazu.akari, kazu.honoo, kazu.honoo, 0 })
 		expect(akari <= Iga3Shiro.AKARI_MAX and honoo <= Iga3Shiro.HONOO_MAX).toBe(true)
 		expect(Iga3Shiro.AKARI_MAX <= 66 and Iga3Shiro.HONOO_MAX <= 51).toBe(true)
 		-- まとまりごとの Model（Atomic。天守だけ Persistent）で、部品の位置が並びのとおり
+		local tsujoKyoten: { [string]: boolean } = {}
+		for _, kyoten in haichi.kyoten do
+			tsujoKyoten[kyoten.id] = not kyoten.honjin
+		end
 		local groups: { [string]: boolean } = {}
 		for _, buhin in list do
 			groups[buhin.group] = true
@@ -301,6 +318,29 @@ test(
 			expect(math.abs(q.X - buhin.x) < 0.01 and math.abs(q.Y - buhin.y) < 0.01).toBe(true)
 			expect(math.abs(q.Z - (buhin.z - 8000)) < 0.01).toBe(true)
 			expect(part.Shape).toBe((roblox.Enum.PartType :: any)[buhin.shape or "Block"])
+			-- 所属で替える印（伊賀1 の拠点の布と同じタグと Attribute）は、欄 kyotenIro を持つ部品だけ。拠点 ID は配置の拠点
+			expect(part:HasTag("KyotenIro")).toBe(buhin.kyotenIro ~= nil)
+			expect(part:GetAttribute("Kyoten")).toBe(buhin.kyotenIro)
+			if buhin.kyotenIro then
+				-- 本陣でない拠点（本陣の布は替えない）
+				expect(tsujoKyoten[buhin.kyotenIro]).toBe(true)
+			end
+			-- 紋の面は欄 mon の面の数だけ。替えない紋（本陣）は紋の表の画像、所属で替える紋は空（サーバーが貼る）
+			local mon = buhin.mon
+			local kamon = {}
+			for _, child in part:GetChildren() do
+				if child:IsA("Decal") then
+					table.insert(kamon, child)
+				end
+			end
+			expect(#kamon).toBe(if mon then #mon.men else 0)
+			if mon then
+				for index, child in kamon do
+					expect(child.Face).toBe((roblox.Enum.NormalId :: any)[mon.men[index]])
+					expect(child.Texture).toBe(Kamon.gazoOf(mon.kamon))
+					expect(child.Texture ~= "").toBe(mon.kamon ~= nil)
+				end
+			end
 		end
 		local matomari = 0
 		for _, model in shiro:GetChildren() do
@@ -312,7 +352,7 @@ test(
 				else roblox.Enum.ModelStreamingMode.Atomic
 			expect(model.ModelStreamingMode).toBe(mode)
 		end
-		expect(matomari).toBe(134)
+		expect(matomari).toBe(148)
 	end
 )
 
