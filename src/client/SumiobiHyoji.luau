@@ -946,7 +946,7 @@ hikeiOkikae = function(play: Play)
 end
 
 -- 出している帯に、後から出た・伸びた会話の枠が掛かったら、枠を避けた置き場所へ置き直す（見え方の時刻は進めたまま。出した回数は
--- 増やさない）。置けなければ大演出を打ち切る（薄く消す。節目は GekihaHyoji が札に縮める）。枠に掛からない帯は動かさない
+-- 増やさない）。置けなければ大演出を打ち切る（薄く消す。節目の文は出し直さない）。枠に掛からない帯は動かさない
 local function okinaosu()
 	local kaiwa = Ui.kaiwaWaku()
 	for shurui, play in plays do

@@ -1560,20 +1560,22 @@ test(
 	"操作ボタンの無い PC の配置は、帯を下へ伸ばせる高さが 2026-11-12（7b7b281）の値のままで、ButtonAida を引かず、上へは伸ばさない（#144 の PM判断 2026-11-13 11:46）",
 	function()
 		-- 期待値は 7b7b281 の pcNobiYochiOf の値（見本のピクセル。窓の幅・高さ・右下の秘計の枚・会話の枠 2 行を出しているか）。
-		-- 800x500 は帯の真下に右下の連続撃破の帯があり、a0967d7 では ButtonAida の分だけ小さい 262.4 だった。
+		-- 800x500 は帯の真下に右下の撃破の表示、640x480 は右下の秘計の枚がある（撃破数を右下に置く窓）。#354 で、撃破の
+		-- 表示の上に空けていた帯 4 + 28 を無くした分（実際のピクセルで 32）だけ、伸ばせる高さが増えた（前は 268.8・
+		-- 186.352941 と 220・189.052632。800x500 は、a0967d7 では ButtonAida の分だけ小さい 262.4 だった）。
 		-- 会話の枠を出している組の 1280x720・1000x760・1920x1080 は、枠を低くした（KaiwaWaku 節の MotoBai 0.78。#159 の
 		-- 2026-11-24）分だけ帯が上にあり、伸ばせる高さが増えた（前は 292・468.48・348）。式は 7b7b281 のまま
 		local cases: { { any } } = {
-			{ 800, 500, 0, false, 268.8 },
-			{ 800, 500, 0, true, 186.352941 },
+			{ 800, 500, 0, false, 320 },
+			{ 800, 500, 0, true, 246.588235 },
 			{ 1280, 720, 3, false, 360 },
 			{ 1280, 720, 3, true, 316 },
 			{ 1000, 760, 3, false, 515.697778 },
 			{ 1000, 760, 3, true, 499.2 },
 			{ 1920, 1080, 2, false, 392 },
 			{ 1920, 1080, 2, true, 357.333333 },
-			{ 640, 480, 1, false, 220 },
-			{ 640, 480, 1, true, 189.052632 },
+			{ 640, 480, 1, false, 284 },
+			{ 640, 480, 1, true, 256.421053 },
 		}
 		for _, c in cases do
 			local kaiwa = if c[4] then pcKaiwaOf(c[1], c[2], 2) else nil
@@ -1582,11 +1584,12 @@ test(
 			expect(yochi).toBeNear(c[5], 1e-5)
 			expect(yochiUe).toBe(0)
 		end
-		-- 真下の部品の上端までを、間をあけず・丸めずに数える（7b7b281 の式）。800x500 は帯の真下が右下の連続撃破の帯
+		-- 真下の部品の上端までを、間をあけず・丸めずに数える（7b7b281 の式）。800x500 は帯の真下が右下の撃破の表示
 		local okiba = Sumiobi.pcOkibaOf("Hikei", 800, 500, 0) :: Sumiobi.Okiba
 		local obi = Sumiobi.obiOf("Hikei", okiba)
-		local renzoku = TouchLayout.pcScreensOf(800, 500, 0).Renzoku
-		expect((Sumiobi.pcNobiYochiOf(okiba, 800, 500, 0))).toBeNear((renzoku.y - (obi.y + obi.height)) / okiba.scale)
+		local gekihasu = TouchLayout.pcScreensOf(800, 500, 0).Gekihasu
+		expect(TouchLayout.pcGekihasuOf(800, 500).migiue).toBe(false)
+		expect((Sumiobi.pcNobiYochiOf(okiba, 800, 500, 0))).toBeNear((gekihasu.y - (obi.y + obi.height)) / okiba.scale)
 		-- 下へ伸ばしきれない文は、上へ寄せずに、2026-11-12 のまま1行で末尾を省く
 		local function measure(text: string, size: number): number
 			return utf8.len(text) :: number * size

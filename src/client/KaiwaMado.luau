@@ -303,7 +303,7 @@ local function obiInputOf(): KaiwaObi.Input
 	local size = Ui.realSafeAreaSize()
 	local screens = TouchLayout.pcScreensOf(size.X, size.Y, hikeiCount, Ui.topbar())
 	local yokeru: { KaiwaObi.Rect } = {}
-	for _, name in { "Hikei", "Gekihasu", "Renzoku" } do
+	for _, name in { "Hikei", "Gekihasu" } do
 		if screens[name] then
 			table.insert(yokeru, screens[name])
 		end

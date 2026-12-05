@@ -1,7 +1,7 @@
 --!strict
 -- 撃破の表示（#182）。HUD の右上（本人の指定 2026-11-07。幅が足りない窓は右下、タッチの配置では左上）に本人の撃破数を大きい
 -- 太字の数字と「撃破」の印で出し、
--- 撃破数が増えたら加算・連続撃破・節目の飾りと音を添える。判断は ReplicatedStorage.Shared.GekihaEnshutsu、
+-- 撃破数が増えたら加算・節目の飾りと音を添える。判断は ReplicatedStorage.Shared.GekihaEnshutsu、
 -- 仮の値は Config.luau の GekihaEnshutsu 節にある。HUDController が部品を作らせて HUD の ScreenGui に入れる。
 --
 -- - 数字は Player の Attribute の Gekihasu（サーバーが決めた本人の撃破数）を、届いたらすぐそのまま出す。桁が変わっても、
@@ -12,39 +12,30 @@
 --   タブレット）も PC と同じ形・同じ部品で、左上の空けてある範囲に収まる大きさへ枠ごと詰める（#221 の PM判断 2026-12-01。
 --   置き場所と倍率は TouchLayout.touchGekihasuOf。前は横書きの「撃破」と左寄せの数字の別の見た目だった）
 -- - 加算：1体は数字を小さく広げ、琥珀の光と短い斬線。2体以上は「+N」が短く動いて数字へ吸い込まれ、数字を大きく広げる。
---   連続撃破の段階が上がるほど斬線を増やし（2段階から数字の残像）、札に「連続撃破 N」を出して、途切れたら静かに消す。
---   札は PC では撃破の直下の帯（右下に置く窓は直上の帯）、タッチの配置では撃破の右。段階（3/10/20 体）で文字を
---   白→薄い金→金にし、段階が上がったときに墨の払い・短い朱の斬線・金の飛沫を足す（GekihaEnshutsu.renzokuMieOf）。
---   札を置けない画面（タッチの配置の多く。GekihaEnshutsu.fudaOkibaOf）では、連続撃破と端に縮めた節目の文を、知らせの並び
---   （右上、ミニマップの左）の先頭の枠に一時に出す（#182 の PM判断 2026-10-22 09:45。枠は HikeiNoticeController が
---   setShiraseWaku で渡す。危機の知らせを先にし、ほかの知らせを消さない決まりは DaiEnshutsu.gekihaWakuOf。枠でも見出しと数を
---   分け、段階が上がったら数だけを広げて、払い・朱の斬線・飛沫を枠の中に出す）。
---   スマホの小さい画面（Ui.isSumaho）では「連続撃破 N」を札にも知らせの並びの枠にも出さない（#182 の PM判断 2026-11-15。
---   GekihaEnshutsu.fudaDasuOf。出している間にスマホになったらすぐ消し、スマホでなくなったら次の飾りから出す）。数え方・
---   斬線・数字の残像・音と、端に縮めた節目の文は今までどおり
+--   斬線の本数と数字の残像は、1 回の加算の体数で決める（GekihaEnshutsu.zansenOf。#354）。続けて倒した数は数えず、
+--   どの端末の配置でも文字や帯は足さない
 -- - 節目：画面の上寄りを横切る墨帯のカットイン（SumiobiHyoji。#182 の PM判断 2026-10-22 15:37・15:47。本人提供の見本の A の
 --   千人撃破と GIF）に大見出しを出す。墨の払いが左から伸び、白から薄い金の大見出しが現れて金の飛沫が広がり、格の秒数
 --   （FushimeTime）の後に DaiEnshutsu 節の Kieru 秒で消す（100ごと・500ごとは千人撃破より小さく出す）。撃破の数字の加算は
 --   並行してそのまま出す。大演出は同時に1件で、危機（DaiEnshutsuKanri）・帯を置けない画面・自分の秘計の帯・拠点の制圧の払いの
---   間は端に縮め、札に節目の文を金色で出し、数字を広げて金の斬線を引く。出している帯は、自分の秘計の帯か拠点の制圧の払いか
---   危機が始まったら打ち切って薄く消し、節目の文を札に縮めて出す
--- - 演出の軽減の間は、広げる・動かす・残像・光・斬線を止め、数字と「+N」と札を出し入れする。節目の帯は、伸ばす・広げる・飛沫・
+--   間は端に縮め、文は出さずに、数字を広げて金の斬線を引く（#354）。出している帯は、自分の秘計の帯か拠点の制圧の払いか
+--   危機が始まったら打ち切って薄く消す（文は出し直さない）
+-- - 演出の軽減の間は、広げる・動かす・残像・光・斬線を止め、数字と「+N」を出し入れする。節目の帯は、伸ばす・広げる・飛沫・
 --   動かすを止めて薄く出し入れする
 -- - 音は本人にだけ鳴らす（OtoMax 個の Sound を使い回す）。窓口の LogSound を入れている間は [Sound] の行を出す。節目の音は
 --   KankiKanri に祝賀・良報の短い歓声（GekihaEnshutsu.kankiOf の場面 Fushime）を頼み、鳴らした（良報などの歓声にまとめた）ら
 --   今までの節目の音は鳴らさない。歓声の素材が無い間と読み込めていない間は今までの節目の音を鳴らす（#182 の PM判断
 --   2026-10-31 09:24）。戦闘の出撃メンバーの間から外れたら、節目だけで鳴らしている歓声も止める（KankiKanri.tomeru）
 -- - 部品は Config の数（「+N」・飾り）だけ作り置きして使い回し、動かしている Tween は使い回す前に止める。
---   毎フレームの見回りはせず、窓を閉じる時刻と連続撃破が途切れる時刻だけ task.delay で待つ
+--   毎フレームの見回りはせず、窓を閉じる時刻だけ task.delay で待つ
 -- - 戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間だけ飾る。外れたら出している飾りと音を止め、自分の
 --   秘計の墨帯（HUDController・TouchControlsController・HikeiHakkaController が同じ間だけ出す）もすぐ消し、拠点の制圧の
 --   知らせ（HikeiNoticeController が同じ間だけ出す）も枠ごと消させる（onHazureru）
 -- - どの部品も入力を受け取らない（Active は false）
--- - テストプレイでの確認用に、数字は PlayerGui.HUD.Gekihasu.Count、札は PlayerGui.HUD.GekihaEnshutsu.Renzoku の Attribute の Moji（見出しは Midashi、数は Suuji、窓の残りの細線は Nokori）、
---   節目の帯は PlayerGui.Sumiobi（SumiobiHyoji）で読める。Gekihasu の Attribute に、出した加算の回数
---   （KasanKaisu）・最後の加算の体数（SaigoKasan）・連続撃破の段階（RenzokuDankai）・出した節目の回数（FushimeKaisu）・
---   最後の節目の文（SaigoFushime）と出し方（SaigoKatachi。Midashi か Hashi）・その時の危機（SaigoKiki）・演出の軽減（Keigen）・
---   打ち切った節目の帯の回数（UchikiriKaisu）と、最後に札を出した場所（FudaOkiba。Fuda か Shirase）を書く
+-- - テストプレイでの確認用に、数字は PlayerGui.HUD.Gekihasu.Count、節目の帯は PlayerGui.Sumiobi（SumiobiHyoji）で読める。
+--   Gekihasu の Attribute に、出した加算の回数（KasanKaisu）・最後の加算の体数（SaigoKasan）と斬線の本数（SaigoZansen）・
+--   出した節目の回数（FushimeKaisu）・最後の節目の文（SaigoFushime）と出し方（SaigoKatachi。Midashi か Hashi）・その時の危機
+--   （SaigoKiki）・演出の軽減（Keigen）・打ち切った節目の帯の回数（UchikiriKaisu）を書く
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -57,7 +48,6 @@ local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DaiEnshutsu = require(ReplicatedStorage.Shared.DaiEnshutsu)
 local GekihaEnshutsu = require(ReplicatedStorage.Shared.GekihaEnshutsu)
-local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
@@ -110,31 +100,6 @@ local HIKARI_RISE = 0.05
 local HIKARI_SINGLE = 0.6
 local HIKARI_MATOME = 0.4
 local HIKARI_FUSHIME = 0.2
--- 金の飛沫（小さい金の菱形）の大きさ・飛ぶ秒数・飛ぶ向き（ピクセル）
-local SHIBUKI_SIZE = 6
-local SHIBUKI_TIME = 0.35
-local SHIBUKI_MUKI = { Vector2.new(-46, -24), Vector2.new(-58, 8), Vector2.new(-24, 28), Vector2.new(-30, -36) }
--- 連続撃破の札の、帯の透明度・消すのにかける秒数（出し直すときに数か節目の文を広げる倍率は GekihaEnshutsu.fudaPopOf）
-local RENZOKU_OBI_TRANSPARENCY = 0.3
-local RENZOKU_FADE = 0.4
--- 連続撃破の札の墨の払い（帯が右から左へ伸びる秒数）と、短い朱の斬線の長さ・太さ・傾き（度）・出しておく秒数（知らせの並びの
--- 枠の飾りと同じ値。GekihaEnshutsu）
-local RENZOKU_HARAI = GekihaEnshutsu.RENZOKU_HARAI_TIME
-local SHU_LENGTH = GekihaEnshutsu.RENZOKU_SHU_LENGTH
-local SHU_THICKNESS = GekihaEnshutsu.RENZOKU_SHU_THICKNESS
-local SHU_ANGLE = GekihaEnshutsu.RENZOKU_SHU_ANGLE
-local SHU_TIME = GekihaEnshutsu.RENZOKU_SHU_TIME
--- 連続撃破の札の段階ごとの文字の色（GekihaEnshutsu.renzokuMieOf の iro）
-local RENZOKU_IRO: { [GekihaEnshutsu.RenzokuIro]: Color3 } = {
-	Shiro = Color3.new(1, 1, 1),
-	UsuKin = HudIsho.Color.UsuKin,
-	Kin = HudIsho.Color.Kin,
-}
--- 再出撃の保護の間に、左下の台詞を上へ寄せる高さ（HUDController の HOGO_HEIGHT 46 と、左下の枠と保護の表示の
--- 間 HudKankaku.TsumiHogo の和。Ui.hudLift の値）
-local HUD_LIFT = 46 + HudKankaku.TsumiHogo
--- 連続撃破が途切れる時刻から、途切れたかを確かめるまでに足す秒数
-local EXPIRE_SLACK = 0.02
 
 type Tweens = { Tween }
 
@@ -174,34 +139,10 @@ type Gui = {
 	hikari: Frame,
 	kasan: { Kasan },
 	soshoku: { Soshoku },
-	overlay: Frame,
-	renzoku: Frame,
-	renzokuScale: UIScale,
-	renzokuObi: Frame,
-	-- 札の見出し（「連続撃破」）と数（か節目の文）とその縁取り、数を広げる倍率、窓の残りの細線
-	renzokuMidashi: TextLabel,
-	renzokuMidashiStroke: UIStroke,
-	renzokuSuuji: TextLabel,
-	renzokuSuujiStroke: UIStroke,
-	renzokuSuujiPop: UIScale,
-	renzokuNokori: Frame,
-	-- 連続撃破の札の短い朱の斬線と金の飛沫
-	renzokuShu: Frame,
-	renzokuShibuki: { Frame },
-}
-
-local EMPTY_BASHO: GekihaEnshutsu.Basho = { fushime = nil, fushimeScale = 1, renzoku = nil, renzokuScale = 1 }
-
--- 知らせの並びの先頭の枠（撃破の表示の札を置けない画面で、札の代わりに一時に使う。HikeiNoticeController が渡す）。
--- dasu は札の中身を出す（pop は段階が上がったか節目で、少し広げるか）。kesu は消す（fade なら静かに薄くして消す）
-export type ShiraseWaku = {
-	dasu: (fuda: GekihaEnshutsu.Fuda, pop: boolean) -> (),
-	kesu: (fade: boolean) -> (),
 }
 
 local gui: Gui? = nil
 local state = GekihaEnshutsu.new()
-local shiraseWaku: ShiraseWaku? = nil
 -- 戦闘の出撃メンバーの間から外れたときに呼ぶ関数（HikeiNoticeController が拠点の制圧の知らせを枠ごと消す）
 local hazureta: { () -> () } = {}
 -- 戦闘の出撃メンバーの間に入ったときに呼ぶ関数（onHairu）
@@ -210,7 +151,7 @@ local haitta: { () -> () } = {}
 local eventVisibleOf: () -> boolean = function(): boolean
 	return true
 end
--- 今の配置（タッチの配置か、その倍率。札の置き場所の座標を直すのに使う。枠の見た目は分けない）
+-- 今の配置（タッチの配置か、その倍率。枠を縮める倍率を決めるのに使う。枠の見た目は分けない）
 local touchActive = false
 local touchScale = 1
 -- 枠を実際の画面で縮めている倍率（wakuBairitsuOf）と、枠の中の並び（GekihaEnshutsu.wakuOf）と、数字の文と、文字の大きさ・
@@ -219,31 +160,15 @@ local wakuBairitsu = 1
 local waku = GekihaEnshutsu.wakuOf(wakuBairitsu)
 local countText = ""
 local suuji: GekihaEnshutsu.Suuji = { size = COUNT_SIZE, left = waku.countRight, right = waku.countRight }
--- 札の置き場所（再出撃の保護が無いときと、保護の間）。GekihaEnshutsu の置き場所の fushime（前の右下の大見出しの置き場所）は
--- 使わない（タッチの配置では求めず nil。#182 の PM判断 10/28。PC は札の置き場所を変えないよう計算を残している）
-local basho = EMPTY_BASHO
-local bashoLifted = EMPTY_BASHO
 -- 待っている処理の番号。止めたり出し直したりしたら進め、古い処理を捨てる
 local flushToken = 0
-local expireToken = 0
 local fushimeToken = 0
-local renzokuToken = 0
-local renzokuKazariToken = 0
-local tagFushimeToken = 0
 local punchTweens: Tweens = {}
 local hikariTweens: Tweens = {}
-local renzokuTweens: Tweens = {}
-local renzokuKazariTweens: Tweens = {}
 local punchToken = 0
 local hikariToken = 0
--- 節目の帯に出している節目（打ち切ったら札に縮めて出す。出していなければ nil）
+-- 節目の帯に出している節目（打ち切ったら回数を数える。出していなければ nil）
 local midashiFushime: GekihaEnshutsu.Fushime? = nil
--- 札に出す連続撃破の数（途切れたら nil）と段階、札に節目の文を出しているか（出している間は連続撃破の数を後で出す）
-local renzokuCount: number? = nil
-local renzokuDankai = 0
-local renzokuFushime = false
--- 札を出している場所（撃破の表示の札か、知らせの並びの先頭の枠か。GekihaEnshutsu.fudaOkibaOf）。出していなければ nil
-local fudaOkiba: GekihaEnshutsu.FudaOkiba? = nil
 local otoSlots: { OtoSlot } = {}
 local lastOtoAt: number? = nil
 -- 出した加算と節目の回数と、打ち切った節目の帯の回数（確認用の Attribute に書く）
@@ -291,11 +216,6 @@ local function isKeigen(): boolean
 		return (GuiService :: any).ReducedMotionEnabled
 	end)
 	return GekihaEnshutsu.isKeigen(player:GetAttribute(GekihaEnshutsu.KEIGEN_ATTRIBUTE), ok and reduced == true)
-end
-
--- 今の置き場所。再出撃の保護の間（左下の案内と台詞を上へ寄せている間）は、寄せた位置も避けた置き場所
-local function currentBasho(): GekihaEnshutsu.Basho
-	return if Ui.hudLift() > 0 then bashoLifted else basho
 end
 
 -- 数字の文の左端と右端（撃破の表示の枠の中の位置）
@@ -354,32 +274,11 @@ local function layoutFrame()
 	fitCount()
 end
 
--- 札の置き場所を決め直す。タッチの配置は配置の結果から、PC は安全な範囲の実際の大きさと秘計の枚の数から
-local function refreshBasho()
-	-- 窓の大きさやトップバーで枠の倍率が変わっていたら、枠の中の字の大きさも決め直す
-	if wakuBairitsuOf() ~= wakuBairitsu then
+-- 窓の大きさやトップバーで枠の倍率が変わっていたら、枠の中の字の大きさを決め直す
+local function refreshWaku()
+	if gui and wakuBairitsuOf() ~= wakuBairitsu then
 		layoutFrame()
 	end
-	local layout = Ui.touchLayout()
-	local placement = layout.placement
-	if layout.active and placement then
-		basho = GekihaEnshutsu.touchBashoOf(placement, 0)
-		bashoLifted = GekihaEnshutsu.touchBashoOf(placement, HUD_LIFT)
-		return
-	end
-	local size = Ui.realSafeAreaSize()
-	local hikeiCount = #Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
-	-- スマホの小さい画面（スマホにゲームパッドをつないだとき）では、出さない詳細の2段を避けない
-	local sumaho = Ui.isSumaho()
-	basho = GekihaEnshutsu.pcBashoOf(size.X, size.Y, hikeiCount, 0, sumaho, Ui.topbar())
-	bashoLifted = GekihaEnshutsu.pcBashoOf(size.X, size.Y, hikeiCount, HUD_LIFT, sumaho, Ui.topbar())
-end
-
--- 札を置き場所 r に置く。タッチの配置は設計の大きさなので、戦闘の画面の倍率を掛ける
-local function placeOverlay(object: GuiObject, scaler: UIScale, r: GekihaEnshutsu.Rect, k: number)
-	local s = if touchActive then touchScale else 1
-	object.Position = UDim2.fromOffset(r.x * s, r.y * s)
-	scaler.Scale = k * s
 end
 
 -- 作り置きの中から使う番号を選ぶ。空いているものが無ければ、一番早く空くもの（一番古いもの）を使い回す
@@ -581,300 +480,7 @@ local function showKasan(count: number, landing: number, keigen: boolean)
 	end)
 end
 
--- 札の中身 fuda を出す。撃破の表示の札を置けない画面（タッチの配置の多く）では、知らせの並びの先頭の枠
--- （HikeiNoticeController が渡す setShiraseWaku）に出す。どちらにも出せなければ false。pop なら（軽減の間を除いて）少し広げて
--- から戻す
-local function showTag(fuda: GekihaEnshutsu.Fuda, pop: boolean): boolean
-	-- スマホの小さい画面では、連続撃破の数を札にも知らせの並びの枠にも出さない（消すのは呼ぶ側）
-	if not GekihaEnshutsu.fudaDasuOf(fuda, Ui.isSumaho()) then
-		return false
-	end
-	local g = getGui()
-	local current = currentBasho()
-	local r = current.renzoku
-	cancel(renzokuTweens)
-	renzokuToken += 1
-	g.frame:SetAttribute("FudaOkiba", GekihaEnshutsu.fudaOkibaOf(current))
-	if not r then
-		-- 札を置けない画面。知らせの並びの先頭の枠を一時に使う（#182 の PM判断 2026-10-22 09:45）
-		g.renzoku.Visible = false
-		local shirase = shiraseWaku
-		if not shirase then
-			fudaOkiba = nil
-			return false
-		end
-		fudaOkiba = "Shirase"
-		shirase.dasu(fuda, pop and not isKeigen())
-		return true
-	end
-	if fudaOkiba == "Shirase" and shiraseWaku then
-		shiraseWaku.kesu(false)
-	end
-	fudaOkiba = "Fuda"
-	placeOverlay(g.renzoku, g.renzokuScale, r, current.renzokuScale)
-	-- 小さい「連続撃破」の見出しと、段階ごとに大きくする数（GekihaEnshutsu.fudaMojiOf・fudaNarabiOf）。端に縮めた節目は文だけ
-	local moji = GekihaEnshutsu.fudaMojiOf(fuda)
-	local midashiText = moji.midashi
-	local narabi = GekihaEnshutsu.fudaNarabiOf(
-		measure(moji.suuji, moji.suujiSize, Ui.Font.Heavy),
-		if midashiText then measure(midashiText, GekihaEnshutsu.RENZOKU_MIDASHI_SIZE, Ui.Font.Bold) else nil
-	)
-	local fudaSuuji = narabi.suuji
-	g.renzokuSuuji.Text = moji.suuji
-	g.renzokuSuuji.TextSize = moji.suujiSize
-	g.renzokuSuuji.TextColor3 = RENZOKU_IRO[moji.iro]
-	-- 数は下の真ん中を要にして広げる。箱は縮めて描く字の丸めの分だけ左右に広げ、28px の数は文字の高さまで上へ広げる
-	-- （GekihaEnshutsu.suujiHakoOf。下端は同じ）
-	local suujiHako = GekihaEnshutsu.suujiHakoOf(fudaSuuji, moji.suuji, moji.suujiSize)
-	g.renzokuSuuji.Position = UDim2.fromOffset(fudaSuuji.x + fudaSuuji.width / 2, fudaSuuji.y + fudaSuuji.height)
-	g.renzokuSuuji.Size = UDim2.fromOffset(suujiHako.width, suujiHako.height)
-	g.renzokuSuuji.TextTransparency = 0
-	g.renzokuSuujiStroke.Transparency = 0.05
-	g.renzokuSuujiPop.Scale = 1
-	local midashi = narabi.midashi
-	g.renzokuMidashi.Visible = midashi ~= nil
-	if midashi then
-		g.renzokuMidashi.Text = midashiText or ""
-		g.renzokuMidashi.Position = UDim2.fromOffset(midashi.x, midashi.y)
-		g.renzokuMidashi.Size = UDim2.fromOffset(midashi.width, midashi.height)
-		g.renzokuMidashi.TextTransparency = 0
-		g.renzokuMidashiStroke.Transparency = 0.05
-	end
-	g.renzokuObi.BackgroundTransparency = RENZOKU_OBI_TRANSPARENCY
-	-- 窓の残りの細線。連続撃破が途切れる時刻まで、残りの割合の長さから 0 へ縮める（節目の文では出さない）
-	local nokori = narabi.nokori
-	local wariai = GekihaEnshutsu.nokoriOf(fuda.made, os.clock())
-	g.renzokuNokori.Visible = fuda.fushime == nil and wariai > 0
-	g.renzokuNokori.Position = UDim2.fromOffset(nokori.x + nokori.width, nokori.y + nokori.height / 2)
-	g.renzokuNokori.Size = UDim2.fromOffset(nokori.width * wariai, nokori.height)
-	g.renzokuNokori.BackgroundTransparency = 0
-	if g.renzokuNokori.Visible then
-		track(
-			renzokuTweens,
-			g.renzokuNokori,
-			wariai * params.RenzokuWindow,
-			{ Size = UDim2.fromOffset(0, nokori.height) },
-			Enum.EasingStyle.Linear
-		)
-	end
-	g.renzoku:SetAttribute("Moji", GekihaEnshutsu.fudaTextOf(fuda))
-	g.renzoku.Visible = true
-	if pop and not isKeigen() then
-		-- 段階が上がったときは数だけを 1.5 倍から戻す（資料の A）。端に縮めた節目の文は少しだけ広げる
-		g.renzokuSuujiPop.Scale = GekihaEnshutsu.fudaPopOf(fuda)
-		track(
-			renzokuTweens,
-			g.renzokuSuujiPop,
-			GekihaEnshutsu.RENZOKU_SUUJI_POP_TIME,
-			{ Scale = 1 },
-			Enum.EasingStyle.Cubic,
-			Enum.EasingDirection.Out
-		)
-	end
-	return true
-end
-
--- 札を出しているか（撃破の表示の札か、知らせの並びの先頭の枠に）
-local function isTagShown(): boolean
-	return fudaOkiba == "Shirase" or getGui().renzoku.Visible
-end
-
--- 札を静かに消す
-local function fadeTag()
-	local g = getGui()
-	cancel(renzokuTweens)
-	renzokuToken += 1
-	if fudaOkiba == "Shirase" then
-		fudaOkiba = nil
-		if shiraseWaku then
-			shiraseWaku.kesu(true)
-		end
-		return
-	end
-	fudaOkiba = nil
-	local token = renzokuToken
-	track(renzokuTweens, g.renzokuMidashi, RENZOKU_FADE, { TextTransparency = 1 })
-	track(renzokuTweens, g.renzokuMidashiStroke, RENZOKU_FADE, { Transparency = 1 })
-	track(renzokuTweens, g.renzokuSuuji, RENZOKU_FADE, { TextTransparency = 1 })
-	track(renzokuTweens, g.renzokuSuujiStroke, RENZOKU_FADE, { Transparency = 1 })
-	track(renzokuTweens, g.renzokuObi, RENZOKU_FADE, { BackgroundTransparency = 1 })
-	track(renzokuTweens, g.renzokuNokori, RENZOKU_FADE, { BackgroundTransparency = 1 })
-	task.delay(RENZOKU_FADE, function()
-		if token == renzokuToken then
-			g.renzoku.Visible = false
-		end
-	end)
-end
-
--- 金の飛沫。list の小さい金の菱形を、親の中の origin から SHIBUKI_MUKI の向きへ count 個飛ばして消す。delay 秒後に飛ばし、
--- isCurrent が偽になっていたら（止めたか出し直した）飛ばさない
-local function tobasu(
-	list: { Frame },
-	tweens: Tweens,
-	origin: Vector2,
-	count: number,
-	delay: number,
-	isCurrent: () -> boolean
-)
-	for index, dot in list do
-		if index > count then
-			dot.Visible = false
-			continue
-		end
-		local muki = SHIBUKI_MUKI[(index - 1) % #SHIBUKI_MUKI + 1]
-		dot.Position = UDim2.fromOffset(origin.X, origin.Y)
-		dot.BackgroundTransparency = 1
-		dot.Visible = true
-		task.delay(delay, function()
-			if not isCurrent() then
-				return
-			end
-			dot.BackgroundTransparency = 0
-			track(tweens, dot, SHIBUKI_TIME, {
-				Position = UDim2.fromOffset(origin.X + muki.X, origin.Y + muki.Y),
-				BackgroundTransparency = 1,
-			})
-		end)
-		task.delay(delay + SHIBUKI_TIME, function()
-			if isCurrent() then
-				dot.Visible = false
-			end
-		end)
-	end
-end
-
--- 連続撃破の段階が上がったときの札の飾り（GekihaEnshutsu.renzokuMieOf）。墨の払い（帯が右から左へ伸びる）、10 体からは
--- 短い朱の斬線、20 体からは金の飛沫。軽減の間は出さない
-local function renzokuKazari(mie: GekihaEnshutsu.RenzokuMie)
-	local g = getGui()
-	cancel(renzokuKazariTweens)
-	renzokuKazariToken += 1
-	local token = renzokuKazariToken
-	local function isCurrent(): boolean
-		return token == renzokuKazariToken
-	end
-	if mie.harai then
-		g.renzokuObi.Size = UDim2.fromScale(0, 1)
-		track(
-			renzokuKazariTweens,
-			g.renzokuObi,
-			RENZOKU_HARAI,
-			{ Size = UDim2.fromScale(1, 1) },
-			Enum.EasingStyle.Quart,
-			Enum.EasingDirection.Out
-		)
-	end
-	local shu = g.renzokuShu
-	shu.Visible = false
-	if mie.shuZan then
-		shu.Size = UDim2.fromOffset(0, SHU_THICKNESS)
-		shu.BackgroundTransparency = 0
-		shu.Visible = true
-		task.delay(RENZOKU_HARAI / 2, function()
-			if not isCurrent() then
-				return
-			end
-			track(renzokuKazariTweens, shu, 0.07, { Size = UDim2.fromOffset(SHU_LENGTH, SHU_THICKNESS) })
-			track(
-				renzokuKazariTweens,
-				shu,
-				SHU_TIME,
-				{ BackgroundTransparency = 1 },
-				Enum.EasingStyle.Quad,
-				Enum.EasingDirection.In
-			)
-		end)
-		task.delay(RENZOKU_HARAI / 2 + SHU_TIME, function()
-			if isCurrent() then
-				shu.Visible = false
-			end
-		end)
-	end
-	local origin = Vector2.new(GekihaEnshutsu.RENZOKU_WIDTH * 0.4, GekihaEnshutsu.RENZOKU_HEIGHT / 2)
-	tobasu(
-		g.renzokuShibuki,
-		renzokuKazariTweens,
-		origin,
-		if mie.kinShibuki then #g.renzokuShibuki else 0,
-		RENZOKU_HARAI,
-		isCurrent
-	)
-end
-
--- 札と、知らせの並びの先頭の枠の連続撃破の数を、飾り（墨の払い・朱の斬線・飛沫）と窓の残りの細線ごとすぐ消す（スマホの
--- 小さい画面になったとき）。消している途中の札も残さない。連続撃破の数え方（renzokuCount・GekihaEnshutsu の状態）は変えない
-local function kakusuRenzoku()
-	local g = getGui()
-	cancel(renzokuTweens)
-	cancel(renzokuKazariTweens)
-	renzokuToken += 1
-	renzokuKazariToken += 1
-	g.renzokuObi.Size = UDim2.fromScale(1, 1)
-	g.renzokuShu.Visible = false
-	for _, dot in g.renzokuShibuki do
-		dot.Visible = false
-	end
-	g.renzoku.Visible = false
-	if shiraseWaku then
-		shiraseWaku.kesu(false)
-	end
-	fudaOkiba = nil
-end
-
--- 札に連続撃破の数を出す（節目の文を出している間は、節目の後に出す）。文字の色は段階 dankai で白→薄い金→金にし、段階が
--- 上がったとき（agatta）は数を広げて飾りを足す（知らせの並びの枠では、枠が数を広げて枠の中に飾りを出す）
-local function showRenzoku(count: number, dankai: number, agatta: boolean)
-	renzokuCount = count
-	renzokuDankai = dankai
-	if renzokuFushime then
-		return
-	end
-	local mie = GekihaEnshutsu.renzokuMieOf(dankai)
-	local fuda: GekihaEnshutsu.Fuda = { renzoku = count, dankai = dankai, made = GekihaEnshutsu.renzokuDeadline(state) }
-	if not GekihaEnshutsu.fudaDasuOf(fuda, Ui.isSumaho()) then
-		kakusuRenzoku()
-		return
-	end
-	if showTag(fuda, agatta) and fudaOkiba == "Fuda" and agatta and not isKeigen() then
-		renzokuKazari(mie)
-	end
-end
-
--- 連続撃破が途切れたので札を消す（節目の文を出している間は、節目の後に消す）
-local function endRenzoku()
-	renzokuCount = nil
-	if not renzokuFushime and isTagShown() then
-		fadeTag()
-	end
-end
-
--- 札に節目の文を金色で出す（端に縮めた節目）。出し終えたら、続いている連続撃破の数に戻すか消す
-local function showFushimeOnTag(fushime: GekihaEnshutsu.Fushime)
-	tagFushimeToken += 1
-	local token = tagFushimeToken
-	renzokuFushime = showTag({ fushime = fushime.text, dankai = renzokuDankai }, true)
-	if not renzokuFushime then
-		return
-	end
-	task.delay(fushime.duration, function()
-		if token ~= tagFushimeToken then
-			return
-		end
-		renzokuFushime = false
-		local count = renzokuCount
-		local fuda: GekihaEnshutsu.Fuda? = if count
-			then { renzoku = count, dankai = renzokuDankai, made = GekihaEnshutsu.renzokuDeadline(state) }
-			else nil
-		-- スマホの小さい画面では連続撃破の数に戻さず、節目の文を消す
-		if fuda and GekihaEnshutsu.fudaDasuOf(fuda, Ui.isSumaho()) then
-			showTag(fuda, false)
-		else
-			fadeTag()
-		end
-	end)
-end
-
--- 節目の帯（SumiobiHyoji）を出す。軽減の間は動かさずに薄く出し入れする。出しておく秒数の間は、打ち切られたら札に縮めて出す
+-- 節目の帯（SumiobiHyoji）を出す。軽減の間は動かさずに薄く出し入れする。出しておく秒数の間に打ち切られたら、回数を数える
 local function showMidashi(fushime: GekihaEnshutsu.Fushime, keigen: boolean): boolean
 	if not SumiobiHyoji.fushime(fushime.text, fushime.kaku, keigen) then
 		return false
@@ -883,7 +489,7 @@ local function showMidashi(fushime: GekihaEnshutsu.Fushime, keigen: boolean): bo
 	local token = fushimeToken
 	midashiFushime = fushime
 	task.delay(fushime.duration, function()
-		-- 消している間に打ち切っても、札には縮めない（出す秒数は終わった）
+		-- 消している間の打ち切りは数えない（出す秒数は終わった）
 		if token == fushimeToken then
 			midashiFushime = nil
 		end
@@ -892,7 +498,7 @@ local function showMidashi(fushime: GekihaEnshutsu.Fushime, keigen: boolean): bo
 end
 
 -- 出している節目の帯を打ち切った（自分の秘計の帯か拠点の制圧の払いか危機が始まった。DaiEnshutsuKanri。帯は SumiobiHyoji が
--- 短く薄く消す）。節目の文は端（連続撃破の札）に縮めて出す
+-- 短く薄く消す）。節目の文は出し直さない（端に縮めた節目は文を出さない。#354）。確認用に回数だけ数える
 local function uchikiriMidashi()
 	local g = gui
 	local fushime = midashiFushime
@@ -901,7 +507,6 @@ local function uchikiriMidashi()
 	if not g or not fushime then
 		return
 	end
-	showFushimeOnTag(fushime)
 	uchikiriKaisu += 1
 	g.frame:SetAttribute("UchikiriKaisu", uchikiriKaisu)
 end
@@ -978,7 +583,7 @@ local function record(flush: GekihaEnshutsu.Flush, katachi: GekihaEnshutsu.Katac
 	kasanKaisu += 1
 	frame:SetAttribute("KasanKaisu", kasanKaisu)
 	frame:SetAttribute("SaigoKasan", flush.kasan.count)
-	frame:SetAttribute("RenzokuDankai", flush.renzoku.dankai)
+	frame:SetAttribute("SaigoZansen", flush.kasan.zansen)
 	frame:SetAttribute("Keigen", keigen)
 	local fushime = flush.fushime
 	if fushime then
@@ -990,49 +595,30 @@ local function record(flush: GekihaEnshutsu.Flush, katachi: GekihaEnshutsu.Katac
 	end
 end
 
--- 連続撃破が途切れる時刻に、途切れたかを確かめる（最後に頼んだ確かめだけを行う）
-local function scheduleExpire()
-	local deadline = GekihaEnshutsu.renzokuDeadline(state)
-	if not deadline then
-		return
-	end
-	expireToken += 1
-	local token = expireToken
-	task.delay(math.max(deadline - os.clock(), 0) + EXPIRE_SLACK, function()
-		if token == expireToken and GekihaEnshutsu.expire(state, os.clock()) then
-			endRenzoku()
-		end
-	end)
-end
-
 -- 窓を閉じた飾りを出す
 local function play(flush: GekihaEnshutsu.Flush)
 	local keigen = isKeigen()
 	local kasan = flush.kasan
-	local renzoku = flush.renzoku
 	if not keigen then
 		punch(kasan.punch, kasan.landing)
 		pulseHikari(if kasan.matome then HIKARI_MATOME else HIKARI_SINGLE, kasan.landing)
-		-- 斬線は段階の数だけ（段階の手前と1段階は1本）。2段階から数字の残像を添える
-		for index = 1, math.min(math.max(renzoku.dankai, 1), #ZAN_ANGLES) do
+		-- 斬線の本数と数字の残像は、この 1 回の加算の体数で決まる（GekihaEnshutsu.zansenOf。#354）
+		for index = 1, math.min(kasan.zansen, #ZAN_ANGLES) do
 			slash(ZAN_ANGLES[index], ZAN_COLOR, ZAN_THICKNESS, (index - 1) * 0.04)
 		end
-		if renzoku.dankai >= 2 then
+		if kasan.zanzo then
 			zanzoNumber(0.02)
 		end
 	end
 	if kasan.matome then
 		showKasan(kasan.count, kasan.landing, keigen)
 	end
-	if renzoku.dankai >= 1 then
-		showRenzoku(renzoku.count, renzoku.dankai, renzoku.agatta)
-	end
 	local fushime = flush.fushime
 	local katachi: GekihaEnshutsu.Katachi? = nil
 	local kiki: boolean? = nil
 	if fushime then
 		-- 大演出は同時に1件。危機（残り時間の赤・体力の危険・孤立などの出来事）と、自分の秘計の帯の間と、帯を置けない画面では
-		-- 端に縮める
+		-- 端に縮める（文は出さず、下の数字の飾りだけ。#354）
 		kiki = DaiEnshutsuKanri.isKiki()
 		local okiba = SumiobiHyoji.okibaOf("Fushime", fushime.kaku)
 		katachi = GekihaEnshutsu.katachiOf(DaiEnshutsuKanri.katachiOf("Fushime") == "Hashi", okiba ~= nil)
@@ -1042,10 +628,7 @@ local function play(flush: GekihaEnshutsu.Flush)
 			if not showMidashi(fushime, keigen) then
 				katachi = "Hashi"
 				DaiEnshutsuKanri.owaru("Fushime")
-				showFushimeOnTag(fushime)
 			end
-		else
-			showFushimeOnTag(fushime)
 		end
 		if not keigen then
 			-- 数字を節目の倍率で広げ、端に縮めたときは金の斬線を2本引く。1000ごとは数字の残像も出す
@@ -1063,11 +646,10 @@ local function play(flush: GekihaEnshutsu.Flush)
 	end
 	narasu(flush)
 	record(flush, katachi, keigen, kiki)
-	scheduleExpire()
 end
 
--- 出している飾りと音をすべて止める（戦闘の外に出たとき、配置や軽減を切り替えたとき）。まとめている途中の加算と
--- 連続撃破の数え方（GekihaEnshutsu の状態）はそのままにし、次の飾りから出し直す。節目の歓声は KankiKanri の音なので
+-- 出している飾りと音をすべて止める（戦闘の外に出たとき、配置や軽減を切り替えたとき）。まとめている途中の加算
+-- （GekihaEnshutsu の状態）はそのままにし、次の飾りから出し直す。節目の歓声は KankiKanri の音なので
 -- ここでは止めない（配置や軽減の切り替えでは鳴らし切り、戦闘の外に出たときは refreshActive が止める）
 local function stopAll()
 	local g = gui
@@ -1075,24 +657,14 @@ local function stopAll()
 		return
 	end
 	fushimeToken += 1
-	renzokuToken += 1
-	renzokuKazariToken += 1
-	tagFushimeToken += 1
 	punchToken += 1
 	hikariToken += 1
 	cancel(punchTweens)
 	cancel(hikariTweens)
-	cancel(renzokuTweens)
-	cancel(renzokuKazariTweens)
 	DaiEnshutsuKanri.owaru("Fushime")
 	SumiobiHyoji.tomeru("Fushime")
 	g.countScale.Scale = 1
 	g.hikari.BackgroundTransparency = 1
-	g.renzokuObi.Size = UDim2.fromScale(1, 1)
-	g.renzokuShu.Visible = false
-	for _, dot in g.renzokuShibuki do
-		dot.Visible = false
-	end
 	for _, kasan in g.kasan do
 		cancel(kasan.tweens)
 		kasan.token += 1
@@ -1106,30 +678,17 @@ local function stopAll()
 		soshoku.frame.Visible = false
 		soshoku.zanzo.Visible = false
 	end
-	g.renzoku.Visible = false
-	if fudaOkiba == "Shirase" and shiraseWaku then
-		shiraseWaku.kesu(false)
-	end
-	fudaOkiba = nil
 	midashiFushime = nil
-	renzokuCount = nil
-	renzokuDankai = 0
-	renzokuFushime = false
 	for _, slot in otoSlots do
 		slot.sound:Stop()
 	end
 end
 
--- 撃破数が変わった。数字はすぐ変え、増えた分は窓にまとめて、窓を閉じる時刻に飾りを出す。続いていた連続撃破が途切れたら
--- （同期の印が変わらない減少と、途切れたかの確かめより先に届いた窓の後の撃破）、札を静かに消す
+-- 撃破数が変わった。数字はすぐ変え、増えた分は窓にまとめて、窓を閉じる時刻に飾りを出す
 local function onGekihasu()
 	local raw = player:GetAttribute("Gekihasu")
 	setCount(raw)
-	local closesAt, kireta =
-		GekihaEnshutsu.observe(state, raw, os.clock(), player:GetAttribute(GekihaEnshutsu.SYNC_ATTRIBUTE))
-	if kireta then
-		endRenzoku()
-	end
+	local closesAt = GekihaEnshutsu.observe(state, raw, os.clock(), player:GetAttribute(GekihaEnshutsu.SYNC_ATTRIBUTE))
 	if not closesAt then
 		return
 	end
@@ -1152,29 +711,14 @@ local function onSync()
 	local raw = player:GetAttribute("Gekihasu")
 	setCount(raw)
 	GekihaEnshutsu.sync(state, raw)
-	endRenzoku()
 end
 
--- タッチの配置が変わった。枠の中の並びと置き場所を決め直し、出している飾りは止める
+-- タッチの配置が変わった。枠の中の並びを決め直し、出している飾りは止める
 local function applyTouchLayout(layout: Ui.TouchLayout)
 	touchActive = layout.active
 	touchScale = layout.scale
 	stopAll()
 	layoutFrame()
-	refreshBasho()
-end
-
--- 安全な範囲・スマホの小さい画面か・タブレットかが変わった（Ui.setSumaho は onSafeAreaChanged で知らせる）。置き場所を決め直し、
--- スマホの小さい画面になっていたら、出している連続撃破の数をすぐ消す（節目の文を出している間は節目の後。スマホでなく
--- なったときは何も出さず、次の飾りから今までどおり出す）
-local function onSafeArea()
-	refreshBasho()
-	if gui and not renzokuFushime then
-		local fuda: GekihaEnshutsu.Fuda = { renzoku = renzokuCount or 0, dankai = renzokuDankai }
-		if not GekihaEnshutsu.fudaDasuOf(fuda, Ui.isSumaho()) then
-			kakusuRenzoku()
-		end
-	end
 end
 
 -- 飾ってよいかを決め直す（戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間）。外れたら飾りを止め、
@@ -1236,32 +780,6 @@ function GekihaHyoji.isKeigen(): boolean
 	return isKeigen()
 end
 
--- 札の文字の色（GekihaEnshutsu.fudaIroOf の段階の色）。知らせの並びの先頭の枠も同じ色で出す
-function GekihaHyoji.renzokuIroOf(iro: GekihaEnshutsu.RenzokuIro): Color3
-	return RENZOKU_IRO[iro]
-end
-
--- 撃破の表示の札を置けない画面で、札の代わりに使う知らせの並びの先頭の枠を渡す（HikeiNoticeController.start）
-function GekihaHyoji.setShiraseWaku(shirase: ShiraseWaku)
-	shiraseWaku = shirase
-end
-
--- 金の飛沫の小さい菱形1つ（入力は受け取らない）
-local function buildShibuki(index: number, zIndex: number): Frame
-	return Ui.create("Frame", {
-		Name = `Shibuki{index}`,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromOffset(SHIBUKI_SIZE, SHIBUKI_SIZE),
-		Rotation = 45,
-		BackgroundColor3 = HudIsho.Color.Kin,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ZIndex = zIndex,
-		Visible = false,
-		Active = false,
-	})
-end
-
 -- 「+N」1つを作る
 local function buildKasan(index: number): Kasan
 	local label = Ui.text({
@@ -1310,10 +828,9 @@ local function buildSoshoku(index: number): Soshoku
 	return { frame = frame, zanzo = zanzo, tweens = {}, token = 0, busyUntil = 0 }
 end
 
--- 撃破の表示の枠（Gekihasu）と、連続撃破の札を置く画面全体の層（GekihaEnshutsu）を作る。HUDController が HUD の
--- ScreenGui に入れる。置き場所は HUDController（Ui.fitTouchLayout。PC は TouchLayout.pcGekihasuOf、タッチの配置は
--- TouchLayout.touchGekihasuOf）
-function GekihaHyoji.build(): (Frame, Frame)
+-- 撃破の表示の枠（Gekihasu）を作る。HUDController が HUD の ScreenGui に入れる。置き場所は HUDController
+-- （Ui.fitTouchLayout。PC は TouchLayout.pcGekihasuOf、タッチの配置は TouchLayout.touchGekihasuOf）
+function GekihaHyoji.build(): Frame
 	-- 数字は斜めの太字と傾きで大きく見せ、右寄せにする（位置と大きさは layoutFrame）
 	local count = Ui.text({
 		Name = "Count",
@@ -1401,78 +918,6 @@ function GekihaHyoji.build(): (Frame, Frame)
 		Active = false,
 	}, children)
 
-	-- 連続撃破の札。暗い帯に、小さい「連続撃破」の見出しと大きい数（資料の A の大量撃破）、下に窓の残りの金の細線。帯は右端を
-	-- 要にして、段階が上がると右から左へ伸びる（墨の払い）。10 体からの短い朱の斬線と、20 体からの金の飛沫を作り置く
-	local renzokuMidashi = Ui.text({
-		Name = "Midashi",
-		Font = Ui.Font.Bold,
-		TextSize = GekihaEnshutsu.RENZOKU_MIDASHI_SIZE,
-		TextColor3 = HudIsho.Color.Kinzoku,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextYAlignment = Enum.TextYAlignment.Bottom,
-		ZIndex = 3,
-		Active = false,
-	})
-	local renzokuMidashiStroke = HudIsho.rinkaku(renzokuMidashi, 1.5)
-	local renzokuSuuji = Ui.text({
-		Name = "Suuji",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Font = Ui.Font.Heavy,
-		TextSize = GekihaEnshutsu.RENZOKU_SUUJI_SIZES[1],
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextYAlignment = Enum.TextYAlignment.Bottom,
-		ZIndex = 3,
-		Active = false,
-	})
-	local renzokuSuujiStroke = HudIsho.rinkaku(renzokuSuuji, 1.5)
-	local renzokuSuujiPop: UIScale = Ui.create("UIScale", { Name = "Pop", Parent = renzokuSuuji })
-	local renzokuObi = HudIsho.obi({
-		Name = "Obi",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = 1,
-	}, RENZOKU_OBI_TRANSPARENCY, "Left")
-	-- 窓の残りの細線（右端を要にして左へ縮める。左へ薄れる金）
-	local renzokuNokori = HudIsho.kirikomi({
-		Name = "Nokori",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Size = UDim2.fromOffset(0, GekihaEnshutsu.RENZOKU_NOKORI_THICKNESS),
-		ZIndex = 2,
-		Visible = false,
-	}, HudIsho.Color.Kin, 0, "Left")
-	local renzokuShu = HudIsho.kirikomi({
-		Name = "Shu",
-		Position = UDim2.fromOffset(GekihaEnshutsu.RENZOKU_WIDTH * 0.32, GekihaEnshutsu.RENZOKU_HEIGHT / 2),
-		Size = UDim2.fromOffset(0, SHU_THICKNESS),
-		ZIndex = 4,
-		Visible = false,
-	}, HudIsho.Color.Shu, SHU_ANGLE, "None")
-	local renzokuScale: UIScale = Ui.create("UIScale", { Name = "Scale" })
-	local renzokuChildren: { Instance } =
-		{ renzokuScale, renzokuObi, renzokuNokori, renzokuMidashi, renzokuSuuji, renzokuShu }
-	local renzokuShibuki: { Frame } = {}
-	for index = 1, 3 do
-		local dot = buildShibuki(index, 4)
-		table.insert(renzokuShibuki, dot)
-		table.insert(renzokuChildren, dot)
-	end
-	local renzoku: Frame = Ui.create("Frame", {
-		Name = "Renzoku",
-		Size = UDim2.fromOffset(GekihaEnshutsu.RENZOKU_WIDTH, GekihaEnshutsu.RENZOKU_HEIGHT),
-		BackgroundTransparency = 1,
-		Visible = false,
-		Active = false,
-	}, renzokuChildren)
-
-	local overlay: Frame = Ui.create("Frame", {
-		Name = "GekihaEnshutsu",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		ZIndex = 5,
-		Active = false,
-	}, { renzoku })
-
 	gui = {
 		frame = frame,
 		count = count,
@@ -1484,21 +929,9 @@ function GekihaHyoji.build(): (Frame, Frame)
 		hikari = hikari,
 		kasan = kasanList,
 		soshoku = soshokuList,
-		overlay = overlay,
-		renzoku = renzoku,
-		renzokuScale = renzokuScale,
-		renzokuObi = renzokuObi,
-		renzokuMidashi = renzokuMidashi,
-		renzokuMidashiStroke = renzokuMidashiStroke,
-		renzokuSuuji = renzokuSuuji,
-		renzokuSuujiStroke = renzokuSuujiStroke,
-		renzokuSuujiPop = renzokuSuujiPop,
-		renzokuNokori = renzokuNokori,
-		renzokuShu = renzokuShu,
-		renzokuShibuki = renzokuShibuki,
 	}
 	layoutFrame()
-	return frame, overlay
+	return frame
 end
 
 -- 撃破数と配置の変化を購読して始める。isEventVisible は HUD を出しているか（イベントシーンの再生中でないか）
@@ -1514,7 +947,6 @@ function GekihaHyoji.start(isEventVisible: () -> boolean)
 	end
 	player:GetAttributeChangedSignal("Gekihasu"):Connect(onGekihasu)
 	player:GetAttributeChangedSignal(GekihaEnshutsu.SYNC_ATTRIBUTE):Connect(onSync)
-	player:GetAttributeChangedSignal(Hikei.MOCHIKOMI_ATTRIBUTE):Connect(refreshBasho)
 	-- 演出の軽減を切り替えたら、出している飾りを止める（次の飾りから切り替える）
 	player:GetAttributeChangedSignal(GekihaEnshutsu.KEIGEN_ATTRIBUTE):Connect(stopAll)
 	pcall(function()
@@ -1522,8 +954,8 @@ function GekihaHyoji.start(isEventVisible: () -> boolean)
 	end)
 	PartyClient.changed:Connect(GekihaHyoji.refreshActive)
 	Ui.onTouchLayoutChanged(applyTouchLayout)
-	Ui.onSafeAreaChanged(onSafeArea)
-	Ui.onTopbarChanged(refreshBasho)
+	Ui.onSafeAreaChanged(refreshWaku)
+	Ui.onTopbarChanged(refreshWaku)
 	-- 自分の秘計の帯か拠点の制圧の払いか危機が始まったら、出している節目の帯を打ち切る（大演出は同時に1件）
 	DaiEnshutsuKanri.onUchikiri("Fushime", uchikiriMidashi)
 	applyTouchLayout(Ui.touchLayout())

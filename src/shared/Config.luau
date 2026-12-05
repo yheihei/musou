@@ -2608,8 +2608,6 @@ export type GekihaEnshutsuSection = {
 	MatomeFull: number,
 	LandingMin: number,
 	LandingMax: number,
-	RenzokuWindow: number,
-	RenzokuDankai: { number },
 	FushimeInterval: number,
 	FushimeStrong: number,
 	FushimeMax: number,
@@ -2625,7 +2623,6 @@ export type GekihaEnshutsuSection = {
 	OtoMatome: number,
 	Oto: {
 		Matome: GekihaOto,
-		Dankai: { GekihaOto },
 		Fushime: { { GekihaOto } },
 	},
 }
@@ -11641,12 +11638,11 @@ local Config: Config = {
 		Matome = 0.08, -- 撃破数の増加を1つの加算の飾りにまとめる窓（秒）
 		Punch = 1.12, -- 1体の加算で数字を広げる倍率
 		MatomePunch = 1.25, -- 2体以上のまとまり（「+N」）で数字を広げる倍率の上限
-		MatomeFull = 10, -- まとまりの倍率と着地までの秒数が上限になる体数（2体からこの体数まで、1体の値から上限へ伸ばす）
+		-- まとまりの倍率と着地までの秒数が上限になる体数（2体からこの体数まで、1体の値から上限へ伸ばす）。1 回の加算が
+		-- この体数以上なら、数字の斬線を 3 本にして数字の残像を添える（#354。GekihaEnshutsu.zansenOf）
+		MatomeFull = 10,
 		LandingMin = 0.25, -- 1体の加算で、広げた数字が元の大きさへ着地するまでの秒数
 		LandingMax = 0.45, -- まとまりの着地までの秒数の上限
-		-- 連続撃破（表示だけの勢い）。最後の本人の撃破からこの秒数の内の撃破を続けて数え、途切れたら静かに消す
-		RenzokuWindow = 3,
-		RenzokuDankai = { 3, 10, 20 }, -- 連続撃破の段階の区切り（体数）。越えるたびに斬線・残像・音を強める
 		FushimeInterval = 100, -- 節目の間隔（撃破数）。短い大見出しを出す
 		FushimeStrong = 500, -- この数ごとの節目は強めに出す
 		FushimeMax = 1000, -- この数ごとの節目は最大（千人撃破）で出す
@@ -11664,17 +11660,13 @@ local Config: Config = {
 		SoshokuMax = 8,
 		OtoInterval = 0.12, -- 撃破の音（節目を除く）を続けて鳴らす最短の間隔（秒）
 		OtoMax = 2, -- 同時に鳴らす撃破の音の数。節目の音は、鳴っているほかの撃破の音を止めて鳴らす
-		OtoMatome = 3, -- この体数以上のまとまりで音を鳴らす（1〜2体は命中の音に任せる）
+		-- この体数以上のまとまりで音を鳴らす（1〜2体は命中の音に任せる）。1 回の加算がこの体数以上なら、数字の斬線を
+		-- 2 本にする（#354。1〜2 体は 1 本）
+		OtoMatome = 3,
 		-- 撃破の音（本人にだけ鳴らす）。新しい素材は足さず、Sounds.luau に登録済みの短い打楽器（画面の決定と取り消しの音）を
 		-- 速さを変えて使う。まだ誰も聞いていない仮の割り当て
 		Oto = {
 			Matome = { Sound = "Cancel", Speed = 1.15, Volume = 0.3 },
-			-- 連続撃破の段階を越えたとき（段階ごと。上の段階ほど高い音）
-			Dankai = {
-				{ Sound = "Cancel", Speed = 1, Volume = 0.35 },
-				{ Sound = "Cancel", Speed = 1.15, Volume = 0.4 },
-				{ Sound = "Cancel", Speed = 1.3, Volume = 0.45 },
-			},
 			-- 節目（100ごと・500ごと・1000ごと）。1件に OtoMax 音まで重ねる。歓声の素材（Kanki 節の Id）が無い間と、まだ読み込めて
 			-- いない間だけ鳴らす（読み込めたら Kanki 節の Fushime の歓声に替える。#182 の PM判断 2026-10-31 09:24）
 			Fushime = {

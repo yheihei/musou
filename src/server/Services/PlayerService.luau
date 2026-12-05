@@ -571,7 +571,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"AddGekihasu",
 		"<プレイヤー名> <数>",
-		"撃破数を、敵を倒したときと同じ足し方（addGekihasu）で数だけ足す。HUD の撃破の演出（加算・連続撃破・節目）が出る",
+		"撃破数を、敵を倒したときと同じ足し方（addGekihasu）で数だけ足す。HUD の撃破の演出（加算・節目）が出る",
 		function(name, value)
 			local player = DebugCommand.findPlayer(name)
 			local count = math.floor(DebugCommand.toNumber(value, "数"))

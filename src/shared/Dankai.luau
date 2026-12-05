@@ -663,19 +663,24 @@ end
 -- 残して出している目標の枠を、今見せるか（#159 の PM判断 2026-11-19）。
 -- - タッチの配置でなければ、いつも見せる
 -- - スマホの小さい画面は、並びを 1 段で使う（会話の枠の下へ寄せた並びが 2 段になると、844×390 で 2 段目がガードのボタンに
---   掛かった。2026-11-18 の Studio）。ほかの知らせか撃破の札が見えている間は隠し、消えたら戻す
+--   掛かった。2026-11-18 の Studio）。ほかの知らせが見えている間は隠し、消えたら戻す
 -- - タブレットのタッチの配置は、残す枠ともう 1 段が操作ボタンに掛からずに入る（niDan。HikeiNoticeOrikaeshi.danAkiOf）なら
---   2 段で見せたままにする。入らない間は、ほかの知らせが見えている間だけ隠す。撃破の札では隠さない（札の側を出さない。
---   fudaNaraberuOf。連続撃破が続く間、今の目標が読めなくならないように）
--- shirase は並びに見えているほかの知らせの数（撃破の札を除く）、fuda は撃破の札が並びに見えているか
-function Dankai.nokoshiMieruOf(touch: boolean, sumaho: boolean, niDan: boolean, shirase: number, fuda: boolean): boolean
+--   2 段で見せたままにする。入らない間は、ほかの知らせが見えている間だけ隠す
+-- shirase は並びに見えているほかの知らせの数（nokoshiKazoeruOf で数える）
+function Dankai.nokoshiMieruOf(touch: boolean, sumaho: boolean, niDan: boolean, shirase: number): boolean
 	if not touch then
 		return true
 	end
 	if sumaho then
-		return shirase <= 0 and not fuda
+		return shirase <= 0
 	end
 	return niDan or shirase <= 0
+end
+
+-- 知らせの並びの枠を、見えているほかの知らせ（nokoshiMieruOf の shirase）に数えるか。保持している（見えていない）秘計の知らせ
+-- （hoji）、新しい知らせに表示枠をゆずって隠している枠（yuzuri）、残して出している目標の枠そのもの（nokoshi）は数えない
+function Dankai.nokoshiKazoeruOf(hoji: boolean, yuzuri: boolean, nokoshi: boolean): boolean
+	return not hoji and not yuzuri and not nokoshi
 end
 
 -- 残して出している目標の枠を、あと何秒見せておけるか（#201 の本人の依頼 2026-11-27。見せておく秒は Config.luau の Mokuhyo 節の
@@ -696,18 +701,11 @@ function Dankai.bunMisenaosuOf(kawatta: boolean, todoki: Todoki?): boolean
 end
 
 -- 残して出している目標の枠が、知らせの並びの 1 枠を今使っているか（#201）。nokoshiAri は今の段の文を覚えているか、jikanGire は
--- 時間で枠を消したか。時間で消した後は、段階の目標の無いステージと同じ扱いにする（出しておける件数を減らさず、撃破の札と
--- 退避の知らせをゆずらせない。shiraseJogenOf・fudaNaraberuOf・taihiYuzuruOf の nokoshiAri と、taihiMotsuOwariOf の waku に渡す）。
+-- 時間で枠を消したか。時間で消した後は、段階の目標の無いステージと同じ扱いにする（出しておける件数を減らさず、
+-- 退避の知らせをゆずらせない。shiraseJogenOf・taihiYuzuruOf の nokoshiAri と、taihiMotsuOwariOf の waku に渡す）。
 -- 退避の知らせを待つか（taihiMatsuOf）には渡さない（段の進みが 1 コマ遅れて届くと、消えていた枠が次のコマで出し直される）
 function Dankai.nokoshiWakuOf(nokoshiAri: boolean, jikanGire: boolean): boolean
 	return nokoshiAri and not jikanGire
-end
-
--- 撃破の札を、知らせの並びに出してよいか（#159 の PM判断 2026-11-19）。タブレットのタッチの配置で、目標を残して出していて、
--- 残す枠ともう 1 段が操作ボタンに掛からずに入らない間は出さない（狭いときは今の目標を先に残し、連続撃破の札を見送る）。
--- スマホの小さい画面と PC は今までどおり（スマホは連続撃破の札をもともと出さない。GekihaEnshutsu.fudaDasuOf）
-function Dankai.fudaNaraberuOf(touch: boolean, sumaho: boolean, niDan: boolean, nokoshiAri: boolean): boolean
-	return not (touch and not sumaho and nokoshiAri and not niDan)
 end
 
 -- 上忍の軍団の知らせ（GundanNotice の kind）が、新しい目標へゆずれる退避の知らせか（#159 の PM判断 2026-11-19 09:45）。

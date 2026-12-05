@@ -2147,7 +2147,7 @@ test(
 )
 
 test(
-	"目標の指示・撃破の札の枠と同居: 590x465 の会話中は、枠が並びに残ったまま失敗の知らせが候補 E へ出る。480x410 の会話なしは、枠があると失敗の知らせは枠の下で折り返して出て（今までどおり）、候補 F は使わない",
+	"目標の指示と同居: 590x465 の会話中は、枠が並びに残ったまま失敗の知らせが候補 E へ出る。480x410 の会話なしは、枠があると失敗の知らせは枠の下で折り返して出て（今までどおり）、候補 F は使わない",
 	function()
 		local waku: HikeiNoticeOrikaeshi.HaichiKen = { hikei = false, takasa = HikeiNoticeOrikaeshi.HEIGHT }
 		local b590 = bamenOf(590, 465, nil, nil, 4, 2)

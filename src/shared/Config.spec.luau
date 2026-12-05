@@ -3178,8 +3178,6 @@ local SNAPSHOT = {
 		MatomeFull = 10,
 		LandingMin = 0.25,
 		LandingMax = 0.45,
-		RenzokuWindow = 3,
-		RenzokuDankai = { 3, 10, 20 },
 		FushimeInterval = 100,
 		FushimeStrong = 500,
 		FushimeMax = 1000,
@@ -3195,11 +3193,6 @@ local SNAPSHOT = {
 		OtoMatome = 3,
 		Oto = {
 			Matome = { Sound = "Cancel", Speed = 1.15, Volume = 0.3 },
-			Dankai = {
-				{ Sound = "Cancel", Speed = 1, Volume = 0.35 },
-				{ Sound = "Cancel", Speed = 1.15, Volume = 0.4 },
-				{ Sound = "Cancel", Speed = 1.3, Volume = 0.45 },
-			},
 			Fushime = {
 				{ { Sound = "Confirm", Speed = 1, Volume = 0.5 } },
 				{

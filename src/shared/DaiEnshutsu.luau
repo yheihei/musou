@@ -15,7 +15,7 @@
 --   端に縮めるときは払いを出さず、知らせだけを出す。知らせを出している間の次の制圧は1件にまとめる（seiatsuTextOf）
 -- - 危機は、続く状態（自分の体力が KIKEN_TAIRYOKU 以下、残り時間の危険の赤）と、出来事（味方軍の拠点の孤立・味方部隊の苦戦・
 --   味方の上忍の一時退避・再出撃不可・撤退）の後の KikiTime + Kieru 秒
--- - 大演出を出すときに、それより上の大演出か危機があれば端に縮める（Hashi。節目の文は連続撃破の札に出し、秘計は使用済みの
+-- - 大演出を出すときに、それより上の大演出か危機があれば端に縮める（Hashi。節目は文を出さずに数字の飾りだけにし、秘計は使用済みの
 --   印だけを出す）。上の大演出を始めたら、出している下の大演出は打ち切って薄く消す（待たせて後から出さない）
 -- - 撃破数の実数・秘計の使用済みの印は、大演出の順番によらずすぐ出す（ここで決めるのは飾りだけ）
 -- - 遅れて効く秘計の実発火の帯（伏兵の奇襲・爆破罠の爆発。HikeiHakka。順番は自分の秘計）だけは、危機のうち味方部隊の苦戦
@@ -228,24 +228,6 @@ export type ShiraseShurui = "Kiki" | "Tsujo"
 -- 上忍の軍団の知らせ（Remotes.NotifyGundan）の、知らせの並びでの種類
 function DaiEnshutsu.shiraseShuruiOfGundan(kind: GundanNotice.Kind, gun: string, playerGun: string): ShiraseShurui
 	return if DaiEnshutsu.isKikiGundan(kind, gun, playerGun) then "Kiki" else "Tsujo"
-end
-
--- 撃破の札（連続撃破と、端に縮めた節目）を、知らせの並びの先頭の枠に一時に出してよいか（#182 の PM判断 2026-10-22 09:45。
--- 撃破の札を置けない狭い画面だけで使う。GekihaEnshutsu.fudaOkibaOf）。shirase は並びに出しているほかの知らせの種類、max は
--- 並びに積める数。危機の知らせが1件でもあれば出さず（危機を押し流さず、先頭も譲らない）、ほかの知らせで並びが埋まって
--- いれば出さない（撃破の札でほかの知らせを消さない）。ほかの知らせが来て埋まったら隠し、空いたらまた出す
-function DaiEnshutsu.gekihaWakuOf(shirase: { ShiraseShurui }, max: number): boolean
-	if #shirase >= max then
-		return false
-	end
-	return table.find(shirase, "Kiki") == nil
-end
-
--- 知らせの並びの枠を、撃破の札の空きの判定（gekihaWakuOf の shirase）に数えるか。保持している（見えていない）秘計の知らせ、
--- 撃破の札に先頭を譲っている枠、残して出している段階の目標の枠（#159）は数えない。残す枠の分は、並びに積める数の側で
--- 引いてある（Dankai.shiraseJogenOf）ので、ここでも数えると二重になる
-function DaiEnshutsu.gekihaKazoeruOf(hoji: boolean, yuzuri: boolean, nokoshi: boolean): boolean
-	return not hoji and not yuzuri and not nokoshi
 end
 
 -- 秘計の使用済みの一覧が mae から ima に変わったときに、新しく使った秘計（ima にあって mae に無い ID）。初めて読んだとき

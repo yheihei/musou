@@ -605,7 +605,7 @@ function Ui.setTablet(active: boolean)
 end
 
 -- 左下の HUD が上へ伸びている高さ（縮める前のピクセル）。再出撃の保護の表示を出している間だけ 0 より大きい（HUDController が決める）。
--- 左下の HUD の上に置く部品（撃破の表示の札の置き場所の判断）は、この高さを避ける（保護の表示に重ねない。戦闘中の台詞は
+-- 左下の HUD の上に置く部品（足元の会話の帯の置き場所の判断）は、この高さを避ける（保護の表示に重ねない。戦闘中の台詞は
 -- 2026-11-10 から画面の上部の会話の枠に出すので、この高さを読まない）
 local hudLift = 0
 local hudLiftChanged = Instance.new("BindableEvent")

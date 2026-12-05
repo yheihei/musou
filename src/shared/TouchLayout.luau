@@ -44,18 +44,18 @@
 --   出さない（読めない大きさまでは縮めない。一番小さいスマホでは台詞と重なるので出さない）。ボタンの配置は詳細で変えない
 -- - スマホの小さい画面（SmallScreen.isSumaho。タッチの端末で、安全な範囲の短い辺が 480 未満）では、詳細の2段を置ける場合も出さない
 --   （#119 の PM判断 2026-10-24 13:41。本人がスマホで、右上の武将の詳細が戦場を覆うと報告した。compute と pcButaiShosaiOf に
---   sumaho を渡す）。出さない詳細はほかの部品の置き場所の障害物にも空白にもしない（固定札と節目の大見出しは詳細の無い画面として
+--   sumaho を渡す）。出さない詳細はほかの部品の置き場所の障害物にも空白にもしない（固定札は詳細の無い画面として
 --   置く）。ただし固定札は、空いた場所を大きい札で埋めないよう、通常の固定札を試さずに省スペース版だけを置く（#119 の PM判断
 --   2026-10-24 15:45。PC の配置の pcKoteiFudaOf も同じ）。ボタン・台詞・秘計の知らせの配置は詳細で変えないので、そのまま。
 --   PC の詳細と固定札は今のまま
 -- - タブレット（SmallScreen.isTablet。タッチの端末で、スマホの小さい画面でない画面）でも、詳細の2段を置ける場合も出さない
 --   （#119 の PM判断 2026-10-31。本人がタブレットで、スマホと同じく右上の情報を出さないよう求めた。compute と pcButaiShosaiOf に
 --   tablet を渡す。ゲームパッドをつないで PC の配置になっても出さない）。スマホの小さい画面と違い、固定札は詳細を出す画面と
---   同じに置き（通常の固定札を先に試し、出さない詳細の範囲も避ける。消した詳細の空白を別の札で埋めない。pcKoteiFudaOf と
---   GekihaEnshutsu の PC の節目の大見出しにも tablet を渡さない）、ミニマップ・秘計の知らせ・ボタン・台詞もそのまま
+--   同じに置き（通常の固定札を先に試し、出さない詳細の範囲も避ける。消した詳細の空白を別の札で埋めない。pcKoteiFudaOf にも
+--   tablet を渡さない）、ミニマップ・秘計の知らせ・ボタン・台詞もそのまま
 -- - タッチの配置でない画面（PC）の詳細（pcButaiShosaiOf）も、ほかの PC の画面の部品（pcScreensOf）と重なるなら出さない。
 --   ミニマップの下に縮めずに置き、通常の2段が入らない窓（右下の秘計の枚を出していれば高さ 644 ピクセルより低い窓。出して
---   いなければ連続撃破の帯と重なる 582 より低い窓）では省スペースの2段にし、それも入らない高さの足りない窓（右下の秘計の
+--   いなければ撃破の表示と重なる高さより低い窓）では省スペースの2段にし、それも入らない高さの足りない窓（右下の秘計の
 --   枚を出していれば高さ 604 ピクセルより低い窓）では出さない（置けなければ隠す決まりを PC にも当てる。#119 の PM判断 10/19。
 --   ミニマップの部隊の状態の印は出したまま）。画面に使わなくなった右下の節目の大見出しの定位置は空けない（#182 の PM判断
 --   2026-10-28 09:45。前は通常の2段をその定位置も空けられる窓（秘計の枚を出していれば高さ 734 から）だけにしたので、今ある
@@ -225,13 +225,9 @@ local PC_SERIFU_BOTTOM = SCREEN_MARGIN + STATUS_HEIGHT + HudKankaku.TsumiSerifu
 local PC_HIKEI_WIDTH = 112 -- HUDController の HIKEI_WIDTH（右下の撃破数の上に、右寄せで並べる秘計の枚）
 local PC_HIKEI_HEIGHT = 58 -- HUDController の HIKEI_HEIGHT
 local PC_HIKEI_GAP = HudKankaku.Narabi -- 秘計の枚どうしの間（HUDController の HIKEI_GAP と同じ値）
--- 右下の撃破数の直上の連続撃破の帯の高さ（GekihaEnshutsu の RENZOKU_HEIGHT）と、帯の上と下の間（HudKankaku.TonariRenzoku）。
--- 帯は札を出していない間も空けておき、秘計の枚の並びはその上に積む（#182 の PM判断 10/21 20:52。右下の秘計→連続撃破→撃破の
--- 合計を近い一群にする）
-local PC_RENZOKU_HEIGHT = 28
-local PC_RENZOKU_GAP = HudKankaku.TonariRenzoku
--- 撃破数の枠と秘計の枚の並びの間（HUDController の HIKEI_ABOVE と同じ値。間に連続撃破の帯を挟む）
-local PC_HIKEI_ABOVE = PC_RENZOKU_GAP * 2 + PC_RENZOKU_HEIGHT
+-- 撃破数の枠と秘計の枚の並びの間（HUDController の HIKEI_ABOVE と同じ値。#182 の PM判断 10/21 20:52 の、右下の秘計→撃破の
+-- 合計の近い一群。#354 で間に挟んでいた帯を無くし、すぐ上に積む）。右上に置いた撃破数の枠とミニマップの間もこの値
+local PC_HIKEI_ABOVE = HudKankaku.TonariGekiha
 -- PC の撃破数の枠（GekihaEnshutsu の PC_WAKU_WIDTH・PC_WAKU_HEIGHT と同じ値）
 local PC_GEKIHASU_WIDTH = 280
 local PC_GEKIHASU_HEIGHT = 96
@@ -348,7 +344,7 @@ function TouchLayout.jumpOf(width: number, height: number): Rect
 end
 
 -- タッチの配置での撃破数（HUD）の範囲（設計の大きさ）。左上の、画面上部の戦況と同じ高さに置く。ほかの部品（秘計の枚・
--- 連続撃破の札・墨帯）はこの範囲を避ける。枠そのものの範囲と倍率は touchGekihasuOf
+-- 墨帯）はこの範囲を避ける。枠そのものの範囲と倍率は touchGekihasuOf
 function TouchLayout.gekihasuOf(params: Config.TouchControlsSection?): Rect
 	local p = params or Config.TouchControls
 	return rect(p.Margin, BATTLE_STATUS_TOP, GEKIHASU_WIDTH, GEKIHASU_HEIGHT)
@@ -485,7 +481,7 @@ function TouchLayout.touchGekihasuOf(params: Config.TouchControlsSection?): PcGe
 	}
 end
 
--- PC の撃破数を右上に置けないときの右下の枠の範囲（今までの大きさ。連続撃破の帯と秘計の枚はこの上に積む）
+-- PC の撃破数を右上に置けないときの右下の枠の範囲（今までの大きさ。秘計の枚はこのすぐ上に積む）
 local function pcGekihasuMigishita(width: number, height: number): Rect
 	return rect(
 		width - SCREEN_MARGIN - GEKIHASU_WIDTH,
@@ -502,8 +498,8 @@ function TouchLayout.pcGekihasuOf(width: number, height: number, topbar: Topbar?
 	local right = width - SCREEN_MARGIN
 	local available = right - ((width + BATTLE_STATUS_WIDTH) / 2 + PC_GEKIHASU_STATUS_GAP)
 	local y = PC_TOP_YOSE - bar.height
-	-- 枠の下に連続撃破の帯を置いても、ミニマップの上端との間をあけられる倍率まで（トップバーが低い環境で帯を掛けない）
-	local yukaScale = (MINIMAP_TOP - PC_RENZOKU_GAP * 2 - PC_RENZOKU_HEIGHT - y) / PC_GEKIHASU_HEIGHT
+	-- 枠の下端とミニマップの上端の間をあけられる倍率まで（トップバーが低い環境で枠をミニマップに掛けない）
+	local yukaScale = (MINIMAP_TOP - PC_HIKEI_ABOVE - y) / PC_GEKIHASU_HEIGHT
 	local scale = math.min(available / PC_GEKIHASU_WIDTH, yukaScale, 1)
 	local placedWidth = PC_GEKIHASU_WIDTH * scale
 	if scale < PC_GEKIHASU_SCALE_MIN or right > bar.right or right - placedWidth < bar.left then
@@ -517,28 +513,18 @@ function TouchLayout.pcGekihasuOf(width: number, height: number, topbar: Topbar?
 	}
 end
 
--- PC で撃破数を右上へ移した後の、右下の空いた場所（節目の大見出しの置き場所の基準。pcScreensOf の Gekihasu と同じ形）
-function TouchLayout.pcMigishitaOf(width: number, height: number): Rect
-	return pcGekihasuMigishita(width, height)
-end
-
 -- タッチの配置でない画面（PC）の、戦闘の画面の部品の範囲（安全な範囲のピクセル。縮めない）。hikeiCount は右下に出している
 -- 秘計の枚の数（持ち込みの数。0 なら並びを出さないので Hikei を入れない）。秘計の知らせは出ていないときも、出たときの範囲
--- （積める件数のすべて）を返す。撃破数の直下（右下に置く窓は直上）の連続撃破の帯（Renzoku）も、札を出していないときも空けた
--- 範囲を返す。再出撃の保護の間（最大3秒）に左下の HUD の上の台詞を上へ寄せる高さ（Ui.hudLift）は見ない。
+-- （積める件数のすべて）を返す。再出撃の保護の間（最大3秒）に左下の HUD の上の台詞を上へ寄せる高さ（Ui.hudLift）は見ない。
 -- topbar は Roblox のトップバーの実際の値（省くと PC_TOPBAR_HEIGHT の仮の値）
 function TouchLayout.pcScreensOf(width: number, height: number, hikeiCount: number, topbar: Topbar?): { [string]: Rect }
 	local status = rect(SCREEN_MARGIN, height - SCREEN_MARGIN - STATUS_HEIGHT, STATUS_WIDTH, STATUS_HEIGHT)
 	local pcGekihasu = TouchLayout.pcGekihasuOf(width, height, topbar)
 	local gekihasu = pcGekihasu.rect
-	local renzokuY = if pcGekihasu.migiue
-		then bottomOf(gekihasu) + PC_RENZOKU_GAP
-		else gekihasu.y - PC_RENZOKU_GAP - PC_RENZOKU_HEIGHT
 	local screens: { [string]: Rect } = {
 		Status = status,
 		Serifu = rect(SCREEN_MARGIN, height - PC_SERIFU_BOTTOM - PC_SERIFU_HEIGHT, PC_SERIFU_WIDTH, PC_SERIFU_HEIGHT),
 		Gekihasu = gekihasu,
-		Renzoku = rect(gekihasu.x, renzokuY, gekihasu.width, PC_RENZOKU_HEIGHT),
 		BattleStatus = rect(
 			(width - BATTLE_STATUS_WIDTH) / 2,
 			TouchLayout.pcJokyoYOf(width, topbar),
@@ -556,7 +542,7 @@ function TouchLayout.pcScreensOf(width: number, height: number, hikeiCount: numb
 	local count = math.clamp(math.floor(hikeiCount), 0, Hikei.MOCHIKOMI_MAX)
 	if count > 0 then
 		local rowWidth = count * PC_HIKEI_WIDTH + (count - 1) * PC_HIKEI_GAP
-		-- 撃破数を右上へ移した窓は画面の下の余白にそろえ、右下に置く窓は撃破の表示と連続撃破の帯の上に積む
+		-- 撃破数を右上へ移した窓は画面の下の余白にそろえ、右下に置く窓は撃破の表示のすぐ上に積む
 		screens.Hikei = rect(
 			width - SCREEN_MARGIN - rowWidth,
 			if pcGekihasu.migiue
@@ -1190,7 +1176,7 @@ end
 -- 同じ大きさでも、スマホの小さい画面かが変わると、詳細の2段を置くかと、中にいる拠点の固定札の置き場所と省スペース版かが
 -- 変わる。詳細の2段がどちらも無い画面（600x370 など）でも固定札は変わるので、固定札の範囲と形も比べる（#119。戦闘中に
 -- 窓口の SetSumaho を切り替えたとき、固定札を前の位置と形のまま残さない）。タブレットかが変わると秘計の枚の大きさも
--- 変わるので比べる（墨帯と連続撃破の札が避ける枚を、前の大きさのまま残さない。#119 の PM判断 2026-10-31）。操作ボタンの
+-- 変わるので比べる（墨帯が避ける枚を、前の大きさのまま残さない。#119 の PM判断 2026-10-31）。操作ボタンの
 -- まとまりも変わるので比べる（#144 の PM判断 2026-11-01 17:00）
 function TouchLayout.sameHaichi(previous: Layout?, placement: Layout): boolean
 	if previous == nil or previous.width ~= placement.width or previous.height ~= placement.height then

@@ -1175,7 +1175,7 @@ function HikeiNoticeOrikaeshi.fOf(input: FInput): Okiba
 	}
 end
 
--- 並びの中身の高さ（並びの単位）。takasa は出している知らせ1件ずつの高さ（消える途中の知らせ・撃破の札の枠・目標の指示も
+-- 並びの中身の高さ（並びの単位）。takasa は出している知らせ1件ずつの高さ（消える途中の知らせ・目標の指示も
 -- 入れる。保持している知らせは入れない）、aida は知らせどうしの間。1 件も無ければ 0
 function HikeiNoticeOrikaeshi.narabiTakasaOf(takasa: { number }, aida: number): number
 	local goukei = 0
@@ -1187,7 +1187,7 @@ end
 
 -- 並びの知らせ1件（上から。新しい順）
 export type HaichiKen = {
-	-- 秘計の知らせか（置き場所を選ぶ。ほかの知らせ・撃破の札の枠は並びの元の場所に元の高さのまま）
+	-- 秘計の知らせか（置き場所を選ぶ。ほかの知らせは並びの元の場所に元の高さのまま）
 	hikei: boolean,
 	-- 秘計の知らせでない枠の高さ（並びの単位。省くと HEIGHT）
 	takasa: number?,
@@ -1653,7 +1653,7 @@ function HikeiNoticeOrikaeshi.haichiOf(input: HaichiInput): HaichiKekka
 				elseif ueSumi then
 					fRiyu = "Sumi"
 				else
-					-- 並びに残る知らせ（撃破の札の枠・目標の指示・ほかの秘計の知らせ）も避ける
+					-- 並びに残る知らせ（目標の指示・ほかの秘計の知らせ）も避ける
 					local sakeru = table.clone(fSakeru)
 					local nokoriNaka, nokoriOshi = narabiOf(i)
 					if nokoriNaka > 0 then

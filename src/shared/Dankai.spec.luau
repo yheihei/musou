@@ -521,34 +521,57 @@ test(
 )
 
 test("残して出している目標の枠は、PC ではいつも見せる", function()
-	expect(Dankai.nokoshiMieruOf(false, false, true, 0, false)).toBe(true)
-	expect(Dankai.nokoshiMieruOf(false, false, true, 3, true)).toBe(true)
-	expect(Dankai.nokoshiMieruOf(false, false, false, 3, true)).toBe(true)
+	expect(Dankai.nokoshiMieruOf(false, false, true, 0)).toBe(true)
+	expect(Dankai.nokoshiMieruOf(false, false, true, 3)).toBe(true)
+	expect(Dankai.nokoshiMieruOf(false, false, false, 3)).toBe(true)
 end)
 
 test(
-	"残して出している目標の枠は、スマホの小さい画面ではほかの知らせか撃破の札が見えている間だけ隠す（並びを 1 段で使う。2 段が入る場面でも変えない）",
+	"残して出している目標の枠は、スマホの小さい画面ではほかの知らせが見えている間だけ隠す（並びを 1 段で使う。2 段が入る場面でも変えない）",
 	function()
 		for _, niDan in { true, false } do
-			expect(Dankai.nokoshiMieruOf(true, true, niDan, 0, false)).toBe(true)
-			expect(Dankai.nokoshiMieruOf(true, true, niDan, 1, false)).toBe(false)
-			expect(Dankai.nokoshiMieruOf(true, true, niDan, 0, true)).toBe(false)
-			expect(Dankai.nokoshiMieruOf(true, true, niDan, 2, true)).toBe(false)
+			expect(Dankai.nokoshiMieruOf(true, true, niDan, 0)).toBe(true)
+			expect(Dankai.nokoshiMieruOf(true, true, niDan, 1)).toBe(false)
+			expect(Dankai.nokoshiMieruOf(true, true, niDan, 2)).toBe(false)
 		end
 	end
 )
 
 test(
-	"残して出している目標の枠は、タブレットのタッチの配置では 2 段が入れば見せたままにし、入らない間はほかの知らせが見えている間だけ隠す（撃破の札では隠さない）",
+	"残して出している目標の枠は、タブレットのタッチの配置では 2 段が入れば見せたままにし、入らない間はほかの知らせが見えている間だけ隠す",
 	function()
-		-- 2 段が入る（1179×819 など）。知らせ・札と 2 段で並ぶ
-		expect(Dankai.nokoshiMieruOf(true, false, true, 0, false)).toBe(true)
-		expect(Dankai.nokoshiMieruOf(true, false, true, 1, false)).toBe(true)
-		expect(Dankai.nokoshiMieruOf(true, false, true, 0, true)).toBe(true)
-		-- 2 段が入らない（狭い画面で会話の枠の下へ寄った間）。知らせの間だけ隠す。札は並べないので（fudaNaraberuOf）、札では隠さない
-		expect(Dankai.nokoshiMieruOf(true, false, false, 0, false)).toBe(true)
-		expect(Dankai.nokoshiMieruOf(true, false, false, 1, false)).toBe(false)
-		expect(Dankai.nokoshiMieruOf(true, false, false, 0, true)).toBe(true)
+		-- 2 段が入る（1179×819 など）。知らせと 2 段で並ぶ
+		expect(Dankai.nokoshiMieruOf(true, false, true, 0)).toBe(true)
+		expect(Dankai.nokoshiMieruOf(true, false, true, 1)).toBe(true)
+		-- 2 段が入らない（狭い画面で会話の枠の下へ寄った間）。知らせの間だけ隠す
+		expect(Dankai.nokoshiMieruOf(true, false, false, 0)).toBe(true)
+		expect(Dankai.nokoshiMieruOf(true, false, false, 1)).toBe(false)
+	end
+)
+
+test(
+	"見えているほかの知らせには、保持している知らせ・表示枠をゆずって隠している枠・残して出している目標の枠そのものを数えない",
+	function()
+		expect(Dankai.nokoshiKazoeruOf(false, false, false)).toBe(true)
+		expect(Dankai.nokoshiKazoeruOf(true, false, false)).toBe(false)
+		expect(Dankai.nokoshiKazoeruOf(false, true, false)).toBe(false)
+		expect(Dankai.nokoshiKazoeruOf(false, false, true)).toBe(false)
+		-- 残す目標の枠だけが出ている間は、ほかの知らせ 0 件として見せる。見えている知らせが 1 件来たら、スマホでは隠す
+		local function kazu(waku: { { hoji: boolean, yuzuri: boolean, nokoshi: boolean } }): number
+			local n = 0
+			for _, w in waku do
+				if Dankai.nokoshiKazoeruOf(w.hoji, w.yuzuri, w.nokoshi) then
+					n += 1
+				end
+			end
+			return n
+		end
+		local nokoshi = { hoji = false, yuzuri = false, nokoshi = true }
+		local shirase = { hoji = false, yuzuri = false, nokoshi = false }
+		local hoji = { hoji = true, yuzuri = false, nokoshi = false }
+		expect(Dankai.nokoshiMieruOf(true, true, false, kazu({ nokoshi }))).toBe(true)
+		expect(Dankai.nokoshiMieruOf(true, true, false, kazu({ nokoshi, hoji }))).toBe(true)
+		expect(Dankai.nokoshiMieruOf(true, true, false, kazu({ nokoshi, shirase }))).toBe(false)
 	end
 )
 
@@ -603,41 +626,23 @@ test(
 		expect(Dankai.nokoshiWakuOf(true, true)).toBe(false)
 		expect(Dankai.nokoshiWakuOf(false, false)).toBe(false)
 		expect(Dankai.nokoshiWakuOf(false, true)).toBe(false)
-		-- 消えている間は、段階の目標の無いステージと同じに、件数を減らさず、札を見送らず、退避の知らせをゆずらせない
+		-- 消えている間は、段階の目標の無いステージと同じに、件数を減らさず、退避の知らせをゆずらせない
 		local kieta = Dankai.nokoshiWakuOf(true, true)
 		expect(Dankai.shiraseJogenOf(4, kieta)).toBe(4)
 		expect(Dankai.shiraseJogenOf(Config.TouchControls.HikeiNoticeMax, kieta)).toBe(
 			Config.TouchControls.HikeiNoticeMax
 		)
-		expect(Dankai.fudaNaraberuOf(true, false, false, kieta)).toBe(true)
 		expect(Dankai.taihiYuzuruOf(true, true, false, kieta, 1, true)).toBe(false)
 		expect(Dankai.taihiMotsuOf(true, true, false, kieta, 1, true)).toBe(false)
 		-- 見えている間は今までどおり
 		local deteiru = Dankai.nokoshiWakuOf(true, false)
 		expect(Dankai.shiraseJogenOf(4, deteiru)).toBe(3)
-		expect(Dankai.fudaNaraberuOf(true, false, false, deteiru)).toBe(false)
 		expect(Dankai.taihiYuzuruOf(true, true, false, deteiru, 1, true)).toBe(true)
 		-- 消えていても、今の段の文を覚えていれば、届いた今の段の指示は捨てない（音と丸い強調を出し、枠を見せ直す）
 		local ima = "奥御殿の咲耶を撃破し、令たちを救出せよ！"
 		expect(Dankai.todokiOf(true, ima, ima)).toBe("Oto")
 		-- 退避の知らせを待つかは、消えていても今の段の文があれば待つ（段の進みが後から届くと枠が出し直される）
 		expect(Dankai.taihiMatsuOf(true, true)).toBe(true)
-	end
-)
-
-test(
-	"撃破の札は、タブレットのタッチの配置で目標を残して出していて 2 段が入らない間だけ並びに出さない（スマホと PC と、残す枠の無いステージは今までどおり）",
-	function()
-		expect(Dankai.fudaNaraberuOf(true, false, false, true)).toBe(false)
-		expect(Dankai.fudaNaraberuOf(true, false, true, true)).toBe(true)
-		-- 残す枠の無いステージ（伊賀1・試験用ステージ）は、狭くても今までどおり出す
-		expect(Dankai.fudaNaraberuOf(true, false, false, false)).toBe(true)
-		-- スマホの小さい画面は今までどおり（連続撃破の札は GekihaEnshutsu.fudaDasuOf が出さない。節目の札の扱いは変えない）
-		expect(Dankai.fudaNaraberuOf(true, true, false, true)).toBe(true)
-		expect(Dankai.fudaNaraberuOf(true, true, true, true)).toBe(true)
-		-- PC
-		expect(Dankai.fudaNaraberuOf(false, false, false, true)).toBe(true)
-		expect(Dankai.fudaNaraberuOf(false, false, true, true)).toBe(true)
 	end
 )
 

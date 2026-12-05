@@ -12,7 +12,7 @@ local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
--- Studio の TextService に近い見積もり。全角は文字の大きさの 0.72 倍（a4c216c の Studio の値で「連続撃破」は 14 ピクセルで 40）、
+-- Studio の TextService に近い見積もり。全角は文字の大きさの 0.72 倍（a4c216c の Studio の値で全角 4 字の見出しは 14 ピクセルで 40）、
 -- 半角は 0.55 倍、空白は 0.28 倍（10/20 の Studio で「味方軍 耐久 30/30 孤立」は 14 ピクセルで 114、この見積もりでは約 121）
 local function chikai(text: string, size: number): number
 	local em = 0

@@ -58,7 +58,7 @@
 -- - 入力を受け取らない表示だけなので、出している間も操作はそのまま
 -- - 発動の知らせ（どちらの軍の秘計でも）には、秘計の発動の効果音（HikeiHatsudo）を添える（良報・悪報の音に替えない）。
 --   鳴らしたことを HokokuOtoKanri に知らせ、少しの間、良報・悪報の音を重ねない。秘計のほかの知らせ・拠点の制圧の知らせ
---   （制圧の音は、制圧の合図で HokokuOtoKanri が鳴らす）・撃破の札の枠には、ここでは音を足さない
+--   （制圧の音は、制圧の合図で HokokuOtoKanri が鳴らす）には、ここでは音を足さない
 -- - 足元の会話の帯の場所に積む画面（Ui.obiShiraseShita が nil でない。PC もタッチの配置も。#182 の PM判断 2026-11-28・
 --   2026-11-29 17:15。本人「下の真ん中中央に統一したい」「パソコンと同じ配置でいいからね」）では、並びは帯の場所に下から積む。
 --   タッチの配置でも、この間は PC と同じに扱う（このファイルはタッチの配置を Ui.shiraseTouchLayout、上部の会話の枠を
@@ -72,10 +72,10 @@
 --   操作ボタンは並びの下に置く（ReplicatedStorage.Shared.TouchLayout）
 -- - 並びの中身を会話の枠の下へ寄せるかは、出している件数と高さで決める（#144 の PM判断 2026-11-14 11:00 の 1。並びの枠 List は
 --   4 件ぶんの高さのままだが、1 件しか出していなければ 1 件ぶんの範囲が会話の枠に掛かるときだけ寄せる。消える途中の知らせ・
---   撃破の札の枠・目標の指示も数え、保持している知らせは数えない）
+--   目標の指示も数え、保持している知らせは数えない）
 -- - 秘計の知らせ（発動・打ち消し・期限切れ・失敗）の置き場所は、タッチの配置（スマホ・タブレットも）で、並びごとに次の順で
 --   決める（同じ PM判断の 2〜4。決まりは ReplicatedStorage.Shared.HikeiNoticeOrikaeshi の haichiOf）。上忍の軍団・士気・目標の
---   指示・拠点の制圧の知らせと撃破の札の枠は、並びの元の場所のまま（見出しを幅に合わせて縮める・飾りが幅で決まるため）
+--   指示・拠点の制圧の知らせは、並びの元の場所のまま（見出しを幅に合わせて縮める・飾りが幅で決まるため）
 --   1. Moto: 並びの元の場所（会話の枠の下へ寄せた後）に元の幅で出して、操作ボタンに掛からなければそのまま（今までと同じ）
 --   2. Ue: 掛かるなら、上部の戦況の帯の下・会話の枠の上（SenkyoShita。senkyoShitaOf）に、元の幅・元の字の大きさで全文が
 --      入ればそこ（別の枠 Betsu へ付け替える。1 件まで。上下は Config.luau の KaiwaWaku 節の Aida ずつあける）
@@ -174,20 +174,6 @@
 --   テストプレイでの確認用に、PlayerGui.HikeiNotice.List の Attribute に、出した制圧の回数（SeiatsuKaisu）・最後の添える文
 --   （SaigoSeiatsu）と出し方（SaigoSeiatsuKatachi。Midashi か Hashi）・その時の危機（SaigoSeiatsuKiki）・打ち切った飾りの回数
 --   （SeiatsuUchikiriKaisu）を書く
--- - 撃破の表示の連続撃破の札を置けない画面（タッチの配置の多く。GekihaEnshutsu.fudaOkibaOf）では、連続撃破と端に縮めた節目の文を、
---   並びの先頭の枠に一時に出す（#182 の PM判断 2026-10-22 09:45。GekihaHyoji.setShiraseWaku で渡す）。枠は1つを書き換えて使い
---   （知らせを積まない）、連続撃破が途切れたら静かに消す。危機の知らせ（自分の軍の上忍の一時退避・再出撃不可・撤退）が出ている
---   間と、ほかの知らせで並びが埋まっている間は出さない（DaiEnshutsu.gekihaWakuOf。撃破の札でほかの知らせを消さず、知らせが
---   来たら隠して、空いたら連続撃破が続いていればまた出す）。確認用に、List の Attribute に出した回数（GekihaWakuKaisu）・
---   最後の文（SaigoGekihaWaku）・今見えているか（GekihaWakuMieru）を書く。スマホの小さい画面（Ui.isSumaho）では連続撃破を
---   枠に出さず、端に縮めた節目の文だけを出す（#182 の PM判断 2026-11-15。GekihaEnshutsu.fudaDasuOf）
--- - 撃破の札の枠も、撃破の表示の札と同じく小さい「連続撃破」の見出し（Midashi）と段階ごとに大きくする数（Suuji）に分け、段階が
---   上がったら数だけを 1.5 倍から 0.25 秒で戻す（端に縮めた節目の文は少しだけ広げる。広げた数が枠からはみ出す倍率は下げる。
---   並びは GekihaEnshutsu.shiraseNarabiOf）。段階が上がったときは、撃破の表示の札の墨の払い・短い朱の斬線（10 体から）・金の飛沫
---   （20 体から）を枠の中に収めて出す（GekihaEnshutsu.shiraseKazariOf。枠は右上のミニマップの左で、画面の真ん中を占めず、
---   操作ボタンは枠を避けて置かれている）。演出の軽減の間は広げず、飾りも出さない。確認用に、List の Attribute に最後に広げた
---   倍率（GekihaWakuPop。広げなければ 1）・飾りを出した回数（GekihaWakuKazariKaisu）・最後の飾り（SaigoGekihaWakuKazari。
---   Harai・Shu・Shibuki を + でつなぐ）を書く
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -201,7 +187,6 @@ local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DaiEnshutsu = require(ReplicatedStorage.Shared.DaiEnshutsu)
-local GekihaEnshutsu = require(ReplicatedStorage.Shared.GekihaEnshutsu)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
@@ -266,11 +251,8 @@ local SHIBUKI_SIZE = 6
 local SHIBUKI_TIME = 0.35
 local SHIBUKI_MUKI = { Vector2.new(30, -14), Vector2.new(46, 4), Vector2.new(20, 18) }
 local UCHIKIRI_FADE = 0.15
--- 撃破の札の枠。並びの一番上に置く LayoutOrder（知らせの LayoutOrder より小さい）、静かに消す秒数（撃破の表示の札と同じ）
-local GEKIHA_ORDER = -2 ^ 30
 -- 残して出す目標の枠（#159）。作った順に関係なく、並びの一番下に置く LayoutOrder（知らせの LayoutOrder より大きい）
 local NOKOSHI_ORDER = 2 ^ 30
-local GEKIHA_FADE = 0.4
 
 -- 出している敵将の撃破の札（「〜を撃破！」）と、1 枚にまとめた中身（GundanNotice.UchitoriMatome）
 type UchitoriFuda = {
@@ -294,31 +276,6 @@ type Seiatsu = {
 	token: number,
 }
 
--- 撃破の札の枠（1つを書き換えて使う）。fuda は出す中身（出さないときは nil）
-type Gekiha = {
-	panel: Frame,
-	fuchi: UIStroke,
-	stripe: Frame,
-	-- 小さい「連続撃破」の見出しと、段階ごとに大きくする数（か端に縮めた節目の文）とその縁取り、数を広げる倍率
-	midashi: TextLabel,
-	midashiRinkaku: UIStroke,
-	suuji: TextLabel,
-	suujiRinkaku: UIStroke,
-	pop: UIScale,
-	-- 窓の残りの金の細線（連続撃破が途切れるまでに縮める）
-	nokori: Frame,
-	-- 段階が上がったときの飾り。墨の払い・短い朱の斬線・金の飛沫
-	harai: Frame,
-	shu: Frame,
-	shibuki: { Frame },
-	fuda: GekihaEnshutsu.Fuda?,
-	tweens: { Tween },
-	token: number,
-	-- 飾りの Tween と、出し直したら古い処理を捨てる番号（文を書き換えても飾りは止めない）
-	kazariTweens: { Tween },
-	kazariToken: number,
-}
-
 -- 最上位のローカルを減らすための表（#159 の PM判断 do 1）。Luau は 1 つの関数（ファイルの最上位も 1 つの関数）の
 -- ローカルが 200 を超えるとコンパイルできず、このファイルは 201 個目で落ちていた（tools/compile/src_compile.spec.luau が
 -- 確かめる）。確認用に数えるだけの回数は kaisu の欄に、呼ぶ場所が 1〜2 か所の関数は naibu の欄に置く（名前は元のまま）。
@@ -329,13 +286,8 @@ local naibu = {}
 local list: Frame
 -- 会話の枠を出している間に、並びの中身を下へ寄せる余白
 local oshiPad: UIPadding
--- 出している知らせ（新しい順）と、その種類（危機の知らせか）
+-- 出している知らせ（新しい順）
 local shown: { Frame } = {}
-local shuruiOf: { [Frame]: DaiEnshutsu.ShiraseShurui } = {}
-local gekiha: Gekiha
--- 撃破の札の枠に出した回数と、飾りを出した回数（確認用の Attribute に書く）
-kaisu.gekihaKaisu = 0
-kaisu.gekihaKazariKaisu = 0
 local order = 0
 local seiatsu: Seiatsu? = nil
 -- 並びにある制圧の知らせの枠と、その飾り（消し始めたものも。seiatsu は消し始めたら外れる）。戦闘の外に出たらまとめて消す
@@ -931,45 +883,11 @@ function naibu.niDanKimeru(): boolean
 	return kawatta
 end
 
--- 撃破の札の枠を出すか。中身があり、危機の知らせが無く、ほかの知らせで並びが埋まっていなければ出す（保持している秘計の
--- 知らせは見えていないので数えない。残して出している目標の枠も数えない。その分は maxNotices が上限から引いてあり、ここでも
--- 数えると二重になって、上限 1 件のタッチの配置では伊賀2の戦闘の間ずっと札が出なかった。#159）
-function naibu.gekihaMieruOf(): boolean
-	local shurui: { DaiEnshutsu.ShiraseShurui } = {}
-	local current = nokoshi
-	local nokoshiPanel = if current then current.panel else nil
-	for _, panel in shown do
-		local labels = orikaeshiOf[panel]
-		if
-			DaiEnshutsu.gekihaKazoeruOf(
-				labels ~= nil and labels.hoji == true,
-				yuzuriOf[panel] ~= nil,
-				panel == nokoshiPanel
-			)
-		then
-			table.insert(shurui, shuruiOf[panel] or "Tsujo")
-		end
-	end
-	local fuda = gekiha.fuda
-	-- スマホの小さい画面では、連続撃破の数を枠に出さない（端に縮めた節目の文は出す。GekihaEnshutsu.fudaDasuOf）
-	-- タブレットのタッチの配置で、目標を残して出していて 2 段が入らない間は、札を見送る（Dankai.fudaNaraberuOf。#159）。
-	-- 目標の枠を時間で消した後は見送らない（#201）
-	return fuda ~= nil
-		and GekihaEnshutsu.fudaDasuOf(fuda, Ui.isSumaho())
-		and Dankai.fudaNaraberuOf(
-			Ui.shiraseTouchLayout().active,
-			Ui.isSumaho(),
-			niDanAki,
-			Dankai.nokoshiWakuOf(current ~= nil, current ~= nil and current.gire)
-		)
-		and DaiEnshutsu.gekihaWakuOf(shurui, maxNotices())
-end
-
 -- taihiMachiMiru（下で入れる。出すと決めた知らせを、少し置いて確かめ直すのに使う。目標の枠を時間で消した時にも呼ぶ）
 local taihiMachiMiruAto: () -> ()
 
 -- 残して出している目標の枠を、今見せるか決め直す（Dankai.nokoshiMieruOf。#159）。スマホの小さい画面のタッチの配置では、ほかの
--- 知らせか撃破の札が見えている間は隠し（並びを 1 段で使う。2 段目が操作ボタンに掛からないように）、消えたら戻す。タブレットの
+-- 知らせが見えている間は隠し（並びを 1 段で使う。2 段目が操作ボタンに掛からないように）、消えたら戻す。タブレットの
 -- タッチの配置では、2 段が操作ボタンに掛からずに入る（niDanAki）なら見せたままにし、入らない間はほかの知らせが見えている間だけ
 -- 隠す（PM判断 2026-11-19）。隠しても枠は消さない（文と段の進みは今までどおり）。確認用に List の Attribute の NokoshiMieru に書く
 -- 見せておく秒（#201 の本人の依頼 2026-11-27）もここで数える。見え始めたら残りの秒で消す予約をし、隠れたら見えていた分を
@@ -988,7 +906,7 @@ local function nokoshiMieruKimeru()
 	for _, panel in shown do
 		local labels = orikaeshiOf[panel]
 		if
-			DaiEnshutsu.gekihaKazoeruOf(
+			Dankai.nokoshiKazoeruOf(
 				labels ~= nil and labels.hoji == true,
 				yuzuriOf[panel] ~= nil,
 				panel == current.panel
@@ -998,8 +916,7 @@ local function nokoshiMieruKimeru()
 		end
 		kiken = kiken or naibu.kikenChu(panel)
 	end
-	local mieru =
-		Dankai.nokoshiMieruOf(Ui.shiraseTouchLayout().active, Ui.isSumaho(), niDanAki, hoka, gekiha.panel.Visible)
+	local mieru = Dankai.nokoshiMieruOf(Ui.shiraseTouchLayout().active, Ui.isSumaho(), niDanAki, hoka)
 	-- 足元の帯は 1 本・1 つずつ（#182 の PM判断 2026-11-29）。帯を使う画面では、帯が空いていて待っている知らせが無い
 	-- ときだけ見せ始め、見せたら秒数まで隠さない（ObiKanri.nokoshiYoi。帯を使わない画面ではいつも true）
 	mieru = mieru and require(script.Parent.Parent.ObiKanri).nokoshiYoi(current.dete or current.gire, hoka, kiken)
@@ -2027,16 +1944,11 @@ function naibu.haichiIkkai(dashita: Frame?): boolean
 		end
 	end
 
-	-- gekihaAri は、撃破の札の枠を並びに数えるか。3 つ目は、固定札と同居させる比較用の配置で固定札を動かす先（実際の
+	-- 3 つ目は、固定札と同居させる比較用の配置で固定札を動かす先（実際の
 	-- ピクセル。動かさなければ nil）。4 つ目は、短い文なら置けると決めた本人の失敗の知らせ（切り替え HikeiNoticeShippaiTanbun。
 	-- 返した置き場所は短い文で決めてある。呼んだ側が、この結果を使うと決めてから文を替える）
-	local function kimeru(
-		gekihaAri: boolean
-	): ({ Frame }, HikeiNoticeOrikaeshi.HaichiKekka, TouchLayout.Rect?, { Frame })
+	local function kimeru(): ({ Frame }, HikeiNoticeOrikaeshi.HaichiKekka, TouchLayout.Rect?, { Frame })
 		local narabi: { Frame } = {}
-		if gekihaAri then
-			table.insert(narabi, gekiha.panel)
-		end
 		for _, panel in shown do
 			if (hyojiChu(panel) and not yuzuru[panel]) or kouho[panel] then
 				table.insert(narabi, panel)
@@ -2324,7 +2236,6 @@ function naibu.haichiIkkai(dashita: Frame?): boolean
 	for panel, labels in orikaeshiOf do
 		panelOf[labels.id] = panel
 	end
-	local gekihaAri = gekiha.panel.Visible
 	local narabi: { Frame }, kekka: HikeiNoticeOrikaeshi.HaichiKekka
 	local fudaIdo: TouchLayout.Rect? = nil
 	local tanbunKouho: { Frame } = {}
@@ -2343,33 +2254,7 @@ function naibu.haichiIkkai(dashita: Frame?): boolean
 				end
 			end
 		end
-		narabi, kekka, fudaIdo, tanbunKouho = kimeru(gekihaAri)
-		if gekihaAri and hojiKouho > 0 then
-			-- 撃破の札の枠は、秘計の知らせを保持している間だけ出ていることがある。枠が無ければ出せる知らせがあるなら、枠を隠して
-			-- 知らせを出す（撃破の札で知らせを止めない）
-			local deru = false
-			for i, panel in narabi do
-				local labels = orikaeshiOf[panel]
-				if labels and labels.hoji and kekka.ken[i].basho ~= "Hoji" then
-					deru = true
-				end
-			end
-			if not deru then
-				local nashiNarabi, nashiKekka, nashiFuda, nashiTanbun = kimeru(false)
-				for i, panel in nashiNarabi do
-					local labels = orikaeshiOf[panel]
-					if labels and labels.hoji and nashiKekka.ken[i].basho ~= "Hoji" then
-						deru = true
-					end
-				end
-				if deru then
-					gekihaAri = false
-					gekiha.panel.Visible = false
-					list:SetAttribute("GekihaWakuMieru", false)
-					narabi, kekka, fudaIdo, tanbunKouho = nashiNarabi, nashiKekka, nashiFuda, nashiTanbun
-				end
-			end
-		end
+		narabi, kekka, fudaIdo, tanbunKouho = kimeru()
 		local ochita = false
 		for i, panel in narabi do
 			local labels = orikaeshiOf[panel]
@@ -2563,14 +2448,12 @@ function naibu.haichiIkkai(dashita: Frame?): boolean
 		local hakariBotan = botan
 		if h.basho == "E" or h.basho == "F" then
 			-- 候補 E・F が実描画で避ける部品。操作ボタン・ほかの HUD・移動スティックを出す範囲（配置の計算値）と、見えている
-			-- ほかの知らせ・目標の指示・撃破の札の枠（実描画の範囲）
+			-- ほかの知らせ・目標の指示（実描画の範囲）
 			-- 固定札と同居させる比較用の配置で固定札を動かしたなら、動かした先の固定札を避ける（元の位置の固定札と比べると、
 			-- その跡に置いた知らせがいつも「掛かる」になって fNg が立つ。動かしていなければ今までと同じ表）
 			hakariBotan =
 				table.clone(if fudaIdo and eSakeru then HikeiNoticeFuda.hokaOf(eSakeru, fudaIdo) else eSakeru or {})
-			local hokaNoWaku = table.clone(shown)
-			table.insert(hokaNoWaku, gekiha.panel)
-			for _, each in hokaNoWaku do
+			for _, each in shown do
 				local eachLabels = orikaeshiOf[each]
 				if each ~= panel and each.Visible and not (eachLabels and not eachLabels.mieru) then
 					local p, z = each.AbsolutePosition, each.AbsoluteSize
@@ -2609,8 +2492,7 @@ function naibu.haichiIkkai(dashita: Frame?): boolean
 	return kawatta
 end
 
--- 並びの知らせの置き場所を決め直す。件数・会話の枠・入力の配置・並びの位置が変わるたびに呼ぶ。保持を始めた・出した知らせが
--- あれば、撃破の札の枠を出すかも決め直す
+-- 並びの知らせの置き場所を決め直す。件数・会話の枠・入力の配置・並びの位置が変わるたびに呼ぶ
 haichi = function(dashita: Frame?)
 	if haichiChu then
 		haichiMouIchido = true
@@ -2622,16 +2504,9 @@ haichi = function(dashita: Frame?)
 		local saki = dashita
 		for _ = 1, 8 do
 			haichiMouIchido = false
-			-- 2 段が入るかが変わったとき（会話の枠が出た・消えた、配置が変わった）も、撃破の札の枠を決め直す（#159）
-			local niDanKawatta = naibu.niDanKimeru()
-			if naibu.haichiIkkai(saki) or niDanKawatta then
-				local mieru = naibu.gekihaMieruOf()
-				if gekiha.panel.Visible ~= mieru then
-					gekiha.panel.Visible = mieru
-					list:SetAttribute("GekihaWakuMieru", mieru)
-					haichiMouIchido = true
-				end
-			end
+			-- 2 段が入るか（会話の枠が出た・消えた、配置が変わった）を確かめ直してから、置き場所を決める（#159）
+			naibu.niDanKimeru()
+			naibu.haichiIkkai(saki)
 			saki = nil
 			if not haichiMouIchido then
 				break
@@ -2645,15 +2520,6 @@ haichi = function(dashita: Frame?)
 	nokoshiMieruKimeru()
 	taihiYuzuriMiru()
 	taihiMachiMiru()
-end
-
--- 撃破の札の枠を出すか決め直す
-local function refreshGekiha()
-	naibu.niDanKimeru()
-	local mieru = naibu.gekihaMieruOf()
-	gekiha.panel.Visible = mieru
-	list:SetAttribute("GekihaWakuMieru", mieru)
-	haichi()
 end
 
 remove = function(panel: Frame)
@@ -2694,7 +2560,6 @@ remove = function(panel: Frame)
 	-- この知らせに表示枠をゆずって隠していた古い知らせは、見せ直す
 	yuzuriOf[panel] = nil
 	yuzuriModosu(panel)
-	shuruiOf[panel] = nil
 	orikaeshiOf[panel] = nil
 	seiatsuOf[panel] = nil
 	mokuhyoOf[panel] = nil
@@ -2702,7 +2567,7 @@ remove = function(panel: Frame)
 	mietaHani[panel] = nil
 	utsushiKesu(panel)
 	panel:Destroy()
-	refreshGekiha()
+	haichi()
 end
 
 -- 戦闘の出撃メンバーの間から外れた（決着・イベントシーン・帰還）。保持している秘計の知らせを捨てる（古い知らせを次の場面へ
@@ -2980,9 +2845,8 @@ local function applyLayout()
 			panel.Size = UDim2.fromOffset(width, HEIGHT)
 		end
 	end
-	gekiha.panel.Size = UDim2.fromOffset(width, HEIGHT)
 	afureWoKesu()
-	refreshGekiha()
+	haichi()
 	utsushiTomeru = false
 end
 
@@ -3023,8 +2887,8 @@ fadeOut = function(panel: Frame)
 end
 
 -- 知らせ1件を並びの一番上に出す。color は左端の帯の色（見出しは shippai でなければ白へ寄せた同じ色）、shippai は失敗の知らせか、
--- scaled は見出しを枠の幅に入らなければ縮めるか（上忍の軍団の知らせ。名前を切らない）、shurui は危機の知らせか（撃破の札の枠を
--- 出すかを決める）、mokuhyo は目標の指示か（件数に数えず、押し出さない）、hikei は秘計の知らせか（置き場所と表示枠は
+-- scaled は見出しを枠の幅に入らなければ縮めるか（上忍の軍団の知らせ。名前を切らない）、
+-- mokuhyo は目標の指示か（件数に数えず、押し出さない）、hikei は秘計の知らせか（置き場所と表示枠は
 -- haichi が決める）。枠と見出しと添える文を返す
 local function showPanel(
 	title: string,
@@ -3032,7 +2896,6 @@ local function showPanel(
 	color: Color3,
 	shippai: boolean,
 	scaled: boolean,
-	shurui: DaiEnshutsu.ShiraseShurui,
 	mokuhyo: boolean?,
 	hikei: boolean?,
 	-- 並びの一番下に置く（残して出す目標の枠。省くと一番上）
@@ -3093,14 +2956,13 @@ local function showPanel(
 	else
 		table.insert(shown, 1, panel)
 	end
-	shuruiOf[panel] = shurui
 	if mokuhyo then
 		mokuhyoOf[panel] = true
 	end
 	-- 秘計の知らせは、置き場所が決まるまで表示枠を使わない（show が続きを決める。読ませる時間は見せてから数える）
 	if not hikei then
 		afureWoKesu()
-		refreshGekiha()
+		haichi()
 		scheduleFade(panel)
 	end
 	return panel, titleLabel, detailLabel
@@ -3204,7 +3066,6 @@ local function show(notice: HikeiNotice.Notice)
 		color,
 		shippai,
 		false,
-		"Tsujo",
 		false,
 		true
 	)
@@ -3319,7 +3180,7 @@ function naibu.uchitoriMatomeru(notice: GundanNotice.Notice, byo: number?): bool
 end
 
 -- 上忍の軍団の知らせ（一時退避・再出撃・撤退・敵将の撃破）。帯は上忍の軍の色。自分の軍の上忍の一時退避・予備兵なし・撤退は
--- 危機の知らせ（撃破の札の枠より先にする）。添える文の無い知らせ（敵将の撃破）は、見出しを枠の高さの真ん中に置く。
+-- 危機の知らせ。添える文の無い知らせ（敵将の撃破）は、見出しを枠の高さの真ん中に置く。
 -- byo は出しておく秒数（戦闘の終わりに短く出す敵将の撃破。ObiKanri.owariByo。省くとふだんの秒数）。敵将の撃破の枠には
 -- Attribute の Uchitori を付ける（戦闘の終わりに、ObiKanri がこの枠だけを縮める・消す。start の setOwari）。
 -- 敵将の撃破は、出している札があればそれにまとめる（uchitoriMatomeru。待っていた撃破を一緒に取り出した時の 2 件目から）
@@ -3363,7 +3224,7 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 			end
 		end
 		local panel, title, detailLabel =
-			showPanel(GundanNotice.titleOf(notice), detail, Colors.Gun[notice.gun], false, true, shurui)
+			showPanel(GundanNotice.titleOf(notice), detail, Colors.Gun[notice.gun], false, true)
 		-- 出す途中の並べ直しが、待っていた別の知らせを出してこの枠を押し出していたら覚えない
 		if yuzureru and panel.Parent then
 			taihiOf[panel] = notice.name
@@ -3441,7 +3302,7 @@ end
 -- 途中で着いた将の鼓舞の士気の知らせ。帯は士気を上げた軍の色。添える文は無いので、見出しを枠の高さの真ん中に置く
 function naibu.showShiki(notice: ShikiNotice.Notice)
 	local text = ShikiNotice.titleOf(notice, PLAYER_GUN)
-	local _, title, detailLabel = showPanel(text, "", Colors.Gun[notice.gun], false, true, "Tsujo")
+	local _, title, detailLabel = showPanel(text, "", Colors.Gun[notice.gun], false, true)
 	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 	detailLabel.Visible = false
 	kaisu.shikiKaisu += 1
@@ -3450,12 +3311,12 @@ function naibu.showShiki(notice: ShikiNotice.Notice)
 end
 
 -- 味方軍の前線の拠点の危機の案内（#134 の PM判断 2026-11-15 11:45。文は ReplicatedStorage.Shared.KyotenKiki）。帯は自分の軍の色。
--- 危機の知らせ（撃破の札の枠より先にする）で、添える文は無いので、見出しを枠の高さの真ん中に置く
+-- 危機の知らせで、添える文は無いので、見出しを枠の高さの真ん中に置く
 -- names は危険な拠点の名前（まとめた案内は 2 つ以上。#134 の PM判断 2026-11-15 13:45 の比較案）
 -- 守る人物（付いてくる人物）の瀕死の札もここを通る（names は人物の表示名 1 つ）
 function naibu.showKyotenKiki(names: { string })
 	local text = KyotenKiki.matomeTitleOf(names)
-	local _, title, detailLabel = showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true, "Kiki")
+	local _, title, detailLabel = showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true)
 	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 	detailLabel.Visible = false
 	-- 札と同じ時に、悪報の太鼓をいかなるときも鳴らす（#236。回数は HokokuOtoKanri の Attribute の KikiKaisu）
@@ -3469,7 +3330,7 @@ end
 -- 出撃した軍の色。拠点の危機の案内と同じ危機の知らせで、添える文は無いので、見出しを枠の高さの真ん中に置く。札と同じ時に、
 -- 悪報の太鼓をいかなるときも鳴らす（#236 と同じ。待たされた時は札と同じ時に鳴る）
 function naibu.showRaishu(text: string, gun: Gun.Gun)
-	local _, title, detailLabel = showPanel(text, "", Colors.Gun[gun], false, true, "Kiki")
+	local _, title, detailLabel = showPanel(text, "", Colors.Gun[gun], false, true)
 	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 	detailLabel.Visible = false
 	HokokuOtoKanri.kiki()
@@ -3528,8 +3389,7 @@ local function nokoshiKimeru(todoki: Dankai.Todoki?)
 			if current and current.panel.Parent then
 				remove(current.panel)
 			end
-			local panel, title, detailLabel =
-				showPanel(text, "", MOKUHYO_COLOR, false, true, "Tsujo", true, false, true)
+			local panel, title, detailLabel = showPanel(text, "", MOKUHYO_COLOR, false, true, true, false, true)
 			panel:SetAttribute("KieruJikoku", nil)
 			panel:SetAttribute("Nokoshi", true)
 			title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
@@ -3546,8 +3406,8 @@ local function nokoshiKimeru(todoki: Dankai.Todoki?)
 			}
 			-- 残す枠の分、出しておける件数が1つ減る
 			afureWoKesu()
-			-- 残す枠ができたので、撃破の札の枠を決め直す（showPanel の中の決め直しは、残す枠を覚える前。#159）
-			refreshGekiha()
+			-- 残す枠ができたので、置き場所を決め直す（showPanel の中の決め直しは、残す枠を覚える前。#159）
+			haichi()
 		end
 	end
 	local ima = nokoshi
@@ -3587,7 +3447,7 @@ function naibu.showMokuhyo(taisho: string, text: string, serifuId: string?)
 	if todoki == "Oto" and nokoshi then
 		nokoshi.panel:SetAttribute("Mokuhyo", taisho)
 	else
-		local panel, title, detailLabel = showPanel(text, "", MOKUHYO_COLOR, false, true, "Tsujo", true)
+		local panel, title, detailLabel = showPanel(text, "", MOKUHYO_COLOR, false, true, true)
 		-- 目標の文は、ほかの知らせの秒数（Hikei 節の NoticeTime）でなく BunByo 秒で消す（段のあるステージと同じ秒数。#201）
 		scheduleFade(panel, Config.Mokuhyo.BunByo)
 		panel:SetAttribute("Mokuhyo", taisho)
@@ -3778,7 +3638,7 @@ function naibu.showSeiatsu(name: string)
 		haichi()
 		scheduleFade(entry.panel)
 	else
-		local panel, title, detail = showPanel("", "", Colors.Gun[PLAYER_GUN], false, false, "Tsujo")
+		local panel, title, detail = showPanel("", "", Colors.Gun[PLAYER_GUN], false, false)
 		entry = naibu.newSeiatsu(panel, title, detail)
 		table.insert(entry.names, name)
 		seiatsu = entry
@@ -3816,353 +3676,6 @@ function naibu.seiatsuKesu()
 		remove(entry.panel)
 	end
 	DaiEnshutsuKanri.owaru("Seiatsu")
-end
-
-local function gekihaTween(object: Instance, time: number, goals: { [string]: any }, style: Enum.EasingStyle?)
-	local tween = TweenService:Create(
-		object,
-		TweenInfo.new(time, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		goals
-	)
-	table.insert(gekiha.tweens, tween)
-	tween:Play()
-end
-
-function naibu.gekihaStop()
-	for _, tween in gekiha.tweens do
-		tween:Cancel()
-	end
-	table.clear(gekiha.tweens)
-	gekiha.token += 1
-end
-
--- 文の幅（並びの倍率で縮める前のピクセル）
-local function measure(text: string, size: number, font: Enum.Font): number
-	return TextService:GetTextSize(text, size, font, Vector2.new(4096, 4096)).X
-end
-
--- 撃破の札の枠の大きさ（並びの倍率で縮める前。左端の帯の幅も）
-function naibu.gekihaWakuOf(): GekihaEnshutsu.ShiraseWaku
-	return { width = noticeWidth(), height = HEIGHT, obi = STRIPE }
-end
-
-local function kazariTween(
-	object: Instance,
-	time: number,
-	goals: { [string]: any },
-	style: Enum.EasingStyle?,
-	direction: Enum.EasingDirection?
-)
-	local tween = TweenService:Create(
-		object,
-		TweenInfo.new(time, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out),
-		goals
-	)
-	table.insert(gekiha.kazariTweens, tween)
-	tween:Play()
-end
-
--- 撃破の札の枠の飾りを止めて隠す
-local function gekihaKazariStop()
-	for _, tween in gekiha.kazariTweens do
-		tween:Cancel()
-	end
-	table.clear(gekiha.kazariTweens)
-	gekiha.kazariToken += 1
-	gekiha.harai.Visible = false
-	gekiha.shu.Visible = false
-	for _, dot in gekiha.shibuki do
-		dot.Visible = false
-	end
-end
-
--- 段階が上がったときの撃破の札の枠の飾り（撃破の表示の札の飾り GekihaEnshutsu.renzokuMieOf を、枠の中に移した置き場所
--- kazari に出す）。墨の払いが右から左へ伸びて薄れ、10 体からは数を斜めに切る短い朱の斬線、20 体からは数の右から金の飛沫。
--- 置き場所が枠に収まらない斬線と飛沫は出さない
-function naibu.gekihaKazari(mie: GekihaEnshutsu.RenzokuMie, kazari: GekihaEnshutsu.ShiraseKazari)
-	gekihaKazariStop()
-	local token = gekiha.kazariToken
-	local function isCurrent(): boolean
-		return token == gekiha.kazariToken
-	end
-	local haraiTime = GekihaEnshutsu.RENZOKU_HARAI_TIME
-	local shuTime = GekihaEnshutsu.RENZOKU_SHU_TIME
-	local parts: { string } = {}
-	if mie.harai then
-		local r = kazari.harai
-		local harai = gekiha.harai
-		harai.Position = UDim2.fromOffset(r.x + r.width, r.y)
-		harai.Size = UDim2.fromOffset(0, r.height)
-		harai.BackgroundTransparency = 0
-		harai.Visible = true
-		kazariTween(
-			harai,
-			haraiTime,
-			{ Size = UDim2.fromOffset(r.width, r.height) },
-			Enum.EasingStyle.Quart,
-			Enum.EasingDirection.Out
-		)
-		task.delay(haraiTime, function()
-			if isCurrent() then
-				kazariTween(harai, shuTime, { BackgroundTransparency = 1 })
-			end
-		end)
-		task.delay(haraiTime + shuTime, function()
-			if isCurrent() then
-				harai.Visible = false
-			end
-		end)
-		table.insert(parts, "Harai")
-	end
-	local shuAt = kazari.shu
-	if mie.shuZan and shuAt then
-		local shu = gekiha.shu
-		shu.Position = UDim2.fromOffset(shuAt.x, shuAt.y)
-		shu.Size = UDim2.fromOffset(0, GekihaEnshutsu.RENZOKU_SHU_THICKNESS)
-		shu.BackgroundTransparency = 0
-		shu.Visible = true
-		task.delay(haraiTime / 2, function()
-			if not isCurrent() then
-				return
-			end
-			kazariTween(
-				shu,
-				0.07,
-				{ Size = UDim2.fromOffset(GekihaEnshutsu.RENZOKU_SHU_LENGTH, GekihaEnshutsu.RENZOKU_SHU_THICKNESS) }
-			)
-			kazariTween(shu, shuTime, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		end)
-		task.delay(haraiTime / 2 + shuTime, function()
-			if isCurrent() then
-				shu.Visible = false
-			end
-		end)
-		table.insert(parts, "Shu")
-	end
-	local origin = kazari.shibuki
-	if mie.kinShibuki and origin then
-		for index, dot in gekiha.shibuki do
-			local saki = kazari.shibukiSaki[index]
-			if not saki then
-				continue
-			end
-			dot.Position = UDim2.fromOffset(origin.x, origin.y)
-			dot.BackgroundTransparency = 1
-			dot.Visible = true
-			task.delay(haraiTime, function()
-				if not isCurrent() then
-					return
-				end
-				dot.BackgroundTransparency = 0
-				kazariTween(dot, SHIBUKI_TIME, {
-					Position = UDim2.fromOffset(saki.x, saki.y),
-					BackgroundTransparency = 1,
-				})
-			end)
-			task.delay(haraiTime + SHIBUKI_TIME, function()
-				if isCurrent() then
-					dot.Visible = false
-				end
-			end)
-		end
-		table.insert(parts, "Shibuki")
-	end
-	kaisu.gekihaKazariKaisu += 1
-	list:SetAttribute("GekihaWakuKazariKaisu", kaisu.gekihaKazariKaisu)
-	list:SetAttribute("SaigoGekihaWakuKazari", table.concat(parts, "+"))
-end
-
--- 撃破の札の枠に中身 fuda を出す（出している枠を書き換える）。撃破の表示の札と同じく、小さい金属の色の「連続撃破」の見出しと、
--- 段階ごとに大きくする数（GekihaEnshutsu.fudaMojiOf）を分けて置き（GekihaEnshutsu.shiraseNarabiOf）、端に縮めた節目は文だけに
--- する。pop（段階が上がったか節目。演出の軽減の間は来ない）なら数（か節目の文）だけを広げてから戻し、段階が上がったときは枠の
--- 中に飾りを出す。連続撃破は、途切れる時刻まで窓の残りの細線を縮める
-function naibu.gekihaDasu(fuda: GekihaEnshutsu.Fuda, pop: boolean)
-	naibu.gekihaStop()
-	gekiha.fuda = fuda
-	local text = GekihaEnshutsu.fudaTextOf(fuda)
-	local moji = GekihaEnshutsu.fudaMojiOf(fuda)
-	local midashiText = moji.midashi
-	local waku = naibu.gekihaWakuOf()
-	local narabi = GekihaEnshutsu.shiraseNarabiOf(
-		waku,
-		fuda,
-		measure(moji.suuji, moji.suujiSize, Ui.Font.Heavy),
-		if midashiText then measure(midashiText, GekihaEnshutsu.RENZOKU_MIDASHI_SIZE, Ui.Font.Bold) else nil
-	)
-	local suuji = narabi.suuji
-	gekiha.suuji.Text = moji.suuji
-	gekiha.suuji.TextSize = moji.suujiSize
-	gekiha.suuji.TextColor3 = GekihaHyoji.renzokuIroOf(moji.iro)
-	-- 数は下の真ん中を要にして広げる。箱は縮めて描く字の丸めの分だけ左右に広げる（GekihaEnshutsu.suujiHakoOf）
-	gekiha.suuji.Position = UDim2.fromOffset(suuji.x + suuji.width / 2, suuji.y + suuji.height)
-	gekiha.suuji.Size = UDim2.fromOffset(GekihaEnshutsu.suujiHakoOf(suuji, moji.suuji).width, suuji.height)
-	gekiha.suuji.TextTransparency = 0
-	gekiha.suujiRinkaku.Transparency = 0.05
-	local midashi = narabi.midashi
-	gekiha.midashi.Visible = midashi ~= nil
-	if midashi then
-		gekiha.midashi.Text = midashiText or ""
-		gekiha.midashi.Position = UDim2.fromOffset(midashi.x, midashi.y)
-		gekiha.midashi.Size = UDim2.fromOffset(midashi.width, midashi.height)
-	end
-	gekiha.midashi.TextTransparency = 0
-	gekiha.midashiRinkaku.Transparency = 0.05
-	local wariai = GekihaEnshutsu.nokoriOf(fuda.made, os.clock())
-	local nokoriLength = narabi.nokori.width
-	gekiha.nokori.Visible = fuda.fushime == nil and wariai > 0
-	gekiha.nokori.Size = UDim2.fromOffset(nokoriLength * wariai, GekihaEnshutsu.RENZOKU_NOKORI_THICKNESS)
-	gekiha.nokori.BackgroundTransparency = 0
-	if gekiha.nokori.Visible then
-		gekihaTween(
-			gekiha.nokori,
-			wariai * Config.GekihaEnshutsu.RenzokuWindow,
-			{ Size = UDim2.fromOffset(0, GekihaEnshutsu.RENZOKU_NOKORI_THICKNESS) },
-			Enum.EasingStyle.Linear
-		)
-	end
-	gekiha.panel.BackgroundTransparency = HudIsho.Shirase.Transparency
-	gekiha.fuchi.Transparency = 0.25
-	gekiha.stripe.BackgroundTransparency = 0
-	gekiha.pop.Scale = 1
-	refreshGekiha()
-	local popScale = 1
-	if pop and gekiha.panel.Visible then
-		-- 段階が上がったときは数だけを 1.5 倍から戻す（資料の A。見出しと枠は動かさない）。端に縮めた節目の文は少しだけ広げる
-		popScale = narabi.pop
-		gekiha.pop.Scale = popScale
-		gekihaTween(gekiha.pop, GekihaEnshutsu.RENZOKU_SUUJI_POP_TIME, { Scale = 1 }, Enum.EasingStyle.Cubic)
-		if fuda.fushime == nil then
-			naibu.gekihaKazari(GekihaEnshutsu.renzokuMieOf(fuda.dankai), GekihaEnshutsu.shiraseKazariOf(waku, narabi))
-		end
-	end
-	-- 出した回数は最後に書く（回数の変化を見張れば、ほかの Attribute はもう書けている）
-	list:SetAttribute("SaigoGekihaWaku", text)
-	list:SetAttribute("GekihaWakuPop", popScale)
-	kaisu.gekihaKaisu += 1
-	list:SetAttribute("GekihaWakuKaisu", kaisu.gekihaKaisu)
-end
-
--- 撃破の札の枠を消す。fade なら（見えていれば）静かに薄くして消す
-function naibu.gekihaKesu(fade: boolean)
-	naibu.gekihaStop()
-	if not (fade and gekiha.panel.Visible) then
-		gekihaKazariStop()
-		gekiha.fuda = nil
-		refreshGekiha()
-		return
-	end
-	local token = gekiha.token
-	gekihaTween(gekiha.midashi, GEKIHA_FADE, { TextTransparency = 1 })
-	gekihaTween(gekiha.midashiRinkaku, GEKIHA_FADE, { Transparency = 1 })
-	gekihaTween(gekiha.suuji, GEKIHA_FADE, { TextTransparency = 1 })
-	gekihaTween(gekiha.suujiRinkaku, GEKIHA_FADE, { Transparency = 1 })
-	gekihaTween(gekiha.panel, GEKIHA_FADE, { BackgroundTransparency = 1 })
-	gekihaTween(gekiha.fuchi, GEKIHA_FADE, { Transparency = 1 })
-	gekihaTween(gekiha.stripe, GEKIHA_FADE, { BackgroundTransparency = 1 })
-	gekihaTween(gekiha.nokori, GEKIHA_FADE, { BackgroundTransparency = 1 })
-	task.delay(GEKIHA_FADE, function()
-		if token == gekiha.token then
-			gekihaKazariStop()
-			gekiha.fuda = nil
-			refreshGekiha()
-		end
-	end)
-end
-
--- 撃破の札の枠を作る。知らせと同じ枠（HudIsho.shirase）で、左端の帯は琥珀（撃破の光の色）、中に小さい見出しと大きい数を
--- 置き（位置と大きさは gekihaDasu が決める）、下の縁の上に窓の残りの金の細線を引く。段階が上がったときの墨の払い（文字の下）・
--- 短い朱の斬線と金の飛沫（文字の上）を作り置く。並びの一番上に置き、出さない間は隠す（UIListLayout は隠した枠を並べない）
-function naibu.buildGekiha(): Gekiha
-	local stripe: Frame = Ui.create("Frame", {
-		Name = "Stripe",
-		Size = UDim2.new(0, STRIPE, 1, 0),
-		BackgroundColor3 = HudIsho.Color.Kohaku,
-		BorderSizePixel = 0,
-	})
-	local midashi = Ui.text({
-		Name = "Midashi",
-		Font = Ui.Font.Bold,
-		TextSize = GekihaEnshutsu.RENZOKU_MIDASHI_SIZE,
-		TextColor3 = HudIsho.Color.Kinzoku,
-		TextYAlignment = Enum.TextYAlignment.Bottom,
-		ZIndex = 2,
-	})
-	local midashiRinkaku = HudIsho.rinkaku(midashi, 1.5)
-	local suuji = Ui.text({
-		Name = "Suuji",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Font = Ui.Font.Heavy,
-		TextSize = GekihaEnshutsu.RENZOKU_SUUJI_SIZES[1],
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextYAlignment = Enum.TextYAlignment.Bottom,
-		ZIndex = 2,
-	})
-	local suujiRinkaku = HudIsho.rinkaku(suuji, 1.5)
-	local pop: UIScale = Ui.create("UIScale", { Name = "Pop", Parent = suuji })
-	local nokori = HudIsho.kirikomi({
-		Name = "Nokori",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -10, 1, -SEN_BOTTOM),
-		Size = UDim2.fromOffset(0, GekihaEnshutsu.RENZOKU_NOKORI_THICKNESS),
-		ZIndex = 2,
-		Visible = false,
-	}, HudIsho.Color.Kin, 0, "Left")
-	local harai = HudIsho.obi({
-		Name = "Harai",
-		AnchorPoint = Vector2.new(1, 0),
-		ZIndex = 0,
-		Visible = false,
-	}, 0, "Left")
-	local shu = HudIsho.kirikomi({
-		Name = "Shu",
-		Size = UDim2.fromOffset(0, GekihaEnshutsu.RENZOKU_SHU_THICKNESS),
-		ZIndex = 3,
-		Visible = false,
-	}, HudIsho.Color.Shu, GekihaEnshutsu.RENZOKU_SHU_ANGLE, "None")
-	local children: { Instance } = { stripe, harai, midashi, suuji, nokori, shu }
-	local shibuki: { Frame } = {}
-	for index = 1, #GekihaEnshutsu.SHIRASE_SHIBUKI_MUKI do
-		local size = GekihaEnshutsu.SHIRASE_SHIBUKI_SIZE
-		local dot: Frame = Ui.create("Frame", {
-			Name = `Shibuki{index}`,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Size = UDim2.fromOffset(size, size),
-			Rotation = 45,
-			BackgroundColor3 = HudIsho.Color.Kin,
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ZIndex = 3,
-			Visible = false,
-		})
-		table.insert(shibuki, dot)
-		table.insert(children, dot)
-	end
-	local panel = HudIsho.shirase({
-		Name = "Gekiha",
-		LayoutOrder = GEKIHA_ORDER,
-		Size = UDim2.fromOffset(noticeWidth(), HEIGHT),
-		Visible = false,
-	}, children)
-	panel.Parent = list
-	return {
-		panel = panel,
-		fuchi = panel:FindFirstChildOfClass("UIStroke") :: UIStroke,
-		stripe = stripe,
-		midashi = midashi,
-		midashiRinkaku = midashiRinkaku,
-		suuji = suuji,
-		suujiRinkaku = suujiRinkaku,
-		pop = pop,
-		nokori = nokori,
-		harai = harai,
-		shu = shu,
-		shibuki = shibuki,
-		fuda = nil,
-		tweens = {},
-		token = 0,
-		kazariTweens = {},
-		kazariToken = 0,
-	}
 end
 
 -- 自分の軍が拠点 kyotenId を制圧した合図（Remotes.NotifyGundan の 2 つ目の値。GundanNotice.SEIATSU_AIZU）が届いた。
@@ -4330,7 +3843,6 @@ function HikeiNoticeController.start()
 		Active = false,
 	}) :: Frame
 	Ui.screenGui("HikeiNotice", Ui.Layer.HikeiNotice, { list, betsu, utsushiOya })
-	gekiha = naibu.buildGekiha()
 	-- 足元の帯は 1 本・1 つずつ（#182 の PM判断 2026-11-29。順番の決まりは ReplicatedStorage.Shared.ObiJun、取り次ぎは
 	-- ObiKanri）。帯を使う画面（PC もタッチの配置も）では、台詞を出している・順番を待っている間と、ほかの知らせが出ている間は、新しい知らせを
 	-- 待たせて後で出す（出している 1 本は切らない）。届いた知らせは下の ObiKanri.shirase に「出す処理」を渡し、枠は出す時に
@@ -4474,8 +3986,6 @@ function HikeiNoticeController.start()
 		haichi()
 	end)
 	haichi()
-	-- 撃破の表示の札を置けない画面で、札の代わりに並びの先頭の枠を使わせる
-	GekihaHyoji.setShiraseWaku({ dasu = naibu.gekihaDasu, kesu = naibu.gekihaKesu })
 	-- 戦闘の出撃メンバーの間から外れたら、拠点の制圧の知らせを枠ごと消す（リザルトの幕の下へ持ち越さない）
 	GekihaHyoji.onHazureru(naibu.seiatsuKesu)
 	-- 目標の指示（#184）。順番の来た目標を並びに出し、戦闘の出撃メンバーの間から外れたら文・音・出した目標の対象を片付ける

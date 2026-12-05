@@ -144,10 +144,9 @@ local KANKAKU_IMA = {
 	TsumiHogo = 6,
 	TsumiSerifu = 12,
 	Narabi = 6,
-	TonariRenzoku = 4,
+	TonariGekiha = 4,
 	TonariShosai = 6,
 	TonariShirase = 12,
-	TonariKazari = 8,
 }
 
 test(
@@ -172,7 +171,7 @@ local YOMU_FILES: { { path: string, has: { string }, old: { string } } } = {
 			"local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)",
 			"local MARGIN = HudKankaku.Hashi",
 			"local HIKEI_GAP = HudKankaku.Narabi",
-			"local HIKEI_ABOVE = HudKankaku.TonariRenzoku * 2 + GekihaEnshutsu.RENZOKU_HEIGHT",
+			"local HIKEI_ABOVE = HudKankaku.TonariGekiha",
 			"local HOGO_GAP = HudKankaku.TsumiHogo",
 			"-(MARGIN + above)",
 		},
@@ -194,8 +193,7 @@ local YOMU_FILES: { { path: string, has: { string }, old: { string } } } = {
 			"local HOGO_GAP = HudKankaku.TsumiHogo",
 			"local PC_SERIFU_BOTTOM = SCREEN_MARGIN + STATUS_HEIGHT + HudKankaku.TsumiSerifu",
 			"local PC_HIKEI_GAP = HudKankaku.Narabi",
-			"local PC_RENZOKU_GAP = HudKankaku.TonariRenzoku",
-			"local PC_HIKEI_ABOVE = PC_RENZOKU_GAP * 2 + PC_RENZOKU_HEIGHT",
+			"local PC_HIKEI_ABOVE = HudKankaku.TonariGekiha",
 		},
 		old = {
 			"local SCREEN_MARGIN = 24",
@@ -205,22 +203,22 @@ local YOMU_FILES: { { path: string, has: { string }, old: { string } } } = {
 			"local HOGO_GAP = 6",
 			"local PC_HIKEI_GAP = 6",
 			"local PC_HIKEI_ABOVE = 10",
+			"local PC_HIKEI_ABOVE = 4",
+			"PC_RENZOKU",
 		},
 	},
 	{
 		path = "src/shared/GekihaEnshutsu.luau",
 		has = {
 			'local HudKankaku = require("./HudKankaku")',
-			"local PC_GAP = HudKankaku.TonariKazari",
-			"local SCREEN_MARGIN = HudKankaku.Hashi",
-			"local HOGO_GAP = HudKankaku.TsumiHogo",
+			"local countRight = labelX - HudKankaku.Kumi",
 		},
 		old = { "local PC_GAP = 8", "local SCREEN_MARGIN = 24", "local HOGO_GAP = 6" },
 	},
 	{
 		path = "src/client/GekihaHyoji.luau",
-		has = { "local MARGIN = HudKankaku.Hashi", "local HUD_LIFT = 46 + HudKankaku.TsumiHogo" },
-		old = { "local MARGIN = 24", "local HUD_LIFT = 52" },
+		has = { "local MARGIN = HudKankaku.Hashi" },
+		old = { "local MARGIN = 24" },
 	},
 	{
 		-- 戦闘中の台詞と勝利の会話の、画面の上部の会話の枠（#125 の PM判断 2026-11-10 18:03 で左下の枠をやめた）
@@ -288,22 +286,8 @@ local function expectRect(name: string, actual: TouchLayout.Rect?, expected: { n
 	end
 end
 
-local function hasRect(list: { TouchLayout.Rect }, expected: { number }): boolean
-	for _, r in list do
-		if
-			math.abs(r.x - expected[1]) <= 1e-5
-			and math.abs(r.y - expected[2]) <= 1e-5
-			and math.abs(r.width - expected[3]) <= 1e-5
-			and math.abs(r.height - expected[4]) <= 1e-5
-		then
-			return true
-		end
-	end
-	return false
-end
-
 -- 代表の窓と端末の配置（x, y, 幅, 高さ）。HUD の間隔の決まりに移す前（ff42b35）の配置の計算と同じ値（PC の右下の一群は、
--- #182 の PM判断 10/21 20:52 で連続撃破の帯を撃破数の直上に空けた後の値）。
+-- #354 で撃破数と秘計の枚の間の帯を無くした後の値）。
 -- Studio の窓（ViewportSize 1179x819）の安全な範囲は 1179x761（上のバーの 58 を除く）。#182 の PM判断 2026-10-22 18:46 で、
 -- 左下の体力の枠を撃破の表示と同じ高さ 72 にし、枠の上の操作の案内を消して、台詞を枠の上 12（TsumiSerifu）まで下げた
 test(
@@ -314,11 +298,11 @@ test(
 		expectRect("左下の体力の枠", screens.Status, { 24, 665, 460, 72 })
 		expect(screens.Hint).toBe(nil)
 		expectRect("台詞", screens.Serifu, { 24, 557, 440, 96 })
-		-- 撃破の表示は右上（トップバーの空きの中。上部の戦況の右へ 10 あけて、幅に合わせて少し縮める）。連続撃破の帯は撃破の直下、
-		-- 秘計の枚は画面の下の余白にそろえる（#182 の本人の指定 2026-11-07）
+		-- 撃破の表示は右上（トップバーの空きの中。上部の戦況の右へ 10 あけて、幅に合わせて少し縮める）。
+		-- 秘計の枚は画面の下の余白にそろえる（#182 の本人の指定 2026-11-07）。撃破の下に空けた帯は無い（#354）
 		local gekihasuScale = 275.5 / 280
 		expectRect("撃破の表示", screens.Gekihasu, { 879.5, -52, 275.5, 96 * gekihasuScale })
-		expectRect("連続撃破の帯", screens.Renzoku, { 879.5, -52 + 96 * gekihasuScale + 4, 275.5, 28 })
+		expect(screens.Renzoku).toBe(nil)
 		expectRect("秘計の枚の並び", screens.Hikei, { 807, 679, 348, 58 })
 		expectRect("ミニマップ", screens.Minimap, { 955, 84, 200, 200 })
 		expectRect("秘計の知らせの並び", screens.HikeiNotice, { 623, 84, 320, 248 })
@@ -327,18 +311,12 @@ test(
 		local card, basho = TouchLayout.pcKoteiFudaOf(width, height, 3)
 		expectRect("中にいる拠点の固定札", card, { 309.5, 82, 200, 50 })
 		expect(basho).toBe("BelowStatusLeft")
-		-- 再出撃の保護の間（52 上へ寄せる）の、保護の表示と、上へ寄せた台詞
-		local obstacles = GekihaEnshutsu.pcObstaclesOf(width, height, 3, 52)
-		for _, expected in { { 24, 613, 300, 46 }, { 24, 505, 440, 96 } } do
-			if not hasRect(obstacles, expected) then
-				error(
-					`撃破の飾りが避ける部品に ({expected[1]}, {expected[2]}) の {expected[3]}x{expected[4]} が無い`
-				)
-			end
-		end
-		local pcBasho = GekihaEnshutsu.pcBashoOf(width, height, 3, 0)
-		expectRect("節目の大見出し", pcBasho.fushime, { 835, 591, 320, 80 })
-		expectRect("連続撃破の札", pcBasho.renzoku, { 987, -52 + 96 * gekihasuScale + 4, 168, 28 })
+		-- 右下に置く窓（トップバーの空きに入らない狭い窓）は、秘計の枚を撃破の表示のすぐ上に TonariGekiha だけあけて積む
+		local semai = TouchLayout.pcScreensOf(700, 500, 3)
+		expect(TouchLayout.pcGekihasuOf(700, 500).migiue).toBe(false)
+		expectRect("右下の撃破の表示", semai.Gekihasu, { 436, 404, 240, 72 })
+		expectRect("右下の秘計の枚の並び", semai.Hikei, { 328, 404 - 4 - 58, 348, 58 })
+		expect(semai.Renzoku).toBe(nil)
 	end
 )
 

@@ -20,8 +20,8 @@
 --   残りはキャラクターの Attribute の HogoUntil（ReplicatedStorage.Shared.Saishutsugeki.HOGO_ATTRIBUTE）とサーバーの時刻で数え、
 --   時間切れ・攻撃・奥義・秘計（サーバーが Attribute を消す）・倒れたとき・戦闘のフェーズの外で消す。出す間は HUD の上の
 --   戦闘中の台詞を同じ高さだけ上へ寄せる（Ui.setHudLift）
--- - 右下に撃破数（GekihaHyoji）。その直上の連続撃破の帯の上に、持ち込んだ秘計の枚を枚の順に並べ、秘計→連続撃破→撃破の合計を
---   近い一群に見せる（#182 の PM判断 10/21 20:52。撃破の節目は画面の上寄りの墨帯。SumiobiHyoji）。枚は #182 の共通の意匠
+-- - 右下に撃破数（GekihaHyoji）。そのすぐ上に、持ち込んだ秘計の枚を枚の順に並べ、秘計→撃破の合計を
+--   近い一群に見せる（#182 の PM判断 10/21 20:52。#354。撃破の節目は画面の上寄りの墨帯。SumiobiHyoji）。枚は #182 の共通の意匠
 --   （暗い半透明の地と薄い金属の縁）で、名前（18px の太字）を主にし、切るボタンの表記を小さいキーの札（使えるときは金）にして
 --   名前の隣に置く（並びは ReplicatedStorage.Shared.HikeiMai。表記が長いゲームパッドではキーの札を名前の上）。ボタン表記は
 --   入力の対応表（InputMap.Hikei）から引き、入力の種類で切り替える。使用済みの枚はキーの札に短い「済」の印を出し、地と縁を
@@ -59,7 +59,6 @@ local TweenService = game:GetService("TweenService")
 local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DaiEnshutsu = require(ReplicatedStorage.Shared.DaiEnshutsu)
-local GekihaEnshutsu = require(ReplicatedStorage.Shared.GekihaEnshutsu)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HikeiMai = require(ReplicatedStorage.Shared.HikeiMai)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
@@ -115,17 +114,17 @@ local PIP_SIZE = TairyokuWaku.MARU
 local PIP_GAP = TairyokuWaku.MARU_KAN
 local PIP_STROKE = 1
 -- 秘計の枚の大きさ（HikeiMai）と間隔。
--- 枚どうしの間は HUD の間隔の決まり（HudKankaku.Narabi）。撃破数の枠と枚の並びの間には連続撃破の帯（GekihaEnshutsu の
--- RENZOKU_HEIGHT）を挟み、帯の上と下を HudKankaku.TonariRenzoku あける（TouchLayout も読む）
+-- 枚どうしの間は HUD の間隔の決まり（HudKankaku.Narabi）。撃破数の枠と枚の並びの間は HudKankaku.TonariGekiha
+-- （TouchLayout も読む。#354 で間に挟んでいた帯を無くした）
 local HIKEI_WIDTH = HikeiMai.WIDTH
 local HIKEI_HEIGHT = HikeiMai.HEIGHT
 local HIKEI_GAP = HudKankaku.Narabi
-local HIKEI_ABOVE = HudKankaku.TonariRenzoku * 2 + GekihaEnshutsu.RENZOKU_HEIGHT
+local HIKEI_ABOVE = HudKankaku.TonariGekiha
 -- 自分の秘計を使ったときに名前を広げる倍率（資料の A の秘計発動の、押した枚の 1.12 倍）
 local HARAI_POP = 1.12
--- 再出撃の保護の表示の大きさと、体力の枠との間（ピクセル）。大きさを変えたら ReplicatedStorage.Shared.TouchLayout と
--- GekihaEnshutsu の HOGO_WIDTH・HOGO_HEIGHT も直す（中にいる拠点の固定札と撃破の飾りは、保護の表示と、上へ寄せた台詞を
--- 避ける）。枠との間は HUD の間隔の決まり（HudKankaku.TsumiHogo。TouchLayout と GekihaEnshutsu も読む）
+-- 再出撃の保護の表示の大きさと、体力の枠との間（ピクセル）。大きさを変えたら ReplicatedStorage.Shared.TouchLayout の
+-- HOGO_WIDTH・HOGO_HEIGHT も直す（中にいる拠点の固定札は、保護の表示と、上へ寄せた台詞を
+-- 避ける）。枠との間は HUD の間隔の決まり（HudKankaku.TsumiHogo。TouchLayout も読む）
 local HOGO_WIDTH = TairyokuWaku.HOGO_WIDTH
 local HOGO_HEIGHT = TairyokuWaku.HOGO_HEIGHT
 local HOGO_GAP = HudKankaku.TsumiHogo
@@ -489,12 +488,12 @@ local function buildGui(): Gui
 		hogo,
 	})
 
-	-- 撃破数の枠（右下）と、連続撃破の札の層（GekihaHyoji）
-	local gekihasu, gekihaEnshutsu = GekihaHyoji.build()
+	-- 撃破数の枠（GekihaHyoji）
+	local gekihasu = GekihaHyoji.build()
 
 	local hikeiRow, hikeiSlots = buildHikeiRow()
 
-	screen = Ui.screenGui("HUD", Ui.Layer.Hud, { panel, gekihasu, hikeiRow, gekihaEnshutsu })
+	screen = Ui.screenGui("HUD", Ui.Layer.Hud, { panel, gekihasu, hikeiRow })
 
 	-- タッチの配置では、体力と奥義ゲージの枠を縮め、撃破数を左上へ移す。撃破数の枠は PC と同じ形のまま、左上の空けてある
 	-- 範囲に収まる倍率を戦闘の画面の倍率に掛ける（TouchLayout.touchGekihasuOf。#221 の PM判断 2026-12-01）
@@ -513,7 +512,7 @@ local function buildGui(): Gui
 			return UDim2.fromOffset(place.rect.x + place.rect.width, place.rect.y), Vector2.new(1, 0), place.scale
 		end
 	)
-	-- 撃破数を右上へ移した窓は秘計の枚を画面の下の余白にそろえ、右下に置く窓は撃破の表示と連続撃破の帯の上に積む。
+	-- 撃破数を右上へ移した窓は秘計の枚を画面の下の余白にそろえ、右下に置く窓は撃破の表示のすぐ上に積む。
 	-- タッチの配置で操作ボタンを出していない間は、タッチの配置が秘計の枚に空けてある左上の範囲へ、枚の順に左から収める
 	-- （touchHikeiWakuOf。操作ボタンの枚と同じ場所。操作ボタンを出している間は refreshHikei が隠す）
 	local hikeiNarabi = hikeiRow:FindFirstChild("Narabi") :: UIListLayout

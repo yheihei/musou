@@ -174,7 +174,7 @@ export type Input = {
 	-- 並びの左上（実際のピクセル。会話の枠の下へ寄せる前。省くと TouchLayout の hikeiNotice の左上）
 	narabiX: number?,
 	narabiY: number?,
-	-- 並びで、この知らせより上に出しているほかの枠の高さ（並びの単位。撃破の札の枠・目標の指示など。上から）
+	-- 並びで、この知らせより上に出しているほかの枠の高さ（並びの単位。目標の指示など。上から）
 	ue: { number }?,
 	title: string,
 	detail: string,

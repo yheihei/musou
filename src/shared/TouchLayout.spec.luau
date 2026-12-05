@@ -563,7 +563,7 @@ test(
 )
 
 test(
-	"PC のトップバーが低い環境でも、連続撃破の帯はミニマップと重ならない（#182）",
+	"PC のトップバーが低い環境でも、右上の撃破の表示はミニマップと重ならず、下に帯を空けない（#182・#354）",
 	function()
 		local width, height = 1400, 900
 		for _, barHeight in { 36, 44, 58, 72 } do
@@ -571,10 +571,41 @@ test(
 			local screens = TouchLayout.pcScreensOf(width, height, 3, bar)
 			local place = TouchLayout.pcGekihasuOf(width, height, bar)
 			expect(place.migiue).toBe(true)
-			local renzoku, minimap = screens.Renzoku, screens.Minimap
-			expect(renzoku.y + renzoku.height <= minimap.y - 4 + 1e-6).toBe(true)
+			local gekihasu, minimap = screens.Gekihasu, screens.Minimap
+			expect(gekihasu.y + gekihasu.height <= minimap.y - HudKankaku.TonariGekiha + 1e-6).toBe(true)
+			-- 撃破の表示の下に空けていた帯は無い（#354）。その分、この幅の窓ではトップバーが低くても枠を縮めない
+			-- （前は高さ 36 のトップバーで 0.8125 倍まで縮めていた）
+			expect(screens.Renzoku).toBe(nil)
+			expect(place.scale).toBe(1)
 			-- 撃破の表示はトップバーの空きの中で、画面の上端から 6
 			expect(place.rect.y + barHeight).toBe(6)
+		end
+		-- 枠の下端とミニマップの間が TonariGekiha に足りなくなる低さのトップバーでは、足りる倍率まで縮める
+		local hikui = { height = 10, left = 208, right = width }
+		local chijimeta = TouchLayout.pcGekihasuOf(width, height, hikui)
+		local minimap = TouchLayout.pcScreensOf(width, height, 3, hikui).Minimap
+		expect(chijimeta.migiue).toBe(true)
+		expect(chijimeta.scale < 1).toBe(true)
+		expect(chijimeta.rect.y + chijimeta.rect.height).toBeNear(minimap.y - HudKankaku.TonariGekiha)
+	end
+)
+
+test(
+	"PC で撃破の表示を右下に置く窓では、秘計の枚を撃破の表示のすぐ上に TonariGekiha だけあけて積む。右上に置く窓では画面の下の余白にそろえる（#354）",
+	function()
+		for count = 1, 3 do
+			-- 右下に置く窓（幅が足りない）
+			local semai = TouchLayout.pcScreensOf(700, 600, count)
+			expect(TouchLayout.pcGekihasuOf(700, 600).migiue).toBe(false)
+			local gekihasu, hikei = semai.Gekihasu, semai.Hikei
+			expect(hikei.y + hikei.height).toBe(gekihasu.y - HudKankaku.TonariGekiha)
+			expect(hikei.x + hikei.width).toBe(gekihasu.x + gekihasu.width)
+			expect(semai.Renzoku).toBe(nil)
+			-- 右上に置く窓
+			local hiroi = TouchLayout.pcScreensOf(1400, 900, count)
+			expect(TouchLayout.pcGekihasuOf(1400, 900).migiue).toBe(true)
+			expect(hiroi.Hikei.y + hiroi.Hikei.height).toBe(900 - HudKankaku.Hashi)
+			expect(hiroi.Renzoku).toBe(nil)
 		end
 	end
 )
@@ -616,16 +647,12 @@ test(
 					table.insert(failures, `{label}: {name} と重なる`)
 				end
 			end
-			-- 中にいる拠点の固定札（今ある部品）は通常の形のまま、詳細と間をあける。撃破の直上の連続撃破の札は帯の中のまま
+			-- 中にいる拠点の固定札（今ある部品）は通常の形のまま、詳細と間をあける
 			local kotei, _, koteiCompact = TouchLayout.pcKoteiFudaOf(width, height, count)
 			if not kotei or koteiCompact then
 				table.insert(failures, `{label}: 固定札が通常の形でない`)
 			elseif TouchLayout.overlaps(kotei, shosai, gap - 1e-6) then
 				table.insert(failures, `{label}: 固定札と重なる`)
-			end
-			local renzoku = GekihaEnshutsu.pcBashoOf(width, height, count).renzoku
-			if not renzoku or TouchLayout.overlaps(renzoku, shosai, 6 - 1e-6) then
-				table.insert(failures, `{label}: 連続撃破の札が無いか、詳細と重なる`)
 			end
 		end
 		for count = 0, 3 do
@@ -669,15 +696,16 @@ test(
 			end
 		end
 		expect(failures).toEqual({})
-		-- 固定札のために省スペースの2段にする窓は、秘計の枚を出していない幅 694〜701・高さ 586〜637 と幅 702〜769・高さ 598〜637、
-		-- 秘計の枚の有無によらず幅 370〜437・高さ 726〜765 と幅 248〜369・高さ 714〜765 の窓だけ（この格子では幅 720 と 760。
-		-- 範囲の境は下の件で確かめる。#182 の PM判断 2026-10-28 11:45）
+		-- 固定札のために省スペースの2段にする窓は、幅 694〜701 と 702〜769 の低い窓（秘計の枚を出していなければ高さ 554〜605 と
+		-- 566〜605、出していれば 616〜649 と 628〜649）と、秘計の枚の有無によらず幅 370〜437・高さ 726〜765 と幅 248〜369・
+		-- 高さ 714〜765 の窓だけ（この格子では幅 720 と 760。範囲の境は下の件で確かめる。#182 の PM判断 2026-10-28 11:45。
+		-- 幅 694〜769 の高さは、#354 で撃破の表示の上の帯を無くした分だけ動いた）
 		expect(kotei > 0).toBe(true)
 	end
 )
 
 test(
-	"PC の幅 694〜769 の低い窓で秘計を持ち込んでいなければ、通常の2段にすると固定札が置けなくなるか省スペース版になる高さでは、省スペースの2段にして固定札を前と同じ形と場所に残す",
+	"PC の幅 694〜769 の低い窓で、通常の2段にすると固定札が置けなくなるか省スペース版になる高さでは、省スペースの2段にして固定札を前と同じ形と場所に残す",
 	function()
 		-- 696x600 は、通常の2段（下端 448）にすると固定札（200x50）の空きが無くなる。省スペースの2段（下端 408）なら、その下
 		-- （470, 414）に通常の固定札を置ける
@@ -688,39 +716,58 @@ test(
 		expect(card and { card.x, card.y, card.width, card.height }).toEqual({ 470, 414, 200, 50 })
 		expect(basho).toBe("FreeSpace")
 		expect(cardCompact).toBe(false)
-		-- 740x620 は、通常の2段にすると固定札が左上の省スペース版になる。省スペースの2段なら詳細の下に通常の固定札を置ける
-		local _, compact740 = TouchLayout.pcButaiShosaiOf(740, 620, 0)
+		-- 740x590 は、通常の2段にすると固定札が左上の省スペース版になる。省スペースの2段なら詳細の下に通常の固定札を置ける
+		local _, compact740 = TouchLayout.pcButaiShosaiOf(740, 590, 0)
 		expect(compact740).toBe(true)
-		local _, _, card740Compact = TouchLayout.pcKoteiFudaOf(740, 620, 0)
+		local _, _, card740Compact = TouchLayout.pcKoteiFudaOf(740, 590, 0)
 		expect(card740Compact).toBe(false)
 		-- 696x640 は、通常の2段の下（470, 454）に通常の固定札を置けるので、通常の2段
 		local _, compact640 = TouchLayout.pcButaiShosaiOf(696, 640, 0)
 		expect(compact640).toBe(false)
 		local card640 = TouchLayout.pcKoteiFudaOf(696, 640, 0)
 		expect(card640 and { card640.x, card640.y }).toEqual({ 470, 454 })
-		-- 秘計を持ち込んでいれば、同じ幅で通常の2段を置ける高さ 644 からは、省スペースの2段にしても固定札の形が変わらない
-		-- （左の空きの省スペース版のまま）ので、通常の2段
+		-- 秘計を持ち込んでいれば、撃破の表示のすぐ上に秘計の枚（上端は窓の下から 24 + 72 + 4 + 58 = 158）がある。通常の2段を
+		-- 置ける高さ 612 からのうち、省スペースの2段の下（470, 414）の通常の固定札が枚と 6 あけられる 414 + 50 + 6 + 158 = 628
+		-- から 649 までは省スペースの2段にする。650 からは、通常の2段のままでも詳細の左（8, 338）に通常の固定札を置ける
+		-- （上へ寄せた台詞の上端と 6 あく 338 + 50 + 6 + 256 = 650）ので、通常の2段
 		for _, count in { 1, 3 } do
-			local _, hikeiCompact = TouchLayout.pcButaiShosaiOf(696, 644, count)
-			expect(hikeiCompact).toBe(false)
-			local hikeiCard, _, hikeiCardCompact = TouchLayout.pcKoteiFudaOf(696, 644, count)
-			expect(hikeiCard and { hikeiCard.x, hikeiCard.y }).toEqual({ 8, 338 })
-			expect(hikeiCardCompact).toBe(true)
+			local _, compact627 = TouchLayout.pcButaiShosaiOf(740, 627, count)
+			expect(compact627).toBe(false)
+			local card627, _, card627Compact = TouchLayout.pcKoteiFudaOf(740, 627, count)
+			expect(card627 and { card627.x, card627.y }).toEqual({ 24, 82 })
+			expect(card627Compact).toBe(true)
+			for _, height in { 628, 649 } do
+				local _, hikeiCompact = TouchLayout.pcButaiShosaiOf(740, height, count)
+				expect(hikeiCompact).toBe(true)
+				local hikeiCard, _, hikeiCardCompact = TouchLayout.pcKoteiFudaOf(740, height, count)
+				expect(hikeiCard and { hikeiCard.x, hikeiCard.y, hikeiCard.width, hikeiCard.height }).toEqual({
+					470,
+					414,
+					200,
+					50,
+				})
+				expect(hikeiCardCompact).toBe(false)
+			end
+			local _, compact650 = TouchLayout.pcButaiShosaiOf(740, 650, count)
+			expect(compact650).toBe(false)
+			local card650, _, card650Compact = TouchLayout.pcKoteiFudaOf(740, 650, count)
+			expect(card650 and { card650.x, card650.y }).toEqual({ 8, 338 })
+			expect(card650Compact).toBe(false)
 		end
 	end
 )
 
 test(
-	"PC の幅 702〜769 の窓で秘計を持ち込んでいなければ、固定札のために省スペースの2段にするのは高さ 598〜637 だけで、597 と 638 は通常の2段（幅 694〜701 は 586 から。#182 の PM判断 2026-10-28 11:45 で境を記録し直した）",
+	"PC の幅 702〜769 の窓で秘計を持ち込んでいなければ、固定札のために省スペースの2段にするのは高さ 566〜605 だけで、565 と 606 は通常の2段（幅 694〜701 は 554 から。#182 の PM判断 2026-10-28 11:45 の境を、#354 で撃破の表示の上の帯 4 + 28 を無くした分だけ下げた）",
 	function()
-		-- 省スペースの2段の下 6（470, 414）の通常の固定札（200x50）が連続撃破の帯（上端は窓の下から 128）と 6 あけられるのは
-		-- 高さ 414 + 50 + 6 + 128 = 598 から。通常の2段の下 6（470, 454）なら 638 から
+		-- 省スペースの2段の下 6（470, 414）の通常の固定札（200x50）が右下の撃破の表示（上端は窓の下から 24 + 72 = 96）と
+		-- 6 あけられるのは高さ 414 + 50 + 6 + 96 = 566 から。通常の2段の下 6（470, 454）なら 606 から
 		for _, width in { 702, 717, 718, 740, 769 } do
-			local _, compact597 = TouchLayout.pcButaiShosaiOf(width, 597, 0)
-			expect(compact597).toBe(false)
-			local _, _, card597Compact = TouchLayout.pcKoteiFudaOf(width, 597, 0)
-			expect(card597Compact).toBe(true)
-			for _, height in { 598, 637 } do
+			local _, compact565 = TouchLayout.pcButaiShosaiOf(width, 565, 0)
+			expect(compact565).toBe(false)
+			local _, _, card565Compact = TouchLayout.pcKoteiFudaOf(width, 565, 0)
+			expect(card565Compact).toBe(true)
+			for _, height in { 566, 605 } do
 				local _, compact = TouchLayout.pcButaiShosaiOf(width, height, 0)
 				expect(compact).toBe(true)
 				local card, basho, cardCompact = TouchLayout.pcKoteiFudaOf(width, height, 0)
@@ -728,35 +775,56 @@ test(
 				expect(basho).toBe("FreeSpace")
 				expect(cardCompact).toBe(false)
 			end
-			local _, compact638 = TouchLayout.pcButaiShosaiOf(width, 638, 0)
-			expect(compact638).toBe(false)
-			local card638, _, card638Compact = TouchLayout.pcKoteiFudaOf(width, 638, 0)
-			expect(card638 and { card638.x, card638.y }).toEqual({ 470, 454 })
-			expect(card638Compact).toBe(false)
+			local _, compact606 = TouchLayout.pcButaiShosaiOf(width, 606, 0)
+			expect(compact606).toBe(false)
+			local card606, _, card606Compact = TouchLayout.pcKoteiFudaOf(width, 606, 0)
+			expect(card606 and { card606.x, card606.y }).toEqual({ 470, 454 })
+			expect(card606Compact).toBe(false)
 		end
-		-- 幅 694〜701 は、通常の2段だと固定札をどこにも置けない高さ 586〜625 のうち、省スペース版（132x38）が帯と 6 あけられる
-		-- 414 + 38 + 6 + 128 = 586 から省スペースの2段にする（586〜597 の固定札は省スペース版）
+		-- 幅 694〜701 は、通常の2段だと固定札をどこにも置けない高さのうち、省スペース版（132x38）が撃破の表示と 6 あけられる
+		-- 414 + 38 + 6 + 96 = 554 から省スペースの2段にする（554〜565 の固定札は省スペース版）
 		for _, width in { 694, 701 } do
-			local _, compact585 = TouchLayout.pcButaiShosaiOf(width, 585, 0)
-			expect(compact585).toBe(false)
-			local _, compact586 = TouchLayout.pcButaiShosaiOf(width, 586, 0)
-			expect(compact586).toBe(true)
-			local card586, _, card586Compact = TouchLayout.pcKoteiFudaOf(width, 586, 0)
-			expect(card586 and { card586.x, card586.y, card586.width, card586.height }).toEqual({ 470, 414, 132, 38 })
-			expect(card586Compact).toBe(true)
-			local _, _, card598Compact = TouchLayout.pcKoteiFudaOf(width, 598, 0)
-			expect(card598Compact).toBe(false)
-			local _, compact638 = TouchLayout.pcButaiShosaiOf(width, 638, 0)
-			expect(compact638).toBe(false)
+			local _, compact553 = TouchLayout.pcButaiShosaiOf(width, 553, 0)
+			expect(compact553).toBe(false)
+			local _, compact554 = TouchLayout.pcButaiShosaiOf(width, 554, 0)
+			expect(compact554).toBe(true)
+			local card554, _, card554Compact = TouchLayout.pcKoteiFudaOf(width, 554, 0)
+			expect(card554 and { card554.x, card554.y, card554.width, card554.height }).toEqual({ 470, 414, 132, 38 })
+			expect(card554Compact).toBe(true)
+			local _, _, card566Compact = TouchLayout.pcKoteiFudaOf(width, 566, 0)
+			expect(card566Compact).toBe(false)
+			local _, compact606 = TouchLayout.pcButaiShosaiOf(width, 606, 0)
+			expect(compact606).toBe(false)
 		end
-		-- 幅 702 の 586〜597 は、通常の2段でも左上に省スペース版を置けるので、通常の2段のまま
-		local _, compact702 = TouchLayout.pcButaiShosaiOf(702, 586, 0)
+		-- 幅 702 の 554〜565 は、通常の2段でも左上に省スペース版を置けるので、通常の2段のまま
+		local _, compact702 = TouchLayout.pcButaiShosaiOf(702, 554, 0)
 		expect(compact702).toBe(false)
-		-- 秘計を持ち込んでいれば、この幅の窓では固定札のために省スペースの2段にしない
+		-- 秘計を持ち込んでいれば、境は秘計の枚の高さ（4 + 58）の分だけ上で、幅 702〜769 は 628〜649、幅 694〜701 は
+		-- 省スペース版が枚と 6 あけられる 414 + 38 + 6 + 158 = 616 から 649。650 からは詳細の左に通常の固定札が入る
 		for _, count in { 1, 3 } do
-			for _, height in { 644, 660, 700 } do
+			for _, height in { 612, 627, 650, 660, 700 } do
 				local _, compact = TouchLayout.pcButaiShosaiOf(740, height, count)
 				expect(compact).toBe(false)
+			end
+			for _, height in { 628, 649 } do
+				local _, compact = TouchLayout.pcButaiShosaiOf(740, height, count)
+				expect(compact).toBe(true)
+			end
+			for _, width in { 694, 701 } do
+				local _, compact615 = TouchLayout.pcButaiShosaiOf(width, 615, count)
+				expect(compact615).toBe(false)
+				local _, compact616 = TouchLayout.pcButaiShosaiOf(width, 616, count)
+				expect(compact616).toBe(true)
+				local card616, _, card616Compact = TouchLayout.pcKoteiFudaOf(width, 616, count)
+				expect(card616 and { card616.x, card616.y, card616.width, card616.height }).toEqual({
+					470,
+					414,
+					132,
+					38,
+				})
+				expect(card616Compact).toBe(true)
+				local _, compact650 = TouchLayout.pcButaiShosaiOf(width, 650, count)
+				expect(compact650).toBe(false)
 			end
 		end
 	end
@@ -808,17 +876,23 @@ test(
 )
 
 test(
-	"PC の窓で、通常の2段も置けるのに固定札のために省スペースの2段にするのは、秘計の枚を出していない幅 694〜701・高さ 586〜637 と幅 702〜769・高さ 598〜637、秘計の枚の有無によらず幅 370〜437・高さ 726〜765 と幅 248〜369・高さ 714〜765 の窓だけ（#182 の PM判断 2026-10-28 11:45。幅の境の前後と間の幅で、高さ 450〜800 を1ピクセルごとに確かめる）",
+	"PC の窓で、通常の2段も置けるのに固定札のために省スペースの2段にするのは、幅 694〜701 と幅 702〜769 の低い窓（秘計の枚を出していなければ高さ 554〜605 と 566〜605、出していれば 616〜649 と 628〜649）、秘計の枚の有無によらず幅 370〜437・高さ 726〜765 と幅 248〜369・高さ 714〜765 の窓だけ（#182 の PM判断 2026-10-28 11:45。幅の境の前後と間の幅で、高さ 450〜800 を1ピクセルごとに確かめる）",
 	function()
 		local function expected(width: number, height: number, count: number): boolean
 			if width >= 248 and width <= 369 then
 				return height >= 714 and height <= 765
 			elseif width >= 370 and width <= 437 then
 				return height >= 726 and height <= 765
-			elseif count == 0 and width >= 694 and width <= 701 then
-				return height >= 586 and height <= 637
-			elseif count == 0 and width >= 702 and width <= 769 then
-				return height >= 598 and height <= 637
+			elseif width >= 694 and width <= 701 then
+				if count == 0 then
+					return height >= 554 and height <= 605
+				end
+				return height >= 616 and height <= 649
+			elseif width >= 702 and width <= 769 then
+				if count == 0 then
+					return height >= 566 and height <= 605
+				end
+				return height >= 628 and height <= 649
 			end
 			return false
 		end
@@ -1174,7 +1248,8 @@ test(
 	function()
 		-- 窓の大きさ、置き場所、左上の位置
 		local cases = {
-			{ 760, 460, "TopLeft", 24, 82 },
+			-- 760x460 は、秘計の枚が無ければミニマップの下の空きに通常の固定札が入る（#354 で撃破の表示の上の帯を無くした）
+			{ 760, 440, "TopLeft", 24, 82 },
 			{ 900, 380, "TopRight", 900 - 24 - 132, 8 },
 		}
 		for _, case in cases do
@@ -1787,7 +1862,7 @@ local SOSA = {
 }
 
 test(
-	"スマホの小さい画面の省スペース版の固定札は、代表のスマホで、重要な情報（戦況・ミニマップ・秘計の知らせ・撃破・左下の体力・台詞と保護の間に寄せた台詞・保護の表示・節目の大見出しと連続撃破の札）とも、タッチの操作（7つのボタン・ジャンプボタン・サムスティックの範囲）とも Gap 以上離れる（#119 の PM判断 2026-10-24 17:45）",
+	"スマホの小さい画面の省スペース版の固定札は、代表のスマホで、重要な情報（戦況・ミニマップ・秘計の知らせ・撃破・左下の体力・台詞と保護の間に寄せた台詞・保護の表示）とも、タッチの操作（7つのボタン・ジャンプボタン・サムスティックの範囲）とも Gap 以上離れる（#119 の PM判断 2026-10-24 17:45）",
 	function()
 		local gap = Config.TouchControls.Gap
 		-- 置き場所と、重要な情報・タッチの操作との一番近い間（実際の画面のピクセル。下限は Gap に倍率を掛けた値）。
@@ -1812,16 +1887,6 @@ test(
 				error(`{phone.name}: 固定札を置けない`)
 			end
 			local parts = touchAvoidedOf(layout)
-			-- 撃破の表示の節目の大見出しと連続撃破の札（置ける画面だけ）。再出撃の保護の前と後の両方の置き場所
-			for _, lift in { 0, HUD_LIFT } do
-				local basho = GekihaEnshutsu.touchBashoOf(layout, lift)
-				if basho.fushime then
-					table.insert(parts, { name = `Fushime{lift}`, rect = basho.fushime })
-				end
-				if basho.renzoku then
-					table.insert(parts, { name = `Renzoku{lift}`, rect = basho.renzoku })
-				end
-			end
 			local joho, sosa = math.huge, math.huge
 			for _, part in parts do
 				local kankaku = kankakuOf(kotei, part.rect)
@@ -1845,9 +1910,8 @@ test(
 )
 
 test(
-	"スマホの小さい画面の固定札は、同じ画面の大きさなら戦闘中に変わる入力で動かない。秘計の枚は持ち込みの数によらず持ち込める数ぶん、秘計の知らせは積める件数ぶんの範囲を避け、節目の大見出しと連続撃破の札は固定札を避けて置くので、置き直さない。ゲームパッドで PC の配置に替えたときだけ PC の配置の位置へ移るか、出さない（#119 の PM判断 2026-10-24 17:45）",
+	"スマホの小さい画面の固定札は、同じ画面の大きさなら戦闘中に変わる入力で動かない。秘計の枚は持ち込みの数によらず持ち込める数ぶん、秘計の知らせは積める件数ぶんの範囲を避けるので、置き直さない。ゲームパッドで PC の配置に替えたときだけ PC の配置の位置へ移るか、出さない（#119 の PM判断 2026-10-24 17:45）",
 	function()
-		local gap = Config.TouchControls.Gap - 1e-6
 		-- スマホにゲームパッドをつないで PC の配置になったときの置き場所と左上（安全な範囲のピクセル）。無い画面は固定札を出さず、
 		-- 中にいる拠点はワールドの名札で出す
 		local pcExpected = {
@@ -1872,15 +1936,6 @@ test(
 				(56 + HudKankaku.Narabi) * Config.TouchControls.HikeiNoticeMax * layout.hikeiNoticeScale,
 				1e-6
 			)
-			-- 節目の大見出しと連続撃破の札は、再出撃の保護の前と後のどちらでも固定札を避けて置き、配置の固定札を書き換えない
-			for _, lift in { 0, HUD_LIFT } do
-				local basho = GekihaEnshutsu.touchBashoOf(layout, lift)
-				for _, r in { basho.fushime, basho.renzoku } do
-					if r and TouchLayout.overlaps(kotei, r, gap) then
-						error(`{phone.name}: 保護 {lift} の撃破の表示が固定札と重なる`)
-					end
-				end
-			end
 			expect(sameRect(layout.koteiFuda, before)).toBe(true)
 			-- ゲームパッドで PC の配置になったとき。持ち込みの数（0〜3 枚）では動かない
 			local pcKotei, pcBasho, pcCompact = TouchLayout.pcKoteiFudaOf(width, height, 0, nil, true)
@@ -2426,19 +2481,6 @@ test(
 				error(`TouchControlsController.luau に「{word}」が無い`)
 			end
 		end
-		-- 墨帯と連続撃破の札は、詰めたジャンプボタンから右下の角までを避ける
-		local layout = TouchLayout.compute(1180, 820, nil, false, true)
-		local jump = layout.jump
-		local area = { x = jump.x, y = jump.y, width = layout.width - jump.x, height = layout.height - jump.y }
-		for _, list in { GekihaEnshutsu.touchObstaclesOf(layout) } do
-			local found = false
-			for _, obstacle in list do
-				if sameRect(obstacle, area) then
-					found = true
-				end
-			end
-			expect(found).toBe(true)
-		end
 	end
 )
 
@@ -2572,24 +2614,6 @@ test(
 		local on = TouchLayout.compute(700, 500, nil, false, true)
 		expect(off.hikeiChiisai == on.hikeiChiisai).toBe(true)
 		expect(TouchLayout.sameHaichi(off, on)).toBe(false)
-	end
-)
-
-test(
-	"タッチの配置の連続撃破の札は、小さい秘計の枚で広がった秘計の知らせの並びを、配置の値で避ける",
-	function()
-		for _, tablet in TABLETS do
-			local layout = TouchLayout.compute(tablet.width, tablet.height, nil, false, true)
-			local found = false
-			for _, obstacle in GekihaEnshutsu.touchObstaclesOf(layout) do
-				if sameRect(obstacle, layout.hikeiNotice) then
-					found = true
-				end
-			end
-			if not found then
-				error(`{tablet.name}: 秘計の知らせの並びを配置の値で避けていない`)
-			end
-		end
 	end
 )
 
