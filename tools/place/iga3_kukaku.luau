@@ -15,6 +15,14 @@
 --   （表の ID を書き換えたら、置き直す）。陣・道・曲輪・本丸の小物（#347。src/shared/Iga3Komono.luau。柵の内と道の端の道具・
 --   屋敷と長屋と蔵・物見櫓・竹・沢・木戸・櫓門の鯱と狭間）も同じ並びに入っている（形は Block・Wedge・Cylinder・Ball、
 --   材質は Roblox の素の材質の名前で、組み立ては今までのまま）
+-- - Enkei: 区画の外の遠景（#350。北に甲賀の山並み、南に伊賀の山、東西に里山・段々畑・城下の屋根・田畑。部品の並びは
+--   src/shared/Iga3Enkei.luau）。Model 1 つにまとめ、どの部品も見た目だけ（当たり・接触・空間クエリ・影なし）。区画の
+--   範囲（800 × 1000）の外へ出るので、ほかの区画の範囲・ロビーから 1024 以上離れているかを、置く前に確かめる。
+--   読み込み方は下の ENKEI_STREAMING で替える（StreamingEnabled で、遠くの部品は近づくまで読み込まれないため）
+--   - "Persistent": いつも読み込む（Model の ModelStreamingMode = Persistent。どの区画にいても読み込まれたままになる）
+--   - "LevelOfDetail": 遠くでは粗い形で見せる（ModelStreamingMode = Atomic と LevelOfDetail = StreamingMesh）
+--   - "Atomic": 近づくと読み込む（城のほかのまとまりと同じ。遠い山は読み込まれないことがある）
+--   どれが効くかは Studio の画で決める（Model の Attribute の Streaming に、置いた時の値を書く）
 -- 置かない物（今までどおりコードが出撃のたびに作る）
 -- - 拠点・つながり・出撃地点・大火計地域・退避地点の目印（HaichiService が配置の構成 shikenMejirushi から作る）と、門の壁と
 --   扉（MonService）、攻城兵器と櫓（HeikiService）、罠の置物。位置がまだ仮の値なので、構成に持ったままにする
@@ -26,7 +34,7 @@
 -- 使い方
 -- - 編集中のプレースで流す: Studio の execute_luau（Edit）かコマンドバー。Team Create のプレースでは、そのままクラウドの保存に乗る
 -- - テストプレイ中は流せない（サーバーが作った灰箱の区画がある。城の見た目だけを見比べるなら窓口 SetShiro … Iga3）
--- - src/shared の Iga3Shiro・Iga3Komono・Mon・Iga2ShinShiro・Okiba・Kamon が Rojo で同期された後に流す（Shared の写しから読む）
+-- - src/shared の Iga3Shiro・Iga3Komono・Iga3Enkei・Mon・Iga2ShinShiro・Okiba・Kamon が Rojo で同期された後に流す（Shared の写しから読む）
 --
 -- 失敗しても前の状態を失わない進め方
 -- 1. 何も変えずに確かめる: プレース ID、編集中か、Workspace.Stages、配置の構成と部品の並び、拠点・門の座標が地図
@@ -39,6 +47,8 @@
 
 -- 流す人が変える値
 local MODE: "place" | "check" | "remove" = "place"
+-- 遠景（#350）の読み込み方（頭の「Enkei」）
+local ENKEI_STREAMING: "Persistent" | "LevelOfDetail" | "Atomic" = "Persistent"
 
 -- Lune の検査から読むときは game が無いので、Roblox の型と Instance を @lune/roblox から借りる
 local roblox = if game == nil then (require :: any)("@lune/roblox") else nil
@@ -57,13 +67,16 @@ local ColorSequenceKeypoint = if roblox then roblox.ColorSequenceKeypoint else C
 local Iga3Kukaku = {}
 
 Iga3Kukaku.PLACE_ID = 115094692564083
-Iga3Kukaku.VERSION = "2026-12-06.2"
+Iga3Kukaku.VERSION = "2026-12-06.3"
 Iga3Kukaku.STAGE = "Iga3"
 Iga3Kukaku.MARK = "Iga3Kukaku"
 Iga3Kukaku.HOKAN = "Iga3KukakuHokan"
 -- ほかの区画（範囲の目印）・ロビーとの間の下限（スタッド。ADR 0006「区画どうしとロビーは StreamingTargetRadius 以上離す」。
 -- 既定の 1024）
 Iga3Kukaku.HANARE_MIN = 1024
+-- 遠景の読み込み方（頭の「Enkei」）と、省いた時の値
+Iga3Kukaku.ENKEI_STREAMING = { Persistent = true, LevelOfDetail = true, Atomic = true } :: { [string]: boolean }
+Iga3Kukaku.ENKEI_KITEI = "Persistent"
 
 -- 地図（docs/map/iga-3.md の「縮尺と区画」「拠点（14）」「門（5）」の表）の写し。区画の中心はワールド、拠点と門は区画の
 -- 中心からのスタッド（x は東、z は南が +）。配置の構成（Haichi.luau の Iga3 の shikenMejirushi）と違えば、置かずに止める。
@@ -103,8 +116,8 @@ Iga3Kukaku.YUKA_COLOR = { 107, 140, 71 }
 Iga3Kukaku.BOUNDS_TAKASA = 100
 Iga3Kukaku.BOUNDS_COLOR = { 120, 180, 255 }
 
--- 流す環境。shiro は Shared.Iga3Shiro、kumitate は Shared.Iga2ShinShiroKumitate、haichi は Shared.Haichi の Iga3 の
--- 構成、mon は Config.Mon、mejirushi は Shared.Mejirushi（名前とタグ）
+-- 流す環境。shiro は Shared.Iga3Shiro、kumitate は Shared.Iga2ShinShiroKumitate、enkei は Shared.Iga3Enkei、haichi は
+-- Shared.Haichi の Iga3 の構成、mon は Config.Mon、mejirushi は Shared.Mejirushi（名前とタグ）
 export type Env = {
 	placeId: number,
 	isRunning: boolean,
@@ -112,6 +125,7 @@ export type Env = {
 	serverStorage: any,
 	shiro: any,
 	kumitate: any,
+	enkei: any,
 	haichi: any,
 	mon: { Takasa: number, Atsusa: number, KabeColor: { number } }?,
 	mejirushi: { STAGES: string, FOLDER: string, BOUNDS: string, TAG: string, LOBBY: string }?,
@@ -250,10 +264,65 @@ function Iga3Kukaku.tonariOf(
 	return chikai, aida
 end
 
--- 区画のフォルダを親なしで組む。部品の数（床・壁・範囲と、城の見た目・まとまり・明かり・炎・煙・所属で替える印・紋の面）も返す
+-- 遠景の部品の並び list を包む水平の箱（区画の中心からの x0, x1, z0, z1。上から見て回した部品は外接の箱で数える）
+function Iga3Kukaku.enkeiHakoOf(list: { any }): (number, number, number, number)
+	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, buhin in list do
+		local rad = math.rad(buhin.yaw)
+		local c, sn = math.abs(math.cos(rad)), math.abs(math.sin(rad))
+		local hx, hz = (c * buhin.sx + sn * buhin.sz) / 2, (sn * buhin.sx + c * buhin.sz) / 2
+		x0, x1 = math.min(x0, buhin.x - hx), math.max(x1, buhin.x + hx)
+		z0, z1 = math.min(z0, buhin.z - hz), math.max(z1, buhin.z + hz)
+	end
+	return x0, x1, z0, z1
+end
+
+-- 遠景（#350）を親なしの Model で組む。chushin は区画の中心、streaming は読み込み方（頭の「Enkei」）。部品の数も返す。
+-- どの部品も見た目だけで、影を落とさない（夕暮れの低い日で、山の影が戦場を覆わないように）
+function Iga3Kukaku.buildEnkei(env: Env, chushin: { x: number, z: number }, streaming: string): (any, number)
+	local Enkei = env.enkei
+	local model = Instance.new("Model")
+	model.Name = Enkei.MODEL
+	model:SetAttribute(Enkei.MARK, Enkei.VERSION)
+	model:SetAttribute("Streaming", streaming)
+	model.ModelStreamingMode = if streaming == "Persistent"
+		then Enum.ModelStreamingMode.Persistent
+		else Enum.ModelStreamingMode.Atomic
+	if streaming == "LevelOfDetail" then
+		model.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+	end
+	local kazu = 0
+	for _, buhin in Enkei.buhinOf() do
+		local part = Instance.new("Part")
+		part.Name = buhin.name
+		if buhin.shape and buhin.shape ~= "Block" then
+			part.Shape = (Enum.PartType :: any)[buhin.shape]
+		end
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.CastShadow = false
+		part.Size = Vector3.new(buhin.sx, buhin.sy, buhin.sz)
+		part.CFrame = CFrame.new(chushin.x + buhin.x, buhin.y, chushin.z + buhin.z)
+			* CFrame.Angles(0, math.rad(buhin.yaw), 0)
+		part.Color = rgb(buhin.color)
+		part.Material = (Enum.Material :: any)[buhin.material]
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		part.Parent = model
+		kazu += 1
+	end
+	model:SetAttribute("Kazu", kazu)
+	return model, kazu
+end
+
+-- 区画のフォルダを親なしで組む。部品の数（床・壁・範囲と、城の見た目・まとまり・明かり・炎・煙・所属で替える印・紋の面、
+-- 遠景）も返す。streaming は遠景の読み込み方
 function Iga3Kukaku.build(
 	env: Env,
-	stamp: string
+	stamp: string,
+	streaming: string?
 ): (any, {
 	yuka: number,
 	kabe: number,
@@ -264,6 +333,7 @@ function Iga3Kukaku.build(
 	kemuri: number,
 	iro: number,
 	mon: number,
+	enkei: number,
 })
 	local Shiro = env.shiro
 	local mejirushi = env.haichi.shikenMejirushi
@@ -336,6 +406,9 @@ function Iga3Kukaku.build(
 	local list = Shiro.buhinOf(Shiro.koseiOf(env.haichi))
 	local shiro, naiyo = env.kumitate.kumu(Iga3Kukaku.API, Shiro, list, chushin.x, 0, chushin.z)
 	shiro.Parent = kukaku
+	-- 遠景（#350）。区画のフォルダの下なので、置き直し・外すときも区画と一緒に動く
+	local enkei, enkeiKazu = Iga3Kukaku.buildEnkei(env, chushin, streaming or Iga3Kukaku.ENKEI_KITEI)
+	enkei.Parent = kukaku
 	return kukaku,
 		{
 			yuka = 1,
@@ -347,6 +420,7 @@ function Iga3Kukaku.build(
 			kemuri = naiyo.kemuri,
 			iro = naiyo.iro,
 			mon = naiyo.mon,
+			enkei = enkeiKazu,
 		}
 end
 
@@ -361,7 +435,8 @@ local function hokanOf(env: Env): (any, boolean)
 	return created, true
 end
 
-function Iga3Kukaku.run(env: Env, mode: string): string
+function Iga3Kukaku.run(env: Env, mode: string, enkeiStreaming: string?): string
+	local streaming = enkeiStreaming or Iga3Kukaku.ENKEI_KITEI
 	local lines = { `[Iga3Kukaku] 版 {Iga3Kukaku.VERSION}、MODE {mode}` }
 	local function stop(message: string): string
 		table.insert(lines, `止めた: {message}`)
@@ -369,6 +444,9 @@ function Iga3Kukaku.run(env: Env, mode: string): string
 	end
 	if mode ~= "place" and mode ~= "check" and mode ~= "remove" then
 		return stop(`MODE が {mode}（"place"・"check"・"remove" のどれか）`)
+	end
+	if not Iga3Kukaku.ENKEI_STREAMING[streaming] then
+		return stop(`ENKEI_STREAMING が {streaming}（"Persistent"・"LevelOfDetail"・"Atomic" のどれか）`)
 	end
 	if env.placeId ~= Iga3Kukaku.PLACE_ID then
 		return stop(`プレース ID が {env.placeId}（{Iga3Kukaku.PLACE_ID} のはず）`)
@@ -412,9 +490,9 @@ function Iga3Kukaku.run(env: Env, mode: string): string
 
 	-- 何も変えずに確かめる
 	local mejirushi = env.haichi and env.haichi.shikenMejirushi
-	if not env.shiro or not env.kumitate or not mejirushi or not mejirushi.kariKukaku then
+	if not env.shiro or not env.kumitate or not env.enkei or not mejirushi or not mejirushi.kariKukaku then
 		return stop(
-			"配置の構成（Haichi の Iga3 の shikenMejirushi と区画の中心）か、城の部品の並びと組み立て（Shared.Iga3Shiro・Iga2ShinShiroKumitate）が読めない"
+			"配置の構成（Haichi の Iga3 の shikenMejirushi と区画の中心）か、城の部品の並びと組み立て・遠景の並び（Shared.Iga3Shiro・Iga2ShinShiroKumitate・Iga3Enkei）が読めない"
 		)
 	end
 	local kosei = env.shiro.koseiOf(env.haichi)
@@ -440,17 +518,47 @@ function Iga3Kukaku.run(env: Env, mode: string): string
 	if chikai and aida < Iga3Kukaku.HANARE_MIN then
 		return stop(`{chikai} との間が {aida}（{Iga3Kukaku.HANARE_MIN} 以上離す）`)
 	end
+	-- 遠景（#350）: 数の上限、どの部品も区画の外、ほかの区画・ロビーから離れているか（遠景を包む箱で測る）
+	local enkeiList = env.enkei.buhinOf()
+	if #enkeiList > env.enkei.BUHIN_MAX then
+		return stop(`遠景の部品が {#enkeiList}（上限 {env.enkei.BUHIN_MAX}）`)
+	end
+	local hanX, hanZ = mejirushi.kukakuSizeX / 2, mejirushi.kukakuSizeZ / 2
+	for _, buhin in enkeiList do
+		local bx0, bx1, bz0, bz1 = Iga3Kukaku.enkeiHakoOf({ buhin })
+		if not (bx0 >= hanX or bx1 <= -hanX or bz0 >= hanZ or bz1 <= -hanZ) then
+			return stop(`遠景の部品 {buhin.name} が区画の中にかかる（{buhin.x}, {buhin.z}）`)
+		end
+	end
+	local ex0, ex1, ez0, ez1 = Iga3Kukaku.enkeiHakoOf(enkeiList)
+	local enkeiChikai, enkeiAida = Iga3Kukaku.tonariOf(
+		env,
+		{ x = mejirushi.kariKukaku.x + (ex0 + ex1) / 2, z = mejirushi.kariKukaku.z + (ez0 + ez1) / 2 },
+		ex1 - ex0,
+		ez1 - ez0
+	)
+	if enkeiChikai and enkeiAida < Iga3Kukaku.HANARE_MIN then
+		return stop(`遠景と {enkeiChikai} との間が {enkeiAida}（{Iga3Kukaku.HANARE_MIN} 以上離す）`)
+	end
 	local kyotenKazu = 0
 	for _ in mejirushi.kyoten do
 		kyotenKazu += 1
 	end
 
 	-- 親なしで組む
-	local kukaku, naiyo = Iga3Kukaku.build(env, stamp)
+	local kukaku, naiyo = Iga3Kukaku.build(env, stamp, streaming)
 	table.insert(
 		lines,
 		`床 {naiyo.yuka}、外周の壁 {naiyo.kabe}、範囲 1、城の見た目 {naiyo.shiro}（版 {env.shiro.VERSION}、まとまり {naiyo.matomari}、明かり {naiyo.akari}、炎 {naiyo.honoo}、煙 {naiyo.kemuri}、所属で替える印 {naiyo.iro}、紋の面 {naiyo.mon}）、区画 {mejirushi.kukakuSizeX} × {mejirushi.kukakuSizeZ}・中心 ({mejirushi.kariKukaku.x}, {mejirushi.kariKukaku.z})、拠点 {kyotenKazu}・門 {#mejirushi.mon} の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで {Iga3Kukaku.HANARE_MIN} 以上（{if chikai
 			then `いちばん近い {chikai} まで {aida}`
+			else "比べる区画なし"}）`
+	)
+	table.insert(
+		lines,
+		`遠景 {naiyo.enkei}（版 {env.enkei.VERSION}、Model {env.enkei.MODEL}、読み込み {streaming}、区画の中心から x {math.floor(
+			ex0
+		)}〜{math.ceil(ex1)}・z {math.floor(ez0)}〜{math.ceil(ez1)}、{if enkeiChikai
+			then `いちばん近い {enkeiChikai} まで {math.floor(enkeiAida)}`
 			else "比べる区画なし"}）`
 	)
 	if mode == "check" then
@@ -527,6 +635,7 @@ function Iga3Kukaku.studioEnv(): Env
 		serverStorage = game:GetService("ServerStorage"),
 		shiro = yomu("Iga3Shiro"),
 		kumitate = yomu("Iga2ShinShiroKumitate"),
+		enkei = yomu("Iga3Enkei"),
 		haichi = if haichi then haichi.get(Iga3Kukaku.STAGE) else nil,
 		mon = if config then config.Mon else nil,
 		mejirushi = mejirushi,
@@ -545,4 +654,4 @@ if game == nil then
 	return Iga3Kukaku
 end
 
-return Iga3Kukaku.run(Iga3Kukaku.studioEnv(), MODE)
+return Iga3Kukaku.run(Iga3Kukaku.studioEnv(), MODE, ENKEI_STREAMING)

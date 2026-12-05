@@ -6,6 +6,7 @@
 local Config = require("../../src/shared/Config")
 local Haichi = require("../../src/shared/Haichi")
 local Iga2ShinShiroKumitate = require("../../src/shared/Iga2ShinShiroKumitate")
+local Iga3Enkei = require("../../src/shared/Iga3Enkei")
 local Iga3Shiro = require("../../src/shared/Iga3Shiro")
 local Kamon = require("../../src/shared/Kamon")
 local Mejirushi = require("../../src/shared/Mejirushi")
@@ -36,6 +37,7 @@ local function sekai(placeId: number?, isRunning: boolean?): Sekai
 		serverStorage = serverStorage,
 		shiro = Iga3Shiro,
 		kumitate = Iga2ShinShiroKumitate,
+		enkei = Iga3Enkei,
 		haichi = haichi,
 		mon = Config.Mon,
 		mejirushi = Mejirushi,
@@ -161,7 +163,7 @@ test(
 		local out = Iga3Kukaku.run(s.env, "check")
 		local list = Iga3Shiro.buhinOf(Iga3Shiro.koseiOf(haichi) :: Iga3Shiro.Kosei)
 		local lines = string.split(out, "\n")
-		expect(#lines).toBe(3)
+		expect(#lines).toBe(4)
 		expect(lines[1]).toBe(`[Iga3Kukaku] 版 {Iga3Kukaku.VERSION}、MODE check`)
 		expect(lines[2]).toBe(
 			`床 1、外周の壁 4、範囲 1、城の見た目 {#list}（版 {Iga3Shiro.VERSION}、まとまり 269、明かり 44、炎 24、煙 0、所属で替える印 119、紋の面 180）、区画 800 × 1000・中心 (0, -8000)、拠点 14・門 5 の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで 1024 以上（いちばん近い Iga2Shin まで 2000）`
@@ -169,7 +171,11 @@ test(
 		-- 拠点の陣の飾り 212（まとまり 14）を足した（#351。前は 1372・まとまり 134）。陣・道・曲輪・本丸の小物 1992
 		-- （まとまり 121）を足した（#347。前は 1584・まとまり 148・明かり 38・炎 20）
 		expect(#list).toBe(3576)
-		expect(lines[3]).toBe("確かめただけ（何も変えていない）")
+		-- 遠景（#350）の 1 行: 数・版・Model の名前・読み込み方・置く範囲・ほかの区画との間（遠景を包む箱から測る）
+		expect(lines[3]).toBe(
+			"遠景 144（版 2026-12-06.1、Model Enkei、読み込み Persistent、区画の中心から x -1237〜1146・z -1191〜1170、いちばん近い Iga2Shin まで 1330）"
+		)
+		expect(lines[4]).toBe("確かめただけ（何も変えていない）")
 		expect(s.stages:FindFirstChild("Iga3")).toBe(nil)
 		expect(#s.serverStorage:GetChildren()).toBe(0)
 		expect(#s.stages:GetChildren()).toBe(2)
@@ -434,5 +440,87 @@ test(
 		expect(Iga3Kukaku.STAGE ~= Iga2ShinKukaku.STAGE).toBe(true)
 		expect(Iga3Kukaku.MARK ~= Iga2ShinKukaku.MARK).toBe(true)
 		expect(Iga3Kukaku.HOKAN ~= Iga2ShinKukaku.HOKAN).toBe(true)
+	end
+)
+
+test(
+	"遠景（#350）は区画のフォルダの下の Model 1 つ。部品は並びのとおりで、区画の外にあり、当たり・接触・空間クエリ・影が無い。読み込み方は Persistent（省いた時）・LevelOfDetail・Atomic で替えられ、ほかの値は止まる",
+	function()
+		local list = Iga3Enkei.buhinOf()
+		local function okuOf(streaming: string?): any
+			local s = honmono()
+			local out = Iga3Kukaku.run(s.env, "place", streaming)
+			expect(aru(out, "置いた（Workspace.Stages.Iga3）")).toBe(true)
+			expect(aru(out, `読み込み {streaming or "Persistent"}`)).toBe(true)
+			return (s.stages:FindFirstChild("Iga3") :: any):FindFirstChild(Iga3Enkei.MODEL)
+		end
+		local enkei = okuOf(nil)
+		expect(enkei:IsA("Model")).toBe(true)
+		expect(enkei:GetAttribute(Iga3Enkei.MARK)).toBe(Iga3Enkei.VERSION)
+		expect(enkei:GetAttribute("Kazu")).toBe(#list)
+		expect(enkei:GetAttribute("Streaming")).toBe("Persistent")
+		expect(enkei.ModelStreamingMode).toBe(roblox.Enum.ModelStreamingMode.Persistent)
+		expect(enkei.LevelOfDetail).toBe(roblox.Enum.ModelLevelOfDetail.Automatic)
+		local parts = enkei:GetChildren()
+		expect(#parts).toBe(#list)
+		expect(#enkei:GetDescendants()).toBe(#list)
+		for index, part in parts do
+			local buhin = list[index]
+			expect(part:IsA("BasePart")).toBe(true)
+			expect(part.Name).toBe(buhin.name)
+			expect(part.Anchored).toBe(true)
+			expect(part.CanCollide).toBe(false)
+			expect(part.CanTouch).toBe(false)
+			expect(part.CanQuery).toBe(false)
+			expect(part.CastShadow).toBe(false)
+			expect(part.Shape).toBe(
+				if buhin.shape == "Wedge" then roblox.Enum.PartType.Wedge else roblox.Enum.PartType.Block
+			)
+			local p = part.CFrame.Position
+			expect(math.abs(p.X - buhin.x) < 0.01 and math.abs(p.Z - (-8000 + buhin.z)) < 0.01).toBe(true)
+			expect(math.abs(p.Y - buhin.y) < 0.01).toBe(true)
+			-- 区画（中心 (0, -8000)、800 × 1000）の外
+			expect(math.abs(p.X) >= 400 or math.abs(p.Z + 8000) >= 500).toBe(true)
+		end
+		-- LevelOfDetail: 遠くでは粗い形（StreamingMesh）。近づくと読み込む（Atomic）
+		local lod = okuOf("LevelOfDetail")
+		expect(lod.ModelStreamingMode).toBe(roblox.Enum.ModelStreamingMode.Atomic)
+		expect(lod.LevelOfDetail).toBe(roblox.Enum.ModelLevelOfDetail.StreamingMesh)
+		expect(lod:GetAttribute("Streaming")).toBe("LevelOfDetail")
+		local atomic = okuOf("Atomic")
+		expect(atomic.ModelStreamingMode).toBe(roblox.Enum.ModelStreamingMode.Atomic)
+		expect(atomic.LevelOfDetail).toBe(roblox.Enum.ModelLevelOfDetail.Automatic)
+		-- ほかの値は何も変えずに止まる
+		local s = honmono()
+		local out = Iga3Kukaku.run(s.env, "place", "Itsumo")
+		expect(aru(out, "止めた: ENKEI_STREAMING が Itsumo")).toBe(true)
+		expect(s.stages:FindFirstChild("Iga3")).toBe(nil)
+		expect(Iga3Kukaku.ENKEI_KITEI).toBe("Persistent")
+	end
+)
+
+test(
+	"遠景がほかの区画の範囲から 1024 より近ければ置かずに止まる（区画どうしは離れていても、遠景を包む箱で測る）。遠景の並びが読めなくても止まる。外すと遠景も区画と一緒に控えへ移る",
+	function()
+		-- 伊賀3 の区画（z -8500〜-7500）から 1100 北の区画: 区画どうしは 1024 以上離れているが、遠景（北へ 1191）にかかる
+		local s = honmono()
+		kukakuOku(s, "Kita", 0, -10200, 800, 1200)
+		local out = Iga3Kukaku.run(s.env, "place")
+		expect(aru(out, "止めた: 遠景と Kita との間が")).toBe(true)
+		expect(s.stages:FindFirstChild("Iga3")).toBe(nil)
+		-- 伊賀4 の場所（中心 (0, -11500)、800 × 1200）なら置ける
+		local t = honmono()
+		kukakuOku(t, "Iga4", 0, -11500, 800, 1200)
+		expect(aru(Iga3Kukaku.run(t.env, "place"), "置いた（Workspace.Stages.Iga3）")).toBe(true)
+		-- 遠景の並び（Shared.Iga3Enkei）が読めない
+		local u = honmono();
+		(u.env :: any).enkei = nil
+		expect(aru(Iga3Kukaku.run(u.env, "check"), "止めた: 配置の構成")).toBe(true)
+		-- 外す: 区画ごと控えへ（遠景も一緒）
+		expect(aru(Iga3Kukaku.run(t.env, "remove"), "へ移した")).toBe(true)
+		expect(t.stages:FindFirstChild("Iga3")).toBe(nil)
+		local hokan = t.serverStorage:FindFirstChild(Iga3Kukaku.HOKAN) :: any
+		local utsushita = hokan:GetChildren()[1]:FindFirstChild("Iga3") :: any
+		expect(utsushita:FindFirstChild(Iga3Enkei.MODEL) ~= nil).toBe(true)
 	end
 )
