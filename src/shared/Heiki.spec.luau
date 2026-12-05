@@ -285,7 +285,7 @@ test(
 			MamoruByo = 60,
 			DashiNaoshiByo = 60,
 			DashiNaoshiTaiRate = 0.6,
-			MaxTaikyu = 1000,
+			MaxTaikyu = 750,
 			KogekiKyori = 30,
 			DamagePerHei = 0.3,
 			KikiRate = 0.5,
