@@ -516,8 +516,8 @@ local definitions: { [string]: { Entry } } = {
 	-- 味方軍は首領ハヤテと上忍3（西の Mikata1）、敵軍は首領と上忍1（中央の Teki1）・上忍2（東の Teki2）
 	-- 伊賀3「甲賀の城 総攻め」（#252 の PM判断 2026-12-04 13:20。案の表を仮の文として入れた。文は Serifu.luau）。
 	-- - 開始は、ハヤテ → アトザ → 令。続けて最初の段の目標が出る
-	-- - 段の行は、前の段が済んだ時（次の段の目標と一緒）に 1 本。5 段（二の丸）の始めは結（援軍の門。#247）、令の
-	--   「二の丸が開いた」は井楼が働いて二の丸門が開いた時
+	-- - 段の行は、前の段が済んだ時（次の段の目標と一緒）に 1 本。5 段（奥曲輪。#340）の始めはハヤテ、6 段（二の丸）の
+	--   始めは結（援軍の門。#247）、令の「二の丸が開いた」は井楼が働いて二の丸門が開いた時
 	-- - 兵器の行は、その兵器の戦線の将が、出た時と守り切った時に 1 出撃 1 回。壊された時はハヤテが 1 出撃 1 回。
 	--   「兵器が危ない」は今の札「<名前>が危ない！ 救援を」と重なるので置かない
 	-- - 岩爺が個体として出た時に令とハヤテ。倒れた時と勝利は決着に入るので Ketchaku.luau の stageShime
@@ -529,7 +529,16 @@ local definitions: { [string]: { Entry } } = {
 		{ id = "Iga3Kishu", kikkake = "Dankai", dan = "Kaisen", speaker = "Karma", hyojo = "Tsujo", kari = true },
 		{ id = "Iga3Kojo", kikkake = "Dankai", dan = "Kishu", speaker = "Hayate", hyojo = "Ikari", kari = true },
 		{ id = "Iga3Sannomaru", kikkake = "Dankai", dan = "Kojo", speaker = "Hayate", hyojo = "Ikari", kari = true },
-		-- 二の丸門は 5 段の井楼を守り切って開く（#245）ので、令の「二の丸が開いた」は井楼が働いた時
+		-- 5 段の奥曲輪の始め（三の丸の 3 曲輪を落とした時。#340）
+		{
+			id = "Iga3Okukuruwa",
+			kikkake = "Dankai",
+			dan = "Sannomaru",
+			speaker = "Hayate",
+			hyojo = "Ikari",
+			kari = true,
+		},
+		-- 二の丸門は 6 段の井楼を守り切って開く（#245）ので、令の「二の丸が開いた」は井楼が働いた時
 		{
 			id = "Iga3Ninomaru1",
 			kikkake = "Heiki",
@@ -539,10 +548,11 @@ local definitions: { [string]: { Entry } } = {
 			hyojo = "Odoroki",
 			kari = true,
 		},
+		-- 援軍の門の行は、6 段（二の丸）の始め = 奥曲輪の段が済んだ時（#340。前は三の丸の段が済んだ時）
 		{
 			id = "Iga3Ninomaru2",
 			kikkake = "Dankai",
-			dan = "Sannomaru",
+			dan = "Okukuruwa",
 			speaker = "KariYui",
 			hyojo = "Odoroki",
 			kari = true,

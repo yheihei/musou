@@ -94,7 +94,7 @@ test("灰箱の区画と同じ値を持つ（KukakuService の床の厚み・色
 end)
 
 test(
-	"地図の写し（ZU）は docs/map/iga-3.md の拠点 11・門 5 の表と同じで、配置の構成（Haichi の Iga3）とも合う。違えば置かずに止める",
+	"地図の写し（ZU）は docs/map/iga-3.md の拠点 14・門 5 の表と同じで、配置の構成（Haichi の Iga3）とも合う。違えば置かずに止める",
 	function()
 		local zu = Iga3Kukaku.ZU
 		local doc = testkit.readFile("docs/map/iga-3.md") :: string
@@ -122,7 +122,7 @@ test(
 				error(`地図の門 {id} の行が写しと違う: {gyo[id]}`)
 			end
 		end
-		expect({ kyotenKazu, monKazu }).toEqual({ 11, 5 })
+		expect({ kyotenKazu, monKazu }).toEqual({ 14, 5 })
 		expect(aru(doc, "区画は 800 × 1000")).toBe(true)
 		expect(aru(doc, "区画の中心はワールドの (0, -8000)")).toBe(true)
 		expect({ zu.chushin.x, zu.chushin.z, zu.sizeX, zu.sizeZ }).toEqual({ 0, -8000, 800, 1000 })
@@ -163,9 +163,9 @@ test(
 		expect(#lines).toBe(3)
 		expect(lines[1]).toBe(`[Iga3Kukaku] 版 {Iga3Kukaku.VERSION}、MODE check`)
 		expect(lines[2]).toBe(
-			`床 1、外周の壁 4、範囲 1、城の見た目 {#list}（版 {Iga3Shiro.VERSION}、まとまり 130、明かり 36、炎 21、煙 0）、区画 800 × 1000・中心 (0, -8000)、拠点 11・門 5 の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで 1024 以上（いちばん近い Iga2Shin まで 2000）`
+			`床 1、外周の壁 4、範囲 1、城の見た目 {#list}（版 {Iga3Shiro.VERSION}、まとまり 134、明かり 38、炎 20、煙 0）、区画 800 × 1000・中心 (0, -8000)、拠点 14・門 5 の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで 1024 以上（いちばん近い Iga2Shin まで 2000）`
 		)
-		expect(#list).toBe(1358)
+		expect(#list).toBe(1372)
 		expect(lines[3]).toBe("確かめただけ（何も変えていない）")
 		expect(s.stages:FindFirstChild("Iga3")).toBe(nil)
 		expect(#s.serverStorage:GetChildren()).toBe(0)
@@ -260,7 +260,7 @@ test(
 		expect(shiro:GetAttribute("Kazu")).toBe(#list)
 		expect(shiro:GetAttribute("Akari")).toBe(kazu.akari)
 		expect(shiro:GetAttribute("Honoo")).toBe(kazu.honoo)
-		expect({ kazu.akari, kazu.honoo, kazu.kemuri }).toEqual({ 36, 21, 0 })
+		expect({ kazu.akari, kazu.honoo, kazu.kemuri }).toEqual({ 38, 20, 0 })
 		local parts, akari, honoo, hinoko, kemuri = 0, 0, 0, 0, 0
 		for _, d in shiro:GetDescendants() do
 			if d:IsA("BasePart") then
@@ -312,7 +312,7 @@ test(
 				else roblox.Enum.ModelStreamingMode.Atomic
 			expect(model.ModelStreamingMode).toBe(mode)
 		end
-		expect(matomari).toBe(130)
+		expect(matomari).toBe(134)
 	end
 )
 

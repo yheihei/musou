@@ -464,7 +464,7 @@ local definitions: { [string]: Teigi } = {
 		},
 	},
 	-- 伊賀3「甲賀の城 総攻め」の骨組み（#159 の PM判断 2026-12-03 14:20 の do 5。Stages.luau・Haichi.luau の Iga3）。本人の確定
-	-- （2026-12-03）の 6 段を、今ある条件・効果だけで仮に通す。文は仮。3 段は攻城兵器を守る（#244）。罠・櫓・援軍の門・
+	-- （2026-12-03）の 6 段に奥曲輪の段を足した 7 段（#340）を、今ある条件・効果だけで仮に通す。文は仮。3 段は攻城兵器を守る（#244）。罠・櫓・援軍の門・
 	-- 倒せない強敵は、後の作業で足す（今は近い条件に替えてある。替えた所は docs/map/iga-3.md）
 	-- - 味方の将は付いてくる人物（tsuiju）にしない（配置の部隊の将。Haichi.luau）。無限の追手も無い
 	-- - 制圧と撃破は番の前に起きても覚えるので、味方の軍団が先に落とした拠点・倒した将は、番が来た時に済んでいる
@@ -508,15 +508,26 @@ local definitions: { [string]: Teigi } = {
 					{ shurui = "Shutsugen", butai = { "TekiNise" } },
 				},
 			},
-			-- 4 三の丸: 西曲輪・大手曲輪・東曲輪を落とす（順は問わない）→ 二の丸門の外に、井楼を壊しに来る二の丸番が出る
-			-- （#245。二の丸門はここでは開かない。5 段の井楼が開ける）
+			-- 4 三の丸: 西曲輪・大手曲輪・東曲輪を落とす（順は問わない）。済んだ時の効果は無い（前の効果「二の丸番が出る」は
+			-- 5 段の奥曲輪へ移した。#340）
 			{
 				id = "Sannomaru",
 				mokuhyo = "DankaiIga3Sannomaru",
 				joken = { shurui = "Seiatsu", kyotenList = { "NishiKuruwa", "OteKuruwa", "HigashiKuruwa" } },
+			},
+			-- 5 奥曲輪（#340 の本人の依頼 2026-12-05「敵拠点、もう1段(3拠点)増やしてほしい」）: 西の馬出し・中の櫓台・東の蔵屋敷を
+			-- 落とす（順は問わない）→ 二の丸門の外に、井楼を壊しに来る二の丸番が出る（#245。二の丸門はここでは開かない。
+			-- 6 段の井楼が開ける）。この段の罠（おえんの大伏兵）は #343
+			{
+				id = "Okukuruwa",
+				mokuhyo = "DankaiIga3Okukuruwa",
+				joken = {
+					shurui = "Seiatsu",
+					kyotenList = { "OkuNishi", "OkuNaka", "OkuHigashi" },
+				},
 				koka = { { shurui = "Shutsugen", butai = { "TekiBan4" } } },
 			},
-			-- 5 二の丸: 頭に、二の丸門の前の井楼を守り切って二の丸門を開ける（#245。Heiki.luau の Seiro。櫓 2 つが崩れる
+			-- 6 二の丸: 頭に、二の丸門の前の井楼を守り切って二の丸門を開ける（#245。Heiki.luau の Seiro。櫓 2 つが崩れる
 			-- まで井楼は出ない。櫓は 3 段の投石機が崩す）。その後、二の丸・二の丸西・二の丸東のうち 2 つを落とす（どの 2 つでも。
 			-- #246）→ 本丸門が開く（二の丸門も、窓口で段を飛ばした時に開くように効果に残す。開いている門には何も起きない）
 			{
@@ -525,7 +536,7 @@ local definitions: { [string]: Teigi } = {
 				joken = { shurui = "Seiatsu", kyotenList = { "Ninomaru", "NinoNishi", "NinoHigashi" }, kazu = 2 },
 				koka = { { shurui = "MonAkeru", mon = "NinomaruMon" }, { shurui = "MonAkeru", mon = "HonmaruMon" } },
 			},
-			-- 6 本丸: 総大将の岩爺（敵軍の首領。#265）を倒す → 勝ち（敵軍の首領を討ち取った）
+			-- 7 本丸: 総大将の岩爺（敵軍の首領。#265）を倒す → 勝ち（敵軍の首領を討ち取った）
 			{
 				id = "Honmaru",
 				mokuhyo = "DankaiIga3Honmaru",

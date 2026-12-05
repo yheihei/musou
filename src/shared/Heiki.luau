@@ -177,15 +177,16 @@ local definitions: { [string]: { Teigi } } = {
 				{ shurui = "MonAkeru", mon = "SuiMon" },
 			},
 		},
-		-- 5 段（二の丸）の頭の井楼（#245 の PM判断 2026-12-03 20:15）。二の丸門（区画の中心から 0,-155）の外側（南）55 の所に
-		-- 出る。手前の拠点は大手曲輪。櫓 2 つが崩れるまで出ない。守り切ると二の丸門が開く
+		-- 6 段（二の丸）の頭の井楼（#245 の PM判断 2026-12-03 20:15）。二の丸門（区画の中心から 0,-155）の外側（南）43 の、
+		-- 中の櫓台の北寄り（拠点の範囲の中。北の縁から 18）に出る。手前の拠点は中の櫓台（#340。前は大手曲輪で、場所は
+		-- 0,-100。奥曲輪の 3 拠点を足して、二の丸門の前へ寄せた）。櫓 2 つが崩れるまで出ない。守り切ると二の丸門が開く
 		{
 			id = "Seiro",
 			name = "井楼",
 			dan = "Ninomaru",
-			kyoten = "OteKuruwa",
+			kyoten = "OkuNaka",
 			x = 0,
-			z = -100,
+			z = -112,
 			mitame = "Seiro",
 			hataraki = { { shurui = "MonAkeru", mon = "NinomaruMon" } },
 			yagura = { "NinoYaguraNishi", "NinoYaguraHigashi" },

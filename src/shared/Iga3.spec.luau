@@ -514,6 +514,150 @@ test(
 )
 
 test(
+	"奥曲輪（#340）: 拠点は 14。三の丸の曲輪 3 つと二の丸門の間に、西の馬出し・中の櫓台・東の蔵屋敷（80 × 80・敵軍）が東西に並び、つながりは 17 本。拠点の範囲は重ならず、門の線にかからない。井楼は中の櫓台の北寄り、二丸番はその先に出て、門の脇の櫓とも重ならない",
+	function()
+		expect(#haichi.kyoten).toBe(14)
+		local oku = { OkuNishi = "西の馬出し", OkuNaka = "中の櫓台", OkuHigashi = "東の蔵屋敷" }
+		local mita = 0
+		for _, item in haichi.kyoten do
+			if oku[item.id] then
+				mita += 1
+				expect({ item.name, item.gun, item.honjin } :: { any }).toEqual({ oku[item.id], "Tekigun", false })
+			end
+		end
+		expect(mita).toBe(3)
+		expect(mejirushi.kyoten.OkuNishi).toEqual({ x = -110, z = -100, sizeX = 80, sizeZ = 80 })
+		expect(mejirushi.kyoten.OkuNaka).toEqual({ x = 0, z = -90, sizeX = 80, sizeZ = 80 })
+		expect(mejirushi.kyoten.OkuHigashi).toEqual({ x = 110, z = -100, sizeX = 80, sizeZ = 80 })
+		-- 大手曲輪だけ南へ 15 寄せた。西曲輪・東曲輪は動かしていない
+		expect(mejirushi.kyoten.OteKuruwa).toEqual({ x = 0, z = 5, sizeX = 90, sizeZ = 90 })
+		expect(mejirushi.kyoten.NishiKuruwa).toEqual({ x = -220, z = -30, sizeX = 90, sizeZ = 90 })
+		expect(mejirushi.kyoten.HigashiKuruwa).toEqual({ x = 215, z = -30, sizeX = 90, sizeZ = 90 })
+		-- 拠点の範囲どうしは 10 以上離れ、門の線（壁の真ん中）から 5 以上離れる
+		local ids: { string } = {}
+		for id in mejirushi.kyoten do
+			table.insert(ids, id)
+		end
+		table.sort(ids)
+		expect(#ids).toBe(14)
+		local chikai = math.huge
+		for i, a in ids do
+			local ka = mejirushi.kyoten[a]
+			for j, b in ids do
+				if i < j then
+					local kb = mejirushi.kyoten[b]
+					local dx = math.abs(ka.x - kb.x) - (ka.sizeX + kb.sizeX) / 2
+					local dz = math.abs(ka.z - kb.z) - (ka.sizeZ + kb.sizeZ) / 2
+					local aida = math.max(dx, dz)
+					if aida < 10 then
+						error(`拠点 {a} と {b} の範囲の間が {aida}`)
+					end
+					chikai = math.min(chikai, aida)
+				end
+			end
+			for _, mon in monList do
+				local aida = math.abs(ka.z - mon.z) - ka.sizeZ / 2
+				if aida < 5 then
+					error(`拠点 {a} の範囲が門 {mon.id} の線から {aida}`)
+				end
+			end
+		end
+		-- いちばん近いのは、大手曲輪と中の櫓台の 10
+		expect(chikai).toBe(10)
+		-- つながり 17 本（前の 12 本から、大手曲輪—二の丸を中の櫓台—二の丸に替えて、奥曲輪の 5 本を足した）。構成と目印で同じ
+		local function narabiOf(list: { any }): { string }
+			local keys: { string } = {}
+			for _, item in list do
+				table.insert(keys, Haichi.pairKey(item.kyotenA, item.kyotenB))
+			end
+			table.sort(keys)
+			return keys
+		end
+		local kitai: { string } = {}
+		for _, pair in
+			{
+				{ "RengoJin", "ZensenJin" },
+				{ "RengoJin", "NishiTake" },
+				{ "RengoJin", "HigashiSawa" },
+				{ "NishiTake", "NishiKuruwa" },
+				{ "ZensenJin", "OteKuruwa" },
+				{ "HigashiSawa", "HigashiKuruwa" },
+				{ "NishiKuruwa", "OteKuruwa" },
+				{ "HigashiKuruwa", "OteKuruwa" },
+				{ "NishiKuruwa", "OkuNishi" },
+				{ "OteKuruwa", "OkuNaka" },
+				{ "HigashiKuruwa", "OkuHigashi" },
+				{ "OkuNishi", "OkuNaka" },
+				{ "OkuHigashi", "OkuNaka" },
+				{ "OkuNaka", "Ninomaru" },
+				{ "Ninomaru", "NinoNishi" },
+				{ "Ninomaru", "NinoHigashi" },
+				{ "Ninomaru", "Honmaru" },
+			}
+		do
+			table.insert(kitai, Haichi.pairKey(pair[1], pair[2]))
+		end
+		table.sort(kitai)
+		expect(#kitai).toBe(17)
+		expect(narabiOf(haichi.tsunagari)).toEqual(kitai)
+		expect(narabiOf(mejirushi.tsunagari)).toEqual(kitai)
+		-- 西・東の曲輪から奥曲輪への道は、曲輪の真北へ出て、奥曲輪の通り（z -100）で折れる
+		for _, item in mejirushi.tsunagari do
+			local key = Haichi.pairKey(item.kyotenA, item.kyotenB)
+			if key == Haichi.pairKey("NishiKuruwa", "OkuNishi") then
+				expect(item.keiyuten).toEqual({ { x = -220, z = -100 } })
+			elseif key == Haichi.pairKey("HigashiKuruwa", "OkuHigashi") then
+				expect(item.keiyuten).toEqual({ { x = 215, z = -100 } })
+			end
+		end
+		-- 二の丸門をくぐるのは、中の櫓台—二の丸
+		local ninomaruMon = monOfTsunagari("OkuNaka", "Ninomaru") :: Haichi.MonIchi
+		expect(ninomaruMon.id).toBe("NinomaruMon")
+		expect(monOfTsunagari("OteKuruwa", "OkuNaka")).toBe(nil)
+		-- 守備は曲輪と同じ数（配置 80・100・80。敵軍の倍率 2 で 160・200・160）
+		local shubi: { [string]: string } = {}
+		for _, butai in haichi.butai do
+			if oku[butai.kyoten] and butai.jonin == nil then
+				shubi[butai.id] = `{butai.kyoten}:{butai.hoshin}:{Haichi.heisuOf(STAGE_ID, butai.id)}`
+			end
+		end
+		expect(shubi).toEqual({
+			TekiOkuNishi = "OkuNishi:Boei:160",
+			TekiOkuNaka = "OkuNaka:Boei:200",
+			TekiOkuHigashi = "OkuHigashi:Boei:160",
+		})
+		expect(Haichi.heisuOf(STAGE_ID, "TekiNishi")).toBe(160)
+		expect(Haichi.heisuOf(STAGE_ID, "TekiOte")).toBe(200)
+		-- 井楼は中の櫓台の範囲の北寄り（北の縁から 18）。二丸番は井楼から門の方へ 25（中の櫓台の北の縁の先、門の線の手前 18）
+		local seiro = Heiki.get(STAGE_ID, "Seiro") :: Heiki.Teigi
+		local naka = mejirushi.kyoten.OkuNaka
+		expect({ seiro.kyoten, seiro.x, seiro.z, seiro.dan } :: { any }).toEqual({ "OkuNaka", 0, -112, "Ninomaru" })
+		expect(seiro.z - (naka.z - naka.sizeZ / 2)).toBe(18)
+		local ban4 = butaiOf("TekiBan4")
+		local zure = ban4.deruZure :: { x: number, z: number }
+		expect({ ban4.kyoten, naka.x + zure.x, naka.z + zure.z } :: { any }).toEqual({ "OkuNaka", 0, -137 })
+		expect(seiro.z - (naka.z + zure.z)).toBe(25)
+		expect((naka.z + zure.z) - ninomaruMon.z).toBe(18)
+		-- 7 部隊とも、井楼を守りに来る（どの戦線の並びにも中の櫓台がある）
+		for _, id in
+			{ "MikataKarma", "MikataRei", "MikataYui", "MikataAtoza", "MikataAun", "MikataAnne", "MikataShion" }
+		do
+			expect(Heiki.mamoruKa(seiro, butaiOf(id).sensen)).toBe(true)
+		end
+		-- 門の脇の櫓（#311）は、拠点の範囲から 5 以上離れている
+		for _, yagura in Heiki.yaguraListOf(STAGE_ID) do
+			for id, k in mejirushi.kyoten do
+				local dx = math.abs(yagura.x - k.x) - k.sizeX / 2
+				local dz = math.abs(yagura.z - k.z) - k.sizeZ / 2
+				if math.max(dx, dz) < 5 + 5.04 then
+					error(`櫓 {yagura.id} が拠点 {id} の範囲に近い`)
+				end
+			end
+		end
+	end
+)
+
+test(
 	"同じ線に並べる決まりと閉じている間に止める軍は、ほかのステージの門を変えない（門が 1 つの線の壁は今までどおり）",
 	function()
 		local kazu = 0
@@ -569,14 +713,15 @@ test(
 )
 
 test(
-	"段は 6 つ。前線の陣 → 奇襲の 2 人 → 攻城兵器 3 つを守り切る（#244。外の門 3 つが開く）→ 三の丸の 3 拠点（二の丸門）→ 二の丸の 3 拠点のうち 2 つ（本丸門）→ 岩爺で、敵軍の首領を討ち取った勝ち",
+	"段は 7 つ（#340）。前線の陣 → 奇襲の 2 人 → 攻城兵器 3 つを守り切る（#244。外の門 3 つが開く）→ 三の丸の 3 拠点 → 奥曲輪の 3 拠点（二丸番が出る）→ 二の丸の 3 拠点のうち 2 つ（本丸門）→ 岩爺で、敵軍の首領を討ち取った勝ち",
 	function()
 		local ids = {}
 		for _, dan in teigi.dan do
 			table.insert(ids, dan.id)
 			expect(Serifu.textOf(dan.mokuhyo) ~= nil).toBe(true)
 		end
-		expect(ids).toEqual({ "Kaisen", "Kishu", "Kojo", "Sannomaru", "Ninomaru", "Honmaru" })
+		expect(ids).toEqual({ "Kaisen", "Kishu", "Kojo", "Sannomaru", "Okukuruwa", "Ninomaru", "Honmaru" })
+		expect(Serifu.textOf("DankaiIga3Okukuruwa")).toBe("奥曲輪を落とせ！")
 		expect(teigi.shori).toBe("TekigunShuryoGekiha")
 		expect(Shohai.isVictory(teigi.shori)).toBe(true)
 		expect(Dankai.kachiTomeru(STAGE_ID)).toBe(true)
@@ -606,7 +751,7 @@ test(
 			"Kojo:KarameteMon",
 			"Kojo:OteMon",
 			"Kojo:SuiMon",
-			-- 二の丸門は 5 段の井楼が開ける（#245）。段の効果は、窓口で段を飛ばした時のために 5 段に残してある
+			-- 二の丸門は 6 段の井楼が開ける（#245）。段の効果は、窓口で段を飛ばした時のために 6 段に残してある
 			"Ninomaru:NinomaruMon",
 			"Ninomaru:HonmaruMon",
 		})
@@ -617,8 +762,10 @@ test(
 			"Kishu:TekiBan2",
 			"Kishu:TekiBan3",
 			"Kojo:TekiNise",
-			"Sannomaru:TekiBan4",
+			-- 二丸番は、奥曲輪の段が済んだ時に出る（#340。前は三の丸の段）
+			"Okukuruwa:TekiBan4",
 		})
+		expect((Dankai.danOf(STAGE_ID, "Sannomaru") :: Dankai.Dan).koka).toBe(nil)
 		-- 於兎の伏兵の秘計を使う効果は、窮地（#339。段の表の kyuchi）に置き換えて外した
 		expect(sonota).toEqual({ "Kishu:ShikiAgeru:Mikatagun" })
 		-- 通しでたどる
@@ -667,6 +814,20 @@ test(
 		Dankai.seiatsu(state, "HigashiKuruwa")
 		kekka = Dankai.susumu(state, false)
 		expect(kekka.sunda).toEqual({ "Sannomaru" })
+		-- 5 段は奥曲輪（#340）。西の馬出し・中の櫓台・東の蔵屋敷の 3 つとも落とすと済む（順は問わない）
+		expect((kekka.tsugi :: Dankai.Dan).id).toBe("Okukuruwa")
+		expect((Dankai.imaOf(state) :: Dankai.Dan).joken).toEqual({
+			shurui = "Seiatsu",
+			kyotenList = { "OkuNishi", "OkuNaka", "OkuHigashi" },
+		})
+		expect(Dankai.taishoListOf(state)).toEqual({ "OkuNishi", "OkuNaka", "OkuHigashi" })
+		Dankai.seiatsu(state, "OkuHigashi")
+		Dankai.seiatsu(state, "OkuNishi")
+		expect(Dankai.susumu(state, false).sunda).toEqual({})
+		expect(Dankai.taishoListOf(state)).toEqual({ "OkuNaka" })
+		Dankai.seiatsu(state, "OkuNaka")
+		kekka = Dankai.susumu(state, false)
+		expect(kekka.sunda).toEqual({ "Okukuruwa" })
 		expect((kekka.tsugi :: Dankai.Dan).id).toBe("Ninomaru")
 		-- 二の丸は 3 つのうち 2 つで済む（#246。条件の表は Dankai.spec.luau）。1 つ目の後は残りの 2 つが対象のまま
 		expect((Dankai.imaOf(state) :: Dankai.Dan).joken.kazu).toBe(2)
@@ -790,13 +951,13 @@ end
 local ZENBU = { KarameteMon = true, OteMon = true, SuiMon = true, NinomaruMon = true, HonmaruMon = true }
 local SOTO_OCHITA = { ZensenJin = "Mikatagun", NishiTake = "Mikatagun", HigashiSawa = "Mikatagun" }
 local SENSEN = {
-	MikataKarma = { soto = "NishiTake", kuruwa = "NishiKuruwa" },
-	MikataRei = { soto = "NishiTake", kuruwa = "NishiKuruwa" },
-	MikataYui = { soto = "NishiTake", kuruwa = "NishiKuruwa" },
-	MikataAtoza = { soto = "ZensenJin", kuruwa = "OteKuruwa" },
-	MikataAun = { soto = "HigashiSawa", kuruwa = "HigashiKuruwa" },
-	MikataAnne = { soto = "HigashiSawa", kuruwa = "HigashiKuruwa" },
-	MikataShion = { soto = "HigashiSawa", kuruwa = "HigashiKuruwa" },
+	MikataKarma = { soto = "NishiTake", kuruwa = "NishiKuruwa", oku = "OkuNishi" },
+	MikataRei = { soto = "NishiTake", kuruwa = "NishiKuruwa", oku = "OkuNishi" },
+	MikataYui = { soto = "NishiTake", kuruwa = "NishiKuruwa", oku = "OkuNishi" },
+	MikataAtoza = { soto = "ZensenJin", kuruwa = "OteKuruwa", oku = "OkuNaka" },
+	MikataAun = { soto = "HigashiSawa", kuruwa = "HigashiKuruwa", oku = "OkuHigashi" },
+	MikataAnne = { soto = "HigashiSawa", kuruwa = "HigashiKuruwa", oku = "OkuHigashi" },
+	MikataShion = { soto = "HigashiSawa", kuruwa = "HigashiKuruwa", oku = "OkuHigashi" },
 }
 
 test(
@@ -840,19 +1001,33 @@ test(
 			sannomaru[id] = "Mikatagun"
 		end
 		kyotenList, tsunagariList = hoshinNyuryoku(nakaToji, sannomaru)
-		-- 3 つの曲輪を落とした後。二の丸門が開くまで、7 部隊とも大手曲輪（二の丸門の前）で待つ。西の手と東の手は、自分の
-		-- 曲輪から大手曲輪へ移る（#264 の案 B。前は自分の曲輪で待った）
-		for id, sensen in SENSEN do
-			local decision = handan(id, sensen.kuruwa, false, kyotenList, tsunagariList)
-			expect(decision.kyoten).toBe("OteKuruwa")
-			expect(decision.riyu).toBe(if sensen.kuruwa == "OteKuruwa" then "Shubi" else "Kikan")
-			local tsuita = handan(id, "OteKuruwa", false, kyotenList, tsunagariList)
-			expect({ tsuita.kyoten, tsuita.riyu } :: { any }).toEqual({ "OteKuruwa", "Shubi" })
-		end
-		-- 二の丸門が開けば、7 部隊とも二の丸へ（西の手と東の手も待たない。3 戦線が二の丸で 1 本になる）
-		kyotenList, tsunagariList = hoshinNyuryoku({ HonmaruMon = true }, sannomaru)
+		-- 3 つの曲輪を落とした後。7 部隊は、自分の戦線の奥曲輪の拠点へ進む（#340。西 = 西の馬出し、大手 = 中の櫓台、
+		-- 東 = 東の蔵屋敷。前は、二の丸門が開くまで大手曲輪で待った）。大手曲輪の攻めに加わっていた西・東の手は、大手曲輪から
+		-- 自分の奥曲輪の拠点へ向かう
 		for id, sensen in SENSEN do
 			for _, at in { sensen.kuruwa, "OteKuruwa" } do
+				local decision = handan(id, at, false, kyotenList, tsunagariList)
+				expect({ decision.kyoten, decision.riyu } :: { any }).toEqual({ sensen.oku, "Koryaku" })
+			end
+		end
+		local okukuruwa = table.clone(sannomaru)
+		for _, id in { "OkuNishi", "OkuNaka", "OkuHigashi" } do
+			okukuruwa[id] = "Mikatagun"
+		end
+		kyotenList, tsunagariList = hoshinNyuryoku(nakaToji, okukuruwa)
+		-- 奥曲輪の 3 拠点を落とした後。二の丸門が開くまで、7 部隊とも中の櫓台（二の丸門の前）で待つ。西の手と東の手は、
+		-- 馬出し・蔵屋敷から中の櫓台へ移る
+		for id, sensen in SENSEN do
+			local decision = handan(id, sensen.oku, false, kyotenList, tsunagariList)
+			expect(decision.kyoten).toBe("OkuNaka")
+			expect(decision.riyu).toBe(if sensen.oku == "OkuNaka" then "Shubi" else "Kikan")
+			local tsuita = handan(id, "OkuNaka", false, kyotenList, tsunagariList)
+			expect({ tsuita.kyoten, tsuita.riyu } :: { any }).toEqual({ "OkuNaka", "Shubi" })
+		end
+		-- 二の丸門が開けば、7 部隊とも二の丸へ（西の手と東の手も待たない。3 戦線が二の丸で 1 本になる）
+		kyotenList, tsunagariList = hoshinNyuryoku({ HonmaruMon = true }, okukuruwa)
+		for id, sensen in SENSEN do
+			for _, at in { sensen.oku, "OkuNaka" } do
 				local decision = handan(id, at, false, kyotenList, tsunagariList)
 				expect({ decision.kyoten, decision.riyu } :: { any }).toEqual({ "Ninomaru", "Koryaku" })
 			end
@@ -985,7 +1160,7 @@ test(
 			if not heiki then
 				-- 兵器を壊しに来ない部隊は、今までどおり拠点の中心に出る（4 段の倒せない強敵だけは大手門をくぐった先。#249。
 				-- 2 段の於兎も、守る竹林の中心に出る。#320）
-				local zure = if butai.id == "TekiNise" then { x = 0, z = 40 } else nil
+				local zure = if butai.id == "TekiNise" then { x = 0, z = 25 } else nil
 				expect(butai.deruZure).toEqual(zure)
 				continue
 			end
@@ -1013,7 +1188,8 @@ test(
 			expect(math.abs(x) < (mejirushi.kukakuSizeX :: number) / 2).toBe(true)
 			expect(math.abs(z) < (mejirushi.kukakuSizeZ :: number) / 2).toBe(true)
 		end
-		expect(deru).toEqual({ "TekiBan1:-242,86", "TekiBan2:0,100", "TekiBan3:303,177", "TekiBan4:0,-125" })
+		-- 二丸番は、中の櫓台の北の縁（z -130）の先・二の丸門の線（z -155）の手前（#340。前は 0,-125）
+		expect(deru).toEqual({ "TekiBan1:-242,86", "TekiBan2:0,100", "TekiBan3:303,177", "TekiBan4:0,-137" })
 		-- 待つ部隊でない部隊には書けない
 		local utsushi = table.clone(haichi)
 		utsushi.butai = table.clone(haichi.butai)
@@ -1451,17 +1627,18 @@ test(
 -- 戦線の攻める先の並び（部隊の sensen。#243 の PM判断 2026-12-03 17:10 の do 1）と、部隊の将の首領の格（do 2）。
 -- 戦線ごとの拠点は、配置の欄から引かずにここへ書く（欄が自分の戦線の拠点と本丸だけかを、欄と別の表で確かめる）
 local SENSEN_KYOTEN: { [string]: { string } } = {
-	Nishi = { "NishiTake", "NishiKuruwa", "NinoNishi" },
-	Ote = { "ZensenJin", "OteKuruwa", "Ninomaru" },
-	Higashi = { "HigashiSawa", "HigashiKuruwa", "NinoHigashi" },
+	Nishi = { "NishiTake", "NishiKuruwa", "OkuNishi", "NinoNishi" },
+	Ote = { "ZensenJin", "OteKuruwa", "OkuNaka", "Ninomaru" },
+	Higashi = { "HigashiSawa", "HigashiKuruwa", "OkuHigashi", "NinoHigashi" },
 }
--- 戦線の並び。西の手と東の手は、自分の曲輪と二の丸西・二の丸東の間に、大手曲輪と二の丸を通る（#264 の案 B）
+-- 戦線の並び。西の手と東の手は、自分の曲輪の次に大手曲輪（#264 の案 B）、その次に自分の奥曲輪の拠点（#340）を攻め、
+-- 二の丸西・二の丸東との間に、中の櫓台と二の丸を通る
 local function narabiOf(sensen: string): { string }
 	local jibun = SENSEN_KYOTEN[sensen]
 	if sensen == "Ote" then
-		return { jibun[1], jibun[2], jibun[3], "Honmaru" }
+		return { jibun[1], jibun[2], jibun[3], jibun[4], "Honmaru" }
 	end
-	return { jibun[1], jibun[2], "OteKuruwa", "Ninomaru", jibun[3], "Honmaru" }
+	return { jibun[1], jibun[2], "OteKuruwa", jibun[3], "OkuNaka", "Ninomaru", jibun[4], "Honmaru" }
 end
 local SENSEN_BUTAI: { [string]: string } = {
 	MikataKarma = "Nishi",
@@ -1474,7 +1651,7 @@ local SENSEN_BUTAI: { [string]: string } = {
 }
 
 test(
-	"戦線の欄: 味方の 7 部隊の攻める先の並びは、自分の戦線の拠点（手前から）と本丸。西の手と東の手は、自分の曲輪の次に大手曲輪と二の丸を通る（#264 の案 B）。ほかの部隊には無い（#243）",
+	"戦線の欄: 味方の 7 部隊の攻める先の並びは、自分の戦線の拠点（手前から）と本丸。西の手と東の手は、自分の曲輪の次に大手曲輪（#264 の案 B）、自分の奥曲輪の拠点の次に中の櫓台と二の丸を通る（#340）。ほかの部隊には無い（#243）",
 	function()
 		local mita = 0
 		for _, butai in haichi.butai do
@@ -1485,31 +1662,42 @@ test(
 			end
 			mita += 1
 			local narabi = butai.sensen :: { string }
-			-- 西 = 竹林 → 西曲輪 → 大手曲輪 → 二の丸 → 二の丸西 / 大手 = 前線の陣 → 大手曲輪 → 二の丸 /
-			-- 東 = 沢 → 東曲輪 → 大手曲輪 → 二の丸 → 二の丸東、最後は本丸
+			-- 西 = 竹林 → 西曲輪 → 大手曲輪 → 西の馬出し → 中の櫓台 → 二の丸 → 二の丸西 /
+			-- 大手 = 前線の陣 → 大手曲輪 → 中の櫓台 → 二の丸 /
+			-- 東 = 沢 → 東曲輪 → 大手曲輪 → 東の蔵屋敷 → 中の櫓台 → 二の丸 → 二の丸東、最後は本丸
 			expect(narabi).toEqual(narabiOf(sensen))
-			-- 反対の手の拠点・前線の陣・連合の本陣は並びに無い（西の手と東の手が通る大手の拠点は、大手曲輪と二の丸だけ）
+			-- 反対の手の拠点・前線の陣・連合の本陣は並びに無い（西の手と東の手が通る大手の拠点は、大手曲輪・中の櫓台・二の丸だけ）
 			for hoka, kyotenList in SENSEN_KYOTEN do
 				if hoka ~= sensen then
 					for _, id in kyotenList do
-						local toru = hoka == "Ote" and (id == "OteKuruwa" or id == "Ninomaru")
+						local toru = hoka == "Ote" and (id == "OteKuruwa" or id == "OkuNaka" or id == "Ninomaru")
 						expect(table.find(narabi, id) ~= nil).toBe(toru)
 					end
 				end
 			end
 			expect(table.find(narabi, "RengoJin")).toBe(nil)
+			-- 奥曲輪の拠点は、どの並びでも大手曲輪より後（3 つの曲輪が全部落ちるまで、どの戦線も奥曲輪を攻めない。味方の
+			-- 部隊だけで、5 段の奥曲輪が 4 段の三の丸より先に済むことは無い。#340）。自分の曲輪は大手曲輪より前のまま
+			local ote = table.find(narabi, "OteKuruwa") :: number
+			for _, id in { "OkuNishi", "OkuNaka", "OkuHigashi" } do
+				local at = table.find(narabi, id)
+				expect(at == nil or at > ote).toBe(true)
+			end
+			expect(table.find(narabi, "OkuNaka") ~= nil).toBe(true)
+			expect((table.find(narabi, SENSEN_KYOTEN[sensen][2]) :: number) <= ote).toBe(true)
 			-- 最初の目標（yusen）は並びの先頭と同じ拠点で、門の外
 			expect(butai.yusen).toBe(narabi[1])
 			expect(SOTO[narabi[1]]).toBe(true)
 			expect(butai.yusenTodomaru).toBe(nil)
 		end
 		expect(mita).toBe(7)
-		-- 3 つの戦線の拠点と本丸・連合の本陣で、配置の 11 拠点をちょうど覆う
+		-- 3 つの戦線の拠点と本丸・連合の本陣で、配置の 14 拠点をちょうど覆う
 		local kazu = 2
 		for _, kyotenList in SENSEN_KYOTEN do
 			kazu += #kyotenList
 		end
 		expect(kazu).toBe(#haichi.kyoten)
+		expect(kazu).toBe(14)
 		expect(Haichi.validate(haichi, stage)).toEqual({})
 	end
 )
@@ -1518,7 +1706,7 @@ test(
 	"戦線: 門と拠点が進むごとに、味方の 7 部隊は自分の戦線の並びの次の拠点を攻め、たどれない間は並びの一番先の味方軍の拠点で待つ。行き先（札に出る拠点）に、並びに無い拠点は出ない（#243・#264）",
 	function()
 		-- 場面ごとの、閉じている門・味方軍が落とした拠点・部隊のいる所と、戦線ごとの行き先と理由。拠点は戦線の何番目か
-		-- （0 は連合の本陣、4 は本丸）か、拠点の ID
+		-- （0 は連合の本陣、1 は門の外、2 は曲輪、3 は奥曲輪、4 は二の丸の自分の拠点、5 は本丸）か、拠点の ID
 		type Doko = number | string
 		type Kitai = { saki: Doko, riyu: string }
 		type Bamen = {
@@ -1534,14 +1722,20 @@ test(
 		local function iruOnaji(doko: Doko): { [string]: Doko }
 			return { Nishi = doko, Ote = doko, Higashi = doko }
 		end
+		local function tasu(moto: { string }, tashi: { string }): { string }
+			local list = table.clone(moto)
+			for _, id in tashi do
+				table.insert(list, id)
+			end
+			return list
+		end
 		local soto = { "NishiTake", "ZensenJin", "HigashiSawa" }
-		local jibunKuruwa = { "NishiTake", "ZensenJin", "HigashiSawa", "NishiKuruwa", "HigashiKuruwa" }
-		local kuruwa = { "NishiTake", "ZensenJin", "HigashiSawa", "NishiKuruwa", "OteKuruwa", "HigashiKuruwa" }
-		local ninomaru = table.clone(kuruwa)
-		table.insert(ninomaru, "Ninomaru")
-		local ninoZenbu = table.clone(ninomaru)
-		table.insert(ninoZenbu, "NinoNishi")
-		table.insert(ninoZenbu, "NinoHigashi")
+		local jibunKuruwa = tasu(soto, { "NishiKuruwa", "HigashiKuruwa" })
+		local kuruwa = tasu(jibunKuruwa, { "OteKuruwa" })
+		local jibunOku = tasu(kuruwa, { "OkuNishi", "OkuHigashi" })
+		local oku = tasu(jibunOku, { "OkuNaka" })
+		local ninomaru = tasu(oku, { "Ninomaru" })
+		local ninoZenbu = tasu(ninomaru, { "NinoNishi", "NinoHigashi" })
 		local nakaToji = { NinomaruMon = true, HonmaruMon = true }
 		local bamenList: { Bamen } = {
 			-- 1 段: 開始時。門は全部閉じている。戦線ごとの門の外の拠点へ
@@ -1550,43 +1744,49 @@ test(
 			{ toji = ZENBU, ochita = soto, iru = iruOnaji(1), kitai = onaji(1, "Shubi") },
 			-- 4 段: 外の門 3 つが開いた。西曲輪・大手曲輪・東曲輪へ分かれる
 			{ toji = nakaToji, ochita = soto, iru = iruOnaji(1), kitai = onaji(2, "Koryaku") },
-			-- 西曲輪と東曲輪を先に落とした。西の手と東の手は、待たずに大手曲輪の攻めへ加わる（#264 の案 B）
+			-- 西曲輪と東曲輪を先に落とした。西の手と東の手は、待たずに大手曲輪の攻めへ加わる（#264 の案 B）。大手曲輪が落ちる
+			-- まで、どの戦線も奥曲輪を攻めない（味方の部隊だけで 5 段が番の前に済まない。#340）
 			{ toji = nakaToji, ochita = jibunKuruwa, iru = iruOnaji(2), kitai = onaji("OteKuruwa", "Koryaku") },
-			-- 3 つの曲輪を落とした後。二の丸門が開くまで、大手曲輪（二の丸門の前）で待つ。西の手と東の手は自分の曲輪から移る
+			-- 5 段: 3 つの曲輪を落とした後。3 戦線とも、自分の奥曲輪の拠点へ（大手曲輪にいた西・東の手も、自分の拠点へ分かれる）
+			{ toji = nakaToji, ochita = kuruwa, iru = iruOnaji(2), kitai = onaji(3, "Koryaku") },
+			{ toji = nakaToji, ochita = kuruwa, iru = iruOnaji("OteKuruwa"), kitai = onaji(3, "Koryaku") },
+			-- 西の馬出しと東の蔵屋敷を先に落とした。西の手と東の手は、待たずに中の櫓台の攻めへ加わる
+			{ toji = nakaToji, ochita = jibunOku, iru = iruOnaji(3), kitai = onaji("OkuNaka", "Koryaku") },
+			-- 奥曲輪の 3 拠点を落とした後。二の丸門が開くまで、中の櫓台（二の丸門の前）で待つ。西の手と東の手は馬出し・蔵屋敷から移る
 			{
 				toji = nakaToji,
-				ochita = kuruwa,
-				iru = iruOnaji(2),
+				ochita = oku,
+				iru = iruOnaji(3),
 				kitai = {
-					Nishi = { saki = "OteKuruwa", riyu = "Kikan" },
-					Ote = { saki = "OteKuruwa", riyu = "Shubi" },
-					Higashi = { saki = "OteKuruwa", riyu = "Kikan" },
+					Nishi = { saki = "OkuNaka", riyu = "Kikan" },
+					Ote = { saki = "OkuNaka", riyu = "Shubi" },
+					Higashi = { saki = "OkuNaka", riyu = "Kikan" },
 				},
 			},
-			{ toji = nakaToji, ochita = kuruwa, iru = iruOnaji("OteKuruwa"), kitai = onaji("OteKuruwa", "Shubi") },
-			-- 5 段: 二の丸門が開いた。7 部隊とも二の丸へ（西の手と東の手も、大手曲輪からでも自分の曲輪からでも待たない）
+			{ toji = nakaToji, ochita = oku, iru = iruOnaji("OkuNaka"), kitai = onaji("OkuNaka", "Shubi") },
+			-- 6 段: 二の丸門が開いた。7 部隊とも二の丸へ（西の手と東の手も、中の櫓台からでも自分の奥曲輪の拠点からでも待たない）
 			{
 				toji = { HonmaruMon = true },
-				ochita = kuruwa,
-				iru = iruOnaji("OteKuruwa"),
+				ochita = oku,
+				iru = iruOnaji("OkuNaka"),
 				kitai = onaji("Ninomaru", "Koryaku"),
 			},
-			{ toji = { HonmaruMon = true }, ochita = kuruwa, iru = iruOnaji(2), kitai = onaji("Ninomaru", "Koryaku") },
+			{ toji = { HonmaruMon = true }, ochita = oku, iru = iruOnaji(3), kitai = onaji("Ninomaru", "Koryaku") },
 			-- 二の丸が落ちた。西は二の丸西、東は二の丸東へ分かれる。大手は本丸門が開くまで二の丸で待つ
 			{
 				toji = { HonmaruMon = true },
 				ochita = ninomaru,
 				iru = iruOnaji("Ninomaru"),
 				kitai = {
-					Nishi = { saki = 3, riyu = "Koryaku" },
-					Ote = { saki = 3, riyu = "Shubi" },
-					Higashi = { saki = 3, riyu = "Koryaku" },
+					Nishi = { saki = 4, riyu = "Koryaku" },
+					Ote = { saki = 4, riyu = "Shubi" },
+					Higashi = { saki = 4, riyu = "Koryaku" },
 				},
 			},
 			-- 二の丸の 3 拠点を落とした後。本丸門が開くまで、自分の戦線の二の丸の拠点で待つ
-			{ toji = { HonmaruMon = true }, ochita = ninoZenbu, iru = iruOnaji(3), kitai = onaji(3, "Shubi") },
-			-- 6 段: 本丸門が開いた。3 戦線とも本丸へ
-			{ toji = {}, ochita = ninoZenbu, iru = iruOnaji(3), kitai = onaji(4, "Koryaku") },
+			{ toji = { HonmaruMon = true }, ochita = ninoZenbu, iru = iruOnaji(4), kitai = onaji(4, "Shubi") },
+			-- 7 段: 本丸門が開いた。3 戦線とも本丸へ
+			{ toji = {}, ochita = ninoZenbu, iru = iruOnaji(4), kitai = onaji(5, "Koryaku") },
 		}
 		for ban, bamen in bamenList do
 			local gun: { [string]: any } = {}
@@ -1600,7 +1800,7 @@ test(
 					if type(doko) == "string" then
 						return doko
 					end
-					return if doko == 0 then "RengoJin" elseif doko == 4 then "Honmaru" else jibun[doko]
+					return if doko == 0 then "RengoJin" elseif doko == 5 then "Honmaru" else jibun[doko]
 				end
 				local at = dokoOf(bamen.iru[sensen])
 				local decision = handan(id, at, false, kyotenList, tsunagariList)
@@ -1630,8 +1830,8 @@ test(
 test(
 	"戦線: 門が開いた後に自分の戦線の手前の拠点を取り返されたら、戻って取り返す。西曲輪—二の丸西・東曲輪—二の丸東のつながりは無いまま（#243）",
 	function()
-		-- 外の門が開き、3 つの曲輪を落とした後に、西の竹林だけ取り返された。西の手は西曲輪から竹林へ戻る。大手は大手曲輪で待ち、
-		-- 東は大手曲輪へ移って待つ（#264 の案 B）
+		-- 外の門が開き、3 つの曲輪を落とした後に、西の竹林だけ取り返された。西の手は西曲輪から竹林へ戻る。大手と東は、自分の
+		-- 奥曲輪の拠点へ進む（#340）
 		local gun = {
 			ZensenJin = "Mikatagun",
 			HigashiSawa = "Mikatagun",
@@ -1650,13 +1850,10 @@ test(
 					"Koryaku",
 				})
 			else
-				expect({ decision.kyoten, decision.riyu } :: { any }).toEqual({
-					"OteKuruwa",
-					if sensen == "Ote" then "Shubi" else "Kikan",
-				})
+				expect({ decision.kyoten, decision.riyu } :: { any }).toEqual({ jibun[3], "Koryaku" })
 			end
 		end
-		-- 辺は足していない（西と東の 3 つ目の拠点へは、大手曲輪と二の丸を通る）
+		-- 辺は足していない（西と東の二の丸の拠点へは、中の櫓台と二の丸を通る）
 		for _, pair in { { "NishiKuruwa", "NinoNishi" }, { "HigashiKuruwa", "NinoHigashi" } } do
 			for _, tsunagari in haichi.tsunagari do
 				expect(Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB) == Haichi.pairKey(pair[1], pair[2])).toBe(
@@ -1724,8 +1921,8 @@ test(
 				"TekiBan1:Tosekiki:18,-94",
 				"TekiBan2:Shosha:0,-170",
 				"TekiBan3:Hiyadai:-2,-13",
-				"TekiNise:nil:0,40",
-				"TekiBan4:Seiro:0,-115",
+				"TekiNise:nil:0,25",
+				"TekiBan4:Seiro:0,-47",
 			})
 			for _, butai in yomu.butai do
 				local sensen = SENSEN_BUTAI[butai.id]
@@ -1805,7 +2002,7 @@ test(
 )
 
 test(
-	"城内の敵拠点の耐久は 2 倍（#323）: 外の門の内側の曲輪 3・二の丸 3 は 160、本丸は 600。城の外の 3 拠点は 80 のまま。味方軍が取れば共通の値",
+	"城内の敵拠点の耐久は 2 倍（#323）: 外の門の内側の曲輪 3・奥曲輪 3（#340）・二の丸 3 は 160、本丸は 600。城の外の 3 拠点は 80 のまま。味方軍が取れば共通の値",
 	function()
 		local Kyoten = require("./Kyoten")
 		local function jogenOf(id: string, gun: "Mikatagun" | "Tekigun"): number
@@ -1823,7 +2020,10 @@ test(
 			expect(jogenOf(id, "Mikatagun")).toBe(if id == "Honmaru" then mikata.Honjin else mikata.Kyoten)
 			mita += 1
 		end
-		expect(mita).toBe(10)
+		expect(mita).toBe(13)
+		for _, id in { "OkuNishi", "OkuNaka", "OkuHigashi" } do
+			expect(jogenOf(id, "Tekigun")).toBe(160)
+		end
 		-- 上書きに書いた拠点 ID は、どれも配置の拠点
 		local byId = Config.Kyoten.StageTaikyu.Iga3.Tekigun.ById :: { [string]: number }
 		for id in byId do

@@ -130,13 +130,13 @@ test(
 		-- 宇迦は大火計を持たない（敵軍の秘計の判断が使う秘計が無い）
 		expect(Haichi.mochikomiOf("Iga3")).toEqual({})
 		-- おえんは部隊の将のまま（掛け直しだけが無い）。配置 60 × 敵軍の倍率 2（#321）
-		local oen: Haichi.ButaiHaichi? = nil
+		local oen: Haichi.Butai? = nil
 		for _, butai in haichi.butai do
 			if butai.jonin == "KariOen" then
 				oen = butai
 			end
 		end
-		local butai = oen :: Haichi.ButaiHaichi
+		local butai = oen :: Haichi.Butai
 		expect({ butai.id, butai.gun, butai.kyoten, butai.saikiNashi }).toEqual({
 			"TekiOen",
 			"Tekigun",

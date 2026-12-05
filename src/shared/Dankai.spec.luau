@@ -1489,7 +1489,7 @@ test(
 		).toBe(true)
 		-- 伊賀3 の表の兵器でも、出る段（Kojo）と違う段に書けば誤り。同じ兵器を 2 つ書いても誤り
 		local chigau = kensa("Iga3", mihon({ "Shosha", "Shosha" }, "HeikiZenin"))
-		expect(Dankai.get("Iga3") ~= nil and #(Dankai.get("Iga3") :: Dankai.Teigi).dan == 6).toBe(true)
+		expect(Dankai.get("Iga3") ~= nil and #(Dankai.get("Iga3") :: Dankai.Teigi).dan == 7).toBe(true)
 		expect(
 			table.find(chigau, "Iga3 の段 Heiki の兵器 Shosha の出る段 Kojo が、この段でない") ~= nil
 		).toBe(true)

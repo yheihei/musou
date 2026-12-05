@@ -1550,7 +1550,9 @@ test(
 			"Atoza:Iga3Kaishi2",
 			"KariRei:Iga3Kaishi3",
 		})
-		expect(ids({ kikkake = "Dankai", dan = "Sannomaru" }, {})).toEqual({ "KariYui:Iga3Ninomaru2" })
+		-- 三の丸の段が済むと奥曲輪の始めの行、奥曲輪の段が済むと援軍の門の行（#340）
+		expect(ids({ kikkake = "Dankai", dan = "Sannomaru" }, {})).toEqual({ "Hayate:Iga3Okukuruwa" })
+		expect(ids({ kikkake = "Dankai", dan = "Okukuruwa" }, {})).toEqual({ "KariYui:Iga3Ninomaru2" })
 		-- 二の丸門は井楼が働いて開く（#245）
 		expect(ids({ kikkake = "Heiki", heiki = "Seiro", dekigoto = "Hataraita" }, {})).toEqual({
 			"KariRei:Iga3Ninomaru1",

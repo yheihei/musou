@@ -728,10 +728,11 @@ definitions.Iga2Shin = {
 
 -- 伊賀3「甲賀の城 総攻め」の骨組み（#159 の PM判断 2026-12-03 14:20。本人の確定 2026-12-03。Stages.luau の Iga3）。地図の写しと
 -- 図から替えた所は docs/map/iga-3.md。南が連合軍の本陣、北が甲賀の城の本丸で、本陣から 3 つの戦線で攻め上がる:
---   西の手: 連合軍の本陣 — 西の竹林 — 搦手門 — 西曲輪 ┐
---   大手:   連合軍の本陣 — 前線の陣 — 大手門 — 大手曲輪 — 二の丸門 — 二の丸 ┬ 二の丸西
---   東の手: 連合軍の本陣 — 東の沢   — 水門   — 東曲輪 ┘                    ├ 二の丸東
---                                                                          └ 本丸門 — 本丸
+--   西の手: 連合軍の本陣 — 西の竹林 — 搦手門 — 西曲輪   — 西の馬出し ┐
+--   大手:   連合軍の本陣 — 前線の陣 — 大手門 — 大手曲輪 — 中の櫓台   — 二の丸門 — 二の丸 ┬ 二の丸西
+--   東の手: 連合軍の本陣 — 東の沢   — 水門   — 東曲輪   — 東の蔵屋敷 ┘                    ├ 二の丸東
+--                                                                                        └ 本丸門 — 本丸
+--   （西曲輪—大手曲輪・東曲輪—大手曲輪の横の道もある）
 -- - 縮尺は図の 1 = 1 スタッド。区画は 800 × 1000 で、位置は区画の中心（図の 400,500）から（x = 図の x − 400、z = 図の y − 500）
 -- - 門のある壁は東西にしか立てられない（Mon.luau）ので、三の丸の南の線（z 65）に搦手門・大手門・水門を並べる（1 枚の壁に
 --   口が 3 つ。図では搦手門と水門は西と東の壁）。二の丸の線（z -155）に二の丸門、本丸の線（z -305）に本丸門。郭の南北の壁と
@@ -762,13 +763,25 @@ definitions.Iga2Shin = {
 -- - 3 つの戦線の攻める先の並び（部隊の sensen。#243 の PM判断 2026-12-03 17:10 の do 1）。味方の 7 部隊は、自分の戦線の拠点を
 --   手前から順に攻め、最後は 3 戦線とも本丸。門が閉じている間と、次の拠点へたどれない間は、並びの中の一番先の味方軍の拠点で
 --   待つ（連合の本陣へ戻らない）
--- - 西の手と東の手は、自分の曲輪の次に大手曲輪 → 二の丸を攻め、その後に二の丸西・二の丸東へ分かれる（#264 の PM判断
---   2026-12-04 09:20 の案 B。つながりに西曲輪—二の丸西・東曲輪—二の丸東は無く、二の丸西・二の丸東へは大手曲輪と二の丸を
---   通る。前は、二の丸が落ちるまで自分の曲輪で待っていた）。4 段で自分の曲輪を落とした部隊は大手曲輪へ進み、二の丸門が開くまで
---   大手曲輪で待つ。5 段は 3 戦線が二の丸で 1 本になる。門と辺は足していない
-local IGA3_SENSEN_NISHI = { "NishiTake", "NishiKuruwa", "OteKuruwa", "Ninomaru", "NinoNishi", "Honmaru" }
-local IGA3_SENSEN_OTE = { "ZensenJin", "OteKuruwa", "Ninomaru", "Honmaru" }
-local IGA3_SENSEN_HIGASHI = { "HigashiSawa", "HigashiKuruwa", "OteKuruwa", "Ninomaru", "NinoHigashi", "Honmaru" }
+-- - 奥曲輪（#340 の本人の依頼 2026-12-05「敵拠点、もう1段(3拠点)増やしてほしい」）: 三の丸の曲輪 3 つと二の丸門の間に、
+--   敵軍の拠点を 3 つ足した（西の馬出し・中の櫓台・東の蔵屋敷。80 × 80）。3 つの戦線の通り道に 1 つずつで、二の丸門の前の
+--   中の櫓台で 3 本が 1 本になる。中の櫓台の両脇 110 に馬出しと蔵屋敷を並べる（西曲輪・東曲輪の真北には置かない。真北に
+--   重ねると、外の門の線 z 65 と二の丸門の線 z -155 の間 220 に、90 の曲輪と 80 の拠点と井楼の場所が入らない）。
+--   大手曲輪だけ南へ 15 寄せて（z -10 → 5）、中の櫓台との間を空けた。西曲輪・東曲輪は動かしていない
+-- - 西の手と東の手は、自分の曲輪 → 大手曲輪 → 自分の奥曲輪の拠点 → 中の櫓台 → 二の丸を攻め、その後に二の丸西・二の丸東へ
+--   分かれる。自分の曲輪の次に大手曲輪の攻めへ加わるのは前のまま（#264 の PM判断 2026-12-04 09:20 の案 B）で、その後ろに
+--   奥曲輪の拠点を入れた（#340）。3 つの曲輪が全部落ちる（4 段が済む）まで、どの戦線も奥曲輪を攻めないので、味方の部隊だけで
+--   5 段の奥曲輪が番の前に済むことは無い（大手曲輪を並びから外すと、西・東の手が大手曲輪を待たずに馬出し・蔵屋敷・中の櫓台を
+--   落とせて、4 段が済んだ時に 5 段も済んでしまう）。大手曲輪から自分の奥曲輪の拠点へは、自分の曲輪へ戻って北へ回る
+--   （中の櫓台が敵軍のものの間は、奥曲輪の通りを抜けられない）
+-- - 中の櫓台を落とした部隊は、二の丸門が開くまで中の櫓台で待つ（6 段の井楼が出ると、井楼のそばで護衛する。井楼の手前の
+--   拠点が中の櫓台）。6 段は 3 戦線が二の丸で 1 本になる。辺は、奥曲輪の 6 本（中の櫓台—二の丸は、前の大手曲輪—二の丸の
+--   置き換え）のほかは足していない。門は足していない
+local IGA3_SENSEN_NISHI =
+	{ "NishiTake", "NishiKuruwa", "OteKuruwa", "OkuNishi", "OkuNaka", "Ninomaru", "NinoNishi", "Honmaru" }
+local IGA3_SENSEN_OTE = { "ZensenJin", "OteKuruwa", "OkuNaka", "Ninomaru", "Honmaru" }
+local IGA3_SENSEN_HIGASHI =
+	{ "HigashiSawa", "HigashiKuruwa", "OteKuruwa", "OkuHigashi", "OkuNaka", "Ninomaru", "NinoHigashi", "Honmaru" }
 -- 大手曲輪は大手門が開くまで攻めない（#268 の PM判断 2026-12-04 13:20）。西・東の手は自分の曲輪を落とした後、搦手門・水門の
 -- 側から横の道で大手曲輪へ回れるが、大手門が開くまでは自分の曲輪で待つ（4 段の三の丸を残す）。大手のアトザは前線の陣
 -- （衝車が守られている間は衝車のそば）で待つ
@@ -785,8 +798,12 @@ definitions.Iga3 = {
 		{ id = "NishiKuruwa", honjin = false, gun = "Tekigun", name = "西曲輪" },
 		{ id = "OteKuruwa", honjin = false, gun = "Tekigun", name = "大手曲輪" },
 		{ id = "HigashiKuruwa", honjin = false, gun = "Tekigun", name = "東曲輪" },
+		-- 奥曲輪の 3 拠点（#340。名前は仮）
+		{ id = "OkuNishi", honjin = false, gun = "Tekigun", name = "西の馬出し" },
+		{ id = "OkuNaka", honjin = false, gun = "Tekigun", name = "中の櫓台" },
+		{ id = "OkuHigashi", honjin = false, gun = "Tekigun", name = "東の蔵屋敷" },
 		{ id = "Ninomaru", honjin = false, gun = "Tekigun", name = "二の丸" },
-		-- 二の丸西・二の丸東は援軍の門（#247）。敵軍のものの間、5 段の番から二の丸の守備へ兵が足される
+		-- 二の丸西・二の丸東は援軍の門（#247）。敵軍のものの間、6 段（二の丸）の番から二の丸の守備へ兵が足される
 		{
 			id = "NinoNishi",
 			honjin = false,
@@ -812,7 +829,13 @@ definitions.Iga3 = {
 		{ kyotenA = "HigashiSawa", kyotenB = "HigashiKuruwa" },
 		{ kyotenA = "NishiKuruwa", kyotenB = "OteKuruwa" },
 		{ kyotenA = "HigashiKuruwa", kyotenB = "OteKuruwa" },
-		{ kyotenA = "OteKuruwa", kyotenB = "Ninomaru" },
+		-- 曲輪から奥曲輪へ（#340）。奥曲輪の中は、馬出し・蔵屋敷から中の櫓台へ。二の丸へは中の櫓台から二の丸門をくぐる
+		{ kyotenA = "NishiKuruwa", kyotenB = "OkuNishi" },
+		{ kyotenA = "OteKuruwa", kyotenB = "OkuNaka" },
+		{ kyotenA = "HigashiKuruwa", kyotenB = "OkuHigashi" },
+		{ kyotenA = "OkuNishi", kyotenB = "OkuNaka" },
+		{ kyotenA = "OkuHigashi", kyotenB = "OkuNaka" },
+		{ kyotenA = "OkuNaka", kyotenB = "Ninomaru" },
 		{ kyotenA = "Ninomaru", kyotenB = "NinoNishi" },
 		{ kyotenA = "Ninomaru", kyotenB = "NinoHigashi" },
 		{ kyotenA = "Ninomaru", kyotenB = "Honmaru" },
@@ -910,6 +933,10 @@ definitions.Iga3 = {
 			saikiNashi = true,
 		},
 		{ id = "TekiHigashi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HigashiKuruwa" },
+		-- 奥曲輪の守備（#340。兵は曲輪と同じ）
+		{ id = "TekiOkuNishi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "OkuNishi" },
+		{ id = "TekiOkuNaka", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "OkuNaka" },
+		{ id = "TekiOkuHigashi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "OkuHigashi" },
 		{ id = "TekiNinomaru", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Ninomaru" },
 		{ id = "TekiNinomaruNishi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NinoNishi" },
 		{ id = "TekiNinomaruHigashi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NinoHigashi" },
@@ -980,7 +1007,8 @@ definitions.Iga3 = {
 			deruZure = { x = -2, z = -13 },
 		},
 		-- 4 段の倒せない強敵「狐白でない者」（#249）。外の門 3 つが開いたら（3 段が済んだら）、大手門をくぐった先（大手曲輪の
-		-- 南の縁。区画の中心から 0,30）に出る。約 60 秒で去る（KyotekiService）。再起しない
+		-- 南寄り。区画の中心から 0,30。大手曲輪を南へ寄せた分だけずれを直した。#340）に出る。約 60 秒で去る
+		-- （KyotekiService）。再起しない
 		{
 			id = "TekiNise",
 			gun = "Tekigun",
@@ -992,20 +1020,21 @@ definitions.Iga3 = {
 			-- 強敵の強さの組（#331 の本人の依頼 2026-12-05「素早くして」。移動と攻撃の速さ。倍率は Config.luau の Stats 節の
 			-- TsuyosaKumi、変わり身を多く選ぶ重みは KataOmomi。兵数は変えない）
 			tsuyosa = "Kyoteki",
-			deruZure = { x = 0, z = 40 },
+			deruZure = { x = 0, z = 25 },
 		},
-		-- 5 段の井楼を壊しに来る隊（#245。二の丸番。後のイズナの仮の隊）。3 曲輪を落としたら（4 段が済んだら）、閉じた二の丸門の
-		-- 外側（南）の、井楼から門の口の方へ 25 寄った所（区画の中心から 0,-125）に出る。門が閉じたままでも井楼に届く
+		-- 6 段の井楼を壊しに来る隊（#245。二の丸番。後のイズナの仮の隊）。奥曲輪の 3 拠点を落としたら（5 段が済んだら。#340。
+		-- 前は 3 曲輪を落とした時）、閉じた二の丸門の外側（南）の、井楼から門の口の方へ 25 寄った所（区画の中心から 0,-137。
+		-- 中の櫓台の北の縁から 7、門の線から 18）に出る。門が閉じたままでも井楼に届く
 		{
 			id = "TekiBan4",
 			gun = "Tekigun",
 			jonin = "KariKogaBan4",
 			hoshin = "Koryaku",
-			kyoten = "OteKuruwa",
+			kyoten = "OkuNaka",
 			machi = true,
 			saikiNashi = true,
 			heiki = "Seiro",
-			deruZure = { x = 0, z = -115 },
+			deruZure = { x = 0, z = -47 },
 		},
 		-- 窮地（#339。Kyuchi.luau）の伏兵の頭の部隊。2 段の番に、味方の将（西は令、東は紫苑）が罠の地域に入ると、その将の
 		-- そばに出て囲む（出す場所は KyuchiService が渡す。拠点の中心には出さない）。再起しない。頭を倒すと残りの兵は敗走する
@@ -1047,8 +1076,13 @@ definitions.Iga3 = {
 			NishiTake = { x = -260, z = 180, sizeX = 90, sizeZ = 90 },
 			HigashiSawa = { x = 305, z = 190, sizeX = 90, sizeZ = 90 },
 			NishiKuruwa = { x = -220, z = -30, sizeX = 90, sizeZ = 90 },
-			OteKuruwa = { x = 0, z = -10, sizeX = 90, sizeZ = 90 },
+			-- 大手曲輪は、中の櫓台との間を空けるために南へ 15 寄せた（#340。前は z -10）
+			OteKuruwa = { x = 0, z = 5, sizeX = 90, sizeZ = 90 },
 			HigashiKuruwa = { x = 215, z = -30, sizeX = 90, sizeZ = 90 },
+			-- 奥曲輪（#340）。二の丸門（0, -155）の前に、東西 110 おきに 3 つ
+			OkuNishi = { x = -110, z = -100, sizeX = 80, sizeZ = 80 },
+			OkuNaka = { x = 0, z = -90, sizeX = 80, sizeZ = 80 },
+			OkuHigashi = { x = 110, z = -100, sizeX = 80, sizeZ = 80 },
 			Ninomaru = { x = 0, z = -232, sizeX = 80, sizeZ = 80 },
 			NinoNishi = { x = -135, z = -250, sizeX = 80, sizeZ = 80 },
 			NinoHigashi = { x = 135, z = -250, sizeX = 80, sizeZ = 80 },
@@ -1073,7 +1107,14 @@ definitions.Iga3 = {
 			},
 			{ kyotenA = "NishiKuruwa", kyotenB = "OteKuruwa", keiyuten = {} },
 			{ kyotenA = "HigashiKuruwa", kyotenB = "OteKuruwa", keiyuten = {} },
-			{ kyotenA = "OteKuruwa", kyotenB = "Ninomaru", keiyuten = {} },
+			-- 曲輪から奥曲輪へ（#340）。西・東は、曲輪の北の口から真北へ出て、奥曲輪の通り（z -100）で東西へ折れる（曲輪から
+			-- 斜めに出すと、大手曲輪への横の道と曲輪の外で重なって近道になる。Okiba.spec の chikamichiOf）
+			{ kyotenA = "NishiKuruwa", kyotenB = "OkuNishi", keiyuten = { { x = -220, z = -100 } } },
+			{ kyotenA = "OteKuruwa", kyotenB = "OkuNaka", keiyuten = {} },
+			{ kyotenA = "HigashiKuruwa", kyotenB = "OkuHigashi", keiyuten = { { x = 215, z = -100 } } },
+			{ kyotenA = "OkuNishi", kyotenB = "OkuNaka", keiyuten = {} },
+			{ kyotenA = "OkuHigashi", kyotenB = "OkuNaka", keiyuten = {} },
+			{ kyotenA = "OkuNaka", kyotenB = "Ninomaru", keiyuten = {} },
 			{ kyotenA = "Ninomaru", kyotenB = "NinoNishi", keiyuten = {} },
 			{ kyotenA = "Ninomaru", kyotenB = "NinoHigashi", keiyuten = {} },
 			{ kyotenA = "Ninomaru", kyotenB = "Honmaru", keiyuten = {} },
@@ -1114,13 +1155,14 @@ definitions.Iga3 = {
 				aki = false,
 				tojiTomeru = { "Mikatagun" },
 			},
-			-- 二の丸門は西・大手・東の曲輪を落とすと開き、本丸門は二の丸の 3 拠点を落とすと開く
+			-- 二の丸門は 6 段の井楼が働くと開き、本丸門は二の丸の拠点を 2 つ落とすと開く。二の丸門をくぐるつながりは、
+			-- 中の櫓台—二の丸（#340。前は大手曲輪—二の丸）
 			{
 				id = "NinomaruMon",
 				x = 0,
 				z = -155,
 				haba = 40,
-				kyotenA = "OteKuruwa",
+				kyotenA = "OkuNaka",
 				kyotenB = "Ninomaru",
 				aki = false,
 				tojiTomeru = { "Mikatagun" },

@@ -389,7 +389,7 @@ test(
 )
 
 test(
-	"伊賀3 の兵器は 4 つ（投石機 = 竹林・搦手門と櫓 2 つ、衝車 = 前線の陣・大手門、火矢台 = 沢・士気と水門、井楼 = 大手曲輪・二の丸門）。衝車と火矢台の場所は図から、投石機は竹林の北の口の先（#311）",
+	"伊賀3 の兵器は 4 つ（投石機 = 竹林・搦手門と櫓 2 つ、衝車 = 前線の陣・大手門、火矢台 = 沢・士気と水門、井楼 = 中の櫓台・二の丸門）。衝車と火矢台の場所は図から、投石機は竹林の北の口の先（#311）",
 	function()
 		local list = Heiki.listOf("Iga3")
 		local yoyaku = {}
@@ -409,8 +409,8 @@ test(
 			"Tosekiki/投石機/Kojo/NishiTake/-244,110/MonAkeru:KarameteMon+YaguraKuzusu:NinoYaguraNishi,NinoYaguraHigashi",
 			"Shosha/衝車/Kojo/ZensenJin/0,125/MonAkeru:OteMon",
 			"Hiyadai/火矢台/Kojo/HigashiSawa/312,200/ShikiSageru:Tekigun+MonAkeru:SuiMon",
-			-- 5 段の井楼（#245）。二の丸門（0,-155）の外側（南）55
-			"Seiro/井楼/Ninomaru/OteKuruwa/0,-100/MonAkeru:NinomaruMon",
+			-- 6 段の井楼（#245）。二の丸門（0,-155）の外側（南）43。手前の拠点は中の櫓台（#340。前は大手曲輪・0,-100）
+			"Seiro/井楼/Ninomaru/OkuNaka/0,-112/MonAkeru:NinomaruMon",
 		})
 		-- 壊しに来る隊（配置の部隊の heiki）: 搦手番 → 投石機、大手番 → 衝車、水門番 → 火矢台。ほかの部隊は狙わない
 		local nerau = {}
@@ -433,7 +433,7 @@ test(
 				end
 			end
 		end
-		-- 5 段の井楼（手前の拠点は大手曲輪）は、7 部隊とも守りに来る（西・東の並びにも大手曲輪がある。#264 の案 B・#245）
+		-- 6 段の井楼（手前の拠点は中の櫓台。#340）は、7 部隊とも守りに来る（3 つの戦線の並びのどれにも中の櫓台がある。#245）
 		expect(mamoru).toEqual({
 			"MikataKarma:Tosekiki",
 			"MikataKarma:Seiro",

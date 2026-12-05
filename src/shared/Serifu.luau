@@ -102,6 +102,7 @@ local definitions: { [string]: string } = {
 	DankaiIga3Kishu = "西の竹林の於兎と東の沢の宇迦を撃破せよ！",
 	DankaiIga3Kojo = "攻城兵器を守り切れ！",
 	DankaiIga3Sannomaru = "西曲輪・大手曲輪・東曲輪を落とせ！",
+	DankaiIga3Okukuruwa = "奥曲輪を落とせ！",
 	DankaiIga3Ninomaru = "井楼を守り、二の丸の拠点を 2 つ落とせ！",
 	DankaiIga3Honmaru = "本丸の岩爺を撃破せよ！",
 	-- 伊賀3 の 4 段の倒せない強敵「狐白でない者」（#249）が現れた時と去った時の、アトザの一言（開発の仮の文。#252 の案。
@@ -116,6 +117,8 @@ local definitions: { [string]: string } = {
 	Iga3Kishu = "竹林に伏兵、沢に火の手…。見えているよ。返り討ちにしよう",
 	Iga3Kojo = "兵器を出すぞ！ 門を破るまで、敵を寄せるな！",
 	Iga3Sannomaru = "門が破れた！ 三つの曲輪へなだれ込め！",
+	-- 5 段の奥曲輪の始め（#340。開発の仮の文）
+	Iga3Okukuruwa = "三つの曲輪は取った！ 奥の曲輪も落とすぞ！",
 	Iga3Ninomaru1 = "二の丸が開いた…！ お父様は、この奥よ",
 	Iga3Ninomaru2 = "西と東の門から援軍が来てる…！ 門を落とせば止まるよ",
 	Iga3Honmaru = "本丸の門が開いた。全軍、岩爺のもとへ！",
@@ -324,6 +327,7 @@ local monogatariIds: { [string]: true } = {
 	Iga3Kishu = true,
 	Iga3Kojo = true,
 	Iga3Sannomaru = true,
+	Iga3Okukuruwa = true,
 	Iga3Ninomaru1 = true,
 	Iga3Ninomaru2 = true,
 	Iga3Honmaru = true,

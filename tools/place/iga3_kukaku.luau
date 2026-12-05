@@ -51,7 +51,7 @@ local ColorSequenceKeypoint = if roblox then roblox.ColorSequenceKeypoint else C
 local Iga3Kukaku = {}
 
 Iga3Kukaku.PLACE_ID = 115094692564083
-Iga3Kukaku.VERSION = "2026-12-04.1"
+Iga3Kukaku.VERSION = "2026-12-05.1"
 Iga3Kukaku.STAGE = "Iga3"
 Iga3Kukaku.MARK = "Iga3Kukaku"
 Iga3Kukaku.HOKAN = "Iga3KukakuHokan"
@@ -59,7 +59,7 @@ Iga3Kukaku.HOKAN = "Iga3KukakuHokan"
 -- 既定の 1024）
 Iga3Kukaku.HANARE_MIN = 1024
 
--- 地図（docs/map/iga-3.md の「縮尺と区画」「拠点（11）」「門（5）」の表）の写し。区画の中心はワールド、拠点と門は区画の
+-- 地図（docs/map/iga-3.md の「縮尺と区画」「拠点（14）」「門（5）」の表）の写し。区画の中心はワールド、拠点と門は区画の
 -- 中心からのスタッド（x は東、z は南が +）。配置の構成（Haichi.luau の Iga3 の shikenMejirushi）と違えば、置かずに止める。
 -- 検査が、この写しが地図の表と同じか確かめる。拠点か門を動かしたら、地図・構成・この写しを一緒に直す
 Iga3Kukaku.ZU = {
@@ -72,8 +72,11 @@ Iga3Kukaku.ZU = {
 		NishiTake = { x = -260, z = 180, sizeX = 90, sizeZ = 90 },
 		HigashiSawa = { x = 305, z = 190, sizeX = 90, sizeZ = 90 },
 		NishiKuruwa = { x = -220, z = -30, sizeX = 90, sizeZ = 90 },
-		OteKuruwa = { x = 0, z = -10, sizeX = 90, sizeZ = 90 },
+		OteKuruwa = { x = 0, z = 5, sizeX = 90, sizeZ = 90 },
 		HigashiKuruwa = { x = 215, z = -30, sizeX = 90, sizeZ = 90 },
+		OkuNishi = { x = -110, z = -100, sizeX = 80, sizeZ = 80 },
+		OkuNaka = { x = 0, z = -90, sizeX = 80, sizeZ = 80 },
+		OkuHigashi = { x = 110, z = -100, sizeX = 80, sizeZ = 80 },
 		Ninomaru = { x = 0, z = -232, sizeX = 80, sizeZ = 80 },
 		NinoNishi = { x = -135, z = -250, sizeX = 80, sizeZ = 80 },
 		NinoHigashi = { x = 135, z = -250, sizeX = 80, sizeZ = 80 },

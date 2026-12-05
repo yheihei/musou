@@ -177,8 +177,8 @@ test(
 	"同じ構成からは同じ部品が組め、数は上限の内。まとまりの中で名前が重ならず、床に埋まらず、区画の中に収まる",
 	function()
 		expect(Iga3Shiro.buhinOf(kosei)).toEqual(list)
-		expect(Iga3Shiro.VERSION).toBe("2026-12-05.4")
-		expect(#list).toBe(1358)
+		expect(Iga3Shiro.VERSION).toBe("2026-12-05.5")
+		expect(#list).toBe(1372)
 		expect(#list <= Iga3Shiro.BUHIN_MAX).toBe(true)
 		expect(Iga3Shiro.BUHIN_MAX).toBe(2000)
 		-- 構成は書き換えない（小物を置かない四角に、組む間だけ足す分がある）
@@ -195,9 +195,10 @@ test(
 			expect(buhin.sx >= 0.1 and buhin.sy >= 0.1 and buhin.sz >= 0.1).toBe(true)
 			expect(buhin.shape == nil or katachi[buhin.shape] == true).toBe(true)
 			if hiratai(buhin) then
-				-- 地面の色と道の板と堀の水は、上の面を床から 0.16 までにして残りを床の下へ沈める（伊賀2 の表と同じ作り。
-				-- 道の帯は重なりがちらつかないよう 1 本ごとに 0.004 ずつ上げるので、18 本目が 0.152）
-				expect(ue(buhin) > 0 and ue(buhin) <= 0.16).toBe(true)
+				-- 地面の色と道の板と堀の水は、上の面を床から 0.19 までにして残りを床の下へ沈める（伊賀2 の表と同じ作り。
+				-- 道の帯は重なりがちらつかないよう 1 本ごとに 0.004 ずつ上げるので、25 本目が 0.18。奥曲輪の道を足す前は
+				-- 18 本で 0.152 だった。#340）
+				expect(ue(buhin) > 0 and ue(buhin) <= 0.19).toBe(true)
 			elseif shita(buhin) < (if buhin.pitch or buhin.roll then -0.6 else -0.001) then
 				error(`{key} が床に埋まっている（{shita(buhin)}）`)
 			end
@@ -214,8 +215,9 @@ test(
 	function()
 		local naiyo = Iga3Shiro.kazuOf(list)
 		expect(naiyo.buhin).toBe(#list)
-		-- 古い罠と大火計地域を外して、大手門と二の丸門の南の篝火 4・道沿いの篝火 2・石灯籠 2 が増えた（#342。前は 28 と 15）
-		expect({ naiyo.akari, naiyo.honoo, naiyo.kemuri }).toEqual({ 36, 21, 0 })
+		-- 古い罠と大火計地域を外して、大手門と二の丸門の南の篝火 4・道沿いの篝火 2・石灯籠 2 が増えた（#342。前は 28 と 15）。
+		-- 奥曲輪の 3 拠点と道 7 本を足して、道沿いの篝火が 1 つ減り、石灯籠が 3 つ増えた（#340。前は 36 と 21）
+		expect({ naiyo.akari, naiyo.honoo, naiyo.kemuri }).toEqual({ 38, 20, 0 })
 		-- 上限は伊賀2 の表と同じ値（#283）
 		-- 伊賀2 の上限は、抜け道の門の両脇の篝火の 2 つ分だけ上がった（#334。前は 64 と 49）。伊賀3 の割り当てと並びは変えていない
 		expect({ Iga3Shiro.AKARI_MAX, Iga3Shiro.HONOO_MAX }).toEqual({ 66, 51 })
@@ -226,12 +228,12 @@ test(
 		expect(naiyo.akari <= Iga3Shiro.AKARI_MAX and naiyo.honoo <= Iga3Shiro.HONOO_MAX).toBe(true)
 		expect(naiyo.shurui.Fumei).toBe(nil)
 		expect(naiyo.shurui).toEqual({
-			Hiratai = 21,
+			Hiratai = 28,
 			Jouheki = 286,
 			Yaguramon = 260,
 			Sumiyagura = 162,
 			Tenshu = 87,
-			Komono = 362,
+			Komono = 369,
 			Ki = 160,
 			Hori = 20,
 		})
@@ -257,9 +259,9 @@ test(
 		expect(#groupNames("Matsu") <= Iga3Shiro.MATSU_MAX).toBe(true)
 		expect({ #groupNames("MonAkari"), #groupNames("Kagaribi"), #groupNames("Toro"), #groupNames("Nobori") }).toEqual({
 			5,
-			11,
-			15,
-			25,
+			10,
+			18,
+			27,
 		})
 		-- 家・物見櫓・木戸・拠点の中の物は無い
 		for _, prefix in
@@ -835,7 +837,7 @@ test(
 				end
 			end
 		end
-		expect(kazu).toBe(362)
+		expect(kazu).toBe(369)
 		-- 門の扉の両脇の篝火は、攻め寄せる側（南）の、口の幅の内。5 つの門とも 2 つ（前は、大手門と二の丸門の南が大火計地域
 		-- （火の堀・爆破罠）で置けなかった。#342）。本丸門の北は本丸の範囲なので、南の篝火だけ
 		local hi: { [string]: number } = {}
@@ -1185,9 +1187,10 @@ test(
 			local obi = kasanariOf(hako, HUD.Gekiha) + kasanariOf(hako, HUD.Senkyo)
 			expect(obi < menseki(hako) * 0.3).toBe(true)
 			expect(hako[2] < GEKIHA_KOI).toBe(true)
-			-- 手前の柵・岩壁・櫓門の軒の上に、一階の途中（高さ 31）から上が見える（真ん中と東西 4 の柱）
+			-- 手前の柵・岩壁・櫓門の軒の上に、二階（高さ 32.3 から）より上が見える（真ん中と東西 4 の柱）。岩壁の上の端は
+			-- 部品ごとに 19〜21.25 で、拠点や道を足すと並びが変わる。いちばん高い 21.25 でも、陰になるのは高さ 31.5 まで
 			for _, zure in { -4, 0, 4 } do
-				local y = 31
+				local y = 32.5
 				while y < y1 do
 					if saegiru(saegiri, k.x, k.y, k.z, yagura.x + zure, y, yagura.z + z1) then
 						error(`俯角 {fukaku} 度で、搦手門の櫓の高さ {y}（ずれ {zure}）が見えない`)
@@ -1290,14 +1293,14 @@ test(
 				math.floor(hako[2] + 0.5),
 				math.floor(hako[3] + 0.5),
 				math.floor(hako[4] + 0.5),
-				math.floor(hikui * 10) / 10,
 				math.floor(kireru * 10) / 10,
 			})
 		end
-		-- 俯角・櫓の四角（x0, x1, y0, y1）・見えるいちばん低い高さ・画の上の端で切れる高さ
+		-- 俯角・櫓の四角（x0, x1, y0, y1）・画の上の端で切れる高さ。見えるいちばん低い高さは 29〜33（道の岩壁の上の端が
+		-- 部品ごとに 19〜21.25 で、拠点や道を足すと並びが変わる）
 		expect(kiroku).toEqual({
-			{ 13, 195, 329, -7, 149, 31.1, 42.1 },
-			{ 15, 185, 325, -35, 127, 30.6, 39.1 },
+			{ 13, 195, 329, -7, 149, 42.1 },
+			{ 15, 185, 325, -35, 127, 39.1 },
 		})
 	end
 )
