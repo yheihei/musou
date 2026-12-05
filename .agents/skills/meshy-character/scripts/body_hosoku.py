@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """骨を動かさず、胴と手足の頂点を骨の軸へ寄せて体を細くする（Bone は拡大できないので頂点を変える。標準ライブラリだけ）。
 
-  python3 -I body_hosoku.py SRC.fbx OUT.fbx 胴 手足 [首 手]
+  python3 -I body_hosoku.py SRC.fbx OUT.fbx 胴 手足 [首 手 [脚]]
+
+1 より大きい値で太くなる。脚を書くと、手足の値は肩と腕だけに掛かり、脚には脚の値が掛かる。
 
 p' = p + Σ w_j (k_j - 1) * (p から骨 j の軸までの垂線)。軸は骨から次の骨への直線で、長さの向きには動かさない。
 頭と足は動かさない（足は裏が持ち上がると身長が変わる）。身長・骨・重み・面・UV・テクスチャは元のまま。変えるのは Vertices だけ。
@@ -22,9 +24,10 @@ AXIS = {
     "LeftLeg": ("LeftLeg", "LeftFoot"), "RightLeg": ("RightLeg", "RightFoot"),
 }
 GROUP = {"Hips": "do", "Spine": "do", "Spine01": "do", "Spine02": "do", "neck": "kubi", "LeftHand": "te", "RightHand": "te"}
+GROUP.update({name: "ashi" for name in ("LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg")})
 
 
-def build(src, out, do, limb, kubi, te):
+def build(src, out, do, limb, kubi, te, ashi=None):
     fbx = fbxbin.read(src)
     objs = fbx.child(b"Objects")
     geo = next(c for c in objs.children if c.name == b"Geometry")
@@ -33,7 +36,7 @@ def build(src, out, do, limb, kubi, te):
     for name, cl in clusters.items():
         m = cl.child(b"TransformLink").props[0].values()
         pos[name] = (m[12], m[13], m[14])
-    k_of = {"do": do, "limb": limb, "kubi": kubi, "te": te}
+    k_of = {"do": do, "limb": limb, "kubi": kubi, "te": te, "ashi": limb if ashi is None else ashi}
     vp = geo.child(b"Vertices").props[0]
     v = vp.values()
     base = list(v)
@@ -71,4 +74,5 @@ if __name__ == "__main__":
     do, limb = float(a[3]), float(a[4])
     kubi = float(a[5]) if len(a) > 5 else 1.0
     te = float(a[6]) if len(a) > 6 else 1.0
-    build(os.path.expanduser(a[1]), os.path.expanduser(a[2]), do, limb, kubi, te)
+    ashi = float(a[7]) if len(a) > 7 else None
+    build(os.path.expanduser(a[1]), os.path.expanduser(a[2]), do, limb, kubi, te, ashi)

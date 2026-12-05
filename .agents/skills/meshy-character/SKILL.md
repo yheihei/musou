@@ -177,6 +177,12 @@ python3 -I "$SKILL/scripts/head_kogata.py" verify "$WORK/rig.rigged_character_fb
 # 体を細くするときだけ。骨は動かさず頂点を骨の軸へ寄せる（カルマは胴 0.78、手足 0.70）
 python3 -I "$SKILL/scripts/body_hosoku.py" "$WORK/head_kogata/s080/rig.fbx" "$WORK/head_kogata/s080_h75/rig.fbx" 0.78 0.70
 
+# 太くするときは 1 より大きい値。7 つ目に脚の値を書くと、手足の値は肩と腕だけに掛かる（胴 手足 首 手 脚）
+python3 -I "$SKILL/scripts/body_hosoku.py" "$WORK/taikei/a/rig.fbx" "$WORK/taikei/rig.fbx" 1.12 0.82 1.0 1.0 0.96
+
+# 頭身を下げるときだけ。脚の骨（腿とすね）を k 倍に縮める。目の高さを保つので、頭・胴・腕は大きく太く見えるようになる
+python3 -I "$SKILL/scripts/ashi_mijikaku.py" "$WORK/taikei/h/rig.fbx" "$WORK/taikei/a/rig.fbx" 0.75
+
 # カルマと並べて描く（カルマは自動で入る）。front.png と q34.png を本人に見せて倍率を決める
 python3 -I "$SKILL/scripts/karada_narabi.py" "$WORK/narabi" "候補0.80=<id>:<id>/head_kogata/s080/rig.fbx" "今=<id>"
 
@@ -184,6 +190,8 @@ python3 -I "$SKILL/scripts/karada_narabi.py" "$WORK/narabi" "候補0.80=<id>:<id
 python3 -I "$SKILL/scripts/karada_kijun.py" "$WORK/head_kogata/s080/rig.fbx"
 ```
 
+- 細い・脚が長いと言われたら、太さの前に頭身を比べる（本人 2026-12-06「そもそも頭身がちょっとちがうのかね」）。型紙の `ImportScale` で実寸（目 4.0）に直し、股の骨の高さ・頭幅・肩幅を並べる。咲耶は股 2.31・頭幅 1.63・肩幅 1.00、作ったままの於兎・おえん・宇迦は股 2.66〜2.75・頭幅 1.25〜1.46・肩幅 0.77〜0.87 だった（三面図が約 4 頭身で出ていた）。順は 頭（`head_kogata.py`）→ 脚（`ashi_mijikaku.py`）→ 太さ（`body_hosoku.py`）
+- `ashi_mijikaku.py` は膝・足首・爪先の骨の位置も動かす（回転は変えない）。脚が縮むぶん目の高さが下がるので、`ImportScale` は 4.0 ÷（目の高さ − 足の裏）で求め直す
 - 変えるのは頂点と頭の先の骨だけで、面・重み・UV・テクスチャは元のまま。骨の名前が同じなので公開済みのモーションはそのまま流せる
 - 体が縮尺で大きくなるので、頭を縮めるほど腕の幅も広がる（刃は 0.80 倍で 4.26 → 4.57）
 - クランの色違い（`genin_koga` など。`rig.rigged_character_fbx.fbx` が無い）は、`karada_narabi.py` と `me_takasa.py` が `<キャラ>.fbx` を元、`<キャラ>.glb` を色として読む（`"甲賀 0.60=genin_koga:genin_koga/head_kogata/s060_h/rig.fbx"`）。GLB・元・候補の頂点の数が合わなければ止まる
