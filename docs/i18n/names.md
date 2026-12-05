@@ -407,7 +407,7 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 | `Character.KariKogaBan1.Name` | キャラクターの名前（仮の役） | 搦手番 | Back Gate Guard | なし | `src/shared/Characters.luau:540` | 訳案 | 開発確認用、3段の搦手門の前の将（投石機を壊しに来る）、固有の人物でない仮の名前、Rear は頭文字が令の R と重なるので Back にした |
 | `Character.KariKogaBan2.Name` | キャラクターの名前（仮の役） | 大手番 | Front Gate Guard | なし | `src/shared/Characters.luau:549` | 訳案 | 開発確認用、3段の大手門の前の将（衝車を壊しに来る）、固有の人物でない仮の名前 |
 | `Character.KariKogaBan3.Name` | キャラクターの名前（仮の役） | 水門番 | Water Gate Guard | なし | `src/shared/Characters.luau:558` | 訳案 | 開発確認用、3段の水門の前の将（火矢台を壊しに来る）、固有の人物でない仮の名前 |
-| `Character.KariKogaBan4.Name` | キャラクターの名前（仮の役） | 二丸番 | Second Bailey Guard | なし | `src/shared/Characters.luau:580` | 訳案 | 開発確認用、5段の井楼を壊しに来る将、固有の人物でない仮の名前、二丸は二の丸（`Kyoten.Iga3.Ninomaru.Name`） |
+| `Character.KariKogaBan4.Name` | キャラクターの名前（仮の役） | 二丸番 | Second Bailey Guard | なし | `src/shared/Characters.luau:580` | 訳案 | 開発確認用、6段の衝車（#344 で井楼から替えた）を壊しに来る将、固有の人物でない仮の名前、二丸は二の丸（`Kyoten.Iga3.Ninomaru.Name`） |
 | `Character.KariKohakuJo.Name` | キャラクターの名前（仮の役） | 狐白 | Kohaku | なし | `src/shared/Characters.luau:569` | 訳案 | 開発確認用、4段の倒せない強敵「狐白でない者」（約60秒で去る）、表示名は `Character.KariKohaku.Name` と同じ、NINJAMCP #003 |
 | `Character.KariKakomi1.Name` | キャラクターの名前（仮の役） | 伏兵頭 | Ambush Leader | なし | `src/shared/Characters.luau:597` | 訳案 | #339 で足した、開発確認用、2段の窮地で令を囲む於兎の伏兵の頭、固有の人物でない仮の名前、伏兵は `Hikei.Fukuhei.Name` と同じ Ambush |
 | `Character.KariKakomi2.Name` | キャラクターの名前（仮の役） | 狐火頭 | Foxfire Leader | なし | `src/shared/Characters.luau:606` | 訳案 | #339 で足した、開発確認用、2段の窮地で紫苑を囲む宇迦の伏兵の頭、固有の人物でない仮の名前、狐火は Foxfire（仮） |

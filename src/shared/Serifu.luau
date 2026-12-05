@@ -103,7 +103,7 @@ local definitions: { [string]: string } = {
 	DankaiIga3Kojo = "攻城兵器を守り切れ！",
 	DankaiIga3Sannomaru = "西曲輪・大手曲輪・東曲輪を落とせ！",
 	DankaiIga3Okukuruwa = "奥曲輪を落とせ！",
-	DankaiIga3Ninomaru = "井楼を守り、二の丸の拠点を 2 つ落とせ！",
+	DankaiIga3Ninomaru = "衝車を守り、二の丸の拠点を 2 つ落とせ！",
 	DankaiIga3Honmaru = "本丸の岩爺を撃破せよ！",
 	-- 伊賀3 の 4 段の倒せない強敵「狐白でない者」（#249）が現れた時と去った時の、アトザの一言（開発の仮の文。#252 の案。
 	-- 文の確定は本人）。倒せないことと、構わず先へ進んでよいことを伝える

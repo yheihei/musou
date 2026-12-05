@@ -148,7 +148,7 @@ local definitions: { [string]: { Teigi } } = {
 			x = -244,
 			z = 110,
 			mitame = "Tosekiki",
-			-- 搦手門を破り、門の脇の壁の上の櫓 2 つを崩す（#245。櫓が残る間は井楼を出せない）
+			-- 搦手門を破り、門の脇の壁の上の櫓 2 つを崩す（#245。櫓が残る間は 6 段の衝車を出せない）
 			hataraki = {
 				{ shurui = "MonAkeru", mon = "KarameteMon" },
 				{ shurui = "YaguraKuzusu", yagura = { "NinoYaguraNishi", "NinoYaguraHigashi" } },
@@ -177,17 +177,21 @@ local definitions: { [string]: { Teigi } } = {
 				{ shurui = "MonAkeru", mon = "SuiMon" },
 			},
 		},
-		-- 6 段（二の丸）の頭の井楼（#245 の PM判断 2026-12-03 20:15）。二の丸門（区画の中心から 0,-155）の外側（南）43 の、
+		-- 6 段（二の丸）の頭の衝車（#245 の PM判断 2026-12-03 20:15）。二の丸門（区画の中心から 0,-155）の外側（南）43 の、
 		-- 中の櫓台の北寄り（拠点の範囲の中。北の縁から 18）に出る。手前の拠点は中の櫓台（#340。前は大手曲輪で、場所は
-		-- 0,-100。奥曲輪の 3 拠点を足して、二の丸門の前へ寄せた）。櫓 2 つが崩れるまで出ない。守り切ると二の丸門が開く
+		-- 0,-100。奥曲輪の 3 拠点を足して、二の丸門の前へ寄せた）。櫓 2 つが崩れるまで出ない。守り切ると、二の丸門の前まで
+		-- 進んで丸太で打ち、最後の一打で二の丸門が開く（3 段の大手門の衝車と同じ見た目の種類。#312 の動き）。
+		-- 前は井楼だった（#344 の本人の依頼 2026-12-05「井闌は上に乗って侵入するやつだと思うけど、扉がぱっと空いて意味不明
+		-- だった。衝車にしようか」）。見た目の種類と名前だけを替え、ID は Seiro のまま（窓口・記録・配置の部隊の欄 heiki・
+		-- 戦況の台詞の行が引く）。井楼の形（OkimonoMitame.luau の Seiro）は、ほかのステージで使えるよう残してある
 		{
 			id = "Seiro",
-			name = "井楼",
+			name = "衝車",
 			dan = "Ninomaru",
 			kyoten = "OkuNaka",
 			x = 0,
 			z = -112,
-			mitame = "Seiro",
+			mitame = "Shosha",
 			hataraki = { { shurui = "MonAkeru", mon = "NinomaruMon" } },
 			yagura = { "NinoYaguraNishi", "NinoYaguraHigashi" },
 		},

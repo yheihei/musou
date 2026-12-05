@@ -579,7 +579,7 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "偽",
 	},
-	-- 6 段の井楼を壊しに来る隊の将（#245。後のイズナの仮の役。奥曲輪の段を足す前は 5 段。#340）
+	-- 6 段の衝車を壊しに来る隊の将（#245。後のイズナの仮の役。奥曲輪の段を足す前は 5 段。#340）
 	KariKogaBan4 = {
 		id = "KariKogaBan4",
 		displayName = "イズナ",

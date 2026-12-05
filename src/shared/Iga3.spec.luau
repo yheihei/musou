@@ -313,7 +313,7 @@ test(
 		expect(tekiJonin.KariSakuyaJo.kyoten).toBe("HigashiKuruwa")
 		expect(tekiJonin.KariSakuyaJo.machi).toBe(nil)
 		local JIBUN_NO_KARADA = { KariOto = "KariOto", KariUka = "KariUka", KariKogaBan2 = "Konga" }
-		-- 5 段の井楼を壊しに来る隊の将はイズナの体（#250）
+		-- 6 段の衝車を壊しに来る隊の将はイズナの体（#250）
 		expect(Stages.karadaOf(STAGE_ID).KariKogaBan4).toBe("Izuna")
 		expect(JoninKarada.scaleOf("KariKogaBan4", "Izuna")).toBe(1)
 		-- おえんも自分の型紙で、大きくしない（#250）
@@ -629,7 +629,7 @@ test(
 		})
 		expect(Haichi.heisuOf(STAGE_ID, "TekiNishi")).toBe(160)
 		expect(Haichi.heisuOf(STAGE_ID, "TekiOte")).toBe(200)
-		-- 井楼は中の櫓台の範囲の北寄り（北の縁から 18）。二丸番は井楼から門の方へ 25（中の櫓台の北の縁の先、門の線の手前 18）
+		-- 6 段の衝車は中の櫓台の範囲の北寄り（北の縁から 18）。二丸番は衝車から門の方へ 25（中の櫓台の北の縁の先、門の線の手前 18）
 		local seiro = Heiki.get(STAGE_ID, "Seiro") :: Heiki.Teigi
 		local naka = mejirushi.kyoten.OkuNaka
 		expect({ seiro.kyoten, seiro.x, seiro.z, seiro.dan } :: { any }).toEqual({ "OkuNaka", 0, -112, "Ninomaru" })
@@ -639,7 +639,7 @@ test(
 		expect({ ban4.kyoten, naka.x + zure.x, naka.z + zure.z } :: { any }).toEqual({ "OkuNaka", 0, -137 })
 		expect(seiro.z - (naka.z + zure.z)).toBe(25)
 		expect((naka.z + zure.z) - ninomaruMon.z).toBe(18)
-		-- 7 部隊とも、井楼を守りに来る（どの戦線の並びにも中の櫓台がある）
+		-- 7 部隊とも、6 段の衝車を守りに来る（どの戦線の並びにも中の櫓台がある）
 		for _, id in
 			{ "MikataKarma", "MikataRei", "MikataYui", "MikataAtoza", "MikataAun", "MikataAnne", "MikataShion" }
 		do
@@ -752,7 +752,7 @@ test(
 			"Kojo:KarameteMon",
 			"Kojo:OteMon",
 			"Kojo:SuiMon",
-			-- 二の丸門は 6 段の井楼が開ける（#245）。段の効果は、窓口で段を飛ばした時のために 6 段に残してある
+			-- 二の丸門は 6 段の衝車が開ける（#245）。段の効果は、窓口で段を飛ばした時のために 6 段に残してある
 			"Ninomaru:NinomaruMon",
 			"Ninomaru:HonmaruMon",
 		})

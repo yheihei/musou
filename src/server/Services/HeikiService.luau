@@ -61,7 +61,7 @@
 -- - SetHeikiNokori <兵器 ID> <秒> で、守っている兵器の働くまでの残り秒（壊された兵器は出し直しまでの残り秒）を決める
 --   （0 で、次に進めた時に働く・出し直す。#311）
 -- - DamageHeiki <兵器 ID> <量> で、守っている兵器に、次に進めた時のダメージを足す
--- - KuzusuYagura <櫓 ID か all> で、櫓を崩す（投石機を働かせずに井楼の番を確かめる）
+-- - KuzusuYagura <櫓 ID か all> で、櫓を崩す（投石機を働かせずに6 段の衝車の番を確かめる）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -874,7 +874,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"KuzusuYagura",
 		"<櫓 ID か all>",
-		"櫓（#245。Heiki.luau の櫓の表）を崩す（投石機を働かせずに、井楼の番を確かめる）。崩した櫓の ID を「,」でつないで返す。"
+		"櫓（#245。Heiki.luau の櫓の表）を崩す（投石機を働かせずに、6 段の衝車の番を確かめる）。崩した櫓の ID を「,」でつないで返す。"
 			.. "崩せる櫓が無ければ None",
 		function(id: unknown)
 			local kuzushita = {}

@@ -26,12 +26,18 @@ local MATERIAL = {
 }
 local SHAPE = { Block = true, Wedge = true, Cylinder = true, Ball = true }
 
--- 兵器の見た目の種類（兵器の表の欄から。表の順）
+-- 兵器の見た目の種類（兵器の表の欄から。表の順。同じ種類は 1 回）。井楼の形（Seiro）は、伊賀3 の 6 段の兵器を衝車に替えて
+-- どの行も使わなくなった（#344）が、ほかのステージで使えるよう残してあるので、ここで足して確かめる
 local HEIKI: { string } = {}
 for _, list in Heiki.definitions do
 	for _, teigi in list do
-		table.insert(HEIKI, teigi.mitame)
+		if not table.find(HEIKI, teigi.mitame) then
+			table.insert(HEIKI, teigi.mitame)
+		end
 	end
+end
+if not table.find(HEIKI, "Seiro") then
+	table.insert(HEIKI, "Seiro")
 end
 
 local function katachi(shurui: string, jotai: string): OkimonoMitame.Katachi
@@ -329,7 +335,7 @@ test("向き: 模型の正面（局所の −z）を狙う先へ向ける yaw", 
 end)
 
 test(
-	"狙う先は表から引く: 衝車・火矢台・井楼は働きの門、投石機は働きの櫓 2 つ（伊賀3）",
+	"狙う先は表から引く: 衝車 2 つ・火矢台は働きの門、投石機は働きの櫓 2 つ（伊賀3）",
 	function()
 		local haichi = Haichi.get("Iga3")
 		local shiken = if haichi then haichi.shikenMejirushi else nil
@@ -365,11 +371,12 @@ test(
 			Hiyadai = { { x = 260, z = 65, mon = "SuiMon" } },
 			Seiro = { { x = 0, z = -155, mon = "NinomaruMon" } },
 		})
-		-- 衝車と井楼は真北の門へ、投石機は東北東（櫓 2 つの真ん中。#311 で櫓を外の門の線の壁の上へ動かした）へ、火矢台は北西の水門へ
+		-- 衝車 2 つは真北の門へ、投石機は東北東（櫓 2 つの真ん中。#311 で櫓を外の門の線の壁の上へ動かした）へ、火矢台は北西の水門へ
 		expect(muki).toEqual({ Shosha = 0, Tosekiki = -70, Hiyadai = 21, Seiro = 0 })
 		-- 働いてから門が開くまでサーバーが待つ秒（#312。兵器から 1 つ目の狙う先までの距離から。HeikiService と同じ測り方）。
-		-- 衝車は大手門まで 60 スタッド: 進む (60 − 16) ÷ 9 = 4.89 秒 + 止まってから最後の一打まで 2.31 秒。進む動きの無い
-		-- 見た目の兵器は待たない
+		-- 衝車は大手門まで 60 スタッド: 進む (60 − 16) ÷ 9 = 4.89 秒 + 止まってから最後の一打まで 2.31 秒。6 段の衝車（ID は
+		-- Seiro。#344）は二の丸門まで 43 スタッド: 進む (43 − 16) ÷ 9 = 3 秒 + 2.31 秒。同じ見た目の種類でも、秒は行の場所と
+		-- 門から決まる。進む動きの無い見た目の兵器は待たない
 		local machi: { [string]: number } = {}
 		for _, teigi in Heiki.listOf("Iga3") do
 			local ten = nerai[teigi.id][1]
@@ -377,7 +384,7 @@ test(
 			local byo = OkimonoMitame.monAkeruMachiOf(teigi.mitame, math.sqrt(dx * dx + dz * dz))
 			machi[teigi.id] = math.floor(byo * 100 + 0.5) / 100
 		end
-		expect(machi).toEqual({ Shosha = 7.2, Tosekiki = 0, Hiyadai = 0, Seiro = 0 })
+		expect(machi).toEqual({ Shosha = 7.2, Tosekiki = 0, Hiyadai = 0, Seiro = 5.31 })
 		-- 引けない ID・狙う先の無い種類は並べない
 		expect(OkimonoMitame.neraiOf("Shosha", { { shurui = "MonAkeru", mon = "Nai" } }, monOf, yaguraOf)).toEqual({})
 		expect(OkimonoMitame.neraiOf("Nai", { { shurui = "MonAkeru", mon = "OteMon" } }, monOf, yaguraOf)).toEqual({})

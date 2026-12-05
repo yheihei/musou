@@ -448,7 +448,9 @@ test(
 			expect(haba[heiki.id] >= OkimonoMitame.hankeiOf(heiki.mitame)).toBe(true)
 			table.insert(mono, { `兵器 {heiki.id}`, heiki.x, heiki.z, haba[heiki.id] })
 		end
-		expect(haba).toEqual({ Tosekiki = 13, Shosha = 12, Hiyadai = 10, Seiro = 16 })
+		-- 6 段の兵器（ID は Seiro）は、井楼（16）から衝車（12）に替えた（#344）。空けが狭くなっても、城の部品の並びは
+		-- 変わらない（下の数と版が前のまま）
+		expect(haba).toEqual({ Tosekiki = 13, Shosha = 12, Hiyadai = 10, Seiro = 12 })
 		expect(#Heiki.listOf(STAGE)).toBe(4)
 		local chiiki: { [string]: Haichi.DaikakeiIchi } = {}
 		for _, item in mejirushi.daikakeiChiiki do
@@ -1433,6 +1435,7 @@ test(
 				expect(math.abs(az - saki.z) > susumu.temae).toBe(true)
 			end
 		end
-		expect(mita >= 1).toBe(true)
+		-- 伊賀3 は、3 段の大手門の衝車と 6 段の二の丸門の衝車（#344）
+		expect(mita).toBe(2)
 	end
 )

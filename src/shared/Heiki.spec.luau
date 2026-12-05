@@ -5,6 +5,8 @@ local Dankai = require("./Dankai")
 local Haichi = require("./Haichi")
 local Heiki = require("./Heiki")
 local Hoshin = require("./Hoshin")
+local OkimonoMitame = require("./OkimonoMitame")
+local Serifu = require("./Serifu")
 local Shiki = require("./Shiki")
 local testkit = require("@testkit")
 
@@ -389,7 +391,7 @@ test(
 )
 
 test(
-	"伊賀3 の兵器は 4 つ（投石機 = 竹林・搦手門と櫓 2 つ、衝車 = 前線の陣・大手門、火矢台 = 沢・士気と水門、井楼 = 中の櫓台・二の丸門）。衝車と火矢台の場所は図から、投石機は竹林の北の口の先（#311）",
+	"伊賀3 の兵器は 4 つ（投石機 = 竹林・搦手門と櫓 2 つ、衝車 = 前線の陣・大手門、火矢台 = 沢・士気と水門、6 段の衝車 = 中の櫓台・二の丸門）。衝車と火矢台の場所は図から、投石機は竹林の北の口の先（#311）",
 	function()
 		local list = Heiki.listOf("Iga3")
 		local yoyaku = {}
@@ -409,8 +411,8 @@ test(
 			"Tosekiki/投石機/Kojo/NishiTake/-244,110/MonAkeru:KarameteMon+YaguraKuzusu:NinoYaguraNishi,NinoYaguraHigashi",
 			"Shosha/衝車/Kojo/ZensenJin/0,125/MonAkeru:OteMon",
 			"Hiyadai/火矢台/Kojo/HigashiSawa/312,200/ShikiSageru:Tekigun+MonAkeru:SuiMon",
-			-- 6 段の井楼（#245）。二の丸門（0,-155）の外側（南）43。手前の拠点は中の櫓台（#340。前は大手曲輪・0,-100）
-			"Seiro/井楼/Ninomaru/OkuNaka/0,-112/MonAkeru:NinomaruMon",
+			-- 6 段の衝車（#245。#344 で井楼から替えた。ID は Seiro のまま）。二の丸門（0,-155）の外側（南）43。手前の拠点は中の櫓台（#340。前は大手曲輪・0,-100）
+			"Seiro/衝車/Ninomaru/OkuNaka/0,-112/MonAkeru:NinomaruMon",
 		})
 		-- 壊しに来る隊（配置の部隊の heiki）: 搦手番 → 投石機、大手番 → 衝車、水門番 → 火矢台。ほかの部隊は狙わない
 		local nerau = {}
@@ -433,7 +435,7 @@ test(
 				end
 			end
 		end
-		-- 6 段の井楼（手前の拠点は中の櫓台。#340）は、7 部隊とも守りに来る（3 つの戦線の並びのどれにも中の櫓台がある。#245）
+		-- 6 段の衝車（手前の拠点は中の櫓台。#340）は、7 部隊とも守りに来る（3 つの戦線の並びのどれにも中の櫓台がある。#245）
 		expect(mamoru).toEqual({
 			"MikataKarma:Tosekiki",
 			"MikataKarma:Seiro",
@@ -623,7 +625,7 @@ test(
 )
 
 test(
-	"櫓（#245・#311）: 伊賀3 は外の門の線の壁の上の、搦手門の東脇と大手門の西脇の 2 つ。投石機の働きで崩れ、2 つとも崩れるまで井楼は出ない（段の番で、手前の拠点が味方軍のものでも待つ）。井楼が働くと二の丸門。伊賀1・伊賀2 に櫓は無い",
+	"櫓（#245・#311）: 伊賀3 は外の門の線の壁の上の、搦手門の東脇と大手門の西脇の 2 つ。投石機の働きで崩れ、2 つとも崩れるまで 6 段の衝車は出ない（段の番で、手前の拠点が味方軍のものでも待つ）。井楼が働くと二の丸門。伊賀1・伊賀2 に櫓は無い",
 	function()
 		local ichi = {}
 		for _, yagura in Heiki.yaguraListOf("Iga3") do
@@ -639,7 +641,7 @@ test(
 		expect(Heiki.yaguraListOf("Iga2Shin")).toEqual({})
 		expect(Heiki.yaguraListOf(nil)).toEqual({})
 		expect(Config.Heiki.YaguraShikiSage).toBe(8)
-		-- 崩すのは投石機（3 段）。井楼（5 段）は 2 つとも崩れるまで出ない
+		-- 崩すのは投石機（3 段）。二の丸門の衝車（6 段）は 2 つとも崩れるまで出ない
 		local tosekiki = Heiki.get("Iga3", "Tosekiki") :: Heiki.Teigi
 		local seiro = Heiki.get("Iga3", "Seiro") :: Heiki.Teigi
 		expect(tosekiki.hataraki[2]).toEqual({
@@ -842,5 +844,55 @@ test(
 		expect(Heiki.machiRiyuOf(machi, true, false, false)).toBe("Kyoten")
 		expect(Heiki.machiRiyuOf(machi, true, true, false)).toBe("Yagura")
 		expect(Heiki.machiRiyuOf(machi, true, true, true)).toBe(nil)
+	end
+)
+
+test(
+	"伊賀3 の 6 段の頭の兵器（ID は Seiro）は、見た目の種類も名前も衝車で、働きは二の丸門を開ける。大手門の衝車と同じ形と動きを、行の門で使う（#344）",
+	function()
+		local seiro = Heiki.get("Iga3", "Seiro") :: Heiki.Teigi
+		local shosha = Heiki.get("Iga3", "Shosha") :: Heiki.Teigi
+		expect(seiro.mitame).toBe("Shosha")
+		expect(seiro.mitame).toBe(shosha.mitame)
+		expect(seiro.name).toBe("衝車")
+		expect(Heiki.nameOf("Seiro")).toBe("衝車")
+		expect(seiro.hataraki).toEqual({ { shurui = "MonAkeru", mon = "NinomaruMon" } })
+		-- 出る段・手前の拠点・櫓が 2 つとも崩れるまで出ない決まりは前のまま
+		expect(seiro.dan).toBe("Ninomaru")
+		expect(seiro.kyoten).toBe("OkuNaka")
+		expect(seiro.yagura).toEqual({ "NinoYaguraNishi", "NinoYaguraHigashi" })
+		expect(Heiki.dekiruKa(seiro, { NinoYaguraNishi = true })).toBe(false)
+		expect(Heiki.dekiruKa(seiro, { NinoYaguraNishi = true, NinoYaguraHigashi = true })).toBe(true)
+		-- 見た目の種類は、門の前まで進んで打つ形（#312）。狙う先（進む先・揺らす扉）は、行の働きの門から引く
+		local mitame = OkimonoMitame.get(seiro.mitame) :: OkimonoMitame.Teigi
+		expect(mitame.susumu ~= nil).toBe(true)
+		expect(mitame.nerai).toBe("Mon")
+		local function monIchiOf(id: string): OkimonoMitame.Ten?
+			for _, mon in ((Haichi.get("Iga3") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi).mon or {} do
+				if mon.id == id then
+					return { x = mon.x, z = mon.z }
+				end
+			end
+			return nil
+		end
+		local function nashi(_id: string): OkimonoMitame.Ten?
+			return nil
+		end
+		expect(OkimonoMitame.neraiOf(seiro.mitame, seiro.hataraki, monIchiOf, nashi)).toEqual({
+			{ x = 0, z = -155, mon = "NinomaruMon" },
+		})
+		expect(OkimonoMitame.neraiOf(shosha.mitame, shosha.hataraki, monIchiOf, nashi)).toEqual({
+			{ x = 0, z = 65, mon = "OteMon" },
+		})
+		-- 働いてから二の丸門が開くまで（門まで 43: 進む 27 ÷ 9 = 3 秒 + 最後の一打 2.31 秒）
+		expect(math.abs(OkimonoMitame.monAkeruMachiOf(seiro.mitame, 43) - 5.31) < 1e-9).toBe(true)
+		-- 目標の文は衝車
+		expect(Serifu.textOf("DankaiIga3Ninomaru")).toBe("衝車を守り、二の丸の拠点を 2 つ落とせ！")
+		-- 井楼の形は表に残してある（ほかのステージで使える）。伊賀3 の行は使わない
+		expect(OkimonoMitame.katachiOf("Seiro", "Mamoru") ~= nil).toBe(true)
+		for _, teigi in Heiki.listOf("Iga3") do
+			expect(teigi.mitame ~= "Seiro").toBe(true)
+			expect(string.find(teigi.name, "井楼", 1, true)).toBe(nil)
+		end
 	end
 )
