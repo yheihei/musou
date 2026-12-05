@@ -11638,35 +11638,37 @@ local Config: Config = {
 				SunRays = { Intensity = 0.04, Spread = 0.6 },
 				Kumo = { Cover = 0.45, Density = 0.4, Color = { 255, 255, 255 } },
 			},
-			-- 夕焼けの残光。日は西南西の地平のすぐ上、雲は茜、霧は橙に焼ける
+			-- 夕焼けの残光。日は西南西の地平のすぐ上、雲は茜、霧は橙に焼ける。値は Studio で本丸の段の画を見て決めた（#341。
+			-- 17.3 時・薄い橙だと空が青いままで夕暮れに見えなかった。17.6 時を過ぎると空が橙に変わる）
 			Owari = {
-				ClockTime = 17.8,
+				ClockTime = 17.85,
 				GeographicLatitude = 55,
-				Brightness = 2.2,
-				ExposureCompensation = 0.15,
-				Ambient = { 96, 78, 84 },
-				OutdoorAmbient = { 158, 126, 118 },
+				Brightness = 2,
+				ExposureCompensation = 0.2,
+				Ambient = { 104, 72, 72 },
+				OutdoorAmbient = { 176, 116, 96 },
 				EnvironmentDiffuseScale = 0.8,
 				EnvironmentSpecularScale = 0.5,
 				Kiri = {
+					-- 濃さは伊賀1（スマホの基準）を越えない。橙は色と Haze で出す
 					Density = 0.26,
 					Offset = 0.2,
-					Color = { 214, 150, 120 },
-					Decay = { 200, 104, 72 },
-					Glare = 0.6,
-					Haze = 1.5,
+					Color = { 240, 140, 90 },
+					Decay = { 230, 96, 52 },
+					Glare = 1,
+					Haze = 2.4,
 				},
-				Iro = { Brightness = 0, Contrast = 0.14, Saturation = 0.12, TintColor = { 255, 232, 214 } },
+				Iro = { Brightness = 0, Contrast = 0.16, Saturation = 0.18, TintColor = { 255, 212, 180 } },
 				Bloom = { Intensity = 0.85, Size = 28, Threshold = 1.05 },
 				SunRays = { Intensity = 0.12, Spread = 0.7 },
-				Kumo = { Cover = 0.55, Density = 0.5, Color = { 255, 170, 130 } },
+				Kumo = { Cover = 0.6, Density = 0.5, Color = { 255, 150, 105 } },
 			},
 			JikanSusumi = 0,
 			KattaByo = 12,
 			Kirikae = 1.2,
 			SusumiMoto = "Dan",
-			-- 段ごとの進み（ClockTime は 12.8 + 5 × 進み。開戦 12.8 → 奇襲 13.3 → 攻城 14.0 → 三の丸 14.9 → 奥曲輪 15.7 →
-			-- 二の丸 16.5 → 本丸 17.3。勝つと 17.8）
+			-- 段ごとの進み（ClockTime は 12.8 + 5.05 × 進み。開戦 12.8 → 奇襲 13.3 → 攻城 14.0 → 三の丸 14.9 → 奥曲輪 15.7 →
+			-- 二の丸 16.5 → 本丸 17.65。勝つと 17.85。本丸は空が橙に変わる 17.6 時を過ぎた所に置く）
 			DanSusumi = {
 				Kaisen = 0,
 				Kishu = 0.1,
@@ -11674,7 +11676,7 @@ local Config: Config = {
 				Sannomaru = 0.42,
 				Okukuruwa = 0.58,
 				Ninomaru = 0.74,
-				Honmaru = 0.9,
+				Honmaru = 0.96,
 			},
 			-- 段が進んだとき、日がゆっくり傾いて見える速さ（段 1 つぶんの 0.16 で約 5 秒）
 			SusumiByo = 30,

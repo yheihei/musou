@@ -244,8 +244,9 @@ test(
 		end
 		-- 昼（正午の前後）から始まる
 		expect(def.Hajime.ClockTime >= 11 and def.Hajime.ClockTime <= 14).toBe(true)
-		-- 本丸の段は夕暮れ（日の入り 18 の前で、日がまだ地平の上にある時刻）。三の丸の段はまだ午後の半ば
-		expect(jikoku(hyo.Honmaru) >= 16.8 and jikoku(hyo.Honmaru) <= 17.6).toBe(true)
+		-- 本丸の段は夕暮れ（日の入り 18 の前で、日がまだ地平の上にある時刻）。三の丸の段はまだ午後の半ば。
+		-- Studio で見ると、空が橙に変わるのは 17.6 時を過ぎてから（17.3 時は青いまま。2026-12-05 #341）
+		expect(jikoku(hyo.Honmaru) >= 17.55 and jikoku(hyo.Honmaru) <= 17.75).toBe(true)
 		expect(jikoku(hyo.Sannomaru) >= 14 and jikoku(hyo.Sannomaru) <= 16).toBe(true)
 		-- 勝った後の残光も、日の入りの前（夜にしない。月明かりに替わる 18 を越えない）
 		expect(def.Owari.ClockTime > jikoku(hyo.Honmaru) and def.Owari.ClockTime < 18).toBe(true)
