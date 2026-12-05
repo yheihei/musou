@@ -2309,6 +2309,7 @@ export type OiteMugenSection = {
 	OiNaoshi: number,
 	MonMae: number,
 	TankiOu: boolean,
+	TankiKireMachi: number,
 }
 
 export type RaishuSection = {
@@ -10940,6 +10941,11 @@ local Config: Config = {
 		-- プレイヤーから離れ、生きている間は枠を空けないので、次の出撃が止まる。追わせる間は、上忍の目的地を差し替える
 		-- 秘計の挑発と同じ仕組み（JoninService.overrideMokutekichi）を使うので、ミニマップの理由は「挑発」と出る
 		TankiOu = true,
+		-- 単騎になった追手の将が、落石の岩で道を切られて、どの出撃メンバーへも歩いて行けない（回り道の途中の拠点が相手の軍。
+		-- 上忍は相手の拠点を通り抜けない）まま、この秒数続いたら退かせる（#334 の PM判断 2026-12-05 13:20。将は幻として消え、
+		-- 枠が空いて次の番でまた出る。とどまる将が枠をふさいで、岩を落としたら次の追手が出なくなるのを防ぐ）。追う先の見直し
+		-- （OiKankaku 2 秒）の 2 回ぶん（1 回だけの食い違いでは退かせない）。遊んで決めた値でない
+		TankiKireMachi = 4,
 	},
 
 	-- 増援の来襲の知らせ（#330。本人の依頼 2026-12-05。「八の砦から増援が来襲！」と悪報の太鼓。文と決まりは

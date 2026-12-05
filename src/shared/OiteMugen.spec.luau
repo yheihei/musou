@@ -21,6 +21,7 @@ local SETTEI: OiteMugen.Settei = {
 	OiNaoshi = 8,
 	MonMae = 16,
 	TankiOu = true,
+	TankiKireMachi = 4,
 }
 
 local TEIGI = OiteMugen.teigiOf("Iga2Shin") :: Dankai.OiteMugen
@@ -119,6 +120,12 @@ test(
 		expect(Config.OiteMugen.MonMae).toBe(Config.Tsuiju.Shinro.MonMae)
 		-- 兵を失って単騎になった追手の将も追わせる（追わせないと、離れた将が枠を空けずに次の出撃が止まる）
 		expect(Config.OiteMugen.TankiOu).toBe(true)
+		-- 道を切られた単騎の追手は、追う先の見直しの 2 回ぶん切られたままなら退く（#334。1 回だけの食い違いでは退かせない）
+		expect(Config.OiteMugen.TankiKireMachi).toBe(Config.OiteMugen.OiKankaku * 2)
+		expect(Config.OiteMugen.TankiKireMachi < Config.OiteMugen.Kankaku).toBe(true)
+		local fu = table.clone(SETTEI)
+		fu.TankiKireMachi = -1
+		expect(#OiteMugen.check(fu) > 0).toBe(true)
 		-- 始まりの段は、最初の追手 3 隊（一の砦）が出る段。その効果は変えていない
 		local shurai = Dankai.danOf("Iga2Shin", "Shurai") :: Dankai.Dan
 		local shutsugen: { string } = {}
@@ -711,5 +718,82 @@ test(
 			SETTEI
 		)
 		expect(erabi.miokuri).toBe("Deteiru")
+	end
+)
+
+test(
+	"単騎の追手は、歩いて行ける出撃メンバーから追う相手を選ぶ。誰へも行けない（落石の岩で道を切られた）まま 4 秒続いたら退く（#334）",
+	function()
+		local a, b, c = { x = 0, z = 0 }, { x = 10, z = 0 }, { x = 20, z = 0 }
+		-- 岩が無い（全員へ行ける）: 候補は全員で、切られていない（今までと同じ追う先）
+		local kouho, kireta = OiteMugen.tankiKouhoOf({ a, b, c }, { true, true, true })
+		expect(kouho).toEqual({ a, b, c })
+		expect(kireta).toBe(false)
+		-- 近い人が岩の向こうでも、行ける人がいればその人たちだけを追う（切られていない）
+		kouho, kireta = OiteMugen.tankiKouhoOf({ a, b, c }, { false, true, true })
+		expect(kouho).toEqual({ b, c })
+		expect(kireta).toBe(false)
+		expect(OiteMugen.oisakiOf({ x = -5, z = 0 }, kouho, {}, 16)).toEqual(b)
+		-- 誰へも行けない: 切られた。追う先は今までどおり（候補は全員のまま）
+		kouho, kireta = OiteMugen.tankiKouhoOf({ a, b }, { false, false })
+		expect(kouho).toEqual({ a, b })
+		expect(kireta).toBe(true)
+		-- 出撃メンバーがいない（全員倒れている）間は、切られたとしない
+		kouho, kireta = OiteMugen.tankiKouhoOf({}, {})
+		expect(kouho).toEqual({})
+		expect(kireta).toBe(false)
+		-- 切られ始めた時刻は、切られている間は持ち越し、行けるようになったら消える
+		expect(OiteMugen.kireHajimeOf(nil, false, 100)).toBe(nil)
+		expect(OiteMugen.kireHajimeOf(nil, true, 100)).toBe(100)
+		expect(OiteMugen.kireHajimeOf(100, true, 102)).toBe(100)
+		expect(OiteMugen.kireHajimeOf(100, false, 102)).toBe(nil)
+		-- 退くのは、切られたまま TankiKireMachi 秒たってから
+		local machi = SETTEI.TankiKireMachi
+		expect(OiteMugen.tankiShirizokuKa(nil, 200, machi)).toBe(false)
+		expect(OiteMugen.tankiShirizokuKa(100, 100, machi)).toBe(false)
+		expect(OiteMugen.tankiShirizokuKa(100, 102, machi)).toBe(false)
+		expect(OiteMugen.tankiShirizokuKa(100, 104, machi)).toBe(true)
+		-- 見直し（2 秒ごと）をたどる: 切られて 3 回目の見直しで退く。途中で 1 度でも行ければ数え直す
+		local hajime: number? = nil
+		local shirizoku: { boolean } = {}
+		for index, todoku in { false, false, true, false, false, false } do
+			local now = 100 + index * SETTEI.OiKankaku
+			local _, kire = OiteMugen.tankiKouhoOf({ a }, { todoku })
+			hajime = OiteMugen.kireHajimeOf(hajime, kire, now)
+			table.insert(shirizoku, OiteMugen.tankiShirizokuKa(hajime, now, machi))
+		end
+		expect(shirizoku).toEqual({ false, false, false, false, false, true })
+	end
+)
+
+test(
+	"道を切られた単騎の追手が退くと枠が空き、次の番で同じ枠がまた出る。とどまったままだと、上限に届いて次の追手が出ない（#334）",
+	function()
+		local state = hajimatta()
+		expect(handan(state, jokyoOf())).toBe("TekiMugen1")
+		expect(handan(state, jokyoOf({ waku = { TekiMugen1 = "Deteiru", TekiMugen2 = "Machi" } }))).toBe("TekiMugen2")
+		-- 直す前: 単騎の将が岩の手前にとどまる間、枠は出たまま（Deteiru）で、次の番は見送りが続く
+		for _ = 1, 3 do
+			expect(handan(state, jokyoOf({ waku = { TekiMugen1 = "Deteiru", TekiMugen2 = "Deteiru" } }))).toBe(
+				"Miokuri:Jogen"
+			)
+		end
+		-- 退いた直後（将は幻として消え、部隊は無い）: 外したばかりなので待ち（AkiMachi）
+		expect(handan(state, jokyoOf({ waku = { TekiMugen1 = "Katazuke", TekiMugen2 = "Deteiru" } }))).toBe(
+			"Matsu:TekiMugen1"
+		)
+		expect(state.nokori).toBe(SETTEI.AkiMachi)
+		-- 待ちの後: 枠が空いて、同じ枠がまた出る
+		expect(handan(state, jokyoOf({ waku = { TekiMugen1 = "Aki", TekiMugen2 = "Deteiru" } }))).toBe("TekiMugen1")
+		expect(state.kaisu).toBe(3)
+		-- 岩爺を倒した後の咲耶・狐白の枠も同じ（退いた将は生きて出ている人物に数えない）
+		expect(handan(
+			state,
+			jokyoOf({
+				kirikae = true,
+				waku = { TekiMugen1 = "Deteiru", TekiMugen2 = "Deteiru", TekiSakuya = "Aki", TekiKohaku = "Deteiru" },
+				ikiteru = { [Characters.honninOf("KariKohaku")] = true },
+			})
+		)).toBe("TekiSakuya")
 	end
 )

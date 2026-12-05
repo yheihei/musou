@@ -75,6 +75,11 @@
 --   個体が出ていない間は、データの位置も歩く速さで進める。直接は移さない）。首領の戦う相手（敵軍の下忍の体だけ）と、
 --   首領が倒れたときの敗北は変えていない
 -- - 人物の歩く速さと部隊の進む速さは、人物ごと（Tsuiju 節の HitoSpeed。刃の 24 が基準）
+-- - 落とされた落石の岩にかかる道筋は、岩を除いた迂回路にする（#334 の PM判断 2026-12-05 13:20 の do 2。岩を落とした後、
+--   岩の手前で止まり続けない）。人物と首領の歩く次の点は MichiShohekiService.nextPointUkai、人物の部隊と首領の直属の部隊の
+--   道筋は ButaiService.setMokutekichi の ukai（無限の追手と同じ口。MichiShoheki.route の岩の並び）。岩が無い・道筋が岩に
+--   かからない間は今までと同じ値。敵へ近づいている間の人物と、敵軍の部隊へ向かっている間の部隊は今までどおり（岩の向こうの
+--   相手へ遠回りしない）。岩の並びが変わったら（落ちた・消えた）、部隊へ渡した行き先を忘れて道筋を引き直す
 -- - 追う相手はパーティのリーダー（出撃メンバーの中にいて、生きている）。いない・倒れている間は生きている出撃メンバーの先頭。
 --   誰もいなければその場で待つ。間隔ごとに、相手の後ろの人物ごとの位置へ Humanoid:MoveTo で歩く。離れすぎ・高さの違いすぎ・
 --   遅れたままのときは、相手の近くへ直接移す
@@ -93,6 +98,8 @@
 -- - SetTsuiju で、付いてくる状態を手で切り替える
 -- - DamageTsuiju で、敵の攻撃と同じ入口から体力を減らす。SetTsuijuTairyoku で、倒れていない人の体力を決まった値にする
 -- - HitTsuiju で、体力を減らさずに当たりの反応（Flinch・Knockback・Launch）だけを体に始める
+-- - WarpTsuiju で、人物の体と部隊（all なら同行する首領の中心も）を決まった位置へ移し、DumpTsuijuIchi で位置だけを
+--   短い 1 行で読む（#334。落石の岩の後の歩きの確認用）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -151,6 +158,9 @@ TsuijuService.FOLDER = Tsuiju.FOLDER
 TsuijuService.tairyokuKawatta = nil :: ((id: string, before: number, after: number, max: number) -> ())?
 -- 体の Attribute。付いてくる状態か（true・false）
 TsuijuService.ATTRIBUTE = "Tsuiju"
+-- 前の見直しで見た、味方軍を止める落石の岩の並びの鍵（MichiShohekiService.iwaKagi。岩が無ければ空。#334）。変わったら、
+-- 部隊へ渡した行き先を忘れて道筋を引き直させる。トップレベルのローカルを増やさず、モジュールの表に持つ
+TsuijuService.iwaKagi = ""
 
 -- 借りる下忍の型紙の軍（付いてくる人物は味方軍）
 local GUN = "Mikatagun"
@@ -796,8 +806,9 @@ local function ou(kiroku: Kiroku, karada: Karada, aite: BasePart?, aiteName: str
 	if Tsuiju.utsusuka(math.sqrt(ax * ax + az * az), there.Y - here.Y, if okureSince then now - okureSince else 0) then
 		utsusu(kiroku, karada, aite, saki)
 	elseif Tsuiju.arukuka(dx, dz) then
-		-- 道の障壁の間は、壁を回り込む次の点へ歩く（置いていなければ向かう位置そのまま）
-		local nx, nz = MichiShohekiService.nextPoint(here.X, here.Z, saki.X, saki.Z)
+		-- 道の障壁の間は、壁を回り込む次の点へ歩く（置いていなければ向かう位置そのまま）。落とされた落石の岩にかかる道筋は、
+		-- 岩を除いた迂回路の次の点にする（#334。岩の手前で止まり続けない。岩が無い・かからない間は今までと同じ点）
+		local nx, nz = MichiShohekiService.nextPointUkai(here.X, here.Z, saki.X, saki.Z, GUN)
 		karada.humanoid:MoveTo(Vector3.new(nx, here.Y, nz))
 	end
 end
@@ -1606,7 +1617,9 @@ local function butaiSusumeru(
 	if mae and (sakiV - mae).Magnitude <= params.Torinaoshi then
 		return
 	end
-	if ButaiService.setMokutekichi(butaiId, saki, nil, nil, aiteId) then
+	-- 持ち場・並びの位置へ進む間（向かう相手の部隊がいない間）は、落とされた落石の岩にかかる道筋を、岩を除いた迂回路に
+	-- 替えさせる（#334。無限の追手と同じ口。岩の手前で止まり続けない）。敵軍の部隊へ向かう間は今までどおり
+	if ButaiService.setMokutekichi(butaiId, saki, nil, nil, aiteId, aiteId == nil) then
 		kiroku.butaiSaki = sakiV
 		butaiKazu.susunda += 1
 	end
@@ -1672,7 +1685,8 @@ local function dokoButaiSusumeru(shuryo: string, chushin: Tsuiju.Point, speed: n
 	if mae and (sakiV - mae).Magnitude <= params.Torinaoshi then
 		return
 	end
-	if ButaiService.setMokutekichi(butaiId, saki, nil, nil, aiteId) then
+	-- 人物の部隊と同じく、首領のとどまる範囲の中心へ進む間は、岩にかかる道筋を迂回路に替えさせる（#334）
+	if ButaiService.setMokutekichi(butaiId, saki, nil, nil, aiteId, aiteId == nil) then
 		dokoJotai.butaiSaki = sakiV
 		dokoKazu.butaiSusunda += 1
 	end
@@ -1804,8 +1818,15 @@ local function hitoSusumeru(
 		end
 	end
 	local sx, sz = MichiShohekiService.clamp(saki.x, saki.z)
-	-- 道の障壁の間は、壁を回り込む次の点へ歩く
-	local nx, nz = MichiShohekiService.nextPoint(here.X, here.Z, sx, sz)
+	-- 道の障壁の間は、壁を回り込む次の点へ歩く。陣・持ち場へ歩く間（近づく相手がいない間）は、落とされた落石の岩にかかる
+	-- 道筋を、岩を除いた迂回路の次の点にする（#334。岩の手前で止まり続けない。岩が無い・かからない間は今までと同じ点）。
+	-- 敵へ近づいている間は今までどおり（岩の向こうの相手へ、遠回りして陣から離れない。将の個体の攻めの歩きと同じ）
+	local nx: number, nz: number
+	if semeAite then
+		nx, nz = MichiShohekiService.nextPoint(here.X, here.Z, sx, sz)
+	else
+		nx, nz = MichiShohekiService.nextPointUkai(here.X, here.Z, sx, sz, GUN)
+	end
 	local yoke, aruku = Kasanari.shoModoriSaki(
 		karada.model,
 		{ x = here.X, z = here.Z },
@@ -1912,7 +1933,8 @@ local function dokoSusumeru(aite: BasePart?, now: number)
 			dokoJotai.mokuhyo = shinro.id
 			dokoJotai.sho = if shinro.shurui == "Sho" then shinro.id else nil
 			local gx, gz = MichiShohekiService.clamp(shinro.x, shinro.z)
-			local nx, nz = MichiShohekiService.nextPoint(ima.x, ima.z, gx, gz)
+			-- 落とされた落石の岩にかかる道筋は、岩を除いた迂回路の次の点にする（#334。人物の歩きと同じ口）
+			local nx, nz = MichiShohekiService.nextPointUkai(ima.x, ima.z, gx, gz, GUN)
 			tsugi = Tsuiju.susumuIchiOf(ima, { x = nx, z = nz }, speed, dt)
 			if Tsuiju.hedateKa(ima.z, tsugi.z, kabe) then
 				dokoKazu.mon += 1
@@ -1928,7 +1950,7 @@ local function dokoSusumeru(aite: BasePart?, now: number)
 		end
 		if not JoninService.isKotai(shuryo) then
 			local here = { x = jonin.position.x, z = jonin.position.z }
-			local px, pz = MichiShohekiService.nextPoint(here.x, here.z, tsugi.x, tsugi.z)
+			local px, pz = MichiShohekiService.nextPointUkai(here.x, here.z, tsugi.x, tsugi.z, GUN)
 			local saki = Tsuiju.susumuIchiOf(here, { x = px, z = pz }, speed, dt)
 			if not Tsuiju.hedateKa(here.z, saki.z, kabe) then
 				JoninService.setPosition(shuryo, saki)
@@ -1955,6 +1977,16 @@ end
 
 -- 間隔ごとの見直し。体を出し、落ちた体を消し、付いてくる人物を進める（片付けはロビーへ戻った知らせで行う）
 local function minaosu(now: number)
+	-- 落石の岩の並びが変わったら（落ちた・消えた）、部隊へ渡した行き先を忘れて、この見直しで道筋を引き直させる（#334。
+	-- 行き先が変わらない間は渡し直さないので、忘れないと、岩が落ちる前の道筋のまま岩の手前で止まる）
+	local iwaKagi = MichiShohekiService.iwaKagi(GUN)
+	if iwaKagi ~= TsuijuService.iwaKagi then
+		TsuijuService.iwaKagi = iwaKagi
+		dokoJotai.butaiSaki = nil
+		for _, kiroku in kirokuList do
+			kiroku.butaiSaki = nil
+		end
+	end
 	local aite, aiteName = aiteOf()
 	dokoSusumeru(aite, now)
 	if #kirokuList == 0 then
@@ -2618,6 +2650,101 @@ local function registerDebugCommands()
 				force = tonumber(tsuyosa) or 60,
 			})
 			return `{kiroku.hito.id} に {shurui} の当たりを渡した（反応 {tostring(Hanno.kindOf(karada.body))}）`
+		end
+	)
+
+	DebugCommand.register(
+		"WarpTsuiju",
+		"<キャラクター ID|all> <x> <z>",
+		"付いてくる人物の体と、その部隊を、ワールドの (x, z)（道の障壁の範囲の中へ寄せる）へ移す（#334 の歩きの確認用。"
+			.. "落石の岩を落とした後、岩の手前で止まらずに回るかを見る場面作り）。all は、体の出ている倒れていない人物の全員と、"
+			.. "同行する首領（とどまる範囲の中心・データの位置・直属の部隊。個体として出ている首領の体は動かさない）。"
+			.. "移した ID を「ok KariRei,KariYui x=60 z=-4600」の形で返す（誰も移せなければ none）。歩きの様子は DumpTsuijuIchi",
+		function(characterId, x, z)
+			local wx, wz = MichiShohekiService.clamp(DebugCommand.toNumber(x, "x"), DebugCommand.toNumber(z, "z"))
+			local zenbu = characterId == "all"
+			local moved: { string } = {}
+			for _, kiroku in kirokuList do
+				local karada = kiroku.karada
+				if
+					(zenbu or kiroku.hito.id == characterId)
+					and karada
+					and not ochita(karada)
+					and not kiroku.taoreta
+					and Ground.placeCharacter(karada.model, wx, wz)
+				then
+					karada.root.AssemblyLinearVelocity = Vector3.zero
+					karada.root.AssemblyAngularVelocity = Vector3.zero
+					karada.humanoid:MoveTo(karada.root.Position)
+					kiroku.saki = nil
+					kiroku.sakiMoto = nil
+					kiroku.okureSince = nil
+					local butaiId = kiroku.butai
+					if butaiId and ButaiService.get(butaiId) then
+						DebugCommand.invoke("SetButaiPosition", butaiId, wx, wz)
+						kiroku.butaiSaki = nil
+					end
+					table.insert(moved, kiroku.hito.id)
+				end
+			end
+			local stage = if stageId then Stages.get(stageId) else nil
+			local shuryo = if stage and Stages.shuryoDokoKa(stageId) then stage.shuryo.mikatagun else nil
+			if shuryo and (zenbu or shuryo == characterId) and JoninService.get(shuryo) then
+				dokoJotai.ichi = { x = wx, z = wz }
+				JoninService.setDoko(shuryo, { x = wx, z = wz }, Config.Tsuiju.Doko.Hani)
+				JoninService.setPosition(shuryo, { x = wx, z = wz })
+				local butaiId = dokoJotai.butai
+				if butaiId and ButaiService.get(butaiId) then
+					DebugCommand.invoke("SetButaiPosition", butaiId, wx, wz)
+					dokoJotai.butaiSaki = nil
+				end
+				table.insert(moved, shuryo)
+			end
+			if #moved == 0 then
+				return "none"
+			end
+			return `ok {table.concat(moved, ",")} x={math.round(wx)} z={math.round(wz)}`
+		end
+	)
+
+	DebugCommand.register(
+		"DumpTsuijuIchi",
+		"",
+		"付いてくる人物と同行する首領の今の位置を、短い 1 行で返す（#334 の歩きの確認用。DumpTsuiju の位置だけ）。"
+			.. "「iwa=<味方軍を止める落石の岩の並びの鍵。無ければ -> | <人物 ID> <x>,<z> mok=<目指す拠点か将> butai=<部隊の x>,<z> | …"
+			.. " | <首領 ID> c=<とどまる範囲の中心> p=<データの位置> butai=<直属の部隊の位置>」。体の出ていない人物は位置が -",
+		function()
+			local function ten(x: number, z: number): string
+				return `{math.round(x)},{math.round(z)}`
+			end
+			local iwa = MichiShohekiService.iwaKagi(GUN)
+			local parts = { `iwa={if iwa == "" then "-" else iwa}` }
+			for _, kiroku in kirokuList do
+				local karada = kiroku.karada
+				local here = if karada and not ochita(karada) then karada.root.Position else nil
+				local butai = if kiroku.butai then ButaiService.get(kiroku.butai) else nil
+				table.insert(
+					parts,
+					`{kiroku.hito.id} {if here then ten(here.X, here.Z) else "-"} mok={kiroku.mokuhyo or "-"} butai={if butai
+						then ten(butai.position.x, butai.position.z)
+						else "-"}`
+				)
+			end
+			local stage = if stageId then Stages.get(stageId) else nil
+			local shuryo = if stage and Stages.shuryoDokoKa(stageId) then stage.shuryo.mikatagun else nil
+			local jonin = if shuryo then JoninService.get(shuryo) else nil
+			if jonin then
+				local chushin = dokoJotai.ichi
+				local butai = if dokoJotai.butai then ButaiService.get(dokoJotai.butai) else nil
+				table.insert(
+					parts,
+					`{jonin.id} c={if chushin then ten(chushin.x, chushin.z) else "-"} p={ten(
+						jonin.position.x,
+						jonin.position.z
+					)} butai={if butai then ten(butai.position.x, butai.position.z) else "-"}`
+				)
+			end
+			return table.concat(parts, " | ")
 		end
 	)
 

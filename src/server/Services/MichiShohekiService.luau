@@ -549,6 +549,41 @@ function MichiShohekiService.nextPoint(
 	return MichiShoheki.nextPoint(placed.hani, fromX, fromZ, toX, toZ, Config.MichiShoheki.KotaiFuchi, kiseiOf(gun))
 end
 
+-- 岩を迂回する歩きの次の点（#334。付いてくる人物と同行する首領。MichiShoheki.nextPointUkai）。今までの次の点
+-- （軍を渡さない nextPoint）と同じ値を返し、今の位置から行き先までの今までの道筋が、軍 gun を止める落石の岩の並びにかかって
+-- 迂回路があるときだけ、岩の並びを除いた迂回路の次の点に替える。渡すのは岩の並びだけで、通り抜けない拠点（上忍の歩きの
+-- tooranai）は見ない（route の ukaiGun と同じ。見ると、相手の軍の拠点を挟む回り道が無くなる）。障壁を置いていなければ
+-- 行き先そのまま
+function MichiShohekiService.nextPointUkai(
+	fromX: number,
+	fromZ: number,
+	toX: number,
+	toZ: number,
+	gun: Gun.Gun
+): (number, number)
+	local placed = current
+	if not placed then
+		return toX, toZ
+	end
+	local kisei = kiseiOf(gun)
+	return MichiShoheki.nextPointUkai(
+		placed.hani,
+		fromX,
+		fromZ,
+		toX,
+		toZ,
+		Config.MichiShoheki.KotaiFuchi,
+		if kisei then { fusagi = kisei.fusagi } else nil
+	)
+end
+
+-- 軍 gun を止める落石の岩の並びの鍵（MichiShoheki.fusagiKagiOf。岩が無ければ空）。岩が落ちた・消えたを、前の鍵と比べて
+-- 知るのに使う（#334。岩を迂回する道筋を渡した側が、引き直すきっかけにする）
+function MichiShohekiService.iwaKagi(gun: Gun.Gun): string
+	local kisei = kiseiOf(gun)
+	return if kisei then MichiShoheki.fusagiKagiOf(kisei.fusagi) else ""
+end
+
 -- 軍 gun の上忍が (fromX, fromZ) から (toX, toZ) へ、帰還の歩き（nextPoint・aruku と同じ決まり）で行けるか。
 -- 自分の軍を止める落石の岩が無ければ true。障壁を置いていなければ、まっすぐの線分が岩の並びにかからなければ true
 -- （#114 の PM判断 2026-10-27 11:46 の4）

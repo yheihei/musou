@@ -29,6 +29,12 @@
 --   同じく、上忍の目的地を差し替える（JoninService.overrideMokutekichi。個体が出ていれば個体が、出ていなければデータが
 --   歩く）。追わせないと、今までの単騎の判断で味方軍の拠点へ離れ、生きている間は枠を空けないので次の出撃が止まる。
 --   プレイヤーの挑発が掛かっている間は挑発の先が効き、解けたら追う先を書き直す。ミニマップの理由は「挑発」と出る
+-- - 単騎の上忍は、上忍の歩きの決まり（自分の軍を止める落石の岩を越えず、相手の軍の拠点を通り抜けない。JoninService は
+--   変えていない）で歩くので、追う相手は歩いて行ける出撃メンバーから選ぶ（MichiShohekiService.tsujiru。岩が無ければ全員）。
+--   落石の岩で道を切られて誰へも行けない（回り道の途中の拠点が相手の軍）まま TankiKireMachi 秒続いたら、とどまらせずに
+--   退かせる（#334 の PM判断 2026-12-05 13:20 の dec ask a。OiteMugen.tankiKouhoOf・kireHajimeOf・tankiShirizokuKa）。
+--   退かせ方は下の「同じ人物の別の出会い」と同じ（将は幻として消し、枠が待ち（AkiMachi）の後に空いて、次の番でまた出る。
+--   記録は TankiShirizoku の後に Shirizoku）。部隊を率いる追手は、今までどおり岩を回る（道筋は ButaiService）
 -- - 名のある人物の枠が出た時に、表の台詞を出撃メンバーへ 1 本送る（SerifuService.play。狐白の一言）
 -- - 枠を出すたびに（名の無い上忍の枠も）、来襲の知らせを出撃メンバーへ送る（#330。GundanService.raishuAizu。画面は
 --   「{出撃する拠点の名前}から増援が来襲！」と悪報の太鼓。文は Shared.RaishuNotice）。台詞を送った回は、その台詞の ID を
@@ -62,6 +68,7 @@ local HoshinService = require(script.Parent.HoshinService)
 local JoninService = require(script.Parent.JoninService)
 local KukakuService = require(script.Parent.KukakuService)
 local KyotenService = require(script.Parent.KyotenService)
+local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local MonService = require(script.Parent.MonService)
 local SerifuService = require(script.Parent.SerifuService)
 local StageService = require(script.Parent.StageService)
@@ -89,6 +96,8 @@ type Shutsugeki = {
 	fumei: { [string]: boolean },
 	-- 上忍 ID から引く、単騎で追わせている上忍の追う先（OiKankaku ごとに書き直す。差し替えた目的地の関数が読む）
 	tankiSaki: { [string]: OiteMugen.Ten },
+	-- 上忍 ID から引く、単騎の上忍が道を切られ始めた時刻（os.clock。どの出撃メンバーへも歩いて行けない間だけ。#334）
+	tankiKireta: { [string]: number? },
 	-- 出し直した数（出す位置をずらすのに使う）
 	naoshi: number,
 	-- 追う先を次に見直すまでの秒
@@ -203,10 +212,39 @@ local function tojitaMon(stageId: string): { OiteMugen.Ten }
 	return result
 end
 
--- 兵を失って単騎になった上忍 jonin に、いちばん近い出撃メンバーを追わせる（先頭のコメント）。追う先は覚えておき、
--- 差し替えた目的地の関数はそれを返す。ほかの差し替え（プレイヤーの挑発）が掛かっている間は、先だけを覚え直す
-local function ouTanki(c: Shutsugeki, jonin: Jonin.Jonin, members: { OiteMugen.Ten }, mon: { OiteMugen.Ten })
-	local saki = OiteMugen.oisakiOf(jonin.position, members, mon, Config.OiteMugen.MonMae)
+-- 兵を失って単騎になった枠 waku の上忍 jonin に、歩いて行ける出撃メンバーのうちいちばん近い人を追わせる（先頭の
+-- コメント）。追う先は覚えておき、差し替えた目的地の関数はそれを返す。ほかの差し替え（プレイヤーの挑発）が掛かっている
+-- 間は、先だけを覚え直す。落石の岩で道を切られて誰へも行けないまま TankiKireMachi 秒続いたら、退かせる（#334）
+local function ouTanki(
+	c: Shutsugeki,
+	waku: OiteMugen.Waku,
+	jonin: Jonin.Jonin,
+	members: { OiteMugen.Ten },
+	mon: { OiteMugen.Ten }
+)
+	-- 上忍の歩きと同じ決まり（自分の軍を止める落石の岩を越えず、相手の軍の拠点を通り抜けない）で、歩いて行けるか。
+	-- 差し替えの有無より先に見る（追わせ始めた後は、下の isOverridden で毎回戻るので）
+	local todoku: { boolean } = {}
+	for index, member in members do
+		todoku[index] = MichiShohekiService.tsujiru(jonin.position.x, jonin.position.z, member.x, member.z, jonin.gun)
+	end
+	local kouho, kireta = OiteMugen.tankiKouhoOf(members, todoku)
+	local now = os.clock()
+	local hajime = OiteMugen.kireHajimeOf(c.tankiKireta[jonin.id], kireta, now)
+	c.tankiKireta[jonin.id] = hajime
+	if OiteMugen.tankiShirizokuKa(hajime, now, Config.OiteMugen.TankiKireMachi) then
+		-- とどまらせずに退かせる。将は幻として消し（撃破の札・歓声・撃破数は出ない）、枠は下の JoninService.defeated の
+		-- 処理で、待ち（AkiMachi）の後に空く（shirizokaseru と同じ退かせ方）
+		nokosu(c, "TankiShirizoku", waku.butai)
+		if JoninService.kesu(jonin.id) then
+			GundanService.haisoSaseru(waku.butai)
+			print(
+				`[OiteMugen] {waku.butai}（{waku.jonin}）は、単騎で落石の岩に道を切られたので退いた`
+			)
+		end
+		return
+	end
+	local saki = OiteMugen.oisakiOf(jonin.position, kouho, mon, Config.OiteMugen.MonMae)
 	if saki then
 		c.tankiSaki[jonin.id] = saki
 	end
@@ -239,7 +277,7 @@ local function ou(
 	if not butai or jonin.butai ~= waku.butai then
 		-- 兵を失って単騎になった上忍（率いる部隊が消えた）
 		if Config.OiteMugen.TankiOu and not butai and jonin.butai == nil then
-			ouTanki(c, jonin, members, mon)
+			ouTanki(c, waku, jonin, members, mon)
 		end
 		return
 	end
@@ -338,6 +376,7 @@ local function dasu(c: Shutsugeki, waku: OiteMugen.Waku): boolean
 	c.dashita[waku.butai] = true
 	c.hazushita[waku.butai] = nil
 	c.tankiSaki[waku.jonin] = nil
+	c.tankiKireta[waku.jonin] = nil
 	nokosu(c, if machi then "Dasu" else "Dashinaoshi", waku.butai)
 	print(
 		`[OiteMugen] {waku.butai}（{waku.jonin}）を {c.teigi.kyoten} から出した（{c.state.kaisu + 1} 回目）`
@@ -456,8 +495,9 @@ local function registerDebugCommands()
 			.. "切り替えの上忍が撃破されたか kirikae・出撃する拠点が枠の軍の拠点か kyotenAri・枠ごとの様子 waku（部隊 butai・"
 			.. "上忍 jonin・様子 jotai（Machi まだ出していない・Aki 出し直せる・Deteiru 出ている・Nokori 兵が残っている・"
 			.. "Katazuke 外したばかり）・軍団の状態 gundan・出す兵数 heisu と今の兵数 ima・追わせているか oi と部隊の今の位置 ichi と"
-			.. "追う先 saki・兵を失って単騎で追わせている上忍の位置 tankiIchi と追う先 tankiSaki）・"
-			.. "記録 kiroku（出撃からの秒 at・出来事 dekigoto・ID）",
+			.. "追う先 saki・兵を失って単騎で追わせている上忍の位置 tankiIchi と追う先 tankiSaki・単騎の上忍が落石の岩で"
+			.. "道を切られて誰へも行けなくなってからの秒 tankiKire（切られていなければ無い。TankiKireMachi 秒で退く。#334））・"
+			.. "記録 kiroku（出撃からの秒 at・出来事 dekigoto・ID。単騎で道を切られて退いたら TankiShirizoku の後に Shirizoku）",
 		function()
 			local c = current
 			if not c then
@@ -473,6 +513,7 @@ local function registerDebugCommands()
 				local saki = HoshinService.overrideIchiOf(item.butai)
 				local jonin = JoninService.get(item.jonin)
 				local tankiSaki = c.tankiSaki[item.jonin]
+				local tankiKireta = c.tankiKireta[item.jonin]
 				table.insert(waku, {
 					butai = item.butai,
 					jonin = item.jonin,
@@ -486,6 +527,7 @@ local function registerDebugCommands()
 					saki = if saki then { maru(saki.x), maru(saki.z) } else nil,
 					tankiIchi = if tankiSaki and jonin then { maru(jonin.position.x), maru(jonin.position.z) } else nil,
 					tankiSaki = if tankiSaki then { maru(tankiSaki.x), maru(tankiSaki.z) } else nil,
+					tankiKire = if tankiKireta then maru(os.clock() - tankiKireta) else nil,
 				})
 			end
 			return HttpService:JSONEncode({
@@ -505,6 +547,7 @@ local function registerDebugCommands()
 				kirikae = jokyo.kirikae,
 				kyotenAri = jokyo.kyotenAri,
 				mumeiMax = Config.OiteMugen.MumeiMax,
+				tankiKireMachi = Config.OiteMugen.TankiKireMachi,
 				waku = waku,
 				kiroku = c.kiroku,
 			})
@@ -550,6 +593,7 @@ function OiteMugenService.start()
 			hazushita = {},
 			fumei = {},
 			tankiSaki = {},
+			tankiKireta = {},
 			naoshi = 0,
 			oiNokori = Config.OiteMugen.OiKankaku,
 			kiroku = {},
@@ -582,7 +626,8 @@ function OiteMugenService.start()
 				c.dashita[waku.butai] = nil
 				c.hazushita[waku.butai] = os.clock()
 				c.tankiSaki[waku.jonin] = nil
-				-- 同じ人物の別の出会いが出て退いた（shirizokaseru が幻として消した）なら Shirizoku
+				c.tankiKireta[waku.jonin] = nil
+				-- 同じ人物の別の出会いが出て退いた・単騎で道を切られて退いた（幻として消した）なら Shirizoku
 				nokosu(c, if JoninService.isKieta(id) then "Shirizoku" else "Gekiha", waku.butai)
 			end
 		end

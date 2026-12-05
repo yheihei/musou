@@ -30,6 +30,14 @@
 -- - いちばん近い出撃メンバーの今の位置。閉じた門の壁（区画を東西に端から端まで仕切る）を挟まないメンバーを先に選ぶ
 -- - 全員が閉じた門の壁の向こうなら、いちばん近いメンバーへ向かう途中の、最初の閉じた門の手前（MonMae）で待つ
 --   （データの上で閉じた門を抜けない。門が開いたら追う）
+--
+-- 道を切られた単騎の追手（tankiKouhoOf・kireHajimeOf・tankiShirizokuKa。#334 の PM判断 2026-12-05 13:20 の dec ask a）
+-- - 兵を失って単騎になった追手の将は、上忍の歩きの決まり（自分の軍を止める落石の岩を越えず、相手の軍の拠点を通り抜けない）で
+--   歩く。落石の岩で道を切られ、回り道の途中の拠点が相手の軍だと、どの出撃メンバーへも行けずにその場にとどまり、生きている
+--   間は枠を空けないので、次の出撃が止まる
+-- - 追う相手は、歩いて行ける出撃メンバーから選ぶ（岩の向こうの近い人でなく、行ける人）。誰へも行けないまま TankiKireMachi 秒
+--   続いたら退かせる（将は幻として消え、枠が空いて、次の番でまた出撃する拠点から出る）
+-- - 部隊を率いる追手には使わない（部隊のデータは相手の軍の拠点の中も通るので、岩を回って来る。今までどおり）
 
 local Characters = require("./Characters")
 local Config = require("./Config")
@@ -381,6 +389,37 @@ function OiteMugen.oisakiOf(ichi: Ten, members: { Ten }, tojitaMon: { Ten }, mon
 	return { x = mon.x, z = mon.z + (if ichi.z > mon.z then monMae else -monMae) }
 end
 
+-- 単騎の追手が追う相手の候補と、道を切られたか（先頭のコメントの「道を切られた単騎の追手」）。members は倒れていない
+-- 出撃メンバーの位置、todoku は同じ並びで、その人へ上忍の歩きの決まりで歩いて行けるか（MichiShohekiService.tsujiru。
+-- 落石の岩が無ければ全員 true）。行ける人がいれば、その人たちだけを候補にする。メンバーがいるのに誰へも行けなければ、
+-- 候補は全員のまま（今までの追う先）で、切られた（true）。メンバーがいなければ切られていない
+function OiteMugen.tankiKouhoOf(members: { Ten }, todoku: { boolean }): ({ Ten }, boolean)
+	local kouho: { Ten } = {}
+	for index, member in members do
+		if todoku[index] then
+			table.insert(kouho, member)
+		end
+	end
+	if #kouho > 0 then
+		return kouho, false
+	end
+	return members, #members > 0
+end
+
+-- 単騎の追手が道を切られ始めた時刻。切られていなければ nil、切られていれば前の時刻 mae（無ければ今 now）
+function OiteMugen.kireHajimeOf(mae: number?, kireta: boolean, now: number): number?
+	if not kireta then
+		return nil
+	end
+	return mae or now
+end
+
+-- 道を切られた単騎の追手を退かせるか。切られ始めた時刻 hajime（切られていなければ nil）から machi 秒（OiteMugen 節の
+-- TankiKireMachi）以上、切られたままなら true
+function OiteMugen.tankiShirizokuKa(hajime: number?, now: number, machi: number): boolean
+	return hajime ~= nil and now - hajime >= machi
+end
+
 -- 追う先を書き直すか。前に書いた先 mae が無いか、新しい先 saki が mae から naoshi 以上離れていれば true
 function OiteMugen.naosuKa(mae: Ten?, saki: Ten, naoshi: number): boolean
 	if not mae then
@@ -418,6 +457,9 @@ function OiteMugen.check(settei: Settei?): { string }
 			problems,
 			"追う先を見直す間隔と門の手前の距離は正の数、書き直す距離は 0 以上"
 		)
+	end
+	if p.TankiKireMachi < 0 then
+		table.insert(problems, "道を切られた単騎の追手を退かせるまでの秒は 0 以上")
 	end
 	local stageIds = {}
 	for stageId in Dankai.definitions do

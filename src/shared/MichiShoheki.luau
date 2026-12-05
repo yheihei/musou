@@ -33,6 +33,8 @@
 --   （encodeHairenai・decodeHairenai。#124 の PM判断 2026-10-27 の暫定 C）
 -- - route で、部隊のデータの道筋（経由点と目的地）を、範囲の中だけを通る道筋に直す。落石の岩の並びを渡すと、岩にかかる
 --   区間を迂回路に替える（#334。目的地を差し替えた部隊。迂回路が無ければ今までの道筋のまま）
+-- - nextPointUkai で、岩を迂回する歩きの次の点を返す（#334。付いてくる人物と同行する首領）。今までの次の点を基にして、
+--   行き先までの今までの道筋（route と同じ見方）が落石の岩の並びにかかり、迂回路があるときだけ、迂回路の次の点に替える
 -- - aruku で、個体として出ていない上忍のデータの位置を、個体と同じ nextPoint をたどって歩かせる（範囲の外を横切らず、
 --   落石の岩の並び（Fusagi）の手前で止まる。#129 の PM判断 2026-10-21 22:20）
 --
@@ -2019,28 +2021,23 @@ function MichiShoheki.iwaKoeru(hani: TsukoHani?, ax: number, az: number, bx: num
 	return false
 end
 
--- 部隊のデータの道筋（points の順にたどる）を、(fx, fz) から範囲の中だけを通る道筋に直す。範囲の外の点は中へ寄せ、
--- まっすぐ行けない区間には、道のりの短い道の口を挟む（まっすぐ行ける口は飛ばす）。返す道筋は (fx, fz) を含まない。
--- 決まり kisei に落石の岩の並びがあれば（#334。目的地を差し替えた部隊が、落とされた岩の手前で止まり続けないように）、
--- 今までの道筋が岩の並びにかかる区間だけ、岩の並びを除いた迂回路（上忍の歩きと同じ図。michisujiOf）に替える。迂回路が
--- 無ければ今までの道筋のまま（岩の手前で止まる）。岩にかからない区間と、kisei を渡さないか岩の並びが空のときは、
--- 今までと同じ値を返す
-function MichiShoheki.route(
+-- 道筋の 1 区間。範囲の中の点 (sx, sz) から範囲の中の点 (tx, tz) までの間に挟む点の並び（両端は含まない）と、岩の並びを
+-- 除いた迂回路に替えたか。まっすぐ行けない区間には、道のりの短い道の口を挟む（まっすぐ行ける口は飛ばす）。図 gurafu
+-- （岩の並び）を渡すと、その道筋（始まり → 挟んだ口 → 行き先の全部）が岩の並びにかかるときだけ、岩の並びを除いた迂回路
+-- （上忍の歩きと同じ図。michisujiOf）に替える。かからないか迂回路が無ければ、今までの道筋のまま（替えたかは false）。
+-- route（部隊のデータ）と nextPointUkai（付いてくる人物の歩き）が同じ見方で使う（#334）
+local function kukanOf(
 	hani: TsukoHani,
-	fx: number,
-	fz: number,
-	points: { Point },
-	fuchi: number?,
-	kisei: Kisei?
-): { Point }
-	local f = fuchi or 0
-	local gurafu = gurafuOfKisei(hani, kisei, f)
+	sx: number,
+	sz: number,
+	tx: number,
+	tz: number,
+	f: number,
+	gurafu: Gurafu?,
+	tooranai: { [string]: boolean }?
+): ({ Point }, boolean)
 	local result: { Point } = {}
-	local cx, cz = fx, fz
-	if not MichiShoheki.contains(hani, cx, cz, f) then
-		cx, cz = MichiShoheki.clamp(hani, cx, cz, f)
-		table.insert(result, { x = cx, z = cz })
-	end
+	local cx, cz = sx, sz
 	-- 今の点から narabi（最後が行き先）をたどる道筋を足す。miru でまっすぐ行ける一番先の点まで飛ばす
 	local function tadoru(narabi: { Point }, miru: (ax: number, az: number, bx: number, bz: number) -> boolean)
 		local k = 1
@@ -2065,42 +2062,111 @@ function MichiShoheki.route(
 	local function mieru(ax: number, az: number, bx: number, bz: number): boolean
 		return MichiShoheki.segmentClear(hani, ax, az, bx, bz, f)
 	end
+	if not mieru(cx, cz, tx, tz) then
+		local narabi = kuchiNoNarabi(hani, cx, cz, tx, tz, f)
+		table.insert(narabi, { x = tx, z = tz })
+		tadoru(narabi, mieru)
+	end
+	if not gurafu then
+		return result, false
+	end
+	-- 今までの道筋（sx, sz → 足した口 → 行き先）が岩の並びにかかるか
+	local iwa = gurafu.iwa
+	local kakaru = false
+	local px, pz = sx, sz
+	for _, p in result do
+		kakaru = kakaru or iwaKakaru(iwa, px, pz, p.x, p.z)
+		px, pz = p.x, p.z
+	end
+	kakaru = kakaru or iwaKakaru(iwa, px, pz, tx, tz)
+	local ukai = if kakaru then michisujiOf(hani, gurafu, sx, sz, tx, tz, tooranai) else nil
+	if not ukai then
+		return result, false
+	end
+	table.clear(result)
+	cx, cz = sx, sz
+	local narabi = table.clone(ukai)
+	table.insert(narabi, { x = tx, z = tz })
+	tadoru(narabi, function(ax: number, az: number, bx: number, bz: number): boolean
+		return mieru(ax, az, bx, bz) and not iwaKakaru(iwa, ax, az, bx, bz)
+	end)
+	return result, true
+end
+
+-- 部隊のデータの道筋（points の順にたどる）を、(fx, fz) から範囲の中だけを通る道筋に直す。範囲の外の点は中へ寄せ、
+-- まっすぐ行けない区間には、道のりの短い道の口を挟む（まっすぐ行ける口は飛ばす）。返す道筋は (fx, fz) を含まない。
+-- 決まり kisei に落石の岩の並びがあれば（#334。目的地を差し替えた部隊が、落とされた岩の手前で止まり続けないように）、
+-- 今までの道筋が岩の並びにかかる区間だけ、岩の並びを除いた迂回路（上忍の歩きと同じ図。michisujiOf）に替える。迂回路が
+-- 無ければ今までの道筋のまま（岩の手前で止まる）。岩にかからない区間と、kisei を渡さないか岩の並びが空のときは、
+-- 今までと同じ値を返す（区間ごとの見方は kukanOf）
+function MichiShoheki.route(
+	hani: TsukoHani,
+	fx: number,
+	fz: number,
+	points: { Point },
+	fuchi: number?,
+	kisei: Kisei?
+): { Point }
+	local f = fuchi or 0
+	local gurafu = gurafuOfKisei(hani, kisei, f)
+	local result: { Point } = {}
+	local cx, cz = fx, fz
+	if not MichiShoheki.contains(hani, cx, cz, f) then
+		cx, cz = MichiShoheki.clamp(hani, cx, cz, f)
+		table.insert(result, { x = cx, z = cz })
+	end
 	for _, point in points do
 		local tx, tz = MichiShoheki.clamp(hani, point.x, point.z, f)
-		local sx, sz, mae = cx, cz, #result
-		if not mieru(cx, cz, tx, tz) then
-			local narabi = kuchiNoNarabi(hani, cx, cz, tx, tz, f)
-			table.insert(narabi, { x = tx, z = tz })
-			tadoru(narabi, mieru)
-		end
-		if gurafu and kisei then
-			-- 今までの道筋（sx, sz → 足した口 → 行き先）が岩の並びにかかるか
-			local iwa = gurafu.iwa
-			local kakaru = false
-			local px, pz = sx, sz
-			for index = mae + 1, #result do
-				local p = result[index]
-				kakaru = kakaru or iwaKakaru(iwa, px, pz, p.x, p.z)
-				px, pz = p.x, p.z
-			end
-			kakaru = kakaru or iwaKakaru(iwa, px, pz, tx, tz)
-			local ukai = if kakaru then michisujiOf(hani, gurafu, sx, sz, tx, tz, kisei.tooranai) else nil
-			if ukai then
-				for _ = mae + 1, #result do
-					table.remove(result)
-				end
-				cx, cz = sx, sz
-				local narabi = table.clone(ukai)
-				table.insert(narabi, { x = tx, z = tz })
-				tadoru(narabi, function(ax: number, az: number, bx: number, bz: number): boolean
-					return mieru(ax, az, bx, bz) and not iwaKakaru(iwa, ax, az, bx, bz)
-				end)
-			end
+		local naka = kukanOf(hani, cx, cz, tx, tz, f, gurafu, if kisei then kisei.tooranai else nil)
+		for _, p in naka do
+			table.insert(result, p)
 		end
 		table.insert(result, { x = tx, z = tz })
 		cx, cz = tx, tz
 	end
 	return result
+end
+
+-- 岩を迂回する歩きの次の点（#334。付いてくる人物と同行する首領。落とされた岩の手前で止まり続けないように）。
+-- 今までの次の点（決まりを渡さない nextPoint）を基にして、今の位置から行き先までの今までの道筋の全部（route と同じ見方。
+-- kukanOf）が、決まり kisei の落石の岩の並びにかかり、岩の並びを除いた迂回路があるときだけ、迂回路の次の点（上忍の歩きと
+-- 同じ iwaNextPoint）に替える。岩の並びが無い・道筋が岩にかからない・迂回路が無い・範囲の外から中へ戻る途中のときは、
+-- 今までの次の点と同じ値を返す（岩の無い戦場と、岩にかからない歩きを変えない）。道筋の全部を見るので、迂回の途中で
+-- 今までの道筋へ戻って岩へ引き返すことは無い（今までの道筋が岩にかからなくなった所から先は、今までの歩き）
+function MichiShoheki.nextPointUkai(
+	hani: TsukoHani,
+	fx: number,
+	fz: number,
+	tx: number,
+	tz: number,
+	fuchi: number?,
+	kisei: Kisei?
+): (number, number)
+	local x, z = MichiShoheki.nextPoint(hani, fx, fz, tx, tz, fuchi)
+	local f = fuchi or 0
+	local gurafu = gurafuOfKisei(hani, kisei, f)
+	if not gurafu or not kisei then
+		return x, z
+	end
+	if not MichiShoheki.contains(hani, fx, fz, f) then
+		-- 範囲の外（縁や岩から fuchi の内）から中へ戻る一歩は、今までどおり（nextPoint の寄せ）
+		local cx, cz = MichiShoheki.clamp(hani, fx, fz, f)
+		if distance(fx, fz, cx, cz) >= KUKAN_MIN then
+			return x, z
+		end
+	end
+	local gx, gz = MichiShoheki.clamp(hani, tx, tz, f)
+	local _, kaeta = kukanOf(hani, fx, fz, gx, gz, f, gurafu, kisei.tooranai)
+	if not kaeta then
+		return x, z
+	end
+	return iwaNextPoint(hani, gurafu, fx, fz, gx, gz, f, kisei.tooranai)
+end
+
+-- 落石の岩の並びの鍵（岩の並びの ID と位置を並べた文字列。同じ並びなら同じ鍵、岩が無ければ空）。岩が落ちた・消えたを、
+-- 前の鍵と比べて知るのに使う（#334。岩を迂回する道筋を引き直すきっかけ）
+function MichiShoheki.fusagiKagiOf(fusagi: { Shikaku }): string
+	return fusagiKey(fusagi)
 end
 
 -- 範囲の四角のうち、つながりとして作っていない重なり（近道）。拠点の外で重なる別のつながりの道どうしと、

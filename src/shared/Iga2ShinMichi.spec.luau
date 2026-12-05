@@ -569,3 +569,333 @@ test(
 		expect(Hoshin.reach(akiK, akiT, "Tekigun", "Toride5").Toride7.next).toBe("Toride6")
 	end
 )
+
+--------------------------------------------------------------------------------------------------------------------
+-- 岩の後の単騎の追手と、付いてくる人物・ハヤテの歩き（#334 の PM判断 2026-12-05 13:20 の do 1・do 2）
+--------------------------------------------------------------------------------------------------------------------
+
+test(
+	"岩で道が切れ回り道が無い単騎の追手（五の砦か六の砦が味方軍）は、岩の向こうの出撃メンバーへ歩いて行けず、退いて枠が空く",
+	function()
+		local k = mejirushi.kyoten
+		local iwa = iwaNoNarabi()
+		-- 敵軍の単騎の上忍の歩きの決まり（OiteMugenService が MichiShohekiService.tsujiru に聞くのと同じ。通り抜けない拠点は
+		-- 相手の軍 = 味方軍の拠点）
+		local function yukeru(fx: number, fz: number, tx: number, tz: number, tooranai: { [string]: boolean }): boolean
+			return MichiShoheki.tsujiru(hani, fx, fz, tx, tz, FUCHI, { fusagi = { iwa }, tooranai = tooranai })
+		end
+		-- 単騎の将のいる所（八の砦・抜け道の門をくぐった先の岩の南）と、岩の向こうの出撃メンバー（岩のすぐ北・七の砦）
+		local sho = { { x = k.Toride8.x, z = k.Toride8.z }, { x = -110, z = -240 } }
+		local member = { { x = -114, z = -305 }, { x = k.Toride7.x, z = k.Toride7.z } }
+		for _, s in sho do
+			for _, m in member do
+				-- 五の砦・六の砦のどちらかが味方軍なら、回り道が無い
+				expect(yukeru(s.x, s.z, m.x, m.z, { Toride5 = true })).toBe(false)
+				expect(yukeru(s.x, s.z, m.x, m.z, { Toride6 = true })).toBe(false)
+				expect(yukeru(s.x, s.z, m.x, m.z, { Toride5 = true, Toride6 = true })).toBe(false)
+				-- どちらも敵軍のままなら、回り道がある（退かない。歩いて回る）
+				expect(yukeru(s.x, s.z, m.x, m.z, {})).toBe(true)
+				-- 岩が無ければ、行ける（今までと同じ）
+				expect(MichiShoheki.tsujiru(hani, s.x, s.z, m.x, m.z, FUCHI, nil)).toBe(true)
+				expect(
+					MichiShoheki.tsujiru(
+						hani,
+						s.x,
+						s.z,
+						m.x,
+						m.z,
+						FUCHI,
+						{ fusagi = {}, tooranai = { Toride5 = true } }
+					)
+				).toBe(true)
+			end
+			-- 岩と同じ側のメンバー（八の砦—五の砦の道の上・味方軍の五の砦の中）へは、行ける（退かない）
+			expect(yukeru(s.x, s.z, 60, -100, { Toride5 = true })).toBe(true)
+			expect(yukeru(s.x, s.z, k.Toride5.x, k.Toride5.z, { Toride5 = true })).toBe(true)
+		end
+		-- 判断をたどる: 岩の向こうのメンバーだけ → 切られた → TankiKireMachi 秒で退く → 枠が空いて、次の番で同じ枠が出る
+		local shoIchi = sho[2]
+		local members = { member[2] }
+		local todoku = { yukeru(shoIchi.x, shoIchi.z, members[1].x, members[1].z, { Toride5 = true }) }
+		local _, kireta = OiteMugen.tankiKouhoOf(members, todoku)
+		expect(kireta).toBe(true)
+		local machi = Config.OiteMugen.TankiKireMachi
+		local hajime = OiteMugen.kireHajimeOf(nil, kireta, 10)
+		expect(OiteMugen.tankiShirizokuKa(hajime, 10, machi)).toBe(false)
+		expect(OiteMugen.tankiShirizokuKa(hajime, 10 + machi, machi)).toBe(true)
+		local teigi = OiteMugen.teigiOf("Iga2Shin") :: Dankai.OiteMugen
+		local hyo = OiteMugen.wakuOf("Iga2Shin") :: OiteMugen.WakuHyo
+		local state = OiteMugen.new()
+		OiteMugen.hajimeru(state)
+		local function erabu(waku: { [string]: OiteMugen.WakuJotai }): OiteMugen.Handan
+			return OiteMugen.erabu(
+				teigi,
+				hyo,
+				state,
+				{ sentoChu = true, kyotenAri = true, kirikae = false, waku = waku, ikiteru = {} }
+			)
+		end
+		-- とどまっている間（直す前）は、名の無い上忍の上限に届いて次の追手が出ない
+		expect(erabu({ TekiMugen1 = "Deteiru", TekiMugen2 = "Deteiru" }).miokuri).toBe("Jogen")
+		-- 退いた後は枠が空き、同じ枠が出る
+		local dasu = erabu({ TekiMugen1 = "Aki", TekiMugen2 = "Deteiru" }).dasu :: OiteMugen.Waku
+		expect(dasu.butai).toBe("TekiMugen1")
+		-- 同じ側にも行けるメンバーがいれば、その人を追う（切られていない）
+		local futari = { member[2], { x = 60, z = -100 } }
+		local kouho, kire = OiteMugen.tankiKouhoOf(futari, {
+			yukeru(shoIchi.x, shoIchi.z, futari[1].x, futari[1].z, { Toride5 = true }),
+			yukeru(shoIchi.x, shoIchi.z, futari[2].x, futari[2].z, { Toride5 = true }),
+		})
+		expect(kire).toBe(false)
+		expect(kouho).toEqual({ futari[2] })
+	end
+)
+
+test(
+	"部隊を率いる追手は、五の砦・六の砦が味方軍でも今のまま岩を回る（部隊の道筋は通り抜けない拠点を見ない。退かない）",
+	function()
+		local k = mejirushi.kyoten
+		local iwa = iwaNoNarabi()
+		local saki = { { x = k.Toride7.x, z = k.Toride7.z } }
+		-- OiteMugenService → HoshinService.overridePosition → ButaiService.setMokutekichi の ukai が渡す決まり（岩の並びだけ）
+		local kisei: MichiShoheki.Kisei = { fusagi = { iwa } }
+		for _, s in { { x = k.Toride8.x, z = k.Toride8.z }, { x = -110, z = -240 } } do
+			local michi = MichiShoheki.route(hani, s.x, s.z, saki, 0, kisei)
+			expect(tooru(s.x, s.z, michi, "Toride5")).toBe(true)
+			expect(tooru(s.x, s.z, michi, "Toride6")).toBe(true)
+			expect(michi[#michi]).toEqual(saki[1])
+			local px, pz = s.x, s.z
+			for _, point in michi do
+				expect(MichiShoheki.iwaKakaru(hani, px, pz, point.x, point.z, kisei)).toBe(false)
+				px, pz = point.x, point.z
+			end
+			-- 同じ所の単騎の将は、五の砦が味方軍だと歩いて行けない（上の検査）。部隊は行ける
+			expect(MichiShoheki.tsujiru(hani, s.x, s.z, saki[1].x, saki[1].z, FUCHI, {
+				fusagi = { iwa },
+				tooranai = { Toride5 = true },
+			})).toBe(false)
+		end
+	end
+)
+
+-- 付いてくる人物の歩きの模擬。次の点（tsugi）へ 1 回に ippo ずつ歩き、落石の岩の並びは体を止める。着いたか・止まった回数の
+-- 最大・岩の線を越えたか・通った点を返す
+local function arukuMogi(
+	tsugi: (x: number, z: number) -> (number, number),
+	kisei: MichiShoheki.Kisei?,
+	sx: number,
+	sz: number,
+	gx: number,
+	gz: number,
+	ippo: number
+): (boolean, number, boolean, { MichiShoheki.Point })
+	local x, z = sx, sz
+	local tomari, tomariMax, koeta = 0, 0, false
+	local ato: { MichiShoheki.Point } = {}
+	for _ = 1, 1200 do
+		if math.sqrt((gx - x) ^ 2 + (gz - z) ^ 2) <= Config.Tsuiju.Tochaku then
+			return true, tomariMax, koeta, ato
+		end
+		local nx, nz = tsugi(x, z)
+		local kyori = math.sqrt((nx - x) ^ 2 + (nz - z) ^ 2)
+		local tx, tz = x, z
+		if kyori > 1e-6 then
+			local susumu = math.min(ippo, kyori)
+			tx, tz = x + (nx - x) / kyori * susumu, z + (nz - z) / kyori * susumu
+		end
+		if MichiShoheki.iwaKakaru(hani, x, z, tx, tz, kisei) then
+			tx, tz = x, z
+		end
+		koeta = koeta or MichiShoheki.iwaKoeru(hani, x, z, tx, tz, kisei)
+		if tx == x and tz == z then
+			tomari += 1
+			tomariMax = math.max(tomariMax, tomari)
+			if tomari > 20 then
+				return false, tomariMax, koeta, ato
+			end
+		else
+			tomari = 0
+		end
+		x, z = tx, tz
+		table.insert(ato, { x = x, z = z })
+	end
+	return false, tomariMax, koeta, ato
+end
+
+test(
+	"岩の後、付いてくる人物の次の点が岩を避ける。八の砦の西寄り（五の砦—八の砦の道の x 205 より西）と抜け道の岩の南から七の砦へ歩いて、止まらずに着く",
+	function()
+		local k = mejirushi.kyoten
+		local kisei: MichiShoheki.Kisei = { fusagi = { iwaNoNarabi() } }
+		local gx, gz = k.Toride7.x, k.Toride7.z
+		local function mae(x: number, z: number): (number, number)
+			return MichiShoheki.nextPoint(hani, x, z, gx, gz, FUCHI)
+		end
+		local function ato(x: number, z: number): (number, number)
+			return MichiShoheki.nextPointUkai(hani, x, z, gx, gz, FUCHI, kisei)
+		end
+		-- 道の上（x 60・0・200）・八の砦・抜け道の門の手前・門をくぐった先・岩のすぐ南
+		local hajime = {
+			{ x = 60, z = -100 },
+			{ x = 0, z = -100 },
+			{ x = 200, z = -100 },
+			{ x = k.Toride8.x, z = k.Toride8.z },
+			{ x = -110, z = -172 },
+			{ x = -110, z = -240 },
+			{ x = -112, z = -272 },
+		}
+		for _, s in hajime do
+			for _, ippo in { 3, 8 } do
+				-- 直す前の歩き（岩を見ない次の点）は、抜け道を選んで岩の南で止まる
+				local maeTsuita = arukuMogi(mae, kisei, s.x, s.z, gx, gz, ippo)
+				expect(maeTsuita).toBe(false)
+				-- 直した歩きは、止まらずに着き、岩の線を越えず、五の砦と六の砦を回る
+				local tsuita, tomari, koeta, michi = arukuMogi(ato, kisei, s.x, s.z, gx, gz, ippo)
+				if not tsuita or tomari > 0 or koeta then
+					error(
+						`({s.x}, {s.z}) から七の砦へ歩けない（着いた {tostring(tsuita)}、止まった {tomari}、岩を越えた {tostring(
+							koeta
+						)}）`
+					)
+				end
+				expect(tooru(s.x, s.z, michi, "Toride5")).toBe(true)
+				expect(tooru(s.x, s.z, michi, "Toride6")).toBe(true)
+				for _, point in michi do
+					expect(MichiShoheki.contains(hani, point.x, point.z, 0)).toBe(true)
+				end
+			end
+		end
+		-- 道の上（x 60）からの最初の一歩: 直す前は西（抜け道）へ、直した後は東（五の砦）へ
+		local mx = mae(60, -100)
+		local ax = ato(60, -100)
+		expect(mx < 60).toBe(true)
+		expect(ax > 60).toBe(true)
+		-- 七の砦の側から八の砦へ（岩の北から南へ）と、八の砦から九の砦へも、止まらずに着く
+		for _, pair in { { "Toride7", "Toride8" }, { "Toride8", "Toride9" } } do
+			local a, b = k[pair[1]], k[pair[2]]
+			local tsuita, tomari, koeta = arukuMogi(function(x: number, z: number): (number, number)
+				return MichiShoheki.nextPointUkai(hani, x, z, b.x, b.z, FUCHI, kisei)
+			end, kisei, a.x, a.z, b.x, b.z, 3)
+			expect(tsuita).toBe(true)
+			expect(tomari).toBe(0)
+			expect(koeta).toBe(false)
+		end
+		-- 同行する首領のとどまる範囲の中心も、同じ次の点を歩く速さでたどって着く（Tsuiju.susumuIchiOf。0.25 秒ごと）
+		local ima: Tsuiju.Point = { x = k.Toride8.x, z = k.Toride8.z }
+		local tsuita = false
+		for _ = 1, 600 do
+			if math.sqrt((gx - ima.x) ^ 2 + (gz - ima.z) ^ 2) <= Config.Tsuiju.Tochaku then
+				tsuita = true
+				break
+			end
+			local nx, nz = ato(ima.x, ima.z)
+			local tsugi = Tsuiju.susumuIchiOf(ima, { x = nx, z = nz }, 16, 0.25)
+			expect(MichiShoheki.iwaKakaru(hani, ima.x, ima.z, tsugi.x, tsugi.z, kisei)).toBe(false)
+			ima = tsugi
+		end
+		expect(tsuita).toBe(true)
+		-- 付いてくる人物の部隊とハヤテの直属の部隊の道筋（ButaiService.setMokutekichi の ukai。追手と同じ口）も、道の上から回る
+		local michi = MichiShoheki.route(hani, 60, -100, { { x = gx, z = gz } }, 0, kisei)
+		expect(tooru(60, -100, michi, "Toride5")).toBe(true)
+		expect(tooru(60, -100, michi, "Toride6")).toBe(true)
+		expect(tooru(60, -100, MichiShoheki.route(hani, 60, -100, { { x = gx, z = gz } }, 0), "Toride5")).toBe(false)
+	end
+)
+
+test(
+	"岩が無い時と、道筋が岩にかからない時は、岩を迂回する歩きの次の点は前と同じ（門が開くまでの歩きと、五の砦 → 六の砦 → 七の砦の歩きを変えない）",
+	function()
+		local k = mejirushi.kyoten
+		local kisei: MichiShoheki.Kisei = { fusagi = { iwaNoNarabi() } }
+		local ids: { string } = {}
+		for id in k do
+			table.insert(ids, id)
+		end
+		table.sort(ids)
+		-- 始まりの点: 拠点の中心と、範囲の中の格子の点
+		local hajime: { MichiShoheki.Point } = {}
+		for _, id in ids do
+			table.insert(hajime, { x = k[id].x, z = k[id].z })
+		end
+		for x = -300, 300, 30 do
+			for z = -960, 600, 30 do
+				if MichiShoheki.contains(hani, x, z, 0) then
+					table.insert(hajime, { x = x, z = z })
+				end
+			end
+		end
+		expect(#hajime > 200).toBe(true)
+		local function onaji(a: { MichiShoheki.Point }, b: { MichiShoheki.Point }): boolean
+			if #a ~= #b then
+				return false
+			end
+			for index, point in a do
+				if point.x ~= b[index].x or point.z ~= b[index].z then
+					return false
+				end
+			end
+			return true
+		end
+		local kawatta, kawaranai = 0, 0
+		for _, s in hajime do
+			for _, id in ids do
+				local g = k[id]
+				local mx, mz = MichiShoheki.nextPoint(hani, s.x, s.z, g.x, g.z, FUCHI)
+				-- 岩が無い（決まりを渡さない・岩の並びが空）: いつも前と同じ
+				local nx, nz = MichiShoheki.nextPointUkai(hani, s.x, s.z, g.x, g.z, FUCHI, nil)
+				local ex, ez = MichiShoheki.nextPointUkai(hani, s.x, s.z, g.x, g.z, FUCHI, { fusagi = {} })
+				if nx ~= mx or nz ~= mz or ex ~= mx or ez ~= mz then
+					error(`岩が無いのに ({s.x}, {s.z}) → {id} の次の点が変わった`)
+				end
+				-- 岩がある: 変わるのは、今までの道筋（部隊の道筋と同じ見方）が岩にかかって迂回路に替わる所だけ
+				local ax, az = MichiShoheki.nextPointUkai(hani, s.x, s.z, g.x, g.z, FUCHI, kisei)
+				local saki = { { x = g.x, z = g.z } }
+				local kaeta = MichiShoheki.contains(hani, s.x, s.z, FUCHI)
+					and not onaji(
+						MichiShoheki.route(hani, s.x, s.z, saki, FUCHI, kisei),
+						MichiShoheki.route(hani, s.x, s.z, saki, FUCHI)
+					)
+				if not kaeta then
+					if ax ~= mx or az ~= mz then
+						error(
+							`道筋が岩にかからないのに ({s.x}, {s.z}) → {id} の次の点が変わった`
+						)
+					end
+					kawaranai += 1
+				elseif ax ~= mx or az ~= mz then
+					kawatta += 1
+				end
+			end
+		end
+		-- 変わる組は一部（八の砦の側 ↔ 七の砦から先）で、大半は変わらない
+		expect(kawatta > 0).toBe(true)
+		expect(kawaranai > kawatta * 5).toBe(true)
+		-- 味方の進む道（五の砦 → 六の砦 → 七の砦、四の砦 → 五の砦、五の砦 ↔ 八の砦）は、岩があっても歩きの全部が前と同じ
+		for _, pair in
+			{
+				{ "Toride5", "Toride6" },
+				{ "Toride6", "Toride7" },
+				{ "Toride5", "Toride7" },
+				{ "Toride4", "Toride5" },
+				{ "Toride5", "Toride8" },
+				{ "Toride8", "Toride5" },
+				{ "MikataKyoten", "Toride7" },
+			}
+		do
+			local a, b = k[pair[1]], k[pair[2]]
+			local tsuitaMae, _, _, michiMae = arukuMogi(function(x: number, z: number): (number, number)
+				return MichiShoheki.nextPoint(hani, x, z, b.x, b.z, FUCHI)
+			end, kisei, a.x, a.z, b.x, b.z, 3)
+			local tsuitaAto, _, _, michiAto = arukuMogi(function(x: number, z: number): (number, number)
+				return MichiShoheki.nextPointUkai(hani, x, z, b.x, b.z, FUCHI, kisei)
+			end, kisei, a.x, a.z, b.x, b.z, 3)
+			expect(tsuitaMae).toBe(true)
+			expect(tsuitaAto).toBe(true)
+			expect(onaji(michiMae, michiAto)).toBe(true)
+		end
+		-- 岩の並びの鍵: 岩が無ければ空、同じ並びなら同じ鍵（岩が落ちた・消えたを知って道筋を引き直すきっかけ）
+		expect(MichiShoheki.fusagiKagiOf({})).toBe("")
+		expect(MichiShoheki.fusagiKagiOf({ iwaNoNarabi() })).toBe(MichiShoheki.fusagiKagiOf({ iwaNoNarabi() }))
+		expect(MichiShoheki.fusagiKagiOf({ iwaNoNarabi() }) ~= "").toBe(true)
+	end
+)
