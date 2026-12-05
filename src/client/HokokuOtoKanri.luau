@@ -28,6 +28,13 @@
 -- - 危機の札（「{名前}が危ない！ 救援を」）を出すたびに、悪報の太鼓を鳴らす（kiki。#236 の PM判断 2026-12-02「危機の札が
 --   出たら鳴らす」）。秘計の発動の音・撃破の音・ほかの良報と悪報の間隔の中でも鳴らす。確認用に、札で鳴らした回数を
 --   Attribute の KikiKaisu に書く
+-- - 士気の知らせ（「味方の士気が上昇！」「敵の士気が上昇！」。Remotes.NotifyShiki）の札を出すたびに、種類と士気を上げた軍を
+--   判断へ渡す（shiki。#355）。上げた軍がプレイヤーの軍なら良報の歓声（場面 Ryoho。素材が無い間は法螺貝）、相手の軍なら
+--   悪報の太鼓。上がっていない時は中立で鳴らさない。良し悪しは HokokuOto の表 KEI で決め、ここでは決めない。間隔と
+--   鳴らせない間は、上忍の軍団の知らせと同じに見る。確認用に、鳴らした回数を Attribute の ShikiKaisu に書き、
+--   HokokuKiroku に「Shiki.Josho Ryoho Narasu Kanki」の形の行を残す
+-- - 目標の指示の音（Mokuhyo.OTO）は呼ぶ側が鳴らし、鳴らしたことだけをここに知らせる（mokuhyo。#355）。秘計の発動の音と
+--   違って間隔を取らないので、この後の良報と悪報は消えない。HokokuKiroku に Mokuhyo.Oto の行を残す
 -- - プレイヤーにとっての良報（敵将の最終撃破・自分の軍の拠点の制圧・上忍の軍団の知らせの良報）を鳴らすと決めたら、報告の歓声の
 --   場面（HokokuOto の kanki）で KankiKanri に祝賀・良報の短い歓声を頼む（#138 の PM判断 2026-10-30）。歓声の素材が無い間と
 --   読み込めていない間は、今までどおり法螺貝と専用の金属音を鳴らす。歓声を鳴らした（まとめた）ら、判断の行の音は Kanki
@@ -57,6 +64,7 @@ local osaetaKaisu = 0
 local shoGekihaKaisu = 0
 local seiatsuAizuKaisu = 0
 local kikiKaisu = 0
+local shikiKaisu = 0
 local kiroku: { string } = {}
 local started = false
 -- 最終撃破の専用の音を鳴らす Sound（初めて鳴らすときに作る）
@@ -103,11 +111,11 @@ local function playUchitori()
 	end
 end
 
--- 報告を判断して、鳴らすと決めたら鳴らす。中立（系統の無い報告）は記録しない
-local function handan(dedokoro: string, hokoku: HokokuOto.Hokoku, kanou: boolean)
+-- 報告を判断して、鳴らすと決めたら鳴らす。中立（系統の無い報告）は記録しない。判断の結果を返す
+local function handan(dedokoro: string, hokoku: HokokuOto.Hokoku, kanou: boolean): HokokuOto.Kekka
 	local oto, kekka = HokokuOto.handan(state, hokoku, os.clock(), kanou)
 	if kekka == "Chuuritsu" then
-		return
+		return kekka
 	end
 	if oto then
 		local kanki = hokoku.kanki
@@ -125,6 +133,7 @@ local function handan(dedokoro: string, hokoku: HokokuOto.Hokoku, kanou: boolean
 		script:SetAttribute("OsaetaKaisu", osaetaKaisu)
 	end
 	kaku(dedokoro, hokoku.kei or "-", kekka, oto or "-")
+	return kekka
 end
 
 -- 敵の将（上忍と首領）が倒された合図が届いた。いかなるときも、歓声を頭から鳴らす（歓声の素材が無い間と読み込めていない
@@ -140,7 +149,7 @@ function HokokuOtoKanri.shoGekiha()
 	shoGekihaKaisu += 1
 	script:SetAttribute("NarashitaKaisu", narashitaKaisu)
 	script:SetAttribute("ShoGekihaKaisu", shoGekihaKaisu)
-	kaku("Sho.Gekiha", "Ryoho", kekka, oto)
+	kaku("Sho.Gekiha", HokokuOto.KEI.Itsumo.Gekiha, kekka, oto)
 end
 
 -- 自分の軍が拠点を制圧した合図が届いた。いかなるときも、制圧の音を鳴らす（歓声の素材があれば制圧の場面の歓声を頭から。
@@ -156,7 +165,7 @@ function HokokuOtoKanri.seiatsu()
 	seiatsuAizuKaisu += 1
 	script:SetAttribute("NarashitaKaisu", narashitaKaisu)
 	script:SetAttribute("SeiatsuAizuKaisu", seiatsuAizuKaisu)
-	kaku("Kyoten.Seiatsu", "Ryoho", kekka, oto)
+	kaku("Kyoten.Seiatsu", HokokuOto.KEI.Itsumo.Seiatsu, kekka, oto)
 end
 
 -- 危機の札（「{名前}が危ない！ 救援を」。守る人物の瀕死と、味方軍の拠点の危機の案内）を出した。いかなるときも、悪報の
@@ -169,7 +178,7 @@ function HokokuOtoKanri.kiki()
 	kikiKaisu += 1
 	script:SetAttribute("NarashitaKaisu", narashitaKaisu)
 	script:SetAttribute("KikiKaisu", kikiKaisu)
-	kaku("Fuda.Kiki", "Akuho", kekka, oto)
+	kaku("Fuda.Kiki", HokokuOto.KEI.Itsumo.Kiki, kekka, oto)
 end
 
 -- 上忍の軍団の知らせ（種類 kind、上忍の軍 gun と表示名 name）が届いた。kanou は今鳴らせるか
@@ -186,10 +195,26 @@ function HokokuOtoKanri.kyoten(before: unknown, after: unknown, kanou: boolean)
 	end
 end
 
+-- 士気の知らせ（種類 kind、士気を上げた軍 gun）の札を出した（#355）。kanou は今鳴らせるか。上がった時だけ、上げた軍が
+-- プレイヤーの軍なら良報（歓声）、相手の軍なら悪報（太鼓）。上がっていない時は中立で、何も鳴らさず記録もしない
+function HokokuOtoKanri.shiki(kind: string, gun: string, kanou: boolean)
+	if handan(`Shiki.{kind}`, HokokuOto.shikiOf(kind, gun, PLAYER_GUN), kanou) == "Narasu" then
+		shikiKaisu += 1
+		script:SetAttribute("ShikiKaisu", shikiKaisu)
+	end
+end
+
 -- 秘計の発動の音（HikeiHatsudo）を鳴らした（鳴らすのは呼ぶ側）。少しの間、良報と悪報の音を重ねない
 function HokokuOtoKanri.hikeiHatsudo()
 	HokokuOto.hikeiHatsudo(state, os.clock())
 	kaku("Hikei.Hatsudo", "-", "Hatsudo", "HikeiHatsudo")
+end
+
+-- 目標の指示の音 oto（Mokuhyo.OTO）を鳴らした（鳴らすのは呼ぶ側）。中立なので間隔を取らず、判断の行だけを残す（#355。
+-- この後の良報と悪報は消さない）
+function HokokuOtoKanri.mokuhyo(oto: string)
+	HokokuOto.mokuhyo(state, os.clock())
+	kaku("Mokuhyo.Oto", "-", "Mokuhyo", oto)
 end
 
 function HokokuOtoKanri.start()

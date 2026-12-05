@@ -12,7 +12,9 @@
 -- 鳴らさない。撃破したプレイヤーの台詞はサーバーの UchitoriService が戦闘中の台詞で出す）
 -- 途中で着いた将の鼓舞の士気の知らせ（Remotes.NotifyShiki。「敵の士気が上昇！」。#184 の PM判断追記 2026-11-10）も、同じ並びに
 -- 同じ枠と秒数で、士気を上げた軍の色の帯を付けて見出しだけで出す（文は ReplicatedStorage.Shared.ShikiNotice。到着の台詞の
--- 順番待ちとは別の場所）。確認用に、List の Attribute に出した回数（ShikiShiraseKaisu）と最後の文（SaigoShikiShirase）を書く
+-- 順番待ちとは別の場所）。確認用に、List の Attribute に出した回数（ShikiShiraseKaisu）と最後の文（SaigoShikiShirase）を書く。
+-- 札と同じ時に、種類と士気を上げた軍を HokokuOtoKanri.shiki へ渡す（#355。上げた軍が味方なら歓声、敵なら太鼓。良し悪しは
+-- HokokuOto の表が決める）
 -- 味方軍の前線の拠点の危機の案内（#134 の PM判断 2026-11-15 11:45。「竹林が危ない！ 救援を」）も、同じ並びに同じ枠と秒数で、
 -- 自分の軍の色の帯を付けて見出しだけで出す（危機の知らせ。文は ReplicatedStorage.Shared.KyotenKiki）。サーバーの
 -- KyotenKikiService が拠点の Configuration の Attribute（KyotenKiki.ATTRIBUTE）に書く連番の変化を見る（拠点の制圧の知らせと
@@ -3299,12 +3301,15 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 	dasu()
 end
 
--- 途中で着いた将の鼓舞の士気の知らせ。帯は士気を上げた軍の色。添える文は無いので、見出しを枠の高さの真ん中に置く
+-- 士気の知らせ（途中で着いた将の鼓舞・攻城兵器・窮地・段の効果）。帯は士気を上げた軍の色。添える文は無いので、見出しを
+-- 枠の高さの真ん中に置く。札と同じ時に、種類と軍を HokokuOtoKanri へ渡す（#355。上げた軍が味方なら歓声、敵なら太鼓。
+-- 上がっていない時は鳴らない。良し悪しは HokokuOto の表が決める）
 function naibu.showShiki(notice: ShikiNotice.Notice)
 	local text = ShikiNotice.titleOf(notice, PLAYER_GUN)
 	local _, title, detailLabel = showPanel(text, "", Colors.Gun[notice.gun], false, true)
 	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 	detailLabel.Visible = false
+	HokokuOtoKanri.shiki(notice.kind, notice.gun, GekihaHyoji.isActive())
 	kaisu.shikiKaisu += 1
 	list:SetAttribute("ShikiShiraseKaisu", kaisu.shikiKaisu)
 	list:SetAttribute("SaigoShikiShirase", text)
@@ -3455,7 +3460,8 @@ function naibu.showMokuhyo(taisho: string, text: string, serifuId: string?)
 		detailLabel.Visible = false
 	end
 	SoundPlayer.playUi(Mokuhyo.OTO, true)
-	HokokuOtoKanri.hikeiHatsudo()
+	-- 目標の音は秘計の発動の音ではないので、良報・悪報の間隔を取らない（#355。同時の士気・撃破・制圧の音を消さない）
+	HokokuOtoKanri.mokuhyo(Mokuhyo.OTO)
 	kaisu.mokuhyoKaisu += 1
 	list:SetAttribute("MokuhyoKaisu", kaisu.mokuhyoKaisu)
 	list:SetAttribute("SaigoMokuhyo", text)
