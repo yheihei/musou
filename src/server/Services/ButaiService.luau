@@ -110,6 +110,7 @@ local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
 local Kosen = require(ReplicatedStorage.Shared.Kosen)
 local KosenKumi = require(ReplicatedStorage.Shared.KosenKumi)
+local KotaiNarabi = require(ReplicatedStorage.Shared.KotaiNarabi)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local KyotenJufuku = require(ReplicatedStorage.Shared.KyotenJufuku)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
@@ -256,6 +257,10 @@ local debanMae: { [string]: boolean } = {}
 local heisuKagen: { [string]: number } = {}
 -- 部隊 ID から引く、目的地へ進む速さ（AddSpec の speed。無ければ Butai 節の Speed）
 local speedOf: { [string]: number } = {}
+-- 部隊 ID から引く、個体の並び方（#356。KotaiNarabi.luau）と、枠の優先（その部隊の個体を先に出す数）。どちらも省ける欄で、
+-- 読むのは個体を出す側（GeninKotaiService）。無い部隊は今までどおり
+local narabiOf: { [string]: KotaiNarabi.Narabi } = {}
+local wakuSakiOf: { [string]: number } = {}
 -- 軍を受け、その軍を止める落石の岩の並びを返す関数（RakusekiService が登録する。#99）
 local iwaProvider: ((gun: Gun.Gun) -> { Rakuseki.Narabi })? = nil
 -- 部隊 ID から引く、この出撃で進む一歩が岩を横切るので止めた回数（窓口の確かめ用。#99）。最後の間隔で岩の手前で止めたか
@@ -652,6 +657,8 @@ function ButaiService.remove(id: string, mode: RemoveMode?): boolean
 	debanMae[id] = nil
 	heisuKagen[id] = nil
 	speedOf[id] = nil
+	narabiOf[id] = nil
+	wakuSakiOf[id] = nil
 	-- 岩の手前で止めた回数と横切った回数は、窓口で読めるよう出撃の終わりまで残す（同じ部隊 ID で作り直す部隊は続けて数える）
 	iwaTomattaOf[id] = nil
 	return true
@@ -725,6 +732,36 @@ function ButaiService.setSpeed(id: string, speed: number?): boolean
 		return false
 	end
 	speedOf[id] = speed
+	return true
+end
+
+-- 部隊の個体の並び方（#356。KotaiNarabi.luau の輪など）。欄の無い部隊は nil
+function ButaiService.narabiOf(id: string): KotaiNarabi.Narabi?
+	return narabiOf[id]
+end
+
+-- 部隊の個体の並び方を付ける（narabi が nil で外す）。付けている間、個体を出す側（GeninKotaiService）は、その部隊の個体を
+-- 並び方の席から先に出し、戦う相手がいない個体を席へ戻す。部隊のデータ（位置・兵数・交戦）は変えない。部隊がいなければ false
+function ButaiService.setNarabi(id: string, narabi: KotaiNarabi.Narabi?): boolean
+	if not find(id) then
+		return false
+	end
+	narabiOf[id] = narabi
+	return true
+end
+
+-- 部隊の枠の優先（その部隊の個体を先に出す数。#356。GeninKotai.luau の「先に出す数」）。欄の無い部隊は nil
+function ButaiService.wakuSakiOf(id: string): number?
+	return wakuSakiOf[id]
+end
+
+-- 部隊の枠の優先を付ける（kazu が nil・1 より小さい数で外す）。個体の上限・まとまりの枠・味方軍の割合は変えず、その部隊の
+-- 目標と出す順を、この数まで先にする。部隊がいなければ false
+function ButaiService.setWakuSaki(id: string, kazu: number?): boolean
+	if not find(id) then
+		return false
+	end
+	wakuSakiOf[id] = if kazu and kazu >= 1 then math.floor(kazu) else nil
 	return true
 end
 
@@ -1178,6 +1215,8 @@ local function clear()
 	table.clear(kosenMachi)
 	table.clear(debanMae)
 	table.clear(speedOf)
+	table.clear(narabiOf)
+	table.clear(wakuSakiOf)
 	table.clear(iwaTomariOf)
 	table.clear(iwaTomattaOf)
 	table.clear(iwaHanareOf)

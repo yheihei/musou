@@ -20,10 +20,14 @@
 --   地域に入ったのが早い行から発動する（同じ時刻なら表の順）。欄の無い行は今までどおり重ねる
 -- - 囲む相手の決め方 Saisho: 仕掛かっている間に最初に地域に入った将。同じ見回りで入った将どうしは、行の kouho の順、
 --   その次にキャラクター ID の順
+-- - 囲んでいる間の見え方（#356）: 囲む部隊に、部隊の省ける欄を 2 つ付けるだけ（個体の並び方 = 囲まれた将を中心にした輪
+--   narabiOf、枠の優先 = 輪の数までは先に出す wakuSakiOf）。個体を出すのは GeninKotaiService で、窮地の分岐は持たない。
+--   救えた・倒された・消えたで外す
 
 local Config = require("./Config")
 local Dankai = require("./Dankai")
 local GundanNotice = require("./GundanNotice")
+local KotaiNarabi = require("./KotaiNarabi")
 local RemoteSchema = require("./RemoteSchema")
 
 export type Params = Config.KyuchiSection
@@ -459,6 +463,20 @@ function Kyuchi.kashiraIchiOf(ichi: Point, chushin: Point, params: Params?): Poi
 		dx, dz, nagasa = 0, -1, 1
 	end
 	return { x = ichi.x + dx / nagasa * p.KashiraZure, z = ichi.z + dz / nagasa * p.KashiraZure }
+end
+
+-- 囲んでいる間、囲む部隊に付ける個体の並び方（#356。部隊の省ける欄。KotaiNarabi.luau）。囲まれた将 shoId を中心に、
+-- 半径 WaHankei の輪に WaKazu の席
+function Kyuchi.narabiOf(shoId: string, params: Params?): KotaiNarabi.Narabi
+	local p = params or Config.Kyuchi
+	return { shurui = "Wa", jonin = shoId, hankei = p.WaHankei, kazu = p.WaKazu }
+end
+
+-- 囲んでいる間、囲む部隊に付ける枠の優先（#356。部隊の省ける欄。その部隊の個体を先に出す数 = 輪の席の数。GeninKotai.luau の
+-- 「先に出す数」）
+function Kyuchi.wakuSakiOf(params: Params?): number
+	local p = params or Config.Kyuchi
+	return p.WaKazu
 end
 
 -- 名前を 1 本にまとめる（「令・紫苑」。知らせと同じまとめ方。長ければ「カルマら3人」）

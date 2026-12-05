@@ -2744,6 +2744,24 @@ function EnemyService.spawnKotai(
 	return spawnEnemy("Genin", gun, x, z, butaiId, color, clan)
 end
 
+-- 部隊の下忍の個体 model の、戦う相手がいないときに戻る自分の位置（部隊の位置からのずれ）を zure にする（並び方のある部隊の
+-- 席。#356。GeninKotaiService）。nil なら、出したときと同じ決め方（部隊の位置の周りの Spread の円の中）で選び直す。
+-- 部隊の個体でないか、表にいなければ false
+function EnemyService.setKotaiZure(model: Model, zure: Vector3?): boolean
+	local enemy = enemies[model]
+	if not enemy or not enemy.butai then
+		return false
+	end
+	if zure then
+		enemy.offset = Vector3.new(zure.X, 0, zure.Z)
+	else
+		local angle = math.random() * math.pi * 2
+		local reach = math.sqrt(math.random()) * Config.GeninKotai.Spread
+		enemy.offset = Vector3.new(math.cos(angle) * reach, 0, math.sin(angle) * reach)
+	end
+	return true
+end
+
 -- 生きている敵を消す（部隊の下忍の個体を部隊へ戻す）。倒れたことにしない。消したら true
 function EnemyService.remove(model: Model): boolean
 	local enemy = enemies[model]

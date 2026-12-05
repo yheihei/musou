@@ -2300,6 +2300,8 @@ export type KyuchiSection = {
 	KashiraZure: number,
 	DojiJogen: number,
 	KasanenaiByo: number,
+	WaHankei: number,
+	WaKazu: number,
 	Tsuyosa: { [string]: KyuchiTsuyosa },
 	Shiki: { [string]: KyuchiShiki },
 	Mitame: { [string]: KyuchiMitame },
@@ -11037,6 +11039,14 @@ local Config: Config = {
 		-- 行の欄 kasanenai（ほかの窮地と重ねない）を書いた罠が、同じ段のほかの窮地が済んでから発動するまでに空ける秒
 		-- （#339 の PM判断 2026-12-05 17:15「2 段は救えを 1 つずつ見せて覚える所」。仮の値）
 		KasanenaiByo = 10,
+		-- 囲んでいる間の、伏兵の個体の輪（#356。囲む部隊に付ける並び方の欄と枠の優先の欄の値。KotaiNarabi.luau・GeninKotai.luau の
+		-- 「先に出す数」）。囲まれた将を中心に、半径 WaHankei の円の上へ WaKazu 体を等しい角度で並べ、その数までは伏兵の個体を
+		-- 先に出す。隣どうしの体の中心の間は 4.45（下忍の体の幅 = 腕まで 4 に、すき間 0.45。重なりをよける下限 Kasanari 節の
+		-- MinZure 0.3 より広く、一周がつながって見える）。半径は、予兆の点（YochoHankei 9）と下忍の広がり（GeninKotai 節の
+		-- Spread 10）に合わせ、将の体の周りの穴（将 2 + 下忍 2 + ShoAna 1 = 5）の外。個体の上限は変えない（1 人・PC で敵軍の
+		-- 枠は 120 前後、タッチで 84 前後、離れた 4 人でも 1 人あたり 21 以上）。仮の値
+		WaHankei = 10,
+		WaKazu = 14,
 		-- 伏兵の強さの組（行の tsuyosa）。囲まれた時の体力が TaoreruByo 秒で尽きる速さで減る。伏兵の兵が減ると、減りは
 		-- KashiraWari まで緩む（兵が半分なら 0.85 倍）。本文の仮の目安「何もしなくて 60〜90 秒で倒れる」に、味方の部隊との
 		-- 交戦で伏兵が減って緩んだ後も収まる値にする（伊賀3 の 2 か所で 76〜87 秒。Kyuchi.spec.luau）

@@ -13,6 +13,9 @@
 --   味方の部隊がいても断らない）。将はその場にとどめる（JoninService.overrideMokutekichi。とどめている間は上忍同士の
 --   データの戦いから外れるので、将の体力を減らすのは下の減りだけになる）。知らせ「{名前}が伏兵に囲まれた！」を送る
 --   （同じ見回りで囲まれた将は 1 本にまとめる。GundanService.kyuchiShirase）
+-- - 囲んでいる間の見え方（#356）: 囲む伏兵の部隊に、部隊の省ける欄を 2 つ付ける（ButaiService.setNarabi = 囲まれた将を中心に
+--   した輪、setWakuSaki = 輪の数までは個体を先に出す。値は Kyuchi.narabiOf・wakuSakiOf）。個体を席に出して席へ戻すのは
+--   GeninKotaiService で、ここは付けて外すだけ（救えた・倒された・消えたで外す。部隊が無くなれば ButaiService が忘れる）
 -- - 囲んでいる間（Heri）: 将の体力を減らす（JoninService.setHealth。名札は Sonota:Kyuchi）。0 になれば今ある撃破の流れ
 --   （一時退避か最終離脱）へそのまま入る。目標の文「{名前}を救え！」と対象（伏兵の頭 = 目標の光とミニマップの輪）は、
 --   DankaiService へ渡す（setKyuchiProvider。何人かは 1 本にまとめる）
@@ -25,6 +28,7 @@
 --
 -- 窓口
 -- - DumpKyuchi で、罠ごとの様子・相手の将・発動と囲みと終わりの秒・将の体力と今の 1 秒あたりの減り・伏兵の兵数と頭・
+--   囲んでいる間に付けている欄（輪の席の数と半径・枠の優先）・
 --   両軍の士気・目標を替えているかと、記録を JSON で返す（文字は半角だけ）
 -- - OkosuKyuchi <罠 ID> [将のキャラクター ID] で、段と地域を見ずに発動させる（省くと行の相手の先頭）
 
@@ -179,6 +183,9 @@ local function kakomu(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi): boolean
 	GundanService.setGekihaHaiso(teigi.fukuhei, true)
 	-- 伏兵は将のそばから動かさない（方針の判断で担当の拠点へ戻さない）
 	HoshinService.overridePosition(teigi.fukuhei, butai.position)
+	-- 囲んでいる間、伏兵の個体を将のまわりの輪に並べ、輪の数までは先に出す（#356。部隊の欄を付けるだけ）
+	ButaiService.setNarabi(teigi.fukuhei, Kyuchi.narabiOf(shoId))
+	ButaiService.setWakuSaki(teigi.fukuhei, Kyuchi.wakuSakiOf())
 	if d.butai then
 		local kosen = ButaiService.startKosen(d.butai, teigi.fukuhei)
 		nokosu(if kosen then "Kosen" else "KosenMachi", `{d.butai}:{teigi.fukuhei}`)
@@ -195,6 +202,12 @@ local function kakomu(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi): boolean
 	return true
 end
 
+-- 囲む部隊に付けた欄（個体の並び方と枠の優先。#356）を外す。部隊がもう無ければ何もしない
+local function hazusuRan(teigi: Dankai.Kyuchi)
+	ButaiService.setNarabi(teigi.fukuhei, nil)
+	ButaiService.setWakuSaki(teigi.fukuhei, nil)
+end
+
 -- 将と部隊を放す（救えた・伏兵を出せなかった）
 local function hanasu(d: Kyuchi.Dekigoto)
 	if d.sho then
@@ -208,6 +221,7 @@ end
 
 local function tasuketa(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi, wana: Kyuchi.Wana)
 	hanasu(d)
+	hazusuRan(teigi)
 	HoshinService.release(teigi.fukuhei)
 	local shiki = Config.Kyuchi.Shiki[teigi.shiki]
 	local kekka = if shiki then ShikiService.ageru(MIKATA, shiki.Tasuketa, "KyuchiTasuketa", d.ichi) else nil
@@ -229,6 +243,7 @@ local function utareta(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi, wana: Kyuchi.Wa
 	if d.butai then
 		HoshinService.release(d.butai)
 	end
+	hazusuRan(teigi)
 	HoshinService.release(teigi.fukuhei)
 	local shiki = Config.Kyuchi.Shiki[teigi.shiki]
 	local byo = round((wana.owariAt or os.clock()) - (wana.kakomiAt or os.clock()))
@@ -293,6 +308,7 @@ local function okosu(current: Kyuchi.State, list: { Kyuchi.Dekigoto })
 			if d.riyu == "FukuheiNashi" then
 				hanasu(d)
 			end
+			hazusuRan(teigi)
 			nokosu("Kieta", `{teigi.id}:{tostring(d.riyu)}`)
 			print(`[Kyuchi] {teigi.id}: 消えた（{tostring(d.riyu)}）`)
 		end
@@ -387,7 +403,8 @@ local function registerDebugCommands()
 		"出撃したステージの窮地（#339）: 罠ごとの様子 jotai（Machi・Yocho・Kakomi・Tasuketa・Utareta・Kieta）・段 dan・"
 			.. "相手の将 sho と部隊 butai・発動 yocho と囲み kakomi と終わり owari の秒（出撃から）・囲んでから終わるまで byo・"
 			.. "終わった理由 riyu・将の体力 hp と上限 hpMax と囲んだ時 hp0・今の 1 秒あたりの減り heriByo と減らした合計 heri・"
-			.. "伏兵の部隊 fukuhei と兵数 hei・出た時 hei0・頭 kashira と生きているか ikiteru・地域の中心と大きさ・"
+			.. "伏兵の部隊 fukuhei と兵数 hei・出た時 hei0・頭 kashira と生きているか ikiteru・囲んでいる間に伏兵の部隊へ"
+			.. "付けている欄（輪の席の数 wa と半径 waHankei・枠の優先 saki。#356。席の個体は DumpNarabi）・地域の中心と大きさ・"
 			.. "今地域の中にいる相手 naka と、今の段 ima・同時の数 doji・両軍の士気 shiki・目標を替えているか mokuhyoKae・"
 			.. "目標の対象 taisho・記録 kiroku を JSON で返す",
 		function()
@@ -413,6 +430,7 @@ local function registerDebugCommands()
 				end
 				table.sort(naka)
 				local owari = wana.owariAt
+				local narabi = ButaiService.narabiOf(teigi.fukuhei)
 				table.insert(wanaList, {
 					id = teigi.id,
 					jotai = wana.jotai,
@@ -435,6 +453,9 @@ local function registerDebugCommands()
 					hei0 = wana.hajimeHeisu,
 					kashira = kashiraOf[teigi.id],
 					ikiteru = if fukuhei then fukuhei.kashira else nil,
+					wa = if narabi then narabi.kazu else nil,
+					waHankei = if narabi then narabi.hankei else nil,
+					saki = ButaiService.wakuSakiOf(teigi.fukuhei),
 					x = if c then math.round(c.x) else nil,
 					z = if c then math.round(c.z) else nil,
 					sizeX = teigi.chiiki.size.x,

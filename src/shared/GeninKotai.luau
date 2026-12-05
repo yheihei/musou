@@ -109,6 +109,16 @@
 -- - 目標より多い個体を戻すとき（pickReturns）に後に見るのは、走っている増援の個体だけ（伏兵の個体は将のそばで戦うので遠い順のまま）
 -- - k = 0 で伏兵の印（kishu）も無ければ、共用枠の前（f422f7d）と同じ配分（窓口の SetKyoyoWaku off。増援の印は SetZoenWaku のまま）
 --
+-- 先に出す数（ButaiState の saki。#356。部隊の省ける欄「枠の優先（その部隊の個体を先に出す数）」。付ける側は ButaiService.setWakuSaki）
+-- - 欄のある部隊の目標は、まとまりの中で、増援・奇襲中の伏兵の先取りの次に、その数まで（兵数まで）先に分ける（bunpai）。残りの
+--   兵は、ほかの部隊と同じ通常の配分で数える（先に分けた分を除いた兵数の比）。まとまりの枠・味方軍の目標の合計・需要・共用枠・
+--   はみ出し・返却の数は変えない（空いた枠をどの部隊へ先に出すかだけが変わる）。両軍で同じ（味方軍は目標の合計 a の中で先に分ける）
+-- - 出す順（fill）は、軍ごとに、増援・伏兵の次に、先に出す数まで出ていない部隊を先にする
+-- - 返却を求めている味方軍の部隊がいるまとまり（敵軍の補充を止めている間）でも、敵軍の欄のある部隊は、先に出す数に足りない分だけ、
+--   味方軍の目標の分を残した枠の空き（Q − max(a + はみ出し, h) − 敵軍の出ている数。tomeNokori と同じ空き）までは出す（味方軍の
+--   個体が倒れ続ける間、その部隊の個体がずっと出ないのを防ぐ。味方軍の目標の分は残すので、空いた枠が味方軍に先に回るのは同じ）
+-- - 欄の無い部隊だけなら、配分・出す順・補充の停止は今までと同じ（sakiOf が空なら、どの計算にも入らない）
+--
 -- 出す位置と空待ち（ringReach・updateKaramachi。#76）
 -- - 出す位置は部隊の位置の周り（Spread の円）から選び、出し入れしてよい位置（canPop）が無ければ、Spread〜WideSpread の輪の
 --   視界の外から選ぶ（出撃メンバーの近くで正面を向いていても、横や後ろから歩いて来る）
@@ -132,7 +142,8 @@ export type Params = {
 }
 
 -- 部隊の今の様子。present は今出している個体の数、zoen は将へ走る増援の部隊か（目標と出す順を先にする。#181）、
--- kishu は奇襲の戦いの間の伏兵部隊か（増援と同じく先にする。#181・#113）。どちらも味方軍なら共用枠を使える
+-- kishu は奇襲の戦いの間の伏兵部隊か（増援と同じく先にする。#181・#113）。どちらも味方軍なら共用枠を使える。
+-- saki は先に出す数（#356。冒頭の「先に出す数」。省くか 0 以下なら無い）
 export type ButaiState = {
 	id: string,
 	gun: Gun.Gun,
@@ -142,6 +153,7 @@ export type ButaiState = {
 	present: number,
 	zoen: boolean?,
 	kishu: boolean?,
+	saki: number?,
 }
 
 -- まとまりの枠（窓口の確認用の値も含む）
@@ -192,6 +204,8 @@ export type WakuPlan = {
 	zoen: { [string]: boolean },
 	kishu: { [string]: boolean },
 	yusen: { [string]: boolean },
+	-- 先に出す数のある部隊 ID ごとの、その数（ButaiState の saki を 1 以上の整数にしたもの。#356。欄の無い部隊は入らない）
+	sakiOf: { [string]: number },
 	-- まとまりに数えた味方軍の増援・奇襲中の伏兵の部隊 ID ごとの、目標のうち先に分けた数（先取り。残りは通常の配分の分）
 	sakidoriOf: { [string]: number },
 	groups: { WakuGroup },
@@ -258,13 +272,17 @@ end
 -- 伏兵部隊（yusen）があれば、先にその部隊へ合わせて limit まで（その部隊どうしは兵数の比）分け（先取り）、残りを全部の部隊へ兵数の比で
 -- 分ける（yusen の部隊は先取りを除いた兵数で数える。#181・#113 の PM判断 2026-10-24 11:52「先取りは共用枠分まで、残りは通常配分」）。
 -- limit を省くと先取りは兵数まで（残りはほかの部隊へ。共用枠の前と敵軍の決まり）。先にする部隊が無ければ、全部の部隊へ兵数の比で
--- 分ける（KotaiHaibun.split と同じ）。どれでも合計は min(total, 兵数の合計)。2つ目の返り値は ids と同じ並びの先取りの数
+-- 分ける（KotaiHaibun.split と同じ）。どれでも合計は min(total, 兵数の合計)。2つ目の返り値は ids と同じ並びの先取りの数。
+-- sakiOf（先に出す数のある部隊。#356）を渡すと、先取りの次に、その部隊（yusen の部隊を除く）へ合わせて残りまで、その数（兵数まで）を
+-- 先に分け（その部隊どうしは先に出す数の比）、残りを通常の配分で分ける（その部隊は先に分けた分を除いた兵数で数える）。先に分けた
+-- 分は 2つ目の返り値（先取り）には入れない（共用枠とはみ出しの数え方を変えない）。ids に sakiOf の部隊が無ければ、渡さない時と同じ
 local function bunpai(
 	ids: { string },
 	heisuOf: { [string]: number },
 	yusenOf: { [string]: boolean },
 	total: number,
-	limit: number?
+	limit: number?,
+	sakiOf: { [string]: number }?
 ): ({ number }, { number })
 	local whole = math.max(math.floor(total), 0)
 	local function splitOf(positions: { number }, weightOf: (number) -> number, amount: number): ({ number }, number)
@@ -294,7 +312,46 @@ local function bunpai(
 	for index, position in yusen do
 		sakidori[position] = yusenShares[index]
 	end
-	-- 残りは、ほかの部隊と、先取りの後に兵が残る yusen の部隊へ（limit を省けば yusen の部隊は兵数まで取っているか、残りが 0）
+	-- 先に出す数のある部隊（#356）。先取りの次に、その数まで（兵数まで）先に分ける。無ければ何も数えない
+	local saki: { number }? = nil
+	local sakiGiven = 0
+	if sakiOf then
+		local sakiPositions = {}
+		for position, id in ids do
+			if not yusenOf[id] and (sakiOf[id] or 0) > 0 then
+				table.insert(sakiPositions, position)
+			end
+		end
+		if #sakiPositions > 0 then
+			local shares, sum = splitOf(sakiPositions, function(position: number): number
+				return math.min(heisuAt(position), sakiOf[ids[position]])
+			end, whole - given)
+			local list: { number } = table.create(#ids, 0)
+			for index, position in sakiPositions do
+				list[position] = shares[index]
+			end
+			saki, sakiGiven = list, sum
+		end
+	end
+	if not saki then
+		-- 残りは、ほかの部隊と、先取りの後に兵が残る yusen の部隊へ（limit を省けば yusen の部隊は兵数まで取っているか、残りが 0）
+		local rest = {}
+		for position, id in ids do
+			if not yusenOf[id] or heisuAt(position) > sakidori[position] then
+				table.insert(rest, position)
+			end
+		end
+		local restShares = splitOf(rest, function(position: number): number
+			return heisuAt(position) - sakidori[position]
+		end, whole - given)
+		local result: { number } = table.clone(sakidori)
+		for index, position in rest do
+			result[position] += restShares[index]
+		end
+		return result, sakidori
+	end
+	-- 先に分けた分のある時の残り。先取りと先に分けた分を除いた兵数で、通常の配分をする
+	local sakiList = saki
 	local rest = {}
 	for position, id in ids do
 		if not yusenOf[id] or heisuAt(position) > sakidori[position] then
@@ -302,9 +359,12 @@ local function bunpai(
 		end
 	end
 	local restShares = splitOf(rest, function(position: number): number
-		return heisuAt(position) - sakidori[position]
-	end, whole - given)
+		return heisuAt(position) - sakidori[position] - sakiList[position]
+	end, whole - given - sakiGiven)
 	local result: { number } = table.clone(sakidori)
+	for position in ids do
+		result[position] += sakiList[position]
+	end
 	for index, position in rest do
 		result[position] += restShares[index]
 	end
@@ -446,6 +506,7 @@ function GeninKotai.planWaku(
 	local zoen: { [string]: boolean } = {}
 	local kishu: { [string]: boolean } = {}
 	local yusen: { [string]: boolean } = {}
+	local sakiOf: { [string]: number } = {}
 	local eligible: { KotaiHaibun.ButaiInput } = {}
 	for _, entry in butai do
 		local heisu = math.max(math.floor(entry.heisu), 0)
@@ -460,6 +521,10 @@ function GeninKotai.planWaku(
 		end
 		if entry.zoen or entry.kishu then
 			yusen[entry.id] = true
+		end
+		local saki = entry.saki
+		if saki and saki >= 1 then
+			sakiOf[entry.id] = math.floor(saki)
 		end
 		if entry.gun == "Mikatagun" then
 			mikataTargets[entry.id] = 0
@@ -562,8 +627,14 @@ function GeninKotai.planWaku(
 		group.mikataTarget = math.min(mikataJuyoOf(group), group.quota)
 		-- 増援・奇襲中の伏兵の部隊へ先取りの p まで先に分け、残りを全部の部隊へ通常の配分で分ける（#181・#113 の PM判断
 		-- 2026-10-24 11:52）。先取りの後の分は mikataJuyoOf で c − k までになっている
-		local targets, sakidori =
-			bunpai(group.mikataButai, heisuOf, yusen, group.mikataTarget, if group.kyoyo > 0 then group.kyoyo else nil)
+		local targets, sakidori = bunpai(
+			group.mikataButai,
+			heisuOf,
+			yusen,
+			group.mikataTarget,
+			if group.kyoyo > 0 then group.kyoyo else nil,
+			sakiOf
+		)
 		for position, id in group.mikataButai do
 			mikataTargets[id] = targets[position]
 			if yusen[id] then
@@ -590,6 +661,7 @@ function GeninKotai.planWaku(
 		zoen = zoen,
 		kishu = kishu,
 		yusen = yusen,
+		sakiOf = sakiOf,
 		sakidoriOf = sakidoriOf,
 		groups = groups,
 	}
@@ -632,7 +704,7 @@ end
 
 -- 敵軍の部隊ごとの目標。held はまとまりごとの味方軍が押さえている数（heldOf）で、0〜Q に収めて使う。
 -- 敵軍の枠 C = Q − h を、まとまりの中の敵軍の部隊へ兵数の比で分ける（部隊の目標は兵数を超えない。将へ走る増援の部隊と奇襲の戦いの
--- 間の伏兵部隊へ先に兵数まで分ける。#181・#113）
+-- 間の伏兵部隊へ先に兵数まで分ける。#181・#113。その次に、先に出す数のある部隊へその数まで分ける。#356）
 function GeninKotai.tekiTargets(plan: WakuPlan, held: { number }): TekiPlan
 	local targets: { [string]: number } = {}
 	for _, id in plan.tekiButai do
@@ -645,7 +717,7 @@ function GeninKotai.tekiTargets(plan: WakuPlan, held: { number }): TekiPlan
 		local quota = group.quota - h
 		heldResult[index] = h
 		quotas[index] = quota
-		local shares = bunpai(group.tekiButai, plan.heisuOf, plan.yusen, quota)
+		local shares = bunpai(group.tekiButai, plan.heisuOf, plan.yusen, quota, nil, plan.sakiOf)
 		for position, id in group.tekiButai do
 			targets[id] = shares[position]
 		end
@@ -1049,7 +1121,7 @@ function GeninKotai.pickGroupReturns<T>(
 	return picked, #reclaimed, taken
 end
 
-type Need = { id: string, group: number, mikata: boolean, yusen: boolean, missing: number }
+type Need = { id: string, group: number, mikata: boolean, yusen: boolean, saki: boolean, missing: number }
 
 -- 1回の fill の内訳（#76 の負荷の記録が、上限に届かない理由を数えるのに使う）。want は出しに行った数、spawned は出した数、
 -- miokuri は出す位置が無く出せなかった数（spawn が少なく返した分と、その部隊の全体の予算で抑えた分）、yosan は全体の予算が
@@ -1065,7 +1137,8 @@ export type FillNote = { want: number, spawned: number, miokuri: number, yosan: 
 -- まとまりの予算（Q − まとまりの出ている数）、味方軍の予算（a + はみ出し − まとまりの味方軍の出ている数）、全体の予算を超えない。
 -- 補充を止めているまとまり（hojuStopped）の敵軍には出さない。tomeNokori が true なら、止めているまとまりの敵軍にも、
 -- 味方軍の目標の分を残した枠の空き（Q − max(a + はみ出し, 味方軍が押さえている数 h) − 敵軍の出ている数）までは出す（冒頭の
--- 「枠の返却」。#203）。部隊 ID ごとに出した数と、内訳（FillNote）を返す
+-- 「枠の返却」。#203）。先に出す数のある部隊（plan.sakiOf。#356）は、軍ごとに増援・伏兵の次に回り、止めているまとまりの敵軍でも、
+-- 先に出す数に足りない分だけ同じ空きまでは出す（冒頭の「先に出す数」）。部隊 ID ごとに出した数と、内訳（FillNote）を返す
 function GeninKotai.fill(
 	plan: WakuPlan,
 	teki: TekiPlan,
@@ -1087,20 +1160,40 @@ function GeninKotai.fill(
 			mikataPresent += present[id] or 0
 			local missing = (plan.mikataTargets[id] or 0) - (present[id] or 0)
 			if missing > 0 then
-				table.insert(
-					needs,
-					{ id = id, group = index, mikata = true, yusen = plan.yusen[id] == true, missing = missing }
-				)
+				table.insert(needs, {
+					id = id,
+					group = index,
+					mikata = true,
+					yusen = plan.yusen[id] == true,
+					saki = (plan.sakiOf[id] or 0) > (present[id] or 0),
+					missing = missing,
+				})
 			end
 		end
 		for _, id in group.tekiButai do
 			tekiPresent += present[id] or 0
 			local missing = (teki.targets[id] or 0) - (present[id] or 0)
+			-- 先に出す数に足りない分（欄の無い部隊は 0）
+			local sakiNokori = (plan.sakiOf[id] or 0) - (present[id] or 0)
 			if missing > 0 and (not stopped[index] or tomeNokori) then
-				table.insert(
-					needs,
-					{ id = id, group = index, mikata = false, yusen = plan.yusen[id] == true, missing = missing }
-				)
+				table.insert(needs, {
+					id = id,
+					group = index,
+					mikata = false,
+					yusen = plan.yusen[id] == true,
+					saki = sakiNokori > 0,
+					missing = missing,
+				})
+			elseif missing > 0 and sakiNokori > 0 then
+				-- 補充を止めているまとまりでも、先に出す数に足りない分だけは回る（出せるのは下の tekiBudget まで）
+				table.insert(needs, {
+					id = id,
+					group = index,
+					mikata = false,
+					yusen = plan.yusen[id] == true,
+					saki = true,
+					missing = math.min(missing, sakiNokori),
+				})
 			end
 		end
 		groupBudget[index] = math.max(group.quota - mikataPresent - tekiPresent, 0)
@@ -1118,6 +1211,9 @@ function GeninKotai.fill(
 		end
 		if a.yusen ~= b.yusen then
 			return a.yusen
+		end
+		if a.saki ~= b.saki then
+			return a.saki
 		end
 		if a.missing ~= b.missing then
 			return a.missing > b.missing

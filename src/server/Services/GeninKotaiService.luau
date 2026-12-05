@@ -198,6 +198,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local HeitanHoju = require(ReplicatedStorage.Shared.HeitanHoju)
 local KotaiFuka = require(ReplicatedStorage.Shared.KotaiFuka)
 local KotaiHaibun = require(ReplicatedStorage.Shared.KotaiHaibun)
+local KotaiNarabi = require(ReplicatedStorage.Shared.KotaiNarabi)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local KyotenJufuku = require(ReplicatedStorage.Shared.KyotenJufuku)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
@@ -263,8 +264,9 @@ local kosenRecords: { [string]: KosenRecord } = {}
 
 -- 出す位置の種類。Near は部隊の位置の周り（Spread の円）、Wide は Spread〜WideSpread の輪の視界の外、
 -- Karamachi は空待ちが続いた拠点で視界の中に出した位置（#76）、Zoen は増援の部隊の個体を視界の中に出した位置（#181）、
--- Michi は敵将の部隊の個体を兵站の道の上に出した位置、Kawari は兵站の側に出せず代わりの全周に出した位置（#181 の HeitanHoju）
-type SpotKind = "Near" | "Wide" | "Karamachi" | "Zoen" | "Michi" | "Kawari"
+-- Michi は敵将の部隊の個体を兵站の道の上に出した位置、Kawari は兵站の側に出せず代わりの全周に出した位置（#181 の HeitanHoju）、
+-- Narabi は並び方のある部隊の個体を席に出した位置（#356）
+type SpotKind = "Near" | "Wide" | "Karamachi" | "Zoen" | "Michi" | "Kawari" | "Narabi"
 
 -- 空待ちの対策（輪の視界の外と、空待ちが続いたときの視界の中の煙玉。#76）を使うか。窓口の SetKaramachi で切り替える
 local karamachiEnabled = true
@@ -288,7 +290,10 @@ local karamachiSakanobori: { [string]: number } = {}
 -- 守備が 0 になって補充した拠点の範囲の中に出撃メンバーがいたので、間隔の残りを待たずに次の判断をするか（#134）
 local hayameru = false
 -- この戦闘で出した個体の数を、出した位置の種類ごとに数える（窓口の確認用）
-local spawnedBy: { [SpotKind]: number } = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0, Michi = 0, Kawari = 0 }
+local spawnedBy: { [SpotKind]: number } =
+	{ Near = 0, Wide = 0, Karamachi = 0, Zoen = 0, Michi = 0, Kawari = 0, Narabi = 0 }
+-- 並び方のある部隊（ButaiService.narabiOf。#356）の、席の番号ごとの個体（部隊 ID → 席の番号 → 体）
+local narabiSeki: { [string]: { [number]: Model } } = {}
 -- この戦闘で、部隊 ID ごとに出した個体の数を、出した位置の種類ごとに数える（#134 の窓口 DumpKyoten の守備の出現の位置）。
 -- 部隊 ID を別の軍の部隊が使い直したら（取った拠点の守備の部隊 Shubi<拠点 ID> など）、数え直す
 local spawnedByButai: { [string]: { gun: Gun.Gun, kinds: { [SpotKind]: number } } } = {}
@@ -1193,6 +1198,24 @@ local function kirokuShutsugen(
 	HeitanHoju.tsuika(heitanKiroku, item, heitanParams)
 end
 
+-- 出した個体 model を、部隊の個体の表と、出した位置の種類ごとの数（全体と部隊ごと）に足す
+local function torokuKotai(butaiId: string, gun: Gun.Gun, model: Model, kind: SpotKind)
+	local list = kotai[butaiId]
+	if not list then
+		list = {}
+		kotai[butaiId] = list
+		kotaiGun[butaiId] = gun
+	end
+	table.insert(list, model)
+	spawnedBy[kind] += 1
+	local byButai = spawnedByButai[butaiId]
+	if not byButai or byButai.gun ~= gun then
+		byButai = { gun = gun, kinds = {} }
+		spawnedByButai[butaiId] = byButai
+	end
+	byButai.kinds[kind] = (byButai.kinds[kind] or 0) + 1
+end
+
 -- 部隊 id の個体を、部隊の周りと輪に視界の外の位置が無いときに、視界の中にも煙玉で出してよい理由（GeninKotai.kemuriOf。空待ちが
 -- 続いた拠点の部隊は Karamachi、将へ走る増援の部隊は Zoen）。だめなら nil
 local function kemuriOf(id: string): SpotKind?
@@ -1218,8 +1241,114 @@ local function canMaterialize(
 	return false
 end
 
+-- 並び方の中心にする相手（上忍か首領）の今の位置。いない・まだ戦場に着いていない・倒れている間は nil（その間は席を使わない）
+local function narabiChushinOf(narabi: KotaiNarabi.Narabi): { x: number, z: number }?
+	local jonin = JoninService.get(narabi.jonin)
+	if not jonin or jonin.health <= 0 or JoninService.isTochakuMachi(jonin.id) then
+		return nil
+	end
+	return { x = jonin.position.x, z = jonin.position.z }
+end
+
+-- 並び方のある部隊（ButaiService.narabiOf。#356。決まりは ReplicatedStorage.Shared.KotaiNarabi）の個体を、空いている席へ count 体まで
+-- 出す。席の場所は、ほかの個体と同じく checkSpot で確かめる（道の障壁・落石の岩・区画・地面）。視界の中の席は、空待ち・増援の
+-- 個体と同じく、戦場を見ているメンバー全員から KaramachiMinDistance より離れていれば煙玉を添えて出す（囲みは見えている所に
+-- 出来る。目の前の席は見送って次の判断でまた試す）。出した個体の戻る位置は席にする。出した数と、見送った席の数を返す
+local function narabiDasu(
+	butaiId: string,
+	gun: Gun.Gun,
+	narabi: KotaiNarabi.Narabi,
+	center: { x: number, z: number },
+	count: number,
+	watchers: { KotaiHaibun.Member },
+	bounds: BasePart,
+	color: Color3?,
+	clan: Stages.ClanId?,
+	bunrui: HeitanHoju.Bunrui,
+	sho: string?
+): (number, number)
+	local chushin = narabiChushinOf(narabi)
+	if not chushin then
+		return 0, 0
+	end
+	local seki = narabiSeki[butaiId]
+	if not seki then
+		seki = {}
+		narabiSeki[butaiId] = seki
+	end
+	-- 席の個体がいなくなっていたら（倒れた・部隊へ戻した）席を空ける
+	local ima = kotai[butaiId] or {}
+	local umatta: { [number]: boolean } = {}
+	for index, model in seki do
+		if table.find(ima, model) then
+			umatta[index] = true
+		else
+			seki[index] = nil
+		end
+	end
+	local hx, hz = RakusekiService.modoriOf(gun, center.x, center.z)
+	local spawned, seen = 0, 0
+	for _, index in KotaiNarabi.akiOf(narabi, umatta) do
+		if spawned >= count then
+			break
+		end
+		local ten = KotaiNarabi.tenOf(narabi, chushin, index)
+		local spot = if ten then checkSpot(center, gun, bounds, ten.x, ten.z) else nil
+		if not spot then
+			continue
+		end
+		local mieru = not popSafe(spot, watchers)
+		if mieru and not awayFromAll(spot, watchers) then
+			seen += 1
+			continue
+		end
+		local model = EnemyService.spawnKotai(butaiId, gun, spot.X, spot.Z, color, clan)
+		if model then
+			seki[index] = model
+			EnemyService.setKotaiZure(model, Vector3.new(spot.X - hx, 0, spot.Z - hz))
+			torokuKotai(butaiId, gun, model, "Narabi")
+			spawned += 1
+			if mieru then
+				Vfx.smoke(spot)
+			end
+			kirokuShutsugen(model, butaiId, bunrui, sho, "Narabi", "Zenshu", nil, spot, center, watchers)
+			kotaiSpawnedEvent:Fire(model, butaiId, gun, "Narabi")
+		end
+	end
+	return spawned, seen
+end
+
+-- 並び方の席を見直す（#356。出し入れの判断のたび）。欄が外れた・部隊がいなくなった・中心にする相手がいない部隊は、席の個体の
+-- 戻る位置を今までどおり（部隊の周りの円の中）へ戻して、席を忘れる。欄のある部隊は、席の個体の戻る位置を今の中心に合わせる
+-- （中心にする相手が動けば席も動く）。欄を付けたことの無い部隊には何もしない
+local function narabiMinaosu()
+	for butaiId, seki in narabiSeki do
+		local butai = ButaiService.get(butaiId)
+		local narabi = if butai then ButaiService.narabiOf(butaiId) else nil
+		local chushin = if narabi then narabiChushinOf(narabi) else nil
+		if not butai or not narabi or not chushin then
+			for _, model in seki do
+				EnemyService.setKotaiZure(model, nil)
+			end
+			narabiSeki[butaiId] = nil
+			continue
+		end
+		local hx, hz = RakusekiService.modoriOf(butai.gun, butai.position.x, butai.position.z)
+		local ima = kotai[butaiId] or {}
+		for index, model in seki do
+			local ten = KotaiNarabi.tenOf(narabi, chushin, index)
+			if ten and table.find(ima, model) then
+				EnemyService.setKotaiZure(model, Vector3.new(ten.x - hx, 0, ten.z - hz))
+			else
+				seki[index] = nil
+			end
+		end
+	end
+end
+
 -- 軍 gun の部隊の位置の周りに個体を count 体まで出す。karamachi（空待ちが続いた拠点の部隊の Karamachi か、増援の部隊の Zoen）
 -- なら、視界の中にも出す（煙玉の見た目を添える）。color は体の色、clan は体のクラン（骨の体の型紙を選ぶ。#142）。
+-- 並び方のある部隊（#356）は、空いている席へ先に出し、残りを今までどおり出す。
 -- 出した数と、視界にかかって見送った位置の数と、出した位置の種類ごとの数を返す
 local function materialize(
 	butaiId: string,
@@ -1237,6 +1366,16 @@ local function materialize(
 	-- 敵将の戦闘の個体と増援の部隊の個体は、兵站の側から出す（#181）
 	local bunrui, sho = bunruiOfButai(butaiId, gun)
 	local hoko = hokoOf(butaiId, bunrui, sho, watchers, karamachi)
+	local narabi = ButaiService.narabiOf(butaiId)
+	if narabi then
+		local dashita, mita =
+			narabiDasu(butaiId, gun, narabi, center, count, watchers, bounds, color, clan, bunrui, sho)
+		spawned += dashita
+		seen += mita
+		if dashita > 0 then
+			kinds.Narabi = dashita
+		end
+	end
 	local misses = 0
 	for _ = 1, count * TRIES_PER_KOTAI do
 		if spawned >= count then
@@ -1258,22 +1397,9 @@ local function materialize(
 		if spot and kind then
 			local model = EnemyService.spawnKotai(butaiId, gun, spot.X, spot.Z, color, clan)
 			if model then
-				local list = kotai[butaiId]
-				if not list then
-					list = {}
-					kotai[butaiId] = list
-					kotaiGun[butaiId] = gun
-				end
-				table.insert(list, model)
+				torokuKotai(butaiId, gun, model, kind)
 				spawned += 1
 				kinds[kind] = (kinds[kind] or 0) + 1
-				spawnedBy[kind] += 1
-				local byButai = spawnedByButai[butaiId]
-				if not byButai or byButai.gun ~= gun then
-					byButai = { gun = gun, kinds = {} }
-					spawnedByButai[butaiId] = byButai
-				end
-				byButai.kinds[kind] = (byButai.kinds[kind] or 0) + 1
 				if kind == "Karamachi" or kind == "Zoen" then
 					Vfx.smoke(spot)
 				end
@@ -1781,6 +1907,8 @@ local function tick()
 			syncZoenSpeed(butai.id)
 		end
 	end
+	-- 並び方のある部隊の席（#356）を、今の欄と中心に合わせる（出し入れを止めている間も行う）
+	narabiMinaosu()
 	if not enabled then
 		lastPlan = nil
 		forgetRequests("出し入れを止めた")
@@ -1814,6 +1942,8 @@ local function tick()
 			zoen = if zoenWakuEnabled and ButaiService.zoenOf(butai.id) ~= nil then true else nil,
 			-- 奇襲の戦いの間の伏兵部隊も先にし、味方軍なら増援と同じく共用枠を使える（#181・#113。SetKyoyoWaku off なら前の決まり）
 			kishu = if kishuOf(butai.id) then true else nil,
+			-- 枠の優先のある部隊（#356。部隊の省ける欄）は、その数まで目標と出す順を先にする
+			saki = ButaiService.wakuSakiOf(butai.id),
 		})
 	end
 	-- 拠点ごとの空待ち（視界の中にも出してよい部隊）を決める
@@ -1877,6 +2007,9 @@ local function tick()
 				end
 				if (kinds.Kawari or 0) > 0 then
 					table.insert(parts, `代わりの全周に {kinds.Kawari} 体`)
+				end
+				if (kinds.Narabi or 0) > 0 then
+					table.insert(parts, `並び方の席に {kinds.Narabi} 体`)
 				end
 				local detail = if #parts > 0 then `。うち{table.concat(parts, "、")}` else ""
 				log(`部隊 {id} から個体を {spawned} 体出した（出している数 {prune(id)}{detail}）`)
@@ -2817,6 +2950,69 @@ local function registerDebugCommands()
 	)
 
 	DebugCommand.register(
+		"DumpNarabi",
+		"",
+		"個体の並び方（#356。ButaiService.setNarabi）か枠の優先（setWakuSaki）のある部隊を JSON で返す。部隊ごとに、部隊 ID・軍 gun・"
+			.. "兵数 heisu・出ている個体の数 kotai・最後の判断の目標 mokuhyo・枠の優先 saki・並び方 narabi（shurui・中心にする相手 jonin・"
+			.. "半径 hankei・席の数 kazu）・中心の今の位置 chushin（相手がいない・倒れている間は無い）・埋まっている席の数 seki・"
+			.. "席の個体ごとの中心からの距離 kyori（席の番号の順。戦う相手がいない個体は半径とほぼ同じ）と、欄を外した後も席を"
+			.. "覚えている部隊の数 nokori（次の判断で 0 になる）",
+		function()
+			local list = {}
+			for _, butai in ButaiService.list() do
+				local narabi = ButaiService.narabiOf(butai.id)
+				local saki = ButaiService.wakuSakiOf(butai.id)
+				if not narabi and not saki then
+					continue
+				end
+				local last = lastPlan
+				local mokuhyo = 0
+				if last then
+					mokuhyo = if butai.gun == "Mikatagun"
+						then last.plan.mikataTargets[butai.id] or 0
+						else last.teki.targets[butai.id] or 0
+				end
+				local chushin = if narabi then narabiChushinOf(narabi) else nil
+				local umatta = 0
+				local kyori: { number } = {}
+				local ima = kotai[butai.id] or {}
+				for index = 1, if narabi then KotaiNarabi.kazuOf(narabi) else 0 do
+					local model = (narabiSeki[butai.id] or {})[index]
+					local position = if model and table.find(ima, model) then EnemyService.positionOf(model) else nil
+					if position then
+						umatta += 1
+						if chushin then
+							local dx, dz = position.X - chushin.x, position.Z - chushin.z
+							table.insert(kyori, round(math.sqrt(dx * dx + dz * dz)))
+						end
+					end
+				end
+				table.insert(list, {
+					id = butai.id,
+					gun = butai.gun,
+					heisu = butai.heisu,
+					kotai = prune(butai.id),
+					mokuhyo = mokuhyo,
+					saki = saki,
+					narabi = if narabi
+						then { shurui = narabi.shurui, jonin = narabi.jonin, hankei = narabi.hankei, kazu = narabi.kazu }
+						else nil,
+					chushin = if chushin then { x = round(chushin.x), z = round(chushin.z) } else nil,
+					seki = umatta,
+					kyori = kyori,
+				})
+			end
+			local nokori = 0
+			for id in narabiSeki do
+				if not ButaiService.narabiOf(id) then
+					nokori += 1
+				end
+			end
+			return HttpService:JSONEncode({ butai = list, nokori = nokori })
+		end
+	)
+
+	DebugCommand.register(
 		"SetKosenAggro",
 		"<true|false>",
 		"交戦中の部隊の敵軍の個体が、近く（Config.luau の Zensen 節の AggroRange）のプレイヤーを狙うかを切り替える。"
@@ -2986,7 +3182,8 @@ function GeninKotaiService.start()
 			forgetRequests("戦闘のフェーズが終わった")
 			forgetKaramachi()
 			table.clear(karamachiLongest)
-			spawnedBy = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0, Michi = 0, Kawari = 0 }
+			spawnedBy = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0, Michi = 0, Kawari = 0, Narabi = 0 }
+			table.clear(narabiSeki)
 			heitanKiroku = HeitanHoju.newKiroku()
 			heitanStartedAt = os.clock()
 			table.clear(heitanMichi)

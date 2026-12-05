@@ -3659,3 +3659,293 @@ test(
 		expect({ GeninKotai.poolOf(nil, "Mikatagun", nil, nil, true) }).toEqual({ 28, 42 })
 	end
 )
+
+-- 先に出す数（部隊の省ける欄。#356）
+
+local function sakiTeki(
+	id: string,
+	x: number,
+	z: number,
+	heisu: number,
+	saki: number?,
+	present: number?
+): GeninKotai.ButaiState
+	return { id = id, gun = "Tekigun", x = x, z = z, heisu = heisu, present = present or 0, saki = saki }
+end
+
+test(
+	"先に出す数のある敵軍の部隊は、まとまりの敵軍の枠から先にその数を取り、残りを通常の配分で分ける（#356）",
+	function()
+		-- 枠 40 を兵 60 の 2 部隊で分ける。欄が無ければ 20 ずつ
+		local nashi = planOf({ teki("t1", 0, -50, 60), teki("t2", 0, 50, 60) })
+		expect(targetsOf(nashi)).toEqual({ t1 = 20, t2 = 20 })
+		-- t2 に 14 を先に分け、残りの 26 を兵数の比（60 と、先に分けた分を除いた 46）で分ける
+		local ari = planOf({ teki("t1", 0, -50, 60), sakiTeki("t2", 0, 50, 60, 14) })
+		expect(ari.sakiOf).toEqual({ t2 = 14 })
+		expect(targetsOf(ari)).toEqual({ t1 = 15, t2 = 25 })
+		-- まとまりの枠・需要・敵軍の目標の合計は変わらない
+		expect(ari.groups[1].quota).toBe(nashi.groups[1].quota)
+		expect(ari.groups[1].demand).toBe(nashi.groups[1].demand)
+		expect(sum(targetsOf(ari))).toBe(sum(targetsOf(nashi)))
+		-- 兵数の少ない部隊でも、先に出す数までは取れる（欄が無ければ兵数の比で 4）。残りの 26 は、兵数の比（180 と、先に分けた
+		-- 分を除いた 6）で 25.16 と 0.84 → 端数の大きいほうへ 1 つ足して 25 と 1
+		local sho = planOf({ teki("t1", 0, -50, 180), teki("t2", 0, 50, 20) })
+		expect(targetsOf(sho)).toEqual({ t1 = 36, t2 = 4 })
+		local shoAri = planOf({ teki("t1", 0, -50, 180), sakiTeki("t2", 0, 50, 20, 14) })
+		expect(targetsOf(shoAri)).toEqual({ t1 = 25, t2 = 15 })
+	end
+)
+
+test(
+	"先に出す数は、兵数と敵軍の枠を超えない。0 以下と端数は切り捨てる（#356）",
+	function()
+		-- 兵 5 の部隊に 14 を書いても 5 まで
+		local plan = planOf({ teki("t1", 0, -50, 60), sakiTeki("t2", 0, 50, 5, 14) })
+		expect(targetsOf(plan)).toEqual({ t1 = 35, t2 = 5 })
+		-- 味方軍が枠を押さえて敵軍の枠が 6 しか無ければ、6 まで（ほかの敵軍の部隊は 0）
+		local semai = planOf({ teki("t1", 0, -50, 60), sakiTeki("t2", 0, 50, 60, 14) })
+		expect(targetsOf(semai, { 34 })).toEqual({ t1 = 0, t2 = 6 })
+		-- 0・負の数は欄なし、端数は切り捨て
+		expect(planOf({ sakiTeki("t2", 0, 50, 60, 0) }).sakiOf).toEqual({})
+		expect(planOf({ sakiTeki("t2", 0, 50, 60, -3) }).sakiOf).toEqual({})
+		expect(planOf({ sakiTeki("t2", 0, 50, 60, 0.9) }).sakiOf).toEqual({})
+		expect(planOf({ sakiTeki("t2", 0, 50, 60, 14.9) }).sakiOf).toEqual({ t2 = 14 })
+	end
+)
+
+test(
+	"先に出す数のある部隊が 2 つなら、その部隊どうしは先に出す数の比で分け、増援・伏兵の先取りはその前（#356）",
+	function()
+		-- 敵軍の枠 10 に、先に出す数 14 と 7 → 7 と 3（残りの大きい順に 1 つ足して 7・3）
+		local plan = planOf({ sakiTeki("t1", 0, -50, 60, 14), sakiTeki("t2", 0, 50, 60, 7) })
+		expect(targetsOf(plan, { 30 })).toEqual({ t1 = 7, t2 = 3 })
+		-- 増援の部隊（兵 8）が先に兵数まで取り、その次に先に出す数、残りが通常の配分
+		local zoen: GeninKotai.ButaiState =
+			{ id = "z1", gun = "Tekigun", x = 20, z = 0, heisu = 8, present = 0, zoen = true }
+		local narabu = planOf({ teki("t1", 0, -50, 60), sakiTeki("t2", 0, 50, 60, 14), zoen })
+		local targets = targetsOf(narabu)
+		expect(targets.z1).toBe(8)
+		expect(targets.t2 >= 14).toBe(true)
+		expect(sum(targets)).toBe(40)
+		-- 増援・伏兵の部隊に欄を重ねても、先取り（兵数まで）のまま（二重に数えない）
+		local kasane: GeninKotai.ButaiState =
+			{ id = "z1", gun = "Tekigun", x = 20, z = 0, heisu = 8, present = 0, zoen = true, saki = 3 }
+		expect(targetsOf(planOf({ teki("t1", 0, -50, 60), kasane }))).toEqual(
+			targetsOf(planOf({ teki("t1", 0, -50, 60), zoen }))
+		)
+	end
+)
+
+test(
+	"味方軍の部隊の先に出す数は、味方軍の目標の合計の中で先に分ける（合計・共用枠・はみ出しは変わらない。#356）",
+	function()
+		local function narabe(saki: number?): { GeninKotai.ButaiState }
+			local m2: GeninKotai.ButaiState =
+				{ id = "m2", gun = "Mikatagun", x = 0, z = 60, heisu = 40, present = 0, saki = saki }
+			return { mikata("m1", 0, 50, 40), m2, teki("t1", 0, -50, 60) }
+		end
+		-- 味方軍の上限 10。欄が無ければ 5 ずつ
+		local nashi = planOf(narabe(nil))
+		expect(nashi.mikataTargets).toEqual({ m1 = 5, m2 = 5 })
+		local ari = planOf(narabe(6))
+		expect(ari.mikataTargets).toEqual({ m1 = 2, m2 = 8 })
+		expect(ari.groups[1].mikataTarget).toBe(nashi.groups[1].mikataTarget)
+		expect(ari.groups[1].sakidori).toBe(0)
+		expect(ari.groups[1].hamidashi).toBe(nashi.groups[1].hamidashi)
+		expect(ari.sakidoriOf).toEqual({})
+		-- 共用枠のあるまとまりでも、味方軍の目標の合計・共用枠・需要・枠は同じ
+		local params = { jittaikaken = PARAMS.jittaikaken, haibun = PARAMS.haibun, kyoyo = KYOYO }
+		local kyoyoNashi = GeninKotai.planWaku(narabe(nil), ONE, 80, RATE, params)
+		local kyoyoAri = GeninKotai.planWaku(narabe(6), ONE, 80, RATE, params)
+		for _, key in { "mikataTarget", "kyoyo", "demand", "quota", "sakidori", "hamidashi", "mikataWaku" } do
+			expect((kyoyoAri.groups[1] :: any)[key]).toBe((kyoyoNashi.groups[1] :: any)[key])
+		end
+		expect(sum(kyoyoAri.mikataTargets)).toBe(sum(kyoyoNashi.mikataTargets))
+		expect(kyoyoAri.mikataTargets.m2 >= 6).toBe(true)
+	end
+)
+
+test(
+	"欄の無い部隊だけなら、計画・敵軍の目標・出す順は、欄を足す前と同じ。離れたまとまりの部隊の欄は、ほかのまとまりに効かない（#356）",
+	function()
+		local next = random(356)
+		for _ = 1, 40 do
+			local butai: { GeninKotai.ButaiState } = {}
+			local utsushi: { GeninKotai.ButaiState } = {}
+			local present: { [string]: number } = {}
+			for index = 1, 6 do
+				local gun: Gun.Gun = if next(1) < 0.4 then "Mikatagun" else "Tekigun"
+				local heisu = math.floor(next(120))
+				local entry: GeninKotai.ButaiState = {
+					id = `b{index}`,
+					gun = gun,
+					x = next(160) - 80,
+					z = next(160) - 80,
+					heisu = heisu,
+					present = math.floor(next(math.min(heisu, 12) + 1)),
+					zoen = if next(1) < 0.15 then true else nil,
+					kishu = if next(1) < 0.15 then true else nil,
+				}
+				table.insert(butai, entry)
+				-- 同じ並びに、欄を nil・0 で書いた写し
+				local copy = table.clone(entry)
+				copy.saki = if index % 2 == 0 then 0 else nil
+				table.insert(utsushi, copy)
+				present[entry.id] = entry.present
+			end
+			local params = { jittaikaken = PARAMS.jittaikaken, haibun = PARAMS.haibun, kyoyo = KYOYO }
+			local a = GeninKotai.planWaku(butai, ONE, 80, RATE, params)
+			local b = GeninKotai.planWaku(utsushi, ONE, 80, RATE, params)
+			expect(b.sakiOf).toEqual({})
+			expect(b).toEqual(a)
+			local held = GeninKotai.heldOf(a, present, {})
+			local tekiA, tekiB = GeninKotai.tekiTargets(a, held), GeninKotai.tekiTargets(b, held)
+			expect(tekiB).toEqual(tekiA)
+			local callsA, spawnA = recorder()
+			local callsB, spawnB = recorder()
+			local spawnedA, noteA = GeninKotai.fill(a, tekiA, present, {}, MAX_PER_TICK, spawnA)
+			local spawnedB, noteB = GeninKotai.fill(b, tekiB, present, {}, MAX_PER_TICK, spawnB)
+			expect(callsB).toEqual(callsA)
+			expect(spawnedB).toEqual(spawnedA)
+			expect(noteB).toEqual(noteA)
+		end
+		-- 離れた 2 人のまとまり。B のそばの部隊に欄を書いても、A のまとまりの目標は同じ
+		local futari = { { id = "A", x = 0, z = 0 }, { id = "B", x = 500, z = 0 } }
+		local function narabe(saki: number?): { GeninKotai.ButaiState }
+			return {
+				teki("a1", 0, -50, 60),
+				teki("a2", 0, 50, 30),
+				teki("b1", 500, -50, 60),
+				sakiTeki("b2", 500, 50, 60, saki),
+			}
+		end
+		local nashi = targetsOf(planOf(narabe(nil), futari))
+		local ari = targetsOf(planOf(narabe(14), futari))
+		expect(ari.a1).toBe(nashi.a1)
+		expect(ari.a2).toBe(nashi.a2)
+		expect(ari.b1 + ari.b2).toBe(nashi.b1 + nashi.b2)
+		expect(ari.b2 > nashi.b2).toBe(true)
+	end
+)
+
+test(
+	"出す順は、軍ごとに増援・伏兵の次が、先に出す数まで出ていない部隊。先に出す数まで出たら、ほかの部隊と同じ順（#356）",
+	function()
+		local plan = planOf({ teki("t1", 0, -50, 60), sakiTeki("t2", 0, 50, 20, 14) })
+		local teki0 = GeninKotai.tekiTargets(plan, { 0 })
+		-- 目標は t1 24・t2 16（14 を先に分け、残りの 26 を 60 と 6 の比で 24 と 2）。足りない数は t1 のほうが多いが、t2 が先
+		expect(teki0.targets).toEqual({ t1 = 24, t2 = 16 })
+		local calls, spawn = recorder()
+		GeninKotai.fill(plan, teki0, {}, {}, MAX_PER_TICK, spawn)
+		expect(calls).toEqual({ { id = "t2", want = 8 } })
+		-- 先に出す数（14）まで出ていない間は、足りない数が少なくても t2 が先（出しに行く数は目標まで）
+		local calls2, spawn2 = recorder()
+		GeninKotai.fill(plan, teki0, { t2 = 12, t1 = 4 }, {}, MAX_PER_TICK, spawn2)
+		expect(calls2).toEqual({ { id = "t2", want = 4 }, { id = "t1", want = 4 } })
+		-- 先に出す数まで出た後は、足りない数の多い順
+		local calls3, spawn3 = recorder()
+		GeninKotai.fill(plan, teki0, { t2 = 14, t1 = 20 }, {}, MAX_PER_TICK, spawn3)
+		expect(calls3).toEqual({ { id = "t1", want = 4 }, { id = "t2", want = 2 } })
+		-- 味方軍が先なのは変わらない
+		local mazaru = planOf({ mikata("m1", 0, 60, 40), teki("t1", 0, -50, 60), sakiTeki("t2", 0, 50, 20, 14) })
+		local calls4, spawn4 = recorder()
+		GeninKotai.fill(mazaru, GeninKotai.tekiTargets(mazaru, { 0 }), { m1 = 6 }, {}, MAX_PER_TICK, spawn4)
+		expect(calls4).toEqual({ { id = "m1", want = 4 }, { id = "t2", want = 4 } })
+	end
+)
+
+test(
+	"味方軍が返却を求めていて敵軍の補充を止めている間も、先に出す数に足りない分だけは、味方軍の目標の分を残した空きまで出す（#356）",
+	function()
+		-- 枠 40・味方軍の目標 10。敵軍が出るのは 40 − 10 = 30 体まで
+		local plan = planOf({ mikata("m1", 0, 60, 40), teki("t1", 0, -50, 60), sakiTeki("t2", 0, 50, 60, 14) })
+		local requested = { m1 = 2 }
+		local tekiPlan = GeninKotai.tekiTargets(plan, GeninKotai.heldOf(plan, {}, requested))
+		expect(GeninKotai.hojuStopped(plan, requested)).toEqual({ true })
+		-- 欄の無い t1 には回さず、t2 に、先に出す数までの足りない分だけ回す（味方軍が先）
+		local calls, spawn = recorder({ m1 = true })
+		GeninKotai.fill(plan, tekiPlan, { t2 = 10 }, requested, MAX_PER_TICK, spawn)
+		expect(calls).toEqual({ { id = "m1", want = 8 }, { id = "t2", want = 4 } })
+		-- 先に出す数まで出ていれば、今までどおり敵軍には回さない
+		local calls2, spawn2 = recorder({ m1 = true })
+		GeninKotai.fill(plan, tekiPlan, { t2 = 14 }, requested, MAX_PER_TICK, spawn2)
+		expect(calls2).toEqual({ { id = "m1", want = 8 } })
+		-- 敵軍がもう 30 体（枠 − 味方軍の目標）いれば、先に出す数に足りなくても出さない（味方軍の分を取らない）
+		local calls3, spawn3 = recorder({ m1 = true })
+		GeninKotai.fill(plan, tekiPlan, { t1 = 26, t2 = 4 }, requested, MAX_PER_TICK, spawn3)
+		expect(calls3).toEqual({ { id = "m1", want = 8 } })
+		-- 空きが 3 なら 3 まで
+		local calls4, spawn4 = recorder({ m1 = true })
+		GeninKotai.fill(plan, tekiPlan, { t1 = 23, t2 = 4 }, requested, MAX_PER_TICK, spawn4)
+		expect(calls4).toEqual({ { id = "m1", want = 8 }, { id = "t2", want = 3 } })
+		-- 欄が無ければ、止めている間は敵軍に 1 体も回らない（今までどおり）
+		local nashi = planOf({ mikata("m1", 0, 60, 40), teki("t1", 0, -50, 60), teki("t2", 0, 50, 60) })
+		local calls5, spawn5 = recorder({ m1 = true })
+		GeninKotai.fill(
+			nashi,
+			GeninKotai.tekiTargets(nashi, GeninKotai.heldOf(nashi, {}, requested)),
+			{ t2 = 10 },
+			requested,
+			MAX_PER_TICK,
+			spawn5
+		)
+		expect(calls5).toEqual({ { id = "m1", want = 8 } })
+	end
+)
+
+test(
+	"味方軍の個体が倒れ続ける間も、先に出す数のある敵軍の部隊はその数まで出て、味方軍の数は変わらない（#356）",
+	function()
+		-- 上の「tomeNokori」の検査と同じ場面（上限 200・味方軍 46 体まで）。t2 に先に出す数 14 を書く
+		local function mawasu(saki: number?): (number, number, number)
+			local butai = {
+				mikata("m1", 0, 20, 120),
+				teki("t1", 0, -30, 120),
+				sakiTeki("t2", 20, -30, 120, saki),
+			}
+			local requests: GeninKotai.Requests = { counts = {}, members = {} }
+			for _ = 1, 60 do
+				local present: { [string]: number } = {}
+				local total = 0
+				for _, entry in butai do
+					present[entry.id] = entry.present
+					total += entry.present
+				end
+				local plan = GeninKotai.planWaku(
+					butai,
+					ONE,
+					200,
+					0.25,
+					{ jittaikaken = PARAMS.jittaikaken, haibun = PARAMS.haibun, kyoyo = KYOYO }
+				)
+				requests = GeninKotai.updateRequests(plan, present, requests, function(): boolean
+					return true
+				end, STEP)
+				local tekiPlan = GeninKotai.tekiTargets(plan, GeninKotai.heldOf(plan, present, requests.counts))
+				GeninKotai.fill(plan, tekiPlan, present, requests.counts, math.min(8, 200 - total), function(id, want)
+					for _, entry in butai do
+						if entry.id == id then
+							entry.present += want
+						end
+					end
+					return want
+				end)
+				-- 交戦で味方軍の個体が毎回 1 体倒れる（最初から）
+				if butai[1].present > 0 then
+					butai[1].present -= 1
+					butai[1].heisu -= 1
+				end
+			end
+			return butai[1].present, butai[2].present, butai[3].present
+		end
+		local mikataMae, t1Mae, t2Mae = mawasu(nil)
+		local mikataAto, t1Ato, t2Ato = mawasu(14)
+		-- 欄が無ければ、味方軍が求め続ける間、敵軍は 1 体も出ない
+		expect(t1Mae).toBe(0)
+		expect(t2Mae).toBe(0)
+		-- 欄があれば、その部隊だけ先に出す数まで出る。欄の無い部隊と味方軍の数は同じ
+		expect(t2Ato).toBe(14)
+		expect(t1Ato).toBe(0)
+		expect(mikataAto).toBe(mikataMae)
+	end
+)

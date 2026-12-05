@@ -3,6 +3,7 @@ local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Haichi = require("./Haichi")
 local Kosen = require("./Kosen")
+local KotaiNarabi = require("./KotaiNarabi")
 local Kyuchi = require("./Kyuchi")
 local Serifu = require("./Serifu")
 local Shiki = require("./Shiki")
@@ -19,6 +20,8 @@ local P: Kyuchi.Params = {
 	KashiraZure = 7,
 	DojiJogen = 3,
 	KasanenaiByo = 10,
+	WaHankei = 10,
+	WaKazu = 14,
 	Tsuyosa = { Futsu = { TaoreruByo = 80, KashiraWari = 0.5 } },
 	Shiki = { Futsu = { Tasuketa = 8, Utareta = 15, UtaretaTeki = 10 } },
 	Mitame = { Fukuhei = { Araware = "Tsuchikemuri" } },
@@ -827,5 +830,32 @@ test(
 				expect({ row.id, b[1], byo >= 60 and byo <= 90 } :: { any }).toEqual({ row.id, b[1], true } :: { any })
 			end
 		end
+	end
+)
+
+test(
+	"囲んでいる間に囲む部隊へ付ける欄（#356）: 個体の並び方は囲まれた将を中心にした輪、枠の優先は輪の席の数。輪は一周つながって見える間で、将の体の周りの穴の外",
+	function()
+		local narabi = Kyuchi.narabiOf("KariRei", P)
+		expect(narabi).toEqual({ shurui = "Wa", jonin = "KariRei", hankei = 10, kazu = 14 })
+		expect(Kyuchi.wakuSakiOf(P)).toBe(14)
+		-- 既定の値（仮）。半径 10・14 体
+		local kitei = Kyuchi.narabiOf("KariShion")
+		expect({ kitei.hankei, kitei.kazu }).toEqual({ Config.Kyuchi.WaHankei, Config.Kyuchi.WaKazu })
+		expect({ kitei.hankei, kitei.kazu }).toEqual({ 10, 14 })
+		expect(Kyuchi.wakuSakiOf()).toBe(kitei.kazu)
+		-- 隣どうしの体の中心の間は、下忍の体の幅（腕まで 4）+ 重なりをよける下限（Kasanari 節の MinZure）より広く、
+		-- すき間は体 1 つぶんより狭い（一周つながって見える）
+		local aida = KotaiNarabi.aidaOf(kitei)
+		expect(aida >= 4 + Config.Kasanari.MinZure).toBe(true)
+		expect(aida < 5).toBe(true)
+		-- 輪は、将の体の周りの穴（将の体の半径 2 + 下忍の体の半径 2 + ShoAna）の外で、下忍の広がり（Spread）の外へは出ない
+		expect(kitei.hankei > 2 + 2 + Config.Kasanari.ShoAna).toBe(true)
+		expect(kitei.hankei <= Config.GeninKotai.Spread).toBe(true)
+		-- 個体の上限の中（タッチの端末の 1 人で、敵軍の枠は 上限 × 0.7 × (1 − 味方軍の割合)。その半分より少ない）
+		local tekiWaku = Config.GeninKotai.MaxKotai
+			* Config.GeninKotai.TouchBairitsu
+			* (1 - Config.GeninKotai.MikataRate)
+		expect(kitei.kazu <= tekiWaku / 2).toBe(true)
 	end
 )
