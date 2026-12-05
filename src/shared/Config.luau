@@ -84,6 +84,19 @@ export type IdoSection = {
 	UketsukeTomei: number,
 }
 
+-- 戦場へ出るときの暗転（Anten、AntenClient。#352）
+export type AntenSection = {
+	Jogen: number,
+	Saitei: number,
+	Fade: number,
+	MadoByo: number,
+	OchitsukiKosu: number,
+	OchitsukiKaisu: number,
+	YomikomiNokori: number,
+	AshimotoFukasa: number,
+	MatsuJogen: number,
+}
+
 -- ロビーの募集（複数の組と募集エリア。Boshu、PartyService、BoshuService）
 -- 出撃前の画面の全画面の配置（#185）
 export type SentakuZenmenSection = {
@@ -2997,6 +3010,7 @@ export type Config = {
 	Tokugi: TokugiSection,
 	PlayerStore: PlayerStoreSection,
 	Ido: IdoSection,
+	Anten: AntenSection,
 	Boshu: BoshuSection,
 	SentakuZenmen: SentakuZenmenSection,
 	Combo: ComboSection,
@@ -3374,6 +3388,21 @@ local Config: Config = {
 		ModoruMachi = 2, -- 帰還の試行が終わってから、戦闘のサーバーのロビーの「公開ロビーへ戻る」を受け付けない秒（すぐ失敗する送り先への連打で試行を重ねない。サーバーとボタンの両方で見る）
 		TenShuki = 1.2, -- 覆いの 3 つの点が 1 巡りする秒
 		UketsukeTomei = 0.35, -- 押した直後（サーバーの返事の前）の覆いの透明度。返事が来たら 0（すぐ断られたときに画面が真っ黒に点滅しないように）
+	},
+
+	-- 戦場へ出るときの暗転（#352）。出撃・再出撃・途中参加で自分の体が戦場に現れるとき、組み上がる途中の戦場を黒で隠し、
+	-- 組み上がったらフェードで明ける。伊賀1〜3 とどの入り方でも同じ値。決まりは Anten.luau、画面は AntenClient。
+	-- どれも Studio と本番で見て直す仮の値（明けた理由と黒だった秒は LocalPlayer の Attribute の AntenGamen に残る）
+	Anten = {
+		Jogen = 12, -- 黒にしてからこの秒が過ぎたら、ほかの条件を見ずに必ず明ける（黒のまま残さない）
+		Saitei = 0.4, -- 黒にしてから明け始めるまでの最低の秒（すぐ揃ったときに点滅させない）
+		Fade = 0.8, -- 明けるフェードの秒
+		MadoByo = 0.25, -- 区画に届く部品の勢いを数える窓の秒
+		OchitsukiKosu = 6, -- 窓の間に区画へ届いた部品がこの数以下なら、落ち着いた窓に数える
+		OchitsukiKaisu = 2, -- 落ち着いた窓がこの回数続いたら、読み込みが落ち着いたとみなす
+		YomikomiNokori = 8, -- 模型と画像の読み込みの残り（ContentProvider.RequestQueueSize）がこの数以下の窓だけを、落ち着いた窓に数える
+		AshimotoFukasa = 30, -- 体の中心から真下へ地面を探す長さ（スタッド）
+		MatsuJogen = 5, -- 見た目を組む部品の「待って」（AntenClient.matsu）が効く上限の秒。外し忘れても、これを過ぎた分は数えない
 	},
 
 	-- ロビーの募集（#185 の分割案 1・2、#188）。ロビーのサーバーが複数の組（パーティー）を持ち、募集エリア（四角）に入った人を

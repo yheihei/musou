@@ -48,6 +48,8 @@ Ui.Layer = {
 	LobbyWindow = 95,
 	Result = 100,
 	Title = 110,
+	-- 戦場へ出るときの暗転（AntenClient。#352）。移動の覆いのすぐ下で、HUD・会話・選択・リザルト・タイトルの画面より上
+	Anten = 115,
 	-- 切符からの出撃を待つ間の覆い（IdoClient。#187）
 	Ido = 120,
 }

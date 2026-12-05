@@ -7,6 +7,7 @@
 --   サーバーが送る人の Player の Attribute（IdoHyoji.ATTRIBUTE）に置く知らせで、保存の待ち・接続・やり直しへ進め、
 --   失敗の知らせで覆いを外して、理由と今いる場所を画面の上に出す。押していない同行者も同じ知らせで覆いが出る
 -- - 切符を持って着いた人は、準備が済むまで覆いを出す。出撃は、出撃メンバーとしてロビー以外のフェーズを見たら外す。
+--   外した後に組み上がる途中の戦場を隠すのは、覆いのすぐ下の層の暗転（AntenClient。#352。ここからは呼ばない）。
 --   サーバーがあきらめたとき（workspace の Attribute）と期限でも外し、出撃前の画面に任せる。帰還は、PartyState と自分の
 --   キャラクターがそろったら外す（募集を使うロビーでは空の PartyState が届くので、自分がメンバーにいるかは見ない）
 -- - Roblox の移動画面には、止まった絵の覆い（見出しと「サーバーへ接続しています」）を TeleportService:SetTeleportGui で
@@ -35,24 +36,16 @@ local hajime = os.clock()
 local Config = require(ReplicatedStorage.Shared.Config)
 local IdoHyoji = require(ReplicatedStorage.Shared.IdoHyoji)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
+local KuroMaku = require(script.Parent.KuroMaku)
 local PartyClient = require(script.Parent.PartyClient)
 local Ui = require(script.Parent.Ui)
 
 local IdoClient = {}
 
-type Ooi = {
-	screen: ScreenGui,
-	maku: Frame,
-	midashi: TextLabel,
-	jotai: TextLabel,
-	ten: { Frame },
-}
+type Ooi = KuroMaku.Maku
 
 -- 送った側から持ち越す計測は、これより古ければ今の移動のものとして読まない（ミリ秒）
 local KEISOKU_FURUI = 10 * 60 * 1000
--- 点の大きさと間（ピクセル）
-local TEN = 10
-local TEN_AIDA = 16
 
 local kippu: ShutsugekiIdo.Kippu? = nil
 local state = IdoHyoji.new()
@@ -138,79 +131,10 @@ function IdoClient.kekka(): IdoHyoji.Kekka?
 	return state.kekka
 end
 
--- 覆いの部品を作る。parent が nil なら、どこにも置かない（Roblox の移動画面に引き継ぐ絵）
+-- 覆いの部品を作る（形は KuroMaku。戦場へ出るときの暗転と同じ）。parent が nil なら、どこにも置かない
+-- （Roblox の移動画面に引き継ぐ絵）
 local function buildOoi(parent: Instance?, shurui: IdoHyoji.Shurui, jotai: string): Ooi
-	local ten: { Frame } = {}
-	for index = 1, 3 do
-		ten[index] = Ui.create("Frame", {
-			Size = UDim2.fromOffset(TEN, TEN),
-			Position = UDim2.fromOffset((index - 1) * (TEN + TEN_AIDA), 0),
-			BackgroundColor3 = Ui.Color.Accent,
-			BackgroundTransparency = 0.4,
-			BorderSizePixel = 0,
-		}, { Ui.create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-	end
-	local midashi: TextLabel = Ui.create("TextLabel", {
-		LayoutOrder = 1,
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		Font = Ui.Font.Bold,
-		TextSize = Ui.TextSize.Large,
-		TextColor3 = Ui.Color.Text,
-		TextWrapped = true,
-		Text = IdoHyoji.midashi(shurui),
-	})
-	local jotaiLabel: TextLabel = Ui.create("TextLabel", {
-		LayoutOrder = 3,
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		Font = Ui.Font.Body,
-		TextSize = Ui.TextSize.Body,
-		TextColor3 = Ui.Color.Text,
-		TextTransparency = 0.25,
-		TextWrapped = true,
-		Text = jotai,
-	})
-	local maku: Frame = Ui.create("Frame", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BorderSizePixel = 0,
-		-- 下の画面のボタンを押させない
-		Active = true,
-	}, {
-		Ui.create("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(0.86, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-		}, {
-			Ui.create("UIListLayout", {
-				FillDirection = Enum.FillDirection.Vertical,
-				HorizontalAlignment = Enum.HorizontalAlignment.Center,
-				SortOrder = Enum.SortOrder.LayoutOrder,
-				Padding = UDim.new(0, 14),
-			}),
-			midashi,
-			Ui.create("Frame", {
-				LayoutOrder = 2,
-				Size = UDim2.fromOffset(TEN * 3 + TEN_AIDA * 2, TEN),
-				BackgroundTransparency = 1,
-			}, ten),
-			jotaiLabel,
-		}),
-	})
-	local screen: ScreenGui = Ui.create("ScreenGui", {
-		Name = "IdoOoi",
-		DisplayOrder = Ui.Layer.Ido,
-		ResetOnSpawn = false,
-		IgnoreGuiInset = true,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, { maku })
-	screen.Parent = parent
-	return { screen = screen, maku = maku, midashi = midashi, jotai = jotaiLabel, ten = ten }
+	return KuroMaku.build(parent, "IdoOoi", Ui.Layer.Ido, IdoHyoji.midashi(shurui), jotai)
 end
 
 -- Roblox の移動画面に引き継ぐ覆いを渡しておく。移動のたびに渡し直す必要があるので、知らせが届くたびにも呼ぶ
@@ -370,8 +294,7 @@ local function onFrame()
 	end
 	local now = os.clock()
 	for index, ten in current.ten do
-		local iso = (now / Config.Ido.TenShuki - (index - 1) / 3) % 1
-		ten.BackgroundTransparency = 0.15 + 0.7 * math.abs(iso * 2 - 1)
+		ten.BackgroundTransparency = KuroMaku.tenTomei(index, now)
 	end
 	apply(IdoHyoji.toki(state, now))
 end

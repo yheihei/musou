@@ -44,11 +44,16 @@
 -- - 画面上部の戦況の1段案（#182 の監査の 5 の比べる設定。帳簿の無い戦いのソロだけ1段に並べて帯を低くする）の切り替えは、
 --   起動したときと窓口の SetJokyoIchidan で workspace の Attribute（BattleStatus.ICHIDAN_ATTRIBUTE）に書く。
 --   既定は Config.luau の BattleStatus 節の Ichidan（切）で、窓口の上書きはテストプレイを止めれば消える
+-- - 戦場の準備の合図（#352。workspace の Attribute の SentoJunbi。Anten.JUNBI_ATTRIBUTE）は、出撃のたびとロビーへ戻すときに
+--   false、started を受ける処理が一通り済んだ次のフレームで true にする。クライアントの暗転（AntenClient）が明ける条件の
+--   1 つに読む（戦闘中の再出撃と途中参加では元から true）。窓口の SetAntenTome on の間は true にしない（暗転が上限の秒で
+--   明けるのを確かめる）。今の値は窓口の DumpAnten
 -- - 片付けは各サービスが started・finished・phaseChanged を受けて行う
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Anten = require(ReplicatedStorage.Shared.Anten)
 local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
 local Boshu = require(ReplicatedStorage.Shared.Boshu)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -126,6 +131,8 @@ local partySizeOverride: number? = nil
 -- 上部の戦況の1段案（#182 の監査の 5 の比べる設定）の上書き（窓口の SetJokyoIchidan）。nil なら Config.luau の
 -- BattleStatus 節の Ichidan
 local ichidanOverride: boolean? = nil
+-- 戦場の準備の合図（#352）。sunda は今の出撃の準備が済んだか、tome は窓口の SetAntenTome で合図を止めているか
+local junbi = { sunda = false, tome = false }
 local rejectedRemote: RemoteEvent
 local resultRemote: RemoteEvent
 local playEventSceneRemote: RemoteEvent
@@ -207,6 +214,12 @@ local function clearSoheiryokuShikenchi()
 	end
 end
 
+-- 戦場の準備の合図を書き、クライアントへ複製する（暗転が明ける条件の 1 つ。#352）。窓口で止めている間は false のまま
+local function setJunbi(sunda: boolean)
+	junbi.sunda = sunda
+	workspace:SetAttribute(Anten.JUNBI_ATTRIBUTE, sunda and not junbi.tome)
+end
+
 -- 上部の戦況の1段案の切り替え。窓口の SetJokyoIchidan の上書きがあればそれ、無ければ Config.luau の BattleStatus 節の Ichidan
 local function ichidanEnabled(): boolean
 	if ichidanOverride ~= nil then
@@ -253,6 +266,8 @@ local function transition(event: StagePhase.Event): boolean
 	end
 	if event == "Shutsugeki" or next == "Lobby" then
 		clearSoheiryokuShikenchi()
+		-- 戦場の準備の合図を下ろす（出撃のたびと、ロビーへ戻すとき。#352）
+		setJunbi(false)
 	end
 	if next == "Lobby" then
 		-- ステージを終えたので、出撃したときに固定した特技の補正を外す
@@ -639,6 +654,12 @@ function StageService.shutsugeki(
 	startedEvent:Fire(
 		{ stageId = stage.id, members = members, count = #members, partySize = current.partySize } :: StartInfo
 	)
+	-- started を受ける処理（拠点・部隊・目印・区画の範囲など）が一通り済んだ次のフレームで、戦場の準備の合図を立てる（#352）
+	task.delay(0, function()
+		if session == current then
+			setJunbi(true)
+		end
+	end)
 	-- 戦闘の画面で流す出撃は、イベントシーンのフェーズをすぐ抜けて戦闘を始める（開始のイベントシーンの無いステージと同じ道）
 	beginScene(current, if kaishiSento then nil else startId)
 	return nil
@@ -1156,6 +1177,35 @@ local function registerDebugCommands()
 				.. "（Scene は開始のイベントシーン、Sento は戦闘画面の台詞）。次の出撃から"
 		end
 	)
+	DebugCommand.register(
+		"SetAntenTome",
+		"<on|off>",
+		"戦場の準備の合図（workspace の Attribute の SentoJunbi。#352）を止める。on の間の出撃は合図が立たず、クライアントの暗転が上限の秒（Config.luau の Anten 節の Jogen）で明ける。戦闘中の再出撃は合図が立っている間だけ暗転するので、on の間は暗転しない。off で、準備の済んだ出撃の合図をすぐ立てる。このサーバーの間だけ",
+		function(value)
+			if value ~= "on" and value ~= "off" then
+				error(`on か off で指定する（{tostring(value)}）`, 0)
+			end
+			junbi.tome = value == "on"
+			setJunbi(junbi.sunda)
+			return `戦場の準備の合図は {if junbi.tome then "止めている" else "止めていない"}（今の値 {tostring(
+				workspace:GetAttribute(Anten.JUNBI_ATTRIBUTE)
+			)}）`
+		end
+	)
+	DebugCommand.register(
+		"DumpAnten",
+		"",
+		"戦場の準備の合図（#352）の状態を 1 行で返す（junbi は workspace の Attribute の SentoJunbi、sunda は今の出撃の準備が済んだか、tome は SetAntenTome で止めているか、phase は今のフェーズ）。明けた理由と黒だった秒はクライアントの LocalPlayer の Attribute の AntenGamen",
+		function()
+			return string.format(
+				"junbi=%s sunda=%s tome=%s phase=%s",
+				tostring(workspace:GetAttribute(Anten.JUNBI_ATTRIBUTE)),
+				tostring(junbi.sunda),
+				tostring(junbi.tome),
+				phase
+			)
+		end
+	)
 	DebugCommand.register("DumpStage", "", "ステージの進行の状態を JSON で返す", function()
 		local names = {}
 		for _, member in StageService.getMembers() do
@@ -1208,6 +1258,7 @@ function StageService.start()
 	local skipRemote = remotes:WaitForChild("SkipEventScene") :: RemoteEvent
 	skipRemote.OnServerEvent:Connect(onSkipEventScene)
 	PartyService.changed:Connect(onPartyChanged)
+	setJunbi(false)
 	publishIchidan()
 	registerDebugCommands()
 	task.spawn(function()

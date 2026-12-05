@@ -3520,6 +3520,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.PlayerStore = Config.PlayerStore
 	-- 出撃と帰還でサーバーを移る経路（#187）
 	SNAPSHOT.Ido = Config.Ido
+	-- 戦場へ出るときの暗転（#352）
+	SNAPSHOT.Anten = Config.Anten
 	-- ロビーの募集（#188）
 	SNAPSHOT.Boshu = Config.Boshu
 	-- 出撃前の画面の全画面の配置（#185）

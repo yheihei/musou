@@ -9,6 +9,8 @@
 --   この画面で作って消す
 -- - 夜明け前から朝日への進みは、戦闘の残り時間（StagePhase.DEADLINE_ATTRIBUTE）と勝ち（KetchakuEnshutsu の victory）から
 --   Keshiki.susumiOf で決める。残り時間が消えた後（決着の後）は最後の値のまま
+-- - 区画の景色へ切り替えている間（重みが 1 に届くまで）だけ、戦場へ出るときの暗転に待ってもらう（AntenClient.matsu。#352。
+--   切り替わる途中の空と光を見せない）。区画を出るときと、書くのを止めている間は待たせない
 -- - 画面が描かれていない間も値が進むよう Heartbeat で動かす。確かめるときは Lighting.Keshiki の Enabled と Attribute の
 --   KeshikiOmomi（入れ替えの重み）・KeshikiSusumi（夜明けの進み）を読む
 -- - 見た目の値を Studio で試すときは、Lighting の Attribute の KeshikiTomeru を true にすると、ここは書くのを止める
@@ -23,6 +25,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Keshiki = require(ReplicatedStorage.Shared.Keshiki)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local AntenClient = require(script.Parent.Parent.AntenClient)
 
 local KeshikiController = {}
 
@@ -53,6 +56,19 @@ local deadline: number? = nil
 local nokoriSaigo: number? = nil
 local iroEffect: ColorCorrectionEffect? = nil
 local tadayoi: { [string]: { box: Part, emitter: ParticleEmitter } } = {}
+-- 暗転に出している「待って」を外す関数（出していなければ nil）
+local machiHazusu: (() -> ())? = nil
+
+-- 景色へ切り替えている間だけ、暗転に待ってもらう
+local function matsu(suru: boolean)
+	local hazusu = machiHazusu
+	if suru and not hazusu then
+		machiHazusu = AntenClient.matsu(NAME)
+	elseif not suru and hazusu then
+		machiHazusu = nil
+		hazusu()
+	end
+end
 
 local function rgbOf(color: Color3): { number }
 	return { color.R * 255, color.G * 255, color.B * 255 }
@@ -313,6 +329,7 @@ end
 
 local function step(dt: number)
 	if Lighting:GetAttribute("KeshikiTomeru") == true then
+		matsu(false)
 		return
 	end
 	local mokuhyo, mama = mokuhyoOf()
@@ -322,10 +339,12 @@ local function step(dt: number)
 	end
 	local current = def
 	if not current then
+		matsu(false)
 		return
 	end
 	local mokuhyoOmomi = if mokuhyo or mama then 1 else 0
 	omomi = Keshiki.yoseru(omomi, mokuhyoOmomi, dt, current.Kirikae)
+	matsu(mokuhyoOmomi == 1 and omomi < 1 - EPS)
 	if omomi <= 0 and mokuhyoOmomi == 0 then
 		if moto then
 			modosu(moto)

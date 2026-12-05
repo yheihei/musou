@@ -17,6 +17,12 @@ local Controllers = script:WaitForChild("Controllers")
 local IdoClient = require(script:WaitForChild("IdoClient"))
 -- 切符を持って着いた人の読み込み表示を、ほかの読み込みより先に出す（#187）
 IdoClient.hayai()
+local AntenClient = require(script:WaitForChild("AntenClient"))
+-- 出撃の切符を持って着いた人は、起動したときから暗転を覆いの下に置く（覆いが外れても、組み上がる途中の戦場を見せない。#352）
+do
+	local kippu = IdoClient.kippu()
+	AntenClient.hayai(kippu ~= nil and kippu.shurui == "Shutsugeki")
+end
 local InputLog = require(script:WaitForChild("InputLog"))
 local PartyClient = require(script:WaitForChild("PartyClient"))
 local TokugiClient = require(script:WaitForChild("TokugiClient"))
@@ -81,8 +87,19 @@ local AuraController = require(Controllers:WaitForChild("AuraController"))
 
 -- 入室直後の PartyState と特技と秘計の熟練度の記録を受け取るため、画面より先に始める
 PartyClient.start()
+-- 戦場へ出るときの暗転（#352）。自分のフェーズと体の出現を見て黒にし、組み上がったらフェードで明ける。
+-- 着いた後の準備が戦場に出ないまま終わったら（出撃の中止・あきらめ・期限）、起動したときに置いた黒を明ける
+AntenClient.start()
+IdoClient.changed:Connect(function()
+	if not IdoClient.busy() then
+		AntenClient.yameru()
+	end
+end)
 -- サーバーを移る間の読み込み表示を始める（切符は読み込みの最初に読んである。タイトル画面と出撃前の画面より先に。#187）
 IdoClient.start()
+if not IdoClient.busy() then
+	AntenClient.yameru()
+end
 TokugiClient.start()
 JukurendoClient.start()
 -- 入室したらタイトル画面を出す。出撃前の画面と非公式の表記は、タイトル画面を閉じるまで出さないので、それらより先に始める
