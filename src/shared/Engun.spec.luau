@@ -404,8 +404,10 @@ test(
 )
 
 test(
-	"枠で入っていた将は、ほかに戦う相手がいなくなったら枠を手放す（枠は相手のいる将のもの）",
+	"理由が AiteNashi に替わった将は、持っていた枠を手放す（neraiKimeru。枠は道中の決まりで入った将のもの）",
 	function()
+		-- 枠を持つ将の理由が AiteNashi に替わるのは、道中の決まりで狙えなくなった時だけ（敵軍の将が実戦をやめた。
+		-- 下忍が一時いなくなっただけなら handanOf が Dochu のまま返す = 上の side 2。#361 の PM判断 2026-12-06 03:20）
 		local waku: Engun.Waku = {}
 		expect(Engun.neraiKimeru(waku, "A", "Teki", "Dochu", P)).toBe("Dochu")
 		expect(Engun.neraiKimeru(waku, "A", "Teki", "AiteNashi", P)).toBe("AiteNashi")
