@@ -36,6 +36,8 @@
 --   判断は ReplicatedStorage.Shared.SerifuMujun、状態は workspace の Attribute）は、戦闘のフェーズの間、届いたときと順番が
 --   来たときに出さずに外す（物語の行でも。出している1本は切らない）。外した数は SeiriKazu に足す
 --
+-- - 発する側が「出しておく秒」を渡した台詞（#365。Remote の 6 つ目。SerifuService.play の byo）は、文の長さと待ちの数に
+--   よらずその秒で次へ送る（Serifu.battleTime。続けて届く台詞の間隔に合わせる。今は窮地で何人も続けて言う不覚の台詞）
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）。話者の名前は会話窓と同じ色
 -- - 顔は会話窓と同じ顔グラフィックの登録表から引く。登録の無い話者は顔を出さず、本文を左へ広げる
 -- - 上部の枠でなく自キャラの足元の帯に出す（#182 の PM判断 2026-11-28。本人「会話が目に付く場所になく、展開がわかりにくい」。
@@ -98,6 +100,8 @@ type Line = {
 	text: string,
 	-- 届いた時刻（os.clock）
 	at: number,
+	-- 発する側が渡した「出しておく秒」（#365。Remote の 6 つ目。無ければ文の長さと待ちの数で決まる。Serifu.battleTime）
+	byo: number?,
 }
 
 type Gui = {
@@ -313,7 +317,11 @@ function SerifuController.start()
 			if Serifu.isSakidashi(line.id) then
 				gui.screen:SetAttribute("SakiDashita", (gui.screen:GetAttribute("SakiDashita") :: number? or 0) + 1)
 			end
-			miseteMatsu(line, Serifu.battleTime(line.text, #queue.items, Serifu.isMonogatari(line.id)), generation)
+			miseteMatsu(
+				line,
+				Serifu.battleTime(line.text, #queue.items, Serifu.isMonogatari(line.id), line.byo),
+				generation
+			)
 		end
 		-- 待っている間に捨てられていたら、枠に触らない（捨てたときに隠した。次の台詞は新しい処理が出している）
 		if Serifu.isCurrent(queue, generation) then
@@ -368,7 +376,14 @@ function SerifuController.start()
 
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PlaySerifu") :: RemoteEvent
 	remote.OnClientEvent:Connect(
-		function(speaker: unknown, hyojo: unknown, serifuId: unknown, speakerName: unknown, speakerGun: unknown)
+		function(
+			speaker: unknown,
+			hyojo: unknown,
+			serifuId: unknown,
+			speakerName: unknown,
+			speakerGun: unknown,
+			dashiByo: unknown
+		)
 			if type(speaker) ~= "string" or type(serifuId) ~= "string" then
 				return
 			end
@@ -390,6 +405,7 @@ function SerifuController.start()
 				id = serifuId,
 				text = text,
 				at = os.clock(),
+				byo = if Serifu.isDashiByo(dashiByo) then dashiByo :: number else nil,
 			}
 			ObiKanri.rireki(`S+ {line.id} {line.speaker}`)
 			-- 今の状態と矛盾する台詞は入れず、待っている矛盾した台詞も外す

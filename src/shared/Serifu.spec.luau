@@ -587,3 +587,32 @@ test(
 		end
 	end
 )
+
+test(
+	"出しておく秒（#365）: 発する側が渡した秒があれば、文の長さにも待ちの数にもよらずその秒。省くか正しくなければ今までの秒",
+	function()
+		local p = Config.Serifu
+		local mijikai, nagai = Serifu.textOf("ShikenTanshuku") :: string, Serifu.textOf("ShikenNagai") :: string
+		-- 省くと今までどおり（短い文は BattleTime、長い文は延び、待ちが重なれば BattleIsogiTime）
+		expect(Serifu.battleTime(mijikai)).toBe(p.BattleTime)
+		expect(Serifu.battleTime(nagai) > p.BattleTime).toBe(true)
+		expect(Serifu.battleTime(nagai, p.BattleIsogiMachi)).toBe(p.BattleIsogiTime)
+		expect(Serifu.battleTime(mijikai, 0, false, nil)).toBe(p.BattleTime)
+		-- 渡すと、その秒（長い文でも・待ちが重なっても・物語の行でも）
+		expect(Serifu.battleTime(mijikai, 0, false, 3)).toBe(3)
+		expect(Serifu.battleTime(nagai, 0, false, 3)).toBe(3)
+		expect(Serifu.battleTime(nagai, p.BattleIsogiMachi, false, 3)).toBe(3)
+		expect(Serifu.battleTime(nagai, 0, true, 3)).toBe(3)
+		expect(Serifu.battleTime(mijikai, 0, false, 10)).toBe(10)
+		-- 正しくない秒（0 以下・無限）は無いのと同じ
+		expect(Serifu.battleTime(mijikai, 0, false, 0)).toBe(p.BattleTime)
+		expect(Serifu.battleTime(mijikai, 0, false, -1)).toBe(p.BattleTime)
+		expect(Serifu.battleTime(mijikai, 0, false, math.huge)).toBe(p.BattleTime)
+		-- Remote で届いた値の確かめ
+		expect({ Serifu.isDashiByo(3), Serifu.isDashiByo(0.1) }).toEqual({ true, true })
+		for _, value in { 0, -1, math.huge, 0 / 0, "3", true } :: { any } do
+			expect(Serifu.isDashiByo(value)).toBe(false)
+		end
+		expect(Serifu.isDashiByo(nil)).toBe(false)
+	end
+)

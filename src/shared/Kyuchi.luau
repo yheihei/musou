@@ -35,12 +35,17 @@
 --   narabiOf、枠の優先 = 輪の数までは先に出す wakuSakiOf）。個体を出すのは GeninKotaiService で、窮地の分岐は持たない。
 --   救えた・倒された・消えたで外す
 -- - 不覚の台詞（#365 の本人の依頼 2026-12-06「「XXを救え」を出す前にそのキャラに状況説明させて」）: 予兆に入った時に、
---   囲まれる将が一言いう（表 FUKAKU。見た目の種類 → 将。fukakuOf）。同じ出来事の並び（1 回の見回り・段が済む時・窓口の
---   1 回）で何人も予兆に入った時は、行の表の順で最初の、台詞を持つ 1 人だけが言う（fukakuKumiOf）。台詞を出した組の行は、
---   知らせ「囲まれた！」と目標「{名前}を救え！」を、予兆から SukueMaByo 秒後まで待たせる（sukueMataseru。組の全員が同じ
---   時刻）。囲み・体力の減り・交戦は今までどおりで、見せ方だけ遅らせる。出してよいかは sukueDeruKa が行の状態から決める
---   （囲んでいる行だけ。待たせた行は時刻を過ぎてから、待たせていない行は囲んだらすぐ）。その前に片付いた行（救えた・主が
---   倒された・将が倒れた・消えた）は、「救え」も知らせも出ない。知らせは、出してよくなった見回りでまとめて 1 本（shiraseToru）
+--   囲まれる将が一言いう（表 FUKAKU。見た目の種類 → 将。fukakuOf）。台詞の出だし serifuAt を行の記録に持ち、見回りが
+--   その時刻を過ぎた時に出来事 Serifu を返す（別の時計は持たない。発動した呼び出しの中でも返すので、1 人目は予兆と同時）。
+--   ふつうは予兆の時刻。同じ呼び出し（1 回の見回り・段が済む時・窓口の 1 回）で何人も予兆に入った時は、台詞を持つ将を
+--   行の表の順に並べ、1 人ずつ SukueMaByo 秒ずらす（本人 2026-12-06 06:42「3人とも話させて」。0・2.5・5 秒）。何人も
+--   並べた組の台詞は、出しておく秒（serifuByoOf）を付けて返す（今の 1 本 5.5 秒のままだと、前の台詞の上に次が詰まる）。
+--   台詞を持たない将は順に数えない
+-- - 「救え」（知らせ「囲まれた！」と目標「{名前}を救え！」）は 1 人ずつ、その行の serifuAt + SukueMaByo を過ぎてから
+--   （sukueDeruKa。囲んでいる行だけ。台詞を持たない行は囲んだらすぐ）。目標の文は「カルマを救え！」→「カルマ・アトザを
+--   救え！」→「カルマら3人を救え！」と伸びる。知らせは、出してよくなった見回りのぶんを 1 本（shiraseToru）。囲み・体力の
+--   減り・交戦は今までどおり予兆の YochoByo 秒後で、見せ方だけ遅らせる。片付いた行（救えた・主が倒された・将が倒れた・
+--   消えた）は、まだ言っていなければ台詞も、「救え」も知らせも出ない
 
 local Config = require("./Config")
 local Dankai = require("./Dankai")
@@ -71,9 +76,12 @@ export type Wana = {
 	kakomiAt: number?,
 	owariAt: number?,
 	riyu: Riyu?,
-	-- 「救え」（目標の文と知らせ「囲まれた！」）を出してよくなる時刻（#365。不覚の台詞を出した組の行だけ。無ければ囲んだら
-	-- すぐ）と、知らせ「囲まれた！」を出した時刻（1 回だけ出す印）
-	sukueAt: number?,
+	-- 不覚の台詞（#365）の出だしの時刻（台詞を持つ将だけ。無ければ台詞を言わず、「救え」は囲んだらすぐ）と、台詞を出来事
+	-- Serifu で返した時刻（1 回だけ言う印）、台詞を出しておく秒（何人も並べた組の行だけ。無ければ台詞の仕組みの今の秒）
+	serifuAt: number?,
+	hanashitaAt: number?,
+	serifuByo: number?,
+	-- 知らせ「囲まれた！」を出した時刻（1 回だけ出す印）
 	shiraseAt: number?,
 	-- 囲んだ時の将の体力と、出た時の伏兵の兵数（減りの速さの元）
 	hajimeHealth: number?,
@@ -118,7 +126,7 @@ export type Nyuryoku = {
 	nushiTaoreta: { [string]: boolean }?,
 }
 
-export type Shurui = "Yocho" | "Modosu" | "Kakomu" | "Heri" | "Tasuketa" | "Utareta" | "Kieta"
+export type Shurui = "Yocho" | "Modosu" | "Kakomu" | "Heri" | "Tasuketa" | "Utareta" | "Kieta" | "Serifu"
 
 -- 見回りで起きたこと。動かす側（KyuchiService）がこの順に起こす
 -- - Yocho: 予兆を出し、将の部隊を止める（sho・butai・ichi）
@@ -126,6 +134,8 @@ export type Shurui = "Yocho" | "Modosu" | "Kakomu" | "Heri" | "Tasuketa" | "Utar
 -- - Kakomu: 伏兵を出して囲む（sho・butai・ichi）
 -- - Heri: 将の体力を ryo 減らす
 -- - Tasuketa・Utareta・Kieta: 終わり（riyu）
+-- - Serifu: 将 sho が不覚の台詞 serifu（表情と Serifu.luau の ID）を言う（#365。byo は出しておく秒。無ければ今の秒）。
+--   その見回りの状態の移りの後ろに並ぶ（同じ見回りで片付いた行は言わない）
 export type Dekigoto = {
 	shurui: Shurui,
 	wana: string,
@@ -134,10 +144,9 @@ export type Dekigoto = {
 	ichi: Point?,
 	ryo: number?,
 	riyu: Riyu?,
+	serifu: { hyojo: RemoteSchema.Hyojo, id: string }?,
+	byo: number?,
 }
-
--- 不覚の台詞（#365）を言う 1 人（罠の ID・将・表情・Serifu.luau の ID）
-export type FukakuKumi = { wana: string, sho: string, hyojo: RemoteSchema.Hyojo, id: string }
 
 local Kyuchi = {}
 
@@ -342,8 +351,67 @@ local function hatsudo(wana: Wana, sho: Sho, now: number): Dekigoto
 	wana.butai = sho.butai
 	wana.ichi = { x = sho.x, z = sho.z }
 	wana.yochoAt = now
-	wana.sukueAt, wana.shiraseAt = nil, nil
+	wana.serifuAt, wana.hanashitaAt, wana.serifuByo, wana.shiraseAt = nil, nil, nil, nil
 	return { shurui = "Yocho", wana = wana.teigi.id, sho = sho.id, butai = sho.butai, ichi = wana.ichi }
+end
+
+-- 何人も並べた組の不覚の台詞（#365）を出しておく秒。次の将の台詞までの間（SukueMaByo）に、次の台詞を送る見回りの遅れ
+-- （最大で見回りの間隔 Interval。段が済む時・窓口の発動は見回りと位相がずれる）を足す。ちょうど SukueMaByo にすると、
+-- 次の台詞が届く前に前の台詞が終わって帯が空き、待っている知らせが先に出て、次の台詞が自分の「救え」より後になりうる
+function Kyuchi.serifuByoOf(params: Params?): number
+	local p = params or Config.Kyuchi
+	return p.SukueMaByo + p.Interval
+end
+
+-- この呼び出しの出来事 dekigoto で予兆に入った行に、不覚の台詞の出だし（serifuAt）を割り当てる（#365）。台詞（fukakuOf）を
+-- 持つ将を行の表の順（出来事の順ではない）に並べ、1 人目は今、次から SukueMaByo 秒ずつ後。台詞を持たない将は数えない
+-- （serifuAt を持たず、「救え」は囲んだらすぐ）。何人も並べた時は、全員の台詞に出しておく秒を付ける
+local function serifuNaraberu(state: State, dekigoto: { Dekigoto }, now: number, p: Params)
+	local kumi: { [string]: boolean } = {}
+	for _, d in dekigoto do
+		if d.shurui == "Yocho" then
+			kumi[d.wana] = true
+		end
+	end
+	local narabi: { Wana } = {}
+	for _, wana in state.list do
+		local sho = wana.sho
+		if kumi[wana.teigi.id] and wana.jotai == "Yocho" and sho and Kyuchi.fukakuOf(sho, wana.teigi.mitame) then
+			table.insert(narabi, wana)
+		end
+	end
+	for index, wana in narabi do
+		wana.serifuAt = now + (index - 1) * p.SukueMaByo
+		wana.serifuByo = if #narabi >= 2 then Kyuchi.serifuByoOf(p) else nil
+	end
+end
+
+-- 台詞の出だし（serifuAt）を過ぎた、まだ言っていない行の出来事 Serifu を、行の表の順に dekigoto へ足す（#365）。言うのは
+-- 予兆か囲みの間の行だけ（片付いた行・待ちへ戻った行は言わない）。状態の移りを済ませた後に呼ぶ
+local function serifuTasu(state: State, dekigoto: { Dekigoto }, now: number)
+	for _, wana in state.list do
+		local sho, serifuAt = wana.sho, wana.serifuAt
+		if
+			(wana.jotai ~= "Yocho" and wana.jotai ~= "Kakomi")
+			or not sho
+			or not serifuAt
+			or wana.hanashitaAt ~= nil
+			or now < serifuAt
+		then
+			continue
+		end
+		local fukaku = Kyuchi.fukakuOf(sho, wana.teigi.mitame)
+		if fukaku then
+			wana.hanashitaAt = now
+			table.insert(dekigoto, {
+				shurui = "Serifu",
+				wana = wana.teigi.id,
+				sho = sho,
+				serifu = fukaku,
+				byo = wana.serifuByo,
+			})
+		end
+	end
 end
 
 -- 将 sho が、行 teigi の相手になれるか（行の相手で、生きて、兵のいる部隊を率いている）
@@ -404,7 +472,7 @@ function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Deki
 				table.insert(dekigoto, { shurui = "Modosu", wana = id, sho = wana.sho, butai = wana.butai })
 				wana.jotai = "Machi"
 				wana.sho, wana.butai, wana.ichi, wana.yochoAt = nil, nil, nil, nil
-				wana.sukueAt, wana.shiraseAt = nil, nil
+				wana.serifuAt, wana.hanashitaAt, wana.serifuByo, wana.shiraseAt = nil, nil, nil, nil
 				table.clear(wana.haitta)
 			elseif nushiTaoretaKa(wana, input) then
 				-- 予兆の間に罠の主が倒された。囲まずに消える（止めた部隊は放す）
@@ -498,6 +566,9 @@ function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Deki
 		end
 		table.insert(dekigoto, hatsudo(wana, sho, now))
 	end
+	-- 不覚の台詞（#365）: この見回りで予兆に入った行に出だしを割り当て、出だしを過ぎた行の台詞を返す
+	serifuNaraberu(state, dekigoto, now, p)
+	serifuTasu(state, dekigoto, now)
 	return dekigoto
 end
 
@@ -547,6 +618,9 @@ function Kyuchi.danOwariOkosu(
 			table.insert(dekigoto, hatsudo(wana, erabi, now))
 		end
 	end
+	-- 不覚の台詞（#365）は見回りの発動と同じ（1 人目はこの場で返し、次からは見回りが出だしを過ぎた時に返す）
+	serifuNaraberu(state, dekigoto, now, p)
+	serifuTasu(state, dekigoto, now)
 	return dekigoto
 end
 
@@ -563,8 +637,9 @@ function Kyuchi.nushiListOf(state: State): { string }
 end
 
 -- 待っている罠 id を、段と地域を見ずに将 sho で発動させる（窓口の OkosuKyuchi。確認用）。予兆から先は見回りと同じ。
--- 発動したら出来事、できなければ理由の文字列（罠が無い・待っていない・将がもう相手・部隊を率いていない・同時の上限）
-function Kyuchi.okosu(state: State, id: string, sho: Sho, now: number, params: Params?): (Dekigoto?, string?)
+-- 発動したら出来事の並び（予兆と、台詞を持つ将なら不覚の台詞。#365）、できなければ理由の文字列（罠が無い・待っていない・
+-- 将がもう相手・部隊を率いていない・同時の上限）
+function Kyuchi.okosu(state: State, id: string, sho: Sho, now: number, params: Params?): ({ Dekigoto }?, string?)
 	local p = params or Config.Kyuchi
 	local wana = Kyuchi.find(state, id)
 	if not wana then
@@ -578,7 +653,10 @@ function Kyuchi.okosu(state: State, id: string, sho: Sho, now: number, params: P
 	elseif Kyuchi.dojiOf(state) >= p.DojiJogen then
 		return nil, "DojiJogen"
 	end
-	return hatsudo(wana, sho, now), nil
+	local dekigoto = { hatsudo(wana, sho, now) }
+	serifuNaraberu(state, dekigoto, now, p)
+	serifuTasu(state, dekigoto, now)
+	return dekigoto, nil
 end
 
 -- 予兆を出す点（将の位置 ichi の周りに、YochoKazu 個を等しい角度で、YochoHankei 離して並べる）
@@ -644,58 +722,32 @@ function Kyuchi.kakomiListOf(state: State): { Wana }
 	return list
 end
 
--- 出来事の並び dekigoto（1 回の見回り・段が済む時・窓口の 1 回ぶん）で予兆に入った行の組から、不覚の台詞（#365）を言う
--- 1 人を選ぶ。組の行のうち、行の表の順（出来事の順ではない）で最初の、台詞（fukakuOf）を持つ将。何人いても言うのは 1 人
--- （3 本並ぶと台詞の順番待ちで「救え」より遅れる）。予兆に入った行が無いか、組の誰も台詞を持たなければ nil
-function Kyuchi.fukakuKumiOf(state: State, dekigoto: { Dekigoto }): FukakuKumi?
-	local kumi: { [string]: boolean } = {}
-	for _, d in dekigoto do
-		if d.shurui == "Yocho" then
-			kumi[d.wana] = true
-		end
-	end
-	for _, wana in state.list do
-		local sho = wana.sho
-		if kumi[wana.teigi.id] and wana.jotai == "Yocho" and sho then
-			local fukaku = Kyuchi.fukakuOf(sho, wana.teigi.mitame)
-			if fukaku then
-				return { wana = wana.teigi.id, sho = sho, hyojo = fukaku.hyojo, id = fukaku.id }
-			end
-		end
-	end
-	return nil
-end
-
--- 不覚の台詞を出した組（出来事の並び dekigoto で予兆に入った行の全部。台詞を言わなかった行も）の「救え」を、予兆から
--- SukueMaByo 秒後まで待たせる。組の行は同じ時刻に予兆に入っているので、全員が同じ時刻に出る。台詞を出せた時だけ呼ぶ
--- （出していない組は待たせない = 囲んだらすぐ）
-function Kyuchi.sukueMataseru(state: State, dekigoto: { Dekigoto }, params: Params?)
-	local p = params or Config.Kyuchi
-	for _, d in dekigoto do
-		local wana = if d.shurui == "Yocho" then Kyuchi.find(state, d.wana) else nil
-		local yochoAt = if wana and wana.jotai == "Yocho" then wana.yochoAt else nil
-		if wana and yochoAt then
-			wana.sukueAt = yochoAt + p.SukueMaByo
-		end
+-- 台詞を出せなかった行 id（SerifuService が断った）の台詞の出だしを忘れる（#365。台詞なしで「救え」を待たせない。
+-- 囲んだらすぐ出る）
+function Kyuchi.serifuWasureru(state: State, id: string)
+	local wana = Kyuchi.find(state, id)
+	if wana then
+		wana.serifuAt = nil
 	end
 end
 
 -- 罠 wana の「救え」（目標の文・目標の光と、知らせ「囲まれた！」）を、時刻 now に出してよいか（#365）。囲んでいる行だけ。
--- 不覚の台詞で待たせた行（sukueMataseru）は予兆から SukueMaByo 秒を過ぎてから、待たせていない行は囲んだらすぐ。予兆の間と、
--- 片付いた行（救えた・倒された・消えた・待ちへ戻った）は、待たせた時刻の前でも後でも false
-function Kyuchi.sukueDeruKa(wana: Wana, now: number): boolean
+-- 不覚の台詞を言う行は、その行の台詞の出だし serifuAt から SukueMaByo 秒を過ぎてから、台詞を持たない行は囲んだらすぐ。
+-- 予兆の間と、片付いた行（救えた・倒された・消えた・待ちへ戻った）は、その時刻の前でも後でも false
+function Kyuchi.sukueDeruKa(wana: Wana, now: number, params: Params?): boolean
 	if wana.jotai ~= "Kakomi" then
 		return false
 	end
-	local sukueAt = wana.sukueAt
-	return sukueAt == nil or now >= sukueAt
+	local p = params or Config.Kyuchi
+	local serifuAt = wana.serifuAt
+	return serifuAt == nil or now >= serifuAt + p.SukueMaByo
 end
 
 -- 時刻 now に「救え」を出してよい罠（表の順。目標の文と光はこの並びから作る）
-function Kyuchi.sukueListOf(state: State, now: number): { Wana }
+function Kyuchi.sukueListOf(state: State, now: number, params: Params?): { Wana }
 	local list: { Wana } = {}
 	for _, wana in state.list do
-		if Kyuchi.sukueDeruKa(wana, now) then
+		if Kyuchi.sukueDeruKa(wana, now, params) then
 			table.insert(list, wana)
 		end
 	end
@@ -705,10 +757,10 @@ end
 -- 知らせ「囲まれた！」を今の見回りで出す罠を取り出す（表の順。動かす側が 1 本にまとめて送る）。「救え」を出してよく
 -- （sukueDeruKa）、まだ知らせを出していない罠で、伏兵を出せた罠（deta。罠の ID → true。出せなかった罠は次の見回りで
 -- 消えるので知らせない）。取り出した罠には出した時刻を覚えて、次からは返さない
-function Kyuchi.shiraseToru(state: State, now: number, deta: { [string]: boolean }): { Wana }
+function Kyuchi.shiraseToru(state: State, now: number, deta: { [string]: boolean }, params: Params?): { Wana }
 	local list: { Wana } = {}
 	for _, wana in state.list do
-		if wana.shiraseAt == nil and deta[wana.teigi.id] and Kyuchi.sukueDeruKa(wana, now) then
+		if wana.shiraseAt == nil and deta[wana.teigi.id] and Kyuchi.sukueDeruKa(wana, now, params) then
 			wana.shiraseAt = now
 			table.insert(list, wana)
 		end

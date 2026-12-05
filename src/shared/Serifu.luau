@@ -517,11 +517,22 @@ function Serifu.lineTime(text: string): number
 	return Serifu.typingTime(text) + jikan.HoldTime + Serifu.length(text) * jikan.HoldPerChar
 end
 
+-- 発する側が渡す「出しておく秒」（#365。Remotes.PlaySerifu の 6 つ目。SerifuService.play の byo）として正しいか。
+-- 0 より大きい有限の数だけ
+function Serifu.isDashiByo(value: unknown): boolean
+	return type(value) == "number" and value > 0 and value < math.huge
+end
+
 -- 戦闘中の台詞を1本出しておく秒数。BattleKijunMoji 文字までは BattleTime、超えた1文字ごとに BattlePerChar を足して
 -- BattleTimeMax で止める。machi は出し始めるときに後ろで待っている台詞の数（省くと 0）で、BattleIsogiMachi 本以上なら
 -- 文の長さによらず BattleIsogiTime（延ばした分で古い戦況を後ろへ残さない）。monogatari が true の行（物語の行。isMonogatari）は
--- 待ちの数で短くせず、文の長さの秒数のまま
-function Serifu.battleTime(text: string, machi: number?, monogatari: boolean?): number
+-- 待ちの数で短くせず、文の長さの秒数のまま。
+-- shitei は、発する側が渡した「出しておく秒」（#365。isDashiByo）。あれば、文の長さにも待ちの数にもよらずその秒
+-- （続けて送る台詞の間隔に合わせて次へ送る）。省くか正しくなければ今までどおり
+function Serifu.battleTime(text: string, machi: number?, monogatari: boolean?, shitei: number?): number
+	if shitei ~= nil and Serifu.isDashiByo(shitei) then
+		return shitei
+	end
 	if not monogatari and (machi or 0) >= jikan.BattleIsogiMachi then
 		return jikan.BattleIsogiTime
 	end

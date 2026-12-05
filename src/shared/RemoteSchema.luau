@@ -19,7 +19,7 @@
 -- | SelectionRejected | S→C | RejectReason |
 -- | PlayEventScene | S→C | EventSceneId、役者とカメラの位置と流す手順の条件（EventSceneService.Setting。作れなければ nil） |
 -- | SkipCount | S→C | スキップした人数、全体の人数 |
--- | PlaySerifu | S→C | CharacterId、Hyojo、SerifuId、話者の名前（Serifu.speakerNameOf）、話者の軍（Gun。分からなければ nil） |
+-- | PlaySerifu | S→C | CharacterId、Hyojo、SerifuId、話者の名前（Serifu.speakerNameOf）、話者の軍（Gun。分からなければ nil）、出しておく秒（省ける。0 より大きい数。Serifu.isDashiByo。#365） |
 -- | StageResult | S→C | StageResult |
 -- | KetchakuEnshutsu | S→C | KetchakuEnshutsu（決着の演出。勝敗・表示の文・秒数。出撃メンバーに） |
 -- | NotifyHikei | S→C | HikeiNotice.Notice（秘計の発動・打ち消し・期限切れ・失敗。受け取る人ごとに dare・sousa・eikyo を載せる） |

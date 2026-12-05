@@ -53,12 +53,15 @@ local function gunOf(characterId: string): Gun.Gun?
 end
 
 -- 台詞を出す。players を渡すとその人たちにだけ、省くと全員に送る。表情か台詞 ID が正しくなければ警告を出して false。
--- players を渡した呼び出しは、出撃の幕開け（#358）の前なら、済むのを待って頼まれた順に送る（受け付けたら true）
+-- players を渡した呼び出しは、出撃の幕開け（#358）の前なら、済むのを待って頼まれた順に送る（受け付けたら true）。
+-- byo は、戦闘の画面でこの台詞を出しておく秒（#365。省くと今までどおり文の長さと待ちの数で決まる。Serifu.battleTime。
+-- 続けて送る台詞の間隔に合わせて次へ送らせたい時に渡す）。0 以下か数でなければ警告を出して false
 function SerifuService.play(
 	characterId: string,
 	hyojo: RemoteSchema.Hyojo,
 	serifuId: string,
-	players: { Player }?
+	players: { Player }?,
+	byo: number?
 ): boolean
 	if not RemoteSchema.isId(characterId) then
 		warn(`SerifuService: 話者のキャラクター ID が正しくない（{tostring(characterId)}）`)
@@ -74,6 +77,10 @@ function SerifuService.play(
 		)
 		return false
 	end
+	if byo ~= nil and not Serifu.isDashiByo(byo) then
+		warn(`SerifuService: 出しておく秒 {tostring(byo)} が正しくない`)
+		return false
+	end
 	local jonin = JoninService.get(characterId)
 	local name = Serifu.speakerNameOf(characterId, if jonin then jonin.displayName else nil)
 	local gun = gunOf(characterId)
@@ -86,12 +93,12 @@ function SerifuService.play(
 			end
 			for _, player in players do
 				if player.Parent then
-					remote:FireClient(player, characterId, hyojo, serifuId, name, gun)
+					remote:FireClient(player, characterId, hyojo, serifuId, name, gun, byo)
 				end
 			end
 		end)
 	else
-		remote:FireAllClients(characterId, hyojo, serifuId, name, gun)
+		remote:FireAllClients(characterId, hyojo, serifuId, name, gun, byo)
 	end
 	return true
 end
@@ -99,15 +106,16 @@ end
 local function registerDebugCommands()
 	DebugCommand.register(
 		"PlaySerifu",
-		`<キャラクター ID> <{table.concat(RemoteSchema.hyojo, "|")}> <台詞 ID>`,
-		"戦闘中の台詞を全員の画面の端に出す（台詞 ID は Serifu.luau の表の ID。ShikenTsujo・ShikenTanshuku・ShikenNagai など）",
-		function(characterId, hyojo, serifuId)
-			if not SerifuService.play(characterId, hyojo, serifuId) then
+		`<キャラクター ID> <{table.concat(RemoteSchema.hyojo, "|")}> <台詞 ID> [出しておく秒]`,
+		"戦闘中の台詞を全員の画面の端に出す（台詞 ID は Serifu.luau の表の ID。ShikenTsujo・ShikenTanshuku・ShikenNagai など）。"
+			.. "出しておく秒（#365）を渡すと、文の長さと待ちの数によらずその秒で次へ送る",
+		function(characterId, hyojo, serifuId, dashiByo)
+			if not SerifuService.play(characterId, hyojo, serifuId, nil, dashiByo) then
 				return "台詞を出せなかった（警告を見る）"
 			end
 			local jonin = JoninService.get(characterId)
 			local name = Serifu.speakerNameOf(characterId, if jonin then jonin.displayName else nil)
-			local byo = Serifu.battleTime(KaishiKaiwa.textOf(serifuId) :: string)
+			local byo = Serifu.battleTime(KaishiKaiwa.textOf(serifuId) :: string, nil, nil, dashiByo)
 			return `{characterId}（{name}）の台詞 {serifuId} を全員に出した（待ちが無ければ {byo} 秒）`
 		end
 	)
