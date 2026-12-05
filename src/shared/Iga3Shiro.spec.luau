@@ -2,13 +2,15 @@
 -- 伊賀3 の甲賀の城の部品の並び（Iga3Shiro.luau）の検査（#240・#283）。配置の構成（Haichi.luau の Iga3）から組んだ部品が、灰箱の
 -- 寸法と道筋を変えないこと（門の口・道・拠点の中を塞がない、区画の外へ出ない）、同じ線に並ぶ門が 1 枚の壁に口を並べること、
 -- サーバーが出撃のたびに置く物（攻城兵器・罠の置物・出撃地点・部隊の出る場所）にかからないこと、郭の壁・堀・松が道の障壁の
--- 通れる範囲の外で、明かりが通路の脇にあること、本陣の出撃地点から天守の上の重が見通せることを確かめる。
+-- 通れる範囲の外で、明かりが通路の脇にあること、本陣の出撃地点から天守の上の重が見通せること、拠点 14 の陣の飾り（陣幕・
+-- 幟・小さな旗。#351）が柵の内の面に沿い、通常拠点の布と紋の板が所属で替える印と紋の面を持つことを確かめる。
 -- Studio の見た目の確かめの代わりにはしない
 local Config = require("./Config")
 local Haichi = require("./Haichi")
 local Heiki = require("./Heiki")
 local Iga2ShinShiro = require("./Iga2ShinShiro")
 local Iga3Shiro = require("./Iga3Shiro")
+local Kamon = require("./Kamon")
 local MichiShoheki = require("./MichiShoheki")
 local Mon = require("./Mon")
 local Okiba = require("./Okiba")
@@ -178,8 +180,9 @@ test(
 	"同じ構成からは同じ部品が組め、数は上限の内。まとまりの中で名前が重ならず、床に埋まらず、区画の中に収まる",
 	function()
 		expect(Iga3Shiro.buhinOf(kosei)).toEqual(list)
-		expect(Iga3Shiro.VERSION).toBe("2026-12-05.5")
-		expect(#list).toBe(1372)
+		expect(Iga3Shiro.VERSION).toBe("2026-12-06.1")
+		-- 拠点の陣の飾り 212 を足した（#351。前は 1372）
+		expect(#list).toBe(1584)
 		expect(#list <= Iga3Shiro.BUHIN_MAX).toBe(true)
 		expect(Iga3Shiro.BUHIN_MAX).toBe(2000)
 		-- 構成は書き換えない（小物を置かない四角に、組む間だけ足す分がある）
@@ -237,6 +240,8 @@ test(
 			Komono = 369,
 			Ki = 160,
 			Hori = 20,
+			-- 拠点の陣の飾り（#351）
+			Jin = 212,
 		})
 		expect(groupNames("Kabe")).toEqual({
 			"KabeHonmaruMon",
@@ -264,7 +269,7 @@ test(
 			18,
 			27,
 		})
-		-- 家・物見櫓・木戸・拠点の中の物は無い
+		-- 家・物見櫓・木戸・砦の物は無い（拠点の中の物は、柵の内の面に沿う陣の飾りだけ。下の検査）
 		for _, prefix in
 			{ "Monomi", "Nijuyagura", "Yashiki", "Kura", "Nagaya", "Kido", "Toride", "Taika", "AkazuNoMon" }
 		do
@@ -281,6 +286,10 @@ test(
 			elseif buhin.akari then
 				expect(hajimari(buhin.group, "Toro")).toBe(true)
 				expect(hajimari(buhin.name, "Hibukuro")).toBe(true)
+			end
+			-- 所属で替える印と紋の面を持つのは、陣の飾りだけ
+			if buhin.kyotenIro or buhin.mon then
+				expect(shuruiOf(buhin)).toBe("Jin")
 			end
 		end
 		-- 地面は北から、本丸（北の外周の壁〜本丸門の線）・二の丸（〜二の丸門の線）・三の丸（〜外の門の線）。その南は床のまま
@@ -1666,6 +1675,383 @@ test(
 			local tameshi = table.clone(moto)
 			tameshi.kemuri = { shurui = "Hashira", okisa = 1 }
 			expect(kakaru(tameshi)).toBe(true)
+		end
+	end
+)
+
+--------------------------------------------------------------------------------------------------------------------
+-- 拠点の陣の飾り（#351）
+--------------------------------------------------------------------------------------------------------------------
+
+local JIN_KAZU = 212
+
+local function jinKa(buhin: Iga3Shiro.Buhin): boolean
+	return shuruiOf(buhin) == "Jin"
+end
+
+-- 部品の名前から通し番号を除いた種類（Maku・MakuMon・NoboriSao…）
+local function jinShuOf(buhin: Iga3Shiro.Buhin): string
+	return string.match(buhin.name, "^(%a-)%d*$") :: string
+end
+
+-- 拠点 id の陣の飾りのうち、種類が shu の部品（shu を省くと全部）
+local function jinOf(id: string, shu: string?): { Iga3Shiro.Buhin }
+	local result = {}
+	for _, buhin in list do
+		if buhin.group == `Jin{id}` and (not shu or jinShuOf(buhin) == shu) then
+			table.insert(result, buhin)
+		end
+	end
+	return result
+end
+
+local kyotenIds: { string } = {}
+for id in mejirushi.kyoten do
+	table.insert(kyotenIds, id)
+end
+table.sort(kyotenIds)
+
+test(
+	"陣の飾りは並びのいちばん後ろに足してあり、除けば前の版（2026-12-05.5）の 1372 のまま。光らず、遠くから見せず、平たくない。見えないのは紋の板だけ",
+	function()
+		local mae, jin = 0, 0
+		for index, buhin in list do
+			if jinKa(buhin) then
+				jin += 1
+				-- 前の版の行の間には挟まない（前の版の行の順と値を変えない）
+				expect(index > 1372).toBe(true)
+				expect(buhin.honoo).toBe(nil)
+				expect(buhin.akari).toBe(nil)
+				expect(buhin.tooku).toBe(nil)
+				expect(buhin.material ~= "Neon").toBe(true)
+				expect(hiratai(buhin)).toBe(false)
+				local ita = string.find(buhin.name, "Mon") ~= nil
+				expect(buhin.transparency).toBe(if ita then 1 else nil)
+			else
+				mae += 1
+				expect(index <= 1372).toBe(true)
+			end
+		end
+		expect({ mae, jin }).toEqual({ 1372, JIN_KAZU })
+		-- まとまりは拠点ごとに 1 つ（14）
+		expect(#groupNames("Jin")).toBe(14)
+		for index, id in kyotenIds do
+			expect(groupNames("Jin")[index]).toBe(`Jin{id}`)
+		end
+		-- 内訳: 陣幕 35（紋の板 37）、幟 30 本（竿・布・紋の板）、小さな旗 23 本（竿・布）、陣太鼓 1（台・胴・皮 2）
+		local kazu: { [string]: number } = {}
+		for _, buhin in list do
+			if jinKa(buhin) then
+				local shu = jinShuOf(buhin)
+				kazu[shu] = (kazu[shu] or 0) + 1
+			end
+		end
+		expect(kazu).toEqual({
+			Maku = 35,
+			MakuMon = 37,
+			NoboriSao = 30,
+			NoboriNuno = 30,
+			NoboriMon = 30,
+			KobataSao = 23,
+			KobataNuno = 23,
+			TaikoDai = 1,
+			TaikoDo = 1,
+			TaikoKawa = 2,
+		})
+	end
+)
+
+test(
+	"拠点 14 すべてに陣幕と幟がある。通常拠点 12 は陣幕 2・幟 2・小さな旗（前線の陣は見通しの帯で 1、ほかは 2）で、布は開始時の軍の色。布と紋の板が所属で替える印（拠点 ID）を持ち、紋の面は空",
+	function()
+		local J = Iga3Shiro.JIN
+		expect(#kyotenIds).toBe(14)
+		local tsujo = 0
+		for _, id in kyotenIds do
+			local maku, sao, nuno = jinOf(id, "Maku"), jinOf(id, "NoboriSao"), jinOf(id, "NoboriNuno")
+			if #maku < 2 or #nuno < 2 or #sao ~= #nuno or #jinOf(id, "NoboriMon") ~= #nuno then
+				error(`{id} の陣幕 {#maku}・幟の竿 {#sao}・幟の布 {#nuno}`)
+			end
+			-- どの陣幕にも紋の板が 1 つ以上
+			expect(#jinOf(id, "MakuMon") >= #maku).toBe(true)
+			if kosei.honjin[id] then
+				continue
+			end
+			tsujo += 1
+			local kobata = jinOf(id, "KobataNuno")
+			expect({ id, #maku, #jinOf(id, "MakuMon"), #nuno, #kobata, #jinOf(id, "KobataSao") }).toEqual({
+				id,
+				J.MAKU_KAZU,
+				J.MAKU_KAZU,
+				J.NOBORI_KAZU,
+				if id == "ZensenJin" then 1 else J.KOBATA_KAZU,
+				#kobata,
+			} :: { any })
+			expect(#jinOf(id, "TaikoDo")).toBe(0)
+			-- 置く時の色は開始時の軍（Colors.luau の Gun と同じ値）。出撃している間は KyotenService が塗る
+			local iro = if kosei.gun[id] == "Mikatagun" then { 60, 130, 230 } else { 220, 60, 50 }
+			for _, buhin in jinOf(id) do
+				local shu = jinShuOf(buhin)
+				if shu == "NoboriSao" or shu == "KobataSao" then
+					-- 竿は塗り替えない
+					expect(buhin.kyotenIro).toBe(nil)
+					expect(buhin.mon).toBe(nil)
+					continue
+				end
+				expect(buhin.kyotenIro).toBe(id)
+				local mon = buhin.mon
+				if shu == "Maku" or shu == "NoboriNuno" then
+					-- 布は色だけ（紋は前の板）
+					expect(buhin.material).toBe("Fabric")
+					expect(buhin.color).toEqual(iro)
+					expect(mon).toBe(nil)
+				else
+					-- 紋の板と小さな旗の布。紋は空で置き、サーバーが今の所属の軍の紋を貼る
+					expect((mon :: Iga2ShinShiro.MonMen).kamon).toBe(nil)
+					expect((mon :: Iga2ShinShiro.MonMen).men).toEqual({ "Front", "Back" })
+					if shu == "KobataNuno" then
+						expect(buhin.color).toEqual(iro)
+					end
+				end
+			end
+		end
+		expect(tsujo).toBe(12)
+		expect(kosei.gun.ZensenJin).toBe("Tekigun")
+	end
+)
+
+test(
+	"紋の面は、布の前の見えない正方形の薄い板（伊賀1 の景色の紋の板と同じ作り）の表と裏。板は自分の布の中に収まり、布より厚い。小さな旗は正方形の布に直に貼る。幟と小さな旗の紋は柵の上の端（19）より上に出る",
+	function()
+		local J = Iga3Shiro.JIN
+		local SAKU_UE = Config.MichiShoheki.Takasa + Config.MichiShoheki.Atsusa / 2
+		expect(SAKU_UE).toBe(19)
+		-- 板の相手の布（同じまとまりで、板の真ん中を含む布）
+		local function nunoOf(ita: Iga3Shiro.Buhin, shu: string): Iga3Shiro.Buhin
+			for _, buhin in list do
+				if
+					buhin.group == ita.group
+					and jinShuOf(buhin) == shu
+					and buhin.yaw == ita.yaw
+					and kasanaru(buhin, ita.x - 0.01, ita.x + 0.01, ita.z - 0.01, ita.z + 0.01)
+				then
+					return buhin
+				end
+			end
+			error(`{ita.group}/{ita.name} の布が無い`)
+		end
+		local men, ita = 0, 0
+		for _, buhin in list do
+			local mon = buhin.mon
+			if not mon then
+				continue
+			end
+			men += #mon.men
+			expect(mon.men).toEqual({ "Front", "Back" })
+			-- 立てた薄い正方形（ローカルの Z が厚み。表と裏は Front・Back）
+			expect(buhin.pitch).toBe(nil)
+			expect(buhin.roll).toBe(nil)
+			expect(buhin.shape).toBe(nil)
+			expect(buhin.sx).toBe(buhin.sy)
+			expect(buhin.sz <= 0.5).toBe(true)
+			-- 替えない紋（クランを書いた面）か、所属で替える紋（印つきの空の面）のどちらか
+			expect((mon.kamon ~= nil) ~= (buhin.kyotenIro ~= nil)).toBe(true)
+			local shu = jinShuOf(buhin)
+			if shu == "KobataNuno" then
+				expect(buhin.transparency).toBe(nil)
+				expect(buhin.sx).toBe(J.KOBATA.haba)
+				expect(shita(buhin) >= SAKU_UE).toBe(true)
+				continue
+			end
+			ita += 1
+			expect(buhin.transparency).toBe(1)
+			local nuno = nunoOf(buhin, if shu == "MakuMon" then "Maku" else "NoboriNuno")
+			-- 板は布と同じ向き・同じ印で、布の面の中に収まり、布の両側へ出る
+			expect(buhin.kyotenIro).toBe(nuno.kyotenIro)
+			expect(buhin.sz >= nuno.sz + 0.3).toBe(true)
+			expect(buhin.sx <= nuno.sx and ue(buhin) < ue(nuno) and shita(buhin) > shita(nuno)).toBe(true)
+			local x0, x1, z0, z1 = Iga3Shiro.hakoOf(nuno)
+			local a0, a1, b0, b1 = Iga3Shiro.hakoOf(buhin)
+			expect(a0 >= x0 - 0.2 and a1 <= x1 + 0.2 and b0 >= z0 - 0.2 and b1 <= z1 + 0.2).toBe(true)
+			if shu == "MakuMon" then
+				expect(buhin.sx).toBe(J.MAKU_MON)
+				expect({ nuno.sy, shita(nuno) }).toEqual({ J.MAKU_TAKASA, J.MAKU_SHITA })
+				-- 陣幕は柵より低い
+				expect(ue(nuno) < SAKU_UE).toBe(true)
+			else
+				expect(shu).toBe("NoboriMon")
+				expect(shita(buhin) >= SAKU_UE).toBe(true)
+			end
+		end
+		-- 紋の板 67 枚（陣幕 37・幟 30）と小さな旗の布 23 枚の、表と裏
+		expect(ita).toBe(67)
+		expect(men).toBe(180)
+	end
+)
+
+test(
+	"本陣の布は替えない（印なし）。連合の本陣は伊賀と風魔の紋を交互に並べた奥の陣幕・大幟 4 本と陣太鼓、本丸は甲賀の紋の陣幕と大幟 2 本。紋のクランは紋の表（Kamon.luau）の行",
+	function()
+		expect(Iga3Shiro.HONJIN_KAMON).toEqual({ Mikatagun = { "Iga", "Fuma" }, Tekigun = { "Koga" } })
+		-- 布の色（クランごと）
+		local nunoIro = { Iga = { 36, 40, 60 }, Fuma = { 92, 44, 110 }, Koga = { 58, 96, 48 } }
+		local honjin = 0
+		for _, id in kyotenIds do
+			if not kosei.honjin[id] then
+				continue
+			end
+			honjin += 1
+			local aru: { [string]: boolean } = {}
+			for _, clan in Iga3Shiro.HONJIN_KAMON[kosei.gun[id]] do
+				aru[clan] = true
+				-- 表に行がある（行の画像の ID が空なら、紋なしで色だけ）
+				expect(Kamon.GAZO[clan] ~= nil).toBe(true)
+			end
+			local dete: { [string]: { [string]: number } } = { MakuMon = {}, NoboriMon = {} }
+			for _, buhin in jinOf(id) do
+				expect(buhin.kyotenIro).toBe(nil)
+				local mon = buhin.mon
+				if mon then
+					local clan = mon.kamon :: string
+					expect(aru[clan]).toBe(true)
+					local shu = jinShuOf(buhin)
+					dete[shu][clan] = (dete[shu][clan] or 0) + 1
+					-- 紋の板の後ろの布は、そのクランの色
+					for _, nuno in jinOf(id, if shu == "MakuMon" then "Maku" else "NoboriNuno") do
+						if
+							nuno.yaw == buhin.yaw
+							and kasanaru(nuno, buhin.x - 0.01, buhin.x + 0.01, buhin.z - 0.01, buhin.z + 0.01)
+						then
+							expect(nuno.color).toEqual(nunoIro[clan])
+						end
+					end
+				end
+			end
+			expect(#jinOf(id, "KobataNuno")).toBe(0)
+			if id == "RengoJin" then
+				expect(kosei.gun[id]).toBe("Mikatagun")
+				-- 奥（南の柵）に 4 枚を交互、東西と北の柵に 1 面ずつ
+				expect(dete).toEqual({ MakuMon = { Iga = 4, Fuma = 4 }, NoboriMon = { Iga = 2, Fuma = 2 } })
+				local oku = {}
+				for _, buhin in jinOf(id, "MakuMon") do
+					if buhin.z > 470 then
+						table.insert(oku, { buhin.x, (buhin.mon :: Iga2ShinShiro.MonMen).kamon } :: { any })
+					end
+				end
+				expect(oku).toEqual({ { -24, "Iga" }, { -8, "Fuma" }, { 8, "Iga" }, { 24, "Fuma" } } :: { any })
+				-- 西の物は伊賀、東の物は風魔
+				for _, buhin in jinOf(id) do
+					local mon = buhin.mon
+					if mon and buhin.z < 470 then
+						expect(mon.kamon).toBe(if buhin.x < 0 then "Iga" else "Fuma")
+					end
+				end
+				expect({ #jinOf(id, "TaikoDai"), #jinOf(id, "TaikoDo"), #jinOf(id, "TaikoKawa") }).toEqual({ 1, 1, 2 })
+			else
+				expect(id).toBe("Honmaru")
+				expect(kosei.gun[id]).toBe("Tekigun")
+				expect(dete).toEqual({ MakuMon = { Koga = 5 }, NoboriMon = { Koga = 2 } })
+				-- 奥（北の柵）の陣幕は 1 枚に紋が 3 つ並ぶ。大幟はその両端
+				local oku = jinOf(id, "Maku")[1]
+				expect({ oku.x, oku.sx, oku.z < -400 } :: { any }).toEqual({ 0, 64, true } :: { any })
+				expect(#jinOf(id, "TaikoDo")).toBe(0)
+			end
+			-- 大幟（竿 32）は通常拠点の幟（27）より高い
+			for _, buhin in jinOf(id, "NoboriSao") do
+				expect(ue(buhin)).toBe(Iga3Shiro.JIN.ONOBORI.takasa)
+			end
+		end
+		expect(honjin).toBe(2)
+		for _, buhin in jinOf("ZensenJin", "NoboriSao") do
+			expect(ue(buhin)).toBe(Iga3Shiro.JIN.NOBORI.takasa)
+		end
+	end
+)
+
+test(
+	"陣の飾りは、自分の拠点の柵の内の面から 4 以内（範囲の縁から内へ 2 まで）の通れる範囲の中。道の帯・足場・通路・門の口と、ほかの城の部品にかからない",
+	function()
+		local michi: { MichiShoheki.Shikaku } = {}
+		for _, shikaku in hani.shikaku do
+			if shikaku.kind == "Michi" or shikaku.kind == "Ashiba" or shikaku.kind == "Tsuro" then
+				table.insert(michi, shikaku)
+			end
+		end
+		expect(#michi > 25).toBe(true)
+		local hoka: { Iga3Shiro.Buhin } = {}
+		for _, buhin in list do
+			if not jinKa(buhin) and not hiratai(buhin) then
+				table.insert(hoka, buhin)
+			end
+		end
+		local kazu = 0
+		for _, buhin in list do
+			if not jinKa(buhin) then
+				continue
+			end
+			kazu += 1
+			local key = `{buhin.group}/{buhin.name}`
+			local id = string.sub(buhin.group, 4)
+			local kyoten = mejirushi.kyoten[id]
+			expect(kyoten ~= nil).toBe(true)
+			-- 拠点の範囲の縁から内へ 2 より先（戦う広さ）には出ない
+			local hx, hz = kyoten.sizeX / 2 - 2, kyoten.sizeZ / 2 - 2
+			if kasanaru(buhin, kyoten.x - hx, kyoten.x + hx, kyoten.z - hz, kyoten.z + hz) then
+				error(`{key} が拠点 {id} の範囲の縁から 2 より内へ出ている`)
+			end
+			for _, ten in hakoTen(buhin) do
+				-- 通れる範囲の中（柵の体に埋まらない）で、いちばん近い壁は自分の拠点の柵
+				if not MichiShoheki.contains(hani, ten[1], ten[2], 0) then
+					error(`{key} が通れる範囲の外（{ten[1]}, {ten[2]}）`)
+				end
+				local kyori, kabe = MichiShoheki.nearestKabe(hani, ten[1], ten[2])
+				if
+					not (kyori and kabe and kabe.kind == "Saku" and kabe.shikaku == `Kyoten:{id}` and kyori <= 4.001)
+				then
+					error(`{key} が自分の拠点の柵から離れている（{kyori}）`)
+				end
+				-- 道の帯（拠点の中心まで延びる）・出撃地点と置物の足場・通路の中に無い
+				for _, shikaku in michi do
+					local px, pz = ten[1] - shikaku.x, ten[2] - shikaku.z
+					local u, v = px * shikaku.ux + pz * shikaku.uz, -px * shikaku.uz + pz * shikaku.ux
+					if math.abs(u) < shikaku.hu and math.abs(v) < shikaku.hv then
+						error(`{key} が {shikaku.kind} {shikaku.id} の中（{ten[1]}, {ten[2]}）`)
+					end
+				end
+			end
+			-- 門の口（幅と、線から 12）にかからない
+			for _, mon in mejirushi.mon :: { Haichi.MonIchi } do
+				local han = mon.haba / 2
+				expect(kasanaru(buhin, mon.x - han, mon.x + han, mon.z - 12, mon.z + 12)).toBe(false)
+			end
+			-- ほかの城の部品（門の壁の化粧・袖・郭の壁・明かり・松など）と体が重ならない
+			local x0, x1, z0, z1 = Iga3Shiro.hakoOf(buhin)
+			for _, aite in hoka do
+				if kasanaru(aite, x0, x1, z0, z1) and shita(aite) < ue(buhin) and ue(aite) > shita(buhin) then
+					error(`{key} が {aite.group}/{aite.name} と重なる`)
+				end
+			end
+		end
+		expect(kazu).toBe(JIN_KAZU)
+	end
+)
+
+test(
+	"本陣から天守への見通しの帯の箱は、5 つ目に見通しの線の高さ（目の高さ 5 から、天守の見せたい所の下 50 へ）を持つ。帯の中でも、線より低い幟と小さな旗は置ける（前線の陣の口の両脇と北東の角は線より高いので置かない）",
+	function()
+		expect({ Iga3Shiro.MITOSHI_ME, Iga3Shiro.MITOSHI_SHITA }).toEqual({ 5, 50 })
+		-- 前線の陣（出撃地点から 128〜222）: 幟は口の両脇でなく南の角、小さな旗は北西の角だけ
+		local zensen = mejirushi.kyoten.ZensenJin
+		for _, buhin in jinOf("ZensenJin", "NoboriSao") do
+			expect(math.abs(buhin.x - zensen.x) > 40 and buhin.z > zensen.z + 40).toBe(true)
+		end
+		local kobata = jinOf("ZensenJin", "KobataSao")
+		expect(#kobata).toBe(1)
+		expect(kobata[1].x < zensen.x - 40 and kobata[1].z < zensen.z - 40).toBe(true)
+		-- 帯の中でも遠い拠点（二の丸東。出撃地点から 650 以上で、線の高さ 39 以上）は、幟が口の両脇に立つ
+		local nino = mejirushi.kyoten.NinoHigashi
+		for _, buhin in jinOf("NinoHigashi", "NoboriSao") do
+			expect(buhin.x < nino.x - 40).toBe(true)
 		end
 	end
 )

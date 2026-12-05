@@ -30,6 +30,18 @@
 --   （攻められる前の城）
 -- - 松: 通れる範囲の外の、塀から近い所（D.matsuNarabe）。天守・郭の壁・堀・櫓と、本陣から天守への見通しを避ける
 --
+-- 拠点の陣の飾り（#351。本人 2026-12-05「伊賀1にあったような家紋とか幕とか欲しいね。味方拠点は味方拠点の。敵拠点は
+-- 敵拠点の」。下の jin）
+-- - 拠点 14 すべての柵の内の面のすぐ内（拠点の範囲の縁と柵の間の 2 と、範囲の縁から内へ 2 まで）に、陣幕・幟・小さな旗。
+--   光らない（炎・明かりを足さない）
+-- - 紋は伊賀1 の景色と同じ作り: 白い紋の画像を、布の前の見えない薄い正方形の板に Decal で貼る（板 1 枚の表と裏。
+--   小さな旗だけは、正方形の布に直に貼る）
+-- - 通常拠点 12 の布と紋の板は、部品の欄 kyotenIro（拠点 ID）を持ち、紋の面（mon）は空で置く。組む側
+--   （Iga2ShinShiroKumitate.luau）が伊賀1 と同じ印（タグ KyotenIro と Attribute の Kyoten）を付け、出撃している間、
+--   KyotenService が今の所属の軍の色に塗り、紋の面を今の所属の軍の紋（Kamon.luau の表）に張り替える
+-- - 本陣 2 つの布は、クランの色と紋で置いて替えない（印を付けない）。連合の本陣は伊賀と風魔の紋を交互に並べた陣幕・大幟と
+--   陣太鼓、本丸は甲賀の紋の陣幕と大幟
+--
 -- 天守の見え方（#283。本陣から北を見て天守を見せる）
 -- - 1 人で出た操作キャラは 1 番の出撃地点 (-18, 445) に立つ。そこと本陣の真ん中 (0, 445) から北を見ると、目の高さ 5 では、
 --   本陣の北の柵の口（道の幅 40）と前線の陣の南北の口の間しか遠くが見えず、正面は大手門の櫓（上の端 44.7。距離 380）が
@@ -46,8 +58,9 @@
 -- - 全部品が見た目だけ（組む側が Anchored にし、CanCollide・CanTouch・CanQuery を切る）。当たりは、サーバーが置く床・外周の
 --   壁・門の壁と扉・道の障壁が受け持つ
 -- - 門の口と道の上には、扉の高さより下に物を置かない。拠点の範囲の中には、平たい物（地面・道）のほか何も置かない
+--   （範囲の縁から 2 までは、陣の飾りと本丸門の袖がかかる）
 -- - 大きい物（天守・隅櫓・郭の壁・堀の岸・松）は、道の障壁の通れる範囲（拠点・道・足場。兵器と罠の置物の足場を含む）の外
--- - 家・物見櫓・木戸は無い
+-- - 家・物見櫓・木戸は無い。拠点の中の物は、柵の内の面に沿う陣の飾りだけ（#351）
 --
 -- 並びが読む物（#283）。拠点・つながり・門のほかに、サーバーが出撃のたびに置く物の場所も読む: 兵器と櫓（Heiki.luau）・
 -- 罠の置物（Wana.luau）・ずれて出る将（配置の deruZure。3 つとも Okiba.luau の一覧）・出撃地点・大火計地域。これらを
@@ -65,17 +78,19 @@ local IRO = D.IRO
 
 local Iga3Shiro = {}
 
-Iga3Shiro.VERSION = "2026-12-05.5"
+Iga3Shiro.VERSION = "2026-12-06.1"
 Iga3Shiro.STAGE = "Iga3"
 Iga3Shiro.FOLDER = "Shiro"
 Iga3Shiro.MARK = "Iga3Shiro"
--- 部品の数の上限（今は 1372。前は 1299。骨組み 752 から、天守 +16・郭の壁 48・堀 20・門の両脇と道沿いの明かり 303・松 160。
+-- 部品の数の上限（今は 1584。前は 1372。その前は 1299。骨組み 752 から、天守 +16・郭の壁 48・堀 20・門の両脇と道沿いの明かり 303・松 160。
 -- 版 2026-12-05.2 で、投石機を竹林の北の口の先へ動かし、置物の周りを空ける幅を模型の広がりに合わせたので、搦手門へ
 -- 向かう道の石灯籠が 1 つ減った。版 2026-12-05.3 は、櫓 2 つを門の脇の壁の上へ動かした分（部品の数は同じ。櫓の周りの
 -- 空けの場所が変わる）。#311。版 2026-12-05.4 は、古い罠と大火計地域を外した分（#342。罠の置物の足場と大火計地域の空けが
 -- 無くなり、大手門と二の丸門の南に篝火、道沿いに明かりが増えて 1358。大手門の前の堀の切れ目は道の幅だけになった）。
 -- 版 2026-12-05.5 は、奥曲輪の 3 拠点と道を足し、大手曲輪を南へ 15 寄せた分（#340。道の帯 18 → 25、道沿いの明かりと松の
--- 場所が変わって 1372。大手門の北の石灯籠は、大手曲輪の範囲が門の線から 15 になって置けなくなった）
+-- 場所が変わって 1372。大手門の北の石灯籠は、大手曲輪の範囲が門の線から 15 になって置けなくなった）。
+-- 版 2026-12-06.1 は、拠点 14 の陣の飾り（陣幕・幟・小さな旗・陣太鼓。#351）212 を並びの後ろへ足した分（前の 1372 の
+-- 行の順と値は同じ）
 Iga3Shiro.BUHIN_MAX = 2000
 -- 明かり（PointLight）と炎の数の上限は、伊賀2 の表と同じ値（#283）。割り当ては下の HONOO_WARIATE・AKARI_WARIATE
 Iga3Shiro.AKARI_MAX = Iga2ShinShiro.AKARI_MAX
@@ -112,6 +127,10 @@ Iga3Shiro.MATSU_MAX = 40
 -- 本陣から天守への見通し（出撃地点の並びから天守の体まで）を空ける帯の、片側の余裕と、区切る長さ
 Iga3Shiro.MITOSHI_YOYU = 4
 Iga3Shiro.MITOSHI_KIZAMI = 20
+-- 見通しの線の両端の高さ（出撃地点の目の高さと、天守の見せたい所のいちばん下。頭の「天守の見え方」の 50〜69 の低い方）。
+-- 帯の中でも、上の端がこの線より低い物は天守を隠さない（#351。拠点の幟と小さな旗が使う。道沿いの小物と松は帯の全部を避ける）
+Iga3Shiro.MITOSHI_ME = 5
+Iga3Shiro.MITOSHI_SHITA = 50
 -- サーバーが出撃のたびに置く物の周りの、小物と松を置かない半分の幅（兵器・櫓・そのほか）。兵器と櫓は、この値と、模型の
 -- 広がり（残骸を含む。OkimonoMitame.hankeiOf を切り上げた値。投石機 13・衝車 12・火矢台 8・井楼 16・壁の上の櫓 8。6 段の
 -- 兵器は #344 で井楼から衝車に替えて 16 → 12。城の部品の並びは変わらなかったので、版は上げていない）の
@@ -125,6 +144,69 @@ Iga3Shiro.SAKERU_HOKA = 6
 function Iga3Shiro.sakeruOf(mitame: string, saitei: number): number
 	return math.max(saitei, math.ceil(OkimonoMitame.hankeiOf(mitame)))
 end
+
+-- 拠点の陣の飾り（#351。陣幕・幟・小さな旗・陣太鼓。置き方は下の jin）。長さはスタッド
+Iga3Shiro.JIN = {
+	-- 柵の内の面から、陣幕の布の真ん中・竿の真ん中までの距離（柵は拠点の範囲の縁から KyotenYoyu 2 だけ外。どれも範囲の外）
+	MAKU_OKU = 0.6,
+	SAO_OKU = 1,
+	-- 陣幕の下の端の高さ・布の高さと、紋の板の一辺（伊賀1 の陣幕は高さ 7 に紋 4）。紋は MAKU_MON_KANKAKU ごとに 1 つ
+	-- （それより短い陣幕は真ん中に 1 つ）
+	MAKU_SHITA = 2.5,
+	MAKU_TAKASA = 8,
+	MAKU_MON = 5,
+	MAKU_MON_KANKAKU = 20,
+	-- 通常拠点の陣幕の数と、1 枚の長さの上限・下限。柵の区間の端から空ける長さ
+	MAKU_KAZU = 2,
+	MAKU_NAGASA = 24,
+	MAKU_MIJIKAI = 12,
+	MAKU_HASHI = 3,
+	-- 本陣の奥の陣幕（いちばん長い柵）の、1 枚の長さと枚数の上限。ほかの柵の陣幕の長さの上限
+	OKU_NAGASA = 16,
+	OKU_KAZU = 4,
+	WAKI_NAGASA = 24,
+	-- 幟（竿の高さ、布の幅と長さ、紋の板の一辺）。紋は柵の上の端（19）より上に出る
+	NOBORI = { takasa = 27, haba = 3, nagasa = 9, mon = 2.6 },
+	-- 本陣の大幟
+	ONOBORI = { takasa = 32, haba = 4, nagasa = 12, mon = 3.5 },
+	-- 通常拠点の幟の数（口の両脇）と、口の端から竿までの距離
+	NOBORI_KAZU = 2,
+	NOBORI_HASHI = 1.2,
+	-- 口の端・角のすぐ内に立てられない時（斜めに入る道の帯にかかる）、区間の中へ寄せる長さの上限
+	NOBORI_YOSE = 6,
+	-- 小さな旗（通常拠点の、柵の角。竿の高さと、正方形の布の一辺。紋は布に直に貼る）と、その数
+	KOBATA = { takasa = 23, haba = 2.5 },
+	KOBATA_KAZU = 2,
+	-- 門の線（門の壁の真ん中）からこの距離より近い、線に沿う柵には置かない（門の壁の化粧と袖に埋まる。本丸の南の柵）
+	MON_AKI = 11.5,
+}
+-- 本陣の陣幕と幟の紋のクラン（開始時の軍ごと。色も紋も替えない。伊賀1 の本陣と同じ扱い）。味方軍の本陣は伊賀と、連合の
+-- 風魔（アトザ・アウン・カルマ）を交互に並べる。敵軍の本陣（本丸）は甲賀
+Iga3Shiro.HONJIN_KAMON = {
+	Mikatagun = { "Iga", "Fuma" },
+	Tekigun = { "Koga" },
+} :: { [string]: { string } }
+-- 陣太鼓を置く本陣の軍（連合の本陣）
+Iga3Shiro.TAIKO_GUN = "Mikatagun"
+
+-- 本陣の布の色（クランごと。伊賀と風魔は伊賀1 の景色の道具の本陣の布と同じ値）
+local KURAN_NUNO: { [string]: { number } } = {
+	Iga = { 36, 40, 60 },
+	Fuma = { 92, 44, 110 },
+	Koga = { 58, 96, 48 },
+}
+-- 拠点の布を置く時の色（開始時の軍。Colors.luau の Gun と同じ値。出撃している間は KyotenService が今の所属の軍の色に塗る）
+local GUN_NUNO: { [string]: { number } } = {
+	Mikatagun = { 60, 130, 230 },
+	Tekigun = { 220, 60, 50 },
+}
+local NUNO_HOKA = { 200, 200, 200 }
+-- 紋を貼る面（板・布の表と裏。陣幕は拠点の中心を向く面と柵を向く面）
+local MON_MEN = { "Front", "Back" }
+-- 紋の板（見えない。伊賀1 の景色の道具の紋の板と同じ色と材質）
+local MON_ITA = { 232, 228, 218 }
+local TAIKO_DO = { 140, 60, 40 }
+local TAIKO_KAWA = { 222, 206, 172 }
 
 -- 炎（門の両脇と道沿いの篝火）と、炎のほかの明かり（道沿いの石灯籠）の数の割り当て。合わせて HONOO_MAX・AKARI_MAX の内
 local HONOO_WARIATE: { [string]: number } = { Mon = 10, Michi = 12 }
@@ -402,7 +484,8 @@ local function hori(k: Iga2ShinShiro.Kumi)
 end
 
 -- 本陣から天守への見通しの帯（出撃地点の並びから、天守の一重目の幅まで）を覆う四角の並び。道沿いの小物（幟は高さ 17 で、
--- 近くに立つと天守を隠す）と松を置かせない。帯は斜めなので、MITOSHI_KIZAMI ごとの軸に平行な箱で覆う
+-- 近くに立つと天守を隠す）と松を置かせない。帯は斜めなので、MITOSHI_KIZAMI ごとの軸に平行な箱で覆う。
+-- 箱の 5 つ目は、その箱の出撃地点に近い端での見通しの線の高さ（MITOSHI_ME から MITOSHI_SHITA へ上がる線。#351）
 local function mitoshiOf(k: Iga2ShinShiro.Kumi, tx: number, tz: number): { { number } }
 	local result: { { number } } = {}
 	local shutsugeki = k.kosei.shutsugeki or {}
@@ -422,9 +505,460 @@ local function mitoshiOf(k: Iga2ShinShiro.Kumi, tx: number, tz: number): { { num
 		local a0, a1 = x0 + (tx - han - x0) * ta, x1 + (tx + han - x1) * ta
 		local b0, b1 = x0 + (tx - han - x0) * tb, x1 + (tx + han - x1) * tb
 		local za, zb = z + (tz - z) * ta, z + (tz - z) * tb
-		table.insert(result, { math.min(a0, b0) - yoyu, math.max(a1, b1) + yoyu, math.min(za, zb), math.max(za, zb) })
+		table.insert(result, {
+			math.min(a0, b0) - yoyu,
+			math.max(a1, b1) + yoyu,
+			math.min(za, zb),
+			math.max(za, zb),
+			Iga3Shiro.MITOSHI_ME + (Iga3Shiro.MITOSHI_SHITA - Iga3Shiro.MITOSHI_ME) * ta,
+		})
 	end
 	return result
+end
+
+-- 拠点の陣の飾り（#351）。拠点ごとに 1 つのまとまり（Jin<拠点 ID>）で、どれも柵の内の面のすぐ内（拠点の範囲の縁と柵の間）
+-- に置く。柵の区間は道の障壁の壁（k.hani.kabe の Saku）から読むので、道の口・足場の口には置かれない
+-- - 通常拠点: 陣幕 MAKU_KAZU 面（長い柵から）、幟 NOBORI_KAZU 本（いちばん南の口の両脇）、小さな旗 KOBATA_KAZU 本（北の角）。
+--   布は開始時の軍の色で置き、布と紋の板に印 kyotenIro（拠点 ID）、紋の面は空。出撃している間、KyotenService が今の所属の
+--   軍の色と紋に替える
+-- - 本陣: いちばん長い柵に、クランを交互に並べた奥の陣幕と、その両端の大幟。ほかの柵に陣幕を 1 面ずつ、奥から遠い角に
+--   大幟。布はクランの色と紋で、印を付けない（替えない）。連合の本陣（TAIKO_GUN）には、奥の陣幕の前に陣太鼓
+-- - 小物を置かない四角（sakeru。サーバーが置く物の周り・足場）にかかる物と、門の線に沿う柵には置かない。本陣から天守への
+--   見通しの帯（箱の 5 つ目に見通しの線の高さを持つ四角）は、上の端が線より高い物だけ置かない（柵より低い陣幕と陣太鼓は、
+--   柵が隠す分より多くは隠さないので、帯を見ない）
+type Saku = {
+	ax: number,
+	az: number,
+	dx: number,
+	dz: number,
+	nx: number,
+	nz: number,
+	nagasa: number,
+	-- 両端が柵の角か（角でなければ口の端）
+	kadoA: boolean,
+	kadoB: boolean,
+}
+type Nuno = { color: { number }, kyotenIro: string?, kamon: string? }
+-- 柵の区間の端。muki は端から区間の中への向き（1 は始まりの端、-1 は終わりの端）
+type Hashi = { saku: Saku, muki: number, x: number, z: number }
+
+local function jin(k: Iga2ShinShiro.Kumi, sakeru: { { number } })
+	local J = Iga3Shiro.JIN
+	local sen = Mon.senOf(k.monList :: any)
+	-- 四角が、小物を置かない四角にかかるか。ue は物の上の端の高さ（nil は柵より低い物で、見通しの帯を見ない）
+	local function kakaru(x0: number, x1: number, z0: number, z1: number, ue: number?): boolean
+		for _, s in sakeru do
+			local mitoshi = s[5]
+			if mitoshi and (not ue or ue <= mitoshi) then
+				continue
+			end
+			if x0 < s[2] and x1 > s[1] and z0 < s[4] and z1 > s[3] then
+				return true
+			end
+		end
+		return false
+	end
+	local function monChikai(z: number): boolean
+		for _, item in sen do
+			if math.abs(z - item.z) < J.MON_AKI then
+				return true
+			end
+		end
+		return false
+	end
+	-- 点が、道の帯・足場・通路の中（縁から 0.3 外まで）か。柵の区間は道の口で切れているが、斜めに入る道の帯は、口の端の
+	-- すぐ内で柵の内の面にかかる
+	local function michiNaka(x: number, z: number): boolean
+		for _, shikaku in k.hani.shikaku do
+			if shikaku.kind == "Michi" or shikaku.kind == "Ashiba" or shikaku.kind == "Tsuro" then
+				local px, pz = x - shikaku.x, z - shikaku.z
+				local u, v = px * shikaku.ux + pz * shikaku.uz, -px * shikaku.uz + pz * shikaku.ux
+				if math.abs(u) < shikaku.hu + 0.3 and math.abs(v) < shikaku.hv + 0.3 then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	-- 柵の区間の上の、始まりから t・内へ oku の点
+	local function tenOf(saku: Saku, t: number, oku: number): (number, number)
+		return saku.ax + saku.dx * t - saku.nx * oku, saku.az + saku.dz * t - saku.nz * oku
+	end
+	-- 柵の区間の t0〜t1 の、内へ 0〜oku の帯が置けるか（ue は物の上の端の高さ。nil は柵より低い物）
+	local function okeru(saku: Saku, t0: number, t1: number, oku: number, ue: number?): boolean
+		if t0 < 0 or t1 > saku.nagasa then
+			return false
+		end
+		local ax, az = tenOf(saku, t0, 0)
+		local bx, bz = tenOf(saku, t1, oku)
+		if kakaru(math.min(ax, bx), math.max(ax, bx), math.min(az, bz), math.max(az, bz), ue) then
+			return false
+		end
+		local n = math.max(1, math.ceil((t1 - t0) / 2))
+		for index = 0, n do
+			local x, z = tenOf(saku, t0 + (t1 - t0) * index / n, oku)
+			if michiNaka(x, z) then
+				return false
+			end
+		end
+		return true
+	end
+	-- 枠。原点は柵の区間の上の t、u は区間の向き、v は拠点の内
+	local function wakuOf(group: string, saku: Saku, t: number): Iga2ShinShiro.Waku
+		local x, z = tenOf(saku, t, 0)
+		return D.wakuOf(k, group, x, z, math.deg(math.atan2(-saku.dz, saku.dx)))
+	end
+	-- 紋の板（見えない薄い正方形の板。表と裏に紋の面。布の厚み atsusa より 0.3 厚くして、布の両側へ出す）。
+	-- (u, v) は板の真ん中、y は板の真ん中の高さ
+	local function monIta(
+		w: Iga2ShinShiro.Waku,
+		name: string,
+		u: number,
+		y: number,
+		v: number,
+		okisa: number,
+		atsusa: number,
+		nuno: Nuno
+	)
+		D.hako(w, name, u, y - okisa / 2, v, okisa, okisa, atsusa + 0.3, MON_ITA, "SmoothPlastic", {
+			transparency = 1,
+			kyotenIro = nuno.kyotenIro,
+			mon = { men = MON_MEN, kamon = nuno.kamon },
+		})
+	end
+	-- 陣幕 1 面（区間の t を真ん中に、長さ nagasa）。紋は MAKU_MON_KANKAKU ごとに 1 つ
+	local function maku(group: string, saku: Saku, t: number, nagasa: number, nuno: Nuno)
+		local w = wakuOf(group, saku, t)
+		D.hako(w, "Maku", 0, J.MAKU_SHITA, J.MAKU_OKU, nagasa, J.MAKU_TAKASA, 0.2, nuno.color, "Fabric", {
+			kyotenIro = nuno.kyotenIro,
+		})
+		local n = math.max(1, math.floor(nagasa / J.MAKU_MON_KANKAKU))
+		for index = 1, n do
+			local u = (index - (n + 1) / 2) * nagasa / n
+			monIta(w, "MakuMon", u, J.MAKU_SHITA + J.MAKU_TAKASA / 2, J.MAKU_OKU, J.MAKU_MON, 0.2, nuno)
+		end
+	end
+	-- 区間 saku に掛けられる陣幕の長さ（2 の倍数。max まで。短すぎれば 0）
+	local function makuNagasaOf(saku: Saku, max: number): number
+		local nagasa = math.min(max, math.floor((saku.nagasa - 2 * J.MAKU_HASHI) / 2) * 2)
+		return if nagasa >= J.MAKU_MIJIKAI then nagasa else 0
+	end
+	-- 竿（縦の円柱。軸はローカルの X なので roll 90 で立てる）
+	local function sao(group: string, name: string, saku: Saku, t: number, takasa: number, futosa: number)
+		local x, z = tenOf(saku, t, J.SAO_OKU)
+		D.oku(k, group, name, x, takasa / 2, z, takasa, futosa, futosa, IRO.KI_KOI, "Wood", {
+			shape = "Cylinder",
+			roll = 90,
+		})
+	end
+	-- 幟（竿は区間の t。布は muki（1 で区間の終わりの側、-1 で始まりの側）へ出て、上の方に紋の板）
+	local function nobori(group: string, saku: Saku, t: number, muki: number, kata: any, nuno: Nuno)
+		local w = wakuOf(group, saku, t)
+		local u = muki * (0.2 + kata.haba / 2)
+		local ue = kata.takasa - 0.5
+		sao(group, "NoboriSao", saku, t, kata.takasa, 0.4)
+		D.hako(w, "NoboriNuno", u, ue - kata.nagasa, J.SAO_OKU, kata.haba, kata.nagasa, 0.15, nuno.color, "Fabric", {
+			kyotenIro = nuno.kyotenIro,
+		})
+		monIta(w, "NoboriMon", u, ue - 0.5 - kata.haba / 2, J.SAO_OKU, kata.mon, 0.15, nuno)
+	end
+	local function noboriOkeru(saku: Saku, t: number, muki: number, kata: any): boolean
+		local hashi = t + muki * (0.4 + kata.haba)
+		return okeru(saku, math.min(t - 0.2, hashi), math.max(t + 0.2, hashi), J.SAO_OKU + 0.3, kata.takasa)
+	end
+	-- 区間の端から hashi の所に幟の竿を立てる。置けなければ 1 ずつ区間の中へ寄せる（NOBORI_YOSE まで）。竿の t を返す
+	-- （置けなければ nil）
+	local function noboriT(hashi: Hashi, kata: any, hanare: number): number?
+		for yose = 0, J.NOBORI_YOSE do
+			local t = if hashi.muki == 1 then hanare + yose else hashi.saku.nagasa - hanare - yose
+			if noboriOkeru(hashi.saku, t, hashi.muki, kata) then
+				return t
+			end
+		end
+		return nil
+	end
+	-- 小さな旗（竿は区間の t。正方形の布が muki へ出て、紋は布の表と裏に直に 1 つ）
+	local function kobata(group: string, saku: Saku, t: number, muki: number, nuno: Nuno)
+		local w = wakuOf(group, saku, t)
+		local kata = J.KOBATA
+		local u = muki * (0.15 + kata.haba / 2)
+		sao(group, "KobataSao", saku, t, kata.takasa, 0.3)
+		D.hako(
+			w,
+			"KobataNuno",
+			u,
+			kata.takasa - 0.3 - kata.haba,
+			J.SAO_OKU,
+			kata.haba,
+			kata.haba,
+			0.15,
+			nuno.color,
+			"Fabric",
+			{
+				kyotenIro = nuno.kyotenIro,
+				mon = { men = MON_MEN, kamon = nuno.kamon },
+			}
+		)
+	end
+	local function kobataOkeru(saku: Saku, t: number, muki: number): boolean
+		local hashi = t + muki * (0.3 + J.KOBATA.haba)
+		return okeru(saku, math.min(t - 0.2, hashi), math.max(t + 0.2, hashi), J.SAO_OKU + 0.3, J.KOBATA.takasa)
+	end
+	-- 陣太鼓（胴の軸は柵に沿う。台 1・胴 1・皮 2。柵の内の面から 1〜4 に収める）
+	local function taiko(group: string, saku: Saku, t: number)
+		local w = wakuOf(group, saku, t)
+		local oku, takasa = 2.5, 2.8
+		D.hako(w, "TaikoDai", 0, 0, oku, 2.2, 1.5, 2, IRO.KI_KOI, "Wood")
+		local x, z = tenOf(saku, t, oku)
+		D.oku(k, group, "TaikoDo", x, takasa, z, 2.6, 2.8, 2.8, TAIKO_DO, "Wood", { shape = "Cylinder", yaw = w.yaw })
+		-- 皮は、胴の両端に被せる薄い円柱（胴より少し大きい）
+		for _, muki in { -1, 1 } do
+			local kx, kz = tenOf(saku, t + muki * 1.32, oku)
+			D.oku(k, group, "TaikoKawa", kx, takasa, kz, 0.12, 2.9, 2.9, TAIKO_KAWA, "Fabric", {
+				shape = "Cylinder",
+				yaw = w.yaw,
+			})
+		end
+	end
+
+	-- 拠点ごとの柵の区間（門の線に沿う区間を除く）
+	local sakuOf: { [string]: { Saku } } = {}
+	for _, kabe in k.hani.kabe do
+		local id = string.match(kabe.shikaku, "^Kyoten:(.+)$")
+		if kabe.kind ~= "Saku" or not id then
+			continue
+		end
+		local dx, dz = kabe.bx - kabe.ax, kabe.bz - kabe.az
+		local nagasa = math.sqrt(dx * dx + dz * dz)
+		-- 外すのは、門の線に沿う柵（東西に走る）だけ。線へ突き当たる南北の柵は、角に置く物を下で外す
+		if nagasa < 0.5 or (math.abs(dz) < 0.01 and monChikai(kabe.az)) then
+			continue
+		end
+		local list = sakuOf[id]
+		if not list then
+			list = {}
+			sakuOf[id] = list
+		end
+		table.insert(list, {
+			ax = kabe.ax,
+			az = kabe.az,
+			dx = dx / nagasa,
+			dz = dz / nagasa,
+			nx = kabe.nx,
+			nz = kabe.nz,
+			nagasa = nagasa,
+			kadoA = kabe.nobashiA > 0,
+			kadoB = kabe.nobashiB > 0,
+		})
+	end
+	for _, id in k.ids do
+		local kyoten = k.kosei.kyoten[id]
+		local list = sakuOf[id]
+		if not list then
+			continue
+		end
+		local function nakaOf(saku: Saku): (number, number)
+			return tenOf(saku, saku.nagasa / 2, 0)
+		end
+		-- 長い順。同じ長さは、拠点の中心の真北・真南の柵、北、西の順
+		table.sort(list, function(a, b)
+			if math.abs(a.nagasa - b.nagasa) > 0.01 then
+				return a.nagasa > b.nagasa
+			end
+			local axn, azn = nakaOf(a)
+			local bxn, bzn = nakaOf(b)
+			local da, db = math.abs(axn - kyoten.x), math.abs(bxn - kyoten.x)
+			if math.abs(da - db) > 0.01 then
+				return da < db
+			end
+			if math.abs(azn - bzn) > 0.01 then
+				return azn < bzn
+			end
+			return axn < bxn
+		end)
+		local group = `Jin{id}`
+		local gun = k.kosei.gun[id]
+		-- 柵の角（区間の端のうち角のもの。同じ角は 1 つに数える。門の線に近い角は外す）と、口の端
+		local kado: { Hashi } = {}
+		local kuchi: { Hashi } = {}
+		for _, saku in list do
+			if saku.nagasa < 6 then
+				continue
+			end
+			for _, muki in { 1, -1 } do
+				local x, z = tenOf(saku, if muki == 1 then 0 else saku.nagasa, 0)
+				local hashi: Hashi = { saku = saku, muki = muki, x = x, z = z }
+				if not (if muki == 1 then saku.kadoA else saku.kadoB) then
+					table.insert(kuchi, hashi)
+					continue
+				end
+				local aru = monChikai(z)
+				for _, item in kado do
+					aru = aru or (math.abs(item.x - x) < 4 and math.abs(item.z - z) < 4)
+				end
+				if not aru then
+					table.insert(kado, hashi)
+				end
+			end
+		end
+
+		if k.kosei.honjin[id] then
+			local kuran = Iga3Shiro.HONJIN_KAMON[gun] or {}
+			if #kuran == 0 then
+				continue
+			end
+			local function nunoOf(index: number): Nuno
+				local clan = kuran[(index - 1) % #kuran + 1]
+				return { color = KURAN_NUNO[clan] or NUNO_HOKA, kamon = clan }
+			end
+			-- 奥の陣幕: いちばん長い柵に、クランを交互に。クランが 1 つなら 1 枚にまとめる
+			local oku = list[1]
+			local mai = math.min(J.OKU_KAZU, math.floor((oku.nagasa - 2 * J.MAKU_HASHI - 8) / J.OKU_NAGASA))
+			local zen = mai * J.OKU_NAGASA
+			local hajime = (oku.nagasa - zen) / 2
+			-- 区間の向きは範囲の内を左に見る向き。西から東（北から南）へ並ぶように、端から数える
+			local gyaku = oku.dx < -0.5 or oku.dz < -0.5
+			if mai >= 1 then
+				if #kuran == 1 then
+					maku(group, oku, oku.nagasa / 2, zen, nunoOf(1))
+				else
+					for index = 1, mai do
+						local t = hajime + (index - 0.5) * J.OKU_NAGASA
+						maku(group, oku, if gyaku then oku.nagasa - t else t, J.OKU_NAGASA, nunoOf(index))
+					end
+				end
+				-- 奥の陣幕の両端の大幟（布は外へ出す）
+				for index, muki in { -1, 1 } do
+					local t = if muki < 0 then hajime - 2 else hajime + zen + 2
+					local jitsu = if gyaku then oku.nagasa - t else t
+					local jitsuMuki = if gyaku then -muki else muki
+					if noboriOkeru(oku, jitsu, jitsuMuki, J.ONOBORI) then
+						nobori(group, oku, jitsu, jitsuMuki, J.ONOBORI, nunoOf(if index == 1 then 1 else #kuran))
+					end
+				end
+				if gun == Iga3Shiro.TAIKO_GUN and okeru(oku, oku.nagasa / 2 - 2, oku.nagasa / 2 + 2, 4) then
+					taiko(group, oku, oku.nagasa / 2)
+				end
+			end
+			-- ほかの柵に 1 面ずつ（拠点の中心より西・北の柵は 1 つ目のクラン、東・南は最後のクラン）
+			for index = 2, #list do
+				local saku = list[index]
+				local nagasa = makuNagasaOf(saku, J.WAKI_NAGASA)
+				local naka = saku.nagasa / 2
+				if nagasa > 0 and okeru(saku, naka - nagasa / 2, naka + nagasa / 2, 1) then
+					local x, z = nakaOf(saku)
+					local nishi = if math.abs(x - kyoten.x) > 0.5 then x < kyoten.x else z < kyoten.z
+					maku(group, saku, naka, nagasa, nunoOf(if nishi then 1 else #kuran))
+				end
+			end
+			-- 奥の柵からいちばん遠い角 2 つに大幟（布は角から区間の中へ）
+			local ox, oz = nakaOf(oku)
+			local function tosaOf(hashi: Hashi): number
+				return math.abs(hashi.x - ox) + math.abs(hashi.z - oz)
+			end
+			table.sort(kado, function(a, b)
+				local da, db = tosaOf(a), tosaOf(b)
+				if math.abs(da - db) > 0.01 then
+					return da > db
+				end
+				return a.x < b.x
+			end)
+			local tooi: number? = nil
+			local kazu = 0
+			for _, hashi in kado do
+				local tosa = tosaOf(hashi)
+				if kazu >= 2 or tosa < oku.nagasa * 0.75 or (tooi and math.abs(tosa - tooi) > 0.01) then
+					break
+				end
+				local t = noboriT(hashi, J.ONOBORI, 1.5)
+				if t then
+					tooi = tosa
+					kazu += 1
+					local nuno = nunoOf(if hashi.x < kyoten.x then 1 else #kuran)
+					nobori(group, hashi.saku, t, hashi.muki, J.ONOBORI, nuno)
+				end
+			end
+			continue
+		end
+
+		local nuno: Nuno = { color = GUN_NUNO[gun] or NUNO_HOKA, kyotenIro = id }
+		-- 陣幕: 長い柵から MAKU_KAZU 面
+		local makuKazu = 0
+		for _, saku in list do
+			if makuKazu >= J.MAKU_KAZU then
+				break
+			end
+			local nagasa = makuNagasaOf(saku, J.MAKU_NAGASA)
+			local naka = saku.nagasa / 2
+			if nagasa > 0 and okeru(saku, naka - nagasa / 2, naka + nagasa / 2, 1) then
+				makuKazu += 1
+				maku(group, saku, naka, nagasa, nuno)
+			end
+		end
+		-- 幟: 口の両脇（口の端どうしが道の幅ほど離れた 2 つ）。いちばん南の口から。布は口から離れる向きへ出す
+		local kumi: { { any } } = {}
+		for i = 1, #kuchi do
+			for j = i + 1, #kuchi do
+				local a, b = kuchi[i], kuchi[j]
+				local kyori = math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+				if a.saku ~= b.saku and kyori >= 30 and kyori <= 60 then
+					table.insert(kumi, { a, b, a.z + b.z, math.abs((a.x + b.x) / 2 - kyoten.x), a.x + b.x })
+				end
+			end
+		end
+		table.sort(kumi, function(a, b)
+			for index = 3, 5 do
+				if math.abs(a[index] - b[index]) > 0.01 then
+					return if index == 3 then a[index] > b[index] else a[index] < b[index]
+				end
+			end
+			return false
+		end)
+		local noboriKazu = 0
+		for _, item in kumi do
+			local a, b = item[1] :: Hashi, item[2] :: Hashi
+			local ta = noboriT(a, J.NOBORI, J.NOBORI_HASHI)
+			local tb = noboriT(b, J.NOBORI, J.NOBORI_HASHI)
+			if ta and tb and J.NOBORI_KAZU >= 2 then
+				nobori(group, a.saku, ta, a.muki, J.NOBORI, nuno)
+				nobori(group, b.saku, tb, b.muki, J.NOBORI, nuno)
+				noboriKazu = 2
+				break
+			end
+		end
+		-- どの口の両脇にも置けなければ（前線の陣。口が本陣から天守への見通しの帯の中）、南の角から（布は角から区間の中へ）
+		local tsukatta: { [number]: boolean } = {}
+		table.sort(kado, function(a, b)
+			if math.abs(a.z - b.z) > 0.01 then
+				return a.z > b.z
+			end
+			return a.x < b.x
+		end)
+		for index, hashi in kado do
+			if noboriKazu >= J.NOBORI_KAZU then
+				break
+			end
+			local t = noboriT(hashi, J.NOBORI, 1.5)
+			if t then
+				noboriKazu += 1
+				tsukatta[index] = true
+				nobori(group, hashi.saku, t, hashi.muki, J.NOBORI, nuno)
+			end
+		end
+		-- 小さな旗: 北の角から KOBATA_KAZU 本（布は角から区間の中へ。幟を立てた角には置かない）
+		local kobataKazu = 0
+		for index = #kado, 1, -1 do
+			if kobataKazu >= J.KOBATA_KAZU then
+				break
+			end
+			local hashi = kado[index]
+			local t = if hashi.muki == 1 then 1 else hashi.saku.nagasa - 1
+			if not tsukatta[index] and kobataOkeru(hashi.saku, t, hashi.muki) then
+				kobataKazu += 1
+				kobata(group, hashi.saku, t, hashi.muki, nuno)
+			end
+		end
+	end
 end
 
 -- 部品の並びを組む（Roblox に依存しない。同じ構成からは同じ並びを返す。乱数は決め打ち）
@@ -463,6 +997,8 @@ function Iga3Shiro.buhinOf(kosei: Kosei): { Buhin }
 		table.insert(k.sumi, hako)
 	end
 	D.matsuNarabe(k, Iga3Shiro.MATSU_MAX)
+	-- 拠点の陣の飾り（#351）は、ほかの並びを動かさないよう、いちばん後に足す（乱数と、置いた大きい物の箱を使わない）
+	jin(k, sakeru)
 	return k.list
 end
 
