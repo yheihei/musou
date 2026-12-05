@@ -41,6 +41,10 @@
 --   挑発は部隊でなく上忍の目的地を差し替える。JoninService.overrideMokutekichi）。外れたら、前の判断を引き継がずに
 --   最新の兵站で判断し直す（部隊を失った上忍が挑発で誘い出されたときも同じ）
 -- - 首領は動かさない。本陣の範囲にとどまる（JoninService.setPosition）
+-- - 持ち場で待つ部隊（配置の mochiba。#367）は、段の効果 Ugokidasu（ugokidasu。DankaiService）で動き出すまで、判断に持ち場の
+--   場所（配置の拠点の中心 + deruZure）を渡す。判断は、配置の方針・兵器・戦線より先に、持ち場にとどまって近づいた相手だけ
+--   迎え撃つ（Hoshin.mochibaOf）。部隊を失った上忍の単騎の判断にも渡す。待つ間は壊しに行く兵器を持たない（heikiOf が nil）。
+--   動き出した後は渡さず、配置の方針のとおり。窓口の DumpHoshin の mochiba と、確認用の Ugokidasu <部隊 ID>
 -- - 窓口の SetHoshinAI で判断を止められる（確認用）。止めると方針で動く部隊はその場で止まる。
 --   方針で動く部隊を窓口で動かすときは OverrideMokutekichi を使う（MoveButai は次の判断で目的地が戻る）
 -- - 判断の理由（Hoshin.luau の Riyu）を ButaiService.setRiyu で部隊の Attribute の Riyu に渡す（#102・#119）。
@@ -145,6 +149,18 @@ type Yusen = {
 	todomaru: boolean?,
 }
 
+-- 持ち場で待つ部隊（配置の mochiba。#367）の持ち場と、動き出したか。再編や増援の合流で作り直した部隊と、部隊を失った上忍は、
+-- 配置の部隊と同じ表を引くので、動き出させればそろって動き出す
+type Mochiba = {
+	-- 持ち場（配置の拠点の中心から zure ずれた所。zure が無ければ中心）
+	kyoten: string,
+	zure: { x: number, z: number }?,
+	-- 段の効果 Ugokidasu（HoshinService.ugokidasu）で動き出したか。動き出した後は、判断に持ち場を渡さない（配置の方針のとおり）
+	ugoita: boolean,
+	-- 動き出した時刻（os.clock。窓口用）
+	ugoitaAt: number?,
+}
+
 -- 方針で動かす部隊の、配置で決めた方針と担当の拠点
 type Entry = {
 	hoshin: Haichi.Hoshin,
@@ -156,6 +172,8 @@ type Entry = {
 	sensenMon: { [string]: string }?,
 	-- 壊しに行く攻城兵器の ID（配置の heiki。#244）。再編や増援の合流で作り直した部隊も同じ兵器を狙う
 	heiki: string?,
+	-- 持ち場で待つ部隊の持ち場（配置の mochiba。#367）。書いていない部隊は nil
+	mochiba: Mochiba?,
 }
 
 -- 外から差し替えた目的地。拠点か位置のどちらか。untilTime（os.clock）を過ぎたら方針の判断に戻す。
@@ -317,10 +335,14 @@ function HoshinService.setWanaProvider(provider: ((butai: Butai.Butai, saki: But
 	wanaProvider = provider
 end
 
--- 部隊 butaiId が壊しに行く攻城兵器の ID（配置の heiki。再編で作り直した部隊も引き継ぐ）。無ければ nil
+-- 部隊 butaiId が壊しに行く攻城兵器の ID（配置の heiki。再編で作り直した部隊も引き継ぐ）。無ければ nil。持ち場で待つ部隊
+-- （配置の mochiba。#367）は、動き出すまで nil（待つ間は兵器を狙わず、近くにいても兵器の耐久を減らさない）
 function HoshinService.heikiOf(butaiId: string): string?
 	local entry = entries[butaiId]
-	return if entry then entry.heiki else nil
+	if not entry or (entry.mochiba and not entry.mochiba.ugoita) then
+		return nil
+	end
+	return entry.heiki
 end
 
 -- 守られている攻城兵器の、手前の拠点 ID → 兵器の場所を返す関数を渡す（#244 の PM判断 2026-12-03 20:15。nil で外す）。戦線の
@@ -415,7 +437,39 @@ function HoshinService.inheritHoshin(butaiId: string, fromId: string): boolean
 		sensen = entry.sensen,
 		sensenMon = entry.sensenMon,
 		heiki = entry.heiki,
+		mochiba = entry.mochiba,
 	}
+	return true
+end
+
+-- 判断に渡す持ち場の場所（#367。持ち場で待つ部隊が動き出すまでの間だけ。動き出した後と、配置に書いていない部隊、拠点の
+-- 目印が読めない間は nil）
+local function mochibaInputOf(entry: Entry?): Butai.Point?
+	local mochiba = if entry then entry.mochiba else nil
+	if not mochiba or mochiba.ugoita then
+		return nil
+	end
+	local center = ButaiService.kyotenPosition(mochiba.kyoten)
+	if not center then
+		return nil
+	end
+	local zure = mochiba.zure
+	return { x = center.x + (if zure then zure.x else 0), z = center.z + (if zure then zure.z else 0) }
+end
+
+-- 持ち場で待つ部隊 butaiId（配置の mochiba。#367）を動き出させる（段の効果 Ugokidasu。DankaiService）。次の判断から、配置の
+-- 方針（攻略・壊しに行く兵器・戦線）で動く。再編や増援の合流で作り直した部隊と、部隊を失った上忍も一緒に動き出す。
+-- 持ち場で待つ部隊でないか、もう動き出していれば false（部隊が戦場に残っていなくても、配置にあれば動き出させる）
+function HoshinService.ugokidasu(butaiId: string): boolean
+	local entry = entries[butaiId]
+	local mochiba = if entry then entry.mochiba else nil
+	if not mochiba or mochiba.ugoita then
+		return false
+	end
+	mochiba.ugoita = true
+	mochiba.ugoitaAt = os.clock()
+	-- 持ち場の判断を引き継がずに、次の判断で選び直す
+	decisions[butaiId] = nil
 	return true
 end
 
@@ -1134,6 +1188,7 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 						todomaru = if entry.yusen then entry.yusen.todomaru else nil,
 						sensen = entry.sensen,
 						sensenTojita = sensenTojitaOf(entry),
+						mochiba = mochibaInputOf(entry),
 					}
 					else nil
 			)
@@ -1239,6 +1294,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		todomaru = if entry.yusen then entry.yusen.todomaru else nil,
 		sensen = entry.sensen,
 		sensenTojita = sensenTojitaOf(entry),
+		mochiba = mochibaInputOf(entry),
 		heiki = if entry.heiki and heikiProvider then heikiProvider(entry.heiki) else nil,
 		heikiMachi = if entry.sensen and heikiMachiProvider then heikiMachiProvider(butai.gun) else nil,
 		shoMokuhyo = if entry.sensen then shoMokuhyoOf(butai.gun) else nil,
@@ -1752,6 +1808,9 @@ local function onStarted(info: StageService.StartInfo)
 			sensen = butai.sensen,
 			sensenMon = butai.sensenMon,
 			heiki = butai.heiki,
+			mochiba = if butai.mochiba
+				then { kyoten = butai.kyoten, zure = butai.deruZure, ugoita = false, ugoitaAt = nil }
+				else nil,
 		}
 		if butai.jonin then
 			haichiButaiOf[butai.jonin] = butai.id
@@ -1838,7 +1897,16 @@ local function describe(): { [string]: any }
 			-- 戦線の攻める先の並びと、今の位置から測った攻める先・たどれるか・待つ拠点（#243。判断と同じ Hoshin.sensenOf）
 			-- 壊しに行く攻城兵器（#244。配置の heiki）と、今その兵器へ向かっているか（兵器が出て守られている間だけ）
 			heiki = if entry then entry.heiki else nil,
-			heikiNerau = if input then input.heiki ~= nil else nil,
+			heikiNerau = if input then input.heiki ~= nil and input.mochiba == nil else nil,
+			-- 持ち場で待つ部隊（#367。配置の mochiba）: 待っているか（Machi）・動き出したか（Ugoita）と、待つ間の持ち場の場所・
+			-- 部隊から持ち場までの距離。持ち場で待つ部隊でなければ無い
+			mochiba = if entry and entry.mochiba then (if entry.mochiba.ugoita then "Ugoita" else "Machi") else nil,
+			mochibaIchi = if input and input.mochiba
+				then { x = round(input.mochiba.x), z = round(input.mochiba.z) }
+				else nil,
+			mochibaKyori = if input and input.mochiba
+				then round(Butai.distance(butai.position, input.mochiba))
+				else nil,
 			-- 兵器を護衛しているか（#244・#346。待つ拠点が、守られている兵器の手前の拠点。判断は Butai・Goei）と、その兵器の場所
 			heikiMamoru = if decision then decision.kind == "Butai" and decision.riyu == "Goei" else nil,
 			goei = if decision and decision.okimono
@@ -1956,7 +2024,29 @@ local function describe(): { [string]: any }
 			position = { round(jonin.position.x), round(jonin.position.z) },
 		})
 	end
-	return { enabled = enabled, butai = list, jonin = joninList }
+	-- 持ち場で待つ部隊（#367。配置の mochiba）の一覧（配置の部隊 ID の順。部隊が戦場に残っていなくても出す）: 待っているか
+	-- 動き出したか・持ち場の場所（目印が読めなければ無い）・動き出してからの秒
+	local mochibaList = {}
+	-- 配置の、上忍の率いる部隊だけを見る（作り直した部隊は配置の部隊と同じ表を引くので、行を重ねない）
+	for _, id in haichiButaiOf do
+		local entry = entries[id]
+		local mochiba = if entry then entry.mochiba else nil
+		if mochiba then
+			local center = ButaiService.kyotenPosition(mochiba.kyoten)
+			local zure = mochiba.zure
+			table.insert(mochibaList, {
+				butai = id,
+				jotai = if mochiba.ugoita then "Ugoita" else "Machi",
+				x = if center then round(center.x + (if zure then zure.x else 0)) else nil,
+				z = if center then round(center.z + (if zure then zure.z else 0)) else nil,
+				ugoitaByo = if mochiba.ugoitaAt then round(now - mochiba.ugoitaAt) else nil,
+			})
+		end
+	end
+	table.sort(mochibaList, function(a, b)
+		return a.butai < b.butai
+	end)
+	return { enabled = enabled, butai = list, jonin = joninList, mochiba = mochibaList }
 end
 
 -- 部隊と、部隊を失った上忍の、クライアントへ複製した状態・理由・行き先（#119 に渡す Attribute の値）
@@ -2016,6 +2106,9 @@ local function registerDebugCommands()
 			.. "KeiroNashi たどれない・Fumei 拠点が無い。外していなければ無い。#117）・戦線の攻める先の並び sensen と、今の位置から測った"
 			.. "攻める先 sensenIma.saki（並びの中で、まだ自分の軍の拠点でない最初の拠点）・そこへたどれるか sensenIma.tadoreru・"
 			.. "たどれない間に待つ拠点 sensenIma.machi（並びの無い部隊には無い。#243）・"
+			.. "持ち場で待つ部隊（#367）の様子 mochiba（Machi 待っている・Ugoita 動き出した）と、待つ間の持ち場 mochibaIchi・"
+			.. "持ち場までの距離 mochibaKyori、配置の持ち場で待つ部隊の一覧 mochiba（部隊 butai・jotai・持ち場 x, z・"
+			.. "動き出してからの秒 ugoitaByo。部隊が残っていなくても出す）・"
 			.. "今いる拠点・向かっている拠点・最後の判断（撤退の続きなら後方を失った攻め先 semesaki）・"
 			.. "差し替えた目的地・位置と、撤退の続きを始めてからの秒数（tettaiByo）・離れた相手（tettaiAite）・行き先へ動いているか"
 			.. "（tettaiIdo。個体がプレイヤーを狙わずに部隊について歩く間）・今いる道（michi）と道のりを測り始める拠点までの道のり"
@@ -2028,6 +2121,15 @@ local function registerDebugCommands()
 			.. "（#102）を JSON で返す",
 		function()
 			return HttpService:JSONEncode(describe())
+		end
+	)
+	DebugCommand.register(
+		"Ugokidasu",
+		"<部隊 ID>",
+		"持ち場で待つ部隊（#367。配置の mochiba）を、段を待たずに動き出させる（段の効果 Ugokidasu と同じ口。確認用）。"
+			.. "持ち場で待つ部隊でないか、もう動き出していれば false",
+		function(butaiId)
+			return tostring(HoshinService.ugokidasu(tostring(butaiId)))
 		end
 	)
 	DebugCommand.register(

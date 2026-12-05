@@ -248,7 +248,8 @@ test(
 		expect(Shiki.shokiOf("Iga2Shin", "Tekigun")).toBe(60)
 		expect(Shiki.shokiOf("Iga2Shin", "Mikatagun")).toBe(Config.Shiki.Initial)
 		expect(Shiki.shokiOf("Iga1", "Tekigun")).toBe(Config.Shiki.Initial)
-		-- 軍団の帳簿が組める。画面の両軍総兵力に数える将の軍団は、味方 7（配置兵の 3 倍 = 予備兵 2 倍込み）と敵の咲耶。
+		-- 軍団の帳簿が組める。画面の両軍総兵力に数える将の軍団は、味方 7（配置兵の 3 倍 = 予備兵 2 倍込み）と、開始時から
+		-- いる敵の将 7 人（咲耶・於兎・宇迦・門の前の将 3 人・二の丸番。#367。前は咲耶だけで、ほかは出た時に足した）。
 		-- 岩爺は首領になったので（#265）、率いていた 180 は本丸の守備（首領の軍団）で、総兵力に数えない（前は 120 + 180 の 3 倍）
 		local state, problems = Gundan.forStage(STAGE_ID)
 		expect(problems).toEqual({})
@@ -257,12 +258,14 @@ test(
 		-- なったので（#343）、ほかの待つ将と同じく、出るまでは総兵力に数えない（前は開始時から大手曲輪にいて 120 + 60）
 		expect(Haichi.bairitsuOf(STAGE_ID, "Tekigun")).toBe(2)
 		expect(Haichi.bairitsuOf(STAGE_ID, "Mikatagun")).toBe(1)
-		expect(Gundan.shokiOf(state :: Gundan.State, "Tekigun")).toBe(120 * 2 * (1 + Config.Gundan.YobiheiRate))
+		-- 開始時からいる将の配置兵は 咲耶 120 + 於兎 80 + 宇迦 80 + 門の前の将 100 × 3 + 二の丸番 100 = 680（#367。開始時の
+		-- 敵軍の総兵力は 720 → 4080。味方軍は 4200 のまま。段が進んだ後の合計は前と同じ）
+		expect(Gundan.shokiOf(state :: Gundan.State, "Tekigun")).toBe(680 * 2 * (1 + Config.Gundan.YobiheiRate))
 	end
 )
 
 test(
-	"敵軍は甲賀。岩爺は敵軍の首領で本丸（敵軍の本陣）から出て部隊を率いず、率いていた兵は本丸の守備に残る（#265）。咲耶は東曲輪の防衛の将で、仮の将 5 人は門の外の拠点に待つ（狐白は置かない）",
+	"敵軍は甲賀。岩爺は敵軍の首領で本丸（敵軍の本陣）から出て部隊を率いず、率いていた兵は本丸の守備に残る（#265）。咲耶は東曲輪の防衛の将で、仮の将 5 人は開始時から門の外にいる（#367。於兎・宇迦は竹林・沢を守り、門の前の将 3 人は持ち場で待つ。狐白は置かない）",
 	function()
 		local tekiJonin: { [string]: Haichi.Butai } = {}
 		for _, butai in haichi.butai do
@@ -325,7 +328,16 @@ test(
 		for _, id in { "KariOto", "KariUka", "KariKogaBan1", "KariKogaBan2", "KariKogaBan3" } do
 			machi += 1
 			local butai = tekiJonin[id]
-			expect(butai.machi).toBe(true)
+			-- 5 人とも開始時から戦場にいる（待つ部隊でない。#367 の本人の依頼 2026-12-06）。於兎と宇迦は拠点の中心で守り、
+			-- 門の前の将 3 人は持ち場（deruZure の場所）で待って、段の効果で動き出す（mochiba）
+			expect(butai.machi).toBe(nil)
+			if id == "KariOto" or id == "KariUka" then
+				expect(butai.mochiba).toBe(nil)
+				expect(butai.deruZure).toBe(nil)
+			else
+				expect(butai.mochiba).toBe(true)
+				expect(butai.deruZure ~= nil).toBe(true)
+			end
 			-- 門の前の将 3 人は再起しない。於兎と宇迦は 1 回だけ再出撃する（#366。再起先は守っていた拠点、無ければ門の内の曲輪）
 			if id == "KariOto" or id == "KariUka" then
 				expect(butai.saikiNashi).toBe(nil)
@@ -338,7 +350,7 @@ test(
 				expect(butai.saikiKaisu).toBe(nil)
 				expect(butai.saikiSaki).toBe(nil)
 			end
-			-- 門の外の拠点に出る（門が閉じていても、プレイヤーが着ける）
+			-- 門の外の拠点にいる（門が閉じていても、プレイヤーが着ける）
 			expect(SOTO[butai.kyoten]).toBe(true)
 			-- 於兎と宇迦は自分の型紙、大手門の前の将はコンガの型紙（#250）。搦手門と水門の前の将は甲賀の下忍の型紙を
 			-- 借りる。型紙を組めていない時の体は 5 人とも甲賀の下忍
@@ -349,8 +361,8 @@ test(
 			expect(TaihiSerifu.kumiNameOf(id)).toBe(KUMI[id] or "Koga")
 		end
 		expect(machi).toBe(5)
-		-- 門の前の将 3 人は攻略の部隊（伊賀2 の追手と同じ出し方）。2 段の於兎・宇迦は、出た拠点（竹林・沢）を守る防衛の
-		-- 部隊（#320。前は攻略で、連合の本陣の方へ出ていって孤立した）
+		-- 門の前の将 3 人は攻略の部隊（動き出した後の方針。持ち場で待つ間は使わない）。2 段の於兎・宇迦は、拠点（竹林・沢）を
+		-- 守る防衛の部隊（#320。前は攻略で、連合の本陣の方へ出ていって孤立した）
 		for _, id in { "KariKogaBan1", "KariKogaBan2", "KariKogaBan3" } do
 			expect(tekiJonin[id].hoshin).toBe("Koryaku")
 			expect(tekiJonin[id].yusen).toBe(nil)
@@ -728,7 +740,7 @@ test(
 )
 
 test(
-	"段は 7 つ（#340）。前線の陣 → 奇襲の 2 人 → 攻城兵器 3 つを守り切る（#244。外の門 3 つが開く）→ 三の丸の 3 拠点 → 奥曲輪の 3 拠点（二丸番が出る）→ 二の丸の 3 拠点のうち 2 つ（本丸門）→ 岩爺で、敵軍の首領を討ち取った勝ち",
+	"段は 7 つ（#340）。前線の陣 → 奇襲の 2 人 → 攻城兵器 3 つを守り切る（#244。外の門 3 つが開く）→ 三の丸の 3 拠点 → 奥曲輪の 3 拠点（二丸番が動き出す）→ 二の丸の 3 拠点のうち 2 つ（本丸門）→ 岩爺で、敵軍の首領を討ち取った勝ち",
 	function()
 		local ids = {}
 		for _, dan in teigi.dan do
@@ -740,10 +752,11 @@ test(
 		expect(teigi.shori).toBe("TekigunShuryoGekiha")
 		expect(Shohai.isVictory(teigi.shori)).toBe(true)
 		expect(Dankai.kachiTomeru(STAGE_ID)).toBe(true)
-		-- 効果は門を開ける・待つ部隊を出す・返り討ちの士気（#248）だけ（今ある効果）。5 つの門を 1 回ずつ開け、
-		-- 待つ部隊を 1 回ずつ出す
+		-- 効果は門を開ける・待つ部隊を出す・持ち場で待つ部隊を動き出させる（#367）・返り討ちの士気（#248）だけ。5 つの門を
+		-- 1 回ずつ開け、待つ部隊を 1 回ずつ出し、持ち場で待つ部隊を 1 回ずつ動き出させる
 		local aketa: { string } = {}
 		local dashita: { string } = {}
+		local ugokashita: { string } = {}
 		local sonota: { string } = {}
 		for _, dan in teigi.dan do
 			for _, koka in dan.koka or {} do
@@ -752,6 +765,10 @@ test(
 				elseif koka.shurui == "Shutsugen" then
 					for _, id in koka.butai or {} do
 						table.insert(dashita, `{dan.id}:{id}`)
+					end
+				elseif koka.shurui == "Ugokidasu" then
+					for _, id in koka.butai or {} do
+						table.insert(ugokashita, `{dan.id}:{id}`)
 					end
 				elseif koka.shurui == "HikeiTsukau" then
 					table.insert(sonota, `{dan.id}:{koka.shurui}:{table.concat(koka.jonin or {}, ",")}:{koka.hikei}`)
@@ -770,16 +787,27 @@ test(
 			"Ninomaru:NinomaruMon",
 			"Ninomaru:HonmaruMon",
 		})
-		expect(dashita).toEqual({
-			"Kaisen:TekiOto",
-			"Kaisen:TekiUka",
+		-- 段の効果で出すのは、4 段の倒せない強敵だけ（#367。於兎・宇迦・門の前の将 3 人・二丸番は開始時からいる。前は
+		-- 1 段・2 段・5 段の効果で出した。おえんと囲みの頭は窮地が出す）
+		expect(dashita).toEqual({ "Kojo:TekiNise" })
+		-- 持ち場で待つ部隊は、前に出していた段で動き出す（門の前の将 3 人は 2 段、二丸番は 5 段が済んだ時。#340）
+		expect(ugokashita).toEqual({
 			"Kishu:TekiBan1",
 			"Kishu:TekiBan2",
 			"Kishu:TekiBan3",
-			"Kojo:TekiNise",
-			-- 二丸番は、奥曲輪の段が済んだ時に出る（#340。前は三の丸の段）
 			"Okukuruwa:TekiBan4",
 		})
+		local mochibaButai = {}
+		for _, butai in haichi.butai do
+			if butai.mochiba then
+				table.insert(mochibaButai, butai.id)
+			end
+		end
+		expect(mochibaButai).toEqual({ "TekiBan1", "TekiBan2", "TekiBan3", "TekiBan4" })
+		-- 開戦の段の効果は無い。2 段は、済む時にまだ発動していない窮地（令・紫苑の囲み）を起こす（於兎と宇迦が 1 段のうちに
+		-- 倒されていても飛ばない。#343 の共通の欄）
+		expect((Dankai.danOf(STAGE_ID, "Kaisen") :: Dankai.Dan).koka).toBe(nil)
+		expect((Dankai.danOf(STAGE_ID, "Kishu") :: Dankai.Dan).kyuchiOkosu).toBe(true)
 		expect((Dankai.danOf(STAGE_ID, "Sannomaru") :: Dankai.Dan).koka).toBe(nil)
 		-- 於兎の伏兵の秘計を使う効果は、窮地（#339。段の表の kyuchi）に置き換えて外した
 		expect(sonota).toEqual({ "Kishu:ShikiAgeru:Mikatagun" })
@@ -1164,7 +1192,7 @@ test(
 )
 
 test(
-	"3 段の攻城兵器を壊しに来る 3 隊は、兵器を壊せる距離の内の、門の口の側に出る（#244 の PM判断 2026-12-03 20:15。出た所で交戦になって動けなくても、兵器の耐久を減らせる）",
+	"3 段の攻城兵器を壊しに来る 3 隊は、兵器を壊せる距離の内の、門の口の側の持ち場で開始時から待つ（#244 の PM判断 2026-12-03 20:15・#367。持ち場で交戦になって動けなくても、兵器の耐久を減らせる）",
 	function()
 		local function kyoriOf(ax: number, az: number, bx: number, bz: number): number
 			return math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
@@ -1179,7 +1207,8 @@ test(
 				expect(butai.deruZure).toEqual(zure)
 				continue
 			end
-			expect(butai.machi).toBe(true)
+			-- 開始時から持ち場で待つ部隊（#367。前は待つ部隊で、段の効果で同じ場所に出た）
+			expect({ butai.machi, butai.mochiba } :: { any }).toEqual({ nil, true } :: { any })
 			local zure = butai.deruZure :: { x: number, z: number }
 			local chushin = mejirushi.kyoten[butai.kyoten]
 			local x, z = chushin.x + zure.x, chushin.z + zure.z
@@ -1205,7 +1234,7 @@ test(
 		end
 		-- 二丸番は、中の櫓台の北の縁（z -130）の先・二の丸門の線（z -155）の手前（#340。前は 0,-125）
 		expect(deru).toEqual({ "TekiBan1:-242,86", "TekiBan2:0,100", "TekiBan3:303,177", "TekiBan4:0,-137" })
-		-- 待つ部隊でない部隊には書けない
+		-- 待つ部隊でも持ち場で待つ部隊でもない部隊には書けない
 		local utsushi = table.clone(haichi)
 		utsushi.butai = table.clone(haichi.butai)
 		for index, butai in utsushi.butai do
@@ -1218,7 +1247,7 @@ test(
 		expect(
 			table.find(
 				Haichi.validate(utsushi, stage),
-				"部隊 TekiZensen の出る場所のずれ（deruZure）は、待つ部隊（machi）にしか書けない"
+				"部隊 TekiZensen の出る場所のずれ（deruZure）は、待つ部隊（machi）か持ち場で待つ部隊（mochiba）にしか書けない"
 			) ~= nil
 		).toBe(true)
 	end
@@ -1236,10 +1265,12 @@ test(
 					table.insert(tai, butai)
 				end
 			end
-			-- 兵器 1 つに、壊しに来る隊は 1 つ。敵軍の、将のいる待つ部隊で、出る場所のずれがある（出し直しも同じ場所）
+			-- 兵器 1 つに、壊しに来る隊は 1 つ。敵軍の、将のいる持ち場で待つ部隊で、持ち場のずれがある（出し直しも同じ場所）
 			expect(#tai).toBe(1)
 			local entry = tai[1]
-			expect({ entry.gun, entry.machi } :: { any }).toEqual({ "Tekigun", true })
+			-- 開始時から持ち場で待つ部隊（#367。帳簿には開始時からある）
+			expect({ entry.gun, entry.mochiba } :: { any }).toEqual({ "Tekigun", true })
+			expect(entry.machi).toBe(nil)
 			-- 門の前の 3 隊は再起しない。二の丸番（イズナ）は 1 回だけ再起する（#366）
 			local saikiSuru = entry.id == "TekiBan4"
 			expect(entry.saikiNashi).toBe(if saikiSuru then nil else true)
@@ -1247,8 +1278,7 @@ test(
 			expect(entry.jonin ~= nil and entry.deruZure ~= nil).toBe(true)
 			local moto = Haichi.heisuOf(STAGE_ID, entry.id) :: number
 			expect(moto).toBe(200)
-			-- 段の効果で出た後、将が倒れた。兵が残る間は再起待ちで、出し直せない（残りを片付ける）
-			expect(Gundan.dasuMachi(state, haichi, entry.id)).toBe(nil)
+			-- 将が倒れた。兵が残る間は再起待ちで、出し直せない（残りを片付ける）
 			local gundan = Gundan.get(state, entry.id) :: Gundan.Gundan
 			expect((Gundan.gekiha(state, entry.id, 100))).toBe("Saikimachi")
 			expect(Gundan.dashinaosu(state, entry.id, entry.id, 60) ~= nil).toBe(true)
@@ -2224,10 +2254,12 @@ test(
 			end
 			return list
 		end
+		-- 於兎・宇迦・イズナは開始時から帳簿にある（#367）。おえんは窮地が出す待つ部隊
 		local state = Gundan.forStage(STAGE_ID) :: Gundan.State
 		for id in SAIKI do
-			expect(Gundan.dasuMachi(state, haichi, id)).toBe(nil)
+			expect(Gundan.get(state, id) ~= nil).toBe(id ~= "TekiOen")
 		end
+		expect(Gundan.dasuMachi(state, haichi, "TekiOen")).toBe(nil)
 		local function sakiOf(id: string, mikata: { [string]: boolean }, kiken: { [string]: boolean }): string?
 			local gundan = Gundan.get(state, id) :: Gundan.Gundan
 			return (Gundan.saikisakiOf(kouhoOf(mikata, kiken), "Tekigun", gundan.saikiSaki))
@@ -2264,7 +2296,6 @@ test(
 			expect(Gundan.modoruMachiKa(gundan)).toBe(false)
 		end
 		-- 門の前の将は今までどおり、1 回目の撃破でもう戻らない
-		expect(Gundan.dasuMachi(state, haichi, "TekiBan1")).toBe(nil)
 		local ban1 = Gundan.get(state, "TekiBan1") :: Gundan.Gundan
 		expect({ Gundan.saikiJogenOf(ban1), Gundan.saikiNokoriOf(ban1) } :: { any }).toEqual({ 0, 0 })
 		Gundan.gekiha(state, "TekiBan1", 100)
@@ -2362,5 +2393,254 @@ test(
 			okita += if d.shurui == "Yocho" then 1 else 0
 		end
 		expect(okita).toBe(3)
+	end
+)
+
+test(
+	"伏兵でない敵将 6 人は開始時から戦場にいる（#367）。於兎・宇迦は竹林・沢を守り、門の前の将 3 人と二の丸番は持ち場で待って、段の効果で動き出す。岩爺・咲耶・強敵・おえん・囲みの頭の出方は今までどおり",
+	function()
+		-- 配置: 開始時からいる将（待つ部隊でない）と、待つ部隊
+		local hajimeKara, machi, mochiba = {}, {}, {}
+		for _, butai in haichi.butai do
+			if butai.gun == "Tekigun" and butai.jonin then
+				table.insert(if butai.machi then machi else hajimeKara, butai.id)
+				if butai.mochiba then
+					table.insert(mochiba, butai.id)
+				end
+			end
+		end
+		expect(hajimeKara).toEqual({
+			"TekiSakuyaJo",
+			"TekiOto",
+			"TekiUka",
+			"TekiBan1",
+			"TekiBan2",
+			"TekiBan3",
+			"TekiBan4",
+		})
+		-- 待つのは、倒せない強敵（3 段の効果）・おえん（窮地の罠の主）・囲みの頭 5 人（窮地）だけ
+		expect(machi).toEqual({
+			"TekiNise",
+			"TekiOen",
+			"TekiKyuchi1",
+			"TekiKyuchi2",
+			"TekiKyuchi3",
+			"TekiKyuchi4",
+			"TekiKyuchi5",
+		})
+		expect(mochiba).toEqual({ "TekiBan1", "TekiBan2", "TekiBan3", "TekiBan4" })
+		-- 開始時の帳簿に 6 人の軍団がある（兵数は配置のまま。待つ部隊は出るまで無い）
+		local chobo, problems = Gundan.forStage(STAGE_ID)
+		expect(problems).toEqual({})
+		local state = chobo :: Gundan.State
+		for _, id in { "TekiOto", "TekiUka", "TekiBan1", "TekiBan2", "TekiBan3", "TekiBan4" } do
+			local gundan = Gundan.get(state, id) :: Gundan.Gundan
+			expect({ gundan.kind, gundan.jotai, Gundan.genzaiheiOf(gundan) } :: { any }).toEqual({
+				"Jonin",
+				"Kenzai",
+				Haichi.heisuOf(STAGE_ID, id),
+			})
+		end
+		for _, id in machi do
+			expect(Gundan.get(state, id)).toBe(nil)
+		end
+		expect(Haichi.heisuOf(STAGE_ID, "TekiOto")).toBe(160)
+		expect(Haichi.heisuOf(STAGE_ID, "TekiBan1")).toBe(200)
+		-- 将の顔ぶれにも開始時からいる（JoninService は、待つ部隊の将だけを後から出す）
+		local Jonin = require("./Jonin")
+		local kao: { [string]: string } = {}
+		for _, entry in Jonin.entriesOf(haichi, stage) do
+			kao[entry.id] = entry.butai or ""
+		end
+		expect({ kao.KariOto, kao.KariUka, kao.KariKogaBan1, kao.KariKogaBan4 } :: { any }).toEqual({
+			"TekiOto",
+			"TekiUka",
+			"TekiBan1",
+			"TekiBan4",
+		})
+		-- 拠点の所属の拠点兵は守備の部隊のまま（先に書いた防衛の部隊。於兎・宇迦は 2 隊目）
+		local shozoku = Haichi.shozokuButaiOf(haichi.butai)
+		expect({ shozoku.NishiTake, shozoku.HigashiSawa } :: { any }).toEqual({ "TekiChikurin", "TekiSawa" })
+		-- 於兎・宇迦は拠点の中心から始まる 1 人目（並びのずらし無し）。持ち場のずれのある 4 隊は並びに数えない
+		local KaseiJonin = require("./KaseiJonin")
+		local narabi = KaseiJonin.motoNarabiOf(haichi, stage)
+		expect({ narabi.TekiOto, narabi.TekiUka, narabi.TekiSakuyaJo } :: { any }).toEqual({ 0, 0, 0 })
+		for _, id in mochiba do
+			expect(narabi[id]).toBe(nil)
+		end
+	end
+)
+
+test(
+	"持ち場で待つ 4 隊（#367）は、動き出すまで持ち場を離れない（攻めに出ず、兵器へも向かわず、MochibaGeigeki の内に来た相手だけ迎え撃つ）。動き出した後は配置の方針（兵器・攻略）",
+	function()
+		local kyotenList, tsunagariList = hoshinNyuryoku(ZENBU, {})
+		local hani = Config.Hoshin.MochibaGeigeki
+		for _, id in { "TekiBan1", "TekiBan2", "TekiBan3", "TekiBan4" } do
+			local butai = butaiOf(id)
+			local chushin = mejirushi.kyoten[butai.kyoten]
+			local zure = butai.deruZure :: { x: number, z: number }
+			local ichi = { x = chushin.x + zure.x, z = chushin.z + zure.z }
+			local heiki = Heiki.get(STAGE_ID, butai.heiki :: string) :: Heiki.Teigi
+			local han = mejirushi.kyoten[butai.kyoten]
+			-- HoshinService の butaiInputOf と同じ形。machi は持ち場で待つ間か、heikiDeta は兵器が出て守られているか
+			local function nyuryoku(position: Hoshin.Point, machi: boolean, heikiDeta: boolean): Hoshin.Butai
+				return {
+					id = id,
+					gun = butai.gun,
+					position = position,
+					hoshin = butai.hoshin,
+					tanto = butai.kyoten,
+					kyoten = butai.kyoten,
+					mokutekiKyoten = nil,
+					atKyoten = math.abs(position.x - han.x) <= han.sizeX / 2
+						and math.abs(position.z - han.z) <= han.sizeZ / 2,
+					heisu = Haichi.heisuOf(STAGE_ID, id),
+					mochiba = if machi then ichi else nil,
+					heiki = if heikiDeta then { x = heiki.x, z = heiki.z } else nil,
+				}
+			end
+			-- 待つ間: 持ち場にとどまる（兵器が出ていても向かわない）
+			for _, heikiDeta in { false, true } do
+				local d = Hoshin.decide(nyuryoku(ichi, true, heikiDeta), kyotenList, tsunagariList, {})
+				expect({ d.kind, d.kyoten, d.butai, d.riyu } :: { any }).toEqual(
+					{ "Butai", nil, nil, "Shubi" } :: { any }
+				)
+				expect(d.position).toEqual(ichi)
+			end
+			-- 迎え撃った後など持ち場から離れていれば、持ち場へ戻る
+			local modoru = Hoshin.decide(
+				nyuryoku({ x = ichi.x + 30, z = ichi.z + 20 }, true, false),
+				kyotenList,
+				tsunagariList,
+				{}
+			)
+			expect(modoru.position).toEqual(ichi)
+			-- 迎え撃つのは、持ち場から MochibaGeigeki の内の相手だけ。外の相手（味方の待つ拠点の中心など）へは出ない
+			local function teki(kyori: number): { Hoshin.Teki }
+				return { { id = "Aite", gun = "Mikatagun", position = { x = ichi.x, z = ichi.z + kyori } } }
+			end
+			local uchi = Hoshin.decide(nyuryoku(ichi, true, false), kyotenList, tsunagariList, teki(hani))
+			expect({ uchi.kind, uchi.butai, uchi.riyu } :: { any }).toEqual({ "Butai", "Aite", "Geigeki" })
+			local soto = Hoshin.decide(nyuryoku(ichi, true, false), kyotenList, tsunagariList, teki(hani + 1))
+			expect({ soto.butai, soto.riyu } :: { any }).toEqual({ nil, "Shubi" } :: { any })
+			expect(soto.position).toEqual(ichi)
+			-- 自分の軍の部隊は相手にしない
+			local mikata = Hoshin.decide(
+				nyuryoku(ichi, true, false),
+				kyotenList,
+				tsunagariList,
+				{ { id = "Nakama", gun = "Tekigun", position = { x = ichi.x, z = ichi.z + 5 } } }
+			)
+			expect(mikata.riyu).toBe("Shubi")
+			-- 部隊を失った将も、動き出すまで持ち場にとどまる（増援でも突撃でも。歩きの行き先に担当の拠点を添える）
+			for _, mode in { "Zoen", "Totsugeki" } do
+				local tanki = Hoshin.decideTanki(
+					{
+						id = butai.jonin :: string,
+						gun = "Tekigun",
+						position = ichi,
+						kyoten = butai.kyoten,
+						atKyoten = false,
+					},
+					mode,
+					nil,
+					kyotenList,
+					tsunagariList,
+					{},
+					nil,
+					{ hoshin = butai.hoshin, tanto = butai.kyoten, mochiba = ichi }
+				)
+				expect({ tanki.kind, tanki.kyoten, tanki.riyu } :: { any }).toEqual({ "Butai", butai.kyoten, "Shubi" })
+				expect(tanki.position).toEqual(ichi)
+			end
+			-- 動き出した後（持ち場を渡さない）: 兵器が出て守られていれば兵器へ、出ていなければ攻略で相手の拠点へ
+			local heikiHe = Hoshin.decide(nyuryoku(ichi, false, true), kyotenList, tsunagariList, {})
+			expect({ heikiHe.kind, heikiHe.riyu } :: { any }).toEqual({ "Butai", "Koryaku" })
+			expect(heikiHe.position).toEqual(
+				Hoshin.okimonoTemaeOf(nyuryoku(ichi, false, true), { x = heiki.x, z = heiki.z })
+			)
+			local seme = Hoshin.decide(nyuryoku(ichi, false, false), kyotenList, tsunagariList, {})
+			expect({ seme.kind, seme.riyu } :: { any }).toEqual({ "Kyoten", "Koryaku" })
+			expect(seme.position).toBe(nil)
+		end
+	end
+)
+
+test(
+	"持ち場と味方の待つ場所の距離（#367。配置の座標と MochibaGeigeki から）: 搦手番・大手番・二の丸番の迎え撃つ範囲は、味方の待つ拠点の中心に届かない。水門番の持ち場は東の沢の範囲の中",
+	function()
+		local hani = Config.Hoshin.MochibaGeigeki
+		-- 交戦を始める距離より広く、防衛の迎え撃ちより狭い
+		expect(hani > Config.Kosen.StartDistance and hani < Config.Hoshin.GeigekiDistance).toBe(true)
+		expect(hani).toBe(40)
+		-- 持ち場 → 味方の部隊が待つ拠点（戦線の並びの、門の手前の拠点。二の丸番は 5 段に攻める中の櫓台）の中心までの距離
+		local function kyoriOf(id: string): (number, boolean)
+			local butai = butaiOf(id)
+			local c = mejirushi.kyoten[butai.kyoten]
+			local zure = butai.deruZure :: { x: number, z: number }
+			local kyori = math.sqrt(zure.x ^ 2 + zure.z ^ 2)
+			local naka = math.abs(zure.x) <= c.sizeX / 2 and math.abs(zure.z) <= c.sizeZ / 2
+			return math.floor(kyori * 10 + 0.5) / 10, naka
+		end
+		-- 搦手番: 竹林の中心から 95.7（範囲の外）。迎え撃つ範囲 40 は、竹林の中心にも範囲の北の縁（持ち場から 49）にも届かない
+		expect({ kyoriOf("TekiBan1") } :: { any }).toEqual({ 95.7, false })
+		-- 大手番: 前線の陣の中心から 170（範囲の外）
+		expect({ kyoriOf("TekiBan2") } :: { any }).toEqual({ 170, false })
+		-- 二の丸番: 中の櫓台の中心から 47（範囲の北の縁の外 7）。中心へ向かう味方の部隊は迎え撃つ範囲の外だが、範囲の北寄りに
+		-- 入った部隊は内
+		expect({ kyoriOf("TekiBan4") } :: { any }).toEqual({ 47, false })
+		for _, id in { "TekiBan1", "TekiBan2", "TekiBan4" } do
+			expect((kyoriOf(id)) > hani).toBe(true)
+		end
+		-- 水門番: 東の沢の中心から 13.2 で、沢の範囲の中。迎え撃つ範囲どころか交戦を始める距離の内なので、沢を攻める味方の
+		-- 部隊と開始時から当たる（火矢台の 25 手前という決まりと、沢の中に火矢台がある配置のため。場所は変えていない）
+		expect({ kyoriOf("TekiBan3") } :: { any }).toEqual({ 13.2, true })
+		expect((kyoriOf("TekiBan3")) < Config.Kosen.StartDistance).toBe(true)
+	end
+)
+
+test(
+	"於兎と宇迦が 1 段のうちに倒されていても、2 段の窮地（令・紫苑の囲み）は飛ばない（#367。2 段が済む時に、まだ発動していない行を起こす）",
+	function()
+		local dankai = Dankai.new(STAGE_ID) :: Dankai.State
+		local kyuchi = Kyuchi.new(STAGE_ID) :: Kyuchi.State
+		Dankai.susumu(dankai, false)
+		-- 1 段の番のうちに 2 人とも倒した（2 段はまだ番でない）
+		Dankai.okiru(dankai, "KariOto")
+		Dankai.okiru(dankai, "KariUka")
+		local mae = Dankai.susumu(dankai, false)
+		expect({ mae.sunda, mae.kyuchiOkosu } :: { any }).toEqual({ {}, {} } :: { any })
+		-- 前線の陣を落とすと、1 段と 2 段が同じ呼び出しで済み、2 段の窮地を起こす段として返る
+		Dankai.seiatsu(dankai, "ZensenJin")
+		local kekka = Dankai.susumu(dankai, false)
+		expect(kekka.sunda).toEqual({ "Kaisen", "Kishu" })
+		expect(kekka.kyuchiOkosu).toEqual({ "Kishu" })
+		expect((kekka.tsugi :: Dankai.Dan).id).toBe("Kojo")
+		-- 令と紫苑が罠の地域に入っていなくても、その場で発動する（相手の将が生きて部隊を率いている行）
+		local shoList: { Kyuchi.Sho } = {
+			{ id = "KariRei", butai = "MikataRei", x = -100, z = 400, health = 1000, heisu = 100 },
+			{ id = "KariShion", butai = "MikataShion", x = 100, z = 400, health = 1000, heisu = 100 },
+		}
+		-- 発動（予兆）の出来事だけを並べる（同じ呼び出しが返す不覚の台詞の出来事 #365 は見ない）
+		local okita = {}
+		for _, danId in kekka.kyuchiOkosu do
+			for _, d in Kyuchi.danOwariOkosu(kyuchi, danId, shoList, 10) do
+				if d.shurui == "Yocho" then
+					table.insert(okita, `{d.shurui}:{d.wana}:{tostring(d.sho)}`)
+				end
+			end
+		end
+		expect(okita).toEqual({ "Yocho:OtoFukuhei:KariRei", "Yocho:UkaFukuhei:KariShion" })
+		-- 2 段の番のうちに発動した行は、済む時に重ねて起こさない
+		local futsu = Kyuchi.new(STAGE_ID) :: Kyuchi.State
+		expect(Kyuchi.okosu(futsu, "OtoFukuhei", shoList[1], 0) ~= nil).toBe(true)
+		local nokori = {}
+		for _, d in Kyuchi.danOwariOkosu(futsu, "Kishu", shoList, 10) do
+			if d.shurui == "Yocho" then
+				table.insert(nokori, `{d.shurui}:{d.wana}:{tostring(d.sho)}`)
+			end
+		end
+		expect(nokori).toEqual({ "Yocho:UkaFukuhei:KariShion" })
 	end
 )

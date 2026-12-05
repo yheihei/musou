@@ -642,6 +642,57 @@ test(
 )
 
 test(
+	"持ち場で待つ部隊（mochiba。#367）は上忍の部隊にだけ書け、待つ部隊（machi）と両方は書けない。持ち場のずれ（deruZure）は待つ部隊か持ち場で待つ部隊にだけ書ける",
+	function()
+		-- 試験用ステージの 3 つ目の部隊（上忍が率いる攻略の部隊）に書けば、問題は無い（ずれは省ける = 拠点の中心）
+		local haichi = testHaichi(function(copy)
+			copy.butai[3].mochiba = true
+		end)
+		expect(Haichi.validate(haichi, TEST_STAGE)).toEqual({})
+		haichi = testHaichi(function(copy)
+			copy.butai[3].mochiba = true
+			copy.butai[3].deruZure = { x = 0, z = -20 }
+		end)
+		expect(Haichi.validate(haichi, TEST_STAGE)).toEqual({})
+		-- 誤り
+		haichi = testHaichi(function(copy)
+			copy.butai[3].mochiba = true
+			copy.butai[3].machi = true
+			copy.butai[4].deruZure = { x = 0, z = -20 }
+			for _, butai in copy.butai do
+				if not butai.jonin then
+					butai.mochiba = true
+					return
+				end
+			end
+			error("試験用ステージに上忍のいない部隊が無い")
+		end)
+		local problems = Haichi.validate(haichi, TEST_STAGE)
+		local id3, id4 = haichi.butai[3].id, haichi.butai[4].id
+		for _, fragment in
+			{
+				`部隊 {id3} に待つ部隊（machi）と持ち場で待つ部隊（mochiba）の両方がある`,
+				`部隊 {id4} の出る場所のずれ（deruZure）は、待つ部隊（machi）か持ち場で待つ部隊（mochiba）にしか書けない`,
+				"に率いる上忍がいない（持ち場で待つのは上忍の部隊だけ）",
+			}
+		do
+			expect({ fragment, contains(problems, fragment) } :: { any }).toEqual({ fragment, true })
+		end
+		-- 今のステージで欄を書いているのは伊賀3 の 4 部隊だけ（伊賀1・伊賀2・伊賀4 の出方は今までどおり）
+		local kaita = {}
+		for stageId, teigi in Haichi.definitions do
+			for _, butai in teigi.butai do
+				if butai.mochiba ~= nil then
+					table.insert(kaita, `{stageId}:{butai.id}`)
+				end
+			end
+		end
+		table.sort(kaita)
+		expect(kaita).toEqual({ "Iga3:TekiBan1", "Iga3:TekiBan2", "Iga3:TekiBan3", "Iga3:TekiBan4" })
+	end
+)
+
+test(
 	"優先の攻略目標の誤り（攻略でない部隊、無い拠点、開始時に自分の軍の拠点）を見つける",
 	function()
 		-- 試験用ステージの Teki1 は攻略（中央から）、Teki2 は防衛（東）

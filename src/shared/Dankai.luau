@@ -32,6 +32,8 @@
 --   |---|---|
 --   | MonAkeru・MonShimeru | 門 mon を開ける・閉じる（Haichi.luau の mon。MonService） |
 --   | Shutsugen | 待っている部隊 butai（Haichi.luau の machi）を、率いる上忍と一緒に配置の拠点へ出す |
+--   | Ugokidasu | 開始時から持ち場で待っている部隊 butai（Haichi.luau の mochiba。#367）を動き出させる（HoshinService.ugokidasu。 |
+--   |           | 次の判断から、配置の方針（攻略・壊しに行く兵器・戦線）で動く。部隊を失った上忍も）。部隊ごとに 1 回だけ書ける |
 --   | JoninKieru | 上忍 jonin のうち、まだ倒れていない人を場から消す（幻。#159 の PM判断 2026-11-27。JoninService.kesu）。誰の撃破数にも |
 --   |            | 数えず、撃破の知らせ・軍全体の士気の出来事・台詞は出さない。率いていた部隊は上忍を失った部隊として残る |
 --   | GekihaShirase | 上忍 jonin のうち、倒された人の「{名前}を撃破！」を、率いていた部隊の全滅を待たずに今 1 回出す（#159 の PM判断 |
@@ -110,6 +112,7 @@ export type Koka = {
 	shurui: "MonAkeru"
 		| "MonShimeru"
 		| "Shutsugen"
+		| "Ugokidasu"
 		| "JoninKieru"
 		| "GekihaShirase"
 		| "ShikiAgeru"
@@ -122,6 +125,7 @@ export type Koka = {
 	-- SetsudanMenjo: 掛けないなら true、また掛けるなら false
 	on: boolean?,
 	-- Shutsugen: 出す部隊 ID（配置の machi の部隊）
+	-- Ugokidasu: 動き出させる部隊 ID（配置の mochiba の部隊。#367）
 	butai: { string }?,
 	-- JoninKieru: 消す上忍のキャラクター ID（配置の部隊の上忍）
 	-- GekihaShirase: 倒されていれば撃破の知らせを出す上忍のキャラクター ID（配置の部隊の上忍）
@@ -487,7 +491,8 @@ local definitions: { [string]: Teigi } = {
 	-- - 制圧と撃破は番の前に起きても覚えるので、味方の軍団が先に落とした拠点・倒した将は、番が来た時に済んでいる
 	Iga3 = {
 		dan = {
-			-- 1 開戦: 前線の陣を落とす → 西の竹林に於兎、東の沢に宇迦が出て、その拠点を守る（#320）。2 段の番の間、於兎の
+			-- 1 開戦: 前線の陣を落とす。済んだ時の効果は無い（#367。前は、西の竹林に於兎、東の沢に宇迦が出た。2 人は開始時から
+			-- 竹林・沢にいて、その拠点を守る。#320）。2 段の番の間、於兎の
 			-- 伏兵（西）と宇迦の伏兵（東）が、罠の地域に入った味方の将を囲む（窮地。#339。表は Kyuchi.luau で、段の効果では
 			-- 起こさない。前の効果 HikeiTsukau の於兎の伏兵は外した）。宇迦の油の火（沢の大火計地域と大火計の持ち込み）も
 			-- 外した（#342）
@@ -495,20 +500,20 @@ local definitions: { [string]: Teigi } = {
 				id = "Kaisen",
 				mokuhyo = "DankaiIga3Kaisen",
 				joken = { shurui = "Seiatsu", kyotenList = { "ZensenJin" } },
-				koka = {
-					{ shurui = "Shutsugen", butai = { "TekiOto", "TekiUka" } },
-				},
 			},
-			-- 2 奇襲: 於兎と宇迦を倒す → 奇襲を返り討ちにして味方の士気が上がり（#248）、搦手門・大手門・水門の外の拠点に、
-			-- 門の前の将が 1 人ずつ出る
+			-- 2 奇襲: 於兎と宇迦を倒す → 奇襲を返り討ちにして味方の士気が上がり（#248）、搦手門・大手門・水門の前の持ち場で
+			-- 開始時から待っていた門の前の将 3 人が、兵器を壊しに動き出す（#367。前は、ここで門の外に出た）。於兎と宇迦は開始時から
+			-- いるので、1 段のうちに 2 人とも倒されていると、2 段は番が来た時にすぐ済む。その時に 2 段の窮地（令・紫苑の囲み）が
+			-- 飛ばないよう、済む時に、まだ発動していない行をその場で発動させる（kyuchiOkosu。#343 の共通の欄）
 			{
 				id = "Kishu",
 				mokuhyo = "DankaiIga3Kishu",
 				joken = { shurui = "JoninZenin", joninList = { "KariOto", "KariUka" } },
 				koka = {
 					{ shurui = "ShikiAgeru", gun = "Mikatagun" },
-					{ shurui = "Shutsugen", butai = { "TekiBan1", "TekiBan2", "TekiBan3" } },
+					{ shurui = "Ugokidasu", butai = { "TekiBan1", "TekiBan2", "TekiBan3" } },
 				},
+				kyuchiOkosu = true,
 			},
 			-- 3 攻城: 投石機・衝車・火矢台を守り切って 3 つとも働かせる（#244。Heiki.luau。働いた兵器がその門を先に開ける）→
 			-- 搦手門・大手門・水門が開く（効果の 3 つは、窓口で段を飛ばした時にも門が開くように残す。開いている門には何も起きない）。
@@ -533,8 +538,8 @@ local definitions: { [string]: Teigi } = {
 				joken = { shurui = "Seiatsu", kyotenList = { "NishiKuruwa", "OteKuruwa", "HigashiKuruwa" } },
 			},
 			-- 5 奥曲輪（#340 の本人の依頼 2026-12-05「敵拠点、もう1段(3拠点)増やしてほしい」）: 西の馬出し・中の櫓台・東の蔵屋敷を
-			-- 落とす（順は問わない）→ 二の丸門の外に、6 段の衝車を壊しに来る二の丸番が出る（#245。二の丸門はここでは開かない。
-			-- 6 段の衝車が開ける）。この段の番の間、味方の 3 つの戦線の将が奥曲輪の範囲へ入ると、戦線ごとにおえんの大伏兵が
+			-- 落とす（順は問わない）→ 二の丸門の外の持ち場で開始時から待っていた二の丸番（イズナ）が、6 段の衝車を壊しに動き出す
+			-- （#245・#367。前は、ここで二の丸門の外に出た。二の丸門はここでは開かない。6 段の衝車が開ける）。この段の番の間、味方の 3 つの戦線の将が奥曲輪の範囲へ入ると、戦線ごとにおえんの大伏兵が
 			-- 発動して、その戦線の将が 1 人ずつ囲まれる（#343。下の kyuchi の 3 行）。山場が飛ばないよう、3 拠点がそろって段が
 			-- 済む時に、まだ発動していない行をその場で発動させる（kyuchiOkosu。#343 の PM判断 2026-12-06。段は待たずに済む。
 			-- 操作キャラが 4 段のうちに奥曲輪を先に落としていても、遅れた戦線があっても、3 人とも囲まれる。相手の将が
@@ -546,7 +551,7 @@ local definitions: { [string]: Teigi } = {
 					shurui = "Seiatsu",
 					kyotenList = { "OkuNishi", "OkuNaka", "OkuHigashi" },
 				},
-				koka = { { shurui = "Shutsugen", butai = { "TekiBan4" } } },
+				koka = { { shurui = "Ugokidasu", butai = { "TekiBan4" } } },
 				kyuchiOkosu = true,
 			},
 			-- 6 二の丸: 頭に、二の丸門の前の衝車を守り切って二の丸門を開ける（#245。Heiki.luau の Seiro。櫓 2 つが崩れる
@@ -1326,7 +1331,8 @@ function Dankai.check(
 	machiOf: (stageId: string) -> { [string]: string },
 	character: (id: string) -> boolean,
 	shuryoOf: ((stageId: string) -> string?)?,
-	mochikomiOf: ((stageId: string) -> { [string]: { string } })?
+	mochikomiOf: ((stageId: string) -> { [string]: { string } })?,
+	mochibaOf: ((stageId: string) -> { [string]: boolean })?
 ): { string }
 	local problems = {}
 	local mokuhyoIds: { [string]: string } = {}
@@ -1353,6 +1359,10 @@ function Dankai.check(
 		local machi = machiOf(stageId)
 		local shuryo = if shuryoOf then shuryoOf(stageId) else nil
 		local mochikomi = if mochikomiOf then mochikomiOf(stageId) else nil
+		-- 配置の持ち場で待つ部隊（Haichi.luau の mochiba。#367）。渡さなければ、効果 Ugokidasu の部隊を配置と照らさない
+		local mochiba = if mochibaOf then mochibaOf(stageId) else nil
+		-- 部隊 ID → 動き出させる段
+		local ugokasu: { [string]: string } = {}
 		-- 上忍の撃破の条件の対象にできる将か（配置の部隊の上忍か、敵軍の首領）
 		local function taishoKa(id: string): boolean
 			return jonin[id] == true or (shuryo ~= nil and id == shuryo)
@@ -1486,6 +1496,24 @@ function Dankai.check(
 						end
 						dasu[id] = dan.id
 					end
+				elseif koka.shurui == "Ugokidasu" then
+					if not koka.butai or #koka.butai == 0 then
+						table.insert(problems, `{stageId} の段 {dan.id} の動き出させる部隊が無い`)
+					end
+					for _, id in koka.butai or {} do
+						if mochiba and not mochiba[id] then
+							table.insert(
+								problems,
+								`{stageId} の段 {dan.id} の動き出させる部隊 {id} は配置の持ち場で待つ部隊に無い`
+							)
+						elseif ugokasu[id] then
+							table.insert(
+								problems,
+								`{stageId} の部隊 {id} を段 {ugokasu[id]} と {dan.id} で動き出させる`
+							)
+						end
+						ugokasu[id] = dan.id
+					end
 				elseif koka.shurui == "JoninKieru" or koka.shurui == "GekihaShirase" then
 					local nani = if koka.shurui == "JoninKieru" then "消す上忍" else "撃破を知らせる上忍"
 					if not koka.jonin or #koka.jonin == 0 then
@@ -1605,6 +1633,17 @@ function Dankai.check(
 					problems,
 					`{stageId} の段 {dan.id} の kyuchiOkosu は、その段の窮地の行が 1 つ以上要る`
 				)
+			end
+		end
+		-- 持ち場で待つ部隊（#367）は、どれかの段で動き出させる（動き出さない部隊は、防衛の部隊として書く）
+		local mochibaIds = {}
+		for id in mochiba or {} do
+			table.insert(mochibaIds, id)
+		end
+		table.sort(mochibaIds)
+		for _, id in mochibaIds do
+			if not ugokasu[id] then
+				table.insert(problems, `{stageId} の持ち場で待つ部隊 {id} を動き出させる段が無い`)
 			end
 		end
 		-- 待つ部隊は、どれかの段で出す。待つ上忍の撃破の段は、その上忍を出す段より後

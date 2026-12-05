@@ -1,5 +1,6 @@
 --!strict
 local Butai = require("./Butai")
+local Config = require("./Config")
 local Gundan = require("./Gundan")
 local Haichi = require("./Haichi")
 local Heitansen = require("./Heitansen")
@@ -6377,3 +6378,116 @@ test("戦線の攻める先へたどれない間は、待つ拠点の近くの�
 	local decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
 	expect({ decision.kind, decision.butai } :: { any }).toEqual({ "Butai", "TekiOto" })
 end)
+
+test(
+	"持ち場で待つ部隊（#367）は、持ち場の場所を渡されている間だけ、方針によらず持ち場にとどまって、近づいた相手だけ迎え撃つ（渡されなければ今までどおり）",
+	function()
+		-- A（敵軍の本陣）— B（敵軍の拠点。担当）— C（味方軍の本陣）。持ち場は B の中心から北へ 60 の、範囲の外
+		local kyotenList: { Hoshin.Kyoten } = {
+			{ id = "A", gun = "Tekigun", honjin = true, x = 0, z = 0, taikyuRate = 1, kogeki = false },
+			{ id = "B", gun = "Tekigun", honjin = false, x = 0, z = 200, taikyuRate = 1, kogeki = false },
+			{ id = "C", gun = "Mikatagun", honjin = true, x = 0, z = 400, taikyuRate = 1, kogeki = false },
+		}
+		local tsunagari: { Hoshin.Tsunagari } = { { kyotenA = "A", kyotenB = "B" }, { kyotenA = "B", kyotenB = "C" } }
+		local mochiba = { x = 0, z = 140 }
+		local hani = Config.Hoshin.MochibaGeigeki
+		local function butaiOf(hoshin: Haichi.Hoshin, position: Hoshin.Point, machi: boolean): Hoshin.Butai
+			return {
+				id = "Machi",
+				gun = "Tekigun",
+				position = position,
+				hoshin = hoshin,
+				tanto = "B",
+				kyoten = "B",
+				atKyoten = false,
+				mochiba = if machi then mochiba else nil,
+			}
+		end
+		local function teki(x: number, z: number, gun: any?): Hoshin.Teki
+			return { id = `Aite{x},{z}`, gun = gun or "Mikatagun", position = { x = x, z = z } }
+		end
+		-- 渡されていなければ nil（今までどおりの判断: 攻略は相手の拠点へ、防衛は担当の拠点へ戻る）
+		expect(Hoshin.mochibaOf(butaiOf("Koryaku", mochiba, false), {})).toBe(nil)
+		local semeru = Hoshin.decide(butaiOf("Koryaku", mochiba, false), kyotenList, tsunagari, {})
+		expect({ semeru.kind, semeru.kyoten, semeru.riyu } :: { any }).toEqual({ "Kyoten", "C", "Koryaku" })
+		local modoru = Hoshin.decide(butaiOf("Boei", mochiba, false), kyotenList, tsunagari, {})
+		expect({ modoru.kind, modoru.kyoten } :: { any }).toEqual({ "Kyoten", "B" })
+		for _, hoshin in { "Koryaku", "Boei", "Kyuen" } :: { Haichi.Hoshin } do
+			-- 持ち場にいれば、その場にとどまる
+			local todomaru = Hoshin.decide(butaiOf(hoshin, mochiba, true), kyotenList, tsunagari, {})
+			expect({ todomaru.kind, todomaru.kyoten, todomaru.next, todomaru.butai, todomaru.riyu } :: { any }).toEqual(
+				{ "Butai", nil, nil, nil, "Shubi" } :: { any }
+			)
+			expect(todomaru.position).toEqual(mochiba)
+			-- 離れていれば、持ち場へまっすぐ戻る
+			local kaeru = Hoshin.decide(butaiOf(hoshin, { x = 30, z = 170 }, true), kyotenList, tsunagari, {})
+			expect({ kaeru.kind, kaeru.riyu } :: { any }).toEqual({ "Butai", "Shubi" })
+			expect(kaeru.position).toEqual(mochiba)
+			-- 持ち場から MochibaGeigeki の内（ちょうどを含む）の相手の部隊のうち、持ち場にいちばん近い部隊を迎え撃つ
+			local list = { teki(0, 140 + hani), teki(10, 140), teki(0, 140 + hani + 1), teki(0, 141, "Tekigun") }
+			local geigeki = Hoshin.decide(butaiOf(hoshin, mochiba, true), kyotenList, tsunagari, list)
+			expect({ geigeki.kind, geigeki.butai, geigeki.riyu } :: { any }).toEqual({
+				"Butai",
+				"Aite10,140",
+				"Geigeki",
+			})
+			expect(geigeki.position).toEqual({ x = 10, z = 140 })
+			local hashi = Hoshin.decide(butaiOf(hoshin, mochiba, true), kyotenList, tsunagari, { list[1] })
+			expect(hashi.butai).toBe(`Aite0,{140 + hani}`)
+			-- 外の相手（担当の拠点の中心にいる相手も。防衛の迎え撃ちの距離の内でも）と、自分の軍の部隊へは出ない
+			local soto = Hoshin.decide(
+				butaiOf(hoshin, mochiba, true),
+				kyotenList,
+				tsunagari,
+				{ teki(0, 140 + hani + 1), teki(0, 200), teki(0, 141, "Tekigun") }
+			)
+			expect({ soto.butai, soto.riyu } :: { any }).toEqual({ nil, "Shubi" } :: { any })
+			expect(soto.position).toEqual(mochiba)
+		end
+		-- 担当の拠点を取られても、取り返しに行かない（持ち場にとどまる）
+		local torareta = table.clone(kyotenList)
+		torareta[2] = table.clone(kyotenList[2])
+		torareta[2].gun = "Mikatagun"
+		local nokoru = Hoshin.decide(butaiOf("Boei", mochiba, true), torareta, tsunagari, {})
+		expect({ nokoru.kind, nokoru.riyu } :: { any }).toEqual({ "Butai", "Shubi" })
+		-- 壊しに行く兵器・罠の置物を渡されていても、持ち場が先
+		local heiki = butaiOf("Koryaku", mochiba, true)
+		heiki.heiki = { x = 0, z = 300 }
+		heiki.wana = { x = 50, z = 300 }
+		expect((Hoshin.decide(heiki, kyotenList, tsunagari, {})).position).toEqual(mochiba)
+		heiki.mochiba = nil
+		expect((Hoshin.decide(heiki, kyotenList, tsunagari, {})).position).toEqual(
+			Hoshin.okimonoTemaeOf(heiki, { x = 0, z = 300 })
+		)
+		-- 部隊を失った上忍（単騎）も、持ち場を渡されている間は持ち場にとどまる。渡されなければ今までどおり（突撃は攻める）
+		local jonin: Hoshin.Jonin = { id = "Sho", gun = "Tekigun", position = mochiba, kyoten = "B", atKyoten = false }
+		local tankiHoshin: Hoshin.TankiHoshin = { hoshin = "Koryaku", tanto = "B", mochiba = mochiba }
+		for _, mode in { "Zoen", "Totsugeki" } do
+			local machi =
+				Hoshin.decideTanki(jonin, mode, nil, kyotenList, tsunagari, { teki(0, 200) }, nil, tankiHoshin)
+			expect({ machi.kind, machi.kyoten, machi.butai, machi.riyu } :: { any }).toEqual(
+				{ "Butai", "B", nil, "Shubi" } :: { any }
+			)
+			expect(machi.position).toEqual(mochiba)
+			local utsu =
+				Hoshin.decideTanki(jonin, mode, nil, kyotenList, tsunagari, { teki(10, 140) }, nil, tankiHoshin)
+			expect({ utsu.kind, utsu.kyoten, utsu.butai, utsu.riyu } :: { any }).toEqual({
+				"Butai",
+				"B",
+				"Aite10,140",
+				"Geigeki",
+			})
+			local ugoita = Hoshin.decideTanki(
+				jonin,
+				mode,
+				nil,
+				kyotenList,
+				tsunagari,
+				{},
+				nil,
+				{ hoshin = "Koryaku", tanto = "B" }
+			)
+			expect({ ugoita.kind, ugoita.kyoten, ugoita.riyu } :: { any }).toEqual({ "Kyoten", "C", "Koryaku" })
+		end
+	end
+)

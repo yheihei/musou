@@ -65,6 +65,18 @@ local function machiOf(stageId: string): { [string]: string }
 	return result
 end
 
+-- 配置の持ち場で待つ部隊（Haichi.luau の mochiba。#367。効果 Ugokidasu で動き出させる）
+local function mochibaOf(stageId: string): { [string]: boolean }
+	local haichi = Haichi.get(stageId)
+	local result = {}
+	for _, butai in if haichi then haichi.butai else {} do
+		if butai.mochiba then
+			result[butai.id] = true
+		end
+	end
+	return result
+end
+
 -- 見本の 3 段（上忍 1 人の撃破 → 上忍 1 人の撃破 → 到達）。段の進め方を確かめるための表で、どのステージにも無い
 local MIHON_ID = "DankaiMihon"
 local MIHON: Dankai.Teigi = {
@@ -106,7 +118,8 @@ test(
 				return Characters.get(id) ~= nil
 			end,
 			shuryoOf,
-			Haichi.mochikomiOf
+			Haichi.mochikomiOf,
+			mochibaOf
 		)).toEqual({})
 	end
 )
@@ -115,11 +128,10 @@ test(
 	"伊賀3 の 2 段の奇襲（#248）: 於兎の伏兵は窮地に置き換えて段の効果と持ち込みから外し（#339）、宇迦の大火計と沢の大火計地域も外した（#342）。返り討ちで味方の士気 +8",
 	function()
 		local kaisen = Dankai.danOf("Iga3", "Kaisen") :: Dankai.Dan
-		local koka = kaisen.koka :: { Dankai.Koka }
-		-- 開戦の段の効果は 2 人を出すだけ。於兎の伏兵は窮地（Kyuchi.luau の表）が 2 段の番に起こすので、秘計を使う効果は
+		-- 開戦の段の効果は無い（#367。於兎と宇迦は開始時から竹林・沢にいる。前は、この段が 2 人を出した）。於兎の伏兵は窮地
+		-- （Kyuchi.luau の表）が 2 段の番に起こすので、秘計を使う効果は
 		-- どの段にも無く、於兎は伏兵の秘計を持たない（持たせたままだと、敵軍の秘計の判断が竹林の中心で使って二重に出る）
-		expect(#koka).toBe(1)
-		expect(koka[1].shurui).toBe("Shutsugen")
+		expect(kaisen.koka).toBe(nil)
 		local tsukau = 0
 		for _, dan in (Dankai.get("Iga3") :: Dankai.Teigi).dan do
 			for _, k in dan.koka or {} do
@@ -144,8 +156,91 @@ test(
 			if butai.id == "TekiOto" or butai.id == "TekiUka" then
 				expect(butai.deruZure).toBe(nil)
 				expect(butai.hoshin).toBe("Boei")
+				-- 開始時からいる（待つ部隊でも、持ち場で待って動き出す部隊でもない。#367）
+				expect(butai.machi).toBe(nil)
+				expect(butai.mochiba).toBe(nil)
 			end
 		end
+	end
+)
+
+test(
+	"効果 Ugokidasu（#367）: 動き出させるのは配置の持ち場で待つ部隊で、部隊ごとに 1 回。持ち場で待つ部隊は、どれかの段で動き出させる。伊賀3 のほかに使うステージは無い",
+	function()
+		local saved = Dankai.definitions.Iga3
+		-- 伊賀3 の 2 段（門の前の将 3 人を動き出させる段）の効果を kaeru で書き換えて検査する
+		local function kensa(kaeru: (koka: { Dankai.Koka }) -> { Dankai.Koka }): { string }
+			local teigi = table.clone(saved)
+			local dan = table.clone(teigi.dan)
+			dan[2] = table.clone(dan[2])
+			expect(dan[2].id).toBe("Kishu")
+			dan[2].koka = kaeru(table.clone(dan[2].koka :: { Dankai.Koka }))
+			teigi.dan = dan
+			Dankai.definitions.Iga3 = teigi
+			local ok, kekka = pcall(function()
+				return Dankai.check(
+					joninOf,
+					kyotenOf,
+					function(id)
+						return Serifu.textOf(id) ~= nil
+					end,
+					Shohai.isVictory,
+					monOf,
+					machiOf,
+					function(id)
+						return Characters.get(id) ~= nil
+					end,
+					shuryoOf,
+					Haichi.mochikomiOf,
+					mochibaOf
+				)
+			end)
+			Dankai.definitions.Iga3 = saved
+			assert(ok, kekka)
+			return kekka
+		end
+		expect(kensa(function(koka)
+			return koka
+		end)).toEqual({})
+		-- 持ち場で待つ部隊でない部隊（開始時からいる防衛の部隊・待つ部隊）は動き出させられない
+		expect(kensa(function(koka)
+			table.insert(koka, { shurui = "Ugokidasu", butai = { "TekiOto", "TekiNise" } })
+			return koka
+		end)).toEqual({
+			"Iga3 の段 Kishu の動き出させる部隊 TekiOto は配置の持ち場で待つ部隊に無い",
+			"Iga3 の段 Kishu の動き出させる部隊 TekiNise は配置の持ち場で待つ部隊に無い",
+		})
+		-- 同じ部隊を 2 回・空の並び
+		expect(kensa(function(koka)
+			table.insert(koka, { shurui = "Ugokidasu", butai = { "TekiBan4" } })
+			table.insert(koka, { shurui = "Ugokidasu", butai = {} })
+			return koka
+		end)).toEqual({
+			"Iga3 の段 Kishu の動き出させる部隊が無い",
+			"Iga3 の部隊 TekiBan4 を段 Kishu と Okukuruwa で動き出させる",
+		})
+		-- 動き出させる段の無い持ち場で待つ部隊
+		expect(kensa(function(koka)
+			return { koka[1], { shurui = "Ugokidasu", butai = { "TekiBan1", "TekiBan3" } } }
+		end)).toEqual({ "Iga3 の持ち場で待つ部隊 TekiBan2 を動き出させる段が無い" })
+		-- 持ち場で待つ部隊を、待つ部隊の効果 Shutsugen では出せない
+		expect(kensa(function(koka)
+			table.insert(koka, { shurui = "Shutsugen", butai = { "TekiBan1" } })
+			return koka
+		end)).toEqual({ "Iga3 の段 Kishu の出す部隊 TekiBan1 は配置の待つ部隊に無い" })
+		-- 効果 Ugokidasu を書いているのは伊賀3 だけ（ほかのステージの段は今までどおり）
+		local kaita = {}
+		for stageId, teigi in Dankai.definitions do
+			for _, dan in teigi.dan do
+				for _, koka in dan.koka or {} do
+					if koka.shurui == "Ugokidasu" then
+						table.insert(kaita, `{stageId}:{dan.id}`)
+					end
+				end
+			end
+		end
+		table.sort(kaita)
+		expect(kaita).toEqual({ "Iga3:Kishu", "Iga3:Okukuruwa" })
 	end
 )
 
@@ -161,7 +256,10 @@ test(
 			local teigi = table.clone(saved)
 			local dan = table.clone(teigi.dan)
 			dan[1] = table.clone(dan[1])
-			dan[1].koka = { (dan[1].koka :: { Dankai.Koka })[1], k }
+			-- 開戦の段（効果は無い。#367）に、確かめる効果を足す
+			local koka = table.clone(dan[1].koka or {})
+			table.insert(koka, k)
+			dan[1].koka = koka
 			teigi.dan = dan
 			Dankai.definitions.Iga3 = teigi
 			local ok, kekka = pcall(function()

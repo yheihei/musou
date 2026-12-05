@@ -1414,9 +1414,11 @@ test(
 		local oku = Dankai.danOf("Iga3", "Okukuruwa") :: Dankai.Dan
 		expect(oku.joken).toEqual({ shurui = "Seiatsu", kyotenList = { "OkuNishi", "OkuNaka", "OkuHigashi" } })
 		expect(oku.kyuchiOkosu).toBe(true)
+		-- 済む時に窮地を起こす段は、5 段と 2 段（#367。於兎と宇迦が開始時からいるので、1 段のうちに倒されても 2 段の窮地が
+		-- 飛ばないように）
 		for _, dan in teigi.dan do
 			if dan.id ~= "Okukuruwa" then
-				expect(dan.kyuchiOkosu).toBe(nil)
+				expect(dan.kyuchiOkosu).toBe(if dan.id == "Kishu" then true else nil)
 			end
 		end
 		-- おえんの出る時の一言と、倒れた時の台詞は今のまま
@@ -1464,8 +1466,9 @@ test(
 			for _, id in { "Tosekiki", "Shosha", "Hiyadai" } do
 				Dankai.hataraita(dankai, id)
 			end
+			-- 2 段も済む時に窮地を起こす段（#367）。ここでは起こさずに進める（下の見回りで、来ないまま消える）
 			local kekka = Dankai.susumu(dankai, false)
-			expect(kekka.kyuchiOkosu).toEqual({})
+			expect(kekka.kyuchiOkosu).toEqual({ "Kishu" })
 			expect((Dankai.imaOf(dankai) :: Dankai.Dan).id).toBe("Sannomaru")
 			Kyuchi.susumeru(
 				kyuchi,

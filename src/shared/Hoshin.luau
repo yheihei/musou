@@ -31,6 +31,9 @@
 --   PM判断 2026-12-03 17:10）。攻略の部隊は、ほかのどの判断（とどまる・孤立・撤退・戦線・攻略）より先に、兵器の場所へまっすぐ
 --   向かう（判断は相手の部隊を迎え撃つのと同じ Butai で、相手の部隊 butai は無く、位置 position だけ。理由は攻略 Koryaku）。
 --   場所を渡されない間（兵器が出ていない・働いた・壊されて待っている）は、今までどおりの判断。決めるのは heikiOf
+-- - 持ち場（部隊の mochiba。#367。配置の Haichi.luau の mochiba の部隊が、段の効果 Ugokidasu で動き出すまでの間だけ、
+--   HoshinService が持ち場の場所を渡す）。渡されている間は、下のどの判断より先に、持ち場にとどまって守る（mochibaOf。持ち場から
+--   MochibaGeigeki の内に来た相手の部隊だけ迎え撃って戻る。拠点は目指さない）。部隊を失った上忍も同じ（decideTanki）
 -- - 罠の置物（部隊の wana。#289 の PM判断 2026-12-05 02:06）。行き先への道筋が、味方の軍が一度かかった罠の地域に入る部隊は、
 --   その置物が立っている間、兵器の次に、ほかのどの判断より先に置物の手前へ向かう（Butai で位置 position だけ。理由は攻略）。
 --   場所を渡すのは HoshinService（1 度判断して行き先を出し、WanaService に聞いて、渡されたら判断し直す）。決めるのは wanaOf
@@ -309,6 +312,10 @@ export type Butai = {
 	-- 壊しに行く攻城兵器の場所（攻略の部隊だけ。配置の heiki の兵器が出て守られている間だけ渡す。#244）。渡さない間は nil で、
 	-- 今までどおりの選び方
 	heiki: Point?,
+	-- 持ち場で待つ部隊（配置の mochiba。#367）の持ち場の場所。待つ間（段の効果 Ugokidasu で動き出すまで）だけ渡す。渡されている
+	-- 間は、配置の方針・兵器・罠の置物・戦線のどの判断より先に、持ち場にとどまって守る（mochibaOf）。渡さない間は nil で、
+	-- 今までどおりの判断
+	mochiba: Point?,
 	-- 守られている攻城兵器の、手前の拠点 ID → 兵器の場所と名前（兵器を持つ軍の部隊にだけ渡す。#244）。戦線の拠点で待つ部隊は、
 	-- 待つ拠点がこの表にあれば兵器のそばで護衛する（#346）。渡さない間と、表に無い拠点で待つ間は、今までどおりの選び方
 	heikiMachi: { [string]: Okimono }?,
@@ -448,6 +455,7 @@ export type ZoenKikan = { kyoten: string, points: { Point }, tochaku: boolean }
 -- （外していない間だけ渡す。増援と突撃の攻略の上忍が、率いていた部隊と同じ拠点を目指し続ける）
 -- todomaru は配置の部隊の yusenTodomaru（部隊を失っても yusen の拠点にとどまる）。sensen は配置の部隊の戦線の攻める先の並び
 -- （#243。部隊を失っても、率いていた部隊と同じ戦線の拠点を攻め、同じ拠点で待つ）
+-- mochiba は配置の部隊の持ち場の場所（#367。持ち場で待つ間だけ渡す。部隊を失っても、動き出すまで持ち場にとどまる）
 export type TankiHoshin = {
 	hoshin: Haichi.Hoshin,
 	tanto: string,
@@ -455,6 +463,7 @@ export type TankiHoshin = {
 	todomaru: boolean?,
 	sensen: { string }?,
 	sensenTojita: { [string]: boolean }?,
+	mochiba: Point?,
 }
 
 -- 戦線の攻める先（sensenOf）。saki は並びの中で、まだ部隊の軍の拠点でない最初の拠点（全部が部隊の軍の拠点なら nil）、
@@ -1671,6 +1680,44 @@ function Hoshin.okimonoTemaeOf(butai: Butai, okimono: Point, params: Params?): P
 	return { x = okimono.x + dx / kyori * temae, z = okimono.z + dz / kyori * temae }
 end
 
+-- 持ち場で待つ部隊（配置の mochiba。#367 の本人の依頼 2026-12-06「伏兵とかで出てくるやつ以外は、最初から戦場にいてもいい」）の
+-- 判断。持ち場の場所（butai.mochiba）を渡されていない部隊は nil（今までどおりの判断）。渡されていれば、方針によらず:
+-- - 持ち場から MochibaGeigeki の内に来た相手の部隊のうち、持ち場にいちばん近い部隊を迎え撃つ（相手の今の位置へまっすぐ
+--   向かう。理由 Geigeki。まっすぐ向かう道筋が自分の軍を止める落石の岩の並びを横切る相手は除く。防衛の迎え撃ちと同じ）
+-- - 相手がいなければ、持ち場へまっすぐ戻ってとどまる（理由 Shubi。着いた後も同じ判断を返す。兵器へ向かう判断と同じ形）
+-- 拠点は目指さない（担当の拠点が相手の軍に取られても取り返しに行かず、攻めにも出ない）。交戦を始める距離の内に来た相手との
+-- 交戦は、今までどおり部隊の側（ButaiService）が始める
+function Hoshin.mochibaOf(butai: Butai, tekiList: { Teki }, params: Params?): Decision?
+	local mochiba = butai.mochiba
+	if not mochiba then
+		return nil
+	end
+	local p = params or Config.Hoshin
+	local opponent = Gun.opponentOf(butai.gun)
+	local best: Teki? = nil
+	local bestDistance = math.huge
+	for _, teki in tekiList do
+		if teki.gun == opponent then
+			local gap = distance(mochiba.x, mochiba.z, teki.position.x, teki.position.z)
+			if gap <= p.MochibaGeigeki and gap < bestDistance and not yokogiruOf(butai, teki.position) then
+				best = teki
+				bestDistance = gap
+			end
+		end
+	end
+	if best then
+		return {
+			kind = "Butai",
+			kyoten = nil,
+			next = nil,
+			butai = best.id,
+			position = { x = best.position.x, z = best.position.z },
+			riyu = "Geigeki",
+		}
+	end
+	return { kind = "Butai", butai = nil, position = { x = mochiba.x, z = mochiba.z }, riyu = "Shubi" }
+end
+
 -- 攻略の部隊の、壊しに行く攻城兵器への判断（#244 の PM判断 2026-12-03 17:10）。兵器の場所（butai.heiki）を渡されていない部隊と、
 -- 攻略でない部隊は nil（今までどおりの判断）。渡されていれば、兵器の手前（okimonoTemaeOf）へまっすぐ向かう（迎え撃ちと同じ
 -- Butai の判断で、相手の部隊は無い。理由は攻略）。着いた後も同じ判断を返し、部隊は兵器の手前にとどまる
@@ -1838,6 +1885,11 @@ function Hoshin.decide(
 	local reach = reachOf(butai, kyotenList, tsunagariList)
 	local opponent = Gun.opponentOf(butai.gun)
 
+	-- 持ち場で待つ間（#367）は、ほかの判断より先に、持ち場にとどまって守る
+	local mochiba = Hoshin.mochibaOf(butai, tekiList, p)
+	if mochiba then
+		return mochiba
+	end
 	-- 壊しに行く攻城兵器が出て守られている間は、ほかの判断より先に兵器の場所へ向かう（#244）
 	local heiki = Hoshin.heikiOf(butai)
 	if heiki then
@@ -2462,6 +2514,16 @@ function Hoshin.decideTanki(
 	if mode == "Zoen" and hoshin then
 		walker.hoshin = hoshin.hoshin
 		walker.tanto = hoshin.tanto
+	end
+	-- 持ち場で待つ部隊の上忍は、部隊を失っても、動き出すまで持ち場にとどまって守る（#367。増援でも突撃でも。攻めに出ない）。
+	-- 歩きの行き先に担当の拠点を添える（防衛の迎え撃ちと同じ。geigekiTanki）
+	if hoshin and hoshin.mochiba then
+		walker.tanto = hoshin.tanto
+		walker.mochiba = hoshin.mochiba
+		local machi = Hoshin.mochibaOf(walker, tekiList, p)
+		if machi then
+			return geigekiTanki(walker, machi)
+		end
 	end
 	-- 増援と突撃の攻略の上忍は、率いていた部隊の優先の攻略目標を目指し続ける（部隊を失った前後で行き先が入れ替わらない。
 	-- #117 の PM判断追記 2026-11-10）。突破（旧仕様）は帰り道を開く判断なので使わない

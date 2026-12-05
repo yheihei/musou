@@ -245,7 +245,8 @@ function KaseiJonin.motoNarabiOf(haichi: Haichi.Haichi, stage: Stages.Stage?): {
 		end
 	end
 	for _, butai in motoButaiOf(haichi) do
-		if butai.jonin and not butai.machi then
+		-- 持ち場のずれのある部隊（Haichi.luau の mochiba と deruZure。#367）は、拠点の中心でなく持ち場から始まるので数えない
+		if butai.jonin and not butai.machi and not butai.deruZure then
 			local narabi = shoOf[butai.kyoten] or 0
 			shoOf[butai.kyoten] = narabi + 1
 			result[butai.id] = narabi

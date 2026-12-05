@@ -2584,6 +2584,8 @@ local SNAPSHOT = {
 		GoeiHankei = 25,
 		GoeiAiteKyori = 30,
 		GeigekiDistance = 120,
+		-- 持ち場で待つ部隊の迎え撃つ距離（#367。仮の値）
+		MochibaGeigeki = 40,
 		ShoMokuhyoDistance = 160,
 		ShoMokuhyoHeiHi = 1.0,
 		KyuenRate = 0.8,

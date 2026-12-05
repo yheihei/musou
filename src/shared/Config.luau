@@ -1620,6 +1620,8 @@ export type HoshinSection = {
 	GoeiHankei: number,
 	GoeiAiteKyori: number,
 	GeigekiDistance: number,
+	-- 持ち場で待つ部隊（#367）が迎え撃つ相手の部隊の、持ち場からの距離の上限
+	MochibaGeigeki: number,
 	KyuenRate: number,
 	SaisetsuzokuRate: number,
 	AnzenDistance: number,
@@ -9660,6 +9662,10 @@ local Config: Config = {
 		-- Kosen 節の StartDistance 30 の外でも。兵器を削る距離 Heiki 節の KogekiKyori 30 と同じ）。仮の値
 		GoeiAiteKyori = 30,
 		GeigekiDistance = 120, -- 防衛の部隊が迎え撃つ相手の部隊の、担当の拠点の中心からの距離の上限（スタッド）
+		-- 持ち場で待つ部隊（配置の mochiba。#367）が迎え撃つ相手の部隊の、持ち場からの距離の上限（スタッド）。交戦を始める
+		-- 距離（Kosen 節の StartDistance 30）より少し広く、防衛の迎え撃ち（上の 120）よりずっと狭い: 持ち場は味方の待つ拠点の
+		-- そば（伊賀3 の搦手番は竹林の中心から約 96）なので、待つ間に拠点の中心まで出て行かない。仮の値
+		MochibaGeigeki = 40,
 		ShoMokuhyoDistance = 160, -- 戦線の部隊が段の目標の将へ向かう、戦線の今の拠点の中心からの距離（スタッド。#274。仮）
 		-- 段の目標の将へ向かうのは、将の部隊の兵が、自分の戦線の部隊の兵の合計にこの値を掛けた数より少ない時だけ（#274 の PM判断
 		-- 2026-12-04 20:05。仮。部隊を失った将へはいつも向かう）

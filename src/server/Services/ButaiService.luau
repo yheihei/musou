@@ -1367,7 +1367,12 @@ local function onStarted(info: StageService.StartInfo)
 		end
 		local kasei = kaseiOf[entry.id]
 		local narabi = if kasei then kasei.narabi else motoNarabi[entry.id]
-		if kasei or (narabi and narabi > 0) then
+		-- 持ち場のずれのある部隊（配置の mochiba と deruZure。#367）は、拠点の中心でなく持ち場から始める（待つ部隊の出る場所と
+		-- 同じ決め方。dasuMachi。同じ拠点の並びのずらしは掛けない）
+		local mochibaZure = entry.deruZure
+		if mochibaZure then
+			position = { x = position.x + mochibaZure.x, z = position.z + mochibaZure.z }
+		elseif kasei or (narabi and narabi > 0) then
 			position = kaseiIchiOf(loaded, entry.id, entry.kyoten, narabi or 0, position, kaseiIchi)
 			table.insert(kaseiIchi, position)
 		end

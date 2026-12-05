@@ -36,7 +36,8 @@
 --   急ぐ指示）。救えたか将が倒されたら元の文と対象へ戻し、今の段の指示をもう 1 回送る（記録は Kyuchi・KyuchiOwari・
 --   MokuhyoModoshi）
 -- - 段が済んだら、表の効果（koka）を済んだ順に起こす。門の開け閉めは MonService、待っている部隊の出現は
---   ButaiService.dasuMachi → GundanService.dasuMachi（帳簿）→ JoninService.tochaku（率いる上忍）の順。起こした後に
+--   ButaiService.dasuMachi → GundanService.dasuMachi（帳簿）→ JoninService.tochaku（率いる上忍）の順。開始時から持ち場で
+--   待っている部隊（配置の mochiba。#367）は HoshinService.ugokidasu で動き出させる（記録は Ugokidasu）。起こした後に
 --   sunda（ステージ ID、段 ID）で知らせる（TsuijuService が付いてくる人物を動かす）
 -- - 効果は出撃の通し番号（kai）ごと。前の出撃の段の進みが、次の出撃の門や部隊を動かさない（出撃のたびに記録を作り直し、
 --   効果は記録を作った出撃の間だけ起こす）
@@ -307,6 +308,16 @@ local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 				JoninService.tochaku(butai.jonin)
 			end
 			nokosu("Shutsugen", butaiId)
+		end
+	elseif koka.shurui == "Ugokidasu" then
+		-- 開始時から持ち場で待っていた部隊（配置の mochiba。#367）を動き出させる（次の判断から配置の方針で動く。部隊を失った
+		-- 上忍も。もう倒れて退場していても、配置にあれば印だけ替える）
+		for _, butaiId in koka.butai or {} do
+			local ok = HoshinService.ugokidasu(butaiId)
+			nokosu(if ok then "Ugokidasu" else "UgokidasuShippai", butaiId)
+			if not ok then
+				warn(`[Dankai] 持ち場で待つ部隊 {butaiId} を動き出させられなかった`)
+			end
 		end
 	elseif koka.shurui == "HikeiTsukau" then
 		-- 上忍が持ち込んだ秘計を今の場所で使う（#248。秘計の入口を通すので、1 戦 1 回と断られた枚が残る決まりはそのまま）。
