@@ -2206,6 +2206,7 @@ export type SerifuJikan = {
 export type SerifuSection = SerifuJikan & {
 	CharInterval: number,
 	BattleQueueMax: number,
+	SakiKiriageByo: number,
 	Mae: SerifuJikan,
 	Ma: { [string]: number },
 }
@@ -10903,6 +10904,9 @@ local Config: Config = {
 			BattleIsogiTime = 4,
 		},
 		BattleQueueMax = 8, -- 戦闘中の台詞の順番待ちの上限。超えたら古い台詞から捨てる（伊賀1で門前→アウン最終離脱→アトザ到着の台本の行が重なると 7 本続くので、一番古い行が落ちないよう 8。#184）
+		-- 「先に出す」台詞（Serifu.isSakidashi。#365 の窮地の不覚の台詞）が順番待ちの先頭で待っている時に、出している一般の
+		-- 台詞を切り上げるまでの、最短の表示秒（出してからこの秒は見せる。TaihiSerifu.kiriageOf）。仮の値で、遊んで決める
+		SakiKiriageByo = 1.0,
 		-- 台本の「間」（戦闘中の台詞の順番待ちに並べる、何も出さない行。台詞 ID → 枠を空けておく秒数。Serifu.maOf）。
 		-- 今は無い（伊賀2 の新しい配置の開始の 2 秒の間 Iga2ShinKaishiMa は、台詞を絞った #199 で外した。仕組みは残す）
 		Ma = {},

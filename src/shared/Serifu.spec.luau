@@ -568,3 +568,22 @@ test(
 		expect(Serifu.nextOf(queue, tsugi)).toBe(nil)
 	end
 )
+
+test(
+	"「先に出す」台詞（#365）の印は台詞 ID で引く。印のある ID は全部表にあり、物語の行・台本の間とは重ならない",
+	function()
+		local kazu = 0
+		for id in Serifu.sakidashiIds do
+			kazu += 1
+			expect({ id, Serifu.isSakidashi(id), Serifu.textOf(id) ~= nil } :: { any }).toEqual(
+				{ id, true, true } :: { any }
+			)
+			expect({ id, Serifu.isMonogatari(id), Serifu.maOf(id) } :: { any }).toEqual({ id, false, nil } :: { any })
+		end
+		expect(kazu > 0).toBe(true)
+		-- ほかの行と、表に無い ID は false
+		for _, id in { "ShikenTsujo", "Uchitori", "Iga1B12", "KyuchiOreiRei", "Nai", "Iga1Start.S11" } do
+			expect({ id, Serifu.isSakidashi(id) } :: { any }).toEqual({ id, false } :: { any })
+		end
+	end
+)

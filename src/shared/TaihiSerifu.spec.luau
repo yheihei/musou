@@ -4,6 +4,7 @@ local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Haichi = require("./Haichi")
 local KaseiJonin = require("./KaseiJonin")
+local ObiJun = require("./ObiJun")
 local Serifu = require("./Serifu")
 local Stages = require("./Stages")
 local TaihiSerifu = require("./TaihiSerifu")
@@ -1018,5 +1019,164 @@ test(
 		expect(p.BattleTime * 2 + FUDA <= Config.TaihiSerifu.MachiMax).toBe(true)
 		-- 期限は残したまま（MachiMax を超えて待った一時退避は出さない）
 		expect(honninAt(Config.TaihiSerifu.MachiMax)).toBe(nil)
+	end
+)
+
+-- 「先に出す」台詞（#365。窮地の不覚の台詞）の 1 本
+local FUKAKU = "KyuchiFukakuFukuheiRei"
+
+test(
+	"「先に出す」台詞（#365）は、待っている一般の台詞・一時退避・物語の行・目標の指示を追い越して前へ入る。先に待っている討ち取り・最終離脱・「先に出す」台詞は追い越さない",
+	function()
+		type Gyo = { speaker: string, id: string }
+		local fukaku = gyo("KariRei", FUKAKU)
+		expect(Serifu.isSakidashi(FUKAKU)).toBe(true)
+		-- 待っているのが一般の台詞・一時退避・台本の行（シーンの行と表の物語の行）・目標の指示なら、先頭へ
+		local ippan: { Gyo } = {
+			gyo("Hayate", "ShikenTsujo"),
+			gyo("Karma", "TaihiKarma1"),
+			gyo("Hayate", "Iga1Start.S11"),
+			gyo("Atoza", "Iga1B31"),
+			gyo("Atoza", "MokuhyoAtoza"),
+		}
+		expect(Serifu.isMonogatari("Iga1B31")).toBe(true)
+		expect(TaihiSerifu.ichi(ippan, fukaku)).toBe(1)
+		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<Gyo>
+		for _, line in ippan do
+			TaihiSerifu.ireru(queue, line)
+		end
+		local _, removed = TaihiSerifu.ireru(queue, fukaku)
+		expect(removed).toBe(0)
+		expect(idsOf(queue.items)).toEqual({
+			FUKAKU,
+			"ShikenTsujo",
+			"TaihiKarma1",
+			"Iga1Start.S11",
+			"Iga1B31",
+			"MokuhyoAtoza",
+		})
+		-- 次の「先に出す」台詞は、先に待っている「先に出す」台詞の次（届いた順）
+		TaihiSerifu.ireru(queue, gyo("Aun", "KyuchiFukakuItoAun"))
+		expect(idsOf(queue.items)[2]).toBe("KyuchiFukakuItoAun")
+		-- 先に待っている討ち取り・最終離脱は追い越さず、その後ろで一般の台詞より前
+		local saki: { Gyo } = { gyo("Jin", "Uchitori"), gyo("Aun", "Iga1B12"), gyo("Hayate", "ShikenTsujo") }
+		expect(TaihiSerifu.ichi(saki, fukaku)).toBe(3)
+		expect(TaihiSerifu.ichi({ gyo("ShikenJonin4", "SaigoFuma1"), gyo("Hayate", "ShikenTsujo") }, fukaku)).toBe(2)
+		-- 後ろに追い越す台詞が無ければ末尾（待ちが空・討ち取りだけ）
+		expect(TaihiSerifu.ichi({}, fukaku)).toBe(nil)
+		expect(TaihiSerifu.ichi({ gyo("Jin", "Uchitori") }, fukaku)).toBe(nil)
+		-- 後から届く台詞の位置: 最終離脱は待っている「先に出す」台詞の後ろ、討ち取りは今までどおり先頭、一般と一時退避は末尾
+		local machi: { Gyo } = { fukaku, gyo("Hayate", "ShikenTsujo") }
+		expect(TaihiSerifu.ichi(machi, gyo("Aun", "Iga1B12"))).toBe(2)
+		expect(TaihiSerifu.ichi(machi, gyo("Jin", "Uchitori"))).toBe(1)
+		expect(TaihiSerifu.ichi(machi, gyo("Hayate", "Iga1B15"))).toBe(nil)
+		expect(TaihiSerifu.ichi(machi, gyo("Karma", "TaihiKarma1"))).toBe(nil)
+		-- 「先に出す」台詞の無い順番待ちでは、今までの位置のまま（最終離脱は先頭、討ち取りは先頭）
+		expect(TaihiSerifu.ichi({ gyo("Hayate", "ShikenTsujo") }, gyo("Aun", "Iga1B12"))).toBe(1)
+	end
+)
+
+test(
+	"「先に出す」台詞（#365）は順番待ちがいっぱいでも押し出されず、いっぱいの時に届いても入る",
+	function()
+		type Gyo = { speaker: string, id: string }
+		local fukaku = gyo("KariRei", FUKAKU)
+		-- 上限 3 でいっぱい: 一番古い一般の台詞を外して先頭へ入る
+		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<Gyo>
+		for _, id in { "Iga1B20", "Iga1B22", "ShikenTsujo" } do
+			TaihiSerifu.ireru(queue, gyo("Hayate", id), 3)
+		end
+		local _, removed = TaihiSerifu.ireru(queue, fukaku, 3)
+		expect(removed).toBe(1)
+		expect(idsOf(queue.items)).toEqual({ FUKAKU, "Iga1B22", "ShikenTsujo" })
+		-- 次に一般の台詞が届いても、先頭の「先に出す」台詞でなく、その次の一般の台詞が外れる
+		_, removed = TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B15"), 3)
+		expect(removed).toBe(1)
+		expect(idsOf(queue.items)).toEqual({ FUKAKU, "ShikenTsujo", "Iga1B15" })
+		-- 待ちが全部 押し出さない台詞でいっぱいでも、上限を超えて入る（討ち取り・最終離脱の後ろ）
+		local ippai = Serifu.newBattleQueue() :: Serifu.BattleQueue<Gyo>
+		for _, line in { gyo("Jin", "Uchitori"), gyo("Aun", "Iga1B12"), gyo("Karma", "Iga1B13") } do
+			TaihiSerifu.ireru(ippai, line, 3)
+		end
+		local started, hazushita = TaihiSerifu.ireru(ippai, fukaku, 3)
+		expect({ started, hazushita } :: { any }).toEqual({ nil, 0 } :: { any })
+		expect(idsOf(ippai.items)).toEqual({ "Uchitori", "Iga1B12", "Iga1B13", FUKAKU })
+		-- 「先に出す」台詞でいっぱいの時、一般の台詞は入れない（待っている行を押し出さない）
+		local sakiDake = Serifu.newBattleQueue() :: Serifu.BattleQueue<Gyo>
+		for _, id in { FUKAKU, "KyuchiFukakuItoAun", "KyuchiFukakuItoKarma" } do
+			TaihiSerifu.ireru(sakiDake, gyo("KariRei", id), 3)
+		end
+		_, hazushita = TaihiSerifu.ireru(sakiDake, gyo("Hayate", "ShikenTsujo"), 3)
+		expect(hazushita).toBe(1)
+		expect(idsOf(sakiDake.items)).toEqual({ FUKAKU, "KyuchiFukakuItoAun", "KyuchiFukakuItoKarma" })
+	end
+)
+
+test(
+	"切り上げ（#365）: 順番待ちの先頭が「先に出す」台詞で、出しているのが一般の戦闘の台詞（一時退避も）なら、出してから SakiKiriageByo 秒で切ってよい。物語の行・最終離脱・討ち取り・「先に出す」台詞は何秒たっても切らない",
+	function()
+		local byo = Config.Serifu.SakiKiriageByo
+		expect(byo).toBe(1.0)
+		-- 最短の表示秒は、台詞 1 本の秒（待ちが重なった時の早送りも）より短い
+		expect(byo < Config.Serifu.BattleIsogiTime and byo < Config.Serifu.BattleTime).toBe(true)
+		-- 一般の戦闘の台詞: 最短の表示秒の前は切らず、過ぎたら切る
+		expect(TaihiSerifu.kiriageOf("ShikenTsujo", 0, FUKAKU)).toBe(false)
+		expect(TaihiSerifu.kiriageOf("ShikenTsujo", byo - 0.01, FUKAKU)).toBe(false)
+		expect(TaihiSerifu.kiriageOf("ShikenTsujo", byo, FUKAKU)).toBe(true)
+		expect(TaihiSerifu.kiriageOf("ShikenTsujo", 5, FUKAKU)).toBe(true)
+		-- 秒は引数で替えられる
+		expect(TaihiSerifu.kiriageOf("ShikenTsujo", 1.5, FUKAKU, 2)).toBe(false)
+		expect(TaihiSerifu.kiriageOf("ShikenTsujo", 2, FUKAKU, 2)).toBe(true)
+		-- 一時退避と、物語の行でない台本の行（何度も出る行）も一般の台詞として切る
+		expect(TaihiSerifu.kiriageOf("TaihiKarma1", byo, FUKAKU)).toBe(true)
+		expect(TaihiSerifu.kiriageOf("Iga1B15", byo, FUKAKU)).toBe(true)
+		-- 出しているのが物語の行（表の行・シーンの行）・最終離脱・討ち取り・「先に出す」台詞なら、切らずに終わるのを待つ
+		for _, id in { "Iga1B31", "Iga1Start.S11", "Iga1B12", "SaigoFuma1", "Uchitori", FUKAKU, "KyuchiFukakuItoAun" } do
+			expect({ id, TaihiSerifu.kiriageOf(id, 100, FUKAKU) } :: { any }).toEqual({ id, false } :: { any })
+		end
+		-- 枠に出さない目標の指示も切らない
+		expect(TaihiSerifu.kiriageOf("MokuhyoAtoza", 100, FUKAKU)).toBe(false)
+		-- 先頭が「先に出す」台詞でなければ切らない（待ちが空・一般・一時退避・最終離脱・討ち取り・目標の指示・物語の行）
+		expect(TaihiSerifu.kiriageOf("ShikenTsujo", 100, nil)).toBe(false)
+		for _, id in { "Iga1B15", "TaihiKarma1", "Iga1B12", "Uchitori", "MokuhyoAtoza", "Iga1B31" } do
+			expect({ id, TaihiSerifu.kiriageOf("ShikenTsujo", 100, id) } :: { any }).toEqual({ id, false } :: { any })
+		end
+	end
+)
+
+test(
+	"「先に出す」台詞（#365）の前に帯へ出してよい知らせは、撃破の札だけ（討ち取りと同じ。待っている目標の指示・危機・長く待った知らせを割り込ませない）",
+	function()
+		expect(TaihiSerifu.fudaDake(FUKAKU)).toBe(true)
+		expect(TaihiSerifu.fudaDake("Uchitori")).toBe(true)
+		for _, id in { "Iga1B12", "TaihiAun1", "MokuhyoAtoza", "Iga1B31", "ShikenTsujo" } do
+			expect({ id, TaihiSerifu.fudaDake(id) } :: { any }).toEqual({ id, false } :: { any })
+		end
+		expect(TaihiSerifu.warikomasenai(FUKAKU)).toBe(true)
+		-- 順番待ちの前へ入れる今までの印（sakiOf・isUchitori）は変えない
+		expect(TaihiSerifu.sakiOf(FUKAKU)).toBe(false)
+		expect(TaihiSerifu.isUchitori(FUKAKU)).toBe(false)
+		-- 帯の順番（ObiJun.warikomuOf）: 目標の指示と危機の知らせが待っていても、次が「先に出す」台詞なら割り込ませない。
+		-- 次が一般の台詞なら今までどおり割り込ませる
+		local function warikomu(tsugi: string, shurui: { ObiJun.Shurui }): boolean
+			local jotai = ObiJun.new()
+			for _, s in shurui do
+				ObiJun.ireru(jotai, s, nil, 10)
+			end
+			return ObiJun.warikomuOf(
+				jotai,
+				10.5,
+				TaihiSerifu.warikomasenai(tsugi),
+				nil,
+				false,
+				TaihiSerifu.fudaDake(tsugi)
+			)
+		end
+		expect(warikomu(FUKAKU, { "Mokuhyo", "Kiki" })).toBe(false)
+		expect(warikomu("ShikenTsujo", { "Mokuhyo", "Kiki" })).toBe(true)
+		expect(warikomu("ShikenTsujo", { "Kiki" })).toBe(true)
+		expect(warikomu(FUKAKU, { "Kiki" })).toBe(false)
+		-- 撃破の札は、次が「先に出す」台詞でも先に出す（今までどおり、札は次の台詞が何でも先）
+		expect(warikomu(FUKAKU, { "Uchitori" })).toBe(true)
 	end
 )

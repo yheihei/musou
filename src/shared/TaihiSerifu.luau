@@ -49,6 +49,12 @@
 --   待っている目標の指示・台本の行より先」。順は ObiJun.SHO_GEKIHA_JUN。#184 の PM判断 2026-11-12 17:48 の「追い越さない」は
 --   討ち取りだけ外した。前は #125 の PM判断 2026-11-05 22:59 の 本人 → 討ち取り → 受ける行）。出している 1 本は
 --   切らないので、本人の台詞をもう出していれば、その後ろに出る。本人の台詞と目標・物語の行の間の順は変えない
+-- - 「先に出す」台詞（Serifu.isSakidashi。#365 の窮地の不覚の台詞。Studio で、順番待ちの後ろに回って「救え」より後に出た）は、
+--   待っている一般の台詞・一時退避・物語の行・目標の指示・間より前へ入れる。先に待っている最終離脱・討ち取り・「先に出す」
+--   台詞は追い越さず、その一番後ろの次に並ぶ（ichi）。押し出さない（nokosu。後から届く最終離脱はその後ろに並ぶ）。
+--   順番待ちの先頭で待っている間、出している台詞が一般の戦闘の台詞（一時退避も）なら、出してから SakiKiriageByo 秒で
+--   切り上げて替える（kiriageOf。物語の行・最終離脱・討ち取り・「先に出す」台詞は切らずに終わるのを待つ。先頭が討ち取りの
+--   間は切らない）。その前に帯へ出してよい知らせは、敵の将の撃破の札だけ（fudaDake。目標の指示も割り込ませない）
 -- - 今の状態と矛盾する台詞（前提にする将が最終離脱した・拠点の危機が解けた。SerifuMujun.luau）は、物語の行でも待ちから
 --   外す（#184 の PM判断 2026-11-13「古い危機や離脱済み人物の行を無条件に残さない」。harau）。順は変えない
 
@@ -507,9 +513,17 @@ end
 
 -- 待っている知らせを先に割り込ませない台詞か（足元の帯の順番 ObiJun.warikomuOf の yusen）。最終離脱・討ち取りに加えて、
 -- 一時退避の台詞も入れる（#182 の PM判断 2026-11-29 13:10 の do 4。2026-11-29 の Studio で、長い台詞の後に秘計の知らせが
--- 割り込み、後ろの一時退避の台詞が期限（Taihi 節の Kigen）切れで出ずに捨てられた）。順番待ちの前へ入れる台詞（sakiOf）は変えない
+-- 割り込み、後ろの一時退避の台詞が期限（Taihi 節の Kigen）切れで出ずに捨てられた）。順番待ちの前へ入れる台詞（sakiOf）は変えない。
+-- 「先に出す」台詞（Serifu.isSakidashi。#365）も入れる
 function TaihiSerifu.warikomasenai(id: string): boolean
-	return mamoru(id) or TAIHI_IDS[id] == true
+	return mamoru(id) or TAIHI_IDS[id] == true or Serifu.isSakidashi(id)
+end
+
+-- 次の台詞の前に帯へ出してよい知らせが、敵の将の撃破の札だけの台詞か（足元の帯の順番 ObiJun.warikomuOf の uchitori。
+-- 待っている目標の指示も先に出させない）。討ち取りの台詞（札の直後に出す。isUchitori）と、「先に出す」台詞（#365。
+-- 段を進めた直後は目標の指示が帯で待っていて、先に出させると不覚の台詞が「救え」より後になる）
+function TaihiSerifu.fudaDake(id: string): boolean
+	return id == UCHITORI_ID or Serifu.isSakidashi(id)
 end
 
 -- 台詞 ID が討ち取りの台詞か（足元の帯の順番 ObiJun.warikomuOf の uchitori。討ち取りの前に出す知らせは撃破の札だけ）
@@ -517,9 +531,10 @@ function TaihiSerifu.isUchitori(id: string): boolean
 	return id == UCHITORI_ID
 end
 
--- 順番待ちから押し出さないもの。最終離脱と討ち取りの台詞（前へも入れる。mamoru）と、目標の指示と物語の行（末尾のまま）
+-- 順番待ちから押し出さないもの。最終離脱と討ち取りの台詞（前へも入れる。mamoru）と、目標の指示と物語の行（末尾のまま）と、
+-- 「先に出す」台詞（#365。前へ入れた行が、いっぱいの時に一番古い台詞として外れない）
 local function nokosu(id: string): boolean
-	return mamoru(id) or Mokuhyo.isMokuhyo(id) or Serifu.isMonogatari(id)
+	return mamoru(id) or Mokuhyo.isMokuhyo(id) or Serifu.isMonogatari(id) or Serifu.isSakidashi(id)
 end
 
 -- 順番待ち items（台詞は speaker と id を持つ）に新しい台詞 item を足す前に整理する。items を書き換え、外した数を返す。
@@ -553,9 +568,22 @@ end
 -- 一般の台詞より前。押し出さない台詞が待っていなければ先頭）。討ち取りの台詞は、先に待っている討ち取りの台詞の次
 -- （無ければ先頭）で、待っている目標の指示・物語の行・一般の台詞を追い越す（札の直後に出す。#213 の PM判断 2026-12-02
 -- 09:55）。倒れた本人の台詞（最終離脱 SAIGO_IDS と一時退避 TAIHI_IDS）は、将を倒した時の順（ObiJun.SHO_GEKIHA_JUN）が
--- 討ち取り → 本人 なので追い越す。ほかの台詞と、後ろに追い越す台詞が待っていなければ nil（末尾）
+-- 討ち取り → 本人 なので追い越す。「先に出す」台詞（Serifu.isSakidashi。#365）は、先に待っている最終離脱・討ち取り・
+-- 「先に出す」台詞のうち一番後ろのものの次（無ければ先頭）で、待っている一般の台詞・一時退避・物語の行・目標の指示・間を
+-- 追い越す（後から届く最終離脱は、待っている「先に出す」台詞の後ろ。nokosu）。ほかの台詞と、後ろに追い越す台詞が
+-- 待っていなければ nil（末尾）
 function TaihiSerifu.ichi<T>(items: { T }, item: T): number?
 	local atarashii = (item :: any).id
+	if Serifu.isSakidashi(atarashii) then
+		local ushiro = 0
+		for index, waiting in items do
+			local id = (waiting :: any).id
+			if mamoru(id) or Serifu.isSakidashi(id) then
+				ushiro = index
+			end
+		end
+		return if ushiro < #items then ushiro + 1 else nil
+	end
 	if not mamoru(atarashii) then
 		return nil
 	end
@@ -590,6 +618,21 @@ function TaihiSerifu.ireru<T>(queue: Serifu.BattleQueue<T>, item: T, queueMax: n
 		return Serifu.push(queue, item, TaihiSerifu.ichi(queue.items, item), math.huge), removed
 	end
 	return Serifu.push(queue, item, TaihiSerifu.ichi(queue.items, item)), removed
+end
+
+-- 出している台詞 dashiteiru を、出してから keika 秒の今、切り上げて次の台詞へ替えてよいか（#365）。順番待ちの先頭 sento
+-- （無ければ nil）が「先に出す」台詞で、出しているのが一般の戦闘の台詞（一時退避も）で、最短の表示秒 byo（省くと
+-- Config.luau の Serifu 節の SakiKiriageByo）を過ぎている時だけ true。出しているのが物語の行・最終離脱・討ち取り・
+-- 「先に出す」台詞（と、枠に出さない目標の指示・台本の間）なら、何秒たっても切らない（終わるのを待つ）。先頭が討ち取りや
+-- 最終離脱の間も切らない（今までどおり、出している 1 本を最後まで出す）
+function TaihiSerifu.kiriageOf(dashiteiru: string, keika: number, sento: string?, byo: number?): boolean
+	if sento == nil or not Serifu.isSakidashi(sento) then
+		return false
+	end
+	if nokosu(dashiteiru) or Serifu.maOf(dashiteiru) ~= nil then
+		return false
+	end
+	return keika >= (byo or Config.Serifu.SakiKiriageByo)
 end
 
 -- 順番待ち queue から、今の状態と矛盾する台詞（suteru が true を返す台詞。判断は SerifuMujun.riyuOf。#184 の PM判断

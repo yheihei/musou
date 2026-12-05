@@ -3112,6 +3112,7 @@ local SNAPSHOT = {
 			BattleIsogiTime = 4,
 		},
 		BattleQueueMax = 8,
+		SakiKiriageByo = 1.0,
 		Ma = {},
 	},
 	SenkyoSerifu = {

@@ -398,6 +398,25 @@ local monogatariIds: { [string]: true } = {
 
 Serifu.monogatariIds = monogatariIds
 
+-- 表の台詞のうち、「先に出す」台詞（#365。起きた瞬間に本人が状況を言う台詞で、後ろへ回ると続く知らせより遅れて意味が
+-- 無くなる行）。戦闘中の台詞の順番待ちで、待っている一般の台詞・物語の行・目標の指示より前へ入り、出ている一般の台詞を
+-- 切り上げて出す（決まりは TaihiSerifu.luau の ichi・kiriageOf・fudaDake、動かすのはクライアントの SerifuController）。
+-- 発する側（サーバー）は印を送らず、台詞 ID で決まる。今は窮地の不覚の台詞（Kyuchi.luau の FUKAKU。全部ここに持つ。
+-- Kyuchi.spec.luau）。足すときはこの表に ID を書くだけ
+local sakidashiIds: { [string]: true } = {
+	KyuchiFukakuFukuheiRei = true,
+	KyuchiFukakuKitsunebiShion = true,
+	KyuchiFukakuItoRei = true,
+	KyuchiFukakuItoShion = true,
+	KyuchiFukakuItoKarma = true,
+	KyuchiFukakuItoYui = true,
+	KyuchiFukakuItoAtoza = true,
+	KyuchiFukakuItoAun = true,
+	KyuchiFukakuItoAnne = true,
+}
+
+Serifu.sakidashiIds = sakidashiIds
+
 -- 台詞 ID の文。表に無ければ nil
 function Serifu.textOf(id: string): string?
 	return definitions[id]
@@ -418,6 +437,11 @@ end
 -- と、表の物語の行（monogatariIds）。ほかの行と、表に無い ID は false
 function Serifu.isMonogatari(id: string): boolean
 	return monogatariIds[id] == true or string.find(id, Serifu.SCENE_KUGIRI, 1, true) ~= nil
+end
+
+-- 台詞 ID が「先に出す」台詞か（sakidashiIds）。ほかの行と、表に無い ID は false
+function Serifu.isSakidashi(id: string): boolean
+	return sakidashiIds[id] == true
 end
 
 -- 台詞 ID が台本の「間」（何も出さずに枠を空ける行）なら、空けておく秒数。ほかは nil

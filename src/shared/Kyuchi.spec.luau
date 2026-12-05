@@ -1794,9 +1794,15 @@ test(
 					{ fukaku.id, true } :: { any }
 				)
 				expect(table.find(RemoteSchema.hyojo, fukaku.hyojo) ~= nil).toBe(true)
+				-- 不覚の台詞は全部「先に出す」台詞（順番待ちの後ろに回って「救え」より後に出ない。Serifu.luau の sakidashiIds）
+				expect({ fukaku.id, Serifu.isSakidashi(fukaku.id) } :: { any }).toEqual({ fukaku.id, true } :: { any })
 			end
 		end
 		expect(kazu).toBe(9)
+		-- お礼の台詞は「先に出す」台詞ではない（救えた後の一言は順番どおり）
+		for _, orei in Kyuchi.OREI do
+			expect({ orei.id, Serifu.isSakidashi(orei.id) } :: { any }).toEqual({ orei.id, false } :: { any })
+		end
 		expect(Serifu.textOf("KyuchiFukakuFukuheiRei")).toBe(
 			"くっ、不覚…！ こんな所に兵が潜んでいたなんて"
 		)

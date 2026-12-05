@@ -56,6 +56,13 @@
 -- - 確認用に、台詞が届いた・帯に出した・出さずに外した時刻を、足元の帯の時刻の記録（ObiKanri.rireki。知らせの並びの
 --   List の Attribute の ObiRireki。印は S+・S>・S-）に書く。期限切れで出さなかった一時退避の数は ScreenGui の
 --   Attribute の KigenGire
+-- - 「先に出す」台詞（Serifu.isSakidashi。#365 の窮地の不覚の台詞。台詞 ID で決まり、ここに ID は書かない）は、順番待ちの
+--   前へ入れ（TaihiSerifu.ichi）、順番待ちの先頭で待っている間、出している一般の台詞を、出してから Serifu 節の
+--   SakiKiriageByo 秒で切り上げて替える（TaihiSerifu.kiriageOf。出している 1 本を見せて待つ間、毎コマ見直す。物語の行・
+--   最終離脱・討ち取りは切らずに終わるのを待つ）。その前に帯へ出させる知らせは撃破の札だけ（TaihiSerifu.fudaDake）。
+--   確認用に、切り上げた回数（Kiriage）と最後に切り上げた台詞 ID（SaigoKiriageId）、「先に出す」台詞を帯に出した回数
+--   （SakiDashita）を ScreenGui の Attribute に、切り上げた時刻を帯の時刻の記録（印 S/。中身は切られた台詞 ID・話者・
+--   見せた秒）に書く
 -- - 置き場所と文字の大きさは KaiwaMado（ReplicatedStorage.Shared.KaiwaWaku）が画面の大きさと部品の位置から決める。長い台詞は
 --   折り返して枠を下へ伸ばし、文字を読めない大きさまで縮めない。画面の大きさ・タッチの配置が変わったら、出している台詞を
 --   新しい置き場所で出し直す
@@ -183,7 +190,8 @@ function SerifuController.start()
 
 	-- 次の台詞を取り出す前に、足元の帯が空くのを待つ（帯を使う画面だけ）。出ている知らせは切らずに消えるまで待ち、長く
 	-- 待った知らせ・危機・目標の指示があれば 1 件だけ先に出させる（次の台詞が一時退避・最終離脱・討ち取りなら、目標の指示の
-	-- ほかは割り込ませない。TaihiSerifu.warikomasenai。次の台詞が討ち取りなら、目標の指示も割り込ませない）。
+	-- ほかは割り込ませない。TaihiSerifu.warikomasenai。次の台詞が討ち取りか「先に出す」台詞なら、目標の指示も割り込ませない。
+	-- TaihiSerifu.fudaDake）。
 	-- 知らせに帯をゆずる間は、出している台詞の帯を隠す
 	-- （台本の「間」と同じ手順。順番待ちは SerifuIma に残す）。目標の指示の行は帯を使わないので待たない。
 	-- 敵の将の撃破の札は、次の台詞が何でも先に出させ、「1 件だけ」に数えない（#213 の PM判断 2026-12-01 17:30）。
@@ -197,7 +205,7 @@ function SerifuController.start()
 			if not saki or Mokuhyo.isMokuhyo(saki.id) or not ObiKanri.tsukau() then
 				return
 			end
-			local yusen, uchitori = TaihiSerifu.warikomasenai(saki.id), TaihiSerifu.isUchitori(saki.id)
+			local yusen, uchitori = TaihiSerifu.warikomasenai(saki.id), TaihiSerifu.fudaDake(saki.id)
 			local yuzutta, hoka = ObiKanri.yuzuru(yusen, sumi, uchitori, function()
 				if current then
 					current = nil
@@ -219,6 +227,37 @@ function SerifuController.start()
 				return
 			end
 		end
+	end
+
+	-- 出した台詞 line を byo 秒見せて待つ（枠に収まらず分けた文は、この秒数を部分で分けて順に出す。KaiwaMado.matsu）。
+	-- 待つ間、順番待ちの先頭に「先に出す」台詞が待っていて、line を切り上げてよくなったら（TaihiSerifu.kiriageOf。#365）、
+	-- 残りを待たずに戻る（切り上げたら true）。時刻を予約せず、毎コマ今の様子から決める（届いた時がまだ最短の表示秒の前でも、
+	-- 過ぎた所で切る）。待ちの終わりの印は 1 本ごとに持つ（切られた行の待ちが後で覚めても、次の行の待ちを終わらせない。
+	-- 枠には触らない。KaiwaMado.matsu）
+	local function miseteMatsu(line: Line, byo: number, generation: number): boolean
+		local hajime = os.clock()
+		local owatta = false
+		task.spawn(function()
+			KaiwaMado.matsu(gui.mado, byo)
+			owatta = true
+		end)
+		while not owatta do
+			local sento = queue.items[1]
+			local keika = os.clock() - hajime
+			if
+				sento
+				and current == line
+				and Serifu.isCurrent(queue, generation)
+				and TaihiSerifu.kiriageOf(line.id, keika, sento.id)
+			then
+				ObiKanri.rireki(string.format("S/ %s %s %.2f", line.id, line.speaker, keika))
+				gui.screen:SetAttribute("SaigoKiriageId", line.id)
+				gui.screen:SetAttribute("Kiriage", (gui.screen:GetAttribute("Kiriage") :: number? or 0) + 1)
+				return true
+			end
+			task.wait()
+		end
+		return false
 	end
 
 	-- 順番待ちの台詞を順に出す。generation は始めたときの順番待ちの番号
@@ -271,8 +310,10 @@ function SerifuController.start()
 			ObiKanri.rireki(`S> {line.id} {line.speaker}`)
 			gui.screen:SetAttribute("SaigoId", line.id)
 			gui.screen:SetAttribute("Dashita", (gui.screen:GetAttribute("Dashita") :: number? or 0) + 1)
-			-- 枠に収まらず分けた文（スマホの小さい枠）は、この秒数を部分で分けて順に出す
-			KaiwaMado.matsu(gui.mado, Serifu.battleTime(line.text, #queue.items, Serifu.isMonogatari(line.id)))
+			if Serifu.isSakidashi(line.id) then
+				gui.screen:SetAttribute("SakiDashita", (gui.screen:GetAttribute("SakiDashita") :: number? or 0) + 1)
+			end
+			miseteMatsu(line, Serifu.battleTime(line.text, #queue.items, Serifu.isMonogatari(line.id)), generation)
 		end
 		-- 待っている間に捨てられていたら、枠に触らない（捨てたときに隠した。次の台詞は新しい処理が出している）
 		if Serifu.isCurrent(queue, generation) then
