@@ -789,7 +789,7 @@ test(
 )
 
 test(
-	"沢の流れは平たい水の板（上の面 0.19 以下）で、岩場の足もとから南の外周の壁まで続き、道の帯を 2 本渡る（浅瀬）。浅瀬の岩は道の端",
+	"沢の流れは平たい水の板（上の面 0.19 以下）で、岩場の足もとから南の外周の壁まで続き、道の帯を 2 か所で渡る（浅瀬。東の沢の南の口の先と、本陣から来る斜めの道。同じつながりの別の区間）。拠点の範囲は通らない。浅瀬の岩は道の端",
 	function()
 		local S = Iga3Komono.SAWA
 		expect(S.MIZU_UE <= 0.19).toBe(true)
@@ -817,7 +817,7 @@ test(
 						local px, pz = x - shikaku.x, z - shikaku.z
 						local u, v = px * shikaku.ux + pz * shikaku.uz, -px * shikaku.uz + pz * shikaku.ux
 						if math.abs(u) < shikaku.hu and math.abs(v) < shikaku.hv then
-							wataru[shikaku.ref] = true
+							wataru[shikaku.id] = true
 						end
 					elseif shikaku.kind == "Kyoten" then
 						-- 拠点の範囲の中は通らない
@@ -831,7 +831,7 @@ test(
 		for _ in wataru do
 			kazu += 1
 		end
-		expect(kazu >= 1).toBe(true)
+		expect(kazu).toBe(2)
 		local ishi = 0
 		for _, buhin in komono do
 			if buhin.group == "SawaIshi" then
