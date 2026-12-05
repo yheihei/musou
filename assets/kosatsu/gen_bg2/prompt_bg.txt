@@ -1,0 +1,20 @@
+Use image generation to create exactly one image, then copy the PNG you generated in this session into the current working directory as bg.png (it is saved in this session's own folder under ~/.codex/generated_images; do not take a file from another session's folder). Reply with the path of the saved file and its pixel size. Do not write any other files.
+
+Image to generate:
+A flat, front-facing illustration of the face of a very wide Japanese wooden notice board (kosatsu / edo-period public signboard), used as a background plate for a game's controls poster. It is the wide sister board of an existing one and must look like the same board, only wider.
+
+Composition (must be followed exactly):
+- Very wide landscape image. Use a 4:1 aspect ratio if the tool allows it, otherwise 3:1, otherwise the widest landscape size available.
+- Straight-on orthographic view, no perspective, no tilt. The board fills the entire image from edge to edge: no scenery, no posts, no roof, no ground, no margin outside the board.
+- A sturdy warm honey-brown wooden frame runs along all four edges. The frame is thin: about 6% of the image height on every side, the same thickness all the way along. Gold metal corner fittings on the four corners of the frame, small round gold nail heads evenly spaced along the frame.
+- Everything inside the frame is ONE big sheet of plain cream-colored washi paper pasted on the board. The paper is completely blank and empty, flat, evenly lit, with only a very subtle paper-fiber texture. No folds, no stains, no shadows across it, no patterns, no dividers, no panels.
+- Small decorations are allowed only on the frame itself and in the two top corners of the paper right next to the frame: a short vermilion-red ink brush stroke in each top corner, a little gold leaf dust. Nothing may reach more than 3% of the image width into the paper, and the bottom corners of the paper stay plain.
+- The design is left-right symmetric.
+
+Style:
+- Bright, cheerful, pop anime ninja game look. Clean bold outlines, simple cel shading, vivid saturated colors: warm wood, vermilion red, gold, a little sumi-ink black.
+- Not dark, not gritty, not photorealistic.
+
+Strictly forbidden:
+- No text of any kind: no letters, no kanji, no kana, no numbers, no calligraphy, no seals or stamps, no logos, no signatures.
+- No people, no characters, no animals, no weapons.

@@ -1,0 +1,28 @@
+Use image generation to create exactly one image, then copy the PNG you generated in this session into the current working directory as c1.png (it is saved in this session's own folder under ~/.codex/generated_images; do not take a file from another session's folder). Reply with the path of the saved file and its pixel size. Do not write any other files.
+
+Image to generate:
+One small "how this move works" spot illustration for the controls signboard of a bright ninja action game. Landscape 2:1 on a pure white background. It is one of a set of nine pictures that must share exactly the same cast, style, camera and scale.
+
+Cast (the same in all nine pictures):
+- HERO: one cute chibi ninja kid, about 2.5 heads tall, seen from the side, drawn with very thick dark outlines, a big round head, a simple small face and flat colors with almost no shading. Black-navy hood and mask that leave only the eye area open (simple dot eyes), a long vermilion-red headband over the hood whose two tails fly behind the head, a dark navy-charcoal ninja outfit with a vermilion sash, cream arm guards, bare hands. The hero holds NO weapon and NO tool of any kind and carries nothing on the back: empty hands only (fists, open palms or kicks).
+- GRUNTS: enemy foot soldiers drawn only as flat medium-grey silhouettes (solid grey bodies with a slightly darker grey outline, no faces, no details, no weapons), the same chibi size as the hero.
+- EFFECT MARKS: bold vermilion-red arrows that show where things fly, gold four-pointed star sparks at the point of impact. Nothing else unless the scene below asks for it.
+
+Camera and layout (the same in all nine pictures):
+- Straight side view at eye level, like a diagram. A thin short brown ground line under the feet, no other scenery.
+- The figures are large and fill the picture: the hero is about 60% of the image height, the same size as in the attached picture or a little larger. Everything stays inside the picture with a small white margin on every side; nothing touches the image edges.
+- Unless the scene says otherwise, the hero is on the LEFT facing RIGHT, and the effect of the move happens on the RIGHT.
+
+The attached image is a finished picture of this set (the move "clear the crowd around me"). Draw the SAME hero (same face, hair, headband, outfit, proportions), the same grey grunt silhouettes, the same arrows and sparks, with the same line weight, colors and scale. Only the scene is different.
+
+Scene:
+Move "knock them forward". The hero on the left lunges to the right with a straight palm thrust, arm fully extended. A gold star spark at the palm. Three grey grunts right in front of the hero are sent flying to the RIGHT, away from the hero, tumbling in the air in a loose bunch at about chest height. One long bold vermilion arrow points horizontally to the right, from the palm toward the flying grunts.
+
+Style:
+- Bright pop anime ninja game icon style: thick confident sumi-ink black outlines on the hero and the effect marks, simple cel shading, flat vivid colors. Palette: navy-charcoal, vermilion red, gold, cream, medium grey.
+- Simple and bold with few elements, so that it still reads clearly when shrunk to 170 pixels tall.
+
+Strictly forbidden:
+- No text of any kind: no letters, no numbers, no kanji, no kana, no symbols such as "x3", no speech bubbles, no logos.
+- No weapons, no swords, no shuriken, no fire, no explosions, no smoke clouds.
+- No background shapes, no frame, no panel border, no drop shadow on the ground. Pure white (#FFFFFF) background only.
