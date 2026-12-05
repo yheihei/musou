@@ -13,8 +13,9 @@
 -- 途中で着いた将の鼓舞の士気の知らせ（Remotes.NotifyShiki。「敵の士気が上昇！」。#184 の PM判断追記 2026-11-10）も、同じ並びに
 -- 同じ枠と秒数で、士気を上げた軍の色の帯を付けて見出しだけで出す（文は ReplicatedStorage.Shared.ShikiNotice。到着の台詞の
 -- 順番待ちとは別の場所）。確認用に、List の Attribute に出した回数（ShikiShiraseKaisu）と最後の文（SaigoShikiShirase）を書く。
--- 札と同じ時に、種類と士気を上げた軍を HokokuOtoKanri.shiki へ渡す（#355。上げた軍が味方なら歓声、敵なら太鼓。良し悪しは
--- HokokuOto の表が決める）
+-- 音は札を出す時でなく、知らせを受けた時に、種類と士気を上げた軍を HokokuOtoKanri.shiki へ渡して鳴らす（#355 の PM判断
+-- 2026-12-05 20:20。上忍の軍団の知らせと同じ所。上げた軍が味方なら歓声、敵なら太鼓。良し悪しは HokokuOto の表が決める。
+-- 札が順番待ちで遅れても、待ちの上限で捨てられても鳴る）
 -- 味方軍の前線の拠点の危機の案内（#134 の PM判断 2026-11-15 11:45。「竹林が危ない！ 救援を」）も、同じ並びに同じ枠と秒数で、
 -- 自分の軍の色の帯を付けて見出しだけで出す（危機の知らせ。文は ReplicatedStorage.Shared.KyotenKiki）。サーバーの
 -- KyotenKikiService が拠点の Configuration の Attribute（KyotenKiki.ATTRIBUTE）に書く連番の変化を見る（拠点の制圧の知らせと
@@ -3302,14 +3303,13 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 end
 
 -- 士気の知らせ（途中で着いた将の鼓舞・攻城兵器・窮地・段の効果）。帯は士気を上げた軍の色。添える文は無いので、見出しを
--- 枠の高さの真ん中に置く。札と同じ時に、種類と軍を HokokuOtoKanri へ渡す（#355。上げた軍が味方なら歓声、敵なら太鼓。
--- 上がっていない時は鳴らない。良し悪しは HokokuOto の表が決める）
+-- 枠の高さの真ん中に置く。音はここで鳴らさない（知らせを受けた時に鳴らしてある。start の NotifyShiki の受け口。#355 の
+-- PM判断 2026-12-05 20:20。札を出す時にもう一度鳴らすと二重になる）
 function naibu.showShiki(notice: ShikiNotice.Notice)
 	local text = ShikiNotice.titleOf(notice, PLAYER_GUN)
 	local _, title, detailLabel = showPanel(text, "", Colors.Gun[notice.gun], false, true)
 	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 	detailLabel.Visible = false
-	HokokuOtoKanri.shiki(notice.kind, notice.gun, GekihaHyoji.isActive())
 	kaisu.shikiKaisu += 1
 	list:SetAttribute("ShikiShiraseKaisu", kaisu.shikiKaisu)
 	list:SetAttribute("SaigoShikiShirase", text)
@@ -4089,6 +4089,12 @@ function HikeiNoticeController.start()
 		ObiKanri.shirase("Shiki", nil, function()
 			naibu.showShiki(received)
 		end)
+		-- 音は、知らせを受けたここで鳴らす（上の上忍の軍団の知らせと同じ所。#355 の PM判断 2026-12-05 20:20）。札は帯の
+		-- 順番待ちのままなので、札が台詞の後へ遅れても、待ちの上限で捨てられても（ObiRireki の N- Shiki Jogen）、音は
+		-- 受けた時に鳴る。確認用に、受けた時刻の判断の結果を時刻の記録に残す（印 H。札の N+・N>・N- と同じ時計で並ぶ）
+		ObiKanri.rireki(
+			`H Shiki.{received.kind} {HokokuOtoKanri.shiki(received.kind, received.gun, GekihaHyoji.isActive())}`
+		)
 	end)
 
 	-- 危機か自分の秘計の帯が始まったら、出している制圧の知らせの飾りだけを打ち切る（知らせは残す）

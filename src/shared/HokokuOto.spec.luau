@@ -3,6 +3,7 @@ local Config = require("./Config")
 local Gun = require("./Gun")
 local GundanNotice = require("./GundanNotice")
 local HokokuOto = require("./HokokuOto")
+local ObiJun = require("./ObiJun")
 local ShikiNotice = require("./ShikiNotice")
 local Sounds = require("./Sounds")
 local testkit = require("@testkit")
@@ -163,6 +164,121 @@ test(
 	end
 )
 
+-- 士気の知らせを受けた時の入口（クライアントの HikeiNoticeController の NotifyShiki の受け口と同じ順）。札は帯の順番待ち
+-- obi へ入れ（帯が空いていない時）、音は札と別に、受けた時刻 now で判断する。札が待ちの上限で捨てられたかと、鳴らす音と
+-- 結果を返す
+local function shikiUketa(
+	obi: ObiJun.Jotai,
+	state: HokokuOto.State,
+	kind: string,
+	gun: string,
+	now: number
+): (boolean, string?, HokokuOto.Kekka)
+	local id, suteta = ObiJun.ireru(obi, "Shiki", nil, now)
+	local oto, kekka = shiki(state, kind, gun, now)
+	return table.find(suteta, id) ~= nil, oto, kekka
+end
+
+test(
+	"士気の知らせの音は、知らせを受けた時に鳴らす。札が待ちの上限で捨てられても鳴り、間隔とまとめは今までと同じ（#355 の PM判断 2026-12-05 20:20）",
+	function()
+		-- 帯の順番待ちを、捨てない知らせ（目標の指示・秘計の知らせ）で上限まで埋める。次に届く士気の札は出ずに捨てられる
+		local obi = ObiJun.new()
+		for index = 1, Config.KaiwaObi.ShiraseMachiKazu do
+			local _, suteta = ObiJun.ireru(obi, if index % 2 == 0 then "Hikei" else "Mokuhyo", nil, 0)
+			expect(#suteta).toBe(0)
+		end
+		expect(ObiJun.SUTERU_JUN[1]).toBe("Shiki")
+		-- 札は捨てられても、音は受けた時刻で鳴る（味方の士気は良報、敵の士気は悪報）
+		local state = HokokuOto.new()
+		expect({ shikiUketa(obi, state, "Josho", "Mikatagun", 10) }).toEqual(
+			{ true, HokokuOto.OTO.Ryoho, "Narasu" } :: { any }
+		)
+		expect(#obi.machi).toBe(Config.KaiwaObi.ShiraseMachiKazu)
+		-- 0.8 秒の間隔は同じ。札が 2 本とも捨てられた回でも、間隔の中の同じ系統の 2 回目は重ねない
+		expect({ shikiUketa(obi, state, "Josho", "Mikatagun", 10 + KANKAKU - 0.1) }).toEqual({
+			true,
+			nil,
+			"Kankaku",
+		} :: { any })
+		-- 良報の間隔の中でも、敵の士気の上昇（悪報）は鳴らす。間隔が空けば、札が捨てられ続けても良報は鳴る
+		expect({ shikiUketa(obi, state, "Josho", "Tekigun", 10 + KANKAKU - 0.05) }).toEqual({
+			true,
+			HokokuOto.OTO.Akuho,
+			"Narasu",
+		} :: { any })
+		expect({ shikiUketa(obi, state, "Josho", "Mikatagun", 10 + KANKAKU * 2) }).toEqual({
+			true,
+			HokokuOto.OTO.Ryoho,
+			"Narasu",
+		} :: { any })
+		-- 上がっていない時（最高潮・変わらず）は、受けた時でも無音のまま
+		for _, kind in { "Saikocho", "Kawarazu" } do
+			expect({ shikiUketa(obi, HokokuOto.new(), kind, "Mikatagun", 20) }).toEqual(
+				{ true, nil, "Chuuritsu" } :: { any }
+			)
+		end
+		-- 札が待つだけの回（上限の内）も、音は札を待たずに受けた時刻で決まる（札を出す時刻は判断に渡さない）
+		local aki = ObiJun.new()
+		ObiJun.ireru(aki, "Mokuhyo", nil, 30)
+		expect({ shikiUketa(aki, HokokuOto.new(), "Josho", "Mikatagun", 30) }).toEqual({
+			false,
+			HokokuOto.OTO.Ryoho,
+			"Narasu",
+		} :: { any })
+		-- 窮地で味方の将が討たれた時（上忍の軍団の知らせ Utareta と、敵の士気の上昇が続けて届く。PM判断の dec side 2）は、
+		-- どちらも受けた時に判断するので、太鼓は間隔の中の 1 回にまとまる（札を出す時だと、札の間が空いて 2 回鳴った）
+		local kyuchi = HokokuOto.new()
+		expect((gundan(kyuchi, "Utareta", "Mikatagun", "上忍1", 40))).toBe(HokokuOto.OTO.Akuho)
+		expect({ shikiUketa(ObiJun.new(), kyuchi, "Josho", "Tekigun", 40.05) }).toEqual(
+			{ false, nil, "Kankaku" } :: { any }
+		)
+		-- 呼ぶ側: 受け口（NotifyShiki の OnClientEvent）で、札を順番待ちへ渡したすぐ後に鳴らす。札を出す処理（showShiki）の
+		-- 中では鳴らさず、呼ぶのは 1 か所だけ（札を出す時にもう一度鳴らさない）
+		local controller = testkit.readFile("src/client/Controllers/HikeiNoticeController.luau") :: string
+		local _, kazu = string.gsub(controller, "HokokuOtoKanri%.shiki%(", "")
+		expect(kazu).toBe(1)
+		local uke = string.find(controller, "shikiRemote.OnClientEvent:Connect(function(notice: unknown)", 1, true)
+		local machi = string.find(
+			controller,
+			'ObiKanri.shirase("Shiki", nil, function()\n\t\t\tnaibu.showShiki(received)\n\t\tend)\n',
+			1,
+			true
+		)
+		local narasu = string.find(
+			controller,
+			"HokokuOtoKanri.shiki(received.kind, received.gun, GekihaHyoji.isActive())",
+			1,
+			true
+		)
+		local dasu = string.find(controller, "function naibu.showShiki(notice: ShikiNotice.Notice)", 1, true)
+		if not (uke and machi and narasu and dasu) then
+			error(
+				"HikeiNoticeController.luau の士気の知らせの受け口・順番待ち・音・札の形が変わった"
+			)
+		end
+		expect((dasu :: number) < (uke :: number)).toBe(true)
+		expect((uke :: number) < (machi :: number)).toBe(true)
+		expect((machi :: number) < (narasu :: number)).toBe(true)
+		-- 受け口の終わり（次の Connect）より前で鳴らす
+		local tsugi = string.find(controller, "DaiEnshutsuKanri.onUchikiri(", narasu :: number, true)
+		local owari = string.find(controller, "\n\tend)\n", narasu :: number, true)
+		expect(owari ~= nil and tsugi ~= nil and (owari :: number) < (tsugi :: number)).toBe(true)
+		-- 音の取り次ぎは、判断の結果を返す（受けた時刻の記録に残す）
+		local kanri = testkit.readFile("src/client/HokokuOtoKanri.luau") :: string
+		if
+			not string.find(
+				kanri,
+				"function HokokuOtoKanri.shiki(kind: string, gun: string, kanou: boolean): HokokuOto.Kekka",
+				1,
+				true
+			)
+		then
+			error("HokokuOtoKanri.shiki が判断の結果を返していない")
+		end
+	end
+)
+
 test(
 	"目標の指示の音は中立で、間隔を取らない。目標の音の後でも、士気・上忍の軍団・拠点の良報と悪報は鳴る。秘計の発動の音の後は今までどおり鳴らさない（#355）",
 	function()
@@ -192,13 +308,13 @@ test(
 		expect(select(2, shiki(hikei, "Josho", "Mikatagun", 40.1))).toBe("Hikei")
 		expect(select(2, shiki(hikei, "Josho", "Tekigun", 40.2))).toBe("Hikei")
 		expect((shiki(hikei, "Josho", "Mikatagun", 40 + KANKAKU + 0.01))).toBe(HokokuOto.OTO.Ryoho)
-		-- 呼ぶ側: 目標の音の後は mokuhyo を呼び、秘計の発動の音の扱い（hikeiHatsudo）にしない。士気の札は種類と軍を渡すだけ
+		-- 呼ぶ側: 目標の音の後は mokuhyo を呼び、秘計の発動の音の扱い（hikeiHatsudo）にしない。士気の知らせは種類と軍を渡すだけ
 		local controller = testkit.readFile("src/client/Controllers/HikeiNoticeController.luau") :: string
 		for _, word in
 			{
 				"SoundPlayer.playUi(Mokuhyo.OTO, true)\n\t-- 目標の音は秘計の発動の音ではないので",
 				"HokokuOtoKanri.mokuhyo(Mokuhyo.OTO)",
-				"HokokuOtoKanri.shiki(notice.kind, notice.gun, GekihaHyoji.isActive())",
+				"HokokuOtoKanri.shiki(received.kind, received.gun, GekihaHyoji.isActive())",
 			}
 		do
 			if not string.find(controller, word, 1, true) then

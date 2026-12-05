@@ -28,11 +28,14 @@
 -- - 危機の札（「{名前}が危ない！ 救援を」）を出すたびに、悪報の太鼓を鳴らす（kiki。#236 の PM判断 2026-12-02「危機の札が
 --   出たら鳴らす」）。秘計の発動の音・撃破の音・ほかの良報と悪報の間隔の中でも鳴らす。確認用に、札で鳴らした回数を
 --   Attribute の KikiKaisu に書く
--- - 士気の知らせ（「味方の士気が上昇！」「敵の士気が上昇！」。Remotes.NotifyShiki）の札を出すたびに、種類と士気を上げた軍を
+-- - 士気の知らせ（「味方の士気が上昇！」「敵の士気が上昇！」。Remotes.NotifyShiki）を受けるたびに、種類と士気を上げた軍を
 --   判断へ渡す（shiki。#355）。上げた軍がプレイヤーの軍なら良報の歓声（場面 Ryoho。素材が無い間は法螺貝）、相手の軍なら
 --   悪報の太鼓。上がっていない時は中立で鳴らさない。良し悪しは HokokuOto の表 KEI で決め、ここでは決めない。間隔と
---   鳴らせない間は、上忍の軍団の知らせと同じに見る。確認用に、鳴らした回数を Attribute の ShikiKaisu に書き、
---   HokokuKiroku に「Shiki.Josho Ryoho Narasu Kanki」の形の行を残す
+--   鳴らせない間は、上忍の軍団の知らせと同じに見る。呼ぶのは知らせを受けた所（HikeiNoticeController の NotifyShiki の
+--   受け口。上忍の軍団の知らせ gundan と同じ所。#355 の PM判断 2026-12-05 20:20）で、札を出す所ではない。札は帯の順番を
+--   待つので、札を出す時に鳴らすと、台詞の後へ遅れ、待ちの上限で札が捨てられると音も消えた。確認用に、鳴らした回数を
+--   Attribute の ShikiKaisu に書き、HokokuKiroku に「Shiki.Josho Ryoho Narasu Kanki」の形の行を残す（受けた時刻の判断は、
+--   呼んだ側が帯の時刻の記録 ObiRireki に印 H でも残す）
 -- - 目標の指示の音（Mokuhyo.OTO）は呼ぶ側が鳴らし、鳴らしたことだけをここに知らせる（mokuhyo。#355）。秘計の発動の音と
 --   違って間隔を取らないので、この後の良報と悪報は消えない。HokokuKiroku に Mokuhyo.Oto の行を残す
 -- - プレイヤーにとっての良報（敵将の最終撃破・自分の軍の拠点の制圧・上忍の軍団の知らせの良報）を鳴らすと決めたら、報告の歓声の
@@ -195,13 +198,16 @@ function HokokuOtoKanri.kyoten(before: unknown, after: unknown, kanou: boolean)
 	end
 end
 
--- 士気の知らせ（種類 kind、士気を上げた軍 gun）の札を出した（#355）。kanou は今鳴らせるか。上がった時だけ、上げた軍が
--- プレイヤーの軍なら良報（歓声）、相手の軍なら悪報（太鼓）。上がっていない時は中立で、何も鳴らさず記録もしない
-function HokokuOtoKanri.shiki(kind: string, gun: string, kanou: boolean)
-	if handan(`Shiki.{kind}`, HokokuOto.shikiOf(kind, gun, PLAYER_GUN), kanou) == "Narasu" then
+-- 士気の知らせ（種類 kind、士気を上げた軍 gun）が届いた（#355。札を出した時ではなく、受けた時に呼ぶ。札が待たされても
+-- 捨てられても鳴る）。kanou は今鳴らせるか。上がった時だけ、上げた軍がプレイヤーの軍なら良報（歓声）、相手の軍なら悪報
+-- （太鼓）。上がっていない時は中立で、何も鳴らさず記録もしない。判断の結果を返す（呼んだ側が受けた時刻の記録に残す）
+function HokokuOtoKanri.shiki(kind: string, gun: string, kanou: boolean): HokokuOto.Kekka
+	local kekka = handan(`Shiki.{kind}`, HokokuOto.shikiOf(kind, gun, PLAYER_GUN), kanou)
+	if kekka == "Narasu" then
 		shikiKaisu += 1
 		script:SetAttribute("ShikiKaisu", shikiKaisu)
 	end
+	return kekka
 end
 
 -- 秘計の発動の音（HikeiHatsudo）を鳴らした（鳴らすのは呼ぶ側）。少しの間、良報と悪報の音を重ねない
