@@ -2311,6 +2311,7 @@ export type HeikiSection = {
 	MaxTaikyu: number,
 	KogekiKyori: number,
 	DamagePerHei: number,
+	GoeiChuBairitsu: number,
 	KikiRate: number,
 	ShikiMamotta: number,
 	ShikiKowasareta: number,
@@ -10874,6 +10875,9 @@ local Config: Config = {
 		-- 0.5 では、兵器が出て 21〜25 秒で壊れ、ほかの戦線にいる操作キャラが着く前に落ちた（#244 の測定 2026-12-03 夜）。
 		-- 値の直しはこの 1 回まで（#322 の PM判断）。遊んで決めた値でない
 		DamagePerHei = 0.15,
+		-- 壊しに来る隊が、その兵器を護衛している隊（Hoshin 節の護衛の判断で動く守りの隊）と交戦している間、その隊のダメージに
+		-- 掛ける倍率（#346 の PM判断 2026-12-05 17:15。仮の値。護衛が着く前と護衛のいない兵器は 1 倍のまま）
+		GoeiChuBairitsu = 0.5,
 		-- 耐久が上限のこの割合以下になったら、出るたびに 1 回だけ「<名前>が危ない！ 救援を」の札を出す
 		KikiRate = 0.5,
 		ShikiMamotta = 15, -- 守り切って働いた時に、味方軍の軍全体の士気に足す量（相手の軍は下げない）

@@ -277,22 +277,37 @@ local function kakawariOf(okimono: Okimono): ({ Heiki.Kogekite }, { Heiki.Kogeki
 	local kogekite: { Heiki.Kogekite } = {}
 	local mamorite: { Heiki.Kogekite } = {}
 	local teigi = okimono.teigi
+	-- この兵器を護衛する判断で動いている守りの隊（壊しに来る隊のダメージの倍率に使う。#346）
+	local goeiIds: { [string]: boolean } = {}
+	local aiteOf: { [Heiki.Kogekite]: { string } } = {}
 	for _, butai in ButaiService.list() do
 		local kogeki = butai.gun ~= MOCHINUSHI and HoshinService.heikiOf(butai.id) == teigi.id
 		local mamori = butai.gun == MOCHINUSHI and Heiki.mamoruKa(teigi, HoshinService.sensenOf(butai.id))
 		if kogeki or mamori then
 			local dx, dz = butai.position.x - okimono.x, butai.position.z - okimono.z
 			local goei = if mamori then HoshinService.goeiOf(butai.id) else nil
-			table.insert(if kogeki then kogekite else mamorite, {
+			local goeiKa = goei ~= nil and goei.x == okimono.x and goei.z == okimono.z
+			local aiteList = ButaiService.aiteListOf(butai.id)
+			local item: Heiki.Kogekite = {
 				id = butai.id,
 				heisu = butai.heisu,
 				kyori = math.sqrt(dx * dx + dz * dz),
 				kosen = ButaiService.aiteOf(butai.id) ~= nil,
-				aite = table.concat(ButaiService.aiteListOf(butai.id), ","),
+				aite = table.concat(aiteList, ","),
 				-- この兵器を護衛する判断で動いているか（守りに来る部隊だけ。#346）
-				goei = if mamori then goei ~= nil and goei.x == okimono.x and goei.z == okimono.z else nil,
-			})
+				goei = if mamori then goeiKa else nil,
+			}
+			if mamori and goeiKa then
+				goeiIds[butai.id] = true
+			end
+			if kogeki then
+				aiteOf[item] = aiteList
+			end
+			table.insert(if kogeki then kogekite else mamorite, item)
 		end
+	end
+	for _, item in kogekite do
+		item.goeiChu = Heiki.goeiChuKa(aiteOf[item], goeiIds)
 	end
 	return kogekite, mamorite
 end
@@ -680,7 +695,7 @@ end
 -- 兵器に関わる部隊の一覧を、窓口に出す形にする（距離を丸め、兵器を壊せる距離の内か uchi を添える。壊しに来る部隊は、
 -- 内にいて兵が残っていれば耐久を減らしている）。kosen は交戦の相手の部隊 ID（「,」でつなぐ。交戦していなければ false。
 -- #346。前は交戦しているかだけ）。守りに来る部隊（goei のある行）は、護衛の判断で動いているか goei と、兵器のそば
--- （Hoshin 節の GoeiHankei の内）にいるか soba も添える
+-- （Hoshin 節の GoeiHankei の内）にいるか soba も添える。壊しに来る部隊は、護衛の隊と交戦しているか goeiChu を添える
 local function marumeru(list: { Heiki.Kogekite }): { { [string]: any } }
 	local result = {}
 	for _, item in list do
@@ -693,6 +708,8 @@ local function marumeru(list: { Heiki.Kogekite }): { { [string]: any } }
 			uchi = item.kyori <= Config.Heiki.KogekiKyori,
 			goei = item.goei,
 			soba = if item.goei ~= nil then item.kyori <= Config.Hoshin.GoeiHankei else nil,
+			-- 壊しに来る部隊が、この兵器を護衛している隊と交戦しているか（ダメージが GoeiChuBairitsu 倍。#346）
+			goeiChu = item.goeiChu,
 		})
 	end
 	return result

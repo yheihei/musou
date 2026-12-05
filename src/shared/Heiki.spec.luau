@@ -19,6 +19,7 @@ local PARAMS: Heiki.Params = {
 	MaxTaikyu = 1000,
 	KogekiKyori = 30,
 	DamagePerHei = 0.5,
+	GoeiChuBairitsu = 0.5,
 	KikiRate = 0.5,
 	ShikiMamotta = 15,
 	ShikiKowasareta = 25,
@@ -230,6 +231,41 @@ test(
 )
 
 test(
+	"兵器を護衛している隊と交戦している壊しに来る隊だけ、ダメージが GoeiChuBairitsu 倍になる（#346）。交戦が切れたら戻る",
+	function()
+		-- 護衛と交戦中の兵 100 は毎秒 25（半分）。交戦が切れたら毎秒 50 に戻る
+		expect(Heiki.damageOf({ { heisu = 100, kyori = 10, goeiChu = true } }, 1, PARAMS)).toBe(25)
+		expect(Heiki.damageOf({ { heisu = 100, kyori = 10, goeiChu = false } }, 1, PARAMS)).toBe(50)
+		-- 護衛のいない兵器（欄なし）と、護衛でない相手と交戦している隊（kosen だけ）は今までどおり
+		expect(Heiki.damageOf({ { heisu = 100, kyori = 10 } }, 1, PARAMS)).toBe(50)
+		expect(Heiki.damageOf({ { heisu = 100, kyori = 10, kosen = true } }, 1, PARAMS)).toBe(50)
+		-- 2 隊のうち護衛と交戦している隊の分だけ半分
+		expect(Heiki.damageOf({ { heisu = 40, kyori = 5, goeiChu = true }, { heisu = 20, kyori = 5 } }, 1, PARAMS)).toBe(
+			20
+		)
+		-- 範囲の外は護衛と交戦していても 0
+		expect(Heiki.damageOf({ { heisu = 100, kyori = 30.1, goeiChu = true } }, 1, PARAMS)).toBe(0)
+		-- 倍率 1 なら変わらない
+		local onaji = table.clone(PARAMS)
+		onaji.GoeiChuBairitsu = 1
+		expect(Heiki.damageOf({ { heisu = 100, kyori = 10, goeiChu = true } }, 1, onaji)).toBe(50)
+	end
+)
+
+test(
+	"護衛と交戦しているかは、交戦の相手にその兵器を護衛している隊がいるかで決める（#346）",
+	function()
+		local goei = { MikataA = true }
+		expect(Heiki.goeiChuKa({ "MikataA" }, goei)).toBe(true)
+		expect(Heiki.goeiChuKa({ "MikataB", "MikataA" }, goei)).toBe(true)
+		-- 護衛でない隊（着く前の守りの隊・ほかの戦線の隊）との交戦、交戦なし、護衛のいない兵器
+		expect(Heiki.goeiChuKa({ "MikataB" }, goei)).toBe(false)
+		expect(Heiki.goeiChuKa({}, goei)).toBe(false)
+		expect(Heiki.goeiChuKa({ "MikataA" }, {})).toBe(false)
+	end
+)
+
+test(
 	"両軍が兵器へ向かうのは、守っている間と、次に進めた時に出る間（出る前の判断で手前の拠点へ歩き出さない）",
 	function()
 		local state = Heiki.new("Shosha")
@@ -288,6 +324,7 @@ test(
 			MaxTaikyu = 750,
 			KogekiKyori = 30,
 			DamagePerHei = 0.15,
+			GoeiChuBairitsu = 0.5,
 			KikiRate = 0.5,
 			ShikiMamotta = 15,
 			ShikiKowasareta = 25,
