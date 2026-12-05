@@ -140,6 +140,16 @@ export type Akari = { range: number, brightness: number, color: { number } }
 -- 炎（炎・火の粉の ParticleEmitter と明かり。kemuri が true なら黒い煙も）
 export type Honoo = { okisa: number, kemuri: boolean }
 
+-- 紋の面（#351。陣幕・幟・旗に貼る紋。組む側が、部品の子に名前が Kamon.MEN の Decal を面ごとに作る。伊賀1 の景色の道具の
+-- 紋の板と同じ作りで、正方形の面いっぱいに紋 1 つ）
+export type MonMen = {
+	-- 貼る面（NormalId の名前。Front・Back は部品のローカルの -Z・+Z の面）
+	men: { string },
+	-- 紋のクラン（Kamon.luau の表の鍵）。置く時に決めて替えない紋に書く。省くと空の面で組み、出撃している間、サーバーが
+	-- 拠点の今の所属の軍の紋を貼る（部品の kyotenIro と一緒に使う）
+	kamon: string?,
+}
+
 -- 部品。位置は区画の中心からの x（東が +）・z（南が +）と、床の上の面からの高さ y（部品の中心）。
 -- 向きは、上から見た回転 yaw、続けてローカルの X 軸まわりの pitch、ローカルの Z 軸まわりの roll（どれも度。
 -- CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, roll)）
@@ -164,6 +174,11 @@ export type Buhin = {
 	honoo: Honoo?,
 	-- 遠くからも見せるまとまりか（まとまりの Model を Persistent にする）
 	tooku: boolean?,
+	-- 拠点の所属の軍の色で塗り替える部品の、拠点 ID（#351。組む側がタグ KyotenIro と Attribute の Kyoten を付け、出撃して
+	-- いる間は KyotenService が今の所属の軍の色に塗る。省くと塗り替えない）
+	kyotenIro: string?,
+	-- 紋の面（#351。省くと無し）
+	mon: MonMen?,
 }
 
 -- まとまりの種類。名前の頭で決める（shuruiOf）
@@ -181,6 +196,7 @@ export type Shurui =
 	| "Toride"
 	| "Taika"
 	| "Hori"
+	| "Jin"
 
 local SHURUI: { { string } } = {
 	{ "Jimen", "Hiratai" },
@@ -206,6 +222,8 @@ local SHURUI: { { string } } = {
 	{ "Taika", "Taika" },
 	-- 堀（水の板と岸の石。伊賀3 の甲賀の城。#283）
 	{ "Hori", "Hori" },
+	-- 拠点の陣の飾り（陣幕・幟・旗・陣太鼓。伊賀3 の甲賀の城。#351）
+	{ "Jin", "Jin" },
 }
 
 -- 通れる範囲の外に置く、大きい物の種類
@@ -283,6 +301,8 @@ type Opt = {
 	akari: Akari?,
 	honoo: Honoo?,
 	tooku: boolean?,
+	kyotenIro: string?,
+	mon: MonMen?,
 }
 
 type Ten = { x: number, z: number }
@@ -442,6 +462,8 @@ local function oku(
 		akari = o.akari,
 		honoo = o.honoo,
 		tooku = o.tooku,
+		kyotenIro = o.kyotenIro,
+		mon = o.mon,
 	})
 end
 
@@ -488,6 +510,8 @@ local function hako(
 		akari = o.akari,
 		honoo = o.honoo,
 		tooku = if w.tooku then true else nil,
+		kyotenIro = o.kyotenIro,
+		mon = o.mon,
 	})
 end
 

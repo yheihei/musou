@@ -16,6 +16,13 @@
 --   同じ作りの炎・火の粉の ParticleEmitter と PointLight。kemuri が true なら黒い煙の ParticleEmitter も付ける。
 --   honoo と akari の両方を持つ部品は、PointLight を 1 つだけ付け、akari の値を使う。炎・煙・明かりの作りは ShiroHonoo.luau
 --   （段で燃え広がる城の炎の描き手と同じ関数。#348。ここは色と量を渡さないので、今までと同じ炎）
+-- - kyotenIro（拠点 ID）を持つ部品には、タグ KyotenIro と Attribute の Kyoten を付ける（#351。伊賀1 の景色の道具の拠点の布と
+--   同じ印。出撃している間、KyotenService が拠点の今の所属の軍の色に塗る）
+-- - mon を持つ部品には、紋の面（Decal。名前は Kamon.MEN、Color3 は Kamon.IRO。伊賀1 の景色の道具の紋の板と同じ作り）を、
+--   面ごとに 1 つ付ける（#351）。mon.kamon（クラン）があれば、紋の表（Kamon.luau）の画像を貼る（替えない紋。画像の ID が
+--   空なら空の面）。無ければ空の面で組み、KyotenService が色と同じ見回りで、今の所属の軍の紋を貼る
+local Kamon = require("./Kamon")
+local Mejirushi = require("./Mejirushi")
 local ShiroHonoo = require("./ShiroHonoo")
 local ShiroHyo = require("./ShiroHyo")
 
@@ -24,7 +31,8 @@ local Iga2ShinShiroKumitate = {}
 -- Roblox の型と Instance（サーバーはグローバルを、道具の Lune の検査は @lune/roblox を渡す）
 export type Api = ShiroHonoo.Api
 
--- 組んだ物の数。buhin は Part、matomari は Model、akari は PointLight、honoo は炎、kemuri は煙、tooku は Persistent の Model
+-- 組んだ物の数。buhin は Part、matomari は Model、akari は PointLight、honoo は炎、kemuri は煙、tooku は Persistent の Model、
+-- iro は拠点の所属で塗り替える印を付けた Part、mon は紋の面（Decal）
 export type Naiyo = {
 	buhin: number,
 	matomari: number,
@@ -32,6 +40,8 @@ export type Naiyo = {
 	honoo: number,
 	kemuri: number,
 	tooku: number,
+	iro: number,
+	mon: number,
 }
 
 local function rgb(api: Api, color: { number }): any
@@ -49,7 +59,7 @@ function Iga2ShinShiroKumitate.kumu(
 	ue: number,
 	cz: number
 ): (any, Naiyo)
-	local naiyo: Naiyo = { buhin = 0, matomari = 0, akari = 0, honoo = 0, kemuri = 0, tooku = 0 }
+	local naiyo: Naiyo = { buhin = 0, matomari = 0, akari = 0, honoo = 0, kemuri = 0, tooku = 0, iro = 0, mon = 0 }
 	local folder = api.Instance.new("Folder")
 	folder.Name = hyo.FOLDER
 	local groups: { [string]: any } = {}
@@ -115,6 +125,23 @@ function Iga2ShinShiroKumitate.kumu(
 				ShiroHonoo.AKARI_BRIGHTNESS,
 				ShiroHonoo.AKARI_IRO
 			)
+		end
+		if buhin.kyotenIro then
+			naiyo.iro += 1
+			part:AddTag(Mejirushi.KYOTEN_IRO)
+			part:SetAttribute(Mejirushi.KYOTEN_IRO_KYOTEN, buhin.kyotenIro)
+		end
+		local mon = buhin.mon
+		if mon then
+			for _, men in mon.men do
+				naiyo.mon += 1
+				local kamon = api.Instance.new("Decal")
+				kamon.Name = Kamon.MEN
+				kamon.Face = (api.Enum.NormalId :: any)[men]
+				kamon.Texture = Kamon.gazoOf(mon.kamon)
+				kamon.Color3 = rgb(api, Kamon.IRO)
+				kamon.Parent = part
+			end
 		end
 		part.Parent = group
 		naiyo.buhin += 1

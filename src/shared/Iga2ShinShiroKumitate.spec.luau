@@ -7,6 +7,7 @@
 local Haichi = require("./Haichi")
 local Iga2ShinShiro = require("./Iga2ShinShiro")
 local Iga2ShinShiroKumitate = require("./Iga2ShinShiroKumitate")
+local Kamon = require("./Kamon")
 local ShiroHyo = require("./ShiroHyo")
 local Stages = require("./Stages")
 local roblox = require("@lune/roblox")
@@ -101,7 +102,17 @@ test(
 		expect(folder:GetAttribute("Kazu")).toBe(#list)
 		expect(folder:GetAttribute("Akari")).toBe(5)
 		expect(folder:GetAttribute("Honoo")).toBe(4)
-		expect(naiyo).toEqual({ buhin = #list, matomari = 5, akari = 5, honoo = 4, kemuri = 1, tooku = 1 })
+		-- 所属で塗り替える印と紋の面（#351）は、欄を持つ部品だけ（この並びには無い）
+		expect(naiyo).toEqual({
+			buhin = #list,
+			matomari = 5,
+			akari = 5,
+			honoo = 4,
+			kemuri = 1,
+			tooku = 1,
+			iro = 0,
+			mon = 0,
+		})
 		expect(#folder:GetChildren()).toBe(5)
 		local parts = 0
 		for _, model in folder:GetChildren() do
@@ -312,7 +323,21 @@ test(
 		expect(folder:GetAttribute("Kazu")).toBe(3058)
 		expect(folder:GetAttribute("Akari")).toBe(65)
 		expect(folder:GetAttribute("Honoo")).toBe(51)
-		expect(naiyo).toEqual({ buhin = 3058, matomari = 192, akari = 65, honoo = 51, kemuri = 12, tooku = 1 })
+		-- 伊賀2 の城に、所属で塗り替える印と紋の面は無い（#351 の欄を足しても同じ組み上がり）
+		expect(naiyo).toEqual({
+			buhin = 3058,
+			matomari = 192,
+			akari = 65,
+			honoo = 51,
+			kemuri = 12,
+			tooku = 1,
+			iro = 0,
+			mon = 0,
+		})
+		for _, d in folder:GetDescendants() do
+			expect(d:IsA("Decal")).toBe(false)
+			expect(d:IsA("BasePart") and d:HasTag("KyotenIro")).toBe(false)
+		end
 		local yoyaku = yoyakuOf(folder)
 		expect(yoyaku.kazu).toBe(3058)
 		expect(yoyaku.matomari).toBe(192)
@@ -350,6 +375,75 @@ test(
 		for _, source in { server, dogu } do
 			expect(string.find(source, 'Instance.new("Fire")', 1, true)).toBe(nil)
 			expect(string.find(source, 'Instance.new("Smoke")', 1, true)).toBe(nil)
+		end
+	end
+)
+
+test(
+	"kyotenIro の部品にタグ KyotenIro と Attribute の Kyoten（拠点 ID）、mon の部品に面ごとの紋の Decal（名前 Kamon）を付ける。クランを書いた面は紋の表の画像、書かない面は空（サーバーが貼る）。#351",
+	function()
+		local jin: { Iga2ShinShiro.Buhin } = {
+			-- 所属で替える布（色だけ。伊賀1 の拠点の布と同じ）
+			buhin("JinA", "Maku", { material = "Fabric", kyotenIro = "KyotenA" }),
+			-- 所属で替える紋の板（見えない板の表と裏に、空の面）
+			buhin("JinA", "MakuMon", {
+				sx = 5,
+				sy = 5,
+				sz = 0.5,
+				transparency = 1,
+				kyotenIro = "KyotenA",
+				mon = { men = { "Front", "Back" } },
+			}),
+			-- 替えない紋（本陣。印なし）
+			buhin(
+				"JinB",
+				"MakuMon",
+				{ sx = 5, sy = 5, sz = 0.5, transparency = 1, mon = { men = { "Back" }, kamon = "Iga" } }
+			),
+			-- 表に無いクラン（画像の ID が空のクランと同じ）は空の面
+			buhin("JinB", "MakuMon2", { transparency = 1, mon = { men = { "Front" }, kamon = "Nanashi" } }),
+			buhin("JinB", "Sao", { shape = "Cylinder", roll = 90 }),
+		}
+		local folder, naiyo = Iga2ShinShiroKumitate.kumu(api, Iga2ShinShiro, jin, 0, 0, 0)
+		expect({ naiyo.buhin, naiyo.iro, naiyo.mon }).toEqual({ 5, 2, 4 })
+		local a = folder:FindFirstChild("JinA") :: any
+		local b = folder:FindFirstChild("JinB") :: any
+		local maku = a:FindFirstChild("Maku")
+		expect(maku:HasTag("KyotenIro")).toBe(true)
+		expect(maku:GetAttribute("Kyoten")).toBe("KyotenA")
+		expect(#maku:GetChildren()).toBe(0)
+		local ita = a:FindFirstChild("MakuMon")
+		expect(ita:HasTag("KyotenIro")).toBe(true)
+		expect(ita:GetAttribute("Kyoten")).toBe("KyotenA")
+		expect(ita.Transparency).toBe(1)
+		expect(ita.CastShadow).toBe(false)
+		local men: { [string]: boolean } = {}
+		for _, d in ita:GetChildren() do
+			expect(d.ClassName).toBe("Decal")
+			expect(d.Name).toBe(Kamon.MEN)
+			expect(d.Texture).toBe("")
+			local c = d.Color3
+			expect({ math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255) }).toEqual(Kamon.IRO)
+			men[d.Face.Name] = true
+		end
+		expect(#ita:GetChildren()).toBe(2)
+		expect(men.Front and men.Back).toBe(true)
+		local kotei = b:FindFirstChild("MakuMon")
+		expect(kotei:HasTag("KyotenIro")).toBe(false)
+		expect(kotei:GetAttribute("Kyoten")).toBe(nil)
+		expect(#kotei:GetChildren()).toBe(1)
+		expect(kotei:FindFirstChild(Kamon.MEN).Texture).toBe(Kamon.GAZO.Iga)
+		expect(kotei:FindFirstChild(Kamon.MEN).Face).toBe(roblox.Enum.NormalId.Back)
+		expect(b:FindFirstChild("MakuMon2"):FindFirstChild(Kamon.MEN).Texture).toBe("")
+		local sao = b:FindFirstChild("Sao")
+		expect(sao:HasTag("KyotenIro")).toBe(false)
+		expect(#sao:GetChildren()).toBe(0)
+		-- どれも見た目だけ
+		for _, d in folder:GetDescendants() do
+			if d:IsA("BasePart") then
+				expect(d.CanCollide or d.CanTouch or d.CanQuery).toBe(false)
+				expect(d.Anchored).toBe(true)
+			end
 		end
 	end
 )
