@@ -36,6 +36,8 @@ RIG_OF = {
     "Konga": "konga",
     "Izuna": "izuna",
 }
+# 脚の骨を縮めた体（#326。Skill meshy-character の ashi_mijikaku.py の値）。GLB は縮める前のままなので、解く前に同じ値で骨を縮める
+ASHI = {"Oto": 0.70, "Oen": 0.75, "Uka": 0.73}
 ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 KIZAMI = 1900
 
@@ -1364,7 +1366,7 @@ def fmt(v):
 
 
 def solve(name):
-    rig = Rig(os.path.join(CHARA, RIG_OF[name], "rig.rigged_character_glb.glb"))
+    rig = Rig(os.path.join(CHARA, RIG_OF[name], "rig.rigged_character_glb.glb"), ASHI.get(name, 1.0))
     hito = Hito(rig)
     clips = HITO[name](hito)
     baked = {}
@@ -1401,7 +1403,7 @@ def main():
     if args and args[0] == "te":
         # 手の向きの確かめ: te <人物> <動き> <秒>...。右手と左手の、指の向きと掌の向く向き（o 外・u 上・f 前。回る前の体の軸）
         name, mei = args[1], args[2]
-        rig = Rig(os.path.join(CHARA, RIG_OF[name], "rig.rigged_character_glb.glb"))
+        rig = Rig(os.path.join(CHARA, RIG_OF[name], "rig.rigged_character_glb.glb"), ASHI.get(name, 1.0))
         hito = Hito(rig)
         clip = [c for c in HITO[name](hito) if c.name == mei][0]
         curves = clip.curves()

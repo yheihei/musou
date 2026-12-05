@@ -140,7 +140,8 @@ def load_glb_json(path):
 
 
 class Rig:
-    def __init__(self, path):
+    def __init__(self, path, ashi=1.0):
+        """ashi は脚の骨（腿とすね）の倍率。FBX を ashi_mijikaku.py で縮めた体は、同じ値を渡して同じ骨にする（GLB は縮める前のまま）。"""
         js = load_glb_json(path)
         nodes = js["nodes"]
         self.bones = {}
@@ -166,6 +167,19 @@ class Rig:
 
         root = [i for i in joints if parent_of.get(i) not in joints][0]
         walk(root)
+        if ashi != 1.0:
+            # 膝と足首を親から ashi 倍の所へ寄せ、足の裏が地面のままになるように根を下げる（ashi_mijikaku.py と同じ骨になる）
+            agaru = []
+            for side in ("Left", "Right"):
+                hiza, kubi = self.bones[f"{side}Leg"], self.bones[f"{side}Foot"]
+                up_r = self._rest_rot_of(f"{side}UpLeg")
+                leg_r = qmul(up_r, hiza["r"])
+                d = add(qrot(up_r, hiza["t"]), qrot(leg_r, kubi["t"]))
+                agaru.append(-(1.0 - ashi) * d[1])
+                hiza["t"] = mul(hiza["t"], ashi)
+                kubi["t"] = mul(kubi["t"], ashi)
+            ne = self.bones[self.order[0]]
+            ne["t"] = (ne["t"][0], ne["t"][1] - sum(agaru) / len(agaru), ne["t"][2])
         # 休息の姿勢の世界の位置と回転
         self.rest_pos, self.rest_rot = {}, {}
         for name in self.order:
@@ -194,6 +208,10 @@ class Rig:
             q = self.rest_rot[f"{side}Hand"]
             local = qrot(qconj(q), (0.0, 0.0, 1.0))
             self.thumb[side] = norm((local[0], 0.0, local[2]))
+
+    def _rest_rot_of(self, name):
+        b = self.bones[name]
+        return qmul(self._rest_rot_of(b["parent"]), b["r"]) if b["parent"] else b["r"]
 
     def rest_chain(self, name):
         return self.rest_pos[name], self.rest_rot[name]
