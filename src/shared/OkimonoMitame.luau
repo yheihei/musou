@@ -15,6 +15,11 @@
 -- - 飛ぶ物（Tobu。石・火矢・矢）は、狙う先（サーバーの Attribute の Nerai1・Nerai2…）へ弧を描いて飛ぶ（tobuIchiOf）。
 --   狙う先は、表の欄 nerai の働き（Mon = 門を開ける働きの門、Yagura = 櫓を崩す働きの櫓）の場所（neraiOf。門や櫓の
 --   Instance は探さない）
+-- - 門の前まで進んで打つ種類（#312。種類の行の欄 susumu。今は衝車）は、一度きりの動きの前に、模型ごと狙う先（門）の手前
+--   まで進み（車輪の節が転がる・足もとに土煙）、止まってから節の一度きりの動き（丸太が 3 回打つ）をして、終わったら門の脇へ
+--   寄せて止まる。働いた後の止まった姿も寄せた所に描く（atoIchiOf）。秒は susumuJikokuOf が、置物から門までの距離と Config の
+--   SusumuHayasa・IchidoByo・YoseByo から決める。門が開くのは最後の一打の時（monAkeruMachiOf。サーバーの HeikiService が
+--   この秒だけ待ってから働きを起こす。兵器 ID では分けない）
 -- - 部品の数は、飛ぶ物を含めて 1 種 BUHIN_MAX まで（検査 OkimonoMitame.spec.luau が固定する）
 -- - 兵器 ID・ステージ ID の分岐は書かない。足すときは、種類の行（TEIGI）と形（KUMU）だけ
 
@@ -40,6 +45,9 @@ export type Fushi = {
 	ato: number,
 	-- 一度きりの動きの値の並び（{ 秒の割合 0〜1, 値 }。間は線でつなぐ）。省くと、一度きりの動きの間も ato
 	ichido: { { number } }?,
+	-- 車輪の半径（#312）。書くと、どの状態でも、模型が前へ転がった距離（スタッド）÷ この半径だけ回す（kamae・ato・ichido は
+	-- 見ない。進まない間は 0 度）
+	korogaru: number?,
 }
 
 export type Katachi = {
@@ -71,7 +79,38 @@ export type Tobu = {
 -- 土煙。toki は一度きりの動きの秒の割合（0〜1）、(x, y, z) は模型の局所、kazu は粒の数、okisa は粒の大きさ
 export type Kemuri = { toki: number, x: number, y: number, z: number, kazu: number, okisa: number }
 
-export type Ichido = { mae: string, ato: string, tobu: Tobu?, kemuri: { Kemuri } }
+-- 一度きりの動き。utsu は、狙う先（門）を打つ時（節の一度きりの動きの秒の割合。#312）。打つたびに門の扉が揺れて音が鳴り
+-- （oto は Sounds.luau の登録表の名前）、最後の一打で門が開く
+export type Ichido = {
+	mae: string,
+	ato: string,
+	tobu: Tobu?,
+	kemuri: { Kemuri },
+	utsu: { number }?,
+	oto: string?,
+}
+
+-- 門の前まで進んで打つ動き（#312）
+export type Susumu = {
+	-- 止まる所。狙う先（門の口の真ん中）から手前へこの距離（模型の足もとの真ん中まで）
+	temae: number,
+	-- 打ち終えた後に寄せる所。狙う先から手前へ yoseTemae、模型の右（+x）へ yoseYoko
+	yoseTemae: number,
+	yoseYoko: number,
+	-- 寄せる間に鼻を振る角度（度。下がりながら向きを変え、終わりは門を向く）
+	furu: number,
+	-- 進む間の足もとの土煙（kankaku スタッド進むごとに 1 回。kazu は粒の数、okisa は粒の大きさ）
+	kemuriKankaku: number,
+	kemuriKazu: number,
+	kemuriOkisa: number,
+	-- 打つたびに門の扉が揺れる幅（スタッド）と秒
+	yureHaba: number,
+	yureByo: number,
+}
+
+-- 進む動きの秒（一度きりの動きを始めた時から）。tomaru は門の前に止まる（打ち始める）、utsu は打つ、akeru は門が開く
+-- （最後の一打）、yoseru は寄せ始める、owari は寄せ終わる
+export type SusumuJikoku = { tomaru: number, utsu: { number }, akeru: number, yoseru: number, owari: number }
 
 export type Teigi = {
 	shurui: string,
@@ -80,6 +119,8 @@ export type Teigi = {
 	-- 狙う先を出す働き（省くと狙う先なし。向きは 0）
 	nerai: ("Mon" | "Yagura")?,
 	ichido: Ichido?,
+	-- 一度きりの動きの前に、狙う先（門）の前まで進む（#312）
+	susumu: Susumu?,
 }
 
 local OkimonoMitame = {}
@@ -92,6 +133,11 @@ OkimonoMitame.EGAKU_FOLDER = "OkimonoEgaku"
 OkimonoMitame.BUHIN_ATTRIBUTE = "Buhin"
 OkimonoMitame.UGOKU_ATTRIBUTE = "Ugoku"
 OkimonoMitame.ICHIDO_ATTRIBUTE = "Ichido"
+-- 兵器の頭上の帯（サーバーの錨の箱に付く BillboardGui。HeikiService）の名前。描き手が、模型が錨の箱から離れた時（門の前へ
+-- 進んだ衝車。#312）に、自分の画面でだけ模型の上へずらす
+OkimonoMitame.OBI = "Obi"
+-- 低い画質の設定と重い端末で、土煙の粒の数に掛ける割合（tsubuKazuOf）
+OkimonoMitame.HIKUI_TSUBU = 0.5
 -- 1 種の部品の数の上限（飛ぶ物を含む）と、残骸に残す部品の数の上限
 OkimonoMitame.BUHIN_MAX = 80
 OkimonoMitame.ZANGAI_MAX = 30
@@ -101,7 +147,7 @@ OkimonoMitame.ZANGAI_TAKASA = 5
 local KARADA = "Karada"
 OkimonoMitame.KARADA = KARADA
 -- 姿（種類の行の欄 sugata の値）。KAMAE は節を小さく動かし続ける姿、ATO は働いた後の止まった姿、ZANGAI は KAMAE の姿の
--- 部品を崩した残骸（zangaiOf）。ほかの値は、形を組む関数がそのまま受け取る
+-- 部品を崩した残骸（zangaiOf。形を組む関数には ZANGAI を渡す）。ほかの値は、形を組む関数がそのまま受け取る
 local KAMAE, ATO, ZANGAI = "Kamae", "Ato", "Zangai"
 
 local KI = { 120, 90, 60 }
@@ -236,15 +282,20 @@ end
 -- 形（種類ごと。sugata は姿。KAMAE は守っている間の姿、ATO は働いた後の姿）
 --------------------------------------------------------------------------------------------------------------------
 
--- 衝車。屋根つきの車に、丸太（節 Maruta。前後に滑る）を綱で吊る
-local function shosha(k: Kumi, _sugata: string): { [string]: Fushi }
+-- 衝車。屋根つきの車に、丸太（節 Maruta。前後に滑る）を綱で吊る。車輪（節 SharinMae・SharinUshiro。門の前へ進む間に転がる。
+-- #312）は、転がるのが見えるよう、外の面に鉄の桟を十字に付ける
+local SHARIN_HANKEI = 1.6
+local SHARIN_Z = 4
+local function shosha(k: Kumi, sugata: string): { [string]: Fushi }
 	for _, muki in { -1, 1 } do
 		hako(k, KARADA, "Dai", muki * 3.2, 1.6, 0, 0.8, 0.8, 13, KI, "Wood")
 		hako(k, KARADA, "Hari", muki * 3.2, 8.4, 0, 0.7, 0.7, 11, KI, "Wood")
 		-- 屋根（外の端を下げる）
 		D.oku(k, KARADA, "Yane", muki * 2, 9.9, 0, 4.8, 0.4, 12.4, KAWA, "Fabric", { roll = -muki * 30 })
 		for _, mae in { -1, 1 } do
-			maru(k, KARADA, "Sharin", muki * 4.1, 1.6, mae * 4, 0.8, 3.2, "X", KI_KOI, "Wood")
+			local group = if mae < 0 then "SharinMae" else "SharinUshiro"
+			local d = SHARIN_HANKEI * 2
+			maru(k, group, "Sharin", muki * 4.1, SHARIN_HANKEI, mae * SHARIN_Z, 0.8, d, "X", KI_KOI, "Wood")
 			hako(k, KARADA, "Hashira", muki * 3.2, 2.4, mae * 4.5, 0.7, 6, 0.7, KI, "Wood")
 		end
 	end
@@ -261,7 +312,33 @@ local function shosha(k: Kumi, _sugata: string): { [string]: Fushi }
 	for _, z in { -4.5, 3 } do
 		maru(k, "Maruta", "Taga", 0, 4.6, z, 0.5, 2, "Z", TETSU, "Metal")
 	end
+	-- 車輪の桟（縦と横の十字。車輪の外の面から少し出す）。残骸の元の並びには入れない（残骸の形と広がりを前のまま保つ。
+	-- 広がり hankeiOf は、城の見た目の表が置物の周りを空ける幅に使う）
+	for _, muki in if sugata == ZANGAI then {} else { -1, 1 } do
+		for _, mae in { -1, 1 } do
+			local group = if mae < 0 then "SharinMae" else "SharinUshiro"
+			local x, z = muki * 4.5, mae * SHARIN_Z
+			local nagasa = SHARIN_HANKEI * 2 - 0.3
+			D.oku(k, group, "San", x, SHARIN_HANKEI, z, 0.16, nagasa, 0.4, TETSU, "Metal")
+			D.oku(k, group, "San", x, SHARIN_HANKEI, z, 0.16, 0.4, nagasa, TETSU, "Metal")
+		end
+	end
+	local function sharin(mae: number): Fushi
+		return {
+			shurui = "MawasuX",
+			x = 0,
+			y = SHARIN_HANKEI,
+			z = mae * SHARIN_Z,
+			naka = 0,
+			haba = 0,
+			shuki = 1,
+			ato = 0,
+			korogaru = SHARIN_HANKEI,
+		}
+	end
 	return {
+		SharinMae = sharin(-1),
+		SharinUshiro = sharin(1),
 		-- 引いて（+）打つ（−）を 3 回
 		Maruta = {
 			shurui = "SuberuZ",
@@ -815,7 +892,11 @@ local WANA_ICHIDO: Ichido =
 	{ mae = "Kakatte", ato = "Hazure", kemuri = { { toki = 0, x = 0, y = 1.5, z = 0, kazu = 8, okisa = 2 } } }
 
 local TEIGI: { [string]: Teigi } = {
-	-- 衝車: 丸太が門を打つ（打つたびに前へ土煙）
+	-- 衝車: 門の前まで進み、丸太が門を打つ（打つたびに前へ土煙・門の扉が揺れる・低い打撃の音）。最後の一打で門が開く（#312）
+	-- - 止まる所は門の線から 16。扉の手前の面（門の線から厚み 4 の半分の 2）へ、打った丸太の頭の先（足もとの真ん中から
+	--   前へ 9.4 + 打つ 5 = 14.4）が届く
+	-- - 寄せる所は、門の線から 32・右へ 15（道の幅 40 の東の端。門の両脇の篝火は門の線から 15・左右 14 なので、その後ろ。
+	--   伊賀3 の大手門では堀の土橋（東西 ±26・門の線から 13〜39）の上。城の部品に当たらないことは Iga3Shiro.spec.luau）
 	Shosha = {
 		shurui = "Shosha",
 		sugata = HEIKI_SUGATA,
@@ -828,6 +909,19 @@ local TEIGI: { [string]: Teigi } = {
 				{ toki = 0.52, x = 0, y = 3, z = -10.5, kazu = 10, okisa = 3 },
 				{ toki = 0.77, x = 0, y = 3, z = -10.5, kazu = 14, okisa = 4 },
 			},
+			utsu = { 0.27, 0.52, 0.77 },
+			oto = "ZanbatoHit",
+		},
+		susumu = {
+			temae = 16,
+			yoseTemae = 32,
+			yoseYoko = 15,
+			furu = 24,
+			kemuriKankaku = 5,
+			kemuriKazu = 4,
+			kemuriOkisa = 1.6,
+			yureHaba = 0.7,
+			yureByo = 0.4,
 		},
 	},
 	-- 投石機: 石が弧を描いて櫓へ飛ぶ（櫓 1 つに 1 つ）
@@ -944,7 +1038,9 @@ function OkimonoMitame.katachiOf(shurui: unknown, jotai: unknown): Katachi?
 	local k = kumiOf()
 	local katachi: Katachi
 	if sugata == ZANGAI then
-		kumu(k, KAMAE)
+		-- 残骸の元の並び（守っている間の姿と同じ部品。形を組む関数は、ZANGAI を KAMAE と同じに扱い、残骸に入れない
+		-- 部品だけを省く）
+		kumu(k, ZANGAI)
 		katachi = { buhin = OkimonoMitame.zangaiOf(k.list), fushi = {}, ugoku = false, ugokuKazu = 0 }
 	else
 		local fushi = kumu(k, sugata)
@@ -996,9 +1092,19 @@ local NASHI: Config.OkimonoMitameUgoki = {
 	TobuByo = 0,
 	TobuTakasa = 0,
 	Okure = 0,
+	SusumuHayasa = 0,
+	YoseByo = 0,
 }
 function OkimonoMitame.ugokiOf(shurui: string, params: Config.OkimonoMitameSection?): Config.OkimonoMitameUgoki
 	return (params or Config.OkimonoMitame)[shurui] or NASHI
+end
+
+-- 土煙の粒の数。hikui（低い画質の設定か重い端末。描き手が Aura.hikuiKa で見る）なら HIKUI_TSUBU を掛けて切り上げる（1 つは出す）
+function OkimonoMitame.tsubuKazuOf(kazu: number, hikui: boolean): number
+	if not hikui then
+		return kazu
+	end
+	return math.max(math.ceil(kazu * OkimonoMitame.HIKUI_TSUBU), 1)
 end
 
 -- 描き手が見た状態の変わり目（mae → ato。初めて見た時の mae は nil）で、一度きりの動きを出すか
@@ -1008,14 +1114,20 @@ function OkimonoMitame.ichidoKa(teigi: Teigi, mae: unknown, ato: unknown): boole
 end
 
 -- 節の今の値。ugoku は守っている間の小さな動きを続けるか（Katachi.ugoku）、t は秒（描き手の時計）、wariai は一度きりの
--- 動きの秒の割合（0〜1。出していなければ nil）
+-- 動きの秒の割合（0〜1。出していなければ nil）、korogari は模型が前へ転がった距離（スタッド。車輪の節だけが見る。省くと 0）
 function OkimonoMitame.fushiAtai(
 	fushi: Fushi,
 	ugoki: Config.OkimonoMitameUgoki,
 	ugoku: boolean,
 	t: number,
-	wariai: number?
+	wariai: number?,
+	korogari: number?
 ): number
+	local hankei = fushi.korogaru
+	if hankei then
+		-- 前（−z）へ転がると、上の端が前へ動く向き（X 軸まわりに負）
+		return if hankei > 0 then -math.deg((korogari or 0) / hankei) else 0
+	end
 	if wariai then
 		local narabi = fushi.ichido
 		if not narabi or #narabi == 0 then
@@ -1052,8 +1164,107 @@ function OkimonoMitame.tobuByoOf(ugoki: Config.OkimonoMitameUgoki, bango: number
 	return hajime, hajime + ugoki.TobuByo
 end
 
--- 一度きりの動きの全部の長さ（秒。節の動きと、最後の飛ぶ物が着くまでの長いほう）
-function OkimonoMitame.ichidoByoOf(teigi: Teigi, ugoki: Config.OkimonoMitameUgoki): number
+--------------------------------------------------------------------------------------------------------------------
+-- 門の前まで進んで打つ動き（#312）
+--------------------------------------------------------------------------------------------------------------------
+
+-- 置物から狙う先まで kyori スタッドの時に、進む距離（止まる所まで。もう近ければ 0）
+local function susumuKyoriOf(susumu: Susumu, kyori: number): number
+	return math.max(kyori - susumu.temae, 0)
+end
+
+-- なめらかな出だしと止まり（0〜1 → 0〜1）
+local function nameraka(p: number): number
+	local q = math.clamp(p, 0, 1)
+	return q * q * (3 - 2 * q)
+end
+
+-- 進む動きの秒（一度きりの動きを始めた時から。見た目を替えるまでの待ち Okure は含めない）。kyori は置物から狙う先（門の口の
+-- 真ん中）までの水平の距離。進む秒 = 止まる所までの距離 ÷ SusumuHayasa、打つ秒 = 止まった時 + 欄 utsu × IchidoByo、門が開く秒 =
+-- 最後の一打、寄せ始め = 止まった時 + IchidoByo、寄せ終わり = 寄せ始め + YoseByo。進む動きの無い種類は nil
+function OkimonoMitame.susumuJikokuOf(teigi: Teigi, ugoki: Config.OkimonoMitameUgoki, kyori: number): SusumuJikoku?
+	local susumu = teigi.susumu
+	if not susumu then
+		return nil
+	end
+	local tomaru = if ugoki.SusumuHayasa > 0 then susumuKyoriOf(susumu, kyori) / ugoki.SusumuHayasa else 0
+	local utsu: { number } = {}
+	for _, toki in if teigi.ichido then teigi.ichido.utsu or {} else {} do
+		table.insert(utsu, tomaru + toki * ugoki.IchidoByo)
+	end
+	local yoseru = tomaru + ugoki.IchidoByo
+	return {
+		tomaru = tomaru,
+		utsu = utsu,
+		-- 打つ時の無い行は、打つ動きの終わり
+		akeru = utsu[#utsu] or yoseru,
+		yoseru = yoseru,
+		owari = yoseru + ugoki.YoseByo,
+	}
+end
+
+-- 見た目の種類 shurui の兵器が働いてから、門を開けるまでサーバーが待つ秒（状態の変わり目から。見た目を替えるまでの待ち
+-- Okure + 最後の一打まで。#312）。進む動きの無い種類・表に無い種類は 0（今までどおり、働いた時に開ける）
+function OkimonoMitame.monAkeruMachiOf(shurui: unknown, kyori: number, params: Config.OkimonoMitameSection?): number
+	local teigi = OkimonoMitame.get(shurui)
+	if not teigi then
+		return 0
+	end
+	local ugoki = OkimonoMitame.ugokiOf(teigi.shurui, params)
+	local jikoku = OkimonoMitame.susumuJikokuOf(teigi, ugoki, kyori)
+	return if jikoku then ugoki.Okure + jikoku.akeru else 0
+end
+
+-- 進む動きの t 秒目（一度きりの動きを始めた時から）の模型の場所。初めの場所・向きの局所で、前（狙う先の方）へ mae、右へ
+-- yoko スタッド、向きのずれ muki（度。左へ回るのが +）と、車輪が前へ転がった距離 korogari（下がると減る）。進む動きの無い
+-- 種類は全部 0
+function OkimonoMitame.susumuIchiOf(
+	teigi: Teigi,
+	ugoki: Config.OkimonoMitameUgoki,
+	kyori: number,
+	t: number
+): (number, number, number, number)
+	local susumu = teigi.susumu
+	local jikoku = OkimonoMitame.susumuJikokuOf(teigi, ugoki, kyori)
+	if not susumu or not jikoku then
+		return 0, 0, 0, 0
+	end
+	local susumuKyori = susumuKyoriOf(susumu, kyori)
+	if t < jikoku.tomaru then
+		local mae = susumuKyori * nameraka(if jikoku.tomaru > 0 then t / jikoku.tomaru else 1)
+		return mae, 0, 0, mae
+	elseif t < jikoku.yoseru then
+		return susumuKyori, 0, 0, susumuKyori
+	end
+	-- 寄せる: 止まった所から、寄せる所（門の線から yoseTemae・右へ yoseYoko）へ、下がりながら鼻を振って戻す
+	local nagasa = jikoku.owari - jikoku.yoseru
+	local p = if nagasa > 0 then math.clamp((t - jikoku.yoseru) / nagasa, 0, 1) else 1
+	local q = nameraka(p)
+	local sagaru = kyori - susumu.yoseTemae - susumuKyori
+	local michi = math.sqrt(sagaru * sagaru + susumu.yoseYoko * susumu.yoseYoko)
+	local furu = susumu.furu * math.sin(math.pi * p) * (if susumu.yoseYoko >= 0 then 1 else -1)
+	return susumuKyori + sagaru * q, susumu.yoseYoko * q, furu, susumuKyori - michi * q
+end
+
+-- 状態 jotai の止まった姿を描く所（初めの場所・向きの局所で、前へ mae、右へ yoko）。進む種類の働いた後（一度きりの動きの
+-- 後の状態）は寄せた所、ほかは置いた所（0, 0）。途中参加の画面と、動きの終わりが同じ所になる
+function OkimonoMitame.atoIchiOf(shurui: unknown, jotai: unknown, kyori: number): (number, number)
+	local teigi = OkimonoMitame.get(shurui)
+	local susumu = if teigi then teigi.susumu else nil
+	local ichido = if teigi then teigi.ichido else nil
+	if not susumu or not ichido or jotai ~= ichido.ato then
+		return 0, 0
+	end
+	return kyori - susumu.yoseTemae, susumu.yoseYoko
+end
+
+-- 一度きりの動きの全部の長さ（秒。節の動きと、最後の飛ぶ物が着くまでの長いほう）。門の前まで進む種類（欄 susumu）は、
+-- 進む・打つ・寄せるの全部（kyori は置物から狙う先までの水平の距離。susumuJikokuOf）
+function OkimonoMitame.ichidoByoOf(teigi: Teigi, ugoki: Config.OkimonoMitameUgoki, kyori: number?): number
+	local jikoku = OkimonoMitame.susumuJikokuOf(teigi, ugoki, kyori or 0)
+	if jikoku then
+		return jikoku.owari
+	end
 	local ichido = teigi.ichido
 	local tobu = if ichido then ichido.tobu else nil
 	if not tobu then
@@ -1099,7 +1310,8 @@ end
 -- 働きの並び hataraki（兵器の表の欄。Heiki.Hataraki と同じ形のうち使う分）から、種類 shurui の狙う先（表の欄 nerai の働きの
 -- 門・櫓の場所。monOf・yaguraOf は ID から場所を引く。置物と同じ座標系）を並べて返す。狙う先の無い種類・引けない ID は並べない
 export type Hataraki = { shurui: string, mon: string?, yagura: { string }? }
-export type Ten = { x: number, z: number }
+-- 狙う先。mon は門を狙う時の門 ID（描き手が、打つたびにその門の扉を揺らす。#312）
+export type Ten = { x: number, z: number, mon: string? }
 function OkimonoMitame.neraiOf(
 	shurui: unknown,
 	hataraki: { Hataraki },
@@ -1115,7 +1327,7 @@ function OkimonoMitame.neraiOf(
 		if teigi.nerai == "Mon" and item.shurui == "MonAkeru" and item.mon then
 			local ten = monOf(item.mon)
 			if ten then
-				table.insert(result, { x = ten.x, z = ten.z })
+				table.insert(result, { x = ten.x, z = ten.z, mon = item.mon })
 			end
 		elseif teigi.nerai == "Yagura" and item.shurui == "YaguraKuzusu" then
 			for _, id in item.yagura or {} do

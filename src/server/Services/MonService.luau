@@ -52,8 +52,8 @@ local StageService = require(script.Parent.StageService)
 
 local MonService = {}
 
--- 壁と扉を置くフォルダー（Workspace の下）
-MonService.FOLDER = "Mon"
+-- 壁と扉を置くフォルダー（Workspace の下。名前は Mon.luau）
+MonService.FOLDER = Mon.FOLDER
 -- 扉の開閉を書く Attribute
 MonService.AKI_ATTRIBUTE = "Aki"
 
@@ -284,7 +284,7 @@ local function build(stageId: string)
 			part:SetAttribute("Mon", ichi.id)
 			part:SetAttribute("Bango", index)
 		end
-		local tobira = newPart(`{ichi.id}Tobira`, Mon.tobiraOf(ichi), placed)
+		local tobira = newPart(Mon.tobiraNameOf(ichi.id), Mon.tobiraOf(ichi), placed)
 		tobira:SetAttribute("Mon", ichi.id)
 		local jotai: Jotai = {
 			ichi = ichi,

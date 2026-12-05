@@ -1364,3 +1364,75 @@ test(
 		expect(kusabi > 100).toBe(true)
 	end
 )
+
+test(
+	"門の前まで進んで打つ兵器（#312。衝車）の通り道・打つ所・寄せる所に、平たい物のほかの城の部品がかからず、寄せた所は道の幅の内",
+	function()
+		-- 模型の足もとの箱（局所。右へ ±4.6、前へ 9.5 = 丸太の頭の先、後ろへ 6.6）と、見る高さ（屋根の棟と旗まで）
+		local HABA, MAE, USHIRO, TAKASA = 4.6, 9.5, 6.6, 15
+		local hikui: { Iga3Shiro.Buhin } = {}
+		for _, buhin in list do
+			if not hiratai(buhin) and shita(buhin) < TAKASA then
+				table.insert(hikui, buhin)
+			end
+		end
+		local mon: { [string]: Haichi.MonIchi } = {}
+		for _, ichi in mejirushi.mon :: { Haichi.MonIchi } do
+			mon[ichi.id] = ichi
+		end
+		local mita = 0
+		for _, heiki in Heiki.listOf(STAGE) do
+			local teigi = OkimonoMitame.get(heiki.mitame) :: OkimonoMitame.Teigi
+			local susumu = teigi.susumu
+			if susumu then
+				mita += 1
+				-- 狙う先は、働きの門（兵器の ID では決めない）
+				local saki: Haichi.MonIchi? = nil
+				for _, hataraki in heiki.hataraki do
+					if hataraki.shurui == "MonAkeru" then
+						saki = mon[hataraki.mon :: string]
+					end
+				end
+				assert(saki, `兵器 {heiki.id} に門を開ける働きが無い`)
+				local dx, dz = saki.x - heiki.x, saki.z - heiki.z
+				local kyori = math.sqrt(dx * dx + dz * dz)
+				-- 前（門の方）と右の向き
+				local fx, fz = dx / kyori, dz / kyori
+				local rx, rz = -fz, fx
+				local ugoki = OkimonoMitame.ugokiOf(heiki.mitame)
+				local jikoku = OkimonoMitame.susumuJikokuOf(teigi, ugoki, kyori) :: OkimonoMitame.SusumuJikoku
+				-- 止まる所は置いた所より門に近く（進む）、打った丸太の頭の先は扉の手前の面（門の線から厚みの半分）に届く
+				expect(kyori > susumu.temae).toBe(true)
+				expect(susumu.temae - (MAE - 0.1) - 5 <= Config.Mon.Atsusa / 2 + 0.5).toBe(true)
+				local t = 0
+				while t <= jikoku.owari + 0.1 do
+					local mae, yoko, muki = OkimonoMitame.susumuIchiOf(teigi, ugoki, kyori, t)
+					local cx, cz = heiki.x + fx * mae + rx * yoko, heiki.z + fz * mae + rz * yoko
+					local c, sn = math.cos(math.rad(muki)), math.sin(math.rad(muki))
+					-- 左へ muki 度回した前と右
+					local f2x, f2z = fx * c - rx * sn, fz * c - rz * sn
+					local r2x, r2z = rx * c + fx * sn, rz * c + fz * sn
+					for yokoZure = -HABA, HABA, 1.15 do
+						for maeZure = -USHIRO, MAE, 1.15 do
+							local x, z = cx + r2x * yokoZure + f2x * maeZure, cz + r2z * yokoZure + f2z * maeZure
+							for _, buhin in hikui do
+								if kasanaru(buhin, x, x, z, z) then
+									error(
+										`兵器 {heiki.id} の {t} 秒目の模型が、城の部品 {buhin.group}/{buhin.name} にかかる`
+									)
+								end
+							end
+						end
+					end
+					t += 0.1
+				end
+				-- 寄せた所は、門の口（道の幅）の内で、門の線から止まる所より遠い
+				local mae, yoko = OkimonoMitame.atoIchiOf(heiki.mitame, "Hataraita", kyori)
+				local ax, az = heiki.x + fx * mae + rx * yoko, heiki.z + fz * mae + rz * yoko
+				expect(math.abs(ax - saki.x) + HABA < saki.haba / 2).toBe(true)
+				expect(math.abs(az - saki.z) > susumu.temae).toBe(true)
+			end
+		end
+		expect(mita >= 1).toBe(true)
+	end
+)

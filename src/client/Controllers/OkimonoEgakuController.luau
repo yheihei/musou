@@ -13,7 +13,14 @@
 --   だけを書く。動かす物が無い間（置物が無いステージ・働いた後・壊れている間）は Heartbeat をつながない
 -- - 一度きりの動きは、Jotai の変わり目（OkimonoMitame.ichidoKa。守っている → 働いた）を見た時だけ出す。初めから働いた後の
 --   置物（途中参加・描き手が後から起きた時）は、働き終えた静かな姿だけ
--- - 粒は組み込みの絵（煙）と Fire・PointLight だけ。画像・音は足さない
+-- - 門の前まで進んで打つ種類（#312。形の表の欄 susumu。今は衝車）は、一度きりの動きの始めに、模型ごと狙う先（門。Attribute の
+--   Nerai1）の手前まで進み（車輪の節が転がる・足もとに土煙）、止まってから丸太で打ち、終わったら門の脇へ寄せる。秒と場所は
+--   OkimonoMitame.susumuJikokuOf・susumuIchiOf（サーバーが門を開ける待ちと同じ計算）。打つたびに、門の扉（workspace.Mon の
+--   <Attribute の NeraiMon1>Tobira）を自分の画面でだけ揺らして元の CFrame へ戻し、登録済みの音（表の欄 oto）を鳴らす。
+--   働いた後の止まった姿（途中参加の画面も）は、寄せた所に描く（OkimonoMitame.atoIchiOf）。サーバーの錨の箱は動かないので、
+--   頭上の帯（錨の箱の BillboardGui）は、自分の画面でだけ模型の上へずらす
+-- - 粒は組み込みの絵（煙）と Fire・PointLight だけ。画像は足さない。音は Sounds.luau の登録表にある音だけ。土煙の粒は、低い
+--   画質の設定と重い端末で減らす（オーラと同じ見方 Aura.hikuiKa。OkimonoMitame.tsubuKazuOf）
 -- - 確かめる用に、workspace.OkimonoEgaku の Attribute に、足した部品の数（Buhin）・そのうち動かす部品の数（Ugoku）・一度きりの
 --   動きを出した回数（Ichido）を書く。置物ごとの Model にも Mitame・Jotai・Buhin・Ugoku を書く
 
@@ -21,8 +28,12 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Aura = require(ReplicatedStorage.Shared.Aura)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Mon = require(ReplicatedStorage.Shared.Mon)
 local OkimonoMitame = require(ReplicatedStorage.Shared.OkimonoMitame)
+local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local Ui = require(script.Parent.Parent.Ui)
 
 local OkimonoEgakuController = {}
 
@@ -31,6 +42,18 @@ local KEMURI_IRO = Color3.fromRGB(150, 138, 120)
 
 type Ugoku = { part: BasePart, fushi: OkimonoMitame.Fushi, moto: CFrame }
 type Tobu = { part: BasePart, hajime: number, owari: number, kara: Vector3, saki: Vector3 }
+-- 門の前まで進んで打つ動き（#312）
+type Susumu = {
+	teigi: OkimonoMitame.Susumu,
+	shurui: OkimonoMitame.Teigi,
+	jikoku: OkimonoMitame.SusumuJikoku,
+	-- 置物から狙う先までの水平の距離と、置いた場所・向き
+	kyori: number,
+	moto: CFrame,
+	-- 打った数と、最後に足もとの土煙を出した時の進んだ距離
+	utsuDashita: number,
+	kemuriMae: number,
+}
 type Ichido = {
 	-- 始めた時刻（os.clock）と、全部の長さ（秒）
 	at: number,
@@ -40,7 +63,10 @@ type Ichido = {
 	tobuDashita: number,
 	kemuriDashita: number,
 	tobu: { Tobu },
+	susumu: Susumu?,
 }
+-- 門の扉の揺れ（自分の画面でだけ）。moto は揺らす前の CFrame、muki は押す向き、at は始めた時刻
+type Yure = { moto: CFrame, muki: Vector3, at: number, haba: number, byo: number }
 type Okimono = {
 	model: Model,
 	-- 最後に見た状態（変わり目の判断）と、今描いている状態
@@ -55,10 +81,14 @@ type Okimono = {
 	-- 見た目を替えるのを待っている状態と、替える時刻（Config の Okure）
 	machi: string?,
 	machiAt: number,
+	-- 模型が前へ転がった距離（車輪の節が見る）と、頭上の帯の元のずれ（初めて動かす時に覚える）
+	korogari: number,
+	obi: Vector3?,
 	conns: { RBXScriptConnection },
 }
 
 local okimonoOf: { [Model]: Okimono } = {}
+local yureOf: { [BasePart]: Yure } = {}
 local folder: Folder? = nil
 local ichidoKaisu = 0
 local heartbeat: RBXScriptConnection? = nil
@@ -91,6 +121,9 @@ local function kazoeru()
 		if okimono.ichido or okimono.machi or (katachi and katachi.ugoku and #okimono.ugoku > 0) then
 			iru = true
 		end
+	end
+	if next(yureOf) then
+		iru = true
 	end
 	local oya = folderOf()
 	oya:SetAttribute(OkimonoMitame.BUHIN_ATTRIBUTE, buhin)
@@ -169,8 +202,17 @@ local function fushiOf(fushi: OkimonoMitame.Fushi, atai: number, moto: CFrame): 
 	return jiku * mawasu * jiku:Inverse() * moto
 end
 
--- 土煙を 1 回だけ散らす（部品を親に付けて 1 コマ待ってから Emit）
-local function kemuriWoDasu(ichi: Vector3, kazu: number, okisa: number)
+-- 粒を少ないほうの数にするか（重い端末か、画質の設定が低い。オーラと同じ見方 Aura.hikuiKa）
+local function hikuiKa(): boolean
+	local ok, gashitsu = pcall(function(): number
+		return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
+	end)
+	return Aura.hikuiKa(Ui.isOmoiTanmatsu(), if ok then gashitsu else 0)
+end
+
+-- 土煙を 1 回だけ散らす（部品を親に付けて 1 コマ待ってから Emit）。粒の数は、低い画質の設定と重い端末で減らす
+local function kemuriWoDasu(ichi: Vector3, motoKazu: number, okisa: number)
+	local kazu = OkimonoMitame.tsubuKazuOf(motoKazu, hikuiKa())
 	local moto = Instance.new("Part")
 	moto.Name = "Kemuri"
 	moto.Anchored = true
@@ -224,6 +266,7 @@ local function kesu(okimono: Okimono)
 	okimono.egaita = nil
 	table.clear(okimono.ugoku)
 	okimono.buhinKazu = 0
+	okimono.korogari = 0
 end
 
 -- 置物の場所と向き。サーバーの Attribute（Ichi・Muki）から。Ichi が無ければ錨の箱の底から
@@ -240,6 +283,16 @@ local function baseOf(model: Model): CFrame?
 	return CFrame.new(ichi :: Vector3) * CFrame.Angles(0, math.rad(if type(muki) == "number" then muki else 0), 0)
 end
 
+-- 置物から 1 つ目の狙う先（Attribute の Nerai1）までの水平の距離（門の前まで進む動きの秒と場所を決める。サーバーの
+-- HeikiService と同じ測り方）。狙う先が無ければ 0
+local function neraiKyoriOf(model: Model): number
+	local ichi, saki = model:GetAttribute("Ichi"), model:GetAttribute("Nerai1")
+	if typeof(ichi) ~= "Vector3" or typeof(saki) ~= "Vector3" then
+		return 0
+	end
+	return Vector3.new(saki.X - ichi.X, 0, saki.Z - ichi.Z).Magnitude
+end
+
 -- 節を今の値へ動かす。wariai は一度きりの動きの秒の割合（出していなければ nil）
 local function ugokasu(okimono: Okimono, t: number, wariai: number?)
 	local katachi = okimono.katachi
@@ -248,9 +301,67 @@ local function ugokasu(okimono: Okimono, t: number, wariai: number?)
 	end
 	local ugoki = OkimonoMitame.ugokiOf(okimono.model:GetAttribute("Mitame") :: string)
 	for _, item in okimono.ugoku do
-		local atai = OkimonoMitame.fushiAtai(item.fushi, ugoki, katachi.ugoku, t, wariai)
+		local atai = OkimonoMitame.fushiAtai(item.fushi, ugoki, katachi.ugoku, t, wariai, okimono.korogari)
 		item.part.CFrame = okimono.base * fushiOf(item.fushi, atai, item.moto)
 	end
+end
+
+-- 頭上の帯（サーバーの錨の箱に付いた BillboardGui）を、自分の画面でだけ zure だけずらす（模型が錨の箱から離れた時に、帯を
+-- 模型の上に出す。サーバーはこのずれを書き換えない）。帯の無い置物（櫓・罠）は何もしない
+local function obiWoZurasu(okimono: Okimono, zure: Vector3)
+	local obi = okimono.model:FindFirstChild(OkimonoMitame.OBI)
+	if not obi or not obi:IsA("BillboardGui") then
+		return
+	end
+	local moto = okimono.obi or obi.StudsOffsetWorldSpace
+	okimono.obi = moto
+	obi.StudsOffsetWorldSpace = moto + zure
+end
+
+-- 模型ごと、置いた場所・向き moto の局所で、前へ mae・右へ yoko、向きのずれ muki（度）へ動かす
+local function zentaiWoUgokasu(okimono: Okimono, moto: CFrame, mae: number, yoko: number, muki: number)
+	local base = moto * CFrame.new(yoko, 0, -mae) * CFrame.Angles(0, math.rad(muki), 0)
+	if base == okimono.base then
+		return
+	end
+	okimono.base = base
+	local e = okimono.e
+	if e then
+		e:PivotTo(base)
+	end
+	obiWoZurasu(okimono, base.Position - moto.Position)
+end
+
+-- 門の扉を、向き muki へ haba スタッド押して揺らす（自分の画面でだけ。byo 秒で元の CFrame へ戻す）。門は、置物の Attribute の
+-- NeraiMon1（狙う先の門の ID）の扉。無ければ何もしない
+local function monWoYurasu(model: Model, muki: Vector3, haba: number, byo: number)
+	local id = model:GetAttribute("NeraiMon1")
+	local oya = workspace:FindFirstChild(Mon.FOLDER)
+	local tobira = if oya and type(id) == "string" then oya:FindFirstChild(Mon.tobiraNameOf(id)) else nil
+	if not tobira or not tobira:IsA("BasePart") then
+		return
+	end
+	local mae = yureOf[tobira]
+	yureOf[tobira] =
+		{ moto = if mae then mae.moto else tobira.CFrame, muki = muki, at = os.clock(), haba = haba, byo = byo }
+end
+
+-- 門の扉の揺れを進める。終わった扉は元の CFrame へ戻して外す。1 つでも終わったら true
+local function yureWoSusumeru(now: number): boolean
+	local owatta = false
+	for tobira, yure in yureOf do
+		local p = if yure.byo > 0 then (now - yure.at) / yure.byo else 1
+		if p >= 1 or not tobira.Parent then
+			tobira.CFrame = yure.moto
+			yureOf[tobira] = nil
+			owatta = true
+		else
+			-- 打たれて奥へ押され、揺れながら戻る
+			local zure = yure.haba * (1 - p) * (1 - p) * math.cos(p * math.pi * 6)
+			tobira.CFrame = yure.moto + yure.muki * zure
+		end
+	end
+	return owatta
 end
 
 -- 状態 jotai の姿を組む（前の姿は消す）。形の無い状態・場所の分からない置物は何も組まない
@@ -258,12 +369,16 @@ local function egaku(okimono: Okimono, jotai: string?)
 	kesu(okimono)
 	local model = okimono.model
 	local katachi = OkimonoMitame.katachiOf(model:GetAttribute("Mitame"), jotai)
-	local base = baseOf(model)
-	if not katachi or not base then
+	local oita = baseOf(model)
+	if not katachi or not oita then
 		return
 	end
+	-- 門の前まで進んで打つ種類の働いた後は、門の脇へ寄せた所（#312。ほかは置いた所のまま）
+	local mae, yoko = OkimonoMitame.atoIchiOf(model:GetAttribute("Mitame"), jotai, neraiKyoriOf(model))
+	local base = oita * CFrame.new(yoko, 0, -mae)
 	local e = Instance.new("Model")
 	e.Name = model.Name
+	e.WorldPivot = base
 	for _, buhin in katachi.buhin do
 		local part = buhinWoTsukuru(buhin.shape, Vector3.new(buhin.sx, buhin.sy, buhin.sz), buhin.color, buhin.material)
 		part.Name = buhin.name
@@ -299,6 +414,7 @@ local function egaku(okimono: Okimono, jotai: string?)
 	e:SetAttribute(OkimonoMitame.UGOKU_ATTRIBUTE, #okimono.ugoku)
 	-- 止まった姿（働いた後・壊れた後）の節の値を 1 度だけ書く
 	ugokasu(okimono, os.clock(), nil)
+	obiWoZurasu(okimono, base.Position - oita.Position)
 	e.Parent = folderOf()
 end
 
@@ -309,13 +425,32 @@ local function ichidoWoHajimeru(okimono: Okimono, teigi: OkimonoMitame.Teigi)
 		return
 	end
 	local ugoki = OkimonoMitame.ugokiOf(teigi.shurui)
+	local kyori = neraiKyoriOf(okimono.model)
+	-- 門の前まで進んで打つ種類は、置いた所から進み始める（姿は寄せた所に描いてあるので、置いた所へ戻す）
+	local susumu: Susumu? = nil
+	local teigiSusumu = teigi.susumu
+	local jikoku = OkimonoMitame.susumuJikokuOf(teigi, ugoki, kyori)
+	local oita = baseOf(okimono.model)
+	if teigiSusumu and jikoku and oita then
+		susumu = {
+			teigi = teigiSusumu,
+			shurui = teigi,
+			jikoku = jikoku,
+			kyori = kyori,
+			moto = oita,
+			utsuDashita = 0,
+			kemuriMae = 0,
+		}
+		zentaiWoUgokasu(okimono, oita, 0, 0, 0)
+	end
 	okimono.ichido = {
 		at = os.clock(),
-		nagasa = OkimonoMitame.ichidoByoOf(teigi, ugoki),
+		nagasa = OkimonoMitame.ichidoByoOf(teigi, ugoki, kyori),
 		teigi = ichido,
 		tobuDashita = 0,
 		kemuriDashita = 0,
 		tobu = {},
+		susumu = susumu,
 	}
 end
 
@@ -362,14 +497,41 @@ end
 
 -- 一度きりの動きを進める。終わったら false
 local function ichidoWoSusumeru(okimono: Okimono, ichido: Ichido, now: number): boolean
-	local t = now - ichido.at
+	local zentai = now - ichido.at
 	local shurui = okimono.model:GetAttribute("Mitame") :: string
 	local ugoki = OkimonoMitame.ugokiOf(shurui)
+	-- 門の前まで進んで打つ種類（#312）: 模型ごと動かし、節の一度きりの動き（下の t）は門の前に止まった時から数える
+	local susumu = ichido.susumu
+	if susumu then
+		local jikoku = susumu.jikoku
+		local mae, yoko, muki, korogari = OkimonoMitame.susumuIchiOf(susumu.shurui, ugoki, susumu.kyori, zentai)
+		okimono.korogari = korogari
+		zentaiWoUgokasu(okimono, susumu.moto, mae, yoko, muki)
+		-- 進む間の足もとの土煙（後ろの車輪のあたり）
+		if zentai < jikoku.tomaru and mae - susumu.kemuriMae >= susumu.teigi.kemuriKankaku then
+			susumu.kemuriMae = mae
+			kemuriWoDasu(
+				(okimono.base * CFrame.new(0, 0.6, 4)).Position,
+				susumu.teigi.kemuriKazu,
+				susumu.teigi.kemuriOkisa
+			)
+		end
+		-- 打つたびに、門の扉を揺らして音を鳴らす
+		while susumu.utsuDashita < #jikoku.utsu and zentai >= jikoku.utsu[susumu.utsuDashita + 1] do
+			susumu.utsuDashita += 1
+			monWoYurasu(okimono.model, susumu.moto.LookVector, susumu.teigi.yureHaba, susumu.teigi.yureByo)
+			local oto = ichido.teigi.oto
+			if oto then
+				SoundPlayer.playAt(oto, okimono.base.Position + Vector3.new(0, 4, 0))
+			end
+		end
+	end
+	local t = zentai - (if susumu then susumu.jikoku.tomaru else 0)
 	local wariai = if ugoki.IchidoByo > 0 then math.clamp(t / ugoki.IchidoByo, 0, 1) else 1
 	ugokasu(okimono, now, wariai)
 	-- 土煙
 	local kemuri = ichido.teigi.kemuri
-	while ichido.kemuriDashita < #kemuri and wariai >= kemuri[ichido.kemuriDashita + 1].toki do
+	while t >= 0 and ichido.kemuriDashita < #kemuri and wariai >= kemuri[ichido.kemuriDashita + 1].toki do
 		ichido.kemuriDashita += 1
 		local item = kemuri[ichido.kemuriDashita]
 		kemuriWoDasu((okimono.base * CFrame.new(item.x, item.y, item.z)).Position, item.kazu, item.okisa)
@@ -402,7 +564,8 @@ local function ichidoWoSusumeru(okimono: Okimono, ichido: Ichido, now: number): 
 			end
 			local kara = (okimono.base * CFrame.new(kx, ky, kz)).Position
 			part.CFrame = CFrame.new(kara)
-			part.Parent = okimono.e or folderOf()
+			-- 模型ごと動く種類の飛ぶ物は、模型の下に置かない（模型と一緒に動かさない）
+			part.Parent = if susumu then folderOf() else okimono.e or folderOf()
 			table.insert(ichido.tobu, { part = part, hajime = hajime, owari = owari, kara = kara, saki = saki })
 		end
 		-- 飛ぶ物を動かす（進む向きへ向ける）。着いたら消す
@@ -427,12 +590,12 @@ local function ichidoWoSusumeru(okimono: Okimono, ichido: Ichido, now: number): 
 			tobu.part.CFrame = if (tsugi - ichi).Magnitude > 0.001 then CFrame.lookAt(ichi, tsugi) else CFrame.new(ichi)
 		end
 	end
-	return t < ichido.nagasa or #ichido.tobu > 0
+	return zentai < ichido.nagasa or #ichido.tobu > 0
 end
 
 step = function(_dt: number)
 	local now = os.clock()
-	local owatta = false
+	local owatta = yureWoSusumeru(now)
 	for _, okimono in okimonoOf do
 		local machi = okimono.machi
 		if machi and now >= okimono.machiAt then
@@ -493,6 +656,8 @@ local function tsukeru(child: Instance)
 		ichido = nil,
 		machi = nil,
 		machiAt = 0,
+		korogari = 0,
+		obi = nil,
 		conns = {},
 	}
 	okimonoOf[child] = okimono

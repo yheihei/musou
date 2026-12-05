@@ -6,6 +6,7 @@ local Haichi = require("./Haichi")
 local Heiki = require("./Heiki")
 local Iga2ShinShiro = require("./Iga2ShinShiro")
 local OkimonoMitame = require("./OkimonoMitame")
+local Sounds = require("./Sounds")
 local Wana = require("./Wana")
 local testkit = require("@testkit")
 
@@ -118,7 +119,8 @@ test(
 		end
 		-- { 守っている, 働いた後, 壊れた, 守っている間に動かす, 働いた後に動かす（一度きりの動きの間）, 飛ぶ物 }
 		expect(kazu).toEqual({
-			Shosha = { 26, 26, 26, 5, 5, 0 },
+			-- 衝車は、車輪 4 つと桟 8 本（#312。転がる節）を動かす。残骸は桟を入れない（前のまま 26）
+			Shosha = { 34, 34, 26, 17, 17, 0 },
 			Tosekiki = { 24, 23, 24, 5, 4, 2 },
 			Hiyadai = { 39, 19, 28, 2, 2, 10 },
 			Seiro = { 55, 55, 30, 7, 7, 8 },
@@ -286,9 +288,10 @@ test(
 		local hiyadai = OkimonoMitame.get("Hiyadai") :: OkimonoMitame.Teigi
 		local _, saigo = OkimonoMitame.tobuByoOf(ugoki, 10)
 		expect(OkimonoMitame.ichidoByoOf(hiyadai, ugoki)).toBe(saigo)
-		local shosha = OkimonoMitame.get("Shosha") :: OkimonoMitame.Teigi
-		expect(OkimonoMitame.ichidoByoOf(shosha, Config.OkimonoMitame.Shosha)).toBe(
-			Config.OkimonoMitame.Shosha.IchidoByo
+		-- 飛ぶ物の無い種類は、節の動きの長さ
+		local kabeyagura = OkimonoMitame.get("Kabeyagura") :: OkimonoMitame.Teigi
+		expect(OkimonoMitame.ichidoByoOf(kabeyagura, Config.OkimonoMitame.Kabeyagura)).toBe(
+			Config.OkimonoMitame.Kabeyagura.IchidoByo
 		)
 		-- 弧
 		local x0, y0, z0 = OkimonoMitame.tobuIchiOf(0, 70, 1, 18, 2, 101, 22, -398)
@@ -355,14 +358,26 @@ test(
 			-- 飛ぶ物のある兵器には、狙う先がある
 			expect(#list > 0).toBe(true)
 		end
+		-- 門を狙う先には、門の ID が付く（描き手が、打つたびにその門の扉を揺らす。#312）
 		expect(nerai).toEqual({
-			Shosha = { { x = 0, z = 65 } },
+			Shosha = { { x = 0, z = 65, mon = "OteMon" } },
 			Tosekiki = { { x = -198, z = 65 }, { x = -42, z = 65 } },
-			Hiyadai = { { x = 260, z = 65 } },
-			Seiro = { { x = 0, z = -155 } },
+			Hiyadai = { { x = 260, z = 65, mon = "SuiMon" } },
+			Seiro = { { x = 0, z = -155, mon = "NinomaruMon" } },
 		})
 		-- 衝車と井楼は真北の門へ、投石機は東北東（櫓 2 つの真ん中。#311 で櫓を外の門の線の壁の上へ動かした）へ、火矢台は北西の水門へ
 		expect(muki).toEqual({ Shosha = 0, Tosekiki = -70, Hiyadai = 21, Seiro = 0 })
+		-- 働いてから門が開くまでサーバーが待つ秒（#312。兵器から 1 つ目の狙う先までの距離から。HeikiService と同じ測り方）。
+		-- 衝車は大手門まで 60 スタッド: 進む (60 − 16) ÷ 9 = 4.89 秒 + 止まってから最後の一打まで 2.31 秒。進む動きの無い
+		-- 見た目の兵器は待たない
+		local machi: { [string]: number } = {}
+		for _, teigi in Heiki.listOf("Iga3") do
+			local ten = nerai[teigi.id][1]
+			local dx, dz = ten.x - teigi.x, ten.z - teigi.z
+			local byo = OkimonoMitame.monAkeruMachiOf(teigi.mitame, math.sqrt(dx * dx + dz * dz))
+			machi[teigi.id] = math.floor(byo * 100 + 0.5) / 100
+		end
+		expect(machi).toEqual({ Shosha = 7.2, Tosekiki = 0, Hiyadai = 0, Seiro = 0 })
 		-- 引けない ID・狙う先の無い種類は並べない
 		expect(OkimonoMitame.neraiOf("Shosha", { { shurui = "MonAkeru", mon = "Nai" } }, monOf, yaguraOf)).toEqual({})
 		expect(OkimonoMitame.neraiOf("Nai", { { shurui = "MonAkeru", mon = "OteMon" } }, monOf, yaguraOf)).toEqual({})
@@ -676,3 +691,159 @@ test(
 		expect(shuruiKazu).toBe(10)
 	end
 )
+
+--------------------------------------------------------------------------------------------------------------------
+-- 門の前まで進んで打つ動き（#312）
+--------------------------------------------------------------------------------------------------------------------
+
+local function chikai(a: number, b: number): boolean
+	return math.abs(a - b) < 1e-9
+end
+
+test(
+	"進む動き: 進む秒・打つ秒・門が開く秒は表（形の表の欄 susumu・utsu と Config）と門までの距離から決まり、門が開くのは最後の一打",
+	function()
+		local shosha = OkimonoMitame.get("Shosha") :: OkimonoMitame.Teigi
+		local susumu = shosha.susumu :: OkimonoMitame.Susumu
+		local ichido = shosha.ichido :: OkimonoMitame.Ichido
+		local ugoki = Config.OkimonoMitame.Shosha
+		expect(ugoki.SusumuHayasa > 0 and ugoki.YoseByo > 0).toBe(true)
+		-- 打つ時は、丸太の節がいちばん前へ出る時（3 回）と同じ
+		local utsu = ichido.utsu :: { number }
+		expect(#utsu).toBe(3)
+		local maruta = katachi("Shosha", "Hataraita").fushi.Maruta
+		for _, toki in utsu do
+			expect(OkimonoMitame.fushiAtai(maruta, ugoki, false, 0, toki)).toBe(-5)
+		end
+		-- 音は登録表にある名前
+		expect(Sounds.get(ichido.oto :: string) ~= nil).toBe(true)
+		for _, kyori in { 60, 43, 200 } do
+			local jikoku = OkimonoMitame.susumuJikokuOf(shosha, ugoki, kyori) :: OkimonoMitame.SusumuJikoku
+			-- 進む秒 = 止まる所までの距離 ÷ 速さ
+			expect(chikai(jikoku.tomaru, (kyori - susumu.temae) / ugoki.SusumuHayasa)).toBe(true)
+			expect(#jikoku.utsu).toBe(3)
+			for i, toki in utsu do
+				expect(chikai(jikoku.utsu[i], jikoku.tomaru + toki * ugoki.IchidoByo)).toBe(true)
+				-- 門が開くのは、どの一打より前にならない
+				expect(jikoku.akeru >= jikoku.utsu[i]).toBe(true)
+			end
+			expect(jikoku.akeru).toBe(jikoku.utsu[3])
+			expect(jikoku.akeru > jikoku.tomaru and jikoku.akeru < jikoku.yoseru).toBe(true)
+			expect(chikai(jikoku.yoseru, jikoku.tomaru + ugoki.IchidoByo)).toBe(true)
+			expect(chikai(jikoku.owari, jikoku.yoseru + ugoki.YoseByo)).toBe(true)
+			-- サーバーが門を開けるまで待つ秒は、最後の一打（見た目を替えるまでの待ち Okure を足す）
+			expect(OkimonoMitame.monAkeruMachiOf("Shosha", kyori)).toBe(ugoki.Okure + jikoku.akeru)
+			-- 一度きりの動きの全部の長さは、寄せ終わりまで
+			expect(OkimonoMitame.ichidoByoOf(shosha, ugoki, kyori)).toBe(jikoku.owari)
+		end
+		-- 止まる所より近くに置いた時は進まず、すぐ打つ
+		local chikaku = OkimonoMitame.susumuJikokuOf(shosha, ugoki, susumu.temae - 3) :: OkimonoMitame.SusumuJikoku
+		expect(chikaku.tomaru).toBe(0)
+		expect(chikai(chikaku.akeru, utsu[3] * ugoki.IchidoByo)).toBe(true)
+		-- Config の値を変えると秒が変わる（表から引いている）
+		local hayai = table.clone(Config.OkimonoMitame)
+		hayai.Shosha = table.clone(ugoki)
+		hayai.Shosha.SusumuHayasa = ugoki.SusumuHayasa * 2
+		hayai.Shosha.Okure = 1
+		local moto = OkimonoMitame.susumuJikokuOf(shosha, ugoki, 60) :: OkimonoMitame.SusumuJikoku
+		expect(chikai(OkimonoMitame.monAkeruMachiOf("Shosha", 60, hayai), 1 + moto.akeru - moto.tomaru / 2)).toBe(true)
+		-- 進む動きの無い種類・表に無い種類は待たない（今までどおり、働いた時に門が開く）
+		for _, shurui in { "Tosekiki", "Hiyadai", "Seiro", "Kabeyagura", "Nai" } do
+			expect(OkimonoMitame.monAkeruMachiOf(shurui, 60)).toBe(0)
+			local teigi = OkimonoMitame.get(shurui)
+			if teigi then
+				expect(OkimonoMitame.susumuJikokuOf(teigi, OkimonoMitame.ugokiOf(shurui), 60)).toBe(nil)
+				expect({ OkimonoMitame.susumuIchiOf(teigi, OkimonoMitame.ugokiOf(shurui), 60, 3) }).toEqual({
+					0,
+					0,
+					0,
+					0,
+				})
+			end
+			expect({ OkimonoMitame.atoIchiOf(shurui, "Hataraita", 60) }).toEqual({ 0, 0 })
+		end
+	end
+)
+
+test(
+	"進む動きの場所: 置いた所から門の前（止まる所）へ進み、打つ間は止まり、門の脇（寄せる所）へ下がって止まる。車輪は進んだ分だけ転がる",
+	function()
+		local shosha = OkimonoMitame.get("Shosha") :: OkimonoMitame.Teigi
+		local susumu = shosha.susumu :: OkimonoMitame.Susumu
+		local ugoki = Config.OkimonoMitame.Shosha
+		local kyori = 60
+		local jikoku = OkimonoMitame.susumuJikokuOf(shosha, ugoki, kyori) :: OkimonoMitame.SusumuJikoku
+		local tomaru = kyori - susumu.temae
+		expect({ OkimonoMitame.susumuIchiOf(shosha, ugoki, kyori, 0) }).toEqual({ 0, 0, 0, 0 })
+		-- 進む間は、前へだけ（戻らない）
+		local mae = 0
+		for i = 1, 20 do
+			local m, yoko, muki, korogari = OkimonoMitame.susumuIchiOf(shosha, ugoki, kyori, jikoku.tomaru * i / 20)
+			expect(m >= mae and m <= tomaru + 1e-9).toBe(true)
+			expect(yoko == 0 and muki == 0 and korogari == m).toBe(true)
+			mae = m
+		end
+		expect(chikai(mae, tomaru)).toBe(true)
+		-- 打つ間（最後の一打 = 門が開く時も）は止まる所
+		for _, t in { jikoku.tomaru, jikoku.utsu[1], jikoku.akeru, jikoku.yoseru - 0.01 } do
+			expect({ OkimonoMitame.susumuIchiOf(shosha, ugoki, kyori, t) }).toEqual({ tomaru, 0, 0, tomaru })
+		end
+		-- 寄せる間は下がりながら右へ寄り、鼻を左へ振って戻す
+		local m1, y1, muki1, k1 = OkimonoMitame.susumuIchiOf(shosha, ugoki, kyori, jikoku.yoseru + ugoki.YoseByo / 2)
+		expect(m1 < tomaru and m1 > kyori - susumu.yoseTemae).toBe(true)
+		expect(y1 > 0 and y1 < susumu.yoseYoko).toBe(true)
+		expect(chikai(muki1, susumu.furu)).toBe(true)
+		expect(k1 < tomaru).toBe(true)
+		-- 終わり（と、その後）は寄せる所。働いた後の止まった姿を描く所（途中参加の画面）と同じ
+		local saki = { kyori - susumu.yoseTemae, susumu.yoseYoko }
+		for _, t in { jikoku.owari, jikoku.owari + 10 } do
+			local m, yoko, muki = OkimonoMitame.susumuIchiOf(shosha, ugoki, kyori, t)
+			expect(chikai(m, saki[1]) and chikai(yoko, saki[2]) and chikai(muki, 0)).toBe(true)
+		end
+		expect({ OkimonoMitame.atoIchiOf("Shosha", "Hataraita", kyori) }).toEqual(saki)
+		-- 守っている間と壊れた後は、置いた所
+		expect({ OkimonoMitame.atoIchiOf("Shosha", "Mamoru", kyori) }).toEqual({ 0, 0 })
+		expect({ OkimonoMitame.atoIchiOf("Shosha", "Kowasareta", kyori) }).toEqual({ 0, 0 })
+		-- 寄せる所は、止まる所より門から遠い（下がる）。道の幅 40 の内
+		expect(susumu.yoseTemae > susumu.temae).toBe(true)
+		expect(math.abs(susumu.yoseYoko) + 4.6 < 20).toBe(true)
+	end
+)
+
+test(
+	"車輪の節は、模型が前へ転がった距離 ÷ 半径だけ回る（状態と一度きりの動きを見ない）",
+	function()
+		local ugoki = Config.OkimonoMitame.Shosha
+		for _, jotai in { "Mamoru", "Hataraita" } do
+			local fushi = katachi("Shosha", jotai).fushi
+			for _, name in { "SharinMae", "SharinUshiro" } do
+				local sharin = fushi[name]
+				local hankei = sharin.korogaru :: number
+				expect(hankei > 0).toBe(true)
+				-- 軸は車輪の真ん中の高さ
+				expect(sharin.shurui).toBe("MawasuX")
+				expect(sharin.y).toBe(hankei)
+				expect(OkimonoMitame.fushiAtai(sharin, ugoki, true, 5, nil)).toBe(0)
+				expect(OkimonoMitame.fushiAtai(sharin, ugoki, false, 5, 0.5, 0)).toBe(0)
+				-- 半径ぶん進むと 1 ラジアン。前へ進むと上の端が前へ（X 軸まわりに負）
+				expect(chikai(OkimonoMitame.fushiAtai(sharin, ugoki, false, 5, 0.5, hankei), -math.deg(1))).toBe(true)
+				expect(chikai(OkimonoMitame.fushiAtai(sharin, ugoki, false, 5, nil, -hankei), math.deg(1))).toBe(true)
+			end
+		end
+		-- 車輪と桟は同じ節（一緒に回る）
+		local kazu: { [string]: number } = {}
+		for _, buhin in katachi("Shosha", "Mamoru").buhin do
+			kazu[buhin.group] = (kazu[buhin.group] or 0) + 1
+		end
+		expect(kazu.SharinMae).toBe(6)
+		expect(kazu.SharinUshiro).toBe(6)
+	end
+)
+
+test("土煙の粒は、低い画質の設定と重い端末で減らす（1 つは出す）", function()
+	expect(OkimonoMitame.tsubuKazuOf(10, false)).toBe(10)
+	expect(OkimonoMitame.tsubuKazuOf(10, true)).toBe(5)
+	expect(OkimonoMitame.tsubuKazuOf(5, true)).toBe(3)
+	expect(OkimonoMitame.tsubuKazuOf(1, true)).toBe(1)
+	expect(OkimonoMitame.HIKUI_TSUBU > 0 and OkimonoMitame.HIKUI_TSUBU < 1).toBe(true)
+end)

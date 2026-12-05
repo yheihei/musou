@@ -2347,6 +2347,8 @@ export type OkimonoMitameUgoki = {
 	TobuByo: number,
 	TobuTakasa: number,
 	Okure: number,
+	SusumuHayasa: number,
+	YoseByo: number,
 }
 
 export type OkimonoMitameSection = { [string]: OkimonoMitameUgoki }
@@ -11000,8 +11002,12 @@ local Config: Config = {
 	-- - 飛ぶ物（石・火矢・矢）: TobuHajime は一度きりの動きの始めから最初の 1 つが出るまでの秒、TobuKankaku は 1 つごとの
 	--   遅れ、TobuByo は飛ぶ秒、TobuTakasa は弧の高さ（スタッド）。飛ぶ物の無い種類は 0
 	-- - Okure: 状態の変わり目を見てから、見た目を替えて一度きりの動きを始めるまでの秒
+	-- - 門の前まで進んで打つ種類（#312。形の表の欄 susumu。今は衝車）: SusumuHayasa は進む速さ（スタッド/秒。進む秒 = 門の前の
+	--   止まる所までの距離 ÷ この値。0 は進まない）、YoseByo は打ち終えてから門の脇へ寄せる秒。門が開くのは最後の一打の時で、
+	--   サーバー（HeikiService）が同じ計算（OkimonoMitame.susumuJikokuOf）の秒だけ待ってから門を開ける
 	OkimonoMitame = {
-		-- 衝車: 丸太を引いて打つのを 3 回
+		-- 衝車: 働いたら門の前まで進み（大手門まで 44 スタッドを 4.9 秒、二の丸門まで 27 スタッドを 3 秒）、丸太を引いて打つのを
+		-- 3 回（IchidoByo の 0.27・0.52・0.77。最後の一打は止まってから 2.31 秒）、3 秒で門の脇へ寄せる
 		Shosha = {
 			KamaeHaba = 1,
 			KamaeShuki = 2.6,
@@ -11011,6 +11017,8 @@ local Config: Config = {
 			TobuByo = 0,
 			TobuTakasa = 0,
 			Okure = 0,
+			SusumuHayasa = 9,
+			YoseByo = 3,
 		},
 		-- 投石機: 腕が振れて 0.3 秒で石を放し、石は 2.6 秒で櫓へ着く（搦手門の櫓まで約 64・大手門の櫓まで約 207 スタッド）。
 		-- 弧の高さ（2 点を結ぶ線から上へ）は、弧の頂点が櫓門の屋根の棟（44.7）を越えない高さ（#311 の PM判断 2026-12-05 17:15
@@ -11024,6 +11032,8 @@ local Config: Config = {
 			TobuByo = 2.6,
 			TobuTakasa = 17,
 			Okure = 0,
+			SusumuHayasa = 0,
+			YoseByo = 0,
 		},
 		-- 火矢台: 火矢 10 本を 0.06 秒おきに放つ
 		Hiyadai = {
@@ -11035,6 +11045,8 @@ local Config: Config = {
 			TobuByo = 1.8,
 			TobuTakasa = 28,
 			Okure = 0,
+			SusumuHayasa = 0,
+			YoseByo = 0,
 		},
 		-- 井楼: 上の兵が矢 8 本を 0.12 秒おきに射る
 		Seiro = {
@@ -11046,6 +11058,8 @@ local Config: Config = {
 			TobuByo = 1,
 			TobuTakasa = 6,
 			Okure = 0,
+			SusumuHayasa = 0,
+			YoseByo = 0,
 		},
 		-- 櫓（#304）: 崩れる変わり目を見てから、投石機の石が着く（TobuHajime 0.3 + TobuByo 2.6）まで立った姿で待ち、土煙を
 		-- 1.2 秒の間に 3 回出す
@@ -11058,6 +11072,8 @@ local Config: Config = {
 			TobuByo = 0,
 			TobuTakasa = 0,
 			Okure = 2.9,
+			SusumuHayasa = 0,
+			YoseByo = 0,
 		},
 		-- 壁の上の櫓（#311。伊賀3 の櫓の表が使う形）: 待つ秒と土煙は Sumiyagura と同じ
 		Kabeyagura = {
@@ -11069,6 +11085,8 @@ local Config: Config = {
 			TobuByo = 0,
 			TobuTakasa = 0,
 			Okure = 2.9,
+			SusumuHayasa = 0,
+			YoseByo = 0,
 		},
 	},
 

@@ -19,6 +19,12 @@
 -- - 働いたら、表の働き（門を開ける MonService.akeru・士気を下げる ShikiService.sageru）を並べた順に起こし、味方軍の士気を
 --   ShikiMamotta だけ上げ（ShikiService.ageru。「味方の士気が上昇！」の知らせ）、DankaiService.heikiHataraita で段の条件
 --   （HeikiZenin）へ知らせる。門を先に開けてから段へ知らせる
+-- - 門の前まで進んで打つ見た目の兵器（#312。形の表 OkimonoMitame.luau の欄 susumu。今は衝車）は、状態は今までどおりすぐ
+--   働いた（Hataraita。帯は「作動」、両軍は兵器へ向かわなくなる）にして、働き（門・士気・段への知らせ・戦況の台詞の出来事
+--   dekigoto の Hataraita）だけを、最後の一打の秒（OkimonoMitame.monAkeruMachiOf。兵器から門までの距離と Config.luau の
+--   OkimonoMitame 節から。クライアントの描き手と同じ計算）だけ待ってから起こす。段の効果にも門を開ける行がある（3 段の
+--   Kojo）ので、段への知らせも一緒に待つ。待つ間に出撃し直した・ロビーへ戻った時は起こさない。待ちの無い見た目の兵器は
+--   今までどおり、働いた時に起こす（兵器 ID では分けない）
 -- - 壊されたら、敵軍の士気を ShikiKowasareta だけ上げる（「敵の士気が上昇！」の知らせ）
 -- - 壊された兵器を出し直した時に、壊しに来る隊（配置の heiki がこの兵器の部隊）も出し直す（#267 の PM判断 2026-12-04 09:15。
 --   前は、隊が尽きていて守り直しが 60 秒待つだけになった）。入口は無限の追手（#212。OiteMugenService）と同じ出し直し:
@@ -44,6 +50,8 @@
 --
 -- 窓口
 -- - DumpHeiki で、兵器ごとの状態（id・jotai・taikyu・maxTaikyu・nokori・deta・kowasareta・hataraita・ban・kyotenMikata・mukau・
+--   働きを起こすまでの待ち monMachi（秒。待たない兵器は 0）・進む秒 susumuByo・打つ秒 utsuByo（働いた時から。並び）・
+--   働きを起こす予定 hatarakuAt と起こした時 hatarakiAt（出撃からの秒。まだなら無い。#312）・
 --   壊しに来る部隊 kogekite と、守りに来る部隊 mamorite の、部隊 ID・兵数・兵器までの距離 kyori・交戦の相手の部隊 ID kosen
 --   （「,」でつなぐ。交戦していなければ false。#346）・壊せる距離の内か uchi。守りに来る部隊は、護衛の判断で動いているか
 --   goei・兵器のそばにいるか soba も）と、出撃からの秒（now・段が番になった banAt・手前の拠点が味方軍のものになった
@@ -119,6 +127,9 @@ type Okimono = {
 	banAt: number?,
 	kyotenAt: number?,
 	detaAt: number?,
+	-- 働きを起こす予定の時（門の前まで進んで打つ兵器が、最後の一打を待っている。#312）と、起こした時（出撃からの秒）
+	hatarakuAt: number?,
+	hatarakiAt: number?,
 }
 
 -- この出撃の兵器（表の順）。兵器の表の無いステージとロビーでは空
@@ -148,13 +159,14 @@ local function folderOf(): Folder
 	return made
 end
 
-local function nokosu(dekigoto: string, id: string)
+-- 出撃からの秒（戦闘のフェーズに入る前は 0）
+local function keikaOf(): number
 	local kara = battleAt
-	table.insert(kiroku, {
-		at = if kara then math.round((os.clock() - kara) * 10) / 10 else 0,
-		dekigoto = dekigoto,
-		id = id,
-	})
+	return if kara then math.round((os.clock() - kara) * 10) / 10 else 0
+end
+
+local function nokosu(dekigoto: string, id: string)
+	table.insert(kiroku, { at = keikaOf(), dekigoto = dekigoto, id = id })
 end
 
 local function find(id: unknown): Okimono?
@@ -211,6 +223,8 @@ local function tsukuru(okimono: Okimono): Model
 			end
 		end
 		model:SetAttribute(`Nerai{index}`, Vector3.new(ten.x, jimen or Ground.heightAt(ten.x, ten.z) or y, ten.z))
+		-- 狙う先が門なら、その門の ID（描き手が、打つたびに扉を揺らす。#312）
+		model:SetAttribute(`NeraiMon{index}`, ten.mon)
 	end
 	local hako = Instance.new("Part")
 	hako.Name = "Hako"
@@ -225,7 +239,7 @@ local function tsukuru(okimono: Okimono): Model
 	hako.Parent = model
 	model.PrimaryPart = hako
 	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "Obi"
+	billboard.Name = OkimonoMitame.OBI
 	billboard.Size = UDim2.fromOffset(OBI_SIZE.X, OBI_SIZE.Y)
 	billboard.StudsOffsetWorldSpace = Vector3.new(0, HAKO_SIZE.Y / 2 + OBI_TAKASA, 0)
 	billboard.AlwaysOnTop = true
@@ -274,7 +288,7 @@ local function utsusu(okimono: Okimono)
 	model:SetAttribute("Taikyu", math.ceil(state.taikyu))
 	model:SetAttribute("MaxTaikyu", Config.Heiki.MaxTaikyu)
 	model:SetAttribute("Nokori", math.ceil(state.nokori))
-	local billboard = model:FindFirstChild("Obi")
+	local billboard = model:FindFirstChild(OkimonoMitame.OBI)
 	local waku = if billboard then billboard:FindFirstChild("Waku") else nil
 	local nakami = if waku then waku:FindFirstChild("Nakami") else nil
 	if nakami and nakami:IsA("Frame") then
@@ -490,17 +504,54 @@ local function dashinaosuTai(okimono: Okimono, stage: string)
 	end
 end
 
+-- 兵器から、見た目の 1 つ目の狙う先（門の前まで進んで打つ兵器の門。#312）までの水平の距離。狙う先が無ければ 0
+local function neraiKyoriOf(okimono: Okimono): number
+	local ten = okimono.nerai[1]
+	if not ten then
+		return 0
+	end
+	local dx, dz = ten.x - okimono.x, ten.z - okimono.z
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+-- 働いた兵器の働きを起こす（戦況の台詞の出来事 → 表の働き → 士気 → 段への知らせ）
+local function hatarakiOkosu(okimono: Okimono, stage: string)
+	okimono.hatarakiAt = keikaOf()
+	dekigotoEvent:Fire(stage, okimono.teigi.id, "Hataraita")
+	hataraku(okimono, stage)
+end
+
 local function okosu(okimono: Okimono, dekigoto: Heiki.Dekigoto, stage: string)
 	local id = okimono.teigi.id
 	nokosu(dekigoto, id)
+	if dekigoto == "Hataraita" then
+		print(`[Heiki] {stage} の兵器 {id} が働いた`)
+		-- 門の前まで進んで打つ見た目の兵器は、最後の一打まで待ってから働きを起こす（#312。冒頭の説明）
+		local machi = OkimonoMitame.monAkeruMachiOf(okimono.teigi.mitame, neraiKyoriOf(okimono))
+		if machi <= 0 then
+			hatarakiOkosu(okimono, stage)
+			return
+		end
+		okimono.hatarakuAt = math.round((keikaOf() + machi) * 100) / 100
+		nokosu("HatarakiMachi", `{id}:{math.round(machi * 100) / 100}`)
+		task.delay(machi, function()
+			-- 待つ間に出撃し直した・ロビーへ戻った（この出撃の兵器でなくなった）ら起こさない
+			if table.find(okimonoList, okimono) == nil then
+				return
+			end
+			local ok, problem = pcall(hatarakiOkosu, okimono, stage)
+			if not ok then
+				nokosu("Shippai", `{id}:Hataraki`)
+				warn(`[Heiki] 兵器 {id} の働きが失敗した: {problem}`)
+			end
+		end)
+		return
+	end
 	dekigotoEvent:Fire(stage, id, dekigoto)
 	if dekigoto == "Deta" then
 		if okimono.state.kowasareta > 0 then
 			dashinaosuTai(okimono, stage)
 		end
-	elseif dekigoto == "Hataraita" then
-		print(`[Heiki] {stage} の兵器 {id} が働いた`)
-		hataraku(okimono, stage)
 	elseif dekigoto == "Kowasareta" then
 		print(`[Heiki] {stage} の兵器 {id} が壊された（{okimono.state.kowasareta} 回目）`)
 		local aite = Gun.opponentOf(MOCHINUSHI)
@@ -523,7 +574,7 @@ local function susumeru(dt: number)
 	end
 	-- 段の番は、この回の初めに 1 度だけ読む（兵器が働いて段が進んでも、同じ回のほかの兵器は前の番のまま進める）
 	local ima = DankaiService.imaOf()
-	local keika = math.round((os.clock() - (battleAt :: number)) * 10) / 10
+	local keika = keikaOf()
 	for _, okimono in okimonoList do
 		local state = okimono.state
 		-- 窓口用の時刻（#346。兵器が出るまでの秒を、段の番・手前の拠点のどちらを待ったかに分けて読む）
@@ -636,6 +687,8 @@ local function onStarted(info: StageService.StartInfo)
 			banAt = nil,
 			kyotenAt = nil,
 			detaAt = nil,
+			hatarakuAt = nil,
+			hatarakiAt = nil,
 		})
 	end
 	-- 櫓は出撃の時から立っている
@@ -735,7 +788,9 @@ local function registerDebugCommands()
 		"DumpHeiki",
 		"",
 		"攻城兵器（#244）ごとの状態（jotai は Machi・Mamoru・Hataraita・Kowasareta・Owari）・耐久・残り秒・出た回数・壊された回数・"
-			.. "働いたか・段の番か・手前の拠点が味方軍か・両軍が兵器へ向かう間か（mukau）・壊しに来る部隊 kogekite と守りに来る"
+			.. "働いたか・働きを起こすまでの待ち（monMachi 秒。門の前まで進んで打つ兵器だけ。進む秒 susumuByo・打つ秒 utsuByo・"
+			.. "起こす予定 hatarakuAt・起こした時 hatarakiAt。#312）・"
+			.. "段の番か・手前の拠点が味方軍か・両軍が兵器へ向かう間か（mukau）・壊しに来る部隊 kogekite と守りに来る"
 			.. "部隊 mamorite（部隊 ID・兵数・兵器までの距離 kyori・交戦の相手の部隊 ID kosen（いなければ false）・壊せる距離の"
 			.. "内か uchi。守りに来る部隊は、護衛の判断か goei・兵器のそばか soba も。#346）と、出撃からの秒（now・段が番に"
 			.. "なった banAt・手前の拠点が味方軍のものになった kyotenAt・出た detaAt）・まだ出ていない兵器が待っているもの"
@@ -747,8 +802,24 @@ local function registerDebugCommands()
 			for _, okimono in okimonoList do
 				local state = okimono.state
 				local kogekite, mamorite = kakawariOf(okimono)
+				-- 門の前まで進んで打つ兵器の秒（#312。働いた時から。進む動きの無い見た目は monMachi 0 で、ほかは無い）
+				local mitame = OkimonoMitame.get(okimono.teigi.mitame)
+				local kyori = neraiKyoriOf(okimono)
+				local jikoku = if mitame
+					then OkimonoMitame.susumuJikokuOf(mitame, OkimonoMitame.ugokiOf(mitame.shurui), kyori)
+					else nil
+				local utsuByo: { number } = {}
+				for _, byo in if jikoku then jikoku.utsu else {} do
+					table.insert(utsuByo, math.round(byo * 100) / 100)
+				end
 				table.insert(list, {
 					id = okimono.teigi.id,
+					mitame = okimono.teigi.mitame,
+					monMachi = math.round(OkimonoMitame.monAkeruMachiOf(okimono.teigi.mitame, kyori) * 100) / 100,
+					susumuByo = if jikoku then math.round(jikoku.tomaru * 100) / 100 else nil,
+					utsuByo = if jikoku then utsuByo else nil,
+					hatarakuAt = okimono.hatarakuAt,
+					hatarakiAt = okimono.hatarakiAt,
 					jotai = state.jotai,
 					taikyu = round(state.taikyu),
 					maxTaikyu = Config.Heiki.MaxTaikyu,

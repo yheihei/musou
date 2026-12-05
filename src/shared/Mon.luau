@@ -17,6 +17,14 @@ local Config = require("./Config")
 
 local Mon = {}
 
+-- 壁と扉を置くフォルダー（Workspace の下。MonService が置く）の名前と、門 id の扉の部品の名前。クライアントの描き手
+-- （OkimonoEgakuController。衝車が打つたびに扉を揺らす。#312）も同じ名前で扉を探す
+Mon.FOLDER = "Mon"
+
+function Mon.tobiraNameOf(id: string): string
+	return `{id}Tobira`
+end
+
 -- 門の位置（Haichi.MonIchi と同じ形のうち、計算に使う分）
 export type Ichi = { id: string, x: number, z: number, haba: number, kyotenA: string, kyotenB: string }
 -- 水平の四角（中心と、東西・南北の大きさ）
