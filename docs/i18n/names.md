@@ -391,7 +391,7 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 | `Kyoten.Iga3.RengoJin.Name` | 拠点の名前（伊賀3。味方軍の本陣） | 連合の本陣 | Alliance Main Camp | なし | `src/shared/Haichi.luau:747` | 訳案 | 開発確認用、用語 本陣、連合は伊賀と風魔の連合で Alliance（`Kyoten.Test.MikataHonjin.Name` の Allied Main Camp と分けた）、名札と再出撃の知らせの行に入る長さにする（`Haichi.luau` の注釈。英語は見積もっていない） |
 | `Kyoten.Iga3.ZensenJin.Name` | 拠点の名前（伊賀3） | 前線の陣 | Forward Camp | なし | `src/shared/Haichi.luau:748` | 訳案 | 開発確認用、陣は `Kyoten.Iga2Shin.HayateJin.Name` と同じ Camp、Front は大手（Front Gate・Front Bailey）に使うので Forward にした |
 | `Kyoten.Iga3.NishiTake.Name` | 拠点の名前（伊賀3） | 西の竹林 | West Bamboo Grove | なし | `src/shared/Haichi.luau:749` | 訳案 | 開発確認用、竹林は `Kyoten.Iga1.Chikurin.Name` と同じ Bamboo Grove |
-| `Kyoten.Iga3.HigashiSawa.Name` | 拠点の名前（伊賀3） | 東の沢 | East Creek | なし | `src/shared/Haichi.luau:750` | 訳案 | 開発確認用、沢は Creek（hud.md の罠の `Wana.Iga3.AburaNoSawa.Name` と同じ） |
+| `Kyoten.Iga3.HigashiSawa.Name` | 拠点の名前（伊賀3） | 東の沢 | East Creek | なし | `src/shared/Haichi.luau:750` | 訳案 | 開発確認用、沢は Creek |
 | `Kyoten.Iga3.NishiKuruwa.Name` | 拠点の名前（伊賀3） | 西曲輪 | West Bailey | なし | `src/shared/Haichi.luau:751` | 訳案 | 開発確認用、曲輪は Bailey |
 | `Kyoten.Iga3.OteKuruwa.Name` | 拠点の名前（伊賀3） | 大手曲輪 | Front Bailey | なし | `src/shared/Haichi.luau:752` | 訳案 | 開発確認用、大手は Front（大手門は Front Gate） |
 | `Kyoten.Iga3.HigashiKuruwa.Name` | 拠点の名前（伊賀3） | 東曲輪 | East Bailey | なし | `src/shared/Haichi.luau:753` | 訳案 | 開発確認用、上と同じ |

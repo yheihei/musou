@@ -909,11 +909,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Heiki.Otose.Hitotsu` | 段の目標の文（待たれている拠点に、この出撃で 1 度も落としていない拠点が混じる間） | {kyoten}を落とせ！ | Capture {kyoten}! | `{kyoten}` 拠点の名前 | 同じ（`ubawareta` が false） | 訳案 | 仮訳、開発確認用、#300。動詞は段の文「前線の陣を落とせ！」の訳にそろえる |
 | `Heiki.Otose.Futatsu` | 同じ（2 つ） | {kyoten1}・{kyoten2}を落とせ！ | Capture {kyoten1} and {kyoten2}! | `{kyoten1}`・`{kyoten2}` 拠点の名前 | 同じ | 訳案 | 仮訳、開発確認用 |
 | `Heiki.Otose.Matome` | 同じ（3 つ以上） | 拠点を落とせ！ | Capture the bases! | なし | 同じ | 訳案 | 仮訳、開発確認用 |
-| `Wana.Iga3.HiNoHori.Name` | 敵の罠の置物の札と、罠が発動した秘計の知らせの `{user}`（`HikeiNotice.Hatsudo`） | 火の堀 | Fire Moat | なし | `src/shared/Wana.luau:69`（札は `src/server/Services/WanaService.luau:90`、知らせは `HikeiService.useAt` の `name`） | 訳案 | 仮訳、開発確認用、大手門の前の大火計の罠 |
-| `Wana.Iga3.AburaNoSawa.Name` | 同じ | 油の沢 | Oil Creek | なし | `src/shared/Wana.luau:71`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、本陣から東の沢へ向かう道の大火計の罠、沢は `Kyoten.Iga3.HigashiSawa.Name` と同じ Creek |
-| `Wana.Iga3.Rakuseki.Name` | 同じ | 落石 | Rockfall | なし | `src/shared/Wana.luau:73`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、本陣から西の竹林へ向かう斜面の落石の罠、秘計の名前の `Hikei.Rakuseki.Name`（hikei-tokugi.md）と同じ |
-| `Wana.Iga3.Bakuha.Name` | 同じ | 爆破罠 | Blast Trap | なし | `src/shared/Wana.luau:75`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、二の丸門の下の罠、秘計の名前の `Hikei.Bakuhawana.Name`（hikei-tokugi.md）と同じ |
-| `Wana.Fuda.Taikyu` | 敵の罠の置物の札（罠が掛かっている間） | {name} {taikyu} | {name} {taikyu} | `{name}` 罠の名前（上の `Wana.Iga3.*.Name`）、`{taikyu}` 置物の耐久（切り上げた整数） | `src/server/Services/WanaService.luau:90` | 訳案 | 開発確認用、外れている間は名前だけを出す、語順は変えない |
+| `Wana.Fuda.Taikyu` | 敵の罠の置物の札（罠が掛かっている間） | {name} {taikyu} | {name} {taikyu} | `{name}` 罠の名前（罠の表 `Wana.luau` の行の `name`。今は罠の行を持つステージが無い。#342）、`{taikyu}` 置物の耐久（切り上げた整数） | `src/server/Services/WanaService.luau:90` | 訳案 | 開発確認用、外れている間は名前だけを出す、語順は変えない |
 
 ### 窮地の知らせと目標（伊賀3）
 

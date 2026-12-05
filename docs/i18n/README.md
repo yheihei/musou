@@ -36,10 +36,12 @@ LocalizationTable・翻訳の仕組み・表示の切り替えは、まだ入れ
 | [title-lobby.md](title-lobby.md) | 37 | 37 | 0 | 0 | 0 |
 | [selection.md](selection.md) | 94 | 94 | 0 | 0 | 0 |
 | [hikei-tokugi.md](hikei-tokugi.md) | 77 | 77 | 0 | 0 | 0 |
-| [hud.md](hud.md) | 177 | 177 | 0 | 0 | 0 |
+| [hud.md](hud.md) | 173 | 173 | 0 | 0 | 0 |
 | [result.md](result.md) | 26 | 26 | 0 | 0 | 0 |
 | [names.md](names.md) | 144 | 133 | 0 | 11 | 0 |
-| 計 | 555 | 544 | 0 | 11 | 0 |
+| 計 | 551 | 540 | 0 | 11 | 0 |
+
+#360 で、伊賀3 の敵の罠の名前の 4 行（hud.md の `Wana.Iga3.HiNoHori.Name`・`Wana.Iga3.AburaNoSawa.Name`・`Wana.Iga3.Rakuseki.Name`・`Wana.Iga3.Bakuha.Name`）を消した（#342 で罠の行が `Wana.luau` から無くなり、文が画面に出なくなった。下の「消した文言」。上の表はこの 4 行を引いただけで、表の行から数え直してはいない）。
 
 #354 で、続けて倒した数の札の見出しの 1 行（hud.md の `Hud.Gekiha.Renzoku`）を消した（札・秘計の知らせの並びの先頭の枠・数え方がコードから無くなり、文が画面に出なくなった。下の「消した文言」。glossary.md の用語の行も消した。上の表はこの 1 行を引いただけで、表の行から数え直してはいない）。
 
@@ -4720,6 +4722,15 @@ PM判断（2026-11-18 13:48、#162）で、この2行を hikei-tokugi.md から�
 | ID（仮） | 日本語 | 英訳案 | 消した理由 |
 |---|---|---|---|
 | `Hud.Gekiha.Renzoku` | 連続撃破 | KO Streak | 撃破の表示の札の見出し（札を置けないタッチの画面では、秘計の知らせの並びの先頭の枠の見出し）。#354（本人の依頼 2026-12-05「全ステージ全端末で出さないようにして、仕組みも削除して欲しい」）で、札・並びの先頭の枠・PC の空けた帯・数え方をコードから無くした（`GekihaEnshutsu.luau` の `RENZOKU_MIDASHI` も無い）。glossary.md の用語の行（`Renzoku`。KO Streak）も消した |
+
+#360 で、伊賀3 の敵の罠の名前の 4 行を hud.md から消した。#342（本人の依頼 2026-12-05「大火計とか落石はちょっとよくわからない」「罠を全面的に考え直して」）で、罠の行が `Wana.luau` から無くなり、置物の札にも発動の知らせにも出なくなった。罠の仕組みと札の形（hud.md の `Wana.Fuda.Taikyu`）はコードに残るので、その行は消していない。
+
+| ID（仮） | 日本語 | 英訳案 | 消した理由 |
+|---|---|---|---|
+| `Wana.Iga3.HiNoHori.Name` | 火の堀 | Fire Moat | 伊賀3 の大手門の前の罠。#342 で外した |
+| `Wana.Iga3.AburaNoSawa.Name` | 油の沢 | Oil Creek | 伊賀3 の本陣から東の沢へ向かう道の罠。#342 で外した |
+| `Wana.Iga3.Rakuseki.Name` | 落石 | Rockfall | 伊賀3 の本陣から西の竹林へ向かう斜面の罠。#342 で外した |
+| `Wana.Iga3.Bakuha.Name` | 爆破罠 | Blast Trap | 伊賀3 の二の丸門の下の罠。#342 で外した |
 
 ### 出る場面が変わった文言
 
