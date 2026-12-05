@@ -170,11 +170,11 @@ test(
 		local akari = teigi.akari :: Config.AuraAkari
 		expect(#teigi.obiKasane >= 2).toBe(true)
 		-- 強敵の帯は、透明度の折れ線の点（主役 7 点）が読まれる数に分ける（1 だと上端と下端の値だけになり、頭の上の
-		-- 柱が出ない。2026-12-05 の Studio の画）。明るさは 1 より上で、上げすぎない（#363 で 3 → 1.75。上限は 2）
+		-- 柱が出ない。2026-12-05 の Studio の画）。明るさは 1 より上で、上げすぎない（上限は 3。#363 は体の間を透明度で薄くし、明るさは柱のために 3 のまま）
 		expect(teigi.obiBunkatsu >= 10).toBe(true)
 		expect(teigi.obiBunkatsu <= 20).toBe(true)
 		expect(teigi.obiAkarusa > 1).toBe(true)
-		expect(teigi.obiAkarusa <= 2).toBe(true)
+		expect(teigi.obiAkarusa <= 3).toBe(true)
 		expect(wa ~= nil).toBe(true)
 		expect(akari ~= nil).toBe(true)
 
