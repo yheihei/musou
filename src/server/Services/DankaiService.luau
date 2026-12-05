@@ -48,6 +48,7 @@ local Heiki = require(ReplicatedStorage.Shared.Heiki)
 local Keshiki = require(ReplicatedStorage.Shared.Keshiki)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
+local ShiroEnjo = require(ReplicatedStorage.Shared.ShiroEnjo)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -423,6 +424,12 @@ local function keshikiOf(stageId: string, dan: Dankai.Dan?): { [string]: any }?
 	}
 end
 
+-- ステージ stageId の区画の、段 dan で燃えている城の場所（窓口の DumpDankai。#348）。表の無い区画・段の無い間は nil
+local function enjoOf(stageId: string, dan: Dankai.Dan?): { [string]: any }?
+	local stage = Stages.get(stageId)
+	return if stage and dan then ShiroEnjo.dumpOf(stage.kukaku, dan.id) else nil
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpDankai",
@@ -431,6 +438,8 @@ local function registerDebugCommands()
 			.. "条件は済んでいて窮地の発動を待っているか（kyuchiMachi。#343）・"
 			.. "区画の景色が今の段で向かう進みと時刻（keshiki。#341。段で進む区画だけ。画面の今の値はクライアントの Lighting の"
 			.. " Attribute の KeshikiSusumi）・"
+			.. "今の段で燃えている城の場所（enjo。#348。表のある区画だけ。画面に置いた数はクライアントの workspace.ShiroEnjo の"
+			.. " Attribute）・"
 			.. "済んだ段と送った目標の記録・到達の段の拠点と各メンバーの距離を JSON で返す",
 		function()
 			local current = state
@@ -492,6 +501,9 @@ local function registerDebugCommands()
 				),
 				-- 区画の景色が今の段で向かう進み（#341。段で進む区画だけ。全部済んだ後は最後の段の値を画面が持つので出さない）
 				keshiki = keshikiOf(current.stageId, dan),
+				-- 今の段で燃えている城の場所（#348。表 ShiroEnjo.luau の行の ID と、炎・照り返し・煙の数。表のある区画だけ。
+				-- 画面に置いた数は、クライアントの workspace.ShiroEnjo の Attribute）
+				enjo = enjoOf(current.stageId, dan),
 				taisho = Dankai.taishoListOf(current),
 				torikaesu = torikaesuOf(dan),
 				mokuhyoIma = workspace:GetAttribute(MOKUHYO_ATTRIBUTE),

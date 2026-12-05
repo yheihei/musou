@@ -73,6 +73,7 @@ local Config = require("./Config")
 local MichiShoheki = require("./MichiShoheki")
 -- 門の線の決まり（同じ z に並ぶ門は 1 枚の壁。Mon.luau の hashiOf・hashiKa・senOf）。型の Mon（下）と名前を分ける
 local MonKeisan = require("./Mon")
+local ShiroHonoo = require("./ShiroHonoo")
 
 local Iga2ShinShiro = {}
 
@@ -1877,24 +1878,23 @@ end
 -- 敵軍の本陣（一番北の本陣）。無ければ nil
 -- 炎の形の光る部品（#273 の PM判断 2026-12-04 17:10）。炎の粒は低い画質（スマホ実機を含む）で間引かれてまばらになるので、
 -- 天守の火 3 か所に Neon の細長い舌を 4 つずつ（計 12）立てる。明かりは足さない。大きさと透明度をゆっくり揺らすのは
--- クライアントの ShiroHonooController（名前が HonooKata の部品）。並びは { 横のずれ, 奥のずれ, 高さの割合, 傾き }
-local HONOO_KATA = { { 0, 0, 1, 0 }, { 1.5, 0.8, 0.7, 14 }, { -1.4, -0.6, 0.75, -12 }, { 0.3, -1.1, 0.55, 6 } }
-local HONOO_KATA_IRO = { { 255, 110, 30 }, { 255, 70, 25 }, { 255, 150, 40 }, { 255, 200, 80 } }
+-- クライアントの ShiroHonooController（名前が HonooKata の部品）。舌の並びと色は ShiroHonoo.luau（段で燃え広がる城の炎と
+-- 同じ並び。#348）
 -- 炎の形の光る部品を 4 つ立てる（#273）。(u, v) を中心に、下の端 y0 から高さ takasa、太さ futosa
 local function honooKata(w: Waku, u: number, y0: number, v: number, takasa: number, futosa: number)
-	for index, item in HONOO_KATA do
+	for _, shita in ShiroHonoo.shitaOf(takasa, futosa) do
 		hako(
 			w,
-			"HonooKata",
-			u + item[1] * futosa,
+			ShiroHonoo.KATA_NAME,
+			u + shita.dx,
 			y0,
-			v + item[2] * futosa,
-			futosa,
-			takasa * item[3],
-			futosa,
-			HONOO_KATA_IRO[index],
+			v + shita.dz,
+			shita.futosa,
+			shita.takasa,
+			shita.futosa,
+			shita.color,
 			"Neon",
-			{ yaw = 45, roll = item[4], transparency = 0.35 }
+			{ yaw = ShiroHonoo.KATA_YAW, roll = shita.roll, transparency = ShiroHonoo.KATA_TOUMEI }
 		)
 	end
 end

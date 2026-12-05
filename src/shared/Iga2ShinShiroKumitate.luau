@@ -14,25 +14,15 @@
 -- - shape は Part の Shape（Block・Wedge・Cylinder・Ball）。くさびはローカルの +Z の側が高い端、円柱の軸はローカルの X
 -- - akari は PointLight（Shadows は false）。honoo は、伊賀1 の景色の火（tools/place/iga1_keshiki.luau の hi と kemuriOf）と
 --   同じ作りの炎・火の粉の ParticleEmitter と PointLight。kemuri が true なら黒い煙の ParticleEmitter も付ける。
---   honoo と akari の両方を持つ部品は、PointLight を 1 つだけ付け、akari の値を使う
+--   honoo と akari の両方を持つ部品は、PointLight を 1 つだけ付け、akari の値を使う。炎・煙・明かりの作りは ShiroHonoo.luau
+--   （段で燃え広がる城の炎の描き手と同じ関数。#348。ここは色と量を渡さないので、今までと同じ炎）
+local ShiroHonoo = require("./ShiroHonoo")
 local ShiroHyo = require("./ShiroHyo")
 
 local Iga2ShinShiroKumitate = {}
 
 -- Roblox の型と Instance（サーバーはグローバルを、道具の Lune の検査は @lune/roblox を渡す）
-export type Api = {
-	Instance: any,
-	Vector3: any,
-	Vector2: any,
-	CFrame: any,
-	Color3: any,
-	Enum: any,
-	NumberRange: any,
-	NumberSequence: any,
-	NumberSequenceKeypoint: any,
-	ColorSequence: any,
-	ColorSequenceKeypoint: any,
-}
+export type Api = ShiroHonoo.Api
 
 -- 組んだ物の数。buhin は Part、matomari は Model、akari は PointLight、honoo は炎、kemuri は煙、tooku は Persistent の Model
 export type Naiyo = {
@@ -44,90 +34,8 @@ export type Naiyo = {
 	tooku: number,
 }
 
--- 炎の明かりの色（伊賀1 の火と同じ）
-local HONOO_AKARI = { 255, 150, 70 }
--- PointLight の Range の上限（Roblox の上限）
-local RANGE_MAX = 60
-
 local function rgb(api: Api, color: { number }): any
 	return api.Color3.fromRGB(color[1], color[2], color[3])
-end
-
-local function seq(api: Api, a: number, b: number): any
-	return api.NumberSequence.new({ api.NumberSequenceKeypoint.new(0, a), api.NumberSequenceKeypoint.new(1, b) })
-end
-
-local function akariOf(api: Api, part: any, range: number, brightness: number, color: { number })
-	local light = api.Instance.new("PointLight")
-	light.Color = rgb(api, color)
-	light.Range = math.min(range, RANGE_MAX)
-	light.Brightness = brightness
-	light.Shadows = false
-	light.Parent = part
-end
-
--- 炎と火の粉（伊賀1 の hi と同じ作り。s は大きさ）
-local function honooOf(api: Api, part: any, s: number)
-	local honoo = api.Instance.new("ParticleEmitter")
-	honoo.Name = "Honoo"
-	honoo.Texture = "rbxasset://textures/particles/fire_main.dds"
-	honoo.Rate = math.min(16 * s, 72)
-	honoo.Lifetime = api.NumberRange.new(0.5, 1)
-	honoo.Speed = api.NumberRange.new(2.5 * s, 5 * s)
-	honoo.SpreadAngle = api.Vector2.new(10, 10)
-	honoo.Acceleration = api.Vector3.new(0, 3 * s, 1.5)
-	honoo.Size = seq(api, 2.2 * s, 0.3 * s)
-	honoo.Transparency = api.NumberSequence.new({
-		api.NumberSequenceKeypoint.new(0, 0.25),
-		api.NumberSequenceKeypoint.new(0.7, 0.5),
-		api.NumberSequenceKeypoint.new(1, 1),
-	})
-	honoo.Color = api.ColorSequence.new({
-		api.ColorSequenceKeypoint.new(0, api.Color3.fromRGB(255, 214, 140)),
-		api.ColorSequenceKeypoint.new(0.5, api.Color3.fromRGB(255, 120, 40)),
-		api.ColorSequenceKeypoint.new(1, api.Color3.fromRGB(170, 40, 20)),
-	})
-	honoo.LightEmission = 1
-	honoo.LightInfluence = 0
-	honoo.Rotation = api.NumberRange.new(0, 360)
-	honoo.RotSpeed = api.NumberRange.new(-60, 60)
-	honoo.Parent = part
-	local hinoko = api.Instance.new("ParticleEmitter")
-	hinoko.Name = "Hinoko"
-	hinoko.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	hinoko.Rate = math.min(4 * s, 20)
-	hinoko.Lifetime = api.NumberRange.new(1.5, 3)
-	hinoko.Speed = api.NumberRange.new(5, 9)
-	hinoko.SpreadAngle = api.Vector2.new(25, 25)
-	hinoko.Acceleration = api.Vector3.new(0, 1, 3)
-	hinoko.Size = seq(api, 0.18 * math.max(s, 1), 0)
-	hinoko.Color = api.ColorSequence.new(api.Color3.fromRGB(255, 160, 70))
-	hinoko.LightEmission = 1
-	hinoko.LightInfluence = 0
-	hinoko.Parent = part
-end
-
--- 黒い煙（伊賀1 の kemuriOf と同じ作り。s は大きさ）
-local function kemuriOf(api: Api, part: any, s: number)
-	local kemuri = api.Instance.new("ParticleEmitter")
-	kemuri.Name = "Kemuri"
-	kemuri.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	kemuri.Rate = 2.4
-	kemuri.Lifetime = api.NumberRange.new(10, 16)
-	kemuri.Speed = api.NumberRange.new(7 * s, 11 * s)
-	kemuri.SpreadAngle = api.Vector2.new(8, 8)
-	kemuri.Acceleration = api.Vector3.new(0, 0.6, 3.2)
-	kemuri.Size = seq(api, 9 * s, 44 * s)
-	kemuri.Transparency = api.NumberSequence.new({
-		api.NumberSequenceKeypoint.new(0, 1),
-		api.NumberSequenceKeypoint.new(0.08, 0.45),
-		api.NumberSequenceKeypoint.new(1, 1),
-	})
-	kemuri.Color = api.ColorSequence.new(api.Color3.fromRGB(62, 58, 56))
-	kemuri.LightInfluence = 1
-	kemuri.Rotation = api.NumberRange.new(0, 360)
-	kemuri.RotSpeed = api.NumberRange.new(-15, 15)
-	kemuri.Parent = part
 end
 
 -- 部品の並びを組んで、親なしの Folder（名前は hyo.FOLDER。印 hyo.MARK に版 hyo.VERSION と、数の Attribute つき）で返す。
@@ -189,18 +97,24 @@ function Iga2ShinShiroKumitate.kumu(
 		local honoo, akari = buhin.honoo, buhin.akari
 		if honoo then
 			naiyo.honoo += 1
-			honooOf(api, part, honoo.okisa)
+			ShiroHonoo.honoo(api, part, honoo.okisa)
 			if honoo.kemuri then
 				naiyo.kemuri += 1
-				kemuriOf(api, part, math.clamp(honoo.okisa / 3, 0.6, 2))
+				ShiroHonoo.kemuri(api, part, math.clamp(honoo.okisa / 3, 0.6, 2))
 			end
 		end
 		if akari then
 			naiyo.akari += 1
-			akariOf(api, part, akari.range, akari.brightness, akari.color)
+			ShiroHonoo.akari(api, part, akari.range, akari.brightness, akari.color)
 		elseif honoo then
 			naiyo.akari += 1
-			akariOf(api, part, 14 + 12 * honoo.okisa, 2, HONOO_AKARI)
+			ShiroHonoo.akari(
+				api,
+				part,
+				ShiroHonoo.AKARI_RANGE + ShiroHonoo.AKARI_RANGE_OKISA * honoo.okisa,
+				ShiroHonoo.AKARI_BRIGHTNESS,
+				ShiroHonoo.AKARI_IRO
+			)
 		end
 		part.Parent = group
 		naiyo.buhin += 1
