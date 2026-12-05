@@ -16,7 +16,8 @@
 --   伊賀の本陣の前の鳥居、中の丘の祠、南の里の家と五重塔、峠のふもとの燃える櫓と家、北の風魔の陣と篝火と松明の列、霧と煙
 -- - スクリプトは入れない（火・煙・霧は ParticleEmitter、明かりは PointLight）。部品は当たり判定・接触・空間クエリを切る
 -- - 拠点の陣幕・幟・櫓の旗の布はタグ KyotenIro と Attribute の Kyoten（拠点 ID）を付け、出撃している間はサーバーが今の所属の
---   軍の色に塗る。本陣の陣幕と幟、北の陣の旗は軍の紋（伊賀・風魔の紋の画像。MON）で、色は変えない
+--   軍の色に塗る。本陣の陣幕と幟、北の陣の旗は軍の紋（伊賀・風魔の紋の画像。MON。ID は src/shared/Kamon.luau）で、色は変えない。
+--   拠点の布は紋の面（名前が Kamon.MEN の Decal）を持たないので、拠点を取っても色だけが替わる（紋の板は印の無い別の部品）
 -- - 拠点の範囲の中に、上面が床から ±0.5 の平らな部品を置かない（KyotenService が拠点の範囲の板を敷く高さを読み違えないように）
 -- - 1 つの物（木・灯籠・櫓など）を 1 つの Model にまとめ、ModelStreamingMode を Atomic にする（遠くで欠けて見えないように）
 --
@@ -52,6 +53,10 @@ local Config = if roblox
 	then (require :: any)("../../src/shared/Config")
 	else (require :: any)((game :: any):GetService("ReplicatedStorage").Shared.Config)
 
+local Kamon = if roblox
+	then (require :: any)("../../src/shared/Kamon")
+	else (require :: any)((game :: any):GetService("ReplicatedStorage").Shared.Kamon)
+
 local Iga1Keshiki = {}
 
 Iga1Keshiki.PLACE_ID = 115094692564083
@@ -68,8 +73,10 @@ local CHIKEI_MARK = "Iga1KeshikiChikei"
 local IRO_TAG = "KyotenIro"
 local CENTER_X = 3000
 
--- 軍の紋（伊賀は手裏剣、風魔は風の巴。fal で作った白い紋を Roblox に上げた画像）
-local MON = { Iga = "rbxassetid://140684420660618", Fuma = "rbxassetid://94582445217497" }
+-- 軍の紋（伊賀は手裏剣、風魔は風の巴。fal で作った白い紋を Roblox に上げた画像）。画像の ID は、クランの紋の共通の表
+-- （src/shared/Kamon.luau。#351）から引く
+local MON = { Iga = Kamon.gazoOf("Iga"), Fuma = Kamon.gazoOf("Fuma") }
+Iga1Keshiki.MON = MON
 -- Roblox の「わらの帽子」のメッシュ。円錐の笠として、杉の葉・灯籠と櫓と五重塔の屋根に使う
 local KASA_MESH = "rbxassetid://1033714"
 -- 景色の音（Pro Sound Effects。Sounds.luau の効果音と同じ提供元）。燃える櫓と家・北の陣の火と、東の川の流れ

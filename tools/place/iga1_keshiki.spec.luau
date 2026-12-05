@@ -300,3 +300,31 @@ test(
 		end
 	end
 )
+
+test(
+	"軍の紋の画像は、クランの紋の共通の表（Kamon.luau）から引いても前と同じ ID。拠点の所属の色の布は紋の面を持たない（拠点を取っても色だけが替わる。#351）",
+	function()
+		-- 前は道具の中に直に書いていた ID（2026-11-07.1 でプレースに置いた景色と同じ）
+		expect(Iga1Keshiki.MON).toEqual({
+			Iga = "rbxassetid://140684420660618",
+			Fuma = "rbxassetid://94582445217497",
+		})
+		expect(Iga1Keshiki.VERSION).toBe("2026-11-07.1")
+		local mon = 0
+		for _, group in groups do
+			for _, d in group:GetDescendants() do
+				if d:IsA("BasePart") and d:HasTag("KyotenIro") then
+					-- KyotenService が張り替えるのは、印つきの部品の子の、名前が Kamon の Decal だけ
+					expect(d:FindFirstChild("Kamon")).toBe(nil)
+					expect(d.Name ~= "Mon").toBe(true)
+				elseif d:IsA("BasePart") and d.Name == "Mon" then
+					-- 紋の板（本陣の陣幕と幟・北の陣）は印の無い別の部品で、色も紋も替えない
+					mon += 1
+					expect(d:HasTag("KyotenIro")).toBe(false)
+					expect(d.Transparency).toBe(1)
+				end
+			end
+		end
+		expect(mon > 0).toBe(true)
+	end
+)

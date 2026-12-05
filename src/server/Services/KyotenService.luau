@@ -122,7 +122,9 @@
 --   （LabelSentaku.KOTEI_ATTRIBUTE）に書く。書かなければ Config.luau の LabelSentaku 節の KoteiFuda で決まる（確認用）。
 --   compact なら固定札を出し、どの画面でも省スペース版の形にする（#180 の PM判断 10/20 の形を PC の窓で見る用）
 -- - 出撃している間、区画の装飾のうちタグ KyotenIro の部品（旗など。Attribute の Kyoten が拠点 ID）を、
---   その拠点の今の所属の軍の色で塗る。制圧したら塗り直す（#179）
+--   その拠点の今の所属の軍の色で塗る。制圧したら塗り直す（#179）。その部品が紋の面（子の Decal のうち名前が Kamon.MEN の
+--   もの）を持てば、同じ見回りで、今の所属の軍の紋（ステージの定義の軍 → クランから、Kamon.luau の表で引く）に張り替える。
+--   画像の無いクランは紋なし。紋の面を持たない布は色だけ（#351）
 -- - 窓口の WarpToKyoten で、プレイヤーを拠点の中心へ移す（秘計の確認用）
 -- - 窓口の DumpKyoten は、拠点ごとに守備の帳簿（データの兵数・目標・補充元の軍団と予備兵）と、守備の部隊ごとの実体（出ている
 --   個体の数・最後の出し入れの判断の目標・足りない理由・出した位置の種類。GeninKotaiService が setJittaiProvider で渡す関数で
@@ -146,6 +148,7 @@ local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local HojuTempo = require(ReplicatedStorage.Shared.HojuTempo)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local Kamon = require(ReplicatedStorage.Shared.Kamon)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
 local KyotenJufuku = require(ReplicatedStorage.Shared.KyotenJufuku)
 local KyotenKogeki = require(ReplicatedStorage.Shared.KyotenKogeki)
@@ -534,9 +537,12 @@ local function publish(entry: Entry)
 	if markerFolder then
 		updateMarker(entry)
 	end
-	-- 区画の装飾のうち、この拠点の所属の色で塗る部品（旗など）を今の軍の色にする
+	-- 区画の装飾のうち、この拠点の所属の色で塗る部品（旗など）を今の軍の色にする。紋の面を持つ部品は、紋も今の軍のものに
+	-- 張り替える（#351）
 	local kukaku = stageKukaku
 	if kukaku then
+		local stage = if state.stageId then Stages.get(state.stageId) else nil
+		local gazo = Kamon.gazoOf(if stage then Stages.clanOf(stage, state.gun) else nil)
 		for _, part in CollectionService:GetTagged(Mejirushi.KYOTEN_IRO) do
 			if
 				part:IsA("BasePart")
@@ -544,6 +550,11 @@ local function publish(entry: Entry)
 				and part:IsDescendantOf(kukaku)
 			then
 				part.Color = Colors.Gun[state.gun]
+				for _, men in part:GetChildren() do
+					if men:IsA("Decal") and men.Name == Kamon.MEN then
+						men.Texture = gazo
+					end
+				end
 			end
 		end
 	end
