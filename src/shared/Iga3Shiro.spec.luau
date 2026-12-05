@@ -180,11 +180,13 @@ test(
 	"同じ構成からは同じ部品が組め、数は上限の内。まとまりの中で名前が重ならず、床に埋まらず、区画の中に収まる",
 	function()
 		expect(Iga3Shiro.buhinOf(kosei)).toEqual(list)
-		expect(Iga3Shiro.VERSION).toBe("2026-12-06.1")
-		-- 拠点の陣の飾り 212 を足した（#351。前は 1372）
-		expect(#list).toBe(1584)
+		expect(Iga3Shiro.VERSION).toBe("2026-12-06.2")
+		-- 拠点の陣の飾り 212 を足した（#351。前は 1372）。陣・道・曲輪・本丸の小物 1992 を足した（#347。前は 1584。
+		-- 内訳は Iga3Komono.spec.luau）
+		expect(#list).toBe(3576)
 		expect(#list <= Iga3Shiro.BUHIN_MAX).toBe(true)
-		expect(Iga3Shiro.BUHIN_MAX).toBe(2000)
+		-- 上限は #347 の本文の 4000（前は 2000）
+		expect(Iga3Shiro.BUHIN_MAX).toBe(4000)
 		-- 構成は書き換えない（小物を置かない四角に、組む間だけ足す分がある）
 		local sakeru = #(kosei.sakeru :: { { number } })
 		Iga3Shiro.buhinOf(kosei)
@@ -215,13 +217,14 @@ test(
 )
 
 test(
-	"城壁 5・櫓門 5・隅櫓 6・外周の壁 4 辺・天守 1・地面 3 帯・道に、郭の壁 7・堀 4 区間・明かり・松 40。炎と明かりは伊賀2 の上限の内で、煙は無く、遠くから見せるのは天守だけ",
+	"城壁 5・櫓門 5・隅櫓 6・外周の壁 4 辺・天守 1・地面 3 帯・道に、郭の壁 7・堀 4 区間・明かり・松 40、それに小物（#347）。炎と明かりは伊賀2 の上限の内で、煙は無く、遠くから見せるのは天守だけ",
 	function()
 		local naiyo = Iga3Shiro.kazuOf(list)
 		expect(naiyo.buhin).toBe(#list)
 		-- 古い罠と大火計地域を外して、大手門と二の丸門の南の篝火 4・道沿いの篝火 2・石灯籠 2 が増えた（#342。前は 28 と 15）。
 		-- 奥曲輪の 3 拠点と道 7 本を足して、道沿いの篝火が 1 つ減り、石灯籠が 3 つ増えた（#340。前は 36 と 21）
-		expect({ naiyo.akari, naiyo.honoo, naiyo.kemuri }).toEqual({ 38, 20, 0 })
+		-- 小物（#347）で、連合の本陣と本丸の篝火の炎 4・本丸の石灯籠の明かり 2 が増えた（前は 38 と 20）
+		expect({ naiyo.akari, naiyo.honoo, naiyo.kemuri }).toEqual({ 44, 24, 0 })
 		-- 上限は伊賀2 の表と同じ値（#283）
 		-- 伊賀2 の上限は、抜け道の門の両脇の篝火の 2 つ分だけ上がった（#334。前は 64 と 49）。伊賀3 の割り当てと並びは変えていない
 		expect({ Iga3Shiro.AKARI_MAX, Iga3Shiro.HONOO_MAX }).toEqual({ 66, 51 })
@@ -242,6 +245,15 @@ test(
 			Hori = 20,
 			-- 拠点の陣の飾り（#351）
 			Jin = 212,
+			-- 陣・道・曲輪・本丸の小物（#347。Iga3Komono.spec.luau）: 柵の内と道の端の道具・屋敷と長屋と蔵・物見櫓・竹・
+			-- 沢・木戸・櫓門の鯱と狭間
+			Dogu = 1061,
+			Ie = 306,
+			Yagura = 92,
+			Take = 372,
+			Sawa = 35,
+			Kiguchi = 66,
+			Kazari = 60,
 		})
 		expect(groupNames("Kabe")).toEqual({
 			"KabeHonmaruMon",
@@ -269,22 +281,34 @@ test(
 			18,
 			27,
 		})
-		-- 家・物見櫓・木戸・砦の物は無い（拠点の中の物は、柵の内の面に沿う陣の飾りだけ。下の検査）
-		for _, prefix in
-			{ "Monomi", "Nijuyagura", "Yashiki", "Kura", "Nagaya", "Kido", "Toride", "Taika", "AkazuNoMon" }
-		do
+		-- 屋敷 7・蔵 6・長屋 3・物見櫓 4 は、通れる範囲の外（#347。焼けていない姿。前は家も物見櫓も無かった）。二重櫓・
+		-- 砦の物・開かない門・火事の物と、道沿いの小物の種類の木戸は無い（曲輪の口の木戸は Kiguchi。#347）。拠点の中の物は、
+		-- 柵の内の面に沿う陣の飾りと道具だけ
+		expect({ #groupNames("Yashiki"), #groupNames("Kura"), #groupNames("Nagaya"), #groupNames("Monomi") }).toEqual({
+			7,
+			6,
+			3,
+			4,
+		})
+		for _, prefix in { "Nijuyagura", "Kido", "Toride", "Taika", "AkazuNoMon" } do
 			expect(groupNames(prefix)).toEqual({})
 		end
 		for _, buhin in list do
 			expect(buhin.tooku == true).toBe(buhin.group == "Tenshu")
-			-- 炎は篝火（門の両脇と道沿い）の見えない部品だけで、煙は上げない。炎のほかの明かりは石灯籠の火袋だけ
+			-- 炎は篝火（門の両脇と道沿い、連合の本陣と本丸の柵の内。#347）の見えない部品だけで、煙は上げない。炎のほかの
+			-- 明かりは石灯籠の火袋だけ（道沿いと、本丸の柵の内）
 			if buhin.honoo then
-				expect(hajimari(buhin.group, "MonAkari") or hajimari(buhin.group, "Kagaribi")).toBe(true)
+				expect(
+					hajimari(buhin.group, "MonAkari")
+						or hajimari(buhin.group, "Kagaribi")
+						or buhin.group == "DoguRengoJin"
+						or buhin.group == "DoguHonmaru"
+				).toBe(true)
 				expect(hajimari(buhin.name, "Hi")).toBe(true)
 				expect(buhin.transparency).toBe(1)
 				expect(buhin.honoo.kemuri).toBe(false)
 			elseif buhin.akari then
-				expect(hajimari(buhin.group, "Toro")).toBe(true)
+				expect(hajimari(buhin.group, "Toro") or buhin.group == "DoguHonmaru").toBe(true)
 				expect(hajimari(buhin.name, "Hibukuro")).toBe(true)
 			end
 			-- 所属で替える印と紋の面を持つのは、陣の飾りだけ
@@ -1718,11 +1742,15 @@ end
 table.sort(kyotenIds)
 
 test(
-	"陣の飾りは並びのいちばん後ろに足してあり、除けば前の版（2026-12-05.5）の 1372 のまま。光らず、遠くから見せず、平たくない。見えないのは紋の板だけ",
+	"陣の飾りは前の版（2026-12-05.5）の 1372 の後ろに足してあり、その後ろに小物（#347）が続く。光らず、遠くから見せず、平たくない。見えないのは紋の板だけ",
 	function()
-		local mae, jin = 0, 0
+		local mae, jin, ato = 0, 0, 0
 		for index, buhin in list do
-			if jinKa(buhin) then
+			if index > 1372 + JIN_KAZU then
+				-- 陣・道・曲輪・本丸の小物（#347。Iga3Komono.spec.luau）
+				ato += 1
+				expect(jinKa(buhin)).toBe(false)
+			elseif jinKa(buhin) then
 				jin += 1
 				-- 前の版の行の間には挟まない（前の版の行の順と値を変えない）
 				expect(index > 1372).toBe(true)
@@ -1738,7 +1766,7 @@ test(
 				expect(index <= 1372).toBe(true)
 			end
 		end
-		expect({ mae, jin }).toEqual({ 1372, JIN_KAZU })
+		expect({ mae, jin, ato }).toEqual({ 1372, JIN_KAZU, #list - 1372 - JIN_KAZU })
 		-- まとまりは拠点ごとに 1 つ（14）
 		expect(#groupNames("Jin")).toBe(14)
 		for index, id in kyotenIds do

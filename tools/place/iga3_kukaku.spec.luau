@@ -164,10 +164,11 @@ test(
 		expect(#lines).toBe(3)
 		expect(lines[1]).toBe(`[Iga3Kukaku] 版 {Iga3Kukaku.VERSION}、MODE check`)
 		expect(lines[2]).toBe(
-			`床 1、外周の壁 4、範囲 1、城の見た目 {#list}（版 {Iga3Shiro.VERSION}、まとまり 148、明かり 38、炎 20、煙 0、所属で替える印 119、紋の面 180）、区画 800 × 1000・中心 (0, -8000)、拠点 14・門 5 の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで 1024 以上（いちばん近い Iga2Shin まで 2000）`
+			`床 1、外周の壁 4、範囲 1、城の見た目 {#list}（版 {Iga3Shiro.VERSION}、まとまり 269、明かり 44、炎 24、煙 0、所属で替える印 119、紋の面 180）、区画 800 × 1000・中心 (0, -8000)、拠点 14・門 5 の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで 1024 以上（いちばん近い Iga2Shin まで 2000）`
 		)
-		-- 拠点の陣の飾り 212（まとまり 14）を足した（#351。前は 1372・まとまり 134）
-		expect(#list).toBe(1584)
+		-- 拠点の陣の飾り 212（まとまり 14）を足した（#351。前は 1372・まとまり 134）。陣・道・曲輪・本丸の小物 1992
+		-- （まとまり 121）を足した（#347。前は 1584・まとまり 148・明かり 38・炎 20）
+		expect(#list).toBe(3576)
 		expect(lines[3]).toBe("確かめただけ（何も変えていない）")
 		expect(s.stages:FindFirstChild("Iga3")).toBe(nil)
 		expect(#s.serverStorage:GetChildren()).toBe(0)
@@ -262,7 +263,8 @@ test(
 		expect(shiro:GetAttribute("Kazu")).toBe(#list)
 		expect(shiro:GetAttribute("Akari")).toBe(kazu.akari)
 		expect(shiro:GetAttribute("Honoo")).toBe(kazu.honoo)
-		expect({ kazu.akari, kazu.honoo, kazu.kemuri }).toEqual({ 38, 20, 0 })
+		-- 小物（#347）で、篝火の炎 4・石灯籠の明かり 2 が増えた（前は 38 と 20）
+		expect({ kazu.akari, kazu.honoo, kazu.kemuri }).toEqual({ 44, 24, 0 })
 		local parts, akari, honoo, hinoko, kemuri = 0, 0, 0, 0, 0
 		local iro, men = 0, 0
 		for _, d in shiro:GetDescendants() do
@@ -352,7 +354,7 @@ test(
 				else roblox.Enum.ModelStreamingMode.Atomic
 			expect(model.ModelStreamingMode).toBe(mode)
 		end
-		expect(matomari).toBe(148)
+		expect(matomari).toBe(269)
 	end
 )
 

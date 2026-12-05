@@ -60,7 +60,11 @@
 -- - 門の口と道の上には、扉の高さより下に物を置かない。拠点の範囲の中には、平たい物（地面・道）のほか何も置かない
 --   （範囲の縁から 2 までは、陣の飾りと本丸門の袖がかかる）
 -- - 大きい物（天守・隅櫓・郭の壁・堀の岸・松）は、道の障壁の通れる範囲（拠点・道・足場。兵器と罠の置物の足場を含む）の外
--- - 家・物見櫓・木戸は無い。拠点の中の物は、柵の内の面に沿う陣の飾りだけ（#351）
+-- - 拠点の中の物は、柵の内の面に沿う陣の飾り（#351）と道具（#347）だけ。家・物見櫓は通れる範囲の外、木戸は曲輪の口
+--
+-- 陣・道・曲輪・本丸の小物（#347。並べるのは Iga3Komono.luau。下の buhinOf が、陣の飾りの後に呼んで後ろへ足す）
+-- - 拠点の柵の内と道の端の道具（床几・置き盾・竹束・俵・荷車・槍立て・井戸・逆茂木など）、通れる範囲の外の屋敷・長屋・蔵・
+--   物見櫓・西の竹林の竹・東の沢の岩場と滝、曲輪の口の木戸、沢の流れ、櫓門の鯱と狭間
 --
 -- 並びが読む物（#283）。拠点・つながり・門のほかに、サーバーが出撃のたびに置く物の場所も読む: 兵器と櫓（Heiki.luau）・
 -- 罠の置物（Wana.luau）・ずれて出る将（配置の deruZure。3 つとも Okiba.luau の一覧）・出撃地点・大火計地域。これらを
@@ -69,6 +73,7 @@
 
 local Heiki = require("./Heiki")
 local Iga2ShinShiro = require("./Iga2ShinShiro")
+local Iga3Komono = require("./Iga3Komono")
 local Mon = require("./Mon")
 local Okiba = require("./Okiba")
 local OkimonoMitame = require("./OkimonoMitame")
@@ -78,11 +83,11 @@ local IRO = D.IRO
 
 local Iga3Shiro = {}
 
-Iga3Shiro.VERSION = "2026-12-06.1"
+Iga3Shiro.VERSION = "2026-12-06.2"
 Iga3Shiro.STAGE = "Iga3"
 Iga3Shiro.FOLDER = "Shiro"
 Iga3Shiro.MARK = "Iga3Shiro"
--- 部品の数の上限（今は 1584。前は 1372。その前は 1299。骨組み 752 から、天守 +16・郭の壁 48・堀 20・門の両脇と道沿いの明かり 303・松 160。
+-- 部品の数の上限（今は 3576。前は 1584。その前は 1372。その前は 1299。骨組み 752 から、天守 +16・郭の壁 48・堀 20・門の両脇と道沿いの明かり 303・松 160。
 -- 版 2026-12-05.2 で、投石機を竹林の北の口の先へ動かし、置物の周りを空ける幅を模型の広がりに合わせたので、搦手門へ
 -- 向かう道の石灯籠が 1 つ減った。版 2026-12-05.3 は、櫓 2 つを門の脇の壁の上へ動かした分（部品の数は同じ。櫓の周りの
 -- 空けの場所が変わる）。#311。版 2026-12-05.4 は、古い罠と大火計地域を外した分（#342。罠の置物の足場と大火計地域の空けが
@@ -90,8 +95,10 @@ Iga3Shiro.MARK = "Iga3Shiro"
 -- 版 2026-12-05.5 は、奥曲輪の 3 拠点と道を足し、大手曲輪を南へ 15 寄せた分（#340。道の帯 18 → 25、道沿いの明かりと松の
 -- 場所が変わって 1372。大手門の北の石灯籠は、大手曲輪の範囲が門の線から 15 になって置けなくなった）。
 -- 版 2026-12-06.1 は、拠点 14 の陣の飾り（陣幕・幟・小さな旗・陣太鼓。#351）212 を並びの後ろへ足した分（前の 1372 の
--- 行の順と値は同じ）
-Iga3Shiro.BUHIN_MAX = 2000
+-- 行の順と値は同じ）。
+-- 版 2026-12-06.2 は、陣・道・曲輪・本丸の小物（#347。Iga3Komono.luau）を並びの後ろへ足した分（前の 1584 の行の順と値は
+-- 同じ）。上限は #347 の本文の 4000
+Iga3Shiro.BUHIN_MAX = 4000
 -- 明かり（PointLight）と炎の数の上限は、伊賀2 の表と同じ値（#283）。割り当ては下の HONOO_WARIATE・AKARI_WARIATE
 Iga3Shiro.AKARI_MAX = Iga2ShinShiro.AKARI_MAX
 Iga3Shiro.HONOO_MAX = Iga2ShinShiro.HONOO_MAX
@@ -961,8 +968,38 @@ local function jin(k: Iga2ShinShiro.Kumi, sakeru: { { number } })
 	end
 end
 
--- 部品の並びを組む（Roblox に依存しない。同じ構成からは同じ並びを返す。乱数は決め打ち）
-function Iga3Shiro.buhinOf(kosei: Kosei): { Buhin }
+-- 門の前まで進んで打つ兵器（OkimonoMitame.luau の種類の行の欄 susumu。#312。今は衝車）の通り道: 置いた所から狙う門まで、
+-- 道の幅いっぱいの四角（働いた後は道の端へ寄せて止まる）。道の端の小物（#347）を置かない
+local function heikiMichiOf(k: Iga2ShinShiro.Kumi): { { number } }
+	local result: { { number } } = {}
+	local mon: { [string]: Iga2ShinShiro.Mon } = {}
+	for _, item in k.monList do
+		mon[item.id] = item
+	end
+	for _, teigi in Heiki.listOf(Iga3Shiro.STAGE) do
+		local mitame = OkimonoMitame.get(teigi.mitame)
+		if not mitame or not mitame.susumu then
+			continue
+		end
+		for _, hataraki in teigi.hataraki do
+			local saki = if hataraki.shurui == "MonAkeru" and hataraki.mon then mon[hataraki.mon] else nil
+			if saki then
+				local han = saki.haba / 2
+				local yoyu = Iga3Shiro.sakeruOf(teigi.mitame, Iga3Shiro.SAKERU_HEIKI)
+				table.insert(result, {
+					math.min(teigi.x, saki.x) - han,
+					math.max(teigi.x, saki.x) + han,
+					math.min(teigi.z, saki.z) - yoyu,
+					math.max(teigi.z, saki.z) + yoyu,
+				})
+			end
+		end
+	end
+	return result
+end
+
+-- 部品の並びと、小物（#347）の内訳を組む
+local function kumu(kosei: Kosei): ({ Buhin }, Iga3Komono.Uchiwake)
 	-- 小物を置かない四角は、途中で見通しの帯を足すので、構成の写しに持つ（渡された構成は書き換えない）
 	local yomu = table.clone(kosei)
 	local sakeru = table.clone(kosei.sakeru or {})
@@ -999,7 +1036,25 @@ function Iga3Shiro.buhinOf(kosei: Kosei): { Buhin }
 	D.matsuNarabe(k, Iga3Shiro.MATSU_MAX)
 	-- 拠点の陣の飾り（#351）は、ほかの並びを動かさないよう、いちばん後に足す（乱数と、置いた大きい物の箱を使わない）
 	jin(k, sakeru)
-	return k.list
+	-- 陣・道・曲輪・本丸の小物（#347。Iga3Komono.luau）も、前の並びを動かさないよう、その後に足す
+	local komonoSakeru = table.clone(sakeru)
+	for _, hako in heikiMichiOf(k) do
+		table.insert(komonoSakeru, hako)
+	end
+	local uchiwake = Iga3Komono.narabe(k, komonoSakeru)
+	return k.list, uchiwake
+end
+
+-- 部品の並びを組む（Roblox に依存しない。同じ構成からは同じ並びを返す。乱数は決め打ち）
+function Iga3Shiro.buhinOf(kosei: Kosei): { Buhin }
+	local list = kumu(kosei)
+	return list
+end
+
+-- 小物（#347）の内訳（場所 → 種類 → 数。場所は拠点 ID・Michi（道の端）・Soto（通れる範囲の外））
+function Iga3Shiro.komonoUchiwakeOf(kosei: Kosei): Iga3Komono.Uchiwake
+	local _, uchiwake = kumu(kosei)
+	return uchiwake
 end
 
 -- 配置の構成（Haichi.luau の定義）から、読む形を作る。サーバーが置く物の場所（Okiba.luau。道の障壁の足場になる）と、

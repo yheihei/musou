@@ -12,7 +12,9 @@
 --   拠点の陣の飾り（陣幕・幟・小さな旗。#351）のうち、通常拠点の布と紋の板には、組み立てが、伊賀1 の拠点の布と同じ印
 --   （タグ KyotenIro と Attribute の Kyoten = 拠点 ID）と空の紋の面（名前が Kamon の Decal）を付ける。出撃している間、
 --   KyotenService が今の所属の軍の色と紋に替える。本陣の紋は、置く時に紋の表（src/shared/Kamon.luau）の画像を貼る
---   （表の ID を書き換えたら、置き直す）
+--   （表の ID を書き換えたら、置き直す）。陣・道・曲輪・本丸の小物（#347。src/shared/Iga3Komono.luau。柵の内と道の端の道具・
+--   屋敷と長屋と蔵・物見櫓・竹・沢・木戸・櫓門の鯱と狭間）も同じ並びに入っている（形は Block・Wedge・Cylinder・Ball、
+--   材質は Roblox の素の材質の名前で、組み立ては今までのまま）
 -- 置かない物（今までどおりコードが出撃のたびに作る）
 -- - 拠点・つながり・出撃地点・大火計地域・退避地点の目印（HaichiService が配置の構成 shikenMejirushi から作る）と、門の壁と
 --   扉（MonService）、攻城兵器と櫓（HeikiService）、罠の置物。位置がまだ仮の値なので、構成に持ったままにする
@@ -24,7 +26,7 @@
 -- 使い方
 -- - 編集中のプレースで流す: Studio の execute_luau（Edit）かコマンドバー。Team Create のプレースでは、そのままクラウドの保存に乗る
 -- - テストプレイ中は流せない（サーバーが作った灰箱の区画がある。城の見た目だけを見比べるなら窓口 SetShiro … Iga3）
--- - src/shared の Iga3Shiro・Mon・Iga2ShinShiro・Okiba・Kamon が Rojo で同期された後に流す（Shared の写しから読む）
+-- - src/shared の Iga3Shiro・Iga3Komono・Mon・Iga2ShinShiro・Okiba・Kamon が Rojo で同期された後に流す（Shared の写しから読む）
 --
 -- 失敗しても前の状態を失わない進め方
 -- 1. 何も変えずに確かめる: プレース ID、編集中か、Workspace.Stages、配置の構成と部品の並び、拠点・門の座標が地図
@@ -55,7 +57,7 @@ local ColorSequenceKeypoint = if roblox then roblox.ColorSequenceKeypoint else C
 local Iga3Kukaku = {}
 
 Iga3Kukaku.PLACE_ID = 115094692564083
-Iga3Kukaku.VERSION = "2026-12-06.1"
+Iga3Kukaku.VERSION = "2026-12-06.2"
 Iga3Kukaku.STAGE = "Iga3"
 Iga3Kukaku.MARK = "Iga3Kukaku"
 Iga3Kukaku.HOKAN = "Iga3KukakuHokan"

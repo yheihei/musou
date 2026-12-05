@@ -197,6 +197,11 @@ export type Shurui =
 	| "Taika"
 	| "Hori"
 	| "Jin"
+	| "Dogu"
+	| "Kazari"
+	| "Kiguchi"
+	| "Take"
+	| "Sawa"
 
 local SHURUI: { { string } } = {
 	{ "Jimen", "Hiratai" },
@@ -224,6 +229,13 @@ local SHURUI: { { string } } = {
 	{ "Hori", "Hori" },
 	-- 拠点の陣の飾り（陣幕・幟・旗・陣太鼓。伊賀3 の甲賀の城。#351）
 	{ "Jin", "Jin" },
+	-- 陣・道・曲輪の小物（伊賀3 の甲賀の城。#347。Iga3Komono.luau）: 柵の内の面のすぐ内と道の端の低い道具（床几・置き盾・
+	-- 竹束・俵・荷車・槍立て・井戸・逆茂木など）、建物に付く飾り（櫓門の鯱・狭間）、曲輪の口の木戸、竹、沢（流れ・岩・滝）
+	{ "Dogu", "Dogu" },
+	{ "Kazari", "Kazari" },
+	{ "Kiguchi", "Kiguchi" },
+	{ "Take", "Take" },
+	{ "Sawa", "Sawa" },
 }
 
 -- 通れる範囲の外に置く、大きい物の種類
@@ -3140,12 +3152,30 @@ Iga2ShinShiro.dogu = {
 	monYagura = monYagura,
 	sumiyagura = sumiyagura,
 	michiOku = michiOku,
+	-- 伊賀3 の小物（#347。Iga3Komono.luau）が使う分。どれも今までの関数をそのまま出すだけ
+	tate = tate,
+	tama = tama,
+	bo = bo,
+	senKyori = senKyori,
+	sotoHako = sotoHako,
+	bangoOf = bangoOf,
+	ayumu = ayumu,
+	kagaribi = kagaribi,
+	toro = toro,
+	kido = kido,
+	monomi = monomi,
+	kura = kura,
+	yashiki = yashiki,
+	nagaya = nagaya,
+	IE_SOTO = IE_SOTO,
 	IRO = {
 		ISHI = ISHI,
 		ISHI_KOI = ISHI_KOI,
 		SHIKKUI = SHIKKUI,
 		KAWARA = KAWARA,
+		KI = KI,
 		KI_KOI = KI_KOI,
+		TETSU = TETSU,
 		KIN = KIN,
 		MADO = MADO,
 		TSUCHI = TSUCHI,

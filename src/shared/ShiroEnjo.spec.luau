@@ -497,15 +497,16 @@ test(
 			-- 照り返しは炎のある行にだけ付く
 			expect(kazu.akari <= kazu.honoo).toBe(true)
 		end
-		-- 置いてある城（篝火 20・明かり 38）と合わせた数。7 段は炎 41/49・明かり 47/66 で、行を動かす前と同じ
-		expect({ oita.honoo, oita.akari }).toEqual({ 20, 38 })
+		-- 置いてある城（炎 24・明かり 44。小物 #347 で、連合の本陣と本丸の篝火の炎 4・本丸の石灯籠の明かり 2 が増えた。前は
+		-- 20 と 38）と合わせた数。7 段は炎 45/49・明かり 53/66（前は 41/49・47/66。段で燃える行は変えていない）
+		expect({ oita.honoo, oita.akari }).toEqual({ 24, 44 })
 		expect(Iga3Shiro.AKARI_MAX).toBe(66)
 		local awase = {}
 		for bango = 1, #dankai.dan do
 			local kazu = ShiroEnjo.kazuOf(teigi, bango)
 			table.insert(awase, { oita.honoo + kazu.honoo, oita.akari + kazu.akari })
 		end
-		expect(awase).toEqual({ { 20, 38 }, { 20, 38 }, { 22, 39 }, { 27, 40 }, { 31, 42 }, { 36, 44 }, { 41, 47 } })
+		expect(awase).toEqual({ { 24, 44 }, { 24, 44 }, { 26, 45 }, { 31, 46 }, { 35, 48 }, { 40, 50 }, { 45, 53 } })
 		-- 最後の段がいちばん多い
 		local saigo = ShiroEnjo.kazuOf(teigi, #dankai.dan)
 		expect(saigo.honoo).toBe(saidai.honoo)
