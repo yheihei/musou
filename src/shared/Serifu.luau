@@ -254,6 +254,18 @@ local definitions: { [string]: string } = {
 	KyuchiOreiAtoza = "…すまん、助かった。この借りは戦で返す",
 	KyuchiOreiAun = "ちっ、手間をかけたな。助かったぜ！",
 	KyuchiOreiAnne = "ありがとー！ お礼に団子、半分あげるね！",
+	-- 窮地（#365 の本人の依頼 2026-12-06。Kyuchi.luau の FUKAKU）で、罠にかかった将が「救え」の前に状況を一言いう不覚の台詞
+	-- （開発の仮の文。口調は上のお礼と一時退避の行に合わせた）。罠の見た目の種類（伏兵 Fukuhei・狐火 Kitsunebi・糸 Ito）ごとに、
+	-- 囲む相手に書いた将（行の kouho）のぶんだけ持つ
+	KyuchiFukakuFukuheiRei = "くっ、不覚…！ こんな所に兵が潜んでいたなんて",
+	KyuchiFukakuKitsunebiShion = "ひっ…狐火…！？ ふ、不覚です…囲まれてしまいました…！",
+	KyuchiFukakuItoRei = "糸…！？ 不覚だわ、足を取られた…！",
+	KyuchiFukakuItoShion = "い、糸が…！ 動けません…不覚です…！",
+	KyuchiFukakuItoKarma = "…糸か。不覚だ、こんな所に張っていたとはな",
+	KyuchiFukakuItoYui = "うわっ、糸！？ しまった、こんな所に伏兵がいたなんて…！",
+	KyuchiFukakuItoAtoza = "ちっ…不覚。糸の罠か、囲まれた",
+	KyuchiFukakuItoAun = "くそっ、糸だと！？ こんな所に兵を伏せてやがったか！",
+	KyuchiFukakuItoAnne = "わわっ、ベタベタの糸！？ ふ、不覚…お団子みたいにくっついちゃった！",
 	TaihiFuma1 = "くそっ、一度引く！",
 	TaihiFuma2 = "ここは退く。風魔はまだ折れん",
 	TaihiFuma3 = "隊をまとめて出直す",

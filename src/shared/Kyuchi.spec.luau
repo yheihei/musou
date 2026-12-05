@@ -5,6 +5,7 @@ local Haichi = require("./Haichi")
 local Kosen = require("./Kosen")
 local KotaiNarabi = require("./KotaiNarabi")
 local Kyuchi = require("./Kyuchi")
+local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
 local Shiki = require("./Shiki")
 local testkit = require("@testkit")
@@ -15,6 +16,7 @@ local test, expect = testkit.test, testkit.expect
 local P: Kyuchi.Params = {
 	Interval = 0.5,
 	YochoByo = 1,
+	SukueMaByo = 2.5,
 	YochoKazu = 4,
 	YochoHankei = 9,
 	KashiraZure = 7,
@@ -719,8 +721,10 @@ test("表の誤り（段・拠点・伏兵・相手・組・見た目）を弾�
 	expect(kensa("Iga3", kaeta({ aite = { kimekata = "Saisho", kouho = { "KariOto" } } }))).toEqual({
 		"窮地 OtoFukuhei の相手 KariOto が味方軍の部隊の将に無い",
 		"窮地 OtoFukuhei の相手 KariOto のお礼の台詞が無い",
+		"窮地 OtoFukuhei の相手 KariOto の不覚の台詞（見た目 Fukuhei）が無い",
 	})
 	expect(kensa("Iga3", kaeta({ tsuyosa = "Nai", shiki = "Nai", mitame = "Nai" }))).toEqual({
+		"窮地 OtoFukuhei の相手 KariRei の不覚の台詞（見た目 Nai）が無い",
 		"窮地 OtoFukuhei の tsuyosa Nai は Kyuchi 節の Tsuyosa に無い",
 		"窮地 OtoFukuhei の shiki Nai は Kyuchi 節の Shiki に無い",
 		"窮地 OtoFukuhei の mitame Nai は Kyuchi 節の Mitame に無い",
@@ -732,6 +736,9 @@ test(
 	function()
 		local p = Config.Kyuchi
 		expect(p.YochoByo).toBe(1)
+		-- 不覚の台詞から「救え」までの間（#365。仮の値）は 2.5 秒で、予兆の 1 秒を含む（囲む前には出ない）
+		expect(p.SukueMaByo).toBe(2.5)
+		expect(p.SukueMaByo >= p.YochoByo).toBe(true)
 		expect(p.DojiJogen).toBe(3)
 		for _, tsuyosa in p.Tsuyosa do
 			expect(tsuyosa.TaoreruByo >= 60 and tsuyosa.TaoreruByo <= 90).toBe(true)
@@ -1746,5 +1753,412 @@ test(
 		-- 囲まれた部隊だけの時（いちばん早い時）で比べて、大手 → 西の手 → 東の手の順に危なくなる
 		expect(hayai.OenOte < hayai.OenNishi).toBe(true)
 		expect(hayai.OenNishi < hayai.OenHigashi).toBe(true)
+	end
+)
+
+-- 不覚の台詞（#365）のテストで使う、作り物の行（相手の将を 1 人だけ書く。見た目の種類は引数）
+local function fukakuTeigiOf(id: string, aite: string, mitame: string, nushi: string?): Dankai.Kyuchi
+	local row = teigiOf(id, { aite })
+	row.mitame = mitame
+	row.nushi = nushi
+	return row
+end
+
+test(
+	"不覚の台詞の表（#365）: fukakuOf は見た目の種類と将で引ける。同じ将でも見た目で違う。表に無い組み合わせは nil。表情と台詞の ID は正しく、文は本文の 9 本",
+	function()
+		expect(Kyuchi.fukakuOf("KariRei", "Fukuhei")).toEqual({ hyojo = "Odoroki", id = "KyuchiFukakuFukuheiRei" })
+		expect(Kyuchi.fukakuOf("KariRei", "Ito")).toEqual({ hyojo = "Kumon", id = "KyuchiFukakuItoRei" })
+		expect(Kyuchi.fukakuOf("KariShion", "Kitsunebi")).toEqual({
+			hyojo = "Odoroki",
+			id = "KyuchiFukakuKitsunebiShion",
+		})
+		expect(Kyuchi.fukakuOf("KariShion", "Ito")).toEqual({ hyojo = "Odoroki", id = "KyuchiFukakuItoShion" })
+		expect(Kyuchi.fukakuOf("Aun", "Ito")).toEqual({ hyojo = "Ikari", id = "KyuchiFukakuItoAun" })
+		-- 表に無い組み合わせ（その見た目では囲まれない将・無い見た目・無い将）
+		expect(Kyuchi.fukakuOf("KariShion", "Fukuhei")).toBe(nil)
+		expect(Kyuchi.fukakuOf("KariRei", "Kitsunebi")).toBe(nil)
+		expect(Kyuchi.fukakuOf("Karma", "Fukuhei")).toBe(nil)
+		expect(Kyuchi.fukakuOf("KariRei", "Nai")).toBe(nil)
+		expect(Kyuchi.fukakuOf("Nai", "Ito")).toBe(nil)
+		local kazu = 0
+		local ids: { [string]: boolean } = {}
+		for mitame, row in Kyuchi.FUKAKU do
+			-- 見た目の種類は Kyuchi 節の Mitame にある
+			expect({ mitame, Config.Kyuchi.Mitame[mitame] ~= nil } :: { any }).toEqual({ mitame, true } :: { any })
+			for _, fukaku in row do
+				kazu += 1
+				expect({ fukaku.id, ids[fukaku.id] == nil } :: { any }).toEqual({ fukaku.id, true } :: { any })
+				ids[fukaku.id] = true
+				expect({ fukaku.id, Serifu.textOf(fukaku.id) ~= nil } :: { any }).toEqual(
+					{ fukaku.id, true } :: { any }
+				)
+				expect(table.find(RemoteSchema.hyojo, fukaku.hyojo) ~= nil).toBe(true)
+			end
+		end
+		expect(kazu).toBe(9)
+		expect(Serifu.textOf("KyuchiFukakuFukuheiRei")).toBe(
+			"くっ、不覚…！ こんな所に兵が潜んでいたなんて"
+		)
+		expect(Serifu.textOf("KyuchiFukakuItoAtoza")).toBe("ちっ…不覚。糸の罠か、囲まれた")
+	end
+)
+
+test(
+	"不覚の台詞（#365）: 台詞を出した行の「救え」（目標と知らせ）は、予兆から SukueMaByo 秒後。その前は囲んでいても出ない。知らせは出してよくなった見回りで 1 回だけ",
+	function()
+		local state = stateOf({ fukakuTeigiOf("A", "KariRei", "Fukuhei") })
+		local wana = state.list[1]
+		local rei = sho("KariRei", 5, 5)
+		local d = Kyuchi.susumeru(state, nyuryoku({ now = 0, dan = "Ban", sho = { rei } }), P)
+		expect(shuruiOf(d)).toEqual({ "Yocho:A" })
+		-- 予兆の出来事で、囲まれる将の台詞が引ける
+		expect(Kyuchi.fukakuKumiOf(state, d)).toEqual({
+			wana = "A",
+			sho = "KariRei",
+			hyojo = "Odoroki",
+			id = "KyuchiFukakuFukuheiRei",
+		})
+		Kyuchi.sukueMataseru(state, d, P)
+		expect(wana.sukueAt).toBe(2.5)
+		-- 予兆の間は、待たせた時刻の前でも後でも出ない
+		expect({ Kyuchi.sukueDeruKa(wana, 0), Kyuchi.sukueDeruKa(wana, 3) }).toEqual({ false, false })
+		-- 囲み（体力の減り・交戦の始まり）は今までどおり YochoByo 秒後。「救え」はまだ出ない
+		d = Kyuchi.susumeru(state, nyuryoku({ now = 1, dan = "Ban", sho = { rei } }), P)
+		expect(shuruiOf(d)).toEqual({ "Kakomu:A" })
+		expect({ wana.jotai, wana.kakomiAt } :: { any }).toEqual({ "Kakomi", 1 } :: { any })
+		-- 囲んだ出来事の並びでは、台詞は引けない（予兆の 1 か所だけ）
+		expect(Kyuchi.fukakuKumiOf(state, d)).toBe(nil)
+		expect(#Kyuchi.kakomiListOf(state)).toBe(1)
+		for _, now in { 1, 1.5, 2, 2.4 } do
+			expect({ now, Kyuchi.sukueDeruKa(wana, now) } :: { any }).toEqual({ now, false } :: { any })
+			expect(#Kyuchi.sukueListOf(state, now)).toBe(0)
+			expect(#Kyuchi.shiraseToru(state, now, { A = true })).toBe(0)
+		end
+		expect(wana.shiraseAt).toBe(nil)
+		-- SukueMaByo 秒を過ぎた見回りで出る。知らせは 1 回だけ取り出せる
+		expect(Kyuchi.sukueDeruKa(wana, 2.5)).toBe(true)
+		expect(Kyuchi.sukueListOf(state, 2.5)).toEqual({ wana })
+		expect(Kyuchi.shiraseToru(state, 2.5, { A = true })).toEqual({ wana })
+		expect(wana.shiraseAt).toBe(2.5)
+		expect(#Kyuchi.shiraseToru(state, 3, { A = true })).toBe(0)
+		expect(Kyuchi.sukueDeruKa(wana, 30)).toBe(true)
+		-- 囲んでいる間の減りは、「救え」を待たせている間も今までどおり（見せ方だけ遅らせる）
+		local hikaku = stateOf({ teigiOf("A") })
+		local hito = kakomu(hikaku)
+		local fukuhei = { A = { kashira = true, heisu = 40 } }
+		local a = Kyuchi.susumeru(state, nyuryoku({ now = 1.5, dan = "Ban", sho = { rei }, fukuhei = fukuhei }), P)
+		local b = Kyuchi.susumeru(hikaku, nyuryoku({ now = 1.5, dan = "Ban", sho = { hito }, fukuhei = fukuhei }), P)
+		expect({ a[1].shurui, a[1].ryo } :: { any }).toEqual({ b[1].shurui, b[1].ryo } :: { any })
+		expect(a[1].shurui).toBe("Heri")
+	end
+)
+
+test(
+	"不覚の台詞（#365）: 台詞の無い行（表に無い組み合わせ）と、台詞を出せなかった行は、今までどおり囲んだらすぐ「救え」。伏兵を出せなかった罠は知らせない",
+	function()
+		-- 表に無い将
+		local state = stateOf({ teigiOf("A") })
+		local wana = state.list[1]
+		local rei = sho("Rei", 5, 5)
+		local d = Kyuchi.susumeru(state, nyuryoku({ now = 0, dan = "Ban", sho = { rei } }), P)
+		expect(shuruiOf(d)).toEqual({ "Yocho:A" })
+		expect(Kyuchi.fukakuKumiOf(state, d)).toBe(nil)
+		expect(wana.sukueAt).toBe(nil)
+		expect(Kyuchi.sukueDeruKa(wana, 0.5)).toBe(false)
+		Kyuchi.susumeru(state, nyuryoku({ now = 1, dan = "Ban", sho = { rei } }), P)
+		expect(Kyuchi.sukueDeruKa(wana, 1)).toBe(true)
+		expect(Kyuchi.sukueListOf(state, 1)).toEqual({ wana })
+		-- 伏兵を出せなかった罠（次の見回りで消える）は、知らせない。出せた罠は囲んだ見回りで知らせる
+		expect(#Kyuchi.shiraseToru(state, 1, {})).toBe(0)
+		expect(wana.shiraseAt).toBe(nil)
+		expect(Kyuchi.shiraseToru(state, 1, { A = true })).toEqual({ wana })
+		expect(#Kyuchi.shiraseToru(state, 1.5, { A = true })).toBe(0)
+		-- 表にある将でも、見た目の種類が違えば台詞は無い
+		local chigau = stateOf({ fukakuTeigiOf("A", "KariRei", "Kitsunebi") })
+		d = Kyuchi.susumeru(chigau, nyuryoku({ now = 0, dan = "Ban", sho = { sho("KariRei", 5, 5) } }), P)
+		expect(shuruiOf(d)).toEqual({ "Yocho:A" })
+		expect(Kyuchi.fukakuKumiOf(chigau, d)).toBe(nil)
+		-- 台詞を持つ将でも、台詞を出せなかった（待たせる関数を呼ばない）時は、囲んだらすぐ
+		local dasenai = stateOf({ fukakuTeigiOf("A", "KariRei", "Fukuhei") })
+		local kariRei = sho("KariRei", 5, 5)
+		d = Kyuchi.susumeru(dasenai, nyuryoku({ now = 0, dan = "Ban", sho = { kariRei } }), P)
+		expect(Kyuchi.fukakuKumiOf(dasenai, d) ~= nil).toBe(true)
+		Kyuchi.susumeru(dasenai, nyuryoku({ now = 1, dan = "Ban", sho = { kariRei } }), P)
+		expect(Kyuchi.sukueDeruKa(dasenai.list[1], 1)).toBe(true)
+	end
+)
+
+test(
+	"不覚の台詞（#365）: 「救え」の前に片付いた行（救えた・主が倒された・将が倒れた・予兆の間に将が倒れた・主がいない・伏兵を出せなかった）は、SukueMaByo の前でも後でも「救え」も知らせも出ない",
+	function()
+		local fukuhei = { A = { kashira = true, heisu = 40 } }
+		-- 台詞を出して待たせた所（時刻 0 に予兆）から、tsuzuki で片付ける。その後はどの時刻でも出ない
+		local function tashikameru(
+			namae: string,
+			jotai: Kyuchi.Jotai,
+			riyu: Kyuchi.Riyu?,
+			tsuzuki: (state: Kyuchi.State, rei: Kyuchi.Sho) -> ()
+		)
+			local state = stateOf({ fukakuTeigiOf("A", "KariRei", "Fukuhei", "TekiNushi") })
+			local wana = state.list[1]
+			local rei = sho("KariRei", 5, 5)
+			local d = Kyuchi.susumeru(state, nyuryoku({ now = 0, dan = "Ban", sho = { rei } }), P)
+			expect(Kyuchi.fukakuKumiOf(state, d) ~= nil).toBe(true)
+			Kyuchi.sukueMataseru(state, d, P)
+			tsuzuki(state, rei)
+			expect({ namae, wana.jotai, wana.riyu } :: { any }).toEqual({ namae, jotai, riyu } :: { any })
+			for _, now in { 2, 2.4, 2.5, 3, 30 } do
+				expect({ namae, now, Kyuchi.sukueDeruKa(wana, now) } :: { any }).toEqual(
+					{ namae, now, false } :: { any }
+				)
+				expect(#Kyuchi.sukueListOf(state, now)).toBe(0)
+				expect(#Kyuchi.shiraseToru(state, now, { A = true })).toBe(0)
+			end
+			expect(wana.shiraseAt).toBe(nil)
+		end
+		-- 予兆の間に将が倒れた（Modosu。待ちへ戻り、待たせた時刻も忘れる）
+		tashikameru("Modosu", "Machi", nil, function(state)
+			local d = Kyuchi.susumeru(state, nyuryoku({ now = 0.5, dan = "Ban", sho = {} }), P)
+			expect(shuruiOf(d)).toEqual({ "Modosu:A" })
+			expect(state.list[1].sukueAt).toBe(nil)
+		end)
+		-- 予兆の間に罠の主が倒された（NushiNashi）
+		tashikameru("NushiNashi", "Kieta", "NushiNashi", function(state, rei)
+			local d = Kyuchi.susumeru(
+				state,
+				nyuryoku({ now = 0.5, dan = "Ban", sho = { rei }, nushiTaoreta = { TekiNushi = true } }),
+				P
+			)
+			expect(shuruiOf(d)).toEqual({ "Modosu:A", "Kieta:A" })
+		end)
+		-- 囲んだ後、SukueMaByo の前に伏兵の頭が倒れた（救えた）
+		tashikameru("Tasuketa", "Tasuketa", "Kashira", function(state, rei)
+			Kyuchi.susumeru(state, nyuryoku({ now = 1, dan = "Ban", sho = { rei } }), P)
+			Kyuchi.susumeru(state, nyuryoku({ now = 1.5, dan = "Ban", sho = { rei }, fukuhei = fukuhei }), P)
+			local d = Kyuchi.susumeru(
+				state,
+				nyuryoku({ now = 2, dan = "Ban", sho = { rei }, fukuhei = { A = { kashira = false, heisu = 40 } } }),
+				P
+			)
+			expect(shuruiOf(d)).toEqual({ "Tasuketa:A" })
+		end)
+		-- 囲んだ後、SukueMaByo の前に罠の主が倒された（救えた・理由 Nushi）
+		tashikameru("Nushi", "Tasuketa", "Nushi", function(state, rei)
+			Kyuchi.susumeru(state, nyuryoku({ now = 1, dan = "Ban", sho = { rei } }), P)
+			local d = Kyuchi.susumeru(
+				state,
+				nyuryoku({
+					now = 1.5,
+					dan = "Ban",
+					sho = { rei },
+					fukuhei = fukuhei,
+					nushiTaoreta = { TekiNushi = true },
+				}),
+				P
+			)
+			expect(shuruiOf(d)).toEqual({ "Tasuketa:A" })
+		end)
+		-- 囲んだ後、SukueMaByo の前に将が倒された
+		tashikameru("Utareta", "Utareta", "Utareta", function(state, rei)
+			Kyuchi.susumeru(state, nyuryoku({ now = 1, dan = "Ban", sho = { rei } }), P)
+			local d = Kyuchi.susumeru(state, nyuryoku({ now = 1.5, dan = "Ban", sho = {}, fukuhei = fukuhei }), P)
+			expect(shuruiOf(d)).toEqual({ "Utareta:A" })
+		end)
+		-- 伏兵を出せなかった（囲んだ次の見回りで消える）
+		tashikameru("FukuheiNashi", "Kieta", "FukuheiNashi", function(state, rei)
+			Kyuchi.susumeru(state, nyuryoku({ now = 1, dan = "Ban", sho = { rei } }), P)
+			local d = Kyuchi.susumeru(state, nyuryoku({ now = 1.5, dan = "Ban", sho = { rei } }), P)
+			expect(shuruiOf(d)).toEqual({ "Kieta:A" })
+		end)
+		-- 「救え」を出した後に救えた行は、そこで消える（知らせは重ねない）
+		local state = stateOf({ fukakuTeigiOf("A", "KariRei", "Fukuhei") })
+		local wana = state.list[1]
+		local rei = sho("KariRei", 5, 5)
+		Kyuchi.sukueMataseru(state, Kyuchi.susumeru(state, nyuryoku({ now = 0, dan = "Ban", sho = { rei } }), P), P)
+		Kyuchi.susumeru(state, nyuryoku({ now = 1, dan = "Ban", sho = { rei } }), P)
+		Kyuchi.susumeru(state, nyuryoku({ now = 2.5, dan = "Ban", sho = { rei }, fukuhei = fukuhei }), P)
+		expect(Kyuchi.shiraseToru(state, 2.5, { A = true })).toEqual({ wana })
+		Kyuchi.susumeru(
+			state,
+			nyuryoku({ now = 5, dan = "Ban", sho = { rei }, fukuhei = { A = { kashira = false, heisu = 40 } } }),
+			P
+		)
+		expect({ wana.jotai, Kyuchi.sukueDeruKa(wana, 5) } :: { any }).toEqual({ "Tasuketa", false } :: { any })
+		expect(#Kyuchi.shiraseToru(state, 5, { A = true })).toBe(0)
+		-- 予兆の間に倒れて待ちへ戻った罠は、また発動すれば台詞からやり直す（前の時刻は残らない）
+		local modoru = stateOf({ fukakuTeigiOf("A", "KariRei", "Fukuhei") })
+		Kyuchi.sukueMataseru(modoru, Kyuchi.susumeru(modoru, nyuryoku({ now = 0, dan = "Ban", sho = { rei } }), P), P)
+		Kyuchi.susumeru(modoru, nyuryoku({ now = 0.5, dan = "Ban", sho = {} }), P)
+		local d = Kyuchi.susumeru(modoru, nyuryoku({ now = 20, dan = "Ban", sho = { rei } }), P)
+		expect(shuruiOf(d)).toEqual({ "Yocho:A" })
+		expect(modoru.list[1].sukueAt).toBe(nil)
+		expect((Kyuchi.fukakuKumiOf(modoru, d) :: Kyuchi.FukakuKumi).sho).toBe("KariRei")
+		Kyuchi.sukueMataseru(modoru, d, P)
+		expect(modoru.list[1].sukueAt).toBe(22.5)
+	end
+)
+
+test(
+	"不覚の台詞（#365）: 同じ見回りで何人も予兆に入った時、台詞を言うのは行の表の順で最初の台詞を持つ 1 人だけ。「救え」は台詞の無い行も含めて全員が同じ時刻。次の見回りで入った将は別の組",
+	function()
+		-- A は台詞の無い将、B は令（伏兵）、C は紫苑（狐火）、D はアウン（糸）。地域は 100 ずつ離す
+		local state = stateOf({
+			teigiOf("A", { "Rei" }),
+			fukakuTeigiOf("B", "KariRei", "Fukuhei"),
+			fukakuTeigiOf("C", "KariShion", "Kitsunebi"),
+			fukakuTeigiOf("D", "Aun", "Ito"),
+		})
+		local chushin = {
+			A = { x = 0, z = 0 },
+			B = { x = 100, z = 0 },
+			C = { x = 200, z = 0 },
+			D = { x = 300, z = 0 },
+		}
+		local sannin = { sho("Rei", 0, 0), sho("KariRei", 100, 0), sho("KariShion", 200, 0) }
+		local d = Kyuchi.susumeru(state, nyuryoku({ now = 0, dan = "Ban", sho = sannin, chushin = chushin }), P)
+		expect(shuruiOf(d)).toEqual({ "Yocho:A", "Yocho:B", "Yocho:C" })
+		-- 先頭の行（A）に台詞が無いので、台詞を持つ最初の行（B の令）が言う。C の紫苑は言わない
+		local kumi = Kyuchi.fukakuKumiOf(state, d) :: Kyuchi.FukakuKumi
+		expect(kumi).toEqual({ wana = "B", sho = "KariRei", hyojo = "Odoroki", id = "KyuchiFukakuFukuheiRei" })
+		-- 選ぶのは行の表の順（出来事の並びの順ではない）
+		expect(Kyuchi.fukakuKumiOf(state, { d[3], d[2], d[1] })).toEqual(kumi)
+		-- 組の誰も台詞を持たなければ、誰も言わない
+		expect(Kyuchi.fukakuKumiOf(state, { d[1] })).toBe(nil)
+		expect(Kyuchi.fukakuKumiOf(state, {})).toBe(nil)
+		-- 「救え」は、台詞の無い A も言わなかった C も、同じ時刻（1 人目の台詞から SukueMaByo 秒後）
+		Kyuchi.sukueMataseru(state, d, P)
+		expect({ state.list[1].sukueAt, state.list[2].sukueAt, state.list[3].sukueAt } :: { any }).toEqual(
+			{ 2.5, 2.5, 2.5 } :: { any }
+		)
+		expect(state.list[4].sukueAt).toBe(nil)
+		-- 次の見回りで予兆に入った D は別の組で、自分の台詞を言い、自分の予兆から数える
+		local yonin = table.clone(sannin)
+		table.insert(yonin, sho("Aun", 300, 0))
+		local pp = table.clone(P)
+		pp.DojiJogen = 4
+		d = Kyuchi.susumeru(state, nyuryoku({ now = 0.5, dan = "Ban", sho = yonin, chushin = chushin }), pp)
+		expect(shuruiOf(d)).toEqual({ "Yocho:D" })
+		expect((Kyuchi.fukakuKumiOf(state, d) :: Kyuchi.FukakuKumi).id).toBe("KyuchiFukakuItoAun")
+		Kyuchi.sukueMataseru(state, d, pp)
+		expect(state.list[4].sukueAt).toBe(3)
+		expect(state.list[2].sukueAt).toBe(2.5)
+		-- 3 人は時刻 1 に囲まれ、2.5 にまとめて「救え」（知らせは 3 人を 1 回で取り出す）。D は 3 から
+		d = Kyuchi.susumeru(state, nyuryoku({ now = 1, dan = "Ban", sho = yonin, chushin = chushin }), pp)
+		expect(shuruiOf(d)).toEqual({ "Kakomu:A", "Kakomu:B", "Kakomu:C" })
+		local deta = { A = true, B = true, C = true, D = true }
+		expect(#Kyuchi.sukueListOf(state, 2)).toBe(0)
+		expect(#Kyuchi.shiraseToru(state, 2, deta)).toBe(0)
+		local hei = { kashira = true, heisu = 40 }
+		Kyuchi.susumeru(
+			state,
+			nyuryoku({ now = 1.5, dan = "Ban", sho = yonin, chushin = chushin, fukuhei = { A = hei, B = hei, C = hei } }),
+			pp
+		)
+		expect(state.list[4].jotai).toBe("Kakomi")
+		local shirase = Kyuchi.shiraseToru(state, 2.5, deta)
+		expect({ #shirase, shirase[1].sho, shirase[2].sho, shirase[3].sho } :: { any }).toEqual(
+			{ 3, "Rei", "KariRei", "KariShion" } :: { any }
+		)
+		expect(#Kyuchi.sukueListOf(state, 2.5)).toBe(3)
+		shirase = Kyuchi.shiraseToru(state, 3, deta)
+		expect({ #shirase, shirase[1].sho } :: { any }).toEqual({ 1, "Aun" } :: { any })
+		expect(#Kyuchi.sukueListOf(state, 3)).toBe(4)
+	end
+)
+
+test(
+	"伊賀3 の 5 段の大伏兵（#365）: 段が済む時に 3 人が同時に予兆に入ると、不覚の台詞は西の手の 1 人だけ。「救え」は 3 人とも同じ時刻（予兆から SukueMaByo 秒後）に 1 本",
+	function()
+		local haichi = Haichi.get("Iga3") :: Haichi.Haichi
+		local shoList: { Kyuchi.Sho } = {}
+		for _, butai in haichi.butai do
+			if butai.gun == "Mikatagun" and butai.jonin then
+				table.insert(
+					shoList,
+					{ id = butai.jonin, butai = butai.id, x = 0, z = 425, health = 1000, heisu = 100 }
+				)
+			end
+		end
+		local state = Kyuchi.new("Iga3") :: Kyuchi.State
+		local ma = Config.Kyuchi.SukueMaByo
+		local d = Kyuchi.danOwariOkosu(state, "Okukuruwa", shoList, 100)
+		expect(shuruiOf(d)).toEqual({ "Yocho:OenNishi", "Yocho:OenOte", "Yocho:OenHigashi" })
+		-- 言うのは、行の表の順で最初の西の手のカルマだけ（糸の台詞）
+		expect(Kyuchi.fukakuKumiOf(state, d)).toEqual({
+			wana = "OenNishi",
+			sho = "Karma",
+			hyojo = "Kumon",
+			id = "KyuchiFukakuItoKarma",
+		})
+		Kyuchi.sukueMataseru(state, d)
+		local oen = { state.list[3], state.list[4], state.list[5] }
+		for _, wana in oen do
+			expect({ wana.teigi.id, wana.sukueAt } :: { any }).toEqual({ wana.teigi.id, 100 + ma } :: { any })
+		end
+		-- 囲みは今までどおり予兆の YochoByo 秒後。「救え」はまだ出ない
+		local deta = { OenNishi = true, OenOte = true, OenHigashi = true }
+		local kakomiAt = 100 + Config.Kyuchi.YochoByo
+		Kyuchi.susumeru(
+			state,
+			{ now = kakomiAt, dt = 0.5, dan = "Ninomaru", sho = shoList, chushin = {}, fukuhei = {} }
+		)
+		expect(Kyuchi.kakomiListOf(state)).toEqual(oen)
+		expect(#Kyuchi.sukueListOf(state, kakomiAt)).toBe(0)
+		expect(#Kyuchi.shiraseToru(state, 100 + ma - 0.1, deta)).toBe(0)
+		-- SukueMaByo 秒後の見回りで、3 人ぶんをまとめて出す（知らせは 1 回）
+		expect(Kyuchi.sukueListOf(state, 100 + ma)).toEqual(oen)
+		expect(Kyuchi.shiraseToru(state, 100 + ma, deta)).toEqual(oen)
+		expect(#Kyuchi.shiraseToru(state, 100 + ma + 0.5, deta)).toBe(0)
+		expect({ oen[1].sho, oen[2].sho, oen[3].sho } :: { any }).toEqual({ "Karma", "Atoza", "Aun" } :: { any })
+	end
+)
+
+test(
+	"表の誤り（不覚の台詞の書き漏れ。#365）を弾く。窮地の行を持つステージは、行の kouho の将 × 行の見た目の種類の台詞が全部そろう",
+	function()
+		local moto = Dankai.kyuchiOf("Iga3")[1]
+		-- 行の見た目の種類を変えると、その見た目の台詞が無い
+		local row = table.clone(moto)
+		row.mitame = "Kitsunebi"
+		expect(kensa("Iga3", { row })).toEqual({
+			"窮地 OtoFukuhei の相手 KariRei の不覚の台詞（見た目 Kitsunebi）が無い",
+		})
+		-- 相手に将を足すと、その将の台詞が無い（糸の台詞は持っていても、伏兵の台詞は無い）
+		row = table.clone(moto)
+		row.aite = { kimekata = "Saisho", kouho = { "KariRei", "Karma" } }
+		expect(kensa("Iga3", { row })).toEqual({
+			"窮地 OtoFukuhei の相手 Karma の不覚の台詞（見た目 Fukuhei）が無い",
+		})
+		-- 表の台詞の ID が台詞の表に無い
+		local saved = Kyuchi.FUKAKU.Fukuhei.KariRei
+		Kyuchi.FUKAKU.Fukuhei.KariRei = { hyojo = "Odoroki", id = "NaiSerifu" }
+		local mondai = kensa("Iga3", { moto })
+		Kyuchi.FUKAKU.Fukuhei.KariRei = saved
+		expect(mondai).toEqual({
+			"窮地 OtoFukuhei の相手 KariRei の不覚の台詞 NaiSerifu が台詞の表に無い",
+		})
+		expect(kensa("Iga3", { moto })).toEqual({})
+		-- 窮地の行を持つ定義（今は伊賀3 だけ）は、kouho × mitame が全部そろい、文もある
+		local stages: { string } = {}
+		local kumi = 0
+		for stageId, teigi in Dankai.definitions do
+			if teigi.kyuchi then
+				table.insert(stages, stageId)
+				expect({ stageId, kensa(stageId, teigi.kyuchi) } :: { any }).toEqual({ stageId, {} } :: { any })
+				for _, wana in teigi.kyuchi do
+					for _, aite in wana.aite.kouho or {} do
+						kumi += 1
+						local fukaku = Kyuchi.fukakuOf(aite, wana.mitame)
+						expect({ wana.id, aite, fukaku ~= nil and Serifu.textOf((fukaku :: any).id) ~= nil } :: { any }).toEqual(
+							{ wana.id, aite, true } :: { any }
+						)
+					end
+				end
+			end
+		end
+		expect(stages).toEqual({ "Iga3" })
+		-- 伊賀3 は 2 段の令・紫苑と、5 段の 3 + 1 + 3 人
+		expect(kumi).toBe(9)
 	end
 )

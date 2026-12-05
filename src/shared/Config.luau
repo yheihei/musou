@@ -2312,6 +2312,7 @@ export type KyuchiMitame = {
 export type KyuchiSection = {
 	Interval: number,
 	YochoByo: number,
+	SukueMaByo: number,
 	YochoKazu: number,
 	YochoHankei: number,
 	KashiraZure: number,
@@ -11236,6 +11237,11 @@ local Config: Config = {
 	Kyuchi = {
 		Interval = 0.5, -- 見回る間隔（秒）
 		YochoByo = 1, -- 予兆（土煙と音）から伏兵が出るまでの秒（本文「出る 1 秒前」）
+		-- 囲まれる将が不覚の台詞（Kyuchi.luau の FUKAKU）を言った時に、予兆から知らせ「囲まれた！」と目標「{名前}を救え！」を
+		-- 出すまでの秒（#365。予兆の YochoByo を含む。囲み・体力の減り・交戦は今までどおり YochoByo 秒後に始まり、見せ方だけ
+		-- 遅らせる。台詞を言わない将は囲んだらすぐ出す）。戦闘の台詞は 1 本 5.5 秒出るので、台詞の途中で「救え」が並ぶ。仮の値で、
+		-- 遊んで決める（短ければ 3、もたつくなら 2）
+		SukueMaByo = 2.5,
 		YochoKazu = 4, -- 予兆を出す点の数（囲まれる将の周りに等しい角度で並べる）
 		YochoHankei = 9, -- 予兆を出す点の、将からの距離（スタッド。下忍の広がり GeninKotai 節の Spread 10 の内）
 		KashiraZure = 7, -- 伏兵の頭の部隊を出す場所の、将からの距離（スタッド。将から見て地域の中心の側）

@@ -7,19 +7,26 @@
 -- Kyuchi.susumeru へ渡し、返ってきた出来事を起こす
 -- - 予兆（Yocho）: 将の周りに現れの演出（見た目の種類の Araware。土煙と音）を並べ、将の部隊をその場に止める
 --   （HoshinService.overridePosition）。予兆の間に将が倒れたら放す（Modosu）
+-- - 不覚の台詞（#365）: 予兆の出来事を起こした後に、その並びで予兆に入った将のうち 1 人（Kyuchi.fukakuKumiOf。表 FUKAKU）が
+--   「救え」の前に状況を一言いう（SerifuService.play。お礼と同じ出し方）。見回り・段が済む時・窓口のどの発動も、出来事を
+--   起こす 1 か所（okosu）を通る。台詞を出せたら、その組の「救え」を Kyuchi 節の SukueMaByo 秒後まで待たせる
+--   （Kyuchi.sukueMataseru）。遅らせるのは見せ方（知らせと目標）だけで、囲み・体力の減り・交戦は今までどおり
 -- - 囲む（Kakomu）: 伏兵の頭の部隊（配置の待つ部隊）を将のそばに出す。出す順は段の効果 Shutsugen と同じ
 --   （ButaiService.dasuMachi に場所を渡す → GundanService.dasuMachi → JoninService.tochaku）。頭を倒したら残りの兵が敗走する
 --   印を付け（無限の追手と同じ）、将の部隊とすぐ交戦にする（ButaiService.startKosen。秘計の伏兵の奇襲と同じ口。近くに
 --   味方の部隊がいても断らない）。将はその場にとどめる（JoninService.overrideMokutekichi。とどめている間は上忍同士の
---   データの戦いから外れるので、将の体力を減らすのは下の減りだけになる）。知らせ「{名前}が伏兵に囲まれた！」を送る
---   （同じ見回りで囲まれた将は 1 本にまとめる。GundanService.kyuchiShirase）
+--   データの戦いから外れるので、将の体力を減らすのは下の減りだけになる）
+-- - 知らせ「{名前}が伏兵に囲まれた！」は、「救え」を出してよくなった見回り（Kyuchi.shiraseToru。不覚の台詞を出していない
+--   行は囲んだ見回り、出した組は予兆から SukueMaByo 秒後）で送る（同じ見回りの将は 1 本にまとめる。
+--   GundanService.kyuchiShirase）。時刻は task.delay で持たず、見回りのたびに行の状態から決める。その前に片付いた行は送らない
 -- - 囲んでいる間の見え方（#356）: 囲む伏兵の部隊に、部隊の省ける欄を 2 つ付ける（ButaiService.setNarabi = 囲まれた将を中心に
 --   した輪、setWakuSaki = 輪の数までは個体を先に出す。値は Kyuchi.narabiOf・wakuSakiOf）。個体を席に出して席へ戻すのは
 --   GeninKotaiService で、ここは付けて外すだけ（救えた・倒された・消えたで外す。部隊が無くなれば ButaiService が忘れる）
 -- - 囲んでいる間（Heri）: 将の体力を減らす（JoninService.setHealth。名札は Sonota:Kyuchi）。0 になれば今ある撃破の流れ
 --   （一時退避か最終離脱）へそのまま入る。目標の文「{名前}を救え！」と対象（伏兵の頭 = 目標の光とミニマップの輪）は、
---   DankaiService へ渡す（setKyuchiProvider。何人かは 1 本にまとめる）。囲んでいる行に罠の主（#343）がいて戦場に出て
---   いれば、主も対象に足す（主を倒しても救える）
+--   DankaiService へ渡す（setKyuchiProvider。何人かは 1 本にまとめる）。出すのは「救え」を出してよい行だけ
+--   （Kyuchi.sukueListOf。知らせと同じ決まり）。囲んでいる行に罠の主（#343）がいて戦場に出ていれば、主も対象に足す
+--   （主を倒しても救える）
 -- - 救えた（Tasuketa）: 将と部隊を放し、味方軍の士気を上げ、将のお礼の台詞を 1 本送る。囲む兵が尽きて頭が残った時は、
 --   頭は部隊を失った敵の上忍としてそのまま残る（共通の決まり）
 -- - 救えなかった（Utareta）: 知らせ「{名前}が討たれた…」を送り（同じ撃破の「一時退避」の札は出さない。
@@ -36,8 +43,9 @@
 --
 -- 窓口
 -- - DumpKyuchi で、罠ごとの様子・相手の将・発動と囲みと終わりの秒・将の体力と今の 1 秒あたりの減り・伏兵の兵数と頭・
---   囲んでいる間に付けている欄（輪の席の数と半径・枠の優先）・
---   両軍の士気・目標を替えているかと、記録を JSON で返す（文字は半角だけ）
+--   囲んでいる間に付けている欄（輪の席の数と半径・枠の優先）・「救え」を待たせた先の秒と知らせを出した秒・今「救え」を
+--   出しているか・両軍の士気・目標を替えているかと、記録を JSON で返す（文字は半角だけ）。記録の Serifu は、不覚の台詞が
+--   「罠 ID:将 ID:台詞 ID」、お礼が「台詞 ID」
 -- - OkosuKyuchi <罠 ID> [将のキャラクター ID] で、段と地域を見ずに発動させる（省くと行の相手の先頭）
 
 local HttpService = game:GetService("HttpService")
@@ -310,9 +318,35 @@ local function utareta(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi, wana: Kyuchi.Wa
 	print(`[Kyuchi] {teigi.id}: {tostring(d.sho)} が倒された（囲んでから {byo} 秒）`)
 end
 
+-- 出来事の並び list で予兆に入った将のうち 1 人が、不覚の台詞を言う（#365）。出せたら、その組の「救え」を待たせる
+local function fukaku(current: Kyuchi.State, list: { Kyuchi.Dekigoto })
+	local kumi = Kyuchi.fukakuKumiOf(current, list)
+	if not kumi then
+		return
+	end
+	local okutta = SerifuService.play(kumi.sho, kumi.hyojo, kumi.id, StageService.getMembers())
+	if okutta then
+		Kyuchi.sukueMataseru(current, list)
+	end
+	nokosu(if okutta then "Serifu" else "SerifuShippai", `{kumi.wana}:{kumi.sho}:{kumi.id}`)
+end
+
+-- 知らせ「囲まれた！」を、「救え」を出してよくなった将のぶんだけ送る（同じ見回りのぶんは 1 本。#365）
+local function kakomaretaShirase(current: Kyuchi.State)
+	local kakomareta: { string } = {}
+	for _, wana in Kyuchi.shiraseToru(current, os.clock(), dashita) do
+		if wana.sho then
+			table.insert(kakomareta, wana.sho)
+		end
+	end
+	if #kakomareta > 0 then
+		local okutta = GundanService.kyuchiShirase("Kyuchi", kakomareta)
+		nokosu(if okutta then "Shirase" else "ShiraseShippai", `Kyuchi:{table.concat(kakomareta, "+")}`)
+	end
+end
+
 -- 出来事を順に起こす。囲んだ知らせと倒された知らせは、同じ見回りのぶんを 1 本にまとめる
 local function okosu(current: Kyuchi.State, list: { Kyuchi.Dekigoto })
-	local kakomareta: { string } = {}
 	local utaretaSho: { string } = {}
 	for _, d in list do
 		local wana = Kyuchi.find(current, d.wana)
@@ -328,9 +362,7 @@ local function okosu(current: Kyuchi.State, list: { Kyuchi.Dekigoto })
 			end
 			nokosu("Modosu", `{teigi.id}:{tostring(d.sho)}`)
 		elseif d.shurui == "Kakomu" then
-			if kakomu(d, teigi) and d.sho then
-				table.insert(kakomareta, d.sho)
-			end
+			kakomu(d, teigi)
 		elseif d.shurui == "Heri" then
 			local jonin = if d.sho then JoninService.get(d.sho) else nil
 			if jonin and d.sho and d.ryo then
@@ -369,10 +401,8 @@ local function okosu(current: Kyuchi.State, list: { Kyuchi.Dekigoto })
 			print(`[Kyuchi] {teigi.id}: 消えた（{tostring(d.riyu)}）`)
 		end
 	end
-	if #kakomareta > 0 then
-		local okutta = GundanService.kyuchiShirase("Kyuchi", kakomareta)
-		nokosu(if okutta then "Shirase" else "ShiraseShippai", `Kyuchi:{table.concat(kakomareta, "+")}`)
-	end
+	fukaku(current, list)
+	kakomaretaShirase(current)
 	if #utaretaSho > 0 then
 		local okutta = GundanService.kyuchiShirase("Utareta", utaretaSho)
 		nokosu(if okutta then "Shirase" else "ShiraseShippai", `Utareta:{table.concat(utaretaSho, "+")}`)
@@ -446,7 +476,8 @@ local function onStarted(info: StageService.StartInfo)
 	end
 end
 
--- 今、囲まれている将の目標の文と対象（伏兵の頭）。囲まれていなければ文は nil
+-- 今、囲まれている将の目標の文と対象（伏兵の頭）。「救え」を出してよい行だけ（不覚の台詞を出した組は、予兆から
+-- SukueMaByo 秒後から。#365）。出す行が無ければ文は nil
 local function mokuhyoOf(): (string?, { string })
 	local current = state
 	if not current then
@@ -456,7 +487,7 @@ local function mokuhyoOf(): (string?, { string })
 	local taisho: { string } = {}
 	-- 囲んでいる行の罠の主（#343。倒すと囲まれている将が全員自由になる）。戦場に出ていて倒れていなければ、主も対象にする
 	local nushiTaisho: { string } = {}
-	for _, wana in Kyuchi.kakomiListOf(current) do
+	for _, wana in Kyuchi.sukueListOf(current, os.clock()) do
 		local jonin = if wana.sho then JoninService.get(wana.sho) else nil
 		if jonin and not Jonin.isDefeated(jonin) then
 			table.insert(names, jonin.displayName)
@@ -486,10 +517,12 @@ local function registerDebugCommands()
 			.. "相手の将 sho と部隊 butai・発動 yocho と囲み kakomi と終わり owari の秒（出撃から）・囲んでから終わるまで byo・"
 			.. "終わった理由 riyu・将の体力 hp と上限 hpMax と囲んだ時 hp0・今の 1 秒あたりの減り heriByo と減らした合計 heri・"
 			.. "伏兵の部隊 fukuhei と兵数 hei・出た時 hei0・頭 kashira と生きているか ikiteru・囲んでいる間に伏兵の部隊へ"
-			.. "付けている欄（輪の席の数 wa と半径 waHankei・枠の優先 saki。#356。席の個体は DumpNarabi）・地域の中心と大きさ・"
+			.. "付けている欄（輪の席の数 wa と半径 waHankei・枠の優先 saki。#356。席の個体は DumpNarabi）・「救え」（知らせと"
+			.. "目標）を不覚の台詞で待たせた先の秒 sukueMachi（#365。待たせていなければ無い）・知らせ「囲まれた」を出した秒 "
+			.. "shirase・今「救え」を出しているか sukue・地域の中心と大きさ・"
 			.. "今地域の中にいる相手 naka と、今の段 ima・同時の数 doji・両軍の士気 shiki・目標を替えているか mokuhyoKae・"
 			.. "目標の対象 taisho・記録 kiroku と、罠の主（#343。行の nushi）ごとの部隊 butai・上忍 jonin・戦場に出たか deta・"
-			.. "倒されたか taoreta を JSON で返す",
+			.. "倒されたか taoreta を JSON で返す。記録の Serifu は、不覚の台詞（#365）が「罠 ID:将 ID:台詞 ID」、お礼が「台詞 ID」",
 		function()
 			local current = state
 			local now = os.clock()
@@ -540,6 +573,9 @@ local function registerDebugCommands()
 					wa = if narabi then narabi.kazu else nil,
 					waHankei = if narabi then narabi.hankei else nil,
 					saki = ButaiService.wakuSakiOf(teigi.fukuhei),
+					sukueMachi = byoOf(wana.sukueAt),
+					shirase = byoOf(wana.shiraseAt),
+					sukue = Kyuchi.sukueDeruKa(wana, now),
 					x = if c then math.round(c.x) else nil,
 					z = if c then math.round(c.z) else nil,
 					sizeX = teigi.chiiki.size.x,
