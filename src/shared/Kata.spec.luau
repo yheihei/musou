@@ -310,6 +310,66 @@ test(
 	end
 )
 
+test(
+	"敵軍の人物の型で、単独で出せて間合いが 12 より長い型は待ち（Machi）を持つ",
+	function()
+		-- 単独で出せて（重みがあり抽選で選ばれる）間合いの長い型に待ちが無いと、その距離に立つ相手へ近づかずに同じ型を続ける
+		-- （#315。於兎を正面 13 に 70 秒で転がし巻 ×14、3 段の 1・2 段目は 0 回だった）。待ちの間は抽選から外れ（hazureRiyuOf）、
+		-- 将は歩いて近づいて 1 段目かチャージへつなぐ。見るのは敵軍の将の型（Kojin）で、味方の人物の型（MikataKojin）は見ない。
+		-- 今は除く型（型 ID と理由）。待ちを足したらここから消す
+		local NOZOKU: { [string]: string } = {
+			KarmaNage = "本人が伊賀1・伊賀2 で遊んだ挙動なので今は変えない。土曜に本人へ聞く（#315 の PM の決定）",
+			AtozaTataki = "間合い 13。カルマと同じく本人が伊賀1 で遊んだ挙動なので、カルマと一緒に聞くまで変えない",
+			SakuyaUchi = "通常の 1 段目。離れた所から 3 段を通しで出す人物で、同じ型だけが続かない（伊賀2 で確定した型）",
+		}
+		local saidaiKankaku = Config.Kata.Interval + Config.Kata.IntervalRandom
+		local aruku = Config.Stats.Jonin.WalkSpeed
+		local mita: { [string]: boolean } = {}
+		local motsu: { string }, nai: { string }, mijikai: { string }, nozoita: { string } = {}, {}, {}, {}
+		for _, kata in Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } } do
+			for id, def in kata do
+				if mita[id] or def.Weight <= 0 or def.Maai <= 12 then
+					continue
+				end
+				mita[id] = true
+				local machi = def.Machi
+				if NOZOKU[id] then
+					-- 待ちを足した型が除く表に残っていたら落とす
+					expect(machi).toBe(nil)
+					table.insert(nozoita, id)
+				elseif machi == nil then
+					table.insert(nai, id)
+				else
+					table.insert(motsu, id)
+					-- 待ちは、型の長さ + 次の抽選までの一番長い間隔より長い（出した次の抽選で同じ型を選べない）。型を出し終えてから
+					-- 待ちが明けるまでに、上忍の歩く速さで、間合いの端から将の止まる距離（Config.Kata.Maai）まで歩ける
+					local nagasa = ActionState.duration(Kata.timelineOf(def))
+					if machi <= nagasa + saidaiKankaku or (machi - nagasa) * aruku < def.Maai - Config.Kata.Maai then
+						table.insert(mijikai, id)
+					end
+				end
+			end
+		end
+		table.sort(nai)
+		table.sort(mijikai)
+		table.sort(nozoita)
+		expect(nai).toEqual({})
+		expect(mijikai).toEqual({})
+		expect(nozoita).toEqual({ "AtozaTataki", "KarmaNage", "SakuyaUchi" })
+		-- #315 で待ちを足した 3 つ（於兎・宇迦・おえんの 3 段目）
+		for _, id in { "OtoKorogashi", "UkaKitsunebi", "OenKarame" } do
+			expect(table.find(motsu, id) ~= nil).toBe(true)
+		end
+		-- 於兎で確かめる: 転がし巻を出した後の待ちの間は、正面 13 の抽選から外れる。3 段の続きは待ちを見ないで続く
+		local korogashi = Kata.get("OtoKorogashi") :: Kata.Entry
+		local ake = Kata.machiByoOf(korogashi.def, "KariOto") :: number
+		local machi = { OtoKorogashi = ake }
+		expect(Kata.hazureRiyuOf(korogashi, 13, machi, ake - 0.01)).toBe("Machi")
+		expect(Kata.hazureRiyuOf(korogashi, 13, machi, ake)).toBe(nil)
+		expect((Kata.tsugiOf((Kata.get("OtoKaeshi") :: Kata.Entry).def, 9) :: Kata.Entry).id).toBe("OtoKorogashi")
+	end
+)
+
 test("首領は首領だけの型も重みで選ぶ", function()
 	-- 距離 5 の重みは Kiri 3・Nage 1・Ookiri 2（合計 6）。乱数 0.9 は 5.4 で Ookiri
 	local entries = Kata.listOf(true, PARAMS)
