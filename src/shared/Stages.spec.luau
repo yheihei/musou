@@ -169,10 +169,11 @@ test(
 		expect(idsOf("Iga")).toEqual({ "Iga1", "Iga2Shin", "Iga3", "Test" })
 		expect(idsOf("Koga")).toEqual({})
 		-- 絵と題と出撃先を同じ定義から引く
-		local iga1, iga2 = Stages.get("Iga1"), Stages.get("Iga2Shin")
+		local iga1, iga2, iga3 = Stages.get("Iga1"), Stages.get("Iga2Shin"), Stages.get("Iga3")
 		expect(iga1 and iga1.eyecatch).toBe("Invasion")
 		expect(iga1 and iga1.displayName).toBe("風魔襲来")
 		expect(iga2 and iga2.eyecatch).toBe("BurningCastle")
+		expect(iga3 and iga3.eyecatch).toBe("Siege")
 		local moto = Stages.SHIKEN_ENTRY
 		Stages.SHIKEN_ENTRY = false
 		local honban = idsOf("Iga")
@@ -250,6 +251,7 @@ test(
 		expect(Stages.isAvailable("Kiroku")).toBe(false)
 		expect((Stages.get("Iga1") :: Stages.Stage).eyecatch).toBe("Invasion")
 		expect((Stages.get("Iga2Shin") :: Stages.Stage).eyecatch).toBe("BurningCastle")
+		expect((Stages.get("Iga3") :: Stages.Stage).eyecatch).toBe("Siege")
 		for _, id in { "Iga1", "Iga2Shin", "Test" } do
 			expect((Stages.get(id) :: Stages.Stage).naibu).toBe(nil)
 		end

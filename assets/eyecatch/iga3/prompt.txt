@@ -1,0 +1,33 @@
+画像生成で1枚作り、作業用の場所に iga-3-siege.png として保存する（横長 16:9。ほかのファイルは変えない。添付の画像は書き換えない）。指示文は次のとおり。
+
+Create ONE landscape 16:9 key-art illustration for a stage-select card of a ninja action game. Stage 3: "Siege of the Koga castle".
+
+Attached images, in order:
+- Image 1 and Image 2: the finished cards for stage 1 and stage 2. They are STYLE references only. Match their rendering exactly: big chibi characters with thick black outlines and flat cel colouring in the foreground, a richly painted, detailed Japanese background with ink-like line work, the same level of detail, the same overall darkness and contrast (dark-to-mid tones, not bright daylight). Do NOT copy their characters, their composition or their scene.
+- Image 3: official character art of Karma (Fuma clan). Silver-grey hair, red eyes with a red mark under each eye, a long purple scarf, a dark sleeveless outfit with one red diagonal line, a spiked demon-face pauldron on his right shoulder, spiked gauntlets, a kusarigama (chain sickle) with a dark chain.
+- Image 4: official character art of Shion (Iga clan). Dark red-brown hair in a high ponytail tied with a purple ribbon, pink-red eyes with a red mark under the eye, a black fur collar, a dark teal short kimono, a tiger-striped fur obi with a purple cord and bow, black iron claws on both hands, grey thigh-high socks.
+- Image 5: official character art of Ganzi (Koga clan, the enemy leader). An old man with grey hair tied up in a spiky topknot with one light streak, heavy grey eyebrows, a black eyepatch over his left eye (viewer's right), a big grey beard and moustache, a black haori with orange-red lining edges over a brown kimono, red-brown prayer beads on both wrists, hands pressed together in a ninja hand seal.
+
+Characters (keep the official designs from Images 3, 4 and 5 faithfully: same faces, hair, costumes, colours, weapons, chibi proportions and thick outlines; do not redesign them and do not add other named characters):
+- Karma: large, in the left foreground, leaping into the attack toward the castle, swinging the kusarigama so the chain arcs across the lower part of the picture, purple scarf streaming behind him, a confident smirk. Three-quarter view so his face is clearly visible.
+- Shion: large, in the right foreground, dashing forward low to the ground toward the castle with both iron claws spread, ponytail and ribbon flying, a fierce serious face. Three-quarter view so her face is clearly visible.
+- The two are allies attacking together (the Iga and Fuma alliance). They are as LARGE in the frame as the characters in Images 1 and 2: each head is about 40% of the picture height and each figure spans roughly 70% of the picture height, partly cropped by the left, right and bottom edges of the frame the same way as in Images 1 and 2. The castle stays clearly visible between and above them.
+- Ganzi: SMALL, in the distance, standing calmly on the roof of the main gate tower of the castle with his hands in the seal, a faint dark-violet aura of illusion around him. He must be recognisable by his grey topknot, beard, eyepatch and black haori, but he is much smaller than the two allies (about one eighth of the picture height). Even at this size draw his face exactly as in Image 5: his right eye (on the viewer's left) is OPEN and visible, and only his left eye (on the viewer's right) is covered by the black eyepatch. Not sunglasses, not a band over both eyes.
+
+Scene (background):
+- A large Japanese mountain castle of the Koga clan seen from the attackers' side (from the south), in the upper centre and upper right. A five-storey keep (tenshu) with white plaster walls, dark grey tiled roofs and golden shachi ornaments, standing on a tall three-step stone base. Below it: layered baileys with white plastered walls, corner turrets, a big two-storey main gate (yagura-mon) in the centre, a moat with an earthen bridge in front of the gate, twisted pines along the walls.
+- The castle is under siege from THREE directions: three columns of small ninja soldiers with plain banners and torches converge on it, one from the left through a bamboo grove toward a side gate, one up the central road toward the main gate, one from the right along a stream toward a water gate. Plain banners only: deep indigo ones and dark crimson ones mixed, with no symbols.
+- Siege engines: a wooden trebuchet on a hill at the left hurling a stone, a roofed battering ram at the main gate, volleys of fire arrows drawing thin bright arcs from the right toward the castle walls.
+- Keep the background bold and readable when the picture is shrunk to a small card (about 480 pixels wide): a big clear keep, a big clear gate, a few bold groups of soldiers and banners, not a mass of tiny details.
+- The castle is still standing and mostly intact. Only the TOP storey of the keep has just caught fire: a compact flame and one long column of dark smoke leaning in the wind. No sea of flames, no fire covering the whole castle, no burning sky.
+
+Colour and light (important, so that this card is told apart from the other two at a glance):
+- Image 1 is a blue-violet moonlit night. Image 2 is a crimson and orange inferno. This card must be neither.
+- Dominant colours: deep jade green, teal and cold grey-green. A stormy early-dawn sky in dark teal and green-grey clouds with a pale yellow-green break of light low on the horizon behind the castle, morning mist in the valleys, dark green pines and bamboo.
+- Warm colours only as small accents: the fire at the top of the keep, the fire arrows, the torches, a little rim light on the characters. Red and orange must stay a small part of the picture.
+- Overall brightness, saturation and contrast like Images 1 and 2 (average tone dark-to-mid, strong lights and deep shadows). The greens are rich and saturated (emerald and jade, not grey or muddy), and the pale yellow-green dawn light is wide enough to light the mist and the castle walls, so the card is not darker or duller than Images 1 and 2.
+
+Rules:
+- Landscape 16:9, full bleed, the picture fills the whole frame.
+- No text, no letters, no kanji, no numbers, no logos, no crests or symbols on banners, no signature, no watermark, no border, no frame, no UI.
+- One single picture, not a collage or panels.

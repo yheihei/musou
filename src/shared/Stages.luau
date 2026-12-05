@@ -38,8 +38,8 @@ export type Stage = {
 	id: string,
 	-- 選択画面に出す名前
 	displayName: string,
-	-- 選択画面の影絵。指定しないステージは従来の塗りのまま
-	eyecatch: ("Invasion" | "BurningCastle")?,
+	-- 選択画面の絵と影絵（StageEyecatch.luau）。指定しないステージは従来の塗りのまま
+	eyecatch: ("Invasion" | "BurningCastle" | "Siege")?,
 	-- 旧配置は記録・復元用に定義だけを残し、出撃や自動生成から外す
 	archived: boolean?,
 	-- どのクランのストーリーか
@@ -344,6 +344,7 @@ local definitions: { [string]: Stage } = {
 	-- - 道の障壁・景色・イベントシーン・戦況の台詞はまだ無い（骨組み）
 	Iga3 = {
 		id = "Iga3",
+		eyecatch = "Siege",
 		displayName = "甲賀の城攻め",
 		clan = "Iga",
 		order = 0,

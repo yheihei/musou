@@ -107,7 +107,8 @@ test(
 		-- 伊賀2 だけの欄は写していない（UI・カメラ・HUD・イベントシーンを足していない）。城の見た目は、伊賀2 の
 		-- 表でなく甲賀の城の部品の表（#240。Iga3Shiro.luau。ShiroHyo.spec.luau）。道の障壁は城に当たりを付けるために入れる（#282）
 		expect(stage.shiro).toBe("Iga3Shiro")
-		expect(stage.eyecatch).toBe(nil)
+		-- 選択画面の絵は伊賀3 の「城攻め」（#327）。伊賀2 の炎上する天守を借りない
+		expect(stage.eyecatch).toBe("Siege")
 		expect(stage.eventScenes).toEqual({})
 		expect(stage.michiShoheki).toBe(true)
 		expect(stage.tekiHojuNashi).toBe(nil)

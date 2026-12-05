@@ -1,0 +1,30 @@
+伊賀3「甲賀の城攻め」の選択画面の札の絵（#327）
+
+絵: iga-3-siege.png（1672 x 941。codex の出力のまま。色や大きさを後から変えていない）
+指示文: prompt.txt（codex に渡した文そのまま。3 回目）
+作った日: 2026-12-05
+Roblox の画像 ID: rbxassetid://134802272224010（2026-12-05 に Studio の upload_image で登録。yhei_hei 所有）
+
+元にした公式原画（NINJAMCP の 2D イラスト。元画像はリポジトリに入れない）
+- #024 カルマ（風魔） https://cn-lore-mcp.nubonba.workers.dev/images/024.jpg  左の手前
+- #031 紫苑（伊賀） https://cn-lore-mcp.nubonba.workers.dev/images/031.jpg  右の手前
+- #016 岩爺（甲賀） https://cn-lore-mcp.nubonba.workers.dev/images/016.jpg  大手門の櫓の上（小さく）
+
+絵柄の見本（絵柄・明るさをそろえるためだけに添付。人物と場面は写させていない）
+- 伊賀1 の v2（風魔襲来。ハヤテ・アトザ）
+- 伊賀2 の v2（炎上する天守。令・結）
+
+呼び方（添付の順は 伊賀1・伊賀2・#024・#031・#016）
+codex exec -i style-iga1.jpg -i style-iga2.jpg -i 024-karma.jpg -i 031-shion.jpg -i 016-ganzi.jpg \
+  -m gpt-6-astra -c 'model_reasoning_effort="low"' --skip-git-repo-check -C <作業場所> -s workspace-write \
+  --add-dir ~/.codex/generated_images - < prompt.txt
+
+測った値（ImageMagick。平均の明るさ・標準偏差・平均の色）
+- 伊賀1 v2: 1672 x 941、0.321、0.209、srgb(30%,28%,38%) 青紫
+- 伊賀2 v2: 1672 x 941、0.337、0.212、srgb(48%,28%,26%) 赤
+- 伊賀3:    1672 x 941、0.312、0.228、srgb(32%,33%,31%) 緑
+
+作り直し
+- 1 回目: 人物が伊賀1・2 より小さく、暗い（平均 0.295）
+- 2 回目: 人物を大きく、緑を濃く。岩爺の眼帯が両目の帯になった
+- 3 回目: 岩爺の眼帯を原画どおりに（これを使う。カルマの鎌の刃は画面の外で、鎖だけが見える）

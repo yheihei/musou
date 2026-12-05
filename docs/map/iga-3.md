@@ -12,6 +12,7 @@
 - 段の表は `src/shared/Dankai.luau` の `Iga3`、目標の文は `Serifu.luau` の `DankaiIga3…`
 - 区画 `Workspace.Stages.Iga3` はプレースにまだ無い（置く道具は下の「区画と城の見た目」。#240）。無い間は、Studio のテストプレイで、サーバーが起動のたびに灰箱（床・外周の壁・範囲）を作り、甲賀の城の見た目（`src/shared/Iga3Shiro.luau`）を重ねる。目印は構成の位置から、門の壁と扉は出撃のたびに MonService が置く
 - 敵軍は甲賀（本人 2026-12-03）。味方軍は伊賀で、風魔のアトザ・アウン・カルマは連合のクラン（`Stages.luau` の `rengo`）として味方軍の部隊の将になる
+- 選択画面の札の絵は `Stages.luau` の `eyecatch = "Siege"`（#327。`StageEyecatch.luau` の画像と影絵。元の絵と指示文は `assets/eyecatch/iga3`）
 - 検査は `src/shared/Iga3.spec.luau`
 
 ## 図（PM判断の座標の写し）

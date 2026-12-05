@@ -5,9 +5,11 @@ local ContentProvider = game:GetService("ContentProvider")
 local StageEyecatch = {}
 
 -- 承認済みの v2。Creator Dashboard の画像 ID（デカール本体ではない）、yhei_hei 所有、Restricted。
+-- Siege は伊賀3「甲賀の城攻め」（#327。絵と指示文は assets/eyecatch/iga3）
 local IMAGES: { [string]: string } = {
 	Invasion = "rbxassetid://122422701212895",
 	BurningCastle = "rbxassetid://83658618284250",
+	Siege = "rbxassetid://134802272224010", -- 2026-12-05 に upload_image で登録（1672×941）
 }
 
 local function color(hex: string): Color3
@@ -49,38 +51,18 @@ local function castle(parent: Frame, x: number, y: number, fill: Color3, lit: Co
 	end
 end
 
-local function addFallback(parent: Frame, style: string)
-	local fire = style == "BurningCastle"
-	local dark = color(if fire then "211116" else "121c22")
-	local horizon = color(if fire then "813321" else "4c6667")
-	local glow = color(if fire then "f1a44d" else "e0c485")
-	local grad = Instance.new("UIGradient")
-	grad.Rotation = 90
-	grad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, dark),
-		ColorSequenceKeypoint.new(0.67, horizon),
-		ColorSequenceKeypoint.new(1, dark),
-	})
-	grad.Parent = parent
-	round(box(parent, if fire then 0.64 else 0.58, 0.13, 0.20, 0.38, glow))
-	-- 遠景の稜線と地面
-	for i = 0, 11 do
-		local y = 0.60 + 0.10 * math.sin(i * 0.92)
-		box(parent, i / 12, y, 1 / 12 + 0.001, 0.91 - y, horizon:Lerp(dark, 0.43))
-	end
-	box(parent, 0, 0.81, 1, 0.19, dark)
-	if fire then
-		-- 城を囲む火と火の粉。黒い瓦と橙の輪郭を小さい札でも見分けられるようにする。
-		for i = 0, 14 do
-			local x = 0.16 + i * 0.048
-			local h = 0.12 + (i * 7 % 11) * 0.022
-			local ember = if i % 2 == 0 then color("d0502c") else glow
-			round(box(parent, x, 0.83 - h, 0.047, h, ember))
-			round(box(parent, x + 0.02, 0.54 - (i * 13 % 9) * 0.044, 0.009, 0.017, glow))
-		end
-		castle(parent, 0.48, 0.22, dark, color("ffb762"))
-	else
-		-- 風魔襲来。夕暮れの城門と、手前へ迫る旗列。
+-- 影絵の色と、空の明かりの丸の左端。絵の主な色に合わせ、読み込みの前後で札の色が飛ばないようにする
+type Iro = { dark: Color3, horizon: Color3, glow: Color3, glowX: number }
+local IRO: { [string]: Iro } = {
+	Invasion = { dark = color("121c22"), horizon = color("4c6667"), glow = color("e0c485"), glowX = 0.58 },
+	BurningCastle = { dark = color("211116"), horizon = color("813321"), glow = color("f1a44d"), glowX = 0.64 },
+	Siege = { dark = color("0f1d1b"), horizon = color("2d5a4f"), glow = color("c9d483"), glowX = 0.50 },
+}
+
+-- 絵ごとの前景。空・明かり・稜線・地面は addFallback が共通で描く
+local ZENKEI: { [string]: (parent: Frame, iro: Iro) -> () } = {
+	-- 風魔襲来。夕暮れの城門と、手前へ迫る旗列。
+	Invasion = function(parent: Frame, iro: Iro)
 		local ink = color("19292d")
 		roof(parent, 0.57, 0.40, 0.28, 0.18, ink)
 		box(parent, 0.60, 0.56, 0.07, 0.25, ink)
@@ -89,12 +71,88 @@ local function addFallback(parent: Frame, style: string)
 		for i = 0, 4 do
 			local x = 0.10 + i * 0.087
 			local y = 0.32 + i * 0.055
-			box(parent, x, y, 0.014, 0.86 - y, dark)
+			box(parent, x, y, 0.014, 0.86 - y, iro.dark)
 			box(parent, x + 0.014, y + 0.012, 0.055, 0.19, color(if i % 2 == 0 then "a56945" else "745848"))
-			round(box(parent, x - 0.023, 0.73, 0.045, 0.10, dark))
-			box(parent, x - 0.023, 0.81, 0.045, 0.12, dark)
+			round(box(parent, x - 0.023, 0.73, 0.045, 0.10, iro.dark))
+			box(parent, x - 0.023, 0.81, 0.045, 0.12, iro.dark)
 		end
+	end,
+	-- 炎上する天守。城を囲む火と火の粉。黒い瓦と橙の輪郭を小さい札でも見分けられるようにする。
+	BurningCastle = function(parent: Frame, iro: Iro)
+		for i = 0, 14 do
+			local x = 0.16 + i * 0.048
+			local h = 0.12 + (i * 7 % 11) * 0.022
+			local ember = if i % 2 == 0 then color("d0502c") else iro.glow
+			round(box(parent, x, 0.83 - h, 0.047, h, ember))
+			round(box(parent, x + 0.02, 0.54 - (i * 13 % 9) * 0.044, 0.009, 0.017, iro.glow))
+		end
+		castle(parent, 0.48, 0.22, iro.dark, color("ffb762"))
+	end,
+	-- 甲賀の城攻め。高石垣の天守（火は最上重だけ）へ、三方から寄せる旗の列と火矢。
+	Siege = function(parent: Frame, iro: Iro)
+		local ink = color("12211f")
+		local hi = color("f1a44d")
+		-- 最上重の煙（風下の東へ流れる）と火
+		for i = 0, 3 do
+			round(box(parent, 0.72 + i * 0.055, 0.075 - i * 0.012, 0.08 + i * 0.012, 0.08, color("40504b")))
+		end
+		round(box(parent, 0.685, 0.06, 0.05, 0.085, color("d0502c")))
+		round(box(parent, 0.70, 0.085, 0.028, 0.055, hi))
+		castle(parent, 0.69, 0.12, ink, color("e8dca0"))
+		-- 三段の高石垣
+		for step = 0, 2 do
+			local w = 0.33 + step * 0.045
+			box(parent, 0.69 - w * 0.5, 0.53 + step * 0.10, w, 0.105, iro.horizon:Lerp(ink, 0.30 + step * 0.12))
+		end
+		-- 東からの火矢
+		for i = 0, 5 do
+			round(box(parent, 0.965 - i * 0.022, 0.30 - 0.11 * math.sin(i * 0.52), 0.012, 0.022, hi))
+		end
+		-- 西・大手・東の三つの旗の列。城へ近いほど小さい
+		local kara = { 0.04, 0.30, 0.93 }
+		local made = { 0.21, 0.43, 0.83 }
+		for retsu = 1, 3 do
+			for i = 0, 2 do
+				local s = 1 - i * 0.17
+				local x = kara[retsu] + (made[retsu] - kara[retsu]) * i / 2
+				local y = 0.50 + i * 0.05
+				box(parent, x, y, 0.013 * s, 0.88 - y, iro.dark)
+				box(
+					parent,
+					x + 0.013 * s,
+					y + 0.012,
+					0.052 * s,
+					0.18 * s,
+					color(if (retsu + i) % 2 == 0 then "34386a" else "7d2c38")
+				)
+				round(box(parent, x - 0.02 * s, 0.76, 0.04 * s, 0.09, iro.dark))
+			end
+		end
+	end,
+}
+
+local function addFallback(parent: Frame, style: string)
+	local iro, zenkei = IRO[style], ZENKEI[style]
+	if not iro or not zenkei then
+		return
 	end
+	local dark, horizon = iro.dark, iro.horizon
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, dark),
+		ColorSequenceKeypoint.new(0.67, horizon),
+		ColorSequenceKeypoint.new(1, dark),
+	})
+	grad.Parent = parent
+	round(box(parent, iro.glowX, 0.13, 0.20, 0.38, iro.glow))
+	-- 遠景の稜線と地面
+	for i = 0, 11 do
+		local y = 0.60 + 0.10 * math.sin(i * 0.92)
+		box(parent, i / 12, y, 1 / 12 + 0.001, 0.91 - y, horizon:Lerp(dark, 0.43))
+	end
+	box(parent, 0, 0.81, 1, 0.19, dark)
+	zenkei(parent, iro)
 end
 
 -- 影絵の上に画像を重ねる。読み込む前の ImageLabel は何も描かないので、下の影絵がそのまま見える。
