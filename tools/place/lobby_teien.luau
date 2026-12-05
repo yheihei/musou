@@ -47,7 +47,7 @@ local Enum = if roblox then roblox.Enum else Enum
 local LobbyTeien = {}
 
 LobbyTeien.PLACE_ID = 115094692564083
-LobbyTeien.VERSION = "2026-12-05.1"
+LobbyTeien.VERSION = "2026-12-05.2"
 LobbyTeien.NAME = "Teien"
 LobbyTeien.BOSHU = "Boshu"
 LobbyTeien.HOKAN = "LobbyTeienHokan"
@@ -322,6 +322,14 @@ local function nureEn()
 		hako(m, "Fuchi", x, 0, 0, 0.6, 0.16, 18, IRO.Ki, M.Wood).CastShadow = false
 	end
 	hako(m, "FuchiMae", 0, 0, -9.2, 25, 0.16, 0.6, IRO.Ki, M.Wood).CastShadow = false
+	-- 出る場所（SpawnLocation。12 × 1 × 12）は触れないので、上と四方を薄い板で包んで濡れ縁の台に見せる（当たりなし）
+	hako(m, "DaiUe", 0, 1, 0, 12.3, 0.06, 12.3, IRO.Ita, M.WoodPlanks).CastShadow = false
+	for _, x in { -6.1, 6.1 } do
+		hako(m, "DaiYoko", x, 0, 0, 0.14, 1.04, 12.3, IRO.Ki, M.Wood).CastShadow = false
+	end
+	for _, z in { -6.1, 6.1 } do
+		hako(m, "DaiYoko", 0, 0, z, 12.3, 1.04, 0.14, IRO.Ki, M.Wood).CastShadow = false
+	end
 end
 
 local function tobiishi()
