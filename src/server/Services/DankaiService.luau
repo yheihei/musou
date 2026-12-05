@@ -45,6 +45,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Heiki = require(ReplicatedStorage.Shared.Heiki)
+local Keshiki = require(ReplicatedStorage.Shared.Keshiki)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local Stages = require(ReplicatedStorage.Shared.Stages)
@@ -407,12 +408,29 @@ function DankaiService.heikiHataraita(heikiId: string)
 	publish()
 end
 
+-- ステージ stageId の区画の景色が、段 dan で向かう進みと時刻（窓口の DumpDankai。#341）。段で進まない区画・段の無い間は nil
+local function keshikiOf(stageId: string, dan: Dankai.Dan?): { [string]: any }?
+	local stage = Stages.get(stageId)
+	local def = if stage then Keshiki.of(stage.kukaku) else nil
+	if not stage or not def or not dan or not Keshiki.danDeSusumu(def) then
+		return nil
+	end
+	local susumi = Keshiki.susumiMotoOf(def, { dan = Keshiki.danSusumiOf(def, dan.id, 0) })
+	return {
+		kukaku = stage.kukaku,
+		susumi = susumi,
+		clockTime = math.round(Keshiki.mazeru(def.Hajime, def.Owari, susumi).ClockTime * 100) / 100,
+	}
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpDankai",
 		"",
 		"段階の目標（#159）の今の段・覚えた上忍の撃破と拠点の制圧・残りの対象（nokori）・制圧の段であといくつ落とすか（seiatsuAto）・"
 			.. "条件は済んでいて窮地の発動を待っているか（kyuchiMachi。#343）・"
+			.. "区画の景色が今の段で向かう進みと時刻（keshiki。#341。段で進む区画だけ。画面の今の値はクライアントの Lighting の"
+			.. " Attribute の KeshikiSusumi）・"
 			.. "済んだ段と送った目標の記録・到達の段の拠点と各メンバーの距離を JSON で返す",
 		function()
 			local current = state
@@ -472,6 +490,8 @@ local function registerDebugCommands()
 					dan.id,
 					dan.kyuchiMatsu
 				),
+				-- 区画の景色が今の段で向かう進み（#341。段で進む区画だけ。全部済んだ後は最後の段の値を画面が持つので出さない）
+				keshiki = keshikiOf(current.stageId, dan),
 				taisho = Dankai.taishoListOf(current),
 				torikaesu = torikaesuOf(dan),
 				mokuhyoIma = workspace:GetAttribute(MOKUHYO_ATTRIBUTE),

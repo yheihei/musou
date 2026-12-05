@@ -2,7 +2,9 @@
 -- 区画の景色の計算（夜明け前から朝日への進み・2つの姿の混ぜ方・範囲の中か）。
 
 local Config = require("./Config")
+local Dankai = require("./Dankai")
 local Keshiki = require("./Keshiki")
+local Stages = require("./Stages")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -96,7 +98,8 @@ test(
 			table.insert(kukaku, name)
 		end
 		table.sort(kukaku)
-		expect(kukaku).toEqual({ "Iga1", "Iga2Shin" })
+		-- 伊賀3 の行は #341 で足した（下の検査）
+		expect(kukaku).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
 		-- 夜（日の出の前）で、時間では進まない
 		expect(def.Hajime.ClockTime < 4 or def.Hajime.ClockTime > 20).toBe(true)
 		expect(def.JikanSusumi).toBe(0)
@@ -109,5 +112,228 @@ test(
 		end
 		-- 月明かりの当たる漆喰や石垣がにじまず、炎と窓の灯りだけがにじむしきい値（画面で合わせた。0.95 では白い壁が飛ぶ）
 		expect(def.Hajime.Bloom.Threshold >= 1 and def.Hajime.Bloom.Threshold <= 1.2).toBe(true)
+	end
+)
+
+-- 段で進む前（#341 の前）の進みの式。伊賀1・伊賀2 の進みが変わっていないことを、今の関数と照らす
+local function maeNoSusumi(def: Keshiki.Def, nokori: number?, zentai: number?, kattaKara: number?): number
+	local jikan = 0
+	if nokori and zentai and zentai > 0 then
+		jikan = math.clamp(1 - nokori / zentai, 0, 1) * def.JikanSusumi
+	end
+	if kattaKara and kattaKara >= 0 then
+		local x = math.clamp(kattaKara / def.KattaByo, 0, 1)
+		return jikan + (1 - jikan) * (x * x * (3 - 2 * x))
+	end
+	return jikan
+end
+
+test(
+	"伊賀1・伊賀2 は時間で進むまま。進みの元を選ぶ口でも前と同じ値で、今の段を渡しても変わらない（#341）",
+	function()
+		local zentai = Config.Stage.TimeLimit
+		-- 進みに関わる値は前のまま
+		expect(Config.Keshiki.Iga1.JikanSusumi).toBe(0.45)
+		expect(Config.Keshiki.Iga1.KattaByo).toBe(10)
+		expect(Config.Keshiki.Iga2Shin.JikanSusumi).toBe(0)
+		expect(Config.Keshiki.Iga2Shin.KattaByo).toBe(12)
+		for _, name in { "Iga1", "Iga2Shin" } do
+			local def = Config.Keshiki[name]
+			expect(def.SusumiMoto).toBe(nil)
+			expect(def.DanSusumi).toBe(nil)
+			expect(def.SusumiByo).toBe(nil)
+			expect(def.Honoo).toBe(nil)
+			expect(Keshiki.danDeSusumu(def)).toBe(false)
+			expect(Keshiki.susumiByoOf(def)).toBe(3)
+			expect(Keshiki.honooOf(name)).toBe(nil)
+			-- 今の段を読んでも、段の進みは前の値のまま
+			expect(Keshiki.danSusumiOf(def, "Honmaru", 0)).toBe(0)
+			expect(Keshiki.danSusumiOf(def, "Kaisen", 0.3)).toBe(0.3)
+			for _, nokori in { false, 0, zentai * 0.25, zentai * 0.5, zentai, zentai * 2 } :: { any } do
+				for _, katta in { false, 0, 1, def.KattaByo / 2, def.KattaByo, def.KattaByo * 3 } :: { any } do
+					local n: number? = if nokori == false then nil else nokori
+					local k: number? = if katta == false then nil else katta
+					local mae = maeNoSusumi(def, n, zentai, k)
+					expect(Keshiki.susumiOf(def, n, zentai, k)).toBeNear(mae, 1e-12)
+					for _, dan in { false, 0, 0.5, 1 } :: { any } do
+						local d: number? = if dan == false then nil else dan
+						local ima = Keshiki.susumiMotoOf(def, { nokori = n, zentai = zentai, dan = d, kattaKara = k })
+						expect(ima).toBeNear(mae, 1e-12)
+					end
+				end
+			end
+			-- 漂う粒の量は進みで変わらない
+			for _, item in def.Tadayoi do
+				expect(item.RateOwari).toBe(nil)
+				for _, susumi in { 0, 0.4, 1 } do
+					expect(Keshiki.tadayoiRateOf(item, susumi)).toBe(item.Rate)
+				end
+			end
+		end
+	end
+)
+
+test(
+	"伊賀3 は段で進む。今の段の並びの全部に進みがあり、段の順に減らない（#341）",
+	function()
+		local stage = Stages.get("Iga3")
+		local teigi = Dankai.get("Iga3")
+		assert(stage and teigi, "伊賀3 のステージと段の表が無い")
+		local def = Keshiki.of(stage.kukaku)
+		assert(def, "伊賀3 の区画の景色が無い")
+		local hyo = def.DanSusumi
+		assert(hyo, "伊賀3 の景色に段ごとの進みが無い")
+		expect(Keshiki.danDeSusumu(def)).toBe(true)
+		-- 表の段は、今の段の並び（奥曲輪を足した 7 段。#340）とちょうど同じ
+		local ids = {}
+		local mae = -1
+		for _, dan in teigi.dan do
+			local value = hyo[dan.id]
+			expect(type(value)).toBe("number")
+			expect(value >= mae).toBe(true)
+			expect(value >= 0 and value < 1).toBe(true)
+			mae = value
+			ids[dan.id] = true
+		end
+		for id in hyo do
+			expect(ids[id]).toBe(true)
+		end
+		local saisho = teigi.dan[1].id
+		local saigo = teigi.dan[#teigi.dan].id
+		expect(saigo).toBe("Honmaru")
+		expect(hyo[saisho]).toBe(0)
+		-- 段ごとに進みが違う（どの段でも景色が動く）
+		for index = 2, #teigi.dan do
+			expect(hyo[teigi.dan[index].id] > hyo[teigi.dan[index - 1].id]).toBe(true)
+		end
+		-- 今の段の進み。読めない値（全部済んだ後の空の文字列・無い ID・文字列でない値）は前の値のまま
+		expect(Keshiki.danSusumiOf(def, saisho, 0.5)).toBe(0)
+		expect(Keshiki.danSusumiOf(def, "Sannomaru", 0)).toBe(hyo.Sannomaru)
+		expect(Keshiki.danSusumiOf(def, "", hyo.Honmaru)).toBe(hyo.Honmaru)
+		expect(Keshiki.danSusumiOf(def, nil, 0.3)).toBe(0.3)
+		expect(Keshiki.danSusumiOf(def, "Nai", 0.3)).toBe(0.3)
+		expect(Keshiki.danSusumiOf(def, 3, 0.3)).toBe(0.3)
+		-- 時間では進まず、段の進みがそのまま景色の進み。勝つと、最後の段の進みから KattaByo 秒で残光（1）へ
+		local zentai = Config.Stage.TimeLimit
+		for _, dan in teigi.dan do
+			local d = hyo[dan.id]
+			for _, nokori in { 0, zentai / 2, zentai } do
+				expect(Keshiki.susumiMotoOf(def, { nokori = nokori, zentai = zentai, dan = d })).toBe(d)
+			end
+		end
+		expect(Keshiki.susumiMotoOf(def, { dan = nil })).toBe(0)
+		local honmaru = hyo.Honmaru
+		expect(Keshiki.susumiMotoOf(def, { dan = honmaru, kattaKara = 0 })).toBeNear(honmaru, 1e-9)
+		local naka = Keshiki.susumiMotoOf(def, { dan = honmaru, kattaKara = def.KattaByo / 2 })
+		expect(naka > honmaru and naka < 1).toBe(true)
+		expect(Keshiki.susumiMotoOf(def, { dan = honmaru, kattaKara = def.KattaByo })).toBeNear(1, 1e-9)
+		-- 進みを寄せる速さは、段 1 つぶんが一瞬で変わらない遅さ
+		expect(Keshiki.susumiByoOf(def) >= 10).toBe(true)
+	end
+)
+
+test(
+	"伊賀3 は昼に始まり、本丸の段で日の入りの前の夕暮れ、勝つと残光。暗くしすぎず、霧は伊賀1 より薄い（#341）",
+	function()
+		local def = Config.Keshiki.Iga3
+		local hyo = def.DanSusumi
+		assert(hyo, "伊賀3 の景色に段ごとの進みが無い")
+		local function jikoku(susumi: number): number
+			return Keshiki.mazeru(def.Hajime, def.Owari, susumi).ClockTime
+		end
+		-- 昼（正午の前後）から始まる
+		expect(def.Hajime.ClockTime >= 11 and def.Hajime.ClockTime <= 14).toBe(true)
+		-- 本丸の段は夕暮れ（日の入り 18 の前で、日がまだ地平の上にある時刻）。三の丸の段はまだ午後の半ば
+		expect(jikoku(hyo.Honmaru) >= 16.8 and jikoku(hyo.Honmaru) <= 17.6).toBe(true)
+		expect(jikoku(hyo.Sannomaru) >= 14 and jikoku(hyo.Sannomaru) <= 16).toBe(true)
+		-- 勝った後の残光も、日の入りの前（夜にしない。月明かりに替わる 18 を越えない）
+		expect(def.Owari.ClockTime > jikoku(hyo.Honmaru) and def.Owari.ClockTime < 18).toBe(true)
+		-- 日の向き（緯度）は変えない（途中で影の向きが南北に振れない）。北半球の高め（日が南の本陣の側から差す）
+		expect(def.Hajime.GeographicLatitude).toBe(def.Owari.GeographicLatitude)
+		expect(def.Hajime.GeographicLatitude > 23.5).toBe(true)
+		for _, sugata in { def.Hajime, def.Owari } do
+			-- 霧は伊賀1（スマホの基準）より濃くしない
+			expect(sugata.Kiri.Density <= Config.Keshiki.Iga1.Owari.Kiri.Density).toBe(true)
+			for _, rgb in
+				{
+					sugata.Ambient,
+					sugata.OutdoorAmbient,
+					sugata.Kiri.Color,
+					sugata.Kiri.Decay,
+					sugata.Iro.TintColor,
+					sugata.Kumo.Color,
+				}
+			do
+				expect(#rgb).toBe(3)
+				for _, value in rgb do
+					expect(value >= 0 and value <= 255).toBe(true)
+				end
+			end
+		end
+		-- 夕暮れでも敵・予兆・名札が読める明るさ: 外の環境光は、夜の伊賀2 より明るく、伊賀1 の夜明け前より暗くしない
+		local yoru = Config.Keshiki.Iga2Shin.Hajime.OutdoorAmbient
+		local yoake = Config.Keshiki.Iga1.Hajime.OutdoorAmbient
+		local function akarusa(rgb: { number }): number
+			return rgb[1] + rgb[2] + rgb[3]
+		end
+		expect(akarusa(def.Owari.OutdoorAmbient) > akarusa(yoru)).toBe(true)
+		expect(akarusa(def.Owari.OutdoorAmbient) >= akarusa(yoake) * 0.9).toBe(true)
+		expect(def.Owari.Brightness >= 2).toBe(true)
+		-- 炎がにじむしきいは、夕暮れへ向けて下がる（昼は漆喰をにじませない）
+		expect(def.Owari.Bloom.Threshold < def.Hajime.Bloom.Threshold).toBe(true)
+		expect(def.Owari.Bloom.Threshold >= 1).toBe(true)
+		-- 火の粉は昼には出さず、夕暮れへ向けて増える
+		local hinoko = def.Tadayoi[1]
+		expect(hinoko.Name).toBe("Hinoko")
+		expect(Keshiki.tadayoiRateOf(hinoko, 0)).toBe(0)
+		expect(Keshiki.tadayoiRateOf(hinoko, 0.5)).toBeNear((hinoko.RateOwari or 0) / 2, 1e-9)
+		expect(Keshiki.tadayoiRateOf(hinoko, 1)).toBe(hinoko.RateOwari)
+		expect(Keshiki.tadayoiRateOf(hinoko, 2)).toBe(hinoko.RateOwari)
+		for _, item in def.Tadayoi do
+			expect(item.Jumyo[1] <= item.Jumyo[2]).toBe(true)
+			expect(item.Hayasa[1] <= item.Hayasa[2]).toBe(true)
+		end
+	end
+)
+
+test(
+	"伊賀3 の炎の基準は、夕焼けの霧と雲の色より白っぽく明るい。照り返しは上限の内（#341。#348・#345 が読む）",
+	function()
+		local stage = Stages.get("Iga3")
+		assert(stage, "伊賀3 のステージが無い")
+		local honoo = Keshiki.honooOf(stage.kukaku)
+		assert(honoo, "伊賀3 の炎の基準が無い")
+		expect(honoo).toBe(Config.Keshiki.Iga3.Honoo)
+		expect(Keshiki.honooOf("Test")).toBe(nil)
+		expect(Keshiki.honooOf(nil)).toBe(nil)
+		local owari = Config.Keshiki.Iga3.Owari
+		-- 芯は、空の色（霧・雲）のどの成分よりも暗くなく、いちばん暗い成分（青）がはっきり高い（白っぽい）
+		for _, sora in { owari.Kiri.Color, owari.Kumo.Color } do
+			for index = 1, 3 do
+				expect(honoo.Shin[index] >= sora[index]).toBe(true)
+			end
+			expect(honoo.Shin[3] - sora[3] >= 60).toBe(true)
+		end
+		local iro = { honoo.Shin, honoo.Naka, honoo.Saki, honoo.Hinoko, honoo.Terikaeshi.Color }
+		for _, rgb in honoo.Kata do
+			table.insert(iro, rgb)
+		end
+		for _, rgb in iro do
+			expect(#rgb).toBe(3)
+			for _, value in rgb do
+				expect(value >= 0 and value <= 255).toBe(true)
+			end
+		end
+		-- 炎の形の光る部品の色は 4 つ（舌 4 つ。ShiroHonoo の並びと同じ数）
+		expect(#honoo.Kata).toBe(4)
+		-- 照り返しは橙（赤 > 緑 > 青）で、届く距離は炎の大きさで伸び、Roblox の上限 60 まで
+		local t = honoo.Terikaeshi
+		expect(t.Color[1] > t.Color[2] and t.Color[2] > t.Color[3]).toBe(true)
+		expect(t.Brightness > 0).toBe(true)
+		expect(Keshiki.terikaeshiOf(honoo, 0)).toBe(t.Range)
+		expect(Keshiki.terikaeshiOf(honoo, 1)).toBe(t.Range + t.RangeOkisa)
+		expect(Keshiki.terikaeshiOf(honoo, 2) > Keshiki.terikaeshiOf(honoo, 1)).toBe(true)
+		expect(Keshiki.terikaeshiOf(honoo, 100)).toBe(60)
+		expect(Keshiki.terikaeshiOf(honoo, -5)).toBe(t.Range)
 	end
 )

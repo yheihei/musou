@@ -8,7 +8,9 @@
 --   Kirikae 秒で戻してから元の値を書き戻す。無かった物と色の補正（Lighting.Keshiki）・漂う粒（カメラの子の見えない箱）は、
 --   この画面で作って消す
 -- - 夜明け前から朝日への進みは、戦闘の残り時間（StagePhase.DEADLINE_ATTRIBUTE）と勝ち（KetchakuEnshutsu の victory）から
---   Keshiki.susumiOf で決める。残り時間が消えた後（決着の後）は最後の値のまま
+--   決める。残り時間が消えた後（決着の後）は最後の値のまま。進みの元は区画の行で選ぶ（#341。Keshiki.susumiMotoOf）:
+--   段で進む区画は、段階の目標の今の段（workspace の Attribute の Dankai.IMA_ATTRIBUTE）の進み。段が全部済んだ後・決着の
+--   後（Attribute が空）は最後の段の進みのまま。新しい戦闘（残り時間の期限が替わる）で始めに戻す。ステージ ID では分けない
 -- - 区画の景色へ切り替えている間（重みが 1 に届くまで）だけ、戦場へ出るときの暗転に待ってもらう（AntenClient.matsu。#352。
 --   切り替わる途中の空と光を見せない）。区画を出るときと、書くのを止めている間は待たせない
 -- - 画面が描かれていない間も値が進むよう Heartbeat で動かす。確かめるときは Lighting.Keshiki の Enabled と Attribute の
@@ -22,6 +24,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Keshiki = require(ReplicatedStorage.Shared.Keshiki)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -30,8 +33,6 @@ local AntenClient = require(script.Parent.Parent.AntenClient)
 local KeshikiController = {}
 
 local NAME = "Keshiki"
--- 夜明けの進みを目標へ寄せる秒（途中から入ったときなどに、急に変えない）
-local SUSUMI_BYO = 3
 -- これより小さい違いは書き直さない
 local EPS = 1e-3
 
@@ -54,6 +55,8 @@ local susumi = 0
 local kattaAt: number? = nil
 local deadline: number? = nil
 local nokoriSaigo: number? = nil
+-- 段で進む区画の、今の段の進み（Keshiki.danSusumiOf。段が読めない間は前の値のまま）
+local danSusumi = 0
 local iroEffect: ColorCorrectionEffect? = nil
 local tadayoi: { [string]: { box: Part, emitter: ParticleEmitter } } = {}
 -- 暗転に出している「待って」を外す関数（出していなければ nil）
@@ -321,10 +324,24 @@ local function nokoriOf(): number?
 			-- 新しい戦闘（出撃・やり直し）。勝ちの記録を消す
 			deadline = value
 			kattaAt = nil
+			danSusumi = 0
 		end
 		nokoriSaigo = math.max(value - workspace:GetServerTimeNow(), 0)
 	end
 	return nokoriSaigo
+end
+
+-- 今の景色の進みの目標。kattaKara は勝ちが決まってからの秒（勝っていなければ nil）
+local function susumiMokuhyoOf(current: Keshiki.Def, kattaKara: number?): number
+	-- 先に残り時間を読む（新しい戦闘なら、ここで勝ちの記録と段の進みを始めに戻す）
+	local nokori = nokoriOf()
+	danSusumi = Keshiki.danSusumiOf(current, workspace:GetAttribute(Dankai.IMA_ATTRIBUTE), danSusumi)
+	return Keshiki.susumiMotoOf(current, {
+		nokori = nokori,
+		zentai = Config.Stage.TimeLimit,
+		dan = danSusumi,
+		kattaKara = kattaKara,
+	})
 end
 
 local function step(dt: number)
@@ -355,25 +372,28 @@ local function step(dt: number)
 		kattaAt = nil
 		deadline = nil
 		nokoriSaigo = nil
+		danSusumi = 0
 		return
 	end
 	local m = moto
 	if not m then
 		m = oboeru()
 		moto = m
-		susumi = Keshiki.susumiOf(current, nokoriOf(), Config.Stage.TimeLimit, nil)
+		susumi = susumiMokuhyoOf(current, nil)
 	end
 	if not m then
 		return
 	end
 	local kattaKara = if kattaAt then os.clock() - kattaAt else nil
-	local mokuhyoSusumi = Keshiki.susumiOf(current, nokoriOf(), Config.Stage.TimeLimit, kattaKara)
-	susumi = if kattaKara then mokuhyoSusumi else Keshiki.yoseru(susumi, mokuhyoSusumi, dt, SUSUMI_BYO)
+	local mokuhyoSusumi = susumiMokuhyoOf(current, kattaKara)
+	susumi = if kattaKara
+		then mokuhyoSusumi
+		else Keshiki.yoseru(susumi, mokuhyoSusumi, dt, Keshiki.susumiByoOf(current))
 	local sugata = Keshiki.mazeru(current.Hajime, current.Owari, susumi)
 	ateru(m, Keshiki.mazeru(m.sugata, sugata, omomi))
 	for _, item in current.Tadayoi do
 		local entry = tadayoiOf(item)
-		entry.emitter.Rate = item.Rate * omomi
+		entry.emitter.Rate = Keshiki.tadayoiRateOf(item, susumi) * omomi
 	end
 	yoseruTadayoi()
 	Lighting:SetAttribute("KeshikiOmomi", math.round(omomi * 1000) / 1000)

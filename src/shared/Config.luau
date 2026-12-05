@@ -2497,6 +2497,21 @@ export type KeshikiTadayoi = {
 	Kaze: { number },
 	Hikari: number,
 	Kaiten: number,
+	-- Owari の姿のときの Rate（省くと Rate のまま。景色の進みで Rate からこの値へ混ぜる。昼は出さず夕暮れに舞う火の粉。#341）
+	RateOwari: number?,
+}
+
+-- その区画の空の下で、炎を空から浮かせて見せる基準（#341。城の炎 #348・火矢 #345 など、区画の中に炎を描く物が読む。
+-- Keshiki.honooOf）。Shin・Naka・Saki は炎の粒の生まれた時・中ほど・消える時の色、Hinoko は火の粉、Kata は炎の形の光る
+-- 部品（Neon の舌）の色の並び。Terikaeshi は炎の周りの壁・地面を照らす PointLight（Range は大きさ 0 の炎の届く距離、
+-- RangeOkisa は炎の大きさ 1 ごとに足す距離。Roblox の上限 60 までに収めて使う。Keshiki.terikaeshiOf）
+export type KeshikiHonoo = {
+	Shin: { number },
+	Naka: { number },
+	Saki: { number },
+	Hinoko: { number },
+	Kata: { { number } },
+	Terikaeshi: { Color: { number }, Range: number, RangeOkisa: number, Brightness: number },
 }
 
 export type KeshikiDef = {
@@ -2506,6 +2521,15 @@ export type KeshikiDef = {
 	KattaByo: number, -- 勝ちが決まってから Owari になるまでの秒
 	Kirikae: number, -- 区画に入る・出るときに、元の景色と入れ替える秒
 	Tadayoi: { KeshikiTadayoi },
+	-- 景色の進みの元（#341。Keshiki.susumiMotoOf）。省くか "Jikan" なら戦闘の時間（JikanSusumi）、"Dan" なら段階の目標の
+	-- 今の段（DanSusumi）。どちらも、勝つと KattaByo 秒で Owari まで進む
+	SusumiMoto: string?,
+	-- 進みの元が段のときの、段の ID（Dankai.luau のその区画のステージの段）から引く進み（0〜1）。段の順に減らない
+	DanSusumi: { [string]: number }?,
+	-- 進みが変わったときに、今の進みを目標へ寄せる速さ（0 から 1 まで動くのに掛かる秒。省くと 3）
+	SusumiByo: number?,
+	-- 炎の見え方の基準（省くと無し。炎を描く物は自分の今までの色を使う）
+	Honoo: KeshikiHonoo?,
 }
 
 export type KeshikiSection = { [string]: KeshikiDef }
@@ -11540,6 +11564,109 @@ local Config: Config = {
 					Hikari = 0,
 					Kaiten = 30,
 				},
+			},
+		},
+		-- 伊賀3「甲賀の城 総攻め」（#341。本人 2026-12-05「昼から夕暮れ」）。昼に始まり、段が進むほど日が傾き、本丸の段で夕暮れ、
+		-- 勝つと夕焼けの残光。進みの元は段（DanSusumi）で、時間では進まない。値は見た目の仮（画面で合わせる前）
+		-- - 日の向き: GeographicLatitude を北半球の高めにして、日を南（本陣の側）から西へ回す。南の本陣から北の城を見ると、
+		--   天守・櫓・石垣の南と西の面に日が当たり、影は北東へ伸びる（天守が逆光にならない）。天守（北東）の後ろの空は
+		--   日の反対側で、夕暮れでも橙に焼けきらないので、炎が空に溶けない
+		-- - 夕暮れの明るさ: 本丸の段（進み 0.9）は ClockTime 17.3（日の入り 18 の前。日はまだ地平の上）。外の環境光を落とし
+		--   すぎず、敵・予兆・名札が読める明るさを残す。霧は伊賀1 より薄い
+		-- - 炎: Bloom のしきいを夕暮れへ向けて下げ、炎と照り返しだけがにじむようにする。炎の色と照り返しの基準は Honoo
+		Iga3 = {
+			-- 昼。高い日が南から差し、空は青く、遠くは薄く霞む
+			Hajime = {
+				ClockTime = 12.8,
+				GeographicLatitude = 55,
+				Brightness = 3,
+				ExposureCompensation = 0.1,
+				Ambient = { 92, 96, 104 },
+				OutdoorAmbient = { 150, 156, 168 },
+				EnvironmentDiffuseScale = 0.9,
+				EnvironmentSpecularScale = 0.6,
+				Kiri = {
+					Density = 0.2,
+					Offset = 0.2,
+					Color = { 198, 212, 228 },
+					Decay = { 150, 170, 190 },
+					Glare = 0.2,
+					Haze = 1.2,
+				},
+				Iro = { Brightness = 0.01, Contrast = 0.1, Saturation = 0.1, TintColor = { 255, 250, 242 } },
+				-- 昼は、日の当たる漆喰がにじまないしきい
+				Bloom = { Intensity = 0.5, Size = 24, Threshold = 1.3 },
+				SunRays = { Intensity = 0.04, Spread = 0.6 },
+				Kumo = { Cover = 0.45, Density = 0.4, Color = { 255, 255, 255 } },
+			},
+			-- 夕焼けの残光。日は西南西の地平のすぐ上、雲は茜、霧は橙に焼ける
+			Owari = {
+				ClockTime = 17.8,
+				GeographicLatitude = 55,
+				Brightness = 2.2,
+				ExposureCompensation = 0.15,
+				Ambient = { 96, 78, 84 },
+				OutdoorAmbient = { 158, 126, 118 },
+				EnvironmentDiffuseScale = 0.8,
+				EnvironmentSpecularScale = 0.5,
+				Kiri = {
+					Density = 0.26,
+					Offset = 0.2,
+					Color = { 214, 150, 120 },
+					Decay = { 200, 104, 72 },
+					Glare = 0.6,
+					Haze = 1.5,
+				},
+				Iro = { Brightness = 0, Contrast = 0.14, Saturation = 0.12, TintColor = { 255, 232, 214 } },
+				Bloom = { Intensity = 0.85, Size = 28, Threshold = 1.05 },
+				SunRays = { Intensity = 0.12, Spread = 0.7 },
+				Kumo = { Cover = 0.55, Density = 0.5, Color = { 255, 170, 130 } },
+			},
+			JikanSusumi = 0,
+			KattaByo = 12,
+			Kirikae = 1.2,
+			SusumiMoto = "Dan",
+			-- 段ごとの進み（ClockTime は 12.8 + 5 × 進み。開戦 12.8 → 奇襲 13.3 → 攻城 14.0 → 三の丸 14.9 → 奥曲輪 15.7 →
+			-- 二の丸 16.5 → 本丸 17.3。勝つと 17.8）
+			DanSusumi = {
+				Kaisen = 0,
+				Kishu = 0.1,
+				Kojo = 0.24,
+				Sannomaru = 0.42,
+				Okukuruwa = 0.58,
+				Ninomaru = 0.74,
+				Honmaru = 0.9,
+			},
+			-- 段が進んだとき、日がゆっくり傾いて見える速さ（段 1 つぶんの 0.16 で約 5 秒）
+			SusumiByo = 30,
+			Tadayoi = {
+				-- 城から舞う火の粉。昼は出さず、夕暮れへ向けて増える。北（燃える城）から南へ流れる
+				{
+					Name = "Hinoko",
+					Texture = "rbxasset://textures/particles/sparkles_main.dds",
+					Rate = 0,
+					RateOwari = 10,
+					Haba = 100,
+					Takasa = 34,
+					Ue = 6,
+					Iro = { 255, 190, 110 },
+					Okisa = { 0.4, 0 },
+					Toumei = { 0.05, 1 },
+					Jumyo = { 4, 8 },
+					Hayasa = { 1, 3.5 },
+					Kaze = { 0, 1.4, 2.8 },
+					Hikari = 1,
+					Kaiten = 90,
+				},
+			},
+			-- 夕焼けの空（橙）より白っぽく明るい炎と、壁・地面への橙の照り返し（#341 の本文。#348・#345 が読む）
+			Honoo = {
+				Shin = { 255, 244, 204 },
+				Naka = { 255, 176, 72 },
+				Saki = { 214, 64, 28 },
+				Hinoko = { 255, 200, 110 },
+				Kata = { { 255, 170, 60 }, { 255, 120, 40 }, { 255, 200, 90 }, { 255, 236, 170 } },
+				Terikaeshi = { Color = { 255, 168, 88 }, Range = 16, RangeOkisa = 12, Brightness = 2.6 },
 			},
 		},
 	},
