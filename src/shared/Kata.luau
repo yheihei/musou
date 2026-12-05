@@ -32,6 +32,7 @@
 local ActionState = require("./ActionState")
 local Config = require("./Config")
 local Fumikomi = require("./Fumikomi")
+local Gun = require("./Gun")
 local HitShape = require("./HitShape")
 
 export type Params = Config.KataSection
@@ -573,6 +574,14 @@ end
 function Kata.nextTime(finishedAt: number, roll: number, params: Params?): number
 	local p = params or Config.Kata
 	return finishedAt + p.Interval + roll * p.IntervalRandom
+end
+
+-- 軍 gun の個体が判定を出したときの仮エフェクト（見た目 Mitame の無い判定に一瞬出す半透明の板）の色（0〜255 の赤・緑・青。
+-- Kata 節の HanteiIro。#332）。軍だけで決め、人物・ステージ・型では分けない。味方軍は軍の色（伊賀2 の付いてくる人物の
+-- 仮エフェクトと同じ）、敵軍は橙。Color3 にするのは使う側（JoninKotaiService）
+function Kata.hanteiIroOf(gun: Gun.Gun, params: Params?): { number }
+	local iro = (params or Config.Kata).HanteiIro
+	return if gun == "Mikatagun" then iro.Mikatagun else iro.Tekigun
 end
 
 return Kata

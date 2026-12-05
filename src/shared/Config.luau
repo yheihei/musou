@@ -1485,6 +1485,8 @@ export type KataSection = {
 	FumikomiJikan: number,
 	NeraiKotei: number,
 	TsuibiSokudo: number,
+	-- 判定を出したときの仮エフェクトの色（軍ごと。0〜255 の赤・緑・青。Kata.hanteiIroOf。#332）
+	HanteiIro: { Mikatagun: { number }, Tekigun: { number } },
 	-- 上忍と首領が出す型。型 ID ごとに置く
 	Jonin: { [string]: KataDef },
 	-- 首領だけが出す型。型 ID は Jonin と重ねない
@@ -6664,6 +6666,11 @@ local Config: Config = {
 		FumikomiJikan = 0.12,
 		NeraiKotei = 0.3,
 		TsuibiSokudo = 120,
+		-- 判定を出したときの仮エフェクト（見た目 Mitame の無い判定に一瞬出す半透明の板）の色（#332 の PM判断 2026-12-05 13:20）。
+		-- 軍で分ける。味方軍は軍の色（Colors.luau の Colors.Gun.Mikatagun と同じ値。伊賀2 の付いてくる人物の仮エフェクトと同じ色。
+		-- Kata.spec.luau が同じ値かを確かめる）、敵軍は今までの橙。味方軍の将の判定が敵の予兆（赤・橙）に見えないようにする。
+		-- 新しい色は作らず、前からある 2 つの値を置いた。引くのは Kata.hanteiIroOf（上忍と首領の個体。JoninKotaiService）
+		HanteiIro = { Mikatagun = { 60, 130, 230 }, Tekigun = { 255, 160, 80 } },
 		-- 上忍と首領が出す型
 		Jonin = {
 			-- 袈裟斬り。素早く前を斬る。1 スタッド踏み込んで斬る

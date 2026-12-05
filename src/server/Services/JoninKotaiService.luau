@@ -142,6 +142,9 @@
 --   攻撃は受け、反応（Combat/Hanno）もふだんどおり。敵軍の上忍と首領は秘計の判断も呼ばない。隙が終わったら、歩く速さと
 --   AutoRotate を戻して、次の判断から今までどおり戦う。AI を止めている間（SetJoninAI false）も、隙の間は後ずさる
 -- - 狙う相手が変わったら targetChanged、型を出し始めたら kataStarted で知らせる（首領戦の記録が受ける）
+-- - 判定を出したときの仮エフェクト（見た目 Mitame の無い判定の半透明の板）の色は、個体の軍で引く（Kata.hanteiIroOf。#332。
+--   味方軍は軍の色で付いてくる人物と同じ、敵軍は橙）。出し始めた型は人物ごと・型ごとに数え（ugokiWo。KataKazoe.luau）、
+--   窓口の DumpKataKazu で読む（確認用）
 -- - 窓口の SetJoninAI false で戦いと秘計の判断を止める（個体は戻る位置へ戻る）。UseKata で型を1回出させる（続きのある型は続きも出る）
 -- - キャラクターごとの型（Config.luau の Kata 節の Kojin。#108 のカルマ）を持つ個体は、その型だけを選ぶ（Kata.listOf）。
 --   味方の人物の型（Kata 節の MikataKojin）も同じ口（Kata.kojinOf）から読む。令・結・餡音・紫苑は、伊賀2 の付いてくる人物と同じ
@@ -535,7 +538,7 @@ local POISON_SECONDARY_COLOR = Color3.fromRGB(40, 110, 30)
 local SPAWN_RETRY_TIME = 5
 
 -- 予備動作で地面に描く範囲の色と体の光の色、判定を出したときの仮エフェクトの色。
--- 予備動作は軍で色を分ける（味方軍の型はプレイヤーに当たらないので、避ける合図の赤にしない）
+-- どれも軍で色を分ける（味方軍の型はプレイヤーに当たらないので、避ける合図の赤・橙にしない）
 local YOBIDOSA_COLORS: { [Gun.Gun]: Color3 } = {
 	Tekigun = Color3.fromRGB(255, 60, 40),
 	Mikatagun = Color3.fromRGB(60, 150, 255),
@@ -547,7 +550,12 @@ local GLOW_COLORS: { [Gun.Gun]: Color3 } = {
 	Tekigun = Color3.fromRGB(255, 235, 150),
 	Mikatagun = YOBIDOSA_COLORS.Mikatagun,
 }
-local KATA_COLOR = Color3.fromRGB(255, 160, 80)
+-- 判定を出したときの仮エフェクトの色（軍ごと。Kata.hanteiIroOf。値は Config.luau の Kata 節の HanteiIro。#332 の PM判断
+-- 2026-12-05 13:20）。味方軍は軍の色（付いてくる人物の仮エフェクトと同じ）、敵軍は橙。人物・ステージでは分けない
+local KATA_COLORS: { [Gun.Gun]: Color3 } = {
+	Tekigun = Color3.fromRGB(table.unpack(Kata.hanteiIroOf("Tekigun"))),
+	Mikatagun = Color3.fromRGB(table.unpack(Kata.hanteiIroOf("Mikatagun"))),
+}
 -- 判定を出したときの仮エフェクトの透明度（#108 の PM判断 2026-11-04 07:34「赤黄予兆は薄く控えめに」。前は光る板が体を覆って見えなかった）
 local KATA_TOUMEI = 0.82
 -- プレイヤーの体の水平の半径（型の判定に使う。胴の幅の半分に少し足す）
@@ -1000,6 +1008,22 @@ JoninKotaiService.engunWaku = {} :: { [string]: { string } }
 JoninKotaiService.engunAtari = {} :: { [string]: { kaisu: number, damage: number } }
 -- 大技（MusouHatsudo の型）の予兆の記録（#202 の計測用。YochoRireki.luau。startRun が書き、窓口の DumpYochoRireki で読む）
 JoninKotaiService.yochoRireki = require(ReplicatedStorage.Shared.YochoRireki).new()
+-- 出し始めた型の数（#332 の確認用。KataKazoe.luau。型を出し始めた時に ugokiWo が数え、窓口の DumpKataKazu で読む）
+JoninKotaiService.kataKazoe = require(ReplicatedStorage.Shared.KataKazoe).new(os.clock())
+
+-- 型 kataId を出し始めた個体 model に、人物ごとの動き（#194。Ugoki.luau）があれば動きの名前と始めた時刻を書き（全員の画面の
+-- UgokiController が骨に書く）、出し始めた型として数える。判定のある型（startRun）も見た目だけの型（startFuri）もここを通る。
+-- 動きの無い型（上忍の共通の型など）は何も書かず、書かなかった型として数える（個体の UgokiMei は前の値のまま残る）
+function JoninKotaiService.ugokiWo(model: Model, characterId: string, kataId: string)
+	local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
+	local kaita = Ugoki.kataWo(model, characterId, kataId, workspace:GetServerTimeNow())
+	require(ReplicatedStorage.Shared.KataKazoe).kazoeru(
+		JoninKotaiService.kataKazoe,
+		characterId,
+		kataId,
+		if kaita then Ugoki.kataMeiOf(characterId, kataId) else nil
+	)
+end
 
 function JoninKotaiService.engunAiteOf(kotai: Kotai, base: Aite): Aite
 	local Engun = require(ReplicatedStorage.Shared.Engun)
@@ -2036,7 +2060,7 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 		and not (mitame and Vfx.mitame(mitame, shape, origin))
 		and not run.entry.def.Enshutsu
 	then
-		Vfx.shape(shape, origin, KATA_COLOR, KATA_TOUMEI)
+		Vfx.shape(shape, origin, KATA_COLORS[kotai.gun], KATA_TOUMEI)
 	end
 	local position: Vector3 = origin.position
 	local power = hit.Power * jonin.stats.Attack
@@ -2414,7 +2438,7 @@ local function startRun(
 	run.track = playMotion(kotai, entry.id, duration, timeline)
 	-- 人物ごとの動きのある型（#194。伊賀2 の咲耶・狐白・岩爺の型）は、公開したクリップを流さず（playMotion は何も流さない）、
 	-- 動きの名前と始めた時刻を個体に書いて、全員の画面の UgokiController が骨に書く。秒・予兆・当たりは変えない
-	require(ReplicatedStorage.Shared.Ugoki).kataWo(kotai.model, kotai.id, entry.id, workspace:GetServerTimeNow())
+	JoninKotaiService.ugokiWo(kotai.model, kotai.id, entry.id)
 	local furiTimes = KogekiYotei.timesOf(timeline)
 	for index, at in furiTimes do
 		task.delay(at, swing, kotai, run, index == #furiTimes)
@@ -2529,7 +2553,7 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 		kusariWo(kotai, entry, jonin.stats.AttackSpeed, true)
 	end
 	run.track = playMotion(kotai, entry.id, duration, timeline)
-	require(ReplicatedStorage.Shared.Ugoki).kataWo(kotai.model, kotai.id, entry.id, workspace:GetServerTimeNow())
+	JoninKotaiService.ugokiWo(kotai.model, kotai.id, entry.id)
 	local times = KogekiYotei.timesOf(timeline)
 	for _, at in times do
 		task.delay(at, swing, kotai, run)
@@ -3902,6 +3926,29 @@ local function registerDebugCommands()
 				})
 			end
 			return HttpService:JSONEncode({ now = maru(now), max = rireki.max, kensu = #rireki.list, list = list })
+		end
+	)
+	DebugCommand.register(
+		"DumpKataKazu",
+		"[reset|キャラクター ID...]",
+		"上忍と首領の個体が出し始めた型の数を 1 行で返す（#332 の確認用。値は ASCII だけ。KataKazoe.luau）。判定のある型も、"
+			.. "単騎・部隊の交戦の見た目だけの型も、UseKata の型も数える。形は「byo=60.0 KariRei=ReiKaeshi:4,ReiMawari:1,ReiNagi:5 "
+			.. "KariYui=- ugokiNashi=0」。byo は数え始めてからの秒、人物ごとに型 ID:回数（ID の順）、出していない人物は -。"
+			.. "人物ごとの骨の動き（個体の UgokiMei）を書かなかった型（上忍の共通の型など）は回数の後ろに !、書いた名前が型 ID と"
+			.. "違う型は「型 ID:回数/名前」。ugokiNashi は、並べた人物が骨の動きを書かずに出した型の回数の合計。"
+			.. "キャラクター ID を渡すとその人物だけを渡した順に、省くと出した人物の全員を ID の順に並べる。"
+			.. "reset を渡すと数え直す（出撃をまたいで残るので、測る前に消す）",
+		function(...)
+			local KataKazoe = require(ReplicatedStorage.Shared.KataKazoe)
+			local hyo = JoninKotaiService.kataKazoe
+			local ids: { string } = {}
+			for _, value in { ... } do
+				table.insert(ids, tostring(value))
+			end
+			if ids[1] == "reset" then
+				return `reset={KataKazoe.kesu(hyo, os.clock())}`
+			end
+			return KataKazoe.matomeOf(hyo, os.clock(), if #ids > 0 then ids else nil)
 		end
 	)
 	DebugCommand.register(

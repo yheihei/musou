@@ -2298,6 +2298,7 @@ local SNAPSHOT = {
 		FumikomiJikan = 0.12,
 		NeraiKotei = 0.3,
 		TsuibiSokudo = 120,
+		HanteiIro = { Mikatagun = { 60, 130, 230 }, Tekigun = { 255, 160, 80 } },
 		Jonin = {
 			Kesagiri = {
 				Maai = 7,

@@ -26,6 +26,7 @@ local PARAMS: Kata.Params = {
 	FumikomiJikan = 0.12,
 	NeraiKotei = 0.3,
 	TsuibiSokudo = 120,
+	HanteiIro = { Mikatagun = { 1, 2, 3 }, Tekigun = { 4, 5, 6 } },
 	Jonin = {
 		Kiri = {
 			Maai = 7,
@@ -1470,5 +1471,59 @@ test(
 				end
 			end
 		end
+	end
+)
+
+test(
+	"判定の仮エフェクトの色は軍だけで決まり、味方軍は軍の色、敵軍は今までの橙（#332）",
+	function()
+		-- 表の値を軍で引くだけ（人物・ステージ・型を受け取らない）
+		expect(Kata.hanteiIroOf("Mikatagun", PARAMS)).toEqual({ 1, 2, 3 })
+		expect(Kata.hanteiIroOf("Tekigun", PARAMS)).toEqual({ 4, 5, 6 })
+		-- 敵軍は直す前の値（JoninKotaiService の KATA_COLOR。255, 160, 80）のまま
+		expect(Kata.hanteiIroOf("Tekigun")).toEqual({ 255, 160, 80 })
+		-- 味方軍は軍の色（Colors.luau の Colors.Gun.Mikatagun。伊賀2 の付いてくる人物の仮エフェクトの色）と同じ値。
+		-- Colors.luau は Color3 を使うので require せず、書いてある値を読んで比べる（新しい色を作っていない）
+		local mikata = Kata.hanteiIroOf("Mikatagun")
+		expect(mikata).toEqual({ 60, 130, 230 })
+		local colors = testkit.readFile("src/shared/Colors.luau") :: string
+		local gunStart = string.find(colors, "Colors.Gun = {", 1, true) :: number
+		local gunEnd = string.find(colors, "}", gunStart, true) :: number
+		local gun = string.sub(colors, gunStart, gunEnd)
+		expect(string.find(gun, `Mikatagun = Color3.fromRGB({mikata[1]}, {mikata[2]}, {mikata[3]}),`, 1, true) ~= nil).toBe(
+			true
+		)
+		-- 敵軍の色と取り違えていない
+		expect(table.concat(mikata, ",") ~= table.concat(Kata.hanteiIroOf("Tekigun"), ",")).toBe(true)
+	end
+)
+
+test(
+	"上忍と首領の個体の仮エフェクトは 1 か所で軍の色を引き、付いてくる人物と同じ色・同じ透明度で出す（#332）",
+	function()
+		local function countOf(source: string, word: string): number
+			local count, from = 0, 1
+			while true do
+				local found = string.find(source, word, from, true)
+				if not found then
+					return count
+				end
+				count += 1
+				from = found + #word
+			end
+		end
+		local kotai = testkit.readFile("src/server/Services/JoninKotaiService.luau") :: string
+		-- 仮エフェクトを出すのは判定を出す 1 か所だけで、個体の軍で色を引く（人物 ID・ステージ ID を見ない）
+		expect(countOf(kotai, "Vfx.shape(")).toBe(1)
+		expect(countOf(kotai, "Vfx.shape(shape, origin, KATA_COLORS[kotai.gun], KATA_TOUMEI)")).toBe(1)
+		-- 色は Kata.hanteiIroOf から作り、このファイルに色の値を書かない
+		expect(countOf(kotai, 'Color3.fromRGB(table.unpack(Kata.hanteiIroOf("Tekigun")))')).toBe(1)
+		expect(countOf(kotai, 'Color3.fromRGB(table.unpack(Kata.hanteiIroOf("Mikatagun")))')).toBe(1)
+		expect(countOf(kotai, "Color3.fromRGB(255, 160, 80)")).toBe(0)
+		expect(countOf(kotai, "local KATA_TOUMEI = 0.82\n")).toBe(1)
+		-- 付いてくる人物（味方軍）は軍の色と同じ透明度で出している（こちらは変えていない）
+		local tsuiju = testkit.readFile("src/server/Services/TsuijuService.luau") :: string
+		expect(countOf(tsuiju, 'local GUN = "Mikatagun"\n')).toBe(1)
+		expect(countOf(tsuiju, "Vfx.shape(shape, origin, Colors.Gun[GUN], 0.82)")).toBe(1)
 	end
 )
