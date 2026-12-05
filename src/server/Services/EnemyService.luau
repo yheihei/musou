@@ -2784,6 +2784,13 @@ function EnemyService.isPresent(model: Model): boolean
 	return enemies[model] ~= nil
 end
 
+-- 体の種類（Genin・Jonin）。ここの体でなければ（プレイヤー、上忍と首領の個体）nil。攻城兵器の着弾（HeikiService。#345）が、
+-- 下忍の個体だけを選ぶのに使う
+function EnemyService.kindOf(model: Model): string?
+	local enemy = enemies[model]
+	return if enemy then enemy.kind else nil
+end
+
 -- 体を出した回の印（体を出すたびに変わる）。出ていない体と、ここの体でないもの（プレイヤー、上忍と首領の個体）は nil。
 -- 遅れて届く攻撃（飛び道具）は、判定を出したときの印を覚えておき、届いたときに印が変わっていたら当てない
 -- （届くまでに体を部隊へ戻して、使い回した体を別の場所に出し直していることがある）

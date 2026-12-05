@@ -23,6 +23,7 @@ local PARAMS: Heiki.Params = {
 	DamagePerHei = 0.5,
 	GoeiChuBairitsu = 0.5,
 	KikiRate = 0.5,
+	UtsuKnockback = 30,
 	ShikiMamotta = 15,
 	ShikiKowasareta = 25,
 	YaguraShikiSage = 8,
@@ -328,6 +329,7 @@ test(
 			DamagePerHei = 0.15,
 			GoeiChuBairitsu = 0.5,
 			KikiRate = 0.5,
+			UtsuKnockback = 30,
 			ShikiMamotta = 15,
 			ShikiKowasareta = 25,
 			YaguraShikiSage = 8,
@@ -894,5 +896,140 @@ test(
 			expect(teigi.mitame ~= "Seiro").toBe(true)
 			expect(string.find(teigi.name, "井楼", 1, true)).toBe(nil)
 		end
+	end
+)
+
+--------------------------------------------------------------------------------------------------------------------
+-- 守っている間に撃ち続ける（#345）
+--------------------------------------------------------------------------------------------------------------------
+
+test(
+	"撃ち続ける欄（#345）: 伊賀3 は投石機と火矢台だけ。撃つ間隔・着弾の中心・散らばり・当たりの半径・1 発の上限を表の行から引ける。着弾は、兵器から見て門の手前（壁の陰にならない側）で、壊しに来る隊が出る所のそば",
+	function()
+		local yoyaku: { [string]: string } = {}
+		for _, teigi in Heiki.listOf("Iga3") do
+			local utsu = teigi.utsu
+			if utsu then
+				yoyaku[teigi.id] =
+					`{utsu.hajime}/{utsu.kankaku}/{utsu.x},{utsu.z}/{utsu.chirashi}/{utsu.hankei}/{utsu.kazu}/{tostring(
+						utsu.futtobi
+					)}`
+			end
+		end
+		expect(yoyaku).toEqual({
+			-- 投石機: 約 6 秒ごと。搦手門の前の土橋の北の端。石は吹き飛ばす
+			Tosekiki = "2/6/-240,78/8/9/3/true",
+			-- 火矢台: 約 4 秒ごと。東の沢の北寄り。火矢はその場で倒す
+			Hiyadai = "2/4/300,168/8/8/2/nil",
+		})
+		-- 衝車 2 つは撃たない（守っている間は丸太を引いて構えるだけ。形の表）
+		expect((Heiki.get("Iga3", "Shosha") :: Heiki.Teigi).utsu).toBe(nil)
+		expect((Heiki.get("Iga3", "Seiro") :: Heiki.Teigi).utsu).toBe(nil)
+		local haichi = Haichi.get("Iga3") :: Haichi.Haichi
+		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
+		for _, teigi in Heiki.listOf("Iga3") do
+			local utsu = teigi.utsu
+			if utsu then
+				-- 60 秒の間に撃つ数（約 6 秒ごとなら 10 発、約 4 秒ごとなら 15 回）。1 発で倒すのは数体まで（控えめ）
+				local kazu = OkimonoMitame.utsuKazuOf(utsu.hajime, utsu.kankaku, Config.Heiki.MamoruByo - 0.01)
+				expect(kazu).toBe(if teigi.id == "Tosekiki" then 10 else 15)
+				expect(utsu.kazu >= 1 and utsu.kazu <= 3).toBe(true)
+				-- 着弾の中心は、兵器から 25〜40（通常のカメラで、兵器のそばから弧と着弾が画に入る距離）
+				local dx, dz = utsu.x - teigi.x, utsu.z - teigi.z
+				local kyori = math.sqrt(dx * dx + dz * dz)
+				expect(kyori >= 25 and kyori <= 40).toBe(true)
+				-- 門の線（壁。上の端 26.6）の手前（南）で、散らばりと半径を足しても壁の向こうへ出ない
+				for _, mon in mejirushi.mon :: { Haichi.MonIchi } do
+					if mon.z < teigi.z then
+						expect(utsu.z - utsu.chirashi / 2 > mon.z + Config.Mon.Atsusa / 2).toBe(true)
+					end
+				end
+				-- 壊しに来る隊が出る所（配置の拠点 + deruZure）が、着弾の半径 + 下忍の個体の広がりの内（倒れる個体がいる所）
+				for _, butai in haichi.butai do
+					if butai.heiki == teigi.id then
+						local kyoten = mejirushi.kyoten[butai.kyoten]
+						local zure = butai.deruZure or { x = 0, z = 0 }
+						local bx, bz = kyoten.x + zure.x - utsu.x, kyoten.z + zure.z - utsu.z
+						expect(math.sqrt(bx * bx + bz * bz) <= utsu.hankei + Config.GeninKotai.Spread).toBe(true)
+					end
+				end
+			end
+		end
+	end
+)
+
+test(
+	"着弾の当たり（#345）: 着弾から半径の内の、相手の軍の下忍の個体を、近い順に上限まで倒す。味方の軍の体と将の体には当たらない",
+	function()
+		local utsu: Heiki.Utsu = { hajime = 2, kankaku = 6, x = 0, z = 0, chirashi = 0, hankei = 9, kazu = 3 }
+		local mato: { Heiki.Mato } = {
+			{ x = 108, z = 50, gun = "Tekigun", shurui = "Genin" }, -- 1: 8
+			{ x = 101, z = 50, gun = "Mikatagun", shurui = "Genin" }, -- 2: 味方の下忍（いちばん近い）
+			{ x = 100, z = 52, gun = "Tekigun", shurui = "Jonin" }, -- 3: 敵の将の体
+			{ x = 100, z = 47, gun = "Tekigun", shurui = "Genin" }, -- 4: 3
+			{ x = 100, z = 59.1, gun = "Tekigun", shurui = "Genin" }, -- 5: 9.1（半径の外）
+			{ x = 95, z = 50, gun = "Tekigun", shurui = "Genin" }, -- 6: 5
+			{ x = 100, z = 41, gun = "Tekigun", shurui = "Genin" }, -- 7: 9（半径ちょうど）
+			{ x = 100, z = 50, gun = "Tekigun", shurui = "" }, -- 8: 種類の分からない体
+		}
+		-- 近い順に 3 体。味方・将・種類の分からない体・半径の外は選ばない
+		expect(Heiki.ataruOf(utsu, 100, 50, mato, "Mikatagun")).toEqual({ 4, 6, 1 })
+		-- 上限を増やすと、半径ちょうどの体まで
+		local oi = table.clone(utsu)
+		oi.kazu = 10
+		expect(Heiki.ataruOf(oi, 100, 50, mato, "Mikatagun")).toEqual({ 4, 6, 1, 7 })
+		-- 半径を狭めると減る。上限 0 と候補なしは空
+		local semai = table.clone(oi)
+		semai.hankei = 4
+		expect(Heiki.ataruOf(semai, 100, 50, mato, "Mikatagun")).toEqual({ 4 })
+		local zero = table.clone(oi)
+		zero.kazu = 0
+		expect(Heiki.ataruOf(zero, 100, 50, mato, "Mikatagun")).toEqual({})
+		expect(Heiki.ataruOf(utsu, 100, 50, {}, "Mikatagun")).toEqual({})
+		-- 着弾が離れていれば誰にも当たらない
+		expect(Heiki.ataruOf(utsu, 300, 300, mato, "Mikatagun")).toEqual({})
+		-- 同じ距離は、候補の並びの順
+		local onaji: { Heiki.Mato } = {
+			{ x = 3, z = 0, gun = "Tekigun", shurui = "Genin" },
+			{ x = -3, z = 0, gun = "Tekigun", shurui = "Genin" },
+			{ x = 0, z = 3, gun = "Tekigun", shurui = "Genin" },
+		}
+		local futatsu = table.clone(utsu)
+		futatsu.kazu = 2
+		expect(Heiki.ataruOf(futatsu, 0, 0, onaji, "Mikatagun")).toEqual({ 1, 2 })
+		-- 持ち主の軍を替えると、当たる軍が替わる（軍の名前を決め打ちにしていない）
+		expect(Heiki.ataruOf(oi, 100, 50, mato, "Tekigun")).toEqual({ 2 })
+	end
+)
+
+test(
+	"撃ち続ける欄の誤り（間隔 0・1 発目が守る秒より後・半径 0・上限 0）は、表の検査に出る",
+	function()
+		local teigi = Heiki.get("Iga3", "Tosekiki") :: Heiki.Teigi
+		local moto = teigi.utsu :: Heiki.Utsu
+		local function kensa(kae: { [string]: number }): { string }
+			local utsu = table.clone(moto)
+			for key, value in kae do
+				(utsu :: any)[key] = value
+			end
+			teigi.utsu = utsu
+			local problems = Heiki.check(kyotenOf, monOf, danOf)
+			teigi.utsu = moto
+			return problems
+		end
+		expect(kensa({})).toEqual({})
+		expect(kensa({ kankaku = 0 })).toEqual({
+			"Iga3 の兵器 Tosekiki の撃つ間隔か 1 発目の秒が正しくない",
+		})
+		expect(kensa({ hajime = Config.Heiki.MamoruByo })).toEqual({
+			"Iga3 の兵器 Tosekiki の撃つ間隔か 1 発目の秒が正しくない",
+		})
+		expect(kensa({ hankei = 0 })).toEqual({
+			"Iga3 の兵器 Tosekiki の着弾の半径・数・散らばりが正しくない",
+		})
+		expect(kensa({ kazu = 0 })).toEqual({
+			"Iga3 の兵器 Tosekiki の着弾の半径・数・散らばりが正しくない",
+		})
+		expect(Heiki.check(kyotenOf, monOf, danOf)).toEqual({})
 	end
 )

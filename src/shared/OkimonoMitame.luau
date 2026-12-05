@@ -20,6 +20,11 @@
 --   寄せて止まる。働いた後の止まった姿も寄せた所に描く（atoIchiOf）。秒は susumuJikokuOf が、置物から門までの距離と Config の
 --   SusumuHayasa・IchidoByo・YoseByo から決める。門が開くのは最後の一打の時（monAkeruMachiOf。サーバーの HeikiService が
 --   この秒だけ待ってから働きを起こす。兵器 ID では分けない）
+-- - 守っている間に撃ち続ける種類（#345。種類の行の欄 utsu。投石機と火矢台）は、兵器の表の行の欄 utsu（Heiki.luau。撃つ
+--   間隔と着弾の場所）の秒ごとに、節の撃つ動き（Fushi.utsu。腕を振る）をして飛ぶ物を放す。n 発目を放す秒と着く秒は
+--   utsuByoOf、着弾のずれは utsuZureOf（サーバーの HeikiService が着弾の当たりを出すのと同じ計算。兵器が出た時刻は、
+--   サーバーが Attribute の UtsuAt に workspace:GetServerTimeNow() で書く）。守っている間は撃ち続ける先を向き、働いた時に
+--   Config の MukiByo 秒で狙う先へ向きを変えてから一度きりの動きを始める
 -- - 部品の数は、飛ぶ物を含めて 1 種 BUHIN_MAX まで（検査 OkimonoMitame.spec.luau が固定する）
 -- - 兵器 ID・ステージ ID の分岐は書かない。足すときは、種類の行（TEIGI）と形（KUMU）だけ
 
@@ -48,6 +53,9 @@ export type Fushi = {
 	-- 車輪の半径（#312）。書くと、どの状態でも、模型が前へ転がった距離（スタッド）÷ この半径だけ回す（kamae・ato・ichido は
 	-- 見ない。進まない間は 0 度）
 	korogaru: number?,
+	-- 守っている間に撃ち続ける種類の、1 発ごとの撃つ動きの値の並び（#345。{ 撃つ動きの始めからの秒, 値 }。間は線でつなぐ）。
+	-- 並びの秒の外は、守っている間の小さな動き。始めと終わりの値は naka にそろえる
+	utsu: { { number } }?,
 }
 
 export type Katachi = {
@@ -74,6 +82,25 @@ export type Tobu = {
 	-- 火を付けるか（火矢）と、着いた所に土煙を出すか
 	hi: boolean,
 	chakudan: boolean,
+	-- 後ろに引く尾（Trail）の色（#345。尾の長さは Config の TobuO。省くと部品の色）
+	o: { number }?,
+}
+
+-- 守っている間に撃ち続ける動き（#345。撃つ間隔と着弾の場所は、兵器の表 Heiki.luau の行の欄 utsu）
+export type Utsu = {
+	-- 1 発で飛ばす物（kazu 個を karaHaba に並べて放し、着弾の周りの chirashi の四角へ散らす）
+	tobu: Tobu,
+	-- 放してから構え直すまで隠す部品の名前と、隠す秒（投石機の腕の石）
+	kakusu: string?,
+	kakusuByo: number,
+	-- 着弾の土煙の粒の数と大きさ（1 発に 1 回。0 は出さない）
+	kemuriKazu: number,
+	kemuriOkisa: number,
+	-- 着いた所に残す小さな火の秒（飛ぶ物 1 つごと。0 は残さない）
+	hiByo: number,
+	-- 放す時と着いた時の音（Sounds.luau の登録表の名前。1 発に 1 回）
+	hanatsuOto: string?,
+	chakudanOto: string?,
 }
 
 -- 土煙。toki は一度きりの動きの秒の割合（0〜1）、(x, y, z) は模型の局所、kazu は粒の数、okisa は粒の大きさ
@@ -121,6 +148,8 @@ export type Teigi = {
 	ichido: Ichido?,
 	-- 一度きりの動きの前に、狙う先（門）の前まで進む（#312）
 	susumu: Susumu?,
+	-- 守っている間に撃ち続ける（#345）
+	utsu: Utsu?,
 }
 
 local OkimonoMitame = {}
@@ -133,6 +162,9 @@ OkimonoMitame.EGAKU_FOLDER = "OkimonoEgaku"
 OkimonoMitame.BUHIN_ATTRIBUTE = "Buhin"
 OkimonoMitame.UGOKU_ATTRIBUTE = "Ugoku"
 OkimonoMitame.ICHIDO_ATTRIBUTE = "Ichido"
+-- 守っている間に撃ち続ける動き（#345）の確認用の Attribute（描き手のフォルダ。この画面で放した発の数と、着いた発の数）
+OkimonoMitame.UTSU_ATTRIBUTE = "Utsu"
+OkimonoMitame.CHAKUDAN_ATTRIBUTE = "Chakudan"
 -- 兵器の頭上の帯（サーバーの錨の箱に付く BillboardGui。HeikiService）の名前。描き手が、模型が錨の箱から離れた時（門の前へ
 -- 進んだ衝車。#312）に、自分の画面でだけ模型の上へずらす
 OkimonoMitame.OBI = "Obi"
@@ -163,6 +195,9 @@ local AKA = { 170, 50, 40 }
 local TSUBO = { 70, 52, 40 }
 local ABURA = { 28, 24, 20 }
 local SHIKKUI = { 150, 152, 162 }
+-- 飛ぶ物の尾の色（石は土の色、火矢は火の色）
+local O_TSUCHI = { 214, 200, 170 }
+local O_HI = { 255, 170, 80 }
 
 type Kumi = Iga2ShinShiro.Kumi
 type Opt = {
@@ -339,18 +374,19 @@ local function shosha(k: Kumi, sugata: string): { [string]: Fushi }
 	return {
 		SharinMae = sharin(-1),
 		SharinUshiro = sharin(1),
-		-- 引いて（+）打つ（−）を 3 回
+		-- 守っている間は、門へ向けて丸太を引いて構える（#345。引いた 3 の前後に小さく揺れる）。働いたら、引いたまま門の前へ
+		-- 進み（#312）、引いて（+）打つ（−）を 3 回
 		Maruta = {
 			shurui = "SuberuZ",
 			x = 0,
 			y = 0,
 			z = 0,
-			naka = 0,
+			naka = 3,
 			haba = 0.4,
 			shuki = 1,
 			ato = 0,
 			ichido = {
-				{ 0, 0 },
+				{ 0, 3 },
 				{ 0.2, 3.6 },
 				{ 0.27, -5 },
 				{ 0.45, 3.6 },
@@ -411,6 +447,18 @@ local function tosekiki(k: Kumi, sugata: string): { [string]: Fushi }
 				{ 0.5, -100 },
 				{ 0.72, -86 },
 				{ 1, -90 },
+			},
+			-- 守っている間の 1 発（#345）: 0.3 秒で振り切って放し、揺れが収まったら 2 秒かけて腕を巻き下ろす（4.4 秒。
+			-- 撃つ間隔 6 秒の内）
+			utsu = {
+				{ 0, 40 },
+				{ 0.3, -70 },
+				{ 0.5, -118 },
+				{ 0.95, -76 },
+				{ 1.45, -100 },
+				{ 2, -88 },
+				{ 2.4, -90 },
+				{ 4.4, 40 },
 			},
 		},
 		Hata = hataFushi(-3, 0, 6.6),
@@ -945,8 +993,33 @@ local TEIGI: { [string]: Teigi } = {
 				material = "Slate",
 				hi = false,
 				chakudan = true,
+				o = O_TSUCHI,
 			},
 			kemuri = {},
+		},
+		-- 守っている間（#345）: 石を 1 つずつ投げる。着弾で土煙と低い打撃の音。放した石は、腕を巻き下ろすまで腕に無い
+		utsu = {
+			tobu = {
+				kazu = 1,
+				kara = { 0, UDE_JIKU + 9, 3 },
+				karaHaba = 0,
+				sakiTakasa = 1,
+				chirashi = 0,
+				shape = "Ball",
+				size = { 2.4, 2.4, 2.4 },
+				color = ISHI,
+				material = "Slate",
+				hi = false,
+				chakudan = true,
+				o = O_TSUCHI,
+			},
+			kakusu = "Ishi",
+			kakusuByo = 4.1,
+			kemuriKazu = 20,
+			kemuriOkisa = 5,
+			hiByo = 0,
+			hanatsuOto = "ZanbatoSwing",
+			chakudanOto = "ZanbatoHit",
 		},
 	},
 	-- 火矢台: 火矢の束が門のほうへ飛ぶ
@@ -969,8 +1042,31 @@ local TEIGI: { [string]: Teigi } = {
 				material = "Neon",
 				hi = true,
 				chakudan = false,
+				o = O_HI,
 			},
 			kemuri = {},
+		},
+		-- 守っている間（#345）: 火矢の束（6 本）を放つ。着いた所に小さな火が 3 秒残る
+		utsu = {
+			tobu = {
+				kazu = 6,
+				kara = { 0, 5.8, -2.7 },
+				karaHaba = 6.3,
+				sakiTakasa = 0.5,
+				chirashi = 9,
+				shape = "Block",
+				size = { 0.25, 0.25, 4.6 },
+				color = HI,
+				material = "Neon",
+				hi = true,
+				chakudan = false,
+				o = O_HI,
+			},
+			kakusuByo = 0,
+			kemuriKazu = 0,
+			kemuriOkisa = 0,
+			hiByo = 3,
+			hanatsuOto = "KinkyuKaihi",
 		},
 	},
 	-- 井楼: 上の兵が門のほうへ矢を射る
@@ -1094,6 +1190,12 @@ local NASHI: Config.OkimonoMitameUgoki = {
 	Okure = 0,
 	SusumuHayasa = 0,
 	YoseByo = 0,
+	TobuOkisa = 1,
+	TobuO = 0,
+	UtsuMae = 0,
+	UtsuTobuByo = 0,
+	UtsuTakasa = 0,
+	MukiByo = 0,
 }
 function OkimonoMitame.ugokiOf(shurui: string, params: Config.OkimonoMitameSection?): Config.OkimonoMitameUgoki
 	return (params or Config.OkimonoMitame)[shurui] or NASHI
@@ -1113,15 +1215,35 @@ function OkimonoMitame.ichidoKa(teigi: Teigi, mae: unknown, ato: unknown): boole
 	return ichido ~= nil and mae == ichido.mae and ato == ichido.ato
 end
 
+-- 値の並び narabi（{ 位置, 値 }。位置は昇る順）を、位置 ichi で引く（間は線でつなぐ。外は端の値）
+local function narabiAtai(narabi: { { number } }, ichi: number): number
+	local mae = narabi[1]
+	if ichi <= mae[1] then
+		return mae[2]
+	end
+	for i = 2, #narabi do
+		local tsugi = narabi[i]
+		if ichi <= tsugi[1] then
+			local haba = tsugi[1] - mae[1]
+			local p = if haba > 0 then (ichi - mae[1]) / haba else 1
+			return mae[2] + (tsugi[2] - mae[2]) * p
+		end
+		mae = tsugi
+	end
+	return mae[2]
+end
+
 -- 節の今の値。ugoku は守っている間の小さな動きを続けるか（Katachi.ugoku）、t は秒（描き手の時計）、wariai は一度きりの
--- 動きの秒の割合（0〜1。出していなければ nil）、korogari は模型が前へ転がった距離（スタッド。車輪の節だけが見る。省くと 0）
+-- 動きの秒の割合（0〜1。出していなければ nil）、korogari は模型が前へ転がった距離（スタッド。車輪の節だけが見る。省くと 0）、
+-- utsuByo は守っている間の撃つ動きの秒（いちばん新しい撃つ動きの始めから。utsuUgokiByoOf。撃たない間は nil）
 function OkimonoMitame.fushiAtai(
 	fushi: Fushi,
 	ugoki: Config.OkimonoMitameUgoki,
 	ugoku: boolean,
 	t: number,
 	wariai: number?,
-	korogari: number?
+	korogari: number?,
+	utsuByo: number?
 ): number
 	local hankei = fushi.korogaru
 	if hankei then
@@ -1133,23 +1255,15 @@ function OkimonoMitame.fushiAtai(
 		if not narabi or #narabi == 0 then
 			return fushi.ato
 		end
-		local mae = narabi[1]
-		if wariai <= mae[1] then
-			return mae[2]
-		end
-		for i = 2, #narabi do
-			local tsugi = narabi[i]
-			if wariai <= tsugi[1] then
-				local haba = tsugi[1] - mae[1]
-				local p = if haba > 0 then (wariai - mae[1]) / haba else 1
-				return mae[2] + (tsugi[2] - mae[2]) * p
-			end
-			mae = tsugi
-		end
-		return mae[2]
+		return narabiAtai(narabi, wariai)
 	end
 	if not ugoku then
 		return fushi.ato
+	end
+	-- 守っている間の撃つ動き（並びの秒の内だけ。外は下の小さな動き）
+	local utsu = fushi.utsu
+	if utsu and utsuByo and #utsu > 0 and utsuByo >= utsu[1][1] and utsuByo <= utsu[#utsu][1] then
+		return narabiAtai(utsu, utsuByo)
 	end
 	local shuki = ugoki.KamaeShuki * fushi.shuki
 	if shuki <= 0 then
@@ -1265,13 +1379,67 @@ function OkimonoMitame.ichidoByoOf(teigi: Teigi, ugoki: Config.OkimonoMitameUgok
 	if jikoku then
 		return jikoku.owari
 	end
+	-- 向きを変える秒（#345。MukiByo）は、節の動きと飛ぶ物の前に足す
 	local ichido = teigi.ichido
 	local tobu = if ichido then ichido.tobu else nil
 	if not tobu then
-		return ugoki.IchidoByo
+		return ugoki.MukiByo + ugoki.IchidoByo
 	end
 	local _, tsuku = OkimonoMitame.tobuByoOf(ugoki, tobu.kazu)
-	return math.max(ugoki.IchidoByo, tsuku)
+	return ugoki.MukiByo + math.max(ugoki.IchidoByo, tsuku)
+end
+
+--------------------------------------------------------------------------------------------------------------------
+-- 守っている間に撃ち続ける動き（#345）
+--------------------------------------------------------------------------------------------------------------------
+
+-- n 発目（1 から）を放す秒と、着く秒（兵器が出た時から）。hajime・kankaku は兵器の表の行の欄 utsu（1 発目を放す秒と間隔）、
+-- 飛ぶ秒は Config の UtsuTobuByo。サーバーの着弾の当たりと、描き手の弧と着弾の絵が同じ秒になる
+function OkimonoMitame.utsuByoOf(
+	ugoki: Config.OkimonoMitameUgoki,
+	hajime: number,
+	kankaku: number,
+	n: number
+): (number, number)
+	local hanatsu = hajime + (n - 1) * kankaku
+	return hanatsu, hanatsu + ugoki.UtsuTobuByo
+end
+
+-- 兵器が出てから keika 秒までに放した数（0 以上）。守っている間（Mamoru）が keika 秒で終わったら、放した発はここまで
+-- （放した発は状態が変わった後も着き、まだ放していない発は出ない。サーバーと描き手が同じ決まりを使う）
+function OkimonoMitame.utsuKazuOf(hajime: number, kankaku: number, keika: number): number
+	if kankaku <= 0 or keika < hajime then
+		return 0
+	end
+	return math.floor((keika - hajime) / kankaku) + 1
+end
+
+-- n 発目の着弾の中心の、行の場所からのずれ（x, z。chirashi の四角の中。発の番号から決め打ちなので、サーバーと描き手で同じ）
+function OkimonoMitame.utsuZureOf(n: number, chirashi: number): (number, number)
+	local rand = ransu(n * 104729 + 13)
+	return (rand() - 0.5) * chirashi, (rand() - 0.5) * chirashi
+end
+
+-- 兵器が出てから keika 秒目の、節の撃つ動きの秒（いちばん新しく始めた撃つ動きの始めから。n 発目の動きは、放す UtsuMae 秒前に
+-- 始める）。まだ 1 発目の動きを始めていなければ nil
+function OkimonoMitame.utsuUgokiByoOf(
+	ugoki: Config.OkimonoMitameUgoki,
+	hajime: number,
+	kankaku: number,
+	keika: number
+): number?
+	local n = OkimonoMitame.utsuKazuOf(hajime, kankaku, keika + ugoki.UtsuMae)
+	if n <= 0 then
+		return nil
+	end
+	return keika + ugoki.UtsuMae - (hajime + (n - 1) * kankaku)
+end
+
+-- 向き kara から saki（度）へ、近い回りで割合 p（0〜1。なめらかな出だしと止まり）だけ回した向き（働いた時に、撃ち続ける先から
+-- 狙う先へ向きを変える）
+function OkimonoMitame.mukiHokanOf(kara: number, saki: number, p: number): number
+	local sa = (saki - kara + 180) % 360 - 180
+	return kara + sa * nameraka(p)
 end
 
 -- 飛ぶ物の bango 番目の、出る所（模型の局所）と、狙う先からのずれ（水平。x, z）。出る所は左右に均等に並べ、ずれは

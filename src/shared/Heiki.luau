@@ -34,6 +34,15 @@
 --   |             | 下がる側の軍の倍率 Shiki.sageRyo を通す） |
 -- - 守り切ったら味方軍の士気を ShikiMamotta、壊されたら敵軍の士気を ShikiKowasareta だけ上げる（相手の軍は下げない。
 --   ShikiService.ageru）
+-- - 行の欄 utsu を書いた兵器は、守っている間（Mamoru）、撃ち続ける（#345 の本人の依頼 2026-12-05「投石機や火矢など、動くように
+--   できるかなあ？」）。出てから hajime 秒で 1 発目を放し、その後 kankaku 秒ごとに放す。着弾は、放してから飛ぶ秒
+--   （Config.luau の OkimonoMitame 節の、その見た目の種類の UtsuTobuByo）の後に、行の場所（x, z。区画の中心から）の周り
+--   （発ごとに chirashi の四角の中へ決め打ちでずらす。OkimonoMitame.utsuZureOf）へ落ちる。クライアントの描き手も同じ欄と
+--   同じ秒から弧と着弾を描く（サーバーが出た時刻を Attribute に書く）
+--   - 着弾の当たり（ataruOf）は、相手の軍の下忍の個体のうち、着弾から hankei 以内の近い順に kazu 体までを倒すだけ。
+--     味方の体・将（上忍と首領）・拠点の耐久・兵器の耐久には当てない（HeikiService は、倒れた個体を「個体が倒れた時」の
+--     共通の口 EnemyService.damage に通す。部隊の兵数が 1 ずつ減り、拠点の耐久には数えない）
+--   - 守っている間に放した発は、状態が変わった後（働いた・壊された）も着く。まだ放していない発は出ない
 
 local Config = require("./Config")
 
@@ -62,6 +71,25 @@ export type Yagura = {
 	mitame: string,
 }
 
+-- 守っている間に撃ち続ける（#345）
+export type Utsu = {
+	-- 出てから 1 発目を放すまでの秒と、撃つ間隔（秒）
+	hajime: number,
+	kankaku: number,
+	-- 着弾の中心（区画の中心から。x は東、z は南が +）と、発ごとの散らばり（一辺。スタッド）
+	x: number,
+	z: number,
+	chirashi: number,
+	-- 当たりの半径（スタッド）と、1 発で倒す敵の下忍の個体の上限
+	hankei: number,
+	kazu: number,
+	-- 当たった個体を着弾の中心から吹き飛ばすか（投石機の石）。省くと、その場で倒れる（火矢）
+	futtobi: boolean?,
+}
+
+-- 着弾の候補の体。gun は軍、shurui は体の種類（Genin は下忍の個体。将の体は Jonin）
+export type Mato = { x: number, z: number, gun: string, shurui: string }
+
 export type Teigi = {
 	id: string,
 	-- 画面に出す名前（頭上の帯と危機の札）
@@ -78,6 +106,8 @@ export type Teigi = {
 	yagura: { string }?,
 	-- 見た目の種類（#303。形の表 OkimonoMitame.luau の行。部品の模型と働く動きを、クライアントの描き手が描く）
 	mitame: string,
+	-- 守っている間に撃ち続ける（#345）。省くと撃たない。見た目の種類の行に、撃つ動き（形の表の欄 utsu）が要る
+	utsu: Utsu?,
 }
 
 -- Machi はまだ出ていない（段の番か手前の拠点を待っている）、Mamoru は出ていて守っている、Hataraita は働いた、
@@ -148,6 +178,11 @@ local definitions: { [string]: { Teigi } } = {
 			x = -244,
 			z = 110,
 			mitame = "Tosekiki",
+			-- 守っている間、6 秒ごとに石を投げる（#345。出て 2 秒・8 秒…56 秒の 10 発）。落ちるのは搦手門の前の土橋の
+			-- 北の端（区画の中心から -240, 78。投石機から約 32。搦手番が出る所 (-242, 86) の門の側）で、1 発で近くの
+			-- 敵の下忍の個体を 3 体まで吹き飛ばす。本文の「門の向こう（西曲輪のあたり）」は、門の線の壁（上の端 26.6）の
+			-- 陰になって通常のカメラから着弾が見えず、下忍の個体もいないので、門の手前にした
+			utsu = { hajime = 2, kankaku = 6, x = -240, z = 78, chirashi = 8, hankei = 9, kazu = 3, futtobi = true },
 			-- 搦手門を破り、門の脇の壁の上の櫓 2 つを崩す（#245。櫓が残る間は 6 段の衝車を出せない）
 			hataraki = {
 				{ shurui = "MonAkeru", mon = "KarameteMon" },
@@ -172,6 +207,10 @@ local definitions: { [string]: { Teigi } } = {
 			x = 312,
 			z = 200,
 			mitame = "Hiyadai",
+			-- 守っている間、4 秒ごとに火矢の束を放つ（#345。出て 2 秒・6 秒…58 秒の 15 回）。降るのは、火矢台から水門の
+			-- ほうへ約 34 の、東の沢の北寄り（区画の中心から 300, 168。水門番が出る所 (303, 177) の門の側）で、1 回で
+			-- 近くの敵の下忍の個体を 2 体まで倒す。本文の「東曲輪のあたり」は、門の線の壁の陰で見えないので、門の手前にした
+			utsu = { hajime = 2, kankaku = 4, x = 300, z = 168, chirashi = 8, hankei = 8, kazu = 2 },
 			hataraki = {
 				{ shurui = "ShikiSageru", gun = "Tekigun" },
 				{ shurui = "MonAkeru", mon = "SuiMon" },
@@ -374,6 +413,32 @@ function Heiki.damageOf(list: { Kogekite }, dt: number, params: Params?): number
 		end
 	end
 	return heisu * p.DamagePerHei * dt
+end
+
+-- 着弾 (x, z) で倒す体（#345。候補の並び mato の番号を、着弾に近い順に utsu.kazu 個まで）。倒すのは、兵器を持つ軍 mochinushi の
+-- 相手の軍の、下忍の個体（shurui が Genin）で、着弾から utsu.hankei 以内の体だけ。味方の軍の体・将の体・遠い体は選ばない
+function Heiki.ataruOf(utsu: Utsu, x: number, z: number, mato: { Mato }, mochinushi: string): { number }
+	local kouho: { { index: number, kyori: number } } = {}
+	for index, item in mato do
+		if item.gun ~= mochinushi and item.shurui == "Genin" then
+			local dx, dz = item.x - x, item.z - z
+			local kyori = math.sqrt(dx * dx + dz * dz)
+			if kyori <= utsu.hankei then
+				table.insert(kouho, { index = index, kyori = kyori })
+			end
+		end
+	end
+	table.sort(kouho, function(a, b)
+		if a.kyori ~= b.kyori then
+			return a.kyori < b.kyori
+		end
+		return a.index < b.index
+	end)
+	local result: { number } = {}
+	for i = 1, math.min(#kouho, math.max(math.floor(utsu.kazu), 0)) do
+		table.insert(result, kouho[i].index)
+	end
+	return result
 end
 
 -- 壊しに来る部隊の交戦の相手の部隊 ID の一覧 aiteList に、この兵器を護衛している隊（goeiIds の ID）がいるか
@@ -588,6 +653,22 @@ function Heiki.check(
 			end
 			if not kyoten[teigi.kyoten] then
 				table.insert(problems, `{stageId} の兵器 {teigi.id} の拠点 {teigi.kyoten} が配置に無い`)
+			end
+			local utsu = teigi.utsu
+			if utsu then
+				-- 撃ち続ける欄（#345）。1 発目が出る前に守り切る・間隔が 0 の行は撃てない
+				if utsu.kankaku <= 0 or utsu.hajime < 0 or utsu.hajime >= p.MamoruByo then
+					table.insert(
+						problems,
+						`{stageId} の兵器 {teigi.id} の撃つ間隔か 1 発目の秒が正しくない`
+					)
+				end
+				if utsu.hankei <= 0 or utsu.kazu < 1 or utsu.chirashi < 0 then
+					table.insert(
+						problems,
+						`{stageId} の兵器 {teigi.id} の着弾の半径・数・散らばりが正しくない`
+					)
+				end
 			end
 			for _, hataraki in teigi.hataraki do
 				if hataraki.shurui == "MonAkeru" then

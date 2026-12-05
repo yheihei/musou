@@ -2330,6 +2330,7 @@ export type HeikiSection = {
 	DamagePerHei: number,
 	GoeiChuBairitsu: number,
 	KikiRate: number,
+	UtsuKnockback: number,
 	ShikiMamotta: number,
 	ShikiKowasareta: number,
 	YaguraShikiSage: number,
@@ -2349,6 +2350,12 @@ export type OkimonoMitameUgoki = {
 	Okure: number,
 	SusumuHayasa: number,
 	YoseByo: number,
+	TobuOkisa: number,
+	TobuO: number,
+	UtsuMae: number,
+	UtsuTobuByo: number,
+	UtsuTakasa: number,
+	MukiByo: number,
 }
 
 export type OkimonoMitameSection = { [string]: OkimonoMitameUgoki }
@@ -10985,6 +10992,10 @@ local Config: Config = {
 		GoeiChuBairitsu = 0.5,
 		-- 耐久が上限のこの割合以下になったら、出るたびに 1 回だけ「<名前>が危ない！ 救援を」の札を出す
 		KikiRate = 0.5,
+		-- 守っている間に撃ち続ける兵器（#345。兵器の表の行の欄 utsu。投石機と火矢台）の着弾で、吹き飛ぶ当たり（欄 futtobi）の
+		-- 敵の下忍の個体を、着弾の中心から吹き飛ばす強さ（爆破罠の Knockback 45 より弱く。仮の値）。撃つ間隔・着弾の場所・
+		-- 当たりの半径・1 発で倒す数は行の欄、飛ぶ秒は OkimonoMitame 節
+		UtsuKnockback = 30,
 		ShikiMamotta = 15, -- 守り切って働いた時に、味方軍の軍全体の士気に足す量（相手の軍は下げない）
 		ShikiKowasareta = 25, -- 壊された時に、敵軍の軍全体の士気に足す量（相手の軍は下げない）
 		-- 櫓（Heiki.luau の櫓の表。#245）を 1 つ崩した時に、敵軍の軍全体の士気を下げる量（本人の確定「櫓を 1 つ崩す 敵 −8」）。
@@ -11005,6 +11016,14 @@ local Config: Config = {
 	-- - 門の前まで進んで打つ種類（#312。形の表の欄 susumu。今は衝車）: SusumuHayasa は進む速さ（スタッド/秒。進む秒 = 門の前の
 	--   止まる所までの距離 ÷ この値。0 は進まない）、YoseByo は打ち終えてから門の脇へ寄せる秒。門が開くのは最後の一打の時で、
 	--   サーバー（HeikiService）が同じ計算（OkimonoMitame.susumuJikokuOf）の秒だけ待ってから門を開ける
+	-- - 飛ぶ物の見やすさ（#345 の PM判断 2026-12-05 20:20「飛ぶ石は小さい黒い点で、帯の上では読みにくい。石を大きくし、尾を
+	--   付ける」）: TobuOkisa は形の表の大きさに掛ける倍率、TobuO は後ろに引く尾（Trail）の長さ（秒。0 は付けない）。働いた時の
+	--   一度きりの飛ぶ物にも、守っている間に撃ち続ける飛ぶ物にも掛かる
+	-- - 守っている間に撃ち続ける種類（#345。形の表の欄 utsu。投石機と火矢台。撃つ間隔と着弾の場所は兵器の表 Heiki.luau の
+	--   行の欄 utsu）: UtsuMae は放す時の何秒前から節の撃つ動き（腕を振る）を始めるか、UtsuTobuByo は放してから着くまでの秒
+	--   （サーバーの HeikiService も、この秒で着弾の当たりを出す）、UtsuTakasa は弧の高さ。撃ち続けない種類は 0
+	-- - MukiByo: 守っている間は撃ち続ける先を向き、働いた時に、狙う先（Muki）へこの秒で向きを変えてから一度きりの動きを
+	--   始める（0 は向きを変えない）
 	OkimonoMitame = {
 		-- 衝車: 働いたら門の前まで進み（大手門まで 44 スタッドを 4.9 秒、二の丸門まで 27 スタッドを 3 秒）、丸太を引いて打つのを
 		-- 3 回（IchidoByo の 0.27・0.52・0.77。最後の一打は止まってから 2.31 秒）、3 秒で門の脇へ寄せる
@@ -11019,8 +11038,17 @@ local Config: Config = {
 			Okure = 0,
 			SusumuHayasa = 9,
 			YoseByo = 3,
+			TobuOkisa = 1,
+			TobuO = 0,
+			UtsuMae = 0,
+			UtsuTobuByo = 0,
+			UtsuTakasa = 0,
+			MukiByo = 0,
 		},
 		-- 投石機: 腕が振れて 0.3 秒で石を放し、石は 2.6 秒で櫓へ着く（搦手門の櫓まで約 64・大手門の櫓まで約 207 スタッド）。
+		-- 守っている間（#345）は、門の前（撃ち続ける先。約 32 スタッド）を向いて 6 秒ごとに石を投げ（腕を振り始めて 0.3 秒で
+		-- 放し、2 秒で着く。弧の高さ 10）、働いた時に 0.8 秒で櫓のほうへ向きを変えてから最後の石を放す。石は形の表の 1.7 倍
+		-- （直径約 4）にして、土の色の尾を 0.45 秒ぶん引く
 		-- 弧の高さ（2 点を結ぶ線から上へ）は、弧の頂点が櫓門の屋根の棟（44.7）を越えない高さ（#311 の PM判断 2026-12-05 17:15
 		-- 「石の弧の頂点は門の屋根の高さまで」。出る所 18・着く所 33.6 で、頂点は 43.7。前は 70 で、通常のカメラの画の上へ出た）
 		Tosekiki = {
@@ -11034,8 +11062,15 @@ local Config: Config = {
 			Okure = 0,
 			SusumuHayasa = 0,
 			YoseByo = 0,
+			TobuOkisa = 1.7,
+			TobuO = 0.45,
+			UtsuMae = 0.3,
+			UtsuTobuByo = 2,
+			UtsuTakasa = 10,
+			MukiByo = 0.8,
 		},
-		-- 火矢台: 火矢 10 本を 0.06 秒おきに放つ
+		-- 火矢台: 火矢 10 本を 0.06 秒おきに放つ。守っている間（#345）は、4 秒ごとに火矢の束（6 本）を放ち、1.4 秒で着く
+		-- （弧の高さ 14）。火の色の短い尾を引く
 		Hiyadai = {
 			KamaeHaba = 1,
 			KamaeShuki = 2.2,
@@ -11047,6 +11082,12 @@ local Config: Config = {
 			Okure = 0,
 			SusumuHayasa = 0,
 			YoseByo = 0,
+			TobuOkisa = 1,
+			TobuO = 0.2,
+			UtsuMae = 0.2,
+			UtsuTobuByo = 1.4,
+			UtsuTakasa = 14,
+			MukiByo = 0,
 		},
 		-- 井楼: 上の兵が矢 8 本を 0.12 秒おきに射る
 		Seiro = {
@@ -11060,9 +11101,16 @@ local Config: Config = {
 			Okure = 0,
 			SusumuHayasa = 0,
 			YoseByo = 0,
+			TobuOkisa = 1,
+			TobuO = 0,
+			UtsuMae = 0,
+			UtsuTobuByo = 0,
+			UtsuTakasa = 0,
+			MukiByo = 0,
 		},
-		-- 櫓（#304）: 崩れる変わり目を見てから、投石機の石が着く（TobuHajime 0.3 + TobuByo 2.6）まで立った姿で待ち、土煙を
-		-- 1.2 秒の間に 3 回出す
+		-- 櫓（#304）: 崩れる変わり目を見てから、投石機の石が着く（向きを変える MukiByo 0.8 + TobuHajime 0.3 + TobuByo 2.6。
+		-- #345 で向きを変える秒を足した。検査 OkimonoMitame.spec.luau が、投石機の値の和と同じことを確かめる）まで立った姿で
+		-- 待ち、土煙を 1.2 秒の間に 3 回出す
 		Sumiyagura = {
 			KamaeHaba = 0,
 			KamaeShuki = 1,
@@ -11071,9 +11119,15 @@ local Config: Config = {
 			TobuKankaku = 0,
 			TobuByo = 0,
 			TobuTakasa = 0,
-			Okure = 2.9,
+			Okure = 3.7,
 			SusumuHayasa = 0,
 			YoseByo = 0,
+			TobuOkisa = 1,
+			TobuO = 0,
+			UtsuMae = 0,
+			UtsuTobuByo = 0,
+			UtsuTakasa = 0,
+			MukiByo = 0,
 		},
 		-- 壁の上の櫓（#311。伊賀3 の櫓の表が使う形）: 待つ秒と土煙は Sumiyagura と同じ
 		Kabeyagura = {
@@ -11084,9 +11138,15 @@ local Config: Config = {
 			TobuKankaku = 0,
 			TobuByo = 0,
 			TobuTakasa = 0,
-			Okure = 2.9,
+			Okure = 3.7,
 			SusumuHayasa = 0,
 			YoseByo = 0,
+			TobuOkisa = 1,
+			TobuO = 0,
+			UtsuMae = 0,
+			UtsuTobuByo = 0,
+			UtsuTakasa = 0,
+			MukiByo = 0,
 		},
 	},
 

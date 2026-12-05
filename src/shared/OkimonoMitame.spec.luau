@@ -497,8 +497,12 @@ test(
 				for _, heiki in list do
 					for _, hataraki in heiki.hataraki do
 						if hataraki.shurui == "YaguraKuzusu" then
-							local _, tsuku = OkimonoMitame.tobuByoOf(OkimonoMitame.ugokiOf(heiki.mitame), 1)
-							expect(OkimonoMitame.ugokiOf(shurui).Okure).toBe(tsuku)
+							-- 兵器が向きを変える秒（#345。MukiByo）+ 石が出るまで + 飛ぶ秒
+							local ugoki = OkimonoMitame.ugokiOf(heiki.mitame)
+							local _, tsuku = OkimonoMitame.tobuByoOf(ugoki, 1)
+							expect(math.abs(OkimonoMitame.ugokiOf(shurui).Okure - (ugoki.MukiByo + tsuku)) < 1e-9).toBe(
+								true
+							)
 						end
 					end
 				end
@@ -854,3 +858,207 @@ test("土煙の粒は、低い画質の設定と重い端末で減らす（1 つ
 	expect(OkimonoMitame.tsubuKazuOf(1, true)).toBe(1)
 	expect(OkimonoMitame.HIKUI_TSUBU > 0 and OkimonoMitame.HIKUI_TSUBU < 1).toBe(true)
 end)
+
+--------------------------------------------------------------------------------------------------------------------
+-- 守っている間に撃ち続ける動き（#345）
+--------------------------------------------------------------------------------------------------------------------
+
+test(
+	"撃ち続ける動き: 放す秒と着く秒は、兵器の表の行（1 発目の秒・間隔）と Config の飛ぶ秒から決まる。守っている間に放した発だけを数える",
+	function()
+		local ugoki = Config.OkimonoMitame.Tosekiki
+		expect(ugoki.UtsuTobuByo > 0).toBe(true)
+		expect({ OkimonoMitame.utsuByoOf(ugoki, 2, 6, 1) }).toEqual({ 2, 2 + ugoki.UtsuTobuByo })
+		expect({ OkimonoMitame.utsuByoOf(ugoki, 2, 6, 4) }).toEqual({ 20, 20 + ugoki.UtsuTobuByo })
+		-- 飛ぶ秒を変えると、着く秒だけが変わる
+		local osoi = table.clone(ugoki)
+		osoi.UtsuTobuByo = 5
+		expect({ OkimonoMitame.utsuByoOf(osoi, 2, 6, 4) }).toEqual({ 20, 25 })
+		-- 放した数: 1 発目の秒の前は 0、ちょうどで 1、間隔ごとに増える
+		expect(OkimonoMitame.utsuKazuOf(2, 6, 0)).toBe(0)
+		expect(OkimonoMitame.utsuKazuOf(2, 6, 1.99)).toBe(0)
+		expect(OkimonoMitame.utsuKazuOf(2, 6, 2)).toBe(1)
+		expect(OkimonoMitame.utsuKazuOf(2, 6, 7.99)).toBe(1)
+		expect(OkimonoMitame.utsuKazuOf(2, 6, 8)).toBe(2)
+		expect(OkimonoMitame.utsuKazuOf(2, 6, 59.9)).toBe(10)
+		expect(OkimonoMitame.utsuKazuOf(2, 0, 30)).toBe(0)
+		-- 守っている間が 21 秒で終わったら（壊された）、放したのは 4 発まで。4 発目（20 秒）は、その後に着く
+		local kazu = OkimonoMitame.utsuKazuOf(2, 6, 21)
+		expect(kazu).toBe(4)
+		local hanatsu, tsuku = OkimonoMitame.utsuByoOf(ugoki, 2, 6, kazu)
+		expect(hanatsu <= 21 and tsuku > 21).toBe(true)
+		local tsugi = OkimonoMitame.utsuByoOf(ugoki, 2, 6, kazu + 1)
+		expect(tsugi > 21).toBe(true)
+	end
+)
+
+test(
+	"着弾のずれは、発の番号から決め打ち（サーバーと描き手で同じ）で、散らばりの四角の中。発ごとに違う",
+	function()
+		local mita: { [string]: boolean } = {}
+		for n = 1, 20 do
+			local x, z = OkimonoMitame.utsuZureOf(n, 8)
+			local x2, z2 = OkimonoMitame.utsuZureOf(n, 8)
+			expect(x == x2 and z == z2).toBe(true)
+			expect(math.abs(x) <= 4 and math.abs(z) <= 4).toBe(true)
+			mita[`{math.floor(x * 100)},{math.floor(z * 100)}`] = true
+		end
+		local kazu = 0
+		for _ in mita do
+			kazu += 1
+		end
+		expect(kazu >= 18).toBe(true)
+		expect({ OkimonoMitame.utsuZureOf(3, 0) }).toEqual({ 0, 0 })
+	end
+)
+
+test(
+	"撃つ動き: 投石機の腕は、放す UtsuMae 秒前から振り始めて放す時に振り切り、巻き下ろして構えへ戻る。動きの外と、撃たない間は守っている間の小さな動き",
+	function()
+		local ugoki = Config.OkimonoMitame.Tosekiki
+		local ude = katachi("Tosekiki", "Mamoru").fushi.Ude
+		local narabi = ude.utsu :: { { number } }
+		-- 始めと終わりは構えの値（つなぎ目で跳ばない）。秒は昇る順
+		expect(narabi[1]).toEqual({ 0, ude.naka })
+		expect(narabi[#narabi][2]).toBe(ude.naka)
+		for i = 2, #narabi do
+			expect(narabi[i][1] > narabi[i - 1][1]).toBe(true)
+		end
+		-- 放す時（動きの始めから UtsuMae 秒）に、腕が前へ振れている
+		expect(OkimonoMitame.fushiAtai(ude, ugoki, true, 0, nil, nil, ugoki.UtsuMae) < -60).toBe(true)
+		expect(OkimonoMitame.fushiAtai(ude, ugoki, true, 0, nil, nil, 0)).toBe(ude.naka)
+		expect(OkimonoMitame.fushiAtai(ude, ugoki, true, 0, nil, nil, narabi[#narabi][1])).toBe(ude.naka)
+		-- 動きの外（巻き下ろした後）と、撃たない間（nil）は、守っている間の小さな動き
+		local kamae = OkimonoMitame.fushiAtai(ude, ugoki, true, 0.7, nil)
+		expect(OkimonoMitame.fushiAtai(ude, ugoki, true, 0.7, nil, nil, narabi[#narabi][1] + 0.5)).toBe(kamae)
+		expect(OkimonoMitame.fushiAtai(ude, ugoki, true, 0.7, nil, nil, nil)).toBe(kamae)
+		-- 守っていない姿（働いた後）と一度きりの動きの間は、撃つ動きを見ない
+		expect(OkimonoMitame.fushiAtai(ude, ugoki, false, 0, nil, nil, 0.3)).toBe(ude.ato)
+		expect(OkimonoMitame.fushiAtai(ude, ugoki, false, 0, 0, nil, 0.3)).toBe(40)
+		-- 撃つ動きの秒: 1 発目の動きを始める前は nil。放す時に UtsuMae。次の発の動きが始まると 0 へ戻る
+		expect(OkimonoMitame.utsuUgokiByoOf(ugoki, 2, 6, 1)).toBe(nil)
+		expect(math.abs((OkimonoMitame.utsuUgokiByoOf(ugoki, 2, 6, 2 - ugoki.UtsuMae) :: number) - 0) < 1e-9).toBe(true)
+		expect(math.abs((OkimonoMitame.utsuUgokiByoOf(ugoki, 2, 6, 2) :: number) - ugoki.UtsuMae) < 1e-9).toBe(true)
+		expect(math.abs((OkimonoMitame.utsuUgokiByoOf(ugoki, 2, 6, 7) :: number) - (5 + ugoki.UtsuMae)) < 1e-9).toBe(
+			true
+		)
+		expect(math.abs((OkimonoMitame.utsuUgokiByoOf(ugoki, 2, 6, 8) :: number) - ugoki.UtsuMae) < 1e-9).toBe(true)
+	end
+)
+
+test(
+	"兵器の表の撃ち続ける行（#345）には、見た目の種類に撃つ動きがあり、秒が間隔に収まる。撃たない行の種類は撃つ動きを使わない",
+	function()
+		local mita = 0
+		for _, list in Heiki.definitions do
+			for _, heiki in list do
+				local utsu = heiki.utsu
+				local teigi = OkimonoMitame.get(heiki.mitame) :: OkimonoMitame.Teigi
+				local ugoki = OkimonoMitame.ugokiOf(heiki.mitame)
+				if utsu then
+					mita += 1
+					local mitame = teigi.utsu :: OkimonoMitame.Utsu
+					expect(mitame ~= nil).toBe(true)
+					-- 1 発目の動きは出た後に始まり、放した物は次の発を放す前に着く
+					expect(ugoki.UtsuMae >= 0 and ugoki.UtsuMae <= utsu.hajime).toBe(true)
+					expect(ugoki.UtsuTobuByo > 0 and ugoki.UtsuTobuByo < utsu.kankaku).toBe(true)
+					expect(ugoki.UtsuTakasa > 0).toBe(true)
+					-- 節の撃つ動きと、隠した部品を戻す秒は、次の発の動きが始まる前に終わる
+					for _, fushi in katachi(heiki.mitame, "Mamoru").fushi do
+						local narabi = fushi.utsu
+						if narabi then
+							expect(narabi[#narabi][1] <= utsu.kankaku).toBe(true)
+						end
+					end
+					expect(mitame.kakusuByo + ugoki.UtsuMae <= utsu.kankaku).toBe(true)
+					-- 隠す部品は、守っている間の姿にある
+					if mitame.kakusu then
+						local aru = false
+						for _, buhin in katachi(heiki.mitame, "Mamoru").buhin do
+							aru = aru or buhin.name == mitame.kakusu
+						end
+						expect(aru).toBe(true)
+					end
+					-- 飛ぶ物は 1 つ以上で、部品の数の上限の内。音は登録表にある名前
+					expect(mitame.tobu.kazu >= 1).toBe(true)
+					expect(#katachi(heiki.mitame, "Mamoru").buhin + mitame.tobu.kazu * 2 <= OkimonoMitame.BUHIN_MAX).toBe(
+						true
+					)
+					expect(MATERIAL[mitame.tobu.material]).toBe(true)
+					expect(SHAPE[mitame.tobu.shape]).toBe(true)
+					for _, oto in { mitame.hanatsuOto, mitame.chakudanOto } do
+						expect(Sounds.get(oto :: string) ~= nil).toBe(true)
+					end
+					-- 飛ぶ物は見やすく: 大きさの倍率 1 以上、尾を引く（#345 の PM判断 2026-12-05 20:20）
+					expect(ugoki.TobuOkisa >= 1 and ugoki.TobuO > 0).toBe(true)
+				end
+			end
+		end
+		expect(mita).toBe(2)
+		-- 投石機: 石は大きく（倍率 1.5 以上）、着弾で土煙と音、放した石を隠す。火矢台: 束で放ち、着いた所に火が数秒
+		local tosekiki = (OkimonoMitame.get("Tosekiki") :: OkimonoMitame.Teigi).utsu :: OkimonoMitame.Utsu
+		expect(Config.OkimonoMitame.Tosekiki.TobuOkisa >= 1.5).toBe(true)
+		expect(tosekiki.tobu.kazu).toBe(1)
+		expect(tosekiki.kemuriKazu > 0 and tosekiki.chakudanOto ~= nil and tosekiki.kakusu == "Ishi").toBe(true)
+		local hiyadai = (OkimonoMitame.get("Hiyadai") :: OkimonoMitame.Teigi).utsu :: OkimonoMitame.Utsu
+		expect(hiyadai.tobu.kazu > 1 and hiyadai.tobu.hi).toBe(true)
+		expect(hiyadai.hiByo >= 2 and hiyadai.hiByo <= 5).toBe(true)
+		-- 一度きりの飛ぶ物（働いた時の石と火矢）にも尾の色がある
+		for _, shurui in { "Tosekiki", "Hiyadai" } do
+			local ichido = (OkimonoMitame.get(shurui) :: OkimonoMitame.Teigi).ichido :: OkimonoMitame.Ichido
+			expect((ichido.tobu :: OkimonoMitame.Tobu).o ~= nil).toBe(true)
+		end
+		-- 撃つ動きの無い種類の Config は、撃つ秒が 0・倍率 1
+		for _, shurui in { "Shosha", "Seiro", "Sumiyagura", "Kabeyagura" } do
+			local ugoki = OkimonoMitame.ugokiOf(shurui)
+			expect((OkimonoMitame.get(shurui) :: OkimonoMitame.Teigi).utsu).toBe(nil)
+			expect({ ugoki.UtsuMae, ugoki.UtsuTobuByo, ugoki.UtsuTakasa, ugoki.MukiByo, ugoki.TobuO }).toEqual({
+				0,
+				0,
+				0,
+				0,
+				0,
+			})
+			expect(ugoki.TobuOkisa).toBe(1)
+		end
+		expect(OkimonoMitame.ugokiOf("Nai").TobuOkisa).toBe(1)
+	end
+)
+
+test(
+	"向きを変える: 守っている間は撃ち続ける先を向き、働いた時に MukiByo 秒で狙う先へ近い回りで回す。一度きりの動きの長さは、その秒だけ延びる",
+	function()
+		expect(OkimonoMitame.mukiHokanOf(10, -70, 0)).toBe(10)
+		expect(OkimonoMitame.mukiHokanOf(10, -70, 1)).toBe(-70)
+		expect(OkimonoMitame.mukiHokanOf(10, -70, 0.5)).toBe(-30)
+		expect(OkimonoMitame.mukiHokanOf(10, -70, 2)).toBe(-70)
+		expect(OkimonoMitame.mukiHokanOf(10, -70, -1)).toBe(10)
+		-- 近い回り（170 → −170 は 20 度だけ）
+		expect(OkimonoMitame.mukiHokanOf(170, -170, 0.5)).toBe(180)
+		local tosekiki = OkimonoMitame.get("Tosekiki") :: OkimonoMitame.Teigi
+		local ugoki = Config.OkimonoMitame.Tosekiki
+		expect(ugoki.MukiByo > 0).toBe(true)
+		local _, tsuku = OkimonoMitame.tobuByoOf(ugoki, (tosekiki.ichido :: any).tobu.kazu)
+		expect(OkimonoMitame.ichidoByoOf(tosekiki, ugoki)).toBe(ugoki.MukiByo + math.max(ugoki.IchidoByo, tsuku))
+	end
+)
+
+test(
+	"衝車は、守っている間、丸太を引いて構える（#345）。働いたら、引いたまま進んで打つ",
+	function()
+		local ugoki = Config.OkimonoMitame.Shosha
+		local maruta = katachi("Shosha", "Mamoru").fushi.Maruta
+		-- 引いた位置（+）の前後に小さく揺れる
+		expect(maruta.naka >= 2.5).toBe(true)
+		for _, t in { 0, 0.4, 1.1, 2 } do
+			local atai = OkimonoMitame.fushiAtai(maruta, ugoki, true, t, nil)
+			expect(atai >= maruta.naka - maruta.haba and atai <= maruta.naka + maruta.haba).toBe(true)
+		end
+		-- 一度きりの動きの始め（門の前へ進む間）は、守っている間の引いた位置から
+		expect(OkimonoMitame.fushiAtai(maruta, ugoki, false, 0, 0)).toBe(maruta.naka)
+		expect((maruta.ichido :: { { number } })[1]).toEqual({ 0, maruta.naka })
+		-- 撃ち続ける動きは無い
+		expect(maruta.utsu).toBe(nil)
+		expect((OkimonoMitame.get("Shosha") :: OkimonoMitame.Teigi).utsu).toBe(nil)
+	end
+)

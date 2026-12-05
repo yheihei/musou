@@ -19,10 +19,19 @@
 --   <Attribute の NeraiMon1>Tobira）を自分の画面でだけ揺らして元の CFrame へ戻し、登録済みの音（表の欄 oto）を鳴らす。
 --   働いた後の止まった姿（途中参加の画面も）は、寄せた所に描く（OkimonoMitame.atoIchiOf）。サーバーの錨の箱は動かないので、
 --   頭上の帯（錨の箱の BillboardGui）は、自分の画面でだけ模型の上へずらす
+-- - 守っている間に撃ち続ける種類（#345。形の表の欄 utsu。投石機と火矢台）は、サーバーの Attribute（UtsuAt = 兵器が出た時刻
+--   workspace:GetServerTimeNow()、UtsuHajime・UtsuKankaku = 1 発目の秒と間隔、UtsuSaki = 着弾の中心、UtsuChirashi = 発ごとの
+--   散らばり）と形の表から、発ごとに、節の撃つ動き（腕を振る）・弧を描いて飛ぶ物・着弾（土煙・小さな火・音）を描く。放す秒・
+--   着く秒・着弾のずれは OkimonoMitame.utsuByoOf・utsuZureOf（サーバーが着弾の当たりを出すのと同じ計算）。守っている間に
+--   放した発は、状態が変わった後も着くまで飛ぶ（飛ぶ物は模型の下に置かない）。後から見た画面は、過ぎた発を出し直さない。
+--   守っている間の模型は撃ち続ける先を向き、働いた時に Config の MukiByo 秒で狙う先へ向きを変えてから一度きりの動きを始める
+-- - 飛ぶ物（石・火矢）は、Config の TobuOkisa 倍の大きさにして、TobuO 秒ぶんの尾（Trail。粒でないので低い画質でも残る）を引く
 -- - 粒は組み込みの絵（煙）と Fire・PointLight だけ。画像は足さない。音は Sounds.luau の登録表にある音だけ。土煙の粒は、低い
---   画質の設定と重い端末で減らす（オーラと同じ見方 Aura.hikuiKa。OkimonoMitame.tsubuKazuOf）
+--   画質の設定と重い端末で減らす（オーラと同じ見方 Aura.hikuiKa。OkimonoMitame.tsubuKazuOf）。撃ち続ける火矢は、低い画質の
+--   設定と重い端末では炎と明かりを付けず（光る矢と尾だけ）、着いた所の火は 1 本おきにする
 -- - 確かめる用に、workspace.OkimonoEgaku の Attribute に、足した部品の数（Buhin）・そのうち動かす部品の数（Ugoku）・一度きりの
---   動きを出した回数（Ichido）を書く。置物ごとの Model にも Mitame・Jotai・Buhin・Ugoku を書く
+--   動きを出した回数（Ichido）・守っている間に放した発の数（Utsu）と着いた発の数（Chakudan）を書く。置物ごとの Model にも
+--   Mitame・Jotai・Buhin・Ugoku を書く
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -64,6 +73,27 @@ type Ichido = {
 	kemuriDashita: number,
 	tobu: { Tobu },
 	susumu: Susumu?,
+	mawasu: Mawasu?,
+}
+-- 働いた時に向きを変える動き（#345）。moto は狙う先を向いた場所・向き、kara は始めの向きのずれ（度）、byo は変える秒
+type Mawasu = { moto: CFrame, kara: number, byo: number }
+-- 守っている間に撃ち続ける動き（#345）
+type UtsuTobu = { part: BasePart, bango: number, hanatsu: number, tsuku: number, kara: Vector3, saki: Vector3 }
+type Utsu = {
+	teigi: OkimonoMitame.Utsu,
+	shurui: string,
+	-- 兵器が出た時刻（サーバーの時計）・1 発目の秒・間隔・着弾の中心・発ごとの散らばり（サーバーの Attribute）
+	at: number,
+	hajime: number,
+	kankaku: number,
+	saki: Vector3,
+	chirashi: number,
+	-- この画面で数え終えた発の数と、守っている間が終わった時（出てからの秒。まだなら nil）
+	dashita: number,
+	owari: number?,
+	tobu: { UtsuTobu },
+	-- 放した後の部品（腕の石）を隠しているか
+	kakushita: boolean,
 }
 -- 門の扉の揺れ（自分の画面でだけ）。moto は揺らす前の CFrame、muki は押す向き、at は始めた時刻
 type Yure = { moto: CFrame, muki: Vector3, at: number, haba: number, byo: number }
@@ -84,6 +114,7 @@ type Okimono = {
 	-- 模型が前へ転がった距離（車輪の節が見る）と、頭上の帯の元のずれ（初めて動かす時に覚える）
 	korogari: number,
 	obi: Vector3?,
+	utsu: Utsu?,
 	conns: { RBXScriptConnection },
 }
 
@@ -91,6 +122,8 @@ local okimonoOf: { [Model]: Okimono } = {}
 local yureOf: { [BasePart]: Yure } = {}
 local folder: Folder? = nil
 local ichidoKaisu = 0
+local utsuKaisu = 0
+local chakudanKaisu = 0
 local heartbeat: RBXScriptConnection? = nil
 local step: (dt: number) -> ()
 
@@ -118,7 +151,7 @@ local function kazoeru()
 		buhin += okimono.buhinKazu
 		ugoku += #okimono.ugoku
 		local katachi = okimono.katachi
-		if okimono.ichido or okimono.machi or (katachi and katachi.ugoku and #okimono.ugoku > 0) then
+		if okimono.ichido or okimono.machi or okimono.utsu or (katachi and katachi.ugoku and #okimono.ugoku > 0) then
 			iru = true
 		end
 	end
@@ -181,6 +214,58 @@ local function hiWoTsukeru(part: BasePart, okisa: number)
 	akari.Parent = part
 end
 
+-- 粒を少ないほうの数にするか（重い端末か、画質の設定が低い。オーラと同じ見方 Aura.hikuiKa）
+local function hikuiKa(): boolean
+	local ok, gashitsu = pcall(function(): number
+		return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
+	end)
+	return Aura.hikuiKa(Ui.isOmoiTanmatsu(), if ok then gashitsu else 0)
+end
+
+-- 飛ぶ物の後ろに尾（Trail）を付ける。nagasa は尾の長さ（秒）、haba は幅（スタッド）
+local function oWoTsukeru(part: BasePart, nagasa: number, haba: number, iro: { number })
+	local ue = Instance.new("Attachment")
+	ue.Position = Vector3.new(0, haba / 2, 0)
+	ue.Parent = part
+	local shita = Instance.new("Attachment")
+	shita.Position = Vector3.new(0, -haba / 2, 0)
+	shita.Parent = part
+	local o = Instance.new("Trail")
+	o.Attachment0 = ue
+	o.Attachment1 = shita
+	o.Lifetime = nagasa
+	o.FaceCamera = true
+	o.LightEmission = 0.3
+	o.Color = ColorSequence.new(iroOf(iro))
+	o.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	o.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.25) })
+	o.Parent = part
+end
+
+-- 飛ぶ物の部品を作る（Config の TobuOkisa 倍の大きさ。TobuO が 0 より大きければ尾を引く）。hi は炎と明かりを付けるか
+local function tobuWoTsukuru(teigi: OkimonoMitame.Tobu, ugoki: Config.OkimonoMitameUgoki, hi: boolean): BasePart
+	local okisa = if ugoki.TobuOkisa > 0 then ugoki.TobuOkisa else 1
+	local size = Vector3.new(teigi.size[1], teigi.size[2], teigi.size[3]) * okisa
+	local part = buhinWoTsukuru(teigi.shape, size, teigi.color, teigi.material)
+	part.Name = "Tobu"
+	if hi then
+		hiWoTsukeru(part, 0.6)
+	end
+	if ugoki.TobuO > 0 then
+		-- 尾の幅は、進む向き（部品の Z）に直角の太さ。細い矢は 0.6 まで太らせる
+		oWoTsukeru(part, ugoki.TobuO, math.max(math.min(size.X, size.Y) * 0.8, 0.6), teigi.o or teigi.color)
+	end
+	return part
+end
+
+-- 飛ぶ物を、出る所 kara から着く所 saki への弧（高さ takasa）の割合 p の所へ、進む向きへ向けて置く
+local function tobuWoOku(part: BasePart, p: number, takasa: number, kara: Vector3, saki: Vector3)
+	local x, y, z = OkimonoMitame.tobuIchiOf(p, takasa, kara.X, kara.Y, kara.Z, saki.X, saki.Y, saki.Z)
+	local sx, sy, sz = OkimonoMitame.tobuIchiOf(p + 0.02, takasa, kara.X, kara.Y, kara.Z, saki.X, saki.Y, saki.Z)
+	local ichi, tsugi = Vector3.new(x, y, z), Vector3.new(sx, sy, sz)
+	part.CFrame = if (tsugi - ichi).Magnitude > 0.001 then CFrame.lookAt(ichi, tsugi) else CFrame.new(ichi)
+end
+
 -- 部品の局所の CFrame（城の組み立てと同じ順。Iga2ShinShiroKumitate.luau）
 local function kyokushoOf(buhin: OkimonoMitame.Buhin): CFrame
 	return CFrame.new(buhin.x, buhin.y, buhin.z)
@@ -200,14 +285,6 @@ local function fushiOf(fushi: OkimonoMitame.Fushi, atai: number, moto: CFrame): 
 		then CFrame.Angles(math.rad(atai), 0, 0)
 		else CFrame.Angles(0, math.rad(atai), 0)
 	return jiku * mawasu * jiku:Inverse() * moto
-end
-
--- 粒を少ないほうの数にするか（重い端末か、画質の設定が低い。オーラと同じ見方 Aura.hikuiKa）
-local function hikuiKa(): boolean
-	local ok, gashitsu = pcall(function(): number
-		return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
-	end)
-	return Aura.hikuiKa(Ui.isOmoiTanmatsu(), if ok then gashitsu else 0)
 end
 
 -- 土煙を 1 回だけ散らす（部品を親に付けて 1 コマ待ってから Emit）。粒の数は、低い画質の設定と重い端末で減らす
@@ -269,8 +346,18 @@ local function kesu(okimono: Okimono)
 	okimono.korogari = 0
 end
 
--- 置物の場所と向き。サーバーの Attribute（Ichi・Muki）から。Ichi が無ければ錨の箱の底から
-local function baseOf(model: Model): CFrame?
+-- 撃ち続ける先（サーバーの Attribute の UtsuSaki。#345）へ模型の正面を向ける yaw（度）。撃ち続けない置物は nil
+local function utsuMukiOf(model: Model): number?
+	local ichi, saki = model:GetAttribute("Ichi"), model:GetAttribute("UtsuSaki")
+	if typeof(ichi) ~= "Vector3" or typeof(saki) ~= "Vector3" then
+		return nil
+	end
+	return OkimonoMitame.mukiOf(saki.X - ichi.X, saki.Z - ichi.Z)
+end
+
+-- 置物の場所と向き。サーバーの Attribute（Ichi・Muki）から。Ichi が無ければ錨の箱の底から。kamae（守っている間の姿）は、
+-- 撃ち続ける先があれば、そちらを向く（#345）
+local function baseOf(model: Model, kamae: boolean?): CFrame?
 	local ichi = model:GetAttribute("Ichi")
 	if typeof(ichi) ~= "Vector3" then
 		local hako = model.PrimaryPart
@@ -279,7 +366,7 @@ local function baseOf(model: Model): CFrame?
 		end
 		ichi = hako.Position - Vector3.new(0, hako.Size.Y / 2, 0)
 	end
-	local muki = model:GetAttribute("Muki")
+	local muki = (if kamae then utsuMukiOf(model) else nil) or model:GetAttribute("Muki")
 	return CFrame.new(ichi :: Vector3) * CFrame.Angles(0, math.rad(if type(muki) == "number" then muki else 0), 0)
 end
 
@@ -300,8 +387,15 @@ local function ugokasu(okimono: Okimono, t: number, wariai: number?)
 		return
 	end
 	local ugoki = OkimonoMitame.ugokiOf(okimono.model:GetAttribute("Mitame") :: string)
+	-- 守っている間に撃ち続ける種類（#345）の、撃つ動きの秒（いちばん新しい撃つ動きの始めから）
+	local utsu = okimono.utsu
+	local utsuByo: number? = nil
+	if utsu and not utsu.owari then
+		local keika = workspace:GetServerTimeNow() - utsu.at
+		utsuByo = OkimonoMitame.utsuUgokiByoOf(ugoki, utsu.hajime, utsu.kankaku, keika)
+	end
 	for _, item in okimono.ugoku do
-		local atai = OkimonoMitame.fushiAtai(item.fushi, ugoki, katachi.ugoku, t, wariai, okimono.korogari)
+		local atai = OkimonoMitame.fushiAtai(item.fushi, ugoki, katachi.ugoku, t, wariai, okimono.korogari, utsuByo)
 		item.part.CFrame = okimono.base * fushiOf(item.fushi, atai, item.moto)
 	end
 end
@@ -369,7 +463,8 @@ local function egaku(okimono: Okimono, jotai: string?)
 	kesu(okimono)
 	local model = okimono.model
 	local katachi = OkimonoMitame.katachiOf(model:GetAttribute("Mitame"), jotai)
-	local oita = baseOf(model)
+	-- 守っている間の姿は、撃ち続ける先（あれば）を向く（#345）
+	local oita = baseOf(model, katachi ~= nil and katachi.ugoku)
 	if not katachi or not oita then
 		return
 	end
@@ -443,6 +538,14 @@ local function ichidoWoHajimeru(okimono: Okimono, teigi: OkimonoMitame.Teigi)
 		}
 		zentaiWoUgokasu(okimono, oita, 0, 0, 0)
 	end
+	-- 守っている間、撃ち続ける先を向いていた種類（#345）は、その向きから始めて、MukiByo 秒で狙う先へ向きを変える
+	local mawasu: Mawasu? = nil
+	local utsuMuki = utsuMukiOf(okimono.model)
+	if not susumu and oita and utsuMuki and ugoki.MukiByo > 0 then
+		local muki = okimono.model:GetAttribute("Muki")
+		mawasu = { moto = oita, kara = utsuMuki - (if type(muki) == "number" then muki else 0), byo = ugoki.MukiByo }
+		zentaiWoUgokasu(okimono, oita, 0, 0, mawasu.kara)
+	end
 	okimono.ichido = {
 		at = os.clock(),
 		nagasa = OkimonoMitame.ichidoByoOf(teigi, ugoki, kyori),
@@ -451,7 +554,171 @@ local function ichidoWoHajimeru(okimono: Okimono, teigi: OkimonoMitame.Teigi)
 		kemuriDashita = 0,
 		tobu = {},
 		susumu = susumu,
+		mawasu = mawasu,
 	}
+end
+
+--------------------------------------------------------------------------------------------------------------------
+-- 守っている間に撃ち続ける動き（#345）
+--------------------------------------------------------------------------------------------------------------------
+
+local function utsuWoKesu(utsu: Utsu)
+	for _, tobu in utsu.tobu do
+		tobu.part:Destroy()
+	end
+	table.clear(utsu.tobu)
+end
+
+-- 着いた所に小さな火を byo 秒残す（火矢）
+local function hiWoNokosu(ichi: Vector3, byo: number)
+	local moto = Instance.new("Part")
+	moto.Name = "Hi"
+	moto.Anchored = true
+	moto.CanCollide = false
+	moto.CanTouch = false
+	moto.CanQuery = false
+	moto.Transparency = 1
+	moto.Size = Vector3.new(1, 1, 1)
+	moto.CFrame = CFrame.new(ichi)
+	local hi = Instance.new("Fire")
+	hi.Size = 4
+	hi.Heat = 5
+	hi.Parent = moto
+	moto.Parent = folderOf()
+	Debris:AddItem(moto, byo)
+end
+
+-- 置物の今の状態とサーバーの Attribute から、撃ち続ける動きを始める・終える。守っている間の姿（節を動かし続ける状態）で、
+-- 形の表に撃つ動きがあり、Attribute がそろっていれば始める（出た時刻 UtsuAt が変わったら、出し直しとして始め直す）。
+-- 守っている間が終わったら、その時の秒を覚える（放した発は着くまで飛ばし、新しい発は出さない）
+local function utsuWoMiru(okimono: Okimono)
+	local model = okimono.model
+	local teigi = OkimonoMitame.get(model:GetAttribute("Mitame"))
+	local teigiUtsu = if teigi then teigi.utsu else nil
+	local katachi = if teigi then OkimonoMitame.katachiOf(teigi.shurui, okimono.mita) else nil
+	local at, hajime, kankaku =
+		model:GetAttribute("UtsuAt"), model:GetAttribute("UtsuHajime"), model:GetAttribute("UtsuKankaku")
+	local saki, chirashi = model:GetAttribute("UtsuSaki"), model:GetAttribute("UtsuChirashi")
+	local mae = okimono.utsu
+	if
+		teigi
+		and teigiUtsu
+		and katachi
+		and katachi.ugoku
+		and type(at) == "number"
+		and type(hajime) == "number"
+		and type(kankaku) == "number"
+		and typeof(saki) == "Vector3"
+	then
+		if mae and mae.at == at and not mae.owari then
+			return
+		end
+		if mae then
+			utsuWoKesu(mae)
+		end
+		okimono.utsu = {
+			teigi = teigiUtsu,
+			shurui = teigi.shurui,
+			at = at,
+			hajime = hajime,
+			kankaku = kankaku,
+			saki = saki,
+			chirashi = if type(chirashi) == "number" then chirashi else 0,
+			-- 後から見た画面は、過ぎた発を出し直さない
+			dashita = OkimonoMitame.utsuKazuOf(hajime, kankaku, workspace:GetServerTimeNow() - at),
+			owari = nil,
+			tobu = {},
+			kakushita = false,
+		}
+	elseif mae and not mae.owari then
+		mae.owari = workspace:GetServerTimeNow() - mae.at
+	end
+end
+
+-- 撃ち続ける動きを進める。守っている間が終わって、飛ぶ物も無くなったら false
+local function utsuWoSusumeru(okimono: Okimono, utsu: Utsu): boolean
+	local keika = workspace:GetServerTimeNow() - utsu.at
+	local ugoki = OkimonoMitame.ugokiOf(utsu.shurui)
+	local teigi = utsu.teigi
+	local tobu = teigi.tobu
+	local owari = utsu.owari
+	local hikui = hikuiKa()
+	-- 放す（守っている間が終わるまでに放す秒が来た発だけ）
+	local kazu = OkimonoMitame.utsuKazuOf(utsu.hajime, utsu.kankaku, if owari then math.min(owari, keika) else keika)
+	while utsu.dashita < kazu do
+		utsu.dashita += 1
+		local n = utsu.dashita
+		local hanatsu, tsuku = OkimonoMitame.utsuByoOf(ugoki, utsu.hajime, utsu.kankaku, n)
+		if keika >= tsuku then
+			continue
+		end
+		utsuKaisu += 1
+		folderOf():SetAttribute(OkimonoMitame.UTSU_ATTRIBUTE, utsuKaisu)
+		local zx, zz = OkimonoMitame.utsuZureOf(n, utsu.chirashi)
+		local chushin = utsu.saki + Vector3.new(zx, 0, zz)
+		for bango = 1, tobu.kazu do
+			local kx, ky, kz, sx, sz = OkimonoMitame.tobuKaraOf(tobu, bango)
+			local part = tobuWoTsukuru(tobu, ugoki, tobu.hi and not hikui)
+			local kara = (okimono.base * CFrame.new(kx, ky, kz)).Position
+			part.CFrame = CFrame.new(kara)
+			part.Parent = folderOf()
+			table.insert(utsu.tobu, {
+				part = part,
+				bango = bango,
+				hanatsu = hanatsu,
+				tsuku = tsuku,
+				kara = kara,
+				saki = chushin + Vector3.new(sx, tobu.sakiTakasa, sz),
+			})
+		end
+		local oto = teigi.hanatsuOto
+		if oto then
+			SoundPlayer.playAt(oto, okimono.base.Position + Vector3.new(0, 6, 0))
+		end
+	end
+	-- 放してから構え直すまで、腕の石を隠す
+	local kakusu = teigi.kakusu
+	local e = okimono.e
+	if kakusu and e then
+		local n = OkimonoMitame.utsuKazuOf(utsu.hajime, utsu.kankaku, keika)
+		local hanatsu = OkimonoMitame.utsuByoOf(ugoki, utsu.hajime, utsu.kankaku, n)
+		local kakushita = owari == nil and n >= 1 and keika - hanatsu < teigi.kakusuByo
+		if kakushita ~= utsu.kakushita then
+			utsu.kakushita = kakushita
+			local part = e:FindFirstChild(kakusu)
+			if part and part:IsA("BasePart") then
+				part.Transparency = if kakushita then 1 else 0
+			end
+		end
+	end
+	-- 飛ぶ物を動かす。着いたら、着弾の絵を出して消す
+	for index = #utsu.tobu, 1, -1 do
+		local item = utsu.tobu[index]
+		local nagasa = item.tsuku - item.hanatsu
+		local p = if nagasa > 0 then (keika - item.hanatsu) / nagasa else 1
+		if p >= 1 then
+			if item.bango == 1 then
+				-- 1 発に 1 回: 土煙と音
+				chakudanKaisu += 1
+				folderOf():SetAttribute(OkimonoMitame.CHAKUDAN_ATTRIBUTE, chakudanKaisu)
+				if teigi.kemuriKazu > 0 then
+					kemuriWoDasu(item.saki, teigi.kemuriKazu, teigi.kemuriOkisa)
+				end
+				local oto = teigi.chakudanOto
+				if oto then
+					SoundPlayer.playAt(oto, item.saki)
+				end
+			end
+			if teigi.hiByo > 0 and (not hikui or item.bango % 2 == 1) then
+				hiWoNokosu(item.saki, teigi.hiByo)
+			end
+			item.part:Destroy()
+			table.remove(utsu.tobu, index)
+			continue
+		end
+		tobuWoOku(item.part, p, ugoki.UtsuTakasa, item.kara, item.saki)
+	end
+	return owari == nil or #utsu.tobu > 0
 end
 
 -- サーバーの Jotai が変わった（初めて見た時も）
@@ -479,6 +746,7 @@ local function kawatta(okimono: Okimono)
 	elseif ato ~= okimono.egaita or not okimono.e then
 		egaku(okimono, ato)
 	end
+	utsuWoMiru(okimono)
 	kazoeru()
 end
 
@@ -526,7 +794,13 @@ local function ichidoWoSusumeru(okimono: Okimono, ichido: Ichido, now: number): 
 			end
 		end
 	end
-	local t = zentai - (if susumu then susumu.jikoku.tomaru else 0)
+	-- 向きを変える種類（#345）: 撃ち続ける先の向きから狙う先の向きへ回し、節の一度きりの動きは回し終えた時から数える
+	local mawasu = ichido.mawasu
+	if mawasu then
+		local muki = OkimonoMitame.mukiHokanOf(mawasu.kara, 0, zentai / mawasu.byo)
+		zentaiWoUgokasu(okimono, mawasu.moto, 0, 0, muki)
+	end
+	local t = zentai - (if susumu then susumu.jikoku.tomaru elseif mawasu then mawasu.byo else 0)
 	local wariai = if ugoki.IchidoByo > 0 then math.clamp(t / ugoki.IchidoByo, 0, 1) else 1
 	ugokasu(okimono, now, wariai)
 	-- 土煙
@@ -552,16 +826,7 @@ local function ichidoWoSusumeru(okimono: Okimono, ichido: Ichido, now: number): 
 			end
 			local kx, ky, kz, zx, zz = OkimonoMitame.tobuKaraOf(teigi, bango)
 			local saki = nerai[(bango - 1) % #nerai + 1] + Vector3.new(zx, teigi.sakiTakasa, zz)
-			local part = buhinWoTsukuru(
-				teigi.shape,
-				Vector3.new(teigi.size[1], teigi.size[2], teigi.size[3]),
-				teigi.color,
-				teigi.material
-			)
-			part.Name = "Tobu"
-			if teigi.hi then
-				hiWoTsukeru(part, 0.6)
-			end
+			local part = tobuWoTsukuru(teigi, ugoki, teigi.hi)
 			local kara = (okimono.base * CFrame.new(kx, ky, kz)).Position
 			part.CFrame = CFrame.new(kara)
 			-- 模型ごと動く種類の飛ぶ物は、模型の下に置かない（模型と一緒に動かさない）
@@ -581,13 +846,7 @@ local function ichidoWoSusumeru(okimono: Okimono, ichido: Ichido, now: number): 
 				table.remove(ichido.tobu, index)
 				continue
 			end
-			local kara, saki = tobu.kara, tobu.saki
-			local x, y, z =
-				OkimonoMitame.tobuIchiOf(p, ugoki.TobuTakasa, kara.X, kara.Y, kara.Z, saki.X, saki.Y, saki.Z)
-			local sx, sy, sz =
-				OkimonoMitame.tobuIchiOf(p + 0.02, ugoki.TobuTakasa, kara.X, kara.Y, kara.Z, saki.X, saki.Y, saki.Z)
-			local ichi, tsugi = Vector3.new(x, y, z), Vector3.new(sx, sy, sz)
-			tobu.part.CFrame = if (tsugi - ichi).Magnitude > 0.001 then CFrame.lookAt(ichi, tsugi) else CFrame.new(ichi)
+			tobuWoOku(tobu.part, p, ugoki.TobuTakasa, tobu.kara, tobu.saki)
 		end
 	end
 	return zentai < ichido.nagasa or #ichido.tobu > 0
@@ -605,6 +864,11 @@ step = function(_dt: number)
 			if teigi then
 				ichidoWoHajimeru(okimono, teigi)
 			end
+			owatta = true
+		end
+		local utsu = okimono.utsu
+		if utsu and not utsuWoSusumeru(okimono, utsu) then
+			okimono.utsu = nil
 			owatta = true
 		end
 		local ichido = okimono.ichido
@@ -636,6 +900,11 @@ local function hazusu(model: Model)
 	for _, conn in okimono.conns do
 		conn:Disconnect()
 	end
+	local utsu = okimono.utsu
+	okimono.utsu = nil
+	if utsu then
+		utsuWoKesu(utsu)
+	end
 	kesu(okimono)
 	kazoeru()
 end
@@ -658,6 +927,7 @@ local function tsukeru(child: Instance)
 		machiAt = 0,
 		korogari = 0,
 		obi = nil,
+		utsu = nil,
 		conns = {},
 	}
 	okimonoOf[child] = okimono
@@ -667,12 +937,23 @@ local function tsukeru(child: Instance)
 			kawatta(okimono)
 		end)
 	)
-	-- 見た目の種類・場所が後から届いた時は、今の状態を描き直す（変わり目とは数えない）
-	for _, name in { "Mitame", "Ichi" } do
+	-- 見た目の種類・場所・撃ち続ける先が後から届いた時は、今の状態を描き直す（変わり目とは数えない）
+	for _, name in { "Mitame", "Ichi", "UtsuSaki" } do
 		table.insert(
 			okimono.conns,
 			child:GetAttributeChangedSignal(name):Connect(function()
 				egaku(okimono, okimono.mita)
+				utsuWoMiru(okimono)
+				kazoeru()
+			end)
+		)
+	end
+	-- 兵器が出た時刻（出し直しのたびに変わる。#345）と、撃つ間隔が届いた時は、撃ち続ける動きを始め直す
+	for _, name in { "UtsuAt", "UtsuHajime", "UtsuKankaku" } do
+		table.insert(
+			okimono.conns,
+			child:GetAttributeChangedSignal(name):Connect(function()
+				utsuWoMiru(okimono)
 				kazoeru()
 			end)
 		)
