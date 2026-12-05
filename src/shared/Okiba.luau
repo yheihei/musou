@@ -6,8 +6,10 @@
 -- - 兵器（Heiki.luau。守りに来る・壊しに来る部隊と操作キャラが近づく）。区画の中心から
 -- - 罠の置物（Wana.luau。壊しに近づく）。罠の地域（大火計地域）の中心から
 -- - 拠点の中心からずれて出る将（配置の deruZure）。拠点の中心から。ずれの無い部隊は拠点の中心に出るので並べない
+-- - 段の効果で秘計を使う場所（Dankai.luau の HikeiTsukau の ichi。伏兵が潜む。#320）。拠点の中心から
 -- - 櫓（Heiki.yaguraListOf）は並べない。投石機の働きで崩すだけで、誰も近づかない（城の壁の線の一部）
 -- - ステージごとの分岐は書かない。置く物の表に行を足せば、ここにも並ぶ
+local Dankai = require("./Dankai")
 local Haichi = require("./Haichi")
 local Heiki = require("./Heiki")
 local Wana = require("./Wana")
@@ -36,6 +38,21 @@ function Okiba.listOf(stageId: string): { Basho }
 		local zure = butai.deruZure
 		if zure then
 			table.insert(list, { id = `Deru:{butai.id}`, moto = "Kyoten", ref = butai.kyoten, x = zure.x, z = zure.z })
+		end
+	end
+	local dankai = Dankai.get(stageId)
+	for _, dan in if dankai then dankai.dan else {} do
+		for _, koka in dan.koka or {} do
+			local ichi = koka.ichi
+			if ichi then
+				table.insert(list, {
+					id = `Koka:{dan.id}:{koka.hikei or koka.shurui}`,
+					moto = "Kyoten",
+					ref = ichi.kyoten,
+					x = ichi.zure.x,
+					z = ichi.zure.z,
+				})
+			end
 		end
 	end
 	return list

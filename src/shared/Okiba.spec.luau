@@ -142,14 +142,14 @@ test("目印がプレースにあるステージ（伊賀1）には、範囲へ�
 end)
 
 test(
-	"伊賀3 の置物は、投石機・衝車・火矢台・井楼、罠の置物 4 つ、ずれて出る将を並べ、櫓は並べない",
+	"伊賀3 の置物は、投石機・衝車・火矢台・井楼、罠の置物 4 つ、ずれて出る将、段の効果で伏兵を潜ませる場所（#320）を並べ、櫓は並べない",
 	function()
 		local ids = {}
 		for _, basho in Okiba.listOf("Iga3") do
 			table.insert(ids, basho.id)
 		end
 		for _, id in
-			{ "Heiki:Tosekiki", "Heiki:Seiro", "Wana:Bakuha", "Wana:Rakuseki", "Deru:TekiBan1", "Deru:TekiOto" }
+			{ "Heiki:Tosekiki", "Heiki:Seiro", "Wana:Bakuha", "Wana:Rakuseki", "Deru:TekiBan1", "Koka:Kaisen:Fukuhei" }
 		do
 			expect(table.find(ids, id) ~= nil).toBe(true)
 		end

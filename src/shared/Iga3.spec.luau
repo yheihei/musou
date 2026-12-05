@@ -285,9 +285,14 @@ test(
 			expect(TaihiSerifu.kumiNameOf(id)).toBe("Koga")
 		end
 		expect(machi).toBe(5)
-		-- 後から出る 5 人は攻略の部隊（伊賀2 の追手と同じ出し方。将の率いる防衛の部隊は開始時からいる咲耶だけ）
-		for _, id in { "KariOto", "KariUka", "KariKogaBan1", "KariKogaBan2", "KariKogaBan3" } do
+		-- 門の前の将 3 人は攻略の部隊（伊賀2 の追手と同じ出し方）。2 段の於兎・宇迦は、出た拠点（竹林・沢）を守る防衛の
+		-- 部隊（#320。前は攻略で、連合の本陣の方へ出ていって孤立した）
+		for _, id in { "KariKogaBan1", "KariKogaBan2", "KariKogaBan3" } do
 			expect(tekiJonin[id].hoshin).toBe("Koryaku")
+			expect(tekiJonin[id].yusen).toBe(nil)
+		end
+		for _, id in { "KariOto", "KariUka" } do
+			expect(tekiJonin[id].hoshin).toBe("Boei")
 			expect(tekiJonin[id].yusen).toBe(nil)
 		end
 		expect(tekiJonin.KariOto.kyoten).toBe("NishiTake")
@@ -822,7 +827,7 @@ test(
 )
 
 test(
-	"後から出る敵の将の部隊は、出た拠点が味方軍に落ちていればその場で攻め、まだ敵軍の拠点なら連合の本陣へ攻め上がる",
+	"後から出る門の前の将の部隊は、出た拠点が味方軍に落ちていればその場で攻める。於兎と宇迦は出た拠点を守り、連合の本陣へ出ていかない（#320）",
 	function()
 		local function tekiHandan(id: string, gun: { [string]: any }): Hoshin.Decision
 			local butai = butaiOf(id)
@@ -840,7 +845,7 @@ test(
 				heisu = Haichi.heisuOf(STAGE_ID, id),
 			}, kyotenList, tsunagariList, {})
 		end
-		for _, id in { "TekiOto", "TekiUka", "TekiBan1", "TekiBan2", "TekiBan3" } do
+		for _, id in { "TekiBan1", "TekiBan2", "TekiBan3" } do
 			local butai = butaiOf(id)
 			-- 門の外の 3 拠点が味方軍に落ちた後に出たら、出た拠点の中で攻める（閉じた門は敵軍を止めないが、動かない）
 			local naka = tekiHandan(id, SOTO_OCHITA)
@@ -848,11 +853,19 @@ test(
 			expect(naka.next).toBe(nil)
 			expect(naka.riyu).toBe("Koryaku")
 		end
-		-- 前線の陣だけが落ちた時（1 段が済んだ時）に出る於兎と宇迦は、竹林・沢がまだ敵軍の拠点なら連合の本陣へ
 		for _, id in { "TekiOto", "TekiUka" } do
-			local seme = tekiHandan(id, { ZensenJin = "Mikatagun" })
-			expect(seme.kyoten).toBe("RengoJin")
-			expect(seme.riyu).toBe("Koryaku")
+			local butai = butaiOf(id)
+			-- 前線の陣だけが落ちた時（1 段が済んだ時）に出る於兎と宇迦は、竹林・沢にとどまって守る（#320。前は攻略で、
+			-- 連合の本陣へ攻め上がった）
+			local mamoru = tekiHandan(id, { ZensenJin = "Mikatagun" })
+			expect(mamoru.kyoten).toBe(butai.kyoten)
+			expect(mamoru.next).toBe(nil)
+			expect(mamoru.riyu).toBe("Shubi")
+			-- 出た拠点がもう味方軍に落ちていれば、その場で取り返しにかかる（よそへ出ていかない）
+			local torikaesu = tekiHandan(id, SOTO_OCHITA)
+			expect(torikaesu.kyoten).toBe(butai.kyoten)
+			expect(torikaesu.next).toBe(nil)
+			expect(torikaesu.riyu).toBe("Dakkai")
 		end
 	end
 )
@@ -897,11 +910,8 @@ test(
 			local heiki = if butai.heiki then Heiki.get(STAGE_ID, butai.heiki) else nil
 			if not heiki then
 				-- 兵器を壊しに来ない部隊は、今までどおり拠点の中心に出る（4 段の倒せない強敵だけは大手門をくぐった先。#249。
-				-- 2 段の於兎は本陣から竹林へ向かう道の曲がり角。#248）
-				local zure = if butai.id == "TekiNise"
-					then { x = 0, z = 40 }
-					elseif butai.id == "TekiOto" then { x = 0, z = 110 }
-					else nil
+				-- 2 段の於兎も、守る竹林の中心に出る。#320）
+				local zure = if butai.id == "TekiNise" then { x = 0, z = 40 } else nil
 				expect(butai.deruZure).toEqual(zure)
 				continue
 			end
@@ -1471,7 +1481,6 @@ test(
 				end
 			end
 			expect(deru).toEqual({
-				"TekiOto:nil:0,110",
 				"TekiBan1:Tosekiki:24,56",
 				"TekiBan2:Shosha:0,-170",
 				"TekiBan3:Hiyadai:-2,-13",

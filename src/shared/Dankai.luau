@@ -40,7 +40,8 @@
 --   |            | ShikiService.ageru）。出撃メンバーに「敵の士気が上昇！」の知らせを出す |
 --   | HikeiTsukau | 上忍 jonin が、持ち込んだ秘計 hikei を今の場所で使う（#248。HikeiService.useByJonin。1戦1枚1回・断られた枚は |
 --   |             | 残る決まりは秘計の入口のまま。使えたか・断られた理由は記録 HikeiTsukau・HikeiTsukauShippai）。同じ段の Shutsugen |
---   |             | の後に並べると、出た場所で使う。持ち込みは配置の mochikomi に書く |
+--   |             | の後に並べると、出た場所で使う。持ち込みは配置の mochikomi に書く。使う場所 ichi（拠点 kyoten の中心から zure |
+--   |             | ずれた所。#320）を書くと、上忍の今の場所でなくそこで使う（伏兵を、将の立つ場所と別の所に潜ませる） |
 --   | SetsudanMenjo | 軍 gun に、兵站切断と孤立の弱体を掛けない（on が true）・また掛ける（false）（#202。HeitansenService.setMenjo）。 |
 --   |               | 免除の間、その軍は孤立していない時と同じ（切断の倍率なし・孤立した拠点も支配エリアを持ち、「孤立」の札を |
 --   |               | 出さない。HeitanSetsudan.luau の「弱体の免除」）。兵站線は変えない。出撃が終わると元に戻る |
@@ -119,7 +120,12 @@ export type Koka = {
 	jonin: { string }?,
 	-- HikeiTsukau: 使う秘計の ID（上忍の持ち込みにあるもの）
 	hikei: string?,
+	-- HikeiTsukau: 使う場所（拠点 kyoten の中心から zure ずれた所。x は東、z は南が +。#320）。省くと上忍の今の場所
+	ichi: Ichi?,
 }
+
+-- 段の効果を起こす場所（配置の部隊の deruZure と同じ決め方。拠点の中心からのずれ）
+export type Ichi = { kyoten: string, zure: { x: number, z: number } }
 
 export type Dan = {
 	id: string,
@@ -424,15 +430,22 @@ local definitions: { [string]: Teigi } = {
 	-- - 制圧と撃破は番の前に起きても覚えるので、味方の軍団が先に落とした拠点・倒した将は、番が来た時に済んでいる
 	Iga3 = {
 		dan = {
-			-- 1 開戦: 前線の陣を落とす → 西の竹林に於兎、東の沢に宇迦が出る（奇襲）。於兎は出た所（本陣から竹林へ向かう道）に
-			-- 伏兵を潜ませる（#248）。宇迦の油の火は、沢の大火計地域（Haichi.luau）に相手が入った時に、敵軍の秘計の判断が使う
+			-- 1 開戦: 前線の陣を落とす → 西の竹林に於兎、東の沢に宇迦が出て、その拠点を守る（#320）。於兎は、本陣から竹林へ
+			-- 向かう道の曲がり角（区画の中心から -260, 290。竹林の中心から南へ 110）に伏兵を潜ませる（#248。伏兵の場所は将の
+			-- 立つ場所と切り離して、効果の ichi に持つ）。宇迦の油の火は、沢の大火計地域（Haichi.luau）に相手が入った時に、
+			-- 敵軍の秘計の判断が使う
 			{
 				id = "Kaisen",
 				mokuhyo = "DankaiIga3Kaisen",
 				joken = { shurui = "Seiatsu", kyotenList = { "ZensenJin" } },
 				koka = {
 					{ shurui = "Shutsugen", butai = { "TekiOto", "TekiUka" } },
-					{ shurui = "HikeiTsukau", jonin = { "KariOto" }, hikei = "Fukuhei" },
+					{
+						shurui = "HikeiTsukau",
+						jonin = { "KariOto" },
+						hikei = "Fukuhei",
+						ichi = { kyoten = "NishiTake", zure = { x = 0, z = 110 } },
+					},
 				},
 			},
 			-- 2 奇襲: 於兎と宇迦を倒す → 奇襲を返り討ちにして味方の士気が上がり（#248）、搦手門・大手門・水門の外の拠点に、
@@ -1215,6 +1228,12 @@ function Dankai.check(
 					end
 					if not koka.hikei or not Hikei.get(koka.hikei) then
 						table.insert(problems, `{stageId} の段 {dan.id} の秘計 {tostring(koka.hikei)} は無い`)
+					end
+					if koka.ichi and not kyoten[koka.ichi.kyoten] then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の秘計を使う場所の拠点 {koka.ichi.kyoten} が配置に無い`
+						)
 					end
 					for _, id in koka.jonin or {} do
 						if not jonin[id] then

@@ -223,14 +223,26 @@ local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 			nokosu("Shutsugen", butaiId)
 		end
 	elseif koka.shurui == "HikeiTsukau" then
-		-- 上忍が持ち込んだ秘計を今の場所で使う（#248。秘計の入口を通すので、1 戦 1 回と断られた枚が残る決まりはそのまま）
+		-- 上忍が持ち込んだ秘計を今の場所で使う（#248。秘計の入口を通すので、1 戦 1 回と断られた枚が残る決まりはそのまま）。
+		-- 使う場所（ichi。拠点の中心からのずれ。#320）のある効果は、その場所で使う。拠点の目印が無ければ上忍の今の場所
 		local hikeiId = koka.hikei :: string
+		local ichi: { x: number, z: number }? = nil
+		if koka.ichi then
+			local center = ButaiService.kyotenPosition(koka.ichi.kyoten)
+			if center then
+				ichi = { x = center.x + koka.ichi.zure.x, z = center.z + koka.ichi.zure.z }
+			else
+				warn(
+					`[Dankai] 秘計を使う場所の拠点 {koka.ichi.kyoten} の目印が無いので、上忍の今の場所で使う`
+				)
+			end
+		end
 		for _, id in koka.jonin or {} do
 			local mochikomi = HikeiService.getJoninMochikomi(id)
 			local slot = table.find(mochikomi, hikeiId)
 			local ok, _, failure = false, nil, "NoSlot"
 			if slot then
-				ok, _, failure = HikeiService.useByJonin(id, slot)
+				ok, _, failure = HikeiService.useByJonin(id, slot, ichi)
 			end
 			nokosu(
 				if ok then "HikeiTsukau" else "HikeiTsukauShippai",

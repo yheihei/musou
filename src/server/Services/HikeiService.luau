@@ -501,13 +501,22 @@ function HikeiService.useByPlayer(player: Player, slot: number): (boolean, strin
 	return use(playerUser(player), slot)
 end
 
--- 上忍か首領が slot 番目の枚を発動する。出撃したステージにいなければ false
-function HikeiService.useByJonin(joninId: string, slot: number): (boolean, string?, Hikei.UseFailure?)
+-- 上忍か首領が slot 番目の枚を発動する。出撃したステージにいなければ false。ichi（地面の上の x・z）を渡すと、上忍の今の
+-- 場所でなくそこで使う（段の効果の伏兵。#320。倒れている上忍は今までどおり使えない）
+function HikeiService.useByJonin(
+	joninId: string,
+	slot: number,
+	ichi: { x: number, z: number }?
+): (boolean, string?, Hikei.UseFailure?)
 	local jonin = JoninService.get(joninId)
 	if not jonin then
 		return false, nil, "NoSlot"
 	end
-	return use(joninUser(jonin), slot)
+	local user = joninUser(jonin)
+	if ichi and user.position then
+		user.position = Vector3.new(ichi.x, Ground.heightAt(ichi.x, ichi.z) or user.position.Y, ichi.z)
+	end
+	return use(user, slot)
 end
 
 -- 持ち込み・使用記録を通さずに、軍 gun の秘計 hikeiId を位置 position で発動する（敵の罠。#270。WanaService）。userId は

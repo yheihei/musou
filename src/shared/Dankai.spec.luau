@@ -112,13 +112,19 @@ test(
 )
 
 test(
-	"伊賀3 の 2 段の奇襲（#248）: 於兎は出た所で伏兵を使い、宇迦は大火計を持つ。返り討ちで味方の士気 +8",
+	"伊賀3 の 2 段の奇襲（#248）: 於兎は道の曲がり角で伏兵を使い（場所は効果の ichi。#320）、宇迦は大火計を持つ。返り討ちで味方の士気 +8",
 	function()
 		local kaisen = Dankai.danOf("Iga3", "Kaisen") :: Dankai.Dan
 		local koka = kaisen.koka :: { Dankai.Koka }
-		-- 出す効果の後に使う（出た場所で使う）。秘計を使う効果は開戦の段だけ
+		-- 出す効果の後に使う（倒れていない上忍だけが使える）。秘計を使う効果は開戦の段だけ。伏兵の場所は、将の立つ場所
+		-- （竹林の中心）と切り離して、効果に持つ（竹林の中心から南へ 110 = 本陣から竹林へ向かう道の曲がり角 -260, 290。#320）
 		expect(koka[1].shurui).toBe("Shutsugen")
-		expect(koka[2]).toEqual({ shurui = "HikeiTsukau", jonin = { "KariOto" }, hikei = "Fukuhei" })
+		expect(koka[2]).toEqual({
+			shurui = "HikeiTsukau",
+			jonin = { "KariOto" },
+			hikei = "Fukuhei",
+			ichi = { kyoten = "NishiTake", zure = { x = 0, z = 110 } },
+		})
 		local tsukau = 0
 		for _, dan in (Dankai.get("Iga3") :: Dankai.Teigi).dan do
 			for _, k in dan.koka or {} do
@@ -133,14 +139,15 @@ test(
 		local kishu = Dankai.danOf("Iga3", "Kishu") :: Dankai.Dan
 		expect((kishu.koka :: { Dankai.Koka })[1]).toEqual({ shurui = "ShikiAgeru", gun = "Mikatagun" })
 		expect(Dankai.shikiAgeOf("Iga3", "Kishu")).toBe(8)
-		-- 沢の大火計地域と、於兎の出る場所（竹林の中心から道の曲がり角へ）
+		-- 沢の大火計地域と、於兎・宇迦の出る場所（守る拠点の中心。ずれは無い。#320）
 		local haichi = Haichi.get("Iga3") :: Haichi.Haichi
 		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
 		-- 沢の D1 と、敵の罠の火の堀 D2（#270）・油の沢 D3・落石 D4・爆破罠 D5（#275）
 		expect(#mejirushi.daikakeiChiiki).toBe(5)
 		for _, butai in haichi.butai do
-			if butai.id == "TekiOto" then
-				expect(butai.deruZure).toEqual({ x = 0, z = 110 })
+			if butai.id == "TekiOto" or butai.id == "TekiUka" then
+				expect(butai.deruZure).toBe(nil)
+				expect(butai.hoshin).toBe("Boei")
 			end
 		end
 	end
@@ -179,6 +186,19 @@ test(
 			return kekka
 		end
 		expect(kensa({ shurui = "HikeiTsukau", jonin = { "KariOto" }, hikei = "Fukuhei" })).toEqual({})
+		-- 使う場所の拠点は配置の拠点（#320）
+		expect(kensa({
+			shurui = "HikeiTsukau",
+			jonin = { "KariOto" },
+			hikei = "Fukuhei",
+			ichi = { kyoten = "NishiTake", zure = { x = 0, z = 110 } },
+		})).toEqual({})
+		expect(kensa({
+			shurui = "HikeiTsukau",
+			jonin = { "KariOto" },
+			hikei = "Fukuhei",
+			ichi = { kyoten = "Nai", zure = { x = 0, z = 0 } },
+		})).toEqual({ "Iga3 の段 Kaisen の秘計を使う場所の拠点 Nai が配置に無い" })
 		expect(kensa({ shurui = "HikeiTsukau", jonin = { "KariOto" }, hikei = "Daikakei" })).toEqual({
 			"Iga3 の段 Kaisen の秘計 Daikakei が KariOto の持ち込みに無い",
 		})
