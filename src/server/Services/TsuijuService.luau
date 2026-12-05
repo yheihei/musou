@@ -268,6 +268,9 @@ type Kiroku = {
 	butaiAite: string?,
 	jinButai: boolean?,
 	semeru: boolean?,
+	-- 近づいている相手が敵軍の将の個体のときの理由（#361。Engun.Nerai。Dochu 陣から SemeHani 以内・AiteNashi ほかに戦う
+	-- 相手がいないので向かった。下忍へ近づいている間と相手なしは nil）
+	shoNerai: string?,
 	-- 独立した軍団として動いている間の、今目指している拠点の ID（Dankai.luau の gunMokuhyo のステージだけ。#197 の本人の依頼
 	-- 2026-11-24）。リーダーを追う間と、助けられる前は nil
 	mokuhyo: string?,
@@ -1800,14 +1803,16 @@ local function hitoSusumeru(
 		aiteKyori = math.sqrt(dx * dx + dz * dz)
 	end
 	local jin, jinButai = Tsuiju.jinOf(butaiIchi, hedate, aiteKyori, narabi)
-	-- 近づく相手。独立した軍団として動く人物は、敵軍の将の個体へも近づく（aiteList）
+	-- 近づく相手。独立した軍団として動く人物は、敵軍の将の個体へも近づく（aiteList）。将へ近づくかは、味方軍の上忍と首領の
+	-- 個体と同じ決まり（Engun.neraiOf。#361。ほかに戦う相手 = 陣の近くの敵軍の下忍がいなければ、陣からの距離で切らない）
 	local mato: { Tsuiju.Mato } = {}
 	if StageService.getPhase() == "Battle" then
 		for index, target in aiteList(mokuhyo ~= nil) do
-			mato[index] = { x = target.position.X, z = target.position.Z, radius = target.radius }
+			mato[index] =
+				{ x = target.position.X, z = target.position.Z, radius = target.radius, sho = target.sho ~= nil }
 		end
 	end
-	local saki, semeAite = Tsuiju.hitoSakiOf(
+	local saki, semeAite, shoNerai = Tsuiju.hitoSakiOf(
 		{ x = here.X, z = here.Z },
 		jin,
 		jinButai,
@@ -1818,6 +1823,7 @@ local function hitoSusumeru(
 	)
 	kiroku.jinButai = jinButai
 	kiroku.semeru = semeAite ~= nil
+	kiroku.shoNerai = shoNerai
 	local dx, dz = saki.x - here.X, saki.z - here.Z
 	if kiroku.tsuiju and aite and not mokuhyo then
 		-- 遅れは、追う相手の後ろの並びの位置へ向かっている間だけ数える（陣で戦っている間は、離れすぎと高さだけを見る）
@@ -2452,7 +2458,9 @@ local function registerDebugCommands()
 			.. "キャラクター ID id・表示名 name・付いてくる状態か tsuiju・その理由 riyu（Dan・Seiatsu・Madoguchi）・付いてくる前の"
 			.. "拠点 kyoten・きっかけの段 dan か拠点 seiatsu・体の種類 karada（Bone・R15。出ていなければ無い）・位置 ichi・"
 			.. "追っている相手 aite・独立した軍団として動いている間の今目指している拠点 mokuhyo（その間は aite と saki が無く、"
-			.. "utsushita は増えない）・向かう位置 saki・相手までの水平の距離 kyori・流しているモーション ido・相手の近くへ直接移した"
+			.. "utsushita は増えない）・近づいている相手が敵軍の将の個体のときの理由 shoNerai（#361。Dochu 陣から SemeHani 以内・"
+			.. "AiteNashi ほかに戦う相手 = 陣の近くの敵軍の下忍がいないので向かった。DumpJoninKotai の engun の nerai と同じ決まり）・"
+			.. "向かう位置 saki・相手までの水平の距離 kyori・流しているモーション ido・相手の近くへ直接移した"
 			.. "回数 utsushita・体を出し直した回数 dashinaoshi・攻撃を始めた回数 kogeki・当てた回数 atari・とどめの数 gekiha・"
 			.. "体力 health と上限 maxHealth・倒れたか taoreta・瀕死の合図を出したか hinshi・受けた回数 uke・出どころごとの"
 			.. "減った量 hidame（TekiHei 敵軍の下忍・Sho 敵軍の上忍と首領・Madoguchi 窓口・Kakomare 囲まれている間の時間の減り）・"
@@ -2491,6 +2499,8 @@ local function registerDebugCommands()
 					speed = Tsuiju.speedOf(kiroku.hito.id),
 					shoAtari = kiroku.shoAtari,
 					shoDamage = maru(kiroku.shoDamage),
+					-- 近づいている相手が敵軍の将の個体のときの理由（#361。Dochu・AiteNashi。上忍と首領の個体の engun の nerai と同じ）
+					shoNerai = kiroku.shoNerai,
 					saki = if saki then { x = maru(saki.X), z = maru(saki.Z) } else nil,
 					kyori = kyori,
 					ido = if karada then karada.ido else nil,

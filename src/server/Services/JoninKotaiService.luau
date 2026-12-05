@@ -517,6 +517,15 @@ type Kotai = {
 	erabi: Kata.ErabiKiroku?,
 	-- 型の間隔の記録（掛けた倍率・引いた間隔・実際に空いた秒。確認用。窓口の DumpJoninKotai の kankaku。#331）
 	kankaku: Kata.KankakuKiroku?,
+	-- 味方軍の個体が敵軍の将の個体を狙う判断（#361。Engun.neraiOf。engunKohoWo と engunKimeru が書く）。
+	-- engunNerai は、今狙っている敵軍の将を狙う理由（Dochu 加勢の枠で入った・AiteNashi ほかに戦う相手がいないので向かった。
+	-- 敵軍の将を狙っていない間は nil）。engunKoho は、最後の判断で狙えた敵軍の将の個体ごとの理由。engunAiteAri は、最後の
+	-- 判断でほかに戦う相手（狙える敵軍の下忍の体）がいたか。engunHandan は、最後の判断の敵軍の将の ID ごとの結果（確認用。
+	-- DumpJoninKotai の engun の handan）
+	engunNerai: ("Dochu" | "AiteNashi")?,
+	engunKoho: { [Instance]: "Dochu" | "AiteNashi" }?,
+	engunAiteAri: boolean?,
+	engunHandan: { [string]: string }?,
 }
 
 local JoninKotaiService = {}
@@ -998,11 +1007,15 @@ end
 -- Engun 節）。味方軍の上忍と首領の個体は、相手（敵軍の下忍の体）に、近くで実戦の最中の敵軍の将の個体を足す。
 -- - 実戦の最中 = 敵軍の将が狙う相手を持つ（プレイヤーか味方軍の下忍の体）か、Kioku 秒以内に攻撃を受けた
 -- - 候補の距離 KohoHani、いったん入ったら RidatsuHani まで。持ち場からの上限は、今までの追いかける範囲（zoneOf）がそのまま効く
--- - 敵軍の将 1 人に入れる味方軍の将は ShoWaku 人まで（engunWaku。狙う相手が替わるたびに setTarget が持ち直す）
--- - 当てるのは枠を持っている相手だけ（型の範囲に入ったほかの敵軍の将には当てない）
--- - 当てた型は、威力に ShoBairitsu を掛けて、将への正規の被ダメージの受け口（JoninService.damage）へ渡す。攻撃したプレイヤーを
---   渡さないので、倒しても誰の撃破数にも数えない。反応は下忍の体の斬りと同じ（のけぞらせず押すだけ。型は止めない。semeAtaru）で、
---   敵軍の将の狙う相手（プレイヤー優先）は変えない
+-- - 敵軍の将 1 人に入れる味方軍の将は ShoWaku 人まで（engunWaku。判断のたびに setTarget が持ち直す。engunKimeru）
+-- - 上の候補と枠は、ほかに戦う相手（狙える敵軍の下忍の体）のいる将にだけ効く（道中）。ほかに戦う相手のいない将は、枠を
+--   数えず、実戦の最中と KohoHani も見ずに、AiteNashiHani 以内の敵軍の将を狙う（#361 の PM判断 2026-12-05 20:21。決まりは
+--   付いてくる人物と同じ Engun.neraiOf。fight が engunKohoWo で決める。持ち場からの上限は今までどおり追いかける範囲）
+-- - 当てるのは狙っている敵軍の将だけ（型の範囲に入ったほかの敵軍の将には当てない）
+-- - 当てた型は、威力に ShoBairitsu を掛け、同じ将へ向かっている味方軍の将の人数（engunMukauOf）で割って、将への正規の
+--   被ダメージの受け口（JoninService.damage）へ渡す。攻撃したプレイヤーを渡さないので、倒しても誰の撃破数にも数えない。
+--   反応は下忍の体の斬りと同じ（のけぞらせず押すだけ。型は止めない。semeAtaru）で、敵軍の将の狙う相手（プレイヤー優先）は
+--   変えない。ほかに戦う相手がいなくて向かった将は、とどめを刺さない（Tsuiju.shoHeDamageOf。#214）
 -- このファイルはトップレベルのローカルが Luau の上限に近いので、状態と関数はモジュールの表に持つ
 JoninKotaiService.engunYuko = true
 JoninKotaiService.engunWaku = {} :: { [string]: { string } }
@@ -1027,33 +1040,25 @@ function JoninKotaiService.ugokiWo(model: Model, characterId: string, kataId: st
 	)
 end
 
+-- 味方軍の個体 kotai の、最後の判断で狙えた敵軍の将の個体（engunKoho）を相手の候補に足した相手（#102・#361）。
+-- どの敵軍の将を狙えるかは、fight が判断のたびに engunKohoWo で決める（ほかに戦う相手がいるかは、追いかける範囲と見通しで
+-- 決まるので、ここでは決めない）
 function JoninKotaiService.engunAiteOf(kotai: Kotai, base: Aite): Aite
 	local Engun = require(ReplicatedStorage.Shared.Engun)
-	local waku = JoninKotaiService.engunWaku
 	return {
 		list = function(): { HitShape.Target<Instance> }
 			local targets = base.list()
-			local now = os.clock()
-			local here = kotai.root.Position
-			local utsushita = false
-			for id, teki in kotaiOf do
-				if teki.gun == kotai.gun or teki.dying or teki.humanoid.Health <= 0 then
-					continue
-				end
-				local there = teki.root.Position
-				local dx, dz = there.X - here.X, there.Z - here.Z
-				local jissen = Engun.jissenKa(teki.target ~= nil, now, teki.lastAttackedAt)
-				local motteiru = Engun.motteiru(waku, id, kotai.id)
-				if
-					Engun.kohoKa(math.sqrt(dx * dx + dz * dz), motteiru, jissen)
-					and Engun.haireru(waku, id, kotai.id)
-				then
-					-- 登録された相手の一覧は書き換えない
-					if not utsushita then
-						targets = table.clone(targets)
-						utsushita = true
-					end
-					table.insert(targets, { ref = teki.model, position = there, radius = teki.radius })
+			local koho = kotai.engunKoho
+			if not koho or next(koho) == nil then
+				return targets
+			end
+			-- 登録された相手の一覧は書き換えない
+			targets = table.clone(targets)
+			for model in koho do
+				local id = if model:IsA("Model") then idOfModel[model] else nil
+				local teki = if id then kotaiOf[id] else nil
+				if teki and teki.gun ~= kotai.gun and not teki.dying and teki.humanoid.Health > 0 then
+					table.insert(targets, { ref = teki.model, position = teki.root.Position, radius = teki.radius })
 				end
 			end
 			return targets
@@ -1064,12 +1069,23 @@ function JoninKotaiService.engunAiteOf(kotai: Kotai, base: Aite): Aite
 			if not id or not teki then
 				return base.hit(ref, origin, power, hit, sho)
 			end
-			-- 当てるのは、枠を持っている相手（狙っている敵軍の将）だけ。型の範囲に入ったほかの敵軍の将には当てない
-			-- （1 人の味方軍の将が、近くの敵軍の将をまとめて削らない。敵軍の将 1 人を削る味方軍の将は ShoWaku 人まで）
-			if teki.gun == kotai.gun or teki.dying or not Engun.motteiru(waku, id, kotai.id) then
+			-- 当てるのは、狙っている敵軍の将だけ（枠で入ったか、ほかに戦う相手がいなくて向かった相手）。型の範囲に入った
+			-- ほかの敵軍の将には当てない（1 人の味方軍の将が、近くの敵軍の将をまとめて削らない）
+			local nerai = kotai.engunNerai
+			if teki.gun == kotai.gun or teki.dying or kotai.target ~= ref or nerai == nil then
 				return nil
 			end
-			local amount = JoninKotaiService.shoWoUtsu(id, Engun.iryokuOf(power), origin, "Jonin:" .. kotai.id)
+			-- 威力は、この将へ向かっている味方軍の将の人数で 1 人分を割る（#361。合計を今と大きく変えない）。ほかに戦う相手が
+			-- いなくて向かった将は、とどめを刺さない（付いてくる人物と同じ Tsuiju.shoHeDamageOf。#214）
+			local ryo = Engun.iryokuOf(power, nil, #JoninKotaiService.engunMukauOf(ref))
+			if Engun.todomeNashi(nerai) then
+				local jonin = JoninService.get(id)
+				ryo = if jonin then require(ReplicatedStorage.Shared.Tsuiju).shoHeDamageOf(jonin.health, ryo) else 0
+			end
+			if ryo <= 0 then
+				return nil
+			end
+			local amount = JoninKotaiService.shoWoUtsu(id, ryo, origin, "Jonin:" .. kotai.id)
 			if amount <= 0 then
 				return nil
 			end
@@ -1081,6 +1097,75 @@ function JoninKotaiService.engunAiteOf(kotai: Kotai, base: Aite): Aite
 		end,
 		kizetsu = base.kizetsu,
 	}
+end
+
+-- 敵軍の将の個体 model へ向かっている味方軍の将の個体の ID の一覧（#361。枠で入った将も、ほかに戦う相手がいなくて向かった
+-- 将も。ID の順）。威力を割る人数と、DumpJoninKotai の engun の mukau に使う
+function JoninKotaiService.engunMukauOf(model: Instance): { string }
+	local list: { string } = {}
+	for id, mikata in kotaiOf do
+		if mikata.gun == "Mikatagun" and not mikata.dying and mikata.target == model and mikata.engunNerai ~= nil then
+			table.insert(list, id)
+		end
+	end
+	table.sort(list)
+	return list
+end
+
+-- 味方軍の個体 kotai が、この判断で狙える敵軍の将の個体を決めて返す（#361。fight が、ほかに戦う相手 = 狙える敵軍の下忍の
+-- 体がいるか aiteAri を決めてから呼ぶ）。決まりは Engun.neraiOf（付いてくる人物と同じ関数）。道中の決まりは今までの加勢の
+-- 候補と枠（実戦の最中・KohoHani・いったん入ったら RidatsuHani・ShoWaku）。狙えた相手ごとの理由を kotai.engunKoho に、
+-- 敵軍の将の ID ごとの結果を kotai.engunHandan に書く（狙えなかった相手は Jissen 実戦の最中でない・Toi 遠い・Waku 枠が
+-- いっぱい。見通しと追いかける範囲で外れた相手は、fight が Mienai・HaniGai に書き直す）
+function JoninKotaiService.engunKohoWo(kotai: Kotai, aiteAri: boolean): { HitShape.Target<Instance> }
+	local Engun = require(ReplicatedStorage.Shared.Engun)
+	local waku = JoninKotaiService.engunWaku
+	local targets: { HitShape.Target<Instance> } = {}
+	local koho: { [Instance]: "Dochu" | "AiteNashi" } = {}
+	local handan: { [string]: string } = {}
+	local now = os.clock()
+	local here = kotai.root.Position
+	for id, teki in kotaiOf do
+		if teki.gun == kotai.gun or teki.dying or teki.humanoid.Health <= 0 then
+			continue
+		end
+		local there = teki.root.Position
+		local dx, dz = there.X - here.X, there.Z - here.Z
+		local kyori = math.sqrt(dx * dx + dz * dz)
+		local jissen = Engun.jissenKa(teki.target ~= nil, now, teki.lastAttackedAt)
+		local chikai = Engun.kohoKa(kyori, Engun.motteiru(waku, id, kotai.id), jissen)
+		local nerai = Engun.neraiOf({
+			kyori = kyori,
+			aiteAri = aiteAri,
+			dochu = chikai and Engun.haireru(waku, id, kotai.id),
+			hinshi = false,
+		})
+		if nerai then
+			koho[teki.model] = nerai
+			handan[id] = nerai
+			table.insert(targets, { ref = teki.model, position = there, radius = teki.radius })
+		else
+			handan[id] = if not aiteAri or (jissen and not chikai) then "Toi" elseif not jissen then "Jissen" else "Waku"
+		end
+	end
+	kotai.engunKoho = koho
+	kotai.engunAiteAri = aiteAri
+	kotai.engunHandan = handan
+	return targets
+end
+
+-- 味方軍の個体 kotai の狙う相手 target に合わせて、敵軍の将を狙う理由（kotai.engunNerai）と加勢の枠を持ち直す（#102・#361。
+-- setTarget が呼ぶ）。枠を持つのは、道中の決まりで入った将だけ（Engun.kimeru）。ほかに戦う相手がいなくて向かった将は枠を
+-- 数えない。ほかの相手か相手なしなら、理由を消して枠を手放す（Engun.neraiKimeru）
+function JoninKotaiService.engunKimeru(kotai: Kotai, target: Instance?)
+	local teki = if target and target:IsA("Model") then idOfModel[target] else nil
+	local koho = kotai.engunKoho
+	kotai.engunNerai = require(ReplicatedStorage.Shared.Engun).neraiKimeru(
+		JoninKotaiService.engunWaku,
+		kotai.id,
+		teki,
+		if target and koho then koho[target] else nil
+	)
 end
 
 local function aiteOf(kotai: Kotai): Aite?
@@ -1110,12 +1195,18 @@ local function aiteOf(kotai: Kotai): Aite?
 	}
 end
 
--- 個体 id の加勢の様子（DumpJoninKotai の engun。#102）。敵軍の将は、加勢に入っている味方軍の将の ID の一覧 kasei と
--- 実戦の最中か jissen。味方軍の将は、枠を持っている敵軍の将の ID saki と、加勢で当てた回数 atari・与えたダメージ damage
+-- 個体 id の加勢の様子（DumpJoninKotai の engun。#102・#361）。敵軍の将は、加勢の枠に入っている味方軍の将の ID の一覧 kasei と
+-- 実戦の最中か jissen、向かっている味方軍の将の ID の一覧 mukau（枠で入った将も、ほかに戦う相手がいなくて向かった将も）と
+-- その人数 ninzu（威力を割る数）。味方軍の将は、枠を持っている敵軍の将の ID saki、加勢で当てた回数 atari・与えたダメージ
+-- damage、今狙っている敵軍の将を狙う理由 nerai（Dochu 枠で入った・AiteNashi ほかに戦う相手がいないので向かった。敵軍の将を
+-- 狙っていない間は無い）、最後の判断でほかに戦う相手（狙える敵軍の下忍の体）がいたか aiteAri、最後の判断の敵軍の将の ID
+-- ごとの結果 handan（Dochu・AiteNashi は狙えた。狙えなかった理由は Jissen 実戦の最中でない・Toi 遠い・Waku 枠がいっぱい・
+-- Mienai 道の障壁か岩で見通せない・HaniGai 個体から Kata 節の AggroRange より遠いか追いかける範囲 = 持ち場の外）
 function JoninKotaiService.engunDumpOf(id: string, gun: Gun.Gun): { [string]: any }?
 	local waku = JoninKotaiService.engunWaku
+	local kotai = kotaiOf[id]
 	if gun ~= "Mikatagun" then
-		local kotai = kotaiOf[id]
+		local mukau = if kotai then JoninKotaiService.engunMukauOf(kotai.model) else {}
 		return {
 			kasei = waku[id] or {},
 			jissen = if kotai
@@ -1125,6 +1216,8 @@ function JoninKotaiService.engunDumpOf(id: string, gun: Gun.Gun): { [string]: an
 					kotai.lastAttackedAt
 				)
 				else false,
+			mukau = mukau,
+			ninzu = #mukau,
 		}
 	end
 	local saki: string? = nil
@@ -1138,6 +1231,9 @@ function JoninKotaiService.engunDumpOf(id: string, gun: Gun.Gun): { [string]: an
 		saki = saki,
 		atari = if atari then atari.kaisu else 0,
 		damage = if atari then math.round(atari.damage * 10) / 10 else 0,
+		nerai = if kotai then kotai.engunNerai else nil,
+		aiteAri = if kotai then kotai.engunAiteAri else nil,
+		handan = if kotai then kotai.engunHandan else nil,
 	}
 end
 
@@ -1145,10 +1241,10 @@ end
 local function setTarget(kotai: Kotai, target: Instance?, geigeki: boolean?)
 	local previous = kotai.target
 	kotai.target = target
-	-- 味方軍の個体は、狙う相手が敵軍の将の個体なら加勢の枠を持ち、ほかの相手か相手なしなら手放す（#102。Engun.kimeru）
-	if kotai.gun == "Mikatagun" and (previous ~= target or target == nil) then
-		local teki = if target and target:IsA("Model") then idOfModel[target] else nil
-		require(ReplicatedStorage.Shared.Engun).kimeru(JoninKotaiService.engunWaku, kotai.id, teki)
+	-- 味方軍の個体は、狙う相手が敵軍の将の個体なら、狙う理由を覚えて（道中の決まりで入ったなら加勢の枠も持ち）、ほかの相手か
+	-- 相手なしなら手放す（#102・#361。理由は相手が同じままでも判断のたびに変わるので、毎回持ち直す）
+	if kotai.gun == "Mikatagun" then
+		JoninKotaiService.engunKimeru(kotai, target)
 	end
 	-- 単騎の上忍は、実際に戦う間（型で狙う相手を持つか、下忍の体に斬りかかられている）だけデータの上で戦わない（#102・#181）
 	JoninService.setKotaiNerai(kotai.id, target ~= nil or EnemyService.semeKazuOf(kotai.id) > 0)
@@ -2924,7 +3020,17 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	local kyokai = if oiKyokaiYuko and kyokaiParams then kotai.oiKyokai else nil
 	local sotoMae = kotai.oiKyokaiSoto
 	local sotoIma: { [Player]: boolean }? = if kyokai then {} else nil
+	-- 味方軍の個体が敵軍の将の個体を狙えるかは、下忍の体の候補を作った後に決める（#361。engunKohoWo）
+	local engun = kotai.gun == "Mikatagun" and JoninKotaiService.engunYuko
+	if not engun then
+		kotai.engunKoho = nil
+		kotai.engunAiteAri = nil
+		kotai.engunHandan = nil
+	end
 	for _, target in aite.list() do
+		if engun and target.ref:IsA("Model") and idOfModel[target.ref] ~= nil then
+			continue
+		end
 		local at: Vector3 = target.position
 		if kyokai and kyokaiParams and sotoIma and target.ref:IsA("Player") then
 			local player = target.ref :: Player
@@ -2950,6 +3056,38 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	if kyokai then
 		kotai.oiKyokaiSoto = sotoIma
 	end
+	-- 迎え撃ちの間は、追いかける範囲の中の相手を距離によらず狙う（範囲の外へは追わない）
+	local geigeki = isGeigeki(jonin.id)
+	local uchi = if geigeki then math.huge else nil
+	-- 味方軍の個体は、敵軍の将の個体も相手の候補にする（#102・#361。決まりは Engun.neraiOf）。ほかに戦う相手（狙える敵軍の
+	-- 下忍の体 = 上の候補のうち、今までの決まり Kata.canTarget で狙える相手）がいる間は、今までの加勢の候補と枠のまま（道中）。
+	-- いなければ、枠を数えず、AiteNashiHani 以内の敵軍の将を狙う。見通しと追いかける範囲は下忍の体と同じ決まりで効く
+	if engun then
+		local aiteAri = false
+		for _, candidate in candidates do
+			if Kata.canTarget(candidate, nil, uchi) then
+				aiteAri = true
+				break
+			end
+		end
+		for _, target in JoninKotaiService.engunKohoWo(kotai, aiteAri) do
+			local at: Vector3 = target.position
+			local candidate = Kata.candidateOf(target.ref, here, { x = at.X, z = at.Z }, karadaZone)
+			local mieru = mitooshi(here.x, here.z, at.X, at.Z)
+			if mieru then
+				positionOf[target.ref] = at
+				zoneOfRef[target.ref] = karadaZone
+				table.insert(candidates, candidate)
+			end
+			-- 狙えた相手でも、見通せない（Mienai）か、今までの決まりで狙えない（HaniGai。個体から AggroRange より遠いか、
+			-- 追いかける範囲 = 持ち場の外）なら狙わない。確認用に結果へ書く（DumpJoninKotai の engun の handan）
+			local tekiId = idOfModel[target.ref :: Model]
+			local handan = kotai.engunHandan
+			if tekiId and handan and not (mieru and Kata.canTarget(candidate, nil, uchi)) then
+				handan[tekiId] = if mieru then "HaniGai" else "Mienai"
+			end
+		end
+	end
 	-- はめの用意の間は、上忍どうしの見た目だけの型をやめてから、今までどおりこの判断で無双を出す（1 刻みも遅らせない。#102）
 	local hamari = kotai.hamari
 	if kotai.run and hamari and hamari.junbi then
@@ -2960,9 +3098,6 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	end
 	local attacker = kotai.lastAttacker
 	local remembered: Kata.Attacker<Instance>? = if attacker then { key = attacker, at = kotai.lastAttackedAt } else nil
-	-- 迎え撃ちの間は、追いかける範囲の中の相手を距離によらず狙う（範囲の外へは追わない）
-	local geigeki = isGeigeki(jonin.id)
-	local uchi = if geigeki then math.huge else nil
 	-- 部隊を率いる上忍と首領は、出撃メンバーを狙える間は下忍の体より先に狙う（プレイヤーとの戦いを今までどおり先にする。
 	-- #102 の PM判断 2026-11-15 の keep）。単騎の上忍は今までどおり、近い相手と最後に攻撃してきた相手で選ぶ
 	-- 味方軍の個体は、加勢の相手（敵軍の将の個体。engunAiteOf が候補に足した分）を狙える間は下忍の体より先に狙う（#102）
@@ -3746,6 +3881,10 @@ local function registerDebugCommands()
 			.. "倒れて消えるのを待つか dying・倒れてからの秒数 taoreta・寿命の後も首領の撃破の決着の演出の間だけ残しているか"
 			.. " nokoshi（#126）・位置・一番近いメンバーまでの距離・"
 			.. "狙っている相手 target・最後の判断で相手へ近づいて止まる位置 semeSaki（x, z。追いかける範囲と道の障壁へ寄せた後）・"
+			.. "加勢の様子 engun（#102・#361。敵軍の将は枠の将 kasei・実戦の最中か jissen・向かっている味方軍の将 mukau と人数 ninzu。"
+			.. "味方軍の将は枠の相手 saki・当てた回数 atari・与えたダメージ damage・敵軍の将を狙う理由 nerai（Dochu 枠・AiteNashi "
+			.. "ほかに戦う相手がいない）・ほかに戦う相手がいたか aiteAri・敵軍の将ごとの判断 handan（狙えなかった理由は Jissen・Toi・"
+			.. "Waku・Mienai・HaniGai））・"
 			.. "普段の抽選の記録 erabi（#298。抽選した回数 kaisu・その時の相手までの距離の合計 kyoriWa と最小 kyoriMin と最大 kyoriMax・"
 			.. "型ごとの回数 kata（Koho 候補に入った・Eranda 選んだ・外れた理由 Toi 遠い・Chikai MaaiUchi より近い・Omomi 重み 0・"
 			.. "Machi 待ち・MusouFuka 無双を選べない相手））・"
@@ -4408,7 +4547,9 @@ function JoninKotaiService.start()
 		for _, kotai in kotaiOf do
 			if not kotai.dying and kotai.humanoid.Health > 0 then
 				local p = kotai.root.Position
-				local target = if kotai.gun == "Mikatagun" then nil else kotai.target
+				-- 味方軍の個体は、敵軍の将の個体を狙っている間だけ相手を入れる（#361。同じ敵軍の将へ向かう味方軍の将どうしも、
+				-- 相手の周りの角度をずらして囲む。下忍の体を狙っている間は今までどおり入れない）
+				local target = if kotai.gun == "Mikatagun" and kotai.engunNerai == nil then nil else kotai.target
 				local aite: Instance? = if target and target:IsA("Player") then target.Character else target
 				table.insert(list, { key = kotai.model, x = p.X, z = p.Z, radius = kotai.radius, aite = aite })
 			end

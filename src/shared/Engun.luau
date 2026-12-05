@@ -8,6 +8,16 @@
 -- - 枠: 敵軍の将 1 人に、味方軍の将は ShoWaku 人まで（全軍で囲まない）。空いたら近くの別の将が入れる
 -- - 兵の枠（HeiWaku）は、部隊を率いる敵軍の将へ斬りかかる味方軍の下忍の体の上限（単騎の将の Tanki 節の Kogekisha とは別）
 -- 与えるダメージは、将の型の威力に ShoBairitsu を掛けて、将への正規の被ダメージの受け口（JoninService.damage）へ渡す
+--
+-- ほかに戦う相手のいない将（#361 の PM判断 2026-12-05 20:21。本人「岩爺だけになったとき、餡音・結・令・紫苑は戦わず近くで
+-- 棒立ちしていた」）。決まりは 1 つ:「狙える敵の下忍の体がいない将は、近くの敵将へ向かう」（neraiOf）。
+-- - 上の候補・枠（道中の決まり）は、ほかに戦う相手（狙える敵軍の下忍の体）がいる将にだけ効かせる（道中は今のまま）
+-- - ほかに戦う相手のいない将は、枠を数えず、候補の距離（KohoHani）と実戦の最中の条件も受けずに、AiteNashiHani 以内の
+--   敵軍の将へ向かう（上忍と首領の個体は、持ち場からの上限 = 呼ぶ側の追いかける範囲がそのまま効く）
+-- - 味方軍の上忍と首領の個体（JoninKotaiService）と、付いてくる人物（TsuijuService。Tsuiju.hitoSakiOf）が同じ neraiOf を通る。
+--   付いてくる人物の道中の決まりは、陣からの距離（Tsuiju 節の SemeHani）。ステージ・人物・敵軍の将では分けない
+-- - 威力は、同じ敵軍の将へ向かっている味方軍の将の人数で 1 人分（ShoBairitsu）を割る（iryokuOf の ninzu。合計を今と大きく
+--   変えない）。ほかに戦う相手がいなくて向かった将は、とどめを刺さない（呼ぶ側が Tsuiju.shoHeDamageOf を通す。#214）
 
 local Config = require("./Config")
 
@@ -102,10 +112,63 @@ function Engun.soji(waku: Waku, teki: { [string]: boolean }, mikata: { [string]:
 	end
 end
 
--- 将の型の威力 power から、敵軍の将へ渡す威力（防御で軽減する前）
-function Engun.iryokuOf(power: number, params: Params?): number
+-- 将の型の威力 power から、敵軍の将へ渡す威力（防御で軽減する前）。ninzu は、同じ敵軍の将へ向かっている味方軍の将の人数
+-- （自分を含む。省くか 1 以下なら 1 人分のまま）。2 人以上なら 1 人分を人数で割る（#361。向かっている全員の合計が 1 人分。
+-- 受け口の与ダメージの下限 = Stats 節の MinDamage は 1 撃ごとに効くので、割った後が下限より小さい型は合計が増える）
+function Engun.iryokuOf(power: number, params: Params?, ninzu: number?): number
 	local p = params or Config.Engun
-	return math.max(0, power * p.ShoBairitsu)
+	local waru = ninzu or 1
+	if waru < 1 then
+		waru = 1
+	end
+	return math.max(0, power * p.ShoBairitsu / waru)
+end
+
+-- 味方の将（上忍と首領の個体・付いてくる人物）が敵軍の将を狙う理由（#361）。Dochu は道中の決まり（ほかに戦う相手がいても
+-- 狙える。上忍と首領の個体は加勢の枠、付いてくる人物は陣からの距離）、AiteNashi は、ほかに戦う相手がいないので向かう
+export type Nerai = "Dochu" | "AiteNashi"
+
+export type NeraiJokyo = {
+	-- 味方の将から敵軍の将までの水平の距離
+	kyori: number,
+	-- ほかに戦う相手（狙える敵軍の下忍の体）がいるか
+	aiteAri: boolean,
+	-- 道中の決まりで狙えるか（呼ぶ側の今までの決まり。上忍と首領の個体は kohoKa と haireru、付いてくる人物は陣から
+	-- SemeHani 以内）
+	dochu: boolean,
+	-- 瀕死か（付いてくる人物。瀕死の間は近づかない。上忍と首領の個体は false）
+	hinshi: boolean,
+}
+
+-- 味方の将が敵軍の将を狙ってよいかと、その理由（狙わなければ nil）。上忍と首領の個体も付いてくる人物もここを通る（#361）。
+-- - 瀕死の間は狙わない
+-- - ほかに戦う相手がいなければ、AiteNashiHani 以内の敵軍の将を狙う（AiteNashi。枠・候補の距離・実戦の最中・陣からの距離を
+--   見ない。枠も持たない）
+-- - それ以外は、道中の決まりで狙える相手だけ（Dochu。ほかに戦う相手のいる将は、今までの決まりのまま）
+function Engun.neraiOf(jokyo: NeraiJokyo, params: Params?): Nerai?
+	local p = params or Config.Engun
+	if jokyo.hinshi then
+		return nil
+	end
+	if not jokyo.aiteAri and jokyo.kyori <= p.AiteNashiHani then
+		return "AiteNashi"
+	end
+	return if jokyo.dochu then "Dochu" else nil
+end
+
+-- 味方軍の将 mikata が、敵軍の将 teki を理由 nerai で狙う（teki か nerai が nil なら、敵軍の将を狙わない）ときの枠の持ち直しと、
+-- 持ち直した後の理由。枠を持つのは道中の決まり（Dochu）で入った将だけで、枠がいっぱいで入れなければ理由も nil（狙っても
+-- 当てない）。ほかに戦う相手がいなくて向かった将（AiteNashi）は、持っていた枠を手放して、枠を数えない。waku を書き換える
+function Engun.neraiKimeru(waku: Waku, mikata: string, teki: string?, nerai: Nerai?, params: Params?): Nerai?
+	local riyu = if teki then nerai else nil
+	local motta = Engun.kimeru(waku, mikata, if riyu == "Dochu" then teki else nil, params)
+	return if riyu == "Dochu" and not motta then nil else riyu
+end
+
+-- 理由 nerai で向かった将が、とどめを刺さない側か（#361。ほかに戦う相手がいなくて向かった将。呼ぶ側が Tsuiju.shoHeDamageOf を
+-- 通す）。道中の決まりで入った味方軍の将の加勢は今までどおり（#214 の PM判断 2026-11-30 の「今のまま」）
+function Engun.todomeNashi(nerai: Nerai?): boolean
+	return nerai == "AiteNashi"
 end
 
 return Engun

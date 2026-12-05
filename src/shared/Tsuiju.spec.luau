@@ -732,6 +732,84 @@ test("瀕死の人物は敵へ近づかず、陣の自分の位置で戦う（#1
 	chikai(math.sqrt(saki.x * saki.x + saki.z * saki.z), butai.JinZure)
 end)
 
+-- 敵軍の将へ近づく決まり（#361 の PM判断 2026-12-05 20:21「狙える敵の下忍の体がいない将は、近くの敵将へ向かう」。
+-- 味方軍の上忍と首領の個体と同じ Engun.neraiOf を通る）
+
+test(
+	"下忍がいなければ、陣からの距離（SemeHani）で切らずに、人物から上限（Engun の AiteNashiHani）以内の敵軍の将へ近づく（#361）",
+	function()
+		local Engun = require("./Engun")
+		local butai = params.Butai
+		local seme = params.Kata.SemeHani
+		local jogen = Config.Engun.AiteNashiHani
+		local jin = { x = 0, z = 0 }
+		-- 人物は陣から 30 離れた所、将は陣から SemeHani の外で、人物から 上限 − 1
+		local here = { x = 30, z = 0 }
+		local sho = { x = 30 + jogen - 1, z = 0, radius = 2, sho = true }
+		expect(sho.x - sho.radius > seme).toBe(true)
+		local saki, aite, nerai = Tsuiju.hitoSakiOf(here, jin, true, 1, { sho }, false, seme)
+		expect(aite).toBe(1)
+		expect(nerai).toBe("AiteNashi")
+		chikai(saki.x, sho.x - sho.radius - butai.SemeMaai)
+		-- 同じ状況を Engun.neraiOf に渡した結果と同じ（同じ関数を通る）
+		expect(nerai).toBe(Engun.neraiOf({ kyori = jogen - 1, aiteAri = false, dochu = false, hinshi = false }))
+		-- 上限より遠い将へは近づかない（陣の自分の位置）
+		local toi = { x = 30 + jogen + 1, z = 0, radius = 2, sho = true }
+		local modori, nashi, nashiNerai = Tsuiju.hitoSakiOf(here, jin, true, 1, { toi }, false, seme)
+		expect(nashi).toBe(nil)
+		expect(nashiNerai).toBe(nil)
+		chikai(math.sqrt(modori.x * modori.x + modori.z * modori.z), butai.JinZure)
+		expect(Engun.neraiOf({ kyori = jogen + 1, aiteAri = false, dochu = false, hinshi = false })).toBe(nil)
+		-- 将の印（sho）の無い的は今までどおり、陣から SemeHani の外なら近づかない
+		local genin = { x = sho.x, z = 0, radius = 2 }
+		local _, geninAite = Tsuiju.hitoSakiOf(here, jin, true, 1, { genin }, false, seme)
+		expect(geninAite).toBe(nil)
+	end
+)
+
+test(
+	"陣の近くに下忍がいる間は、道中のまま: 陣から SemeHani の外の将へは近づかず、内の将は下忍と同じに近い方へ（#361）",
+	function()
+		local seme = params.Kata.SemeHani
+		local jin = { x = 0, z = 0 }
+		local here = { x = 30, z = 0 }
+		local genin = { x = 0, z = 20, radius = 1 }
+		-- 将は人物のすぐ横（距離 15）だが、陣から SemeHani の外
+		local soto = { x = 45, z = 0, radius = 2, sho = true }
+		expect(soto.x - soto.radius > seme).toBe(true)
+		local _, aite, nerai = Tsuiju.hitoSakiOf(here, jin, true, 1, { genin, soto }, false, seme)
+		expect(aite).toBe(1)
+		expect(nerai).toBe(nil)
+		-- 陣から SemeHani の内の将は、下忍がいても今までどおり候補（人物に近い方へ）
+		local uchi = { x = 38, z = 0, radius = 2, sho = true }
+		local _, aite2, nerai2 = Tsuiju.hitoSakiOf(here, jin, true, 1, { genin, uchi }, false, seme)
+		expect(aite2).toBe(2)
+		expect(nerai2).toBe("Dochu")
+		-- 陣から SemeHani の外の下忍は「ほかに戦う相手」に数えない（狙えない相手なので、将へ向かう）
+		local toiGenin = { x = -seme - 20, z = 0, radius = 1 }
+		local _, aite3, nerai3 = Tsuiju.hitoSakiOf(here, jin, true, 1, { toiGenin, soto }, false, seme)
+		expect(aite3).toBe(2)
+		expect(nerai3).toBe("AiteNashi")
+	end
+)
+
+test(
+	"瀕死の人物は、下忍がいなくても敵軍の将へ近づかない（#361。瀕死の決まりは今のまま）",
+	function()
+		local seme = params.Kata.SemeHani
+		local jin = { x = 0, z = 0 }
+		local sho = { x = 20, z = 0, radius = 2, sho = true }
+		local saki, aite, nerai = Tsuiju.hitoSakiOf({ x = 10, z = 0 }, jin, true, 1, { sho }, true, seme)
+		expect(aite).toBe(nil)
+		expect(nerai).toBe(nil)
+		chikai(math.sqrt(saki.x * saki.x + saki.z * saki.z), params.Butai.JinZure)
+		-- 瀕死でなければ近づく
+		local _, aite2, nerai2 = Tsuiju.hitoSakiOf({ x = 10, z = 0 }, jin, true, 1, { sho }, false, seme)
+		expect(aite2).toBe(1)
+		expect(nerai2).toBe("AiteNashi")
+	end
+)
+
 -- 独立した軍団の目標（#197 の本人の依頼 2026-11-24「護衛兵みたいな扱いではなく、一個の軍団として、ストーリーに沿った動きをしてほしい。
 -- プレイヤーに付き従う必要はない」）
 

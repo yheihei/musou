@@ -28,6 +28,7 @@
 local Characters = require("./Characters")
 local Config = require("./Config")
 local Dankai = require("./Dankai")
+local Engun = require("./Engun")
 local Kata = require("./Kata")
 
 local Tsuiju = {}
@@ -222,8 +223,9 @@ function Tsuiju.utsusuka(kyori: number, takasa: number, okureByo: number): boole
 	return kyori > params.UtsusuKyori or math.abs(takasa) > params.UtsusuTakasa or okureByo >= params.OkureByo
 end
 
--- 攻撃の的（敵軍の下忍の個体）。位置と体の半径
-export type Mato = { x: number, z: number, radius: number }
+-- 攻撃の的（敵軍の下忍の個体）。位置と体の半径。sho は敵軍の将（上忍・首領）の個体か（hitoSakiOf が、近づく決まりを
+-- 分けるのに読む。#361。省くと下忍の個体）
+export type Mato = { x: number, z: number, radius: number, sho: boolean? }
 
 -- 体の半径 radius の相手までの、体の縁からの水平の距離（重なっていれば 0）。(dx, dz) は相手までの水平の差
 local function fuchiKyori(dx: number, dz: number, radius: number): number
@@ -301,14 +303,16 @@ function Tsuiju.kataAiteOf(hx: number, hz: number, mato: { Mato }, params: Confi
 end
 
 -- とどめを刺さない側の当たりが、敵軍の将（上忍・首領）に入ったときに渡す威力（防御で軽減する前）。とどめを刺さない側は
--- 付いてくる人物の型・単発の攻撃（TsuijuService）と、その人物の部隊の下忍の 1 撃（JoninService.semeDamageOf）の 3 つで、
+-- 付いてくる人物の型・単発の攻撃（TsuijuService）と、その人物の部隊の下忍の 1 撃（JoninService.semeDamageOf）と、
+-- ほかに戦う相手がいなくて敵軍の将へ向かった味方軍の将の個体の型（#361。JoninKotaiService の engunAiteOf。
+-- Engun.todomeNashi）の 4 つで、
 -- とどめの扱いはここだけで決める（#214 の PM判断。#197 の本人の判断 2026-11-29「味方は加勢、とどめはプレイヤー」、
 -- #206・#207）。いつもの小さい威力 damage（Shinro の ShoDamage・GoeiHeiShoDamage）のままで、将の残りの体力 health を
 -- 1 より下へ減らす分は渡さない。もう 1 以下なら 0（当てない。呼ぶ側は被ダメージの受け口を呼ばず、光・音・反応も出さない）。
 -- 受け口の軽減（Stats.damage）は渡した威力を増やさず、下限は Stats 節の MinDamage 1 なので、この威力で将は倒れない
 -- （体力が 1〜2 の間の端数のときだけ、下限の 1 で 1 より下の端数まで減る。0 にはならない）。
--- 味方軍の将の加勢と味方軍の部隊（軍団の部隊・砦の守備・同行する首領の直属の部隊）の下忍の 1 撃、画面の外のデータの戦いは
--- ここを通らない（とどめを刺せる）
+-- 味方軍の将の加勢のうち道中の決まり（加勢の枠）で入った将と、味方軍の部隊（軍団の部隊・砦の守備・同行する首領の直属の
+-- 部隊）の下忍の 1 撃、画面の外のデータの戦いはここを通らない（とどめを刺せる）
 function Tsuiju.shoHeDamageOf(health: number, damage: number): number
 	return math.max(math.min(damage, health - 1), 0)
 end
@@ -477,7 +481,12 @@ end
 -- 陣から SemeHani 以内（体の縁まで）の敵軍の下忍のうち、人物に一番近い相手の、体の縁から SemeMaai 手前へ近づく（もう
 -- それより近ければ今の位置）。相手がいないか、瀕死（hinshi）なら、陣の周りの自分の位置（陣から JinZure。奇数の番号は -x の側、
 -- 偶数の番号は +x の側で、並びの位置の左右（Narabi の Yoko の符号）と同じ。1・2 番は -z の側、3・4 番は +z の側）。
--- jinButai が false（陣が並びの位置）なら、陣そのもの
+-- jinButai が false（陣が並びの位置）なら、陣そのもの。
+-- 敵軍の将の個体（mato の sho）へ近づくかは、味方軍の上忍と首領の個体と同じ決まり（Engun.neraiOf。#361）で決める。道中の
+-- 決まりは今までどおり陣から SemeHani 以内。ほかに戦う相手（陣から SemeHani 以内の敵軍の下忍）がいなければ、陣からの距離で
+-- 切らずに、人物から Engun 節の AiteNashiHani 以内（中心まで）の将へ近づく。瀕死の間は近づかない。
+-- 3 つ目の返り値は、近づく相手が敵軍の将のときの理由（Dochu 陣から SemeHani 以内・AiteNashi ほかに戦う相手がいないので
+-- 向かった。下忍か相手なしなら nil）
 function Tsuiju.hitoSakiOf(
 	here: Point,
 	jin: Point,
@@ -486,39 +495,58 @@ function Tsuiju.hitoSakiOf(
 	mato: { Mato },
 	hinshi: boolean,
 	semeHani: number?
-): (Point, number?)
+): (Point, number?, Engun.Nerai?)
 	local params = Config.Tsuiju.Butai
 	-- 型で戦う人物は、近づく距離を広げる（semeHani。Tsuiju 節の Kata の SemeHani。#207）
 	local seme = semeHani or params.SemeHani
-	if not hinshi then
-		local best: number? = nil
-		local bestKyori = math.huge
-		for index, item in mato do
-			if fuchiKyori(item.x - jin.x, item.z - jin.z, item.radius) <= seme then
-				local kyori = fuchiKyori(item.x - here.x, item.z - here.z, item.radius)
-				if kyori < bestKyori then
-					best, bestKyori = index, kyori
-				end
-			end
-		end
-		if best then
-			local item = mato[best]
-			if bestKyori <= params.SemeMaai then
-				return { x = here.x, z = here.z }, best
-			end
-			local dx, dz = here.x - item.x, here.z - item.z
-			local nagasa = math.sqrt(dx * dx + dz * dz)
-			local tomaru = item.radius + params.SemeMaai
-			return { x = item.x + dx / nagasa * tomaru, z = item.z + dz / nagasa * tomaru }, best
+	-- ほかに戦う相手（陣から seme 以内の敵軍の下忍）がいるか
+	local aiteAri = false
+	for _, item in mato do
+		if not item.sho and fuchiKyori(item.x - jin.x, item.z - jin.z, item.radius) <= seme then
+			aiteAri = true
+			break
 		end
 	end
+	local best: number? = nil
+	local bestKyori = math.huge
+	local bestNerai: Engun.Nerai? = nil
+	for index, item in mato do
+		local jinNai = fuchiKyori(item.x - jin.x, item.z - jin.z, item.radius) <= seme
+		local dx, dz = item.x - here.x, item.z - here.z
+		-- 敵軍の将は Engun.neraiOf（瀕死の間は近づかない、もここで決まる）。下忍は今までどおり、瀕死でなく陣から seme 以内
+		local nerai: Engun.Nerai? = nil
+		if item.sho then
+			nerai = Engun.neraiOf({
+				kyori = math.sqrt(dx * dx + dz * dz),
+				aiteAri = aiteAri,
+				dochu = jinNai,
+				hinshi = hinshi,
+			})
+		end
+		if if item.sho then nerai ~= nil else jinNai and not hinshi then
+			local kyori = fuchiKyori(dx, dz, item.radius)
+			if kyori < bestKyori then
+				best, bestKyori, bestNerai = index, kyori, nerai
+			end
+		end
+	end
+	if best then
+		local item = mato[best]
+		if bestKyori <= params.SemeMaai then
+			return { x = here.x, z = here.z }, best, bestNerai
+		end
+		local dx, dz = here.x - item.x, here.z - item.z
+		local nagasa = math.sqrt(dx * dx + dz * dz)
+		local tomaru = item.radius + params.SemeMaai
+		return { x = item.x + dx / nagasa * tomaru, z = item.z + dz / nagasa * tomaru }, best, bestNerai
+	end
 	if not jinButai then
-		return { x = jin.x, z = jin.z }, nil
+		return { x = jin.x, z = jin.z }, nil, nil
 	end
 	local zure = params.JinZure / math.sqrt(2)
 	local yoko = if ban % 2 == 1 then -zure else zure
 	local tate = if (ban - 1) // 2 % 2 == 0 then -zure else zure
-	return { x = jin.x + yoko, z = jin.z + tate }, nil
+	return { x = jin.x + yoko, z = jin.z + tate }, nil, nil
 end
 
 -- 人物 hitoId の歩く速さと、その部隊の進む速さ（スタッド/秒。本人の依頼 2026-11-24「実際の移動速度は刃が基準、結・餡音は
