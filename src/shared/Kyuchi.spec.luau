@@ -618,45 +618,84 @@ test(
 )
 
 test(
-	"伊賀3 の 2 か所: 囲まれた部隊だけの交戦（データの計算）では、将が倒れる前に伏兵が尽きない（放っておくと救えなかったになる）。倒れるまでは 60〜120 秒",
+	"伊賀3 の 2 か所: 味方の部隊との交戦（データの計算）だけでは、将が倒れる前に伏兵は尽きない（囲まれた部隊だけ・同じ手の 3 部隊が道でそろって・拠点で守備と奇襲の将の隊もいる、のどれでも。操作キャラが救いに行かなければ救えなかったになる）。倒れるまでは 60〜90 秒",
 	function()
 		local p = Config.Kyuchi
 		local kosen = Config.Kosen
-		for _, row in Dankai.kyuchiOf("Iga3") do
-			local shoId = (row.aite.kouho :: { string })[1]
-			local mikataId: string? = nil
-			for _, butai in (Haichi.get("Iga3") :: Haichi.Haichi).butai do
-				if butai.jonin == shoId then
-					mikataId = butai.id
+		local haichi = Haichi.get("Iga3") :: Haichi.Haichi
+		local function heisuOf(butaiId: string): number
+			return Haichi.heisuOf("Iga3", butaiId) :: number
+		end
+		-- 味方の部隊 mikata（先頭が囲まれた将の部隊）と敵の部隊 teki（先頭が伏兵）が、みんな互いに組んで交戦する。
+		-- 将の体力（囲まれた時 1000）が尽きるか、伏兵が尽きるまで進めて、秒と、将が先に倒れたか、囲まれた部隊の残りを返す
+		local function nagasu(row: Dankai.Kyuchi, mikata: { string }, teki: { string }): (number, boolean, number)
+			local sides: { [string]: Kosen.Side } = {}
+			local kumi: { Kosen.Pair } = {}
+			for _, id in mikata do
+				sides[id] = {
+					heisu = heisuOf(id),
+					shiki = Shiki.shokiOf("Iga3", "Mikatagun"),
+					strength = kosen.GunStrength.Mikatagun,
+				}
+			end
+			for _, id in teki do
+				sides[id] = {
+					heisu = heisuOf(id),
+					shiki = Shiki.shokiOf("Iga3", "Tekigun"),
+					strength = kosen.GunStrength.Tekigun,
+				}
+				for _, m in mikata do
+					table.insert(kumi, { a = m, b = id })
 				end
 			end
-			local mikata: Kosen.Side = {
-				heisu = Haichi.heisuOf("Iga3", mikataId :: string) :: number,
-				shiki = Shiki.shokiOf("Iga3", "Mikatagun"),
-				strength = kosen.GunStrength.Mikatagun,
-			}
-			local teki: Kosen.Side = {
-				heisu = Haichi.heisuOf("Iga3", row.fukuhei) :: number,
-				shiki = Shiki.shokiOf("Iga3", "Tekigun"),
-				strength = kosen.GunStrength.Tekigun,
-			}
-			local hajimeHeisu = teki.heisu
+			local fukuhei = sides[row.fukuhei]
+			local hajimeHeisu = fukuhei.heisu
 			local health, tame, byo = 1000, 0, 0
 			local dt = p.Interval
-			while health > 0 and teki.heisu > 0 and byo < 600 do
+			while health > 0 and fukuhei.heisu > 0 and byo < 600 do
 				byo += dt
-				local kekka = Kosen.step(mikata, teki, dt)
-				mikata.heisu, mikata.fraction = kekka.a.heisu, kekka.a.fraction
-				teki.heisu, teki.fraction = kekka.b.heisu, kekka.b.fraction
-				local ryo, nokori = Kyuchi.heriOf(tame, dt, 1000, teki.heisu, hajimeHeisu, p.Tsuyosa[row.tsuyosa])
+				for id, kekka in Kosen.senjoStep(sides, kumi, dt) do
+					sides[id].heisu = kekka.heisu
+					sides[id].fraction = kekka.fraction
+				end
+				local ryo, nokori = Kyuchi.heriOf(tame, dt, 1000, fukuhei.heisu, hajimeHeisu, p.Tsuyosa[row.tsuyosa])
 				tame = nokori
 				health -= ryo
 			end
-			-- 将が先に倒れる（伏兵が残っている）。囲まれた部隊も残っている（兵が尽きて将だけになる前に決着する）
-			expect({ row.id, health <= 0, teki.heisu > 0, mikata.heisu > 0 } :: { any }).toEqual(
-				{ row.id, true, true, true } :: { any }
-			)
-			expect({ row.id, byo >= 60 and byo <= 120 } :: { any }).toEqual({ row.id, true } :: { any })
+			return byo, health <= 0 and fukuhei.heisu > 0, sides[mikata[1]].heisu
+		end
+		for _, row in Dankai.kyuchiOf("Iga3") do
+			local shoId = (row.aite.kouho :: { string })[1]
+			-- 囲まれる将の部隊と、同じ拠点を最初の攻略の目標にする同じ手の部隊。敵は、その拠点から始まる守備と、そこに出る
+			-- 奇襲の将の隊
+			local shoButai: string? = nil
+			local nakama: { string } = {}
+			local tekiKyoten: { string } = { row.fukuhei }
+			for _, butai in haichi.butai do
+				if butai.jonin == shoId then
+					shoButai = butai.id
+				elseif butai.gun == "Mikatagun" and butai.yusen == row.chiiki.kyoten then
+					table.insert(nakama, butai.id)
+				elseif butai.gun == "Tekigun" and butai.kyoten == row.chiiki.kyoten and butai.id ~= row.fukuhei then
+					if heisuOf(butai.id) ~= nil and butai.hoshin == "Boei" then
+						table.insert(tekiKyoten, butai.id)
+					end
+				end
+			end
+			expect(#nakama).toBe(2)
+			-- 守備・奇襲の将の隊・伏兵
+			expect(#tekiKyoten).toBe(3)
+			local sannin = { shoButai :: string, nakama[1], nakama[2] }
+			local bamen = {
+				{ "hitori", { shoButai :: string }, { row.fukuhei } },
+				{ "michi", sannin, { row.fukuhei } },
+				{ "kyoten", sannin, tekiKyoten },
+			}
+			for _, b in bamen :: { any } do
+				local byo, utareta = nagasu(row, b[2], b[3])
+				expect({ row.id, b[1], utareta } :: { any }).toEqual({ row.id, b[1], true } :: { any })
+				expect({ row.id, b[1], byo >= 60 and byo <= 90 } :: { any }).toEqual({ row.id, b[1], true } :: { any })
+			end
 		end
 	end
 )
