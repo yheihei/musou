@@ -7,6 +7,10 @@
 --   出したら teijiSareta を知らせ、HikeiNoticeController が知らせの並びに文を出して効果音を鳴らす
 -- - 段階の目標の指示（#159。Dankai.luau の表の ID）は、対象の将が最終離脱していても出す（残りの対象を示す。1 つの指示で
 --   効果音は 1 回）
+-- - 差し替えた目標の文の音の合図（#314。Dankai.KAE_MOKUHYO。兵器が手前の拠点を待つ間の「<拠点>を取り返せ！」へ替わった
+--   時にサーバーが送る）は、サーバーが Attribute（Dankai.KAE_ATTRIBUTE）に書いた文が今の目標の文と同じなら、その文で
+--   段階の目標の指示と同じに出す（知らせの並びは、残している枠と同じ文なので、枠を見せ直して音を足す）。違えば出さない
+--   （待っている間に元の目標へ戻った。Dankai.kaeTodokiOf。出さなかった回数は MokuhyoMiokuri に足す）
 -- - hikariTaisho で、今の目標のまだ済んでいない対象を返す。MokuhyoHikariController が戦場の光で（#201 の本人の依頼
 --   2026-11-27）、MinimapController がミニマップの丸い強調（対象の印に重ねる金の輪）で示し、どちらも済むまで出し続ける
 --   （輪は本人の依頼 2026-12-01、#234。前は指示を出してから 6 秒で消していた）。光と輪が同じ集合を読むので、出る時と
@@ -85,6 +89,25 @@ function MokuhyoKanri.teiji(serifuId: string): boolean
 	local text = Mokuhyo.textOf(serifuId)
 	if not taisho or not text then
 		return false
+	end
+	if serifuId == Dankai.KAE_MOKUHYO then
+		-- 差し替えた目標の文の音の合図（#314）。文は表のものでなく、サーバーが Attribute に書いた今の目標の文。対象は今の段の
+		-- 対象の先頭（ID の順。無ければ合図の ID のまま）
+		local kae = Dankai.kaeTodokiOf(
+			workspace:GetAttribute(Dankai.KAE_ATTRIBUTE),
+			workspace:GetAttribute(Dankai.MOKUHYO_ATTRIBUTE)
+		)
+		if not kae then
+			miokuri += 1
+			player:SetAttribute("MokuhyoMiokuri", miokuri)
+			return false
+		end
+		local ids = {}
+		for id in dankaiTaisho do
+			table.insert(ids, id)
+		end
+		table.sort(ids)
+		return teijiDankai(serifuId, ids[1] or taisho, kae)
 	end
 	if DANKAI_MOKUHYO[serifuId] then
 		return teijiDankai(serifuId, taisho, text)

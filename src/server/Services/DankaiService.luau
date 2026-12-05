@@ -24,6 +24,13 @@
 --   味方軍に戻ったら元の文と対象へ戻し、今の段の指示をもう 1 回送る（記録は Torikaesu・TorikaesuOwari・MokuhyoModoshi）。
 --   替えるのは Attribute だけなので、残す目標の枠・目標の行・戦場の光・ミニマップは今までの道筋で替わる。拠点の持ち主と
 --   兵器の状態は合図を待たず、段を調べる間隔ごとに見直す
+-- - 文が「<拠点の名>を取り返せ！」へ替わった時は、段の指示と同じ目標の音を 1 回鳴らす（#314 の PM判断 2026-12-05。
+--   判断は Dankai.kaeOtoOf・kaeMachiOf）。合図の文を Attribute（DankaiMokuhyoKae）に書き、段の指示と同じ
+--   Remotes.PlaySerifu で合図の ID（Dankai.KAE_MOKUHYO）を出撃メンバーへ送る（記録は MokuhyoKae）。同じ文のままの見直し・
+--   「取り返せ！」のまま名が減るだけ・「落とせ！」・窮地の「救え！」では送らない。3 段の頭の「落とせ！」も今までどおり
+--   音なし（段の指示はクライアントが今の文でないので捨てる）
+-- - 差し替えている間に段が進んで、戻ると同時に次の段の指示を送った時は、戻った時の送り直しを重ねない（#314。#300 の
+--   side 2。Dankai.modoshiOkuruOf。記録は MokuhyoModoshiKasane）
 -- - 味方の将が伏兵に囲まれている間（#339 の窮地。KyuchiService が setKyuchiProvider で渡す文と対象）、目標の文と対象の
 --   Attribute を「<将の名>を救え！」と伏兵の頭に替える（上の拠点を取りに行く指示より先。将の体力が減っていく間だけの
 --   急ぐ指示）。救えたか将が倒されたら元の文と対象へ戻し、今の段の指示をもう 1 回送る（記録は Kyuchi・KyuchiOwari・
@@ -113,6 +120,18 @@ local torikaesuIma: string? = nil
 -- 拠点を取りに行く指示から元の目標へ戻ったので、今の段の指示を送り直すのを待っているか（次の見直しで送る）
 local modoshiMachi = false
 
+-- 差し替えた目標の文の音の合図（#314）と、元の目標へ戻った後の送り直しの記録。
+-- - mae: 前の見直しで差し替えていた目標（差し替えていなければ nil）
+-- - machi: 送るのを待っている合図の文（Dankai.kaeMachiOf。次の見直しで 1 回送って nil に戻す）
+-- - okutta: 元の目標へ戻った後に、差し替えていない間にもう送った段の指示の文（送り直しを重ねない。Dankai.modoshiOkuruOf）
+-- - kaisu: この出撃で送った合図の数（窓口の DumpDankai の mokuhyoKae）
+local kae: { mae: Dankai.Kae?, machi: string?, okutta: string?, kaisu: number } = {
+	mae = nil,
+	machi = nil,
+	okutta = nil,
+	kaisu = 0,
+}
+
 function DankaiService.setTorikaesuProvider(provider: () -> { string })
 	torikaesuProvider = provider
 end
@@ -165,32 +184,37 @@ local function torikaesuOf(dan: Dankai.Dan?): { string }
 	return provider()
 end
 
--- 待たれている拠点 list を取りに行く指示の文（Heiki.torikaeseTextOf）。名前の無い拠点があれば nil（元の文のまま）
-local function torikaesuBunOf(current: Dankai.State, list: { string }): string?
+-- 待たれている拠点 list を取りに行く指示の文（Heiki.torikaeseTextOf）。名前の無い拠点があれば nil（元の文のまま）。
+-- 2 つ目の値は、文が「取り返せ！」か（その全部がこの出撃で 1 度は味方軍のものだった。false なら「落とせ！」。#314）
+local function torikaesuBunOf(current: Dankai.State, list: { string }): (string?, boolean)
 	local names: { string } = {}
 	local ubawareta = true
 	for _, id in list do
 		local name = KyotenService.nameOf(id)
 		if not name then
-			return nil
+			return nil, false
 		end
 		table.insert(names, name)
 		ubawareta = ubawareta and current.seiatsu[id] == true
 	end
-	return Heiki.torikaeseTextOf(names, ubawareta)
+	return Heiki.torikaeseTextOf(names, ubawareta), ubawareta
 end
 
 -- 今の段の ID・目標の文・対象を Attribute に書く。兵器が拠点を待っている間は、文と対象を拠点を取りに行く指示に替える（#300）。
 -- 味方の将が伏兵に囲まれている間は、文と対象を将を救う指示に替える（#339。拠点を取りに行く指示より先）。
--- 替えていた指示から元の目標へ戻った時は、今の段の指示の送り直しを予約する（modoshiMachi。送るのは torikaesuMinaosu）
+-- 替えていた指示から元の目標へ戻った時は、今の段の指示の送り直しを予約する（modoshiMachi。送るのは torikaesuMinaosu）。
+-- 「取り返せ！」へ替わった時は、目標の音の合図を予約する（kae.machi。#314。送るのは同じ torikaesuMinaosu）
 local function publish()
 	local current = state
 	local dan = if current then Dankai.imaOf(current) else nil
 	local kyuchiBun, kyuchiTaisho = kyuchiOf(dan)
 	local torikaesu = if kyuchiBun then kyuchiTaisho else torikaesuOf(dan)
 	local bun = kyuchiBun
+	local shurui: Dankai.KaeShurui = "Kyuchi"
 	if not bun and current and #torikaesu > 0 then
-		bun = torikaesuBunOf(current, torikaesu)
+		local ubawareta
+		bun, ubawareta = torikaesuBunOf(current, torikaesu)
+		shurui = if ubawareta then "Torikaese" else "Otose"
 	end
 	local mae = torikaesuIma
 	workspace:SetAttribute(IMA_ATTRIBUTE, if dan then dan.id else "")
@@ -203,9 +227,16 @@ local function publish()
 			kyuchiIma = kyuchiBun ~= nil
 			nokosu(if kyuchiIma then "Kyuchi" else "Torikaesu", taisho)
 		end
+		local ima: Dankai.Kae = { bun = bun, shurui = shurui, taisho = torikaesu }
+		kae.machi = Dankai.kaeMachiOf(kae.machi, kae.mae, ima)
+		kae.mae = ima
 		modoshiMachi = false
 		return
 	end
+	-- 元の目標へ戻った。待っている合図は送らず、遅れて順番の来る合図も鳴らさない（合図の Attribute を空にする。#314）
+	kae.machi = Dankai.kaeMachiOf(kae.machi, kae.mae, nil)
+	kae.mae = nil
+	workspace:SetAttribute(Dankai.KAE_ATTRIBUTE, "")
 	workspace:SetAttribute(MOKUHYO_ATTRIBUTE, if dan then Serifu.textOf(dan.mokuhyo) or "" else "")
 	workspace:SetAttribute(TAISHO_ATTRIBUTE, if current then Dankai.taishoText(Dankai.taishoListOf(current)) else "")
 	if mae then
@@ -213,6 +244,7 @@ local function publish()
 		nokosu(if kyuchiIma then "KyuchiOwari" else "TorikaesuOwari", mae)
 		kyuchiIma = false
 		modoshiMachi = dan ~= nil
+		kae.okutta = nil
 	end
 end
 
@@ -337,15 +369,28 @@ local function okosu(current: Dankai.State, danId: string)
 	sundaEvent:Fire(current.stageId, danId)
 end
 
--- 段 dan の目標の指示を出撃メンバーへ送る（台詞と同じ Remote。話者は味方軍の首領の ID を借りる）。送れたら true
-local function okuruMokuhyo(current: Dankai.State, dan: Dankai.Dan): boolean
+-- 段 dan の目標の指示を出撃メンバーへ送る（台詞と同じ Remote。話者は味方軍の首領の ID を借りる）。送れたら true。
+-- id を渡すと、段の指示の代わりにその目標の ID を送る（差し替えた目標の文の音の合図 Dankai.KAE_MOKUHYO。#314）
+local function okuruMokuhyo(current: Dankai.State, dan: Dankai.Dan, id: string?): boolean
 	local stage = Stages.get(current.stageId)
 	local washa = if stage and stage.shuryo.mikatagun then stage.shuryo.mikatagun else Dankai.taishoOf(dan)
-	return SerifuService.play(washa, Mokuhyo.HYOJO :: any, dan.mokuhyo, StageService.getMembers())
+	return SerifuService.play(washa, Mokuhyo.HYOJO :: any, id or dan.mokuhyo, StageService.getMembers())
+end
+
+-- 段 dan の指示を、差し替えていない間に送った。元の目標へ戻った後の送り直し（MokuhyoModoshi）を重ねないよう、文を覚える
+-- （#314。差し替えている間に送った指示は、クライアントが今の文でないので捨てる。覚えない）
+local function okuttaOboeru(dan: Dankai.Dan)
+	if not torikaesuIma then
+		kae.okutta = Serifu.textOf(dan.mokuhyo)
+	end
 end
 
 -- 目標の Attribute を書き直し、拠点を取りに行く指示から元の目標へ戻った時は、今の段の指示をもう 1 回送る（#300。
--- クライアントは残している枠と同じ文として、枠を見せ直して音を足す。Dankai.todokiOf の Oto）
+-- クライアントは残している枠と同じ文として、枠を見せ直して音を足す。Dankai.todokiOf の Oto）。戻った後に同じ指示を
+-- もう送っていれば、送り直さない（#314。差し替えている間に段が進んだ時に、同じ指示が 2 回届いていた。記録は
+-- MokuhyoModoshiKasane）。
+-- 「取り返せ！」へ替わった時は、目標の音の合図を 1 回送る（#314。合図の文を Attribute に書いてから、段の指示と同じ道で
+-- Dankai.KAE_MOKUHYO を送る。クライアントは残している枠と同じ文として、枠を見せ直して音を足す。記録は MokuhyoKae）
 local function torikaesuMinaosu()
 	-- 段階の目標の無いステージとロビーでは書き直さない（伊賀1 の今の目標の文は MokuhyoService が同じ Attribute に書く。#227）
 	local current = state
@@ -353,6 +398,20 @@ local function torikaesuMinaosu()
 		return
 	end
 	publish()
+	local kaeBun = kae.machi
+	if kaeBun then
+		kae.machi = nil
+		local kaeDan = Dankai.imaOf(current)
+		if kaeDan and StageService.getPhase() == "Battle" then
+			workspace:SetAttribute(Dankai.KAE_ATTRIBUTE, kaeBun)
+			if okuruMokuhyo(current, kaeDan, Dankai.KAE_MOKUHYO) then
+				kae.kaisu += 1
+				nokosu("MokuhyoKae", torikaesuIma or "")
+			else
+				nokosu("MokuhyoShippai", Dankai.KAE_MOKUHYO)
+			end
+		end
+	end
 	if not modoshiMachi then
 		return
 	end
@@ -362,7 +421,11 @@ local function torikaesuMinaosu()
 	end
 	local dan = Dankai.imaOf(current)
 	if dan and current.dashita[dan.id] == true then
-		nokosu(if okuruMokuhyo(current, dan) then "MokuhyoModoshi" else "MokuhyoShippai", dan.id)
+		if not Dankai.modoshiOkuruOf(kae.okutta, Serifu.textOf(dan.mokuhyo) or "") then
+			nokosu("MokuhyoModoshiKasane", dan.id)
+		else
+			nokosu(if okuruMokuhyo(current, dan) then "MokuhyoModoshi" else "MokuhyoShippai", dan.id)
+		end
 	end
 end
 
@@ -390,7 +453,12 @@ local function hyoka(kyosei: boolean?)
 		publish()
 	end
 	if tsugi then
-		nokosu(if okuruMokuhyo(current, tsugi) then "Mokuhyo" else "MokuhyoShippai", tsugi.id)
+		if okuruMokuhyo(current, tsugi) then
+			nokosu("Mokuhyo", tsugi.id)
+			okuttaOboeru(tsugi)
+		else
+			nokosu("MokuhyoShippai", tsugi.id)
+		end
 	end
 	if kekka.owari and not shirase then
 		shirase = true
@@ -456,6 +524,8 @@ local function registerDebugCommands()
 			.. "今の段で燃えている城の場所（enjo。#348。表のある区画だけ。basho は行ごとの場所で、x・y・z は区画の中心から、"
 			.. "wx・wy・wz はワールド座標、kemuriUe は煙の頂の高さ。画面に置いた数はクライアントの workspace.ShiroEnjo の"
 			.. " Attribute）・"
+			.. "「取り返せ！」へ替わった時の目標の音の合図をこの出撃で送った数（mokuhyoKae。#314。記録は MokuhyoKae。鳴った数は"
+			.. "クライアントの知らせの並びの Attribute の MokuhyoKaisu）と最後の合図の文（mokuhyoKaeBun。元の目標へ戻ると空）・"
 			.. "済んだ段と送った目標の記録・到達の段の拠点と各メンバーの距離を JSON で返す",
 		function()
 			local current = state
@@ -520,6 +590,10 @@ local function registerDebugCommands()
 				taisho = Dankai.taishoListOf(current),
 				torikaesu = torikaesuOf(dan),
 				mokuhyoIma = workspace:GetAttribute(MOKUHYO_ATTRIBUTE),
+				-- 「取り返せ！」へ替わった時の目標の音の合図（#314）。この出撃で送った数と、最後に送った合図の文（元の目標へ
+				-- 戻ると空）。鳴った数はクライアントの知らせの並びの Attribute の MokuhyoKaisu
+				mokuhyoKae = kae.kaisu,
+				mokuhyoKaeBun = workspace:GetAttribute(Dankai.KAE_ATTRIBUTE),
 				kai = kai,
 				machi = ButaiService.machiList(),
 				totatsuKyoten = kyoten,
@@ -565,6 +639,8 @@ function DankaiService.start()
 		shirase = false
 		kai += 1
 		partySize = info.partySize
+		kae.okutta = nil
+		kae.kaisu = 0
 		publish()
 	end)
 	KyotenService.seiatsu:Connect(function(kyotenId: string, gun: string)
@@ -588,7 +664,12 @@ function DankaiService.start()
 				task.defer(function()
 					if state == current and StageService.getPhase() == "Battle" and Dankai.imaOf(current) == dan then
 						publish()
-						nokosu(if okuruMokuhyo(current, dan) then "MokuhyoNaoshi" else "MokuhyoShippai", dan.id)
+						if okuruMokuhyo(current, dan) then
+							nokosu("MokuhyoNaoshi", dan.id)
+							okuttaOboeru(dan)
+						else
+							nokosu("MokuhyoShippai", dan.id)
+						end
 					end
 				end)
 			end

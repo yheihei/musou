@@ -2033,3 +2033,157 @@ test(
 		end)).toEqual({ "Iga3 の待つ部隊 TekiOen を出す段が無い" })
 	end
 )
+
+-- 差し替えた目標（#314）。兵器が手前の拠点を待つ間の文は Heiki.torikaeseTextOf と同じ形
+local function kaeOf(shurui: Dankai.KaeShurui, bun: string, taisho: { string }): Dankai.Kae
+	return { bun = bun, shurui = shurui, taisho = taisho }
+end
+
+test(
+	"目標の音は「取り返せ！」へ替わった時だけ鳴らし、同じ文の見直し・名が減るだけ・「落とせ！」・「救え！」では鳴らさない（#314）",
+	function()
+		local ote = kaeOf("Torikaese", "大手曲輪を取り返せ！", { "OteKuruwa" })
+		local futatsu = kaeOf("Torikaese", "西の竹林・東の沢を取り返せ！", { "NishiTake", "HigashiSawa" })
+		local higashi = kaeOf("Torikaese", "東の沢を取り返せ！", { "HigashiSawa" })
+		local otose = kaeOf("Otose", "西の竹林・東の沢を落とせ！", { "NishiTake", "HigashiSawa" })
+		local otoseHigashi = kaeOf("Otose", "東の沢を落とせ！", { "HigashiSawa" })
+		local kyuchi = kaeOf("Kyuchi", "令を救え！", { "FukuheiKashira" })
+		-- 段の文から「取り返せ！」へ
+		expect(Dankai.kaeOtoOf(nil, ote)).toBe(true)
+		-- 同じ文のままの見直し（段を調べる間隔ごと）
+		expect(Dankai.kaeOtoOf(ote, ote)).toBe(false)
+		expect(Dankai.kaeOtoOf(ote, kaeOf("Torikaese", ote.bun, { "OteKuruwa" }))).toBe(false)
+		-- 「取り返せ！」のまま、1 つ取り返して名が減るだけ
+		expect(Dankai.kaeOtoOf(futatsu, higashi)).toBe(false)
+		-- 「取り返せ！」のまま、もう 1 つ取られて名が増えた・別の拠点に替わった
+		expect(Dankai.kaeOtoOf(higashi, futatsu)).toBe(true)
+		expect(Dankai.kaeOtoOf(higashi, ote)).toBe(true)
+		-- 3 つを超えて「拠点を取り返せ！」のまま増えても、文が同じなら鳴らさない
+		local matome = "拠点を取り返せ！"
+		expect(
+			Dankai.kaeOtoOf(
+				kaeOf("Torikaese", matome, { "A", "B", "C" }),
+				kaeOf("Torikaese", matome, { "A", "B", "C", "D" })
+			)
+		).toBe(false)
+		-- 「落とせ！」は、替わった時も、名が減るだけの時も鳴らさない
+		expect(Dankai.kaeOtoOf(nil, otose)).toBe(false)
+		expect(Dankai.kaeOtoOf(otose, otoseHigashi)).toBe(false)
+		expect(Dankai.kaeOtoOf(ote, otose)).toBe(false)
+		-- 「落とせ！」「救え！」から「取り返せ！」へ
+		expect(Dankai.kaeOtoOf(otose, higashi)).toBe(true)
+		expect(Dankai.kaeOtoOf(kyuchi, ote)).toBe(true)
+		-- 窮地の「救え！」はこの合図で鳴らさない
+		expect(Dankai.kaeOtoOf(nil, kyuchi)).toBe(false)
+		expect(Dankai.kaeOtoOf(ote, kyuchi)).toBe(false)
+	end
+)
+
+test(
+	"合図は替わった時に 1 回だけ立ち、送るまで同じ文の見直しで消えず、元の目標へ戻ると消える（#314）",
+	function()
+		local ote = kaeOf("Torikaese", "大手曲輪を取り返せ！", { "OteKuruwa" })
+		-- サーバーの見直しをまねる。mae は前の見直しで差し替えていた目標、machi は送るのを待っている合図の文
+		local mae: Dankai.Kae? = nil
+		local machi: string? = nil
+		local okutta: { string } = {}
+		local function minaosu(ima: Dankai.Kae?, okuru: boolean)
+			machi = Dankai.kaeMachiOf(machi, mae, ima)
+			mae = ima
+			if okuru and machi then
+				table.insert(okutta, machi)
+				machi = nil
+			end
+		end
+		-- 段の文のまま
+		minaosu(nil, true)
+		expect(#okutta).toBe(0)
+		-- 段が進んだ時に替わった（Attribute を書くだけで、まだ送らない）。次の見直しで 1 回送る
+		minaosu(ote, false)
+		expect(machi).toBe(ote.bun)
+		expect(#okutta).toBe(0)
+		minaosu(ote, true)
+		expect(okutta).toEqual({ ote.bun })
+		-- 同じ文のままの見直しを続けても、もう送らない
+		for _ = 1, 20 do
+			minaosu(kaeOf("Torikaese", ote.bun, { "OteKuruwa" }), true)
+		end
+		expect(#okutta).toBe(1)
+		-- 取り返して元の目標へ戻り、また取られたら、もう 1 回
+		minaosu(nil, true)
+		expect(#okutta).toBe(1)
+		minaosu(ote, true)
+		expect(#okutta).toBe(2)
+		-- 送る前に元の目標へ戻ったら、送らない
+		minaosu(nil, true)
+		minaosu(ote, false)
+		minaosu(nil, true)
+		expect(machi).toBe(nil)
+		expect(#okutta).toBe(2)
+		-- 送る前に、鳴らさない文（名が減るだけ・「落とせ！」）へ替わったら、送らない
+		local futatsu = kaeOf("Torikaese", "西の竹林・東の沢を取り返せ！", { "NishiTake", "HigashiSawa" })
+		minaosu(futatsu, false)
+		minaosu(kaeOf("Torikaese", "東の沢を取り返せ！", { "HigashiSawa" }), true)
+		expect(#okutta).toBe(2)
+		minaosu(nil, true)
+		minaosu(futatsu, false)
+		minaosu(
+			kaeOf(
+				"Otose",
+				"西の竹林・東の沢・前線の陣を落とせ！",
+				{ "NishiTake", "HigashiSawa", "ZensenJin" }
+			),
+			true
+		)
+		expect(#okutta).toBe(2)
+		-- 3 段の流れ。「落とせ！」の名が減っていく間は 1 回も送らない
+		minaosu(nil, true)
+		minaosu(kaeOf("Otose", "西の竹林・東の沢を落とせ！", { "NishiTake", "HigashiSawa" }), true)
+		minaosu(kaeOf("Otose", "東の沢を落とせ！", { "HigashiSawa" }), true)
+		minaosu(nil, true)
+		expect(#okutta).toBe(2)
+	end
+)
+
+test(
+	"順番の来た合図は、合図の文が今の目標の文と同じ時だけ、その文で出す（#314）",
+	function()
+		local bun = "大手曲輪を取り返せ！"
+		expect(Dankai.kaeTodokiOf(bun, bun)).toBe(bun)
+		-- 待っている間に元の目標へ戻った（サーバーが合図の Attribute を空にする）・別の文へ替わった
+		expect(Dankai.kaeTodokiOf("", "衝車を守り、二の丸の拠点を 2 つ落とせ！")).toBe(nil)
+		expect(Dankai.kaeTodokiOf(bun, "衝車を守り、二の丸の拠点を 2 つ落とせ！")).toBe(nil)
+		expect(Dankai.kaeTodokiOf(bun, "")).toBe(nil)
+		expect(Dankai.kaeTodokiOf(nil, bun)).toBe(nil)
+		expect(Dankai.kaeTodokiOf("", "")).toBe(nil)
+		expect(Dankai.kaeTodokiOf(1, 1)).toBe(nil)
+		-- 合図の ID は目標の指示として順番待ちを通り、段階の目標の指示として知らせの並びへ届く（段の指示と同じ道）
+		expect(Mokuhyo.isMokuhyo(Dankai.KAE_MOKUHYO)).toBe(true)
+		expect(Dankai.taishoOfMokuhyo()[Dankai.KAE_MOKUHYO] ~= nil).toBe(true)
+		expect(type(Serifu.textOf(Dankai.KAE_MOKUHYO))).toBe("string")
+		-- どの段の指示の ID とも重ならない
+		for _, teigi in Dankai.definitions do
+			for _, dan in teigi.dan do
+				expect(dan.mokuhyo == Dankai.KAE_MOKUHYO).toBe(false)
+			end
+		end
+		-- 知らせの並びは、残している枠と同じ文なので音だけを足す。差し替えている間に届いた段の指示は今までどおり出さない
+		expect(Dankai.todokiOf(true, bun, bun)).toBe("Oto")
+		expect(Dankai.todokiOf(true, "衝車を守り、二の丸の拠点を 2 つ落とせ！", bun)).toBe("Suteru")
+		-- 合図が知らせの並びへ届くまでに文が替わっていたら出さない（一時の枠を作らない）
+		expect(Dankai.todokiOf(true, bun, "衝車を守り、二の丸の拠点を 2 つ落とせ！")).toBe("Suteru")
+	end
+)
+
+test(
+	"元の目標へ戻った後の送り直しは、戻った後に同じ指示をもう送っていれば送らない（#314。#300 の side 2）",
+	function()
+		local bun = "衝車を守り、二の丸の拠点を 2 つ落とせ！"
+		-- 普段の戻り（戻った後は、まだ何も送っていない）
+		expect(Dankai.modoshiOkuruOf(nil, bun)).toBe(true)
+		-- 差し替えている間に段が進み、戻ると同時に次の段の指示を送った
+		expect(Dankai.modoshiOkuruOf(bun, bun)).toBe(false)
+		-- 戻った後に送ったのが別の文なら送る
+		expect(Dankai.modoshiOkuruOf("奥曲輪を落とせ！", bun)).toBe(true)
+	end
+)

@@ -105,6 +105,10 @@ local definitions: { [string]: string } = {
 	DankaiIga3Okukuruwa = "奥曲輪を落とせ！",
 	DankaiIga3Ninomaru = "衝車を守り、二の丸の拠点を 2 つ落とせ！",
 	DankaiIga3Honmaru = "本丸の岩爺を撃破せよ！",
+	-- 差し替えた目標の文（兵器が手前の拠点を待つ間の「<拠点>を取り返せ！」）へ替わった時の、目標の音の合図（#314。
+	-- Dankai.KAE_MOKUHYO）。段の指示と同じ道で送るための ID で、この文は画面に出さない（クライアントが、サーバーの
+	-- Attribute に書いた今の目標の文で出す。MokuhyoKanri）
+	DankaiMokuhyoKae = "目標が替わった！",
 	-- 伊賀4 の骨組みの段階の目標（#362。Dankai.luau の Iga4 の 1〜3 段。docs/map/iga-4.md の仮の文）
 	DankaiIga4Sanmon = "山門前の陣を落とせ！",
 	DankaiIga4Sakeme = "裂け目を閉じよ！",

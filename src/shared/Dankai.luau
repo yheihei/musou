@@ -722,6 +722,15 @@ function Dankai.taishoOf(dan: Dan): string
 		or dan.id
 end
 
+-- 差し替えた目標の文（兵器が手前の拠点を待つ間の「<拠点>を取り返せ！」。#300）へ替わった時に、段の指示と同じ目標の音を
+-- 1 回鳴らす合図（#314）。サーバー（DankaiService）は、鳴らす文を workspace の Attribute（KAE_ATTRIBUTE）に書いてから、
+-- 段の指示と同じ Remotes.PlaySerifu で合図の ID（KAE_MOKUHYO。Serifu.luau の文は画面に出さない）を出撃メンバーへ送る。
+-- クライアント（MokuhyoKanri）は、順番が来た時に Attribute の文が今の目標の文と同じなら（kaeTodokiOf）、その文で目標の
+-- 指示を出す（知らせの並びは、残している枠と同じ文なので、枠を見せ直して音だけを足す。todokiOf の Oto）。
+-- 元の目標へ戻ったら、サーバーが Attribute を空にする（遅れて順番の来た合図は鳴らさない）
+Dankai.KAE_MOKUHYO = "DankaiMokuhyoKae"
+Dankai.KAE_ATTRIBUTE = "DankaiMokuhyoKae"
+
 -- 目標の指示の ID から引く対象（全ステージ）。Mokuhyo.luau が、目標の ID かの判断と文と丸い強調に使う
 function Dankai.taishoOfMokuhyo(): { [string]: string }
 	local result: { [string]: string } = {}
@@ -730,6 +739,9 @@ function Dankai.taishoOfMokuhyo(): { [string]: string }
 			result[dan.mokuhyo] = Dankai.taishoOf(dan)
 		end
 	end
+	-- 差し替えた目標の文の合図（#314。上の KAE_MOKUHYO）も、段の指示と同じ道（台詞の順番待ち → 知らせの並び → 目標の音）を
+	-- 通す。対象は決まっていない（クライアントが、今の段の対象の Attribute から引く。MokuhyoKanri）ので、ID をそのまま置く
+	result[Dankai.KAE_MOKUHYO] = Dankai.KAE_MOKUHYO
 	return result
 end
 
@@ -738,6 +750,74 @@ Dankai.IMA_ATTRIBUTE = "DankaiIma"
 Dankai.MOKUHYO_ATTRIBUTE = "DankaiMokuhyo"
 -- 今の段の、目標の指示で示す対象（taishoListOf を taishoText でつないだもの）を、サーバーが workspace に書く Attribute
 Dankai.TAISHO_ATTRIBUTE = "DankaiTaisho"
+
+-- 差し替えた目標の文の種類。Torikaese は「<拠点>を取り返せ！」、Otose は「<拠点>を落とせ！」（この出撃でまだ 1 度も
+-- 落としていない拠点が混じる。どちらも Heiki.torikaeseTextOf）、Kyuchi は窮地の「<将>を救え！」（#339）
+export type KaeShurui = "Torikaese" | "Otose" | "Kyuchi"
+
+-- 差し替えた目標。bun は文、shurui は種類、taisho は対象の ID の並び（待たれている拠点・伏兵の頭）
+export type Kae = { bun: string, shurui: KaeShurui, taisho: { string } }
+
+-- 目標の文を差し替えた時に、目標の音を鳴らすか（#314 の PM判断 2026-12-05）。mae は前の見直しで差し替えていた目標
+-- （差し替えていなければ nil = 段の文）、ima は今差し替える目標。鳴らすのは「取り返せ！」へ替わった時だけ。
+-- | 前 → 今 | 鳴らすか |
+-- |---|---|
+-- | 段の文・「落とせ！」・「救え！」→「取り返せ！」 | 鳴らす |
+-- | 同じ文のまま（段を調べる間隔ごとの見直し） | 鳴らさない |
+-- | 「取り返せ！」のまま、拠点の名が減るだけ（1 つ取り返した） | 鳴らさない |
+-- | 「取り返せ！」のまま、前に無かった拠点が加わって文が替わった（もう 1 つ取られた） | 鳴らす |
+-- | →「落とせ！」（名が減るだけの時も）・→「救え！」 | 鳴らさない（窮地は自分の知らせを持つ） |
+function Dankai.kaeOtoOf(mae: Kae?, ima: Kae): boolean
+	if ima.shurui ~= "Torikaese" then
+		return false
+	end
+	if not mae then
+		return true
+	end
+	if mae.bun == ima.bun then
+		return false
+	end
+	if mae.shurui ~= "Torikaese" then
+		return true
+	end
+	for _, id in ima.taisho do
+		if not table.find(mae.taisho, id) then
+			return true
+		end
+	end
+	return false
+end
+
+-- 送るのを待っている合図の文（#314。サーバーは目標の Attribute を書くたびに決め直し、段を調べる間隔の見直しで 1 回送って
+-- nil に戻す）。machi は今待っている文（無ければ nil）、mae・ima は kaeOtoOf と同じ（ima が nil なら差し替えていない）。
+-- 鳴らす替わり方なら今の文、待っている文と同じ文のままならそのまま、ほか（元の目標へ戻った・鳴らさない文へ替わった）は nil
+function Dankai.kaeMachiOf(machi: string?, mae: Kae?, ima: Kae?): string?
+	if not ima then
+		return nil
+	end
+	if Dankai.kaeOtoOf(mae, ima) then
+		return ima.bun
+	end
+	return if machi == ima.bun then machi else nil
+end
+
+-- 順番の来た合図（KAE_MOKUHYO）で鳴らす文（#314）。kae は合図の Attribute（KAE_ATTRIBUTE）の値、mokuhyo は今の目標の文の
+-- Attribute（MOKUHYO_ATTRIBUTE）の値。合図の文が今の目標の文と同じなら、その文。違う（待っている間に元の目標へ戻った・
+-- 別の文へ替わった）か空なら nil（鳴らさない）
+function Dankai.kaeTodokiOf(kae: unknown, mokuhyo: unknown): string?
+	if type(kae) ~= "string" or kae == "" or kae ~= mokuhyo then
+		return nil
+	end
+	return kae
+end
+
+-- 差し替えていた目標から元の目標へ戻った時の、今の段の指示の送り直し（#300 の MokuhyoModoshi）を送るか（#314。#300 の
+-- side 2）。okutta は、元の目標へ戻った後にもう送った段の指示の文（無ければ nil）、bun は送り直す段の指示の文。
+-- 同じ文が続くなら 2 回目は送らない（差し替えている間に段が進むと、戻ると同時に次の段の指示が出るので、送り直すと
+-- 同じ指示が 2 回届いていた）
+function Dankai.modoshiOkuruOf(okutta: string?, bun: string): boolean
+	return okutta ~= bun
+end
 
 -- 今の段の目標を、知らせの並びに残して出す文（#159 の PM判断 2026-11-17 22:58。知らせが消えた後も今の目標を読めるように）。
 -- attribute は workspace の MOKUHYO_ATTRIBUTE の値、active は戦闘の出撃メンバーの間か。残さないなら nil
