@@ -429,6 +429,10 @@ test(
 			expect(kari.Yaku[ren]).toBe(kari.Yaku[moto])
 			expect(Kata.kariOf(ren) ~= nil and Kata.kariOf(ren) == Kata.kariOf(moto)).toBe(true)
 			expect(Kata.kariBukiNashi(ren)).toBe(Kata.kariBukiNashi(moto))
+			-- 武器の持ち方も同じ（右手・左手に持つ武器のモデル）
+			expect(character.buki).toBe((Characters.get(moto) :: Characters.Character).buki)
+			expect(Characters.teBukiOf(ren)).toBe(Characters.teBukiOf(moto))
+			expect(Characters.hidariBukiOf(ren)).toBe(Characters.hidariBukiOf(moto))
 			for _, shuryo in { false, true } do
 				for _, ireru in { false, true } do
 					local a, b = Kata.listOf(shuryo, nil, ren, ireru), Kata.listOf(shuryo, nil, moto, ireru)
