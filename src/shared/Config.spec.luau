@@ -2590,7 +2590,23 @@ local SNAPSHOT = {
 				Honjin = 300,
 			},
 		},
-		StageTaikyu = { Iga2Shin = { Tekigun = { Kyoten = 80, Honjin = 300, ById = { Toride5 = 200 } } } },
+		StageTaikyu = {
+			Iga2Shin = { Tekigun = { Kyoten = 80, Honjin = 300, ById = { Toride5 = 200 } } },
+			Iga3 = {
+				Tekigun = {
+					Kyoten = 80,
+					Honjin = 600,
+					ById = {
+						NishiKuruwa = 160,
+						OteKuruwa = 160,
+						HigashiKuruwa = 160,
+						Ninomaru = 160,
+						NinoNishi = 160,
+						NinoHigashi = 160,
+					},
+				},
+			},
+		},
 		BanToumei = { Iga2Shin = 0.93 },
 		SeiatsuRate = 1,
 		GeninGekiha = 1,

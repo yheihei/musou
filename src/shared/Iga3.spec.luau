@@ -1563,3 +1563,31 @@ test(
 		})
 	end
 )
+
+test(
+	"城内の敵拠点の耐久は 2 倍（#323）: 外の門の内側の曲輪 3・二の丸 3 は 160、本丸は 600。城の外の 3 拠点は 80 のまま。味方軍が取れば共通の値",
+	function()
+		local Kyoten = require("./Kyoten")
+		local function jogenOf(id: string, gun: "Mikatagun" | "Tekigun"): number
+			return Kyoten.maxTaikyu(Kyoten.new(id, id == "Honmaru", gun, nil, STAGE_ID))
+		end
+		local mita = 0
+		for id in mejirushi.kyoten do
+			if id == "RengoJin" then
+				continue
+			end
+			local kitai = if id == "Honmaru" then 600 elseif SOTO[id] then 80 else 160
+			expect(jogenOf(id, "Tekigun")).toBe(kitai)
+			-- 味方軍のものになった拠点は、全ステージ共通の味方軍の上限（上書きは敵軍のものの間だけ）
+			local mikata = Config.Kyoten.Taikyu.Mikatagun
+			expect(jogenOf(id, "Mikatagun")).toBe(if id == "Honmaru" then mikata.Honjin else mikata.Kyoten)
+			mita += 1
+		end
+		expect(mita).toBe(10)
+		-- 上書きに書いた拠点 ID は、どれも配置の拠点
+		local byId = Config.Kyoten.StageTaikyu.Iga3.Tekigun.ById :: { [string]: number }
+		for id in byId do
+			expect(mejirushi.kyoten[id] ~= nil).toBe(true)
+		end
+	end
+)
