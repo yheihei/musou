@@ -623,16 +623,17 @@ test(
 )
 
 test(
-	"櫓（#245・#311）: 伊賀3 は外の門の線の内側の、搦手門と大手門の東脇の 2 つ。投石機の働きで崩れ、2 つとも崩れるまで井楼は出ない（段の番で、手前の拠点が味方軍のものでも待つ）。井楼が働くと二の丸門。伊賀1・伊賀2 に櫓は無い",
+	"櫓（#245・#311）: 伊賀3 は外の門の線の壁の上の、搦手門の東脇と大手門の西脇の 2 つ。投石機の働きで崩れ、2 つとも崩れるまで井楼は出ない（段の番で、手前の拠点が味方軍のものでも待つ）。井楼が働くと二の丸門。伊賀1・伊賀2 に櫓は無い",
 	function()
 		local ichi = {}
 		for _, yagura in Heiki.yaguraListOf("Iga3") do
 			table.insert(ichi, `{yagura.id}/{yagura.name}/{yagura.x},{yagura.z}`)
 		end
-		-- 前は図の 227,337・573,337（二の丸門の東西。-173,-169 と 173,-169）。どこからも見えなかったので動かした（#311）
+		-- 門の線（z 65）の上の、門の中心（搦手門 -240・大手門 0）から 42。前は門の線の内側の高い台（-174,48 と 56,48）で、通常の
+		-- カメラでは画の右上の HUD の下になった。その前は図の 227,337・573,337（二の丸門の東西）で、どこからも見えなかった（#311）
 		expect(ichi).toEqual({
-			"NinoYaguraNishi/搦手門の櫓/-174,48",
-			"NinoYaguraHigashi/大手門の櫓/56,48",
+			"NinoYaguraNishi/搦手門の櫓/-198,65",
+			"NinoYaguraHigashi/大手門の櫓/-42,65",
 		})
 		expect(Heiki.yaguraListOf("Iga1")).toEqual({})
 		expect(Heiki.yaguraListOf("Iga2Shin")).toEqual({})

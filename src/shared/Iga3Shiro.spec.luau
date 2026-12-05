@@ -177,7 +177,7 @@ test(
 	"同じ構成からは同じ部品が組め、数は上限の内。まとまりの中で名前が重ならず、床に埋まらず、区画の中に収まる",
 	function()
 		expect(Iga3Shiro.buhinOf(kosei)).toEqual(list)
-		expect(Iga3Shiro.VERSION).toBe("2026-12-05.2")
+		expect(Iga3Shiro.VERSION).toBe("2026-12-05.3")
 		expect(#list).toBe(1299)
 		expect(#list <= Iga3Shiro.BUHIN_MAX).toBe(true)
 		expect(Iga3Shiro.BUHIN_MAX).toBe(2000)
@@ -488,57 +488,127 @@ test(
 	end
 )
 
+local function maru(value: number): number
+	return math.floor(value * 10 + 0.5) / 10
+end
+
+-- 櫓 → 脇に立つ門と、門の中心から見た側（+1 は東、-1 は西）
+local YAGURA_MON: { [string]: { mon: string, muki: number } } = {
+	NinoYaguraNishi = { mon = "KarameteMon", muki = 1 },
+	NinoYaguraHigashi = { mon = "OteMon", muki = -1 },
+}
+
+-- 見た目の種類 mitame の、状態 jotai の模型の箱（足もとの真ん中から。x0, x1, z0, z1, 下の端, 上の端）
+local function mokeiHakoOf(mitame: string, jotai: string): (number, number, number, number, number, number)
+	local katachi = OkimonoMitame.katachiOf(mitame, jotai) :: OkimonoMitame.Katachi
+	local x0, x1, z0, z1, y0, y1 = math.huge, -math.huge, math.huge, -math.huge, math.huge, -math.huge
+	for _, buhin in katachi.buhin do
+		local a, b, c, d = Iga3Shiro.hakoOf(buhin)
+		local lo, hi = Iga3Shiro.takasaOf(buhin)
+		x0, x1, z0, z1 = math.min(x0, a), math.max(x1, b), math.min(z0, c), math.max(z1, d)
+		y0, y1 = math.min(y0, lo), math.max(y1, hi)
+	end
+	return x0, x1, z0, z1, y0, y1
+end
+
+-- まとまり group の部品のうち、名前が prefix で始まるものの箱（x0, x1, z0, z1, 下の端, 上の端）
+local function groupHakoOf(group: string, prefix: string): (number, number, number, number, number, number)
+	local x0, x1, z0, z1, y0, y1 = math.huge, -math.huge, math.huge, -math.huge, math.huge, -math.huge
+	for _, buhin in list do
+		if buhin.group == group and hajimari(buhin.name, prefix) then
+			local a, b, c, d = Iga3Shiro.hakoOf(buhin)
+			x0, x1, z0, z1 = math.min(x0, a), math.max(x1, b), math.min(z0, c), math.max(z1, d)
+			y0, y1 = math.min(y0, shita(buhin)), math.max(y1, ue(buhin))
+		end
+	end
+	return x0, x1, z0, z1, y0, y1
+end
+
 test(
-	"櫓 2 つ（サーバーが置く。高い石垣の台の一辺 17。搦手門と大手門の東脇の、外の門の線の内側）に、城の部品は食い込まない。通れる範囲の外で、小物と松は瓦礫の広がりの外（#282・#311）",
+	"櫓 2 つ（サーバーが置く）は、外の門の線の壁の上に台なしで載る。搦手門の東脇と大手門の西脇の、櫓門の屋根の端のすぐ外（門の中心から 42。30 以内は櫓門の体の中）。屋根は櫓門の屋根の棟より低い。通れる範囲の外で、小物と松は瓦礫の広がりの外（#311）",
 	function()
 		local yagura = Heiki.yaguraListOf(STAGE)
 		expect(#yagura).toBe(2)
-		local han = OkimonoMitame.YAGURA_DAI_HABA / 2
 		local sen = Mon.senOf(mejirushi.mon :: any)
 		local soto = sen[#sen].z
+		local mon: { [string]: Haichi.MonIchi } = {}
+		for _, item in mejirushi.mon :: { Haichi.MonIchi } do
+			mon[item.id] = item
+		end
 		for _, item in yagura do
-			-- 台の体（立っている姿の足もと）
-			local kakaru: { [string]: boolean } = {}
-			local chikai = math.huge
+			expect(item.mitame).toBe("Kabeyagura")
+			local x0, x1, z0, z1, y0, y1 = mokeiHakoOf(item.mitame, "Tatsu")
+			-- 足もとは 10.1 四方で、壁の化粧の屋根の幅（壁の厚み + 6.4 = 10.4）に収まる
+			local han = math.max(-x0, x1, -z0, z1)
+			expect(han > 5 and han <= (Iga3Shiro.KABE_ATSUSA + 6.4) / 2).toBe(true)
+			-- 壁の線の上
+			expect(item.z).toBe(soto)
+			local waki = YAGURA_MON[item.id]
+			local m = mon[waki.mon]
+			expect(m.z).toBe(soto)
+			-- 門の中心から 42。櫓門の体（漆喰の体）は口の真ん中から 30 まであり、屋根の端（鬼瓦）は 36.2 まで。30 以内には置けない
+			local dx = (item.x - m.x) * waki.muki
+			expect(dx).toBe(42)
+			local group = `Yaguramon{m.id}`
+			local tx0, tx1 = groupHakoOf(group, "Yagura")
+			expect({ maru(tx0 - m.x), maru(tx1 - m.x) }).toEqual({ -30, 30 })
+			local gx0, gx1 = groupHakoOf(group, "")
+			local yaneHan = math.max(m.x - gx0, gx1 - m.x)
+			expect(maru(yaneHan)).toBe(36.2)
+			-- 櫓門の屋根の端とのすき間は 0.5〜1.5（食い込まず、離れすぎない）
+			local sukima = dx - han - yaneHan
+			expect(sukima > 0.5 and sukima < 1.5).toBe(true)
+			-- 足もとの下に、その門の壁の漆喰が端から端まであり、漆喰の上の端から積む（台なし）
+			local kabe = false
+			for _, buhin in list do
+				if buhin.group == `Kabe{m.id}` and hajimari(buhin.name, "Shikkui") then
+					local a, b = Iga3Shiro.hakoOf(buhin)
+					if a <= item.x - han and b >= item.x + han then
+						kabe = true
+						expect(maru(ue(buhin))).toBe(OkimonoMitame.KABEYAGURA_NORI)
+					end
+				end
+			end
+			expect(kabe).toBe(true)
+			expect(maru(y0)).toBe(OkimonoMitame.KABEYAGURA_NORI)
+			-- 屋根は櫓門の屋根の棟（44.7）より低く、壁の屋根（26.6）より 15 以上高い
+			local _, _, _, _, _, mune = groupHakoOf(group, "YaneA")
+			expect(maru(mune)).toBe(44.7)
+			local _, _, _, _, _, kabeUe = groupHakoOf(`Kabe{m.id}`, "YaneA")
+			expect(maru(kabeUe)).toBe(26.6)
+			expect(y1 < mune and y1 > kabeUe + 15).toBe(true)
+			-- 石垣の根の 2 段（合わせて高さ 5.3）が壁の屋根を包む
+			local katachi = OkimonoMitame.katachiOf(item.mitame, "Tatsu") :: OkimonoMitame.Katachi
+			local _, neUe = Iga3Shiro.takasaOf(katachi.buhin[2])
+			expect({ katachi.buhin[1].name, katachi.buhin[2].name }).toEqual({ "Ishigaki", "Ishigaki2" })
+			expect(neUe > kabeUe).toBe(true)
+			local sakeru = Iga3Shiro.sakeruOf(item.mitame, Iga3Shiro.SAKERU_YAGURA)
 			for _, buhin in list do
 				if hiratai(buhin) then
 					continue
 				end
+				-- 足もとにかかる城の部品は、その門の壁だけ（櫓門・隅櫓・松は食い込まない）
 				if kasanaru(buhin, item.x - han, item.x + han, item.z - han, item.z + han) then
-					kakaru[buhin.group] = true
-				end
-				-- 台の周り 1 より近い部品も無い（壁の屋根・櫓門の屋根とすき間がある）
-				if kasanaru(buhin, item.x - han - 1, item.x + han + 1, item.z - han - 1, item.z + han + 1) then
-					chikai = 0
+					expect(buhin.group).toBe(`Kabe{m.id}`)
 				end
 				-- 小物と松は、瓦礫の広がり（模型の広がり）の外
 				local shurui = shuruiOf(buhin)
 				if shurui == "Komono" or shurui == "Ki" then
-					local sakeru = Iga3Shiro.sakeruOf(item.mitame, Iga3Shiro.SAKERU_YAGURA)
 					expect(kasanaru(buhin, item.x - sakeru, item.x + sakeru, item.z - sakeru, item.z + sakeru)).toBe(
 						false
 					)
 				end
 			end
-			expect(kakaru).toEqual({})
-			expect(chikai).toBe(math.huge)
-			-- 外の門の線（いちばん南の線）のすぐ内側（北）で、線の壁の厚みの外
-			expect(item.z < soto - Iga3Shiro.KABE_ATSUSA / 2 - han).toBe(true)
-			expect(soto - item.z < 20).toBe(true)
-			-- 通れる範囲（拠点・道・足場）の外。台の四隅と辺の真ん中のどこも入らない
+			-- 通れる範囲（拠点・道・足場）の外。足もとの四隅と辺の真ん中のどこも入らない
 			for _, ten in
 				{ { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 }, { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 }, { 0, 0 } }
 			do
 				expect(MichiShoheki.contains(hani, item.x + ten[1] * han, item.z + ten[2] * han, -2)).toBe(false)
 			end
 		end
-		expect(Iga3Shiro.sakeruOf("Sumiyagura", Iga3Shiro.SAKERU_YAGURA)).toBe(13)
+		expect(Iga3Shiro.sakeruOf("Kabeyagura", Iga3Shiro.SAKERU_YAGURA)).toBe(8)
 	end
 )
-
-local function maru(value: number): number
-	return math.floor(value * 10 + 0.5) / 10
-end
 
 test(
 	"郭の南北の壁は、地図の郭の東西の端（本丸 x ±90・二の丸 x ±210・三の丸 x ±310）を自分の門の線から北へ走り、二の丸の北の壁（z -455）が東西に閉じる。断面は門の壁の化粧と同じで、端は突き当たる壁か天守の台の中に隠れる（#283）",
@@ -694,7 +764,7 @@ test(
 )
 
 test(
-	"松は高さ 28 以上で、天守・城壁・櫓門・隅櫓・堀と、サーバーが置く櫓（台の一辺 17）に重ならない（#283・#311）",
+	"松は高さ 28 以上で、天守・城壁・櫓門・隅櫓・堀と、サーバーが置く櫓（壁の上。模型の広がり）に重ならない（#283・#311）",
 	function()
 		local yagura = Heiki.yaguraListOf(STAGE)
 		local takasa: { [string]: number } = {}
@@ -713,8 +783,8 @@ test(
 					error(`{matsu.group}/{matsu.name} が {buhin.group}/{buhin.name} に重なる`)
 				end
 			end
-			local han = OkimonoMitame.YAGURA_DAI_HABA / 2
 			for _, item in yagura do
+				local han = OkimonoMitame.hankeiOf(item.mitame)
 				expect(x0 < item.x + han and x1 > item.x - han and z0 < item.z + han and z1 > item.z - han).toBe(false)
 			end
 		end
@@ -980,72 +1050,296 @@ test(
 	end
 )
 
+-- 通常のカメラ（Roblox 標準のカメラ。操作キャラの後ろ・北向き）で、画面の中の位置を計算する（#311 の PM判断 2026-12-05 17:15
+-- 「置く前に、立っている櫓と投石機が 1 画面に入り、左上の拠点の札と右上のミニマップに隠れないことを数で確かめる」）。
+-- - 表示域は 1179 × 819（Studio の端末の模擬 ipad_10th_generation。画 docs/shots/311/2026-12-05-tosekiki-take-chushin.jpg を
+--   撮った環境。画は 983 × 683 に縮めてある）。縦の画角は Config の CameraView 節の FallbackFov（70 度。Roblox の既定）
+-- - カメラは、注視点（操作キャラの位置の高さ CHUSHI_TAKASA）から後ろへ ZOOM、俯角 fukaku 度。俯角は、出現した時の
+--   SpawnPitch（15 度）と、上の画に合う 13 度の両方で見る
+-- - HUD の領域は、上の画から測った四角（表示域のピクセル。x0, x1, y0, y1）。拠点の札は拠点の中にいる間だけ出る
+local GAMEN_W, GAMEN_H = 1179, 819
+local CHUSHI_TAKASA = 7
+local ZOOM = 12.5
+local FUKAKU = { 13, Config.CameraView.SpawnPitch }
+local HUD = {
+	-- 左上の拠点の札（「西の竹林 味方軍 耐久 56/60」）
+	Fuda = { 309, 510, 138, 191 },
+	-- 右上のミニマップ
+	Minimap = { 953, 1156, 141, 342 },
+	-- 上の真ん中の戦況の帯（総兵力・時間・士気）と、その下の目標の文
+	Senkyo = { 318, 864, 6, 98 },
+	-- 右上の撃破の数の帯（左へ薄れる。数字と札は x 1068 から右）
+	Gekiha = { 870, 1160, 6, 100 },
+}
+local GEKIHA_KOI = 1068
+
+type Kamera = { x: number, y: number, z: number, sin: number, cos: number }
+
+-- 操作キャラが (px, pz) に立って北を向いている時の、通常のカメラ
+local function kameraOf(px: number, pz: number, fukaku: number): Kamera
+	local kaku = math.rad(fukaku)
+	return {
+		x = px,
+		y = CHUSHI_TAKASA + ZOOM * math.sin(kaku),
+		z = pz + ZOOM * math.cos(kaku),
+		sin = math.sin(kaku),
+		cos = math.cos(kaku),
+	}
+end
+
+-- 点 (x, y, z) の画面の中の位置（ピクセル。左上が 0, 0）と、カメラの向きに沿った奥行き
+local function gamenOf(k: Kamera, x: number, y: number, z: number): (number, number, number)
+	local f = GAMEN_H / 2 / math.tan(math.rad(Config.CameraView.FallbackFov / 2))
+	local dx, dy, dz = x - k.x, y - k.y, z - k.z
+	local oku = -dy * k.sin - dz * k.cos
+	local ue0 = dy * k.cos - dz * k.sin
+	return GAMEN_W / 2 + f * dx / oku, GAMEN_H / 2 - f * ue0 / oku, oku
+end
+
+-- 箱（x0, x1, y0, y1, z0, z1）の 8 つの角を包む、画面の中の四角（x0, x1, y0, y1）
+local function gamenHakoOf(
+	k: Kamera,
+	x0: number,
+	x1: number,
+	y0: number,
+	y1: number,
+	z0: number,
+	z1: number
+): { number }
+	local sx0, sx1, sy0, sy1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, x in { x0, x1 } do
+		for _, y in { y0, y1 } do
+			for _, z in { z0, z1 } do
+				local sx, sy, oku = gamenOf(k, x, y, z)
+				expect(oku > 1).toBe(true)
+				sx0, sx1, sy0, sy1 = math.min(sx0, sx), math.max(sx1, sx), math.min(sy0, sy), math.max(sy1, sy)
+			end
+		end
+	end
+	return { sx0, sx1, sy0, sy1 }
+end
+
+-- 2 つの四角（x0, x1, y0, y1）の重なりの面積
+local function kasanariOf(a: { number }, b: { number }): number
+	local w = math.min(a[2], b[2]) - math.max(a[1], b[1])
+	local h = math.min(a[4], b[4]) - math.max(a[3], b[3])
+	return if w > 0 and h > 0 then w * h else 0
+end
+
+local function menseki(a: { number }): number
+	return (a[2] - a[1]) * (a[4] - a[3])
+end
+
+local function gamenNoNaka(a: { number }): boolean
+	return a[1] >= 0 and a[2] <= GAMEN_W and a[3] >= 0 and a[4] <= GAMEN_H
+end
+
 test(
-	"櫓は、3 段で兵器を守る所（搦手門の櫓は投石機のそば、大手門の櫓は衝車のそば。護衛の隊が止まる所と兵器の場所）から、目の高さ 5 で、二階の真ん中から上（屋根と上の階）が道の障壁の壁と門の線の壁の上に見える。崩れた後は見えなくなる（#311）",
+	"通常のカメラ（北向き。表示域 1179 × 819・俯角 13 度と 15 度）で、西の竹林の拠点の中心から、立っている搦手門の櫓と投石機が 1 画面に入り、左上の拠点の札と右上のミニマップにかからない。西脇に置くと拠点の札の下になる（#311）",
 	function()
-		local ME = 5
 		local saegiri = saegiriOf()
-		local tatsu = OkimonoMitame.katachiOf("Sumiyagura", "Tatsu") :: OkimonoMitame.Katachi
-		local kuzureta = OkimonoMitame.katachiOf("Sumiyagura", "Kuzureta") :: OkimonoMitame.Katachi
-		local nikai: OkimonoMitame.Buhin? = nil
-		local ue0, zangai = 0, 0
-		for _, buhin in tatsu.buhin do
-			local _, top = Iga3Shiro.takasaOf(buhin)
-			ue0 = math.max(ue0, top)
-			if buhin.name == "Nikai" then
-				nikai = buhin
-			end
+		local take = mejirushi.kyoten.NishiTake
+		local tosekiki = Heiki.get(STAGE, "Tosekiki") :: Heiki.Teigi
+		local yagura = Heiki.yaguraListOf(STAGE)[1]
+		expect(yagura.id).toBe("NinoYaguraNishi")
+		local mon = (mejirushi.mon :: { Haichi.MonIchi })[1]
+		expect(mon.id).toBe("KarameteMon")
+		local x0, x1, z0, z1, _, y1 = mokeiHakoOf(yagura.mitame, "Tatsu")
+		local _, _, _, _, _, kabeUe = groupHakoOf(`Kabe{mon.id}`, "Yane")
+		-- 計算の当て方: 俯角 13 度で、画（983 × 683 に縮めてある）の扉の上の両端 (490, 171)・(655, 171)、扉の下 y 272、櫓門の棟
+		-- y 75 と 8 ピクセル以内で合う
+		local shuku = GAMEN_W / 983
+		local k13 = kameraOf(take.x, take.z, 13)
+		local lx, ly = gamenOf(k13, mon.x - mon.haba / 2, Iga3Shiro.KABE_TAKASA, mon.z)
+		local rx, ry = gamenOf(k13, mon.x + mon.haba / 2, Iga3Shiro.KABE_TAKASA, mon.z)
+		local _, shitaY = gamenOf(k13, mon.x, 0, mon.z)
+		local _, muneY = gamenOf(k13, mon.x, 44.7, mon.z)
+		for _, pair in
+			{
+				{ lx, 490 * shuku },
+				{ ly, 171 * shuku },
+				{ rx, 655 * shuku },
+				{ ry, 171 * shuku },
+				{ shitaY, 272 * shuku },
+				{ muneY, 75 * shuku },
+			}
+		do
+			expect(math.abs(pair[1] - pair[2]) < 8).toBe(true)
 		end
-		for _, buhin in kuzureta.buhin do
-			local _, top = Iga3Shiro.takasaOf(buhin)
-			zangai = math.max(zangai, top)
-		end
-		local nikaiShita, nikaiUe = Iga3Shiro.takasaOf(nikai :: OkimonoMitame.Buhin)
-		expect(nikaiShita > 47 and nikaiShita < 49).toBe(true)
-		expect(ue0 > 70).toBe(true)
-		-- 二階の真ん中（高さ約 52）。カメラは体の後ろの高い所にあるので、実際はこれより下（一階）まで写る
-		local kara = (nikaiShita + nikaiUe) / 2
-		-- 櫓 → 見る兵器
-		local miru = { NinoYaguraNishi = "Tosekiki", NinoYaguraHigashi = "Shosha" }
-		local mita = 0
-		for _, yagura in Heiki.yaguraListOf(STAGE) do
-			local heiki = Heiki.get(STAGE, miru[yagura.id]) :: Heiki.Teigi
-			local gx, gz = goeiIchiOf(heiki.id)
-			mita += 1
-			for _, m in { { gx, gz }, { heiki.x, heiki.z } } do
-				-- 櫓の真ん中の柱で、見えるいちばん低い高さ
-				local hikui = math.huge
-				local y = 0.5
-				while y < ue0 do
-					if not saegiru(saegiri, m[1], ME, m[2], yagura.x, y, yagura.z) then
-						hikui = y
-						break
+		local han = OkimonoMitame.hankeiOf(tosekiki.mitame)
+		local _, _, _, _, _, tosekikiUe = mokeiHakoOf(tosekiki.mitame, "Mamoru")
+		local kiroku: { any } = {}
+		for _, fukaku in FUKAKU do
+			local k = kameraOf(take.x, take.z, fukaku)
+			-- 櫓の、壁の屋根より上の体（壁の上に見える分）
+			local hako = gamenHakoOf(k, yagura.x + x0, yagura.x + x1, kabeUe, y1, yagura.z + z0, yagura.z + z1)
+			expect(gamenNoNaka(hako)).toBe(true)
+			expect(kasanariOf(hako, HUD.Fuda)).toBe(0)
+			expect(kasanariOf(hako, HUD.Minimap)).toBe(0)
+			-- 上の端（屋根）は、撃破の数の帯の左へ薄れた所と戦況の帯の右の端に少しかかる（俯角 15 度で櫓の 1/4。数字と札の
+			-- ある x 1068 から右にはかからない）
+			local obi = kasanariOf(hako, HUD.Gekiha) + kasanariOf(hako, HUD.Senkyo)
+			expect(obi < menseki(hako) * 0.3).toBe(true)
+			expect(hako[2] < GEKIHA_KOI).toBe(true)
+			-- 手前の柵・岩壁・櫓門の軒の上に、一階の途中（高さ 31）から上が見える（真ん中と東西 4 の柱）
+			for _, zure in { -4, 0, 4 } do
+				local y = 31
+				while y < y1 do
+					if saegiru(saegiri, k.x, k.y, k.z, yagura.x + zure, y, yagura.z + z1) then
+						error(`俯角 {fukaku} 度で、搦手門の櫓の高さ {y}（ずれ {zure}）が見えない`)
 					end
-					y += 1
-				end
-				-- 二階の真ん中から上が、柱の全部見える（二階の上半分・三階・屋根）
-				if hikui > kara then
-					error(`({m[1]}, {m[2]}) から櫓 {yagura.id} は高さ {hikui} より上しか見えない`)
-				end
-				y = kara
-				while y < ue0 do
-					expect(saegiru(saegiri, m[1], ME, m[2], yagura.x, y, yagura.z)).toBe(false)
-					y += 1
-				end
-				-- 崩れた後の残骸（台と石垣の根と瓦礫）は、同じ所から見えない（櫓が無くなったと分かる）
-				expect(zangai < hikui).toBe(true)
-			end
-		end
-		expect(mita).toBe(2)
-		-- 前の場所（二の丸門の東西 ±173, -169）は、同じ所から、高さ 120 でも見えなかった（見えるのは 131 から上）
-		for _, id in { "Tosekiki", "Shosha" } do
-			local gx, gz = goeiIchiOf(id)
-			for _, x in { -173, 173 } do
-				for _, takasa in { ue0, 100, 120 } do
-					expect(saegiru(saegiri, gx, ME, gz, x, takasa, -169)).toBe(true)
+					y += 0.5
 				end
 			end
+			-- 投石機（広がりの箱）は同じ画面の中で、HUD のどれにもかからない
+			local heiki =
+				gamenHakoOf(k, tosekiki.x - han, tosekiki.x + han, 0, tosekikiUe, tosekiki.z - han, tosekiki.z + han)
+			expect(gamenNoNaka(heiki)).toBe(true)
+			for _, hud in HUD do
+				expect(kasanariOf(heiki, hud)).toBe(0)
+			end
+			-- 門の西脇（同じ距離）に置くと、拠点の札が櫓の 3 割以上を隠す
+			local nishi = mon.x - (yagura.x - mon.x)
+			local hakoNishi = gamenHakoOf(k, nishi + x0, nishi + x1, kabeUe, y1, yagura.z + z0, yagura.z + z1)
+			expect(kasanariOf(hakoNishi, HUD.Fuda) > menseki(hakoNishi) * 0.3).toBe(true)
+			table.insert(kiroku, {
+				fukaku,
+				math.floor(hako[1] + 0.5),
+				math.floor(hako[2] + 0.5),
+				math.floor(hako[3] + 0.5),
+				math.floor(hako[4] + 0.5),
+				math.floor(heiki[1] + 0.5),
+				math.floor(heiki[2] + 0.5),
+				math.floor(heiki[3] + 0.5),
+				math.floor(heiki[4] + 0.5),
+			})
 		end
+		-- 俯角・櫓の四角（x0, x1, y0, y1）・投石機の四角。ミニマップの左の端は x 953
+		expect(kiroku).toEqual({
+			{ 13, 856, 941, 98, 191, 610, 838, 276, 359 },
+			{ 15, 860, 948, 74, 170, 610, 840, 257, 342 },
+		})
+		-- 崩れた後の残骸（石垣の根・瓦礫・傾いた屋根）は、壁の屋根の棟（27.1）の上に 3 ほど出るだけ
+		local _, _, _, _, _, zangai = mokeiHakoOf(yagura.mitame, "Kuzureta")
+		expect(zangai < 30 and zangai < y1 - 12).toBe(true)
+	end
+)
+
+test(
+	"大手門の櫓は、衝車を護衛する隊が止まる所から、通常のカメラ（北向き）で二階と三階（高さ 33〜39）が岩壁の上・画の上の端の下に見え、ミニマップと撃破の数にかからない。屋根は画の上の端で切れ、12 南へ下がると全部入る。東脇に置くと撃破の数の帯が半分を隠す（#311）",
+	function()
+		local saegiri = saegiriOf()
+		local yagura = Heiki.yaguraListOf(STAGE)[2]
+		expect(yagura.id).toBe("NinoYaguraHigashi")
+		local mon = (mejirushi.mon :: { Haichi.MonIchi })[2]
+		expect(mon.id).toBe("OteMon")
+		local x0, x1, z0, z1, _, y1 = mokeiHakoOf(yagura.mitame, "Tatsu")
+		local _, _, _, _, _, kabeUe = groupHakoOf(`Kabe{mon.id}`, "Yane")
+		local gx, gz = goeiIchiOf("Shosha")
+		expect({ gx, gz }).toEqual({ 0, 137 })
+		-- 衝車のそばは前線の陣の範囲の外（拠点の札は出ない）
+		local zensen = mejirushi.kyoten.ZensenJin
+		expect(gz < zensen.z - zensen.sizeZ / 2).toBe(true)
+		local kiroku: { any } = {}
+		for _, fukaku in FUKAKU do
+			local k = kameraOf(gx, gz, fukaku)
+			local hako = gamenHakoOf(k, yagura.x + x0, yagura.x + x1, kabeUe, y1, yagura.z + z0, yagura.z + z1)
+			-- 左右と下は画面の中。上は画の上の端で切れる
+			expect(hako[1] >= 0 and hako[2] <= GAMEN_W and hako[4] <= GAMEN_H).toBe(true)
+			expect(hako[3] < 0).toBe(true)
+			expect(kasanariOf(hako, HUD.Minimap)).toBe(0)
+			expect(kasanariOf(hako, HUD.Gekiha)).toBe(0)
+			-- 戦況の帯の左の端に少しかかる
+			expect(kasanariOf(hako, HUD.Senkyo) < menseki(hako) * 0.06).toBe(true)
+			-- 見えるいちばん低い高さ（道の岩壁の上）と、画の上の端で切れる高さ（櫓の真ん中の柱）
+			local hikui, kireru = math.huge, math.huge
+			local y = kabeUe
+			while y < y1 do
+				if hikui == math.huge and not saegiru(saegiri, k.x, k.y, k.z, yagura.x, y, yagura.z + z1) then
+					hikui = y
+				end
+				local _, sy = gamenOf(k, yagura.x, y, yagura.z + z1)
+				if kireru == math.huge and sy < 0 then
+					kireru = y
+				end
+				y += 0.5
+			end
+			expect(hikui <= 33).toBe(true)
+			expect(kireru >= 39).toBe(true)
+			y = 33
+			while y < 39 do
+				expect(saegiru(saegiri, k.x, k.y, k.z, yagura.x, y, yagura.z + z1)).toBe(false)
+				y += 0.5
+			end
+			-- 12 南へ下がる（衝車から 24 南）と、屋根まで画面に入る
+			local ushiro = kameraOf(gx, gz + 12, fukaku)
+			expect(
+				gamenNoNaka(gamenHakoOf(ushiro, yagura.x + x0, yagura.x + x1, kabeUe, y1, yagura.z + z0, yagura.z + z1))
+			).toBe(true)
+			-- 門の東脇（同じ距離）に置くと、撃破の数の帯が櫓の 4 割以上を隠す
+			local higashi = mon.x - (yagura.x - mon.x)
+			local hakoHigashi = gamenHakoOf(k, higashi + x0, higashi + x1, kabeUe, y1, yagura.z + z0, yagura.z + z1)
+			expect(kasanariOf(hakoHigashi, HUD.Gekiha) > menseki(hakoHigashi) * 0.4).toBe(true)
+			table.insert(kiroku, {
+				fukaku,
+				math.floor(hako[1] + 0.5),
+				math.floor(hako[2] + 0.5),
+				math.floor(hako[3] + 0.5),
+				math.floor(hako[4] + 0.5),
+				math.floor(hikui * 10) / 10,
+				math.floor(kireru * 10) / 10,
+			})
+		end
+		-- 俯角・櫓の四角（x0, x1, y0, y1）・見えるいちばん低い高さ・画の上の端で切れる高さ
+		expect(kiroku).toEqual({
+			{ 13, 195, 329, -7, 149, 32.6, 42.1 },
+			{ 15, 185, 325, -35, 127, 32.1, 39.1 },
+		})
+	end
+)
+
+test(
+	"投石機の石の弧の頂点は、どちらの櫓へ飛ぶ石も櫓門の屋根の棟（44.7）より低い。搦手門の櫓へ飛ぶ石は、西の竹林の拠点の中心からの通常のカメラで、出てから着くまで画面の中で、拠点の札とミニマップにかからない（#311）",
+	function()
+		local take = mejirushi.kyoten.NishiTake
+		local tosekiki = Heiki.get(STAGE, "Tosekiki") :: Heiki.Teigi
+		local nerai: { OkimonoMitame.Ten } = {}
+		for _, item in Heiki.yaguraListOf(STAGE) do
+			table.insert(nerai, { x = item.x, z = item.z })
+		end
+		local _, _, _, _, _, mune = groupHakoOf("YaguramonKarameteMon", "YaneA")
+		local yaw = math.rad(OkimonoMitame.neraiMukiOf(tosekiki.x, tosekiki.z, nerai))
+		local teigi = OkimonoMitame.get(tosekiki.mitame) :: OkimonoMitame.Teigi
+		local tobu = (teigi.ichido :: OkimonoMitame.Ichido).tobu :: OkimonoMitame.Tobu
+		local ugoki = OkimonoMitame.ugokiOf(tosekiki.mitame)
+		expect(tobu.sakiTakasa).toBe(OkimonoMitame.KABEYAGURA_MATO)
+		expect(tobu.kazu).toBe(#nerai)
+		local itadaki: { number } = {}
+		for bango, ten in nerai do
+			-- 出る所（模型の局所を、模型の向きで回す。描き手 OkimonoEgakuController と同じ）
+			local kx, ky, kz = OkimonoMitame.tobuKaraOf(tobu, bango)
+			local wx = tosekiki.x + kx * math.cos(yaw) + kz * math.sin(yaw)
+			local wz = tosekiki.z - kx * math.sin(yaw) + kz * math.cos(yaw)
+			local top = 0
+			for i = 0, 100 do
+				local x, y, z =
+					OkimonoMitame.tobuIchiOf(i / 100, ugoki.TobuTakasa, wx, ky, wz, ten.x, tobu.sakiTakasa, ten.z)
+				top = math.max(top, y)
+				if bango == 1 then
+					for _, fukaku in FUKAKU do
+						local sx, sy = gamenOf(kameraOf(take.x, take.z, fukaku), x, y, z)
+						expect(sx > 0 and sx < GAMEN_W and sy > 0 and sy < GAMEN_H).toBe(true)
+						for _, hud in { HUD.Fuda, HUD.Minimap } do
+							expect(sx > hud[1] and sx < hud[2] and sy > hud[3] and sy < hud[4]).toBe(false)
+						end
+					end
+				end
+			end
+			expect(top < mune and top > mune - 3).toBe(true)
+			table.insert(itadaki, maru(top))
+		end
+		expect(maru(mune)).toBe(44.7)
+		expect(itadaki).toEqual({ 43.7, 43.7 })
 	end
 )
 

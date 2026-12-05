@@ -594,45 +594,68 @@ end
 -- 櫓と罠の置物（#304）
 --------------------------------------------------------------------------------------------------------------------
 
--- 櫓。城の隅櫓（Iga2ShinShiro の sumiyagura。伊賀3 の城 Iga3Shiro.luau の隅櫓と同じ組み立て）を、水平だけ 0.65 倍に縮め
--- （足もと 15.6 × 15.6・高さ約 45.5）、二段の高い石垣の台（一辺 17・高さ YAGURA_DAI 26。上の端は約 71）に載せる（#311。櫓の表の場所は、外の門の
--- 線の壁の内側。道の障壁の壁と門の線の壁の上に、屋根と上の階が見える高さにする。前は足もと 12 × 12・高さ約 34 で地面に
--- 立ち、二の丸の線にあってどこからも見えなかった。Heiki.luau）。隅櫓の部品は yaw だけ（90 度刻み）なので、水平と縦を別の
--- 倍率で縮めても形が崩れない（検査が確かめる）
+-- 櫓。城の隅櫓（Iga2ShinShiro の sumiyagura。伊賀3 の城 Iga3Shiro.luau の隅櫓と同じ組み立て）を縮めて使う。隅櫓の部品は yaw だけ
+-- （90 度刻み）なので、水平と縦を別の倍率で縮めても形が崩れない（検査が確かめる）。形は 2 つ
+-- - Sumiyagura: 地面に立つ。水平だけ 0.65 倍（足もと 15.6 × 15.6・高さ約 45.5）にして、二段の高い石垣の台（一辺 17・高さ
+--   YAGURA_DAI 26。上の端は約 71）に載せる（#311 の 1 回目。外の門の線の内側に置き、壁の上に屋根と上の階を出した。通常のカメラ
+--   では画の上の端と右上の HUD の下になったので、伊賀3 の櫓の表は Kabeyagura に替えた。形は残す）
+-- - Kabeyagura: 台なしで、門の線の壁の上に載る（#311 の PM判断 2026-12-05 17:15「門のすぐ脇の壁の上、台なし。屋根が門の屋根より
+--   低い」）。水平 0.42 倍（足もと 10.1 × 10.1。壁の化粧の屋根の幅 10.4 に収まる）・縦 0.44 倍（高さ約 20）にして、壁の漆喰の
+--   上の端（KABEYAGURA_NORI 22.6。壁の瓦の屋根はここから 26.6 まで）から積む。石垣の根（高さ 5.3）が壁の屋根を包み、上の端は
+--   約 42.6（櫓門の屋根の棟 44.7 より低い）。櫓の表の場所は壁の線の上（Heiki.luau）
 OkimonoMitame.YAGURA_YOKO = 0.65
 OkimonoMitame.YAGURA_TATE = 1
 OkimonoMitame.YAGURA_DAI = 26
 OkimonoMitame.YAGURA_DAI_HABA = 17
-local function sumiyagura(k: Kumi, sugata: string): { [string]: Fushi }
+OkimonoMitame.KABEYAGURA_YOKO = 0.42
+OkimonoMitame.KABEYAGURA_TATE = 0.44
+OkimonoMitame.KABEYAGURA_NORI = 22.6
+-- 壁の上の櫓の、投石機の石が当たる高さ（二階の真ん中あたり。崩れる土煙の 1 つ目も同じ高さ）
+OkimonoMitame.KABEYAGURA_MATO = OkimonoMitame.KABEYAGURA_NORI + 11
+-- yoko・tate は水平と縦の倍率、dai・haba は地面に積む石垣の台の高さと一辺（dai が 0 なら台なし）、nori は足もとを載せる高さ
+-- （壁の上。0 なら地面）
+local function yagura(
+	k: Kumi,
+	sugata: string,
+	yoko: number,
+	tate: number,
+	dai: number,
+	haba: number,
+	nori: number
+): { [string]: Fushi }
 	local moto = kumiOf()
 	D.sumiyagura(D.wakuOf(moto, KARADA, 0, 0, 0), false, false, 0)
-	local yoko, tate = OkimonoMitame.YAGURA_YOKO, OkimonoMitame.YAGURA_TATE
-	local dai, haba = OkimonoMitame.YAGURA_DAI, OkimonoMitame.YAGURA_DAI_HABA
+	local ashi = dai + nori
 	for _, buhin in moto.list do
-		buhin.x, buhin.z, buhin.y = marume(buhin.x * yoko), marume(buhin.z * yoko), marume(buhin.y * tate + dai)
+		buhin.x, buhin.z, buhin.y = marume(buhin.x * yoko), marume(buhin.z * yoko), marume(buhin.y * tate + ashi)
 		buhin.sx, buhin.sz, buhin.sy = marume(buhin.sx * yoko), marume(buhin.sz * yoko), marume(buhin.sy * tate)
 	end
 	-- 台（高い石垣）。下の段は一辺 haba、上の段は少し絞る。色と材質は櫓の石垣の根（並びの 1 つ目と 2 つ目）と同じ。
 	-- 崩れた後も残る
 	local ne = moto.list[1]
 	local ne2 = moto.list[2]
-	D.oku(k, KARADA, "Dai", 0, dai * 0.3, 0, haba, dai * 0.6, haba, ne.color, ne.material)
-	D.oku(k, KARADA, "Dai2", 0, dai * 0.8, 0, haba - 0.8, dai * 0.4, haba - 0.8, ne2.color, ne2.material)
+	if dai > 0 then
+		D.oku(k, KARADA, "Dai", 0, nori + dai * 0.3, 0, haba, dai * 0.6, haba, ne.color, ne.material)
+		D.oku(k, KARADA, "Dai2", 0, nori + dai * 0.8, 0, haba - 0.8, dai * 0.4, haba - 0.8, ne2.color, ne2.material)
+	end
 	if sugata ~= "Kuzureta" then
 		table.move(moto.list, 1, #moto.list, #k.list + 1, k.list)
 		return {}
 	end
 	-- 崩れた後: 台と石垣の根だけが残り、その上と台の周りの地面に瓦礫、傾いた屋根が根の上に載る（前の灰箱の「低い残骸と
-	-- 傾いた屋根」と同じ決まり）
+	-- 傾いた屋根」と同じ決まり）。壁の上の櫓（nori > 0）は、瓦礫を全部根の上に載せる（壁の体の中へ落とさない）。瓦礫と屋根の
+	-- ずれは、水平の倍率に合わせて縮める
 	table.insert(k.list, ne)
-	local neUe = dai + ne.sy
+	local neUe = ashi + ne.sy
+	local okisa = math.min(1, yoko / OkimonoMitame.YAGURA_YOKO)
+	local soto = if dai > 0 then haba / 2 else ne.sx / 2
 	local rand = ransu(31)
 	for i = 1, 8 do
 		local kaku = (i + rand()) / 8 * math.pi * 2
 		-- 奇数は石垣の上、偶数は台の外の地面
-		local ue = i % 2 == 1
-		local r = if ue then 1 + rand() * 3 else haba / 2 + 0.4 + rand() * 0.8
-		local sy = 1 + rand() * 1.4
+		local ue = i % 2 == 1 or nori > 0
+		local r = if ue then (1 + rand() * 3) * okisa else soto + 0.4 + rand() * 0.8
+		local sy = (1 + rand() * 1.4) * okisa
 		local shikkui = i % 4 < 2
 		D.oku(
 			k,
@@ -641,9 +664,9 @@ local function sumiyagura(k: Kumi, sugata: string): { [string]: Fushi }
 			math.cos(kaku) * r,
 			(if ue then neUe else 0) + sy / 2,
 			math.sin(kaku) * r,
-			2 + rand() * 1.6,
+			(2 + rand() * 1.6) * okisa,
 			sy,
-			1.5 + rand() * 1.5,
+			(1.5 + rand() * 1.5) * okisa,
 			if shikkui then kuraku(SHIKKUI) else KI_KOI,
 			if shikkui then "Plaster" else "Wood",
 			{ yaw = math.floor(rand() * 90), roll = math.floor(rand() * 20 - 10) }
@@ -660,10 +683,34 @@ local function sumiyagura(k: Kumi, sugata: string): { [string]: Fushi }
 	for _, buhin in yane do
 		buhin.y -= shita
 	end
-	for _, buhin in OkimonoMitame.mawasu(yane, 0, 24, -18, 1.5, neUe + 1, 1) do
+	for _, buhin in OkimonoMitame.mawasu(yane, 0, 24, -18, 1.5 * okisa, neUe + okisa, okisa) do
 		table.insert(k.list, buhin)
 	end
 	return {}
+end
+
+local function sumiyagura(k: Kumi, sugata: string): { [string]: Fushi }
+	return yagura(
+		k,
+		sugata,
+		OkimonoMitame.YAGURA_YOKO,
+		OkimonoMitame.YAGURA_TATE,
+		OkimonoMitame.YAGURA_DAI,
+		OkimonoMitame.YAGURA_DAI_HABA,
+		0
+	)
+end
+
+local function kabeyagura(k: Kumi, sugata: string): { [string]: Fushi }
+	return yagura(
+		k,
+		sugata,
+		OkimonoMitame.KABEYAGURA_YOKO,
+		OkimonoMitame.KABEYAGURA_TATE,
+		0,
+		0,
+		OkimonoMitame.KABEYAGURA_NORI
+	)
 end
 
 -- 落石の罠の置物。2 組の合掌と梁の木組みの棚に岩を載せ、杭へ綱で留める
@@ -754,6 +801,7 @@ local KUMU: { [string]: (k: Kumi, sugata: string) -> { [string]: Fushi } } = {
 	Hiyadai = hiyadai,
 	Seiro = seiro,
 	Sumiyagura = sumiyagura,
+	Kabeyagura = kabeyagura,
 	Rakuseki = rakuseki,
 	AburaTsubo = aburaTsubo,
 	Kagari = kagari,
@@ -794,8 +842,8 @@ local TEIGI: { [string]: Teigi } = {
 				kazu = 2,
 				kara = { 0, UDE_JIKU + 9, 3 },
 				karaHaba = 0,
-				-- 台の上の櫓の二階あたり（#311。前は地面に立つ櫓の 22）
-				sakiTakasa = OkimonoMitame.YAGURA_DAI + 24,
+				-- 壁の上の櫓の二階あたり（#311。伊賀3 の櫓の表は Kabeyagura。前は台の上の櫓の YAGURA_DAI + 24）
+				sakiTakasa = OkimonoMitame.KABEYAGURA_MATO,
 				chirashi = 0,
 				shape = "Ball",
 				size = { 2.4, 2.4, 2.4 },
@@ -850,6 +898,20 @@ local TEIGI: { [string]: Teigi } = {
 				{ toki = 0, x = 0, y = OkimonoMitame.YAGURA_DAI + 24, z = 0, kazu = 30, okisa = 9 },
 				{ toki = 0.3, x = 0, y = OkimonoMitame.YAGURA_DAI + 8, z = 0, kazu = 30, okisa = 10 },
 				{ toki = 0.7, x = 0, y = 2, z = 0, kazu = 20, okisa = 8 },
+			},
+		},
+	},
+	-- 壁の上の櫓（#311）: 土煙は、二階のあたり → 石垣の根の上 → 壁の足もと
+	Kabeyagura = {
+		shurui = "Kabeyagura",
+		sugata = { Tatsu = "Tatsu", Kuzureta = "Kuzureta" },
+		ichido = {
+			mae = "Tatsu",
+			ato = "Kuzureta",
+			kemuri = {
+				{ toki = 0, x = 0, y = OkimonoMitame.KABEYAGURA_MATO, z = 0, kazu = 24, okisa = 6 },
+				{ toki = 0.3, x = 0, y = OkimonoMitame.KABEYAGURA_NORI + 4, z = 0, kazu = 24, okisa = 7 },
+				{ toki = 0.7, x = 0, y = 2, z = 0, kazu = 16, okisa = 6 },
 			},
 		},
 	},

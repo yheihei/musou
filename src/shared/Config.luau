@@ -10936,7 +10936,9 @@ local Config: Config = {
 			TobuTakasa = 0,
 			Okure = 0,
 		},
-		-- 投石機: 腕が振れて 0.3 秒で石を放し、石は 2.6 秒で櫓へ着く（約 430〜590 スタッド先）
+		-- 投石機: 腕が振れて 0.3 秒で石を放し、石は 2.6 秒で櫓へ着く（搦手門の櫓まで約 64・大手門の櫓まで約 207 スタッド）。
+		-- 弧の高さ（2 点を結ぶ線から上へ）は、弧の頂点が櫓門の屋根の棟（44.7）を越えない高さ（#311 の PM判断 2026-12-05 17:15
+		-- 「石の弧の頂点は門の屋根の高さまで」。出る所 18・着く所 33.6 で、頂点は 43.7。前は 70 で、通常のカメラの画の上へ出た）
 		Tosekiki = {
 			KamaeHaba = 1,
 			KamaeShuki = 3.4,
@@ -10944,7 +10946,7 @@ local Config: Config = {
 			TobuHajime = 0.3,
 			TobuKankaku = 0,
 			TobuByo = 2.6,
-			TobuTakasa = 70,
+			TobuTakasa = 17,
 			Okure = 0,
 		},
 		-- 火矢台: 火矢 10 本を 0.06 秒おきに放つ
@@ -10972,6 +10974,17 @@ local Config: Config = {
 		-- 櫓（#304）: 崩れる変わり目を見てから、投石機の石が着く（TobuHajime 0.3 + TobuByo 2.6）まで立った姿で待ち、土煙を
 		-- 1.2 秒の間に 3 回出す
 		Sumiyagura = {
+			KamaeHaba = 0,
+			KamaeShuki = 1,
+			IchidoByo = 1.2,
+			TobuHajime = 0,
+			TobuKankaku = 0,
+			TobuByo = 0,
+			TobuTakasa = 0,
+			Okure = 2.9,
+		},
+		-- 壁の上の櫓（#311。伊賀3 の櫓の表が使う形）: 待つ秒と土煙は Sumiyagura と同じ
+		Kabeyagura = {
 			KamaeHaba = 0,
 			KamaeShuki = 1,
 			IchidoByo = 1.2,

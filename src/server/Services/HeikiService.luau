@@ -38,7 +38,8 @@
 -- - 見た目（#303）: 箱は見えない錨（Transparency 1。頭上の帯の Adornee と PrimaryPart）で、部品の模型と働く動きは
 --   クライアントの描き手（OkimonoEgakuController）が、表の見た目の種類（Heiki.luau の欄 mitame。形は OkimonoMitame.luau）で
 --   描く。サーバーは Model の Attribute に、Mitame（見た目の種類）・Ichi（置く場所。Y は地面の高さ）・Muki（模型の正面を
---   狙う先へ向ける yaw。度）・Nerai1・Nerai2…（狙う先。表の働きの門・櫓の場所。Y は地面の高さ）を、置く時に 1 度だけ書く。
+--   狙う先へ向ける yaw。度）・Nerai1・Nerai2…（狙う先。表の働きの門・櫓の場所。Y は地面の高さ。櫓は、門の壁に当てずに測った
+--   足もとの地面。#311）を、置く時に 1 度だけ書く。
 --   狙う先は表（配置の門の表と櫓の表）から引き、門や櫓の Instance は探さない
 --
 -- 窓口
@@ -182,6 +183,13 @@ end
 
 -- 置く場所に、見えない錨の箱と頭上の帯を作る。もうあれば作らない。見た目の Attribute は、クライアントが Model を受け取った
 -- 時に読めるよう、親に付ける前に書く
+-- 櫓の足もとの地面の高さ。門の線の壁の上に載る櫓（#311。模型は地面からの高さで組んである）の真下には門の壁があるので、
+-- 門の壁と扉（MonService が置く）には光線を当てない
+local function yaguraJimenOf(x: number, z: number): number?
+	local mon = workspace:FindFirstChild(MonService.FOLDER)
+	return Ground.heightAt(x, z, nil, if mon then { mon } else nil)
+end
+
 local function tsukuru(okimono: Okimono): Model
 	local old = okimono.model
 	if old and old.Parent then
@@ -195,7 +203,14 @@ local function tsukuru(okimono: Okimono): Model
 	model:SetAttribute("Ichi", Vector3.new(okimono.x, y, okimono.z))
 	model:SetAttribute("Muki", okimono.muki)
 	for index, ten in okimono.nerai do
-		model:SetAttribute(`Nerai{index}`, Vector3.new(ten.x, Ground.heightAt(ten.x, ten.z) or y, ten.z))
+		-- 狙う先が櫓なら、櫓の足もとの地面（櫓の模型と同じ基準。門の壁の上の端に当てない）
+		local jimen: number? = nil
+		for _, yagura in yaguraList do
+			if yagura.x == ten.x and yagura.z == ten.z then
+				jimen = yaguraJimenOf(ten.x, ten.z)
+			end
+		end
+		model:SetAttribute(`Nerai{index}`, Vector3.new(ten.x, jimen or Ground.heightAt(ten.x, ten.z) or y, ten.z))
 	end
 	local hako = Instance.new("Part")
 	hako.Name = "Hako"
@@ -338,7 +353,7 @@ end
 local function yaguraTsukuru(yagura: YaguraOkimono)
 	local model = yagura.model
 	if not model or not model.Parent then
-		local y = Ground.heightAt(yagura.x, yagura.z) or 0
+		local y = yaguraJimenOf(yagura.x, yagura.z) or 0
 		local made = Instance.new("Model")
 		made.Name = yagura.teigi.id
 		made:SetAttribute("DisplayName", yagura.teigi.name)

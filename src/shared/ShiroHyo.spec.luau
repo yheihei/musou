@@ -61,7 +61,7 @@ test(
 		expect(Iga3Shiro.FOLDER).toBe("Shiro")
 		expect(Iga3Shiro.MARK).toBe("Iga3Shiro")
 		-- 版は部品の並びを変えたら上げる。プレースへ置いた後は、道具（tools/place/iga3_kukaku.luau）で置き直す
-		expect(Iga3Shiro.VERSION).toBe("2026-12-05.2")
+		expect(Iga3Shiro.VERSION).toBe("2026-12-05.3")
 	end
 )
 

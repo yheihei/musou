@@ -64,13 +64,14 @@ local IRO = D.IRO
 
 local Iga3Shiro = {}
 
-Iga3Shiro.VERSION = "2026-12-05.2"
+Iga3Shiro.VERSION = "2026-12-05.3"
 Iga3Shiro.STAGE = "Iga3"
 Iga3Shiro.FOLDER = "Shiro"
 Iga3Shiro.MARK = "Iga3Shiro"
 -- 部品の数の上限（今は 1299。骨組み 752 から、天守 +16・郭の壁 48・堀 20・門の両脇と道沿いの明かり 303・松 160。
 -- 版 2026-12-05.2 で、投石機を竹林の北の口の先へ動かし、置物の周りを空ける幅を模型の広がりに合わせたので、搦手門へ
--- 向かう道の石灯籠が 1 つ減った。#311）
+-- 向かう道の石灯籠が 1 つ減った。版 2026-12-05.3 は、櫓 2 つを門の脇の壁の上へ動かした分（部品の数は同じ。櫓の周りの
+-- 空けの場所が変わる）。#311）
 Iga3Shiro.BUHIN_MAX = 2000
 -- 明かり（PointLight）と炎の数の上限は、伊賀2 の表と同じ値（#283）。割り当ては下の HONOO_WARIATE・AKARI_WARIATE
 Iga3Shiro.AKARI_MAX = Iga2ShinShiro.AKARI_MAX
@@ -108,8 +109,9 @@ Iga3Shiro.MATSU_MAX = 40
 Iga3Shiro.MITOSHI_YOYU = 4
 Iga3Shiro.MITOSHI_KIZAMI = 20
 -- サーバーが出撃のたびに置く物の周りの、小物と松を置かない半分の幅（兵器・櫓・そのほか）。兵器と櫓は、この値と、模型の
--- 広がり（残骸を含む。OkimonoMitame.hankeiOf を切り上げた値。投石機 13・衝車 12・火矢台 8・井楼 16・櫓 13）の大きい方
--- （#311。前は決め打ちの 10 と 8 で、井楼の残骸と投石機の腕がはみ出した。sakeruOf）
+-- 広がり（残骸を含む。OkimonoMitame.hankeiOf を切り上げた値。投石機 13・衝車 12・火矢台 8・井楼 16・壁の上の櫓 8）の
+-- 大きい方（#311。前は決め打ちの 10 と 8 で、井楼の残骸と投石機の腕がはみ出した。sakeruOf）。櫓は門の線の壁の上に載るので、
+-- 足もとには壁の化粧がある（空けるのは小物と松だけ）
 Iga3Shiro.SAKERU_HEIKI = 10
 Iga3Shiro.SAKERU_YAGURA = 8
 Iga3Shiro.SAKERU_HOKA = 6

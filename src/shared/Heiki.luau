@@ -148,7 +148,7 @@ local definitions: { [string]: { Teigi } } = {
 			x = -244,
 			z = 110,
 			mitame = "Tosekiki",
-			-- 搦手門を破り、門の東脇の櫓 2 つを崩す（#245。櫓が残る間は井楼を出せない）
+			-- 搦手門を破り、門の脇の壁の上の櫓 2 つを崩す（#245。櫓が残る間は井楼を出せない）
 			hataraki = {
 				{ shurui = "MonAkeru", mon = "KarameteMon" },
 				{ shurui = "YaguraKuzusu", yagura = { "NinoYaguraNishi", "NinoYaguraHigashi" } },
@@ -195,17 +195,21 @@ local definitions: { [string]: { Teigi } } = {
 
 Heiki.definitions = definitions
 
--- 櫓の表。伊賀3 は外の門の線（z 65）の内側の、搦手門と大手門の東脇の 2 つ（#311。3 段で兵器を守る所から、屋根と上の階が
--- 壁の上に見える場所と高さ。前は二の丸門の東西（図の 227,337・573,337 = 区画の中心から ±173,-169）で、道の障壁の壁と
--- 外の門の線の壁の陰になり、高さ 131 より下はどこからも見えなかった。検査 Iga3Shiro.spec.luau が見通しを計算する）。
--- 見た目は高い石垣の台に載せた櫓（OkimonoMitame.luau の Sumiyagura。台の一辺 17・高さ 26、上の端 約 71）。場所は、櫓門の屋根の
--- 東の端（搦手門 x -204・大手門 x 36）から東へ 20〜30 離す（門のすぐ脇だと、道から見て櫓門の屋根の陰になる。離しすぎると
--- 道の障壁の壁の陰が高くなる）。門の線の壁の控えの貫（z 57.8 まで張り出す）から 1.3 離す。
--- ID は前のまま（NinoYagura…。兵器の表と窓口の KuzusuYagura が引く）
+-- 櫓の表。伊賀3 は外の門の線（z 65）の壁の上の、搦手門の東脇と大手門の西脇の 2 つ（#311 の PM判断 2026-12-05 17:15「櫓を門の
+-- すぐ脇へ寄せる。脇の壁の上、台なし、屋根が門の屋根より低い」）。見た目は壁の上に載る小さい櫓（OkimonoMitame.luau の
+-- Kabeyagura。足もと 10.1・壁の漆喰の上の端 22.6 から上の端 約 42.6）。
+-- - 門の中心から 42（PM判断の「30 以内」には置けない。櫓門は口の真ん中から、体が 30・床が 33・屋根が 35.5・鬼瓦が 36.2 まで
+--   あり、30 以内は櫓門の中になる。櫓門の屋根の端から 0.8 空けた、いちばん近い所）
+-- - 側は、通常のカメラ（北向き）で画に入り、左上の拠点の札と右上のミニマップにかからない方（検査 Iga3Shiro.spec.luau が画面の
+--   中の位置を計算する）。搦手門は、西の竹林の拠点の中心から見て、西脇が拠点の札の下になるので東脇。大手門は、衝車のそば
+--   （拠点の外で札は出ない）から見て、東脇が右上の撃破の数とミニマップにかかるので西脇
+-- - 前は外の門の線の内側の、門から 66・56 東の高い石垣の台の上（上の端 71.4）で、竹林の中心からは画の右上のミニマップの下に
+--   なった。その前は二の丸門の東西（±173,-169）で、どこからも見えなかった
+-- ID は前のまま（NinoYagura…。兵器の表と窓口の KuzusuYagura が引く。NinoYaguraHigashi は大手門の西脇にある）
 local yaguraDefinitions: { [string]: { Yagura } } = {
 	Iga3 = {
-		{ id = "NinoYaguraNishi", name = "搦手門の櫓", x = -174, z = 48, mitame = "Sumiyagura" },
-		{ id = "NinoYaguraHigashi", name = "大手門の櫓", x = 56, z = 48, mitame = "Sumiyagura" },
+		{ id = "NinoYaguraNishi", name = "搦手門の櫓", x = -198, z = 65, mitame = "Kabeyagura" },
+		{ id = "NinoYaguraHigashi", name = "大手門の櫓", x = -42, z = 65, mitame = "Kabeyagura" },
 	},
 }
 

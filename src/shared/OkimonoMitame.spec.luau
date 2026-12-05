@@ -357,12 +357,12 @@ test(
 		end
 		expect(nerai).toEqual({
 			Shosha = { { x = 0, z = 65 } },
-			Tosekiki = { { x = -174, z = 48 }, { x = 56, z = 48 } },
+			Tosekiki = { { x = -198, z = 65 }, { x = -42, z = 65 } },
 			Hiyadai = { { x = 260, z = 65 } },
 			Seiro = { { x = 0, z = -155 } },
 		})
-		-- 衝車と井楼は真北の門へ、投石機は東北東（櫓 2 つの真ん中。#311 で櫓を外の門の線の内側へ動かした）へ、火矢台は北西の水門へ
-		expect(muki).toEqual({ Shosha = 0, Tosekiki = -71, Hiyadai = 21, Seiro = 0 })
+		-- 衝車と井楼は真北の門へ、投石機は東北東（櫓 2 つの真ん中。#311 で櫓を外の門の線の壁の上へ動かした）へ、火矢台は北西の水門へ
+		expect(muki).toEqual({ Shosha = 0, Tosekiki = -70, Hiyadai = 21, Seiro = 0 })
 		-- 引けない ID・狙う先の無い種類は並べない
 		expect(OkimonoMitame.neraiOf("Shosha", { { shurui = "MonAkeru", mon = "Nai" } }, monOf, yaguraOf)).toEqual({})
 		expect(OkimonoMitame.neraiOf("Nai", { { shurui = "MonAkeru", mon = "OteMon" } }, monOf, yaguraOf)).toEqual({})
@@ -371,7 +371,7 @@ test(
 )
 
 test(
-	"櫓の表の全部の行に見た目の欄があり、城の隅櫓を高い石垣の台（一辺 17・高さ 26）に載せた姿と、崩れた後の姿が引ける（#304・#311）",
+	"櫓の表の全部の行に見た目の欄があり、立っている姿と崩れた後の姿が引ける。Sumiyagura は、城の隅櫓を高い石垣の台（一辺 17・高さ 26）に載せた姿（#304・#311）",
 	function()
 		local kazu = 0
 		for _, list in Heiki.yaguraDefinitions do
@@ -446,11 +446,11 @@ test(
 		-- 崩れた後は、台と石垣の根と瓦礫の残骸に、傾いた屋根が載る。立っている姿の二階（高さ 48 から）より低い
 		local _, zangai = takasaOf(kuzureta.buhin)
 		expect(zangai < OkimonoMitame.YAGURA_DAI + 16).toBe(true)
-		-- 投石機の石は、台の上の櫓の二階あたりへ飛ぶ。崩れる土煙の 1 つ目も同じ高さ
-		local tosekiki = OkimonoMitame.get("Tosekiki") :: OkimonoMitame.Teigi
-		local tobu = (tosekiki.ichido :: OkimonoMitame.Ichido).tobu :: OkimonoMitame.Tobu
-		expect(tobu.sakiTakasa).toBe(OkimonoMitame.YAGURA_DAI + 24)
-		expect(tobu.sakiTakasa > OkimonoMitame.YAGURA_DAI and tobu.sakiTakasa < ue).toBe(true)
+		-- 崩れる土煙の 1 つ目は、台の上の櫓の二階あたり
+		local sumi = OkimonoMitame.get("Sumiyagura") :: OkimonoMitame.Teigi
+		local kemuri = (sumi.ichido :: OkimonoMitame.Ichido).kemuri
+		expect(kemuri[1].y).toBe(OkimonoMitame.YAGURA_DAI + 24)
+		expect(kemuri[1].y > OkimonoMitame.YAGURA_DAI and kemuri[1].y < ue).toBe(true)
 		-- 広がり（どの状態・どの向きでも収まる半径。城の見た目の表が周りを空ける幅に使う。#311）
 		expect(math.ceil(OkimonoMitame.hankeiOf("Sumiyagura"))).toBe(13)
 		expect(math.ceil(OkimonoMitame.hankeiOf("Tosekiki"))).toBe(13)
@@ -467,19 +467,91 @@ test(
 		end
 		expect(katamuki).toBe(7)
 		-- 一度きりの動き（土煙）は、立っている → 崩れた の変わり目だけ。見た目を替えるのは、櫓を崩す兵器の石が着く時
-		local teigi = OkimonoMitame.get("Sumiyagura") :: OkimonoMitame.Teigi
-		expect(OkimonoMitame.ichidoKa(teigi, "Tatsu", "Kuzureta")).toBe(true)
-		expect(OkimonoMitame.ichidoKa(teigi, nil, "Kuzureta")).toBe(false)
-		for _, list in Heiki.definitions do
-			for _, heiki in list do
-				for _, hataraki in heiki.hataraki do
-					if hataraki.shurui == "YaguraKuzusu" then
-						local _, tsuku = OkimonoMitame.tobuByoOf(OkimonoMitame.ugokiOf(heiki.mitame), 1)
-						expect(OkimonoMitame.ugokiOf("Sumiyagura").Okure).toBe(tsuku)
+		for _, shurui in { "Sumiyagura", "Kabeyagura" } do
+			local teigi = OkimonoMitame.get(shurui) :: OkimonoMitame.Teigi
+			expect(OkimonoMitame.ichidoKa(teigi, "Tatsu", "Kuzureta")).toBe(true)
+			expect(OkimonoMitame.ichidoKa(teigi, nil, "Kuzureta")).toBe(false)
+			for _, list in Heiki.definitions do
+				for _, heiki in list do
+					for _, hataraki in heiki.hataraki do
+						if hataraki.shurui == "YaguraKuzusu" then
+							local _, tsuku = OkimonoMitame.tobuByoOf(OkimonoMitame.ugokiOf(heiki.mitame), 1)
+							expect(OkimonoMitame.ugokiOf(shurui).Okure).toBe(tsuku)
+						end
 					end
 				end
 			end
 		end
+	end
+)
+
+test(
+	"Kabeyagura は、城の隅櫓を水平 0.42・縦 0.44 に縮めて、台なしで壁の漆喰の上の端（22.6）から積んだ姿。足もと 10.1 四方・上の端 約 42.6。崩れた後は石垣の根と瓦礫と傾いた屋根が、壁の上に 3 ほど残る。投石機の石は二階のあたりへ飛ぶ（#311）",
+	function()
+		for _, list in Heiki.yaguraDefinitions do
+			for _, yagura in list do
+				expect(yagura.mitame).toBe("Kabeyagura")
+			end
+		end
+		local tatsu, kuzureta = katachi("Kabeyagura", "Tatsu"), katachi("Kabeyagura", "Kuzureta")
+		-- 台の 2 段が無いので、Sumiyagura より 2 つずつ少ない
+		expect({ #tatsu.buhin, #kuzureta.buhin, tatsu.ugokuKazu, kuzureta.ugokuKazu }).toEqual({ 27, 16, 0, 0 })
+		expect(tatsu.ugoku).toBe(false)
+		local yoko, tate = OkimonoMitame.KABEYAGURA_YOKO, OkimonoMitame.KABEYAGURA_TATE
+		local nori = OkimonoMitame.KABEYAGURA_NORI
+		expect({ yoko, tate, nori }).toEqual({ 0.42, 0.44, 22.6 })
+		local k = Iga2ShinShiro.dogu.kumiOf({
+			kukakuSizeX = 0,
+			kukakuSizeZ = 0,
+			kyoten = {},
+			tsunagari = {},
+			mon = {},
+			heitanTsunagari = {},
+			gun = {},
+			honjin = {},
+		}, 1)
+		Iga2ShinShiro.dogu.sumiyagura(Iga2ShinShiro.dogu.wakuOf(k, "Moto", 0, 0, 0), false, false, 0)
+		expect(#k.list).toBe(#tatsu.buhin)
+		for index, moto in k.list do
+			local buhin = tatsu.buhin[index]
+			expect({ buhin.name, buhin.material, buhin.shape, buhin.yaw }).toEqual({
+				moto.name,
+				moto.material,
+				moto.shape,
+				moto.yaw,
+			})
+			expect(buhin.color).toEqual(moto.color)
+			expect(math.abs(buhin.sy - moto.sy * tate) < 1e-3).toBe(true)
+			expect(math.abs(buhin.sx - moto.sx * yoko) < 1e-3).toBe(true)
+			-- 壁の上の高さだけ持ち上げる（台は無い）
+			expect(math.abs(buhin.y - (moto.y * tate + nori)) < 1e-3).toBe(true)
+		end
+		local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+		for _, buhin in tatsu.buhin do
+			local a, b, c, d = Iga2ShinShiro.hakoOf(buhin)
+			x0, x1, z0, z1 = math.min(x0, a), math.max(x1, b), math.min(z0, c), math.max(z1, d)
+		end
+		-- 足もとは 10.08 四方（壁の化粧の屋根の幅 10.4 の内）
+		expect({ x0, x1, z0, z1 }).toEqual({ -5.04, 5.04, -5.04, 5.04 })
+		local shita, ue = takasaOf(tatsu.buhin)
+		expect(shita).toBe(nori)
+		expect(ue > 42 and ue < 43).toBe(true)
+		-- 崩れた後: 残骸は足もとの外へ出ず（壁の体の中や地面へ落とさない）、上の端は立っている姿の一階（27.9 から）のあたりまで
+		local zshita, zangai = takasaOf(kuzureta.buhin)
+		expect(zshita).toBe(nori)
+		expect(zangai > 27.1 and zangai < 30).toBe(true)
+		for _, buhin in kuzureta.buhin do
+			local a, b, c, d = Iga2ShinShiro.hakoOf(buhin)
+			expect(a >= -5.2 and b <= 5.2 and c >= -5.2 and d <= 5.2).toBe(true)
+		end
+		expect(math.ceil(OkimonoMitame.hankeiOf("Kabeyagura"))).toBe(8)
+		-- 投石機の石は二階（32.3〜35.8）のあたりへ飛ぶ。崩れる土煙の 1 つ目も同じ高さ
+		local tosekiki = OkimonoMitame.get("Tosekiki") :: OkimonoMitame.Teigi
+		local tobu = (tosekiki.ichido :: OkimonoMitame.Ichido).tobu :: OkimonoMitame.Tobu
+		expect(tobu.sakiTakasa).toBe(OkimonoMitame.KABEYAGURA_MATO)
+		expect(tobu.sakiTakasa > 32.3 and tobu.sakiTakasa < 35.8).toBe(true)
+		local teigi = OkimonoMitame.get("Kabeyagura") :: OkimonoMitame.Teigi
+		expect((teigi.ichido :: OkimonoMitame.Ichido).kemuri[1].y).toBe(OkimonoMitame.KABEYAGURA_MATO)
 	end
 )
 
@@ -590,6 +662,6 @@ test(
 				expect(teigi.sugata[ichido.mae] ~= nil and teigi.sugata[ichido.ato] ~= nil).toBe(true)
 			end
 		end
-		expect(shuruiKazu).toBe(9)
+		expect(shuruiKazu).toBe(10)
 	end
 )
