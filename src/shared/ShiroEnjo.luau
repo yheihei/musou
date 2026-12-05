@@ -30,6 +30,7 @@ export type KemuriTsukuri = {
 	toumei: number?,
 	kaze: { number }?,
 	hirogari: number?,
+	tamotsu: number?,
 }
 
 -- 火（炎・煙）の行
@@ -83,9 +84,11 @@ ShiroEnjo.HONOO_MAX = 49
 -- 炎の形の光る部品（舌 4 つ）を付ける炎の数の上限（クライアントが毎フレーム揺らす部品の数を抑える。伊賀2 は 3）
 ShiroEnjo.KATA_MAX = 8
 
--- 煙の種類。Shiro は昼に遠くから見える白い細い煙（#348 の PM判断 2026-12-05 12:09）、Kuro は燃える建物の黒い煙（伊賀2 と
--- 同じ作り）、Tsuchi は門が破れた時の土煙（低く広がってすぐ消える）、Hashira は壁と門の屋根の上へ抜ける太い黒い煙の柱
--- （#348 の PM判断 2026-12-06。Kuro より速く上がり、南へ流れにくく、濃い。戦う場所から見上げた空に段の進みを出す）
+-- 煙の種類。Shiro は白い細い煙（#348 の PM判断 2026-12-05 12:09。昼の空では読めず、今は使う行が無い）、Kuro は燃える
+-- 建物の黒い煙（伊賀2 と同じ作り）、Tsuchi は門が破れた時の土煙（低く広がってすぐ消える）、Hashira は壁と門の屋根の上へ
+-- 抜ける太い黒い煙の柱（#348 の PM判断 2026-12-06。Kuro より速く上がり、南へ流れにくい。戦う場所から見上げた空に段の
+-- 進みを出す）。Hashira は、Studio の画 2026-12-06 で 140〜200 先の柱が薄くて読めなかったので、色を濃く・粒を多く・
+-- いちばん濃い時を長く（tamotsu）した。細い柱は行の okisa を小さくする
 ShiroEnjo.KEMURI = {
 	Shiro = {
 		iro = { 236, 236, 230 },
@@ -97,11 +100,13 @@ ShiroEnjo.KEMURI = {
 	},
 	Kuro = {},
 	Hashira = {
-		rate = 3.2,
-		jumyo = { 10, 14 },
+		iro = { 28, 26, 25 },
+		rate = 5,
+		jumyo = { 8, 10 },
 		hayasa = { 12, 16 },
-		okisa = { 12, 46 },
-		toumei = 0.3,
+		okisa = { 14, 46 },
+		toumei = 0.1,
+		tamotsu = 0.45,
 		kaze = { 0, 0.5, 1.4 },
 		hirogari = 6,
 	},
@@ -131,57 +136,61 @@ local hyo: { [string]: Teigi } = {
 			-- 煙は、本陣から天守の三重目から上への見通し（二の丸門の線の上で x 66〜92、本丸門の線の上で x 87〜114 のあたり）に
 			-- かけない（7 段の天守炎上を本陣から見せる。だから、その下の壁の火 2 つ（x 70・80）には煙を付けない。検査）
 			--
-			-- 3 段（攻城）: 兵器のそばから見える所に、城の中から白い細い煙が 3 本（二の丸門の線の壁の西の端・西寄り・東寄り。
-			-- 4 段で黒い煙と火に替わる）。火矢台（水門を破る）の火矢が着いた水門の櫓と西の袖の壁に小さな火と黒い煙
+			-- 3 段（攻城）: 3 つの兵器のそばから北を見た画の左の空（HUD の無い側。北から左へ 20〜35 度）に、外の門の線の
+			-- すぐ内側から細めの黒い煙の柱が 3 本（投石機からは三の丸の西の郭の壁、西の竹林の拠点からは搦手門の西の壁、衝車
+			-- からは大手門の西の壁。4 段で消える。Studio の画 2026-12-06 で、約 300 先の白い細い煙は昼の空で読めなかった）。
+			-- 火矢台（水門を破る）の火矢が着いた水門の櫓の南の面（床の上。軒の下の白い壁の前）に火と炎の形、西の袖の壁に
+			-- 小さな火と黒い煙の柱
 			{
 				id = "KojoKemuriNishi",
 				dan = "Kojo",
 				owari = "Sannomaru",
-				tatemono = "KabeNinomaruMon",
-				x = -370,
+				tatemono = "KabeKuruwaSannomaruNishi",
+				x = -310,
 				y = 26,
-				z = -156,
-				kemuri = { shurui = "Shiro", okisa = 1.2 },
+				z = 0,
+				kemuri = { shurui = "Hashira", okisa = 0.8 },
 			},
 			{
-				id = "KojoKemuriNaka",
+				id = "KojoKemuriKaramete",
 				dan = "Kojo",
 				owari = "Sannomaru",
-				tatemono = "KabeNinomaruMon",
-				x = -130,
+				tatemono = "KabeKarameteMon",
+				x = -332,
 				y = 26,
-				z = -156,
-				kemuri = { shurui = "Shiro", okisa = 1.5 },
+				z = 59,
+				kemuri = { shurui = "Hashira", okisa = 0.8 },
 			},
 			{
-				id = "KojoKemuriHigashi",
+				id = "KojoKemuriOte",
 				dan = "Kojo",
 				owari = "Sannomaru",
-				tatemono = "KabeNinomaruMon",
-				x = 110,
+				tatemono = "KabeOteMon",
+				x = -56,
 				y = 26,
-				z = -156,
-				kemuri = { shurui = "Shiro", okisa = 1.2 },
+				z = 59,
+				kemuri = { shurui = "Hashira", okisa = 0.7 },
 			},
 			{
 				id = "KojoSuiMonYagura",
 				dan = "Kojo",
 				tatemono = "YaguramonSuiMon",
 				x = 236,
-				y = 45,
-				z = 60,
-				honoo = 1.6,
+				y = 28,
+				z = 72,
+				honoo = 2,
 				akari = true,
+				kata = { takasa = 7, futosa = 1.4 },
 			},
 			{
 				id = "KojoSuiMonKabe",
 				dan = "Kojo",
 				tatemono = "KabeSuiMon",
-				x = 220,
+				x = 210,
 				y = 27,
 				z = 64,
-				honoo = 1.4,
-				kemuri = { shurui = "Kuro", okisa = 0.6 },
+				honoo = 1.6,
+				kemuri = { shurui = "Hashira", okisa = 0.8 },
 			},
 			-- 4 段（三の丸。外の門が破れた）: 3 つの門の脇に土煙（次の段で消える）。搦手門と大手門の櫓の北の端に火（曲輪から
 			-- 振り返ると見える。大手門の火は櫓の西寄りで、本陣から天守への見通しは櫓の東を抜けるので、煙で塞がない）。
@@ -248,12 +257,12 @@ local hyo: { [string]: Teigi } = {
 				id = "SannomaruNinoKabeNaka",
 				dan = "Sannomaru",
 				tatemono = "KabeNinomaruMon",
-				x = -120,
+				x = -105,
 				y = 27,
 				z = -156,
 				honoo = 2,
 				akari = true,
-				kemuri = { shurui = "Hashira", okisa = 1 },
+				kemuri = { shurui = "Hashira", okisa = 1.2 },
 			},
 			{
 				id = "SannomaruNinoKabeHigashi",
@@ -265,8 +274,8 @@ local hyo: { [string]: Teigi } = {
 				honoo = 2,
 				kemuri = { shurui = "Hashira", okisa = 1 },
 			},
-			-- 5 段（奥曲輪。二の丸門の線が燃える）: 奥曲輪の 3 拠点のすぐ北の壁に大きな火 3 つ（西と東は炎の形の光る部品と
-			-- 照り返しつき、真ん中は黒い煙の柱）と、二の丸門の櫓。天守の三重目の足もとから太い黒い煙の柱（7 段の天守炎上で炎に替わる）
+			-- 5 段（奥曲輪。二の丸門の線が燃える）: 奥曲輪の 3 拠点のすぐ北の壁に大きな火 3 つ（西と東は照り返しつき、西は
+			-- 炎の形の光る部品つき、真ん中は黒い煙の柱）と、二の丸門の櫓。天守の三重目の足もとから太い黒い煙の柱（7 段の天守炎上で炎に替わる）
 			{
 				id = "OkuNinoKabeNishi",
 				dan = "Okukuruwa",
@@ -297,7 +306,6 @@ local hyo: { [string]: Teigi } = {
 				z = -156,
 				honoo = 3,
 				akari = true,
-				kata = { takasa = 12, futosa = 2.2 },
 			},
 			{
 				id = "OkuNinoMonYagura",

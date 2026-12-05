@@ -93,8 +93,8 @@ test(
 		local deru: { [string]: { string } } = {
 			Kaisen = {},
 			Kishu = {},
-			-- 3 段: 城の中から白い細い煙 3 本と、水門の櫓と壁の小さな火
-			Kojo = { "KojoKemuriNishi", "KojoKemuriNaka", "KojoKemuriHigashi", "KojoSuiMonYagura", "KojoSuiMonKabe" },
+			-- 3 段: 外の門の線のすぐ内側から細めの黒い煙の柱 3 本と、水門の櫓と壁の小さな火
+			Kojo = { "KojoKemuriNishi", "KojoKemuriKaramete", "KojoKemuriOte", "KojoSuiMonYagura", "KojoSuiMonKabe" },
 			-- 4 段: 門の脇の土煙 3 つ、搦手門・大手門の櫓の火、二の丸門の線の壁の火と黒い煙の柱 3 つ
 			Sannomaru = {
 				"MonTsuchiKaramete",
@@ -133,8 +133,8 @@ test(
 			},
 		}
 		local kieru: { [string]: { string } } = {
-			-- 白い細い煙は、同じ壁に黒い煙と火が付く段で消える
-			Sannomaru = { "KojoKemuriNishi", "KojoKemuriNaka", "KojoKemuriHigashi" },
+			-- 外の門の線のすぐ内側の煙の柱は、門が破れた段で消える（土煙と、二の丸門の線の火と煙の柱に替わる）
+			Sannomaru = { "KojoKemuriNishi", "KojoKemuriKaramete", "KojoKemuriOte" },
 			Okukuruwa = { "MonTsuchiKaramete", "MonTsuchiOte", "MonTsuchiSui" },
 			-- 天守の煙と小さな火は、天守炎上の行に替わる
 			Honmaru = { "TenshuKemuri", "TenshuKobi" },
@@ -174,8 +174,8 @@ test(
 		local kitaiKazu = {
 			{ hi = 0, honoo = 0, akari = 0, kemuri = 0, kata = 0, ya = 0 },
 			{ hi = 0, honoo = 0, akari = 0, kemuri = 0, kata = 0, ya = 0 },
-			{ hi = 5, honoo = 2, akari = 1, kemuri = 4, kata = 0, ya = 2 },
-			{ hi = 10, honoo = 7, akari = 2, kemuri = 7, kata = 0, ya = 2 },
+			{ hi = 5, honoo = 2, akari = 1, kemuri = 4, kata = 1, ya = 2 },
+			{ hi = 10, honoo = 7, akari = 2, kemuri = 7, kata = 1, ya = 2 },
 			{ hi = 12, honoo = 11, akari = 4, kemuri = 6, kata = 2, ya = 2 },
 			{ hi = 17, honoo = 16, akari = 6, kemuri = 8, kata = 4, ya = 2 },
 			-- 7 段の火の行・炎・照り返し・炎の形の数は、動かす前と同じ（21・21・9・7）。煙は 10 → 11
@@ -187,28 +187,25 @@ test(
 				expect(kitai.honoo > kitaiKazu[bango - 1].honoo).toBe(true)
 			end
 		end
-		-- 3 段は煙が主で、炎は小さい 2 つだけ。城の中からの煙（炎の無い行）は昼の白い煙で、火の付いた壁の煙だけ黒い
-		local shiroi = 0
+		-- 3 段は煙が主で、炎は小さい 2 つだけ（火矢台の火矢が着く水門の櫓と袖の壁）。煙は、どれも細めの黒い煙の柱
+		-- （#348 の PM判断 2026-12-06。Studio の画で、白い細い煙は昼の空で読めなかった）。炎の無い柱が 3 本
+		local hashira = 0
 		for _, row in ShiroEnjo.hiOf(teigi, 3) do
 			if row.honoo then
 				expect(row.honoo <= 2).toBe(true)
-				if row.kemuri then
-					expect(row.kemuri.shurui).toBe("Kuro")
-					expect(row.kemuri.okisa < 1).toBe(true)
-				end
 			else
-				assert(row.kemuri, `{row.id} に炎も煙も無い`)
-				expect(row.kemuri.shurui).toBe("Shiro")
-				shiroi += 1
+				hashira += 1
+			end
+			if row.kemuri then
+				expect(row.kemuri.shurui).toBe("Hashira")
+				expect(row.kemuri.okisa < 1).toBe(true)
 			end
 		end
-		expect(shiroi).toBe(3)
-		-- 5 段からの城の煙は黒い（白い煙は 4 段で、土煙は 5 段で消える）
-		for bango = 5, #dankai.dan do
-			for _, row in ShiroEnjo.hiOf(teigi, bango) do
-				if row.kemuri then
-					expect(row.kemuri.shurui == "Kuro" or row.kemuri.shurui == "Hashira").toBe(true)
-				end
+		expect(hashira).toBe(3)
+		-- 城の煙は、どの段も黒い煙か黒い煙の柱（土煙は門の脇だけ。白い煙を使う行は無い）
+		for _, row in teigi.hi do
+			if row.kemuri and row.kemuri.shurui ~= "Tsuchi" then
+				expect(row.kemuri.shurui == "Kuro" or row.kemuri.shurui == "Hashira").toBe(true)
 			end
 		end
 		-- 黒い煙と煙の柱の頂（見える見積もりの終わり）は、手前の壁（27）と門の櫓の屋根（46）より 20 以上高い
@@ -443,10 +440,17 @@ test(
 			expect(row.x >= hako.x0 - 1 and row.x <= hako.x1 + 1).toBe(true)
 			expect(row.z >= hako.z0 - 1 and row.z <= hako.z1 + 1).toBe(true)
 			expect(row.y >= 0 and row.y <= hako.ue + 1).toBe(true)
-			-- 炎は建物の上のほう（壁・櫓の上の端から 3 以内か、天守の重の上）。足もとの高さの火は土煙だけ
+			-- 炎は建物の上のほう（壁・櫓の上の端から 3 以内か、天守の重の上）。足もとの高さの火は土煙だけ。
+			-- 火矢台の火矢が着く水門の櫓の火だけは、櫓の体の南の面の足もと（扉の高さ 24 の上の床。軒の下の白い壁の前。
+			-- 火矢台から見える。#348 の PM判断 2026-12-06）で、口の真ん中から東西 30（体の幅の半分）の内・箱の南の端から 4 以内
 			if row.honoo then
 				expect(row.y >= 20).toBe(true)
-				if row.tatemono ~= "Tenshu" then
+				if row.id == "KojoSuiMonYagura" then
+					expect(row.tatemono).toBe("YaguramonSuiMon")
+					expect(row.y >= Iga3Shiro.KABE_TAKASA + 3.5 and row.y <= Iga3Shiro.KABE_TAKASA + 5).toBe(true)
+					expect(math.abs(row.x - (hako.x0 + hako.x1) / 2) <= 30).toBe(true)
+					expect(hako.z1 - row.z >= 2 and hako.z1 - row.z <= 4).toBe(true)
+				elseif row.tatemono ~= "Tenshu" then
 					expect(hako.ue - row.y <= 3).toBe(true)
 				end
 			end
@@ -511,7 +515,7 @@ test(
 )
 
 test(
-	"煙は昼に白く、燃える建物は黒い。火矢は門の櫓の上を越え、城壁より高い所で消える",
+	"白い煙・黒い煙・黒い煙の柱・土煙の作り。火矢は門の櫓の上を越え、城壁より高い所で消える",
 	function()
 		local teigi, dankai = teigiOf("Iga3")
 		local shiro, kuro, tsuchi = ShiroEnjo.KEMURI.Shiro, ShiroEnjo.KEMURI.Kuro, ShiroEnjo.KEMURI.Tsuchi
@@ -522,16 +526,24 @@ test(
 		end
 		expect(kuro.iro).toBe(nil)
 		expect(next(kuro :: any)).toBe(nil)
-		-- 黒い煙の柱（#348 の PM判断 2026-12-06）も黒（色を渡さない）。黒い煙より速く上がり、南へ流れにくく、濃くて多い。
-		-- 同じ大きさなら、頂は黒い煙より高く、南への流れは半分より短い
+		-- 黒い煙の柱（#348 の PM判断 2026-12-06）は、黒い煙より色が濃く、速く上がり、南へ流れにくく、粒が多い。
+		-- いちばん濃い時が長い（Studio の画 2026-12-06 で、140〜200 先の柱が薄くて読めなかった）。
+		-- 同じ大きさなら、南への流れは黒い煙の半分より短い
 		local hashira = ShiroEnjo.KEMURI.Hashira
 		local kitei = ShiroHonoo.KEMURI_KITEI
-		assert(hashira.hayasa and hashira.kaze and hashira.toumei and hashira.rate, "煙の柱の作りに欄が無い")
-		expect(hashira.iro).toBe(nil)
+		assert(
+			hashira.iro and hashira.hayasa and hashira.kaze and hashira.toumei and hashira.rate and hashira.tamotsu,
+			"煙の柱の作りに欄が無い"
+		)
+		for index, value in hashira.iro do
+			expect(value < kitei.iro[index] / 2).toBe(true)
+		end
 		expect(hashira.hayasa[1] > kitei.hayasa[2]).toBe(true)
 		expect(hashira.kaze[3] < kitei.kaze[3] / 2).toBe(true)
-		expect(hashira.toumei < kitei.toumei).toBe(true)
-		expect(hashira.rate > kitei.rate and hashira.rate <= 4).toBe(true)
+		expect(hashira.toumei <= 0.15).toBe(true)
+		expect(hashira.tamotsu >= 0.4 and hashira.tamotsu <= 0.6).toBe(true)
+		expect(hashira.rate > kitei.rate and hashira.rate <= 6).toBe(true)
+		expect(ShiroEnjo.KEMURI.Kuro.tamotsu).toBe(nil)
 		local function mihon(shurui: string): ShiroEnjo.Hi
 			return {
 				id = "Mihon",
@@ -548,8 +560,8 @@ test(
 		assert(kuroUe and hashiraUe, "煙の頂が読めない")
 		expect(kuroUe).toBeNear(124.47, 0.01)
 		expect(kuroMinami).toBeNear(114.24, 0.01)
-		expect(hashiraUe).toBeNear(151.41, 0.01)
-		expect(hashiraMinami).toBeNear(42.59, 0.01)
+		expect(hashiraUe).toBeNear(117.46, 0.01)
+		expect(hashiraMinami).toBeNear(23.96, 0.01)
 		expect(ShiroEnjo.kemuriItadakiOf({
 			id = "Mihon",
 			dan = "Kojo",
@@ -608,8 +620,8 @@ test(
 		expect(kojo.bango).toBe(3)
 		expect(kojo.hi).toEqual({
 			"KojoKemuriNishi",
-			"KojoKemuriNaka",
-			"KojoKemuriHigashi",
+			"KojoKemuriKaramete",
+			"KojoKemuriOte",
 			"KojoSuiMonYagura",
 			"KojoSuiMonKabe",
 		})
@@ -617,19 +629,19 @@ test(
 		expect(kojo.honoo).toBe(2)
 		expect(kojo.akari).toBe(1)
 		expect(kojo.kemuri).toBe(4)
-		expect(kojo.kata).toBe(0)
+		expect(kojo.kata).toBe(1)
 		-- 行ごとの場所は表の順。原点を渡さなければ、区画の中心からの位置だけ（煙の無い行に煙の頂は無い）
 		expect(#kojo.basho).toBe(5)
 		expect(kojo.basho[1]).toEqual({
 			id = "KojoKemuriNishi",
 			dan = 3,
-			x = -370,
+			x = -310,
 			y = 26,
-			z = -156,
-			kemuriUe = 119,
-			kemuriMinami = 106,
+			z = 0,
+			kemuriUe = 100,
+			kemuriMinami = 24,
 		})
-		expect(kojo.basho[4]).toEqual({ id = "KojoSuiMonYagura", dan = 3, x = 236, y = 45, z = 60, honoo = 1.6 })
+		expect(kojo.basho[4]).toEqual({ id = "KojoSuiMonYagura", dan = 3, x = 236, y = 28, z = 72, honoo = 2 })
 		-- 原点（区画の床の真ん中の上の面。伊賀3 の区画の中心は (0, -8000)）を渡すと、ワールド座標も付く
 		local rokudan = ShiroEnjo.dumpOf(stage.kukaku, "Ninomaru", { x = 0, y = 0.5, z = -8000 })
 		assert(rokudan, "二の丸の段の読み出しが無い")
@@ -644,8 +656,8 @@ test(
 			if item.id == "NinoHonKabeNaka" then
 				mitsuketa += 1
 				expect({ item.dan, item.x, item.y, item.z, item.honoo }).toEqual({ 6, -50, 27, -306, 3 })
-				expect(item.kemuriUe).toBe(151)
-				expect(item.kemuriMinami).toBe(43)
+				expect(item.kemuriUe).toBe(117)
+				expect(item.kemuriMinami).toBe(24)
 			elseif item.id == "TenshuKemuri" then
 				mitsuketa += 1
 				expect(item.dan).toBe(5)
@@ -711,20 +723,29 @@ test(
 			16,
 		})
 		expect(kuro2.Rate).toBeNear(2.4, 1e-4)
-		-- 煙の柱
+		-- 省いた時の透明度は 3 点（出た時は透明・いちばん濃い時・消える時）。濃いままの欄（tamotsu）は無い
+		expect(#kuro.Transparency.Keypoints).toBe(3)
+		-- 煙の柱。透明度は 4 点で、いちばん濃い時（0.1）を寿命の 0.45 まで保つ
 		local part3: any = roblox.Instance.new("Part")
 		ShiroHonoo.kemuri(api, part3, 2, ShiroEnjo.KEMURI.Hashira)
 		local hashira = part3:FindFirstChild("Kemuri")
 		expect({ hashira.Speed.Min, hashira.Speed.Max, hashira.Lifetime.Min, hashira.Lifetime.Max }).toEqual({
 			24,
 			32,
+			8,
 			10,
-			14,
 		})
-		expect({ hashira.Size.Keypoints[1].Value, hashira.Size.Keypoints[2].Value }).toEqual({ 24, 92 })
-		expect(hashira.Rate).toBeNear(3.2, 1e-4)
+		expect({ hashira.Size.Keypoints[1].Value, hashira.Size.Keypoints[2].Value }).toEqual({ 28, 92 })
+		expect(hashira.Rate).toBe(5)
 		expect(hashira.Acceleration.Z).toBeNear(1.4, 1e-4)
-		expect(hashira.Color.Keypoints[1].Value.R * 255).toBeNear(62, 0.01)
+		expect(hashira.Color.Keypoints[1].Value.R * 255).toBeNear(28, 0.01)
+		local toumei = hashira.Transparency.Keypoints
+		expect(#toumei).toBe(4)
+		expect(toumei[1].Value).toBe(1)
+		expect(toumei[2].Value).toBeNear(0.1, 1e-4)
+		expect(toumei[3].Time).toBeNear(0.45, 1e-4)
+		expect(toumei[3].Value).toBeNear(0.1, 1e-4)
+		expect(toumei[4].Value).toBe(1)
 	end
 )
 

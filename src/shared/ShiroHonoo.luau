@@ -31,7 +31,8 @@ export type Api = {
 export type Iro = { Shin: { number }, Naka: { number }, Saki: { number }, Hinoko: { number } }
 
 -- 煙の作り（省いた欄は黒い煙の値）。okisa・toumei は粒の始めと終わり・いちばん濃い時、jumyo・hayasa は下限と上限、
--- kaze は粒に掛ける加速（スタッド/秒²）、hirogari は出る向きの広がり（度）
+-- kaze は粒に掛ける加速（スタッド/秒²）、hirogari は出る向きの広がり（度）、tamotsu は粒がいちばん濃いままでいる寿命の割合
+-- （省くと、いちばん濃い時からすぐ薄れ始める。今までの煙）
 export type Kemuri = {
 	iro: { number }?,
 	rate: number?,
@@ -41,6 +42,7 @@ export type Kemuri = {
 	toumei: number?,
 	kaze: { number }?,
 	hirogari: number?,
+	tamotsu: number?,
 }
 
 -- 煙の作りの省いた欄の値（黒い煙。伊賀2 の天守の炎上と同じ値。#348 で、煙の届く高さを見積もる ShiroEnjo.luau も読む）
@@ -178,11 +180,13 @@ function ShiroHonoo.kemuri(api: Api, part: any, s: number, opt: Kemuri?)
 	kemuri.SpreadAngle = api.Vector2.new(hirogari, hirogari)
 	kemuri.Acceleration = api.Vector3.new(kaze[1], kaze[2], kaze[3])
 	kemuri.Size = seq(api, okisa[1] * s, okisa[2] * s)
-	kemuri.Transparency = api.NumberSequence.new({
-		api.NumberSequenceKeypoint.new(0, 1),
-		api.NumberSequenceKeypoint.new(0.08, o.toumei or kitei.toumei),
-		api.NumberSequenceKeypoint.new(1, 1),
-	})
+	local toumei = o.toumei or kitei.toumei
+	local keypoints = { api.NumberSequenceKeypoint.new(0, 1), api.NumberSequenceKeypoint.new(0.08, toumei) }
+	if o.tamotsu and o.tamotsu > 0.08 and o.tamotsu < 1 then
+		table.insert(keypoints, api.NumberSequenceKeypoint.new(o.tamotsu, toumei))
+	end
+	table.insert(keypoints, api.NumberSequenceKeypoint.new(1, 1))
+	kemuri.Transparency = api.NumberSequence.new(keypoints)
 	kemuri.Color = api.ColorSequence.new(rgb(api, o.iro or kitei.iro))
 	kemuri.LightInfluence = 1
 	kemuri.Rotation = api.NumberRange.new(0, 360)

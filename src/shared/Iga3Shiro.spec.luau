@@ -1470,7 +1470,8 @@ test(
 -- - 炎は、根もとの 1 上から炎の高さ（大きさの 4 倍か、炎の形の光る部品の高さ）まで 1 おきの点。煙は、粒が出てから 0.25 秒おきの
 --   場所（見える見積もりの終わりまで。南へ流れる。ShiroEnjo.kemuriIchiOf）
 -- - 数えるのは、画の中にあり、HUD の四角（拠点の札は fuda のときだけ）にかからず、手前の柵・岩壁・城の部品・閉じた門の扉に
---   遮られない点（行の載っている建物は数えない。天守は saegiriOf に入っていない）
+--   遮られない点（行の載っている建物も遮る。棟の向こう側の火は見えない。天守は saegiriOf に入っていない。サーバーが
+--   置く櫓と兵器の模型は入っていない）
 local function enjoMieruOf(saegiri: { Saegiri }, k: Kamera, row: ShiroEnjo.Hi, fuda: boolean): (number, number)
 	local function mieru(x: number, y: number, z: number): boolean
 		local sx, sy, oku = gamenOf(k, x, y, z)
@@ -1488,7 +1489,7 @@ local function enjoMieruOf(saegiri: { Saegiri }, k: Kamera, row: ShiroEnjo.Hi, f
 				return false
 			end
 		end
-		return not saegiru(saegiri, k.x, k.y, k.z, x, y, z, row.tatemono)
+		return not saegiru(saegiri, k.x, k.y, k.z, x, y, z)
 	end
 	local honoo, kemuri = 0, 0
 	if row.honoo then
@@ -1521,6 +1522,8 @@ test(
 		local kyoten = mejirushi.kyoten
 		local shoshaX, shoshaZ = goeiIchiOf("Shosha")
 		local tosekikiX, tosekikiZ = goeiIchiOf("Tosekiki")
+		-- 衝車を護衛する隊が止まる所 (0, 137) は、道の両脇の岩壁・大手門の櫓門・立っている櫓で空がほとんど見えない
+		-- （画の左上の隅だけ）。道の東寄りへ 12 寄った所 (12, 137) から見る
 		expect({ maru(shoshaX), maru(shoshaZ) }).toEqual({ 0, 137 })
 		expect(maru(tosekikiX) < -244 and maru(tosekikiZ) > 110 and maru(tosekikiZ) < 135).toBe(true)
 		local hiyadai = Heiki.get(STAGE, "Hiyadai") :: Heiki.Teigi
@@ -1528,14 +1531,17 @@ test(
 		-- 段の番号・立つ所（x, z）・その画に入る、その段で出た行（炎か煙の点が 2 つ以上）。真ん中の行は Studio で撮る所
 		-- （docs/map/iga-3.md の「景色と燃える城」）
 		local basho: { { bango: number, x: number, z: number, hi: { string } } } = {
-			-- 3 段: 火矢台のそば（東の沢の拠点の中。火矢台から 23）・衝車を護衛する隊が止まる所・投石機を護衛する隊が止まる所
-			{ bango = 3, x = 300, z = 180, hi = { "KojoKemuriHigashi", "KojoSuiMonYagura", "KojoSuiMonKabe" } },
-			{ bango = 3, x = shoshaX, z = shoshaZ, hi = { "KojoKemuriNaka" } },
+			-- 3 段: 火矢台のそば（東の沢の拠点の中。火矢台から 23）・衝車のそば（護衛する隊が止まる所の 12 東。道の東寄り）・
+			-- 投石機を護衛する隊が止まる所・西の竹林の拠点の中心
+			{ bango = 3, x = 300, z = 180, hi = { "KojoSuiMonYagura", "KojoSuiMonKabe" } },
+			{ bango = 3, x = shoshaX + 12, z = shoshaZ, hi = { "KojoKemuriOte" } },
 			{ bango = 3, x = tosekikiX, z = tosekikiZ, hi = { "KojoKemuriNishi" } },
-			-- 4 段: 西曲輪（西寄り）と、三の丸の 3 曲輪の中心
-			{ bango = 4, x = -240, z = -30, hi = { "SannomaruNinoKabeNishi", "SannomaruNinoKabeNaka" } },
+			{ bango = 3, x = kyoten.NishiTake.x, z = kyoten.NishiTake.z, hi = { "KojoKemuriKaramete" } },
+			-- 4 段: 西曲輪（西寄り）と、三の丸の 3 曲輪の中心、大手曲輪の西寄り
+			{ bango = 4, x = -240, z = -30, hi = { "SannomaruNinoKabeNishi" } },
 			{ bango = 4, x = kyoten.NishiKuruwa.x, z = kyoten.NishiKuruwa.z, hi = { "SannomaruNinoKabeNishi" } },
 			{ bango = 4, x = kyoten.OteKuruwa.x, z = kyoten.OteKuruwa.z, hi = { "SannomaruNinoKabeNaka" } },
+			{ bango = 4, x = -20, z = 10, hi = { "SannomaruNinoKabeNaka" } },
 			{ bango = 4, x = kyoten.HigashiKuruwa.x, z = kyoten.HigashiKuruwa.z, hi = { "SannomaruNinoKabeHigashi" } },
 			-- 5 段: 中の櫓台（南寄り。天守の煙も入る）と、奥曲輪の 3 拠点の中心
 			{ bango = 5, x = 10, z = -60, hi = { "OkuNinoKabeNaka", "OkuNinoKabeHigashi", "TenshuKemuri" } },
@@ -1576,7 +1582,7 @@ test(
 				end
 			end
 		end
-		expect(mita).toEqual({ [3] = 3, [4] = 4, [5] = 4, [6] = 4 })
+		expect(mita).toEqual({ [3] = 4, [4] = 5, [5] = 4, [6] = 4 })
 		-- 動かす前の場所（破った後ろの線。4 段の大手門の櫓の火は大手曲輪の南、5 段の外の線の隅櫓は奥曲輪の南）は、
 		-- 北を向いたカメラの後ろで、画に入らなかった
 		local k = kameraOf(kyoten.OteKuruwa.x, kyoten.OteKuruwa.z, 13)
