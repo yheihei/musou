@@ -2285,6 +2285,7 @@ export type KyuchiSection = {
 	YochoHankei: number,
 	KashiraZure: number,
 	DojiJogen: number,
+	KasanenaiByo: number,
 	Tsuyosa: { [string]: KyuchiTsuyosa },
 	Shiki: { [string]: KyuchiShiki },
 	Mitame: { [string]: KyuchiMitame },
@@ -10977,6 +10978,9 @@ local Config: Config = {
 		YochoHankei = 9, -- 予兆を出す点の、将からの距離（スタッド。下忍の広がり GeninKotai 節の Spread 10 の内）
 		KashiraZure = 7, -- 伏兵の頭の部隊を出す場所の、将からの距離（スタッド。将から見て地域の中心の側）
 		DojiJogen = 3, -- 同時に窮地にできる将の数（本文「3 人まで」。予兆の間の将も数える）
+		-- 行の欄 kasanenai（ほかの窮地と重ねない）を書いた罠が、同じ段のほかの窮地が済んでから発動するまでに空ける秒
+		-- （#339 の PM判断 2026-12-05 17:15「2 段は救えを 1 つずつ見せて覚える所」。仮の値）
+		KasanenaiByo = 10,
 		-- 伏兵の強さの組（行の tsuyosa）。囲まれた時の体力が TaoreruByo 秒で尽きる速さで減る。伏兵の兵が減ると、減りは
 		-- KashiraWari まで緩む（兵が半分なら 0.85 倍）。本文の仮の目安「何もしなくて 60〜90 秒で倒れる」に、味方の部隊との
 		-- 交戦で伏兵が減って緩んだ後も収まる値にする（伊賀3 の 2 か所で 76〜87 秒。Kyuchi.spec.luau）

@@ -141,7 +141,8 @@ local function yocho(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi)
 	-- 部隊は今の位置に止める（将の位置へ寄せない）
 	local butai = if d.butai then ButaiService.get(d.butai) else nil
 	if butai then
-		HoshinService.overridePosition(butai.id, butai.position)
+		-- どの判断にも譲らない差し替え（護衛・足止めより窮地が先。#339 の PM判断 2026-12-05 17:15）
+		HoshinService.overridePosition(butai.id, butai.position, nil, nil, true)
 	end
 	local araware = Kyuchi.arawareOf(teigi.mitame)
 	if araware then

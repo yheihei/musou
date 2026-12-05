@@ -169,6 +169,8 @@ type Override = {
 	gouryu: boolean?,
 	-- 位置へ向かわせる間、部隊の軍を止める落石の岩にかかる道筋を迂回路に替えるか（overridePosition の ukai。#334）
 	ukai: boolean?,
+	-- どの判断にも譲らない差し替えか（overridePosition の saisaki。窮地で囲まれた将の部隊。#339。Hoshin.sashikaeTsukauKa）
+	saisaki: boolean?,
 }
 
 local HoshinService = {}
@@ -1315,11 +1317,17 @@ local function think()
 		local entry = entries[butai.id]
 		-- 位置の差し替え（倒せない強敵の足止めなど）より先にする判断（護衛。Hoshin.SASHIKAE_YORI_SAKI。#346）の部隊は、
 		-- 差し替えを使わずに方針の判断で動かす（差し替えは外さない。護衛が終わった時に残っていれば、差し替えへ戻る）
+		-- どの判断にも譲らない差し替え（窮地で囲まれた将の部隊。#339）は、護衛の判断も受けない（Hoshin.sashikaeTsukauKa）
 		if
 			override
 			and override.position
 			and entry
-			and Hoshin.sashikaeYoriSakiOf(butaiInputOf(butai, entry), kyotenList, tsunagariList, tekiList)
+			and not Hoshin.sashikaeTsukauKa(
+				override.saisaki == true,
+				not override.saisaki
+					and Hoshin.sashikaeYoriSakiOf(butaiInputOf(butai, entry), kyotenList, tsunagariList, tekiList)
+						~= nil
+			)
 		then
 			decideButai(butai, entry, kyotenList, tsunagariList, tekiList)
 			continue
@@ -1598,14 +1606,22 @@ end
 -- 部隊を位置へまっすぐ向かわせ、seconds 秒（省くと release まで）方針の判断で目的地を変えない。部隊がいなければ false。
 -- ukai が true なら、道の障壁を置いている間、部隊の軍を止める落石の岩にかかる道筋を、岩の並びを除いた迂回路に替える
 -- （#334。無限の追手が、落とされた岩の手前で止まり続けずに遠回りする。向かわせている間に岩が落ちたら、その時に道筋を
--- 引き直す。rethinkIwa）。迂回路が無ければ今までどおり岩の手前で止まる。省くと今までどおり
+-- 引き直す。rethinkIwa）。迂回路が無ければ今までどおり岩の手前で止まる。省くと今までどおり。
+-- saisaki が true なら、どの判断にも譲らない差し替えにする（#339 の PM判断 2026-12-05 17:15「窮地が先」。窮地で囲まれた将の
+-- 部隊。護衛の判断を受けず、護衛で離していた交戦も戻す）。saisaki の差し替えがある間は、saisaki でない差し替え（倒せない強敵の
+-- 足止めなど）で書き換えない（false を返す）。先後は Hoshin.sashikaeTsukauKa の 1 か所
 function HoshinService.overridePosition(
 	butaiId: string,
 	position: Butai.Point,
 	seconds: number?,
-	ukai: boolean?
+	ukai: boolean?,
+	saisaki: boolean?
 ): boolean
 	if not ButaiService.get(butaiId) then
+		return false
+	end
+	local mae = overrides[butaiId]
+	if mae and mae.saisaki and not saisaki then
 		return false
 	end
 	local target = { x = position.x, z = position.z }
@@ -1614,14 +1630,22 @@ function HoshinService.overridePosition(
 		position = target,
 		untilTime = if seconds then os.clock() + seconds else nil,
 		ukai = ukai,
+		saisaki = saisaki,
 	}
 	gouryuDecisions[butaiId] = nil
 	saisetsuzokuDecisions[butaiId] = nil
 	forgetTettai(butaiId)
 	-- 差し替えより先にする判断（護衛。#346）で動いている部隊は、差し替えを覚えるだけで、今は向かわせない（次の判断までの間に
-	-- 兵器のそばを離れない）
+	-- 兵器のそばを離れない）。どの判断にも譲らない差し替え（saisaki）は、護衛の判断を捨てて今すぐ向かわせる
 	local ima = decisions[butaiId]
-	if not (ima and Hoshin.sashikaeYoriSakiKa(ima)) then
+	local yoriSaki = ima ~= nil and Hoshin.sashikaeYoriSakiKa(ima)
+	if Hoshin.sashikaeTsukauKa(saisaki == true, yoriSaki) then
+		if yoriSaki then
+			decisions[butaiId] = nil
+			if ButaiService.ridatsuRemaining(butaiId) then
+				ButaiService.keepRidatsu(butaiId, 0, {})
+			end
+		end
 		ButaiService.setMokutekichi(butaiId, target, nil, nil, nil, ukai)
 	end
 	return true
@@ -1637,8 +1661,13 @@ end
 
 -- 差し替えた目的地を外し、次の判断から方針に戻す。前の判断は引き継がない。次の判断までの理由は Hoshin.releasedRiyuOf
 -- （方針で動く部隊は選び直し、判断を止めていればその場で止めて停止中、方針で動かさない部隊は無し）で、外した差し替えの
--- 理由（再編・再編中断など）と目指す拠点を残さない。差し替えていなければ何もせず false
-function HoshinService.release(butaiId: string): boolean
+-- 理由（再編・再編中断など）と目指す拠点を残さない。差し替えていなければ何もせず false。saisakiNokosu が true なら、
+-- どの判断にも譲らない差し替え（overridePosition の saisaki。窮地の部隊）は外さずに false（足止めを解く側が、窮地を解かない）
+function HoshinService.release(butaiId: string, saisakiNokosu: boolean?): boolean
+	local ima = overrides[butaiId]
+	if saisakiNokosu and ima and ima.saisaki then
+		return false
+	end
 	gouryuDecisions[butaiId] = nil
 	saisetsuzokuDecisions[butaiId] = nil
 	if not overrides[butaiId] then

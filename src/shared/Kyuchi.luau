@@ -15,6 +15,9 @@
 -- - 救えた（Tasuketa）: 伏兵の頭が倒れるか、囲む兵が尽きる。将が自由になる
 -- - 救えなかった（Utareta）: 囲まれた将が倒される（何に倒されても。今ある一時退避の流れへ）
 -- - 同時に窮地にできる将は DojiJogen 人まで（予兆の間の将も数える）。超える罠は仕掛かったまま待つ
+-- - 重ねない（行の欄 kasanenai。#339 の PM判断 2026-12-05 17:15）: 欄を書いた罠は、同じ段のほかの窮地が予兆・囲みの間と、
+--   済んで（救えた・倒された）から KasanenaiByo 秒の間は、仕掛かったまま待つ。同じ見回りで何行も発動できる時は、囲む相手が
+--   地域に入ったのが早い行から発動する（同じ時刻なら表の順）。欄の無い行は今までどおり重ねる
 -- - 囲む相手の決め方 Saisho: 仕掛かっている間に最初に地域に入った将。同じ見回りで入った将どうしは、行の kouho の順、
 --   その次にキャラクター ID の順
 
@@ -174,6 +177,28 @@ function Kyuchi.dojiOf(state: State): number
 		end
 	end
 	return kazu
+end
+
+-- 罠 wana が、ほかの窮地と重ねない決まり（行の欄 kasanenai）で今は発動できないか。同じ段のほかの罠が予兆・囲みの間と、
+-- 救えた・倒されたで済んでから KasanenaiByo 秒の間は true。欄の無い行はいつも false（消えた罠は数えない）
+function Kyuchi.kasanenaiMachiKa(state: State, wana: Wana, now: number, params: Params?): boolean
+	if not wana.teigi.kasanenai then
+		return false
+	end
+	local p = params or Config.Kyuchi
+	for _, other in state.list do
+		if other == wana or other.teigi.dan ~= wana.teigi.dan then
+			continue
+		end
+		if other.jotai == "Yocho" or other.jotai == "Kakomi" then
+			return true
+		end
+		local owariAt = other.owariAt
+		if (other.jotai == "Tasuketa" or other.jotai == "Utareta") and owariAt and now - owariAt < p.KasanenaiByo then
+			return true
+		end
+	end
+	return false
 end
 
 -- 将 id が、今どれかの罠の相手（予兆か囲まれている）か
@@ -340,7 +365,9 @@ function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Deki
 		end
 	end
 	local imaJun = if input.dan then state.danJun[input.dan] else nil
-	for _, wana in state.list do
+	-- 発動できる罠（囲む相手が地域にいる）を、相手が入ったのが早い順に並べる（同じ時刻は表の順）
+	local koho: { { wana: Wana, chushin: Point, at: number, jun: number } } = {}
+	for index, wana in state.list do
 		if wana.jotai ~= "Machi" then
 			continue
 		end
@@ -355,7 +382,21 @@ function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Deki
 			continue
 		end
 		local sho = erabu(state, wana, input, chushin)
-		if not sho or Kyuchi.dojiOf(state) >= p.DojiJogen then
+		if sho then
+			table.insert(koho, { wana = wana, chushin = chushin, at = wana.haitta[sho.id] or now, jun = index })
+		end
+	end
+	table.sort(koho, function(a, b)
+		if a.at ~= b.at then
+			return a.at < b.at
+		end
+		return a.jun < b.jun
+	end)
+	for _, item in koho do
+		local wana = item.wana
+		-- 先に発動した罠が同じ将を取っていれば、残りの将から選び直す
+		local sho = erabu(state, wana, input, item.chushin)
+		if not sho or Kyuchi.dojiOf(state) >= p.DojiJogen or Kyuchi.kasanenaiMachiKa(state, wana, now, p) then
 			continue
 		end
 		wana.jotai = "Yocho"

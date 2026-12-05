@@ -3387,6 +3387,18 @@ test(
 	end
 )
 
+test(
+	"差し替えと判断の先後は 1 か所: 窮地の差し替え（saisaki）は護衛の判断より先、護衛の判断はほかの差し替えより先（#339 #346）",
+	function()
+		-- 窮地の差し替えは、今の判断が護衛でも護衛でなくても使う
+		expect(Hoshin.sashikaeTsukauKa(true, true)).toBe(true)
+		expect(Hoshin.sashikaeTsukauKa(true, false)).toBe(true)
+		-- ほかの差し替え（足止め・追手）は、護衛の判断には譲る
+		expect(Hoshin.sashikaeTsukauKa(false, true)).toBe(false)
+		expect(Hoshin.sashikaeTsukauKa(false, false)).toBe(true)
+	end
+)
+
 test("理由の一覧は重ならない", function()
 	local seen: { [string]: boolean } = {}
 	for _, riyu in Hoshin.riyuList do

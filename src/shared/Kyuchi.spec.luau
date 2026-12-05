@@ -18,6 +18,7 @@ local P: Kyuchi.Params = {
 	YochoHankei = 9,
 	KashiraZure = 7,
 	DojiJogen = 3,
+	KasanenaiByo = 10,
 	Tsuyosa = { Futsu = { TaoreruByo = 80, KashiraWari = 0.5 } },
 	Shiki = { Futsu = { Tasuketa = 8, Utareta = 15, UtaretaTeki = 10 } },
 	Mitame = { Fukuhei = { Araware = "Tsuchikemuri" } },
@@ -80,6 +81,132 @@ local function kakomu(state: Kyuchi.State, health: number?): Kyuchi.Sho
 	})
 	return rei
 end
+
+test(
+	"重ねない欄（#339）: 欄を書いた罠は、同じ段のほかの窮地が予兆・囲みの間と、済んでから KasanenaiByo 秒の間は発動しない",
+	function()
+		local a, b = teigiOf("A", { "Rei" }), teigiOf("B", { "Shion" })
+		a.kasanenai, b.kasanenai = true, true
+		local state = stateOf({ a, b })
+		local chushin = { A = { x = 0, z = 0 }, B = { x = 100, z = 0 } }
+		local rei, shion = sho("Rei", 0, 0), sho("Shion", 100, 0)
+		local function susumu(now: number, fukuhei: { [string]: Kyuchi.Fukuhei }?): { string }
+			return shuruiOf(
+				Kyuchi.susumeru(
+					state,
+					nyuryoku({ now = now, dan = "Ban", sho = { rei, shion }, chushin = chushin, fukuhei = fukuhei }),
+					P
+				)
+			)
+		end
+		-- 同じ見回りで 2 人とも中にいても、発動するのは 1 つだけ（同じ時刻は表の順）
+		expect(susumu(0)).toEqual({ "Yocho:A" })
+		-- 予兆・囲みの間は、もう 1 つは待つ
+		expect(susumu(1)).toEqual({ "Kakomu:A" })
+		local iru = { A = { kashira = true, heisu = 40 } }
+		expect(
+			shuruiOf(
+				Kyuchi.susumeru(
+					state,
+					nyuryoku({ now = 2, dt = 0, dan = "Ban", sho = { rei, shion }, chushin = chushin, fukuhei = iru }),
+					P
+				)
+			)
+		).toEqual({})
+		expect(Kyuchi.kasanenaiMachiKa(state, state.list[2], 2, P)).toBe(true)
+		-- 頭を倒して救えた（時刻 20）。そこから 10 秒は空ける
+		expect(susumu(20, { A = { kashira = false, heisu = 40 } })).toEqual({ "Tasuketa:A" })
+		expect(susumu(29.5)).toEqual({})
+		expect(Kyuchi.kasanenaiMachiKa(state, state.list[2], 29.9, P)).toBe(true)
+		expect(Kyuchi.kasanenaiMachiKa(state, state.list[2], 30, P)).toBe(false)
+		expect(susumu(30)).toEqual({ "Yocho:B" })
+	end
+)
+
+test(
+	"重ねない欄: 先に将が入った罠が先に出る（表の順は後でも）。倒されて済んだ時も空ける。欄の無い行は今までどおり重ねる",
+	function()
+		local a, b = teigiOf("A", { "Rei" }), teigiOf("B", { "Shion" })
+		a.kasanenai, b.kasanenai = true, true
+		local state = stateOf({ a, b })
+		local chushin = { A = { x = 0, z = 0 }, B = { x = 100, z = 0 } }
+		local rei, shion = sho("Rei", 0, 0), sho("Shion", 100, 0)
+		-- 段の番が来る前から B の地域に紫苑、A の地域の外に令。番が来た見回りで B だけが入り、次に令が入る
+		local soto = sho("Rei", 50, 0)
+		expect(
+			shuruiOf(
+				Kyuchi.susumeru(state, nyuryoku({ now = 0, dan = "Ban", sho = { soto, shion }, chushin = chushin }), P)
+			)
+		).toEqual({ "Yocho:B" })
+		-- 令が後から入っても、B が済むまで A は待つ
+		expect(
+			shuruiOf(
+				Kyuchi.susumeru(state, nyuryoku({ now = 1, dan = "Ban", sho = { rei, shion }, chushin = chushin }), P)
+			)
+		).toEqual({ "Kakomu:B" })
+		-- 紫苑が倒された（入力から消える）→ B は Utareta。A は 10 秒空けてから
+		expect(shuruiOf(Kyuchi.susumeru(
+			state,
+			nyuryoku({
+				now = 5,
+				dan = "Ban",
+				sho = { rei },
+				chushin = chushin,
+				fukuhei = { B = { kashira = true, heisu = 40 } },
+			}),
+			P
+		))).toEqual({ "Utareta:B" })
+		expect(
+			shuruiOf(Kyuchi.susumeru(state, nyuryoku({ now = 14.5, dan = "Ban", sho = { rei }, chushin = chushin }), P))
+		).toEqual({})
+		expect(
+			shuruiOf(Kyuchi.susumeru(state, nyuryoku({ now = 15, dan = "Ban", sho = { rei }, chushin = chushin }), P))
+		).toEqual({
+			"Yocho:A",
+		})
+
+		-- 同じ見回りで両方が発動できる時は、相手が入ったのが早い行から（A は表で先でも、紫苑が先に入っていれば B）
+		local c, d = teigiOf("A", { "Rei" }), teigiOf("B", { "Shion" })
+		c.kasanenai, d.kasanenai = true, true
+		local jun = stateOf({ c, d })
+		-- 上限 0 で発動を止めたまま、入った時刻だけ覚えさせる
+		local tomeru = table.clone(P)
+		tomeru.DojiJogen = 0
+		expect(
+			Kyuchi.susumeru(jun, nyuryoku({ now = 0, dan = "Ban", sho = { soto, shion }, chushin = chushin }), tomeru)
+		).toEqual({})
+		expect(
+			Kyuchi.susumeru(jun, nyuryoku({ now = 1, dan = "Ban", sho = { rei, shion }, chushin = chushin }), tomeru)
+		).toEqual({})
+		expect(
+			shuruiOf(
+				Kyuchi.susumeru(jun, nyuryoku({ now = 2, dan = "Ban", sho = { rei, shion }, chushin = chushin }), P)
+			)
+		).toEqual({ "Yocho:B" })
+
+		-- 欄の無い行は、同じ見回りで 2 つとも発動する（山場の同時の窮地。#343）
+		local kasaneru = stateOf({ teigiOf("A", { "Rei" }), teigiOf("B", { "Shion" }) })
+		expect(
+			shuruiOf(
+				Kyuchi.susumeru(
+					kasaneru,
+					nyuryoku({ now = 0, dan = "Ban", sho = { rei, shion }, chushin = chushin }),
+					P
+				)
+			)
+		).toEqual({ "Yocho:A", "Yocho:B" })
+		expect(Kyuchi.kasanenaiMachiKa(kasaneru, kasaneru.list[2], 0, P)).toBe(false)
+		-- 欄を片方だけに書くと、書いた行だけが待つ
+		local e = teigiOf("B", { "Shion" })
+		e.kasanenai = true
+		local katahou = stateOf({ teigiOf("A", { "Rei" }), e })
+		expect(
+			shuruiOf(
+				Kyuchi.susumeru(katahou, nyuryoku({ now = 0, dan = "Ban", sho = { rei, shion }, chushin = chushin }), P)
+			)
+		).toEqual({ "Yocho:A" })
+	end
+)
 
 test(
 	"発動 → 予兆 → 囲む → 救えた: 段の番が来るまでは何も起きず、番の間に相手の将が地域の中にいれば予兆、YochoByo 秒後に囲み、伏兵の頭が倒れたら救えた",
@@ -494,6 +621,9 @@ test(
 		end
 		local rows = Dankai.kyuchiOf("Iga3")
 		expect(#rows).toBe(2)
+		-- 2 段の 2 か所は重ねない（1 つずつ救える並び。#339 の PM判断 2026-12-05 17:15）。空ける秒は 10
+		expect({ rows[1].kasanenai, rows[2].kasanenai } :: { any }).toEqual({ true, true } :: { any })
+		expect(Config.Kyuchi.KasanenaiByo).toBe(10)
 		local nishi, higashi = rows[1], rows[2]
 		expect({ nishi.id, nishi.dan, nishi.fukuhei, nishi.mitame }).toEqual({
 			"OtoFukuhei",

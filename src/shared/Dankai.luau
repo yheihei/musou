@@ -238,6 +238,10 @@ export type Kyuchi = {
 	shiki: string,
 	-- 見た目の種類（Kyuchi 節の Mitame の名前。伏兵・糸・狐火。予兆と伏兵の頭の現れの演出が変わるだけで、流れは同じ）
 	mitame: string,
+	-- ほかの窮地と重ねない（省くと重ねる）。true の行は、同じ段のほかの窮地が予兆・囲みの間と、済んで（救えた・倒された）から
+	-- Kyuchi 節の KasanenaiByo 秒の間は発動しない（#339 の PM判断 2026-12-05 17:15。1 人で 1 つずつ救える並びにする行に書く。
+	-- 山場で何人も同時に囲む行には書かない）
+	kasanenai: boolean?,
 }
 
 -- 倒せない強敵（#249 の PM判断 2026-12-04 09:25）。jonin の上忍が戦場に出たら（段の効果 Shutsugen）、Config.luau の Kyoteki 節の
@@ -555,6 +559,7 @@ local definitions: { [string]: Teigi } = {
 				tsuyosa = "Futsu",
 				shiki = "Futsu",
 				mitame = "Fukuhei",
+				kasanenai = true,
 			},
 			{
 				id = "UkaFukuhei",
@@ -565,6 +570,7 @@ local definitions: { [string]: Teigi } = {
 				tsuyosa = "Futsu",
 				shiki = "Futsu",
 				mitame = "Kitsunebi",
+				kasanenai = true,
 			},
 		},
 	},

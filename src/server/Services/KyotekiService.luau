@@ -148,7 +148,7 @@ local function taosareta(jotai: Jotai)
 	nokosu("Taosareta", jotai.teigi.jonin)
 	local ashidome = jotai.teigi.ashidome
 	if ashidome then
-		HoshinService.release(ashidome)
+		HoshinService.release(ashidome, true)
 	end
 	print(`[Kyoteki] {jotai.teigi.jonin} が倒された`)
 end
@@ -166,7 +166,7 @@ local function saru(jotai: Jotai)
 	end
 	local ashidome = jotai.teigi.ashidome
 	if ashidome then
-		HoshinService.release(ashidome)
+		HoshinService.release(ashidome, true)
 	end
 	serifu(jotai.teigi.saru)
 	print(`[Kyoteki] {id} が去った`)

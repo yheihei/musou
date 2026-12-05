@@ -1730,6 +1730,17 @@ function Hoshin.sashikaeYoriSakiKa(decision: Decision): boolean
 	return decision.riyu ~= nil and table.find(Hoshin.SASHIKAE_YORI_SAKI, decision.riyu) ~= nil
 end
 
+-- 外からの位置の差し替えを、方針の判断より先に使うか。順はこの 1 か所で決める（部隊 ID・人物 ID・ステージで分けない）:
+-- 1) どの判断にも譲らない差し替え（saisaki。窮地で囲まれた将の部隊。#339 の PM判断 2026-12-05 17:15「窮地が先。囲まれた将の
+--    部隊は護衛・足止めの判断を受けず、将のそばで伏兵と交戦を続ける」）
+-- 2) 差し替えより先にする判断（yoriSaki。SASHIKAE_YORI_SAKI の護衛）
+-- 3) ほかの差し替え（倒せない強敵の足止め・無限の追手）
+-- 4) ほかの判断
+-- saisaki は差し替えがどの判断にも譲らないものか、yoriSaki は今の判断が差し替えより先にする判断か
+function Hoshin.sashikaeTsukauKa(saisaki: boolean, yoriSaki: boolean): boolean
+	return saisaki or not yoriSaki
+end
+
 -- 同じ軍 gun で同じ戦線の並び sensen の部隊の兵数の合計（#274。並びは拠点 ID の列が同じなら同じ戦線）。並びが無ければ 0
 function Hoshin.sensenHeiOf(list: { SensenHei }, gun: Gun.Gun, sensen: { string }?): number
 	if not sensen then
