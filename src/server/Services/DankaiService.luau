@@ -127,24 +127,24 @@ function DankaiService.setKyuchiProvider(provider: () -> (string?, { string }))
 	kyuchiProvider = provider
 end
 
--- 窮地を待つ段（Dankai.luau の段の欄 kyuchiMatsu。#343）が、まだ窮地の発動を待つか（段の ID と欄の数を受ける）。KyuchiService が
--- 渡す（判断は Kyuchi.danMatsuKa）。渡されていない・失敗した時は待たない（段を止めない）
-local kyuchiMatsuProvider: ((danId: string, kazu: number) -> boolean)? = nil
+-- 済む時に窮地を起こす段（Dankai.luau の段の欄 kyuchiOkosu。#343）が済んだ時に、その段のまだ発動していない窮地を発動させる
+-- 口（段の ID を受ける）。KyuchiService が渡す（判断は Kyuchi.danOwariOkosu）。渡されていない・失敗した時も段は済む
+-- （段を止めない）
+local kyuchiOkosuHandler: ((danId: string) -> ())? = nil
 
-function DankaiService.setKyuchiMatsuProvider(provider: (danId: string, kazu: number) -> boolean)
-	kyuchiMatsuProvider = provider
+function DankaiService.setKyuchiOkosu(handler: (danId: string) -> ())
+	kyuchiOkosuHandler = handler
 end
 
-local function kyuchiMatsu(danId: string, kazu: number): boolean
-	local provider = kyuchiMatsuProvider
-	if not provider then
-		return false
+local function kyuchiOkosu(danId: string)
+	local handler = kyuchiOkosuHandler
+	if not handler then
+		return
 	end
-	local ok, matsu = pcall(provider, danId, kazu)
+	local ok, problem = pcall(handler, danId)
 	if not ok then
-		warn(`[Dankai] 段 {danId} が窮地を待つかを読めなかった: {matsu}`)
+		warn(`[Dankai] 段 {danId} の済む時の窮地を起こせなかった: {problem}`)
 	end
-	return ok and matsu == true
 end
 
 -- 今の段の番の間の、窮地の目標の文と対象（戦闘のフェーズの間だけ）
@@ -373,10 +373,15 @@ local function hyoka(kyosei: boolean?)
 	if not current or StageService.getPhase() ~= "Battle" then
 		return
 	end
-	local kekka = if kyosei then Dankai.tobasu(current) else Dankai.susumu(current, totatsu(current), kyuchiMatsu)
+	local kekka = if kyosei then Dankai.tobasu(current) else Dankai.susumu(current, totatsu(current))
 	for _, id in kekka.sunda do
 		nokosu("Sunda", id)
 		print(`[Dankai] {current.stageId} の段 {id} が済んだ（出撃 {kai}）`)
+		-- 済む時に窮地を起こす段（#343）は、まだ発動していない窮地を、段の効果より先に発動させる（窓口で飛ばした時は起こさない）
+		if table.find(kekka.kyuchiOkosu, id) then
+			nokosu("KyuchiOkosu", id)
+			kyuchiOkosu(id)
+		end
 		okosu(current, id)
 	end
 	local tsugi = kekka.tsugi
@@ -435,7 +440,7 @@ local function registerDebugCommands()
 		"DumpDankai",
 		"",
 		"段階の目標（#159）の今の段・覚えた上忍の撃破と拠点の制圧・残りの対象（nokori）・制圧の段であといくつ落とすか（seiatsuAto）・"
-			.. "条件は済んでいて窮地の発動を待っているか（kyuchiMachi。#343）・"
+			.. "今の段が、済む時にまだ発動していない窮地を発動させる段か（kyuchiOkosu。#343。済んだ時は記録に KyuchiOkosu）・"
 			.. "区画の景色が今の段で向かう進みと時刻（keshiki。#341。段で進む区画だけ。画面の今の値はクライアントの Lighting の"
 			.. " Attribute の KeshikiSusumi）・"
 			.. "今の段で燃えている城の場所（enjo。#348。表のある区画だけ。画面に置いた数はクライアントの workspace.ShiroEnjo の"
@@ -494,11 +499,8 @@ local function registerDebugCommands()
 				nokori = Dankai.nokoriOf(current),
 				-- 今の番が制圧の段のとき、あといくつ落とせば済むか（#246。数の欄のある段は nokori の数より少ない。ほかの段は出ない）
 				seiatsuAto = Dankai.seiatsuAtoOf(current),
-				-- 今の段が、条件は済んでいて、窮地の発動を待っているか（#343。段の欄 kyuchiMatsu）
-				kyuchiMachi = dan ~= nil and dan.kyuchiMatsu ~= nil and Dankai.jokenSundaKa(current) and kyuchiMatsu(
-					dan.id,
-					dan.kyuchiMatsu
-				),
+				-- 今の段が、済む時に、まだ発動していない窮地を発動させる段か（#343。段の欄 kyuchiOkosu）
+				kyuchiOkosu = dan ~= nil and dan.kyuchiOkosu == true,
 				-- 区画の景色が今の段で向かう進み（#341。段で進む区画だけ。全部済んだ後は最後の段の値を画面が持つので出さない）
 				keshiki = keshikiOf(current.stageId, dan),
 				-- 今の段で燃えている城の場所（#348。表 ShiroEnjo.luau の行の ID と、炎・照り返し・煙の数。表のある区画だけ。

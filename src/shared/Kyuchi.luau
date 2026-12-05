@@ -3,7 +3,8 @@
 -- Roblox の API は使わない。罠の表は Dankai.luau の段の表の kyuchi、値は Config.luau の Kyuchi 節、動かすのは KyuchiService。
 --
 -- 流れはどの罠も同じ（行ごとの専用の処理は書かない）:
--- - 仕掛かる: 行の段（dan）の番の間だけ。番が来る前は何も起きず、味方の将が来ないまま段が進んだら消える（Kieta）
+-- - 仕掛かる: 行の段（dan）の番の間だけ。番が来る前は何も起きず、味方の将が来ないまま段が進んだら消える（Kieta）。
+--   消えるのは待ちの行だけで、予兆・囲みの行は段が進んでも続く
 -- - 発動: 仕掛かっている間に、行の相手（aite）の将の率いる部隊が地域の中にいる。外から入った時だけでなく、番が来た時に
 --   もう中にいても発動する（#320 の確認で、秘計の伏兵は近くに味方の部隊がいると断られ、開戦の段が済んだ時に西の手は
 --   もう竹林に着いていた）。近くにほかの味方の部隊がいても断らない。操作キャラ・首領・増援の部隊・部隊を失った将では
@@ -25,8 +26,11 @@
 --   上忍が倒されると、この主を持つ行で囲まれている将は全員自由になる（救えた。理由 Nushi。士気と台詞は、ほかの救えたと同じで
 --   1 人ごと）。予兆の間の行は囲まずに消え、まだ発動していない行も消える（理由 NushiNashi。主のいない伏兵は出ない）。
 --   欄の無い行は今までどおり
--- - 窮地を待つ段（段の欄 kyuchiMatsu。Dankai.luau）: その段の窮地が欄の数だけ発動する（予兆に入る）まで、段は条件を満たしても
---   済まない（danMatsuKa）。待っている行に、囲める将（行の相手で、生きて部隊を率いている将）が 1 人も残っていなければ待たない
+-- - 済む時に窮地を起こす段（段の欄 kyuchiOkosu。Dankai.luau。#343 の PM判断 2026-12-06）: その段が条件を満たして済む時に、
+--   まだ発動していない行を、地域を見ずにその場で発動させる（danOwariOkosu。相手は、行の相手になれて、生きて兵のいる部隊を
+--   率いていて、ほかの罠の相手でない将。行の kouho の順、その次にキャラクター ID の順。場所は将の今の位置）。重ねない欄は
+--   見ない（待つ次が無い）。同時の上限は守る。相手のいない行と上限を超えた行は待ちのまま残り、次の見回りで消える
+--   （Kieta・DanOwari。今までどおり）。段は待たない。発動した行（予兆・囲み）は、段が進んでも消えず、流れは同じ
 -- - 囲んでいる間の見え方（#356）: 囲む部隊に、部隊の省ける欄を 2 つ付けるだけ（個体の並び方 = 囲まれた将を中心にした輪
 --   narabiOf、枠の優先 = 輪の数までは先に出す wakuSakiOf）。個体を出すのは GeninKotaiService で、窮地の分岐は持たない。
 --   救えた・倒された・消えたで外す
@@ -288,18 +292,27 @@ local function owaru(wana: Wana, jotai: Jotai, riyu: Riyu, now: number): Dekigot
 	}
 end
 
+-- 待っている罠 wana を、将 sho を相手に発動させる（予兆に入る。場所は将の今の位置）。見回り・段が済む時・窓口で同じ
+local function hatsudo(wana: Wana, sho: Sho, now: number): Dekigoto
+	wana.jotai = "Yocho"
+	wana.sho = sho.id
+	wana.butai = sho.butai
+	wana.ichi = { x = sho.x, z = sho.z }
+	wana.yochoAt = now
+	return { shurui = "Yocho", wana = wana.teigi.id, sho = sho.id, butai = sho.butai, ichi = wana.ichi }
+end
+
+-- 将 sho が、行 teigi の相手になれるか（行の相手で、生きて、兵のいる部隊を率いている）
+local function aiteDekiru(teigi: Dankai.Kyuchi, sho: Sho): boolean
+	return sho.butai ~= nil and sho.heisu > 0 and sho.health > 0 and Kyuchi.kouhoJunOf(teigi, sho.id) ~= nil
+end
+
 -- 仕掛かっている罠 wana の地域の中にいる相手の将を覚え直し、囲む相手を選ぶ（いなければ nil）
 local function erabu(state: State, wana: Wana, input: Nyuryoku, chushin: Point): Sho?
 	local teigi = wana.teigi
 	local naka: { [string]: boolean } = {}
 	for _, sho in input.sho do
-		if
-			sho.butai ~= nil
-			and sho.heisu > 0
-			and sho.health > 0
-			and Kyuchi.kouhoJunOf(teigi, sho.id) ~= nil
-			and Kyuchi.chiikiNaka(chushin, teigi.chiiki.size, sho.x, sho.z)
-		then
+		if aiteDekiru(teigi, sho) and Kyuchi.chiikiNaka(chushin, teigi.chiiki.size, sho.x, sho.z) then
 			naka[sho.id] = true
 			if wana.haitta[sho.id] == nil then
 				wana.haitta[sho.id] = input.now
@@ -438,57 +451,58 @@ function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Deki
 		if not sho or Kyuchi.dojiOf(state) >= p.DojiJogen or Kyuchi.kasanenaiMachiKa(state, wana, now, p) then
 			continue
 		end
-		wana.jotai = "Yocho"
-		wana.sho = sho.id
-		wana.butai = sho.butai
-		wana.ichi = { x = sho.x, z = sho.z }
-		wana.yochoAt = now
-		table.insert(
-			dekigoto,
-			{ shurui = "Yocho", wana = wana.teigi.id, sho = sho.id, butai = sho.butai, ichi = wana.ichi }
-		)
+		table.insert(dekigoto, hatsudo(wana, sho, now))
 	end
 	return dekigoto
 end
 
--- 罠が発動したか（予兆に入ったことがある。予兆の間に将が倒れて待ちへ戻った罠と、発動する前に消えた罠は数えない）
-function Kyuchi.hatsudoKa(wana: Wana): boolean
-	return wana.jotai == "Yocho" or wana.jotai == "Kakomi" or wana.jotai == "Tasuketa" or wana.jotai == "Utareta"
-end
-
--- 窮地を待つ段（Dankai.luau の段の欄 kyuchiMatsu。#343）が、まだ窮地の発動を待つか。段 danId の罠が kazu 個発動していれば
--- 待たない。足りなくても、待っている罠（主が倒されていない行）に、囲める将（行の相手で、生きて兵のいる部隊を率いている将。
--- shoList は見回りの入力と同じ並び）が 1 人も残っていなければ待たない（進まなくなる形にしない）
-function Kyuchi.danMatsuKa(
+-- 済む時に窮地を起こす段（Dankai.luau の段の欄 kyuchiOkosu。#343）danId が、条件を満たして済んだ。その段の待っている罠を、
+-- 地域を見ずにその場で発動させて（予兆に入る）、起きたことを表の順に返す（動かす側が見回りの出来事と同じに起こす）。
+-- 相手は、行の相手になれて（生きて兵のいる部隊を率いている。shoList は見回りの入力と同じ並び）、ほかの罠の相手でない将の
+-- うち、行の kouho の順、その次にキャラクター ID の順で最初の 1 人。重ねない欄は見ない。同時の上限（DojiJogen）は守る。
+-- 主が倒された行・相手のいない行・上限を超えた行は待ちのまま残す（次の見回りが、今までどおり消す）。もう発動している行
+-- （予兆・囲み）と済んだ行には触らない。欄の無い段では呼ばない（呼ぶ側は Dankai.susumu の返す kyuchiOkosu の段だけを渡す）
+function Kyuchi.danOwariOkosu(
 	state: State,
 	danId: string,
-	kazu: number,
 	shoList: { Sho },
-	nushiTaoreta: { [string]: boolean }?
-): boolean
-	local hatsudo = 0
-	local dekiru = false
+	now: number,
+	nushiTaoreta: { [string]: boolean }?,
+	params: Params?
+): { Dekigoto }
+	local p = params or Config.Kyuchi
+	local dekigoto: { Dekigoto } = {}
 	for _, wana in state.list do
-		if wana.teigi.dan ~= danId then
+		local teigi = wana.teigi
+		if
+			teigi.dan ~= danId
+			or wana.jotai ~= "Machi"
+			or nushiTaoretaKa(wana, { nushiTaoreta = nushiTaoreta })
+			or Kyuchi.dojiOf(state) >= p.DojiJogen
+		then
 			continue
 		end
-		if Kyuchi.hatsudoKa(wana) then
-			hatsudo += 1
-		elseif wana.jotai == "Machi" and not nushiTaoretaKa(wana, { nushiTaoreta = nushiTaoreta }) then
-			for _, sho in shoList do
-				if
-					sho.butai ~= nil
-					and sho.heisu > 0
-					and sho.health > 0
-					and Kyuchi.kouhoJunOf(wana.teigi, sho.id) ~= nil
-				then
-					dekiru = true
-					break
-				end
+		local erabi: Sho? = nil
+		for _, sho in shoList do
+			if not aiteDekiru(teigi, sho) or Kyuchi.aiteChuKa(state, sho.id) then
+				continue
+			end
+			local ima = erabi
+			if not ima then
+				erabi = sho
+				continue
+			end
+			local jun = Kyuchi.kouhoJunOf(teigi, sho.id) :: number
+			local imaJun = Kyuchi.kouhoJunOf(teigi, ima.id) :: number
+			if jun < imaJun or (jun == imaJun and sho.id < ima.id) then
+				erabi = sho
 			end
 		end
+		if erabi then
+			table.insert(dekigoto, hatsudo(wana, erabi, now))
+		end
 	end
-	return hatsudo < kazu and dekiru
+	return dekigoto
 end
 
 -- ステージの罠の主の部隊 ID（行の欄 nushi。表の順。同じ主は 1 回）
@@ -519,12 +533,7 @@ function Kyuchi.okosu(state: State, id: string, sho: Sho, now: number, params: P
 	elseif Kyuchi.dojiOf(state) >= p.DojiJogen then
 		return nil, "DojiJogen"
 	end
-	wana.jotai = "Yocho"
-	wana.sho = sho.id
-	wana.butai = sho.butai
-	wana.ichi = { x = sho.x, z = sho.z }
-	wana.yochoAt = now
-	return { shurui = "Yocho", wana = id, sho = sho.id, butai = sho.butai, ichi = wana.ichi }, nil
+	return hatsudo(wana, sho, now), nil
 end
 
 -- 予兆を出す点（将の位置 ichi の周りに、YochoKazu 個を等しい角度で、YochoHankei 離して並べる）

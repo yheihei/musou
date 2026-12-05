@@ -1068,37 +1068,172 @@ test(
 )
 
 test(
-	"窮地を待つ段（#343）: その段の窮地が数だけ発動するまで待つ。囲める将が残っていなければ待たない。主が倒された行と、ほかの段の行は数えない",
+	"済む時に窮地を起こす段（#343）: 段が済んだ時、待っている行を地域を見ずにその場で発動させる（相手は行の kouho の順。場所は将の今の位置）。発動した行は、段が進んでも消えずに囲みへ進み、頭を倒す・主を倒すで救える",
 	function()
 		local state = stateOf(nushiRows())
-		local rei, atoza = sho("Rei", 500, 0), sho("Atoza", 500, 0)
-		-- どの行も待ちで、相手の将が生きて部隊を率いている: 待つ
-		expect(Kyuchi.danMatsuKa(state, "Ban", 1, { rei, atoza })).toBe(true)
-		-- ほかの段は、その段の行が無いので待たない
-		expect(Kyuchi.danMatsuKa(state, "Mae", 1, { rei, atoza })).toBe(false)
-		-- 囲める将がいない（誰もいない・行の相手でない・部隊を失った・倒れている）: 待たない
-		expect(Kyuchi.danMatsuKa(state, "Ban", 1, {})).toBe(false)
-		expect(Kyuchi.danMatsuKa(state, "Ban", 1, { sho("Karma", 0, 0) })).toBe(false)
-		local butaiNashi = sho("Rei", 0, 0)
-		butaiNashi.butai = nil
-		local heiNashi = sho("Atoza", 0, 0)
-		heiNashi.heisu = 0
-		expect(Kyuchi.danMatsuKa(state, "Ban", 1, { butaiNashi, heiNashi, sho("Shion", 0, 0, 0) })).toBe(false)
-		-- 主が倒された行は、もう発動しないので待たない
-		expect(Kyuchi.danMatsuKa(state, "Ban", 1, { rei, atoza }, { N = true })).toBe(false)
-		-- 1 つ発動（予兆）したら、数 1 の段は待たない。数 2 の段は、2 つ目を待つ
-		Kyuchi.susumeru(
+		-- どの将も地域の外。並びは kouho の順と逆にしておく
+		local yui, rei, atoza, shion =
+			sho("Yui", 300, 20), sho("Rei", 500, 0), sho("Atoza", 600, 10), sho("Shion", 700, -30)
+		local minna = { yui, rei, atoza, shion, sho("Karma", 0, 0) }
+		-- ほかの段が済んでも、何も起きない
+		expect(Kyuchi.danOwariOkosu(state, "Mae", minna, 7, nil, P)).toEqual({})
+		expect(Kyuchi.dojiOf(state)).toBe(0)
+		local d = Kyuchi.danOwariOkosu(state, "Ban", minna, 7, nil, P)
+		expect(d).toEqual({
+			{ shurui = "Yocho", wana = "A", sho = "Rei", butai = "MikataRei", ichi = { x = 500, z = 0 } },
+			{ shurui = "Yocho", wana = "B", sho = "Atoza", butai = "MikataAtoza", ichi = { x = 600, z = 10 } },
+			{ shurui = "Yocho", wana = "C", sho = "Shion", butai = "MikataShion", ichi = { x = 700, z = -30 } },
+		} :: { any })
+		expect(Kyuchi.dojiOf(state)).toBe(3)
+		for _, wana in state.list do
+			expect({ wana.jotai, wana.yochoAt } :: { any }).toEqual({ "Yocho", 7 } :: { any })
+		end
+		-- もう 1 度呼んでも、発動している行には触らない
+		expect(Kyuchi.danOwariOkosu(state, "Ban", minna, 7.2, nil, P)).toEqual({})
+		-- 段は次へ進んでいる。予兆の行は、段の終わりの掃除で消えない
+		d = Kyuchi.susumeru(state, nyuryoku({ now = 7.5, dan = "Ato", sho = minna, chushin = SAN_CHUSHIN }), P)
+		expect(d).toEqual({})
+		-- 予兆の秒が過ぎると、次の段の番の間でも囲む
+		d = Kyuchi.susumeru(state, nyuryoku({ now = 8, dan = "Ato", sho = minna, chushin = SAN_CHUSHIN }), P)
+		expect(shuruiOf(d)).toEqual({ "Kakomu:A", "Kakomu:B", "Kakomu:C" })
+		expect(#Kyuchi.kakomiListOf(state)).toBe(3)
+		-- 囲みも、段の終わりの掃除で消えない。A の頭を倒すと A の将が救える
+		local fukuhei = {
+			A = { kashira = false, heisu = 40 },
+			B = { kashira = true, heisu = 40 },
+			C = { kashira = true, heisu = 40 },
+		}
+		d = Kyuchi.susumeru(
 			state,
-			nyuryoku({ now = 0, dan = "Ban", sho = { sho("Atoza", 0, 0), rei }, chushin = SAN_CHUSHIN }),
+			nyuryoku({ now = 9, dan = "Ato", sho = minna, chushin = SAN_CHUSHIN, fukuhei = fukuhei }),
 			P
 		)
-		expect(state.list[2].jotai).toBe("Yocho")
-		expect(Kyuchi.hatsudoKa(state.list[2])).toBe(true)
-		expect(Kyuchi.hatsudoKa(state.list[1])).toBe(false)
-		expect(Kyuchi.danMatsuKa(state, "Ban", 1, { rei, atoza })).toBe(false)
-		expect(Kyuchi.danMatsuKa(state, "Ban", 2, { rei, atoza })).toBe(true)
-		-- 2 つ目を囲める将がいなければ、数 2 でも待たない
-		expect(Kyuchi.danMatsuKa(state, "Ban", 2, { atoza })).toBe(false)
+		expect(shuruiOf(d)).toEqual({ "Tasuketa:A", "Heri:B", "Heri:C" })
+		expect(d[1].riyu).toBe("Kashira")
+		-- 主を倒すと、残りの 2 人も自由になる（全部の段が済んだ後でも）
+		d = Kyuchi.susumeru(
+			state,
+			nyuryoku({
+				now = 10,
+				zenbuSunda = true,
+				sho = minna,
+				chushin = SAN_CHUSHIN,
+				fukuhei = fukuhei,
+				nushiTaoreta = { N = true },
+			}),
+			P
+		)
+		expect(shuruiOf(d)).toEqual({ "Tasuketa:B", "Tasuketa:C" })
+		expect({ d[1].riyu, d[2].riyu } :: { any }).toEqual({ "Nushi", "Nushi" } :: { any })
+	end
+)
+
+test(
+	"済む時に窮地を起こす段（#343）: 相手の将（生きて兵のいる部隊を率いている）のいない行は発動せず、次の見回りで消える（今までどおり）。もう予兆・囲みの行は相手も時刻もそのまま",
+	function()
+		local state = stateOf(nushiRows())
+		-- B は、段の番の間に地域へ入ったアトザをもう囲んでいる
+		local atoza = sho("Atoza", 0, 0)
+		Kyuchi.susumeru(state, nyuryoku({ now = 0, dan = "Ban", sho = { atoza }, chushin = SAN_CHUSHIN }), P)
+		Kyuchi.susumeru(state, nyuryoku({ now = 1, dan = "Ban", sho = { atoza }, chushin = SAN_CHUSHIN }), P)
+		expect(state.list[2].jotai).toBe("Kakomi")
+		-- A の相手（Rei・Yui）は、部隊を失った・兵がいない。C の相手（Shion）は倒れている。行の相手でない将（Karma）は数えない
+		local butaiNashi = sho("Rei", 500, 0)
+		butaiNashi.butai = nil
+		local heiNashi = sho("Yui", 500, 0)
+		heiNashi.heisu = 0
+		local inai = { butaiNashi, heiNashi, atoza, sho("Shion", 500, 0, 0), sho("Karma", 500, 0) }
+		expect(Kyuchi.danOwariOkosu(state, "Ban", inai, 5, nil, P)).toEqual({})
+		expect({ state.list[1].jotai, state.list[2].jotai, state.list[3].jotai } :: { any }).toEqual(
+			{ "Machi", "Kakomi", "Machi" } :: { any }
+		)
+		expect({ state.list[2].sho, state.list[2].yochoAt, state.list[2].kakomiAt } :: { any }).toEqual(
+			{ "Atoza", 0, 1 } :: { any }
+		)
+		-- 次の見回り（段は進んでいる）で、待ちのままの行だけが消える。囲みは続く
+		local d = Kyuchi.susumeru(
+			state,
+			nyuryoku({
+				now = 5.5,
+				dan = "Ato",
+				sho = inai,
+				chushin = SAN_CHUSHIN,
+				fukuhei = { B = { kashira = true, heisu = 40 } },
+			}),
+			P
+		)
+		expect(shuruiOf(d)).toEqual({ "Heri:B", "Kieta:A", "Kieta:C" })
+		expect({ d[2].riyu, d[3].riyu } :: { any }).toEqual({ "DanOwari", "DanOwari" } :: { any })
+		expect(state.list[2].jotai).toBe("Kakomi")
+
+		-- 相手のいる行だけが発動する（A は 2 人目の Yui）。予兆の行（B）はそのまま
+		local betsu = stateOf(nushiRows())
+		Kyuchi.susumeru(betsu, nyuryoku({ now = 4.5, dan = "Ban", sho = { atoza }, chushin = SAN_CHUSHIN }), P)
+		expect(betsu.list[2].jotai).toBe("Yocho")
+		d = Kyuchi.danOwariOkosu(betsu, "Ban", { butaiNashi, sho("Yui", 300, 0), atoza }, 5, nil, P)
+		expect(shuruiOf(d)).toEqual({ "Yocho:A" })
+		expect({ betsu.list[1].sho, betsu.list[2].sho, betsu.list[2].yochoAt } :: { any }).toEqual(
+			{ "Yui", "Atoza", 4.5 } :: { any }
+		)
+		d = Kyuchi.susumeru(
+			betsu,
+			nyuryoku({ now = 5.5, dan = "Ato", sho = { sho("Yui", 300, 0), atoza }, chushin = SAN_CHUSHIN }),
+			P
+		)
+		expect(shuruiOf(d)).toEqual({ "Kakomu:B", "Kieta:C" })
+
+		-- 主が倒されている行は発動しない（次の見回りで、主のいない行として消える）
+		local nushiNashi = stateOf(nushiRows())
+		local minna = { sho("Rei", 500, 0), atoza, sho("Shion", 500, 0) }
+		expect(Kyuchi.danOwariOkosu(nushiNashi, "Ban", minna, 5, { N = true }, P)).toEqual({})
+		d = Kyuchi.susumeru(
+			nushiNashi,
+			nyuryoku({ now = 5.5, dan = "Ato", sho = minna, chushin = SAN_CHUSHIN, nushiTaoreta = { N = true } }),
+			P
+		)
+		expect(shuruiOf(d)).toEqual({ "Kieta:A", "Kieta:B", "Kieta:C" })
+		expect(d[1].riyu).toBe("NushiNashi")
+	end
+)
+
+test(
+	"済む時に窮地を起こす段（#343）: ほかの罠の相手になっている将は選ばない（同じ将を 2 つの行で囲まない）。重ねない欄は見ない。同時の上限は守り、超えた行は次の見回りで消える",
+	function()
+		-- A・B とも Rei を先頭に持つ。A が Rei を取ったら、B は次の Yui
+		local kasanari = stateOf({ teigiOf("A", { "Rei" }), teigiOf("B", { "Rei", "Yui" }) })
+		local rei, yui = sho("Rei", 500, 0), sho("Yui", 500, 0)
+		local d = Kyuchi.danOwariOkosu(kasanari, "Ban", { yui, rei }, 3, nil, P)
+		expect(shuruiOf(d)).toEqual({ "Yocho:A", "Yocho:B" })
+		expect({ kasanari.list[1].sho, kasanari.list[2].sho } :: { any }).toEqual({ "Rei", "Yui" } :: { any })
+		-- Rei しかいなければ、B は発動しない
+		local hitori = stateOf({ teigiOf("A", { "Rei" }), teigiOf("B", { "Rei", "Yui" }) })
+		expect(shuruiOf(Kyuchi.danOwariOkosu(hitori, "Ban", { rei }, 3, nil, P))).toEqual({ "Yocho:A" })
+		expect(hitori.list[2].jotai).toBe("Machi")
+		-- kouho の無い行は、キャラクター ID の順
+		local daredemo = stateOf({ teigiOf("A") })
+		Kyuchi.danOwariOkosu(daredemo, "Ban", { yui, rei, sho("Atoza", 0, 0) }, 3, nil, P)
+		expect(daredemo.list[1].sho).toBe("Atoza")
+
+		-- 重ねない欄の行も、待つ次が無いので、同時に発動させる
+		local rowA, rowB = teigiOf("A", { "Rei" }), teigiOf("B", { "Yui" })
+		rowA.kasanenai = true
+		rowB.kasanenai = true
+		local kasanenai = stateOf({ rowA, rowB })
+		expect(shuruiOf(Kyuchi.danOwariOkosu(kasanenai, "Ban", { rei, yui }, 3, nil, P))).toEqual({
+			"Yocho:A",
+			"Yocho:B",
+		})
+
+		-- 同時の上限 2: 表の順に 2 行まで。3 行目は待ちのまま残り、次の見回りで消える
+		local jogen = table.clone(P)
+		jogen.DojiJogen = 2
+		local state = stateOf(nushiRows())
+		local minna = { rei, sho("Atoza", 500, 0), sho("Shion", 500, 0) }
+		expect(shuruiOf(Kyuchi.danOwariOkosu(state, "Ban", minna, 3, nil, jogen))).toEqual({ "Yocho:A", "Yocho:B" })
+		expect(state.list[3].jotai).toBe("Machi")
+		d = Kyuchi.susumeru(state, nyuryoku({ now = 3.5, dan = "Ato", sho = minna, chushin = SAN_CHUSHIN }), jogen)
+		expect(shuruiOf(d)).toEqual({ "Kieta:C" })
+		expect(d[1].riyu).toBe("DanOwari")
 	end
 )
 
@@ -1247,19 +1382,19 @@ test(
 				expect(table.find(koka.jonin or {}, "KariOen")).toBe(nil)
 			end
 		end
-		-- 4 段は 3 つの曲輪の制圧のまま。5 段は 3 拠点の制圧で、窮地を 1 つ待つ
+		-- 4 段は 3 つの曲輪の制圧のまま。5 段は 3 拠点の制圧で、済む時にまだ発動していない窮地を起こす（待たない）
 		local sannomaru = Dankai.danOf("Iga3", "Sannomaru") :: Dankai.Dan
 		expect(sannomaru.joken).toEqual({
 			shurui = "Seiatsu",
 			kyotenList = { "NishiKuruwa", "OteKuruwa", "HigashiKuruwa" },
 		})
-		expect(sannomaru.kyuchiMatsu).toBe(nil)
+		expect(sannomaru.kyuchiOkosu).toBe(nil)
 		local oku = Dankai.danOf("Iga3", "Okukuruwa") :: Dankai.Dan
 		expect(oku.joken).toEqual({ shurui = "Seiatsu", kyotenList = { "OkuNishi", "OkuNaka", "OkuHigashi" } })
-		expect(oku.kyuchiMatsu).toBe(1)
+		expect(oku.kyuchiOkosu).toBe(true)
 		for _, dan in teigi.dan do
 			if dan.id ~= "Okukuruwa" then
-				expect(dan.kyuchiMatsu).toBe(nil)
+				expect(dan.kyuchiOkosu).toBe(nil)
 			end
 		end
 		-- おえんの出る時の一言と、倒れた時の台詞は今のまま
@@ -1268,83 +1403,214 @@ test(
 )
 
 test(
-	"伊賀3: 操作キャラが 4 段のうちに奥曲輪の 3 拠点を先に落としても、5 段は大伏兵が発動するまで済まず、戦線の将が奥曲輪へ着いた時に発動する。おえんを倒すと囲まれている将が全員自由になる（#343）",
+	"伊賀3: 操作キャラが 4 段のうちに奥曲輪の 3 拠点を先に落としても、5 段は待たずに済み、済む時に 3 行ともその場で発動して 3 人とも囲まれる。6 段へ進んだ後も囲みは続き、頭を倒す・おえんを倒すで救える。遅れた戦線・将のいない戦線も同じ決まり（#343）",
 	function()
-		local dankai = Dankai.new("Iga3") :: Dankai.State
-		local kyuchi = Kyuchi.new("Iga3") :: Kyuchi.State
 		local haichi = Haichi.get("Iga3") :: Haichi.Haichi
 		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
-		-- 味方の 7 将（生きて部隊を率いている）。場所は引数で置く
-		local function shoList(ichi: { [string]: { x: number, z: number } }): { Kyuchi.Sho }
+		local yochoByo = Config.Kyuchi.YochoByo
+		-- 味方の 7 将（生きて部隊を率いている）。場所は引数で置く。nashi に書いた将は部隊を失っている
+		local function shoList(ichi: { [string]: { x: number, z: number } }, nashi: { string }?): { Kyuchi.Sho }
 			local list: { Kyuchi.Sho } = {}
 			for _, butai in haichi.butai do
 				if butai.gun == "Mikatagun" and butai.jonin then
 					local p = ichi[butai.jonin] or { x = 0, z = 425 }
-					table.insert(
-						list,
-						{ id = butai.jonin, butai = butai.id, x = p.x, z = p.z, health = 1000, heisu = 100 }
-					)
+					local ushinatta = table.find(nashi or {}, butai.jonin) ~= nil
+					table.insert(list, {
+						id = butai.jonin,
+						butai = if ushinatta then nil else butai.id,
+						x = p.x,
+						z = p.z,
+						health = 1000,
+						heisu = if ushinatta then 0 else 100,
+					})
 				end
 			end
 			return list
 		end
 		local chushin: { [string]: Kyuchi.Point } = {}
-		for _, wana in kyuchi.list do
-			local k = mejirushi.kyoten[wana.teigi.chiiki.kyoten]
-			chushin[wana.teigi.id] = { x = k.x + wana.teigi.chiiki.zure.x, z = k.z + wana.teigi.chiiki.zure.z }
+		for _, wana in Dankai.kyuchiOf("Iga3") do
+			local k = mejirushi.kyoten[wana.chiiki.kyoten]
+			chushin[wana.id] = { x = k.x + wana.chiiki.zure.x, z = k.z + wana.chiiki.zure.z }
 		end
-		local ima: { Kyuchi.Sho } = shoList({})
-		local function matsu(danId: string, kazu: number): boolean
-			return Kyuchi.danMatsuKa(kyuchi, danId, kazu, ima)
+		-- 4 段（三の丸）の番まで進めた記録（2 段の窮地は、将が地域に来ないまま消える）
+		local function sannomaruMade(): (Dankai.State, Kyuchi.State)
+			local dankai = Dankai.new("Iga3") :: Dankai.State
+			local kyuchi = Kyuchi.new("Iga3") :: Kyuchi.State
+			Dankai.seiatsu(dankai, "ZensenJin")
+			Dankai.okiru(dankai, "KariOto")
+			Dankai.okiru(dankai, "KariUka")
+			for _, id in { "Tosekiki", "Shosha", "Hiyadai" } do
+				Dankai.hataraita(dankai, id)
+			end
+			local kekka = Dankai.susumu(dankai, false)
+			expect(kekka.kyuchiOkosu).toEqual({})
+			expect((Dankai.imaOf(dankai) :: Dankai.Dan).id).toBe("Sannomaru")
+			Kyuchi.susumeru(
+				kyuchi,
+				{ now = 0, dt = 0.5, dan = "Sannomaru", sho = shoList({}), chushin = chushin, fukuhei = {} }
+			)
+			return dankai, kyuchi
 		end
-		local function imaDan(): string?
+		local function imaOf(dankai: Dankai.State): string?
 			local dan = Dankai.imaOf(dankai)
 			return if dan then dan.id else nil
 		end
-		-- 1〜3 段を済ませる（2 段の窮地は、将が地域に来ないまま消える）
-		Dankai.seiatsu(dankai, "ZensenJin")
-		Dankai.okiru(dankai, "KariOto")
-		Dankai.okiru(dankai, "KariUka")
-		for _, id in { "Tosekiki", "Shosha", "Hiyadai" } do
-			Dankai.hataraita(dankai, id)
+		-- 済んだ段のうち、窮地を起こす段の未発動の行を発動させる（DankaiService → KyuchiService と同じ順）
+		local function okosu(kyuchi: Kyuchi.State, kekka: Dankai.Kekka, ima: { Kyuchi.Sho }, now: number): { string }
+			local list: { string } = {}
+			for _, danId in kekka.kyuchiOkosu do
+				for _, d in Kyuchi.danOwariOkosu(kyuchi, danId, ima, now) do
+					table.insert(list, `{d.shurui}:{d.wana}:{tostring(d.sho)}`)
+				end
+			end
+			return list
 		end
-		Dankai.susumu(dankai, false, matsu)
-		expect(imaDan()).toBe("Sannomaru")
-		Kyuchi.susumeru(kyuchi, { now = 0, dt = 0.5, dan = "Sannomaru", sho = ima, chushin = chushin, fukuhei = {} })
-		-- 4 段のうちに、操作キャラが奥曲輪の 3 拠点を先に落とした
+		local function oenJotai(kyuchi: Kyuchi.State): { string }
+			return { kyuchi.list[3].jotai, kyuchi.list[4].jotai, kyuchi.list[5].jotai }
+		end
+		local function owariOf(d: { Kyuchi.Dekigoto }): { string }
+			local list: { string } = {}
+			for _, item in d do
+				if item.shurui ~= "Heri" then
+					table.insert(list, `{item.shurui}:{item.wana}:{tostring(item.riyu)}`)
+				end
+			end
+			return list
+		end
+		local fukuhei = {
+			OenNishi = { kashira = true, heisu = 200 },
+			OenOte = { kashira = true, heisu = 200 },
+			OenHigashi = { kashira = true, heisu = 200 },
+		}
+
+		-- 先に落とした回: 4 段のうちに、操作キャラが奥曲輪の 3 拠点を落とした。戦線の将は、まだ誰も奥曲輪に着いていない
+		local dankai, kyuchi = sannomaruMade()
 		for _, id in { "OkuNishi", "OkuNaka", "OkuHigashi" } do
 			Dankai.seiatsu(dankai, id)
 		end
-		expect(imaDan()).toBe("Sannomaru")
-		-- 3 つの曲輪が落ちて 4 段が済む。5 段の条件はもう済んでいるが、大伏兵が発動するまで 5 段のまま
+		expect(Dankai.susumu(dankai, false).sunda).toEqual({})
+		expect(imaOf(dankai)).toBe("Sannomaru")
+		-- 3 つの曲輪が落ちて 4 段が済む。5 段も同じ呼び出しで済み（待たない）、6 段の番になる
 		for _, id in { "NishiKuruwa", "OteKuruwa", "HigashiKuruwa" } do
 			Dankai.seiatsu(dankai, id)
 		end
-		local kekka = Dankai.susumu(dankai, false, matsu)
-		expect(kekka.sunda).toEqual({ "Sannomaru" })
-		expect(imaDan()).toBe("Okukuruwa")
-		expect(Dankai.jokenSundaKa(dankai)).toBe(true)
-		-- 何度見ても、戦線の将が着くまでは進まない。窮地は待ったまま（消えない）
+		local ima = shoList({
+			Karma = { x = -200, z = 40 },
+			Atoza = { x = 0, z = 60 },
+			Aun = { x = 210, z = 45 },
+		})
+		local kekka = Dankai.susumu(dankai, false)
+		expect(kekka.sunda).toEqual({ "Sannomaru", "Okukuruwa" })
+		expect(kekka.kyuchiOkosu).toEqual({ "Okukuruwa" })
+		expect(imaOf(dankai)).toBe("Ninomaru")
+		-- 済む時に、3 行とも、戦線の将のいる所で発動する（奥曲輪の範囲の外でも。相手は行の kouho の先頭）
+		expect(okosu(kyuchi, kekka, ima, 10)).toEqual({
+			"Yocho:OenNishi:Karma",
+			"Yocho:OenOte:Atoza",
+			"Yocho:OenHigashi:Aun",
+		})
+		expect(kyuchi.list[3].ichi).toEqual({ x = -200, z = 40 })
+		expect(Kyuchi.dojiOf(kyuchi)).toBe(3)
+		-- 6 段の番の見回りで、予兆の行は消えず、予兆の秒の後に 3 人とも囲まれる
 		local d = Kyuchi.susumeru(
 			kyuchi,
-			{ now = 10, dt = 0.5, dan = "Okukuruwa", sho = ima, chushin = chushin, fukuhei = {} }
+			{ now = 10 + yochoByo / 2, dt = 0.5, dan = "Ninomaru", sho = ima, chushin = chushin, fukuhei = {} }
 		)
 		expect(d).toEqual({})
-		expect(Dankai.susumu(dankai, false, matsu).sunda).toEqual({})
-		expect(imaDan()).toBe("Okukuruwa")
-		-- 待たせる関数を渡さなければ（今までの呼び方）待たない、を別の記録で確かめる
-		local mae = table.clone(dankai)
-		expect(Dankai.susumu(mae, false).sunda).toEqual({ "Okukuruwa" })
-		-- 3 拠点はもう味方軍のものなので、3 つの戦線は中の櫓台へ集まる（二の丸門が開くまで待つ所）。アトザが着いた
-		ima = shoList({ Atoza = { x = 0, z = -60 } })
 		d = Kyuchi.susumeru(
 			kyuchi,
-			{ now = 20, dt = 0.5, dan = "Okukuruwa", sho = ima, chushin = chushin, fukuhei = {} }
+			{ now = 10 + yochoByo, dt = 0.5, dan = "Ninomaru", sho = ima, chushin = chushin, fukuhei = {} }
+		)
+		expect(shuruiOf(d)).toEqual({ "Kakomu:OenNishi", "Kakomu:OenOte", "Kakomu:OenHigashi" })
+		expect(oenJotai(kyuchi)).toEqual({ "Kakomi", "Kakomi", "Kakomi" })
+		-- 6 段の番の間も囲みは続く。大手の伏兵の頭を倒すと、アトザが救える
+		d = Kyuchi.susumeru(
+			kyuchi,
+			{ now = 20, dt = 0.5, dan = "Ninomaru", sho = ima, chushin = chushin, fukuhei = fukuhei }
+		)
+		expect(owariOf(d)).toEqual({})
+		expect(oenJotai(kyuchi)).toEqual({ "Kakomi", "Kakomi", "Kakomi" })
+		local oteNashi = table.clone(fukuhei)
+		oteNashi.OenOte = { kashira = false, heisu = 150 }
+		d = Kyuchi.susumeru(
+			kyuchi,
+			{ now = 25, dt = 0.5, dan = "Ninomaru", sho = ima, chushin = chushin, fukuhei = oteNashi }
+		)
+		expect(owariOf(d)).toEqual({ "Tasuketa:OenOte:Kashira" })
+		-- おえん（罠の主）を倒すと、残りの 2 人も自由になる
+		d = Kyuchi.susumeru(kyuchi, {
+			now = 30,
+			dt = 0.5,
+			dan = "Ninomaru",
+			sho = ima,
+			chushin = chushin,
+			fukuhei = fukuhei,
+			nushiTaoreta = { TekiOen = true },
+		})
+		expect(owariOf(d)).toEqual({ "Tasuketa:OenNishi:Nushi", "Tasuketa:OenHigashi:Nushi" })
+
+		-- 遅れた戦線: 5 段の番の間に大手のアトザだけが奥曲輪へ着いて囲まれ、西・東の手が着く前に 3 拠点が落ちた
+		local dankai2, kyuchi2 = sannomaruMade()
+		for _, id in { "NishiKuruwa", "OteKuruwa", "HigashiKuruwa" } do
+			Dankai.seiatsu(dankai2, id)
+		end
+		kekka = Dankai.susumu(dankai2, false)
+		expect(kekka.sunda).toEqual({ "Sannomaru" })
+		expect(kekka.kyuchiOkosu).toEqual({})
+		local okure = shoList({ Atoza = { x = 0, z = -60 }, KariYui = { x = -180, z = 30 } }, { "Karma" })
+		d = Kyuchi.susumeru(
+			kyuchi2,
+			{ now = 20, dt = 0.5, dan = "Okukuruwa", sho = okure, chushin = chushin, fukuhei = {} }
 		)
 		expect(shuruiOf(d)).toEqual({ "Yocho:OenOte" })
-		-- 大伏兵が 1 つ発動したので、5 段が済む
-		expect(Dankai.susumu(dankai, false, matsu).sunda).toEqual({ "Okukuruwa" })
-		expect(imaDan()).toBe("Ninomaru")
+		d = Kyuchi.susumeru(
+			kyuchi2,
+			{ now = 20 + yochoByo, dt = 0.5, dan = "Okukuruwa", sho = okure, chushin = chushin, fukuhei = {} }
+		)
+		expect(shuruiOf(d)).toEqual({ "Kakomu:OenOte" })
+		for _, id in { "OkuNishi", "OkuNaka", "OkuHigashi" } do
+			Dankai.seiatsu(dankai2, id)
+		end
+		kekka = Dankai.susumu(dankai2, false)
+		expect(kekka.sunda).toEqual({ "Okukuruwa" })
+		expect(imaOf(dankai2)).toBe("Ninomaru")
+		-- 済む時に、残りの 2 行が発動する（西の手は、部隊を失ったカルマの次の結）。囲まれているアトザの行はそのまま
+		expect(okosu(kyuchi2, kekka, okure, 40)).toEqual({ "Yocho:OenNishi:KariYui", "Yocho:OenHigashi:Aun" })
+		expect(oenJotai(kyuchi2)).toEqual({ "Yocho", "Kakomi", "Yocho" })
+		expect({ kyuchi2.list[4].sho, kyuchi2.list[4].kakomiAt } :: { any }).toEqual(
+			{ "Atoza", 20 + yochoByo } :: { any }
+		)
+
+		-- 将のいない戦線: 西の手の 3 将が部隊を失っていれば、西の行は発動せず、次の見回りで消える（今までどおり）
+		local dankai3, kyuchi3 = sannomaruMade()
+		for _, id in { "NishiKuruwa", "OteKuruwa", "HigashiKuruwa", "OkuNishi", "OkuNaka", "OkuHigashi" } do
+			Dankai.seiatsu(dankai3, id)
+		end
+		local nishiNashi = shoList({}, { "Karma", "KariYui", "KariRei" })
+		kekka = Dankai.susumu(dankai3, false)
+		expect(okosu(kyuchi3, kekka, nishiNashi, 10)).toEqual({ "Yocho:OenOte:Atoza", "Yocho:OenHigashi:Aun" })
+		d = Kyuchi.susumeru(
+			kyuchi3,
+			{ now = 10, dt = 0.5, dan = "Ninomaru", sho = nishiNashi, chushin = chushin, fukuhei = {} }
+		)
+		expect(owariOf(d)).toEqual({ "Kieta:OenNishi:DanOwari" })
+		expect(oenJotai(kyuchi3)).toEqual({ "Kieta", "Yocho", "Yocho" })
+
+		-- 窓口で 5 段を飛ばした時は起こさない（3 行は、今までどおり次の見回りで消える）
+		local dankai4, kyuchi4 = sannomaruMade()
+		Dankai.tobasu(dankai4)
+		kekka = Dankai.tobasu(dankai4)
+		expect(kekka.sunda).toEqual({ "Okukuruwa" })
+		expect(okosu(kyuchi4, kekka, ima, 10)).toEqual({})
+		d = Kyuchi.susumeru(
+			kyuchi4,
+			{ now = 10, dt = 0.5, dan = "Ninomaru", sho = ima, chushin = chushin, fukuhei = {} }
+		)
+		expect(owariOf(d)).toEqual({
+			"Kieta:OenNishi:DanOwari",
+			"Kieta:OenOte:DanOwari",
+			"Kieta:OenHigashi:DanOwari",
+		})
 
 		-- 通常の順（3 拠点が敵軍のまま 5 段に入る）: 西・大手・東の将が奥曲輪の範囲へ入った所から、3 行とも発動する
 		local tsujo = Kyuchi.new("Iga3") :: Kyuchi.State
@@ -1372,11 +1638,6 @@ test(
 		-- 目標の文は 3 人を 1 本にまとめる（#339 の共通の出し方）
 		expect(Kyuchi.mokuhyoTextOf({ "カルマ", "アトザ", "餡音" })).toBe("カルマら3人を救え！")
 		-- おえん（罠の主）を倒すと、3 人とも自由になる
-		local fukuhei = {
-			OenNishi = { kashira = true, heisu = 200 },
-			OenOte = { kashira = true, heisu = 200 },
-			OenHigashi = { kashira = true, heisu = 200 },
-		}
 		d = Kyuchi.susumeru(tsujo, {
 			now = 30,
 			dt = 0.5,

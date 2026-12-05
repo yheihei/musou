@@ -29,7 +29,9 @@
 --   （出す順は段の効果 Shutsugen と同じ）。主の上忍が倒されたら、Kyuchi.susumeru が囲まれている将を救えた（理由 Nushi）で
 --   返すので、囲んでいた伏兵の頭を幻として消し（JoninService.kesu。残りの兵は、頭を倒した時と同じ印で敗走する）、
 --   ほかの救えたと同じに将を放して士気を上げ、お礼の台詞を送る。主ごと・ステージごとの分岐は無い
--- - 窮地を待つ段（段の欄 kyuchiMatsu。#343）: 段がまだ窮地の発動を待つかを DankaiService へ渡す（setKyuchiMatsuProvider）
+-- - 済む時に窮地を起こす段（段の欄 kyuchiOkosu。#343）: その段が条件を満たして済んだ時に DankaiService から呼ばれ
+--   （setKyuchiOkosu）、まだ発動していない行をその場で発動させる（Kyuchi.danOwariOkosu。予兆から先は見回りと同じ）。
+--   発動した行は段が進んでも続き、相手のいない行は次の見回りで消える。段は待たない
 -- - 伏兵の頭の現れの演出は、将の見た目の欄として JoninService へ渡す（addMitameProvider。強敵と同じ道）
 --
 -- 窓口
@@ -411,6 +413,17 @@ local function susumeru(dt: number)
 	okosu(current, Kyuchi.susumeru(current, nyuryokuOf(current, dt)))
 end
 
+-- 済む時に窮地を起こす段（段の欄 kyuchiOkosu。#343）danId が済んだ。まだ発動していない行を、その場で発動させる
+local function danOwariOkosu(danId: string)
+	local current = state
+	if not current or StageService.getPhase() ~= "Battle" then
+		return
+	end
+	local list = Kyuchi.danOwariOkosu(current, danId, shoList(), os.clock(), nushiTaoretaOf())
+	nokosu("DanOwariOkosu", `{danId}:{#list}`)
+	okosu(current, list)
+end
+
 local function onStarted(info: StageService.StartInfo)
 	clear()
 	local current = Kyuchi.new(info.stageId)
@@ -610,11 +623,8 @@ function KyuchiService.start()
 		return nil
 	end)
 	DankaiService.setKyuchiProvider(mokuhyoOf)
-	-- 窮地を待つ段（#343）が、まだ窮地の発動を待つか
-	DankaiService.setKyuchiMatsuProvider(function(danId: string, kazu: number): boolean
-		local current = state
-		return current ~= nil and Kyuchi.danMatsuKa(current, danId, kazu, shoList(), nushiTaoretaOf())
-	end)
+	-- 済む時に窮地を起こす段（#343）が済んだ時に、まだ発動していない行を発動させる
+	DankaiService.setKyuchiOkosu(danOwariOkosu)
 	StageService.started:Connect(onStarted)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then

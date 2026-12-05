@@ -51,11 +51,12 @@
 -- - 窮地（kyuchi。#339 の本人の依頼 2026-12-05）は、行の段の番の間に、味方の将を伏兵が囲む罠（下の Kyuchi の型。判断は
 --   Kyuchi.luau、動かすのは KyuchiService）。段の効果では起こさない。伏兵の頭の部隊（待つ部隊）は窮地が出すので、
 --   効果 Shutsugen には書かない（check）
--- - 窮地を待つ段（段の欄 kyuchiMatsu。#343 の PM判断 2026-12-05 20:30「山場が飛ばない形にする」）: 数を書いた段は、条件を
---   満たしても、その段の窮地（kyuchi の行の dan がこの段）がその数だけ発動するまで済まない（番の前に条件が済んでいても、
---   番が来てから待つ）。まだ発動できる窮地（待っている行に、囲める将が生きて部隊を率いている）が残っていなければ待たない
---   （進まなくなる形にしない）。待つかどうかは呼ぶ側が susumu に渡す（判断は Kyuchi.danMatsuKa）。窓口で段を進める
---   tobasu は待たない
+-- - 済む時に窮地を起こす段（段の欄 kyuchiOkosu。#343 の PM判断 2026-12-06 03:20「5 段の済む条件（3 拠点）がそろった時、
+--   未発動の行をその場で発動させてから済む」。前の、窮地の発動を待つ段はやめた）: true を書いた段は、条件を満たして済む
+--   時に、その段の窮地（kyuchi の行の dan がこの段）のうち、まだ発動していない行を発動させる（相手の将が生きて部隊を
+--   率いている行だけ。いない行は今までどおり消える）。段は待たずに済む（番の前に条件が済んでいて、番が来たのと同じ
+--   呼び出しで済む時も起こす）。susumu は起こす段の ID を返すだけで（Kekka の kyuchiOkosu）、発動させるのは呼ぶ側
+--   （判断は Kyuchi.danOwariOkosu）。窓口で段を進める tobasu は起こさない
 -- - 囲まれている人物（tsuiju の kakomare。#199 の本人の依頼 2026-11-27）は、助けられるまで体力が時間で減り、下限で止まる
 --   （助けられる前は負けにならない。数値は Config.luau の Tsuiju 節の Kakomare、計算は Tsuiju.luau）
 -- - 撃破は、その段の番が来る前に起きても覚えておく（okiru）。番が来たときに済んでいれば、すぐ次の段へ進む
@@ -144,9 +145,9 @@ export type Dan = {
 	koka: { Koka }?,
 	-- true なら、この段の番の間に倒された対象の上忍の撃破の知らせを、部隊の全滅を待たずにその場で出す（#202）
 	gekihaSugu: boolean?,
-	-- 書くと、この段の窮地（kyuchi の行）がこの数だけ発動するまで、条件を満たしても済まない（#343。冒頭の「窮地を待つ段」。
-	-- 1 以上の整数で、この段の窮地の行の数以下）。省くと待たない
-	kyuchiMatsu: number?,
+	-- true なら、この段が条件を満たして済む時に、この段の窮地（kyuchi の行）のうちまだ発動していない行を発動させる
+	-- （#343。冒頭の「済む時に窮地を起こす段」。この段に窮地の行が 1 つ以上要る）。省くと起こさない（発動していない行は消える）
+	kyuchiOkosu: boolean?,
 }
 
 -- 助けた後にリーダーへ付いてくる人物。dan か seiatsu のどちらか 1 つを書く
@@ -231,6 +232,7 @@ export type Teigi = {
 export type Kyuchi = {
 	id: string,
 	-- 出る段（同じステージの段の ID）。この段の番の間だけ仕掛かっていて、味方の将が来ないまま段が進んだら消える
+	-- （段の欄 kyuchiOkosu を書いた段の行は、段が済む時にその場で発動する。#343）
 	dan: string,
 	-- 罠の地域。拠点の中心から zure ずれた所が中心で、size は東西（x）と南北（z）の大きさ（スタッド。x は東、z は南が +）
 	chiiki: { kyoten: string, zure: { x: number, z: number }, size: { x: number, z: number } },
@@ -309,6 +311,8 @@ export type Kekka = {
 	tsugi: Dan?,
 	-- 全部の段が済んだか
 	owari: boolean,
+	-- この呼び出しで済んだ段のうち、済む時に窮地を起こす段（段の欄 kyuchiOkosu。#343）の ID（済んだ順）。窓口の tobasu は空
+	kyuchiOkosu: { string },
 }
 
 local Dankai = {}
@@ -531,9 +535,10 @@ local definitions: { [string]: Teigi } = {
 			-- 5 奥曲輪（#340 の本人の依頼 2026-12-05「敵拠点、もう1段(3拠点)増やしてほしい」）: 西の馬出し・中の櫓台・東の蔵屋敷を
 			-- 落とす（順は問わない）→ 二の丸門の外に、6 段の衝車を壊しに来る二の丸番が出る（#245。二の丸門はここでは開かない。
 			-- 6 段の衝車が開ける）。この段の番の間、味方の 3 つの戦線の将が奥曲輪の範囲へ入ると、戦線ごとにおえんの大伏兵が
-			-- 発動して、その戦線の将が 1 人ずつ囲まれる（#343。下の kyuchi の 3 行）。山場が飛ばないよう、3 拠点を落としても、
-			-- 大伏兵が 1 つ発動するまでは段を済ませない（kyuchiMatsu。#343 の PM判断 2026-12-05 20:30。操作キャラが 4 段のうちに
-			-- 奥曲輪を先に落としていても、5 段の番で戦線の将が奥曲輪へ着いた時に発動する。囲める将がもういなければ待たない）
+			-- 発動して、その戦線の将が 1 人ずつ囲まれる（#343。下の kyuchi の 3 行）。山場が飛ばないよう、3 拠点がそろって段が
+			-- 済む時に、まだ発動していない行をその場で発動させる（kyuchiOkosu。#343 の PM判断 2026-12-06。段は待たずに済む。
+			-- 操作キャラが 4 段のうちに奥曲輪を先に落としていても、遅れた戦線があっても、3 人とも囲まれる。相手の将が
+			-- 生きて部隊を率いていない行は消える）
 			{
 				id = "Okukuruwa",
 				mokuhyo = "DankaiIga3Okukuruwa",
@@ -542,7 +547,7 @@ local definitions: { [string]: Teigi } = {
 					kyotenList = { "OkuNishi", "OkuNaka", "OkuHigashi" },
 				},
 				koka = { { shurui = "Shutsugen", butai = { "TekiBan4" } } },
-				kyuchiMatsu = 1,
+				kyuchiOkosu = true,
 			},
 			-- 6 二の丸: 頭に、二の丸門の前の衝車を守り切って二の丸門を開ける（#245。Heiki.luau の Seiro。櫓 2 つが崩れる
 			-- まで衝車は出ない。櫓は 3 段の投石機が崩す）。その後、二の丸・二の丸西・二の丸東のうち 2 つを落とす（どの 2 つでも。
@@ -1124,22 +1129,22 @@ end
 -- 済んだ段を進める。totatsu は、今の番が到達の段のときに、出撃メンバーの誰かが半径の中にいるか（totatsuOf の拠点で
 -- 呼ぶ側が調べる。到達の段でなければ false でよい）。1回の呼び出しで到達を使うのは、呼んだときの番の段だけ
 -- （続けて番の来た到達の段を、前の段の位置のまま済ませない）。
--- kyuchiMatsu は、窮地を待つ段（段の欄 kyuchiMatsu に数を書いた段）が、まだ窮地の発動を待つか（段の ID と欄の数を受ける。
--- Kyuchi.danMatsuKa。#343）。待つ間は、条件を満たしていても済まない。省くと待たない（欄の無い段は呼ばない）
-function Dankai.susumu(state: State, totatsu: boolean, kyuchiMatsu: ((danId: string, kazu: number) -> boolean)?): Kekka
+-- 済む時に窮地を起こす段（段の欄 kyuchiOkosu。#343）が済んだら、その ID を kyuchiOkosu に並べて返す（発動させるのは呼ぶ側。
+-- 段は待たない）
+function Dankai.susumu(state: State, totatsu: boolean): Kekka
 	local teigi = definitions[state.stageId]
 	local sunda = {}
+	local kyuchiOkosu = {}
 	local hajime = state.ima
 	while state.ima <= #teigi.dan do
 		local dan = teigi.dan[state.ima]
 		if not sundaKa(state, dan, totatsu and state.ima == hajime) then
 			break
 		end
-		local matsu = dan.kyuchiMatsu
-		if matsu and kyuchiMatsu and kyuchiMatsu(dan.id, matsu) then
-			break
-		end
 		table.insert(sunda, dan.id)
+		if dan.kyuchiOkosu then
+			table.insert(kyuchiOkosu, dan.id)
+		end
 		state.ima += 1
 	end
 	local ima = teigi.dan[state.ima]
@@ -1148,18 +1153,11 @@ function Dankai.susumu(state: State, totatsu: boolean, kyuchiMatsu: ((danId: str
 		state.dashita[ima.id] = true
 		tsugi = ima
 	end
-	return { sunda = sunda, tsugi = tsugi, owari = state.ima > #teigi.dan }
-end
-
--- 今の番の段の条件（joken）が済んでいるか（窮地を待つ段が、条件は済んでいて窮地を待っているだけかを読むのに使う。#343）。
--- 到達の段は false。全部済んだ後は false
-function Dankai.jokenSundaKa(state: State): boolean
-	local dan = Dankai.imaOf(state)
-	return dan ~= nil and sundaKa(state, dan, false)
+	return { sunda = sunda, tsugi = tsugi, owari = state.ima > #teigi.dan, kyuchiOkosu = kyuchiOkosu }
 end
 
 -- 今の番の段を、条件を満たしたことにして 1 つだけ進める（窓口の確認用。撃破と制圧の記録は書き換えない）。
--- 続く段は調べない（次の評価で、済んでいれば進む）
+-- 続く段は調べない（次の評価で、済んでいれば進む）。済む時に窮地を起こす段（#343）を飛ばしても、窮地は起こさない
 function Dankai.tobasu(state: State): Kekka
 	local teigi = definitions[state.stageId]
 	local sunda = {}
@@ -1174,7 +1172,7 @@ function Dankai.tobasu(state: State): Kekka
 		state.dashita[ima.id] = true
 		tsugi = ima
 	end
-	return { sunda = sunda, tsugi = tsugi, owari = state.ima > #teigi.dan }
+	return { sunda = sunda, tsugi = tsugi, owari = state.ima > #teigi.dan, kyuchiOkosu = {} }
 end
 
 -- 点 (x, z) が、到達の段の拠点の中心 (cx, cz) から TotatsuHankei 以内か（縁を含む）
@@ -1472,13 +1470,12 @@ function Dankai.check(
 				end
 			end
 		end
-		-- 窮地を待つ段の数（#343）は、1 以上の整数で、その段の窮地の行の数以下
+		-- 済む時に窮地を起こす段（#343）は、その段の窮地の行が 1 つ以上要る
 		for _, dan in teigi.dan do
-			local matsu = dan.kyuchiMatsu
-			if matsu ~= nil and (matsu < 1 or matsu % 1 ~= 0 or matsu > (kyuchiKazu[dan.id] or 0)) then
+			if dan.kyuchiOkosu and (kyuchiKazu[dan.id] or 0) < 1 then
 				table.insert(
 					problems,
-					`{stageId} の段 {dan.id} の kyuchiMatsu {matsu} は、1 以上でその段の窮地の行の数（{kyuchiKazu[dan.id] or 0}）以下の整数にする`
+					`{stageId} の段 {dan.id} の kyuchiOkosu は、その段の窮地の行が 1 つ以上要る`
 				)
 			end
 		end
