@@ -138,6 +138,7 @@ return game:GetService("ServerStorage").DebugCommand:GetAttribute("Response")
 - プレイヤーを対象にするコマンドは、1つ目の引数をプレイヤーの名前にする
 - 戻り値は、何をしたかが読める文字列か、`HttpService:JSONEncode` で文字列にできる表にする
 
+`SetKyotenGun` は拠点の軍だけを替え、その拠点にいる相手の軍の守備の隊（配置の隊と拠点兵）は残す。残った隊が拠点を取り返すので、拠点を味方軍のまま保って確かめる時（攻城兵器の護衛など。#357）は、続けて `RemoveButai <部隊 ID>` で守備の隊も消す。
 兵站切断（#101）の確認は、`SetKyotenGun` で占領を変え（`BlockTsunagari` で拠点のつなぎを切り、`UnblockTsunagari` で戻す。位置が無いので境目は未確定の中点。岩の位置で確かめるのは `UseHikei` の落石）、`WarpToKyoten` か `WarpToMichi <プレイヤー名> <拠点 ID> <拠点 ID> <割合>`（1つ目の拠点から道のりの割合だけ進んだ位置）で移し、`DumpHeitanSetsudan` で読む。
 軍ごとの拠点の区分（`kubun`）、孤立した拠点（`koritsu`）、プレイヤーと上忍と首領と部隊の位置（`ichi`）・切断か（`setsudan`）・区分（`kubun`）・理由（`riyu`）・いる拠点（`kyoten`）か道（`michi`）・今の能力値（`stats`）と基準（`kihon`）・体力・体に当たっている歩く速さ（`walkSpeed`）、部隊の進む速さ（`speed`）と個体の数（`kotai`）、倍率（`bairitsu`）と押す力の倍率（`oshi`）、プレースの版（`placeVersion`）が出る。
 `[x z]` を渡すと、その地点の軍ごとの判定（`at`）も出る。
