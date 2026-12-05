@@ -101,7 +101,8 @@ test(
 		expect(kakete ~= nil).toBe(true)
 		expect(kakete.gun).toBe("Tekigun")
 		expect(kakete.kyoten).toBe("OteKuruwa")
-		expect(Haichi.heisuOf("Iga3", kakete.id)).toBe(60)
+		-- 配置 60 × 敵軍の倍率 2（#321）
+		expect(Haichi.heisuOf("Iga3", kakete.id)).toBe(120)
 		expect(Wana.get("Iga1")).toBe(nil)
 	end
 )

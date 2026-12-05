@@ -101,8 +101,9 @@ test(
 			{ mon = "NinoNishi", gun = "Tekigun", dan = "Ninomaru", saki = "Ninomaru" },
 			{ mon = "NinoHigashi", gun = "Tekigun", dan = "Ninomaru", saki = "Ninomaru" },
 		})
-		-- 送り先の二の丸の守備の部隊は、配置の兵数 80（上限 120）
-		expect(Haichi.heisuOf("Iga3", "TekiNinomaru")).toBe(80)
+		-- 送り先の二の丸の守備の部隊は、配置の兵数 80 に伊賀3 の敵軍の倍率 2（#321）を掛けた 160（上限 240）
+		expect(Haichi.heisuOf("Iga3", "TekiNinomaru")).toBe(160)
+		expect(EngunMon.jogenOf(160)).toBe(240)
 		expect(EngunMon.jogenOf(80)).toBe(120)
 	end
 )

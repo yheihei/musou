@@ -2562,6 +2562,7 @@ local SNAPSHOT = {
 		},
 		HeisuBairitsu = {
 			Iga1 = { Tekigun = 1.5 },
+			Iga3 = { Tekigun = 2 },
 		},
 	},
 	Hoshin = {

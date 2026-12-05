@@ -205,8 +205,10 @@ test(
 		local state, problems = Gundan.forStage(STAGE_ID)
 		expect(problems).toEqual({})
 		expect(Gundan.shokiOf(state :: Gundan.State, "Mikatagun")).toBe((1600 - 200) * (1 + Config.Gundan.YobiheiRate))
-		-- 罠を掛け直すおえん（#270。兵 60）の軍団も数える
-		expect(Gundan.shokiOf(state :: Gundan.State, "Tekigun")).toBe((120 + 60) * (1 + Config.Gundan.YobiheiRate))
+		-- 罠を掛け直すおえん（#270。兵 60）の軍団も数える。敵軍は開始時の兵力の倍率 2（#321。咲耶 120 → 240、おえん 60 → 120）
+		expect(Haichi.bairitsuOf(STAGE_ID, "Tekigun")).toBe(2)
+		expect(Haichi.bairitsuOf(STAGE_ID, "Mikatagun")).toBe(1)
+		expect(Gundan.shokiOf(state :: Gundan.State, "Tekigun")).toBe((120 + 60) * 2 * (1 + Config.Gundan.YobiheiRate))
 	end
 )
 
@@ -240,8 +242,8 @@ test(
 		expect(stage.shuryoTsuyosa).toBe(nil)
 		expect(stage.tochaku).toBe(nil)
 		expect(Characters.senjoNameOf("KariGanziJo", "Tekigun", true)).toBe("敵首領 岩爺")
-		-- 岩爺が率いていた兵 180 は、将のいない本丸の守備の 2 隊目として残る（兵数は変えない）。所属の拠点兵は先に書いた
-		-- 本丸の守備 100 のまま。どちらも首領の軍団（軍団長は岩爺）
+		-- 岩爺が率いていた兵 180 は、将のいない本丸の守備の 2 隊目として残る。所属の拠点兵は先に書いた本丸の守備 100。
+		-- どちらも首領の軍団（軍団長は岩爺）。兵は敵軍の倍率 2（#321）で 360 と 200
 		local honmaru = {}
 		for _, butai in haichi.butai do
 			if butai.kyoten == "Honmaru" then
@@ -252,7 +254,7 @@ test(
 				table.insert(honmaru, `{butai.id}:{Haichi.heisuOf(STAGE_ID, butai.id)}`)
 			end
 		end
-		expect(honmaru).toEqual({ "TekiHonmaru:100", "TekiGanziJo:180" })
+		expect(honmaru).toEqual({ "TekiHonmaru:200", "TekiGanziJo:360" })
 		expect(Haichi.shozokuButaiOf(haichi.butai).Honmaru).toBe("TekiHonmaru")
 		local chobo = (Gundan.forStage(STAGE_ID)) :: Gundan.State
 		for _, id in { "TekiHonmaru", "TekiGanziJo" } do
@@ -960,7 +962,7 @@ test(
 )
 
 test(
-	"出し直した兵器へ、壊しに来る 4 隊は同じ部隊 ID で出し直せる。兵は 100 → 60 → 36。将が倒れて兵が残る間は出し直せず、残りを敗走で外した後に出る（#267）",
+	"出し直した兵器へ、壊しに来る 4 隊は同じ部隊 ID で出し直せる。兵は 200（配置 100 × 敵軍の倍率 2。#321）→ 120 → 72。将が倒れて兵が残る間は出し直せず、残りを敗走で外した後に出る（#267）",
 	function()
 		local state = Gundan.forStage(STAGE_ID) :: Gundan.State
 		local mita = 0
@@ -977,7 +979,7 @@ test(
 			expect({ entry.gun, entry.machi, entry.saikiNashi } :: { any }).toEqual({ "Tekigun", true, true })
 			expect(entry.jonin ~= nil and entry.deruZure ~= nil).toBe(true)
 			local moto = Haichi.heisuOf(STAGE_ID, entry.id) :: number
-			expect(moto).toBe(100)
+			expect(moto).toBe(200)
 			-- 段の効果で出た後、将が倒れた。兵が残る間は再起待ちで、出し直せない（残りを片付ける）
 			expect(Gundan.dasuMachi(state, haichi, entry.id)).toBe(nil)
 			local gundan = Gundan.get(state, entry.id) :: Gundan.Gundan
@@ -986,7 +988,7 @@ test(
 			expect(Gundan.removeButai(state, entry.id, "Haiso")).toBe(moto)
 			expect(gundan.jotai).toBe("Taijo")
 			-- 退場した後は、壊された回数ぶん減らした兵で出し直せる。出し直した隊は、将が倒れたら残りが敗走する
-			for kaisu, kitai in { 60, 36 } do
+			for kaisu, kitai in { 120, 72 } do
 				local heisu = Heiki.dashiNaoshiTaiHeisuOf(moto, kaisu)
 				expect(heisu).toBe(kitai)
 				expect(Gundan.dashinaosu(state, entry.id, entry.id, heisu)).toBe(nil)
