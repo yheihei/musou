@@ -287,7 +287,7 @@ test(
 			DashiNaoshiTaiRate = 0.6,
 			MaxTaikyu = 750,
 			KogekiKyori = 30,
-			DamagePerHei = 0.3,
+			DamagePerHei = 0.15,
 			KikiRate = 0.5,
 			ShikiMamotta = 15,
 			ShikiKowasareta = 25,
