@@ -365,7 +365,8 @@ test(
 	"本番の体をステージ単位で着せるのは伊賀2 の新しい配置と伊賀3 の骨組みだけで、伊賀2 は仮の役 13 人に取り込み済みの型紙 7 体を着せる（#193）",
 	function()
 		for id, stage in Stages.definitions do
-			if id ~= "Iga2Shin" and id ~= "Iga3" then
+			-- 伊賀4 の骨組み（#362）も同じ型紙を着せる（Iga4.spec.luau）
+			if id ~= "Iga2Shin" and id ~= "Iga3" and id ~= "Iga4" then
 				expect(stage.karada).toBe(nil)
 				expect(Stages.karadaOf(id)).toEqual({})
 			end

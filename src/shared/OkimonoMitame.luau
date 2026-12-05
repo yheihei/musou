@@ -907,6 +907,62 @@ local function kayakuTaru(k: Kumi, _sugata: string): { [string]: Fushi }
 	return {}
 end
 
+-- 要石（#362。伊賀4 の 3 段。攻城兵器の仕組みの見た目替え）。石の台の上に、注連縄を巻いた 3 段の石を積み、頭の上に封印の
+-- 光の玉（節 Tama。守っている間は上下に揺れ、働いた時に 1 度高く上がる）。働いた後は、玉の下に光の柱が立つ。残骸は石と縄
+-- だけ（光る部品は残らない）。上の端は、頭上の帯（地面から 16）より低い
+local KANAME_KAMI = { 236, 232, 220 }
+local KANAME_HIKARI = { 150, 220, 255 }
+local function kanameishi(k: Kumi, sugata: string): { [string]: Fushi }
+	hako(k, KARADA, "Dai", 0, 0, 0, 6.4, 0.8, 6.4, ISHI, "Slate")
+	D.oku(k, KARADA, "IshiShita", 0, 2, 0, 3.6, 2.4, 3.2, ISHI, "Slate", { yaw = 8 })
+	D.oku(k, KARADA, "IshiNaka", 0.1, 4.3, 0, 3.1, 2.2, 2.8, ISHI, "Slate", { yaw = -14 })
+	D.oku(k, KARADA, "IshiUe", -0.1, 6.3, 0.1, 2.4, 1.8, 2.2, ISHI, "Slate", { yaw = 21 })
+	-- 注連縄（中の石を巻く輪）と紙垂 4 枚
+	maru(k, KARADA, "Shimenawa", 0, 4.5, 0, 0.45, 4.6, "Y", NAWA, "Fabric")
+	for i = 0, 3 do
+		local kaku = math.rad(i * 90 + 45)
+		hako(
+			k,
+			KARADA,
+			"Shide",
+			2.2 * math.cos(kaku),
+			3.1,
+			2.2 * math.sin(kaku),
+			0.5,
+			1.2,
+			0.1,
+			KANAME_KAMI,
+			"Fabric",
+			{
+				yaw = -(i * 90 + 45) + 90,
+			}
+		)
+	end
+	-- 台の四隅の小さな石
+	for _, x in { -2.7, 2.7 } do
+		for _, z in { -2.7, 2.7 } do
+			hako(k, KARADA, "Sumi", x, 0.8, z, 0.7, 0.9, 0.7, ISHI, "Slate")
+		end
+	end
+	tama(k, "Tama", "Tama", 0, 9, 0, if sugata == ATO then 1.8 else 1.2, KANAME_HIKARI, "Neon")
+	if sugata == ATO then
+		maru(k, KARADA, "Hashira", 0, 11.4, 0, 3, 0.7, "Y", KANAME_HIKARI, "Neon")
+	end
+	return {
+		Tama = {
+			shurui = "SuberuY",
+			x = 0,
+			y = 9,
+			z = 0,
+			naka = 0,
+			haba = 0.35,
+			shuki = 1,
+			ato = 0,
+			ichido = { { 0, 0 }, { 0.4, 2.2 }, { 1, 0 } },
+		},
+	}
+end
+
 --------------------------------------------------------------------------------------------------------------------
 -- 種類の表
 --------------------------------------------------------------------------------------------------------------------
@@ -937,6 +993,7 @@ local KUMU: { [string]: (k: Kumi, sugata: string) -> { [string]: Fushi } } = {
 	AburaTsubo = aburaTsubo,
 	Kagari = kagari,
 	KayakuTaru = kayakuTaru,
+	Kanameishi = kanameishi,
 }
 
 local HEIKI_SUGATA = { Mamoru = KAMAE, Hataraita = ATO, Kowasareta = ZANGAI }
@@ -1115,6 +1172,16 @@ local TEIGI: { [string]: Teigi } = {
 	AburaTsubo = { shurui = "AburaTsubo", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
 	Kagari = { shurui = "Kagari", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
 	KayakuTaru = { shurui = "KayakuTaru", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
+	-- 要石（#362）: 狙う先・飛ぶ物・進む動きは無い。働いた変わり目に、玉が上がって足もとに土煙
+	Kanameishi = {
+		shurui = "Kanameishi",
+		sugata = HEIKI_SUGATA,
+		ichido = {
+			mae = "Mamoru",
+			ato = "Hataraita",
+			kemuri = { { toki = 0.4, x = 0, y = 1, z = 0, kazu = 10, okisa = 3 } },
+		},
+	},
 }
 
 OkimonoMitame.definitions = TEIGI

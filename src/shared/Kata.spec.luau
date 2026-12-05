@@ -1063,12 +1063,15 @@ local KARI_YAKU = {
 	"KariGanziGen3",
 	-- 伊賀3 の甲賀の城の岩爺と咲耶（同じ人物の別の出会い。#159）
 	"KariGanziJo",
+	-- 伊賀4 の連合軍の岩爺と咲耶（同じ人物の別の出会い。#362）
+	"KariGanziRen",
 	"KariKohaku",
 	"KariKohakuAto",
 	"KariKohakuJo",
 	"KariSakuya",
 	"KariSakuyaAto",
 	"KariSakuyaJo",
+	"KariSakuyaRen",
 }
 local KARI_KATA = { "KariGanziJutsu", "KariKohakuKawarimi", "KariSakuyaKuchiyose", "KariSakuyaNage" }
 
@@ -1096,6 +1099,8 @@ end
 SANNIN.KariGanziJo = SANNIN.KariGanzi
 SANNIN.KariSakuyaJo = SANNIN.KariSakuya
 SANNIN.KariKohakuJo = SANNIN.KariKohaku
+SANNIN.KariGanziRen = SANNIN.KariGanzi
+SANNIN.KariSakuyaRen = SANNIN.KariSakuya
 
 test(
 	"試験用の型は既定では誰の一覧にも入らず、仮の役は人物の型だけを出して共通の型を出さない（#194）",

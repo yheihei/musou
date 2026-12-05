@@ -67,7 +67,7 @@ test(
 		-- 咲耶の投げの候補（#194 の試験用の型。手裏剣打ちの判定の借り物で、既定では出さない）
 		expected["Config.Kata.Kari.Kata.Sakuya.KariSakuyaNage.Hits.1"] = "Shuriken"
 		-- 咲耶の通常の 3 段（#194 の本人の試遊 2026-11-24。2 度目の出会いも同じ表）
-		for _, id in { "KariSakuya", "KariSakuyaAto", "KariSakuyaJo" } do
+		for _, id in { "KariSakuya", "KariSakuyaAto", "KariSakuyaJo", "KariSakuyaRen" } do
 			for _, kataId in { "SakuyaUchi", "SakuyaKaeshi", "SakuyaTobi" } do
 				expected[`Config.Kata.Kojin.{id}.{kataId}.Hits.1`] = "Shuriken"
 			end

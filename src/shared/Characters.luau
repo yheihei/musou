@@ -641,6 +641,62 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "東",
 	},
+	-- 伊賀4 の骨組み（#362。Stages.luau の Iga4）の仮の役。
+	-- - KariGanziRen・KariSakuyaRen は、連合軍の味方の将として出る岩爺と咲耶（伊賀2・3 と同じ人物の別の出会い。honnin。
+	--   顔・退避の台詞の組は人物で引く。体・型・動きは ID で引く表に、同じ表を指す行を足してある: Stages.luau の karada、
+	--   Config.luau の終わりの Kata 節の Kojin・Hamari・Kari、Ugoki.luau の HITO。型の表は写さない）。公式のクランは 2 人とも
+	--   甲賀で、伊賀4 の味方軍の連合のクラン（Stages.luau の rengo.mikatagun）に甲賀を書いて部隊の将にしている。岩爺は
+	--   アトザと同じ首領の格の人物（shuryoKaku。docs/map/iga-4.md）
+	-- - KariNeBan1〜3 は、3 段の要石を壊しに来る敵将（西・中・東。名の無い上忍の共通の型。体は軍の下忍の型紙を借りる。
+	--   JoninKarada.kariKaradaOf）。誰を置くかは物語の確定待ちなので、名前は役で呼ぶ（中は後のゴコウ、東は後のイズナの場所）
+	KariGanziRen = {
+		id = "KariGanziRen",
+		displayName = "岩爺",
+		honnin = "KariGanzi",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "老",
+		shuryoKaku = true,
+	},
+	KariSakuyaRen = {
+		id = "KariSakuyaRen",
+		displayName = "咲耶",
+		honnin = "KariSakuya",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "華",
+	},
+	KariNeBan1 = {
+		id = "KariNeBan1",
+		displayName = "糸番",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "糸",
+	},
+	KariNeBan2 = {
+		id = "KariNeBan2",
+		displayName = "参道番",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "参",
+	},
+	KariNeBan3 = {
+		id = "KariNeBan3",
+		displayName = "沢番",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "沢",
+	},
 }
 
 Characters.definitions = definitions

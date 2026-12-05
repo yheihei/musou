@@ -12691,4 +12691,73 @@ do
 	end
 end
 
+-- 伊賀4 の骨組み（#362。Stages.luau・Haichi.luau・Dankai.luau の Iga4）。伊賀4 の値はここにまとめて、各節の表へ行を足す
+-- （値の検査は Iga4.spec.luau）。どれも仮の値で、遊んで決める
+do
+	-- 部隊の兵数（Butai 節の Heisu。docs/map/iga-4.md の仮の値）。味方軍は ハヤテ直属 200（本陣の守備）・岩爺 200・令 200・
+	-- 結 150（西の手）・アトザ 400・アウン 250（参道）・咲耶 200・カルマ 150・餡音 150・紫苑 100（東の手）で、合計 2000。
+	-- 敵軍（根の国）は開発の仮の数: 拠点の守備 11（麓 60〜80、裂け目 80、結界の内 100、その先 80、封印の岩戸 100）で 880、
+	-- 2 段が済んだ時に出る要石を壊しに来る 3 隊が +320
+	Config.Butai.Heisu.Iga4 = {
+		MikataHonjin = 200,
+		MikataGanzi = 200,
+		MikataRei = 200,
+		MikataYui = 150,
+		MikataAtoza = 400,
+		MikataAun = 250,
+		MikataSakuya = 200,
+		MikataKarma = 150,
+		MikataAnne = 150,
+		MikataShion = 100,
+		TekiSugi = 60,
+		TekiSanmon = 80,
+		TekiSawa = 60,
+		TekiSakeNishi = 80,
+		TekiSakeSando = 80,
+		TekiSakeHigashi = 80,
+		TekiKekkai = 100,
+		TekiHokora = 80,
+		TekiRo = 80,
+		TekiIwatoMae = 80,
+		TekiIwato = 100,
+		TekiIshi1 = 100,
+		TekiIshi2 = 120,
+		TekiIshi3 = 100,
+	}
+	-- 開始時の士気（Shiki 節の StageInitial。敵 80・味方 60）
+	Config.Shiki.StageInitial.Iga4 = { Tekigun = 80, Mikatagun = 60 }
+	-- 連合軍の岩爺と咲耶（KariGanziRen・KariSakuyaRen）は、伊賀2・3 と同じ人物なので、人物の型（Kata 節の Kojin）・はめの
+	-- 見張り（Hamari）・試験用の型の役（Kari の Yaku）の同じ表を使う（表は写さない。AGENTS.md「キャラの型とモーション」）。
+	-- 試験用の型は、伊賀2・3 と同じく出撃した時から入れておく（Kari の Stage）
+	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
+	local hamari = Config.Kata.Hamari :: { [string]: HamariDef }
+	local kari = Config.Kata.Kari :: KariKataSection
+	for _, id in { "KariGanzi", "KariSakuya" } do
+		kojin[id .. "Ren"] = kojin[id]
+		hamari[id .. "Ren"] = hamari[id]
+		kari.Yaku[id .. "Ren"] = kari.Yaku[id]
+	end
+	(kari.Stage :: { [string]: boolean }).Iga4 = true
+	-- 要石の見た目の秒と振れ幅（OkimonoMitame 節。形は OkimonoMitame.luau の Kanameishi）。守っている間は玉が 3 秒の周期で
+	-- 揺れ、働いた時に 1.5 秒で 1 度上がる。飛ぶ物・進む動きは無い
+	Config.OkimonoMitame.Kanameishi = {
+		KamaeHaba = 1,
+		KamaeShuki = 3,
+		IchidoByo = 1.5,
+		TobuHajime = 0,
+		TobuKankaku = 0,
+		TobuByo = 0,
+		TobuTakasa = 0,
+		Okure = 0,
+		SusumuHayasa = 0,
+		YoseByo = 0,
+		TobuOkisa = 1,
+		TobuO = 0,
+		UtsuMae = 0,
+		UtsuTobuByo = 0,
+		UtsuTakasa = 0,
+		MukiByo = 0,
+	}
+end
+
 return Config

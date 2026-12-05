@@ -320,8 +320,8 @@ test(
 			expect(Stages.get(stageId) ~= nil).toBe(true)
 			expect(Dankai.kachiTomeru(stageId)).toBe(true)
 		end
-		-- 伊賀2 の新しい配置と、伊賀3 の骨組み（#159）
-		expect(count).toBe(2)
+		-- 伊賀2 の新しい配置と、伊賀3 の骨組み（#159）と、伊賀4 の骨組み（#362）
+		expect(count).toBe(3)
 		for stageId in Stages.definitions do
 			if not Dankai.definitions[stageId] then
 				expect(Dankai.kachiTomeru(stageId)).toBe(false)

@@ -45,7 +45,8 @@ end)
 -- 組を持たないまま部隊の将として出る上忍（ステージ ID → キャラクター ID）。伊賀3 の骨組み（#159）のアトザだけ。アトザは
 -- 伊賀1 では首領で、組が無いので最終離脱の行を出さない（下の「組の無いキャラクターは台詞を出さない」と Mokuhyo.spec）。組は
 -- 人物で引くので、伊賀3 のために足すと伊賀1 も変わる。伊賀3 のアトザは、台詞を決めるまで退避の台詞を出さない
-local KUMI_MADA: { [string]: { [string]: boolean } } = { Iga3 = { Atoza = true } }
+-- 伊賀4 の骨組み（#362）のアトザも同じ（台詞は段 4〜6 と一緒に作る）
+local KUMI_MADA: { [string]: { [string]: boolean } } = { Iga3 = { Atoza = true }, Iga4 = { Atoza = true } }
 
 local function moreOf(kumiOf: { [string]: string }): ({ string }, number, { [string]: boolean })
 	local more: { [string]: boolean } = {}
@@ -127,8 +128,10 @@ end)
 
 -- 伊賀2 の新しい配置の岩爺と咲耶の、どの出会いの ID も（#229。無限の追手は最初の出会いと同じ ID）
 -- 伊賀3 の甲賀の城の岩爺・咲耶（KariGanziJo・KariSakuyaJo。#159）も同じ人物の別の出会い
-local GANZI = { "KariGanzi", "KariGanziAto", "KariGanziGen1", "KariGanziGen2", "KariGanziGen3", "KariGanziJo" }
-local SAKUYA = { "KariSakuya", "KariSakuyaAto", "KariSakuyaJo" }
+-- 伊賀4 の連合軍の岩爺・咲耶（KariGanziRen・KariSakuyaRen。#362）も同じ
+local GANZI =
+	{ "KariGanzi", "KariGanziAto", "KariGanziGen1", "KariGanziGen2", "KariGanziGen3", "KariGanziJo", "KariGanziRen" }
+local SAKUYA = { "KariSakuya", "KariSakuyaAto", "KariSakuyaJo", "KariSakuyaRen" }
 -- 狐白の、どの出会いの ID も（#230。無限の追手は最初の出会いと同じ ID）
 local KOHAKU = { "KariKohaku", "KariKohakuAto" }
 

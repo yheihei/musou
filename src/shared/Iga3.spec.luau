@@ -168,7 +168,8 @@ test(
 	"連合のクラン（rengo）は伊賀3 の味方軍の風魔と、敵軍の風魔（倒せない強敵。#249）だけ。外すと、風魔の 3 人は味方軍の部隊の将に、狐白の体の強敵は敵軍の部隊の将にできない",
 	function()
 		for id, item in Stages.definitions do
-			if id ~= STAGE_ID then
+			-- 伊賀4 の骨組み（#362）の連合は Iga4.spec.luau
+			if id ~= STAGE_ID and id ~= "Iga4" then
 				expect(item.rengo).toBe(nil)
 			end
 			-- 軍のクランは、どのステージでも今までどおり通る
@@ -664,7 +665,8 @@ test(
 		local kazu = 0
 		for stageId, item in Haichi.definitions do
 			local mon = if item.shikenMejirushi then item.shikenMejirushi.mon else nil
-			if stageId == STAGE_ID or not item.shikenMejirushi or not mon then
+			-- 伊賀4 の骨組み（#362）の門は、伊賀3 と同じ決まり（同じ線に並ぶ・味方軍を止める）を使う。Iga4.spec.luau
+			if stageId == STAGE_ID or stageId == "Iga4" or not item.shikenMejirushi or not mon then
 				continue
 			end
 			for _, ichi in mon do

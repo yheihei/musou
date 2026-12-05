@@ -353,8 +353,9 @@ test(
 		-- （KariMugen1・2。#212）で 20。伊賀3 の甲賀軍の仮の役 7 人（岩爺・咲耶の別の出会いと、於兎・宇迦・門の前の将 3 人。
 		-- #159 の PM判断 2026-12-03）で 27。6 段の衝車を壊しに来る二丸番（#245）で 28。4 段の倒せない強敵（狐白の体。#249）で 29
 		-- 罠を掛け直すおえん（#270）で 30。窮地の伏兵の頭 2 人（KariKakomi1・2。#339）で 32。奥曲輪の大伏兵の頭 3 人
-		-- （KariKakomi3〜5。#343）で 35
-		expect(count).toBe(35)
+		-- （KariKakomi3〜5。#343）で 35。伊賀4 の骨組みの 5 人（連合軍の岩爺・咲耶の別の出会いと、要石を壊しに来る 3 人。
+		-- #362）で 40
+		expect(count).toBe(40)
 		expect(Characters.senjoNameOf("KariGanzi", "Tekigun", true)).toBe("敵首領 岩爺")
 	end
 )
@@ -378,8 +379,10 @@ test(
 			end
 		end
 		-- 七の砦の 3 人と、十一の砦の罠の岩爺 3 人（幻術。2026-11-27）と、伊賀3 の甲賀の城の岩爺・咲耶（#159）と、伊賀3 の
-		-- 4 段の倒せない強敵（狐白の体。#249）
-		expect(count).toBe(9)
+		-- 4 段の倒せない強敵（狐白の体。#249）と、伊賀4 の連合軍の岩爺・咲耶（#362）
+		expect(count).toBe(11)
+		expect(Characters.honninOf("KariGanziRen")).toBe("KariGanzi")
+		expect(Characters.honninOf("KariSakuyaRen")).toBe("KariSakuya")
 		expect(Characters.honninOf("KariKohakuJo")).toBe("KariKohaku")
 		expect(Characters.honninOf("KariGanziJo")).toBe("KariGanzi")
 		expect(Characters.honninOf("KariSakuyaJo")).toBe("KariSakuya")

@@ -282,18 +282,18 @@ test(
 				expect(stage.kukaku ~= "Iga1" and stage.kukaku ~= "Test").toBe(true)
 			end
 		end
-		-- 伊賀2 の新しい配置と、伊賀3 の骨組み（#159）
-		expect(count).toBe(2)
+		-- 伊賀2 の新しい配置と、伊賀3 の骨組み（#159）と、伊賀4 の骨組み（#362）
+		expect(count).toBe(3)
 	end
 )
 
 test(
 	"灰箱の区画は、開発確認用の欄を出している間（Studio）だけ作り、出していない本番のサーバーには作らない（#159 の PM判断 2026-11-17 19:54）",
 	function()
-		expect(Haichi.kariKukakuWake(true)).toEqual({ tsukuru = { "Iga2Shin", "Iga3" }, tsukuranai = {} })
-		expect(Haichi.kariKukakuWake(false)).toEqual({ tsukuru = {}, tsukuranai = { "Iga2Shin", "Iga3" } })
+		expect(Haichi.kariKukakuWake(true)).toEqual({ tsukuru = { "Iga2Shin", "Iga3", "Iga4" }, tsukuranai = {} })
+		expect(Haichi.kariKukakuWake(false)).toEqual({ tsukuru = {}, tsukuranai = { "Iga2Shin", "Iga3", "Iga4" } })
 		-- 起動のときに決まる開発確認用の欄の出し分け（Stages.shikenEntryOf）と同じ向き。Studio では作り、本番では作らない
-		expect(Haichi.kariKukakuWake(Stages.shikenEntryOf(true)).tsukuru).toEqual({ "Iga2Shin", "Iga3" })
+		expect(Haichi.kariKukakuWake(Stages.shikenEntryOf(true)).tsukuru).toEqual({ "Iga2Shin", "Iga3", "Iga4" })
 		expect(Haichi.kariKukakuWake(Stages.shikenEntryOf(false)).tsukuru).toEqual({})
 		-- プレースに区画のある試験用ステージ（Test など）は、どちらにも入らない
 		for _, wake in { Haichi.kariKukakuWake(true), Haichi.kariKukakuWake(false) } do
@@ -1381,6 +1381,16 @@ test(
 			"Iga3.MikataRei",
 			"Iga3.MikataShion",
 			"Iga3.MikataYui",
+			-- 伊賀4 の骨組み（#362）の味方の 9 部隊
+			"Iga4.MikataAnne",
+			"Iga4.MikataAtoza",
+			"Iga4.MikataAun",
+			"Iga4.MikataGanzi",
+			"Iga4.MikataKarma",
+			"Iga4.MikataRei",
+			"Iga4.MikataSakuya",
+			"Iga4.MikataShion",
+			"Iga4.MikataYui",
 		})
 	end
 )

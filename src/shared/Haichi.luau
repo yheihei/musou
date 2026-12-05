@@ -1217,6 +1217,259 @@ definitions.Iga3 = {
 	-- OtoFukuhei・UkaFukuhei）に置き換えて外した（持たせたままだと、敵軍の秘計の判断が拠点の中心で使い、伏兵が二重に出る）
 }
 
+-- 伊賀4「封印の岩戸」（題は仮）の骨組み（#362 の PM判断 2026-12-06 03:20。Stages.luau の Iga4）。地図の写しは docs/map/iga-4.md。
+-- 南が連合の本陣、北が封印の岩戸（敵軍の本陣）で、山の麓から 3 つの戦線で登る:
+--   西の手: 連合の本陣 — 西の杉林 — 西の木戸 — 西の裂け目 ┐                          ┌ 西の祠
+--   参道:   連合の本陣 — 山門前の陣 — 山門   — 参道の裂け目 — 結界の門 — 結界の内 ┼ 岩戸前 — 岩戸 — 封印の岩戸
+--   東の手: 連合の本陣 — 東の沢   — 東の木戸 — 東の裂け目 ┘                          └ 牢の洞
+-- - 縮尺は図の 1 = 1 スタッド。区画は 800 × 1200 で、位置は区画の中心（図の 400,600）から（x = 図の x − 400、z = 図の y − 600）
+-- - 門の線は 3 本（z 300 に西の木戸・山門・東の木戸が並ぶ。z 20 に結界の門、z -340 に岩戸）。どの拠点の範囲にも掛からない。
+--   5 つとも開始時は閉じていて、閉じている間は味方軍のつながりを止める（tojiTomeru）。敵軍は止めない
+-- - 結界の門は口が 1 つ。門の壁をまたげるつながりは門 1 つにつき 1 本（下の検査）なので、西・東の裂け目は参道の裂け目へ
+--   つなぎ、3 つの戦線は参道の裂け目で 1 本になって結界の門をくぐる（地図の「西・東の裂け目からも、ここを通る」。伊賀3 の
+--   奥曲輪 → 中の櫓台 → 二の丸門と同じ形）
+-- - 裂け目 3 つは援軍の門（#247。EngunMon.luau）。送り先は、つながっている拠点にしか書けない（EngunMon.check）ので、
+--   参道の裂け目 → 結界の内、西・東の裂け目 → 参道の裂け目（地図の案は 3 つとも結界の内。西・東は結界の内とつながって
+--   いないので、参道の裂け目を経て届く形にした。脇の裂け目を閉じると参道の裂け目の補充が止まり、参道の裂け目を閉じると
+--   結界の内の補充が止まる）
+-- - 味方の 9 人は本陣から攻略で出て、戦線ごとの最初の目標（西の杉林・山門前の陣・東の沢）へ向かう。落とした後は、戦線の
+--   攻める先の並び（sensen。下の IGA4_SENSEN_*。地図の表のとおり）の次の拠点へ進み、たどれない間は自分の戦線の一番先の
+--   拠点で待つ。首領ハヤテは本陣にとどまり、直属の兵は本陣の守備
+-- - 3 段の要石（Heiki.luau の Iga4。伊賀3 の攻城兵器と同じ仕組み）は、要石を壊しに来る 3 隊（heiki）が壊しに来る。3 隊は
+--   2 段が済んだ時に、要石から結界の門の口の方へ 22 寄った所に出る（deruZure。伊賀3 の門の前の将と同じ決め方で、出た所が
+--   要石を壊せる距離の内。Iga4.spec で確かめる）。味方の部隊は、自分の戦線の要石（手前の拠点が sensen にある要石）が
+--   守られている間、要石のそばで護衛する
+-- - 敵軍の首領・4 段から先の将（おえん・コンガ・「狐白でない者」・ささがね）・罠は、まだ置かない（段 4〜6 と一緒に足す）。
+--   結界の内から先の拠点は、守備だけを置いてある
+-- - 位置・兵数は仮の値。区画がプレースにできたら目印へ移し、shikenMejirushi を外す
+local IGA4_SENSEN_NISHI = { "NishiSugi", "SakeNishi", "KekkaiUchi", "HokoraNishi", "IwatoMae", "Iwato" }
+local IGA4_SENSEN_SANDO = { "SanmonMae", "SakeSando", "KekkaiUchi", "IwatoMae", "Iwato" }
+local IGA4_SENSEN_HIGASHI = { "HigashiSawa", "SakeHigashi", "KekkaiUchi", "RoNoHora", "IwatoMae", "Iwato" }
+
+-- 伊賀4 の味方の部隊の将（部隊 ID・将・最初の目標・戦線の並び）
+local function iga4Mikata(id: string, jonin: string, yusen: string, sensen: { string }): Butai
+	return {
+		id = id,
+		gun = "Mikatagun",
+		jonin = jonin,
+		hoshin = "Koryaku",
+		kyoten = "RengoJin",
+		yusen = yusen,
+		sensen = sensen,
+	}
+end
+
+-- 伊賀4 の要石を壊しに来る隊（部隊 ID・将・出る拠点・壊す要石・出る場所の拠点の中心からのずれ）。2 段が済んだ時に出る待つ部隊で、
+-- 再起しない
+local function iga4Ishi(id: string, jonin: string, kyoten: string, heiki: string, x: number, z: number): Butai
+	return {
+		id = id,
+		gun = "Tekigun",
+		jonin = jonin,
+		hoshin = "Koryaku",
+		kyoten = kyoten,
+		machi = true,
+		saikiNashi = true,
+		heiki = heiki,
+		deruZure = { x = x, z = z },
+	}
+end
+
+definitions.Iga4 = {
+	stageId = "Iga4",
+	kyoten = {
+		{ id = "RengoJin", honjin = true, gun = "Mikatagun", name = "連合の本陣" },
+		{ id = "NishiSugi", honjin = false, gun = "Tekigun", name = "西の杉林" },
+		{ id = "SanmonMae", honjin = false, gun = "Tekigun", name = "山門前の陣" },
+		{ id = "HigashiSawa", honjin = false, gun = "Tekigun", name = "東の沢" },
+		-- 裂け目 3 つは援軍の門（#247）。敵軍のものの間、2 段（裂け目）の番から送り先の守備へ兵が足される
+		{
+			id = "SakeNishi",
+			honjin = false,
+			gun = "Tekigun",
+			name = "西の裂け目",
+			engunMon = { dan = "Sakeme", saki = "SakeSando" },
+		},
+		{
+			id = "SakeSando",
+			honjin = false,
+			gun = "Tekigun",
+			name = "中の裂け目",
+			engunMon = { dan = "Sakeme", saki = "KekkaiUchi" },
+		},
+		{
+			id = "SakeHigashi",
+			honjin = false,
+			gun = "Tekigun",
+			name = "東の裂け目",
+			engunMon = { dan = "Sakeme", saki = "SakeSando" },
+		},
+		{ id = "KekkaiUchi", honjin = false, gun = "Tekigun", name = "結界の内" },
+		{ id = "HokoraNishi", honjin = false, gun = "Tekigun", name = "西の祠" },
+		{ id = "RoNoHora", honjin = false, gun = "Tekigun", name = "牢の洞" },
+		{ id = "IwatoMae", honjin = false, gun = "Tekigun", name = "岩戸前" },
+		{ id = "Iwato", honjin = true, gun = "Tekigun", name = "封印の岩戸" },
+	},
+	tsunagari = {
+		{ kyotenA = "RengoJin", kyotenB = "NishiSugi" },
+		{ kyotenA = "RengoJin", kyotenB = "SanmonMae" },
+		{ kyotenA = "RengoJin", kyotenB = "HigashiSawa" },
+		{ kyotenA = "NishiSugi", kyotenB = "SakeNishi" },
+		{ kyotenA = "SanmonMae", kyotenB = "SakeSando" },
+		{ kyotenA = "HigashiSawa", kyotenB = "SakeHigashi" },
+		-- 中腹の横の道。3 つの戦線は参道の裂け目で 1 本になって結界の門をくぐる
+		{ kyotenA = "SakeNishi", kyotenB = "SakeSando" },
+		{ kyotenA = "SakeHigashi", kyotenB = "SakeSando" },
+		{ kyotenA = "SakeSando", kyotenB = "KekkaiUchi" },
+		{ kyotenA = "KekkaiUchi", kyotenB = "HokoraNishi" },
+		{ kyotenA = "KekkaiUchi", kyotenB = "RoNoHora" },
+		{ kyotenA = "KekkaiUchi", kyotenB = "IwatoMae" },
+		{ kyotenA = "IwatoMae", kyotenB = "Iwato" },
+	},
+	butai = {
+		-- 連合軍。ハヤテ直属は本陣の守備（首領ハヤテは本陣から出す。Stages.luau の shuryo）
+		{ id = "MikataHonjin", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "RengoJin" },
+		-- 西の手 = 岩爺・令・結
+		iga4Mikata("MikataGanzi", "KariGanziRen", "NishiSugi", IGA4_SENSEN_NISHI),
+		iga4Mikata("MikataRei", "KariRei", "NishiSugi", IGA4_SENSEN_NISHI),
+		iga4Mikata("MikataYui", "KariYui", "NishiSugi", IGA4_SENSEN_NISHI),
+		-- 参道 = アトザ・アウン
+		iga4Mikata("MikataAtoza", "Atoza", "SanmonMae", IGA4_SENSEN_SANDO),
+		iga4Mikata("MikataAun", "Aun", "SanmonMae", IGA4_SENSEN_SANDO),
+		-- 東の手 = 咲耶・カルマ・餡音・紫苑
+		iga4Mikata("MikataSakuya", "KariSakuyaRen", "HigashiSawa", IGA4_SENSEN_HIGASHI),
+		iga4Mikata("MikataKarma", "Karma", "HigashiSawa", IGA4_SENSEN_HIGASHI),
+		iga4Mikata("MikataAnne", "KariAnne", "HigashiSawa", IGA4_SENSEN_HIGASHI),
+		iga4Mikata("MikataShion", "KariShion", "HigashiSawa", IGA4_SENSEN_HIGASHI),
+		-- 根の国の拠点の守備（将なし）
+		{ id = "TekiSugi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NishiSugi" },
+		{ id = "TekiSanmon", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "SanmonMae" },
+		{ id = "TekiSawa", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HigashiSawa" },
+		{ id = "TekiSakeNishi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "SakeNishi" },
+		{ id = "TekiSakeSando", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "SakeSando" },
+		{ id = "TekiSakeHigashi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "SakeHigashi" },
+		{ id = "TekiKekkai", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "KekkaiUchi" },
+		{ id = "TekiHokora", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HokoraNishi" },
+		{ id = "TekiRo", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "RoNoHora" },
+		{ id = "TekiIwatoMae", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "IwatoMae" },
+		{ id = "TekiIwato", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Iwato" },
+		-- 3 段の要石を壊しに来る隊（西 = 糸番、中 = 参道番、東 = 沢番。仮の上忍）。出る場所は、要石から結界の門の口
+		-- （区画の中心から 0, 20）の方へ 22 寄った所（区画の中心から 西 (-160, 91)・中 (0, 58)・東 (160, 91)）
+		iga4Ishi("TekiIshi1", "KariNeBan1", "SakeNishi", "KanameNishi", 80, -89),
+		iga4Ishi("TekiIshi2", "KariNeBan2", "SakeSando", "KanameNaka", 0, -102),
+		iga4Ishi("TekiIshi3", "KariNeBan3", "SakeHigashi", "KanameHigashi", -80, -89),
+	},
+	shikenMejirushi = {
+		kukakuSizeX = 800,
+		kukakuSizeZ = 1200,
+		-- ロビー（原点）・伊賀1（x 3000）・試験用ステージ（x -3000）・伊賀2（z -5500〜-3500）・伊賀3（z -8500〜-7500）から
+		-- 離した、さらに北の空いた場所（z -12100〜-10900）
+		kariKukaku = { x = 0, z = -11500 },
+		-- 出撃地点は連合の本陣の中に、北（山門前の陣）を向けて並べる
+		shutsugekiChiten = {
+			{ x = -18, z = 530, facing = 0 },
+			{ x = -6, z = 530, facing = 0 },
+			{ x = 6, z = 530, facing = 0 },
+			{ x = 18, z = 530, facing = 0 },
+		},
+		kyoten = {
+			RengoJin = { x = 0, z = 510, sizeX = 100, sizeZ = 100 },
+			NishiSugi = { x = -250, z = 390, sizeX = 90, sizeZ = 90 },
+			SanmonMae = { x = 0, z = 380, sizeX = 90, sizeZ = 90 },
+			HigashiSawa = { x = 250, z = 390, sizeX = 90, sizeZ = 90 },
+			SakeNishi = { x = -240, z = 180, sizeX = 90, sizeZ = 90 },
+			SakeSando = { x = 0, z = 160, sizeX = 90, sizeZ = 90 },
+			SakeHigashi = { x = 240, z = 180, sizeX = 90, sizeZ = 90 },
+			KekkaiUchi = { x = 0, z = -60, sizeX = 90, sizeZ = 90 },
+			HokoraNishi = { x = -200, z = -180, sizeX = 80, sizeZ = 80 },
+			RoNoHora = { x = 240, z = -200, sizeX = 80, sizeZ = 80 },
+			IwatoMae = { x = 0, z = -260, sizeX = 80, sizeZ = 80 },
+			Iwato = { x = 0, z = -440, sizeX = 100, sizeZ = 100 },
+		},
+		tsunagari = {
+			-- 本陣から東西へ出て、杉林・沢へ北へ上る
+			{ kyotenA = "RengoJin", kyotenB = "NishiSugi", keiyuten = { { x = -250, z = 500 } } },
+			{ kyotenA = "RengoJin", kyotenB = "SanmonMae", keiyuten = {} },
+			{ kyotenA = "RengoJin", kyotenB = "HigashiSawa", keiyuten = { { x = 250, z = 500 } } },
+			-- 門の口をまっすぐ南北にくぐる（口へ斜めに入らない。伊賀3 の搦手門と同じ置き方）
+			{
+				kyotenA = "NishiSugi",
+				kyotenB = "SakeNishi",
+				keiyuten = { { x = -250, z = 330 }, { x = -250, z = 270 } },
+			},
+			{ kyotenA = "SanmonMae", kyotenB = "SakeSando", keiyuten = {} },
+			{
+				kyotenA = "HigashiSawa",
+				kyotenB = "SakeHigashi",
+				keiyuten = { { x = 250, z = 330 }, { x = 250, z = 270 } },
+			},
+			{ kyotenA = "SakeNishi", kyotenB = "SakeSando", keiyuten = {} },
+			{ kyotenA = "SakeHigashi", kyotenB = "SakeSando", keiyuten = {} },
+			{ kyotenA = "SakeSando", kyotenB = "KekkaiUchi", keiyuten = {} },
+			{ kyotenA = "KekkaiUchi", kyotenB = "HokoraNishi", keiyuten = {} },
+			{ kyotenA = "KekkaiUchi", kyotenB = "RoNoHora", keiyuten = {} },
+			{ kyotenA = "KekkaiUchi", kyotenB = "IwatoMae", keiyuten = {} },
+			{ kyotenA = "IwatoMae", kyotenB = "Iwato", keiyuten = {} },
+		},
+		rakusekiChiten = {},
+		daikakeiChiiki = {},
+		mon = {
+			-- 麓の線に 3 つ並べる（1 枚の壁に口が 3 つ。壁の分け目は x -125 と 125）。1 段が済むと 3 つとも開く
+			{
+				id = "NishiKido",
+				x = -250,
+				z = 300,
+				haba = 40,
+				kyotenA = "NishiSugi",
+				kyotenB = "SakeNishi",
+				aki = false,
+				tojiTomeru = { "Mikatagun" },
+			},
+			{
+				id = "Sanmon",
+				x = 0,
+				z = 300,
+				haba = 40,
+				kyotenA = "SanmonMae",
+				kyotenB = "SakeSando",
+				aki = false,
+				tojiTomeru = { "Mikatagun" },
+			},
+			{
+				id = "HigashiKido",
+				x = 250,
+				z = 300,
+				haba = 40,
+				kyotenA = "HigashiSawa",
+				kyotenB = "SakeHigashi",
+				aki = false,
+				tojiTomeru = { "Mikatagun" },
+			},
+			-- 結界の門は 3 段の要石が 3 つ働くと開く。岩戸は 5 段が済んだ時に開く予定（段 4〜6 はまだ無いので、今は開かない）
+			{
+				id = "KekkaiMon",
+				x = 0,
+				z = 20,
+				haba = 60,
+				kyotenA = "SakeSando",
+				kyotenB = "KekkaiUchi",
+				aki = false,
+				tojiTomeru = { "Mikatagun" },
+			},
+			{
+				id = "IwatoMon",
+				x = 0,
+				z = -340,
+				haba = 40,
+				kyotenA = "IwatoMae",
+				kyotenB = "Iwato",
+				aki = false,
+				tojiTomeru = { "Mikatagun" },
+			},
+		},
+	},
+}
+
 -- 伊賀1・敗北確認（#134）。伊賀第1ステージの仮版と同じ区画の目印を使うので、拠点とつながりは仮版の表をそのまま引く
 -- （#117 で足した崖上・峠の中腹・水源は部隊が始まらず、補充の守備で守る）。
 -- 部隊と兵数は仮版の前の顔ぶれ（#117 で足す前の7部隊。Config.luau の Butai 節の Heisu.Iga1Haiboku）で、上忍のいない守備だった

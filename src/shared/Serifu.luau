@@ -105,6 +105,10 @@ local definitions: { [string]: string } = {
 	DankaiIga3Okukuruwa = "奥曲輪を落とせ！",
 	DankaiIga3Ninomaru = "衝車を守り、二の丸の拠点を 2 つ落とせ！",
 	DankaiIga3Honmaru = "本丸の岩爺を撃破せよ！",
+	-- 伊賀4 の骨組みの段階の目標（#362。Dankai.luau の Iga4 の 1〜3 段。docs/map/iga-4.md の仮の文）
+	DankaiIga4Sanmon = "山門前の陣を落とせ！",
+	DankaiIga4Sakeme = "裂け目を閉じよ！",
+	DankaiIga4Kanameishi = "要石を守り切れ！",
 	-- 伊賀3 の 4 段の倒せない強敵「狐白でない者」（#249）が現れた時と去った時の、アトザの一言（開発の仮の文。#252 の案。
 	-- 文の確定は本人）。倒せないことと、構わず先へ進んでよいことを伝える
 	Iga3KyotekiDeru = "…狐白。いや、違うな。あれには構うな、俺が止める！",

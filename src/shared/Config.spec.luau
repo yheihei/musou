@@ -3645,6 +3645,10 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Engun = Config.Engun
 	-- 頭上の体力バーの中身の最小の幅（#214。値は TairyokuBar.spec.luau が確かめる）
 	SNAPSHOT.TairyokuBar = Config.TairyokuBar
+	-- 伊賀4 の骨組み（#362）の値は、Config の終わりで各節の表へ足す（値は Iga4.spec.luau が確かめる。Kata 節の Kojin・Hamari・
+	-- Kari は上で今の値と比べている）
+	SNAPSHOT.Butai.Heisu.Iga4 = Config.Butai.Heisu.Iga4
+	SNAPSHOT.Shiki.StageInitial.Iga4 = Config.Shiki.StageInitial.Iga4
 	expect(Config).toEqual(SNAPSHOT)
 	-- 確かめるために消した毒を戻す
 	for _, index in { 4, 5, 6 } do

@@ -86,7 +86,8 @@ test(
 				expect(Config.OkimonoMitame[teigi.mitame] ~= nil).toBe(true)
 			end
 		end
-		expect(kazu).toBe(4)
+		-- 伊賀3 の 4 つと、伊賀4 の骨組み（#362）の要石 3 つ
+		expect(kazu).toBe(7)
 		expect(OkimonoMitame.get("Nai")).toBe(nil)
 		expect(OkimonoMitame.get(nil)).toBe(nil)
 		expect(OkimonoMitame.katachiOf("Nai", "Mamoru")).toBe(nil)
@@ -130,6 +131,8 @@ test(
 			Tosekiki = { 24, 23, 24, 5, 4, 2 },
 			Hiyadai = { 39, 19, 28, 2, 2, 10 },
 			Seiro = { 55, 55, 30, 7, 7, 8 },
+			-- 要石（#362。伊賀4）。動かすのは光の玉だけ。働いた後は光の柱が 1 つ増え、残骸に光る玉は残らない
+			Kanameishi = { 14, 15, 13, 1, 1, 0 },
 		})
 	end
 )
@@ -699,7 +702,8 @@ test(
 				expect(teigi.sugata[ichido.mae] ~= nil and teigi.sugata[ichido.ato] ~= nil).toBe(true)
 			end
 		end
-		expect(shuruiKazu).toBe(10)
+		-- 要石（#362）で 11
+		expect(shuruiKazu).toBe(11)
 	end
 )
 

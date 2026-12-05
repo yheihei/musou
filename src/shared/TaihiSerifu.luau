@@ -342,6 +342,11 @@ local KUMI_OF: { [string]: string } = {
 	KariYui = "Iga",
 	KariAnne = "Iga",
 	KariShion = "Iga",
+	-- 伊賀4 の骨組み（#362）の要石を壊しに来る 3 人は、名の無い敵の上忍の組（台詞は段 4〜6 と一緒に作る）。連合軍の岩爺・咲耶
+	-- （KariGanziRen・KariSakuyaRen）は人物で引くので、書かなくても伊賀2 と同じ人物の組になる
+	KariNeBan1 = "Fuma",
+	KariNeBan2 = "Fuma",
+	KariNeBan3 = "Fuma",
 }
 
 -- ステージ ID から引く、そのステージだけ人物の組を替える表（人物の ID → 組の名前。#252 の do 2。12/03 17:10 の PM判断

@@ -139,6 +139,11 @@ export type Stage = {
 	-- その軍の部隊の将にできる（joninClanKa）。人物の ID・体・型・動きはそのまま使い、援軍用の別の ID を作らない。配下の兵の
 	-- 体・軍の色・軍の名前・首領は軍のクランのまま。省くと軍のクランだけ
 	rengo: { mikatagun: { ClanId }?, tekigun: { ClanId }? }?,
+	-- 敵軍を、敵軍のクランと別の軍として出す（#362。伊賀4 の根の国。4 つのクランのどれでもない軍）。id は軍の仮の ID、name は
+	-- 軍の名前（決着の敗北の添え書き「〜軍勝利」。Ketchaku.luau）、iro は軍の色（仮。下忍の色違いの型紙を作る時の色）。兵と
+	-- 仮の将の体・部隊の将のクランの検査・退避の台詞の組は、敵軍のクラン（tekigun）のまま（色違いの型紙ができるまで、今の
+	-- 下忍の型紙を借りる）。省くと敵軍のクランの名前
+	tekigunMitame: { id: string, name: string, iro: { number } }?,
 }
 
 local Stages = {}
@@ -411,6 +416,64 @@ local definitions: { [string]: Stage } = {
 		-- 城の見た目には当たりが無いので、伊賀2 と同じ道の障壁で、通れる範囲（拠点・道・足場）の外の天守・櫓・袖へ入れなくする（#282）。
 		-- 投石機・罠の置物・ずれて出る将は、拠点と道の外でも足場で範囲に入る（Okiba.luau。Okiba.spec.luau）
 		michiShoheki = true,
+	},
+	-- 伊賀4「封印の岩戸」（題は仮）の骨組み（#362 の PM判断 2026-12-06 03:20。案は #272、地図は docs/map/iga-4.md）。物語の答え
+	-- （「狐白でない者」の正体・双子の打ち明け・結末。本人待ち）に寄らない所だけを先に置く。
+	-- - 選択画面に出さず、本編の進行（開放・クリアの記録）にも入れない: 内部の試験用ステージ（shiken と naibu。伊賀1・敗北確認と
+	--   同じ決まり）。出撃は窓口の Shutsugeki <プレイヤー名> Iga4 だけ。伊賀3 の next も書かない。本編に入れる時に、shiken と
+	--   naibu を外して order と伊賀3 の next を書く
+	-- - 連合軍（伊賀と、手を貸す風魔・甲賀）が南の本陣から 3 つの戦線（西の手 = 岩爺・令・結、参道 = アトザ・アウン、
+	--   東の手 = 咲耶・カルマ・餡音・紫苑）で山を登る。首領ハヤテは本陣にとどまる。岩爺と咲耶は、伊賀2・3 と同じ人物の別の
+	--   出会いの ID（KariGanziRen・KariSakuyaRen。体・型・動きは同じ表）
+	-- - 敵軍は根の国（tekigunMitame。名前と色は仮の ID）。兵は今の下忍の色違いにする予定で、型紙ができるまでは敵軍のクラン
+	--   （風魔）の下忍の型紙を借りる。敵軍の首領（ささがね）は体がまだ無いので置かない（段 4〜6 と一緒に足す）。要石を壊しに
+	--   来る 3 人は仮の上忍（KariNeBan1〜3）
+	-- - 段は 1〜3 だけ（Dankai.luau。開戦 → 裂け目 → 要石）。区画は、プレースに置く（道具 tools/place/iga4_kukaku.luau）までは
+	--   Studio でサーバーが作る灰箱（Haichi.luau の shikenMejirushi）。城の見た目・道の障壁・景色・イベントシーン・戦況の台詞は
+	--   無い（どれも、行が無ければ既定に落ちる）
+	Iga4 = {
+		id = "Iga4",
+		displayName = "封印の岩戸",
+		clan = "Iga",
+		order = 0,
+		next = nil,
+		tekigun = "Fuma",
+		shuryo = {
+			mikatagun = "Hayate",
+			tekigun = nil,
+		},
+		npcs = {
+			"Atoza",
+			"Aun",
+			"Karma",
+			"KariRei",
+			"KariYui",
+			"KariAnne",
+			"KariShion",
+			"KariGanziRen",
+			"KariSakuyaRen",
+			"KariNeBan1",
+			"KariNeBan2",
+			"KariNeBan3",
+		},
+		kukaku = "Iga4",
+		eventScenes = {},
+		shiken = true,
+		naibu = true,
+		kyotenBan = true,
+		gundan = true,
+		rengo = { mikatagun = { "Fuma", "Koga" } },
+		tekigunMitame = { id = "NeNoKuni", name = "根の国", iro = { 96, 64, 128 } },
+		-- 取り込み済みの本番の体を着せる（伊賀2・3 と同じ型紙）。アトザ・アウン・カルマは自分の型紙。要石を壊しに来る 3 人は
+		-- 軍の下忍の型紙を借りる（書かない）
+		karada = {
+			KariGanziRen = "Ganzi",
+			KariSakuyaRen = "Sakuya",
+			KariRei = "Rei",
+			KariYui = "Yui",
+			KariAnne = "Anne",
+			KariShion = "Shion",
+		},
 	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。
 	-- 出撃前の画面の開発確認用の欄（SHIKEN_ENTRY）か、窓口の Shutsugeki で出撃する

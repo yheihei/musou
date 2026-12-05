@@ -661,7 +661,9 @@ test(
 			end
 			expect(Characters.shuryoKakuKa(id)).toBe(character.shuryoKaku == true)
 		end
-		expect(aru).toEqual({ "Atoza" })
+		-- 伊賀4 の骨組み（#362）の連合軍の岩爺も首領の格（docs/map/iga-4.md。伊賀2・3 の岩爺の ID には無いまま）
+		table.sort(aru)
+		expect(aru).toEqual({ "Atoza", "KariGanziRen" })
 		-- どのステージでも、格が役目（前の決まり）と違うのは、伊賀3 の味方の部隊の将のアトザだけ
 		local chigau: { string } = {}
 		for stageId, haichi in Haichi.definitions do
@@ -675,7 +677,9 @@ test(
 				end
 			end
 		end
-		expect(chigau).toEqual({ "Iga3.Atoza" })
+		-- 伊賀4 の骨組み（#362）でも、部隊の将のアトザと岩爺は首領の格
+		table.sort(chigau)
+		expect(chigau).toEqual({ "Iga3.Atoza", "Iga4.Atoza", "Iga4.KariGanziRen" })
 		-- 伊賀1 のアトザは敵軍の首領（役目で首領の格。前と同じ）
 		local iga1 = Jonin.entriesOf(Haichi.get("Iga1") :: Haichi.Haichi, Stages.get("Iga1") :: Stages.Stage)
 		local mita = false

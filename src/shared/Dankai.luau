@@ -650,6 +650,43 @@ local definitions: { [string]: Teigi } = {
 	},
 }
 
+-- 伊賀4「封印の岩戸」（題は仮）の骨組み（#362 の PM判断 2026-12-06 03:20。Stages.luau・Haichi.luau の Iga4。案の 6 段は
+-- docs/map/iga-4.md）。物語の答えに寄らない 1〜3 段だけを、今ある条件・効果で置く。文は仮。4〜6 段（救出・正体・決着）を足す
+-- までは、3 段が済むと表の勝ちの理由で終わる（仮の終わり。勝ちの理由は 6 段を足す時に決め直す）
+-- - 味方の将は付いてくる人物（tsuiju）にしない（配置の部隊の将）。窮地・倒せない強敵・無限の追手はまだ無い
+definitions.Iga4 = {
+	dan = {
+		-- 1 開戦: 山門前の陣を落とす → 山門・西の木戸・東の木戸が開く
+		{
+			id = "Sanmon",
+			mokuhyo = "DankaiIga4Sanmon",
+			joken = { shurui = "Seiatsu", kyotenList = { "SanmonMae" } },
+			koka = {
+				{ shurui = "MonAkeru", mon = "NishiKido" },
+				{ shurui = "MonAkeru", mon = "Sanmon" },
+				{ shurui = "MonAkeru", mon = "HigashiKido" },
+			},
+		},
+		-- 2 裂け目: 西・参道・東の裂け目を 3 つとも落とす（順は問わない。裂け目は援軍の門。Haichi.luau の engunMon）→
+		-- 要石を壊しに来る 3 隊が出る。3 段の番に、裂け目が味方軍のものなら要石が出る（Heiki.luau）
+		{
+			id = "Sakeme",
+			mokuhyo = "DankaiIga4Sakeme",
+			joken = { shurui = "Seiatsu", kyotenList = { "SakeNishi", "SakeSando", "SakeHigashi" } },
+			koka = { { shurui = "Shutsugen", butai = { "TekiIshi1", "TekiIshi2", "TekiIshi3" } } },
+		},
+		-- 3 要石: 西・中・東の要石を守り切って 3 つとも働かせる（伊賀3 の攻城兵器と同じ仕組み。Heiki.luau）→ 結界の門が開く。
+		-- 門は 3 つそろった時に開く（要石の働きには門を書かない。1 つ目で開かないように、段の効果で開ける）
+		{
+			id = "Kanameishi",
+			mokuhyo = "DankaiIga4Kanameishi",
+			joken = { shurui = "HeikiZenin", heikiList = { "KanameNishi", "KanameNaka", "KanameHigashi" } },
+			koka = { { shurui = "MonAkeru", mon = "KekkaiMon" } },
+		},
+	},
+	shori = "TekigunHonjinSeiatsu",
+}
+
 Dankai.definitions = definitions
 
 -- ステージ stageId の窮地（#339）の罠の表。無いステージは空
