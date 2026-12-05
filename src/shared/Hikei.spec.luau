@@ -1,6 +1,7 @@
 --!strict
 local Config = require("./Config")
 local Hikei = require("./Hikei")
+local InputMap = require("./InputMap")
 local RemoteSchema = require("./RemoteSchema")
 local testkit = require("@testkit")
 
@@ -209,6 +210,95 @@ test("使わずに失敗した枚は未使用のまま残る", function()
 	Hikei.checkUse(usage, "1", { "Rakuseki" }, 1)
 	expect(Hikei.isUsed(usage, "1", "Rakuseki")).toBe(false)
 end)
+
+-- 落石地点も大火計地域もあるステージ、落石地点だけのステージ、どちらも無いステージ（#359）
+local BASHO_RYOHO: Hikei.Basho = { rakusekiChiten = 5, daikakeiChiiki = 3 }
+local BASHO_RAKUSEKI: Hikei.Basho = { rakusekiChiten = 1, daikakeiChiiki = 0 }
+local BASHO_NASHI: Hikei.Basho = { rakusekiChiten = 0, daikakeiChiiki = 0 }
+
+test(
+	"使える場所があるかは対象の取り方で決まり、落石は落石地点、大火計は大火計地域が 1 つ以上要る。ほかの秘計はいつも使える（#359）",
+	function()
+		for _, id in M1_HIKEI do
+			expect(Hikei.bashoAru(id, BASHO_RYOHO)).toBe(true)
+			-- 場所が要るのは落石と大火計だけ
+			expect(Hikei.bashoAru(id, BASHO_NASHI)).toBe(id ~= "Rakuseki" and id ~= "Daikakei")
+			expect(Hikei.bashoAru(id, BASHO_RAKUSEKI)).toBe(id ~= "Daikakei")
+			expect(Hikei.bashoAru(id, { rakusekiChiten = 0, daikakeiChiiki = 1 })).toBe(id ~= "Rakuseki")
+		end
+		-- 対象の取り方が同じ秘計は同じ答えになる（秘計 ID で分けていない）
+		for _, basho in { BASHO_RYOHO, BASHO_RAKUSEKI, BASHO_NASHI } do
+			local kotae: { [string]: boolean } = {}
+			for id, definition in Hikei.definitions do
+				local aru = Hikei.bashoAru(id, basho)
+				if kotae[definition.target] ~= nil then
+					expect(aru).toBe(kotae[definition.target])
+				end
+				kotae[definition.target] = aru
+			end
+		end
+		-- 定義に無い秘計は使えない
+		expect(Hikei.bashoAru("Nowhere", BASHO_RYOHO)).toBe(false)
+	end
+)
+
+test(
+	"持ち込みは使える場所のある秘計だけに絞り、持ち込みの順のまま詰める。元の一覧は変えない（#359）",
+	function()
+		local mochikomi = { "Fukuhei", "Rakuseki", "Daikakei" }
+		expect(Hikei.tsukaeruOf(mochikomi, BASHO_RYOHO)).toEqual({ "Fukuhei", "Rakuseki", "Daikakei" })
+		expect(Hikei.tsukaeruOf(mochikomi, BASHO_RAKUSEKI)).toEqual({ "Fukuhei", "Rakuseki" })
+		expect(Hikei.tsukaeruOf(mochikomi, BASHO_NASHI)).toEqual({ "Fukuhei" })
+		expect(mochikomi).toEqual({ "Fukuhei", "Rakuseki", "Daikakei" })
+		-- 先頭や真ん中が外れても、残った秘計が 1 枚目から詰まる
+		expect(Hikei.tsukaeruOf({ "Rakuseki", "Kishinka", "Daikakei" }, BASHO_NASHI)).toEqual({ "Kishinka" })
+		expect(Hikei.tsukaeruOf({ "Daikakei", "Rakuseki", "Daikatsu" }, BASHO_RAKUSEKI)).toEqual({
+			"Rakuseki",
+			"Daikatsu",
+		})
+		expect(Hikei.tsukaeruOf({ "Hyoroko", "Rakuseki", "Bakuhawana" }, BASHO_NASHI)).toEqual({
+			"Hyoroko",
+			"Bakuhawana",
+		})
+		-- 全部外れたら 0 枚（枚の置き場ごと出ない）。持ち込みが空でも空
+		expect(Hikei.tsukaeruOf({ "Rakuseki", "Daikakei" }, BASHO_NASHI)).toEqual({})
+		expect(Hikei.tsukaeruOf({}, BASHO_NASHI)).toEqual({})
+		-- 絞った後も持ち込みとして受け付けられる
+		expect(Hikei.checkMochikomi(Hikei.tsukaeruOf(mochikomi, BASHO_NASHI), {})).toBe(nil)
+	end
+)
+
+test(
+	"絞った後の枚の番号と割り当ては詰まる。残った 1 枚目がキーの 1・十字キー左で切れ、外れた枚の番号は空きになる（#359）",
+	function()
+		local usage = Hikei.newUsage()
+		-- 落石が外れると、大火計が 2 枚目（キーの 2・十字キー上）へ詰まる
+		local futatsu = Hikei.tsukaeruOf(
+			{ "Fukuhei", "Rakuseki", "Daikakei" },
+			{ rakusekiChiten = 0, daikakeiChiiki = 2 }
+		)
+		expect(futatsu).toEqual({ "Fukuhei", "Daikakei" })
+		expect(Hikei.checkUse(usage, "1", futatsu, 1)).toBe("Fukuhei")
+		expect(Hikei.checkUse(usage, "1", futatsu, 2)).toBe("Daikakei")
+		expect(InputMap.Hikei[2].labels).toEqual({ Keyboard = "2", Gamepad = "十字キー上" })
+		local _, mittsume = Hikei.checkUse(usage, "1", futatsu, 3)
+		expect(mittsume).toBe("NoSlot")
+
+		-- 先頭の落石が外れると、鬼神化が 1 枚目（キーの 1・十字キー左）になる
+		local hitotsu = Hikei.tsukaeruOf({ "Rakuseki", "Kishinka" }, BASHO_NASHI)
+		expect(Hikei.checkUse(usage, "1", hitotsu, 1)).toBe("Kishinka")
+		expect(InputMap.Hikei[1].labels).toEqual({ Keyboard = "1", Gamepad = "十字キー左" })
+		local _, futatsume = Hikei.checkUse(usage, "1", hitotsu, 2)
+		expect(futatsume).toBe("NoSlot")
+
+		-- 使用済みの印（Attribute の HikeiUsed）も絞った後の持ち込みから作る
+		Hikei.markUsed(usage, "1", "Kishinka")
+		expect(Hikei.usedOf(usage, "1", hitotsu)).toEqual({ "Kishinka" })
+		-- Attribute の文字列にしても並びは同じ。0 枚は空の文字列で、読んだ側の枚の数も 0
+		expect(Hikei.decodeList(Hikei.encodeList(futatsu))).toEqual({ "Fukuhei", "Daikakei" })
+		expect(#Hikei.decodeList(Hikei.encodeList(Hikei.tsukaeruOf({ "Rakuseki" }, BASHO_NASHI)))).toBe(0)
+	end
+)
 
 local BATTLE: Hikei.ActivationCheck = { battle = true, alive = true }
 

@@ -452,6 +452,19 @@ function HaichiService.getHikeiMejirushi(): LoadedHikeiMejirushi?
 	return currentHikei
 end
 
+-- ステージ stageId に読み込めた、秘計の対象にする場所の数（#359。HikeiService が出撃の時に、持ち込みのうち使える場所の無い
+-- 秘計を外すのに使う。判断は Hikei.bashoAru）。秘計の発動が引くのと同じ読み込み済みの目印を数えるので、目印をプレースに持つ
+-- ステージも、構成に位置を持つステージも同じに数える。StageService.started を受ける順に頼らないよう、このステージの目印を
+-- まだ読んでいなければここで読む（読んだものは持たない。持つのは start の started の側）。構成か区画が無ければどちらも 0
+function HaichiService.hikeiBashoOf(stageId: string): Hikei.Basho
+	local current = currentHikei
+	local loaded = if current and current.stageId == stageId then current else HaichiService.loadHikeiMejirushi(stageId)
+	return {
+		rakusekiChiten = if loaded then #loaded.rakuseki else 0,
+		daikakeiChiiki = if loaded then #loaded.daikakei else 0,
+	}
+end
+
 -- ステージの退避地点を、出撃したステージの区画の目印だけから読み込む。構成と突き合わせて使えない地点は外し、
 -- 警告を出す。構成か区画が無いステージでは nil（警告は出さない）
 function HaichiService.loadTaihiChiten(stageId: string): LoadedTaihiChiten?

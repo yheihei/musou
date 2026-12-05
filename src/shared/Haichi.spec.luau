@@ -3,6 +3,7 @@ local Config = require("./Config")
 local Gun = require("./Gun")
 local Haichi = require("./Haichi")
 local Heitansen = require("./Heitansen")
+local Hikei = require("./Hikei")
 local Stages = require("./Stages")
 local testkit = require("@testkit")
 
@@ -222,6 +223,48 @@ test(
 		expect(Haichi.mochikomiOf("Iga1Haiboku").ShikenJonin1).toEqual({ "Chohatsu", "Rakuseki" })
 		expect(Haichi.mochikomiOf("Iga1Haiboku").ShikenJonin4).toBe(nil)
 		expect(Haichi.mochikomiOf("Iga1")).toEqual({})
+	end
+)
+
+test(
+	"配置の表の秘計の場所の数。伊賀3 は落石地点も大火計地域も無く、伊賀2 は落石地点だけ。目印をプレースに持つ伊賀1 は表からは分からない（#359）",
+	function()
+		expect(Haichi.hikeiBashoOf("Iga3")).toEqual({ rakusekiChiten = 0, daikakeiChiiki = 0 })
+		expect(Haichi.hikeiBashoOf("Iga2Shin")).toEqual({ rakusekiChiten = 1, daikakeiChiiki = 0 })
+		expect(Haichi.hikeiBashoOf("Test")).toEqual({ rakusekiChiten = 2, daikakeiChiiki = 2 })
+		-- 伊賀1 と、同じ区画を使う確認用の 2 つは、落石地点と大火計地域をプレースの目印に持つ（サーバーが出撃の時に数える）
+		for _, stageId in { "Iga1", "Iga1Haiboku", "Iga1Gundan" } do
+			expect(Haichi.hikeiBashoOf(stageId)).toBe(nil)
+		end
+		expect(Haichi.hikeiBashoOf("Nowhere")).toBe(nil)
+	end
+)
+
+test(
+	"戦場の枚は使える場所のある秘計だけ。伏兵・落石・大火計の持ち込みは、伊賀3 で伏兵だけ、伊賀2 で伏兵と落石、伊賀1 は 3 枚のまま（#359）",
+	function()
+		local mochikomi = { "Fukuhei", "Rakuseki", "Daikakei" }
+		local iga3 = Haichi.hikeiBashoOf("Iga3") :: Hikei.Basho
+		expect(Hikei.tsukaeruOf(mochikomi, iga3)).toEqual({ "Fukuhei" })
+		-- 伊賀3 で外れるのは落石と大火計だけ。ほかの秘計はどれも残る
+		for _, id in Hikei.selectable() do
+			expect(Hikei.bashoAru(id, iga3)).toBe(id ~= "Rakuseki" and id ~= "Daikakei")
+		end
+		expect(Hikei.tsukaeruOf({ "Rakuseki", "Daikakei" }, iga3)).toEqual({})
+
+		-- 伊賀2 は抜け道の落石地点 R1（#334）があり、大火計地域は無い。大火計は今も対象が無くて使えない秘計なので外れる
+		local iga2 = Haichi.hikeiBashoOf("Iga2Shin") :: Hikei.Basho
+		expect(Hikei.tsukaeruOf(mochikomi, iga2)).toEqual({ "Fukuhei", "Rakuseki" })
+		for _, id in Hikei.selectable() do
+			expect(Hikei.bashoAru(id, iga2)).toBe(id ~= "Daikakei")
+		end
+
+		-- 伊賀1 の目印（docs/map/iga-1.md。落石地点 R1〜R5、大火計地域 D1〜D3）はプレースにあり、今までどおり全部の秘計が残る
+		local iga1: Hikei.Basho = { rakusekiChiten = 5, daikakeiChiiki = 3 }
+		expect(Hikei.tsukaeruOf(mochikomi, iga1)).toEqual(mochikomi)
+		expect(Hikei.tsukaeruOf(Hikei.selectable(), iga1)).toEqual(Hikei.selectable())
+		-- 試験用ステージも両方あり、全部残る
+		expect(Hikei.tsukaeruOf(mochikomi, Haichi.hikeiBashoOf("Test") :: Hikei.Basho)).toEqual(mochikomi)
 	end
 )
 

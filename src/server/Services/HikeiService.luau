@@ -16,6 +16,11 @@
 -- - 出撃（StageService.started）で、ロビーで選んだ秘計を出撃メンバーの持ち込みとして決め、ステージの終わりまで変えない。
 --   1枚も選んでいない人には、その人が覚えた秘計（JukurendoService）のうち、誰も選んでいない秘計を配る
 --   （Hikei.assignMochikomi）。上限より少なくても出撃できる
+-- - プレイヤーの持ち込みは、決めた後に、このステージで使える場所のある秘計だけに絞る（#359 の本人の決定 2026-12-05「場所なしの
+--   枚は隠す」。全ステージ共通。Hikei.tsukaeruOf。場所の数は HaichiService.hikeiBashoOf が読み込んだ目印から数える）。
+--   落石地点の無いステージの落石と、大火計地域の無いステージの大火計が外れ、残った秘計が 1 枚目から詰まる。クライアントは
+--   Attribute の並びをそのまま枚にする（キー表記・タッチのボタン・ゲームパッドの割り当ても枚の番号で決まる）。0 枚なら枚の
+--   置き場ごと出ない。ロビーで選んだ秘計は変えず、次の出撃でまた同じ選択から決める。窓口の SetHikeiMochikomi は絞らない
 -- - 敵軍の上忍と首領の持ち込みは、出撃で持ち込みを空にした後に、配置の構成（Haichi.mochikomiOf）から決める
 -- - 出撃で効果と使用記録を空にする。決着とロビーのフェーズへの戻りで残った効果を全部解除し、
 --   ロビーのフェーズへ戻ったら持ち込みも外す
@@ -49,6 +54,7 @@ local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Wana = require(ReplicatedStorage.Shared.Wana)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ActionService = require(script.Parent.ActionService)
+local HaichiService = require(script.Parent.HaichiService)
 local JoninService = require(script.Parent.JoninService)
 local JukurendoService = require(script.Parent.JukurendoService)
 local SelectionService = require(script.Parent.SelectionService)
@@ -586,9 +592,13 @@ local function onStarted(info: StageService.StartInfo)
 		selections[index] = SelectionService.getHikei(member)
 		learned[index] = JukurendoService.getLearned(member)
 	end
+	-- このステージに使える場所の無い秘計は渡さない（#359。落石地点の無いステージの落石、大火計地域の無いステージの大火計）。
+	-- 残った秘計を詰めた一覧が持ち込みになり、枚の番号（Remotes.Action の番号と Attribute の並び）も詰まる。ロビーで選んだ
+	-- 秘計（SelectionService）は変えない。上忍と首領の持ち込みは絞らない
+	local basho = HaichiService.hikeiBashoOf(info.stageId)
 	for index, mochikomi in Hikei.assignMochikomi(selections, learned) do
 		local member = info.members[index]
-		local reject = setMochikomiOf(userIdOf(member), mochikomi)
+		local reject = setMochikomiOf(userIdOf(member), Hikei.tsukaeruOf(mochikomi, basho))
 		if reject then
 			warn(`HikeiService: {member.Name} の持ち込みを決められなかった（{reject}）`)
 		end

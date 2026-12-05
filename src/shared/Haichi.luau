@@ -1345,6 +1345,19 @@ function Haichi.mochikomiOf(stageId: string): { [string]: { string } }
 	return result
 end
 
+-- 配置の表（shikenMejirushi）にある、秘計の対象にする場所の数（#359。Hikei.bashoAru・tsukaeruOf に渡す）。目印をプレースに
+-- 持つステージ（伊賀1 など。落石地点と大火計地域は目印だけにある）と配置の構成の無いステージは、表からは分からないので nil。
+-- 戦場の枚を絞るサーバーは、出撃の時に実際に読み込んだ目印を数える（HaichiService.hikeiBashoOf。プレースの目印も数えられ、
+-- 構成と合わずに外した地点も入らない）
+function Haichi.hikeiBashoOf(stageId: string): Hikei.Basho?
+	local haichi = definitions[stageId]
+	local mejirushi = if haichi then haichi.shikenMejirushi else nil
+	if not mejirushi then
+		return nil
+	end
+	return { rakusekiChiten = #mejirushi.rakusekiChiten, daikakeiChiiki = #mejirushi.daikakeiChiiki }
+end
+
 local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, problems: { string })
 	local halfX, halfZ = mejirushi.kukakuSizeX / 2, mejirushi.kukakuSizeZ / 2
 	local function inside(x: number, z: number, sizeX: number, sizeZ: number): boolean

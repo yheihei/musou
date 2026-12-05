@@ -67,6 +67,12 @@ export type Effect = {
 -- 発動者の ID から、使用済みの秘計を引く表
 export type Usage = { [string]: { [string]: boolean } }
 
+-- ステージにある、秘計の対象にする場所の数（#359）。落石地点と大火計地域
+export type Basho = {
+	rakusekiChiten: number,
+	daikakeiChiiki: number,
+}
+
 local Hikei = {}
 
 -- 持ち込みの上限枚数。秘計のボタン（1〜3、十字キーの左・上・右）の数に合わせた仕様値
@@ -389,6 +395,43 @@ function Hikei.usedOf(usage: Usage, user: string, mochikomi: { string }): { stri
 	local result = {}
 	for _, hikeiId in mochikomi do
 		if Hikei.isUsed(usage, user, hikeiId) then
+			table.insert(result, hikeiId)
+		end
+	end
+	return result
+end
+
+-- 対象の取り方ごとの、ステージに要る場所の数の読み方（#359）。書いていない取り方（発動者自身・周囲・足元・中にいる拠点）は、
+-- 場所が要らない
+local BASHO_KAZU: { [TargetKind]: (basho: Basho) -> number } = {
+	RakusekiChiten = function(basho: Basho): number
+		return basho.rakusekiChiten
+	end,
+	DaikakeiChiiki = function(basho: Basho): number
+		return basho.daikakeiChiiki
+	end,
+}
+
+-- 場所の数が basho のステージに、秘計 hikeiId を使える場所があるか（#359 の本人の決定 2026-12-05「場所なしの枚は隠す」。
+-- 全ステージ共通）。対象の取り方（定義の target）で決め、秘計 ID とステージ ID では分けない。落石は落石地点、大火計は
+-- 大火計地域が 1 つ以上あるとき。場所の要らない秘計はいつも true、定義に無い秘計は false。
+-- basho は、サーバーが出撃の時に読み込んだ目印の数（HaichiService.hikeiBashoOf）か、配置の表の数（Haichi.hikeiBashoOf）
+function Hikei.bashoAru(hikeiId: string, basho: Basho): boolean
+	local definition = definitions[hikeiId]
+	if not definition then
+		return false
+	end
+	local kazu = BASHO_KAZU[definition.target]
+	return kazu == nil or kazu(basho) > 0
+end
+
+-- 持ち込み mochikomi のうち、場所の数が basho のステージで使える秘計（bashoAru）を、持ち込みの順のまま詰めて返す（#359）。
+-- 返した一覧の番号がそのまま枚の番号になる（checkUse の slot、InputMap.Hikei の割り当て、画面の枚の並び）。
+-- 使える秘計が無ければ空（枚の置き場ごと出ない）
+function Hikei.tsukaeruOf(mochikomi: { string }, basho: Basho): { string }
+	local result = {}
+	for _, hikeiId in mochikomi do
+		if Hikei.bashoAru(hikeiId, basho) then
 			table.insert(result, hikeiId)
 		end
 	end
