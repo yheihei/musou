@@ -953,6 +953,22 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Wana.Iga3.Bakuha.Name` | 同じ | 爆破罠 | Blast Trap | なし | `src/shared/Wana.luau:75`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、二の丸門の下の罠、秘計の名前の `Hikei.Bakuhawana.Name`（hikei-tokugi.md）と同じ |
 | `Wana.Fuda.Taikyu` | 敵の罠の置物の札（罠が掛かっている間） | {name} {taikyu} | {name} {taikyu} | `{name}` 罠の名前（上の `Wana.Iga3.*.Name`）、`{taikyu}` 置物の耐久（切り上げた整数） | `src/server/Services/WanaService.luau:90` | 訳案 | 開発確認用、外れている間は名前だけを出す、語順は変えない |
 
+### 窮地の知らせと目標（伊賀3）
+
+#339（本人の依頼 2026-12-05「罠が発動 -> 味方将を救え -> 救えないと士気が下がる」）から、味方の将が伏兵に囲まれる罠（窮地。`Dankai.luau` の段の表の `kyuchi`。伊賀3 の 2 段の令と紫苑）の知らせと目標を出す。
+知らせは上忍の軍団の知らせ（上の「上忍の一時退避と再出撃の知らせ」）と同じ並び・枠で、添える文は無い。自分の軍の将なので危機の知らせになる。
+何人かが同じ時に囲まれると、名前を「・」でつないで 1 本にまとめ、「伏兵に」を省く。まとめた名前が 8 文字を超えると、最初の名前と人数だけにする（`GundanNotice.matomeNameOf`。英語の並べ方は決めていない）。
+目標の文は、段階の目標の枠（上の「段階の目標（伊賀3）」）の文を、囲まれている間だけ差し替える（`DankaiService` の `setKyuchiProvider`）。
+救われた将のお礼の台詞（`Serifu.luau` の `KyuchiOrei*`）は、今までの台詞と同じく表に入れていない（README の「範囲」）。
+文は開発の仮である。コードを読んで書いた。画面では確かめていない。英語の表示は入れていない。英語の幅は見積もっておらず、測ってもいない。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `GundanNotice.Kyuchi.Title` | 上忍の軍団の知らせの見出し（味方の将が伏兵に囲まれた。1 人） | {name}が伏兵に囲まれた！ | {name} is surrounded by an ambush! | `{name}` 囲まれた将の戦場の名前 | `src/shared/GundanNotice.luau:224`（送るのは `src/server/Services/GundanService.luau` の `kyuchiShirase`） | 訳案 | 仮訳、開発確認用、伏兵は秘計の `Hikei.Fukuhei.Name` と同じ Ambush、名前が長い時（上忍のデータが引けない時）は下の `TitleMatome` の文になる |
+| `GundanNotice.Kyuchi.TitleMatome` | 同じ（何人かをまとめた 1 本） | {name}が囲まれた！ | {name} are surrounded! | `{name}` 「・」でつないだ名前（「令・紫苑」）か、最初の名前と人数（「カルマら3人」） | `src/shared/GundanNotice.luau:222` | 訳案 | 仮訳、開発確認用、英語の名前の並べ方（A and B・A, B, and C・A and 2 others）は決めていない |
+| `GundanNotice.Utareta.Title` | 上忍の軍団の知らせの見出し（囲まれた将が倒された） | {name}が討たれた… | {name} has fallen... | `{name}` 倒された将の戦場の名前 | `src/shared/GundanNotice.luau:226` | 訳案 | 仮訳、開発確認用、同じ撃破の `GundanNotice.Taihi.Title` は出さない（1 枚にする）。将は一時退避で、再出撃する（最終離脱なら `GundanNotice.Tettai.Title` が続く） |
+| `Mokuhyo.Kyuchi` | 知らせの並びに残す目標の文（将が囲まれている間だけ、今の段の文と差し替える） | {name}を救え！ | Rescue {name}! | `{name}` 囲まれている将の名前（何人かは上の `TitleMatome` と同じまとめ方） | `src/shared/Kyuchi.luau:433`（出すのは `src/client/Controllers/HikeiNoticeController.luau` の `nokoshiKimeru`） | 訳案 | 仮訳、開発確認用、救うは `Mokuhyo.Dankai.Iga2Shin.Kyushutsu` と同じ rescue、目標の光とミニマップの輪は伏兵の頭（names.md の `Character.KariKakomi1.Name`・`Character.KariKakomi2.Name`）に出る |
+
 ### 受けた結果の文（比較案）
 
 #144 の `fb2b2efb`（PM判断 2026-11-15 09:45）から、敵の発動の効果を本人が実際に受けた知らせの添える文を、「{user}が発動」（`HikeiNotice.Hatsudo`）でなく受けた結果として書く比較案がある（既定は出さない。`Config.luau` の TouchControls 節の `HikeiNoticeBunrui`）。

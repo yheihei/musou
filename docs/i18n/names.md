@@ -409,6 +409,8 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 | `Character.KariKogaBan3.Name` | キャラクターの名前（仮の役） | 水門番 | Water Gate Guard | なし | `src/shared/Characters.luau:558` | 訳案 | 開発確認用、3段の水門の前の将（火矢台を壊しに来る）、固有の人物でない仮の名前 |
 | `Character.KariKogaBan4.Name` | キャラクターの名前（仮の役） | 二丸番 | Second Bailey Guard | なし | `src/shared/Characters.luau:580` | 訳案 | 開発確認用、5段の井楼を壊しに来る将、固有の人物でない仮の名前、二丸は二の丸（`Kyoten.Iga3.Ninomaru.Name`） |
 | `Character.KariKohakuJo.Name` | キャラクターの名前（仮の役） | 狐白 | Kohaku | なし | `src/shared/Characters.luau:569` | 訳案 | 開発確認用、4段の倒せない強敵「狐白でない者」（約60秒で去る）、表示名は `Character.KariKohaku.Name` と同じ、NINJAMCP #003 |
+| `Character.KariKakomi1.Name` | キャラクターの名前（仮の役） | 伏兵頭 | Ambush Leader | なし | `src/shared/Characters.luau:597` | 訳案 | #339 で足した、開発確認用、2段の窮地で令を囲む於兎の伏兵の頭、固有の人物でない仮の名前、伏兵は `Hikei.Fukuhei.Name` と同じ Ambush |
+| `Character.KariKakomi2.Name` | キャラクターの名前（仮の役） | 狐火頭 | Foxfire Leader | なし | `src/shared/Characters.luau:606` | 訳案 | #339 で足した、開発確認用、2段の窮地で紫苑を囲む宇迦の伏兵の頭、固有の人物でない仮の名前、狐火は Foxfire（仮） |
 | `Character.KariGanziJo.Initial` | ミニマップの頭文字 | 翁 | G | なし | `src/shared/Characters.luau:497` | 訳案 | 開発確認用、英語は Ganzi の頭の1字（このステージでは岩爺の出会いは1つ） |
 | `Character.KariSakuyaJo.Initial` | ミニマップの頭文字 | 姫 | P | なし | `src/shared/Characters.luau:507` | 訳案 | 開発確認用、S は紫苑と重なるので、姫の Princess の P |
 | `Character.KariOto.Initial` | ミニマップの頭文字 | 兎 | O | なし | `src/shared/Characters.luau:516` | 訳案 | 開発確認用、Oto の頭の1字 |
@@ -419,6 +421,8 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 | `Character.KariKogaBan3.Initial` | ミニマップの頭文字 | 水 | W | なし | `src/shared/Characters.luau:563` | 訳案 | 開発確認用、Water Gate Guard の W |
 | `Character.KariKogaBan4.Initial` | ミニマップの頭文字 | 二 | 2 | なし | `src/shared/Characters.luau:585` | 訳案 | 開発確認用、二の丸の Second の 2（数字の頭文字は `Character.ShikenJonin2.Initial` と同じ形。同じステージには出ない） |
 | `Character.KariKohakuJo.Initial` | ミニマップの頭文字 | 偽 | X | なし | `src/shared/Characters.luau:575` | 訳案 | 開発確認用、K はカルマと重なるので、偽（正体が分からない者）の X（仮） |
+| `Character.KariKakomi1.Initial` | ミニマップの頭文字 | 伏 | L | なし | `src/shared/Characters.luau:602` | 訳案 | #339 で足した、開発確認用、Ambush の A は味方の将と重なるので Leader の L（仮。同じステージのほかの頭文字との重なりは確かめていない） |
+| `Character.KariKakomi2.Initial` | ミニマップの頭文字 | 火 | F | なし | `src/shared/Characters.luau:611` | 訳案 | #339 で足した、開発確認用、Foxfire の F（仮。大手番の `Character.KariKogaBan2.Initial` と同じ字で、2 人は別の段に出る。重なりは確かめていない） |
 | `Character.KariRei.Initial` | ミニマップの頭文字 | 令 | R | なし | `src/shared/Characters.luau:443` | 訳案 | 伊賀3では味方軍の部隊を率いる上忍なので出る（伊賀2の新しい配置の灰箱では付いてくる人物で出ない）、Rei の頭の1字 |
 | `Character.KariYui.Initial` | ミニマップの頭文字 | 結 | Y | なし | `src/shared/Characters.luau:454` | 訳案 | 上と同じ、Yui の頭の1字 |
 | `Character.KariAnne.Initial` | ミニマップの頭文字 | 餡 | A | なし | `src/shared/Characters.luau:465` | 訳案 | 上と同じ、Anne の頭の1字 |
