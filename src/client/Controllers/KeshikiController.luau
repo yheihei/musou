@@ -429,6 +429,12 @@ local function step(dt: number)
 	Lighting:SetAttribute("KeshikiSusumi", math.round(susumi * 1000) / 1000)
 end
 
+-- 今当てている景色の行の定義（無ければ nil）と、その進み・入れ替えの重み（行の欄で足元の予兆を太く明るくする
+-- YochoMitameController が読む。#318）
+function KeshikiController.jotai(): (Keshiki.Def?, number, number)
+	return def, susumi, omomi
+end
+
 function KeshikiController.start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local ketchaku = remotes:WaitForChild("KetchakuEnshutsu") :: RemoteEvent

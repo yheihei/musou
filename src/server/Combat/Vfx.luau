@@ -19,6 +19,7 @@
 -- 一瞬光らせるだけ（判定の hikari。Vfx.hit が色を替え、Vfx.hibana は芯・暈・波紋を出さずに数える）で、判定の時刻に前へ出す効果は
 -- 刃の鋭い炸裂（Vfx.sakuretsu。先の尖った光の筋）と金鬼の地面の短い破片（Vfx.hahen。小さい石の欠片）
 
+local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -30,6 +31,7 @@ local GuardCounterEnshutsu = require(ReplicatedStorage.Shared.GuardCounterEnshut
 local Hibana = require(ReplicatedStorage.Shared.Hibana)
 local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
+local YochoMitame = require(ReplicatedStorage.Shared.YochoMitame)
 
 local Vfx = {}
 
@@ -343,6 +345,7 @@ local function waNoIta(
 		men(AREA_ZENMEN_TRANSPARENCY, true, 1)
 	end
 	local gui = Instance.new("SurfaceGui")
+	gui.Name = YochoMitame.SEN_GUI
 	gui.Face = Enum.NormalId.Top
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = AREA_WA_FUCHI_PPS
@@ -358,16 +361,19 @@ local function waNoIta(
 	kado.CornerRadius = UDim.new(0.5, 0)
 	kado.Parent = maru
 	local sen = Instance.new("UIStroke")
+	sen.Name = YochoMitame.SEN
 	sen.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	sen.Thickness = AREA_WA_FUCHI_FUTOSA
 	sen.Color = color:Lerp(Color3.new(1, 1, 1), AREA_WA_FUCHI_SHIRO)
 	sen.Parent = maru
+	dai:SetAttribute(YochoMitame.KATACHI_ATTRIBUTE, YochoMitame.KATACHI_WA)
 	return dai
 end
 
 -- 板の外周に線を付ける（箱と直線の範囲。#108 の PM判断 2026-11-04 07:34。面を薄くした分、線で範囲を読ませる）。板と一緒に消える
 local function fuchiWoTsukeru(part: BasePart, color: Color3)
 	local gui = Instance.new("SurfaceGui")
+	gui.Name = YochoMitame.SEN_GUI
 	gui.Face = Enum.NormalId.Top
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = AREA_WA_FUCHI_PPS
@@ -380,15 +386,28 @@ local function fuchiWoTsukeru(part: BasePart, color: Color3)
 	waku.BackgroundTransparency = 1
 	waku.Parent = gui
 	local sen = Instance.new("UIStroke")
+	sen.Name = YochoMitame.SEN
 	sen.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	sen.Thickness = AREA_WA_FUCHI_FUTOSA
 	sen.Color = color:Lerp(Color3.new(1, 1, 1), AREA_WA_FUCHI_SHIRO)
 	sen.Parent = waku
+	part:SetAttribute(YochoMitame.KATACHI_ATTRIBUTE, YochoMitame.KATACHI_ITA)
 end
 
--- 判定の範囲を地面に描く（上忍と首領の型の予備動作）。高さ groundY の地面に薄い板で描き、lifetime 秒で消す。
--- 箱と直線は前へ延びる板、球と周り全体の扇は円板、扇は原点から放射状の棒、穴のある輪は輪の面で描く。描いた板を返す。
-function Vfx.area(
+-- 予兆の範囲の部品に印を付ける（#318）。闇と区画の景色で線を太く明るくするクライアントの YochoMitameController が、この印の
+-- 部品を見張る（見た目はここでは変えない）。作り（輪・板・棒）は waNoIta と fuchiWoTsukeru が書き、書いていない部品は棒
+local function yochoNoShirushi(parts: { BasePart }, temaeNimo: boolean): { BasePart }
+	for _, part in parts do
+		if part:GetAttribute(YochoMitame.KATACHI_ATTRIBUTE) == nil then
+			part:SetAttribute(YochoMitame.KATACHI_ATTRIBUTE, YochoMitame.KATACHI_BO)
+		end
+		part:SetAttribute(YochoMitame.TEMAE_ATTRIBUTE, temaeNimo)
+		CollectionService:AddTag(part, YochoMitame.TAG)
+	end
+	return parts
+end
+
+local function areaNoIta(
 	shape: HitShape.Shape,
 	origin: HitShape.Origin,
 	groundY: number,
@@ -449,6 +468,20 @@ function Vfx.area(
 		end
 	end
 	return parts
+end
+
+-- 判定の範囲を地面に描く（上忍と首領の型の予備動作）。高さ groundY の地面に薄い板で描き、lifetime 秒で消す。
+-- 箱と直線は前へ延びる板、球と周り全体の扇は円板、扇は原点から放射状の棒、穴のある輪は輪の面で描く。描いた板を返す。
+-- 板には予兆の印を付ける（yochoNoShirushi。#318）
+function Vfx.area(
+	shape: HitShape.Shape,
+	origin: HitShape.Origin,
+	groundY: number,
+	color: Color3,
+	lifetime: number,
+	temaeNimo: boolean?
+): { BasePart }
+	return yochoNoShirushi(areaNoIta(shape, origin, groundY, color, lifetime, temaeNimo), temaeNimo == true)
 end
 
 -- 描いた判定の範囲を薄くする（カルマの回しと無双。#108）。当たる範囲は残すが、判定が出ている間は戦う相手と足元を隠さない。

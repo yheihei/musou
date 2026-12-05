@@ -190,6 +190,8 @@ HibanaController.start()
 KameraYureController.start()
 KataEnshutsuController.start()
 YamiController.start()
+-- 闇の間と、区画の景色の行に欄がある間、足元の予兆の線を太く明るくする（#318）。ローカル変数を増やさないよう、その場で読む
+require(Controllers:WaitForChild("YochoMitameController")).start()
 -- 結の花吹雪の花びら（サーバーの合図から、花びらの形の部品を自分の画面でだけ舞わせる。#208）
 HanabiraController.start()
 -- 城の炎の形の光る部品を揺らす（#273）。ローカル変数を増やさないよう、その場で読む

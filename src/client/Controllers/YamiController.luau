@@ -14,6 +14,7 @@
 --   北向きの通常のカメラの端に写るだけで、本丸の戦いの中で気づけなかった。帯は将のそばに届くので、将と戦っている本人の
 --   画面に必ず入る）。値は Config.luau の Kata 節の YamiMitame の Tenshu の Hashira・Obi、濃さは Yami.hashiraOf
 -- - 型がやめられたら・個体から離れたら、YameModori 秒で戻す
+-- - 闇の間、足元の予兆の線を太く明るくするのは YochoMitameController（#318。今の濃さを omo で渡す。ここは描かない）
 -- - 画面が描かれていない間も値が進むよう Heartbeat で動かす。確かめるときは Lighting.KataYami の Enabled と Brightness、
 --   workspace.KataYamiTenshu の有無を読む
 
@@ -277,6 +278,11 @@ local function step(dt: number)
 		tenshuWoKesu()
 		imaStage = nil
 	end
+end
+
+-- 今の闇の濃さ（0〜1。闇の間に足元の予兆を太く明るくする YochoMitameController が読む。#318）
+function YamiController.omo(): number
+	return ima
 end
 
 function YamiController.start()

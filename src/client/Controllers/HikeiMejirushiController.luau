@@ -13,8 +13,11 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
+local YochoMitame = require(ReplicatedStorage.Shared.YochoMitame)
+local YochoMitameController = require(script.Parent.YochoMitameController)
 
 -- 出している目印1つ。名札は anchor の中心から height だけ上に付ける
 export type Chiten = {
@@ -203,7 +206,9 @@ function HikeiMejirushiController.list(): { Chiten }
 end
 
 -- 敵軍の大火計の予兆（#269）。サーバーが workspace.Hikei.Daikakei の Attribute Yocho_<地域 ID> に予兆の終わる時刻を書くと、
--- その地域の地面の枠をその時刻まで点滅させる（新しい部品は足さず、今の枠の色と光り方を替える）
+-- その地域の地面の枠をその時刻まで点滅させる（新しい部品は足さず、今の枠の色と光り方を替える）。
+-- 闇の間と、区画の景色の行に予兆の倍率の欄がある間は、型の予兆と同じ倍率（YochoMitameController.ima。#318）で、光っている
+-- 間の帯の幅を太らせ、色へ縁の色を混ぜる（1 倍の間は今までどおり）
 local YOCHO_COLOR = Color3.fromRGB(255, 240, 120)
 local YOCHO_KANKAKU = 0.15
 
@@ -227,20 +232,31 @@ local function tenmetsu(chiikiId: string, owari: number)
 			table.insert(parts, child)
 		end
 	end
+	-- 帯の大きさ。帯の幅（東西の帯は X、南北の帯は Z）は、枠の太さの futosa 倍（同じ枠の点滅が重なっても、太らせた幅を元に
+	-- しない）
+	local function okisaOf(part: BasePart, takasa: number, futosa: number): Vector3
+		if part.Name == "West" or part.Name == "East" then
+			return Vector3.new(FRAME_THICKNESS * futosa, takasa, part.Size.Z)
+		end
+		return Vector3.new(part.Size.X, takasa, FRAME_THICKNESS * futosa)
+	end
+	local def = Config.Kata.YochoMitame
+	local fuchiIro = Color3.fromRGB(def.Fuchi.Iro[1], def.Fuchi.Iro[2], def.Fuchi.Iro[3])
 	local hikaru = false
 	while workspace:GetServerTimeNow() < owari and model.Parent do
 		hikaru = not hikaru
+		local bai = YochoMitameController.ima()
 		for _, part in parts do
-			part.Color = if hikaru then YOCHO_COLOR else FRAME_COLOR
+			part.Color = if hikaru then YOCHO_COLOR:Lerp(fuchiIro, YochoMitame.boMazeOf(def, bai)) else FRAME_COLOR
 			part.Material = if hikaru then Enum.Material.Neon else Enum.Material.SmoothPlastic
-			part.Size = Vector3.new(part.Size.X, if hikaru then FRAME_HEIGHT * 3 else FRAME_HEIGHT, part.Size.Z)
+			part.Size = if hikaru then okisaOf(part, FRAME_HEIGHT * 3, bai.futosa) else okisaOf(part, FRAME_HEIGHT, 1)
 		end
 		task.wait(YOCHO_KANKAKU)
 	end
 	for _, part in parts do
 		part.Color = FRAME_COLOR
 		part.Material = Enum.Material.SmoothPlastic
-		part.Size = Vector3.new(part.Size.X, FRAME_HEIGHT, part.Size.Z)
+		part.Size = okisaOf(part, FRAME_HEIGHT, 1)
 	end
 end
 

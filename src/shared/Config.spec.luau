@@ -3566,6 +3566,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Kata.Kitsunebi = Config.Kata.Kitsunebi
 	-- 型の間、戦場を闇にする見た目（#299。値は Yami.spec.luau が確かめる）
 	SNAPSHOT.Kata.YamiMitame = Config.Kata.YamiMitame
+	-- 足元の予兆を闇と景色で読みやすくする共通の値（#318。値は YochoMitame.spec.luau が確かめる）
+	SNAPSHOT.Kata.YochoMitame = Config.Kata.YochoMitame
 	-- 伊賀3 の甲賀の敵将 5 人のチャージの型（#294〜#298）は、Config の終わりで敵のガードの反撃の表にも入る
 	-- （表と型がそろうことは MusouFuttobi.spec.luau と TekiGuard.spec.luau が確かめる）
 	for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4" } do

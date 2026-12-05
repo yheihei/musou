@@ -1369,6 +1369,21 @@ export type YamiMitameDef = {
 		-- 足もとからの高さ、MotoHaba・SakiHaba は天守の側と将の側の幅、Tomei はいちばん濃い時の透明度
 		Obi: { Takasa: number, MotoHaba: number, SakiHaba: number, Tomei: number },
 	},
+	-- 闇の間、足元の予兆（型の範囲・罠の枠）を読みやすくする倍率（#318。いちばん濃い時の値。闇の外では 1 倍）。Futosa は線の
+	-- 太さ、Akarusa は線の明るさ、Fuchi は足す縁の濃さ（0〜1）。計算は YochoMitame.luau、縁と上限は Kata 節の YochoMitame
+	Yocho: { Futosa: number, Akarusa: number, Fuchi: number },
+}
+
+-- 足元の予兆（上忍・首領・付いてくる人物の型の範囲と、罠の地域の枠）を、闇（YamiMitame の Yocho）と区画の景色（Keshiki 節の行の
+-- Yocho）で読みやすくする共通の入口の値（#318。計算は YochoMitame.luau、当てるのはクライアントの YochoMitameController）。
+-- 見た目だけで、判定には関係しない。人物・ステージ・型では分けない。
+-- Jogen は倍率の上限（闇と景色のどちらから来ても、これを越えない）、Kizami は倍率を丸める刻みの数（1 を何等分するか。
+-- 闇が付く間、毎フレーム書き直さない）。Fuchi は予兆の外周の内側に足す縁で、Iro は色（闇の紫と重ならない黄白）、Haba は幅
+-- （スタッド。太さの倍率も掛かる）、Tomei はいちばん濃い時の透明度、BoMaze は扇の棒（縁を足さない）の色へ混ぜる割合
+export type YochoMitameDef = {
+	Jogen: { Futosa: number, Akarusa: number },
+	Kizami: number,
+	Fuchi: { Iro: { number }, Haba: number, Tomei: number, BoMaze: number },
 }
 
 -- 地面から噴き上がる衝撃の見た目（#108）。判定は変わらない。Takasa は板の伸びる高さ、Kankaku は板の間隔の目安、Kazu は列ごとの板の数の上限、
@@ -1525,6 +1540,8 @@ export type KataSection = {
 	OmagatokiMitame: OmagatokiMitameDef,
 	-- 型の間、戦場を闇にする見た目（#299）
 	YamiMitame: YamiMitameDef,
+	-- 足元の予兆を闇と景色で読みやすくする共通の値（#318）
+	YochoMitame: YochoMitameDef,
 	Funshutsu: FunshutsuDef,
 	Hanafubuki: HanafubukiDef,
 	-- 狐火の光る玉の見た目（#293）
@@ -2525,6 +2542,17 @@ export type KeshikiHonoo = {
 	Terikaeshi: { Color: { number }, Range: number, RangeOkisa: number, Brightness: number },
 }
 
+-- その区画の景色の下で、足元の予兆を読みやすくする倍率（#318。闇と同じ入口へ掛ける。YochoMitame.keshikiOf）。景色の進みが
+-- Kara までは 1 倍（今までどおり）、Made で Futosa（線の太さ）・Akarusa（線の明るさ）・Fuchi（足す縁の濃さ 0〜1）になり、
+-- その間はまっすぐ混ぜる（段で進む区画なら、DanSusumi のその段の値を Made に書く）
+export type KeshikiYocho = {
+	Kara: number,
+	Made: number,
+	Futosa: number,
+	Akarusa: number,
+	Fuchi: number,
+}
+
 export type KeshikiDef = {
 	Hajime: KeshikiSugata, -- 出撃したとき（夜明け前）
 	Owari: KeshikiSugata, -- 勝ったとき（朝日）
@@ -2541,6 +2569,8 @@ export type KeshikiDef = {
 	SusumiByo: number?,
 	-- 炎の見え方の基準（省くと無し。炎を描く物は自分の今までの色を使う）
 	Honoo: KeshikiHonoo?,
+	-- 足元の予兆の倍率（#318。省くと 1 倍で、今までどおりの見た目）
+	Yocho: KeshikiYocho?,
 }
 
 export type KeshikiSection = { [string]: KeshikiDef }
@@ -9247,6 +9277,16 @@ local Config: Config = {
 				-- 帯の先は将の頭のすぐ上（26 では、将のそばで戦う通常のカメラの上の外に出て、帯が画面に入らなかった）
 				Obi = { Takasa = 9, MotoHaba = 14, SakiHaba = 5, Tomei = 0.3 },
 			},
+			-- 闇の間は、足元の予兆の線を太く明るくして縁を足す（#318。紫に染まった地面と下忍の群れの中で、紫がかった細い線が
+			-- 沈んでいた）。闇の明るさ（上の値）は変えない。値は見た目の仮（画面で合わせる前）
+			Yocho = { Futosa = 2, Akarusa = 1.5, Fuchi = 1 },
+		},
+		-- 足元の予兆を闇と景色で読みやすくする共通の値（#318。YochoMitame.luau）。縁は予備動作の体の光と同じ黄白で、低い画質でも
+		-- 読めるよう光のにじみに頼らず色と幅で見せる。値は見た目の仮（画面で合わせる前）
+		YochoMitame = {
+			Jogen = { Futosa = 3, Akarusa = 2 },
+			Kizami = 10,
+			Fuchi = { Iro = { 255, 240, 170 }, Haba = 0.5, Tomei = 0.1, BoMaze = 0.5 },
 		},
 		-- 結の花吹雪の見た目（#208 の本人の依頼 2026-11-29「扇子をつかって花吹雪で攻撃する感じ。範囲大きめで」）。判定の扇形・輪の
 		-- 端まで、花びらが舞って落ちる。値は見た目の仮で、判定には関係しない。
