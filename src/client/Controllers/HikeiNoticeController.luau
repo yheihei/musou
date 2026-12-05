@@ -18,6 +18,12 @@
 -- KyotenKikiService が拠点の Configuration の Attribute（KyotenKiki.ATTRIBUTE）に書く連番の変化を見る（拠点の制圧の知らせと
 -- 同じく、新しい Remote は作らない）。まとめた案内（「竹林・川辺が危ない！ 救援を」。既定は切の比較案）は、連番を書いた拠点の
 -- Attribute（KyotenKiki.ATTRIBUTE_ISSHO）にある拠点の名前も並べて 1 件で出す。確認用に、List の Attribute に出した回数（KyotenKikiKaisu）と最後の文（SaigoKyotenKiki）を書く
+-- 増援の来襲の知らせ（#330 の本人の依頼 2026-12-05。「八の砦から増援が来襲！」）も、同じ並びに同じ枠と秒数で、出撃した軍の
+-- 色の帯を付けて見出しだけで出す（危機の知らせ。文と決まりは ReplicatedStorage.Shared.RaishuNotice）。サーバーの来襲の合図
+-- （Remotes.NotifyGundan の 2 つ目の値。新しい Remote は作らない）で出し、札と同じ時に悪報の太鼓を鳴らす（#236 と同じ
+-- HokokuOtoKanri.kiki）。出撃に台詞が付いていれば（無限の追手の狐白の一言）、その台詞の後に出す（raishuAizu）。確認用に、
+-- List の Attribute に届いた合図の回数（RaishuAizuKaisu）・台詞を待たせた回数（RaishuMachiKaisu）・出した回数
+-- （RaishuKaisu）・最後の文（SaigoRaishu）を書く
 -- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」「アトザを撃破せよ！」。MokuhyoKanri の teijiSareta）も、同じ並びに
 -- 同じ枠と秒数で、金の帯と見出しだけで出し、効果音（Mokuhyo.OTO）を添える。ほかの知らせが続いても押し出さず（件数に数えない）、
 -- 戦闘の出撃メンバーの間から外れたら（決着・リザルト）、枠をすぐ消して音を止め、出した目標の対象も忘れさせる（MokuhyoKanri.kesu）。
@@ -346,6 +352,10 @@ kaisu.seiatsuUchikiriKaisu = 0
 kaisu.shikiKaisu = 0
 -- 出した拠点の危機の案内の数（確認用。List の Attribute の KyotenKikiKaisu）
 kaisu.kyotenKikiKaisu = 0
+-- 増援の来襲の知らせ（#330）の、届いた合図の数・台詞を待たせた数・出した数（確認用。List の Attribute）
+kaisu.raishuAizuKaisu = 0
+kaisu.raishuMachiKaisu = 0
+kaisu.raishuKaisu = 0
 -- 並びにある目標の指示の枠（#184。ほかの知らせで押し出さない。戦闘の外に出たらまとめて消す）と、出した回数（確認用の Attribute に書く）
 local mokuhyoOf: { [Frame]: boolean } = {}
 -- 残して出している目標の枠の記録（下の nokoshi。型の別名はローカルを増やさない）
@@ -3455,6 +3465,19 @@ function naibu.showKyotenKiki(names: { string })
 	list:SetAttribute("SaigoKyotenKiki", text)
 end
 
+-- 増援の来襲の知らせ（#330。「八の砦から増援が来襲！」。文は ReplicatedStorage.Shared.RaishuNotice の titleOf）。帯は
+-- 出撃した軍の色。拠点の危機の案内と同じ危機の知らせで、添える文は無いので、見出しを枠の高さの真ん中に置く。札と同じ時に、
+-- 悪報の太鼓をいかなるときも鳴らす（#236 と同じ。待たされた時は札と同じ時に鳴る）
+function naibu.showRaishu(text: string, gun: Gun.Gun)
+	local _, title, detailLabel = showPanel(text, "", Colors.Gun[gun], false, true, "Kiki")
+	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
+	detailLabel.Visible = false
+	HokokuOtoKanri.kiki()
+	kaisu.raishuKaisu += 1
+	list:SetAttribute("RaishuKaisu", kaisu.raishuKaisu)
+	list:SetAttribute("SaigoRaishu", text)
+end
+
 -- 今の段の目標（#159。workspace の Attribute の Dankai.MOKUHYO_ATTRIBUTE）を、知らせの並びに残して出すかを決め直す。
 -- 段階の目標のあるステージの、戦闘の出撃メンバーの間だけ、目標の指示と同じ金の帯の枠を1つ出しておく（showPanel の消す予約はやめる）。
 -- 段が進んだら同じ枠の文を替え、全部済むか戦闘の出撃メンバーの間から外れたら消す。音は鳴らさない（届いた指示が鳴らす）。
@@ -4168,6 +4191,78 @@ function naibu.seiatsuAizu(kyotenId: string)
 	end
 end
 
+-- Remotes.NotifyGundan の 2 つ目の値 aizu が来襲の合図（RaishuNotice.AIZU）なら、知らせ value（3 つ目の値）を出す（#330）。
+-- 知らせ「{拠点の名前}から増援が来襲！」を、危機の知らせとして足元の帯の順番へ入れる（ObiKanri.shirase。帯を使わない
+-- 画面ではその場で出す）。出撃に台詞が付いていれば（知らせの serifu。先に届いている）、その台詞が順番を待っている間は
+-- 帯の順番へ入れずに持っておき、台詞が出たら入れる（台詞の後に出る。危機の知らせは次の台詞の前に出るので、先に入れると
+-- 台詞を追い越す。決まりは RaishuNotice.matsuOf）。持っている間に戦闘の出撃メンバーの間から外れたら出さない。
+-- このファイルはトップレベルのローカルが上限に近いので、require はここに置く
+function naibu.raishuAizu(aizu: unknown, value: unknown)
+	local RaishuNotice = require(ReplicatedStorage.Shared.RaishuNotice)
+	if not RaishuNotice.isAizu(aizu) then
+		return
+	end
+	if not RaishuNotice.isNotice(value) then
+		warn("HikeiNoticeController: 来襲の知らせの形が正しくない")
+		return
+	end
+	local notice = value :: any
+	local text: string = RaishuNotice.titleOf(notice)
+	local gun: Gun.Gun = notice.gun
+	local kyoten: string = notice.kyoten
+	local serifu: string? = notice.serifu
+	kaisu.raishuAizuKaisu += 1
+	list:SetAttribute("RaishuAizuKaisu", kaisu.raishuAizuKaisu)
+	if not GekihaHyoji.isActive() then
+		return
+	end
+	local ObiKanri = require(script.Parent.Parent.ObiKanri)
+	local todoita = os.clock()
+	local function matsu(): boolean
+		local ima = SerifuIma.get()
+		local machi: { string } = {}
+		for _, each in SerifuIma.machi() do
+			table.insert(machi, each.id)
+		end
+		return RaishuNotice.matsuOf(
+			serifu,
+			if ima then ima.id else nil,
+			machi,
+			ObiKanri.tsukau(),
+			os.clock() - todoita,
+			Config.Raishu.SerifuMachiMax
+		)
+	end
+	local function dasu()
+		if GekihaHyoji.isActive() then
+			ObiKanri.shirase("Kiki", nil, function()
+				naibu.showRaishu(text, gun)
+			end, `Raishu {kyoten}`)
+		end
+	end
+	if not matsu() then
+		dasu()
+		return
+	end
+	kaisu.raishuMachiKaisu += 1
+	list:SetAttribute("RaishuMachiKaisu", kaisu.raishuMachiKaisu)
+	local connection: RBXScriptConnection? = nil
+	local sunda = false
+	local function miru()
+		if sunda or matsu() then
+			return
+		end
+		sunda = true
+		if connection then
+			connection:Disconnect()
+		end
+		dasu()
+	end
+	connection = SerifuIma.kawatta:Connect(miru)
+	-- 台詞が長く順番を待ったら、待たずに出す（RaishuNotice.matsuOf の上限）
+	task.delay(Config.Raishu.SerifuMachiMax + 0.1, miru)
+end
+
 -- 拠点の Configuration の危機の案内を見張る。拠点の Configuration は決着とロビーへの戻りで消えるので、つないだ接続も
 -- 一緒に切れる（味方軍の制圧の知らせは、拠点の軍の変化でなく制圧の合図から出す。seiatsuAizu）
 function naibu.watchKyoten(kyoten: Instance)
@@ -4436,12 +4531,16 @@ function HikeiNoticeController.start()
 	gundanRemote.OnClientEvent:Connect(function(notice: unknown, aizu: unknown, saki: unknown)
 		-- 敵の将の撃破の合図（2 つ目の値。札は出さない）は、HokokuOtoKanri が受けて歓声を鳴らす。自分の軍の拠点の制圧の
 		-- 合図（3 つ目の値が拠点 ID。#225）は、音を HokokuOtoKanri が鳴らし、ここで知らせ「拠点制圧」を出す
+		-- 増援の来襲の合図（3 つ目の値が知らせ。#330）は、ここで知らせ「〜から増援が来襲！」を出し、札と同じ時に太鼓を鳴らす
 		if notice == nil then
 			if GundanNotice.isSeiatsuAizu(aizu) and type(saki) == "string" then
 				naibu.seiatsuAizu(saki)
 			elseif GundanNotice.isGekihaAizu(aizu) then
 				-- 確認用の時刻の記録に、撃破の合図が届いた時刻を残す（札・台詞が出た時刻と比べる）
 				ObiKanri.rireki("G")
+			else
+				-- 増援の来襲の合図（#330。RaishuNotice.AIZU。3 つ目の値が知らせ）なら知らせを出す。ほかの値は何もしない
+				naibu.raishuAizu(aizu, saki)
 			end
 			return
 		end

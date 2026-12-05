@@ -2188,6 +2188,10 @@ export type OiteMugenSection = {
 	TankiOu: boolean,
 }
 
+export type RaishuSection = {
+	SerifuMachiMax: number,
+}
+
 export type KyotenKikiSection = {
 	Dasu: boolean,
 	CheckInterval: number,
@@ -2914,6 +2918,7 @@ export type Config = {
 	Kyoteki: KyotekiSection,
 	Wana: WanaSection,
 	OiteMugen: OiteMugenSection,
+	Raishu: RaishuSection,
 	KyotenKiki: KyotenKikiSection,
 	SenkyoSerifu: SenkyoSerifuSection,
 	TaihiSerifu: TaihiSerifuSection,
@@ -10613,6 +10618,15 @@ local Config: Config = {
 		-- プレイヤーから離れ、生きている間は枠を空けないので、次の出撃が止まる。追わせる間は、上忍の目的地を差し替える
 		-- 秘計の挑発と同じ仕組み（JoninService.overrideMokutekichi）を使うので、ミニマップの理由は「挑発」と出る
 		TankiOu = true,
+	},
+
+	-- 増援の来襲の知らせ（#330。本人の依頼 2026-12-05。「八の砦から増援が来襲！」と悪報の太鼓。文と決まりは
+	-- RaishuNotice.luau、送るのは GundanService.raishuAizu、出すのは HikeiNoticeController）
+	Raishu = {
+		-- 出撃に付けた台詞（無限の追手の狐白の一言）の後に出す知らせを、その台詞が順番を待っている間、持っておく秒数の上限。
+		-- 超えたら台詞を待たずに出す（出撃の知らせを古くしすぎない）。戦闘中の台詞 1 本は 4〜6 秒なので、前に 3 本ほど
+		-- 並んでいても台詞の後に出る長さ。出撃の間隔（OiteMugen 節の Kankaku 60）より短く。仮の値
+		SerifuMachiMax = 20,
 	},
 
 	-- 門（#159 の PM判断 2026-11-20。伊賀2 の新しい配置の区画を仕切る壁と扉。位置は Haichi.luau の mon、計算は Mon.luau、

@@ -111,6 +111,7 @@ local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
+local RaishuNotice = require(ReplicatedStorage.Shared.RaishuNotice)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -192,6 +193,8 @@ GundanService.sokuShirase = {} :: { [string]: boolean }
 GundanService.gekihaAizuKaisu = 0
 -- 制圧の合図（seiatsuAizu。#225）を送った回数（サーバーを起こしてからの数。確認用）
 GundanService.seiatsuAizuKaisu = 0
+-- 来襲の合図（raishuAizu。#330）を送った回数（サーバーを起こしてからの数。確認用）
+GundanService.raishuAizuKaisu = 0
 -- 軍団 ID から引く、JoninService に渡した単騎の様子（Totsugeki・Toppa。窓口の記録と出来事の出力に使う）
 local tankiYosu: { [string]: string } = {}
 local noticeRemote: RemoteEvent? = nil
@@ -330,6 +333,31 @@ function GundanService.seiatsuAizu(kyotenId: string, gun: string): boolean
 	GundanService.seiatsuAizuKaisu += 1
 	log(`制圧の合図: {kyotenId}（{GundanService.seiatsuAizuKaisu} 回目）`)
 	return true
+end
+
+-- ステージ stage の拠点 kyotenId から、軍 gun の部隊が出撃した（無限の追手の OiteMugenService が呼ぶ。#330 の本人の依頼
+-- 2026-12-05「XX砦から増援が来襲！と情報出して」「名前のない追手にも出すのよ」）。相手の軍の出撃なら、来襲の合図
+-- （RaishuNotice.AIZU。Remotes.NotifyGundan の 2 つ目の値、3 つ目は知らせ）を出撃メンバー全員に送る。画面は
+-- 「{拠点の名前}から増援が来襲！」を出し、札と同じ時に悪報の太鼓を鳴らす。serifu は出撃に付けて先に送った台詞の ID
+-- （画面はその台詞の後に出す。無ければ届いた時に出す）。拠点の名前は配置から引く。ステージ・人物では分けない。
+-- 送ったら見出しの文、送らなければ nil
+function GundanService.raishuAizu(stage: string, kyotenId: string, gun: Gun.Gun, serifu: string?): string?
+	local remote = noticeRemote
+	if not remote or not RaishuNotice.okuruKa(gun, PLAYER_GUN) then
+		return nil
+	end
+	local notice = RaishuNotice.of(stage, kyotenId, gun, serifu)
+	if not notice then
+		warn(`[Gundan] 来襲の知らせ: {stage} の拠点 {kyotenId} の名前を配置から引けない`)
+		return nil
+	end
+	for _, member in StageService.getMembers() do
+		remote:FireClient(member, nil, RaishuNotice.AIZU, notice)
+	end
+	GundanService.raishuAizuKaisu += 1
+	local title = RaishuNotice.titleOf(notice)
+	log(`来襲の合図: {kyotenId}「{title}」（{GundanService.raishuAizuKaisu} 回目）`)
+	return title
 end
 
 -- 上忍の軍団の様子が前に知らせた様子から移っていたら、知らせ（GundanNotice）を出撃メンバー全員に送る。
@@ -1521,6 +1549,7 @@ local function describe(): { [string]: any }
 		-- 敵の将の撃破の合図を送った回数（サーバーを起こしてからの数）
 		gekihaAizu = GundanService.gekihaAizuKaisu,
 		seiatsuAizu = GundanService.seiatsuAizuKaisu,
+		raishuAizu = GundanService.raishuAizuKaisu,
 		shiraseYosu = table.clone(noticeYosu),
 		-- 補充の帰還を知らせた帰還の途中の軍団（帰還を終えたら外す）と、単騎で戦う上忍の軍団の様子（#181 の PM判断 2026-10-22）
 		shiraseKikan = table.clone(kikanchuOf),

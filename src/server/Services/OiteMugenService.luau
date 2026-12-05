@@ -29,6 +29,9 @@
 --   歩く）。追わせないと、今までの単騎の判断で味方軍の拠点へ離れ、生きている間は枠を空けないので次の出撃が止まる。
 --   プレイヤーの挑発が掛かっている間は挑発の先が効き、解けたら追う先を書き直す。ミニマップの理由は「挑発」と出る
 -- - 名のある人物の枠が出た時に、表の台詞を出撃メンバーへ 1 本送る（SerifuService.play。狐白の一言）
+-- - 枠を出すたびに（名の無い上忍の枠も）、来襲の知らせを出撃メンバーへ送る（#330。GundanService.raishuAizu。画面は
+--   「{出撃する拠点の名前}から増援が来襲！」と悪報の太鼓。文は Shared.RaishuNotice）。台詞を送った回は、その台詞の ID を
+--   添えて台詞の後に出させる
 -- - 追手が生きている間に、同じ人物の別の出会い（七の砦の 2 度目の咲耶・狐白）が出たら、追手の側を退かせる（#212 の
 --   PM判断 2026-12-01 09:10 の ask 1「同じ人物が同時に 2 人いない」。OiteMugen.shirizokuOf。判断の間隔 TICK ごとに見る）。
 --   将は幻として消し（JoninService.kesu。撃破の札・歓声・撃破数は出ない）、兵は敗走して、枠が空く。別の出会いが倒された
@@ -367,9 +370,20 @@ local function okosu(c: Shutsugeki, handan: OiteMugen.Handan): string
 		end
 		OiteMugen.dashita(c.hyo, c.state, waku)
 		local serifu = c.teigi.serifu
+		local okuttaSerifu: string? = nil
 		if waku.namae and serifu then
 			local okutta = SerifuService.play(serifu.speaker, serifu.hyojo, serifu.id, StageService.getMembers())
 			nokosu(c, if okutta then "Serifu" else "SerifuShippai", serifu.id)
+			okuttaSerifu = if okutta then serifu.id else nil
+		end
+		-- 出撃のたびに、来襲の知らせ（「{拠点}から増援が来襲！」と悪報の太鼓。#330）を送る。台詞を送った回は台詞の後に、
+		-- 台詞の無い回（名の無い上忍）は届いた時に出る
+		local raishu = GundanService.raishuAizu(c.stageId, c.teigi.kyoten, waku.gun, okuttaSerifu)
+		nokosu(c, if raishu then "Raishu" else "RaishuNashi", `{waku.butai}:{c.teigi.kyoten}`)
+		if raishu then
+			print(
+				`[OiteMugen] {waku.butai} の出撃で「{raishu}」を知らせた（台詞 {okuttaSerifu or "なし"}）`
+			)
 		end
 		return `{waku.butai}（{waku.jonin}）を出した`
 	end
