@@ -455,7 +455,14 @@ local function danOwariOkosu(danId: string)
 		return
 	end
 	local list = Kyuchi.danOwariOkosu(current, danId, shoList(), os.clock(), nushiTaoretaOf())
-	nokosu("DanOwariOkosu", `{danId}:{#list}`)
+	-- 記録の数は発動した行の数（返りには不覚の台詞の出来事も並ぶので、予兆だけ数える）
+	local hatsudo = 0
+	for _, d in list do
+		if d.shurui == "Yocho" then
+			hatsudo += 1
+		end
+	end
+	nokosu("DanOwariOkosu", `{danId}:{hatsudo}`)
 	okosu(current, list)
 end
 
