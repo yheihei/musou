@@ -71,41 +71,96 @@ test(
 	end
 )
 
+-- 見本の行（前の伊賀3 の表。#342 で伊賀3 から外した。仕組みの検査に使う）と、その地域（区画の中心から）
+local MIHON: { Wana.Teigi } = {
+	{
+		id = "HiNoHori",
+		name = "火の堀",
+		hikei = "Daikakei",
+		chiiki = "D2",
+		okimono = { x = 45, z = 30 },
+		mitame = "Kagari",
+	},
+	{
+		id = "AburaNoSawa",
+		name = "油の沢",
+		hikei = "Daikakei",
+		chiiki = "D3",
+		okimono = { x = -65, z = -5 },
+		dan = "Kishu",
+		mitame = "AburaTsubo",
+	},
+	{
+		id = "Rakuseki",
+		name = "落石",
+		hikei = "Rakuseki",
+		chiiki = "D4",
+		okimono = { x = 69, z = 2 },
+		dan = "Kishu",
+		mitame = "Rakuseki",
+	},
+	{
+		id = "Bakuha",
+		name = "爆破罠",
+		hikei = "Bakuhawana",
+		chiiki = "D5",
+		okimono = { x = 35, z = 26 },
+		dan = "Kishu",
+		mitame = "KayakuTaru",
+	},
+}
+local MIHON_CHIIKI: { [string]: { x: number, z: number, sizeX: number, sizeZ: number } } = {
+	D2 = { x = 0, z = 92, sizeX = 60, sizeZ = 30 },
+	D3 = { x = 229, z = 331, sizeX = 40, sizeZ = 40 },
+	D4 = { x = -130, z = 357, sizeX = 40, sizeZ = 40 },
+	D5 = { x = 0, z = -140, sizeX = 40, sizeZ = 20 },
+}
+
 test(
-	"伊賀3 の罠の表: 地域は配置の大火計地域、置物は地域の外、秘計はある、掛け手は配置の部隊の上忍（#270）",
+	"伊賀3 に罠の行は無い（#342）: 火の堀・油の沢・落石・爆破罠と、東の沢の大火計地域 D1・宇迦の大火計の持ち込み・おえんの掛け直しを外した。おえんの部隊は大手曲輪に残る",
 	function()
-		local teigi = Wana.get("Iga3") :: Wana.StageTeigi
-		expect(teigi ~= nil).toBe(true)
+		expect(Wana.get("Iga3")).toBe(nil)
+		expect(Wana.get("Iga1")).toBe(nil)
+		expect(Wana.definitions).toEqual({})
 		local haichi = Haichi.get("Iga3") :: Haichi.Haichi
 		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
-		local chiikiOf = {}
-		for _, chiiki in mejirushi.daikakeiChiiki or {} do
-			chiikiOf[chiiki.id] = chiiki
-		end
-		local mita = {}
-		for _, wana in teigi.list do
-			expect(mita[wana.id]).toBe(nil)
-			mita[wana.id] = true
-			local chiiki = chiikiOf[wana.chiiki]
-			expect(`{wana.id}:{chiiki ~= nil}`).toBe(`{wana.id}:true`)
-			expect(Wana.sotoKa(wana, chiiki.sizeX, chiiki.sizeZ)).toBe(true)
-			expect(Hikei.get(wana.hikei) ~= nil).toBe(true)
-		end
-		local jonin = {}
+		-- 大火計地域 D1〜D5 は無い（地面の枠も、大火計の的も出ない）
+		expect(mejirushi.daikakeiChiiki).toEqual({})
+		expect(mejirushi.rakusekiChiten).toEqual({})
+		-- 宇迦は大火計を持たない（敵軍の秘計の判断が使う秘計が無い）
+		expect(Haichi.mochikomiOf("Iga3")).toEqual({})
+		-- おえんは部隊の将のまま（掛け直しだけが無い）。配置 60 × 敵軍の倍率 2（#321）
+		local oen: Haichi.ButaiHaichi? = nil
 		for _, butai in haichi.butai do
-			if butai.jonin then
-				jonin[butai.jonin] = butai
+			if butai.jonin == "KariOen" then
+				oen = butai
 			end
 		end
-		local kakete = jonin[teigi.kakete :: string]
-		expect(kakete ~= nil).toBe(true)
-		expect(kakete.gun).toBe("Tekigun")
-		expect(kakete.kyoten).toBe("OteKuruwa")
-		-- 配置 60 × 敵軍の倍率 2（#321）
-		expect(Haichi.heisuOf("Iga3", kakete.id)).toBe(120)
-		expect(Wana.get("Iga1")).toBe(nil)
+		local butai = oen :: Haichi.ButaiHaichi
+		expect({ butai.id, butai.gun, butai.kyoten, butai.saikiNashi }).toEqual({
+			"TekiOen",
+			"Tekigun",
+			"OteKuruwa",
+			true,
+		})
+		expect(Haichi.heisuOf("Iga3", butai.id)).toBe(120)
 	end
 )
+
+test("罠の行の決まり（見本の行）: 置物は地域の外、秘計はある（#270）", function()
+	local mita = {}
+	for _, wana in MIHON do
+		expect(mita[wana.id]).toBe(nil)
+		mita[wana.id] = true
+		local chiiki = MIHON_CHIIKI[wana.chiiki]
+		expect(Wana.sotoKa(wana, chiiki.sizeX, chiiki.sizeZ)).toBe(true)
+		expect(Hikei.get(wana.hikei) ~= nil).toBe(true)
+	end
+	-- 地域の中に置いた置物は弾く
+	local naka: Wana.Teigi =
+		{ id = "N", name = "罠", hikei = "Daikakei", chiiki = "D2", okimono = { x = 10, z = 5 }, mitame = "Kagari" }
+	expect(Wana.sotoKa(naka, 60, 30)).toBe(false)
+end)
 
 test(
 	"罠は外から地域に入った時だけかかり、置物が戻った時に地域の中にいた者ではかからない（#275）",
@@ -135,39 +190,6 @@ test(
 )
 
 test(
-	"伊賀3 の罠は 4 つ（火の堀・油の沢・落石・爆破罠）で、油の沢の地域は沢の拠点の外（#275）",
-	function()
-		local teigi = Wana.get("Iga3") :: Wana.StageTeigi
-		local hikeiOf = {}
-		for _, wana in teigi.list do
-			hikeiOf[wana.id] = wana.hikei
-		end
-		expect(hikeiOf).toEqual({
-			HiNoHori = "Daikakei",
-			AburaNoSawa = "Daikakei",
-			Rakuseki = "Rakuseki",
-			Bakuha = "Bakuhawana",
-		})
-		local haichi = Haichi.get("Iga3") :: Haichi.Haichi
-		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
-		for _, wana in teigi.list do
-			local chiiki: any = nil
-			for _, item in mejirushi.daikakeiChiiki do
-				if item.id == wana.chiiki then
-					chiiki = item
-				end
-			end
-			-- どの拠点の範囲とも重ならない（拠点にいる間に置物が戻るたびにかからない）
-			for kyotenId, k in (mejirushi :: any).kyoten or {} do
-				local kasanaru = math.abs(chiiki.x - k.x) < (chiiki.sizeX + k.sizeX) / 2
-					and math.abs(chiiki.z - k.z) < (chiiki.sizeZ + k.sizeZ) / 2
-				expect(`{wana.id}:{kyotenId}:{kasanaru}`).toBe(`{wana.id}:{kyotenId}:false`)
-			end
-		end
-	end
-)
-
-test(
 	"出る段のある罠は、その段に入るまで出ない。入った後と全部の段が済んだ後は出る。省いた罠は開幕から出る（#278）",
 	function()
 		local jun = { "Kaisen", "Kishu", "Kojo" }
@@ -189,7 +211,7 @@ test(
 )
 
 test(
-	"表の出る段は、そのステージの段階の目標の段にある。伊賀3 の落石・油の沢・爆破罠は 2 段（奇襲）から、開幕は出ない（#278）",
+	"表の出る段は、そのステージの段階の目標の段にある。見本の行の落石・油の沢・爆破罠は 2 段（奇襲）から、開幕は出ない（#278）",
 	function()
 		for stageId, teigi in Wana.definitions do
 			local dankai = Dankai.get(stageId)
@@ -203,7 +225,6 @@ test(
 				end
 			end
 		end
-		local iga3 = Wana.get("Iga3") :: Wana.StageTeigi
 		local dankai = Dankai.get("Iga3") :: Dankai.Teigi
 		local jun: { string } = {}
 		for _, dan in dankai.dan do
@@ -211,7 +232,7 @@ test(
 		end
 		local kaimaku: { [string]: boolean } = {}
 		local niDan: { [string]: boolean } = {}
-		for _, wana in iga3.list do
+		for _, wana in MIHON do
 			kaimaku[wana.id] = Wana.deteiruOf(wana, jun, jun[1])
 			niDan[wana.id] = Wana.deteiruOf(wana, jun, jun[2])
 		end
@@ -241,15 +262,10 @@ test(
 test(
 	"知っている罠の置物が立っていて、行き先への道筋が地域に入り、置物への道筋が地域を横切らない部隊だけが壊しに行く（#289）",
 	function()
-		-- 伊賀3 の油の沢: 地域 D3 (229, 331) 40 × 40、置物は本陣の側の道の脇
-		local stage = Wana.get("Iga3") :: Wana.StageTeigi
-		local teigi
-		for _, item in stage.list do
-			if item.id == "AburaNoSawa" then
-				teigi = item
-			end
-		end
-		local chiiki = { x = 229, z = 331, sizeX = 40, sizeZ = 40 }
+		-- 見本の油の沢: 地域 D3 (229, 331) 40 × 40、置物は本陣の側の道の脇
+		local teigi = MIHON[2]
+		expect(teigi.id).toBe("AburaNoSawa")
+		local chiiki = MIHON_CHIIKI[teigi.chiiki]
 		local okimono = { x = chiiki.x + teigi.okimono.x, z = chiiki.z + teigi.okimono.z }
 		local magari = { x = 305, z = 300 }
 		local sawa = { x = 305, z = 190 }
@@ -272,21 +288,18 @@ test(
 )
 
 test(
-	"伊賀3 の罠の置物は、本陣から地域へ向かう部隊が地域を横切らずに寄れる側にある（#289）",
+	"見本の罠の置物は、本陣から地域へ向かう部隊が地域を横切らずに寄れる側にある（#289）",
 	function()
 		local haichi = Haichi.get("Iga3") :: Haichi.Haichi
 		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
 		local honjin = mejirushi.kyoten.RengoJin
-		for _, teigi in (Wana.get("Iga3") :: Wana.StageTeigi).list do
-			for _, chiiki in mejirushi.daikakeiChiiki do
-				if chiiki.id == teigi.chiiki then
-					local hajime = { x = honjin.x, z = honjin.z }
-					local okimono = { x = chiiki.x + teigi.okimono.x, z = chiiki.z + teigi.okimono.z }
-					local saki = { hajime, { x = chiiki.x, z = chiiki.z } }
-					local iku = Wana.kowashiniIkuKa(true, true, saki, { hajime, okimono }, chiiki)
-					expect(`{teigi.id} {iku}`).toBe(`{teigi.id} true`)
-				end
-			end
+		for _, teigi in MIHON do
+			local chiiki = MIHON_CHIIKI[teigi.chiiki]
+			local hajime = { x = honjin.x, z = honjin.z }
+			local okimono = { x = chiiki.x + teigi.okimono.x, z = chiiki.z + teigi.okimono.z }
+			local saki = { hajime, { x = chiiki.x, z = chiiki.z } }
+			local iku = Wana.kowashiniIkuKa(true, true, saki, { hajime, okimono }, chiiki)
+			expect(`{teigi.id} {iku}`).toBe(`{teigi.id} true`)
 		end
 	end
 )
@@ -299,12 +312,10 @@ test(
 		expect(Wana.atariByoOf("Bakuhawana")).toBe(p.YochoByo)
 		expect(Wana.atariOkureOf("Rakuseki")).toBe(0.5)
 		expect(Wana.atariByoOf("Rakuseki")).toBe(p.YochoByo + 0.5)
-		-- 表に行のある秘計は、どれかの罠が使う秘計（使わない行を残さない）
+		-- 表に行のある秘計は、地域で使える秘計（見本の行の秘計。今は罠の行を持つステージが無い。#342）
 		local tsukau = {}
-		for _, stage in Wana.definitions do
-			for _, teigi in stage.list do
-				tsukau[teigi.hikei] = true
-			end
+		for _, teigi in MIHON do
+			tsukau[teigi.hikei] = true
 		end
 		for id, okure in p.AtariOkure do
 			expect(tsukau[id] == true).toBe(true)

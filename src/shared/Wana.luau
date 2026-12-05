@@ -79,53 +79,11 @@ Wana.FOLDER = "Wana"
 Wana.KAKATTE = "Kakatte"
 Wana.HAZURE = "Hazure"
 
-local definitions: { [string]: StageTeigi } = {
-	Iga3 = {
-		kakete = "KariOen",
-		list = {
-			-- 火の堀（大手門の前。大火計地域 D2）。置物は堀の手前（南）の道の東の脇
-			{
-				id = "HiNoHori",
-				name = "火の堀",
-				hikei = "Daikakei",
-				chiiki = "D2",
-				okimono = { x = 45, z = 30 },
-				mitame = "Kagari",
-			},
-			-- 油の沢（本陣から東の沢へ向かう道の上。地域 D3。沢の拠点の外。#275）。置物は地域の手前（本陣の側）の道の北の脇
-			-- 開幕の進軍にかからないよう、2 段（奇襲）から出す（#278。仮）
-			{
-				id = "AburaNoSawa",
-				name = "油の沢",
-				hikei = "Daikakei",
-				chiiki = "D3",
-				okimono = { x = -65, z = -5 },
-				dan = "Kishu",
-				mitame = "AburaTsubo",
-			},
-			-- 落石（本陣から西の竹林へ向かう斜面の道。地域 D4。道を塞がず石のダメージだけ。#275）。置物は地域の手前（本陣の側）の道の北の脇
-			{
-				id = "Rakuseki",
-				name = "落石",
-				hikei = "Rakuseki",
-				chiiki = "D4",
-				okimono = { x = 69, z = 2 },
-				dan = "Kishu",
-				mitame = "Rakuseki",
-			},
-			-- 爆破罠（二の丸門の下、大手曲輪の側。地域 D5。地域の中心で爆ぜる。#275）。置物は地域の手前（南）の道の東の脇
-			{
-				id = "Bakuha",
-				name = "爆破罠",
-				hikei = "Bakuhawana",
-				chiiki = "D5",
-				okimono = { x = 35, z = 26 },
-				dan = "Kishu",
-				mitame = "KayakuTaru",
-			},
-		},
-	},
-}
+-- 今、罠の行を持つステージは無い。伊賀3 の火の堀 HiNoHori・油の沢 AburaNoSawa・落石 Rakuseki・爆破罠 Bakuha と、おえんの
+-- 掛け直し（kakete）は外した（#342 の本人の依頼 2026-12-05「大火計とか落石はちょっとよくわからない」「罠を全面的に考え直して」。
+-- 伊賀3 の罠は窮地 #339 に置き換えた。Dankai.luau の kyuchi と Kyuchi.luau）。仕組み（この表の読み方・WanaService・地域で使う
+-- 秘計）は共通の部品として残す。足すときは、ステージ ID の行に list（と掛け直す将 kakete）を書く
+local definitions: { [string]: StageTeigi } = {}
 
 Wana.definitions = definitions
 

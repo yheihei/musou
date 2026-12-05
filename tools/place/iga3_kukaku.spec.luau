@@ -163,9 +163,9 @@ test(
 		expect(#lines).toBe(3)
 		expect(lines[1]).toBe(`[Iga3Kukaku] 版 {Iga3Kukaku.VERSION}、MODE check`)
 		expect(lines[2]).toBe(
-			`床 1、外周の壁 4、範囲 1、城の見た目 {#list}（版 {Iga3Shiro.VERSION}、まとまり 123、明かり 28、炎 15、煙 0）、区画 800 × 1000・中心 (0, -8000)、拠点 11・門 5 の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで 1024 以上（いちばん近い Iga2Shin まで 2000）`
+			`床 1、外周の壁 4、範囲 1、城の見た目 {#list}（版 {Iga3Shiro.VERSION}、まとまり 130、明かり 36、炎 21、煙 0）、区画 800 × 1000・中心 (0, -8000)、拠点 11・門 5 の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで 1024 以上（いちばん近い Iga2Shin まで 2000）`
 		)
-		expect(#list).toBe(1299)
+		expect(#list).toBe(1358)
 		expect(lines[3]).toBe("確かめただけ（何も変えていない）")
 		expect(s.stages:FindFirstChild("Iga3")).toBe(nil)
 		expect(#s.serverStorage:GetChildren()).toBe(0)
@@ -260,7 +260,7 @@ test(
 		expect(shiro:GetAttribute("Kazu")).toBe(#list)
 		expect(shiro:GetAttribute("Akari")).toBe(kazu.akari)
 		expect(shiro:GetAttribute("Honoo")).toBe(kazu.honoo)
-		expect({ kazu.akari, kazu.honoo, kazu.kemuri }).toEqual({ 28, 15, 0 })
+		expect({ kazu.akari, kazu.honoo, kazu.kemuri }).toEqual({ 36, 21, 0 })
 		local parts, akari, honoo, hinoko, kemuri = 0, 0, 0, 0, 0
 		for _, d in shiro:GetDescendants() do
 			if d:IsA("BasePart") then
@@ -312,7 +312,7 @@ test(
 				else roblox.Enum.ModelStreamingMode.Atomic
 			expect(model.ModelStreamingMode).toBe(mode)
 		end
-		expect(matomari).toBe(123)
+		expect(matomari).toBe(130)
 	end
 )
 

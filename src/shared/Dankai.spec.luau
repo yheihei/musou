@@ -112,7 +112,7 @@ test(
 )
 
 test(
-	"伊賀3 の 2 段の奇襲（#248）: 於兎の伏兵は窮地に置き換えて段の効果と持ち込みから外し（#339）、宇迦は大火計を持つ。返り討ちで味方の士気 +8",
+	"伊賀3 の 2 段の奇襲（#248）: 於兎の伏兵は窮地に置き換えて段の効果と持ち込みから外し（#339）、宇迦の大火計と沢の大火計地域も外した（#342）。返り討ちで味方の士気 +8",
 	function()
 		local kaisen = Dankai.danOf("Iga3", "Kaisen") :: Dankai.Dan
 		local koka = kaisen.koka :: { Dankai.Koka }
@@ -129,16 +129,17 @@ test(
 			end
 		end
 		expect(tsukau).toBe(0)
-		expect(Haichi.mochikomiOf("Iga3")).toEqual({ KariUka = { "Daikakei" } })
+		-- 宇迦の大火計の持ち込みも外した（#342。2 人の罠は窮地の伏兵だけ）
+		expect(Haichi.mochikomiOf("Iga3")).toEqual({})
 		-- 返り討ち（奇襲の段が済む）で味方軍の士気を上げる。量は Config
 		local kishu = Dankai.danOf("Iga3", "Kishu") :: Dankai.Dan
 		expect((kishu.koka :: { Dankai.Koka })[1]).toEqual({ shurui = "ShikiAgeru", gun = "Mikatagun" })
 		expect(Dankai.shikiAgeOf("Iga3", "Kishu")).toBe(8)
-		-- 沢の大火計地域と、於兎・宇迦の出る場所（守る拠点の中心。ずれは無い。#320）
+		-- 於兎・宇迦の出る場所（守る拠点の中心。ずれは無い。#320）。大火計地域は無い（#342。前は沢の D1 と、敵の罠の
+		-- 火の堀 D2・油の沢 D3・落石 D4・爆破罠 D5）
 		local haichi = Haichi.get("Iga3") :: Haichi.Haichi
 		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
-		-- 沢の D1 と、敵の罠の火の堀 D2（#270）・油の沢 D3・落石 D4・爆破罠 D5（#275）
-		expect(#mejirushi.daikakeiChiiki).toBe(5)
+		expect(#mejirushi.daikakeiChiiki).toBe(0)
 		for _, butai in haichi.butai do
 			if butai.id == "TekiOto" or butai.id == "TekiUka" then
 				expect(butai.deruZure).toBe(nil)
@@ -152,6 +153,10 @@ test(
 	"効果 HikeiTsukau の誤り（上忍が配置に無い・秘計が無い・持ち込みに無い）を弾く（#248）",
 	function()
 		local saved = Dankai.definitions.Iga3
+		-- 見本の持ち込み（伊賀3 の宇迦の大火計は #342 で外したので、検査の入力として渡す）
+		local function mochikomiOf(_stageId: string): { [string]: { string } }
+			return { KariUka = { "Daikakei" } }
+		end
 		local function kensa(k: Dankai.Koka): { string }
 			local teigi = table.clone(saved)
 			local dan = table.clone(teigi.dan)
@@ -173,7 +178,7 @@ test(
 						return Characters.get(id) ~= nil
 					end,
 					shuryoOf,
-					Haichi.mochikomiOf
+					mochikomiOf
 				)
 			end)
 			Dankai.definitions.Iga3 = saved

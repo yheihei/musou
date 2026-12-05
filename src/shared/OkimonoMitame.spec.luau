@@ -584,11 +584,22 @@ test("mawasu: 並びをひとかたまりのまま回して動かす（位置と
 end)
 
 test(
-	"罠の表の全部の行に見た目の欄があり、掛かっている間の形と、外れている間の倒れた形が引ける（#304）",
+	"罠の置物の見た目の種類（落石・油壺・篝・火薬樽）は、掛かっている間の形と、外れている間の倒れた形が引ける。罠の表の全部の行の見た目の欄も引ける（#304。伊賀3 の罠の行は #342 で外したので、前の行を見本に使う）",
 	function()
 		local kazu: { [string]: { number } } = {}
 		local mitame: { [string]: string } = {}
 		for _, stage in Wana.definitions do
+			for _, teigi in stage.list do
+				expect(OkimonoMitame.get(teigi.mitame) ~= nil).toBe(true)
+			end
+		end
+		local mihon = {
+			{ id = "Rakuseki", mitame = "Rakuseki" },
+			{ id = "AburaNoSawa", mitame = "AburaTsubo" },
+			{ id = "HiNoHori", mitame = "Kagari" },
+			{ id = "Bakuha", mitame = "KayakuTaru" },
+		}
+		for _, stage in { { list = mihon } } do
 			for _, teigi in stage.list do
 				mitame[teigi.id] = teigi.mitame
 				expect(OkimonoMitame.get(teigi.mitame) ~= nil).toBe(true)

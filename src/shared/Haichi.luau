@@ -899,7 +899,8 @@ definitions.Iga3 = {
 		{ id = "TekiSawa", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HigashiSawa" },
 		{ id = "TekiNishi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NishiKuruwa" },
 		{ id = "TekiOte", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "OteKuruwa" },
-		-- おえん（#270）。大手曲輪の奥で守る。生きている間は敵の罠（Wana.luau）を掛け直す。再起しない（倒せば掛け直しが止まる）
+		-- おえん（#270）。大手曲輪の奥で守る。再起しない。前は、生きている間に敵の罠（Wana.luau）を掛け直した（#342 で罠と
+		-- 一緒に外した）
 		{
 			id = "TekiOen",
 			gun = "Tekigun",
@@ -1078,20 +1079,9 @@ definitions.Iga3 = {
 			{ kyotenA = "Ninomaru", kyotenB = "Honmaru", keiyuten = {} },
 		},
 		rakusekiChiten = {},
-		-- 東の沢の油（#248）。宇迦が沢に出た後、この中に相手が DaikakeiAite（HikeiHandan 節）以上いると、敵軍の秘計の判断が
-		-- 大火計を使う。沢の拠点と、本陣から沢へ上る道の終わり（z 270 まで）を覆う。地面の枠（HikeiMejirushiController）は
-		-- 開始から見えている
-		daikakeiChiiki = {
-			{ id = "D1", x = 305, z = 215, sizeX = 100, sizeZ = 110 },
-			-- 火の堀（#270 の敵の罠。Wana.luau）。大手門（z 65）の前で、衝車（z 125）と前線の陣（z 225〜315）にはかからない
-			{ id = "D2", x = 0, z = 92, sizeX = 60, sizeZ = 30 },
-			-- 油の沢（#275）。本陣から東の沢へ向かう道（(0,425) → (305,300)）の上。沢の拠点の範囲の外
-			{ id = "D3", x = 229, z = 331, sizeX = 40, sizeZ = 40 },
-			-- 落石（#275）。本陣から西の竹林へ向かう斜面の道（(0,425) → (-260,290)）の上
-			{ id = "D4", x = -130, z = 357, sizeX = 40, sizeZ = 40 },
-			-- 爆破罠（#275）。二の丸門（z -155）の下の、大手曲輪の側。井楼（z -100）と二丸番の出る所（z -125）にはかからない
-			{ id = "D5", x = 0, z = -140, sizeX = 40, sizeZ = 20 },
-		},
+		-- 大火計地域は無い（#342。前は、東の沢の油 D1（#248。宇迦の大火計）と、敵の罠の地域 D2〜D5（#270・#275。火の堀・油の沢・
+		-- 落石・爆破罠）の 5 つ。罠を窮地 #339 に置き換えて外した）
+		daikakeiChiiki = {},
 		mon = {
 			-- 三の丸の南の線に 3 つ並べる（1 枚の壁に口が 3 つ）。3 段の攻城兵器が働くと、その兵器の門が開く（#244。Heiki.luau）
 			{
@@ -1147,12 +1137,8 @@ definitions.Iga3 = {
 			},
 		},
 	},
-	-- 2 段の奇襲の将の秘計（#248）。宇迦の大火計は敵軍の秘計の判断（HikeiHandan.luau）が、沢の大火計地域に相手が入った時に使う
-	-- （1 戦 1 回。秘計の入口の決まり）。於兎の伏兵の秘計は、窮地（#339。Kyuchi.luau の行 OtoFukuhei）に置き換えて外した
-	-- （持たせたままだと、敵軍の秘計の判断が竹林の中心で使い、伏兵が二重に出る）
-	mochikomi = {
-		KariUka = { "Daikakei" },
-	},
+	-- 秘計の持ち込みは無い（#342）。2 段の奇襲の将の秘計（#248。於兎の伏兵・宇迦の大火計）は、窮地（#339。Kyuchi.luau の行
+	-- OtoFukuhei・UkaFukuhei）に置き換えて外した（持たせたままだと、敵軍の秘計の判断が拠点の中心で使い、伏兵が二重に出る）
 }
 
 -- 伊賀1・敗北確認（#134）。伊賀第1ステージの仮版と同じ区画の目印を使うので、拠点とつながりは仮版の表をそのまま引く

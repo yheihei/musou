@@ -177,8 +177,8 @@ test(
 	"同じ構成からは同じ部品が組め、数は上限の内。まとまりの中で名前が重ならず、床に埋まらず、区画の中に収まる",
 	function()
 		expect(Iga3Shiro.buhinOf(kosei)).toEqual(list)
-		expect(Iga3Shiro.VERSION).toBe("2026-12-05.3")
-		expect(#list).toBe(1299)
+		expect(Iga3Shiro.VERSION).toBe("2026-12-05.4")
+		expect(#list).toBe(1358)
 		expect(#list <= Iga3Shiro.BUHIN_MAX).toBe(true)
 		expect(Iga3Shiro.BUHIN_MAX).toBe(2000)
 		-- 構成は書き換えない（小物を置かない四角に、組む間だけ足す分がある）
@@ -214,8 +214,8 @@ test(
 	function()
 		local naiyo = Iga3Shiro.kazuOf(list)
 		expect(naiyo.buhin).toBe(#list)
-		-- 石灯籠は、投石機を搦手門へ向かう道の上へ動かして 1 つ減った（#311。前は 29）
-		expect({ naiyo.akari, naiyo.honoo, naiyo.kemuri }).toEqual({ 28, 15, 0 })
+		-- 古い罠と大火計地域を外して、大手門と二の丸門の南の篝火 4・道沿いの篝火 2・石灯籠 2 が増えた（#342。前は 28 と 15）
+		expect({ naiyo.akari, naiyo.honoo, naiyo.kemuri }).toEqual({ 36, 21, 0 })
 		-- 上限は伊賀2 の表と同じ値（#283）
 		-- 伊賀2 の上限は、抜け道の門の両脇の篝火の 2 つ分だけ上がった（#334。前は 64 と 49）。伊賀3 の割り当てと並びは変えていない
 		expect({ Iga3Shiro.AKARI_MAX, Iga3Shiro.HONOO_MAX }).toEqual({ 66, 51 })
@@ -231,7 +231,7 @@ test(
 			Yaguramon = 260,
 			Sumiyagura = 162,
 			Tenshu = 87,
-			Komono = 303,
+			Komono = 362,
 			Ki = 160,
 			Hori = 20,
 		})
@@ -257,9 +257,9 @@ test(
 		expect(#groupNames("Matsu") <= Iga3Shiro.MATSU_MAX).toBe(true)
 		expect({ #groupNames("MonAkari"), #groupNames("Kagaribi"), #groupNames("Toro"), #groupNames("Nobori") }).toEqual({
 			5,
-			9,
-			13,
-			22,
+			11,
+			15,
+			25,
 		})
 		-- 家・物見櫓・木戸・拠点の中の物は無い
 		for _, prefix in
@@ -432,7 +432,7 @@ test(
 )
 
 test(
-	"サーバーが出撃のたびに置く物（出撃地点・攻城兵器・罠の置物・大火計地域・部隊の出る場所）に、平たい物のほかの部品がかからない",
+	"サーバーが出撃のたびに置く物（出撃地点・攻城兵器・部隊の出る場所。罠の置物と大火計地域は #342 で外して無い）に、平たい物のほかの部品がかからない",
 	function()
 		-- { 名前, x, z, 半分の幅 }
 		local mono: { { any } } = {}
@@ -452,8 +452,11 @@ test(
 		for _, item in mejirushi.daikakeiChiiki do
 			chiiki[item.id] = item
 		end
-		local wana = Wana.get(STAGE) :: Wana.StageTeigi
-		for _, teigi in wana.list do
+		-- 罠の表に行があれば、その置物も見る（伊賀3 は行が無い。#342）
+		local wana = Wana.get(STAGE)
+		expect(wana).toBe(nil)
+		expect(next(chiiki)).toBe(nil)
+		for _, teigi in if wana then wana.list else {} do
 			local c = chiiki[teigi.chiiki]
 			table.insert(mono, { `罠の置物 {teigi.id}`, c.x + teigi.okimono.x, c.z + teigi.okimono.z, 4 })
 		end
@@ -464,7 +467,7 @@ test(
 				table.insert(mono, { `部隊 {butai.id} の出る場所`, kyoten.x + zure.x, kyoten.z + zure.z, 4 })
 			end
 		end
-		expect(#mono >= 4 + 4 + 4 + 4).toBe(true)
+		expect(#mono).toBe(4 + 4 + 5)
 		for _, buhin in list do
 			if hiratai(buhin) then
 				continue
@@ -685,7 +688,7 @@ test(
 )
 
 test(
-	"堀は外の門の線の南（z 78〜104）に、三の丸の幅で東西に 1 本。平たい水の板に低い岸の石を回し、門へ入る 3 本の道・足場・大火計地域の所は切れて土橋になる（#283）",
+	"堀は外の門の線の南（z 78〜104）に、三の丸の幅で東西に 1 本。平たい水の板に低い岸の石を回し、門へ入る 3 本の道の所は切れて土橋になる（#283。大手門の前は、火の堀の地域と罠の置物の足場を外して、道の幅だけの切れ目になった。#342）",
 	function()
 		local soto = Mon.senOf(mejirushi.mon :: { Haichi.MonIchi })[3]
 		local z0 = soto.z + Iga3Shiro.HORI_TEMAE
@@ -717,7 +720,7 @@ test(
 		table.sort(mizu, function(a, b)
 			return a[1] < b[1]
 		end)
-		expect(mizu).toEqual({ { -307.8, -272.2 }, { -211.8, -33.2 }, { 60.2, 231.8 }, { 297.2, 307.8 } })
+		expect(mizu).toEqual({ { -307.8, -272.2 }, { -211.8, -28.2 }, { 28.2, 231.8 }, { 297.2, 307.8 } })
 		expect(ishi).toBe(4 * #mizu)
 		-- 門の口の前（口の幅）は空いている
 		for _, mon in soto.mon do
@@ -729,17 +732,18 @@ test(
 )
 
 test(
-	"郭の壁・堀・松・天守・隅櫓は、水平の箱のどこも道の障壁の通れる範囲（拠点・道・兵器と罠の置物の足場）の外で、柵と岩壁の厚みにもかからない（食い込み 0。#283）",
+	"郭の壁・堀・松・天守・隅櫓は、水平の箱のどこも道の障壁の通れる範囲（拠点・道・足場）の外で、柵と岩壁の厚みにもかからない（食い込み 0。#283）",
 	function()
 		expect(hani.mondai).toEqual({})
-		-- 足場と通路（兵器・罠の置物・ずれて出る将・出撃地点）も範囲に入っている
-		local ashiba = 0
+		-- 足場と通路（拠点と道の外に置く物へ寄る四角）も範囲に入っている。今は出撃地点の足場だけ（兵器とずれて出る将は
+		-- 拠点か道の中。罠の置物 4 つの足場は #342 で外した。前は 8 以上）
+		local ashiba: { string } = {}
 		for _, shikaku in hani.shikaku do
 			if shikaku.kind == "Ashiba" or shikaku.kind == "Tsuro" then
-				ashiba += 1
+				table.insert(ashiba, shikaku.id)
 			end
 		end
-		expect(ashiba >= 8).toBe(true)
+		expect(ashiba).toEqual({ "Ashiba:Shutsugeki" })
 		local atsusa = Config.MichiShoheki.Atsusa
 		local kazu: { [string]: number } = {}
 		for _, buhin in list do
@@ -831,9 +835,9 @@ test(
 				end
 			end
 		end
-		expect(kazu).toBe(303)
-		-- 門の扉の両脇の篝火は、攻め寄せる側（南）の、口の幅の内。大手門と二の丸門の南は大火計地域（火の堀・爆破罠）なので
-		-- 置かず、北の石灯籠だけ。本丸門の北は本丸の範囲なので、南の篝火だけ
+		expect(kazu).toBe(362)
+		-- 門の扉の両脇の篝火は、攻め寄せる側（南）の、口の幅の内。5 つの門とも 2 つ（前は、大手門と二の丸門の南が大火計地域
+		-- （火の堀・爆破罠）で置けなかった。#342）。本丸門の北は本丸の範囲なので、南の篝火だけ
 		local hi: { [string]: number } = {}
 		for _, mon in mejirushi.mon :: { Haichi.MonIchi } do
 			hi[mon.id] = 0
@@ -845,7 +849,7 @@ test(
 				end
 			end
 		end
-		expect(hi).toEqual({ KarameteMon = 2, OteMon = 0, SuiMon = 2, NinomaruMon = 0, HonmaruMon = 2 })
+		expect(hi).toEqual({ KarameteMon = 2, OteMon = 2, SuiMon = 2, NinomaruMon = 2, HonmaruMon = 2 })
 	end
 )
 
@@ -1292,8 +1296,8 @@ test(
 		end
 		-- 俯角・櫓の四角（x0, x1, y0, y1）・見えるいちばん低い高さ・画の上の端で切れる高さ
 		expect(kiroku).toEqual({
-			{ 13, 195, 329, -7, 149, 32.6, 42.1 },
-			{ 15, 185, 325, -35, 127, 32.1, 39.1 },
+			{ 13, 195, 329, -7, 149, 31.1, 42.1 },
+			{ 15, 185, 325, -35, 127, 30.6, 39.1 },
 		})
 	end
 )

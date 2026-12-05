@@ -142,18 +142,27 @@ test("目印がプレースにあるステージ（伊賀1）には、範囲へ�
 end)
 
 test(
-	"伊賀3 の置物は、投石機・衝車・火矢台・井楼、罠の置物 4 つ、ずれて出る将を並べ、櫓は並べない。段の効果で秘計を使う場所は、於兎の伏兵を窮地に置き換えたので無い（#339）",
+	"伊賀3 の置物は、投石機・衝車・火矢台・井楼と、ずれて出る将を並べ、櫓は並べない。罠の置物は外したので無い（#342）。段の効果で秘計を使う場所は、於兎の伏兵を窮地に置き換えたので無い（#339）",
 	function()
 		local ids = {}
 		for _, basho in Okiba.listOf("Iga3") do
 			table.insert(ids, basho.id)
 		end
-		for _, id in { "Heiki:Tosekiki", "Heiki:Seiro", "Wana:Bakuha", "Wana:Rakuseki", "Deru:TekiBan1" } do
-			expect(table.find(ids, id) ~= nil).toBe(true)
-		end
+		expect(ids).toEqual({
+			"Heiki:Tosekiki",
+			"Heiki:Shosha",
+			"Heiki:Hiyadai",
+			"Heiki:Seiro",
+			"Deru:TekiBan1",
+			"Deru:TekiBan2",
+			"Deru:TekiBan3",
+			"Deru:TekiNise",
+			"Deru:TekiBan4",
+		})
 		for _, id in ids do
 			expect(string.find(id, "Yagura", 1, true)).toBe(nil)
 			expect(string.find(id, "Koka:", 1, true)).toBe(nil)
+			expect(string.find(id, "Wana:", 1, true)).toBe(nil)
 		end
 	end
 )
