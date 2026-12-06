@@ -64,6 +64,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Anten = require(ReplicatedStorage.Shared.Anten)
 local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
+local Bgm = require(ReplicatedStorage.Shared.Bgm)
 local Boshu = require(ReplicatedStorage.Shared.Boshu)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
@@ -706,7 +707,14 @@ function StageService.shutsugeki(
 	local kaishiSento = if startScene == nil
 		then KaishiKaiwa.sentoSceneOf(workspace:GetAttribute(KaishiKaiwa.KATA_ATTRIBUTE), startId, stage.id)
 		else nil
-	if #members == 0 or not transition("Shutsugeki") then
+	if #members == 0 then
+		return "NotLobby"
+	end
+	-- 出撃するステージを、フェーズを変える前にクライアントへ知らせる（戦闘の曲をステージのものにする。Bgm.battleOf）
+	local maeStage = workspace:GetAttribute(Bgm.STAGE_ATTRIBUTE)
+	workspace:SetAttribute(Bgm.STAGE_ATTRIBUTE, stage.id)
+	if not transition("Shutsugeki") then
+		workspace:SetAttribute(Bgm.STAGE_ATTRIBUTE, maeStage)
 		return "NotLobby"
 	end
 	local current: Session = {

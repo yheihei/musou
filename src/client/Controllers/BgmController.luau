@@ -4,7 +4,7 @@
 -- 曲は同じモジュールの登録表、音量とフェードの長さは Config.luau の Bgm 節にある。
 --
 -- - 場面ごとにループする Sound を1つずつ作り、SoundService の Bgm フォルダに置く
--- - 戦闘の場面だけはステージごとの曲（Bgm.battleOf。Sound の名前は Battle_<ステージ>）も作り、戦闘に入る前に PartyState の stage の曲へ替える
+-- - 戦闘の場面だけはステージごとの曲（Bgm.battleOf。Sound の名前は Battle_<ステージ>）も作り、戦闘に入る前に出撃したステージ（workspace の Attribute。無ければ PartyState の stage）の曲へ替える
 -- - 起動時に別スレッドで全部の曲を読み込み、読み込めなかった曲ごとに警告を出す
 -- - 場面が変わったら、前の曲を音量 0 まで下げて止め、次の曲を音量 0 から上げる。両方を同時に進める
 -- - 切り替えの途中でまた変わったら、それぞれの曲を今の音量から下げるか上げる
@@ -128,7 +128,8 @@ end
 
 local function refresh()
 	local state = PartyClient.get()
-	setBattleSound(if state then state.stage else nil)
+	local shutsugeki = workspace:GetAttribute(Bgm.STAGE_ATTRIBUTE)
+	setBattleSound(if type(shutsugeki) == "string" then shutsugeki elseif state then state.stage else nil)
 	local me = PartyClient.me()
 	-- PartyState が届く前とパーティーにいないときも、待機中の人と同じくロビーの曲にする
 	local waiting = me == nil or me.waiting
@@ -218,6 +219,7 @@ function BgmController.start()
 	KetchakuController.kaiwaStarted:Connect(refresh)
 	KetchakuController.kaiwaStopped:Connect(refresh)
 	workspace:GetAttributeChangedSignal(Ketchaku.KAIWA_BGM_ATTRIBUTE):Connect(refresh)
+	workspace:GetAttributeChangedSignal(Bgm.STAGE_ATTRIBUTE):Connect(refresh)
 	refresh()
 end
 

@@ -102,7 +102,11 @@ local battleByStage: { [string]: Definition } = {
 
 Bgm.battleByStage = battleByStage
 
--- stage（PartyState の stage）で流す戦闘の曲
+-- 出撃したステージの ID を置く workspace の Attribute。サーバーの StageService が、出撃のフェーズに変える前に書く
+-- （窓口の Shutsugeki でステージを渡したときは、PartyState の stage が出撃したステージと違うことがあるため）
+Bgm.STAGE_ATTRIBUTE = "ShutsugekiStage"
+
+-- stage（出撃したステージ。無ければ PartyState の stage）で流す戦闘の曲
 function Bgm.battleOf(stage: string?): Definition
 	return (if stage then battleByStage[stage] else nil) or definitions.Battle
 end
