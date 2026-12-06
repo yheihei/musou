@@ -238,6 +238,21 @@ test(
 		-- 自分（前に置いた Iga4）は数えない
 		kukakuOku(s, "Iga4", 0, -11500, 800, 1200):SetAttribute(Iga4Kukaku.MARK, "mae")
 		expect({ Iga4Kukaku.tonariOf(s.env, zu.chushin, zu.sizeX, zu.sizeZ) }).toEqual({ "Lobby", 10800 })
+		-- ほかの区画の地形（Terrain の塗った印ごとの範囲。#370）も数える。伊賀3 の地形（z -9472〜-6592）は南へ 1428
+		local Chikei = require("../../src/shared/Chikei")
+		s.env.chikeiHani = (
+			Chikei.haniListOf({
+				Iga1KeshikiChikei = "2026-11-07.1",
+				Iga3KeshikiChikei = "v",
+				Iga3KeshikiChikeiHani = "-960,960,-9472,-6592",
+			})
+		)
+		expect({ Iga4Kukaku.tonariOf(s.env, zu.chushin, zu.sizeX, zu.sizeZ) }).toEqual({ "Iga3KeshikiChikei", 1428 })
+		s.env.chikeiFumei = { "NazoChikei" }
+		expect(aru(Iga4Kukaku.run(s.env, "check", false), "STOP: terrain marks with unknown range: NazoChikei")).toBe(
+			true
+		)
+		s.env.chikeiHani, s.env.chikeiFumei = nil, nil
 		-- 近すぎる区画（南へ 600 の所に別の区画）があれば止める
 		kukakuOku(s, "Chikai", 0, -9800, 800, 1000)
 		local out = Iga4Kukaku.run(s.env, "place", false)

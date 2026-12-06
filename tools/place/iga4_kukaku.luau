@@ -47,7 +47,7 @@ local Enum = if roblox then roblox.Enum else Enum
 local Iga4Kukaku = {}
 
 Iga4Kukaku.PLACE_ID = 115094692564083
-Iga4Kukaku.VERSION = "2026-12-06.1"
+Iga4Kukaku.VERSION = "2026-12-06.2"
 Iga4Kukaku.STAGE = "Iga4"
 Iga4Kukaku.MARK = "Iga4Kukaku"
 Iga4Kukaku.HOKAN = "Iga4KukakuHokan"
@@ -56,6 +56,8 @@ Iga4Kukaku.KARI_MARK = "KariKukaku"
 -- ほかの区画（範囲の目印）・ロビーとの間の下限（スタッド。ADR 0006「区画どうしとロビーは StreamingTargetRadius 以上離す」。
 -- 既定の 1024）
 Iga4Kukaku.HANARE_MIN = 1024
+-- この区画の地形の塗った印（Terrain の Attribute。まだ描いていない）。ほかの区画・ロビーとの離れを測るときに数えない
+Iga4Kukaku.CHIKEI_MARK = "Iga4KeshikiChikei"
 
 -- 地図（docs/map/iga-4.md の「縮尺と区画」「拠点（12）」「門（5）」「要石」の表）の写し。区画の中心はワールド、拠点・門・要石は
 -- 区画の中心からのスタッド（x は東、z は南が +）。配置の構成（Haichi.luau の Iga4 の shikenMejirushi）・兵器の表（Heiki.luau の
@@ -113,6 +115,10 @@ export type Env = {
 	addTag: (instance: any, tag: string) -> (),
 	now: () -> string,
 	hook: ((name: string) -> ())?,
+	-- 地形の塗った印ごとの範囲（ワールドの x・z。Shared.Chikei.haniListOf で Terrain の Attribute から読む）と、範囲の
+	-- 分からない印の名前。省くと地形は見ない
+	chikeiHani: { { name: string, x0: number, x1: number, z0: number, z1: number } }?,
+	chikeiFumei: { string }?,
 }
 
 local function rgb(color: { number }): any
@@ -233,8 +239,9 @@ function Iga4Kukaku.hamidashiOf(atsusa: number): { string }
 end
 
 -- ほかの区画（Workspace.Stages の下の、範囲の目印 Mejirushi.Bounds を持つフォルダ）とロビー（Workspace.Lobby の部品を
--- 包む箱）のうち、置く区画（中心 chushin、大きさ sizeX × sizeZ）にいちばん近いものの名前と、縁どうしの間（東西か南北の
--- 離れている方。重なっていれば負）。比べる物が無ければ nil。地形（Terrain）は見ない
+-- 包む箱）と、ほかの区画の地形（Terrain の塗った印ごとの範囲 env.chikeiHani。この区画の印 CHIKEI_MARK は数えない）の
+-- うち、置く区画（中心 chushin、大きさ sizeX × sizeZ）にいちばん近いものの名前と、縁どうしの間（東西か南北の離れている
+-- 方。重なっていれば負）。比べる物が無ければ nil
 function Iga4Kukaku.tonariOf(
 	env: Env,
 	chushin: { x: number, z: number },
@@ -265,6 +272,12 @@ function Iga4Kukaku.tonariOf(
 	end
 	if maxX >= minX then
 		table.insert(hako, { names.LOBBY, (minX + maxX) / 2, (minZ + maxZ) / 2, (maxX - minX) / 2, (maxZ - minZ) / 2 })
+	end
+	for _, item in env.chikeiHani or {} do
+		if item.name ~= Iga4Kukaku.CHIKEI_MARK then
+			local hanX, hanZ = (item.x1 - item.x0) / 2, (item.z1 - item.z0) / 2
+			table.insert(hako, { item.name, item.x0 + hanX, item.z0 + hanZ, hanX, hanZ })
+		end
 	end
 	local chikai: string? = nil
 	local aida = math.huge
@@ -470,7 +483,10 @@ function Iga4Kukaku.run(env: Env, mode: string, tameshi: boolean): string
 	if #hamidashi > 0 then
 		return stop(`outside the kukaku: {table.concat(hamidashi, ", ")}`)
 	end
-	-- ほかの区画・ロビーから離れているか（重ねない）
+	-- ほかの区画・ロビー・ほかの区画の地形から離れているか（重ねない）
+	if env.chikeiFumei and #env.chikeiFumei > 0 then
+		return stop(`terrain marks with unknown range: {table.concat(env.chikeiFumei, ", ")}`)
+	end
 	local chikai, aida = Iga4Kukaku.tonariOf(env, mejirushi.kariKukaku, mejirushi.kukakuSizeX, mejirushi.kukakuSizeZ)
 	if chikai and aida < Iga4Kukaku.HANARE_MIN then
 		return stop(`{chikai} is {aida} away (need {Iga4Kukaku.HANARE_MIN} or more)`)
@@ -575,6 +591,12 @@ function Iga4Kukaku.studioEnv(): Env
 	local heiki = yomu("Heiki")
 	local config = yomu("Config")
 	local mejirushi = yomu("Mejirushi")
+	-- 地形の塗った印ごとの範囲（共通の部品 Shared.Chikei。#370）
+	local chikei = yomu("Chikei")
+	local chikeiHani, chikeiFumei = nil, nil
+	if chikei then
+		chikeiHani, chikeiFumei = chikei.haniListOf(workspace.Terrain:GetAttributes())
+	end
 	return {
 		placeId = game.PlaceId,
 		isRunning = RunService:IsRunning(),
@@ -585,6 +607,8 @@ function Iga4Kukaku.studioEnv(): Env
 		heiki = if heiki then heiki.listOf(Iga4Kukaku.STAGE) else nil,
 		mon = if config then config.Mon else nil,
 		mejirushi = mejirushi,
+		chikeiHani = chikeiHani,
+		chikeiFumei = chikeiFumei,
 		addTag = function(instance: any, tag: string)
 			CollectionService:AddTag(instance, tag)
 		end,

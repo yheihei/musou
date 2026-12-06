@@ -67,13 +67,18 @@ local ColorSequenceKeypoint = if roblox then roblox.ColorSequenceKeypoint else C
 local Iga3Kukaku = {}
 
 Iga3Kukaku.PLACE_ID = 115094692564083
-Iga3Kukaku.VERSION = "2026-12-06.3"
+Iga3Kukaku.VERSION = "2026-12-06.4"
 Iga3Kukaku.STAGE = "Iga3"
 Iga3Kukaku.MARK = "Iga3Kukaku"
 Iga3Kukaku.HOKAN = "Iga3KukakuHokan"
 -- ほかの区画（範囲の目印）・ロビーとの間の下限（スタッド。ADR 0006「区画どうしとロビーは StreamingTargetRadius 以上離す」。
 -- 既定の 1024）
 Iga3Kukaku.HANARE_MIN = 1024
+-- この区画の地形の塗った印（Terrain の Attribute。地形と林の道具 iga3_keshiki.luau・src/shared/Iga3Chikei.luau の MARK）。
+-- ほかの区画・ロビーとの離れを測るときに、自分の地形は数えない
+Iga3Kukaku.CHIKEI_MARK = "Iga3KeshikiChikei"
+-- 置き直すとき、前の区画から新しい区画へ引き継ぐ子（地形と林の道具が置いた林。この道具は組まない）
+Iga3Kukaku.HIKITSUGU = { "Keshiki" }
 -- 遠景の読み込み方（頭の「Enkei」）と、省いた時の値
 Iga3Kukaku.ENKEI_STREAMING = { Persistent = true, LevelOfDetail = true, Atomic = true } :: { [string]: boolean }
 Iga3Kukaku.ENKEI_KITEI = "Persistent"
@@ -132,6 +137,10 @@ export type Env = {
 	addTag: (instance: any, tag: string) -> (),
 	now: () -> string,
 	hook: ((name: string) -> ())?,
+	-- 地形の塗った印ごとの範囲（ワールドの x・z。Shared.Chikei.haniListOf で Terrain の Attribute から読む）と、範囲の
+	-- 分からない印の名前。省くと地形は見ない
+	chikeiHani: { { name: string, x0: number, x1: number, z0: number, z1: number } }?,
+	chikeiFumei: { string }?,
 }
 
 local function rgb(color: { number }): any
@@ -217,9 +226,9 @@ function Iga3Kukaku.awaseOf(haichi: any): { string }
 end
 
 -- ほかの区画（Workspace.Stages の下の、範囲の目印 Mejirushi.Bounds を持つフォルダ）とロビー（Workspace.Lobby の部品を
--- 包む箱）のうち、置く区画（中心 chushin、大きさ sizeX × sizeZ）にいちばん近いものの名前と、縁どうしの間（東西か南北の
--- 離れている方。重なっていれば負）。比べる物が無ければ nil。地形（Terrain）は見ない（伊賀1 の地形は中心 (3000, 0) の
--- まわり x 1976〜4024・z -1472〜1216。tools/place/iga1_keshiki.luau の CHIKEI）
+-- 包む箱）と、ほかの区画の地形（Terrain の塗った印ごとの範囲 env.chikeiHani。この区画の印 CHIKEI_MARK は数えない）の
+-- うち、置く区画（中心 chushin、大きさ sizeX × sizeZ）にいちばん近いものの名前と、縁どうしの間（東西か南北の離れている
+-- 方。重なっていれば負）。比べる物が無ければ nil
 function Iga3Kukaku.tonariOf(
 	env: Env,
 	chushin: { x: number, z: number },
@@ -250,6 +259,12 @@ function Iga3Kukaku.tonariOf(
 	end
 	if maxX >= minX then
 		table.insert(hako, { names.LOBBY, (minX + maxX) / 2, (minZ + maxZ) / 2, (maxX - minX) / 2, (maxZ - minZ) / 2 })
+	end
+	for _, item in env.chikeiHani or {} do
+		if item.name ~= Iga3Kukaku.CHIKEI_MARK then
+			local hanX, hanZ = (item.x1 - item.x0) / 2, (item.z1 - item.z0) / 2
+			table.insert(hako, { item.name, item.x0 + hanX, item.z0 + hanZ, hanX, hanZ })
+		end
 	end
 	local chikai: string? = nil
 	local aida = math.huge
@@ -513,7 +528,10 @@ function Iga3Kukaku.run(env: Env, mode: string, enkeiStreaming: string?): string
 	if #chigai > 0 then
 		return stop(`拠点・門の座標が docs/map/iga-3.md と合わない: {table.concat(chigai, "、")}`)
 	end
-	-- ほかの区画・ロビーから離れているか（重ねない。伊賀1・伊賀2・ロビーの物には触れない）
+	-- ほかの区画・ロビー・ほかの区画の地形から離れているか（重ねない。伊賀1・伊賀2・ロビーの物には触れない）
+	if env.chikeiFumei and #env.chikeiFumei > 0 then
+		return stop(`範囲の分からない地形の印がある（{table.concat(env.chikeiFumei, "、")}）`)
+	end
 	local chikai, aida = Iga3Kukaku.tonariOf(env, mejirushi.kariKukaku, mejirushi.kukakuSizeX, mejirushi.kukakuSizeZ)
 	if chikai and aida < Iga3Kukaku.HANARE_MIN then
 		return stop(`{chikai} との間が {aida}（{Iga3Kukaku.HANARE_MIN} 以上離す）`)
@@ -571,7 +589,18 @@ function Iga3Kukaku.run(env: Env, mode: string, enkeiStreaming: string?): string
 	local hokan: any = nil
 	local hokanCreated = false
 	local backup: any = nil
+	local hikitsuida: { any } = {}
 	local ok, err = pcall(function()
+		-- 前の区画の林（地形と林の道具が置いた Keshiki）は、新しい区画へ移す
+		if old then
+			for _, name in Iga3Kukaku.HIKITSUGU do
+				local child = old:FindFirstChild(name)
+				if child and not kukaku:FindFirstChild(name) then
+					child.Parent = kukaku
+					table.insert(hikitsuida, child)
+				end
+			end
+		end
 		if old then
 			hokan, hokanCreated = hokanOf(env)
 			local moved = Instance.new("Folder")
@@ -590,6 +619,9 @@ function Iga3Kukaku.run(env: Env, mode: string, enkeiStreaming: string?): string
 	end)
 	if not ok then
 		kukaku.Parent = nil
+		for _, child in hikitsuida do
+			child.Parent = old
+		end
 		kukaku:Destroy()
 		if old then
 			old.Parent = stages
@@ -605,6 +637,9 @@ function Iga3Kukaku.run(env: Env, mode: string, enkeiStreaming: string?): string
 	table.insert(lines, `置いた（Workspace.{names.STAGES}.{Iga3Kukaku.STAGE}）`)
 	if old then
 		table.insert(lines, `前の区画は ServerStorage.{Iga3Kukaku.HOKAN}.{stamp} へ移した`)
+	end
+	for _, child in hikitsuida do
+		table.insert(lines, `前の区画の {child.Name} は新しい区画へ移した`)
 	end
 	return table.concat(lines, "\n")
 end
@@ -628,6 +663,12 @@ function Iga3Kukaku.studioEnv(): Env
 	local haichi = yomu("Haichi")
 	local config = yomu("Config")
 	local mejirushi = yomu("Mejirushi")
+	-- 地形の塗った印ごとの範囲（共通の部品 Shared.Chikei。#370）
+	local chikei = yomu("Chikei")
+	local chikeiHani, chikeiFumei = nil, nil
+	if chikei then
+		chikeiHani, chikeiFumei = chikei.haniListOf(workspace.Terrain:GetAttributes())
+	end
 	return {
 		placeId = game.PlaceId,
 		isRunning = RunService:IsRunning(),
@@ -636,6 +677,8 @@ function Iga3Kukaku.studioEnv(): Env
 		shiro = yomu("Iga3Shiro"),
 		kumitate = yomu("Iga2ShinShiroKumitate"),
 		enkei = yomu("Iga3Enkei"),
+		chikeiHani = chikeiHani,
+		chikeiFumei = chikeiFumei,
 		haichi = if haichi then haichi.get(Iga3Kukaku.STAGE) else nil,
 		mon = if config then config.Mon else nil,
 		mejirushi = mejirushi,

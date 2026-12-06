@@ -433,6 +433,70 @@ test("置き換えの途中で失敗したら、前の区画を元の場所へ�
 end)
 
 test(
+	"ほかの区画の地形（Terrain の塗った印ごとの範囲。#370）からも 1024 以上離す。自分の地形の印は数えない。範囲の分からない印があれば止める",
+	function()
+		local Chikei = require("../../src/shared/Chikei")
+		local s = honmono()
+		local zu = Iga3Kukaku.ZU
+		s.stages:FindFirstChild("Iga2Shin"):Destroy()
+		s.stages:FindFirstChild("Test"):Destroy()
+		-- 伊賀1 の印（範囲の Attribute なし。共通の部品の表で x 1976〜4024・z -1472〜1216）は、区画の南の縁から 6028。
+		-- 自分の地形（伊賀3 の印。区画を囲む）は数えない
+		s.env.chikeiHani = (
+			Chikei.haniListOf({
+				Iga1KeshikiChikei = "2026-11-07.1",
+				Iga3KeshikiChikei = "v",
+				Iga3KeshikiChikeiHani = "-960,960,-9472,-6592",
+			})
+		)
+		expect(Iga3Kukaku.CHIKEI_MARK).toBe("Iga3KeshikiChikei")
+		expect({ Iga3Kukaku.tonariOf(s.env, zu.chushin, zu.sizeX, zu.sizeZ) }).toEqual({ "Iga1KeshikiChikei", 6028 })
+		-- ほかの区画の地形が北へ 700 なら止める
+		table.insert(s.env.chikeiHani :: any, { name = "SonotaChikei", x0 = -500, x1 = 500, z0 = -9900, z1 = -9200 })
+		expect(aru(Iga3Kukaku.run(s.env, "check"), "止めた: SonotaChikei との間が 700（1024 以上離す）")).toBe(
+			true
+		)
+		s.env.chikeiHani = nil
+		s.env.chikeiFumei = { "NazoChikei" }
+		expect(
+			aru(
+				Iga3Kukaku.run(s.env, "check"),
+				"止めた: 範囲の分からない地形の印がある（NazoChikei）"
+			)
+		).toBe(true)
+		expect(s.stages:FindFirstChild("Iga3")).toBe(nil)
+	end
+)
+
+test(
+	"置き直しは、前の区画の林（地形と林の道具が置いた Keshiki）を新しい区画へ移す。置き換えで失敗したら前の区画へ戻す",
+	function()
+		expect(Iga3Kukaku.HIKITSUGU).toEqual({ "Keshiki" })
+		local s = sekai()
+		Iga3Kukaku.run(s.env, "place")
+		local first = s.stages:FindFirstChild("Iga3") :: any
+		local keshiki = Instance.new("Folder")
+		keshiki.Name = "Keshiki"
+		keshiki.Parent = first
+		s.env.hook = function(name: string)
+			if name == "afterParent" then
+				error("わざと失敗", 0)
+			end
+		end
+		expect(aru(Iga3Kukaku.run(s.env, "place"), "置き換えで失敗したので元へ戻した")).toBe(true)
+		expect(s.stages:FindFirstChild("Iga3")).toBe(first)
+		expect(keshiki.Parent).toBe(first)
+		s.env.hook = nil
+		local again = Iga3Kukaku.run(s.env, "place")
+		expect(aru(again, "前の区画の Keshiki は新しい区画へ移した")).toBe(true)
+		local second = s.stages:FindFirstChild("Iga3")
+		expect(second ~= first).toBe(true)
+		expect(keshiki.Parent).toBe(second)
+		expect(first:FindFirstChild("Keshiki")).toBe(nil)
+	end
+)
+
+test(
 	"伊賀2 の区画の道具と名前がぶつからない（区画・印・控えのフォルダが別。同じプレースで両方を流せる）",
 	function()
 		local Iga2ShinKukaku = require("./iga2shin_kukaku")
