@@ -7,7 +7,8 @@
 --   表の姿で書き直す（Transform は複製されないので、全員の画面でここが書く）
 -- - 待機と走りは体の水平の速さで選び（Kemono.idoOf）、IdoFade 秒で重ねて移る。走りは体の速さに合わせた速さで流す
 -- - 攻撃と被弾の反応の動きは、体の Attribute（Kemono.MEI・AT・UTSU。サーバーが書く）から、サーバーの時刻で秒を出して重ねる。
---   決めの姿の後に体が歩き出した攻撃は De 秒で戻し、Attribute が消えたら Modori 秒で戻す
+--   決めの姿の後に体が歩き出した攻撃は De 秒で戻し、Attribute が消えたら Modori 秒で戻す。次の動きが来たら、前の動きの姿を
+--   止めたまま Iri 秒で抜き、新しい動きを Iri 秒で入れる（続けて受けた怯み・攻撃から怯み・飛んでから倒れるで、立った姿へ戻らない）
 -- - 書く間隔はカメラからの距離で落とす（Config.luau の Kemono 節の Kankaku）。出入りした体は最初のコマで必ず書く
 -- - 尻尾振り（Shippo）の furi の間は、尻尾の根元と先の骨（Kemono 節の Honoo）の間に炎の帯（Trail）を引く（自分の画面にだけ作る）。
 --   骨の Attachment は Transform を書いた後の位置で動かないので、Terrain に置いた Attachment を骨の TransformedWorldCFrame へ
@@ -72,6 +73,8 @@ type Entry = {
 	fade: number,
 	stillSince: number?,
 	dosa: Dosa?,
+	-- 次の動きが来たので抜いている前の動き（クリップの秒は止めたまま）
+	deru: Dosa?,
 	honoo: Honoo?,
 	honooTry: boolean,
 }
@@ -221,6 +224,13 @@ end
 
 -- 攻撃か反応の動きを、体の Attribute から決め直して秒を進める
 local function dosaWoSusumeru(entry: Entry, dt: number, serverNow: number, speed: number)
+	local deru = entry.deru
+	if deru then
+		deru.omomi -= dt * (deru.modori or 0)
+		if deru.omomi <= 0 or deru.modori == nil then
+			entry.deru = nil
+		end
+	end
 	local model = entry.model
 	local mei = model:GetAttribute(Kemono.MEI)
 	local at = model:GetAttribute(Kemono.AT)
@@ -229,6 +239,12 @@ local function dosaWoSusumeru(entry: Entry, dt: number, serverNow: number, speed
 	local dosa = entry.dosa
 	if clip and type(mei) == "string" and type(at) == "number" then
 		if not dosa or dosa.at ~= at or dosa.mei ~= mei or dosa.modori then
+			-- 前の動きは姿を止めたまま Iri 秒で抜く（新しい動きは Iri 秒で入る）
+			if dosa and dosa.omomi > 0 then
+				local nuku = dosa.omomi / math.max(Config.Kemono.Iri, 0.01)
+				dosa.modori = math.max(dosa.modori or 0, nuku)
+				entry.deru = dosa
+			end
 			dosa = { clip = clip, mei = mei, at = at, t = 0, clipT = 0, omomi = 0, aruki = nil, modori = nil }
 			entry.dosa = dosa
 			kazoeru(`{entry.id}_{mei}`)
@@ -310,6 +326,11 @@ local function step(entry: Entry, dt: number, serverNow: number)
 		local f = math.clamp(entry.fade, 0, 1)
 		Kemono.mazeru(hyo, maeAtai, idoAtai, f * f * (3 - 2 * f), idoAtai)
 	end
+	local deru = entry.deru
+	if deru and deru.omomi > 0 then
+		Kemono.yomu(hyo, deru.clip, deru.clipT, dosaAtai)
+		Kemono.mazeru(hyo, idoAtai, dosaAtai, math.clamp(deru.omomi, 0, 1), idoAtai)
+	end
 	local dosa = entry.dosa
 	if dosa and dosa.omomi > 0 then
 		Kemono.yomu(hyo, dosa.clip, dosa.clipT, dosaAtai)
@@ -389,6 +410,7 @@ local function oboeru(child: Instance)
 		fade = 1,
 		stillSince = nil,
 		dosa = nil,
+		deru = nil,
 		honoo = nil,
 		honooTry = false,
 	}
