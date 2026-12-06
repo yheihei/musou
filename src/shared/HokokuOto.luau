@@ -179,11 +179,17 @@ function HokokuOto.shikiOf(kind: string, gun: string, playerGun: string): Hokoku
 	return { kei = kei, kanki = if kei == "Ryoho" then "Ryoho" else nil }
 end
 
--- 上忍の軍団の知らせ（種類 kind、上忍の軍 gun と表示名 name）の報告。敵将の撃破を伝える札（GEKIHA_FUDA）は、プレイヤーに
--- とっての良報（敵将）なら撃破の音をいかなるときも鳴らす。良報には歓声の場面（敵将の撃破は Uchitori、ほかは Ryoho）を添える
+-- 上忍の軍団の知らせ（種類 kind、上忍の軍 gun）が、軍 playerGun のプレイヤーにとって敵将の撃破を伝える札（GEKIHA_FUDA の
+-- 種類で、プレイヤーにとっての良報）か。足元の帯は、この札を捨てない（ObiJun.gundanShuruiOf の gekiha。#382）
+function HokokuOto.gekihaFudaKa(kind: string, gun: string, playerGun: string): boolean
+	return HokokuOto.GEKIHA_FUDA[kind] == true and HokokuOto.keiOfGundan(kind, gun, playerGun) == "Ryoho"
+end
+
+-- 上忍の軍団の知らせ（種類 kind、上忍の軍 gun と表示名 name）の報告。敵将の撃破を伝える札（gekihaFudaKa）は、撃破の音を
+-- いかなるときも鳴らす。良報には歓声の場面（敵将の撃破は Uchitori、ほかは Ryoho）を添える
 function HokokuOto.gundanOf(kind: string, gun: string, name: string, playerGun: string): Hokoku
 	local kei = HokokuOto.keiOfGundan(kind, gun, playerGun)
-	local uchitori = if HokokuOto.GEKIHA_FUDA[kind] and kei == "Ryoho" then `{gun}/{name}` else nil
+	local uchitori = if HokokuOto.gekihaFudaKa(kind, gun, playerGun) then `{gun}/{name}` else nil
 	local kanki: Kanki.Bamen? = nil
 	if uchitori then
 		kanki = "Uchitori"

@@ -10,7 +10,9 @@
 -- 2026-10-23 20:10。何を鳴らすかは HokokuOto.hyojiOf。撃破したプレイヤーの台詞はサーバーの UchitoriService が戦闘中の台詞で出す）
 -- 知らせの音は、どの知らせも、札に持たせて札が初めて画面に見えたコマで鳴らす（#381。本人 2026-12-06「情報表示時に音が
 -- なるように」。showPanel の oto → naibu.otoWoNarasu → HokokuOtoKanri.hyoji）。届いた時には鳴らさず、出さなかった札
--- （帯の待ちで捨てた・ゆずった・押し出された・戦闘の外）は鳴らさない。出している札にまとめて文が増えた時はもう 1 度鳴る
+-- （帯の待ちで捨てた・押し出された・戦闘の外）は鳴らさない。敵将の撃破を伝える札は帯の待ちで捨てない（#382）。退避の
+-- 台詞・新しい目標へゆずった敵将の一時退避の札は、ゆずった時（ゆずった先が画面に出ている）に鳴らす（#382。
+-- taihiYuzuriKaku）。出している札にまとめて文が増えた時はもう 1 度鳴る
 -- 途中で着いた将の鼓舞の士気の知らせ（Remotes.NotifyShiki。「敵の士気が上昇！」。#184 の PM判断追記 2026-11-10）も、同じ並びに
 -- 同じ枠と秒数で、士気を上げた軍の色の帯を付けて見出しだけで出す（文は ReplicatedStorage.Shared.ShikiNotice。到着の台詞の
 -- 順番待ちとは別の場所）。確認用に、List の Attribute に出した回数（ShikiShiraseKaisu）と最後の文（SaigoShikiShirase）を書く。
@@ -305,7 +307,8 @@ kaisu.seiatsuKaisu = 0
 -- （確認用の Attribute に書く）。このファイルはトップレベルのローカルが上限に近いので、naibu と kaisu の欄に置く
 naibu.uchitoriFuda = nil :: UchitoriFuda?
 -- 札に持たせた音（#381。本人 2026-12-06「情報表示時に音がなるように」）。札が初めて画面に見えたコマで naibu.otoWoNarasu が
--- HokokuOtoKanri.hyoji へ渡して外す。出さなかった札・見える前に消えた札は鳴らさず、隠して見せ直した札も 2 回は鳴らさない。
+-- HokokuOtoKanri.hyoji へ渡して外す。出さなかった札・見える前に消えた札は鳴らさず（ゆずった退避の札だけは、ゆずった時に
+-- taihiYuzuriKaku が鳴らす。#382）、隠して見せ直した札も 2 回は鳴らさない。
 -- 出している札にまとめて文が増えた時（撃破・制圧）は、もう 1 度持たせる
 naibu.otoOf = {} :: { [Frame]: HokokuOto.Oto }
 kaisu.uchitoriMatomeKaisu = 0
@@ -352,7 +355,17 @@ kaisu.taihiMachi = 0
 -- motsu は、待つ秒が過ぎた後も、その上忍の退避の台詞が順番を待っているので出さずに持っている（Dankai.taihiMotsuOf）。
 -- motanai は、待つ秒の間に同じ上忍の次の知らせが届いたので持たない。dasuJikoku は、持っている知らせを出すと決めて
 -- 確かめ直す時刻（os.clock。まだなら nil）
-local taihiMachiChu: { { name: string, dasu: (() -> ())?, motsu: boolean, motanai: boolean, dasuJikoku: number? } } = {}
+local taihiMachiChu: {
+	{
+		name: string,
+		dasu: (() -> ())?,
+		motsu: boolean,
+		motanai: boolean,
+		dasuJikoku: number?,
+		oto: HokokuOto.Oto?,
+	}
+} =
+	{}
 -- 退避の台詞の順番待ちの間、出さずに持った退避の知らせの数と、台詞が出ないまま順番待ちから外れて出した数と、出さずに
 -- 捨てた数（確認用。List の Attribute の TaihiMotsu・TaihiMotsuDashita・TaihiMotsuSuteta）
 kaisu.taihiMotsu = 0
@@ -1036,10 +1049,16 @@ function naibu.taihiMotsuIma(name: string): boolean
 	)
 end
 
-local function taihiYuzuriKaku(name: string)
+-- 退避の知らせを、その上忍の退避の台詞・進んだ段の新しい目標へゆずった。ゆずった札の音 oto（まだ鳴らしていなければ）は、
+-- ゆずった先が画面に出ているこの時に鳴らす（#382。札を出さなくても退避は画面に出ているので、撃破の歓声を消さない。#381 の
+-- 「情報が画面に出た時に鳴らす」）
+local function taihiYuzuriKaku(name: string, oto: HokokuOto.Oto?)
 	kaisu.taihiYuzuri += 1
 	list:SetAttribute("TaihiYuzuri", kaisu.taihiYuzuri)
 	list:SetAttribute("SaigoTaihiYuzuri", name)
+	if oto then
+		HokokuOtoKanri.hyoji(oto, GekihaHyoji.isActive())
+	end
 end
 
 -- 出すのを待っている退避の知らせを確かめる（台詞が替わった・順番待ちが変わった・並びを置き直した後）。
@@ -1087,7 +1106,7 @@ local function taihiMachiMiru()
 				table.remove(taihiMachiChu, index)
 			end
 			if owari == "Yuzuru" then
-				taihiYuzuriKaku(machi.name)
+				taihiYuzuriKaku(machi.name, machi.oto)
 			elseif owari == "Suteru" then
 				kaisu.taihiMotsuSuteta += 1
 				list:SetAttribute("TaihiMotsuSuteta", kaisu.taihiMotsuSuteta)
@@ -1141,7 +1160,8 @@ local function taihiYuzuriMiru()
 		local name = taihiOf[panel]
 		if name then
 			taihiOf[panel] = nil
-			taihiYuzuriKaku(name)
+			-- まだ見えずに音を鳴らしていなかった札なら、ここで鳴らす（見えて鳴らした札は otoOf から外してある）
+			taihiYuzuriKaku(name, naibu.otoOf[panel])
 			remove(panel)
 		end
 	end
@@ -3328,7 +3348,7 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 			return
 		end
 		if yuzureru and taihiYuzuruIma(notice.name) then
-			taihiYuzuriKaku(notice.name)
+			taihiYuzuriKaku(notice.name, HokokuOto.otoGundan(notice.kind, notice.gun, notice.name))
 			return
 		end
 		-- 待つ間に後から出た知らせで並びが埋まっていたら、出さない（Dankai.taihiOsareOf。待たずに出していれば、後の知らせに
@@ -3409,6 +3429,7 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 			motsu = false,
 			motanai = false,
 			dasuJikoku = nil :: number?,
+			oto = HokokuOto.otoGundan(notice.kind, notice.gun, notice.name) :: HokokuOto.Oto?,
 		}
 		table.insert(taihiMachiChu, machi)
 		task.delay(Config.Dankai.TaihiMachiByo, function()
@@ -4252,7 +4273,12 @@ function HikeiNoticeController.start()
 		-- 出している撃破の札があれば、帯を待たずにその場でまとめる（制圧と同じ。uchitoriMatomeru）。待たせる撃破は
 		-- まとめの鍵（ObiJun.matomeOf）で 1 枚にまとまる
 		local kiki = DaiEnshutsu.shiraseShuruiOfGundan(received.kind, received.gun, PLAYER_GUN) == "Kiki"
-		local shurui = ObiJun.gundanShuruiOf(kiki, received.kind == "Uchitori")
+		-- 敵将の一時退避・予備兵なし（撃破を伝える札）も捨てない（#382。捨てると撃破の歓声も消える）
+		local shurui = ObiJun.gundanShuruiOf(
+			kiki,
+			received.kind == "Uchitori",
+			HokokuOto.gekihaFudaKa(received.kind, received.gun, PLAYER_GUN)
+		)
 		if not (shurui == "Uchitori" and naibu.uchitoriMatomeru(received, ObiKanri.owariByo())) then
 			ObiKanri.shirase(shurui, ObiJun.matomeOf(shurui), function()
 				naibu.showGundan(received, ObiKanri.owariByo())

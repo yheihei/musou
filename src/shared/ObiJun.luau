@@ -9,14 +9,16 @@
 --   待たせる（dasuOf）。出ている知らせは台詞でも切らない（台詞の側が、知らせが消えるまで待つ）
 -- - 待っている知らせは ShiraseMachiKazu 件まで。超えたら SUTERU_JUN の順（士気 → 軍団 → 危機）に、同じ
 --   種類の中は古いものから捨てる。目標の指示・秘計の知らせ・敵の将の撃破の知らせ（「狐白を撃破！」。GundanNotice の
---   Uchitori）・自分の軍の拠点の制圧の知らせ（「拠点制圧」）は捨てない（上限を超えて待たせる。秘計は #144 の全文必須、
---   撃破は #182 の PM判断 2026-11-29 13:10「撃破の手応えが最優先」、制圧は #225 の PM判断 2026-11-30「拠点制圧の音と
---   札はいつも出す」。前は制圧を士気の次に捨て、待ちすぎでも捨てた。sutenaiOf）
+--   Uchitori）・敵の将の一時退避と予備兵なしの知らせ（Gekiha）・自分の軍の拠点の制圧の知らせ（「拠点制圧」）は捨てない
+--   （上限を超えて待たせる。秘計は #144 の全文必須、撃破は #182 の PM判断 2026-11-29 13:10「撃破の手応えが最優先」、
+--   敵の将の一時退避と予備兵なしは #382（知らせの音は札が出た時に鳴るので、捨てると撃破の歓声も消える。本人の指示
+--   2026-11-30「撃破時はいかなるときも歓声」）、制圧は #225 の PM判断 2026-11-30「拠点制圧の音と札はいつも出す」。
+--   前は制圧を士気の次に捨て、待ちすぎでも捨てた。sutenaiOf）
 -- - 出す順は、敵の将の撃破の知らせ → 目標の指示 → 危機（拠点の危機・自分の軍の上忍の退避と撤退）→ ほかは届いた順
 --   （toridasu）。同じまとめの鍵（制圧・敵の将の撃破。matomeOf）の知らせは、最初の 1 件の番で一緒に取り出す（1 つの
 --   知らせにまとまる）
 -- - ShiraseMachiMax 秒を超えて待った知らせは、古い戦況を後から出さないよう、出さずに捨てる（目標の指示・秘計の知らせ・
---   敵の将の撃破の知らせ・制圧の知らせは捨てない）
+--   敵の将の撃破の知らせ・敵の将の一時退避と予備兵なしの知らせ・制圧の知らせは捨てない）
 -- - 台詞が続いて知らせが出られないままにしない（warikomuOf）。台詞を 1 本出し終えるたびに、待っている知らせを 1 件だけ
 --   先に出すかを決める: 目標の指示はいつも（台詞の順番待ちの、その指示の番で出す）。危機は次の台詞の前に。ほかは
 --   ShiraseWarikomiByo 秒より長く待っていれば。危機は「1 件だけ」に数えず、ほかの知らせにゆずった後でも次の台詞の前に出す
@@ -54,8 +56,9 @@ local Config = require("./Config")
 
 local ObiJun = {}
 
--- Uchitori は敵の将（相手の軍の上忍）の撃破の知らせ（GundanNotice の Uchitori）。Gundan はほかの上忍の軍団の知らせ
-export type Shurui = "Mokuhyo" | "Kiki" | "Hikei" | "Uchitori" | "Gundan" | "Seiatsu" | "Shiki"
+-- Uchitori は敵の将（相手の軍の上忍）の撃破の知らせ（GundanNotice の Uchitori）。Gekiha は敵の将の撃破を伝えるほかの札
+-- （相手の軍の上忍の一時退避・予備兵なし。HokokuOto.gekihaFudaKa。#382）。Gundan はほかの上忍の軍団の知らせ
+export type Shurui = "Mokuhyo" | "Kiki" | "Hikei" | "Uchitori" | "Gekiha" | "Gundan" | "Seiatsu" | "Shiki"
 
 -- 待っている知らせ 1 件
 export type Ken = {
@@ -83,7 +86,7 @@ export type Jotai = {
 }
 
 -- 上限を超えたときに捨てる順（先のものから。同じ種類の中は古いものから）。目標の指示・秘計の知らせ・敵の将の撃破の
--- 知らせ・制圧の知らせは入れない（捨てない）
+-- 知らせ・敵の将の一時退避と予備兵なしの知らせ・制圧の知らせは入れない（捨てない）
 ObiJun.SUTERU_JUN = { "Shiki", "Gundan", "Kiki" } :: { Shurui }
 
 -- 先に出す種類（先のものから）。ほかは届いた順。敵の将の撃破の知らせは目標の指示より前（#213 の PM判断 2026-12-01 17:30）
@@ -113,16 +116,19 @@ function ObiJun.new(): Jotai
 	return { machi = {}, ban = 0, matta = 0, suteta = 0, kigire = 0, warikomi = 0, owari = 0, owariKiri = 0 }
 end
 
--- 捨てない種類か（上限を超えても、待ちすぎでも出す）。目標の指示・秘計の知らせ・敵の将の撃破の知らせ・自分の軍の
--- 拠点の制圧の知らせ（#225 の PM判断 2026-11-30「拠点制圧の音と札はいつも出す」）
+-- 捨てない種類か（上限を超えても、待ちすぎでも出す）。目標の指示・秘計の知らせ・敵の将の撃破の知らせ・敵の将の
+-- 一時退避と予備兵なしの知らせ（#382。捨てると撃破の歓声も消える）・自分の軍の拠点の制圧の知らせ（#225 の PM判断
+-- 2026-11-30「拠点制圧の音と札はいつも出す」）
 function ObiJun.sutenaiOf(shurui: Shurui): boolean
-	return shurui == "Mokuhyo" or shurui == "Hikei" or shurui == "Uchitori" or shurui == "Seiatsu"
+	return shurui == "Mokuhyo" or shurui == "Hikei" or shurui == "Uchitori" or shurui == "Gekiha" or shurui == "Seiatsu"
 end
 
 -- 上忍の軍団の知らせ（GundanNotice）の種類。kiki は自分の軍の上忍の一時退避・予備兵なし・撤退か
--- （DaiEnshutsu.shiraseShuruiOfGundan が Kiki）、uchitori は敵の将の撃破（GundanNotice の種類が Uchitori）か
-function ObiJun.gundanShuruiOf(kiki: boolean, uchitori: boolean): Shurui
-	return if kiki then "Kiki" elseif uchitori then "Uchitori" else "Gundan"
+-- （DaiEnshutsu.shiraseShuruiOfGundan が Kiki）、uchitori は敵の将の撃破（GundanNotice の種類が Uchitori）か、gekiha は
+-- 敵の将の撃破を伝えるほかの札（相手の軍の上忍の一時退避・予備兵なし。HokokuOto.gekihaFudaKa。省くと false。#382）か。
+-- 一時退避と予備兵なしは、出す順は今までの軍団の知らせと同じ（届いた順）で、捨てないだけ
+function ObiJun.gundanShuruiOf(kiki: boolean, uchitori: boolean, gekiha: boolean?): Shurui
+	return if kiki then "Kiki" elseif uchitori then "Uchitori" elseif gekiha then "Gekiha" else "Gundan"
 end
 
 -- 新しい知らせを、待たせずに今出してよいか。serifu は台詞を出している・台詞が順番を待っているか、shirase は知らせが

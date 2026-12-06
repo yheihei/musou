@@ -334,6 +334,45 @@ test(
 		expect(ObiJun.gundanShuruiOf(true, false)).toBe("Kiki")
 		expect(ObiJun.gundanShuruiOf(false, true)).toBe("Uchitori")
 		expect(ObiJun.gundanShuruiOf(false, false)).toBe("Gundan")
+		-- 敵の将の一時退避・予備兵なし（撃破を伝える札。#382）は Gekiha。危機と「撃破！」の分け方が先
+		expect(ObiJun.gundanShuruiOf(false, false, true)).toBe("Gekiha")
+		expect(ObiJun.gundanShuruiOf(false, true, true)).toBe("Uchitori")
+		expect(ObiJun.gundanShuruiOf(true, false, true)).toBe("Kiki")
+	end
+)
+
+test(
+	"敵の将の一時退避・予備兵なしの札（Gekiha）は、上限を超えても待ちすぎでも捨てず、出す順は届いた順のまま（#382）",
+	function()
+		expect(ObiJun.sutenaiOf("Gekiha")).toBe(true)
+		expect(table.find(ObiJun.SUTERU_JUN, "Gekiha")).toBe(nil)
+		expect(table.find(ObiJun.SAKI_JUN, "Gekiha")).toBe(nil)
+		expect(ObiJun.matomeOf("Gekiha")).toBe(nil)
+		-- 待ちを士気で埋めた後に届いた一時退避の札は残り、代わりに士気の札を捨てる
+		local jotai = ObiJun.new()
+		for i = 1, P.ShiraseMachiKazu do
+			ObiJun.ireru(jotai, "Shiki", nil, i)
+		end
+		local taihi, suteta = ObiJun.ireru(jotai, "Gekiha", nil, 10)
+		expect(#suteta).toBe(1)
+		expect(table.find(suteta, taihi)).toBe(nil)
+		-- 一時退避の札だけで上限を超えても、1 つも捨てない
+		local dake = ObiJun.new()
+		for i = 1, P.ShiraseMachiKazu + 3 do
+			local _, sute = ObiJun.ireru(dake, "Gekiha", nil, i)
+			expect(#sute).toBe(0)
+		end
+		-- 待ちすぎ（ShiraseMachiMax 秒）でも捨てず、届いた順に 1 件ずつ出す
+		local nagai = ObiJun.new()
+		local saki = ObiJun.ireru(nagai, "Gundan", nil, 0)
+		local gekiha = ObiJun.ireru(nagai, "Gekiha", nil, 0.5)
+		local dasu, kigire = ObiJun.toridasu(nagai, P.ShiraseMachiMax + 10)
+		expect(dasu).toEqual({ gekiha })
+		expect(kigire).toEqual({ saki })
+		-- 戦闘が決着で終わった時は、「撃破！」だけを残す（一時退避の札は再起の知らせなので捨てる）
+		local owari = ObiJun.new()
+		local taihiOwari = ObiJun.ireru(owari, "Gekiha", nil, 0)
+		expect(ObiJun.owari(owari)).toEqual({ taihiOwari })
 	end
 )
 

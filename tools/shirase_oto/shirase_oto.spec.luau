@@ -111,10 +111,11 @@ test(
 	"知らせの札の受け口（Remote の OnClientEvent）では、軍団・士気・制圧の札の音を鳴らさない（#381）",
 	function()
 		-- 受け口で鳴らしてよいのは、本人の秘計の発動（使った時に枚と墨帯が出る）と、札の出ない敵将の撃破の合図だけ。ほかの札の音は
-		-- 札に持たせ、札が見えたコマで鳴らす（HikeiNoticeController の showPanel の oto）
+		-- 札に持たせ、札が見えたコマで鳴らす（HikeiNoticeController の showPanel の oto）。もう 1 か所は、退避の札を退避の台詞・
+		-- 新しい目標へゆずった時（ゆずった先が画面に出ている。#382。taihiYuzuriKaku）
 		local controller = codeOf("src/client/Controllers/HikeiNoticeController.luau")
 		local _, kazu = string.gsub(controller, "HokokuOtoKanri%.hyoji%(", "")
-		expect(kazu).toBe(2)
+		expect(kazu).toBe(3)
 		local kuchi = codeOf(KUCHI)
 		local _, aizu = string.gsub(kuchi, 'HokokuOtoKanri%.hyoji%(HokokuOto%.otoOf%("Gekiha"%)%)', "")
 		expect(aizu).toBe(1)

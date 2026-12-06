@@ -235,6 +235,39 @@ test(
 )
 
 test(
+	"混み合っても敵将の撃破を伝える札は捨てず、出た時に撃破の歓声を鳴らす（#382。本人の指示 2026-11-30「撃破時はいかなるときも歓声」）",
+	function()
+		expect(HokokuOto.gekihaFudaKa("Taihi", "Tekigun", MINE)).toBe(true)
+		expect(HokokuOto.gekihaFudaKa("Fuka", "Tekigun", MINE)).toBe(true)
+		expect(HokokuOto.gekihaFudaKa("Uchitori", "Tekigun", MINE)).toBe(true)
+		expect(HokokuOto.gekihaFudaKa("Taihi", "Mikatagun", MINE)).toBe(false)
+		expect(HokokuOto.gekihaFudaKa("Saishutsugeki", "Tekigun", MINE)).toBe(false)
+		-- 捨てない知らせ（目標の指示）で待ちを埋めた後に、敵将の一時退避（Gekiha）と士気が届く。士気だけ捨てられ、一時退避は
+		-- 待った後に出て、出た時に撃破の歓声が鳴る
+		local todoki: { Todoki } = { { at = 0, shurui = "Mokuhyo", oto = HokokuOto.otoOf("Mokuhyo") } }
+		for index = 1, Config.KaiwaObi.ShiraseMachiKazu do
+			table.insert(todoki, { at = 0.01 * index, shurui = "Mokuhyo", oto = HokokuOto.otoOf("Mokuhyo") })
+		end
+		local kind = "Taihi"
+		table.insert(todoki, {
+			at = 1,
+			shurui = ObiJun.gundanShuruiOf(false, false, HokokuOto.gekihaFudaKa(kind, "Tekigun", MINE)),
+			oto = HokokuOto.otoGundan(kind, "Tekigun", "上忍1"),
+		})
+		table.insert(todoki, { at = 1.1, shurui = "Shiki", oto = HokokuOto.otoShiki("Josho", "Mikatagun") })
+		local naratta, suteta = obiNiDasu(todoki, 4)
+		expect(suteta).toEqual({ "Shiki.Josho" })
+		local kansei = 0
+		for _, line in naratta do
+			if string.find(line, `Gundan.Taihi {HokokuOto.UCHITORI_OTO}`, 1, true) then
+				kansei += 1
+			end
+		end
+		expect(kansei).toBe(1)
+	end
+)
+
+test(
 	"待ちの上限で捨てた札は、音も鳴らさない（出さなかった情報に音を添えない。#381）",
 	function()
 		-- 捨てない知らせ（目標の指示）で待ちを埋めた後に届いた士気の札は、出ずに捨てられ、音も鳴らない
@@ -307,9 +340,10 @@ test(
 	"呼ぶ側: 知らせの札は音を札に持たせ、札が見えたコマで共通の口から鳴らす。受け口では鳴らさない（#381）",
 	function()
 		local controller = testkit.readFile("src/client/Controllers/HikeiNoticeController.luau") :: string
-		-- 共通の口を呼ぶのは、札が見えたコマ（otoWoNarasu）と、本人の秘計の発動（枚と墨帯が出た時）の 2 か所だけ
+		-- 共通の口を呼ぶのは、札が見えたコマ（otoWoNarasu）と、本人の秘計の発動（枚と墨帯が出た時）と、退避の札を退避の台詞・
+		-- 新しい目標へゆずった時（ゆずった先が出ている。#382。taihiYuzuriKaku）の 3 か所だけ
 		local _, kazu = string.gsub(controller, "HokokuOtoKanri%.hyoji%(", "")
-		expect(kazu).toBe(2)
+		expect(kazu).toBe(3)
 		for _, word in
 			{
 				"HokokuOtoKanri.hyoji(oto, GekihaHyoji.isActive())",
