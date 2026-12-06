@@ -120,20 +120,23 @@ test("書き出した狐火の型紙は骨 46 本、縮めると高さ 3、頭�
 	expect(string.match(model:GetAttribute(Karada.TEXTURE_ATTRIBUTE), "^rbxassetid://%d+$") ~= nil).toBe(true)
 end)
 
-test("書き出した管狐の型紙は骨 36 本で、縮めた前後の長さが狐火と同じ", function()
-	local kitsunebi = yomu("KitsuneBi")
-	local model = yomu("Kudagitsune")
-	expect(model:GetAttribute(Karada.KEMONO_ATTRIBUTE)).toBe("Kudagitsune")
-	local kazu = 0
-	for _ in honeOf(model) do
-		kazu += 1
+test(
+	"書き出した管狐の型紙は骨 36 本で、縮めた前後の長さが狐火の 1.2 倍（本人 2026-12-07「管狐、あと1.2倍ぐらい」）",
+	function()
+		local kitsunebi = yomu("KitsuneBi")
+		local model = yomu("Kudagitsune")
+		expect(model:GetAttribute(Karada.KEMONO_ATTRIBUTE)).toBe("Kudagitsune")
+		local kazu = 0
+		for _ in honeOf(model) do
+			kazu += 1
+		end
+		expect(kazu).toBe(36)
+		local nagasa = model:FindFirstChild(Karada.PART).Size.Z * model:GetAttribute(Karada.SCALE_ATTRIBUTE)
+		local kitsunebiNagasa = kitsunebi:FindFirstChild(Karada.PART).Size.Z
+			* kitsunebi:GetAttribute(Karada.SCALE_ATTRIBUTE)
+		expect(near(nagasa, kitsunebiNagasa * 1.2)).toBe(true)
 	end
-	expect(kazu).toBe(36)
-	local nagasa = model:FindFirstChild(Karada.PART).Size.Z * model:GetAttribute(Karada.SCALE_ATTRIBUTE)
-	local kitsunebiNagasa = kitsunebi:FindFirstChild(Karada.PART).Size.Z
-		* kitsunebi:GetAttribute(Karada.SCALE_ATTRIBUTE)
-	expect(near(nagasa, kitsunebiNagasa)).toBe(true)
-end)
+)
 
 test("動きの表（Kemono.luau）が書く骨と尻尾の炎の骨は、どれも型紙にある", function()
 	local Config = require("../../src/shared/Config")
