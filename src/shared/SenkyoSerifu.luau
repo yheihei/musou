@@ -523,10 +523,10 @@ local definitions: { [string]: { Entry } } = {
 	-- - 岩爺が個体として出た時に令とハヤテ。倒れた時と勝利は決着に入るので Ketchaku.luau の stageShime
 	-- - 4 段の強敵の 2 行は Dankai.luau の kyoteki（#249）
 	Iga3 = {
-		{ id = "Iga3Kaishi1", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Ikari", kari = true },
+		{ id = "Iga3Kaishi1", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Ikari" },
 		{ id = "Iga3Kaishi2", kikkake = "Kaishi", speaker = "Atoza", hyojo = "Tsujo", kari = true },
 		{ id = "Iga3Kaishi3", kikkake = "Kaishi", speaker = "KariRei", hyojo = "Kumon", kari = true },
-		{ id = "Iga3Kishu", kikkake = "Dankai", dan = "Kaisen", speaker = "Karma", hyojo = "Tsujo", kari = true },
+		{ id = "Iga3Kishu", kikkake = "Dankai", dan = "Kaisen", speaker = "Karma", hyojo = "Tsujo" },
 		{ id = "Iga3Kojo", kikkake = "Dankai", dan = "Kishu", speaker = "Hayate", hyojo = "Ikari", kari = true },
 		{ id = "Iga3Sannomaru", kikkake = "Dankai", dan = "Kojo", speaker = "Hayate", hyojo = "Ikari", kari = true },
 		-- 5 段の奥曲輪の始め（三の丸の 3 曲輪を落とした時。#340）
@@ -592,7 +592,6 @@ local definitions: { [string]: { Entry } } = {
 			dekigoto = "Hataraita",
 			speaker = "Karma",
 			hyojo = "Tsujo",
-			kari = true,
 		},
 		{
 			id = "Iga3HataraitaShosha",
@@ -610,7 +609,6 @@ local definitions: { [string]: { Entry } } = {
 			dekigoto = "Hataraita",
 			speaker = "Aun",
 			hyojo = "Yorokobi",
-			kari = true,
 		},
 		{
 			id = "Iga3Kowasareta",
@@ -628,7 +626,6 @@ local definitions: { [string]: { Entry } } = {
 			jonin = "KariOto",
 			speaker = "KariOto",
 			hyojo = "Kumon",
-			kari = true,
 		},
 		{
 			id = "Iga3UkaDeru",
