@@ -1841,6 +1841,7 @@ export type AppearanceSection = {
 		Tatsu: number,
 		Byo: number,
 	},
+	BoneAshiYose: { [string]: { Mata: number, Hiza: number } },
 	ShikenKarada: { [string]: string },
 	KariKaradaClan: { [string]: string },
 	ShikenKaradaScale: number,
@@ -10231,6 +10232,11 @@ local Config: Config = {
 		-- 水平から 10 度下くらい）、Neru と Tatsu は頭の骨の +Y の高さ成分で、Neru 以下は上げず Tatsu 以上は全部上げる、Byo は 0 から 1 まで
 		-- 寄せる秒。カルマと刃、同じく顔が髪に隠れるアウンとアトザで試す仮の値
 		BoneKaoAge = { Kakudo = { Karma = 20, Jin = 20, Aun = 20, Atoza = 20 }, Neru = 0.3, Tatsu = 0.6, Byo = 0.15 },
+		-- 型紙の骨の立ち姿の脚の開きを、R15 のモーション（待機・走り・型）を骨へ移すときだけ内へ寄せる角度（度。型紙 ID で引く。#387。
+		-- 本人 2026-12-07「カルマの走り方がガニ股でカッコ悪い」）。Mata は股、Hiza は膝で、HumanoidRigDescription の T ポーズの
+		-- 調整（LeftHipTposeAdjustment など。体の前後の軸まわり、左右で向きを逆）に入れる（Karada.ashiYoseOf・KaradaService）。
+		-- 行の無い型紙は今のまま。カルマは 10 で、走りの足の幅 ÷ 頭の高さが 0.63 → 0.46（ハヤテ 0.45・刃 0.38）、腿の傾き 37 → 22 度
+		BoneAshiYose = { Karma = { Mata = 10, Hiza = 0 } },
 		-- 打つ瞬間から型の終わりまで顔を前へ向ける（#108 の PM判断 2026-11-04 07:34。KaradaKao.uchiOf。振りかぶりで上を向くのはそのまま）。Mae は判定のこの秒前から向け始める秒、
 		-- Ato は型をやめて終わりの時刻が無いときに判定の後に保つ秒、Modori は型が終わってから戻す秒、Fuse は水平から下へ向ける角度（度）。アウンとアトザの見た目の仮の値
 		BoneKaoUchi = { Kyara = { Aun = true, Atoza = true }, Mae = 0.18, Ato = 0.35, Modori = 0.2, Fuse = 6 },

@@ -153,6 +153,10 @@ local function assemble(template: Model): Model
 	for joint, boneName in joints do
 		(description :: any)[joint] = bones[boneName]
 	end
+	-- 型紙の脚の開きを、モーションを骨へ移すときだけ内へ寄せる（#387。表に行のある型紙だけ）
+	for joint, kakudo in Karada.ashiYoseOf(template.Name) or {} do
+		(description :: any)[`{joint}TposeAdjustment`] = CFrame.Angles(0, 0, kakudo)
+	end
 	description.Parent = model
 	return model
 end

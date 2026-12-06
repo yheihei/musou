@@ -2947,6 +2947,7 @@ local SNAPSHOT = {
 		BoneDownOkiru = 0.6,
 		BoneDownYure = 0.12,
 		BoneKaoAge = { Kakudo = { Karma = 20, Jin = 20, Aun = 20, Atoza = 20 }, Neru = 0.3, Tatsu = 0.6, Byo = 0.15 },
+		BoneAshiYose = { Karma = { Mata = 10, Hiza = 0 } },
 		ShikenKarada = { Tekigun = "GeninFuma", Mikatagun = "GeninIga" },
 		KariKaradaClan = { Koga = "GeninKoga" },
 		ShikenKaradaScale = 1.2,

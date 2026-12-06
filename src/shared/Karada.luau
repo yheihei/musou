@@ -139,4 +139,24 @@ function Karada.rootLiftOf(partHeight: number, hipHeight: number, rootHeight: nu
 	return hipHeight + rootHeight / 2 - partHeight / 2
 end
 
+-- 型紙 templateId の脚を内へ寄せる、HumanoidRigDescription の T ポーズの調整（#387。値は Config.luau の Appearance 節の
+-- BoneAshiYose）。関節の名前（LeftHip・RightHip・LeftKnee・RightKnee）→ 体の前後の軸（Z）まわりの角度（ラジアン）。
+-- 左は負・右は正で、どちらも脚を内へ寄せる（Studio で測った向き。左の股を -10 度で走りの足の幅が狭まった）。0 の関節は入れない。
+-- 表に行の無い型紙は nil（調整しない）
+function Karada.ashiYoseOf(templateId: string): { [string]: number }?
+	local yose = Config.Appearance.BoneAshiYose[templateId]
+	if not yose then
+		return nil
+	end
+	local result: { [string]: number } = {}
+	for _, pair in { { "Hip", yose.Mata }, { "Knee", yose.Hiza } } do
+		local kakudo = math.rad(pair[2])
+		if kakudo ~= 0 then
+			result["Left" .. pair[1]] = -kakudo
+			result["Right" .. pair[1]] = kakudo
+		end
+	end
+	return result
+end
+
 return Karada

@@ -277,3 +277,19 @@ test(
 		expect(p.Size[2] > 1.4 and p.Size[2] < 2.0).toBe(true)
 	end
 )
+
+test(
+	"脚を内へ寄せる T ポーズの調整は、表に行のある型紙だけに、左右で向きを逆にして入れる（#387）",
+	function()
+		local yose = Config.Appearance.BoneAshiYose.Karma
+		local kakudo = Karada.ashiYoseOf("Karma") :: { [string]: number }
+		expect(kakudo.LeftHip).toBeNear(-math.rad(yose.Mata))
+		expect(kakudo.RightHip).toBeNear(math.rad(yose.Mata))
+		-- 0 の関節は入れない
+		expect(kakudo.LeftKnee).toBe(if yose.Hiza == 0 then nil else -math.rad(yose.Hiza))
+		-- 表に行の無い型紙（刃・ハヤテ・下忍）は調整しない
+		for _, id in { "Jin", "Hayate", "Rei", "Yui", "GeninIga" } do
+			expect(Karada.ashiYoseOf(id)).toBe(nil)
+		end
+	end
+)
