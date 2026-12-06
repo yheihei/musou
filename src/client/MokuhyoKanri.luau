@@ -157,6 +157,11 @@ function MokuhyoKanri.todoita(serifuId: string): boolean
 		then "Kae"
 		elseif DANKAI_MOKUHYO[serifuId] then "Dankai"
 		else "Hoka"
+	-- 前の目標の音から OtoKasaneByo 秒の内に届いた合図は、鳴らさずに済ませる（true を返し、順番が来た時に鳴らし直さない）
+	if Dankai.otoKasaneOf(shurui, if otoSaigo then os.clock() - otoSaigo else nil) then
+		ObiKanri.rireki(`MK {serifuId}`)
+		return true
+	end
 	local naru = Dankai.otoNaruOf(
 		shurui,
 		text,
@@ -164,8 +169,7 @@ function MokuhyoKanri.todoita(serifuId: string): boolean
 		workspace:GetAttribute(Dankai.KAE_ATTRIBUTE),
 		GekihaHyoji.isActive(),
 		shurui ~= "Hoka" or Mokuhyo.dasuKa(taisho, owari()),
-		DAN_OF_MOKUHYO[serifuId] ~= nil and DAN_OF_MOKUHYO[serifuId] == workspace:GetAttribute(Dankai.IMA_ATTRIBUTE),
-		if otoSaigo then os.clock() - otoSaigo else nil
+		DAN_OF_MOKUHYO[serifuId] ~= nil and DAN_OF_MOKUHYO[serifuId] == workspace:GetAttribute(Dankai.IMA_ATTRIBUTE)
 	)
 	if not naru then
 		return false

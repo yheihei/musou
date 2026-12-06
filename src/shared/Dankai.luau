@@ -860,8 +860,6 @@ export type OtoShurui = "Kae" | "Dankai" | "Hoka"
 -- 届いた時に鳴らなかった合図は、順番が来た時にもう一度だけ確かめる（SerifuController。今までの音の時と同じで、2 回は鳴らない）
 -- - imaNoDan は段の指示が今の段（IMA_ATTRIBUTE）の指示か。段が替わった時に目標の文が「落とせ！」・救え！へ差し替わって
 --   いても、今の段の指示は鳴らす（#314。段の頭が無音にならない。前の段の指示は鳴らさない）
--- - maeKara は前に目標の音を鳴らしてからの秒。Kae・Dankai は Config.Mokuhyo.OtoKasaneByo 秒の内なら鳴らさない（段の頭の
---   指示と「取り返せ！」の合図が続けて届いても 1 回）
 function Dankai.otoNaruOf(
 	shurui: OtoShurui,
 	text: string,
@@ -869,8 +867,7 @@ function Dankai.otoNaruOf(
 	kae: unknown,
 	active: boolean,
 	dasu: boolean,
-	imaNoDan: boolean?,
-	maeKara: number?
+	imaNoDan: boolean?
 ): boolean
 	if shurui == "Hoka" then
 		return dasu
@@ -878,13 +875,17 @@ function Dankai.otoNaruOf(
 	if not active then
 		return false
 	end
-	if maeKara and maeKara < Config.Mokuhyo.OtoKasaneByo then
-		return false
-	end
 	if shurui == "Kae" then
 		return Dankai.kaeTodokiOf(kae, mokuhyo) ~= nil
 	end
 	return Dankai.nokosuBunOf(mokuhyo, true) == text or imaNoDan == true
+end
+
+-- 届いた合図を、前の目標の音に重なるとして鳴らさずに済ませるか（#314）。maeKara は前に目標の音を鳴らしてからの秒（鳴らして
+-- いなければ nil）。Kae・Dankai は Config.Mokuhyo.OtoKasaneByo 秒の内なら済ませる（段の頭の指示と「取り返せ！」の合図が
+-- 続けて届いても 1 回。済ませた合図は、順番が来た時に鳴らし直さない）。伊賀1 の指示（Hoka）は見ない
+function Dankai.otoKasaneOf(shurui: OtoShurui, maeKara: number?): boolean
+	return shurui ~= "Hoka" and maeKara ~= nil and maeKara < Config.Mokuhyo.OtoKasaneByo
 end
 
 -- 段の指示の ID から引く段の ID（全ステージ。#314。MokuhyoKanri が、届いた指示が今の段の指示かを見る）
