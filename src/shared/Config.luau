@@ -3099,6 +3099,7 @@ export type OmosaSection = {
 	Ms: number,
 	Buhin: number,
 	KakuByo: number,
+	OkimonoKumu: number,
 }
 
 -- 置物の当たり（OkimonoAtariService。値の説明は下の OkimonoAtari 節）
@@ -12801,6 +12802,9 @@ local Config: Config = {
 		Buhin = 120,
 		-- 記録を Attribute に書き直す間隔（秒）。最大が変わった時はすぐ書く
 		KakuByo = 0.5,
+		-- 置物の描き手（OkimonoEgakuController）が 1 フレームに組む置物の数（#317 の PM判断 2026-12-06。組むのを待ち行列
+		-- KumuMachi.luau に並べ、残りは次のフレームへ。攻城兵器 3 つを同じフレームに組むと 3.06 ms だった）
+		OkimonoKumu = 1,
 	},
 }
 

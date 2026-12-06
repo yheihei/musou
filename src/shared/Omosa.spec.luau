@@ -9,12 +9,12 @@ local test, expect = testkit.test, testkit.expect
 -- 伊賀3 の甲賀の敵将 5 人（#294〜#298。於兎・宇迦・おえん・コンガ・イズナ）のキャラクター ID
 local KOGA = { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4" }
 
-local JOGEN: Config.OmosaSection = { Ms = 2, Buhin = 120, KakuByo = 0.5 }
+local JOGEN: Config.OmosaSection = { Ms = 2, Buhin = 120, KakuByo = 0.5, OkimonoKumu = 1 }
 
 test(
-	"上限は 1 フレーム 2 ms・部品 120（#317 の仮の値）。Attribute は 0.5 秒ごとに書き直す",
+	"上限は 1 フレーム 2 ms・部品 120（#317 の仮の値）。Attribute は 0.5 秒ごとに書き直す。置物は 1 フレームに 1 つ組む",
 	function()
-		expect(Config.Omosa).toEqual({ Ms = 2, Buhin = 120, KakuByo = 0.5 })
+		expect(Config.Omosa).toEqual({ Ms = 2, Buhin = 120, KakuByo = 0.5, OkimonoKumu = 1 })
 	end
 )
 

@@ -41,6 +41,11 @@
 -- - 重さの記録（#317。計算は ReplicatedStorage.Shared.Omosa）。組む 1 回（egaku）と動かす 1 回（Heartbeat の 1 回）の os.clock の
 --   差と組んだ部品の数を、workspace.OkimonoEgaku の Attribute（OmosaKumu…・OmosaUgoku…。名前は Omosa.attributesOf）に書く。
 --   組むほうは数を書く時（kazoeru）に、動かすほうは最大が変わった時と Config.Omosa.KakuByo 秒ごとに書く
+-- - 組むのは待ち行列（ReplicatedStorage.Shared.KumuMachi）に並べ、Heartbeat の 1 回に Config.Omosa.OkimonoKumu 個まで組む
+--   （#317 の PM判断 2026-12-06。拠点をまとめて取って兵器がいくつも同じ時に出ても、1 フレームに組む重さを 1 つぶんにする。
+--   置物の種類・ステージで分けない）。組むまでは前の姿のまま。一度きりの動きは、組んだ時ではなく状態の変わり目を見た時
+--   から数える（櫓が崩れる時刻・門が開く時刻とずれない）。まだ一度も組んでいない置物は、撃ち続ける動きも組むまで待つ。
+--   組む前に消えた置物は行列から外す
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -48,6 +53,7 @@ local RunService = game:GetService("RunService")
 
 local Aura = require(ReplicatedStorage.Shared.Aura)
 local Config = require(ReplicatedStorage.Shared.Config)
+local KumuMachi = require(ReplicatedStorage.Shared.KumuMachi)
 local OkimonoMitame = require(ReplicatedStorage.Shared.OkimonoMitame)
 local Omosa = require(ReplicatedStorage.Shared.Omosa)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
@@ -139,6 +145,8 @@ local step: (dt: number) -> ()
 local kumuOmosa = Omosa.atarashii()
 local ugokuOmosa = Omosa.atarashii()
 local ugokuKaku = 0
+-- 組むのを待っている置物（#317）
+local kumuMachi: KumuMachi.Machi<Okimono> = KumuMachi.atarashii()
 
 local function folderOf(): Folder
 	local found = folder
@@ -177,6 +185,9 @@ local function kazoeru()
 		if okimono.ichido or okimono.machi or okimono.utsu or (katachi and katachi.ugoku and #okimono.ugoku > 0) then
 			iru = true
 		end
+	end
+	if KumuMachi.kazu(kumuMachi) > 0 then
+		iru = true
 	end
 	local oya = folderOf()
 	oya:SetAttribute(OkimonoMitame.BUHIN_ATTRIBUTE, buhin)
@@ -516,8 +527,9 @@ local function egaku(okimono: Okimono, jotai: string?)
 	Omosa.shimeru(kumuOmosa)
 end
 
--- 一度きりの動きを始める（姿は ato の状態に替えてある）
-local function ichidoWoHajimeru(okimono: Okimono, teigi: OkimonoMitame.Teigi)
+-- 一度きりの動きを始める（姿は ato の状態に替えてある）。at は動きの始めの時刻（os.clock。状態の変わり目を見た時か、見た目を
+-- 替える時刻。組むのを待った間の分は進めた所から描く）
+local function ichidoWoHajimeru(okimono: Okimono, teigi: OkimonoMitame.Teigi, at: number)
 	local ichido = teigi.ichido
 	if not ichido then
 		return
@@ -550,7 +562,7 @@ local function ichidoWoHajimeru(okimono: Okimono, teigi: OkimonoMitame.Teigi)
 		zentaiWoUgokasu(okimono, oita, 0, 0, mawasu.kara)
 	end
 	okimono.ichido = {
-		at = os.clock(),
+		at = at,
 		nagasa = OkimonoMitame.ichidoByoOf(teigi, ugoki, kyori),
 		teigi = ichido,
 		tobuDashita = 0,
@@ -771,13 +783,11 @@ local function kawatta(okimono: Okimono)
 			okimono.machi = ato
 			okimono.machiAt = os.clock() + okure
 		else
-			egaku(okimono, ato)
-			ichidoWoHajimeru(okimono, teigi)
-			-- 次の Heartbeat を待たずに、一度きりの動きの始めの値（構えの姿）を書く（働いた後の姿が 1 コマ見えないように）
-			ugokasu(okimono, os.clock(), 0)
+			-- 組んだフレームのうちに、一度きりの動きの始めの値（構えの姿）を書く（step。働いた後の姿が 1 コマ見えないように）
+			KumuMachi.ireru(kumuMachi, okimono, ato, os.clock())
 		end
-	elseif ato ~= okimono.egaita or not okimono.e then
-		egaku(okimono, ato)
+	elseif ato ~= okimono.egaita or not okimono.e or KumuMachi.yoteiOf(kumuMachi, okimono) then
+		KumuMachi.ireru(kumuMachi, okimono, ato, nil)
 	end
 	utsuWoMiru(okimono)
 	kazoeru()
@@ -885,22 +895,51 @@ local function ichidoWoSusumeru(okimono: Okimono, ichido: Ichido, now: number): 
 	return zentai < ichido.nagasa or #ichido.tobu > 0
 end
 
-step = function(_dt: number)
+-- 見た目を替える時刻（Okure）が来た置物を、組む行列へ入れる。一度きりの動きは、その時刻から数える
+local function machiWoIreru()
 	local now = os.clock()
-	local owatta = false
 	for _, okimono in okimonoOf do
 		local machi = okimono.machi
 		if machi and now >= okimono.machiAt then
 			okimono.machi = nil
-			local teigi = OkimonoMitame.get(okimono.model:GetAttribute("Mitame"))
-			egaku(okimono, machi)
-			if teigi then
-				ichidoWoHajimeru(okimono, teigi)
-			end
-			owatta = true
+			KumuMachi.ireru(kumuMachi, okimono, machi, okimono.machiAt)
 		end
+	end
+end
+
+-- 待っている置物を、入れた順に Config.Omosa.OkimonoKumu 個まで組む（#317）。組んだら true
+local function machiWoKumu(): boolean
+	local kunda = 0
+	while kunda < Config.Omosa.OkimonoKumu do
+		local okimono, yotei = KumuMachi.dasu(kumuMachi)
+		if not okimono or not yotei then
+			break
+		end
+		-- 外した置物は組まない（数えない）
+		if okimonoOf[okimono.model] ~= okimono then
+			continue
+		end
+		kunda += 1
+		egaku(okimono, yotei.jotai)
+		local at = yotei.ichidoAt
+		local teigi = OkimonoMitame.get(okimono.model:GetAttribute("Mitame"))
+		if at and teigi then
+			ichidoWoHajimeru(okimono, teigi, at)
+		end
+	end
+	return kunda > 0
+end
+
+step = function(_dt: number)
+	-- 組む重さは egaku が組む 1 回ごとに記録する（動かす重さには入れない）
+	machiWoIreru()
+	local owatta = machiWoKumu()
+	local now = os.clock()
+	for _, okimono in okimonoOf do
 		local utsu = okimono.utsu
-		if utsu and not utsuWoSusumeru(okimono, utsu) then
+		-- まだ一度も組んでいない置物（組むのを待っている）は、撃ち続ける動きも組むまで待つ（飛ぶ物の出る所が模型から決まる）
+		local kumitate = okimono.e ~= nil or not KumuMachi.yoteiOf(kumuMachi, okimono)
+		if utsu and kumitate and not utsuWoSusumeru(okimono, utsu) then
 			okimono.utsu = nil
 			owatta = true
 		end
@@ -937,6 +976,7 @@ local function hazusu(model: Model)
 		return
 	end
 	okimonoOf[model] = nil
+	KumuMachi.nozoku(kumuMachi, okimono)
 	for _, conn in okimono.conns do
 		conn:Disconnect()
 	end
@@ -982,7 +1022,13 @@ local function tsukeru(child: Instance)
 		table.insert(
 			okimono.conns,
 			child:GetAttributeChangedSignal(name):Connect(function()
-				egaku(okimono, okimono.mita)
+				-- 組むのを待っていればその状態、見た目を替えるのを待っている間（Okure）は今の姿の状態で描き直す
+				local yotei = KumuMachi.yoteiOf(kumuMachi, okimono)
+				local jotai = if yotei
+					then yotei.jotai
+					elseif okimono.machi and okimono.egaita then okimono.egaita
+					else okimono.mita
+				KumuMachi.ireru(kumuMachi, okimono, jotai, nil)
 				utsuWoMiru(okimono)
 				kazoeru()
 			end)
