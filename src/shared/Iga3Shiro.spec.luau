@@ -491,14 +491,24 @@ test(
 		for _, item in mejirushi.daikakeiChiiki do
 			chiiki[item.id] = item
 		end
-		-- 罠の表に行があれば、その置物も見る（伊賀3 は行が無い。#342）
+		-- 罠の表に行があれば、その置物も、模型の広がり（残骸を含む。#313 で大きくした）まで見る（伊賀3 は行が無い。#342）
 		local wana = Wana.get(STAGE)
 		expect(wana).toBe(nil)
 		expect(next(chiiki)).toBe(nil)
 		for _, teigi in if wana then wana.list else {} do
 			local c = chiiki[teigi.chiiki]
-			table.insert(mono, { `罠の置物 {teigi.id}`, c.x + teigi.okimono.x, c.z + teigi.okimono.z, 4 })
+			local han = Iga3Shiro.sakeruOf(teigi.mitame, Iga3Shiro.SAKERU_HOKA)
+			expect(han >= OkimonoMitame.hankeiOf(teigi.mitame)).toBe(true)
+			table.insert(mono, { `罠の置物 {teigi.id}`, c.x + teigi.okimono.x, c.z + teigi.okimono.z, han })
 		end
+		-- 罠の置物 4 種の空けは、模型の広がり（残骸を含む）を覆う（前のこの検査は決め打ちの 4 で、篝のほかの残骸 4.1〜4.9 が
+		-- はみ出していた。#304 の side 2）
+		local wanaHaba: { [string]: number } = {}
+		for _, mitame in { "Rakuseki", "AburaTsubo", "Kagari", "KayakuTaru" } do
+			wanaHaba[mitame] = Iga3Shiro.sakeruOf(mitame, Iga3Shiro.SAKERU_HOKA)
+			expect(wanaHaba[mitame] >= OkimonoMitame.hankeiOf(mitame)).toBe(true)
+		end
+		expect(wanaHaba).toEqual({ Rakuseki = 7, AburaTsubo = 6, Kagari = 6, KayakuTaru = 6 })
 		for _, butai in haichi.butai do
 			local kyoten = mejirushi.kyoten[butai.kyoten]
 			local zure = butai.deruZure

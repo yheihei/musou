@@ -77,6 +77,7 @@ local Iga3Komono = require("./Iga3Komono")
 local Mon = require("./Mon")
 local Okiba = require("./Okiba")
 local OkimonoMitame = require("./OkimonoMitame")
+local Wana = require("./Wana")
 
 local D = Iga2ShinShiro.dogu
 local IRO = D.IRO
@@ -142,7 +143,9 @@ Iga3Shiro.MITOSHI_SHITA = 50
 -- 広がり（残骸を含む。OkimonoMitame.hankeiOf を切り上げた値。投石機 13・衝車 12・火矢台 8・井楼 16・壁の上の櫓 8。6 段の
 -- 兵器は #344 で井楼から衝車に替えて 16 → 12。城の部品の並びは変わらなかったので、版は上げていない）の
 -- 大きい方（#311。前は決め打ちの 10 と 8 で、井楼の残骸と投石機の腕がはみ出した。sakeruOf）。櫓は門の線の壁の上に載るので、
--- 足もとには壁の化粧がある（空けるのは小物と松だけ）
+-- 足もとには壁の化粧がある（空けるのは小物と松だけ）。罠の置物も、SAKERU_HOKA と模型の広がり（#313 で操作キャラの背の
+-- 1.5〜2 倍に大きくした。落石 7・油の沢 6・火の堀 6・爆破罠 6）の大きい方（前は SAKERU_HOKA だけ。大きくした落石の残骸
+-- 約 6.6 は 6 を超える。伊賀3 の罠の行は #342 で外したので、今は空けが無い）
 Iga3Shiro.SAKERU_HEIKI = 10
 Iga3Shiro.SAKERU_YAGURA = 8
 Iga3Shiro.SAKERU_HOKA = 6
@@ -1090,6 +1093,16 @@ function Iga3Shiro.koseiOf(haichi: any): Kosei?
 	end
 	for _, yagura in Heiki.yaguraListOf(stageId) do
 		mawari(yagura.x, yagura.z, Iga3Shiro.sakeruOf(yagura.mitame, Iga3Shiro.SAKERU_YAGURA))
+	end
+	-- 罠の置物（場所は罠の地域の中心から。上の置物の一覧にも SAKERU_HOKA で入っている）は、模型の広がりまで空ける（#313）
+	local wana = Wana.get(stageId)
+	for _, teigi in if wana then wana.list else {} do
+		for _, chiiki in mejirushi.daikakeiChiiki or {} do
+			if chiiki.id == teigi.chiiki then
+				local han = Iga3Shiro.sakeruOf(teigi.mitame, Iga3Shiro.SAKERU_HOKA)
+				mawari(chiiki.x + teigi.okimono.x, chiiki.z + teigi.okimono.z, han)
+			end
+		end
 	end
 	for _, chiten in mejirushi.shutsugekiChiten or {} do
 		mawari(chiten.x, chiten.z, Iga3Shiro.SAKERU_HOKA)

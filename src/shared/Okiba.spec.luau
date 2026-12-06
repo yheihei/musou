@@ -317,6 +317,57 @@ test(
 )
 
 test(
+	"罠の置物の模型（残骸を含む広がり OkimonoMitame.hankeiOf の円）は、どのステージでも範囲の縁（道の障壁の壁）から離れ、兵器・櫓・ほかの罠の置物の模型に重ならない（#313。今は罠の行のあるステージが無い（#342）ので、行を足した時に効く）",
+	function()
+		local Heiki = require("./Heiki")
+		local OkimonoMitame = require("./OkimonoMitame")
+		local mondai = {}
+		for _, id in sortedStageIds() do
+			local haichi = Haichi.get(id)
+			local mejirushi = if haichi then haichi.shikenMejirushi else nil
+			local wana = Wana.get(id)
+			if not (mejirushi and wana) then
+				continue
+			end
+			local hani = MichiShoheki.build((nyuryokuOf(id, mejirushi)))
+			-- 置物の模型の円 { 名前, x, z, 半径 }（区画の中心から）
+			local en: { { any } } = {}
+			for _, heiki in Heiki.listOf(id) do
+				table.insert(en, { `Heiki:{heiki.id}`, heiki.x, heiki.z, OkimonoMitame.hankeiOf(heiki.mitame) })
+			end
+			for _, yagura in Heiki.yaguraListOf(id) do
+				table.insert(en, { `Yagura:{yagura.id}`, yagura.x, yagura.z, OkimonoMitame.hankeiOf(yagura.mitame) })
+			end
+			for _, teigi in wana.list do
+				local chiiki
+				for _, item in mejirushi.daikakeiChiiki do
+					if item.id == teigi.chiiki then
+						chiiki = item
+					end
+				end
+				if not chiiki then
+					table.insert(mondai, `{id} Wana:{teigi.id} の地域 {teigi.chiiki} が無い`)
+					continue
+				end
+				local x, z = chiiki.x + teigi.okimono.x, chiiki.z + teigi.okimono.z
+				local han = OkimonoMitame.hankeiOf(teigi.mitame)
+				if not MichiShoheki.contains(hani, x, z, han) then
+					table.insert(mondai, `{id} Wana:{teigi.id} の模型（半径 {han}）が範囲の縁にかかる`)
+				end
+				for _, item in en do
+					local dx, dz = x - item[2], z - item[3]
+					if math.sqrt(dx * dx + dz * dz) < han + item[4] then
+						table.insert(mondai, `{id} Wana:{teigi.id} の模型が {item[1]} の模型に重なる`)
+					end
+				end
+				table.insert(en, { `Wana:{teigi.id}`, x, z, han })
+			end
+		end
+		expect(mondai).toEqual({})
+	end
+)
+
+test(
 	"伊賀2 の新しい配置の範囲は、置物を入れても変わらない（足す置物が無い）",
 	function()
 		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
