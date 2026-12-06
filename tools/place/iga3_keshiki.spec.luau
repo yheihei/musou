@@ -125,6 +125,9 @@ local function sekai(terrain: any?): Sekai
 			fn()
 		end,
 		yasumu = function() end,
+		taiyo = function(): (number, number, any)
+			return 14, 41.73, Vector3.new(-0.5, 0.648, 0.575)
+		end,
 	}
 	return {
 		env = env,
@@ -187,7 +190,17 @@ test(
 				`terrain chunks 1350 (with terrain {kazu.kaku}), columns {kazu.retsu}, cells {kazu.cells}, top {kazu.ue}`
 			)
 		).toBe(true)
-		expect(aru(out, "trees 390 (Matsu 130, Sugi 260)")).toBe(true)
+		expect(
+			aru(out, "trees 390 (Matsu 130, Sugi 260), parts 1690, trees without shadow (top above the shadow cap) 113")
+		).toBe(true)
+		-- 日の向きの見込みと、今の Lighting（読むだけ）の GetSunDirection
+		expect(aru(out, "sun model at Ninomaru 16.537h lat 55: (-0.928, 0.214, 0.306)")).toBe(true)
+		expect(
+			aru(
+				out,
+				"sun now: Lighting ClockTime 14.000 lat 41.73 GetSunDirection (-0.500, 0.648, 0.575) model (-0.500, 0.646, 0.576)"
+			)
+		).toBe(true)
 		expect(
 			aru(
 				out,
@@ -230,6 +243,25 @@ test(
 		end
 		expect(ki).toBe(390)
 		expect(mori:GetAttribute("Kazu")).toBe(parts)
+		-- 上の端が影の上限より高い木（113 本）は影を落とさない。木の上の端は足元から高さの目安の 1.2 倍の内
+		local kagenashi = 0
+		local counts: { [string]: number } = {}
+		for index, m in Hayashi.moriOf(Iga3Chikei.moriDefOf()) do
+			counts[m.kind] = (counts[m.kind] or 0) + 1
+			local group = mori:FindFirstChild(`Mori{math.floor((index - 1) / Iga3Keshiki.MORI_HITOMATOMARI) + 1}`)
+			local model = group:FindFirstChild(`{m.kind}{counts[m.kind]}`)
+			local kage = not Iga3Chikei.kiNoKage(m)
+			if not kage then
+				kagenashi += 1
+			end
+			for _, d in model:GetDescendants() do
+				expect(d.CastShadow).toBe(kage)
+				local ue = d.CFrame.Position.Y + math.max(d.Size.X, d.Size.Y, d.Size.Z) / 2
+				expect(ue <= m.y + Iga3Chikei.KI_UE * m.s).toBe(true)
+			end
+		end
+		expect(kagenashi).toBe(113)
+		expect(mori:GetAttribute("KageNashi")).toBe(113)
 		-- 1 本あたり、杉 4・松 5
 		expect(parts).toBe(260 * 4 + 130 * 5)
 		-- 遠景: 前の版は控えへ（消さない）、今の版（家 48）を同じ読み込み方で

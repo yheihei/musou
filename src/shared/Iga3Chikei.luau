@@ -130,6 +130,14 @@ function Iga3Chikei.kageNoUe(x: number, z: number): number
 	return ue - Iga3Chikei.KAGE_YOYU
 end
 
+-- 木の上の端の高さ（足元からの、高さの目安 s の倍。杉は 0.86、松は傾きを入れて 1.11 まで。検査が組んだ木で確かめる）
+Iga3Chikei.KI_UE = 1.2
+
+-- 木 m（足元 m.y、高さの目安 m.s）の上の端が、影の上限（kageNoUe）より高いか。高い木は影を落とさない部品で組む
+function Iga3Chikei.kiNoKage(m: { x: number, z: number, y: number, s: number }): boolean
+	return m.y + Iga3Chikei.KI_UE * m.s > Iga3Chikei.kageNoUe(m.x, m.z)
+end
+
 -- 点のある所の種類。"Yuka"（床）・"Michi"（壁のすぐ外の道）・"Ta"（田畑。dan は帯の番号 1〜3）・"Tanada"（段々畑。dan は段。
 -- 段の立ち上がりも含む）・"Yama"（山と丘）。muki は東西の里なら "W"・"E"
 function Iga3Chikei.tokoroOf(x: number, z: number): (string, number, string?)

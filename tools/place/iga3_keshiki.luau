@@ -16,7 +16,9 @@
 -- - 先に区画（iga3_kukaku.luau）が置いてあること。src/shared の Chikei・Hayashi・Iga3Chikei・Iga3Enkei・Haichi・Mejirushi が
 --   Rojo で同期された後に流す（Shared の写しから読む）
 -- - MODE "check": 何も変えない。描く範囲・塊とマスの数・木の数・ほかの区画・ロビー・ほかの区画の地形との離れ・遠景を
---   置き直すか・夕暮れの影・見え方の数を返す
+--   置き直すか・夕暮れの影・見え方の数と、日の向きの見込みと今の Lighting の GetSunDirection（読むだけ）を返す。日の向きの
+--   x・z の符号が見込みと違えば、影の上限が外れているので置かない
+-- - 林の木のうち、上の端が夕暮れの影の上限より高い木（西と南の壁の近く）は CastShadow を切る
 -- - MODE "place": 確かめが通ったときだけ置く。林と遠景はすぐ置き換え、地形は少しずつ描く。Terrain の Attribute の
 --   Iga3KeshikiJotai が "done" になれば済み（途中は "chikei i/N"、失敗は "fail: ..."）
 -- - MODE "chikei": 地形だけを描き直す。"buhin": 林と遠景だけを置き直す
@@ -89,6 +91,8 @@ export type Env = {
 	-- 地形を描く仕事を始める（Studio は task.spawn）と、合間に 1 コマ休む
 	hajimeru: (fn: () -> ()) -> (),
 	yasumu: () -> (),
+	-- 今の Lighting の ClockTime・GeographicLatitude・GetSunDirection（読むだけ。日の向きの見込みと照らす）
+	taiyo: (() -> (number, number, any))?,
 }
 
 -- ほかの区画（範囲の目印）とロビー（部品を包む箱）とほかの区画の地形（印の範囲）の箱。自分の区画と地形の印は除く
@@ -131,15 +135,16 @@ function Iga3Keshiki.hakoListOf(env: Env, haniList: { any }): { any }
 	return list
 end
 
--- 林を親なしで組む（Mori1・Mori2… のフォルダに、1 本 1 Model）。木の数と部品の数も返す
-function Iga3Keshiki.buildMori(env: Env, ki: { any }, stamp: string): (any, number)
+-- 林を親なしで組む（Mori1・Mori2… のフォルダに、1 本 1 Model）。部品の数と、影を落とさない木の数も返す。上の端が夕暮れの
+-- 影の上限（Iga3Chikei.kageNoUe）より高い木（西と南の壁の近く）は、低い日で戦場へ長い影を落とさないよう CastShadow を切る
+function Iga3Keshiki.buildMori(env: Env, ki: { any }, stamp: string): (any, number, number)
 	local folder = Instance.new("Folder")
 	folder.Name = Iga3Keshiki.FOLDER
 	folder:SetAttribute(Iga3Keshiki.MARK, Iga3Keshiki.VERSION)
 	folder:SetAttribute("Kai", stamp)
 	local center = env.iga3Chikei.CENTER
 	local counts: { [string]: number } = {}
-	local parts = 0
+	local parts, kagenashi = 0, 0
 	for index, m in ki do
 		local groupName = `Mori{math.floor((index - 1) / Iga3Keshiki.MORI_HITOMATOMARI) + 1}`
 		local group = folder:FindFirstChild(groupName)
@@ -153,15 +158,21 @@ function Iga3Keshiki.buildMori(env: Env, ki: { any }, stamp: string): (any, numb
 		model.Name = `{m.kind}{counts[m.kind]}`
 		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 		env.hayashi.kumu(Iga3Keshiki.API, model, m, Vector3.new(center.x + m.x, m.y, center.z + m.z), env.kasa)
+		local kage = not env.iga3Chikei.kiNoKage(m)
+		if not kage then
+			kagenashi += 1
+		end
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") then
 				parts += 1
+				d.CastShadow = kage
 			end
 		end
 		model.Parent = group
 	end
 	folder:SetAttribute("Kazu", parts)
-	return folder, parts
+	folder:SetAttribute("KageNashi", kagenashi)
+	return folder, parts, kagenashi
 end
 
 local function hokanOf(env: Env, stamp: string): any
@@ -299,7 +310,7 @@ function Iga3Keshiki.run(env: Env, mode: string): string
 		return stop(`trees {#ki} (max {Iga3Keshiki.KI_MAX})`)
 	end
 	local stamp = env.now()
-	local mori, moriParts = Iga3Keshiki.buildMori(env, ki, stamp)
+	local mori, moriParts, kagenashi = Iga3Keshiki.buildMori(env, ki, stamp)
 	local kinds = {}
 	for kind, n in shurui do
 		table.insert(kinds, `{kind} {n}`)
@@ -309,7 +320,10 @@ function Iga3Keshiki.run(env: Env, mode: string): string
 		lines,
 		`terrain chunks {kazu.chunks} (with terrain {kazu.kaku}), columns {kazu.retsu}, cells {kazu.cells}, top {kazu.ue}`
 	)
-	table.insert(lines, `trees {#ki} ({table.concat(kinds, ", ")}), parts {moriParts}`)
+	table.insert(
+		lines,
+		`trees {#ki} ({table.concat(kinds, ", ")}), parts {moriParts}, trees without shadow (top above the shadow cap) {kagenashi}`
+	)
 	local kaeru = oldEnkei == nil or oldEnkei:GetAttribute(Enkei.MARK) ~= Enkei.VERSION
 	local oldParts = 0
 	for _, d in if oldEnkei then oldEnkei:GetDescendants() else {} do
@@ -348,10 +362,26 @@ function Iga3Keshiki.run(env: Env, mode: string): string
 		)
 	end
 	table.insert(lines, `view (max terrain elevation, ignores the castle): {table.concat(miru, "; ")}`)
+	-- 日の向きの見込みを、今の Lighting（読むだけ）の GetSunDirection と照らす。x・z の向き（符号）が違えば影の上限が
+	-- 外れているので、置かない
+	local ex, ey, ez = Chikei.hiNoMuki(16.537, Iga3Chikei.IDO)
 	table.insert(
 		lines,
-		"to compare the sun model in a playtest client: local L=game.Lighting local t=L.ClockTime L.ClockTime=16.537 print(L:GetSunDirection()) L.ClockTime=t"
+		`sun model at Ninomaru 16.537h lat {Iga3Chikei.IDO}: ({string.format("%.3f, %.3f, %.3f", ex, ey, ez)})`
 	)
+	if env.taiyo then
+		local clock, lat, dir = env.taiyo()
+		local mx, my, mz = Chikei.hiNoMuki(clock, lat)
+		table.insert(
+			lines,
+			`sun now: Lighting ClockTime {string.format("%.3f", clock)} lat {string.format("%.2f", lat)} GetSunDirection ({string.format(
+				"%.3f, %.3f, %.3f",
+				dir.X,
+				dir.Y,
+				dir.Z
+			)}) model ({string.format("%.3f, %.3f, %.3f", mx, my, mz)})`
+		)
+	end
 	if mode == "check" then
 		mori:Destroy()
 		table.insert(lines, "checked only (nothing changed)")
@@ -470,6 +500,10 @@ function Iga3Keshiki.studioEnv(): Env
 			return string.format("%04d%02d%02d-%02d%02d%02d", t.year, t.month, t.day, t.hour, t.min, t.sec)
 		end,
 		kasa = kasa,
+		taiyo = function(): (number, number, any)
+			local Lighting = game:GetService("Lighting")
+			return Lighting.ClockTime, Lighting.GeographicLatitude, Lighting:GetSunDirection()
+		end,
 		hajimeru = function(fn: () -> ())
 			task.spawn(fn)
 		end,

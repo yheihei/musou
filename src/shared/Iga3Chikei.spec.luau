@@ -223,6 +223,15 @@ test(
 		end
 		expect(kazu).toEqual(Iga3Chikei.KI_KAZU)
 		expect(#ki <= 475).toBe(true)
+		-- 上の端が夕暮れの影の上限より高い木（西と南の壁の近く。置く道具が影を切る）
+		local kagenashi: { [string]: number } = {}
+		for _, m in ki do
+			if Iga3Chikei.kiNoKage(m) then
+				local w = if m.z > hanZ then "S" elseif m.x < -hanX then "W" else "hoka"
+				kagenashi[w] = (kagenashi[w] or 0) + 1
+			end
+		end
+		expect(kagenashi).toEqual({ S = 53, W = 60 })
 		-- 城の後ろ（北）がいちばん多い
 		expect(muki.N > muki.S and muki.S > muki.W and muki.W > muki.E).toBe(true)
 	end
