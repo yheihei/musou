@@ -134,3 +134,20 @@ test("書き出した管狐の型紙は骨 36 本で、縮めた前後の長さ�
 		* kitsunebi:GetAttribute(Karada.SCALE_ATTRIBUTE)
 	expect(near(nagasa, kitsunebiNagasa)).toBe(true)
 end)
+
+test("動きの表（Kemono.luau）が書く骨と尻尾の炎の骨は、どれも型紙にある", function()
+	local Config = require("../../src/shared/Config")
+	local Kemono = require("../../src/shared/Kemono")
+	for id, hyo in Kemono.HYO do
+		local hone = honeOf(yomu(id))
+		for _, name in hyo.hone do
+			if not hone[name] then
+				error(`{id} の型紙に骨 {name} が無い`)
+			end
+		end
+		expect(hone[Config.Kemono.AtamaHone] ~= nil).toBe(true)
+		for _, name in Config.Kemono.Honoo.Hone[id] or {} do
+			expect(hone[name] ~= nil).toBe(true)
+		end
+	end
+end)
