@@ -346,7 +346,8 @@ function ObiKanri.matsu(tsuzukeru: () -> boolean): boolean
 end
 
 -- HikeiNoticeController だけが呼ぶ。出ている撃破の札に次の撃破をまとめて、読ませる秒数を数え直した。台詞が待つ秒数の
--- 上限（SerifuMachiMax）も、まとめた時から数え直す（数え直さないと、札が消える前に上限が来て、札の上に台詞が積まれる）
+-- 上限（SerifuMachiMax）も、まとめた時から数え直す（数え直さないと、札が消える前に上限が来て、札の上に台詞が積まれる）。
+-- 狭い配置で予兆つきの知らせのために隠していた知らせを戻した時（#316。naibu.kikenKimeru）も同じ
 function ObiKanri.nobashita()
 	matsuKagiri = math.max(matsuKagiri, os.clock() + Config.KaiwaObi.SerifuMachiMax)
 end

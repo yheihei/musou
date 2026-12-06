@@ -2536,10 +2536,15 @@ haichi = function(dashita: Frame?)
 			haichiMouIchido = false
 			-- 狭い配置で予兆つきの知らせが出ている間は、急がない知らせを隠し、消えたら戻す（#316。置き場所を決める前）
 			naibu.kikenKimeru()
+			local kiken = naibu.kikenWakuOf()
 			-- 2 段が入るか（会話の枠が出た・消えた、配置が変わった）を確かめ直してから、置き場所を決める（#159）
 			naibu.niDanKimeru()
 			naibu.haichiIkkai(saki)
 			saki = nil
+			-- 置き場所を決める間に予兆つきの知らせが保持から出た・保持になったら、隠すか戻すかを決め直す
+			if naibu.kikenWakuOf() ~= kiken then
+				haichiMouIchido = true
+			end
 			if not haichiMouIchido then
 				break
 			end
@@ -2731,6 +2736,9 @@ function naibu.kikenKimeru()
 	list:SetAttribute("KikenKakushi", kaisu.kikenKakushi)
 	list:SetAttribute("KikenModoshi", kaisu.kikenModoshi)
 	if modoshita then
+		-- 帯が空くのを待っている台詞は、戻した知らせが消えるまで待つ（待つ秒数の上限を戻した時から数え直す。数え直さないと、
+		-- 知らせ → 予兆つき → 戻した知らせの間に上限が来て、戻した知らせの上に台詞が積まれる）
+		ObiKanri.nobashita()
 		afureWoKesu()
 	end
 end
