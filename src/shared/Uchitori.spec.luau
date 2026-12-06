@@ -143,26 +143,26 @@ test(
 )
 
 test(
-	"一時退避→予備兵なし→退場: 退避の法螺貝の後も最終撃破で専用の音を1回鳴らし、台詞は最初に倒した人の帰属を使う",
+	"一時退避→予備兵なし→退場: 敵将の撃破を伝える札が出るたびに撃破の音を鳴らし（#381）、台詞は最初に倒した人の帰属を使う",
 	function()
 		local ba = newBa()
 		gekiha(ba, "Teki1", "yhei")
 		expect(ba.shirase).toEqual({ "Teki1:Taihi" })
-		expect(ba.naratta).toEqual({ "Seiatsu" })
-		-- 待つ間に予備兵が尽きた（伏兵の返却で戻れるので、まだ確定しない。音はまとめる）
+		expect(ba.naratta).toEqual({ HokokuOto.UCHITORI_OTO })
+		-- 待つ間に予備兵が尽きた（伏兵の返却で戻れるので、まだ確定しない。予備兵なしの札も撃破の札として鳴らす。#381）
 		ba.now = 0.3
 		yobiheiWoTsukusu(ba, "Teki1")
 		expect(gundanOf(ba, "Teki1").jotai).toBe("Saikimachi")
 		expect(ba.shirase).toEqual({ "Teki1:Taihi", "Teki1:Fuka" })
-		expect(ba.naratta).toEqual({ "Seiatsu" })
+		expect(ba.naratta).toEqual({ HokokuOto.UCHITORI_OTO, HokokuOto.UCHITORI_OTO })
 		expect(ba.serifu).toEqual({})
-		-- 残った兵が戦場で尽きて遅れて退場（法螺貝から 0.5 秒でも専用の音は消さない）。退場させたのはプレイヤーの手ではないが、
+		-- 残った兵が戦場で尽きて遅れて退場（前の撃破の音から 0.2 秒でも専用の音は消さない）。退場させたのはプレイヤーの手ではないが、
 		-- 退場の前の最後の撃破の帰属を使う
 		ba.now = 0.5
 		nokoriWoUshinau(ba, "Teki1")
 		expect(gundanOf(ba, "Teki1").jotai).toBe("Taijo")
 		expect(ba.shirase).toEqual({ "Teki1:Taihi", "Teki1:Fuka", "Teki1:Uchitori" })
-		expect(ba.naratta).toEqual({ "Seiatsu", HokokuOto.UCHITORI_OTO })
+		expect(ba.naratta).toEqual({ HokokuOto.UCHITORI_OTO, HokokuOto.UCHITORI_OTO, HokokuOto.UCHITORI_OTO })
 		expect(ba.serifu).toEqual({ "yhei:Dasu" })
 		-- 撃破数は撃破の1回だけ（遅れた最終撃破の演出で足さない）
 		expect(ba.gekihasu).toEqual({ yhei = 1 })
@@ -170,7 +170,7 @@ test(
 )
 
 test(
-	"予備兵なし→伏兵の返却→再起: 予備兵なしの一時退避は確定せず、戻って再出撃する（撃破の知らせ・専用の音・台詞を出さない）",
+	"予備兵なし→伏兵の返却→再起: 予備兵なしの一時退避は確定せず、戻って再出撃する（撃破の知らせ・台詞を出さない。音は予備兵なしの札の撃破の音と、敵の再出撃の太鼓だけ。#381）",
 	function()
 		local ba = newBa()
 		-- 上忍が伏兵を出した後、残りの予備兵を失ってから倒される
@@ -192,7 +192,7 @@ test(
 		expect((Gundan.saiki(ba.state, "Teki1", "Fumoto", ba.now))).toBe(Config.Gundan.SaikiHealth)
 		fukusei(ba)
 		expect(ba.shirase).toEqual({ "Teki1:Fuka", "Teki1:Saishutsugeki" })
-		expect(table.find(ba.naratta, HokokuOto.UCHITORI_OTO)).toBe(nil)
+		expect(ba.naratta).toEqual({ HokokuOto.UCHITORI_OTO, "Kanraku" })
 		expect(ba.serifu).toEqual({})
 	end
 )
@@ -281,7 +281,12 @@ test(
 		Gundan.removeButai(ba.state, "Teki2", "Haiso")
 		fukusei(ba)
 		expect(ba.shirase).toEqual({ "Teki1:Fuka", "Teki2:Fuka", "Teki1:Uchitori", "Teki2:Uchitori" })
-		expect(ba.naratta).toEqual({ "Seiatsu", HokokuOto.UCHITORI_OTO, HokokuOto.UCHITORI_OTO })
+		expect(ba.naratta).toEqual({
+			HokokuOto.UCHITORI_OTO,
+			HokokuOto.UCHITORI_OTO,
+			HokokuOto.UCHITORI_OTO,
+			HokokuOto.UCHITORI_OTO,
+		})
 		expect(ba.serifu).toEqual({ "yhei:Dasu", "hayate:Matome" })
 		expect(ba.gekihasu).toEqual({ yhei = 1, hayate = 1 })
 	end

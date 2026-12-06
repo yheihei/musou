@@ -28,7 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HikeiHakka = require(ReplicatedStorage.Shared.HikeiHakka)
-local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local HokokuOto = require(ReplicatedStorage.Shared.HokokuOto)
 local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local HokokuOtoKanri = require(script.Parent.Parent.HokokuOtoKanri)
@@ -93,9 +93,9 @@ local function dasu(hakka: HikeiHakka.Hakka, machi: number)
 	end
 	local oto = os.clock() - setchiAt >= KANE_AKI
 	if oto then
-		SoundPlayer.playUi("HikeiHatsudo")
-		-- 右上の良報・悪報の音を、秘計の発動の音の直後に重ねない（#138。秘計の知らせと同じ）
-		HokokuOtoKanri.hikeiHatsudo()
+		-- 実発火（伏兵の奇襲・罠の炸裂が戦場で起きた）この時に、秘計の発動の音を知らせの音の共通の口から鳴らす（#381。
+		-- 良報・悪報の音を直後に重ねないのも同じ口が見る。#138）
+		HokokuOtoKanri.hyoji(HokokuOto.otoOf("Hikei"))
 	end
 	if GekihaHyoji.isKeigen() then
 		kiroku(hakka, "Keigen", oto, machi)

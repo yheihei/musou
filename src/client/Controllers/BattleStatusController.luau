@@ -29,9 +29,9 @@
 -- - 拠点の軍が変わったら（ReplicatedStorage.Kyoten の拠点ごとの Attribute の Gun）、戦況を出している間だけ、
 --   自分の軍の拠点が陥落したときに Kanraku の効果音を本人に鳴らす（判断は ReplicatedStorage.Shared.Sounds の
 --   kyotenSceneFor）。出撃で拠点を作ったときと、途中で読み込んだときは鳴らさない。自分の軍（味方軍）が制圧したときの
---   Seiatsu は、ここからでなく、サーバーの制圧の合図で HokokuOtoKanri がいかなるときも鳴らす（#225 の PM判断 2026-11-30）。
---   右上の上忍の軍団の知らせの良報・悪報の音（#138）と同じ音なので、HokokuOtoKanri に渡して1つの間隔の決まりで鳴らす
---   （同時の制圧と敵将の撃破で法螺貝を重ねない。拠点の音は1回のまま）
+--   Seiatsu は、ここからでなく、制圧の札「拠点制圧」が画面に出た時に鳴る（#225 の PM判断 2026-11-30・#381）。
+--   知らせの札の良報・悪報の音（#138）と同じ音なので、知らせの音の共通の口 HokokuOtoKanri.hyoji に渡して1つの間隔の
+--   決まりで鳴らす（拠点の音は1回のまま）
 -- - タッチの配置（スマホの戦闘の操作ボタンを出している間と、画面が小さい人の戦闘の画面。Ui.touchLayout の active）では、画面の大きさに合わせて枠ごと縮める（Ui.fitTouchLayout）。
 --   縮めても文字が読める下限を下回らないよう、枠の中の文字の大きさと段の組み方を BattleStatus.haichiOf で決め直す
 --   （入らなければ上下の余白と段の間から詰め、2段も入らなければ残り時間と中央の文だけを1段に並べる。
@@ -51,6 +51,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
+local HokokuOto = require(ReplicatedStorage.Shared.HokokuOto)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
@@ -497,9 +498,10 @@ function BattleStatusController.start()
 			refreshRemaining()
 		end
 	end)
-	-- 拠点の軍が変わったら、陥落の効果音を鳴らす（制圧の音は制圧の合図から。#225）。拠点ごとに最後に見た軍を覚えておき、比べる。
-	-- 最初に見た軍（出撃で拠点を作ったときと、途中で読み込んだとき）は覚えるだけで鳴らさない。
-	-- 鳴らすかは HokokuOtoKanri が、右上の知らせの良報・悪報の音と合わせて決める（戦況を出していない間は鳴らさない）。
+	-- 拠点の軍が変わったら、陥落の効果音を鳴らす（制圧の音は制圧の札から。#225）。拠点ごとに最後に見た軍を覚えておき、比べる。
+	-- 最初に見た軍（出撃で拠点を作ったときと、途中で読み込んだとき）は覚えるだけで鳴らさない。陥落には札が無く、戦況と
+	-- ミニマップの拠点の色が替わったこの時が画面に出た時なので、ここから知らせの音の共通の口へ渡す（#381）。鳴らすかは
+	-- HokokuOto.hyojiOf が、知らせの札の良報・悪報の音と合わせて決める（戦況を出していない間は鳴らさない）。
 	-- 拠点の Configuration は決着とロビーへの戻りで消えるので、つないだ接続も一緒に切れる
 	local function watchKyoten(kyoten: Instance)
 		local known = kyoten:GetAttribute("Gun")
@@ -507,7 +509,10 @@ function BattleStatusController.start()
 			local gun = kyoten:GetAttribute("Gun")
 			local before = known
 			known = gun
-			HokokuOtoKanri.kyoten(before, gun, gui.screen.Enabled)
+			local oto = HokokuOto.otoKyoten(before, gun, "Mikatagun")
+			if oto then
+				HokokuOtoKanri.hyoji(oto, gui.screen.Enabled)
+			end
 		end)
 	end
 

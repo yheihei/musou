@@ -1,71 +1,56 @@
 --!strict
--- 右上の戦況報告（秘計の知らせの並び。HikeiNoticeController）と拠点の制圧・陥落に添える、プレイヤーの側から見た良い報告
--- （良報）と悪い報告（悪報）の音の決まり（#138 の PM判断 2026-10-22。本人の、良い報告と悪い報告を耳で聞き分けたいという感想）。
--- Roblox の API は使わない。鳴らすのはクライアントの HokokuOtoKanri。最短の間隔は Config.luau の Sound 節の HokokuKankaku にある。
+-- 画面に出した情報（足元の帯の知らせの札・上の目標の行・戦況の拠点の色）に添える、プレイヤーの側から見た良い報告（良報）と
+-- 悪い報告（悪報）などの音の決まり（#138 の PM判断 2026-10-22。本人の、良い報告と悪い報告を耳で聞き分けたいという感想）。
+-- Roblox の API は使わない。鳴らすのはクライアントの HokokuOtoKanri.hyoji。最短の間隔は Config.luau の Sound 節の HokokuKankaku。
 --
--- - 素材は足さず、良報は拠点の制圧の法螺貝（Sounds.luau の Seiatsu）、悪報は拠点の陥落の太鼓（Kanraku）を使い回す
+-- - 音は、その情報が画面に出た時に鳴らす（#381。本人 2026-12-06「情報表示時に音がなるように共通のインターフェース」）。合図や
+--   Remote を受けた時には鳴らさない。知らせを出す側は、出した情報の音の札（Oto。種類と軍だけ）を作り、出した時に
+--   HokokuOtoKanri.hyoji へ渡す。足元の帯の札は、札に音を持たせ、札が初めて画面に見えたコマで鳴る（HikeiNoticeController の
+--   showPanel の oto。出している札にまとめて文が増えた時も鳴る）。出さなかった札（帯の待ちで捨てた・ゆずった・押し出された・
+--   戦闘の外）は鳴らさない。何を鳴らすかはここの hyojiOf が決める
 -- - 良し悪しは、知らせの陣営と出来事の種類で決める（画面の文では決めない）。出来事の種類ごとの良し悪しは、下の表 KEI の
 --   1 か所に置く（#355 の本人の依頼 2026-12-05「良いことが起きた時は歓声、悪いことが起きた時は悪い音と統一した挙動」）。
---   知らせを出す側（サーバーの各 Service・クライアントの札）は種類と軍を渡すだけで、ステージ ID・人物 ID では分けない。
---   新しい出来事は、表に 1 行足せば鳴る
--- - 上忍の軍団の知らせ（Remotes.NotifyGundan）は、その上忍の軍から見た良し悪し（KEI の Gundan。撃破から続く一時退避・
---   予備兵なしの一時退避（Fuka）・撤退と最終撃破は悪く、再出撃は良い）を、上忍がプレイヤーの軍でなければ裏返す。敵将の撃破
---   （一時退避）・予備兵なし・最終撃破と味方の再出撃は良報、味方将の撃破（一時退避）・予備兵なし・撤退と敵の再出撃は悪報
--- - 士気の知らせ（Remotes.NotifyShiki。ShikiNotice）も同じ形で、士気が上がった時（Josho）だけ、上げた軍から見て良い出来事と
---   して、プレイヤーの軍なら良報（歓声の場面 Ryoho）、相手の軍なら悪報の太鼓（KEI の Shiki。#355）。上がっていない時
---   （最高潮のまま Saikocho・低いまま Kawarazu）は表に無いので中立で、音を足さない。判断するのは知らせを受けた時（上忍の
---   軍団の知らせと同じ。#355 の PM判断 2026-12-05 20:20）。札は帯の順番を待ち、待ちの上限で捨てられることがあるが
---   （ObiJun.SUTERU_JUN の先頭）、音は札と別に、受けた時刻で今までの間隔の決まりのまま鳴らす
--- - 拠点は、自分の軍が制圧したら良報、自分の軍の拠点が陥落したら悪報（Sounds.kyotenSceneFor と同じ事実で、前と同じ音）
--- - 表に無い種類（知らない上忍の軍団の知らせ。秘計の知らせや撃破の札はここへ渡さない）は中立で、音を足さない
--- - 同じ上忍の撃破から続く一時退避・予備兵なし・撤退は同じ出来事として、最初の1件だけを音の候補にする（再出撃でまとめを解く）
+--   ステージ ID・人物 ID では分けない。新しい出来事は、表に 1 行足せば鳴る
+-- - 素材は足さず、良報は拠点の制圧の法螺貝（Sounds.luau の Seiatsu）、悪報は拠点の陥落の太鼓（Kanraku）を使い回す。プレイヤーに
+--   とっての良報には祝賀・良報の短い歓声の場面（Kanki.luau。#138 の PM判断 2026-10-30）を添え、歓声の素材があればクライアントが
+--   法螺貝と専用の音の代わりに歓声を鳴らす（鳴らすか・間隔の判断はここのまま）。悪報には添えない
+-- - 上忍の軍団の知らせ（Remotes.NotifyGundan）は、その上忍の軍から見た良し悪し（KEI の Gundan）を、上忍がプレイヤーの軍で
+--   なければ裏返す。士気の知らせ（Remotes.NotifyShiki）も同じ形で、上がった時（Josho）だけ鳴らす（#355）
+-- - 敵将の撃破を伝える札（「{名前}を撃破！」・敵将の「一時退避」「予備兵なし」。GEKIHA_FUDA）は、撃破の歓声（場面 Uchitori。
+--   素材が無い間は専用の短い金属音 Config.luau の Uchitori 節の Oto）を、鳴らしている歓声を止めて頭から、いかなるときも鳴らす
+--   （本人の指示 2026-11-30「撃破時はいかなるときも歓声を鳴らすのを仕様として」。gekiha）。札の出ない撃破（首領・帳簿を使わない
+--   ステージ・札を黙らせる人物の一時退避）は、サーバーが撃破の合図に「札を送らなかった」を添え、クライアントが倒した時に同じ
+--   歓声を鳴らす（Oto の Gekiha）。札を送った撃破は、合図では鳴らさず札が出た時に鳴らす
+-- - 自分の軍の拠点の制圧の札「拠点制圧」と、危機の札（「{名前}が危ない！ 救援を」「{拠点}から増援が来襲！」）も、札が出た時に
+--   いかなるときも鳴らす（#225 の PM判断 2026-11-30・#236 の PM判断 2026-12-02。seiatsu・kiki）
+-- - 1 枚の札に 1 つの音（#381）。前は同じ上忍の撃破から続く知らせを 1 件にまとめて後の札を鳴らさなかったが、札は帯に 1 枚ずつ
+--   出るので、出た札はどれも鳴らす
 -- - 同じ系統の音は HokokuKankaku 秒に1回まで。悪報を良報より先にし、良報を抑えている間でも新しい悪報は鳴らす（悪報を鳴らした
---   後の HokokuKankaku 秒は良報も鳴らさない）。秘計の発動の音（HikeiHatsudo）は今までどおり鳴らし、その後の HokokuKankaku 秒は
---   良報も悪報も重ねない
--- - 目標の指示の音（段が進んだ・目標の更新。Mokuhyo.OTO）は中立で、秘計の発動の音ではないので、間隔を取らない（mokuhyo。
---   #355。前は秘計の発動の音と同じに数えたので、「兵器が働く → 士気上昇 → 段が進む」が同時に起きると良報が消えた）。
---   目標の音の後でも、良報と悪報は今までの決まり（同じ系統は HokokuKankaku 秒に1回）で鳴る
--- - 抑えた音は待たせず、後から鳴らさない（知らせの文は消さない）
--- - 鳴らせない間（戦闘の出撃メンバーでない間・イベントシーンの間）は鳴らさないが、そのときの撃破もまとめには数える
--- - 敵の将の撃破は、いかなるときも鳴らす（本人の指示 2026-11-30「撃破時はいかなるときも歓声を鳴らすのを仕様として。共通
---   動作にしてね」。gekiha）。敵の将が倒された合図（GundanNotice.GEKIHA_AIZU。札が出なくても届く）と、「{名前}を撃破！」の
---   知らせ（上忍の軍団の知らせの Uchitori。#138 の PM判断 2026-10-23 20:10）のどちらにも、法螺貝でなく専用の短い金属音
---   （Config.luau の Uchitori 節の Oto。登録済みの Guard を仮に使う。歓声の素材があれば歓声）を鳴らす。同じ将の 2 回目
---   （出し直した追手・同じ名前の別の出会い）・同時の撃破・撃破から続く知らせのまとめ・良報と悪報と秘計の発動の音の間隔・
---   鳴らせない間（イベントシーンの間など）のどれでも消さない（前は上忍ごとに 1 回・専用の音どうしは HokokuKankaku 秒に
---   1 回・鳴らせない間は鳴らさない、だった）。撃破の音を鳴らした後の HokokuKankaku 秒は、ほかの良報の法螺貝を重ねない
---   （悪報は今までどおり鳴らす）。「{名前}を撃破！」の知らせは撃破の続きのまとめにも数え、この後に法螺貝を足さない
--- - 自分の軍の拠点の制圧も、いかなるときも鳴らす（#225 の PM判断 2026-11-30。本人 2026-11-30「おすすめですすめていいよ」。
---   seiatsu）。拠点の軍の変化でなく、サーバーの制圧の合図（GundanNotice.SEIATSU_AIZU）で鳴らし、秘計の発動の音・撃破の
---   音・ほかの良報と悪報の間隔・鳴らせない間（戦況を出していない間）で消さない。拠点の軍の変化（kyotenOf）から鳴らすのは
---   自分の軍の拠点の陥落（悪報）だけ（クライアントの HokokuOtoKanri.kyoten。陥落は今までどおり間隔と鳴らせない間を見る）
--- - 危機の札（「{名前}が危ない！ 救援を」）が出た時も、いかなるときも悪報の太鼓を鳴らす（#236 の PM判断 2026-12-02。kiki）。
---   札を出す所（クライアントの HikeiNoticeController の showKyotenKiki）から呼ぶので、札が待たされた時は札と同じ時に鳴る
--- - プレイヤーにとっての良報（敵将の最終撃破・自分の軍の拠点の制圧・上忍の軍団の知らせの良報）には、祝賀・良報の短い歓声の場面
---   （Kanki.luau。#138 の PM判断 2026-10-30）を添える。歓声の素材を登録したら、クライアントがこの場面で法螺貝と専用の音の
---   代わりに歓声を鳴らす（鳴らすか・間隔・まとめの判断はここのまま）。悪報には添えない
+--   後の HokokuKankaku 秒は良報も鳴らさない）。秘計の発動の音（HikeiHatsudo）の後の HokokuKankaku 秒は良報も悪報も重ねない。
+--   帯の札は 1 枚ずつ出るのでふだんは掛からず、帯を使わない狭い画面で札が同時に出た時の重なりを防ぐ。抑えた音は後から鳴らさない
+-- - 鳴らせない間（戦闘の出撃メンバーでない間・イベントシーンの間）は鳴らさない（いかなるときもの行は除く）
+-- - 目標の指示の音（Mokuhyo.OTO）は中立で、上の目標の行の文が替わった時に鳴らす（#314。MokuhyoKanri.todoita）。間隔を取らない
+--   （#355。この後の良報と悪報を消さない）
+-- - 自分の軍の拠点の陥落は札が無く、戦況とミニマップの拠点の色が替わった時に鳴らす（BattleStatusController）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
 local Kanki = require("./Kanki")
+local Mokuhyo = require("./Mokuhyo")
 local Sounds = require("./Sounds")
 
 -- 良報か悪報か
 export type Kei = "Ryoho" | "Akuho"
 
--- 判断の結果。鳴らす・中立（音を足さない）・同じ出来事の続き・鳴らせない間・同じ系統か上の系統の間隔の中・秘計の発動の音の後
-export type Kekka = "Narasu" | "Chuuritsu" | "Matome" | "Mienai" | "Kankaku" | "Hikei"
+-- 判断の結果。鳴らす・中立（音を足さない）・鳴らせない間・同じ系統か上の系統の間隔の中・秘計の発動の音の後
+export type Kekka = "Narasu" | "Chuuritsu" | "Mienai" | "Kankaku" | "Hikei"
 
 -- 音を決める報告1件
 export type Hokoku = {
 	-- 良報か悪報か。中立は nil
 	kei: Kei?,
-	-- 同じ出来事の続きをまとめる鍵（上忍の撃破から続く知らせ）。nil ならまとめない
-	matome: string?,
-	-- まとめを解く鍵（上忍の再出撃）。nil なら解かない
-	tokeru: string?,
-	-- 敵将の撃破の知らせ（Uchitori）の鍵（上忍の軍と表示名）。あれば良報・悪報の音でなく、撃破の音をいかなるときも鳴らす
-	-- （gekiha）。nil なら普通の報告
+	-- 敵将の撃破を伝える札（GEKIHA_FUDA）の鍵（上忍の軍と表示名）。あれば良報・悪報の音でなく、撃破の音をいかなるときも
+	-- 鳴らす（gekiha）。nil なら普通の報告
 	uchitori: string?,
 	-- 鳴らすと決めたときに、歓声の素材があれば代わりに鳴らす祝賀・良報の歓声の場面。プレイヤーにとっての良報だけ。nil なら歓声にしない
 	kanki: Kanki.Bamen?,
@@ -76,8 +61,38 @@ export type State = {
 	naratta: { [Kei]: number },
 	-- 最後に秘計の発動の音を鳴らした時刻
 	hikei: number,
-	-- 撃破から続く知らせを1件にまとめている上忍の鍵
-	matome: { [string]: boolean },
+}
+
+-- 画面に出した情報の音の種類（#381）。足元の帯の札（Gundan 上忍の軍団の知らせ・Shiki 士気の知らせ・Kiki 危機と来襲・
+-- Seiatsu 拠点制圧・Hikei 秘計の発動）、札の出ない敵将の撃破（Gekiha）、上の目標の行（Mokuhyo）、戦況の拠点の色（Kanraku
+-- 自分の軍の拠点の陥落）
+export type OtoShurui = "Gundan" | "Shiki" | "Kiki" | "Seiatsu" | "Hikei" | "Gekiha" | "Mokuhyo" | "Kanraku"
+
+-- 画面に出した情報 1 件の音の札（#381）。知らせを出す側が作り、出した時に HokokuOtoKanri.hyoji へ渡す。kind・gun・name は
+-- Gundan（上忍の軍団の知らせの種類・上忍の軍・表示名）と Shiki（士気の知らせの種類・士気を上げた軍）だけが使う
+export type Oto = {
+	shurui: OtoShurui,
+	kind: string?,
+	gun: string?,
+	name: string?,
+}
+
+-- 音の札 1 件をどう鳴らすか（hyojiOf の返り値）
+export type Kettei = {
+	-- 鳴らす音（Sounds.luau の登録表の名前）。nil は鳴らさない
+	oto: string?,
+	kekka: Kekka,
+	-- 歓声の素材があれば代わりに鳴らす場面。nil なら歓声にしない
+	kanki: Kanki.Bamen?,
+	-- 鳴らしている歓声を止めて、場面の区間で頭から鳴らし直すか（撃破と制圧。KankiKanri.narasu の naosu）
+	naosu: boolean,
+	-- 歓声に替えられない時に、登録表の音でなく専用の短い金属音（Config.luau の Uchitori 節の Oto）で鳴らすか
+	uchitori: boolean,
+	-- 後から止められる鳴らし方にするか（目標の音。SoundPlayer.playUi の tomerareru）
+	tomerareru: boolean,
+	-- 確認用の記録に書く出所（「Gundan.Taihi」など。ASCII）と系統（Ryoho・Akuho・-）
+	dedokoro: string,
+	kei: string,
 }
 
 local HokokuOto = {}
@@ -94,8 +109,8 @@ local SAKI: { [Kei]: number } = { Ryoho = 1, Akuho = 2 }
 -- 表に無い種類は中立（音を足さない）。知らせの種類を足したら、ここに1行足す。
 -- - Gundan（上忍の軍団の知らせ GundanNotice の kind）と Shiki（士気の知らせ ShikiNotice の kind）は、知らせの軍（上忍の軍・
 --   士気を上げた軍）から見た良し悪し。プレイヤーの軍ならこのまま、相手の軍なら裏返す（keiOf）
--- - Kyoten（拠点の軍の変化。Sounds.kyotenSceneFor の場面）と Itsumo（いかなるときも鳴らす入口。敵将の撃破の合図 gekiha・
---   自分の軍の拠点の制圧の合図 seiatsu・危機の札と来襲の札 kiki）は、プレイヤーから見た良し悪し（軍で裏返さない）
+-- - Kyoten（拠点の軍の変化。Sounds.kyotenSceneFor の場面）と Itsumo（いかなるときも鳴らす入口。札の出ない敵将の撃破 gekiha・
+--   拠点制圧の札 seiatsu・危機の札と来襲の札 kiki）は、プレイヤーから見た良し悪し（軍で裏返さない）
 HokokuOto.KEI = {
 	Gundan = {
 		Taihi = "Akuho",
@@ -128,18 +143,16 @@ HokokuOto.KEI = {
 	},
 } :: { [string]: { [string]: Kei } }
 
--- 同じ上忍の撃破から続く知らせの種類（最初の1件だけを音の候補にする）と、まとめを解く種類
--- 窮地で倒された知らせ（Utareta。#339）も同じ撃破から続く（すぐ後の撤退の札と音を重ねない）
-HokokuOto.GEKIHA_TSUZUKI =
-	{ Taihi = true, Fuka = true, Tettai = true, Uchitori = true, Utareta = true } :: { [string]: boolean }
-HokokuOto.MATOME_KAIJO = { Saishutsugeki = true } :: { [string]: boolean }
--- 撃破の音をいかなるときも鳴らす、敵将の撃破の知らせの種類
-HokokuOto.UCHITORI = { Uchitori = true } :: { [string]: boolean }
+-- 敵将の撃破を伝える札の種類（#381）。プレイヤーにとっての良報（相手の軍の上忍）なら、撃破の歓声をいかなるときも鳴らす。
+-- 「{名前}を撃破！」と、予備兵があって再起する敵将の「一時退避」・予備兵の無い「予備兵なし」（倒した時に出る札）
+HokokuOto.GEKIHA_FUDA = { Uchitori = true, Taihi = true, Fuka = true } :: { [string]: boolean }
+-- 秘計の発動の音（Sounds.luau の登録表の名前）
+HokokuOto.HIKEI_OTO = "HikeiHatsudo"
 
 local URAGAESHI: { [Kei]: Kei } = { Ryoho = "Akuho", Akuho = "Ryoho" }
 
 function HokokuOto.new(): State
-	return { naratta = {}, hikei = -math.huge, matome = {} }
+	return { naratta = {}, hikei = -math.huge }
 end
 
 -- 系統 keito（KEI の Gundan か Shiki）の知らせ（種類 kind、知らせの軍 gun）が、軍 playerGun のプレイヤーにとって良報か悪報か。
@@ -159,33 +172,25 @@ function HokokuOto.keiOfGundan(kind: string, gun: string, playerGun: string): Ke
 end
 
 -- 士気の知らせ（種類 kind。ShikiNotice の kind、士気を上げた軍 gun）の報告（#355）。上がった時（Josho）だけ、上げた軍が
--- プレイヤーの軍なら良報（歓声の場面 Ryoho）、相手の軍なら悪報。上がっていない時は中立（kei が nil）。まとめの鍵は持たない
--- （間隔と鳴らせない間は、ほかの良報・悪報と同じに handan が見る）
+-- プレイヤーの軍なら良報（歓声の場面 Ryoho）、相手の軍なら悪報。上がっていない時は中立（kei が nil）。間隔と鳴らせない間は、
+-- ほかの良報・悪報と同じに handan が見る
 function HokokuOto.shikiOf(kind: string, gun: string, playerGun: string): Hokoku
 	local kei = HokokuOto.keiOf("Shiki", kind, gun, playerGun)
 	return { kei = kei, kanki = if kei == "Ryoho" then "Ryoho" else nil }
 end
 
--- 上忍の軍団の知らせ（種類 kind、上忍の軍 gun と表示名 name）の報告。同じ上忍の撃破の続きは軍と表示名でまとめる。
--- 敵将の撃破（Uchitori）は、プレイヤーにとっての良報（敵将）なら撃破の音をいかなるときも鳴らす。良報には歓声の場面
--- （敵将の撃破は Uchitori、ほかは Ryoho）を添える
+-- 上忍の軍団の知らせ（種類 kind、上忍の軍 gun と表示名 name）の報告。敵将の撃破を伝える札（GEKIHA_FUDA）は、プレイヤーに
+-- とっての良報（敵将）なら撃破の音をいかなるときも鳴らす。良報には歓声の場面（敵将の撃破は Uchitori、ほかは Ryoho）を添える
 function HokokuOto.gundanOf(kind: string, gun: string, name: string, playerGun: string): Hokoku
-	local kagi = `{gun}/{name}`
 	local kei = HokokuOto.keiOfGundan(kind, gun, playerGun)
-	local uchitori = if HokokuOto.UCHITORI[kind] and kei == "Ryoho" then kagi else nil
+	local uchitori = if HokokuOto.GEKIHA_FUDA[kind] and kei == "Ryoho" then `{gun}/{name}` else nil
 	local kanki: Kanki.Bamen? = nil
 	if uchitori then
 		kanki = "Uchitori"
 	elseif kei == "Ryoho" then
 		kanki = "Ryoho"
 	end
-	return {
-		kei = kei,
-		matome = if HokokuOto.GEKIHA_TSUZUKI[kind] then kagi else nil,
-		tokeru = if HokokuOto.MATOME_KAIJO[kind] then kagi else nil,
-		uchitori = uchitori,
-		kanki = kanki,
-	}
+	return { kei = kei, uchitori = uchitori, kanki = kanki }
 end
 
 -- 拠点の軍が before から after に変わったときの、軍 playerGun のプレイヤーへの報告。自分の軍の制圧は良報（歓声の場面は
@@ -218,15 +223,15 @@ local function kankakuNoNaka(state: State, kei: Kei, now: number, kankaku: numbe
 	return false
 end
 
--- 敵の将の撃破（敵の将が倒された合図と、「{名前}を撃破！」の知らせ）に時刻 now に鳴らす音（Sounds.luau の登録表の名前。
--- 歓声の素材があれば、クライアントが歓声の場面 Uchitori に替える）と、判断の結果。いかなるときも鳴らす（同じ将の 2 回目・
--- 同時の撃破・まとめ・間隔・鳴らせない間で消さない）。鳴らしたら良報の音を鳴らしたことにする（間隔の中の法螺貝を重ねない）
+-- 敵の将の撃破（敵将の撃破を伝える札と、札の出ない撃破）に時刻 now に鳴らす音（Sounds.luau の登録表の名前。歓声の素材が
+-- あれば、クライアントが歓声の場面 Uchitori に替える）と、判断の結果。いかなるときも鳴らす（同じ将の 2 回目・同時の撃破・
+-- 間隔・鳴らせない間で消さない）。鳴らしたら良報の音を鳴らしたことにする（間隔の中の法螺貝を重ねない）
 function HokokuOto.gekiha(state: State, now: number): (string, Kekka)
 	state.naratta[HokokuOto.KEI.Itsumo.Gekiha] = now
 	return HokokuOto.UCHITORI_OTO, "Narasu"
 end
 
--- 自分の軍の拠点の制圧（制圧の合図。GundanNotice.SEIATSU_AIZU）に時刻 now に鳴らす音（Sounds.luau の登録表の名前。
+-- 自分の軍の拠点の制圧の札「拠点制圧」（制圧の合図 GundanNotice.SEIATSU_AIZU で出す）が出た時に、時刻 now に鳴らす音（Sounds.luau の登録表の名前。
 -- 歓声の素材があれば、クライアントが歓声の場面 Seiatsu に替える）と、判断の結果。いかなるときも鳴らす（#225 の PM判断
 -- 2026-11-30。秘計の発動の音・撃破の音・ほかの良報と悪報の間隔・鳴らせない間で消さない）。鳴らしたら良報の音を
 -- 鳴らしたことにする（間隔の中のほかの良報の法螺貝を重ねない。悪報は今までどおり鳴る）
@@ -236,7 +241,7 @@ function HokokuOto.seiatsu(state: State, now: number): (string, Kekka)
 	return HokokuOto.OTO[kei], "Narasu"
 end
 
--- 危機の札（「{名前}が危ない！ 救援を」。守る人物の瀕死と、味方軍の拠点の危機の案内）が出た時に、時刻 now に鳴らす音
+-- 危機の札（「{名前}が危ない！ 救援を」。守る人物の瀕死・兵器・味方軍の拠点の危機の案内と、増援の来襲）が出た時に、時刻 now に鳴らす音
 -- （Sounds.luau の登録表の名前。悪報の太鼓）と、判断の結果。札が出たら、いかなるときも鳴らす（#236 の PM判断 2026-12-02。
 -- 本人 2026-12-02「あれが出るとき、悪いことがおこったときの音を鳴らして」。秘計の発動の音・撃破の音・ほかの良報と悪報の
 -- 間隔で消さない。続けて出た札もそのたびに鳴らす）。鳴らしたら悪報の音を鳴らしたことにする（今までの決まりどおり、
@@ -247,33 +252,17 @@ function HokokuOto.kiki(state: State, now: number): (string, Kekka)
 	return HokokuOto.OTO[kei], "Narasu"
 end
 
--- 時刻 now に届いた報告 hokoku に鳴らす音（Sounds.luau の登録表の名前。鳴らさなければ nil）と、判断の結果。kanou は今鳴らせるか
+-- 時刻 now に出した報告 hokoku に鳴らす音（Sounds.luau の登録表の名前。鳴らさなければ nil）と、判断の結果。kanou は今鳴らせるか
 -- （戦闘の出撃メンバーで、イベントシーンの外）。鳴らすと決めたら、その系統の鳴らした時刻を覚える。kankaku は最短の間隔
--- （省くと Config.luau の Sound 節の HokokuKankaku）。敵将の撃破の知らせは、kanou と間隔を見ずに鳴らす（gekiha）
+-- （省くと Config.luau の Sound 節の HokokuKankaku）。敵将の撃破を伝える札は、kanou と間隔を見ずに鳴らす（gekiha）
 function HokokuOto.handan(state: State, hokoku: Hokoku, now: number, kanou: boolean, kankaku: number?): (string?, Kekka)
 	local interval = kankaku or Config.Sound.HokokuKankaku
-	local tokeru = hokoku.tokeru
-	if tokeru then
-		state.matome[tokeru] = nil
-	end
 	local kei = hokoku.kei
 	if not kei then
 		return nil, "Chuuritsu"
 	end
-	local matome = hokoku.matome
 	if hokoku.uchitori then
-		-- 撃破から続く知らせのまとめにも数えて、この後に法螺貝を足さない
-		if matome then
-			state.matome[matome] = true
-		end
 		return HokokuOto.gekiha(state, now)
-	end
-	if matome then
-		if state.matome[matome] then
-			return nil, "Matome"
-		end
-		-- 鳴らせない間や間隔の中で鳴らさなくても、この撃破の音の機会は使ったことにする
-		state.matome[matome] = true
 	end
 	if not kanou then
 		return nil, "Mienai"
@@ -286,6 +275,89 @@ function HokokuOto.handan(state: State, hokoku: Hokoku, now: number, kanou: bool
 	end
 	state.naratta[kei] = now
 	return HokokuOto.OTO[kei], "Narasu"
+end
+
+-- 上忍の軍団の知らせ（種類 kind、上忍の軍 gun、表示名 name）の札の音（#381）
+function HokokuOto.otoGundan(kind: string, gun: string, name: string): Oto
+	return { shurui = "Gundan", kind = kind, gun = gun, name = name }
+end
+
+-- 士気の知らせ（種類 kind、士気を上げた軍 gun）の札の音（#381）
+function HokokuOto.otoShiki(kind: string, gun: string): Oto
+	return { shurui = "Shiki", kind = kind, gun = gun }
+end
+
+-- 種類だけで決まる音の札（Kiki・Seiatsu・Hikei・Gekiha・Mokuhyo・Kanraku。#381）
+function HokokuOto.otoOf(shurui: OtoShurui): Oto
+	return { shurui = shurui }
+end
+
+-- 拠点の軍が before から after に変わった時に、戦況の拠点の色に添える音の札。自分の軍（playerGun）の拠点の陥落だけ
+-- Kanraku を返し、ほか（自分の軍の制圧は制圧の札が鳴らす。軍が変わっていない・最初に軍が届いた・相手どうし）は nil
+function HokokuOto.otoKyoten(before: unknown, after: unknown, playerGun: Gun.Gun): Oto?
+	local hokoku = HokokuOto.kyotenOf(before, after, playerGun)
+	if hokoku and hokoku.kei == "Akuho" then
+		return HokokuOto.otoOf("Kanraku")
+	end
+	return nil
+end
+
+-- 時刻 now に画面に出した情報の音の札 oto を、軍 playerGun のプレイヤーにどう鳴らすか（#381。本人 2026-12-06「情報表示時に
+-- 音がなるように」）。kanou は今鳴らせるか（戦闘の出撃メンバーで、イベントシーンの外）。鳴らすと決めたら state の時刻を進める。
+-- 呼ぶのは情報を出した時だけ（合図や Remote を受けた時に呼ばない）
+function HokokuOto.hyojiOf(state: State, oto: Oto, now: number, kanou: boolean, playerGun: string): Kettei
+	local shurui = oto.shurui
+	local kettei: Kettei = {
+		oto = nil,
+		kekka = "Chuuritsu",
+		kanki = nil,
+		naosu = false,
+		uchitori = false,
+		tomerareru = false,
+		dedokoro = shurui,
+		kei = "-",
+	}
+	if shurui == "Gundan" or shurui == "Shiki" then
+		local kind = oto.kind or "-"
+		local gun = oto.gun or "-"
+		local hokoku = if shurui == "Gundan"
+			then HokokuOto.gundanOf(kind, gun, oto.name or "-", playerGun)
+			else HokokuOto.shikiOf(kind, gun, playerGun)
+		kettei.dedokoro = `{shurui}.{kind}`
+		kettei.kei = hokoku.kei or "-"
+		kettei.oto, kettei.kekka = HokokuOto.handan(state, hokoku, now, kanou)
+		if kettei.oto then
+			kettei.kanki = hokoku.kanki
+			kettei.uchitori = hokoku.uchitori ~= nil
+			kettei.naosu = hokoku.uchitori ~= nil
+		end
+	elseif shurui == "Gekiha" then
+		kettei.oto, kettei.kekka = HokokuOto.gekiha(state, now)
+		kettei.kei = HokokuOto.KEI.Itsumo.Gekiha
+		kettei.kanki = "Uchitori"
+		kettei.naosu = true
+		kettei.uchitori = true
+	elseif shurui == "Seiatsu" then
+		kettei.oto, kettei.kekka = HokokuOto.seiatsu(state, now)
+		kettei.kei = HokokuOto.KEI.Itsumo.Seiatsu
+		kettei.kanki = "Seiatsu"
+		kettei.naosu = true
+	elseif shurui == "Kiki" then
+		kettei.oto, kettei.kekka = HokokuOto.kiki(state, now)
+		kettei.kei = HokokuOto.KEI.Itsumo.Kiki
+	elseif shurui == "Kanraku" then
+		local kei = HokokuOto.KEI.Kyoten.Kanraku
+		kettei.kei = kei
+		kettei.oto, kettei.kekka = HokokuOto.handan(state, { kei = kei }, now, kanou)
+	elseif shurui == "Hikei" then
+		HokokuOto.hikeiHatsudo(state, now)
+		kettei.oto, kettei.kekka = HokokuOto.HIKEI_OTO, "Narasu"
+	elseif shurui == "Mokuhyo" then
+		HokokuOto.mokuhyo(state, now)
+		kettei.oto, kettei.kekka = Mokuhyo.OTO, "Narasu"
+		kettei.tomerareru = true
+	end
+	return kettei
 end
 
 return HokokuOto

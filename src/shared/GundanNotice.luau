@@ -38,7 +38,9 @@
 -- - 敵の将（上忍と首領）が倒されたら、札とは別に、撃破の合図（GEKIHA_AIZU）を同じ Remote の 2 つ目の値で送る（1 つ目は
 --   nil。本人の指示 2026-11-30「撃破時はいかなるときも歓声を鳴らす。共通動作に」）。札が出るか・黙らせる人物か・軍団の
 --   状態・ステージ・誰が倒したかでは分けない（gekihaAizuKa）。幻として消えた将だけは倒されていないので送らない。
---   クライアントの HokokuOtoKanri が、合図のたびに歓声を鳴らす
+--   3 つ目の値は、この撃破の処理でその将の札を送ったか（gekihaFudaOf。#381）。合図は撃破の処理（札を送る）の後に送る。
+--   クライアントの HokokuOtoKanri は、札を送らなかった撃破だけ届いた時に歓声を鳴らし、札を送った撃破は札が画面に出た時に
+--   札が歓声を鳴らす（音は情報が出た時。#381）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -351,11 +353,17 @@ function GundanNotice.isGekihaAizu(value: unknown): boolean
 	return value == GundanNotice.GEKIHA_AIZU
 end
 
+-- 撃破の合図の 3 つ目の値 value が「この撃破でその将の札を送った」か（#381）。true のときだけ。省いた値・ほかの値は札なし
+-- （クライアントが倒した時に歓声を鳴らす）
+function GundanNotice.gekihaFudaOf(value: unknown): boolean
+	return value == true
+end
+
 -- 自分の軍の拠点の制圧の合図（Remotes.NotifyGundan の 2 つ目の値。1 つ目は nil、3 つ目は制圧した拠点 ID）。
 -- #225 の PM判断 2026-11-30（本人 2026-11-30「おすすめですすめていいよ」）: 自分の軍が拠点を制圧した時の音と札
 -- 「拠点制圧」は、いかなるときも出す（敵の将の撃破の歓声と同じ共通動作）。拠点の軍の Attribute の変化でなく、制圧の
--- 出来事（KyotenService.seiatsu）に付ける。クライアントの HokokuOtoKanri が合図のたびに音を鳴らし、
--- HikeiNoticeController が捨てない知らせとして札を出す
+-- 出来事（KyotenService.seiatsu）に付ける。クライアントの HikeiNoticeController が捨てない知らせとして札を出し、
+-- 札が画面に出た時に制圧の音が鳴る（#381）
 GundanNotice.SEIATSU_AIZU = "Seiatsu"
 
 -- 軍 gun が拠点を制圧したときに、軍 playerGun のプレイヤーへ制圧の合図を送るか。自分の軍の制圧ならいつでも送る

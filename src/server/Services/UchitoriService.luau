@@ -1,8 +1,8 @@
 --!strict
 -- 再起できない敵将の最終撃破（討ち取り）で、撃破したプレイヤーのキャラクターに台詞「敵将、討ち取った！！」を言わせる（#138 の
 -- PM判断 2026-10-23 20:10）。判断は ReplicatedStorage.Shared.Uchitori、秒数は Config.luau の Uchitori 節にある。
--- 右上の「{名前}を撃破！」は GundanService が Remotes.NotifyGundan（種類 Uchitori）で送り、専用の短い音はクライアントの
--- HokokuOtoKanri が鳴らす。
+-- 右上の「{名前}を撃破！」は GundanService が Remotes.NotifyGundan（種類 Uchitori）で送り、撃破の歓声はクライアントが
+-- 札を画面に出した時に HokokuOtoKanri.hyoji で鳴らす（#381）。
 --
 -- - GundanService が、上忍の撃破（JoninService.defeated）を帳簿に通すたびに gekiha で撃破の帰属（体力を 0 にした攻撃のプレイヤー。
 --   撃破数に数える人と同じ。AI の撃破なら nil）を渡す。帳簿が実際の撃破に数えたときだけ覚え直す

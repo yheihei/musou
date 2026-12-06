@@ -194,8 +194,12 @@ GundanService.sokuShirase = {} :: { [string]: boolean }
 -- （#339 の窮地。囲まれている間に倒された将は「{名前}が討たれた…」を KyuchiService が送る。#213 の「同じ撃破で 2 枚出さない」と
 -- 同じ決まり）。囲んだ時に立て、救えた時に外す（setTaihiFudaNashi）。戦場へ戻った時と出撃の始めにも消す。撤退の札は止めない
 GundanService.taihiFudaNashi = {} :: { [string]: boolean }
--- 撃破の合図（gekihaAizu）を送った回数（サーバーを起こしてからの数。確認用）
+-- 撃破の合図（gekihaAizu）を送った回数と、そのうち札を送った撃破の回数（サーバーを起こしてからの数。確認用）
 GundanService.gekihaAizuKaisu = 0
+GundanService.gekihaAizuFudaKaisu = 0
+-- 将の撃破の処理（JoninService.defeated の受け口の onDefeated）の間に札（上忍の軍団の知らせ）を送った将のキャラクター ID
+-- （#381。撃破の合図に「この撃破で札を送ったか」を添える）。処理の外は nil
+GundanService.gekihaChuFuda = nil :: { [string]: boolean }?
 -- 制圧の合図（seiatsuAizu。#225）を送った回数（サーバーを起こしてからの数。確認用）
 GundanService.seiatsuAizuKaisu = 0
 -- 来襲の合図（raishuAizu。#330）を送った回数（サーバーを起こしてからの数。確認用）
@@ -302,6 +306,10 @@ local function sendNotice(gundan: Gundan.Gundan, kind: GundanNotice.Kind, saki: 
 			remote:FireClient(member, notice)
 		end
 	end
+	local gekihaChu = GundanService.gekihaChuFuda
+	if gekihaChu and joninId then
+		gekihaChu[joninId] = true
+	end
 	return notice
 end
 
@@ -362,18 +370,22 @@ end
 -- 将（上忍と首領）id が倒された（JoninService.defeated）。敵軍の将なら、撃破の合図（GundanNotice.GEKIHA_AIZU。Remotes.NotifyGundan
 -- の 2 つ目の値）を出撃メンバー全員に送る（本人の指示 2026-11-30「撃破時はいかなるときも歓声を鳴らす。共通動作に」）。札を
 -- 出すか・黙らせる人物か・軍団の状態・帳簿を使うステージか・誰が倒したかでは分けない。幻として消えた将（JoninService.kesu）
--- だけは送らない。送ったら true
-function GundanService.gekihaAizu(id: string): boolean
+-- だけは送らない。3 つ目の値に、この撃破の処理でその将の札を送ったか（fuda）を添える（#381。札を送った撃破は、クライアントが
+-- 札を画面に出した時に歓声を鳴らし、合図では鳴らさない）。送ったら true
+function GundanService.gekihaAizu(id: string, fuda: boolean?): boolean
 	local jonin = JoninService.get(id)
 	local remote = noticeRemote
 	if not jonin or not remote or not GundanNotice.gekihaAizuKa(jonin.gun, PLAYER_GUN, JoninService.isKieta(id)) then
 		return false
 	end
 	for _, member in StageService.getMembers() do
-		remote:FireClient(member, nil, GundanNotice.GEKIHA_AIZU)
+		remote:FireClient(member, nil, GundanNotice.GEKIHA_AIZU, fuda == true)
 	end
 	GundanService.gekihaAizuKaisu += 1
-	log(`撃破の合図: {id}（{GundanService.gekihaAizuKaisu} 回目）`)
+	if fuda then
+		GundanService.gekihaAizuFudaKaisu += 1
+	end
+	log(`撃破の合図: {id}（{GundanService.gekihaAizuKaisu} 回目。札{if fuda then "あり" else "なし"}）`)
 	return true
 end
 
@@ -1621,6 +1633,8 @@ local function describe(): { [string]: any }
 		shirase = table.clone(shiraseKiroku),
 		-- 敵の将の撃破の合図を送った回数（サーバーを起こしてからの数）
 		gekihaAizu = GundanService.gekihaAizuKaisu,
+		-- そのうち、撃破の処理でその将の札を送った回数（#381。クライアントは札が出た時に歓声を鳴らす）
+		gekihaAizuFuda = GundanService.gekihaAizuFudaKaisu,
 		seiatsuAizu = GundanService.seiatsuAizuKaisu,
 		raishuAizu = GundanService.raishuAizuKaisu,
 		shiraseYosu = table.clone(noticeYosu),
@@ -2079,10 +2093,19 @@ function GundanService.start()
 			unpublish()
 		end
 	end)
-	-- 撃破の合図は、帳簿の処理（撃破の知らせの札）より先に送る
+	-- 撃破の合図は、帳簿の処理（撃破の知らせの札）の後に送り、その処理でこの将の札を送ったかを添える（#381。音は情報が
+	-- 画面に出た時に鳴らすので、札を送った撃破は札が歓声を鳴らす）。処理が失敗しても合図は送る。処理の中で別の将が倒れても
+	-- 外の撃破の記録を消さない
 	JoninService.defeated:Connect(function(id: string, attacker: Player?)
-		GundanService.gekihaAizu(id)
-		onDefeated(id, attacker)
+		local mae = GundanService.gekihaChuFuda
+		local fuda: { [string]: boolean } = {}
+		GundanService.gekihaChuFuda = fuda
+		local ok, err = pcall(onDefeated, id, attacker)
+		GundanService.gekihaChuFuda = mae
+		GundanService.gekihaAizu(id, fuda[id] == true)
+		if not ok then
+			error(err, 0)
+		end
 	end)
 	-- 自分の軍の拠点の制圧の合図（#225）。帳簿の陥落の処理（kanrakuHook）とは別に、制圧の出来事ごとに送る
 	KyotenService.seiatsu:Connect(function(kyotenId: string, gun: string)

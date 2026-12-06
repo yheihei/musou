@@ -21,7 +21,8 @@
 --   途中のイベントシーンのフェーズを離れたとき（Mokuhyo.hikariOboeruOf）に忘れる（次の出撃へ持ち越さない）
 -- - 目標の音（#314 の PM判断 2026-12-06 13:45）は、台詞の順番待ちを通さず、合図が届いたその時に鳴らす（todoita。
 --   SerifuController が Remotes.PlaySerifu の受け口から、順番待ちに並べる前に呼ぶ）。サーバーは目標の文の Attribute を書いて
---   から合図を送るので、目標の文が替わった時に鳴る。鳴らすかは Dankai.otoNaruOf（「取り返せ！」の合図・段の指示は今の目標の文と
+--   から合図を送るので、目標の文が替わった時（上の目標の行に出た時）に鳴る。音は知らせの音の共通の口 HokokuOtoKanri.hyoji
+--   から鳴らす（#381。情報が画面に出た時に鳴らす決まり）。鳴らすかは Dankai.otoNaruOf（「取り返せ！」の合図・段の指示は今の目標の文と
 --   同じ時だけ、伊賀1 の指示は対象が最終離脱していなければ）。届いた時に鳴らなかった合図は、順番が来た時に SerifuController が
 --   もう一度だけ呼ぶ。teiji の文字の知らせでは鳴らさない（1 つの合図で
 --   1 回）。確認用に、Players.LocalPlayer の Attribute に鳴らした回数（MokuhyoOtoKaisu）・時刻（MokuhyoOtoT。os.clock）・
@@ -35,8 +36,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
+local HokokuOto = require(ReplicatedStorage.Shared.HokokuOto)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
-local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local GekihaHyoji = require(script.Parent.GekihaHyoji)
 local HokokuOtoKanri = require(script.Parent.HokokuOtoKanri)
 local ObiKanri = require(script.Parent.ObiKanri)
@@ -174,9 +175,9 @@ function MokuhyoKanri.todoita(serifuId: string): boolean
 	if not naru then
 		return false
 	end
-	SoundPlayer.playUi(Mokuhyo.OTO, true)
-	-- 目標の音は秘計の発動の音ではないので、良報・悪報の間隔を取らない（#355。同時の士気・撃破・制圧の音を消さない）
-	HokokuOtoKanri.mokuhyo(Mokuhyo.OTO)
+	-- 目標の音は、上の目標の行の文が替わった（画面に出た）この時に、知らせの音の共通の口から鳴らす（#381。サーバーは目標の文の
+	-- Attribute を書いてから合図を送る）。秘計の発動の音ではないので、良報・悪報の間隔を取らない（#355）
+	HokokuOtoKanri.hyoji(HokokuOto.otoOf("Mokuhyo"))
 	otoKaisu += 1
 	otoSaigo = os.clock()
 	player:SetAttribute("MokuhyoOtoKaisu", otoKaisu)

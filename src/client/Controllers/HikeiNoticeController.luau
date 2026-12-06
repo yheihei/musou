@@ -5,17 +5,17 @@
 -- 上忍の一時退避・再出撃・撤退と敵将の撃破の知らせ（Remotes.NotifyGundan。#181 の PM判断 2026-10-21 20:14）も、同じ並びに
 -- 同じ枠と秒数で、上忍の軍の色の帯を付けて出す（文は ReplicatedStorage.Shared.GundanNotice。見出しは「{名前}が一時退避」の
 -- 形で長くなるので、枠の幅に入らなければ添える文の大きさまで縮める。添える文の無い敵将の撃破「{名前}を撃破！」は、見出しを
--- 枠の高さの真ん中に置く）。軍団の知らせには、プレイヤーの側から見た良報（敵将の一時退避・予備兵なしと味方の再出撃。拠点の
--- 制圧の法螺貝 Seiatsu）か悪報（味方将の一時退避・予備兵なし・撤退と敵の再出撃。拠点の陥落の太鼓 Kanraku）の音を添え、
--- 再起できない敵将の最終撃破には専用の短い金属音を添える（#138 の PM判断 2026-10-22・2026-10-23 20:10。判断と間隔は
--- HokokuOtoKanri。同じ撃破の続きと続けて届いた同じ系統の知らせは鳴らさず、戦闘の出撃メンバーでない間（GekihaHyoji.isActive）も
--- 鳴らさない。撃破したプレイヤーの台詞はサーバーの UchitoriService が戦闘中の台詞で出す）
+-- 枠の高さの真ん中に置く）。軍団の知らせには、プレイヤーの側から見た良報（歓声）か悪報（太鼓）の音を添え、敵将の撃破を
+-- 伝える札（「{名前}を撃破！」・敵将の一時退避・予備兵なし）には撃破の歓声を添える（#138 の PM判断 2026-10-22・
+-- 2026-10-23 20:10。何を鳴らすかは HokokuOto.hyojiOf。撃破したプレイヤーの台詞はサーバーの UchitoriService が戦闘中の台詞で出す）
+-- 知らせの音は、どの知らせも、札に持たせて札が初めて画面に見えたコマで鳴らす（#381。本人 2026-12-06「情報表示時に音が
+-- なるように」。showPanel の oto → naibu.otoWoNarasu → HokokuOtoKanri.hyoji）。届いた時には鳴らさず、出さなかった札
+-- （帯の待ちで捨てた・ゆずった・押し出された・戦闘の外）は鳴らさない。出している札にまとめて文が増えた時はもう 1 度鳴る
 -- 途中で着いた将の鼓舞の士気の知らせ（Remotes.NotifyShiki。「敵の士気が上昇！」。#184 の PM判断追記 2026-11-10）も、同じ並びに
 -- 同じ枠と秒数で、士気を上げた軍の色の帯を付けて見出しだけで出す（文は ReplicatedStorage.Shared.ShikiNotice。到着の台詞の
 -- 順番待ちとは別の場所）。確認用に、List の Attribute に出した回数（ShikiShiraseKaisu）と最後の文（SaigoShikiShirase）を書く。
--- 音は札を出す時でなく、知らせを受けた時に、種類と士気を上げた軍を HokokuOtoKanri.shiki へ渡して鳴らす（#355 の PM判断
--- 2026-12-05 20:20。上忍の軍団の知らせと同じ所。上げた軍が味方なら歓声、敵なら太鼓。良し悪しは HokokuOto の表が決める。
--- 札が順番待ちで遅れても、待ちの上限で捨てられても鳴る）
+-- 音は札に持たせ、札が見えたコマで鳴る（#381。上げた軍が味方なら歓声、敵なら太鼓。良し悪しは HokokuOto の表が決める。
+-- 前は #355 の PM判断 2026-12-05 20:20 で受けた時に鳴らしていた）
 -- 味方軍の前線の拠点の危機の案内（#134 の PM判断 2026-11-15 11:45。「竹林が危ない！ 救援を」）も、同じ並びに同じ枠と秒数で、
 -- 自分の軍の色の帯を付けて見出しだけで出す（危機の知らせ。文は ReplicatedStorage.Shared.KyotenKiki）。サーバーの
 -- KyotenKikiService が拠点の Configuration の Attribute（KyotenKiki.ATTRIBUTE）に書く連番の変化を見る（拠点の制圧の知らせと
@@ -24,7 +24,7 @@
 -- 増援の来襲の知らせ（#330 の本人の依頼 2026-12-05。「八の砦から増援が来襲！」）も、同じ並びに同じ枠と秒数で、出撃した軍の
 -- 色の帯を付けて見出しだけで出す（危機の知らせ。文と決まりは ReplicatedStorage.Shared.RaishuNotice）。サーバーの来襲の合図
 -- （Remotes.NotifyGundan の 2 つ目の値。新しい Remote は作らない）で出し、札と同じ時に悪報の太鼓を鳴らす（#236 と同じ
--- HokokuOtoKanri.kiki）。出撃に台詞が付いていれば（無限の追手の狐白の一言）、その台詞の後に出す（raishuAizu）。確認用に、
+-- HokokuOto の Kiki。#381 で札が見えたコマ）。出撃に台詞が付いていれば（無限の追手の狐白の一言）、その台詞の後に出す（raishuAizu）。確認用に、
 -- List の Attribute に届いた合図の回数（RaishuAizuKaisu）・台詞を待たせた回数（RaishuMachiKaisu）・出した回数
 -- （RaishuKaisu）・最後の文（SaigoRaishu）を書く
 -- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」「アトザを撃破せよ！」。MokuhyoKanri の teijiSareta）も、同じ並びに
@@ -60,9 +60,9 @@
 --   （ミニマップの下に積むと、低い画面で右下の HUD と重なるため）
 -- - 出しておけるのは MAX_NOTICES 件まで。超えたら古いものから消す
 -- - 入力を受け取らない表示だけなので、出している間も操作はそのまま
--- - 発動の知らせ（どちらの軍の秘計でも）には、秘計の発動の効果音（HikeiHatsudo）を添える（良報・悪報の音に替えない）。
---   鳴らしたことを HokokuOtoKanri に知らせ、少しの間、良報・悪報の音を重ねない。秘計のほかの知らせ・拠点の制圧の知らせ
---   （制圧の音は、制圧の合図で HokokuOtoKanri が鳴らす）には、ここでは音を足さない
+-- - 発動の知らせ（どちらの軍の秘計でも）には、秘計の発動の効果音（HikeiHatsudo）を添える（良報・悪報の音に替えない。少しの間、
+--   良報・悪報の音を重ねない）。札を見せたコマで鳴る（#381）。本人の秘計だけは、使った時に枚と墨帯が出るので届いた時に鳴らす。
+--   秘計のほかの知らせには音を足さない
 -- - 足元の会話の帯の場所に積む画面（Ui.obiShiraseShita が nil でない。PC もタッチの配置も。#182 の PM判断 2026-11-28・
 --   2026-11-29 17:15。本人「下の真ん中中央に統一したい」「パソコンと同じ配置でいいからね」）では、並びは帯の場所に下から積む。
 --   タッチの配置でも、この間は PC と同じに扱う（このファイルはタッチの配置を Ui.shiraseTouchLayout、上部の会話の枠を
@@ -203,6 +203,7 @@ local HikeiNoticeKoma = require(ReplicatedStorage.Shared.HikeiNoticeKoma)
 local HikeiNoticeOrikaeshi = require(ReplicatedStorage.Shared.HikeiNoticeOrikaeshi)
 local HikeiNoticeShikai = require(ReplicatedStorage.Shared.HikeiNoticeShikai)
 local HikeiNoticeSousa = require(ReplicatedStorage.Shared.HikeiNoticeSousa)
+local HokokuOto = require(ReplicatedStorage.Shared.HokokuOto)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
@@ -303,6 +304,10 @@ kaisu.seiatsuKaisu = 0
 -- 出している敵将の撃破の札（消し始めたら外れる。次の撃破をまとめる先。#213 の PM判断 2026-12-01 17:30）と、まとめた回数
 -- （確認用の Attribute に書く）。このファイルはトップレベルのローカルが上限に近いので、naibu と kaisu の欄に置く
 naibu.uchitoriFuda = nil :: UchitoriFuda?
+-- 札に持たせた音（#381。本人 2026-12-06「情報表示時に音がなるように」）。札が初めて画面に見えたコマで naibu.otoWoNarasu が
+-- HokokuOtoKanri.hyoji へ渡して外す。出さなかった札・見える前に消えた札は鳴らさず、隠して見せ直した札も 2 回は鳴らさない。
+-- 出している札にまとめて文が増えた時（撃破・制圧）は、もう 1 度持たせる
+naibu.otoOf = {} :: { [Frame]: HokokuOto.Oto }
 kaisu.uchitoriMatomeKaisu = 0
 kaisu.seiatsuAizuKaisu = 0
 kaisu.seiatsuUchikiriKaisu = 0
@@ -2605,6 +2610,7 @@ remove = function(panel: Frame)
 	mokuhyoOf[panel] = nil
 	taihiOf[panel] = nil
 	mietaHani[panel] = nil
+	naibu.otoOf[panel] = nil
 	utsushiKesu(panel)
 	panel:Destroy()
 	haichi()
@@ -3012,7 +3018,9 @@ local function showPanel(
 	mokuhyo: boolean?,
 	hikei: boolean?,
 	-- 並びの一番下に置く（残して出す目標の枠。省くと一番上）
-	saigo: boolean?
+	saigo: boolean?,
+	-- 札に持たせる音（#381。札が初めて画面に見えたコマで鳴る。naibu.otoOf）。音の無い札は省く
+	oto: HokokuOto.Oto?
 ): (Frame, TextLabel, TextLabel)
 	order -= 1
 	local titleLabel = Ui.text({
@@ -3072,6 +3080,9 @@ local function showPanel(
 	if mokuhyo then
 		mokuhyoOf[panel] = true
 	end
+	if oto then
+		naibu.otoOf[panel] = oto
+	end
 	-- 秘計の知らせは、置き場所が決まるまで表示枠を使わない（show が続きを決める。読ませる時間は見せてから数える）
 	if not hikei then
 		afureWoKesu()
@@ -3081,7 +3092,8 @@ local function showPanel(
 	return panel, titleLabel, detailLabel
 end
 
-local function show(notice: HikeiNotice.Notice)
+-- oto は札に持たせる音（#381。秘計の発動の音。札を見せたコマで鳴る）。音の無い知らせは省く
+local function show(notice: HikeiNotice.Notice, oto: HokokuOto.Oto?)
 	-- 同じ操作・同じ結果の重複は、保持している（まだ見せていない）知らせへまとめる（保持を増やさない。違う結果は別の知らせ）
 	local now = os.clock()
 	-- 本人の操作との対応づけ（切り替えのときだけ。HikeiNoticeSousa）。対象と効果が同じだと確かめられる置き換えだけ出さない:
@@ -3180,7 +3192,9 @@ local function show(notice: HikeiNotice.Notice)
 		shippai,
 		false,
 		false,
-		true
+		true,
+		nil,
+		oto
 	)
 	hikeiId += 1
 	local zenKugiri = uketaKugiri or HikeiNotice.detailKugiriOf(notice)
@@ -3260,8 +3274,9 @@ end
 -- 「札が出る前・出ている間に届いた撃破は 1 枚にまとめる。制圧の『×2』と同じ形」）。まとめたら true。出している札が
 -- 無ければ false で、呼んだ側が新しい札を出す（離れて届いた 2 回目は今までどおり出る）。別の将なら見出しを書き換えて
 -- （GundanNotice.uchitoriTitleOf。「岩爺・近習を撃破！ ×2」）、最後の撃破から数えて消す（byo は戦闘の終わりの短い秒数。
--- ObiKanri.owariByo）。同じ将の 2 回目（残った兵が尽きた時）は、札の文も消える時刻も変えない。効果音は呼ぶ側が今までどおり
--- 届いた時に鳴らす。確認用に、まとめた回数を List の Attribute の UchitoriMatomeKaisu に書く
+-- ObiKanri.owariByo）。同じ将の 2 回目（残った兵が尽きた時）は、札の文も消える時刻も変えない。文が増えた時は、札に撃破の
+-- 音をもう 1 度持たせる（#381。増えた文が見えたコマで鳴る。2 回目の同じ将は文が変わらないので鳴らさない）。確認用に、まとめた
+-- 回数を List の Attribute の UchitoriMatomeKaisu に書く
 function naibu.uchitoriMatomeru(notice: GundanNotice.Notice, byo: number?): boolean
 	local fuda = naibu.uchitoriFuda
 	if not fuda or not fuda.panel.Parent then
@@ -3284,6 +3299,7 @@ function naibu.uchitoriMatomeru(notice: GundanNotice.Notice, byo: number?): bool
 		scheduleFade(fuda.panel, byo)
 		-- 台詞が札の消えるのを待つ秒数の上限も数え直させる（札の上に台詞を積まない）
 		ObiKanri.nobashita()
+		naibu.otoOf[fuda.panel] = HokokuOto.otoGundan(notice.kind, notice.gun, notice.name)
 	end
 	kaisu.uchitoriMatomeKaisu += 1
 	list:SetAttribute("UchitoriMatomeKaisu", kaisu.uchitoriMatomeKaisu)
@@ -3301,7 +3317,7 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 	local detail = GundanNotice.detailOf(notice)
 	local shurui = DaiEnshutsu.shiraseShuruiOfGundan(notice.kind, notice.gun, PLAYER_GUN)
 	-- 相手の軍の上忍の一時退避は、1 段しか入らない間、進んだばかりの段の新しい目標へゆずる（出さない。#159 の PM判断
-	-- 2026-11-19 09:45。効果音は呼ぶ側が今までどおり鳴らす）。後から段が進んだ・台詞が出たときは taihiYuzuriMiru が消す
+	-- 2026-11-19 09:45。出さないので音も鳴らさない。#381）。後から段が進んだ・台詞が出たときは taihiYuzuriMiru が消す
 	local yuzureru = Dankai.taihiShiraseOf(notice.kind, shurui == "Kiki")
 	-- 同じ上忍の前の退避の知らせを、台詞の順番待ちで持ったままなら捨てる（この知らせが今の様子を伝える）
 	naibu.taihiMotsuSuteru(notice.name)
@@ -3342,7 +3358,17 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 		local midashi = GundanNotice.titleOf(notice, function(text: string): boolean
 			return TextService:GetTextSize(text, Ui.TextSize.Small, Ui.Font.Heavy, Vector2.new(4096, 4096)).X <= haba
 		end)
-		local panel, title, detailLabel = showPanel(midashi, detail, Colors.Gun[notice.gun], false, true)
+		local panel, title, detailLabel = showPanel(
+			midashi,
+			detail,
+			Colors.Gun[notice.gun],
+			false,
+			true,
+			nil,
+			nil,
+			nil,
+			HokokuOto.otoGundan(notice.kind, notice.gun, notice.name)
+		)
 		-- 出す途中の並べ直しが、待っていた別の知らせを出してこの枠を押し出していたら覚えない
 		if yuzureru and panel.Parent then
 			taihiOf[panel] = notice.name
@@ -3418,11 +3444,21 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 end
 
 -- 士気の知らせ（途中で着いた将の鼓舞・攻城兵器・窮地・段の効果）。帯は士気を上げた軍の色。添える文は無いので、見出しを
--- 枠の高さの真ん中に置く。音はここで鳴らさない（知らせを受けた時に鳴らしてある。start の NotifyShiki の受け口。#355 の
--- PM判断 2026-12-05 20:20。札を出す時にもう一度鳴らすと二重になる）
+-- 枠の高さの真ん中に置く。音は札に持たせ、札が見えたコマで鳴る（#381。上げた軍が味方なら歓声、敵なら太鼓。前は #355 の
+-- PM判断 2026-12-05 20:20 で受けた時に鳴らしていた）
 function naibu.showShiki(notice: ShikiNotice.Notice)
 	local text = ShikiNotice.titleOf(notice, PLAYER_GUN)
-	local _, title, detailLabel = showPanel(text, "", Colors.Gun[notice.gun], false, true)
+	local _, title, detailLabel = showPanel(
+		text,
+		"",
+		Colors.Gun[notice.gun],
+		false,
+		true,
+		nil,
+		nil,
+		nil,
+		HokokuOto.otoShiki(notice.kind, notice.gun)
+	)
 	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 	detailLabel.Visible = false
 	kaisu.shikiKaisu += 1
@@ -3436,24 +3472,24 @@ end
 -- 守る人物（付いてくる人物）の瀕死の札もここを通る（names は人物の表示名 1 つ）
 function naibu.showKyotenKiki(names: { string })
 	local text = KyotenKiki.matomeTitleOf(names)
-	local _, title, detailLabel = showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true)
+	-- 札が見えたコマで、悪報の太鼓をいかなるときも鳴らす（#236・#381。回数は HokokuOtoKanri の Attribute の KikiKaisu）
+	local _, title, detailLabel =
+		showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true, nil, nil, nil, HokokuOto.otoOf("Kiki"))
 	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 	detailLabel.Visible = false
-	-- 札と同じ時に、悪報の太鼓をいかなるときも鳴らす（#236。回数は HokokuOtoKanri の Attribute の KikiKaisu）
-	HokokuOtoKanri.kiki()
 	kaisu.kyotenKikiKaisu += 1
 	list:SetAttribute("KyotenKikiKaisu", kaisu.kyotenKikiKaisu)
 	list:SetAttribute("SaigoKyotenKiki", text)
 end
 
 -- 増援の来襲の知らせ（#330。「八の砦から増援が来襲！」。文は ReplicatedStorage.Shared.RaishuNotice の titleOf）。帯は
--- 出撃した軍の色。拠点の危機の案内と同じ危機の知らせで、添える文は無いので、見出しを枠の高さの真ん中に置く。札と同じ時に、
--- 悪報の太鼓をいかなるときも鳴らす（#236 と同じ。待たされた時は札と同じ時に鳴る）
+-- 出撃した軍の色。拠点の危機の案内と同じ危機の知らせで、添える文は無いので、見出しを枠の高さの真ん中に置く。札が見えた
+-- コマで、悪報の太鼓をいかなるときも鳴らす（#236 と同じ。#381）
 function naibu.showRaishu(text: string, gun: Gun.Gun)
-	local _, title, detailLabel = showPanel(text, "", Colors.Gun[gun], false, true)
+	local _, title, detailLabel =
+		showPanel(text, "", Colors.Gun[gun], false, true, nil, nil, nil, HokokuOto.otoOf("Kiki"))
 	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 	detailLabel.Visible = false
-	HokokuOtoKanri.kiki()
 	kaisu.raishuKaisu += 1
 	list:SetAttribute("RaishuKaisu", kaisu.raishuKaisu)
 	list:SetAttribute("SaigoRaishu", text)
@@ -3740,7 +3776,8 @@ function naibu.newSeiatsu(panel: Frame, title: TextLabel, detail: TextLabel): Se
 	}
 end
 
--- 味方軍が拠点 name を制圧した。出している制圧の知らせがあればまとめ、無ければ新しく出す。大演出を出せるときだけ飾りを添える
+-- 味方軍が拠点 name を制圧した。出している制圧の知らせがあればまとめ、無ければ新しく出す。大演出を出せるときだけ飾りを添える。
+-- 制圧の音は札に持たせ、札（まとめた時は増えた文）が見えたコマで鳴る（#381）
 function naibu.showSeiatsu(name: string)
 	local entry = seiatsu
 	if entry then
@@ -3757,8 +3794,10 @@ function naibu.showSeiatsu(name: string)
 		table.insert(shown, 1, entry.panel)
 		haichi()
 		scheduleFade(entry.panel)
+		naibu.otoOf[entry.panel] = HokokuOto.otoOf("Seiatsu")
 	else
-		local panel, title, detail = showPanel("", "", Colors.Gun[PLAYER_GUN], false, false)
+		local panel, title, detail =
+			showPanel("", "", Colors.Gun[PLAYER_GUN], false, false, nil, nil, nil, HokokuOto.otoOf("Seiatsu"))
 		entry = naibu.newSeiatsu(panel, title, detail)
 		table.insert(entry.names, name)
 		seiatsu = entry
@@ -3803,7 +3842,7 @@ end
 -- 前は拠点の Configuration の軍の変化から出し、待っている知らせの上限と待ちすぎで捨てていた）。出している制圧の知らせには、
 -- 今までどおりその場でまとめる。新しく出す知らせは、足元の帯が空くまで待たせる（ObiKanri.shirase。制圧は捨てない知らせ。
 -- ObiJun.sutenaiOf。帯を使わない画面ではその場で出す。待っている制圧の知らせは 1 つにまとまる）。戦闘の出撃メンバーの間の
--- 外（決着の後・イベントシーン）は今までどおり出さない（#182 の PM判断 2026-10-29 13:45。音は HokokuOtoKanri が鳴らす）。
+-- 外（決着の後・イベントシーン）は今までどおり出さない（#182 の PM判断 2026-10-29 13:45。音は札が見えたコマで鳴る。#381）。
 -- 確認用に、届いた合図の回数を List の Attribute の SeiatsuAizuKaisu に書く
 function naibu.seiatsuAizu(kyotenId: string)
 	kaisu.seiatsuAizuKaisu += 1
@@ -3931,6 +3970,24 @@ function naibu.watchKyoten(kyoten: Instance)
 	end)
 end
 
+-- 札 panel が今画面に見えているか（並びに置いて見せている・表示枠をゆずって隠していない・秘計の知らせなら見せた後）
+function naibu.mieteIru(panel: Frame): boolean
+	local labels = orikaeshiOf[panel]
+	return panel.Parent ~= nil and panel.Visible and not yuzuriOf[panel] and not (labels and not labels.mieru)
+end
+
+-- 札に持たせた音（naibu.otoOf）を、札が見えていれば HokokuOtoKanri.hyoji へ渡して鳴らし、札から外す（#381。毎コマ、
+-- 描画の後に見る。鳴らせるかは見えた時の戦闘の出撃メンバーの間か。撃破・制圧・危機は、いかなるときも鳴る）
+function naibu.otoWoNarasu()
+	for _, panel in shown do
+		local oto = naibu.otoOf[panel]
+		if oto and naibu.mieteIru(panel) then
+			naibu.otoOf[panel] = nil
+			HokokuOtoKanri.hyoji(oto, GekihaHyoji.isActive())
+		end
+	end
+end
+
 function HikeiNoticeController.start()
 	HokokuOtoKanri.start()
 	list = Ui.create("Frame", {
@@ -3966,7 +4023,8 @@ function HikeiNoticeController.start()
 	-- 足元の帯は 1 本・1 つずつ（#182 の PM判断 2026-11-29。順番の決まりは ReplicatedStorage.Shared.ObiJun、取り次ぎは
 	-- ObiKanri）。帯を使う画面（PC もタッチの配置も）では、台詞を出している・順番を待っている間と、ほかの知らせが出ている間は、新しい知らせを
 	-- 待たせて後で出す（出している 1 本は切らない）。届いた知らせは下の ObiKanri.shirase に「出す処理」を渡し、枠は出す時に
-	-- 作る（読ませる秒数は見せた時から数える。効果音は今までどおり届いた時に鳴らす。目標の指示の音は文と一緒に鳴る）。
+	-- 作る（読ませる秒数は見せた時から数える。効果音は札に持たせ、札が見えたコマで鳴る。#381。目標の指示の音は上の目標の行の
+	-- 文が替わった時に MokuhyoKanri が鳴らす）。
 	-- 帯を使わない画面（帯にできない狭い画面）は、その場で出す（今までどおり）。
 	-- 見えている知らせの枠があるか（保持している・表示枠をゆずって隠している秘計の知らせと、隠している目標の枠は数えない。
 	-- 消えかけは数える）を ObiKanri に読ませ、確認用の記録を List の Attribute の ObiJun に書かせる。
@@ -4071,8 +4129,7 @@ function HikeiNoticeController.start()
 	-- 見えている知らせの範囲を毎コマ控える（描画の後。次のコマに並びが動いても、写しは見えていたコマの位置に出せる）
 	RunService.Heartbeat:Connect(function()
 		for _, panel in shown do
-			local labels = orikaeshiOf[panel]
-			if panel.Visible and not yuzuriOf[panel] and not (labels and not labels.mieru) then
+			if naibu.mieteIru(panel) then
 				local p, z = panel.AbsolutePosition, panel.AbsoluteSize
 				mietaHani[panel] = { x = p.X, y = p.Y, width = z.X, height = z.Y }
 			end
@@ -4081,6 +4138,8 @@ function HikeiNoticeController.start()
 		naibu.wakuSakidashiWoMiru()
 		naibu.komaWoMiru()
 		naibu.keizokuWoMiru()
+		-- 札に持たせた音を、札が見えたコマで鳴らす（#381）
+		naibu.otoWoNarasu()
 	end)
 	Ui.onKaiwaWakuChanged(function()
 		fudaJokenWoMiru(false)
@@ -4148,20 +4207,28 @@ function HikeiNoticeController.start()
 			return
 		end
 		local received = notice :: HikeiNotice.Notice
+		-- 発動の知らせ（どちらの軍の秘計でも）には、秘計の発動の音を添える（#381。札が見えたコマで鳴る）。本人の秘計は、
+		-- 使った時に枚の「済」と墨帯（HUDController・TouchControlsController）が画面に出るので、その時（届いた時）に鳴らし、
+		-- 札には持たせない
+		local oto: HokokuOto.Oto? = nil
+		if received.kind == "Hatsudo" then
+			if received.dare == "Honnin" then
+				HokokuOtoKanri.hyoji(HokokuOto.otoOf("Hikei"))
+			else
+				oto = HokokuOto.otoOf("Hikei")
+			end
+		end
 		-- 当たりまでの秒が付いた発動（自分の近くの罠。#287）は、帯の順番待ちを通さずに出す
 		ObiKanri.shirase("Hikei", nil, function()
-			show(received)
+			show(received, oto)
 		end, nil, received.kind == "Hatsudo" and received.yocho ~= nil)
-		if received.kind == "Hatsudo" then
-			SoundPlayer.playUi("HikeiHatsudo")
-			HokokuOtoKanri.hikeiHatsudo()
-		end
 	end)
 	local gundanRemote = remotes:WaitForChild("NotifyGundan") :: RemoteEvent
 	gundanRemote.OnClientEvent:Connect(function(notice: unknown, aizu: unknown, saki: unknown)
-		-- 敵の将の撃破の合図（2 つ目の値。札は出さない）は、HokokuOtoKanri が受けて歓声を鳴らす。自分の軍の拠点の制圧の
-		-- 合図（3 つ目の値が拠点 ID。#225）は、音を HokokuOtoKanri が鳴らし、ここで知らせ「拠点制圧」を出す
-		-- 増援の来襲の合図（3 つ目の値が知らせ。#330）は、ここで知らせ「〜から増援が来襲！」を出し、札と同じ時に太鼓を鳴らす
+		-- 敵の将の撃破の合図（2 つ目の値。札は出さない）は、HokokuOtoKanri が受け、札を送らなかった撃破だけ歓声を鳴らす（#381。
+		-- 札を送った撃破は札が見えたコマで鳴る）。自分の軍の拠点の制圧の合図（3 つ目の値が拠点 ID。#225）は、ここで知らせ
+		-- 「拠点制圧」を出し、札が見えたコマで制圧の音が鳴る。増援の来襲の合図（3 つ目の値が知らせ。#330）は、ここで知らせ
+		-- 「〜から増援が来襲！」を出し、札が見えたコマで太鼓が鳴る
 		if notice == nil then
 			if GundanNotice.isSeiatsuAizu(aizu) and type(saki) == "string" then
 				naibu.seiatsuAizu(saki)
@@ -4191,7 +4258,6 @@ function HikeiNoticeController.start()
 				naibu.showGundan(received, ObiKanri.owariByo())
 			end, `{received.kind} {received.id or "-"}`)
 		end
-		HokokuOtoKanri.gundan(received.kind, received.gun, received.name, GekihaHyoji.isActive())
 	end)
 	local shikiRemote = remotes:WaitForChild("NotifyShiki") :: RemoteEvent
 	shikiRemote.OnClientEvent:Connect(function(notice: unknown)
@@ -4200,15 +4266,10 @@ function HikeiNoticeController.start()
 			return
 		end
 		local received = notice :: ShikiNotice.Notice
+		-- 音は札に持たせ、札が見えたコマで鳴る（#381。受けた時には鳴らさない。札が待ちの上限で捨てられたら鳴らない）
 		ObiKanri.shirase("Shiki", nil, function()
 			naibu.showShiki(received)
 		end)
-		-- 音は、知らせを受けたここで鳴らす（上の上忍の軍団の知らせと同じ所。#355 の PM判断 2026-12-05 20:20）。札は帯の
-		-- 順番待ちのままなので、札が台詞の後へ遅れても、待ちの上限で捨てられても（ObiRireki の N- Shiki Jogen）、音は
-		-- 受けた時に鳴る。確認用に、受けた時刻の判断の結果を時刻の記録に残す（印 H。札の N+・N>・N- と同じ時計で並ぶ）
-		ObiKanri.rireki(
-			`H Shiki.{received.kind} {HokokuOtoKanri.shiki(received.kind, received.gun, GekihaHyoji.isActive())}`
-		)
 	end)
 
 	-- 危機か自分の秘計の帯が始まったら、出している制圧の知らせの飾りだけを打ち切る（知らせは残す）
