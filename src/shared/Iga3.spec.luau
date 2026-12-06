@@ -2009,8 +2009,16 @@ test(
 			{
 				jonin = "KariKohakuJo",
 				ashidome = "MikataAtoza",
-				deru = { speaker = "Atoza", hyojo = "Ikari", id = "Iga3KyotekiDeru" },
-				saru = { speaker = "Atoza", hyojo = "Tsujo", id = "Iga3KyotekiSaru" },
+				-- 台詞の並び（#369）: 出た時は狐白 → アトザ、去る時は狐白 → アトザ → ハヤテ
+				deru = {
+					{ speaker = "KariKohakuJo", hyojo = "Tsujo", id = "Iga3KyotekiDeruKohaku", at = 0 },
+					{ speaker = "Atoza", hyojo = "Ikari", id = "Iga3KyotekiDeru", at = 6 },
+				},
+				saru = {
+					{ speaker = "KariKohakuJo", hyojo = "Tsujo", id = "Iga3KyotekiSaruKohaku", at = 0 },
+					{ speaker = "Atoza", hyojo = "Odoroki", id = "Iga3KyotekiSaruAtoza", at = 7 },
+					{ speaker = "Hayate", hyojo = "Ikari", id = "Iga3KyotekiSaruHayate", at = 13 },
+				},
 				aura = "Kyoteki",
 				araware = "Kitsunebi",
 			},
@@ -2054,7 +2062,18 @@ test(
 			end
 		end
 		expect((ashidome :: Haichi.Butai).gun).toBe("Mikatagun")
-		expect(Serifu.definitions.Iga3KyotekiDeru ~= nil and Serifu.definitions.Iga3KyotekiSaru ~= nil).toBe(true)
+		for _, id in
+			{
+				"Iga3KyotekiDeruKohaku",
+				"Iga3KyotekiDeru",
+				"Iga3KyotekiSaruKohaku",
+				"Iga3KyotekiSaruAtoza",
+				"Iga3KyotekiSaruHayate",
+			}
+		do
+			expect(Serifu.definitions[id] ~= nil).toBe(true)
+		end
+		expect(Serifu.definitions.Iga3KyotekiSaru).toBe(nil)
 		-- 4 段の済みの条件（3 曲輪）は変えない
 		expect((Dankai.danOf(STAGE_ID, "Sannomaru") :: Dankai.Dan).joken).toEqual({
 			shurui = "Seiatsu",

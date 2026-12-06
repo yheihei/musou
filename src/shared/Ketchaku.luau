@@ -22,6 +22,7 @@ local Config = require("./Config")
 local EventScenes = require("./EventScenes")
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
+local SerifuNarabi = require("./SerifuNarabi")
 
 export type Plan = {
 	victory: boolean,
@@ -291,6 +292,20 @@ function Ketchaku.kaiwaSerifuOf(plan: Plan): { EventScenes.Scheduled }
 		end
 	end
 	return result
+end
+
+-- 締め台詞（SerifuDelay 秒の後）と続ける行（tsuzuki。行ごとの at）を、決着からの台詞の並び（#369。SerifuNarabi の形）にする。
+-- KetchakuService が共通の送り手（SerifuService.okuruNarabi）に、撃破中の話者も話させる形（taoretemo）で渡す。無ければ空
+function Ketchaku.narabiOf(plan: Plan): SerifuNarabi.Narabi
+	local narabi: SerifuNarabi.Narabi = {}
+	local speaker, hyojo, serifu = plan.speaker, plan.hyojo, plan.serifu
+	if speaker and hyojo and serifu then
+		table.insert(narabi, { speaker = speaker, hyojo = hyojo, id = serifu, at = Config.Ketchaku.SerifuDelay })
+	end
+	for _, gyo in plan.tsuzuki or {} do
+		table.insert(narabi, { speaker = gyo.speaker, hyojo = gyo.hyojo, id = gyo.serifu, at = gyo.at })
+	end
+	return narabi
 end
 
 -- 決着からリザルトまでの出来事の順。締め台詞は KetchakuService が SerifuDelay 秒の後に出し、続ける行（tsuzuki）は行ごとの at に出す

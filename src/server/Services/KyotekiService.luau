@@ -8,9 +8,13 @@
 -- - 出たら: 秒が尽きるまで無敵（JoninService.setMuteki の強敵の理由。体力の帯が減らない。無双の理由とは別なので、乱舞を
 --   出し終えても外れない。#310）。味方軍の軍全体の士気を ShikiSage だけ下げる
 --   （ShikiService.sageru）。足止めの部隊（表の ashidome）を、強敵の今の位置へ向かわせる（HoshinService.overridePosition。
---   OiKankaku ごとに見直す）。表の台詞（deru）を出撃メンバーへ 1 本送る
--- - 秒が尽きたら: 幻として消す（JoninService.kesu。撃破の札・歓声・撃破数は出ない）。率いていた兵は敗走で外す
---   （GundanService.haisoSaseru）。足止めの部隊を方針の判断へ戻す（HoshinService.release）。表の台詞（saru）を送る
+--   OiKankaku ごとに見直す）。表の台詞の並び（deru）を出撃メンバーへ送る
+-- - 秒が尽きたら: 表の台詞の並び（saru）を送り始めてから（秒 0 の行は消す前に届く）、幻として消す（JoninService.kesu。撃破の札・
+--   歓声・撃破数は出ない）。率いていた兵は敗走で外す（GundanService.haisoSaseru）。足止めの部隊を方針の判断へ戻す
+--   （HoshinService.release）
+-- - 台詞の並び（#369。表の deru・saru・taoseru。行ごとに話者・表情・ID と起点からの秒）は SerifuService.okuruNarabi に渡すだけ。
+--   誰が何秒後に話すかは表にだけ書き、話者が撃破中か到着待ちの行を飛ばすのも okuruNarabi（話者の様子だけで決まる）。
+--   次の出撃へ持ち越さない（出撃ごとの番 kai が変わったら残りを送らない）。行ごとの結果は記録に残す
 -- - 見せ方（#331 の本人の依頼 2026-12-05「めっちゃオーラ出して素早くして、いかにも強敵みたいにして」）。どれも表から渡す
 --   だけで、ここは描かない
 --   - 全身のオーラ（表の aura）と現れの演出（表の araware）は、将の見た目の欄として JoninService へ渡す
@@ -31,7 +35,9 @@
 --   消さず、兵も敗走させず、足止めの部隊を方針の判断へ戻して終える（秒で去らない行は、倒せない間に倒れても終える）
 --
 -- 窓口
--- - DumpKyoteki で、強敵ごとの出たか・残り秒・体力・無敵か・去ったか・倒せないか・倒されたかと、記録を JSON で返す
+-- - DumpKyoteki で、強敵ごとの出たか・残り秒・体力・無敵か・去ったか・倒せないか・倒されたかと、記録を JSON で返す。
+--   台詞の並びの行は、送った Serifu・送れなかった SerifuShippai・飛ばした SerifuTobashi（riyu に Gekiha 撃破中か
+--   TochakuMachi 到着待ち）・残りを送らなかった SerifuYame で、id は台詞 ID
 -- - SusumeKyoteki で、出ている強敵の残り秒を 0 にする（次の見直しで去る。秒で去らない行は数えない。倒せるようにするには
 --   SusumeDankai で段を進める）
 
@@ -48,13 +54,14 @@ local DankaiService = require(script.Parent.DankaiService)
 local GundanService = require(script.Parent.GundanService)
 local HoshinService = require(script.Parent.HoshinService)
 local JoninService = require(script.Parent.JoninService)
+local SerifuNarabi = require(ReplicatedStorage.Shared.SerifuNarabi)
 local SerifuService = require(script.Parent.SerifuService)
 local ShikiService = require(script.Parent.ShikiService)
 local StageService = require(script.Parent.StageService)
 
 local KyotekiService = {}
 
-type Kiroku = { at: number, dekigoto: string, id: string }
+type Kiroku = { at: number, dekigoto: string, id: string, riyu: string? }
 -- made は去る時刻（秒で去らない行は nil）。taosenai は最後に見た時に倒せなかったか（倒せるようになった変わり目で台詞を
 -- 1 本出す）。taosareta は撃破されて終えたか（Kyoteki.taosaretaKa）
 type Jotai = {
@@ -73,9 +80,14 @@ local list: { Jotai } = {}
 local sunda: Kyoteki.Sunda = {}
 local kiroku: { Kiroku } = {}
 local startAt = os.clock()
+-- 出撃ごとの番（clear のたびに 1 足す）。送っている途中の台詞の並びを、次の出撃へ持ち越さない
+local kai = 0
 
-local function nokosu(dekigoto: string, id: string)
-	table.insert(kiroku, { at = math.round((os.clock() - startAt) * 10) / 10, dekigoto = dekigoto, id = id })
+local function nokosu(dekigoto: string, id: string, riyu: string?)
+	table.insert(
+		kiroku,
+		{ at = math.round((os.clock() - startAt) * 10) / 10, dekigoto = dekigoto, id = id, riyu = riyu }
+	)
 end
 
 local function clear()
@@ -83,13 +95,32 @@ local function clear()
 	table.clear(list)
 	table.clear(sunda)
 	table.clear(kiroku)
+	kai += 1
 end
 
-local function serifu(item: { speaker: string, hyojo: any, id: string }?)
-	if item then
-		local okutta = SerifuService.play(item.speaker, item.hyojo, item.id, StageService.getMembers())
-		nokosu(if okutta then "Serifu" else "SerifuShippai", item.id)
+local NARABI_DEKIGOTO: { [SerifuService.NarabiKekka]: string } = {
+	Okutta = "Serifu",
+	Shippai = "SerifuShippai",
+	Tobashita = "SerifuTobashi",
+	Yameta = "SerifuYame",
+}
+
+-- 表の台詞の並び（#369）を送る。秒どおりに送り、話者が話せない行を飛ばすのは SerifuService.okuruNarabi
+local function serifu(narabi: SerifuNarabi.Narabi?)
+	if not narabi then
+		return
 	end
+	local ima = kai
+	SerifuService.okuruNarabi(narabi, {
+		tsuzukuKa = function()
+			return kai == ima
+		end,
+		kekka = function(gyo: SerifuNarabi.Gyo, kekka: SerifuService.NarabiKekka, riyu: SerifuNarabi.Riyu?)
+			if kai == ima then
+				nokosu(NARABI_DEKIGOTO[kekka], gyo.id, riyu)
+			end
+		end,
+	})
 end
 
 -- 表の強敵が戦場に出ていれば数え始める
@@ -156,6 +187,8 @@ end
 local function saru(jotai: Jotai)
 	jotai.satta = true
 	local id = jotai.teigi.jonin
+	-- 去る時の台詞の並びを先に送り始める（秒 0 の本人の行は、消して撃破中になる前にこの中で届く。#369）
+	serifu(jotai.teigi.saru)
 	JoninService.setMuteki(id, "Kyoteki", nil)
 	if JoninService.kesu(id) then
 		nokosu("Satta", id)
@@ -168,7 +201,6 @@ local function saru(jotai: Jotai)
 	if ashidome then
 		HoshinService.release(ashidome, true)
 	end
-	serifu(jotai.teigi.saru)
 	print(`[Kyoteki] {id} が去った`)
 end
 
@@ -229,7 +261,9 @@ local function registerDebugCommands()
 		"倒せない強敵（#249）ごとの、出たか deta・残り秒 nokori（秒で去らない行は無し）・体力 health・無敵か muteki・"
 			.. "今残っている無敵の理由 mutekiRiyu（#310。Kyoteki 強敵・Musou 無双の判定の終わりまで）・去ったか satta・"
 			.. "全身のオーラの種類 aura・現れの演出の種類 araware（#331）・"
-			.. "倒せない段 taoseruDan・今は倒せないか taosenai・倒されたか taosareta（#309）と、記録を JSON で返す",
+			.. "倒せない段 taoseruDan・今は倒せないか taosenai・倒されたか taosareta（#309）と、記録を JSON で返す。"
+			.. "記録の台詞の並びの行（#369）は Serifu 送った・SerifuShippai・SerifuTobashi 飛ばした（riyu Gekiha 撃破中・"
+			.. "TochakuMachi 到着待ち）・SerifuYame 残りを送らなかった（id は台詞 ID）",
 		function()
 			local result = {}
 			for _, jotai in list do

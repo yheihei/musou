@@ -388,10 +388,10 @@ test(
 				and string.match(id, "^Iga2ShinDasshutsu") == nil
 				and id ~= "Iga2ShinOiteMugen"
 				and id ~= "Iga2ShinOiteSoguu"
-			-- 伊賀3（#252）。決着の後に送る岩爺と勝利の行・壊された時の行・強敵の行（#249）は物語の行でない
+			-- 伊賀3（#252）。決着の後に送る岩爺と勝利の行・壊された時の行は物語の行でない。強敵の行（#249）は、出た時と去る時の
+			-- 並び（#369）で 1 出撃 1 回なので物語の行（待ちが重なっても短くしない）
 			local iga3 = string.match(id, "^Iga3") ~= nil
 				and string.match(id, "^Iga3Shori") == nil
-				and string.match(id, "^Iga3Kyoteki") == nil
 				and id ~= "Iga3GanziTaoreru"
 				and id ~= "Iga3Kowasareta"
 			expect(Serifu.isMonogatari(id)).toBe(iga1 or shin or iga3)

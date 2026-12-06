@@ -113,10 +113,15 @@ local definitions: { [string]: string } = {
 	DankaiIga4Sanmon = "山門前の陣を落とせ！",
 	DankaiIga4Sakeme = "裂け目を閉じよ！",
 	DankaiIga4Kanameishi = "要石を守り切れ！",
-	-- 伊賀3 の 4 段の倒せない強敵「狐白でない者」（#249）が現れた時と去った時の、アトザの一言（開発の仮の文。#252 の案。
-	-- 文の確定は本人）。倒せないことと、構わず先へ進んでよいことを伝える
+	-- 伊賀3 の 4 段の倒せない強敵「狐白でない者」（#249）が現れた時と去る時の台詞の並び（#369。Dankai.luau の kyoteki の
+	-- deru・saru）。出た時は狐白 → アトザ（倒せないことを伝える。#252 の案）、去る時は狐白 → アトザ → ハヤテ。狐白の 2 行は
+	-- 開発の仮の文（今の狐白の行に合わせ、短く冷たく「…」で始める）。去る時のアトザ・ハヤテの行は本人の文（2026-12-06）で、
+	-- 1 字も変えない。先へ進む役はハヤテの行（前の Iga3KyotekiSaru は消した）
+	Iga3KyotekiDeruKohaku = "…また伊賀。邪魔。どいて。",
 	Iga3KyotekiDeru = "…狐白。いや、違うな。あれには構うな、俺が止める！",
-	Iga3KyotekiSaru = "消えたか…。追うのは後だ。先へ進め！",
+	Iga3KyotekiSaruKohaku = "…邪魔が入った。でも、いい。甲賀の巻物はもらった。次は、雑賀。",
+	Iga3KyotekiSaruAtoza = "クリプト絵巻をあつめて滅びの術を作動させるつもりか！？",
+	Iga3KyotekiSaruHayate = "雑賀...しかし まずは岩爺を止めなければ！",
 	-- 伊賀3 の会話と戦況の台詞（#252 の PM判断 2026-12-04 13:20。案の表 https://github.com/yheihei/musou/issues/252#issuecomment-7397435163
 	-- を仮の文として入れた。本人は遊んで直したい行だけ言う）。出し方は SenkyoSerifu.luau の Iga3 と Ketchaku.luau の stageShime
 	Iga3Kaishi1 = "甲賀の城だ。岩爺を止めて、正気に戻す！ 三手に分かれて攻めるぞ！",
@@ -373,6 +378,12 @@ local monogatariIds: { [string]: true } = {
 	Iga3IzunaDeru = true,
 	Iga3GanziDeru1 = true,
 	Iga3GanziDeru2 = true,
+	-- 倒せない強敵が出た時と去る時の並び（#369。1 出撃 1 回。秒どおりに送る並びなので、待ちが重なっても短くしない）
+	Iga3KyotekiDeruKohaku = true,
+	Iga3KyotekiDeru = true,
+	Iga3KyotekiSaruKohaku = true,
+	Iga3KyotekiSaruAtoza = true,
+	Iga3KyotekiSaruHayate = true,
 	Iga2ShinKaishi2 = true,
 	Iga2ShinKaishi3 = true,
 	Iga2ShinKaishi7 = true,

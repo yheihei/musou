@@ -130,7 +130,18 @@ test(
 		local kazu = 0
 		local shin = 0
 		local iga3 = 0
+		local kyoteki = 0
 		for id in Serifu.monogatariIds do
+			-- 伊賀3 の倒せない強敵の並びの行（#369）は発火の表に無く、送る時にサーバーが話者を確かめる
+			-- （SerifuService.okuruNarabi。撃破中・到着待ちの行は送らない）ので、ここでは捨てない
+			if string.match(id, "^Iga3Kyoteki") then
+				kyoteki += 1
+				expect(SerifuMujun.izonOf(id)).toBe(nil)
+				for _, taijo in { "KariKohakuJo", "Atoza", "Hayate" } do
+					expect(SerifuMujun.riyuOf(id, taijo, jotai({ taijo }))).toBe(nil)
+				end
+				continue
+			end
 			-- 伊賀3 の行（#252）は、話者の最終離脱で捨てるかの依存を発火の表から引ける。危機では捨てない
 			if string.match(id, "^Iga3") then
 				iga3 += 1
@@ -163,6 +174,8 @@ test(
 		-- 伊賀3 の 23 行（開始 3・段 7・兵器 6・岩爺が出る 2。#252。甲賀の敵将 5 人が出る時の本人の一言 5。#324。段の行は、
 		-- 奥曲輪の始めの 1 行を足した。#340）
 		expect(iga3).toBe(23)
+		-- 伊賀3 の強敵の並びの 5 行（出た時 2・去る時 3。#369）
+		expect(kyoteki).toBe(5)
 		local hyo = 0
 		for _ in IGA1 do
 			hyo += 1

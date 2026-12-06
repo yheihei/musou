@@ -24,6 +24,7 @@
 
 local Config = require("./Config")
 local Dankai = require("./Dankai")
+local SerifuNarabi = require("./SerifuNarabi")
 
 local Kyoteki = {}
 
@@ -107,9 +108,18 @@ end
 -- - taoseruDan が無いのに byoDeSaru = false（倒せず、去らない）
 -- - taoseruDan があるのに taoseru の台詞が無い（倒せるようになったことが画面から分からない）
 -- - taoseruDan が無いのに taoseru の台詞がある（出ない行）
+-- - 台詞の並び（deru・saru・taoseru。#369）の行の ID が Serifu.luau の表に無い・秒が負か前の行より小さい（SerifuNarabi.kensa）
 function Kyoteki.kensa(list: { Dankai.Kyoteki }, danIds: { string }): { string }
 	local mondai = {}
 	for _, teigi in list do
+		for _, item in { { "deru", teigi.deru }, { "saru", teigi.saru }, { "taoseru", teigi.taoseru } } :: { { any } } do
+			local narabi = item[2] :: SerifuNarabi.Narabi?
+			if narabi then
+				for _, mon in SerifuNarabi.kensa(narabi, `{teigi.jonin} の {item[1]}`) do
+					table.insert(mondai, mon)
+				end
+			end
+		end
 		if teigi.aura ~= nil and Config.Aura.Shurui[teigi.aura] == nil then
 			table.insert(mondai, `{teigi.jonin} の aura {teigi.aura} は Aura 節の Shurui に無い`)
 		end

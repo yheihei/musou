@@ -89,6 +89,7 @@ local Config = require("./Config")
 local Heiki = require("./Heiki")
 local Hikei = require("./Hikei")
 local RemoteSchema = require("./RemoteSchema")
+local SerifuNarabi = require("./SerifuNarabi")
 
 export type Joken = {
 	shurui: "JoninGekiha" | "Totatsu" | "JoninZenin" | "JoninDareka" | "Seiatsu" | "HeikiZenin",
@@ -265,7 +266,7 @@ export type Kyuchi = {
 
 -- 倒せない強敵（#249 の PM判断 2026-12-04 09:25）。jonin の上忍が戦場に出たら（段の効果 Shutsugen）、Config.luau の Kyoteki 節の
 -- 秒だけ無敵で戦い、現れた時に味方軍の士気を下げ、足止めの部隊 ashidome をその場へ向かわせ、秒が尽きたら幻として消える
--- （撃破ではない）。serifu は現れた時と去った時の台詞（話者・表情・Serifu.luau の ID）。動かすのは KyotekiService
+-- （撃破ではない）。deru・saru は現れた時と去る時の台詞の並び（#369。下の型）。動かすのは KyotekiService
 --
 -- 「この段が済むまで倒せない」（#309。伊賀4 の準備）。秒と段は役目を分ける（判断は Kyoteki.luau、表の検査も）
 -- - 秒（Kyoteki 節の Byo）は「去るまで」。現れてから秒が尽きたら、倒せても倒せなくても幻として消える
@@ -277,14 +278,18 @@ export type Kyuchi = {
 export type Kyoteki = {
 	jonin: string,
 	ashidome: string?,
-	deru: { speaker: string, hyojo: RemoteSchema.Hyojo, id: string }?,
-	saru: { speaker: string, hyojo: RemoteSchema.Hyojo, id: string }?,
+	-- 現れた時・去る時の台詞の並び（#369。ReplicatedStorage.Shared.SerifuNarabi の形: 行ごとに話者・表情・Serifu.luau の ID と、
+	-- 起点からの秒 at。省くと 0。秒の小さい順に書く）。送るのは SerifuService.okuruNarabi。話者が撃破中か到着待ちの行だけ
+	-- 飛ばし、ほかの行の秒は変えない。去る時の秒 0 の行は、幻として消える前に送る。省くと出さない
+	deru: SerifuNarabi.Narabi?,
+	saru: SerifuNarabi.Narabi?,
 	-- この段（同じステージの段の ID）が済むまで倒せない。省くと、戦場にいる間ずっと倒せない
 	taoseruDan: string?,
 	-- 秒（Kyoteki 節の Byo）で幻として去るか。省くと、taoseruDan が無ければ去り（#249）、あれば去らない
 	byoDeSaru: boolean?,
-	-- 倒せるようになった時（taoseruDan の段が済んだ時）の台詞。taoseruDan を書くなら必ず書く（Kyoteki.kensa）
-	taoseru: { speaker: string, hyojo: RemoteSchema.Hyojo, id: string }?,
+	-- 倒せるようになった時（taoseruDan の段が済んだ時）の台詞の並び（deru・saru と同じ形）。taoseruDan を書くなら必ず書く
+	-- （Kyoteki.kensa）
+	taoseru: SerifuNarabi.Narabi?,
 	-- 戦場にいる間ずっと体に出す全身のオーラの種類（#331。Config.luau の Aura 節の Shurui の名前）。省くと出さない。
 	-- 無敵とは結ばない（倒せるようになっても、去るか倒れるまで出たまま）
 	aura: string?,
@@ -571,13 +576,22 @@ local definitions: { [string]: Teigi } = {
 			},
 		},
 		shori = "TekigunShuryoGekiha",
-		-- 4 段の「狐白でない者」（#249）。アトザの部隊が足止めに向かい、約 180 秒（Config.Kyoteki.Byo。#364）で去る。台詞は開発の仮の文（#252 の案）
+		-- 4 段の「狐白でない者」（#249）。アトザの部隊が足止めに向かい、約 180 秒（Config.Kyoteki.Byo。#364）で去る。
+		-- 台詞（#369）は、出た時に狐白 → アトザ、去る時に狐白 → アトザ → ハヤテ。秒は 1 本を出しておく秒に合わせた仮の値。
+		-- 狐白の行は開発の仮の文で、アトザ・ハヤテの去る時の行は本人の文（2026-12-06）。アトザが退避中なら、その行だけ飛ぶ
 		kyoteki = {
 			{
 				jonin = "KariKohakuJo",
 				ashidome = "MikataAtoza",
-				deru = { speaker = "Atoza", hyojo = "Ikari", id = "Iga3KyotekiDeru" },
-				saru = { speaker = "Atoza", hyojo = "Tsujo", id = "Iga3KyotekiSaru" },
+				deru = {
+					{ speaker = "KariKohakuJo", hyojo = "Tsujo", id = "Iga3KyotekiDeruKohaku", at = 0 },
+					{ speaker = "Atoza", hyojo = "Ikari", id = "Iga3KyotekiDeru", at = 6 },
+				},
+				saru = {
+					{ speaker = "KariKohakuJo", hyojo = "Tsujo", id = "Iga3KyotekiSaruKohaku", at = 0 },
+					{ speaker = "Atoza", hyojo = "Odoroki", id = "Iga3KyotekiSaruAtoza", at = 7 },
+					{ speaker = "Hayate", hyojo = "Ikari", id = "Iga3KyotekiSaruHayate", at = 13 },
+				},
 				-- ひと目で強敵と分かる見た目（#331）。速さは部隊の強さの組（Haichi.luau の TekiNise の tsuyosa）
 				aura = "Kyoteki",
 				araware = "Kitsunebi",

@@ -21,7 +21,6 @@ local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ActionService = require(script.Parent.ActionService)
 local EnemyService = require(script.Parent.EnemyService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
-local JoninService = require(script.Parent.JoninService)
 local SerifuService = require(script.Parent.SerifuService)
 local StageService = require(script.Parent.StageService)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -77,28 +76,19 @@ local function onKetchaku(plan: Ketchaku.Plan)
 		ActionService.atenaoshi(member)
 		remote:FireClient(member, enshutsu)
 	end
-	local speaker, hyojo, serifu = plan.speaker, plan.hyojo, plan.serifu
-	-- まだ戦場に着いていない首領は締め台詞を言わない（#184）
-	if speaker and hyojo and serifu and #members > 0 and not JoninService.isTochakuMachi(speaker) then
-		-- クライアントがフェーズの変わり目に戦闘中の台詞を捨てた後に届くよう、少し遅らせる
-		task.delay(Config.Ketchaku.SerifuDelay, function()
-			if StageService.getPhase() == "Ketchaku" then
-				SerifuService.play(speaker, hyojo, serifu, StageService.getMembers())
-			end
-		end)
-	end
-	-- 締め台詞の後に続ける行（Ketchaku.luau の stageShime の tsuzuki。#237）。前の行を読む秒数が過ぎるたびに 1 行ずつ送る。
-	-- 勝敗の表示の時刻は計画（serifuSeconds）で決まっているので、出せない行があっても進みは変わらない
-	if #members > 0 then
-		for _, gyo in plan.tsuzuki or {} do
-			if not JoninService.isTochakuMachi(gyo.speaker) then
-				task.delay(gyo.at, function()
-					if StageService.getPhase() == "Ketchaku" and lastPlan == plan then
-						SerifuService.play(gyo.speaker, gyo.hyojo, gyo.serifu, StageService.getMembers())
-					end
-				end)
-			end
-		end
+	-- 締め台詞（クライアントがフェーズの変わり目に戦闘中の台詞を捨てた後に届くよう、SerifuDelay 秒遅らせる）と、その後に続ける
+	-- 行（Ketchaku.luau の stageShime の tsuzuki。#237。前の行を読む秒数が過ぎるたびに 1 行ずつ）を、台詞の並びとして
+	-- 共通の送り手（SerifuService.okuruNarabi。#369）に渡す。まだ戦場に着いていない話者の行は飛ばす（#184）。倒れた首領は
+	-- 正気に戻って話すので、撃破中でも話させる（taoretemo）。勝敗の表示の時刻は計画（serifuSeconds）で決まっているので、
+	-- 出せない行があっても進みは変わらない。並びは Ketchaku.narabiOf
+	local narabi = Ketchaku.narabiOf(plan)
+	if #members > 0 and #narabi > 0 then
+		SerifuService.okuruNarabi(narabi, {
+			tsuzukuKa = function()
+				return StageService.getPhase() == "Ketchaku" and lastPlan == plan
+			end,
+			taoretemo = true,
+		})
 	end
 end
 

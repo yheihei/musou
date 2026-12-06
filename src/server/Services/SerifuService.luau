@@ -19,14 +19,20 @@
 
 -- 目標の指示（#184 の PM判断 2026-11-11。ReplicatedStorage.Shared.Mokuhyo の表の ID。文は Serifu.luau）も同じ Remote で送る
 -- （MokuhyoService）。クライアントは台詞の順番待ちの末尾に並べ、会話の枠には出さずに知らせの並び・音・ミニマップで出す
+--
+-- 台詞の並び（#369。ReplicatedStorage.Shared.SerifuNarabi。行ごとに話者・表情・ID と起点からの秒）を秒どおりに送るのは
+-- okuruNarabi の 1 か所（倒せない強敵の現れ・去り・倒せるようになった時の KyotekiService と、決着の締めに続ける行の
+-- KetchakuService）。話者が話せるか（戦場の将で撃破中か、まだ着いていないか）も、送る時にここで確かめる
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
+local SerifuNarabi = require(ReplicatedStorage.Shared.SerifuNarabi)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local JoninService = require(script.Parent.JoninService)
 local StageService = require(script.Parent.StageService)
@@ -101,6 +107,87 @@ function SerifuService.play(
 		remote:FireAllClients(characterId, hyojo, serifuId, name, gun, byo)
 	end
 	return true
+end
+
+-- 話者 speaker の今の様子（SerifuNarabi.Yosu）。戦場の上忍・首領でなく、まだ着いていない将でもなければ nil（話せる）。
+-- 撃破中は、一時退避の間も最終離脱の後も体力 0 のまま（再起で戻る）
+local function yosuOf(speaker: string): SerifuNarabi.Yosu?
+	local jonin = JoninService.get(speaker)
+	local machi = JoninService.isTochakuMachi(speaker)
+	if not jonin and not machi then
+		return nil
+	end
+	return { gekiha = jonin ~= nil and Jonin.isDefeated(jonin), tochakuMachi = machi }
+end
+
+-- 並びの行ごとの結果。Okutta は送った、Tobashita は話者が話せず飛ばした（理由つき）、Shippai は送れなかった（警告を見る）、
+-- Yameta は起点のフェーズ・出撃でなくなったので送らなかった
+export type NarabiKekka = "Okutta" | "Tobashita" | "Shippai" | "Yameta"
+-- tsuzukuKa は、呼ぶ側の確かめ（同じ出撃・同じ決着のままか。省くとフェーズだけ見る）。kekka は行ごとの結果を知らせる（記録用）。
+-- taoretemo は撃破中の話者にも話させる（決着の締め。倒れた首領が正気に戻って話す。到着待ちは飛ばす）
+export type NarabiOptions = {
+	tsuzukuKa: (() -> boolean)?,
+	kekka: ((gyo: SerifuNarabi.Gyo, kekka: NarabiKekka, riyu: SerifuNarabi.Riyu?) -> ())?,
+	taoretemo: boolean?,
+}
+
+-- 台詞の並び narabi（#369）を、行ごとの秒（呼んだ時からの at）に出撃メンバーへ送る。
+-- - 行を送る時に話者の様子を引き（yosuOf）、話せなければその行だけ飛ばす。ほかの行の秒は変えない（SerifuNarabi.handanOf）
+-- - 呼んだ時とフェーズが変わったか、tsuzukuKa が false を返したら、残りの行は送らない（決着・ロビー・次の出撃）
+-- - 秒 0 以下の行は、この呼び出しの中で送る（呼ぶ側が続けて将を幻として消しても、その前に話者の様子を見て送る）。ほかの行は
+--   秒の順に 1 つのスレッドで、呼んだ時からの秒に送る
+function SerifuService.okuruNarabi(narabi: SerifuNarabi.Narabi, options: NarabiOptions?)
+	local opts: NarabiOptions = options or {}
+	local phase = StageService.getPhase()
+	local hajime = os.clock()
+	local jun = SerifuNarabi.junOf(narabi)
+	local function shiraseru(gyo: SerifuNarabi.Gyo, kekka: NarabiKekka, riyu: SerifuNarabi.Riyu?)
+		local kekkaOf = opts.kekka
+		if kekkaOf then
+			kekkaOf(gyo, kekka, riyu)
+		end
+	end
+	-- i 行目を送る。残りを送らないことになったら false
+	local function okuru(i: number): boolean
+		local gyo = jun[i]
+		local tsuzukuKa = opts.tsuzukuKa
+		local tsuzuku = StageService.getPhase() == phase and (tsuzukuKa == nil or tsuzukuKa())
+		local handan, riyu = SerifuNarabi.handanOf(yosuOf(gyo.speaker), tsuzuku, opts.taoretemo)
+		if handan == "Yameru" then
+			for j = i, #jun do
+				shiraseru(jun[j], "Yameta", nil)
+			end
+			return false
+		end
+		if handan == "Tobasu" then
+			shiraseru(gyo, "Tobashita", riyu)
+		else
+			local okutta = SerifuService.play(gyo.speaker, gyo.hyojo, gyo.id, StageService.getMembers())
+			shiraseru(gyo, if okutta then "Okutta" else "Shippai", nil)
+		end
+		return true
+	end
+	local i = 1
+	while i <= #jun and SerifuNarabi.atOf(jun[i]) <= 0 do
+		if not okuru(i) then
+			return
+		end
+		i += 1
+	end
+	if i > #jun then
+		return
+	end
+	task.spawn(function()
+		for j = i, #jun do
+			local machi = hajime + SerifuNarabi.atOf(jun[j]) - os.clock()
+			if machi > 0 then
+				task.wait(machi)
+			end
+			if not okuru(j) then
+				return
+			end
+		end
+	end)
 end
 
 local function registerDebugCommands()

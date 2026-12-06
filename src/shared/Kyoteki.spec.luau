@@ -19,7 +19,9 @@ local test, expect = testkit.test, testkit.expect
 -- Config.luau の値を調整しても変わらないよう、判断のテストでは決まった秒を使う
 local BYO = 60
 
-local TAOSERU = { speaker = "Atoza", hyojo = "Ikari" :: any, id = "KyotekiTaoseru" }
+-- 倒せるようになった時の台詞の並び（#369。1 本でも 1 行の並び）
+local TAOSERU_GYO = { speaker = "Atoza", hyojo = "Ikari" :: any, id = "KyotekiTaoseru" }
+local TAOSERU = { TAOSERU_GYO }
 
 -- 作り物の表（使うステージがまだ無い。#309）。段は Deru（強敵が出る）→ Tokeru（済むと倒せる）→ Taosu の順のつもり
 local DAN_IDS = { "Deru", "Tokeru", "Taosu" }
@@ -345,16 +347,18 @@ test(
 			expect(Kyoteki.kensa(list, danIds)).toEqual({})
 			for _, each in list do
 				mita += 1
-				-- 台詞は Serifu.luau の表にある
-				for _, serifu in { each.deru, each.saru, each.taoseru } :: { any } do
-					expect(Serifu.definitions[serifu.id] ~= nil).toBe(true)
+				-- 台詞の並び（#369）の行は Serifu.luau の表にある
+				for _, narabi in { each.deru or {}, each.saru or {}, each.taoseru or {} } :: { { any } } do
+					for _, gyo in narabi do
+						expect(Serifu.definitions[gyo.id] ~= nil).toBe(true)
+					end
 				end
 			end
 		end
 		expect(mita).toBe(1)
 		-- 倒せるようになった時の汎用の一言（物語の行でない。待ちが重なったら早送りしてよい）
-		expect(Serifu.textOf(TAOSERU.id)).toBe("奴の守りが解けた！ 今なら倒せるぞ！")
-		expect(Serifu.isMonogatari(TAOSERU.id)).toBe(false)
+		expect(Serifu.textOf(TAOSERU_GYO.id)).toBe("奴の守りが解けた！ 今なら倒せるぞ！")
+		expect(Serifu.isMonogatari(TAOSERU_GYO.id)).toBe(false)
 	end
 )
 
