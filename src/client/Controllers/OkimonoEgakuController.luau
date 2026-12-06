@@ -38,6 +38,10 @@
 -- - 確かめる用に、workspace.OkimonoEgaku の Attribute に、足した部品の数（Buhin）・そのうち動かす部品の数（Ugoku）・一度きりの
 --   動きを出した回数（Ichido）・守っている間に放した発の数（Utsu）と着いた発の数（Chakudan）を書く。置物ごとの Model にも
 --   Mitame・Jotai・Buhin・Ugoku を書く
+-- - 確かめる用に、置物ごとの Model に、時刻（サーバーの時計 workspace:GetServerTimeNow()）を書く: 組んだ時（KumuT。見た目を
+--   Okure だけ待って替える櫓は、崩れた姿を組んだ時）、一度きりの動きを始めた時（IchidoHajimeT。状態の変わり目を見た時）、
+--   働いた時に向きを変え終えた時（MukiOwariT）と変え始めの向きのずれ（MukiKara。度）、一度きりの飛ぶ物が着いた時（ChakuT）。
+--   #345 の確認で、投石機の ChakuT と櫓の KumuT の差（0 のはず）と、MukiOwariT − IchidoHajimeT（MukiByo）を読む
 -- - 重さの記録（#317。計算は ReplicatedStorage.Shared.Omosa）。組む 1 回（egaku）と動かす 1 回（Heartbeat の 1 回）の os.clock の
 --   差と組んだ部品の数を、workspace.OkimonoEgaku の Attribute（OmosaKumu…・OmosaUgoku…。名前は Omosa.attributesOf）に書く。
 --   組むほうは数を書く時（kazoeru）に、動かすほうは最大が変わった時と Config.Omosa.KakuByo 秒ごとに書く
@@ -91,8 +95,9 @@ type Ichido = {
 	susumu: Susumu?,
 	mawasu: Mawasu?,
 }
--- 働いた時に向きを変える動き（#345）。moto は狙う先を向いた場所・向き、kara は始めの向きのずれ（度）、byo は変える秒
-type Mawasu = { moto: CFrame, kara: number, byo: number }
+-- 働いた時に向きを変える動き（#345）。moto は狙う先を向いた場所・向き、kara は始めの向きのずれ（度）、byo は変える秒、
+-- owatta は向き終えた時刻を書いたか
+type Mawasu = { moto: CFrame, kara: number, byo: number, owatta: boolean }
 -- 守っている間に撃ち続ける動き（#345）
 type UtsuTobu = { part: BasePart, bango: number, hanatsu: number, tsuku: number, kara: Vector3, saki: Vector3 }
 type Utsu = {
@@ -553,13 +558,23 @@ local function ichidoWoHajimeru(okimono: Okimono, teigi: OkimonoMitame.Teigi, at
 		}
 		zentaiWoUgokasu(okimono, oita, 0, 0, 0)
 	end
-	-- 守っている間、撃ち続ける先を向いていた種類（#345）は、その向きから始めて、MukiByo 秒で狙う先へ向きを変える
+	-- 守っている間、撃ち続ける先を向いていた種類（#345）は、その向き（いちばん新しい発の着く所か、撃ち続ける先）から始めて、
+	-- 始めの向きに依らず MukiByo 秒で狙う先へ向きを変える（OkimonoMitame.mawasuOf。櫓が崩れる時刻 Okure と合う）。守っている
+	-- 間の向きが無ければ、回さずに同じ秒だけ待つ
 	local mawasu: Mawasu? = nil
-	local utsuMuki = utsuMukiOf(okimono.model, okimono.utsuMuki)
-	if not susumu and oita and utsuMuki and ugoki.MukiByo > 0 then
+	if not susumu and oita and ugoki.MukiByo > 0 then
 		local muki = okimono.model:GetAttribute("Muki")
-		mawasu = { moto = oita, kara = utsuMuki - (if type(muki) == "number" then muki else 0), byo = ugoki.MukiByo }
-		zentaiWoUgokasu(okimono, oita, 0, 0, mawasu.kara)
+		local kara = OkimonoMitame.mawasuKaraOf(
+			utsuMukiOf(okimono.model, okimono.utsuMuki),
+			if type(muki) == "number" then muki else 0
+		)
+		mawasu = { moto = oita, kara = kara, byo = ugoki.MukiByo, owatta = false }
+		zentaiWoUgokasu(okimono, oita, 0, 0, kara)
+	end
+	local e = okimono.e
+	if e then
+		e:SetAttribute("IchidoHajimeT", workspace:GetServerTimeNow() - (os.clock() - at))
+		e:SetAttribute("MukiKara", if mawasu then math.round(mawasu.kara * 10) / 10 else nil)
 	end
 	okimono.ichido = {
 		at = at,
@@ -839,11 +854,20 @@ local function ichidoWoSusumeru(okimono: Okimono, ichido: Ichido, now: number): 
 	end
 	-- 向きを変える種類（#345）: 撃ち続ける先の向きから狙う先の向きへ回し、節の一度きりの動きは回し終えた時から数える
 	local mawasu = ichido.mawasu
+	local mawashiT: number? = nil
 	if mawasu then
-		local muki = OkimonoMitame.mukiHokanOf(mawasu.kara, 0, zentai / mawasu.byo)
+		local muki, ato = OkimonoMitame.mawasuOf(mawasu.kara, mawasu.byo, zentai)
 		zentaiWoUgokasu(okimono, mawasu.moto, 0, 0, muki)
+		mawashiT = ato
+		if ato >= 0 and not mawasu.owatta then
+			mawasu.owatta = true
+			local e = okimono.e
+			if e then
+				e:SetAttribute("MukiOwariT", workspace:GetServerTimeNow())
+			end
+		end
 	end
-	local t = zentai - (if susumu then susumu.jikoku.tomaru elseif mawasu then mawasu.byo else 0)
+	local t = if susumu then zentai - susumu.jikoku.tomaru else mawashiT or zentai
 	local wariai = if ugoki.IchidoByo > 0 then math.clamp(t / ugoki.IchidoByo, 0, 1) else 1
 	ugokasu(okimono, now, wariai)
 	-- 土煙
@@ -885,6 +909,10 @@ local function ichidoWoSusumeru(okimono: Okimono, ichido: Ichido, now: number): 
 				if teigi.chakudan then
 					kemuriWoDasu(tobu.saki, 24, 6)
 				end
+				local e = okimono.e
+				if e then
+					e:SetAttribute("ChakuT", workspace:GetServerTimeNow())
+				end
 				tobu.part:Destroy()
 				table.remove(ichido.tobu, index)
 				continue
@@ -921,6 +949,10 @@ local function machiWoKumu(): boolean
 		end
 		kunda += 1
 		egaku(okimono, yotei.jotai)
+		local e = okimono.e
+		if e then
+			e:SetAttribute("KumuT", workspace:GetServerTimeNow())
+		end
 		local at = yotei.ichidoAt
 		local teigi = OkimonoMitame.get(okimono.model:GetAttribute("Mitame"))
 		if at and teigi then

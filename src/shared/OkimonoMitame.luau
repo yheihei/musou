@@ -1575,6 +1575,26 @@ function OkimonoMitame.mukiHokanOf(kara: number, saki: number, p: number): numbe
 	return kara + sa * nameraka(p)
 end
 
+-- 働いた時に向きを変え始める、狙う先（置物の向き muki。度）からのずれ（度。-180 以上 180 未満）。utsuMuki は守っている間の
+-- 模型の向き（いちばん新しい発の着く所か、撃ち続ける先。#345）。無ければ 0（向きは変えず、同じ秒だけ待つ）
+function OkimonoMitame.mawasuKaraOf(utsuMuki: number?, muki: number): number
+	if utsuMuki == nil then
+		return 0
+	end
+	return (utsuMuki - muki + 180) % 360 - 180
+end
+
+-- 働いた時に向きを変える動きの zentai 秒目（一度きりの動きを始めてから）の、狙う先からの向きのずれ（度）と、節の一度きりの
+-- 動き・飛ぶ物を数える秒（向きを変え終えた時から。変え終える前は負）。始めの向きのずれ kara がいくつでも、byo 秒で狙う先を
+-- 向き終える（#345 の PM判断 2026-12-06。最後の発の向きから始めても、櫓が崩れる時刻 Okure = byo + 石が出て着くまで、と
+-- 合う）。byo が 0 以下なら向きを変えない
+function OkimonoMitame.mawasuOf(kara: number, byo: number, zentai: number): (number, number)
+	if byo <= 0 then
+		return 0, zentai
+	end
+	return OkimonoMitame.mukiHokanOf(kara, 0, zentai / byo), zentai - byo
+end
+
 -- 飛ぶ物の bango 番目の、出る所（模型の局所）と、狙う先からのずれ（水平。x, z）。出る所は左右に均等に並べ、ずれは
 -- 決め打ちの乱数で chirashi の四角の中に散らす
 function OkimonoMitame.tobuKaraOf(tobu: Tobu, bango: number): (number, number, number, number, number)

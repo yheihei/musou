@@ -1153,6 +1153,56 @@ test(
 	end
 )
 
+-- 向きのずれ（度）を -180 以上 180 未満に直す
+local function zure(muki: number): number
+	return (muki + 180) % 360 - 180
+end
+
+test(
+	"向きを変える秒は始めの向きに依らない（#345）: 最後の発の向きがどこでも MukiByo 秒で狙う先を向き終え、石の着く秒は櫓の Okure と同じ",
+	function()
+		local ugoki = Config.OkimonoMitame.Tosekiki
+		local byo = ugoki.MukiByo
+		local _, tsuku = OkimonoMitame.tobuByoOf(ugoki, 1)
+		-- 始めの向きのずれ（狙う先 = 置物の Muki 0 から。守っている間の向きは撃つたびに変わる）
+		for _, utsuMuki in { 0, 25, -60, 90, 135, 179, 180, -170, 350, 725 } do
+			local kara = OkimonoMitame.mawasuKaraOf(utsuMuki, 0)
+			expect(kara >= -180 and kara < 180).toBe(true)
+			expect(math.abs(zure(kara - utsuMuki)) < 1e-9).toBe(true)
+			-- 始めは守っている間の向き
+			local hajime = OkimonoMitame.mawasuOf(kara, byo, 0)
+			expect(math.abs(zure(hajime - utsuMuki)) < 1e-9).toBe(true)
+			-- 変え終える前は、まだ一度きりの動きを数えない
+			local mae, maeT = OkimonoMitame.mawasuOf(kara, byo, byo - 0.05)
+			expect(maeT < 0).toBe(true)
+			if math.abs(kara) > 1 then
+				expect(math.abs(zure(mae)) > 1e-6).toBe(true)
+			end
+			-- byo 秒で狙う先を向き終え（その後も動かない）、一度きりの動きはそこから数える
+			for _, ato in { 0, 0.5, 3 } do
+				local muki, t = OkimonoMitame.mawasuOf(kara, byo, byo + ato)
+				expect(math.abs(zure(muki)) < 1e-9).toBe(true)
+				expect(math.abs(t - ato) < 1e-9).toBe(true)
+			end
+			-- 石が着くのは、向き終えてから tsuku 秒。変わり目から数えると、櫓が崩れる Okure と同じ
+			for _, shurui in { "Sumiyagura", "Kabeyagura" } do
+				expect(math.abs(byo + tsuku - OkimonoMitame.ugokiOf(shurui).Okure) < 1e-9).toBe(true)
+			end
+		end
+		-- 置物の向きが 0 でない時も、ずれは狙う先から数える
+		expect(OkimonoMitame.mawasuKaraOf(100, 90)).toBe(10)
+		expect(OkimonoMitame.mawasuKaraOf(-170, 170)).toBe(20)
+		-- 守っている間の向きが無い（撃ち続ける先が無い）時は回さずに、同じ秒だけ待つ
+		expect(OkimonoMitame.mawasuKaraOf(nil, 90)).toBe(0)
+		local muki, t = OkimonoMitame.mawasuOf(0, byo, byo)
+		expect(muki).toBe(0)
+		expect(t).toBe(0)
+		-- 向きを変えない種類は待たない
+		expect(select(2, OkimonoMitame.mawasuOf(30, 0, 1.5))).toBe(1.5)
+		expect((OkimonoMitame.mawasuOf(30, 0, 1.5))).toBe(0)
+	end
+)
+
 test(
 	"衝車は、守っている間、丸太を引いて構える（#345）。働いたら、引いたまま進んで打つ",
 	function()
