@@ -79,7 +79,8 @@ local function boneOf(model: Model, name: string): Bone?
 	return nil
 end
 
--- 頭上の表示（名札・体力バー・動揺の札）を付ける頭。R15 の体は Head の部品、骨の体は Head の骨。無ければ nil
+-- 頭上の表示（名札・体力バー・動揺の札）を付ける頭。R15 の体は Head の部品、骨の体は Head の骨、獣の体（#383 #384）は
+-- Config.luau の Kemono 節の AtamaHone の骨。無ければ nil
 function Appearance.headOf(model: Model): Instance?
 	local head = model:FindFirstChild("Head")
 	if head then
@@ -87,6 +88,9 @@ function Appearance.headOf(model: Model): Instance?
 	end
 	if Appearance.isBoneBody(model) then
 		return boneOf(model, "Head")
+	end
+	if model:GetAttribute(Karada.KEMONO_ATTRIBUTE) ~= nil then
+		return boneOf(model, Config.Kemono.AtamaHone)
 	end
 	return nil
 end

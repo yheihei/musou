@@ -53,6 +53,7 @@ local SettchiController = require(Controllers:WaitForChild("SettchiController"))
 local KusariController = require(Controllers:WaitForChild("KusariController"))
 local JakutaiController = require(Controllers:WaitForChild("JakutaiController"))
 local UgokiController = require(Controllers:WaitForChild("UgokiController"))
+local KemonoController = require(Controllers:WaitForChild("KemonoController"))
 local KyojinController = require(Controllers:WaitForChild("KyojinController"))
 local BunshinController = require(Controllers:WaitForChild("BunshinController"))
 local OmagatokiController = require(Controllers:WaitForChild("OmagatokiController"))
@@ -145,6 +146,8 @@ KusariController.start()
 JakutaiController.start()
 -- 伊賀2 の 7 人の人物ごとの動きを骨に書く（#194。待機の姿と分銅の後に書く）
 UgokiController.start()
+-- 狐火・管狐の獣の体の動きを骨に書く（#383 #384）
+KemonoController.start()
 KyojinController.start()
 -- 分身の出る型の間、将の体の写しを左右に並べる（#293。そのコマのモーションと人物ごとの動きが骨に書かれた後に写す）
 BunshinController.start()
