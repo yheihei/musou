@@ -893,7 +893,7 @@ local function aburaTsubo(k: Kumi, _sugata: string): { [string]: Fushi }
 	maru(k, KARADA, "Fuchi", -1, 8.25, -0.4, 0.3, 2.5, "Y", TSUBO_KOI, "Slate")
 	maru(k, KARADA, "Futa", -1, 8.5, -0.4, 0.25, 2.2, "Y", KI, "Wood")
 	-- 大きな甕の前の面に垂れた油
-	hako(k, KARADA, "Tare", -1, 2.4, 1.42, 1, 4.8, 0.12, ABURA, "SmoothPlastic")
+	hako(k, KARADA, "Tare", -1, 2, 1.42, 1, 4, 0.12, ABURA, "SmoothPlastic")
 	-- 小さな壺（台の右）
 	maru(k, KARADA, "Do", 2.3, 2.2, -0.6, 2.4, 2, "Y", TSUBO, "Slate")
 	tama(k, KARADA, "Kata", 2.3, 3.3, -0.6, 2, TSUBO, "Slate")
