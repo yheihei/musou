@@ -22,7 +22,8 @@
 -- - 目標の音（#314 の PM判断 2026-12-06 13:45）は、台詞の順番待ちを通さず、合図が届いたその時に鳴らす（todoita。
 --   SerifuController が Remotes.PlaySerifu の受け口から、順番待ちに並べる前に呼ぶ）。サーバーは目標の文の Attribute を書いて
 --   から合図を送るので、目標の文が替わった時に鳴る。鳴らすかは Dankai.otoNaruOf（「取り返せ！」の合図・段の指示は今の目標の文と
---   同じ時だけ、伊賀1 の指示は対象が最終離脱していなければ）。順番の来た teiji の文字の知らせでは鳴らさない（1 つの合図で
+--   同じ時だけ、伊賀1 の指示は対象が最終離脱していなければ）。届いた時に鳴らなかった合図は、順番が来た時に SerifuController が
+--   もう一度だけ呼ぶ。teiji の文字の知らせでは鳴らさない（1 つの合図で
 --   1 回）。確認用に、Players.LocalPlayer の Attribute に鳴らした回数（MokuhyoOtoKaisu）・時刻（MokuhyoOtoT。os.clock）・
 --   合図の ID（MokuhyoOtoId）を書き、ObiKanri.rireki に「MO 合図の ID」を残す（目標の文が替わった時刻は MokuhyoGyoController
 --   の MokuhyoBunT と「MB」。同じ時計）

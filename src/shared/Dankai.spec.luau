@@ -2328,10 +2328,10 @@ test(
 		-- 段階の目標でない指示（伊賀1）: 文は照らさず、対象が最終離脱していなければ
 		expect(Dankai.otoNaruOf("Hoka", "アウンを撃破せよ！", "", nil, true, true)).toBe(true)
 		expect(Dankai.otoNaruOf("Hoka", "アウンを撃破せよ！", "", nil, true, false)).toBe(false)
-		-- 戦闘の出撃メンバーの間の外では、どれも鳴らさない
+		-- 戦闘の出撃メンバーの間の外では、段の指示と「取り返せ！」の合図は鳴らさない（伊賀1 の指示は今までどおり見ない）
 		expect(Dankai.otoNaruOf("Kae", "", kae, kae, false, true)).toBe(false)
 		expect(Dankai.otoNaruOf("Dankai", dan, dan, "", false, true)).toBe(false)
-		expect(Dankai.otoNaruOf("Hoka", "アウンを撃破せよ！", "", nil, false, true)).toBe(false)
+		expect(Dankai.otoNaruOf("Hoka", "アウンを撃破せよ！", "", nil, false, true)).toBe(true)
 	end
 )
 

@@ -850,10 +850,14 @@ export type OtoShurui = "Kae" | "Dankai" | "Hoka"
 -- 音は台詞の順番待ちを通さず、目標の文が替わった時に鳴らす。共通の決まりで、段の指示も同じ）。文字の知らせは今までどおり
 -- 順番待ちを通って出し、そこでは鳴らさない（1 つの合図で 1 回）。
 -- text は合図の ID の文、mokuhyo・kae は workspace の Attribute（MOKUHYO_ATTRIBUTE・KAE_ATTRIBUTE）の今の値、active は
--- 戦闘の出撃メンバーの間か、dasu は対象が最終離脱していないか（Mokuhyo.dasuKa。Hoka だけが使う）
--- - Kae: 合図の文が今の目標の文と同じ時だけ（kaeTodokiOf）
--- - Dankai: 指示の文が今の目標の文と同じ時だけ（差し替えている間・段が進んだ後に届いた前の段は鳴らさない。todokiOf の Suteru）
--- - Hoka: 対象が最終離脱していなければ（伊賀1 は Attribute を合図の後に書くので、文は照らさない）
+-- 戦闘の出撃メンバーの間か（Kae・Dankai だけが使う。今の目標の文を残して出す間と同じ）、dasu は対象が最終離脱していないか
+-- （Mokuhyo.dasuKa。Hoka だけが使う）
+-- - Kae: 戦闘の出撃メンバーの間で、合図の文が今の目標の文と同じ時だけ（kaeTodokiOf）
+-- - Dankai: 戦闘の出撃メンバーの間で、指示の文が今の目標の文と同じ時だけ（差し替えている間・段が進んだ後に届いた前の段は
+--   鳴らさない。todokiOf の Suteru）
+-- - Hoka: 対象が最終離脱していなければ（伊賀1 は Attribute を合図の後に書くので、文は照らさない。今までの順番が来た時の音と
+--   同じく、戦闘の出撃メンバーの間かも見ない）
+-- 届いた時に鳴らなかった合図は、順番が来た時にもう一度だけ確かめる（SerifuController。今までの音の時と同じで、2 回は鳴らない）
 function Dankai.otoNaruOf(
 	shurui: OtoShurui,
 	text: string,
@@ -862,16 +866,16 @@ function Dankai.otoNaruOf(
 	active: boolean,
 	dasu: boolean
 ): boolean
+	if shurui == "Hoka" then
+		return dasu
+	end
 	if not active then
 		return false
 	end
 	if shurui == "Kae" then
 		return Dankai.kaeTodokiOf(kae, mokuhyo) ~= nil
 	end
-	if shurui == "Dankai" then
-		return Dankai.nokosuBunOf(mokuhyo, true) == text
-	end
-	return dasu
+	return Dankai.nokosuBunOf(mokuhyo, true) == text
 end
 
 -- 差し替えていた目標から元の目標へ戻った時の、今の段の指示の送り直し（#300 の MokuhyoModoshi）を送るか（#314。#300 の

@@ -103,6 +103,8 @@ type Line = {
 	at: number,
 	-- 発する側が渡した「出しておく秒」（#365。Remote の 6 つ目。無ければ文の長さと待ちの数で決まる。Serifu.battleTime）
 	byo: number?,
+	-- 目標の合図で、届いた時に目標の音を鳴らしたか（#314。鳴らせなかった合図は、順番が来た時にもう一度だけ確かめる）
+	oto: boolean?,
 }
 
 type Gui = {
@@ -289,7 +291,12 @@ function SerifuController.start()
 				break
 			end
 			if Mokuhyo.isMokuhyo(line.id) then
-				-- 目標の指示は会話の枠に出さず、文字を始めさせて、待たずに次へ進む（音は届いた時に鳴らしてある。#314）
+				-- 目標の指示は会話の枠に出さず、文字を始めさせて、待たずに次へ進む（音は届いた時に鳴らしてある。#314）。
+				-- 届いた時に鳴らせなかった合図（戦闘の画面に入る前に届いた・文の Attribute が後から届いた）は、ここでもう一度だけ
+				-- 確かめる（今までの順番が来た時の音と同じ。今の目標の文でなければ鳴らさない）
+				if not line.oto then
+					line.oto = MokuhyoKanri.todoita(line.id)
+				end
 				if MokuhyoKanri.teiji(line.id) then
 					gui.screen:SetAttribute("SaigoMokuhyoId", line.id)
 				end
@@ -419,7 +426,7 @@ function SerifuController.start()
 			-- 目標の合図は、順番待ちに並べる前に、届いたその時に音を鳴らす（#314 の PM判断 2026-12-06 13:45。文字の知らせは
 			-- 今までどおり順番が来たら出す。MokuhyoKanri.todoita）
 			if Mokuhyo.isMokuhyo(serifuId) then
-				MokuhyoKanri.todoita(serifuId)
+				line.oto = MokuhyoKanri.todoita(serifuId)
 			end
 			mujunWoHarau()
 			local mae = table.clone(queue.items)
