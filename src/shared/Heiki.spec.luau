@@ -1025,12 +1025,17 @@ test(
 						expect(utsu.z - utsu.chirashi / 2 > mon.z + Config.Mon.Atsusa / 2).toBe(true)
 					end
 				end
-				-- 壊しに来る隊が出る所（配置の拠点 + deruZure）が、着弾の半径 + 下忍の個体の広がりの内（倒れる個体がいる所）
+				-- 壊しに来る隊が兵器を削る所が、着弾の半径 + 下忍の個体の広がりの内（倒れる個体がいる所）。削る所は、持ち場
+				-- （配置の拠点 + deruZure）が兵器を壊せる距離の内ならそこ、外なら持ち場から兵器へまっすぐ来て、兵器を壊せる距離の
+				-- 縁に着いた所（水門番は沢の外の持ち場から火矢台へ歩く。#367）
 				for _, butai in haichi.butai do
 					if butai.heiki == teigi.id then
 						local kyoten = mejirushi.kyoten[butai.kyoten]
 						local zure = butai.deruZure or { x = 0, z = 0 }
-						local bx, bz = kyoten.x + zure.x - utsu.x, kyoten.z + zure.z - utsu.z
+						local mx, mz = kyoten.x + zure.x - teigi.x, kyoten.z + zure.z - teigi.z
+						local made = math.sqrt(mx * mx + mz * mz)
+						local fuchi = math.min(made, Config.Heiki.KogekiKyori) / math.max(made, 1e-6)
+						local bx, bz = teigi.x + mx * fuchi - utsu.x, teigi.z + mz * fuchi - utsu.z
 						expect(math.sqrt(bx * bx + bz * bz) <= utsu.hankei + Config.GeninKotai.Spread).toBe(true)
 					end
 				end

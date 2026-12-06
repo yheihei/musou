@@ -1192,7 +1192,7 @@ test(
 )
 
 test(
-	"3 段の攻城兵器を壊しに来る 3 隊は、兵器を壊せる距離の内の、門の口の側の持ち場で開始時から待つ（#244 の PM判断 2026-12-03 20:15・#367。持ち場で交戦になって動けなくても、兵器の耐久を減らせる）",
+	"3 段の攻城兵器を壊しに来る 3 隊は、門の口の側の持ち場で開始時から待つ。兵器が拠点の範囲の外なら兵器を壊せる距離の内（持ち場で交戦になって動けなくても、兵器の耐久を減らせる）、範囲の中なら範囲の外（#244 の PM判断 2026-12-03 20:15・#367）",
 	function()
 		local function kyoriOf(ax: number, az: number, bx: number, bz: number): number
 			return math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
@@ -1213,9 +1213,17 @@ test(
 			local chushin = mejirushi.kyoten[butai.kyoten]
 			local x, z = chushin.x + zure.x, chushin.z + zure.z
 			table.insert(deru, `{butai.id}:{x},{z}`)
-			-- 交戦した部隊は動かない（ButaiService）ので、出た所が、兵器を壊せる距離の内（余裕 5）
 			local kyori = kyoriOf(x, z, heiki.x, heiki.z)
-			expect(kyori <= Config.Heiki.KogekiKyori - 5).toBe(true)
+			local han = mejirushi.kyoten[heiki.kyoten]
+			local heikiUchi = math.abs(heiki.x - han.x) <= han.sizeX / 2 and math.abs(heiki.z - han.z) <= han.sizeZ / 2
+			if heikiUchi then
+				-- 兵器が待つ拠点の範囲の中（火矢台）: 持ち場はその範囲の外で、兵器から 25 以上（#367 の PM判断 2026-12-06 13:45。
+				-- 拠点を攻める味方の部隊と開始時から当たらない）。動き出してから兵器へ歩く
+				expect(kyori >= 25).toBe(true)
+			else
+				-- 交戦した部隊は動かない（ButaiService）ので、出た所が、兵器を壊せる距離の内（余裕 5）
+				expect(kyori <= Config.Heiki.KogekiKyori - 5).toBe(true)
+			end
 			-- 門の口の側（兵器より、その兵器が開ける門に近い）
 			local mon: Haichi.MonIchi? = nil
 			for _, hataraki in heiki.hataraki do
@@ -1233,7 +1241,7 @@ test(
 			expect(math.abs(z) < (mejirushi.kukakuSizeZ :: number) / 2).toBe(true)
 		end
 		-- 二丸番は、中の櫓台の北の縁（z -130）の先・二の丸門の線（z -155）の手前（#340。前は 0,-125）
-		expect(deru).toEqual({ "TekiBan1:-242,86", "TekiBan2:0,100", "TekiBan3:303,177", "TekiBan4:0,-137" })
+		expect(deru).toEqual({ "TekiBan1:-242,86", "TekiBan2:0,100", "TekiBan3:262,104", "TekiBan4:0,-137" })
 		-- 待つ部隊でも持ち場で待つ部隊でもない部隊には書けない
 		local utsushi = table.clone(haichi)
 		utsushi.butai = table.clone(haichi.butai)
@@ -1982,7 +1990,7 @@ test(
 			expect(deru).toEqual({
 				"TekiBan1:Tosekiki:18,-94",
 				"TekiBan2:Shosha:0,-170",
-				"TekiBan3:Hiyadai:-2,-13",
+				"TekiBan3:Hiyadai:-43,-86",
 				"TekiNise:nil:0,25",
 				"TekiBan4:Seiro:0,-47",
 			})
@@ -2587,7 +2595,7 @@ test(
 )
 
 test(
-	"持ち場と味方の待つ場所の距離（#367。配置の座標と MochibaGeigeki から）: 搦手番・大手番・二の丸番の迎え撃つ範囲は、味方の待つ拠点の中心に届かない。水門番の持ち場は東の沢の範囲の中",
+	"持ち場と味方の待つ場所の距離（#367。配置の座標と MochibaGeigeki から）: 4 人とも持ち場はどの拠点の範囲の外で、迎え撃つ範囲は味方の待つ拠点の中心に届かない。水門番は東の沢の中心から 90〜100、火矢台から 25 以上で、迎え撃つ範囲が沢の範囲にも届かない",
 	function()
 		local hani = Config.Hoshin.MochibaGeigeki
 		-- 交戦を始める距離より広く、防衛の迎え撃ちより狭い
@@ -2612,10 +2620,37 @@ test(
 		for _, id in { "TekiBan1", "TekiBan2", "TekiBan4" } do
 			expect((kyoriOf(id)) > hani).toBe(true)
 		end
-		-- 水門番: 東の沢の中心から 13.2 で、沢の範囲の中。迎え撃つ範囲どころか交戦を始める距離の内なので、沢を攻める味方の
-		-- 部隊と開始時から当たる（火矢台の 25 手前という決まりと、沢の中に火矢台がある配置のため。場所は変えていない）
-		expect({ kyoriOf("TekiBan3") } :: { any }).toEqual({ 13.2, true })
-		expect((kyoriOf("TekiBan3")) < Config.Kosen.StartDistance).toBe(true)
+		-- 水門番: 沢の範囲の外の、水門へ向かう道の上（#367 の PM判断 2026-12-06 13:45。前は火矢台の 25 手前の沢の中 13.2 で、
+		-- 沢を攻める味方の部隊と開始時から当たった）。沢の中心から 90〜100（搦手番の 95.7 と同じ程度）、火矢台から 25 以上。
+		-- 迎え撃つ範囲 40 は、沢の中心にも沢の範囲（南の縁）にも届かない
+		local ban3, naka3 = kyoriOf("TekiBan3")
+		expect(naka3).toBe(false)
+		expect(ban3 >= 90 and ban3 <= 100).toBe(true)
+		local sawa = mejirushi.kyoten.HigashiSawa
+		local zure3 = butaiOf("TekiBan3").deruZure :: { x: number, z: number }
+		local x3, z3 = sawa.x + zure3.x, sawa.z + zure3.z
+		local hiyadai = Heiki.get(STAGE_ID, "Hiyadai") :: Heiki.Teigi
+		expect(math.sqrt((x3 - hiyadai.x) ^ 2 + (z3 - hiyadai.z) ^ 2) >= 25).toBe(true)
+		-- 点から拠点の範囲（矩形）までの距離。中なら 0
+		local function hankeiMadeOf(x: number, z: number, han: Haichi.KyotenIchi): number
+			local dx = math.max(math.abs(x - han.x) - han.sizeX / 2, 0)
+			local dz = math.max(math.abs(z - han.z) - han.sizeZ / 2, 0)
+			return math.sqrt(dx * dx + dz * dz)
+		end
+		expect(hankeiMadeOf(x3, z3, sawa) > hani).toBe(true)
+		-- 4 人とも、持ち場はどの拠点の範囲にも入らない（待つ間に、拠点を攻める味方の部隊と開始時から当たらない）
+		for _, id in { "TekiBan1", "TekiBan2", "TekiBan3", "TekiBan4" } do
+			local butai = butaiOf(id)
+			local c = mejirushi.kyoten[butai.kyoten]
+			local zure = butai.deruZure :: { x: number, z: number }
+			for kyotenId, han in mejirushi.kyoten do
+				local soto = hankeiMadeOf(c.x + zure.x, c.z + zure.z, han) > 0
+				if not soto then
+					print(`{id} の持ち場が {kyotenId} の範囲の中`)
+				end
+				expect(soto).toBe(true)
+			end
+		end
 	end
 )
 
