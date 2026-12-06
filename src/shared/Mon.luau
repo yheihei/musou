@@ -170,8 +170,8 @@ export type MonpiBuhin = {
 export type MonpiHa = { jikuX: number, jikuZ: number, kakudo: number }
 export type Monpi = { ha: { MonpiHa }, buhin: { MonpiBuhin } }
 
--- 門 mon の門扉（#371）。muki は mukiOf の値。扉は口の端の A の側の面（いちばん出た乳鋲の面）を蝶番にし、扉の幅は口の半分。
--- 閉じた扉板は当たりの扉（tobiraOf）と同じ箱。開くと B の側へ回り、口の外（壁の側）に収まる
+-- 門 mon の門扉（#371）。muki は mukiOf の値。扉の幅は口の半分で、閉じた扉板は当たりの扉（tobiraOf）と同じ箱。
+-- 開くと B の側へ回り、口の端の内側に沿う（蝶番は下の ha）
 function Mon.monpiOf(mon: Ichi, muki: number): Monpi
 	local settei = Config.Mon
 	local monpi = settei.Monpi
@@ -250,10 +250,13 @@ function Mon.monpiOf(mon: Ichi, muki: number): Monpi
 		sizeY = monpi.KannukiHaba,
 		sizeZ = monpi.KannukiAtsusa,
 	})
+	-- 蝶番は口の端の B の側の面（いちばん出た乳鋲の面）。開くと扉は口の端の内側に沿って B の側へ伸びる（城の櫓門は口の
+	-- 外が袖の石垣で、外へ回すと石垣に埋まって見えない。#371 の Studio の画）。通り道は両側で扉の厚みの分だけ狭まる
+	local bJikuZ = jikuZ - muki * ura
 	return {
 		ha = {
-			{ jikuX = mon.x - han, jikuZ = jikuZ, kakudo = monpi.AkuKakudo * muki },
-			{ jikuX = mon.x + han, jikuZ = jikuZ, kakudo = -monpi.AkuKakudo * muki },
+			{ jikuX = mon.x - han, jikuZ = bJikuZ, kakudo = monpi.AkuKakudo * muki },
+			{ jikuX = mon.x + han, jikuZ = bJikuZ, kakudo = -monpi.AkuKakudo * muki },
 		},
 		buhin = buhin,
 	}

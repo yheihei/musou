@@ -330,7 +330,7 @@ test(
 )
 
 test(
-	"Mon: 開いた門扉は B の側へ回り、口の中に入らない（通り道をふさがない。#371）",
+	"Mon: 開いた門扉は B の側へ回り、口の端の内側に沿う（通り道は扉の厚みの分だけ狭まる。#371）",
 	function()
 		local settei = Config.Mon
 		local monpi = settei.Monpi
@@ -360,20 +360,22 @@ test(
 				expect(math.abs(k0 - (buhin.z - buhin.sizeZ / 2)) < EPS).toBe(true)
 				expect(math.abs(m0 - (buhin.z + buhin.sizeZ / 2)) < EPS).toBe(true)
 				local nishi, higashi, kita, minami = Mon.monpiKakomiOf(katachi, buhin, 1)
-				-- 口の外（西の扉は西の端より西、東の扉は東の端より東）
+				-- 口の端の内側に沿う（扉の厚みの分だけ口に入り、外へは外の面の乳鋲の分しか出ない。袖の石垣に埋まらない）
+				local deru = math.max(monpi.ByoDeppari, monpi.Deppari)
+				local atsumi = deru + settei.Atsusa
 				if buhin.ha == 1 then
-					expect(higashi <= nishiHashi + EPS).toBe(true)
+					expect(higashi <= nishiHashi + atsumi + EPS).toBe(true)
+					expect(nishi >= nishiHashi - monpi.ByoDeppari - EPS).toBe(true)
 				else
-					expect(nishi >= higashiHashi - EPS).toBe(true)
+					expect(nishi >= higashiHashi - atsumi - EPS).toBe(true)
+					expect(higashi <= higashiHashi + monpi.ByoDeppari + EPS).toBe(true)
 				end
 				-- 開いた扉は B の側（A の側へは蝶番の厚みより出ない）
 				local aGawa = if muki > 0 then minami else -kita
 				expect(aGawa <= ichi.z * muki + settei.Atsusa / 2 + monpi.ByoDeppari + EPS).toBe(true)
 				if buhin.shurui == "Ita" then
 					local bGawa = if muki > 0 then kita else -minami
-					expect(
-						math.abs(bGawa - (ichi.z * muki + settei.Atsusa / 2 + monpi.ByoDeppari - ichi.haba / 2)) < EPS
-					).toBe(true)
+					expect(math.abs(bGawa - (ichi.z * muki - settei.Atsusa / 2 - ichi.haba / 2)) < EPS).toBe(true)
 				end
 			end
 		end
