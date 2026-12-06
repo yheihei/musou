@@ -9,7 +9,8 @@
 --   当たりの時刻に箱の中へ着地する（輪と粒）。もうひと跳ねして箱の先で消える
 -- - OtoUsagi（乱舞。口寄せ・百兎走）: 予兆の間、頭の上に開いた紙の輪と、足もとに判定の半径まで広がる陣（外の輪と、兎の走る
 --   向きの線）。当たりの時刻から、兎の群れが波の先（半径 × 経過 / Active）に合わせて放射に跳ねて走り、判定の端で消える。
---   群れが走り切る頃に、大兎が於兎の後ろへ落ちて白い粒を上げる
+--   群れが走り切る頃に、大兎が於兎の後ろへ落ちて白い粒を上げる。群れと大兎の部品は、予備動作の間に数フレームに分けて
+--   先に作り、見えないまま置いておく（#317。当たりのフレームに作る重さを分ける。見た目は同じ）
 --
 -- 色は桜色（Iro か Iro2）と白と生成りの紙。陣・紙・輪は光る部品（Neon）。兎は光らせない（#308。昼の戦場で白く飛んで玉に
 -- 見えた）。体・頭・耳・顔を色で分けた 12 部品で組む（下の USAGI_BUHIN）
@@ -49,6 +50,10 @@ local OUSAGI_OCHIRU = 0.4
 local OUSAGI_NOKORU = 0.75
 -- （#308。光らない体にしたので、3.4 だと大兎の頭（中心から 4.0 前へ出る）が於兎の体に重なって隠した。重ならない距離へ離す）
 local OUSAGI_USHIRO = 5.2
+-- 乱舞の大兎の大きさ
+local OUSAGI_OKISA = 3
+-- 乱舞の兎（群れと大兎）を予備動作の間に先に作る、1 フレームの匹数（#317。1 匹 12 部品）
+local HYAKU_TSUKURU = 2
 
 -- 口寄せの兎（#308）。昼の明るい地面（草・土・白い石）でも形が読めるよう、光らない素材の色で体・頭・耳・顔を分ける。
 -- 頭・耳の外・尾は白、体は頭より少し暗い薄い灰、下の側に濃い灰の腹と足（輪郭の代わり）、耳の内側に桃色、目は濃い赤、鼻は桃色
@@ -198,6 +203,17 @@ local function usagiWoTsukuru(dogu: Dogu): Usagi
 	return usagi
 end
 
+-- 兎の大きさを okisa にする（変わった時だけ書く）
+local function usagiNoOkisa(usagi: Usagi, okisa: number)
+	if usagi.okisa ~= okisa then
+		usagi.okisa = okisa
+		for index, buhin in USAGI_BUHIN do
+			usagi.parts[index].Size = buhin.okisa * okisa
+			usagi.oki[index] = CFrame.new(buhin.ichi.Position * okisa) * buhin.ichi.Rotation
+		end
+	end
+end
+
 -- 兎を置く。cframe は体の中心と向き（前が -Z）、okisa は大きさ（1 で体の高さが 1.3、足の裏から耳の先まで 2.85、
 -- 鼻の先から尾まで 2.7 スタッド）。大きさと透明度は変わった時だけ書き、見えない間は動かさない
 local function usagiWoOku(usagi: Usagi, cframe: CFrame, okisa: number, toumei: number)
@@ -210,13 +226,7 @@ local function usagiWoOku(usagi: Usagi, cframe: CFrame, okisa: number, toumei: n
 	if toumei >= 1 then
 		return
 	end
-	if usagi.okisa ~= okisa then
-		usagi.okisa = okisa
-		for index, buhin in USAGI_BUHIN do
-			usagi.parts[index].Size = buhin.okisa * okisa
-			usagi.oki[index] = CFrame.new(buhin.ichi.Position * okisa) * buhin.ichi.Rotation
-		end
-	end
+	usagiNoOkisa(usagi, okisa)
 	for index, part in usagi.parts do
 		part.CFrame = cframe * usagi.oki[index]
 	end
@@ -225,6 +235,29 @@ end
 local function usagiWoKesu(usagi: Usagi)
 	for _, part in usagi.parts do
 		part:Destroy()
+	end
+end
+
+-- 乱舞の当たりで走らせる兎（群れと大兎）。予備動作の間に先に作って隠しておき、当たりで受け取る（#317。当たりのフレームに
+-- まとめて作ると、1 フレームに部品 181 で、上限の部品 120・2 ms を超えた）。型ごとの見た目（bamen.jotai）で引く
+type Junbi = { mure: { Usagi }, ousagi: Usagi?, kai: number }
+local junbiOf: { [KataEgakuDogu.Jotai]: Junbi } = {}
+
+-- 先に作る兎を、1 フレームに HYAKU_TSUKURU 匹まで作る（群れ kazu 匹、次に大兎）。大きさも先に合わせておく（当たりの
+-- フレームに書かない）
+local function usagiWoJunbi(dogu: Dogu, junbi: Junbi, kazu: number)
+	for _ = 1, HYAKU_TSUKURU do
+		if #junbi.mure < kazu then
+			local usagi = usagiWoTsukuru(dogu)
+			usagiNoOkisa(usagi, HYAKU_OKISA)
+			table.insert(junbi.mure, usagi)
+		elseif not junbi.ousagi then
+			local ousagi = usagiWoTsukuru(dogu)
+			usagiNoOkisa(ousagi, OUSAGI_OKISA)
+			junbi.ousagi = ousagi
+		else
+			return
+		end
 	end
 end
 
@@ -506,7 +539,15 @@ local function hyakuHajime(dogu: Dogu, bamen: Bamen)
 	local kamiSen = dogu.waWoTsukuru(12, momo)
 	local kieta = false
 	local kamiKieta = false
-	bamen.jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
+	-- 当たりで走らせる兎は、陣と紙を作ったフレームの次から、当たりの前までに先に作る（見えないまま。#317）
+	local jotai = bamen.jotai
+	local junbi: Junbi = { mure = {}, ousagi = nil, kai = 0 }
+	junbiOf[jotai] = junbi
+	jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
+		junbi.kai += 1
+		if junbi.kai >= 2 and t < yobi and junbiOf[jotai] == junbi then
+			usagiWoJunbi(dogu, junbi, kazu)
+		end
 		if kieta then
 			return
 		end
@@ -566,7 +607,7 @@ local function hyakuHajime(dogu: Dogu, bamen: Bamen)
 			dogu.waWoOku(kamiSen, kamiBase, kamiHankei, 0, math.pi * 2, 0.26, 0.2, 0, false, 1)
 		end
 	end
-	table.insert(bamen.jotai.kesu, function()
+	table.insert(jotai.kesu, function()
 		if not kieta then
 			kieta = true
 			dogu.kesuAll(soto)
@@ -576,6 +617,17 @@ local function hyakuHajime(dogu: Dogu, bamen: Bamen)
 			kamiKieta = true
 			dogu.kesuAll(kami)
 			dogu.kesuAll(kamiSen)
+		end
+		-- 当たりの前にやめた時は、先に作った兎を片付ける（当たりで受け取った兎は、当たりの見た目が片付ける）
+		if junbiOf[jotai] == junbi then
+			junbiOf[jotai] = nil
+			for _, usagi in junbi.mure do
+				usagiWoKesu(usagi)
+			end
+			local ousagi = junbi.ousagi
+			if ousagi then
+				usagiWoKesu(ousagi)
+			end
 		end
 	end)
 end
@@ -595,8 +647,11 @@ local function hyakuAtari(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 	local kazu = math.max(math.floor(def.Kazu), 1)
 	-- 紙の輪が散る
 	dogu.chirasu(Vector3.new(here.X, ashimoto + 6.6, here.Z), dogu.KIRAMEKI, KAMI, 24, 0.9, 16)
-	local mure: { Usagi } = {}
-	for index = 1, kazu do
+	-- 予備動作の間に先に作った兎を受け取り、足りない分だけここで作る（#317）
+	local junbi = junbiOf[bamen.jotai]
+	junbiOf[bamen.jotai] = nil
+	local mure: { Usagi } = if junbi then junbi.mure else {}
+	for index = #mure + 1, kazu do
 		mure[index] = usagiWoTsukuru(dogu)
 	end
 	dogu.tasu({
@@ -626,8 +681,8 @@ local function hyakuAtari(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 		end,
 	})
 	-- 大兎
-	local ousagi = usagiWoTsukuru(dogu)
-	local okisa = 3
+	local ousagi = if junbi and junbi.ousagi then junbi.ousagi else usagiWoTsukuru(dogu)
+	local okisa = OUSAGI_OKISA
 	local tatsu = Vector3.new(here.X, ashimoto + 0.75 * okisa, here.Z) - muki * OUSAGI_USHIRO
 	local ochiru = active - OUSAGI_OCHIRU
 	local ochita = false
