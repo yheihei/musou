@@ -1487,7 +1487,7 @@ definitions.Iga4 = {
 				tojiTomeru = { "Mikatagun" },
 			},
 			-- 結界の門は 3 段の要石が 3 つ働くと開く。岩戸は 5 段が済んだ時に開く予定（段 4〜6 はまだ無いので、今は開かない）。
-			-- 結界の門は門扉にしない（#371。結界の板のまま）
+			-- 結界の門と岩戸は門扉にしない（#371。板のまま）
 			{
 				id = "KekkaiMon",
 				x = 0,
@@ -1508,6 +1508,7 @@ definitions.Iga4 = {
 				kyotenB = "Iwato",
 				aki = false,
 				tojiTomeru = { "Mikatagun" },
+				mitame = "Ita",
 			},
 		},
 	},
