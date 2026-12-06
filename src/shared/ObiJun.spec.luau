@@ -1,6 +1,7 @@
 --!strict
 local Config = require("./Config")
 local GundanNotice = require("./GundanNotice")
+local Kyuchi = require("./Kyuchi")
 local Mokuhyo = require("./Mokuhyo")
 local ObiJun = require("./ObiJun")
 local Serifu = require("./Serifu")
@@ -639,13 +640,13 @@ test(
 )
 
 test(
-	"撃破の札のほかの知らせにもうゆずった台詞の間（sumi）は、撃破の札だけを先に出す。ほかの知らせは今までどおり次の台詞の後",
+	"撃破の札のほかの知らせにもうゆずった台詞の間（sumi）は、撃破の札と危機の札（#372。次の台詞が yusen でなければ）だけを先に出す。ほかの知らせは今までどおり次の台詞の後",
 	function()
 		local jotai = ObiJun.new()
 		ObiJun.ireru(jotai, "Kiki", nil, 10)
 		ObiJun.ireru(jotai, "Mokuhyo", nil, 10)
-		-- 先に出ていた知らせが消えるのを台詞が待った後。危機も目標の指示も、この間ではもう出さない
-		expect(ObiJun.warikomuOf(jotai, 12, false, nil, true)).toBe(false)
+		-- 先に出ていた知らせが消えるのを台詞が待った後。目標の指示はもう出さないが、危機は次の台詞が yusen でなければ出す
+		expect(ObiJun.warikomuOf(jotai, 12, false, nil, true)).toBe(true)
 		expect(ObiJun.warikomuOf(jotai, 12, true, nil, true)).toBe(false)
 		-- 撃破の札が待っていれば、sumi でも、次の台詞が一時退避・最終離脱・討ち取りでも先に出す
 		local fuda = ObiJun.ireru(jotai, "Uchitori", ObiJun.matomeOf("Uchitori"), 11)
@@ -851,3 +852,94 @@ test("広い配置と、予兆つきどうしは今までどおり（#316）", f
 	kimeru(futatsu, true, 2)
 	expect(mieruOf(futatsu)).toBe("Wana2,Wana1")
 end)
+
+test(
+	"窮地の危機の札は、続く段の台詞に押し出されて待ちすぎ（Kigire）にならない。不覚の台詞 3 本の後・目標の指示の後、次の段の台本の行より前に出る（#372。危機の札は「1 件だけ」に数えない）",
+	function()
+		type Gyo = { speaker: string, id: string }
+		-- 伊賀3 の奥曲輪の最後の拠点を取った時（2026-12-06 の Studio）: カルマの不覚の台詞・6 段の目標の指示・6 段の台本の行が
+		-- 同時に届き、アトザ・アウンの不覚の台詞が 3 秒ずつ後に届く。窮地の札（Kiki）はアウンの台詞の間に届く。
+		-- SerifuController と同じ手順で帯に出た順を並べる（次の台詞の前にゆずるかを決める。目標の指示の行はその番で知らせに出し、
+		-- 出ている知らせを台詞が待つので、次の台詞の前は「1 件」を使った後 = sumi になる）
+		local jotai = ObiJun.new()
+		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<Gyo>
+		local generation = (TaihiSerifu.ireru(queue, { speaker = "Karma", id = "KyuchiFukakuItoKarma" })) :: number
+		TaihiSerifu.ireru(queue, { speaker = "Hayate", id = "DankaiIga3Ninomaru" })
+		TaihiSerifu.ireru(queue, { speaker = "KariYui", id = "Iga3Ninomaru2" })
+		TaihiSerifu.ireru(queue, { speaker = "Atoza", id = "KyuchiFukakuItoAtoza" })
+		TaihiSerifu.ireru(queue, { speaker = "Aun", id = "KyuchiFukakuItoAun" })
+		expect(Mokuhyo.isMokuhyo("DankaiIga3Ninomaru")).toBe(true)
+		local kyuchiAt = 7.5
+		local kyuchi: number? = nil
+		local deta: { string } = {}
+		local now = 0
+		local mokuhyoAto = false
+		while #queue.items > 0 do
+			if not kyuchi and now >= kyuchiAt then
+				kyuchi = (ObiJun.ireru(jotai, "Kiki", nil, kyuchiAt))
+			end
+			local sumi = mokuhyoAto
+			mokuhyoAto = false
+			for _ = 1, 4 do
+				local saki = queue.items[1]
+				if not saki or Mokuhyo.isMokuhyo(saki.id) then
+					break
+				end
+				local yusen, uchitori = TaihiSerifu.warikomasenai(saki.id), TaihiSerifu.fudaDake(saki.id)
+				if #jotai.machi == 0 or not ObiJun.warikomuOf(jotai, now, yusen, nil, sumi, uchitori) then
+					break
+				end
+				local fuda = ObiJun.uchitoriKazuOf(jotai) > 0
+				local dasu, kigire = ObiJun.toridasu(jotai, now)
+				for _ in kigire do
+					table.insert(deta, "Kigire")
+				end
+				for _ in dasu do
+					table.insert(deta, "Kyuchi")
+					now += 5
+				end
+				sumi = sumi or not fuda
+			end
+			local line = Serifu.nextOf(queue, generation) :: Gyo
+			table.insert(deta, line.id)
+			if Mokuhyo.isMokuhyo(line.id) then
+				-- 目標の指示は知らせとして出し、次の台詞はそれが消えるのを待つ（「1 件」を使った）
+				now += 5
+				mokuhyoAto = true
+			else
+				now += if Serifu.isSakidashi(line.id) then Kyuchi.serifuByoOf() else Config.Serifu.BattleTime
+			end
+		end
+		local dasu, kigire = ObiJun.toridasu(jotai, now)
+		for _ in kigire do
+			table.insert(deta, "Kigire")
+		end
+		for _ in dasu do
+			table.insert(deta, "Kyuchi")
+		end
+		expect(deta).toEqual({
+			"KyuchiFukakuItoKarma",
+			"KyuchiFukakuItoAtoza",
+			"KyuchiFukakuItoAun",
+			"DankaiIga3Ninomaru",
+			"Kyuchi",
+			"Iga3Ninomaru2",
+		})
+		expect(jotai.kigire).toBe(0)
+		-- ゆずった後（sumi）は、危機の札のほかは今までどおり先に出さない（長く待った軍団の知らせ・目標の指示）
+		local hoka = ObiJun.new()
+		ObiJun.ireru(hoka, "Gundan", nil, 0)
+		expect(ObiJun.warikomuOf(hoka, P.ShiraseWarikomiByo + 1, false, nil, false)).toBe(true)
+		expect(ObiJun.warikomuOf(hoka, P.ShiraseWarikomiByo + 1, false, nil, true)).toBe(false)
+		local mokuhyo = ObiJun.new()
+		ObiJun.ireru(mokuhyo, "Mokuhyo", nil, 0)
+		expect(ObiJun.warikomuOf(mokuhyo, 1, false, nil, true)).toBe(false)
+		-- 危機の札は sumi でも出す。次の台詞が一時退避・最終離脱（yusen）か、討ち取り・「先に出す」台詞（uchitori）なら出さない
+		local kiki = ObiJun.new()
+		ObiJun.ireru(kiki, "Kiki", nil, 0)
+		expect(ObiJun.warikomuOf(kiki, 1, false, nil, true)).toBe(true)
+		expect(ObiJun.warikomuOf(kiki, 1, true, nil, true)).toBe(false)
+		expect(ObiJun.warikomuOf(kiki, 1, false, nil, true, true)).toBe(false)
+		expect(ObiJun.warikomuOf(kiki, 1, false, nil, false, true)).toBe(false)
+	end
+)

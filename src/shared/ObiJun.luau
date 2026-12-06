@@ -19,7 +19,8 @@
 --   敵の将の撃破の知らせ・制圧の知らせは捨てない）
 -- - 台詞が続いて知らせが出られないままにしない（warikomuOf）。台詞を 1 本出し終えるたびに、待っている知らせを 1 件だけ
 --   先に出すかを決める: 目標の指示はいつも（台詞の順番待ちの、その指示の番で出す）。危機は次の台詞の前に。ほかは
---   ShiraseWarikomiByo 秒より長く待っていれば。次の台詞が一時退避・最終離脱・討ち取り（yusen。TaihiSerifu.warikomasenai）なら、
+--   ShiraseWarikomiByo 秒より長く待っていれば。危機は「1 件だけ」に数えず、ほかの知らせにゆずった後でも次の台詞の前に出す
+--   （#372）。次の台詞が一時退避・最終離脱・討ち取り（yusen。TaihiSerifu.warikomasenai）なら、
 --   目標の指示のほかは割り込まない。次の台詞が討ち取りなら、目標の指示も割り込まない（下の「将を倒した時の順」）
 -- - 将を倒した時の順（#213 の PM判断 2026-12-01 17:30・2026-12-02 09:55。本人 2026-11-30「歓声と同じく出す」。
 --   SHO_GEKIHA_JUN）は、札「〜を撃破！」→ 討ち取りの台詞 → 倒された将の本人の台詞（一時退避・最終離脱）。ステージ・
@@ -229,7 +230,9 @@ end
 -- sumi は、この台詞の間で、敵の将の撃破の知らせのほかの知らせにもうゆずったか（省くと false）。敵の将の撃破の知らせが
 -- 待っていれば、yusen でも sumi でも先に出す（toridasu がそれを先頭で取り出す）。sumi なら、ほかの知らせはもう出さない。
 -- uchitori は、次の台詞が討ち取りの台詞か（省くと false）。討ち取りの前に出すのは撃破の札だけで、待っている目標の指示も
--- 先に出さない（討ち取りは札の直後。#213 の PM判断 2026-12-02 09:55。目標の指示は討ち取りの後、次の台詞の前に出る）
+-- 先に出さない（討ち取りは札の直後。#213 の PM判断 2026-12-02 09:55。目標の指示は討ち取りの後、次の台詞の前に出る）。
+-- 危機の札（Kiki。自分の軍の将の退避・撤退・窮地）は「1 件だけ」に数えない: sumi でも、次の台詞が yusen・uchitori でなければ
+-- 先に出す（#372。段を進めた時は目標の指示が「1 件」を使い、続く台本の行の後ろで窮地の札が待ちすぎ Kigire になった）
 function ObiJun.warikomuOf(
 	jotai: Jotai,
 	now: number,
@@ -242,19 +245,22 @@ function ObiJun.warikomuOf(
 	if ObiJun.uchitoriKazuOf(jotai) > 0 then
 		return true
 	end
-	if sumi or uchitori then
+	if uchitori then
 		return false
 	end
 	local kiki = false
 	local nagai = false
 	for _, ken in jotai.machi do
-		if ken.shurui == "Mokuhyo" then
+		if ken.shurui == "Mokuhyo" and not sumi then
 			return true
 		end
 		if not kigireOf(ken, now, p) then
 			kiki = kiki or ken.shurui == "Kiki"
 			nagai = nagai or now - ken.at >= p.ShiraseWarikomiByo
 		end
+	end
+	if sumi then
+		return not yusen and kiki
 	end
 	return not yusen and (kiki or nagai)
 end
