@@ -4,7 +4,7 @@
 -- 弱体の掛け外しの判断は持たない（サーバーの KyuchiService と Shared.Jakutai）。罠・ステージ・人物 ID では分けない。
 --
 -- - 糸（Ito。糸脈）: おえんの糸と同じ白銀の光る細い糸（Beam。色は Jakutai 節の Ito）を、胴・腕・脚に螺旋に巻き付け、
---   ゆっくり震わせる。骨の体は骨（Spine・RightArm ほか）、R15 の体は部品（UpperTorso ほか）の位置を毎コマ追う。本数は
+--   ゆっくり震わせる。骨の体は骨（Spine02〜neck の胴・RightArm ほか）、R15 の体は部品（UpperTorso ほか）の位置を毎コマ追う。本数は
 --   低い画質と重い端末で少ないほう（Aura.hikuiKa。Kazu・KazuHikui）
 -- - 外れた時（Attribute が消えた）と体が消えた時は、糸が切れて落ちながら KireByo 秒で消える
 -- - 確認用に、描いている体の数を workspace.JakutaiMitame の Attribute の Kazu・Ito（糸の本数の合計）に書く
@@ -31,12 +31,12 @@ local MAKI = 2
 -- 糸を巻く所（巻く順。低い画質は先頭から KazuHikui 本）。骨の体の骨の名前の組（根元 → 先）と、R15 の体の部品の名前、
 -- 巻く半径（スタッド）
 local MAKU = {
-	{ hone = { "Spine01", "Spine02" }, buhin = "UpperTorso", hankei = 0.95 },
+	{ hone = { "Spine02", "neck" }, buhin = "UpperTorso", hankei = 0.95 },
 	{ hone = { "RightArm", "RightForeArm" }, buhin = "RightUpperArm", hankei = 0.38 },
 	{ hone = { "LeftUpLeg", "LeftLeg" }, buhin = "LeftUpperLeg", hankei = 0.45 },
 	{ hone = { "LeftArm", "LeftForeArm" }, buhin = "LeftUpperArm", hankei = 0.38 },
 	{ hone = { "RightUpLeg", "RightLeg" }, buhin = "RightUpperLeg", hankei = 0.45 },
-	{ hone = { "Hips", "Spine" }, buhin = "LowerTorso", hankei = 0.9 },
+	{ hone = { "Hips", "Spine01" }, buhin = "LowerTorso", hankei = 0.9 },
 }
 
 type Ito = {
@@ -54,6 +54,8 @@ type Egaki = {
 	-- 切れて落ちている間の、切れ始めた時刻（落ちていなければ nil）
 	kireAt: number?,
 	hone: { [string]: Bone },
+	-- 骨を最後に探した時刻（骨の届いていない体を毎コマ探さない）
+	honeAt: number,
 }
 
 local folder: Folder? = nil
@@ -135,15 +137,16 @@ local function tsukuru(model: Model, kazu: number): Egaki
 		end
 		table.insert(itos, { maku = maku, tens = tens, beams = beams, iso = maku * 1.7 })
 	end
-	return { model = model, anchor = anchor, itos = itos, kireAt = nil, hone = honeOf(model) }
+	return { model = model, anchor = anchor, itos = itos, kireAt = nil, hone = honeOf(model), honeAt = os.clock() }
 end
 
 -- 糸を体に巻いた形に置く。t は今の時刻（震え）
 local function maku(egaki: Egaki, t: number)
 	local p = Config.Jakutai.Ito
-	if not egaki.hone.Spine then
-		-- 骨が後から届いた体を探し直す
+	if not egaki.hone.Spine and t - egaki.honeAt >= 1 then
+		-- 骨が後から届いた体を、1 秒ごとに探し直す（R15 の体は骨が無いまま部品で巻く）
 		egaki.hone = honeOf(egaki.model)
+		egaki.honeAt = t
 	end
 	local root = egaki.model:FindFirstChild("HumanoidRootPart")
 	local mae = if root and root:IsA("BasePart") then root.CFrame.LookVector else Vector3.zAxis
