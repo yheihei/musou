@@ -12,6 +12,11 @@
 --   それぞれ Attribute の Hone の骨に RigidConstraint で付けた体を <ID> の体にする。部品の CFrame は、借りる体を組んだ大きさで
 --   その骨から見た位置と向き。型紙の TextureUri は借りた体の絵の差し替え、部品の MeshUri・TextureUri はその部品を
 --   MeshPart で作るときのメッシュと絵（部品の Size がそのまま大きさ）。狐白は咲耶の体を借り、絵を狐白の色にして狐面を付ける
+-- - 部隊の兵の体（Haichi.luau の heiKarada。#383 #384）は、その部隊の下忍の個体だけクランの型紙の代わりに着せる型紙。組めて
+--   いなければクランの型紙の体で出す（heiKaradaKohoOf）。武器を持たない体（Config.luau の Appearance 節の BukiNashiKarada）には
+--   武器を付けない（bukiNashiKa）
+
+local Config = require("./Config")
 
 local Karada = {}
 
@@ -94,6 +99,23 @@ function Karada.geninKaradaOf(kind: string, clan: string?): string?
 		return nil
 	end
 	return Karada.geninIdOf(clan)
+end
+
+-- 種類 kind のクラン clan の体で、部隊の兵の体 heiKarada（Haichi.luau の heiKarada。無ければ nil）を持つ部隊の個体に着せる型紙の ID を、
+-- 先に試す順に 2 つ返す（#383 #384）。下忍で heiKarada があれば heiKarada とクランの型紙（geninKaradaOf）、ほかは
+-- geninKaradaOf と nil。EnemyService は組めている先の型紙の体で出し、どちらも組めていなければ R15 の体で出す
+function Karada.heiKaradaKohoOf(kind: string, clan: string?, heiKarada: string?): (string?, string?)
+	local clanNo = Karada.geninKaradaOf(kind, clan)
+	if kind ~= "Genin" or heiKarada == nil or heiKarada == "" then
+		return clanNo, nil
+	end
+	return heiKarada, clanNo
+end
+
+-- 組んだ体の名前（型紙の ID）karada の体に武器を付けないか（Config.luau の Appearance 節の BukiNashiKarada。#383 #384）。
+-- R15 の体（nil）と表に無い型紙は false（今までどおり武器を付ける）
+function Karada.bukiNashiKa(karada: string?): boolean
+	return karada ~= nil and Config.Appearance.BukiNashiKarada[karada] == true
 end
 
 -- 下忍の個体の体のひな形（EnemyService。ひな形ごとにプールを持つ）を引くキー。R15 の体は種類・軍・塗る色の16進

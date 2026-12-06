@@ -408,6 +408,9 @@ local definitions: { [string]: Stage } = {
 			KariOen = "KariOen",
 			KariKogaBan2 = "Konga",
 			KariKogaBan4 = "Izuna",
+			-- 宇迦の伏兵の頭の狐火頭は、兵（Haichi.luau の TekiKyuchi2 の heiKarada）と同じ狐火の型紙を大きく着る（#383。倍率は
+			-- Config.luau の Appearance 節の KashiraKaradaScale）。型紙を組めていない間は、今までどおり甲賀の下忍の型紙を借りる
+			KariKakomi2 = "KitsuneBi",
 		},
 		-- 城の見た目は、甲賀の城の部品の表（Iga3Shiro.luau。#240）
 		shiro = "Iga3Shiro",

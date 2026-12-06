@@ -1844,6 +1844,8 @@ export type AppearanceSection = {
 	ShikenKarada: { [string]: string },
 	KariKaradaClan: { [string]: string },
 	ShikenKaradaScale: number,
+	KashiraKaradaScale: { [string]: number },
+	BukiNashiKarada: { [string]: boolean },
 	BoneKotaiIdo: {
 		MoveThreshold: number,
 		IdleDelay: number,
@@ -10212,6 +10214,11 @@ local Config: Config = {
 		-- 大きくする倍率は同じ。試験の上忍と加勢の上忍（shiken。どの軍にも付く）は今までどおり軍で決める
 		KariKaradaClan = { Koga = "GeninKoga" },
 		ShikenKaradaScale = 1.2,
+		-- 部隊の兵の体（Haichi.luau の heiKarada。#383 #384）の型紙を、その部隊の将（仮の役）にも着せるときの見た目の倍率
+		-- （JoninKarada.scaleOf。ShikenKaradaScale の代わり）。群れの中で頭とひと目で分かる大きさにする仮の値
+		KashiraKaradaScale = { KitsuneBi = 1.5 },
+		-- 武器を持たない体の型紙（#383 #384。狐火・管狐）。この型紙の体の下忍の個体と将には武器を付けない（Karada.bukiNashiKa）
+		BukiNashiKarada = { KitsuneBi = true, Kudagitsune = true },
 		-- 骨の体の上忍と首領の個体（JoninKotaiService。#143）の待機と移動のモーションと歩き（決まりは JoninKarada.luau）。
 		-- NPC の体では Animate が動かないので、サーバーが Ninja パックの待機と走りを体の水平の速さで選んで流す。
 		-- MoveThreshold（この速さ（スタッド/秒）を超えたら走り）と RunSpeed（走りを等速で流したときに見合う歩く速さ）は

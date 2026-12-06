@@ -59,6 +59,8 @@ local failures: { [string]: string } = {}
 local daiyaku: { [string]: string } = {}
 -- 出撃したステージの本番の体（キャラクター ID → 型紙の ID。Stages.luau の karada。#193）。setStageKarada で入れ替える
 local stageKarada: { [string]: string } = {}
+-- 組み終えていないことを warn した型紙の ID（warnNotReady。サーバーごとに 1 回だけ）
+local warnedNotReady: { [string]: boolean } = {}
 
 local assembledEvent = Instance.new("BindableEvent")
 -- 骨の体を組み終えたときに、キャラクター ID で発火する
@@ -247,6 +249,17 @@ function KaradaService.readyBodyOf(characterId: string, jibunDake: boolean?): Mo
 	-- ステージの本番の体（#193）。組めていなければ自分の型紙の体（無ければ nil で、呼ぶ側が今までの体にする）
 	local honban = stageKarada[characterId]
 	return (if honban then bodies[honban] else nil) or bodies[characterId]
+end
+
+-- 型紙 id の体を組めていない（型紙が無い・組めなかった）ので代わりの体で出したことを、型紙ごとにサーバーで 1 回だけ warn する
+-- （部隊の兵の体。#383 #384）。組んでいる途中なら言わない（組み終えた後に出す体から型紙の体になる）。what は何の体か
+function KaradaService.warnNotReady(id: string, what: string)
+	if warnedNotReady[id] or pending[id] or bodies[id] then
+		return
+	end
+	warnedNotReady[id] = true
+	local reason = failures[id] or `ServerStorage.{Karada.FOLDER} に型紙が無い`
+	warn(`KaradaService: {what}の型紙 {id} の体を組めていないので、代わりの体で出す: {reason}`)
 end
 
 -- 出撃したステージの本番の体の表（キャラクター ID → 型紙の ID）を入れ替える（nil か空で外す。#193）。次に体を出すときから効く。

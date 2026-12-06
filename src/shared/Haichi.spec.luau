@@ -1472,6 +1472,57 @@ test(
 )
 
 test(
+	"部隊の兵の体（heiKarada）は、配置の同じ ID の部隊、無ければ属する軍団の部隊の欄で引き、空の欄は検証の問題（#383 #384）",
+	function()
+		local butai: { Haichi.Butai } = {
+			{ id = "TekiA", gun = "Tekigun", jonin = "X", hoshin = "Boei", kyoten = "K", heiKarada = "KitsuneBi" },
+			{ id = "TekiB", gun = "Tekigun", jonin = "Y", hoshin = "Boei", kyoten = "K" },
+		}
+		-- 配置の部隊はその欄（欄の無い部隊は nil で、軍団の欄を見ない）
+		expect(Haichi.heiKaradaOf(butai, "TekiA", nil)).toBe("KitsuneBi")
+		expect(Haichi.heiKaradaOf(butai, "TekiA", "TekiA")).toBe("KitsuneBi")
+		expect(Haichi.heiKaradaOf(butai, "TekiB", "TekiA")).toBe(nil)
+		-- 再編・増援で作り直した部隊（配置に無い ID）は、属する軍団（ID は配置の部隊と同じ）の欄
+		expect(Haichi.heiKaradaOf(butai, "TekiASaihen", "TekiA")).toBe("KitsuneBi")
+		expect(Haichi.heiKaradaOf(butai, "TekiAZoen3", "TekiA")).toBe("KitsuneBi")
+		expect(Haichi.heiKaradaOf(butai, "TekiBZoen1", "TekiB")).toBe(nil)
+		-- 帳簿に無い部隊・守備の軍団の部隊は nil（クランの下忍の体）
+		expect(Haichi.heiKaradaOf(butai, "Shubi1", nil)).toBe(nil)
+		expect(Haichi.heiKaradaOf(butai, "Shubi1", "ShubiK")).toBe(nil)
+		-- 欄の無い配置は今までどおり通り、空の欄は問題
+		expect(Haichi.validate(testHaichi(), TEST_STAGE)).toEqual({})
+		local problems = Haichi.validate(
+			testHaichi(function(copy)
+				copy.butai[1].heiKarada = ""
+			end),
+			TEST_STAGE
+		)
+		expect(contains(problems, "の兵の体の型紙（heiKarada）が空")).toBe(true)
+		expect(Haichi.validate(
+			testHaichi(function(copy)
+				copy.butai[1].heiKarada = "KitsuneBi"
+			end),
+			TEST_STAGE
+		)).toEqual({})
+	end
+)
+
+test(
+	"部隊の兵の体（heiKarada）は伊賀3 の宇迦の伏兵（狐火）とイズナの隊（管狐）だけにある（#383 #384）",
+	function()
+		local aru: { [string]: string } = {}
+		for stageId, haichi in Haichi.definitions do
+			for _, butai in haichi.butai do
+				if butai.heiKarada then
+					aru[`{stageId}/{butai.id}`] = butai.heiKarada
+				end
+			end
+		end
+		expect(aru).toEqual({ ["Iga3/TekiKyuchi2"] = "KitsuneBi", ["Iga3/TekiBan4"] = "Kudagitsune" })
+	end
+)
+
+test(
 	"戦線の攻める先の並び（sensen）は伊賀3 の味方の 7 部隊だけにあり、伊賀1・伊賀2 とほかのステージの部隊には無い（#243）",
 	function()
 		local aru: { string } = {}

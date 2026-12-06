@@ -2072,6 +2072,8 @@ end
 
 function GundanService.start()
 	StageService.started:Connect(onStarted)
+	-- 再編・増援で作り直した部隊の兵にも、配置の部隊の兵の体を着せる（軍団の ID は配置の部隊の ID と同じ。#383 #384）
+	GeninKotaiService.setGundanProvider(GundanService.gundanIdOf)
 	-- 決着の瞬間に、終わっていない経路なしの待ちを打ち切る（再開の成功に数えない。決着の演出の秒を記録に入れない。#126）
 	StageService.ketchaku:Connect(function()
 		local current = state

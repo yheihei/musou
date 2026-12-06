@@ -12,9 +12,13 @@
 --   見た目を大きくする（scaleOf）。窓口 SetKaradaDaiyaku の代役が既定より優先
 -- - ステージの本番の体（Stages.luau の karada。#193）は、KaradaService.setStageKarada で渡した表から KaradaService.readyBodyOf が
 --   引く（代役 → ステージの体 → 自分の型紙の順）。本番の体は大きくしない（scaleOf に型紙の ID を渡す）
+-- - 部隊の兵の体（Haichi.luau の heiKarada。#383 #384）の型紙をステージの体で将に着せるときは、群れの頭と分かるよう
+--   Config.luau の Appearance 節の KashiraKaradaScale の倍率で大きくする（scaleOf）。その型紙を組めていない間は、今までどおり
+--   下忍の型紙を借りて ShikenKaradaScale で大きくする。武器を持たない体の型紙（BukiNashiKarada）には武器を付けない（bukiNashiKa）
 
 local Characters = require("./Characters")
 local Config = require("./Config")
+local Karada = require("./Karada")
 local KaradaIdo = require("./KaradaIdo")
 local Motions = require("./Motions")
 
@@ -41,13 +45,18 @@ end
 
 -- キャラクター characterId の骨の体の見た目の倍率（KaradaService.scaleBody に渡す）。下忍の型紙を借りるキャラクターだけ大きくし、
 -- ほかは 1（#143）。karada は着せる体の型紙の ID。渡すと、借りる下忍の型紙（ShikenKarada・KariKaradaClan）でない体（ステージの本番の体か
--- 窓口の代役。目の高さをそろえて作ってある）は大きくしない（#193）。省くと、キャラクターだけで決める
+-- 窓口の代役。目の高さをそろえて作ってある）は大きくしない（#193）。部隊の兵の体の型紙を着せるなら、その型紙の
+-- KashiraKaradaScale（#383 #384）。省くと、キャラクターだけで決める
 function JoninKarada.scaleOf(characterId: string, karada: string?): number
 	local character = Characters.get(characterId)
 	if not character or not (character.shiken or character.kari) then
 		return 1
 	end
 	if karada then
+		local kashira = Config.Appearance.KashiraKaradaScale[karada]
+		if kashira then
+			return kashira
+		end
 		local geninNoKarada = false
 		for _, hyo in { Config.Appearance.ShikenKarada, Config.Appearance.KariKaradaClan } do
 			for _, id in hyo do
@@ -61,6 +70,11 @@ function JoninKarada.scaleOf(characterId: string, karada: string?): number
 		end
 	end
 	return Config.Appearance.ShikenKaradaScale
+end
+
+-- 型紙 karada の体の個体に武器を付けないか（下忍の個体と同じ表。Karada.bukiNashiKa。#383 #384）。R15 の体（nil）は false
+function JoninKarada.bukiNashiKa(karada: string?): boolean
+	return Karada.bukiNashiKa(karada)
 end
 
 -- 型紙 karada の体の寝姿（Config.luau の EnemyReaction 節の Seni.Ne）。地面から HumanoidRootPart の中心までの高さと、仰向けの

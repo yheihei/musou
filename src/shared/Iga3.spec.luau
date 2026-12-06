@@ -2698,3 +2698,45 @@ test(
 		expect(nokori).toEqual({ "Yocho:UkaFukuhei:KariShion" })
 	end
 )
+
+test(
+	"宇迦の伏兵の兵は狐火、頭の狐火頭も同じ型紙を大きく着る。イズナの隊の兵は管狐で、イズナの体は変えない。兵数は変えない（#383 #384）",
+	function()
+		local byId: { [string]: Haichi.Butai } = {}
+		for _, butai in haichi.butai do
+			byId[butai.id] = butai
+		end
+		local kitsune, izuna = byId.TekiKyuchi2, byId.TekiBan4
+		expect({ kitsune.jonin, kitsune.heiKarada }).toEqual({ "KariKakomi2", "KitsuneBi" })
+		expect({ izuna.jonin, izuna.heiKarada }).toEqual({ "KariKogaBan4", "Kudagitsune" })
+		-- 兵数は見た目を変える前と同じ
+		local heisu = Config.Butai.Heisu[STAGE_ID] :: { [string]: number }
+		expect({ heisu.TekiKyuchi2, heisu.TekiBan4 }).toEqual({ 100, 100 })
+		-- 再出撃したイズナの隊（帳簿の軍団の ID は配置の部隊の ID）と、作り直した部隊も同じ兵の体
+		local chobo = (Gundan.forStage(STAGE_ID)) :: Gundan.State
+		expect((Gundan.ofButai(chobo, "TekiBan4") :: Gundan.Gundan).id).toBe("TekiBan4")
+		expect(Haichi.heiKaradaOf(haichi.butai, "TekiBan4", "TekiBan4")).toBe("Kudagitsune")
+		expect(Haichi.heiKaradaOf(haichi.butai, "TekiBan4Saihen", "TekiBan4")).toBe("Kudagitsune")
+		expect(Haichi.heiKaradaOf(haichi.butai, "TekiKyuchi2Zoen1", "TekiKyuchi2")).toBe("KitsuneBi")
+		-- ほかの部隊の兵はクランの下忍の体のまま
+		for id, butai in byId do
+			if id ~= "TekiKyuchi2" and id ~= "TekiBan4" then
+				expect(butai.heiKarada).toBe(nil)
+			end
+		end
+		-- 狐火頭は兵と同じ型紙を、兵（大きくしない）よりはっきり大きく着る。型紙を組めていない間は、今までどおり甲賀の下忍の
+		-- 型紙を借りて ShikenKaradaScale（KaradaService.readyBodyOf がステージの体 → 自分の型紙の順に引き、無ければ
+		-- JoninKotaiService が kariKaradaOf の体を借りる）
+		local karada = Stages.karadaOf(STAGE_ID)
+		expect(karada.KariKakomi2).toBe(kitsune.heiKarada)
+		expect(JoninKarada.scaleOf("KariKakomi2", "KitsuneBi")).toBe(1.5)
+		expect(JoninKarada.kariKaradaOf("KariKakomi2", "Tekigun")).toBe("GeninKoga")
+		expect(JoninKarada.scaleOf("KariKakomi2", "GeninKoga")).toBe(Config.Appearance.ShikenKaradaScale)
+		expect(JoninKarada.bukiNashiKa("KitsuneBi")).toBe(true)
+		-- イズナは自分の型紙のまま（大きくせず、武器も今までどおり）。西の伏兵の頭は甲賀の下忍の型紙を借りたまま
+		expect(karada.KariKogaBan4).toBe("Izuna")
+		expect(JoninKarada.scaleOf("KariKogaBan4", "Izuna")).toBe(1)
+		expect(JoninKarada.bukiNashiKa("Izuna")).toBe(false)
+		expect(karada.KariKakomi1).toBe(nil)
+	end
+)

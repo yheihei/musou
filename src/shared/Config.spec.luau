@@ -2950,6 +2950,8 @@ local SNAPSHOT = {
 		ShikenKarada = { Tekigun = "GeninFuma", Mikatagun = "GeninIga" },
 		KariKaradaClan = { Koga = "GeninKoga" },
 		ShikenKaradaScale = 1.2,
+		KashiraKaradaScale = { KitsuneBi = 1.5 },
+		BukiNashiKarada = { KitsuneBi = true, Kudagitsune = true },
 		BoneKotaiIdo = {
 			MoveThreshold = 0.75,
 			IdleDelay = 0.3,

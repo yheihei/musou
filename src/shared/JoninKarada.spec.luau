@@ -225,6 +225,45 @@ test(
 )
 
 test(
+	"部隊の兵の体の型紙を着せた仮の役は、群れの頭と分かる倍率（KashiraKaradaScale）で大きくし、武器を持たない体には武器を付けない（#383 #384）",
+	function()
+		expect(Config.Appearance.KashiraKaradaScale).toEqual({ KitsuneBi = 1.5 })
+		for karada, kashira in Config.Appearance.KashiraKaradaScale do
+			-- 兵（下忍の個体。大きくしない）より、借りた下忍の型紙の将（ShikenKaradaScale）より大きい
+			expect(kashira > Config.Appearance.ShikenKaradaScale).toBe(true)
+			expect(JoninKarada.scaleOf("KariKakomi2", karada)).toBe(kashira)
+			expect(JoninKarada.scaleOf("KariSakuya", karada)).toBe(kashira)
+			-- 仮の役でも試験の将でもないキャラクター（代役で着せても）は 1
+			expect(JoninKarada.scaleOf("Jin", karada)).toBe(1)
+		end
+		-- 管狐の型紙は将に着せないので、表に無い（着せても大きくしない本番の体の扱い）
+		expect(JoninKarada.scaleOf("KariKogaBan4", "Kudagitsune")).toBe(1)
+		-- 型紙を組めていない間に借りる下忍の型紙は、今までどおりの倍率
+		expect(JoninKarada.scaleOf("KariKakomi2", "GeninKoga")).toBe(Config.Appearance.ShikenKaradaScale)
+		expect(JoninKarada.scaleOf("KariKakomi2")).toBe(Config.Appearance.ShikenKaradaScale)
+		-- 武器は、下忍の個体と同じ表で決める（R15 の体と人物の型紙は付ける）
+		for _, karada in { "KitsuneBi", "Kudagitsune" } do
+			expect(JoninKarada.bukiNashiKa(karada)).toBe(true)
+			expect(JoninKarada.bukiNashiKa(karada)).toBe(Karada.bukiNashiKa(karada))
+		end
+		for _, karada in { "GeninKoga", "Izuna", "Sakuya" } do
+			expect(JoninKarada.bukiNashiKa(karada)).toBe(false)
+		end
+		expect(JoninKarada.bukiNashiKa(nil)).toBe(false)
+		-- 雛形は、武器を持たない体なら武器を付けず、ほかは今までどおり付けてから大きくする
+		local kotai = readSource("src/server/Services/JoninKotaiService.luau")
+		expect(
+			string.find(
+				kotai,
+				"if not JoninKarada.bukiNashiKa(body.Name) then\n\t\tAppearance.attachBuki(model, id)",
+				1,
+				true
+			) ~= nil
+		).toBe(true)
+	end
+)
+
+test(
 	"大きくした体も、足もとが地面に着く（HipHeight と HumanoidRootPart は変えない。#143）",
 	function()
 		local hipHeight = Config.Appearance.BoneHipHeight

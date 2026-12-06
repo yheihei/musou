@@ -195,6 +195,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local GeninKotai = require(ReplicatedStorage.Shared.GeninKotai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local HeitanHoju = require(ReplicatedStorage.Shared.HeitanHoju)
 local KotaiFuka = require(ReplicatedStorage.Shared.KotaiFuka)
 local KotaiHaibun = require(ReplicatedStorage.Shared.KotaiHaibun)
@@ -331,6 +332,9 @@ local kyoyoEnabled = true
 local kyoyoOverride: GeninKotai.Kyoyo? = nil
 -- 部隊が奇襲の戦いの間の伏兵部隊かを返す関数（FukuheiService が setKishuProvider で登録する）
 local kishuProvider: ((butaiId: string) -> boolean)? = nil
+-- 部隊 ID から属する軍団の ID を引く関数（GundanService が setGundanProvider で登録する。部隊の兵の体を、再編・増援で作り直した
+-- 部隊にも引き継ぐ。#383 #384）
+local gundanProvider: ((butaiId: string) -> string?)? = nil
 -- 敵将の戦闘の個体を兵站の側から出す決まりの値（#181。Enabled が切り替え。窓口の SetHeitanHoju で替える）
 local heitanParams: HeitanHoju.Params = Config.HeitanHoju
 -- この戦闘で出した個体の記録（窓口の DumpHojuShutsugen）と、記録を始めた時刻（os.clock）
@@ -394,6 +398,17 @@ local function kotaiClan(gun: Gun.Gun): Stages.ClanId?
 	local stageId = StageService.getStage()
 	local stage = if stageId then Stages.get(stageId) else nil
 	return if stage then Stages.clanOf(stage, gun) else nil
+end
+
+-- 部隊 butaiId の兵に着せる体の型紙の ID（配置の heiKarada。#383 #384。Haichi.heiKaradaOf）。配置に同じ ID の部隊が無ければ
+-- 属する軍団の部隊の欄。配置の無いステージ・ロビーと、欄の無い部隊は nil（クランの下忍の体）
+local function kotaiHeiKarada(butaiId: string): string?
+	local haichi = KyotenService.getHaichi()
+	if not haichi then
+		return nil
+	end
+	local provider = gundanProvider
+	return Haichi.heiKaradaOf(haichi.butai, butaiId, if provider then provider(butaiId) else nil)
 end
 
 -- 区画の中にいる、倒れていない出撃メンバーの水平位置（id は名前）。倒れている間は個体の数の計算に数えない
@@ -711,6 +726,11 @@ end
 local function kishuOf(butaiId: string): boolean
 	local provider = kishuProvider
 	return kyoyoEnabled and provider ~= nil and provider(butaiId)
+end
+
+-- 部隊 ID から属する軍団の ID を引く関数を登録する（nil で外す。GundanService が登録する。部隊の兵の体。#383 #384）
+function GeninKotaiService.setGundanProvider(provider: ((butaiId: string) -> string?)?)
+	gundanProvider = provider
 end
 
 -- 出し入れの判断ごとに様子を渡す関数を登録する（nil で外す。負荷の記録の間だけ KotaiFukaService が登録する）
@@ -1264,6 +1284,7 @@ local function narabiDasu(
 	bounds: BasePart,
 	color: Color3?,
 	clan: Stages.ClanId?,
+	heiKarada: string?,
 	bunrui: HeitanHoju.Bunrui,
 	sho: string?
 ): (number, number)
@@ -1302,7 +1323,7 @@ local function narabiDasu(
 			seen += 1
 			continue
 		end
-		local model = EnemyService.spawnKotai(butaiId, gun, spot.X, spot.Z, color, clan)
+		local model = EnemyService.spawnKotai(butaiId, gun, spot.X, spot.Z, color, clan, heiKarada)
 		if model then
 			seki[index] = model
 			EnemyService.setKotaiZure(model, Vector3.new(spot.X - hx, 0, spot.Z - hz))
@@ -1347,7 +1368,8 @@ local function narabiMinaosu()
 end
 
 -- 軍 gun の部隊の位置の周りに個体を count 体まで出す。karamachi（空待ちが続いた拠点の部隊の Karamachi か、増援の部隊の Zoen）
--- なら、視界の中にも出す（煙玉の見た目を添える）。color は体の色、clan は体のクラン（骨の体の型紙を選ぶ。#142）。
+-- なら、視界の中にも出す（煙玉の見た目を添える）。color は体の色、clan は体のクラン（骨の体の型紙を選ぶ。#142）、heiKarada は
+-- 部隊の兵の体の型紙（#383 #384。組めていればクランの型紙の代わりに使う）。
 -- 並び方のある部隊（#356）は、空いている席へ先に出し、残りを今までどおり出す。
 -- 出した数と、視界にかかって見送った位置の数と、出した位置の種類ごとの数を返す
 local function materialize(
@@ -1359,6 +1381,7 @@ local function materialize(
 	bounds: BasePart,
 	color: Color3?,
 	clan: Stages.ClanId?,
+	heiKarada: string?,
 	karamachi: SpotKind?
 ): (number, number, { [SpotKind]: number })
 	local spawned, seen = 0, 0
@@ -1369,7 +1392,7 @@ local function materialize(
 	local narabi = ButaiService.narabiOf(butaiId)
 	if narabi then
 		local dashita, mita =
-			narabiDasu(butaiId, gun, narabi, center, count, watchers, bounds, color, clan, bunrui, sho)
+			narabiDasu(butaiId, gun, narabi, center, count, watchers, bounds, color, clan, heiKarada, bunrui, sho)
 		spawned += dashita
 		seen += mita
 		if dashita > 0 then
@@ -1395,7 +1418,7 @@ local function materialize(
 		seen += seenHere
 		misses = if spot then 0 else misses + 1
 		if spot and kind then
-			local model = EnemyService.spawnKotai(butaiId, gun, spot.X, spot.Z, color, clan)
+			local model = EnemyService.spawnKotai(butaiId, gun, spot.X, spot.Z, color, clan, heiKarada)
 			if model then
 				torokuKotai(butaiId, gun, model, kind)
 				spawned += 1
@@ -1989,6 +2012,7 @@ local function tick()
 				bounds,
 				kotaiColor(gun),
 				kotaiClan(gun),
+				kotaiHeiKarada(id),
 				kemuriOf(id)
 			)
 			if spawned > 0 then

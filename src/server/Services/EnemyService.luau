@@ -201,6 +201,9 @@
 --   SetKaradaDaiyaku の代役も数える）、その写しで出す。クランは、部隊の下忍の個体は出撃したステージの軍のクラン
 --   （Stages.clanOf を GeninKotaiService が渡す）、窓口で出した下忍は出撃しているステージの敵軍のクラン（ロビーでは無い）。
 --   組めていない・クランが分からない体と上忍は、今までどおり R15 の体（仮の見た目と、敵軍は軍の色）で出す
+-- - 部隊の兵の体（配置の heiKarada。#383 #384。GeninKotaiService が部隊ごとに渡す）のある部隊の個体は、その型紙の骨の体を
+--   組めていればその写しで、組めていなければクランの型紙の体で出す（Karada.heiKaradaKohoOf。組めていないことは型紙ごとに
+--   KaradaService.warnNotReady で 1 回だけ warn）。ひな形のキーは組んだ体の名前なので、兵の体とクランの体のプールは分かれる
 -- - 骨の体のひな形は、組んだ体の写しに R15 の体と同じ種類の能力値と頭上の表示（applyDef）・衝突のグループを当てる。体は塗らない
 --   （クランの色はテクスチャが持つ。本番のテクスチャで敵味方を見分けられるかは未確認）。種類の Scale が 1 でなければ、モデルの
 --   縮尺と HipHeight に掛ける。攻撃判定の半径（radii）は R15 の体のひな形のまま（命中と被ダメージを体で変えない）
@@ -218,6 +221,9 @@
 --
 -- 下忍の武器（#142。モデルは Buki.GENIN、持たせるのは Appearance.attachGeninBuki）
 -- - 素手で斬って見えないよう、両軍・どのクラン・どちらの体の下忍にも同じ忍者刀を持たせる。上忍には持たせない
+-- - 武器を持たない体（Config.luau の Appearance 節の BukiNashiKarada。狐火・管狐。#383 #384）のひな形には付けない
+--   （Karada.bukiNashiKa。組んだ体の名前で決めるので、同じキーのひな形の武器の有無は1つ）。武器の部品を読むのは見た目だけで、
+--   当たり・判定の時刻・半径は武器によらない
 -- - ひな形に付けて複製で増やす。武器は体の子なので、プールへ返しても出し直しても体と一緒に動き、体を壊せば一緒に消える
 -- - 見た目専用で、当たらず重さも持たない。攻撃判定の半径は武器を付ける前の大きさ（Template の sunpo）で測る
 --
@@ -295,6 +301,8 @@ type Enemy = {
 	color: Color3,
 	-- 体のクラン（骨の体の型紙を選ぶ。#142）。分からなければ nil
 	clan: Characters.ClanId?,
+	-- 部隊の兵の体の型紙（配置の heiKarada。#383 #384）。無ければ nil
+	heiKarada: string?,
 	model: Model,
 	humanoid: Humanoid,
 	root: BasePart,
@@ -762,11 +770,23 @@ end
 -- 同じひな形のプールへ返すので、初期配置・補充・増援・出し直し・先読みの体のどれも、敵軍は軍の色で出る
 -- （部隊 ID を別の軍の部隊が使い直したら、GeninKotaiService が前の軍の体を消し、新しい軍のひな形から出し直す）。
 -- 下忍でクラン clan の型紙の骨の体を組めていれば（代役も数える）、色によらず骨の体のひな形にする（#142。ヘッダーの
--- 「骨の体の下忍」）。組めていなければ、今までどおり R15 の体のひな形
-local function templateFor(kind: string, gun: Gun.Gun, color: Color3?, clan: Characters.ClanId?): Template
+-- 「骨の体の下忍」）。組めていなければ、今までどおり R15 の体のひな形。
+-- heiKarada（部隊の兵の体。#383 #384）を渡すと、その型紙の骨の体を組めていればクランの型紙より先にそれを使う
+local function templateFor(
+	kind: string,
+	gun: Gun.Gun,
+	color: Color3?,
+	clan: Characters.ClanId?,
+	heiKarada: string?
+): Template
 	local paint = Colors.Body[gun] or color or ENEMY_COLORS[kind]
-	local karadaId = Karada.geninKaradaOf(kind, clan)
-	local body = if karadaId then KaradaService.readyBodyOf(karadaId) else nil
+	local saki, ato = Karada.heiKaradaKohoOf(kind, clan, heiKarada)
+	local body = if saki then KaradaService.readyBodyOf(saki) else nil
+	if not body and saki and ato then
+		-- 部隊の兵の体を組めていない（型紙が無い・組めなかった・組んでいる途中）ので、クランの型紙の体で出す
+		KaradaService.warnNotReady(saki, "部隊の兵の体")
+		body = KaradaService.readyBodyOf(ato)
+	end
 	local karada = if body then body.Name else nil
 	local key = Karada.hinagataKeyOf(kind, gun, paint:ToHex(), karada)
 	local existing = templates[key]
@@ -777,8 +797,8 @@ local function templateFor(kind: string, gun: Gun.Gun, color: Color3?, clan: Cha
 		then buildKaradaTemplate(kind, ENEMY_DEFS[kind], body)
 		else buildTemplate(kind, ENEMY_DEFS[kind], paint)
 	local sunpo = model:GetExtentsSize()
-	-- 下忍はひな形に武器を持たせる（複製した体もプールの体も持つ。#142）
-	if kind == "Genin" then
+	-- 下忍はひな形に武器を持たせる（複製した体もプールの体も持つ。#142）。武器を持たない体（#383 #384）には付けない
+	if kind == "Genin" and not Karada.bukiNashiKa(karada) then
 		Appearance.attachGeninBuki(model)
 	end
 	-- 体はプレイヤーにもほかの体にもぶつからない。軍のグループにするのは、秘計の落石の岩が相手の軍の体だけを止めるため。
@@ -2597,7 +2617,7 @@ end
 -- (x, z) の地面の上に、軍 gun の体を1体出す。体はひな形のプールから取り出し、無ければ作る。
 -- その軍を止める落石の岩の並びの中なら、岩の外へ寄せて出す（#99）。地面が無ければ出さずに nil を返す。
 -- butai を渡すと部隊の下忍の個体にする（戦う相手がいなければ部隊の位置の周りへ戻る）。color は体の色、clan は体のクラン
--- （下忍はクランの型紙の骨の体を組めていれば骨の体で出す。#142）
+-- （下忍はクランの型紙の骨の体を組めていれば骨の体で出す。#142）、heiKarada は部隊の兵の体の型紙（#383 #384。templateFor）
 local function spawnEnemy(
 	kind: string,
 	gun: Gun.Gun,
@@ -2605,7 +2625,8 @@ local function spawnEnemy(
 	z: number,
 	butai: string?,
 	color: Color3?,
-	clan: Characters.ClanId?
+	clan: Characters.ClanId?,
+	heiKarada: string?
 ): Model?
 	x, z = iwaSoto(gun, x, z, nil, nil, "Karada")
 	-- 地面が無ければ、体を取り出さない
@@ -2613,7 +2634,7 @@ local function spawnEnemy(
 		return nil
 	end
 	local def = ENEMY_DEFS[kind]
-	local template = templateFor(kind, gun, color, clan)
+	local template = templateFor(kind, gun, color, clan, heiKarada)
 	local model, reused = takeBody(template)
 	local rig = rigs[model] :: Rig
 	local humanoid, root = rig.humanoid, rig.root
@@ -2669,6 +2690,7 @@ local function spawnEnemy(
 		gun = gun,
 		color = template.color,
 		clan = clan,
+		heiKarada = heiKarada,
 		model = model,
 		humanoid = humanoid,
 		root = root,
@@ -2732,16 +2754,18 @@ local function removeEnemy(enemy: Enemy)
 end
 
 -- 軍 gun の部隊の下忍の個体を1体、(x, z) の地面の上に出す。color は体の色（クランの色。敵軍は渡しても軍の色で塗る）、
--- clan は体のクラン（そのクランの型紙の骨の体を組めていれば骨の体で出し、塗らない。#142）。地面が無ければ出さずに nil
+-- clan は体のクラン（そのクランの型紙の骨の体を組めていれば骨の体で出し、塗らない。#142）。heiKarada は部隊の兵の体の型紙
+-- （配置の heiKarada。#383 #384。組めていればクランの型紙の代わりに使う）。地面が無ければ出さずに nil
 function EnemyService.spawnKotai(
 	butaiId: string,
 	gun: Gun.Gun,
 	x: number,
 	z: number,
 	color: Color3?,
-	clan: Characters.ClanId?
+	clan: Characters.ClanId?,
+	heiKarada: string?
 ): Model?
-	return spawnEnemy("Genin", gun, x, z, butaiId, color, clan)
+	return spawnEnemy("Genin", gun, x, z, butaiId, color, clan, heiKarada)
 end
 
 -- 部隊の下忍の個体 model の、戦う相手がいないときに戻る自分の位置（部隊の位置からのずれ）を zure にする（並び方のある部隊の
@@ -3369,7 +3393,9 @@ end
 -- 複製するだけで待たない。出し入れの判断が先に体を使っても、作ってまだ壊していない体を数えて足りない分だけ作る。
 -- そのステージで使わないひな形（味方軍のほかのクランの色や窓口で出した上忍）のプールの体は壊す。窓口で出した下忍は
 -- 敵軍の部隊の下忍の個体と同じ軍の色のひな形なので、同じプールを使う。軍のクランの型紙の骨の体を組めていれば（代役も数える）、
--- 骨の体のひな形を先読みする（#142。窓口で出した下忍も、出撃しているステージの敵軍のクランの骨の体で同じプールを使う）
+-- 骨の体のひな形を先読みする（#142。窓口で出した下忍も、出撃しているステージの敵軍のクランの骨の体で同じプールを使う）。
+-- 部隊の兵の体（配置の heiKarada。#383 #384）のひな形は先読みしない（数の決まりが無く、出る兵は軍の上限の一部。初めて出すときに
+-- ひな形を作り、空のプールから複製する）。前のステージで作った兵の体のプールは、使わないひな形として壊す
 local function prewarm(stageId: string, touchAri: boolean)
 	local stage = Stages.get(stageId)
 	if not stage then
@@ -3887,7 +3913,8 @@ function EnemyService.start()
 			local x = if xValue ~= nil then DebugCommand.toNumber(xValue, "x") else position.X
 			local z = if zValue ~= nil then DebugCommand.toNumber(zValue, "z") else position.Z
 			removeEnemy(enemy)
-			local spawned = spawnEnemy(enemy.kind, enemy.gun, x, z, enemy.butai, enemy.color, enemy.clan)
+			local spawned =
+				spawnEnemy(enemy.kind, enemy.gun, x, z, enemy.butai, enemy.color, enemy.clan, enemy.heiKarada)
 			if not spawned then
 				return `{enemyName} をプールへ返したが、地面が見つからず出し直せなかった`
 			end

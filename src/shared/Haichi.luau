@@ -117,6 +117,11 @@ export type Butai = {
 	-- 率いて出る上忍の能力値に、組の倍率が掛かる（Stats.npcBaseOf）。人物でなく部隊に書くので、同じ人物の別の出会いには
 	-- 掛からない。上忍の部隊にだけ書ける。省くと 1 倍
 	tsuyosa: string?,
+	-- この部隊の兵（下忍の個体）に着せる体の型紙の ID（assets/karada の型紙。#383 #384。狐火・管狐の兵）。書くと、軍のクランの
+	-- 下忍の型紙の代わりにこの型紙の体で出す（Karada.heiKaradaKohoOf）。再編・増援で作り直した部隊も、同じ軍団なら同じ体
+	-- （heiKaradaOf）。型紙を組めていない間は、今までどおりクランの下忍の体。見た目だけで、兵数・強さ・当たりの半径は変えない。
+	-- 武器を持たない体は Config.luau の Appearance 節の BukiNashiKarada。省くと今までどおり
+	heiKarada: string?,
 }
 
 -- 試験用ステージの目印の位置。区画の中心からのスタッドで、X は東、Z は南が +
@@ -1063,6 +1068,8 @@ definitions.Iga3 = {
 			saikiSaki = { "OkuNaka", "Ninomaru" },
 			heiki = "Seiro",
 			deruZure = { x = 0, z = -47 },
+			-- 兵はイズナの使い魔の管狐（#384。型紙を組めていない間は甲賀の下忍）
+			heiKarada = "Kudagitsune",
 		},
 		-- おえん（#270）。5 段（奥曲輪）の大伏兵の罠の主（#343。Dankai.luau の窮地の行の nushi）。奥曲輪の大伏兵が最初に発動した時
 		-- （味方のどれかの戦線の将が奥曲輪の範囲へ入った時）に、中の櫓台の中心に出て守る（出すのは窮地で、段の効果には
@@ -1101,6 +1108,9 @@ definitions.Iga3 = {
 			kyoten = "HigashiSawa",
 			machi = true,
 			saikiNashi = true,
+			-- 宇迦の伏兵の兵は狐火（#383。頭の狐火頭も同じ型紙を大きく着る。Stages.luau の伊賀3 の karada）。型紙を組めていない間は
+			-- 甲賀の下忍
+			heiKarada = "KitsuneBi",
 		},
 		-- 5 段（奥曲輪）の大伏兵（#343）の伏兵の頭の部隊。3 つの戦線の将を 1 人ずつ囲む（西の手 = 3、大手 = 4、東の手 = 5）。
 		-- 出方は上の 2 つと同じ（囲む将のそばに出る。再起しない。頭を倒すと残りの兵は敗走する）。囲んだ将を倒した後は、
@@ -1651,6 +1661,22 @@ function Haichi.heisuOf(stageId: string, butaiId: string, partySize: number?): n
 		end
 	end
 	return value
+end
+
+-- 配置の部隊の並び butai から、戦場の部隊 butaiId の兵に着せる体の型紙の ID（部隊の heiKarada。#383 #384）。配置に同じ ID の
+-- 部隊があればその部隊の欄、無ければ（再編・増援で作り直した部隊）属する軍団の ID gundanId（軍団の帳簿の ID は配置の部隊の
+-- ID と同じ）の部隊の欄。どちらも無ければ nil（クランの下忍の体）
+function Haichi.heiKaradaOf(butai: { Butai }, butaiId: string, gundanId: string?): string?
+	local gundanNo: string? = nil
+	for _, item in butai do
+		if item.id == butaiId then
+			return item.heiKarada
+		end
+		if gundanId ~= nil and item.id == gundanId then
+			gundanNo = item.heiKarada
+		end
+	end
+	return gundanNo
 end
 
 -- 拠点 ID から引く、開始時の所属の拠点兵の部隊 ID（拠点の補充を受ける守備の部隊。#134 の PM判断 2026-10-24 09:52）。
@@ -2211,6 +2237,9 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 					`部隊 {butai.id} の強さの組 {tsuyosa} が Config.Stats.TsuyosaKumi に無い`
 				)
 			end
+		end
+		if butai.heiKarada == "" then
+			table.insert(problems, `部隊 {butai.id} の兵の体の型紙（heiKarada）が空`)
 		end
 		local heisu = Haichi.heisuOf(haichi.stageId, butai.id)
 		if not heisu or heisu <= 0 then

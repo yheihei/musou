@@ -387,13 +387,19 @@ test(
 			KariOen = "KariOen",
 			KariKogaBan2 = "Konga",
 			KariKogaBan4 = "Izuna",
+			KariKakomi2 = "KitsuneBi",
 		})
 		-- コンガとイズナは、役で呼ぶ仮の将に人物の型紙を着せる（#250。コンガの門は仮の割り当て）
 		local ATARASHII = { Konga = true, Izuna = true }
+		-- 狐火頭は、率いる部隊の兵の体（Haichi.luau の heiKarada）の型紙を着る（#383）。型紙は後から取り込むので、リポジトリに
+		-- まだ無くてよい（組めていない間は甲賀の下忍の型紙を借りる。Iga3.spec.luau が見る）
+		local HEI_NO_KARADA = { KitsuneBi = true }
 		for id, source in iga3 do
 			local character = Characters.get(id) :: Characters.Character
 			expect(character ~= nil and character.kari == true).toBe(true)
-			if source == id or ATARASHII[source] then
+			if HEI_NO_KARADA[source] then
+				expect(iga2[id]).toBe(nil)
+			elseif source == id or ATARASHII[source] then
 				expect(iga2[id]).toBe(nil)
 				expect(testkit.readFile(`assets/karada/{source}.rbxmx`) ~= nil).toBe(true)
 			else

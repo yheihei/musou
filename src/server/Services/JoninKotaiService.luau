@@ -1501,13 +1501,16 @@ end
 
 -- 骨の体の個体の雛形。組んだ骨の体 body の写しに、名札と武器を付ける（EventSceneService の役者の雛形と同じ。ApplyDescription は
 -- 当てないので、HipHeight は組んだときの値のまま）。テクスチャのままで、軍の色では塗らない（#143）。
--- 武器は大きくする前に付けて体と一緒に大きくし、名札は大きくした後に付ける（頭の骨からの高さは今の体と同じ）
+-- 武器は大きくする前に付けて体と一緒に大きくし、名札は大きくした後に付ける（頭の骨からの高さは今の体と同じ）。
+-- 武器を持たない体（狐火など。JoninKarada.bukiNashiKa。#383）には付けない
 local function honeTemplateOf(id: string, body: Model): Model
 	local model = body:Clone()
 	model.Name = id
 	model:SetAttribute("CharacterId", id)
 	model:SetAttribute(KARADA_ATTRIBUTE, body.Name)
-	Appearance.attachBuki(model, id)
+	if not JoninKarada.bukiNashiKa(body.Name) then
+		Appearance.attachBuki(model, id)
+	end
 	-- 本番の体（ステージの体の表・代役）は大きくしない（#193）
 	local scale = JoninKarada.scaleOf(id, body.Name)
 	if scale ~= 1 then
