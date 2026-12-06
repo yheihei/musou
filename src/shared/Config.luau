@@ -9672,7 +9672,12 @@ local Config: Config = {
 			-- 敵軍（甲賀）は開発の仮の数（本人・PM の指定なし）。開始時は拠点の守備 13（奥曲輪の 3 つ +260 を含む。#340）と咲耶の
 			-- 部隊と本丸の守備の 2 隊目（TekiGanziJo。首領の岩爺が率いていた兵。#265）で 1320、段の効果で
 			-- 出る兵が +160（於兎・宇迦）・+300（門の前の将 3 人）、窮地の伏兵が +500（2 段の 2 隊 #339 と、5 段の奥曲輪の
-			-- 大伏兵の 3 隊 #343）、大伏兵で出るおえんが +60（前は開始時から大手曲輪にいた）。守備は伊賀2 の砦（45）より厚く、城の奥ほど多い
+			-- 大伏兵の 3 隊 #343）、大伏兵で出るおえんが +60（前は開始時から大手曲輪にいた）。
+			-- 将のいない拠点の守備 13 隊（TekiZensen〜TekiHonmaru）は、下の HeisuBairitsu の 2 倍の後で伊賀1・伊賀2 と同じ 45 に
+			-- なるよう 22.5 にした（#388。本人 2026-12-07「兵力はふやしていいのだが、湧き方は増やさないほうがいいかも」。前は 60〜100 で
+			-- 2 倍の後 120〜200、合計 2040。近づくと画面の上限まで湧き続けた）。将の部隊・TekiGanziJo・段で出る隊・窮地の伏兵は 2 倍のまま。
+			-- 「将のいない守備は 45」を共通の 1 か所の決まりにしなかったのは、同じ形（敵軍・上忍なし・防衛・拠点の所属）の部隊に
+			-- 伊賀1 の本陣の首領の配下（Teki3 の 90）・伊賀4・試験用ステージの守備も入り、ステージごとの印が要って表と変わらないから
 			Iga3 = {
 				MikataHonjin = 200,
 				MikataKarma = 150,
@@ -9682,20 +9687,20 @@ local Config: Config = {
 				MikataAun = 250,
 				MikataAnne = 150,
 				MikataShion = 100,
-				TekiZensen = 80,
-				TekiChikurin = 60,
-				TekiSawa = 60,
-				TekiNishi = 80,
-				TekiOte = 100,
-				TekiHigashi = 80,
-				-- 奥曲輪の守備（#340。曲輪と同じ）
-				TekiOkuNishi = 80,
-				TekiOkuNaka = 100,
-				TekiOkuHigashi = 80,
-				TekiNinomaru = 80,
-				TekiNinomaruNishi = 60,
-				TekiNinomaruHigashi = 60,
-				TekiHonmaru = 100,
+				TekiZensen = 22.5,
+				TekiChikurin = 22.5,
+				TekiSawa = 22.5,
+				TekiNishi = 22.5,
+				TekiOte = 22.5,
+				TekiHigashi = 22.5,
+				-- 奥曲輪の守備（#340。曲輪と同じ。#388 で 45 に）
+				TekiOkuNishi = 22.5,
+				TekiOkuNaka = 22.5,
+				TekiOkuHigashi = 22.5,
+				TekiNinomaru = 22.5,
+				TekiNinomaruNishi = 22.5,
+				TekiNinomaruHigashi = 22.5,
+				TekiHonmaru = 22.5,
 				TekiSakuyaJo = 120,
 				TekiGanziJo = 180,
 				TekiOto = 80,

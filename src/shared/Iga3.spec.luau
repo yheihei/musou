@@ -306,7 +306,7 @@ test(
 				table.insert(honmaru, `{butai.id}:{Haichi.heisuOf(STAGE_ID, butai.id)}`)
 			end
 		end
-		expect(honmaru).toEqual({ "TekiHonmaru:200", "TekiGanziJo:360" })
+		expect(honmaru).toEqual({ "TekiHonmaru:45", "TekiGanziJo:360" })
 		expect(Haichi.shozokuButaiOf(haichi.butai).Honmaru).toBe("TekiHonmaru")
 		local chobo = (Gundan.forStage(STAGE_ID)) :: Gundan.State
 		for _, id in { "TekiHonmaru", "TekiGanziJo" } do
@@ -640,7 +640,7 @@ test(
 		local ninomaruMon = monOfTsunagari("OkuNaka", "Ninomaru") :: Haichi.MonIchi
 		expect(ninomaruMon.id).toBe("NinomaruMon")
 		expect(monOfTsunagari("OteKuruwa", "OkuNaka")).toBe(nil)
-		-- 守備は曲輪と同じ数（配置 80・100・80。敵軍の倍率 2 で 160・200・160）
+		-- 守備は曲輪と同じ数（配置 22.5。敵軍の倍率 2 で 45。#388）
 		local shubi: { [string]: string } = {}
 		for _, butai in haichi.butai do
 			if oku[butai.kyoten] and butai.jonin == nil then
@@ -648,12 +648,12 @@ test(
 			end
 		end
 		expect(shubi).toEqual({
-			TekiOkuNishi = "OkuNishi:Boei:160",
-			TekiOkuNaka = "OkuNaka:Boei:200",
-			TekiOkuHigashi = "OkuHigashi:Boei:160",
+			TekiOkuNishi = "OkuNishi:Boei:45",
+			TekiOkuNaka = "OkuNaka:Boei:45",
+			TekiOkuHigashi = "OkuHigashi:Boei:45",
 		})
-		expect(Haichi.heisuOf(STAGE_ID, "TekiNishi")).toBe(160)
-		expect(Haichi.heisuOf(STAGE_ID, "TekiOte")).toBe(200)
+		expect(Haichi.heisuOf(STAGE_ID, "TekiNishi")).toBe(45)
+		expect(Haichi.heisuOf(STAGE_ID, "TekiOte")).toBe(45)
 		-- 6 段の衝車は中の櫓台の範囲の北寄り（北の縁から 18）。二丸番は衝車から門の方へ 25（中の櫓台の北の縁の先、門の線の手前 18）
 		local seiro = Heiki.get(STAGE_ID, "Seiro") :: Heiki.Teigi
 		local naka = mejirushi.kyoten.OkuNaka
@@ -2738,5 +2738,34 @@ test(
 		expect(JoninKarada.scaleOf("KariKogaBan4", "Izuna")).toBe(1)
 		expect(JoninKarada.bukiNashiKa("Izuna")).toBe(false)
 		expect(karada.KariKakomi1).toBe(nil)
+	end
+)
+
+test(
+	"将のいない拠点の守備は、敵軍の 2 倍の後で伊賀1・伊賀2 と同じ 45。将の部隊と本丸の 2 隊目は 2 倍のまま（#388）",
+	function()
+		local shozoku = Haichi.shozokuButaiOf(haichi.butai)
+		local byId: { [string]: Haichi.Butai } = {}
+		for _, butai in haichi.butai do
+			byId[butai.id] = butai
+		end
+		local kazu = 0
+		for _, butaiId in shozoku do
+			local butai = byId[butaiId]
+			if butai.gun == "Tekigun" and butai.jonin == nil then
+				kazu += 1
+				expect({ butaiId, Haichi.heisuOf(STAGE_ID, butaiId) }).toEqual({ butaiId, 45 })
+			end
+		end
+		expect(kazu).toBe(13)
+		-- 伊賀1・伊賀2 の将のいない守備も 45
+		for stageId, ids in { Iga1 = { "Teki4", "Teki5", "Teki7", "Teki8", "Teki9" }, Iga2Shin = { "Teki1", "Teki11" } } do
+			for _, butaiId in ids do
+				expect(Haichi.heisuOf(stageId, butaiId)).toBe(45)
+			end
+		end
+		-- 本丸の 2 隊目（首領の岩爺の兵）と将の部隊は 2 倍のまま
+		expect(Haichi.heisuOf(STAGE_ID, "TekiGanziJo")).toBe(360)
+		expect(Haichi.heisuOf(STAGE_ID, "TekiSakuyaJo")).toBe(240)
 	end
 )
