@@ -15,8 +15,9 @@
 --   置物（途中参加・描き手が後から起きた時）は、働き終えた静かな姿だけ
 -- - 門の前まで進んで打つ種類（#312。形の表の欄 susumu。今は衝車）は、一度きりの動きの始めに、模型ごと狙う先（門。Attribute の
 --   Nerai1）の手前まで進み（車輪の節が転がる・足もとに土煙）、止まってから丸太で打ち、終わったら門の脇へ寄せる。秒と場所は
---   OkimonoMitame.susumuJikokuOf・susumuIchiOf（サーバーが門を開ける待ちと同じ計算）。打つたびに、門の扉（workspace.Mon の
---   <Attribute の NeraiMon1>Tobira）を自分の画面でだけ揺らして元の CFrame へ戻し、登録済みの音（表の欄 oto）を鳴らす。
+--   OkimonoMitame.susumuJikokuOf・susumuIchiOf（サーバーが門を開ける待ちと同じ計算）。打つたびに、門（Attribute の
+--   NeraiMon1）の扉と門扉の部品を自分の画面でだけ揺らし（MonEgakuController.yurasu。#371。最後の一打の時にサーバーが門を
+--   開け、門扉が奥へ開く）、登録済みの音（表の欄 oto）を鳴らす。
 --   働いた後の止まった姿（途中参加の画面も）は、寄せた所に描く（OkimonoMitame.atoIchiOf）。サーバーの錨の箱は動かないので、
 --   頭上の帯（錨の箱の BillboardGui）は、自分の画面でだけ模型の上へずらす
 -- - 守っている間に撃ち続ける種類（#345。形の表の欄 utsu。投石機と火矢台）は、サーバーの Attribute（UtsuAt = 兵器が出た時刻
@@ -47,11 +48,11 @@ local RunService = game:GetService("RunService")
 
 local Aura = require(ReplicatedStorage.Shared.Aura)
 local Config = require(ReplicatedStorage.Shared.Config)
-local Mon = require(ReplicatedStorage.Shared.Mon)
 local OkimonoMitame = require(ReplicatedStorage.Shared.OkimonoMitame)
 local Omosa = require(ReplicatedStorage.Shared.Omosa)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Ui = require(script.Parent.Parent.Ui)
+local MonEgakuController = require(script.Parent.MonEgakuController)
 
 local OkimonoEgakuController = {}
 
@@ -104,8 +105,6 @@ type Utsu = {
 	-- 放した後の部品（腕の石）を隠しているか
 	kakushita: boolean,
 }
--- 門の扉の揺れ（自分の画面でだけ）。moto は揺らす前の CFrame、muki は押す向き、at は始めた時刻
-type Yure = { moto: CFrame, muki: Vector3, at: number, haba: number, byo: number }
 type Okimono = {
 	model: Model,
 	-- 最後に見た状態（変わり目の判断）と、今描いている状態
@@ -130,7 +129,6 @@ type Okimono = {
 }
 
 local okimonoOf: { [Model]: Okimono } = {}
-local yureOf: { [BasePart]: Yure } = {}
 local folder: Folder? = nil
 local ichidoKaisu = 0
 local utsuKaisu = 0
@@ -179,9 +177,6 @@ local function kazoeru()
 		if okimono.ichido or okimono.machi or okimono.utsu or (katachi and katachi.ugoku and #okimono.ugoku > 0) then
 			iru = true
 		end
-	end
-	if next(yureOf) then
-		iru = true
 	end
 	local oya = folderOf()
 	oya:SetAttribute(OkimonoMitame.BUHIN_ATTRIBUTE, buhin)
@@ -453,36 +448,13 @@ local function zentaiWoUgokasu(okimono: Okimono, moto: CFrame, mae: number, yoko
 	obiWoZurasu(okimono, base.Position - moto.Position)
 end
 
--- 門の扉を、向き muki へ haba スタッド押して揺らす（自分の画面でだけ。byo 秒で元の CFrame へ戻す）。門は、置物の Attribute の
--- NeraiMon1（狙う先の門の ID）の扉。無ければ何もしない
+-- 門の扉と門扉を、向き muki へ haba スタッド押して揺らす（自分の画面でだけ。byo 秒で戻る。MonEgakuController）。門は、
+-- 置物の Attribute の NeraiMon1（狙う先の門の ID）。無ければ何もしない
 local function monWoYurasu(model: Model, muki: Vector3, haba: number, byo: number)
 	local id = model:GetAttribute("NeraiMon1")
-	local oya = workspace:FindFirstChild(Mon.FOLDER)
-	local tobira = if oya and type(id) == "string" then oya:FindFirstChild(Mon.tobiraNameOf(id)) else nil
-	if not tobira or not tobira:IsA("BasePart") then
-		return
+	if type(id) == "string" then
+		MonEgakuController.yurasu(id, muki, haba, byo)
 	end
-	local mae = yureOf[tobira]
-	yureOf[tobira] =
-		{ moto = if mae then mae.moto else tobira.CFrame, muki = muki, at = os.clock(), haba = haba, byo = byo }
-end
-
--- 門の扉の揺れを進める。終わった扉は元の CFrame へ戻して外す。1 つでも終わったら true
-local function yureWoSusumeru(now: number): boolean
-	local owatta = false
-	for tobira, yure in yureOf do
-		local p = if yure.byo > 0 then (now - yure.at) / yure.byo else 1
-		if p >= 1 or not tobira.Parent then
-			tobira.CFrame = yure.moto
-			yureOf[tobira] = nil
-			owatta = true
-		else
-			-- 打たれて奥へ押され、揺れながら戻る
-			local zure = yure.haba * (1 - p) * (1 - p) * math.cos(p * math.pi * 6)
-			tobira.CFrame = yure.moto + yure.muki * zure
-		end
-	end
-	return owatta
 end
 
 -- 状態 jotai の姿を組む（前の姿は消す）。形の無い状態・場所の分からない置物は何も組まない
@@ -915,7 +887,7 @@ end
 
 step = function(_dt: number)
 	local now = os.clock()
-	local owatta = yureWoSusumeru(now)
+	local owatta = false
 	for _, okimono in okimonoOf do
 		local machi = okimono.machi
 		if machi and now >= okimono.machiAt then

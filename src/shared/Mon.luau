@@ -26,7 +26,16 @@ function Mon.tobiraNameOf(id: string): string
 end
 
 -- 門の位置（Haichi.MonIchi と同じ形のうち、計算に使う分）
-export type Ichi = { id: string, x: number, z: number, haba: number, kyotenA: string, kyotenB: string }
+-- mitame は見た目の種類（Mon.MITAME。省くと Config の Mon 節の Monpi の Kitei。#371）
+export type Ichi = {
+	id: string,
+	x: number,
+	z: number,
+	haba: number,
+	kyotenA: string,
+	kyotenB: string,
+	mitame: string?,
+}
 -- 水平の四角（中心と、東西・南北の大きさ）
 export type Shikaku = { x: number, z: number, sizeX: number, sizeZ: number }
 export type Gawa = "A" | "B"
@@ -125,10 +134,30 @@ function Mon.tobiraOf(mon: Ichi): Shikaku
 	return { x = mon.x, z = mon.z, sizeX = mon.haba, sizeZ = Config.Mon.Atsusa }
 end
 
--- 木戸の飾り 1 つ。x・z は区画の中心からの位置、y は地面からの中心の高さ。shurui は Obi（赤い帯）・Tetsu（鉄の帯）・
--- Awase（合わせ目）
-export type Kazari = {
+-- 門の見た目の種類（#371）。Monpi は両開きの門扉（Mon.monpiOf）、Ita は今までの板 1 枚（閉じて赤、開いて緑の透かし）
+Mon.MITAME = { Monpi = true, Ita = true }
+
+-- 門扉の部品をまとめる Model の名前（MonService が Workspace.Mon の下に置く。クライアントの MonEgakuController も同じ名前で探す）
+function Mon.monpiNameOf(id: string): string
+	return `{id}Monpi`
+end
+
+-- 門 mon の見た目の種類。配置の欄 mitame を省いた門は、Config.luau の Mon 節の Monpi の Kitei
+function Mon.mitameOf(mon: Ichi): string
+	return mon.mitame or Config.Mon.Monpi.Kitei
+end
+
+-- 門 mon を門扉で組むか
+function Mon.monpiKa(mon: Ichi): boolean
+	return Mon.mitameOf(mon) == "Monpi"
+end
+
+-- 門扉の部品 1 つ。閉じた姿の四角い箱で、x・z は区画の中心からの位置、y は地面からの中心の高さ。ha は付く扉（1 は西の扉、
+-- 2 は東の扉。0 はどちらにも付かない閂）。shurui は Ita（扉板。閉じている間は隠し、当たりの扉が板に見える）・Tetsu（鉄の帯）・
+-- Obi（赤い帯）・Byo（乳鋲。扉を貫く円柱で、軸は Z。sizeZ が長さ）・Awase（合わせ目）・Kannuki（閂）
+export type MonpiBuhin = {
 	shurui: string,
+	ha: number,
 	x: number,
 	y: number,
 	z: number,
@@ -136,49 +165,124 @@ export type Kazari = {
 	sizeY: number,
 	sizeZ: number,
 }
+-- 扉 1 枚の蝶番。jikuX・jikuZ は区画の中心からの位置、kakudo は開いた時に Y 軸まわりに回す角度（度。Roblox の
+-- CFrame.Angles(0, θ, 0) と同じ向き）
+export type MonpiHa = { jikuX: number, jikuZ: number, kakudo: number }
+export type Monpi = { ha: { MonpiHa }, buhin: { MonpiBuhin } }
 
--- ステージ stageId の閉じた扉を木戸の見た目にするか（Config.luau の Mon 節の Kido の Stage。#154）
-function Mon.kidoKa(stageId: string?): boolean
-	return stageId ~= nil and Config.Mon.Kido.Stage[stageId] == true
-end
-
--- 門 mon の扉に重ねる木戸の飾り（#154）。扉の幅の中で、扉の両面から Deppari だけ出る。帯は幅いっぱい、合わせ目は中央の縦の線
-function Mon.kidoKazariOf(mon: Ichi): { Kazari }
+-- 門 mon の門扉（#371）。muki は mukiOf の値。扉は口の端の A の側の面（いちばん出た乳鋲の面）を蝶番にし、扉の幅は口の半分。
+-- 閉じた扉板は当たりの扉（tobiraOf）と同じ箱。開くと B の側へ回り、口の外（壁の側）に収まる
+function Mon.monpiOf(mon: Ichi, muki: number): Monpi
 	local settei = Config.Mon
-	local kido = settei.Kido
-	local atsusa = settei.Atsusa + kido.Deppari * 2
-	local result: { Kazari } = {
-		{
-			shurui = "Obi",
-			x = mon.x,
-			y = kido.ObiTakasa,
-			z = mon.z,
-			sizeX = mon.haba,
-			sizeY = kido.ObiHaba,
-			sizeZ = atsusa,
-		},
-	}
-	for _, takasa in kido.TetsuTakasa do
-		table.insert(result, {
-			shurui = "Tetsu",
-			x = mon.x,
-			y = takasa,
-			z = mon.z,
-			sizeX = mon.haba,
-			sizeY = kido.TetsuHaba,
-			sizeZ = atsusa,
+	local monpi = settei.Monpi
+	local han = mon.haba / 2
+	local atsusa = settei.Atsusa
+	local deru = math.max(monpi.ByoDeppari, monpi.Deppari)
+	local jikuZ = mon.z + muki * (atsusa / 2 + deru)
+	-- 扉の局所（u は蝶番から口の真ん中へ、v は蝶番から B の側へ）の箱を、区画の中心からの箱にする
+	local buhin: { MonpiBuhin } = {}
+	local function oku(
+		shurui: string,
+		ha: number,
+		u0: number,
+		u1: number,
+		v0: number,
+		v1: number,
+		y: number,
+		sizeY: number
+	)
+		local muke = if ha == 2 then -1 else 1
+		local hashi = if ha == 2 then mon.x + han else mon.x - han
+		table.insert(buhin, {
+			shurui = shurui,
+			ha = ha,
+			x = hashi + muke * (u0 + u1) / 2,
+			y = y,
+			z = jikuZ - muki * (v0 + v1) / 2,
+			sizeX = u1 - u0,
+			sizeY = sizeY,
+			sizeZ = v1 - v0,
 		})
 	end
-	table.insert(result, {
-		shurui = "Awase",
+	local takasa = settei.Takasa + settei.Shizumi
+	local omote, ura = deru, deru + atsusa
+	for ha = 1, 2 do
+		oku("Ita", ha, 0, han, omote, ura, settei.Takasa - takasa / 2, takasa)
+		for _, y in monpi.TetsuTakasa do
+			oku("Tetsu", ha, 0, han, omote - monpi.Deppari, ura + monpi.Deppari, y, monpi.TetsuHaba)
+		end
+		oku("Obi", ha, 0, han, omote - monpi.Deppari, ura + monpi.Deppari, monpi.ObiTakasa, monpi.ObiHaba)
+		for _, y in monpi.TetsuTakasa do
+			for bango = 1, monpi.ByoKazu do
+				local u = han * (bango - 0.5) / monpi.ByoKazu
+				oku(
+					"Byo",
+					ha,
+					u - monpi.ByoOkisa / 2,
+					u + monpi.ByoOkisa / 2,
+					omote - monpi.ByoDeppari,
+					ura + monpi.ByoDeppari,
+					y,
+					monpi.ByoOkisa
+				)
+			end
+		end
+	end
+	oku(
+		"Awase",
+		1,
+		han - monpi.AwaseHaba,
+		han,
+		omote - monpi.Deppari,
+		ura + monpi.Deppari,
+		settei.Takasa / 2,
+		settei.Takasa
+	)
+	-- 閂は B の側の面に、口の真ん中を挟んで渡す（扉に付かない。開いたら外れて消える）
+	local nagasa = mon.haba * monpi.KannukiNagasa
+	table.insert(buhin, {
+		shurui = "Kannuki",
+		ha = 0,
 		x = mon.x,
-		y = settei.Takasa / 2,
-		z = mon.z,
-		sizeX = kido.AwaseHaba,
-		sizeY = settei.Takasa,
-		sizeZ = atsusa,
+		y = monpi.KannukiTakasa,
+		z = jikuZ - muki * (ura + monpi.KannukiAtsusa / 2),
+		sizeX = nagasa,
+		sizeY = monpi.KannukiHaba,
+		sizeZ = monpi.KannukiAtsusa,
 	})
-	return result
+	return {
+		ha = {
+			{ jikuX = mon.x - han, jikuZ = jikuZ, kakudo = monpi.AkuKakudo * muki },
+			{ jikuX = mon.x + han, jikuZ = jikuZ, kakudo = -monpi.AkuKakudo * muki },
+		},
+		buhin = buhin,
+	}
+end
+
+-- 位置 (x, z) を、蝶番 ha のまわりに、開いた角度の wariai（0 は閉じた姿、1 は開いた姿）だけ回した位置
+function Mon.mawasu(ha: MonpiHa, x: number, z: number, wariai: number): (number, number)
+	local kakudo = math.rad(ha.kakudo * wariai)
+	local c, s = math.cos(kakudo), math.sin(kakudo)
+	local dx, dz = x - ha.jikuX, z - ha.jikuZ
+	return ha.jikuX + dx * c + dz * s, ha.jikuZ - dx * s + dz * c
+end
+
+-- 部品 buhin を、付く扉の蝶番のまわりに wariai だけ回した時の、水平の囲み（西の端・東の端・北の端・南の端）。扉に付かない
+-- 部品は閉じた姿のまま
+function Mon.monpiKakomiOf(monpi: Monpi, buhin: MonpiBuhin, wariai: number): (number, number, number, number)
+	local ha = monpi.ha[buhin.ha]
+	local nishi, higashi, kita, minami = math.huge, -math.huge, math.huge, -math.huge
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			local x, z = buhin.x + sx * buhin.sizeX / 2, buhin.z + sz * buhin.sizeZ / 2
+			if ha then
+				x, z = Mon.mawasu(ha, x, z, wariai)
+			end
+			nishi, higashi = math.min(nishi, x), math.max(higashi, x)
+			kita, minami = math.min(kita, z), math.max(minami, z)
+		end
+	end
+	return nishi, higashi, kita, minami
 end
 
 -- 位置 z の人が門のどちらの側にいるか（muki は mukiOf の値）

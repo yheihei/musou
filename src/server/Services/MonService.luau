@@ -8,7 +8,15 @@
 -- - 壁は門ごとに口の左右の 2 枚（<門 ID>Nishi・<門 ID>Higashi）で、区画を東西に端から端まで仕切る。同じ z に並べた門は
 --   1 枚の壁に口が並び、門ごとの壁は隣の門との真ん中で分ける（Mon.hashiOf。#159 の伊賀3）。扉（<門 ID>Tobira）は
 --   口を塞ぐ 1 枚。どれも上が平らな板で、跳び越えられない高さ（Takasa）。両軍の個体も止める（衝突のグループは既定）
--- - 扉は、閉じている間は当たり判定のある赤い板、開いている間は当たり判定の無い薄い緑の板。扉の Attribute の Aki にも書く
+-- - 扉の見た目は、配置の門の欄 mitame（Mon.mitameOf。#371）で決める。ステージ ID・門 ID では分けない
+--   - Ita: 閉じている間は当たり判定のある赤い板、開いている間は当たり判定の無い薄い緑の板
+--   - Monpi（既定）: 両開きの門扉（形は Mon.monpiOf、数値は Config.luau の Mon 節の Monpi）。閉じている間は当たりの扉を
+--     濃い木の板目にして扉板に見せ、扉 2 枚の飾りと閂を重ねる。開いている間は当たりの扉を消し、扉 2 枚（扉板と飾り）を
+--     B の側へ開いた姿に置き、閂を消す。門扉の部品は <門 ID>Monpi の Model にまとめ、全部、当たり・光線・接触なし。
+--     開く動き（AkuByo 秒）と衝車の揺れは、クライアントの MonEgakuController が自分の画面でだけ描く。そのために、揺らす
+--     部品（当たりの扉と門扉の部品）に Attribute の Yure（門 ID）と Shime（閉じた姿の CFrame）、扉に付く部品に Jiku（蝶番の
+--     CFrame）と Kakudo（開いた角度）、Model に Aki を書く
+--   - 扉の Attribute の Aki にも開閉を書く
 -- - 壁と閉じた扉は、道の障壁と同じく地面の高さの計算（Ground）から外さない（吹き飛んだ個体が Ground.raycast で当たって止まる。
 --   タグ NotGround を付けると Combat/Hanno が落石の岩として扱う）。開いた扉は CanQuery を切り、光線に当てない
 -- - 開始時の状態は配置の aki。akeru・shimeru で変わったときだけ changed（id, aki）を出す
@@ -72,8 +80,24 @@ type Jotai = {
 	-- 配置の tojiTomeru で、閉じている間のつながりを止めている軍
 	tojiTometa: { [Gun.Gun]: boolean },
 	tobira: Part,
-	-- 木戸の飾り（Config.luau の Mon 節の Kido のステージだけ。#154）。当たりは無く、閉じている間だけ見せる
-	kazari: { Part }?,
+	-- 門扉（見た目の種類が Monpi の門だけ。#371）
+	monpi: MonpiKumi?,
+}
+
+-- 置いた門扉の部品 1 つ
+type MonpiPart = {
+	part: BasePart,
+	shurui: string,
+	-- 閉じた姿の CFrame
+	shime: CFrame,
+	-- 付く扉の蝶番と開いた角度（度）。扉に付かない閂は nil
+	jiku: CFrame?,
+	kakudo: number,
+}
+
+type MonpiKumi = {
+	model: Model,
+	buhin: { MonpiPart },
 }
 
 type Kiroku = {
@@ -136,6 +160,24 @@ local function newPart(name: string, shikaku: Mon.Shikaku, placed: Current): Par
 	return part
 end
 
+-- 門扉の部品を、開閉に合わせた姿に置く（開いた扉は蝶番のまわりに回す。動きはクライアントが描く）
+local function monpiWoOku(kumi: MonpiKumi, aki: boolean)
+	kumi.model:SetAttribute(MonService.AKI_ATTRIBUTE, aki)
+	for _, buhin in kumi.buhin do
+		local part = buhin.part
+		local jiku = buhin.jiku
+		part.CFrame = if jiku and aki
+			then jiku * CFrame.Angles(0, math.rad(buhin.kakudo), 0) * jiku:Inverse() * buhin.shime
+			else buhin.shime
+		-- 扉板は開いている間だけ（閉じている間は当たりの扉が板に見える）。閂は閉じている間だけ
+		if buhin.shurui == "Ita" then
+			part.Transparency = if aki then 0 else 1
+		elseif buhin.shurui == "Kannuki" then
+			part.Transparency = if aki then 1 else 0
+		end
+	end
+end
+
 -- 扉の見た目と当たり判定を、開閉に合わせる
 local function nuru(jotai: Jotai)
 	local settei = Config.Mon
@@ -143,51 +185,95 @@ local function nuru(jotai: Jotai)
 	tobira.CanCollide = not jotai.aki
 	tobira.CanQuery = not jotai.aki
 	tobira.CastShadow = not jotai.aki
+	tobira:SetAttribute(MonService.AKI_ATTRIBUTE, jotai.aki)
+	local monpi = jotai.monpi
+	if monpi then
+		-- 門扉（#371）。閉じた当たりの扉は濃い木の板目の扉板に見せ、開いたら消す（開いた扉板は門扉の部品が描く）
+		tobira.Transparency = if jotai.aki then 1 else 0
+		tobira.Material = Enum.Material.WoodPlanks
+		tobira.Color = colorOf(settei.Monpi.Color)
+		monpiWoOku(monpi, jotai.aki)
+		return
+	end
 	tobira.Transparency = if jotai.aki then settei.TobiraAkiTransparency else 0
 	tobira.Color = colorOf(if jotai.aki then settei.TobiraAkiColor else settei.TobiraShimeColor)
-	tobira:SetAttribute(MonService.AKI_ATTRIBUTE, jotai.aki)
-	-- 木戸の見た目（#154）。閉じた扉を濃い木の板目にして、飾りを見せる。開いた扉は今までどおり（緑の透かし、飾りは隠す）
-	local kazari = jotai.kazari
-	if kazari then
-		tobira.Material = if jotai.aki then Enum.Material.Concrete else Enum.Material.WoodPlanks
-		if not jotai.aki then
-			tobira.Color = colorOf(settei.Kido.Color)
-		end
-		for _, part in kazari do
-			part.Transparency = if jotai.aki then 1 else 0
-			part.CastShadow = not jotai.aki
-		end
-	end
 end
 
--- 門 ichi の扉に重ねる木戸の飾りを置く（当たり・光線・接触なし。地面の高さの光線と道の障壁の計算に掛からない）
-local function kazaru(ichi: Mon.Ichi, placed: Current): { Part }
+-- 門 ichi の門扉の部品を置く（#371。当たり・光線・接触なし。地面の高さの光線と道の障壁の計算に掛からない）。muki は
+-- Mon.mukiOf の値
+local function monpiWoKumu(ichi: Mon.Ichi, muki: number, placed: Current): MonpiKumi
 	local settei = Config.Mon
+	local monpi = settei.Monpi
 	local iro: { [string]: { number } } = {
+		Ita = monpi.Color,
+		Tetsu = monpi.TetsuColor,
 		Obi = settei.TobiraShimeColor,
-		Tetsu = settei.Kido.TetsuColor,
-		Awase = settei.Kido.AwaseColor,
+		Byo = monpi.ByoColor,
+		Awase = monpi.AwaseColor,
+		Kannuki = monpi.KannukiColor,
 	}
-	local list: { Part } = {}
-	for index, kazari in Mon.kidoKazariOf(ichi) do
+	local katachi = Mon.monpiOf(ichi, muki)
+	local model = Instance.new("Model")
+	model.Name = Mon.monpiNameOf(ichi.id)
+	model:SetAttribute("Mon", ichi.id)
+	local jiku: { CFrame } = {}
+	for index, ha in katachi.ha do
+		jiku[index] = CFrame.new(placed.chushinX + ha.jikuX, placed.yuka, placed.chushinZ + ha.jikuZ)
+	end
+	local kumi: MonpiKumi = { model = model, buhin = {} }
+	for index, buhin in katachi.buhin do
 		local part = Instance.new("Part")
-		part.Name = `{ichi.id}Kido{kazari.shurui}{index}`
+		part.Name = `{ichi.id}Monpi{buhin.shurui}{index}`
 		part.Anchored = true
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false
-		part.Size = Vector3.new(kazari.sizeX, kazari.sizeY, kazari.sizeZ)
-		part.Position = Vector3.new(placed.chushinX + kazari.x, placed.yuka + kazari.y, placed.chushinZ + kazari.z)
-		part.Material = if kazari.shurui == "Tetsu" then Enum.Material.Metal else Enum.Material.SmoothPlastic
-		part.Color = colorOf(iro[kazari.shurui] or settei.Kido.TetsuColor)
 		part.TopSurface = Enum.SurfaceType.Smooth
 		part.BottomSurface = Enum.SurfaceType.Smooth
-		part:SetAttribute("Kazari", kazari.shurui)
-		part.Parent = placed.folder
-		table.insert(list, part)
+		local ichiV = Vector3.new(placed.chushinX + buhin.x, placed.yuka + buhin.y, placed.chushinZ + buhin.z)
+		local shime: CFrame
+		if buhin.shurui == "Byo" then
+			-- 乳鋲は扉を貫く円柱（円柱の軸は部品の X なので、Y 軸まわりに 90 度回して Z に向ける）
+			part.Shape = Enum.PartType.Cylinder
+			part.Size = Vector3.new(buhin.sizeZ, buhin.sizeY, buhin.sizeX)
+			shime = CFrame.new(ichiV) * CFrame.Angles(0, math.pi / 2, 0)
+		else
+			part.Size = Vector3.new(buhin.sizeX, buhin.sizeY, buhin.sizeZ)
+			shime = CFrame.new(ichiV)
+		end
+		part.CFrame = shime
+		part.Material = if buhin.shurui == "Ita"
+			then Enum.Material.WoodPlanks
+			elseif buhin.shurui == "Tetsu" or buhin.shurui == "Byo" then Enum.Material.Metal
+			elseif buhin.shurui == "Kannuki" then Enum.Material.Wood
+			else Enum.Material.SmoothPlastic
+		part.Color = colorOf(iro[buhin.shurui] or monpi.TetsuColor)
+		part:SetAttribute("Buhin", buhin.shurui)
+		part:SetAttribute("Yure", ichi.id)
+		part:SetAttribute("Shime", shime)
+		local haJiku = jiku[buhin.ha]
+		local kakudo = if katachi.ha[buhin.ha] then katachi.ha[buhin.ha].kakudo else 0
+		if haJiku then
+			part:SetAttribute("Jiku", haJiku)
+			part:SetAttribute("Kakudo", kakudo)
+		end
+		part.Parent = model
+		table.insert(kumi.buhin, {
+			part = part,
+			shurui = buhin.shurui,
+			shime = shime,
+			jiku = haJiku,
+			kakudo = kakudo,
+		})
 	end
-	return list
+	model.Parent = placed.folder
+	return kumi
 end
+
+-- 見た目の種類ごとの組み方（Mon.MITAME。無い種類は当たりの扉だけ）
+local KUMU: { [string]: (ichi: Mon.Ichi, muki: number, placed: Current) -> MonpiKumi } = {
+	Monpi = monpiWoKumu,
+}
 
 -- 置いている門を片付ける（兵站線は触らない。出撃とロビーへの戻りで HeitansenService が作り直す）
 local function remove()
@@ -286,15 +372,20 @@ local function build(stageId: string)
 		end
 		local tobira = newPart(Mon.tobiraNameOf(ichi.id), Mon.tobiraOf(ichi), placed)
 		tobira:SetAttribute("Mon", ichi.id)
+		-- 衝車の揺れ（クライアントの MonEgakuController）で、門扉と一緒に揺らす
+		tobira:SetAttribute("Yure", ichi.id)
+		tobira:SetAttribute("Shime", tobira.CFrame)
+		local muki = Mon.mukiOf(ichi, mejirushi.kyoten)
+		local kumu = KUMU[Mon.mitameOf(ichi)]
 		local jotai: Jotai = {
 			ichi = ichi,
-			muki = Mon.mukiOf(ichi, mejirushi.kyoten),
+			muki = muki,
 			aki = ichi.aki,
 			atoKara = false,
 			tometa = false,
 			tojiTometa = {},
 			tobira = tobira,
-			kazari = if Mon.kidoKa(stageId) then kazaru(ichi, placed) else nil,
+			monpi = if kumu then kumu(ichi, muki, placed) else nil,
 		}
 		nuru(jotai)
 		placed.mon[ichi.id] = jotai
@@ -416,10 +507,10 @@ function MonService.isAki(id: string): boolean?
 	return jotai.aki
 end
 
-local function kazariMieru(list: { Part }): number
+local function monpiMieru(kumi: MonpiKumi): number
 	local kazu = 0
-	for _, part in list do
-		if part.Transparency < 1 then
+	for _, buhin in kumi.buhin do
+		if buhin.part.Transparency < 1 then
 			kazu += 1
 		end
 	end
@@ -468,9 +559,10 @@ local function describe(): { [string]: any }
 			muki = jotai.muki,
 			kyotenA = ichi.kyotenA,
 			kyotenB = ichi.kyotenB,
-			-- 木戸の見た目か（#154）と、見えている飾りの数
-			kido = jotai.kazari ~= nil,
-			kazari = if jotai.kazari then kazariMieru(jotai.kazari) else nil,
+			-- 見た目の種類（#371）と、門扉の部品の数・見えている数
+			mitame = Mon.mitameOf(ichi),
+			monpi = if jotai.monpi then #jotai.monpi.buhin else nil,
+			monpiMieru = if jotai.monpi then monpiMieru(jotai.monpi) else nil,
 			tobira = {
 				material = jotai.tobira.Material.Name,
 				canCollide = jotai.tobira.CanCollide,

@@ -217,53 +217,165 @@ test(
 	end
 )
 
+-- 浮動小数の回転の誤差の許し
+local EPS = 1e-6
+
+-- 配置のある全部のステージの門（ステージ ID・門・向き）
+local function subeteNoMon(): { { stageId: string, ichi: Haichi.MonIchi, muki: number } }
+	local result = {}
+	for stageId, haichi in Haichi.definitions do
+		local mejirushi = haichi.shikenMejirushi
+		for _, ichi in if mejirushi then mejirushi.mon or {} else {} do
+			table.insert(result, { stageId = stageId, ichi = ichi, muki = Mon.mukiOf(ichi, mejirushi.kyoten) })
+		end
+	end
+	return result
+end
+
 test(
-	"閉じた扉を木戸の見た目にするのは、表（Mon 節の Kido の Stage）に書いたステージだけ。そのどのステージでも、飾りは扉の幅と高さの中で、両面から出る（#154）",
+	"Mon: 見た目の種類は配置の欄 mitame で、省くと門扉。門扉にしない門は Ita（#371）",
+	function()
+		local monpi = Config.Mon.Monpi
+		expect(monpi.Kitei).toBe("Monpi")
+		expect(Mon.MITAME[monpi.Kitei]).toBe(true)
+		expect(Mon.mitameOf(MON1)).toBe("Monpi")
+		expect(Mon.monpiKa(MON1)).toBe(true)
+		local ita = table.clone(MON1)
+		ita.mitame = "Ita"
+		expect(Mon.mitameOf(ita)).toBe("Ita")
+		expect(Mon.monpiKa(ita)).toBe(false)
+		expect(Mon.monpiNameOf("OteMon")).toBe("OteMonMonpi")
+		-- どの配置の門も、表にある種類。門扉にしない門は欄に書いた門だけ（伊賀4 の結界の門）
+		local itaNoMon: { string } = {}
+		local kazu: { [string]: number } = {}
+		for _, item in subeteNoMon() do
+			local mitame = Mon.mitameOf(item.ichi)
+			expect(Mon.MITAME[mitame]).toBe(true)
+			expect(item.ichi.mitame == nil or item.ichi.mitame ~= monpi.Kitei).toBe(true)
+			if mitame == "Ita" then
+				table.insert(itaNoMon, `{item.stageId}.{item.ichi.id}`)
+			else
+				kazu[item.stageId] = (kazu[item.stageId] or 0) + 1
+			end
+		end
+		expect(itaNoMon).toEqual({ "Iga4.KekkaiMon" })
+		expect(kazu.Iga2Shin).toBe(7)
+		expect(kazu.Iga3).toBe(5)
+		expect(kazu.Iga4).toBe(4)
+	end
+)
+
+test(
+	"Mon: 門扉の部品は門 1 つ 30 以下で、閉じた姿は口の幅と扉の高さの中。扉板は当たりの扉と同じ箱（#371）",
 	function()
 		local settei = Config.Mon
-		-- 表に書くのは、配置のあるステージだけ
-		for stageId, kido in settei.Kido.Stage do
-			expect(kido).toBe(true)
-			expect(Haichi.definitions[stageId] ~= nil).toBe(true)
-		end
-		expect(Mon.kidoKa(nil)).toBe(false)
-		expect(Mon.kidoKa("Nowhere")).toBe(false)
-		-- 木戸のステージをたどる（伊賀2 の新しい配置は木戸。#154）。表に無いステージは木戸にしない
-		expect(Mon.kidoKa("Iga2Shin")).toBe(true)
-		local kidoKazu = 0
-		for stageId, haichi in Haichi.definitions do
-			if not Mon.kidoKa(stageId) then
-				expect(settei.Kido.Stage[stageId]).toBe(nil)
-				continue
-			end
-			kidoKazu += 1
-			local mejirushi = haichi.shikenMejirushi
-			local mon = if mejirushi then mejirushi.mon else nil
-			if not mon or #mon == 0 then
-				error(`{stageId} の配置に門が無い`)
-			end
-			for _, ichi in mon do
-				local tobira = Mon.tobiraOf(ichi)
-				local shurui: { [string]: number } = {}
-				for _, kazari in Mon.kidoKazariOf(ichi) do
-					shurui[kazari.shurui] = (shurui[kazari.shurui] or 0) + 1
-					-- 扉の幅の中、地面から扉の上の端までの中
-					expect(kazari.x - kazari.sizeX / 2 >= tobira.x - tobira.sizeX / 2).toBe(true)
-					expect(kazari.x + kazari.sizeX / 2 <= tobira.x + tobira.sizeX / 2).toBe(true)
-					expect(kazari.y - kazari.sizeY / 2 >= 0).toBe(true)
-					expect(kazari.y + kazari.sizeY / 2 <= settei.Takasa).toBe(true)
-					-- 扉の両面から出る（面と重なってちらつかない）
-					expect(kazari.z).toBe(tobira.z)
-					expect(kazari.sizeZ > tobira.sizeZ).toBe(true)
+		local monpi = settei.Monpi
+		local kazu = 0
+		for _, item in subeteNoMon() do
+			local ichi, muki = item.ichi, item.muki
+			local katachi = Mon.monpiOf(ichi, muki)
+			expect(#katachi.ha).toBe(2)
+			expect(#katachi.buhin <= 30).toBe(true)
+			local shurui: { [string]: number } = {}
+			local tobira = Mon.tobiraOf(ichi)
+			for _, buhin in katachi.buhin do
+				shurui[buhin.shurui] = (shurui[buhin.shurui] or 0) + 1
+				-- 口の幅の中、地面の下の沈みから扉の上の端までの中
+				expect(buhin.x - buhin.sizeX / 2 >= ichi.x - ichi.haba / 2 - EPS).toBe(true)
+				expect(buhin.x + buhin.sizeX / 2 <= ichi.x + ichi.haba / 2 + EPS).toBe(true)
+				expect(buhin.y - buhin.sizeY / 2 >= -settei.Shizumi - EPS).toBe(true)
+				expect(buhin.y + buhin.sizeY / 2 <= settei.Takasa + EPS).toBe(true)
+				expect(buhin.sizeX > 0 and buhin.sizeY > 0 and buhin.sizeZ > 0).toBe(true)
+				-- 西の扉の部品は口の西半分、東の扉の部品は東半分
+				if buhin.ha == 1 then
+					expect(buhin.x + buhin.sizeX / 2 <= ichi.x + EPS).toBe(true)
+				elseif buhin.ha == 2 then
+					expect(buhin.x - buhin.sizeX / 2 >= ichi.x - EPS).toBe(true)
 				end
-				-- 閉じていることを遠目に見分ける赤い帯は 1 本
-				expect(shurui.Obi).toBe(1)
-				expect(shurui.Tetsu).toBe(#settei.Kido.TetsuTakasa)
-				expect(shurui.Awase).toBe(1)
+				local kita, minami = buhin.z - buhin.sizeZ / 2, buhin.z + buhin.sizeZ / 2
+				local tKita, tMinami = tobira.z - tobira.sizeZ / 2, tobira.z + tobira.sizeZ / 2
+				if buhin.shurui == "Ita" then
+					-- 扉板は、当たりの扉の半分と同じ箱（閉じている間は当たりの扉が板に見え、開くと扉板に替わる）
+					expect(math.abs(kita - tKita) < EPS and math.abs(minami - tMinami) < EPS).toBe(true)
+					expect(math.abs(buhin.sizeX - ichi.haba / 2) < EPS).toBe(true)
+					expect(math.abs(buhin.y - buhin.sizeY / 2 + settei.Shizumi) < EPS).toBe(true)
+				elseif buhin.shurui == "Kannuki" then
+					-- 閂は扉に付かず、B の側の面から出る
+					expect(buhin.ha).toBe(0)
+					local uchi = if muki > 0 then minami else kita
+					local bMen = if muki > 0 then tKita else tMinami
+					expect(math.abs(uchi - bMen) < EPS).toBe(true)
+					expect(math.abs(buhin.x - ichi.x) < EPS).toBe(true)
+				else
+					-- 飾りは扉の両面から出る（面と重なってちらつかない）
+					expect(kita < tKita - EPS and minami > tMinami + EPS).toBe(true)
+				end
+			end
+			expect(shurui).toEqual({
+				Ita = 2,
+				Tetsu = 2 * #monpi.TetsuTakasa,
+				Obi = 2,
+				Byo = 2 * #monpi.TetsuTakasa * monpi.ByoKazu,
+				Awase = 1,
+				Kannuki = 1,
+			})
+			kazu += 1
+		end
+		expect(kazu >= 16).toBe(true)
+		-- 赤い帯は、プレイヤーの体（高さ約 5）より上。閂は扉の高さの中
+		expect(monpi.ObiTakasa - monpi.ObiHaba / 2 > 6).toBe(true)
+		expect(monpi.KannukiNagasa > 0 and monpi.KannukiNagasa < 1).toBe(true)
+		expect(monpi.ByoDeppari > monpi.Deppari).toBe(true)
+	end
+)
+
+test(
+	"Mon: 開いた門扉は B の側へ回り、口の中に入らない（通り道をふさがない。#371）",
+	function()
+		local settei = Config.Mon
+		local monpi = settei.Monpi
+		expect(monpi.AkuKakudo).toBe(90)
+		expect(monpi.AkuByo > 0).toBe(true)
+		local itaMon: Mon.Ichi = { id = "M", x = 30, z = -100, haba = 60, kyotenA = "A", kyotenB = "B" }
+		local list: { { ichi: Mon.Ichi, muki: number } } = { { ichi = itaMon, muki = 1 }, { ichi = itaMon, muki = -1 } }
+		for _, item in subeteNoMon() do
+			table.insert(list, { ichi = item.ichi, muki = item.muki })
+		end
+		for _, item in list do
+			local ichi, muki = item.ichi, item.muki
+			local katachi = Mon.monpiOf(ichi, muki)
+			local nishiHashi, higashiHashi = ichi.x - ichi.haba / 2, ichi.x + ichi.haba / 2
+			-- 2 枚は逆の向きに回り、蝶番は口の両端
+			expect(katachi.ha[1].kakudo).toBe(-katachi.ha[2].kakudo)
+			expect(katachi.ha[1].jikuX).toBe(nishiHashi)
+			expect(katachi.ha[2].jikuX).toBe(higashiHashi)
+			for _, buhin in katachi.buhin do
+				if buhin.ha == 0 then
+					continue
+				end
+				-- 閉じた姿は回さない
+				local n0, h0, k0, m0 = Mon.monpiKakomiOf(katachi, buhin, 0)
+				expect(math.abs(n0 - (buhin.x - buhin.sizeX / 2)) < EPS).toBe(true)
+				expect(math.abs(h0 - (buhin.x + buhin.sizeX / 2)) < EPS).toBe(true)
+				expect(math.abs(k0 - (buhin.z - buhin.sizeZ / 2)) < EPS).toBe(true)
+				expect(math.abs(m0 - (buhin.z + buhin.sizeZ / 2)) < EPS).toBe(true)
+				local nishi, higashi, kita, minami = Mon.monpiKakomiOf(katachi, buhin, 1)
+				-- 口の外（西の扉は西の端より西、東の扉は東の端より東）
+				if buhin.ha == 1 then
+					expect(higashi <= nishiHashi + EPS).toBe(true)
+				else
+					expect(nishi >= higashiHashi - EPS).toBe(true)
+				end
+				-- 開いた扉は B の側（A の側へは蝶番の厚みより出ない）
+				local aGawa = if muki > 0 then minami else -kita
+				expect(aGawa <= ichi.z * muki + settei.Atsusa / 2 + monpi.ByoDeppari + EPS).toBe(true)
+				if buhin.shurui == "Ita" then
+					local bGawa = if muki > 0 then kita else -minami
+					expect(
+						math.abs(bGawa - (ichi.z * muki + settei.Atsusa / 2 + monpi.ByoDeppari - ichi.haba / 2)) < EPS
+					).toBe(true)
+				end
 			end
 		end
-		expect(kidoKazu >= 1).toBe(true)
-		-- 帯は、プレイヤーの体（高さ約 5）より上
-		expect(settei.Kido.ObiTakasa - settei.Kido.ObiHaba / 2 > 6).toBe(true)
 	end
 )

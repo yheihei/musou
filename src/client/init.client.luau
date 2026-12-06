@@ -200,6 +200,8 @@ HanabiraController.start()
 -- 城の炎の形の光る部品を揺らす（#273）。ローカル変数を増やさないよう、その場で読む
 require(Controllers:WaitForChild("ShiroHonooController")).start()
 -- サーバーが置く置物（攻城兵器・櫓・罠の置物）を、部品の模型と働く動きで自分の画面に描く（#303 #304）。ローカル変数を増やさないよう、その場で読む
+-- 門の扉の開く動きと衝車の揺れ（#371）
+require(Controllers:WaitForChild("MonEgakuController")).start()
 require(Controllers:WaitForChild("OkimonoEgakuController")).start()
 ChushiController.start()
 MokuhyoGyoController.start()

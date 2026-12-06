@@ -14,6 +14,7 @@ local Heiki = require("./Heiki")
 local PartySize = require("./PartySize")
 local Heitansen = require("./Heitansen")
 local Hikei = require("./Hikei")
+local Mon = require("./Mon")
 local Stages = require("./Stages")
 
 export type Kyoten = {
@@ -161,6 +162,8 @@ export type MonIchi = {
 	kyotenB: string,
 	aki: boolean,
 	tojiTomeru: { Gun.Gun }?,
+	-- 見た目の種類（#371。Mon.MITAME）。省くと門扉（Config.luau の Mon 節の Monpi の Kitei）。門扉にしない門は "Ita"
+	mitame: string?,
 }
 export type ShikenMejirushi = {
 	-- 区画の大きさ（プレースの区画の範囲の目印と同じ値にする）
@@ -1483,7 +1486,8 @@ definitions.Iga4 = {
 				aki = false,
 				tojiTomeru = { "Mikatagun" },
 			},
-			-- 結界の門は 3 段の要石が 3 つ働くと開く。岩戸は 5 段が済んだ時に開く予定（段 4〜6 はまだ無いので、今は開かない）
+			-- 結界の門は 3 段の要石が 3 つ働くと開く。岩戸は 5 段が済んだ時に開く予定（段 4〜6 はまだ無いので、今は開かない）。
+			-- 結界の門は門扉にしない（#371。結界の板のまま）
 			{
 				id = "KekkaiMon",
 				x = 0,
@@ -1493,6 +1497,7 @@ definitions.Iga4 = {
 				kyotenB = "KekkaiUchi",
 				aki = false,
 				tojiTomeru = { "Mikatagun" },
+				mitame = "Ita",
 			},
 			{
 				id = "IwatoMon",
@@ -1746,6 +1751,9 @@ local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, 
 			if math.abs(ichi.z - mon.z) <= ichi.sizeZ / 2 then
 				table.insert(problems, `門 {mon.id} の壁が拠点 {id} の範囲に掛かる`)
 			end
+		end
+		if not Mon.MITAME[Mon.mitameOf(mon)] then
+			table.insert(problems, `門 {mon.id} の見た目の種類 {Mon.mitameOf(mon)} は無い`)
 		end
 		for _, gun in mon.tojiTomeru or {} do
 			if not table.find(Gun.list, gun) then
