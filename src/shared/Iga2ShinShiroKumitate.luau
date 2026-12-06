@@ -24,8 +24,9 @@
 --   面ごとに 1 つ付ける（#351）。mon.kamon（クラン）があれば、紋の表（Kamon.luau）の画像を貼る（替えない紋。画像の ID が
 --   空なら空の面）。無ければ空の面で組み、KyotenService が色と同じ見回りで、今の所属の軍の紋を貼る
 -- - lod を持つ部品のまとまりは、Model の LevelOfDetail を StreamingMesh にする（#374。遠くでは粗い形で見せる。Atomic のまま）
--- - hari を持つ部品には、貼る画像（Decal。名前は HARI、画像は Config の ShiroHari 節の ID、Color3 は hari.iro）を、面ごとに
---   1 つ付ける（#373。蜘蛛の巣）。ID が 0 の間は付けない（部品は置く）
+-- - hari を持つ部品には、並びの 1 枚ごとに、貼る画像（名前は HARI、画像は Config の ShiroHari 節の ID、Color3 は iro）を、面ごとに
+--   1 つ付ける（#373。蜘蛛の巣）。tile のある 1 枚は Texture（くり返し。床を覆う大きな板）、無い 1 枚は Decal。ID が 0 の間は
+--   付けない（部品は置く）
 local Config = require("./Config")
 local Kamon = require("./Kamon")
 local Mejirushi = require("./Mejirushi")
@@ -41,7 +42,7 @@ Iga2ShinShiroKumitate.HARI = "Hari"
 export type Api = ShiroHonoo.Api
 
 -- 組んだ物の数。buhin は Part、matomari は Model、akari は PointLight、honoo は炎、kemuri は煙、tooku は Persistent の Model、
--- iro は拠点の所属で塗り替える印を付けた Part、mon は紋の面（Decal）、hari は貼る画像（Decal）
+-- iro は拠点の所属で塗り替える印を付けた Part、mon は紋の面（Decal）、hari は貼る画像（Decal と Texture）
 export type Naiyo = {
 	buhin: number,
 	matomari: number,
@@ -160,17 +161,26 @@ function Iga2ShinShiroKumitate.kumu(
 				kamon.Parent = part
 			end
 		end
-		local hari = buhin.hari
-		local id = if hari then (Config.ShiroHari :: { [string]: number })[hari.gazo] or 0 else 0
-		if hari and id > 0 then
+		for _, hari in buhin.hari or {} do
+			local id = (Config.ShiroHari :: { [string]: number })[hari.gazo] or 0
+			if id <= 0 then
+				continue
+			end
+			local tile = hari.tile
 			for _, men in hari.men do
 				naiyo.hari += 1
-				local decal = api.Instance.new("Decal")
-				decal.Name = Iga2ShinShiroKumitate.HARI
-				decal.Face = (api.Enum.NormalId :: any)[men]
-				decal.Texture = `rbxassetid://{id}`
-				decal.Color3 = rgb(api, hari.iro)
-				decal.Parent = part
+				local gazo = api.Instance.new(if tile then "Texture" else "Decal")
+				gazo.Name = Iga2ShinShiroKumitate.HARI
+				gazo.Face = (api.Enum.NormalId :: any)[men]
+				gazo.Texture = `rbxassetid://{id}`
+				gazo.Color3 = rgb(api, hari.iro)
+				if tile then
+					gazo.StudsPerTileU = tile[1]
+					gazo.StudsPerTileV = tile[2]
+					gazo.OffsetStudsU = tile[3] or 0
+					gazo.OffsetStudsV = tile[4] or 0
+				end
+				gazo.Parent = part
 			end
 		end
 		part.Parent = group

@@ -483,7 +483,7 @@ test(
 				sy = 6,
 				sz = 0.05,
 				transparency = 1,
-				hari = { men = { "Front", "Back" }, gazo = "Kumonosu", iro = { 236, 242, 255 } },
+				hari = { { men = { "Front", "Back" }, gazo = "Kumonosu", iro = { 236, 242, 255 } } },
 			}),
 			buhin("KumonosuA", "Tare", { material = "Neon", sx = 0.08, sy = 4, sz = 0.08 }),
 		}
@@ -524,5 +524,50 @@ test(
 		expect(sasari.LevelOfDetail).toBe(roblox.Enum.ModelLevelOfDetail.StreamingMesh)
 		expect(sasari.ModelStreamingMode).toBe(roblox.Enum.ModelStreamingMode.Atomic)
 		expect(dogu.LevelOfDetail).toBe(roblox.Enum.ModelLevelOfDetail.Automatic)
+	end
+)
+
+test(
+	"hari の 1 枚に tile があれば、くり返す Texture（StudsPerTile・OffsetStuds）で貼り、並びの順に重ねる。Texture も貼る画像に数え、部品には数えない。#373",
+	function()
+		local hari = Config.ShiroHari :: { [string]: number }
+		local moto = { hari.Kumonosu, hari.KumonosuMidare }
+		hari.Kumonosu, hari.KumonosuMidare = 11, 22
+		local haru: { Iga2ShinShiro.Buhin } = {
+			buhin("KumonosuA", "SuYuka", {
+				sx = 100,
+				sy = 0.1,
+				sz = 100,
+				transparency = 1,
+				hari = {
+					{ men = { "Top" }, gazo = "KumonosuMidare", iro = { 236, 242, 255 }, tile = { 20, 20, 0, 0 } },
+					{ men = { "Top" }, gazo = "Kumonosu", iro = { 236, 242, 255 }, tile = { 46, 40, 13, 29 } },
+				},
+			}),
+		}
+		local folder, naiyo = Iga2ShinShiroKumitate.kumu(api, Iga2ShinShiro, haru, 0, 0, 0)
+		hari.Kumonosu, hari.KumonosuMidare = moto[1], moto[2]
+		expect({ naiyo.buhin, naiyo.hari }).toEqual({ 1, 2 })
+		local ita = (folder:FindFirstChild("KumonosuA") :: any):FindFirstChild("SuYuka")
+		local deta = {}
+		for _, child in ita:GetChildren() do
+			expect(child.ClassName).toBe("Texture")
+			expect(child.Name).toBe(Iga2ShinShiroKumitate.HARI)
+			expect(child.Face).toBe(roblox.Enum.NormalId.Top)
+			table.insert(
+				deta,
+				{
+					child.Texture,
+					child.StudsPerTileU,
+					child.StudsPerTileV,
+					child.OffsetStudsU,
+					child.OffsetStudsV,
+				} :: { any }
+			)
+		end
+		expect(deta).toEqual({
+			{ "rbxassetid://22", 20, 20, 0, 0 },
+			{ "rbxassetid://11", 46, 40, 13, 29 },
+		} :: { any })
 	end
 )

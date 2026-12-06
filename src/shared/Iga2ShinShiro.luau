@@ -150,13 +150,15 @@ export type MonMen = {
 	kamon: string?,
 }
 
--- 貼る画像（#373。蜘蛛の巣など）。組む側が、部品の子に名前が HARI の Decal を面ごとに作る。gazo は Config の ShiroHari 節の
--- 名前で、その ID が 0 の間は作らない（部品の板は置く）。iro は Decal の Color3（RGB）
+-- 貼る画像の 1 枚（#373。蜘蛛の巣など）。組む側が、部品の子に名前が HARI の Decal（tile があれば Texture）を面ごとに作る。
+-- gazo は Config の ShiroHari 節の名前で、その ID が 0 の間は作らない（部品の板は置く）。iro は Color3（RGB）。
+-- tile は Texture のくり返し { StudsPerTileU, StudsPerTileV, OffsetStudsU, OffsetStudsV }（省くと Decal で面いっぱいに 1 枚）
 export type Hari = {
 	-- 貼る面（NormalId の名前）
 	men: { string },
 	gazo: string,
 	iro: { number },
+	tile: { number }?,
 }
 
 -- 部品。位置は区画の中心からの x（東が +）・z（南が +）と、床の上の面からの高さ y（部品の中心）。
@@ -190,8 +192,8 @@ export type Buhin = {
 	kyotenIro: string?,
 	-- 紋の面（#351。省くと無し）
 	mon: MonMen?,
-	-- 貼る画像（#373。省くと無し）
-	hari: Hari?,
+	-- 貼る画像（#373。重ねる順に並べる。省くと無し）
+	hari: { Hari }?,
 	-- 遠くでは粗い形で見せるまとまりか（#374。組む側が、まとまりの Model の LevelOfDetail を StreamingMesh にする）
 	lod: boolean?,
 }
@@ -336,7 +338,7 @@ type Opt = {
 	tooku: boolean?,
 	kyotenIro: string?,
 	mon: MonMen?,
-	hari: Hari?,
+	hari: { Hari }?,
 }
 
 type Ten = { x: number, z: number }

@@ -74,7 +74,7 @@ test(
 )
 
 test(
-	"部品の数は予算の内（拠点ごとに等分）。予算を減らすと、平たい網・角の巣と渡し糸・面の巣・垂れ糸の順に置いて、予算で止める",
+	"部品の数は予算の内（拠点ごとに等分）。予算を減らすと、床の巣・角の巣と渡し糸・面の巣・垂れ糸の順に置いて、予算で止める",
 	function()
 		local moto = Iga3Shiro.WANA_KAZARI_YOSAN
 		local function kazuOf(yosan: number): ({ [string]: number }, number)
@@ -94,8 +94,8 @@ test(
 		end
 		local kazu, zenbu = kazuOf(30)
 		expect(zenbu <= 30).toBe(true)
-		-- 拠点ごとに 10: 平たい網 3・角の巣 2・渡し糸 2 本（4）・面の巣 1。垂れ糸は無い
-		expect(kazu).toEqual({ SuHira = 9, SuKado = 6, Watashi = 12, SuMen = 3 })
+		-- 拠点ごとに 10: 床の巣 1・角の巣 2・渡し糸 2 本（4）・面の巣 3。垂れ糸は無い
+		expect(kazu).toEqual({ SuYuka = 3, SuKado = 6, Watashi = 12, SuMen = 9 })
 		local _, nashi = kazuOf(0)
 		expect(nashi).toBe(0)
 		local _, iga3 = kazuOf(moto)

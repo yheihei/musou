@@ -185,12 +185,13 @@ test(
 	"同じ構成からは同じ部品が組め、数は上限の内。まとまりの中で名前が重ならず、床に埋まらず、区画の中に収まる",
 	function()
 		expect(Iga3Shiro.buhinOf(kosei)).toEqual(list)
-		expect(Iga3Shiro.VERSION).toBe("2026-12-06.4")
+		expect(Iga3Shiro.VERSION).toBe("2026-12-06.5")
 		-- 拠点の陣の飾り 212 を足した（#351。前は 1372）。陣・道・曲輪・本丸の小物 1992 を足した（#347。前は 1584。
 		-- 内訳は Iga3Komono.spec.luau）
 		-- 罠の地域にかかる拠点の飾り 87 を足した（#373。前は 3576。下の「罠の地域にかかる拠点の飾り」）。戦場に刺さった矢・刀・槍
 		-- 292 を足した（#374。下の「戦場に刺さった矢・刀・槍」）
-		expect(#list).toBe(3955)
+		-- 罠の地域の飾りを、床を覆う巣と柵の巣の増しで 123 にした（2026-12-06.5。前は 87 で 3955）
+		expect(#list).toBe(3991)
 		expect(#list <= Iga3Shiro.BUHIN_MAX).toBe(true)
 		-- 上限は #347 の本文の 4000（前は 2000）
 		expect(Iga3Shiro.BUHIN_MAX).toBe(4000)
@@ -211,7 +212,9 @@ test(
 				-- 地面の色と道の板と堀の水は、上の面を床から 0.19 までにして残りを床の下へ沈める（伊賀2 の表と同じ作り。
 				-- 道の帯は重なりがちらつかないよう 1 本ごとに 0.004 ずつ上げるので、25 本目が 0.18。奥曲輪の道を足す前は
 				-- 18 本で 0.152 だった。#340）
-				expect(ue(buhin) > 0 and ue(buhin) <= 0.19).toBe(true)
+				-- 罠の地域の床の巣（#373）だけは、道の帯と曲輪の地面よりはっきり上の 0.3（ちらつかない）
+				local jogen = if shuruiOf(buhin) == "Kumonosu" then WanaKazari.KUMONOSU.YUKA_UE else 0.19
+				expect(ue(buhin) > 0 and ue(buhin) <= jogen).toBe(true)
 			elseif shita(buhin) < (if buhin.pitch or buhin.roll then -0.6 else -0.001) then
 				error(`{key} が床に埋まっている（{shita(buhin)}）`)
 			end
@@ -262,7 +265,7 @@ test(
 			Kiguchi = 66,
 			Kazari = 60,
 			-- 罠の地域にかかる拠点の飾り（#373。WanaKazari.luau）
-			Kumonosu = 87,
+			Kumonosu = 123,
 			-- 戦場に刺さった矢・刀・槍（#374。Sasarimono.luau）
 			Sasari = 292,
 		})
@@ -2210,7 +2213,7 @@ test(
 			Tsuchi = 26,
 			Jari = 1,
 		})
-		expect(nashi).toBe(3955 - 849)
+		expect(nashi).toBe(3991 - 849)
 		-- 表の行はどれも模様の表にあり、元の材質が行の材質と同じ
 		for _, item in Iga3Shiro.MOYO do
 			local moyo = Moyo.get(item.moyo) :: Moyo.Moyo
@@ -2245,7 +2248,7 @@ test(
 )
 
 test(
-	"罠の地域にかかる拠点の飾り（#373）: 窮地の行の見た目（糸）から、奥曲輪の 3 拠点に蜘蛛の巣と糸。部品は予算 90 の内。平たい網は範囲の中、ほかは柵の内の面から 4 以内（範囲の縁から内へ 2 まで）の通れる範囲の中で、道の帯・足場・通路・門の口にかけず、ほかの城の部品と体が重ならない",
+	"罠の地域にかかる拠点の飾り（#373）: 窮地の行の見た目（糸）から、奥曲輪の 3 拠点に蜘蛛の巣と糸。部品は予算 126 の内。床の巣は範囲と柵の帯・柵の外のすぐ（範囲から 10）を覆う大きな板 1 枚（くり返しの画像を重ねる）、ほかは柵の内の面から 4 以内（範囲の縁から内へ 2 まで）の通れる範囲の中で、道の帯・足場・通路・門の口にかけず、ほかの城の部品と体が重ならない",
 	function()
 		-- 飾る拠点は、窮地の行の罠の地域から決まる（行の見た目が糸の 3 行。伏兵・狐火の行は飾らない）
 		local mato = WanaKazari.kyotenOf(Dankai.kyuchiOf(STAGE), kosei.kyoten, kyotenIds)
@@ -2254,7 +2257,8 @@ test(
 			{ kyoten = "OkuNaka", shu = "Kumonosu" },
 			{ kyoten = "OkuNishi", shu = "Kumonosu" },
 		})
-		expect(Iga3Shiro.WANA_KAZARI_YOSAN).toBe(90)
+		expect(Iga3Shiro.WANA_KAZARI_YOSAN).toBe(126)
+		expect(#list <= Iga3Shiro.BUHIN_MAX).toBe(true)
 		local oen = (Config.Kata :: any).Kojin.KariOen.OenIto.Enshutsu
 		local kazari: { Iga3Shiro.Buhin } = {}
 		local hoka: { Iga3Shiro.Buhin } = {}
@@ -2266,7 +2270,7 @@ test(
 			end
 		end
 		expect(#kazari <= Iga3Shiro.WANA_KAZARI_YOSAN).toBe(true)
-		expect(#kazari).toBe(87)
+		expect(#kazari).toBe(123)
 		-- 小物（#347）の後ろに、ひと続きで並ぶ
 		local hajime = table.find(list, kazari[1]) :: number
 		expect(hajime > 1584 and shuruiOf(list[hajime - 1]) ~= "Kumonosu").toBe(true)
@@ -2296,8 +2300,13 @@ test(
 			if hari then
 				-- 巣は透明な板 1 枚に、Config の ShiroHari 節の画像。色はおえんの糸
 				expect(buhin.transparency).toBe(1)
-				expect((Config.ShiroHari :: any)[hari.gazo] ~= nil).toBe(true)
-				expect(hari.iro).toEqual(oen.Iro)
+				expect(#hari >= 1).toBe(true)
+				for _, item in hari do
+					expect((Config.ShiroHari :: any)[item.gazo] ~= nil).toBe(true)
+					expect(item.iro).toEqual(oen.Iro)
+					-- くり返す（Texture）のは床の巣だけ
+					expect(item.tile ~= nil).toBe(shu == "SuYuka")
+				end
 				expect(math.min(buhin.sx, buhin.sy, buhin.sz)).toBe(0.1)
 			else
 				-- 糸はおえんの糸と同じ色の Neon
@@ -2305,12 +2314,29 @@ test(
 				expect(buhin.color).toEqual(oen.Iro)
 			end
 			if hiratai(buhin) then
-				-- 平たい網は範囲の中（上の面に画像）
-				expect(shu).toBe("SuHira")
-				expect(kasanaru(buhin, -math.huge, kyoten.x - kyoten.sizeX / 2, -math.huge, math.huge)).toBe(false)
-				expect(kasanaru(buhin, kyoten.x + kyoten.sizeX / 2, math.huge, -math.huge, math.huge)).toBe(false)
-				expect(kasanaru(buhin, -math.huge, math.huge, -math.huge, kyoten.z - kyoten.sizeZ / 2)).toBe(false)
-				expect(kasanaru(buhin, -math.huge, math.huge, kyoten.z + kyoten.sizeZ / 2, math.huge)).toBe(false)
+				-- 床の巣は、範囲から YUKA_HAMIDASHI（10。柵の内の帯 2・柵の厚み 4・外のすぐ 4）までを覆う板 1 枚。上の面は道の帯の
+				-- いちばん上（0.18）より 0.1 以上上
+				local m = WanaKazari.KUMONOSU.YUKA_HAMIDASHI
+				expect(m).toBe(10)
+				expect(shu).toBe("SuYuka")
+				expect({ buhin.x, buhin.z, buhin.sx, buhin.sz }).toEqual({
+					kyoten.x,
+					kyoten.z,
+					kyoten.sizeX + 2 * m,
+					kyoten.sizeZ + 2 * m,
+				})
+				expect(ue(buhin) - 0.18 >= 0.1).toBe(true)
+				for _, michiBuhin in list do
+					if michiBuhin.group == "Michi" or michiBuhin.group == "Jimen" then
+						expect(ue(michiBuhin) <= ue(buhin) - 0.1).toBe(true)
+					end
+				end
+				local hariKazu = 0
+				for _, item in buhin.hari :: { any } do
+					hariKazu += #item.men
+					expect(item.men).toEqual({ "Top" })
+				end
+				expect(hariKazu).toBe(3)
 				continue
 			end
 			local hx, hz = kyoten.sizeX / 2 - 2, kyoten.sizeZ / 2 - 2
@@ -2348,8 +2374,8 @@ test(
 				end
 			end
 		end
-		-- 拠点ごとに、平たい網 3・角の巣・面の巣 8・渡し糸・垂れ糸（予算 30 の残り）
-		local hitotsu = { SuHira = 3, SuKado = 2, SuMen = 8, Watashi = 4, Tare = 12 }
+		-- 拠点ごとに、床の巣 1・角の巣・面の巣 14・渡し糸・垂れ糸（予算 42 の残り）
+		local hitotsu = { SuYuka = 1, SuKado = 2, SuMen = 14, Watashi = 4, Tare = 20 }
 		expect(uchiwake).toEqual({ OkuHigashi = hitotsu, OkuNaka = hitotsu, OkuNishi = hitotsu })
 	end
 )

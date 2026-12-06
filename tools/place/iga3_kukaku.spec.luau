@@ -166,9 +166,10 @@ test(
 		-- 貼る画像（#373）は、Config の ShiroHari 節の ID が 0 より大きい画像の面の数（ID を書く前は 0）
 		local hari = 0
 		for _, buhin in list do
-			local item = buhin.hari
-			if item and ((Config.ShiroHari :: { [string]: number })[item.gazo] or 0) > 0 then
-				hari += #item.men
+			for _, item in buhin.hari or {} do
+				if ((Config.ShiroHari :: { [string]: number })[item.gazo] or 0) > 0 then
+					hari += #item.men
+				end
 			end
 		end
 		expect(#lines).toBe(4)
@@ -181,7 +182,8 @@ test(
 		-- 罠の地域にかかる拠点の飾り 87（まとまり 3）を足した（#373。前は 3576・まとまり 269）。貼る画像は Config の ShiroHari 節の
 		-- ID が 0 の間は 0
 		-- 戦場に刺さった矢・刀・槍 292（まとまり 63）を足した（#374）
-		expect(#list).toBe(3955)
+		-- 罠の地域の飾りを床を覆う巣と柵の巣の増しで 123 にした（2026-12-06.5。前は 87 で 3955）
+		expect(#list).toBe(3991)
 		-- 遠景（#350）の 1 行: 数・版・Model の名前・読み込み方・置く範囲・ほかの区画との間（遠景を包む箱から測る）
 		expect(lines[3]).toBe(
 			"遠景 48（版 2026-12-06.2、Model Enkei、読み込み Persistent、区画の中心から x -583〜583・z -259〜285、いちばん近い Iga2Shin まで 2215）"
@@ -360,12 +362,21 @@ test(
 					table.insert(if child.Name == Iga2ShinShiroKumitate.HARI then hari else kamon, child)
 				end
 			end
-			-- 貼る画像（#373）は欄 hari の面の数だけ（画像の ID が 0 なら無い）
-			local hariId = if buhin.hari then (Config.ShiroHari :: { [string]: number })[buhin.hari.gazo] or 0 else 0
-			expect(#hari).toBe(if buhin.hari and hariId > 0 then #buhin.hari.men else 0)
-			for _, child in hari do
-				expect(child.Texture).toBe(`rbxassetid://{hariId}`)
+			-- 貼る画像（#373）は欄 hari の 1 枚ごとに面の数だけ（画像の ID が 0 の 1 枚は無い）。くり返す 1 枚は Texture
+			local mitai: { { any } } = {}
+			for _, item in buhin.hari or {} do
+				local hariId = (Config.ShiroHari :: { [string]: number })[item.gazo] or 0
+				if hariId > 0 then
+					for _ in item.men do
+						table.insert(mitai, { `rbxassetid://{hariId}`, if item.tile then "Texture" else "Decal" })
+					end
+				end
 			end
+			local deta: { { any } } = {}
+			for _, child in hari do
+				table.insert(deta, { child.Texture, child.ClassName })
+			end
+			expect(deta).toEqual(mitai)
 			expect(#kamon).toBe(if mon then #mon.men else 0)
 			if mon then
 				for index, child in kamon do

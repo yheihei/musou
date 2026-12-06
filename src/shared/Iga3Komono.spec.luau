@@ -227,8 +227,8 @@ test(
 	function()
 		expect(Iga3Shiro.BUHIN_MAX).toBe(4000)
 		expect(#list <= Iga3Shiro.BUHIN_MAX).toBe(true)
-		-- 小物の後ろに、罠の地域にかかる拠点の飾り 87（#373）と戦場に刺さった矢・刀・槍 292（#374）
-		expect(#list).toBe(3576 + 87 + 292)
+		-- 小物の後ろに、罠の地域にかかる拠点の飾り 123（#373）と戦場に刺さった矢・刀・槍 292（#374）
+		expect(#list).toBe(3576 + 123 + 292)
 		expect(#komono).toBe(3576 - MAE)
 		local kazu: { [string]: number } = {}
 		for _, buhin in komono do

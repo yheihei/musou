@@ -8,7 +8,8 @@
 -- 出撃の時から置いてあり、罠が済んでも（おえんを倒しても）残る。どれも見た目だけで、炎・明かりを足さない
 --
 -- 蜘蛛の巣（Kumonosu。糸の罠）。部品の数は呼ぶ側の予算の内（拠点ごとに等分）
--- - 平たい網: 拠点の範囲の中の地面に、透明な板 1 枚。上の面に乱れた巣の画像（平たい物なので戦う広さを削らない）
+-- - 床の巣: 拠点の範囲と柵の内の帯・柵の外のすぐの地面を覆う、大きな透明な板 1 枚。上の面に乱れた巣と円網の画像を
+--   くり返して重ねる（Texture。平たい物なので戦う広さを削らない）
 -- - 角の巣: 柵の角に斜めに張った透明な板 1 枚。表と裏に乱れた巣の画像
 -- - 面の巣: 柵の内の面に沿う透明な板 1 枚（陣幕の上の端より上、柵の切り立った面の上の端より下）。表と裏に円網の画像。
 --   陣幕の両端の上（陣幕の上の隅）を先に、残りは柵に沿って間隔を空けて
@@ -46,10 +47,18 @@ WanaKazari.ITO_FUTOSA = 0.1
 
 -- 蜘蛛の巣の寸法（スタッド）。柵の切り立った面の上の端は 17（Config の MichiShoheki 節の Takasa）、陣幕の上の端は 10.5
 WanaKazari.KUMONOSU = {
-	-- 平たい網の数・一辺・板の真ん中の高さ（上の面が 0.19。地面の色・道の板・堀の水と同じ上限で、道の帯（いちばん上 0.18）より上）
-	HIRA = 3,
-	HIRA_OKISA = 16,
-	HIRA_Y = 0.14,
+	-- 床の巣（本人 2026-12-06「床につけるイメージでもっとべたべたにしよか」）。板が拠点の範囲からはみ出す長さ（柵の内の面は 2、
+	-- 柵の外の面は 6）と、板の上の面の高さ（道の帯のいちばん上 0.18・曲輪の地面 0.05 より 0.12 上。足は 0 に立つので、巣は
+	-- 足首の下に見える）
+	YUKA_HAMIDASHI = 10,
+	YUKA_UE = 0.3,
+	-- 床の巣に重ねる画像（下から順）。tile は 1 枚の一辺（スタッド）、zure はずらす長さ（U, V）。乱れた巣を大きさとずれを替えて
+	-- 2 枚重ね、円網を所々に
+	YUKA_KASANE = {
+		{ gazo = "KumonosuMidare", tile = 20, zure = { 0, 0 } },
+		{ gazo = "KumonosuMidare", tile = 31, zure = { 7, 13 } },
+		{ gazo = "Kumonosu", tile = 46, zure = { 13, 29 } },
+	},
 	-- 角の巣・渡し糸が角から柵に沿って届く長さ（KADO 以内が柵の内の面からの帯）。角の巣の下の端の高さと高さ
 	KADO = 3.8,
 	KADO_SHITA = 9.6,
@@ -58,8 +67,8 @@ WanaKazari.KUMONOSU = {
 	MEN = 6,
 	MEN_SHITA = 10.8,
 	MEN_OKU = 0.12,
-	MEN_KANKAKU = 14,
-	MEN_MAX = 8,
+	MEN_KANKAKU = 10,
+	MEN_MAX = 14,
 	-- 渡し糸の高さ（両端）とたわみ、拠点ごとの数の上限
 	WATASHI_Y = 16.9,
 	WATASHI_TARUMI = 1.4,
@@ -226,8 +235,8 @@ local function kumonosu(
 			local buhin = k.list[index]
 			local x0, x1, z0, z1, y0, y1 = ShiroJama.hakoOf(buhin)
 			if y1 <= Iga2ShinShiro.HIRATAI then
-				-- 平たい網は拠点の範囲の中
-				local hx, hz = kyoten.sizeX / 2, kyoten.sizeZ / 2
+				-- 床の巣は、拠点の範囲から YUKA_HAMIDASHI まで
+				local hx, hz = kyoten.sizeX / 2 + K.YUKA_HAMIDASHI, kyoten.sizeZ / 2 + K.YUKA_HAMIDASHI
 				if x0 < kyoten.x - hx or x1 > kyoten.x + hx or z0 < kyoten.z - hz or z1 > kyoten.z + hz then
 					return false
 				end
@@ -270,43 +279,30 @@ local function kumonosu(
 		kazu[shu] = (kazu[shu] or 0) + n
 		return true
 	end
-	local function hari(gazo: string, men: { string }): Iga2ShinShiro.Hari
-		return { men = men, gazo = gazo, iro = WanaKazari.ITO_IRO }
+	local function hari(gazo: string, men: { string }): { Iga2ShinShiro.Hari }
+		return { { men = men, gazo = gazo, iro = WanaKazari.ITO_IRO } }
 	end
 
-	-- 平たい網（範囲の中の 4 か所のうち、置ける順に HIRA まで）
-	local hiraKazu = 0
-	for _, ten in { { -1, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 } } do
-		if hiraKazu >= K.HIRA then
-			break
+	-- 床の巣（拠点の範囲と柵の内の帯・柵の下と外のすぐの地面を、大きな透明な板 1 枚で覆う。上の面に巣の画像をくり返して
+	-- 重ねる。Texture は部品に数えない）
+	local yukaHaba = kyoten.sizeX + 2 * K.YUKA_HAMIDASHI
+	local yukaOku = kyoten.sizeZ + 2 * K.YUKA_HAMIDASHI
+	oku("Yuka", function()
+		local kasane: { Iga2ShinShiro.Hari } = {}
+		for _, item in K.YUKA_KASANE do
+			table.insert(kasane, {
+				men = MEN_UE,
+				gazo = item.gazo,
+				iro = WanaKazari.ITO_IRO,
+				tile = { item.tile, item.tile, item.zure[1], item.zure[2] },
+			})
 		end
-		local x = kyoten.x + ten[1] * (kyoten.sizeX / 2 - K.HIRA_OKISA / 2 - 4)
-		local z = kyoten.z + ten[2] * (kyoten.sizeZ / 2 - K.HIRA_OKISA / 2 - 4)
-		local yaw = 20 * ten[1] * ten[2]
-		if
-			oku("Hira", function()
-				local w = D.wakuOf(k, group, x, z, yaw)
-				D.hako(
-					w,
-					"SuHira",
-					0,
-					K.HIRA_Y - ITA_ATSUSA / 2,
-					0,
-					K.HIRA_OKISA,
-					ITA_ATSUSA,
-					K.HIRA_OKISA,
-					ITA_IRO,
-					"SmoothPlastic",
-					{
-						transparency = 1,
-						hari = hari("KumonosuMidare", MEN_UE),
-					}
-				)
-			end)
-		then
-			hiraKazu += 1
-		end
-	end
+		local w = D.wakuOf(k, group, kyoten.x, kyoten.z, 0)
+		D.hako(w, "SuYuka", 0, K.YUKA_UE - ITA_ATSUSA, 0, yukaHaba, ITA_ATSUSA, yukaOku, ITA_IRO, "SmoothPlastic", {
+			transparency = 1,
+			hari = kasane,
+		})
+	end)
 
 	local sakuList = sakuListOf(k, id)
 	-- 角の巣と渡し糸（出っ張った角。区間の始まりの側）
