@@ -19,6 +19,7 @@
 -- - 戦闘の出撃メンバーの間（GekihaHyoji.isActive）だけ出す。外れたら全部消す（決着・イベントシーン・リザルト）
 -- - 自分の画面だけの部品で、当たり判定・接触・空間クエリの対象にせず、影も落とさない。Highlight は使わない（同時 31 個の
 --   上限を別の機能が配分している）。対象ごとに部品を 1 組作って使い回し、対象から外れたら消す
+-- - 柱と円を作る・置く・濃さを当てる・消すのは共通の部品 HikariHashira（ロビーの出陣の庭の柱も同じ部品で描く。#368）
 -- - 対象の一覧と、個体の出ていない将の位置は Kankaku 秒おきに調べ直す。透明度と個体の位置は毎フレーム当てる
 -- - 確認用に、Players.LocalPlayer の Attribute の MokuhyoHikariTaisho に、今光らせている対象の ID（ID の順。「,」でつなぐ。
 --   無ければ空）を、MokuhyoHikariKyoten に、対象の将がとどまっているので光らせている拠点の ID（同じ書き方。対象の拠点は
@@ -31,6 +32,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
+local HikariHashira = require(script.Parent.Parent.HikariHashira)
 local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
 
 local MokuhyoHikariController = {}
@@ -43,14 +45,6 @@ local JONIN_FOLDER = "Jonin"
 local BUTAI_FOLDER = "Butai"
 local KOTAI_FOLDER = "JoninKotai"
 local TEKI_FOLDER = "Enemies"
--- ミニマップの丸い強調の輪（MinimapController の MOKUHYO_MARU_COLOR）と同じ明るい金
-local IRO = Color3.fromRGB(255, 226, 120)
--- 透明度を書き直す刻み（これより小さい変化では書かない）
-local TOUMEI_KIZAMI = 0.01
--- 柱の太さを書き直す刻み（スタッド。これより小さい変化では書かない）
-local FUTOSA_KIZAMI = 0.25
--- 柱の高さを書き直す刻み（スタッド。これより小さい変化では書かない）
-local TAKASA_KIZAMI = 2
 -- 地面を探す光線の始まりの高さと長さ（MinimapController の注目の印と同じ）
 local RAY_TAKASA = 400
 local RAY_NAGASA = 800
@@ -58,28 +52,14 @@ local RAY_NAGASA = 800
 type Hikari = {
 	id: string,
 	shurui: "Kyoten" | "Sho",
-	-- 柱の下の端に置く見えない部品（柱の両端の Attachment と Beam を持つ）
-	moto: Part,
-	hashira: Beam,
-	-- 柱の上の端（遠いほど高くする）
-	ue: Attachment,
+	-- 光の柱（HikariHashira）
+	hashira: HikariHashira.Hashira,
 	-- 拠点の地面の円
-	en: Part?,
+	en: HikariHashira.Yuka?,
 	-- 柱の下の端の位置。今は出さない（将が戦場にいない・位置が読めない）なら nil
 	ichi: Vector3?,
 	-- 将の個体の、位置を読む部品（出ていなければ nil）
 	kotai: BasePart?,
-	-- 最後に当てた柱と円の透明度（同じなら書き直さない）
-	hashiraToumei: number,
-	enToumei: number,
-	-- 作った時刻（円の明滅を数える）
-	hajime: number,
-	-- 柱の元の太さと、今当てている太さ（遠いほど太くする。Mokuhyo.hikariFutosaOf）
-	futosa: number,
-	futosaIma: number,
-	-- 柱の元の高さと、今当てている高さ（遠くだけ高くする。Mokuhyo.hikariTakasaOf）
-	takasa: number,
-	takasaIma: number,
 }
 
 local player = Players.LocalPlayer
@@ -94,18 +74,6 @@ local shoKyoten = Mokuhyo.hikariShoKyotenNew()
 local tsugi = 0
 local ray = RaycastParams.new()
 ray.FilterType = Enum.RaycastFilterType.Exclude
-
-local function buhin(name: string): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanTouch = false
-	part.CanQuery = false
-	part.CastShadow = false
-	part.Massless = true
-	return part
-end
 
 local function configOf(folderName: string, id: string): Instance?
 	local folder = ReplicatedStorage:FindFirstChild(folderName)
@@ -124,66 +92,22 @@ local function tsukuru(id: string): Hikari?
 	end
 	local takasa = if shurui == "Kyoten" then params.Takasa else params.ShoTakasa
 	local futosa = if shurui == "Kyoten" then params.Futosa else params.ShoFutosa
-	local moto = buhin(`Hashira_{id}`)
-	moto.Transparency = 1
-	moto.Size = Vector3.new(0.2, 0.2, 0.2)
-	local shita = Instance.new("Attachment")
-	shita.Name = "Shita"
-	shita.Parent = moto
-	local ue = Instance.new("Attachment")
-	ue.Name = "Ue"
-	ue.Position = Vector3.new(0, takasa, 0)
-	ue.Parent = moto
-	local hashira = Instance.new("Beam")
-	hashira.Name = "Hikari"
-	hashira.Attachment0 = shita
-	hashira.Attachment1 = ue
-	hashira.FaceCamera = true
-	hashira.Segments = 1
-	hashira.Width0 = futosa
-	hashira.Width1 = futosa
-	hashira.Color = ColorSequence.new(IRO)
-	hashira.Transparency = NumberSequence.new(params.Toumei, params.ToumeiUe)
-	hashira.LightEmission = params.Hakko
-	hashira.LightInfluence = 0
-	hashira.Enabled = false
-	hashira.Parent = moto
-	local en: Part? = nil
-	if shurui == "Kyoten" then
-		local maru = buhin(`En_{id}`)
-		maru.Shape = Enum.PartType.Cylinder
-		maru.Material = Enum.Material.Neon
-		maru.Color = IRO
-		maru.Size = Vector3.new(params.EnAtsumi, params.EnHankei * 2, params.EnHankei * 2)
-		maru.Transparency = 1
-		maru.Parent = container
-		en = maru
-	end
-	moto.Parent = container
+	local en = if shurui == "Kyoten" then HikariHashira.en(container, `En_{id}`) else nil
 	return {
 		id = id,
 		shurui = shurui,
-		moto = moto,
-		hashira = hashira,
-		ue = ue,
+		hashira = HikariHashira.hashira(container, `Hashira_{id}`, takasa, futosa),
 		en = en,
 		ichi = nil,
 		kotai = nil,
-		hashiraToumei = -1,
-		enToumei = -1,
-		hajime = os.clock(),
-		futosa = futosa,
-		futosaIma = futosa,
-		takasa = takasa,
-		takasaIma = takasa,
 	}
 end
 
 local function kesu(hikari: Hikari)
 	hikariOf[hikari.id] = nil
-	hikari.moto:Destroy()
+	HikariHashira.kesu(hikari.hashira)
 	if hikari.en then
-		hikari.en:Destroy()
+		HikariHashira.kesuYuka(hikari.en)
 	end
 end
 
@@ -330,9 +254,8 @@ local function shiraberu()
 			local en = hikari.en
 			local ichi = hikari.ichi
 			if en and ichi then
-				-- 円柱の軸（部品の X）を上へ向けて、地面のすぐ上に寝かせる
-				en.CFrame = CFrame.new(ichi + Vector3.new(0, params.EnUki + params.EnAtsumi / 2, 0))
-					* CFrame.Angles(0, 0, math.rad(90))
+				-- 円柱の軸を上へ向けて、地面のすぐ上に寝かせる
+				HikariHashira.okuYuka(en, ichi)
 			end
 		else
 			hikari.ichi, hikari.kotai = shoIchiOf(id)
@@ -353,29 +276,13 @@ local function shiraberu()
 	end
 end
 
--- 位置 ichi の光の軸から、カメラと自分の体のうち近いほうまでの水平の距離
-local function kyoriOf(ichi: Vector3, camera: Vector3?, karada: Vector3?): number
-	local kyori = math.huge
-	if camera then
-		kyori = math.min(kyori, Vector2.new(camera.X - ichi.X, camera.Z - ichi.Z).Magnitude)
-	end
-	if karada then
-		kyori = math.min(kyori, Vector2.new(karada.X - ichi.X, karada.Z - ichi.Z).Magnitude)
-	end
-	return kyori
-end
-
 -- 出している光の位置と透明度を当てる（毎フレーム。部品は作らない）
 local function ateru()
 	if next(hikariOf) == nil then
 		return
 	end
 	local now = os.clock()
-	local currentCamera = workspace.CurrentCamera
-	local camera = if currentCamera then currentCamera.CFrame.Position else nil
-	local character = player.Character
-	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	local karada = if root and root:IsA("BasePart") then root.Position else nil
+	local camera, karada = HikariHashira.shiten()
 	for _, hikari in hikariOf do
 		local ichi = hikari.ichi
 		local kotai = hikari.kotai
@@ -385,43 +292,16 @@ local function ateru()
 		end
 		local en = hikari.en
 		if not ichi then
-			hikari.hashira.Enabled = false
-			hikari.hashiraToumei = -1
-			if en and hikari.enToumei ~= 1 then
-				hikari.enToumei = 1
-				en.Transparency = 1
+			HikariHashira.kakusu(hikari.hashira)
+			if en then
+				HikariHashira.kakusuYuka(en)
 			end
 			continue
 		end
-		hikari.moto.Position = ichi
-		local kyori = kyoriOf(ichi, camera, karada)
-		local toumei = Mokuhyo.hikariToumeiOf(params.Toumei, kyori)
-		if math.abs(toumei - hikari.hashiraToumei) >= TOUMEI_KIZAMI then
-			hikari.hashiraToumei = toumei
-			hikari.hashira.Transparency = NumberSequence.new(toumei, math.max(toumei, params.ToumeiUe))
-		end
-		-- 遠くの柱は画面の上で細くなって見えなくなるので、カメラからの距離に合わせて太くする（2026-11-28 の Studio で、
-		-- 440 スタッド先の将の柱が 3 ピクセルに満たず見えなかった）
-		local cameraKyori = if camera then Vector2.new(camera.X - ichi.X, camera.Z - ichi.Z).Magnitude else kyori
-		local futosaIma = Mokuhyo.hikariFutosaOf(hikari.futosa, cameraKyori)
-		if math.abs(futosaIma - hikari.futosaIma) >= FUTOSA_KIZAMI then
-			hikari.futosaIma = futosaIma
-			hikari.hashira.Width0 = futosaIma
-			hikari.hashira.Width1 = futosaIma
-		end
-		-- 遠くの柱は高くもする（下の濃い所が手前の建物に隠れても、上に出ている所が濃く見える）
-		local takasaIma = Mokuhyo.hikariTakasaOf(hikari.takasa, cameraKyori)
-		if math.abs(takasaIma - hikari.takasaIma) >= TAKASA_KIZAMI then
-			hikari.takasaIma = takasaIma
-			hikari.ue.Position = Vector3.new(0, takasaIma, 0)
-		end
-		hikari.hashira.Enabled = true
+		-- 柱の透明度（近いと薄く）・太さと高さ（遠いと太く・高く）を当てる
+		local kyori = HikariHashira.ateru(hikari.hashira, ichi, camera, karada)
 		if en then
-			local enToumei = Mokuhyo.hikariEnToumeiOf(now - hikari.hajime, kyori)
-			if math.abs(enToumei - hikari.enToumei) >= TOUMEI_KIZAMI then
-				hikari.enToumei = enToumei
-				en.Transparency = enToumei
-			end
+			HikariHashira.ateruYuka(en, now, kyori)
 		end
 	end
 end
