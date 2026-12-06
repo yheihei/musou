@@ -300,8 +300,8 @@ test(
 		expect(dasu[1]).toBe(uchitori)
 		expect(kigire[1]).toBe(gundan)
 		expect(jotai.kigire).toBe(1)
-		-- 撃破の札 → 目標の指示 → 危機 → ほかは届いた順
-		expect(ObiJun.SAKI_JUN).toEqual({ "Uchitori", "Mokuhyo", "Kiki" })
+		-- 撃破の札 → 敵の将の一時退避・予備兵なし（#382）→ 目標の指示 → 危機 → ほかは届いた順
+		expect(ObiJun.SAKI_JUN).toEqual({ "Uchitori", "Gekiha", "Mokuhyo", "Kiki" })
 		local jun = ObiJun.new()
 		local hikei = ObiJun.ireru(jun, "Hikei", nil, 10)
 		local mokuhyo = ObiJun.ireru(jun, "Mokuhyo", nil, 10.5)
@@ -342,11 +342,11 @@ test(
 )
 
 test(
-	"敵の将の一時退避・予備兵なしの札（Gekiha）は、上限を超えても待ちすぎでも捨てず、出す順は届いた順のまま（#382）",
+	"敵の将の一時退避・予備兵なしの札（Gekiha）は、上限を超えても待ちすぎでも捨てず、撃破の札の次・目標の指示の前に出す（#382）",
 	function()
 		expect(ObiJun.sutenaiOf("Gekiha")).toBe(true)
 		expect(table.find(ObiJun.SUTERU_JUN, "Gekiha")).toBe(nil)
-		expect(table.find(ObiJun.SAKI_JUN, "Gekiha")).toBe(nil)
+		expect(table.find(ObiJun.SAKI_JUN, "Gekiha")).toBe(table.find(ObiJun.SAKI_JUN, "Uchitori") :: number + 1)
 		expect(ObiJun.matomeOf("Gekiha")).toBe(nil)
 		-- 待ちを士気で埋めた後に届いた一時退避の札は残り、代わりに士気の札を捨てる
 		local jotai = ObiJun.new()
@@ -362,13 +362,27 @@ test(
 			local _, sute = ObiJun.ireru(dake, "Gekiha", nil, i)
 			expect(#sute).toBe(0)
 		end
-		-- 待ちすぎ（ShiraseMachiMax 秒）でも捨てず、届いた順に 1 件ずつ出す
+		-- 待ちすぎ（ShiraseMachiMax 秒）でも捨てない
 		local nagai = ObiJun.new()
 		local saki = ObiJun.ireru(nagai, "Gundan", nil, 0)
 		local gekiha = ObiJun.ireru(nagai, "Gekiha", nil, 0.5)
 		local dasu, kigire = ObiJun.toridasu(nagai, P.ShiraseMachiMax + 10)
 		expect(dasu).toEqual({ gekiha })
 		expect(kigire).toEqual({ saki })
+		-- 出す順: 先に届いた制圧・秘計・目標の指示より前、撃破の札より後。一時退避どうしは届いた順（まとめない）。
+		-- どれも捨てない種類なので、上限を超えても全部出る
+		local jun = ObiJun.new()
+		local seiatsu = ObiJun.ireru(jun, "Seiatsu", "Seiatsu", 0)
+		local hikei = ObiJun.ireru(jun, "Hikei", nil, 0.1)
+		local mokuhyo = ObiJun.ireru(jun, "Mokuhyo", nil, 0.2)
+		local taihi1 = ObiJun.ireru(jun, "Gekiha", nil, 0.3)
+		local taihi2 = ObiJun.ireru(jun, "Gekiha", nil, 0.4)
+		local uchitori = ObiJun.ireru(jun, "Uchitori", "Uchitori", 0.5)
+		local junban: { number } = {}
+		for _ = 1, 6 do
+			table.insert(junban, ObiJun.toridasu(jun, 1)[1])
+		end
+		expect(junban).toEqual({ uchitori, taihi1, taihi2, mokuhyo, seiatsu, hikei })
 		-- 戦闘が決着で終わった時は、「撃破！」だけを残す（一時退避の札は再起の知らせなので捨てる）
 		local owari = ObiJun.new()
 		local taihiOwari = ObiJun.ireru(owari, "Gekiha", nil, 0)

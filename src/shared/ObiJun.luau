@@ -14,7 +14,8 @@
 --   敵の将の一時退避と予備兵なしは #382（知らせの音は札が出た時に鳴るので、捨てると撃破の歓声も消える。本人の指示
 --   2026-11-30「撃破時はいかなるときも歓声」）、制圧は #225 の PM判断 2026-11-30「拠点制圧の音と札はいつも出す」。
 --   前は制圧を士気の次に捨て、待ちすぎでも捨てた。sutenaiOf）
--- - 出す順は、敵の将の撃破の知らせ → 目標の指示 → 危機（拠点の危機・自分の軍の上忍の退避と撤退）→ ほかは届いた順
+-- - 出す順は、敵の将の撃破の知らせ → 敵の将の一時退避と予備兵なし（#382）→ 目標の指示 → 危機（拠点の危機・自分の軍の
+--   上忍の退避と撤退）→ ほかは届いた順
 --   （toridasu）。同じまとめの鍵（制圧・敵の将の撃破。matomeOf）の知らせは、最初の 1 件の番で一緒に取り出す（1 つの
 --   知らせにまとまる）
 -- - ShiraseMachiMax 秒を超えて待った知らせは、古い戦況を後から出さないよう、出さずに捨てる（目標の指示・秘計の知らせ・
@@ -89,8 +90,10 @@ export type Jotai = {
 -- 知らせ・敵の将の一時退避と予備兵なしの知らせ・制圧の知らせは入れない（捨てない）
 ObiJun.SUTERU_JUN = { "Shiki", "Gundan", "Kiki" } :: { Shurui }
 
--- 先に出す種類（先のものから）。ほかは届いた順。敵の将の撃破の知らせは目標の指示より前（#213 の PM判断 2026-12-01 17:30）
-ObiJun.SAKI_JUN = { "Uchitori", "Mokuhyo", "Kiki" } :: { Shurui }
+-- 先に出す種類（先のものから）。ほかは届いた順。敵の将の撃破の知らせは目標の指示より前（#213 の PM判断 2026-12-01 17:30）。
+-- 敵の将の一時退避・予備兵なし（Gekiha）は撃破の知らせの次（#382。撃破の歓声を札に付けたので、届いた順のままだと Studio の
+-- 混み合った回で倒してから 25〜56 秒後に鳴った。#182 の PM判断 2026-11-29 13:10「撃破の手応えが最優先」と同じ扱い）
+ObiJun.SAKI_JUN = { "Uchitori", "Gekiha", "Mokuhyo", "Kiki" } :: { Shurui }
 
 -- 将を倒した時に帯に出すもの。Fuda は札「〜を撃破！」、Uchitori は撃破した人の討ち取りの台詞、Honnin は倒された将の
 -- 本人の台詞（一時退避・最終離脱）
@@ -126,7 +129,7 @@ end
 -- 上忍の軍団の知らせ（GundanNotice）の種類。kiki は自分の軍の上忍の一時退避・予備兵なし・撤退か
 -- （DaiEnshutsu.shiraseShuruiOfGundan が Kiki）、uchitori は敵の将の撃破（GundanNotice の種類が Uchitori）か、gekiha は
 -- 敵の将の撃破を伝えるほかの札（相手の軍の上忍の一時退避・予備兵なし。HokokuOto.gekihaFudaKa。省くと false。#382）か。
--- 一時退避と予備兵なしは、出す順は今までの軍団の知らせと同じ（届いた順）で、捨てないだけ
+-- 一時退避と予備兵なしは捨てず、撃破の知らせの次に出す（SAKI_JUN。台詞への割り込みは今までの軍団の知らせと同じ）
 function ObiJun.gundanShuruiOf(kiki: boolean, uchitori: boolean, gekiha: boolean?): Shurui
 	return if kiki then "Kiki" elseif uchitori then "Uchitori" elseif gekiha then "Gekiha" else "Gundan"
 end
