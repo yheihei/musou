@@ -1855,6 +1855,30 @@ export type AppearanceSection = {
 	},
 }
 
+-- 獣の体（#383 #384。狐火・管狐）の立ち方と動き（決まりは Kemono.luau）
+export type KemonoSection = {
+	HipHeight: number,
+	AtamaHone: string,
+	Kogeki: { [string]: number },
+	Kata: { Futsu: string, Charge: string, Musou: string, Kobetsu: { [string]: string } },
+	Hanno: { [string]: string },
+	HannoUtsu: { [string]: number },
+	MaeHayasa: { Min: number, Max: number },
+	Iri: number,
+	De: number,
+	Modori: number,
+	IdoFade: number,
+	HashiruBai: { Min: number, Max: number },
+	Kankaku: { Chikai: number, Naka: number, Tooi: number, NakaKoma: number, TooiKoma: number, SotoKoma: number },
+	Honoo: {
+		Hone: { [string]: { string } },
+		Iro: { { number } },
+		Jumyo: number,
+		Hikari: number,
+		Toumei: number,
+	},
+}
+
 -- 出来事1種類ぶんの士気の上下の量
 export type DekigotoShiki = {
 	-- 軍全体の士気。得をする軍は上がり、相手の軍は下がる
@@ -3191,6 +3215,7 @@ export type Config = {
 	Shuryosen: ShuryosenSection,
 	LabelSentaku: LabelSentakuSection,
 	Appearance: AppearanceSection,
+	Kemono: KemonoSection,
 	ShihaiArea: ShihaiAreaSection,
 	Aura: AuraSection,
 	HeitanSetsudan: HeitanSetsudanSection,
@@ -10242,6 +10267,58 @@ local Config: Config = {
 		-- （攻撃の振り終わりの約 0.25 秒は、手が頭のそばを通るので刃が頭に重なる）。Studio で未確認
 		GeninBukiIchi = { 0.06, 0.3, 0 },
 		GeninBukiMuki = { 37, 30, 160 },
+	},
+
+	-- 獣の体（#383 #384。宇迦の伏兵の狐火、イズナの隊の管狐、狐火頭。決まりは Kemono.luau、組むのは KaradaService）。
+	-- 動きは見た目だけで、当たり・判定の時刻・半径・ダメージには関わらない。Studio で未確認の仮の値
+	Kemono = {
+		-- Humanoid.HipHeight（スタッド）。HumanoidRootPart は Appearance 節の BoneRootSize。人の骨の体と同じ値にして、立つ高さ
+		-- （Hanno の standHeight）・踏み込み・飛ぶ高さを下忍と同じにする（体の足もとは KaradaService が地面に着ける）
+		HipHeight = 2,
+		-- 頭上の表示（名札・体力バー）を付ける頭の骨（Appearance.headOf）
+		AtamaHone = "head",
+		-- 下忍の個体の攻撃で流す動きの重み（抽選。EnemyService）。斬る瞬間（EnemyAI 節の KiruMa）に決めの姿が来るよう流す
+		Kogeki = { Kamitsuki = 3, Totsugeki = 1 },
+		-- 将の型で流す動き（JoninKotaiService.ugokiWo）。Kobetsu は型 ID ごと（全周を払う旋風は尻尾振り、連斬は飛びかかり）。
+		-- ほかは無双乱舞の型（MusouHatsudo）が Musou、チャージの型（Charge）が Charge、残りが Futsu。決めの姿は型の判定の時刻に合わせる
+		Kata = {
+			Futsu = "Kamitsuki",
+			Charge = "Totsugeki",
+			Musou = "Shippo",
+			Kobetsu = { Senpu = "Shippo", Renzan = "Totsugeki" },
+		},
+		-- 被弾の反応（Motions.geninReactionOf の項目）で流す動き。表に無い項目（起き上がり GetUp）は流さず、Modori 秒で戻す
+		Hanno = {
+			Flinch = "Hirumu",
+			Knockback = "Hirumu",
+			Launch = "Hirumu",
+			Down = "Taoreru",
+			Taore = "Taoreru",
+			TaoreChakuchi = "Taoreru",
+		},
+		-- 反応を始めてから動きの決めの姿（縮こまりきる・地面に倒れきる）までの秒
+		HannoUtsu = { Hirumu = 0.15, Taoreru = 0.5 },
+		-- 決めの姿までを縮めて（伸ばして）流す速さの下限と上限（Kemono.jikanOf）。上限を超えるときは始めの溜めを飛ばし、
+		-- 下限を下回るときは始めの姿で待つ
+		MaeHayasa = { Min = 0.6, Max = 1.6 },
+		Iri = 0.1, -- 動きへ入る秒
+		De = 0.25, -- 動きの終わりで待機と走りへ戻す秒（決めの姿の後に歩き出した攻撃も）
+		Modori = 0.35, -- 合図が消えた（反応が終わった・起き上がった・型をやめた）ときに戻す秒
+		IdoFade = 0.2, -- 待機と走りを切り替えるときに重ねる秒
+		-- 走りの速さの倍率（体の水平の速さ ÷ クリップの足の速さに体の縮尺を掛けたもの）の下限と上限
+		HashiruBai = { Min = 0.5, Max = 2 },
+		-- 骨を書く間隔（KemonoController）。カメラからの距離（スタッド）が Chikai までは毎コマ、Naka までは NakaKoma コマごと、
+		-- Tooi までは TooiKoma コマごと。その先とカメラの後ろは SotoKoma コマごと
+		Kankaku = { Chikai = 50, Naka = 110, Tooi = 220, NakaKoma = 2, TooiKoma = 4, SotoKoma = 10 },
+		-- 尻尾振り（Shippo）の炎の帯（KemonoController。自分の画面にだけ作る）。Hone は型紙ごとの帯の根元と先の骨（無い型紙は出さない）、
+		-- Iro は根元と先の色（RGB）、Jumyo は帯の残る秒、Hikari は光の強さ、Toumei は始めの透明度。動きの furi の間だけ出す
+		Honoo = {
+			Hone = { KitsuneBi = { "tail1", "tail_05" } },
+			Iro = { { 255, 220, 110 }, { 255, 70, 20 } },
+			Jumyo = 0.3,
+			Hikari = 1,
+			Toumei = 0.1,
+		},
 	},
 
 	-- 頭上の名札（上忍・首領の個体とプレイヤーのキャラクターの名前）が画面の上で重なるときだけ、名前の文字を上へずらし、

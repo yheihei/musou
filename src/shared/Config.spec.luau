@@ -3525,6 +3525,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.KameraYure = Config.KameraYure
 	-- 置物の見た目の動き（#303）
 	SNAPSHOT.OkimonoMitame = Config.OkimonoMitame
+	-- 獣の体の立ち方と動き（#383 #384。Kemono.spec.luau が確かめる）
+	SNAPSHOT.Kemono = Config.Kemono
 	-- 部隊の交戦で上忍どうしが戦う間の見た目だけの型（#102）
 	SNAPSHOT.KosenFuri = Config.KosenFuri
 	-- 記録の保存のやり直しと、閉じるときの上限（#150）

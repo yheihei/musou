@@ -17,6 +17,9 @@
 --   試験の上忍と首領の個体は、見た目を大きくした写しで出す（scaleBody）
 -- - 組めなかった型紙（メッシュを読めない・骨が足りないなど）は warn して、そのキャラクターは R15 の体で出す
 -- - 型紙の無いキャラクターは R15 の体のまま
+-- - 獣の体の型紙（Attribute の Kemono。#383 #384。狐火・管狐）は、R15 の関節を求めず、Animator と HumanoidRigDescription を足さずに
+--   組む（HipHeight は Config.luau の Kemono 節）。骨の Transform はクライアントの KemonoController が Kemono.luau の表から書く。
+--   窓口の KemonoUgoki で、出ている獣の体に動きを流して確かめる
 -- - 飾りの型紙（Attribute の Moto がある型紙。Karada.luau。#193）は、借りる型紙の組んだ体の写しに、飾りの部品を骨で付けて組む
 --   （assembleKazari）。型紙にテクスチャがあれば借りた体の絵を差し替え、部品にメッシュがあればその MeshPart を作る。
 --   狐白の体（咲耶の体の絵を狐白の色にし、Meshy で別に作った狐面を頭の骨に付ける）を窓口 SetKaradaDaiyaku で試験の上忍に着せて試す用
@@ -111,13 +114,16 @@ local function assemble(template: Model): Model
 			table.insert(names, descendant.Name)
 		end
 	end
+	-- 獣の体（#383 #384）は人の関節を持たないので、R15 の関節を求めない
+	local kemono = template:GetAttribute(Karada.KEMONO_ATTRIBUTE)
+	local isKemono = type(kemono) == "string" and kemono ~= ""
 	local joints, missing = Karada.jointsOf(names)
-	if #missing > 0 then
+	if not isKemono and #missing > 0 then
 		error(`R15 の関節に対応する骨が無い: {table.concat(missing, "・")}`, 0)
 	end
 
 	local rootSize = Config.Appearance.BoneRootSize
-	local hipHeight = Config.Appearance.BoneHipHeight
+	local hipHeight = if isKemono then Config.Kemono.HipHeight else Config.Appearance.BoneHipHeight
 	local root = Instance.new("Part")
 	root.Name = "HumanoidRootPart"
 	root.Size = Vector3.new(rootSize[1], rootSize[2], rootSize[3])
@@ -136,13 +142,17 @@ local function assemble(template: Model): Model
 	humanoid.HipHeight = hipHeight
 	humanoid.RequiresNeck = false
 	humanoid.Parent = model
+	model.PrimaryPart = root
+	-- 獣の体はアニメーションを流さず（骨の Transform は KemonoController が書く）、R15 のモーションを骨へ移す対応も持たない
+	if isKemono then
+		return model
+	end
 	Instance.new("Animator").Parent = humanoid
 	local description = Instance.new("HumanoidRigDescription")
 	for joint, boneName in joints do
 		(description :: any)[joint] = bones[boneName]
 	end
 	description.Parent = model
-	model.PrimaryPart = root
 	return model
 end
 
@@ -367,7 +377,7 @@ local function registerDebugCommands()
 		"DumpKarada",
 		"",
 		"骨の体の型紙（ServerStorage.Karada）ごとに、組めたか（ready）・組めなかった理由（error）・骨の数・Model.Scale・"
-			.. "char1 の大きさ・HipHeight を JSON で返す（確認用）。窓口の代役（daiyaku）と、出撃したステージの本番の体"
+			.. "char1 の大きさ・HipHeight・獣の体の印（kemono）を JSON で返す（確認用）。窓口の代役（daiyaku）と、出撃したステージの本番の体"
 			.. "（stage と、その型紙を組めたか stageReady。#193）はキャラクター ID の項目に足す",
 		function()
 			local result = {}
@@ -394,6 +404,7 @@ local function registerDebugCommands()
 					entry.kazari = if kazari then #kazari:GetChildren() else nil
 				end
 				entry.moto = template:GetAttribute(Karada.MOTO_ATTRIBUTE)
+				entry.kemono = template:GetAttribute(Karada.KEMONO_ATTRIBUTE)
 				result[id] = entry
 			end
 			for id, source in daiyaku do

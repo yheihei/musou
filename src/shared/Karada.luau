@@ -15,6 +15,9 @@
 -- - 部隊の兵の体（Haichi.luau の heiKarada。#383 #384）は、その部隊の下忍の個体だけクランの型紙の代わりに着せる型紙。組めて
 --   いなければクランの型紙の体で出す（heiKaradaKohoOf）。武器を持たない体（Config.luau の Appearance 節の BukiNashiKarada）には
 --   武器を付けない（bukiNashiKa）
+-- - 獣の体の型紙（Attribute の Kemono。#383 #384。狐火・管狐）は、人の関節を持たない四つ足の体。Roblox に取り込んだモデル
+--   （1 メートル = 1 スタッド）から tools/kemono の道具で組み、取り込み縮尺は 1 より大きい。KaradaService は R15 の関節を求めず、
+--   HumanoidRigDescription を足さずに組む。動きは Kemono.luau の表から KemonoController が骨に書く
 
 local Config = require("./Config")
 
@@ -28,6 +31,8 @@ Karada.PART = "char1"
 Karada.MESH_ATTRIBUTE = "MeshUri"
 Karada.TEXTURE_ATTRIBUTE = "TextureUri"
 Karada.SCALE_ATTRIBUTE = "ImportScale"
+-- 獣の体の型紙の Attribute（値は動きの表の ID。Kemono.luau）。組んだ体と写しにも残る
+Karada.KEMONO_ATTRIBUTE = "Kemono"
 -- 飾りの型紙の Attribute。体を借りる型紙の ID と、飾りの部品を付ける骨の名前（#193）
 Karada.MOTO_ATTRIBUTE = "Moto"
 Karada.HONE_ATTRIBUTE = "Hone"
