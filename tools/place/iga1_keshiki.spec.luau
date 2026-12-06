@@ -333,102 +333,54 @@ test(
 
 ----------------------------------------------------------------------------------------------------------------------
 -- 地形と林の描き方を共通の部品（src/shared/Chikei.luau・Hayashi.luau）へ載せ替えた前後で、伊賀1 の地形・林が同じ（#370）。
--- プレースの伊賀1 の地形には控えが無く、描き直さない前提なので、載せ替える前の道具（main 7fdb77d4）で数えた値と照らす。
--- 値は 32 ビットの FNV-1a で 1 つにまとめる（文字は 1 文字ずつ、数は 1 つずつ混ぜる）
+-- プレースの伊賀1 の地形には控えが無く、描き直さない前提なので、載せ替える前の道具（main 7fdb77d4）の写し
+-- （iga1_keshiki_mae.luau）と今の道具を、同じ目印から同じ実行の中で組み、値を完全一致で比べる（浮動小数の最後の桁は OS で
+-- 変わることがあるので、値の表は持たない）
 
-local function kakeru(a: number, b: number): number
-	local lo = (a * (b % 65536)) % 4294967296
-	local hi = ((a * (b // 65536)) % 65536) * 65536
-	return (lo + hi) % 4294967296
-end
-local function fnv(h: number, text: string): number
-	for i = 1, #text do
-		h = kakeru(bit32.bxor(h, string.byte(text, i)), 16777619)
-	end
-	return h
-end
-local function fnvN(h: number, v: number): number
-	return kakeru(bit32.bxor(h, v % 4294967296), 16777619)
-end
-local FNV0 = 2166136261
+local Mae = require("./iga1_keshiki_mae")
 
--- 載せ替える前の道具で数えた値（点・塊・物・部品の数と FNV）
-local MAE = {
-	ten = { kazu = 25801, fnv = 1178346904 },
-	voxel = { chunks = 1344, kaita = 1329, fnv = 2846131659 },
-	mono = { kazu = 1074, ki = 475, fnv = 3972794212 },
-	mori = { kazu = 2243, fnv = 827763634 },
-	hoka = { kazu = 2446, fnv = 2470693510 },
-}
--- 載せ替える前の道具の高さ・水面・材質（乱数の点から 40）
-local MAE_TEN: { { any } } = {
-	{ 406.461, 213.583, "17.891137|-|Grass" },
-	{ 44.531, 1046.876, "120.966270|-|LeafyGrass" },
-	{ 328.153, 637.777, "82.861095|-|Rock" },
-	{ -796.889, 672.817, "249.400000|-|Rock" },
-	{ 146.039, -927.088, "84.013902|-|Grass" },
-	{ -480.092, -320.930, "115.974167|-|Grass" },
-	{ 569.405, 597.530, "56.102459|-|Grass" },
-	{ -680.846, 1203.039, "249.400000|-|Grass" },
-	{ 980.030, 591.003, "249.400000|-|Rock" },
-	{ 90.917, -987.966, "114.926136|-|Slate" },
-	{ 529.813, -515.709, "33.446447|-|Grass" },
-	{ 116.630, 906.213, "3.078558|-|Grass" },
-	{ 385.110, 372.309, "34.110200|-|LeafyGrass" },
-	{ 375.276, 1030.589, "25.478062|-|Grass" },
-	{ -588.966, -970.018, "242.418808|-|Slate" },
-	{ -340.129, 751.490, "2.036090|-|LeafyGrass" },
-	{ 891.218, -1152.736, "211.103732|-|Rock" },
-	{ 34.224, -196.489, "0.000000|-|Ground" },
-	{ 566.612, 380.269, "38.693748|-|LeafyGrass" },
-	{ 610.357, 1073.286, "69.777959|-|Grass" },
-	{ 672.310, -1002.936, "100.039255|-|Grass" },
-	{ -649.965, -695.963, "218.292238|-|Slate" },
-	{ 296.638, 1024.439, "115.907289|-|Grass" },
-	{ 29.225, -1148.476, "171.159578|-|Grass" },
-	{ -946.781, -15.444, "249.400000|-|Rock" },
-	{ -356.433, -802.157, "75.156500|-|Grass" },
-	{ 878.148, 315.988, "195.718528|-|Rock" },
-	{ -845.595, -1172.774, "249.400000|-|Grass" },
-	{ 820.877, 312.345, "167.242189|-|LeafyGrass" },
-	{ -757.541, 761.800, "242.725892|-|Slate" },
-	{ 262.928, -1030.823, "243.756407|-|Slate" },
-	{ -288.103, -183.998, "0.000000|-|Grass" },
-	{ -398.179, -1227.408, "249.400000|-|Rock" },
-	{ 432.276, -156.632, "0.000000|2.400000|Mud" },
-	{ -677.947, -921.453, "249.400000|-|Grass" },
-	{ -293.204, -1294.723, "249.400000|-|Grass" },
-	{ -546.241, 712.159, "89.671816|-|LeafyGrass" },
-	{ 430.739, -71.314, "0.000000|2.400000|Mud" },
-	{ -223.176, 7.992, "0.000000|-|LeafyGrass" },
-	{ -613.436, 357.147, "120.925842|-|Rock" },
-}
-
+local maeDaikakei = {}
+for _, item in Iga1Kari.HAICHI.daikakei do
+	table.insert(maeDaikakei, Mae.rectOf(item.x, item.z, item.yaw, item.sizeX, item.sizeZ))
+end
+local maeCtx = Mae.ctxOf(nyuryoku(), maeDaikakei, YUKA, igaOf)
 local chikeiDef = Iga1Keshiki.chikeiDefOf(ctx)
 
--- 点 (x, z) の高さ・水面・材質（材質の傾きは、地形を描くときと同じ 4 離れた高さの差）。共通の部品へ渡す関数から読む
-local function tenOf(x: number, z: number): string
+-- 点 (x, z) の高さ・水面・材質（材質の傾きは、地形を描くときと同じ 4 離れた高さの差）。今は共通の部品へ渡す関数から、
+-- 前は写しの関数から読む
+local function imaOf(x: number, z: number): (number, number?, string)
 	local t, mizu = chikeiDef.takasa(x, z)
 	local ax = chikeiDef.takasa(x + 4, z) - chikeiDef.takasa(x - 4, z)
 	local az = chikeiDef.takasa(x, z + 4) - chikeiDef.takasa(x, z - 4)
 	local k = math.sqrt(ax * ax + az * az) / 8
-	return string.format(
-		"%.6f|%s|%s",
-		t,
-		if mizu then string.format("%.6f", mizu) else "-",
-		chikeiDef.zairyo(x, z, t, k, mizu)
-	)
+	return t, mizu, chikeiDef.zairyo(x, z, t, k, mizu)
+end
+local function maeOf(x: number, z: number): (number, number?, string)
+	local t, mizu = Mae.takasa(maeCtx, x, z)
+	local ax = Mae.takasa(maeCtx, x + 4, z) - Mae.takasa(maeCtx, x - 4, z)
+	local az = Mae.takasa(maeCtx, x, z + 4) - Mae.takasa(maeCtx, x, z - 4)
+	local k = math.sqrt(ax * ax + az * az) / 8
+	return t, mizu, Mae.zairyo(x, z, t, k, Mae.kyori(maeCtx, x, z), mizu)
 end
 
 test(
-	"高さ・水面・材質の関数（共通の部品へ渡す形）は、載せ替える前と同じ（16 ごとの格子 21801 点と乱数の 4000 点）",
+	"高さ・水面・材質の関数（共通の部品へ渡す形）は、載せ替える前の写しと同じ（16 ごとの格子 21801 点と乱数の 4000 点）",
 	function()
-		local h = FNV0
-		local kazu = 0
+		local kazu, chigai = 0, 0
+		local function kuraberu(x: number, z: number)
+			kazu += 1
+			local t1, m1, z1 = imaOf(x, z)
+			local t0, m0, z0 = maeOf(x, z)
+			if t1 ~= t0 or m1 ~= m0 or z1 ~= z0 then
+				chigai += 1
+				if chigai <= 3 then
+					print(`違う ({x}, {z}): 今 {t1} {m1} {z1} / 前 {t0} {m0} {z0}`)
+				end
+			end
+		end
 		for x = -1024, 1024, 16 do
 			for z = -1472, 1216, 16 do
-				h = fnv(h, tenOf(x + 0.37, z + 0.61))
-				kazu += 1
+				kuraberu(x + 0.37, z + 0.61)
 			end
 		end
 		local seed = 12345
@@ -437,95 +389,122 @@ test(
 			local x = -1024 + seed / 2147483648 * 2048
 			seed = (seed * 1103515245 + 12345) % 2147483648
 			local z = -1472 + seed / 2147483648 * 2688
-			h = fnv(h, tenOf(x, z))
-			kazu += 1
+			kuraberu(x, z)
 		end
-		expect({ kazu, h }).toEqual({ MAE.ten.kazu, MAE.ten.fnv })
-		for _, item in MAE_TEN do
-			expect(tenOf(item[1], item[2])).toBe(item[3])
-		end
+		expect(kazu).toBe(25801)
+		expect(chigai).toBe(0)
 	end
 )
 
-local ZAIRYO = { Air = 1, Grass = 2, LeafyGrass = 3, Ground = 4, Rock = 5, Slate = 6, Mud = 7, Sand = 8, Water = 9 }
+-- WriteVoxels と FillRegion に渡した物を取っておく Terrain の偽物
+local function utsushiTerrain(): any
+	local t: any = {}
+	function t:WriteVoxels(region: any, resolution: number, mats: any, occs: any)
+		self.region, self.resolution, self.mats, self.occs = region, resolution, mats, occs
+	end
+	return t
+end
 
 test(
-	"地形の塊（共通の Chikei.chunkOf が WriteVoxels へ渡す材質と埋まり方）は、載せ替える前と同じ（1344 塊）",
+	"地形の塊（共通の Chikei.kaku が WriteVoxels へ渡す範囲・材質・埋まり方）は、載せ替える前の写しの writeChunk と同じ（1344 塊のすべてのマス）",
 	function()
-		local h = FNV0
-		local chunks, kaita = 0, 0
-		for _, chunk in Chikei.chunkListOf(Iga1Keshiki.CHIKEI) do
-			chunks += 1
-			local kai = Chikei.chunkOf(chikeiDef, chunk[1], chunk[2])
-			if kai then
-				kaita += 1
-				local hv = FNV0
-				local n = Chikei.CHUNK // 4
-				local layers = (kai.y1 - kai.y0) // 4
-				for i = 1, n do
-					for j = 1, n do
-						for k = 1, layers do
-							hv = fnvN(hv, ((i * 64 + k) * 64 + j) * 16 + ZAIRYO[kai.mats[i][k][j]])
-							hv = fnvN(hv, math.floor(kai.occs[i][k][j] * 1e6 + 0.5))
+		local api = {
+			Vector3 = roblox.Vector3,
+			Region3 = roblox.Region3,
+			Color3 = roblox.Color3,
+			Enum = roblox.Enum,
+		}
+		local list0 = Mae.chunkList()
+		expect(list0).toEqual(Chikei.chunkListOf(Iga1Keshiki.CHIKEI))
+		expect(#list0).toBe(1344)
+		local kaita, masu, chigai = 0, 0, 0
+		for _, chunk in list0 do
+			local a, b = utsushiTerrain(), utsushiTerrain()
+			local retsu0 = Mae.writeChunk(maeCtx, a, center, chunk[1], chunk[2])
+			local retsu1 = Chikei.kaku(api, b, chikeiDef, chunk[1], chunk[2])
+			expect(retsu1).toBe(retsu0)
+			expect(b.mats == nil).toBe(a.mats == nil)
+			if not a.mats then
+				continue
+			end
+			kaita += 1
+			expect(b.resolution).toBe(a.resolution)
+			expect(b.region.CFrame.Position).toBe(a.region.CFrame.Position)
+			expect(b.region.Size).toBe(a.region.Size)
+			expect(#b.mats).toBe(#a.mats)
+			for i, plane in a.mats do
+				expect(#b.mats[i]).toBe(#plane)
+				for k, row in plane do
+					expect(#b.mats[i][k]).toBe(#row)
+					for j, material in row do
+						masu += 1
+						if b.mats[i][k][j] ~= material or b.occs[i][k][j] ~= a.occs[i][k][j] then
+							chigai += 1
 						end
 					end
 				end
-				h = fnv(h, `{chunk[1]},{chunk[2]},{kai.y0},{kai.y1},{kai.filled},{hv}`)
 			end
 		end
-		expect({ chunks, kaita, h }).toEqual({ MAE.voxel.chunks, MAE.voxel.kaita, MAE.voxel.fnv })
+		expect(kaita > 1300).toBe(true)
+		expect(masu > 1000000).toBe(true)
+		expect(chigai).toBe(0)
 	end
 )
 
 test(
-	"置く物の一覧（林 475 本を含む 1074）と、組み立てた部品（林 2243・ほか 2446）は、載せ替える前と同じ",
+	"置く物の一覧（林を含む）と、組み立てた部品（林とほかの物）は、載せ替える前の写しと同じ",
 	function()
-		local h = FNV0
+		local maeList = Mae.haichiOf(maeCtx)
+		expect(#list).toBe(#maeList)
 		local ki = 0
-		for _, m in list do
+		for index, m in list do
+			local m0 = maeList[index]
 			if m.kind == "Sugi" or m.kind == "Matsu" or m.kind == "Momiji" or m.kind == "Take" then
 				ki += 1
 			end
-			h = fnv(h, string.format("%s|%.6f|%.6f|%.6f|%.6f|%.6f|%d", m.kind, m.x, m.z, m.y, m.yaw, m.s, m.seed))
-		end
-		expect({ #list, ki, h }).toEqual({ MAE.mono.kazu, MAE.mono.ki, MAE.mono.fnv })
-		local hm, hh = FNV0, FNV0
-		local pm, ph = 0, 0
-		for _, group in groups do
-			local mori = string.sub(group.Name, 1, 4) == "Mori"
-			for _, d in group:GetDescendants() do
-				if d:IsA("BasePart") then
-					local c = {}
-					for _, v in { d.CFrame:GetComponents() } do
-						table.insert(c, string.format("%.4f", v))
-					end
-					local line = string.format(
-						"%s/%s/%s|%.4f,%.4f,%.4f|%s|%d,%d,%d|%s|%s",
-						group.Name,
-						(d.Parent :: any).Name,
-						d.Name,
-						d.Size.X,
-						d.Size.Y,
-						d.Size.Z,
-						table.concat(c, ","),
-						math.floor(d.Color.R * 255 + 0.5),
-						math.floor(d.Color.G * 255 + 0.5),
-						math.floor(d.Color.B * 255 + 0.5),
-						tostring(d.Material),
-						if d:IsA("Part") then tostring((d :: any).Shape) else "-"
-					)
-					if mori then
-						pm += 1
-						hm = fnv(hm, line)
-					else
-						ph += 1
-						hh = fnv(hh, line)
-					end
+			for _, key in { "kind", "x", "z", "y", "yaw", "s", "seed", "kyoten", "iga", "honjin", "len" } do
+				if (m :: any)[key] ~= (m0 :: any)[key] then
+					error(`置く物 {index} の {key} が {(m :: any)[key]}（前は {(m0 :: any)[key]}）`)
 				end
 			end
 		end
-		expect({ pm, hm }).toEqual({ MAE.mori.kazu, MAE.mori.fnv })
-		expect({ ph, hh }).toEqual({ MAE.hoka.kazu, MAE.hoka.fnv })
+		expect(ki > 400).toBe(true)
+		local maeGroups = Mae.build(maeList, { center = center, kasa = nil, effects = false })
+		expect(#groups).toBe(#maeGroups)
+		local buhin = 0
+		for g, group in groups do
+			local group0 = maeGroups[g]
+			expect(group.Name).toBe(group0.Name)
+			local d1, d0 = group:GetDescendants(), group0:GetDescendants()
+			expect(#d1).toBe(#d0)
+			for index, d in d1 do
+				local e = d0[index]
+				local name = `{group.Name}/{(d.Parent :: any).Name}/{d.Name}`
+				expect(d.ClassName).toBe(e.ClassName)
+				expect(d.Name).toBe(e.Name)
+				expect((d.Parent :: any).Name).toBe((e.Parent :: any).Name)
+				if d:IsA("BasePart") then
+					buhin += 1
+					local same = d.Size == e.Size
+						and d.CFrame == e.CFrame
+						and d.Color == e.Color
+						and d.Material == e.Material
+						and d.Transparency == e.Transparency
+						and d.Anchored == e.Anchored
+						and d.CanCollide == e.CanCollide
+						and d.CanTouch == e.CanTouch
+						and d.CanQuery == e.CanQuery
+						and d.CastShadow == e.CastShadow
+						and (not d:IsA("Part") or (d :: any).Shape == (e :: any).Shape)
+					if not same then
+						error(`{name} が前と違う`)
+					end
+				elseif d:IsA("Model") then
+					expect((d :: any).ModelStreamingMode).toBe((e :: any).ModelStreamingMode)
+				end
+			end
+		end
+		expect(buhin > 4000).toBe(true)
 	end
 )
 
