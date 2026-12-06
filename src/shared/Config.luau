@@ -3063,6 +3063,13 @@ export type TairyokuBarSection = {
 	NakamiSaisho: number,
 }
 
+-- 見た目を作る重さの上限（Omosa.luau。値の説明は下の Omosa 節）
+export type OmosaSection = {
+	Ms: number,
+	Buhin: number,
+	KakuByo: number,
+}
+
 -- 置物の当たり（OkimonoAtariService。値の説明は下の OkimonoAtari 節）
 export type OkimonoAtariSection = {
 	Yuko: boolean,
@@ -3203,6 +3210,7 @@ export type Config = {
 	Narukami: NarukamiSection,
 	OkimonoAtari: OkimonoAtariSection,
 	TairyokuBar: TairyokuBarSection,
+	Omosa: OmosaSection,
 }
 
 -- ロビーの景色の姿（Keshiki 節の Lobby。#338）。秋の昼下がり。日は南西へ少し傾き（ClockTime 15.2）、暖かい色の日差しと
@@ -12698,6 +12706,16 @@ local Config: Config = {
 			-- （当たりを外すときに元へ戻す。プレースには保存しない）。false にすると、見える柵はそのまま（口の区間はすり抜ける）
 			Kiru = true,
 		},
+	},
+
+	-- 見た目を作る重さの上限（#317 の仮の値。計算は Omosa.luau、記録はクライアントの KataEnshutsuController・
+	-- OkimonoEgakuController）。1 つの型（置物の描き手も）の、1 フレームの処理の ms と、1 フレームに作る部品（Part）の数。
+	-- 超えた型は、先に作って隠しておくか、数フレームに分けて出して収める
+	Omosa = {
+		Ms = 2,
+		Buhin = 120,
+		-- 記録を Attribute に書き直す間隔（秒）。最大が変わった時はすぐ書く
+		KakuByo = 0.5,
 	},
 }
 
