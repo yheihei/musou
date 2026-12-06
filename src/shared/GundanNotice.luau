@@ -40,14 +40,16 @@
 --   状態・ステージ・誰が倒したかでは分けない（gekihaAizuKa）。幻として消えた将だけは倒されていないので送らない。
 --   クライアントの HokokuOtoKanri が、合図のたびに歓声を鳴らす
 
+local Config = require("./Config")
 local Gun = require("./Gun")
 
 -- 知らせの種類。一時退避・再出撃・予備兵なしの一時退避（Fuka）・撤退（自分の軍の上忍の退場）・補充の帰還（部隊を失って
 -- 再編先へ帰り始めた）・敵将の撃破（Uchitori。相手の軍の上忍の退場）
 -- Kyoteki は倒せない強敵が現れた（#331。「強敵 {名前} 現る」。軍団の状態の移りではなく、KyotekiService が現れた時に
 -- GundanService.kyotekiShirase で 1 回送る。添える文は無い）
--- Kyuchi は味方の将が伏兵に囲まれた（#339 の窮地。「{名前}が伏兵に囲まれた！」。同じ時に囲まれた将は名前を 1 本にまとめ
--- （matomeNameOf。Notice の ninzu が人数）、「{名前}・{名前}が囲まれた！」）、Utareta は囲まれた将が倒された
+-- Kyuchi は味方の将が伏兵に囲まれた（#339 の窮地。「{名前}が伏兵に囲まれた！」。弱体の罠の行は「{名前}が糸脈で弱体化！」。
+-- Notice の jakutai。#372。同じ組で囲まれた将は名前を 1 本にまとめ（kyuchiNameOf。Notice の ninzu が人数）、「カルマ・アトザ・
+-- アウンが糸脈で弱体化！」。枠に入らなければ「カルマら3人が…」。titleOf の hairuKa）、Utareta は囲まれた将が倒された
 -- （「{名前}が討たれた…」。同じ撃破の「{名前}が一時退避」の札は出さない。GundanService.kyuchiShirase）。どちらも
 -- KyuchiService が送り、添える文は無い
 export type Kind =
@@ -80,6 +82,8 @@ export type Notice = {
 	id: string?,
 	-- name にまとめた将の数（#339 の窮地の知らせ。省くと 1 人）
 	ninzu: number?,
+	-- 窮地の知らせ（Kyuchi）の、囲まれた将に掛けた弱体（#372。Config.luau の Jakutai 節の Teigi の名前）。省くと「伏兵に囲まれた！」
+	jakutai: string?,
 }
 
 local GundanNotice = {}
@@ -100,9 +104,6 @@ GundanNotice.kinds = {
 GundanNotice.NAME_TSUNAGI = "・"
 -- まとめた名前の文字数の上限。超えたら、最初の名前と人数だけにする（「カルマら3人」。知らせの枠の幅に収める）
 GundanNotice.MATOME_NAME_MAX = 8
--- 「伏兵に囲まれた！」を縮めずに書ける名前の文字数の上限（表示名はどれも 4 文字まで。上忍のデータが引けなくて
--- キャラクター ID が名前になった時などは、タッチの配置で一番狭い知らせの幅に入らないので「伏兵に」を省く）
-GundanNotice.KYUCHI_NAME_MAX = 5
 
 local function mojisu(text: string): number
 	return utf8.len(text) or #text
@@ -117,6 +118,33 @@ function GundanNotice.matomeNameOf(names: { string }): string
 	end
 	return `{names[1]}ら{#names}人`
 end
+-- 窮地の知らせ（#339・#372）の名前。何人でも全員の表示名 names を「・」でつなぐ（「カルマ・アトザ・アウン」）。枠に入らない
+-- 時に「カルマら3人」へ縮めるのは見出しを作る時（titleOf の hairuKa）
+function GundanNotice.kyuchiNameOf(names: { string }): string
+	return table.concat(names, GundanNotice.NAME_TSUNAGI)
+end
+
+-- 窮地の知らせの見出しの候補（長い順。titleOf が枠に入る最初のものを選ぶ）: 全員の名前 →（何人かなら）最初の名前と人数 →
+-- （弱体の無い知らせだけ）「伏兵に」を省く
+local function kyuchiKohoOf(notice: Notice): { string }
+	local teigi = if notice.jakutai then Config.Jakutai.Teigi[notice.jakutai] else nil
+	local ato = if teigi then `{teigi.Na}で弱体化！` else "伏兵に囲まれた！"
+	local ninzu = notice.ninzu or 1
+	local names = { notice.name }
+	if ninzu > 1 then
+		local atama = string.split(notice.name, GundanNotice.NAME_TSUNAGI)[1]
+		table.insert(names, `{atama}ら{ninzu}人`)
+	end
+	local koho: { string } = {}
+	for _, name in names do
+		table.insert(koho, `{name}が{ato}`)
+	end
+	if not teigi then
+		table.insert(koho, `{names[#names]}が囲まれた！`)
+	end
+	return koho
+end
+
 GundanNotice.yosuList = { "Ikiteru", "Taihi", "Fuka", "Tettai" } :: { Yosu }
 
 -- 上忍の軍団の状態のコード（Gundan.luau の Jotai）と理由のコード（Reason）から、知らせで見る様子を決める
@@ -201,8 +229,9 @@ local function heisuText(value: number): string
 	return tostring(if value > 0 then math.floor(value) else 0)
 end
 
--- 見出し（上忍の名前と、何が起きたか）
-function GundanNotice.titleOf(notice: Notice): string
+-- 見出し（上忍の名前と、何が起きたか）。hairuKa は見出しが枠に 1 行で入るか（クライアントが今の知らせの幅で測る）。窮地の
+-- 知らせは、候補を長い順に試して入る最初のものにする（どれも入らなければ一番短いもの）。省くと一番長い候補
+function GundanNotice.titleOf(notice: Notice, hairuKa: ((title: string) -> boolean)?): string
 	if notice.kind == "Taihi" then
 		return `{notice.name}が一時退避`
 	elseif notice.kind == "Saishutsugeki" then
@@ -217,11 +246,16 @@ function GundanNotice.titleOf(notice: Notice): string
 	elseif notice.kind == "Kyoteki" then
 		return `強敵 {notice.name} 現る`
 	elseif notice.kind == "Kyuchi" then
-		-- 何人かをまとめた知らせと、名前の長い知らせは、枠の幅に収まるよう「伏兵に」を省く
-		if (notice.ninzu or 1) > 1 or mojisu(notice.name) > GundanNotice.KYUCHI_NAME_MAX then
-			return `{notice.name}が囲まれた！`
+		local koho = kyuchiKohoOf(notice)
+		if not hairuKa then
+			return koho[1]
 		end
-		return `{notice.name}が伏兵に囲まれた！`
+		for _, title in koho do
+			if hairuKa(title) then
+				return title
+			end
+		end
+		return koho[#koho]
 	elseif notice.kind == "Utareta" then
 		return `{notice.name}が討たれた…`
 	end
@@ -351,6 +385,9 @@ function GundanNotice.isNotice(value: unknown): boolean
 		return false
 	end
 	if notice.ninzu ~= nil and type(notice.ninzu) ~= "number" then
+		return false
+	end
+	if notice.jakutai ~= nil and type(notice.jakutai) ~= "string" then
 		return false
 	end
 	return notice.saki == nil or type(notice.saki) == "string"

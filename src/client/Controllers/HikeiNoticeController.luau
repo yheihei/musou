@@ -3335,8 +3335,13 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 				return
 			end
 		end
-		local panel, title, detailLabel =
-			showPanel(GundanNotice.titleOf(notice), detail, Colors.Gun[notice.gun], false, true)
+		-- 見出しは、今の知らせの幅に縮める下限の文字で 1 行に入る候補を選ぶ（窮地の知らせの「カルマ・アトザ・アウンが…」は、
+		-- 狭いタッチの配置では「カルマら3人が…」。#372）
+		local haba = noticeWidth() - (STRIPE + 20) - ORIKAESHI_YUTORI
+		local midashi = GundanNotice.titleOf(notice, function(text: string): boolean
+			return TextService:GetTextSize(text, Ui.TextSize.Small, Ui.Font.Heavy, Vector2.new(4096, 4096)).X <= haba
+		end)
+		local panel, title, detailLabel = showPanel(midashi, detail, Colors.Gun[notice.gun], false, true)
 		-- 出す途中の並べ直しが、待っていた別の知らせを出してこの枠を押し出していたら覚えない
 		if yuzureru and panel.Parent then
 			taihiOf[panel] = notice.name

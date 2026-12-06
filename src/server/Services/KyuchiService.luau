@@ -17,10 +17,14 @@
 --   印を付け（無限の追手と同じ）、将の部隊とすぐ交戦にする（ButaiService.startKosen。秘計の伏兵の奇襲と同じ口。近くに
 --   味方の部隊がいても断らない）。将はその場にとどめる（JoninService.overrideMokutekichi。とどめている間は上忍同士の
 --   データの戦いから外れるので、将の体力を減らすのは下の減りだけになる）
--- - 知らせ「{名前}が伏兵に囲まれた！」は、「救え」を出してよくなった見回り（Kyuchi.shiraseToru。不覚の台詞を言わない
---   行は囲んだ見回り、言う行はその行の台詞の出だしから SukueMaByo 秒後。何人も並べた時は 1 人ずつ）で送る（同じ見回りの将は
---   1 本にまとめる。GundanService.kyuchiShirase）。時刻は task.delay で持たず、見回りのたびに行の状態から決める。その前に
---   片付いた行は送らない
+-- - 知らせ「{名前}が伏兵に囲まれた！」（弱体の行は「{名前}が{弱体の名前}で弱体化！」。#372）は、「救え」を出してよくなった
+--   見回り（Kyuchi.shiraseToru。不覚の台詞を言わない行は囲んだ見回り、言う行はその行の台詞の出だしから SukueMaByo 秒後）で
+--   送る。同じ呼び出しで予兆に入った組は、組の全員が出してよくなった見回りで 1 本にまとめる（#372。1 人ずつだと台詞の後ろに
+--   並んで待ちの上限で外れた。#365 の side 1）。弱体が違う行は別の 1 本（Kyuchi.shiraseMatomeOf。GundanService.kyuchiShirase）。
+--   時刻は task.delay で持たず、見回りのたびに行の状態から決める。その前に片付いた行は送らず、組でも待たない
+-- - 弱体（#372。Jakutai.luau）: 見た目の種類の欄 Jakutai を持つ行が将を囲んだ時（伏兵を出せた時）に、将へ弱体を掛ける
+--   （JoninService.setHosei のキー付きの補正と、状態の Attribute の Jakutai。描くのはクライアントの JakutaiController）。
+--   見回りのたびに、罠の主が 1 度倒れた弱体を全員から外し（Jakutai.tokeru）、補正の無い将（作り直された上忍）へ掛け直す
 -- - 囲んでいる間の見え方（#356）: 囲む伏兵の部隊に、部隊の省ける欄を 2 つ付ける（ButaiService.setNarabi = 囲まれた将を中心に
 --   した輪、setWakuSaki = 輪の数までは個体を先に出す。値は Kyuchi.narabiOf・wakuSakiOf）。個体を席に出して席へ戻すのは
 --   GeninKotaiService で、ここは付けて外すだけ（救えた・倒された・消えたで外す。部隊が無くなれば ButaiService が忘れる）
@@ -58,6 +62,7 @@ local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local Jakutai = require(ReplicatedStorage.Shared.Jakutai)
 local Kyuchi = require(ReplicatedStorage.Shared.Kyuchi)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
@@ -95,6 +100,8 @@ local utaretaZumi: { [string]: boolean } = {}
 local nushiJonin: { [string]: string } = {}
 local nushiDashita: { [string]: boolean } = {}
 local kiroku: { Kiroku } = {}
+-- 将に掛けた弱体（#372）
+local jakutai: Jakutai.State = Jakutai.new()
 
 local function round(value: number): number
 	return math.round(value * 10) / 10
@@ -116,6 +123,7 @@ local function clear()
 	table.clear(nushiJonin)
 	table.clear(nushiDashita)
 	table.clear(kiroku)
+	jakutai = Jakutai.new()
 end
 
 -- 罠の地域の中心（ワールド）。拠点の目印がまだ読めなければ nil
@@ -336,17 +344,38 @@ local function serifu(current: Kyuchi.State, d: Kyuchi.Dekigoto, teigi: Dankai.K
 	nokosu(if okutta then "Serifu" else "SerifuShippai", `{teigi.id}:{d.sho}:{nakami.id}`)
 end
 
--- 知らせ「囲まれた！」を、「救え」を出してよくなった将のぶんだけ送る（同じ見回りのぶんは 1 本。#365）
+-- 知らせ「囲まれた！」か弱体（#372）を、「救え」を出してよくなった組のぶんだけ送る（組は全員そろってから 1 本。弱体ごとに 1 本）
 local function kakomaretaShirase(current: Kyuchi.State)
-	local kakomareta: { string } = {}
-	for _, wana in Kyuchi.shiraseToru(current, os.clock(), dashita) do
-		if wana.sho then
-			table.insert(kakomareta, wana.sho)
-		end
+	for _, matome in Kyuchi.shiraseMatomeOf(Kyuchi.shiraseToru(current, os.clock(), dashita)) do
+		local okutta = GundanService.kyuchiShirase("Kyuchi", matome.sho, matome.jakutai)
+		nokosu(
+			if okutta then "Shirase" else "ShiraseShippai",
+			`Kyuchi:{table.concat(matome.sho, "+")}{if matome.jakutai then ":" .. matome.jakutai else ""}`
+		)
 	end
-	if #kakomareta > 0 then
-		local okutta = GundanService.kyuchiShirase("Kyuchi", kakomareta)
-		nokosu(if okutta then "Shirase" else "ShiraseShippai", `Kyuchi:{table.concat(kakomareta, "+")}`)
+end
+
+-- 弱体（#372）を将の補正と状態に合わせる。罠の主が 1 度倒れた弱体を全員から外し、掛かっているのに補正の無い将（再起・作り直し
+-- の後）へ掛け直す（何度呼んでも同じ）
+local function jakutaiAwaseru()
+	for _, kakari in Jakutai.tokeru(jakutai, nushiTaoretaOf()) do
+		JoninService.setHosei(kakari.sho, Jakutai.keyOf(kakari.id), nil)
+		JoninService.setJakutai(kakari.sho, Jakutai.mitameOf(jakutai, kakari.sho))
+		nokosu("Tokeru", `{kakari.sho}:{kakari.id}`)
+	end
+	for _, sho in Jakutai.shoListOf(jakutai) do
+		local jonin = JoninService.get(sho)
+		if not jonin then
+			continue
+		end
+		local function aru(key: string): boolean
+			return jonin.hikeiHosei[key] ~= nil
+		end
+		for _, id in Jakutai.tarinaiOf(jakutai, sho, aru) do
+			JoninService.setHosei(sho, Jakutai.keyOf(id), Jakutai.hoseiOf(id))
+			nokosu("Jakutai", `{sho}:{id}`)
+		end
+		JoninService.setJakutai(sho, Jakutai.mitameOf(jakutai, sho))
 	end
 end
 
@@ -367,7 +396,10 @@ local function okosu(current: Kyuchi.State, list: { Kyuchi.Dekigoto })
 			end
 			nokosu("Modosu", `{teigi.id}:{tostring(d.sho)}`)
 		elseif d.shurui == "Kakomu" then
-			kakomu(d, teigi)
+			-- 伏兵を出せた囲みだけ、行の弱体を掛ける（#372。補正と見た目は下の jakutaiAwaseru）
+			if kakomu(d, teigi) then
+				Jakutai.kyuchiKara(jakutai, { d }, current, nushiTaoretaOf())
+			end
 		elseif d.shurui == "Serifu" then
 			serifu(current, d, teigi)
 		elseif d.shurui == "Heri" then
@@ -408,7 +440,8 @@ local function okosu(current: Kyuchi.State, list: { Kyuchi.Dekigoto })
 			print(`[Kyuchi] {teigi.id}: 消えた（{tostring(d.riyu)}）`)
 		end
 	end
-	-- 知らせは、この見回りの台詞を送った後に送る（次の将の台詞が、前の将の「囲まれた！」より先に順番待ちへ入る）
+	jakutaiAwaseru()
+	-- 知らせは、この見回りの台詞を送った後に送る（組の最後の将の台詞が、組の知らせより先に順番待ちへ入る）
 	kakomaretaShirase(current)
 	if #utaretaSho > 0 then
 		local okutta = GundanService.kyuchiShirase("Utareta", utaretaSho)
@@ -537,7 +570,10 @@ local function registerDebugCommands()
 			.. "shirase・今「救え」を出しているか sukue・地域の中心と大きさ・"
 			.. "今地域の中にいる相手 naka と、今の段 ima・同時の数 doji・両軍の士気 shiki・目標を替えているか mokuhyoKae・"
 			.. "目標の対象 taisho・記録 kiroku と、罠の主（#343。行の nushi）ごとの部隊 butai・上忍 jonin・戦場に出たか deta・"
-			.. "倒されたか taoreta を JSON で返す。記録の Serifu は、不覚の台詞（#365）が「罠 ID:将 ID:台詞 ID」、お礼が「台詞 ID」",
+			.. "倒されたか taoreta と、この出撃で弱体（#372）が掛かった将ごとの jakutai（今掛かっている弱体 ima・体の見た目の"
+			.. "Attribute mitame・弱体ごとの今の能力値の倍率 bai（今の値 ÷ その弱体の補正だけを除いた値。外れると 1））を JSON で返す。"
+			.. "記録の Serifu は、不覚の台詞（#365）が「罠 ID:将 ID:台詞 ID」、お礼が「台詞 ID」。弱体は Jakutai（掛けた）・Tokeru（外した）"
+			.. "が「将 ID:弱体」、知らせは Shirase が「Kyuchi:将 ID+…[:弱体]」",
 		function()
 			local current = state
 			local now = os.clock()
@@ -614,7 +650,33 @@ local function registerDebugCommands()
 					taoreta = taoreta[butaiId] == true,
 				})
 			end
+			local jakutaiList = {}
+			local jakutaiSho = {}
+			for sho in jakutai.kiroku do
+				table.insert(jakutaiSho, sho)
+			end
+			table.sort(jakutaiSho)
+			for _, sho in jakutaiSho do
+				local jonin = JoninService.get(sho)
+				local bai = {}
+				for _, id in jakutai.kiroku[sho] do
+					local each = {}
+					for name, value in if jonin then Jonin.hoseiBaiOf(jonin, Jakutai.keyOf(id)) else {} do
+						each[name] = math.round(value * 1000) / 1000
+					end
+					bai[id] = each
+				end
+				local folder = ReplicatedStorage:FindFirstChild(JoninService.FOLDER)
+				local jotai = if folder then folder:FindFirstChild(sho) else nil
+				table.insert(jakutaiList, {
+					sho = sho,
+					ima = Jakutai.listOf(jakutai, sho),
+					mitame = if jotai then jotai:GetAttribute("Jakutai") else nil,
+					bai = bai,
+				})
+			end
 			return HttpService:JSONEncode({
+				jakutai = jakutaiList,
 				nushi = nushiList,
 				stage = if current then current.stageId else nil,
 				ima = DankaiService.imaOf(),

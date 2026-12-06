@@ -3632,6 +3632,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Wana = Config.Wana
 	-- 窮地（#339。仮の値。値は Kyuchi.spec.luau が確かめる）
 	SNAPSHOT.Kyuchi = Config.Kyuchi
+	-- 将の弱体（#372。仮の値。値は Jakutai.spec.luau が確かめる）
+	SNAPSHOT.Jakutai = Config.Jakutai
 	-- 無限の追手（#212。仮の値。値は OiteMugen.spec.luau が確かめる）
 	SNAPSHOT.OiteMugen = Config.OiteMugen
 	-- 増援の来襲の知らせ（#330。仮の値。値は RaishuNotice.spec.luau が確かめる）

@@ -41,11 +41,14 @@
 --   行の表の順に並べ、1 人ずつ SukueMaByo 秒ずらす（本人 2026-12-06 06:42「3人とも話させて」。0・2.5・5 秒）。何人も
 --   並べた組の台詞は、出しておく秒（serifuByoOf）を付けて返す（今の 1 本 5.5 秒のままだと、前の台詞の上に次が詰まる）。
 --   台詞を持たない将は順に数えない
--- - 「救え」（知らせ「囲まれた！」と目標「{名前}を救え！」）は 1 人ずつ、その行の serifuAt + SukueMaByo を過ぎてから
---   （sukueDeruKa。囲んでいる行だけ。台詞を持たない行は囲んだらすぐ）。目標の文は「カルマを救え！」→「カルマ・アトザを
---   救え！」→「カルマら3人を救え！」と伸びる。知らせは、出してよくなった見回りのぶんを 1 本（shiraseToru）。囲み・体力の
---   減り・交戦は今までどおり予兆の YochoByo 秒後で、見せ方だけ遅らせる。片付いた行（救えた・主が倒された・将が倒れた・
---   消えた）は、まだ言っていなければ台詞も、「救え」も知らせも出ない
+-- - 「救え」（目標「{名前}を救え！」）は 1 人ずつ、その行の serifuAt + SukueMaByo を過ぎてから（sukueDeruKa。囲んでいる
+--   行だけ。台詞を持たない行は囲んだらすぐ）。目標の文は「カルマを救え！」→「カルマ・アトザを救え！」→「カルマら3人を
+--   救え！」と伸びる。囲み・体力の減り・交戦は今までどおり予兆の YochoByo 秒後で、見せ方だけ遅らせる。片付いた行（救えた・
+--   主が倒された・将が倒れた・消えた）は、まだ言っていなければ台詞も、「救え」も知らせも出ない
+-- - 知らせ（「{名前}が伏兵に囲まれた！」か、弱体の行は「{名前}が{弱体の名前}で弱体化！」。#372）は、同じ呼び出しで予兆に
+--   入った組の全員が「救え」を出してよくなった見回りで 1 本にまとめる（shiraseToru・shiraseMatomeOf。「カルマ・アトザ・
+--   アウンが糸脈で弱体化！」。組の最後の台詞の後）。片付いた行は待たない
+-- - 弱体（#372）: 見た目の種類の欄 Jakutai（jakutaiOf）を持つ行に囲まれた将に掛ける。掛け外しは Jakutai.luau
 
 local Config = require("./Config")
 local Dankai = require("./Dankai")
@@ -754,18 +757,77 @@ function Kyuchi.sukueListOf(state: State, now: number, params: Params?): { Wana 
 	return list
 end
 
--- 知らせ「囲まれた！」を今の見回りで出す罠を取り出す（表の順。動かす側が 1 本にまとめて送る）。「救え」を出してよく
--- （sukueDeruKa）、まだ知らせを出していない罠で、伏兵を出せた罠（deta。罠の ID → true。出せなかった罠は次の見回りで
--- 消えるので知らせない）。取り出した罠には出した時刻を覚えて、次からは返さない
+-- 罠 wana の知らせを今出してよいか（まだ出していない・伏兵を出せた・「救え」を出してよい）
+local function shiraseDeruKa(wana: Wana, now: number, deta: { [string]: boolean }, params: Params?): boolean
+	return wana.shiraseAt == nil and deta[wana.teigi.id] == true and Kyuchi.sukueDeruKa(wana, now, params)
+end
+
+-- 罠 wana と同じ組（同じ呼び出しで予兆に入った = 予兆の時刻 yochoAt が同じ行。#372）に、まだ知らせを出していなくて、今は
+-- 出せない行（予兆の間・台詞の出だしから SukueMaByo 秒の前・伏兵が見えない）が残っているか。片付いた行（救えた・倒された・
+-- 消えた・待ちへ戻った）は待たない
+local function kumiMachiKa(state: State, wana: Wana, now: number, deta: { [string]: boolean }, params: Params?): boolean
+	local yochoAt = wana.yochoAt
+	if yochoAt == nil then
+		return false
+	end
+	for _, hoka in state.list do
+		if
+			hoka ~= wana
+			and hoka.yochoAt == yochoAt
+			and hoka.shiraseAt == nil
+			and (hoka.jotai == "Yocho" or hoka.jotai == "Kakomi")
+			and not shiraseDeruKa(hoka, now, deta, params)
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- 知らせ（「囲まれた！」か弱体。#339・#372）を今の見回りで出す罠を取り出す（表の順。動かす側が shiraseMatomeOf で 1 本に
+-- まとめて送る）。「救え」を出してよく（sukueDeruKa）、まだ知らせを出していない罠で、伏兵を出せた罠（deta。罠の ID → true。
+-- 出せなかった罠は次の見回りで消えるので知らせない）。同じ呼び出しで予兆に入った組（#365 の不覚の台詞を順に言う組）は、
+-- 組の全員が出せるようになるまで待って一緒に取り出す（#372。1 人ずつ出すと台詞の後ろに並んで待ちの上限で外れた。#365 の
+-- side 1）。組の行が片付けば、その行は待たない。取り出した罠には出した時刻を覚えて、次からは返さない
 function Kyuchi.shiraseToru(state: State, now: number, deta: { [string]: boolean }, params: Params?): { Wana }
 	local list: { Wana } = {}
 	for _, wana in state.list do
-		if wana.shiraseAt == nil and deta[wana.teigi.id] and Kyuchi.sukueDeruKa(wana, now, params) then
-			wana.shiraseAt = now
+		if shiraseDeruKa(wana, now, deta, params) and not kumiMachiKa(state, wana, now, deta, params) then
 			table.insert(list, wana)
 		end
 	end
+	for _, wana in list do
+		wana.shiraseAt = now
+	end
 	return list
+end
+
+-- 取り出した知らせの罠 list（shiraseToru）を、知らせ 1 本ずつの中身にまとめる（#372）。弱体（jakutaiOf）が同じ行どうしを
+-- 1 本にし（弱体の無い行は「囲まれた！」の 1 本）、本は最初に出てくる行の順、将は行の順。窮地の種類・ステージでは分けない
+export type ShiraseMatome = { jakutai: string?, sho: { string } }
+
+function Kyuchi.shiraseMatomeOf(list: { Wana }, params: Params?): { ShiraseMatome }
+	local matome: { ShiraseMatome } = {}
+	for _, wana in list do
+		local sho = wana.sho
+		if not sho then
+			continue
+		end
+		local jakutai = Kyuchi.jakutaiOf(wana.teigi, params)
+		local hon: ShiraseMatome? = nil
+		for _, each in matome do
+			if each.jakutai == jakutai then
+				hon = each
+				break
+			end
+		end
+		if hon then
+			table.insert(hon.sho, sho)
+		else
+			table.insert(matome, { jakutai = jakutai, sho = { sho } })
+		end
+	end
+	return matome
 end
 
 -- 囲まれた将が倒された時に、窮地が足す士気の上下（味方軍を下げる量、敵軍を上げる量）。組 shiki の Utareta・UtaretaTeki は
@@ -780,6 +842,13 @@ function Kyuchi.arawareOf(mitame: string, params: Params?): string?
 	local p = params or Config.Kyuchi
 	local row = p.Mitame[mitame]
 	return if row then row.Araware else nil
+end
+
+-- 行 teigi に囲まれた将に掛ける弱体（#372。見た目の種類の欄 Jakutai。Config.luau の Jakutai 節の Teigi の名前）。無ければ nil
+function Kyuchi.jakutaiOf(teigi: Dankai.Kyuchi, params: Params?): string?
+	local p = params or Config.Kyuchi
+	local row = p.Mitame[teigi.mitame]
+	return if row then row.Jakutai else nil
 end
 
 -- 罠の表 list の検査。問題の文の並びを返す（無ければ空）
@@ -867,6 +936,19 @@ function Kyuchi.kensa(
 		end
 		if p.Shiki[teigi.shiki] == nil then
 			table.insert(mondai, `窮地 {id} の shiki {teigi.shiki} は Kyuchi 節の Shiki に無い`)
+		end
+		-- 将の弱体（#372）は、見た目の種類の欄 Jakutai から引く。定義があり、罠の主が倒れた時に解ける弱体の行は主を書く
+		local jakutai = Kyuchi.jakutaiOf(teigi, p)
+		if jakutai ~= nil then
+			local jakutaiTeigi = Config.Jakutai.Teigi[jakutai]
+			if jakutaiTeigi == nil then
+				table.insert(mondai, `窮地 {id} の弱体 {jakutai} は Jakutai 節の Teigi に無い`)
+			elseif jakutaiTeigi.Tokeru == "Nushi" and nushi == nil then
+				table.insert(
+					mondai,
+					`窮地 {id} の弱体 {jakutai} は罠の主で解けるが、行に罠の主 nushi が無い`
+				)
+			end
 		end
 		local araware = Kyuchi.arawareOf(teigi.mitame, p)
 		if araware == nil then

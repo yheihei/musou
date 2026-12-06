@@ -1282,13 +1282,29 @@ function JoninService.setButai(id: string, butaiId: string): boolean
 	return true
 end
 
--- 秘計 hikeiId の効果の補正を足すか（modifiers を渡す）、外す（nil を渡す）。いなければ false
-function JoninService.setHikeiHosei(id: string, hikeiId: string, modifiers: { Stats.Modifier }?): boolean
+-- キー key の補正（秘計の効果・将の弱体。Jonin.setHosei）を足すか（modifiers を渡す）、外す（nil を渡す）。いなければ false
+function JoninService.setHosei(id: string, key: string, modifiers: { Stats.Modifier }?): boolean
 	local jonin = find(id)
 	if not jonin then
 		return false
 	end
-	Jonin.setHikeiHosei(jonin, hikeiId, modifiers)
+	Jonin.setHosei(jonin, key, modifiers)
+	return true
+end
+
+-- 秘計 hikeiId の効果の補正を足すか（modifiers を渡す）、外す（nil を渡す）。いなければ false
+function JoninService.setHikeiHosei(id: string, hikeiId: string, modifiers: { Stats.Modifier }?): boolean
+	return JoninService.setHosei(id, hikeiId, modifiers)
+end
+
+-- 将 id の体に出す弱体の見た目（#372。Config.luau の Jakutai 節の Teigi の名前。nil で外す）を、状態の Attribute の Jakutai に
+-- 書く（描くのはクライアントの JakutaiController）。状態は再起しても同じものを使うので、再起の後も残る。いなければ false
+function JoninService.setJakutai(id: string, jakutaiId: string?): boolean
+	local state = if folder then folder:FindFirstChild(id) else nil
+	if not state then
+		return false
+	end
+	state:SetAttribute("Jakutai", jakutaiId)
 	return true
 end
 

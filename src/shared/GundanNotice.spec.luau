@@ -408,9 +408,13 @@ test(
 			end
 		end
 		local hairanai: { string } = {}
+		-- 窮地の知らせは、クライアントが今の幅で入る候補を選ぶ（#372。titleOf の hairuKa）
+		local function hairuKa(title: string): boolean
+			return BattleStatus.textWidth(title, CHIISAI) <= rowWidth
+		end
 		for name in names do
 			for _, kind in GundanNotice.kinds do
-				local title = GundanNotice.titleOf(notice(kind, name, 0))
+				local title = GundanNotice.titleOf(notice(kind, name, 0), hairuKa)
 				local width = BattleStatus.textWidth(title, CHIISAI)
 				if width > rowWidth then
 					table.insert(hairanai, `「{title}」{width}`)
@@ -656,32 +660,78 @@ test(
 )
 
 test(
-	"窮地の知らせ（#339）は、今ある上忍の軍団の知らせの種類。「{名前}が伏兵に囲まれた！」、何人かは 1 本にまとめて「令・紫苑が囲まれた！」、倒されたら「{名前}が討たれた…」。添える文は無い",
+	"窮地の知らせ（#339・#372）は、今ある上忍の軍団の知らせの種類。「{名前}が伏兵に囲まれた！」、何人かは全員の名前を 1 本にまとめて「令・紫苑が伏兵に囲まれた！」、弱体の罠は「カルマ・アトザ・アウンが糸脈で弱体化！」、倒されたら「{名前}が討たれた…」。添える文は無い",
 	function()
-		local function kyuchi(name: string, ninzu: number?): GundanNotice.Notice
-			return { kind = "Kyuchi", name = name, gun = "Mikatagun", yobihei = 0, id = "KariRei", ninzu = ninzu }
+		local function kyuchi(name: string, ninzu: number?, jakutai: string?): GundanNotice.Notice
+			return {
+				kind = "Kyuchi",
+				name = name,
+				gun = "Mikatagun",
+				yobihei = 0,
+				id = "KariRei",
+				ninzu = ninzu,
+				jakutai = jakutai,
+			}
 		end
 		expect(table.find(GundanNotice.kinds, "Kyuchi") ~= nil).toBe(true)
 		expect(table.find(GundanNotice.kinds, "Utareta") ~= nil).toBe(true)
 		expect(GundanNotice.isNotice(kyuchi("令", 1))).toBe(true)
 		expect(GundanNotice.isNotice(kyuchi("令"))).toBe(true)
+		expect(GundanNotice.isNotice(kyuchi("令", 1, "Shimyaku"))).toBe(true)
 		local wrong = kyuchi("令") :: any
 		wrong.ninzu = "2"
 		expect(GundanNotice.isNotice(wrong)).toBe(false)
+		local wrongJakutai = kyuchi("令") :: any
+		wrongJakutai.jakutai = 1
+		expect(GundanNotice.isNotice(wrongJakutai)).toBe(false)
 		expect(GundanNotice.titleOf(kyuchi("令", 1))).toBe("令が伏兵に囲まれた！")
 		expect(GundanNotice.titleOf(kyuchi("令"))).toBe("令が伏兵に囲まれた！")
 		expect(GundanNotice.detailOf(kyuchi("令"))).toBe("")
-		-- 名前のまとめ方: 「・」でつなぎ、長ければ最初の名前と人数
+		-- 名前のまとめ方: 窮地の知らせは全員の名前を「・」でつなぐ（目標の文の matomeNameOf は長ければ最初の名前と人数）
+		expect(GundanNotice.kyuchiNameOf({ "令" })).toBe("令")
+		expect(GundanNotice.kyuchiNameOf({ "カルマ", "アトザ", "アウン" })).toBe(
+			"カルマ・アトザ・アウン"
+		)
 		expect(GundanNotice.matomeNameOf({ "令" })).toBe("令")
 		expect(GundanNotice.matomeNameOf({ "令", "紫苑" })).toBe("令・紫苑")
 		expect(GundanNotice.matomeNameOf({ "令", "紫苑", "餡音" })).toBe("令・紫苑・餡音")
 		expect(GundanNotice.matomeNameOf({ "カルマ", "アトザ", "アウン" })).toBe("カルマら3人")
-		expect(GundanNotice.titleOf(kyuchi(GundanNotice.matomeNameOf({ "令", "紫苑" }), 2))).toBe(
-			"令・紫苑が囲まれた！"
+		local sannin = GundanNotice.kyuchiNameOf({ "カルマ", "アトザ", "アウン" })
+		-- 弱体の無い行も弱体の行も同じ形（#372 の PM判断 2026-12-06 13:45）。弱体の名前は定義の Na
+		expect(GundanNotice.titleOf(kyuchi(GundanNotice.kyuchiNameOf({ "令", "紫苑" }), 2))).toBe(
+			"令・紫苑が伏兵に囲まれた！"
 		)
-		expect(GundanNotice.titleOf(kyuchi("カルマら3人", 3))).toBe("カルマら3人が囲まれた！")
+		expect(GundanNotice.titleOf(kyuchi(sannin, 3))).toBe(
+			"カルマ・アトザ・アウンが伏兵に囲まれた！"
+		)
+		expect(GundanNotice.titleOf(kyuchi(sannin, 3, "Shimyaku"))).toBe(
+			"カルマ・アトザ・アウンが糸脈で弱体化！"
+		)
+		expect(GundanNotice.titleOf(kyuchi("カルマ", 1, "Shimyaku"))).toBe("カルマが糸脈で弱体化！")
+		-- 定義の無い弱体は「伏兵に囲まれた！」
+		expect(GundanNotice.titleOf(kyuchi("令", 1, "Nai"))).toBe("令が伏兵に囲まれた！")
+		-- 枠に入らなければ、最初の名前と人数 →（弱体の無い知らせだけ）「伏兵に」を省く、の順に縮める（クライアントが測る）
+		local function habaMade(max: number): (string) -> boolean
+			return function(title: string): boolean
+				return (utf8.len(title) or #title) <= max
+			end
+		end
+		expect(GundanNotice.titleOf(kyuchi(sannin, 3, "Shimyaku"), habaMade(20))).toBe(
+			"カルマ・アトザ・アウンが糸脈で弱体化！"
+		)
+		expect(GundanNotice.titleOf(kyuchi(sannin, 3, "Shimyaku"), habaMade(18))).toBe(
+			"カルマら3人が糸脈で弱体化！"
+		)
+		expect(GundanNotice.titleOf(kyuchi(sannin, 3), habaMade(16))).toBe(
+			"カルマら3人が伏兵に囲まれた！"
+		)
+		expect(GundanNotice.titleOf(kyuchi(sannin, 3), habaMade(13))).toBe("カルマら3人が囲まれた！")
 		-- 上忍のデータが引けなくてキャラクター ID が名前になった時は「伏兵に」を省く（一番狭い知らせの幅に入れる）
-		expect(GundanNotice.titleOf(kyuchi("KariShion", 1))).toBe("KariShionが囲まれた！")
+		expect(GundanNotice.titleOf(kyuchi("KariShion", 1), habaMade(14))).toBe("KariShionが囲まれた！")
+		-- どれも入らなければ一番短い候補
+		expect(GundanNotice.titleOf(kyuchi(sannin, 3, "Shimyaku"), habaMade(1))).toBe(
+			"カルマら3人が糸脈で弱体化！"
+		)
 		local utareta: GundanNotice.Notice = { kind = "Utareta", name = "紫苑", gun = "Mikatagun", yobihei = 0 }
 		expect(GundanNotice.isNotice(utareta)).toBe(true)
 		expect(GundanNotice.titleOf(utareta)).toBe("紫苑が討たれた…")
@@ -701,6 +751,9 @@ test(
 	function()
 		local narrowest = touchNoticesOf()
 		local rowWidth = narrowest - 6 - 20
+		local function hairuKa(title: string): boolean
+			return BattleStatus.textWidth(title, CHIISAI) <= rowWidth
+		end
 		local hairanai: { string } = {}
 		local kazu = 0
 		for stageId, haichi in Haichi.definitions do
@@ -712,14 +765,19 @@ test(
 			end
 			local function check(list: { string })
 				kazu += 1
-				for _, kind in { "Kyuchi", "Utareta" } :: { GundanNotice.Kind } do
+				for _, kumi in { { "Kyuchi", nil }, { "Kyuchi", "Shimyaku" }, { "Utareta", nil } } :: { { any } } do
+					local kind = kumi[1] :: GundanNotice.Kind
+					-- 窮地の知らせは全員の名前（GundanService.kyuchiShirase）を、入る候補へ縮める（#372）
 					local title = GundanNotice.titleOf({
 						kind = kind,
-						name = GundanNotice.matomeNameOf(list),
+						name = if kind == "Kyuchi"
+							then GundanNotice.kyuchiNameOf(list)
+							else GundanNotice.matomeNameOf(list),
 						gun = "Mikatagun",
 						yobihei = 0,
 						ninzu = #list,
-					})
+						jakutai = kumi[2],
+					}, hairuKa)
 					local width = BattleStatus.textWidth(title, CHIISAI)
 					if width > rowWidth then
 						table.insert(hairanai, `{stageId}「{title}」{width}`)
@@ -740,6 +798,18 @@ test(
 				end
 			end
 		end
+		-- PC の知らせの幅（HikeiNoticeController の WIDTH 320）では、伊賀3 の 3 人を縮めずに書ける（#372 の PM判断の文）
+		local pc = 320 - 6 - 20 - 2
+		expect(GundanNotice.titleOf({
+			kind = "Kyuchi",
+			name = GundanNotice.kyuchiNameOf({ "カルマ", "アトザ", "アウン" }),
+			gun = "Mikatagun",
+			yobihei = 0,
+			ninzu = 3,
+			jakutai = "Shimyaku",
+		}, function(title: string): boolean
+			return BattleStatus.textWidth(title, CHIISAI) <= pc
+		end)).toBe("カルマ・アトザ・アウンが糸脈で弱体化！")
 		expect(kazu > 100).toBe(true)
 		expect(hairanai).toEqual({})
 	end

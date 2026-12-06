@@ -323,11 +323,12 @@ function GundanService.kyotekiShirase(id: string): boolean
 	return true
 end
 
--- 窮地（#339）の知らせを出撃メンバー全員に送る。kind は Kyuchi（「{名前}が伏兵に囲まれた！」。何人かなら名前を「・」で
--- つないで「{名前}・{名前}が囲まれた！」の 1 本）か Utareta（「{名前}が討たれた…」）。ids は将のキャラクター ID（並べた順）。
+-- 窮地（#339）の知らせを出撃メンバー全員に送る。kind は Kyuchi（「{名前}が伏兵に囲まれた！」。何人かなら全員の名前を「・」で
+-- つないだ 1 本。GundanNotice.kyuchiNameOf。jakutai を渡すと「{名前}が{弱体の名前}で弱体化！」。#372）か Utareta（「{名前}が
+-- 討たれた…」。名前は matomeNameOf）。ids は将のキャラクター ID（並べた順）。
 -- 今ある上忍の軍団の知らせと同じ Remote と並びで出す（自分の軍の将なら危機の知らせ。DaiEnshutsu の KIKI_GUNDAN）。
 -- 軍団の帳簿は見ない。名前の引けない将は飛ばし、1 人も引けなければ送らずに false
-function GundanService.kyuchiShirase(kind: "Kyuchi" | "Utareta", ids: { string }): boolean
+function GundanService.kyuchiShirase(kind: "Kyuchi" | "Utareta", ids: { string }, jakutai: string?): boolean
 	local remote = noticeRemote
 	local names: { string } = {}
 	local gun: Gun.Gun? = nil
@@ -343,12 +344,13 @@ function GundanService.kyuchiShirase(kind: "Kyuchi" | "Utareta", ids: { string }
 	end
 	local notice: GundanNotice.Notice = {
 		kind = kind,
-		name = GundanNotice.matomeNameOf(names),
+		name = if kind == "Kyuchi" then GundanNotice.kyuchiNameOf(names) else GundanNotice.matomeNameOf(names),
 		gun = gun,
 		yobihei = 0,
 		saki = nil,
 		id = table.concat(ids, "+"),
 		ninzu = #names,
+		jakutai = if kind == "Kyuchi" then jakutai else nil,
 	}
 	log(`知らせ（窮地 {notice.id}）: {GundanNotice.titleOf(notice)}`)
 	for _, member in StageService.getMembers() do

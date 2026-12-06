@@ -9,7 +9,7 @@
 -- （setTsuyosa。組は置き換えるので、出し直しても重ならない）。
 -- 自分の軍の支配エリアの中では、攻撃と防御が上がる（ShihaiArea.modifiersOf）。
 -- 自軍の兵站切断の区域の中では、体力以外の4つが下がる（HeitanSetsudan.modifiersOf。#101 の PM判断 2026-11-04 20:49。1つの状態で足し外しする）。
--- 秘計の効果（鬼神化など）の補正は、秘計 ID ごとに setHikeiHosei で足し外しする。
+-- 秘計の効果（鬼神化など）と将の弱体（#372）の補正は、キーごとに setHosei で足し外しする（秘計は setHikeiHosei でも同じ）。
 -- 敵軍の上忍と首領の体力は、出撃したときのパーティーの人数で上げる（PartySize.modifiersOf）。
 -- 攻撃で減る体力（与えたダメージ）は、威力を防御で軽減し、今の体力で切った値（damageOf）。
 -- 体力が 0 になると倒れる。率いていた部隊は残し、士気だけを下げる（Butai.loseJonin）。
@@ -266,11 +266,33 @@ function Jonin.setHeitanSetsudan(jonin: Jonin, setsudan: boolean): boolean
 	return true
 end
 
--- 秘計 hikeiId の効果の補正を足すか（modifiers を渡す）、外す（nil を渡す）。能力値を求め直す。
--- 体力の最大を変える補正は渡さない（今の体力はそのまま）
-function Jonin.setHikeiHosei(jonin: Jonin, hikeiId: string, modifiers: { Stats.Modifier }?)
-	jonin.hikeiHosei[hikeiId] = if modifiers then table.clone(modifiers) else nil
+-- キー key の補正を足すか（modifiers を渡す）、外す（nil を渡す）。能力値を求め直す。秘計の効果（鬼神化など。キーは秘計 ID）と
+-- 将の弱体（#372。キーは Jakutai.keyOf）が同じ表に足す。同じキーは置き換えるので重ならず、ほかのキー・兵站切断とは掛け算で
+-- 重なる（Stats.compute）。体力の最大を変える補正は渡さない（今の体力はそのまま）
+function Jonin.setHosei(jonin: Jonin, key: string, modifiers: { Stats.Modifier }?)
+	jonin.hikeiHosei[key] = if modifiers then table.clone(modifiers) else nil
 	motomeNaosu(jonin)
+end
+
+-- 秘計 hikeiId の効果の補正を足すか外す（setHosei のキーを秘計 ID にした呼び方）
+function Jonin.setHikeiHosei(jonin: Jonin, hikeiId: string, modifiers: { Stats.Modifier }?)
+	Jonin.setHosei(jonin, hikeiId, modifiers)
+end
+
+-- キー key の補正が今の能力値に掛けている倍率（能力値ごとに、今の値 ÷ その補正だけを除いた値。基本の値が 0 の能力値と、補正の
+-- 無い時は 1）。確認用の窓口が読む（#372。支配エリア・兵站切断・ほかの補正の分は入らない）
+function Jonin.hoseiBaiOf(jonin: Jonin, key: string): { [string]: number }
+	local nozoku = table.clone(jonin.hikeiHosei)
+	nozoku[key] = nil
+	local nashi =
+		statsOf(jonin.id, jonin.shuryo, jonin.modifiers, jonin.shihaiArea, jonin.heitanSetsudan, nozoku, jonin.tsuyosa)
+	local ima: { [string]: number } = jonin.stats :: any
+	local moto: { [string]: number } = nashi :: any
+	local bai: { [string]: number } = {}
+	for _, name in Stats.names do
+		bai[name] = if moto[name] > 0 then ima[name] / moto[name] else 1
+	end
+	return bai
 end
 
 -- position から target へまっすぐ distance だけ歩いた位置と、target から stopDistance 以内に着いたかを返す。

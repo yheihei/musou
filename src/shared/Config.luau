@@ -2316,9 +2316,40 @@ export type KyuchiShiki = {
 	UtaretaTeki: number,
 }
 
--- 窮地の見た目の種類 1 つ。Araware は、予兆と伏兵の頭の現れに出す演出（Aura 節の Araware の種類）
+-- 窮地の見た目の種類 1 つ。Araware は、予兆と伏兵の頭の現れに出す演出（Aura 節の Araware の種類）。Jakutai は、この見た目の
+-- 罠に囲まれた将に掛ける弱体（Jakutai 節の名前。#372。省くと弱体なし）
 export type KyuchiMitame = {
 	Araware: string,
+	Jakutai: string?,
+}
+
+-- 将の弱体 1 つ（#372）。Na は知らせの名前（「{名前}が{Na}で弱体化！」）、Hosei は能力値ごとの倍率（体力の最大は書かない）、
+-- Mitame は体に出す見た目の種類（クライアントの描き手の表の名前）、Tokeru は解ける時（Nushi = 罠の主が 1 度倒れた時）
+export type JakutaiTeigi = {
+	Na: string,
+	Hosei: { [string]: number },
+	Mitame: string,
+	Tokeru: "Nushi",
+}
+
+-- 体に出す糸の見た目（#372）。Kazu・KazuHikui は 1 人の体に巻く糸の本数（低い画質と重い端末は少ないほう）、Futosa は糸の
+-- 太さ（スタッド）、Iro はおえんの糸の色（KataEnshutsu の Oen の Iro と同じ）、Yure は震えの大きさ（スタッド）と間隔（秒）、
+-- KireByo は解けた時に糸が切れて落ちる秒
+export type JakutaiItoMitame = {
+	Kazu: number,
+	KazuHikui: number,
+	Futosa: number,
+	Iro: { number },
+	Toumei: number,
+	Hikari: number,
+	Yure: number,
+	YureKankaku: number,
+	KireByo: number,
+}
+
+export type JakutaiSection = {
+	Teigi: { [string]: JakutaiTeigi },
+	Ito: JakutaiItoMitame,
 }
 
 export type KyuchiSection = {
@@ -3183,6 +3214,7 @@ export type Config = {
 	Kyoteki: KyotekiSection,
 	Wana: WanaSection,
 	Kyuchi: KyuchiSection,
+	Jakutai: JakutaiSection,
 	OiteMugen: OiteMugenSection,
 	Raishu: RaishuSection,
 	KyotenKiki: KyotenKikiSection,
@@ -11330,8 +11362,35 @@ local Config: Config = {
 		-- 見た目の種類（行の mitame。見た目だけ違って流れは同じ）。伏兵は土煙、糸は白い糸、狐火は狐火の柱（#331 と同じ）
 		Mitame = {
 			Fukuhei = { Araware = "Tsuchikemuri" },
-			Ito = { Araware = "Kumoito" },
+			-- 糸の罠に囲まれた将は糸脈で弱体化する（#372。Jakutai 節）
+			Ito = { Araware = "Kumoito", Jakutai = "Shimyaku" },
 			Kitsunebi = { Araware = "Kitsunebi" },
+		},
+	},
+
+	-- 将の弱体（#372 の本人の依頼 2026-12-06「おえんの罠にかかったキャラは糸で弱体化し、おえんを倒すまで弱体化が続く」）。
+	-- 窮地の見た目の種類（Kyuchi 節の Mitame の Jakutai）から引く。掛け外しの決まりは Jakutai.luau、動かすのは KyuchiService。
+	-- 倍率は将のキー付きの補正（Jonin.setHosei）で、兵站切断の 0.8 とは掛け算で重なる。どれも仮の値で、遊んで決める
+	Jakutai = {
+		Teigi = {
+			Shimyaku = {
+				Na = "糸脈",
+				Hosei = { Attack = 0.7, Defense = 0.8, WalkSpeed = 0.75, AttackSpeed = 0.8 },
+				Mitame = "Ito",
+				Tokeru = "Nushi",
+			},
+		},
+		-- 体に巻き付く糸（胴・両腕・両脚。Beam）。色はおえんの糸と同じ白銀
+		Ito = {
+			Kazu = 6,
+			KazuHikui = 3,
+			Futosa = 0.12,
+			Iro = { 236, 242, 255 },
+			Toumei = 0.15,
+			Hikari = 2,
+			Yure = 0.12,
+			YureKankaku = 0.7,
+			KireByo = 0.5,
 		},
 	},
 
