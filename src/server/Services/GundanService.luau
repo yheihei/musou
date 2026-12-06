@@ -2100,7 +2100,7 @@ function GundanService.start()
 		local mae = GundanService.gekihaChuFuda
 		local fuda: { [string]: boolean } = {}
 		GundanService.gekihaChuFuda = fuda
-		local ok, err = pcall(onDefeated, id, attacker)
+		local ok, err = xpcall(onDefeated, debug.traceback, id, attacker)
 		GundanService.gekihaChuFuda = mae
 		GundanService.gekihaAizu(id, fuda[id] == true)
 		if not ok then

@@ -7,7 +7,7 @@
 --   足元の帯の札は、HikeiNoticeController の showPanel に音の札を渡すと、札が初めて画面に見えたコマで hyoji が呼ばれる
 --   （出さなかった札は鳴らない）。札の出ない出来事（札の出ない敵将の撃破・自分の軍の拠点の陥落）と、上の目標の行の音は、
 --   その出来事を画面に出す所から呼ぶ
--- - SoundPlayer.playUi・KankiKanri.narasu で知らせの音を直接鳴らさない（tools/shirase_oto.spec.luau が見張る）
+-- - SoundPlayer.playUi・KankiKanri.narasu で知らせの音を直接鳴らさない（tools/shirase_oto/shirase_oto.spec.luau が見張る）
 -- - 1 つの状態で良報・悪報・秘計の発動の音の間隔を見て、別々に鳴らして重ねない。戦闘のフェーズの外に出たら間隔を忘れる
 --   （次の出撃に持ち越さない）
 -- - 敵の将（上忍と首領）が倒された合図（Remotes.NotifyGundan の 2 つ目の値 GundanNotice.GEKIHA_AIZU）は、3 つ目の値が
