@@ -10,7 +10,9 @@
 --   そのまま付いていく。タッチの配置で縮んでも、文字は実際の大きさで MOJI_MIN より小さくしない
 -- - 出している行の高さと文字のある範囲を Ui.setMokuhyoGyo に知らせる（上部の会話の枠は高さの分だけ下げ、タッチの配置の
 --   知らせの並びと固定札は、会話の枠を出していない間も行の範囲をよけて下へ寄る。KaiwaMado）
--- - 確かめる用に、行（MokuhyoGyo）の Attribute の Bun に今の文（出していなければ空）を書く
+-- - 確かめる用に、行（MokuhyoGyo）の Attribute の Bun に今の文（出していなければ空）を書く。文が替わった時刻（os.clock）を
+--   Players.LocalPlayer の Attribute の MokuhyoBunT に書き、ObiKanri.rireki に「MB」を残す（#314。目標の音の時刻
+--   MokuhyoOtoT・「MO」と同じ時計で比べる）。目標の文の Attribute が替わったらその場で合わせ直す（間隔を待たない）
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +21,7 @@ local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
+local ObiKanri = require(script.Parent.Parent.ObiKanri)
 local Ui = require(script.Parent.Parent.Ui)
 
 local MokuhyoGyoController = {}
@@ -74,8 +77,15 @@ function MokuhyoGyoController.start()
 		return nil
 	end
 
+	-- 前に合わせた文（替わった時刻を書くため。出していなければ空）
+	local mae = ""
 	local function awaseru()
 		local bun = bunOf()
+		if (bun or "") ~= mae then
+			mae = bun or ""
+			Players.LocalPlayer:SetAttribute("MokuhyoBunT", os.clock())
+			ObiKanri.rireki(if bun then "MB" else "MB -")
+		end
 		if not bun then
 			label.Visible = false
 			label:SetAttribute("Bun", "")
@@ -102,6 +112,7 @@ function MokuhyoGyoController.start()
 		})
 	end
 
+	workspace:GetAttributeChangedSignal(Dankai.MOKUHYO_ATTRIBUTE):Connect(awaseru)
 	task.spawn(function()
 		while true do
 			awaseru()

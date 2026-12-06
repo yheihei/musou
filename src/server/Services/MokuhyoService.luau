@@ -23,8 +23,9 @@
 --   最終離脱した行は破棄する（taijo。判断は SerifuMujun.riyuOf）。開始の段階が済んだ後は SenkyoSerifuService がその場で送る
 -- - 待っている間に対象が最終離脱したら破棄し（taijo）、決着で戦闘のフェーズを離れたら残りを破棄する（kecchaku。
 --   SenkyoSerifuService の stop が呼ぶ）。破棄した目標は、後で段階がそろっても送らない
--- - 台詞と同じ Remotes.PlaySerifu で目標の ID を送るので、クライアントでは先に
---   送った台詞の後ろに並び、台詞を読み終えてから出る（新しい Remote は足さない）
+-- - 台詞と同じ Remotes.PlaySerifu で目標の ID を送るので、クライアントでは文字の知らせが先に
+--   送った台詞の後ろに並び、台詞を読み終えてから出る（新しい Remote は足さない）。目標の音は順番待ちを通さず、届いた時に
+--   鳴る（#314 の PM判断 2026-12-06 13:45。MokuhyoKanri.todoita）
 -- - 戦況の台詞を窓口で止めている間も送る（目標の指示を台詞の行に結び付けない）
 -- - 最終離脱した将は、workspace の Attribute（Mokuhyo.OWARI_ATTRIBUTE）に書く（taijo。SenkyoSerifuService が最終離脱の
 --   確定で呼ぶ）。クライアントは、順番待ちで待っている古い指示を出さず、その将の戦場の光とミニマップの丸い強調を消す

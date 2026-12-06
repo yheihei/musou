@@ -40,6 +40,8 @@
 --   戻して見せておく秒）
 --   / H 士気の知らせを受けた時に音を判断した（#355。中身は「Shiki.種類 結果」。結果は HokokuOto の Kekka で、Narasu が
 --   鳴らした。札の N+・N>・N- Shiki と同じ時計なので、札が待った・捨てられた回でも受けた時に鳴ったことが読める）
+--   / MB 上の目標の 1 行の文が替わった（「MB -」は消えた。MokuhyoGyoController）/ MO 目標の音を鳴らした（中身は合図の ID。
+--   #314。台詞の順番待ちを通さず、合図が届いた時。MokuhyoKanri.todoita）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")

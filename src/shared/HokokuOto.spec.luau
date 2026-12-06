@@ -308,23 +308,42 @@ test(
 		expect(select(2, shiki(hikei, "Josho", "Mikatagun", 40.1))).toBe("Hikei")
 		expect(select(2, shiki(hikei, "Josho", "Tekigun", 40.2))).toBe("Hikei")
 		expect((shiki(hikei, "Josho", "Mikatagun", 40 + KANKAKU + 0.01))).toBe(HokokuOto.OTO.Ryoho)
-		-- 呼ぶ側: 目標の音の後は mokuhyo を呼び、秘計の発動の音の扱い（hikeiHatsudo）にしない。士気の知らせは種類と軍を渡すだけ
+		-- 呼ぶ側: 目標の音の後は mokuhyo を呼び、秘計の発動の音の扱い（hikeiHatsudo）にしない。目標の音は合図が届いた時に
+		-- MokuhyoKanri が鳴らす（#314 の PM判断 2026-12-06）。士気の知らせは種類と軍を渡すだけ
+		local kanri = testkit.readFile("src/client/MokuhyoKanri.luau") :: string
 		local controller = testkit.readFile("src/client/Controllers/HikeiNoticeController.luau") :: string
 		for _, word in
 			{
 				"SoundPlayer.playUi(Mokuhyo.OTO, true)\n\t-- 目標の音は秘計の発動の音ではないので",
 				"HokokuOtoKanri.mokuhyo(Mokuhyo.OTO)",
-				"HokokuOtoKanri.shiki(received.kind, received.gun, GekihaHyoji.isActive())",
 			}
 		do
-			if not string.find(controller, word, 1, true) then
-				error(`HikeiNoticeController.luau に「{word}」が無い`)
+			if not string.find(kanri, word, 1, true) then
+				error(`MokuhyoKanri.luau に「{word}」が無い`)
 			end
 		end
 		if
-			string.find(controller, "SoundPlayer.playUi(Mokuhyo.OTO, true)\n\tHokokuOtoKanri.hikeiHatsudo()", 1, true)
+			not string.find(
+				controller,
+				"HokokuOtoKanri.shiki(received.kind, received.gun, GekihaHyoji.isActive())",
+				1,
+				true
+			)
 		then
-			error("HikeiNoticeController.luau が、目標の音を秘計の発動の音として数えている")
+			error("HikeiNoticeController.luau に士気の知らせの音の入口が無い")
+		end
+		for name, source in { MokuhyoKanri = kanri, HikeiNoticeController = controller } do
+			if
+				string.find(source, "SoundPlayer.playUi(Mokuhyo.OTO, true)\n\tHokokuOtoKanri.hikeiHatsudo()", 1, true)
+			then
+				error(`{name}.luau が、目標の音を秘計の発動の音として数えている`)
+			end
+		end
+		-- 目標の音は 1 つの合図で 1 回（順番の来た知らせの側では鳴らさない）
+		if string.find(controller, "SoundPlayer.playUi(Mokuhyo.OTO", 1, true) then
+			error(
+				"HikeiNoticeController.luau が目標の音を鳴らしている（合図が届いた時の MokuhyoKanri と二重になる）"
+			)
 		end
 	end
 )

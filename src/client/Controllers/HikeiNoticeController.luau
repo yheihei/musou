@@ -28,12 +28,13 @@
 -- List の Attribute に届いた合図の回数（RaishuAizuKaisu）・台詞を待たせた回数（RaishuMachiKaisu）・出した回数
 -- （RaishuKaisu）・最後の文（SaigoRaishu）を書く
 -- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」「アトザを撃破せよ！」。MokuhyoKanri の teijiSareta）も、同じ並びに
--- 同じ枠と秒数で、金の帯と見出しだけで出し、効果音（Mokuhyo.OTO）を添える。ほかの知らせが続いても押し出さず（件数に数えない）、
+-- 同じ枠と秒数で、金の帯と見出しだけで出す（効果音 Mokuhyo.OTO は、合図が届いた時に MokuhyoKanri.todoita が鳴らす。#314）。
+-- ほかの知らせが続いても押し出さず（件数に数えない）、
 -- 戦闘の出撃メンバーの間から外れたら（決着・リザルト）、枠をすぐ消して音を止め、出した目標の対象も忘れさせる（MokuhyoKanri.kesu）。
 -- 確認用に、List の Attribute に出した回数（MokuhyoKaisu）と最後の文（SaigoMokuhyo）を、枠の Attribute の Mokuhyo に対象の将を書く
 -- 段階の目標（#159。伊賀2 など Dankai.luau の表のあるステージ）の今の段の文は、戦闘の出撃メンバーの間、同じ金の帯の枠を1つ
 -- 並びに残して出す（PM判断 2026-11-17 22:58。知らせが消えた後も今の目標を読めるように。nokoshiKimeru）。段が進んだら同じ枠の
--- 文を替え、届いた指示は枠を増やさずに音だけを足す。残している間は、出しておける件数を1つ減らす。
+-- 文を替え、届いた指示は枠を増やさずに見せ直す。残している間は、出しておける件数を1つ減らす。
 -- 目標の文は出しっぱなしにしない（#201 の本人の依頼 2026-11-27「出っ放しで見づらい」）。残した枠は、見えていた秒の合計が
 -- Config.luau の Mokuhyo 節の BunByo 秒に達したら薄くして消し、段が替わった時と今の段の指示が届いた時（残りの砦の示し直しも）に
 -- 出し直して、また同じ秒数だけ見せる。消えている間も今の段の文は覚えたまま（届いた指示の音は今までどおり）で、
@@ -3536,9 +3537,10 @@ local function nokoshiKimeru(todoki: Dankai.Todoki?)
 	taihiYuzuriMiru()
 end
 
--- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」など）。金の帯と見出しだけで出し、効果音を添える。ほかの知らせで
--- 押し出さない（showPanel）。音は少しの間、良報・悪報の音を重ねない（秘計の発動の音と同じ扱い）。
--- 段階の目標の指示（#159。serifuId が Dankai.luau の表の ID）は、残して出している枠と同じ文なら枠を増やさずに音だけを足し、
+-- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」など）。金の帯と見出しだけで出す。ほかの知らせで
+-- 押し出さない（showPanel）。効果音は、合図が届いた時に MokuhyoKanri.todoita が鳴らす（#314 の PM判断 2026-12-06 13:45。
+-- 台詞の順番待ちを通さない）。
+-- 段階の目標の指示（#159。serifuId が Dankai.luau の表の ID）は、残して出している枠と同じ文なら枠を増やさずに見せ直し、
 -- 今の段の文でなければ（遅れて届いた前の段）出さない（Dankai.todokiOf。出さなかった回数は List の Attribute の MokuhyoSuteta）
 function naibu.showMokuhyo(taisho: string, text: string, serifuId: string?)
 	local todoki: Dankai.Todoki = "Ichiji"
@@ -3573,9 +3575,7 @@ function naibu.showMokuhyo(taisho: string, text: string, serifuId: string?)
 		title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 		detailLabel.Visible = false
 	end
-	SoundPlayer.playUi(Mokuhyo.OTO, true)
-	-- 目標の音は秘計の発動の音ではないので、良報・悪報の間隔を取らない（#355。同時の士気・撃破・制圧の音を消さない）
-	HokokuOtoKanri.mokuhyo(Mokuhyo.OTO)
+	-- 音はここで鳴らさない（#314 の PM判断 2026-12-06 13:45。合図が届いた時に MokuhyoKanri.todoita が鳴らしてある）
 	kaisu.mokuhyoKaisu += 1
 	list:SetAttribute("MokuhyoKaisu", kaisu.mokuhyoKaisu)
 	list:SetAttribute("SaigoMokuhyo", text)

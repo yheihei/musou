@@ -27,7 +27,8 @@
 --   出している1本は切らずに最後まで出す
 -- - 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」など。ReplicatedStorage.Shared.Mokuhyo の表の ID）も同じ
 --   Remote で届き、同じ順番待ちの末尾に並ぶ（先に届いた台詞を読み終えてから出る）。順番待ちがあふれても押し出さない
---   （TaihiSerifu.ireru）。順番が来たら会話の枠には出さず、MokuhyoKanri.teiji に渡して（文字は知らせの並び、音。対象は
+--   （TaihiSerifu.ireru）。音だけは順番待ちを通さず、届いた時に MokuhyoKanri.todoita が鳴らす（#314 の PM判断 2026-12-06）。
+--   順番が来たら会話の枠には出さず、MokuhyoKanri.teiji に渡して（文字は知らせの並び。対象は
 --   済むまで戦場の光とミニマップの丸い強調で示す）、待たずに次の台詞へ進む。戦闘のフェーズを離れたら、待っている目標もほかの台詞と一緒に捨てる。
 --   確認用に、最後に出した目標の ID を ScreenGui の Attribute の SaigoMokuhyoId に書く
 -- - 台本の「間」（Serifu.maOf。伊賀2 の新しい配置の開始の 2 秒）も同じ Remote で届き、同じ順番待ちに並ぶ（押し出さない）。
@@ -288,7 +289,7 @@ function SerifuController.start()
 				break
 			end
 			if Mokuhyo.isMokuhyo(line.id) then
-				-- 目標の指示は会話の枠に出さず、文字と音を始めさせて、待たずに次へ進む
+				-- 目標の指示は会話の枠に出さず、文字を始めさせて、待たずに次へ進む（音は届いた時に鳴らしてある。#314）
 				if MokuhyoKanri.teiji(line.id) then
 					gui.screen:SetAttribute("SaigoMokuhyoId", line.id)
 				end
@@ -414,6 +415,11 @@ function SerifuController.start()
 				addSeiri(1)
 				ObiKanri.rireki(`S- {line.id} {line.speaker} Mujun`)
 				return
+			end
+			-- 目標の合図は、順番待ちに並べる前に、届いたその時に音を鳴らす（#314 の PM判断 2026-12-06 13:45。文字の知らせは
+			-- 今までどおり順番が来たら出す。MokuhyoKanri.todoita）
+			if Mokuhyo.isMokuhyo(serifuId) then
+				MokuhyoKanri.todoita(serifuId)
 			end
 			mujunWoHarau()
 			local mae = table.clone(queue.items)

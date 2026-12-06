@@ -2312,6 +2312,30 @@ test(
 )
 
 test(
+	"目標の音は、合図が届いたその時に、今の目標の文と同じなら鳴らす（#314 の PM判断 2026-12-06。順番待ちを通さない）",
+	function()
+		local kae = "中の櫓台を取り返せ！"
+		local dan = "衝車を守り、二の丸の拠点を 2 つ落とせ！"
+		-- 「取り返せ！」の合図: 合図の文が今の目標の文と同じ時だけ
+		expect(Dankai.otoNaruOf("Kae", Serifu.textOf(Dankai.KAE_MOKUHYO) or "", kae, kae, true, true)).toBe(true)
+		expect(Dankai.otoNaruOf("Kae", "", dan, "", true, true)).toBe(false)
+		expect(Dankai.otoNaruOf("Kae", "", dan, kae, true, true)).toBe(false)
+		-- 段の指示: 届いた時の今の目標の文と同じなら鳴らす。差し替えている間に届いた段の指示・前の段の指示は鳴らさない
+		expect(Dankai.otoNaruOf("Dankai", dan, dan, "", true, true)).toBe(true)
+		expect(Dankai.otoNaruOf("Dankai", dan, kae, kae, true, true)).toBe(false)
+		expect(Dankai.otoNaruOf("Dankai", dan, "", "", true, true)).toBe(false)
+		expect(Dankai.otoNaruOf("Dankai", dan, nil, nil, true, true)).toBe(false)
+		-- 段階の目標でない指示（伊賀1）: 文は照らさず、対象が最終離脱していなければ
+		expect(Dankai.otoNaruOf("Hoka", "アウンを撃破せよ！", "", nil, true, true)).toBe(true)
+		expect(Dankai.otoNaruOf("Hoka", "アウンを撃破せよ！", "", nil, true, false)).toBe(false)
+		-- 戦闘の出撃メンバーの間の外では、どれも鳴らさない
+		expect(Dankai.otoNaruOf("Kae", "", kae, kae, false, true)).toBe(false)
+		expect(Dankai.otoNaruOf("Dankai", dan, dan, "", false, true)).toBe(false)
+		expect(Dankai.otoNaruOf("Hoka", "アウンを撃破せよ！", "", nil, false, true)).toBe(false)
+	end
+)
+
+test(
 	"元の目標へ戻った後の送り直しは、戻った後に同じ指示をもう送っていれば送らない（#314。#300 の side 2）",
 	function()
 		local bun = "衝車を守り、二の丸の拠点を 2 つ落とせ！"

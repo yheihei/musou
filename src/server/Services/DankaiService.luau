@@ -5,7 +5,9 @@
 -- - 上忍の撃破（JoninService.defeated）を覚え、間隔（Config.luau の Dankai 節の Interval）ごとに、到達の段なら出撃メンバーの
 --   位置を調べて、済んだ段を進める。進めるのは戦闘のフェーズの間だけ
 -- - 番の来た段の目標の指示を、台詞と同じ Remotes.PlaySerifu で出撃メンバーへ1回送る（Mokuhyo と同じ知らせの並び・効果音）。
---   話者は味方軍の首領の ID を借りる（会話の枠には出ない）
+--   話者は味方軍の首領の ID を借りる（会話の枠には出ない）。目標の文の Attribute を先に書いてから送る。クライアントは届いた時に
+--   目標の音を鳴らし（台詞の順番待ちを通さない。#314 の PM判断 2026-12-06 13:45。MokuhyoKanri.todoita）、文字の知らせは
+--   順番が来たら出す
 -- - 最後の段が済んだら、表の勝ちの理由を ShohaiService へ知らせる（同じ時に起きた負けがあれば、負けが先）
 -- - 段階の目標のあるステージでは、ShohaiService がふだんの勝ち（敵軍の首領の撃破・敵軍の本陣の制圧）を外す
 -- - 今の段の ID と目標の文を workspace の Attribute（DankaiIma・DankaiMokuhyo）に書く（無いステージと全部済んだ後は空）。
@@ -26,7 +28,8 @@
 --   兵器の状態は合図を待たず、段を調べる間隔ごとに見直す
 -- - 文が「<拠点の名>を取り返せ！」へ替わった時は、段の指示と同じ目標の音を 1 回鳴らす（#314 の PM判断 2026-12-05。
 --   判断は Dankai.kaeOtoOf・kaeMachiOf）。合図の文を Attribute（DankaiMokuhyoKae）に書き、段の指示と同じ
---   Remotes.PlaySerifu で合図の ID（Dankai.KAE_MOKUHYO）を出撃メンバーへ送る（記録は MokuhyoKae）。同じ文のままの見直し・
+--   Remotes.PlaySerifu で合図の ID（Dankai.KAE_MOKUHYO）を出撃メンバーへ送る（記録は MokuhyoKae）。文が替わった処理の次の
+--   順番ですぐ送る（段を調べる間隔を待たない。kaeOkuru）。同じ文のままの見直し・
 --   「取り返せ！」のまま名が減るだけ・「落とせ！」・窮地の「救え！」では送らない。3 段の頭の「落とせ！」も今までどおり
 --   音なし（段の指示はクライアントが今の文でないので捨てる）
 -- - 差し替えている間に段が進んで、戻ると同時に次の段の指示を送った時は、戻った時の送り直しを重ねない（#314。#300 の
@@ -201,10 +204,15 @@ local function torikaesuBunOf(current: Dankai.State, list: { string }): (string?
 	return Heiki.torikaeseTextOf(names, ubawareta), ubawareta
 end
 
+-- 予約した「取り返せ！」の合図を送る（下で定める。publish が予約したら次の順番で呼ぶ）
+local kaeOkuru: () -> ()
+
 -- 今の段の ID・目標の文・対象を Attribute に書く。兵器が拠点を待っている間は、文と対象を拠点を取りに行く指示に替える（#300）。
 -- 味方の将が伏兵に囲まれている間は、文と対象を将を救う指示に替える（#339。拠点を取りに行く指示より先）。
 -- 替えていた指示から元の目標へ戻った時は、今の段の指示の送り直しを予約する（modoshiMachi。送るのは torikaesuMinaosu）。
--- 「取り返せ！」へ替わった時は、目標の音の合図を予約する（kae.machi。#314。送るのは同じ torikaesuMinaosu）
+-- 「取り返せ！」へ替わった時は、目標の音の合図を予約し（kae.machi。#314）、次の順番ですぐ送る（kaeOkuru。段を調べる
+-- 間隔を待たない。#314 の PM判断 2026-12-06 13:45「音は目標の文が替わった時に鳴らす」。同じ処理の中で続けて送る段の指示の
+-- 後に届く）
 local function publish()
 	local current = state
 	local dan = if current then Dankai.imaOf(current) else nil
@@ -232,6 +240,9 @@ local function publish()
 		kae.machi = Dankai.kaeMachiOf(kae.machi, kae.mae, ima)
 		kae.mae = Dankai.kaeMaeOf(kae.mae, ima, true)
 		modoshiMachi = false
+		if kae.machi then
+			task.defer(kaeOkuru)
+		end
 		return
 	end
 	-- 元の目標へ戻った。待っている合図は送らず、遅れて順番の来る合図も鳴らさない（合図の Attribute を空にする。#314）。
@@ -398,12 +409,34 @@ local function okuttaOboeru(dan: Dankai.Dan)
 	end
 end
 
+-- 予約した「取り返せ！」の合図（kae.machi。#314）を 1 回送る。合図の文を Attribute に書いてから、段の指示と同じ道で
+-- Dankai.KAE_MOKUHYO を送る（クライアントは届いた時に、合図の文が今の目標の文と同じなら目標の音を鳴らす。
+-- MokuhyoKanri.todoita。記録は MokuhyoKae）。予約が無い・もう送った時は何もしない
+kaeOkuru = function()
+	local current = state
+	local kaeBun = kae.machi
+	if not current or not kaeBun then
+		return
+	end
+	kae.machi = nil
+	local kaeDan = Dankai.imaOf(current)
+	if kaeDan and StageService.getPhase() == "Battle" then
+		workspace:SetAttribute(Dankai.KAE_ATTRIBUTE, kaeBun)
+		if okuruMokuhyo(current, kaeDan, Dankai.KAE_MOKUHYO) then
+			kae.kaisu += 1
+			nokosu("MokuhyoKae", torikaesuIma or "")
+		else
+			nokosu("MokuhyoShippai", Dankai.KAE_MOKUHYO)
+		end
+	end
+end
+
 -- 目標の Attribute を書き直し、拠点を取りに行く指示から元の目標へ戻った時は、今の段の指示をもう 1 回送る（#300。
--- クライアントは残している枠と同じ文として、枠を見せ直して音を足す。Dankai.todokiOf の Oto）。戻った後に同じ指示を
+-- クライアントは残している枠と同じ文として、枠を見せ直す。音は届いた時に鳴る。Dankai.todokiOf の Oto）。戻った後に同じ指示を
 -- もう送っていれば、送り直さない（#314。差し替えている間に段が進んだ時に、同じ指示が 2 回届いていた。記録は
 -- MokuhyoModoshiKasane）。
 -- 「取り返せ！」へ替わった時は、目標の音の合図を 1 回送る（#314。合図の文を Attribute に書いてから、段の指示と同じ道で
--- Dankai.KAE_MOKUHYO を送る。クライアントは残している枠と同じ文として、枠を見せ直して音を足す。記録は MokuhyoKae）
+-- Dankai.KAE_MOKUHYO を送る。クライアントは残している枠と同じ文として、枠を見せ直す。音は届いた時に鳴る。記録は MokuhyoKae）
 local function torikaesuMinaosu()
 	-- 段階の目標の無いステージとロビーでは書き直さない（伊賀1 の今の目標の文は MokuhyoService が同じ Attribute に書く。#227）
 	local current = state
@@ -411,20 +444,7 @@ local function torikaesuMinaosu()
 		return
 	end
 	publish()
-	local kaeBun = kae.machi
-	if kaeBun then
-		kae.machi = nil
-		local kaeDan = Dankai.imaOf(current)
-		if kaeDan and StageService.getPhase() == "Battle" then
-			workspace:SetAttribute(Dankai.KAE_ATTRIBUTE, kaeBun)
-			if okuruMokuhyo(current, kaeDan, Dankai.KAE_MOKUHYO) then
-				kae.kaisu += 1
-				nokosu("MokuhyoKae", torikaesuIma or "")
-			else
-				nokosu("MokuhyoShippai", Dankai.KAE_MOKUHYO)
-			end
-		end
-	end
+	kaeOkuru()
 	if not modoshiMachi then
 		return
 	end
@@ -461,7 +481,7 @@ local function hyoka(kyosei: boolean?)
 		okosu(current, id)
 	end
 	local tsugi = kekka.tsugi
-	-- 今の段の Attribute を先に書く（クライアントは残して出す文を Attribute で決め、届いた指示が同じ文なら音だけを足す）
+	-- 今の段の Attribute を先に書く（クライアントは残して出す文を Attribute で決め、届いた指示が同じ文なら、届いた時に音を鳴らす。#314）
 	if #kekka.sunda > 0 or tsugi then
 		publish()
 	end

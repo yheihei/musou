@@ -744,8 +744,9 @@ end
 -- 差し替えた目標の文（兵器が手前の拠点を待つ間の「<拠点>を取り返せ！」。#300）へ替わった時に、段の指示と同じ目標の音を
 -- 1 回鳴らす合図（#314）。サーバー（DankaiService）は、鳴らす文を workspace の Attribute（KAE_ATTRIBUTE）に書いてから、
 -- 段の指示と同じ Remotes.PlaySerifu で合図の ID（KAE_MOKUHYO。Serifu.luau の文は画面に出さない）を出撃メンバーへ送る。
--- クライアント（MokuhyoKanri）は、順番が来た時に Attribute の文が今の目標の文と同じなら（kaeTodokiOf）、その文で目標の
--- 指示を出す（知らせの並びは、残している枠と同じ文なので、枠を見せ直して音だけを足す。todokiOf の Oto）。
+-- クライアント（MokuhyoKanri）は、届いた時に Attribute の文が今の目標の文と同じなら目標の音を鳴らし（otoNaruOf。台詞の
+-- 順番待ちを通さない。#314 の PM判断 2026-12-06 13:45）、順番が来た時にも同じなら（kaeTodokiOf）、その文で目標の指示を出す
+-- （知らせの並びは、残している枠と同じ文なので、枠を見せ直す。todokiOf の Oto）。
 -- 元の目標へ戻ったら、サーバーが Attribute を空にする（遅れて順番の来た合図は鳴らさない）
 Dankai.KAE_MOKUHYO = "DankaiMokuhyoKae"
 Dankai.KAE_ATTRIBUTE = "DankaiMokuhyoKae"
@@ -839,6 +840,38 @@ function Dankai.kaeTodokiOf(kae: unknown, mokuhyo: unknown): string?
 		return nil
 	end
 	return kae
+end
+
+-- 届いた目標の合図の種類（otoNaruOf）。Kae は差し替えた目標の文の合図（KAE_MOKUHYO）、Dankai は段階の目標の指示
+-- （taishoOfMokuhyo の ID）、Hoka は段階の目標でない指示（伊賀1 の「〜を撃破せよ！」）
+export type OtoShurui = "Kae" | "Dankai" | "Hoka"
+
+-- 届いた目標の合図（Remotes.PlaySerifu の目標の ID）で、届いたその時に目標の音を鳴らすか（#314 の PM判断 2026-12-06 13:45。
+-- 音は台詞の順番待ちを通さず、目標の文が替わった時に鳴らす。共通の決まりで、段の指示も同じ）。文字の知らせは今までどおり
+-- 順番待ちを通って出し、そこでは鳴らさない（1 つの合図で 1 回）。
+-- text は合図の ID の文、mokuhyo・kae は workspace の Attribute（MOKUHYO_ATTRIBUTE・KAE_ATTRIBUTE）の今の値、active は
+-- 戦闘の出撃メンバーの間か、dasu は対象が最終離脱していないか（Mokuhyo.dasuKa。Hoka だけが使う）
+-- - Kae: 合図の文が今の目標の文と同じ時だけ（kaeTodokiOf）
+-- - Dankai: 指示の文が今の目標の文と同じ時だけ（差し替えている間・段が進んだ後に届いた前の段は鳴らさない。todokiOf の Suteru）
+-- - Hoka: 対象が最終離脱していなければ（伊賀1 は Attribute を合図の後に書くので、文は照らさない）
+function Dankai.otoNaruOf(
+	shurui: OtoShurui,
+	text: string,
+	mokuhyo: unknown,
+	kae: unknown,
+	active: boolean,
+	dasu: boolean
+): boolean
+	if not active then
+		return false
+	end
+	if shurui == "Kae" then
+		return Dankai.kaeTodokiOf(kae, mokuhyo) ~= nil
+	end
+	if shurui == "Dankai" then
+		return Dankai.nokosuBunOf(mokuhyo, true) == text
+	end
+	return dasu
 end
 
 -- 差し替えていた目標から元の目標へ戻った時の、今の段の指示の送り直し（#300 の MokuhyoModoshi）を送るか（#314。#300 の

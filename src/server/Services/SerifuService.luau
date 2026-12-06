@@ -18,7 +18,8 @@
 -- 出撃。#87）も送れる。文は ReplicatedStorage.Shared.KaishiKaiwa の textOf がどちらからも引く（クライアントも同じ）
 
 -- 目標の指示（#184 の PM判断 2026-11-11。ReplicatedStorage.Shared.Mokuhyo の表の ID。文は Serifu.luau）も同じ Remote で送る
--- （MokuhyoService）。クライアントは台詞の順番待ちの末尾に並べ、会話の枠には出さずに知らせの並び・音・ミニマップで出す
+-- （MokuhyoService）。クライアントは届いた時に目標の音を鳴らし（#314。MokuhyoKanri.todoita）、文字は台詞の順番待ちの末尾に
+-- 並べて、会話の枠には出さずに知らせの並び・ミニマップで出す
 --
 -- 台詞の並び（#369。ReplicatedStorage.Shared.SerifuNarabi。行ごとに話者・表情・ID と起点からの秒）を秒どおりに送るのは
 -- okuruNarabi の 1 か所（倒せない強敵の現れ・去り・倒せるようになった時の KyotekiService と、決着の締めに続ける行の

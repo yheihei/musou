@@ -4,12 +4,12 @@
 -- まだ済んでいない対象を返す。表と判断は ReplicatedStorage.Shared.Mokuhyo、数値は Config.luau の Mokuhyo 節。
 --
 -- - teiji で、対象が最終離脱していなければ（workspace の Attribute の Mokuhyo.OWARI_ATTRIBUTE。サーバーが書く）出す。
---   出したら teijiSareta を知らせ、HikeiNoticeController が知らせの並びに文を出して効果音を鳴らす
+--   出したら teijiSareta を知らせ、HikeiNoticeController が知らせの並びに文を出す（効果音は届いた時に todoita が鳴らす）
 -- - 段階の目標の指示（#159。Dankai.luau の表の ID）は、対象の将が最終離脱していても出す（残りの対象を示す。1 つの指示で
 --   効果音は 1 回）
 -- - 差し替えた目標の文の音の合図（#314。Dankai.KAE_MOKUHYO。兵器が手前の拠点を待つ間の「<拠点>を取り返せ！」へ替わった
 --   時にサーバーが送る）は、サーバーが Attribute（Dankai.KAE_ATTRIBUTE）に書いた文が今の目標の文と同じなら、その文で
---   段階の目標の指示と同じに出す（知らせの並びは、残している枠と同じ文なので、枠を見せ直して音を足す）。違えば出さない
+--   段階の目標の指示と同じに出す（知らせの並びは、残している枠と同じ文なので、枠を見せ直す）。違えば出さない
 --   （待っている間に元の目標へ戻った。Dankai.kaeTodokiOf。出さなかった回数は MokuhyoMiokuri に足す）
 -- - hikariTaisho で、今の目標のまだ済んでいない対象を返す。MokuhyoHikariController が戦場の光で（#201 の本人の依頼
 --   2026-11-27）、MinimapController がミニマップの丸い強調（対象の印に重ねる金の輪）で示し、どちらも済むまで出し続ける
@@ -19,6 +19,13 @@
 --   していない将（Mokuhyo.hikariTaishoOf。ステージ ID では分けない）
 -- - 出した対象は、kesu（戦闘の出撃メンバーの間から外れたとき。HikeiNoticeController が文と音と一緒に片付ける）と、戦闘と
 --   途中のイベントシーンのフェーズを離れたとき（Mokuhyo.hikariOboeruOf）に忘れる（次の出撃へ持ち越さない）
+-- - 目標の音（#314 の PM判断 2026-12-06 13:45）は、台詞の順番待ちを通さず、合図が届いたその時に鳴らす（todoita。
+--   SerifuController が Remotes.PlaySerifu の受け口から、順番待ちに並べる前に呼ぶ）。サーバーは目標の文の Attribute を書いて
+--   から合図を送るので、目標の文が替わった時に鳴る。鳴らすかは Dankai.otoNaruOf（「取り返せ！」の合図・段の指示は今の目標の文と
+--   同じ時だけ、伊賀1 の指示は対象が最終離脱していなければ）。順番の来た teiji の文字の知らせでは鳴らさない（1 つの合図で
+--   1 回）。確認用に、Players.LocalPlayer の Attribute に鳴らした回数（MokuhyoOtoKaisu）・時刻（MokuhyoOtoT。os.clock）・
+--   合図の ID（MokuhyoOtoId）を書き、ObiKanri.rireki に「MO 合図の ID」を残す（目標の文が替わった時刻は MokuhyoGyoController
+--   の MokuhyoBunT と「MB」。同じ時計）
 -- - 確認用に、Players.LocalPlayer の Attribute に、出した回数（MokuhyoKaisu）・最後に出した対象（SaigoMokuhyo）・対象の
 --   最終離脱で出さなかった回数（MokuhyoMiokuri）・最後に指示を出した時の対象の並び（SaigoMokuhyoTaisho。「,」でつなぐ）を
 --   書く（クライアントだけの値で、サーバーには届かない）
@@ -28,6 +35,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
+local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local GekihaHyoji = require(script.Parent.GekihaHyoji)
+local HokokuOtoKanri = require(script.Parent.HokokuOtoKanri)
+local ObiKanri = require(script.Parent.ObiKanri)
 local PartyClient = require(script.Parent.PartyClient)
 
 local MokuhyoKanri = {}
@@ -40,6 +51,8 @@ MokuhyoKanri.teijiSareta = teijiEvent.Event
 
 local kaisu = 0
 local miokuri = 0
+-- 目標の音を鳴らした回数（確認用。MokuhyoOtoKaisu）
+local otoKaisu = 0
 -- この出撃で出した目標の対象（段階の目標でない指示。出した順）。戦場の光とミニマップの丸い強調で示す（hikariTaisho）。
 -- kesu と、戦闘と途中のイベントシーンのフェーズを離れたときに忘れる
 local hikari: { string } = {}
@@ -125,6 +138,41 @@ function MokuhyoKanri.teiji(serifuId: string): boolean
 	player:SetAttribute("SaigoMokuhyo", taisho)
 	player:SetAttribute("MokuhyoKaisu", kaisu)
 	teijiEvent:Fire(taisho, text, serifuId)
+	return true
+end
+
+-- 目標の合図 serifuId（Mokuhyo.luau の表の ID）が Remotes.PlaySerifu で届いた。台詞の順番待ちに並べる前に、今の目標の文と
+-- 照らして目標の音を鳴らす（#314 の PM判断 2026-12-06 13:45。Dankai.otoNaruOf）。鳴らしたら true。文字の知らせは順番が
+-- 来た時に teiji が出す（そこでは鳴らさない）
+function MokuhyoKanri.todoita(serifuId: string): boolean
+	local taisho = Mokuhyo.taishoOf(serifuId)
+	local text = Mokuhyo.textOf(serifuId)
+	if not taisho or not text then
+		return false
+	end
+	local shurui: Dankai.OtoShurui = if serifuId == Dankai.KAE_MOKUHYO
+		then "Kae"
+		elseif DANKAI_MOKUHYO[serifuId] then "Dankai"
+		else "Hoka"
+	local naru = Dankai.otoNaruOf(
+		shurui,
+		text,
+		workspace:GetAttribute(Dankai.MOKUHYO_ATTRIBUTE),
+		workspace:GetAttribute(Dankai.KAE_ATTRIBUTE),
+		GekihaHyoji.isActive(),
+		shurui ~= "Hoka" or Mokuhyo.dasuKa(taisho, owari())
+	)
+	if not naru then
+		return false
+	end
+	SoundPlayer.playUi(Mokuhyo.OTO, true)
+	-- 目標の音は秘計の発動の音ではないので、良報・悪報の間隔を取らない（#355。同時の士気・撃破・制圧の音を消さない）
+	HokokuOtoKanri.mokuhyo(Mokuhyo.OTO)
+	otoKaisu += 1
+	player:SetAttribute("MokuhyoOtoKaisu", otoKaisu)
+	player:SetAttribute("MokuhyoOtoT", os.clock())
+	player:SetAttribute("MokuhyoOtoId", serifuId)
+	ObiKanri.rireki(`MO {serifuId}`)
 	return true
 end
 
