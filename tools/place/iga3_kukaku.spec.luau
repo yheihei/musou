@@ -163,10 +163,18 @@ test(
 		local out = Iga3Kukaku.run(s.env, "check")
 		local list = Iga3Shiro.buhinOf(Iga3Shiro.koseiOf(haichi) :: Iga3Shiro.Kosei)
 		local lines = string.split(out, "\n")
+		-- 貼る画像（#373）は、Config の ShiroHari 節の ID が 0 より大きい画像の面の数（ID を書く前は 0）
+		local hari = 0
+		for _, buhin in list do
+			local item = buhin.hari
+			if item and ((Config.ShiroHari :: { [string]: number })[item.gazo] or 0) > 0 then
+				hari += #item.men
+			end
+		end
 		expect(#lines).toBe(4)
 		expect(lines[1]).toBe(`[Iga3Kukaku] 版 {Iga3Kukaku.VERSION}、MODE check`)
 		expect(lines[2]).toBe(
-			`床 1、外周の壁 4、範囲 1、城の見た目 {#list}（版 {Iga3Shiro.VERSION}、まとまり 335、明かり 44、炎 24、煙 0、所属で替える印 119、紋の面 180、貼る画像 0）、区画 800 × 1000・中心 (0, -8000)、拠点 14・門 5 の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで 1024 以上（いちばん近い Iga2Shin まで 2000）`
+			`床 1、外周の壁 4、範囲 1、城の見た目 {#list}（版 {Iga3Shiro.VERSION}、まとまり 335、明かり 44、炎 24、煙 0、所属で替える印 119、紋の面 180、貼る画像 {hari}）、区画 800 × 1000・中心 (0, -8000)、拠点 14・門 5 の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで 1024 以上（いちばん近い Iga2Shin まで 2000）`
 		)
 		-- 拠点の陣の飾り 212（まとまり 14）を足した（#351。前は 1372・まとまり 134）。陣・道・曲輪・本丸の小物 1992
 		-- （まとまり 121）を足した（#347。前は 1584・まとまり 148・明かり 38・炎 20）
@@ -281,7 +289,10 @@ test(
 		local parts, akari, honoo, hinoko, kemuri = 0, 0, 0, 0, 0
 		local iro, men = 0, 0
 		for _, d in shiro:GetDescendants() do
-			if d:IsA("Decal") then
+			if d:IsA("Decal") and d.Name == Iga2ShinShiroKumitate.HARI then
+				-- 貼る画像（#373。蜘蛛の巣）。Config の ShiroHari 節の ID が 0 の間は無い
+				expect(d.Parent:IsA("BasePart")).toBe(true)
+			elseif d:IsA("Decal") then
 				-- 紋の面（#351）。名前は Kamon で、白い紋に生成りの白を掛ける
 				men += 1
 				expect(d.ClassName).toBe("Decal")
@@ -343,10 +354,17 @@ test(
 			-- 紋の面は欄 mon の面の数だけ。替えない紋（本陣）は紋の表の画像、所属で替える紋は空（サーバーが貼る）
 			local mon = buhin.mon
 			local kamon = {}
+			local hari = {}
 			for _, child in part:GetChildren() do
 				if child:IsA("Decal") then
-					table.insert(kamon, child)
+					table.insert(if child.Name == Iga2ShinShiroKumitate.HARI then hari else kamon, child)
 				end
+			end
+			-- 貼る画像（#373）は欄 hari の面の数だけ（画像の ID が 0 なら無い）
+			local hariId = if buhin.hari then (Config.ShiroHari :: { [string]: number })[buhin.hari.gazo] or 0 else 0
+			expect(#hari).toBe(if buhin.hari and hariId > 0 then #buhin.hari.men else 0)
+			for _, child in hari do
+				expect(child.Texture).toBe(`rbxassetid://{hariId}`)
 			end
 			expect(#kamon).toBe(if mon then #mon.men else 0)
 			if mon then
