@@ -17,6 +17,11 @@ local KESU = true
 
 local RunService = game:GetService("RunService")
 
+-- テストプレイの外（編集中のプレース）では何も作らない（Team Create のプレースに残さない）
+if not RunService:IsRunning() or not RunService:IsClient() then
+	return "err not in a running client"
+end
+
 local log = workspace:FindFirstChild("OmosaLog")
 if not log then
 	local made = Instance.new("Folder")
