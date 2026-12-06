@@ -216,11 +216,13 @@ local kaeOkuru: () -> ()
 local function publish()
 	local current = state
 	local dan = if current then Dankai.imaOf(current) else nil
-	local kyuchiBun, kyuchiTaisho = kyuchiOf(dan)
+	-- 合図をまだ送っていない段（出撃した直後）の文は出さない（#380。行と目標の音をそろえる）
+	local miseru = Dankai.mokuhyoMiseruOf(current, dan)
+	local kyuchiBun, kyuchiTaisho = kyuchiOf(if miseru then dan else nil)
 	local torikaesu = if kyuchiBun then kyuchiTaisho else torikaesuOf(dan)
 	local bun = kyuchiBun
 	local shurui: Dankai.KaeShurui = "Kyuchi"
-	if not bun and current and #torikaesu > 0 then
+	if not bun and current and miseru and #torikaesu > 0 then
 		local ubawareta
 		bun, ubawareta = torikaesuBunOf(current, torikaesu)
 		shurui = if ubawareta then "Torikaese" else "Otose"
@@ -251,7 +253,7 @@ local function publish()
 	kae.machi = Dankai.kaeMachiOf(kae.machi, kae.mae, nil)
 	kae.mae = Dankai.kaeMaeOf(kae.mae, nil, current == nil or StageService.getPhase() == "Battle")
 	workspace:SetAttribute(Dankai.KAE_ATTRIBUTE, "")
-	workspace:SetAttribute(MOKUHYO_ATTRIBUTE, if dan then Serifu.textOf(dan.mokuhyo) or "" else "")
+	workspace:SetAttribute(MOKUHYO_ATTRIBUTE, if dan and miseru then Serifu.textOf(dan.mokuhyo) or "" else "")
 	workspace:SetAttribute(TAISHO_ATTRIBUTE, if current then Dankai.taishoText(Dankai.taishoListOf(current)) else "")
 	if mae then
 		torikaesuIma = nil
