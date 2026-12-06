@@ -300,8 +300,8 @@ test(
 		expect(dasu[1]).toBe(uchitori)
 		expect(kigire[1]).toBe(gundan)
 		expect(jotai.kigire).toBe(1)
-		-- 撃破の札 → 敵の将の一時退避・予備兵なし（#382）→ 目標の指示 → 危機 → ほかは届いた順
-		expect(ObiJun.SAKI_JUN).toEqual({ "Uchitori", "Gekiha", "Mokuhyo", "Kiki" })
+		-- 強敵が現れた知らせ（本人 2026-12-07）→ 撃破の札 → 敵の将の一時退避・予備兵なし（#382）→ 目標の指示 → 危機 → ほかは届いた順
+		expect(ObiJun.SAKI_JUN).toEqual({ "Kyoteki", "Uchitori", "Gekiha", "Mokuhyo", "Kiki" })
 		local jun = ObiJun.new()
 		local hikei = ObiJun.ireru(jun, "Hikei", nil, 10)
 		local mokuhyo = ObiJun.ireru(jun, "Mokuhyo", nil, 10.5)
@@ -994,5 +994,35 @@ test(
 		expect(ObiJun.warikomuOf(kiki, 1, true, nil, true)).toBe(false)
 		expect(ObiJun.warikomuOf(kiki, 1, false, nil, true, true)).toBe(false)
 		expect(ObiJun.warikomuOf(kiki, 1, false, nil, false, true)).toBe(false)
+	end
+)
+
+test(
+	"強敵が現れた知らせ（Kyoteki）は、捨てず・待ちすぎにせず、撃破の札より先に出し、台詞の間にも割り込む（本人 2026-12-07「強敵の知らせは優先して表示してほしい」）",
+	function()
+		expect(ObiJun.sutenaiOf("Kyoteki")).toBe(true)
+		expect(ObiJun.gundanShuruiOf(false, false, false, true)).toBe("Kyoteki")
+		-- 強敵の知らせの種類は、危機・撃破の分け方より先に見る
+		expect(ObiJun.gundanShuruiOf(true, true, true, true)).toBe("Kyoteki")
+		local jotai = ObiJun.new()
+		local uchitori = ObiJun.ireru(jotai, "Uchitori", nil, 0)
+		local kyoteki = ObiJun.ireru(jotai, "Kyoteki", nil, 0)
+		-- 待ちすぎ（ShiraseMachiMax を超えた）でも捨てずに、撃破の札より先に出す
+		local dasu, kigire = ObiJun.toridasu(jotai, P.ShiraseMachiMax + 10)
+		expect(dasu).toEqual({ kyoteki })
+		expect(#kigire).toBe(0)
+		expect(ObiJun.toridasu(jotai, P.ShiraseMachiMax + 10)).toEqual({ uchitori })
+		-- 上限まで詰まっても捨てない
+		local ippai = ObiJun.new()
+		local tsuyoi = ObiJun.ireru(ippai, "Kyoteki", nil, 0)
+		for i = 1, P.ShiraseMachiKazu + 3 do
+			local _, suteta = ObiJun.ireru(ippai, "Gundan", nil, i)
+			expect(table.find(suteta, tsuyoi)).toBe(nil)
+		end
+		-- 次の台詞が一時退避・最終離脱・討ち取りでも、この台詞の間にもうゆずっていても、先に出す
+		local wari = ObiJun.new()
+		ObiJun.ireru(wari, "Kyoteki", nil, 100)
+		expect(ObiJun.warikomuOf(wari, 100, true, nil, true, true)).toBe(true)
+		expect(ObiJun.warikomuOf(wari, 100, false)).toBe(true)
 	end
 )

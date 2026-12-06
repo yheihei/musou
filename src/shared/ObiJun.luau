@@ -59,7 +59,8 @@ local ObiJun = {}
 
 -- Uchitori は敵の将（相手の軍の上忍）の撃破の知らせ（GundanNotice の Uchitori）。Gekiha は敵の将の撃破を伝えるほかの札
 -- （相手の軍の上忍の一時退避・予備兵なし。HokokuOto.gekihaFudaKa。#382）。Gundan はほかの上忍の軍団の知らせ
-export type Shurui = "Mokuhyo" | "Kiki" | "Hikei" | "Uchitori" | "Gekiha" | "Gundan" | "Seiatsu" | "Shiki"
+-- Kyoteki は倒せない強敵が現れた知らせ（GundanNotice の Kyoteki。本人 2026-12-07「強敵の知らせは優先して表示してほしい」）
+export type Shurui = "Mokuhyo" | "Kiki" | "Hikei" | "Uchitori" | "Gekiha" | "Gundan" | "Seiatsu" | "Shiki" | "Kyoteki"
 
 -- 待っている知らせ 1 件
 export type Ken = {
@@ -93,7 +94,9 @@ ObiJun.SUTERU_JUN = { "Shiki", "Gundan", "Kiki" } :: { Shurui }
 -- 先に出す種類（先のものから）。ほかは届いた順。敵の将の撃破の知らせは目標の指示より前（#213 の PM判断 2026-12-01 17:30）。
 -- 敵の将の一時退避・予備兵なし（Gekiha）は撃破の知らせの次（#382。撃破の歓声を札に付けたので、届いた順のままだと Studio の
 -- 混み合った回で倒してから 25〜56 秒後に鳴った。#182 の PM判断 2026-11-29 13:10「撃破の手応えが最優先」と同じ扱い）
-ObiJun.SAKI_JUN = { "Uchitori", "Gekiha", "Mokuhyo", "Kiki" } :: { Shurui }
+-- 強敵が現れた知らせ（Kyoteki）はいちばん先（本人 2026-12-07「強敵の知らせは優先して表示してほしい」。#379 の通しで、4 段の
+-- 狐白でない者の知らせが待ちすぎで捨てられた）。1 出撃 1 回なので、撃破の知らせの手応えを妨げない
+ObiJun.SAKI_JUN = { "Kyoteki", "Uchitori", "Gekiha", "Mokuhyo", "Kiki" } :: { Shurui }
 
 -- 将を倒した時に帯に出すもの。Fuda は札「〜を撃破！」、Uchitori は撃破した人の討ち取りの台詞、Honnin は倒された将の
 -- 本人の台詞（一時退避・最終離脱）
@@ -123,15 +126,26 @@ end
 -- 一時退避と予備兵なしの知らせ（#382。捨てると撃破の歓声も消える）・自分の軍の拠点の制圧の知らせ（#225 の PM判断
 -- 2026-11-30「拠点制圧の音と札はいつも出す」）
 function ObiJun.sutenaiOf(shurui: Shurui): boolean
-	return shurui == "Mokuhyo" or shurui == "Hikei" or shurui == "Uchitori" or shurui == "Gekiha" or shurui == "Seiatsu"
+	return shurui == "Mokuhyo"
+		or shurui == "Hikei"
+		or shurui == "Uchitori"
+		or shurui == "Gekiha"
+		or shurui == "Seiatsu"
+		or shurui == "Kyoteki"
 end
 
 -- 上忍の軍団の知らせ（GundanNotice）の種類。kiki は自分の軍の上忍の一時退避・予備兵なし・撤退か
 -- （DaiEnshutsu.shiraseShuruiOfGundan が Kiki）、uchitori は敵の将の撃破（GundanNotice の種類が Uchitori）か、gekiha は
 -- 敵の将の撃破を伝えるほかの札（相手の軍の上忍の一時退避・予備兵なし。HokokuOto.gekihaFudaKa。省くと false。#382）か。
--- 一時退避と予備兵なしは捨てず、撃破の知らせの次に出す（SAKI_JUN。台詞への割り込みは今までの軍団の知らせと同じ）
-function ObiJun.gundanShuruiOf(kiki: boolean, uchitori: boolean, gekiha: boolean?): Shurui
-	return if kiki then "Kiki" elseif uchitori then "Uchitori" elseif gekiha then "Gekiha" else "Gundan"
+-- 一時退避と予備兵なしは捨てず、撃破の知らせの次に出す（SAKI_JUN。台詞への割り込みは今までの軍団の知らせと同じ）。
+-- kyoteki は倒せない強敵が現れた知らせ（GundanNotice の Kyoteki。省くと false）で、ほかより先に見る
+function ObiJun.gundanShuruiOf(kiki: boolean, uchitori: boolean, gekiha: boolean?, kyoteki: boolean?): Shurui
+	return if kyoteki
+		then "Kyoteki"
+		elseif kiki then "Kiki"
+		elseif uchitori then "Uchitori"
+		elseif gekiha then "Gekiha"
+		else "Gundan"
 end
 
 -- 新しい知らせを、待たせずに今出してよいか。serifu は台詞を出している・台詞が順番を待っているか、shirase は知らせが
@@ -253,6 +267,12 @@ function ObiJun.warikomuOf(
 	local p = params or Config.KaiwaObi
 	if ObiJun.uchitoriKazuOf(jotai) > 0 then
 		return true
+	end
+	-- 強敵が現れた知らせも、次の台詞が何でも先に出す（本人 2026-12-07「強敵の知らせは優先して表示してほしい」）
+	for _, ken in jotai.machi do
+		if ken.shurui == "Kyoteki" then
+			return true
+		end
 	end
 	if uchitori then
 		return false

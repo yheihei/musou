@@ -4274,10 +4274,12 @@ function HikeiNoticeController.start()
 		-- まとめの鍵（ObiJun.matomeOf）で 1 枚にまとまる
 		local kiki = DaiEnshutsu.shiraseShuruiOfGundan(received.kind, received.gun, PLAYER_GUN) == "Kiki"
 		-- 敵将の一時退避・予備兵なし（撃破を伝える札）も捨てない（#382。捨てると撃破の歓声も消える）
+		-- 強敵が現れた知らせは捨てず、いちばん先に出す（本人 2026-12-07「強敵の知らせは優先して表示してほしい」。ObiJun.SAKI_JUN）
 		local shurui = ObiJun.gundanShuruiOf(
 			kiki,
 			received.kind == "Uchitori",
-			HokokuOto.gekihaFudaKa(received.kind, received.gun, PLAYER_GUN)
+			HokokuOto.gekihaFudaKa(received.kind, received.gun, PLAYER_GUN),
+			received.kind == "Kyoteki"
 		)
 		if not (shurui == "Uchitori" and naibu.uchitoriMatomeru(received, ObiKanri.owariByo())) then
 			ObiKanri.shirase(shurui, ObiJun.matomeOf(shurui), function()
