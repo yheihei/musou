@@ -214,9 +214,18 @@ local function usagiNoOkisa(usagi: Usagi, okisa: number)
 	end
 end
 
--- 兎を置く。cframe は体の中心と向き（前が -Z）、okisa は大きさ（1 で体の高さが 1.3、足の裏から耳の先まで 2.85、
--- 鼻の先から尾まで 2.7 スタッド）。大きさと透明度は変わった時だけ書き、見えない間は動かさない
-local function usagiWoOku(usagi: Usagi, cframe: CFrame, okisa: number, toumei: number)
+-- 兎を置く場所を、まとめて書く並び（parts と cframes。同じ番号が組）へ足す。cframe は体の中心と向き（前が -Z）、okisa は
+-- 大きさ（1 で体の高さが 1.3、足の裏から耳の先まで 2.85、鼻の先から尾まで 2.7 スタッド）。大きさと透明度は変わった時だけ
+-- 書き、見えない間は足さない（動かさない）。並びは workspace:BulkMoveTo で 1 回に書く（#317。部品ごとに CFrame を書くと、
+-- 群れの約 170 部品で 1 フレーム 2 ms を超えた）
+local function usagiWoAtsumeru(
+	usagi: Usagi,
+	cframe: CFrame,
+	okisa: number,
+	toumei: number,
+	parts: { BasePart },
+	cframes: { CFrame }
+)
 	if usagi.toumei ~= toumei then
 		usagi.toumei = toumei
 		for _, part in usagi.parts do
@@ -228,8 +237,27 @@ local function usagiWoOku(usagi: Usagi, cframe: CFrame, okisa: number, toumei: n
 	end
 	usagiNoOkisa(usagi, okisa)
 	for index, part in usagi.parts do
-		part.CFrame = cframe * usagi.oki[index]
+		local n = #parts + 1
+		parts[n] = part
+		cframes[n] = cframe * usagi.oki[index]
 	end
+end
+
+-- まとめた並びを 1 回に書いて、並びを空にする（次のフレームも同じ表を使う）
+local function matometeOku(parts: { BasePart }, cframes: { CFrame })
+	if #parts > 0 then
+		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+		table.clear(parts)
+		table.clear(cframes)
+	end
+end
+
+-- 1 匹の兎を置く（usagiWoAtsumeru と同じ。並びはこの関数の中だけで使い回す）
+local okuParts: { BasePart } = {}
+local okuCframes: { CFrame } = {}
+local function usagiWoOku(usagi: Usagi, cframe: CFrame, okisa: number, toumei: number)
+	usagiWoAtsumeru(usagi, cframe, okisa, toumei, okuParts, okuCframes)
+	matometeOku(okuParts, okuCframes)
 end
 
 local function usagiWoKesu(usagi: Usagi)
@@ -537,6 +565,10 @@ local function hyakuHajime(dogu: Dogu, bamen: Bamen)
 	end
 	local kami = dogu.waWoTsukuru(12, KAMI)
 	local kamiSen = dogu.waWoTsukuru(12, momo)
+	local senParts: { BasePart } = {}
+	local senCframes: { CFrame } = {}
+	local senNagasa = -1
+	local senToumei = -1
 	local kieta = false
 	local kamiKieta = false
 	-- 当たりで走らせる兎は、陣と紙を作ったフレームの次から、当たりの前までに先に作る（見えないまま。#317）
@@ -582,13 +614,25 @@ local function hyakuHajime(dogu: Dogu, bamen: Bamen)
 		local moto = kakudoOf(root)
 		local uchi = hankei * 0.1
 		local nagasa = math.max(r * 0.96 - uchi, 0.1)
+		-- 長さと透明度は変わった時だけ書き、置き場所は BulkMoveTo で 1 回に書く（#317。当たりの後は群れと重なって続く）
+		local senKaeru = nagasa ~= senNagasa
+		senNagasa = nagasa
+		local toumei = dogu.toumeiOf(0.35, kosa)
+		local toumeiKaeru = toumei ~= senToumei
+		senToumei = toumei
 		for index, part in sen do
-			part.Size = Vector3.new(0.22, 0.12, nagasa)
-			part.CFrame = base
+			if senKaeru then
+				part.Size = Vector3.new(0.22, 0.12, nagasa)
+			end
+			if toumeiKaeru then
+				part.Transparency = toumei
+			end
+			senParts[index] = part
+			senCframes[index] = base
 				* CFrame.Angles(0, moto + (index - 1) * math.pi * 2 / kazu, 0)
 				* CFrame.new(0, 0, -(uchi + nagasa / 2))
-			part.Transparency = dogu.toumeiOf(0.35, kosa)
 		end
+		matometeOku(senParts, senCframes)
 		-- 頭の上の紙の輪（巻物を掲げた頃から開き、回る）。叩きつけた後は粒になって散る（hyakuAtari）
 		if t >= yobi then
 			if not kamiKieta then
@@ -654,6 +698,9 @@ local function hyakuAtari(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 	for index = #mure + 1, kazu do
 		mure[index] = usagiWoTsukuru(dogu)
 	end
+	-- 群れの全部の部品の置き場所を、1 フレームに 1 回の BulkMoveTo で書く（#317）
+	local mureParts: { BasePart } = {}
+	local mureCframes: { CFrame } = {}
 	dogu.tasu({
 		hajime = os.clock(),
 		nagasa = active + 0.05,
@@ -671,8 +718,16 @@ local function hyakuAtari(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 				local takasa = HYAKU_SHITA + (HYAKU_UE - HYAKU_SHITA) * math.abs(nami)
 				local noboru = math.cos(iso) * (if nami >= 0 then 0.7 else -0.7)
 				local ichi = Vector3.new(here.X, ashimoto + takasa, here.Z) + saki * kyori
-				usagiWoOku(usagi, CFrame.lookAt(ichi, ichi + saki + Vector3.new(0, noboru, 0)), HYAKU_OKISA, toumei)
+				usagiWoAtsumeru(
+					usagi,
+					CFrame.lookAt(ichi, ichi + saki + Vector3.new(0, noboru, 0)),
+					HYAKU_OKISA,
+					toumei,
+					mureParts,
+					mureCframes
+				)
 			end
+			matometeOku(mureParts, mureCframes)
 		end,
 		kesu = function()
 			for _, usagi in mure do
