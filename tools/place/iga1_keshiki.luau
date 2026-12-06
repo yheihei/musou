@@ -23,7 +23,11 @@
 --
 -- 失敗しても前の状態を失わない進め方
 -- 1. 何も変えずに確かめる: プレース ID、編集中か（テストプレイ中は TAMESHI のときだけ）、区画・床・目印、前に置いた物の印、
---    地形がこの道具の描いた分だけか（Terrain の Attribute の Iga1KeshikiChikei。無いのに地形があれば止まる）
+--    地形が道具の描いた分だけか（Terrain の Attribute の、区画ごとの塗った印 …Chikei と範囲 …ChikeiHani。地形があるのに印が
+--    一つも無いか、ほかの区画の範囲と重なれば止まる。伊賀1 の印 Iga1KeshikiChikei は、範囲の Attribute が無くても
+--    src/shared/Chikei.luau の MAE_NO_HANI で読む）
+-- - 地形の描き方（64 の塊ごとの WriteVoxels・消す・印・材質の色）と林の木の置く所の枠と組み立ては、伊賀3 と同じ共通の部品
+--   （src/shared/Chikei.luau・Hayashi.luau。#370）。この道具は伊賀1 の高さの図・材質・木の種類の決め方を渡す
 -- 2. 新しい物を区画の外（親なし）で組む
 -- 3. 前に置いた Keshiki を ServerStorage.Iga1KeshikiHokan へ移し（消さない）、新しい物を置く。地形は描く範囲を空にしてから描く
 -- - MODE を "check" にすると 1 と 2 だけをして何も変えない
@@ -45,17 +49,26 @@ local CFrame = if roblox then roblox.CFrame else CFrame
 local Color3 = if roblox then roblox.Color3 else Color3
 local Enum = if roblox then roblox.Enum else Enum
 
-local MichiShoheki = if roblox
-	then (require :: any)("../../src/shared/MichiShoheki")
-	else (require :: any)((game :: any):GetService("ReplicatedStorage").Shared.MichiShoheki)
+local Region3 = if roblox then roblox.Region3 else Region3
 
-local Config = if roblox
-	then (require :: any)("../../src/shared/Config")
-	else (require :: any)((game :: any):GetService("ReplicatedStorage").Shared.Config)
+-- Studio では Shared の写しから読む（親なしの写し。プレースには入れない）。編集中のプレースの require は、前に読んだモジュールの
+-- 古い中身を覚えていることがある（iga3_kukaku.luau の studioEnv と同じ）
+local sharedUtsushi: any = if roblox then nil else (game :: any):GetService("ReplicatedStorage").Shared:Clone()
+local function yomu(name: string): any
+	local module = sharedUtsushi:FindFirstChild(name)
+	assert(module, `ReplicatedStorage.Shared.{name} が無い（Rojo で同期したプレースで流す）`)
+	return (require :: any)(module)
+end
 
-local Kamon = if roblox
-	then (require :: any)("../../src/shared/Kamon")
-	else (require :: any)((game :: any):GetService("ReplicatedStorage").Shared.Kamon)
+local MichiShoheki = if roblox then (require :: any)("../../src/shared/MichiShoheki") else yomu("MichiShoheki")
+local Config = if roblox then (require :: any)("../../src/shared/Config") else yomu("Config")
+local Kamon = if roblox then (require :: any)("../../src/shared/Kamon") else yomu("Kamon")
+-- 地形の描き方と林の組み立ての共通の部品（#370。伊賀3 の道具 iga3_keshiki.luau と同じもの）
+local Chikei = if roblox then (require :: any)("../../src/shared/Chikei") else yomu("Chikei")
+local Hayashi = if roblox then (require :: any)("../../src/shared/Hayashi") else yomu("Hayashi")
+
+-- 共通の部品へ渡す Roblox の型
+local API = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3, Enum = Enum, Region3 = Region3 }
 
 local Iga1Keshiki = {}
 
@@ -85,9 +98,11 @@ local OTO = {
 	Kawa = "rbxassetid://9118752981", -- Rushing Stream 2 (SFX)
 }
 
--- 地形を描く範囲（区画の中心からのローカル座標。4 の倍数で、CHUNK で割り切れる）と、床より下へ描く深さ
+-- 地形を描く範囲（区画の中心からのローカル座標。4 の倍数で、Chikei.CHUNK で割り切れる）と、床より下へ描く深さ
 local CHIKEI = { minX = -1024, maxX = 1024, minZ = -1472, maxZ = 1216, soko = -12 }
-local CHUNK = 64
+Iga1Keshiki.CHIKEI = CHIKEI
+Iga1Keshiki.CHIKEI_MARK = CHIKEI_MARK
+Iga1Keshiki.CENTER_X = CENTER_X
 -- 通れる範囲・大火計地域の縁から、地形を描かない距離（壁の厚み 4 と、壁を置く高さを探す光線の余裕）
 local CHIKEI_YOYU = 14
 -- 地形の高さを通れる範囲からの距離で決めるときの、距離の上限（これより遠い所は同じに扱う）
@@ -100,6 +115,7 @@ local MIZU_Y = 2.4
 local MORI_YOYU = 24
 -- 林の木の数の上限（スマホの重さを見て決めた仮の値）
 local KI_KAZU = { Sugi = 260, Matsu = 100, Momiji = 55, Take = 60 }
+Iga1Keshiki.KI_KAZU = KI_KAZU
 
 -- 色（RGB）
 local IRO = {
@@ -119,11 +135,6 @@ local IRO = {
 	Kabe = { 206, 194, 170 },
 	Kawara = { 58, 56, 60 },
 	Tawara = { 190, 160, 100 },
-	Sugi = { { 58, 86, 56 }, { 52, 78, 54 }, { 64, 92, 58 } },
-	Matsu = { { 60, 90, 56 }, { 68, 98, 60 } },
-	Momiji = { { 176, 52, 34 }, { 204, 96, 40 }, { 150, 38, 30 }, { 214, 140, 52 } },
-	Take = { { 128, 150, 74 }, { 112, 136, 66 } },
-	TakeHa = { 98, 132, 62 },
 }
 
 type Point = { x: number, z: number }
@@ -958,102 +969,75 @@ local function sotoMono(ctx: Ctx, list: { Mono }, reserved: { { x: number, z: nu
 	end
 end
 
+-- 林（置く所の枠と上限の取り方は共通の Hayashi.moriOf。伊賀1 は木の種類の決め方と、川・建物の周りを渡す）
 local function moriMono(ctx: Ctx, list: { Mono }, reserved: { { x: number, z: number, r: number } })
-	local candidates: { [string]: { { m: Mono, d: number } } } = { Sugi = {}, Matsu = {}, Momiji = {}, Take = {} }
-	local cell = 13
-	for gx = math.floor(CHIKEI.minX / cell) + 2, math.floor(CHIKEI.maxX / cell) - 2 do
-		for gz = math.floor(CHIKEI.minZ / cell) + 2, math.floor(CHIKEI.maxZ / cell) - 2 do
-			local rand = randOf(gx, gz, 23)
-			local x = gx * cell + rand() * cell
-			local z = gz * cell + rand() * cell
-			local d = Iga1Keshiki.kyori(ctx, x, z)
-			if d < MORI_YOYU then
-				continue
-			end
-			local h, mizu = Iga1Keshiki.takasa(ctx, x, z)
-			if mizu or h > 260 then
-				continue
-			end
+	local ki = Hayashi.moriOf({
+		hani = CHIKEI,
+		kazu = KI_KAZU,
+		kyori = function(x: number, z: number): number
+			return Iga1Keshiki.kyori(ctx, x, z)
+		end,
+		yoyu = MORI_YOYU,
+		takasa = function(x: number, z: number): (number, number?)
+			return Iga1Keshiki.takasa(ctx, x, z)
+		end,
+		takasaMax = 260,
+		jimen = function(x: number, z: number): number
+			return jimen(ctx, x, z)
+		end,
+		katamuki = function(x: number, z: number): number
+			return katamukiOf(ctx, x, z)
+		end,
+		katamukiMax = 1.1,
+		okenai = function(x: number, z: number): boolean
 			local kx = Iga1Keshiki.kawaX(z)
 			if x > 330 and math.abs(x - kx) < KAWA_HABA + 6 then
-				continue
+				return true
 			end
-			local blocked = false
 			for _, r in reserved do
 				if (r.x - x) ^ 2 + (r.z - z) ^ 2 < r.r * r.r then
-					blocked = true
-					break
+					return true
 				end
 			end
-			if blocked then
-				continue
-			end
+			return false
+		end,
+		erabu = function(x: number, z: number, _d: number, roll: number): string?
 			local cluster = 0.4 + 1.4 * nameraka(-0.2, 0.25, math.noise(x / 90, z / 90, 21.7))
 			local inTake = ((x - TAKE_EN.x) / TAKE_EN.rx) ^ 2 + ((z - TAKE_EN.z) / TAKE_EN.rz) ^ 2 < 1
 			local naka = math.abs(x) < 300 and z > -440 and z < 400
 			local sato = z > 690 and z < 960 and math.abs(x) < 400
-			local kind: string? = nil
-			local roll = rand()
 			if inTake then
 				if roll < 0.5 * cluster then
-					kind = "Take"
+					return "Take"
 				end
 			elseif sato then
 				if roll < 0.05 then
-					kind = "Matsu"
+					return "Matsu"
 				elseif roll < 0.08 then
-					kind = "Momiji"
+					return "Momiji"
 				end
 			elseif naka then
 				if roll < 0.1 * cluster then
-					kind = "Matsu"
+					return "Matsu"
 				elseif roll < 0.16 * cluster then
-					kind = "Momiji"
+					return "Momiji"
 				elseif roll < 0.22 * cluster then
-					kind = "Sugi"
+					return "Sugi"
 				end
 			else
 				if roll < 0.32 * cluster then
-					kind = "Sugi"
+					return "Sugi"
 				elseif roll < 0.38 * cluster then
-					kind = "Matsu"
+					return "Matsu"
 				elseif roll < 0.4 * cluster and z > -700 then
-					kind = "Momiji"
+					return "Momiji"
 				end
 			end
-			if kind and katamukiOf(ctx, x, z) > 1.1 then
-				kind = nil
-			end
-			if kind then
-				local size = if kind == "Sugi"
-					then 30 + rand() * 20
-					elseif kind == "Matsu" then 18 + rand() * 9
-					elseif kind == "Momiji" then 14 + rand() * 6
-					else 26 + rand() * 10
-				local m: Mono = {
-					kind = kind,
-					x = x,
-					z = z,
-					y = jimen(ctx, x, z),
-					yaw = rand() * math.pi * 2,
-					s = size,
-					seed = math.floor(rand() * 1e6),
-				}
-				table.insert(candidates[kind], { m = m, d = d })
-			end
-		end
-	end
-	-- 通れる範囲に近い（見える）木から上限まで
-	for kind, items in candidates do
-		table.sort(items, function(p, q)
-			if p.d ~= q.d then
-				return p.d < q.d
-			end
-			return p.m.seed < q.m.seed
-		end)
-		for index = 1, math.min(#items, KI_KAZU[kind]) do
-			table.insert(list, items[index].m)
-		end
+			return nil
+		end,
+	})
+	for _, m in ki do
+		table.insert(list, m :: any)
 	end
 end
 
@@ -1369,113 +1353,10 @@ end
 
 local BUILD: { [string]: (kumi: Kumi, model: Model, m: Mono, base: Vector3) -> () } = {}
 
-BUILD.Sugi = function(kumi, model, m, base)
-	local h = m.s
-	local rand = randOf(m.seed, 3, 1)
-	local trunkTop = base + Vector3.new(0, h * 0.42, 0)
-	tate(model, "Miki", base - Vector3.new(0, 1, 0), trunkTop.Y, math.max(h * 0.06, 1.6), IRO.Ki, Enum.Material.Wood)
-	local green = IRO.Sugi[1 + math.floor(rand() * #IRO.Sugi)]
-	for index, tier in { { 0.18, 0.46, 0.44 }, { 0.42, 0.38, 0.33 }, { 0.64, 0.36, 0.22 } } do
-		local tint = { green[1] + index * 3, green[2] + index * 4, green[3] + index * 2 }
-		kasa(
-			kumi,
-			model,
-			`Ha{index}`,
-			base + Vector3.new(0, h * tier[1], 0),
-			h * tier[3],
-			h * tier[2],
-			tint,
-			Enum.Material.Grass
-		)
-	end
-end
-
-BUILD.Matsu = function(_kumi, model, m, base)
-	local h = m.s
-	local rand = randOf(m.seed, 5, 2)
-	local lean = 0.06 + rand() * 0.14
-	local dx, dz = math.cos(m.yaw) * lean, math.sin(m.yaw) * lean
-	local top = base + Vector3.new(dx * h * 0.55, h * 0.62, dz * h * 0.55)
-	local mid = (base + top) / 2
-	local length = (top - base).Magnitude
-	newPart(
-		model,
-		"Miki",
-		Vector3.new(length + 1, 1.5, 1.5),
-		CFrame.lookAt(mid, top) * CFrame.Angles(0, math.pi / 2, 0),
-		{ 78, 58, 42 },
-		Enum.Material.Wood,
-		Enum.PartType.Cylinder
-	)
-	local green = IRO.Matsu[1 + math.floor(rand() * #IRO.Matsu)]
-	for index, pad in
-		{ { 0.62, 0.62, 0, 0 }, { 0.8, 0.46, 0.18, 0.1 }, { 0.95, 0.32, -0.12, -0.08 }, { 0.5, 0.4, -0.25, 0.2 } }
-	do
-		local p = base + Vector3.new(dx * h * pad[1] + pad[3] * h, h * pad[1], dz * h * pad[1] + pad[4] * h)
-		newPart(
-			model,
-			`Ha{index}`,
-			Vector3.new(h * 0.13, h * pad[2], h * pad[2]),
-			CFrame.new(p) * CFrame.Angles(0, 0, math.pi / 2),
-			{ green[1] + index * 2, green[2] + index * 3, green[3] },
-			Enum.Material.LeafyGrass,
-			Enum.PartType.Cylinder
-		)
-	end
-end
-
-BUILD.Momiji = function(_kumi, model, m, base)
-	local h = m.s
-	local rand = randOf(m.seed, 7, 3)
-	tate(model, "Miki", base - Vector3.new(0, 1, 0), base.Y + h * 0.55, 1.3, { 70, 50, 40 }, Enum.Material.Wood)
-	for index, ball in { { 0, 0.72, 0, 0.6 }, { 0.2, 0.62, 0.1, 0.42 }, { -0.18, 0.64, -0.12, 0.44 } } do
-		local color = IRO.Momiji[1 + math.floor(rand() * #IRO.Momiji)]
-		newPart(
-			model,
-			`Ha{index}`,
-			Vector3.one * h * ball[4],
-			CFrame.new(base + Vector3.new(ball[1] * h, ball[2] * h, ball[3] * h)),
-			color,
-			Enum.Material.LeafyGrass,
-			Enum.PartType.Ball
-		)
-	end
-end
-
-BUILD.Take = function(_kumi, model, m, base)
-	local rand = randOf(m.seed, 11, 4)
-	local count = 5 + math.floor(rand() * 3)
-	local tops = {}
-	for index = 1, count do
-		local angle = rand() * math.pi * 2
-		local r = rand() * 3.6
-		local foot = base + Vector3.new(math.cos(angle) * r, -1, math.sin(angle) * r)
-		local h = m.s * (0.8 + rand() * 0.3)
-		local lean = Vector3.new((rand() - 0.5) * 0.12, 1, (rand() - 0.5) * 0.12).Unit
-		local top = foot + lean * h
-		local mid = (foot + top) / 2
-		newPart(
-			model,
-			`Kan{index}`,
-			Vector3.new(h, 0.8 + rand() * 0.3, 0.8 + rand() * 0.3),
-			CFrame.lookAt(mid, top) * CFrame.Angles(0, math.pi / 2, 0),
-			IRO.Take[1 + math.floor(rand() * #IRO.Take)],
-			Enum.Material.SmoothPlastic,
-			Enum.PartType.Cylinder
-		)
-		table.insert(tops, top)
-	end
-	for index = 1, 2 do
-		local top = tops[index]
-		newPart(
-			model,
-			`Ha{index}`,
-			Vector3.one * (6 + rand() * 3),
-			CFrame.new(top - Vector3.new(0, 3, 0)),
-			IRO.TakeHa,
-			Enum.Material.LeafyGrass,
-			Enum.PartType.Ball
-		)
+-- 林の木（杉・松・紅葉・竹）は共通の組み立て（Hayashi.kumu）
+for _, kind in Hayashi.SHURUI do
+	BUILD[kind] = function(kumi, model, m, base)
+		Hayashi.kumu(API, model, m :: any, base, kumi.kasa)
 	end
 end
 
@@ -2165,144 +2046,24 @@ function Iga1Keshiki.build(list: { Mono }, kumi: Kumi): { Folder }
 end
 
 ----------------------------------------------------------------------------------------------------------------------
--- 地形を描く（Studio だけ）
+-- 地形の形（描き方は共通の Chikei）
 
-local function chikeiIro(terrain: any)
-	local colors = {
-		Grass = { 100, 126, 66 },
-		LeafyGrass = { 78, 102, 54 },
-		Ground = { 112, 94, 72 },
-		Rock = { 112, 106, 98 },
-		Slate = { 92, 90, 86 },
-		Mud = { 70, 58, 46 },
-		Sand = { 126, 118, 104 },
+-- 共通の部品（Chikei）へ渡す伊賀1 の地形の形（区画の中心・範囲・高さの図・材質・床・印の名前）
+function Iga1Keshiki.chikeiDefOf(ctx: Ctx): any
+	return {
+		mark = CHIKEI_MARK,
+		center = { x = CENTER_X, z = 0 },
+		hani = CHIKEI,
+		takasa = function(x: number, z: number): (number, number?)
+			return Iga1Keshiki.takasa(ctx, x, z)
+		end,
+		zairyo = function(x: number, z: number, h: number, katamuki: number, mizu: number?): string
+			return Iga1Keshiki.zairyo(x, z, h, katamuki, Iga1Keshiki.kyori(ctx, x, z), mizu)
+		end,
+		yuka = function(x: number, z: number): boolean
+			return inYuka(ctx, x, z)
+		end,
 	}
-	for name, color in colors do
-		terrain:SetMaterialColor((Enum.Material :: any)[name], rgb(color))
-	end
-	terrain.WaterColor = Color3.fromRGB(38, 66, 74)
-	terrain.WaterTransparency = 0.55
-	terrain.WaterReflectance = 0.6
-	terrain.WaterWaveSize = 0.12
-	terrain.WaterWaveSpeed = 6
-end
-
-local function chunkRegion(center: Vector3, lx: number, lz: number, y0: number, y1: number): Region3
-	return Region3.new(
-		Vector3.new(center.X + lx, y0, center.Z + lz),
-		Vector3.new(center.X + lx + CHUNK, y1, center.Z + lz + CHUNK)
-	):ExpandToGrid(4)
-end
-
--- 1 つの塊（CHUNK 四方）を描く。描いた（地形のある）列の数を返す
-local function writeChunk(ctx: Ctx, terrain: any, center: Vector3, lx: number, lz: number): number
-	local n = CHUNK // 4
-	local hs: { { number } } = {}
-	local ms: { { number? } } = {}
-	local ds: { { number } } = {}
-	for i = 0, n + 1 do
-		hs[i] = {}
-		ms[i] = {}
-		ds[i] = {}
-		for j = 0, n + 1 do
-			local x, z = lx + (i - 1) * 4 + 2, lz + (j - 1) * 4 + 2
-			local h, mizu = Iga1Keshiki.takasa(ctx, x, z)
-			hs[i][j] = h
-			ms[i][j] = mizu
-			if i >= 1 and i <= n and j >= 1 and j <= n then
-				ds[i][j] = Iga1Keshiki.kyori(ctx, x, z)
-			end
-		end
-	end
-	local top = 4
-	local anyOutside = false
-	for i = 1, n do
-		for j = 1, n do
-			top = math.max(top, hs[i][j], ms[i][j] or 0)
-			local x, z = lx + (i - 1) * 4 + 2, lz + (j - 1) * 4 + 2
-			if not inYuka(ctx, x, z) then
-				anyOutside = true
-			end
-		end
-	end
-	local y0 = if anyOutside then CHIKEI.soko else 0
-	local y1 = math.ceil((top + 1) / 4) * 4
-	local layers = (y1 - y0) // 4
-	local mats = {}
-	local occs = {}
-	local filled = 0
-	for i = 1, n do
-		mats[i] = {}
-		occs[i] = {}
-		for k = 1, layers do
-			mats[i][k] = {}
-			occs[i][k] = {}
-		end
-		for j = 1, n do
-			local x, z = lx + (i - 1) * 4 + 2, lz + (j - 1) * 4 + 2
-			local inside = inYuka(ctx, x, z)
-			local h = hs[i][j]
-			local mizu = ms[i][j]
-			if inside and h < 1 then
-				h = 0
-			end
-			local kx = (hs[i + 1][j] - hs[i - 1][j]) / 8
-			local kz = (hs[i][j + 1] - hs[i][j - 1]) / 8
-			local slope = math.sqrt(kx * kx + kz * kz)
-			local topMat = (Enum.Material :: any)[Iga1Keshiki.zairyo(x, z, h, slope, ds[i][j], mizu)]
-			if h > 0 or mizu or not inside then
-				filled += 1
-			end
-			for k = 1, layers do
-				local ya = y0 + (k - 1) * 4
-				local yb = ya + 4
-				local material = Enum.Material.Air
-				local occ = 0
-				if inside and yb <= 0 then
-					material = Enum.Material.Air
-				elseif h >= yb then
-					occ = 1
-					material = if yb > h - 4
-						then topMat
-						elseif yb > h - 10 then Enum.Material.Ground
-						else Enum.Material.Rock
-				elseif h > ya then
-					occ = (h - ya) / 4
-					material = topMat
-				elseif mizu and mizu > ya then
-					occ = math.min((mizu - ya) / 4, 1)
-					material = Enum.Material.Water
-				end
-				mats[i][k][j] = material
-				occs[i][k][j] = occ
-			end
-		end
-	end
-	if filled == 0 then
-		return 0
-	end
-	terrain:WriteVoxels(chunkRegion(center, lx, lz, y0, y1), 4, mats, occs)
-	return filled
-end
-
-local function chunkList(): { { number } }
-	local list = {}
-	for lx = CHIKEI.minX, CHIKEI.maxX - CHUNK, CHUNK do
-		for lz = CHIKEI.minZ, CHIKEI.maxZ - CHUNK, CHUNK do
-			table.insert(list, { lx, lz })
-		end
-	end
-	return list
-end
-
-local function clearChikei(terrain: any, center: Vector3, onStep: (number, number) -> ())
-	local list = chunkList()
-	for index, chunk in list do
-		terrain:FillRegion(chunkRegion(center, chunk[1], chunk[2], CHIKEI.soko - 8, 720), 4, Enum.Material.Air)
-		if index % 24 == 0 then
-			onStep(index, #list)
-		end
-	end
 end
 
 ----------------------------------------------------------------------------------------------------------------------
@@ -2504,17 +2265,35 @@ function Iga1Keshiki.run(mode: string, tameshi: boolean): string
 		)
 		return table.concat(lines, "\n")
 	end
+	-- 地形は区画をまたいで 1 つ。どの区画の地形も塗った印（Chikei.SHIRUSHI で終わる Terrain の Attribute）と範囲を持つ。
+	-- この道具は自分の範囲（CHIKEI）だけを消して描くので、ほかの区画の範囲と重なっていれば止める
 	local cells = terrain:CountCells()
 	local painted = terrain:GetAttribute(CHIKEI_MARK)
-	if cells > 0 and painted == nil then
+	local haniList, fumei = Chikei.haniListOf(terrain:GetAttributes())
+	if cells > 0 and #haniList == 0 then
 		table.insert(
 			lines,
-			`止めた: 地形が {cells} マスあり、この道具の描いた印（Terrain の {CHIKEI_MARK}）が無い`
+			`止めた: 地形が {cells} マスあり、塗った印（Terrain の {CHIKEI_MARK} などの …{Chikei.SHIRUSHI}）が一つも無い`
+		)
+		return table.concat(lines, "\n")
+	end
+	if #fumei > 0 then
+		table.insert(
+			lines,
+			`止めた: 範囲の分からない地形の印がある（{table.concat(fumei, "、")}）`
 		)
 		return table.concat(lines, "\n")
 	end
 	local center = Vector3.new(CENTER_X, site.floorTop, 0)
 	local ctx = Iga1Keshiki.ctxOf(site.nyuryoku, site.daikakei, site.yuka, site.igaOf)
+	local chikeiDef = Iga1Keshiki.chikeiDefOf(ctx)
+	local jibun = Chikei.haniOf(chikeiDef)
+	for _, hako in haniList do
+		if hako.name ~= CHIKEI_MARK and Chikei.aida(jibun, hako) < 0 then
+			table.insert(lines, `止めた: 地形の範囲が {hako.name} の範囲と重なる`)
+			return table.concat(lines, "\n")
+		end
+	end
 	local list = Iga1Keshiki.haichiOf(ctx)
 	local kinds: { [string]: number } = {}
 	for _, m in list do
@@ -2547,8 +2326,8 @@ function Iga1Keshiki.run(mode: string, tameshi: boolean): string
 			table.insert(lines, `{FOLDER} を ServerStorage.{HOKAN}.{stamp} へ移した`)
 		end
 		if painted ~= nil then
-			clearChikei(terrain, center, function() end)
-			terrain:SetAttribute(CHIKEI_MARK, nil)
+			Chikei.kesu(API, terrain, chikeiDef, function() end)
+			Chikei.kesuShirushi(terrain, chikeiDef)
 			table.insert(lines, "この道具の描いた範囲の地形を消した")
 		end
 		return table.concat(lines, "\n")
@@ -2601,17 +2380,17 @@ function Iga1Keshiki.run(mode: string, tameshi: boolean): string
 				return
 			end
 			if painted ~= nil then
-				clearChikei(terrain, center, function(i, total)
+				Chikei.kesu(API, terrain, chikeiDef, function(i, total)
 					folder:SetAttribute(JOTAI, `地形を消す {i}/{total}`)
 					task.wait()
 				end)
 			end
-			chikeiIro(terrain)
-			terrain:SetAttribute(CHIKEI_MARK, Iga1Keshiki.VERSION)
-			local chunks = chunkList()
+			Chikei.nuru(API, terrain)
+			Chikei.shirusu(terrain, chikeiDef, Iga1Keshiki.VERSION)
+			local chunks = Chikei.chunkListOf(CHIKEI)
 			local columns = 0
 			for index, chunk in chunks do
-				columns += writeChunk(ctx, terrain, center, chunk[1], chunk[2])
+				columns += Chikei.kaku(API, terrain, chikeiDef, chunk[1], chunk[2])
 				if index % 4 == 0 then
 					folder:SetAttribute(JOTAI, `地形 {index}/{#chunks}`)
 					task.wait()

@@ -2,9 +2,11 @@
 -- 伊賀1の景色の道具（iga1_keshiki.luau）の、位置だけで決まる確かめ。目印の位置は仮版の道具（iga1_kari.luau）が置く位置。
 -- 地形と置く物が道の障壁の通れる範囲と大火計地域をふさがず、拠点の範囲の板の高さを読み違えさせず、部品の数が上限に収まること。
 -- Studio の見た目の確かめの代わりにはしない
+local Chikei = require("../../src/shared/Chikei")
 local MichiShoheki = require("../../src/shared/MichiShoheki")
 local Iga1Kari = require("./iga1_kari")
 local Iga1Keshiki = require("./iga1_keshiki")
+local LobbyTeien = require("./lobby_teien")
 local roblox = require("@lune/roblox")
 local testkit = require("@testkit")
 
@@ -326,5 +328,220 @@ test(
 			end
 		end
 		expect(mon > 0).toBe(true)
+	end
+)
+
+----------------------------------------------------------------------------------------------------------------------
+-- 地形と林の描き方を共通の部品（src/shared/Chikei.luau・Hayashi.luau）へ載せ替えた前後で、伊賀1 の地形・林が同じ（#370）。
+-- プレースの伊賀1 の地形には控えが無く、描き直さない前提なので、載せ替える前の道具（main 7fdb77d4）で数えた値と照らす。
+-- 値は 32 ビットの FNV-1a で 1 つにまとめる（文字は 1 文字ずつ、数は 1 つずつ混ぜる）
+
+local function kakeru(a: number, b: number): number
+	local lo = (a * (b % 65536)) % 4294967296
+	local hi = ((a * (b // 65536)) % 65536) * 65536
+	return (lo + hi) % 4294967296
+end
+local function fnv(h: number, text: string): number
+	for i = 1, #text do
+		h = kakeru(bit32.bxor(h, string.byte(text, i)), 16777619)
+	end
+	return h
+end
+local function fnvN(h: number, v: number): number
+	return kakeru(bit32.bxor(h, v % 4294967296), 16777619)
+end
+local FNV0 = 2166136261
+
+-- 載せ替える前の道具で数えた値（点・塊・物・部品の数と FNV）
+local MAE = {
+	ten = { kazu = 25801, fnv = 1178346904 },
+	voxel = { chunks = 1344, kaita = 1329, fnv = 2846131659 },
+	mono = { kazu = 1074, ki = 475, fnv = 3972794212 },
+	mori = { kazu = 2243, fnv = 827763634 },
+	hoka = { kazu = 2446, fnv = 2470693510 },
+}
+-- 載せ替える前の道具の高さ・水面・材質（乱数の点から 40）
+local MAE_TEN: { { any } } = {
+	{ 406.461, 213.583, "17.891137|-|Grass" },
+	{ 44.531, 1046.876, "120.966270|-|LeafyGrass" },
+	{ 328.153, 637.777, "82.861095|-|Rock" },
+	{ -796.889, 672.817, "249.400000|-|Rock" },
+	{ 146.039, -927.088, "84.013902|-|Grass" },
+	{ -480.092, -320.930, "115.974167|-|Grass" },
+	{ 569.405, 597.530, "56.102459|-|Grass" },
+	{ -680.846, 1203.039, "249.400000|-|Grass" },
+	{ 980.030, 591.003, "249.400000|-|Rock" },
+	{ 90.917, -987.966, "114.926136|-|Slate" },
+	{ 529.813, -515.709, "33.446447|-|Grass" },
+	{ 116.630, 906.213, "3.078558|-|Grass" },
+	{ 385.110, 372.309, "34.110200|-|LeafyGrass" },
+	{ 375.276, 1030.589, "25.478062|-|Grass" },
+	{ -588.966, -970.018, "242.418808|-|Slate" },
+	{ -340.129, 751.490, "2.036090|-|LeafyGrass" },
+	{ 891.218, -1152.736, "211.103732|-|Rock" },
+	{ 34.224, -196.489, "0.000000|-|Ground" },
+	{ 566.612, 380.269, "38.693748|-|LeafyGrass" },
+	{ 610.357, 1073.286, "69.777959|-|Grass" },
+	{ 672.310, -1002.936, "100.039255|-|Grass" },
+	{ -649.965, -695.963, "218.292238|-|Slate" },
+	{ 296.638, 1024.439, "115.907289|-|Grass" },
+	{ 29.225, -1148.476, "171.159578|-|Grass" },
+	{ -946.781, -15.444, "249.400000|-|Rock" },
+	{ -356.433, -802.157, "75.156500|-|Grass" },
+	{ 878.148, 315.988, "195.718528|-|Rock" },
+	{ -845.595, -1172.774, "249.400000|-|Grass" },
+	{ 820.877, 312.345, "167.242189|-|LeafyGrass" },
+	{ -757.541, 761.800, "242.725892|-|Slate" },
+	{ 262.928, -1030.823, "243.756407|-|Slate" },
+	{ -288.103, -183.998, "0.000000|-|Grass" },
+	{ -398.179, -1227.408, "249.400000|-|Rock" },
+	{ 432.276, -156.632, "0.000000|2.400000|Mud" },
+	{ -677.947, -921.453, "249.400000|-|Grass" },
+	{ -293.204, -1294.723, "249.400000|-|Grass" },
+	{ -546.241, 712.159, "89.671816|-|LeafyGrass" },
+	{ 430.739, -71.314, "0.000000|2.400000|Mud" },
+	{ -223.176, 7.992, "0.000000|-|LeafyGrass" },
+	{ -613.436, 357.147, "120.925842|-|Rock" },
+}
+
+local chikeiDef = Iga1Keshiki.chikeiDefOf(ctx)
+
+-- 点 (x, z) の高さ・水面・材質（材質の傾きは、地形を描くときと同じ 4 離れた高さの差）。共通の部品へ渡す関数から読む
+local function tenOf(x: number, z: number): string
+	local t, mizu = chikeiDef.takasa(x, z)
+	local ax = chikeiDef.takasa(x + 4, z) - chikeiDef.takasa(x - 4, z)
+	local az = chikeiDef.takasa(x, z + 4) - chikeiDef.takasa(x, z - 4)
+	local k = math.sqrt(ax * ax + az * az) / 8
+	return string.format(
+		"%.6f|%s|%s",
+		t,
+		if mizu then string.format("%.6f", mizu) else "-",
+		chikeiDef.zairyo(x, z, t, k, mizu)
+	)
+end
+
+test(
+	"高さ・水面・材質の関数（共通の部品へ渡す形）は、載せ替える前と同じ（16 ごとの格子 21801 点と乱数の 4000 点）",
+	function()
+		local h = FNV0
+		local kazu = 0
+		for x = -1024, 1024, 16 do
+			for z = -1472, 1216, 16 do
+				h = fnv(h, tenOf(x + 0.37, z + 0.61))
+				kazu += 1
+			end
+		end
+		local seed = 12345
+		for _ = 1, 4000 do
+			seed = (seed * 1103515245 + 12345) % 2147483648
+			local x = -1024 + seed / 2147483648 * 2048
+			seed = (seed * 1103515245 + 12345) % 2147483648
+			local z = -1472 + seed / 2147483648 * 2688
+			h = fnv(h, tenOf(x, z))
+			kazu += 1
+		end
+		expect({ kazu, h }).toEqual({ MAE.ten.kazu, MAE.ten.fnv })
+		for _, item in MAE_TEN do
+			expect(tenOf(item[1], item[2])).toBe(item[3])
+		end
+	end
+)
+
+local ZAIRYO = { Air = 1, Grass = 2, LeafyGrass = 3, Ground = 4, Rock = 5, Slate = 6, Mud = 7, Sand = 8, Water = 9 }
+
+test(
+	"地形の塊（共通の Chikei.chunkOf が WriteVoxels へ渡す材質と埋まり方）は、載せ替える前と同じ（1344 塊）",
+	function()
+		local h = FNV0
+		local chunks, kaita = 0, 0
+		for _, chunk in Chikei.chunkListOf(Iga1Keshiki.CHIKEI) do
+			chunks += 1
+			local kai = Chikei.chunkOf(chikeiDef, chunk[1], chunk[2])
+			if kai then
+				kaita += 1
+				local hv = FNV0
+				local n = Chikei.CHUNK // 4
+				local layers = (kai.y1 - kai.y0) // 4
+				for i = 1, n do
+					for j = 1, n do
+						for k = 1, layers do
+							hv = fnvN(hv, ((i * 64 + k) * 64 + j) * 16 + ZAIRYO[kai.mats[i][k][j]])
+							hv = fnvN(hv, math.floor(kai.occs[i][k][j] * 1e6 + 0.5))
+						end
+					end
+				end
+				h = fnv(h, `{chunk[1]},{chunk[2]},{kai.y0},{kai.y1},{kai.filled},{hv}`)
+			end
+		end
+		expect({ chunks, kaita, h }).toEqual({ MAE.voxel.chunks, MAE.voxel.kaita, MAE.voxel.fnv })
+	end
+)
+
+test(
+	"置く物の一覧（林 475 本を含む 1074）と、組み立てた部品（林 2243・ほか 2446）は、載せ替える前と同じ",
+	function()
+		local h = FNV0
+		local ki = 0
+		for _, m in list do
+			if m.kind == "Sugi" or m.kind == "Matsu" or m.kind == "Momiji" or m.kind == "Take" then
+				ki += 1
+			end
+			h = fnv(h, string.format("%s|%.6f|%.6f|%.6f|%.6f|%.6f|%d", m.kind, m.x, m.z, m.y, m.yaw, m.s, m.seed))
+		end
+		expect({ #list, ki, h }).toEqual({ MAE.mono.kazu, MAE.mono.ki, MAE.mono.fnv })
+		local hm, hh = FNV0, FNV0
+		local pm, ph = 0, 0
+		for _, group in groups do
+			local mori = string.sub(group.Name, 1, 4) == "Mori"
+			for _, d in group:GetDescendants() do
+				if d:IsA("BasePart") then
+					local c = {}
+					for _, v in { d.CFrame:GetComponents() } do
+						table.insert(c, string.format("%.4f", v))
+					end
+					local line = string.format(
+						"%s/%s/%s|%.4f,%.4f,%.4f|%s|%d,%d,%d|%s|%s",
+						group.Name,
+						(d.Parent :: any).Name,
+						d.Name,
+						d.Size.X,
+						d.Size.Y,
+						d.Size.Z,
+						table.concat(c, ","),
+						math.floor(d.Color.R * 255 + 0.5),
+						math.floor(d.Color.G * 255 + 0.5),
+						math.floor(d.Color.B * 255 + 0.5),
+						tostring(d.Material),
+						if d:IsA("Part") then tostring((d :: any).Shape) else "-"
+					)
+					if mori then
+						pm += 1
+						hm = fnv(hm, line)
+					else
+						ph += 1
+						hh = fnv(hh, line)
+					end
+				end
+			end
+		end
+		expect({ pm, hm }).toEqual({ MAE.mori.kazu, MAE.mori.fnv })
+		expect({ ph, hh }).toEqual({ MAE.hoka.kazu, MAE.hoka.fnv })
+	end
+)
+
+test(
+	"プレースの伊賀1 の印（Iga1KeshikiChikei。範囲の Attribute なし）は、共通の部品の表で伊賀1 の範囲として読める。ロビーの道具の伊賀1 の地形とも同じ",
+	function()
+		local hako = Chikei.haniOf(chikeiDef)
+		expect(hako).toEqual({ name = "Iga1KeshikiChikei", x0 = 1976, x1 = 4024, z0 = -1472, z1 = 1216 })
+		local list2, fumei = Chikei.haniListOf({ Iga1KeshikiChikei = "2026-11-07.1" })
+		expect(fumei).toEqual({})
+		expect(list2).toEqual({ hako })
+		expect(LobbyTeien.IGA1_CHIKEI).toEqual({ x0 = hako.x0, x1 = hako.x1, z0 = hako.z0, z1 = hako.z1 })
+		-- 描くときに書く範囲の Attribute があれば、そちらを読む
+		local list3 = Chikei.haniListOf({ Iga1KeshikiChikei = "x", Iga1KeshikiChikeiHani = Chikei.haniMojiOf(hako) })
+		expect(list3).toEqual({ hako })
+		-- 消す高さは、描く高さより上
+		expect(Chikei.kazoeru(chikeiDef).ue < Chikei.UE).toBe(true)
 	end
 )
