@@ -21,6 +21,12 @@
 -- - 上の 4 つのほかの種類（伊賀3 の甲賀の敵将 5 人。#294〜#298）は、人物ごとの描き手（Client の KataEgaku フォルダの
 --   ModuleScript。種類 → 描き手の表を返す。形と道具は KataEgakuDogu.luau）が描く。ここは種類で引いて呼ぶだけで、
 --   人物 ID の分岐は書かない
+-- - 型ごとの重さの記録（#317。計算は ReplicatedStorage.Shared.Omosa、上限は Config.luau の Omosa 節）。型の見た目を
+--   動かす間（描き手の hajime・atari、続いている見た目の koshin と片付け、一定の時間だけ動く見た目の koshin と kesu）だけ
+--   今の型 ID を立て、その間に buhin で作った部品の数と os.clock の差を、その型の今のフレームに足す（足した時の型 ID を
+--   一定の時間だけ動く見た目ごとに覚える）。フレームの終わりに閉じ、自分の画面の workspace.KataOmosa の子（名前は型 ID の
+--   Configuration）の Attribute（Omosa.attributesOf）に書く。書くのは最大が変わった時と、Config.Omosa.KakuByo 秒ごと。
+--   KataOmosa の Attribute の OmosaKesu を true にすると、型ごとの記録を消す。型 ID・人物 ID の分岐は書かない
 
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -33,6 +39,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Kata = require(ReplicatedStorage.Shared.Kata)
 local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
 local Kusari = require(ReplicatedStorage.Shared.Kusari)
+local Omosa = require(ReplicatedStorage.Shared.Omosa)
 local KameraYureController = require(script.Parent.KameraYureController)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
 
@@ -73,8 +80,78 @@ local gamenList: { { hajime: number, def: Def, kyori: number, hankei: number } }
 local iro: ColorCorrectionEffect? = nil
 local boke: BlurEffect? = nil
 
+-- 型ごとの重さの記録（#317）。imaKata は今動かしている見た目の型 ID（型の外では nil）。kokaKata は kokaList と同じ並びで、
+-- 足した時の型 ID（型の外で足した物は ""）。kakuKata は次に Attribute へ書き直す型
+local imaKata: string? = nil
+local kokaKata: { string } = {}
+local omosaOf: { [string]: Omosa.Kiroku } = {}
+local kakuKata: { [string]: boolean } = {}
+local tsugiKaku = 0
+local omosaFolder: Folder? = nil
+
 local function iroOf(rgb: { number }): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
+
+-- 型 kata の重さの記録（無ければ作る）
+local function omosaWo(kata: string): Omosa.Kiroku
+	local found = omosaOf[kata]
+	if found then
+		return found
+	end
+	local made = Omosa.atarashii()
+	omosaOf[kata] = made
+	return made
+end
+
+-- 型 kata（nil と "" は型の外）の今のフレームに、os.clock の hajime から今までの ms を足す
+local function hakaru(kata: string?, hajime: number)
+	if kata and kata ~= "" then
+		Omosa.tasu(omosaWo(kata), (os.clock() - hajime) * 1000, 0)
+	end
+end
+
+-- 型 kata の記録を workspace.KataOmosa の子の Attribute に書く
+local function omosaWoKaku(kata: string, kiroku: Omosa.Kiroku)
+	local oya = omosaFolder
+	if not oya then
+		return
+	end
+	local ko = oya:FindFirstChild(kata)
+	if not ko then
+		local made = Instance.new("Configuration")
+		made.Name = kata
+		made.Parent = oya
+		ko = made
+	end
+	for name, value in Omosa.attributesOf(kiroku) do
+		(ko :: Instance):SetAttribute(name, value)
+	end
+end
+
+-- フレームの終わりに、型ごとの今のフレームを閉じる。最大が変わった型はすぐ書き、ほかは Config.Omosa.KakuByo 秒ごとに書く
+local function omosaWoShimeru()
+	for kata, kiroku in omosaOf do
+		local tojita, kawatta = Omosa.shimeru(kiroku)
+		if kawatta then
+			omosaWoKaku(kata, kiroku)
+			kakuKata[kata] = nil
+		elseif tojita then
+			kakuKata[kata] = true
+		end
+	end
+	local now = os.clock()
+	if now < tsugiKaku then
+		return
+	end
+	tsugiKaku = now + Config.Omosa.KakuByo
+	for kata in kakuKata do
+		local kiroku = omosaOf[kata]
+		if kiroku then
+			omosaWoKaku(kata, kiroku)
+		end
+	end
+	table.clear(kakuKata)
 end
 
 local function folderOf(): Folder
@@ -104,6 +181,11 @@ local function buhin(size: Vector3, color: Color3, toumei: number): Part
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Parent = folderOf()
+	-- 今動かしている型の、このフレームに作った部品に数える（#317）
+	local kata = imaKata
+	if kata then
+		Omosa.tasu(omosaWo(kata), 0, 1)
+	end
 	return part
 end
 
@@ -159,6 +241,7 @@ end
 
 local function tasu(koka: Koka)
 	table.insert(kokaList, koka)
+	table.insert(kokaKata, imaKata or "")
 end
 
 -- 自分のキャラクターから、位置 chushin までの水平の距離。キャラクターが無ければ nil
@@ -661,9 +744,14 @@ local function katazukeru(model: Model)
 		return
 	end
 	jotaiOf[model] = nil
+	local hajime = os.clock()
+	local mae = imaKata
+	imaKata = jotai.kata
 	for _, kesu in jotai.kesu do
 		kesu()
 	end
+	imaKata = mae
+	hakaru(jotai.kata, hajime)
 end
 
 -- 足もとの高さ（HumanoidRootPart の下端から腰の高さだけ下）
@@ -716,6 +804,8 @@ local function gamenWoAwaseru()
 end
 
 local function step()
+	-- 前のフレームが途中で止まっても、型の外から作った部品を数えない（#317）
+	imaKata = nil
 	local serverNow = workspace:GetServerTimeNow()
 	local kotaiFolder = workspace:FindFirstChild(KOTAI_FOLDER)
 	for model, _ in jotaiOf do
@@ -750,6 +840,9 @@ local function step()
 			katazukeru(model)
 			continue
 		end
+		-- ここから current.mae を書くまでが、この型の見た目を動かす処理（#317）
+		local hajime = os.clock()
+		imaKata = entry.id
 		local hajimeta = false
 		if not jotai then
 			hajimeta = true
@@ -813,19 +906,29 @@ local function step()
 			end
 		end
 		current.mae = t
+		imaKata = nil
+		hakaru(entry.id, hajime)
 	end
 	local now = os.clock()
 	for index = #kokaList, 1, -1 do
 		local koka = kokaList[index]
+		-- 足した時の型の見た目として数える（#317）
+		local kata = kokaKata[index]
+		local hajime = os.clock()
+		imaKata = if kata ~= "" then kata else nil
 		local t = now - koka.hajime
 		if t >= koka.nagasa then
 			koka.kesu()
 			table.remove(kokaList, index)
+			table.remove(kokaKata, index)
 		else
 			koka.koshin(t)
 		end
+		imaKata = nil
+		hakaru(kata, hajime)
 	end
 	gamenWoAwaseru()
+	omosaWoShimeru()
 end
 
 function KataEnshutsuController.start()
@@ -850,6 +953,20 @@ function KataEnshutsuController.start()
 	blur.Enabled = false
 	blur.Parent = Lighting
 	boke = blur
+	-- 型ごとの重さの記録の置き場（#317。自分の画面だけ）。Attribute の OmosaKesu を true にすると、記録を消して false に戻す
+	local omosa = Instance.new("Folder")
+	omosa.Name = Omosa.FOLDER
+	omosa.Parent = workspace
+	omosaFolder = omosa
+	omosa:GetAttributeChangedSignal(Omosa.KESU):Connect(function()
+		if omosa:GetAttribute(Omosa.KESU) ~= true then
+			return
+		end
+		table.clear(omosaOf)
+		table.clear(kakuKata)
+		omosa:ClearAllChildren()
+		omosa:SetAttribute(Omosa.KESU, false)
+	end)
 	RunService.Heartbeat:Connect(step)
 end
 

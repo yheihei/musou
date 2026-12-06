@@ -11,6 +11,9 @@
 --   渡す（koshin は毎フレーム、kesu は終わりに 1 回）。型の間ずっと続く見た目は、hajime の中で bamen.jotai.koshin に毎回動かす
 --   関数を入れ、片付けを bamen.jotai.kesu に足す（型をやめた・終えた時に呼ばれる）
 -- - 締めの当たりは dogu.shime を呼ぶ（近くのプレイヤーのカメラの揺れと画面の色。動きを減らす設定は中で見る）
+-- - 重さ（#317）: dogu.buhin で作った部品の数と、hajime・atari・bamen.jotai の koshin と kesu・dogu.tasu の koshin と kesu に
+--   掛かった秒は、KataEnshutsuController が型ごとに数える（自分の画面の workspace.KataOmosa）。task.delay の中で作る部品と、
+--   Instance.new で足す子（メッシュ・尾・粒・明かり）は部品の数に入らない（作った時の秒には入る）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
