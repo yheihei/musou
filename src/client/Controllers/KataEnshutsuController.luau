@@ -808,8 +808,14 @@ local function step()
 	imaKata = nil
 	local serverNow = workspace:GetServerTimeNow()
 	local kotaiFolder = workspace:FindFirstChild(KOTAI_FOLDER)
+	-- 型をやめた（Kusari.AT が消えた）・倒れて消えた・個体のフォルダから外れた個体の見た目は片付ける（予備動作の間に先に
+	-- 作って隠した部品も、片付ける関数 jotai.kesu が消す。#317）
 	for model, _ in jotaiOf do
-		if not model:IsDescendantOf(workspace) or type(model:GetAttribute(Kusari.AT)) ~= "number" then
+		if
+			model.Parent ~= kotaiFolder
+			or not model:IsDescendantOf(workspace)
+			or type(model:GetAttribute(Kusari.AT)) ~= "number"
+		then
 			katazukeru(model)
 		end
 	end
@@ -825,6 +831,8 @@ local function step()
 		local root = model:FindFirstChild("HumanoidRootPart")
 		local hankei = if entry then KataEnshutsu.hankeiOf(entry.def) else nil
 		if not entry or not def or not hankei or not root or not root:IsA("BasePart") then
+			-- 動かせない個体（体の根が無いなど）の見た目は残さない（#317）
+			katazukeru(model)
 			continue
 		end
 		local bai = model:GetAttribute(Kusari.BAI)
