@@ -35,6 +35,9 @@
 --   決着・OwariAto 決着の演出の後・Hazure 戦闘の外）/ S+ 台詞が届いた / S> 台詞を帯に出した / S- 台詞を出さずに外した
 --   （Kigen 一時退避の期限・Seiri 順番待ちの整理・Mujun 今の状態と矛盾・Suteru 戦闘のフェーズを離れた。SerifuController）
 --   / S/ 出している台詞を、「先に出す」台詞のために切り上げた（#365。中身は切られた台詞 ID・話者・見せた秒）
+--   / Y- 狭い配置で予兆つきの知らせのために、出ている急がない知らせを隠した（#316。中身は枠の LayoutOrder。
+--   HikeiNoticeController の naibu.kikenKimeru）/ Y+ 予兆つきの知らせが消えて、隠していた知らせを戻した（中身は LayoutOrder と、
+--   戻して見せておく秒）
 --   / H 士気の知らせを受けた時に音を判断した（#355。中身は「Shiki.種類 結果」。結果は HokokuOto の Kekka で、Narasu が
 --   鳴らした。札の N+・N>・N- Shiki と同じ時計なので、札が待った・捨てられた回でも受けた時に鳴ったことが読める）
 
@@ -351,12 +354,13 @@ end
 -- HikeiNoticeController だけが呼ぶ。残して出す今の段の目標の枠を見せるか（ObiJun.nokoshiOf）。miseteiru は今見せているか、
 -- hoka は出ているほかの知らせの数。帯を使わない画面ではいつも true（今までの決まりのまま）。
 -- kiken は、当たりまでの予兆がある知らせ（罠・敵の秘計）が出ているか（#302）。スマホの小さい画面（帯を並べられない狭い配置）
--- では、その間は見せている途中でも引っ込める（ObiJun.nokoshiOf の kikenSemai）。広い配置（PC・タブレット）は今までどおり
+-- では、その間は見せている途中でも引っ込める（ObiJun.nokoshiOf の kikenSemai）。広い配置（PC・タブレット）は今までどおり。
+-- ほかの急がない知らせ（HikeiNoticeController の naibu.kikenKimeru。#316）と同じ決まり（ObiJun.kikenKakusuOf）
 function ObiKanri.nokoshiYoi(miseteiru: boolean, hoka: number, kiken: boolean?): boolean
 	if not ObiKanri.tsukau() then
 		return true
 	end
-	local kikenSemai = kiken == true and Ui.isSumaho()
+	local kikenSemai = ObiJun.kikenKakusuOf(Ui.isSumaho(), kiken == true, false)
 	-- 待っていた目標の指示を出している途中は、その指示が今の番（台詞の順番待ちが動いていても見せる）
 	if dashiChu then
 		return ObiJun.nokoshiOf(miseteiru, hoka, false, 0, kikenSemai)

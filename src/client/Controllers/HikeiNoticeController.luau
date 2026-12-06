@@ -68,6 +68,8 @@
 --   Ui.shiraseKaiwaWaku で読む。足元に積む間は「タッチの配置でない・会話の枠なし」が返り、並びを縮めず、幅と件数は PC の値、
 --   置き場所は元の場所だけ）。下のタッチの配置の決まり（縮める・件数・幅・操作ボタンをよけて上へ移す・絞る・保持する・
 --   残す目標の枠と 2 段・退避の知らせをゆずる）は、帯にできない狭い画面のタッチの配置だけに残る
+-- - 狭い配置（スマホの小さい画面。帯にできない狭い画面も）で予兆つきの知らせ（罠・敵の秘計。#287）が出ている間は、出ている
+--   急がない知らせを切らずに隠し、消えた後に残りの秒で戻す（#316。naibu.kikenKimeru。帯は 1 本）
 -- - タッチの配置（スマホの戦闘の操作ボタンを出している間と、画面が小さい人の戦闘の画面。Ui.touchLayout の active）では、画面の大きさに合わせて並びごと縮める（Ui.fitTouchLayout）。
 --   ただし一番小さい文字（Detail の Ui.TextSize.Small）が読める下限（Config.luau の SmallScreen 節の MinTextSize）を
 --   下回るほどは縮めず（TouchLayout.hikeiNoticeScaleOf）、その分、出しておく件数を Config.luau の TouchControls 節の
@@ -468,6 +470,22 @@ end
 -- 新しい知らせに表示枠をゆずって隠している知らせ（古い知らせ → 新しい秘計の知らせ）。新しい知らせを実際に見せたら消し、
 -- 新しい知らせが保持になったら戻す（新しい知らせがまだ出せないのに、読めていた知らせを消さない）
 local yuzuriOf: { [Frame]: Frame } = {}
+-- 予兆つきの知らせ（#287）のために、狭い配置で隠している急がない知らせ（#316。naibu.kikenKimeru）。yuzuriOf にも入れて、
+-- ゆずって隠している知らせと同じに数えない（並びの件数・帯が使われているか・目標の枠の数え方）が、新しい知らせを見せても
+-- 消さない（予兆つきの知らせが消えたら naibu.kikenKimeru が戻す）。値は戻した時に見せておく秒（ObiJun.kakushiOf。秘計の
+-- 知らせは枠の記録の nokori で数えるので使わない）
+naibu.kikenKakushi = {} :: { [Frame]: { nokori: number? } }
+-- 出ている予兆つきの知らせの枠（いちばん新しいもの。当たりの後も、消えるまで。消えかけも。保持している・ゆずって隠している
+-- 枠は数えない）。無ければ nil（#316）
+function naibu.kikenWakuOf(): Frame?
+	for _, panel in shown do
+		local labels = orikaeshiOf[panel]
+		if labels and labels.kikenMade ~= nil and not labels.hoji and not yuzuriOf[panel] then
+			return panel
+		end
+	end
+	return nil
+end
 -- 実描画で会話の枠との間が足りなかったときの直し（HikeiNoticeOrikaeshi.haichiOf の kaiwaOsu・kaiwaTashi。会話の枠・入力の
 -- 配置が変わったら忘れる）
 local kaiwaOsu = false
@@ -710,9 +728,14 @@ local function utsushiKesu(panel: Frame)
 end
 
 -- 知らせを time 秒後（省くと Config.luau の Hikei 節の NoticeTime 秒後）に消す。出し直した（まとめた）知らせは、最後に出した
--- 時刻から数える
+-- 時刻から数える。予兆つきの知らせのために隠している間（#316）は、戻した時に見せておく秒だけを替える（隠している間は減らさない）
 local function scheduleFade(panel: Frame, time: number?)
 	local jikan = time or Config.Hikei.NoticeTime
+	local kakushi = naibu.kikenKakushi[panel]
+	if kakushi then
+		require(ReplicatedStorage.Shared.ObiJun).kakushiNaosu(kakushi, jikan)
+		return
+	end
 	local at = os.clock() + jikan
 	panel:SetAttribute("KieruJikoku", at)
 	task.delay(jikan, function()
@@ -816,7 +839,8 @@ function naibu.miseru(panel: Frame, labels: HikeiWaku)
 	end
 	local furui: { Frame } = {}
 	for mae, saki in yuzuriOf do
-		if saki == panel then
+		-- 予兆つきの知らせのために隠している知らせは消さない（切らない。#316。消えたら naibu.kikenKimeru が戻す）
+		if saki == panel and not naibu.kikenKakushi[mae] then
 			table.insert(furui, mae)
 		end
 	end
@@ -904,8 +928,9 @@ local function nokoshiMieruKimeru()
 		return
 	end
 	local hoka = 0
-	-- 当たりまでの予兆がある知らせ（罠・敵の秘計。#287）が出ているか（#302。狭い配置では、その間は残す枠を引っ込める）
-	local kiken = false
+	-- 当たりまでの予兆がある知らせ（罠・敵の秘計。#287）が出ているか（#302。狭い配置では、その間は残す枠を引っ込める。
+	-- ほかの急がない知らせと同じく、当たりの後も消えるまで。#316 の naibu.kikenKimeru）
+	local kiken = naibu.kikenWakuOf() ~= nil
 	for _, panel in shown do
 		local labels = orikaeshiOf[panel]
 		if
@@ -917,7 +942,6 @@ local function nokoshiMieruKimeru()
 		then
 			hoka += 1
 		end
-		kiken = kiken or naibu.kikenChu(panel)
 	end
 	local mieru = Dankai.nokoshiMieruOf(Ui.shiraseTouchLayout().active, Ui.isSumaho(), niDanAki, hoka)
 	-- 足元の帯は 1 本・1 つずつ（#182 の PM判断 2026-11-29）。帯を使う画面では、帯が空いていて待っている知らせが無い
@@ -1651,11 +1675,13 @@ local function yoryoWoMiru()
 	end
 end
 
--- 新しい知らせ saki に表示枠をゆずって隠していた古い知らせを戻す（saki が保持になった・消えた）。戻したか
+-- 新しい知らせ saki に表示枠をゆずって隠していた古い知らせを戻す（saki が保持になった・消えた）。戻したか。
+-- 予兆つきの知らせのために隠している知らせ（#316）は、ここでは戻さない（ほかの予兆つきの知らせがまだ出ていることがある。
+-- この後の置き場所の決め直しの前に naibu.kikenKimeru が決める）
 local function yuzuriModosu(saki: Frame): boolean
 	local modoshita = false
 	for mae, each in yuzuriOf do
-		if each == saki then
+		if each == saki and not naibu.kikenKakushi[mae] then
 			yuzuriOf[mae] = nil
 			modoshita = true
 			local labels = orikaeshiOf[mae]
@@ -1883,7 +1909,8 @@ function naibu.haichiIkkai(dashita: Frame?): boolean
 	for index = #shown, 1, -1 do
 		local panel = shown[index]
 		local labels = orikaeshiOf[panel]
-		if not (labels and labels.shin) then
+		-- 予兆つきの知らせのために隠している受け取ったばかりの知らせ（#316）は、戻してから置き場所を決める
+		if not (labels and labels.shin) or naibu.kikenKakushi[panel] then
 			continue
 		end
 		local joho: HikeiNoticeHoji.Shin = { id = labels.id, shurui = labels.shurui, bunrui = labels.bunrui }
@@ -2507,6 +2534,8 @@ haichi = function(dashita: Frame?)
 		local saki = dashita
 		for _ = 1, 8 do
 			haichiMouIchido = false
+			-- 狭い配置で予兆つきの知らせが出ている間は、急がない知らせを隠し、消えたら戻す（#316。置き場所を決める前）
+			naibu.kikenKimeru()
 			-- 2 段が入るか（会話の枠が出た・消えた、配置が変わった）を確かめ直してから、置き場所を決める（#159）
 			naibu.niDanKimeru()
 			naibu.haichiIkkai(saki)
@@ -2560,8 +2589,10 @@ remove = function(panel: Frame)
 		HikeiNoticeKoma.owaru(komaJotai, labels.id)
 		kakuKoma()
 	end
-	-- この知らせに表示枠をゆずって隠していた古い知らせは、見せ直す
+	-- この知らせに表示枠をゆずって隠していた古い知らせは、見せ直す（予兆つきの知らせのために隠していた知らせは、下の haichi
+	-- の初めに naibu.kikenKimeru が戻す。#316）
 	yuzuriOf[panel] = nil
+	naibu.kikenKakushi[panel] = nil
 	yuzuriModosu(panel)
 	orikaeshiOf[panel] = nil
 	seiatsuOf[panel] = nil
@@ -2632,6 +2663,76 @@ local function afureWoKesu()
 		end
 	end
 	yoryoWoMiru()
+end
+
+-- 狭い配置（スマホの小さい画面。足元の帯を使わない幅 700 未満の配置も）で予兆つきの知らせ（罠・敵の秘計。#287）が出ている
+-- 間は、出ている急がない知らせ（予兆つきでない知らせ全部。種類では分けない）を切らずに隠し、予兆つきの知らせが消えたら
+-- （当たりの後も、消えるまで隠す）隠した時の残りの秒で戻す（#316 の PM判断。ObiJun.kikenKakusuOf・kakushiOf。#182「出している
+-- 1 本は切らない」）。広い配置と、予兆つきどうしは今までどおり。残して出す目標の枠は nokoshiMieruKimeru が同じ決まりで隠す。
+-- 置き場所を決める前に毎回呼ぶ（haichi）。隠した枠は yuzuriOf にも入れる（naibu.kikenKakushi）。足元の帯を使わない配置では、
+-- 隠している間に届いた知らせも隠すので、戻した後に件数を超えていれば今までの決まりで古いものから押し出す（afureWoKesu）。
+-- 確認用に、隠した数・戻した数を List の Attribute の KikenKakushi・KikenModoshi に書き、時刻の記録（ObiRireki）に
+-- Y-（隠した。中身は枠の LayoutOrder）と Y+（戻した。中身は LayoutOrder と戻して見せておく秒）を書く
+kaisu.kikenKakushi = 0
+kaisu.kikenModoshi = 0
+function naibu.kikenKimeru()
+	local ObiJun = require(ReplicatedStorage.Shared.ObiJun)
+	local ObiKanri = require(script.Parent.Parent.ObiKanri)
+	local kiken = naibu.kikenWakuOf()
+	local semai = Ui.isSumaho()
+	local now = os.clock()
+	local modoshita = false
+	for _, panel in table.clone(shown) do
+		local labels = orikaeshiOf[panel]
+		local kakushi = naibu.kikenKakushi[panel]
+		local current = nokoshi
+		local hikkomeru = panel ~= kiken
+			and not (current ~= nil and current.panel == panel)
+			and ObiJun.kikenKakusuOf(semai, kiken ~= nil, labels ~= nil and labels.kikenMade ~= nil)
+		if kakushi and not hikkomeru then
+			naibu.kikenKakushi[panel] = nil
+			yuzuriOf[panel] = nil
+			modoshita = true
+			kaisu.kikenModoshi += 1
+			local nokori = if labels then labels.nokori else kakushi.nokori
+			if labels then
+				-- 秘計の知らせは、この後の置き場所の決め直しで測り直してから見せる（読ませる時間は隠した間は減っていない）
+				labels.kagi = nil
+			else
+				panel.Visible = true
+				if nokori then
+					scheduleFade(panel, nokori)
+				end
+			end
+			ObiKanri.rireki(`Y+ {panel.LayoutOrder} {if nokori then string.format("%.2f", nokori) else "-"}`)
+		elseif hikkomeru and kiken and not kakushi and not yuzuriOf[panel] and not (labels and labels.hoji) then
+			if labels then
+				-- 秘計の知らせは、読ませる時間の残りを枠の記録に覚えて消す予約を止め（kakusu）、測っている途中の読み取りを捨てる
+				kakusu(panel, labels)
+				labels.token += 1
+				labels.kagi = nil
+				naibu.kikenKakushi[panel] = { nokori = nil }
+			else
+				local at = panel:GetAttribute("KieruJikoku")
+				naibu.kikenKakushi[panel] = ObiJun.kakushiOf(if type(at) == "number" then at else nil, now)
+				-- 消す予約をやめる（scheduleFade は、消す時刻が替わった予約を捨てる）
+				panel:SetAttribute("KieruJikoku", nil)
+			end
+			utsushiKesu(panel)
+			panel.Visible = false
+			yuzuriOf[panel] = kiken
+			kaisu.kikenKakushi += 1
+			ObiKanri.rireki(`Y- {panel.LayoutOrder}`)
+		elseif kakushi and kiken then
+			-- 予兆つきの知らせが替わった（前の知らせが消え、次の知らせが出ている）。隠したまま付け替える
+			yuzuriOf[panel] = kiken
+		end
+	end
+	list:SetAttribute("KikenKakushi", kaisu.kikenKakushi)
+	list:SetAttribute("KikenModoshi", kaisu.kikenModoshi)
+	if modoshita then
+		afureWoKesu()
+	end
 end
 
 -- 並びの幅と、出している知らせの幅と件数を、今の配置に合わせる。秘計の知らせは、実描画の結果を忘れて置き場所を決め直す
