@@ -4,7 +4,8 @@
 -- 読んで使う。ゲームは使わない。
 --
 -- - 置く所: 範囲を 13 四方の升に分け、升ごとに決まった種の乱数で 1 点を取る。ステージの関数（MoriDef）が、置けない所と
---   木の種類（erabu）を決める。傾きが急な所には置かない。種類ごとに、区画に近い（見える）木から上限まで
+--   木の種類（erabu）を決める。傾きが急な所には置かない。種類ごとに、区画に近い（見える）木から上限まで（取る順は jun で
+--   替えられる）
 -- - 組み立て: 1 本を 1 つの Model（呼ぶ側が作る）の下に、当たり判定・接触・空間クエリの無い部品で組む。杉の葉は円錐の笠
 --   （kasa。Studio ではメッシュ、Lune では四角の部品で代える）
 -- - Roblox の型は api で渡す（Iga2ShinShiroKumitate.kumu と同じ）
@@ -52,6 +53,8 @@ export type MoriDef = {
 	-- 升の一辺と乱数の種（省くと 13 と 23）
 	cell: number?,
 	seed: number?,
+	-- 上限まで取る順（小さい順。省くと区画に近い順。同じなら seed の順）
+	jun: ((m: Ki, d: number) -> number)?,
 }
 
 -- Roblox の型（呼ぶ側が渡す）
@@ -147,11 +150,11 @@ function Hayashi.moriOf(def: MoriDef): { Ki }
 					s = size,
 					seed = math.floor(rand() * 1e6),
 				}
-				table.insert(list, { m = m, d = d })
+				table.insert(list, { m = m, d = if def.jun then def.jun(m, d) else d })
 			end
 		end
 	end
-	-- 区画に近い（見える）木から上限まで
+	-- 区画に近い（見える）木から上限まで（jun があれば、その小さい順）
 	local result: { Ki } = {}
 	for kind, items in candidates do
 		table.sort(items, function(p, q)

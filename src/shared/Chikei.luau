@@ -321,6 +321,44 @@ function Chikei.hikage(
 	return nil
 end
 
+-- 目 (x, y, z)（ローカル）から、向き yaw（北から東回りの度。北は -Z）の左右 haba 度の中で、地形がいちばん高く見える所の
+-- 仰角（度）と水平の距離・その向き（yaw からの度）。床の上と描く範囲の外と、目から kyoriMax より遠い所は数えない。地形が
+-- 無ければ nil
+function Chikei.miage(
+	def: Def,
+	x: number,
+	y: number,
+	z: number,
+	yaw: number,
+	haba: number,
+	kyoriMax: number,
+	step: number
+): (number?, number, number)
+	local best: number? = nil
+	local bestKyori, bestHoi = 0, 0
+	for hoi = -haba, haba, 2 do
+		local rad = math.rad(yaw + hoi)
+		local fx, fz = math.sin(rad), -math.cos(rad)
+		local s = step
+		while s <= kyoriMax do
+			local px, pz = x + fx * s, z + fz * s
+			local hani = def.hani
+			local naka = px >= hani.minX and px <= hani.maxX and pz >= hani.minZ and pz <= hani.maxZ
+			if naka and not def.yuka(px, pz) then
+				local h = def.takasa(px, pz)
+				if h > 0 then
+					local kaku = math.deg(math.atan2(h - y, s))
+					if best == nil or kaku > best then
+						best, bestKyori, bestHoi = kaku, s, hoi
+					end
+				end
+			end
+			s += step
+		end
+	end
+	return best, bestKyori, bestHoi
+end
+
 ----------------------------------------------------------------------------------------------------------------------
 -- Studio で描く（Roblox の型を api で渡す）
 

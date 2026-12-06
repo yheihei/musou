@@ -173,7 +173,7 @@ test(
 		expect(#list).toBe(3576)
 		-- 遠景（#350）の 1 行: 数・版・Model の名前・読み込み方・置く範囲・ほかの区画との間（遠景を包む箱から測る）
 		expect(lines[3]).toBe(
-			"遠景 144（版 2026-12-06.1、Model Enkei、読み込み Persistent、区画の中心から x -1237〜1146・z -1191〜1170、いちばん近い Iga2Shin まで 1330）"
+			"遠景 48（版 2026-12-06.2、Model Enkei、読み込み Persistent、区画の中心から x -583〜583・z -259〜285、いちばん近い Iga2Shin まで 2215）"
 		)
 		expect(lines[4]).toBe("確かめただけ（何も変えていない）")
 		expect(s.stages:FindFirstChild("Iga3")).toBe(nil)
@@ -566,11 +566,11 @@ test(
 test(
 	"遠景がほかの区画の範囲から 1024 より近ければ置かずに止まる（区画どうしは離れていても、遠景を包む箱で測る）。遠景の並びが読めなくても止まる。外すと遠景も区画と一緒に控えへ移る",
 	function()
-		-- 伊賀3 の区画（z -8500〜-7500）から 1100 北の区画: 区画どうしは 1024 以上離れているが、遠景（北へ 1191）にかかる
+		-- 伊賀3 の区画（x -400〜400）から 1100 東の区画: 区画どうしは 1024 以上離れているが、遠景（東西の家。x ±583）とは 917
 		local s = honmono()
-		kukakuOku(s, "Kita", 0, -10200, 800, 1200)
+		kukakuOku(s, "Higashi", 1900, -8000, 800, 1000)
 		local out = Iga3Kukaku.run(s.env, "place")
-		expect(aru(out, "止めた: 遠景と Kita との間が")).toBe(true)
+		expect(aru(out, "止めた: 遠景と Higashi との間が 917")).toBe(true)
 		expect(s.stages:FindFirstChild("Iga3")).toBe(nil)
 		-- 伊賀4 の場所（中心 (0, -11500)、800 × 1200）なら置ける
 		local t = honmono()

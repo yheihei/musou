@@ -15,9 +15,11 @@
 --   （表の ID を書き換えたら、置き直す）。陣・道・曲輪・本丸の小物（#347。src/shared/Iga3Komono.luau。柵の内と道の端の道具・
 --   屋敷と長屋と蔵・物見櫓・竹・沢・木戸・櫓門の鯱と狭間）も同じ並びに入っている（形は Block・Wedge・Cylinder・Ball、
 --   材質は Roblox の素の材質の名前で、組み立ては今までのまま）
--- - Enkei: 区画の外の遠景（#350。北に甲賀の山並み、南に伊賀の山、東西に里山・段々畑・城下の屋根・田畑。部品の並びは
---   src/shared/Iga3Enkei.luau）。Model 1 つにまとめ、どの部品も見た目だけ（当たり・接触・空間クエリ・影なし）。区画の
---   範囲（800 × 1000）の外へ出るので、ほかの区画の範囲・ロビーから 1024 以上離れているかを、置く前に確かめる。
+-- - Enkei: 区画の外の遠景（#350・#370。東西の段々畑の上の城下の家。部品の並びは src/shared/Iga3Enkei.luau）。山・丘・
+--   段々畑・田畑と林は、地形と林の道具 tools/place/iga3_keshiki.luau が Terrain と区画の下の Keshiki に置く（この道具は
+--   置き直しのとき Keshiki を新しい区画へ引き継ぐ）。Model 1 つにまとめ、どの部品も見た目だけ（当たり・接触・空間
+--   クエリ・影なし）。区画の範囲（800 × 1000）の外へ出るので、ほかの区画の範囲・ロビー・ほかの区画の地形から 1024 以上
+--   離れているかを、置く前に確かめる。
 --   読み込み方は下の ENKEI_STREAMING で替える（StreamingEnabled で、遠くの部品は近づくまで読み込まれないため）
 --   - "Persistent": いつも読み込む（Model の ModelStreamingMode = Persistent。どの区画にいても読み込まれたままになる）
 --   - "LevelOfDetail": 遠くでは粗い形で見せる（ModelStreamingMode = Atomic と LevelOfDetail = StreamingMesh）
@@ -292,44 +294,10 @@ function Iga3Kukaku.enkeiHakoOf(list: { any }): (number, number, number, number)
 	return x0, x1, z0, z1
 end
 
--- 遠景（#350）を親なしの Model で組む。chushin は区画の中心、streaming は読み込み方（頭の「Enkei」）。部品の数も返す。
--- どの部品も見た目だけで、影を落とさない（夕暮れの低い日で、山の影が戦場を覆わないように）
+-- 遠景（#350・#370。城下の家）を親なしの Model で組む（組み方は Shared.Iga3Enkei.kumu。地形と林の道具 iga3_keshiki.luau と
+-- 同じ）。chushin は区画の中心、streaming は読み込み方（頭の「Enkei」）。部品の数も返す。どの部品も見た目だけで、影を落とさない
 function Iga3Kukaku.buildEnkei(env: Env, chushin: { x: number, z: number }, streaming: string): (any, number)
-	local Enkei = env.enkei
-	local model = Instance.new("Model")
-	model.Name = Enkei.MODEL
-	model:SetAttribute(Enkei.MARK, Enkei.VERSION)
-	model:SetAttribute("Streaming", streaming)
-	model.ModelStreamingMode = if streaming == "Persistent"
-		then Enum.ModelStreamingMode.Persistent
-		else Enum.ModelStreamingMode.Atomic
-	if streaming == "LevelOfDetail" then
-		model.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
-	end
-	local kazu = 0
-	for _, buhin in Enkei.buhinOf() do
-		local part = Instance.new("Part")
-		part.Name = buhin.name
-		if buhin.shape and buhin.shape ~= "Block" then
-			part.Shape = (Enum.PartType :: any)[buhin.shape]
-		end
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanTouch = false
-		part.CanQuery = false
-		part.CastShadow = false
-		part.Size = Vector3.new(buhin.sx, buhin.sy, buhin.sz)
-		part.CFrame = CFrame.new(chushin.x + buhin.x, buhin.y, chushin.z + buhin.z)
-			* CFrame.Angles(0, math.rad(buhin.yaw), 0)
-		part.Color = rgb(buhin.color)
-		part.Material = (Enum.Material :: any)[buhin.material]
-		part.TopSurface = Enum.SurfaceType.Smooth
-		part.BottomSurface = Enum.SurfaceType.Smooth
-		part.Parent = model
-		kazu += 1
-	end
-	model:SetAttribute("Kazu", kazu)
-	return model, kazu
+	return env.enkei.kumu(Iga3Kukaku.API, chushin, streaming)
 end
 
 -- 区画のフォルダを親なしで組む。部品の数（床・壁・範囲と、城の見た目・まとまり・明かり・炎・煙・所属で替える印・紋の面、

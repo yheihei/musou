@@ -9,7 +9,7 @@ local Config = require("./Config")
 local Haichi = require("./Haichi")
 local Heiki = require("./Heiki")
 local Iga2ShinShiro = require("./Iga2ShinShiro")
-local Iga3Enkei = require("./Iga3Enkei")
+local Iga3Chikei = require("./Iga3Chikei")
 local Iga3Shiro = require("./Iga3Shiro")
 local Kamon = require("./Kamon")
 local MichiShoheki = require("./MichiShoheki")
@@ -2103,26 +2103,11 @@ test(
 )
 
 test(
-	"遠景（#350）の山の稜線は、通常のカメラ（操作キャラの後ろ 12.5・俯角 15 度）で、本陣から北・本丸から南・西曲輪から西の画に入る: 頂が、手前の柵・城壁・櫓・屋敷の上、画の上の端（仰角 20 度）の下に 2 つ以上見える",
+	"区画の外の地形（#370）の稜線は、通常のカメラ（操作キャラの後ろ 12.5・俯角 15 度）で、前線の陣から北・本陣から北・本丸から南・西曲輪から西・東曲輪から東の画に入る: 画の左右の向きごとに、地形がいちばん高く見える所（その 3 下）が、手前の柵・城壁・櫓・屋敷の上、画の上の端（仰角 20 度）の下に見える向きを数える。読み込み（操作キャラから 1024）の内と、読み込まれたままのとき（範囲全体）",
 	function()
 		local saegiri = saegiriOf()
 		local kyoten = mejirushi.kyoten
-		local hanX, hanZ = kosei.kukakuSizeX / 2, kosei.kukakuSizeZ / 2
-		-- 頂（区画の中心からの x・z と高さ）
-		local itadaki: { { number } } = {}
-		for _, yama in Iga3Enkei.YAMA do
-			local oku = (if yama.muki == "N" or yama.muki == "S" then hanZ else hanX) + yama.oku
-			if yama.muki == "N" then
-				table.insert(itadaki, { yama.ichi, yama.takasa, -oku })
-			elseif yama.muki == "S" then
-				table.insert(itadaki, { yama.ichi, yama.takasa, oku })
-			elseif yama.muki == "W" then
-				table.insert(itadaki, { -oku, yama.takasa, yama.ichi })
-			else
-				table.insert(itadaki, { oku, yama.takasa, yama.ichi })
-			end
-		end
-		expect(#itadaki).toBe(37)
+		local def = Iga3Chikei.defOf()
 		local ushiro = ZOOM * math.cos(math.rad(Config.CameraView.SpawnPitch))
 		local takasa = CHUSHI_TAKASA + ZOOM * math.sin(math.rad(Config.CameraView.SpawnPitch))
 		-- 画の左右の端（横の画角の半分）と、上の端の仰角（縦の画角の半分 − 俯角）
@@ -2132,42 +2117,61 @@ test(
 		expect(maru(ue0)).toBe(20)
 		-- { 名前, 操作キャラの x・z, 向き（北から東回りの度） }
 		local basho: { { any } } = {
+			{ "前線の陣から北", kyoten.ZensenJin.x, kyoten.ZensenJin.z, 0 },
 			{ "本陣から北", kyoten.RengoJin.x, 445, 0 },
-			-- 本丸の奥寄り（中心の 17 北）。本丸門の線の壁と櫓の上に、南の山の遠い層が出る
 			{ "本丸から南", kyoten.Honmaru.x, kyoten.Honmaru.z - 17, 180 },
 			{ "西曲輪から西", kyoten.NishiKuruwa.x, kyoten.NishiKuruwa.z, -90 },
+			{ "東曲輪から東", kyoten.HigashiKuruwa.x, kyoten.HigashiKuruwa.z, 90 },
 		}
-		local kazu: { [string]: number } = {}
+		local kazu: { [string]: { number } } = {}
 		for _, item in basho do
 			local muki = math.rad(item[4])
 			local fx, fz = math.sin(muki), -math.cos(muki)
 			local ex, ez = item[2] - fx * ushiro, item[3] - fz * ushiro
-			local mieru = 0
-			for _, ten in itadaki do
-				local dx, dz = ten[1] - ex, ten[3] - ez
-				local mae, migi = dx * fx + dz * fz, dx * -fz + dz * fx
-				if mae <= 0 then
-					continue
-				end
-				local kyori = math.sqrt(dx * dx + dz * dz)
-				-- 頂のすぐ下（頂の 3 下）を見る
-				local gyokaku = math.deg(math.atan2(ten[2] - 3 - takasa, kyori))
-				local hoi = math.deg(math.atan2(migi, mae))
-				if
-					math.abs(hoi) < yoko - 2
-					and gyokaku > 0
-					and gyokaku < ue0
-					and not saegiru(saegiri, ex, takasa, ez, ten[1], ten[2] - 3, ten[3])
-				then
-					mieru += 1
+			local mieru = {}
+			for index, kyoriMax in { 1024, 3200 } do
+				mieru[index] = 0
+				for hoi = -yoko + 2, yoko - 2, 3 do
+					local rad = muki + math.rad(hoi)
+					local rx, rz = math.sin(rad), -math.cos(rad)
+					local best, bx, by, bz = -math.huge, 0, 0, 0
+					for s = 8, kyoriMax, 8 do
+						local px, pz = ex + rx * s, ez + rz * s
+						-- 読み込みは操作キャラから測る
+						local naka = px >= def.hani.minX
+							and px <= def.hani.maxX
+							and pz >= def.hani.minZ
+							and pz <= def.hani.maxZ
+						if
+							naka
+							and not def.yuka(px, pz)
+							and (px - item[2]) ^ 2 + (pz - item[3]) ^ 2 <= kyoriMax ^ 2
+						then
+							local h = Iga3Chikei.takasa(px, pz)
+							local gyokaku = math.deg(math.atan2(h - 3 - takasa, s))
+							if gyokaku > best then
+								best, bx, by, bz = gyokaku, px, h - 3, pz
+							end
+						end
+					end
+					if best > 0 and best < ue0 and not saegiru(saegiri, ex, takasa, ez, bx, by, bz) then
+						mieru[index] += 1
+					end
 				end
 			end
 			kazu[item[1]] = mieru
-			if mieru < 2 then
-				error(`{item[1]} の画に、遠景の頂が {mieru} つしか入らない`)
-			end
 		end
-		expect(kazu).toEqual({ ["本陣から北"] = 13, ["本丸から南"] = 2, ["西曲輪から西"] = 5 })
+		-- 北は城の後ろの山並みが、東は里山が、読み込みの内でも見える。西は夕暮れの影の上限（Iga3Chikei.kageNoUe）で低く、
+		-- 外周の壁と屋敷の下に隠れる（城下の家の屋根は遠景の部品）
+		-- 画の向き 29 のうち。本丸から南は、本丸門の線の壁と櫓の上に南の遠い峰が出る（読み込まれたままのとき。出撃した南の
+		-- 本陣のあたりで読み込まれる）。西曲輪から西は、北西の角の山並みだけ
+		expect(kazu).toEqual({
+			["前線の陣から北"] = { 9, 27 },
+			["本陣から北"] = { 4, 24 },
+			["本丸から南"] = { 0, 2 },
+			["西曲輪から西"] = { 1, 1 },
+			["東曲輪から東"] = { 27, 27 },
+		})
 	end
 )
 
