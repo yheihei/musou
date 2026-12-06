@@ -238,6 +238,10 @@ test(
 		expect({ p.X, p.Y, p.Z }).toEqual({ 0, -2, -8000 })
 		expect(yuka.Anchored).toBe(true)
 		expect(yuka.CanCollide).toBe(true)
+		-- 草の模様の材質（#349。床 1 つに付ける。素の材質と色はそのまま）
+		expect(yuka.Material).toBe(roblox.Enum.Material.Grass)
+		expect(yuka.MaterialVariant).toBe(Iga3Shiro.YUKA_MOYO)
+		expect(yuka.MaterialVariant).toBe("Kusa")
 		-- 外周の壁: 門の壁と同じ高さ・厚みで、床の縁の内側
 		local kabe = 0
 		for _, name in { "SotoKabeKita", "SotoKabeMinami", "SotoKabeHigashi", "SotoKabeNishi" } do

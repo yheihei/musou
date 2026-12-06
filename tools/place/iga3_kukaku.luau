@@ -4,7 +4,8 @@
 -- 入らない（Rojo の同期の外）。中身をそのまま流して使う。Lune の検査（iga3_kukaku.spec.luau）からも読む。
 --
 -- 置く物（伊賀1・伊賀2 の区画と同じ持ち方。区画のフォルダの下に並べる）
--- - Floor: 平らな床（サーバーが作っていた灰箱の床と同じ大きさ・位置・色。KukakuService.tsukuruKariKukaku）
+-- - Floor: 平らな床（サーバーが作っていた灰箱の床と同じ大きさ・位置・色。KukakuService.tsukuruKariKukaku）。草の模様の材質
+--   （MaterialVariant。城の表の YUKA_MOYO。#349）
 -- - SotoKabeKita・Minami・Higashi・Nishi: 外周の壁（門の壁と同じ高さ・厚み・色）
 -- - Mejirushi.Bounds: 区画の範囲の目印（タグ Mejirushi）
 -- - Shiro: 甲賀の城の見た目（部品の並びは src/shared/Iga3Shiro.luau、組み立ては src/shared/Iga2ShinShiroKumitate.luau。
@@ -69,7 +70,7 @@ local ColorSequenceKeypoint = if roblox then roblox.ColorSequenceKeypoint else C
 local Iga3Kukaku = {}
 
 Iga3Kukaku.PLACE_ID = 115094692564083
-Iga3Kukaku.VERSION = "2026-12-06.4"
+Iga3Kukaku.VERSION = "2026-12-06.5"
 Iga3Kukaku.STAGE = "Iga3"
 Iga3Kukaku.MARK = "Iga3Kukaku"
 Iga3Kukaku.HOKAN = "Iga3KukakuHokan"
@@ -336,6 +337,11 @@ function Iga3Kukaku.build(
 	yuka.CFrame = CFrame.new(chushin.x, -atsumi / 2, chushin.z)
 	yuka.Material = Enum.Material.Grass
 	yuka.Color = rgb(Iga3Kukaku.YUKA_COLOR)
+	-- 草の模様の材質（#349。城の表の YUKA_MOYO。MaterialVariant は MaterialService に道具 moyo.luau が置く）。曲輪の地面の
+	-- 色の板の下は見えないので、見えるのは城の外の草の地面だけ。拠点の範囲の色（サーバーの目印）は床と別の部品で変わらない
+	if Shiro.YUKA_MOYO then
+		yuka.MaterialVariant = Shiro.YUKA_MOYO
+	end
 	yuka.TopSurface = Enum.SurfaceType.Smooth
 	yuka.BottomSurface = Enum.SurfaceType.Smooth
 	yuka.Parent = kukaku

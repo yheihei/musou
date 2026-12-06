@@ -185,7 +185,7 @@ test(
 	"同じ構成からは同じ部品が組め、数は上限の内。まとまりの中で名前が重ならず、床に埋まらず、区画の中に収まる",
 	function()
 		expect(Iga3Shiro.buhinOf(kosei)).toEqual(list)
-		expect(Iga3Shiro.VERSION).toBe("2026-12-06.3")
+		expect(Iga3Shiro.VERSION).toBe("2026-12-06.4")
 		-- 拠点の陣の飾り 212 を足した（#351。前は 1372）。陣・道・曲輪・本丸の小物 1992 を足した（#347。前は 1584。
 		-- 内訳は Iga3Komono.spec.luau）
 		-- 罠の地域にかかる拠点の飾り 87 を足した（#373。前は 3576。下の「罠の地域にかかる拠点の飾り」）。戦場に刺さった矢・刀・槍
