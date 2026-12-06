@@ -34,6 +34,7 @@ local BattleStatusController = require(Controllers:WaitForChild("BattleStatusCon
 local MinimapController = require(Controllers:WaitForChild("MinimapController"))
 local NoticeController = require(Controllers:WaitForChild("NoticeController"))
 local BoshuAnnaiController = require(Controllers:WaitForChild("BoshuAnnaiController"))
+local BoshuHikariController = require(Controllers:WaitForChild("BoshuHikariController"))
 local SelectionZenmenController = require(Controllers:WaitForChild("SelectionZenmenController"))
 local ResultController = require(Controllers:WaitForChild("ResultController"))
 local SerifuController = require(Controllers:WaitForChild("SerifuController"))
@@ -118,6 +119,8 @@ MinimapController.start()
 NoticeController.start()
 -- 募集の組に入ろうとして定員で断られた本人への、満員の案内（#191）
 BoshuAnnaiController.start()
+-- 募集エリア（出陣の庭）の金色の光の柱と足元の縁の明滅（#368。エリアの一覧があるサーバーだけ。自分の画面でだけ）
+BoshuHikariController.start()
 -- 出撃前の画面（全画面の配置の 1 つだけ。本番と Studio で同じ。#242）
 SelectionZenmenController.start()
 ResultController.start()

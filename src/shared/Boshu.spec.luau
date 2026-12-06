@@ -1,6 +1,7 @@
 --!strict
 local Boshu = require("./Boshu")
 local Config = require("./Config")
+local Mokuhyo = require("./Mokuhyo")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -87,9 +88,66 @@ test("仮のエリアは出現位置の向きに合わせて回る", function()
 	end
 end)
 
-test("札は人数と上限", function()
+test("札は、組がいれば人数と上限、いなければ「出陣」（#368）", function()
 	expect(Boshu.fuda(2, 4)).toBe("2/4")
+	expect(Boshu.fuda(1, 1)).toBe("1/1")
+	expect(Boshu.fuda(nil, nil)).toBe("出陣")
+	expect(Boshu.FUDA_AKI).toBe("出陣")
 end)
+
+local function hikariArea(id: string, manin: boolean): Boshu.HikariArea
+	return { id = id, x = 0, z = 0, sizeX = 14, sizeZ = 14, bottom = 0, manin = manin }
+end
+
+local function idsOf(areas: { Boshu.HikariArea }): string
+	local ids = {}
+	for _, area in areas do
+		table.insert(ids, area.id)
+	end
+	return table.concat(ids, ",")
+end
+
+test("光の柱と縁は一覧のエリアに出し、満員の組のエリアは消す（#368）", function()
+	-- 空いたエリアと、2 人目が入れる組のエリアは出す（ID の順）
+	expect(
+		idsOf(Boshu.hikariOf({ hikariArea("Niwa3", false), hikariArea("Niwa1", false), hikariArea("Niwa2", false) }))
+	).toBe("Niwa1,Niwa2,Niwa3")
+	-- 満員になったエリアだけ消え、空いたらまた出る
+	expect(idsOf(Boshu.hikariOf({ hikariArea("Niwa1", true), hikariArea("Niwa2", false), hikariArea("Niwa3", false) }))).toBe(
+		"Niwa2,Niwa3"
+	)
+	expect(
+		idsOf(Boshu.hikariOf({ hikariArea("Niwa1", false), hikariArea("Niwa2", false), hikariArea("Niwa3", false) }))
+	).toBe("Niwa1,Niwa2,Niwa3")
+	expect(idsOf(Boshu.hikariOf({ hikariArea("Niwa1", true), hikariArea("Niwa2", true) }))).toBe("")
+	-- 一覧が空（募集が無効なサーバー・戦闘のサーバー）なら出さない
+	expect(#Boshu.hikariOf({})).toBe(0)
+	-- 渡した一覧は並べ替えない
+	local list = { hikariArea("B", false), hikariArea("A", false) }
+	Boshu.hikariOf(list)
+	expect(list[1].id).toBe("B")
+end)
+
+test(
+	"出陣の庭の柱は戦場より低く細い。エリアの中では見えず、出た場所からの 3 本は元の濃さ（#368）",
+	function()
+		local h = Config.Boshu.Hikari
+		local m = Config.Mokuhyo.Hikari
+		expect(h.Takasa).toBe(40)
+		expect(h.Futosa).toBe(4)
+		expect(h.Takasa < m.Takasa).toBe(true)
+		-- 14 × 14 のエリアの中（角まで）に立つと見えない（柱がカメラを覆わない）
+		expect(Mokuhyo.hikariToumeiOf(m.Toumei, 7 * math.sqrt(2), h.ChikaKyori, h.ChikaHaba)).toBe(m.ChikaToumei)
+		-- 出た場所から 3 つのエリアの中心（#337 の出陣の庭。出る場所からの (x, z)）までの柱は、元の濃さ
+		for _, chushin in { { -30, -4 }, { -50, -4 }, { -40, -24 } } do
+			local kyori = math.sqrt(chushin[1] ^ 2 + chushin[2] ^ 2)
+			expect(Mokuhyo.hikariToumeiOf(m.Toumei, kyori, h.ChikaKyori, h.ChikaHaba)).toBe(m.Toumei)
+		end
+		expect(h.WakuHaba > 0 and h.WakuHaba < Config.Boshu.Kari.Hen / 2).toBe(true)
+		expect(h.WakuUki > 0).toBe(true)
+		expect(h.Kankaku > 0).toBe(true)
+	end
+)
 
 test(
 	"設定人数がそろうまで出撃できない検査は既定で無効（#185。今までの「入った人数で出撃」を変えない）",

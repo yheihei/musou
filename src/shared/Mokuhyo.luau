@@ -639,19 +639,22 @@ function Mokuhyo.hikariShoDasuOf(health: unknown): boolean
 end
 
 -- 光の濃さの係数（0 は近くて薄くする、1 は遠くてそのまま）。kyori は、カメラと自分の体のうち近いほうから光の軸までの
--- 水平の距離（スタッド）。ChikaKyori 以内は 0、そこから ChikaHaba 離れる間に 1 へ戻す（戦闘の邪魔にしない）
-function Mokuhyo.hikariChikasaOf(kyori: number): number
+-- 水平の距離（スタッド）。ChikaKyori 以内は 0、そこから ChikaHaba 離れる間に 1 へ戻す（戦闘の邪魔にしない）。
+-- chikaKyori と chikaHaba を渡すと、その距離で薄くする（ロビーの出陣の庭の柱。Config の Boshu 節の Hikari。#368）。
+-- 渡さなければ Config の Mokuhyo 節の Hikari の値（戦場の目標の光）
+function Mokuhyo.hikariChikasaOf(kyori: number, chikaKyori: number?, chikaHaba: number?): number
 	local p = Config.Mokuhyo.Hikari
 	if kyori ~= kyori then
 		return 1
 	end
-	return math.clamp((kyori - p.ChikaKyori) / p.ChikaHaba, 0, 1)
+	return math.clamp((kyori - (chikaKyori or p.ChikaKyori)) / (chikaHaba or p.ChikaHaba), 0, 1)
 end
 
--- 元の透明度 toumei の光の、距離 kyori での透明度。近いほど ChikaToumei へ寄せる（元がそれより薄ければそのまま）
-function Mokuhyo.hikariToumeiOf(toumei: number, kyori: number): number
+-- 元の透明度 toumei の光の、距離 kyori での透明度。近いほど ChikaToumei へ寄せる（元がそれより薄ければそのまま）。
+-- chikaKyori と chikaHaba は hikariChikasaOf と同じ（渡さなければ戦場の目標の光の値）
+function Mokuhyo.hikariToumeiOf(toumei: number, kyori: number, chikaKyori: number?, chikaHaba: number?): number
 	local chika = math.max(Config.Mokuhyo.Hikari.ChikaToumei, toumei)
-	local chikasa = Mokuhyo.hikariChikasaOf(kyori)
+	local chikasa = Mokuhyo.hikariChikasaOf(kyori, chikaKyori, chikaHaba)
 	-- 両端（近い・遠い）で、元の値と ChikaToumei がそのまま出る形にする
 	return toumei * chikasa + chika * (1 - chikasa)
 end

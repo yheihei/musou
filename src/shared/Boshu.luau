@@ -12,6 +12,8 @@
 -- 2026-11-13）もここに置く。どちらも人数そろいの検査（SoroiYukou）とは別で、検査が無効でも出す。
 -- 案内は、サーバーが本人の Player の Attribute（ANNAI_ATTRIBUTE）に、断った組の上限を書く（断られている間だけ。状態なので、
 -- エリアの中での入り直しのたびに知らせは増えない）。画面は src/client/Controllers/BoshuAnnaiController
+-- エリアの真ん中の金色の光の柱と足元の四角の縁の明滅（#368）の、出すか・消すか（満員）と、エリアの札の文もここに置く。
+-- サーバーが今のエリアの一覧を ReplicatedStorage の ICHIRAN に書き、クライアント（BoshuHikariController）が読む
 -- Roblox の API は使わない。組へつなぐのは src/server/Services/BoshuService
 
 local Config = require("./Config")
@@ -28,6 +30,17 @@ export type Area = {
 -- 退出した人の入り直し待ち。UserId から、退出したときにいたエリアの ID
 export type Machi = { [number]: string }
 
+-- 一覧（ICHIRAN）から読んだ 1 エリア。中心（ワールドの x と z）・X と Z の長さ・地面の高さ（目印の上の面）・満員の組がいるか
+export type HikariArea = {
+	id: string,
+	x: number,
+	z: number,
+	sizeX: number,
+	sizeZ: number,
+	bottom: number,
+	manin: boolean,
+}
+
 local Boshu = {}
 
 -- 定員で断られた本人の Player の Attribute の名前。値は断った組の上限（数）。断られていなければ無い
@@ -35,6 +48,12 @@ Boshu.ANNAI_ATTRIBUTE = "BoshuManin"
 -- 定員で断られた本人への案内と、リーダーが上限を増やせる組のときだけ添える文
 Boshu.ANNAI = "満員です"
 Boshu.ANNAI_FUYASERU = "リーダーが人数を増やせます"
+-- 今のエリアの一覧を置くフォルダ（ReplicatedStorage の下。BoshuService が実行中に作る）。1 エリア 1 つの Configuration（名前は
+-- エリアの ID）で、Attribute は Position（中心の x と z の Vector2）・Size（X と Z の長さの Vector2）・Bottom（地面の高さ）・
+-- Manin（満員の組がいるか）。募集が無効なサーバー（戦闘のサーバーを含む）では空
+Boshu.ICHIRAN = "BoshuArea"
+-- 組のいないエリアの札の文（#368 の PM判断 2026-12-06）
+Boshu.FUDA_AKI = "出陣"
 
 -- 募集の旗の既定。本番のサーバーと Studio のテストで別に持つ（Config.Boshu の Yukou と YukouStudio）
 function Boshu.hata(isStudio: boolean): boolean
@@ -166,9 +185,27 @@ function Boshu.kariAreas(x: number, z: number, dx: number, dz: number): { Area }
 	return areas
 end
 
--- エリアの札の文。組が無ければ空き、あれば「人数/上限」
-function Boshu.fuda(ninzu: number, jogen: number): string
+-- エリアの札の文。組がいなければ（ninzu と jogen が nil）「出陣」、いれば「人数/上限」（満員の見た目は BoshuService が足す）
+function Boshu.fuda(ninzu: number?, jogen: number?): string
+	if ninzu == nil or jogen == nil then
+		return Boshu.FUDA_AKI
+	end
 	return `{ninzu}/{jogen}`
+end
+
+-- 光の柱と足元の縁の明滅を出すエリア（ID の順）。満員の組のエリアは出さない（入れない所へ誘わない。札の「満員」だけ残る）。
+-- 一覧が空なら出さない（募集が無効なサーバーと戦闘のサーバー）。ステージ ID・サーバーの種類では分けない
+function Boshu.hikariOf(areas: { HikariArea }): { HikariArea }
+	local result: { HikariArea } = {}
+	for _, area in areas do
+		if not area.manin then
+			table.insert(result, area)
+		end
+	end
+	table.sort(result, function(a, b)
+		return a.id < b.id
+	end)
+	return result
 end
 
 return Boshu

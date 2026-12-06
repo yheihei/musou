@@ -118,6 +118,15 @@ export type BoshuSection = {
 		Kyori: number,
 		Aida: number,
 	},
+	Hikari: {
+		Kankaku: number,
+		Takasa: number,
+		Futosa: number,
+		ChikaKyori: number,
+		ChikaHaba: number,
+		WakuHaba: number,
+		WakuUki: number,
+	},
 }
 
 -- 毒。酉花の奥義「毒手裏剣」で敵に付ける
@@ -3518,6 +3527,22 @@ local Config: Config = {
 			Hen = 14, -- 一辺（スタッド）
 			Kyori = 26, -- ロビーの出現位置からエリアの列までの距離（スタッド）
 			Aida = 20, -- 隣のエリアとの中心の間隔（スタッド）
+		},
+		-- 募集エリア（出陣の庭）の真ん中の金色の光の柱と、足元の四角の縁の明滅（#368 の PM判断 2026-12-06。戦場の目標の光と同じ
+		-- 部品 HikariHashira で描き、色・透明度・発光・明滅は Mokuhyo 節の Hikari のまま。描くのは BoshuHikariController）。
+		-- 見た目だけの仮の値
+		Hikari = {
+			Kankaku = 0.25, -- エリアの一覧（ReplicatedStorage.BoshuArea）を読み直す間隔（秒）
+			Takasa = 40, -- 柱の高さ（スタッド。戦場の拠点は 260。庭に合う低さで、表門の屋根より少し上）
+			Futosa = 4, -- 柱の太さ（スタッド）
+			-- カメラか自分の体が柱の軸から水平に ChikaKyori スタッド以内なら見えなくし、そこから ChikaHaba 離れる間に元の濃さへ
+			-- 戻す（Mokuhyo.hikariToumeiOf。エリアの中に立つと柱がカメラを覆わない。14 × 14 のエリアの角まで 9.9）。戦場の値
+			-- （40・30）のままだと、出た場所から 30〜50 スタッド先の 3 本が見えないか透明度 0.7 より薄くなる
+			ChikaKyori = 10,
+			ChikaHaba = 10,
+			-- 足元の四角の縁。エリアの四角の内側に沿う線の幅と、エリアの地面（目印の上の面）から浮かせる高さ（スタッド）
+			WakuHaba = 0.6,
+			WakuUki = 0.12,
 		},
 	},
 

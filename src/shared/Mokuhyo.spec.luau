@@ -696,6 +696,24 @@ test(
 	end
 )
 
+test(
+	"薄くする距離を渡すとその距離で薄くし、渡さなければ戦場の目標の光の値のまま（#368）",
+	function()
+		local p = Config.Mokuhyo.Hikari
+		for _, kyori in { 0, p.ChikaKyori, p.ChikaKyori + p.ChikaHaba / 3, p.ChikaKyori + p.ChikaHaba, 5000 } do
+			expect(Mokuhyo.hikariChikasaOf(kyori, nil, nil)).toBe(Mokuhyo.hikariChikasaOf(kyori))
+			expect(Mokuhyo.hikariToumeiOf(p.Toumei, kyori, p.ChikaKyori, p.ChikaHaba)).toBe(
+				Mokuhyo.hikariToumeiOf(p.Toumei, kyori)
+			)
+		end
+		-- 8 以内は見えない、8 から 4 離れる間に元の濃さへ
+		expect(Mokuhyo.hikariToumeiOf(p.Toumei, 8, 8, 4)).toBe(p.ChikaToumei)
+		expect(Mokuhyo.hikariChikasaOf(10, 8, 4)).toBeNear(0.5, 1e-9)
+		expect(Mokuhyo.hikariToumeiOf(p.Toumei, 12, 8, 4)).toBe(p.Toumei)
+		expect(Mokuhyo.hikariToumeiOf(p.Toumei, 0 / 0, 8, 4)).toBe(p.Toumei)
+	end
+)
+
 test("拠点の地面の円は、決まった周期でゆっくり明滅し、近いと薄くなる", function()
 	local p = Config.Mokuhyo.Hikari
 	local toi = p.ChikaKyori + p.ChikaHaba + 100

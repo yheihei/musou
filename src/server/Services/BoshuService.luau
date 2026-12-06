@@ -7,7 +7,7 @@
 --   当たり判定は無く、真下に地面がある所にだけ置く）
 -- - 組のいないエリアに入った人は、組を作ってリーダーになる（上限は KiteiJogen）。組のいるエリアに入った人は、その組に入る。
 --   満員などで入れなければ、入らないまま（エリアの中にいる間、間隔ごとに試す）
--- - エリアの上の札に、組の人数と上限を出す（組がいなければ出さない）。満員の組（在籍の人数が上限と同じで、これ以上は
+-- - エリアの上の札に、組の人数と上限を出す（組がいなければ「出陣」。#368）。満員の組（在籍の人数が上限と同じで、これ以上は
 --   人が入れない。Boshu.manin）の札は、数を赤くして上に「満員」を出す。人数そろいの検査（PartyService.isSoroi）の旗は
 --   見ない（#191 の PM判断 2026-11-13。検査が無効でも、上限まで埋まった組には入れないので）。
 --   確認用に、札（Fuda）の Attribute の Manin と DumpBoshu の manin（どちらも満員の間だけ true）で読める
@@ -17,7 +17,11 @@
 --   消すのは、組に入れたとき、エリアの余白の外へ出たとき、別のエリアで断られなかったとき、断った組が消えたか空きが
 --   できたとき、退出の入り直し待ちの間、キャラクターがいない間、募集が無効になったとき。上限が変われば値も変わる。
 --   確認用に、DumpBoshu の annai（人ごとの、案内を出したエリア area と上限 jogen）で読める
--- - 募集が無効になったら、仮のエリアを片付ける。組は PartyService が解く
+-- - 今のエリア（目印からでも仮のエリアでも）の位置・大きさ・地面の高さ（目印の上の面）・満員かを、ReplicatedStorage の
+--   Boshu.ICHIRAN（BoshuArea）に 1 エリア 1 つの Configuration の Attribute で書く（#368。クライアントの BoshuHikariController が
+--   Workspace のストリーミングに頼らずに読み、光の柱と足元の縁を出す）。フォルダは実行中に作る（動いている rojo serve は
+--   default.project.json の木の追加を拾わない）。満員は変わったときだけ書く
+-- - 募集が無効になったら、仮のエリアとエリアの一覧を片付ける。組は PartyService が解く
 -- - ここで組から抜けさせるのは、ここで組に入れた人だけ（窓口で入れた人は動かさない）
 -- - 退出（BoshuService.taishutsu。出撃前の画面を閉じる操作の受け口。#185 の PM判断 2026-11-12）は、組から抜けさせて
 --   （リーダーなら次に早く入った人が引き継ぐ。PartyDaicho.nukeru）、入り直し待ちにする。退出したときのエリアの余白の外へ
@@ -59,6 +63,10 @@ type Oki = {
 	area: Boshu.Area,
 	-- 札の文字。目印から読んだエリアにも付ける
 	fuda: TextLabel,
+	-- 地面の高さ（目印の部品の上の面）
+	bottom: number,
+	-- エリアの一覧（Boshu.ICHIRAN）の、このエリアの Configuration（一覧を書くまで nil）
+	ichiran: Configuration?,
 }
 
 -- 置いてあるエリア（並びの順）。募集が無効な間は空
@@ -74,6 +82,8 @@ local machi = Boshu.newMachi()
 -- 定員で断られて、満員の案内を出している人（UserId から、断ったエリアと組の上限）
 local annai: { [number]: { area: string, jogen: number } } = {}
 local nokori = 0
+-- エリアの一覧のフォルダ（ReplicatedStorage.BoshuArea。start で作る）
+local ichiran: Folder
 
 local function areasOf(): { Boshu.Area }
 	local areas = {}
@@ -131,6 +141,7 @@ local function yomuMejirushi(): { Oki }
 					hz = part.Size.Z / 2,
 				},
 				fuda = fudaOf(part),
+				bottom = part.Position.Y + part.Size.Y / 2,
 			})
 		end
 	end
@@ -179,7 +190,7 @@ local function okuKari(): { Oki }
 			part.Size = Vector3.new(area.hx * 2, 0.2, area.hz * 2)
 			part.Position = Vector3.new(area.x, hit.Position.Y + 0.15, area.z)
 			part.Parent = folder
-			table.insert(result, { area = area, fuda = fudaOf(part) })
+			table.insert(result, { area = area, fuda = fudaOf(part), bottom = part.Position.Y + part.Size.Y / 2 })
 		else
 			table.insert(nashi, area.id)
 		end
@@ -233,10 +244,26 @@ local function katazukeru()
 	end
 	oki = {}
 	dedokoro = nil
+	ichiran:ClearAllChildren()
 	table.clear(areaKumi)
 	table.clear(ima)
 	table.clear(machi)
 	kesuAnnai()
+end
+
+-- 置いたエリアを一覧（Boshu.ICHIRAN）に書く。満員は空き（false）で始め、札を書くたびに直す
+local function kakuIchiran()
+	ichiran:ClearAllChildren()
+	for _, entry in oki do
+		local config = Instance.new("Configuration")
+		config.Name = entry.area.id
+		config:SetAttribute("Position", Vector2.new(entry.area.x, entry.area.z))
+		config:SetAttribute("Size", Vector2.new(entry.area.hx * 2, entry.area.hz * 2))
+		config:SetAttribute("Bottom", entry.bottom)
+		config:SetAttribute("Manin", false)
+		config.Parent = ichiran
+		entry.ichiran = config
+	end
 end
 
 local function oku()
@@ -247,6 +274,7 @@ local function oku()
 		-- 仮のエリアが 1 つも置けなかったら、出どころを決めずに次の回にやり直す（旗が既定で有効だと、起動した直後に来る）
 		dedokoro = if #oki > 0 then "Kari" else nil
 	end
+	kakuIchiran()
 end
 
 -- エリアにいる組。組が無くなっていたら覚えを消して nil
@@ -384,8 +412,13 @@ local function step()
 		if kumiId and not found then
 			areaKumi[entry.area.id] = nil
 		end
-		entry.fuda.Text = if found then Boshu.fuda(found.ninzu, found.jogen) else ""
-		paintManin(entry.fuda, found ~= nil and Boshu.manin(found.ninzu, found.jogen))
+		local manin = found ~= nil and Boshu.manin(found.ninzu, found.jogen)
+		entry.fuda.Text = if found then Boshu.fuda(found.ninzu, found.jogen) else Boshu.fuda(nil, nil)
+		paintManin(entry.fuda, manin)
+		local config = entry.ichiran
+		if config and config:GetAttribute("Manin") ~= manin then
+			config:SetAttribute("Manin", manin)
+		end
 	end
 end
 
@@ -408,7 +441,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpBoshu",
 		"",
-		"募集エリアの様子を JSON で返す。boshu は募集を使っているか、dedokoro はエリアの出どころ（Mejirushi はプレースの目印、Kari は仮）、area はエリアごとの ID・中心 x z・辺の半分 hx hz・いる組 kumi・札の文 fuda・満員の見た目か manin（満員の間だけ true。人数そろいの検査の旗は見ない）、ima はここで組に入れた人の今いるエリア、machi は退出して入り直し待ちの人の、外へ出るまで待つエリア、annai は定員で断られて満員の案内を出している人の、断ったエリア area と組の上限 jogen（Player の Attribute の BoshuManin と同じ数）",
+		"募集エリアの様子を JSON で返す。boshu は募集を使っているか、dedokoro はエリアの出どころ（Mejirushi はプレースの目印、Kari は仮）、area はエリアごとの ID・中心 x z・辺の半分 hx hz・地面の高さ bottom・いる組 kumi・札の文 fuda（組がいなければ「出陣」）・満員の見た目か manin（満員の間だけ true。人数そろいの検査の旗は見ない）・光の柱を出すか hikari（クライアントへ渡すエリアの一覧 ReplicatedStorage.BoshuArea の Manin が false の間だけ true。#368）、ima はここで組に入れた人の今いるエリア、machi は退出して入り直し待ちの人の、外へ出るまで待つエリア、annai は定員で断られて満員の案内を出している人の、断ったエリア area と組の上限 jogen（Player の Attribute の BoshuManin と同じ数）",
 		function()
 			local areaDump = {}
 			for _, entry in oki do
@@ -418,9 +451,11 @@ local function registerDebugCommands()
 					z = entry.area.z,
 					hx = entry.area.hx,
 					hz = entry.area.hz,
+					bottom = entry.bottom,
 					kumi = areaKumi[entry.area.id],
 					fuda = entry.fuda.Text,
 					manin = if entry.fuda.Parent then entry.fuda.Parent:GetAttribute("Manin") else nil,
+					hikari = if entry.ichiran then entry.ichiran:GetAttribute("Manin") == false else nil,
 				})
 			end
 			local imaDump = {}
@@ -500,6 +535,11 @@ local function onTaishutsuKumi(player: Player)
 end
 
 function BoshuService.start()
+	-- エリアの一覧のフォルダ。default.project.json に足すと、動いている rojo serve が拾わないので、ここで作る
+	local folder = Instance.new("Folder")
+	folder.Name = Boshu.ICHIRAN
+	folder.Parent = ReplicatedStorage
+	ichiran = folder
 	registerDebugCommands()
 	-- TaishutsuKumi は default.project.json に宣言してある。動いている rojo serve は宣言の追加を拾わないので（開き直すまで
 	-- プレースに無い）、無ければここで作る（PartyService の SetKumiJogen と同じ）。宣言が届いた後は何もしない
