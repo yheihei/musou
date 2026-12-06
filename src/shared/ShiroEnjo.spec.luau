@@ -174,12 +174,12 @@ test(
 		local kitaiKazu = {
 			{ hi = 0, honoo = 0, akari = 0, kemuri = 0, kata = 0, ya = 0 },
 			{ hi = 0, honoo = 0, akari = 0, kemuri = 0, kata = 0, ya = 0 },
-			{ hi = 5, honoo = 2, akari = 1, kemuri = 4, kata = 1, ya = 2 },
-			{ hi = 10, honoo = 7, akari = 2, kemuri = 7, kata = 1, ya = 2 },
-			{ hi = 12, honoo = 11, akari = 4, kemuri = 6, kata = 2, ya = 2 },
-			{ hi = 17, honoo = 16, akari = 6, kemuri = 8, kata = 4, ya = 2 },
+			{ hi = 5, honoo = 2, akari = 1, kemuri = 4, kata = 1, ya = 0 },
+			{ hi = 10, honoo = 7, akari = 2, kemuri = 7, kata = 1, ya = 0 },
+			{ hi = 12, honoo = 11, akari = 4, kemuri = 6, kata = 2, ya = 0 },
+			{ hi = 17, honoo = 16, akari = 6, kemuri = 8, kata = 4, ya = 0 },
 			-- 7 段の火の行・炎・照り返し・炎の形の数は、動かす前と同じ（21・21・9・7）。煙は 10 → 11
-			{ hi = 21, honoo = 21, akari = 9, kemuri = 11, kata = 7, ya = 2 },
+			{ hi = 21, honoo = 21, akari = 9, kemuri = 11, kata = 7, ya = 0 },
 		}
 		for bango, kitai in kitaiKazu do
 			expect(ShiroEnjo.kazuOf(teigi, bango)).toEqual(kitai)
@@ -576,11 +576,9 @@ test(
 		expect(tsuchi.iro[1] > tsuchi.iro[2] and tsuchi.iro[2] > tsuchi.iro[3]).toBe(true)
 		assert(tsuchi.jumyo, "土煙に寿命が無い")
 		expect(tsuchi.jumyo[2] <= 6).toBe(true)
-		-- 火矢は 3 段（攻城）から最後まで飛ぶ
-		expect(#teigi.ya >= 2).toBe(true)
-		expect(#ShiroEnjo.yaOf(teigi, 2)).toBe(0)
-		expect(#ShiroEnjo.yaOf(teigi, 3)).toBe(#teigi.ya)
-		expect(#ShiroEnjo.yaOf(teigi, #dankai.dan)).toBe(#teigi.ya)
+		-- 空の火矢の行は無い（#348。戦う場所から読めなかったので消した）。行を足した時は下の向きと高さの検査が効く
+		expect(#teigi.ya).toBe(0)
+		expect(#ShiroEnjo.yaOf(teigi, #dankai.dan)).toBe(0)
 		local tatemono = tatemonoOf("Iga3")
 		local yagura = tatemono.YaguramonOteMon.ue
 		local kabe = tatemono.KabeOteMon.ue
@@ -626,7 +624,7 @@ test(
 			"KojoSuiMonYagura",
 			"KojoSuiMonKabe",
 		})
-		expect(kojo.ya).toEqual({ "YaNishi", "YaHigashi" })
+		expect(kojo.ya).toEqual({})
 		expect(kojo.honoo).toBe(2)
 		expect(kojo.akari).toBe(1)
 		expect(kojo.kemuri).toBe(4)
