@@ -316,6 +316,7 @@ function Iga3Kukaku.build(
 	kemuri: number,
 	iro: number,
 	mon: number,
+	hari: number,
 	enkei: number,
 })
 	local Shiro = env.shiro
@@ -403,6 +404,7 @@ function Iga3Kukaku.build(
 			kemuri = naiyo.kemuri,
 			iro = naiyo.iro,
 			mon = naiyo.mon,
+			hari = naiyo.hari,
 			enkei = enkeiKazu,
 		}
 end
@@ -535,7 +537,7 @@ function Iga3Kukaku.run(env: Env, mode: string, enkeiStreaming: string?): string
 	local kukaku, naiyo = Iga3Kukaku.build(env, stamp, streaming)
 	table.insert(
 		lines,
-		`床 {naiyo.yuka}、外周の壁 {naiyo.kabe}、範囲 1、城の見た目 {naiyo.shiro}（版 {env.shiro.VERSION}、まとまり {naiyo.matomari}、明かり {naiyo.akari}、炎 {naiyo.honoo}、煙 {naiyo.kemuri}、所属で替える印 {naiyo.iro}、紋の面 {naiyo.mon}）、区画 {mejirushi.kukakuSizeX} × {mejirushi.kukakuSizeZ}・中心 ({mejirushi.kariKukaku.x}, {mejirushi.kariKukaku.z})、拠点 {kyotenKazu}・門 {#mejirushi.mon} の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで {Iga3Kukaku.HANARE_MIN} 以上（{if chikai
+		`床 {naiyo.yuka}、外周の壁 {naiyo.kabe}、範囲 1、城の見た目 {naiyo.shiro}（版 {env.shiro.VERSION}、まとまり {naiyo.matomari}、明かり {naiyo.akari}、炎 {naiyo.honoo}、煙 {naiyo.kemuri}、所属で替える印 {naiyo.iro}、紋の面 {naiyo.mon}、貼る画像 {naiyo.hari}）、区画 {mejirushi.kukakuSizeX} × {mejirushi.kukakuSizeZ}・中心 ({mejirushi.kariKukaku.x}, {mejirushi.kariKukaku.z})、拠点 {kyotenKazu}・門 {#mejirushi.mon} の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで {Iga3Kukaku.HANARE_MIN} 以上（{if chikai
 			then `いちばん近い {chikai} まで {aida}`
 			else "比べる区画なし"}）`
 	)

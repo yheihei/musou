@@ -6,6 +6,7 @@
 -- 幟・小さな旗。#351）が柵の内の面に沿い、通常拠点の布と紋の板が所属で替える印と紋の面を持つことを確かめる。
 -- Studio の見た目の確かめの代わりにはしない
 local Config = require("./Config")
+local Dankai = require("./Dankai")
 local Haichi = require("./Haichi")
 local Heiki = require("./Heiki")
 local Iga2ShinShiro = require("./Iga2ShinShiro")
@@ -19,6 +20,7 @@ local Okiba = require("./Okiba")
 local OkimonoMitame = require("./OkimonoMitame")
 local ShiroEnjo = require("./ShiroEnjo")
 local Wana = require("./Wana")
+local WanaKazari = require("./WanaKazari")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -185,7 +187,8 @@ test(
 		expect(Iga3Shiro.VERSION).toBe("2026-12-06.3")
 		-- 拠点の陣の飾り 212 を足した（#351。前は 1372）。陣・道・曲輪・本丸の小物 1992 を足した（#347。前は 1584。
 		-- 内訳は Iga3Komono.spec.luau）
-		expect(#list).toBe(3576)
+		-- 罠の地域にかかる拠点の飾り 87 を足した（#373。前は 3576。下の「罠の地域にかかる拠点の飾り」）
+		expect(#list).toBe(3663)
 		expect(#list <= Iga3Shiro.BUHIN_MAX).toBe(true)
 		-- 上限は #347 の本文の 4000（前は 2000）
 		expect(Iga3Shiro.BUHIN_MAX).toBe(4000)
@@ -256,6 +259,8 @@ test(
 			Sawa = 35,
 			Kiguchi = 66,
 			Kazari = 60,
+			-- 罠の地域にかかる拠点の飾り（#373。WanaKazari.luau）
+			Kumonosu = 87,
 		})
 		expect(groupNames("Kabe")).toEqual({
 			"KabeHonmaruMon",
@@ -2201,7 +2206,7 @@ test(
 			Tsuchi = 26,
 			Jari = 1,
 		})
-		expect(nashi).toBe(3576 - 849)
+		expect(nashi).toBe(3663 - 849)
 		-- 表の行はどれも模様の表にあり、元の材質が行の材質と同じ
 		for _, item in Iga3Shiro.MOYO do
 			local moyo = Moyo.get(item.moyo) :: Moyo.Moyo
@@ -2232,5 +2237,112 @@ test(
 		for _, buhin in Iga2ShinShiro.buhinOf(iga2Kosei :: any) do
 			expect(buhin.materialVariant).toBe(nil)
 		end
+	end
+)
+
+test(
+	"罠の地域にかかる拠点の飾り（#373）: 窮地の行の見た目（糸）から、奥曲輪の 3 拠点に蜘蛛の巣と糸。部品は予算 90 の内。平たい網は範囲の中、ほかは柵の内の面から 4 以内（範囲の縁から内へ 2 まで）の通れる範囲の中で、道の帯・足場・通路・門の口にかけず、ほかの城の部品と体が重ならない",
+	function()
+		-- 飾る拠点は、窮地の行の罠の地域から決まる（行の見た目が糸の 3 行。伏兵・狐火の行は飾らない）
+		local mato = WanaKazari.kyotenOf(Dankai.kyuchiOf(STAGE), kosei.kyoten, kyotenIds)
+		expect(mato).toEqual({
+			{ kyoten = "OkuHigashi", shu = "Kumonosu" },
+			{ kyoten = "OkuNaka", shu = "Kumonosu" },
+			{ kyoten = "OkuNishi", shu = "Kumonosu" },
+		})
+		expect(Iga3Shiro.WANA_KAZARI_YOSAN).toBe(90)
+		local oen = (Config.Kata :: any).Kojin.KariOen.OenIto.Enshutsu
+		local kazari: { Iga3Shiro.Buhin } = {}
+		local hoka: { Iga3Shiro.Buhin } = {}
+		for _, buhin in list do
+			if shuruiOf(buhin) == "Kumonosu" then
+				table.insert(kazari, buhin)
+			elseif not hiratai(buhin) then
+				table.insert(hoka, buhin)
+			end
+		end
+		expect(#kazari <= Iga3Shiro.WANA_KAZARI_YOSAN).toBe(true)
+		expect(#kazari).toBe(87)
+		-- 小物（#347）の後ろに続く
+		expect(shuruiOf(list[#list - #kazari]) ~= "Kumonosu").toBe(true)
+		expect(shuruiOf(list[#list])).toBe("Kumonosu")
+		local michi: { MichiShoheki.Shikaku } = {}
+		for _, shikaku in hani.shikaku do
+			if shikaku.kind == "Michi" or shikaku.kind == "Ashiba" or shikaku.kind == "Tsuro" then
+				table.insert(michi, shikaku)
+			end
+		end
+		local uchiwake: { [string]: { [string]: number } } = {}
+		for _, buhin in kazari do
+			local key = `{buhin.group}/{buhin.name}`
+			local id = string.sub(buhin.group, #"Kumonosu" + 1)
+			local kyoten = mejirushi.kyoten[id]
+			expect(kyoten ~= nil).toBe(true)
+			local shu = string.match(buhin.name, "^(%a+)") :: string
+			local t = uchiwake[id] or {}
+			uchiwake[id] = t
+			t[shu] = (t[shu] or 0) + 1
+			-- 見た目だけ: 光らず、遠くから見せず、所属で替える印・紋・模様を持たない
+			expect(buhin.akari == nil and buhin.honoo == nil and buhin.tooku == nil).toBe(true)
+			expect(buhin.kyotenIro == nil and buhin.mon == nil and buhin.materialVariant == nil).toBe(true)
+			local hari = buhin.hari
+			if hari then
+				-- 巣は透明な板 1 枚に、Config の ShiroHari 節の画像。色はおえんの糸
+				expect(buhin.transparency).toBe(1)
+				expect((Config.ShiroHari :: any)[hari.gazo] ~= nil).toBe(true)
+				expect(hari.iro).toEqual(oen.Iro)
+				expect(math.min(buhin.sx, buhin.sy, buhin.sz)).toBe(0.1)
+			else
+				-- 糸はおえんの糸と同じ色の Neon
+				expect(buhin.material).toBe("Neon")
+				expect(buhin.color).toEqual(oen.Iro)
+			end
+			if hiratai(buhin) then
+				-- 平たい網は範囲の中（上の面に画像）
+				expect(shu).toBe("SuHira")
+				expect(kasanaru(buhin, -math.huge, kyoten.x - kyoten.sizeX / 2, -math.huge, math.huge)).toBe(false)
+				expect(kasanaru(buhin, kyoten.x + kyoten.sizeX / 2, math.huge, -math.huge, math.huge)).toBe(false)
+				expect(kasanaru(buhin, -math.huge, math.huge, -math.huge, kyoten.z - kyoten.sizeZ / 2)).toBe(false)
+				expect(kasanaru(buhin, -math.huge, math.huge, kyoten.z + kyoten.sizeZ / 2, math.huge)).toBe(false)
+				continue
+			end
+			local hx, hz = kyoten.sizeX / 2 - 2, kyoten.sizeZ / 2 - 2
+			if kasanaru(buhin, kyoten.x - hx, kyoten.x + hx, kyoten.z - hz, kyoten.z + hz) then
+				error(`{key} が拠点 {id} の範囲の縁から 2 より内へ出ている`)
+			end
+			for _, ten in hakoTen(buhin) do
+				if not MichiShoheki.contains(hani, ten[1], ten[2], 0) then
+					error(`{key} が通れる範囲の外（{ten[1]}, {ten[2]}）`)
+				end
+				local kyori, kabe = MichiShoheki.nearestKabe(hani, ten[1], ten[2])
+				if
+					not (kyori and kabe and kabe.kind == "Saku" and kabe.shikaku == `Kyoten:{id}` and kyori <= 4.001)
+				then
+					error(`{key} が自分の拠点の柵から離れている（{kyori}）`)
+				end
+				for _, shikaku in michi do
+					local px, pz = ten[1] - shikaku.x, ten[2] - shikaku.z
+					local u, v = px * shikaku.ux + pz * shikaku.uz, -px * shikaku.uz + pz * shikaku.ux
+					if math.abs(u) < shikaku.hu and math.abs(v) < shikaku.hv then
+						error(`{key} が {shikaku.kind} {shikaku.id} の中（{ten[1]}, {ten[2]}）`)
+					end
+				end
+			end
+			for _, mon in mejirushi.mon :: { Haichi.MonIchi } do
+				local han = mon.haba / 2
+				expect(kasanaru(buhin, mon.x - han, mon.x + han, mon.z - 12, mon.z + 12)).toBe(false)
+			end
+			-- 柵の切り立った面の上の端（17）より上へ出ない
+			expect(ue(buhin) <= Config.MichiShoheki.Takasa + 0.5).toBe(true)
+			local x0, x1, z0, z1 = Iga3Shiro.hakoOf(buhin)
+			for _, aite in hoka do
+				if kasanaru(aite, x0, x1, z0, z1) and shita(aite) < ue(buhin) and ue(aite) > shita(buhin) then
+					error(`{key} が {aite.group}/{aite.name} と重なる`)
+				end
+			end
+		end
+		-- 拠点ごとに、平たい網 3・角の巣・面の巣 8・渡し糸・垂れ糸（予算 30 の残り）
+		local hitotsu = { SuHira = 3, SuKado = 2, SuMen = 8, Watashi = 4, Tare = 12 }
+		expect(uchiwake).toEqual({ OkuHigashi = hitotsu, OkuNaka = hitotsu, OkuNishi = hitotsu })
 	end
 )

@@ -166,11 +166,13 @@ test(
 		expect(#lines).toBe(4)
 		expect(lines[1]).toBe(`[Iga3Kukaku] 版 {Iga3Kukaku.VERSION}、MODE check`)
 		expect(lines[2]).toBe(
-			`床 1、外周の壁 4、範囲 1、城の見た目 {#list}（版 {Iga3Shiro.VERSION}、まとまり 269、明かり 44、炎 24、煙 0、所属で替える印 119、紋の面 180）、区画 800 × 1000・中心 (0, -8000)、拠点 14・門 5 の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで 1024 以上（いちばん近い Iga2Shin まで 2000）`
+			`床 1、外周の壁 4、範囲 1、城の見た目 {#list}（版 {Iga3Shiro.VERSION}、まとまり 272、明かり 44、炎 24、煙 0、所属で替える印 119、紋の面 180、貼る画像 0）、区画 800 × 1000・中心 (0, -8000)、拠点 14・門 5 の座標は docs/map/iga-3.md と合う、ほかの区画とロビーまで 1024 以上（いちばん近い Iga2Shin まで 2000）`
 		)
 		-- 拠点の陣の飾り 212（まとまり 14）を足した（#351。前は 1372・まとまり 134）。陣・道・曲輪・本丸の小物 1992
 		-- （まとまり 121）を足した（#347。前は 1584・まとまり 148・明かり 38・炎 20）
-		expect(#list).toBe(3576)
+		-- 罠の地域にかかる拠点の飾り 87（まとまり 3）を足した（#373。前は 3576・まとまり 269）。貼る画像は Config の ShiroHari 節の
+		-- ID が 0 の間は 0
+		expect(#list).toBe(3663)
 		-- 遠景（#350）の 1 行: 数・版・Model の名前・読み込み方・置く範囲・ほかの区画との間（遠景を包む箱から測る）
 		expect(lines[3]).toBe(
 			"遠景 48（版 2026-12-06.2、Model Enkei、読み込み Persistent、区画の中心から x -583〜583・z -259〜285、いちばん近い Iga2Shin まで 2215）"
@@ -360,7 +362,8 @@ test(
 				else roblox.Enum.ModelStreamingMode.Atomic
 			expect(model.ModelStreamingMode).toBe(mode)
 		end
-		expect(matomari).toBe(269)
+		-- 罠の地域にかかる拠点の飾り（#373）の 3 を足した（前は 269）
+		expect(matomari).toBe(272)
 	end
 )
 

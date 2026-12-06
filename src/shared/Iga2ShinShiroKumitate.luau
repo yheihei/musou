@@ -23,6 +23,9 @@
 -- - mon を持つ部品には、紋の面（Decal。名前は Kamon.MEN、Color3 は Kamon.IRO。伊賀1 の景色の道具の紋の板と同じ作り）を、
 --   面ごとに 1 つ付ける（#351）。mon.kamon（クラン）があれば、紋の表（Kamon.luau）の画像を貼る（替えない紋。画像の ID が
 --   空なら空の面）。無ければ空の面で組み、KyotenService が色と同じ見回りで、今の所属の軍の紋を貼る
+-- - hari を持つ部品には、貼る画像（Decal。名前は HARI、画像は Config の ShiroHari 節の ID、Color3 は hari.iro）を、面ごとに
+--   1 つ付ける（#373。蜘蛛の巣）。ID が 0 の間は付けない（部品は置く）
+local Config = require("./Config")
 local Kamon = require("./Kamon")
 local Mejirushi = require("./Mejirushi")
 local ShiroHonoo = require("./ShiroHonoo")
@@ -30,11 +33,14 @@ local ShiroHyo = require("./ShiroHyo")
 
 local Iga2ShinShiroKumitate = {}
 
+-- 貼る画像の Decal の名前（#373）
+Iga2ShinShiroKumitate.HARI = "Hari"
+
 -- Roblox の型と Instance（サーバーはグローバルを、道具の Lune の検査は @lune/roblox を渡す）
 export type Api = ShiroHonoo.Api
 
 -- 組んだ物の数。buhin は Part、matomari は Model、akari は PointLight、honoo は炎、kemuri は煙、tooku は Persistent の Model、
--- iro は拠点の所属で塗り替える印を付けた Part、mon は紋の面（Decal）
+-- iro は拠点の所属で塗り替える印を付けた Part、mon は紋の面（Decal）、hari は貼る画像（Decal）
 export type Naiyo = {
 	buhin: number,
 	matomari: number,
@@ -44,6 +50,7 @@ export type Naiyo = {
 	tooku: number,
 	iro: number,
 	mon: number,
+	hari: number,
 }
 
 local function rgb(api: Api, color: { number }): any
@@ -61,7 +68,8 @@ function Iga2ShinShiroKumitate.kumu(
 	ue: number,
 	cz: number
 ): (any, Naiyo)
-	local naiyo: Naiyo = { buhin = 0, matomari = 0, akari = 0, honoo = 0, kemuri = 0, tooku = 0, iro = 0, mon = 0 }
+	local naiyo: Naiyo =
+		{ buhin = 0, matomari = 0, akari = 0, honoo = 0, kemuri = 0, tooku = 0, iro = 0, mon = 0, hari = 0 }
 	local folder = api.Instance.new("Folder")
 	folder.Name = hyo.FOLDER
 	local groups: { [string]: any } = {}
@@ -146,6 +154,19 @@ function Iga2ShinShiroKumitate.kumu(
 				kamon.Texture = Kamon.gazoOf(mon.kamon)
 				kamon.Color3 = rgb(api, Kamon.IRO)
 				kamon.Parent = part
+			end
+		end
+		local hari = buhin.hari
+		local id = if hari then (Config.ShiroHari :: { [string]: number })[hari.gazo] or 0 else 0
+		if hari and id > 0 then
+			for _, men in hari.men do
+				naiyo.hari += 1
+				local decal = api.Instance.new("Decal")
+				decal.Name = Iga2ShinShiroKumitate.HARI
+				decal.Face = (api.Enum.NormalId :: any)[men]
+				decal.Texture = `rbxassetid://{id}`
+				decal.Color3 = rgb(api, hari.iro)
+				decal.Parent = part
 			end
 		end
 		part.Parent = group

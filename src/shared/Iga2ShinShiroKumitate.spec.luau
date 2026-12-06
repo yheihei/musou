@@ -4,6 +4,7 @@
 -- サーバー（床の上の面の高さを足す）と道具（高さ 0）の両方の置き方を見る。Studio の見た目の確かめの代わりにはしない。
 -- Folder の名前・印・版は引数の部品の表から引くこと（#159 の PM判断 2026-12-02）と、伊賀2 の城の組み上がりが変わって
 -- いないこと（プレースに印つきの城が置いてある）も確かめる
+local Config = require("./Config")
 local Haichi = require("./Haichi")
 local Iga2ShinShiro = require("./Iga2ShinShiro")
 local Iga2ShinShiroKumitate = require("./Iga2ShinShiroKumitate")
@@ -112,6 +113,7 @@ test(
 			tooku = 1,
 			iro = 0,
 			mon = 0,
+			hari = 0,
 		})
 		expect(#folder:GetChildren()).toBe(5)
 		local parts = 0
@@ -333,6 +335,7 @@ test(
 			tooku = 1,
 			iro = 0,
 			mon = 0,
+			hari = 0,
 		})
 		for _, d in folder:GetDescendants() do
 			expect(d:IsA("Decal")).toBe(false)
@@ -466,5 +469,43 @@ test(
 		expect(ishigaki.MaterialVariant).toBe("Ishigaki")
 		expect(ishigaki.Material).toBe(roblox.Enum.Material.Cobblestone)
 		expect(kabe:FindFirstChild("Hashira").MaterialVariant).toBe("")
+	end
+)
+
+test(
+	"hari の部品に、面ごとの貼る画像の Decal（名前 Hari・画像は Config の ShiroHari 節の ID・Color3 は hari.iro）を付ける。ID が 0 の間は付けず、部品は置く。#373",
+	function()
+		local hari = Config.ShiroHari :: { [string]: number }
+		local motoId = hari.Kumonosu
+		local haru: { Iga2ShinShiro.Buhin } = {
+			buhin("KumonosuA", "SuMen", {
+				sx = 6,
+				sy = 6,
+				sz = 0.05,
+				transparency = 1,
+				hari = { men = { "Front", "Back" }, gazo = "Kumonosu", iro = { 236, 242, 255 } },
+			}),
+			buhin("KumonosuA", "Tare", { material = "Neon", sx = 0.08, sy = 4, sz = 0.08 }),
+		}
+		hari.Kumonosu = 0
+		local folder0, naiyo0 = Iga2ShinShiroKumitate.kumu(api, Iga2ShinShiro, haru, 0, 0, 0)
+		expect({ naiyo0.buhin, naiyo0.hari }).toEqual({ 2, 0 })
+		expect(#(folder0:FindFirstChild("KumonosuA") :: any):FindFirstChild("SuMen"):GetChildren()).toBe(0)
+		hari.Kumonosu = 123
+		local folder, naiyo = Iga2ShinShiroKumitate.kumu(api, Iga2ShinShiro, haru, 0, 0, 0)
+		hari.Kumonosu = motoId
+		expect({ naiyo.buhin, naiyo.hari, naiyo.mon }).toEqual({ 2, 2, 0 })
+		local ita = (folder:FindFirstChild("KumonosuA") :: any):FindFirstChild("SuMen")
+		expect(ita.Transparency).toBe(1)
+		local men: { [string]: boolean } = {}
+		for _, decal in ita:GetChildren() do
+			expect(decal.ClassName).toBe("Decal")
+			expect(decal.Name).toBe(Iga2ShinShiroKumitate.HARI)
+			expect(decal.Texture).toBe("rbxassetid://123")
+			expect(decal.Color3).toEqual(roblox.Color3.fromRGB(236, 242, 255))
+			men[decal.Face.Name] = true
+		end
+		expect(men).toEqual({ Front = true, Back = true })
+		expect(#(folder:FindFirstChild("KumonosuA") :: any):FindFirstChild("Tare"):GetChildren()).toBe(0)
 	end
 )

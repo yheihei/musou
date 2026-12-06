@@ -133,11 +133,15 @@ local function michiKyori(x: number, z: number): number
 	return best
 end
 
--- 小物（前の版より後ろの行）と、前の版の行
+-- 小物（前の版より後ろの行。罠の地域にかかる拠点の飾り #373 は除く）と、前の版の行
 local komono: { Buhin } = {}
 local mae: { Buhin } = {}
 for index, buhin in list do
-	table.insert(if index > MAE then komono else mae, buhin)
+	if index <= MAE then
+		table.insert(mae, buhin)
+	elseif Iga3Shiro.shuruiOf(buhin.group) ~= "Kumonosu" then
+		table.insert(komono, buhin)
+	end
 end
 
 -- 種類が shurui の小物
@@ -205,6 +209,8 @@ test(
 				or shurui == "Sawa"
 				or shurui == "Ie"
 				or shurui == "Yagura"
+				-- 小物の後ろの、罠の地域にかかる拠点の飾り（#373）
+				or shurui == "Kumonosu"
 			expect(atarashii).toBe(index > MAE)
 		end
 		-- 共通の道具（Iga2ShinShiro.dogu）へは関数を出しただけなので、伊賀2 の城の数は前のまま
@@ -219,7 +225,8 @@ test(
 	function()
 		expect(Iga3Shiro.BUHIN_MAX).toBe(4000)
 		expect(#list <= Iga3Shiro.BUHIN_MAX).toBe(true)
-		expect(#list).toBe(3576)
+		-- 小物の後ろに、罠の地域にかかる拠点の飾り 87（#373）
+		expect(#list).toBe(3576 + 87)
 		expect(#komono).toBe(3576 - MAE)
 		local kazu: { [string]: number } = {}
 		for _, buhin in komono do

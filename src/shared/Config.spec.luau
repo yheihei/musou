@@ -3640,6 +3640,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Raishu = Config.Raishu
 	-- 門（#159。灰箱の仮の値。値は Mon.spec.luau が確かめる）
 	SNAPSHOT.Mon = Config.Mon
+	-- 城の見た目の部品に貼る画像の ID（#373。値は WanaKazari.spec.luau が確かめる）
+	SNAPSHOT.ShiroHari = Config.ShiroHari
 	-- 味方軍の前線の拠点の危機の案内（#134。値は KyotenKiki.spec.luau が確かめる）
 	SNAPSHOT.KyotenKiki = Config.KyotenKiki
 	-- 置物の当たり（#129。値は OkimonoAtari.spec.luau が確かめる）

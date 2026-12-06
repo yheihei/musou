@@ -3192,6 +3192,7 @@ export type Config = {
 	Aura: AuraSection,
 	HeitanSetsudan: HeitanSetsudanSection,
 	MichiShoheki: MichiShohekiSection,
+	ShiroHari: { [string]: number },
 	Shiki: ShikiSection,
 	Hikei: HikeiSection,
 	Fukuhei: FukuheiSection,
@@ -10700,6 +10701,13 @@ local Config: Config = {
 		FukkiFuchi = 4, -- 範囲の中へ戻すときに、範囲の縁からこの距離だけ内側に立たせる
 		KotaiFuchi = 2, -- NPC の個体を出す位置・歩く先を、範囲の縁からこの距離より内側にする
 		Kankaku = 0.5, -- プレイヤーが範囲の外にいないかを確かめる間隔（秒）
+	},
+
+	-- 城の見た目の部品に貼る画像（#373。組み立て Iga2ShinShiroKumitate.luau が、部品の欄 hari の名前で引いて Decal を貼る）。
+	-- 値は Roblox に登録した画像の ID。0 の間は Decal を作らない（部品の板は置く）
+	ShiroHari = {
+		Kumonosu = 0, -- 縦に張った蜘蛛の巣（円網）。白の透過画像
+		KumonosuMidare = 0, -- 乱れた古い巣（地面の網と柵の角の巣）。白の透過画像
 	},
 
 	-- 士気。軍全体の士気を軍ごとに1本持ち、部隊の士気はそれに近くの出来事の補正を足して決める。計算は Shiki.luau にある。

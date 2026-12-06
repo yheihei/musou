@@ -66,6 +66,9 @@
 -- - 拠点の柵の内と道の端の道具（床几・置き盾・竹束・俵・荷車・槍立て・井戸・逆茂木など）、通れる範囲の外の屋敷・長屋・蔵・
 --   物見櫓・西の竹林の竹・東の沢の岩場と滝、曲輪の口の木戸、沢の流れ、櫓門の鯱と狭間
 --
+-- 罠の地域にかかる拠点の飾り（#373。並べるのは WanaKazari.luau。小物の後ろへ足す）。窮地の行（Dankai.luau の kyuchi）の見た目の
+-- 種類から引き、おえんの糸の罠の奥曲輪の 3 拠点に蜘蛛の巣（透明な板に貼る画像）と糸。部品は WANA_KAZARI_YOSAN まで
+--
 -- 模様の材質（#349。下の MOYO）。並べ終えた行に、材質と色と大きさで引いた MaterialVariant の名前（部品の欄
 -- materialVariant）を付ける。行の順・位置・材質・色は変えない。MaterialVariant は MaterialService に、道具
 -- tools/place/moyo.luau が置く（表は Moyo.luau。無ければ素の材質のまま見える）
@@ -75,6 +78,7 @@
 -- 動かすと、堀の切れ目・道沿いの明かり・松の場所と部品の数が変わる。サーバーは置いてある城の版を照らさないので、動かしたら
 -- 版（VERSION）を上げ、検査の数と docs/map/iga-3.md を直して、プレースへ置き直す
 
+local Dankai = require("./Dankai")
 local Heiki = require("./Heiki")
 local Iga2ShinShiro = require("./Iga2ShinShiro")
 local Iga3Komono = require("./Iga3Komono")
@@ -82,6 +86,7 @@ local Mon = require("./Mon")
 local Okiba = require("./Okiba")
 local OkimonoMitame = require("./OkimonoMitame")
 local Wana = require("./Wana")
+local WanaKazari = require("./WanaKazari")
 
 local D = Iga2ShinShiro.dogu
 local IRO = D.IRO
@@ -125,6 +130,9 @@ Iga3Shiro.MOYO = {
 	-- 二の丸の砂利
 	{ material = "Pebble", moyo = "Jari" },
 } :: { { material: string, color: { number }?, saitei: number?, moyo: string } }
+-- 罠の地域にかかる拠点の飾り（#373。WanaKazari.luau。奥曲輪の 3 拠点のおえんの糸の蜘蛛の巣）の部品の数の上限（#373 の
+-- PM判断 2026-12-06 13:45「90 以内」）
+Iga3Shiro.WANA_KAZARI_YOSAN = 90
 -- 区画の床（草。並びの外で、置く道具 tools/place/iga3_kukaku.luau が作る）に付ける模様の材質の名前
 Iga3Shiro.YUKA_MOYO = "Kusa"
 -- 明かり（PointLight）と炎の数の上限は、伊賀2 の表と同じ値（#283）。割り当ては下の HONOO_WARIATE・AKARI_WARIATE
@@ -1072,6 +1080,9 @@ local function kumu(kosei: Kosei): ({ Buhin }, Iga3Komono.Uchiwake)
 		table.insert(komonoSakeru, hako)
 	end
 	local uchiwake = Iga3Komono.narabe(k, komonoSakeru)
+	-- 罠の地域にかかる拠点の飾り（#373。WanaKazari.luau。窮地の行の見た目の種類から引く）も、その後に足す
+	local mato = WanaKazari.kyotenOf(Dankai.kyuchiOf(Iga3Shiro.STAGE), k.kosei.kyoten, k.ids)
+	WanaKazari.narabe(k, komonoSakeru, mato, Iga3Shiro.WANA_KAZARI_YOSAN)
 	return k.list, uchiwake
 end
 

@@ -150,6 +150,15 @@ export type MonMen = {
 	kamon: string?,
 }
 
+-- 貼る画像（#373。蜘蛛の巣など）。組む側が、部品の子に名前が HARI の Decal を面ごとに作る。gazo は Config の ShiroHari 節の
+-- 名前で、その ID が 0 の間は作らない（部品の板は置く）。iro は Decal の Color3（RGB）
+export type Hari = {
+	-- 貼る面（NormalId の名前）
+	men: { string },
+	gazo: string,
+	iro: { number },
+}
+
 -- 部品。位置は区画の中心からの x（東が +）・z（南が +）と、床の上の面からの高さ y（部品の中心）。
 -- 向きは、上から見た回転 yaw、続けてローカルの X 軸まわりの pitch、ローカルの Z 軸まわりの roll（どれも度。
 -- CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, roll)）
@@ -181,6 +190,8 @@ export type Buhin = {
 	kyotenIro: string?,
 	-- 紋の面（#351。省くと無し）
 	mon: MonMen?,
+	-- 貼る画像（#373。省くと無し）
+	hari: Hari?,
 }
 
 -- まとまりの種類。名前の頭で決める（shuruiOf）
@@ -204,6 +215,7 @@ export type Shurui =
 	| "Kiguchi"
 	| "Take"
 	| "Sawa"
+	| "Kumonosu"
 
 local SHURUI: { { string } } = {
 	{ "Jimen", "Hiratai" },
@@ -238,6 +250,8 @@ local SHURUI: { { string } } = {
 	{ "Kiguchi", "Kiguchi" },
 	{ "Take", "Take" },
 	{ "Sawa", "Sawa" },
+	-- 罠の地域にかかる拠点の飾り（#373。WanaKazari.luau。蜘蛛の巣と糸）
+	{ "Kumonosu", "Kumonosu" },
 }
 
 -- 通れる範囲の外に置く、大きい物の種類
@@ -317,6 +331,7 @@ type Opt = {
 	tooku: boolean?,
 	kyotenIro: string?,
 	mon: MonMen?,
+	hari: Hari?,
 }
 
 type Ten = { x: number, z: number }
@@ -478,6 +493,7 @@ local function oku(
 		tooku = o.tooku,
 		kyotenIro = o.kyotenIro,
 		mon = o.mon,
+		hari = o.hari,
 	})
 end
 
@@ -526,6 +542,7 @@ local function hako(
 		tooku = if w.tooku then true else nil,
 		kyotenIro = o.kyotenIro,
 		mon = o.mon,
+		hari = o.hari,
 	})
 end
 
