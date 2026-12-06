@@ -94,11 +94,26 @@ test(
 		end
 		local kazu, zenbu = kazuOf(30)
 		expect(zenbu <= 30).toBe(true)
-		-- 拠点ごとに 10: 床の巣 1・角の巣 2・渡し糸 2 本（4）・面の巣 3。垂れ糸は無い
-		expect(kazu).toEqual({ SuYuka = 3, SuKado = 6, Watashi = 12, SuMen = 9 })
+		-- 拠点ごとに 10: 床の巣 1・角の巣 2・渡し糸 2 本（4）・面の巣 3。垂れ糸は無い。管狐の部隊の持ち場（中の櫓台）は床の巣を
+		-- 張らず（WanaKazari.YUKA_NUKI_KARADA。本人 2026-12-07）、空いた 1 つを面の巣に回す
+		expect(kazu).toEqual({ SuYuka = 2, SuKado = 6, Watashi = 12, SuMen = 10 })
 		local _, nashi = kazuOf(0)
 		expect(nashi).toBe(0)
 		local _, iga3 = kazuOf(moto)
 		expect(iga3 <= moto).toBe(true)
+	end
+)
+
+test(
+	"床の巣を張らない拠点は、管狐の兵（WanaKazari.YUKA_NUKI_KARADA）の部隊の持ち場だけ（本人 2026-12-07「いずなが出てくる拠点、蜘蛛の糸の床なくしとくか」）",
+	function()
+		expect(WanaKazari.YUKA_NUKI_KARADA).toEqual({ Kudagitsune = true })
+		expect(WanaKazari.yukaNukiOf({
+			{ kyoten = "OkuNaka", heiKarada = "Kudagitsune" },
+			{ kyoten = "OkuNishi", heiKarada = "KitsuneBi" },
+			{ kyoten = "OkuHigashi" },
+			{ heiKarada = "Kudagitsune" },
+		})).toEqual({ OkuNaka = true })
+		expect(WanaKazari.yukaNukiOf(haichi.butai :: any)).toEqual({ OkuNaka = true })
 	end
 )

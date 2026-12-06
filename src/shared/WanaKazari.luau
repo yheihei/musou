@@ -34,6 +34,13 @@ type Waku = Iga2ShinShiro.Waku
 
 local WanaKazari = {}
 
+-- 床の巣を張らない、兵の体の型紙（Haichi の部隊の heiKarada）。この兵の部隊の持ち場（部隊の kyoten）の拠点は、床の巣の板を
+-- 置かない（本人 2026-12-07「いずなが出てくる拠点、蜘蛛の糸の床なくしとくか」「管狐が見にくいからさ」。白い管狐が白い巣に
+-- 紛れる。角・面の巣と糸は残す）
+WanaKazari.YUKA_NUKI_KARADA = {
+	Kudagitsune = true,
+} :: { [string]: boolean }
+
 -- 窮地の行の見た目の種類 → 飾りの種類
 WanaKazari.HYO = {
 	Ito = "Kumonosu",
@@ -192,7 +199,8 @@ local function kumonosu(
 	jama: ShiroJama.Jama,
 	sakeru: { { number } },
 	id: string,
-	yosan: number
+	yosan: number,
+	yukaNashi: boolean
 ): { [string]: number }
 	local K = WanaKazari.KUMONOSU
 	local group = `Kumonosu{id}`
@@ -287,7 +295,8 @@ local function kumonosu(
 	-- 重ねる。Texture は部品に数えない）
 	local yukaHaba = kyoten.sizeX + 2 * K.YUKA_HAMIDASHI
 	local yukaOku = kyoten.sizeZ + 2 * K.YUKA_HAMIDASHI
-	oku("Yuka", function()
+	-- 床の巣を張らない拠点（yukaNashi。WanaKazari.YUKA_NUKI_KARADA）は板を置かない
+	local yukaTsukuru = function()
 		local kasane: { Iga2ShinShiro.Hari } = {}
 		for _, item in K.YUKA_KASANE do
 			table.insert(kasane, {
@@ -302,7 +311,10 @@ local function kumonosu(
 			transparency = 1,
 			hari = kasane,
 		})
-	end)
+	end
+	if not yukaNashi then
+		oku("Yuka", yukaTsukuru)
+	end
 
 	local sakuList = sakuListOf(k, id)
 	-- 角の巣と渡し糸（出っ張った角。区間の始まりの側）
@@ -493,7 +505,25 @@ end
 
 -- 城の見た目の並び k（ほかの物を全部並べた後）の後ろへ、飾る拠点 mato の飾りを足す。sakeru は小物を置かない四角（5 つ目に
 -- 高さを持つ箱は見通しの帯）、yosan は部品の数の上限（拠点ごとに等分）。拠点ごとの内訳を返す
-function WanaKazari.narabe(k: Kumi, sakeru: { { number } }, mato: { Mato }, yosan: number): Uchiwake
+-- 床の巣を張らない拠点（YUKA_NUKI_KARADA の兵の部隊の持ち場）。butai はそのステージの部隊の並び（Haichi の butai）
+function WanaKazari.yukaNukiOf(butai: { { kyoten: string?, heiKarada: string? } }): { [string]: boolean }
+	local nuki: { [string]: boolean } = {}
+	for _, b in butai do
+		if b.kyoten and b.heiKarada and WanaKazari.YUKA_NUKI_KARADA[b.heiKarada] then
+			nuki[b.kyoten] = true
+		end
+	end
+	return nuki
+end
+
+-- yukaNuki は床の巣を張らない拠点（yukaNukiOf。省くと全部に張る）
+function WanaKazari.narabe(
+	k: Kumi,
+	sakeru: { { number } },
+	mato: { Mato },
+	yosan: number,
+	yukaNuki: { [string]: boolean }?
+): Uchiwake
 	local uchiwake: Uchiwake = {}
 	if #mato == 0 then
 		return uchiwake
@@ -502,7 +532,8 @@ function WanaKazari.narabe(k: Kumi, sakeru: { { number } }, mato: { Mato }, yosa
 	local hitotsu = math.floor(yosan / #mato)
 	for _, item in mato do
 		if item.shu == "Kumonosu" then
-			uchiwake[item.kyoten] = kumonosu(k, jama, sakeru, item.kyoten, hitotsu)
+			uchiwake[item.kyoten] =
+				kumonosu(k, jama, sakeru, item.kyoten, hitotsu, (yukaNuki or {})[item.kyoten] == true)
 		end
 	end
 	return uchiwake

@@ -82,6 +82,7 @@
 -- 版（VERSION）を上げ、検査の数と docs/map/iga-3.md を直して、プレースへ置き直す
 
 local Dankai = require("./Dankai")
+local Haichi = require("./Haichi")
 local Heiki = require("./Heiki")
 local Iga2ShinShiro = require("./Iga2ShinShiro")
 local Iga3Komono = require("./Iga3Komono")
@@ -97,7 +98,7 @@ local IRO = D.IRO
 
 local Iga3Shiro = {}
 
-Iga3Shiro.VERSION = "2026-12-06.5"
+Iga3Shiro.VERSION = "2026-12-07.1"
 Iga3Shiro.STAGE = "Iga3"
 Iga3Shiro.FOLDER = "Shiro"
 Iga3Shiro.MARK = "Iga3Shiro"
@@ -117,6 +118,9 @@ Iga3Shiro.MARK = "Iga3Shiro"
 -- Sasarimono.luau）を並びの後ろへ足した分（前の 3576 の行の順と値は同じ。上限 4000 は変えない）
 -- 版 2026-12-06.5 は、罠の地域の飾りの平たい網 3 枚を、拠点の床を覆う大きな板 1 枚（くり返しの巣の画像を重ねる）に替え、
 -- 柵の巣と垂れ糸を増やした分（本人 2026-12-06「床につけるイメージでもっとべたべたにしよか」。飾り 87 → 123、部品 3991）
+-- 版 2026-12-07.1 は、管狐の部隊（イズナの TekiBan4）の持ち場の中の櫓台の床の巣を外した分（本人 2026-12-07「いずなが
+-- 出てくる拠点、蜘蛛の糸の床なくしとくか」「管狐が見にくいからさ」。WanaKazari.YUKA_NUKI_KARADA）。空いた 1 つは垂れ糸。
+-- 飾り 123 → 124、部品 3991 → 3992
 Iga3Shiro.BUHIN_MAX = 4000
 -- 模様の材質（#349。表は Moyo.luau）。並べ終えた行を上から順に照らし、初めに合った行の MaterialVariant の名前を付ける。
 -- material は行の材質、color は行の色（省くとその材質のどの色にも合う）、saitei は行のいちばん長い辺の下限（省くと 0。
@@ -1100,7 +1104,10 @@ local function kumu(kosei: Kosei): ({ Buhin }, Iga3Komono.Uchiwake, Sasarimono.U
 	local uchiwake = Iga3Komono.narabe(k, komonoSakeru)
 	-- 罠の地域にかかる拠点の飾り（#373。WanaKazari.luau。窮地の行の見た目の種類から引く）も、その後に足す
 	local mato = WanaKazari.kyotenOf(Dankai.kyuchiOf(Iga3Shiro.STAGE), k.kosei.kyoten, k.ids)
-	WanaKazari.narabe(k, komonoSakeru, mato, Iga3Shiro.WANA_KAZARI_YOSAN)
+	-- 管狐の部隊の持ち場（イズナの中の櫓台）は床の巣を張らない（WanaKazari.YUKA_NUKI_KARADA。本人 2026-12-07）
+	local haichi = Haichi.get(Iga3Shiro.STAGE)
+	local yukaNuki = WanaKazari.yukaNukiOf(if haichi then haichi.butai :: any else {})
+	WanaKazari.narabe(k, komonoSakeru, mato, Iga3Shiro.WANA_KAZARI_YOSAN, yukaNuki)
 	-- 戦場に刺さった矢・刀・槍（#374。Sasarimono.luau の共通の散らし方。濃さと予算は SASARI）も、その後に足す
 	local sasari = Sasarimono.chirasu(k, komonoSakeru, Iga3Shiro.SASARI)
 	return k.list, uchiwake, sasari

@@ -185,13 +185,14 @@ test(
 	"同じ構成からは同じ部品が組め、数は上限の内。まとまりの中で名前が重ならず、床に埋まらず、区画の中に収まる",
 	function()
 		expect(Iga3Shiro.buhinOf(kosei)).toEqual(list)
-		expect(Iga3Shiro.VERSION).toBe("2026-12-06.5")
+		expect(Iga3Shiro.VERSION).toBe("2026-12-07.1")
 		-- 拠点の陣の飾り 212 を足した（#351。前は 1372）。陣・道・曲輪・本丸の小物 1992 を足した（#347。前は 1584。
 		-- 内訳は Iga3Komono.spec.luau）
 		-- 罠の地域にかかる拠点の飾り 87 を足した（#373。前は 3576。下の「罠の地域にかかる拠点の飾り」）。戦場に刺さった矢・刀・槍
 		-- 292 を足した（#374。下の「戦場に刺さった矢・刀・槍」）
 		-- 罠の地域の飾りを、床を覆う巣と柵の巣の増しで 123 にした（2026-12-06.5。前は 87 で 3955）
-		expect(#list).toBe(3991)
+		-- 管狐の部隊の持ち場（中の櫓台）の床の巣を外し、空いた 1 つを垂れ糸に回して 124（2026-12-07.1）
+		expect(#list).toBe(3992)
 		expect(#list <= Iga3Shiro.BUHIN_MAX).toBe(true)
 		-- 上限は #347 の本文の 4000（前は 2000）
 		expect(Iga3Shiro.BUHIN_MAX).toBe(4000)
@@ -265,7 +266,7 @@ test(
 			Kiguchi = 66,
 			Kazari = 60,
 			-- 罠の地域にかかる拠点の飾り（#373。WanaKazari.luau）
-			Kumonosu = 123,
+			Kumonosu = 124,
 			-- 戦場に刺さった矢・刀・槍（#374。Sasarimono.luau）
 			Sasari = 292,
 		})
@@ -2213,7 +2214,7 @@ test(
 			Tsuchi = 26,
 			Jari = 1,
 		})
-		expect(nashi).toBe(3991 - 849)
+		expect(nashi).toBe(3992 - 849)
 		-- 表の行はどれも模様の表にあり、元の材質が行の材質と同じ
 		for _, item in Iga3Shiro.MOYO do
 			local moyo = Moyo.get(item.moyo) :: Moyo.Moyo
@@ -2270,7 +2271,7 @@ test(
 			end
 		end
 		expect(#kazari <= Iga3Shiro.WANA_KAZARI_YOSAN).toBe(true)
-		expect(#kazari).toBe(123)
+		expect(#kazari).toBe(124)
 		-- 小物（#347）の後ろに、ひと続きで並ぶ
 		local hajime = table.find(list, kazari[1]) :: number
 		expect(hajime > 1584 and shuruiOf(list[hajime - 1]) ~= "Kumonosu").toBe(true)
@@ -2374,9 +2375,14 @@ test(
 				end
 			end
 		end
-		-- 拠点ごとに、床の巣 1・角の巣・面の巣 14・渡し糸・垂れ糸（予算 42 の残り）
+		-- 拠点ごとに、床の巣 1・角の巣・面の巣 14・渡し糸・垂れ糸（予算 42 の残り）。管狐の部隊（イズナの TekiBan4）の持ち場の
+		-- 中の櫓台は床の巣を張らず（WanaKazari.YUKA_NUKI_KARADA。本人 2026-12-07）、空いた 1 つを垂れ糸に回す
 		local hitotsu = { SuYuka = 1, SuKado = 2, SuMen = 14, Watashi = 4, Tare = 20 }
-		expect(uchiwake).toEqual({ OkuHigashi = hitotsu, OkuNaka = hitotsu, OkuNishi = hitotsu })
+		expect(uchiwake).toEqual({
+			OkuHigashi = hitotsu,
+			OkuNaka = { SuKado = 2, SuMen = 14, Watashi = 4, Tare = 22 },
+			OkuNishi = hitotsu,
+		})
 	end
 )
 
