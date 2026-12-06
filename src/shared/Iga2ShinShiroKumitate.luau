@@ -23,6 +23,7 @@
 -- - mon を持つ部品には、紋の面（Decal。名前は Kamon.MEN、Color3 は Kamon.IRO。伊賀1 の景色の道具の紋の板と同じ作り）を、
 --   面ごとに 1 つ付ける（#351）。mon.kamon（クラン）があれば、紋の表（Kamon.luau）の画像を貼る（替えない紋。画像の ID が
 --   空なら空の面）。無ければ空の面で組み、KyotenService が色と同じ見回りで、今の所属の軍の紋を貼る
+-- - lod を持つ部品のまとまりは、Model の LevelOfDetail を StreamingMesh にする（#374。遠くでは粗い形で見せる。Atomic のまま）
 -- - hari を持つ部品には、貼る画像（Decal。名前は HARI、画像は Config の ShiroHari 節の ID、Color3 は hari.iro）を、面ごとに
 --   1 つ付ける（#373。蜘蛛の巣）。ID が 0 の間は付けない（部品は置く）
 local Config = require("./Config")
@@ -83,6 +84,9 @@ function Iga2ShinShiroKumitate.kumu(
 			group.Parent = folder
 			groups[buhin.group] = group
 			naiyo.matomari += 1
+		end
+		if buhin.lod then
+			group.LevelOfDetail = api.Enum.ModelLevelOfDetail.StreamingMesh
 		end
 		if buhin.tooku and not tooku[buhin.group] then
 			tooku[buhin.group] = true

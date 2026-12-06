@@ -79,4 +79,42 @@ function ShiroJama.buhinAru(jama: Jama, list: { Iga2ShinShiro.Buhin }, from: num
 	return false
 end
 
+-- まとまり group の物を tsukuru で並び k へ足してみて、yoi（足した行の始まりの番号を受ける）が true なら残して入れる。false
+-- なら足した行を外し、名前の番号（k.kazu の group の分）も足す前へ戻す。残したかを返す
+function ShiroJama.tameshi(
+	jama: Jama,
+	k: Iga2ShinShiro.Kumi,
+	group: string,
+	tsukuru: () -> (),
+	yoi: (from: number) -> boolean
+): boolean
+	local from = #k.list + 1
+	local atama = `{group}/`
+	local mae: { [string]: number } = {}
+	for key, n in k.kazu do
+		if string.sub(key, 1, #atama) == atama then
+			mae[key] = n
+		end
+	end
+	tsukuru()
+	if yoi(from) then
+		for index = from, #k.list do
+			ShiroJama.buhinTasu(jama, k.list[index])
+		end
+		return true
+	end
+	for index = #k.list, from, -1 do
+		table.remove(k.list, index)
+	end
+	for key in k.kazu do
+		if string.sub(key, 1, #atama) == atama and mae[key] == nil then
+			k.kazu[key] = nil
+		end
+	end
+	for key, n in mae do
+		k.kazu[key] = n
+	end
+	return false
+end
+
 return ShiroJama

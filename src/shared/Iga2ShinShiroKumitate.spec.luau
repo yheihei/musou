@@ -509,3 +509,20 @@ test(
 		expect(#(folder:FindFirstChild("KumonosuA") :: any):FindFirstChild("Tare"):GetChildren()).toBe(0)
 	end
 )
+
+test(
+	"lod の部品を持つまとまりの Model は LevelOfDetail を StreamingMesh にする（Atomic のまま）。ほかは Automatic。#374",
+	function()
+		local haru: { Iga2ShinShiro.Buhin } = {
+			buhin("Sasari1", "YariE", { lod = true }),
+			buhin("Sasari1", "YariHo", { lod = true }),
+			buhin("Dogu1", "Oke"),
+		}
+		local folder = Iga2ShinShiroKumitate.kumu(api, Iga2ShinShiro, haru, 0, 0, 0)
+		local sasari = folder:FindFirstChild("Sasari1") :: any
+		local dogu = folder:FindFirstChild("Dogu1") :: any
+		expect(sasari.LevelOfDetail).toBe(roblox.Enum.ModelLevelOfDetail.StreamingMesh)
+		expect(sasari.ModelStreamingMode).toBe(roblox.Enum.ModelStreamingMode.Atomic)
+		expect(dogu.LevelOfDetail).toBe(roblox.Enum.ModelLevelOfDetail.Automatic)
+	end
+)

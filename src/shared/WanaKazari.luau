@@ -262,35 +262,13 @@ local function kumonosu(
 	-- tsukuru で足してみて、決まりに合えば残して数える（合わなければ足した行を外す）
 	local function oku(shu: string, tsukuru: () -> ()): boolean
 		local from = #k.list + 1
-		local mae: { [string]: number } = {}
-		local atama = `{group}/`
-		for key, n in k.kazu do
-			if string.sub(key, 1, #atama) == atama then
-				mae[key] = n
-			end
+		if not ShiroJama.tameshi(jama, k, group, tsukuru, yoi) then
+			return false
 		end
-		tsukuru()
-		if yoi(from) then
-			for index = from, #k.list do
-				ShiroJama.buhinTasu(jama, k.list[index])
-			end
-			local n = #k.list - from + 1
-			tsukatta += n
-			kazu[shu] = (kazu[shu] or 0) + n
-			return true
-		end
-		for index = #k.list, from, -1 do
-			table.remove(k.list, index)
-		end
-		for key in k.kazu do
-			if string.sub(key, 1, #atama) == atama and mae[key] == nil then
-				k.kazu[key] = nil
-			end
-		end
-		for key, n in mae do
-			k.kazu[key] = n
-		end
-		return false
+		local n = #k.list - from + 1
+		tsukatta += n
+		kazu[shu] = (kazu[shu] or 0) + n
+		return true
 	end
 	local function hari(gazo: string, men: { string }): Iga2ShinShiro.Hari
 		return { men = men, gazo = gazo, iro = WanaKazari.ITO_IRO }

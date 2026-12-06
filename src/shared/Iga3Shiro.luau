@@ -69,6 +69,9 @@
 -- 罠の地域にかかる拠点の飾り（#373。並べるのは WanaKazari.luau。小物の後ろへ足す）。窮地の行（Dankai.luau の kyuchi）の見た目の
 -- 種類から引き、おえんの糸の罠の奥曲輪の 3 拠点に蜘蛛の巣（透明な板に貼る画像）と糸。部品は WANA_KAZARI_YOSAN まで
 --
+-- 戦場に刺さった矢・刀・槍（#374。散らすのは共通の Sasarimono.chirasu。拠点の飾りの後ろへ足す）。濃さと予算は SASARI。塊ごとに
+-- Model 1 つで、遠くでは粗い形（LevelOfDetail）
+--
 -- 模様の材質（#349。下の MOYO）。並べ終えた行に、材質と色と大きさで引いた MaterialVariant の名前（部品の欄
 -- materialVariant）を付ける。行の順・位置・材質・色は変えない。MaterialVariant は MaterialService に、道具
 -- tools/place/moyo.luau が置く（表は Moyo.luau。無ければ素の材質のまま見える）
@@ -84,6 +87,7 @@ local Iga2ShinShiro = require("./Iga2ShinShiro")
 local Iga3Komono = require("./Iga3Komono")
 local Mon = require("./Mon")
 local Okiba = require("./Okiba")
+local Sasarimono = require("./Sasarimono")
 local OkimonoMitame = require("./OkimonoMitame")
 local Wana = require("./Wana")
 local WanaKazari = require("./WanaKazari")
@@ -133,6 +137,16 @@ Iga3Shiro.MOYO = {
 -- 罠の地域にかかる拠点の飾り（#373。WanaKazari.luau。奥曲輪の 3 拠点のおえんの糸の蜘蛛の巣）の部品の数の上限（#373 の
 -- PM判断 2026-12-06 13:45「90 以内」）
 Iga3Shiro.WANA_KAZARI_YOSAN = 90
+-- 戦場に刺さった矢・刀・槍の濃さと予算（#374。散らすのは Sasarimono.chirasu。予算は #374 の PM判断「300 以内」）。深さは出撃地点の
+-- 側から越えた門の線の数（城の外 0・三の丸と奥曲輪 1・二の丸 2・本丸 3）。michi は道の端の塊の間隔（0 は置かない）、monMae は
+-- 門の前の塊の数、kabe は門の櫓に刺さった矢の塊の数。城の外の攻め手の道と門の前に厚く、三の丸・奥曲輪の道に中くらい、
+-- 二の丸・本丸は門の前だけ
+Iga3Shiro.SASARI = {
+	yosan = 300,
+	michi = { 32, 44, 0, 0 },
+	monMae = { 4, 3, 2 },
+	kabe = { 3, 2, 2 },
+} :: Sasarimono.Hyo
 -- 区画の床（草。並びの外で、置く道具 tools/place/iga3_kukaku.luau が作る）に付ける模様の材質の名前
 Iga3Shiro.YUKA_MOYO = "Kusa"
 -- 明かり（PointLight）と炎の数の上限は、伊賀2 の表と同じ値（#283）。割り当ては下の HONOO_WARIATE・AKARI_WARIATE
@@ -1037,7 +1051,7 @@ local function heikiMichiOf(k: Iga2ShinShiro.Kumi): { { number } }
 end
 
 -- 部品の並びと、小物（#347）の内訳を組む
-local function kumu(kosei: Kosei): ({ Buhin }, Iga3Komono.Uchiwake)
+local function kumu(kosei: Kosei): ({ Buhin }, Iga3Komono.Uchiwake, Sasarimono.Uchiwake)
 	-- 小物を置かない四角は、途中で見通しの帯を足すので、構成の写しに持つ（渡された構成は書き換えない）
 	local yomu = table.clone(kosei)
 	local sakeru = table.clone(kosei.sakeru or {})
@@ -1083,7 +1097,9 @@ local function kumu(kosei: Kosei): ({ Buhin }, Iga3Komono.Uchiwake)
 	-- 罠の地域にかかる拠点の飾り（#373。WanaKazari.luau。窮地の行の見た目の種類から引く）も、その後に足す
 	local mato = WanaKazari.kyotenOf(Dankai.kyuchiOf(Iga3Shiro.STAGE), k.kosei.kyoten, k.ids)
 	WanaKazari.narabe(k, komonoSakeru, mato, Iga3Shiro.WANA_KAZARI_YOSAN)
-	return k.list, uchiwake
+	-- 戦場に刺さった矢・刀・槍（#374。Sasarimono.luau の共通の散らし方。濃さと予算は SASARI）も、その後に足す
+	local sasari = Sasarimono.chirasu(k, komonoSakeru, Iga3Shiro.SASARI)
+	return k.list, uchiwake, sasari
 end
 
 -- 部品の並びを組む（Roblox に依存しない。同じ構成からは同じ並びを返す。乱数は決め打ち）
@@ -1115,6 +1131,12 @@ end
 function Iga3Shiro.komonoUchiwakeOf(kosei: Kosei): Iga3Komono.Uchiwake
 	local _, uchiwake = kumu(kosei)
 	return uchiwake
+end
+
+-- 戦場に刺さった矢・刀・槍（#374）の内訳（場所 Michi<深さ>・MonMae<深さ>・Kabe<深さ> → 塊の数と部品の数）
+function Iga3Shiro.sasariUchiwakeOf(kosei: Kosei): Sasarimono.Uchiwake
+	local _, _, sasari = kumu(kosei)
+	return sasari
 end
 
 -- 配置の構成（Haichi.luau の定義）から、読む形を作る。サーバーが置く物の場所（Okiba.luau。道の障壁の足場になる）と、

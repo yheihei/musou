@@ -192,6 +192,8 @@ export type Buhin = {
 	mon: MonMen?,
 	-- 貼る画像（#373。省くと無し）
 	hari: Hari?,
+	-- 遠くでは粗い形で見せるまとまりか（#374。組む側が、まとまりの Model の LevelOfDetail を StreamingMesh にする）
+	lod: boolean?,
 }
 
 -- まとまりの種類。名前の頭で決める（shuruiOf）
@@ -216,6 +218,7 @@ export type Shurui =
 	| "Take"
 	| "Sawa"
 	| "Kumonosu"
+	| "Sasari"
 
 local SHURUI: { { string } } = {
 	{ "Jimen", "Hiratai" },
@@ -252,6 +255,8 @@ local SHURUI: { { string } } = {
 	{ "Sawa", "Sawa" },
 	-- 罠の地域にかかる拠点の飾り（#373。WanaKazari.luau。蜘蛛の巣と糸）
 	{ "Kumonosu", "Kumonosu" },
+	-- 戦場に刺さった矢・刀・槍の塊（#374。Sasarimono.luau）
+	{ "Sasari", "Sasari" },
 }
 
 -- 通れる範囲の外に置く、大きい物の種類

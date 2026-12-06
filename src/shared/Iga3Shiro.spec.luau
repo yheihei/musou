@@ -17,6 +17,7 @@ local MichiShoheki = require("./MichiShoheki")
 local Mon = require("./Mon")
 local Moyo = require("./Moyo")
 local Okiba = require("./Okiba")
+local Sasarimono = require("./Sasarimono")
 local OkimonoMitame = require("./OkimonoMitame")
 local ShiroEnjo = require("./ShiroEnjo")
 local Wana = require("./Wana")
@@ -187,8 +188,9 @@ test(
 		expect(Iga3Shiro.VERSION).toBe("2026-12-06.3")
 		-- 拠点の陣の飾り 212 を足した（#351。前は 1372）。陣・道・曲輪・本丸の小物 1992 を足した（#347。前は 1584。
 		-- 内訳は Iga3Komono.spec.luau）
-		-- 罠の地域にかかる拠点の飾り 87 を足した（#373。前は 3576。下の「罠の地域にかかる拠点の飾り」）
-		expect(#list).toBe(3663)
+		-- 罠の地域にかかる拠点の飾り 87 を足した（#373。前は 3576。下の「罠の地域にかかる拠点の飾り」）。戦場に刺さった矢・刀・槍
+		-- 292 を足した（#374。下の「戦場に刺さった矢・刀・槍」）
+		expect(#list).toBe(3955)
 		expect(#list <= Iga3Shiro.BUHIN_MAX).toBe(true)
 		-- 上限は #347 の本文の 4000（前は 2000）
 		expect(Iga3Shiro.BUHIN_MAX).toBe(4000)
@@ -261,6 +263,8 @@ test(
 			Kazari = 60,
 			-- 罠の地域にかかる拠点の飾り（#373。WanaKazari.luau）
 			Kumonosu = 87,
+			-- 戦場に刺さった矢・刀・槍（#374。Sasarimono.luau）
+			Sasari = 292,
 		})
 		expect(groupNames("Kabe")).toEqual({
 			"KabeHonmaruMon",
@@ -2206,7 +2210,7 @@ test(
 			Tsuchi = 26,
 			Jari = 1,
 		})
-		expect(nashi).toBe(3663 - 849)
+		expect(nashi).toBe(3955 - 849)
 		-- 表の行はどれも模様の表にあり、元の材質が行の材質と同じ
 		for _, item in Iga3Shiro.MOYO do
 			local moyo = Moyo.get(item.moyo) :: Moyo.Moyo
@@ -2263,9 +2267,12 @@ test(
 		end
 		expect(#kazari <= Iga3Shiro.WANA_KAZARI_YOSAN).toBe(true)
 		expect(#kazari).toBe(87)
-		-- 小物（#347）の後ろに続く
-		expect(shuruiOf(list[#list - #kazari]) ~= "Kumonosu").toBe(true)
-		expect(shuruiOf(list[#list])).toBe("Kumonosu")
+		-- 小物（#347）の後ろに、ひと続きで並ぶ
+		local hajime = table.find(list, kazari[1]) :: number
+		expect(hajime > 1584 and shuruiOf(list[hajime - 1]) ~= "Kumonosu").toBe(true)
+		for index = hajime, hajime + #kazari - 1 do
+			expect(shuruiOf(list[index])).toBe("Kumonosu")
+		end
 		local michi: { MichiShoheki.Shikaku } = {}
 		for _, shikaku in hani.shikaku do
 			if shikaku.kind == "Michi" or shikaku.kind == "Ashiba" or shikaku.kind == "Tsuro" then
@@ -2344,5 +2351,124 @@ test(
 		-- 拠点ごとに、平たい網 3・角の巣・面の巣 8・渡し糸・垂れ糸（予算 30 の残り）
 		local hitotsu = { SuHira = 3, SuKado = 2, SuMen = 8, Watashi = 4, Tare = 12 }
 		expect(uchiwake).toEqual({ OkuHigashi = hitotsu, OkuNaka = hitotsu, OkuNishi = hitotsu })
+	end
+)
+
+-- 棒の部品（Iga2ShinShiro.dogu の bo）の両端
+local function boHashiOf(buhin: Iga3Shiro.Buhin): ({ number }, { number })
+	local yaw, roll = math.rad(buhin.yaw), math.rad(buhin.roll or 0)
+	local dx, dy, dz = math.cos(roll) * math.cos(yaw), math.sin(roll), -math.cos(roll) * math.sin(yaw)
+	local h = buhin.sx / 2
+	return { buhin.x - dx * h, buhin.y - dy * h, buhin.z - dz * h }, {
+		buhin.x + dx * h,
+		buhin.y + dy * h,
+		buhin.z + dz * h,
+	}
+end
+
+test(
+	"戦場に刺さった矢・刀・槍（#374）: 共通の散らし方で、予算 300 の内。城の外の道と門の前に厚く、三の丸・奥曲輪の道に中くらい、二の丸・本丸は門の前だけ。塊は Model 1 つ（LevelOfDetail）。地面の物は通れる範囲の中で道の中心線・拠点・門の口から離れ、ほかの部品と重ならない。壁の矢は根が門の櫓の中、先が外",
+	function()
+		local hyo = Iga3Shiro.SASARI
+		expect(hyo).toEqual({ yosan = 300, michi = { 32, 44, 0, 0 }, monMae = { 4, 3, 2 }, kabe = { 3, 2, 2 } })
+		local sasari: { Iga3Shiro.Buhin } = {}
+		local hoka: { Iga3Shiro.Buhin } = {}
+		local yagura: { Iga3Shiro.Buhin } = {}
+		local hori: { Iga3Shiro.Buhin } = {}
+		for _, buhin in list do
+			local shu = shuruiOf(buhin)
+			if shu == "Sasari" then
+				table.insert(sasari, buhin)
+			elseif not hiratai(buhin) then
+				table.insert(hoka, buhin)
+			end
+			if shu == "Yaguramon" then
+				table.insert(yagura, buhin)
+			elseif shu == "Hori" then
+				table.insert(hori, buhin)
+			end
+		end
+		expect(#sasari <= hyo.yosan).toBe(true)
+		expect(#sasari).toBe(292)
+		-- 罠の地域にかかる拠点の飾り（#373）の後ろに続く
+		expect(shuruiOf(list[#list - #sasari]) ~= "Sasari").toBe(true)
+		-- 場所ごとの内訳（深さ: 城の外 0・三の丸と奥曲輪 1・二の丸 2）。二の丸と本丸の道（Michi2・Michi3）には無い。門の前は、
+		-- 大手門の前が衝車の通り道、二の丸門の前が奥曲輪の中の櫓台の範囲で、置ける所だけ
+		local uchiwake = Iga3Shiro.sasariUchiwakeOf(kosei)
+		expect(uchiwake).toEqual({
+			Kabe0 = { katamari = 9, buhin = 36 },
+			Kabe1 = { katamari = 2, buhin = 8 },
+			Kabe2 = { katamari = 2, buhin = 8 },
+			MonMae0 = { katamari = 7, buhin = 33 },
+			MonMae2 = { katamari = 1, buhin = 6 },
+			Michi0 = { katamari = 28, buhin = 135 },
+			Michi1 = { katamari = 14, buhin = 66 },
+		})
+		local katamari = 0
+		for _, item in uchiwake do
+			katamari += item.katamari
+		end
+		expect(#groupNames("Sasari")).toBe(katamari)
+		local function naka(hako: Iga3Shiro.Buhin, p: { number }): boolean
+			local x0, x1, z0, z1 = Iga3Shiro.hakoOf(hako)
+			return p[1] > x0 and p[1] < x1 and p[3] > z0 and p[3] < z1 and p[2] > shita(hako) and p[2] < ue(hako)
+		end
+		local kabeYa = 0
+		for _, buhin in sasari do
+			local key = `{buhin.group}/{buhin.name}`
+			-- 見た目だけ: 光らず、遠くから見せず、印・紋・模様を持たない。塊ごとに遠くでは粗い形
+			expect(buhin.lod).toBe(true)
+			expect(buhin.akari == nil and buhin.honoo == nil and buhin.tooku == nil).toBe(true)
+			expect(buhin.kyotenIro == nil and buhin.mon == nil and buhin.hari == nil and buhin.materialVariant == nil).toBe(
+				true
+			)
+			if hajimari(buhin.name, "KabeYa") then
+				kabeYa += 1
+				expect(shita(buhin) >= Iga3Shiro.KABE_TAKASA).toBe(true)
+				local a, b = boHashiOf(buhin)
+				local aNaka, bNaka = false, false
+				for _, hako in yagura do
+					aNaka = aNaka or naka(hako, a)
+					bNaka = bNaka or naka(hako, b)
+				end
+				if aNaka == bNaka then
+					error(`{key} の根と先が、どちらも門の櫓の{if aNaka then "中" else "外"}`)
+				end
+				continue
+			end
+			expect(hiratai(buhin)).toBe(false)
+			if michiKyori(buhin) < Sasarimono.OKI.NAKA then
+				error(`{key} が道の中心線に近い（{michiKyori(buhin)}）`)
+			end
+			for _, ten in hakoTen(buhin) do
+				if not MichiShoheki.contains(hani, ten[1], ten[2], 0) then
+					error(`{key} が通れる範囲の外（{ten[1]}, {ten[2]}）`)
+				end
+			end
+			for id, item in mejirushi.kyoten do
+				local aki = Sasarimono.OKI.KYOTEN_AKI
+				local hx, hz = item.sizeX / 2 + aki, item.sizeZ / 2 + aki
+				if kasanaru(buhin, item.x - hx, item.x + hx, item.z - hz, item.z + hz) then
+					error(`{key} が拠点 {id} の範囲に近い`)
+				end
+			end
+			for _, mon in mejirushi.mon :: { Haichi.MonIchi } do
+				local han = mon.haba / 2 + Sasarimono.OKI.MON_YOKO
+				expect(kasanaru(buhin, mon.x - han, mon.x + han, mon.z - 16, mon.z + 16)).toBe(false)
+			end
+			for _, mizu in hori do
+				local x0, x1, z0, z1 = Iga3Shiro.hakoOf(mizu)
+				expect(kasanaru(buhin, x0, x1, z0, z1)).toBe(false)
+			end
+			local x0, x1, z0, z1 = Iga3Shiro.hakoOf(buhin)
+			for _, aite in hoka do
+				if kasanaru(aite, x0, x1, z0, z1) and shita(aite) < ue(buhin) and ue(aite) > shita(buhin) then
+					error(`{key} が {aite.group}/{aite.name} と重なる`)
+				end
+			end
+			-- 刺さった物は低い（槍の穂先まで 7.4）
+			expect(ue(buhin) <= 7.5).toBe(true)
+		end
+		expect(kabeYa).toBe(52)
 	end
 )

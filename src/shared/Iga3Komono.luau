@@ -27,6 +27,7 @@ local Config = require("./Config")
 local Iga2ShinShiro = require("./Iga2ShinShiro")
 local MichiShoheki = require("./MichiShoheki")
 local Mon = require("./Mon")
+local Sasarimono = require("./Sasarimono")
 
 local D = Iga2ShinShiro.dogu
 local IRO = D.IRO
@@ -389,18 +390,14 @@ DOGU.Sakamogi = {
 		end
 	end,
 }
--- 地面に刺さった矢
+-- 地面に刺さった矢（共通の道具 Sasarimono.ya。#374）
 DOGU.Ya = {
 	haba = 2.6,
 	oku = 2.6,
 	takasa = 2.6,
 	shu = "Ya",
 	tsukuru = function(w: Waku)
-		for _, ya in { { -0.8, -0.5, 0.25, 0.5 }, { 0.2, 0.6, -0.3, 0.45 }, { 0.8, -0.3, 0.2, 0.6 } } do
-			local u, v, du, dv = ya[1], ya[2], ya[3], ya[4]
-			bo(w, "YaE", u, 0, v, u + du, 2.2, v + dv, 0.12, YA_E, "Wood")
-			bo(w, "YaHane", u + du * 0.8, 1.76, v + dv * 0.8, u + du, 2.2, v + dv, 0.3, HANE, "Fabric")
-		end
+		Sasarimono.ya(w, { { -0.8, -0.5, 0.25, 0.5 }, { 0.2, 0.6, -0.3, 0.45 }, { 0.8, -0.3, 0.2, 0.6 } }, true, 0, 2.2)
 	end,
 }
 -- 岩
