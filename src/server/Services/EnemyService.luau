@@ -219,6 +219,13 @@
 --   ID は今までどおり（攻撃と被弾の反応は 0）。待機と移動は両方の体で同じ
 -- - 体が壊されていないか（isIntact）は、骨の体では char1 も見る（char1 が消えた体を使い回さない）
 --
+-- 獣の体の下忍（#383 #384。狐火・管狐。部隊の兵の体の型紙が Attribute の Kemono を持つ。決まりは ReplicatedStorage.Shared.Kemono）
+-- - アニメーションを流さない（トラックを読み込まない）。攻撃は噛みつきか飛びかかり（Config.luau の Kemono 節の Kogeki の重み）を、
+--   反応は怯みか倒れる動きを、動きの名前・始めた時刻・決めの姿までの秒（攻撃は KiruMa）として体の Attribute に書き（Kemono.kaku）、
+--   全員の画面の KemonoController が骨に書く。待機と走りは KemonoController が体の速さで選ぶ。体をプールへ返すときは消す
+-- - 反応（Hanno）の寝姿は立った高さのまま回さない（Kemono.neOf。倒れたときに体を持ち上げる骨の体の倒し方も使わない）
+-- - 当たり・斬る瞬間・半径・ダメージは人の体と同じ
+--
 -- 下忍の武器（#142。モデルは Buki.GENIN、持たせるのは Appearance.attachGeninBuki）
 -- - 素手で斬って見えないよう、両軍・どのクラン・どちらの体の下忍にも同じ忍者刀を持たせる。上忍には持たせない
 -- - 武器を持たない体（Config.luau の Appearance 節の BukiNashiKarada。狐火・管狐。#383 #384）のひな形には付けない
@@ -256,6 +263,7 @@ local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local HonjinBunri = require(ReplicatedStorage.Shared.HonjinBunri)
 local Karada = require(ReplicatedStorage.Shared.Karada)
 local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
+local Kemono = require(ReplicatedStorage.Shared.Kemono)
 local KogekiToken = require(ReplicatedStorage.Shared.KogekiToken)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local KotaiPool = require(ReplicatedStorage.Shared.KotaiPool)
@@ -493,6 +501,9 @@ type Rig = {
 	root: BasePart,
 	-- 骨の体なら、骨を持つ部品（char1。#142）。R15 の体は nil
 	part: BasePart?,
+	-- 獣の体（#383 #384）か。アニメーションを流さず、動きの名前と時刻を体の Attribute に書く（Kemono.luau）
+	kemono: boolean,
+	model: Model,
 	-- 出した回数（窓口の確認用。2 以上なら使い回した体）
 	uses: number,
 	-- 下忍のモーションを流している様子。体を壊すまで、出し入れをまたいで使い回す
@@ -1084,6 +1095,10 @@ end
 -- トラックを読み込む。読み込んだものは体ごと・項目ごとに使い回し（プールをまたいでも残す）、ID が変わっていたら前のトラックを
 -- 捨てて読み込み直す。ID が 0 か、読み込めなければ nil
 local function trackFor(rig: Rig, item: string): AnimationTrack?
+	-- 獣の体はアニメーションを流さない（#383 #384）
+	if rig.kemono then
+		return nil
+	end
 	local content = Motions.geninContentOf(item, bodyOf(rig))
 	local tracks = rig.motion.tracks
 	local loaded = tracks[item]
@@ -1209,6 +1224,11 @@ local function playAttack(enemy: Enemy): boolean
 	if enemy.kind ~= "Genin" or not rig then
 		return false
 	end
+	-- 獣の体（#383 #384）は、噛みつきか飛びかかりを、決めの姿が斬る瞬間に来るよう全員の画面で流す
+	if rig.kemono then
+		Kemono.kaku(enemy.model, Kemono.kogekiMeiOf(math.random()), workspace:GetServerTimeNow(), enemy.def.KiruMa)
+		return true
+	end
 	-- 止まって攻撃する体は、止まってからの IdleDelay 秒を待たずに待機にする（走る足のまま攻撃しないように）
 	if rig.motion.locomotion == "Run" and horizontalSpeedOf(rig.root) <= Config.GeninMotion.MoveThreshold then
 		setLocomotion(rig, "Idle")
@@ -1234,6 +1254,12 @@ end
 -- 前の反応のモーションから重ねて移る秒数は Motions.geninReactionFadeOf（吹き飛び・打ち上げからダウンへは LandFade）
 local function playReaction(rig: Rig, item: string?)
 	local motion = rig.motion
+	-- 獣の体（#383 #384）は、怯みか倒れる動きを全員の画面で流す（起き上がりと反応の終わりは戻す）
+	if rig.kemono then
+		motion.reactionItem = item
+		Kemono.hannoWo(rig.model, item, workspace:GetServerTimeNow())
+		return
+	end
 	local fade = Motions.geninReactionFadeOf(
 		motion.reactionItem,
 		item,
@@ -1320,6 +1346,9 @@ end
 -- 体のモーションをすべてすぐに止める（体をプールへ返すとき）。使い回した体は、何も流れていない状態から出る
 local function stopMotions(rig: Rig)
 	local motion = rig.motion
+	if rig.kemono then
+		Kemono.kesu(rig.model)
+	end
 	motion.locomotion = nil
 	motion.locomotionTrack = nil
 	motion.stillSince = nil
@@ -2569,7 +2598,16 @@ local function createBody(template: Template): Model
 	}
 	-- 骨の体は、骨を持つ部品（char1）も覚える（壊されていないかを見る。#142）
 	local part = if template.karada then model:FindFirstChild(Karada.PART) :: BasePart? else nil
-	rigs[model] = { template = template, humanoid = humanoid, root = root, part = part, uses = 0, motion = motion }
+	rigs[model] = {
+		template = template,
+		humanoid = humanoid,
+		root = root,
+		part = part,
+		kemono = model:GetAttribute(Karada.KEMONO_ATTRIBUTE) ~= nil,
+		model = model,
+		uses = 0,
+		motion = motion,
+	}
 	-- 体を壊したら、読み込んだトラックを手放す
 	model.Destroying:Once(function()
 		table.clear(motion.tracks)
@@ -2653,7 +2691,7 @@ local function spawnEnemy(
 		stopMotions(rig)
 	end
 	model.Parent = enemiesFolder
-	if rig.part then
+	if rig.part and not rig.kemono then
 		yomikomuTaore(rig)
 	end
 	-- 出ている間の読み込みの扱いは、新しく作った体と同じに戻す（Persistent はプールの間だけ）
@@ -2675,9 +2713,12 @@ local function spawnEnemy(
 	rig.uses += 1
 
 	local reaction = Config.EnemyReaction
+	-- 獣の体（#383 #384）は倒れても立った高さのまま回さず、倒れる姿は動き（Taoreru）で見せる
+	local neTakasa, neKatamuki = Kemono.neOf(humanoid.HipHeight, root.Size.Y)
 	local body = Hanno.newBody(model, humanoid, root, {
-		lieHeight = LIE_HEIGHT * def.Scale,
-		taore = rig.part ~= nil,
+		lieHeight = if rig.kemono then neTakasa else LIE_HEIGHT * def.Scale,
+		liePitch = if rig.kemono then neKatamuki else nil,
+		taore = rig.part ~= nil and not rig.kemono,
 		scale = if kind == "Jonin" then reaction.JoninScale else 1,
 		futtobi = if kind == "Jonin" then "Jonin" else "Genin",
 		-- 上忍は、上忍と首領の個体と同じのけぞりの窓（通常の上忍）でのけぞるか踏ん張るかを決める（#99 の PM判断 2026-10-30）

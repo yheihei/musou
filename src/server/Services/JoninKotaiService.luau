@@ -1031,9 +1031,22 @@ JoninKotaiService.kataKazoe = require(ReplicatedStorage.Shared.KataKazoe).new(os
 
 -- 型 kataId を出し始めた個体 model に、人物ごとの動き（#194。Ugoki.luau）があれば動きの名前と始めた時刻を書き（全員の画面の
 -- UgokiController が骨に書く）、出し始めた型として数える。判定のある型（startRun）も見た目だけの型（startFuri）もここを通る。
--- 動きの無い型（上忍の共通の型など）は何も書かず、書かなかった型として数える（個体の UgokiMei は前の値のまま残る）
-function JoninKotaiService.ugokiWo(model: Model, characterId: string, kataId: string)
+-- 動きの無い型（上忍の共通の型など）は何も書かず、書かなかった型として数える（個体の UgokiMei は前の値のまま残る）。
+-- 獣の体（#383 #384。狐火頭）は、型の印で選んだ噛みつき・飛びかかり・尻尾振り（Kemono.kataMeiOf）を、決めの姿が判定の時刻
+-- （utsu。型を出し始めてからの秒）に来るよう体に書く（KemonoController が描く）
+function JoninKotaiService.ugokiWo(model: Model, characterId: string, kataId: string, utsu: number?)
 	local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
+	local Kemono = require(ReplicatedStorage.Shared.Kemono)
+	if Kemono.idOf(model) then
+		local entry = Kata.get(kataId)
+		local def = if entry then entry.def else nil
+		Kemono.kaku(
+			model,
+			Kemono.kataMeiOf(kataId, def ~= nil and def.Charge == true, def ~= nil and def.MusouHatsudo == true),
+			workspace:GetServerTimeNow(),
+			utsu
+		)
+	end
 	local kaita = Ugoki.kataWo(model, characterId, kataId, workspace:GetServerTimeNow())
 	require(ReplicatedStorage.Shared.KataKazoe).kazoeru(
 		JoninKotaiService.kataKazoe,
@@ -1363,8 +1376,10 @@ local function cancelRun(kotai: Kotai, now: number)
 	kotai.model:SetAttribute(KATA_OWARI_ATTRIBUTE, nil)
 	-- 分身（#293）も消す。このファイルはローカル変数の数が上限に近いので、require をその場に書く
 	kotai.model:SetAttribute(require(ReplicatedStorage.Shared.Bunshin).MADE, nil)
-	-- 人物ごとの動き（#194。Ugoki.luau）も止める。このファイルはローカル変数の数が上限に近いので、require をその場に書く
+	-- 人物ごとの動き（#194。Ugoki.luau）も止める。このファイルはローカル変数の数が上限に近いので、require をその場に書く。
+	-- 獣の体（#383 #384）の型の動きも止める（後から書いた被弾の反応の動きは残す）
 	require(ReplicatedStorage.Shared.Ugoki).kesu(kotai.model)
+	require(ReplicatedStorage.Shared.Kemono).kogekiWoKesu(kotai.model)
 	-- 打つ前にやめたら判定の時刻も消す（打たない時刻に顔が前を向かない）。打った後は顔の戻りのために残す
 	local hantei = kotai.model:GetAttribute(KATA_HANTEI_ATTRIBUTE)
 	if type(hantei) == "number" and workspace:GetServerTimeNow() < hantei then
@@ -1781,7 +1796,7 @@ function onHoneHanno(kotai: Kotai, state: Hanno.State?, previous: Hanno.State?)
 	end
 	ShoUke.honeMotion(ido, function(content: string): AnimationTrack
 		return trackOf(kotai, content)
-	end, state, previous)
+	end, state, previous, kotai.model)
 end
 
 -- 型のモーションを個体に再生する。武器種の行動のモーションを流用し（Motions.chooseKata）、その項目の区間を
@@ -1794,6 +1809,10 @@ local function playMotion(
 	duration: number,
 	timeline: ActionState.Timeline
 ): AnimationTrack?
+	-- 獣の体（#383 #384）はアニメーションを流さない（型の動きは ugokiWo が書く）
+	if require(ReplicatedStorage.Shared.Kemono).idOf(kotai.model) then
+		return nil
+	end
 	local body = Appearance.motionBodyOf(kotai.model)
 	local content, source = Motions.chooseKata(MotionPlayer.tests(), kotai.id, kataId, body)
 	if not content then
@@ -1816,6 +1835,10 @@ end
 -- 個体の型のモーションを先に読み込む（#108）。読み込む前のトラックは長さが 0 で、最初の型の始めの約 0.3 秒は動かない。
 -- 読み込みはアセットごとに1回でよいので、サーバーで初めて出会うモーションだけ読み込む
 local function preloadKata(kotai: Kotai, jonin: Jonin.Jonin)
+	-- 獣の体（#383 #384）はアニメーションを流さないので読み込まない
+	if require(ReplicatedStorage.Shared.Kemono).idOf(kotai.model) then
+		return
+	end
 	local body = Appearance.motionBodyOf(kotai.model)
 	-- 試験用の型（#194）を入れている間は、仮の役のそのクリップも読み込む（切の間は今までと同じ一覧）
 	for _, entry in Kata.listOf(jonin.shuryo, nil, kotai.id, kariKata) do
@@ -1915,6 +1938,11 @@ local kamaeYado: Kamae.Yado = {
 -- 走りは、歩く速さと Config.luau の Appearance 節の BoneKotaiIdo の RunSpeed の比の速さで流す。型のモーション（Action）が上に重なる
 local function setIdo(kotai: Kotai, ido: Ido, item: string)
 	if ido.item == item then
+		return
+	end
+	-- 獣の体（#383 #384）は待機と走りを KemonoController が体の速さで選んで描くので、アニメーションを流さない
+	if require(ReplicatedStorage.Shared.Kemono).idOf(kotai.model) then
+		ido.item = item
 		return
 	end
 	local params = Config.Appearance.BoneKotaiIdo
@@ -2574,7 +2602,7 @@ local function startRun(
 	run.track = playMotion(kotai, entry.id, duration, timeline)
 	-- 人物ごとの動きのある型（#194。伊賀2 の咲耶・狐白・岩爺の型）は、公開したクリップを流さず（playMotion は何も流さない）、
 	-- 動きの名前と始めた時刻を個体に書いて、全員の画面の UgokiController が骨に書く。秒・予兆・当たりは変えない
-	JoninKotaiService.ugokiWo(kotai.model, kotai.id, entry.id)
+	JoninKotaiService.ugokiWo(kotai.model, kotai.id, entry.id, timeline.Startup)
 	local furiTimes = KogekiYotei.timesOf(timeline)
 	for index, at in furiTimes do
 		task.delay(at, swing, kotai, run, index == #furiTimes)
@@ -2689,7 +2717,7 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 		kusariWo(kotai, entry, jonin.stats.AttackSpeed, true)
 	end
 	run.track = playMotion(kotai, entry.id, duration, timeline)
-	JoninKotaiService.ugokiWo(kotai.model, kotai.id, entry.id)
+	JoninKotaiService.ugokiWo(kotai.model, kotai.id, entry.id, timeline.Startup)
 	local times = KogekiYotei.timesOf(timeline)
 	for _, at in times do
 		task.delay(at, swing, kotai, run)

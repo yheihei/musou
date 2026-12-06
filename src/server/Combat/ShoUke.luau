@@ -9,12 +9,15 @@
 --   （Kotaisen.hannoSuru）、立っていれば押し戻すだけ（#99 の PM判断 2026-10-30「兵の斬りでは将を止めない」）。ほかの当たりは
 --   のけぞりの窓・吹き飛び・打ち上げを Combat/Hanno が決める
 -- - 骨の体の被弾の反応のモーション（honeMotion）: 下忍の骨の体と同じ ID と区間を、型のモーションより上の優先度で流す（#143）
+-- - 獣の体（#383 #384。Attribute の Kemono。狐火頭）は、寝姿を立った高さのまま回さず（Kemono.neOf）、倒れる姿・飛ぶ間の傾きを
+--   体で作らない。被弾の反応は、アニメーションの代わりに怯みか倒れる動きを体の Attribute に書く（Kemono.hannoWo。KemonoController が描く）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Hirumi = require(ReplicatedStorage.Shared.Hirumi)
 local JoninKarada = require(ReplicatedStorage.Shared.JoninKarada)
+local Kemono = require(ReplicatedStorage.Shared.Kemono)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
@@ -54,13 +57,18 @@ end
 -- 将の体の反応の入れ物を作る
 function ShoUke.newBody(model: Model, humanoid: Humanoid, root: BasePart, args: BodyArgs): Hanno.Body
 	local reaction = Config.EnemyReaction
-	-- 型紙ごとの寝姿（体の比率で地面との隙間が違う。#143）
+	-- 型紙ごとの寝姿（体の比率で地面との隙間が違う。#143）。獣の体（#383 #384）は立った高さのまま回さない
+	local kemono = Kemono.idOf(model) ~= nil
 	local neTakasa, neKatamuki = JoninKarada.neOf(args.hone)
+	if kemono then
+		neTakasa, neKatamuki = Kemono.neOf(humanoid.HipHeight, root.Size.Y)
+	end
+	local hone = args.hone ~= nil and not kemono
 	return Hanno.newBody(model, humanoid, root, {
 		scale = reaction.JoninScale,
 		futtobi = if args.shuryo then "Shuryo" else "Jonin",
-		taore = args.hone ~= nil,
-		seni = args.hone ~= nil,
+		taore = hone,
+		seni = hone,
 		lieHeight = neTakasa,
 		liePitch = neKatamuki,
 		-- 地上の通常の当たりでは、のけぞりの窓でのけぞるか踏ん張るかを決める（#99 の PM判断 2026-10-30）
@@ -92,18 +100,24 @@ end
 -- 下忍の骨の体と同じ ID と区間（Motions.geninContentOf・geninSourceOf の Bone）を、下忍と同じ決まりで流す。のけぞりと飛ぶ反応は
 -- 受けるたびに流し直し、ダウンと起き上がりは種類が変わったときだけ流す。区間の終わりの姿で残し、反応が終わったら止める。
 -- 型のモーションより上の優先度にする（のけぞったら型はやめる）。motion は体の持ち主が持つ入れ物、trackOf はその体の
--- アニメーションの ID からトラックを引く関数
+-- アニメーションの ID からトラックを引く関数、model はその体（獣の体なら、トラックの代わりに動きを体の Attribute に書く）
 function ShoUke.honeMotion(
 	motion: HannoMotion,
 	trackOf: (content: string) -> AnimationTrack,
 	state: Hanno.State?,
-	previous: Hanno.State?
+	previous: Hanno.State?,
+	model: Model?
 )
 	local kind = if state then state.kind else nil
 	if not Motions.geninReactionRestarts(if previous then previous.kind else nil, kind) then
 		return
 	end
 	local item = Motions.geninReactionOf(kind, if state then state.reaction else nil, state and state.taore)
+	if model and Kemono.idOf(model) then
+		motion.hannoItem = item
+		Kemono.hannoWo(model, item, workspace:GetServerTimeNow())
+		return
+	end
 	local params = Config.GeninMotion
 	local fade = Motions.geninReactionFadeOf(motion.hannoItem, item, params.ActionFade, params.LandFade)
 	local content = if item then Motions.geninContentOf(item, "Bone") else nil

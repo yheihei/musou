@@ -690,7 +690,7 @@ local function dasu(kiroku: Kiroku, aite: BasePart?, now: number)
 					if kiroku.karada == karada then
 						ShoUke.honeMotion(karada.hanno, function(content: string): AnimationTrack
 							return trackOf(karada, content)
-						end, state, previous)
+						end, state, previous, model)
 					end
 				end
 				else nil,

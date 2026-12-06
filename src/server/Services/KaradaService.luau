@@ -45,6 +45,7 @@ local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Karada = require(ReplicatedStorage.Shared.Karada)
 local KaradaDown = require(ReplicatedStorage.Shared.KaradaDown)
+local Kemono = require(ReplicatedStorage.Shared.Kemono)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 
 local KaradaService = {}
@@ -455,8 +456,50 @@ local function registerDebugCommands()
 	)
 end
 
+-- 窓口の KemonoUgoki。出ている獣の体（workspace の Enemies と JoninKotai の子）に、動き mei を今から流す（off でやめる）。
+-- 判定・ダメージには関わらない見た目の確認用。流した体の数を返す
+local function kemonoUgoki(mei: string): string
+	if mei ~= "off" and not Kemono.HYO.KitsuneBi.clips[mei] then
+		local names: { string } = {}
+		for name in Kemono.HYO.KitsuneBi.clips do
+			table.insert(names, name)
+		end
+		table.sort(names)
+		error(`動きは {table.concat(names, "・")} か off`, 0)
+	end
+	local kazu: { [string]: number } = {}
+	for _, name in { "Enemies", "JoninKotai" } do
+		local folder = workspace:FindFirstChild(name)
+		for _, model in if folder then folder:GetChildren() else {} do
+			local id = Kemono.idOf(model)
+			if not id then
+				continue
+			end
+			if mei == "off" then
+				Kemono.kesu(model)
+			else
+				Kemono.kaku(model, mei, workspace:GetServerTimeNow())
+			end
+			kazu[id] = (kazu[id] or 0) + 1
+		end
+	end
+	return HttpService:JSONEncode(kazu)
+end
+
 function KaradaService.start()
 	registerDebugCommands()
+	DebugCommand.register(
+		"KemonoUgoki",
+		"<動き | off>",
+		"出ている獣の体（狐火・管狐。#383 #384）すべてに、動き（Taiki・Hashiru・Kamitsuki・Totsugeki・Shippo・Hirumu・Taoreru）を"
+			.. "今から 1 回流す（見た目の確認用。判定は変えない）。off でやめる。型紙の ID ごとの体の数を JSON で返す",
+		function(mei)
+			if type(mei) ~= "string" or mei == "" then
+				error("<動き | off> を渡す", 0)
+			end
+			return kemonoUgoki(mei)
+		end
+	)
 	local function onPlayer(player: Player)
 		local function onCharacter(character: Model)
 			keepHeightOnDeath(character)
