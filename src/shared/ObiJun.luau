@@ -40,6 +40,8 @@
 --     間の順は変えていない（最終離脱は待っている目標・物語の行を追い越さず、一時退避は末尾）
 -- - 残して出す今の段の目標の枠（#159）は、帯が空いていて待っている知らせが無いときだけ見せ始め、見せたら秒数まで隠さない
 --   （nokoshiOf）
+-- - 狭い配置で予兆つきの知らせ（罠・敵の秘計。待たせずに出す。#287）が来たら、出ている急がない知らせ（目標の枠も、ほかの
+--   知らせも）は切らずに隠し、予兆つきの知らせが消えた後に残りの秒で戻す（kikenKakusuOf・kakushiOf。#302・#316）
 -- - 戦闘が決着で終わった時（owari）は、待っている知らせのうち敵の将の撃破の知らせだけを残して、ほかを捨てる。残した
 --   撃破の知らせは、決着の演出（勝敗の表示・勝利の会話）が画面を使う前に、届いた順に 1 件ずつ OwariUchitoriByo 秒ずつ
 --   出す（owariToridasu）。戦闘の終わりから OwariMachiMax 秒までに出し切れない分は出さずに捨て、勝敗の表示は、撃破の
@@ -345,6 +347,31 @@ function ObiJun.nokoshiOf(
 		return false
 	end
 	return miseteiru or (hoka == 0 and not serifu and machi == 0)
+end
+
+-- 予兆つきの知らせのために隠している知らせ 1 件（#316）。nokori は戻した時に見せておく秒（消す予約の無い枠は nil）
+export type Kakushi = { nokori: number? }
+
+-- 出ている知らせ 1 件を、予兆つきの知らせのために今隠すか（#316 の PM判断）。semai は帯を並べられない狭い配置（スマホの
+-- 小さい画面。足元の帯を使わない幅 700 未満の配置も）か、kikenAru は当たりまでの予兆がある知らせ（罠・敵の秘計。#287）が
+-- 出ているか（当たりの後も、消えるまで）、kiken はこの知らせ自身が予兆つきか。
+-- 急がない知らせ（予兆つきでない知らせ。種類では分けない。残して出す目標の枠も nokoshiOf の kikenSemai で同じ決まり）は、
+-- 切らずに隠し（#182「出している 1 本は切らない」）、予兆つきの知らせが消えた後に残りの秒で戻す（kakushiOf）。
+-- 予兆つきどうしは今までの決まりのまま（隠さない）。広い配置（PC・タブレット）は今までどおり（隠さない）
+function ObiJun.kikenKakusuOf(semai: boolean, kikenAru: boolean, kiken: boolean): boolean
+	return semai and kikenAru and not kiken
+end
+
+-- 知らせを隠す。kieru は消す予定の時刻（os.clock。消す予約が無ければ nil）、now は隠した時刻。隠している間は秒を減らさない
+-- （戻した時に、隠した時の残りの秒だけ見せる）
+function ObiJun.kakushiOf(kieru: number?, now: number): Kakushi
+	return { nokori = if kieru then math.max(kieru - now, 0) else nil }
+end
+
+-- 隠している間に消す予約を取り直した（出ている札に次の撃破・制圧をまとめた、目標の文の秒数）。戻した時に見せておく秒を
+-- byo に替える（取り直した時から数える秒数。隠している間は減らさない）
+function ObiJun.kakushiNaosu(kakushi: Kakushi, byo: number)
+	kakushi.nokori = byo
 end
 
 -- 記録（知らせの並び List の Attribute の ObiJun）。「machi=待っている数 matta=待たせた数 suteta=上限で捨てた数

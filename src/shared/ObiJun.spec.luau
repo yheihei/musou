@@ -727,3 +727,127 @@ test(
 		expect(ObiJun.nokoshiOf(true, 1, false, 0)).toBe(true)
 	end
 )
+
+-- 並びの札 1 枚（#316 の確かめ用。kieru は消える時刻、kakushi は予兆つきの知らせのために隠している間の記録）
+type Fuda = { na: string, kiken: boolean, kieru: number?, kakushi: ObiJun.Kakushi?, kieta: boolean }
+
+local function fudaOf(na: string, kiken: boolean, kieru: number?): Fuda
+	return { na = na, kiken = kiken, kieru = kieru, kakushi = nil, kieta = false }
+end
+
+-- 並びを時刻 now で決め直す（HikeiNoticeController の naibu.kikenKimeru と同じ手順）。消える時刻を過ぎた札は消し
+-- （隠している札は時刻が進んでも消えない）、予兆つきの札が残っている間は急がない札を隠し、消えたら残りの秒で戻す
+local function kimeru(narabi: { Fuda }, semai: boolean, now: number)
+	for _, fuda in narabi do
+		local kieru = fuda.kieru
+		if not fuda.kakushi and kieru and now >= kieru then
+			fuda.kieta = true
+		end
+	end
+	local kikenAru = false
+	for _, fuda in narabi do
+		kikenAru = kikenAru or (fuda.kiken and not fuda.kieta)
+	end
+	for _, fuda in narabi do
+		if fuda.kieta then
+			continue
+		end
+		local kakusu = ObiJun.kikenKakusuOf(semai, kikenAru, fuda.kiken)
+		local kakushi = fuda.kakushi
+		if kakusu and not kakushi then
+			fuda.kakushi = ObiJun.kakushiOf(fuda.kieru, now)
+			fuda.kieru = nil
+		elseif not kakusu and kakushi then
+			local nokori = kakushi.nokori
+			fuda.kakushi = nil
+			fuda.kieru = if nokori then now + nokori else nil
+		end
+	end
+end
+
+-- 見えている札の名前（並びの順）
+local function mieruOf(narabi: { Fuda }): string
+	local na: { string } = {}
+	for _, fuda in narabi do
+		if not fuda.kieta and not fuda.kakushi then
+			table.insert(na, fuda.na)
+		end
+	end
+	return table.concat(na, ",")
+end
+
+test(
+	"予兆つきの知らせのために隠すのは、狭い配置の急がない知らせだけ（#316）",
+	function()
+		expect(ObiJun.kikenKakusuOf(true, true, false)).toBe(true)
+		-- 予兆つきの知らせが出ていなければ隠さない
+		expect(ObiJun.kikenKakusuOf(true, false, false)).toBe(false)
+		-- 予兆つきどうしは今までの決まりのまま（隠さない）
+		expect(ObiJun.kikenKakusuOf(true, true, true)).toBe(false)
+		-- 広い配置（PC・タブレット）は今までどおり
+		expect(ObiJun.kikenKakusuOf(false, true, false)).toBe(false)
+		-- 残して出す目標の枠（#302）も同じ決まり: 狭い配置では見せている途中でも隠し、広い配置は隠さない
+		expect(ObiJun.nokoshiOf(true, 1, false, 0, ObiJun.kikenKakusuOf(true, true, false))).toBe(false)
+		expect(ObiJun.nokoshiOf(true, 1, false, 0, ObiJun.kikenKakusuOf(false, true, false))).toBe(true)
+	end
+)
+
+test(
+	"狭い配置で、急がない知らせが出ている間に予兆つきが来ると帯は 1 本になり、予兆つきが消えた後に残りの秒で戻る（#316）",
+	function()
+		-- 退避の札（4 秒）が 0 秒に出て、1.5 秒に罠の知らせ（予兆つき。4 秒）が来る
+		local taihi = fudaOf("Taihi", false, 4)
+		local narabi = { taihi }
+		kimeru(narabi, true, 0)
+		expect(mieruOf(narabi)).toBe("Taihi")
+		table.insert(narabi, 1, fudaOf("Wana", true, 5.5))
+		kimeru(narabi, true, 1.5)
+		-- 帯は罠の 1 本。退避の札は切らずに隠し、残りの 2.5 秒を覚える
+		expect(mieruOf(narabi)).toBe("Wana")
+		expect(taihi.kieta).toBe(false)
+		expect((taihi.kakushi :: ObiJun.Kakushi).nokori).toBe(2.5)
+		-- 退避の札の元の消える時刻（4 秒）を過ぎても、隠している間は消えない（当たりの後も、罠の知らせが消えるまで隠す）
+		kimeru(narabi, true, 4.5)
+		expect(mieruOf(narabi)).toBe("Wana")
+		expect(taihi.kieta).toBe(false)
+		-- 罠の知らせが消えたら、退避の札を残りの 2.5 秒で戻す（帯は 1 本のまま）
+		kimeru(narabi, true, 5.5)
+		expect(mieruOf(narabi)).toBe("Taihi")
+		expect(taihi.kieru).toBe(8)
+		kimeru(narabi, true, 7.9)
+		expect(mieruOf(narabi)).toBe("Taihi")
+		kimeru(narabi, true, 8)
+		expect(mieruOf(narabi)).toBe("")
+	end
+)
+
+test(
+	"隠している間に消す予約を取り直したら、戻した時はその秒だけ見せる（まとめた撃破の札。#316）",
+	function()
+		local fuda = fudaOf("Uchitori", false, 4)
+		local narabi = { fudaOf("Wana", true, 5), fuda }
+		kimeru(narabi, true, 1)
+		expect(mieruOf(narabi)).toBe("Wana")
+		-- 隠している間に次の撃破をまとめた（4 秒で数え直す）
+		ObiJun.kakushiNaosu(fuda.kakushi :: ObiJun.Kakushi, 4)
+		kimeru(narabi, true, 5)
+		expect(mieruOf(narabi)).toBe("Uchitori")
+		expect(fuda.kieru).toBe(9)
+		-- 消す予約の無い枠は、戻しても予約を作らない
+		expect(ObiJun.kakushiOf(nil, 3).nokori).toBe(nil)
+	end
+)
+
+test("広い配置と、予兆つきどうしは今までどおり（#316）", function()
+	-- 広い配置（PC・タブレット）: 隠さずに並べる。退避の札は元の時刻で消える
+	local taihi = fudaOf("Taihi", false, 4)
+	local narabi = { fudaOf("Wana", true, 5.5), taihi }
+	kimeru(narabi, false, 1.5)
+	expect(mieruOf(narabi)).toBe("Wana,Taihi")
+	kimeru(narabi, false, 4)
+	expect(mieruOf(narabi)).toBe("Wana")
+	-- 予兆つきどうし: 狭い配置でも隠さない（今までの決まりのまま）
+	local futatsu = { fudaOf("Wana2", true, 6), fudaOf("Wana1", true, 5) }
+	kimeru(futatsu, true, 2)
+	expect(mieruOf(futatsu)).toBe("Wana2,Wana1")
+end)
