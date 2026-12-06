@@ -14,6 +14,7 @@ local Iga3Shiro = require("./Iga3Shiro")
 local Kamon = require("./Kamon")
 local MichiShoheki = require("./MichiShoheki")
 local Mon = require("./Mon")
+local Moyo = require("./Moyo")
 local Okiba = require("./Okiba")
 local OkimonoMitame = require("./OkimonoMitame")
 local ShiroEnjo = require("./ShiroEnjo")
@@ -181,7 +182,7 @@ test(
 	"同じ構成からは同じ部品が組め、数は上限の内。まとまりの中で名前が重ならず、床に埋まらず、区画の中に収まる",
 	function()
 		expect(Iga3Shiro.buhinOf(kosei)).toEqual(list)
-		expect(Iga3Shiro.VERSION).toBe("2026-12-06.2")
+		expect(Iga3Shiro.VERSION).toBe("2026-12-06.3")
 		-- 拠点の陣の飾り 212 を足した（#351。前は 1372）。陣・道・曲輪・本丸の小物 1992 を足した（#347。前は 1584。
 		-- 内訳は Iga3Komono.spec.luau）
 		expect(#list).toBe(3576)
@@ -2167,5 +2168,65 @@ test(
 			end
 		end
 		expect(kazu).toEqual({ ["本陣から北"] = 13, ["本丸から南"] = 2, ["西曲輪から西"] = 5 })
+	end
+)
+
+test(
+	"模様の材質（#349）: 行に付ける MaterialVariant は模様の表（Moyo.luau）にあり、元の材質が行の材質と同じ。付ける行の数は決まった数で、小さな物には付けない。伊賀2 の並びには付けない",
+	function()
+		local kazu: { [string]: number } = {}
+		local nashi = 0
+		for _, buhin in list do
+			local name = buhin.materialVariant
+			if name then
+				local moyo = Moyo.get(name)
+				expect(moyo ~= nil).toBe(true)
+				expect((moyo :: Moyo.Moyo).base).toBe(buhin.material)
+				kazu[name] = (kazu[name] or 0) + 1
+			else
+				nashi += 1
+			end
+		end
+		expect(kazu).toEqual({
+			Ishigaki = 78,
+			IshigakiSlate = 45,
+			Ishidatami = 1,
+			Kawara = 367,
+			Shikkui = 134,
+			Ita = 197,
+			Tsuchi = 26,
+			Jari = 1,
+		})
+		expect(nashi).toBe(3576 - 849)
+		-- 表の行はどれも模様の表にあり、元の材質が行の材質と同じ
+		for _, item in Iga3Shiro.MOYO do
+			local moyo = Moyo.get(item.moyo) :: Moyo.Moyo
+			expect(moyo ~= nil).toBe(true)
+			expect(moyo.base).toBe(item.material)
+		end
+		local yuka = Moyo.get(Iga3Shiro.YUKA_MOYO) :: Moyo.Moyo
+		expect(yuka.base).toBe("Grass")
+		-- 地面（本丸の石畳・二の丸の砂利・三の丸の土）と道
+		local jimen: { [string]: string? } = {}
+		for _, buhin in list do
+			if buhin.group == "Jimen" then
+				jimen[buhin.name] = buhin.materialVariant
+			end
+		end
+		expect(jimen).toEqual({ Honmaru = "Ishidatami", Ninomaru = "Jari", Sannomaru = "Tsuchi" })
+		-- 灯籠・鬼瓦・軒の反りの板（いちばん長い辺が 8 より短い石と瓦）には付けない
+		for _, buhin in list do
+			local nagasa = math.max(buhin.sx, buhin.sy, buhin.sz)
+			if (buhin.material == "Slate" or buhin.material == "Cobblestone") and nagasa < 8 then
+				expect(buhin.materialVariant).toBe(nil)
+			end
+		end
+		-- 伊賀2 の城の並びは模様の欄を持たない（今までどおり）
+		local iga2 = Haichi.get("Iga2Shin") :: Haichi.Haichi
+		local iga2Kosei = Iga2ShinShiro.koseiOf(iga2)
+		expect(iga2Kosei ~= nil).toBe(true)
+		for _, buhin in Iga2ShinShiro.buhinOf(iga2Kosei :: any) do
+			expect(buhin.materialVariant).toBe(nil)
+		end
 	end
 )

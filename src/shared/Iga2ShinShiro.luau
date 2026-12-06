@@ -165,6 +165,8 @@ export type Buhin = {
 	yaw: number,
 	color: { number },
 	material: string,
+	-- 模様の材質（MaterialVariant）の名前（#349。表は Moyo.luau。省くと素の材質のまま。今は伊賀3 の表だけが付ける）
+	materialVariant: string?,
 	-- 形（省くと Block）。Wedge はローカルの +Z の側が高い端、Cylinder の軸はローカルの X
 	shape: string?,
 	pitch: number?,

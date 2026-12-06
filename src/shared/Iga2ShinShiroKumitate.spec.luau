@@ -447,3 +447,24 @@ test(
 		end
 	end
 )
+
+test(
+	"模様の材質（#349）: materialVariant を持つ部品だけ、Part の MaterialVariant にその名前が入る（材質は行のまま）",
+	function()
+		local moyoList: { Iga2ShinShiro.Buhin } = {
+			buhin("Kabe1", "Shikkui", { materialVariant = "Shikkui" }),
+			buhin("Kabe1", "Ishigaki", { material = "Cobblestone", materialVariant = "Ishigaki" }),
+			buhin("Kabe1", "Hashira", { material = "Wood" }),
+		}
+		local folder, naiyo = Iga2ShinShiroKumitate.kumu(api, Iga2ShinShiro, moyoList, 0, 0, 0)
+		expect(naiyo.buhin).toBe(3)
+		local kabe = folder:FindFirstChild("Kabe1") :: any
+		local shikkui = kabe:FindFirstChild("Shikkui")
+		expect(shikkui.MaterialVariant).toBe("Shikkui")
+		expect(shikkui.Material).toBe(roblox.Enum.Material.Plaster)
+		local ishigaki = kabe:FindFirstChild("Ishigaki")
+		expect(ishigaki.MaterialVariant).toBe("Ishigaki")
+		expect(ishigaki.Material).toBe(roblox.Enum.Material.Cobblestone)
+		expect(kabe:FindFirstChild("Hashira").MaterialVariant).toBe("")
+	end
+)

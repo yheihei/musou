@@ -66,6 +66,10 @@
 -- - 拠点の柵の内と道の端の道具（床几・置き盾・竹束・俵・荷車・槍立て・井戸・逆茂木など）、通れる範囲の外の屋敷・長屋・蔵・
 --   物見櫓・西の竹林の竹・東の沢の岩場と滝、曲輪の口の木戸、沢の流れ、櫓門の鯱と狭間
 --
+-- 模様の材質（#349。下の MOYO）。並べ終えた行に、材質と色と大きさで引いた MaterialVariant の名前（部品の欄
+-- materialVariant）を付ける。行の順・位置・材質・色は変えない。MaterialVariant は MaterialService に、道具
+-- tools/place/moyo.luau が置く（表は Moyo.luau。無ければ素の材質のまま見える）
+--
 -- 並びが読む物（#283）。拠点・つながり・門のほかに、サーバーが出撃のたびに置く物の場所も読む: 兵器と櫓（Heiki.luau）・
 -- 罠の置物（Wana.luau）・ずれて出る将（配置の deruZure。3 つとも Okiba.luau の一覧）・出撃地点・大火計地域。これらを
 -- 動かすと、堀の切れ目・道沿いの明かり・松の場所と部品の数が変わる。サーバーは置いてある城の版を照らさないので、動かしたら
@@ -84,7 +88,7 @@ local IRO = D.IRO
 
 local Iga3Shiro = {}
 
-Iga3Shiro.VERSION = "2026-12-06.2"
+Iga3Shiro.VERSION = "2026-12-06.3"
 Iga3Shiro.STAGE = "Iga3"
 Iga3Shiro.FOLDER = "Shiro"
 Iga3Shiro.MARK = "Iga3Shiro"
@@ -98,8 +102,31 @@ Iga3Shiro.MARK = "Iga3Shiro"
 -- 版 2026-12-06.1 は、拠点 14 の陣の飾り（陣幕・幟・小さな旗・陣太鼓。#351）212 を並びの後ろへ足した分（前の 1372 の
 -- 行の順と値は同じ）。
 -- 版 2026-12-06.2 は、陣・道・曲輪・本丸の小物（#347。Iga3Komono.luau）を並びの後ろへ足した分（前の 1584 の行の順と値は
--- 同じ）。上限は #347 の本文の 4000
+-- 同じ）。上限は #347 の本文の 4000。
+-- 版 2026-12-06.3 は、行に模様の材質（#349。下の MOYO）を付けた分（行の順・数・位置・材質・色は同じ）
 Iga3Shiro.BUHIN_MAX = 4000
+-- 模様の材質（#349。表は Moyo.luau）。並べ終えた行を上から順に照らし、初めに合った行の MaterialVariant の名前を付ける。
+-- material は行の材質、color は行の色（省くとその材質のどの色にも合う）、saitei は行のいちばん長い辺の下限（省くと 0。
+-- 灯籠・道具・鬼瓦のような小さな物に、大きな模様の一部だけが載って汚く見えるのを避ける）。どれにも合わない行は素の材質のまま
+Iga3Shiro.MOYO = {
+	-- 石垣（門の壁・外周の壁・郭の壁の根の石垣、隅櫓と天守の台、堀の岸、建物の礎石と櫓門の石台）
+	{ material = "Cobblestone", color = IRO.ISHI_KOI, saitei = 8, moyo = "Ishigaki" },
+	{ material = "Slate", color = IRO.ISHI, saitei = 8, moyo = "IshigakiSlate" },
+	-- 本丸の石畳
+	{ material = "Cobblestone", color = IRO.ISHIDATAMI, moyo = "Ishidatami" },
+	-- 瓦（屋根・軒・棟・海鼠壁。鬼瓦・軒の反りの小さな板・井戸の屋根には付けない）
+	{ material = "Slate", color = IRO.KAWARA, saitei = 8, moyo = "Kawara" },
+	-- 漆喰の壁
+	{ material = "Plaster", moyo = "Shikkui" },
+	-- 木の板（櫓門の扉・物見櫓・長屋・屋敷・道具の板。色はどれも行の色のまま）
+	{ material = "WoodPlanks", moyo = "Ita" },
+	-- 三の丸の土と道
+	{ material = "Ground", moyo = "Tsuchi" },
+	-- 二の丸の砂利
+	{ material = "Pebble", moyo = "Jari" },
+} :: { { material: string, color: { number }?, saitei: number?, moyo: string } }
+-- 区画の床（草。並びの外で、置く道具 tools/place/iga3_kukaku.luau が作る）に付ける模様の材質の名前
+Iga3Shiro.YUKA_MOYO = "Kusa"
 -- 明かり（PointLight）と炎の数の上限は、伊賀2 の表と同じ値（#283）。割り当ては下の HONOO_WARIATE・AKARI_WARIATE
 Iga3Shiro.AKARI_MAX = Iga2ShinShiro.AKARI_MAX
 Iga3Shiro.HONOO_MAX = Iga2ShinShiro.HONOO_MAX
@@ -1051,7 +1078,26 @@ end
 -- 部品の並びを組む（Roblox に依存しない。同じ構成からは同じ並びを返す。乱数は決め打ち）
 function Iga3Shiro.buhinOf(kosei: Kosei): { Buhin }
 	local list = kumu(kosei)
+	for _, buhin in list do
+		buhin.materialVariant = Iga3Shiro.moyoOf(buhin)
+	end
 	return list
+end
+
+-- 行 buhin に付ける模様の材質の名前（MOYO で引く。合わなければ nil）
+function Iga3Shiro.moyoOf(buhin: Buhin): string?
+	local nagasa = math.max(buhin.sx, buhin.sy, buhin.sz)
+	for _, item in Iga3Shiro.MOYO do
+		local color = item.color
+		if
+			item.material == buhin.material
+			and (not color or (color[1] == buhin.color[1] and color[2] == buhin.color[2] and color[3] == buhin.color[3]))
+			and nagasa >= (item.saitei or 0)
+		then
+			return item.moyo
+		end
+	end
+	return nil
 end
 
 -- 小物（#347）の内訳（場所 → 種類 → 数。場所は拠点 ID・Michi（道の端）・Soto（通れる範囲の外））

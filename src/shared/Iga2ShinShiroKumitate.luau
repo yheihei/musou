@@ -18,6 +18,8 @@
 --   （段で燃え広がる城の炎の描き手と同じ関数。#348。ここは色と量を渡さないので、今までと同じ炎）
 -- - kyotenIro（拠点 ID）を持つ部品には、タグ KyotenIro と Attribute の Kyoten を付ける（#351。伊賀1 の景色の道具の拠点の布と
 --   同じ印。出撃している間、KyotenService が拠点の今の所属の軍の色に塗る）
+-- - materialVariant を持つ部品は、Part の MaterialVariant にその名前を入れる（#349。MaterialVariant は MaterialService に
+--   道具 tools/place/moyo.luau が置く。無ければ素の材質のまま見える）
 -- - mon を持つ部品には、紋の面（Decal。名前は Kamon.MEN、Color3 は Kamon.IRO。伊賀1 の景色の道具の紋の板と同じ作り）を、
 --   面ごとに 1 つ付ける（#351）。mon.kamon（クラン）があれば、紋の表（Kamon.luau）の画像を貼る（替えない紋。画像の ID が
 --   空なら空の面）。無ければ空の面で組み、KyotenService が色と同じ見回りで、今の所属の軍の紋を貼る
@@ -101,6 +103,9 @@ function Iga2ShinShiroKumitate.kumu(
 			* api.CFrame.Angles(math.rad(buhin.pitch or 0), 0, math.rad(buhin.roll or 0))
 		part.Color = rgb(api, buhin.color)
 		part.Material = (api.Enum.Material :: any)[buhin.material]
+		if buhin.materialVariant then
+			part.MaterialVariant = buhin.materialVariant
+		end
 		part.Transparency = transparency
 		part.TopSurface = api.Enum.SurfaceType.Smooth
 		part.BottomSurface = api.Enum.SurfaceType.Smooth
