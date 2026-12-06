@@ -4,6 +4,7 @@
 -- 曲は同じモジュールの登録表、音量とフェードの長さは Config.luau の Bgm 節にある。
 --
 -- - 場面ごとにループする Sound を1つずつ作り、SoundService の Bgm フォルダに置く
+-- - 戦闘の場面だけはステージごとの曲（Bgm.battleOf。Sound の名前は Battle_<ステージ>）も作り、戦闘に入る前に PartyState の stage の曲へ替える
 -- - 起動時に別スレッドで全部の曲を読み込み、読み込めなかった曲ごとに警告を出す
 -- - 場面が変わったら、前の曲を音量 0 まで下げて止め、次の曲を音量 0 から上げる。両方を同時に進める
 -- - 切り替えの途中でまた変わったら、それぞれの曲を今の音量から下げるか上げる
@@ -50,6 +51,8 @@ local current: Bgm.SceneOrSilence? = nil
 local currentRate = 1
 -- 最後に届いた StageResult の勝敗。届いていないか忘れた後は nil
 local victory: boolean? = nil
+-- 戦闘の曲の Sound。アセット ID ごと（登録表の Battle と、ステージごとの曲）
+local battleSounds: { [number]: Sound } = {}
 
 -- track の音量を FadeTime 秒かけて volume にする。0 まで下げきったら止める
 local function fade(track: Track, volume: number)
@@ -104,8 +107,28 @@ local function switchTo(scene: Bgm.SceneOrSilence, rate: number)
 	end
 end
 
+-- 戦闘の場面の曲を、stage のもの（Bgm.battleOf）に替える。戦闘の曲を流している間（出撃中・決着の演出）は替えない。
+-- 曲ごとの Sound は起動時に作って読み込んでおき、戦闘の場面の track の sound を差し替える
+local function setBattleSound(stage: string?)
+	local track = tracks.Battle
+	local sound = battleSounds[Bgm.battleOf(stage).id]
+	if not track or not sound or track.sound == sound or current == "Battle" or current == "Ketchaku" then
+		return
+	end
+	local previous = track.tween
+	if previous then
+		previous:Cancel()
+		track.tween = nil
+	end
+	track.sound:Stop()
+	track.sound.Volume = 0
+	track.target = 0
+	track.sound = sound
+end
+
 local function refresh()
 	local state = PartyClient.get()
+	setBattleSound(if state then state.stage else nil)
 	local me = PartyClient.me()
 	-- PartyState が届く前とパーティーにいないときも、待機中の人と同じくロビーの曲にする
 	local waiting = me == nil or me.waiting
@@ -126,9 +149,12 @@ local function preload()
 	local sounds = {}
 	for _, scene in Bgm.scenes do
 		local track = tracks[scene]
-		if track then
+		if track and scene ~= "Battle" then
 			table.insert(sounds, track.sound)
 		end
+	end
+	for _, sound in battleSounds do
+		table.insert(sounds, sound)
 	end
 	ContentProvider:PreloadAsync(sounds)
 	for _, sound in sounds do
@@ -151,6 +177,21 @@ function BgmController.start()
 			sound.Volume = 0
 			sound.Parent = folder
 			tracks[scene] = { sound = sound, target = 0, tween = nil }
+			if scene == "Battle" then
+				battleSounds[definition.id] = sound
+			end
+		end
+	end
+	-- ステージごとの戦闘の曲（Bgm.battleByStage）
+	for stage, definition in Bgm.battleByStage do
+		if not battleSounds[definition.id] then
+			local sound = Instance.new("Sound")
+			sound.Name = `Battle_{stage}`
+			sound.SoundId = `rbxassetid://{definition.id}`
+			sound.Looped = true
+			sound.Volume = 0
+			sound.Parent = folder
+			battleSounds[definition.id] = sound
 		end
 	end
 	folder.Parent = SoundService

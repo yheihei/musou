@@ -4,10 +4,11 @@
 -- Roblox の API は使わない。
 --
 -- - M1 は仮の曲。M2 で開発者が選び直す（#138）。差し替えはこの表の ID を直すだけで済む
--- - 曲は、Roblox が APM Music と契約して Creator Store で配布しているものだけを使う
+-- - 曲は、Roblox が APM Music と契約して Creator Store で配布しているものか、本人が購入した素材を使う
 -- - 曲は Creator Store の題名・アルバム・説明・タグから選んだ。まだ誰も聞いていない
 -- - 名前・アーティスト・アルバム・長さは、Creator Store の素材の詳細のまま書く
 -- - 流す場面は sceneFor が、PartyState のフェーズと本人が待機中かと StageResult の勝敗から決める
+-- - 戦闘の曲だけはステージごとに替えられる（battleOf。伊賀1〜3 は購入した素材の曲）
 
 local RemoteSchema = require("./RemoteSchema")
 
@@ -67,6 +68,44 @@ local definitions: { [string]: Definition } = {
 }
 
 Bgm.definitions = definitions
+
+-- ステージごとの戦闘の曲。無いステージは登録表の Battle を流す。
+-- 本人が購入した素材集の曲を、終わりの締めを除いて小節の頭でつながるように切り出し、mp3 にして上げた（2026-12-06）
+local KOUNYU = "福袋 EMOTION（本人が購入した BGM 素材集）"
+local KOUNYU_LICENSE = "本人が購入した素材。ループ用に切り出して使う"
+
+local function kounyu(id: number, name: string, duration: number): Definition
+	return {
+		id = id,
+		name = name,
+		artist = "福袋 EMOTION",
+		album = "福袋 EMOTION",
+		duration = duration,
+		source = KOUNYU,
+		license = KOUNYU_LICENSE,
+	}
+end
+
+local battleByStage: { [string]: Definition } = {
+	Iga1 = kounyu(
+		105555587347695,
+		"45457 パワフルで攻撃的なマイナーヘヴィロック（ループ）",
+		51.5
+	),
+	Iga2Shin = kounyu(
+		105649753369816,
+		"49671 怒りを感じるパワフルなハードロック（ループ）",
+		39.0
+	),
+	Iga3 = kounyu(114302495345023, "43459 ハードスポーツ、挑戦物タイトル（ループ）", 126.9),
+}
+
+Bgm.battleByStage = battleByStage
+
+-- stage（PartyState の stage）で流す戦闘の曲
+function Bgm.battleOf(stage: string?): Definition
+	return (if stage then battleByStage[stage] else nil) or definitions.Battle
+end
 
 -- 決着の演出のジングル（#126）。曲と同じく APM Music の素材。題名とタグから選んだ。まだ誰も聞いていない
 local jingles: { [string]: Definition } = {

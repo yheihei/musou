@@ -134,3 +134,22 @@ test(
 		expect(Bgm.sceneFor("Lobby", false, nil, "Battle")).toBe("Lobby")
 	end
 )
+
+test("伊賀1〜3 の戦闘はステージごとの曲、ほかのステージは登録表の戦闘の曲", function()
+	local Stages = require("./Stages")
+	local seen: { [number]: string } = {}
+	for _, scene in Bgm.scenes do
+		seen[(Bgm.get(scene) :: Bgm.Definition).id] = scene
+	end
+	for _, stage in { "Iga1", "Iga2Shin", "Iga3" } do
+		expect(Stages.get(stage) ~= nil).toBe(true)
+		local definition = Bgm.battleOf(stage)
+		expect(definition).toBe(Bgm.battleByStage[stage])
+		expect(definition.id > 0 and definition.id == math.floor(definition.id)).toBe(true)
+		expect(#definition.name > 0 and #definition.source > 0 and #definition.license > 0).toBe(true)
+		expect(seen[definition.id]).toBe(nil)
+		seen[definition.id] = stage
+	end
+	expect(Bgm.battleOf("Iga4")).toBe(Bgm.get("Battle"))
+	expect(Bgm.battleOf(nil)).toBe(Bgm.get("Battle"))
+end)
