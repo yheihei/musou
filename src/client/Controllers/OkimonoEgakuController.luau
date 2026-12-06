@@ -37,6 +37,9 @@
 -- - 確かめる用に、workspace.OkimonoEgaku の Attribute に、足した部品の数（Buhin）・そのうち動かす部品の数（Ugoku）・一度きりの
 --   動きを出した回数（Ichido）・守っている間に放した発の数（Utsu）と着いた発の数（Chakudan）を書く。置物ごとの Model にも
 --   Mitame・Jotai・Buhin・Ugoku を書く
+-- - 重さの記録（#317。計算は ReplicatedStorage.Shared.Omosa）。組む 1 回（egaku）と動かす 1 回（Heartbeat の 1 回）の os.clock の
+--   差と組んだ部品の数を、workspace.OkimonoEgaku の Attribute（OmosaKumu…・OmosaUgoku…。名前は Omosa.attributesOf）に書く。
+--   組むほうは数を書く時（kazoeru）に、動かすほうは最大が変わった時と Config.Omosa.KakuByo 秒ごとに書く
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -46,6 +49,7 @@ local Aura = require(ReplicatedStorage.Shared.Aura)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Mon = require(ReplicatedStorage.Shared.Mon)
 local OkimonoMitame = require(ReplicatedStorage.Shared.OkimonoMitame)
+local Omosa = require(ReplicatedStorage.Shared.Omosa)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Ui = require(script.Parent.Parent.Ui)
 
@@ -133,6 +137,10 @@ local utsuKaisu = 0
 local chakudanKaisu = 0
 local heartbeat: RBXScriptConnection? = nil
 local step: (dt: number) -> ()
+-- 重さの記録（#317）。組む 1 回と動かす 1 回をそれぞれ 1 フレームとして記録する
+local kumuOmosa = Omosa.atarashii()
+local ugokuOmosa = Omosa.atarashii()
+local ugokuKaku = 0
 
 local function folderOf(): Folder
 	local found = folder
@@ -148,6 +156,16 @@ end
 
 local function iroOf(rgb: { number }): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
+
+-- 重さの記録を Attribute に書く（#317）
+local function omosaWoKaku(oya: Instance)
+	for name, value in Omosa.attributesOf(kumuOmosa, "OmosaKumu") do
+		oya:SetAttribute(name, value)
+	end
+	for name, value in Omosa.attributesOf(ugokuOmosa, "OmosaUgoku") do
+		oya:SetAttribute(name, value)
+	end
 end
 
 -- 確認用の数を書き、動かす物がある間だけ Heartbeat をつなぐ
@@ -169,6 +187,7 @@ local function kazoeru()
 	oya:SetAttribute(OkimonoMitame.BUHIN_ATTRIBUTE, buhin)
 	oya:SetAttribute(OkimonoMitame.UGOKU_ATTRIBUTE, ugoku)
 	oya:SetAttribute(OkimonoMitame.ICHIDO_ATTRIBUTE, ichidoKaisu)
+	omosaWoKaku(oya)
 	local current = heartbeat
 	if iru and not current then
 		heartbeat = RunService.Heartbeat:Connect(function(dt: number)
@@ -468,6 +487,7 @@ end
 
 -- 状態 jotai の姿を組む（前の姿は消す）。形の無い状態・場所の分からない置物は何も組まない
 local function egaku(okimono: Okimono, jotai: string?)
+	local hajime = os.clock()
 	kesu(okimono)
 	local model = okimono.model
 	local katachi = OkimonoMitame.katachiOf(model:GetAttribute("Mitame"), jotai)
@@ -519,6 +539,9 @@ local function egaku(okimono: Okimono, jotai: string?)
 	ugokasu(okimono, os.clock(), nil)
 	obiWoZurasu(okimono, base.Position - oita.Position)
 	e.Parent = folderOf()
+	-- 組んだ重さ（#317。書くのは kazoeru）
+	Omosa.tasu(kumuOmosa, (os.clock() - hajime) * 1000, #katachi.buhin)
+	Omosa.shimeru(kumuOmosa)
 end
 
 -- 一度きりの動きを始める（姿は ato の状態に替えてある）
@@ -926,6 +949,13 @@ step = function(_dt: number)
 	end
 	if owatta then
 		kazoeru()
+	end
+	-- 動かした重さ（#317）
+	Omosa.tasu(ugokuOmosa, (os.clock() - now) * 1000, 0)
+	local _, saidai = Omosa.shimeru(ugokuOmosa)
+	if saidai or os.clock() >= ugokuKaku then
+		ugokuKaku = os.clock() + Config.Omosa.KakuByo
+		omosaWoKaku(folderOf())
 	end
 end
 
