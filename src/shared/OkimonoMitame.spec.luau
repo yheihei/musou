@@ -637,16 +637,20 @@ test(
 				-- 動かす部品は無い（Heartbeat を回さない）
 				expect(kakatte.ugoku).toBe(false)
 				expect(hazure.ugoku).toBe(false)
-				-- 立った形は、錨の箱（6 × 4 × 6）と札（地面から 7）に収まる大きさ。倒れた形はそれより低い
+				-- 立った形の上の端は、操作キャラの背（全高 5）の 1.5〜2 倍（#313。通常のカメラの距離で形が読める大きさ。前は
+				-- 錨の箱と札の下に収まる 2.4〜5.9 で、落石と油の沢は札を読まないと種類が分からなかった）
 				local shita, ue = takasaOf(kakatte.buhin)
 				-- 斜めの脚の角は、地面に少し埋まる
-				expect(shita > -0.6 and ue <= 6).toBe(true)
-				for _, buhin in kakatte.buhin do
-					local x0, x1, z0, z1 = Iga2ShinShiro.hakoOf(buhin)
-					expect(x0 >= -3.5 and x1 <= 3.5 and z0 >= -3.5 and z1 <= 3.5).toBe(true)
-				end
+				expect(shita > -0.6).toBe(true)
+				expect(ue >= OkimonoMitame.WANA_TAKASA_MIN and ue <= OkimonoMitame.WANA_TAKASA_MAX).toBe(true)
+				expect(OkimonoMitame.WANA_TAKASA_MIN).toBe(5 * 1.5)
+				expect(OkimonoMitame.WANA_TAKASA_MAX).toBe(5 * 2)
+				-- 倒れた形は低い残骸（兵器の壊れた姿と同じ上限）
 				local _, taore = takasaOf(hazure.buhin)
-				expect(taore <= 3.5).toBe(true)
+				expect(taore <= OkimonoMitame.ZANGAI_TAKASA).toBe(true)
+				expect(#hazure.buhin <= OkimonoMitame.ZANGAI_MAX).toBe(true)
+				-- 残骸を含む広がりは、道の障壁の足場の半分の幅の内（足場で範囲へ入れた置物が、自分の足場からはみ出さない）
+				expect(OkimonoMitame.hankeiOf(teigi.mitame) <= Config.MichiShoheki.AshibaYoyu).toBe(true)
 				for _, buhin in hazure.buhin do
 					expect(buhin.honoo).toBe(nil)
 					expect(buhin.material ~= "Neon").toBe(true)
@@ -666,13 +670,14 @@ test(
 			Bakuha = "KayakuTaru",
 		})
 		-- { 掛かっている, 外れている, 動かす部品（掛かっている・外れている） }
+		-- （#313 の前は 13/13・15/15・12/11・13/12）
 		expect(kazu).toEqual({
-			Rakuseki = { 13, 13, 0, 0 },
-			AburaTsubo = { 15, 15, 0, 0 },
+			Rakuseki = { 16, 16, 0, 0 },
+			AburaTsubo = { 14, 14, 0, 0 },
 			Kagari = { 12, 11, 0, 0 },
-			KayakuTaru = { 13, 12, 0, 0 },
+			KayakuTaru = { 22, 21, 0, 0 },
 		})
-		-- 炎は篝だけ
+		-- 炎は篝の火と、爆破罠の導火線の先の火花だけ
 		for shurui in kazu do
 			local honoo = 0
 			for _, buhin in katachi(shurui, Wana.KAKATTE).buhin do
@@ -680,10 +685,85 @@ test(
 					honoo += 1
 				end
 			end
-			expect(honoo).toBe(if shurui == "Kagari" then 1 else 0)
+			expect(honoo).toBe(if shurui == "Kagari" or shurui == "KayakuTaru" then 1 else 0)
 		end
+		-- 残骸を含む広がり（切り上げ。城の表が置物の周りを空ける幅 Iga3Shiro.sakeruOf に使う）
+		local hankei: { [string]: number } = {}
+		for shurui in kazu do
+			hankei[shurui] = math.ceil(OkimonoMitame.hankeiOf(shurui))
+		end
+		expect(hankei).toEqual({ Rakuseki = 7, AburaTsubo = 6, Kagari = 6, KayakuTaru = 6 })
 		-- 描き手が見張るフォルダに、罠のフォルダがある
 		expect(table.find(OkimonoMitame.FOLDERS, Wana.FOLDER) ~= nil).toBe(true)
+	end
+)
+
+test(
+	"罠の置物は遠目に形で種類が読める（#313）: 落石は高い木組みの上の大きな岩、油の沢は大きな甕と琥珀色の油、火の堀は高い篝の火、爆破罠は樽の山と導火線の火花",
+	function()
+		-- 名前 name の部品（2 つ目からは名前に番号が付く）
+		local function bubun(shurui: string, name: string): { OkimonoMitame.Buhin }
+			local result: { OkimonoMitame.Buhin } = {}
+			for _, buhin in katachi(shurui, Wana.KAKATTE).buhin do
+				if string.match(buhin.name, `^{name}%d*$`) then
+					table.insert(result, buhin)
+				end
+			end
+			return result
+		end
+		local function shitaOf(buhin: OkimonoMitame.Buhin): number
+			return (Iga2ShinShiro.takasaOf(buhin))
+		end
+		local function ueOf(buhin: OkimonoMitame.Buhin): number
+			local _, ue = Iga2ShinShiro.takasaOf(buhin)
+			return ue
+		end
+		-- 落石: 4 本柱の木組みの棚（地面から 6 より上）に、直径 3 以上の岩が載る
+		expect(#bubun("Rakuseki", "Hashira")).toBe(4)
+		local iwa = bubun("Rakuseki", "Iwa")
+		expect(#iwa).toBe(2)
+		expect(iwa[1].sx >= 3 and shitaOf(iwa[1]) > 6).toBe(true)
+		expect(bubun("Rakuseki", "Tana")[1].y > 6).toBe(true)
+		-- 油の沢: 大きな甕の肩は操作キャラの背（5）より高い。油（垂れた筋と溜まり）は琥珀色（赤と緑が明るく、青が暗い）で、
+		-- 甕と違う色
+		local kata = bubun("AburaTsubo", "Kata")
+		expect(ueOf(kata[1]) > 7).toBe(true)
+		local abura = bubun("AburaTsubo", "Abura")
+		local tare = bubun("AburaTsubo", "Tare")
+		expect(#abura + #tare).toBe(2)
+		for _, buhin in { abura[1], tare[1] } do
+			expect(buhin.color[1] > 150 and buhin.color[2] > 100 and buhin.color[3] < 80).toBe(true)
+			expect(table.concat(buhin.color, ",") ~= table.concat(kata[1].color, ",")).toBe(true)
+		end
+		-- 火の堀: 炎の玉の真ん中は地面から 7 より上（高い篝の籠の上）
+		local hi = bubun("Kagari", "Hi")
+		expect(#hi == 1 and hi[1].honoo ~= nil and hi[1].y > 7).toBe(true)
+		-- 爆破罠: 樽 6 つを 3 段に積む（いちばん上の樽の下の端は 2 段ぶんの高さ）。導火線の先に火花
+		local taru = bubun("KayakuTaru", "Taru")
+		expect(#taru).toBe(6)
+		local ue = 0
+		for _, buhin in taru do
+			ue = math.max(ue, shitaOf(buhin))
+		end
+		expect(ue > 5).toBe(true)
+		expect(#bubun("KayakuTaru", "Dokasen")).toBe(2)
+		local hibana = bubun("KayakuTaru", "Hibana")
+		expect(#hibana == 1 and hibana[1].honoo ~= nil and hibana[1].material == "Neon").toBe(true)
+	end
+)
+
+test(
+	"表に無い種類・見た目の欄や状態の無い置物は、形も広がりも無い（描き手は、置物の無いステージや Mitame の無い Model で何も組まない）",
+	function()
+		expect(OkimonoMitame.get(nil)).toBe(nil)
+		expect(OkimonoMitame.get(12)).toBe(nil)
+		expect(OkimonoMitame.katachiOf(nil, nil)).toBe(nil)
+		expect(OkimonoMitame.katachiOf("Nai", Wana.KAKATTE)).toBe(nil)
+		expect(OkimonoMitame.katachiOf("Rakuseki", nil)).toBe(nil)
+		expect(OkimonoMitame.katachiOf("Rakuseki", "Nai")).toBe(nil)
+		expect(OkimonoMitame.hankeiOf(nil)).toBe(0)
+		expect(OkimonoMitame.ugokiOf("Nai").IchidoByo).toBe(0)
+		expect(OkimonoMitame.ugokiOf((nil :: any) :: string).Okure).toBe(0)
 	end
 )
 

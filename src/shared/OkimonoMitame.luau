@@ -198,8 +198,10 @@ local AO = { 60, 84, 140 }
 local HADA = { 222, 184, 150 }
 local HI = { 255, 150, 60 }
 local AKA = { 170, 50, 40 }
-local TSUBO = { 70, 52, 40 }
-local ABURA = { 28, 24, 20 }
+-- 油の沢の甕（素焼きの赤茶。首と縁は濃い色）と油（琥珀色。#313。前の黒に近い色は遠目で地面と区別できなかった）
+local TSUBO = { 156, 92, 56 }
+local TSUBO_KOI = { 70, 52, 40 }
+local ABURA = { 214, 150, 36 }
 local SHIKKUI = { 150, 152, 162 }
 -- 飛ぶ物の尾の色（石は土の色、火矢は火の色）
 local O_TSUCHI = { 214, 200, 170 }
@@ -844,66 +846,97 @@ local function kabeyagura(k: Kumi, sugata: string): { [string]: Fushi }
 	)
 end
 
--- 落石の罠の置物。2 組の合掌と梁の木組みの棚に岩を載せ、杭へ綱で留める
+-- 罠の置物 4 つ（#304。#313 で、通常のカメラの距離（操作キャラから 30 ほど）でも形で種類が読める大きさにした）。
+-- - 立った形の上の端は、操作キャラの背（全高 5）の 1.5〜2 倍（WANA_TAKASA_MIN〜WANA_TAKASA_MAX。検査が確かめる）。
+--   当たりは無いので、大きさは見た目だけ（置く場所・耐久・札はサーバーの WanaService のまま）
+-- - 横は上へ伸ばす形にして、足もとの広がりを抑える（残骸を含む広がり hankeiOf が、道の障壁の足場の半分の幅
+--   Config.MichiShoheki.AshibaYoyu の内。城の表は、この広がりだけ置物の周りを空ける。Iga3Shiro.sakeruOf）
+-- - 見せる物（こぼれた油・導火線の火花・赤い札）は +z の側。罠の置物には向きが無い（Attribute の Muki を書かない）ので、
+--   北向きの通常のカメラで攻める側から見える面
+-- - 動かす節は無い（Heartbeat を回さない）
+OkimonoMitame.WANA_TAKASA_MIN = 7.5
+OkimonoMitame.WANA_TAKASA_MAX = 10
+
+-- 落石。4 本柱の高い木組み（筋交いと貫）の上の棚に、縄で縛った大きな岩を載せ、棚の後ろから後ろ（+z）の杭へ縄を張る。
+-- 上の端 9.8
 local function rakuseki(k: Kumi, _sugata: string): { [string]: Fushi }
-	for _, muki in { -1, 1 } do
-		bo(k, KARADA, "Gassho", muki * 2.4, 0, -2, muki * 2.4, 3.4, 0, 0.5, KI, "Wood")
-		bo(k, KARADA, "Gassho", muki * 2.4, 0, 2, muki * 2.4, 3.4, 0, 0.5, KI, "Wood")
-		hako(k, KARADA, "Kui", muki * 1.6, 0, -2.7, 0.4, 1.2, 0.4, KI_KOI, "Wood")
-		bo(k, KARADA, "Tsuna", muki * 1.6, 1.1, -2.7, muki * 1.2, 3.2, -0.6, 0.18, NAWA, "Fabric")
-	end
-	maru(k, KARADA, "Hari", 0, 3.4, 0, 5.6, 0.5, "X", KI_KOI, "Wood")
-	D.oku(k, KARADA, "Tana", 0, 2.3, 0.2, 4.4, 0.3, 3.4, KI, "WoodPlanks", { pitch = -12 })
-	tama(k, KARADA, "Iwa", -1.2, 3.7, 0.3, 2.4, ISHI, "Slate")
-	tama(k, KARADA, "Iwa", 1.1, 3.5, 0.6, 2, ISHI, "Slate")
-	tama(k, KARADA, "Iwa", 0.1, 5, 0.4, 1.8, ISHI, "Slate")
-	return {}
-end
-
--- 油の沢の罠の置物。台に油壺を 3 つ並べ、足もとに油がこぼれている
-local function aburaTsubo(k: Kumi, _sugata: string): { [string]: Fushi }
-	hako(k, KARADA, "Dai", 0, 1.5, 0, 4.8, 0.35, 2.4, KI, "WoodPlanks")
-	for _, muki in { -1, 1 } do
-		for _, mae in { -1, 1 } do
-			hako(k, KARADA, "Ashi", muki * 2.1, 0, mae * 0.9, 0.4, 1.5, 0.4, KI_KOI, "Wood")
+	for _, x in { -2.2, 2.2 } do
+		for _, z in { -1.8, 1.8 } do
+			hako(k, KARADA, "Hashira", x, 0, z, 0.55, 6.2, 0.55, KI, "Wood")
 		end
+		bo(k, KARADA, "Sujikai", x, 0.5, -1.8, x, 5.6, 1.8, 0.35, KI_KOI, "Wood")
 	end
-	for _, x in { -1.5, 0, 1.5 } do
-		maru(k, KARADA, "Tsubo", x, 2.6, 0, 1.5, 1.3, "Y", TSUBO, "Slate")
-		tama(k, KARADA, "Kata", x, 3.35, 0, 1.1, TSUBO, "Slate")
-		maru(k, KARADA, "Futa", x, 3.95, 0, 0.2, 0.7, "Y", KI, "Wood")
+	for _, z in { -1.8, 1.8 } do
+		maru(k, KARADA, "Nuki", 0, 5.9, z, 5.2, 0.45, "X", KI_KOI, "Wood")
 	end
-	maru(k, KARADA, "Abura", 0.6, 0.06, -2, 0.12, 2.6, "Y", ABURA, "SmoothPlastic")
+	D.oku(k, KARADA, "Tana", 0, 6.4, 0, 5.4, 0.4, 4.4, KI, "WoodPlanks", { pitch = -6 })
+	tama(k, KARADA, "Iwa", -0.4, 8, 0.1, 3.6, ISHI, "Slate")
+	tama(k, KARADA, "Iwa", 1.7, 7.5, -0.9, 1.9, ISHI, "Slate")
+	-- 大きな岩を縛った縄（岩より少し太い輪）と、棚の後ろから杭へ張る縄
+	maru(k, KARADA, "Shibari", -0.4, 8, 0.1, 0.35, 3.75, "Z", NAWA, "Fabric")
+	for _, x in { -1, 1 } do
+		bo(k, KARADA, "Tsuna", x * 0.9, 6.6, 1.8, x * 1.6, 0.9, 3.4, 0.2, NAWA, "Fabric")
+		hako(k, KARADA, "Kui", x * 1.6, 0, 3.4, 0.45, 1.3, 0.45, KI_KOI, "Wood")
+	end
 	return {}
 end
 
--- 火の堀の罠の置物。3 本脚の篝（鉄の籠に薪と炎）と、足もとの薪
+-- 油の沢。台の上に、縄を巻いた大きな甕（素焼きの赤茶）と小さな壺。大きな甕の前（+z）の面に油が垂れ、手前の地面で
+-- 倒れた壺から琥珀色の油がこぼれて溜まる。上の端 約 8.6
+local function aburaTsubo(k: Kumi, _sugata: string): { [string]: Fushi }
+	hako(k, KARADA, "Dai", 0, 0, -0.4, 7, 1, 4.8, KI, "WoodPlanks")
+	-- 大きな甕（胴・肩・縄・首・縁・蓋）
+	maru(k, KARADA, "Do", -1, 3.3, -0.4, 4.6, 3.6, "Y", TSUBO, "Slate")
+	tama(k, KARADA, "Kata", -1, 5.6, -0.4, 3.6, TSUBO, "Slate")
+	maru(k, KARADA, "Nawa", -1, 5.1, -0.4, 0.35, 3.75, "Y", NAWA, "Fabric")
+	maru(k, KARADA, "Kubi", -1, 7.75, -0.4, 0.8, 2, "Y", TSUBO_KOI, "Slate")
+	maru(k, KARADA, "Fuchi", -1, 8.25, -0.4, 0.3, 2.5, "Y", TSUBO_KOI, "Slate")
+	maru(k, KARADA, "Futa", -1, 8.5, -0.4, 0.25, 2.2, "Y", KI, "Wood")
+	-- 大きな甕の前の面に垂れた油
+	hako(k, KARADA, "Tare", -1, 2.4, 1.42, 1, 4.8, 0.12, ABURA, "SmoothPlastic")
+	-- 小さな壺（台の右）
+	maru(k, KARADA, "Do", 2.3, 2.2, -0.6, 2.4, 2, "Y", TSUBO, "Slate")
+	tama(k, KARADA, "Kata", 2.3, 3.3, -0.6, 2, TSUBO, "Slate")
+	maru(k, KARADA, "Futa", 2.3, 4.35, -0.6, 0.25, 1.1, "Y", KI, "Wood")
+	-- 手前の地面に倒れた壺（口は +x）と、こぼれて溜まった油
+	maru(k, KARADA, "Do", -1.6, 0.95, 3.2, 2.4, 1.9, "X", TSUBO, "Slate")
+	maru(k, KARADA, "Kuchi", -0.2, 0.95, 3.2, 0.5, 1.1, "X", TSUBO_KOI, "Slate")
+	maru(k, KARADA, "Abura", 1, 0.06, 3.5, 0.12, 3.6, "Y", ABURA, "SmoothPlastic")
+	return {}
+end
+
+-- 火の堀。3 本脚の高い篝（鉄の籠に薪と炎）と、足もとの薪の山。上の端 約 9
 local function kagari(k: Kumi, _sugata: string): { [string]: Fushi }
 	for i = 0, 2 do
 		local kaku = math.rad(i * 120 + 90)
 		local c, s = math.cos(kaku), math.sin(kaku)
-		bo(k, KARADA, "Ashi", 1.7 * c, 0, 1.7 * s, -0.5 * c, 3.3, -0.5 * s, 0.3, TETSU, "Metal")
-		maru(k, KARADA, "Maki", 0.4 * c, 4.2, 0.4 * s, 1.6, 0.4, if i == 1 then "X" else "Z", KI_KOI, "Wood")
-		local tsumi = if i == 2 then 0.4 else 0
-		maru(k, KARADA, "Takigi", 2.3, 0.25 + tsumi, -0.3 + (i % 2) * 0.5, 1.8, 0.45, "X", KI, "Wood")
+		bo(k, KARADA, "Ashi", 2.9 * c, 0, 2.9 * s, -0.85 * c, 5.6, -0.85 * s, 0.45, TETSU, "Metal")
+		maru(k, KARADA, "Maki", 0.7 * c, 7.15, 0.7 * s, 2.7, 0.7, if i == 1 then "X" else "Z", KI_KOI, "Wood")
+		local tsumi = if i == 2 then 0.65 else 0
+		maru(k, KARADA, "Takigi", 3.4, 0.38 + tsumi, -0.4 + (i % 2) * 0.8, 2.8, 0.75, "X", KI, "Wood")
 	end
-	maru(k, KARADA, "Kago", 0, 3.5, 0, 1, 2.1, "Y", TETSU, "Metal")
-	maru(k, KARADA, "Wa", 0, 4.05, 0, 0.15, 2.3, "Y", TETSU, "Metal")
-	tama(k, KARADA, "Hi", 0, 4.7, 0, 1.2, HI, "Neon", { honoo = { okisa = 1.2, kemuri = false } })
+	maru(k, KARADA, "Kago", 0, 5.95, 0, 1.7, 3.6, "Y", TETSU, "Metal")
+	maru(k, KARADA, "Wa", 0, 6.9, 0, 0.25, 3.9, "Y", TETSU, "Metal")
+	tama(k, KARADA, "Hi", 0, 8, 0, 2, HI, "Neon", { honoo = { okisa = 2, kemuri = false } })
 	return {}
 end
 
--- 爆破罠の置物。火薬樽 3 つと、地面を這う導火線（先に火花）
+-- 爆破罠。鉄の箍の火薬樽を 3・2・1 と積んだ山（上の樽の前に赤い札）と、山の足もとから手前（+z）の地面を這う
+-- 導火線（先に火花）。上の端 8.7
+local TARU_HABA, TARU_TAKASA = 2.4, 2.9
 local function kayakuTaru(k: Kumi, _sugata: string): { [string]: Fushi }
-	for _, ten in { { -1.1, 0.4 }, { 1.1, 0.2 }, { 0, -1.4 } } do
-		maru(k, KARADA, "Taru", ten[1], 1.15, ten[2], 2.3, 1.9, "Y", KI, "WoodPlanks")
-		maru(k, KARADA, "Taga", ten[1], 0.5, ten[2], 0.2, 2, "Y", TETSU, "Metal")
-		maru(k, KARADA, "Taga", ten[1], 1.8, ten[2], 0.2, 2, "Y", TETSU, "Metal")
+	for dan, narabi in { { -2.5, 0, 2.5 }, { -1.25, 1.25 }, { 0 } } do
+		local y0 = (dan - 1) * TARU_TAKASA
+		for _, x in narabi do
+			maru(k, KARADA, "Taru", x, y0 + TARU_TAKASA / 2, 0, TARU_TAKASA, TARU_HABA, "Y", KI, "WoodPlanks")
+			maru(k, KARADA, "Taga", x, y0 + 0.5, 0, 0.22, TARU_HABA + 0.1, "Y", TETSU, "Metal")
+			maru(k, KARADA, "Taga", x, y0 + TARU_TAKASA - 0.5, 0, 0.22, TARU_HABA + 0.1, "Y", TETSU, "Metal")
+		end
 	end
-	hako(k, KARADA, "Fuda", -1.1, 2.3, 0.4, 1.2, 0.08, 1.2, AKA, "Fabric")
-	bo(k, KARADA, "Dokasen", 0, 0.12, -2.3, 1.5, 0.12, -2.8, 0.15, NAWA, "Fabric")
-	bo(k, KARADA, "Dokasen", 1.5, 0.12, -2.8, 2.5, 0.12, -1.6, 0.15, NAWA, "Fabric")
-	tama(k, KARADA, "Hibana", 2.5, 0.25, -1.6, 0.4, HI, "Neon")
+	hako(k, KARADA, "Fuda", 0, TARU_TAKASA * 2 + 0.7, TARU_HABA / 2 + 0.05, 1.5, 1.5, 0.1, AKA, "Fabric")
+	bo(k, KARADA, "Dokasen", 0.4, 0.15, 1.2, 1.5, 0.15, 3, 0.3, NAWA, "Fabric")
+	bo(k, KARADA, "Dokasen", 1.5, 0.15, 3, 3.2, 0.15, 3.5, 0.3, NAWA, "Fabric")
+	tama(k, KARADA, "Hibana", 3.3, 0.35, 3.5, 0.8, HI, "Neon", { honoo = { okisa = 0.5, kemuri = false } })
 	return {}
 end
 
