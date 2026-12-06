@@ -858,13 +858,19 @@ export type OtoShurui = "Kae" | "Dankai" | "Hoka"
 -- - Hoka: 対象が最終離脱していなければ（伊賀1 は Attribute を合図の後に書くので、文は照らさない。今までの順番が来た時の音と
 --   同じく、戦闘の出撃メンバーの間かも見ない）
 -- 届いた時に鳴らなかった合図は、順番が来た時にもう一度だけ確かめる（SerifuController。今までの音の時と同じで、2 回は鳴らない）
+-- - imaNoDan は段の指示が今の段（IMA_ATTRIBUTE）の指示か。段が替わった時に目標の文が「落とせ！」・救え！へ差し替わって
+--   いても、今の段の指示は鳴らす（#314。段の頭が無音にならない。前の段の指示は鳴らさない）
+-- - maeKara は前に目標の音を鳴らしてからの秒。Kae・Dankai は Config.Mokuhyo.OtoKasaneByo 秒の内なら鳴らさない（段の頭の
+--   指示と「取り返せ！」の合図が続けて届いても 1 回）
 function Dankai.otoNaruOf(
 	shurui: OtoShurui,
 	text: string,
 	mokuhyo: unknown,
 	kae: unknown,
 	active: boolean,
-	dasu: boolean
+	dasu: boolean,
+	imaNoDan: boolean?,
+	maeKara: number?
 ): boolean
 	if shurui == "Hoka" then
 		return dasu
@@ -872,10 +878,24 @@ function Dankai.otoNaruOf(
 	if not active then
 		return false
 	end
+	if maeKara and maeKara < Config.Mokuhyo.OtoKasaneByo then
+		return false
+	end
 	if shurui == "Kae" then
 		return Dankai.kaeTodokiOf(kae, mokuhyo) ~= nil
 	end
-	return Dankai.nokosuBunOf(mokuhyo, true) == text
+	return Dankai.nokosuBunOf(mokuhyo, true) == text or imaNoDan == true
+end
+
+-- 段の指示の ID から引く段の ID（全ステージ。#314。MokuhyoKanri が、届いた指示が今の段の指示かを見る）
+function Dankai.danOfMokuhyo(): { [string]: string }
+	local result: { [string]: string } = {}
+	for _, teigi in definitions do
+		for _, dan in teigi.dan do
+			result[dan.mokuhyo] = dan.id
+		end
+	end
+	return result
 end
 
 -- 差し替えていた目標から元の目標へ戻った時の、今の段の指示の送り直し（#300 の MokuhyoModoshi）を送るか（#314。#300 の

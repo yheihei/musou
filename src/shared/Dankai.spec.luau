@@ -2332,6 +2332,21 @@ test(
 		expect(Dankai.otoNaruOf("Kae", "", kae, kae, false, true)).toBe(false)
 		expect(Dankai.otoNaruOf("Dankai", dan, dan, "", false, true)).toBe(false)
 		expect(Dankai.otoNaruOf("Hoka", "アウンを撃破せよ！", "", nil, false, true)).toBe(true)
+		-- 今の段の指示は、段の頭で目標の文が「落とせ！」・救え！へ差し替わっていても鳴らす（段の頭が無音にならない）
+		expect(Dankai.otoNaruOf("Dankai", dan, kae, kae, true, true, true)).toBe(true)
+		expect(Dankai.otoNaruOf("Dankai", dan, kae, kae, true, true, false)).toBe(false)
+		expect(Dankai.otoNaruOf("Dankai", dan, kae, kae, false, true, true)).toBe(false)
+		-- 前に鳴らしてから OtoKasaneByo 秒の内は、段の指示も「取り返せ！」の合図も鳴らし直さない。伊賀1 の指示は見ない
+		local kasane = Config.Mokuhyo.OtoKasaneByo
+		expect(kasane > 0 and kasane < 5).toBe(true)
+		expect(Dankai.otoNaruOf("Kae", "", kae, kae, true, true, nil, kasane / 2)).toBe(false)
+		expect(Dankai.otoNaruOf("Kae", "", kae, kae, true, true, nil, kasane + 0.1)).toBe(true)
+		expect(Dankai.otoNaruOf("Dankai", dan, dan, "", true, true, true, kasane / 2)).toBe(false)
+		expect(Dankai.otoNaruOf("Hoka", "アウンを撃破せよ！", "", nil, true, true, nil, 0)).toBe(true)
+		-- 段の指示の ID から段の ID を引ける（全ステージの段）
+		local danOf = Dankai.danOfMokuhyo()
+		expect(danOf.DankaiIga3Ninomaru).toBe("Ninomaru")
+		expect(danOf[Dankai.KAE_MOKUHYO]).toBe(nil)
 	end
 )
 

@@ -54,6 +54,7 @@ local kaisu = 0
 local miokuri = 0
 -- 目標の音を鳴らした回数（確認用。MokuhyoOtoKaisu）
 local otoKaisu = 0
+local otoSaigo: number? = nil -- 最後に目標の音を鳴らした時刻（os.clock。続けて届いた合図で 2 回鳴らさない）
 -- この出撃で出した目標の対象（段階の目標でない指示。出した順）。戦場の光とミニマップの丸い強調で示す（hikariTaisho）。
 -- kesu と、戦闘と途中のイベントシーンのフェーズを離れたときに忘れる
 local hikari: { string } = {}
@@ -66,6 +67,7 @@ end)
 
 -- 段階の目標の指示の ID（Dankai.luau の表）
 local DANKAI_MOKUHYO = Dankai.taishoOfMokuhyo()
+local DAN_OF_MOKUHYO = Dankai.danOfMokuhyo()
 
 -- 今の段の対象（サーバーが書く Attribute。変わったときだけ読み直す）
 local dankaiTaisho: { [string]: boolean } = Dankai.taishoOfText(workspace:GetAttribute(Dankai.TAISHO_ATTRIBUTE))
@@ -161,7 +163,9 @@ function MokuhyoKanri.todoita(serifuId: string): boolean
 		workspace:GetAttribute(Dankai.MOKUHYO_ATTRIBUTE),
 		workspace:GetAttribute(Dankai.KAE_ATTRIBUTE),
 		GekihaHyoji.isActive(),
-		shurui ~= "Hoka" or Mokuhyo.dasuKa(taisho, owari())
+		shurui ~= "Hoka" or Mokuhyo.dasuKa(taisho, owari()),
+		DAN_OF_MOKUHYO[serifuId] ~= nil and DAN_OF_MOKUHYO[serifuId] == workspace:GetAttribute(Dankai.IMA_ATTRIBUTE),
+		if otoSaigo then os.clock() - otoSaigo else nil
 	)
 	if not naru then
 		return false
@@ -170,6 +174,7 @@ function MokuhyoKanri.todoita(serifuId: string): boolean
 	-- 目標の音は秘計の発動の音ではないので、良報・悪報の間隔を取らない（#355。同時の士気・撃破・制圧の音を消さない）
 	HokokuOtoKanri.mokuhyo(Mokuhyo.OTO)
 	otoKaisu += 1
+	otoSaigo = os.clock()
 	player:SetAttribute("MokuhyoOtoKaisu", otoKaisu)
 	player:SetAttribute("MokuhyoOtoT", os.clock())
 	player:SetAttribute("MokuhyoOtoId", serifuId)
