@@ -2363,26 +2363,3 @@ test(
 		expect(Dankai.modoshiOkuruOf("奥曲輪を落とせ！", bun)).toBe(true)
 	end
 )
-
-test(
-	"上の目標の行は、段の指示の合図を送った段の文だけ出す（#380。出撃した直後は出さず、合図と一緒に出す）",
-	function()
-		for _, stageId in { "Iga3", "Iga2Shin" } do
-			local state = Dankai.new(stageId)
-			local dan = Dankai.imaOf(state)
-			expect(dan ~= nil).toBe(true)
-			-- 出撃した直後（戦闘のフェーズの前）はまだ合図を送っていない
-			expect(Dankai.mokuhyoMiseruOf(state, dan)).toBe(false)
-			-- 最初の評価で今の段を合図に出す（tsugi）と、その段の文を出す
-			local kekka = Dankai.susumu(state, false)
-			expect(kekka.tsugi).toBe(dan)
-			expect(Dankai.mokuhyoMiseruOf(state, Dankai.imaOf(state))).toBe(true)
-			-- 窓口で飛ばした次の段も、合図を送ったら出す
-			local tobashi = Dankai.tobasu(state)
-			expect(Dankai.mokuhyoMiseruOf(state, tobashi.tsugi)).toBe(tobashi.tsugi ~= nil)
-		end
-		-- 出撃していない・段が無い
-		expect(Dankai.mokuhyoMiseruOf(nil, nil)).toBe(false)
-		expect(Dankai.mokuhyoMiseruOf(Dankai.new("Iga3"), nil)).toBe(false)
-	end
-)

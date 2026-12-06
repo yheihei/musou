@@ -1103,13 +1103,6 @@ function Dankai.imaOf(state: State): Dan?
 	return definitions[state.stageId].dan[state.ima]
 end
 
--- 上の目標の行に今の段の文を出すか（#380）。段の指示の合図を送った段（susumu・tobasu が dashita に付ける）だけ出す。
--- 出撃した時（戦闘のフェーズの前）に文を先に書くと、行が出てから合図が届く（目標の音が鳴る）までが伊賀3 の 1 段で 1.8 秒
--- 空いた。合図を送る直前に文を書けば、行と音がそろう（クライアントは届いた合図の文が今の目標の文と同じ時に鳴らす）
-function Dankai.mokuhyoMiseruOf(state: State?, dan: Dan?): boolean
-	return state ~= nil and dan ~= nil and state.dashita[dan.id] == true
-end
-
 -- 全部の段が済んだか
 function Dankai.owatta(state: State): boolean
 	return state.ima > #definitions[state.stageId].dan
