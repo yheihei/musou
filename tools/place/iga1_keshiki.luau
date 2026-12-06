@@ -37,7 +37,8 @@
 -- - 床（Floor）・目印（Mejirushi）・仮版の装飾（KariSenjo）・ほかの区画とロビーには触れない
 
 -- 流す人が変える値
-local MODE: "place" | "check" | "remove" | "chikei" | "buhin" = "place"
+-- 既定は check（プレースの伊賀1 の地形には控えが無い。描き直すときだけ "chikei"・"place" に替える）
+local MODE: "place" | "check" | "remove" | "chikei" | "buhin" = "check"
 -- テストプレイのサーバーで保存せずに試すときだけ true にする（編集中に true のままだと止まる）
 local TAMESHI = false
 
