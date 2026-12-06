@@ -228,6 +228,8 @@ local function monpiWoKumu(ichi: Mon.Ichi, muki: number, placed: Current): Monpi
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false
+		-- 影を落とすのは扉板だけ（飾りの小さな部品の影を数えない。スマホに軽く）
+		part.CastShadow = buhin.shurui == "Ita"
 		part.TopSurface = Enum.SurfaceType.Smooth
 		part.BottomSurface = Enum.SurfaceType.Smooth
 		local ichiV = Vector3.new(placed.chushinX + buhin.x, placed.yuka + buhin.y, placed.chushinZ + buhin.z)
