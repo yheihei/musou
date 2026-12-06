@@ -35,6 +35,8 @@ local lastAt: number? = nil
 local lastJunjo: { Ketchaku.Dekigoto } = {}
 local lastTobashi: number? = nil
 local lastKiroku: { { at: number, phase: string } } = {}
+-- 締め台詞と続ける行を送った結果（行ごとに、決着からの秒・台詞 ID・Okutta/Tobashita/Shippai/Yameta・飛ばした理由。#377）
+local lastNarabi: { { at: number, id: string, kekka: string, riyu: string? } } = {}
 
 local function enshutsuOf(plan: Ketchaku.Plan): RemoteSchema.KetchakuEnshutsu
 	return {
@@ -66,6 +68,7 @@ local function onKetchaku(plan: Ketchaku.Plan)
 	lastJunjo = Ketchaku.junjoOf(plan)
 	lastTobashi = nil
 	lastKiroku = {}
+	lastNarabi = {}
 	EnemyService.tomeruAll()
 	JoninKotaiService.tomeruAll()
 	local members = StageService.getMembers()
@@ -88,6 +91,11 @@ local function onKetchaku(plan: Ketchaku.Plan)
 				return StageService.getPhase() == "Ketchaku" and lastPlan == plan
 			end,
 			taoretemo = true,
+			kekka = function(gyo, kekka, riyu)
+				if lastPlan == plan and lastAt then
+					table.insert(lastNarabi, { at = os.clock() - lastAt, id = gyo.id, kekka = kekka, riyu = riyu })
+				end
+			end,
 		})
 	end
 end
@@ -138,7 +146,7 @@ function KetchakuService.start()
 	DebugCommand.register(
 		"DumpKetchaku",
 		"",
-		"決着の演出の最後の計画と今のフェーズと、倒れてからの寿命の後も残している首領の体 nokoshi を JSON で返す（#126）",
+		"決着の演出の最後の計画と今のフェーズと、倒れてからの寿命の後も残している首領の体 nokoshi、締め台詞と続ける行を送った結果 narabi を JSON で返す（#126・#377）",
 		function()
 			return HttpService:JSONEncode({
 				phase = StageService.getPhase(),
@@ -148,6 +156,7 @@ function KetchakuService.start()
 				keika = if lastAt then os.clock() - lastAt else nil,
 				tobashi = lastTobashi,
 				kiroku = lastKiroku,
+				narabi = lastNarabi,
 				nokoshi = JoninKotaiService.nokoshiOf(),
 			})
 		end
