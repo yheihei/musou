@@ -24,6 +24,8 @@ local FOLDER_NAME = "JakutaiMitame"
 local ATTRIBUTE = "Jakutai"
 -- 1 本の糸の点の数（点の間を Beam でつなぐ）と、巻く回数
 local TEN = 10
+-- 描き手の表（定義の Mitame → この描き手で描くか）。今は糸（Ito）だけ。種類を足す時は、ここに足して描き手を分ける
+local EGAKITE: { [string]: boolean } = { Ito = true }
 local MAKI = 2
 
 -- 糸を巻く所（巻く順。低い画質は先頭から KazuHikui 本）。骨の体の骨の名前の組（根元 → 先）と、R15 の体の部品の名前、
@@ -196,7 +198,7 @@ local function step(dt: number)
 		for _, jotai in jotaiFolder:GetChildren() do
 			local id = jotai:GetAttribute(ATTRIBUTE)
 			local teigi = if type(id) == "string" then Config.Jakutai.Teigi[id] else nil
-			local model = if teigi and teigi.Mitame == "Ito" then kotaiFolder:FindFirstChild(jotai.Name) else nil
+			local model = if teigi and EGAKITE[teigi.Mitame] then kotaiFolder:FindFirstChild(jotai.Name) else nil
 			if model and model:IsA("Model") then
 				miru[jotai.Name] = model
 			end
