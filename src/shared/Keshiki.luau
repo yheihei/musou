@@ -4,6 +4,9 @@
 -- 進みの元は行で選ぶ（#341。戦闘の時間か、段階の目標の今の段。susumiMotoOf）。ステージ ID では分けない。
 -- 出撃した区画の範囲の外（ロビー）にいる間は、ロビーの行（LOBBY）を同じ当て方で当てる（#338。irubekiOf・kirikaeOf）。
 -- 画面に当てるのはクライアントの KeshikiController で、自分の画面だけを変える（サーバーの Lighting は変えない）。
+-- 天気（#404。Tenki.luau。曇り・雨）は、出撃した区画の範囲の中にいる間だけ、行の姿（行の無い区画は元の景色）に変え方
+-- （Config.TenkiKae）を掛ける（tenkiSugataOf）。変え方は行の省ける欄 Tenki、無ければ Tenki 節の Kae の共通の値。晴れの間は
+-- 姿を変えない（入力のまま返す）。
 -- Roblox の API は使わない。
 
 local Config = require("./Config")
@@ -165,6 +168,96 @@ function Keshiki.mazeru(a: Sugata, b: Sugata, t: number): Sugata
 			Color = iro(a.Kumo.Color, b.Kumo.Color, w),
 		},
 	}
+end
+
+-- 天気 tenki（Tenki.luau の天気の名前）が、区画 def（行の無い区画は nil）の姿に掛ける変え方（#404）。行の欄 Tenki に
+-- あればその値、無ければ Tenki 節の Kae の共通の値。晴れ・変え方の無い天気・名前でない値は nil（変えない）
+function Keshiki.tenkiKaeOf(def: Def?, tenki: unknown): Config.TenkiKae?
+	if type(tenki) ~= "string" then
+		return nil
+	end
+	local gyo = if def and def.Tenki then def.Tenki[tenki] else nil
+	return gyo or Config.Tenki.Kae[tenki]
+end
+
+-- 姿 s に、天気の変え方 kae を掛けた姿（#404）。日の向き（ClockTime・GeographicLatitude）と、霧の Offset・Bloom の Size と
+-- Threshold・SunRays の Spread・色の補正の Brightness は変えない
+function Keshiki.tenkiKakeru(s: Sugata, kae: Config.TenkiKae): Sugata
+	local function bai(rgb: { number }, b: number): { number }
+		return { rgb[1] * b, rgb[2] * b, rgb[3] * b }
+	end
+	return {
+		ClockTime = s.ClockTime,
+		GeographicLatitude = s.GeographicLatitude,
+		Brightness = s.Brightness * kae.Akarusa,
+		ExposureCompensation = s.ExposureCompensation + kae.Roshutsu,
+		Ambient = bai(s.Ambient, kae.Ambient),
+		OutdoorAmbient = bai(s.OutdoorAmbient, kae.Ambient),
+		EnvironmentDiffuseScale = s.EnvironmentDiffuseScale * kae.Kankyo,
+		EnvironmentSpecularScale = s.EnvironmentSpecularScale * kae.Kankyo,
+		Kiri = {
+			Density = math.clamp(s.Kiri.Density + kae.KiriDensity, 0, 1),
+			Offset = s.Kiri.Offset,
+			Color = iro(s.Kiri.Color, kae.KiriIro, math.clamp(kae.KiriMaze, 0, 1)),
+			Decay = iro(s.Kiri.Decay, kae.KiriIro, math.clamp(kae.KiriMaze, 0, 1)),
+			Glare = s.Kiri.Glare * kae.KiriGlare,
+			Haze = math.max(s.Kiri.Haze + kae.KiriHaze, 0),
+		},
+		Iro = {
+			Brightness = s.Iro.Brightness,
+			Contrast = s.Iro.Contrast + kae.Contrast,
+			Saturation = s.Iro.Saturation + kae.Saido,
+			TintColor = iro(s.Iro.TintColor, kae.Tint, math.clamp(kae.TintMaze, 0, 1)),
+		},
+		Bloom = {
+			Intensity = s.Bloom.Intensity * kae.Bloom,
+			Size = s.Bloom.Size,
+			Threshold = s.Bloom.Threshold,
+		},
+		SunRays = {
+			Intensity = s.SunRays.Intensity * kae.SunRays,
+			Spread = s.SunRays.Spread,
+		},
+		Kumo = {
+			Cover = math.max(s.Kumo.Cover, kae.KumoCover),
+			Density = math.max(s.Kumo.Density, kae.KumoDensity),
+			Color = iro(s.Kumo.Color, kae.KumoIro, math.clamp(kae.KumoMaze, 0, 1)),
+		},
+	}
+end
+
+-- 天気が姿を変えるか（#404）。mae は前の天気、ima は今の天気、w は前の天気の姿から今の天気の姿へ寄せる重み（Tenki.soraOf）。
+-- 今の天気に変え方があるか、前の天気の変え方からまだ寄せきっていない間。晴れのまま・晴れへ寄せきった後は false
+function Keshiki.tenkiKikuKa(def: Def?, mae: unknown, ima: unknown, w: number): boolean
+	return Keshiki.tenkiKaeOf(def, ima) ~= nil or (Keshiki.tenkiKaeOf(def, mae) ~= nil and w < 1)
+end
+
+-- 姿 s（行の進みを混ぜた後の姿。行の無い区画は元の景色）に天気を掛けた姿（#404）。前の天気 mae の姿から今の天気 ima の
+-- 姿へ、重み w（Tenki.soraOf。0 は前の天気、1 は今の天気）で混ぜる。天気が姿を変えない間（tenkiKikuKa が false。晴れのまま）は
+-- s をそのまま返す（今までと同じ値を画面に書く）
+function Keshiki.tenkiSugataOf(s: Sugata, def: Def?, mae: unknown, ima: unknown, w: number): Sugata
+	if not Keshiki.tenkiKikuKa(def, mae, ima, w) then
+		return s
+	end
+	local kaeMae, kaeIma = Keshiki.tenkiKaeOf(def, mae), Keshiki.tenkiKaeOf(def, ima)
+	local a = if kaeMae then Keshiki.tenkiKakeru(s, kaeMae) else s
+	local b = if kaeIma then Keshiki.tenkiKakeru(s, kaeIma) else s
+	if w <= 0 then
+		return a
+	elseif w >= 1 then
+		return b
+	end
+	return Keshiki.mazeru(a, b, w)
+end
+
+-- 天気を当てる所か（#404）。row は今当てている景色の行の名前（無ければ nil）、naka は体が出撃した区画の範囲の中か。
+-- 天気は出撃したステージの状態なので、区画の行を当てている間と、行の無い区画の範囲の中にいる間だけ当てる。ロビーの行
+-- （範囲の外で待つ人・戻った後）には当てない
+function Keshiki.tenkiAteruKa(row: string?, naka: boolean): boolean
+	if row then
+		return row ~= Keshiki.LOBBY
+	end
+	return naka
 end
 
 -- 今の値 ima を目標 mokuhyo へ dt 秒ぶん寄せる。byo 秒で 0 から 1 まで動く速さを超えない

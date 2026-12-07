@@ -518,3 +518,138 @@ test(
 		expect(def.Kirikae > 0).toBe(true)
 	end
 )
+
+-- 天気（#404）が景色の姿に掛ける変え方
+local AME_KAE = Config.Tenki.Kae.Ame
+local KUMORI_KAE = Config.Tenki.Kae.Kumori
+
+test(
+	"天気の変え方は、行の欄 Tenki があればその値、無ければ共通の値。晴れ・名前でない値・変え方の無い天気は nil（#404）",
+	function()
+		expect(Keshiki.tenkiKaeOf(nil, "Ame")).toBe(AME_KAE)
+		expect(Keshiki.tenkiKaeOf(nil, "Kumori")).toBe(KUMORI_KAE)
+		expect(Keshiki.tenkiKaeOf(DEF, "Ame")).toBe(AME_KAE)
+		for _, nashi in { "Hare", "Yuki", 1, false } do
+			expect(Keshiki.tenkiKaeOf(nil, nashi)).toBe(nil)
+			expect(Keshiki.tenkiKaeOf(DEF, nashi)).toBe(nil)
+		end
+		expect(Keshiki.tenkiKaeOf(DEF, nil)).toBe(nil)
+		-- 行に欄を書くと、その天気だけ行の値（ほかの天気は共通の値のまま）
+		local gyo = table.clone(DEF)
+		local kae = table.clone(AME_KAE)
+		kae.Akarusa = 0.2
+		gyo.Tenki = { Ame = kae }
+		expect(Keshiki.tenkiKaeOf(gyo, "Ame")).toBe(kae)
+		expect(Keshiki.tenkiKaeOf(gyo, "Kumori")).toBe(KUMORI_KAE)
+		expect(Keshiki.tenkiKaeOf(gyo, "Hare")).toBe(nil)
+	end
+)
+
+test(
+	"今の景色の行に天気の欄は無い（伊賀1〜3 とロビーの晴れの姿は変えていない）。欄を書くなら天気の名前で、晴れは書かない（#404）",
+	function()
+		for name, def in Config.Keshiki do
+			for tenki in def.Tenki or {} do
+				expect(tenki == "Kumori" or tenki == "Ame").toBe(true)
+			end
+			if name == "Lobby" or name == "Iga1" or name == "Iga2Shin" or name == "Iga3" then
+				expect(def.Tenki).toBe(nil)
+			end
+		end
+	end
+)
+
+test(
+	"晴れの間は姿を変えない（入力の表をそのまま返す）。晴れへ寄せきった後も同じ（#404）",
+	function()
+		for _, def in { DEF, Config.Keshiki.Iga2Shin, Config.Keshiki.Iga3, Config.Keshiki.Lobby } do
+			for _, s in { def.Hajime, def.Owari } do
+				expect(Keshiki.tenkiSugataOf(s, def, "Hare", "Hare", 1)).toBe(s)
+				expect(Keshiki.tenkiSugataOf(s, def, "Hare", "Hare", 0)).toBe(s)
+				expect(Keshiki.tenkiSugataOf(s, nil, "Hare", "Hare", 0.5)).toBe(s)
+				expect(Keshiki.tenkiSugataOf(s, def, "Ame", "Hare", 1)).toBe(s)
+				expect(Keshiki.tenkiSugataOf(s, def, nil, nil, 1)).toBe(s)
+			end
+		end
+		expect(Keshiki.tenkiKikuKa(nil, "Hare", "Hare", 0)).toBe(false)
+		expect(Keshiki.tenkiKikuKa(nil, "Hare", "Hare", 1)).toBe(false)
+		expect(Keshiki.tenkiKikuKa(nil, "Ame", "Hare", 1)).toBe(false)
+		expect(Keshiki.tenkiKikuKa(nil, "Ame", "Hare", 0.99)).toBe(true)
+		expect(Keshiki.tenkiKikuKa(nil, "Hare", "Ame", 0)).toBe(true)
+		expect(Keshiki.tenkiKikuKa(nil, "Ame", "Ame", 1)).toBe(true)
+		expect(Keshiki.tenkiKikuKa(DEF, "Hare", "Kumori", 0.3)).toBe(true)
+	end
+)
+
+test(
+	"雨は、前の天気の姿（重み 0）から雨の姿（重み 1）へ混ぜる。日の向きは変えず、暗く・霧は濃く・雲は厚くなる（#404）",
+	function()
+		for _, def in { DEF, Config.Keshiki.Iga2Shin, Config.Keshiki.Iga3 } do
+			for _, s in { def.Hajime, def.Owari } do
+				local hajime = Keshiki.tenkiSugataOf(s, def, "Hare", "Ame", 0)
+				local owari = Keshiki.tenkiSugataOf(s, def, "Hare", "Ame", 1)
+				local nakaba = Keshiki.tenkiSugataOf(s, def, "Hare", "Ame", 0.5)
+				expect(hajime).toEqual(s)
+				expect(owari).toEqual(Keshiki.tenkiKakeru(s, AME_KAE))
+				for _, sugata in { hajime, nakaba, owari } do
+					expect(sugata.ClockTime).toBe(s.ClockTime)
+					expect(sugata.GeographicLatitude).toBe(s.GeographicLatitude)
+				end
+				expect(owari.Brightness < s.Brightness).toBe(true)
+				expect(nakaba.Brightness).toBeNear((s.Brightness + owari.Brightness) / 2, 1e-9)
+				expect(owari.Kiri.Density >= s.Kiri.Density and owari.Kiri.Density <= 1).toBe(true)
+				expect(owari.Kumo.Cover >= s.Kumo.Cover and owari.Kumo.Cover >= AME_KAE.KumoCover).toBe(true)
+				expect(owari.SunRays.Intensity <= s.SunRays.Intensity).toBe(true)
+				expect(owari.Iro.Saturation < s.Iro.Saturation).toBe(true)
+				for _, rgb in
+					{ owari.Ambient, owari.OutdoorAmbient, owari.Kiri.Color, owari.Iro.TintColor, owari.Kumo.Color }
+				do
+					expect(#rgb).toBe(3)
+					for _, value in rgb do
+						expect(value >= 0 and value <= 255).toBe(true)
+					end
+				end
+				-- 雨から晴れへは逆向きに戻る
+				expect(Keshiki.tenkiSugataOf(s, def, "Ame", "Hare", 0)).toEqual(owari)
+				-- 曇りは雨ほど暗くしない
+				local kumori = Keshiki.tenkiSugataOf(s, def, "Hare", "Kumori", 1)
+				expect(kumori.Brightness < s.Brightness and kumori.Brightness > owari.Brightness).toBe(true)
+				-- 曇りから雨へは、曇りの姿から雨の姿へ
+				expect(Keshiki.tenkiSugataOf(s, def, "Kumori", "Ame", 0)).toEqual(kumori)
+				expect(Keshiki.tenkiSugataOf(s, def, "Kumori", "Ame", 1)).toEqual(owari)
+			end
+		end
+	end
+)
+
+test(
+	"天気を当てるのは、出撃した区画の行と、行の無い区画の範囲の中だけ。ロビーの行と範囲の外には当てない（#404）",
+	function()
+		expect(Keshiki.tenkiAteruKa("Iga1", true)).toBe(true)
+		expect(Keshiki.tenkiAteruKa("Iga3", false)).toBe(true)
+		expect(Keshiki.tenkiAteruKa(Keshiki.LOBBY, true)).toBe(false)
+		expect(Keshiki.tenkiAteruKa(Keshiki.LOBBY, false)).toBe(false)
+		expect(Keshiki.tenkiAteruKa(nil, true)).toBe(true)
+		expect(Keshiki.tenkiAteruKa(nil, false)).toBe(false)
+	end
+)
+
+test("共通の変え方の値は、色が RGB、寄せる割合が 0〜1、倍率が 0 以上（#404）", function()
+	for _, kae in Config.Tenki.Kae do
+		for _, rgb in { kae.KiriIro, kae.Tint, kae.KumoIro } do
+			expect(#rgb).toBe(3)
+			for _, value in rgb do
+				expect(value >= 0 and value <= 255).toBe(true)
+			end
+		end
+		for _, wari in { kae.KiriMaze, kae.TintMaze, kae.KumoMaze, kae.KumoCover, kae.KumoDensity } do
+			expect(wari >= 0 and wari <= 1).toBe(true)
+		end
+		for _, bai in { kae.Akarusa, kae.Ambient, kae.Kankyo, kae.KiriGlare, kae.Bloom, kae.SunRays } do
+			expect(bai >= 0 and bai <= 1).toBe(true)
+		end
+		expect(kae.KiriDensity >= 0).toBe(true)
+		expect(kae.KiriHaze >= 0).toBe(true)
+		expect(kae.Saido <= 0).toBe(true)
+	end
+end)
