@@ -243,43 +243,6 @@ local definitions: { [string]: { Teigi } } = {
 	},
 }
 
--- 伊賀4 の 3 段（要石。#362）。伊賀3 の攻城兵器と同じ仕組みの見た目替え（守る秒・耐久・士気・壊されたら出し直す秒は
--- Config.luau の Heiki 節のまま）。場所は docs/map/iga-4.md の図の 西 220,700・中 400,680・東 580,700 を、区画の中心からの
--- 位置（x = 図の x − 400、z = 図の y − 600）へ直したもの。手前の拠点は裂け目で、裂け目が味方軍のものの時だけ出る。
--- 働きは書かない（結界の門は、3 つとも働いて 3 段が済んだ時に段の効果で開く。Dankai.luau）
-definitions.Iga4 = {
-	{
-		id = "KanameNishi",
-		name = "西の要石",
-		dan = "Kanameishi",
-		kyoten = "SakeNishi",
-		x = -180,
-		z = 100,
-		mitame = "Kanameishi",
-		hataraki = {},
-	},
-	{
-		id = "KanameNaka",
-		name = "中の要石",
-		dan = "Kanameishi",
-		kyoten = "SakeSando",
-		x = 0,
-		z = 80,
-		mitame = "Kanameishi",
-		hataraki = {},
-	},
-	{
-		id = "KanameHigashi",
-		name = "東の要石",
-		dan = "Kanameishi",
-		kyoten = "SakeHigashi",
-		x = 180,
-		z = 100,
-		mitame = "Kanameishi",
-		hataraki = {},
-	},
-}
-
 Heiki.definitions = definitions
 
 -- 櫓の表。伊賀3 は外の門の線（z 65）の壁の上の、搦手門の東脇と大手門の西脇の 2 つ（#311 の PM判断 2026-12-05 17:15「櫓を門の

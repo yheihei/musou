@@ -661,7 +661,7 @@ test(
 			end
 			expect(Characters.shuryoKakuKa(id)).toBe(character.shuryoKaku == true)
 		end
-		-- 伊賀4 の骨組み（#362）の連合軍の岩爺も首領の格（docs/map/iga-4.md。伊賀2・3 の岩爺の ID には無いまま）
+		-- 伊賀4（#362 #399）の連合軍の岩爺も首領の格（docs/map/iga-4.md。伊賀2・3 の岩爺の ID には無いまま）
 		table.sort(aru)
 		expect(aru).toEqual({ "Atoza", "KariGanziRen" })
 		-- どのステージでも、格が役目（前の決まり）と違うのは、伊賀3 の味方の部隊の将のアトザだけ
@@ -677,7 +677,7 @@ test(
 				end
 			end
 		end
-		-- 伊賀4 の骨組み（#362）でも、部隊の将のアトザと岩爺は首領の格
+		-- 伊賀4（#362 #399）でも、部隊の将のアトザと岩爺は首領の格
 		table.sort(chigau)
 		expect(chigau).toEqual({ "Iga3.Atoza", "Iga4.Atoza", "Iga4.KariGanziRen" })
 		-- 伊賀1 のアトザは敵軍の首領（役目で首領の格。前と同じ）

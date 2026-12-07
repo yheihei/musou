@@ -154,7 +154,7 @@ test(
 				local clan = if character.kari then Config.Appearance.KariKaradaClan[character.clan] else nil
 				expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe(clan or "GeninFuma")
 				expect(JoninKarada.kariKaradaOf(id, "Mikatagun")).toBe(clan or "GeninIga")
-				if character.clan ~= "Koga" then
+				if character.clan ~= "Koga" and character.clan ~= "Saika" then
 					expect(clan).toBe(nil)
 				end
 			else
@@ -165,7 +165,13 @@ test(
 		expect(count > 0).toBe(true)
 		expect(JoninKarada.kariKaradaOf("Nobody", "Tekigun")).toBe(nil)
 		-- 甲賀の仮の将は、どちらの軍に付いても甲賀の下忍の型紙を借り、借りた下忍の体は今までどおり大きくする
-		expect(Config.Appearance.KariKaradaClan).toEqual({ Koga = "GeninKoga" })
+		-- 雑賀の仮の将（伊賀4 の敵将と鉄砲頭。#399）は雑賀の下忍の型紙
+		expect(Config.Appearance.KariKaradaClan).toEqual({ Koga = "GeninKoga", Saika = "GeninSaika" })
+		for _, id in { "KariMagoichi", "KariBenten", "KariTeppo1" } do
+			expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe("GeninSaika")
+			expect(JoninKarada.scaleOf(id, "GeninSaika")).toBe(Config.Appearance.ShikenKaradaScale)
+		end
+		expect(JoninKarada.neOf("GeninSaika")).toBe(JoninKarada.neOf("GeninFuma"))
 		for _, id in { "KariOto", "KariUka", "KariKogaBan1", "KariGanziJo" } do
 			expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe("GeninKoga")
 			expect(JoninKarada.scaleOf(id, "GeninKoga")).toBe(Config.Appearance.ShikenKaradaScale)

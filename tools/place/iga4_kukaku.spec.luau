@@ -1,11 +1,10 @@
 --!strict
--- 伊賀4 の区画を置く道具（iga4_kukaku.luau）の検査（#362）。サーバーが作る灰箱の区画（KukakuService.tsukuruKariKukaku）と同じ
--- 床・外周の壁・範囲が組めること、拠点・門・要石の座標が地図（docs/map/iga-4.md）と合い区画の内に収まること、ほかの区画と
+-- 伊賀4 の区画を置く道具（iga4_kukaku.luau）の検査（#362 #399）。サーバーが作る灰箱の区画（KukakuService.tsukuruKariKukaku）と同じ
+-- 床・外周の壁・範囲が組めること、拠点・門の座標が地図（docs/map/iga-4.md）と合い区画の内に収まること、ほかの区画と
 -- ロビーに触れず前の状態を失わないこと、TAMESHI はテストプレイのサーバーでだけ通り、サーバーの灰箱を置き換えて目印を
 -- 引き継ぐことを確かめる。Studio の確かめの代わりにはしない
 local Config = require("../../src/shared/Config")
 local Haichi = require("../../src/shared/Haichi")
-local Heiki = require("../../src/shared/Heiki")
 local Mejirushi = require("../../src/shared/Mejirushi")
 local Iga4Kukaku = require("./iga4_kukaku")
 local roblox = require("@lune/roblox")
@@ -35,7 +34,6 @@ local function sekai(placeId: number?, isRunning: boolean?, isServer: boolean?):
 		workspace = workspace,
 		serverStorage = serverStorage,
 		haichi = haichi,
-		heiki = Heiki.listOf("Iga4"),
 		mon = Config.Mon,
 		mejirushi = Mejirushi,
 		addTag = function(instance: any, tag: string)
@@ -44,7 +42,7 @@ local function sekai(placeId: number?, isRunning: boolean?, isServer: boolean?):
 		-- 呼ぶたびに 1 秒進む時刻（控えのフォルダの名前が重ならない）
 		now = function()
 			kai += 1
-			return string.format("20261206-0000%02d", kai)
+			return string.format("20261208-0000%02d", kai)
 		end,
 	}
 	return { env = env, workspace = workspace, stages = stages, serverStorage = serverStorage, tags = tags }
@@ -116,7 +114,7 @@ test(
 )
 
 test(
-	"地図の写し（ZU）は docs/map/iga-4.md の拠点 12・門 5・要石 3 の表と同じで、配置の構成（Haichi の Iga4）と兵器の表（Heiki の Iga4）とも合い、全部が区画の内。違えば置かずに止める",
+	"地図の写し（ZU）は docs/map/iga-4.md の拠点 20・門 7 の表と同じで、配置の構成（Haichi の Iga4）とも合い、全部が区画の内。違えば置かずに止める",
 	function()
 		local zu = Iga4Kukaku.ZU
 		local doc = testkit.readFile("docs/map/iga-4.md") :: string
@@ -127,10 +125,10 @@ test(
 				gyo[id] = line
 			end
 		end
-		local kyotenKazu, monKazu, kanameKazu = 0, 0, 0
+		local kyotenKazu, monKazu = 0, 0
 		for id, item in zu.kyoten do
 			kyotenKazu += 1
-			-- | 拠点 | `ID` | 開始時の軍 | 図 | (x, z) | 大きさ |
+			-- | 拠点 | `ID` | 画面の名前 | 開始時の軍 | (x, z) | 大きさ | 案の図 |
 			expect(gyo[id] ~= nil).toBe(true)
 			if not aru(gyo[id], `| ({item.x}, {item.z}) | {item.sizeX} × {item.sizeZ} |`) then
 				error(`地図の拠点 {id} の行が写しと違う: {gyo[id]}`)
@@ -138,67 +136,65 @@ test(
 		end
 		for id, item in zu.mon do
 			monKazu += 1
-			-- | 門 | `ID` | 図 | (x, z) | 幅 | …
+			-- | 門 | `ID` | 種類 | (x, z) | 幅 | …
 			expect(gyo[id] ~= nil).toBe(true)
 			if not aru(gyo[id], `| ({item.x}, {item.z}) | {item.haba} |`) then
 				error(`地図の門 {id} の行が写しと違う: {gyo[id]}`)
 			end
 		end
-		for id, item in zu.kaname do
-			kanameKazu += 1
-			-- | 要石 | `ID` | 手前の拠点 | 図 → (x, z) | …
-			expect(gyo[id] ~= nil).toBe(true)
-			if not aru(gyo[id], `→ ({item.x}, {item.z}) |`) then
-				error(`地図の要石 {id} の行が写しと違う: {gyo[id]}`)
-			end
-		end
-		expect({ kyotenKazu, monKazu, kanameKazu }).toEqual({ 12, 5, 3 })
-		expect(aru(doc, "区画は 800 × 1200")).toBe(true)
+		expect({ kyotenKazu, monKazu }).toEqual({ 20, 7 })
+		expect(aru(doc, "区画は 1000 × 1200")).toBe(true)
 		expect(aru(doc, "区画の中心はワールドの (0, -11500)")).toBe(true)
-		expect({ zu.chushin.x, zu.chushin.z, zu.sizeX, zu.sizeZ }).toEqual({ 0, -11500, 800, 1200 })
-		-- 構成・兵器の表と合い、区画の内
-		expect(Iga4Kukaku.awaseOf(haichi, Heiki.listOf("Iga4"))).toEqual({})
+		expect({ zu.chushin.x, zu.chushin.z, zu.sizeX, zu.sizeZ }).toEqual({ 0, -11500, 1000, 1200 })
+		-- 構成と合い、区画の内
+		expect(Iga4Kukaku.awaseOf(haichi)).toEqual({})
 		expect(Iga4Kukaku.hamidashiOf(Config.Mon.Atsusa)).toEqual({})
-		-- 壁を厚くすると、縁に近い物からはみ出す（南の縁から 40 の連合の本陣、北の縁から 110 の封印の岩戸、東西の縁から
-		-- 105・115 の杉林・沢・裂け目）
-		expect(Iga4Kukaku.hamidashiOf(50)).toEqual({ "kyoten RengoJin" })
-		expect(Iga4Kukaku.hamidashiOf(120)).toEqual({
-			"kyoten HigashiSawa",
-			"kyoten Iwato",
-			"kyoten NishiSugi",
+		-- 壁を厚くすると、縁に近い物からはみ出す（南の縁から 40 の雨乞いの祭壇、南北の縁から 50 の両軍の本陣、東西の縁から
+		-- 55 の両翼の山の拠点）
+		expect(Iga4Kukaku.hamidashiOf(45)).toEqual({ "kyoten Saidan" })
+		expect(Iga4Kukaku.hamidashiOf(58)).toEqual({
+			"kyoten HigashiFumoto",
+			"kyoten KohakuJin",
+			"kyoten OneGuchi",
+			"kyoten OneToride",
 			"kyoten RengoJin",
-			"kyoten SakeHigashi",
-			"kyoten SakeNishi",
+			"kyoten Saidan",
+			"kyoten SaikaHonjin",
 		})
-		-- 構成の拠点・門か、兵器の表の要石が動いていたら、違う所を返して止める
+		-- 構成の拠点・門が動いていたら、違う所を返して止める
 		local mejirushi = table.clone(haichi.shikenMejirushi :: Haichi.ShikenMejirushi)
 		mejirushi.kyoten = table.clone(mejirushi.kyoten)
-		mejirushi.kyoten.Iwato = { x = 0, z = -445, sizeX = 100, sizeZ = 100 }
+		mejirushi.kyoten.SaikaHonjin = { x = 0, z = -505, sizeX = 100, sizeZ = 100 }
 		local mon = table.clone(mejirushi.mon :: { Haichi.MonIchi })
-		mon[4] = table.clone(mon[4])
-		mon[4].haba = 40
+		mon[3] = table.clone(mon[3])
+		mon[3].haba = 60
 		mejirushi.mon = mon
 		local zureta = table.clone(haichi)
 		zureta.shikenMejirushi = mejirushi
-		local heiki = table.clone(Heiki.listOf("Iga4"))
-		heiki[2] = table.clone(heiki[2])
-		heiki[2].z = 90
-		expect(Iga4Kukaku.awaseOf(zureta, heiki)).toEqual({
-			"kyoten Iwato is (0, -445) 100 x 100 (map: (0, -440) 100 x 100)",
-			"mon KekkaiMon is (0, 20) haba 40 (map: (0, 20) haba 60)",
-			"kaname KanameNaka is (0, 90) (map: (0, 80))",
+		expect(Iga4Kukaku.awaseOf(zureta)).toEqual({
+			"kyoten SaikaHonjin is (0, -505) 100 x 100 (map: (0, -500) 100 x 100)",
+			"mon SakuMonNaka is (0, -40) haba 60 (map: (0, -40) haba 40)",
 		})
 		local s = sekai()
 		s.env.haichi = zureta
 		local out = Iga4Kukaku.run(s.env, "place", false)
-		expect(aru(out, "STOP: coordinates differ from docs/map/iga-4.md: kyoten Iwato")).toBe(true)
+		expect(aru(out, "STOP: coordinates differ from docs/map/iga-4.md: kyoten SaikaHonjin")).toBe(true)
 		expect(s.stages:FindFirstChild("Iga4")).toBe(nil)
-		expect(Iga4Kukaku.awaseOf({}, {})).toEqual({ "haichi has no shikenMejirushi" })
-		-- 兵器の表が読めない（要石が無い）時も止める
-		expect(Iga4Kukaku.awaseOf(haichi, nil)).toEqual({
-			"kaname KanameHigashi is not in heiki",
-			"kaname KanameNaka is not in heiki",
-			"kaname KanameNishi is not in heiki",
+		expect(Iga4Kukaku.awaseOf({})).toEqual({ "haichi has no shikenMejirushi" })
+		-- 構成に無い拠点・門、地図に無い拠点・門も違いに出る
+		local kaketa = table.clone(haichi)
+		local kaketaMejirushi = table.clone(haichi.shikenMejirushi :: Haichi.ShikenMejirushi)
+		kaketaMejirushi.kyoten = table.clone(kaketaMejirushi.kyoten)
+		kaketaMejirushi.kyoten.Saidan = nil
+		kaketaMejirushi.kyoten.Nazo = { x = 0, z = 0, sizeX = 10, sizeZ = 10 }
+		local kaketaMon = table.clone(kaketaMejirushi.mon :: { Haichi.MonIchi })
+		table.remove(kaketaMon, 7)
+		kaketaMejirushi.mon = kaketaMon
+		kaketa.shikenMejirushi = kaketaMejirushi
+		expect(Iga4Kukaku.awaseOf(kaketa)).toEqual({
+			"kyoten Nazo is not in the map",
+			"kyoten Saidan is not in haichi",
+			"mon HonjinKido is not in haichi",
 		})
 	end
 )
@@ -211,7 +207,7 @@ test(
 		local lines = string.split(out, "\n")
 		expect(lines).toEqual({
 			`[Iga4Kukaku] version {Iga4Kukaku.VERSION} MODE check`,
-			"floor 1, outer walls 4, bounds 1, kukaku 800 x 1200 center (0, -11500), kyoten 12 mon 5 kaname 3 match docs/map/iga-4.md and are inside, nearest Iga3 2400 (need 1024)",
+			"floor 1, outer walls 4, bounds 1, kukaku 1000 x 1200 center (0, -11500), kyoten 20 mon 7 match docs/map/iga-4.md and are inside, nearest Iga3 2400 (need 1024)",
 			"checked only (nothing changed)",
 		})
 		expect(string.match(out, "[\128-\255]")).toBe(nil)
@@ -236,7 +232,7 @@ test(
 		s.stages:FindFirstChild("Test"):Destroy()
 		expect({ Iga4Kukaku.tonariOf(s.env, zu.chushin, zu.sizeX, zu.sizeZ) }).toEqual({ "Lobby", 10800 })
 		-- 自分（前に置いた Iga4）は数えない
-		kukakuOku(s, "Iga4", 0, -11500, 800, 1200):SetAttribute(Iga4Kukaku.MARK, "mae")
+		kukakuOku(s, "Iga4", 0, -11500, 1000, 1200):SetAttribute(Iga4Kukaku.MARK, "mae")
 		expect({ Iga4Kukaku.tonariOf(s.env, zu.chushin, zu.sizeX, zu.sizeZ) }).toEqual({ "Lobby", 10800 })
 		-- ほかの区画の地形（Terrain の塗った印ごとの範囲。#370）も数える。伊賀3 の地形（z -9472〜-6592）は南へ 1428
 		local Chikei = require("../../src/shared/Chikei")
@@ -280,9 +276,9 @@ test(
 		expect(kukaku:GetAttribute(Iga4Kukaku.MARK)).toBe(Iga4Kukaku.VERSION)
 		expect(kukaku:GetAttribute("KariKukaku")).toBe(nil)
 		expect(#kukaku:GetChildren()).toBe(6)
-		-- 床: 800 × 4 × 1200、上の面が 0、区画の中心 (0, -11500)
+		-- 床: 1000 × 4 × 1200、上の面が 0、区画の中心 (0, -11500)
 		local yuka = kukaku:FindFirstChild("Floor") :: any
-		expect({ yuka.Size.X, yuka.Size.Y, yuka.Size.Z }).toEqual({ 800, 4, 1200 })
+		expect({ yuka.Size.X, yuka.Size.Y, yuka.Size.Z }).toEqual({ 1000, 4, 1200 })
 		local p = yuka.CFrame.Position
 		expect({ p.X, p.Y, p.Z }).toEqual({ 0, -2, -11500 })
 		expect(yuka.Anchored).toBe(true)
@@ -293,9 +289,9 @@ test(
 			expect(part ~= nil).toBe(true)
 			expect(part.Size.Y).toBe(Config.Mon.Takasa)
 			expect(math.min(part.Size.X, part.Size.Z)).toBe(Config.Mon.Atsusa)
-			expect(math.max(part.Size.X, part.Size.Z)).toBe(if part.Size.X > part.Size.Z then 800 else 1200)
+			expect(math.max(part.Size.X, part.Size.Z)).toBe(if part.Size.X > part.Size.Z then 1000 else 1200)
 			expect(part.CFrame.Position.Y).toBe(Config.Mon.Takasa / 2)
-			expect(math.abs(part.CFrame.Position.X) <= 400 and math.abs(part.CFrame.Position.Z + 11500) <= 600).toBe(
+			expect(math.abs(part.CFrame.Position.X) <= 500 and math.abs(part.CFrame.Position.Z + 11500) <= 600).toBe(
 				true
 			)
 			expect(part.Anchored).toBe(true)
@@ -303,7 +299,7 @@ test(
 		end
 		-- 範囲の目印: タグつきで、当たらない。編集中のプレースでは薄く見える
 		local bounds = kukaku:FindFirstChild("Mejirushi"):FindFirstChild("Bounds") :: any
-		expect({ bounds.Size.X, bounds.Size.Y, bounds.Size.Z }).toEqual({ 800, 100, 1200 })
+		expect({ bounds.Size.X, bounds.Size.Y, bounds.Size.Z }).toEqual({ 1000, 100, 1200 })
 		expect({ bounds.CFrame.Position.X, bounds.CFrame.Position.Y, bounds.CFrame.Position.Z }).toEqual({
 			0,
 			25,
@@ -363,7 +359,7 @@ test(
 		local first = s.stages:FindFirstChild("Iga4")
 		local again = Iga4Kukaku.run(s.env, "place", false)
 		expect(aru(again, `current: version {Iga4Kukaku.VERSION}`)).toBe(true)
-		expect(aru(again, "previous kukaku moved to ServerStorage.Iga4KukakuHokan.20261206-")).toBe(true)
+		expect(aru(again, "previous kukaku moved to ServerStorage.Iga4KukakuHokan.20261208-")).toBe(true)
 		-- 編集中のプレースでは、目印を引き継がない（コードが構成から作る）
 		expect(aru(again, "carried over")).toBe(false)
 		local second = s.stages:FindFirstChild("Iga4")

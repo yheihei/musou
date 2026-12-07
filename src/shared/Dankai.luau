@@ -685,38 +685,39 @@ local definitions: { [string]: Teigi } = {
 	},
 }
 
--- 伊賀4「封印の岩戸」（題は仮）の骨組み（#362 の PM判断 2026-12-06 03:20。Stages.luau・Haichi.luau の Iga4。案の 6 段は
--- docs/map/iga-4.md）。物語の答えに寄らない 1〜3 段だけを、今ある条件・効果で置く。文は仮。4〜6 段（救出・正体・決着）を足す
--- までは、3 段が済むと表の勝ちの理由で終わる（仮の終わり。勝ちの理由は 6 段を足す時に決め直す）
--- - 味方の将は付いてくる人物（tsuiju）にしない（配置の部隊の将）。窮地・倒せない強敵・無限の追手はまだ無い
+-- 伊賀4「雑賀の山の決戦」の土台（#398 の本人の確定 2026-12-07。#399。Stages.luau・Haichi.luau の Iga4。案の 10 段は
+-- docs/map/iga-4.md）。1〜3 段だけを、今ある条件・効果で置く。文は仮。4 段から先（火薬の策・雨乞い・柵・山攻め・裏切り・
+-- 決着。#405・#406・#415）を足すまでは、3 段が済むと表の勝ちの理由で終わる（仮の終わり。勝ちの理由は 10 段を足す時に、
+-- 敵軍の首領の孫市の撃破へ決め直す）
+-- - 2・3 段は策（制限時間 seigenByo。冒頭の「制限時間のある段」）。時間切れでも次の段へ進む。策を落とした時の報い（敵の
+--   士気・雨乞いの難しさ）と、成功した時の効果（射線の表示・鉄砲隊の向き）は、策の連鎖（#405）で足す。秒は仮
+-- - 3 段の「風魔が尾根口を取る」は、今ある制圧の条件（味方軍が尾根口を 1 度落とす。誰が落としてもよい）で持つ。西の筋の
+--   風魔の 3 隊（アトザ・アウン・カルマ）は開始時から連合の本陣の西の持ち場で待ち、2 段が済んだ（か、時間切れで進んだ）
+--   時に動き出して尾根口へ向かう
+-- - 門 7 つは、どの段も開けない（柵は雨の後、山の木戸は 7・8 段。1〜3 段の間は全部閉じたまま）
+-- - 窮地・倒せない強敵・無限の追手・付いてくる人物はまだ無い
 definitions.Iga4 = {
 	dan = {
-		-- 1 開戦: 山門前の陣を落とす → 山門・西の木戸・東の木戸が開く
+		-- 1 着陣: 関の陣を落とす
 		{
-			id = "Sanmon",
-			mokuhyo = "DankaiIga4Sanmon",
-			joken = { shurui = "Seiatsu", kyotenList = { "SanmonMae" } },
-			koka = {
-				{ shurui = "MonAkeru", mon = "NishiKido" },
-				{ shurui = "MonAkeru", mon = "Sanmon" },
-				{ shurui = "MonAkeru", mon = "HigashiKido" },
-			},
+			id = "Chakujin",
+			mokuhyo = "DankaiIga4Chakujin",
+			joken = { shurui = "Seiatsu", kyotenList = { "SekiJin" } },
 		},
-		-- 2 裂け目: 西・参道・東の裂け目を 3 つとも落とす（順は問わない。裂け目は援軍の門。Haichi.luau の engunMon）→
-		-- 要石を壊しに来る 3 隊が出る。3 段の番に、裂け目が味方軍のものなら要石が出る（Heiki.luau）
+		-- 2 物見の策: 西の物見台・中の林・東の沢を 3 つとも落とす（順は問わない。180 秒）→ 西の筋の風魔の 3 隊が動き出す
 		{
-			id = "Sakeme",
-			mokuhyo = "DankaiIga4Sakeme",
-			joken = { shurui = "Seiatsu", kyotenList = { "SakeNishi", "SakeSando", "SakeHigashi" } },
-			koka = { { shurui = "Shutsugen", butai = { "TekiIshi1", "TekiIshi2", "TekiIshi3" } } },
+			id = "Monomi",
+			mokuhyo = "DankaiIga4Monomi",
+			joken = { shurui = "Seiatsu", kyotenList = { "MonomiNishi", "NakaHayashi", "HigashiSawa" } },
+			seigenByo = 180,
+			koka = { { shurui = "Ugokidasu", butai = { "MikataAtoza", "MikataAun", "MikataKarma" } } },
 		},
-		-- 3 要石: 西・中・東の要石を守り切って 3 つとも働かせる（伊賀3 の攻城兵器と同じ仕組み。Heiki.luau）→ 結界の門が開く。
-		-- 門は 3 つそろった時に開く（要石の働きには門を書かない。1 つ目で開かないように、段の効果で開ける）
+		-- 3 陽動の策: 風魔が尾根口を取る（味方軍が尾根口を落とす。240 秒）
 		{
-			id = "Kanameishi",
-			mokuhyo = "DankaiIga4Kanameishi",
-			joken = { shurui = "HeikiZenin", heikiList = { "KanameNishi", "KanameNaka", "KanameHigashi" } },
-			koka = { { shurui = "MonAkeru", mon = "KekkaiMon" } },
+			id = "Yodo",
+			mokuhyo = "DankaiIga4Yodo",
+			joken = { shurui = "Seiatsu", kyotenList = { "OneGuchi" } },
+			seigenByo = 240,
 		},
 	},
 	shori = "TekigunHonjinSeiatsu",

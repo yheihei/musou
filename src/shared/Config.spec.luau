@@ -2949,7 +2949,7 @@ local SNAPSHOT = {
 		BoneKaoAge = { Kakudo = { Karma = 20, Jin = 20, Aun = 20, Atoza = 20 }, Neru = 0.3, Tatsu = 0.6, Byo = 0.15 },
 		BoneAshiYose = { Karma = { Mata = 10, Hiza = 0 } },
 		ShikenKarada = { Tekigun = "GeninFuma", Mikatagun = "GeninIga" },
-		KariKaradaClan = { Koga = "GeninKoga" },
+		KariKaradaClan = { Koga = "GeninKoga", Saika = "GeninSaika" },
 		ShikenKaradaScale = 1.2,
 		KashiraKaradaScale = { KitsuneBi = 1.5 },
 		BukiNashiKarada = { KitsuneBi = true, Kudagitsune = true },
@@ -3659,9 +3659,10 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.TairyokuBar = Config.TairyokuBar
 	-- 見た目を作る重さの上限（#317。仮の値。値は Omosa.spec.luau が確かめる）
 	SNAPSHOT.Omosa = Config.Omosa
-	-- 伊賀4 の骨組み（#362）の値は、Config の終わりで各節の表へ足す（値は Iga4.spec.luau が確かめる。Kata 節の Kojin・Hamari・
+	-- 伊賀4（#399）の値は、Config の終わりで各節の表へ足す（値は Iga4.spec.luau が確かめる。Kata 節の Kojin・Hamari・
 	-- Kari は上で今の値と比べている）
 	SNAPSHOT.Butai.Heisu.Iga4 = Config.Butai.Heisu.Iga4
+	SNAPSHOT.Butai.HeisuBairitsu.Iga4 = Config.Butai.HeisuBairitsu.Iga4
 	SNAPSHOT.Shiki.StageInitial.Iga4 = Config.Shiki.StageInitial.Iga4
 	expect(Config).toEqual(SNAPSHOT)
 	-- 確かめるために消した毒を戻す

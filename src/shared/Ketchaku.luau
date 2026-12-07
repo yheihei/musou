@@ -60,8 +60,6 @@ export type Stage = {
 		tekigun: string?,
 	},
 	eventScenes: { kachiKaiwa: string? }?,
-	-- 敵軍を敵軍のクランと別の軍として出すステージの、軍の名前（Stages.luau の tekigunMitame。#362）。省くとクランの名前
-	tekigunMitame: { name: string }?,
 }
 
 -- 決着からの出来事の順（窓口の DumpKetchaku と spec で読む）。at は決着からの秒数
@@ -134,12 +132,6 @@ Ketchaku.stageShime = {
 
 local function gunName(clan: Characters.ClanId): string
 	return `{Characters.clanNames[clan]}軍`
-end
-
--- 敵軍の名前「<敵軍>軍」。敵軍の見た目の欄（tekigunMitame）があればその名前、ほかは敵軍のクランの名前
-local function tekigunName(stage: Stage): string
-	local mitame = stage.tekigunMitame
-	return if mitame then `{mitame.name}軍` else gunName(stage.tekigun)
 end
 
 local function namaeTsuki(characterId: string?, gobi: string, fallback: string): string
@@ -254,7 +246,7 @@ function Ketchaku.planOf(
 		serifu = if serifu then serifu.id else nil,
 		tsuzuki = tsuzuki,
 		title = if victory then shoriTitle(stage) else haibokuTitle(stage, reason, soloCharacterId),
-		sub = if victory then nil else `{tekigunName(stage)}勝利`,
+		sub = if victory then nil else `{gunName(stage.tekigun)}勝利`,
 		serifuSeconds = nobi + (if serifu then params.SerifuSeconds else params.NoSerifuSeconds),
 		yoinSeconds = params.YoinSeconds,
 	}

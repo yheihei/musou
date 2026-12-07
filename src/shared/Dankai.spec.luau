@@ -228,7 +228,7 @@ test(
 			table.insert(koka, { shurui = "Shutsugen", butai = { "TekiBan1" } })
 			return koka
 		end)).toEqual({ "Iga3 の段 Kishu の出す部隊 TekiBan1 は配置の待つ部隊に無い" })
-		-- 効果 Ugokidasu を書いているのは伊賀3 だけ（ほかのステージの段は今までどおり）
+		-- 効果 Ugokidasu を書いているのは伊賀3 と、伊賀4 の 2 段（西の陽動の風魔の 3 隊。#399）
 		local kaita = {}
 		for stageId, teigi in Dankai.definitions do
 			for _, dan in teigi.dan do
@@ -240,7 +240,7 @@ test(
 			end
 		end
 		table.sort(kaita)
-		expect(kaita).toEqual({ "Iga3:Kishu", "Iga3:Okukuruwa" })
+		expect(kaita).toEqual({ "Iga3:Kishu", "Iga3:Okukuruwa", "Iga4:Monomi" })
 	end
 )
 

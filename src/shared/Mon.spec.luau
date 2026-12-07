@@ -245,7 +245,7 @@ test(
 		expect(Mon.mitameOf(ita)).toBe("Ita")
 		expect(Mon.monpiKa(ita)).toBe(false)
 		expect(Mon.monpiNameOf("OteMon")).toBe("OteMonMonpi")
-		-- どの配置の門も、表にある種類。門扉にしない門は欄に書いた門だけ（伊賀4 の結界の門と岩戸）
+		-- どの配置の門も、表にある種類。門扉にしない門は欄に書いた門だけ（今は無い。伊賀4 の柵と木戸も門扉）
 		local itaNoMon: { string } = {}
 		local kazu: { [string]: number } = {}
 		for _, item in subeteNoMon() do
@@ -258,10 +258,10 @@ test(
 				kazu[item.stageId] = (kazu[item.stageId] or 0) + 1
 			end
 		end
-		expect(itaNoMon).toEqual({ "Iga4.KekkaiMon", "Iga4.IwatoMon" })
+		expect(itaNoMon).toEqual({})
 		expect(kazu.Iga2Shin).toBe(7)
 		expect(kazu.Iga3).toBe(5)
-		expect(kazu.Iga4).toBe(3)
+		expect(kazu.Iga4).toBe(7)
 	end
 )
 

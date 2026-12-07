@@ -678,7 +678,8 @@ test(
 		do
 			expect({ fragment, contains(problems, fragment) } :: { any }).toEqual({ fragment, true })
 		end
-		-- 今のステージで欄を書いているのは伊賀3 の 4 部隊だけ（伊賀1・伊賀2・伊賀4 の出方は今までどおり）
+		-- 今のステージで欄を書いているのは伊賀3 の 4 部隊と、伊賀4 の西の陽動の風魔の 3 部隊（#399。伊賀1・伊賀2 の出方は
+		-- 今までどおり）
 		local kaita = {}
 		for stageId, teigi in Haichi.definitions do
 			for _, butai in teigi.butai do
@@ -688,7 +689,15 @@ test(
 			end
 		end
 		table.sort(kaita)
-		expect(kaita).toEqual({ "Iga3:TekiBan1", "Iga3:TekiBan2", "Iga3:TekiBan3", "Iga3:TekiBan4" })
+		expect(kaita).toEqual({
+			"Iga3:TekiBan1",
+			"Iga3:TekiBan2",
+			"Iga3:TekiBan3",
+			"Iga3:TekiBan4",
+			"Iga4:MikataAtoza",
+			"Iga4:MikataAun",
+			"Iga4:MikataKarma",
+		})
 	end
 )
 
@@ -1544,16 +1553,14 @@ test(
 			"Iga3.MikataRei",
 			"Iga3.MikataShion",
 			"Iga3.MikataYui",
-			-- 伊賀4 の骨組み（#362）の味方の 9 部隊
+			-- 伊賀4（#399）の味方の攻略の 7 部隊（祭壇を守る岩爺・結は防衛で、並びが無い）
 			"Iga4.MikataAnne",
 			"Iga4.MikataAtoza",
 			"Iga4.MikataAun",
-			"Iga4.MikataGanzi",
 			"Iga4.MikataKarma",
 			"Iga4.MikataRei",
 			"Iga4.MikataSakuya",
 			"Iga4.MikataShion",
-			"Iga4.MikataYui",
 		})
 	end
 )

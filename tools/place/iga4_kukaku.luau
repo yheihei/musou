@@ -1,23 +1,23 @@
 --!strict
--- 伊賀4「封印の岩戸」（Iga4。題は仮）の区画を、Workspace.Stages.Iga4 に置く道具（#362 の PM判断 2026-12-06 03:20）。伊賀3 の
--- 区画の道具（iga3_kukaku.luau）と同じ形。ゲームには入らない（Rojo の同期の外）。中身をそのまま流して使う。Lune の検査
--- （iga4_kukaku.spec.luau）からも読む。
+-- 伊賀4「雑賀の山の決戦」（Iga4）の区画を、Workspace.Stages.Iga4 に置く道具（#399 の PM判断 2026-12-08 03:10。前の骨組み
+-- #362 の道具を置き換えた）。伊賀3 の区画の道具（iga3_kukaku.luau）と同じ形。ゲームには入らない（Rojo の
+-- 同期の外）。中身をそのまま流して使う。Lune の検査（iga4_kukaku.spec.luau）からも読む。
 --
 -- 置く物（伊賀2・伊賀3 の区画と同じ持ち方。区画のフォルダの下に並べる）
 -- - Floor: 平らな床（サーバーが作る灰箱の床と同じ大きさ・位置・色。KukakuService.tsukuruKariKukaku）
 -- - SotoKabeKita・Minami・Higashi・Nishi: 外周の壁（門の壁と同じ高さ・厚み・色）
 -- - Mejirushi.Bounds: 区画の範囲の目印（タグ Mejirushi）
 -- 置かない物（今までどおりコードが作る）
--- - 拠点・つながり・出撃地点の目印（HaichiService が配置の構成 shikenMejirushi から作る）と、門の壁と扉（MonService）、
---   要石（HeikiService）。位置がまだ仮の値なので、構成に持ったままにする
--- - 山・社・岩戸の見た目（まだ無い。伊賀4 の景色を作る時に足す）
+-- - 拠点・つながり・出撃地点の目印（HaichiService が配置の構成 shikenMejirushi から作る）と、門の壁と扉（MonService）。
+--   位置がまだ仮の値なので、構成に持ったままにする
+-- - 山・平野の地形（#400）と景色（#401）。地形は、この区画の拠点・門の座標（下の ZU。docs/map/iga-4.md）に合わせて作る
 --
 -- プレースに区画があると、サーバーは灰箱の区画を作らない（プレースの物を使う）。外せば（MODE remove）、サーバーが作る形へ
 -- 戻る。ほかの区画とロビーの物には触れない（Workspace.Stages.Iga4 と ServerStorage.Iga4KukakuHokan だけを変える）
 --
 -- 使い方
 -- - MODE "check": 何も変えない。プレース ID、編集中か（テストプレイ中は TAMESHI のときだけ）、Workspace.Stages、配置の構成、
---   拠点・門・要石の座標が地図（docs/map/iga-4.md の写し ZU）と合うか、区画の内に収まるか、ほかの区画・ロビーから離れているか、
+--   拠点・門の座標が地図（docs/map/iga-4.md の写し ZU）と合うか、区画の内に収まるか、ほかの区画・ロビーから離れているか、
 --   前に置いた物の印を確かめ、区画を親なしで組んで部品の数を返す
 -- - MODE "place": 確かめが通ったときだけ置く。前に置いた区画は ServerStorage.Iga4KukakuHokan.<時刻> へ移す（消さない）。
 --   途中で失敗したら元へ戻す
@@ -28,7 +28,7 @@
 --   引き継いだ後に、窓口の PlaceShikenMejirushi Iga4 で作り直してもよい。TAMESHI の remove は、控えの灰箱を戻す
 -- - 編集中のプレースで TAMESHI なしに place すると、Team Create のプレースではそのままクラウドの保存に乗る（置いてよいと
 --   決まってから流す）。印の無い Iga4（手で作った区画）は上書きしない
--- - src/shared の Haichi・Heiki・Config・Mejirushi が Rojo で同期された後に流す（Shared の写しから読む）
+-- - src/shared の Haichi・Config・Mejirushi が Rojo で同期された後に流す（Shared の写しから読む）
 -- - 返す文字と Attribute の値は ASCII だけ（execute_luau の返り値に日本語を入れると時間切れになることがある）
 
 -- 流す人が変える値
@@ -47,7 +47,7 @@ local Enum = if roblox then roblox.Enum else Enum
 local Iga4Kukaku = {}
 
 Iga4Kukaku.PLACE_ID = 115094692564083
-Iga4Kukaku.VERSION = "2026-12-06.2"
+Iga4Kukaku.VERSION = "2026-12-08.1"
 Iga4Kukaku.STAGE = "Iga4"
 Iga4Kukaku.MARK = "Iga4Kukaku"
 Iga4Kukaku.HOKAN = "Iga4KukakuHokan"
@@ -59,39 +59,51 @@ Iga4Kukaku.HANARE_MIN = 1024
 -- この区画の地形の塗った印（Terrain の Attribute。まだ描いていない）。ほかの区画・ロビーとの離れを測るときに数えない
 Iga4Kukaku.CHIKEI_MARK = "Iga4KeshikiChikei"
 
--- 地図（docs/map/iga-4.md の「縮尺と区画」「拠点（12）」「門（5）」「要石」の表）の写し。区画の中心はワールド、拠点・門・要石は
--- 区画の中心からのスタッド（x は東、z は南が +）。配置の構成（Haichi.luau の Iga4 の shikenMejirushi）・兵器の表（Heiki.luau の
--- Iga4）と違えば、置かずに止める。検査が、この写しが地図の表と同じか確かめる。動かしたら、地図・構成・この写しを一緒に直す
+-- 地図（docs/map/iga-4.md の「縮尺と区画」「拠点（20）」「門（7）」の表）の写し。区画の中心はワールド、拠点・門は区画の
+-- 中心からのスタッド（x は東、z は南が +）。配置の構成（Haichi.luau の Iga4 の shikenMejirushi）と違えば、置かずに止める。
+-- 検査が、この写しが地図の表と同じか確かめる。動かしたら、地図・構成・この写しを一緒に直す
 Iga4Kukaku.ZU = {
 	chushin = { x = 0, z = -11500 },
-	sizeX = 800,
+	sizeX = 1000,
 	sizeZ = 1200,
 	kyoten = {
-		RengoJin = { x = 0, z = 510, sizeX = 100, sizeZ = 100 },
-		NishiSugi = { x = -250, z = 390, sizeX = 90, sizeZ = 90 },
-		SanmonMae = { x = 0, z = 380, sizeX = 90, sizeZ = 90 },
-		HigashiSawa = { x = 250, z = 390, sizeX = 90, sizeZ = 90 },
-		SakeNishi = { x = -240, z = 180, sizeX = 90, sizeZ = 90 },
-		SakeSando = { x = 0, z = 160, sizeX = 90, sizeZ = 90 },
-		SakeHigashi = { x = 240, z = 180, sizeX = 90, sizeZ = 90 },
-		KekkaiUchi = { x = 0, z = -60, sizeX = 90, sizeZ = 90 },
-		HokoraNishi = { x = -200, z = -180, sizeX = 80, sizeZ = 80 },
-		RoNoHora = { x = 240, z = -200, sizeX = 80, sizeZ = 80 },
-		IwatoMae = { x = 0, z = -260, sizeX = 80, sizeZ = 80 },
-		Iwato = { x = 0, z = -440, sizeX = 100, sizeZ = 100 },
+		-- 連合の側
+		RengoJin = { x = -110, z = 500, sizeX = 100, sizeZ = 100 },
+		Saidan = { x = 130, z = 520, sizeX = 80, sizeZ = 80 },
+		-- 平野
+		SekiJin = { x = 0, z = 330, sizeX = 90, sizeZ = 90 },
+		MonomiNishi = { x = -180, z = 190, sizeX = 90, sizeZ = 90 },
+		NakaHayashi = { x = 0, z = 80, sizeX = 90, sizeZ = 90 },
+		HigashiSawa = { x = 180, z = 190, sizeX = 90, sizeZ = 90 },
+		SakuNishi = { x = -180, z = -100, sizeX = 90, sizeZ = 90 },
+		SakuNaka = { x = 0, z = -100, sizeX = 90, sizeZ = 90 },
+		SakuHigashi = { x = 180, z = -100, sizeX = 90, sizeZ = 90 },
+		-- 西の尾根
+		OneGuchi = { x = -400, z = 260, sizeX = 90, sizeZ = 90 },
+		OneTeppo = { x = -400, z = 130, sizeX = 80, sizeZ = 80 },
+		KuraNishi = { x = -400, z = 10, sizeX = 80, sizeZ = 80 },
+		OneToride = { x = -400, z = -130, sizeX = 90, sizeZ = 90 },
+		-- 東の山
+		HigashiFumoto = { x = 400, z = 150, sizeX = 90, sizeZ = 90 },
+		KuraHigashi = { x = 400, z = 20, sizeX = 80, sizeZ = 80 },
+		KohakuJin = { x = 400, z = -140, sizeX = 90, sizeZ = 90 },
+		-- 北の本山
+		Norito = { x = -200, z = -330, sizeX = 80, sizeZ = 80 },
+		Yagura = { x = 0, z = -300, sizeX = 90, sizeZ = 90 },
+		Emakigura = { x = 220, z = -500, sizeX = 80, sizeZ = 80 },
+		SaikaHonjin = { x = 0, z = -500, sizeX = 100, sizeZ = 100 },
 	} :: { [string]: { x: number, z: number, sizeX: number, sizeZ: number } },
 	mon = {
-		NishiKido = { x = -250, z = 300, haba = 40 },
-		Sanmon = { x = 0, z = 300, haba = 40 },
-		HigashiKido = { x = 250, z = 300, haba = 40 },
-		KekkaiMon = { x = 0, z = 20, haba = 60 },
-		IwatoMon = { x = 0, z = -340, haba = 40 },
+		-- 柵の線（z -40）: 両翼の山の門 2 つと、平野の柵 3 つ
+		OneMon = { x = -400, z = -40, haba = 40 },
+		SakuMonNishi = { x = -180, z = -40, haba = 40 },
+		SakuMonNaka = { x = 0, z = -40, haba = 40 },
+		SakuMonHigashi = { x = 180, z = -40, haba = 40 },
+		HigashiMon = { x = 400, z = -40, haba = 40 },
+		-- 山の木戸 2 つ
+		HonzanKido = { x = 0, z = -220, haba = 40 },
+		HonjinKido = { x = 0, z = -410, haba = 40 },
 	} :: { [string]: { x: number, z: number, haba: number } },
-	kaname = {
-		KanameNishi = { x = -180, z = 100 },
-		KanameNaka = { x = 0, z = 80 },
-		KanameHigashi = { x = 180, z = 100 },
-	} :: { [string]: { x: number, z: number } },
 }
 
 -- 灰箱の区画と同じ値（src/server/Services/KukakuService.luau の KARI_…。検査が同じ値か確かめる）
@@ -100,8 +112,8 @@ Iga4Kukaku.YUKA_COLOR = { 107, 140, 71 }
 Iga4Kukaku.BOUNDS_TAKASA = 100
 Iga4Kukaku.BOUNDS_COLOR = { 120, 180, 255 }
 
--- 流す環境。haichi は Shared.Haichi の Iga4 の構成、heiki は Shared.Heiki の Iga4 の兵器の表（要石）、mon は Config.Mon、
--- mejirushi は Shared.Mejirushi（名前とタグ）。isServer はサーバーか（テストプレイのクライアントでは流さない）
+-- 流す環境。haichi は Shared.Haichi の Iga4 の構成、mon は Config.Mon、mejirushi は Shared.Mejirushi（名前とタグ）。
+-- isServer はサーバーか（テストプレイのクライアントでは流さない）
 export type Env = {
 	placeId: number,
 	isRunning: boolean,
@@ -109,7 +121,6 @@ export type Env = {
 	workspace: any,
 	serverStorage: any,
 	haichi: any,
-	heiki: any,
 	mon: { Takasa: number, Atsusa: number, KabeColor: { number } }?,
 	mejirushi: { STAGES: string, FOLDER: string, BOUNDS: string, TAG: string, LOBBY: string }?,
 	addTag: (instance: any, tag: string) -> (),
@@ -125,8 +136,8 @@ local function rgb(color: { number }): any
 	return Color3.fromRGB(color[1], color[2], color[3])
 end
 
--- 配置の構成 haichi の区画・拠点・門と、兵器の表 heiki の要石が、地図の写し ZU と合うか。違う所を文で返す（合えば空）
-function Iga4Kukaku.awaseOf(haichi: any, heiki: any): { string }
+-- 配置の構成 haichi の区画・拠点・門が、地図の写し ZU と合うか。違う所を文で返す（合えば空）
+function Iga4Kukaku.awaseOf(haichi: any): { string }
 	local zu = Iga4Kukaku.ZU
 	local mejirushi = haichi and haichi.shikenMejirushi
 	if not mejirushi then
@@ -185,32 +196,10 @@ function Iga4Kukaku.awaseOf(haichi: any, heiki: any): { string }
 			table.insert(chigai, `mon {id} is ({b.x}, {b.z}) haba {b.haba} (map: ({a.x}, {a.z}) haba {a.haba})`)
 		end
 	end
-	local heikiById: { [string]: any } = {}
-	local heikiIds: { string } = {}
-	for _, item in heiki or {} do
-		heikiById[item.id] = item
-		if not zu.kaname[item.id] then
-			table.insert(heikiIds, item.id)
-		end
-	end
-	for id in zu.kaname do
-		table.insert(heikiIds, id)
-	end
-	table.sort(heikiIds)
-	for _, id in heikiIds do
-		local a, b = zu.kaname[id], heikiById[id]
-		if not a then
-			table.insert(chigai, `kaname {id} is not in the map`)
-		elseif not b then
-			table.insert(chigai, `kaname {id} is not in heiki`)
-		elseif a.x ~= b.x or a.z ~= b.z then
-			table.insert(chigai, `kaname {id} is ({b.x}, {b.z}) (map: ({a.x}, {a.z}))`)
-		end
-	end
 	return chigai
 end
 
--- 地図の写し ZU の拠点（範囲ごと）・門（口の幅ごと）・要石のうち、区画（外周の壁の内側。壁の厚み atsusa）からはみ出す物の
+-- 地図の写し ZU の拠点（範囲ごと）・門（口の幅ごと）のうち、区画（外周の壁の内側。壁の厚み atsusa）からはみ出す物の
 -- 名前（ID の順）。無ければ空
 function Iga4Kukaku.hamidashiOf(atsusa: number): { string }
 	local zu = Iga4Kukaku.ZU
@@ -227,11 +216,6 @@ function Iga4Kukaku.hamidashiOf(atsusa: number): { string }
 	for id, item in zu.mon do
 		if not naka(item.x, item.z, item.haba, 0) then
 			table.insert(soto, `mon {id}`)
-		end
-	end
-	for id, item in zu.kaname do
-		if not naka(item.x, item.z, 0, 0) then
-			table.insert(soto, `kaname {id}`)
 		end
 	end
 	table.sort(soto)
@@ -473,12 +457,12 @@ function Iga4Kukaku.run(env: Env, mode: string, tameshi: boolean): string
 	if not mejirushi or not mejirushi.kariKukaku then
 		return stop("Haichi Iga4 (shikenMejirushi and kariKukaku) is not readable")
 	end
-	-- 拠点・門・要石の座標が地図（docs/map/iga-4.md）と合うか
-	local chigai = Iga4Kukaku.awaseOf(env.haichi, env.heiki)
+	-- 拠点・門の座標が地図（docs/map/iga-4.md）と合うか
+	local chigai = Iga4Kukaku.awaseOf(env.haichi)
 	if #chigai > 0 then
 		return stop(`coordinates differ from docs/map/iga-4.md: {table.concat(chigai, "; ")}`)
 	end
-	-- 拠点・門・要石が区画の内か
+	-- 拠点・門が区画の内か
 	local hamidashi = Iga4Kukaku.hamidashiOf(mon.Atsusa)
 	if #hamidashi > 0 then
 		return stop(`outside the kukaku: {table.concat(hamidashi, ", ")}`)
@@ -491,19 +475,16 @@ function Iga4Kukaku.run(env: Env, mode: string, tameshi: boolean): string
 	if chikai and aida < Iga4Kukaku.HANARE_MIN then
 		return stop(`{chikai} is {aida} away (need {Iga4Kukaku.HANARE_MIN} or more)`)
 	end
-	local kyotenKazu, kanameKazu = 0, 0
+	local kyotenKazu = 0
 	for _ in mejirushi.kyoten do
 		kyotenKazu += 1
-	end
-	for _ in Iga4Kukaku.ZU.kaname do
-		kanameKazu += 1
 	end
 
 	-- 親なしで組む
 	local kukaku, naiyo = Iga4Kukaku.build(env, stamp)
 	table.insert(
 		lines,
-		`floor {naiyo.yuka}, outer walls {naiyo.kabe}, bounds {naiyo.bounds}, kukaku {mejirushi.kukakuSizeX} x {mejirushi.kukakuSizeZ} center ({mejirushi.kariKukaku.x}, {mejirushi.kariKukaku.z}), kyoten {kyotenKazu} mon {#mejirushi.mon} kaname {kanameKazu} match docs/map/iga-4.md and are inside, nearest {if chikai
+		`floor {naiyo.yuka}, outer walls {naiyo.kabe}, bounds {naiyo.bounds}, kukaku {mejirushi.kukakuSizeX} x {mejirushi.kukakuSizeZ} center ({mejirushi.kariKukaku.x}, {mejirushi.kariKukaku.z}), kyoten {kyotenKazu} mon {#mejirushi.mon} match docs/map/iga-4.md and are inside, nearest {if chikai
 			then `{chikai} {aida}`
 			else "none"} (need {Iga4Kukaku.HANARE_MIN})`
 	)
@@ -588,7 +569,6 @@ function Iga4Kukaku.studioEnv(): Env
 		return if ok then result else nil
 	end
 	local haichi = yomu("Haichi")
-	local heiki = yomu("Heiki")
 	local config = yomu("Config")
 	local mejirushi = yomu("Mejirushi")
 	-- 地形の塗った印ごとの範囲（共通の部品 Shared.Chikei。#370）
@@ -604,7 +584,6 @@ function Iga4Kukaku.studioEnv(): Env
 		workspace = workspace,
 		serverStorage = game:GetService("ServerStorage"),
 		haichi = if haichi then haichi.get(Iga4Kukaku.STAGE) else nil,
-		heiki = if heiki then heiki.listOf(Iga4Kukaku.STAGE) else nil,
 		mon = if config then config.Mon else nil,
 		mejirushi = mejirushi,
 		chikeiHani = chikeiHani,

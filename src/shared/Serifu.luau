@@ -109,10 +109,10 @@ local definitions: { [string]: string } = {
 	-- Dankai.KAE_MOKUHYO）。段の指示と同じ道で送るための ID で、この文は画面に出さない（クライアントが、サーバーの
 	-- Attribute に書いた今の目標の文で出す。MokuhyoKanri）
 	DankaiMokuhyoKae = "目標が替わった！",
-	-- 伊賀4 の骨組みの段階の目標（#362。Dankai.luau の Iga4 の 1〜3 段。docs/map/iga-4.md の仮の文）
-	DankaiIga4Sanmon = "山門前の陣を落とせ！",
-	DankaiIga4Sakeme = "裂け目を閉じよ！",
-	DankaiIga4Kanameishi = "要石を守り切れ！",
+	-- 伊賀4「雑賀の山の決戦」の段階の目標（#399。Dankai.luau の Iga4 の 1〜3 段。docs/map/iga-4.md の仮の文）
+	DankaiIga4Chakujin = "関の陣を落とせ！",
+	DankaiIga4Monomi = "物見を 3 つ落とせ！",
+	DankaiIga4Yodo = "西の尾根口を取れ！",
 	-- 伊賀3 の 4 段の倒せない強敵「狐白でない者」（#249）が現れた時と去る時の台詞の並び（#369。Dankai.luau の kyoteki の
 	-- deru・saru）。出た時は狐白 → アトザ（倒せないことを伝える。#252 の案）、去る時は狐白 → アトザ → ハヤテ。狐白の 2 行は
 	-- 開発の仮の文（今の狐白の行に合わせ、短く冷たく「…」で始める）。去る時のアトザ・ハヤテの行は本人の文（2026-12-06）で、

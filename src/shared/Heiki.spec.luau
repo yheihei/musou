@@ -370,17 +370,15 @@ test(
 		for stageId in Heiki.definitions do
 			table.insert(stageIds, stageId)
 		end
-		-- 伊賀4 の骨組み（#362）の要石 3 つも兵器の表（値は Iga4.spec.luau）
 		table.sort(stageIds)
-		expect(stageIds).toEqual({ "Iga3", "Iga4" })
+		expect(stageIds).toEqual({ "Iga3" })
 		expect(Heiki.listOf("Iga1")).toEqual({})
 		expect(Heiki.listOf("Iga2Shin")).toEqual({})
 		expect(Heiki.listOf(nil)).toEqual({})
 		for stageId, haichi in Haichi.definitions do
 			for _, butai in haichi.butai do
-				if stageId ~= "Iga3" and stageId ~= "Iga4" then
+				if stageId ~= "Iga3" then
 					expect(butai.heiki).toBe(nil)
-					expect(butai.deruZure).toBe(nil)
 					-- 兵器の表が無いので、戦線の部隊が守りに行く兵器も無い
 					for _, teigi in Heiki.listOf(stageId) do
 						expect(Heiki.mamoruKa(teigi, butai.sensen)).toBe(false)

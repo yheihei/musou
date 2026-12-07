@@ -641,14 +641,19 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "東",
 	},
-	-- 伊賀4 の骨組み（#362。Stages.luau の Iga4）の仮の役。
+	-- 伊賀4「雑賀の山の決戦」（#398 #399。Stages.luau の Iga4）の仮の役。
 	-- - KariGanziRen・KariSakuyaRen は、連合軍の味方の将として出る岩爺と咲耶（伊賀2・3 と同じ人物の別の出会い。honnin。
 	--   顔・退避の台詞の組は人物で引く。体・型・動きは ID で引く表に、同じ表を指す行を足してある: Stages.luau の karada、
 	--   Config.luau の終わりの Kata 節の Kojin・Hamari・Kari、Ugoki.luau の HITO。型の表は写さない）。公式のクランは 2 人とも
 	--   甲賀で、伊賀4 の味方軍の連合のクラン（Stages.luau の rengo.mikatagun）に甲賀を書いて部隊の将にしている。岩爺は
 	--   アトザと同じ首領の格の人物（shuryoKaku。docs/map/iga-4.md）
-	-- - KariNeBan1〜3 は、3 段の要石を壊しに来る敵将（西・中・東。名の無い上忍の共通の型。体は軍の下忍の型紙を借りる。
-	--   JoninKarada.kariKaradaOf）。誰を置くかは物語の確定待ちなので、名前は役で呼ぶ（中は後のゴコウ、東は後のイズナの場所）
+	-- - KariKohakuSai は、雑賀の副将として東の山に陣を張る狐白（伊賀2・3 と同じ体・型・動き。同じ表を指す行を足してある）。
+	--   敵軍は雑賀で、この人物は風魔なので、敵軍の連合のクラン（Stages.luau の rengo.tekigun）に風魔を書いている
+	-- - 雑賀の敵将（総大将の孫市・弁天・凪紗・イチヤ・久遠・瀬織）は、名前と拠点だけ先に置いた仮の役（#399）。体は雑賀の
+	--   下忍の型紙を借り（Config.luau の Appearance 節の KariKaradaClan）、型は名の無い上忍の共通の型、武器は仮の忍者刀。
+	--   新しい体・顔・武器・型は #408〜#414 で作る（公式の武器は docs/story/roster.md）
+	-- - KariTeppo1〜8 は鉄砲頭（柵 3・尾根 2・本山 2・狐白の陣 1 の鉄砲隊を率いる。名の無い雑賀の上忍で、体は雑賀の下忍の
+	--   型紙、型は共通の型）。同じ戦場に 8 人出るので、名前と頭文字を持ち場で分ける（名前は 3 字まで）。鉄砲の能力は #402
 	KariGanziRen = {
 		id = "KariGanziRen",
 		displayName = "岩爺",
@@ -670,32 +675,141 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "華",
 	},
-	KariNeBan1 = {
-		id = "KariNeBan1",
-		displayName = "糸番",
+	KariKohakuSai = {
+		id = "KariKohakuSai",
+		displayName = "狐白",
+		honnin = "KariKohaku",
 		clan = "Fuma",
 		playable = false,
 		buki = "Ninjato",
 		kari = true,
-		initial = "糸",
+		initial = "副",
 	},
-	KariNeBan2 = {
-		id = "KariNeBan2",
-		displayName = "参道番",
-		clan = "Fuma",
+	KariMagoichi = {
+		id = "KariMagoichi",
+		displayName = "孫市",
+		clan = "Saika",
 		playable = false,
 		buki = "Ninjato",
 		kari = true,
-		initial = "参",
+		initial = "孫",
 	},
-	KariNeBan3 = {
-		id = "KariNeBan3",
-		displayName = "沢番",
-		clan = "Fuma",
+	KariBenten = {
+		id = "KariBenten",
+		displayName = "弁天",
+		clan = "Saika",
 		playable = false,
 		buki = "Ninjato",
 		kari = true,
-		initial = "沢",
+		initial = "弁",
+	},
+	KariNagisa = {
+		id = "KariNagisa",
+		displayName = "凪紗",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "凪",
+	},
+	KariIchiya = {
+		id = "KariIchiya",
+		displayName = "イチヤ",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "伝",
+	},
+	KariKuon = {
+		id = "KariKuon",
+		displayName = "久遠",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "久",
+	},
+	KariSeori = {
+		id = "KariSeori",
+		displayName = "瀬織",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "瀬",
+	},
+	KariTeppo1 = {
+		id = "KariTeppo1",
+		displayName = "西柵頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "西",
+	},
+	KariTeppo2 = {
+		id = "KariTeppo2",
+		displayName = "中柵頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "中",
+	},
+	KariTeppo3 = {
+		id = "KariTeppo3",
+		displayName = "東柵頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "東",
+	},
+	KariTeppo4 = {
+		id = "KariTeppo4",
+		displayName = "尾口頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "口",
+	},
+	KariTeppo5 = {
+		id = "KariTeppo5",
+		displayName = "尾根頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "尾",
+	},
+	KariTeppo6 = {
+		id = "KariTeppo6",
+		displayName = "櫓頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "櫓",
+	},
+	KariTeppo7 = {
+		id = "KariTeppo7",
+		displayName = "祝詞頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "祝",
+	},
+	KariTeppo8 = {
+		id = "KariTeppo8",
+		displayName = "東山頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "山",
 	},
 }
 

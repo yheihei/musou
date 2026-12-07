@@ -6514,6 +6514,8 @@ local Config: Config = {
 				Hayate = { Takasa = 0.42, Katamuki = 10 },
 				GeninIga = { Takasa = 0.68, Katamuki = 10 },
 				GeninFuma = { Takasa = 0.68, Katamuki = 10 },
+				-- 雑賀の下忍の型紙も伊賀・風魔・甲賀と同じ骨と形（#142 の 4 クランの共通形状とリグ。#399 で敵軍として出る）
+				GeninSaika = { Takasa = 0.68, Katamuki = 10 },
 				GeninKoga = { Takasa = 0.68, Katamuki = 10 }, -- 甲賀の下忍の型紙は伊賀・風魔と同じ骨・同じメッシュ（#325。頭 0.60・胴 0.86・手足 0.70 の体に甲賀の絵）
 				Kohaku = { Takasa = 0.68, Katamuki = 10 }, -- 狐白は咲耶の体を借りる（#193）。値は前の仮の体のままで、咲耶の体では測っていない
 				-- 伊賀3 の甲賀の敵将 5 人（#286）。寝姿の写しを横から撮り、輪郭の一番下と地面の差を測って決めた（頭の後ろ・背・
@@ -10252,7 +10254,8 @@ local Config: Config = {
 		-- 仮の役（Characters の kari）が、自分のクランで借りる下忍の型紙の ID（#159 の伊賀3。敵軍が甲賀のステージの仮の将を、
 		-- 風魔の下忍でなく甲賀の下忍の体で出す）。行のあるクランの仮の役は、軍の型紙（ShikenKarada）より先にこれを借りる。
 		-- 大きくする倍率は同じ。試験の上忍と加勢の上忍（shiken。どの軍にも付く）は今までどおり軍で決める
-		KariKaradaClan = { Koga = "GeninKoga" },
+		-- 雑賀の行は伊賀4 の雑賀の敵将と鉄砲頭（#399。新しい体ができるまで、雑賀の下忍の体で出す）
+		KariKaradaClan = { Koga = "GeninKoga", Saika = "GeninSaika" },
 		ShikenKaradaScale = 1.2,
 		-- 部隊の兵の体（Haichi.luau の heiKarada。#383 #384）の型紙を、その部隊の将（仮の役）にも着せるときの見た目の倍率
 		-- （JoninKarada.scaleOf。ShikenKaradaScale の代わり）。群れの中で頭とひと目で分かる大きさにする仮の値
@@ -11603,7 +11606,7 @@ local Config: Config = {
 		KirokuMax = 20, -- 移した記録を残す件数（古いものから捨てる）
 		-- 門扉（#371 の PM判断 2026-12-06 13:45。本人「兵器でやぶる門がただの赤い壁になってる。門扉にしようか」）。#154 の伊賀2 の
 		-- 木戸を広げ、門のあるステージ全部の既定にした。見た目の種類は門の配置の欄 mitame（Haichi.luau。省くと Kitei）で、
-		-- 門扉にしない門（伊賀4 の結界の門）は mitame = "Ita"（今までの赤い板・緑の透かし）。形の計算は Mon.monpiOf、
+		-- 門扉にしない門は mitame = "Ita"（今までの赤い板・緑の透かし。今は使う門が無い）。形の計算は Mon.monpiOf、
 		-- 置くのは MonService、開く動きと衝車の揺れはクライアントの MonEgakuController
 		-- - 閉じている間: 当たりの扉（<門 ID>Tobira）を濃い木の板目にして扉板に見せ、両開きの扉 2 枚の飾り（鉄の帯・赤い帯・
 		--   乳鋲・合わせ目）と閂を重ねる。飾りは扉の両面から Deppari だけ出る。陣営の赤は帯で残す（#154 の決まり）
@@ -12972,51 +12975,76 @@ do
 	end
 end
 
--- 伊賀4 の骨組み（#362。Stages.luau・Haichi.luau・Dankai.luau の Iga4）。伊賀4 の値はここにまとめて、各節の表へ行を足す
--- （値の検査は Iga4.spec.luau）。どれも仮の値で、遊んで決める
+-- 伊賀4「雑賀の山の決戦」の土台（#398 #399。Stages.luau・Haichi.luau・Dankai.luau の Iga4）。伊賀4 の値はここにまとめて、
+-- 各節の表へ行を足す（値の検査は Iga4.spec.luau）。どれも仮の値で、遊んで決める
 do
-	-- 部隊の兵数（Butai 節の Heisu。docs/map/iga-4.md の仮の値）。味方軍は ハヤテ直属 200（本陣の守備）・岩爺 200・令 200・
-	-- 結 150（西の手）・アトザ 400・アウン 250（参道）・咲耶 200・カルマ 150・餡音 150・紫苑 100（東の手）で、合計 2000。
-	-- 敵軍（根の国）は開発の仮の数: 拠点の守備 11（麓 60〜80、裂け目 80、結界の内 100、その先 80、封印の岩戸 100）で 880、
-	-- 2 段が済んだ時に出る要石を壊しに来る 3 隊が +320
+	-- 部隊の兵数（Butai 節の Heisu と HeisuBairitsu。本人の確定 2026-12-07「兵力は味方も敵も案の 5 倍。拠点の守備兵 45 と
+	-- 湧き方はそのまま」）。表の数は案の数（倍率を掛ける前）で、両軍とも倍率 5 を掛けた数が配置の兵数になる
+	-- （Haichi.heisuOf）。
+	-- - 味方軍: ハヤテ直属 200（本陣の守備。倍率の後 1000）・岩爺 200・結 150（祭壇）・アトザ 400・アウン 300・カルマ 200
+	--   （西の陽動）・令 250・餡音 150（中）・咲耶 200・紫苑 150（東）。9 将の合計 2000（倍率の後 10000）
+	-- - 敵軍（雑賀）: 将のいない拠点の守備 18 隊は、倍率の後で伊賀1〜3 と同じ 45 になるよう 9（#388 と同じ引き方。合計 810）。
+	--   孫市の兵（本陣の 2 隊目）600・副将の狐白 400・弁天 300・久遠 300・凪紗 200・イチヤ 200・瀬織 200・鉄砲頭 8 隊は
+	--   200 ずつで、合計 3800（倍率の後 19000）。守備と合わせて 19810（約 2 万）
+	-- 将の部隊には、配置の兵数の 2 倍の予備兵が付く（Gundan 節の YobiheiRate。ほかのステージと同じ決まり）
 	Config.Butai.Heisu.Iga4 = {
 		MikataHonjin = 200,
 		MikataGanzi = 200,
-		MikataRei = 200,
 		MikataYui = 150,
 		MikataAtoza = 400,
-		MikataAun = 250,
-		MikataSakuya = 200,
-		MikataKarma = 150,
+		MikataAun = 300,
+		MikataKarma = 200,
+		MikataRei = 250,
 		MikataAnne = 150,
-		MikataShion = 100,
-		TekiSugi = 60,
-		TekiSanmon = 80,
-		TekiSawa = 60,
-		TekiSakeNishi = 80,
-		TekiSakeSando = 80,
-		TekiSakeHigashi = 80,
-		TekiKekkai = 100,
-		TekiHokora = 80,
-		TekiRo = 80,
-		TekiIwatoMae = 80,
-		TekiIwato = 100,
-		TekiIshi1 = 100,
-		TekiIshi2 = 120,
-		TekiIshi3 = 100,
+		MikataSakuya = 200,
+		MikataShion = 150,
+		TekiSeki = 9,
+		TekiMonomi = 9,
+		TekiHayashi = 9,
+		TekiSawa = 9,
+		TekiSakuNishi = 9,
+		TekiSakuNaka = 9,
+		TekiSakuHigashi = 9,
+		TekiOneGuchi = 9,
+		TekiOneTeppo = 9,
+		TekiKuraNishi = 9,
+		TekiOneToride = 9,
+		TekiFumoto = 9,
+		TekiKuraHigashi = 9,
+		TekiKohakuJin = 9,
+		TekiNorito = 9,
+		TekiYagura = 9,
+		TekiEmaki = 9,
+		TekiHonjin = 9,
+		TekiMagoichi = 600,
+		TekiKohaku = 400,
+		TekiBenten = 300,
+		TekiNagisa = 200,
+		TekiIchiya = 200,
+		TekiKuon = 300,
+		TekiSeori = 200,
+		TekiTeppo1 = 200,
+		TekiTeppo2 = 200,
+		TekiTeppo3 = 200,
+		TekiTeppo4 = 200,
+		TekiTeppo5 = 200,
+		TekiTeppo6 = 200,
+		TekiTeppo7 = 200,
+		TekiTeppo8 = 200,
 	}
+	Config.Butai.HeisuBairitsu.Iga4 = { Mikatagun = 5, Tekigun = 5 }
 	-- 開始時の士気（Shiki 節の StageInitial。敵 80・味方 60）
 	Config.Shiki.StageInitial.Iga4 = { Tekigun = 80, Mikatagun = 60 }
-	-- 連合軍の岩爺と咲耶（KariGanziRen・KariSakuyaRen）は、伊賀2・3 と同じ人物なので、人物の型（Kata 節の Kojin）・はめの
-	-- 見張り（Hamari）・試験用の型の役（Kari の Yaku）の同じ表を使う（表は写さない。AGENTS.md「キャラの型とモーション」）。
-	-- 試験用の型は、伊賀2・3 と同じく出撃した時から入れておく（Kari の Stage）
+	-- 連合軍の岩爺と咲耶（KariGanziRen・KariSakuyaRen）と雑賀の副将の狐白（KariKohakuSai）は、伊賀2・3 と同じ人物なので、
+	-- 人物の型（Kata 節の Kojin）・はめの見張り（Hamari）・試験用の型の役（Kari の Yaku）の同じ表を使う（表は写さない。
+	-- AGENTS.md「キャラの型とモーション」）。試験用の型は、伊賀2・3 と同じく出撃した時から入れておく（Kari の Stage）
 	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
 	local hamari = Config.Kata.Hamari :: { [string]: HamariDef }
 	local kari = Config.Kata.Kari :: KariKataSection
-	for _, id in { "KariGanzi", "KariSakuya" } do
-		kojin[id .. "Ren"] = kojin[id]
-		hamari[id .. "Ren"] = hamari[id]
-		kari.Yaku[id .. "Ren"] = kari.Yaku[id]
+	for ren, moto in { KariGanziRen = "KariGanzi", KariSakuyaRen = "KariSakuya", KariKohakuSai = "KariKohaku" } do
+		kojin[ren] = kojin[moto]
+		hamari[ren] = hamari[moto]
+		kari.Yaku[ren] = kari.Yaku[moto]
 	end
 	(kari.Stage :: { [string]: boolean }).Iga4 = true
 	-- 要石の見た目の秒と振れ幅（OkimonoMitame 節。形は OkimonoMitame.luau の Kanameishi）。守っている間は玉が 3 秒の周期で

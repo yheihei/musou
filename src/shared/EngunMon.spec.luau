@@ -95,9 +95,8 @@ test(
 			end
 			expect(EngunMon.check(haichi, danIdsOf(stageId))).toEqual({})
 		end
-		-- 伊賀4 の骨組み（#362）の裂け目 3 つも援軍の門（値は Iga4.spec.luau）
 		table.sort(ari)
-		expect(ari).toEqual({ "Iga3", "Iga4" })
+		expect(ari).toEqual({ "Iga3" })
 		expect(EngunMon.listOf(nil)).toEqual({})
 		expect(EngunMon.listOf(Haichi.get("Iga3"))).toEqual({
 			{ mon = "NinoNishi", gun = "Tekigun", dan = "Ninomaru", saki = "Ninomaru" },

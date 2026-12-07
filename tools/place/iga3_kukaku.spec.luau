@@ -615,9 +615,9 @@ test(
 		local out = Iga3Kukaku.run(s.env, "place")
 		expect(aru(out, "止めた: 遠景と Higashi との間が 917")).toBe(true)
 		expect(s.stages:FindFirstChild("Iga3")).toBe(nil)
-		-- 伊賀4 の場所（中心 (0, -11500)、800 × 1200）なら置ける
+		-- 伊賀4 の場所（中心 (0, -11500)、1000 × 1200）なら置ける
 		local t = honmono()
-		kukakuOku(t, "Iga4", 0, -11500, 800, 1200)
+		kukakuOku(t, "Iga4", 0, -11500, 1000, 1200)
 		expect(aru(Iga3Kukaku.run(t.env, "place"), "置いた（Workspace.Stages.Iga3）")).toBe(true)
 		-- 遠景の並び（Shared.Iga3Enkei）が読めない
 		local u = honmono();

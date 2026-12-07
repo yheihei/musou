@@ -39,6 +39,11 @@ end
 if not table.find(HEIKI, "Seiro") then
 	table.insert(HEIKI, "Seiro")
 end
+-- 要石の形（Kanameishi。#362）も、伊賀4 の骨組みを置き換えて（#399）どの行も使わなくなったが、祭壇の灯に使えるよう残して
+-- あるので、ここで足して確かめる
+if not table.find(HEIKI, "Kanameishi") then
+	table.insert(HEIKI, "Kanameishi")
+end
 
 local function katachi(shurui: string, jotai: string): OkimonoMitame.Katachi
 	local result = OkimonoMitame.katachiOf(shurui, jotai)
@@ -86,8 +91,14 @@ test(
 				expect(Config.OkimonoMitame[teigi.mitame] ~= nil).toBe(true)
 			end
 		end
-		-- 伊賀3 の 4 つと、伊賀4 の骨組み（#362）の要石 3 つ
-		expect(kazu).toBe(7)
+		-- 伊賀3 の 4 つ
+		expect(kazu).toBe(4)
+		-- 要石（#362）は、使う行が無くても形と秒の行が残っている（#399。祭壇の灯に使う）
+		expect((OkimonoMitame.get("Kanameishi") :: any).shurui).toBe("Kanameishi")
+		for _, jotai in { "Mamoru", "Hataraita", "Kowasareta" } do
+			expect(#katachi("Kanameishi", jotai).buhin > 0).toBe(true)
+		end
+		expect(Config.OkimonoMitame.Kanameishi ~= nil).toBe(true)
 		expect(OkimonoMitame.get("Nai")).toBe(nil)
 		expect(OkimonoMitame.get(nil)).toBe(nil)
 		expect(OkimonoMitame.katachiOf("Nai", "Mamoru")).toBe(nil)
@@ -131,7 +142,7 @@ test(
 			Tosekiki = { 24, 23, 24, 5, 4, 2 },
 			Hiyadai = { 39, 19, 28, 2, 2, 10 },
 			Seiro = { 55, 55, 30, 7, 7, 8 },
-			-- 要石（#362。伊賀4）。動かすのは光の玉だけ。働いた後は光の柱が 1 つ増え、残骸に光る玉は残らない
+			-- 要石（#362）。動かすのは光の玉だけ。働いた後は光の柱が 1 つ増え、残骸に光る玉は残らない
 			Kanameishi = { 14, 15, 13, 1, 1, 0 },
 		})
 	end

@@ -248,6 +248,8 @@ test(
 			-- 伊賀4 の連合軍の岩爺と咲耶（#362）も同じ表
 			KariGanziRen = { kata = { "GanziHarai", "GanziKatsu" }, todoku = 12 },
 			KariSakuyaRen = { kata = {}, todoku = -1 },
+			-- 伊賀4 の雑賀の副将の狐白（#399）も狐白の同じ表
+			KariKohakuSai = { kata = { "KohakuKesa", "KohakuOroshi" }, todoku = 12 },
 		}
 		-- 伊賀3 の甲賀の敵将（#251）は、人物の通常の型（#294〜#298）をまだ持たない間は上忍の共通の型を持つ。人物の通常の型を
 		-- 持つ人物は、そのうち重みがあって見た目だけの型として出せるもの（判定に見た目を持たない、チャージでも無双でもない型）
