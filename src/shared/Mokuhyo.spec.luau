@@ -83,7 +83,9 @@ test(
 			expect(row ~= nil).toBe(true)
 			expect(row[2]).toBe(names[entry.jonin])
 			expect(row[4]).toBe(Serifu.textOf(entry.id))
-			expect(Mokuhyo.textOf(entry.id)).toBe(Serifu.textOf(entry.id))
+			-- 目標の文は符号で持ち（#392）、画面に出す時に今の言語の文に解く（日本語では台詞の表の文）
+			expect(Mokuhyo.textOf(entry.id)).toBe(Serifu.fugoOf(entry.id))
+			expect(Dankai.hyojiBunOf(Mokuhyo.textOf(entry.id) :: string)).toBe(Serifu.textOf(entry.id))
 		end
 		expect(Serifu.textOf("MokuhyoAun")).toBe("アウンを撃破せよ！")
 		expect(Serifu.textOf("MokuhyoAtoza")).toBe("アトザを撃破せよ！")

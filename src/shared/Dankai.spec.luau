@@ -573,7 +573,9 @@ test("目標の指示の ID は Mokuhyo の目標として扱われ、対象は�
 	expect(Mokuhyo.taishoOf("DankaiIga2ShinYonban")).toBe("Toride4")
 	expect(Mokuhyo.taishoOf("DankaiIga2ShinKyushutsu")).toBe("Toride9")
 	expect(Mokuhyo.taishoOf("DankaiIga2ShinDasshutsu")).toBe("DasshutsuChi")
-	expect(Mokuhyo.textOf("DankaiIga2ShinDasshutsu")).toBe("六の門を抜けて脱出地点へ急げ！")
+	expect(Dankai.hyojiBunOf(Mokuhyo.textOf("DankaiIga2ShinDasshutsu") :: string)).toBe(
+		"六の門を抜けて脱出地点へ急げ！"
+	)
 	-- 伊賀1の目標は今までどおり
 	expect(Mokuhyo.taishoOf("MokuhyoAun")).toBe("Aun")
 	-- 伊賀1の目標の表（きっかけと先に済ませる段階）には入れない

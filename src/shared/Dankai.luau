@@ -94,6 +94,7 @@
 local Config = require("./Config")
 local Heiki = require("./Heiki")
 local Hikei = require("./Hikei")
+local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 local SerifuNarabi = require("./SerifuNarabi")
 
@@ -932,6 +933,14 @@ function Dankai.nokosuBunOf(attribute: unknown, active: boolean): string?
 		return nil
 	end
 	return attribute
+end
+
+-- 目標の文 bun（workspace の MOKUHYO_ATTRIBUTE の値か、届いた指示の文）を、画面に出す文にする（#392）。サーバーは表の目標の
+-- 文を符号（Serifu.fugoOf。Mokuhyo.textOf も同じ値）で書くので、今の言語の文に解く。表に行の無い文（伊賀2・伊賀3 の段の指示）は
+-- 日本語のまま出る。符号でない文（拠点を取りに行く指示・将を救う指示）はそのまま。
+-- 文を比べる所（今の段の文か・同じ文か）は、解く前の値どうしで比べる（サーバーが書いた同じ値。言語で変わらない）
+function Dankai.hyojiBunOf(bun: string): string
+	return Moji.toku(bun)
 end
 
 export type Todoki = "Oto" | "Suteru" | "Ichiji"

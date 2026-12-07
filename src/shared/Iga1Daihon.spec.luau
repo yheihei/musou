@@ -2,6 +2,7 @@
 -- 伊賀第1ステージの台本の照合（#184 の PM判断 2026-11-12 17:51）。本人の原稿「1. 風魔襲来！.md」（更新 2026-11-12 17:46。
 -- SHA-256 60bdd12e…）の台詞 27 行と目標の指示 2 行を、原稿の順のまま下の表に写してある（句読点と「...」「…」の混在も原稿のまま）。
 -- 実装の文・話者・出る順がこの表と同じかを確かめる。原稿を直したら、この表と docs/story/iga-1.md を一緒に直す
+local Dankai = require("./Dankai")
 local EventScenes = require("./EventScenes")
 local KaishiKaiwa = require("./KaishiKaiwa")
 local Mokuhyo = require("./Mokuhyo")
@@ -244,7 +245,8 @@ test("原稿のどの行も、実装の同じ ID の行と文・話者が同じ"
 		for _, line in setsu.gyo do
 			local kashira = string.sub(line.id, 1, 1)
 			if Mokuhyo.isMokuhyo(line.id) then
-				expect(Mokuhyo.textOf(line.id)).toBe(line.text)
+				-- 目標の文は符号で持つ（#392）。日本語で解くと原稿の文
+				expect(Dankai.hyojiBunOf(Mokuhyo.textOf(line.id) :: string)).toBe(line.text)
 				expect(Mokuhyo.taishoOf(line.id)).toBe(line.speaker)
 			elseif kashira == "B" then
 				local id = `Iga1{line.id}`

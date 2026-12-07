@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
+local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
 local ObiKanri = require(script.Parent.Parent.ObiKanri)
@@ -98,9 +99,11 @@ function MokuhyoGyoController.start()
 		local moji = math.max(MOJI, math.ceil(MOJI_MIN / scale))
 		label.TextSize = moji
 		label.Size = UDim2.new(1, 0, 0, moji + YOHAKU)
-		label.Text = SHIRUSHI .. bun
+		-- 文は符号で届く（#392）。今の言語の文に解いて出し、幅もその文で測る。確認用の Attribute にも出した文を書く
+		local hyoji = Dankai.hyojiBunOf(bun)
+		label.Text = SHIRUSHI .. hyoji
 		label.Visible = true
-		label:SetAttribute("Bun", bun)
+		label:SetAttribute("Bun", hyoji)
 		-- 文字のある幅だけの範囲（行の左右の空きは、ほかの部品を寄せない）
 		local position, size = label.AbsolutePosition, label.AbsoluteSize
 		local haba = math.min(label.TextBounds.X * scale, size.X)
@@ -113,6 +116,8 @@ function MokuhyoGyoController.start()
 	end
 
 	workspace:GetAttributeChangedSignal(Dankai.MOKUHYO_ATTRIBUTE):Connect(awaseru)
+	-- 言語が変わったら、出したままの目標の行の文を引き直す（#392）
+	GengoKanri.onKawatta(awaseru)
 	task.spawn(function()
 		while true do
 			awaseru()

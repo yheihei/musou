@@ -254,7 +254,8 @@ local function publish()
 	kae.machi = Dankai.kaeMachiOf(kae.machi, kae.mae, nil)
 	kae.mae = Dankai.kaeMaeOf(kae.mae, nil, current == nil or StageService.getPhase() == "Battle")
 	workspace:SetAttribute(Dankai.KAE_ATTRIBUTE, "")
-	workspace:SetAttribute(MOKUHYO_ATTRIBUTE, if dan then Serifu.textOf(dan.mokuhyo) or "" else "")
+	-- 段の目標の文は符号で書き（Serifu.fugoOf。Mokuhyo.textOf と同じ値。#392）、読む画面が今の言語の文に解く
+	workspace:SetAttribute(MOKUHYO_ATTRIBUTE, if dan then Serifu.fugoOf(dan.mokuhyo) or "" else "")
 	workspace:SetAttribute(TAISHO_ATTRIBUTE, if current then Dankai.taishoText(Dankai.taishoListOf(current)) else "")
 	if mae then
 		torikaesuIma = nil
@@ -408,7 +409,7 @@ end
 -- （#314。差し替えている間に送った指示は、クライアントが今の文でないので捨てる。覚えない）
 local function okuttaOboeru(dan: Dankai.Dan)
 	if not torikaesuIma then
-		kae.okutta = Serifu.textOf(dan.mokuhyo)
+		kae.okutta = Serifu.fugoOf(dan.mokuhyo)
 	end
 end
 
@@ -457,7 +458,7 @@ local function torikaesuMinaosu()
 	end
 	local dan = Dankai.imaOf(current)
 	if dan and current.dashita[dan.id] == true then
-		if not Dankai.modoshiOkuruOf(kae.okutta, Serifu.textOf(dan.mokuhyo) or "") then
+		if not Dankai.modoshiOkuruOf(kae.okutta, Serifu.fugoOf(dan.mokuhyo) or "") then
 			nokosu("MokuhyoModoshiKasane", dan.id)
 		else
 			nokosu(if okuruMokuhyo(current, dan) then "MokuhyoModoshi" else "MokuhyoShippai", dan.id)
@@ -554,6 +555,11 @@ local function enjoOf(stageId: string, dan: Dankai.Dan?): { [string]: any }?
 	return ShiroEnjo.dumpOf(stage.kukaku, dan.id, genten)
 end
 
+-- 目標の文の Attribute の値（符号か、そのままの文）を、窓口へ返す日本語の文にする（サーバーの言語は日本語）
+local function mokuhyoJaOf(value: unknown): unknown
+	return if type(value) == "string" then Dankai.hyojiBunOf(value) else value
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpDankai",
@@ -642,11 +648,12 @@ local function registerDebugCommands()
 				enjo = enjoOf(current.stageId, dan),
 				taisho = Dankai.taishoListOf(current),
 				torikaesu = torikaesuOf(dan),
-				mokuhyoIma = workspace:GetAttribute(MOKUHYO_ATTRIBUTE),
+				-- 目標の文の Attribute は符号で書いてある（#392）。窓口へは日本語の文で返す
+				mokuhyoIma = mokuhyoJaOf(workspace:GetAttribute(MOKUHYO_ATTRIBUTE)),
 				-- 「取り返せ！」へ替わった時の目標の音の合図（#314）。この出撃で送った数と、最後に送った合図の文（元の目標へ
 				-- 戻ると空）。鳴った数はクライアントの知らせの並びの Attribute の MokuhyoKaisu
 				mokuhyoKae = kae.kaisu,
-				mokuhyoKaeBun = workspace:GetAttribute(Dankai.KAE_ATTRIBUTE),
+				mokuhyoKaeBun = mokuhyoJaOf(workspace:GetAttribute(Dankai.KAE_ATTRIBUTE)),
 				kai = kai,
 				machi = ButaiService.machiList(),
 				totatsuKyoten = kyoten,

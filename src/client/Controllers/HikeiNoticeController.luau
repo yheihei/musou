@@ -3553,7 +3553,7 @@ local function nokoshiKimeru(todoki: Dankai.Todoki?)
 		local misenaosu = Dankai.bunMisenaosuOf(kawatta, todoki)
 		if current and not current.gire then
 			if kawatta then
-				current.title.Text = text
+				current.title.Text = Dankai.hyojiBunOf(text)
 			end
 			if misenaosu then
 				-- 見せ始めた時刻を忘れると、下の nokoshiMieruKimeru が残りの秒で消す予約を取り直す
@@ -3566,7 +3566,9 @@ local function nokoshiKimeru(todoki: Dankai.Todoki?)
 			if current and current.panel.Parent then
 				remove(current.panel)
 			end
-			local panel, title, detailLabel = showPanel(text, "", MOKUHYO_COLOR, false, true, true, false, true)
+			-- 文は符号で届く（#392）。今の言語の文に解いて出す（比べるのは解く前の値のまま）
+			local panel, title, detailLabel =
+				showPanel(Dankai.hyojiBunOf(text), "", MOKUHYO_COLOR, false, true, true, false, true)
 			panel:SetAttribute("KieruJikoku", nil)
 			panel:SetAttribute("Nokoshi", true)
 			title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
@@ -3588,7 +3590,7 @@ local function nokoshiKimeru(todoki: Dankai.Todoki?)
 		end
 	end
 	local ima = nokoshi
-	list:SetAttribute("NokoshiMokuhyo", text or "")
+	list:SetAttribute("NokoshiMokuhyo", if text then Dankai.hyojiBunOf(text) else "")
 	list:SetAttribute("NokoshiJikanGire", ima ~= nil and ima.gire)
 	nokoshiMieruKimeru()
 	taihiYuzuriMiru()
@@ -3625,7 +3627,7 @@ function naibu.showMokuhyo(taisho: string, text: string, serifuId: string?)
 	if todoki == "Oto" and nokoshi then
 		nokoshi.panel:SetAttribute("Mokuhyo", taisho)
 	else
-		local panel, title, detailLabel = showPanel(text, "", MOKUHYO_COLOR, false, true, true)
+		local panel, title, detailLabel = showPanel(Dankai.hyojiBunOf(text), "", MOKUHYO_COLOR, false, true, true)
 		-- 目標の文は、ほかの知らせの秒数（Hikei 節の NoticeTime）でなく BunByo 秒で消す（段のあるステージと同じ秒数。#201）
 		scheduleFade(panel, Config.Mokuhyo.BunByo)
 		panel:SetAttribute("Mokuhyo", taisho)
@@ -3635,7 +3637,7 @@ function naibu.showMokuhyo(taisho: string, text: string, serifuId: string?)
 	-- 音はここで鳴らさない（#314 の PM判断 2026-12-06 13:45。合図が届いた時に MokuhyoKanri.todoita が鳴らしてある）
 	kaisu.mokuhyoKaisu += 1
 	list:SetAttribute("MokuhyoKaisu", kaisu.mokuhyoKaisu)
-	list:SetAttribute("SaigoMokuhyo", text)
+	list:SetAttribute("SaigoMokuhyo", Dankai.hyojiBunOf(text))
 end
 
 -- 戦闘の出撃メンバーの間から外れた（決着・イベントシーン・リザルトへ）。目標の指示の文・音・出した目標の対象を残さない
@@ -4196,6 +4198,15 @@ function HikeiNoticeController.start()
 	GekihaHyoji.onHazureru(naibu.mokuhyoKesu)
 	-- 段階の目標（#159）の今の段の文を、戦闘の出撃メンバーの間、並びに残して出す
 	workspace:GetAttributeChangedSignal(Dankai.MOKUHYO_ATTRIBUTE):Connect(nokoshiKimeru)
+	-- 言語が変わったら、残して出している目標の枠を今の言語の文で作り直す（#392。時間で消した後は、次に見せ直す時に引く）
+	require(script.Parent.Parent.GengoKanri).onKawatta(function()
+		local current = nokoshi
+		if current and not current.gire and current.panel.Parent then
+			nokoshi = nil
+			remove(current.panel)
+			nokoshiKimeru()
+		end
+	end)
 	GekihaHyoji.onHairu(nokoshiKimeru)
 	-- 退避の台詞が出た・替わったら、並びに出している退避の知らせをゆずるか確かめる（#159 の PM判断 2026-11-19 09:45）
 	SerifuIma.kawatta:Connect(function()

@@ -7,6 +7,7 @@
 local ButaiJotai = require("./ButaiJotai")
 local Characters = require("./Characters")
 local DaiEnshutsu = require("./DaiEnshutsu")
+local Dankai = require("./Dankai")
 local GundanNotice = require("./GundanNotice")
 local Haichi = require("./Haichi")
 local Hikei = require("./Hikei")
@@ -16,7 +17,9 @@ local Jonin = require("./Jonin")
 local KyotenKiki = require("./KyotenKiki")
 local LabelSentaku = require("./LabelSentaku")
 local Moji = require("./Moji")
+local Mokuhyo = require("./Mokuhyo")
 local RaishuNotice = require("./RaishuNotice")
+local Serifu = require("./Serifu")
 local ShikiNotice = require("./ShikiNotice")
 local Stages = require("./Stages")
 local testkit = require("@testkit")
@@ -46,6 +49,9 @@ local function nihongoAri(bun: string): boolean
 	end
 	return false
 end
+
+-- 表に行の無い名前と文（伊賀2・伊賀3・伊賀4）を英語で解くと Moji が warn を出す。この spec では出さない
+Moji.setWarn(function() end)
 
 local function fugoNashi(nani: string, bun: string)
 	if string.find(bun, "@{", 1, true) then
@@ -296,3 +302,49 @@ test(
 		)
 	end
 )
+
+test(
+	"目標の文は符号で持ち、サーバーが書く値と画面が比べる値が同じ。伊賀1 の 2 行は英語に解け、段の指示は日本語のまま出る",
+	function()
+		-- 伊賀1 の目標（MokuhyoService が Mokuhyo.imaOf の文を Attribute に書き、画面は Mokuhyo.textOf と比べる）
+		for _, entry in Mokuhyo.entriesOf("Iga1") do
+			local fugo = Mokuhyo.textOf(entry.id) :: string
+			expect(Moji.fugoKa(fugo)).toBe(true)
+			expect(fugo).toBe(Serifu.fugoOf(entry.id))
+			expect(Moji.toku(fugo, "ja")).toBe(Serifu.textOf(entry.id))
+			eigoDake(entry.id, Moji.toku(fugo, "en"))
+		end
+		eigoDe(function()
+			expect(Dankai.hyojiBunOf(Mokuhyo.textOf("MokuhyoAun") :: string)).toBe("Defeat Aum!")
+			expect(Dankai.hyojiBunOf(Mokuhyo.textOf("MokuhyoAtoza") :: string)).toBe("Defeat Atoza!")
+			-- 符号でない文（拠点を取りに行く指示・将を救う指示。伊賀3）はそのまま出る
+			expect(Dankai.hyojiBunOf("本丸を取り返せ！")).toBe("本丸を取り返せ！")
+		end)
+		-- 段階の目標（DankaiService が Serifu.fugoOf を Attribute に書き、画面は Mokuhyo.textOf と比べる）。どの段の指示も
+		-- 同じ値で、日本語で解くと台詞の表の文、英語でも符号が残らない（表に行の無い文は日本語のまま）
+		local kazu = 0
+		for stageId, teigi in Dankai.definitions do
+			for _, dan in teigi.dan do
+				kazu += 1
+				local kaku = Serifu.fugoOf(dan.mokuhyo)
+				if kaku == nil then
+					error(`{stageId} の段 {dan.id} の指示 {dan.mokuhyo} が台詞の表に無い`, 0)
+				end
+				if Mokuhyo.isMokuhyo(dan.mokuhyo) then
+					expect(Mokuhyo.textOf(dan.mokuhyo)).toBe(kaku)
+				end
+				expect(Dankai.hyojiBunOf(kaku :: string)).toBe(Serifu.textOf(dan.mokuhyo))
+				fugoNashi(`{stageId} の段 {dan.id}`, Moji.toku(kaku :: string, "en"))
+				-- 今の段の文として残す値（解く前の値）は、言語が変わっても同じ
+				expect(Dankai.nokosuBunOf(kaku, true)).toBe(kaku)
+			end
+		end
+		expect(kazu > 0).toBe(true)
+	end
+)
+
+-- ほかの spec は標準の warn で走る
+test("warn の口を標準に戻す", function()
+	Moji.setWarn(nil)
+	expect(Moji.gengo()).toBe(Moji.KITEI)
+end)

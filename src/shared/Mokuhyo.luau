@@ -258,9 +258,11 @@ function Mokuhyo.isMokuhyo(serifuId: unknown): boolean
 	return Mokuhyo.taishoOf(serifuId) ~= nil
 end
 
--- 目標の文。目標の ID でなければ nil
+-- 目標の文の符号（Serifu.fugoOf。#392）。目標の ID でなければ nil。サーバーが今の目標の文の Attribute
+-- （Dankai.MOKUHYO_ATTRIBUTE）に書く値と同じで、今の目標の文かどうかは、この値どうしで比べる（言語で変わらない）。
+-- 画面に出す時は Dankai.hyojiBunOf で今の言語の文に解く（表に行の無い文は日本語のまま出る）
 function Mokuhyo.textOf(serifuId: string): string?
-	return if taishoOfId[serifuId] then Serifu.textOf(serifuId) else nil
+	return if taishoOfId[serifuId] then Serifu.fugoOf(serifuId) else nil
 end
 
 -- 段階の目標の無いステージの、今の目標（#227 の PM判断 2026-12-01。目標の見せ方を段階の目標と同じ入口に通す）。送った目標
