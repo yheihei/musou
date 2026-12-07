@@ -1,6 +1,7 @@
 --!strict
 local Hikei = require("./Hikei")
 local InputMap = require("./InputMap")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -190,4 +191,34 @@ test("決定は表記だけ、戻るは B、出撃へは Y", function()
 	expect(InputMap.Modoru.labels.Gamepad).toBe("B")
 	expect(InputMap.ShutsugekiHe.gamepad).toEqual({ "KeyCode.ButtonY" })
 	expect(InputMap.ShutsugekiHe.labels.Gamepad).toBe("Y")
+end)
+
+test(
+	"今の言語が en なら、言語で変わるボタン表記は英語で出る。キーの名前は変わらない（#392）",
+	function()
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			expect(InputMap.hyokiOf(InputMap.Hikei[1].labels, "Gamepad")).toBe("D-Pad Left")
+			expect(InputMap.hyokiOf(InputMap.Hikei[2].labels, "Gamepad")).toBe("D-Pad Up")
+			expect(InputMap.hyokiOf(InputMap.Hikei[3].labels, "Gamepad")).toBe("D-Pad Right")
+			expect(InputMap.hyokiOf(InputMap.Hikei[1].labels, "Keyboard")).toBe("1")
+			expect(InputMap.hyokiOf(InputMap.Kettei.labels, "Keyboard")).toBe("Click")
+			expect(InputMap.hyokiOf(InputMap.Skip.labels, "Gamepad")).toBe("R1")
+		end)
+		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
+	end
+)
+
+test("日本語のボタン表記は定義のまま出る（文字の表の日本語は定義と同じ）", function()
+	for _, binding in InputMap.Hikei do
+		expect(InputMap.hyokiOf(binding.labels, "Gamepad")).toBe(binding.labels.Gamepad)
+		expect(InputMap.hyokiOf(binding.labels, "Keyboard")).toBe(binding.labels.Keyboard)
+	end
+	expect(InputMap.hyokiOf(InputMap.Kettei.labels, "Keyboard")).toBe("クリック")
+	expect(Moji.hiku("ja", "Input.Label.Hikei1.Gamepad")).toBe(InputMap.Hikei[1].labels.Gamepad)
+	expect(Moji.hiku("ja", "Input.Label.Kettei.Keyboard")).toBe(InputMap.Kettei.labels.Keyboard)
 end)

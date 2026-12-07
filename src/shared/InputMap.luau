@@ -24,6 +24,11 @@
 --   `--gengo en` でも作り直して（出力の名前の尾が _en）、英語版の絵も上げ直す。英語版の絵の ID はプレースでなく
 --   src/shared/KosatsuE.luau の表に入れる（KosatsuController が、日本語でない人の画面でだけ絵を替える）
 
+-- - 表記の定義は日本語のまま持つ（データ。キーの名前の "Q"・"R1" は言語で変わらない）。言語で変わる表記（「十字キー左」
+--   「クリック」）は、画面に出す口（hyokiOf。Ui.label が通る）が文字の表から今の言語で引く（#392）
+
+local Moji = require("./Moji")
+
 export type Labels = {
 	Keyboard: string,
 	Gamepad: string,
@@ -149,6 +154,22 @@ function InputMap.parse(input: string): (("KeyCode" | "UserInputType")?, string?
 		return kind :: any, name
 	end
 	return nil, nil
+end
+
+-- 言語で変わる表記の、文字の表のキー（表記の表 labels → 入力の種類 → キー。#392）。ここに無い表記はどの言語でも定義のまま出す
+local HYOKI_KEY: { [Labels]: { [string]: string } } = {
+	[InputMap.Hikei[1].labels] = { Gamepad = "Input.Label.Hikei1.Gamepad" },
+	[InputMap.Hikei[2].labels] = { Gamepad = "Input.Label.Hikei2.Gamepad" },
+	[InputMap.Hikei[3].labels] = { Gamepad = "Input.Label.Hikei3.Gamepad" },
+	[InputMap.Kettei.labels] = { Keyboard = "Input.Label.Kettei.Keyboard" },
+}
+
+-- 画面に出すボタン表記（今の言語）。shurui は "Keyboard" か "Gamepad"。表にキーのある表記は文字の表から引き、ほかは定義のまま
+function InputMap.hyokiOf(labels: Labels, shurui: "Keyboard" | "Gamepad"): string
+	local teigi = if shurui == "Gamepad" then labels.Gamepad else labels.Keyboard
+	local keys = HYOKI_KEY[labels]
+	local key = if keys then keys[shurui] else nil
+	return if key then Moji.namae(key, teigi) else teigi
 end
 
 export type Entry = { name: string, device: "keyboard" | "gamepad", input: string }

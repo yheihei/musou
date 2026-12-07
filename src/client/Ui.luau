@@ -368,15 +368,16 @@ export type Labels = {
 	Touch: string?,
 }
 
--- 入力の種類に合わせたボタン表記を返す。kind を省くと今の入力の種類を使う
+-- 入力の種類に合わせたボタン表記を返す。kind を省くと今の入力の種類を使う。
+-- 言語で変わる表記（「十字キー左」「クリック」）は、今の言語の文で返る（InputMap.hyokiOf。#392）
 function Ui.label(labels: Labels, kind: InputKind?): string
 	local which = kind or currentKind
 	if which == "Gamepad" then
-		return labels.Gamepad
+		return InputMap.hyokiOf(labels, "Gamepad")
 	elseif which == "Touch" then
-		return labels.Touch or labels.Keyboard
+		return labels.Touch or InputMap.hyokiOf(labels, "Keyboard")
 	end
-	return labels.Keyboard
+	return InputMap.hyokiOf(labels, "Keyboard")
 end
 
 -- タッチの配置。タッチの操作ボタンを出している間と、画面が小さい人の戦闘の画面（TouchControlsController が

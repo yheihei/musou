@@ -6,7 +6,7 @@ local gyo: { { string } } = {
 	-- 体力の枠・撃破数・再出撃の保護
 	{ "Hud.HealthLabel", "体力", "HP" },
 	{ "Hud.OugiLabel", "奥義", "Ougi" },
-	{ "Hud.GekihasuTate", "撃\n破", "KO" },
+	{ "Hud.GekihasuTate", "撃\n破", "K\nO" },
 	{ "Hud.Hogo.Time", "再出撃保護中 {seconds}秒", "Respawn Protection {seconds}s" },
 	{ "Hud.Hogo.TimeTan", "保護中 {seconds}秒", "Protected {seconds}s" },
 	{
@@ -27,6 +27,11 @@ local gyo: { { string } } = {
 	{ "TouchControls.ChargeKogeki", "チャージ", "Charge" },
 	{ "TouchControls.Guard", "ガード", "Guard" },
 	{ "TouchControls.Ougi", "奥義", "Ougi" },
+	-- 言語で変わるボタン表記（InputMap.hyokiOf。キーの名前の "Q"・"R1" は言語で変わらないので行にしない）
+	{ "Input.Label.Hikei1.Gamepad", "十字キー左", "D-Pad Left" },
+	{ "Input.Label.Hikei2.Gamepad", "十字キー上", "D-Pad Up" },
+	{ "Input.Label.Hikei3.Gamepad", "十字キー右", "D-Pad Right" },
+	{ "Input.Label.Kettei.Keyboard", "クリック", "Click" },
 	-- イベントシーンのスキップ（people は「押した人数/全員」）
 	{ "Skip.Done", "スキップ済み {people}", "Skipped {people}" },
 	{ "Skip.Touch", "スキップ {people}", "Skip {people}" },
