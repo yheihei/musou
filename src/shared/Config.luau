@@ -3147,6 +3147,44 @@ export type OkimonoAtariSection = {
 	},
 }
 
+-- 部隊の飛び道具の種類の行（#402。計算は Tobidogu.luau、動かすのは TobidoguService。値の説明は下の Tobidogu 節）
+export type TobidoguShurui = {
+	Nerai: number,
+	Komenaoshi: number,
+	Midare: number,
+	Shatei: number,
+	Nagasa: number,
+	Haba: number,
+	Hon: number,
+	Hirogari: number,
+	Iryoku: number,
+	Reaction: Reaction,
+	GuardWaru: boolean,
+	HeisuSongai: number,
+	Oto: string,
+}
+
+-- 部隊の飛び道具（#402。値の説明は下の Tobidogu 節）
+export type TobidoguSection = {
+	Kankaku: number,
+	ObiMax: number,
+	ObiKyori: number,
+	PlayerHankei: number,
+	ShoHankei: number,
+	ButaiHankei: number,
+	HanafubukiSaegiri: number,
+	Obi: {
+		Atsumi: number,
+		Uki: number,
+		Toumei: number,
+		Iro: { number },
+		SenIro: { number },
+		Hikari: number,
+		MinimapIro: { number },
+	},
+	Shurui: { [string]: TobidoguShurui },
+}
+
 export type Config = {
 	Tsuiju: TsuijuSection,
 	Party: PartySection,
@@ -3273,6 +3311,7 @@ export type Config = {
 	OkimonoAtari: OkimonoAtariSection,
 	TairyokuBar: TairyokuBarSection,
 	Omosa: OmosaSection,
+	Tobidogu: TobidoguSection,
 }
 
 -- ロビーの景色の姿（Keshiki 節の Lobby。#338）。秋の昼下がり。日は南西へ少し傾き（ClockTime 15.2）、暖かい色の日差しと
@@ -12910,6 +12949,52 @@ local Config: Config = {
 		-- 置物の描き手（OkimonoEgakuController）が 1 フレームに組む置物の数（#317 の PM判断 2026-12-06。組むのを待ち行列
 		-- KumuMachi.luau に並べ、残りは次のフレームへ。攻城兵器 3 つを同じフレームに組むと 3.06 ms だった）
 		OkimonoKumu = 1,
+	},
+
+	-- 部隊の飛び道具（#402。本人 2026-12-07 の伊賀4 の鉄砲。計算は Tobidogu.luau、動かすのは TobidoguService）。配置の部隊の
+	-- 省ける欄 tobidogu（Haichi.luau）に種類の ID を書いた部隊は、狙う → 一斉に撃つ → 込め直す、をくり返す。弾の物体は
+	-- 飛ばさず、狙う間だけ地面に射線の帯を出し、撃つ瞬間に帯の中の相手へ当てる。どれも PM の仮の値
+	Tobidogu = {
+		Kankaku = 0.1, -- 周期を進める間隔（秒）
+		ObiMax = 8, -- 同時に出す射線の帯の上限（本。スマホの重さ。親 #398）。枠が無い隊は、空くまで狙い始めない
+		-- 隊からこの距離（スタッド）の内に出撃メンバーがいる時だけ、帯を出して枠を使う。誰も見ていない隊は、帯を出さずに
+		-- データの上だけで撃つ（枠を使わない）
+		ObiKyori = 220,
+		-- 帯の中かを測る時に、相手の半径として足す長さ（スタッド）。プレイヤーは体の中心が帯から出れば当たらない
+		PlayerHankei = 0,
+		ShoHankei = 2,
+		ButaiHankei = 10,
+		-- 結の花吹雪（判定の見た目 Hanafubuki）が、出てから射線を遮る秒（花びらが舞っている間。Kata 節の Hanafubuki の
+		-- Hanabira の Dasu + Jumyo に近い値）
+		HanafubukiSaegiri = 2,
+		-- 射線の帯の見た目（クライアントの ShasenController。将の型の予兆の板 Combat/Vfx.area と同じ作りの平たい板）
+		Obi = {
+			Atsumi = 0.2, -- 板の厚み（スタッド）
+			Uki = 0.15, -- 地面から浮かせる高さ（スタッド）
+			Toumei = 0.7, -- 面の透明度
+			Iro = { 255, 60, 40 }, -- 面の色
+			SenIro = { 255, 148, 137 }, -- 外周の線の色
+			Hikari = 0.12, -- 撃った瞬間に帯を白く光らせる秒
+			MinimapIro = { 255, 90, 60 }, -- ミニマップに出す射線の色
+		},
+		Shurui = {
+			-- 鉄砲（親 #398 の「鉄砲」）
+			Teppo = {
+				Nerai = 1.2, -- 狙う秒（射線の帯を出している間）
+				Komenaoshi = 3.5, -- 撃ってから次に狙い始めるまでの秒
+				Midare = 20, -- 率いる将（鉄砲頭）を倒された隊が乱れて撃たない秒
+				Shatei = 80, -- 隊の位置からこの距離（スタッド）の内の相手を狙う
+				Nagasa = 90, -- 帯の長さ（スタッド）
+				Haba = 5, -- 帯の幅（スタッド）
+				Hon = 3, -- 1 回の斉射の帯の数。狙う相手が足りない分は、1 人目の左右へ Hirogari 度ずつ開いて並べる
+				Hirogari = 12,
+				Iryoku = 30, -- プレイヤー・将・下忍の個体に与える威力（受ける側の防御で軽減する前）
+				Reaction = "Flinch",
+				GuardWaru = true, -- ガードを割る当たりか（Damage.luau の guardWaru。本人 2026-12-07「一発でガードが割れ、大きな隙」）
+				HeisuSongai = 2, -- 帯 1 本が、相手の部隊の個体として出ていない兵に与える損害（兵数）
+				Oto = "ZanbatoHit", -- 撃つ音（Sounds.luau の名前。鉄砲の音を登録するまでの代わり）
+			},
+		},
 	},
 }
 

@@ -1532,6 +1532,82 @@ test(
 )
 
 test(
+	"部隊の飛び道具（tobidogu）は、配置の同じ ID の部隊、無ければ属する軍団の部隊の欄で引き、種類が無ければ検証の問題（#402）",
+	function()
+		local butai: { Haichi.Butai } = {
+			{
+				id = "TekiA",
+				gun = "Tekigun",
+				jonin = "X",
+				hoshin = "Boei",
+				kyoten = "K",
+				tobidogu = { shurui = "Teppo" },
+			},
+			{ id = "TekiB", gun = "Tekigun", jonin = "Y", hoshin = "Boei", kyoten = "K" },
+			{
+				id = "TekiC",
+				gun = "Tekigun",
+				jonin = nil,
+				hoshin = "Boei",
+				kyoten = "K",
+				tobidogu = { shurui = "Teppo", yane = true },
+			},
+		}
+		expect(Haichi.tobidoguOf(butai, "TekiA", nil)).toEqual({ shurui = "Teppo" })
+		expect(Haichi.tobidoguOf(butai, "TekiB", "TekiA")).toBe(nil)
+		expect(Haichi.tobidoguOf(butai, "TekiC", "TekiC")).toEqual({ shurui = "Teppo", yane = true })
+		-- 再編・増援で作り直した部隊（配置に無い ID）は、属する軍団の欄
+		expect(Haichi.tobidoguOf(butai, "TekiASaihen", "TekiA")).toEqual({ shurui = "Teppo" })
+		expect(Haichi.tobidoguOf(butai, "TekiBZoen1", "TekiB")).toBe(nil)
+		-- 帳簿に無い部隊は nil（撃たない）
+		expect(Haichi.tobidoguOf(butai, "Shubi1", nil)).toBe(nil)
+		expect(Haichi.tobidoguOf(butai, "Shubi1", "ShubiK")).toBe(nil)
+		local problems = Haichi.validate(
+			testHaichi(function(copy)
+				copy.butai[1].tobidogu = { shurui = "Nai" }
+			end),
+			TEST_STAGE
+		)
+		expect(contains(problems, "の飛び道具の種類 Nai が Config.Tobidogu.Shurui に無い")).toBe(true)
+	end
+)
+
+test(
+	"部隊の飛び道具（tobidogu）は試験用ステージの東の守備（Teki2）だけにあり、伊賀1〜3 の部隊には無い（#402）",
+	function()
+		local aru: { [string]: string } = {}
+		for stageId, haichi in Haichi.definitions do
+			for _, butai in haichi.butai do
+				if butai.tobidogu then
+					aru[`{stageId}/{butai.id}`] = butai.tobidogu.shurui
+				end
+			end
+		end
+		expect(aru).toEqual({ ["Test/Teki2"] = "Teppo" })
+	end
+)
+
+test(
+	"試験用ステージの竹束は、東の鉄砲隊と中央の間の、射程の内にある（#402）",
+	function()
+		local haichi = Haichi.get("Test")
+		local mejirushi = haichi and haichi.shikenMejirushi
+		assert(haichi and mejirushi and mejirushi.saegiri, "試験用ステージに遮る物が無い")
+		local take = mejirushi.saegiri[1]
+		local higashi = mejirushi.kyoten.Higashi
+		local kyori = math.sqrt((take.x - higashi.x) ^ 2 + (take.z - higashi.z) ^ 2)
+		expect(kyori).toBeNear(45, 0.5)
+		expect(kyori < Config.Tobidogu.Shurui.Teppo.Shatei).toBe(true)
+		-- 竹束の奥行きの向き（facing）は、東の拠点から中央の拠点への向き
+		local fx, fz = Haichi.facingOf(take.facing)
+		local chuo = mejirushi.kyoten.Chuo
+		local dx, dz = chuo.x - higashi.x, chuo.z - higashi.z
+		local nagasa = math.sqrt(dx * dx + dz * dz)
+		expect(fx * dx / nagasa + fz * dz / nagasa > 0.99).toBe(true)
+	end
+)
+
+test(
 	"戦線の攻める先の並び（sensen）は伊賀3 の味方の 7 部隊だけにあり、伊賀1・伊賀2 とほかのステージの部隊には無い（#243）",
 	function()
 		local aru: { string } = {}

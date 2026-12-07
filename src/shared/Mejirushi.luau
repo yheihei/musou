@@ -13,6 +13,7 @@
 -- | つながりの道筋 | <区画>.Mejirushi.Tsunagari の下のフォルダ（Attribute の KyotenA・KyotenB） | 経由点 1、2… |
 -- | 落石地点 | <区画>.Mejirushi.RakusekiChiten（パーツに Attribute の KyotenA・KyotenB） | 地点 ID |
 -- | 大火計地域 | <区画>.Mejirushi.DaikakeiChiiki（パーツの位置・大きさ・向きが範囲） | 地域 ID |
+-- | 飛び道具を遮る物 | <区画>.Mejirushi.Saegiri（パーツの位置・大きさ・向きが遮る箱。竹束・土塁。#402） | 物の ID |
 -- | 退避地点 | <区画>.Mejirushi.TaihiChiten（パーツに Attribute の Kyoten。位置と向きが立つ場所と向き） | 地点 ID |
 -- | イベントシーンのカメラ | <区画>.Mejirushi.EventScene.<シーン ID>.Camera（パーツの位置と向き） | ショットの名前 |
 -- | イベントシーンの役者 | <区画>.Mejirushi.EventScene.<シーン ID>.Yakusha（パーツの位置と向き） | キャラクター ID か Player1〜Player4 |
@@ -44,6 +45,9 @@ Mejirushi.TSUNAGARI = "Tsunagari"
 -- 目印のフォルダの下の、落石地点と大火計地域
 Mejirushi.RAKUSEKI_CHITEN = "RakusekiChiten"
 Mejirushi.DAIKAKEI_CHIIKI = "DaikakeiChiiki"
+-- 目印のフォルダの下の、飛び道具の射線を遮る物（竹束・土塁。#402。パーツの X の大きさが幅、Z の大きさが奥行き。高さは見ない。
+-- 読むのは TobidoguService、計算は Tobidogu.luau の Hako）
+Mejirushi.SAEGIRI = "Saegiri"
 -- 目印のフォルダの下の、再出撃の退避地点（候補の拠点がすべて危険なときに、本陣の代わりに出る場所。#117）
 Mejirushi.TAIHI_CHITEN = "TaihiChiten"
 -- 目印のフォルダの下の、イベントシーンの目印と、シーンのフォルダの下のカメラと役者

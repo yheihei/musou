@@ -1,0 +1,306 @@
+--!strict
+local Config = require("./Config")
+local Tobidogu = require("./Tobidogu")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+-- 値を固定した行（Config.luau の値を調整してもテストが揺れないように）
+local TEPPO: Tobidogu.Shurui = {
+	Nerai = 1.2,
+	Komenaoshi = 3.5,
+	Midare = 20,
+	Shatei = 80,
+	Nagasa = 90,
+	Haba = 5,
+	Hon = 3,
+	Hirogari = 12,
+	Iryoku = 30,
+	Reaction = "Flinch",
+	GuardWaru = true,
+	HeisuSongai = 2,
+	Oto = "ZanbatoHit",
+}
+
+local function senOf(x1: number, z1: number, x2: number, z2: number, haba: number): Tobidogu.Sen
+	return { x1 = x1, z1 = z1, x2 = x2, z2 = z2, haba = haba }
+end
+
+test(
+	"鉄砲の行は、狙う 1.2 秒・込め直し 3.5 秒・乱れ 20 秒・ガードを割る、帯は同時に 8 本まで（親 #398 の決まり）",
+	function()
+		local teppo = Tobidogu.shuruiOf("Teppo")
+		assert(teppo, "鉄砲の行が無い")
+		expect(teppo.Nerai).toBe(1.2)
+		expect(teppo.Komenaoshi).toBe(3.5)
+		expect(teppo.Midare).toBe(20)
+		expect(teppo.GuardWaru).toBe(true)
+		expect(Config.Tobidogu.ObiMax).toBe(8)
+		expect(Tobidogu.shuruiOf("Nai")).toBe(nil)
+		-- 帯は射程より長く、射程の端の相手にも届く
+		expect(teppo.Nagasa >= teppo.Shatei).toBe(true)
+		-- 帯を出す距離は射程と帯の長さより遠い（帯を出さない隊の射線に、撃つまでの間に人が入らない）
+		expect(Config.Tobidogu.ObiKyori > teppo.Nagasa + 60).toBe(true)
+	end
+)
+
+test("周期は、狙う → 撃つ → 込め直す → 狙う、の順に進む", function()
+	local tai = Tobidogu.newTai()
+	local bai = Tobidogu.newBairitsu()
+	local nerai, kome = Tobidogu.neraiByoOf(TEPPO, bai), Tobidogu.komenaoshiByoOf(TEPPO, bai)
+	expect(nerai).toBe(1.2)
+	expect(kome).toBe(3.5)
+	-- 相手がいなければ待ったまま
+	expect(Tobidogu.susumu(tai, 0, true, false, nerai, kome)).toBe(nil)
+	expect(tai.jotai).toBe("Machi")
+	expect(Tobidogu.susumu(tai, 10, true, true, nerai, kome)).toBe("Nerau")
+	expect(tai.jotai).toBe("Nerai")
+	expect(Tobidogu.susumu(tai, 11.1, true, true, nerai, kome)).toBe(nil)
+	expect(Tobidogu.susumu(tai, 11.2, true, true, nerai, kome)).toBe("Utsu")
+	expect(tai.jotai).toBe("Komenaoshi")
+	-- 込め直しの間は狙わない（飛び込める間）
+	expect(Tobidogu.susumu(tai, 12, true, true, nerai, kome)).toBe(nil)
+	expect(Tobidogu.susumu(tai, 14.6, true, true, nerai, kome)).toBe(nil)
+	expect(tai.jotai).toBe("Komenaoshi")
+	expect(Tobidogu.susumu(tai, 14.7, true, true, nerai, kome)).toBe("Nerau")
+	expect(tai.made).toBeNear(15.9, 1e-9)
+end)
+
+test(
+	"込め直しが明けても、相手がいないか枠が無ければ待ち、取れた時に狙い始める",
+	function()
+		local tai = Tobidogu.newTai()
+		expect(Tobidogu.susumu(tai, 0, true, true, 1.2, 3.5)).toBe("Nerau")
+		expect(Tobidogu.susumu(tai, 1.2, true, true, 1.2, 3.5)).toBe("Utsu")
+		expect(Tobidogu.susumu(tai, 5, true, false, 1.2, 3.5)).toBe(nil)
+		expect(tai.jotai).toBe("Machi")
+		expect(Tobidogu.susumu(tai, 9, true, true, 1.2, 3.5)).toBe("Nerau")
+		expect(tai.made).toBeNear(10.2, 1e-9)
+	end
+)
+
+test(
+	"撃てない間（乱れ・雨）は狙い始めず、狙う間に撃てなくなったら撃たずにやめる",
+	function()
+		local tai = Tobidogu.newTai()
+		expect(Tobidogu.susumu(tai, 0, false, true, 1.2, 3.5)).toBe(nil)
+		expect(tai.jotai).toBe("Machi")
+		expect(Tobidogu.susumu(tai, 1, true, true, 1.2, 3.5)).toBe("Nerau")
+		expect(Tobidogu.susumu(tai, 1.5, false, true, 1.2, 3.5)).toBe("Yameru")
+		expect(tai.jotai).toBe("Machi")
+		-- 撃つ時刻を過ぎても、撃てないままなら撃たない
+		expect(Tobidogu.susumu(tai, 3, false, true, 1.2, 3.5)).toBe(nil)
+		-- 撃てるようになったら、狙い直す（1.2 秒の帯をもう一度出す）
+		expect(Tobidogu.susumu(tai, 21, true, true, 1.2, 3.5)).toBe("Nerau")
+		expect(Tobidogu.susumu(tai, 22.2, true, true, 1.2, 3.5)).toBe("Utsu")
+		-- 込め直しの間に撃てなくなっても、込め直しは進む
+		expect(Tobidogu.susumu(tai, 30, false, true, 1.2, 3.5)).toBe(nil)
+		expect(tai.jotai).toBe("Machi")
+	end
+)
+
+test(
+	"倍率は込め直しの秒と狙う秒に掛かる（火薬蔵 3.5 → 6 秒、三段撃ち 1.5 秒、物見 1.2 → 1.6 秒）",
+	function()
+		local bai = Tobidogu.newBairitsu()
+		expect(bai.komenaoshi).toBe(1)
+		expect(bai.nerai).toBe(1)
+		expect(bai.minimap).toBe(false)
+		bai.komenaoshi = 6 / 3.5
+		expect(Tobidogu.komenaoshiByoOf(TEPPO, bai)).toBeNear(6, 1e-9)
+		bai.komenaoshi = 1.5 / 3.5
+		expect(Tobidogu.komenaoshiByoOf(TEPPO, bai)).toBeNear(1.5, 1e-9)
+		bai.nerai = 1.6 / 1.2
+		expect(Tobidogu.neraiByoOf(TEPPO, bai)).toBeNear(1.6, 1e-9)
+		bai.nerai = -1
+		expect(Tobidogu.neraiByoOf(TEPPO, bai)).toBe(0)
+	end
+)
+
+test("雨の間は撃てず、屋根の下の印がある隊だけは雨でも撃てる", function()
+	expect(Tobidogu.uteru(false, false)).toBe(true)
+	expect(Tobidogu.uteru(false, true)).toBe(true)
+	expect(Tobidogu.uteru(true, false)).toBe(false)
+	expect(Tobidogu.uteru(true, true)).toBe(true)
+end)
+
+test("帯の枠は、全部の隊を合わせて上限まで", function()
+	expect(Tobidogu.wakuOf(0)).toBe(8)
+	expect(Tobidogu.wakuOf(6)).toBe(2)
+	expect(Tobidogu.wakuOf(8)).toBe(0)
+	expect(Tobidogu.wakuOf(11)).toBe(0)
+end)
+
+test(
+	"狙う相手は射程の内から、プレイヤー → 将 → 部隊の順、同じなら近い順に選ぶ",
+	function()
+		local koho: { Tobidogu.Koho } = {
+			{ x = 0, z = 30, jun = 3 },
+			{ x = 0, z = 70, jun = 1 },
+			{ x = 50, z = 0, jun = 1 },
+			{ x = 0, z = 20, jun = 2 },
+			{ x = 0, z = 81, jun = 1 },
+		}
+		expect(Tobidogu.matoErabu(0, 0, koho, 80, 3)).toEqual({
+			{ x = 50, z = 0 },
+			{ x = 0, z = 70 },
+			{ x = 0, z = 20 },
+		})
+		expect(#Tobidogu.matoErabu(0, 0, koho, 80, 9)).toBe(4)
+		expect(#Tobidogu.matoErabu(0, 0, koho, 10, 3)).toBe(0)
+		expect(#Tobidogu.matoErabu(0, 0, koho, 80, 0)).toBe(0)
+	end
+)
+
+test("相手が 1 人なら、1 本はまっすぐ、残りは左右へ開いて並べる", function()
+	local sen = Tobidogu.obiNarabe(0, 0, { { x = 0, z = -40 } }, TEPPO, 3)
+	expect(#sen).toBe(3)
+	expect(sen[1]).toEqual(senOf(0, 0, 0, -90, 5))
+	local rad = math.rad(12)
+	expect(sen[2].x2).toBeNear(90 * math.sin(rad), 1e-6)
+	expect(sen[2].z2).toBeNear(-90 * math.cos(rad), 1e-6)
+	expect(sen[3].x2).toBeNear(-90 * math.sin(rad), 1e-6)
+	expect(sen[3].z2).toBeNear(-90 * math.cos(rad), 1e-6)
+	-- 開いた帯の間は空く（40 スタッド先で、帯の中心どうしが幅より離れる）
+	expect(40 * math.tan(rad) > TEPPO.Haba).toBe(true)
+end)
+
+test(
+	"相手が何人かいれば 1 人に 1 本ずつ向け、帯の数は行の Hon と枠の小さいほうまで",
+	function()
+		local mato = { { x = 0, z = -40 }, { x = 40, z = 0 } }
+		local sen = Tobidogu.obiNarabe(10, 10, mato, TEPPO, 3)
+		expect(#sen).toBe(3)
+		expect(sen[1].x1).toBe(10)
+		expect(sen[1].z1).toBe(10)
+		-- 2 本目は 2 人目へまっすぐ
+		local dx, dz = 30, -10
+		local nagasa = math.sqrt(dx * dx + dz * dz)
+		expect(sen[2].x2).toBeNear(10 + dx / nagasa * 90, 1e-6)
+		expect(sen[2].z2).toBeNear(10 + dz / nagasa * 90, 1e-6)
+		expect(#Tobidogu.obiNarabe(0, 0, mato, TEPPO, 1)).toBe(1)
+		expect(#Tobidogu.obiNarabe(0, 0, mato, TEPPO, 8)).toBe(3)
+		expect(#Tobidogu.obiNarabe(0, 0, mato, TEPPO, 0)).toBe(0)
+		expect(#Tobidogu.obiNarabe(0, 0, {}, TEPPO, 3)).toBe(0)
+		-- 隊の位置に重なった相手にも帯を出す
+		expect(Tobidogu.obiNarabe(0, 0, { { x = 0, z = 0 } }, TEPPO, 1)[1]).toEqual(senOf(0, 0, 0, -90, 5))
+	end
+)
+
+test("帯の中にいれば当たり、横へ出るか帯の先・手前にいれば当たらない", function()
+	local sen = senOf(0, 0, 0, -90, 5)
+	expect(Tobidogu.obiNoNaka(sen, 0, -40, 0)).toBe(true)
+	expect(Tobidogu.obiNoNaka(sen, 2.5, -40, 0)).toBe(true)
+	expect(Tobidogu.obiNoNaka(sen, 2.6, -40, 0)).toBe(false)
+	expect(Tobidogu.obiNoNaka(sen, -3, -89, 0)).toBe(false)
+	expect(Tobidogu.obiNoNaka(sen, 0, -91, 0)).toBe(false)
+	expect(Tobidogu.obiNoNaka(sen, 0, 1, 0)).toBe(false)
+	-- 半径のある相手は、半径の分だけ幅を広げて測る
+	expect(Tobidogu.obiNoNaka(sen, 4, -40, 2)).toBe(true)
+	expect(Tobidogu.obiNoNaka(sen, 5, -40, 2)).toBe(false)
+	-- 斜めの帯
+	local naname = senOf(0, 0, 60, 60, 4)
+	expect(Tobidogu.obiNoNaka(naname, 30, 30, 0)).toBe(true)
+	expect(Tobidogu.obiNoNaka(naname, 30, 34, 0)).toBe(false)
+	-- 長さの無い帯には誰もいない
+	expect(Tobidogu.obiNoNaka(senOf(0, 0, 0, 0, 5), 0, 0, 1)).toBe(false)
+end)
+
+test("遮る物の箱は、帯の中心の線が最初に当たる所で帯を切る", function()
+	-- 北へ 40 の所に、東西に幅 16・奥行き 3 の竹束
+	local take: Tobidogu.Hako = { x = 0, z = -40, ux = 1, uz = 0, hx = 8, hz = 1.5 }
+	expect(Tobidogu.hakoMade({ take }, 0, 0, 0, -1, 90)).toBeNear(38.5, 1e-9)
+	-- 横を通る線は切らない
+	expect(Tobidogu.hakoMade({ take }, 10, 0, 0, -1, 90)).toBe(90)
+	-- 手前で終わる線は切らない
+	expect(Tobidogu.hakoMade({ take }, 0, 0, 0, -1, 30)).toBe(30)
+	-- 逆向きの線は切らない
+	expect(Tobidogu.hakoMade({ take }, 0, 0, 0, 1, 90)).toBe(90)
+	-- 2 つあれば手前で切る
+	local temae: Tobidogu.Hako = { x = 0, z = -20, ux = 1, uz = 0, hx = 2, hz = 1 }
+	expect(Tobidogu.hakoMade({ take, temae }, 0, 0, 0, -1, 90)).toBeNear(19, 1e-9)
+	-- 箱の中から撃てば 0
+	expect(Tobidogu.hakoMade({ take }, 0, -40, 0, -1, 90)).toBe(0)
+	expect(Tobidogu.hakoMade({}, 0, 0, 0, -1, 90)).toBe(90)
+end)
+
+test("隊と相手の間に遮る物の箱があれば当てない（陰に入る）", function()
+	local take: Tobidogu.Hako = { x = 0, z = -40, ux = 1, uz = 0, hx = 8, hz = 1.5 }
+	-- 竹束の向こう（陰）
+	expect(Tobidogu.hakoSaegiru({ take }, 0, 0, 0, -45)).toBe(true)
+	expect(Tobidogu.hakoSaegiru({ take }, 0, 0, 5, -45)).toBe(true)
+	-- 竹束の手前
+	expect(Tobidogu.hakoSaegiru({ take }, 0, 0, 0, -35)).toBe(false)
+	-- 竹束の横へ出た
+	expect(Tobidogu.hakoSaegiru({ take }, 0, 0, 12, -45)).toBe(false)
+	-- 斜めに置いた箱（幅の向きが北東）
+	local s = math.sqrt(0.5)
+	local naname: Tobidogu.Hako = { x = 20, z = -20, ux = s, uz = -s, hx = 6, hz = 1 }
+	expect(Tobidogu.hakoSaegiru({ naname }, 0, 0, 10, -10)).toBe(false)
+	expect(Tobidogu.hakoSaegiru({ naname }, 0, 0, 30, -30)).toBe(true)
+	expect(Tobidogu.hakoSaegiru({ naname }, 0, -40, 40, 0)).toBe(true)
+	expect(Tobidogu.hakoSaegiru({ naname }, 0, -40, 14, -26)).toBe(false)
+	-- 長さの無い線分は、箱の中の点だけ
+	expect(Tobidogu.hakoSaegiru({ take }, 0, -40, 0, -40)).toBe(true)
+	expect(Tobidogu.hakoSaegiru({ take }, 0, 0, 0, 0)).toBe(false)
+end)
+
+test("結の花吹雪は、輪なら全周、扇なら開きの内を通る射線を遮る", function()
+	local wa: Tobidogu.En = { x = 0, z = -40, hankei = 20 }
+	expect(Tobidogu.enSaegiru(wa, 0, 0, 0, -80)).toBe(true)
+	expect(Tobidogu.enSaegiru(wa, 0, 0, 0, -25)).toBe(true)
+	expect(Tobidogu.enSaegiru(wa, 0, 0, 0, -19)).toBe(false)
+	expect(Tobidogu.enSaegiru(wa, 25, 0, 25, -80)).toBe(false)
+	-- 北を向いた片側 45 度の扇。扇の内を通る線は遮り、背中の側を通る線は遮らない
+	local ogi: Tobidogu.En = { x = 0, z = 0, hankei = 16, mukiX = 0, mukiZ = -1, hirogari = 45 }
+	expect(Tobidogu.enSaegiru(ogi, -30, -10, 30, -10)).toBe(true)
+	expect(Tobidogu.enSaegiru(ogi, -30, 10, 30, 10)).toBe(false)
+	expect(Tobidogu.enSaegiru(ogi, -30, -20, 30, -20)).toBe(false)
+	-- 扇の内に立つ相手へ、背中の側から中心を通って届く線は遮る
+	expect(Tobidogu.enSaegiru(ogi, 0, 30, 0, -8)).toBe(true)
+	-- 中心の真後ろの相手へは遮らない
+	expect(Tobidogu.enSaegiru(ogi, 0, 30, 0, 8)).toBe(false)
+end)
+
+test(
+	"帯 1 本が部隊の出ていない兵に与える損害は、行の数まで（出ていない兵より多くは減らさない）",
+	function()
+		expect(Tobidogu.heisuSongai(TEPPO, 30)).toBe(2)
+		expect(Tobidogu.heisuSongai(TEPPO, 1)).toBe(1)
+		expect(Tobidogu.heisuSongai(TEPPO, 0)).toBe(0)
+		expect(Tobidogu.heisuSongai(TEPPO, -3)).toBe(0)
+	end
+)
+
+test(
+	"クライアントへ知らせる文字列は、書いた帯を読み戻せ、8 本で止まり、読めない組は飛ばす",
+	function()
+		local obi: { Tobidogu.Obi } = {}
+		for index = 1, 10 do
+			obi[index] = {
+				x1 = index,
+				y1 = 3.5,
+				z1 = -index,
+				x2 = index + 90,
+				y2 = 4,
+				z2 = -index - 0.5,
+				haba = 5,
+				utsuAt = 1765432100.25 + index,
+			}
+		end
+		local text = Tobidogu.obiTextOf(7, obi)
+		local yonda = Tobidogu.obiOf(text)
+		expect(#yonda).toBe(8)
+		expect(yonda[1]).toEqual(obi[1])
+		expect(yonda[8]).toEqual(obi[8])
+		-- 帯が無い時も番号だけは変わる（消した知らせ）
+		expect(Tobidogu.obiTextOf(8, {})).toBe("8|")
+		expect(#Tobidogu.obiOf("8|")).toBe(0)
+		expect(Tobidogu.obiTextOf(7, obi) == Tobidogu.obiTextOf(8, obi)).toBe(false)
+		-- 読めない値
+		expect(#Tobidogu.obiOf(nil)).toBe(0)
+		expect(#Tobidogu.obiOf(12)).toBe(0)
+		expect(#Tobidogu.obiOf("abc")).toBe(0)
+		expect(#Tobidogu.obiOf("1|1,2,3;0,0,0,90,0,0,5,10;x,0,0,90,0,0,5,10")).toBe(1)
+	end
+)

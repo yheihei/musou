@@ -1,0 +1,421 @@
+--!strict
+-- 部隊の飛び道具（#402。伊賀4 の鉄砲隊。弓や投石にも使える形）。配置の部隊の省ける欄 tobidogu（Haichi.luau）に種類の ID を
+-- 書いた部隊は、狙う → 一斉に撃つ → 込め直す、をくり返す。ここは周期・帯の並べ方・帯の中か・遮りの計算と、クライアントへ
+-- 知らせる文字列の形だけを持つ。数値は Config.luau の Tobidogu 節、動かすのはサーバーの TobidoguService、帯を描くのは
+-- クライアントの ShasenController。Roblox の API は使わない。
+--
+-- - 周期: 待つ（Machi）→ 狙う（Nerai。行の Nerai 秒 × 予兆の倍率。地面に射線の帯）→ 撃つ → 込め直す（Komenaoshi。行の
+--   Komenaoshi 秒 × 込め直しの倍率）→ 待つ。狙える相手がいて帯の枠が取れた時だけ狙い始める。狙う間に撃てなくなったら
+--   （率いる将を倒されて乱れた・雨）、撃たずにやめる（susumu）
+-- - 弾の物体は飛ばさない。狙い始めに帯の位置と向きを決め、撃つ瞬間に帯の中にいる相手へ当てる（狙い始めにいた相手でも、
+--   帯から出ていれば当たらない）
+-- - 帯は隊の位置から、狙う相手（近い順。プレイヤー → 将 → 部隊）へ 1 本ずつ。相手が帯の数より少なければ、残りは 1 人目の
+--   左右へ Hirogari 度ずつ開いて並べる（obiNarabe）
+-- - 遮る物（竹束・土塁の目印の箱）は、帯の中心の線が最初に当たる所で帯を切る（hakoMade）。当たりは、隊の位置から相手への
+--   線分が箱を横切れば当てない（hakoSaegiru）。結の花吹雪は、扇か輪の領域を線分が横切れば当てない（enSaegiru）
+-- - 帯は全部の隊を合わせて ObiMax 本まで（wakuOf）。誰も見ていない隊は帯を出さず、枠も使わない（TobidoguService）
+-- - 雨の間は撃たない。屋根の下の印（配置の tobidogu の yane）がある隊だけは雨でも撃てる（uteru）
+-- - 倍率（込め直しの秒・予兆の秒）とミニマップに射線を出すかは、策の側が状態として書き、ここは読むだけ（Bairitsu）
+
+local Config = require("./Config")
+
+export type Params = Config.TobidoguSection
+export type Shurui = Config.TobidoguShurui
+
+export type Ten = { x: number, z: number }
+
+-- 射線の帯。(x1, z1) から (x2, z2) へ延びる幅 haba の長方形
+export type Sen = { x1: number, z1: number, x2: number, z2: number, haba: number }
+
+-- クライアントへ知らせる射線の帯。y1・y2 は両端の地面の高さ、utsuAt は撃つ時刻（workspace:GetServerTimeNow の秒）
+export type Obi = {
+	x1: number,
+	y1: number,
+	z1: number,
+	x2: number,
+	y2: number,
+	z2: number,
+	haba: number,
+	utsuAt: number,
+}
+
+-- 遮る物の箱（竹束・土塁の目印）。中心 (x, z)、幅の向き（長さ 1）(ux, uz)、幅の半分 hx、奥行きの半分 hz
+export type Hako = { x: number, z: number, ux: number, uz: number, hx: number, hz: number }
+
+-- 遮る領域（結の花吹雪）。中心 (x, z) から半径 hankei。hirogari（度。中心の向き (mukiX, mukiZ) からの片側の開き）を
+-- 書くと扇、省くと全周
+export type En = {
+	x: number,
+	z: number,
+	hankei: number,
+	mukiX: number?,
+	mukiZ: number?,
+	hirogari: number?,
+}
+
+-- 策の側が書く状態。komenaoshi は込め直しの秒の倍率、nerai は予兆（狙う秒）の倍率、minimap は射線をミニマップに出すか
+export type Bairitsu = { komenaoshi: number, nerai: number, minimap: boolean }
+
+export type Jotai = "Machi" | "Nerai" | "Komenaoshi"
+-- 隊の周期。made は今の状態が終わる時刻（Machi では使わない）
+export type Tai = { jotai: Jotai, made: number }
+-- 周期を進めた結果。Nerau は狙い始めた、Utsu は撃った、Yameru は狙うのをやめた
+export type Susumi = "Nerau" | "Utsu" | "Yameru"
+
+-- 狙う相手の候補。jun は先に狙う順（小さいほど先。プレイヤー 1・将 2・部隊 3）
+export type Koho = { x: number, z: number, jun: number }
+
+local Tobidogu = {}
+
+local EPSILON = 1e-6
+
+local function paramsOf(params: Params?): Params
+	return params or Config.Tobidogu
+end
+
+-- 種類の ID の行。無ければ nil
+function Tobidogu.shuruiOf(id: string, params: Params?): Shurui?
+	return paramsOf(params).Shurui[id]
+end
+
+-- 倍率の初めの値（どれも掛けない。ミニマップには出さない）
+function Tobidogu.newBairitsu(): Bairitsu
+	return { komenaoshi = 1, nerai = 1, minimap = false }
+end
+
+-- 狙う秒と込め直しの秒（行の秒 × 倍率。倍率が負なら 0 として扱う）
+function Tobidogu.neraiByoOf(shurui: Shurui, bairitsu: Bairitsu): number
+	return shurui.Nerai * math.max(bairitsu.nerai, 0)
+end
+
+function Tobidogu.komenaoshiByoOf(shurui: Shurui, bairitsu: Bairitsu): number
+	return shurui.Komenaoshi * math.max(bairitsu.komenaoshi, 0)
+end
+
+-- 天気で撃てるか。ame は雨か、yane は屋根の下の印がある隊か。雨でなければ撃て、雨でも屋根の下なら撃てる
+function Tobidogu.uteru(ame: boolean, yane: boolean): boolean
+	return not ame or yane
+end
+
+function Tobidogu.newTai(): Tai
+	return { jotai = "Machi", made = 0 }
+end
+
+-- 隊の周期を時刻 now まで進める（tai を書き換える）。yurusu は今撃ってよいか（乱れていない・天気で撃てる）、nerauKa は
+-- 狙える相手がいて帯の枠が取れたか（待っている時だけ見る）。狙い始めたら Nerau、撃つ時刻になったら Utsu、狙う間に撃てなく
+-- なったら Yameru を返す。何も起きなければ nil
+function Tobidogu.susumu(
+	tai: Tai,
+	now: number,
+	yurusu: boolean,
+	nerauKa: boolean,
+	neraiByo: number,
+	komenaoshiByo: number
+): Susumi?
+	if tai.jotai == "Nerai" then
+		if not yurusu then
+			tai.jotai = "Machi"
+			tai.made = 0
+			return "Yameru"
+		end
+		if now >= tai.made then
+			tai.jotai = "Komenaoshi"
+			tai.made = now + komenaoshiByo
+			return "Utsu"
+		end
+		return nil
+	end
+	if tai.jotai == "Komenaoshi" then
+		if now < tai.made then
+			return nil
+		end
+		tai.jotai = "Machi"
+		tai.made = 0
+	end
+	if yurusu and nerauKa then
+		tai.jotai = "Nerai"
+		tai.made = now + neraiByo
+		return "Nerau"
+	end
+	return nil
+end
+
+-- 今出している帯が dashiteiru 本の時に、あと何本出せるか
+function Tobidogu.wakuOf(dashiteiru: number, params: Params?): number
+	return math.max(paramsOf(params).ObiMax - dashiteiru, 0)
+end
+
+-- 隊の位置 (ox, oz) から距離 shatei の内の候補を、先に狙う順（jun の小さい順、同じなら近い順）に hon 個まで選ぶ
+function Tobidogu.matoErabu(ox: number, oz: number, koho: { Koho }, shatei: number, hon: number): { Ten }
+	local narabi: { { x: number, z: number, jun: number, kyori: number } } = {}
+	for _, item in koho do
+		local kyori = math.sqrt((item.x - ox) ^ 2 + (item.z - oz) ^ 2)
+		if kyori <= shatei then
+			table.insert(narabi, { x = item.x, z = item.z, jun = item.jun, kyori = kyori })
+		end
+	end
+	table.sort(narabi, function(a, b): boolean
+		if a.jun ~= b.jun then
+			return a.jun < b.jun
+		end
+		if a.kyori ~= b.kyori then
+			return a.kyori < b.kyori
+		end
+		if a.x ~= b.x then
+			return a.x < b.x
+		end
+		return a.z < b.z
+	end)
+	local result: { Ten } = {}
+	for index = 1, math.min(#narabi, math.max(hon, 0)) do
+		result[index] = { x = narabi[index].x, z = narabi[index].z }
+	end
+	return result
+end
+
+-- 向き (dx, dz) を度 do だけ回した向き
+local function mawasu(dx: number, dz: number, kakudo: number): (number, number)
+	local rad = math.rad(kakudo)
+	local c, s = math.cos(rad), math.sin(rad)
+	return dx * c - dz * s, dx * s + dz * c
+end
+
+-- 隊の位置 (ox, oz) から、狙う相手 mato（先に狙う順）へ帯を hon 本まで並べる（行の Hon が上限）。相手 1 人に 1 本。相手が
+-- 帯の数より少なければ、残りは 1 人目への向きの左右へ Hirogari 度ずつ開いて並べる（右・左・右の 2 倍…）。相手がいなければ空
+function Tobidogu.obiNarabe(ox: number, oz: number, mato: { Ten }, shurui: Shurui, hon: number): { Sen }
+	local kazu = math.min(math.floor(hon), shurui.Hon)
+	local result: { Sen } = {}
+	if kazu <= 0 or #mato == 0 then
+		return result
+	end
+	local function mukiOf(ten: Ten): (number, number)
+		local dx, dz = ten.x - ox, ten.z - oz
+		local nagasa = math.sqrt(dx * dx + dz * dz)
+		if nagasa < EPSILON then
+			-- 隊の位置に重なった相手は、北（z の -）へ向けて撃つ
+			return 0, -1
+		end
+		return dx / nagasa, dz / nagasa
+	end
+	local function tasu(dx: number, dz: number)
+		table.insert(result, {
+			x1 = ox,
+			z1 = oz,
+			x2 = ox + dx * shurui.Nagasa,
+			z2 = oz + dz * shurui.Nagasa,
+			haba = shurui.Haba,
+		})
+	end
+	for index = 1, math.min(#mato, kazu) do
+		tasu(mukiOf(mato[index]))
+	end
+	local hx, hz = mukiOf(mato[1])
+	local nokori = kazu - #result
+	for index = 1, nokori do
+		local dan = math.ceil(index / 2)
+		local muki = if index % 2 == 1 then 1 else -1
+		tasu(mawasu(hx, hz, shurui.Hirogari * dan * muki))
+	end
+	return result
+end
+
+-- 帯 sen の中に、位置 (px, pz) の半径 hankei の相手がいるか。帯の長さの向きは両端まで、幅の向きは半径の分だけ広げて測る
+function Tobidogu.obiNoNaka(sen: Sen, px: number, pz: number, hankei: number): boolean
+	local dx, dz = sen.x2 - sen.x1, sen.z2 - sen.z1
+	local nagasa = math.sqrt(dx * dx + dz * dz)
+	if nagasa < EPSILON then
+		return false
+	end
+	dx, dz = dx / nagasa, dz / nagasa
+	local rx, rz = px - sen.x1, pz - sen.z1
+	local mae = rx * dx + rz * dz
+	if mae < 0 or mae > nagasa then
+		return false
+	end
+	local yoko = math.abs(rx * dz - rz * dx)
+	return yoko <= sen.haba / 2 + hankei
+end
+
+-- 位置 (ox, oz) から向き (dx, dz)（長さ 1）へ nagasa 進む線が、箱 hako に最初に入るまでの距離。入らなければ nil
+local function hakoHairu(hako: Hako, ox: number, oz: number, dx: number, dz: number, nagasa: number): number?
+	-- 箱の向きに合わせた座標（u は幅の向き、v は奥行きの向き）
+	local rx, rz = ox - hako.x, oz - hako.z
+	local pu = rx * hako.ux + rz * hako.uz
+	local pv = -rx * hako.uz + rz * hako.ux
+	local du = dx * hako.ux + dz * hako.uz
+	local dv = -dx * hako.uz + dz * hako.ux
+	local hairu, deru = 0, nagasa
+	for _, jiku in { { pu, du, hako.hx }, { pv, dv, hako.hz } } do
+		local p, d, h = jiku[1], jiku[2], jiku[3]
+		if math.abs(d) < EPSILON then
+			if math.abs(p) > h then
+				return nil
+			end
+		else
+			local a, b = (-h - p) / d, (h - p) / d
+			if a > b then
+				a, b = b, a
+			end
+			hairu = math.max(hairu, a)
+			deru = math.min(deru, b)
+			if hairu > deru then
+				return nil
+			end
+		end
+	end
+	return hairu
+end
+
+-- 位置 (ox, oz) から向き (dx, dz)（長さ 1）へ延びる長さ nagasa の線が、遮る物の箱に最初に当たるまでの距離。
+-- どれにも当たらなければ nagasa（帯をこの長さで切る）
+function Tobidogu.hakoMade(hako: { Hako }, ox: number, oz: number, dx: number, dz: number, nagasa: number): number
+	local made = nagasa
+	for _, item in hako do
+		local hairu = hakoHairu(item, ox, oz, dx, dz, made)
+		if hairu then
+			made = math.min(made, hairu)
+		end
+	end
+	return made
+end
+
+-- 2 点 (ax, az)・(bx, bz) の間の線分が、遮る物の箱のどれかを横切るか（どちらかの点が箱の中でも true）
+function Tobidogu.hakoSaegiru(hako: { Hako }, ax: number, az: number, bx: number, bz: number): boolean
+	local dx, dz = bx - ax, bz - az
+	local nagasa = math.sqrt(dx * dx + dz * dz)
+	if nagasa < EPSILON then
+		for _, item in hako do
+			if hakoHairu(item, ax, az, 1, 0, 0) then
+				return true
+			end
+		end
+		return false
+	end
+	dx, dz = dx / nagasa, dz / nagasa
+	for _, item in hako do
+		if hakoHairu(item, ax, az, dx, dz, nagasa) then
+			return true
+		end
+	end
+	return false
+end
+
+-- 位置 (px, pz) が領域 en の中か（半径の内で、扇なら開きの内）
+local function enNoNaka(en: En, px: number, pz: number): boolean
+	local rx, rz = px - en.x, pz - en.z
+	local kyori = math.sqrt(rx * rx + rz * rz)
+	if kyori > en.hankei + EPSILON then
+		return false
+	end
+	local hirogari, mx, mz = en.hirogari, en.mukiX, en.mukiZ
+	if not hirogari or not mx or not mz or hirogari >= 180 or kyori < EPSILON then
+		return true
+	end
+	local nagasa = math.sqrt(mx * mx + mz * mz)
+	if nagasa < EPSILON then
+		return true
+	end
+	local cos = (rx * mx + rz * mz) / (kyori * nagasa)
+	return cos >= math.cos(math.rad(hirogari)) - EPSILON
+end
+
+-- 2 点 (ax, az)・(bx, bz) の間の線分が、領域 en（結の花吹雪の扇か輪）を横切るか。線分のうち円の内にある部分を kizami
+-- （スタッド。省くと 1）ごとに見て、どこかが領域の中なら true
+function Tobidogu.enSaegiru(en: En, ax: number, az: number, bx: number, bz: number, kizami: number?): boolean
+	local dx, dz = bx - ax, bz - az
+	local nagasa = math.sqrt(dx * dx + dz * dz)
+	if nagasa < EPSILON then
+		return enNoNaka(en, ax, az)
+	end
+	dx, dz = dx / nagasa, dz / nagasa
+	-- 円の中心にいちばん近い点までの距離と、そこから円の縁までの半分の弦
+	local chikai = (en.x - ax) * dx + (en.z - az) * dz
+	local yoko = math.abs((en.x - ax) * dz - (en.z - az) * dx)
+	if yoko > en.hankei then
+		return false
+	end
+	local gen = math.sqrt(en.hankei * en.hankei - yoko * yoko)
+	local hajime, owari = math.max(chikai - gen, 0), math.min(chikai + gen, nagasa)
+	if hajime > owari then
+		return false
+	end
+	local haba = math.max(kizami or 1, 0.1)
+	local kazu = math.max(math.ceil((owari - hajime) / haba), 1)
+	for index = 0, kazu do
+		local t = hajime + (owari - hajime) * index / kazu
+		if enNoNaka(en, ax + dx * t, az + dz * t) then
+			return true
+		end
+	end
+	return false
+end
+
+-- 帯 1 本が、相手の部隊の個体として出ていない兵 deteinai に与える損害（兵数）
+function Tobidogu.heisuSongai(shurui: Shurui, deteinai: number): number
+	if deteinai <= 0 then
+		return 0
+	end
+	return math.min(shurui.HeisuSongai, math.floor(deteinai))
+end
+
+-- クライアントへ知らせる文字列。ban は書き換えるたびに増やす番号（同じ中身でも値を変える）。帯は ObiMax 本まで
+function Tobidogu.obiTextOf(ban: number, obi: { Obi }, params: Params?): string
+	local kumi: { string } = {}
+	for index = 1, math.min(#obi, paramsOf(params).ObiMax) do
+		local item = obi[index]
+		kumi[index] = string.format(
+			"%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f",
+			item.x1,
+			item.y1,
+			item.z1,
+			item.x2,
+			item.y2,
+			item.z2,
+			item.haba,
+			item.utsuAt
+		)
+	end
+	return string.format("%d|%s", ban, table.concat(kumi, ";"))
+end
+
+-- obiTextOf の文字列から帯を読む。読めない組は飛ばし、ObiMax 本で止める。文字列でなければ空
+function Tobidogu.obiOf(text: unknown, params: Params?): { Obi }
+	local result: { Obi } = {}
+	if type(text) ~= "string" then
+		return result
+	end
+	local nakami = string.match(text, "^%d+|(.*)$")
+	if not nakami then
+		return result
+	end
+	local max = paramsOf(params).ObiMax
+	for kumi in string.gmatch(nakami, "[^;]+") do
+		if #result >= max then
+			break
+		end
+		local atai: { number } = {}
+		for moji in string.gmatch(kumi, "[^,]+") do
+			local n = tonumber(moji)
+			if n == nil or n ~= n then
+				atai = {}
+				break
+			end
+			table.insert(atai, n)
+		end
+		if #atai == 8 then
+			table.insert(result, {
+				x1 = atai[1],
+				y1 = atai[2],
+				z1 = atai[3],
+				x2 = atai[4],
+				y2 = atai[5],
+				z2 = atai[6],
+				haba = atai[7],
+				utsuAt = atai[8],
+			})
+		end
+	end
+	return result
+end
+
+return Tobidogu

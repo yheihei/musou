@@ -3659,6 +3659,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.TairyokuBar = Config.TairyokuBar
 	-- 見た目を作る重さの上限（#317。仮の値。値は Omosa.spec.luau が確かめる）
 	SNAPSHOT.Omosa = Config.Omosa
+	-- 部隊の飛び道具（#402。仮の値。値は Tobidogu.spec.luau が確かめる）
+	SNAPSHOT.Tobidogu = Config.Tobidogu
 	-- 伊賀4（#399）の値は、Config の終わりで各節の表へ足す（値は Iga4.spec.luau が確かめる。Kata 節の Kojin・Hamari・
 	-- Kari は上で今の値と比べている）
 	SNAPSHOT.Butai.Heisu.Iga4 = Config.Butai.Heisu.Iga4

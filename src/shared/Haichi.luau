@@ -122,6 +122,11 @@ export type Butai = {
 	-- （heiKaradaOf）。型紙を組めていない間は、今までどおりクランの下忍の体。見た目だけで、兵数・強さ・当たりの半径は変えない。
 	-- 武器を持たない体は Config.luau の Appearance 節の BukiNashiKarada。省くと今までどおり
 	heiKarada: string?,
+	-- この部隊の飛び道具（#402。伊賀4 の鉄砲隊。Tobidogu.luau）。shurui は種類の ID（Config.luau の Tobidogu 節の Shurui の行）。
+	-- 書くと、この部隊は狙う → 一斉に撃つ → 込め直す、をくり返す（TobidoguService。率いる上忍を倒されると、行の Midare 秒
+	-- 乱れて撃たない）。yane は屋根の下の印（本山の鉄砲櫓。雨でも撃てる）。再編・増援で作り直した部隊も、同じ軍団なら同じ
+	-- 欄（tobidoguOf）。兵数・方針・交戦は変えない。どちらの軍の部隊にも書ける。省くと今までどおり（撃たない）
+	tobidogu: { shurui: string, yane: boolean? }?,
 }
 
 -- 試験用ステージの目印の位置。区画の中心からのスタッドで、X は東、Z は南が +
@@ -170,6 +175,9 @@ export type MonIchi = {
 	-- 見た目の種類（#371。Mon.MITAME）。省くと門扉（Config.luau の Mon 節の Monpi の Kitei）。門扉にしない門は "Ita"
 	mitame: string?,
 }
+-- 飛び道具の射線を遮る物（竹束・土塁。#402。Tobidogu.luau の Hako）。位置 (x, z) に、facing（北から時計回りの度）を
+-- 奥行きの向きにして、幅 sizeX・奥行き sizeZ の箱を置く（facing 0 なら東西に幅、南北に奥行き）
+export type SaegiriIchi = { id: string, x: number, z: number, sizeX: number, sizeZ: number, facing: number }
 export type ShikenMejirushi = {
 	-- 区画の大きさ（プレースの区画の範囲の目印と同じ値にする）
 	kukakuSizeX: number,
@@ -192,6 +200,8 @@ export type ShikenMejirushi = {
 	kariKukaku: { x: number, z: number }?,
 	-- 門と、門のある壁（#159）。無ければ置かない
 	mon: { MonIchi }?,
+	-- 飛び道具の射線を遮る物（#402）。無ければ置かない
+	saegiri: { SaegiriIchi }?,
 }
 
 -- プレースから読んだ落石地点の目印。Attribute の KyotenA・KyotenB が無ければ nil
@@ -328,7 +338,15 @@ local definitions: { [string]: Haichi } = {
 			{ id = "Mikata1", gun = "Mikatagun", jonin = "ShikenJonin3", hoshin = "Koryaku", kyoten = "Nishi" },
 			{ id = "Mikata2", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "MikataHonjin" },
 			{ id = "Teki1", gun = "Tekigun", jonin = "ShikenJonin1", hoshin = "Koryaku", kyoten = "Chuo" },
-			{ id = "Teki2", gun = "Tekigun", jonin = "ShikenJonin2", hoshin = "Boei", kyoten = "Higashi" },
+			-- 東の守備は鉄砲隊（#402。飛び道具の能力の確認用）。率いる試験の上忍2 が鉄砲頭の役で、倒すと隊が乱れて撃たない
+			{
+				id = "Teki2",
+				gun = "Tekigun",
+				jonin = "ShikenJonin2",
+				hoshin = "Boei",
+				kyoten = "Higashi",
+				tobidogu = { shurui = "Teppo" },
+			},
 			{ id = "Teki3", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "TekiHonjin" },
 		},
 		-- 秘計の判断を確かめる持ち込み。伊賀1・敗北確認（Iga1Haiboku）と同じ割り当てで、敵軍の中で同じ秘計を2人が持たない
@@ -406,6 +424,11 @@ local definitions: { [string]: Haichi } = {
 						ShikenJonin1 = { x = 0, z = 62, facing = 180 },
 					},
 				},
+			},
+			-- 東の鉄砲隊（Teki2。東の拠点の中心 220, -60）の射線を遮る竹束（#402）。中央から東へ向かう道の上、東の拠点の中心の
+			-- 45 スタッド手前に、道と直角に幅 16・奥行き 3 で置く（鉄砲の射程 80 の内。竹束の西の陰に入ると当たらない）
+			saegiri = {
+				{ id = "Taketaba1", x = 176.6, z = -48.2, sizeX = 16, sizeZ = 3, facing = 255 },
 			},
 		},
 	},
@@ -1755,6 +1778,22 @@ function Haichi.heiKaradaOf(butai: { Butai }, butaiId: string, gundanId: string?
 	return gundanNo
 end
 
+-- 配置の部隊の並び butai から、戦場の部隊 butaiId の飛び道具の欄（部隊の tobidogu。#402）。引き方は heiKaradaOf と同じで、
+-- 配置に同じ ID の部隊があればその部隊の欄、無ければ（再編・増援で作り直した部隊）属する軍団の ID gundanId の部隊の欄。
+-- どちらも無ければ nil（撃たない）
+function Haichi.tobidoguOf(butai: { Butai }, butaiId: string, gundanId: string?): { shurui: string, yane: boolean? }?
+	local gundanNo: { shurui: string, yane: boolean? }? = nil
+	for _, item in butai do
+		if item.id == butaiId then
+			return item.tobidogu
+		end
+		if gundanId ~= nil and item.id == gundanId then
+			gundanNo = item.tobidogu
+		end
+	end
+	return gundanNo
+end
+
 -- 拠点 ID から引く、開始時の所属の拠点兵の部隊 ID（拠点の補充を受ける守備の部隊。#134 の PM判断 2026-10-24 09:52）。
 -- 配置の部隊のうち、方針が防衛（Boei）で、その拠点から始まる最初の部隊（1拠点に1部隊。上忍が率いる防衛の部隊も含む）。
 -- 防衛の部隊の無い拠点は入れない（補充で守備の部隊を作る）
@@ -2316,6 +2355,13 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 		end
 		if butai.heiKarada == "" then
 			table.insert(problems, `部隊 {butai.id} の兵の体の型紙（heiKarada）が空`)
+		end
+		local tobidogu = butai.tobidogu
+		if tobidogu and not Config.Tobidogu.Shurui[tobidogu.shurui] then
+			table.insert(
+				problems,
+				`部隊 {butai.id} の飛び道具の種類 {tobidogu.shurui} が Config.Tobidogu.Shurui に無い`
+			)
 		end
 		local heisu = Haichi.heisuOf(haichi.stageId, butai.id)
 		if not heisu or heisu <= 0 then
