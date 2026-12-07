@@ -16,6 +16,9 @@
 --   - MienaiKabe: 見えない壁（透明・当たりあり・フォルダにタグ NotGround）。門の壁（MonService が門ごとに 1 つの高さで
 --     立てる板）と外周の壁（床から 24）は、地形が高い所では埋まるか下が空くので、同じ所を y -10〜260 で塞ぐ。門の口には
 --     掛けない
+--     タグ NotGround の物は、地面の高さの計算（Ground.luau）には当たらず、吹き飛びで飛んでいる体（Combat/Hanno.luau）は
+--     落石の岩と同じ扱いで止まる（面に沿って落ちる。着地はしない）。範囲の目印 Bounds（高さ 100）は水平の判定にだけ
+--     使われるので、地形が上の端（y 75）を越えてもよい
 --
 -- 使い方（編集中のプレース。Team Create では置いた物がそのままクラウドの保存に乗る）
 -- - 先に区画（iga4_kukaku.luau の place）が置いてあること。src/shared の Chikei・Hayashi・Iga4Chikei・Haichi・Mejirushi が
