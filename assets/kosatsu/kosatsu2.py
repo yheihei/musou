@@ -1,7 +1,9 @@
 #!/opt/homebrew/bin/python3.11
 """ロビーの高札「チャージ攻撃と守り」の一枚絵を組む（musou #335）。操作の高札（kosatsu.py、#277）のとなりに立てる 2 枚目。
 
-使い方:  /opt/homebrew/bin/python3.11 kosatsu2.py
+使い方:  /opt/homebrew/bin/python3.11 kosatsu2.py [--gengo ja|en]
+         既定は ja（日本語の人に出す札）。en は英語版（#394。日本語の設定でない人に出す札）で、出力の名前の尾に _en が付く
+         （kosatsu2_1_en.png〜kosatsu2_4_en.png …。背景の kosatsu2_haikei.png は言語で変わらない）
 入力:    gen_bg2/bg.png（codex の背景。文字なし。3:1 を鋲 4 つぶん継ぎ足して 4:1 にする）、
          gen_waza/c1.png〜c6.png・g1.png〜g3.png（codex の技の絵。文字なし・白地）
 出力:    out/kosatsu2_1.png〜kosatsu2_4.png（左から 1〜4。各 1024x1024。この 4 枚を上げる）、
@@ -10,8 +12,11 @@
 
 1〜3 枚目がチャージ攻撃（C1・C4 / C2・C5 / C3・C6）、4 枚目が守り。どの札も 1024 の継ぎ目にかからない。
 載せる中身は下の「表」。元はコード（InputMap.luau、Combo.luau の chargeIndex、Config.luau の Bukishu 節と GuardCounter 節、
-GuardCounter.luau、Damage.luau、JoninKotaiService の予備動作の色）。そこが変わったら表を直して作り直す。
+GuardCounter.luau、Damage.luau、JoninKotaiService の予備動作の色）。そこが変わったら表を直して、ja と en の両方を作り直す。
 書き方:  (X) = 丸い印（コントローラーのボタン）  [Shift] = 角の印（キー）  ほかはそのまま文字
+英語の文: 用語は docs/i18n/glossary.md の訳（Attack・Charge Attack・Guard。タッチのボタンは Attack・Charge）。
+         英字は日本語より横に長いので、入らない所は 訳を短くする → 字を横に詰める（下限 TSUME_GENDO）の順で直す。
+         配置の決め方は ja と同じで、違うのは下の表だけ。kumu を通る文（下の帯・守りの行・押し方）には ( ) [ ] を文字として書けない。
 
 絵の描き直し（Mac の codex、Astra / low。#277 と同じ呼び方。作業フォルダ W はリポジトリの外に置く）:
   codex exec -m gpt-6-astra -c model_reasoning_effort="low" --skip-git-repo-check -C "$W" -s workspace-write \\
@@ -25,44 +30,78 @@ GuardCounter.luau、Damage.luau、JoninKotaiService の予備動作の色）。�
 
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from buhin import EISU_BAI, FONT_W8, FONT_W9, KIN, SAITEI_TAKASA, SHU, SS, SUMI, Aki, Moji, Sankaku, Shirushi, font, haba, ji_takasa, kumu, narabe
+from buhin import (
+    EISU_BAI,
+    FONT_W8,
+    FONT_W9,
+    GENGO,
+    KIN,
+    SAITEI_TAKASA,
+    SHU,
+    SS,
+    SUMI,
+    Aki,
+    Moji,
+    Sankaku,
+    Shirushi,
+    font,
+    gengo_erabu,
+    haba,
+    ji_takasa,
+    kumu,
+    narabe,
+)
 
 # ───────────────────────── 表（ここだけ直せば作り直せる） ─────────────────────────
-DAI = "チャージ攻撃"
 TSUJO = "X"  # 通常攻撃のボタン（InputMap.Attack の Gamepad）
 CHARGE = "Y"  # チャージ攻撃のボタン（InputMap.ChargeKogeki の Gamepad）
-# 読み替え（見出し, 通常攻撃, チャージ攻撃）。キーボードの X キーはチャージなので載せない
-YOMIKAE = [
-    ("キーボード・マウス", "左クリック", "右クリック"),
-    ("スマホ", "攻撃", "チャージ"),
-]
-# C1〜C6（Combo.chargeIndex = 通常攻撃の段数 + 1）。効き方の名前は 2 行まで。絵は gen_waza/c<n>.png
-WAZA = [
-    ("前へ", "吹き飛ばす"),
-    ("打ち上げる",),
-    ("打ち上げて", "追い打ち"),
-    ("周りを", "吹き飛ばす"),
-    ("連続攻撃で", "たたみかける"),
-    ("締めの大技", "前も周りも"),
-]
-FUDA = {4: "囲まれたら"}  # 金の小札を付ける C
-# 下の帯（1〜3 枚目に 1 つずつ）。{…} は朱の太字
-SHITA = ["(X) は手早く続けて押す", "間が空くと {C1} にもどる", "{C6} の後も {C1} から"]
-
-MAMORI_DAI = "守り"
-MAMORI_OSHIKATA = "(L1)・[Shift] を長押し"  # InputMap.Guard の Gamepad・Keyboard
-# 守りの 3 つの欄（絵, 見出しの色, 見出し, 行…）。火と爆発のことは書かない（本人 2026-12-05）
-MAMORI = [
-    ("g1", "sumi", "ガード", ["前からの攻撃を防ぐ"]),
-    ("g2", "sumi", "ガードカウンター", ["受けた瞬間に (Y)", "前を吹き飛ばす"]),
-    ("g3", "shu", "大技の合図", ["体が光り、足もとが赤い", "→ 敵を向いてガード"]),
-]
+# 言語ごとに同じ形の表を持つ（中身を変えたら両方を直す）。
+#   dai        題（1 枚目）
+#   shiki      式の文字（(X) の後, (Y) の後）。「(X) を n 回 ▶ (Y) で C(n+1)」
+#   yomikae    読み替え（見出し, 通常攻撃, チャージ攻撃）。キーボードの X キーはチャージなので載せない
+#   dake       C1 の (Y) の後に書く「だけ」
+#   waza       C1〜C6（Combo.chargeIndex = 通常攻撃の段数 + 1）。効き方の名前は 2 行まで。絵は gen_waza/c<n>.png
+#   fuda       金の小札を付ける C
+#   shita      下の帯（1〜3 枚目に 1 つずつ）。{…} は朱の太字
+#   mamori_dai・mamori_oshikata  守りの題と押し方（InputMap.Guard の Gamepad・Keyboard）
+#   mamori     守りの 3 つの欄（絵, 見出しの色, 見出し, 行…）。行の頭の「→ 」は朱の三角。火と爆発のことは書かない（本人 2026-12-05）
+#   takasa     字の高さを確かめる字（文字, 名前, 見出し, 式）
+HYO_GENGO = {
+    "ja": dict(
+        dai="チャージ攻撃",
+        shiki=("を n 回", "で"),
+        yomikae=[
+            ("キーボード・マウス", "左クリック", "右クリック"),
+            ("スマホ", "攻撃", "チャージ"),
+        ],
+        dake="だけ",
+        waza=[
+            ("前へ", "吹き飛ばす"),
+            ("打ち上げる",),
+            ("打ち上げて", "追い打ち"),
+            ("周りを", "吹き飛ばす"),
+            ("連続攻撃で", "たたみかける"),
+            ("締めの大技", "前も周りも"),
+        ],
+        fuda={4: "囲まれたら"},
+        shita=["(X) は手早く続けて押す", "間が空くと {C1} にもどる", "{C6} の後も {C1} から"],
+        mamori_dai="守り",
+        mamori_oshikata="(L1)・[Shift] を長押し",
+        mamori=[
+            ("g1", "sumi", "ガード", ["前からの攻撃を防ぐ"]),
+            ("g2", "sumi", "ガードカウンター", ["受けた瞬間に (Y)", "前を吹き飛ばす"]),
+            ("g3", "shu", "大技の合図", ["体が光り、足もとが赤い", "→ 敵を向いてガード"]),
+        ],
+        takasa=("押ジ左", "吹ガ前", "技ガ合", "回"),
+    ),
+}
 
 # ───────────────────────── 配置（1024 の絵の中の px） ─────────────────────────
 W, H = 4096, 1024
@@ -210,8 +249,8 @@ def fuda_shu(d: ImageDraw.ImageDraw, x0: float, y0: float, x1: float, y1: float)
     d.rounded_rectangle(((x0 + 5) * SS, (y0 + 5) * SS, (x1 - 5) * SS, (y1 - 5) * SS), radius=10 * SS, outline=KIN, width=3 * SS)
 
 
-def oshikata(n: int, f_moji, f_shirushi) -> list:
-    """C<n> のボタンの並び。C4 なら (X)(X)(X) ▶ (Y)、C1 は (Y) だけ。"""
+def oshikata(n: int, f_moji, f_shirushi, dake: str) -> list:
+    """C<n> のボタンの並び。C4 なら (X)(X)(X) ▶ (Y)、C1 は (Y) だけ（dake = 「だけ」の文字）。"""
     out: list = []
     for _ in range(n - 1):
         out += [Shirushi(TSUJO, f_shirushi, True, h=X_H, en=True), Aki(8)]
@@ -219,7 +258,7 @@ def oshikata(n: int, f_moji, f_shirushi) -> list:
         out += [Aki(6), Sankaku(26, 34), Aki(12)]
     out.append(Shirushi(CHARGE, f_shirushi, True, h=Y_H, **Y_IRO))
     if n == 1:
-        out += [Aki(14), Moji("だけ", f_moji)]
+        out += [Aki(14), Moji(dake, f_moji)]
     return out
 
 
@@ -248,6 +287,14 @@ def tsumeru(buhin: list, haba_max: float, nani: str) -> None:
 
 # ───────────────────────── 組む ─────────────────────────
 def main() -> None:
+    ap = argparse.ArgumentParser(description="ロビーの高札「チャージ攻撃と守り」の絵を組む")
+    ap.add_argument("--gengo", choices=GENGO, default="ja", help="札の言語（既定 ja）")
+    gengo = ap.parse_args().gengo
+    o = gengo_erabu(gengo)  # 出力の名前の尾（ja は ""）
+    hyo_ = HYO_GENGO[gengo]
+    DAI, YOMIKAE, WAZA, FUDA, SHITA = hyo_["dai"], hyo_["yomikae"], hyo_["waza"], hyo_["fuda"], hyo_["shita"]
+    MAMORI_DAI, MAMORI_OSHIKATA, MAMORI = hyo_["mamori_dai"], hyo_["mamori_oshikata"], hyo_["mamori"]
+
     os.makedirs(OUT, exist_ok=True)
     base = haikei()
     hani = kami_hakaru(base)
@@ -271,12 +318,13 @@ def main() -> None:
     def eisu(f):  # 文字の中の英数字を描くフォント（Moji と同じ倍率）
         return ImageFont.truetype(f.path, round(f.size * EISU_BAI), index=0)
 
+    t_moji, t_na, t_midashi, t_shiki = hyo_["takasa"]
     for na, f, ji in (
-        ("文字", f_moji, "押ジ左"),
+        ("文字", f_moji, t_moji),
         ("朱の太字", eisu(f_futoi), "C16"),
-        ("名前", f_na, "吹ガ前"),
-        ("見出し", f_midashi, "技ガ合"),
-        ("式", f_shiki, "回"),
+        ("名前", f_na, t_na),
+        ("見出し", f_midashi, t_midashi),
+        ("式", f_shiki, t_shiki),
         ("式の C", eisu(f_shiki_c), "C1"),
         ("札の C", f_c, "C16"),
         ("印", f_shirushi, "XYL1"),
@@ -284,7 +332,21 @@ def main() -> None:
         for c in ji:
             t = ji_takasa(f, c)
             assert t >= SAITEI_TAKASA, f"字が低い: {na} {c} {t}px"
-    print(f"字の高さ 文字 押={ji_takasa(f_moji, '押')}px ジ={ji_takasa(f_moji, 'ジ')}px 名前 吹={ji_takasa(f_na, '吹')}px 印 X={ji_takasa(f_shirushi, 'X')}px")
+    if gengo == "ja":
+        print(f"字の高さ 文字 押={ji_takasa(f_moji, '押')}px ジ={ji_takasa(f_moji, 'ジ')}px 名前 吹={ji_takasa(f_na, '吹')}px 印 X={ji_takasa(f_shirushi, 'X')}px")
+    else:
+        # 英字は、大文字と数字の高さを下限で確かめる（日本語版の文字の中の英数字と同じ基準）。小文字の高さは下限に届かないので数だけ出す
+        def nagasu(x):  # 表の中の文字を全部つなぐ
+            return x if isinstance(x, str) else "".join(nagasu(v) for v in (x.values() if isinstance(x, dict) else x))
+
+        ji = sorted(set(c for c in nagasu(hyo_) if c.isascii()))
+        f_e = eisu(f_moji)  # いちばん小さい字（ふつうの文字）で確かめる
+        omoji = {c: ji_takasa(f_e, c) for c in ji if c.isupper() or c.isdigit()}
+        komoji = {c: ji_takasa(f_e, c) for c in ji if c.islower()}
+        hikui = min(omoji, key=omoji.get)
+        assert omoji[hikui] >= SAITEI_TAKASA, f"字が低い: 文字の大文字・数字 {hikui} {omoji[hikui]}px"
+        print(f"文字の大文字・数字の高さ 最小 {hikui}={omoji[hikui]}px  小文字の高さ x={ji_takasa(f_e, 'x')}px 最小 {min(komoji.values())}px 最大 {max(komoji.values())}px")
+        print(f"名前の大文字 B={ji_takasa(eisu(f_na), 'B')}px x={ji_takasa(eisu(f_na), 'x')}px  見出しの大文字 G={ji_takasa(eisu(f_midashi), 'G')}px  題 C={ji_takasa(eisu(f_dai), 'C')}px")
 
     layer = Image.new("RGBA", (W * SS, H * SS), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
@@ -298,6 +360,7 @@ def main() -> None:
 
     # ── 上の帯: 題（1 枚目）
     dai = Moji(DAI, f_dai, fuchi=6)  # 隅の朱の筆に掛かっても読めるように和紙色の縁
+    tsumeru([dai], 1024 - TSUGIME_AKI - DAI_X, "題")
     x1 = oku([dai], DAI_X, ATAMA_CY, "題")
     d.rounded_rectangle((DAI_X * SS, SEN_Y * SS, x1 * SS, (SEN_Y + SEN_H) * SS), radius=SEN_H * SS // 2, fill=SHU)
 
@@ -305,13 +368,13 @@ def main() -> None:
     shiki = [
         Shirushi(TSUJO, f_shirushi, True, h=X_H, en=True),
         Aki(12),
-        Moji("を n 回", f_shiki),
+        Moji(hyo_["shiki"][0], f_shiki),
         Aki(22),
         Sankaku(30, 40),
         Aki(22),
         Shirushi(CHARGE, f_shirushi, True, h=Y_H, **Y_IRO),
         Aki(12),
-        Moji("で", f_shiki),
+        Moji(hyo_["shiki"][1], f_shiki),
         Aki(16),
         Moji("C(n+1)", f_shiki_c, SHU),
     ]
@@ -336,10 +399,11 @@ def main() -> None:
         fuda_shu(d, x0 + 16, y0 + 14, x0 + 152, y0 + 106)
         d.text(((x0 + 84) * SS, (y0 + 60) * SS), f"C{n}", font=f_c, fill=SHIRO, anchor="mm")
         # ボタンの並び
-        bx1 = oku(oshikata(n, f_moji, f_shirushi), x0 + 174, y0 + 61, f"C{n} の並び")
+        bx1 = oku(oshikata(n, f_moji, f_shirushi, hyo_["dake"]), x0 + 174, y0 + 61, f"C{n} の並び")
         # 金の小札
         if n in FUDA:
             m = Moji(FUDA[n], f_moji)
+            tsumeru([m], x1 - 16 - 32 - 24 - bx1, f"小札 C{n}")
             fw = m.w / SS + 32
             fx0 = x1 - 16 - fw
             assert fx0 - bx1 >= 24, f"小札が並びに掛かる: C{n}"
@@ -355,7 +419,8 @@ def main() -> None:
         for i, gyo in enumerate(na):
             cy = ey + E_H / 2 + (i - (len(na) - 1) / 2) * okuri
             m = Moji(gyo, f_na)
-            assert nx + m.w / SS <= x1 - 16, f"名前が札からはみ出す: C{n} {gyo}"
+            tsumeru([m], x1 - 16 - nx, f"名前 C{n} {gyo}")
+            assert nx + m.w / SS <= x1 - 16 + 0.01, f"名前が札からはみ出す: C{n} {gyo}"
             m.kaku(d, nx * SS, cy * SS)
 
     # ── 下の帯（1〜3 枚目）
@@ -365,7 +430,8 @@ def main() -> None:
         hanni.append((f"下の帯 {s}", x0, x1))
         d.ellipse(((x0 + 24) * SS, (shita_cy - 9) * SS, (x0 + 42) * SS, (shita_cy + 9) * SS), fill=SHU)
         gyo = shu_iri(s, f_moji, f_futoi, f_shirushi)
-        assert x0 + 58 + haba(gyo) / SS <= x1 - 16, f"下の帯に入らない: {s}"
+        tsumeru(gyo, x1 - 16 - (x0 + 58), f"下の帯 {s}")
+        assert x0 + 58 + haba(gyo) / SS <= x1 - 16 + 0.01, f"下の帯に入らない: {s}"
         oku(gyo, x0 + 58, shita_cy, f"下の帯の文字 {s}")
 
     # ── 守り（4 枚目）
@@ -418,11 +484,11 @@ def main() -> None:
         shita = np.asarray(out.crop((x, y, x + w, y + h))).astype(float)
         out.paste(Image.fromarray((shita * e).round().astype("uint8")), (x, y))
 
-    out.save(os.path.join(OUT, "kosatsu2_narabe.png"))
+    out.save(os.path.join(OUT, f"kosatsu2_narabe{o}.png"))
     for i in range(MAI):
-        out.crop((i * 1024, 0, (i + 1) * 1024, H)).save(os.path.join(OUT, f"kosatsu2_{i + 1}.png"))
-    out.resize((W // 4, H // 4), Image.LANCZOS).save(os.path.join(OUT, "kosatsu2_narabe_25.png"))
-    print("できた:", OUT)
+        out.crop((i * 1024, 0, (i + 1) * 1024, H)).save(os.path.join(OUT, f"kosatsu2_{i + 1}{o}.png"))
+    out.resize((W // 4, H // 4), Image.LANCZOS).save(os.path.join(OUT, f"kosatsu2_narabe_25{o}.png"))
+    print(f"できた（{gengo}）:", OUT)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,8 @@
 
 kosatsu.py（操作の高札）と kosatsu2.py（チャージ攻撃と守りの高札）が読む。
 文字（約物を詰める）、ボタン・キーの印、「(A) + 左スティック」の書き方を部品の並びにする kumu を持つ。
-ここを変えたら、両方の高札を作り直して見比べる（操作の高札の出力は変えない）。
+言語（ja・en。#394）は gengo_erabu で選ぶ。言語で変わるのは、文字の中の ASCII の記号を描くフォントだけ。
+ここを変えたら、両方の高札を ja・en とも作り直して見比べる（ja の出力は 1px も変えない）。
 """
 
 from __future__ import annotations
@@ -25,7 +26,22 @@ FONT_W8 = "/System/Library/Fonts/ヒラギノ角ゴシック W8.ttc"
 FONT_W9 = "/System/Library/Fonts/ヒラギノ角ゴシック W9.ttc"
 
 # 約物は空きを詰める（字送りを em の割合で。ずらしは描く前に左へ寄せる分）
-TSUME = {"（": (0.52, 0.48), "）": (0.52, 0.0), "・": (0.56, 0.22), " ": (0.34, 0.0)}
+# 「/」は英語版の区切り（Left Click/[Z]）。印のとなりでも文字のとなりでも、左右の空きが同じになる字送りにする
+TSUME = {"（": (0.52, 0.48), "）": (0.52, 0.0), "・": (0.56, 0.22), " ": (0.34, 0.0), "/": (0.72, -0.055)}
+
+GENGO = ("ja", "en")  # 作れる言語。既定は ja（今のロビーの札）
+
+
+def gengo_erabu(gengo: str) -> str:
+    """文字の描き方を言語に合わせる（道具の最初に 1 回呼ぶ）。出力の名前に付ける尾（ja は ""、en は "_en"）を返す。
+
+    ja: 文字の中の英数字だけを EISU_BAI 倍で描く（記号はかな・漢字と同じ大きさ）。
+    en: 文が英字なので、ASCII の記号（( ) + & , ? など）も英数字と同じフォント・同じ倍率で描く。
+        英字の太さとベースラインは、日本語版の文字の中の英数字と同じになる。
+    """
+    assert gengo in GENGO, f"言語は {GENGO} のどれか: {gengo}"
+    Moji.kigo_mo_eisu = gengo != "ja"
+    return "" if gengo == "ja" else f"_{gengo}"
 
 
 def font(path: str, size: int) -> ImageFont.FreeTypeFont:
@@ -43,6 +59,8 @@ def ji_takasa(f: ImageFont.FreeTypeFont, s: str) -> float:
 class Moji:
     """そのままの文字。約物は詰める。"""
 
+    kigo_mo_eisu = False  # True なら ASCII の記号も英数字のフォントで描く（gengo_erabu が決める）
+
     def __init__(self, s: str, f: ImageFont.FreeTypeFont, iro=SUMI, fuchi: int = 0):
         self.s, self.f, self.iro, self.fuchi = s, f, iro, fuchi
         self.f_eisu = ImageFont.truetype(f.path, round(f.size * EISU_BAI), index=0)
@@ -54,6 +72,8 @@ class Moji:
         return self.w0 * self.yoko
 
     def _font(self, c: str) -> ImageFont.FreeTypeFont:
+        if self.kigo_mo_eisu:
+            return self.f_eisu if c.isascii() and c != " " else self.f
         return self.f_eisu if c.isascii() and c.isalnum() else self.f
 
     def _okuri(self, c: str) -> float:
@@ -76,12 +96,13 @@ class Moji:
         if self.yoko == 1.0:
             self._kaku(d, x, cy)
             return
-        # 別の紙に描いてから横だけ縮めて貼る
+        # 別の紙に描いてから横だけ縮めて貼る（縁のある字は、縁の幅だけ紙を左右に広げる）
         h = self.f.size * 2
-        tmp = Image.new("RGBA", (round(self.w0) + 8, h), (0, 0, 0, 0))
-        self._kaku(ImageDraw.Draw(tmp), 0, h / 2)
+        fuchi = self.fuchi * SS
+        tmp = Image.new("RGBA", (round(self.w0) + 8 + 2 * fuchi, h), (0, 0, 0, 0))
+        self._kaku(ImageDraw.Draw(tmp), fuchi, h / 2)
         tmp = tmp.resize((round(tmp.width * self.yoko), h), Image.LANCZOS)
-        d._image.alpha_composite(tmp, (round(x), round(cy - h / 2)))  # d._image = 描いている層
+        d._image.alpha_composite(tmp, (round(x - fuchi * self.yoko), round(cy - h / 2)))  # d._image = 描いている層
 
 
 class Shirushi:
@@ -159,7 +180,7 @@ def kumu(shiki: str, f_moji, f_shirushi, iro=SUMI, shirushi_iro: dict | None = N
         else:
             t = m.group(3)
             # 印と文字の間は少し空ける
-            if out and isinstance(out[-1], Shirushi) and not t.startswith((" ", "・")):
+            if out and isinstance(out[-1], Shirushi) and not t.startswith((" ", "・", "/")):
                 out.append(Aki(8))
             out.append(Moji(t, f_moji, iro))
         if len(out) >= 2 and isinstance(out[-1], Shirushi) and isinstance(out[-2], Shirushi):

@@ -1,18 +1,24 @@
 #!/opt/homebrew/bin/python3.11
 """ロビーの高札「操作」の一枚絵を組む（musou #277）。
 
-使い方:  /opt/homebrew/bin/python3.11 kosatsu.py
+使い方:  /opt/homebrew/bin/python3.11 kosatsu.py [--gengo ja|en]
+         既定は ja（日本語の人に出す札）。en は英語版（#394。日本語の設定でない人に出す札）
 入力:    gen_bg/bg.png（codex の背景。文字なし）、gen_kiki/kiki.png（codex の機器の絵。文字なし）
 出力:    out/kosatsu_hidari.png（左 1024x1024）、out/kosatsu_migi.png（右 1024x1024）、
          out/kosatsu_narabe.png（並べた 2048x1024）、out/kosatsu_narabe_50.png（50% の目安）、
          out/kosatsu_moji_nashi.png（文字を重ねる前の 2048x1024）
+         en は名前の尾に _en が付く（kosatsu_hidari_en.png・kosatsu_migi_en.png …）。背景の kosatsu_haikei.png は言語で変わらない
 
-割り当てが変わったら、下の「表」だけを直して作り直す。
+割り当てが変わったら、下の「表」だけを直して、ja と en の両方を作り直す。
 書き方:  (A) = 丸い印（コントローラーのボタン）  [Space] = 角の印（キー）  ほかはそのまま文字
+英語の文: 操作の名前は docs/i18n/glossary.md と hud.md・README の訳（Attack・Charge Attack・Guard・Ougi・Stratagem・Controls）。
+         英字は日本語より横に長いので、入らない行は 訳を短くする → 字を横に詰める（下限 TSUME_GENDO）の順で直す。
+         配置の決め方は ja と同じで、違うのは下の表だけ。
 """
 
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 
@@ -20,25 +26,35 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 # 文字・印・並べ方の部品は buhin.py（チャージ攻撃と守りの高札 kosatsu2.py と共通）
-from buhin import EISU_BAI, FONT_W8, FONT_W9, KIN, SAITEI_TAKASA, SHU, SS, Moji, font, haba, ji_takasa, kumu
+from buhin import EISU_BAI, FONT_W8, FONT_W9, GENGO, KIN, SAITEI_TAKASA, SHU, SS, Moji, font, gengo_erabu, haba, ji_takasa, kumu
 
 # ───────────────────────── 表（ここだけ直せば作り直せる） ─────────────────────────
-DAI = "操作"
-MIDASHI_HIDARI = "コントローラー"
-MIDASHI_MIGI = "キーボード・マウス"
-#        操作                          コントローラー            キーボード・マウス
-HYO = [
-    ("移動", "左スティック", "[W][A][S][D]・矢印キー"),
-    ("カメラ", "右スティック", "右ドラッグ"),
-    ("ジャンプ", "(A)", "[Space]"),
-    ("通常攻撃（長押しで連続）", "(X)", "左クリック・[Z]"),
-    ("チャージ攻撃", "(Y)", "右クリック・[X]・[E]"),
-    ("ガード", "(L1)", "[Shift]"),
-    ("緊急回避", "(L1) + 左スティック", "[Shift] + 移動"),
-    ("奥義", "(B)", "[Q]"),
-    ("秘計 1・2・3", "十字キー 左・上・右", "[1]・[2]・[3]"),
-    ("イベントのスキップ", "(R1)", "[F]"),
-]
+# 言語ごとに同じ形の表を持つ。行の数と順は ja と en で同じにする（割り当てを変えたら両方を直す）。
+#   dai       題の朱の札。（継ぎ目の左の札, 右の札）。"" は札を置かない。1 文字なら正方形の札、語なら字の幅に合わせた札
+#   dai_moji  題の字の大きさ
+#   midashi   見出し（左 = コントローラー, 右 = キーボード・マウス）
+#   hyo       行（操作, コントローラー, キーボード・マウス）
+#   takasa    字の高さを確かめる字（行, 行の英数字, 印）
+HYO_GENGO = {
+    "ja": dict(
+        dai=("操", "作"),
+        dai_moji=72,
+        midashi=("コントローラー", "キーボード・マウス"),
+        hyo=[
+            ("移動", "左スティック", "[W][A][S][D]・矢印キー"),
+            ("カメラ", "右スティック", "右ドラッグ"),
+            ("ジャンプ", "(A)", "[Space]"),
+            ("通常攻撃（長押しで連続）", "(X)", "左クリック・[Z]"),
+            ("チャージ攻撃", "(Y)", "右クリック・[X]・[E]"),
+            ("ガード", "(L1)", "[Shift]"),
+            ("緊急回避", "(L1) + 左スティック", "[Shift] + 移動"),
+            ("奥義", "(B)", "[Q]"),
+            ("秘計 1・2・3", "十字キー 左・上・右", "[1]・[2]・[3]"),
+            ("イベントのスキップ", "(R1)", "[F]"),
+        ],
+        takasa=("操ジ左", "123", "AXLR1QF"),
+    ),
+}
 
 # ───────────────────────── 配置（1024 の絵の中の px） ─────────────────────────
 W, H = 2048, 1024
@@ -55,8 +71,8 @@ OBI_HAMIDASHI = 10  # 行の帯が中身より外へ出る幅
 MOJI = 50  # 行の文字（字の高さ 44px 以上を下で確かめる）
 SHIRUSHI_MOJI = 54  # 印の中の英数字
 MIDASHI = 58
-DAI_MOJI = 72
-DAI_WAKU = 98  # 題の 1 文字の札の辺
+DAI_WAKU = 98  # 題の札の高さ（1 文字の札は辺）
+DAI_YOHAKU = 22  # 題の札が語のとき、字の左右に空ける幅
 SUKIMA = 64  # 操作名と割り当ての間に欲しい幅。足りない行は操作名を横に詰める
 TSUME_GENDO = 0.86  # 横に詰める下限
 KAZARI_KESU_Y = 204  # 和紙の上の飾り（朱の筆・金箔・もみじ）は、これより下を消す（文字の下になるため）
@@ -172,6 +188,13 @@ def kiki_kirinuki() -> tuple[Image.Image, Image.Image]:
 
 # ───────────────────────── 組む ─────────────────────────
 def main() -> None:
+    ap = argparse.ArgumentParser(description="ロビーの高札「操作」の絵を組む")
+    ap.add_argument("--gengo", choices=GENGO, default="ja", help="札の言語（既定 ja）")
+    gengo = ap.parse_args().gengo
+    o = gengo_erabu(gengo)  # 出力の名前の尾（ja は ""）
+    hyo_ = HYO_GENGO[gengo]
+    DAI, MIDASHI_SAYU, HYO = hyo_["dai"], hyo_["midashi"], hyo_["hyo"]
+
     os.makedirs(OUT, exist_ok=True)
     base = haikei().convert("RGBA")
     base.convert("RGB").save(os.path.join(OUT, "kosatsu_haikei.png"))
@@ -179,18 +202,34 @@ def main() -> None:
     f_moji = font(FONT_W8, MOJI)
     f_shirushi = font(FONT_W9, SHIRUSHI_MOJI)
     f_midashi = font(FONT_W9, MIDASHI)
-    f_dai = font(FONT_W9, DAI_MOJI)
+    f_dai = font(FONT_W9, hyo_["dai_moji"])
 
     # 字の高さの確かめ（読めることが最優先）
     f_eisu = ImageFont.truetype(FONT_W8, round(MOJI * SS * EISU_BAI), index=0)
+    f_midashi_eisu = ImageFont.truetype(FONT_W9, round(MIDASHI * SS * EISU_BAI), index=0)
+    t_gyo, t_eisu, t_shirushi = hyo_["takasa"]
     takasa = {}
-    for na, f, ji in (("行", f_moji, "操ジ左"), ("行の英数字", f_eisu, "123"), ("印", f_shirushi, "AXLR1QF")):
+    for na, f, ji in (("行", f_moji, t_gyo), ("行の英数字", f_eisu, t_eisu), ("印", f_shirushi, t_shirushi)):
         for c in ji:
             t = ji_takasa(f, c)
             takasa[f"{na} {c}"] = t
             assert t >= SAITEI_TAKASA, f"字が低い: {na} {c} {t}px"
     print("字の高さ(px):", takasa)
-    print(f"行の字の高さ 操={ji_takasa(f_moji, '操')}px ジ={ji_takasa(f_moji, 'ジ')}px 見出し コ={ji_takasa(f_midashi, 'コ')}px")
+    if gengo == "ja":
+        print(f"行の字の高さ 操={ji_takasa(f_moji, '操')}px ジ={ji_takasa(f_moji, 'ジ')}px 見出し コ={ji_takasa(f_midashi, 'コ')}px")
+    else:
+        # 英字は、大文字と数字の高さを下限で確かめる（日本語版の文字の中の英数字と同じ基準）。小文字の高さは下限に届かないので数だけ出す
+        ji = "".join(c for g in HYO for s in g for c in s) + "".join(MIDASHI_SAYU) + "".join(DAI)
+        omoji = {c: ji_takasa(f_eisu, c) for c in sorted(set(ji)) if c.isascii() and (c.isupper() or c.isdigit())}
+        komoji = {c: ji_takasa(f_eisu, c) for c in sorted(set(ji)) if c.isascii() and c.islower()}
+        hikui = min(omoji, key=omoji.get)
+        assert omoji[hikui] >= SAITEI_TAKASA, f"字が低い: 行の大文字・数字 {hikui} {omoji[hikui]}px"
+        for na, f, s in (("見出し", f_midashi_eisu, "".join(MIDASHI_SAYU)), ("題", f_dai, "".join(DAI))):
+            for c in sorted(set(s)):
+                if c.isascii() and (c.isupper() or c.isdigit()):
+                    assert ji_takasa(f, c) >= SAITEI_TAKASA, f"字が低い: {na} {c} {ji_takasa(f, c)}px"
+        print(f"行の大文字・数字の高さ 最小 {hikui}={omoji[hikui]}px  小文字の高さ x={ji_takasa(f_eisu, 'x')}px 最小 {min(komoji.values())}px 最大 {max(komoji.values())}px")
+        print(f"見出しの大文字 {MIDASHI_SAYU[0][0]}={ji_takasa(f_midashi_eisu, MIDASHI_SAYU[0][0])}px  題の大文字 {DAI[0][0]}={ji_takasa(f_dai, DAI[0][0])}px")
 
     layer = Image.new("RGBA", (W * SS, H * SS), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
@@ -220,11 +259,14 @@ def main() -> None:
             fill=SHU,
         )
 
-    # 題（継ぎ目の左右に 1 文字ずつ、朱の札）
+    # 題（継ぎ目の左右に朱の札。ja は 1 文字ずつ。語の札は字の幅に合わせる。"" の側は札を置かない）
     assert len(DAI) == 2
     cy_atama = (ATAMA_Y0 + ATAMA_Y1) / 2
-    dai_x = [(TSUGIME - TSUGIME_AKI - DAI_WAKU, TSUGIME - TSUGIME_AKI), (TSUGIME + TSUGIME_AKI, TSUGIME + TSUGIME_AKI + DAI_WAKU)]
+    dai_w = [0 if not c else DAI_WAKU if len(c) == 1 else round(f_dai.getlength(c) / SS) + 2 * DAI_YOHAKU for c in DAI]
+    dai_x = [(TSUGIME - TSUGIME_AKI - dai_w[0], TSUGIME - TSUGIME_AKI), (TSUGIME + TSUGIME_AKI, TSUGIME + TSUGIME_AKI + dai_w[1])]
     for c, (x0, x1) in zip(DAI, dai_x):
+        if not c:
+            continue
         y0 = cy_atama - DAI_WAKU / 2
         d.rounded_rectangle((x0 * SS, (y0 + 5) * SS, x1 * SS, (y0 + DAI_WAKU + 5) * SS), radius=16 * SS, fill=(120, 26, 18))
         d.rounded_rectangle((x0 * SS, y0 * SS, x1 * SS, (y0 + DAI_WAKU) * SS), radius=16 * SS, fill=SHU)
@@ -237,21 +279,32 @@ def main() -> None:
         d.text(((x0 + x1) / 2 * SS, (y0 + DAI_WAKU / 2) * SS), c, font=f_dai, fill=(255, 248, 228), anchor="mm")
         hanni.append((f"題 {c}", x0, x1))
 
-    # 見出し（機器の絵 + 文字）。題の札をよけた範囲の真ん中に置く
+    # 見出し（機器の絵 + 文字）。題の札をよけた範囲の真ん中に置く（札の無い側は継ぎ目の空きまで）
     e_pad, e_kb = kiki_kirinuki()
-    midashi_han = [(han[0][0], dai_x[0][0] - 20), (dai_x[1][1] + 20, han[1][1])]
+    midashi_han = [(han[0][0], dai_x[0][0] - 20 if DAI[0] else han[0][1]), (dai_x[1][1] + 20 if DAI[1] else han[1][0], han[1][1])]
     e_takasa = ATAMA_Y1 - ATAMA_Y0 - 8
+    aki = 22
+    midashi = [Moji(s, f_midashi, fuchi=6) for s in MIDASHI_SAYU]  # 隅の朱の筆に掛かっても読めるように和紙色の縁
+    # 見出しが長くて絵と並ばない側があれば、見出しを横に詰める（左右で同じ割合）。それでも足りなければ下で絵を縮める
+    yoko = 1.0
+    for (x0, x1), e, m in zip(midashi_han, (e_pad, e_kb), midashi):
+        nokori = x1 - x0 - e.width * e_takasa / e.height - aki
+        if m.w0 / SS > nokori:
+            yoko = min(yoko, max(TSUME_GENDO, nokori * SS / m.w0))
+    if yoko < 1.0:
+        print(f"横に詰めた: 見出し → {yoko:.2f}")
+        for m in midashi:
+            m.yoko = yoko
     harumono = []
-    for (x0, x1), e, s in zip(midashi_han, (e_pad, e_kb), (MIDASHI_HIDARI, MIDASHI_MIGI)):
-        m = Moji(s, f_midashi, fuchi=6)  # 隅の朱の筆に掛かっても読めるように和紙色の縁
+    for (x0, x1), e, m, s in zip(midashi_han, (e_pad, e_kb), midashi, MIDASHI_SAYU):
         eh = e_takasa
         ew = e.width * eh / e.height
-        aki = 22
         zen = ew + aki + m.w / SS
         if zen > x1 - x0:  # 入らなければ絵を縮める
             ew = x1 - x0 - aki - m.w / SS
             eh = e.height * ew / e.width
             zen = x1 - x0
+            print(f"絵を縮めた: 見出し {s} → 高さ {eh:.0f}px（{eh / e_takasa:.0%}）")
         x = x0 + (x1 - x0 - zen) / 2
         harumono.append((e, round(x), round(cy_atama - eh / 2), round(ew), round(eh)))
         m.kaku(d, (x + ew + aki) * SS, cy_atama * SS)
@@ -270,6 +323,15 @@ def main() -> None:
             print(f"横に詰めた: {na} → {yoko:.2f}")
         for x0, x1, shiki, n, b in kumi:
             n.yoko = yoko
+            # 操作名を下限まで詰めても足りない行は、割り当ての文字も横に詰める（印は詰めない）
+            if yoko == TSUME_GENDO and (x1 - x0) - (n.w + haba(b)) / SS < SUKIMA:
+                moji = sum(p_.w0 for p_ in b if isinstance(p_, Moji))
+                if moji > 0:
+                    yoko_b = max(TSUME_GENDO, ((x1 - x0 - SUKIMA) * SS - n.w - (haba(b) - moji)) / moji)
+                    print(f"横に詰めた: {na} / {shiki} → {yoko_b:.2f}")
+                    for p_ in b:
+                        if isinstance(p_, Moji):
+                            p_.yoko = yoko_b
             bw = haba(b)
             sukima = (x1 - x0) - (n.w + bw) / SS
             assert sukima >= 40, f"行が入らない: {na} / {shiki}（残り {sukima:.0f}px）"
@@ -303,12 +365,12 @@ def main() -> None:
     assert seam is None, f"継ぎ目に何か載っている: {seam}"
 
     out = out.convert("RGB")
-    out.save(os.path.join(OUT, "kosatsu_narabe.png"))
-    out.crop((0, 0, TSUGIME, H)).save(os.path.join(OUT, "kosatsu_hidari.png"))
-    out.crop((TSUGIME, 0, W, H)).save(os.path.join(OUT, "kosatsu_migi.png"))
-    out.resize((W // 2, H // 2), Image.LANCZOS).save(os.path.join(OUT, "kosatsu_narabe_50.png"))
-    moji_nashi.convert("RGB").save(os.path.join(OUT, "kosatsu_moji_nashi.png"))
-    print("できた:", OUT)
+    out.save(os.path.join(OUT, f"kosatsu_narabe{o}.png"))
+    out.crop((0, 0, TSUGIME, H)).save(os.path.join(OUT, f"kosatsu_hidari{o}.png"))
+    out.crop((TSUGIME, 0, W, H)).save(os.path.join(OUT, f"kosatsu_migi{o}.png"))
+    out.resize((W // 2, H // 2), Image.LANCZOS).save(os.path.join(OUT, f"kosatsu_narabe_50{o}.png"))
+    moji_nashi.convert("RGB").save(os.path.join(OUT, f"kosatsu_moji_nashi{o}.png"))
+    print(f"できた（{gengo}）:", OUT)
 
 
 if __name__ == "__main__":
