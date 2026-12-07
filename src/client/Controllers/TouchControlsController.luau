@@ -339,7 +339,9 @@ local function newView(
 		TextSize = textSize,
 		TextColor3 = Ui.Color.Text,
 		TextStrokeTransparency = 0.5,
-		MojiKey = text,
+		-- 文字の表のキー（秘計の枚は空で作り、後から名前を書く）
+		MojiKey = if text ~= "" then text else nil,
+		Text = if text == "" then "" else nil,
 		Parent = screen,
 	}, {
 		Ui.create("UICorner", { CornerRadius = if round then UDim.new(0.5, 0) else UDim.new(0, HudIsho.Mai.Kado) }),
