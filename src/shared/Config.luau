@@ -3216,6 +3216,23 @@ export type TobidoguSection = {
 	},
 	Shurui: { [string]: TobidoguShurui },
 	Kumi: TobidoguKumi,
+	-- 狙撃の種類（#405。段の表の欄 sogeki の行が名前で引く。Tobidogu.sogekiShuruiOf）
+	Sogeki: { [string]: TobidoguSogeki }?,
+}
+
+-- 狙撃の種類の行（#405。値の説明は下の Tobidogu 節の Sogeki）
+export type TobidoguSogeki = {
+	Hajime: number,
+	Kankaku: number,
+	Kaisu: number,
+	Nerai: number,
+	Nagasa: number,
+	Haba: number,
+	Iryoku: number,
+	Reaction: Reaction,
+	GuardWaru: boolean,
+	MatoWariai: number,
+	Oto: string,
 }
 
 -- 天気が景色の姿（KeshikiSugata）に掛ける変え方（#404。Keshiki.tenkiKakeru）。行の姿に掛ける形なので、どの区画の行にも、
@@ -13111,6 +13128,27 @@ local Config: Config = {
 			MukiYurumi = 6,
 			-- カメラからこの距離（スタッド）より遠い体には、骨を書かない（下忍の待機のまま。持ち物は持たせたまま）
 			KakuKyori = 180,
+		},
+		-- 狙撃（#405。伊賀4 の最後の祈りの、孫市の狙撃。段の表 Dankai.luau の欄 sogeki の行の種類。計算は Tobidogu.luau、
+		-- 動かすのは TobidoguService）。行の段の番の間、撃つ将が狙う将へ 1 発ずつ撃つ。狙う間は、狙う将の手前に射線の帯
+		-- （鉄砲と同じ帯）を出し、撃つ瞬間に帯の中へ割って入っているプレイヤーがいれば、帯の元にいちばん近い 1 人が受ける
+		-- （狙う将は無事）。いなければ狙う将が受ける。弾の物体は飛ばさない。どれも PM の仮の値
+		Sogeki = {
+			-- 一発必中の狙撃（孫市。型は #409）
+			Ippatsu = {
+				Hajime = 6, -- 段の番が来てから、1 発目を狙い始めるまでの秒
+				Kankaku = 10, -- 狙い始めから、次の発を狙い始めるまでの秒（本文「狙撃の間は 10 秒ほど空ける」）
+				Kaisu = 3, -- 撃つ回数（6・16・26 秒に狙い始め、9・19・29 秒に撃つ。最後の祈りの 30 秒の内）
+				Nerai = 3, -- 狙う秒（長い赤い線を出している間）
+				Nagasa = 45, -- 帯の長さ（狙う将から、撃つ将の向きへ。スタッド）。祭壇の台の上に収まる長さ
+				Haba = 6, -- 帯の幅（スタッド）
+				Iryoku = 30, -- 割って入ったプレイヤーに与える威力（鉄砲と同じ。受ける側の防御で軽減する前）
+				Reaction = "Flinch",
+				GuardWaru = true, -- ガードで受けると一発で割れる（鉄砲と同じ）
+				-- 誰も割って入らなかった時に、狙われた将が失う体力（体力の上限に対する割合。3 発とも通ると倒れる）
+				MatoWariai = 0.34,
+				Oto = "ZanbatoHit", -- 撃つ音（鉄砲の音を登録するまでの代わり）
+			},
 		},
 	},
 

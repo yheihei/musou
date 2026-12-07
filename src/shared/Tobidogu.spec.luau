@@ -357,3 +357,80 @@ test(
 		expect(Serifu.textOf(teppo.AmeSerifu) ~= nil).toBe(true)
 	end
 )
+
+-- 値を固定した狙撃の行（#405）
+local IPPATSU: Tobidogu.SogekiShurui = {
+	Hajime = 6,
+	Kankaku = 10,
+	Kaisu = 3,
+	Nerai = 3,
+	Nagasa = 45,
+	Haba = 6,
+	Iryoku = 30,
+	Reaction = "Flinch",
+	GuardWaru = true,
+	MatoWariai = 0.34,
+	Oto = "ZanbatoHit",
+}
+
+test(
+	"狙撃（#405）: n 発目は Hajime + (n − 1) × Kankaku 秒に狙い始め、Nerai 秒後に撃つ。帯は、狙う将から撃つ将の向きへ Nagasa 戻った所から、狙う将まで",
+	function()
+		expect({ Tobidogu.sogekiByoOf(IPPATSU, 1) }).toEqual({ 6, 9 })
+		expect({ Tobidogu.sogekiByoOf(IPPATSU, 2) }).toEqual({ 16, 19 })
+		expect({ Tobidogu.sogekiByoOf(IPPATSU, 3) }).toEqual({ 26, 29 })
+		-- 撃つ将が真北に 1000 離れていても、帯は狙う将の北 45 から狙う将まで
+		local sen = Tobidogu.sogekiSenOf(IPPATSU, 100, -1000, 100, 0) :: Tobidogu.Sen
+		expect(sen).toEqual({ x1 = 100, z1 = -45, x2 = 100, z2 = 0, haba = 6 })
+		-- 斜めでも、長さは Nagasa
+		local naname = Tobidogu.sogekiSenOf(IPPATSU, -300, -400, 0, 0) :: Tobidogu.Sen
+		expect(naname.x1).toBeNear(-27, 1e-9)
+		expect(naname.z1).toBeNear(-36, 1e-9)
+		expect({ naname.x2, naname.z2 }).toEqual({ 0, 0 })
+		-- 2 人が Nagasa より近ければ、撃つ将の所から
+		local chikai = Tobidogu.sogekiSenOf(IPPATSU, 0, -20, 0, 0) :: Tobidogu.Sen
+		expect({ chikai.x1, chikai.z1, chikai.x2, chikai.z2 }).toEqual({ 0, -20, 0, 0 })
+		-- 同じ所にいれば帯は無い
+		expect(Tobidogu.sogekiSenOf(IPPATSU, 5, 5, 5, 5)).toBe(nil)
+		-- Config の行は引ける。無い種類は nil
+		expect(Tobidogu.sogekiShuruiOf("Ippatsu")).toBe((Config.Tobidogu.Sogeki :: any).Ippatsu)
+		expect(Tobidogu.sogekiShuruiOf("Nai")).toBe(nil)
+	end
+)
+
+test(
+	"射線に割って入る（#405）: 帯の中にいる人のうち、帯の元にいちばん近い 1 人が受ける。帯の横に外れた人・狙う将より奥の人・帯の元より手前の人は数えない。誰もいなければ狙う将が、体力の上限の割合を失う",
+	function()
+		-- 帯は北 (0, -45) から狙う将 (0, 0) へ。幅 6（中心から 3 まで）
+		local sen = Tobidogu.sogekiSenOf(IPPATSU, 0, -1000, 0, 0) :: Tobidogu.Sen
+		local function kabau(hito: { { number } }): number?
+			local list: { Tobidogu.Ten } = {}
+			for _, ten in hito do
+				table.insert(list, { x = ten[1], z = ten[2] })
+			end
+			return Tobidogu.kabauOf(sen, list, 0)
+		end
+		expect(kabau({})).toBe(nil)
+		-- 帯の真ん中に 1 人
+		expect(kabau({ { 0, -20 } })).toBe(1)
+		-- 幅の縁（3）までは中、少しでも外れたら外
+		expect(kabau({ { 3, -20 } })).toBe(1)
+		expect(kabau({ { 3.1, -20 } })).toBe(nil)
+		-- 狙う将の真上（帯の先）は中。将より奥（南）と、帯の元より手前（北）は外
+		expect(kabau({ { 0, 0 } })).toBe(1)
+		expect(kabau({ { 0, 2 } })).toBe(nil)
+		expect(kabau({ { 0, -46 } })).toBe(nil)
+		-- 2 人が入っていれば、帯の元（撃つ側）に近い人が受ける。並びの順は関係ない
+		expect(kabau({ { 0, -10 }, { 1, -30 } })).toBe(2)
+		expect(kabau({ { 1, -30 }, { 0, -10 } })).toBe(1)
+		expect(kabau({ { 9, -40 }, { 0, -10 }, { -2, -25 } })).toBe(3)
+		-- 半径を足すと、その分だけ横に広く受ける
+		expect(Tobidogu.kabauOf(sen, { { x = 4, z = -20 } }, 0)).toBe(nil)
+		expect(Tobidogu.kabauOf(sen, { { x = 4, z = -20 } }, 1)).toBe(1)
+		-- 誰も割って入らなかった時に狙う将が失う体力: 上限の 0.34。3 発とも通ると上限を超える（倒れる）。2 発なら残る
+		expect(Tobidogu.sogekiDamageOf(IPPATSU, 1000)).toBe(340)
+		expect(Tobidogu.sogekiDamageOf(IPPATSU, 1000) * 3 >= 1000).toBe(true)
+		expect(Tobidogu.sogekiDamageOf(IPPATSU, 1000) * 2 < 1000).toBe(true)
+		expect(Tobidogu.sogekiDamageOf(IPPATSU, -5)).toBe(0)
+	end
+)

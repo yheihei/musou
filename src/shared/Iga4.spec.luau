@@ -1407,3 +1407,46 @@ test(
 		expect(mejirushi.saegiri).toBe(nil)
 	end
 )
+
+test(
+	"最後の祈りの狙撃（#405）: 孫市が岩爺を 3 回狙う（6・16・26 秒に狙い始め、9・19・29 秒に撃つ。30 秒の祈りの内で、間は 10 秒）。帯は祭壇の台の上に収まり、3 発とも通ると岩爺が倒れる",
+	function()
+		local list = Dankai.sogekiOf(STAGE_ID)
+		expect(list).toEqual({
+			{ id = "MagoichiInori", dan = "Inori", ite = "KariMagoichi", mato = "KariGanziRen", shurui = "Ippatsu" },
+		})
+		expect(Dankai.sogekiOf("Iga3")).toEqual({})
+		expect(Dankai.sogekiOf(nil)).toEqual({})
+		-- 撃つのは敵軍の首領の孫市、狙うのは最後の祈りの段で耐える将（岩爺）
+		expect(stage.shuryo.tekigun).toBe(list[1].ite)
+		local inori = Dankai.danOf(STAGE_ID, list[1].dan) :: Dankai.Dan
+		expect(inori.joken.jonin).toBe(list[1].mato)
+		local shurui = Tobidogu.sogekiShuruiOf(list[1].shurui) :: Tobidogu.SogekiShurui
+		expect(shurui.Kaisu).toBe(3)
+		local byo = {}
+		for n = 1, shurui.Kaisu do
+			local nerau, utsu = Tobidogu.sogekiByoOf(shurui, n)
+			table.insert(byo, `{nerau}>{utsu}`)
+			-- どの発も、祈りの秒の内に撃つ
+			expect(utsu < (inori.joken.byo :: number)).toBe(true)
+		end
+		expect(byo).toEqual({ "6>9", "16>19", "26>29" })
+		-- 狙撃の間は 10 秒（ガードを割られた隙より長い）
+		expect(shurui.Kankaku).toBe(10)
+		expect(shurui.GuardWaru).toBe(true)
+		-- 3 発とも通ると倒れ、1 発でも受ければ残る
+		expect(shurui.MatoWariai * 3 >= 1).toBe(true)
+		expect(shurui.MatoWariai * 2 < 1).toBe(true)
+		-- 帯（岩爺が祭壇の中心にいる時）: 雑賀の本陣の向きへ 45。両端とも祭壇の台（範囲 + 8）の上で、高さは台の 12
+		local saidan, honjin = mejirushi.kyoten.Saidan, mejirushi.kyoten.SaikaHonjin
+		local sen = Tobidogu.sogekiSenOf(shurui, honjin.x, honjin.z, saidan.x, saidan.z) :: Tobidogu.Sen
+		expect(math.sqrt((sen.x2 - sen.x1) ^ 2 + (sen.z2 - sen.z1) ^ 2)).toBeNear(45, 1e-6)
+		expect(sen.z1 < sen.z2).toBe(true)
+		local takasa = Iga4Chikei.takasaOf(1)
+		for _, ten in { { sen.x1, sen.z1 }, { (sen.x1 + sen.x2) / 2, (sen.z1 + sen.z2) / 2 }, { sen.x2, sen.z2 } } do
+			expect(math.abs(ten[1] - saidan.x) <= saidan.sizeX / 2 + Iga4Chikei.DAI_YOYU).toBe(true)
+			expect(math.abs(ten[2] - saidan.z) <= saidan.sizeZ / 2 + Iga4Chikei.DAI_YOYU).toBe(true)
+			expect((takasa(ten[1], ten[2]))).toBeNear(12, 1e-6)
+		end
+	end
+)

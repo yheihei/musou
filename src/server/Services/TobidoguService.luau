@@ -33,7 +33,14 @@
 -- - 種類の行に Kumi（モーションの組。HeiKumi.luau）がある隊のうち個体を出している隊の、今の様子と時刻を、同じ Folder の
 --   Attribute の HeiKumi に 1 つの文字列で書く（HeiKumi.aizuTextOf。1 隊に 1 つの合図。中身が変わった時だけ）。込め直しの
 --   始まりは撃つ時刻（狙う様子の終わる時刻。帯の utsuAt）で書くので、端末の撃つ姿は帯が光るのと同じ時に始まる
--- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu
+-- - 狙撃（#405。段の表 Dankai.luau の欄 sogeki の行。伊賀4 の最後の祈りの、孫市の狙撃）: 行の段の番の間（DankaiService.imaOf）、
+--   種類の行（Tobidogu 節の Sogeki）の秒で 1 発ずつ狙って撃つ。狙う間は、狙う将の手前に射線の帯を出す（部隊の帯と同じ
+--   Attribute に、先頭に並べて書く。帯の枠 ObiMax にも数える）。撃つ瞬間に、帯の中へ割って入っているプレイヤーのうち帯の元に
+--   いちばん近い 1 人が受け（DamageService.damage。ガードを割る当たり。緊急回避の無敵で受けても、割って入ったことになる）、
+--   誰もいなければ狙う将が体力の上限の MatoWariai を失う（JoninService.setHealth）。遮る物の目印と花吹雪が射線を遮って
+--   いれば誰にも当たらない。撃つ将か狙う将が倒れている発は撃たない。飛び道具の欄のある部隊が無いステージでも動く
+-- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu・
+--   SogekiNerau
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -112,6 +119,22 @@ type Kekka = {
 	heisu: number,
 }
 
+-- 狙撃（#405）の行の、この出撃の進み
+type Sogeki = {
+	teigi: Dankai.Sogeki,
+	shurui: Tobidogu.SogekiShurui,
+	-- 行の段の番が来た時刻（os.clock。番が来るまで nil）
+	banAt: number?,
+	-- 狙い始めた（か、撃てずに飛ばした）発の数
+	sunda: number,
+	-- 狙っている発（狙っていなければ nil）。utsuAt は撃つ時刻（os.clock）
+	nerai: { sen: Tobidogu.Sen, obi: Tobidogu.Obi, utsuAt: number }?,
+	-- 窓口の SogekiNerau で、段の番でなくても狙わせている発か
+	kyosei: boolean,
+	-- 発ごとの結果（確認用）
+	kiroku: { { [string]: any } },
+}
+
 local TobidoguService = {}
 
 -- 遮る物の板（建物の無い区画のステージで見せる）を置くフォルダの名前（workspace の下）と、板の高さ（スタッド）・色
@@ -139,6 +162,8 @@ local bairitsu: Tobidogu.Bairitsu = Tobidogu.newBairitsu()
 local hako: { Tobidogu.Hako } = {}
 -- 出撃したステージの配置に、飛び道具の欄のある部隊があるか
 local haichiNiAru = false
+-- 出撃したステージの狙撃の行（#405。段の表の欄 sogeki。無いステージは空）
+local sogekiList: { Sogeki } = {}
 -- 窓口の SetTobidoguAme の値（天気を変えずに、飛び道具だけ雨として試す）
 local ameShiken = false
 -- 前の周期に雨だったか（戦闘の外・出撃の直後は nil。雨が降り出した瞬間を見つける）
@@ -198,6 +223,12 @@ local function dashiteiruKazu(): number
 	for _, tai in taiOf do
 		kazu += #tai.obi
 	end
+	-- 狙撃の帯も枠に数える（#405）
+	for _, sogeki in sogekiList do
+		if sogeki.nerai then
+			kazu += 1
+		end
+	end
 	return kazu
 end
 
@@ -208,6 +239,12 @@ local function publish()
 		return
 	end
 	local obi: { Tobidogu.Obi } = {}
+	-- 狙撃の帯（#405）を先に並べる（帯は ObiMax 本までなので、部隊の帯より先に書く）
+	for _, sogeki in sogekiList do
+		if sogeki.nerai then
+			table.insert(obi, sogeki.nerai.obi)
+		end
+	end
 	for _, tai in taiOf do
 		for _, item in tai.obi do
 			table.insert(obi, item)
@@ -508,6 +545,162 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 	end
 end
 
+-- 狙撃（#405）の 1 発を狙い始める。撃つ将と狙う将が戦場にいて倒れていなければ、帯を決めて true。撃てなければ false
+local function sogekiNerau(sogeki: Sogeki, now: number): boolean
+	local ite = JoninService.get(sogeki.teigi.ite)
+	local mato = JoninService.get(sogeki.teigi.mato)
+	if
+		not ite
+		or not mato
+		or Jonin.isDefeated(ite)
+		or Jonin.isDefeated(mato)
+		or JoninService.isKieta(ite.id)
+		or JoninService.isKieta(mato.id)
+	then
+		return false
+	end
+	local shurui = sogeki.shurui
+	local sen = Tobidogu.sogekiSenOf(shurui, ite.position.x, ite.position.z, mato.position.x, mato.position.z)
+	if not sen then
+		return false
+	end
+	local y2 = jimenOf(sen.x2, sen.z2, 0)
+	sogeki.nerai = {
+		sen = sen,
+		utsuAt = now + shurui.Nerai,
+		obi = {
+			x1 = sen.x1,
+			y1 = jimenOf(sen.x1, sen.z1, y2),
+			z1 = sen.z1,
+			x2 = sen.x2,
+			y2 = y2,
+			z2 = sen.z2,
+			haba = sen.haba,
+			utsuAt = workspace:GetServerTimeNow() + shurui.Nerai,
+		},
+	}
+	return true
+end
+
+-- 狙撃の結果を確認用の記録に残す
+local function sogekiNokosu(sogeki: Sogeki, kekka: { [string]: any })
+	kekka.n = sogeki.sunda
+	kekka.t = math.round((os.clock() - hajime) * 10) / 10
+	table.insert(sogeki.kiroku, kekka)
+	while #sogeki.kiroku > KIROKU_MAX do
+		table.remove(sogeki.kiroku, 1)
+	end
+end
+
+-- 狙っていた狙撃の 1 発を撃つ。帯の中へ割って入っているプレイヤーのうち、帯の元にいちばん近い 1 人が受ける。誰もいなければ
+-- 狙う将が受ける
+local function sogekiUtsu(sogeki: Sogeki)
+	local nerai = sogeki.nerai
+	if not nerai then
+		return
+	end
+	sogeki.nerai = nil
+	sogeki.kyosei = false
+	local shurui = sogeki.shurui
+	local sen = nerai.sen
+	local moto = Vector3.new(sen.x1, nerai.obi.y1 + 3, sen.z1)
+	if Sounds.aruKa(shurui.Oto) then
+		SoundPlayer.playAt(shurui.Oto, moto)
+	end
+	Vfx.smoke(moto)
+	-- 遮る物の目印（竹束・土塁）か、時間で消える領域（結の花吹雪）が射線を遮っていれば、誰にも当たらない
+	if
+		Tobidogu.hakoSaegiru(hako, sen.x1, sen.z1, sen.x2, sen.z2) or Saegiri.saegiru(sen.x1, sen.z1, sen.x2, sen.z2)
+	then
+		sogekiNokosu(sogeki, { kekka = "Saegiri" })
+		return
+	end
+	local members = ikiteiruMembers()
+	local hito: { Tobidogu.Ten } = {}
+	for _, member in members do
+		table.insert(hito, { x = member.root.Position.X, z = member.root.Position.Z })
+	end
+	local index = Tobidogu.kabauOf(sen, hito, Config.Tobidogu.PlayerHankei)
+	if index then
+		local player = members[index].player
+		local outcome = DamageService.damage(player, {
+			origin = moto,
+			power = shurui.Iryoku,
+			reaction = shurui.Reaction,
+			guardWaru = shurui.GuardWaru,
+			moto = `Sogeki:{sogeki.teigi.id}`,
+		})
+		sogekiNokosu(
+			sogeki,
+			{ kekka = "Kabau", player = player.Name, uke = if outcome then outcome.result else "Nashi" }
+		)
+		return
+	end
+	local mato = JoninService.get(sogeki.teigi.mato)
+	if
+		not mato
+		or Jonin.isDefeated(mato)
+		or not Tobidogu.obiNoNaka(sen, mato.position.x, mato.position.z, Config.Tobidogu.ShoHankei)
+	then
+		-- 狙った将が倒れたか、帯の外へ動いていた
+		sogekiNokosu(sogeki, { kekka = "Hazure" })
+		return
+	end
+	local mae = mato.health
+	local damage = Tobidogu.sogekiDamageOf(shurui, mato.stats.MaxHealth)
+	JoninService.setHealth(mato.id, mae - damage, nil, `Sogeki:{sogeki.teigi.id}`)
+	sogekiNokosu(sogeki, {
+		kekka = "Mato",
+		mae = math.round(mae * 10) / 10,
+		ato = math.round(mato.health * 10) / 10,
+		max = math.round(mato.stats.MaxHealth * 10) / 10,
+	})
+end
+
+-- 狙撃の行（#405）を 1 回進める。行の段の番の間だけ、種類の行の秒で狙い始めて撃つ。番でない間（戦闘の外も）は、狙って
+-- いる発をやめる（窓口の SogekiNerau で狙わせた発は、戦闘の間なら番でなくても撃つ）
+local function tickSogeki()
+	if #sogekiList == 0 then
+		return
+	end
+	local battle = StageService.getPhase() == "Battle"
+	local ima = if battle then DankaiService.imaOf() else nil
+	local now = os.clock()
+	local kawatta = false
+	for _, sogeki in sogekiList do
+		local banNoAida = ima == sogeki.teigi.dan
+		local nerai = sogeki.nerai
+		if nerai and (banNoAida or (battle and sogeki.kyosei)) then
+			if now >= nerai.utsuAt then
+				sogekiUtsu(sogeki)
+				kawatta = true
+			end
+		elseif nerai then
+			sogeki.nerai = nil
+			sogeki.kyosei = false
+			kawatta = true
+		elseif banNoAida then
+			local banAt = sogeki.banAt or now
+			sogeki.banAt = banAt
+			if sogeki.sunda < sogeki.shurui.Kaisu then
+				local nerauByo = Tobidogu.sogekiByoOf(sogeki.shurui, sogeki.sunda + 1)
+				if now - banAt >= nerauByo then
+					sogeki.sunda += 1
+					if sogekiNerau(sogeki, now) then
+						kawatta = true
+					else
+						-- 撃つ将か狙う将が倒れていて撃てない発は飛ばす
+						sogekiNokosu(sogeki, { kekka = "Nashi" })
+					end
+				end
+			end
+		end
+	end
+	if kawatta then
+		publish()
+	end
+end
+
 -- 雨が降り出した: 雨で撃てなくなる隊の将が一言を言う（#404。鉄砲は「火縄が…！」。SerifuMachi 秒の後。その時に戦闘でない・
 -- 雨でない・出撃が替わっていたら言わない）
 local function ameSerifu()
@@ -715,6 +908,7 @@ local function reset(stageId: string?)
 	table.clear(kashiraOf)
 	table.clear(midareMade)
 	table.clear(kiroku)
+	table.clear(sogekiList)
 	bairitsu = Tobidogu.newBairitsu()
 	ameShiken = false
 	maeAme = nil
@@ -726,6 +920,16 @@ local function reset(stageId: string?)
 	publishKumi(true)
 	publishMinimap()
 	if stageId then
+		-- 狙撃の行（#405。段の表の欄 sogeki）
+		for _, teigi in Dankai.sogekiOf(stageId) do
+			local shurui = Tobidogu.sogekiShuruiOf(teigi.shurui)
+			if shurui then
+				table.insert(
+					sogekiList,
+					{ teigi = teigi, shurui = shurui, banAt = nil, sunda = 0, nerai = nil, kyosei = false, kiroku = {} }
+				)
+			end
+		end
 		yomuHako(stageId)
 		-- 配置の隊を率いる将（まだ戦場に出ていない待つ部隊の将も）
 		local haichi = Haichi.get(stageId)
@@ -861,9 +1065,29 @@ local function registerDebugCommands()
 			.. "bairitsu は込め直しと予兆の倍率とミニマップに出すか、ame は雨か、hako は遮る物の箱の数、en は時間で消える"
 			.. "遮る領域（花吹雪）の数、kiroku は最近の斉射（部隊・出撃からの秒 t・帯の数 hon・出した帯 obi・プレイヤーごとの"
 			.. "結果 player（Hit・Guard・GuardWare・Invulnerable・Saegiri・Nashi）・遮られた数 saegi・当てた下忍の個体 kotai・"
-			.. "将 sho・減らした兵数 heisu）",
+			.. "将 sho・減らした兵数 heisu）。sogeki は狙撃の行（#405。段の表の欄 sogeki）ごとの、段 dan・撃つ将 ite・狙う将 mato・"
+			.. "番が来てからの秒 keika（番の前は無い）・狙い始めた発の数 sunda と回数 kaisu・狙っているか nerai・撃つまでの秒 "
+			.. "nokori・発ごとの結果 kiroku（発の番号 n・出撃からの秒 t・kekka は Kabau（割って入った。player と受け方 uke）・"
+			.. "Mato（狙う将が受けた。体力 mae → ato と上限 max）・Saegiri（遮られた）・Hazure（将が帯の外）・Nashi（撃てなかった））",
 		function()
 			local now = os.clock()
+			local sogeki = {}
+			for _, item in sogekiList do
+				local banAt = item.banAt
+				local nerai = item.nerai
+				table.insert(sogeki, {
+					id = item.teigi.id,
+					dan = item.teigi.dan,
+					ite = item.teigi.ite,
+					mato = item.teigi.mato,
+					keika = if banAt then round1(now - banAt) else nil,
+					sunda = item.sunda,
+					kaisu = item.shurui.Kaisu,
+					nerai = nerai ~= nil,
+					nokori = if nerai then round1(math.max(nerai.utsuAt - now, 0)) else nil,
+					kiroku = item.kiroku,
+				})
+			end
 			local tai = {}
 			for _, butai in ButaiService.list() do
 				local setsu = setsuOf(butai.id)
@@ -908,7 +1132,34 @@ local function registerDebugCommands()
 				hako = #hako,
 				en = #Saegiri.list(),
 				kiroku = kiroku,
+				sogeki = sogeki,
 			})
+		end
+	)
+	DebugCommand.register(
+		"SogekiNerau",
+		"<狙撃の行の ID>",
+		"狙撃の行（#405。段の表の欄 sogeki。伊賀4 は MagoichiInori）に、段の番を待たずに 1 発を今から狙わせる（確認用。狙う秒の後に"
+			.. "撃つ。回数には数えない）。狙い始めたら Nerai:<撃つまでの秒>、もう狙っていれば Neratteiru、撃つ将か狙う将が"
+			.. "いなければ Nashi、行が無ければ NoSogeki、戦闘の外は NotBattle を返す",
+		function(id: unknown)
+			if StageService.getPhase() ~= "Battle" then
+				return "NotBattle"
+			end
+			for _, item in sogekiList do
+				if item.teigi.id == id then
+					if item.nerai then
+						return "Neratteiru"
+					end
+					if not sogekiNerau(item, os.clock()) then
+						return "Nashi"
+					end
+					item.kyosei = true
+					publish()
+					return `Nerai:{item.shurui.Nerai}`
+				end
+			end
+			return "NoSogeki"
 		end
 	)
 	DebugCommand.register(
@@ -1067,6 +1318,11 @@ function TobidoguService.start()
 			local ok, message = pcall(tick)
 			if not ok then
 				warn(`TobidoguService: 周期を進められなかった: {message}`)
+			end
+			-- 狙撃（#405）は、飛び道具の欄のある部隊が無いステージでも進める
+			local okSogeki, messageSogeki = pcall(tickSogeki)
+			if not okSogeki then
+				warn(`TobidoguService: 狙撃を進められなかった: {messageSogeki}`)
 			end
 		end
 	end)

@@ -16,11 +16,16 @@
 -- - 帯は全部の隊を合わせて ObiMax 本まで（wakuOf）。誰も見ていない隊は帯を出さず、枠も使わない（TobidoguService）
 -- - 雨の間は撃たない。屋根の下の印（配置の tobidogu の yane）がある隊だけは雨でも撃てる（uteru）
 -- - 倍率（込め直しの秒・予兆の秒）とミニマップに射線を出すかは、策の側が状態として書き、ここは読むだけ（Bairitsu）
+-- - 狙撃（#405。伊賀4 の最後の祈りの、孫市の狙撃。行は段の表 Dankai.luau の欄 sogeki、種類は Tobidogu 節の Sogeki）: 行の段の
+--   番の間、撃つ将が狙う将へ 1 発ずつ撃つ（sogekiByoOf）。帯は、狙う将から撃つ将の向きへ Nagasa 戻った所から、狙う将まで
+--   （sogekiSenOf。撃つ将が遠くても、帯は狙う将の手前だけ）。撃つ瞬間に帯の中にいるプレイヤーのうち、帯の元にいちばん
+--   近い 1 人が受ける（kabauOf。射線に割って入る）。誰もいなければ、狙う将が体力の上限の MatoWariai を失う
 
 local Config = require("./Config")
 
 export type Params = Config.TobidoguSection
 export type Shurui = Config.TobidoguShurui
+export type SogekiShurui = Config.TobidoguSogeki
 
 export type Ten = { x: number, z: number }
 
@@ -424,6 +429,58 @@ function Tobidogu.heisuSongai(shurui: Shurui, deteinai: number): number
 		return 0
 	end
 	return math.min(shurui.HeisuSongai, math.floor(deteinai))
+end
+
+-- 狙撃の種類の ID の行（#405）。無ければ nil
+function Tobidogu.sogekiShuruiOf(id: string, params: Params?): SogekiShurui?
+	local hyo = paramsOf(params).Sogeki
+	return if hyo then hyo[id] else nil
+end
+
+-- 狙撃の n 発目（1 から）を、段の番が来てから何秒で狙い始め、何秒で撃つか
+function Tobidogu.sogekiByoOf(shurui: SogekiShurui, n: number): (number, number)
+	local nerau = shurui.Hajime + (n - 1) * shurui.Kankaku
+	return nerau, nerau + shurui.Nerai
+end
+
+-- 狙撃の帯。狙う将 (mx, mz) から、撃つ将 (kx, kz) の向きへ Nagasa（2 人がそれより近ければその距離）戻った所から、狙う将まで。
+-- 2 人が同じ所にいれば nil
+function Tobidogu.sogekiSenOf(shurui: SogekiShurui, kx: number, kz: number, mx: number, mz: number): Sen?
+	local dx, dz = kx - mx, kz - mz
+	local kyori = math.sqrt(dx * dx + dz * dz)
+	if kyori < EPSILON then
+		return nil
+	end
+	local nagasa = math.min(shurui.Nagasa, kyori)
+	return {
+		x1 = mx + dx / kyori * nagasa,
+		z1 = mz + dz / kyori * nagasa,
+		x2 = mx,
+		z2 = mz,
+		haba = shurui.Haba,
+	}
+end
+
+-- 射線に割って入った人（#405）。帯 sen の中にいる人 hito（半径 hankei）のうち、帯の元にいちばん近い人（弾が最初に当たる人）の
+-- 番号。帯の中に誰もいなければ nil。帯の先（狙う将）より奥にいる人と、帯の横に外れた人は数えない
+function Tobidogu.kabauOf(sen: Sen, hito: { Ten }, hankei: number): number?
+	local dx, dz = sen.x2 - sen.x1, sen.z2 - sen.z1
+	local erabi: number? = nil
+	local erabiMae = math.huge
+	for index, ten in hito do
+		if Tobidogu.obiNoNaka(sen, ten.x, ten.z, hankei) then
+			local mae = (ten.x - sen.x1) * dx + (ten.z - sen.z1) * dz
+			if mae < erabiMae then
+				erabi, erabiMae = index, mae
+			end
+		end
+	end
+	return erabi
+end
+
+-- 誰も割って入らなかった狙撃で、狙われた将が失う体力（体力の上限 maxHealth に対する割合）
+function Tobidogu.sogekiDamageOf(shurui: SogekiShurui, maxHealth: number): number
+	return math.max(maxHealth, 0) * math.max(shurui.MatoWariai, 0)
 end
 
 -- クライアントへ知らせる文字列。ban は書き換えるたびに増やす番号（同じ中身でも値を変える）。帯は ObiMax 本まで

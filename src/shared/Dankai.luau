@@ -299,6 +299,23 @@ export type Teigi = {
 	kyoteki: { Kyoteki }?,
 	-- 窮地（#339）。省くと無い
 	kyuchi: { Kyuchi }?,
+	-- 狙撃（#405）。省くと無い
+	sogeki: { Sogeki }?,
+}
+
+-- 狙撃（#405。伊賀4 の最後の祈りの、孫市の狙撃）の行。段 dan の番の間、撃つ将 ite が、狙う将 mato へ 1 発ずつ撃つ。
+-- 秒・回数・威力・帯の形は種類の行（Config.luau の Tobidogu 節の Sogeki）。計算は Tobidogu.luau（sogekiByoOf・sogekiSenOf・
+-- kabauOf）、動かすのは TobidoguService（射線の帯は鉄砲と同じ帯）。撃つ瞬間に帯の中へ割って入っているプレイヤーがいれば
+-- その人が受け、いなければ狙う将が体力を失う。撃つ将か狙う将が倒れている発は撃たない
+export type Sogeki = {
+	id: string,
+	-- 撃つ段（同じステージの段の ID）。この段の番の間だけ
+	dan: string,
+	-- 撃つ将（配置の部隊の上忍か、敵軍の首領）と、狙う将（配置の部隊の上忍）のキャラクター ID
+	ite: string,
+	mato: string,
+	-- 種類（Tobidogu 節の Sogeki の行の名前）
+	shurui: string,
 }
 
 -- 窮地（#339 の本人の依頼 2026-12-05「罠が発動 -> 味方将を救え -> 救えないと士気が下がる、を一連の流れにしたい」）の罠 1 つ。
@@ -774,7 +791,7 @@ local definitions: { [string]: Teigi } = {
 -- - 祭壇の灯（Heiki.luau の Iga4 の 4 行。伊賀3 の攻城兵器の守りと同じ仕組み、見た目は要石）は 5 段の番に出る。灯を壊しに
 --   来る隊（Haichi.luau の Iga4 の待つ部隊）は、4 段が済んだ（か、時間切れで進んだ）時に出す
 -- - 最後の祈り（耐える段）: 番が来てから 30 秒、岩爺が倒れなければ雨。番の間に倒れたら、その時に雨乞い失敗。孫市の狙撃
---   （本山から 3 回。射線に割って入って受ける）は、段の表の欄 sogeki（下）
+--   （本山から 3 回。射線に割って入って受ける）は、段の表の欄 sogeki（下の MagoichiInori の行）
 -- - 門 7 つは、どの段も開けない（柵は雨の後の 6 段、山の木戸は 7・8 段。1〜5 段の間は全部閉じたまま）
 -- - 倒せない強敵・無限の追手・付いてくる人物・窮地はまだ無い
 local IGA4_TOMOSHIBI = { "TomoshibiKita", "TomoshibiHigashi", "TomoshibiMinami", "TomoshibiNishi" }
@@ -967,6 +984,11 @@ definitions.Iga4 = {
 		},
 	},
 	shori = "TekigunHonjinSeiatsu",
+	-- 最後の祈りの間、孫市が本山から岩爺を 3 回狙撃する（#405。射線に割って入って受ける。秒と威力は Tobidogu 節の Sogeki の
+	-- Ippatsu。孫市の一発必中の型そのものは #409）
+	sogeki = {
+		{ id = "MagoichiInori", dan = "Inori", ite = "KariMagoichi", mato = "KariGanziRen", shurui = "Ippatsu" },
+	},
 }
 
 Dankai.definitions = definitions
@@ -975,6 +997,12 @@ Dankai.definitions = definitions
 function Dankai.kyuchiOf(stageId: string?): { Kyuchi }
 	local teigi = if stageId then definitions[stageId] else nil
 	return if teigi then teigi.kyuchi or {} else {}
+end
+
+-- ステージ stageId の狙撃（#405）の行。無いステージは空
+function Dankai.sogekiOf(stageId: string?): { Sogeki }
+	local teigi = if stageId then definitions[stageId] else nil
+	return if teigi then teigi.sogeki or {} else {}
 end
 
 -- ステージ stageId の倒せない強敵（#249）。無いステージは空
@@ -997,6 +1025,11 @@ end
 -- 到達は拠点 ID。丸い強調を出す対象は、出撃の進みで決まる taishoListOf（複数）
 function Dankai.taishoOf(dan: Dan): string
 	local joken = dan.joken
+	-- 耐える段（#405）は、倒す相手でなく守る将なので、将でなく拠点（省いていれば段の ID）を対象にする（目標の指示を、
+	-- 将の最終離脱で捨てさせない）
+	if joken.shurui == "Taeru" then
+		return joken.kyoten or dan.id
+	end
 	return joken.jonin
 		or joken.kyoten
 		or (if joken.joninList then joken.joninList[1] else nil)
@@ -2306,6 +2339,47 @@ function Dankai.check(
 				table.insert(
 					problems,
 					`{stageId} の段 {dan.id} の kyuchiOkosu は、その段の窮地の行が 1 つ以上要る`
+				)
+			end
+		end
+		-- 狙撃（#405）の行: 段はこのステージの段、撃つ将は配置の部隊の上忍か敵軍の首領、狙う将は配置の部隊の上忍、種類は
+		-- Tobidogu 節の Sogeki の行
+		local sogekiIds: { [string]: boolean } = {}
+		for _, sogeki in teigi.sogeki or {} do
+			if sogekiIds[sogeki.id] then
+				table.insert(problems, `{stageId} の狙撃 {sogeki.id} が2つある`)
+			end
+			sogekiIds[sogeki.id] = true
+			if not ids[sogeki.dan] then
+				table.insert(problems, `{stageId} の狙撃 {sogeki.id} の段 {sogeki.dan} が無い`)
+			end
+			if not taishoKa(sogeki.ite) then
+				table.insert(
+					problems,
+					`{stageId} の狙撃 {sogeki.id} の撃つ将 {sogeki.ite} が配置の部隊の上忍にも敵軍の首領にも無い`
+				)
+			end
+			if not jonin[sogeki.mato] then
+				table.insert(
+					problems,
+					`{stageId} の狙撃 {sogeki.id} の狙う将 {sogeki.mato} が配置の部隊の上忍に無い`
+				)
+			end
+			local sogekiShurui = (Config.Tobidogu.Sogeki or {})[sogeki.shurui]
+			if not sogekiShurui then
+				table.insert(
+					problems,
+					`{stageId} の狙撃 {sogeki.id} の種類 {sogeki.shurui} が Config.Tobidogu.Sogeki に無い`
+				)
+			elseif
+				sogekiShurui.Kaisu < 1
+				or sogekiShurui.Kankaku <= 0
+				or sogekiShurui.Nerai <= 0
+				or sogekiShurui.Nagasa <= 0
+			then
+				table.insert(
+					problems,
+					`{stageId} の狙撃 {sogeki.id} の種類 {sogeki.shurui} の値が正しくない`
 				)
 			end
 		end
