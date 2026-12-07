@@ -1,7 +1,7 @@
 """ロビーの高札の絵を組む道具の、共通の部品（musou #277・#335）。
 
 kosatsu.py（操作の高札）と kosatsu2.py（チャージ攻撃と守りの高札）が読む。
-文字（約物を詰める）、ボタン・キーの印、「(A) + 左スティック」の書き方を部品の並びにする kumu を持つ。
+文字（約物を詰める）、ボタン・キーの印、太い矢印、「(A) + 左スティック」の書き方を部品の並びにする kumu を持つ。
 言語（ja・en。#394）は gengo_erabu で選ぶ。言語で変わるのは、文字の中の ASCII の記号を描くフォントだけ。
 ここを変えたら、両方の高札を ja・en とも作り直して見比べる（ja の出力は 1px も変えない）。
 """
@@ -166,10 +166,37 @@ class Sankaku:
         d.polygon([(x, cy - self.h / 2), (x + self.w, cy), (x, cy + self.h / 2)], fill=self.iro)
 
 
+class Yajirushi:
+    """太い矢印（十字キーの向き）。フォントの矢印は細くて遠くから読めないので、形で描く。muki = ← ↑ → ↓ のどれか。"""
+
+    MUKI = {"→": (1, 0), "←": (-1, 0), "↑": (0, -1), "↓": (0, 1)}
+
+    def __init__(self, muki: str, iro=SUMI, okisa: float = 48):
+        self.muki, self.iro, self.o = self.MUKI[muki], iro, okisa * SS
+        self.w = self.o
+
+    def kaku(self, d: ImageDraw.ImageDraw, x: float, cy: float):
+        o = self.o
+        cx = x + o / 2
+        # 右向きの形（中心が原点）。軸の太さは字の縦の線と同じくらい
+        futosa, atama = o * 0.15, o * 0.5
+        katachi = [
+            (-o / 2, -futosa),
+            (o / 2 - atama, -futosa),
+            (o / 2 - atama, -o * 0.46),
+            (o / 2, 0),
+            (o / 2 - atama, o * 0.46),
+            (o / 2 - atama, futosa),
+            (-o / 2, futosa),
+        ]
+        ux, uy = self.muki
+        d.polygon([(cx + px * ux - py * uy, cy + px * uy + py * ux) for px, py in katachi], fill=self.iro)
+
+
 def kumu(shiki: str, f_moji, f_shirushi, iro=SUMI, shirushi_iro: dict | None = None, shirushi_h: int = SHIRUSHI_H) -> list:
     """「(A) + 左スティック」のような書き方を部品の並びにする。
 
-    (A) = 丸い印、[Space] = 角の印、ほかはそのまま文字。
+    (A) = 丸い印、[Space] = 角の印、← ↑ → ↓ = 太い矢印、ほかはそのまま文字。
     iro = 文字の色。shirushi_iro = 印の名前ごとの色（{"Y": dict(nuri=KIN, ji=SUMI, ...)}）。無い名前はいつもの墨の印。
     """
     out: list = []
@@ -182,7 +209,9 @@ def kumu(shiki: str, f_moji, f_shirushi, iro=SUMI, shirushi_iro: dict | None = N
             # 印と文字の間は少し空ける
             if out and isinstance(out[-1], Shirushi) and not t.startswith((" ", "・", "/")):
                 out.append(Aki(8))
-            out.append(Moji(t, f_moji, iro))
+            for hen in re.split("([←↑→↓])", t):
+                if hen:
+                    out.append(Yajirushi(hen, iro) if hen in Yajirushi.MUKI else Moji(hen, f_moji, iro))
         if len(out) >= 2 and isinstance(out[-1], Shirushi) and isinstance(out[-2], Shirushi):
             out.insert(-1, Aki(8))
     return out

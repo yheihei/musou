@@ -54,6 +54,25 @@ HYO_GENGO = {
         ],
         takasa=("操ジ左", "123", "AXLR1QF"),
     ),
+    # 英語版（#394）。題は「{key} Controls」（docs/i18n/hud.md の Hud.SosaFuda）と同じ Controls。語は継ぎ目をまたげないので左の 1 枚に置く
+    "en": dict(
+        dai=("Controls", ""),
+        dai_moji=60,
+        midashi=("Controller", "Keyboard & Mouse"),
+        hyo=[
+            ("Move", "Left Stick", "[W][A][S][D]/Arrows"),
+            ("Camera", "Right Stick", "Right Drag"),
+            ("Jump", "(A)", "[Space]"),
+            ("Attack (hold)", "(X)", "L-Click/[Z]"),
+            ("Charge Attack", "(Y)", "R-Click/[X]/[E]"),
+            ("Guard", "(L1)", "[Shift]"),
+            ("Dodge", "(L1) + Left Stick", "[Shift] + Move"),
+            ("Ougi", "(B)", "[Q]"),
+            ("Stratagem 1-3", "D-Pad ← ↑ →", "[1]/[2]/[3]"),
+            ("Skip Cutscene", "(R1)", "[F]"),
+        ],
+        takasa=("", "123", "AXLR1QF"),  # 行の英字は下で大文字・数字を全部確かめる
+    ),
 }
 
 # ───────────────────────── 配置（1024 の絵の中の px） ─────────────────────────
@@ -323,15 +342,6 @@ def main() -> None:
             print(f"横に詰めた: {na} → {yoko:.2f}")
         for x0, x1, shiki, n, b in kumi:
             n.yoko = yoko
-            # 操作名を下限まで詰めても足りない行は、割り当ての文字も横に詰める（印は詰めない）
-            if yoko == TSUME_GENDO and (x1 - x0) - (n.w + haba(b)) / SS < SUKIMA:
-                moji = sum(p_.w0 for p_ in b if isinstance(p_, Moji))
-                if moji > 0:
-                    yoko_b = max(TSUME_GENDO, ((x1 - x0 - SUKIMA) * SS - n.w - (haba(b) - moji)) / moji)
-                    print(f"横に詰めた: {na} / {shiki} → {yoko_b:.2f}")
-                    for p_ in b:
-                        if isinstance(p_, Moji):
-                            p_.yoko = yoko_b
             bw = haba(b)
             sukima = (x1 - x0) - (n.w + bw) / SS
             assert sukima >= 40, f"行が入らない: {na} / {shiki}（残り {sukima:.0f}px）"

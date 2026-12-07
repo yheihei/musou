@@ -101,6 +101,34 @@ HYO_GENGO = {
         ],
         takasa=("押ジ左", "吹ガ前", "技ガ合", "回"),
     ),
+    # 英語版（#394）
+    "en": dict(
+        dai="Charge Attack",
+        shiki=("× n", "="),
+        yomikae=[
+            ("Mouse", "Left Click", "Right Click"),
+            ("Mobile", "Attack", "Charge"),
+        ],
+        dake="only",
+        waza=[
+            ("Blast", "Forward"),
+            ("Launch",),
+            ("Launch &", "Follow Up"),
+            ("Blast", "Around"),
+            ("Rapid", "Strikes"),
+            ("Big Finisher", "All Around"),
+        ],
+        fuda={4: "vs Crowds"},
+        shita=["Press (X) quickly in a row", "Too slow? Back to {C1}", "After {C6}, back to {C1}"],
+        mamori_dai="Guard",
+        mamori_oshikata="Hold (L1)/[Shift]",
+        mamori=[
+            ("g1", "sumi", "Guard", ["Blocks front hits"]),
+            ("g2", "sumi", "Guard Counter", ["(Y) as you block", "Blasts foes ahead"]),
+            ("g3", "shu", "Big Attack Cue", ["Glow, red ground", "→ Face it & guard"]),
+        ],
+        takasa=("", "", "", ""),  # 英字は下で大文字・数字を全部確かめる
+    ),
 }
 
 # ───────────────────────── 配置（1024 の絵の中の px） ─────────────────────────
@@ -439,13 +467,13 @@ def main() -> None:
         (SHIKIRI_X * SS, (ky0 + 10) * SS, (SHIKIRI_X + SHIKIRI_W) * SS, (ky1 - 10) * SS), radius=SHIKIRI_W * SS // 2, fill=SHU
     )
     mdai = Moji(MAMORI_DAI, f_dai, fuchi=6)
-    mx1 = oku([mdai], MAMORI_X0 + 6, ATAMA_CY, "守りの題")
-    d.rounded_rectangle(((MAMORI_X0 + 6) * SS, SEN_Y * SS, mx1 * SS, (SEN_Y + SEN_H) * SS), radius=SEN_H * SS // 2, fill=SHU)
     osu = kumu(MAMORI_OSHIKATA, f_moji, f_shirushi)
     for b in osu:
         if isinstance(b, Moji):
             b.fuchi = 6  # 右上の隅の朱の筆に掛かる
-    tsumeru(osu, MAMORI_X1 - (mx1 + 34), "守りの押し方")
+    tsumeru([mdai, Aki(34), *osu], MAMORI_X1 - (MAMORI_X0 + 6), "守りの題と押し方")  # 入らなければ題と押し方を同じ割合で詰める
+    mx1 = oku([mdai], MAMORI_X0 + 6, ATAMA_CY, "守りの題")
+    d.rounded_rectangle(((MAMORI_X0 + 6) * SS, SEN_Y * SS, mx1 * SS, (SEN_Y + SEN_H) * SS), radius=SEN_H * SS // 2, fill=SHU)
     oku(osu, mx1 + 34, ATAMA_CY, "守りの押し方")
     for (e, iro, midashi, gyo_), (y0, h) in zip(MAMORI, MAMORI_RAN):
         x0, x1 = MAMORI_X0, MAMORI_X1
