@@ -261,6 +261,7 @@ test(
 			require("./MojiHyoHud"),
 			require("./MojiHyoResult"),
 			require("./MojiHyoNames"),
+			require("./MojiHyoSerifu"),
 		}
 		local kazu = 0
 		for _, gyoList in ryoiki do

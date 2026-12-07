@@ -11,8 +11,9 @@
 -- | MojiHyoHud | 戦闘中の HUD・ミニマップ・知らせ・名札・決着 | docs/i18n/hud.md |
 -- | MojiHyoResult | リザルト | docs/i18n/result.md |
 -- | MojiHyoNames | キャラクター・クラン・奥義・武器・ステージ・拠点の名前 | docs/i18n/names.md |
+-- | MojiHyoSerifu | 台詞（伊賀1 の 48 行。#393） | docs/i18n/serifu-iga1.md |
 --
--- - 領域を足す時は、同じ形のファイルを 1 つ足し、下の RYOIKI に 1 行足す（台詞は #393 が MojiHyoSerifu を足す）
+-- - 領域を足す時は、同じ形のファイルを 1 つ足し、下の RYOIKI に 1 行足す
 -- - キーは docs/i18n の「ID（仮）」の形（`画面.部品` か `データ.ID.項目`）。同じキーを 2 つの行に書かない（読み込みで止める）
 -- - ja の文は、移す前の直書きと 1 文字も変えない（全角の空白もそのまま）。en の文は docs/i18n の英訳案
 -- - 差込は `{name}` の形。ja と en で同じ名前を使う（並ぶ順は違ってよい。Moji.spec が見張る）
@@ -27,6 +28,7 @@ local RYOIKI: { { Gyo } } = {
 	require("./MojiHyoHud"),
 	require("./MojiHyoResult"),
 	require("./MojiHyoNames"),
+	require("./MojiHyoSerifu"),
 }
 
 local ja: { [string]: string } = {}

@@ -9,7 +9,12 @@
 --   持ち越さない（leftBattle・discard。#125 の PM判断 2026-10-29 朝）。会話窓の台詞はこの順番待ちを通らない
 -- - 話者（キャラクター ID）と表情は台詞とは別に送る。同じ文を別の表情で出せる
 -- - 話者の名前（speakerNameOf）は、話者が今の戦場の上忍か首領なら、上忍のデータの名前（名札・ミニマップの詳細と同じ
---   「敵首領」「味方首領 ハヤテ」。#119 の PM判断 10/21 21:18）、それ以外はキャラクターの表示名。サーバーが決めて送る
+--   「敵首領」「味方首領 ハヤテ」。#119 の PM判断 10/21 21:18）、それ以外はキャラクターの表示名。サーバーが決めて、
+--   名前の符号（speakerFugoOf。Moji.fugo）で送り、クライアントが今の言語の名前に組む（#393）
+-- - 画面に出す文は hyojiOf が今の言語の表（MojiHyoSerifu。キーは keyOf の `Serifu.` + 台詞 ID）から引く（#393）。表に行の
+--   無い台詞（英訳がまだ無い行）は、どの言語でもこの表の日本語のまま出る。言語で分けるのは出す文だけで、台詞の時間
+--   （lineTime・battleTime）・順番待ち・照合は、どの言語でもこの表の日本語の文（textOf）で決める（サーバーと全員の
+--   進行をそろえる。枠に収まらず分けた文の部分ごとの秒だけは、出した文の長さで決まる。KaiwaBunkatsu.jikanOf）
 -- - 戦況に合わせて出す台詞（戦況の台詞）の、きっかけ・話者・表情は SenkyoSerifu.luau の表に台詞 ID で置く
 -- - 送りの速さと表示時間は Config.luau の Serifu 節にある。見せておく時間の値の組（Config.SerifuJikan）は、窓口の
 --   SetSerifuJikan が workspace の Attribute（JIKAN_ATTRIBUTE）に書いた名前で、延ばす前の値（Mae）に替えて読み比べられる
@@ -17,6 +22,7 @@
 
 local Characters = require("./Characters")
 local Config = require("./Config")
+local Moji = require("./Moji")
 
 local Serifu = {}
 
@@ -433,6 +439,27 @@ function Serifu.textOf(id: string): string?
 	return definitions[id]
 end
 
+-- 台詞 ID の文を言語ごとの表（MojiHyoSerifu）から引くキー。イベントシーンの台本の行は「シーン ID.台本の ID」の台詞 ID
+-- （KaishiKaiwa.serifuIdOf）で引く
+function Serifu.keyOf(id: string): string
+	return `Serifu.{id}`
+end
+
+-- 画面に出す文。台詞 ID id の行が言語ごとの表にあれば、その言語（省くと今の言語）の文。無ければ text（台本の日本語の文）の
+-- まま（英訳がまだ無い行。落とさない）。出す時に呼ぶ（引いた文を覚えておくと、言語が決まる前の文が残る）
+function Serifu.hyojiOf(id: string, text: string, gengo: Moji.Gengo?): string
+	return Moji.hiku(gengo or Moji.gengo(), Serifu.keyOf(id), { kawari = text })
+end
+
+-- 表の台詞 ID の文の符号（サーバーが、今ある Attribute・Remote の文字列の欄で文の代わりに送る。読む側は Moji.toku で
+-- 今の言語の文に組む。表に行が無ければ日本語の文のまま出る）。表に無い ID は nil。
+-- 戦闘中の台詞は台詞 ID を送るので使わない。日本語の文そのものを Attribute に書いている目標の文（MokuhyoService・
+-- DankaiService の Dankai.MOKUHYO_ATTRIBUTE）を替える時の口で、読む側（今の目標の行・知らせの並び）が toku を通してから使う
+function Serifu.fugoOf(id: string): string?
+	local text = definitions[id]
+	return if text then Moji.namaeFugo(Serifu.keyOf(id), text) else nil
+end
+
 -- 戦闘中の台詞の枠に出す話者の名前。senjoName は、話者が今の戦場の上忍か首領のときの上忍のデータの名前（Jonin の
 -- displayName。首領の表記はもう付いているので、ここで重ねて足さない）。戦場にいない NPC と、プレイヤーが使う
 -- キャラクター（上忍と首領の顔ぶれには入らない）はキャラクターの表示名、定義に無い ID は ID のまま
@@ -442,6 +469,16 @@ function Serifu.speakerNameOf(characterId: string, senjoName: string?): string
 	end
 	local character = Characters.get(characterId)
 	return if character then character.displayName else characterId
+end
+
+-- 同じ名前の符号（サーバーが Remotes.PlaySerifu の話者の名前の欄で送り、クライアントが Moji.toku で今の言語の名前にする）。
+-- senjoFugo は、話者が今の戦場の上忍か首領のときの戦場の名前の符号（Characters.senjoFugoOf）。日本語で解くと
+-- speakerNameOf と同じ名前になる
+function Serifu.speakerFugoOf(characterId: string, senjoFugo: string?): string
+	if senjoFugo and senjoFugo ~= "" then
+		return senjoFugo
+	end
+	return Characters.nameFugoOf(characterId)
 end
 
 -- 台詞 ID が物語の行か。開始の会話を戦闘の画面で流すときのシーンの行（「シーン ID.台本の ID」の形。KaishiKaiwa.serifuIdOf）

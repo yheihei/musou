@@ -13,7 +13,7 @@
 -- | Appear | 役者（yakusha）を目印の立ち位置に出す | 0 |
 -- | Exit | 役者を下げる | 0 |
 -- | Move | 役者を、立ち位置から見て右へ x・前へ z スタッドの位置へ time 秒で歩かせる | 0 |
--- | Serifu | 会話窓に話者（speaker）・表情（hyojo）・文（text）を出す | 文を送るまで（Serifu.lineTime） |
+-- | Serifu | 会話窓に話者（speaker）・表情（hyojo）・文（text。出す文は hyojiOf が今の言語の表から引く） | 文を送るまで（Serifu.lineTime。どの言語でも台本の文の長さ） |
 -- | Wait | 待つ。sento を true にすると、戦闘の画面で流す開始の会話（KaishiKaiwa.luau の Sento）でも同じ秒数を空ける | time |
 -- | Narukami | 鷹ナルカミを役者（yakusha）の腕に止める（dousa = Tomaru）か、太陽の方へ飛び立たせる（Tobitatsu）。#184 | 0 |
 --
@@ -25,6 +25,7 @@
 -- - shotBasho・yakushaBasho は、目印がまだ無いショットと役者を、指定の拠点のそばに出す（目印があれば目印が先。#184）
 
 local Config = require("./Config")
+local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
 
@@ -293,6 +294,17 @@ function EventScenes.get(id: string?): EventScene?
 		return nil
 	end
 	return definitions[id]
+end
+
+-- シーン sceneId の台詞の手順 step の、画面に出す文。台本の ID のある行は、言語ごとの表（MojiHyoSerifu。キーは
+-- 「シーン ID.台本の ID」の台詞 ID。Serifu.hyojiOf）からその言語（省くと今の言語）の文を引き、表に行が無ければ台本の文のまま。
+-- 台本の ID の無い行（試験用のシーン）は台本の文のまま。時間（schedule・lengthOf）は、どの言語でも台本の文で決める
+function EventScenes.hyojiOf(sceneId: string, step: Step, gengo: Moji.Gengo?): string
+	local text = step.text or ""
+	if not step.id then
+		return text
+	end
+	return Serifu.hyojiOf(`{sceneId}{Serifu.SCENE_KUGIRI}{step.id}`, text, gengo)
 end
 
 -- 出撃した順番（1から）のプレイヤーの役者の名前
