@@ -218,7 +218,10 @@ function ZenmenHikei.build(context: SectionKit.Context): ZenmenKit.Bubun
 			Font = Ui.Font.Bold,
 			TextSize = 16,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			Text = Jukurendo.names[keito] or keito,
+			-- 系統の見出しは、言語が変わったら引き直す（#392）
+			MojiBun = function(): string
+				return Jukurendo.nameOf(keito)
+			end,
 			Parent = keitoRow,
 		})
 		local cards: { Card } = {}
