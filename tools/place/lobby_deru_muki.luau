@@ -6,6 +6,10 @@
 -- 北向きのままだと柱が画面の外になる（#368 の DEV 2026-12-06 13:12。Niwa3 は左 57°、画面の端は ipad で 45°・iphone_14 で 53°）。
 -- 位置・大きさ・ほかの物は変えず、向きだけを回す。柱・札・募集エリア・カメラの処理には触れない
 --
+-- #422（2026-12-08）で出陣の庭を出る位置の正面へ、高札をその奥へ移したので、回さなくても庭と高札が画面に入る。
+-- 置き直しの最初に MODE "modosu" で正面へ戻す（回したままだと lobby_kosatsu_oku.luau と lobby_teien.luau が止まる）。
+-- この道具は、前の並びへ戻す時（MODE "place"・MUKI 25）と、また向きを変える時のために残す
+--
 -- 使い方
 -- - 編集中のプレースで Studio の execute_luau（Edit）かコマンドバーで流す。Team Create のプレースでは、そのままクラウドの保存に乗る
 -- - MODE "check": 何も変えずに、今の向きと、回した後の向きから見た庭・高札の左右の角度を返す
@@ -13,6 +17,7 @@
 --   控えからの角度になる）。Attribute の Muki に度を書く
 -- - MODE "modosu": 控えの CFrame へ戻し、Attribute を消す
 -- - テストプレイ中は止まる。返す文字は ASCII だけ
+-- - 保存せずに試すとき: TAMESHI を true にし、テストプレイのサーバーで流す（止めれば戻る。次に出る体から向きが変わる）
 --
 -- 2026-12-06 に編集中のプレースで MODE place・MUKI 25 を流した（元は位置 (0, 1.5, 0)・北向き）
 
@@ -20,6 +25,8 @@
 local MODE: "check" | "place" | "modosu" = "check"
 -- 元の向きから左へ回す角度（度。左が正）
 local MUKI = 25
+-- テストプレイのサーバーで保存せずに試すときだけ true にする（編集中に true のままだと止まる）
+local TAMESHI = false
 
 -- Lune の検査から読むときは game が無いので、Roblox の型を @lune/roblox から借りる
 local roblox = if game == nil then (require :: any)("@lune/roblox") else nil
@@ -29,7 +36,7 @@ local CFrame = if roblox then roblox.CFrame else CFrame
 local LobbyDeruMuki = {}
 
 LobbyDeruMuki.PLACE_ID = 115094692564083
-LobbyDeruMuki.VERSION = "2026-12-06.1"
+LobbyDeruMuki.VERSION = "2026-12-08.1"
 -- 元の CFrame を控える Attribute と、回した度を書く Attribute
 LobbyDeruMuki.MAE = "MukiMae"
 LobbyDeruMuki.MUKI = "Muki"
@@ -69,7 +76,8 @@ function LobbyDeruMuki.kakudo(look: any, from: any, to: any): number
 	while a <= -180 do
 		a += 360
 	end
-	return a
+	-- 真正面の -0 を 0 にする（返す文字が "-0 deg" にならない）
+	return a + 0
 end
 
 local function iti(obj: any): any?
@@ -113,17 +121,22 @@ function LobbyDeruMuki.mieOf(lobby: any, cf: any): { string }
 	return lines
 end
 
-function LobbyDeruMuki.run(env: Env, mode: string, muki: number): string
-	local lines = { `[LobbyDeruMuki] version {LobbyDeruMuki.VERSION} MODE {mode} MUKI {muki}` }
+function LobbyDeruMuki.run(env: Env, mode: string, muki: number, tameshi: boolean?): string
+	local lines = {
+		`[LobbyDeruMuki] version {LobbyDeruMuki.VERSION} MODE {mode} MUKI {muki}{if tameshi then " TAMESHI" else ""}`,
+	}
 	local function stop(why: string): string
 		table.insert(lines, `stopped: {why} (nothing changed)`)
 		return table.concat(lines, "\n")
 	end
-	if env.placeId ~= LobbyDeruMuki.PLACE_ID then
+	if env.placeId ~= LobbyDeruMuki.PLACE_ID and not tameshi then
 		return stop(`place id {env.placeId} is not {LobbyDeruMuki.PLACE_ID}`)
 	end
-	if env.isRunning then
-		return stop("a play test is running (run it in Edit)")
+	if env.isRunning and not tameshi then
+		return stop("a play test is running (run it in Edit, or set TAMESHI = true to try without saving)")
+	end
+	if tameshi and not env.isRunning then
+		return stop("TAMESHI is true but this is Edit (set TAMESHI = false)")
 	end
 	if mode ~= "check" and mode ~= "place" and mode ~= "modosu" then
 		return stop(`unknown MODE {mode}`)
@@ -192,4 +205,4 @@ if game == nil then
 	return LobbyDeruMuki
 end
 
-return LobbyDeruMuki.run(LobbyDeruMuki.studioEnv(), MODE, MUKI)
+return LobbyDeruMuki.run(LobbyDeruMuki.studioEnv(), MODE, MUKI, TAMESHI)

@@ -134,3 +134,35 @@ test(
 		expect(p.spawn.CFrame == before).toBe(true)
 	end
 )
+
+test(
+	"#422 の並び（出陣の庭が正面、高札がその奥）では、正面へ戻すと真ん中の庭が真正面で、左右の庭と操作の高札も画面に入る",
+	function()
+		local p = makePlace()
+		-- lobby_teien.luau の BOSHU_AREA と、lobby_kosatsu_oku.luau が決める板の中心
+		for name, x in { Niwa1 = -22, Niwa2 = 0, Niwa3 = 22 } do
+			p.lobby.Boshu[name].CFrame = CFrame.new(x, 1.12, -20)
+		end
+		p.lobby.Kosatsu.Ita.CFrame = CFrame.new(-18.54, 16, -42)
+		LobbyDeruMuki.run(p.env, "place", 25)
+		local out = LobbyDeruMuki.run(p.env, "modosu", 25)
+		expect(string.find(out, "after modosu: heading 0 deg", 1, true) ~= nil).toBe(true)
+		expect(string.find(out, "Boshu.Niwa2: 0 deg from spawn, 0 deg from camera", 1, true) ~= nil).toBe(true)
+		-- 左が正。カメラ（体の 12.5 後ろ）から、庭の柱は 34 度、操作の高札の板の中心は 19 度（画面の端は ipad で 45 度）
+		expect(string.find(out, "Boshu.Niwa1: 48 deg from spawn, 34 deg from camera", 1, true) ~= nil).toBe(true)
+		expect(string.find(out, "Boshu.Niwa3: -48 deg from spawn, -34 deg from camera", 1, true) ~= nil).toBe(true)
+		expect(string.find(out, "Kosatsu.Ita: 24 deg from spawn, 19 deg from camera", 1, true) ~= nil).toBe(true)
+		expect(p.spawn.CFrame.LookVector.Z).toBeNear(-1, 1e-6)
+	end
+)
+
+test("TAMESHI はテストプレイのサーバーでだけ通る（プレース ID は問わない）", function()
+	local p = makePlace()
+	LobbyDeruMuki.run(p.env, "place", 25)
+	local edit = LobbyDeruMuki.run(p.env, "modosu", 25, true)
+	expect(string.find(edit, "stopped: TAMESHI is true but this is Edit", 1, true) ~= nil).toBe(true)
+	expect(hogaku(p.spawn.CFrame.LookVector)).toBeNear(25, 0.01)
+	local play = LobbyDeruMuki.run({ placeId = 0, isRunning = true, workspace = p.env.workspace }, "modosu", 25, true)
+	expect(string.find(play, "restored", 1, true) ~= nil).toBe(true)
+	expect(p.spawn.CFrame.LookVector.Z).toBeNear(-1, 1e-6)
+end)
