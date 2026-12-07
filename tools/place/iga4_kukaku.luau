@@ -16,6 +16,8 @@
 -- 戻る。ほかの区画とロビーの物には触れない（Workspace.Stages.Iga4 と ServerStorage.Iga4KukakuHokan だけを変える）
 --
 -- 使い方
+-- - 編集中のプレース（Edit）で流す: Studio の execute_luau（Edit）かコマンドバーに、下の MODE を書き換えた中身をそのまま流す。
+--   返り値（ASCII の数行）に、確かめた値・置いた物・控えの名前が出る
 -- - MODE "check": 何も変えない。プレース ID、編集中か（テストプレイ中は TAMESHI のときだけ）、Workspace.Stages、配置の構成、
 --   拠点・門の座標が地図（docs/map/iga-4.md の写し ZU）と合うか、区画の内に収まるか、ほかの区画・ロビーから離れているか、
 --   前に置いた物の印を確かめ、区画を親なしで組んで部品の数を返す
