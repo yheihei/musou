@@ -16,6 +16,7 @@ local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local NinzuHyoji = require(ReplicatedStorage.Shared.NinzuHyoji)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SentakuZenmen = require(ReplicatedStorage.Shared.SentakuZenmen)
@@ -131,7 +132,7 @@ local function buildWaku(index: number): Waku
 		TextSize = Ui.TextSize.Small,
 		TextColor3 = Ui.Color.Accent,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = "リーダー",
+		MojiKey = "SelectionV2.Ninzu.LeaderFuda",
 		Visible = false,
 	})
 	Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = fuda })
@@ -161,7 +162,7 @@ end
 
 function ZenmenNinzu.build(context: SectionKit.Context): ZenmenKit.Bubun
 	local max = Config.Party.MaxMembers
-	local midashi, _, kazu = ZenmenKit.midashi("人数")
+	local midashi, _, kazu = ZenmenKit.midashi("Selection.Ninzu.Title")
 	local choiceRow: Frame = Ui.create("Frame", {
 		Name = "Choices",
 		BackgroundTransparency = 1,
@@ -309,15 +310,18 @@ function ZenmenNinzu.build(context: SectionKit.Context): ZenmenKit.Bubun
 	-- 名前の下に添える文。選んだキャラクターの名前と秘計の数。出撃すると秘計や特技が無くなる人には、その旨も添える
 	local function soeOf(member: RemoteSchema.MemberState): string
 		if member.waiting then
-			return "待機中"
+			return Moji.get("Selection.Shutsugeki.Waiting")
 		end
 		local character = if member.character then Characters.get(member.character) else nil
 		local parts: { string } = {}
 		if character then
-			table.insert(parts, `{character.displayName}　秘計 {#member.hikei}`)
+			table.insert(
+				parts,
+				Moji.get("SelectionV2.Ninzu.Soe", { character = Characters.nameOf(character.id), n = #member.hikei })
+			)
 		end
 		if member.hikeiFusoku then
-			table.insert(parts, "秘計なし")
+			table.insert(parts, Moji.get("Selection.Shutsugeki.HikeiNashi"))
 		end
 		return table.concat(parts, "　")
 	end

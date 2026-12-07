@@ -10,6 +10,7 @@
 -- - ステージの札は本数で並べ方を変える（1〜2 本は大きな札、3〜6 本は 2 列の格子、7 本以上と狭い画面の 3 本以上は送る）
 
 local Config = require("./Config")
+local Moji = require("./Moji")
 local NinzuHyoji = require("./NinzuHyoji")
 local RejectMessage = require("./RejectMessage")
 
@@ -477,7 +478,10 @@ export type Machi = {
 	hokaMisentaku: boolean,
 }
 
-SentakuZenmen.LEADER_MACHI = "リーダーの出撃を待つ"
+-- リーダーでない人の待ちの文（今の言語で引く）
+function SentakuZenmen.leaderMachi(): string
+	return Moji.get("Selection.Shutsugeki.WaitLeader")
+end
 
 function SentakuZenmen.machiOf(v: Machi): string?
 	if v.tome == "TochakuChushi" then
@@ -486,7 +490,7 @@ function SentakuZenmen.machiOf(v: Machi): string?
 	elseif v.tome then
 		return RejectMessage.of(v.tome)
 	elseif not v.leader then
-		return SentakuZenmen.LEADER_MACHI
+		return SentakuZenmen.leaderMachi()
 	elseif v.fusoku > 0 then
 		return NinzuHyoji.machiText(v.fusoku)
 	elseif v.hokaMisentaku then

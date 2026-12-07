@@ -7,13 +7,15 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
+local GengoKanri = require(script.Parent.GengoKanri)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local Ui = require(script.Parent.Ui)
 
 local MenuHint = {}
 
 export type Item = {
 	binding: InputMap.Binding,
-	-- 操作の名前（決定・戻るなど）
+	-- 操作の名前（決定・戻るなど）の、文字の表のキー
 	text: string,
 	-- ボタンの絵を引く入力（"KeyCode.ButtonA" など）。省くと binding のゲームパッドの最初の入力
 	gamepadKey: string?,
@@ -87,7 +89,7 @@ local function buildItem(item: Item, order: number): ItemGui
 		AutomaticSize = Enum.AutomaticSize.X,
 		Font = Ui.Font.Bold,
 		TextSize = Ui.TextSize.Small,
-		Text = item.text,
+		MojiKey = item.text,
 	})
 	local frame = Ui.create("Frame", {
 		Name = `Item{order}`,
@@ -154,8 +156,8 @@ function MenuHint.build(items: { Item }, alignment: Enum.HorizontalAlignment?): 
 end
 
 -- ボタンに操作の表記を添える。ゲームパッドのときは文言の右にボタンの絵（取れなければ表記の文字）を出し、
--- ほかの入力の種類では文言だけにする。入力の種類が変わったら出し直す
-function MenuHint.decorate(button: TextButton, text: string, item: Item)
+-- ほかの入力の種類では文言だけにする。入力の種類か言語が変わったら出し直す。文言は文字の表のキー（item.text）で引く
+function MenuHint.decorate(button: TextButton, item: Item)
 	local glyph = Ui.create("ImageLabel", {
 		Name = "Glyph",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -171,9 +173,11 @@ function MenuHint.decorate(button: TextButton, text: string, item: Item)
 		local image = if kind == "Gamepad" and keyCode then Ui.glyph(keyCode) else nil
 		glyph.Image = image or ""
 		glyph.Visible = image ~= nil
+		local text = Moji.get(item.text)
 		button.Text = if kind == "Gamepad" and not image then `{text}　{item.binding.labels.Gamepad}` else text
 	end
 	Ui.onInputKindChanged(refresh)
+	GengoKanri.onKawatta(refresh)
 	refresh()
 end
 

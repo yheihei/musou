@@ -29,6 +29,7 @@ local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
 local SentakuZenmen = require(ReplicatedStorage.Shared.SentakuZenmen)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local MenuHint = require(script.Parent.Parent.MenuHint)
 local Ui = require(script.Parent.Parent.Ui)
@@ -101,22 +102,22 @@ function ZenmenObi.build(context: SectionKit.Context, onCancel: () -> ()): Zenme
 		Name = "Cancel",
 		ZIndex = 2,
 		TextSize = 20,
-		Text = "キャンセル",
+		Text = "",
 		Selectable = false,
 	})
-	MenuHint.decorate(cancel, "キャンセル", { binding = InputMap.Modoru, text = "キャンセル" })
+	MenuHint.decorate(cancel, { binding = InputMap.Modoru, text = "SelectionV2.Obi.Cancel" })
 	cancel.Activated:Connect(onCancel)
 	local button = Ui.button({
 		Name = "Shutsugeki",
 		ZIndex = 2,
 		Font = Ui.Font.Heavy,
-		Text = "出撃",
+		Text = "",
 	})
 	local buttonStroke = button:FindFirstChildOfClass("UIStroke")
 	if buttonStroke then
 		buttonStroke.Transparency = 1
 	end
-	MenuHint.decorate(button, "出撃", { binding = InputMap.ShutsugekiHe, text = "出撃" })
+	MenuHint.decorate(button, { binding = InputMap.ShutsugekiHe, text = "Selection.Shutsugeki.Button" })
 	local machi = Ui.text({
 		Name = "Machi",
 		ZIndex = 2,
@@ -286,7 +287,7 @@ function ZenmenObi.build(context: SectionKit.Context, onCancel: () -> ()): Zenme
 			-- タブの配置は人数の枠に添える文を出さないので、本人の「秘計なし」「特技なし」はここに出す
 			local parts: { string } = {}
 			if me.hikeiFusoku then
-				table.insert(parts, "秘計なし")
+				table.insert(parts, Moji.get("Selection.Shutsugeki.HikeiNashi"))
 			end
 			if #parts > 0 then
 				bun = table.concat(parts, "　")
@@ -295,12 +296,12 @@ function ZenmenObi.build(context: SectionKit.Context, onCancel: () -> ()): Zenme
 		machi.Text = bun or ""
 
 		local stage = if state.stage then Stages.get(state.stage) else nil
-		ninzuChip.Text = `{state.jogen or #state.members}人`
-		stageChip.Text = if stage then stage.displayName else ""
+		ninzuChip.Text = Moji.get("SelectionV2.Obi.NinzuChip", { n = state.jogen or #state.members })
+		stageChip.Text = if stage then Stages.nameOf(stage.id) else ""
 		stageChip.Visible = stage ~= nil
 		stageAki.Visible = stage == nil
 		kao.set(if me and me.character then KaoGraphic.imageOf(me.character, "Tsujo") else nil)
-		hikeiChip.Text = `秘計 {if me then #me.hikei else 0}`
+		hikeiChip.Text = Moji.get("SelectionV2.Obi.HikeiChip", { n = if me then #me.hikei else 0 })
 		narabu()
 	end
 

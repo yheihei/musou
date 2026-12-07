@@ -23,14 +23,14 @@ ZenmenKit.USUI = Ui.Color.Disabled:Lerp(Ui.Color.Text, 0.5)
 local MARK_SUMI = Color3.fromRGB(28, 22, 8)
 
 -- 欄の見出しの行。左に見出し、右に数（無ければ空）。高さと文字の大きさは midashiHaichi が決める
-function ZenmenKit.midashi(text: string): (Frame, TextLabel, TextLabel)
+function ZenmenKit.midashi(key: string): (Frame, TextLabel, TextLabel)
 	local title = Ui.text({
 		Name = "Title",
 		Size = UDim2.fromScale(1, 1),
 		Font = Ui.Font.Heavy,
 		TextSize = Ui.TextSize.Large,
 		TextColor3 = Ui.Color.Accent,
-		Text = text,
+		MojiKey = key,
 	})
 	local side = Ui.text({
 		Name = "Side",

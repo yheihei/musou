@@ -80,7 +80,7 @@ end
 
 -- 設定人数に足りない間の案内
 function NinzuHyoji.machiText(fusoku: number): string
-	return `あと{fusoku}人を待っています`
+	return Moji.get("Selection.Shutsugeki.SoroiMachi", { n = fusoku })
 end
 
 return NinzuHyoji

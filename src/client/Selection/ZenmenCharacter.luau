@@ -19,6 +19,7 @@ local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
 local SentakuZenmen = require(ReplicatedStorage.Shared.SentakuZenmen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local Ui = require(script.Parent.Parent.Ui)
 local SectionKit = require(script.Parent.SectionKit)
@@ -52,13 +53,13 @@ local SOE_TAKASA = 18
 local NARABI = 4
 
 -- 札に添える短い理由。載っていない理由は札には出さない（知らせの文で伝える）
-local SHORT_REASONS: { [string]: string } = {
-	Shuryo = "首領",
-	NpcInStage = "NPC で登場",
-	OtherClan = "別のクラン",
-	NotPlayable = "選べない",
-	UnknownCharacter = "選べない",
-}
+local SHORT_REASONS: { [string]: string } = Moji.hyoOf({
+	Shuryo = "Selection.Character.Reason.Shuryo",
+	NpcInStage = "Selection.Character.Reason.NpcInStage",
+	OtherClan = "Selection.Character.Reason.OtherClan",
+	NotPlayable = "Selection.Character.Reason.NotPlayable",
+	UnknownCharacter = "Selection.Character.Reason.UnknownCharacter",
+})
 
 type Card = {
 	id: string,
@@ -87,7 +88,9 @@ local function buildCard(character: Characters.Character, onPress: (string) -> (
 		Font = Ui.Font.Bold,
 		TextSize = NAMAE_MOJI,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = character.displayName,
+		MojiBun = function(): string
+			return Characters.nameOf(character.id)
+		end,
 		Parent = button,
 	})
 	local mark = ZenmenKit.mark()
@@ -111,7 +114,7 @@ local function buildCard(character: Characters.Character, onPress: (string) -> (
 		button = button,
 		kao = kao,
 		name = name,
-		nameHaba = ZenmenKit.mojiHaba(character.displayName, NAMAE_MOJI, Ui.Font.Bold),
+		nameHaba = ZenmenKit.mojiHaba(Characters.nameOf(character.id), NAMAE_MOJI, Ui.Font.Bold),
 		mark = mark,
 		soe = soe,
 		stroke = button:FindFirstChildOfClass("UIStroke") :: UIStroke,
@@ -120,7 +123,7 @@ local function buildCard(character: Characters.Character, onPress: (string) -> (
 end
 
 function ZenmenCharacter.build(context: SectionKit.Context): ZenmenKit.Bubun
-	local midashi = ZenmenKit.midashi("キャラクター")
+	local midashi = ZenmenKit.midashi("Selection.Character.Title")
 	local cardRow: Frame = Ui.create("Frame", {
 		Name = "Cards",
 		BackgroundTransparency = 1,

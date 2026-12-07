@@ -154,7 +154,7 @@ local function buildCard(id: string, onPress: (string) -> ()): Card
 end
 
 function ZenmenHikei.build(context: SectionKit.Context): ZenmenKit.Bubun
-	local midashi, _, kazu = ZenmenKit.midashi("秘計")
+	local midashi, _, kazu = ZenmenKit.midashi("Selection.Hikei.Title")
 	-- 系統の名前の行。記録の様子の文を出している間は、系統の名前の代わりにその文
 	local jotai = Ui.text({
 		Name = "Jotai",

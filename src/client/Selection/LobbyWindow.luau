@@ -102,9 +102,9 @@ function LobbyWindow.build(options: Options): Window
 	local closeButton = Ui.button({
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
-		Text = "閉じる",
+		Text = "",
 	})
-	MenuHint.decorate(closeButton, "閉じる", { binding = InputMap.Modoru, text = "閉じる" })
+	MenuHint.decorate(closeButton, { binding = InputMap.Modoru, text = "LobbyWindow.Close" })
 	local hint = Ui.text({
 		Name = "Hint",
 		Position = UDim2.fromOffset(PADDING, HEADER_HEIGHT),

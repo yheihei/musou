@@ -11,6 +11,7 @@
 -- - クリアを記録するのは、勝ったときに出撃して残っている人だけ（clearTargets）。抜けた人と待機中の人は入れない
 -- - ステージの定義表は引数で差し替えられる（テスト用）。省くと Stages.definitions を使う
 
+local Moji = require("./Moji")
 local Stages = require("./Stages")
 
 export type Data = {
@@ -43,6 +44,11 @@ Progress.VERSION = 1
 -- 進行の保存が全部失敗している間、本人の Player に付く Attribute（true）と、出撃前の画面に出す文。書けたら消える
 Progress.MIHOZON_ATTRIBUTE = "ShinkoMihozon"
 Progress.HOZON_SHIPPAI_TEXT = "クリアの記録を保存できていない"
+
+-- 同じ文を今の言語で引く（画面に出す時に呼ぶ）
+function Progress.hozonShippaiText(): string
+	return Moji.get("Selection.Stage.HintUnsaved")
+end
 
 local function catalogOf(catalog: Catalog?): Catalog
 	return catalog or Stages.definitions

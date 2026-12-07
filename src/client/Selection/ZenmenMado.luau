@@ -19,7 +19,9 @@
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SentakuZenmen = require(ReplicatedStorage.Shared.SentakuZenmen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
@@ -36,7 +38,7 @@ local SHIRASE_TIME = 4
 -- 選んでいるタブの地の色
 local TAB_IMA = Color3.fromRGB(52, 48, 40)
 -- タブの名前（3 つ目には選んだ秘計の数を添える）
-local TAB_NAMAE = { "人数・ステージ", "キャラクター", "秘計" }
+local TAB_NAMAE = { "SelectionV2.Tab.NinzuStage", "SelectionV2.Tab.Character", "Selection.Hikei.Title" }
 -- タブの最初の段の名前（SectionKit.Step の name）
 local TAB_DAN = { "Story", "Character", "Hikei" }
 
@@ -79,7 +81,7 @@ local function buildTab(index: number): Tab
 	local button = Ui.button({
 		Name = `Tab{index}`,
 		TextSize = 16,
-		Text = TAB_NAMAE[index],
+		MojiKey = TAB_NAMAE[index],
 	})
 	local sen: Frame = Ui.create("Frame", {
 		Name = "Sen",
@@ -313,7 +315,10 @@ function ZenmenMado.build(bubun: Bubun): Mado
 			local me = SectionKit.me(state)
 			local tab = tabs[3]
 			if tab then
-				tab.button.Text = `{TAB_NAMAE[3]} {if me then #me.hikei else 0}/{Hikei.MOCHIKOMI_MAX}`
+				local n = if me then #me.hikei else 0
+				GengoKanri.kaku(tab.button, function(): string
+					return Moji.get("SelectionV2.Tab.Hikei", { n = n, max = Hikei.MOCHIKOMI_MAX })
+				end)
 			end
 		end,
 		narabu = narabu,

@@ -29,6 +29,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local PanelYohaku = require(ReplicatedStorage.Shared.PanelYohaku)
 local Progress = require(ReplicatedStorage.Shared.Progress)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
@@ -43,12 +44,12 @@ local StageEyecatch = require(script.Parent.StageEyecatch)
 local ZenmenStage = {}
 
 -- 暗くしたストーリーとステージに添える字。選べない理由（SelectionRules.checkStoryId・checkStageId）で引く
-local CLOSED_LABELS: { [string]: string } = {
-	StoryNotReady = "準備中",
-	StoryLocked = "未開放",
-	StageLocked = "未開放",
-	StageNotReady = "準備中",
-}
+local CLOSED_LABELS: { [string]: string } = Moji.hyoOf({
+	StoryNotReady = "Selection.Stage.Closed.StoryNotReady",
+	StoryLocked = "Selection.Stage.Closed.StoryLocked",
+	StageLocked = "Selection.Stage.Closed.StageLocked",
+	StageNotReady = "Selection.Stage.Closed.StageNotReady",
+})
 
 -- 札の地と、画の場所の塗り
 local FUDA_JI = Color3.fromRGB(22, 22, 22)
@@ -60,8 +61,8 @@ local TTL_TAKASA = 38
 local TTL_TAKASA_YOKO = 44
 -- 絵の下の帯の名前の文字の大きさ
 local TTL_MOJI = 30
--- 試験用ステージの名前の上の行
-local SHIKEN_ORD = "開発確認用"
+-- 試験用ステージの名前の上の行（文字の表のキー）
+local SHIKEN_ORD = "SelectionV2.Stage.ShikenOrd"
 -- 何枚目かの点の直径と間
 local TEN = 8
 local TEN_AIDA = 6
@@ -114,7 +115,9 @@ local function buildStory(clan: Characters.ClanId, onPress: (Characters.ClanId) 
 		Name = "ClanName",
 		Font = Ui.Font.Bold,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = Characters.clanNames[clan],
+		MojiBun = function(): string
+			return Characters.clanNameOf(clan)
+		end,
 		Parent = button,
 	})
 	local status = Ui.text({
@@ -390,7 +393,7 @@ local function okuFuda(fuda: Fuda, m: SentakuZenmen.Meguri, kazu: number)
 end
 
 function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
-	local midashi = ZenmenKit.midashi("ストーリーとステージ")
+	local midashi = ZenmenKit.midashi("Selection.Stage.Title")
 	local note = Ui.text({
 		Name = "Note",
 		TextSize = Ui.TextSize.Small,
@@ -545,8 +548,10 @@ function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
 		local closed = SelectionRules.checkStageId(id, unlocked)
 		local selected = selectedStage == id
 		local usui = closed ~= nil and not selected
-		fuda.ttl.Text = stage.displayName
-		fuda.ord.Text = if stage.shiken then SHIKEN_ORD else `第{stage.order}ステージ`
+		fuda.ttl.Text = Stages.nameOf(stage.id)
+		fuda.ord.Text = if stage.shiken
+			then Moji.get(SHIKEN_ORD)
+			else Moji.get("SelectionV2.Stage.Ord", { order = stage.order })
 		fuda.stroke.Color = if selected then Ui.Color.Selected else Ui.Color.Accent
 		fuda.stroke.Thickness = if selected then 3 else 1
 		fuda.stroke.Transparency = if usui then 0.75 else 0
@@ -596,7 +601,7 @@ function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
 
 	local function update(state: RemoteSchema.PartyState)
 		lastState = state
-		local leaderName = "リーダー"
+		local leaderName = Moji.get("Selection.Stage.LeaderFallback")
 		for _, member in state.members do
 			if member.userId == state.leader then
 				leaderName = member.name
@@ -604,9 +609,9 @@ function ZenmenStage.build(context: SectionKit.Context): ZenmenKit.Bubun
 		end
 		isLeader = SectionKit.isLeader(state)
 		note.Text = if Players.LocalPlayer:GetAttribute(Progress.MIHOZON_ATTRIBUTE) == true
-			then Progress.HOZON_SHIPPAI_TEXT
+			then Progress.hozonShippaiText()
 			elseif isLeader then ""
-			else `人数とステージはリーダーの {leaderName} が決める`
+			else Moji.get("SelectionV2.Stage.HintMember", { leader = leaderName })
 		note.Visible = note.Text ~= ""
 		local me = SectionKit.me(state)
 		local requester: SelectionRules.Requester = {

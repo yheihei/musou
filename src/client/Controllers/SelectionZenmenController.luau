@@ -49,6 +49,7 @@ local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
+local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local InputLog = require(script.Parent.Parent.InputLog)
 local MenuHint = require(script.Parent.Parent.MenuHint)
 local IdoClient = require(script.Parent.Parent.IdoClient)
@@ -106,10 +107,10 @@ function SelectionZenmenController.start()
 		Size = UDim2.fromOffset(IRIGUCHI_WIDTH, IRIGUCHI_HEIGHT),
 		Font = Ui.Font.Heavy,
 		TextSize = Ui.TextSize.Body,
-		Text = "出撃の準備",
+		Text = "",
 		Selectable = false,
 	})
-	MenuHint.decorate(hirakuButton, "出撃の準備", { binding = InputMap.ShutsugekiHe, text = "出撃の準備" })
+	MenuHint.decorate(hirakuButton, { binding = InputMap.ShutsugekiHe, text = "Selection.Iriguchi.Hiraku" })
 	local iriguchi = Ui.screenGui("SelectionIriguchi", Ui.Layer.Selection, { hirakuButton })
 	iriguchi.Enabled = false
 
@@ -567,6 +568,8 @@ function SelectionZenmenController.start()
 	Ui.onSelectionMoved(gamen.screen, function()
 		SoundPlayer.playUi("Cursor")
 	end)
+	-- 言語が変わったら、今の状態で欄の文を書き直す
+	GengoKanri.onKawatta(refresh)
 	refresh()
 end
 
