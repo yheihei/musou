@@ -206,6 +206,43 @@ test("置き直すと、前の物は ServerStorage へ移す（消さない）",
 	expect(place.serverStorage.LobbyKosatsu2Hokan.kai1:FindFirstChild("Kosatsu2") == first).toBe(true)
 end)
 
+test(
+	"SUKIMA が負なら今ある 2 枚目の場所のまま置き直す（無ければ間 4）。柱は今の高札の柱の下の端まで延ばす（#422）",
+	function()
+		-- 2 枚目が無ければ間 4。今の高札に柱が無ければ、柱は板の下 2.5 まで
+		local place = makePlace()
+		local out = LobbyKosatsu2.run(makeEnv(place), "place", false, IDS, { sukima = -1, muki = 0, takasa = 0 })
+		expect(string.find(out, "sukima 4.00, posts 2.50 below the board", 1, true) ~= nil).toBe(true)
+		local first = place.lobby.Kosatsu2
+		expect(first.Ita.CFrame.Position.X).toBeNear(3 + 16 + 1.4 + 4 + 1.4 + 32, 1e-4)
+		-- 2 枚目を右へ 10 動かし、今の高札を柱ごと 4 持ち上げた形（柱の下の端は y 0 のまま）から置き直す
+		for _, child in first:GetChildren() do
+			child.CFrame = child.CFrame + Vector3.new(10, 4, 0)
+		end
+		place.kosatsu.Ita.CFrame = MOTO_CF + Vector3.new(0, 4, 0)
+		part("HashiraHidari", CFrame.new(-13.7, 12, -16), Vector3.new(1.4, 24, 1.4), place.kosatsu)
+		expect(LobbyKosatsu2.sukimaOf(place.kosatsu.Ita.CFrame, MOTO_SIZE, first.Ita.CFrame, first.Ita.Size)).toBeNear(
+			14,
+			1e-4
+		)
+		local out2 = LobbyKosatsu2.run(makeEnv(place), "place", false, IDS, { sukima = -1, muki = 0, takasa = 0 })
+		expect(string.find(out2, "sukima 14.00, posts 6.50 below the board", 1, true) ~= nil).toBe(true)
+		local second = place.lobby.Kosatsu2
+		expect(second == first).toBe(false)
+		expect((second.Ita.CFrame.Position - first.Ita.CFrame.Position).Magnitude < 1e-3).toBe(true)
+		local hashira = second.HashiraMigi
+		expect(hashira.CFrame.Position.Y - hashira.Size.Y / 2).toBeNear(0, 1e-4)
+		expect(hashira.CFrame.Position.Y + hashira.Size.Y / 2).toBeNear(14.5 + 8 + 1.5, 1e-4)
+		-- 今の 2 枚目が操作の高札に重なっていたら、間を読まずに止まる
+		for _, child in second:GetChildren() do
+			child.CFrame = child.CFrame + Vector3.new(-40, 0, 0)
+		end
+		local out3 = LobbyKosatsu2.run(makeEnv(place), "place", false, IDS, { sukima = -1, muki = 0, takasa = 0 })
+		expect(string.find(out3, "STOP: Kosatsu2 now overlaps Kosatsu", 1, true) ~= nil).toBe(true)
+		expect(place.lobby.Kosatsu2).toBe(second)
+	end
+)
+
 test("MODE remove は ServerStorage へ移すだけにする。無ければ何もしない", function()
 	local place = makePlace()
 	local nashi = LobbyKosatsu2.run(makeEnv(place), "remove", false, IDS, KIHON)

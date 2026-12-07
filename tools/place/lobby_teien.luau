@@ -9,19 +9,21 @@
 --   直下の BasePart を全部エリアとして読むので、目印のほかは入れない
 -- - スクリプト・火と煙の粒・画像とメッシュの ID は作らない。明かり（PointLight）は灯籠の 6 つ
 --
--- 並び（見取り図）
+-- 並び（見取り図。#422 で出陣の庭を正面へ、高札をその奥へ移した）
 -- - 後ろ（+Z）: 母屋（壁 z 19〜44、x ±60）と縁側（z 9〜19）。当たりのある壁は出る場所の 19 後ろ（カメラの寄りを起こさない）
--- - 正面: 操作の高札（#277）と、その右どなりの 2 枚目（#335）。板の手前 22 は読む場所で、砂利と飛び石（当たりなし）だけ
--- - 左手: 出陣の庭（募集エリア (−30, −4)・(−50, −4)・(−40, −24)。幟 1 本ずつ、後ろに陣幕）
--- - 右手: 池（x 106〜146、z −16〜8）と朱の太鼓橋。2 枚目の右の端（x 約 93）より右。出る場所から板の端の外に見える
--- - 奥: 枯山水（x −20〜62、z −41〜−23）、表門（z −51。閉じた二階門）、築地塀（x −86〜162、z −52〜50）、塀の外に木と山の影
+-- - 正面: 出陣の庭（募集エリア。BOSHU_AREA の 3 つを横一列。真ん中が真正面）。濡れ縁の先に石畳、庭ごとに入口（手前の縁の切れ目・
+--   敷石・金の矢印・石柱と幟 2 本）。左右と奥の角は陣幕で囲み、手前と奥の真ん中は空ける
+-- - その奥: 操作の高札（#277）と 2 枚目（#335）。場所は lobby_kosatsu_oku.luau が決め、この道具はプレースの板を読むだけ。
+--   板の手前 22 は読む場所で、当たりのある物を置かない（庭の奥の縁と板の間は、近くで読む砂利の広場）
+-- - 左手: 枯山水（x −72〜−46、z −28〜0）。右手: 池（x 106〜146、z −16〜8）と朱の太鼓橋
+-- - 奥: 表門（z −57。閉じた二階門）、築地塀（x −86〜162、z −58〜50）、塀の外に木と山の影
 --
 -- 触ってよい既存の物は床（Workspace.Lobby.Floor）だけ。消さずに ServerStorage の控えへ移す。SpawnLocation・Kosatsu・Kosatsu2 には
--- 触れない（場所を読むだけ）
+-- 触れない（場所を読むだけ）。高札を動かすのは lobby_kosatsu_oku.luau で、この道具より先に流す
 --
 -- 使い方
--- - MODE "check": 何も変えない。親なしで全部組んで、部品の数・明かりの数・包む箱・区画との間・読む場所と通り道の検査の結果と、
---   物ごとの中心・大きさ・部品の数を返す
+-- - MODE "check": 何も変えない。親なしで全部組んで、部品の数・明かりの数・包む箱・区画との間・読む場所と通り道・出陣の庭と
+--   高札の重なり・高札の見通しの検査の結果と、物ごとの中心・大きさ・部品の数を返す
 -- - MODE "place": 検査が通ったときだけ置く。前に置いた庭（Teien・Boshu）と床（Floor）は ServerStorage.LobbyTeienHokan.<時刻> へ
 --   移す（消さない）。Teien の Attribute の Jotai が "sumi" になれば済み
 -- - MODE "remove": 庭を ServerStorage.LobbyTeienHokan.<時刻> へ移し、控えの床（Floor）をロビーへ戻す
@@ -47,7 +49,7 @@ local Enum = if roblox then roblox.Enum else Enum
 local LobbyTeien = {}
 
 LobbyTeien.PLACE_ID = 115094692564083
-LobbyTeien.VERSION = "2026-12-05.2"
+LobbyTeien.VERSION = "2026-12-08.1"
 LobbyTeien.NAME = "Teien"
 LobbyTeien.BOSHU = "Boshu"
 LobbyTeien.HOKAN = "LobbyTeienHokan"
@@ -63,13 +65,27 @@ LobbyTeien.MICHI_HABA = 8
 LobbyTeien.SPAWN_MAWARI = 12
 -- これより低い当たりは床として数える（地面からの高さ）
 LobbyTeien.YUKA_TAKASA = 0.3
--- 募集エリア（出陣の庭）。出る場所からの x・z と一辺
+-- 募集エリア（出陣の庭）。出る場所からの x・z と一辺。#422 で出る場所の正面に横一列（真ん中が真正面）。場所を直すのはここ。
+-- z は中心（手前の縁が 13、奥の縁が 27。出た体から真ん中の柱まで 20 = Config の Boshu 節の ChikaKyori + ChikaHaba で、
+-- 柱が薄くならない）。x の間は 22（となりとの空き 8。柱の間に操作の高札が収まる広さ。カメラから手前の外の角まで
+-- 49 度で、16:9 の画面の端 51 度の内。iPad の 45 度では手前の外の角だけ切れる）。
+-- 変えたら lobby_kosatsu_oku.luau の NIWA も同じ値にする（検査が照らす）
 LobbyTeien.BOSHU_HEN = 14
 LobbyTeien.BOSHU_AREA = {
-	{ id = "Niwa1", x = -30, z = -4 },
-	{ id = "Niwa2", x = -50, z = -4 },
-	{ id = "Niwa3", x = -40, z = -24 },
+	{ id = "Niwa1", x = -22, z = -20 },
+	{ id = "Niwa2", x = 0, z = -20 },
+	{ id = "Niwa3", x = 22, z = -20 },
 }
+-- 出陣の庭の入口（手前の縁の切れ目）の幅、幟の高さ、陣幕の上の端の高さ、石畳の手前の端（濡れ縁の先）の z
+LobbyTeien.IRIGUCHI = 6
+LobbyTeien.NOBORI = 6.4
+LobbyTeien.MAKU = 4.8
+LobbyTeien.ISHIDATAMI = -9.5
+-- 高札の見通しを確かめるカメラ（lobby_kosatsu_oku.luau と同じ。体の後ろ ushiro・地面から takasa。庭の手前は縁から TEMAE 手前）
+LobbyTeien.CAMERA = { ushiro = 12.1, takasa = 8.7 }
+LobbyTeien.TEMAE = 1
+-- 高札の Model の名前（プレースから読む）
+LobbyTeien.KOSATSU = { "Kosatsu", "Kosatsu2" }
 -- 区画の目印の名前（src/shared/Mejirushi.luau と同じ。検査が照らす）と、伊賀1 の地形の範囲（iga1_keshiki.luau の CHIKEI）
 LobbyTeien.STAGES = "Stages"
 LobbyTeien.MEJIRUSHI = "Mejirushi"
@@ -77,7 +93,9 @@ LobbyTeien.BOUNDS = "Bounds"
 LobbyTeien.IGA1_CHIKEI = { x0 = 1976, x1 = 4024, z0 = -1472, z1 = 1216 }
 -- 池の穴と塀（出る場所からの x・z）
 LobbyTeien.IKE = { x0 = 106, x1 = 146, z0 = -16, z1 = 8 }
-LobbyTeien.HEI = { x0 = -86, x1 = 162, z0 = -52, z1 = 50 }
+LobbyTeien.HEI = { x0 = -86, x1 = 162, z0 = -58, z1 = 50 }
+-- 表門を元の場所（中心 z −51）から奥へ下げる量（#422。高札を庭の奥へ置くので、腰の屋根の先 z −39 を板より奥へ）
+LobbyTeien.MON_OKU = 6
 -- 池の底と、塀の外の地面が、庭の地面より下がる量。今のロビーの地面は y 1 で、Baseplate の上の面が y 0 にあっても
 -- 両方がその上に出る（同じ面で重ねない）
 LobbyTeien.IKE_FUKASA = 0.75
@@ -307,14 +325,21 @@ local function jimen()
 	hako(m, "Soto", 38, -LobbyTeien.SOTO_SAGARI - 1, 0, 900, 1, 900, IRO.Soto, M.Grass, true).CastShadow = false
 end
 
--- 砂利と土（当たりなしの薄い板）。高札の前の読む場所と、出陣の庭
+-- 砂利・土・石畳（当たりなしの薄い板。上の面の高さを変えて重ねる）。前庭（高札の奥まで）、出陣の庭、濡れ縁の先の石畳
 local function jari()
 	local m = mono("Jari")
-	hako(m, "Mae", 39, 0, -3, 118, 0.06, 24, IRO.Jari, M.Pebble).CastShadow = false
-	hako(m, "Jin", -41.5, 0, -14.5, 43, 0.05, 39, IRO.Tsuchi, M.Ground).CastShadow = false
+	local a = LobbyTeien.BOSHU_AREA
+	local soto = LobbyTeien.BOSHU_HEN / 2 + 2.2
+	local x0, x1 = a[1].x - soto, a[#a].x + soto
+	local z0, z1 = a[1].z - soto - 0.2, a[1].z + LobbyTeien.BOSHU_HEN / 2 + 0.6
+	hako(m, "Mae", 26.5, 0, -17.5, 143, 0.06, 53, IRO.Jari, M.Pebble).CastShadow = false
+	hako(m, "Jin", (x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, 0.09, z1 - z0, IRO.Tsuchi, M.Ground).CastShadow = false
+	local saki = LobbyTeien.ISHIDATAMI
+	hako(m, "Ishidatami", (x0 + x1) / 2, 0, (z1 + saki) / 2, x1 - x0, 0.11, saki - z1, IRO.Ishi, M.Cobblestone).CastShadow =
+		false
 end
 
--- 出る場所の周りの濡れ縁（当たりなしの板）と、高札・池・出陣の庭への飛び石
+-- 出る場所の周りの濡れ縁（当たりなしの板）と、池への飛び石
 local function nureEn()
 	local m = mono("NureEn")
 	hako(m, "Ita", 0, 0, 0, 24, 0.12, 18, IRO.Ita, M.WoodPlanks).CastShadow = false
@@ -335,7 +360,7 @@ end
 local function tobiishi()
 	local m = mono("Tobiishi")
 	local rand = randOf(337)
-	local list = { { 0.5, -11.8 }, { 1.6, -14 }, { -15.5, -2.4 }, { -19.6, -3 }, { -24, -13.6 }, { -28.6, -15.2 } }
+	local list = {}
 	for i = 0, 15 do
 		table.insert(list, { 16 + i * 5.4, -3 + (if i % 2 == 0 then 0.9 else -0.9) })
 	end
@@ -389,10 +414,13 @@ local function omoya()
 	hako(m, "Keta", 0, 11.6, 9.9, 124, 0.6, 0.9, IRO.Kuro, M.Wood)
 end
 
--- 表門（閉じた二階門）。棟の上が、出る場所から高札の屋根の上に見える高さ
+-- 表門（閉じた二階門）。棟の上が、出る場所から高札の屋根の上に見える高さ。奥へ MON_OKU 下げて置く
 local function omotemon()
 	local m = mono("Omotemon")
 	local zc = -51
+	-- 下の z は元の場所のまま。基準ごと奥へ下げる
+	local moto = kijun
+	kijun = kijun * CFrame.new(0, 0, -LobbyTeien.MON_OKU)
 	for _, x in { -17, -8, 8, 17 } do
 		for _, z in { -45.9, -56.1 } do
 			hako(m, "Hashira", x, 0, z, 2.2, 17, 2.2, IRO.Kuro, M.Wood, true)
@@ -423,6 +451,7 @@ local function omotemon()
 	yaneZ(m, "YaneMae", 0, 44, -39, 25, -51.4, 37.4, 1.2)
 	yaneZ(m, "YaneUshiro", 0, 44, -63, 25, -50.6, 37.4, 1.2)
 	hako(m, "Mune", 0, 37.6, zc, 46, 1.8, 2.6, IRO.Kawara, M.Slate)
+	kijun = moto
 end
 
 -- 築地塀（石の土台・壁・瓦の笠木）。(x0, z0) から (x1, z1) へ、軸に沿った 1 本
@@ -449,20 +478,20 @@ local function hei(name: string, x0: number, z0: number, x1: number, z1: number)
 	dan("Mune", 9.3, 0.7, 1.4, IRO.Kawara, M.Slate, false)
 end
 
--- 枯山水（白砂・筋・石 3 組と波紋）。高札の奥
+-- 枯山水（白砂・筋・石 3 組と波紋）。左手（前の出陣の庭の所）
 local function karesansui()
 	local m = mono("Karesansui")
-	local cx, cz, w, d = 21, -32, 82, 18
+	local cx, cz, w, d = -59, -14, 26, 28
 	hako(m, "Suna", cx, 0, cz, w, 0.1, d, IRO.Suna, M.Sand).CastShadow = false
 	for _, s in { -1, 1 } do
 		hako(m, "Fuchi", cx, 0, cz + s * (d / 2 + 0.25), w + 1, 0.25, 0.5, IRO.IshiKoi, M.Slate)
 		hako(m, "Fuchi", cx + s * (w / 2 + 0.25), 0, cz, 0.5, 0.25, d, IRO.IshiKoi, M.Slate)
 	end
-	for i = 0, 7 do
-		hako(m, "Suji", cx, 0.1, cz - 7 + i * 2, w - 1, 0.04, 0.35, IRO.SunaKage, M.Sand).CastShadow = false
+	for i = 0, 12 do
+		hako(m, "Suji", cx, 0.1, cz - 12 + i * 2, w - 1, 0.04, 0.35, IRO.SunaKage, M.Sand).CastShadow = false
 	end
 	local rand = randOf(7)
-	for _, p in { { -4, -33 }, { 22, -30 }, { 48, -34.5 } } do
+	for _, p in { { -59, -22 }, { -63.5, -13 }, { -55, -5 } } do
 		for i, wa in { { 9, IRO.SunaKage }, { 7.2, IRO.Suna }, { 5.4, IRO.SunaKage } } do
 			tate(m, "Hamon", p[1], 0.12 + i * 0.03, p[2], wa[1] :: number, 0.03, wa[2] :: { number }, M.Sand).CastShadow =
 				false
@@ -596,46 +625,74 @@ local function shishiodoshi(x: number, z: number)
 	hako(m, "Ishi", x - 1.8, 0, z - 2.2, 1.4, 0.7, 1.6, IRO.IshiKoi, M.Slate)
 end
 
--- 出陣の庭の 1 エリア（縁の石と幟 1 本）。目印は別に Workspace.Lobby.Boshu へ置く
+-- 出陣の庭の 1 エリア。縁の石は手前の真ん中を IRIGUCHI だけ空けて入口にし、敷石と金の矢印（山形 2 つ。先は庭の中）を敷く。
+-- 入口の両わきに石柱と幟（布の面は出る場所へ。高札の板を隠さない高さ）。目印は別に Workspace.Lobby.Boshu へ置く
 local function jin(index: number, x: number, z: number, iro: { number })
 	local m = mono(`Jin{index}`)
 	local han = LobbyTeien.BOSHU_HEN / 2
-	for _, s in { -1, 1 } do
-		hako(m, "Fuchi", x, 0, z + s * (han + 0.3), han * 2 + 1.2, 0.26, 0.6, IRO.IshiKoi, M.Slate).CastShadow = false
-		hako(m, "Fuchi", x + s * (han + 0.3), 0, z, 0.6, 0.26, han * 2, IRO.IshiKoi, M.Slate).CastShadow = false
+	local guchi = LobbyTeien.IRIGUCHI / 2
+	local mae = z + han + 0.3
+	local function fuchi(cx: number, cz: number, sx: number, sz: number)
+		hako(m, "Fuchi", cx, 0, cz, sx, 0.26, sz, IRO.IshiKoi, M.Slate).CastShadow = false
 	end
-	-- 幟は奥の左の角の外。布の面は出る場所（+X の側）へ向ける
-	local nx, nz = x - han - 1.4, z - han - 1.4
-	hako(m, "Dai", nx, 0, nz, 1.4, 0.6, 1.4, IRO.Ishi, M.Slate)
-	tate(m, "Sao", nx, 0.6, nz, 0.4, 15, IRO.Kuro, M.Wood)
-	hako(m, "Yokogi", nx, 14.8, nz + 1.5, 0.25, 0.25, 3.6, IRO.Kuro, M.Wood)
-	hako(m, "Nuno", nx, 4.6, nz + 1.7, 0.12, 10.2, 3, iro, M.Fabric)
-	hako(m, "Obi", nx, 12.6, nz + 1.7, 0.16, 1.2, 3.04, IRO.Shiro, M.Fabric)
+	fuchi(x, z - han - 0.3, han * 2 + 1.2, 0.6)
+	local nobori = LobbyTeien.NOBORI
+	for _, s in { -1, 1 } do
+		fuchi(x + s * (han + 0.3), z, 0.6, han * 2)
+		local w = han + 0.6 - guchi
+		fuchi(x + s * (guchi + w / 2), mae, w, 0.6)
+		local px = x + s * (guchi + 0.6)
+		hako(m, "Ishibashira", px, 0, mae, 1.2, 1.4, 1.2, IRO.Ishi, M.Slate)
+		tate(m, "Sao", px, 1.4, mae, 0.3, nobori - 1.4, IRO.Kuro, M.Wood)
+		hako(m, "Yokogi", px + s * 1.1, nobori - 0.4, mae, 2.6, 0.2, 0.2, IRO.Kuro, M.Wood)
+		hako(m, "Nuno", px + s * 1.3, nobori - 4.6, mae, 2.1, 4.2, 0.1, iro, M.Fabric)
+		hako(m, "Obi", px + s * 1.3, nobori - 1.5, mae, 2.14, 0.7, 0.14, IRO.Shiro, M.Fabric)
+	end
+	local saki = LobbyTeien.ISHIDATAMI
+	local oku = mae - 0.3
+	hako(m, "Shikiishi", x, 0, (oku + saki) / 2, guchi * 2, 0.14, saki - oku, IRO.IshiKoi, M.Slate).CastShadow = false
+	for k = 0, 1 do
+		local tz = oku + 0.5 + k * 1.1
+		for _, s in { -1, 1 } do
+			local kaku = math.rad(40)
+			local cf = CFrame.new(x + s * math.cos(kaku) * 0.9, 0.16, tz + math.sin(kaku) * 0.9)
+				* CFrame.Angles(0, -s * kaku, 0)
+			buhin(m, "Yajirushi", Vector3.new(1.9, 0.05, 0.4), cf, IRO.Kin, M.Neon).CastShadow = false
+		end
+	end
 end
 
--- 出陣の庭の後ろの陣幕（西と北の L 字）と陣太鼓
+-- 出陣の庭の左右と奥の角を囲む陣幕（手前と奥の真ん中は空ける）と陣太鼓。幕の上の端（MAKU）は高札の板を隠さない高さ
 local function jinmaku()
 	local m = mono("Jinmaku")
-	for i = 0, 4 do
-		tate(m, "Sao", -64, 0, -36 + i * 10.5, 0.4, 8, IRO.Kuro, M.Wood)
-	end
-	for i = 1, 4 do
-		tate(m, "Sao", -64 + i * 9.5, 0, -36, 0.4, 8, IRO.Kuro, M.Wood)
-	end
-	hako(m, "MakuNishi", -64, 1.2, -15, 0.15, 6, 42, IRO.Shiro, M.Fabric)
-	hako(m, "ObiNishi", -64, 6.2, -15, 0.19, 1, 42, IRO.Kon, M.Fabric)
-	hako(m, "MakuKita", -45, 1.2, -36, 38, 6, 0.15, IRO.Shiro, M.Fabric)
-	hako(m, "ObiKita", -45, 6.2, -36, 38, 1, 0.19, IRO.Kon, M.Fabric)
-	local t = mono("Jindaiko")
+	local a = LobbyTeien.BOSHU_AREA
+	local han = LobbyTeien.BOSHU_HEN / 2
+	local ue = LobbyTeien.MAKU
+	local z0, z1 = a[1].z - han - 2.4, a[1].z + han + 0.6
+	local cz, nagasa = (z0 + z1) / 2, z1 - z0
 	for _, s in { -1, 1 } do
-		hako(t, "Ashi", -59.5, 0, -32 + s * 1.2, 3, 2.2, 0.4, IRO.Ki, M.Wood)
+		local x = (if s < 0 then a[1].x else a[#a].x) + s * (han + 2.2)
+		for i = 0, 4 do
+			tate(m, "Sao", x, 0, z0 + nagasa * i / 4, 0.35, ue + 0.4, IRO.Kuro, M.Wood)
+		end
+		hako(m, "Maku", x, 0.8, cz, 0.15, ue - 1.4, nagasa, IRO.Shiro, M.Fabric)
+		hako(m, "Obi", x, ue - 0.6, cz, 0.19, 0.6, nagasa, IRO.Kon, M.Fabric)
+		-- 奥の角の折り返し
+		tate(m, "Sao", x - s * 8.4, 0, z0, 0.35, ue + 0.4, IRO.Kuro, M.Wood)
+		hako(m, "Maku", x - s * 4.2, 0.8, z0, 8.4, ue - 1.4, 0.15, IRO.Shiro, M.Fabric)
+		hako(m, "Obi", x - s * 4.2, ue - 0.6, z0, 8.4, 0.6, 0.19, IRO.Kon, M.Fabric)
 	end
-	buhin(t, "Do", Vector3.new(3.2, 4, 4), CFrame.new(-59.5, 4, -32), IRO.Ki, M.Wood, false, Enum.PartType.Cylinder)
+	local t = mono("Jindaiko")
+	local tx, tz = a[1].x - han - 6.5, z1 - 7
+	for _, s in { -1, 1 } do
+		hako(t, "Ashi", tx, 0, tz + s * 1.2, 3, 2.2, 0.4, IRO.Ki, M.Wood)
+	end
+	buhin(t, "Do", Vector3.new(3.2, 4, 4), CFrame.new(tx, 4, tz), IRO.Ki, M.Wood, false, Enum.PartType.Cylinder)
 	buhin(
 		t,
 		"Kawa",
 		Vector3.new(3.3, 3.6, 3.6),
-		CFrame.new(-59.5, 4, -32),
+		CFrame.new(tx, 4, tz),
 		IRO.Shiro,
 		M.Fabric,
 		false,
@@ -770,21 +827,22 @@ function LobbyTeien.kumu(genten: any): Kumi
 	yukimi("Yukimi2", 150.5, -9)
 	toro("Toro1", -21, 7.6)
 	toro("Toro2", -61, 3)
-	toro("Toro3", -23, -44.2)
-	toro("Toro4", 23, -44.2)
+	-- 石畳の両の端の手前（庭の手前から高札を見る線の外）
+	toro("Toro3", -36.5, -7)
+	toro("Toro4", 36.5, -7)
 	shishiodoshi(154, 14)
 	for i, iro in { IRO.Kon, IRO.ShuKoi, { 70, 96, 60 } } do
 		local a = LobbyTeien.BOSHU_AREA[i]
 		jin(i, a.x, a.z, iro)
 	end
 	jinmaku()
-	-- 塀の内の松と紅葉。表門の両わきの松は、高札の屋根の上に見える高さ
+	-- 塀の内の松と紅葉。表門の両わきの松は塀の外（低い枝が高札の屋根に掛からない所）
 	for i, p in
 		{
-			{ -44, -45.5, 46 },
-			{ 44, -45.5, 46 },
+			{ -40, -64, 40 },
+			{ 40, -64, 40 },
 			{ -78, -42, 32 },
-			{ 68, -46, 34 },
+			{ 112, -47, 34 },
 			{ -78, 30, 30 },
 			{ -76, -20, 26 },
 			{ 154, -44, 34 },
@@ -804,8 +862,8 @@ function LobbyTeien.kumu(genten: any): Kumi
 			{ -73, 12, 22 },
 			{ -74, 43, 20 },
 			{ -56, -45, 20 },
-			{ 70, -29, 28 },
-			{ 82, -39, 30 },
+			{ 84, -13, 28 },
+			{ 90, -40, 30 },
 			{ 92, -26, 26 },
 			{ 100, -41, 24 },
 			{ 116, -36, 26 },
@@ -826,7 +884,7 @@ function LobbyTeien.kumu(genten: any): Kumi
 	-- 塀の外の木（北・西・東・母屋の後ろ）
 	local soto = {}
 	for i = 0, 11 do
-		table.insert(soto, { -92 + i * 23.5, -66 - (i % 3) * 4 })
+		table.insert(soto, { -92 + i * 23.5, -66 - LobbyTeien.MON_OKU - (i % 3) * 4 })
 	end
 	for i = 0, 3 do
 		table.insert(soto, { -100 - (i % 2) * 5, -36 + i * 27 })
@@ -861,7 +919,7 @@ function LobbyTeien.kumu(genten: any): Kumi
 	do
 		karikomi(i, p[1], p[2])
 	end
-	for i, p in { { 112, -32 }, { 138, -28 }, { 84, -24 }, { -72, -26 }, { 92, 14 } } do
+	for i, p in { { 112, -32 }, { 138, -28 }, { 84, -24 }, { -78, -12 }, { 92, 14 } } do
 		niwaishi(i, p[1], p[2])
 	end
 	tooyama()
@@ -974,6 +1032,96 @@ function LobbyTeien.fusagu(parts: { any }, jimenY: number, zones: { Zone }, mich
 	return out
 end
 
+-- 部品 niwa（出陣の庭・高札）の箱が、部品 hoka の箱と重ならないか。高さは 0.3 まで近ければ重なりに数える（同じ面の薄い板も
+-- 拾う）。重なった物の「Model.部品 x Model.部品」を、Model の組ごとに 1 つ返す
+function LobbyTeien.kasanari(niwa: { any }, hoka: { any }): { string }
+	local out: { string } = {}
+	local mita: { [string]: boolean } = {}
+	local bako: { { number } } = {}
+	for i, b in hoka do
+		local q = b.CFrame.Position
+		local hx, hy, hz = LobbyTeien.hanOf(b)
+		bako[i] = { q.X, q.Y, q.Z, hx, hy, hz }
+	end
+	for _, a in niwa do
+		local p = a.CFrame.Position
+		local ax, ay, az = LobbyTeien.hanOf(a)
+		for i, b in hoka do
+			local h = bako[i]
+			if
+				math.abs(p.X - h[1]) < ax + h[4] - 0.01
+				and math.abs(p.Z - h[3]) < az + h[6] - 0.01
+				and math.abs(p.Y - h[2]) < ay + h[5] + 0.3
+			then
+				-- 親なしは、組んだだけの目印
+				local ao = if a.Parent then a.Parent.Name else LobbyTeien.BOSHU
+				local bo = if b.Parent then b.Parent.Name else LobbyTeien.BOSHU
+				if not mita[`{ao} x {bo}`] then
+					mita[`{ao} x {bo}`] = true
+					table.insert(out, `{ao}.{a.Name} x {bo}.{b.Name}`)
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- 高札を見る位置（ワールド。名前と場所）: 出た直後のカメラと、庭ごとの手前に立った時のカメラ
+function LobbyTeien.miruOf(spawn: any, boshu: { any }): { { any } }
+	local sp = spawn.CFrame.Position
+	local c = LobbyTeien.CAMERA
+	local y = sp.Y - spawn.Size.Y / 2 + c.takasa
+	local out: { { any } } = { { "spawn", Vector3.new(sp.X, y, sp.Z + c.ushiro) } }
+	for _, part in boshu do
+		local p = part.CFrame.Position
+		table.insert(out, { part.Name, Vector3.new(p.X, y, p.Z + part.Size.Z / 2 + LobbyTeien.TEMAE + c.ushiro) })
+	end
+	return out
+end
+
+-- 見る位置 me から板 ita の絵の面（+Z の面。よこ 2 スタッドごと・たて 5 段の点）を見る線を遮る部品の名前（無ければ nil）
+function LobbyTeien.saegiru(parts: { any }, jimenY: number, me: any, ita: any): string?
+	local s = ita.Size
+	local men = ita.CFrame * CFrame.new(0, 0, s.Z / 2 + 0.05)
+	local bako: { { any } } = {}
+	for _, part in parts do
+		local q = part.CFrame.Position
+		local hx, hy, hz = LobbyTeien.hanOf(part)
+		if q.Y + hy > jimenY + 0.5 and q.Z + hz > men.Position.Z - 3 and q.Z - hz < me.Z then
+			table.insert(bako, { q.X, q.Y, q.Z, hx, hy, hz, part })
+		end
+	end
+	-- 線分 o + d * t（t 0〜1）が、中心 c・半分 h の区間に入る t の範囲を狭める。外れたら nil
+	local function semai(o: number, d: number, c: number, h: number, t0: number, t1: number): (number?, number)
+		if math.abs(d) < 1e-9 then
+			return if math.abs(o - c) > h then nil else t0, t1
+		end
+		local a, b = (c - h - o) / d, (c + h - o) / d
+		t0, t1 = math.max(t0, math.min(a, b)), math.min(t1, math.max(a, b))
+		return if t0 > t1 then nil else t0, t1
+	end
+	local yoko = math.max(2, math.floor(s.X / 2))
+	for i = 0, yoko do
+		for j = 0, 4 do
+			local q = (men * CFrame.new(s.X * (i / yoko - 0.5), s.Y * (j / 4 - 0.5), 0)).Position
+			local dx, dy, dz = q.X - me.X, q.Y - me.Y, q.Z - me.Z
+			for _, h in bako do
+				local t0: number?, t1 = semai(me.X, dx, h[1], h[4], 0, 1)
+				if t0 then
+					t0, t1 = semai(me.Y, dy, h[2], h[5], t0, t1)
+				end
+				if t0 then
+					t0 = semai(me.Z, dz, h[3], h[6], t0, t1)
+				end
+				if t0 then
+					return `{h[7].Parent.Name}.{h[7].Name}`
+				end
+			end
+		end
+	end
+	return nil
+end
+
 -- ロビーの部品を包む箱（x・z）。区画の道具（iga3_kukaku.luau の tonariOf）と同じ「いちばん長い辺の半分」と、回した箱の広い方で取る
 function LobbyTeien.hakoOf(parts: { any }): { x0: number, x1: number, z0: number, z1: number }
 	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
@@ -1049,6 +1197,40 @@ function LobbyTeien.kensa(env: Env, lobby: any, spawn: any, kumi: Kumi, nokoru: 
 	local zones, michi = LobbyTeien.zonesOf(lobby, spawn, kumi.boshu)
 	for _, line in LobbyTeien.fusagu(parts, jimenY, zones, michi) do
 		table.insert(mondai, `atari in {line}`)
+	end
+	-- 出陣の庭・高札は、庭園のほかの物（地面と砂利のほか）と重ならない。板は、出た直後と庭の手前から遮られずに見える
+	local niwa, hoka, ita = table.clone(kumi.boshu), {}, {}
+	for i = 1, teienKazu do
+		local oya = parts[i].Parent.Name
+		if string.sub(oya, 1, 3) == "Jin" then
+			table.insert(niwa, parts[i])
+		elseif oya ~= "Jimen" and oya ~= "Jari" then
+			table.insert(hoka, parts[i])
+		end
+	end
+	local fuda: { any } = {}
+	for _, name in LobbyTeien.KOSATSU do
+		local model = lobby:FindFirstChild(name)
+		for _, part in if model then partsOf(model) else {} do
+			table.insert(fuda, part)
+			if part.Name == "Ita" then
+				table.insert(ita, part)
+			end
+		end
+	end
+	for _, g in { { niwa, hoka }, { fuda, hoka }, { fuda, niwa } } do
+		for _, line in LobbyTeien.kasanari(g[1], g[2]) do
+			table.insert(mondai, `overlap {line}`)
+		end
+	end
+	local teien = table.move(parts, 1, teienKazu, 1, {})
+	for _, miru in LobbyTeien.miruOf(spawn, kumi.boshu) do
+		for _, part in ita do
+			local jama = LobbyTeien.saegiru(teien, jimenY, miru[2], part)
+			if jama then
+				table.insert(mondai, `{part.Parent.Name} is hidden by {jama} from {miru[1]}`)
+			end
+		end
 	end
 	-- 池（水と縁の石）は読む場所の外
 	for i = 1, teienKazu do
@@ -1193,11 +1375,14 @@ function LobbyTeien.run(env: Env, mode: string, tameshi: boolean): string
 		return stop("Workspace.Lobby.SpawnLocation not found")
 	end
 	if spawn.CFrame.LookVector.Z > -0.99 then
-		return stop("SpawnLocation does not face -Z (the layout assumes front = -Z)")
+		return stop("SpawnLocation does not face -Z. run lobby_deru_muki.luau MODE modosu first")
 	end
 	local kosatsu = lobby:FindFirstChild("Kosatsu")
 	if kosatsu == nil or kosatsu:FindFirstChild("Ita") == nil then
 		return stop("Workspace.Lobby.Kosatsu.Ita not found (the board of #277)")
+	end
+	if kosatsu:GetAttribute("OkuHan") == nil then
+		return stop("Kosatsu is not moved behind the areas. run lobby_kosatsu_oku.luau MODE place first")
 	end
 	local sp = spawn.CFrame.Position
 	local jimenY = sp.Y - spawn.Size.Y / 2
@@ -1219,7 +1404,6 @@ function LobbyTeien.run(env: Env, mode: string, tameshi: boolean): string
 		string.format("lobby box x %.0f..%.0f z %.0f..%.0f", k.hako.x0, k.hako.x1, k.hako.z0, k.hako.z1)
 	)
 	table.insert(lines, `nearest stage {tostring(k.tonari)} {math.floor(k.aida)} (min {LobbyTeien.HANARE_MIN})`)
-	-- 池が出る場所から 2 枚目の板の端の外に見えるか（正面 −Z から右への角度）
 	-- Baseplate が外の地面・池の底より上にあると、隠れるか同じ面でちらつく（置くのは止めない）
 	local baseplate: any = env.workspace:FindFirstChild("Baseplate")
 	if baseplate and baseplate:IsA("BasePart") then
@@ -1240,28 +1424,6 @@ function LobbyTeien.run(env: Env, mode: string, tameshi: boolean): string
 	else
 		table.insert(lines, "no Workspace.Baseplate")
 	end
-	local kosatsu2 = lobby:FindFirstChild("Kosatsu2")
-	local ita2: any = if kosatsu2 then kosatsu2:FindFirstChild("Ita") else nil
-	if ita2 then
-		-- 笠木は板より左右に 3 ずつ長い
-		local hashi = (ita2.CFrame * CFrame.new(ita2.Size.X / 2 + 3, 0, 0)).Position
-		local a = LobbyTeien.IKE
-		local function kaku(x: number, z: number): number
-			return math.deg(math.atan2(x - sp.X, sp.Z - z))
-		end
-		local k0, k1 = kaku(sp.X + a.x0, sp.Z + a.z0), kaku(sp.X + a.x0, sp.Z + a.z1)
-		table.insert(
-			lines,
-			string.format(
-				"from spawn (front = 0, right = +): Kosatsu2 right end %.0f deg, pond %.0f..%.0f deg",
-				kaku(hashi.X, hashi.Z),
-				math.min(k0, k1),
-				math.max(k0, k1)
-			)
-		)
-	else
-		table.insert(lines, "Kosatsu2 not found (no reading zone for it)")
-	end
 	local mae: { any } = {}
 	for _, name in { "Floor", LobbyTeien.NAME, LobbyTeien.BOSHU } do
 		local found = lobby:FindFirstChild(name)
@@ -1279,7 +1441,7 @@ function LobbyTeien.run(env: Env, mode: string, tameshi: boolean): string
 		end
 		return stop(`{#k.mondai} problem(s). nothing changed`)
 	end
-	table.insert(lines, "kensa ok (zones, paths, pond, parts, lights, stage distance)")
+	table.insert(lines, "kensa ok (zones, paths, overlap, board sight, pond, parts, lights, stage distance)")
 
 	if mode == "check" then
 		ichiran(lines, kumi)

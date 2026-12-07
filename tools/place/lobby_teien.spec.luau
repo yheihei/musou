@@ -1,9 +1,12 @@
 --!strict
--- ロビーを屋敷の庭園にする道具（lobby_teien.luau）の検査（#337）。部品の数・明かり・読む場所と通り道・区画との間・控えの扱いを確かめる。
+-- ロビーを屋敷の庭園にする道具（lobby_teien.luau）の検査（#337）。部品の数・明かり・読む場所と通り道・区画との間・控えの扱いと、
+-- 出陣の庭を出る位置の正面に置く並び（#422。庭・入口・高札との重なりと見通し）を確かめる。
 -- Studio での見え方（出る位置からの画、低画質での欠け、歩いた手触り）の確かめの代わりにはしない
+local Config = require("../../src/shared/Config")
 local Haichi = require("../../src/shared/Haichi")
 local Mejirushi = require("../../src/shared/Mejirushi")
 local LobbyKosatsu2 = require("./lobby_kosatsu2")
+local LobbyKosatsuOku = require("./lobby_kosatsu_oku")
 local LobbyTeien = require("./lobby_teien")
 local roblox = require("@lune/roblox")
 local testkit = require("@testkit")
@@ -31,8 +34,9 @@ local function kukakuOku(stages: any, name: string, x: number, z: number, sizeX:
 	kukaku.Parent = stages
 end
 
--- 今のプレースと同じ形（2026-12-05 21:50 に Edit で読んだ値）。ロビーに床・出る位置・高札 2 枚、区画は伊賀1・伊賀2・伊賀3・試験用
-local function makePlace(): any
+-- 今のプレースと同じ形（2026-12-05 21:50 に Edit で読んだ値）。ロビーに床・出る位置・高札 2 枚、区画は伊賀1・伊賀2・伊賀3・試験用。
+-- 高札は lobby_kosatsu_oku.luau で出陣の庭の奥へ動かした後の場所（#422）。mae が true なら動かす前の場所
+local function makePlace(mae: boolean?): any
 	local workspace = Instance.new("Folder")
 	local serverStorage = Instance.new("Folder")
 	local lobby = Instance.new("Folder")
@@ -40,22 +44,32 @@ local function makePlace(): any
 	lobby.Parent = workspace
 	local floor = part("Floor", CFrame.new(0, 0, 0), Vector3.new(200, 2, 200), lobby)
 	local spawn = part(Mejirushi.LOBBY_SPAWN, CFrame.new(0, 1.5, 0), Vector3.new(12, 1, 12), lobby)
-	-- 操作の高札（#277。包む箱 38 × 21.6 × 3、中心 (3, 10.8, -16)）
-	local kosatsu = Instance.new("Model")
-	kosatsu.Name = "Kosatsu"
-	local ita = part("Ita", CFrame.new(3, 10.5, -16), Vector3.new(32, 16, 0.6), kosatsu)
-	part("HashiraHidari", CFrame.new(-13.7, 10, -16), Vector3.new(1.4, 20, 1.4), kosatsu)
-	part("HashiraMigi", CFrame.new(19.7, 10, -16), Vector3.new(1.4, 20, 1.4), kosatsu)
-	part("Kasagi", CFrame.new(3, 20.5, -16), Vector3.new(38, 1, 3), kosatsu)
-	part("Yane", CFrame.new(3, 21.3, -16), Vector3.new(36, 0.6, 2), kosatsu)
-	kosatsu.Parent = lobby
-	-- 2 枚目の高札（#335。道具の置き方 SUKIMA 4・MUKI 0・TAKASA 0）
-	local kosatsu2 = Instance.new("Model")
-	kosatsu2.Name = "Kosatsu2"
-	for _, b in LobbyKosatsu2.haichi(ita.CFrame, ita.Size, { sukima = 4, muki = 0, takasa = 0 }).buhin do
-		part(b.name, b.cframe, b.size, kosatsu2)
+	-- 操作の高札（#277。動かす前は板の中心 (3, 10.5, -16)）と 2 枚目の高札（#335。その右どなり、間 4）
+	local motoCFrame, motoSize = CFrame.new(3, 10.5, -16), Vector3.new(32, 16, 0.6)
+	local hyo = {
+		LobbyKosatsuOku.buhinOf(motoCFrame, 16, 2, 0.6, 0),
+		LobbyKosatsu2.haichi(motoCFrame, motoSize, { sukima = 4, muki = 0, takasa = 0 }).buhin,
+	}
+	if not mae then
+		local ita, h = LobbyKosatsuOku.itaOf(spawn.CFrame.Position, 1, LobbyKosatsuOku.OKU, LobbyKosatsuOku.NIWA, 16)
+		for i, f in LobbyKosatsuOku.FUDA_HYO do
+			hyo[i] = LobbyKosatsuOku.buhinOf(ita[i], h, f.mai, 0.6, 0)
+		end
 	end
-	kosatsu2.Parent = lobby
+	local fuda = {}
+	for i, f in LobbyKosatsuOku.FUDA_HYO do
+		local model = Instance.new("Model")
+		model.Name = f.name
+		for _, b in hyo[i] do
+			part(b.name, b.cframe, b.size, model)
+		end
+		if not mae then
+			model:SetAttribute(LobbyKosatsuOku.HAN, LobbyKosatsuOku.VERSION)
+		end
+		model.Parent = lobby
+		fuda[i] = model
+	end
+	local kosatsu, kosatsu2 = fuda[1], fuda[2]
 	local stages = Instance.new("Folder")
 	stages.Name = Mejirushi.STAGES
 	stages.Parent = workspace
@@ -194,6 +208,7 @@ test(
 				"Jin2",
 				"Jin3",
 				"Jinmaku",
+				"Jindaiko",
 				"Matsu1",
 				"Momiji1",
 				"Tooyama",
@@ -205,11 +220,12 @@ test(
 )
 
 test(
-	"募集エリアの目印は 3 つ。14 × 14 の当たりなしの薄い板で、決めた場所（出る場所から見て左手）",
+	"募集エリアの目印は 3 つ。14 × 14 の当たりなしの薄い板で、出る場所の正面に横一列（真ん中が真正面、約 5 メートル先）",
 	function()
 		local kumi = LobbyTeien.kumu(GENTEN)
 		expect(#kumi.boshu).toBe(3)
-		local basho = { Niwa1 = { -30, -4 }, Niwa2 = { -50, -4 }, Niwa3 = { -40, -24 } }
+		local basho = { Niwa1 = { -22, -20 }, Niwa2 = { 0, -20 }, Niwa3 = { 22, -20 } }
+		local cam = LobbyTeien.CAMERA
 		for _, p in kumi.boshu do
 			local b = basho[p.Name]
 			expect(p.CFrame.Position.X).toBeNear(b[1], 1e-4)
@@ -226,16 +242,95 @@ test(
 			-- 出る場所の中心から、いちばん近い縁まで歩いて 2 秒ほど（いちばん遅い操作キャラクターの速さ 22）
 			local kyori = math.sqrt(b[1] * b[1] + b[2] * b[2]) - 7
 			expect(kyori < 22 * 2.1).toBe(true)
+			-- 出た直後の画面に入る: カメラ（体の 12.1 後ろ）から、手前の外の角まで 51 度以内（16:9 の画面の端）。
+			-- iPad（画面の端 45 度。#368 の計測）では手前の外の角だけ切れ、柱・札（幅 8）・エリアの奥の半分は入る
+			local function kaku(x: number, z: number): number
+				return math.deg(math.atan2(math.abs(x), cam.ushiro - z))
+			end
+			expect(kaku(math.abs(b[1]) + 7, b[2] + 7) <= 51).toBe(true)
+			expect(kaku(math.abs(b[1]) + 4, b[2]) <= 45).toBe(true)
+			expect(kaku(math.abs(b[1]) + 7, b[2]) <= 45).toBe(true)
+			-- 出る場所に立った体から柱（エリアの真ん中）まで、柱が薄くならない距離（Boshu 節の ChikaKyori + ChikaHaba）
+			local hikari = Config.Boshu.Hikari
+			expect(math.sqrt(b[1] * b[1] + b[2] * b[2]) >= hikari.ChikaKyori + hikari.ChikaHaba).toBe(true)
 		end
-		-- 幟は 1 エリアに 1 本
-		local sao = 0
+		-- 真ん中のエリアは真正面で、5 メートル（18 スタッド）先はエリアの中。出る場所（12 × 12）の縁からは 7 離れる
+		expect(basho.Niwa2[1]).toBe(0)
+		expect(-basho.Niwa2[2] - 7 < 18 and 18 < -basho.Niwa2[2] + 7).toBe(true)
+		expect(-basho.Niwa2[2] - 7 - 6 >= 7).toBe(true)
+		-- となりのエリアとの空きは、出たとみなす余白（DeruYohaku）2 つぶんより広く、通り道の幅（庭の間を歩いて高札の前へ出られる）
+		expect(basho.Niwa2[1] - basho.Niwa1[1] - 14 >= Config.Boshu.DeruYohaku * 2 + 2).toBe(true)
+		expect(basho.Niwa2[1] - basho.Niwa1[1] - 14 >= LobbyTeien.MICHI_HABA).toBe(true)
+		-- 仮のエリア（目印が無い時。Config の Kari）と同じ数・同じ一辺
+		expect(#kumi.boshu).toBe(Config.Boshu.Kari.Kazu)
+		expect(LobbyTeien.BOSHU_HEN).toBe(Config.Boshu.Kari.Hen)
+	end
+)
+
+test(
+	"出陣の庭の入口は出る場所の側。縁の切れ目・敷石・金の矢印・石柱と幟 2 本があり、どれも当たりなし",
+	function()
+		local kumi = LobbyTeien.kumu(GENTEN)
+		local jin = 0
 		for _, model in kumi.teien do
-			if string.match(model.Name, "^Jin%d$") then
-				expect(model:FindFirstChild("Nuno") ~= nil).toBe(true)
-				sao += 1
+			local index = tonumber(string.match(model.Name, "^Jin(%d)$"))
+			if index then
+				jin += 1
+				local a = LobbyTeien.BOSHU_AREA[index]
+				local mae = a.z + 7
+				local kazu: { [string]: number } = {}
+				for _, p in model:GetChildren() do
+					kazu[p.Name] = (kazu[p.Name] or 0) + 1
+					expect(p.CanCollide).toBe(false)
+					local q = p.CFrame.Position
+					local hx, hy, hz = LobbyTeien.hanOf(p)
+					if p.Name == "Fuchi" then
+						-- 手前の縁は、真ん中の IRIGUCHI を空ける
+						if q.Z > mae then
+							expect(math.abs(q.X - a.x) - hx >= LobbyTeien.IRIGUCHI / 2 - 1e-4).toBe(true)
+						end
+					elseif p.Name == "Shikiishi" then
+						-- 敷石は入口の幅で、エリアの手前の縁から石畳の先（濡れ縁の先）まで
+						expect(q.X).toBeNear(a.x, 1e-4)
+						expect(hx * 2).toBeNear(LobbyTeien.IRIGUCHI, 1e-4)
+						expect(q.Z - hz).toBeNear(mae, 1e-4)
+						expect(q.Z + hz).toBeNear(LobbyTeien.ISHIDATAMI, 1e-4)
+					elseif p.Name == "Yajirushi" then
+						-- 矢印は敷石の上で光る（Neon）。入口の幅の内
+						expect(p.Material).toBe(Enum.Material.Neon)
+						expect(math.abs(q.X - a.x) + hx <= LobbyTeien.IRIGUCHI / 2).toBe(true)
+						expect(q.Z - hz > mae and q.Z + hz < LobbyTeien.ISHIDATAMI).toBe(true)
+						expect(q.Y - hy > 1.1 and q.Y + hy < 1.3).toBe(true)
+					elseif p.Name == "Nuno" then
+						-- 幟の布は入口の外どなりで、面は出る場所（+Z）へ向く（薄い向きが z）。上の端は NOBORI まで
+						expect(math.abs(q.X - a.x) - hx >= LobbyTeien.IRIGUCHI / 2).toBe(true)
+						expect(math.abs(q.X - a.x) + hx <= 7).toBe(true)
+						expect(hz < 0.1 and hx > 1).toBe(true)
+						expect(q.Z > mae).toBe(true)
+					end
+					expect(q.Y + hy <= 1 + LobbyTeien.NOBORI + 1e-4).toBe(true)
+				end
+				expect(kazu.Fuchi).toBe(5)
+				expect(kazu.Shikiishi).toBe(1)
+				expect(kazu.Yajirushi).toBe(4)
+				expect(kazu.Ishibashira).toBe(2)
+				expect(kazu.Nuno).toBe(2)
+				expect(kazu.Sao).toBe(2)
+			elseif model.Name == "Jinmaku" then
+				-- 陣幕は左右と奥の角だけ。手前（入口の側）と、奥の真ん中（高札の側）は空ける
+				for _, p in model:GetChildren() do
+					local q = p.CFrame.Position
+					local hx, hy, hz = LobbyTeien.hanOf(p)
+					expect(p.CanCollide).toBe(false)
+					expect(q.Y + hy <= 1 + LobbyTeien.MAKU + 0.4 + 1e-4).toBe(true)
+					expect(math.abs(q.X) + hx > 22).toBe(true)
+					expect(q.Z + hz <= -20 + 7 + 0.6 + 0.2).toBe(true)
+					-- エリア（余白 1 まで）には掛からない
+					expect(math.abs(q.X) - hx > 22 + 8 or q.Z + hz < -20 - 8).toBe(true)
+				end
 			end
 		end
-		expect(sao).toBe(3)
+		expect(jin).toBe(3)
 	end
 )
 
@@ -249,15 +344,16 @@ test(
 		for _, zone in zones do
 			byName[zone.name] = zone
 		end
-		-- 板の前の面 z -15.7 から 22、左右は柱の外まで
-		expect(byName["yomu:Kosatsu"].z0).toBeNear(-15.7, 1e-3)
-		expect(byName["yomu:Kosatsu"].z1).toBeNear(6.3, 1e-3)
-		expect(byName["yomu:Kosatsu"].x0).toBeNear(-14.5, 1e-3)
-		expect(byName["yomu:Kosatsu2"].x0).toBeNear(24.3, 1e-3)
-		expect(byName["yomu:Kosatsu2"].x1).toBeNear(91.3, 1e-3)
-		expect(byName["yomu:Kosatsu2"].z1).toBeNear(6.3, 1e-3)
+		-- 板の前の面 z -41.7 から 22、左右は柱の外まで（庭の奥の縁から板までの広場と、出陣の庭が入る）
+		expect(byName["yomu:Kosatsu"].z0).toBeNear(-41.7, 1e-3)
+		expect(byName["yomu:Kosatsu"].z1).toBeNear(-19.7, 1e-3)
+		expect(byName["yomu:Kosatsu"].x0).toBeNear(-36.04, 1e-2)
+		expect(byName["yomu:Kosatsu2"].x0).toBeNear(3.58, 1e-2)
+		expect(byName["yomu:Kosatsu2"].x1).toBeNear(70.58, 1e-2)
+		expect(byName["yomu:Kosatsu2"].z1).toBeNear(-19.7, 1e-3)
 		expect(byName.spawn.x0).toBe(-12)
 		expect(byName.spawn.z0).toBe(-12)
+		expect(byName["boshu:Niwa2"].z1).toBe(-12)
 		expect(#zones).toBe(6)
 		expect(#michi).toBe(5)
 		local parts = {}
@@ -270,21 +366,150 @@ test(
 		-- 検査が効いていること: 通り道に柱を 1 本立てると掛かる
 		local jama = Instance.new("Model")
 		jama.Name = "Jama"
-		part("Hashira", CFrame.new(-20, 3, -12), Vector3.new(1, 4, 1), jama)
-		expect(LobbyTeien.fusagu(partsOf(jama), 1, zones, michi)).toEqual({ "michi:Niwa3: Jama.Hashira" })
-		jama.Hashira.CFrame = CFrame.new(60, 3, 0)
+		part("Hashira", CFrame.new(13, 3, -11.1), Vector3.new(1, 4, 1), jama)
+		expect(LobbyTeien.fusagu(partsOf(jama), 1, zones, michi)).toEqual({
+			"michi:Kosatsu2: Jama.Hashira",
+			"michi:Niwa3: Jama.Hashira",
+		})
+		jama.Hashira.CFrame = CFrame.new(60, 3, -30)
 		expect(LobbyTeien.fusagu(partsOf(jama), 1, zones, michi)).toEqual({ "yomu:Kosatsu2: Jama.Hashira" })
 		-- 当たりなし・床の高さの物は掛からない
 		jama.Hashira.CanCollide = false
 		expect(LobbyTeien.fusagu(partsOf(jama), 1, zones, michi)).toEqual({})
-		-- 読む場所の中にあるのは、当たりなしの薄い物（砂利・濡れ縁・飛び石）だけ
-		local yomu = byName["yomu:Kosatsu2"]
-		for _, p in parts do
-			local q = p.CFrame.Position
-			if p.Parent.Name ~= "Jimen" and q.X > yomu.x0 and q.X < yomu.x1 and q.Z > yomu.z0 and q.Z < yomu.z1 then
-				expect(p.CanCollide).toBe(false)
+		-- 読む場所の中にあるのは、当たりなしの物（砂利・石畳・出陣の庭・飛び石）だけ
+		for _, name in { "yomu:Kosatsu", "yomu:Kosatsu2" } do
+			local yomu = byName[name]
+			for _, p in parts do
+				local q = p.CFrame.Position
+				if p.Parent.Name ~= "Jimen" and q.X > yomu.x0 and q.X < yomu.x1 and q.Z > yomu.z0 and q.Z < yomu.z1 then
+					expect(p.CanCollide).toBe(false)
+				end
 			end
 		end
+	end
+)
+
+-- 検査（kensa）と同じ分け方: 出陣の庭（Jin で始まる Model の部品と目印）・庭園のほかの物（地面と砂利のほか）・高札
+local function wakeru(place: any, kumi: any): ({ any }, { any }, { any }, { any })
+	local niwa, hoka, fuda, zenbu = table.clone(kumi.boshu), {}, {}, {}
+	for _, model in kumi.teien do
+		for _, p in partsOf(model) do
+			table.insert(zenbu, p)
+			if string.sub(model.Name, 1, 3) == "Jin" then
+				table.insert(niwa, p)
+			elseif model.Name ~= "Jimen" and model.Name ~= "Jari" then
+				table.insert(hoka, p)
+			end
+		end
+	end
+	for _, model in { place.kosatsu, place.kosatsu2 } do
+		for _, p in partsOf(model) do
+			table.insert(fuda, p)
+		end
+	end
+	return niwa, hoka, fuda, zenbu
+end
+
+test(
+	"出陣の庭・石畳・高札は、庭園のほかの物（池・橋・木・屋敷・枯山水・灯籠）と重ならない。重ねた薄い板は同じ高さにしない",
+	function()
+		local place = makePlace()
+		local kumi = LobbyTeien.kumu(GENTEN)
+		local niwa, hoka, fuda, zenbu = wakeru(place, kumi)
+		expect(#niwa > 60).toBe(true)
+		expect(#fuda).toBe(12)
+		expect(LobbyTeien.kasanari(niwa, hoka)).toEqual({})
+		expect(LobbyTeien.kasanari(fuda, hoka)).toEqual({})
+		expect(LobbyTeien.kasanari(fuda, niwa)).toEqual({})
+		-- 出陣の庭の土と石畳（砂利の Model の中）も、ほかの物と重ならない
+		local ishi = {}
+		for _, p in zenbu do
+			if p.Parent.Name == "Jari" and p.Name ~= "Mae" then
+				table.insert(ishi, p)
+			end
+		end
+		expect(#ishi).toBe(2)
+		expect(LobbyTeien.kasanari(ishi, hoka)).toEqual({})
+		expect(LobbyTeien.kasanari(ishi, fuda)).toEqual({})
+		-- 検査が効いていること: 木をエリアに立てる、薄い板を目印と同じ高さに敷く、高札の前へ枝を出す
+		local jama = Instance.new("Model")
+		jama.Name = "Jama"
+		local miki = part("Miki", CFrame.new(22, 6, -20), Vector3.new(1.3, 10, 1.3), jama)
+		expect(LobbyTeien.kasanari(niwa, { miki })).toEqual({ "Boshu.Niwa3 x Jama.Miki" })
+		local ita = part("Ita", CFrame.new(-15, 1.3, -20), Vector3.new(6, 0.1, 6), jama)
+		expect(LobbyTeien.kasanari(niwa, { ita })).toEqual({ "Boshu.Niwa1 x Jama.Ita", "Jin1.Fuchi x Jama.Ita" })
+		local eda = part("Eda", CFrame.new(40, 20, -39), Vector3.new(8, 8, 8), jama)
+		expect(LobbyTeien.kasanari(fuda, { eda })).toEqual({ "Kosatsu2.Ita x Jama.Eda" })
+		eda.CFrame = CFrame.new(40, 33, -39)
+		expect(LobbyTeien.kasanari(fuda, { eda })).toEqual({})
+		-- 重ねた薄い板（砂利・土・石畳・敷石・矢印・目印・縁）は、重なる所で上の面の高さが 0.01 以上ちがう（ちらつかない）
+		local usui = {}
+		for _, p in zenbu do
+			local oya = p.Parent.Name
+			if (oya == "Jari" or string.sub(oya, 1, 3) == "Jin" or oya == "NureEn") and p.Size.Y < 0.3 then
+				table.insert(usui, p)
+			end
+		end
+		for _, p in kumi.boshu do
+			table.insert(usui, p)
+		end
+		expect(#usui > 40).toBe(true)
+		for i, a in usui do
+			local p = a.CFrame.Position
+			local ax, ay, az = LobbyTeien.hanOf(a)
+			for j = i + 1, #usui do
+				local b = usui[j]
+				local q = b.CFrame.Position
+				local bx, by, bz = LobbyTeien.hanOf(b)
+				local kasanaru = math.abs(p.X - q.X) < ax + bx - 0.01 and math.abs(p.Z - q.Z) < az + bz - 0.01
+				-- 濡れ縁の中どうし・矢印の山形の先どうしは前からの作り（同じ物の中で重ねている）
+				local onaji = a.Parent ~= nil
+					and a.Parent == b.Parent
+					and (a.Parent.Name == "NureEn" or a.Name == "Yajirushi")
+				if kasanaru and not onaji then
+					expect(math.abs((p.Y + ay) - (q.Y + by)) >= 0.01).toBe(true)
+				end
+			end
+		end
+	end
+)
+
+test(
+	"高札の板は、出た直後のカメラと庭ごとの手前から、庭の物（幟・陣幕・太鼓・木）に遮られずに見える",
+	function()
+		local place = makePlace()
+		local kumi = LobbyTeien.kumu(GENTEN)
+		local _, _, _, zenbu = wakeru(place, kumi)
+		local miru = LobbyTeien.miruOf(place.spawn, kumi.boshu)
+		expect(#miru).toBe(4)
+		-- 出た直後のカメラは体の 12.1 後ろ・地面から 8.7。庭の手前は、手前の縁（z -13）の 1 手前に立った時
+		expect(miru[1][1]).toBe("spawn")
+		expect((miru[1][2] - Vector3.new(0, 9.7, 12.1)).Magnitude < 1e-4).toBe(true)
+		expect(miru[3][1]).toBe("Niwa2")
+		expect((miru[3][2] - Vector3.new(0, 9.7, -12 + 12.1)).Magnitude < 1e-4).toBe(true)
+		for _, m in miru do
+			for _, model in { place.kosatsu, place.kosatsu2 } do
+				expect(LobbyTeien.saegiru(zenbu, 1, m[2], model.Ita)).toBe(nil)
+			end
+		end
+		-- 検査が効いていること: 入口に高い幟を立てると、出た直後の板が隠れる。床の高さの物・板より奥の物は遮らない
+		local jama = Instance.new("Model")
+		jama.Name = "Jama"
+		local nobori = part("Nobori", CFrame.new(-12, 8.5, -12.7), Vector3.new(2, 15, 0.2), jama)
+		expect(LobbyTeien.saegiru({ nobori }, 1, miru[1][2], place.kosatsu.Ita)).toBe("Jama.Nobori")
+		expect(LobbyTeien.saegiru({ nobori }, 1, miru[1][2], place.kosatsu2.Ita)).toBe(nil)
+		nobori.Size = Vector3.new(2, LobbyTeien.NOBORI, 0.2)
+		nobori.CFrame = CFrame.new(-12, 1 + LobbyTeien.NOBORI / 2, -12.7)
+		expect(LobbyTeien.saegiru({ nobori }, 1, miru[1][2], place.kosatsu.Ita)).toBe(nil)
+		nobori.Size = Vector3.new(40, 30, 1)
+		nobori.CFrame = CFrame.new(-25, 15, -48)
+		expect(LobbyTeien.saegiru({ nobori }, 1, miru[1][2], place.kosatsu.Ita)).toBe(nil)
+		-- 奥の角の陣幕の上の端をカメラの高さまで上げると、出た直後の板の下の端が隠れる。今の高さ（MAKU）なら隠れない
+		local maku = part("Maku", CFrame.new(-27, 5.5, -29.4), Vector3.new(8.4, 9, 0.2), jama)
+		expect(LobbyTeien.saegiru({ maku }, 1, miru[1][2], place.kosatsu.Ita)).toBe("Jama.Maku")
+		maku.Size = Vector3.new(8.4, LobbyTeien.MAKU, 0.2)
+		maku.CFrame = CFrame.new(-27, 1 + LobbyTeien.MAKU / 2, -29.4)
+		expect(LobbyTeien.saegiru({ maku }, 1, miru[1][2], place.kosatsu.Ita)).toBe(nil)
 	end
 )
 
@@ -357,8 +582,24 @@ test(
 				expect(mae and q.Y + hy > 1 + 3 and q.Y - hy < 1 + 11).toBe(false)
 			end
 		end
-		-- カメラ (0, 9.7, 12) から高札の屋根（z -16、高さ 21.6）ごしに z -51 を見ると、36.5 より上が見える
+		-- カメラ (0, 9.7, 12) から高札の屋根ごしに表門を見ると、棟が見える高さ
 		expect(munaTakasa > 38).toBe(true)
+		-- 表門と北の塀は、元の場所（門の中心 z -51、塀 z -52）から同じだけ奥（#422）。門の腰の屋根の先は高札の板より奥
+		expect(LobbyTeien.HEI.z0).toBe(-52 - LobbyTeien.MON_OKU)
+		local monMae = math.huge
+		for _, model in kumi.teien do
+			if model.Name == "Omotemon" then
+				for _, p in partsOf(model) do
+					local _, _, hz = LobbyTeien.hanOf(p)
+					monMae = math.min(monMae, -(p.CFrame.Position.Z + hz))
+					if p.Name == "Mune" then
+						expect(p.CFrame.Position.Z).toBeNear(-51 - LobbyTeien.MON_OKU, 1e-4)
+					end
+				end
+			end
+		end
+		expect(monMae).toBeNear(39 + LobbyTeien.MON_OKU, 1)
+		expect(-LobbyKosatsuOku.OKU.z + 1.5 < monMae).toBe(true)
 	end
 )
 
@@ -410,11 +651,9 @@ test("MODE check は何も変えず、数・箱・区画との間・物ごとの
 	expect(aru(out, "nearest stage Iga1Chikei")).toBe(true)
 	expect(aru(out, "Floor exists (Han nil). place moves it to ServerStorage")).toBe(true)
 	expect(aru(out, "\nOmoya (")).toBe(true)
-	expect(aru(out, "\nBoshu.Niwa3 (-40.0, 1.1, -24.0) 14.0 x 0.2 x 14.0 n=1")).toBe(true)
+	expect(aru(out, "\nBoshu.Niwa3 (22.0, 1.1, -20.0) 14.0 x 0.2 x 14.0 n=1")).toBe(true)
+	expect(aru(out, "\nJin2 (")).toBe(true)
 	expect(string.find(out, "[\128-\255]")).toBe(nil)
-	-- 池は出る場所から、2 枚目の板の右の端より右に見える
-	local hashi, ike = string.match(out, "Kosatsu2 right end (%d+) deg, pond (%d+)%.%.")
-	expect(tonumber(ike) :: number > tonumber(hashi) :: number).toBe(true)
 	expect(#place.lobby:GetChildren()).toBe(4)
 	expect(#place.serverStorage:GetChildren()).toBe(0)
 	expect(utsushi(place)).toEqual(mae)
@@ -533,9 +772,21 @@ test(
 				place.spawn.CFrame = CFrame.new(0, 1.5, 0) * CFrame.Angles(0, math.rad(90), 0)
 			end,
 			function(place)
-				-- 2 枚目の高札が手前（+Z）へ動くと、読む場所が母屋の縁側に掛かる
+				-- 2 枚目の高札が手前（+Z）へ動くと、読む場所（板の手前 22）に灯籠が掛かる
 				for _, p in partsOf(place.kosatsu2) do
-					p.CFrame = p.CFrame + Vector3.new(0, 0, 6)
+					p.CFrame = p.CFrame + Vector3.new(0, 0, 12)
+				end
+			end,
+			function(place)
+				-- 高札が奥へ動くと、表門の腰の屋根に重なる
+				for _, p in partsOf(place.kosatsu) do
+					p.CFrame = p.CFrame + Vector3.new(0, 0, -5)
+				end
+			end,
+			function(place)
+				-- 高札が低いと、出た直後のカメラから幟と陣幕に隠れる
+				for _, p in partsOf(place.kosatsu) do
+					p.CFrame = p.CFrame + Vector3.new(0, -5, 0)
 				end
 			end,
 		}
@@ -550,6 +801,16 @@ test(
 		end
 		local place = makePlace()
 		expect(aru(LobbyTeien.run(makeEnv(place), "oku", false), "STOP: MODE is oku")).toBe(true)
+		-- 高札を動かす前（lobby_kosatsu_oku の前）と、出る位置を回したまま（lobby_deru_muki の modosu の前）は、先に流す道具を返す
+		local mae = makePlace(true)
+		local out = LobbyTeien.run(makeEnv(mae), "place", false)
+		expect(aru(out, "STOP: Kosatsu is not moved behind the areas. run lobby_kosatsu_oku.luau MODE place first")).toBe(
+			true
+		)
+		expect(mae.lobby:FindFirstChild("Teien")).toBe(nil)
+		mae.spawn.CFrame = CFrame.new(0, 1.5, 0) * CFrame.Angles(0, math.rad(25), 0)
+		local out2 = LobbyTeien.run(makeEnv(mae), "check", false)
+		expect(aru(out2, "STOP: SpawnLocation does not face -Z. run lobby_deru_muki.luau MODE modosu first")).toBe(true)
 	end
 )
 

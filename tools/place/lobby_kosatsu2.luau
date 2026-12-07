@@ -15,6 +15,9 @@
 --
 -- 置く場所は、今の高札の板（Kosatsu.Ita）の CFrame と Size を読んで決める（今の高札が動いていても、そのとなりになる）
 -- - 今の板と同じ面・同じ下の端の高さで、右（板の RightVector の側）へ。柱と柱の間を SUKIMA 空ける
+-- - SUKIMA が負（既定）なら、今ある Kosatsu2 の板の場所から間を読み、同じ場所に置き直す（無ければ 4）。#422 で高札 2 枚を
+--   出陣の庭の奥へ下げた（lobby_kosatsu_oku.luau。間は庭の光の柱の線から決める）ので、置き直しても場所がずれない
+-- - 柱は、今の高札の柱（HashiraHidari）の下の端まで延ばす（#422 で板を持ち上げた）
 -- - MUKI（度）を入れると、新しい板の左の端を軸に、右の端を手前（板の向く側）へ折る。0 なら同じ面に並ぶ
 -- - TAKASA（スタッド）を入れると板の高さを変える（幅は 4 倍のまま）。0 なら今の板と同じ。絵の字の大きさは高さに比例する
 --
@@ -30,7 +33,10 @@
 -- 2026-12-05 12:36 に編集中のプレースへ置いた（MODE place・MUKI 0・TAKASA 0・SUKIMA 4。板の中心 x 57.8・y 10.5・z −16）。
 -- 絵の ID は左から 78991719721375・139235001359932・81904244215284・126347418067276
 --
--- 絵を替えるだけのとき（割り当てや文言を変えて作り直した後）は、道具を流さずに Kosatsu2.Ita.E の E1〜E4 の Image を替える
+-- 2026-12-08 の #422 で、置く場所は lobby_kosatsu_oku.luau が決める形にした（この道具は、絵を入れ直して作り直す時に使う）
+--
+-- 絵を替えるだけのとき（割り当てや文言を変えて作り直した後）は、道具を流さずに Kosatsu2.Ita.E の E1〜E4 の Image を替える。
+-- 英語の絵はプレースに入れず、クライアントが同じ ImageLabel に書く（#394。src/shared/KosatsuE.luau）
 
 -- 流す人が変える値
 local MODE: "place" | "check" | "remove" = "check"
@@ -38,8 +44,8 @@ local MODE: "place" | "check" | "remove" = "check"
 local TAMESHI = false
 -- 上げた絵の ID（左から 1〜4。"rbxassetid://123" の形）
 local E: { string } = { "", "", "", "" }
--- 柱と柱の間（スタッド）
-local SUKIMA = 4
+-- 柱と柱の間（スタッド）。負なら今ある Kosatsu2 の場所のまま（無ければ 4）
+local SUKIMA = -1
 -- 右の端を手前へ折る角度（度）。0 なら今の高札と同じ面
 local MUKI = 0
 -- 板の高さ（スタッド）。0 なら今の高札の板と同じ
@@ -67,13 +73,20 @@ LobbyKosatsu2.E_PX = 1024
 -- 今の高札（#277）と同じ作りの寸法
 LobbyKosatsu2.HASHIRA = 1.4 -- 柱の太さ
 LobbyKosatsu2.HASHIRA_UE = 1.5 -- 柱が板の上へ出る長さ
-LobbyKosatsu2.HASHIRA_SHITA = 2.5 -- 柱が板の下へ出る長さ（地面まで）
+LobbyKosatsu2.HASHIRA_SHITA = 2.5 -- 柱が板の下へ出る長さ（地面まで。今の高札の柱が読めなければこの値）
+LobbyKosatsu2.SUKIMA = 4 -- 柱と柱の間（今ある Kosatsu2 が無い時）
 
 local KI = Color3.fromRGB(92, 58, 34)
 local KURO = Color3.fromRGB(40, 30, 26)
 local YANE = Color3.fromRGB(60, 44, 36)
 
-export type Okikata = { sukima: number, muki: number, takasa: number }
+export type Okikata = {
+	sukima: number,
+	muki: number,
+	takasa: number,
+	-- 柱が板の下へ出る長さ（省けば HASHIRA_SHITA）
+	shita: number?,
+}
 export type Buhin = { name: string, size: Vector3, cframe: CFrame, color: Color3 }
 export type Haichi = {
 	-- 板の CFrame と大きさ
@@ -116,8 +129,9 @@ function LobbyKosatsu2.haichi(motoCFrame: CFrame, motoSize: Vector3, okikata: Ok
 		* CFrame.new(jiku, dy, 0)
 		* CFrame.Angles(0, -math.rad(okikata.muki), 0)
 		* CFrame.new(w / 2, 0, 0)
-	local hashiraTakasa = h + LobbyKosatsu2.HASHIRA_UE + LobbyKosatsu2.HASHIRA_SHITA
-	local hashiraY = (LobbyKosatsu2.HASHIRA_UE - LobbyKosatsu2.HASHIRA_SHITA) / 2
+	local shita = okikata.shita or LobbyKosatsu2.HASHIRA_SHITA
+	local hashiraTakasa = h + LobbyKosatsu2.HASHIRA_UE + shita
+	local hashiraY = (LobbyKosatsu2.HASHIRA_UE - shita) / 2
 	local ue = h / 2 + LobbyKosatsu2.HASHIRA_UE
 	local function buhin(name: string, size: Vector3, offset: Vector3, color: Color3): Buhin
 		return { name = name, size = size, cframe = ita * CFrame.new(offset), color = color }
@@ -148,6 +162,12 @@ function LobbyKosatsu2.haichi(motoCFrame: CFrame, motoSize: Vector3, okikata: Ok
 		table.insert(ashimoto, Vector3.new(q.X, 0, q.Z))
 	end
 	return { ita = ita, itaSize = Vector3.new(w, h, atsusa), buhin = list, ashimoto = ashimoto }
+end
+
+-- 今の板（moto）と、今ある 2 枚目の板（ita2。同じ面に並ぶ）の、柱と柱の間
+function LobbyKosatsu2.sukimaOf(motoCFrame: CFrame, motoSize: Vector3, ita2CFrame: CFrame, ita2Size: Vector3): number
+	local yoko = (ita2CFrame.Position - motoCFrame.Position):Dot(motoCFrame.RightVector)
+	return yoko - motoSize.X / 2 - ita2Size.X / 2 - LobbyKosatsu2.HASHIRA * 2
 end
 
 -- 見る位置 me から正面 shomen（今の板の中心）を向いたとき、板（ita・size）がどう見えるか
@@ -278,9 +298,31 @@ function LobbyKosatsu2.run(env: Env, mode: string, tameshi: boolean, e: { string
 	if motoIta == nil then
 		return stop("Workspace.Lobby.Kosatsu.Ita not found (the board of #277)")
 	end
-	if okikata.sukima < 0 or okikata.muki < 0 or okikata.muki > 90 or okikata.takasa < 0 then
-		return stop("SUKIMA >= 0, 0 <= MUKI <= 90, TAKASA >= 0")
+	if okikata.muki < 0 or okikata.muki > 90 or okikata.takasa < 0 then
+		return stop("0 <= MUKI <= 90, TAKASA >= 0")
 	end
+	-- 間が負なら今ある 2 枚目の場所から読む。柱は今の高札の柱の下の端まで
+	local maeIta = findPart(mae, "Ita")
+	local sukima = okikata.sukima
+	if sukima < 0 then
+		sukima = if maeIta
+			then LobbyKosatsu2.sukimaOf(motoIta.CFrame, motoIta.Size, maeIta.CFrame, maeIta.Size)
+			else LobbyKosatsu2.SUKIMA
+		if sukima < 0 then
+			return stop(`{LobbyKosatsu2.NAME} now overlaps Kosatsu (sukima {sukima}). set SUKIMA >= 0`)
+		end
+	end
+	local motoHashira = findPart(moto, "HashiraHidari")
+	local shita = okikata.shita
+	if shita == nil and motoHashira then
+		shita = (motoIta.CFrame.Position.Y - motoIta.Size.Y / 2)
+			- (motoHashira.CFrame.Position.Y - motoHashira.Size.Y / 2)
+	end
+	okikata = { sukima = sukima, muki = okikata.muki, takasa = okikata.takasa, shita = shita }
+	table.insert(
+		lines,
+		string.format("sukima %.2f, posts %.2f below the board", sukima, shita or LobbyKosatsu2.HASHIRA_SHITA)
+	)
 	local haichi = LobbyKosatsu2.haichi(motoIta.CFrame, motoIta.Size, okikata)
 	local p, s = haichi.ita.Position, haichi.itaSize
 	local mp, ms = motoIta.CFrame.Position, motoIta.Size
