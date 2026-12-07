@@ -252,7 +252,7 @@ Claude が `execute_luau` で整えること（取り込んだ後）
 3. `list_roblox_studios` の `Place1` へ `execute_luau` で、モデルの名前をキャラクター ID にして `m:ScaleTo(<5 節で求めた ImportScale>)`
 4. 名前をつけてファイルに保存で `~/musou-work/karada/` に rbxl を残す（Robloxに保存・公開は押さない）。pid を指して `terminate` で閉じる
 5. `lune run tools/karada/build <rbxl> <モデルの名前> <キャラクター ID>` で型紙を書き出す。前の型紙と骨を比べ、差が腰の位置と `headfront` だけなのを確かめる
-6. テストプレイで `DumpKarada` の大きさと画面を確かめる。`ReplicatedStorage.Yakusha` の写しをサーバーで並べ、`Root` を Anchored にして `PivotTo`、Ninja の待機（`10921155160`）を流すと全員を同じ姿勢で比べられる。上げた直後のメッシュは HTTP 502 で体が消えることがあり、次のテストプレイで出る
+6. テストプレイで `DumpKarada` の大きさと画面を確かめる。`ReplicatedStorage.Yakusha` の写しをサーバーで並べ、`Root` を Anchored にして `PivotTo`、Ninja の待機（`10921155160`）を流すと全員を同じ姿勢で比べられる。上げた直後のメッシュは HTTP 502 で体が消えることがあり、次のテストプレイで出る。`Yakusha` に骨の体が無い人物（令・結・餡音・紫苑・咲耶・イズナは出撃前は仮の体。2026-12-07）は、ロビーで窓口 `SetKaradaDaiyaku <KanaOni か Jin> <型紙>` → `SetCharacter <名前> <同じキャラクター>` で操作キャラをその型紙の体で出し（`KanaOni` と `Jin` を交互に使うと出直す）、`Archivable` を立てて写しを取り、高い所に置いた台へ並べる（#396。`screen_capture` はクライアントで `FieldOfView` を 20 にして 45 離れると歪みが少ない。画面の GUI は撮る間だけ隠す）
 
 ## 7. 操作キャラクターにするとき
 
