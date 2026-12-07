@@ -20,7 +20,8 @@
 -- - 山肌: 歩く面から離れるほど立ち上がる（yamaHaba × 歩く面からの距離）。平野と両翼の間の肩（平野から 450 以内。低い画質
 --   Level01 は約 450〜500 より先を描かないので、近い肩で囲みを見せる。#376）、東西と北の縁の背の山、本山の両の肩、南西・
 --   南東の丘。平野は平ら（土塁の盛り土と沢の窪みだけ）
--- - 区画の外: 北に雑賀の山並み 3 層（近い峰 140〜260・中 260〜400・遠い峰 360〜520）、東西に 2 層、南に連合の後ろの丘。
+-- - 区画の外: 北に雑賀の山並み 3 層（近い峰 < 中の峰 < 遠い峰。いちばん高い所で約 500）、東西に 2 層、南に連合の後ろの丘。
+--   縁からの距離をうねりでずらし、峰ごとに高さを変える（稜線がまっすぐに並ばない）。
 --   StreamingEnabled（読み込みは操作キャラから 1024 まで）なので、山は区画の縁から立ち上げる
 -- - 沢: 東の山のふもとから東の沢の拠点の東を通って南へ流れる窪み（深さ 2）。水面は道具が置く見た目だけの部品（Terrain の
 --   Water は、地面を探す光線に当たるので、区画の中に使わない）。道と交わる所は窪ませない（土の橋）
@@ -770,8 +771,8 @@ function Iga4Chikei.yamaHaba(x: number, z: number): number
 		a = math.max(a, 10 * nameraka(0.2, 0.5, math.noise(x / 38, z / 38, 61.5)))
 	end
 	-- 南西（尾根の南の端）と南東（東の山の南の端）の丘
-	a = math.max(a, 26 * maru(x, z, -300, 405, 78))
-	a = math.max(a, 34 * maru(x, z, 412, 372, 128))
+	a = math.max(a, 44 * maru(x, z, -300, 405, 96))
+	a = math.max(a, 46 * maru(x, z, 412, 372, 128))
 	return a
 end
 
@@ -808,20 +809,22 @@ local function minamiOf(x: number, dS: number): number
 	return math.max(a1 * mine(dS, c1, 130), a2 * mine(dS, c2, 170), 0.12 * dS)
 end
 
--- 区画の外の山並みの高さ
+-- 区画の外の山並みの高さ。縁からの距離を大きなうねりでずらし（稜線がまっすぐに並ばない）、峰ごとに高さを変える
 local function sotoOf(x: number, z: number): number
 	local hanX, hanZ = hanOf()
+	local uneri = 55 * math.noise(x / 170, z / 170, 71.3) + 22 * math.noise(x / 63, z / 63, 72.9)
+	local mine2 = 0.84 + 0.32 * math.noise(x / 95, z / 95, 74.1)
 	local h = 0
 	local dN, dS = -z - hanZ, z - hanZ
 	if dN > 0 then
-		h = math.max(h, kitaOf(x, dN))
+		h = math.max(h, kitaOf(x, math.max(dN + uneri, 0)) * mine2)
 	end
 	if dS > 0 then
-		h = math.max(h, minamiOf(x, dS))
+		h = math.max(h, minamiOf(x, math.max(dS + uneri * 0.5, 0)) * mine2)
 	end
 	local dx = math.abs(x) - hanX
 	if dx > 0 then
-		h = math.max(h, yokoOf(if x < 0 then "W" else "E", z, dx))
+		h = math.max(h, yokoOf(if x < 0 then "W" else "E", z, math.max(dx + uneri * 0.7, 0)) * mine2)
 	end
 	return h
 end
@@ -1365,6 +1368,11 @@ local function erabu(x: number, z: number, d: number, roll: number): string?
 		end
 		-- 柵の内の平野と本山の斜面にまばらな松
 		if z < -24 and roll < 0.035 then
+			return "Matsu"
+		end
+		-- 平野の道ばたの松（道の真ん中から 22〜34。低い画質でも平野の奥行きが分かる）
+		local dm = Iga4Chikei.michiKyori(x, z)
+		if z > 0 and dm > 22 and dm < 34 and roll < 0.16 then
 			return "Matsu"
 		end
 		-- 沢の東と平野の南の端に竹やぶ
