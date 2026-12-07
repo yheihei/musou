@@ -3,7 +3,8 @@
 -- 書いた部隊に、狙う → 一斉に撃つ → 込め直す、をくり返させる。周期・帯の並べ方・帯の中か・遮りの計算は
 -- ReplicatedStorage.Shared.Tobidogu、数値は Config.luau の Tobidogu 節にある。ステージ ID では分けない（欄のある部隊だけが通る）。
 --
--- - 戦闘のフェーズ（Battle）の間だけ、Kankaku 秒ごとに全部の隊の周期を進める。欄の無い部隊は何もしない（今までどおり）
+-- - 戦闘のフェーズ（Battle）の間だけ、Kankaku 秒ごとに全部の隊の周期を進める。欄の無い部隊は何もしない（今までどおり）。
+--   配置に欄のある部隊が 1 つも無いステージ（伊賀1〜3）では、周期を回さない（窓口の SetTobidogu で付けた時だけ回す）
 -- - 狙う相手は、隊の位置から射程の内の、相手の軍のプレイヤー → 将（上忍・首領）→ 部隊の順（壁と岩の向こうは狙わない）。
 --   狙い始めに帯の位置と向きを決め、撃つ瞬間に帯の中にいる相手へ当てる（帯から出ていれば当たらない）。弾の物体は出さない
 -- - 当て方は爆破罠（BakuhawanaService）と同じ受け口: プレイヤーは DamageService.damage（行の GuardWaru ならガードを割る当たり。
@@ -116,6 +117,8 @@ local midareMade: { [string]: number } = {}
 local bairitsu: Tobidogu.Bairitsu = Tobidogu.newBairitsu()
 -- 出撃したステージの遮る物の箱
 local hako: { Tobidogu.Hako } = {}
+-- 出撃したステージの配置に、飛び道具の欄のある部隊があるか
+local haichiNiAru = false
 -- 窓口の SetTobidoguAme の値（天気の状態ができるまでの雨）
 local ameShiken = false
 -- Attribute を書き換えた回数
@@ -443,6 +446,10 @@ end
 
 -- 全部の隊の周期を 1 回進める
 local function tick()
+	-- 飛び道具のある部隊が無いステージでは何もしない
+	if not haichiNiAru and next(kariSetsu) == nil then
+		return
+	end
 	if StageService.getPhase() ~= "Battle" then
 		-- 戦闘でない間（イベントシーン・決着）は撃たず、出していた帯を消す
 		local kawatta = false
@@ -590,6 +597,7 @@ local function reset(stageId: string?)
 	bairitsu = Tobidogu.newBairitsu()
 	ameShiken = false
 	hajime = os.clock()
+	haichiNiAru = false
 	Saegiri.kesu()
 	publish()
 	publishMinimap()
@@ -599,6 +607,9 @@ local function reset(stageId: string?)
 		local haichi = Haichi.get(stageId)
 		for _, ran in if haichi then haichi.butai else {} do
 			local setsu = setsuOfRan(ran.tobidogu)
+			if setsu then
+				haichiNiAru = true
+			end
 			if setsu and ran.jonin then
 				kashiraOf[ran.jonin] = { key = ran.id, byo = setsu.shurui.Midare }
 			end
