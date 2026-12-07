@@ -44,25 +44,37 @@
 --   sunda（ステージ ID、段 ID）で知らせる（TsuijuService が付いてくる人物を動かす）
 -- - 制限時間のある段（表の seigenByo。#399）は、段を調べる間隔ごとに時刻を渡して秒を数える（Dankai.susumu の now）。
 --   時間切れで進んだ段も済んだ段として効果を起こし、sunda で知らせる（記録は JikanGire → Sunda の順）。窓口の SusumeDankai で
---   進めた段は時間切れに数えず、次の段の秒は次の評価から数え直す
+--   進めた段は、shippai を渡した時だけ失敗に数え、次の段の秒は次の評価から数え直す
+-- - 策の成功と失敗（#405 の PM判断 2026-12-08 07:15）: 失敗しうる段（制限時間・耐える）の済み方を、workspace の Attribute
+--   （Dankai.SAKU_ATTRIBUTE。「Monomi:Seiko,Yodo:Shippai」）に書き、kekkaOf でも引ける（読む側は、この状態か、下の効果の
+--   受け口で受ける）。条件つきの効果（表の効果の欄 moshi）は、指した段の済み方が合う時だけ起こす（Dankai.kokaOkoruKa。
+--   起こさなかった効果は記録に KokaTobashi）。耐える段（Taeru）は、番の間に将が倒れたら（JoninService.defeated）その場で
+--   失敗として進む（記録は JikanGire でなく Shippai → Sunda）
+-- - ほかのサービスが受ける効果（TobidoguKae・HeikiKae。#405）は、受け口（setKokaUke）へ渡す。ここは飛び道具・攻城兵器の
+--   サービスを知らない（どちらもこのサービスを読むので、こちらから読むと輪になる）。受け口の無い効果は記録に KokaUkeNashi
 -- - 効果は出撃の通し番号（kai）ごと。前の出撃の段の進みが、次の出撃の門や部隊を動かさない（出撃のたびに記録を作り直し、
 --   効果は記録を作った出撃の間だけ起こす）
 --
 -- 窓口
 -- - DumpDankai で、今の段・覚えた撃破と制圧・今の段の残りの対象・済んだ段の記録・到達の段の拠点と各メンバーの距離・
 --   出撃の通し番号・まだ出していない待つ部隊を JSON で返す
--- - SusumeDankai で、今の段を条件を満たしたことにして 1 つ進める（効果も起こす。確認用）
+-- - SusumeDankai で、今の段を条件を満たしたことにして 1 つ進める（効果も起こす。確認用）。shippai を渡すと、失敗しうる段を
+--   失敗として進める（#405）
+-- - SetDankaiNokori で、今の段の制限時間（耐える段は済むまで）の残りの秒を替える（#405。時間切れを待たずに見る）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
+local Ground = require(ReplicatedStorage.Shared.Ground)
 local Heiki = require(ReplicatedStorage.Shared.Heiki)
 local Keshiki = require(ReplicatedStorage.Shared.Keshiki)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local ShiroEnjo = require(ReplicatedStorage.Shared.ShiroEnjo)
+local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -78,11 +90,12 @@ local SerifuService = require(script.Parent.SerifuService)
 local ShikiService = require(script.Parent.ShikiService)
 local ShohaiService = require(script.Parent.ShohaiService)
 local StageService = require(script.Parent.StageService)
+local TenkiService = require(script.Parent.TenkiService)
 
 local DankaiService = {}
 
 local sundaEvent = Instance.new("BindableEvent")
--- 段が済んで、効果を起こし終えた（ステージ ID、段 ID）
+-- 段が済んで、効果を起こし終えた（ステージ ID、段 ID、失敗で進んだか #405）
 DankaiService.sunda = sundaEvent.Event
 
 local IMA_ATTRIBUTE = Dankai.IMA_ATTRIBUTE
@@ -118,6 +131,22 @@ end
 
 local function nokosu(dekigoto: string, id: string)
 	table.insert(kiroku, { at = os.clock(), dekigoto = dekigoto, id = id })
+end
+
+-- 失敗しうる段 danId の済み方（#405。Seiko・Shippai）。まだ済んでいない段・失敗しない段・段階の目標の無いステージは nil
+function DankaiService.kekkaOf(danId: string): Dankai.SakuKekka?
+	local ima = state
+	return if ima then Dankai.kekkaOf(ima, danId) else nil
+end
+
+-- ほかのサービスが受ける効果の受け口（#405。効果の種類 → 受ける関数）。受けた関数は、記録に残す短い文字列を返す
+-- （省くと種類だけ残す）
+export type KokaUke = (koka: Dankai.Koka, stageId: string, danId: string) -> string?
+local kokaUke: { [string]: KokaUke } = {}
+
+-- 効果の種類 shurui（TobidoguKae・HeikiKae）を受ける関数を渡す（#405。TobidoguService・HeikiService が start で渡す）
+function DankaiService.setKokaUke(shurui: string, uke: KokaUke)
+	kokaUke[shurui] = uke
 end
 
 -- 今の段の番の攻城兵器が待っている、手前の拠点（#300。表の順。同じ拠点は 1 回）。HeikiService が渡す。無ければ空
@@ -230,6 +259,8 @@ local function publish()
 	end
 	local mae = torikaesuIma
 	workspace:SetAttribute(IMA_ATTRIBUTE, if dan then dan.id else "")
+	-- 済んだ策の済み方（#405。失敗しうる段の成功・失敗）
+	workspace:SetAttribute(Dankai.SAKU_ATTRIBUTE, if current then Dankai.sakuTextOf(current) else "")
 	if bun then
 		local taisho = Dankai.taishoText(torikaesu)
 		workspace:SetAttribute(MOKUHYO_ATTRIBUTE, bun)
@@ -297,11 +328,60 @@ end
 local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 	if koka.shurui == "ShikiAgeru" then
 		-- 軍全体の士気を上げる（#202。量はステージと段ごとに Config.luau の Dankai 節の ShikiAge）
-		local kekka = ShikiService.ageru(koka.gun :: any, Dankai.shikiAgeOf(stageId, danId) or 0, "Dankai")
+		-- 欄 ryo（量の名前。#405）があれば Dankai 節の Ryo の値、無ければ今までどおり ShikiAge のその段の値
+		local ryo = if koka.ryo then Dankai.ryoOf(stageId, koka.ryo) else Dankai.shikiAgeOf(stageId, danId)
+		local kekka = ShikiService.ageru(koka.gun :: any, ryo or 0, "Dankai")
 		nokosu(
 			if kekka then "ShikiAgeru" else "ShikiAgeruShippai",
 			`{tostring(koka.gun)}:{if kekka then kekka.ato else 0}`
 		)
+	elseif koka.shurui == "ShikiSageru" then
+		-- 軍全体の士気を下げる（#405。下がる側の軍の倍率は ShikiService の中で掛かる。知らせは出ない）
+		local ryo = if koka.ryo then Dankai.ryoOf(stageId, koka.ryo) else nil
+		local mae, ato = ShikiService.sageru(koka.gun :: any, ryo or 0, "Dankai")
+		nokosu(
+			if ato then "ShikiSageru" else "ShikiSageruShippai",
+			`{tostring(koka.gun)}:{tostring(mae)}>{tostring(ato)}`
+		)
+	elseif koka.shurui == "HeisuSongai" then
+		-- 部隊の兵数を、今の兵数 × 割合だけ減らす（#405。伊賀4 の最初の一斉射撃）。戦場にいない部隊は飛ばす
+		local wariai = math.clamp(if koka.ryo then Dankai.ryoOf(stageId, koka.ryo) or 0 else 0, 0, 1)
+		local oto = koka.oto
+		for _, butaiId in koka.butai or {} do
+			local butai = ButaiService.get(butaiId)
+			local songai = if butai then math.floor(butai.heisu * wariai) else 0
+			if not butai or songai <= 0 then
+				nokosu("HeisuSongaiNashi", butaiId)
+				continue
+			end
+			ButaiService.changeHeisu(butaiId, -songai, true)
+			if oto and Sounds.aruKa(oto) then
+				local x, z = butai.position.x, butai.position.z
+				local y = if Ground.hasGroundAt(x, z) then Ground.heightAt(x, z) or 0 else 0
+				SoundPlayer.playAt(oto, Vector3.new(x, y + 3, z))
+			end
+			nokosu("HeisuSongai", `{butaiId}:{songai}`)
+		end
+	elseif koka.shurui == "Serifu" then
+		-- 台詞の並びを出撃メンバーへ送る（#405）。出撃し直した・ロビーへ戻った後の行は送らない
+		local current = state
+		SerifuService.okuruNarabi(koka.narabi or {}, {
+			tsuzukuKa = function(): boolean
+				return state == current
+			end,
+		})
+		nokosu("Serifu", `{danId}:{#(koka.narabi or {})}`)
+	elseif koka.shurui == "Tenki" then
+		-- 天気を切り替える（#405。伊賀4 の雨乞い。同じ天気なら何も起きない）
+		local kawatta = TenkiService.set(koka.tenki :: any)
+		nokosu(if kawatta then "Tenki" else "TenkiKawarazu", tostring(koka.tenki))
+	elseif kokaUke[koka.shurui] then
+		-- ほかのサービスが受ける効果（#405。TobidoguKae・HeikiKae）
+		local bun = kokaUke[koka.shurui](koka, stageId, danId)
+		nokosu(koka.shurui, bun or danId)
+	elseif koka.shurui == "TobidoguKae" or koka.shurui == "HeikiKae" then
+		nokosu("KokaUkeNashi", `{danId}:{koka.shurui}`)
+		warn(`[Dankai] 段 {danId} の効果 {koka.shurui} の受け口が無い`)
 	elseif koka.shurui == "SetsudanMenjo" then
 		-- 軍に兵站切断と孤立の弱体を掛けない・また掛ける（#202。HeitanSetsudan.luau の「弱体の免除」）
 		HeitansenService.setMenjo(koka.gun :: any, koka.on == true)
@@ -388,13 +468,18 @@ end
 local function okosu(current: Dankai.State, danId: string)
 	local dan = Dankai.danOf(current.stageId, danId)
 	for _, koka in if dan then dan.koka or {} else {} do
+		-- 条件つきの効果（欄 moshi。#405）は、指した段の済み方が合う時だけ起こす
+		if not Dankai.kokaOkoruKa(current, koka) then
+			nokosu("KokaTobashi", `{danId}:{koka.shurui}`)
+			continue
+		end
 		local ok, problem = pcall(okosuKoka, koka, current.stageId, danId)
 		if not ok then
 			nokosu("KokaShippai", `{danId}:{koka.shurui}`)
 			warn(`[Dankai] 段 {danId} の効果 {koka.shurui} が失敗した: {problem}`)
 		end
 	end
-	sundaEvent:Fire(current.stageId, danId)
+	sundaEvent:Fire(current.stageId, danId, Dankai.shippaiKa(current, danId))
 end
 
 -- 段 dan の目標の指示を出撃メンバーへ送る（台詞と同じ Remote。話者は味方軍の首領の ID を借りる）。送れたら true。
@@ -467,18 +552,26 @@ local function torikaesuMinaosu()
 end
 
 -- 済んだ段を進め、番の来た段の目標の指示を送り、全部済んだら勝ちの理由を知らせる。戦闘のフェーズの間だけ。
--- kyosei が true なら、今の段を条件を満たしたことにして 1 つ進める（窓口の SusumeDankai）
-local function hyoka(kyosei: boolean?)
+-- kyosei が true なら、今の段を条件を満たしたことにして 1 つ進める（窓口の SusumeDankai。shippai が true なら、失敗しうる段を
+-- 失敗として進める。#405）
+local function hyoka(kyosei: boolean?, shippai: boolean?)
 	local current = state
 	if not current or StageService.getPhase() ~= "Battle" then
 		return
 	end
 	-- 時刻を渡して、制限時間のある段（段の欄 seigenByo。#399）の秒を数える。時間切れで進んだ段も済んだ段として効果を起こす
-	local kekka = if kyosei then Dankai.tobasu(current) else Dankai.susumu(current, totatsu(current), os.clock())
+	local kekka = if kyosei
+		then Dankai.tobasu(current, shippai)
+		else Dankai.susumu(current, totatsu(current), os.clock())
 	for _, id in kekka.sunda do
 		if table.find(kekka.shippai, id) then
-			nokosu("JikanGire", id)
-			print(`[Dankai] {current.stageId} の段 {id} が時間切れで進んだ（出撃 {kai}）`)
+			-- 制限時間のある段は時間切れ、耐える段は将が倒れた（#405）
+			local danShippai = Dankai.danOf(current.stageId, id)
+			local jikanGire = danShippai ~= nil and danShippai.seigenByo ~= nil
+			nokosu(if jikanGire then "JikanGire" else "Shippai", id)
+			print(
+				`[Dankai] {current.stageId} の段 {id} が{if jikanGire then "時間切れ" else "失敗"}で進んだ（出撃 {kai}）`
+			)
 		end
 		nokosu("Sunda", id)
 		print(`[Dankai] {current.stageId} の段 {id} が済んだ（出撃 {kai}）`)
@@ -566,8 +659,9 @@ local function registerDebugCommands()
 		"",
 		"段階の目標（#159）の今の段・覚えた上忍の撃破と拠点の制圧・残りの対象（nokori）・制圧の段であといくつ落とすか（seiatsuAto）・"
 			.. "今の段が、済む時にまだ発動していない窮地を発動させる段か（kyuchiOkosu。#343。済んだ時は記録に KyuchiOkosu）・"
-			.. "今の段の制限時間の残りの秒（seigenNokori。#399。制限時間の無い段は出ない）と時間切れで進んだ段（jikanGire。"
-			.. "記録は JikanGire）・"
+			.. "今の段の制限時間の残りの秒（seigenNokori。#399。耐える段は済むまでの秒。どちらでもない段は出ない）と失敗で"
+			.. "進んだ段（jikanGire。記録は時間切れが JikanGire、耐える段の将が倒れた時が Shippai）・"
+			.. "済んだ策の済み方（saku。#405。「Monomi:Seiko,Yodo:Shippai」。条件つきの効果を起こさなかった記録は KokaTobashi）・"
 			.. "区画の景色が今の段で向かう進みと時刻（keshiki。#341。段で進む区画だけ。画面の今の値はクライアントの Lighting の"
 			.. " Attribute の KeshikiSusumi）・"
 			.. "今の段で燃えている城の場所（enjo。#348。表のある区画だけ。basho は行ごとの場所で、x・y・z は区画の中心から、"
@@ -641,6 +735,8 @@ local function registerDebugCommands()
 				-- 今の段の制限時間の残り（秒。#399。制限時間の無い段は出ない）と、時間切れで進んだ段（記録は JikanGire）
 				seigenNokori = seigenNokori,
 				jikanGire = jikanGire,
+				-- 済んだ策（失敗しうる段。#405）の済み方（「段 ID:Seiko」「段 ID:Shippai」を「,」でつないだもの。Attribute と同じ）
+				saku = Dankai.sakuTextOf(current),
 				-- 区画の景色が今の段で向かう進み（#341。段で進む区画だけ。全部済んだ後は最後の段の値を画面が持つので出さない）
 				keshiki = keshikiOf(current.stageId, dan),
 				-- 今の段で燃えている城の場所（#348。表 ShiroEnjo.luau の行の ID と、炎・照り返し・煙・炎の形の数、行ごとの場所
@@ -677,9 +773,11 @@ function DankaiService.start()
 	end)
 	DebugCommand.register(
 		"SusumeDankai",
-		"",
-		"段階の目標（#159）の今の段を、条件を満たしたことにして 1 つ進める（門・待つ部隊の効果も起こす）。進めた段の ID を返す",
-		function()
+		"[shippai]",
+		"段階の目標（#159）の今の段を、条件を満たしたことにして 1 つ進める（門・待つ部隊の効果も起こす）。進めた段の ID を返す。"
+			.. "shippai を渡すと、失敗しうる段（制限時間のある段・耐える段。#405）を失敗として進め（失敗の効果が起きる）、"
+			.. "「段 ID:Shippai」を返す（失敗しない段は今までどおり）",
+		function(kekka)
 			local current = state
 			if not current or StageService.getPhase() ~= "Battle" then
 				return "NoDankai"
@@ -688,8 +786,31 @@ function DankaiService.start()
 			if not dan then
 				return "Owari"
 			end
-			hyoka(true)
-			return dan.id
+			local shippai = kekka == "shippai" or kekka == "Shippai"
+			hyoka(true, shippai)
+			return if Dankai.shippaiKa(current, dan.id) then `{dan.id}:Shippai` else dan.id
+		end
+	)
+	DebugCommand.register(
+		"SetDankaiNokori",
+		"<秒>",
+		"今の段の制限時間（耐える段は済むまで）の残りを、この秒にする（#405。時間切れ・耐え切りを待たずに見る。0 で次の評価に"
+			.. "進む）。時間で進まない段は NoByo を返す",
+		function(byo)
+			local current = state
+			if not current or StageService.getPhase() ~= "Battle" then
+				return "NoDankai"
+			end
+			local dan = Dankai.imaOf(current)
+			local now = os.clock()
+			-- 番の時刻をまだ覚えていなければ、先に 1 回評価して覚える
+			if current.banAt == nil then
+				hyoka()
+			end
+			if not dan or not Dankai.setNokoriByo(current, now, DebugCommand.toNumber(byo, "秒")) then
+				return "NoByo"
+			end
+			return `{dan.id}:{math.round((Dankai.nokoriByoOf(current, now) or 0) * 10) / 10}`
 		end
 	)
 	publish()

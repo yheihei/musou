@@ -1322,8 +1322,18 @@ definitions.Iga3 = {
 -- - 敵軍（雑賀）: 総大将の孫市は敵軍の首領で、雑賀の本陣にとどまる（Stages.luau の shuryo。部隊は率いない。孫市の兵は
 --   将のいない本陣の守備の 2 隊目 TekiMagoichi）。副将の狐白・弁天・凪紗・イチヤ・久遠・瀬織と鉄砲頭 8 人は、名前と拠点
 --   だけ先に置いた防衛の部隊（拠点にとどまって守り、近づいた相手だけ迎え撃って戻る）。動き方（凪紗の刺客・イチヤの伝令・
---   久遠の伏兵・動かない狐白）と鉄砲は、後の Issue で足す
+--   久遠の伏兵・動かない狐白）は、後の Issue で足す
 -- - 将のいない拠点の守備は敵軍の拠点 18 に 1 隊ずつで、兵数は倍率の後で 45（#388 と同じ引き方。Config.luau の Butai 節）
+-- - 鉄砲（#402・#405）: 鉄砲頭 8 人の隊は鉄砲隊（部隊の欄 tobidogu。狙う → 一斉に撃つ → 込め直す。射程の内に来た相手の
+--   プレイヤー・将・部隊を撃つ）。本山の鉄砲櫓の隊だけ屋根の下（yane。雨でも撃てる）。柵の隊（z -100）は柵の線（z -40）の
+--   少し先までしか届かないので、柵の手前で待つ味方（中の林 z 80）には届かない。味方の隊と将が撃たれるのは、尾根口・
+--   尾根の鉄砲陣を攻める西の筋と、祭壇へ来る隊（下）
+-- - 雨乞いの祭壇の灯を壊しに来る隊（#405。Heiki.luau の Iga4 の灯 4 つ。部隊の欄 heiki）: 4 段（火薬の策）が済んだ
+--   （か、時間切れで進んだ）時に、段の効果で祭壇のそばへ出る待つ部隊（machi）。凪紗の影分身 2 隊（北の灯・東の灯。東の沢
+--   からの道の上に出る）とイチヤが呼ぶ鉄砲隊（西の灯。本陣からの道の上に出る）はいつも出る。伏せ鉄砲（南の灯。祭壇の
+--   南の縁に出る）は物見の策を落とした時だけ、尾根の鉄砲隊の別働（西の灯。本陣からの道の上に出る）は陽動の策を落とした
+--   時だけ出る（段の効果の条件 moshi。Dankai.luau）。どれも名の無い雑賀の上忍が率い（凪紗の体と型は #408・#411）、
+--   再起しない（灯を出し直した時に、隊も出し直す。HeikiService）。出る場所は、どれも拠点の台か道の上（地形 Iga4Chikei）
 -- - 位置・兵数は仮の値。区画がプレースにできたら目印へ移し、shikenMejirushi を外す
 local IGA4_SENSEN_NISHI =
 	{ "OneGuchi", "OneTeppo", "KuraNishi", "OneToride", "SakuNishi", "SakuNaka", "Yagura", "SaikaHonjin" }
@@ -1357,6 +1367,41 @@ end
 -- 伊賀4 の防衛の部隊（部隊 ID・軍・将（将のいない守備は nil）・守る拠点）
 local function iga4Boei(id: string, gun: Gun.Gun, jonin: string?, kyoten: string): Butai
 	return { id = id, gun = gun, jonin = jonin, hoshin = "Boei", kyoten = kyoten }
+end
+
+-- 伊賀4 の鉄砲頭の隊（部隊 ID・将・守る拠点・屋根の下か）。拠点の防衛で、鉄砲を撃つ（#402 の飛び道具）
+local function iga4Teppo(id: string, jonin: string, kyoten: string, yane: boolean?): Butai
+	local butai = iga4Boei(id, "Tekigun", jonin, kyoten)
+	butai.tobidogu = { shurui = "Teppo", yane = yane }
+	return butai
+end
+
+-- 伊賀4 の雨乞いの祭壇の灯を壊しに来る隊（#405。部隊 ID・将・壊しに行く灯・配置の拠点・出る場所（区画の中心から）・
+-- 鉄砲隊か）。段の効果で出る待つ部隊で、再起しない。配置の拠点は開始時に敵軍の拠点（部隊は自分の軍の拠点から始まる
+-- 決まり）で、出る場所は拠点の中心からのずれ（deruZure）に直して持つ
+local IGA4_TOMOSHIBI_KYOTEN = { HigashiSawa = { x = 180, z = 190 }, SekiJin = { x = 0, z = 330 } }
+local function iga4Tomoshibi(
+	id: string,
+	jonin: string,
+	heiki: string,
+	kyoten: string,
+	x: number,
+	z: number,
+	teppo: boolean
+): Butai
+	local chushin = IGA4_TOMOSHIBI_KYOTEN[kyoten]
+	return {
+		id = id,
+		gun = "Tekigun",
+		jonin = jonin,
+		hoshin = "Koryaku",
+		kyoten = kyoten,
+		machi = true,
+		saikiNashi = true,
+		heiki = heiki,
+		deruZure = { x = x - chushin.x, z = z - chushin.z },
+		tobidogu = if teppo then { shurui = "Teppo" } else nil,
+	}
 end
 
 definitions.Iga4 = {
@@ -1464,14 +1509,22 @@ definitions.Iga4 = {
 		iga4Boei("TekiKuon", "Tekigun", "KariKuon", "OneToride"),
 		iga4Boei("TekiSeori", "Tekigun", "KariSeori", "KuraNishi"),
 		-- 鉄砲頭 8 人（柵 3・尾根 2 = 尾根口と尾根の鉄砲陣・本山 2 = 鉄砲櫓と祝詞の陣・狐白の陣 1）。拠点の防衛
-		iga4Boei("TekiTeppo1", "Tekigun", "KariTeppo1", "SakuNishi"),
-		iga4Boei("TekiTeppo2", "Tekigun", "KariTeppo2", "SakuNaka"),
-		iga4Boei("TekiTeppo3", "Tekigun", "KariTeppo3", "SakuHigashi"),
-		iga4Boei("TekiTeppo4", "Tekigun", "KariTeppo4", "OneGuchi"),
-		iga4Boei("TekiTeppo5", "Tekigun", "KariTeppo5", "OneTeppo"),
-		iga4Boei("TekiTeppo6", "Tekigun", "KariTeppo6", "Yagura"),
-		iga4Boei("TekiTeppo7", "Tekigun", "KariTeppo7", "Norito"),
-		iga4Boei("TekiTeppo8", "Tekigun", "KariTeppo8", "KohakuJin"),
+		-- 鉄砲隊（#402 の飛び道具）。本山の鉄砲櫓の隊は屋根の下（雨でも撃てる）
+		iga4Teppo("TekiTeppo1", "KariTeppo1", "SakuNishi"),
+		iga4Teppo("TekiTeppo2", "KariTeppo2", "SakuNaka"),
+		iga4Teppo("TekiTeppo3", "KariTeppo3", "SakuHigashi"),
+		iga4Teppo("TekiTeppo4", "KariTeppo4", "OneGuchi"),
+		iga4Teppo("TekiTeppo5", "KariTeppo5", "OneTeppo"),
+		iga4Teppo("TekiTeppo6", "KariTeppo6", "Yagura", true),
+		iga4Teppo("TekiTeppo7", "KariTeppo7", "Norito"),
+		iga4Teppo("TekiTeppo8", "KariTeppo8", "KohakuJin"),
+		-- 雨乞いの祭壇の灯を壊しに来る隊（#405。4 段が済んだ時に出る。出る場所は区画の中心から）。影分身は東の沢から
+		-- 祭壇への道の上、イチヤが呼ぶ鉄砲隊と尾根の鉄砲隊の別働は本陣から祭壇への道の上、伏せ鉄砲は祭壇の台の南の縁
+		iga4Tomoshibi("TekiKage1", "KariKage1", "TomoshibiHigashi", "HigashiSawa", 148, 400, false),
+		iga4Tomoshibi("TekiKage2", "KariKage2", "TomoshibiKita", "HigashiSawa", 142, 440, false),
+		iga4Tomoshibi("TekiYobi", "KariYobi", "TomoshibiNishi", "SekiJin", 30, 512, true),
+		iga4Tomoshibi("TekiFuse", "KariFuse", "TomoshibiMinami", "HigashiSawa", 130, 562, true),
+		iga4Tomoshibi("TekiBetsu", "KariBetsu", "TomoshibiNishi", "SekiJin", -10, 508, true),
 	},
 	shikenMejirushi = {
 		kukakuSizeX = 1000,

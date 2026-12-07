@@ -812,6 +812,55 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "山",
 	},
+	-- 伊賀4 の雨乞いの祭壇の灯を壊しに来る隊の将（#405。段の効果で祭壇のそばに出る待つ部隊。どれも名の無い雑賀の上忍で、体は
+	-- 雑賀の下忍の型紙、型は共通の型。仮の役）。KariFuse は伏せ鉄砲の頭（物見の策を落とした時だけ出る）、KariBetsu は
+	-- 尾根の鉄砲隊の別働の頭（陽動の策を落とした時だけ出る）、KariYobi はイチヤが呼ぶ鉄砲隊の頭、KariKage1・2 は凪紗の
+	-- 影分身（凪紗の体と型は #408・#411。それまで名前だけ。同じ戦場に 2 人出るので、名前と頭文字を分ける）
+	KariFuse = {
+		id = "KariFuse",
+		displayName = "伏撃頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "伏",
+	},
+	KariBetsu = {
+		id = "KariBetsu",
+		displayName = "別働頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "別",
+	},
+	KariYobi = {
+		id = "KariYobi",
+		displayName = "増援頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "増",
+	},
+	KariKage1 = {
+		id = "KariKage1",
+		displayName = "影の壱",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "壱",
+	},
+	KariKage2 = {
+		id = "KariKage2",
+		displayName = "影の弐",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "弐",
+	},
 }
 
 Characters.definitions = definitions

@@ -91,9 +91,9 @@ test(
 				expect(Config.OkimonoMitame[teigi.mitame] ~= nil).toBe(true)
 			end
 		end
-		-- 伊賀3 の 4 つ
-		expect(kazu).toBe(4)
-		-- 要石（#362）は、使う行が無くても形と秒の行が残っている（#399。祭壇の灯に使う）
+		-- 伊賀3 の 4 つと、伊賀4 の祭壇の灯 4 つ（#405。見た目は要石）
+		expect(kazu).toBe(8)
+		-- 要石（#362）は、伊賀4 の祭壇の灯の見た目（#405）。形と秒の行がある
 		expect((OkimonoMitame.get("Kanameishi") :: any).shurui).toBe("Kanameishi")
 		for _, jotai in { "Mamoru", "Hataraita", "Kowasareta" } do
 			expect(#katachi("Kanameishi", jotai).buhin > 0).toBe(true)

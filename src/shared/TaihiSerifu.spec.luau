@@ -65,6 +65,12 @@ local KUMI_MADA: { [string]: { [string]: boolean } } = {
 		KariTeppo6 = true,
 		KariTeppo7 = true,
 		KariTeppo8 = true,
+		-- 祭壇の灯を壊しに来る隊の将（#405。名の無い雑賀の上忍）
+		KariFuse = true,
+		KariBetsu = true,
+		KariYobi = true,
+		KariKage1 = true,
+		KariKage2 = true,
 	},
 }
 

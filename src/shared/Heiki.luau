@@ -47,6 +47,10 @@
 --     UtsuYoseMin 以上・届く距離（行の欄 todoku。省くと UtsuTodoku）以内にいる、相手の軍の下忍の個体のうち、いちばん
 --     固まっている所。いなければ行の場所（x, z）。放した後は、着くまでに敵が動いても変えない。発ごとのずれ（chirashi）は、
 --     寄せた所を中心に今までどおり足す。サーバーが放す時に選び、Attribute で描き手へ渡す（HeikiService）
+-- - 値の組（行の欄 kumi。#405 の伊賀4 の祭壇の灯）: 行に組の名前（Config.luau の Heiki 節の Kumi の行）を書いた兵器は、
+--   守る秒・出し直しの秒・耐久・士気の量を、節の値の代わりに組の行の値で数える（行に無い値は節の値。paramsOf）。省いた
+--   兵器は今までどおり節の値。組は出撃の途中で替えられる（段の効果 HeikiKae。HeikiService.setKumi）。替えた組は、次に
+--   出る・出し直す時から効く（守っている間の残り秒と耐久は、出た時の組のまま数える）
 
 local Config = require("./Config")
 
@@ -114,6 +118,8 @@ export type Teigi = {
 	mitame: string,
 	-- 守っている間に撃ち続ける（#345）。省くと撃たない。見た目の種類の行に、撃つ動き（形の表の欄 utsu）が要る
 	utsu: Utsu?,
+	-- 値の組（#405。Config.luau の Heiki 節の Kumi の行の名前。冒頭の「値の組」）。省くと節の値
+	kumi: string?,
 }
 
 -- Machi はまだ出ていない（段の番か手前の拠点を待っている）、Mamoru は出ていて守っている、Hataraita は働いた、
@@ -241,6 +247,58 @@ local definitions: { [string]: { Teigi } } = {
 			yagura = { "NinoYaguraNishi", "NinoYaguraHigashi" },
 		},
 	},
+	-- 伊賀4 の雨乞いの祭壇の灯（#405。本人の確定 2026-12-07「祭壇の灯は、伊賀3 の攻城兵器の守りと要石の見た目替えで作る」）。
+	-- 5 段（四方の灯。Dankai.luau の Tomoshibi）の番の間、祭壇の中心 (130, 520) から東西南北へ 26 の所に 4 つ出る（祭壇の
+	-- 台の上の平らな所。拠点の範囲 80 × 80 の中）。手前の拠点は雨乞いの祭壇。値の組 Tomoshibi で、各 45 秒守ると点り
+	-- （働く）、壊されたら 60 秒後に出し直す。4 つとも点ったら次の段（最後の祈り）へ進む（HeikiZenin）。働きは無い
+	-- （門も士気も動かさない）。見た目は要石（注連縄を巻いた石と光の玉。OkimonoMitame.luau の Kanameishi）。壊しに来る隊は
+	-- 配置の部隊の欄 heiki（Haichi.luau の Iga4）
+	Iga4 = {
+		{
+			id = "TomoshibiKita",
+			name = "北の灯",
+			dan = "Tomoshibi",
+			kyoten = "Saidan",
+			x = 130,
+			z = 494,
+			mitame = "Kanameishi",
+			hataraki = {},
+			kumi = "Tomoshibi",
+		},
+		{
+			id = "TomoshibiHigashi",
+			name = "東の灯",
+			dan = "Tomoshibi",
+			kyoten = "Saidan",
+			x = 156,
+			z = 520,
+			mitame = "Kanameishi",
+			hataraki = {},
+			kumi = "Tomoshibi",
+		},
+		{
+			id = "TomoshibiMinami",
+			name = "南の灯",
+			dan = "Tomoshibi",
+			kyoten = "Saidan",
+			x = 130,
+			z = 546,
+			mitame = "Kanameishi",
+			hataraki = {},
+			kumi = "Tomoshibi",
+		},
+		{
+			id = "TomoshibiNishi",
+			name = "西の灯",
+			dan = "Tomoshibi",
+			kyoten = "Saidan",
+			x = 104,
+			z = 520,
+			mitame = "Kanameishi",
+			hataraki = {},
+			kumi = "Tomoshibi",
+		},
+	},
 }
 
 Heiki.definitions = definitions
@@ -312,6 +370,26 @@ function Heiki.shikiSageOf(stageId: string, id: string, params: Params?): number
 	local p = params or Config.Heiki
 	local stage = p.HatarakiShikiSage[stageId]
 	return if stage then stage[id] else nil
+end
+
+-- 値の組 name が Config.luau の Heiki 節の Kumi にあるか（#405）
+function Heiki.kumiAruKa(name: string, params: Params?): boolean
+	local kumi = (params or Config.Heiki).Kumi
+	return kumi ~= nil and kumi[name] ~= nil
+end
+
+-- 値の組 kumi（#405。省くか、行が無ければ節の値そのもの）で数える時の値。節の値の写しに、組の行にある値だけを上書きする
+function Heiki.paramsOf(kumi: string?, params: Params?): Params
+	local p = params or Config.Heiki
+	local gyo = if kumi and p.Kumi then p.Kumi[kumi] else nil
+	if not gyo then
+		return p
+	end
+	local result = table.clone(p)
+	for key, value in gyo :: { [string]: number } do
+		(result :: any)[key] = value
+	end
+	return result
 end
 
 -- 出撃ごとの、兵器 id の記録（まだ出ていない）
@@ -739,10 +817,16 @@ function Heiki.check(
 			if not kyoten[teigi.kyoten] then
 				table.insert(problems, `{stageId} の兵器 {teigi.id} の拠点 {teigi.kyoten} が配置に無い`)
 			end
+			if teigi.kumi ~= nil and not Heiki.kumiAruKa(teigi.kumi, p) then
+				table.insert(
+					problems,
+					`{stageId} の兵器 {teigi.id} の値の組 {teigi.kumi} が Config.Heiki.Kumi に無い`
+				)
+			end
 			local utsu = teigi.utsu
 			if utsu then
 				-- 撃ち続ける欄（#345）。1 発目が出る前に守り切る・間隔が 0 の行は撃てない
-				if utsu.kankaku <= 0 or utsu.hajime < 0 or utsu.hajime >= p.MamoruByo then
+				if utsu.kankaku <= 0 or utsu.hajime < 0 or utsu.hajime >= Heiki.paramsOf(teigi.kumi, p).MamoruByo then
 					table.insert(
 						problems,
 						`{stageId} の兵器 {teigi.id} の撃つ間隔か 1 発目の秒が正しくない`

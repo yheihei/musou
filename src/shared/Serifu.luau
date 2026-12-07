@@ -124,6 +124,27 @@ local definitions: { [string]: string } = {
 	DankaiIga4Chakujin = "関の陣を落とせ！",
 	DankaiIga4Monomi = "物見を 3 つ落とせ！",
 	DankaiIga4Yodo = "西の尾根口を取れ！",
+	-- 伊賀4 の 4 段からの段階の目標（#405。火薬の策・四方の灯・最後の祈り。開発の仮の文）
+	DankaiIga4Kayaku = "火薬蔵を 2 つ落とせ！",
+	DankaiIga4Tomoshibi = "祭壇の灯を 4 つ守り切れ！",
+	DankaiIga4Inori = "岩爺の祈りを守れ！",
+	-- 伊賀4 の雨乞いまでの策の連鎖の台詞（#405。Dankai.luau の Iga4 の段の効果 Serifu）。最初の一斉射撃の 3 行は本人の文
+	-- （#405 の本文）。ほかは開発の仮の文で、台詞の Issue（#416）でそろえる。物語の行（下の monogatariIds）と、話者の
+	-- 最終離脱で捨てるかの分け（SerifuMujun）にはまだ入れていない（待ちが重なれば早送りされる汎用の行の扱い。#416 で決める）
+	Iga4Issei1 = "狐白の言ったとおりだ。風魔が絵巻を奪いに来た",
+	Iga4Issei2 = "これでは近づけない",
+	Iga4Issei3 = "雨を呼ぶ。それまで時を稼げ",
+	Iga4MonomiSeiko = "物見は潰した。鉄砲の射線が読めるぞ！",
+	Iga4MonomiShippai = "物見を残したか…。祭壇を狙われるぞ",
+	Iga4YodoSeiko = "尾根の鉄砲は俺たちが引き受ける。祭壇は撃たせん！",
+	Iga4YodoShippai = "尾根を取れなかった…。尾根の鉄砲が祭壇へ向くぞ",
+	Iga4KayakuSeiko = "火薬蔵を落とした！ 込め直しが遅くなるはずよ",
+	Iga4KayakuShippai = "火薬が残った…。灯を守る時が長くなるぞ",
+	Iga4Tomoshibi = "四方に灯を点す。祈りが済むまで、灯を守ってくれ",
+	Iga4Inori = "灯は点った。最後の祈りじゃ。わしから離れるな",
+	Iga4AmagoiSeiko = "来たぞ、雨じゃ！ 火縄はもう使えん！",
+	Iga4AmagoiShippai1 = "雑賀の鉄砲、三段撃ち！",
+	Iga4AmagoiShippai2 = "雨は来ない…。このまま押し通るしかない！",
 	-- 伊賀3 の 4 段の倒せない強敵「狐白でない者」（#249）が現れた時と去る時の台詞の並び（#369。Dankai.luau の kyoteki の
 	-- deru・saru）。出た時は狐白 → アトザ（倒せないことを伝える。#252 の案）、去る時は狐白 → アトザ → ハヤテ。狐白の 2 行は
 	-- 開発の仮の文（今の狐白の行に合わせ、短く冷たく「…」で始める）。去る時のアトザ・ハヤテの行は本人の文（2026-12-06）で、

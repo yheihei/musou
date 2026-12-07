@@ -165,6 +165,9 @@ type Okimono = {
 	-- 着く所を敵へ寄せた発の数と、最後に放した発の着く所（窓口用。#345 の PM判断 2026-12-06）
 	utsuYoseta: number,
 	utsuMato: { [string]: any }?,
+	-- 今の値の組（#405。Config.luau の Heiki 節の Kumi の行の名前。始めは表の行の欄 kumi。段の効果 HeikiKae で替わる。
+	-- nil は節の値）
+	kumi: string?,
 }
 
 -- 放す時に決めた、その発の着く所の中心（ワールド。発ごとのずれを足す前）と、数えた敵の下忍の個体の数（0 なら行の場所）
@@ -188,6 +191,11 @@ local kuzureta: { [string]: boolean } = {}
 -- 兵器 ID → 壊しに来る隊（配置の heiki がその兵器の、相手の軍の部隊。サービスが読む配置から）と、この出撃の人数
 local taiOf: { [string]: { Haichi.Butai } } = {}
 local partySize: number? = nil
+
+-- 兵器 okimono を数える値（#405。今の値の組で上書きした Heiki 節の値。組の無い兵器は節の値そのもの）
+local function paramsOf(okimono: Okimono): Heiki.Params
+	return Heiki.paramsOf(okimono.kumi)
+end
 
 local function folderOf(): Folder
 	local folder = workspace:FindFirstChild(Heiki.FOLDER)
@@ -337,13 +345,13 @@ local function utsusu(okimono: Okimono)
 	local model = tsukuru(okimono)
 	model:SetAttribute("Jotai", jotai)
 	model:SetAttribute("Taikyu", math.ceil(state.taikyu))
-	model:SetAttribute("MaxTaikyu", Config.Heiki.MaxTaikyu)
+	model:SetAttribute("MaxTaikyu", paramsOf(okimono).MaxTaikyu)
 	model:SetAttribute("Nokori", math.ceil(state.nokori))
 	local billboard = model:FindFirstChild(OkimonoMitame.OBI)
 	local waku = if billboard then billboard:FindFirstChild("Waku") else nil
 	local nakami = if waku then waku:FindFirstChild("Nakami") else nil
 	if nakami and nakami:IsA("Frame") then
-		nakami.Size = UDim2.fromScale(Heiki.wariaiOf(state), 1)
+		nakami.Size = UDim2.fromScale(Heiki.wariaiOf(state, paramsOf(okimono)), 1)
 	end
 	local nokori = if billboard then billboard:FindFirstChild("Nokori") else nil
 	if nokori and nokori:IsA("TextLabel") then
@@ -478,7 +486,9 @@ local function hataraku(okimono: Okimono, stage: string)
 			end
 		end
 	end
-	local kekka = ShikiService.ageru(MOCHINUSHI, Config.Heiki.ShikiMamotta, "HeikiMamotta")
+	-- 守り切った時の士気（値の組で 0 にした兵器は上げず、知らせも出さない。#405）
+	local shikiMamotta = paramsOf(okimono).ShikiMamotta
+	local kekka = if shikiMamotta > 0 then ShikiService.ageru(MOCHINUSHI, shikiMamotta, "HeikiMamotta") else nil
 	nokosu("ShikiMamotta", `{MOCHINUSHI}:{if kekka then `{kekka.mae}>{kekka.ato}` else "-"}`)
 	DankaiService.heikiHataraita(teigi.id)
 end
@@ -763,7 +773,9 @@ local function okosu(okimono: Okimono, dekigoto: Heiki.Dekigoto, stage: string)
 	elseif dekigoto == "Kowasareta" then
 		print(`[Heiki] {stage} の兵器 {id} が壊された（{okimono.state.kowasareta} 回目）`)
 		local aite = Gun.opponentOf(MOCHINUSHI)
-		local kekka = ShikiService.ageru(aite, Config.Heiki.ShikiKowasareta, "HeikiKowashita")
+		-- 壊された時の士気（値の組で 0 にした兵器は上げず、知らせも出さない。#405）
+		local shikiKowasareta = paramsOf(okimono).ShikiKowasareta
+		local kekka = if shikiKowasareta > 0 then ShikiService.ageru(aite, shikiKowasareta, "HeikiKowashita") else nil
 		nokosu("ShikiKowasareta", `{aite}:{if kekka then `{kekka.mae}>{kekka.ato}` else "-"}`)
 	elseif dekigoto == "Kiki" then
 		kikiKaisu += 1
@@ -808,7 +820,7 @@ local function susumeru(dt: number)
 			kyotenMikata = kyotenMikata(okimono),
 			damage = damage,
 			dekiru = dekiruKa(okimono),
-		})
+		}, paramsOf(okimono))
 		-- 見た目を先に写してから、働きと士気を起こす（1 件が失敗しても、ほかの兵器を止めない）
 		utsusu(okimono)
 		for _, dekigoto in dekigotoList do
@@ -897,6 +909,7 @@ local function onStarted(info: StageService.StartInfo)
 			detaAt = nil,
 			hatarakuAt = nil,
 			hatarakiAt = nil,
+			kumi = teigi.kumi,
 			utsuHanatta = 0,
 			utsuChakudan = 0,
 			utsuTaoshita = 0,
@@ -968,6 +981,18 @@ function HeikiService.kyotenMachiOf(): { string }
 		end
 	end
 	return result
+end
+
+-- 兵器 heikiId の値の組を kumi（Config.luau の Heiki 節の Kumi の行の名前）へ替える（#405。段の効果 HeikiKae）。次に出る・
+-- 出し直す時から、その組の守る秒・出し直しの秒・耐久で数える。兵器が無いか、組が無ければ false
+function HeikiService.setKumi(heikiId: string, kumi: string): boolean
+	local okimono = find(heikiId)
+	if not okimono or not Heiki.kumiAruKa(kumi) then
+		return false
+	end
+	okimono.kumi = kumi
+	nokosu("Kumi", `{heikiId}:{kumi}`)
+	return true
 end
 
 local function round(value: number): number
@@ -1060,7 +1085,11 @@ local function registerDebugCommands()
 					hatarakiAt = okimono.hatarakiAt,
 					jotai = state.jotai,
 					taikyu = round(state.taikyu),
-					maxTaikyu = Config.Heiki.MaxTaikyu,
+					maxTaikyu = paramsOf(okimono).MaxTaikyu,
+					-- 今の値の組（#405。無ければ節の値）と、その組で数える守る秒・出し直しの秒
+					kumi = okimono.kumi,
+					mamoruByo = paramsOf(okimono).MamoruByo,
+					dashiNaoshiByo = paramsOf(okimono).DashiNaoshiByo,
 					nokori = round(state.nokori),
 					deta = state.deta,
 					kowasareta = state.kowasareta,
@@ -1134,7 +1163,7 @@ local function registerDebugCommands()
 			if not okimono then
 				return "NoHeiki"
 			end
-			if not Heiki.setTaikyu(okimono.state, DebugCommand.toNumber(value, "耐久")) then
+			if not Heiki.setTaikyu(okimono.state, DebugCommand.toNumber(value, "耐久"), paramsOf(okimono)) then
 				return "NotMamoru"
 			end
 			utsusu(okimono)
@@ -1184,6 +1213,16 @@ function HeikiService.start()
 	HoshinService.setHeikiProvider(HeikiService.ichiOf)
 	HoshinService.setHeikiMachiProvider(HeikiService.machiOf)
 	DankaiService.setTorikaesuProvider(HeikiService.kyotenMachiOf)
+	-- 段の効果 HeikiKae（#405）を受ける: 兵器の値の組を替える
+	DankaiService.setKokaUke("HeikiKae", function(koka): string?
+		local kaeta: { string } = {}
+		for _, heikiId in koka.heiki or {} do
+			if koka.kumi and HeikiService.setKumi(heikiId, koka.kumi) then
+				table.insert(kaeta, heikiId)
+			end
+		end
+		return `{tostring(koka.kumi)}:{table.concat(kaeta, ",")}`
+	end)
 	StageService.started:Connect(onStarted)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then

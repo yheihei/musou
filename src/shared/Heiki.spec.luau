@@ -339,6 +339,23 @@ test(
 			ShikiKowasareta = 25,
 			YaguraShikiSage = 8,
 			HatarakiShikiSage = { Iga3 = { Hiyadai = 20 } },
+			-- 値の組（#405）。伊賀4 の祭壇の灯（45 秒守る。火薬の策を落とすと 60 秒の組へ）
+			Kumi = {
+				Tomoshibi = {
+					MamoruByo = 45,
+					DashiNaoshiByo = 60,
+					MaxTaikyu = 400,
+					ShikiMamotta = 0,
+					ShikiKowasareta = 0,
+				},
+				TomoshibiNagai = {
+					MamoruByo = 60,
+					DashiNaoshiByo = 60,
+					MaxTaikyu = 400,
+					ShikiMamotta = 0,
+					ShikiKowasareta = 0,
+				},
+			},
 		})
 		expect(Heiki.shikiSageOf("Iga3", "Hiyadai")).toBe(20)
 		expect(Heiki.shikiSageOf("Iga3", "Shosha")).toBe(nil)
@@ -363,7 +380,7 @@ test(
 )
 
 test(
-	"兵器の表に誤りが無い。表のあるステージは伊賀3 だけで、伊賀1・伊賀2 には兵器も、兵器を狙う部隊も無い",
+	"兵器の表に誤りが無い。表のあるステージは伊賀3 と伊賀4（祭壇の灯。#405）で、伊賀1・伊賀2 には兵器も、兵器を狙う部隊も無い",
 	function()
 		expect(Heiki.check(kyotenOf, monOf, danOf)).toEqual({})
 		local stageIds = {}
@@ -371,13 +388,13 @@ test(
 			table.insert(stageIds, stageId)
 		end
 		table.sort(stageIds)
-		expect(stageIds).toEqual({ "Iga3" })
+		expect(stageIds).toEqual({ "Iga3", "Iga4" })
 		expect(Heiki.listOf("Iga1")).toEqual({})
 		expect(Heiki.listOf("Iga2Shin")).toEqual({})
 		expect(Heiki.listOf(nil)).toEqual({})
 		for stageId, haichi in Haichi.definitions do
 			for _, butai in haichi.butai do
-				if stageId ~= "Iga3" then
+				if stageId ~= "Iga3" and stageId ~= "Iga4" then
 					expect(butai.heiki).toBe(nil)
 					-- 兵器の表が無いので、戦線の部隊が守りに行く兵器も無い
 					for _, teigi in Heiki.listOf(stageId) do

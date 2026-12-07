@@ -2312,6 +2312,8 @@ export type DankaiSection = {
 	TaihiMachiByo: number,
 	-- 段が済んだときの効果 ShikiAgeru で、軍全体の士気に足す量（ステージ ID → 段 ID → 量。#202。引くのは Dankai.shikiAgeOf）
 	ShikiAge: { [string]: { [string]: number } }?,
+	-- 段の効果が名前で引く量（ステージ ID → 量の名前 → 値。#405。引くのは Dankai.ryoOf）
+	Ryo: { [string]: { [string]: number } }?,
 }
 
 export type WanaSection = {
@@ -2428,6 +2430,17 @@ export type HeikiSection = {
 	YaguraShikiSage: number,
 	-- 働き ShikiSageru で下げる量（ステージ ID → 兵器 ID → 量。引くのは Heiki.shikiSageOf）
 	HatarakiShikiSage: { [string]: { [string]: number } },
+	-- 値の組（#405。組の名前 → 上書きする値。兵器の表の行の欄 kumi と段の効果 HeikiKae が引く。Heiki.paramsOf）
+	Kumi: { [string]: HeikiKumi }?,
+}
+
+-- 攻城兵器の値の組（#405）。書いた値だけ、Heiki 節の同じ名前の値の代わりに使う
+export type HeikiKumi = {
+	MamoruByo: number?,
+	DashiNaoshiByo: number?,
+	MaxTaikyu: number?,
+	ShikiMamotta: number?,
+	ShikiKowasareta: number?,
 }
 
 -- 置物の見た目の動き（#303。種類ごと。形は OkimonoMitame.luau）
@@ -11340,6 +11353,10 @@ local Config: Config = {
 		-- 「ガンジーが3体出たときは敵の士気が大きく上がって」）。仮の値
 		-- 伊賀3 の 2 段の奇襲（於兎・宇迦）を返り討ちにして段が済んだ時に、味方軍の士気を +8（#248 の本文。仮の値）
 		ShikiAge = { Iga2Shin = { Wana = 30 }, Iga3 = { Kishu = 8 } },
+		-- 段の効果が名前で引く量（ステージ ID → 量の名前 → 値。#405。効果の欄 ryo・komenaoshi・nerai。引くのは Dankai.ryoOf）。
+		-- 士気の量・兵数の損害の割合・飛び道具の倍率を、表（Dankai.luau）に数値で書かずにここへ置く。伊賀4 の行は下の
+		-- 「伊賀4」のまとまりで足す
+		Ryo = {},
 		-- 段の効果で同じ拠点へ続けて出す部隊（Haichi.luau の machi）を、中心から東西へずらす幅（スタッド。#159 の
 		-- PM判断 2026-11-20。五の砦と七の砦に 3 隊ずつ出るので、将が 1 点に重ならないように）。遊んで決めた値でない
 		ShutsugenZure = 14,
@@ -11390,6 +11407,9 @@ local Config: Config = {
 		-- 働き ShikiSageru（Heiki.luau）で、働きの軍の軍全体の士気を下げる量（ステージ ID → 兵器 ID ごと）。下がる側の軍の倍率
 		-- （Shiki 節の SageBairitsu。敵軍 0.5）が掛かるので、伊賀3 の火矢台は敵軍の士気を実際には 10 下げる
 		HatarakiShikiSage = { Iga3 = { Hiyadai = 20 } },
+		-- 値の組（#405。組の名前 → 上書きする値。兵器の表の行の欄 kumi と、段の効果 HeikiKae が引く。Heiki.paramsOf）。
+		-- 書いた値だけ、この節の同じ名前の値の代わりに使う。伊賀4 の祭壇の灯の組は下の「伊賀4」のまとまりで足す
+		Kumi = {},
 	},
 
 	-- 置物の見た目の動き（#303。攻城兵器の模型の、守っている間の小さな動きと、働いた時の一度きりの動き。見た目の種類
@@ -13301,10 +13321,44 @@ do
 		TekiTeppo6 = 200,
 		TekiTeppo7 = 200,
 		TekiTeppo8 = 200,
+		-- 雨乞いの祭壇の灯を壊しに来る隊（#405。段の効果で祭壇のそばに出る待つ部隊。倍率の後で 影分身 80 ずつ・イチヤが
+		-- 呼ぶ鉄砲隊 100・伏せ鉄砲 100・尾根の鉄砲隊の別働 150。伏せ鉄砲と別働は、物見・陽動の策を落とした時だけ出る）
+		TekiKage1 = 16,
+		TekiKage2 = 16,
+		TekiYobi = 20,
+		TekiFuse = 20,
+		TekiBetsu = 30,
 	}
 	Config.Butai.HeisuBairitsu.Iga4 = { Mikatagun = 5, Tekigun = 5 }
 	-- 開始時の士気（Shiki 節の StageInitial。敵 80・味方 60）
 	Config.Shiki.StageInitial.Iga4 = { Tekigun = 80, Mikatagun = 60 }
+	-- 雨乞いまでの策の連鎖（#405。Dankai.luau の Iga4 の段の効果が名前で引く量。Dankai 節の Ryo）。本文の表の値で、
+	-- 強さは本人が遊んで決める
+	-- - 士気は軍全体の士気に足す・引く量。上げる量はそのまま足し、上限 100 で止まる（開始時の敵 80 から、物見の失敗で 90、
+	--   陽動の失敗で 100）。下げる量は、下がる側の軍の倍率（Shiki 節の SageBairitsu。敵軍 0.5）が掛かるので、雨の「敵 −25」は
+	--   50 と書く（実際に 25 下がる）
+	-- - 飛び道具の倍率は、鉄砲の行（Tobidogu 節の Shurui.Teppo）の狙う秒 1.2・込め直し 3.5 に掛ける倍率（ステージ全体で
+	--   1 つ。#402 の PM判断）。物見の成功で予兆 1.6 秒、火薬の成功で込め直し 6 秒、雨乞いの失敗（三段撃ち）で込め直し 1.5 秒
+	local ryo = Config.Dankai.Ryo :: { [string]: { [string]: number } }
+	ryo.Iga4 = {
+		IsseiSongai = 0.2, -- 最初の一斉射撃（1 段が済んだ時）で、関の陣へ出た味方の 4 隊が失う兵数の割合
+		MonomiNerai = 1.6 / 1.2, -- 物見の策の成功: 予兆（狙う秒）1.2 → 1.6 秒
+		MonomiShippaiShiki = 10, -- 物見の策の失敗: 敵士気 +10
+		YodoShippaiShiki = 15, -- 陽動の策の失敗: 敵士気 +15
+		KayakuKomenaoshi = 6 / 3.5, -- 火薬の策の成功: 込め直し 3.5 → 6 秒
+		KayakuShippaiShiki = 10, -- 火薬の策の失敗: 敵士気 +10
+		AmagoiTekiSage = 50, -- 雨乞いの成功: 敵士気 −25（敵軍の下がる倍率 0.5 が掛かる）
+		AmagoiMikataAge = 20, -- 雨乞いの成功: 味方士気 +20
+		AmagoiShippaiShiki = 100, -- 雨乞いの失敗: 敵士気を 100 に（上限で止まる）
+		SandanKomenaoshi = 1.5 / 3.5, -- 雨乞いの失敗（三段撃ち）: 込め直し 1.5 秒
+	}
+	-- 祭壇の灯（#405。Heiki.luau の Iga4 の 4 行の値の組。Heiki 節の Kumi）。各 45 秒守ると点り、壊されたら 60 秒後に
+	-- 出し直す。火薬の策を落とすと、守る秒が 60 の組へ替わる（段の効果 HeikiKae）。耐久は攻城兵器（750）より低く、灯 1 つ
+	-- ごとの士気の上下は無い（雨乞いの成否で、最後にまとめて動く）
+	local kumi = Config.Heiki.Kumi :: { [string]: HeikiKumi }
+	kumi.Tomoshibi = { MamoruByo = 45, DashiNaoshiByo = 60, MaxTaikyu = 400, ShikiMamotta = 0, ShikiKowasareta = 0 }
+	kumi.TomoshibiNagai =
+		{ MamoruByo = 60, DashiNaoshiByo = 60, MaxTaikyu = 400, ShikiMamotta = 0, ShikiKowasareta = 0 }
 	-- 連合軍の岩爺と咲耶（KariGanziRen・KariSakuyaRen）と雑賀の副将の狐白（KariKohakuSai）は、伊賀2・3 と同じ人物なので、
 	-- 人物の型（Kata 節の Kojin）・はめの見張り（Hamari）・試験用の型の役（Kari の Yaku）の同じ表を使う（表は写さない。
 	-- AGENTS.md「キャラの型とモーション」）。試験用の型は、伊賀2・3 と同じく出撃した時から入れておく（Kari の Stage）

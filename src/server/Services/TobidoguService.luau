@@ -20,7 +20,8 @@
 --   合図の前に切れる（JoninService.setHealth）ので、将 → 軍団の対応をここで持つ（kashiraOf）。再編・増援で作り直した部隊も
 --   軍団で引く
 -- - 倍率（込め直しの秒・予兆の秒）とミニマップに射線を出すかは、策の側（#405）が setKomenaoshiBairitsu・setNeraiBairitsu・
---   setMinimap で書き、ここが読む。出撃とロビーへ戻る時に戻す
+--   setMinimap で書き、ここが読む。出撃とロビーへ戻る時に戻す。策の側の入口は、段の効果 TobidoguKae（Dankai.luau。
+--   DankaiService.setKokaUke で受ける。倍率は量の名前で Config.luau の Dankai 節の Ryo から引く）
 -- - 天気（#404）が雨の間は撃たない。屋根の下の印（配置の tobidogu の yane）がある隊だけは雨でも撃てる（Tobidogu.uteru）。
 --   雨かを読むのは下の ameKa の 1 か所だけ（天気の状態 TenkiService.ameKa。窓口の SetTobidoguAme は、天気を変えずに
 --   飛び道具だけ雨として試す値）。戦闘の中で雨が降り出した（降っていない → 降っている）時は、雨で撃てなくなる隊の将が
@@ -39,6 +40,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
@@ -56,6 +58,7 @@ local Vfx = require(script.Parent.Parent.Combat.Vfx)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local DamageService = require(script.Parent.DamageService)
+local DankaiService = require(script.Parent.DankaiService)
 local EnemyService = require(script.Parent.EnemyService)
 local GeninKotaiService = require(script.Parent.GeninKotaiService)
 local GundanService = require(script.Parent.GundanService)
@@ -1037,6 +1040,26 @@ function TobidoguService.start()
 	-- 撃てる間、隊の下忍の個体を持ち場で構えさせる（#403）
 	EnemyService.setMochibaProvider(TobidoguService.mochibaOf)
 	registerDebugCommands()
+	-- 段の効果 TobidoguKae（#405）を受ける: 書いてある欄だけ、ステージ全体の倍率とミニマップの表示を替える
+	DankaiService.setKokaUke("TobidoguKae", function(koka, stageId): string?
+		local komenaoshi = if koka.komenaoshi then Dankai.ryoOf(stageId, koka.komenaoshi) else nil
+		local nerai = if koka.nerai then Dankai.ryoOf(stageId, koka.nerai) else nil
+		if komenaoshi then
+			TobidoguService.setKomenaoshiBairitsu(komenaoshi)
+		end
+		if nerai then
+			TobidoguService.setNeraiBairitsu(nerai)
+		end
+		if koka.minimap ~= nil then
+			TobidoguService.setMinimap(koka.minimap)
+		end
+		return string.format(
+			"Komenaoshi:%.3f Nerai:%.3f Minimap:%s",
+			bairitsu.komenaoshi,
+			bairitsu.nerai,
+			tostring(bairitsu.minimap)
+		)
+	end)
 
 	task.spawn(function()
 		while true do

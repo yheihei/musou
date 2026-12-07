@@ -1573,17 +1573,31 @@ test(
 )
 
 test(
-	"部隊の飛び道具（tobidogu）は試験用ステージの東の守備（Teki2）だけにあり、伊賀1〜3 の部隊には無い（#402）",
+	"部隊の飛び道具（tobidogu）は試験用ステージの東の守備（Teki2）と、伊賀4 の鉄砲頭 8 隊・祭壇へ来る鉄砲隊 3 隊（#405）にあり、伊賀1〜3 の部隊には無い（#402）",
 	function()
 		local aru: { [string]: string } = {}
 		for stageId, haichi in Haichi.definitions do
 			for _, butai in haichi.butai do
 				if butai.tobidogu then
-					aru[`{stageId}/{butai.id}`] = butai.tobidogu.shurui
+					aru[`{stageId}/{butai.id}`] = butai.tobidogu.shurui .. (if butai.tobidogu.yane then ":yane" else "")
 				end
 			end
 		end
-		expect(aru).toEqual({ ["Test/Teki2"] = "Teppo" })
+		expect(aru).toEqual({
+			["Test/Teki2"] = "Teppo",
+			["Iga4/TekiTeppo1"] = "Teppo",
+			["Iga4/TekiTeppo2"] = "Teppo",
+			["Iga4/TekiTeppo3"] = "Teppo",
+			["Iga4/TekiTeppo4"] = "Teppo",
+			["Iga4/TekiTeppo5"] = "Teppo",
+			-- 本山の鉄砲櫓は屋根の下（雨でも撃てる）
+			["Iga4/TekiTeppo6"] = "Teppo:yane",
+			["Iga4/TekiTeppo7"] = "Teppo",
+			["Iga4/TekiTeppo8"] = "Teppo",
+			["Iga4/TekiYobi"] = "Teppo",
+			["Iga4/TekiFuse"] = "Teppo",
+			["Iga4/TekiBetsu"] = "Teppo",
+		})
 	end
 )
 

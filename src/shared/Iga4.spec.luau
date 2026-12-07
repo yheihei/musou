@@ -2,7 +2,8 @@
 -- 伊賀4「雑賀の山の決戦」の土台（#398 の本人の確定 2026-12-07。#399。Stages.luau・Haichi.luau・Dankai.luau の Iga4）の定義の
 -- 検査。定義の整合（Haichi.validate・Dankai.check・Heiki.check・EngunMon.check）は Haichi.spec・Dankai.spec・Heiki.spec・
 -- EngunMon.spec が全ステージをたどるので、ここでは伊賀4 の中身（選択画面と進行に出ない・区画と拠点 20・門 7 が地図
--- docs/map/iga-4.md のとおり・道筋がつながる・味方の筋・雑賀の敵軍と兵数・1〜3 段と制限時間・要石の見た目が残っている）と、
+-- docs/map/iga-4.md のとおり・道筋がつながる・味方の筋・雑賀の敵軍と兵数・1〜5 段と制限時間・雨乞いまでの策の連鎖 #405・
+-- 祭壇の灯と壊しに来る隊）と、
 -- 岩爺・咲耶・狐白が確定した型を同じ表から読むことを見る。Studio の出撃と通しの確かめの代わりにはしない
 local Characters = require("./Characters")
 local Config = require("./Config")
@@ -10,6 +11,7 @@ local Dankai = require("./Dankai")
 local EngunMon = require("./EngunMon")
 local Haichi = require("./Haichi")
 local Heiki = require("./Heiki")
+local Iga4Chikei = require("./Iga4Chikei")
 local Jonin = require("./Jonin")
 local JoninKarada = require("./JoninKarada")
 local KaoGraphic = require("./KaoGraphic")
@@ -29,6 +31,7 @@ local ShiroEnjo = require("./ShiroEnjo")
 local Shohai = require("./Shohai")
 local Stages = require("./Stages")
 local TaihiSerifu = require("./TaihiSerifu")
+local Tobidogu = require("./Tobidogu")
 local Ugoki = require("./Ugoki")
 local testkit = require("@testkit")
 
@@ -164,6 +167,15 @@ local TEKI_SHO: { [string]: { any } } = {
 	TekiTeppo6 = { "KariTeppo6", "Yagura", "櫓頭", 1000 },
 	TekiTeppo7 = { "KariTeppo7", "Norito", "祝詞頭", 1000 },
 	TekiTeppo8 = { "KariTeppo8", "KohakuJin", "東山頭", 1000 },
+}
+-- 雨乞いの祭壇の灯を壊しに来る隊（#405。部隊 ID → 将・壊しに行く灯・名前・兵数（倍率の後）・出る場所（区画の中心から）・
+-- 鉄砲隊か）。段の効果で出る待つ部隊
+local TOMOSHIBI_TAI: { [string]: { any } } = {
+	TekiKage1 = { "KariKage1", "TomoshibiHigashi", "影の壱", 80, 148, 400, false },
+	TekiKage2 = { "KariKage2", "TomoshibiKita", "影の弐", 80, 142, 440, false },
+	TekiYobi = { "KariYobi", "TomoshibiNishi", "増援頭", 100, 30, 512, true },
+	TekiFuse = { "KariFuse", "TomoshibiMinami", "伏撃頭", 100, 130, 562, true },
+	TekiBetsu = { "KariBetsu", "TomoshibiNishi", "別働頭", 150, -10, 508, true },
 }
 
 local function butaiOf(id: string): Haichi.Butai
@@ -679,7 +691,7 @@ test(
 		expect(butaiOf("TekiMagoichi").jonin).toBe(nil)
 		expect(butaiOf("TekiMagoichi").kyoten).toBe("SaikaHonjin")
 		expect(Haichi.heisuOf(STAGE_ID, "TekiMagoichi")).toBe(3000)
-		local shubi, sho, gokei = {}, 0, 0
+		local shubi, sho, gokei, tomoshibiTai = {}, 0, 0, 0
 		local shubiKyoten: { [string]: number } = {}
 		local namae: { [string]: boolean } = {}
 		local initial: { [string]: boolean } = {}
@@ -689,7 +701,13 @@ test(
 			end
 			local heisu = Haichi.heisuOf(STAGE_ID, butai.id) :: number
 			gokei += heisu
-			-- 敵軍の部隊は全部、開始時から拠点にいる防衛（待つ部隊・持ち場・兵器・再起の欄はまだ無い）
+			-- 祭壇の灯を壊しに来る隊（#405）は、下の「祭壇の灯を壊しに来る隊」の検査で見る
+			if TOMOSHIBI_TAI[butai.id] then
+				expect(heisu).toBe(TOMOSHIBI_TAI[butai.id][4])
+				tomoshibiTai += 1
+				continue
+			end
+			-- ほかの敵軍の部隊は全部、開始時から拠点にいる防衛（待つ部隊・持ち場・兵器・再起の欄は無い）
 			expect(butai.hoshin).toBe("Boei")
 			expect(butai.machi).toBe(nil)
 			expect(butai.mochiba).toBe(nil)
@@ -768,32 +786,114 @@ test(
 			teppo[basho] = (teppo[basho] or 0) + 1
 		end
 		expect(teppo).toEqual({ ["柵"] = 3, ["尾根"] = 2, ["本山"] = 2, ["狐白の陣"] = 1 })
-		-- 合計は約 2 万（守備 810 + 孫市の兵 3000 + 将 6 隊 8000 + 鉄砲頭 8 隊 8000）
-		expect(gokei).toBe(19810)
-		-- 援軍の門・兵器・櫓はまだ無い
+		-- 鉄砲頭の隊は鉄砲隊（#402 の飛び道具）。本山の鉄砲櫓だけ屋根の下（雨でも撃てる）。ほかの防衛の部隊は撃たない
+		for _, butai in haichi.butai do
+			if butai.gun == "Tekigun" and not TOMOSHIBI_TAI[butai.id] then
+				local kitai = if string.sub(butai.id, 1, 9) == "TekiTeppo"
+					then { shurui = "Teppo", yane = if butai.id == "TekiTeppo6" then true else nil }
+					else nil
+				expect(butai.tobidogu).toEqual(kitai)
+			end
+		end
+		-- 開始時からいる敵軍の合計は約 2 万（守備 810 + 孫市の兵 3000 + 将 6 隊 8000 + 鉄砲頭 8 隊 8000）。祭壇の灯を壊しに
+		-- 来る 5 隊（段の効果で出る。80・80・100・100・150）を足して 20320
+		expect(tomoshibiTai).toBe(5)
+		expect(gokei).toBe(19810 + 510)
+		-- 援軍の門・櫓はまだ無い
 		expect(EngunMon.listOf(haichi)).toEqual({})
-		expect(Heiki.listOf(STAGE_ID)).toEqual({})
 		expect(Heiki.yaguraListOf(STAGE_ID)).toEqual({})
 		expect(haichi.mochikomi).toBe(nil)
 	end
 )
 
+-- 段の効果のうち、今の記録で起こす効果（条件 moshi の合う効果。Dankai.kokaOkoruKa）を「種類:中身」の文字列で並べる
+local function okoruKoka(state: Dankai.State, danId: string): { string }
+	local result: { string } = {}
+	for _, koka in (Dankai.danOf(STAGE_ID, danId) :: Dankai.Dan).koka or {} do
+		if Dankai.kokaOkoruKa(state, koka) then
+			local nakami = koka.ryo
+				or koka.tenki
+				or koka.kumi
+				or (if koka.butai then table.concat(koka.butai, ",") else nil)
+				or (if koka.narabi then koka.narabi[1].id else nil)
+				or `{koka.komenaoshi or "-"}/{koka.nerai or "-"}/{tostring(koka.minimap)}`
+			table.insert(result, `{koka.shurui}:{nakami}`)
+		end
+	end
+	return result
+end
+
+-- 策を全部成功させた回（拠点は秒の内に落とし、灯は 4 つとも点り、岩爺は倒れない）の記録。時刻は 1000 から
+local function seikoNoKai(): Dankai.State
+	local state = Dankai.new(STAGE_ID) :: Dankai.State
+	Dankai.susumu(state, false, 1000)
+	for _, id in { "SekiJin", "MonomiNishi", "NakaHayashi", "HigashiSawa", "OneGuchi", "KuraNishi", "KuraHigashi" } do
+		Dankai.seiatsu(state, id)
+	end
+	Dankai.susumu(state, false, 1001)
+	for _, id in { "TomoshibiKita", "TomoshibiHigashi", "TomoshibiMinami", "TomoshibiNishi" } do
+		Dankai.hataraita(state, id)
+	end
+	Dankai.susumu(state, false, 1050)
+	Dankai.susumu(state, false, 1080)
+	return state
+end
+
+-- 策を全部落とした回（物見・陽動・火薬は時間切れ、灯は点り、最後の祈りの番の間に岩爺が倒れる）の記録
+local function shippaiNoKai(): Dankai.State
+	local state = Dankai.new(STAGE_ID) :: Dankai.State
+	Dankai.susumu(state, false, 1000)
+	Dankai.seiatsu(state, "SekiJin")
+	Dankai.susumu(state, false, 1001)
+	Dankai.susumu(state, false, 1001 + 180)
+	Dankai.susumu(state, false, 1001 + 180 + 240)
+	Dankai.susumu(state, false, 1001 + 180 + 240 + 240)
+	for _, id in { "TomoshibiKita", "TomoshibiHigashi", "TomoshibiMinami", "TomoshibiNishi" } do
+		Dankai.hataraita(state, id)
+	end
+	Dankai.susumu(state, false, 1800)
+	Dankai.okiru(state, "KariGanziRen")
+	Dankai.susumu(state, false, 1810)
+	return state
+end
+
 test(
-	"段は 3 つ: 着陣（関の陣）→ 物見の策（物見 3 つ・180 秒。済むと西の風魔の 3 隊が動き出す）→ 陽動の策（尾根口・240 秒）。策は時間切れでも次へ進み、3 段が済むと表の勝ちの理由で終わる（仮の終わり）。門は開けない",
+	"段は 6 つ（案の 1〜5 段。#405）: 着陣 → 物見の策（180 秒）→ 陽動の策（240 秒）→ 火薬の策（火薬蔵 2 つ・240 秒）→ 四方の灯（灯 4 つ）→ 最後の祈り（岩爺が 30 秒耐える）。策は落としても次へ進み、最後の祈りが済むと表の勝ちの理由で終わる（仮の終わり）。門は開けない",
 	function()
-		local ids, byo = {}, {}
+		local ids, byo, joken = {}, {}, {}
 		for _, dan in teigi.dan do
 			table.insert(ids, dan.id)
 			table.insert(byo, dan.seigenByo or 0)
+			table.insert(joken, dan.joken.shurui)
 			expect(Serifu.textOf(dan.mokuhyo) ~= nil).toBe(true)
-			expect(dan.joken.shurui).toBe("Seiatsu")
 			expect(dan.joken.kazu).toBe(nil)
 		end
-		expect(ids).toEqual({ "Chakujin", "Monomi", "Yodo" })
-		expect(byo).toEqual({ 0, 180, 240 })
+		expect(ids).toEqual({ "Chakujin", "Monomi", "Yodo", "Kayaku", "Tomoshibi", "Inori" })
+		expect(byo).toEqual({ 0, 180, 240, 240, 0, 0 })
+		expect(joken).toEqual({ "Seiatsu", "Seiatsu", "Seiatsu", "Seiatsu", "HeikiZenin", "Taeru" })
 		expect(Serifu.textOf("DankaiIga4Chakujin")).toBe("関の陣を落とせ！")
 		expect(Serifu.textOf("DankaiIga4Monomi")).toBe("物見を 3 つ落とせ！")
 		expect(Serifu.textOf("DankaiIga4Yodo")).toBe("西の尾根口を取れ！")
+		expect(Serifu.textOf("DankaiIga4Kayaku")).toBe("火薬蔵を 2 つ落とせ！")
+		expect(Serifu.textOf("DankaiIga4Tomoshibi")).toBe("祭壇の灯を 4 つ守り切れ！")
+		expect(Serifu.textOf("DankaiIga4Inori")).toBe("岩爺の祈りを守れ！")
+		-- 火薬の策は西と東の火薬蔵、四方の灯は兵器の表の灯 4 つ、最後の祈りは岩爺が 30 秒（示すのは雨乞いの祭壇）
+		expect((Dankai.danOf(STAGE_ID, "Kayaku") :: Dankai.Dan).joken.kyotenList).toEqual({ "KuraNishi", "KuraHigashi" })
+		expect((Dankai.danOf(STAGE_ID, "Tomoshibi") :: Dankai.Dan).joken.heikiList).toEqual({
+			"TomoshibiKita",
+			"TomoshibiHigashi",
+			"TomoshibiMinami",
+			"TomoshibiNishi",
+		})
+		expect((Dankai.danOf(STAGE_ID, "Inori") :: Dankai.Dan).joken).toEqual({
+			shurui = "Taeru",
+			jonin = "KariGanziRen",
+			byo = 30,
+			kyoten = "Saidan",
+		})
+		-- 岩爺は、開始時から雨乞いの祭壇を守る味方の将
+		expect(butaiOf("MikataGanzi").jonin).toBe("KariGanziRen")
+		expect(butaiOf("MikataGanzi").kyoten).toBe("Saidan")
 		expect(Shohai.isVictory(teigi.shori)).toBe(true)
 		expect(ResultMessage.reasons[teigi.shori] ~= nil).toBe(true)
 		expect(Dankai.kachiTomeru(STAGE_ID)).toBe(true)
@@ -801,14 +901,12 @@ test(
 		expect(teigi.kyoteki).toBe(nil)
 		expect(teigi.kyuchi).toBe(nil)
 		expect(teigi.oiteMugen).toBe(nil)
-		local koka: { string } = {}
+		-- 門 7 つは、どの段も開けない
 		for _, dan in teigi.dan do
 			for _, item in dan.koka or {} do
-				table.insert(koka, `{dan.id}:{item.shurui}:{table.concat(item.butai or {}, ",")}`)
+				expect(item.shurui ~= "MonAkeru" and item.shurui ~= "MonShimeru").toBe(true)
 			end
 		end
-		-- 効果は、2 段が済んだ（か、時間切れで進んだ）時に西の陽動の 3 隊を動かすだけ。門 7 つは、どの段も開けない
-		expect(koka).toEqual({ "Monomi:Ugokidasu:MikataAtoza,MikataAun,MikataKarma" })
 		-- 通しでたどる（時刻を渡す。秒の内に条件を満たす）
 		local state = Dankai.new(STAGE_ID) :: Dankai.State
 		local kekka = Dankai.susumu(state, false, 0)
@@ -841,10 +939,41 @@ test(
 		Dankai.seiatsu(state, "OneGuchi")
 		kekka = Dankai.susumu(state, false, 10418)
 		expect(kekka.sunda).toEqual({ "Yodo" })
+		expect((kekka.tsugi :: Dankai.Dan).id).toBe("Kayaku")
+		expect(Dankai.taishoListOf(state)).toEqual({ "KuraNishi", "KuraHigashi" })
+		expect(Dankai.nokoriByoOf(state, 10418)).toBe(240)
+		-- 4 段は火薬蔵 2 つ（順は問わない）
+		Dankai.seiatsu(state, "KuraHigashi")
+		expect(Dankai.susumu(state, false, 10500).sunda).toEqual({})
+		Dankai.seiatsu(state, "KuraNishi")
+		kekka = Dankai.susumu(state, false, 10600)
+		expect(kekka.sunda).toEqual({ "Kayaku" })
+		expect((kekka.tsugi :: Dankai.Dan).id).toBe("Tomoshibi")
+		-- 5 段（四方の灯）は制限時間が無く、灯 4 つが点るまで待つ。示すのは灯の手前の拠点（雨乞いの祭壇）
+		expect(Dankai.nokoriByoOf(state, 10600)).toBe(nil)
+		expect(Dankai.taishoListOf(state)).toEqual({ "Saidan" })
+		expect(Dankai.susumu(state, false, 20000).sunda).toEqual({})
+		for _, id in { "TomoshibiNishi", "TomoshibiKita", "TomoshibiMinami" } do
+			Dankai.hataraita(state, id)
+		end
+		expect(Dankai.susumu(state, false, 20000).sunda).toEqual({})
+		expect(Dankai.nokoriOf(state)).toEqual({ "TomoshibiHigashi" })
+		Dankai.hataraita(state, "TomoshibiHigashi")
+		kekka = Dankai.susumu(state, false, 20000)
+		expect(kekka.sunda).toEqual({ "Tomoshibi" })
+		expect((kekka.tsugi :: Dankai.Dan).id).toBe("Inori")
+		-- 最後の祈り: 番が来てから 30 秒。岩爺が倒れなければ済む（雨）
+		expect(Dankai.taishoListOf(state)).toEqual({ "Saidan" })
+		expect(Dankai.nokoriByoOf(state, 20010)).toBe(20)
+		expect(Dankai.susumu(state, false, 20029).sunda).toEqual({})
+		kekka = Dankai.susumu(state, false, 20030)
+		expect(kekka.sunda).toEqual({ "Inori" })
 		expect(kekka.shippai).toEqual({})
 		expect(kekka.tsugi).toBe(nil)
 		expect(kekka.owari).toBe(true)
-		-- 策を落とす: 物見を 1 つ残したまま 180 秒、尾根口を取れないまま 240 秒が過ぎると、時間切れで進む（負けにしない）
+		expect(Dankai.sakuTextOf(state)).toBe("Monomi:Seiko,Yodo:Seiko,Kayaku:Seiko,Inori:Seiko")
+		-- 策を落とす: 物見を 1 つ残したまま 180 秒、尾根口を取れないまま 240 秒、火薬蔵を 1 つ残したまま 240 秒が過ぎると、
+		-- 時間切れで進む（負けにしない）
 		local otosu = Dankai.new(STAGE_ID) :: Dankai.State
 		Dankai.susumu(otosu, false, 0)
 		Dankai.seiatsu(otosu, "SekiJin")
@@ -860,16 +989,33 @@ test(
 		kekka = Dankai.susumu(otosu, false, 470)
 		expect(kekka.sunda).toEqual({ "Yodo" })
 		expect(kekka.shippai).toEqual({ "Yodo" })
-		expect(kekka.owari).toBe(true)
+		Dankai.seiatsu(otosu, "KuraNishi")
+		expect(Dankai.susumu(otosu, false, 709).sunda).toEqual({})
+		kekka = Dankai.susumu(otosu, false, 710)
+		expect(kekka.sunda).toEqual({ "Kayaku" })
+		expect(kekka.shippai).toEqual({ "Kayaku" })
+		expect(kekka.owari).toBe(false)
 		expect({
 			Dankai.shippaiKa(otosu, "Chakujin"),
 			Dankai.shippaiKa(otosu, "Monomi"),
 			Dankai.shippaiKa(otosu, "Yodo"),
-		}).toEqual({
-			false,
-			true,
-			true,
-		})
+			Dankai.shippaiKa(otosu, "Kayaku"),
+		}).toEqual({ false, true, true, true })
+		-- 最後の祈りの番の前に岩爺が倒れていても（再起して戻る）、番の間に倒れなければ失敗にならない。番の間に倒れたら、
+		-- 30 秒を待たずに、その時に失敗で進む（雨乞い失敗。やり直しは無い）
+		Dankai.okiru(otosu, "KariGanziRen")
+		for _, id in { "TomoshibiKita", "TomoshibiHigashi", "TomoshibiMinami", "TomoshibiNishi" } do
+			Dankai.hataraita(otosu, id)
+		end
+		kekka = Dankai.susumu(otosu, false, 900)
+		expect(kekka.sunda).toEqual({ "Tomoshibi" })
+		expect(Dankai.susumu(otosu, false, 905).sunda).toEqual({})
+		Dankai.okiru(otosu, "KariGanziRen")
+		kekka = Dankai.susumu(otosu, false, 906)
+		expect(kekka.sunda).toEqual({ "Inori" })
+		expect(kekka.shippai).toEqual({ "Inori" })
+		expect(kekka.owari).toBe(true)
+		expect(Dankai.sakuTextOf(otosu)).toBe("Monomi:Shippai,Yodo:Shippai,Kayaku:Shippai,Inori:Shippai")
 		-- 番の前に落としていた拠点も数える（関の陣の前に物見 3 つを落としていれば、1 段と一緒に 2 段も済む）
 		local saki = Dankai.new(STAGE_ID) :: Dankai.State
 		Dankai.susumu(saki, false, 0)
@@ -877,14 +1023,25 @@ test(
 			Dankai.seiatsu(saki, id)
 		end
 		expect(Dankai.susumu(saki, false, 300).sunda).toEqual({ "Chakujin", "Monomi" })
-		-- 窓口で段を進めても（SusumeDankai。条件を待たない）、同じ順に 3 つ済む
+		-- 窓口で段を進めても（SusumeDankai。条件を待たない）、同じ順に 6 つ済む。shippai を渡すと、策を失敗として進める
+		-- （失敗しない 1 段と四方の灯は、渡しても失敗にならない）
 		local tobasu = Dankai.new(STAGE_ID) :: Dankai.State
 		Dankai.susumu(tobasu, false, 0)
-		expect(Dankai.tobasu(tobasu).sunda).toEqual({ "Chakujin" })
-		expect(Dankai.tobasu(tobasu).sunda).toEqual({ "Monomi" })
-		local saigo = Dankai.tobasu(tobasu)
-		expect(saigo.sunda).toEqual({ "Yodo" })
-		expect(saigo.owari).toBe(true)
+		local tobashita = {}
+		for index = 1, 6 do
+			local shippai = index % 2 == 1
+			local susunda = Dankai.tobasu(tobasu, shippai)
+			table.insert(tobashita, `{susunda.sunda[1]}:{#susunda.shippai}:{susunda.owari}`)
+		end
+		expect(tobashita).toEqual({
+			"Chakujin:0:false",
+			"Monomi:0:false",
+			"Yodo:1:false",
+			"Kayaku:0:false",
+			"Tomoshibi:0:false",
+			"Inori:0:true",
+		})
+		expect(Dankai.sakuTextOf(tobasu)).toBe("Monomi:Seiko,Yodo:Shippai,Kayaku:Seiko,Inori:Seiko")
 		-- 2 段の効果で動き出す 3 隊は、配置の持ち場で待つ部隊の全部
 		local mochiba = {}
 		for _, butai in haichi.butai do
@@ -909,10 +1066,246 @@ test(
 )
 
 test(
-	"前の骨組み（#362）から残した要石の見た目（形と秒の行）は、使う行が無くても残っている（祭壇の灯に使う）。兵器の表に伊賀4 の行は無い",
+	"策の連鎖（#405 の本文の表）: 全部成功させた回は、予兆の倍率とミニマップ → 込め直しの倍率 → 灯を壊しに来る 3 隊 → 雨と士気。全部落とした回は、成功の報いが起きず、敵士気 +10・+15・+10、灯の守る秒が長い組、伏せ鉄砲と尾根の鉄砲隊の別働、敵士気 100 と三段撃ち",
 	function()
-		expect(Heiki.listOf(STAGE_ID)).toEqual({})
-		-- 要石の形は、形の表と秒の行にある（伊賀3 の攻城兵器と同じ仕組みで出せる）
+		local seiko = seikoNoKai()
+		expect(Dankai.owatta(seiko)).toBe(true)
+		expect(Dankai.sakuTextOf(seiko)).toBe("Monomi:Seiko,Yodo:Seiko,Kayaku:Seiko,Inori:Seiko")
+		expect(okoruKoka(seiko, "Chakujin")).toEqual({
+			"HeisuSongai:IsseiSongai",
+			"Serifu:Iga4Issei1",
+		})
+		expect(okoruKoka(seiko, "Monomi")).toEqual({
+			"Ugokidasu:MikataAtoza,MikataAun,MikataKarma",
+			"TobidoguKae:-/MonomiNerai/true",
+			"Serifu:Iga4MonomiSeiko",
+		})
+		expect(okoruKoka(seiko, "Yodo")).toEqual({ "Serifu:Iga4YodoSeiko" })
+		expect(okoruKoka(seiko, "Kayaku")).toEqual({
+			"TobidoguKae:KayakuKomenaoshi/-/nil",
+			"Serifu:Iga4KayakuSeiko",
+			"Shutsugen:TekiKage1,TekiKage2,TekiYobi",
+			"Serifu:Iga4Tomoshibi",
+		})
+		expect(okoruKoka(seiko, "Tomoshibi")).toEqual({ "Serifu:Iga4Inori" })
+		expect(okoruKoka(seiko, "Inori")).toEqual({
+			"Tenki:Ame",
+			"ShikiSageru:AmagoiTekiSage",
+			"ShikiAgeru:AmagoiMikataAge",
+			"Serifu:Iga4AmagoiSeiko",
+		})
+		local shippai = shippaiNoKai()
+		expect(Dankai.owatta(shippai)).toBe(true)
+		expect(Dankai.sakuTextOf(shippai)).toBe("Monomi:Shippai,Yodo:Shippai,Kayaku:Shippai,Inori:Shippai")
+		-- 1 段は策でない（成功・失敗が無い）
+		expect(okoruKoka(shippai, "Chakujin")).toEqual(okoruKoka(seiko, "Chakujin"))
+		-- 物見を落としても、西の風魔の 3 隊は動き出す（進行に要る効果）
+		expect(okoruKoka(shippai, "Monomi")).toEqual({
+			"Ugokidasu:MikataAtoza,MikataAun,MikataKarma",
+			"ShikiAgeru:MonomiShippaiShiki",
+			"Serifu:Iga4MonomiShippai",
+		})
+		expect(okoruKoka(shippai, "Yodo")).toEqual({
+			"ShikiAgeru:YodoShippaiShiki",
+			"Serifu:Iga4YodoShippai",
+		})
+		-- 火薬を落としても雨乞いは始まる。物見・陽動を落としていた分の隊が、ここで祭壇へ出る
+		expect(okoruKoka(shippai, "Kayaku")).toEqual({
+			"ShikiAgeru:KayakuShippaiShiki",
+			"HeikiKae:TomoshibiNagai",
+			"Serifu:Iga4KayakuShippai",
+			"Shutsugen:TekiKage1,TekiKage2,TekiYobi",
+			"Shutsugen:TekiFuse",
+			"Shutsugen:TekiBetsu",
+			"Serifu:Iga4Tomoshibi",
+		})
+		expect(okoruKoka(shippai, "Inori")).toEqual({
+			"ShikiAgeru:AmagoiShippaiShiki",
+			"TobidoguKae:SandanKomenaoshi/-/nil",
+			"Serifu:Iga4AmagoiShippai1",
+		})
+		-- 物見だけ落とした回: 伏せ鉄砲だけが足される（尾根の鉄砲隊の別働は出ない）
+		local monomi = Dankai.new(STAGE_ID) :: Dankai.State
+		Dankai.susumu(monomi, false, 0)
+		Dankai.seiatsu(monomi, "SekiJin")
+		Dankai.susumu(monomi, false, 1)
+		Dankai.susumu(monomi, false, 181)
+		for _, id in { "OneGuchi", "KuraNishi", "KuraHigashi" } do
+			Dankai.seiatsu(monomi, id)
+		end
+		Dankai.susumu(monomi, false, 182)
+		expect(Dankai.sakuTextOf(monomi)).toBe("Monomi:Shippai,Yodo:Seiko,Kayaku:Seiko")
+		expect(okoruKoka(monomi, "Kayaku")).toEqual({
+			"TobidoguKae:KayakuKomenaoshi/-/nil",
+			"Serifu:Iga4KayakuSeiko",
+			"Shutsugen:TekiKage1,TekiKage2,TekiYobi",
+			"Shutsugen:TekiFuse",
+			"Serifu:Iga4Tomoshibi",
+		})
+		-- まだ済んでいない段を指した効果は起こさない（最後の祈りの効果は、番の間は 1 つも起きない）
+		expect(okoruKoka(monomi, "Inori")).toEqual({})
+		-- 台詞の話者は、この戦場にいる人物（敵軍の首領の孫市と、配置の部隊の将）。文は全部ある
+		local washa: { [string]: boolean } = { KariMagoichi = true }
+		for _, butai in haichi.butai do
+			if butai.jonin then
+				washa[butai.jonin] = true
+			end
+		end
+		for _, dan in teigi.dan do
+			for _, koka in dan.koka or {} do
+				for _, gyo in koka.narabi or {} do
+					expect(`{gyo.id} {washa[gyo.speaker] == true}`).toBe(`{gyo.id} true`)
+					expect(Serifu.textOf(gyo.id) ~= nil).toBe(true)
+				end
+			end
+		end
+		-- 最初の一斉射撃の 3 行は本文の文
+		expect(Serifu.textOf("Iga4Issei1")).toBe("狐白の言ったとおりだ。風魔が絵巻を奪いに来た")
+		expect(Serifu.textOf("Iga4Issei2")).toBe("これでは近づけない")
+		expect(Serifu.textOf("Iga4Issei3")).toBe("雨を呼ぶ。それまで時を稼げ")
+		expect(Serifu.textOf("Iga4AmagoiShippai1")).toBe("雑賀の鉄砲、三段撃ち！")
+		-- 一斉射撃で兵が減るのは、関の陣へ出る中と東の 4 隊（開始時からいる味方の攻略の部隊）
+		local issei = ((Dankai.danOf(STAGE_ID, "Chakujin") :: Dankai.Dan).koka :: { Dankai.Koka })[1]
+		for _, id in issei.butai :: { string } do
+			expect(butaiOf(id).gun).toBe("Mikatagun")
+			expect(butaiOf(id).yusen).toBe("SekiJin")
+		end
+	end
+)
+
+test(
+	"策の値（#405 の本文の表。Config.Dankai.Ryo の Iga4）: 予兆 1.2 → 1.6 秒、込め直し 3.5 → 6 秒、三段撃ち 1.5 秒。敵士気は 80 から +10・+15・+10（上限 100）、雨で敵 −25・味方 +20、雨乞いの失敗で敵 100",
+	function()
+		local ryo = (Config.Dankai.Ryo :: { [string]: { [string]: number } }).Iga4
+		local teppo = Config.Tobidogu.Shurui.Teppo
+		expect(teppo.Nerai).toBe(1.2)
+		expect(teppo.Komenaoshi).toBe(3.5)
+		local function bairitsu(komenaoshi: number, nerai: number): Tobidogu.Bairitsu
+			return { komenaoshi = komenaoshi, nerai = nerai, minimap = false }
+		end
+		-- 何も起きていない間
+		expect(Tobidogu.neraiByoOf(teppo, Tobidogu.newBairitsu())).toBe(1.2)
+		expect(Tobidogu.komenaoshiByoOf(teppo, Tobidogu.newBairitsu())).toBe(3.5)
+		-- 物見の成功・火薬の成功・雨乞いの失敗（三段撃ち）
+		expect(Tobidogu.neraiByoOf(teppo, bairitsu(1, Dankai.ryoOf(STAGE_ID, "MonomiNerai") :: number))).toBeNear(
+			1.6,
+			1e-9
+		)
+		expect(Tobidogu.komenaoshiByoOf(teppo, bairitsu(Dankai.ryoOf(STAGE_ID, "KayakuKomenaoshi") :: number, 1))).toBeNear(
+			6,
+			1e-9
+		)
+		expect(Tobidogu.komenaoshiByoOf(teppo, bairitsu(Dankai.ryoOf(STAGE_ID, "SandanKomenaoshi") :: number, 1))).toBeNear(
+			1.5,
+			1e-9
+		)
+		expect(ryo.IsseiSongai).toBe(0.2)
+		-- 士気: 開始時は敵 80・味方 60
+		local zenShippai = Shiki.newGun(nil, STAGE_ID)
+		expect(zenShippai).toEqual({ Mikatagun = 60, Tekigun = 80 })
+		local ato = {}
+		for _, name in { "MonomiShippaiShiki", "YodoShippaiShiki", "KayakuShippaiShiki", "AmagoiShippaiShiki" } do
+			table.insert(ato, Shiki.ageru(zenShippai, "Tekigun", Dankai.ryoOf(STAGE_ID, name) :: number).ato)
+		end
+		-- 物見 +10 で 90、陽動 +15 で上限の 100、火薬 +10 は上限のまま、雨乞いの失敗で 100
+		expect({ ryo.MonomiShippaiShiki, ryo.YodoShippaiShiki, ryo.KayakuShippaiShiki }).toEqual({ 10, 15, 10 })
+		expect(ato).toEqual({ 90, 100, 100, 100 })
+		expect(zenShippai.Mikatagun).toBe(60)
+		-- 雨乞いの失敗は、策を落としていない回でも敵士気を 100 にする
+		local shippaiDake = Shiki.newGun(nil, STAGE_ID)
+		expect(Shiki.ageru(shippaiDake, "Tekigun", ryo.AmagoiShippaiShiki).ato).toBe(100)
+		-- 雨: 敵 −25（下がる側の軍の倍率 0.5 が掛かるので、量は 50）・味方 +20
+		local seiko = Shiki.newGun(nil, STAGE_ID)
+		local mae, sageta = Shiki.sageru(seiko, "Tekigun", Dankai.ryoOf(STAGE_ID, "AmagoiTekiSage") :: number)
+		expect({ mae, sageta }).toEqual({ 80, 55 })
+		expect(Shiki.ageru(seiko, "Mikatagun", Dankai.ryoOf(STAGE_ID, "AmagoiMikataAge") :: number).ato).toBe(80)
+		expect(seiko).toEqual({ Mikatagun = 80, Tekigun = 55 })
+		-- 表に無い名前・ほかのステージからは引けない
+		expect(Dankai.ryoOf(STAGE_ID, "Nai")).toBe(nil)
+		expect(Dankai.ryoOf("Iga3", "MonomiNerai")).toBe(nil)
+	end
+)
+
+test(
+	"祭壇の灯（#405）: 兵器の表に灯 4 つ（雨乞いの祭壇の中心から東西南北へ 26。見た目は要石、働きは無い）。値の組で 45 秒守ると点り、壊されたら 60 秒後に出し直す。火薬の策を落とした組は 60 秒。祭壇の台の平らな所にあり、竹束・土塁に掛からない",
+	function()
+		local list = Heiki.listOf(STAGE_ID)
+		local ichi = {}
+		local saidan = mejirushi.kyoten.Saidan
+		local takasa = Iga4Chikei.takasaOf(1)
+		local katamuki = Iga4Chikei.katamukiOf(1)
+		for _, heiki in list do
+			table.insert(ichi, `{heiki.id} {heiki.name} {heiki.x - saidan.x},{heiki.z - saidan.z}`)
+			expect(heiki.dan).toBe("Tomoshibi")
+			expect(heiki.kyoten).toBe("Saidan")
+			expect(heiki.mitame).toBe("Kanameishi")
+			expect(heiki.hataraki).toEqual({})
+			expect(heiki.kumi).toBe("Tomoshibi")
+			expect(heiki.utsu).toBe(nil)
+			expect(heiki.yagura).toBe(nil)
+			-- 祭壇の拠点の範囲の中の、台の高さ（12）の平らな所。竹束・土塁から離れている
+			expect(Iga4Chikei.kyotenNoNaka(heiki.x, heiki.z)).toBe("Saidan")
+			expect((takasa(heiki.x, heiki.z))).toBe(12)
+			expect(katamuki(heiki.x, heiki.z)).toBe(0)
+			expect(Iga4Chikei.okimonoKyori(heiki.x, heiki.z) > Iga4Chikei.OKIMONO_YOYU).toBe(true)
+			expect(Heiki.nameOf(heiki.id)).toBe(heiki.name)
+		end
+		expect(ichi).toEqual({
+			"TomoshibiKita 北の灯 0,-26",
+			"TomoshibiHigashi 東の灯 26,0",
+			"TomoshibiMinami 南の灯 0,26",
+			"TomoshibiNishi 西の灯 -26,0",
+		})
+		-- 灯どうしは、壊しに来る隊のダメージの届く距離（30）より離れている（1 隊が 2 つの灯を同時には壊さないのは、
+		-- 配置の欄 heiki で決まる。ここは置き場所の重なりだけを見る）
+		for i, a in list do
+			for j, b in list do
+				if i < j then
+					expect(math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2) > 30).toBe(true)
+				end
+			end
+		end
+		-- 値の組: 灯は 45 秒・60 秒・耐久 400・士気の上下なし。火薬の策を落とした組は 60 秒。組の無い兵器は節の値のまま
+		local tomoshibi = Heiki.paramsOf("Tomoshibi")
+		expect({
+			tomoshibi.MamoruByo,
+			tomoshibi.DashiNaoshiByo,
+			tomoshibi.MaxTaikyu,
+			tomoshibi.ShikiMamotta,
+			tomoshibi.ShikiKowasareta,
+		}).toEqual({ 45, 60, 400, 0, 0 })
+		expect(Heiki.paramsOf("TomoshibiNagai").MamoruByo).toBe(60)
+		expect(Heiki.paramsOf("TomoshibiNagai").DashiNaoshiByo).toBe(60)
+		expect(Heiki.paramsOf(nil)).toBe(Config.Heiki)
+		expect(Heiki.paramsOf("Nai")).toBe(Config.Heiki)
+		expect(Config.Heiki.MamoruByo).toBe(60)
+		expect(Config.Heiki.MaxTaikyu).toBe(750)
+		-- 組の行に無い値（間隔・ダメージ・危機の割合）は節の値
+		expect(tomoshibi.DamagePerHei).toBe(Config.Heiki.DamagePerHei)
+		expect(tomoshibi.KikiRate).toBe(Config.Heiki.KikiRate)
+		expect(Heiki.kumiAruKa("Tomoshibi")).toBe(true)
+		expect(Heiki.kumiAruKa("Nai")).toBe(false)
+		-- 灯の進み: 番で出て（耐久 400・残り 45 秒）、45 秒守ると点る。壊されたら 60 秒後に出し直す
+		local function nyuryoku(damage: number): Heiki.Nyuryoku
+			return { ban = true, kyotenMikata = true, damage = damage }
+		end
+		local state = Heiki.new("TomoshibiKita")
+		expect(Heiki.susumu(state, 1, nyuryoku(0), tomoshibi)).toEqual({ "Deta" })
+		expect({ state.jotai, state.taikyu, state.nokori } :: { any }).toEqual({ "Mamoru", 400, 45 })
+		expect(Heiki.susumu(state, 44, nyuryoku(0), tomoshibi)).toEqual({})
+		expect(Heiki.susumu(state, 1, nyuryoku(0), tomoshibi)).toEqual({ "Hataraita" })
+		local kowasu = Heiki.new("TomoshibiNishi")
+		Heiki.susumu(kowasu, 1, nyuryoku(0), tomoshibi)
+		expect(Heiki.susumu(kowasu, 1, nyuryoku(400), tomoshibi)).toEqual({ "Kowasareta" })
+		expect(kowasu.nokori).toBe(60)
+		expect(Heiki.susumu(kowasu, 59, nyuryoku(0), tomoshibi)).toEqual({})
+		expect(Heiki.susumu(kowasu, 1, nyuryoku(0), tomoshibi)).toEqual({ "Deta" })
+		expect(kowasu.nokori).toBe(45)
+		-- 火薬の策を落とした組は、出た時の残りが 60 秒
+		local nagai = Heiki.new("TomoshibiKita")
+		Heiki.susumu(nagai, 1, nyuryoku(0), Heiki.paramsOf("TomoshibiNagai"))
+		expect(nagai.nokori).toBe(60)
+		-- 要石の形は、形の表と秒の行にある（伊賀3 の攻城兵器と同じ仕組みで出す）
 		local mitame = OkimonoMitame.get("Kanameishi")
 		assert(mitame, "要石の形が形の表に無い")
 		expect(mitame.shurui).toBe("Kanameishi")
@@ -923,5 +1316,94 @@ test(
 		end
 		expect(Config.OkimonoMitame.Kanameishi.KamaeShuki).toBe(3)
 		expect(Config.OkimonoMitame.Kanameishi.IchidoByo).toBe(1.5)
+	end
+)
+
+test(
+	"祭壇の灯を壊しに来る隊（#405）: 影分身 2 隊・イチヤが呼ぶ鉄砲隊はいつも、伏せ鉄砲は物見を、尾根の鉄砲隊の別働は陽動を落とした時だけ、4 段が済んだ時に出る。出る場所は祭壇のそばの、拠点の台か道の上（区画の中・傾きは上限まで・竹束と土塁に掛からない）",
+	function()
+		local takasa = Iga4Chikei.takasaOf(1)
+		local katamuki = Iga4Chikei.katamukiOf(1)
+		local saidan = mejirushi.kyoten.Saidan
+		local kazu = 0
+		local taisho: { [string]: number } = {}
+		for _, butai in haichi.butai do
+			local kitai = TOMOSHIBI_TAI[butai.id]
+			if not kitai then
+				expect(butai.heiki).toBe(nil)
+				expect(butai.machi).toBe(nil)
+				continue
+			end
+			kazu += 1
+			expect({ butai.jonin, butai.heiki } :: { any }).toEqual({ kitai[1], kitai[2] })
+			expect(butai.gun).toBe("Tekigun")
+			expect(butai.hoshin).toBe("Koryaku")
+			expect(butai.machi).toBe(true)
+			expect(butai.saikiNashi).toBe(true)
+			expect(butai.tobidogu).toEqual(if kitai[7] then { shurui = "Teppo" } else nil)
+			expect(Heiki.get(STAGE_ID, butai.heiki :: string) ~= nil).toBe(true)
+			taisho[butai.heiki :: string] = (taisho[butai.heiki :: string] or 0) + 1
+			-- 将は名の無い雑賀の上忍（仮の体・共通の型）。名前は 3 字まで
+			local character = Characters.get(butai.jonin :: string) :: Characters.Character
+			expect(character.displayName).toBe(kitai[3])
+			expect(character.clan).toBe("Saika")
+			expect(character.kari).toBe(true)
+			expect(utf8.len(character.displayName) :: number <= 3).toBe(true)
+			expect(table.find(stage.npcs, butai.jonin :: string) ~= nil).toBe(true)
+			expect(Kata.kojinOf(butai.jonin :: string)).toBe(nil)
+			expect(JoninKarada.kariKaradaOf(butai.jonin :: string, "Tekigun")).toBe("GeninSaika")
+			-- 配置の拠点は開始時に敵軍の拠点（部隊は自分の軍の拠点から始まる決まり）。出る場所は、その中心からのずれ
+			local kyoten = mejirushi.kyoten[butai.kyoten]
+			for _, item in haichi.kyoten do
+				if item.id == butai.kyoten then
+					expect(item.gun).toBe("Tekigun")
+				end
+			end
+			local zure = butai.deruZure :: { x: number, z: number }
+			local x, z = kyoten.x + zure.x, kyoten.z + zure.z
+			expect({ x, z }).toEqual({ kitai[5], kitai[6] })
+			-- 区画の中で、祭壇の中心から 150 以内。祭壇の台（範囲 + 8）の上か、道の真ん中から 12 以内。傾きは道の上限まで
+			expect(kukakuNai(x, z)).toBe(true)
+			local kyori = math.sqrt((x - saidan.x) ^ 2 + (z - saidan.z) ^ 2)
+			expect(kyori <= 150).toBe(true)
+			local dai = math.abs(x - saidan.x) <= saidan.sizeX / 2 + Iga4Chikei.DAI_YOYU
+				and math.abs(z - saidan.z) <= saidan.sizeZ / 2 + Iga4Chikei.DAI_YOYU
+			expect(`{butai.id} {dai or Iga4Chikei.michiKyori(x, z) <= Iga4Chikei.MICHI_HABA}`).toBe(`{butai.id} true`)
+			expect(`{butai.id} {katamuki(x, z) <= Iga4Chikei.KATAMUKI_MAX + 1e-6}`).toBe(`{butai.id} true`)
+			expect(Iga4Chikei.okimonoKyori(x, z) > Iga4Chikei.OKIMONO_YOYU).toBe(true)
+			expect(Iga4Chikei.sawaKyori(x, z) > 20).toBe(true)
+			if dai then
+				expect((takasa(x, z))).toBe(12)
+			end
+			-- 灯の上には出ない（灯から 15 以上）
+			for _, heiki in Heiki.listOf(STAGE_ID) do
+				expect(math.sqrt((x - heiki.x) ^ 2 + (z - heiki.z) ^ 2) >= 15).toBe(true)
+			end
+		end
+		expect(kazu).toBe(5)
+		-- 北・東・南の灯に 1 隊ずつ、西の灯に 2 隊（イチヤが呼ぶ鉄砲隊と、尾根の鉄砲隊の別働）
+		expect(taisho).toEqual({ TomoshibiKita = 1, TomoshibiHigashi = 1, TomoshibiMinami = 1, TomoshibiNishi = 2 })
+		-- 出すのは 4 段（火薬の策）の効果。いつも出る 3 隊と、物見・陽動を落とした時だけ出る 2 隊
+		local dasu: { [string]: string } = {}
+		for _, dan in teigi.dan do
+			for _, koka in dan.koka or {} do
+				if koka.shurui == "Shutsugen" then
+					for _, id in koka.butai or {} do
+						local moshi = koka.moshi
+						dasu[id] = `{dan.id}:{if moshi then `{moshi.dan}:{moshi.shippai}` else "itsumo"}`
+					end
+				end
+			end
+		end
+		expect(dasu).toEqual({
+			TekiKage1 = "Kayaku:itsumo",
+			TekiKage2 = "Kayaku:itsumo",
+			TekiYobi = "Kayaku:itsumo",
+			TekiFuse = "Kayaku:Monomi:true",
+			TekiBetsu = "Kayaku:Yodo:true",
+		})
+		-- 灯は道の障壁の無いステージに置く（全体に効く欄と重ならない）。遮る物の目印も無い
+		expect(stage.michiShoheki).toBe(nil)
+		expect(mejirushi.saegiri).toBe(nil)
 	end
 )

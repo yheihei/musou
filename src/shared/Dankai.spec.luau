@@ -77,6 +77,16 @@ local function mochibaOf(stageId: string): { [string]: boolean }
 	return result
 end
 
+-- 配置の部隊（#405。効果 HeisuSongai の部隊を照らす）
+local function butaiOf(stageId: string): { [string]: boolean }
+	local haichi = Haichi.get(stageId)
+	local result = {}
+	for _, butai in if haichi then haichi.butai else {} do
+		result[butai.id] = true
+	end
+	return result
+end
+
 -- 見本の 3 段（上忍 1 人の撃破 → 上忍 1 人の撃破 → 到達）。段の進め方を確かめるための表で、どのステージにも無い
 local MIHON_ID = "DankaiMihon"
 local MIHON: Dankai.Teigi = {
@@ -119,7 +129,8 @@ test(
 			end,
 			shuryoOf,
 			Haichi.mochikomiOf,
-			mochibaOf
+			mochibaOf,
+			butaiOf
 		)).toEqual({})
 	end
 )
@@ -2479,5 +2490,298 @@ test(
 			expect(Dankai.susumu(state, false, 9059).sunda).toEqual({})
 			expect(Dankai.susumu(state, false, 9060).shippai).toEqual({ "Yodo" })
 		end)
+	end
+)
+
+-- 策の見本（#405）: 180 秒の制圧の段（成功の報い・失敗の報い・いつも起こす効果）→ 制限時間の無い撃破の段（前の段の済み方を
+-- 読む効果）→ 耐える段（咲耶が 30 秒倒れなければ済む）
+local function sakuMihon(): Dankai.Teigi
+	return {
+		dan = {
+			{
+				id = "Monomi",
+				mokuhyo = "DankaiMihonShurai",
+				joken = { shurui = "Seiatsu", kyotenList = { "Toride3" } },
+				seigenByo = 180,
+				koka = {
+					{ shurui = "MonAkeru", mon = "Mon1" },
+					{ shurui = "MonAkeru", mon = "Mon2", moshi = { dan = "Monomi", shippai = false } },
+					{ shurui = "MonAkeru", mon = "Mon3", moshi = { dan = "Monomi", shippai = true } },
+				},
+			},
+			{
+				id = "Sho",
+				mokuhyo = "DankaiMihonKyushutsu",
+				joken = { shurui = "JoninGekiha", jonin = "KariKohaku" },
+				koka = {
+					{ shurui = "MonAkeru", mon = "Mon4", moshi = { dan = "Monomi", shippai = true } },
+					{ shurui = "MonAkeru", mon = "Mon5", moshi = { dan = "Monomi", shippai = false } },
+				},
+			},
+			{
+				id = "Inori",
+				mokuhyo = "DankaiMihonDasshutsu",
+				joken = { shurui = "Taeru", jonin = "KariSakuya", byo = 30, kyoten = "Toride5" },
+				koka = {
+					{ shurui = "MonShimeru", mon = "Mon1", moshi = { dan = "Inori", shippai = false } },
+					{ shurui = "MonShimeru", mon = "Mon2", moshi = { dan = "Inori", shippai = true } },
+				},
+			},
+		},
+		shori = "Dasshutsu",
+	}
+end
+
+-- 段 danId の効果のうち、今の記録で起こす効果の門
+local function okoruMon(teigi: Dankai.Teigi, state: Dankai.State, danId: string): { string }
+	local result: { string } = {}
+	for _, dan in teigi.dan do
+		if dan.id == danId then
+			for _, koka in dan.koka or {} do
+				if Dankai.kokaOkoruKa(state, koka) then
+					table.insert(result, koka.mon :: string)
+				end
+			end
+		end
+	end
+	return result
+end
+
+test(
+	"条件つきの効果（moshi。#405）: 欄の無い効果は成功でも失敗でも起こし、欄のある効果は指した段の済み方が合う時だけ起こす。前の段の済み方を後の段の効果で読める。済み方は kekkaOf と文字列（sakuTextOf）で引ける",
+	function()
+		local teigi = sakuMihon()
+		teigiDe(teigi, function()
+			-- 成功: 秒の内に条件を満たす
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			Dankai.susumu(state, false, 0)
+			-- まだ済んでいない段を指した効果は起こさない（済み方も無い）
+			expect(okoruMon(teigi, state, "Monomi")).toEqual({ "Mon1" })
+			expect(Dankai.kekkaOf(state, "Monomi")).toBe(nil)
+			expect(Dankai.sakuTextOf(state)).toBe("")
+			Dankai.seiatsu(state, "Toride3")
+			expect(Dankai.susumu(state, false, 100).shippai).toEqual({})
+			expect(okoruMon(teigi, state, "Monomi")).toEqual({ "Mon1", "Mon2" })
+			expect(Dankai.kekkaOf(state, "Monomi")).toBe("Seiko")
+			-- 失敗しない段（撃破の段）に済み方は無い
+			Dankai.okiru(state, "KariKohaku")
+			Dankai.susumu(state, false, 200)
+			expect(Dankai.kekkaOf(state, "Sho")).toBe(nil)
+			expect(okoruMon(teigi, state, "Sho")).toEqual({ "Mon5" })
+			expect(Dankai.sakuTextOf(state)).toBe("Monomi:Seiko")
+			expect(Dankai.kekkaOf(state, "Nai")).toBe(nil)
+		end)
+		teigiDe(teigi, function()
+			-- 失敗: 時間切れ。成功の報いは起きず、失敗の報いと、欄の無い効果が起きる。後の段でも読める
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			Dankai.susumu(state, false, 0)
+			expect(Dankai.susumu(state, false, 180).shippai).toEqual({ "Monomi" })
+			expect(okoruMon(teigi, state, "Monomi")).toEqual({ "Mon1", "Mon3" })
+			expect(Dankai.kekkaOf(state, "Monomi")).toBe("Shippai")
+			Dankai.okiru(state, "KariKohaku")
+			Dankai.susumu(state, false, 200)
+			expect(okoruMon(teigi, state, "Sho")).toEqual({ "Mon4" })
+			expect(Dankai.sakuTextOf(state)).toBe("Monomi:Shippai")
+			expect(Dankai.sakuOfText(Dankai.sakuTextOf(state))).toEqual({ Monomi = "Shippai" })
+		end)
+		expect(Dankai.sakuOfText("Monomi:Seiko,Yodo:Shippai,Hen:Nani")).toEqual({ Monomi = "Seiko", Yodo = "Shippai" })
+		expect(Dankai.sakuOfText(nil)).toEqual({})
+		expect(Dankai.sakuOfText("")).toEqual({})
+	end
+)
+
+test(
+	"耐える段（Taeru。#405）: 番が来てから byo 秒、将が倒れなければ済む。番の間に倒れたら、その時に失敗で進む。番の前に倒れていたことは数えない。示すのは条件の拠点。残りの秒は制限時間と同じ口で読め、窓口で替えられる",
+	function()
+		local teigi = sakuMihon()
+		local function inoriMade(state: Dankai.State)
+			Dankai.susumu(state, false, 0)
+			Dankai.seiatsu(state, "Toride3")
+			Dankai.okiru(state, "KariKohaku")
+			Dankai.susumu(state, false, 100)
+		end
+		teigiDe(teigi, function()
+			-- 番の前に倒れていた将は数えない
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			Dankai.susumu(state, false, 0)
+			Dankai.okiru(state, "KariSakuya")
+			expect(state.taoreta).toEqual({})
+			inoriMade(state)
+			expect((Dankai.imaOf(state) :: Dankai.Dan).id).toBe("Inori")
+			expect(Dankai.taishoListOf(state)).toEqual({ "Toride5" })
+			expect(Dankai.nokoriOf(state)).toEqual({})
+			expect(Dankai.nokoriJoninOf(state)).toEqual({})
+			expect(Dankai.nokoriByoOf(state, 110)).toBe(20)
+			-- 30 秒の手前では済まず、30 秒で済む（成功）
+			expect(Dankai.susumu(state, false, 129.9).sunda).toEqual({})
+			local kekka = Dankai.susumu(state, false, 130)
+			expect(kekka.sunda).toEqual({ "Inori" })
+			expect(kekka.shippai).toEqual({})
+			expect(kekka.owari).toBe(true)
+			expect(Dankai.kekkaOf(state, "Inori")).toBe("Seiko")
+			expect(okoruMon(teigi, state, "Inori")).toEqual({ "Mon1" })
+		end)
+		teigiDe(teigi, function()
+			-- 番の間に倒れたら、秒を待たずに失敗で進む。ほかの将が倒れても進まない
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			inoriMade(state)
+			Dankai.okiru(state, "KariGanzi")
+			expect(Dankai.susumu(state, false, 105).sunda).toEqual({})
+			Dankai.okiru(state, "KariSakuya")
+			local kekka = Dankai.susumu(state, false, 106)
+			expect(kekka.sunda).toEqual({ "Inori" })
+			expect(kekka.shippai).toEqual({ "Inori" })
+			expect(kekka.kyuchiOkosu).toEqual({})
+			expect(Dankai.kekkaOf(state, "Inori")).toBe("Shippai")
+			expect(okoruMon(teigi, state, "Inori")).toEqual({ "Mon2" })
+			expect(Dankai.sakuTextOf(state)).toBe("Monomi:Seiko,Inori:Shippai")
+		end)
+		teigiDe(teigi, function()
+			-- 時刻を渡さない評価は秒を見ない（倒れた時だけ進む）
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			inoriMade(state)
+			expect(Dankai.susumu(state, false).sunda).toEqual({})
+			Dankai.okiru(state, "KariSakuya")
+			expect(Dankai.susumu(state, false).shippai).toEqual({ "Inori" })
+		end)
+		teigiDe(teigi, function()
+			-- 窓口: 残りの秒を替える（制限時間のある段も、耐える段も）。時間で進まない段は替えられない
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			Dankai.susumu(state, false, 0)
+			expect(Dankai.setNokoriByo(state, 10, 3)).toBe(true)
+			expect(Dankai.nokoriByoOf(state, 10)).toBe(3)
+			expect(Dankai.susumu(state, false, 12.9).sunda).toEqual({})
+			expect(Dankai.susumu(state, false, 13).shippai).toEqual({ "Monomi" })
+			expect(Dankai.setNokoriByo(state, 13, 3)).toBe(false)
+			Dankai.okiru(state, "KariKohaku")
+			Dankai.susumu(state, false, 20)
+			expect(Dankai.setNokoriByo(state, 21, 2)).toBe(true)
+			expect(Dankai.susumu(state, false, 22.9).sunda).toEqual({})
+			local kekka = Dankai.susumu(state, false, 23)
+			expect(kekka.sunda).toEqual({ "Inori" })
+			expect(kekka.shippai).toEqual({})
+			expect(Dankai.setNokoriByo(state, 30, 1)).toBe(false)
+		end)
+		teigiDe(teigi, function()
+			-- 窓口で飛ばす: shippai を渡すと、失敗しうる段（制限時間・耐える）を失敗として進める。失敗しない段は変わらない
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			Dankai.susumu(state, false, 0)
+			expect(Dankai.tobasu(state, true).shippai).toEqual({ "Monomi" })
+			expect(Dankai.tobasu(state, true).shippai).toEqual({})
+			expect(Dankai.kekkaOf(state, "Sho")).toBe(nil)
+			local kekka = Dankai.tobasu(state, false)
+			expect(kekka.sunda).toEqual({ "Inori" })
+			expect(kekka.shippai).toEqual({})
+			expect(Dankai.sakuTextOf(state)).toBe("Monomi:Shippai,Inori:Seiko")
+		end)
+		expect(Dankai.shippaiSuruKa(teigi.dan[1])).toBe(true)
+		expect(Dankai.shippaiSuruKa(teigi.dan[2])).toBe(false)
+		expect(Dankai.shippaiSuruKa(teigi.dan[3])).toBe(true)
+	end
+)
+
+test(
+	"策の効果の表の誤り（#405）は検査に出る: 条件の段が後の段・失敗しない段、耐える段の秒と将、量の名前、兵数を減らす部隊、台詞、天気、替える欄の無い飛び道具の効果、兵器の値の組",
+	function()
+		-- 伊賀4 の表の効果を kaeru で差し替えて検査する（差し替えた後は元へ戻す）
+		local function kensa(kaeru: (dan: { Dankai.Dan }) -> ()): { string }
+			local saved = Dankai.definitions.Iga4
+			local teigi = table.clone(saved)
+			local dan = table.clone(saved.dan)
+			for index, item in dan do
+				local utsushi = table.clone(item)
+				utsushi.koka = table.clone(item.koka or {})
+				utsushi.joken = table.clone(item.joken)
+				dan[index] = utsushi
+			end
+			kaeru(dan)
+			teigi.dan = dan
+			Dankai.definitions.Iga4 = teigi
+			local ok, kekka = pcall(function()
+				return Dankai.check(
+					joninOf,
+					kyotenOf,
+					function(id)
+						return Serifu.textOf(id) ~= nil
+					end,
+					Shohai.isVictory,
+					monOf,
+					machiOf,
+					function(id)
+						return Characters.get(id) ~= nil
+					end,
+					shuryoOf,
+					Haichi.mochikomiOf,
+					mochibaOf,
+					butaiOf
+				)
+			end)
+			Dankai.definitions.Iga4 = saved
+			assert(ok, kekka)
+			return kekka
+		end
+		expect(kensa(function() end)).toEqual({})
+		-- 条件の段は、同じ段か前の段の、失敗しうる段だけ
+		expect(kensa(function(dan)
+			table.insert(
+				dan[2].koka :: { Dankai.Koka },
+				{ shurui = "Tenki", tenki = "Kumori", moshi = { dan = "Yodo", shippai = true } }
+			)
+			table.insert(
+				dan[3].koka :: { Dankai.Koka },
+				{ shurui = "Tenki", tenki = "Kumori", moshi = { dan = "Chakujin", shippai = false } }
+			)
+		end)).toEqual({
+			"Iga4 の段 Monomi の効果 Tenki の条件の段 Yodo は、同じ段か前の段の、失敗しうる段（制限時間・耐える）でない",
+			"Iga4 の段 Yodo の効果 Tenki の条件の段 Chakujin は、同じ段か前の段の、失敗しうる段（制限時間・耐える）でない",
+		})
+		-- 耐える段: 将は配置の部隊の上忍、秒は 0 より大きい数、制限時間とは両方書かない。秒の欄はほかの条件に書かない
+		expect(kensa(function(dan)
+			dan[6].joken = { shurui = "Taeru", jonin = "Inai", byo = 0, kyoten = "Nai" }
+			dan[6].seigenByo = 10
+			dan[1].joken.byo = 5
+		end)).toEqual({
+			"Iga4 の段 Chakujin の秒の欄（byo）は、耐える条件にだけ書く",
+			"Iga4 の段 Inori の耐える将 Inai が配置の部隊の上忍に無い",
+			"Iga4 の段 Inori の耐える秒（byo）は 0 より大きい数にする",
+			"Iga4 の段 Inori の拠点 Nai が配置に無い",
+			"Iga4 の段 Inori の制限時間（seigenByo）は、耐える段には書かない",
+		})
+		-- 効果の欄
+		expect(kensa(function(dan)
+			dan[1].koka = {
+				{ shurui = "ShikiAgeru", gun = "Tekigun", ryo = "Nai" },
+				{ shurui = "ShikiSageru", gun = "Tekigun" },
+				{ shurui = "HeisuSongai", butai = { "Inai" }, ryo = "MonomiShippaiShiki" },
+				{ shurui = "HeisuSongai", butai = {}, ryo = "IsseiSongai" },
+				{ shurui = "Serifu", narabi = { { speaker = "Inai", hyojo = "Tsujo", id = "NaiSerifu" } } },
+				{ shurui = "Serifu", narabi = {} },
+				{ shurui = "Tenki", tenki = "Yuki" },
+				{ shurui = "TobidoguKae" },
+				{ shurui = "TobidoguKae", komenaoshi = "Nai", minimap = true },
+				{ shurui = "HeikiKae", heiki = { "Inai" }, kumi = "Nai" },
+				{ shurui = "HeikiKae", heiki = {}, kumi = "Tomoshibi" },
+			}
+		end)).toEqual({
+			"Iga4 の段 Chakujin の士気の量 Nai が Config.Dankai.Ryo の Iga4 に無い",
+			"Iga4 の段 Chakujin の士気の量の名前が無い",
+			"Iga4 の段 Chakujin の兵数を減らす部隊 Inai が配置に無い",
+			"Iga4 の段 Chakujin の兵数の損害の量 MonomiShippaiShiki は割合（1 以下）にする",
+			"Iga4 の段 Chakujin の兵数を減らす部隊が無い",
+			"Iga4 の段 Chakujin の台詞の話者 Inai はキャラクターの定義表に無い",
+			"Iga4 の段 Chakujin の台詞 NaiSerifu の文が無い",
+			"Iga4 の段 Chakujin の台詞の並びが無い",
+			"Iga4 の段 Chakujin の天気 Yuki は無い",
+			"Iga4 の段 Chakujin の効果 TobidoguKae に替える欄が無い",
+			"Iga4 の段 Chakujin の込め直しの倍率の量 Nai が Config.Dankai.Ryo の Iga4 に無い",
+			"Iga4 の段 Chakujin の値の組を替える兵器 Inai が兵器の表に無い",
+			"Iga4 の段 Chakujin の兵器の値の組 Nai が Config.Heiki.Kumi に無い",
+			"Iga4 の段 Chakujin の値の組を替える兵器が無い",
+		})
+		-- 量の名前は、ステージごとの表から引く（ほかのステージの名前は引けない）。渡した表からも引ける
+		expect(Dankai.ryoOf("Iga4", "MonomiShippaiShiki")).toBe(10)
+		expect(Dankai.ryoOf("Iga3", "MonomiShippaiShiki")).toBe(nil)
+		expect(Dankai.ryoOf("A", "X", { A = { X = 3 } })).toBe(3)
+		expect(Dankai.ryoOf("A", "Y", { A = { X = 3 } })).toBe(nil)
 	end
 )
