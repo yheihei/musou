@@ -310,13 +310,20 @@ def kouho_jissun(key, text):
     label, path, scale = split_spec(text)
     rig = read(path)
     print(f"{kijun['na']}: " + "  ".join(f"{n} {h[0]:.2f}（{h[1]:.2f}〜{h[2]:.2f}）" for n in JISSUN if (h := hani(kijun, n))))
-    fit = None
+    shita, ue = {}, {}
     for pct in range(100, 68, -2):
         m = measure_jissun(rig, scale, pct / 100)
         jissun_line(kijun, f"s={pct / 100:.2f}", m, False)
-        if fit is None and all(hazure(kijun, n, m[n]) <= 0 for n in ATAMA):
-            fit = pct / 100
-    print(f"頭の項目（{'・'.join(ATAMA)}）がどれも上の端より下になる最初の倍率 {fit}（下の端より小さくなる項目は行の（-%）を見る）")
+        for n in ATAMA:
+            d = hazure(kijun, n, m[n])
+            if d <= 0:
+                shita.setdefault(n, pct / 100)
+            if d < 0:
+                ue.setdefault(n, pct / 100)
+    komoku = [n for n in ATAMA if hani(kijun, n)]
+    print("上の端より下になる最初の倍率: " + "  ".join(f"{n} {shita.get(n, '無し')}" for n in komoku))
+    print("下の端を割る最初の倍率: " + "  ".join(f"{n} {ue.get(n, '無し')}" for n in komoku))
+    print("芯の値は、団子が半径 0.45 の円より細くなる倍率で段になって下がる。図と一緒に読む")
 
 
 def kensa():
