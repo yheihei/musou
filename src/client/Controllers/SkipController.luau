@@ -16,6 +16,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -45,14 +46,14 @@ local pending: { count: number, total: number, at: number }? = nil
 local function refresh()
 	local people = `{count}/{if total then tostring(total) else "-"}`
 	if skipped then
-		button.Text = `スキップ済み {people}`
+		button.Text = Moji.get("Skip.Done", { people = people })
 		button.TextColor3 = Ui.Color.Disabled
 	elseif Ui.inputKind() == "Touch" then
 		-- タッチでは押すキーを添えない（画面のボタンを押す）
-		button.Text = `スキップ {people}`
+		button.Text = Moji.get("Skip.Touch", { people = people })
 		button.TextColor3 = Ui.Color.Text
 	else
-		button.Text = `スキップ {people}　{Ui.label(InputMap.Skip.labels)}`
+		button.Text = Moji.get("Skip.WithKey", { people = people, key = Ui.label(InputMap.Skip.labels) })
 		button.TextColor3 = Ui.Color.Text
 	end
 end

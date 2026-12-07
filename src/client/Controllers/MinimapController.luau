@@ -1776,7 +1776,7 @@ local function buildGui(): Gui
 		TextSize = Ui.TextSize.Small,
 		TextStrokeTransparency = 0.3,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = "北",
+		MojiKey = "Minimap.North",
 		Parent = layers.North,
 	})
 	local panel = Ui.create("Frame", {

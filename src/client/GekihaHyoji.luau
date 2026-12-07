@@ -855,7 +855,7 @@ function GekihaHyoji.build(): Frame
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		LineHeight = 1,
-		Text = "撃\n破",
+		MojiKey = "Hud.GekihasuTate",
 		ZIndex = 5,
 		Active = false,
 	})

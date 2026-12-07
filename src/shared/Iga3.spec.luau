@@ -16,6 +16,7 @@ local KaoGraphic = require("./KaoGraphic")
 local Kosen = require("./Kosen")
 local Kyuchi = require("./Kyuchi")
 local Kata = require("./Kata")
+local Moji = require("./Moji")
 local Mon = require("./Mon")
 local Progress = require("./Progress")
 local SelectionRules = require("./SelectionRules")
@@ -1629,7 +1630,7 @@ test(
 		local ResultMessage = require("./ResultMessage")
 		local kachi = Ketchaku.planOf(stage, true, teigi.shori)
 		expect(kachi.victory).toBe(true)
-		expect(kachi.title).toBe("伊賀軍勝利")
+		expect(Moji.tokuMoshi(kachi.title)).toBe("伊賀軍勝利")
 		-- 締め台詞は、倒れた岩爺の一言と、令・岩爺・アトザの続き（#252。Ketchaku.luau の stageShime）。勝利の会話のシーンは無い
 		expect(kachi.serifu).toBe("Iga3GanziTaoreru")
 		expect(kachi.speaker).toBe("KariGanziJo")
@@ -1664,9 +1665,9 @@ test(
 		-- 首領の撃破の決着なので、倒れた岩爺の体は決着の演出の間残る（伊賀1 のアトザと同じ決まり）
 		expect(Ketchaku.shitaiWoNokosu(teigi.shori, true)).toBe(true)
 		local make = Ketchaku.planOf(stage, false, "MikatagunShuryoGekiha")
-		expect(make.title).toBe("ハヤテ敗走！")
-		expect(make.sub).toBe("甲賀軍勝利")
-		expect(Ketchaku.planOf(stage, false, "MikatagunHonjinKanraku").title).toBe("本陣陥落！")
+		expect(Moji.tokuMoshi(make.title)).toBe("ハヤテ敗走！")
+		expect(Moji.tokuMoshi(make.sub)).toBe("甲賀軍勝利")
+		expect(Moji.tokuMoshi(Ketchaku.planOf(stage, false, "MikatagunHonjinKanraku").title)).toBe("本陣陥落！")
 	end
 )
 

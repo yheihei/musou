@@ -25,6 +25,7 @@ local Bgm = require(ReplicatedStorage.Shared.Bgm)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local Dialogue = require(script.Parent.Parent.Dialogue)
@@ -138,8 +139,10 @@ local function fadeOut(sound: Sound)
 end
 
 local function showTitle(enshutsu: RemoteSchema.KetchakuEnshutsu)
-	titleLabel.Text = enshutsu.title
-	subLabel.Text = enshutsu.sub or ""
+	-- 大きい文と添え書きは、サーバーが符号で送る（Ketchaku.planOf）。今の言語で組む
+	local title = Moji.toku(enshutsu.title)
+	titleLabel.Text = title
+	subLabel.Text = if enshutsu.sub then Moji.toku(enshutsu.sub) else ""
 	subLabel.Visible = enshutsu.sub ~= nil
 	-- 添え書きの無い表示（勝利）は、大きい文を帯の縦の真ん中に出す（#333）
 	titleLabel.Position = UDim2.fromScale(0.5, Ketchaku.titleYOf(enshutsu.sub ~= nil))
@@ -150,7 +153,7 @@ local function showTitle(enshutsu: RemoteSchema.KetchakuEnshutsu)
 		TweenInfo.new(Config.Ketchaku.TitleIn, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 		{ Scale = 1 }
 	):Play()
-	gui:SetAttribute("Title", enshutsu.title)
+	gui:SetAttribute("Title", title)
 	shirusu("Obi")
 	gui:SetAttribute("Shown", (gui:GetAttribute("Shown") :: number? or 0) + 1)
 	local jingle = jingles[enshutsu.victory]

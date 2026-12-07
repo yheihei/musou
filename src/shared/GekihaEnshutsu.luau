@@ -29,6 +29,7 @@
 local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local HudKankaku = require("./HudKankaku")
+local Moji = require("./Moji")
 local Kanki = require("./Kanki")
 local TouchLayout = require("./TouchLayout")
 
@@ -221,7 +222,7 @@ function GekihaEnshutsu.fushimeText(value: number, kaku: number): string
 		end
 		return text .. "人撃破"
 	end
-	return `{value}撃破`
+	return Moji.get("Hud.Gekiha.Fushime", { value = value })
 end
 
 -- 節目の格。1 は FushimeInterval ごと、2 は FushimeStrong ごと、3 は FushimeMax ごと

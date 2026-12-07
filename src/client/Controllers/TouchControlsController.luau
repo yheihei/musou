@@ -339,7 +339,7 @@ local function newView(
 		TextSize = textSize,
 		TextColor3 = Ui.Color.Text,
 		TextStrokeTransparency = 0.5,
-		Text = text,
+		MojiKey = text,
 		Parent = screen,
 	}, {
 		Ui.create("UICorner", { CornerRadius = if round then UDim.new(0.5, 0) else UDim.new(0, HudIsho.Mai.Kado) }),
@@ -366,19 +366,20 @@ local function buildGui()
 	screen = Ui.screenGui("TouchControls", Ui.Layer.TouchControls)
 	screen.Enabled = false
 
-	attack = newView("Attack", "攻撃", Ui.TextSize.Huge, true, function()
+	attack = newView("Attack", "TouchControls.Attack", Ui.TextSize.Huge, true, function()
 		InputController.pressAttack(SOURCE)
 	end, function()
 		InputController.releaseAttack(SOURCE)
 	end)
 	attack.kasane = true
-	chargeKogeki = newView("ChargeKogeki", "チャージ", Ui.TextSize.Large, true, InputController.chargeKogeki)
-	guard = newView("Guard", "ガード", Ui.TextSize.Large, true, function()
+	chargeKogeki =
+		newView("ChargeKogeki", "TouchControls.ChargeKogeki", Ui.TextSize.Large, true, InputController.chargeKogeki)
+	guard = newView("Guard", "TouchControls.Guard", Ui.TextSize.Large, true, function()
 		InputController.pressGuard(SOURCE)
 	end, function()
 		InputController.releaseGuard(SOURCE)
 	end)
-	ougi = newView("Ougi", "奥義", Ui.TextSize.Large, true)
+	ougi = newView("Ougi", "TouchControls.Ougi", Ui.TextSize.Large, true)
 	bindOugi(ougi)
 	-- 確認用の指の模擬（模擬のクリックでは指を動かせない）。本物の指と同じ判定を通る
 	local giji: BindableEvent = Ui.create("BindableEvent", { Name = "OugiGiji", Parent = screen })

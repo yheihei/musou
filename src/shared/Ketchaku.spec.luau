@@ -2,6 +2,7 @@
 local Config = require("./Config")
 local EventScenes = require("./EventScenes")
 local KaoGraphic = require("./KaoGraphic")
+local Moji = require("./Moji")
 local Ketchaku = require("./Ketchaku")
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
@@ -16,7 +17,7 @@ local kari = { clan = "Iga", tekigun = "Fuma", shuryo = { mikatagun = nil, tekig
 
 test("勝利は自軍の名前で、添え書きなし", function()
 	local plan = Ketchaku.planOf(iga1, true, "TekigunShuryoGekiha")
-	expect(plan.title).toBe("伊賀軍勝利")
+	expect(Moji.tokuMoshi(plan.title)).toBe("伊賀軍勝利")
 	expect(plan.sub).toBe(nil)
 end)
 
@@ -50,7 +51,7 @@ test(
 			expect(plan.kaiwa).toBe("Iga1Victory")
 			-- 締め台詞は出さない（アトザの一言 E01 と重ねない）
 			expect(plan.serifu).toBe(nil)
-			expect(plan.title).toBe("伊賀軍勝利")
+			expect(Moji.tokuMoshi(plan.title)).toBe("伊賀軍勝利")
 			local junjo = Ketchaku.junjoOf(plan)
 			-- 出撃したキャラクターの差し込み（旧 E04〜E07）は確定原稿（#184 の PM判断 2026-11-11）で外した
 			expect(idsOf(junjo)).toEqual({ "E01", "E02", "E09", "E03", "E08", "Obi", "Result" })
@@ -136,23 +137,25 @@ test("敗北は原因ごとの表示で、敵軍の勝利を添える", function
 	} :: { [RemoteSchema.ResultReason]: string }
 	for reason, title in expected do
 		local plan = Ketchaku.planOf(iga1, false, reason)
-		expect(plan.title).toBe(title)
-		expect(plan.sub).toBe("風魔軍勝利")
+		expect(Moji.tokuMoshi(plan.title)).toBe(title)
+		expect(Moji.tokuMoshi(plan.sub)).toBe("風魔軍勝利")
 	end
 end)
 
 test("戦死はソロで倒れた本人の名前。分からなければ死亡と断定しない文", function()
-	expect(Ketchaku.planOf(iga1, false, "SoloShibo", "Jin").title).toBe("刃戦死！")
-	expect(Ketchaku.planOf(iga1, false, "SoloShibo").title).toBe("力尽きた！")
+	expect(Moji.tokuMoshi(Ketchaku.planOf(iga1, false, "SoloShibo", "Jin").title)).toBe("刃戦死！")
+	expect(Moji.tokuMoshi(Ketchaku.planOf(iga1, false, "SoloShibo").title)).toBe("力尽きた！")
 end)
 
 test(
 	"守る人物が倒れた敗北は、倒れた人の名前を出す。分からなければ名前なしの文（#159）",
 	function()
 		local shin = Stages.get("Iga2Shin") :: Stages.Stage
-		expect(Ketchaku.planOf(shin, false, "GoeiShibo", "KariRei").title).toBe("令が倒れた！")
-		expect(Ketchaku.planOf(shin, false, "GoeiShibo", "KariShion").title).toBe("紫苑が倒れた！")
-		expect(Ketchaku.planOf(shin, false, "GoeiShibo").title).toBe("仲間が倒れた！")
+		expect(Moji.tokuMoshi(Ketchaku.planOf(shin, false, "GoeiShibo", "KariRei").title)).toBe("令が倒れた！")
+		expect(Moji.tokuMoshi(Ketchaku.planOf(shin, false, "GoeiShibo", "KariShion").title)).toBe(
+			"紫苑が倒れた！"
+		)
+		expect(Moji.tokuMoshi(Ketchaku.planOf(shin, false, "GoeiShibo").title)).toBe("仲間が倒れた！")
 		local plan = Ketchaku.planOf(shin, false, "GoeiShibo", "KariYui")
 		expect(plan.victory).toBe(false)
 		expect(plan.reason).toBe("GoeiShibo")
@@ -165,7 +168,7 @@ test("味方の首領の撃破は死亡と断定せず、本陣の陥落と分�
 	local gekiha = Ketchaku.planOf(iga1, false, "MikatagunShuryoGekiha").title
 	expect(gekiha:find("戦死", 1, true)).toBe(nil)
 	expect(gekiha == Ketchaku.planOf(iga1, false, "MikatagunHonjinKanraku").title).toBe(false)
-	expect(Ketchaku.planOf(kari, false, "MikatagunShuryoGekiha").title).toBe("首領敗走！")
+	expect(Moji.tokuMoshi(Ketchaku.planOf(kari, false, "MikatagunShuryoGekiha").title)).toBe("首領敗走！")
 end)
 
 test("締め台詞の無い首領は台詞を飛ばし、短い間だけ置く", function()
@@ -275,7 +278,7 @@ test(
 		-- 本人 2026-12-02「『あんね、勝ち名乗りは後！』…あれをなくす」（#237）
 		expect(string.find(rei, "勝ち名乗り", 1, true)).toBe(nil)
 		expect(plan.kaiwa).toBe(nil)
-		expect(plan.title).toBe("伊賀軍勝利")
+		expect(Moji.tokuMoshi(plan.title)).toBe("伊賀軍勝利")
 		-- 続きの行はアトザの 3 行。前の行を読む秒数（Serifu.battleTime）が過ぎるたびに 1 行ずつ
 		local tsuzuki = plan.tsuzuki :: { Ketchaku.Tsuzuki }
 		expect(#tsuzuki).toBe(3)
@@ -399,14 +402,14 @@ test(
 		for stageId, reason in RIYU do
 			local stage = Stages.get(stageId) :: any
 			local plan = Ketchaku.planOf(stage, true, reason)
-			expect(plan.title).toBe("伊賀軍勝利")
+			expect(Moji.tokuMoshi(plan.title)).toBe("伊賀軍勝利")
 			expect(plan.sub).toBe(nil)
-			expect(string.find(plan.title, "！", 1, true)).toBe(nil)
+			expect(string.find(Moji.toku(plan.title), "！", 1, true)).toBe(nil)
 		end
 		-- 敗北の文の「！」と添え書きは今までどおり
 		local make = Ketchaku.planOf(Stages.get("Iga1") :: any, false, "TimeUp")
-		expect(make.title).toBe("時間切れ！")
-		expect(make.sub).toBe("風魔軍勝利")
+		expect(Moji.tokuMoshi(make.title)).toBe("時間切れ！")
+		expect(Moji.tokuMoshi(make.sub)).toBe("風魔軍勝利")
 		expect(Ketchaku.titleYOf(false)).toBe(0.5)
 		expect(Ketchaku.titleYOf(true)).toBe(0.4)
 	end

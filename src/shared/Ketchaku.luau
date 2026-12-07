@@ -20,6 +20,7 @@
 local Characters = require("./Characters")
 local Config = require("./Config")
 local EventScenes = require("./EventScenes")
+local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
 local SerifuNarabi = require("./SerifuNarabi")
@@ -130,18 +131,22 @@ Ketchaku.stageShime = {
 	},
 } :: { [string]: { [RemoteSchema.ResultReason]: StageShime } }
 
+-- 表示の文は符号（Moji.fugo）で組む。サーバーが Remote の今の欄（title・sub）で送り、クライアントが今の言語で解く（#392）
 local function gunName(clan: Characters.ClanId): string
-	return `{Characters.clanNames[clan]}軍`
+	return Moji.namaeFugo(`Clan.{clan}.Name`, Characters.clanNames[clan])
 end
 
-local function namaeTsuki(characterId: string?, gobi: string, fallback: string): string
+-- key は名前を差し込む文のキー、fallback は人物が分からない時の文のキー
+local function namaeTsuki(characterId: string?, key: string, fallback: string): string
 	local character = if characterId then Characters.get(characterId) else nil
-	return if character then `{character.displayName}{gobi}` else fallback
+	return if character and characterId
+		then Moji.fugo(key, { name = Characters.nameFugoOf(characterId) })
+		else Moji.fugo(fallback)
 end
 
 -- 勝利の帯の大きい文「<自軍>軍勝利」（#333。勝利の会話のあるステージも無いステージも、ここで組む）
 local function shoriTitle(stage: Stage): string
-	return `{gunName(stage.clan)}勝利`
+	return Moji.fugo("Ketchaku.Title.Victory", { clan = gunName(stage.clan) })
 end
 
 -- 帯の中の大きい文の縦の位置（帯の高さに対する割合。#333）。添え書き（敗北の「<敵軍>軍勝利」）が無ければ帯の真ん中、
@@ -153,19 +158,19 @@ end
 -- 敗北の原因の表示。soloCharacterId は倒れた人物のキャラクター ID（ソロで倒れた本人か、体力が 0 になった守る人物。#159）
 local function haibokuTitle(stage: Stage, reason: RemoteSchema.ResultReason, soloCharacterId: string?): string
 	if reason == "SoloShibo" then
-		return namaeTsuki(soloCharacterId, "戦死！", "力尽きた！")
+		return namaeTsuki(soloCharacterId, "Ketchaku.Title.Senshi", "Ketchaku.Title.SoloFallback")
 	elseif reason == "GoeiShibo" then
-		return namaeTsuki(soloCharacterId, "が倒れた！", "仲間が倒れた！")
+		return namaeTsuki(soloCharacterId, "Ketchaku.Title.Taoreta", "Ketchaku.Title.NakamaFallback")
 	elseif reason == "MikatagunShuryoGekiha" then
-		return namaeTsuki(stage.shuryo.mikatagun, "敗走！", "首領敗走！")
+		return namaeTsuki(stage.shuryo.mikatagun, "Ketchaku.Title.Haiso", "Ketchaku.Title.ShuryoFallback")
 	elseif reason == "MikatagunHonjinKanraku" then
-		return "本陣陥落！"
+		return Moji.fugo("Ketchaku.Title.HonjinKanraku")
 	elseif reason == "HeiryokuZero" then
-		return "兵力尽きる！"
+		return Moji.fugo("Ketchaku.Title.HeiryokuZero")
 	elseif reason == "TimeUp" then
-		return "時間切れ！"
+		return Moji.fugo("Ketchaku.Title.TimeUp")
 	end
-	return "敗北"
+	return Moji.fugo("Ketchaku.Title.Defeat")
 end
 
 -- 勝利の決着で、勝敗の表示の前に流す会話のシーン。無いステージと敗北は nil
@@ -246,7 +251,7 @@ function Ketchaku.planOf(
 		serifu = if serifu then serifu.id else nil,
 		tsuzuki = tsuzuki,
 		title = if victory then shoriTitle(stage) else haibokuTitle(stage, reason, soloCharacterId),
-		sub = if victory then nil else `{gunName(stage.tekigun)}勝利`,
+		sub = if victory then nil else Moji.fugo("Ketchaku.Sub.Defeat", { clan = gunName(stage.tekigun) }),
 		serifuSeconds = nobi + (if serifu then params.SerifuSeconds else params.NoSerifuSeconds),
 		yoinSeconds = params.YoinSeconds,
 	}

@@ -17,6 +17,7 @@ local Karada = require("./Karada")
 local Kata = require("./Kata")
 local Keshiki = require("./Keshiki")
 local Ketchaku = require("./Ketchaku")
+local Moji = require("./Moji")
 local Mon = require("./Mon")
 local OkimonoMitame = require("./OkimonoMitame")
 local Progress = require("./Progress")
@@ -661,8 +662,8 @@ test(
 	function()
 		expect(stage.tekigun).toBe("Saika")
 		expect(stage.shuryo.tekigun).toBe("KariMagoichi")
-		expect(Ketchaku.planOf(stage, false, "MikatagunShuryoGekiha").sub).toBe("雑賀軍勝利")
-		expect(Ketchaku.planOf(Stages.get("Iga3") :: Stages.Stage, false, "MikatagunShuryoGekiha").sub).toBe(
+		expect(Moji.tokuMoshi(Ketchaku.planOf(stage, false, "MikatagunShuryoGekiha").sub)).toBe("雑賀軍勝利")
+		expect(Moji.tokuMoshi(Ketchaku.planOf(Stages.get("Iga3") :: Stages.Stage, false, "MikatagunShuryoGekiha").sub)).toBe(
 			"甲賀軍勝利"
 		)
 		-- 兵の体は雑賀の下忍の型紙（軍のクランで決まる。伊賀4 だけの行は無い）
@@ -901,7 +902,7 @@ test(
 		-- 勝ちの決着は、ステージの締め台詞の行が無いままで組める
 		local kachi = Ketchaku.planOf(stage, true, teigi.shori)
 		expect(kachi.victory).toBe(true)
-		expect(kachi.title).toBe("伊賀軍勝利")
+		expect(Moji.tokuMoshi(kachi.title)).toBe("伊賀軍勝利")
 		expect(kachi.kaiwa).toBe(nil)
 		expect(Ketchaku.totalOf(kachi) > 0).toBe(true)
 	end

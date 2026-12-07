@@ -425,7 +425,7 @@ local function buildGui(): Gui
 		Position = UDim2.fromOffset(PANEL_PADDING, 24),
 		Size = UDim2.new(1, -PANEL_PADDING * 2, 0, 18),
 		TextSize = TairyokuWaku.HOGO_KAIJO_SIZE,
-		Text = Saishutsugeki.HOGO_KAIJO_TEXT,
+		MojiBun = Saishutsugeki.hogoKaijoText,
 	})
 	local hogo = Ui.create("Frame", {
 		Name = "Hogo",
@@ -450,7 +450,7 @@ local function buildGui(): Gui
 		Size = UDim2.fromOffset(HEADING_WIDTH, ROW_HEIGHT),
 		TextSize = HEADING_SIZE,
 		TextColor3 = HudIsho.Color.Kinzoku,
-		Text = "体力",
+		MojiKey = "Hud.HealthLabel",
 	})
 	local ougiLabel = label({
 		Name = "OugiLabel",
@@ -459,7 +459,7 @@ local function buildGui(): Gui
 		Size = UDim2.fromOffset(HEADING_WIDTH, ROW_HEIGHT),
 		TextSize = HEADING_SIZE,
 		TextColor3 = HudIsho.Color.Kinzoku,
-		Text = "奥義",
+		MojiKey = "Hud.OugiLabel",
 	})
 
 	-- 左下の枠。右下の撃破の表示と左右で対になる墨の帯で、地は左を濃く右へ薄れ（TairyokuWaku.OBI_USURE）、上の縁に右へ

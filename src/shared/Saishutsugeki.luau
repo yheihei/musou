@@ -42,6 +42,7 @@
 
 local Config = require("./Config")
 local Gun = require("./Gun")
+local Moji = require("./Moji")
 
 -- 再出撃する拠点の候補
 export type KyotenInput = {
@@ -858,6 +859,11 @@ Saishutsugeki.HOGO_ATTRIBUTE = "HogoUntil"
 -- 保護の表示に添える、外れる条件（サーバーが攻撃・奥義・秘計を受け付けた時点で外す）
 Saishutsugeki.HOGO_KAIJO_TEXT = "攻撃・奥義・秘計を使うと解除"
 
+-- 同じ文を今の言語で引く（画面に出す時に呼ぶ）
+function Saishutsugeki.hogoKaijoText(): string
+	return Moji.get("Hud.Hogo.Kaijo")
+end
+
 -- 保護の残りの秒数の表示（0.1 秒単位で切り上げる）。left が 0 以下か数でなければ nil（表示を消す）。
 -- tanbun は、文が表示の幅に入らない狭い画面の短い文（TairyokuWaku.hogoHyojiOf。#178）
 function Saishutsugeki.hogoTextOf(left: number, tanbun: boolean?): string?
@@ -865,7 +871,10 @@ function Saishutsugeki.hogoTextOf(left: number, tanbun: boolean?): string?
 		return nil
 	end
 	local tenths = math.ceil(left * 10 - 1e-6)
-	return string.format(if tanbun then "保護中 %.1f秒" else "再出撃保護中 %.1f秒", tenths / 10)
+	return Moji.get(
+		if tanbun then "Hud.Hogo.TimeTan" else "Hud.Hogo.Time",
+		{ seconds = string.format("%.1f", tenths / 10) }
+	)
 end
 
 return Saishutsugeki

@@ -48,6 +48,7 @@
 
 local Config = require("./Config")
 local HudKankaku = require("./HudKankaku")
+local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 
 -- 強調の段階。None は強調しない、Warning は注意、Danger は危険
@@ -122,9 +123,9 @@ end
 -- 兵力の文。兵力が無ければ（出撃していなければ）数の代わりに「-」を出す
 function BattleStatus.heiryokuText(heiryoku: number?): string
 	if heiryoku == nil then
-		return "兵力 -"
+		return Moji.get("BattleStatus.HeiryokuNone")
 	end
-	return `兵力 {shownHeiryoku(heiryoku)}`
+	return Moji.get("BattleStatus.Heiryoku", { heiryoku = shownHeiryoku(heiryoku) })
 end
 
 -- 兵力の強調。0 なら危険。兵力が無ければ強調しない
@@ -338,9 +339,9 @@ end
 -- 総兵力を出している間の、再出撃の兵力の文。「兵力」と書かず、総兵力と取り違えさせない
 function BattleStatus.saishutsugekiText(heiryoku: number?): string
 	if heiryoku == nil then
-		return "再出撃 残り -"
+		return Moji.get("BattleStatus.SaishutsugekiNone")
 	end
-	return `再出撃 残り {shownHeiryoku(heiryoku)}`
+	return Moji.get("BattleStatus.Saishutsugeki", { heiryoku = shownHeiryoku(heiryoku) })
 end
 
 -- 2段目の中央に出す再出撃の兵力の文。総兵力を出している間は saishutsugekiText、出していなければ heiryokuText
