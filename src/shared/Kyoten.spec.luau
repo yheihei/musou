@@ -326,6 +326,24 @@ test(
 )
 
 test(
+	"拠点の板の透け具合は、ステージの上書きがあればその値、無ければ全ステージの値（#389）",
+	function()
+		local params = table.clone(PARAMS)
+		params.BanToumei = { Kitei = 0.9, Stage = { Yoru = 0.95 } }
+		expect(Kyoten.banToumeiOf("Yoru", params)).toBeNear(0.95)
+		expect(Kyoten.banToumeiOf("Hiru", params)).toBeNear(0.9)
+		expect(Kyoten.banToumeiOf(nil, params)).toBeNear(0.9)
+		-- ゲームの値（2026-12-07 本人「今の半分くらいの薄さに」。不透明度を 0.15 → 0.075、伊賀2 は 0.07 → 0.035）
+		expect(Kyoten.banToumeiOf("Iga1")).toBeNear(0.925)
+		expect(Kyoten.banToumeiOf("Iga3")).toBeNear(0.925)
+		expect(Kyoten.banToumeiOf("Iga4")).toBeNear(0.925)
+		expect(Kyoten.banToumeiOf("Test")).toBeNear(0.925)
+		expect(Kyoten.banToumeiOf("Iga2Shin")).toBeNear(0.965)
+		expect(Kyoten.banToumeiOf(nil)).toBeNear(0.925)
+	end
+)
+
+test(
 	"守備は目標までの不足分を補充し、目標以上なら足さない（目標は守備の上限を超えない）",
 	function()
 		expect(Kyoten.shubiMokuhyo(false, PARAMS)).toBe(6)

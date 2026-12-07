@@ -1668,8 +1668,8 @@ export type KyotenSection = {
 	Taikyu: { [string]: { Kyoten: number, Honjin: number } },
 	-- 試験のためにステージと今の所属の軍で替える耐久の上限（#134）。ステージ ID と軍の名前で引き、無ければ Taikyu
 	StageTaikyu: { [string]: { [string]: { Kyoten: number, Honjin: number, ById: { [string]: number }? } } },
-	-- 拠点の範囲に敷く軍の色の板の透け具合を、ステージ ID から引く。無いステージは KyotenService の値（0.85）
-	BanToumei: { [string]: number },
+	-- 拠点の範囲に敷く軍の色の板の透け具合。Kitei が全ステージの値で、Stage はステージ ID から引く上書き（Kyoten.banToumeiOf）
+	BanToumei: { Kitei: number, Stage: { [string]: number } },
 	-- 制圧した直後の耐久の、制圧した軍の上限に対する割合
 	SeiatsuRate: number,
 	GeninGekiha: number,
@@ -9855,8 +9855,12 @@ local Config: Config = {
 				},
 			},
 		},
-		-- 夜の景色（Keshiki 節の Iga2Shin）では光る板が床より明るく浮くので薄くする。0.93 で赤と青が分かり、床の模様も残った（画面で合わせた。#154）
-		BanToumei = { Iga2Shin = 0.93 },
+		-- 拠点の範囲の軍の色の板（Neon）の透け具合。値はここだけに置く（前は既定の 0.85 が KyotenService の定数だった）。
+		-- 2026-12-07 に本人の「まだ色が濃い。今の半分くらいの薄さに」で、不透明度（1 − 透け具合）を半分にした（#389。
+		-- 既定 0.85 → 0.925、伊賀2 0.93 → 0.965）。
+		-- Stage の Iga2Shin: 夜の景色（Keshiki 節の Iga2Shin）では光る板が床より明るく浮くので、既定より薄くする（#154 で 0.93 に
+		-- 画面で合わせた。0.93 で赤と青が分かり、床の模様も残った）
+		BanToumei = { Kitei = 0.925, Stage = { Iga2Shin = 0.965 } },
 		-- 制圧した直後の耐久。制圧した軍の上限に掛ける割合。1 は満耐久で、制圧した直後と取り返した直後は新しい所属の上限から
 		-- 始まる（#134 の PM判断 2026-10-22 15:36・本人の「占領直後に取り返される往復でテンポが悪い」。前は 0.5）。
 		-- 守備の補充では耐久を戻さない

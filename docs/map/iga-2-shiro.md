@@ -84,7 +84,7 @@
 
 - 景色は `Config.luau` の Keshiki 節の `Iga2Shin`（出撃した本人の画面だけ。勝つと夜明け前へ）
 - 漆喰（`SHIKKUI`）と窓の灯り（`TOMOSHIBI`、Neon）は、昼の白や明るい橙にすると夜の露出で白い板に見えたので、画面で合わせて暗くしてある。Bloom のしきい値も 1.1 に上げ、炎と窓だけがにじむ
-- 拠点の範囲の軍の色の板（`KyotenService`、Neon）は、このステージだけ透け具合 0.93（`Config.luau` の Kyoten 節の `BanToumei`）。0.85 のままだと床が青と赤で塗ったように見えた
+- 拠点の範囲の軍の色の板（`KyotenService`、Neon）は、このステージだけ透け具合 0.965（`Config.luau` の Kyoten 節の `BanToumei.Stage`。全ステージの値は `BanToumei.Kitei` 0.925）。#154 で 0.85 のままだと床が青と赤で塗ったように見えて 0.93 にし、#389（本人 2026-12-07「今の半分くらいの薄さに」）で全ステージの不透明度を半分にした
 - 炎・火の粉・煙は `ParticleEmitter`、明かりは `PointLight`。どれも見た目だけで、ダメージは無い
 
 ## 変えていないもの

@@ -299,4 +299,11 @@ function Kyoten.banShitaOf(soko: number, takasa: { number }, uki: number): numbe
 	return top + uki
 end
 
+-- 拠点の範囲の軍の色の板の透け具合（#389）。ステージの上書き（Kyoten 節の BanToumei.Stage）があればその値、無ければ全ステージの
+-- 値（BanToumei.Kitei）。ステージで分ける決まりは持たず、表の値だけが違う
+function Kyoten.banToumeiOf(stageId: string?, params: Params?): number
+	local hyo = (params or Config.Kyoten).BanToumei
+	return (if stageId then hyo.Stage[stageId] else nil) or hyo.Kitei
+end
+
 return Kyoten

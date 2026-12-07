@@ -2627,7 +2627,7 @@ local SNAPSHOT = {
 				},
 			},
 		},
-		BanToumei = { Iga2Shin = 0.93 },
+		BanToumei = { Kitei = 0.925, Stage = { Iga2Shin = 0.965 } },
 		SeiatsuRate = 1,
 		GeninGekiha = 1,
 		Shubi = {

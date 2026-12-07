@@ -217,7 +217,8 @@ KyotenService.FOLDER = "Kyoten"
 -- 拠点の板を出しているかを書く、フォルダの Attribute（クライアントは板を出している間だけ拠点の名札を出す）
 KyotenService.BAN_ATTRIBUTE = "Ban"
 
--- 拠点の範囲の軍の色の板の厚み・目印の下の面から浮かせる高さ（スタッド）・透明度。足元・接地・攻撃の予兆を隠さず、所属の色が
+-- 拠点の範囲の軍の色の板の厚み・目印の下の面から浮かせる高さ（スタッド）。透明度は Config の Kyoten 節の BanToumei（#389 で
+-- ここの定数から移した。Kyoten.banToumeiOf）。足元・接地・攻撃の予兆を隠さず、所属の色が
 -- やんわり分かる薄さにする（#86 の PM判断 2026-10-30 23:29。2026-10-31 の Studio の通常のカメラで、前の厚み 1・透明度 0.6 は
 -- 足が光る層に沈んで見え、厚み 0.1・浮かせ 0.05・透明度 0.85 で足が見えて赤と青も分かった。表示だけの値で、範囲の判定は目印で決める）。
 -- 2026-11-01 に、地面の一番高い面から浮かせる形にして（下の MARKER_SAGASU_*）、厚み 0.05・浮かせ 0.02 にした。伊賀1の広場の板
@@ -225,7 +226,6 @@ KyotenService.BAN_ATTRIBUTE = "Ban"
 -- 2026-11-02 に、敵の本陣で足が赤い面に埋まって見える本人の報告（#86）から、厚み 0.01 にして、飾りの床も下げた（yukaSageru）
 local MARKER_THICKNESS = 0.01
 local MARKER_UKI = 0.02
-local MARKER_TRANSPARENCY = 0.85
 -- 板を敷く高さを決めるために地面の面を探す、範囲の中の間隔と、目印の下の面からの上下の幅（スタッド）。この幅の中の一番高い面
 -- から MARKER_UKI だけ浮かせる（#86 の PM判断 2026-11-01 08:46。伊賀1の8拠点は広場の板の上面が 0.15 で、目印の下の面 0 から
 -- 敷いた板の上面 0.15 と重なり、縞とまだらに見えた。幅より高い柵・箱・建物は数えず、板はその中を通す）
@@ -493,7 +493,7 @@ local function updateMarker(entry: Entry)
 		created.CanQuery = false
 		created.CastShadow = false
 		created.Material = Enum.Material.Neon
-		created.Transparency = Config.Kyoten.BanToumei[entry.state.stageId or ""] or MARKER_TRANSPARENCY
+		created.Transparency = Kyoten.banToumeiOf(entry.state.stageId)
 		created.Size = Vector3.new(entry.size.X, MARKER_THICKNESS, entry.size.Z)
 		-- 範囲の地面の一番高い面（無ければ目印の底面）から少し浮かせて敷く（地面と同じ高さの面がちらつかないように）。
 		-- 探した一番高い面を Attribute の Jimen に書く（窓口で確かめる用）
