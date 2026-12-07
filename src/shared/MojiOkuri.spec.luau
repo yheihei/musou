@@ -14,6 +14,7 @@ local Hikei = require("./Hikei")
 local HikeiHakka = require("./HikeiHakka")
 local HikeiNotice = require("./HikeiNotice")
 local Jonin = require("./Jonin")
+local KaseiJonin = require("./KaseiJonin")
 local KyotenKiki = require("./KyotenKiki")
 local LabelSentaku = require("./LabelSentaku")
 local Moji = require("./Moji")
@@ -69,6 +70,9 @@ end
 -- 英語で遊べるようにするステージ（#390。伊賀1 と、同じ配置の比較用の定義）
 local EIGO_STAGE = { Iga1 = true, Iga1Gundan = true }
 
+-- 出撃の人数（1〜4 人）。人数ぶんの加勢の上忍の部隊を足した配置（KaseiJonin.haichiOf。JoninService・ButaiService と同じ）で見る
+local NINZU = { 1, 2, 3, 4 }
+
 -- 部隊の表示名の符号（ButaiService が足すときと同じ組み立て）と、符号にする前の日本語の名前
 local function butaiNameOf(haichi: Haichi.Haichi, butai: Haichi.Butai): (string, string)
 	if butai.jonin then
@@ -93,11 +97,19 @@ test(
 			if not stage then
 				continue
 			end
-			for _, entry in Jonin.entriesOf(haichi, stage) do
-				kazu += 1
-				local jonin = Jonin.new(entry, { x = 0, z = 0 }, 1)
-				expect(Moji.toku(jonin.displayFugo, "ja")).toBe(jonin.displayName)
-				fugoNashi(`{stageId} の {entry.id}`, Moji.toku(jonin.displayFugo, "en"))
+			for _, ninzu in NINZU do
+				local kasei = KaseiJonin.haichiOf(haichi, ninzu, nil, stage)
+				for _, entry in Jonin.entriesOf(kasei, stage) do
+					kazu += 1
+					local jonin = Jonin.new(entry, { x = 0, z = 0 }, ninzu)
+					expect(Moji.toku(jonin.displayFugo, "ja")).toBe(jonin.displayName)
+					fugoNashi(`{stageId} の {entry.id}`, Moji.toku(jonin.displayFugo, "en"))
+				end
+				for _, butai in kasei.butai do
+					local fugo, namae = butaiNameOf(kasei, butai)
+					expect(Moji.toku(fugo, "ja")).toBe(namae)
+					fugoNashi(`{stageId} の {butai.id}`, Moji.toku(fugo, "en"))
+				end
 			end
 			for _, kyoten in haichi.kyoten do
 				local fugo = Haichi.kyotenFugoOf(kyoten)
@@ -105,11 +117,6 @@ test(
 				fugoNashi(`{stageId} の {kyoten.id}`, Moji.toku(fugo, "en"))
 				-- 名札の名前を読む口（Attribute の値 → 今の言語の名前。名前が無ければ拠点 ID）
 				expect(LabelSentaku.kyotenNameOf(fugo, kyoten.id)).toBe(kyoten.name or kyoten.id)
-			end
-			for _, butai in haichi.butai do
-				local fugo, namae = butaiNameOf(haichi, butai)
-				expect(Moji.toku(fugo, "ja")).toBe(namae)
-				fugoNashi(`{stageId} の {butai.id}`, Moji.toku(fugo, "en"))
 			end
 		end
 		expect(kazu > 0).toBe(true)
@@ -125,16 +132,19 @@ test(
 		for stageId in EIGO_STAGE do
 			local haichi = Haichi.get(stageId) :: Haichi.Haichi
 			local stage = Stages.get(stageId) :: Stages.Stage
-			for _, entry in Jonin.entriesOf(haichi, stage) do
-				local jonin = Jonin.new(entry, { x = 0, z = 0 }, 1)
-				eigoDake(`{stageId} の {entry.id}`, Moji.toku(jonin.displayFugo, "en"))
+			for _, ninzu in NINZU do
+				local kasei = KaseiJonin.haichiOf(haichi, ninzu, nil, stage)
+				for _, entry in Jonin.entriesOf(kasei, stage) do
+					local jonin = Jonin.new(entry, { x = 0, z = 0 }, ninzu)
+					eigoDake(`{stageId} の {entry.id}`, Moji.toku(jonin.displayFugo, "en"))
+				end
+				for _, butai in kasei.butai do
+					local fugo = butaiNameOf(kasei, butai)
+					eigoDake(`{stageId} の {butai.id}`, Moji.toku(fugo, "en"))
+				end
 			end
 			for _, kyoten in haichi.kyoten do
 				eigoDake(`{stageId} の {kyoten.id}`, Moji.toku(Haichi.kyotenFugoOf(kyoten), "en"))
-			end
-			for _, butai in haichi.butai do
-				local fugo = butaiNameOf(haichi, butai)
-				eigoDake(`{stageId} の {butai.id}`, Moji.toku(fugo, "en"))
 			end
 			-- 増援・付いてくる人物の隊・伏兵部隊の名前
 			local karma = Characters.senjoFugoOf("Karma", "Tekigun", false)
