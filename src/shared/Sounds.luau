@@ -4,7 +4,8 @@
 --
 -- - M1 は仮の効果音。M2 で開発者が選び直す（#138）。差し替えはこの表の ID を直すだけで済む
 -- - ガード以降の場面（#138 で足した）も仮の効果音。Creator Store の名前・説明・タグから選んだ。まだ誰も聞いていない
--- - 素材は、Roblox が Pro Sound Effects と契約して Creator Store で配布しているものだけを使う
+-- - 素材は、Roblox が Pro Sound Effects と契約して Creator Store で配布しているものだけを使う。天気の音（#404）だけは、
+--   Creator Store の作成者が Roblox（公式。creator id 1）の音を使う（roblox）
 -- - 名前（name）は Creator Store の名前のまま書く（同じ名前で ID の違う素材があるので、ID で見分ける）
 -- - 拠点の制圧の音は kyotenSceneFor が、拠点の軍の変化と自分の軍から決める
 -- - 素材の途中から鳴らす効果音は、鳴らし始めの位置を Config.luau の Sound 節の Hajime に置く（hajimeOf。SoundPlayer が使う）
@@ -14,6 +15,10 @@
 -- - 環境音（#338）は、BGM の場面（Bgm.luau の Scene）ごとの表 kankyo に、登録表の名前で置く。その場面の間だけ本人の画面で
 --   鳴らす（鳴らし続ける音と、時々鳴らす音。SoundPlayer.setKankyo。場面はクライアントの BgmController が BGM と同じ判断で
 --   渡す）。場所には依らない。今はロビーの庭の水・鳥・鹿威しだけ。アセット ID が 0 の効果音は、欄だけあって鳴らさない（aruKa）
+-- - 天気の環境音（#404）は、天気（Tenki.luau の天気の名前）ごとの表 tenkiKankyo に置く（今は雨の音だけ）。出撃した区画の
+--   範囲の中で、その天気の間だけ本人の画面で鳴らす（SoundPlayer.setKankyoTenki。クライアントの TenkiController が渡す）。
+--   場面の環境音とは別の表で、場面の環境音の鳴り方は変えない。雨へ切り替わる時の雷は、光と同じ時刻に TenkiController が
+--   画面の音として鳴らす（Config.luau の Tenki 節の Kaminari.Oto）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -44,6 +49,19 @@ local function proSoundEffects(id: number, name: string, duration: number): Defi
 		duration = duration,
 		source = PRO_SOUND_EFFECTS,
 		license = PRO_SOUND_EFFECTS_LICENSE,
+	}
+end
+
+local ROBLOX = "Roblox（Creator Store、作成者 Roblox。creator id 1）"
+local ROBLOX_LICENSE = "Roblox が Creator Store で配布する音。Roblox の体験の中で無料で使える"
+
+local function roblox(id: number, name: string, duration: number): Definition
+	return {
+		id = id,
+		name = name,
+		duration = duration,
+		source = ROBLOX,
+		license = ROBLOX_LICENSE,
 	}
 end
 
@@ -113,6 +131,12 @@ local definitions: { [string]: Definition } = {
 	-- 鹿威しの一打（竹が石を打つ「コン」の代役。Pro Sound Effects に鹿威し・竹を打つ音の素材は無く、柔らかく響く木の一打で
 	-- 代える。説明は Soft Impacts on Temple Blocks, Soft Resonant Clunks）
 	NiwaShishiodoshi = proSoundEffects(9120917438, "Wood Impacts Soft Impacts On Temple Blocks 1 (SFX)", 0.6),
+	-- 天気の音（#404）。Creator Store の検索（作成者 Roblox）の名前とタグから選んだ。まだ誰も聞いていない。長さは
+	-- Creator Store の duration の値
+	-- 雨（降っている間ずっと鳴らす。作成者 Roblox の rain の音はこの 1 つ）
+	TenkiAme = roblox(1516791621, "Rain Effect", 59),
+	-- 雷（雨へ切り替わる時に、光と同じ時刻に鳴らす。タグは Thunderstorm・Thunder）
+	TenkiKaminari = roblox(12222030, "HalloweenThunder.wav", 4),
 }
 
 Sounds.definitions = definitions
@@ -141,6 +165,15 @@ local kankyo: { [string]: { Kankyo } } = {
 
 Sounds.kankyo = kankyo
 
+-- 天気（Tenki.luau の天気の名前）ごとの環境音（#404）。表に無い天気は環境音なし。鳴らし続ける音だけを置く（loop は true）
+local tenkiKankyo: { [string]: { Kankyo } } = {
+	Ame = {
+		{ name = "TenkiAme", loop = true },
+	},
+}
+
+Sounds.tenkiKankyo = tenkiKankyo
+
 function Sounds.get(name: string): Definition?
 	return definitions[name]
 end
@@ -160,6 +193,21 @@ function Sounds.kankyoOf(scene: unknown): { Kankyo }
 		return result
 	end
 	for _, item in kankyo[scene] or {} do
+		if Sounds.aruKa(item.name) then
+			table.insert(result, item)
+		end
+	end
+	return result
+end
+
+-- 天気 tenki（Tenki.luau の天気の名前。無ければ nil）の間に鳴らす環境音（#404）。表に無い天気・名前でない値は空。
+-- 鳴らせる素材の無い効果音（aruKa）は外す
+function Sounds.tenkiKankyoOf(tenki: unknown): { Kankyo }
+	local result: { Kankyo } = {}
+	if type(tenki) ~= "string" then
+		return result
+	end
+	for _, item in tenkiKankyo[tenki] or {} do
 		if Sounds.aruKa(item.name) then
 			table.insert(result, item)
 		end

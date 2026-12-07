@@ -206,6 +206,8 @@ require(Controllers:WaitForChild("YochoMitameController")).start()
 HanabiraController.start()
 -- 部隊の飛び道具の射線の帯（#402）。予兆の線を太くする YochoMitameController の後に始める
 require(Controllers:WaitForChild("ShasenController")).start()
+-- 天気の雨の粒・雷・雨の音（#404）。体が出撃した区画の中かを KeshikiController から読むので、その後に始める
+require(Controllers:WaitForChild("TenkiController")).start()
 -- 城の炎の形の光る部品を揺らす（#273）。ローカル変数を増やさないよう、その場で読む
 require(Controllers:WaitForChild("ShiroHonooController")).start()
 -- サーバーが置く置物（攻城兵器・櫓・罠の置物）を、部品の模型と働く動きで自分の画面に描く（#303 #304）。ローカル変数を増やさないよう、その場で読む

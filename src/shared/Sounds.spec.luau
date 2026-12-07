@@ -52,6 +52,8 @@ test("登録表には、決めた場面の効果音だけがある", function()
 		"Ougi",
 		"Seiatsu",
 		"Swing",
+		"TenkiAme",
+		"TenkiKaminari",
 		"ZanbatoChargeKogeki",
 		"ZanbatoHit",
 		"ZanbatoSwing",
@@ -320,5 +322,36 @@ test(
 			expect(Sounds.aruKa(name)).toBe(true)
 		end
 		expect(Sounds.aruKa("Nai")).toBe(false)
+	end
+)
+
+test(
+	"天気の環境音は雨だけ。鳴らし続ける長い素材で、戦闘の曲より小さい。場面の環境音の表には足さない（#404）",
+	function()
+		expect(Sounds.tenkiKankyoOf("Ame")).toEqual({ { name = "TenkiAme", loop = true } })
+		for _, tenki in { "Hare", "Kumori", "Yuki" } do
+			expect(Sounds.tenkiKankyoOf(tenki)).toEqual({})
+		end
+		expect(Sounds.tenkiKankyoOf(nil)).toEqual({})
+		expect(Sounds.tenkiKankyoOf(1)).toEqual({})
+		for _, list in Sounds.tenkiKankyo do
+			for _, item in list do
+				local definition = Sounds.get(item.name)
+				expect(definition ~= nil).toBe(true)
+				expect(item.loop).toBe(true)
+				if definition then
+					expect(definition.duration >= 20).toBe(true)
+				end
+				expect(Config.Sound.Volume[item.name] < Config.Bgm.Volume.Battle).toBe(true)
+			end
+		end
+		-- 場面の環境音（#338）は変えていない
+		for _, list in Sounds.kankyo do
+			for _, item in list do
+				expect(string.sub(item.name, 1, 5) ~= "Tenki").toBe(true)
+			end
+		end
+		-- 雨へ切り替わる時の雷の音は登録表にあり、鳴らせる
+		expect(Sounds.aruKa(Config.Tenki.Kaminari.Oto)).toBe(true)
 	end
 )

@@ -12250,6 +12250,10 @@ local Config: Config = {
 			NiwaMizu = 0.1,
 			NiwaTori = 0.08,
 			NiwaShishiodoshi = 0.24,
+			-- 天気の音（#404）。音を聞いて合わせる前の仮の値。雨は降っている間ずっと鳴るので、戦闘の曲（Bgm 節の
+			-- Volume.Battle 0.3）より小さくする。雷は雨へ切り替わる時の 2 回だけなので前に出す
+			TenkiAme = 0.22,
+			TenkiKaminari = 0.7,
 		},
 		-- 効果音ごとの鳴らし始めの位置（素材の先頭からの秒。Sound.TimePosition）。素材の頭の無音を飛ばしたい効果音だけ、登録表の
 		-- 名前で置く（無い名前は先頭から鳴らす）。SoundPlayer の playAt と playUi の両方で効く（Sounds.hajimeOf）
@@ -13092,9 +13096,9 @@ local Config: Config = {
 			Jumyo = { 0.55, 0.65 }, -- 粒の寿命（秒）の下限と上限
 			Hayasa = { 85, 105 }, -- 落ちる速さ（スタッド/秒）
 			Kaze = { 6, 0, 3 }, -- 粒に掛ける加速（風。スタッド/秒²）
-			Okisa = 0.3, -- 粒の太さ
+			Okisa = 0.5, -- 粒の太さ
 			Nobashi = 2.7, -- 粒を落ちる向きへ細長く伸ばす強さ（ParticleEmitter の Squash。0〜3）
-			Toumei = 0.6, -- 粒の透明度
+			Toumei = 0.5, -- 粒の透明度
 			Iro = { 200, 212, 230 },
 			Hikari = 0.25, -- 粒の LightEmission
 		},

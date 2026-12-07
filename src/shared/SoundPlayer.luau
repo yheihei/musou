@@ -17,6 +17,9 @@
 --   場面を渡す。その場面の環境音を本人にだけ鳴らし（鳴らし続ける音は Fade 秒で上げ、時々鳴らす音は Kankaku の間隔で鳴らす）、
 --   場面を離れたら Fade 秒で下げて止める。Sound は SoundService の Kankyo フォルダに置き、鳴らしている場面を Attribute の
 --   Scene に書く（テストプレイでの確認用。環境音の無い場面は空）
+-- - 天気の環境音（#404。Sounds.luau の tenkiKankyo。雨の音）は setKankyoTenki で切り替える。クライアントの TenkiController が、
+--   出撃した区画の範囲の中で雨が降っている間だけ天気を渡す。場面の環境音とは別に、Fade 秒で上げ下げする（場面の環境音の
+--   鳴り方は変えない）。鳴らしている天気を Kankyo フォルダの Attribute の Tenki に書く
 -- - アセット ID が 0 の効果音（素材をまだ決めていない欄。Sounds.aruKa）は、鳴らさず、読み込まず、警告も出さない
 -- - setLogging(true) の間は、鳴らした効果音を [Sound] の行でコンソールに出す（テストプレイでは音を聞けないので、確認用）。
 --   切り替えはこのモジュールの Attribute の Log に書き、サーバーから書けばクライアントにも複製される
@@ -237,6 +240,8 @@ local kankyoTweens: { [string]: Tween } = {}
 -- 今の場面と、場面を切り替えた回数（時々鳴らす音の繰り返しを、場面が替わったら止める）
 local kankyoScene: string? = nil
 local kankyoKai = 0
+-- 今の天気の環境音（#404。鳴らしていなければ nil）
+local kankyoTenki: string? = nil
 
 local function kankyoFolderOf(): Folder
 	local folder = kankyoFolder
@@ -341,6 +346,10 @@ function SoundPlayer.setKankyo(scene: string?)
 			end)
 		end
 	end
+	-- 天気の環境音（#404）は場面で止めない（setKankyoTenki が上げ下げする）
+	for _, item in Sounds.tenkiKankyoOf(kankyoTenki) do
+		iru[item.name] = true
+	end
 	for name, sound in kankyoSounds do
 		if not iru[name] and sound.IsPlaying then
 			kankyoFade(name, sound, 0)
@@ -348,6 +357,40 @@ function SoundPlayer.setKankyo(scene: string?)
 	end
 	kankyoFolderOf():SetAttribute("Scene", if #list > 0 then scene else nil)
 	log(`環境音 {if #list > 0 and scene then scene else "なし"}`, "画面")
+end
+
+-- 天気の環境音を天気 tenki（Tenki.luau の天気の名前。鳴らさなければ nil）のものに切り替える（#404）。クライアントから呼ぶ。
+-- その天気の環境音（Sounds.tenkiKankyoOf。鳴らし続ける音）を本人にだけ Fade 秒で上げ、前の天気の環境音は下げて止める。
+-- 場面の環境音（setKankyo）には触らない。同じ天気なら何もしない
+function SoundPlayer.setKankyoTenki(tenki: string?)
+	if tenki == kankyoTenki then
+		return
+	end
+	local mae = Sounds.tenkiKankyoOf(kankyoTenki)
+	kankyoTenki = tenki
+	local list = Sounds.tenkiKankyoOf(tenki)
+	local iru: { [string]: boolean } = {}
+	for _, item in list do
+		local sound = kankyoSound(item.name)
+		if not sound then
+			continue
+		end
+		iru[item.name] = true
+		sound.Looped = true
+		if not sound.IsPlaying then
+			sound.Volume = 0
+			sound:Play()
+		end
+		kankyoFade(item.name, sound, Config.Sound.Volume[item.name] or 0.5)
+	end
+	for _, item in mae do
+		local sound = kankyoSounds[item.name]
+		if sound and not iru[item.name] and sound.IsPlaying then
+			kankyoFade(item.name, sound, 0)
+		end
+	end
+	kankyoFolderOf():SetAttribute("Tenki", if #list > 0 then tenki else nil)
+	log(`天気の環境音 {if #list > 0 and tenki then tenki else "なし"}`, "画面")
 end
 
 -- 登録表の全部の効果音を読み込む。読み込めた数と全体の数を返す。クライアントの起動時に別スレッドで呼ぶ

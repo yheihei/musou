@@ -3163,6 +3163,8 @@ local SNAPSHOT = {
 			NiwaMizu = 0.1,
 			NiwaTori = 0.08,
 			NiwaShishiodoshi = 0.24,
+			TenkiAme = 0.22,
+			TenkiKaminari = 0.7,
 		},
 		Hajime = { Down = 0.78 },
 		RollOffMinDistance = 10,
