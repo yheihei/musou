@@ -69,7 +69,19 @@ label.Text = Moji.get("Result.Elapsed", { time = "12:34" }) -- ja「経過時間
 
 ### Roblox の自動翻訳（Automatic Text Capture・AutoLocalize）
 
-TODO: 親が Studio で確かめて書く（今の日本語を勝手に訳さないか、どう扱うか）。
+2026-12-07 に Studio のテストプレイ（本物のプレース、1 人）で読んだ値。設定は何も変えていない。
+
+| 見た所 | 値 |
+|---|---|
+| `LocalizationService` の下の `LocalizationTable` | 0 個 |
+| `LocalizationService:GetTranslatorForLocaleAsync("en-us")` で「出撃」「勝利」「操作」を `Translate` | 3 つとも元の日本語のまま（訳の行が無い） |
+| `PlayerGui` の `ScreenGui` の `AutoLocalize` | 19 個とも true（既定のまま） |
+| `LocalizationService.RobloxLocaleId` ・ `SystemLocaleId` ・ `Player.LocaleId`（本人の Studio） | `ja-jp` ・ `en-us` ・ `ja-jp` |
+
+- 今は訳の表に行が無いので、`AutoLocalize` が true でも日本語は訳されない（Studio で英語のロケールの訳を引いても同じ文が返る）
+- 言語は `RobloxLocaleId` で決める。本人の Studio は `ja-jp` なので、既定で日本語のまま出る。`SystemLocaleId`（OS の言語）は `en-us` なので使わない
+- 未確認: エクスペリエンスの設定（Creator Hub の Localization。文字の自動の取り込みと自動翻訳）は Studio から読めない。公開の前に本人が画面で見る。入っていると、遊ばれた画面の日本語がクラウドの表に取り込まれ、機械の訳が `AutoLocalize` で勝手に当たる
+- 扱い: 文は `Moji` の表だけで訳す。クラウドの表と自動翻訳には頼らない。画面を `Moji` へ移す時（#392）に、共通の口で作る `ScreenGui`・`BillboardGui`・`SurfaceGui` の `AutoLocalize` を false にして、Roblox の側が二重に訳さない形にする（画面ごとに書かず、作る所 1 か所で）。#391 では `AutoLocalize` を変えていない
 
 ## ファイル
 
