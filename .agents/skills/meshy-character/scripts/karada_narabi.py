@@ -197,7 +197,8 @@ def main():
         list(ex.map(job_jissun if jissun else job, jobs))
     for view in ("front", "q34"):
         files = [f"{outdir}/{i:02d}_{view}.png" for i in range(len(items))]
-        subprocess.run(["magick", "montage", *files, "-tile", f"{retsu}x", "-geometry", "+0+0", f"{outdir}/{view}.png"], check=True)
+        haikei = ["-background", "#f2f2f2"] if jissun else []
+        subprocess.run(["magick", "montage", *files, *haikei, "-tile", f"{retsu}x", "-geometry", "+0+0", f"{outdir}/{view}.png"], check=True)
         print(f"{outdir}/{view}.png")
 
 
