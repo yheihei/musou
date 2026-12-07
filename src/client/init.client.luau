@@ -210,6 +210,8 @@ require(Controllers:WaitForChild("ShiroHonooController")).start()
 -- 門の扉の開く動きと衝車の揺れ（#371）
 require(Controllers:WaitForChild("MonEgakuController")).start()
 require(Controllers:WaitForChild("OkimonoEgakuController")).start()
+-- ロビーの高札の絵を、言語に合わせて自分の画面でだけ替える（#394。日本語の人にはプレースの絵のまま）
+require(Controllers:WaitForChild("KosatsuController")).start()
 ChushiController.start()
 MokuhyoGyoController.start()
 -- カメラのすぐ手前の下忍を自分の画面でだけ薄くする（TemaeTomei.luau）
