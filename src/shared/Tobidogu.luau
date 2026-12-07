@@ -107,6 +107,35 @@ function Tobidogu.uteru(ame: boolean, yane: boolean): boolean
 	return not ame or yane
 end
 
+-- 雨が降り出した時に一言を言う隊の候補（#404）。jonin は隊を率いる将（いなければ nil）、serifu は種類の行の AmeSerifu、
+-- yane は屋根の下の印、heisu は兵数、hanaseru は将が戦場にいて倒れていないか、chikai は出撃メンバーが近くにいるか
+export type AmeKoho = {
+	jonin: string?,
+	serifu: string?,
+	yane: boolean,
+	heisu: number,
+	hanaseru: boolean,
+	chikai: boolean,
+}
+
+-- 雨が降り出して撃てなくなった時に一言を言う将と台詞の ID（#404）。雨で撃てなくなる隊（屋根の下でなく、兵が残っている）の
+-- うち、話せる将がいて、種類の行に台詞がある隊から 1 つ選ぶ。出撃メンバーが近くにいる隊を先に、同じなら並びの先。
+-- 無ければ nil（何も言わない）
+function Tobidogu.ameWashaOf(koho: { AmeKoho }): (string?, string?)
+	local erabi: AmeKoho? = nil
+	for _, item in koho do
+		if item.jonin and item.serifu and item.hanaseru and item.heisu > 0 and not Tobidogu.uteru(true, item.yane) then
+			if not erabi or (item.chikai and not erabi.chikai) then
+				erabi = item
+			end
+		end
+	end
+	if not erabi then
+		return nil, nil
+	end
+	return erabi.jonin, erabi.serifu
+end
+
 function Tobidogu.newTai(): Tai
 	return { jotai = "Machi", made = 0 }
 end

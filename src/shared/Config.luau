@@ -3167,6 +3167,8 @@ export type TobidoguShurui = {
 	GuardWaru: boolean,
 	HeisuSongai: number,
 	Oto: string,
+	-- 雨が降り出して撃てなくなった時に、隊の将が言う台詞の ID（Serifu.luau。#404）。省くと何も言わない
+	AmeSerifu: string?,
 }
 
 -- 部隊の飛び道具（#402。値の説明は下の Tobidogu 節）
@@ -13062,6 +13064,7 @@ local Config: Config = {
 				GuardWaru = true, -- ガードを割る当たりか（Damage.luau の guardWaru。本人 2026-12-07「一発でガードが割れ、大きな隙」）
 				HeisuSongai = 2, -- 帯 1 本が、相手の部隊の個体として出ていない兵に与える損害（兵数）
 				Oto = "ZanbatoHit", -- 撃つ音（Sounds.luau の名前。鉄砲の音を登録するまでの代わり）
+				AmeSerifu = "TobidoguHinawa", -- 雨が降り出して撃てなくなった時の、隊の将（鉄砲頭）の一言（#404）
 			},
 		},
 	},

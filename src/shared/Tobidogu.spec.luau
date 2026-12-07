@@ -1,5 +1,6 @@
 --!strict
 local Config = require("./Config")
+local Serifu = require("./Serifu")
 local Tobidogu = require("./Tobidogu")
 local testkit = require("@testkit")
 
@@ -315,5 +316,44 @@ test(
 		expect(#Tobidogu.obiOf(12)).toBe(0)
 		expect(#Tobidogu.obiOf("abc")).toBe(0)
 		expect(#Tobidogu.obiOf("1|1,2,3;0,0,0,90,0,0,5,10;x,0,0,90,0,0,5,10")).toBe(1)
+	end
+)
+
+test(
+	"雨が降り出した時の一言は、雨で撃てなくなる隊の話せる将が言う。近くに出撃メンバーがいる隊が先で、いなければ言わない（#404）",
+	function()
+		local function koho(jonin: string?, over: { [string]: any }?): Tobidogu.AmeKoho
+			local item: Tobidogu.AmeKoho =
+				{ jonin = jonin, serifu = "TobidoguHinawa", yane = false, heisu = 30, hanaseru = true, chikai = false }
+			for key, value in over or {} do
+				(item :: any)[key] = value
+			end
+			return item
+		end
+		expect({ Tobidogu.ameWashaOf({}) }).toEqual({})
+		expect({ Tobidogu.ameWashaOf({ koho("A") }) }).toEqual({ "A", "TobidoguHinawa" })
+		-- 並びの先が言う。近くに出撃メンバーがいる隊があれば、その隊
+		expect({ Tobidogu.ameWashaOf({ koho("A"), koho("B") }) }).toEqual({ "A", "TobidoguHinawa" })
+		expect({ Tobidogu.ameWashaOf({ koho("A"), koho("B", { chikai = true }), koho("C", { chikai = true }) }) }).toEqual({
+			"B",
+			"TobidoguHinawa",
+		})
+		-- 将のいない隊・倒れた将・兵の残っていない隊・屋根の下の隊（雨でも撃てる）・台詞の無い種類は言わない
+		expect({
+			Tobidogu.ameWashaOf({
+				koho(nil, { chikai = true }),
+				koho("B", { hanaseru = false, chikai = true }),
+				koho("C", { heisu = 0, chikai = true }),
+				koho("D", { yane = true, chikai = true }),
+				koho("E", { serifu = false, chikai = true }),
+			}),
+		}).toEqual({})
+		expect({
+			Tobidogu.ameWashaOf({ koho("D", { yane = true, chikai = true }), koho("F") }),
+		}).toEqual({ "F", "TobidoguHinawa" })
+		-- 鉄砲の行の台詞は Serifu.luau の表にある
+		local teppo = Tobidogu.shuruiOf("Teppo")
+		assert(teppo and teppo.AmeSerifu, "鉄砲の行に雨の台詞が無い")
+		expect(Serifu.textOf(teppo.AmeSerifu) ~= nil).toBe(true)
 	end
 )

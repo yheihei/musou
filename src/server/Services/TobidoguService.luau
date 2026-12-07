@@ -23,7 +23,8 @@
 --   setMinimap で書き、ここが読む。出撃とロビーへ戻る時に戻す
 -- - 天気（#404）が雨の間は撃たない。屋根の下の印（配置の tobidogu の yane）がある隊だけは雨でも撃てる（Tobidogu.uteru）。
 --   雨かを読むのは下の ameKa の 1 か所だけ（天気の状態 TenkiService.ameKa。窓口の SetTobidoguAme は、天気を変えずに
---   飛び道具だけ雨として試す値）
+--   飛び道具だけ雨として試す値）。戦闘の中で雨が降り出した（降っていない → 降っている）時は、雨で撃てなくなる隊の将が
+--   一言を言う（種類の行の AmeSerifu。鉄砲は「火縄が…！」。選び方は Tobidogu.ameWashaOf。将のいない隊だけなら言わない）
 -- - 下忍の個体の動き（近づいて斬る）と構えて撃つモーションは変えていない（#403）。今の隊の様子は jotaiOf で引ける
 -- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu
 
@@ -55,6 +56,7 @@ local JoninService = require(script.Parent.JoninService)
 local KukakuService = require(script.Parent.KukakuService)
 local KyotenService = require(script.Parent.KyotenService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
+local SerifuService = require(script.Parent.SerifuService)
 local StageService = require(script.Parent.StageService)
 local TenkiService = require(script.Parent.TenkiService)
 
@@ -123,6 +125,10 @@ local hako: { Tobidogu.Hako } = {}
 local haichiNiAru = false
 -- 窓口の SetTobidoguAme の値（天気を変えずに、飛び道具だけ雨として試す）
 local ameShiken = false
+-- 前の周期に雨だったか（戦闘の外・出撃の直後は nil。雨が降り出した瞬間を見つける）
+local maeAme: boolean? = nil
+-- 雨が降り出した時の一言を出した回数（確認用）
+local ameSerifuKazu = 0
 -- Attribute を書き換えた回数
 local ban = 0
 -- 出撃した時刻（os.clock）と、斉射の記録
@@ -446,6 +452,39 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 	end
 end
 
+-- 雨が降り出した: 雨で撃てなくなる隊の将が一言を言う（#404。鉄砲は「火縄が…！」。SerifuMachi 秒の後。その時に戦闘でない・
+-- 雨でない・出撃が替わっていたら言わない）
+local function ameSerifu()
+	local koho: { Tobidogu.AmeKoho } = {}
+	for _, butai in ButaiService.list() do
+		local setsu = setsuOf(butai.id)
+		if setsu and not butai.fukuhei then
+			local jonin = if butai.jonin then JoninService.get(butai.jonin) else nil
+			table.insert(koho, {
+				jonin = butai.jonin,
+				serifu = setsu.shurui.AmeSerifu,
+				yane = setsu.yane,
+				heisu = butai.heisu,
+				hanaseru = jonin ~= nil and not Jonin.isDefeated(jonin),
+				chikai = miseruKa(butai.position.x, butai.position.z),
+			})
+		end
+	end
+	local washa, serifu = Tobidogu.ameWashaOf(koho)
+	if not washa or not serifu then
+		return
+	end
+	local shutsugeki = hajime
+	task.delay(Config.Tenki.SerifuMachi, function()
+		if shutsugeki ~= hajime or StageService.getPhase() ~= "Battle" or not ameKa() then
+			return
+		end
+		if SerifuService.play(washa, "Odoroki", serifu, StageService.getMembers()) then
+			ameSerifuKazu += 1
+		end
+	end)
+end
+
 -- 全部の隊の周期を 1 回進める
 local function tick()
 	-- 飛び道具のある部隊が無いステージでは何もしない
@@ -454,6 +493,7 @@ local function tick()
 	end
 	if StageService.getPhase() ~= "Battle" then
 		-- 戦闘でない間（イベントシーン・決着）は撃たず、出していた帯を消す
+		maeAme = nil
 		local kawatta = false
 		for _, tai in taiOf do
 			if tai.tai.jotai == "Nerai" then
@@ -468,6 +508,10 @@ local function tick()
 	end
 	local now = os.clock()
 	local ame = ameKa()
+	if ame and maeAme == false then
+		ameSerifu()
+	end
+	maeAme = ame
 	local kawatta = false
 	local iru: { [string]: boolean } = {}
 	for _, butai in ButaiService.list() do
@@ -598,6 +642,8 @@ local function reset(stageId: string?)
 	table.clear(kiroku)
 	bairitsu = Tobidogu.newBairitsu()
 	ameShiken = false
+	maeAme = nil
+	ameSerifuKazu = 0
 	hajime = os.clock()
 	haichiNiAru = false
 	Saegiri.kesu()
@@ -723,6 +769,7 @@ local function registerDebugCommands()
 				obiMax = Config.Tobidogu.ObiMax,
 				bairitsu = bairitsu,
 				ame = ameKa(),
+				ameSerifu = ameSerifuKazu,
 				hako = #hako,
 				en = #Saegiri.list(),
 				kiroku = kiroku,
