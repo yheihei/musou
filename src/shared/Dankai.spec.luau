@@ -2363,3 +2363,119 @@ test(
 		expect(Dankai.modoshiOkuruOf("奥曲輪を落とせ！", bun)).toBe(true)
 	end
 )
+
+-- 制限時間の見本（#399）: 180 秒の制圧の段 → 制限時間の無い撃破の段 → 60 秒の制圧の段（済む時に窮地を起こす欄つき）
+local function seigenMihon(): Dankai.Teigi
+	return {
+		dan = {
+			{
+				id = "Monomi",
+				mokuhyo = "DankaiMihonShurai",
+				joken = { shurui = "Seiatsu", kyotenList = { "Toride3", "Toride4" } },
+				seigenByo = 180,
+			},
+			{ id = "Sho", mokuhyo = "DankaiMihonKyushutsu", joken = { shurui = "JoninGekiha", jonin = "KariSakuya" } },
+			{
+				id = "Yodo",
+				mokuhyo = "DankaiMihonDasshutsu",
+				joken = { shurui = "Seiatsu", kyotenList = { "Toride5" } },
+				seigenByo = 60,
+				kyuchiOkosu = true,
+			},
+		},
+		shori = "Dasshutsu",
+	}
+end
+
+test(
+	"制限時間のある段は、番が来てから seigenByo 秒のうちに条件を満たせなければ、時間切れで次の段へ進む（済んだ段に数え、時間切れの記録を残す。#399）",
+	function()
+		teigiDe(seigenMihon(), function()
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			expect(state.shippai).toEqual({})
+			expect(Dankai.nokoriByoOf(state, 0)).toBe(nil)
+			-- 最初の評価で番の時刻を覚える
+			local kekka = Dankai.susumu(state, false, 100)
+			expect(kekka.sunda).toEqual({})
+			expect(kekka.shippai).toEqual({})
+			expect((kekka.tsugi :: Dankai.Dan).id).toBe("Monomi")
+			expect(Dankai.nokoriByoOf(state, 100)).toBe(180)
+			expect(Dankai.nokoriByoOf(state, 130)).toBe(150)
+			-- 1 つ落としただけでは済まず、秒の手前でも進まない
+			Dankai.seiatsu(state, "Toride3")
+			expect(Dankai.susumu(state, false, 279.5).sunda).toEqual({})
+			expect(Dankai.shippaiKa(state, "Monomi")).toBe(false)
+			-- 180 秒で時間切れ。済んだ段にも時間切れにも並び、次の段の指示が出る
+			kekka = Dankai.susumu(state, false, 280)
+			expect(kekka.sunda).toEqual({ "Monomi" })
+			expect(kekka.shippai).toEqual({ "Monomi" })
+			expect((kekka.tsugi :: Dankai.Dan).id).toBe("Sho")
+			expect(kekka.owari).toBe(false)
+			expect(Dankai.shippaiKa(state, "Monomi")).toBe(true)
+			-- 制限時間の無い段は、いくら待っても進まない（残りの秒も無い）
+			expect(Dankai.nokoriByoOf(state, 280)).toBe(nil)
+			expect(Dankai.susumu(state, false, 99999).sunda).toEqual({})
+			-- 次の制限時間の段の秒は、その段の番が来た時から数える
+			Dankai.okiru(state, "KariSakuya")
+			kekka = Dankai.susumu(state, false, 100000)
+			expect(kekka.sunda).toEqual({ "Sho" })
+			expect(kekka.shippai).toEqual({})
+			expect(Dankai.nokoriByoOf(state, 100010)).toBe(50)
+			expect(Dankai.nokoriByoOf(state, 100100)).toBe(0)
+			expect(Dankai.susumu(state, false, 100059).sunda).toEqual({})
+			-- 時間切れで進んだ段は、済む時の窮地を起こさない
+			kekka = Dankai.susumu(state, false, 100060)
+			expect(kekka.sunda).toEqual({ "Yodo" })
+			expect(kekka.shippai).toEqual({ "Yodo" })
+			expect(kekka.kyuchiOkosu).toEqual({})
+			expect(kekka.owari).toBe(true)
+			expect(Dankai.nokoriByoOf(state, 100060)).toBe(nil)
+		end)
+	end
+)
+
+test(
+	"制限時間のある段も、条件を満たせば時間切れにならない。番の前に済んでいた段はすぐ済み、時刻を渡さない評価と窓口の飛ばしは時間を見ない（#399）",
+	function()
+		teigiDe(seigenMihon(), function()
+			-- 秒の内に条件を満たす（時間切れの記録は無い）
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			Dankai.susumu(state, false, 0)
+			Dankai.seiatsu(state, "Toride3")
+			Dankai.seiatsu(state, "Toride4")
+			local kekka = Dankai.susumu(state, false, 179)
+			expect(kekka.sunda).toEqual({ "Monomi" })
+			expect(kekka.shippai).toEqual({})
+			expect(Dankai.shippaiKa(state, "Monomi")).toBe(false)
+			-- 番の前に落としていた拠点の段は、秒を過ぎた後の評価でも条件で済む（時間切れより先に条件を見る）。窮地も起こす
+			Dankai.seiatsu(state, "Toride5")
+			Dankai.okiru(state, "KariSakuya")
+			kekka = Dankai.susumu(state, false, 100000)
+			expect(kekka.sunda).toEqual({ "Sho", "Yodo" })
+			expect(kekka.shippai).toEqual({})
+			expect(kekka.kyuchiOkosu).toEqual({ "Yodo" })
+			expect(kekka.owari).toBe(true)
+		end)
+		teigiDe(seigenMihon(), function()
+			-- 時刻を渡さない評価は、番の時刻を覚えず、時間切れにしない
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			expect(Dankai.susumu(state, false).shippai).toEqual({})
+			expect(state.banAt).toBe(nil)
+			expect(Dankai.susumu(state, false).sunda).toEqual({})
+			-- 時刻を渡した最初の評価から数える（前の評価が古くても、その時から seigenByo 秒）
+			Dankai.susumu(state, false, 5000)
+			expect(Dankai.susumu(state, false, 5179).sunda).toEqual({})
+			-- 窓口で飛ばした段は時間切れに数えず、次の段の秒は次の評価から数え直す
+			local tobashi = Dankai.tobasu(state)
+			expect(tobashi.sunda).toEqual({ "Monomi" })
+			expect(tobashi.shippai).toEqual({})
+			expect(Dankai.shippaiKa(state, "Monomi")).toBe(false)
+			expect(state.banAt).toBe(nil)
+			expect(Dankai.tobasu(state).sunda).toEqual({ "Sho" })
+			Dankai.susumu(state, false, 9000)
+			expect(Dankai.nokoriByoOf(state, 9000)).toBe(60)
+			expect(Dankai.susumu(state, false, 9059).sunda).toEqual({})
+			expect(Dankai.susumu(state, false, 9060).shippai).toEqual({ "Yodo" })
+		end)
+	end
+)

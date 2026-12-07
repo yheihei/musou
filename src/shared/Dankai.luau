@@ -61,6 +61,12 @@
 --   （判断は Kyuchi.danOwariOkosu）。窓口で段を進める tobasu は起こさない
 -- - 囲まれている人物（tsuiju の kakomare。#199 の本人の依頼 2026-11-27）は、助けられるまで体力が時間で減り、下限で止まる
 --   （助けられる前は負けにならない。数値は Config.luau の Tsuiju 節の Kakomare、計算は Tsuiju.luau）
+-- - 制限時間のある段（段の欄 seigenByo。#399 の伊賀4 の策。本人の確定 2026-12-07「策ごとに制限時間があり、落としても次へ進む」）は、
+--   番が来てから seigenByo 秒のうちに条件を満たせなければ、時間切れで次の段へ進む（負けにしない）。時間切れで進んだ段も
+--   「済んだ段」に数え、効果 koka も起こす（部隊を出す・動かす・門を開けるなど、進行に要る効果を書くため）。時間切れだった
+--   ことは記録に残し（State の shippai・Kekka の shippai・shippaiKa）、成功と失敗で替える効果は読む側がこの記録で分ける。
+--   番の前に条件が済んでいる段は、番が来た時にすぐ済む（時間切れにならない）。済む時に窮地を起こす段（kyuchiOkosu）が
+--   時間切れで進んだ時は、窮地を起こさない。秒は susumu に渡す時刻 now で数える（渡さない呼び出しは時間を見ない）
 -- - 撃破は、その段の番が来る前に起きても覚えておく（okiru）。番が来たときに済んでいれば、すぐ次の段へ進む
 --   （後の段の将を先に倒してから前の段の将を倒しても、後の段は倒し直さずに済む。倒す数は変わらない）
 -- - 到達は、その段の番の間にいるかだけを見る（覚えない）。到達の段の前にその拠点を通っても、済んだことにならない
@@ -153,6 +159,9 @@ export type Dan = {
 	-- true なら、この段が条件を満たして済む時に、この段の窮地（kyuchi の行）のうちまだ発動していない行を発動させる
 	-- （#343。冒頭の「済む時に窮地を起こす段」。この段に窮地の行が 1 つ以上要る）。省くと起こさない（発動していない行は消える）
 	kyuchiOkosu: boolean?,
+	-- 制限時間（秒。0 より大きい数。#399。冒頭の「制限時間のある段」）。番が来てからこの秒数のうちに条件を満たせなければ、
+	-- 時間切れで次の段へ進む。省くと時間を見ない（今までどおり、条件を満たすまで待つ）
+	seigenByo: number?,
 }
 
 -- 助けた後にリーダーへ付いてくる人物。dan か seiatsu のどちらか 1 つを書く
@@ -310,6 +319,10 @@ export type State = {
 	dashita: { [string]: boolean },
 	-- 働いた攻城兵器（#244）
 	heiki: { [string]: boolean },
+	-- 今の段の番が来た時刻（susumu に渡した now。#399 の制限時間）。まだ時刻を渡されていない間は nil
+	banAt: number?,
+	-- 時間切れで進んだ段の ID（#399）
+	shippai: { [string]: boolean },
 }
 
 -- susumu の結果
@@ -322,6 +335,9 @@ export type Kekka = {
 	owari: boolean,
 	-- この呼び出しで済んだ段のうち、済む時に窮地を起こす段（段の欄 kyuchiOkosu。#343）の ID（済んだ順）。窓口の tobasu は空
 	kyuchiOkosu: { string },
+	-- この呼び出しで済んだ段のうち、時間切れで進んだ段（段の欄 seigenByo。#399）の ID（済んだ順）。sunda にも入っている。
+	-- 窓口の tobasu は空
+	shippai: { string },
 }
 
 local Dankai = {}
@@ -1095,7 +1111,7 @@ function Dankai.new(stageId: string): State?
 	if not definitions[stageId] then
 		return nil
 	end
-	return { stageId = stageId, ima = 1, gekiha = {}, seiatsu = {}, dashita = {}, heiki = {} }
+	return { stageId = stageId, ima = 1, gekiha = {}, seiatsu = {}, dashita = {}, heiki = {}, shippai = {} }
 end
 
 -- 今の番の段。全部済んでいれば nil
@@ -1335,22 +1351,41 @@ end
 -- 呼ぶ側が調べる。到達の段でなければ false でよい）。1回の呼び出しで到達を使うのは、呼んだときの番の段だけ
 -- （続けて番の来た到達の段を、前の段の位置のまま済ませない）。
 -- 済む時に窮地を起こす段（段の欄 kyuchiOkosu。#343）が済んだら、その ID を kyuchiOkosu に並べて返す（発動させるのは呼ぶ側。
--- 段は待たない）
-function Dankai.susumu(state: State, totatsu: boolean): Kekka
+-- 段は待たない）。
+-- now は今の時刻（秒。サーバーの時計）。渡すと、制限時間のある段（段の欄 seigenByo。#399）の秒を数える: 番が来た時刻を
+-- 覚え、条件を満たせないまま seigenByo 秒が過ぎた段は、時間切れで進める（sunda と shippai の両方に並べる。窮地は起こさない）。
+-- 渡さない呼び出しは時間を見ない（番の時刻も覚えない）
+function Dankai.susumu(state: State, totatsu: boolean, now: number?): Kekka
 	local teigi = definitions[state.stageId]
 	local sunda = {}
 	local kyuchiOkosu = {}
+	local shippai = {}
 	local hajime = state.ima
+	if now and state.banAt == nil then
+		state.banAt = now
+	end
 	while state.ima <= #teigi.dan do
 		local dan = teigi.dan[state.ima]
+		local jikanGire = false
 		if not sundaKa(state, dan, totatsu and state.ima == hajime) then
-			break
+			local seigenByo, banAt = dan.seigenByo, state.banAt
+			if seigenByo and now and banAt then
+				jikanGire = now - banAt >= seigenByo
+			end
+			if not jikanGire then
+				break
+			end
 		end
 		table.insert(sunda, dan.id)
-		if dan.kyuchiOkosu then
+		if jikanGire then
+			state.shippai[dan.id] = true
+			table.insert(shippai, dan.id)
+		elseif dan.kyuchiOkosu then
 			table.insert(kyuchiOkosu, dan.id)
 		end
 		state.ima += 1
+		-- 次の段の番は今から数える
+		state.banAt = now
 	end
 	local ima = teigi.dan[state.ima]
 	local tsugi: Dan? = nil
@@ -1358,7 +1393,30 @@ function Dankai.susumu(state: State, totatsu: boolean): Kekka
 		state.dashita[ima.id] = true
 		tsugi = ima
 	end
-	return { sunda = sunda, tsugi = tsugi, owari = state.ima > #teigi.dan, kyuchiOkosu = kyuchiOkosu }
+	return {
+		sunda = sunda,
+		tsugi = tsugi,
+		owari = state.ima > #teigi.dan,
+		kyuchiOkosu = kyuchiOkosu,
+		shippai = shippai,
+	}
+end
+
+-- 段 danId が時間切れで進んだか（#399 の制限時間。条件を満たして済んだ段・まだ番の済んでいない段は false）
+function Dankai.shippaiKa(state: State, danId: string): boolean
+	return state.shippai[danId] == true
+end
+
+-- 今の番の段の制限時間の残り（秒。0 以上。#399）。制限時間の無い段・全部済んだ後・番の時刻をまだ覚えていない間は nil
+function Dankai.nokoriByoOf(state: State, now: number): number?
+	local dan = definitions[state.stageId].dan[state.ima]
+	local seigenByo = if dan then dan.seigenByo else nil
+	local banAt = state.banAt
+	if not seigenByo or not banAt then
+		return nil
+	end
+	local nokori = seigenByo - (now - banAt)
+	return if nokori > 0 then nokori else 0
 end
 
 -- 今の番の段を、条件を満たしたことにして 1 つだけ進める（窓口の確認用。撃破と制圧の記録は書き換えない）。
@@ -1370,6 +1428,8 @@ function Dankai.tobasu(state: State): Kekka
 	if dan then
 		table.insert(sunda, dan.id)
 		state.ima += 1
+		-- 次の段の番の時刻は、次の評価（susumu）で覚え直す（#399 の制限時間）
+		state.banAt = nil
 	end
 	local ima = teigi.dan[state.ima]
 	local tsugi: Dan? = nil
@@ -1377,7 +1437,7 @@ function Dankai.tobasu(state: State): Kekka
 		state.dashita[ima.id] = true
 		tsugi = ima
 	end
-	return { sunda = sunda, tsugi = tsugi, owari = state.ima > #teigi.dan, kyuchiOkosu = {} }
+	return { sunda = sunda, tsugi = tsugi, owari = state.ima > #teigi.dan, kyuchiOkosu = {}, shippai = {} }
 end
 
 -- 点 (x, z) が、到達の段の拠点の中心 (cx, cz) から TotatsuHankei 以内か（縁を含む）
@@ -1458,6 +1518,12 @@ function Dankai.check(
 			local joken = dan.joken
 			if joken.kazu ~= nil and joken.shurui ~= "Seiatsu" then
 				table.insert(problems, `{stageId} の段 {dan.id} の数の欄は、制圧の条件にだけ書く`)
+			end
+			if dan.seigenByo ~= nil and not (dan.seigenByo > 0) then
+				table.insert(
+					problems,
+					`{stageId} の段 {dan.id} の制限時間（seigenByo）は 0 より大きい数にする`
+				)
 			end
 			if joken.heikiList ~= nil and joken.shurui ~= "HeikiZenin" then
 				table.insert(

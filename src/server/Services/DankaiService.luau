@@ -42,6 +42,9 @@
 --   ButaiService.dasuMachi → GundanService.dasuMachi（帳簿）→ JoninService.tochaku（率いる上忍）の順。開始時から持ち場で
 --   待っている部隊（配置の mochiba。#367）は HoshinService.ugokidasu で動き出させる（記録は Ugokidasu）。起こした後に
 --   sunda（ステージ ID、段 ID）で知らせる（TsuijuService が付いてくる人物を動かす）
+-- - 制限時間のある段（表の seigenByo。#399）は、段を調べる間隔ごとに時刻を渡して秒を数える（Dankai.susumu の now）。
+--   時間切れで進んだ段も済んだ段として効果を起こし、sunda で知らせる（記録は JikanGire → Sunda の順）。窓口の SusumeDankai で
+--   進めた段は時間切れに数えず、次の段の秒は次の評価から数え直す
 -- - 効果は出撃の通し番号（kai）ごと。前の出撃の段の進みが、次の出撃の門や部隊を動かさない（出撃のたびに記録を作り直し、
 --   効果は記録を作った出撃の間だけ起こす）
 --
@@ -469,8 +472,13 @@ local function hyoka(kyosei: boolean?)
 	if not current or StageService.getPhase() ~= "Battle" then
 		return
 	end
-	local kekka = if kyosei then Dankai.tobasu(current) else Dankai.susumu(current, totatsu(current))
+	-- 時刻を渡して、制限時間のある段（段の欄 seigenByo。#399）の秒を数える。時間切れで進んだ段も済んだ段として効果を起こす
+	local kekka = if kyosei then Dankai.tobasu(current) else Dankai.susumu(current, totatsu(current), os.clock())
 	for _, id in kekka.sunda do
+		if table.find(kekka.shippai, id) then
+			nokosu("JikanGire", id)
+			print(`[Dankai] {current.stageId} の段 {id} が時間切れで進んだ（出撃 {kai}）`)
+		end
 		nokosu("Sunda", id)
 		print(`[Dankai] {current.stageId} の段 {id} が済んだ（出撃 {kai}）`)
 		-- 済む時に窮地を起こす段（#343）は、まだ発動していない窮地を、段の効果より先に発動させる（窓口で飛ばした時は起こさない）
@@ -552,6 +560,8 @@ local function registerDebugCommands()
 		"",
 		"段階の目標（#159）の今の段・覚えた上忍の撃破と拠点の制圧・残りの対象（nokori）・制圧の段であといくつ落とすか（seiatsuAto）・"
 			.. "今の段が、済む時にまだ発動していない窮地を発動させる段か（kyuchiOkosu。#343。済んだ時は記録に KyuchiOkosu）・"
+			.. "今の段の制限時間の残りの秒（seigenNokori。#399。制限時間の無い段は出ない）と時間切れで進んだ段（jikanGire。"
+			.. "記録は JikanGire）・"
 			.. "区画の景色が今の段で向かう進みと時刻（keshiki。#341。段で進む区画だけ。画面の今の値はクライアントの Lighting の"
 			.. " Attribute の KeshikiSusumi）・"
 			.. "今の段で燃えている城の場所（enjo。#348。表のある区画だけ。basho は行ごとの場所で、x・y・z は区画の中心から、"
@@ -581,6 +591,13 @@ local function registerDebugCommands()
 				table.insert(heiki, id)
 			end
 			table.sort(heiki)
+			local jikanGire = {}
+			for id in current.shippai do
+				table.insert(jikanGire, id)
+			end
+			table.sort(jikanGire)
+			local nokoriByo = Dankai.nokoriByoOf(current, os.clock())
+			local seigenNokori = if nokoriByo then math.round(nokoriByo * 10) / 10 else nil
 			local kyoten = Dankai.totatsuOf(current)
 			local center = if kyoten then KyotenService.centerOf(kyoten) else nil
 			local kyori = {}
@@ -615,6 +632,9 @@ local function registerDebugCommands()
 				seiatsuAto = Dankai.seiatsuAtoOf(current),
 				-- 今の段が、済む時に、まだ発動していない窮地を発動させる段か（#343。段の欄 kyuchiOkosu）
 				kyuchiOkosu = dan ~= nil and dan.kyuchiOkosu == true,
+				-- 今の段の制限時間の残り（秒。#399。制限時間の無い段は出ない）と、時間切れで進んだ段（記録は JikanGire）
+				seigenNokori = seigenNokori,
+				jikanGire = jikanGire,
 				-- 区画の景色が今の段で向かう進み（#341。段で進む区画だけ。全部済んだ後は最後の段の値を画面が持つので出さない）
 				keshiki = keshikiOf(current.stageId, dan),
 				-- 今の段で燃えている城の場所（#348。表 ShiroEnjo.luau の行の ID と、炎・照り返し・煙・炎の形の数、行ごとの場所
