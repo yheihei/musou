@@ -4,6 +4,7 @@ local Config = require("./Config")
 local SelectionRules = require("./SelectionRules")
 local Stats = require("./Stats")
 local Tokugi = require("./Tokugi")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -350,3 +351,25 @@ test("届いた TokugiState を読み、形が違えば nil", function()
 	expect(Tokugi.normalizeState(nil)).toBe(nil)
 	expect(Tokugi.normalizeState({ loaded = true })).toBe(nil)
 end)
+
+test(
+	"今の言語が en なら、特技の名前・効果の文・特技なしの文は英語で出る（#392）",
+	function()
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			expect(Tokugi.nameOf("Goriki1")).toBe("Might I")
+			expect(Tokugi.nameOf("Nowhere")).toBe("Nowhere")
+			expect(Tokugi.describe(TREE[1])).toBe("Attack +3%")
+			expect(Tokugi.describe({ Id = "X", Stat = "Defense", Add = 1, Multiply = 1.1, Makimono = 1 })).toBe(
+				"Defense +1, +10%"
+			)
+			expect(Tokugi.nashiText()).toBe("No skills")
+		end)
+		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
+		expect(Tokugi.nashiText()).toBe("特技なし")
+	end
+)

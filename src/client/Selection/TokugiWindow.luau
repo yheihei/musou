@@ -15,10 +15,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Characters = require(ReplicatedStorage.Shared.Characters)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Tokugi = require(ReplicatedStorage.Shared.Tokugi)
+local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local TokugiClient = require(script.Parent.Parent.TokugiClient)
 local Ui = require(script.Parent.Parent.Ui)
@@ -33,13 +35,13 @@ local CARD_HEIGHT = 116
 local CARD_GAP = 8
 local COLUMNS = 3
 
--- 様子ごとに札の下に添える文と色
-local STATUS_TEXTS: { [Tokugi.Status]: string } = {
-	Learned = "覚えた",
-	Learnable = "覚えられる",
-	MakimonoShort = "巻物が足りない",
-	Zentei = "前提が足りない",
-}
+-- 様子ごとに札の下に添える文と色。文は文字の表にあり、読むたびに今の言語で引く（#392）
+local STATUS_TEXTS: { [Tokugi.Status]: string } = Moji.hyoOf({
+	Learned = "TokugiWindow.Status.Learned",
+	Learnable = "TokugiWindow.Status.Learnable",
+	MakimonoShort = "TokugiWindow.Status.MakimonoShort",
+	Zentei = "TokugiWindow.Status.Zentei",
+})
 local STATUS_COLORS: { [Tokugi.Status]: Color3 } = {
 	Learned = Ui.Color.Selected,
 	Learnable = Ui.Color.Health,
@@ -69,7 +71,9 @@ local function zenteiText(definition: Tokugi.Definition): string
 	for _, id in Tokugi.zenteiOf(definition) do
 		table.insert(names, Tokugi.nameOf(id))
 	end
-	return if #names > 0 then `前提　{table.concat(names, "・")}` else "前提なし"
+	return if #names > 0
+		then Moji.get("TokugiWindow.Zentei", { zentei = table.concat(names, Moji.get("TokugiWindow.ZenteiKugiri")) })
+		else Moji.get("TokugiWindow.ZenteiNone")
 end
 
 local function buildCard(definition: Tokugi.Definition, order: number, onPress: (string) -> ()): Card
@@ -83,7 +87,9 @@ local function buildCard(definition: Tokugi.Definition, order: number, onPress: 
 		Position = UDim2.fromOffset(10, 6),
 		Size = UDim2.new(1, -20, 0, 22),
 		Font = Ui.Font.Bold,
-		Text = Tokugi.nameOf(definition.Id),
+		MojiBun = function(): string
+			return Tokugi.nameOf(definition.Id)
+		end,
 		Parent = button,
 	})
 	Ui.text({
@@ -95,14 +101,18 @@ local function buildCard(definition: Tokugi.Definition, order: number, onPress: 
 		TextSize = Ui.TextSize.Small,
 		TextColor3 = Ui.Color.Accent,
 		TextXAlignment = Enum.TextXAlignment.Right,
-		Text = `巻物 {definition.Makimono} 本`,
+		MojiBun = function(): string
+			return Moji.get("TokugiWindow.Cost", { makimono = definition.Makimono })
+		end,
 		Parent = button,
 	})
 	local effect = Ui.text({
 		Name = "Effect",
 		Position = UDim2.fromOffset(10, 30),
 		Size = UDim2.new(1, -20, 0, 22),
-		Text = Tokugi.describe(definition),
+		MojiBun = function(): string
+			return Tokugi.describe(definition)
+		end,
 		Parent = button,
 	})
 	local zentei = Ui.text({
@@ -112,7 +122,9 @@ local function buildCard(definition: Tokugi.Definition, order: number, onPress: 
 		TextSize = Ui.TextSize.Small,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		Text = zenteiText(definition),
+		MojiBun = function(): string
+			return zenteiText(definition)
+		end,
 		Parent = button,
 	})
 	local status = Ui.text({
@@ -166,7 +178,9 @@ function TokugiWindow.build(context: SectionKit.Context): Window
 
 	local window = LobbyWindow.build({
 		name = "Tokugi",
-		title = "特技ツリー",
+		title = function(): string
+			return Moji.get("TokugiWindow.Title")
+		end,
 		width = WINDOW_WIDTH,
 		firstButton = function(): GuiObject?
 			return if cards[1] then cards[1].button else nil
@@ -209,8 +223,9 @@ function TokugiWindow.build(context: SectionKit.Context): Window
 			card.button.Parent = row
 			table.insert(cards, card)
 		end
-		local character = Characters.get(characterId)
-		window.setTitle(`{if character then character.displayName else characterId}の特技ツリー`)
+		window.setTitle(function(): string
+			return Moji.get("TokugiWindow.TitleOf", { character = Characters.nameOf(characterId) })
+		end)
 		window.reselect()
 	end
 
@@ -224,17 +239,22 @@ function TokugiWindow.build(context: SectionKit.Context): Window
 		local loaded = state ~= nil and state.loaded
 		local available = Tokugi.available(record, tree)
 		local learnedCount = Tokugi.learnedCount(record, tree)
-		local summary =
-			`使える巻物 {available} 本（得た巻物の合計 {record.makimono} 本）　覚えた特技 {learnedCount}/{#tree}`
-		window.hint.Text = if state
-				and state.loaded
-				and state.unsaved
-			then `{summary}\n{Tokugi.HOZON_SHIPPAI_TEXT}`
-			elseif
-				loaded
-			then `{summary}\n押すと巻物を使って覚える。覚えた特技は次の出撃から能力値に足す`
-			elseif state then `{summary}\n{Tokugi.YOMIKOMI_SHIPPAI_TEXT}`
-			else `{summary}\n特技の記録を読み込んでいる。読み込むまで覚えられない`
+		local summary = Moji.get("TokugiWindow.Summary", {
+			available = available,
+			makimono = record.makimono,
+			learned = learnedCount,
+			total = #tree,
+		})
+		window.hint.Text = Moji.get(
+			if state
+					and state.loaded
+					and state.unsaved
+				then "TokugiWindow.HintUnsaved"
+				elseif loaded then "TokugiWindow.HintLoaded"
+				elseif state then "TokugiWindow.HintFailed"
+				else "TokugiWindow.HintLoading",
+			{ summary = summary }
+		)
 		for _, card in cards do
 			-- 札はツリーから作るので、ツリーに無い特技（nil）にはならない
 			local status: Tokugi.Status = Tokugi.statusOf(record, tree, card.id) or "Zentei"
@@ -276,6 +296,8 @@ function TokugiWindow.build(context: SectionKit.Context): Window
 		render()
 	end)
 	Players.LocalPlayer:GetAttributeChangedSignal("CharacterId"):Connect(render)
+	-- 言語が変わったら、出している文を引き直す（札の名前・効果・前提・見出しは GengoKanri.kaku が書き直す。#392）
+	GengoKanri.onKawatta(render)
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local rejected = remotes:WaitForChild("SelectionRejected") :: RemoteEvent
 	rejected.OnClientEvent:Connect(function(reason: RemoteSchema.RejectReason)

@@ -2,6 +2,7 @@
 local Config = require("./Config")
 local Hikei = require("./Hikei")
 local InputMap = require("./InputMap")
+local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 local testkit = require("@testkit")
 
@@ -490,15 +491,55 @@ test("効果の説明があり、{秒} は Config.luau の効果時間に置き�
 	expect(Hikei.describe("Nowhere")).toBe("")
 end)
 
-test("{秒} を使う説明の秘計には効果時間がある", function()
-	for id, definition in Hikei.definitions do
-		for _, text in { definition.description, definition.tanbun } do
-			if string.find(text, "{秒}", 1, true) then
-				expect(Config.Hikei.Duration[id] ~= nil).toBe(true)
+test("{seconds} を使う説明の秘計には効果時間がある（日本語と英語の表）", function()
+	for id in Hikei.definitions do
+		for _, komoku in { "Description", "Tanbun" } do
+			for _, gengo in { "ja", "en" } do
+				-- 差込を渡さずに引くと、{seconds} がそのまま残る
+				local text = Moji.hiku(gengo :: Moji.Gengo, `Hikei.{id}.{komoku}`)
+				expect(text ~= `Hikei.{id}.{komoku}`).toBe(true)
+				if string.find(text, "{seconds}", 1, true) then
+					expect(Config.Hikei.Duration[id] ~= nil).toBe(true)
+				end
 			end
 		end
 	end
 end)
+
+test(
+	"今の言語が en なら、説明・短い一文・割合・持ち込みが足りない時の文は英語で出る（#392）",
+	function()
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			local duration = Config.Hikei.Duration
+			for _, id in M1_HIKEI do
+				for _, text in { Hikei.describe(id), Hikei.tanbunOf(id) } do
+					expect(#text > 0).toBe(true)
+					-- 英語の文は ASCII だけ（差込の残りも無い）
+					expect(string.find(text, "[\128-\255{}]")).toBe(nil)
+				end
+			end
+			expect(Hikei.tanbunOf("Kishinka")).toBe(
+				`For {duration.Kishinka}s, Attack and Defense rise and you won't flinch`
+			)
+			expect(Hikei.describe("Chohatsu")).toBe(`Lure a nearby enemy Jonin to you for {duration.Chohatsu}s`)
+			expect(Hikei.wariaiMojiOf(1 / 3)).toBe("1/3")
+			expect(Hikei.wariaiMojiOf(0.4)).toBe("40%")
+			expect(Hikei.tanbunOf("Bakuhawana")).toBe(
+				`Explodes at {Hikei.wariaiMojiOf(Config.Bakuhawana.Rate)} durability and blasts away enemies inside`
+			)
+			expect(Hikei.fusokuTextOf("Oboe")).toBe("You have no learned stratagems, so you deploy without one")
+			expect(Hikei.describe("Nowhere")).toBe("")
+		end)
+		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
+		expect(Hikei.fusokuTextOf("Oboe")).toBe("覚えた秘計がないので、秘計なしで出撃します")
+		expect(Hikei.wariaiMojiOf(1 / 3)).toBe("3分の1")
+	end
+)
 
 test(
 	"墨帯の短い説明は8種とも選択画面の説明より短く、{秒} と {割合} は Config.luau の値に置き換わる（選択画面の説明は変えない）",

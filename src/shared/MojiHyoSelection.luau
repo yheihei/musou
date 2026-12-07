@@ -150,6 +150,8 @@ local gyo: { { string } } = {
 	},
 	{ "Reject.TochakuMachi", "メンバーの到着を待っています", "Waiting for your party to arrive" },
 	{ "Reject.KikanFuka", "今は公開ロビーへ戻れません", "You can't return to the public lobby right now" },
+	-- 読み込めていない本人に、この戦いは特技が効かないと伝える文（Tokugi.nashiText。今は出す画面が無い）
+	{ "Selection.Shutsugeki.TokugiNashi", "特技なし", "No skills" },
 }
 
 return gyo

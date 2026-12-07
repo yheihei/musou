@@ -43,8 +43,9 @@ export type Section = {
 
 local SectionKit = {}
 
--- 見出しの付いた欄の枠を作り、枠と中身を入れる Frame を返す。order は欄の並び順
-function SectionKit.section(name: string, title: string, order: number): (Frame, Frame)
+-- 見出しの付いた欄の枠を作り、枠と中身を入れる Frame を返す。order は欄の並び順。
+-- key は見出しの文のキー（文字の表。言語が変わったら書き直す。#392）
+function SectionKit.section(name: string, key: string, order: number): (Frame, Frame)
 	local content = Ui.create("Frame", {
 		Name = "Content",
 		LayoutOrder = 2,
@@ -67,7 +68,7 @@ function SectionKit.section(name: string, title: string, order: number): (Frame,
 			Font = Ui.Font.Heavy,
 			TextSize = Ui.TextSize.Large,
 			TextColor3 = Ui.Color.Accent,
-			Text = title,
+			MojiKey = key,
 		}),
 		content,
 	})

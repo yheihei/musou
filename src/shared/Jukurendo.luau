@@ -69,26 +69,26 @@ Jukurendo.VERSION = 1
 -- 系統の並び。画面とリザルトもこの順に出す
 Jukurendo.keitoList = { "Buyu", "Chiryaku", "Kenro" } :: { Keito }
 
--- 系統の名前
-Jukurendo.names = {
-	Buyu = "武勇",
-	Chiryaku = "知略",
-	Kenro = "堅牢",
-} :: { [string]: string }
+-- 系統の名前。文は文字の表（MojiHyoHikeiTokugi の Keito.*）にあり、読むたびに今の言語で引く（Moji.hyoOf。#392）
+Jukurendo.names = Moji.hyoOf({
+	Buyu = "Keito.Buyu.Name",
+	Chiryaku = "Keito.Chiryaku.Name",
+	Kenro = "Keito.Kenro.Name",
+}) :: { [string]: string }
 
 -- 系統の熟練度を上げる戦い方の名前
-Jukurendo.sourceNames = {
-	Buyu = "撃破",
-	Chiryaku = "拠点の制圧",
-	Kenro = "救援",
-} :: { [string]: string }
+Jukurendo.sourceNames = Moji.hyoOf({
+	Buyu = "Keito.Buyu.Source",
+	Chiryaku = "Keito.Chiryaku.Source",
+	Kenro = "Keito.Kenro.Source",
+}) :: { [string]: string }
 
 -- 系統の熟練度を上げる戦い方の数の名前
-Jukurendo.countNames = {
-	Buyu = "撃破数",
-	Chiryaku = "制圧数",
-	Kenro = "救援数",
-} :: { [string]: string }
+Jukurendo.countNames = Moji.hyoOf({
+	Buyu = "Keito.Buyu.Count",
+	Chiryaku = "Keito.Chiryaku.Count",
+	Kenro = "Keito.Kenro.Count",
+}) :: { [string]: string }
 
 -- 系統の名前（今の言語。表に無い系統は ID のまま）
 function Jukurendo.nameOf(keito: string): string
@@ -290,6 +290,7 @@ function Jukurendo.gainDetailOf(counts: Counts, params: Config.JukurendoSection?
 end
 
 -- 1戦の熟練度の記録の文（「武勇 +12（撃破数 123）、知略 +20（制圧数 2）、堅牢 +0（救援数 0）。上限で切り捨てた分 なし」）。
+-- サーバーのログ（JukurendoService）に書く文で、画面には出さないので訳さない（系統の名前はサーバーの言語の日本語で出る）
 -- 系統は keitoList の順に書き、上限で切り捨てた分があれば系統ごとに書く（「上限で切り捨てた分 武勇 15」）
 function Jukurendo.recordLineOf(details: { [string]: GainDetail }): string
 	local parts = {}
@@ -415,7 +416,7 @@ end
 function Jukurendo.titleOf(keito: string): string
 	local name = Jukurendo.names[keito] or keito
 	local source = Jukurendo.sourceNames[keito]
-	return if source then `{name}（{source}で上がる）` else name
+	return if source then Moji.get("Keito.Title", { keito = name, source = source }) else name
 end
 
 -- 秘計の欄の系統の熟練度と、次に覚える秘計までの値（「熟練度 45　あと 5 で大喝」「熟練度 160　すべて覚えた」）
@@ -423,11 +424,13 @@ function Jukurendo.progressOf(data: Data, keito: string, params: Config.Jukurend
 	local value = Jukurendo.jukurendoOf(data, keito)
 	local nextId, threshold = Jukurendo.nextOf(data, keito, params)
 	if not nextId or not threshold then
-		return `熟練度 {value}　すべて覚えた`
+		return Moji.get("Keito.ProgressAll", { jukurendo = value })
 	end
-	local definition = Hikei.get(nextId)
-	local name = if definition then definition.displayName else nextId
-	return `熟練度 {value}　あと {math.max(threshold - value, 0)} で{name}`
+	return Moji.get("Keito.ProgressNext", {
+		jukurendo = value,
+		remaining = math.max(threshold - value, 0),
+		hikei = Hikei.nameOf(nextId),
+	})
 end
 
 -- 系統の定義の誤りを文で返す。誤りが無ければ空。

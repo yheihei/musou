@@ -2,6 +2,7 @@
 local Characters = require("./Characters")
 local Config = require("./Config")
 local Stats = require("./Stats")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -215,3 +216,20 @@ test(
 		expect((kyoteki :: any).KataKankaku).toBe(nil)
 	end
 )
+
+test("今の言語が en なら、能力値の名前は英語で出る（#392）", function()
+	Moji.setGengo("en")
+	local ok, err = pcall(function()
+		expect(Stats.displayNames.MaxHealth).toBe("HP")
+		expect(Stats.displayNames.AttackSpeed).toBe("Attack Speed")
+		for _, name in Stats.names do
+			expect(string.find(Stats.displayNames[name], "[\128-\255{}]")).toBe(nil)
+		end
+	end)
+	-- ほかの spec は既定の ja で走る
+	Moji.setGengo(Moji.KITEI)
+	if not ok then
+		error(err, 0)
+	end
+	expect(Stats.displayNames.MaxHealth).toBe("体力")
+end)

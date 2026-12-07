@@ -4,6 +4,7 @@
 -- 基本値と係数は Config.luau の Stats 節にある。Roblox の API は使わない。
 
 local Config = require("./Config")
+local Moji = require("./Moji")
 
 export type Values = Config.StatValues
 export type StatName = "MaxHealth" | "Attack" | "Defense" | "WalkSpeed" | "AttackSpeed"
@@ -19,14 +20,14 @@ local Stats = {}
 
 Stats.names = { "MaxHealth", "Attack", "Defense", "WalkSpeed", "AttackSpeed" } :: { StatName }
 
--- 能力値の画面に出す名前
-Stats.displayNames = {
-	MaxHealth = "体力",
-	Attack = "攻撃",
-	Defense = "防御",
-	WalkSpeed = "移動速度",
-	AttackSpeed = "攻撃の速さ",
-} :: { [StatName]: string }
+-- 能力値の画面に出す名前。文は文字の表（MojiHyoHikeiTokugi の Stat.*）にあり、読むたびに今の言語で引く（Moji.hyoOf。#392）
+Stats.displayNames = Moji.hyoOf({
+	MaxHealth = "Stat.MaxHealth.Name",
+	Attack = "Stat.Attack.Name",
+	Defense = "Stat.Defense.Name",
+	WalkSpeed = "Stat.WalkSpeed.Name",
+	AttackSpeed = "Stat.AttackSpeed.Name",
+}) :: { [StatName]: string }
 
 -- 能力値の名前（Stats.names のどれか）か
 function Stats.isName(value: unknown): boolean

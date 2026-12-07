@@ -20,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local InputLog = require(script.Parent.Parent.InputLog)
 local MenuHint = require(script.Parent.Parent.MenuHint)
 local Ui = require(script.Parent.Parent.Ui)
@@ -47,7 +48,8 @@ local CLOSE_PRIORITY = Enum.ContextActionPriority.High.Value + 5
 export type Options = {
 	-- ScreenGui の名前
 	name: string,
-	title: string,
+	-- 見出し。今の言語の文を返す関数（言語が変わったら書き直す。#392）
+	title: () -> string,
 	-- 窓の幅の上限（ピクセル）。狭い画面では画面の幅に合わせて縮める
 	width: number,
 	-- ゲームパッドで開いたときに選ぶボタン。nil なら閉じるボタンを選ぶ
@@ -63,7 +65,8 @@ export type Window = {
 	open: () -> (),
 	close: () -> (),
 	isOpen: () -> boolean,
-	setTitle: (text: string) -> (),
+	-- 見出しを替える。bun は今の言語の文を返す関数（言語が変わったら書き直す。#392）
+	setTitle: (bun: () -> string) -> (),
 	-- 下の文の欄に、少しの間だけ文を出す
 	showMessage: (text: string) -> (),
 	-- 中身を作り直した後に呼ぶ。開いていて、ゲームパッドで何も選んでいなければ（選んでいたボタンが消えたら）最初のボタンを選ぶ
@@ -96,7 +99,7 @@ function LobbyWindow.build(options: Options): Window
 		Font = Ui.Font.Heavy,
 		TextSize = Ui.TextSize.Title - 4,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		Text = options.title,
+		MojiBun = options.title,
 	})
 	-- 閉じるボタン・中身・下の文の位置と大きさ、窓の位置と大きさは applyLayout が画面の大きさに合わせて決める
 	local closeButton = Ui.button({
@@ -323,8 +326,8 @@ function LobbyWindow.build(options: Options): Window
 		isOpen = function(): boolean
 			return opened
 		end,
-		setTitle = function(text: string)
-			title.Text = text
+		setTitle = function(bun: () -> string)
+			GengoKanri.kaku(title, bun)
 		end,
 		showMessage = showMessage,
 		reselect = function()

@@ -7,9 +7,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Characters = require(ReplicatedStorage.Shared.Characters)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Tokugi = require(ReplicatedStorage.Shared.Tokugi)
+local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local TokugiClient = require(script.Parent.Parent.TokugiClient)
 local Ui = require(script.Parent.Parent.Ui)
 local SectionKit = require(script.Parent.SectionKit)
@@ -21,7 +23,7 @@ local TokugiSection = {}
 local BUTTON_HEIGHT = 44
 
 function TokugiSection.build(context: SectionKit.Context): SectionKit.Section
-	local frame, content = SectionKit.section("Tokugi", "特技", 3)
+	local frame, content = SectionKit.section("Tokugi", "Selection.Tokugi.Title", 3)
 	local summary = Ui.text({
 		Name = "Summary",
 		LayoutOrder = 1,
@@ -39,7 +41,7 @@ function TokugiSection.build(context: SectionKit.Context): SectionKit.Section
 		Name = "OpenTokugi",
 		LayoutOrder = 1,
 		Size = UDim2.new(1, 0, 0, BUTTON_HEIGHT),
-		Text = "特技ツリーを開く",
+		MojiKey = "Selection.Tokugi.Open",
 		Parent = content,
 	})
 	local window = TokugiWindow.build(context)
@@ -50,15 +52,18 @@ function TokugiSection.build(context: SectionKit.Context): SectionKit.Section
 
 	local function render()
 		local characterId = TokugiClient.shownCharacter()
-		local character = Characters.get(characterId)
 		local tree = Tokugi.treeOf(characterId)
 		local record = TokugiClient.recordOf(characterId)
-		local name = if character then character.displayName else characterId
-		local available = Tokugi.available(record, tree)
-		local learned = Tokugi.learnedCount(record, tree)
-		summary.Text = `{name}　使える巻物 {available} 本　覚えた特技 {learned}/{#tree}`
+		summary.Text = Moji.get("Selection.Tokugi.Summary", {
+			character = Characters.nameOf(characterId),
+			available = Tokugi.available(record, tree),
+			learned = Tokugi.learnedCount(record, tree),
+			total = #tree,
+		})
 	end
 	TokugiClient.changed:Connect(render)
+	-- 言語が変わったら、出している文を引き直す（#392）
+	GengoKanri.onKawatta(render)
 	-- 出撃すると今のキャラクターが変わる
 	Players.LocalPlayer:GetAttributeChangedSignal("CharacterId"):Connect(render)
 

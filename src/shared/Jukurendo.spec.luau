@@ -2,6 +2,7 @@
 local Config = require("./Config")
 local Hikei = require("./Hikei")
 local Jukurendo = require("./Jukurendo")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -421,3 +422,27 @@ test(
 		})
 	end
 )
+
+test("今の言語が en なら、系統の名前・見出し・熟練度の行は英語で出る（#392）", function()
+	Moji.setGengo("en")
+	local ok, err = pcall(function()
+		expect(Jukurendo.names.Buyu).toBe("Valor")
+		expect(Jukurendo.countNames.Chiryaku).toBe("Captures")
+		for _, keito in Jukurendo.keitoList do
+			for _, hyo in { Jukurendo.names, Jukurendo.sourceNames, Jukurendo.countNames } do
+				expect(string.find(hyo[keito], "[\128-\255{}]")).toBe(nil)
+			end
+		end
+		expect(Jukurendo.titleOf("Buyu")).toBe("Valor (raised by KOs)")
+		expect(Jukurendo.titleOf("Nowhere")).toBe("Nowhere")
+		expect(Jukurendo.progressOf(dataOf({ Buyu = 45 }, {}), "Buyu", PARAMS)).toBe("Mastery 45  5 more to War Cry")
+		expect(Jukurendo.progressOf(dataOf({ Buyu = 9999 }, {}), "Buyu", PARAMS)).toBe("Mastery 9999  All learned")
+	end)
+	-- ほかの spec は既定の ja で走る
+	Moji.setGengo(Moji.KITEI)
+	if not ok then
+		error(err, 0)
+	end
+	expect(Jukurendo.names.Buyu).toBe("武勇")
+	expect(Jukurendo.titleOf("Buyu")).toBe("武勇（撃破で上がる）")
+end)

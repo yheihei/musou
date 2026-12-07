@@ -16,6 +16,7 @@
 
 local Characters = require("./Characters")
 local Config = require("./Config")
+local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 local SelectionRules = require("./SelectionRules")
 local Stats = require("./Stats")
@@ -67,19 +68,20 @@ local Tokugi = {}
 -- 今の保存データの版
 Tokugi.VERSION = 1
 
--- 特技の画面に出す名前。特技 ID で引く（同じ ID は、どのキャラクターのツリーでも同じ名前）
-Tokugi.names = {
-	Goriki1 = "剛力・壱",
-	Goriki2 = "剛力・弐",
-	Goriki3 = "剛力・参",
-	Ganken1 = "頑健・壱",
-	Ganken2 = "頑健・弐",
-	Teppeki1 = "鉄壁・壱",
-	Kenkyaku1 = "健脚・壱",
-	Hayawaza1 = "早業・壱",
-	Hayawaza2 = "早業・弐",
-	Gokui = "極意",
-} :: { [string]: string }
+-- 特技の画面に出す名前。特技 ID で引く（同じ ID は、どのキャラクターのツリーでも同じ名前）。
+-- 文は文字の表（MojiHyoHikeiTokugi の Tokugi.<id>.Name）にあり、読むたびに今の言語で引く（Moji.hyoOf。#392）
+Tokugi.names = Moji.hyoOf({
+	Goriki1 = "Tokugi.Goriki1.Name",
+	Goriki2 = "Tokugi.Goriki2.Name",
+	Goriki3 = "Tokugi.Goriki3.Name",
+	Ganken1 = "Tokugi.Ganken1.Name",
+	Ganken2 = "Tokugi.Ganken2.Name",
+	Teppeki1 = "Tokugi.Teppeki1.Name",
+	Kenkyaku1 = "Tokugi.Kenkyaku1.Name",
+	Hayawaza1 = "Tokugi.Hayawaza1.Name",
+	Hayawaza2 = "Tokugi.Hayawaza2.Name",
+	Gokui = "Tokugi.Gokui.Name",
+}) :: { [string]: string }
 
 -- 様子ごとの、覚える要求を拒否する理由。覚えられる特技は拒否しない
 local STATUS_REJECTS: { [Status]: RemoteSchema.RejectReason } = {
@@ -143,14 +145,12 @@ end
 -- 特技の効果の文（「攻撃 +3%」「防御 +2」）。足す値と掛ける値の両方があれば読点でつなぐ
 function Tokugi.describe(definition: Definition): string
 	local name = Stats.displayNames[definition.Stat :: Stats.StatName] or definition.Stat
-	local parts = {}
-	if definition.Add then
-		table.insert(parts, signed(definition.Add))
+	local add = if definition.Add then signed(definition.Add) else nil
+	local multiply = if definition.Multiply then `{signed((definition.Multiply - 1) * 100)}%` else nil
+	if add and multiply then
+		return Moji.get("Tokugi.EffectBoth", { stat = name, add = add, multiply = multiply })
 	end
-	if definition.Multiply then
-		table.insert(parts, `{signed((definition.Multiply - 1) * 100)}%`)
-	end
-	return `{name} {table.concat(parts, "、")}`
+	return Moji.get("Tokugi.Effect", { stat = name, value = add or multiply or "" })
 end
 
 -- 特技ごとの段（前提の深さ）。前提の無い特技が 1 で、前提のある特技は、一番深い前提の次の段。
@@ -397,11 +397,13 @@ function Tokugi.checkLearn(
 	return STATUS_REJECTS[status]
 end
 
--- 読み込めていない本人に、この戦いは特技が効かないと伝える文（#150 の PM判断 2026-11-05 15:45）
-Tokugi.NASHI_TEXT = "特技なし"
-Tokugi.YOMIKOMI_SHIPPAI_TEXT = "特技の記録を読み込めなかった。次の戦いは特技なしになる"
--- 保存が全部失敗している本人に伝える文（#150 の PM判断 2026-11-05 17:45）
-Tokugi.HOZON_SHIPPAI_TEXT = "巻物と特技の記録を保存できていない"
+-- 読み込めていない本人に、この戦いは特技が効かないと伝える文（#150 の PM判断 2026-11-05 15:45）。今の言語で引く（#392）
+function Tokugi.nashiText(): string
+	return Moji.get("Selection.Shutsugeki.TokugiNashi")
+end
+
+-- 読み込めなかった本人と、保存が全部失敗している本人に伝える文（#150 の PM判断 2026-11-05 15:45・17:45）は、特技ツリーの窓の
+-- 案内の文（文字の表の TokugiWindow.HintFailed・HintUnsaved）にある
 
 -- キャラクターを選べるか。本人の記録を読んでいる間は選べず、理由を本人に返す（読み終える前に出撃して、その戦いの補正が無言で
 -- 空にならないように。#150 の PM判断 2026-11-05 15:45）。ready は読み込みを終えたか（失敗も含む）、elapsed は入室からの秒。
