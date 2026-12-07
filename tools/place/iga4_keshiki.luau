@@ -5,9 +5,11 @@
 -- 同期の外）。中身をそのまま流して使う。Lune の検査（iga4_keshiki.spec.luau）からも読む。
 --
 -- 置くもの
--- - 地形: Iga4Chikei.HANI の範囲（区画の中心から x -1088〜1088・z -1664〜960）。伊賀1・伊賀3 と違い、区画（1000 × 1200）の
+-- - 地形: Iga4Chikei.HANI の範囲（区画の中心から x -1088〜1088・z -1088〜960）。伊賀1・伊賀3 と違い、区画（1000 × 1200）の
 --   中にも描く（平野・段と坂・土塁・沢の窪み。床の Part は Terrain の下に隠れる）。材質の色はどの区画も同じ表（Terrain
---   全体に効く）。Terrain の Attribute に塗った印（Iga4KeshikiChikei = 版）と範囲（Iga4KeshikiChikeiHani）を書く
+--   全体に効く）。Terrain の Attribute に塗った印（Iga4KeshikiChikei = 版）と範囲（Iga4KeshikiChikeiHani）を書く。
+--   描く前に消す範囲は、今の範囲と前の版の範囲（Iga4Chikei.MAE_NO_HANI。z -1664 まで）を包む箱（範囲を北で縮めたので、
+--   今の範囲の外に前の版の峰を残さない）
 -- - Workspace.Stages.Iga4.Keshiki の下（区画の道具 iga4_kukaku.luau が置き直しのときに引き継ぐ）
 --   - Mori1・Mori2…: 林（杉・松・紅葉・竹。1 本 1 Model・Atomic、当たり・接触・空間クエリなし）
 --   - Takezaba: 竹束（Iga4Chikei.OKIMONO の Takezaba の行。1 つ 1 Model。当たりなし。Attribute に Kind・X・Z・Yaw・Nagasa。
@@ -23,8 +25,9 @@
 -- 使い方（編集中のプレース。Team Create では置いた物がそのままクラウドの保存に乗る）
 -- - 先に区画（iga4_kukaku.luau の place）が置いてあること。src/shared の Chikei・Hayashi・Iga4Chikei・Haichi・Mejirushi が
 --   Rojo で同期された後に流す（Shared の写しから読む）
--- - MODE "check": 何も変えない。描く範囲・塊とマスの数・木と部品の数・ほかの区画・ロビー・ほかの区画の地形との離れ・
---   歩く面の見張り（拠点の台のずれ・道の傾き・門の壁の下の隙間）・見え方（450 以内と全部）を返す
+-- - MODE "check": 何も変えない。描く範囲と消す範囲・塊とマスの数・木と部品の数・ほかの区画・ロビー・ほかの区画の地形との
+--   離れ・歩く面の見張り（拠点の台のずれ・道の傾き・門の壁の下の隙間）・見え方（低い画質の描く距離 450 の内と、読み込みの
+--   距離 1000 の内）を返す
 -- - MODE "place": 確かめが通ったときだけ置く。Keshiki はすぐ置き換え（前の物は ServerStorage.Iga4KeshikiHokan.<時刻> へ
 --   移す。消さない）、地形は少しずつ描く。Terrain の Attribute の Iga4KeshikiJotai が "done" になれば済み（途中は
 --   "clear i/N"・"chikei i/N"、失敗は "fail: ..."）
@@ -33,7 +36,9 @@
 -- - DAN: 歩く面の段の高さへ掛ける倍率（nil は Iga4Chikei.DAN_BAIRITSU = 1）。0 にすると、拠点・道・門の口は全部平野の
 --   高さになり、山肌だけが立ち上がる（坂の上で体や見た目が乱れた時の戻り道。DAN を変えたら place で地形と Keshiki の
 --   両方を置き直す。竹束・沢・見えない壁の高さも変わる）
--- - 地形は Terrain なので控えへ移せない。前の地形へ戻すには、その版の道具を流し直す（塗った印の版を見る）
+-- - 控え: 控えへ移すのは Keshiki（林・竹束・水面・見えない壁）だけ。地形は Terrain なので控えへ移せない（place と chikei は
+--   前の地形を消して描き直す）。前の地形へ戻すには、その版の src/shared と道具（2026-12-08.1 は 09690b68）を流し直す
+--   （塗った印の版を見る）
 -- - ほかの区画とロビーの物・ほかの区画の地形（印の範囲）には触れない。返す文字と Attribute の値は ASCII だけ
 
 -- 流す人が変える値
@@ -52,7 +57,7 @@ local Region3 = if roblox then roblox.Region3 else Region3
 local Iga4Keshiki = {}
 
 Iga4Keshiki.PLACE_ID = 115094692564083
-Iga4Keshiki.VERSION = "2026-12-08.1"
+Iga4Keshiki.VERSION = "2026-12-08.2"
 Iga4Keshiki.STAGE = "Iga4"
 -- 区画の下のフォルダ（区画の道具 iga4_kukaku.luau が置き直しのときに引き継ぐ）と、その印
 Iga4Keshiki.FOLDER = "Keshiki"
@@ -191,6 +196,29 @@ function Iga4Keshiki.hakoListOf(env: Env, haniList: { any }): { any }
 		end
 	end
 	return list
+end
+
+-- 描く前に消す範囲の形（Chikei.kesu へ渡す）: 今の範囲と、前の版が描いた範囲（Iga4Chikei.MAE_NO_HANI）を包む箱
+function Iga4Keshiki.kesuDefOf(env: Env, def: any): any
+	local hani = def.hani
+	local mae = env.iga4Chikei.MAE_NO_HANI
+	if not mae then
+		return def
+	end
+	return {
+		mark = def.mark,
+		center = def.center,
+		hani = {
+			minX = math.min(hani.minX, mae.minX),
+			maxX = math.max(hani.maxX, mae.maxX),
+			minZ = math.min(hani.minZ, mae.minZ),
+			maxZ = math.max(hani.maxZ, mae.maxZ),
+			soko = math.min(hani.soko, mae.soko),
+		},
+		takasa = def.takasa,
+		zairyo = def.zairyo,
+		yuka = def.yuka,
+	}
 end
 
 -- 配置の構成（Haichi の Iga4）と地形の形（Iga4Chikei）の、区画・拠点・門の違い（ASCII）。無ければ空
@@ -517,15 +545,27 @@ function Iga4Keshiki.run(env: Env, mode: string, danSashizu: number?): string
 	local painted = terrain:GetAttribute(Iga4Chikei.MARK)
 	local def = Iga4Chikei.defOf(dan)
 	local jibun = Chikei.haniOf(def)
-	local tonari, aida = Chikei.tonariOf(jibun, Iga4Keshiki.hakoListOf(env, haniList))
+	local hakoList = Iga4Keshiki.hakoListOf(env, haniList)
+	local tonari, aida = Chikei.tonariOf(jibun, hakoList)
 	if tonari and aida < Iga4Keshiki.HANARE_MIN then
 		return stop(`terrain range is {math.floor(aida)} from {tonari} (need {Iga4Keshiki.HANARE_MIN} or more)`)
+	end
+	-- 消す範囲（今の範囲と前の版の範囲を包む箱）も、ほかの区画・ロビー・ほかの区画の地形から離れていること
+	local kesuDef = Iga4Keshiki.kesuDefOf(env, def)
+	local kesuHako = Chikei.haniOf(kesuDef)
+	local kesuTonari, kesuAida = Chikei.tonariOf(kesuHako, hakoList)
+	if kesuTonari and kesuAida < Iga4Keshiki.HANARE_MIN then
+		return stop(`clear range is {math.floor(kesuAida)} from {kesuTonari} (need {Iga4Keshiki.HANARE_MIN} or more)`)
 	end
 	table.insert(
 		lines,
 		`terrain range x {jibun.x0}..{jibun.x1} z {jibun.z0}..{jibun.z1} (local x {def.hani.minX}..{def.hani.maxX} z {def.hani.minZ}..{def.hani.maxZ}), nearest {if tonari
 			then `{tonari} {math.floor(aida)}`
 			else "none"} (need {Iga4Keshiki.HANARE_MIN}), current mark {tostring(painted)}, terrain cells now {cells}, dan {dan}`
+	)
+	table.insert(
+		lines,
+		`clear range x {kesuHako.x0}..{kesuHako.x1} z {kesuHako.z0}..{kesuHako.z1} (this range and the range of the previous version)`
 	)
 
 	if mode == "remove" then
@@ -535,7 +575,7 @@ function Iga4Keshiki.run(env: Env, mode: string, danSashizu: number?): string
 			table.insert(lines, `moved {Iga4Keshiki.FOLDER} to ServerStorage.{Iga4Keshiki.HOKAN}.{stamp}`)
 		end
 		if painted ~= nil then
-			Chikei.kesu(Iga4Keshiki.API, terrain, def, function() end)
+			Chikei.kesu(Iga4Keshiki.API, terrain, kesuDef, function() end)
 			Chikei.kesuShirushi(terrain, def)
 			terrain:SetAttribute(Iga4Keshiki.JOTAI, nil)
 			table.insert(lines, "cleared the terrain in this range and removed the mark")
@@ -594,17 +634,19 @@ function Iga4Keshiki.run(env: Env, mode: string, danSashizu: number?): string
 		lines,
 		`trees {#ki} ({table.concat(kinds, ", ")}; inside the kukaku {naka}), tree parts {buhin.mori}, takezaba parts {buhin.takezaba}, water parts {buhin.sawa}, invisible walls {buhin.kabe}, parts total {buhin.mori + buhin.takezaba + buhin.sawa + buhin.kabe}`
 	)
-	-- 見え方（地形のいちばん高く見える仰角。低い画質の描く距離 450 と、全部）
+	-- 見え方（地形のいちばん高く見える仰角。低い画質の描く距離 450 の内と、読み込みの距離 1000 の内）
 	local miru = {}
+	local miruKyori = Iga4Chikei.MIRU_KYORI
+	local function kaku(a: number?, d: number): string
+		return if a then `{string.format("%.1f", a)}deg@{math.floor(d)}` else "-"
+	end
 	for _, item in Iga4Chikei.MIRU do
 		local me = def.takasa(item.x, item.z) + Iga4Chikei.MIRU_TAKASA
-		local a1, d1 = Chikei.miage(def, item.x, me, item.z, item.yaw, 35, 450, 8)
-		local a2, d2 = Chikei.miage(def, item.x, me, item.z, item.yaw, 35, 3200, 8)
+		local a1, d1 = Chikei.miage(def, item.x, me, item.z, item.yaw, Iga4Chikei.MIRU_HABA, miruKyori.chikai, 8)
+		local a2, d2 = Chikei.miage(def, item.x, me, item.z, item.yaw, Iga4Chikei.MIRU_HABA, miruKyori.yomikomi, 8)
 		table.insert(
 			miru,
-			`{item.name} within450 {if a1 then `{string.format("%.1f", a1)}deg@{math.floor(d1)}` else "-"} all {if a2
-				then `{string.format("%.1f", a2)}deg@{math.floor(d2)}`
-				else "-"}`
+			`{item.name} within{miruKyori.chikai} {kaku(a1, d1)} within{miruKyori.yomikomi} {kaku(a2, d2)}`
 		)
 	end
 	table.insert(lines, `view (max terrain elevation, ignores trees and walls): {table.concat(miru, "; ")}`)
@@ -634,7 +676,7 @@ function Iga4Keshiki.run(env: Env, mode: string, danSashizu: number?): string
 	terrain:SetAttribute(Iga4Keshiki.JOTAI, "start")
 	env.hajimeru(function()
 		local ok, err = pcall(function()
-			Chikei.kesu(Iga4Keshiki.API, terrain, def, function(i: number, total: number)
+			Chikei.kesu(Iga4Keshiki.API, terrain, kesuDef, function(i: number, total: number)
 				terrain:SetAttribute(Iga4Keshiki.JOTAI, `clear {i}/{total}`)
 				env.yasumu()
 			end)

@@ -1,7 +1,8 @@
 --!strict
 -- 伊賀4 の地形と林の道具（iga4_keshiki.luau。#400）の検査。Terrain は書き込みを数える偽物で代える。check が何も変えないこと、
 -- place が林・竹束・沢の水面・見えない壁・地形と印を置き、前の物を控えへ移すこと、ほかの区画・ロビー・ほかの区画の地形から
--- 1024 以上離れること、自分の範囲だけを消すこと、段の倍率 0 でも置けること、remove で前の形へ戻ることを確かめる。
+-- 1024 以上離れること、自分の範囲（今の範囲と前の版の範囲を包む箱）だけを消すこと、段の倍率 0 でも置けること、remove で
+-- 前の形へ戻ることを確かめる。
 -- Studio の見た目と、坂の上の体の動きの確かめの代わりにはしない
 local Chikei = require("../../src/shared/Chikei")
 local Hayashi = require("../../src/shared/Hayashi")
@@ -151,6 +152,8 @@ end
 
 local def = Iga4Chikei.defOf()
 local kazu = Chikei.kazoeru(def)
+-- 消す塊の数（今の範囲と前の版の範囲を包む箱。前の版の 1394 塊）
+local kesuKazu = #Chikei.chunkListOf(Iga4Chikei.MAE_NO_HANI)
 local ki = Hayashi.moriOf(Iga4Chikei.moriDefOf())
 local takezabaKazu = 0
 for _, okimono in Iga4Chikei.OKIMONO do
@@ -202,14 +205,17 @@ test(
 		expect(
 			aru(
 				out,
-				"terrain range x -1088..1088 z -13164..-10540 (local x -1088..1088 z -1664..960), nearest Iga3KeshikiChikei 1068 (need 1024)"
+				"terrain range x -1088..1088 z -12588..-10540 (local x -1088..1088 z -1088..960), nearest Iga3KeshikiChikei 1068 (need 1024)"
 			)
 		).toBe(true)
 		expect(aru(out, "dan 1\n")).toBe(true)
 		expect(
+			aru(out, "clear range x -1088..1088 z -13164..-10540 (this range and the range of the previous version)")
+		).toBe(true)
+		expect(
 			aru(
 				out,
-				`terrain chunks 1394 (with terrain {kazu.kaku}), columns {kazu.retsu}, cells {kazu.cells}, top {kazu.ue}`
+				`terrain chunks 1088 (with terrain {kazu.kaku}), columns {kazu.retsu}, cells {kazu.cells}, top {kazu.ue}`
 			)
 		).toBe(true)
 		expect(aru(out, "walk surfaces: kyoten flat err 0.00, path slope max 0.29 (")).toBe(true)
@@ -217,6 +223,7 @@ test(
 		expect(aru(out, `trees {#ki} (`)).toBe(true)
 		expect(aru(out, `takezaba parts {takezabaKazu * 9}`)).toBe(true)
 		expect(aru(out, "view (max terrain elevation, ignores trees and walls): HonjinKita within450 ")).toBe(true)
+		expect(aru(out, "deg@") and aru(out, " within1000 ") and aru(out, "; HonjinNishi within450 ")).toBe(true)
 		expect(aru(out, "checked only (nothing changed)")).toBe(true)
 		expect(s.kukaku:FindFirstChild("Keshiki")).toBe(nil)
 		expect(s.terrain.kaita + s.terrain.kesita + s.terrain.iro).toBe(0)
@@ -332,18 +339,24 @@ test(
 		expect(kiParts >= sukunai and kiParts <= ooi).toBe(true)
 		expect(goukei <= 2600).toBe(true)
 		expect(aru(out, `parts total {goukei}`)).toBe(true)
-		-- 地形: 範囲の塊をすべて消し、すべての塊を描く。消した所は自分の範囲の内。ほかの区画の印は残る
+		-- 地形: 今の範囲と前の版の範囲を包む箱の塊をすべて消し（前の版の峰を北に残さない）、今の範囲の塊をすべて描く。
+		-- 消した所は、ほかの区画の地形から 1024 以上。ほかの区画の印は残る
 		local t = s.terrain
-		expect(t.kesita).toBe(kazu.chunks)
+		expect(kesuKazu > kazu.chunks).toBe(true)
+		expect(t.kesita).toBe(kesuKazu)
 		expect(t.kaita).toBe(kazu.kaku)
 		expect(t.iro).toBe(7)
-		expect(t.kesuHako).toEqual({ x0 = -1088, x1 = 1088, z0 = -13164, z1 = -10540 })
+		local kesuHako = { name = "kesu", x0 = -1088, x1 = 1088, z0 = -13164, z1 = -10540 }
+		expect(t.kesuHako).toEqual({ x0 = kesuHako.x0, x1 = kesuHako.x1, z0 = kesuHako.z0, z1 = kesuHako.z1 })
+		for _, hako in Chikei.haniListOf(MAE_NO_SHIRUSHI) do
+			expect(Chikei.aida(kesuHako, hako) >= 1024).toBe(true)
+		end
 		expect(t.attrs).toEqual({
 			Iga1KeshikiChikei = "2026-11-07.1",
 			Iga3KeshikiChikei = "2026-12-06.1",
 			Iga3KeshikiChikeiHani = "-960,960,-9472,-6592",
 			Iga4KeshikiChikei = Iga4Chikei.VERSION,
-			Iga4KeshikiChikeiHani = "-1088,1088,-13164,-10540",
+			Iga4KeshikiChikeiHani = "-1088,1088,-12588,-10540",
 			Iga4KeshikiJotai = "done",
 			Iga4KeshikiRetsu = kazu.retsu,
 			Iga4KeshikiCells = kazu.cells,
@@ -362,7 +375,7 @@ test(
 	"ほかの区画・ロビー・ほかの区画の地形から 1024 より近いか、範囲の分からない印・印の無い地形があれば止める。伊賀3 の地形とは 1068",
 	function()
 		local iga4 = Chikei.haniOf(def)
-		expect(iga4).toEqual({ name = "Iga4KeshikiChikei", x0 = -1088, x1 = 1088, z0 = -13164, z1 = -10540 })
+		expect(iga4).toEqual({ name = "Iga4KeshikiChikei", x0 = -1088, x1 = 1088, z0 = -12588, z1 = -10540 })
 		local list = Chikei.haniListOf(MAE_NO_SHIRUSHI)
 		for _, hako in list do
 			expect(Chikei.aida(iga4, hako) >= 1024).toBe(true)
@@ -446,10 +459,13 @@ test(
 		local keshiki = s.kukaku:FindFirstChild("Keshiki")
 		expect(keshiki:GetAttribute("Dan")).toBe(0)
 		expect(s.terrain.kaita).toBe(kaita)
-		-- 倍率 0 の竹束は、どれも平野の高さの近く（坂の上の行も）
+		-- 倍率 0 の竹束は、どれも平野の高さの近く（坂の上の行も。道の脇の山肌の裾に掛かる行は、その地面の上）
+		local hira = Iga4Chikei.takasaOf(0)
 		for _, model in keshiki:FindFirstChild(Iga4Keshiki.TAKEZABA):GetChildren() do
+			local jimen = hira(model:GetAttribute("X"), model:GetAttribute("Z"))
+			expect(jimen < Iga4Chikei.HEIYA + 8).toBe(true)
 			for _, d in model:GetChildren() do
-				expect(d.CFrame.Position.Y < Iga4Chikei.HEIYA + 9).toBe(true)
+				expect(d.CFrame.Position.Y < jimen + 9).toBe(true)
 			end
 		end
 		-- remove
@@ -462,7 +478,7 @@ test(
 		local hokan = s.serverStorage:FindFirstChild(Iga4Keshiki.HOKAN)
 		expect(keshiki.Parent).toBe(hokan:FindFirstChild("20261208-130000"))
 		expect(s.kukaku:FindFirstChild("Keshiki")).toBe(nil)
-		expect(s.terrain.kesita - kesita).toBe(kazu.chunks)
+		expect(s.terrain.kesita - kesita).toBe(kesuKazu)
 		expect(s.terrain.attrs.Iga4KeshikiChikei).toBe(nil)
 		expect(s.terrain.attrs.Iga4KeshikiChikeiHani).toBe(nil)
 		expect(s.terrain.attrs.Iga4KeshikiJotai).toBe(nil)

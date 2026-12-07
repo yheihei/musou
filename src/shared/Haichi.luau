@@ -1592,8 +1592,14 @@ definitions.Iga4 = {
 			{ kyotenA = "SakuHigashi", kyotenB = "SakuNaka", keiyuten = {} },
 			{ kyotenA = "OneToride", kyotenB = "SakuNishi", keiyuten = {} },
 			{ kyotenA = "KohakuJin", kyotenB = "SakuHigashi", keiyuten = {} },
-			-- 本山。本山の木戸と本陣の木戸をまっすぐ南北にくぐる
-			{ kyotenA = "SakuNaka", kyotenB = "Yagura", keiyuten = {} },
+			-- 本山。本山の木戸と本陣の木戸をまっすぐ南北にくぐる。中の柵から本山の木戸へは折れ坂（#400。西へ振って登り、
+			-- 木戸の壁の下を東へ登り、口の前 (0, -197) で北へ折れる。まっすぐだと坂が 59 しか取れず、木戸を高くできない。
+			-- 高さは Iga4Chikei.TSUNAGARI）
+			{
+				kyotenA = "SakuNaka",
+				kyotenB = "Yagura",
+				keiyuten = { { x = -104, z = -152 }, { x = -104, z = -197 }, { x = 0, z = -197 } },
+			},
 			{ kyotenA = "Yagura", kyotenB = "Norito", keiyuten = {} },
 			{ kyotenA = "Yagura", kyotenB = "SaikaHonjin", keiyuten = {} },
 			{ kyotenA = "SaikaHonjin", kyotenB = "Emakigura", keiyuten = {} },
