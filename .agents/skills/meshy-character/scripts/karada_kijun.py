@@ -20,6 +20,7 @@
 芯は、頭の正面の塗りから半径 0.45 の円が入らない出っ張り（耳・リボン・細い髪・小さい団子）を落としたもの。
 幅 0.9 を超える団子と、背中へ広く下ろした髪は落ちない。
 基準の値は同じ場所の karada_kijun.json にだけ置く（カルマも女性の標準も）。人物ごとの差は同じファイルの sabun に理由と書く。
+合否に入れず参考として出すだけの項目は sanko に名前を書く（外れの % を付けない）。
 """
 from __future__ import annotations
 
@@ -262,6 +263,13 @@ def hazure(kijun, name, value, label=None):
     return value / h[0] - 1
 
 
+def hani_moji(kijun, name, h):
+    """標準の行の 1 項目。合否に入れない項目（sanko）は中心だけを参考として出す。"""
+    if name in kijun.get("sanko", ()):
+        return f"{h[0]:.2f}（参考）"
+    return f"{h[0]:.2f}（{h[1]:.2f}〜{h[2]:.2f}）"
+
+
 def split_spec(text):
     """[札=]FBX@ImportScale を（札・パス・縮尺）へ。"""
     label, _, rest = text.rpartition("=")
@@ -274,14 +282,15 @@ def split_spec(text):
 def kijun_gyo(key):
     """Skill 5 節の表の行。"""
     kijun = HYO[key]
-    parts = [f"{name} {item['chushin']:.2f}（±{item['haba'] * 100:.0f}%）" for name, item in kijun["komoku"].items()]
+    sanko = kijun.get("sanko", ())
+    parts = [f"{name} {item['chushin']:.2f}（" + ("参考" if name in sanko else f"±{item['haba'] * 100:.0f}%") + "）" for name, item in kijun["komoku"].items()]
     return f"| {kijun['na']}（{kijun['tani']}） | {'、'.join(parts)} | {kijun['moto']} |"
 
 
 def jissun_line(kijun, label, m, md):
     cells = []
     for name in JISSUN:
-        d = hazure(kijun, name, m[name], label)
+        d = 0.0 if name in kijun.get("sanko", ()) else hazure(kijun, name, m[name], label)
         cells.append(f"{m[name]:.2f}" + (f"（{d * 100:+.0f}%）" if d else ""))
     riyu = "; ".join(f"{sa['komoku']} {sa['sa']:+.2f} {sa['riyu']}" for sa in kijun.get("sabun", []) if sa["hito"] == label)
     if md:
@@ -296,9 +305,9 @@ def jissun(key, specs, md):
     if md:
         print("| キャラ | " + " | ".join(JISSUN) + " | 頭高比 | 芯の頭高比 | ImportScale |")
         print("|---|" + "---|" * (len(JISSUN) + 3))
-        print(f"| {kijun['na']} | " + " | ".join(f"{h[0]:.2f}（{h[1]:.2f}〜{h[2]:.2f}）" if h else "" for h in naka.values()) + " | | | |")
+        print(f"| {kijun['na']} | " + " | ".join(hani_moji(kijun, n, h) if h else "" for n, h in naka.items()) + " | | | |")
     else:
-        print(f"{kijun['na']}（{kijun['tani']}）: " + "  ".join(f"{n} {h[0]:.2f}（{h[1]:.2f}〜{h[2]:.2f}）" for n, h in naka.items() if h))
+        print(f"{kijun['na']}（{kijun['tani']}）: " + "  ".join(f"{n} {hani_moji(kijun, n, h)}" for n, h in naka.items() if h))
     for text in specs:
         label, path, scale = split_spec(text)
         jissun_line(kijun, label, measure_jissun(read(path), scale), md)
