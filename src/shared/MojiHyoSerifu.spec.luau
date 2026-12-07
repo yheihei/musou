@@ -243,18 +243,12 @@ test(
 		for _, entry in Jonin.entriesOf(haichi, stage) do
 			kazu += 1
 			local jonin = Jonin.new(entry, { x = 0, z = 0 })
-			local fugo = Serifu.speakerFugoOf(entry.id, Characters.senjoFugoOf(jonin.id, jonin.gun, jonin.shuryo))
+			local fugo = Serifu.speakerFugoOf(entry.id, Characters.washaFugoOf(jonin.id, jonin.gun, jonin.shuryo))
 			-- 日本語は、今まで送っていた名前（上忍のデータの名前）と同じ
 			expect(Moji.toku(fugo, "ja")).toBe(Serifu.speakerNameOf(entry.id, jonin.displayName))
 		end
 		expect(kazu > 0).toBe(true)
-		local hayate = Serifu.speakerFugoOf("Hayate", Characters.senjoFugoOf("Hayate", "Mikatagun", true))
-		expect(Moji.toku(hayate, "ja")).toBe("味方首領 ハヤテ")
-		expect(Moji.toku(hayate, "en")).toBe("Allied Commander Hayate")
-		local atoza = Serifu.speakerFugoOf("Atoza", Characters.senjoFugoOf("Atoza", "Tekigun", true))
-		expect(Moji.toku(atoza, "ja")).toBe("敵首領 アトザ")
-		expect(Moji.toku(atoza, "en")).toBe("Enemy Commander Atoza")
-		local aun = Serifu.speakerFugoOf("Aun", Characters.senjoFugoOf("Aun", "Tekigun", false))
+		local aun = Serifu.speakerFugoOf("Aun", Characters.washaFugoOf("Aun", "Tekigun", false))
 		expect(Moji.toku(aun, "ja")).toBe("アウン")
 		expect(Moji.toku(aun, "en")).toBe("Aum")
 		-- 戦場にいない話者（プレイヤーが使うキャラクター）はキャラクターの名前、定義に無い ID は ID のまま
@@ -265,6 +259,53 @@ test(
 		local deta = warnWoAtsumeru(function()
 			expect(Moji.toku(Serifu.speakerFugoOf("Nobody", nil), "ja")).toBe("Nobody")
 			expect(Moji.toku(Serifu.speakerFugoOf("Nobody", nil), "en")).toBe("Nobody")
+		end)
+		expect(#deta).toBe(1)
+	end
+)
+
+test(
+	"首領の話者の欄は、日本語で今までどおり表記と名前、英語で名前だけ（#393 の PM判断 2026-12-08）",
+	function()
+		local hayate = Serifu.speakerFugoOf("Hayate", Characters.washaFugoOf("Hayate", "Mikatagun", true))
+		expect(Moji.toku(hayate, "ja")).toBe("味方首領 ハヤテ")
+		expect(Moji.toku(hayate, "en")).toBe("Hayate")
+		local atoza = Serifu.speakerFugoOf("Atoza", Characters.washaFugoOf("Atoza", "Tekigun", true))
+		expect(Moji.toku(atoza, "ja")).toBe("敵首領 アトザ")
+		expect(Moji.toku(atoza, "en")).toBe("Atoza")
+		-- どの人物を首領に置いても、日本語は戦場の名前（名札・ミニマップの詳細）と同じ文で、英語は会話窓と同じ
+		-- キャラクターの名前だけ。表の行の日本語が、戦場の名前の組み立て（Senjo.Name と Senjo.Hyoki.*）とずれていないことも見る
+		local kazu = 0
+		for id, character in Characters.definitions do
+			if not character.shiken then
+				kazu += 1
+				for _, gun in { "Mikatagun", "Tekigun" } :: { "Mikatagun" | "Tekigun" } do
+					local fugo = Characters.washaFugoOf(id, gun, true)
+					expect(Moji.toku(fugo, "ja")).toBe(Characters.senjoNameOf(id, gun, true))
+					expect(Moji.toku(fugo, "en")).toBe(Moji.toku(Characters.nameFugoOf(id), "en"))
+				end
+			end
+		end
+		expect(kazu > 0).toBe(true)
+		-- 上忍は戦場の名前と同じ符号（言語で形を変えない）
+		expect(Characters.washaFugoOf("Karma", "Tekigun", false)).toBe(
+			Characters.senjoFugoOf("Karma", "Tekigun", false)
+		)
+		expect(Characters.washaFugoOf("ShikenJonin3", "Mikatagun", false)).toBe(
+			Characters.senjoFugoOf("ShikenJonin3", "Mikatagun", false)
+		)
+		-- 名前の無い試験用の首領は、表記がそのまま名前なので、英語でも空にしない（戦場の名前と同じ）
+		local shiken = Serifu.speakerFugoOf("ShikenShuryo", Characters.washaFugoOf("ShikenShuryo", "Tekigun", true))
+		expect(Moji.toku(shiken, "ja")).toBe("敵首領")
+		expect(Moji.toku(shiken, "en")).toBe("Enemy Commander")
+		-- 名札・ミニマップの詳細・知らせに出す戦場の名前は、英語でも表記を付けたまま（話者の欄だけを変えた）
+		expect(Moji.toku(Characters.senjoFugoOf("Hayate", "Mikatagun", true), "en")).toBe("Allied Commander Hayate")
+		expect(Moji.toku(Characters.senjoFugoOf("Atoza", "Tekigun", true), "en")).toBe("Enemy Commander Atoza")
+		-- 定義に無い ID の首領も、日本語は表記と ID、英語は ID だけ
+		local deta = warnWoAtsumeru(function()
+			local inai = Characters.washaFugoOf("Nobody", "Tekigun", true)
+			expect(Moji.toku(inai, "ja")).toBe("敵首領 Nobody")
+			expect(Moji.toku(inai, "en")).toBe("Nobody")
 		end)
 		expect(#deta).toBe(1)
 	end

@@ -10,7 +10,8 @@
 -- - 話者（キャラクター ID）と表情は台詞とは別に送る。同じ文を別の表情で出せる
 -- - 話者の名前（speakerNameOf）は、話者が今の戦場の上忍か首領なら、上忍のデータの名前（名札・ミニマップの詳細と同じ
 --   「敵首領」「味方首領 ハヤテ」。#119 の PM判断 10/21 21:18）、それ以外はキャラクターの表示名。サーバーが決めて、
---   名前の符号（speakerFugoOf。Moji.fugo）で送り、クライアントが今の言語の名前に組む（#393）
+--   名前の符号（speakerFugoOf。Moji.fugo）で送り、クライアントが今の言語の名前に組む（#393）。英語の画面では、首領の
+--   話者の欄は名前だけ（「Hayate」。Characters.washaFugoOf。#393 の PM判断 2026-12-08）
 -- - 画面に出す文は hyojiOf が今の言語の表（MojiHyoSerifu。キーは keyOf の `Serifu.` + 台詞 ID）から引く（#393）。表に行の
 --   無い台詞（英訳がまだ無い行）は、どの言語でもこの表の日本語のまま出る。言語で分けるのは出す文だけで、台詞の時間
 --   （lineTime・battleTime）・順番待ち・照合は、どの言語でもこの表の日本語の文（textOf）で決める（サーバーと全員の
@@ -476,7 +477,7 @@ function Serifu.speakerNameOf(characterId: string, senjoName: string?): string
 end
 
 -- 同じ名前の符号（サーバーが Remotes.PlaySerifu の話者の名前の欄で送り、クライアントが Moji.toku で今の言語の名前にする）。
--- senjoFugo は、話者が今の戦場の上忍か首領のときの戦場の名前の符号（Characters.senjoFugoOf）。日本語で解くと
+-- senjoFugo は、話者が今の戦場の上忍か首領のときの話者の欄の名前の符号（Characters.washaFugoOf）。日本語で解くと
 -- speakerNameOf と同じ名前になる
 function Serifu.speakerFugoOf(characterId: string, senjoFugo: string?): string
 	if senjoFugo and senjoFugo ~= "" then

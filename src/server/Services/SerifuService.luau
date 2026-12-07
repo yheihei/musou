@@ -51,12 +51,13 @@ local PLAYER_GUN: Gun.Gun = "Mikatagun"
 -- 話者の軍（クライアントが足元の帯の話者の名前の色に使う。#182 の PM判断 2026-11-28）。戦場の上忍と首領はその軍、
 -- 付いてくる人物（上忍と首領でない将）も同じ入口から味方軍（#216 の PM判断 2026-12-01。JoninService.gunOf）、
 -- プレイヤーが使っているキャラクターは味方軍、ほか（戦場にいない NPC）は分からないので nil。順は Jonin.gunJunOf
--- 話者の名前の符号（Remotes.PlaySerifu の 4 つ目）。今の戦場の上忍か首領は戦場の名前、ほかはキャラクターの名前
+-- 話者の名前の符号（Remotes.PlaySerifu の 4 つ目）。今の戦場の上忍か首領は話者の欄の名前（Characters.washaFugoOf。
+-- 日本語は戦場の名前、英語の首領は名前だけ。#393）、ほかはキャラクターの名前
 local function nameFugoOf(characterId: string): string
 	local jonin = JoninService.get(characterId)
 	return Serifu.speakerFugoOf(
 		characterId,
-		if jonin then Characters.senjoFugoOf(jonin.id, jonin.gun, jonin.shuryo) else nil
+		if jonin then Characters.washaFugoOf(jonin.id, jonin.gun, jonin.shuryo) else nil
 	)
 end
 

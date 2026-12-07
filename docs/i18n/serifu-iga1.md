@@ -18,7 +18,7 @@
 | 表 | `src/shared/MojiHyoSerifu.luau` | `MojiHyo.luau` がまとめる領域の 1 つ。行は「キー・日本語・英語」 |
 | キー | `Serifu.keyOf(id)` | `Serifu.` + 台詞 ID。`Serifu.luau` の表の ID はそのまま（`Serifu.Iga1B25`）。イベントシーンの台本の行は「シーン ID.台本の ID」（`Serifu.Iga1Start.S01`） |
 | 出す文 | `Serifu.hyojiOf(id, text)`・`EventScenes.hyojiOf(sceneId, step)` | 今の言語で表を引く。表に行が無ければ台本の日本語のまま |
-| 話者の名前 | `Serifu.speakerFugoOf`・`Characters.nameOf` | 戦闘中の台詞の枠は、サーバーが名前の符号を送り、クライアントが今の言語で組む。会話窓はキャラクターの名前 |
+| 話者の名前 | `Serifu.speakerFugoOf`・`Characters.washaFugoOf`・`Characters.nameOf` | 戦闘中の台詞の枠は、サーバーが名前の符号を送り、クライアントが今の言語で組む。首領は話者の欄の行（`Senjo.Washa.<軍>.Shuryo`）で、英語は名前だけ。会話窓はキャラクターの名前 |
 | 目標の文の符号 | `Serifu.fugoOf(id)` | 目標の文の Attribute を符号へ替える時の口。まだ使っていない（下の「残したこと」） |
 
 - 日本語と英語で口は同じ。言語で分ける所は `Moji` だけで、ステージ ID でも言語でも分岐を足していない
@@ -48,8 +48,8 @@
 | 拠点 | base | glossary.md |
 | 一時退避 | withdraw・pull back・fall back | glossary.md の Withdraw を軸に、口調で言い分けた |
 | 門前 | Front Gate | names.md の `Kyoten.Iga1.Monzen.Name` |
-| 絵巻 | scroll（小文字） | 訳語は仮。特技ツリーの巻物の Scroll と同じ語になる（下の「決めてほしいこと」） |
-| 瞳術 | eye jutsu | 訳語は仮 |
+| 絵巻 | scroll（小文字） | 決定（PM 2026-12-08。glossary.md）。特技ツリーの巻物の Scroll と同じ語になる |
+| 瞳術 | eye jutsu | 決定（PM 2026-12-08。glossary.md） |
 | ナルカミ | Narukami | ハヤテの鷹の名前 |
 | 忍・里・峠 | ninja・village・pass | 開発の訳 |
 
@@ -76,7 +76,7 @@
 |---|---|---|---|---|
 | `Serifu.Iga1B25` | アウン | 来やがったな、伊賀の忍！ 絵巻はどこだ！ | So you showed up, Iga ninja! Where's the scroll?! | 忍は ninja |
 | `Serifu.Iga1B26` | カルマ | …盗人の目ではない...か。だが、アウン様の命は解かれていない | ...Not a thief's eyes... I see. Yet Lord Aum's order still stands. | 命は order |
-| `Serifu.Iga1B27` | ハヤテ | 赤い瞳を見るな！ 瞳術だ！ | Don't meet those red eyes! It's eye jutsu! | 瞳術は eye jutsu（訳語は仮）。話者の欄が長いので短く |
+| `Serifu.Iga1B27` | ハヤテ | 赤い瞳を見るな！ 瞳術だ！ | Don't meet those red eyes! It's eye jutsu! | 瞳術は eye jutsu（決定 PM 2026-12-08）。話者の欄が長いので短く |
 | `Serifu.Iga1B28` | ハヤテ | アウンを退けたか。あの深手なら、もう戻れまい | Aum is driven off. That wound will keep him out. | 「もう戻れまい」は keep him out |
 | `Serifu.Iga1B31` | アトザ | 噂ひとつで兵を動かしおって…。無事でいろよ、アウン | Moving troops over a single rumor... Stay safe, Aum. | 兵は troops |
 | `Serifu.Iga1B32` | アトザ | 引け、アウン！ 絵巻より、お前と兵の命だ！ | Fall back, Aum! Your lives outweigh the scroll! | 「お前と兵の命」を Your lives にまとめた（話者の欄が長いので短く） |
@@ -161,12 +161,17 @@ Issue の本文にある `TaihiAtoza*` は伊賀3 の行（伊賀1 のアトザ�
 
 ## 話者の名前
 
-名前の表は `src/shared/MojiHyoNames.luau`（#392。対訳は names.md）で、ここでは足していない。
+名前の表は `src/shared/MojiHyoNames.luau`（#392。対訳は names.md）。
+首領の話者の欄の 2 行（`Senjo.Washa.Mikatagun.Shuryo`「味方首領 {name}」/「{name}」・`Senjo.Washa.Tekigun.Shuryo`「敵首領 {name}」/「{name}」）だけ、#393 で足した（names.md の表と README の件数には入れていない）。
+英語の首領は名前だけにする（#393 の PM判断 2026-12-08 07:15。軍は名前の色で分かる）。日本語は今までどおり表記を付ける。
+名札・ミニマップの詳細・知らせの首領の名前（`Senjo.Name`）は、英語でも Allied Commander Hayate のまま。
+対訳表の備考の「話者の欄が長いので短く」は、表記を出していた時の訳の理由で、訳は変えていない。
 
 | 出る場所 | 日本語 | 英語 |
 |---|---|---|
 | 戦闘中の台詞の枠（アウン・カルマ） | アウン・カルマ | Aum・Karma |
-| 戦闘中の台詞の枠（首領） | 味方首領 ハヤテ・敵首領 アトザ | Allied Commander Hayate・Enemy Commander Atoza |
+| 戦闘中の台詞の枠（首領） | 味方首領 ハヤテ・敵首領 アトザ | Hayate・Atoza |
+| 戦闘中の台詞の枠（名前の無い試験用の首領） | 敵首領 | Enemy Commander（表記が名前なので残す） |
 | 戦闘中の台詞の枠（名の無い上忍） | 上忍3・上忍4・上忍6 | Jonin 3・Jonin 4・Jonin 6 |
 | 戦闘中の台詞の枠（討ち取りのプレイヤーのキャラクター） | 刃・酉花・石舟斎・金鬼 | Jin・Torika・Sekishusai・Kana-Oni |
 | 会話窓と勝利の会話 | ハヤテ・アトザ・アウン | Hayate・Atoza・Aum |
@@ -174,6 +179,9 @@ Issue の本文にある `TaihiAtoza*` は伊賀3 の行（伊賀1 のアトザ�
 ## 行数と秒の見積もり
 
 実画面では測っていない。README の「はみ出しの推定と対処案」の決まり（英字は文字の大きさの 0.6 倍、空白と細い字は 0.3 倍、大文字は 0.7 倍、太字は 1.075 倍、日本語は 1 倍）で、足元の帯（`KaiwaObi.luau`）の本文の幅を数えた。
+
+首領の行の値は、話者の欄が Allied Commander Hayate・Enemy Commander Atoza だった時の見積もりで、名前だけにした後は数え直していない。
+Hayate・Atoza は Aum より 2〜3 字長いだけなので、本文に使える幅は Aum の列に近い。
 
 | 画面 | 帯の幅 | 本文の文字 | 名前の文字 | 本文に使える幅（Aum / Allied Commander Hayate） |
 |---|---|---|---|---|
@@ -241,7 +249,7 @@ Issue の本文にある `TaihiAtoza*` は伊賀3 の行（伊賀1 のアトザ�
 
 ### 危ない行
 
-- **首領が話す行のスマホ**: 話者の欄が「Allied Commander Hayate」「Enemy Commander Atoza」で、帯の本文の幅が 93〜98 ピクセル（幅 667 では 27〜32）しか残らない。ハヤテの 6 行（S05・S11・B27・B28・B35・B41）、アトザの 4 行（B31〜B34）、決着の締めの 2 行が、スマホ 844 で 2〜4 つ、667 で 4〜5 つの部分に分かれる（日本語は 844 で 1〜2 つ）。訳を短くしても足りない。名前の表と帯の置き方は #392 と HUD の範囲なので、変えていない（下の「決めてほしいこと」）
+- **首領が話す行のスマホ（話者の欄を名前だけにする前の見積もり。#393 の PM判断 2026-12-08 07:15 で英語は Hayate・Atoza にした。実画面は未確認）**: 話者の欄が「Allied Commander Hayate」「Enemy Commander Atoza」で、帯の本文の幅が 93〜98 ピクセル（幅 667 では 27〜32）しか残らない。ハヤテの 6 行（S05・S11・B27・B28・B35・B41）、アトザの 4 行（B31〜B34）、決着の締めの 2 行が、スマホ 844 で 2〜4 つ、667 で 4〜5 つの部分に分かれる（日本語は 844 で 1〜2 つ）。訳を短くしても足りない。名前の表と帯の置き方は #392 と HUD の範囲なので、変えていない（下の「決めてほしいこと」）
 - **分かれた行の後ろの遅れ**: サーバーは台本の日本語の秒の間隔で次の行を送る。英語が分かれる画面では、部分ごとの秒が延びる（1 つ 1.6 秒 + 1 字 0.08 秒）ので、開始の 6 行のうちハヤテの S05・S11 がスマホ 844 で 3〜4 つに分かれて合わせて約 6 秒延び、続く目標の指示がその分遅れる見込み（順番は変わらず、物語の行は落ちない）
 - **決着の締めのスマホ**: 勝敗の表示まで約 3.2 秒で、英語が 2〜3 つに分かれると読み切る前に勝敗の表示が出る見込み（PC は 2 行に収まる）
 - **PC 1920×1080**: 帯の幅が 880 で止まり文字が 30 になるので、首領の行は英語で 3〜4 行（2 つに分かれる）。日本語も S02・S11・B35 は 3 行で分かれる
@@ -258,6 +266,8 @@ Issue の本文にある `TaihiAtoza*` は伊賀3 の行（伊賀1 のアトザ�
 
 ## 決めてほしいこと
 
-- 戦闘中の台詞の枠の首領の名前。英語で長く、スマホの帯で本文が 1〜2 語ずつに折れる。案は、枠では表記を外して名前だけにする（軍は名前の色で分かる）、帯の名前を本文の上の行へ回す、表記を短くする、のどれか
-- 絵巻の訳語。今は小文字の scroll で、特技ツリーの巻物（Scroll）と同じ語
-- 瞳術の訳語（今は eye jutsu）
+今は無い。下の 3 つは #393 の PM判断（2026-12-08 07:15）で決まった。
+
+- 戦闘中の台詞の枠の首領の名前は、英語は表記を外して名前だけ（Hayate）。日本語は今のまま
+- 絵巻の訳語は scroll
+- 瞳術の訳語は eye jutsu

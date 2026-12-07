@@ -910,6 +910,18 @@ function Characters.senjoFugoOf(id: string, gun: Gun.Gun, shuryo: boolean): stri
 	return if shuryo then Moji.fugo("Senjo.Name", { hyoki = hyoki, name = name }) else name
 end
 
+-- 台詞の話者の欄（戦闘中の台詞の枠）に出す名前の符号（#393 の PM判断 2026-12-08）。名前のある首領は話者の行
+-- （Senjo.Washa.<軍>.Shuryo。日本語は戦場の名前と同じ「味方首領 ハヤテ」、英語は名前だけの「Hayate」。言語の違いは
+-- 表の行にあり、ここでは分けない）、ほか（上忍と、名前の無い試験用の首領）は戦場の名前と同じ符号。
+-- 名札・ミニマップの詳細・知らせは senjoFugoOf のまま
+function Characters.washaFugoOf(id: string, gun: Gun.Gun, shuryo: boolean): string
+	local character = definitions[id]
+	if not shuryo or (character ~= nil and character.shiken) then
+		return Characters.senjoFugoOf(id, gun, shuryo)
+	end
+	return Moji.fugo(`Senjo.Washa.{gun}.Shuryo`, { name = Characters.nameFugoOf(id) })
+end
+
 -- 同じ人物かを見分ける ID（#195）。別の出会いとして ID を分けた仮の役は最初の出会いの ID（honnin）、ほかは自分の ID。定義に無い ID はそのまま
 function Characters.honninOf(id: string): string
 	local character = definitions[id]
