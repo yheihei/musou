@@ -433,6 +433,38 @@ test(
 	end
 )
 
+test(
+	"置き直しは、前の区画の Keshiki（地形と林の道具が置いた物）を新しい区画へ移す。置き換えで失敗したら前の区画へ戻す",
+	function()
+		expect(Iga4Kukaku.HIKITSUGU).toEqual({ "Keshiki" })
+		local s = sekai()
+		Iga4Kukaku.run(s.env, "place", false)
+		local first = s.stages:FindFirstChild("Iga4") :: any
+		local keshiki = Instance.new("Folder")
+		keshiki.Name = "Keshiki"
+		keshiki.Parent = first
+		s.env.hook = function(name: string)
+			if name == "afterParent" then
+				error("fail on purpose", 0)
+			end
+		end
+		expect(string.find(Iga4Kukaku.run(s.env, "place", false), "failed while replacing, restored", 1, true) ~= nil).toBe(
+			true
+		)
+		expect(s.stages:FindFirstChild("Iga4")).toBe(first)
+		expect(keshiki.Parent).toBe(first)
+		s.env.hook = nil
+		local again = Iga4Kukaku.run(s.env, "place", false)
+		expect(string.find(again, "Keshiki of the previous kukaku carried over to the new one", 1, true) ~= nil).toBe(
+			true
+		)
+		local second = s.stages:FindFirstChild("Iga4")
+		expect(second ~= first).toBe(true)
+		expect(keshiki.Parent).toBe(second)
+		expect(first:FindFirstChild("Keshiki")).toBe(nil)
+	end
+)
+
 test("置き換えの途中で失敗したら、前の区画を元の場所へ戻す", function()
 	local s = sekai()
 	Iga4Kukaku.run(s.env, "place", false)

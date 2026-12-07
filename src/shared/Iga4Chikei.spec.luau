@@ -118,13 +118,13 @@ test(
 )
 
 test(
-	"描く範囲は 1512 塊で、ほかの区画・ロビー・伊賀1 と伊賀3 の地形から 1024 以上離れる。消す高さより低い",
+	"描く範囲は 1394 塊で、ほかの区画・ロビー・伊賀1 と伊賀3 の地形から 1024 以上離れる。消す高さより低い",
 	function()
 		local hani = Iga4Chikei.HANI
 		for _, v in { hani.minX, hani.maxX, hani.minZ, hani.maxZ } do
 			expect(v % Chikei.CHUNK).toBe(0)
 		end
-		expect(#Chikei.chunkListOf(hani)).toBe(1512)
+		expect(#Chikei.chunkListOf(hani)).toBe(1394)
 		local jibun = Chikei.haniOf(def)
 		for id, teigi in Haichi.definitions do
 			local m = teigi.shikenMejirushi

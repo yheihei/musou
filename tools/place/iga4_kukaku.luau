@@ -10,7 +10,9 @@
 -- 置かない物（今までどおりコードが作る）
 -- - 拠点・つながり・出撃地点の目印（HaichiService が配置の構成 shikenMejirushi から作る）と、門の壁と扉（MonService）。
 --   位置がまだ仮の値なので、構成に持ったままにする
--- - 山・平野の地形（#400）と景色（#401）。地形は、この区画の拠点・門の座標（下の ZU。docs/map/iga-4.md）に合わせて作る
+-- - 山・平野の地形と林・竹束・沢の水面・見えない壁（#400）。地形と林の道具 tools/place/iga4_keshiki.luau が、Terrain と
+--   区画の下の Keshiki に置く（この道具は、置き直しのとき Keshiki を新しい区画へ引き継ぐ）。地形は、この区画の拠点・門の
+--   座標（下の ZU。docs/map/iga-4.md）に合わせて作ってある。景色（ライティング・空・霧）は #401
 --
 -- プレースに区画があると、サーバーは灰箱の区画を作らない（プレースの物を使う）。外せば（MODE remove）、サーバーが作る形へ
 -- 戻る。ほかの区画とロビーの物には触れない（Workspace.Stages.Iga4 と ServerStorage.Iga4KukakuHokan だけを変える）
@@ -58,8 +60,11 @@ Iga4Kukaku.KARI_MARK = "KariKukaku"
 -- ほかの区画（範囲の目印）・ロビーとの間の下限（スタッド。ADR 0006「区画どうしとロビーは StreamingTargetRadius 以上離す」。
 -- 既定の 1024）
 Iga4Kukaku.HANARE_MIN = 1024
--- この区画の地形の塗った印（Terrain の Attribute。まだ描いていない）。ほかの区画・ロビーとの離れを測るときに数えない
+-- この区画の地形の塗った印（Terrain の Attribute。地形と林の道具 iga4_keshiki.luau が書く）。ほかの区画・ロビーとの離れを
+-- 測るときに数えない
 Iga4Kukaku.CHIKEI_MARK = "Iga4KeshikiChikei"
+-- 置き直しのとき、前の区画から新しい区画へ引き継ぐ子（地形と林の道具が置いた林・竹束・沢の水面・見えない壁）
+Iga4Kukaku.HIKITSUGU = { "Keshiki" }
 
 -- 地図（docs/map/iga-4.md の「縮尺と区画」「拠点（20）」「門（7）」の表）の写し。区画の中心はワールド、拠点・門は区画の
 -- 中心からのスタッド（x は東、z は南が +）。配置の構成（Haichi.luau の Iga4 の shikenMejirushi）と違えば、置かずに止める。
@@ -508,7 +513,18 @@ function Iga4Kukaku.run(env: Env, mode: string, tameshi: boolean): string
 	local hokan: any = nil
 	local hokanCreated = false
 	local backup: any = nil
+	local hikitsuida: { any } = {}
 	local ok, err = pcall(function()
+		-- 前の区画の Keshiki（地形と林の道具が置いた物）は、新しい区画へ移す
+		if old then
+			for _, name in Iga4Kukaku.HIKITSUGU do
+				local child = old:FindFirstChild(name)
+				if child and not kukaku:FindFirstChild(name) then
+					child.Parent = kukaku
+					table.insert(hikitsuida, child)
+				end
+			end
+		end
 		if old then
 			hokan, hokanCreated = hokanOf(env)
 			local moved = Instance.new("Folder")
@@ -527,6 +543,9 @@ function Iga4Kukaku.run(env: Env, mode: string, tameshi: boolean): string
 	end)
 	if not ok then
 		kukaku.Parent = nil
+		for _, child in hikitsuida do
+			child.Parent = old
+		end
 		kukaku:Destroy()
 		if old then
 			old.Parent = stages
@@ -540,6 +559,9 @@ function Iga4Kukaku.run(env: Env, mode: string, tameshi: boolean): string
 		return stop(`failed while replacing, restored: {tostring(err)}`)
 	end
 	table.insert(lines, `placed Workspace.{names.STAGES}.{Iga4Kukaku.STAGE}`)
+	for _, child in hikitsuida do
+		table.insert(lines, `{child.Name} of the previous kukaku carried over to the new one`)
+	end
 	if old then
 		table.insert(lines, `previous kukaku moved to ServerStorage.{Iga4Kukaku.HOKAN}.{stamp}`)
 		if tameshi then

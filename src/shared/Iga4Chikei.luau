@@ -42,8 +42,9 @@ Iga4Chikei.MARK = "Iga4KeshikiChikei"
 -- 区画の中心（ワールド。配置の構成 Haichi.luau の Iga4 と同じ。検査が照らす）と大きさ
 Iga4Chikei.CENTER = { x = 0, z = -11500 }
 Iga4Chikei.KUKAKU = { sizeX = 1000, sizeZ = 1200 }
--- 描く範囲（ローカル。Chikei.CHUNK の倍数）。南の端（ワールド z -10540）は伊賀3 の地形（北の端 z -9472）から 1068 離れる
-Iga4Chikei.HANI = { minX = -1152, maxX = 1152, minZ = -1728, maxZ = 960, soko = -12 }
+-- 描く範囲（ローカル。Chikei.CHUNK の倍数。1394 塊で、伊賀3 の 1350 塊と同じくらい）。南の端（ワールド z -10540）は伊賀3 の
+-- 地形（北の端 z -9472）から 1068 離れる。北は遠い峰の裾まで、東西は 2 層目の峰まで
+Iga4Chikei.HANI = { minX = -1088, maxX = 1088, minZ = -1664, maxZ = 960, soko = -12 }
 -- 平野の高さ（床の上の面から。Terrain の 1 マスぶん）
 Iga4Chikei.HEIYA = 4
 -- 歩く面の段の高さへ掛ける倍率（1 で段、0 で歩く面は全部平野の高さ）
