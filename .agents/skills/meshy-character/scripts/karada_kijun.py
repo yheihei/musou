@@ -7,13 +7,29 @@
 値はどれも全高 5 にそろえたときのスタッド。頭は Head・head_end・headfront の重みが 0.5 を超える頂点。
 面積は正面から見た頭の塗りつぶしの広さで、とがった髪のすき間を数えない（幅と高さだけでは頭巾の丸い頭の大きさが出ない）。
 太さは骨の軸から頂点までの平均の距離の 2 倍。
+
+女性キャラの標準と比べるときは --kijun josei を付け、FBX ごとに取り込みの縮尺を @ImportScale で書く
+（標準は目の高さ 4.0 の実寸なので、全高 5 では比べられない。札= は省ける）。
+
+  python3 -I karada_kijun.py --kijun josei [--md] [札=]FBX@ImportScale [...]   実寸で測って標準と並べる
+  python3 -I karada_kijun.py --kijun josei --kouho FBX@ImportScale            頭の倍率ごと（目の高さを保つ ImportScale を求め直す）
+  python3 -I karada_kijun.py --kijun josei --gyo                              Skill 5 節の表の行を出す
+  python3 -I karada_kijun.py --kensa                                          Skill 5 節の表が karada_kijun.json と同じか確かめる
+
+実寸の項目: 全高、股（Hips の骨の高さ）、肩幅（左右の Arm の骨の間）、頭幅、頭高、頭面積、胴・腕・脚の太さ。
+芯は、頭の正面の塗りから半径 0.45 の円が入らない出っ張り（耳・リボン・細い髪・小さい団子）を落としたもの。
+幅 0.9 を超える団子と、背中へ広く下ろした髪は落ちない。
+基準の値は同じ場所の karada_kijun.json にだけ置く（カルマも女性の標準も）。人物ごとの差は同じファイルの sabun に理由と書く。
 """
 from __future__ import annotations
 
+import json
+import math
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import fbxbin  # noqa: E402
 
 HEAD_BONES = ("Head", "head_end", "headfront")
@@ -23,8 +39,12 @@ GROUPS = {
     "脚": (("LeftUpLeg", "LeftLeg"), ("LeftUpLeg", "LeftFoot")),
 }
 PX = 50  # 面積を数える 1 スタッドあたりのマス
+# 基準の値は karada_kijun.json にだけ置く（Skill 5 節の表は --gyo の行を写し、--kensa で照らす）
+with open(os.path.join(HERE, "karada_kijun.json"), encoding="utf-8") as _f:
+    HYO = json.load(_f)
 # 基準（2026-11-03 のカルマ。頭 0.60・胴 0.78・手足 0.70 の characters/karma/head_kogata/s060_h75/rig.fbx）
-KIJUN = {"頭高比": 0.400, "頭面積": 2.52, "頭幅": 1.56, "胴": 0.97, "腕": 0.39, "脚": 0.63}
+KIJUN = HYO["karma"]["atai"]
+SHIN_R = 0.45  # 芯を取るときの円の半径（実寸のスタッド）
 
 
 def read(path):
@@ -61,7 +81,8 @@ def percentile(values, p):
     return values[int(p * (len(values) - 1))]
 
 
-def head_area(pts, tris):
+def head_cells(pts, tris):
+    """正面から見た頭の塗りのマス（1 スタッドを PX に割った格子）。"""
     seen = set()
     for a, b, c in tris:
         x1, y1, x2, y2, x3, y3 = a[0] * PX, a[1] * PX, b[0] * PX, b[1] * PX, c[0] * PX, c[1] * PX
@@ -74,7 +95,35 @@ def head_area(pts, tris):
                 l2 = ((y3 - y1) * (gx - x3) + (x1 - x3) * (gy - y3)) / d
                 if l1 >= 0 and l2 >= 0 and l1 + l2 <= 1:
                     seen.add((gx, gy))
-    return len(seen) / (PX * PX)
+    return seen
+
+
+def head_area(pts, tris):
+    return len(head_cells(pts, tris)) / (PX * PX)
+
+
+def shin(cells, r):
+    """塗りのマスから、半径 r（マス）の円が入らない所を落とす（円で開く）。"""
+    n = int(r)
+    chord = [(dy, int(math.sqrt(r * r - dy * dy))) for dy in range(-n, n + 1)]
+    left, right = {}, {}
+    for x, y in sorted(cells):
+        left[(x, y)] = left.get((x - 1, y), 0) + 1
+    for x, y in sorted(cells, reverse=True):
+        right[(x, y)] = right.get((x + 1, y), 0) + 1
+    naka = {
+        (x, y)
+        for x, y in cells
+        if all(left.get((x, y + dy), 0) > h and right.get((x, y + dy), 0) > h for dy, h in chord)
+    }
+    out = set(naka)
+    for x, y in naka:
+        if all(q in naka for q in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))):
+            continue
+        for dy, h in chord:
+            for dx in range(-h, h + 1):
+                out.add((x + dx, y + dy))
+    return out & cells
 
 
 def thickness(rig, verts, bones, axis, k):
@@ -148,10 +197,165 @@ def kouho(path):
     print(f"基準に入る最初の倍率 {fit}（頭高比は 0.005 まで許す）")
 
 
+JISSUN = ("全高", "股", "肩幅", "頭幅", "頭高", "頭面積", "芯の頭高", "芯の頭面積", "胴", "腕", "脚")
+ATAMA = ("頭幅", "頭高", "頭面積", "芯の頭高", "芯の頭面積")
+
+
+def measure_jissun(rig, scale, s=1.0):
+    """取り込みの縮尺 scale（型紙の ImportScale）で実寸に直して測る。s は頭の倍率で、目の高さを保つ縮尺に求め直す。"""
+    v = shrink_head(rig, s)
+    ys = v[1::3]
+    y0 = min(ys)
+    head_y = rig["bone"]["Head"][1] - y0
+    me = 4.0 / scale - head_y  # Head の骨から目まで（この縮尺で目が 4.0 にあるとして）
+    k = 4.0 / (head_y + s * me)
+    sel = [i for i in range(rig["n"]) if rig["head"][i] > 0.5]
+    hy = [v[i * 3 + 1] for i in sel]
+    hx = [v[i * 3] for i in sel]
+    bone = rig["bone"]
+    out = {
+        "ImportScale": k,
+        "全高": (max(ys) - y0) * k,
+        "股": (bone["Hips"][1] - y0) * k,
+        "肩幅": abs(bone["LeftArm"][0] - bone["RightArm"][0]) * k,
+        "頭幅": (percentile(hx, 0.99) - percentile(hx, 0.01)) * k,
+        "頭高": (max(hy) - min(hy)) * k,
+    }
+    out["頭高比"] = out["頭高"] / out["全高"]
+    pts = [(v[i * 3] * k, (v[i * 3 + 1] - y0) * k) for i in range(rig["n"])]
+    tris = []
+    for poly in rig["polys"]:
+        if all(rig["head"][i] > 0.5 for i in poly):
+            tris += [(pts[poly[0]], pts[poly[j]], pts[poly[j + 1]]) for j in range(1, len(poly) - 1)]
+    cells = head_cells(pts, tris)
+    naka = shin(cells, SHIN_R * PX)
+    out["頭面積"] = len(cells) / (PX * PX)
+    out["芯の頭面積"] = len(naka) / (PX * PX)
+    if naka:
+        top, bottom = (max(c[1] for c in naka) + 1) / PX, min(c[1] for c in naka) / PX
+        out["芯の頭高"] = top - bottom
+        out["芯の頭高比"] = (top - bottom) / top
+    else:
+        out["芯の頭高"] = out["芯の頭高比"] = 0.0
+    for name, (bones, axis) in GROUPS.items():
+        out[name] = thickness(rig, v, bones, axis, k)
+    return out
+
+
+def hani(kijun, name, label=None):
+    """基準の項目の（中心・下の端・上の端・差分の理由）。label が sabun の人物なら中心をずらす。"""
+    item = kijun["komoku"].get(name)
+    if item is None:
+        return None
+    mid, riyu = item["chushin"], ""
+    for sa in kijun.get("sabun", []):
+        if sa["hito"] == label and sa["komoku"] == name:
+            mid, riyu = mid + sa["sa"], sa["riyu"]
+    return mid, mid * (1 - item["haba"]), mid * (1 + item["haba"]), riyu
+
+
+def hazure(kijun, name, value, label=None):
+    """基準からの外れ。幅の中なら 0、外なら中心からの割合（上へ外れると正）。"""
+    h = hani(kijun, name, label)
+    if h is None or h[1] <= value <= h[2]:
+        return 0.0
+    return value / h[0] - 1
+
+
+def split_spec(text):
+    """[札=]FBX@ImportScale を（札・パス・縮尺）へ。"""
+    label, _, rest = text.rpartition("=")
+    path, at, scale = rest.rpartition("@")
+    if not at:
+        raise SystemExit(f"実寸の基準と比べるには取り込みの縮尺が要る（FBX@ImportScale）: {text}")
+    return label or path.split("characters/")[-1][:28], path, float(scale)
+
+
+def kijun_gyo(key):
+    """Skill 5 節の表の行。"""
+    kijun = HYO[key]
+    parts = [f"{name} {item['chushin']:.2f}（±{item['haba'] * 100:.0f}%）" for name, item in kijun["komoku"].items()]
+    return f"| {kijun['na']}（{kijun['tani']}） | {'、'.join(parts)} | {kijun['moto']} |"
+
+
+def jissun_line(kijun, label, m, md):
+    cells = []
+    for name in JISSUN:
+        d = hazure(kijun, name, m[name], label)
+        cells.append(f"{m[name]:.2f}" + (f"（{d * 100:+.0f}%）" if d else ""))
+    riyu = "; ".join(f"{sa['komoku']} {sa['sa']:+.2f} {sa['riyu']}" for sa in kijun.get("sabun", []) if sa["hito"] == label)
+    if md:
+        print(f"| {label} | " + " | ".join(cells) + f" | {m['頭高比']:.3f} | {m['芯の頭高比']:.3f} | {m['ImportScale']:.6f} |" + (f" {riyu} |" if riyu else ""))
+    else:
+        print(f"{label:12s} " + "  ".join(f"{n} {c}" for n, c in zip(JISSUN, cells)) + f"  頭高比 {m['頭高比']:.3f}  芯の頭高比 {m['芯の頭高比']:.3f}  ImportScale {m['ImportScale']:.6f}" + (f"  差分: {riyu}" if riyu else ""))
+
+
+def jissun(key, specs, md):
+    kijun = HYO[key]
+    naka = {name: hani(kijun, name) for name in JISSUN}
+    if md:
+        print("| キャラ | " + " | ".join(JISSUN) + " | 頭高比 | 芯の頭高比 | ImportScale |")
+        print("|---|" + "---|" * (len(JISSUN) + 3))
+        print(f"| {kijun['na']} | " + " | ".join(f"{h[0]:.2f}（{h[1]:.2f}〜{h[2]:.2f}）" if h else "" for h in naka.values()) + " | | | |")
+    else:
+        print(f"{kijun['na']}（{kijun['tani']}）: " + "  ".join(f"{n} {h[0]:.2f}（{h[1]:.2f}〜{h[2]:.2f}）" for n, h in naka.items() if h))
+    for text in specs:
+        label, path, scale = split_spec(text)
+        jissun_line(kijun, label, measure_jissun(read(path), scale), md)
+
+
+def kouho_jissun(key, text):
+    """頭の倍率ごとの実寸。倍率は渡した FBX の頭に掛ける値（縮めた後の FBX を渡したら、そこからの倍率）。"""
+    kijun = HYO[key]
+    label, path, scale = split_spec(text)
+    rig = read(path)
+    print(f"{kijun['na']}: " + "  ".join(f"{n} {h[0]:.2f}（{h[1]:.2f}〜{h[2]:.2f}）" for n in JISSUN if (h := hani(kijun, n))))
+    fit = None
+    for pct in range(100, 68, -2):
+        m = measure_jissun(rig, scale, pct / 100)
+        jissun_line(kijun, f"s={pct / 100:.2f}", m, False)
+        if fit is None and all(hazure(kijun, n, m[n]) <= 0 for n in ATAMA):
+            fit = pct / 100
+    print(f"頭の項目（{'・'.join(ATAMA)}）がどれも上の端より下になる最初の倍率 {fit}（下の端より小さくなる項目は行の（-%）を見る）")
+
+
+def kensa():
+    """Skill 5 節の表に、karada_kijun.json から作った行がそのままあるか。"""
+    with open(os.path.join(HERE, "..", "SKILL.md"), encoding="utf-8") as f:
+        skill = f.read()
+    k = HYO["karma"]["atai"]
+    want = [kijun_gyo(key) for key in HYO if "komoku" in HYO[key]]
+    want += [f"| 頭高比（髪込みの頭の高さ ÷ 全高） | {k['頭高比']:.2f} |", f"| 頭面積（正面の塗りつぶし） | {k['頭面積']:.2f} |", f"| 胴・腕・脚の太さ | {k['胴']:.2f}・{k['腕']:.2f}・{k['脚']:.2f} |"]
+    bad = [w for w in want if w not in skill]
+    for w in bad:
+        print("SKILL.md に無い:", w)
+    print("NG" if bad else "ALL OK")
+    return 1 if bad else 0
+
+
 def main():
     args = sys.argv[1:]
     if not args:
         raise SystemExit(__doc__)
+    if args[0] == "--kensa":
+        raise SystemExit(kensa())
+    key = None
+    if "--kijun" in args:
+        i = args.index("--kijun")
+        key = args[i + 1]
+        del args[i : i + 2]
+        if key not in HYO:
+            raise SystemExit(f"基準 {key} は karada_kijun.json に無い（{'・'.join(HYO)}）")
+    if key and key != "karma":
+        md = "--md" in args
+        args = [a for a in args if a != "--md"]
+        if args and args[0] == "--gyo":
+            print(kijun_gyo(key))
+        elif args and args[0] == "--kouho":
+            kouho_jissun(key, args[1])
+        else:
+            jissun(key, args, md)
+        return
     if args[0] == "--kouho":
         kouho(args[1])
         return

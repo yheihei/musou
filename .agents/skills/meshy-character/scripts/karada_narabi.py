@@ -5,6 +5,11 @@
 
 キャラと候補のFBXは ~/musou-work/characters からの相対パス（例 刃0.80=jin:jin/head_kogata/s080/rig.fbx）。
 色と姿勢はキャラの GLB、頭や体の形は候補の FBX と元の FBX の頂点の差を当てる。OUTDIR に front.png と q34.png ができる。
+
+  python3 -I karada_narabi.py [--retsu 5] OUTDIR 札=キャラ[:候補のFBX]@ImportScale [...]
+
+札のどれかに @ImportScale（型紙の取り込みの縮尺）を書くと、全員を実寸で描いて目の高さ 4.0 に線を引く（体格を比べる並べ方）。
+このときカルマは自動で入らず、全員に @ImportScale が要る。--retsu は 1 段に並べる数（既定 4）。
 """
 
 from __future__ import annotations
@@ -137,6 +142,21 @@ def ateru(pos, chara, cand):
     ]
 
 
+def job_jissun(args):
+    """実寸（取り込みの縮尺）で描く。線は地面と目の高さ 4.0。"""
+    label, chara, cand, view, outdir, index, import_scale = args
+    pos, uv, idx, blob = rg.load(glb_of(chara))
+    if cand:
+        pos = ateru(pos, chara, cand)
+    y0, k = min(p[1] for p in pos), import_scale * 100
+    pts = [(p[0] * k, (p[1] - y0) * k, p[2] * k) for p in pos]
+    tex = rg.decode_texture(blob, 1024)
+    scale = 90
+    out = f"{outdir}/{index:02d}_{view}.png"
+    render_fixed(pts, uv, idx, tex, 1024, view, int(5.2 * scale), int(6.6 * scale), scale, 0.0, 2.9, out, overlay_lines=(0.0, 4.0))
+    subprocess.run(["magick", out, "-gravity", "south", "-pointsize", "22", "-font", FONT, "-fill", "black", "-annotate", "+0+4", label, out], check=True)
+
+
 def job(args):
     label, chara, cand, view, outdir, index = args
     pos, uv, idx, blob = rg.load(glb_of(chara))
@@ -153,21 +173,31 @@ def job(args):
 
 
 def main():
-    if len(sys.argv) < 3:
+    args = sys.argv[1:]
+    retsu = 4
+    if "--retsu" in args:
+        i = args.index("--retsu")
+        retsu = int(args[i + 1])
+        del args[i : i + 2]
+    if len(args) < 2:
         raise SystemExit(__doc__)
-    outdir = sys.argv[1]
+    outdir = args[0]
     os.makedirs(outdir, exist_ok=True)
+    jissun = any("@" in text for text in args[1:])
     items = []
-    for spec_text in [KIJUN] + sys.argv[2:]:
+    for spec_text in ([] if jissun else [KIJUN]) + args[1:]:
         label, rest = spec_text.split("=", 1)
+        rest, at, import_scale = rest.partition("@")
+        if jissun and not at:
+            raise SystemExit(f"実寸で並べるときは全員に @ImportScale が要る: {spec_text}")
         chara, _, cand = rest.partition(":")
-        items.append((label, chara, cand or None))
-    jobs = [(l, c, f, v, outdir, i) for i, (l, c, f) in enumerate(items) for v in ("front", "q34")]
+        items.append((label, chara, cand or None) + ((float(import_scale),) if jissun else ()))
+    jobs = [(l, c, f, v, outdir, i, *rest) for i, (l, c, f, *rest) in enumerate(items) for v in ("front", "q34")]
     with ProcessPoolExecutor(max_workers=8) as ex:
-        list(ex.map(job, jobs))
+        list(ex.map(job_jissun if jissun else job, jobs))
     for view in ("front", "q34"):
         files = [f"{outdir}/{i:02d}_{view}.png" for i in range(len(items))]
-        subprocess.run(["magick", "montage", *files, "-tile", "4x", "-geometry", "+0+0", f"{outdir}/{view}.png"], check=True)
+        subprocess.run(["magick", "montage", *files, "-tile", f"{retsu}x", "-geometry", "+0+0", f"{outdir}/{view}.png"], check=True)
         print(f"{outdir}/{view}.png")
 
 
