@@ -27,7 +27,12 @@
 | 言語を決める計算 | `src/shared/Moji.luau` | `Moji.gengoOf(localeId, uwagaki)`。上書き（`"ja"`・`"en"`）があればそれ、無ければ Roblox の言語が日本語なら `ja`、それ以外は `en` |
 | クライアントの今の言語 | `src/client/GengoKanri.luau` | 読み込んだ時に決める。`GengoKanri.ima()`、`GengoKanri.onKawatta(fn)` |
 | 文を引く | `src/shared/Moji.luau` | `Moji.get(key, vars)`（今の言語）、`Moji.hiku(gengo, key, vars)`（言語を渡す） |
-| 表 | `src/shared/MojiHyo.luau` | `ja`・`en` の「キー → 文」 |
+| 表 | `src/shared/MojiHyo.luau` と領域のファイル `MojiHyo<領域>.luau` | `ja`・`en` の「キー → 文」。行は領域のファイルに「{ キー, 日本語, 英語 }」で書く（#392） |
+| 送る文（符号） | `src/shared/Moji.luau` | `Moji.fugo(key, vars)`（サーバーが「キーと差込の値」を 1 つの文字列にする）、`Moji.toku(value)`（クライアントが今の言語の文に組む。符号でない文字列はそのまま） |
+| 読むたびに引く表 | `src/shared/Moji.luau` | `Moji.hyoOf({ 名前 = キー })`。日本語の文を並べていた表を、形を変えずにキーへ替える |
+| データの名前 | `src/shared/Moji.luau` | `Moji.namae(key, kawari)`・`Moji.namaeFugo(key, kawari)`。表に行が無ければ元の名前を出す |
+| 作ったままの文字 | `src/client/GengoKanri.luau`・`src/client/Ui.luau` | `GengoKanri.kaku(label, fn)`。`Ui.create`・`Ui.text`・`Ui.button` の props の `MojiKey`（キー）・`MojiBun`（文を返す関数）。言語が変わったら書き直す |
+| サーバーが作る札 | `src/shared/MojiFuda.luau` | `MojiFuda.kaku(label, 符号か文字列)`。Attribute の `Moji` とタグ `MojiFuda`。クライアントの `GengoKanri` が今の言語で Text を書く |
 | 表を引く口 | `src/shared/Moji.luau` | `Moji.Hyo`（`hiku(gengo, key) -> string?`）。`Moji.setHyo(hyo)` で差し替える |
 | 確認用の上書き | 窓口 | `SetGengo <プレイヤー名> <en\|ja\|auto>`（Player の Attribute の `Gengo`） |
 
@@ -59,11 +64,14 @@ label.Text = Moji.get("Result.Elapsed", { time = "12:34" }) -- ja「経過時間
 - 例: 増援の部隊の表示名（`ButaiJotai.zoenNameOf` の「{上忍の名前}の増援」を `ButaiService` が送っている）は、キーと上忍の ID を送り、クライアントで上忍の名前もキーから引いて組む
 - 差込の値がゲームの中の名前（キャラクター・拠点・秘計）の時は、名前の文でなく ID を送る。プレイヤーの名前（`Player.Name`）と数は、そのまま値で送る
 - 今ある Attribute と Remote の欄の中身を「文」から「キーと差込の値」に替える。言語のための Remote を足さない
+- 送る形は符号（`Moji.fugo`。`@{キー|名前=値}` の文字列）。今ある文字列の欄にそのまま入り、読む側は `Moji.toku` を通す（`Moji.get` の差込に渡した符号は、`Moji` が同じ言語で解く）。符号でない文字列（プレイヤーの名前・数）は `toku` がそのまま返すので、読む側を先に直してから送る側を替えられる（#392）
+- サーバーが札（BillboardGui の TextLabel）の Text に直に書いている文は、`MojiFuda.kaku` で書く
+- Roblox の切断の画面（`Player:Kick`）の文は、クライアントで組めないので、サーバーが本人の言語（`Moji.gengoOf(player.LocaleId, Attribute の Gengo)`）で `Moji.hiku` する
 - ログ（`print`・`warn`）と窓口の返り値は訳さない
 
 ### 表の置き方
 
-表は自前（`MojiHyo.luau`）。`LocalizationTable` の CSV に替える時は、`Moji.Hyo` の形の口をクライアントで作って `Moji.setHyo` に渡す。
+表は自前（`MojiHyo.luau` が領域のファイルをまとめる。領域は対訳の下書きのファイルと同じ分け方で、`MojiHyoTitleLobby`・`MojiHyoSelection`・`MojiHyoHikeiTokugi`・`MojiHyoHud`・`MojiHyoResult`・`MojiHyoNames`。領域を足す時は、同じ形のファイルを 1 つ足して `MojiHyo.luau` の `RYOIKI` と `Moji.spec.luau` の領域の並びに 1 行ずつ足す。同じキーを 2 つの行に書くと読み込みで止まる）。`LocalizationTable` の CSV に替える時は、`Moji.Hyo` の形の口をクライアントで作って `Moji.setHyo` に渡す。
 呼ぶ側（`Moji.get`）とキーは直さない。差込は `Moji` が埋める。
 `LocalizationTable` を使う形は、まだ作っても試してもいない。
 
@@ -81,7 +89,7 @@ label.Text = Moji.get("Result.Elapsed", { time = "12:34" }) -- ja「経過時間
 - 今は訳の表に行が無いので、`AutoLocalize` が true でも日本語は訳されない（Studio で英語のロケールの訳を引いても同じ文が返る）
 - 言語は `RobloxLocaleId` で決める。本人の Studio は `ja-jp` なので、既定で日本語のまま出る。`SystemLocaleId`（OS の言語）は `en-us` なので使わない
 - 未確認: エクスペリエンスの設定（Creator Hub の Localization。文字の自動の取り込みと自動翻訳）は Studio から読めない。公開の前に本人が画面で見る。入っていると、遊ばれた画面の日本語がクラウドの表に取り込まれ、機械の訳が `AutoLocalize` で勝手に当たる
-- 扱い: 文は `Moji` の表だけで訳す。クラウドの表と自動翻訳には頼らない。画面を `Moji` へ移す時（#392）に、共通の口で作る `ScreenGui`・`BillboardGui`・`SurfaceGui` の `AutoLocalize` を false にして、Roblox の側が二重に訳さない形にする（画面ごとに書かず、作る所 1 か所で）。#391 では `AutoLocalize` を変えていない
+- 扱い: 文は `Moji` の表だけで訳す。クラウドの表と自動翻訳には頼らない。画面を `Moji` へ移す時（#392）に、共通の口で作る `ScreenGui`・`BillboardGui`・`SurfaceGui` の `AutoLocalize` を false にして、Roblox の側が二重に訳さない形にする（画面ごとに書かず、作る所 1 か所で）。#391 では `AutoLocalize` を変えていない。#392 で、クライアントの `GengoKanri` が PlayerGui の直下の画面（ScreenGui など）の `AutoLocalize` を false にし、サーバーが作る札は `MojiFuda.kaku` が false にする（Studio の画面では確かめていない）
 
 ## ファイル
 

@@ -131,7 +131,7 @@ function ZenmenObi.build(context: SectionKit.Context, onCancel: () -> ()): Zenme
 		Font = Ui.Font.Bold,
 		TextSize = Ui.TextSize.Small,
 		TextColor3 = Ui.Color.Accent,
-		Text = Notice.unofficial.title,
+		MojiBun = Notice.unofficialTitle,
 	})
 	local noticeBody = Ui.text({
 		Name = "Body",
@@ -142,7 +142,7 @@ function ZenmenObi.build(context: SectionKit.Context, onCancel: () -> ()): Zenme
 		TextWrapped = true,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		Text = table.concat(Notice.unofficial.lines, "\n"),
+		MojiBun = Notice.unofficialBody,
 	})
 	local notice: Frame = Ui.create("Frame", {
 		Name = "Hikoshiki",

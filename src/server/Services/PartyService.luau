@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Boshu = require(ReplicatedStorage.Shared.Boshu)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local Party = require(ReplicatedStorage.Shared.Party)
 local PartyDaicho = require(ReplicatedStorage.Shared.PartyDaicho)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
@@ -232,7 +233,14 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	if not Party.join(party, player.UserId, player.Name) then
-		player:Kick(`このサーバーは満員です（{Config.Party.MaxMembers}人まで）`)
+		-- 切断の画面の文は Roblox が出すので、本人の言語でサーバーが組む（クライアントで組めない。#392）
+		player:Kick(
+			Moji.hiku(
+				Moji.gengoOf(player.LocaleId, player:GetAttribute(Moji.ATTRIBUTE)),
+				"Party.ServerFull",
+				{ max = Config.Party.MaxMembers }
+			)
+		)
 		return
 	end
 	broadcast()

@@ -30,12 +30,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local Kanki = require(ReplicatedStorage.Shared.Kanki)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local MusouOto = require(ReplicatedStorage.Shared.MusouOto)
 local Notice = require(ReplicatedStorage.Shared.Notice)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Title = require(ReplicatedStorage.Shared.Title)
+local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local IdoClient = require(script.Parent.Parent.IdoClient)
 local InputLog = require(script.Parent.Parent.InputLog)
 local PartyClient = require(script.Parent.Parent.PartyClient)
@@ -49,7 +51,6 @@ local GUARD_ACTION = "TitleHajimeruGuard"
 -- はじめるのボタンの中に出す、ゲームパッドのボタンの絵の大きさ（ピクセル）
 local GLYPH_SIZE = 28
 -- はじめるのボタンの文言
-local HAJIMERU_TEXT = "はじめる"
 -- 中身の幅の上限と、画面の左右の端からの余白（ピクセル）。狭い画面（スマホの横画面）では、画面の幅に合わせて縮める
 local CONTENT_WIDTH = 600
 local MARGIN = 16
@@ -108,10 +109,10 @@ local function noticeBox(order: number): Frame
 			Font = Ui.Font.Bold,
 			TextSize = Ui.TextSize.Large,
 			TextColor3 = Ui.Color.Accent,
-			Text = Notice.unofficial.title,
+			MojiBun = Notice.unofficialTitle,
 		}),
 	}
-	for index, line in Notice.unofficial.lines do
+	for index in Notice.unofficial.lines do
 		table.insert(
 			children,
 			Ui.text({
@@ -120,7 +121,9 @@ local function noticeBox(order: number): Frame
 				Size = UDim2.fromScale(1, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
 				TextWrapped = true,
-				Text = line,
+				MojiBun = function(): string
+					return Notice.unofficial.lines[index]
+				end,
 			})
 		)
 	end
@@ -143,7 +146,7 @@ local function buildGui(): Gui
 		TextScaled = true,
 		TextColor3 = Ui.Color.Accent,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = Title.name.ja,
+		MojiBun = Title.midashi,
 	})
 	Ui.create("UITextSizeConstraint", { MaxTextSize = Ui.TextSize.Huge, Parent = headline })
 	local subtitle = Ui.text({
@@ -152,8 +155,15 @@ local function buildGui(): Gui
 		Size = UDim2.new(1, 0, 0, Ui.TextSize.Body + 4),
 		Font = Ui.Font.Bold,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = Title.name.en,
+		-- 題と同じ文になる言語では出さない（Title.fukudai が nil）
+		Visible = Title.fukudai() ~= nil,
+		MojiBun = function(): string
+			return Title.fukudai() or ""
+		end,
 	})
+	GengoKanri.onKawatta(function()
+		subtitle.Visible = Title.fukudai() ~= nil
+	end)
 	local hajimeru = Ui.button({
 		Name = "Hajimeru",
 		LayoutOrder = 4,
@@ -161,7 +171,7 @@ local function buildGui(): Gui
 		BackgroundColor3 = Ui.Color.GaugeFull,
 		Font = Ui.Font.Heavy,
 		TextSize = Ui.TextSize.Large,
-		Text = HAJIMERU_TEXT,
+		MojiKey = "Title.Hajimeru",
 	})
 	local glyph = Ui.create("ImageLabel", {
 		Name = "Glyph",
@@ -268,9 +278,11 @@ local function refreshLabel(current: Gui)
 	local image = if kind == "Gamepad" then Ui.glyph(Enum.KeyCode.ButtonA) else nil
 	current.glyph.Image = image or ""
 	current.glyph.Visible = image ~= nil
-	current.hajimeru.Text = if kind == "Touch" or image
-		then HAJIMERU_TEXT
-		else `{HAJIMERU_TEXT}　{Ui.label(InputMap.Hajimeru.labels, kind)}`
+	GengoKanri.kaku(current.hajimeru, function(): string
+		return if kind == "Touch" or image
+			then Moji.get("Title.Hajimeru")
+			else Moji.get("Title.HajimeruKey", { key = Ui.label(InputMap.Hajimeru.labels, kind) })
+	end)
 end
 
 -- はじめるを押す入力（InputMap の Hajimeru のキーボードとゲームパッドの入力）
@@ -401,6 +413,10 @@ function TitleController.start()
 		if open then
 			refreshLabel(current)
 		end
+	end)
+	-- 言語が変わったら、クレジットの行を引き直す（題・表記・はじめるは GengoKanri.kaku が書き直す。#392）
+	GengoKanri.onKawatta(function()
+		refreshCredit(current)
 	end)
 	-- 入室したら、PartyState が届く前でも出す（出撃中に入った待機中の人も）。
 	-- 出撃か帰還でサーバーを移ってきた人には出さない（#187）

@@ -49,10 +49,10 @@ local function buildUnofficial(): (ScreenGui, Frame)
 			TextSize = Ui.TextSize.Large,
 			TextColor3 = Ui.Color.Accent,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = Notice.unofficial.title,
+			MojiBun = Notice.unofficialTitle,
 		}),
 	}
-	for index, line in Notice.unofficial.lines do
+	for index in Notice.unofficial.lines do
 		table.insert(
 			lines,
 			Ui.create("TextLabel", {
@@ -66,7 +66,9 @@ local function buildUnofficial(): (ScreenGui, Frame)
 				TextColor3 = Ui.Color.Text,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextWrapped = true,
-				Text = line,
+				MojiBun = function(): string
+					return Notice.unofficial.lines[index]
+				end,
 			})
 		)
 	end
@@ -110,7 +112,7 @@ local function buildWaiting(): (ScreenGui, Frame)
 			Font = Ui.Font.Heavy,
 			TextSize = Ui.TextSize.Title,
 			TextColor3 = Ui.Color.Selected,
-			Text = Notice.waiting.title,
+			MojiBun = Notice.waitingTitle,
 		}),
 		Ui.create("TextLabel", {
 			Name = "Body",
@@ -122,7 +124,7 @@ local function buildWaiting(): (ScreenGui, Frame)
 			TextSize = Ui.TextSize.Body,
 			TextColor3 = Ui.Color.Text,
 			TextWrapped = true,
-			Text = Notice.waiting.body,
+			MojiBun = Notice.waitingBody,
 		}),
 	})
 	return Ui.screenGui("Waiting", Ui.Layer.Waiting, { banner }), banner :: Frame

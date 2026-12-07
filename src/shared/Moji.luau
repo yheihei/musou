@@ -6,6 +6,7 @@
 -- | 言語 | gengoOf | 上書き（窓口の SetGengo が Player の Attribute の Gengo に書く "ja"・"en"）があればそれ。無ければ Roblox の言語が日本語なら ja、それ以外は en |
 -- | 文 | hiku・get | キーで表を引き、`{name}` の形の差込を埋める。get は今の言語（setGengo）で引く |
 -- | 表 | setHyo | 「言語とキー → 文」を返す口（Hyo）。既定は自前の表（MojiHyo）。LocalizationTable に替えるときは、この口だけを差し替える |
+-- | 送る文 | fugo・toku | サーバーが「キーと差込の値」を 1 つの文字列（符号）にして、今ある Attribute・Remote の文字列の欄で送る。クライアントが toku で今の言語の文に組む（#392） |
 --
 -- - キーは docs/i18n の「ID（仮）」の形（`画面.部品` か `データ.ID.項目`。例 `Result.Headline.Victory`）
 -- - 差込は名前で埋めるので、日本語と英語で語順が違ってよい（`第{order}ステージ` と `Stage {order}`）。渡されなかった名前は `{name}` のまま残す
@@ -13,6 +14,10 @@
 -- - 今の言語の既定は ja。決めるのはクライアントの GengoKanri だけで、サーバーと Lune のテストは ja のまま。
 --   サーバーは人ごとに言語が違うので get で文を組まず、キーと差込の値を送る（docs/i18n/README.md の「文を引く入口」）
 -- - 言語で分けるのはここだけ。ステージや画面ごとの分岐を書かない
+-- - 符号は `@{キー|名前=値|名前=値}` の形（印字できる ASCII。窓口やログでそのまま読める）。値に符号を入れてよい（「{上忍}の増援」の上忍の名前）。
+--   符号でない文字列（プレイヤーの名前・数・もう組んだ文）は toku がそのまま返すので、送る側が符号に替えた欄は、読む側で必ず toku を通す。
+--   差込の値に渡した符号は hiku・get が同じ言語で解くので、文を組む側は toku を呼ばなくてよい
+-- - 差込の `kawari` は、キーがどの表にも無いときに出す文（データの名前。表に行の無い人物や拠点を、キーでなく元の名前で出す）
 
 local MojiHyo = require("./MojiHyo")
 
@@ -108,8 +113,98 @@ local function ichidoWarn(key: string, message: string)
 	warnIma(message)
 end
 
--- 文の `{name}` を vars の値で埋める。渡されなかった名前は `{name}` のまま残す
-function Moji.sashikomu(bun: string, vars: Vars?): string
+-- 符号（サーバーが送る「キーと差込の値」）の頭と、区切りと、値の中の区切りを逃がす字
+local FUGO_ATAMA = "@{"
+local FUGO_OWARI = "}"
+local FUGO_KUGIRI = "|"
+local FUGO_NIGASHI = "\\"
+
+-- 符号か（頭が `@{` の文字列）
+function Moji.fugoKa(value: unknown): boolean
+	return type(value) == "string" and string.sub(value, 1, #FUGO_ATAMA) == FUGO_ATAMA
+end
+
+-- 符号でない値の中の、区切りや符号の頭に読まれる字（\\ | } @）を逃がす
+local function nigasu(value: string): string
+	return (string.gsub(value, "[\\|}@]", function(ji: string): string
+		return FUGO_NIGASHI .. ji
+	end))
+end
+
+-- キーと差込の値を 1 つの文字列（符号）にする。サーバーが、今ある Attribute・Remote の文字列の欄で送る。
+-- 差込は名前の順に並べる（同じ中身なら同じ符号になり、Attribute を書き直さない）。値が符号なら、そのまま入れる
+function Moji.fugo(key: string, vars: Vars?): string
+	local parts: { string } = { key }
+	if vars then
+		local names: { string } = {}
+		for name in vars do
+			table.insert(names, name)
+		end
+		table.sort(names)
+		for _, name in names do
+			local value = vars[name]
+			local text = if type(value) == "string" and Moji.fugoKa(value) then value else nigasu(tostring(value))
+			table.insert(parts, `{name}={text}`)
+		end
+	end
+	return FUGO_ATAMA .. table.concat(parts, FUGO_KUGIRI) .. FUGO_OWARI
+end
+
+-- 符号を読む。start は頭の `@{` の位置。返すのは キー・差込の値・符号の次の位置。形が違えば nil
+local function yomuFugo(text: string, start: number): (string?, Vars?, number?)
+	local i = start + #FUGO_ATAMA
+	local nagasa = #text
+	-- 区切り（| か }）までを読む。値の中の符号は、対の } までをそのまま写す
+	local function yomuAtai(): string?
+		local buf: { string } = {}
+		while i <= nagasa do
+			local ji = string.sub(text, i, i)
+			if ji == FUGO_NIGASHI then
+				table.insert(buf, string.sub(text, i + 1, i + 1))
+				i += 2
+			elseif ji == FUGO_KUGIRI or ji == FUGO_OWARI then
+				return table.concat(buf)
+			elseif string.sub(text, i, i + #FUGO_ATAMA - 1) == FUGO_ATAMA then
+				local _, _, tsugi = yomuFugo(text, i)
+				if not tsugi then
+					return nil
+				end
+				table.insert(buf, string.sub(text, i, tsugi - 1))
+				i = tsugi
+			else
+				table.insert(buf, ji)
+				i += 1
+			end
+		end
+		return nil
+	end
+	local key = yomuAtai()
+	if not key then
+		return nil, nil, nil
+	end
+	local vars: Vars = {}
+	while string.sub(text, i, i) == FUGO_KUGIRI do
+		i += 1
+		local wake = string.find(text, "=", i, true)
+		if not wake then
+			return nil, nil, nil
+		end
+		local name = string.sub(text, i, wake - 1)
+		i = wake + 1
+		local value = yomuAtai()
+		if not value then
+			return nil, nil, nil
+		end
+		vars[name] = value
+	end
+	if string.sub(text, i, i) ~= FUGO_OWARI then
+		return nil, nil, nil
+	end
+	return key, vars, i + 1
+end
+
+-- 文の `{name}` を vars の値で埋める。渡されなかった名前は `{name}` のまま残す。値が符号なら gengo（無ければ今の言語）で解く
+function Moji.sashikomu(bun: string, vars: Vars?, gengo: Gengo?): string
 	if not vars then
 		return bun
 	end
@@ -117,12 +212,20 @@ function Moji.sashikomu(bun: string, vars: Vars?): string
 	return (
 		string.gsub(bun, "{([%w_]+)}", function(name: string): string?
 			local value = vars[name]
-			return if value ~= nil then tostring(value) else nil
+			if value == nil then
+				return nil
+			end
+			return if Moji.fugoKa(value) then Moji.toku(value :: string, gengo) else tostring(value)
 		end)
 	)
 end
 
--- その言語でキーの文を引き、差込を埋める。表に無いキーは 英語の表 → 日本語の表 → キーそのもの の順で落とす
+-- キーが自前の表か差し替えた口のどれかの言語にあるか
+function Moji.aru(key: string): boolean
+	return hyoIma.hiku("ja", key) ~= nil or hyoIma.hiku("en", key) ~= nil
+end
+
+-- その言語でキーの文を引き、差込を埋める。表に無いキーは 英語の表 → 日本語の表 → 差込の kawari → キーそのもの の順で落とす
 function Moji.hiku(gengo: Gengo, key: string, vars: Vars?): string
 	local bun = hyoIma.hiku(gengo, key)
 	if bun == nil then
@@ -137,11 +240,91 @@ function Moji.hiku(gengo: Gengo, key: string, vars: Vars?): string
 		end
 	end
 	if bun == nil then
+		local kawari = if vars then vars.kawari else nil
+		if kawari ~= nil then
+			-- データの名前（表に行の無い人物や拠点）。日本語の画面は今までどおりなので、ほかの言語の時だけ知らせる
+			if gengo ~= Moji.KITEI then
+				ichidoWarn(key, `Moji: {key} がどの表にも無いので、元の名前を出す`)
+			end
+			return if Moji.fugoKa(kawari) then Moji.toku(kawari :: string, gengo) else tostring(kawari)
+		end
 		ichidoWarn(key, `Moji: {key} がどの表にも無いので、キーをそのまま出す`)
 		bun = key
 	end
-	return Moji.sashikomu(bun :: string, vars)
+	return Moji.sashikomu(bun :: string, vars, gengo)
 end
+
+-- 符号を、その言語（無ければ今の言語）の文に組む。符号でない文字列はそのまま返す（プレイヤーの名前・数・もう組んだ文）。
+-- 形の壊れた符号も、そのまま返す（画面を空にしない）
+function Moji.toku(value: string, gengo: Gengo?): string
+	if not Moji.fugoKa(value) then
+		return value
+	end
+	local key, vars, tsugi = yomuFugo(value, 1)
+	if not key or tsugi ~= #value + 1 then
+		ichidoWarn(value, `Moji: 符号 {value} の形が違うので、そのまま出す`)
+		return value
+	end
+	return Moji.hiku(gengo or gengoIma, key, vars)
+end
+
+-- 符号かもしれない値（Attribute・Remote の欄）を文に組む。文字列でなければ nil
+function Moji.tokuMoshi(value: unknown, gengo: Gengo?): string?
+	return if type(value) == "string" then Moji.toku(value, gengo) else nil
+end
+
+-- データの名前を引く。キーが表にあればその言語の文、無ければ kawari（データに書いた名前）
+function Moji.namae(key: string, kawari: string): string
+	return Moji.hiku(gengoIma, key, { kawari = kawari })
+end
+
+-- データの名前の符号（サーバーが送る）。読む側の表にキーが無ければ kawari を出す
+function Moji.namaeFugo(key: string, kawari: string): string
+	return Moji.fugo(key, { kawari = kawari })
+end
+
+-- 「名前 → キー」の表から、読むたびに今の言語で引く表を作る。日本語の文を並べていた表（理由 → 文 など）を、形を変えずに
+-- キーへ替える用。引き方は今までと同じ（`hyo[name]`・`hyo.Name`・`for name, bun in hyo do`。表に無い名前は nil）。
+-- `pairs`・`next` では回せない（`for … in hyo do` で回す）。並び（1, 2, 3…）を渡すと、その順に回り、`#hyo` で数が読める
+function Moji.hyoOf<K>(keys: { [K]: string }): { [K]: string }
+	local kazu = #(keys :: any)
+	local hyo = setmetatable({}, {
+		__index = function(_, name: any): string?
+			local key = (keys :: any)[name]
+			return if key ~= nil then Moji.get(key) else nil
+		end,
+		__len = function(): number
+			return kazu
+		end,
+		__iter = function()
+			if kazu > 0 then
+				local i = 0
+				return function(): (number?, string?)
+					i += 1
+					if i > kazu then
+						return nil, nil
+					end
+					return i, Moji.get((keys :: any)[i])
+				end
+			end
+			local name: any = nil
+			return function(): (any, string?)
+				local key: string?
+				name, key = next(keys :: any, name)
+				if name == nil then
+					return nil, nil
+				end
+				return name, Moji.get(key :: string)
+			end
+		end,
+	})
+	return hyo :: any
+end
+
+-- サーバーが作って全員に見せる札（BillboardGui の TextLabel）の文。サーバーは Text に日本語を書いたうえで、
+-- この Attribute に符号（か、そのまま出す文字列）を書いて FUDA_TAG を付ける。クライアントの GengoKanri が今の言語で Text を書く
+Moji.FUDA_TAG = "MojiFuda"
+Moji.FUDA_ATTRIBUTE = "Moji"
 
 -- 今の言語
 function Moji.gengo(): Gengo

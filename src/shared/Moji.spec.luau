@@ -250,3 +250,130 @@ test(
 		expect(Moji.hiku("en", "Result.Elapsed", { time = "12:34" })).toBe("Time  12:34")
 	end
 )
+
+test(
+	"自前の表は領域のファイルをまとめたもので、どの行も キー・日本語・英語 の 3 つ",
+	function()
+		local ryoiki: { { { string } } } = {
+			require("./MojiHyoTitleLobby"),
+			require("./MojiHyoSelection"),
+			require("./MojiHyoHikeiTokugi"),
+			require("./MojiHyoHud"),
+			require("./MojiHyoResult"),
+			require("./MojiHyoNames"),
+		}
+		local kazu = 0
+		for _, gyoList in ryoiki do
+			for _, gyo in gyoList do
+				kazu += 1
+				expect(#gyo).toBe(3)
+				expect(MojiHyo.ja[gyo[1]]).toBe(gyo[2])
+				expect(MojiHyo.en[gyo[1]]).toBe(gyo[3])
+			end
+		end
+		local matome = 0
+		for _ in MojiHyo.ja do
+			matome += 1
+		end
+		-- 同じキーが 2 つの行にあれば、まとめた数が行の数より少ない
+		expect(matome).toBe(kazu)
+	end
+)
+
+test(
+	"符号は、キーと差込の値を 1 つの文字列にして、読む側の言語で文に組む（#392）",
+	function()
+		tameshi(function()
+			local fugo = Moji.fugo("Shiken.Stage", { order = 2, stage = "風魔襲来" })
+			expect(fugo).toBe("@{Shiken.Stage|order=2|stage=風魔襲来}")
+			expect(Moji.fugoKa(fugo)).toBe(true)
+			expect(Moji.toku(fugo, "ja")).toBe("第2ステージ　風魔襲来")
+			expect(Moji.toku(fugo, "en")).toBe("風魔襲来 (Stage 2)")
+			-- 言語を渡さなければ今の言語
+			expect(Moji.toku(fugo)).toBe("第2ステージ　風魔襲来")
+			Moji.setGengo("en")
+			expect(Moji.toku(fugo)).toBe("風魔襲来 (Stage 2)")
+			-- 差込の無い符号
+			expect(Moji.fugo("Shiken.Dochira")).toBe("@{Shiken.Dochira}")
+			expect(Moji.toku("@{Shiken.Dochira}")).toBe("In both")
+		end)
+	end
+)
+
+test(
+	"符号でない文字列は toku がそのまま返す（プレイヤーの名前・数・組んだ文）",
+	function()
+		tameshi(function()
+			for _, bun in { "Player1", "", "刃", "12:34", "{name}", "a|b}c", "@", "@ {x}" } do
+				expect(Moji.fugoKa(bun)).toBe(false)
+				expect(Moji.toku(bun)).toBe(bun)
+			end
+			expect(Moji.tokuMoshi(nil)).toBe(nil)
+			expect(Moji.tokuMoshi(12)).toBe(nil)
+			expect(Moji.tokuMoshi("Player1")).toBe("Player1")
+			expect(Moji.tokuMoshi("@{Shiken.Dochira}", "en")).toBe("In both")
+		end)
+	end
+)
+
+test(
+	"符号の差込の値には符号を入れられ、同じ言語で解く（上忍の名前の入る増援の名前）",
+	function()
+		tameshi(function()
+			local namae = Moji.fugo("Shiken.Dochira")
+			local zoen = Moji.fugo("Shiken.Zoen", { name = namae })
+			expect(zoen).toBe("@{Shiken.Zoen|name=@{Shiken.Dochira}}")
+			expect(Moji.toku(zoen, "ja")).toBe("どちらにもあるの増援")
+			expect(Moji.toku(zoen, "en")).toBe("Reinforcements for In both")
+			-- 3 段
+			local soto = Moji.fugo("Shiken.Stage", { order = 1, stage = zoen })
+			expect(Moji.toku(soto, "en")).toBe("Reinforcements for In both (Stage 1)")
+			-- hiku・get の差込に渡した符号も解く（文を組む側は toku を呼ばなくてよい）
+			expect(Moji.hiku("en", "Shiken.Zoen", { name = namae })).toBe("Reinforcements for In both")
+			expect(Moji.get("Shiken.Zoen", { name = namae })).toBe("どちらにもあるの増援")
+		end)
+	end
+)
+
+test("符号の値の中の区切りの字（| } \\ @）は逃がして送り、元の字で出る", function()
+	tameshi(function()
+		-- 頭が @{ の値は符号として入る（上のテスト）。途中の @{ は字として送る
+		for _, atai in { "a|b", "a}b", "a\\b", "a=b", "x@{y|z=1}", "@ {x}", "50%", "%1", "{name}" } do
+			local fugo = Moji.fugo("Shiken.Zoen", { name = atai })
+			expect(Moji.toku(fugo, "ja")).toBe(`{atai}の増援`)
+		end
+	end)
+end)
+
+test("形の壊れた符号は、そのまま返して warn を 1 回出す", function()
+	local deta = tameshi(function()
+		expect(Moji.toku("@{Shiken.Dochira")).toBe("@{Shiken.Dochira")
+		expect(Moji.toku("@{Shiken.Dochira")).toBe("@{Shiken.Dochira")
+		expect(Moji.toku("@{Shiken.Zoen|name}")).toBe("@{Shiken.Zoen|name}")
+		expect(Moji.toku("@{Shiken.Dochira}x")).toBe("@{Shiken.Dochira}x")
+	end)
+	expect(#deta).toBe(3)
+end)
+
+test(
+	"データの名前は、キーが表にあればその言語の文、無ければ元の名前（kawari）を出す",
+	function()
+		local deta = tameshi(function()
+			expect(Moji.aru("Shiken.Dochira")).toBe(true)
+			expect(Moji.aru("Shiken.EnDake")).toBe(true)
+			expect(Moji.aru("Shiken.Nai")).toBe(false)
+			expect(Moji.namae("Shiken.Dochira", "元の名前")).toBe("どちらにもある")
+			-- 日本語の画面は、行が無くても今までどおり元の名前（warn も出さない）
+			expect(Moji.namae("Shiken.Nai", "元の名前")).toBe("元の名前")
+			local fugo = Moji.namaeFugo("Shiken.Nai", "元の名前")
+			expect(fugo).toBe("@{Shiken.Nai|kawari=元の名前}")
+			expect(Moji.toku(fugo, "ja")).toBe("元の名前")
+			expect(Moji.toku(Moji.namaeFugo("Shiken.Dochira", "元の名前"), "en")).toBe("In both")
+			-- ほかの言語では元の名前を出して、キーごとに 1 回知らせる
+			expect(Moji.toku(fugo, "en")).toBe("元の名前")
+			Moji.setGengo("en")
+			expect(Moji.namae("Shiken.Nai", "元の名前")).toBe("元の名前")
+		end)
+		expect(#deta).toBe(1)
+	end
+)

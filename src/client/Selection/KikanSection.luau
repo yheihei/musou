@@ -47,7 +47,7 @@ function KikanSection.build(context: SectionKit.Context): SectionKit.Section
 		Name = "ModoruKokai",
 		LayoutOrder = 1,
 		Size = UDim2.new(1, 0, 0, BUTTON_HEIGHT),
-		Text = IdoHyoji.MODORU_TEXT,
+		MojiBun = IdoHyoji.modoruText,
 	})
 	-- ボタンのすぐ下の 1 行（押せない理由か、一緒に移る人）。狭い画面では折り返す
 	local setsumei = Ui.text({

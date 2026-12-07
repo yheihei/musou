@@ -10,10 +10,14 @@
 -- - 設定人数に足りない間は、あと何人を待っているかを出す（fusokuOf・machiText。下の帯の待ちの文は SentakuZenmen.machiOf）
 -- Roblox の API は使わない。画面は src/client/Selection の ZenmenNinzu と ZenmenObi、札の印の文（MANIN）は src/server/Services/BoshuService
 
+local Moji = require("./Moji")
+
 local NinzuHyoji = {}
 
 -- 満員の組の札の印
 NinzuHyoji.MANIN = "満員"
+-- 同じ印の符号（サーバーが札の Attribute に書き、クライアントが今の言語で出す。MojiFuda）
+NinzuHyoji.MANIN_FUGO = Moji.fugo("Boshu.Fuda.Manin")
 
 -- 組のメンバーのうち、数えるのに要る項目（RemoteSchema.MemberState の一部）
 export type Member = {

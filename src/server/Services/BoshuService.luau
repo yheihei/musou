@@ -37,6 +37,7 @@ local RunService = game:GetService("RunService")
 local Boshu = require(ReplicatedStorage.Shared.Boshu)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
+local MojiFuda = require(ReplicatedStorage.Shared.MojiFuda)
 local NinzuHyoji = require(ReplicatedStorage.Shared.NinzuHyoji)
 local PartyDaicho = require(ReplicatedStorage.Shared.PartyDaicho)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -118,7 +119,7 @@ local function fudaOf(parent: BasePart): TextLabel
 	manin.TextScaled = true
 	manin.TextColor3 = MANIN_IRO
 	manin.TextStrokeTransparency = 0.3
-	manin.Text = NinzuHyoji.MANIN
+	MojiFuda.kaku(manin, NinzuHyoji.MANIN_FUGO)
 	manin.Visible = false
 	manin.Parent = billboard
 	billboard.Parent = parent
@@ -413,7 +414,8 @@ local function step()
 			areaKumi[entry.area.id] = nil
 		end
 		local manin = found ~= nil and Boshu.manin(found.ninzu, found.jogen)
-		entry.fuda.Text = if found then Boshu.fuda(found.ninzu, found.jogen) else Boshu.fuda(nil, nil)
+		-- 数の札は数のまま、組のいないエリアの札は符号で書く（クライアントが今の言語で出す。#392）
+		MojiFuda.kaku(entry.fuda, if found then Boshu.fuda(found.ninzu, found.jogen) else Boshu.FUDA_AKI_FUGO)
 		paintManin(entry.fuda, manin)
 		local config = entry.ichiran
 		if config and config:GetAttribute("Manin") ~= manin then

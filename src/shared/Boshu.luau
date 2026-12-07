@@ -17,6 +17,7 @@
 -- Roblox の API は使わない。組へつなぐのは src/server/Services/BoshuService
 
 local Config = require("./Config")
+local Moji = require("./Moji")
 
 export type Area = {
 	id: string,
@@ -46,14 +47,15 @@ local Boshu = {}
 -- 定員で断られた本人の Player の Attribute の名前。値は断った組の上限（数）。断られていなければ無い
 Boshu.ANNAI_ATTRIBUTE = "BoshuManin"
 -- 定員で断られた本人への案内と、リーダーが上限を増やせる組のときだけ添える文
-Boshu.ANNAI = "満員です"
-Boshu.ANNAI_FUYASERU = "リーダーが人数を増やせます"
+-- （文は文字の表の Boshu.Annai.Manin と Boshu.Annai.Fuyaseru。annaiText が今の言語で引く）
 -- 今のエリアの一覧を置くフォルダ（ReplicatedStorage の下。BoshuService が実行中に作る）。1 エリア 1 つの Configuration（名前は
 -- エリアの ID）で、Attribute は Position（中心の x と z の Vector2）・Size（X と Z の長さの Vector2）・Bottom（地面の高さ）・
 -- Manin（満員の組がいるか）。募集が無効なサーバー（戦闘のサーバーを含む）では空
 Boshu.ICHIRAN = "BoshuArea"
 -- 組のいないエリアの札の文（#368 の PM判断 2026-12-06）
 Boshu.FUDA_AKI = "出陣"
+-- 札の文の符号（サーバーが札の Attribute に書き、クライアントが今の言語で出す。MojiFuda）。数の札は数のまま
+Boshu.FUDA_AKI_FUGO = Moji.fugo("Boshu.Fuda.Aki")
 
 -- 募集の旗の既定。本番のサーバーと Studio のテストで別に持つ（Config.Boshu の Yukou と YukouStudio）
 function Boshu.hata(isStudio: boolean): boolean
@@ -128,7 +130,8 @@ end
 
 -- 定員で断られた本人への案内の文。2 つ目は添える文（上限が最大なら nil）
 function Boshu.annaiText(jogen: number, saidai: number): (string, string?)
-	return Boshu.ANNAI, if Boshu.fuyaseru(jogen, saidai) then Boshu.ANNAI_FUYASERU else nil
+	return Moji.get("Boshu.Annai.Manin"),
+		if Boshu.fuyaseru(jogen, saidai) then Moji.get("Boshu.Annai.Fuyaseru") else nil
 end
 
 -- 案内を出したエリア（annai）の境界のすぐ外にいる間、案内を残すか。断られた人は組に入っていないので、入り直しは

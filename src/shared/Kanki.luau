@@ -19,6 +19,7 @@
 --   ShikenId に書く。Studio のテストプレイで区間とフェードを確かめる用）
 
 local Config = require("./Config")
+local Moji = require("./Moji")
 
 -- 歓声を鳴らす場面
 export type Bamen = "Uchitori" | "Seiatsu" | "Ryoho" | "Fushime"
@@ -47,7 +48,9 @@ Kanki.SOZAI = {
 }
 
 -- 歓声を使う間、最初のタイトル画面に出すクレジット
-Kanki.CREDIT = "効果音：OtoLogic（CC BY 4.0）／一部編集"
+function Kanki.credit(): string
+	return Moji.get("Title.Credit")
+end
 
 -- 確認用に、登録の前に歓声の代わりに試す音のアセット ID を書く、このモジュールの Attribute
 Kanki.SHIKEN_ATTRIBUTE = "ShikenId"

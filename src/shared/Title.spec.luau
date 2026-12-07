@@ -1,5 +1,6 @@
 --!strict
 local Kanki = require("./Kanki")
+local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 local Title = require("./Title")
 local testkit = require("@testkit")
@@ -7,8 +8,19 @@ local testkit = require("@testkit")
 local test, expect = testkit.test, testkit.expect
 
 test("タイトルは日本語と英語の両方がある", function()
-	expect(#Title.name.ja > 0).toBe(true)
-	expect(#Title.name.en > 0).toBe(true)
+	expect(Title.midashi()).toBe("クリプト忍者バトルロイヤル")
+	-- 日本語の画面は、英語の題を副題に出す
+	expect(Title.fukudai()).toBe("CryptoNinja: 1000 Slash")
+	-- 英語の画面は、題が英語の題なので副題を出さない
+	Moji.setGengo("en")
+	local ok, err = pcall(function()
+		expect(Title.midashi()).toBe("CryptoNinja: 1000 Slash")
+		expect(Title.fukudai()).toBe(nil)
+	end)
+	Moji.setGengo(Moji.KITEI)
+	if not ok then
+		error(err, 0)
+	end
 end)
 
 test("PartyState が届く前とロビーのフェーズでは、タイトル画面を出せる", function()

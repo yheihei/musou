@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Boshu = require(ReplicatedStorage.Shared.Boshu)
 local Config = require(ReplicatedStorage.Shared.Config)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
+local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local Ui = require(script.Parent.Parent.Ui)
 local TitleController = require(script.Parent.TitleController)
 
@@ -36,7 +37,7 @@ function BoshuAnnaiController.start()
 		Font = Ui.Font.Heavy,
 		TextSize = Ui.TextSize.Large,
 		TextColor3 = Ui.Color.HealthLow,
-		Text = Boshu.ANNAI,
+		Text = "",
 	}) :: TextLabel
 	local soe = Ui.create("TextLabel", {
 		Name = "Soe",
@@ -48,7 +49,7 @@ function BoshuAnnaiController.start()
 		TextSize = Ui.TextSize.Body,
 		TextColor3 = Ui.Color.Text,
 		TextWrapped = true,
-		Text = Boshu.ANNAI_FUYASERU,
+		Text = "",
 	}) :: TextLabel
 	local banner = Ui.create("Frame", {
 		Name = "Banner",
@@ -111,6 +112,8 @@ function BoshuAnnaiController.start()
 
 	player:GetAttributeChangedSignal(Boshu.ANNAI_ATTRIBUTE):Connect(refresh)
 	TitleController.changed:Connect(refresh)
+	-- 言語が変わったら、出している案内を引き直す（#392）
+	GengoKanri.onKawatta(refresh)
 	refresh()
 end
 

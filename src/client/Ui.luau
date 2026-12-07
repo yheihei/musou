@@ -19,9 +19,11 @@ local UserInputService = game:GetService("UserInputService")
 
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local Tanmatsu = require(ReplicatedStorage.Shared.Tanmatsu)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
+local GengoKanri = require(script.Parent.GengoKanri)
 
 local Ui = {}
 
@@ -96,12 +98,27 @@ Ui.Color = {
 	HealthLow = Color3.fromRGB(230, 70, 60),
 }
 
--- className の Instance を作り、props を設定して children を入れる
+-- props を instance に設定する。文字（TextLabel・TextButton・TextBox）の props には、Text の代わりに次の 2 つを書ける（#392）
+-- - MojiKey: 文字の表のキー。今の言語で Text を書き、言語が変わったら書き直す（GengoKanri.kaku）
+-- - MojiBun: 今の言語の文を返す関数（差込のある文）。同じく言語が変わったら書き直す
+local function kakeru(instance: Instance, props: { [string]: any })
+	for key, value in props do
+		if key == "MojiKey" then
+			GengoKanri.kaku(instance :: any, function(): string
+				return Moji.get(value)
+			end)
+		elseif key == "MojiBun" then
+			GengoKanri.kaku(instance :: any, value)
+		else
+			(instance :: any)[key] = value
+		end
+	end
+end
+
+-- className の Instance を作り、props を設定して children を入れる（props の MojiKey・MojiBun は上の kakeru）
 function Ui.create<T>(className: string, props: { [string]: any }, children: { Instance }?): T
 	local instance = Instance.new(className :: any)
-	for key, value in props do
-		(instance :: any)[key] = value
-	end
+	kakeru(instance, props)
 	local list: { Instance } = children or {}
 	for _, child in list do
 		child.Parent = instance
@@ -150,18 +167,18 @@ end
 
 -- 共通の見た目の文字。背景なし・左寄せ・本文の大きさで作り、props で上書きする
 function Ui.text(props: { [string]: any }): TextLabel
-	local label = Ui.create("TextLabel", {
+	local kotei: { [string]: any } = {
 		BackgroundTransparency = 1,
 		Font = Ui.Font.Body,
 		TextSize = Ui.TextSize.Body,
 		TextColor3 = Ui.Color.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
-	})
+	}
 	for key, value in props do
-		(label :: any)[key] = value
+		kotei[key] = value
 	end
-	return label :: TextLabel
+	return Ui.create("TextLabel", kotei)
 end
 
 -- 共通の見た目のボタン。props で位置や文言を上書きする
@@ -184,9 +201,7 @@ function Ui.button(props: { [string]: any }): TextButton
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		}),
 	})
-	for key, value in props do
-		(button :: any)[key] = value
-	end
+	kakeru(button, props)
 	return button :: TextButton
 end
 

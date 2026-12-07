@@ -389,7 +389,7 @@ test("公開ロビーへ戻るボタンは、戦闘のサーバーのロビー�
 		expect(IdoHyoji.modoruDasu(true, phase)).toBe(false)
 		expect(IdoHyoji.modoruDasu(false, phase)).toBe(false)
 	end
-	expect(IdoHyoji.MODORU_TEXT).toBe("公開ロビーへ戻る")
+	expect(IdoHyoji.modoruText()).toBe("公開ロビーへ戻る")
 end)
 
 test(

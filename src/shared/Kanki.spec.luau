@@ -166,5 +166,5 @@ test("素材の出典と規約のページ、タイトルに出すクレジッ�
 	expect(Kanki.SOZAI.page).toBe("https://otologic.jp/free/se/applause-cheer01.html")
 	expect(Kanki.SOZAI.licensePage).toBe("https://otologic.jp/free/license.html")
 	expect(Kanki.SOZAI.license).toBe("CC BY 4.0")
-	expect(Kanki.CREDIT).toBe("効果音：OtoLogic（CC BY 4.0）／一部編集")
+	expect(Kanki.credit()).toBe("効果音：OtoLogic（CC BY 4.0）／一部編集")
 end)
