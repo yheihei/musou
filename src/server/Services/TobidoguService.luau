@@ -1,0 +1,828 @@
+--!strict
+-- 部隊の飛び道具（#402。伊賀4 の鉄砲隊。弓や投石にも使える形）。配置の部隊の省ける欄 tobidogu（Haichi.luau）に種類の ID を
+-- 書いた部隊に、狙う → 一斉に撃つ → 込め直す、をくり返させる。周期・帯の並べ方・帯の中か・遮りの計算は
+-- ReplicatedStorage.Shared.Tobidogu、数値は Config.luau の Tobidogu 節にある。ステージ ID では分けない（欄のある部隊だけが通る）。
+--
+-- - 戦闘のフェーズ（Battle）の間だけ、Kankaku 秒ごとに全部の隊の周期を進める。欄の無い部隊は何もしない（今までどおり）
+-- - 狙う相手は、隊の位置から射程の内の、相手の軍のプレイヤー → 将（上忍・首領）→ 部隊の順（壁と岩の向こうは狙わない）。
+--   狙い始めに帯の位置と向きを決め、撃つ瞬間に帯の中にいる相手へ当てる（帯から出ていれば当たらない）。弾の物体は出さない
+-- - 当て方は爆破罠（BakuhawanaService）と同じ受け口: プレイヤーは DamageService.damage（行の GuardWaru ならガードを割る当たり。
+--   緊急回避の無敵は今までどおり効く）、将は JoninService.damage、下忍の個体は EnemyService.damage、部隊の個体として
+--   出ていない兵は ButaiService.changeHeisu（帯 1 本ごとに行の HeisuSongai）。1 回の斉射で同じ相手に 2 度は当てない（部隊を除く）
+-- - 遮り: 遮る物の目印（<区画>.Mejirushi.Saegiri。竹束・土塁）は、帯を手前で切り、隊と相手の間にあれば当てない。時間で消える
+--   領域（Combat/Saegiri。結の花吹雪）と、道の障壁の壁・落石の岩（将の型の見通しと同じ）も、間にあれば当てない
+-- - 射線の帯は、ReplicatedStorage.Tobidogu（Folder）の Attribute の Shasen に、全部の隊の分を 1 つの文字列で書く（Tobidogu.
+--   obiTextOf。新しい Remote は足さない。途中参加の画面にも届く）。描くのはクライアントの ShasenController。帯は全部で ObiMax
+--   本までで、枠が無い隊は空くまで狙い始めない（見えない帯で撃たない）。出撃メンバーが ObiKyori の内にいない隊は、帯を
+--   出さずにデータの上だけで撃ち、枠を使わない
+-- - 率いる将（鉄砲頭）を倒された隊は、行の Midare 秒乱れて撃たない（狙っている途中ならやめる）。将と隊の結び付きは撃破の
+--   合図の前に切れる（JoninService.setHealth）ので、将 → 軍団の対応をここで持つ（kashiraOf）。再編・増援で作り直した部隊も
+--   軍団で引く
+-- - 倍率（込め直しの秒・予兆の秒）とミニマップに射線を出すかは、策の側（#405）が setKomenaoshiBairitsu・setNeraiBairitsu・
+--   setMinimap で書き、ここが読む。出撃とロビーへ戻る時に戻す
+-- - 天気（#404）が雨の間は撃たない。屋根の下の印（配置の tobidogu の yane）がある隊だけは雨でも撃てる（Tobidogu.uteru）。
+--   雨かを読むのは下の ameKa の 1 か所だけ（天気の状態ができるまでは、窓口の SetTobidoguAme の値）
+-- - 下忍の個体の動き（近づいて斬る）と構えて撃つモーションは変えていない（#403）。今の隊の様子は jotaiOf で引ける
+-- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu
+
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Butai = require(ReplicatedStorage.Shared.Butai)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Ground = require(ReplicatedStorage.Shared.Ground)
+local Gun = require(ReplicatedStorage.Shared.Gun)
+local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
+local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
+local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local Stages = require(ReplicatedStorage.Shared.Stages)
+local Stats = require(ReplicatedStorage.Shared.Stats)
+local Tobidogu = require(ReplicatedStorage.Shared.Tobidogu)
+local Saegiri = require(script.Parent.Parent.Combat.Saegiri)
+local Vfx = require(script.Parent.Parent.Combat.Vfx)
+local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local ButaiService = require(script.Parent.ButaiService)
+local DamageService = require(script.Parent.DamageService)
+local EnemyService = require(script.Parent.EnemyService)
+local GeninKotaiService = require(script.Parent.GeninKotaiService)
+local GundanService = require(script.Parent.GundanService)
+local JoninService = require(script.Parent.JoninService)
+local KukakuService = require(script.Parent.KukakuService)
+local KyotenService = require(script.Parent.KyotenService)
+local MichiShohekiService = require(script.Parent.MichiShohekiService)
+local StageService = require(script.Parent.StageService)
+
+-- 部隊の飛び道具の設定（配置の欄か、窓口の SetTobidogu）
+type Setsu = { shuruiId: string, shurui: Tobidogu.Shurui, yane: boolean }
+
+-- 隊の周期と、狙っている帯
+type Tai = {
+	tai: Tobidogu.Tai,
+	-- 狙い始めた時の隊の位置（帯の元）
+	ox: number,
+	oz: number,
+	-- 狙っている帯（遮る物と壁の手前で切った後）
+	sen: { Tobidogu.Sen },
+	-- クライアントへ出している帯（出していなければ空）
+	obi: { Tobidogu.Obi },
+	-- 撃った回数
+	utta: number,
+}
+
+-- 1 回の斉射の結果（確認用）
+type Kekka = {
+	butai: string,
+	-- 出撃からの秒
+	t: number,
+	-- 帯の数と、そのうちクライアントへ出した数
+	hon: number,
+	obi: number,
+	-- プレイヤーの名前 → 結果（Hit・Guard・GuardWare・Invulnerable・Saegiri（遮られた）・Nashi（受けなかった））
+	player: { [string]: string },
+	-- 帯の中にいたが遮られた相手の数（プレイヤーを含む）
+	saegi: number,
+	-- 当てた下忍の個体・将の数と、減らした部隊の兵数
+	kotai: number,
+	sho: number,
+	heisu: number,
+}
+
+local TobidoguService = {}
+
+-- 遮る物の板（建物の無い区画のステージで見せる）を置くフォルダの名前（workspace の下）と、板の高さ（スタッド）・色
+local ITA_FOLDER = "TobidoguSaegiri"
+local ITA_TAKASA = 5
+local ITA_IRO = Color3.fromRGB(150, 140, 80)
+-- 確認用の記録に残す斉射の数
+local KIROKU_MAX = 30
+
+-- クライアントへ知らせる Folder（start で作る）
+local folder: Folder? = nil
+-- 部隊 ID → 周期
+local taiOf: { [string]: Tai } = {}
+-- 部隊 ID → 配置から引いた設定（無ければ false）。出撃のたびに捨てる
+local setsuCache: { [string]: Setsu | false } = {}
+-- 部隊 ID → 窓口の SetTobidogu で決めた設定（false は「撃たない」）
+local kariSetsu: { [string]: Setsu | false } = {}
+-- 将のキャラクター ID → 率いる隊の軍団の ID（軍団の帳簿に無い部隊は部隊 ID）と、乱れる秒
+local kashiraOf: { [string]: { key: string, byo: number } } = {}
+-- 軍団の ID（軍団の帳簿に無い部隊は部隊 ID）→ 乱れが明ける時刻（os.clock）
+local midareMade: { [string]: number } = {}
+-- 策の側が書く状態
+local bairitsu: Tobidogu.Bairitsu = Tobidogu.newBairitsu()
+-- 出撃したステージの遮る物の箱
+local hako: { Tobidogu.Hako } = {}
+-- 窓口の SetTobidoguAme の値（天気の状態ができるまでの雨）
+local ameShiken = false
+-- Attribute を書き換えた回数
+local ban = 0
+-- 出撃した時刻（os.clock）と、斉射の記録
+local hajime = 0
+local kiroku: { Kekka } = {}
+
+-- 天気が雨か。#404 の天気の状態ができたら、ここでその状態を読む（読む口はここだけ。雨で撃てるかの決まりは Tobidogu.uteru）。
+-- 天気の状態が無い間は晴れ（撃てる）で、窓口の SetTobidoguAme で雨にして確かめる
+local function ameKa(): boolean
+	return ameShiken
+end
+
+-- 部隊の軍団の ID（乱れと将の対応の鍵）。軍団の帳簿に無い部隊は部隊 ID
+local function keyOf(butaiId: string): string
+	return GundanService.gundanIdOf(butaiId) or butaiId
+end
+
+local function setsuOfRan(ran: { shurui: string, yane: boolean? }?): Setsu | false
+	local shurui = if ran then Tobidogu.shuruiOf(ran.shurui) else nil
+	if not ran or not shurui then
+		return false
+	end
+	return { shuruiId = ran.shurui, shurui = shurui, yane = ran.yane == true }
+end
+
+-- 部隊の飛び道具の設定。欄の無い部隊は nil（何もしない）
+local function setsuOf(butaiId: string): Setsu?
+	local kari = kariSetsu[butaiId]
+	if kari ~= nil then
+		return if kari then kari else nil
+	end
+	local cached = setsuCache[butaiId]
+	if cached == nil then
+		-- 配置を読み終える前は決めない（覚えない）
+		local haichi = KyotenService.getHaichi()
+		if not haichi then
+			return nil
+		end
+		cached = setsuOfRan(Haichi.tobidoguOf(haichi.butai, butaiId, GundanService.gundanIdOf(butaiId)))
+		setsuCache[butaiId] = cached
+	end
+	return if cached then cached else nil
+end
+
+-- 今クライアントへ出している帯の数
+local function dashiteiruKazu(): number
+	local kazu = 0
+	for _, tai in taiOf do
+		kazu += #tai.obi
+	end
+	return kazu
+end
+
+-- 出している帯を Attribute に書く
+local function publish()
+	local target = folder
+	if not target then
+		return
+	end
+	local obi: { Tobidogu.Obi } = {}
+	for _, tai in taiOf do
+		for _, item in tai.obi do
+			table.insert(obi, item)
+		end
+	end
+	ban += 1
+	target:SetAttribute(Tobidogu.SHASEN_ATTRIBUTE, Tobidogu.obiTextOf(ban, obi))
+end
+
+local function publishMinimap()
+	local target = folder
+	if target then
+		target:SetAttribute(Tobidogu.MINIMAP_ATTRIBUTE, bairitsu.minimap)
+	end
+end
+
+-- 倒れていない出撃メンバーと、その体の根元
+local function ikiteiruMembers(): { { player: Player, root: BasePart } }
+	local result = {}
+	for _, member in StageService.getMembers() do
+		local character = member.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then
+			table.insert(result, { player = member, root = root })
+		end
+	end
+	return result
+end
+
+-- 軍 gun の隊が、2 点の間を見通せるかを確かめる関数（道の障壁の壁と、その軍を止める落石の岩。将の型と同じ見通し）
+local function mitooshiOf(gun: Gun.Gun): Tobidogu.Mitooshi
+	return Rakuseki.mitooshiOf(ButaiService.iwaOf(gun), MichiShohekiService.mitooshi) or MichiShohekiService.mitooshi
+end
+
+-- (x, z) の地面の高さ。地面が無ければ kawari
+local function jimenOf(x: number, z: number, kawari: number): number
+	if not Ground.hasGroundAt(x, z) then
+		return kawari
+	end
+	return Ground.heightAt(x, z) or kawari
+end
+
+-- 隊 butai が狙う相手の候補（相手の軍のプレイヤー・将・部隊。壁と岩の向こうは入れない）
+local function kohoOf(butai: Butai.Butai, mitooshi: Tobidogu.Mitooshi): { Tobidogu.Koho }
+	local aite = Gun.opponentOf(butai.gun)
+	local ox, oz = butai.position.x, butai.position.z
+	local koho: { Tobidogu.Koho } = {}
+	local function tasu(x: number, z: number, jun: number)
+		if mitooshi(ox, oz, x, z) then
+			table.insert(koho, { x = x, z = z, jun = jun })
+		end
+	end
+	if aite == "Mikatagun" then
+		for _, member in ikiteiruMembers() do
+			tasu(member.root.Position.X, member.root.Position.Z, 1)
+		end
+	end
+	for _, jonin in JoninService.list() do
+		if jonin.gun == aite and not Jonin.isDefeated(jonin) and not JoninService.isKieta(jonin.id) then
+			tasu(jonin.position.x, jonin.position.z, 2)
+		end
+	end
+	for _, other in ButaiService.list() do
+		if other.gun == aite and not other.fukuhei and other.heisu > 0 then
+			tasu(other.position.x, other.position.z, 3)
+		end
+	end
+	return koho
+end
+
+-- 隊の位置 (ox, oz) から ObiKyori の内に出撃メンバーがいるか（帯を出して見せる隊か）
+local function miseruKa(ox: number, oz: number): boolean
+	local kyori = Config.Tobidogu.ObiKyori
+	for _, member in StageService.getMembers() do
+		local character = member.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local dx, dz = root.Position.X - ox, root.Position.Z - oz
+			if dx * dx + dz * dz <= kyori * kyori then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function taiNoObiWoKesu(tai: Tai): boolean
+	local deteita = #tai.obi > 0
+	tai.sen = {}
+	tai.obi = {}
+	return deteita
+end
+
+-- 狙い始める。帯を並べ、遮る物と壁の手前で切り、見せる隊ならクライアントへ出す
+local function nerau(butai: Butai.Butai, setsu: Setsu, tai: Tai, mato: { Tobidogu.Ten }, hon: number, miseru: boolean)
+	local shurui = setsu.shurui
+	local ox, oz = butai.position.x, butai.position.z
+	local mitooshi = mitooshiOf(butai.gun)
+	tai.ox, tai.oz = ox, oz
+	tai.sen = {}
+	tai.obi = {}
+	for _, sen in Tobidogu.obiNarabe(ox, oz, mato, shurui, hon) do
+		local dx, dz = (sen.x2 - ox) / shurui.Nagasa, (sen.z2 - oz) / shurui.Nagasa
+		local made = Tobidogu.hakoMade(hako, ox, oz, dx, dz, shurui.Nagasa)
+		made = Tobidogu.mitooshiMade(mitooshi, ox, oz, dx, dz, made)
+		sen.x2, sen.z2 = ox + dx * made, oz + dz * made
+		table.insert(tai.sen, sen)
+	end
+	if not miseru then
+		return
+	end
+	local utsuAt = workspace:GetServerTimeNow() + (tai.tai.made - os.clock())
+	local oy = jimenOf(ox, oz, 0)
+	for _, sen in tai.sen do
+		-- 切って長さの無くなった帯は出さない
+		if math.abs(sen.x2 - sen.x1) + math.abs(sen.z2 - sen.z1) > 0.5 then
+			table.insert(tai.obi, {
+				x1 = sen.x1,
+				y1 = oy,
+				z1 = sen.z1,
+				x2 = sen.x2,
+				y2 = jimenOf(sen.x2, sen.z2, oy),
+				z2 = sen.z2,
+				haba = sen.haba,
+				utsuAt = utsuAt,
+			})
+		end
+	end
+end
+
+-- 撃つ。狙い始めに決めた帯の中に今いる相手へ当てる
+local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
+	local shurui = setsu.shurui
+	local params = Config.Tobidogu
+	local ox, oz = tai.ox, tai.oz
+	local oy = jimenOf(ox, oz, 0)
+	local moto = Vector3.new(ox, oy + 3, oz)
+	local aite = Gun.opponentOf(butai.gun)
+	local mitooshi = mitooshiOf(butai.gun)
+	local kekka: Kekka = {
+		butai = butai.id,
+		t = math.round((os.clock() - hajime) * 10) / 10,
+		hon = #tai.sen,
+		obi = #tai.obi,
+		player = {},
+		saegi = 0,
+		kotai = 0,
+		sho = 0,
+		heisu = 0,
+	}
+	-- 隊と相手 (x, z) の間が遮られているか（遮る物の箱・花吹雪などの領域・壁と岩）
+	local function saegirareru(x: number, z: number): boolean
+		local saegi = Tobidogu.hakoSaegiru(hako, ox, oz, x, z)
+			or Saegiri.saegiru(ox, oz, x, z)
+			or not mitooshi(ox, oz, x, z)
+		if saegi then
+			kekka.saegi += 1
+		end
+		return saegi
+	end
+	local members = if aite == "Mikatagun" then ikiteiruMembers() else {}
+	local kotai = EnemyService.getTargets(aite)
+	local sho = JoninService.list()
+	local butaiList = ButaiService.list()
+	local amount = Stats.damage(1, shurui.Iryoku, 0)
+	-- 1 回の斉射で同じ相手に 2 度は当てない（重なった帯）
+	local sumi: { [any]: boolean } = {}
+	for _, sen in tai.sen do
+		for _, member in members do
+			local position = member.root.Position
+			if not sumi[member.player] and Tobidogu.obiNoNaka(sen, position.X, position.Z, params.PlayerHankei) then
+				sumi[member.player] = true
+				if saegirareru(position.X, position.Z) then
+					kekka.player[member.player.Name] = "Saegiri"
+				else
+					local outcome = DamageService.damage(member.player, {
+						origin = moto,
+						power = shurui.Iryoku,
+						reaction = shurui.Reaction,
+						guardWaru = shurui.GuardWaru,
+						moto = `Tobidogu:{butai.id}`,
+					})
+					kekka.player[member.player.Name] = if outcome then outcome.result else "Nashi"
+				end
+			end
+		end
+		for _, target in kotai do
+			local position: Vector3 = target.position
+			if not sumi[target.ref] and Tobidogu.obiNoNaka(sen, position.X, position.Z, target.radius) then
+				sumi[target.ref] = true
+				if
+					not saegirareru(position.X, position.Z)
+					and EnemyService.damage(target.ref, amount, nil, {
+						reaction = shurui.Reaction,
+						origin = moto,
+						force = 0,
+					})
+				then
+					kekka.kotai += 1
+				end
+			end
+		end
+		for _, jonin in sho do
+			if
+				jonin.gun == aite
+				and not sumi[jonin.id]
+				and not Jonin.isDefeated(jonin)
+				and not JoninService.isKieta(jonin.id)
+				and Tobidogu.obiNoNaka(sen, jonin.position.x, jonin.position.z, params.ShoHankei)
+			then
+				sumi[jonin.id] = true
+				if not saegirareru(jonin.position.x, jonin.position.z) then
+					local ataeta = JoninService.damage(jonin.id, shurui.Iryoku, nil, {
+						reaction = shurui.Reaction,
+						origin = moto,
+						force = 0,
+					}, `Tobidogu:{butai.id}`)
+					if ataeta > 0 then
+						kekka.sho += 1
+					end
+				end
+			end
+		end
+		-- 部隊の個体として出ていない兵（帯 1 本ごとに。出ている個体は上で 1 体ずつ当てる）
+		for _, other in butaiList do
+			if
+				other.gun == aite
+				and not other.fukuhei
+				and other.heisu > 0
+				and Tobidogu.obiNoNaka(sen, other.position.x, other.position.z, params.ButaiHankei)
+				and not saegirareru(other.position.x, other.position.z)
+			then
+				local loss = Tobidogu.heisuSongai(shurui, other.heisu - GeninKotaiService.countOf(other.id))
+				if loss > 0 and ButaiService.changeHeisu(other.id, -loss) then
+					kekka.heisu += loss
+				end
+			end
+		end
+	end
+	-- 撃つ音と煙（弾の物体は出さない）。誰も見ていない隊は出さない
+	if #tai.obi > 0 then
+		if Sounds.aruKa(shurui.Oto) then
+			SoundPlayer.playAt(shurui.Oto, moto)
+		end
+		Vfx.smoke(moto)
+	end
+	tai.utta += 1
+	table.insert(kiroku, kekka)
+	while #kiroku > KIROKU_MAX do
+		table.remove(kiroku, 1)
+	end
+end
+
+-- 全部の隊の周期を 1 回進める
+local function tick()
+	if StageService.getPhase() ~= "Battle" then
+		-- 戦闘でない間（イベントシーン・決着）は撃たず、出していた帯を消す
+		local kawatta = false
+		for _, tai in taiOf do
+			if tai.tai.jotai == "Nerai" then
+				tai.tai.jotai = "Machi"
+			end
+			kawatta = taiNoObiWoKesu(tai) or kawatta
+		end
+		if kawatta then
+			publish()
+		end
+		return
+	end
+	local now = os.clock()
+	local ame = ameKa()
+	local kawatta = false
+	local iru: { [string]: boolean } = {}
+	for _, butai in ButaiService.list() do
+		local setsu = setsuOf(butai.id)
+		if setsu and not butai.fukuhei then
+			iru[butai.id] = true
+			local shurui = setsu.shurui
+			local key = keyOf(butai.id)
+			local kashira = if butai.jonin then kashiraOf[butai.jonin] else nil
+			if butai.jonin and (not kashira or kashira.key ~= key or kashira.byo ~= shurui.Midare) then
+				kashiraOf[butai.jonin] = { key = key, byo = shurui.Midare }
+			end
+			local tai = taiOf[butai.id]
+			if not tai then
+				tai = { tai = Tobidogu.newTai(), ox = 0, oz = 0, sen = {}, obi = {}, utta = 0 }
+				taiOf[butai.id] = tai
+			end
+			local midare = (midareMade[key] or 0) > now
+			local yurusu = not midare and butai.heisu > 0 and Tobidogu.uteru(ame, setsu.yane)
+			-- 待っている（込め直しが明けた）隊だけ、狙える相手と帯の枠を見る
+			local mato: { Tobidogu.Ten } = {}
+			local hon = 0
+			local miseru = false
+			local jotai = tai.tai.jotai
+			if yurusu and (jotai == "Machi" or (jotai == "Komenaoshi" and now >= tai.tai.made)) then
+				local ox, oz = butai.position.x, butai.position.z
+				mato = Tobidogu.matoErabu(ox, oz, kohoOf(butai, mitooshiOf(butai.gun)), shurui.Shatei, shurui.Hon)
+				if #mato > 0 then
+					miseru = miseruKa(ox, oz)
+					hon = if miseru then math.min(shurui.Hon, Tobidogu.wakuOf(dashiteiruKazu())) else shurui.Hon
+				end
+			end
+			local susumi = Tobidogu.susumu(
+				tai.tai,
+				now,
+				yurusu,
+				hon > 0,
+				Tobidogu.neraiByoOf(shurui, bairitsu),
+				Tobidogu.komenaoshiByoOf(shurui, bairitsu)
+			)
+			if susumi == "Nerau" then
+				nerau(butai, setsu, tai, mato, hon, miseru)
+				kawatta = #tai.obi > 0 or kawatta
+			elseif susumi == "Utsu" then
+				utsu(butai, setsu, tai)
+				kawatta = taiNoObiWoKesu(tai) or kawatta
+			elseif susumi == "Yameru" then
+				kawatta = taiNoObiWoKesu(tai) or kawatta
+			end
+		end
+	end
+	-- いなくなった部隊（撃破・再編）の周期と帯を捨てる
+	for id, tai in taiOf do
+		if not iru[id] then
+			kawatta = #tai.obi > 0 or kawatta
+			taiOf[id] = nil
+		end
+	end
+	if kawatta then
+		publish()
+	end
+end
+
+-- 出撃したステージの遮る物の目印を読み、建物の無い区画のステージ（Stages.luau の kyotenBan）では板で見せる
+local function yomuHako(stageId: string)
+	hako = {}
+	local old = workspace:FindFirstChild(ITA_FOLDER)
+	if old then
+		old:Destroy()
+	end
+	local stage = Stages.get(stageId)
+	if not stage then
+		return
+	end
+	local kukaku = KukakuService.get(stage.kukaku)
+	local mejirushi = kukaku and kukaku:FindFirstChild(Mejirushi.FOLDER)
+	local saegiri = mejirushi and mejirushi:FindFirstChild(Mejirushi.SAEGIRI)
+	if not saegiri then
+		return
+	end
+	local ita: Folder? = nil
+	if stage.kyotenBan then
+		local created = Instance.new("Folder")
+		created.Name = ITA_FOLDER
+		created.Parent = workspace
+		ita = created
+	end
+	for _, child in saegiri:GetChildren() do
+		if child:IsA("BasePart") then
+			local migi = child.CFrame.RightVector
+			local nagasa = math.sqrt(migi.X * migi.X + migi.Z * migi.Z)
+			if nagasa > 1e-3 then
+				table.insert(hako, {
+					x = child.Position.X,
+					z = child.Position.Z,
+					ux = migi.X / nagasa,
+					uz = migi.Z / nagasa,
+					hx = child.Size.X / 2,
+					hz = child.Size.Z / 2,
+				})
+				if ita then
+					local y = jimenOf(child.Position.X, child.Position.Z, child.Position.Y)
+					local part = Instance.new("Part")
+					part.Name = child.Name
+					part.Anchored = true
+					part.CanCollide = false
+					part.CanTouch = false
+					part.CanQuery = false
+					part.Size = Vector3.new(child.Size.X, ITA_TAKASA, child.Size.Z)
+					part.CFrame = child.CFrame.Rotation
+						+ Vector3.new(child.Position.X, y + ITA_TAKASA / 2, child.Position.Z)
+					part.Color = ITA_IRO
+					part.Material = Enum.Material.WoodPlanks
+					part.Parent = ita
+				end
+			end
+		end
+	end
+end
+
+-- 状態を出撃の前に戻す。stageId を渡すと、そのステージの遮る物を読む
+local function reset(stageId: string?)
+	table.clear(taiOf)
+	table.clear(setsuCache)
+	table.clear(kariSetsu)
+	table.clear(kashiraOf)
+	table.clear(midareMade)
+	table.clear(kiroku)
+	bairitsu = Tobidogu.newBairitsu()
+	ameShiken = false
+	hajime = os.clock()
+	Saegiri.kesu()
+	publish()
+	publishMinimap()
+	if stageId then
+		yomuHako(stageId)
+		-- 配置の隊を率いる将（まだ戦場に出ていない待つ部隊の将も）
+		local haichi = Haichi.get(stageId)
+		for _, ran in if haichi then haichi.butai else {} do
+			local setsu = setsuOfRan(ran.tobidogu)
+			if setsu and ran.jonin then
+				kashiraOf[ran.jonin] = { key = ran.id, byo = setsu.shurui.Midare }
+			end
+		end
+	else
+		hako = {}
+		local old = workspace:FindFirstChild(ITA_FOLDER)
+		if old then
+			old:Destroy()
+		end
+	end
+end
+
+-- 込め直しの秒の倍率を決める（策の側が書く。#405。火薬蔵を落とすと 6 / 3.5、雨乞いの失敗で 1.5 / 3.5）。次の込め直しから効く
+function TobidoguService.setKomenaoshiBairitsu(bai: number)
+	bairitsu.komenaoshi = math.max(bai, 0)
+end
+
+-- 予兆（狙う秒）の倍率を決める（策の側が書く。#405。物見の策で 1.6 / 1.2）。次に狙い始める時から効く
+function TobidoguService.setNeraiBairitsu(bai: number)
+	bairitsu.nerai = math.max(bai, 0)
+end
+
+-- 射線をミニマップに出すかを決める（策の側が書く。#405。物見の策）
+function TobidoguService.setMinimap(dasu: boolean)
+	bairitsu.minimap = dasu
+	publishMinimap()
+end
+
+-- 今の倍率とミニマップに出すか（写し）
+function TobidoguService.bairitsu(): Tobidogu.Bairitsu
+	return table.clone(bairitsu)
+end
+
+-- 部隊 butaiId の隊（同じ軍団の隊）を byo 秒（省くと種類の行の Midare）乱れさせる。飛び道具の無い部隊は false
+function TobidoguService.midasu(butaiId: string, byo: number?): boolean
+	local setsu = setsuOf(butaiId)
+	if not setsu then
+		return false
+	end
+	midareMade[keyOf(butaiId)] = os.clock() + (byo or setsu.shurui.Midare)
+	return true
+end
+
+-- 部隊 butaiId の今の様子。Midare（乱れている）・Ame（雨で撃てない）・Nerai（狙っている）・Komenaoshi（込め直している）・
+-- Machi（相手を待っている）。飛び道具の無い部隊は nil（#403 の構えて撃つモーションが読む）
+function TobidoguService.jotaiOf(butaiId: string): string?
+	local setsu = setsuOf(butaiId)
+	if not setsu then
+		return nil
+	end
+	if (midareMade[keyOf(butaiId)] or 0) > os.clock() then
+		return "Midare"
+	end
+	if not Tobidogu.uteru(ameKa(), setsu.yane) then
+		return "Ame"
+	end
+	local tai = taiOf[butaiId]
+	return if tai then tai.tai.jotai else "Machi"
+end
+
+local function toBool(value: unknown): boolean
+	return value == true or value == "true" or value == "on" or value == 1 or value == "1"
+end
+
+local function round1(value: number): number
+	return math.round(value * 10) / 10
+end
+
+local function registerDebugCommands()
+	DebugCommand.register(
+		"DumpTobidogu",
+		"",
+		"部隊の飛び道具（#402）の様子を JSON で返す。tai は飛び道具のある部隊ごとの種類 shurui・様子 jotai（Machi・Nerai・"
+			.. "Komenaoshi・Midare・Ame）・今の状態の残り秒 nokori・乱れの残り秒 midare・屋根の下か yane・狙っている帯の数 sen・"
+			.. "クライアントへ出している帯の数 obi・撃った回数 utta・隊の位置。obi は出している帯の合計（上限は obiMax）、"
+			.. "bairitsu は込め直しと予兆の倍率とミニマップに出すか、ame は雨か、hako は遮る物の箱の数、en は時間で消える"
+			.. "遮る領域（花吹雪）の数、kiroku は最近の斉射（部隊・出撃からの秒 t・帯の数 hon・出した帯 obi・プレイヤーごとの"
+			.. "結果 player（Hit・Guard・GuardWare・Invulnerable・Saegiri・Nashi）・遮られた数 saegi・当てた下忍の個体 kotai・"
+			.. "将 sho・減らした兵数 heisu）",
+		function()
+			local now = os.clock()
+			local tai = {}
+			for _, butai in ButaiService.list() do
+				local setsu = setsuOf(butai.id)
+				if setsu then
+					local item = taiOf[butai.id]
+					tai[butai.id] = {
+						shurui = setsu.shuruiId,
+						jotai = TobidoguService.jotaiOf(butai.id),
+						nokori = if item and item.tai.jotai ~= "Machi"
+							then round1(math.max(item.tai.made - now, 0))
+							else 0,
+						midare = round1(math.max((midareMade[keyOf(butai.id)] or 0) - now, 0)),
+						yane = setsu.yane,
+						sen = if item then #item.sen else 0,
+						obi = if item then #item.obi else 0,
+						utta = if item then item.utta else 0,
+						x = round1(butai.position.x),
+						z = round1(butai.position.z),
+						jonin = butai.jonin or false,
+						heisu = butai.heisu,
+					}
+				end
+			end
+			return HttpService:JSONEncode({
+				tai = tai,
+				obi = dashiteiruKazu(),
+				obiMax = Config.Tobidogu.ObiMax,
+				bairitsu = bairitsu,
+				ame = ameKa(),
+				hako = #hako,
+				en = #Saegiri.list(),
+				kiroku = kiroku,
+			})
+		end
+	)
+	DebugCommand.register(
+		"SetTobidogu",
+		"<部隊 ID> <種類の ID か off> [屋根の下か]",
+		"部隊の飛び道具（#402）を、配置の欄の代わりに決める（確認用。どの部隊にも付けられる）。種類は Config.luau の Tobidogu 節の "
+			.. "Shurui の行（Teppo）。off で撃たない部隊にする。決めたら Set:<種類>、外したら Off、部隊が無ければ NoButai、"
+			.. "種類が無ければ NoShurui を返す",
+		function(id: unknown, shuruiId: unknown, yane: unknown)
+			if type(id) ~= "string" or not ButaiService.get(id) then
+				return "NoButai"
+			end
+			local mae = taiOf[id]
+			if mae and taiNoObiWoKesu(mae) then
+				publish()
+			end
+			taiOf[id] = nil
+			if shuruiId == "off" or shuruiId == false then
+				kariSetsu[id] = false
+				return "Off"
+			end
+			local setsu = if type(shuruiId) == "string"
+				then setsuOfRan({ shurui = shuruiId, yane = toBool(yane) })
+				else false
+			if not setsu then
+				return "NoShurui"
+			end
+			kariSetsu[id] = setsu
+			return `Set:{setsu.shuruiId}`
+		end
+	)
+	DebugCommand.register(
+		"SetTobidoguBairitsu",
+		"<込め直しの倍率> <予兆の倍率>",
+		"飛び道具の込め直しの秒と予兆（狙う秒）の倍率を決める（策の側が書く状態の確認用。#402。1 で行の秒。鉄砲は込め直し "
+			.. "3.5 秒・予兆 1.2 秒なので、6 秒にするなら 1.714、1.6 秒にするなら 1.333）。決めた後の込め直しの秒と予兆の秒"
+			.. "（鉄砲の行）を返す",
+		function(komenaoshi: unknown, nerai: unknown)
+			TobidoguService.setKomenaoshiBairitsu(DebugCommand.toNumber(komenaoshi, "込め直しの倍率"))
+			TobidoguService.setNeraiBairitsu(DebugCommand.toNumber(nerai, "予兆の倍率"))
+			local teppo = Config.Tobidogu.Shurui.Teppo
+			return string.format(
+				"Komenaoshi:%.2f Nerai:%.2f",
+				Tobidogu.komenaoshiByoOf(teppo, bairitsu),
+				Tobidogu.neraiByoOf(teppo, bairitsu)
+			)
+		end
+	)
+	DebugCommand.register(
+		"SetTobidoguMinimap",
+		"<true か false>",
+		"飛び道具の射線をミニマップに出すかを決める（策の側が書く状態の確認用。#402）。決めた値を返す",
+		function(dasu: unknown)
+			TobidoguService.setMinimap(toBool(dasu))
+			return `Minimap:{bairitsu.minimap}`
+		end
+	)
+	DebugCommand.register(
+		"SetTobidoguAme",
+		"<true か false>",
+		"飛び道具から見た天気を雨にする（天気の状態 #404 ができるまでの確認用。#402）。雨の間は、屋根の下の印の無い隊は"
+			.. "撃たない。決めた値を返す",
+		function(ame: unknown)
+			ameShiken = toBool(ame)
+			return `Ame:{ameShiken}`
+		end
+	)
+	DebugCommand.register(
+		"MidasuTobidogu",
+		"<部隊 ID> [秒]",
+		"飛び道具のある部隊を乱れさせる（率いる将を倒された時と同じ。#402）。秒を省くと種類の行の Midare（鉄砲は 20）。"
+			.. "乱れさせたら Midare:<秒>、飛び道具の無い部隊は NoTobidogu を返す",
+		function(id: unknown, byo: unknown)
+			if type(id) ~= "string" then
+				return "NoTobidogu"
+			end
+			local seconds = if byo ~= nil then DebugCommand.toNumber(byo, "秒") else nil
+			if not TobidoguService.midasu(id, seconds) then
+				return "NoTobidogu"
+			end
+			return `Midare:{round1(math.max((midareMade[keyOf(id)] or 0) - os.clock(), 0))}`
+		end
+	)
+end
+
+function TobidoguService.start()
+	local created = Instance.new("Folder")
+	created.Name = Tobidogu.FOLDER
+	created.Parent = ReplicatedStorage
+	folder = created
+	publish()
+	publishMinimap()
+
+	StageService.started:Connect(function(info: StageService.StartInfo)
+		reset(info.stageId)
+	end)
+	StageService.phaseChanged:Connect(function(next: string)
+		if next == "Lobby" then
+			reset(nil)
+		end
+	end)
+	-- 率いる将（鉄砲頭）を倒された隊は乱れる
+	JoninService.defeated:Connect(function(id: string)
+		local kashira = kashiraOf[id]
+		if kashira then
+			midareMade[kashira.key] = os.clock() + kashira.byo
+		end
+	end)
+	registerDebugCommands()
+
+	task.spawn(function()
+		while true do
+			task.wait(Config.Tobidogu.Kankaku)
+			local ok, message = pcall(tick)
+			if not ok then
+				warn(`TobidoguService: 周期を進められなかった: {message}`)
+			end
+		end
+	end)
+end
+
+return TobidoguService

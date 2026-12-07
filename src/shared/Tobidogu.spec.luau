@@ -224,6 +224,19 @@ test("遮る物の箱は、帯の中心の線が最初に当たる所で帯を�
 	expect(Tobidogu.hakoMade({}, 0, 0, 0, -1, 90)).toBe(90)
 end)
 
+test("壁や岩で見通せなくなる手前で帯を切る", function()
+	-- z が -30 より北は見通せない壁
+	local function kabe(_ax: number, _az: number, _bx: number, bz: number): boolean
+		return bz > -30
+	end
+	expect(Tobidogu.mitooshiMade(kabe, 0, 0, 0, -1, 90, 2)).toBe(28)
+	expect(Tobidogu.mitooshiMade(kabe, 0, 0, 0, -1, 20, 2)).toBe(20)
+	expect(Tobidogu.mitooshiMade(kabe, 0, 0, 1, 0, 90, 2)).toBe(90)
+	expect(Tobidogu.mitooshiMade(kabe, 0, -40, 0, -1, 90, 2)).toBe(0)
+	expect(Tobidogu.mitooshiMade(nil, 0, 0, 0, -1, 90, 2)).toBe(90)
+	expect(Tobidogu.mitooshiMade(kabe, 0, 0, 0, -1, 0, 2)).toBe(0)
+end)
+
 test("隊と相手の間に遮る物の箱があれば当てない（陰に入る）", function()
 	local take: Tobidogu.Hako = { x = 0, z = -40, ux = 1, uz = 0, hx = 8, hz = 1.5 }
 	-- 竹束の向こう（陰）

@@ -32,6 +32,7 @@ local Hibana = require(ReplicatedStorage.Shared.Hibana)
 local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local YochoMitame = require(ReplicatedStorage.Shared.YochoMitame)
+local Saegiri = require(script.Parent.Saegiri)
 
 local Vfx = {}
 
@@ -1221,6 +1222,16 @@ function Vfx.hanafubuki(shape: HitShape.Shape, origin: HitShape.Origin): boolean
 	local hirogari = if shape.kind == "Sector" then shape.angle / 2 else 180
 	local position: Vector3 = origin.position
 	local look: Vector3 = origin.look
+	-- 花びらが舞っている間は、飛び道具の射線を遮る（#402。親 #398「結の桜吹雪が射線を遮る」）。遮る領域の窓口へ、判定と同じ
+	-- 扇か輪を登録するだけで、型・当たり・見た目は変えない
+	Saegiri.toroku({
+		x = position.X,
+		z = position.Z,
+		hankei = todoku,
+		mukiX = look.X,
+		mukiZ = look.Z,
+		hirogari = if wa then nil else hirogari,
+	}, Config.Tobidogu.HanafubukiSaegiri)
 	local HANAFUBUKI_DASU = 0.2
 	local model =
 		matome("Hanafubuki", math.max(def.Jumyo + HANAFUBUKI_DASU, def.Hanabira.Dasu + def.Hanabira.Jumyo) + 0.5)

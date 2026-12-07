@@ -138,6 +138,9 @@ local YAKUSHA_COLOR = Color3.fromRGB(240, 240, 120)
 -- 試験用ステージの出撃地点の目印の大きさ（プレースの出撃地点と同じ。スタッド）
 local SHUTSUGEKI_SIZE = Vector3.new(4, 1, 4)
 local SHUTSUGEKI_COLOR = Color3.fromRGB(120, 230, 120)
+-- 試験用ステージの飛び道具を遮る物の目印の高さ（スタッド）と色（#402）
+local SAEGIRI_HEIGHT = 4
+local SAEGIRI_COLOR = Color3.fromRGB(150, 140, 80)
 -- 試験用ステージの退避地点の目印の大きさ（スタッド）と色
 local TAIHI_SIZE = Vector3.new(4, 1, 4)
 local TAIHI_COLOR = Color3.fromRGB(120, 200, 255)
@@ -210,6 +213,7 @@ function HaichiService.placeShikenMejirushi(stageId: string): boolean
 			Mejirushi.DAIKAKEI_CHIIKI,
 			Mejirushi.TAIHI_CHITEN,
 			Mejirushi.EVENT_SCENE,
+			Mejirushi.SAEGIRI,
 		}
 	do
 		local old = folder:FindFirstChild(name)
@@ -343,7 +347,22 @@ function HaichiService.placeShikenMejirushi(stageId: string): boolean
 		yakushaFolder.Parent = sceneFolder
 		sceneFolder.Parent = eventSceneFolder
 	end
+	-- 飛び道具の射線を遮る物（#402。竹束・土塁）。パーツの X が幅、Z が奥行きで、奥行きの向きが facing
+	local saegiriFolder = Instance.new("Folder")
+	saegiriFolder.Name = Mejirushi.SAEGIRI
+	for _, saegiri in mejirushi.saegiri or {} do
+		local ground = groundPoint(center, saegiri.x, saegiri.z) + Vector3.new(0, SAEGIRI_HEIGHT / 2, 0)
+		local facingX, facingZ = Haichi.facingOf(saegiri.facing)
+		makeMarker(
+			saegiri.id,
+			Vector3.new(saegiri.sizeX, SAEGIRI_HEIGHT, saegiri.sizeZ),
+			CFrame.lookAt(ground, ground + Vector3.new(facingX, 0, facingZ)),
+			SAEGIRI_COLOR,
+			saegiriFolder
+		)
+	end
 	kyotenFolder.Parent = folder
+	saegiriFolder.Parent = folder
 	tsunagariFolder.Parent = folder
 	rakusekiFolder.Parent = folder
 	daikakeiFolder.Parent = folder

@@ -73,6 +73,7 @@ local KetchakuService = require(Services:WaitForChild("KetchakuService"))
 local UchitoriService = require(Services:WaitForChild("UchitoriService"))
 local GundanService = require(Services:WaitForChild("GundanService"))
 local OiteMugenService = require(Services:WaitForChild("OiteMugenService"))
+local TobidoguService = require(Services:WaitForChild("TobidoguService"))
 local HonjinBunriService = require(Services:WaitForChild("HonjinBunriService"))
 local HojuTempoService = require(Services:WaitForChild("HojuTempoService"))
 local IdoService = require(Services:WaitForChild("IdoService"))
@@ -151,6 +152,8 @@ UchitoriService.start()
 GundanService.start()
 -- 無限の追手（#212）。済んだ段を DankaiService から受け、軍団の帳簿（GundanService）で枠を出し直す
 OiteMugenService.start()
+-- 部隊の飛び道具（#402）。部隊・将・軍団の帳簿・下忍の個体を読むので、その後に始める
+TobidoguService.start()
 HonjinBunriService.start()
 HojuTempoService.start()
 -- 着いたサーバーの出撃はほかのサービスを使うので、最後に始める

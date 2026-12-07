@@ -65,7 +65,17 @@ export type Susumi = "Nerau" | "Utsu" | "Yameru"
 -- 狙う相手の候補。jun は先に狙う順（小さいほど先。プレイヤー 1・将 2・部隊 3）
 export type Koho = { x: number, z: number, jun: number }
 
+-- 2 点の間を見通せるか（道の障壁の壁と落石の岩。Kata.luau の Mitooshi と同じ形）
+export type Mitooshi = (ax: number, az: number, bx: number, bz: number) -> boolean
+
 local Tobidogu = {}
+
+-- サーバーがクライアントへ知らせる置き場所（ReplicatedStorage の下の Folder の名前）と、その Attribute の名前。
+-- SHASEN は今出している射線の帯（obiTextOf の文字列。全部の隊を合わせて ObiMax 本まで）、MINIMAP は射線をミニマップに
+-- 出すか（真偽値。策の側が書く状態）
+Tobidogu.FOLDER = "Tobidogu"
+Tobidogu.SHASEN_ATTRIBUTE = "Shasen"
+Tobidogu.MINIMAP_ATTRIBUTE = "Minimap"
 
 local EPSILON = 1e-6
 
@@ -277,6 +287,35 @@ function Tobidogu.hakoMade(hako: { Hako }, ox: number, oz: number, dx: number, d
 		end
 	end
 	return made
+end
+
+-- 位置 (ox, oz) から向き (dx, dz)（長さ 1）へ延びる長さ nagasa の線が、見通せなくなる（壁か岩に当たる）手前までの距離。
+-- kizami（スタッド。省くと 2）ごとに先を見て、見通せなくなった 1 つ手前の距離を返す。端まで見通せれば nagasa
+function Tobidogu.mitooshiMade(
+	mitooshi: Mitooshi?,
+	ox: number,
+	oz: number,
+	dx: number,
+	dz: number,
+	nagasa: number,
+	kizami: number?
+): number
+	if not mitooshi or nagasa <= 0 then
+		return math.max(nagasa, 0)
+	end
+	local haba = math.max(kizami or 2, 0.1)
+	local mae = 0
+	local saki = math.min(haba, nagasa)
+	while true do
+		if not mitooshi(ox, oz, ox + dx * saki, oz + dz * saki) then
+			return mae
+		end
+		if saki >= nagasa then
+			return nagasa
+		end
+		mae = saki
+		saki = math.min(saki + haba, nagasa)
+	end
 end
 
 -- 2 点 (ax, az)・(bx, bz) の間の線分が、遮る物の箱のどれかを横切るか（どちらかの点が箱の中でも true）
