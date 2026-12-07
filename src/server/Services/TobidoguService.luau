@@ -64,8 +64,9 @@ type Tai = {
 	-- 狙い始めた時の隊の位置（帯の元）
 	ox: number,
 	oz: number,
-	-- 狙っている帯（遮る物と壁の手前で切った後）
+	-- 狙っている帯（遮る物と壁の手前で切った後）と、切る前の帯（同じ並び。遮られたかの記録に使う）
 	sen: { Tobidogu.Sen },
+	moto: { Tobidogu.Sen },
 	-- クライアントへ出している帯（出していなければ空）
 	obi: { Tobidogu.Obi },
 	-- 撃った回数
@@ -267,6 +268,7 @@ end
 local function taiNoObiWoKesu(tai: Tai): boolean
 	local deteita = #tai.obi > 0
 	tai.sen = {}
+	tai.moto = {}
 	tai.obi = {}
 	return deteita
 end
@@ -278,8 +280,10 @@ local function nerau(butai: Butai.Butai, setsu: Setsu, tai: Tai, mato: { Tobidog
 	local mitooshi = mitooshiOf(butai.gun)
 	tai.ox, tai.oz = ox, oz
 	tai.sen = {}
+	tai.moto = {}
 	tai.obi = {}
 	for _, sen in Tobidogu.obiNarabe(ox, oz, mato, shurui, hon) do
+		table.insert(tai.moto, table.clone(sen))
 		local dx, dz = (sen.x2 - ox) / shurui.Nagasa, (sen.z2 - oz) / shurui.Nagasa
 		local made = Tobidogu.hakoMade(hako, ox, oz, dx, dz, shurui.Nagasa)
 		made = Tobidogu.mitooshiMade(mitooshi, ox, oz, dx, dz, made)
@@ -345,14 +349,20 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 	local amount = Stats.damage(1, shurui.Iryoku, 0)
 	-- 1 回の斉射で同じ相手に 2 度は当てない（重なった帯）
 	local sumi: { [any]: boolean } = {}
-	for _, sen in tai.sen do
+	for index, sen in tai.sen do
+		-- プレイヤーは、切る前の帯の中にいて当たらなかった時も、遮られたと記録する（帯は遮る物の手前で切ってある）
+		local motoSen = tai.moto[index] or sen
 		for _, member in members do
 			local position = member.root.Position
-			if not sumi[member.player] and Tobidogu.obiNoNaka(sen, position.X, position.Z, params.PlayerHankei) then
-				sumi[member.player] = true
-				if saegirareru(position.X, position.Z) then
-					kekka.player[member.player.Name] = "Saegiri"
+			local name = member.player.Name
+			if not sumi[member.player] and Tobidogu.obiNoNaka(motoSen, position.X, position.Z, params.PlayerHankei) then
+				if not Tobidogu.obiNoNaka(sen, position.X, position.Z, params.PlayerHankei) then
+					kekka.saegi += 1
+					kekka.player[name] = "Saegiri"
+				elseif saegirareru(position.X, position.Z) then
+					kekka.player[name] = "Saegiri"
 				else
+					sumi[member.player] = true
 					local outcome = DamageService.damage(member.player, {
 						origin = moto,
 						power = shurui.Iryoku,
@@ -360,7 +370,7 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 						guardWaru = shurui.GuardWaru,
 						moto = `Tobidogu:{butai.id}`,
 					})
-					kekka.player[member.player.Name] = if outcome then outcome.result else "Nashi"
+					kekka.player[name] = if outcome then outcome.result else "Nashi"
 				end
 			end
 		end
@@ -463,7 +473,7 @@ local function tick()
 			end
 			local tai = taiOf[butai.id]
 			if not tai then
-				tai = { tai = Tobidogu.newTai(), ox = 0, oz = 0, sen = {}, obi = {}, utta = 0 }
+				tai = { tai = Tobidogu.newTai(), ox = 0, oz = 0, sen = {}, moto = {}, obi = {}, utta = 0 }
 				taiOf[butai.id] = tai
 			end
 			local midare = (midareMade[key] or 0) > now
