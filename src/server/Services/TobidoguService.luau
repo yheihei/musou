@@ -24,7 +24,7 @@
 -- - 天気（#404）が雨の間は撃たない。屋根の下の印（配置の tobidogu の yane）がある隊だけは雨でも撃てる（Tobidogu.uteru）。
 --   雨かを読むのは下の ameKa の 1 か所だけ（天気の状態ができるまでは、窓口の SetTobidoguAme の値）
 -- - 下忍の個体の動き（近づいて斬る）と構えて撃つモーションは変えていない（#403）。今の隊の様子は jotaiOf で引ける
--- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu
+-- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -790,6 +790,25 @@ local function registerDebugCommands()
 		function(ame: unknown)
 			ameShiken = toBool(ame)
 			return `Ame:{ameShiken}`
+		end
+	)
+	DebugCommand.register(
+		"SaegiruTobidogu",
+		"<プレイヤー名> [半径] [秒]",
+		"プレイヤーの今の位置に、飛び道具の射線を遮る領域（結の花吹雪と同じ窓口 Combat/Saegiri。全周）を登録する（結のいない"
+			.. "ステージでの確認用。#402）。半径を省くと 16、秒を省くと Tobidogu 節の HanafubukiSaegiri。登録したら "
+			.. "Saegiri:<半径>:<秒>、キャラクターが無ければ NoCharacter を返す",
+		function(name: unknown, hankei: unknown, byo: unknown)
+			local player = DebugCommand.findPlayer(name)
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if not root or not root:IsA("BasePart") then
+				return "NoCharacter"
+			end
+			local r = if hankei ~= nil then DebugCommand.toNumber(hankei, "半径") else 16
+			local seconds = if byo ~= nil then DebugCommand.toNumber(byo, "秒") else Config.Tobidogu.HanafubukiSaegiri
+			Saegiri.toroku({ x = root.Position.X, z = root.Position.Z, hankei = r }, seconds)
+			return `Saegiri:{r}:{seconds}`
 		end
 	)
 	DebugCommand.register(

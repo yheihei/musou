@@ -194,14 +194,24 @@ local function yomu(text: unknown)
 end
 
 function ShasenController.start()
-	task.spawn(function()
-		local shirase = ReplicatedStorage:WaitForChild(Tobidogu.FOLDER)
+	local tsunaida = false
+	local function tsunagu(shirase: Instance)
+		if tsunaida or shirase.Name ~= Tobidogu.FOLDER then
+			return
+		end
+		tsunaida = true
 		shirase:GetAttributeChangedSignal(Tobidogu.SHASEN_ATTRIBUTE):Connect(function()
 			yomu(shirase:GetAttribute(Tobidogu.SHASEN_ATTRIBUTE))
 		end)
 		-- Folder と一緒に届いた値（途中参加）も読む
 		yomu(shirase:GetAttribute(Tobidogu.SHASEN_ATTRIBUTE))
-	end)
+	end
+	-- Folder はサーバーが起動の終わりのほうで作るので、届くのを待つ（WaitForChild の警告を出さない）
+	ReplicatedStorage.ChildAdded:Connect(tsunagu)
+	local aru = ReplicatedStorage:FindFirstChild(Tobidogu.FOLDER)
+	if aru then
+		tsunagu(aru)
+	end
 end
 
 return ShasenController
