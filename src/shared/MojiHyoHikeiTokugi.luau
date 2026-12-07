@@ -12,6 +12,13 @@ local gyo: { { string } } = {
 	{ "Hikei.Chohatsu.Name", "挑発", "Taunt" },
 	{ "Hikei.Kishinka.Name", "鬼神化", "Demon Form" },
 	{ "Hikei.Daikatsu.Name", "大喝", "War Cry" },
+	-- 系統の名前と、数えたものの名前（Jukurendo.nameOf・countNameOf。日本語は Jukurendo.luau の定義と同じ）
+	{ "Keito.Buyu.Name", "武勇", "Valor" },
+	{ "Keito.Buyu.Count", "撃破数", "KOs" },
+	{ "Keito.Chiryaku.Name", "知略", "Cunning" },
+	{ "Keito.Chiryaku.Count", "制圧数", "Captures" },
+	{ "Keito.Kenro.Name", "堅牢", "Fortitude" },
+	{ "Keito.Kenro.Count", "救援数", "Relief KOs" },
 }
 
 return gyo

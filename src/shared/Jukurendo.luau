@@ -20,6 +20,7 @@
 
 local Config = require("./Config")
 local Hikei = require("./Hikei")
+local Moji = require("./Moji")
 
 export type Keito = "Buyu" | "Chiryaku" | "Kenro"
 export type KeitoDef = Config.KeitoDef
@@ -88,6 +89,17 @@ Jukurendo.countNames = {
 	Chiryaku = "制圧数",
 	Kenro = "救援数",
 } :: { [string]: string }
+
+-- 系統の名前（今の言語。表に無い系統は ID のまま）
+function Jukurendo.nameOf(keito: string): string
+	return Moji.namae(`Keito.{keito}.Name`, Jukurendo.names[keito] or keito)
+end
+
+-- 系統の数えたものの名前（今の言語。表に無い系統は nil）
+function Jukurendo.countNameOf(keito: string): string?
+	local name = Jukurendo.countNames[keito]
+	return if name then Moji.namae(`Keito.{keito}.Count`, name) else nil
+end
 
 -- M1 で最初から使えた秘計（M1 の8種）。M1 から遊んでいる人が覚えている扱いにする秘計で、後から秘計を足しても変えない
 Jukurendo.M1_HIKEI = {

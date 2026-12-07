@@ -37,6 +37,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Jukurendo = require(ReplicatedStorage.Shared.Jukurendo)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local PanelYohaku = require(ReplicatedStorage.Shared.PanelYohaku)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
@@ -53,8 +54,8 @@ local Ui = require(script.Parent.Parent.Ui)
 local ResultController = {}
 
 -- 得た巻物と熟練度の欄の見出し
-local MAKIMONO_TITLE = "得た巻物"
-local JUKURENDO_TITLE = "秘計の熟練度"
+local MAKIMONO_TITLE = "Result.Section.Makimono"
+local JUKURENDO_TITLE = "Result.Section.Jukurendo"
 
 -- パネルの幅と内側の余白、行の高さ（熟練度は小さい文字の詰めた行）、ボタンの大きさと間隔（ピクセル）
 local PANEL_WIDTH = 520
@@ -115,7 +116,7 @@ type Gui = {
 }
 
 -- 見出しの付いた欄。欄の枠と、行を入れる Frame を返す。order は欄の並び順
-local function section(name: string, title: string, order: number): (Frame, Frame)
+local function section(name: string, titleKey: string, order: number): (Frame, Frame)
 	local list = Ui.create("Frame", {
 		Name = "List",
 		LayoutOrder = 1,
@@ -140,7 +141,7 @@ local function section(name: string, title: string, order: number): (Frame, Fram
 			Font = Ui.Font.Heavy,
 			TextSize = Ui.TextSize.Large,
 			TextColor3 = Ui.Color.Accent,
-			Text = title,
+			MojiKey = titleKey,
 		}),
 		list,
 	})
@@ -221,14 +222,14 @@ local function buildGui(): Gui
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Text = "",
 	})
-	local membersFrame, members = section("Members", "撃破数", 4)
+	local membersFrame, members = section("Members", "Result.Section.Gekihasu", 4)
 	local makimono, makimonoList = section("Makimono", MAKIMONO_TITLE, 5)
 	local jukurendo, jukurendoList = section("Jukurendo", JUKURENDO_TITLE, 6)
-	local learned, learnedList = section("NewlyLearned", "新しく覚えた秘計", 7)
+	local learned, learnedList = section("NewlyLearned", "Result.Section.NewlyLearned", 7)
 	-- 巻物と熟練度の報酬は無い（#150・#151 の 2026-11-16 の PM判断）。欄は作るが出さない
 	makimono.Visible = false
 	jukurendo.Visible = false
-	local unlocked, unlockedList = section("NewlyUnlocked", ResultMessage.unlockedTitleOf(false, false), 8)
+	local unlocked, unlockedList = section("NewlyUnlocked", "Result.Section.NewlyUnlocked", 8)
 	-- 撃破数の行の名前と頭をそろえる
 	for _, list in { makimonoList, jukurendoList, learnedList, unlockedList } do
 		Ui.create("UIPadding", { PaddingLeft = UDim.new(0, 10), Parent = list })
@@ -243,7 +244,7 @@ local function buildGui(): Gui
 		Size = UDim2.fromOffset(BUTTON_WIDTH, BUTTON_HEIGHT),
 		Font = Ui.Font.Heavy,
 		TextSize = Ui.TextSize.Large,
-		Text = "もう一度挑む",
+		MojiKey = "Result.Retry",
 	})
 	local returnToLobby = Ui.button({
 		Name = "ReturnToLobby",
@@ -251,7 +252,7 @@ local function buildGui(): Gui
 		Size = UDim2.fromOffset(BUTTON_WIDTH, BUTTON_HEIGHT),
 		Font = Ui.Font.Heavy,
 		TextSize = Ui.TextSize.Large,
-		Text = "ロビーへ戻る",
+		MojiKey = "Result.ReturnToLobby",
 	})
 	-- 並べる位置とゲームパッドの左右の行き来は、結果を受けたときに出すボタンで決める（placeButtons）
 	local waiting = Ui.text({
@@ -519,8 +520,8 @@ end
 local function paintMihozon(gui: Gui)
 	local tokugi = TokugiClient.get()
 	local jukurendo = JukurendoClient.get()
-	gui.makimonoTitle.Text = ResultMessage.titleOf(MAKIMONO_TITLE, tokugi ~= nil and tokugi.unsaved)
-	gui.jukurendoTitle.Text = ResultMessage.titleOf(JUKURENDO_TITLE, jukurendo ~= nil and jukurendo.unsaved)
+	gui.makimonoTitle.Text = ResultMessage.titleOf(Moji.get(MAKIMONO_TITLE), tokugi ~= nil and tokugi.unsaved)
+	gui.jukurendoTitle.Text = ResultMessage.titleOf(Moji.get(JUKURENDO_TITLE), jukurendo ~= nil and jukurendo.unsaved)
 	gui.unlockedTitle.Text = ResultMessage.unlockedTitleOf(
 		unlockedMikakunin,
 		Players.LocalPlayer:GetAttribute(Progress.MIHOZON_ATTRIBUTE) == true
@@ -703,6 +704,7 @@ function ResultController.start()
 		if result then
 			fill(gui, result)
 			paintMihozon(gui)
+			refresh()
 		end
 	end)
 	-- 渡される PartyState は、続けて届いたときに最新でないことがある（決着から結果までが同じフレームに届く）。
