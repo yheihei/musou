@@ -377,3 +377,16 @@ test(
 		expect(#deta).toBe(1)
 	end
 )
+
+test("自前の表の英語の文には、日本語の字（かな・漢字・全角の記号）が無い", function()
+	for key, bun in MojiHyo.en do
+		for _, code in utf8.codes(bun) do
+			local nihongo = (code >= 0x3000 and code <= 0x30FF)
+				or (code >= 0x3400 and code <= 0x9FFF)
+				or (code >= 0xFF00 and code <= 0xFFEF)
+			if nihongo then
+				error(`{key} の英語の文「{bun}」に日本語の字がある`, 0)
+			end
+		end
+	end
+end)

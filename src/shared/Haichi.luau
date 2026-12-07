@@ -14,6 +14,7 @@ local Heiki = require("./Heiki")
 local PartySize = require("./PartySize")
 local Heitansen = require("./Heitansen")
 local Hikei = require("./Hikei")
+local Moji = require("./Moji")
 local Mon = require("./Mon")
 local Stages = require("./Stages")
 
@@ -1667,6 +1668,37 @@ definitions.Iga1Gundan = {
 }
 
 Haichi.definitions = definitions
+
+-- 拠点の名前のキー（文字の表の Kyoten.<ステージ>.<拠点>.Name）。拠点の表を分け合う配置（伊賀1 の比較用の定義）は、
+-- ステージ ID がいちばん若い配置（伊賀1）のキーを使う
+local kyotenKey: { [Kyoten]: string } = {}
+do
+	local ids: { string } = {}
+	for id in definitions do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	for _, id in ids do
+		for _, kyoten in definitions[id].kyoten do
+			if kyotenKey[kyoten] == nil then
+				kyotenKey[kyoten] = `Kyoten.{definitions[id].stageId}.{kyoten.id}.Name`
+			end
+		end
+	end
+end
+
+-- 拠点の名前の符号（サーバーが Attribute・Remote で送り、クライアントが Moji.toku で今の言語の名前にする。#392）。
+-- 表に行が無ければ配置の name、name も無ければ拠点 ID を出す
+function Haichi.kyotenFugoOf(kyoten: Kyoten): string
+	local kawari = kyoten.name or kyoten.id
+	local key = kyotenKey[kyoten]
+	return if key then Moji.namaeFugo(key, kawari) else kawari
+end
+
+-- 画面に出す拠点の名前（今の言語）
+function Haichi.kyotenNameOf(kyoten: Kyoten): string
+	return Moji.toku(Haichi.kyotenFugoOf(kyoten))
+end
 
 -- ステージの配置の構成。まだ無いステージは nil
 function Haichi.get(stageId: string): Haichi?

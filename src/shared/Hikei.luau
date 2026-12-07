@@ -5,6 +5,7 @@
 
 local Config = require("./Config")
 local Gun = require("./Gun")
+local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 
 -- 対象の取り方
@@ -177,6 +178,12 @@ local definitions: { [string]: Definition } = {
 }
 
 Hikei.definitions = definitions
+
+-- 画面に出す秘計の名前（今の言語。文字の表の Hikei.<id>.Name）。表に行が無ければ定義の displayName、定義に無い ID は ID（#392）
+function Hikei.nameOf(id: string): string
+	local definition = definitions[id]
+	return Moji.namae(`Hikei.{id}.Name`, if definition then definition.displayName else id)
+end
 
 function Hikei.get(id: string): Definition?
 	return definitions[id]

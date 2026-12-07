@@ -7,6 +7,7 @@
 
 local Characters = require("./Characters")
 local Gun = require("./Gun")
+local Moji = require("./Moji")
 
 export type ClanId = Characters.ClanId
 
@@ -528,6 +529,12 @@ end
 -- 起動のときに、サーバーとクライアントの入口が1回ずつ呼ぶ（Roblox の API を使わないよう、Studio かは引数でもらう）
 function Stages.kimeruShikenEntry(isStudio: boolean)
 	Stages.SHIKEN_ENTRY = Stages.shikenEntryOf(isStudio)
+end
+
+-- 画面に出すステージの名前（今の言語。文字の表の Stage.<id>.Name）。表に行が無ければ定義の displayName、定義に無い ID は ID（#392）
+function Stages.nameOf(id: string): string
+	local stage = definitions[id]
+	return Moji.namae(`Stage.{id}.Name`, if stage then stage.displayName else id)
 end
 
 function Stages.get(id: string): Stage?

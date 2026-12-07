@@ -11,6 +11,7 @@
 -- プレイヤーの名前・操作キャラクターの名札・台詞の話者・出撃前の画面は、表示名（displayName）のまま出す。
 
 local Gun = require("./Gun")
+local Moji = require("./Moji")
 
 export type ClanId = "Iga" | "Koga" | "Fuma" | "Saika"
 export type Bukishu = "Shuriken" | "Katana" | "Doku" | "Zanbato"
@@ -839,13 +840,37 @@ function Characters.playableOf(clan: ClanId): { Character }
 	return result
 end
 
--- ミニマップで上忍と首領に添える頭文字。定義に initial が無ければ表示名の1文字目、定義に無い ID は ID の1文字目
+-- 画面に出すキャラクターの名前（今の言語。文字の表の Character.<id>.Name）。表に行が無ければ定義の displayName、
+-- 定義に無い ID は ID。定義の displayName は日本語の名前で、サーバーのログと窓口の返り値が読む（#392）
+function Characters.nameOf(id: string): string
+	local character = definitions[id]
+	return Moji.namae(`Character.{id}.Name`, if character then character.displayName else id)
+end
+
+-- 同じ名前の符号（サーバーが Attribute・Remote で送り、クライアントが Moji.toku で今の言語の名前にする）
+function Characters.nameFugoOf(id: string): string
+	local character = definitions[id]
+	return Moji.namaeFugo(`Character.{id}.Name`, if character then character.displayName else id)
+end
+
+-- 画面に出すクランの名前（今の言語。文字の表の Clan.<id>.Name）
+function Characters.clanNameOf(clan: string): string
+	return Moji.namae(`Clan.{clan}.Name`, (Characters.clanNames :: { [string]: string })[clan] or clan)
+end
+
+-- 画面に出す奥義の名前（今の言語。文字の表の Ougi.<id>.Name）
+function Characters.ougiNameOf(ougi: string): string
+	return Moji.namae(`Ougi.{ougi}.Name`, Characters.ougiNames[ougi] or ougi)
+end
+
+-- ミニマップで上忍と首領に添える頭文字（今の言語。文字の表の Character.<id>.Initial）。定義に initial が無ければ
+-- 名前（Characters.nameOf）の1文字目、定義に無い ID は ID の1文字目
 function Characters.initialOf(id: string): string
 	local character = definitions[id]
 	if character and character.initial then
-		return character.initial
+		return Moji.namae(`Character.{id}.Initial`, character.initial)
 	end
-	local name = if character then character.displayName else id
+	local name = Characters.nameOf(id)
 	local second = utf8.offset(name, 2)
 	return if second then string.sub(name, 1, second - 1) else name
 end
@@ -864,14 +889,25 @@ local SHIKEN_JONIN = "上忍"
 -- 首領は表記の後ろに半角の空白で区切って正式な名前を残す（「味方首領 ハヤテ」）。
 -- 試験用の NPC は「試験の上忍」を縮めて番号（bango）を続け（「上忍1」）、首領は表記に続ける（番号が無ければ表記だけの「敵首領」）。
 -- 定義に無い ID は ID を名前にする。表記を足すのはここで1回だけで、出来上がった名前に重ねて足さない
+-- 文は文字の表（Senjo.*）から今の言語で引く。サーバーとテストは日本語（今までと同じ文）
 function Characters.senjoNameOf(id: string, gun: Gun.Gun, shuryo: boolean): string
-	local hyoki = Characters.SHURYO_HYOKI[gun]
+	return Moji.toku(Characters.senjoFugoOf(id, gun, shuryo))
+end
+
+-- 戦場の名前の符号（サーバーが Attribute・Remote で送り、クライアントが Moji.toku で今の言語の名前にする。#392）。
+-- 組み立ては senjoNameOf の決まりと同じ
+function Characters.senjoFugoOf(id: string, gun: Gun.Gun, shuryo: boolean): string
+	local hyoki = Moji.namaeFugo(`Senjo.Hyoki.{gun}.Shuryo`, Characters.SHURYO_HYOKI[gun])
 	local character = definitions[id]
 	if character and character.shiken then
-		return (if shuryo then hyoki else SHIKEN_JONIN) .. (character.bango or "")
+		local bango = character.bango or ""
+		if shuryo then
+			return if bango == "" then hyoki else Moji.fugo("Senjo.ShuryoBango", { hyoki = hyoki, bango = bango })
+		end
+		return Moji.fugo("Senjo.NameBango", { bango = bango, kawari = SHIKEN_JONIN .. bango })
 	end
-	local name = if character then character.displayName else id
-	return if shuryo then `{hyoki} {name}` else name
+	local name = Characters.nameFugoOf(id)
+	return if shuryo then Moji.fugo("Senjo.Name", { hyoki = hyoki, name = name }) else name
 end
 
 -- 同じ人物かを見分ける ID（#195）。別の出会いとして ID を分けた仮の役は最初の出会いの ID（honnin）、ほかは自分の ID。定義に無い ID はそのまま
