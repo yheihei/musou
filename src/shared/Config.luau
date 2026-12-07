@@ -287,6 +287,7 @@ export type ActionSection = {
 	Down: ActionTimeline,
 	GetUp: ActionTimeline,
 	GuardHit: ActionTimeline,
+	GuardWare: ActionTimeline,
 }
 
 -- ガードで防いだ当たりの押し戻し（#56 の PM判断 2026-11-04 20:47。#108 の敵のガードと共通）。計算は GuardOshi.luau
@@ -306,6 +307,7 @@ export type GuardOshiDef = {
 
 export type GuardSection = {
 	Angle: number,
+	WareDamage: number,
 	Oshi: GuardOshiDef,
 }
 
@@ -4951,6 +4953,10 @@ local Config: Config = {
 		GetUp = { Startup = 0, Active = 0, Recovery = 0.5, CancelFrom = 0.5, Advance = 0 },
 		-- ガードで受けたときの短い硬直。ガードは続いていて、押したままならガードに戻る
 		GuardHit = { Startup = 0, Active = 0, Recovery = 0.25, CancelFrom = 0.25, Advance = 0, Next = "Guard" },
+		-- ガードを割られた後の大きな隙（#402。本人 2026-12-07「鉄砲は一発でガードが割れ、大きな隙ができる」。秒は PM の仮の値）。
+		-- ガードを割る当たり（Damage.luau の guardWaru）を正面のガードで受けると始まる。動けず、ガードも緊急回避も奥義も
+		-- 出せず、この間の当たりは防げない（ガードへは戻らない）
+		GuardWare = { Startup = 0, Active = 0, Recovery = 1.5, CancelFrom = 1.5, Advance = 0 },
 	},
 
 	-- ジャンプ。操作は Roblox 標準の Space と A
@@ -4963,6 +4969,9 @@ local Config: Config = {
 	-- ガード（Shift / L1）。押している間は動けず、向きも変わらない。正面の判定は Guard.luau が計算する
 	Guard = {
 		Angle = 140, -- 正面とみなす角度（度）。この内からの攻撃は被ダメージ 0 になる
+		-- ガードを割る当たり（Damage.luau の guardWaru。#402）を正面のガードで受けた時に通すダメージの割合。0 なら通さず、
+		-- 割れて大きな隙（Action 節の GuardWare）ができるだけ（PM の仮の値）
+		WareDamage = 0,
 		-- 防いだ当たりの押し戻し（#56 の PM判断 2026-11-04 20:47。値は PM の仮案）。攻撃元から離れる水平の向きへ動かすだけで、
 		-- 向きは変えない。移動した先で次の当たりの正面を測り直すので、斜めや複数の方向から受けると側面や背面に回られる。
 		-- 窓の上限は、重なった多段で瞬間ワープしないためで、距離だけを打ち切る。秒はガードで受けた硬直（Action 節の GuardHit）より

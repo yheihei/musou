@@ -432,6 +432,10 @@ local function itemOf(action: string, step: number?): (string, number?)
 	if action == "Kizetsu" then
 		return "Flinch", nil
 	end
+	-- ガードを割られた隙（#402）も、専用のモーションができるまで、のけぞりのモーションを行動の長さまで伸ばして流す
+	if action == "GuardWare" then
+		return "Flinch", nil
+	end
 	if action == "GuardCounter" then
 		return "GuardCounter", nil
 	end
@@ -1162,7 +1166,7 @@ end
 export type Priority = "Action" | "Action2"
 
 -- 被弾の反応の行動
-local REACTIONS = { Flinch = true, Kizetsu = true, Down = true, GetUp = true, GuardHit = true }
+local REACTIONS = { Flinch = true, Kizetsu = true, Down = true, GetUp = true, GuardHit = true, GuardWare = true }
 -- 行動が続く間くり返すモーション。ガードは離すまで続く
 local LOOPED = { Guard = true }
 

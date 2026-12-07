@@ -203,6 +203,7 @@ local REACTIONS: { [string]: ActionState.Timeline } = {
 	Down = Config.Action.Down,
 	GetUp = Config.Action.GetUp,
 	GuardHit = Config.Action.GuardHit,
+	GuardWare = Config.Action.GuardWare,
 }
 
 -- ガード。離すまで続き、始めから次の行動（攻撃や奥義）を受け付ける
@@ -218,6 +219,7 @@ local LOCKS: { [string]: Lock } = {
 	Ougi = FULL_LOCK,
 	Guard = FULL_LOCK,
 	GuardHit = FULL_LOCK,
+	GuardWare = FULL_LOCK,
 	KinkyuKaihi = FULL_LOCK,
 	Flinch = FULL_LOCK,
 	Kizetsu = FULL_LOCK,

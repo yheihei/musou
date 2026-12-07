@@ -456,7 +456,7 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 	if outcome.amount > 0 then
 		humanoid.Health = math.max(humanoid.Health - outcome.amount, 0)
 		SoundPlayer.playAt("Hurt", root)
-	elseif outcome.result == "Guard" then
+	elseif outcome.result == "Guard" or outcome.result == "GuardWare" then
 		SoundPlayer.playAt("Guard", root)
 	end
 	if outcome.gauge > 0 then

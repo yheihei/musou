@@ -45,6 +45,9 @@ export type Attack = {
 	reaction: Reaction,
 	-- ガードで防げるか。省くと true（秘計の火や爆発は false）
 	guardable: boolean?,
+	-- ガードを割る当たりか（#402。部隊の飛び道具の鉄砲）。省くと false。正面のガードで受けると、防ぐ代わりにガードが割れて
+	-- 大きな隙（Config.luau の Action 節の GuardWare）ができる。ガードしていなければ、ほかの当たりと同じ
+	guardWaru: boolean?,
 	-- のけぞらない間（FlinchImmunity）を貫くか。省くと false
 	tsuranuku: boolean?,
 	-- 吹き飛ばす当たりなら、技の吹き飛ばす強さ（Knockback）。省くとその場で倒れる
@@ -84,13 +87,14 @@ export type Defender = {
 	airborne: boolean?,
 }
 
-export type Result = "Hit" | "Invulnerable" | "Guard"
+-- GuardWare は、ガードを割る当たりを正面のガードで受けて割られた（#402）
+export type Result = "Hit" | "Invulnerable" | "Guard" | "GuardWare"
 
 export type Outcome = {
 	result: Result,
 	-- 体力から引く量
 	amount: number,
-	-- 反応として始める行動（Flinch・Kizetsu・Down・GuardHit）。中断しないなら nil
+	-- 反応として始める行動（Flinch・Kizetsu・Down・GuardHit・GuardWare）。中断しないなら nil
 	action: string?,
 	-- 奥義ゲージの増加
 	gauge: number,
@@ -182,6 +186,15 @@ function Damage.resolve(defender: Defender, attack: Attack, now: number): Outcom
 		return outcome
 	end
 	if Damage.isGuarded(defender, attack) then
+		-- ガードを割る当たりは、防ぐ代わりに割れて大きな隙ができる（#402）。押し戻さず、ガードの成功にもしない
+		-- （ガードカウンターの機会にならない）。通すダメージは Guard 節の WareDamage の割合（0 なら通さない）
+		if attack.guardWaru then
+			outcome.result = "GuardWare"
+			outcome.action = "GuardWare"
+			outcome.amount = Stats.damage(1, attack.power, defender.defense) * math.max(Config.Guard.WareDamage, 0)
+			outcome.gauge = outcome.amount * Config.Ougi.GainPerDamageTaken
+			return outcome
+		end
 		outcome.result = "Guard"
 		outcome.action = "GuardHit"
 		if not defender.airborne then

@@ -3586,6 +3586,9 @@ test("整理の前後で全ての値が一致する", function()
 		end
 	end
 	SNAPSHOT.Action.Kizetsu = Config.Action.Kizetsu
+	-- ガードを割られた後の隙と、割れた時に通すダメージの割合（#402。値は Damage.spec.luau が確かめる）
+	SNAPSHOT.Action.GuardWare = Config.Action.GuardWare
+	SNAPSHOT.Guard.WareDamage = Config.Guard.WareDamage
 	SNAPSHOT.Damage.KizetsuImmunity = Config.Damage.KizetsuImmunity
 	-- 刀セットと斬馬刀セットは手で作ったクリップに合わせて発生と受付と倍率を決め直した（#141）
 	SNAPSHOT.Bukishu.Katana = Config.Bukishu.Katana

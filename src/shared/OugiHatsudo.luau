@@ -10,9 +10,10 @@
 -- - ダウン（Down）と起き上がり（GetUp）の最中は出せない。空中でのけぞっている間も出せない（AirFlinch）
 -- - 気絶（Kizetsu。カルマの瞳術。#108）の最中も出せない。のけぞりと違い、当たったら動けないことを読み合いにする型なので（仮の判断）。
 --   ストックで抜けられるようにするなら WARIKOMI へ移す
+-- - ガードを割られた隙（GuardWare。#402 の鉄砲）の最中も出せない（大きな隙を奥義で消さない。PM の仮の判断）
 -- - 1本の消費・威力・射程・無敵の時間・奥義の命中でゲージが溜まらないことは、割り込んだときも変えない
 
-export type Reason = "Dead" | "NoStock" | "NoOugi" | "Down" | "GetUp" | "AirFlinch" | "Kizetsu"
+export type Reason = "Dead" | "NoStock" | "NoOugi" | "Down" | "GetUp" | "AirFlinch" | "Kizetsu" | "GuardWare"
 
 local OugiHatsudo = {}
 
@@ -21,6 +22,7 @@ local KINSHI: { [string]: Reason } = {
 	Down = "Down",
 	GetUp = "GetUp",
 	Kizetsu = "Kizetsu",
+	GuardWare = "GuardWare",
 }
 
 -- 奥義で割り込める被弾の反応

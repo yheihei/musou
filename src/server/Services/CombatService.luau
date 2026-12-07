@@ -1044,7 +1044,7 @@ function CombatService.start()
 		"DumpOugi",
 		"<プレイヤー名>",
 		`奥義ゲージ（本数と次の1本までの量）・今の行動と、奥義の入力の結果（新しい順に {OUGI_LOG_MAX} 件まで）を JSON で返す。`
-			.. "result は Started（出した）か Rejected（出せなかった）、reason は出せなかった理由（Dead（倒れた体）・NoStock・NoOugi・Down・GetUp・AirFlinch・Kizetsu）、"
+			.. "result は Started（出した）か Rejected（出せなかった）、reason は出せなかった理由（Dead（倒れた体）・NoStock・NoOugi・Down・GetUp・AirFlinch・Kizetsu・GuardWare）、"
 			.. "from はそのときの行動（Idle・Flinch・GuardHit など）、stock は出す前の本数、after は出した後の本数、ago は入力からの秒数",
 		function(name)
 			local player = DebugCommand.findPlayer(name)
