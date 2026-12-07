@@ -5,10 +5,13 @@
 --
 -- - 経過時間は「分:秒」で書く。分は桁をそろえず、60 分を超えても分で数える（0:05、12:34、75:00）
 -- - 秒の端数は切り捨てる。負の値と数でない値は 0 秒にする
+-- - 勝敗の見出しと経過時間の行は、言語ごとの表から今の言語で引く（Moji.get。#391 の試し。ほかの文はまだ日本語の直書き）。
+--   今の言語を決めるのはクライアントだけなので、サーバーが呼ぶと日本語になる（JukurendoService のログ）
 
 local Characters = require("./Characters")
 local Hikei = require("./Hikei")
 local Jukurendo = require("./Jukurendo")
+local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 local Stages = require("./Stages")
 
@@ -31,7 +34,7 @@ ResultMessage.reasons = reasons
 
 -- 勝敗の見出し
 function ResultMessage.headline(victory: boolean): string
-	return if victory then "勝利" else "敗北"
+	return Moji.get(if victory then "Result.Headline.Victory" else "Result.Headline.Defeat")
 end
 
 -- 勝敗の理由の文。表に無い理由はそのまま返す
@@ -44,6 +47,11 @@ function ResultMessage.formatElapsed(seconds: number): string
 	-- 数でない値（NaN）は比べると偽になるので、負の値と同じく 0 秒にする
 	local total = if seconds > 0 then math.floor(seconds) else 0
 	return string.format("%d:%02d", total // 60, total % 60)
+end
+
+-- 経過時間の行（「経過時間　12:34」）
+function ResultMessage.elapsedOf(seconds: number): string
+	return Moji.get("Result.Elapsed", { time = ResultMessage.formatElapsed(seconds) })
 end
 
 -- 開放したステージの名前（「第1ステージ　風魔襲来」）。表に無い ID はそのまま返す

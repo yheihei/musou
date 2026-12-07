@@ -4,6 +4,7 @@
 キャラクター・秘計・ステージの名前は [names.md](names.md) と [hikei-tokugi.md](hikei-tokugi.md) にある。
 出典の行は `210076b` の時点のもの（`19b5547` で足した `Result.Reason.SoloShibo` は `5172960` の時点のもの。ずれた行は README の「差分の追跡」）。
 列と状態の意味は [README](README.md) にある。
+#391 から、`Result.Headline.Victory`・`Result.Headline.Defeat`・`Result.Elapsed` の 3 行は言語ごとの表（`src/shared/MojiHyo.luau`）にあり、画面が `Moji.get` で引く（README の「文を引く入口」。出典の列は移す前の行のまま）。
 `bda9337c`（#150・#151 の PM判断 2026-11-16）から、成長要素（特技ツリー・巻物・熟練度・秘計の習得条件）を通常の遊び方から外したので、`Result.Section.Makimono`・`Result.Section.Jukurendo`・`Result.Makimono`・`Result.Jukurendo` と、新しく覚えた秘計の行 は画面に出ない（行と訳は残す。コードに文が残っているものもある）。
 
 ## 勝敗と理由

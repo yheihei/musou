@@ -173,6 +173,8 @@ return game:GetService("ServerStorage").DebugCommand:GetAttribute("Response")
 プレースの本陣の柵に退避の口を切った後（`tools/place/iga1_kari.luau` の `MODE` の `"mon"` か、版 2026-11-20.1 での置き直し。PM判断 2026-11-20 11:45 と同じ日の本人の了承）は、当たりにしない区間が無くなるので、実行時に切る物は無い（`saku.nuke`・`saku.kitta` は空、`SakuMieru` と `kakushita` は 0、退避の通路の口は門のある口 `mon` に数える）。処理と `Saku.Kiru` は残し、口の無い柵を通路が横切るときに働く。
 `DumpOkimonoAtari` で、置いているか（`oiteiru`）・置いたときに道の障壁があったか（`shoheki`）・数（`kazu` の `Kura`・`Saku`・`SakuMieru`）・当たりにしなかった柵の区間（`saku.nuke`。部品の名前と、長さの向き `jiku` の座標 `a`〜`b`）・口の区間で切った柵（`saku.kitta`。見える区間 `mieru`・置いた見える部品の数 `oita`・元の部品の Transparency `moto`）・今見えなくしている元の部品の数（`kakushita`。当たりを外した後は 0）・道が柵の線を横切る口（`kuchi`。門のある口の数 `mon` と、門が無く柵を当たりにしなかった口 `nuke`）・衝突のグループがぶつかる相手（`group`。`Player` だけ true）・当たりから 2 より近い出撃地点と拠点の中心と退避地点（`chiten`。空が正しい）・出撃メンバーの位置と一番近い当たりまでの水平の距離（`member`）・作るときの問題（`mondai`）を見る。
 
+画面の文字の言語（#391。言語ごとの表から引く画面。`src/shared/Moji.luau`、入口の使い方は [docs/i18n/README.md](docs/i18n/README.md) の「文を引く入口」）は、`SetGengo <プレイヤー名> <en|ja|auto>` で本人の分だけ替える（Player の Attribute の `Gengo`。`auto` で消し、Roblox の言語が日本語なら日本語、それ以外は英語に戻す。出しているリザルトの見出しと経過時間の行はその場で替わる）。
+
 ## ディレクトリ構成
 
 ```

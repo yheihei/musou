@@ -8,6 +8,8 @@ local RunService = game:GetService("RunService")
 -- 開発確認用の欄（試験用ステージ）を出すかを、ほかのモジュールが読む前に決める（#185。本番では出さない）
 local Stages = require(ReplicatedStorage.Shared.Stages)
 Stages.kimeruShikenEntry(RunService:IsStudio())
+-- 画面の文字の言語を、画面のモジュールが読まれる前に決める（読み込んだ時に決まる。#391）
+require(script:WaitForChild("GengoKanri"))
 
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)

@@ -1,4 +1,5 @@
 --!strict
+local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 local ResultMessage = require("./ResultMessage")
 local Stages = require("./Stages")
@@ -229,4 +230,26 @@ end)
 
 test("守る人物が倒れた敗北の理由の文がある（#159）", function()
 	expect(ResultMessage.reasonOf("GoeiShibo")).toBe("守るべき仲間が倒れた")
+end)
+
+test("経過時間の行は、見出しと全角の空白と分:秒（移す前の直書きと同じ）", function()
+	expect(ResultMessage.elapsedOf(754)).toBe("経過時間　12:34")
+	expect(ResultMessage.elapsedOf(5)).toBe("経過時間　0:05")
+	expect(ResultMessage.elapsedOf(-1)).toBe("経過時間　0:00")
+end)
+
+test("今の言語が en なら、勝敗の見出しと経過時間の行は英語で出る（#391）", function()
+	Moji.setGengo("en")
+	local ok, err = pcall(function()
+		expect(ResultMessage.headline(true)).toBe("Victory")
+		expect(ResultMessage.headline(false)).toBe("Defeat")
+		expect(ResultMessage.elapsedOf(754)).toBe("Time  12:34")
+	end)
+	-- ほかの spec は既定の ja で走る
+	Moji.setGengo(Moji.KITEI)
+	if not ok then
+		error(err, 0)
+	end
+	expect(ResultMessage.headline(true)).toBe("勝利")
+	expect(ResultMessage.headline(false)).toBe("敗北")
 end)

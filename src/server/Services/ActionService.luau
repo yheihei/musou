@@ -73,6 +73,8 @@
 --   2026-10-31 17:45）
 -- - 窓口の SetInputKind で、本人の画面のボタン表記とゲームパッドで選ぶボタンの扱いを決める入力の種類を、Player の Attribute
 --   （InputMap.KIND_ATTRIBUTE）に書く（Studio の模擬入力はキーボード扱いで届くので、ゲームパッドの画面を確かめる用）
+-- - 窓口の SetGengo で、本人の画面の文字の言語（言語ごとの表から引く画面。ReplicatedStorage.Shared.Moji）を、Player の Attribute
+--   （Moji.ATTRIBUTE）に書く（Studio の言語を替えずに、英語と日本語の画面を確かめる用。#391）
 -- - 窓口の DumpMotions で、モーションの取得元（Motions.luau の MeshySources。Meshy のクリップと区間）と、
 --   項目ごとに入っている ID を確かめる（#67・#68・#120・#121・#88。Roblox へ公開するクリップの一覧にもなる）
 -- - 窓口の SetMotion で、武器種の行動と奥義のモーションの項目の ID と区間を差し替える（MotionPlayer.setTests。
@@ -97,6 +99,7 @@ local GuardCounterJikan = require(ReplicatedStorage.Shared.GuardCounterJikan)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local KinkyuKaihi = require(ReplicatedStorage.Shared.KinkyuKaihi)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
@@ -917,6 +920,25 @@ local function registerDebugCommands()
 			end
 			player:SetAttribute(InputMap.KIND_ATTRIBUTE, value)
 			return `{player.Name} の入力の種類を {value} にした`
+		end
+	)
+	DebugCommand.register(
+		"SetGengo",
+		"<プレイヤー名> <en|ja|auto>",
+		"本人の画面の文字の言語を決める（Player の Attribute の Gengo。auto で消し、Roblox の言語が日本語なら日本語、"
+			.. "それ以外は英語に戻す）。言語ごとの表から引く画面だけが替わる（ReplicatedStorage.Shared.Moji。#391）",
+		function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			local gengo = Moji.parseUwagaki(value)
+			if not gengo then
+				error(`en・ja・auto のどれかで指定する（{tostring(value)}）`, 0)
+			end
+			if gengo == "auto" then
+				player:SetAttribute(Moji.ATTRIBUTE, nil)
+				return `{player.Name} の言語を Roblox の言語で決めるように戻した`
+			end
+			player:SetAttribute(Moji.ATTRIBUTE, gengo)
+			return `{player.Name} の言語を {gengo} にした`
 		end
 	)
 	DebugCommand.register(

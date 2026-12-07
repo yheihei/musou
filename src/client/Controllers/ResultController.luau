@@ -2,6 +2,8 @@
 -- ステージのリザルト画面。Remotes.StageResult を受けて、画面の中央に勝敗と理由、経過時間、全員の撃破数、
 -- 本人が得た巻物、本人の上がった熟練度と新しく覚えた秘計、本人が新しく開放したステージを出す。
 -- 文は ReplicatedStorage.Shared.ResultMessage にある。
+-- 勝敗の見出しと経過時間の行は、言語ごとの表から今の言語で引く（Moji。#391 の試し）。出している間に言語が変わったら
+-- （GengoKanri.onKawatta）、受けた結果を書き直す。
 -- 次の行動はリーダーだけが選び、Remotes.Retry か Remotes.ReturnToLobby を送る。受け付けるかはサーバーが決める。
 --
 -- - 出すのは StageResult を受けた人（出撃して残っているメンバー）だけ。待機中の人には届かないので出さない
@@ -41,6 +43,7 @@ local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local ResultMessage = require(ReplicatedStorage.Shared.ResultMessage)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local IdoClient = require(script.Parent.Parent.IdoClient)
 local JukurendoClient = require(script.Parent.Parent.JukurendoClient)
 local PartyClient = require(script.Parent.Parent.PartyClient)
@@ -479,7 +482,7 @@ local function fill(gui: Gui, received: RemoteSchema.StageResult)
 	gui.headline.Text = ResultMessage.headline(received.victory)
 	gui.headline.TextColor3 = if received.victory then Ui.Color.Selected else Ui.Color.HealthLow
 	gui.reason.Text = ResultMessage.reasonOf(received.reason)
-	gui.elapsed.Text = `経過時間　{ResultMessage.formatElapsed(received.elapsed)}`
+	gui.elapsed.Text = ResultMessage.elapsedOf(received.elapsed)
 	clearRows(gui.members)
 	clearRows(gui.makimonoList)
 	clearRows(gui.jukurendoList)
@@ -694,6 +697,13 @@ function ResultController.start()
 		end
 		placeButtons(gui, shown)
 		refresh()
+	end)
+	-- 言語が変わったら、出している結果の文を今の言語で引き直す（#391。見出しと経過時間の行）
+	GengoKanri.onKawatta(function()
+		if result then
+			fill(gui, result)
+			paintMihozon(gui)
+		end
 	end)
 	-- 渡される PartyState は、続けて届いたときに最新でないことがある（決着から結果までが同じフレームに届く）。
 	-- 古い写しで結果を捨てないよう、最新の写しで決める
