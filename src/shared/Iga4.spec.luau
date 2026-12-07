@@ -1316,6 +1316,41 @@ test(
 		end
 		expect(Config.OkimonoMitame.Kanameishi.KamaeShuki).toBe(3)
 		expect(Config.OkimonoMitame.Kanameishi.IchidoByo).toBe(1.5)
+		-- 灯は働きの無い（狙う先の無い）兵器の行。サーバーが置く時に引く値（HeikiService の onStarted・okosu）が、働きが空でも
+		-- 引ける: 狙う先は空、模型の向きは 0、働いた時に働きを起こすまでの待ちは無い（門へ進んで打つ動きが無い）
+		local function nashi(_id: string): OkimonoMitame.Ten?
+			return nil
+		end
+		for _, heiki in list do
+			local nerai = OkimonoMitame.neraiOf(heiki.mitame, heiki.hataraki, nashi, nashi)
+			expect(nerai).toEqual({})
+			expect(OkimonoMitame.neraiMukiOf(heiki.x, heiki.z, nerai)).toBe(0)
+			expect(OkimonoMitame.monAkeruMachiOf(heiki.mitame, 0)).toBe(0)
+		end
+		-- 兵器の表の検査（Heiki.check）に、灯の行の誤りは無い（段・拠点・値の組）
+		local kyotenIds: { [string]: boolean } = {}
+		for _, kyoten in haichi.kyoten do
+			kyotenIds[kyoten.id] = true
+		end
+		local danIds: { [string]: boolean } = {}
+		for _, dan in teigi.dan do
+			danIds[dan.id] = true
+		end
+		local mondai = {}
+		for _, bun in
+			Heiki.check(function(stageId)
+				return if stageId == STAGE_ID then kyotenIds else {}
+			end, function()
+				return {}
+			end, function(stageId)
+				return if stageId == STAGE_ID then danIds else {}
+			end)
+		do
+			if string.find(bun, STAGE_ID, 1, true) then
+				table.insert(mondai, bun)
+			end
+		end
+		expect(mondai).toEqual({})
 	end
 )
 

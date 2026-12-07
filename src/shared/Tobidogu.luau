@@ -478,6 +478,15 @@ function Tobidogu.kabauOf(sen: Sen, hito: { Ten }, hankei: number): number?
 	return erabi
 end
 
+-- 誰も割って入らなかった狙撃が、位置 (px, pz) の狙う将（半径 hankei）に当たるか（#405）。帯の先（帯を引いた時に将がいた所）
+-- から帯の幅の半分 + 半径の内にいれば当たる（帯の先の少し奥へ動いていても当たる）。帯の中へ寄っていても当たる。それより
+-- 遠くへ動いていれば外れる（サーバーは狙う間、帯を将の今の位置へ合わせ直すので、ふつうは外れない）
+function Tobidogu.sogekiAtaruKa(sen: Sen, px: number, pz: number, hankei: number): boolean
+	local dx, dz = px - sen.x2, pz - sen.z2
+	local todoku = sen.haba / 2 + hankei
+	return dx * dx + dz * dz <= todoku * todoku or Tobidogu.obiNoNaka(sen, px, pz, hankei)
+end
+
 -- 誰も割って入らなかった狙撃で、狙われた将が失う体力（体力の上限 maxHealth に対する割合）
 function Tobidogu.sogekiDamageOf(shurui: SogekiShurui, maxHealth: number): number
 	return math.max(maxHealth, 0) * math.max(shurui.MatoWariai, 0)

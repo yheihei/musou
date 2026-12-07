@@ -37,6 +37,7 @@
 --   種類の行（Tobidogu 節の Sogeki）の秒で 1 発ずつ狙って撃つ。狙う間は、狙う将の手前に射線の帯を出す（部隊の帯と同じ
 --   Attribute に、先頭に並べて書く。帯の枠 ObiMax にも数える）。撃つ瞬間に、帯の中へ割って入っているプレイヤーのうち帯の元に
 --   いちばん近い 1 人が受け（DamageService.damage。ガードを割る当たり。緊急回避の無敵で受けても、割って入ったことになる）、
+--   狙う間は、帯を狙う将の今の位置へ合わせ直す（将が迎え撃ちに動いても、撃つ瞬間まで追う。一発必中）。
 --   誰もいなければ狙う将が体力の上限の MatoWariai を失う（JoninService.setHealth）。遮る物の目印と花吹雪が射線を遮って
 --   いれば誰にも当たらない。撃つ将か狙う将が倒れている発は撃たない。飛び道具の欄のある部隊が無いステージでも動く
 -- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu・
@@ -143,6 +144,8 @@ local ITA_TAKASA = 5
 local ITA_IRO = Color3.fromRGB(150, 140, 80)
 -- 確認用の記録に残す斉射の数
 local KIROKU_MAX = 30
+-- 狙撃（#405）の帯を、狙う将の動きに合わせて引き直す、帯の両端のずれの合計（スタッド）
+local SOGEKI_OU = 0.5
 
 -- クライアントへ知らせる Folder（start で作る）
 local folder: Folder? = nil
@@ -545,8 +548,8 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 	end
 end
 
--- 狙撃（#405）の 1 発を狙い始める。撃つ将と狙う将が戦場にいて倒れていなければ、帯を決めて true。撃てなければ false
-local function sogekiNerau(sogeki: Sogeki, now: number): boolean
+-- 狙撃（#405）の帯を、今の撃つ将と狙う将の位置から引く。どちらかが戦場にいないか倒れていれば nil
+local function sogekiSenIma(sogeki: Sogeki): Tobidogu.Sen?
 	local ite = JoninService.get(sogeki.teigi.ite)
 	local mato = JoninService.get(sogeki.teigi.mato)
 	if
@@ -557,28 +560,59 @@ local function sogekiNerau(sogeki: Sogeki, now: number): boolean
 		or JoninService.isKieta(ite.id)
 		or JoninService.isKieta(mato.id)
 	then
-		return false
+		return nil
 	end
-	local shurui = sogeki.shurui
-	local sen = Tobidogu.sogekiSenOf(shurui, ite.position.x, ite.position.z, mato.position.x, mato.position.z)
+	return Tobidogu.sogekiSenOf(sogeki.shurui, ite.position.x, ite.position.z, mato.position.x, mato.position.z)
+end
+
+-- 狙撃の帯 sen を、クライアントへ知らせる帯にする（両端の地面の高さを足す）。utsuAt は撃つ時刻（サーバーの時刻）
+local function sogekiObiOf(sen: Tobidogu.Sen, utsuAt: number): Tobidogu.Obi
+	local y2 = jimenOf(sen.x2, sen.z2, 0)
+	return {
+		x1 = sen.x1,
+		y1 = jimenOf(sen.x1, sen.z1, y2),
+		z1 = sen.z1,
+		x2 = sen.x2,
+		y2 = y2,
+		z2 = sen.z2,
+		haba = sen.haba,
+		utsuAt = utsuAt,
+	}
+end
+
+-- 狙撃（#405）の 1 発を狙い始める。撃つ将と狙う将が戦場にいて倒れていなければ、帯を決めて true。撃てなければ false
+local function sogekiNerau(sogeki: Sogeki, now: number): boolean
+	local sen = sogekiSenIma(sogeki)
 	if not sen then
 		return false
 	end
-	local y2 = jimenOf(sen.x2, sen.z2, 0)
+	local nerai = sogeki.shurui.Nerai
 	sogeki.nerai = {
 		sen = sen,
-		utsuAt = now + shurui.Nerai,
-		obi = {
-			x1 = sen.x1,
-			y1 = jimenOf(sen.x1, sen.z1, y2),
-			z1 = sen.z1,
-			x2 = sen.x2,
-			y2 = y2,
-			z2 = sen.z2,
-			haba = sen.haba,
-			utsuAt = workspace:GetServerTimeNow() + shurui.Nerai,
-		},
+		utsuAt = now + nerai,
+		obi = sogekiObiOf(sen, workspace:GetServerTimeNow() + nerai),
 	}
+	return true
+end
+
+-- 狙っている間、帯を今の 2 人の位置へ合わせ直す（狙う将が迎え撃ちに動いても、撃つ瞬間まで追う。撃つ時刻は変えない）。
+-- 帯が SOGEKI_OU 以上ずれた時だけ引き直して true（クライアントへ書き直す）。どちらかがいなくなった時は、前の帯のまま
+local function sogekiOu(sogeki: Sogeki): boolean
+	local nerai = sogeki.nerai
+	local sen = if nerai then sogekiSenIma(sogeki) else nil
+	if not nerai or not sen then
+		return false
+	end
+	local mae = nerai.sen
+	local zure = math.abs(sen.x1 - mae.x1)
+		+ math.abs(sen.z1 - mae.z1)
+		+ math.abs(sen.x2 - mae.x2)
+		+ math.abs(sen.z2 - mae.z2)
+	if zure < SOGEKI_OU then
+		return false
+	end
+	nerai.sen = sen
+	nerai.obi = sogekiObiOf(sen, nerai.obi.utsuAt)
 	return true
 end
 
@@ -640,9 +674,9 @@ local function sogekiUtsu(sogeki: Sogeki)
 	if
 		not mato
 		or Jonin.isDefeated(mato)
-		or not Tobidogu.obiNoNaka(sen, mato.position.x, mato.position.z, Config.Tobidogu.ShoHankei)
+		or not Tobidogu.sogekiAtaruKa(sen, mato.position.x, mato.position.z, Config.Tobidogu.ShoHankei)
 	then
-		-- 狙った将が倒れたか、帯の外へ動いていた
+		-- 狙った将が倒れたか、狙い始めにいた所から離れていた
 		sogekiNokosu(sogeki, { kekka = "Hazure" })
 		return
 	end
@@ -671,6 +705,8 @@ local function tickSogeki()
 		local banNoAida = ima == sogeki.teigi.dan
 		local nerai = sogeki.nerai
 		if nerai and (banNoAida or (battle and sogeki.kyosei)) then
+			-- 撃つ瞬間まで、狙う将を追う（帯を今の位置へ合わせ直してから撃つ）
+			kawatta = sogekiOu(sogeki) or kawatta
 			if now >= nerai.utsuAt then
 				sogekiUtsu(sogeki)
 				kawatta = true

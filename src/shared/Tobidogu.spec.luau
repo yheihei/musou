@@ -432,5 +432,18 @@ test(
 		expect(Tobidogu.sogekiDamageOf(IPPATSU, 1000) * 3 >= 1000).toBe(true)
 		expect(Tobidogu.sogekiDamageOf(IPPATSU, 1000) * 2 < 1000).toBe(true)
 		expect(Tobidogu.sogekiDamageOf(IPPATSU, -5)).toBe(0)
+		-- 狙う将に当たるか: 狙い始めにいた所（帯の先）から、帯の幅の半分 + 半径（3 + 2）の内。少し奥や横へ動いても当たり、
+		-- 帯の中へ寄っても当たる。それより離れていれば外れる
+		expect(Tobidogu.sogekiAtaruKa(sen, 0, 0, 2)).toBe(true)
+		expect(Tobidogu.sogekiAtaruKa(sen, 0, 4.9, 2)).toBe(true)
+		expect(Tobidogu.sogekiAtaruKa(sen, 3, -4, 2)).toBe(true)
+		expect(Tobidogu.sogekiAtaruKa(sen, 0, -30, 2)).toBe(true)
+		expect(Tobidogu.sogekiAtaruKa(sen, 0, 5.1, 2)).toBe(false)
+		expect(Tobidogu.sogekiAtaruKa(sen, 6, 1, 2)).toBe(false)
+		-- 斜めの帯でも、帯の先の将には当たる（帯の長さの端の丸めで外れない）
+		for _, ten in { { -300, -400 }, { 137, -1021 }, { -0.3, 977.7 } } do
+			local naname = Tobidogu.sogekiSenOf(IPPATSU, ten[1], ten[2], 130.25, 519.5) :: Tobidogu.Sen
+			expect(Tobidogu.sogekiAtaruKa(naname, 130.25, 519.5, 0)).toBe(true)
+		end
 	end
 )
