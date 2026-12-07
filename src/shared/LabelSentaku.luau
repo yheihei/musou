@@ -576,6 +576,13 @@ function LabelSentaku.chooseKotei(kohoList: { KoteiKoho }, state: KoteiState, no
 	return nil
 end
 
+-- 拠点の名札の名前（ReplicatedStorage.Kyoten の拠点の Attribute の DisplayName。サーバーは名前の符号で書く。#392）を、今の言語の
+-- 名前で読む。名前が無ければ拠点 ID。知らせ（拠点制圧・拠点の危機）に名前を差し込む所は、これで読む
+function LabelSentaku.kyotenNameOf(attribute: unknown, id: string): string
+	local name = Moji.tokuMoshi(attribute)
+	return if name and name ~= "" then name else id
+end
+
 -- 拠点の名札の文。1行目は名前（名前の無い拠点は拠点 ID）、2行目は所属の軍と耐久（端数は切り上げる）、
 -- 孤立していれば「孤立」を足す。showId なら1行目に拠点 ID を添える
 function LabelSentaku.kyotenText(info: KyotenInfo, showId: boolean): (string, string)

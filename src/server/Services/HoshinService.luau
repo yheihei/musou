@@ -121,6 +121,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
@@ -1816,8 +1817,9 @@ local function onStarted(info: StageService.StartInfo)
 			haichiButaiOf[butai.jonin] = butai.id
 		end
 	end
+	-- 拠点の名前は名前の符号で持ち（#392）、上忍の行き先の名前（Attribute の Ikisaki）に渡す
 	for _, kyoten in haichi.kyoten do
-		kyotenNames[kyoten.id] = kyoten.name or kyoten.id
+		kyotenNames[kyoten.id] = Haichi.kyotenFugoOf(kyoten)
 	end
 end
 
@@ -2061,8 +2063,9 @@ local function describeRiyu(): { [string]: any }
 				gun = butai.gun,
 				jotai = config:GetAttribute("Jotai"),
 				riyu = config:GetAttribute("Riyu"),
-				mokuhyo = config:GetAttribute("Mokuhyo"),
-				ikisaki = config:GetAttribute("Ikisaki"),
+				-- 名前の Attribute は名前の符号で書いてある（#392）。窓口へは日本語の名前で返す
+				mokuhyo = Moji.tokuMoshi(config:GetAttribute("Mokuhyo"), Moji.KITEI),
+				ikisaki = Moji.tokuMoshi(config:GetAttribute("Ikisaki"), Moji.KITEI),
 				kosen = config:GetAttribute("Kosen"),
 				heisu = butai.heisu,
 			})
@@ -2078,7 +2081,7 @@ local function describeRiyu(): { [string]: any }
 				gun = jonin.gun,
 				jotai = config:GetAttribute("Jotai"),
 				riyu = config:GetAttribute("Riyu"),
-				ikisaki = config:GetAttribute("Ikisaki"),
+				ikisaki = Moji.tokuMoshi(config:GetAttribute("Ikisaki"), Moji.KITEI),
 				position = { round(jonin.position.x), round(jonin.position.z) },
 			})
 		end

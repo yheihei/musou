@@ -1617,7 +1617,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 	humanoid.BreakJointsOnDeath = false
 	-- 名札は戦場の名前にする（雛形はキャラクターごとに使い回すので、出すたびに書く）。
 	-- 名札と体力バーは、個体が消える距離まで見せる
-	Appearance.setNameTagText(model, jonin.displayName)
+	Appearance.setNameTagText(model, jonin.displayFugo)
 	Appearance.attachHealthBar(model, Colors.Gun[jonin.gun], Config.Jittaikaken.DisappearRadius)
 	model:SetAttribute("Gun", jonin.gun)
 	CollisionGroups.apply(model, CollisionGroups.kotaiGroupOf(jonin.gun))

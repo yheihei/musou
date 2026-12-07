@@ -15,7 +15,9 @@ test(
 		local teigi = OiteMugen.teigiOf("Iga2Shin") :: Dankai.OiteMugen
 		expect(RaishuNotice.kyotenMeiOf("Iga2Shin", teigi.kyoten)).toBe("八の砦")
 		local notice = RaishuNotice.of("Iga2Shin", teigi.kyoten, "Tekigun", nil) :: RaishuNotice.Notice
-		expect(notice).toEqual({ kyoten = "Toride8", name = "八の砦", gun = "Tekigun" })
+		-- 名前は名前の符号で送り（#392）、受けた画面が今の言語の名前に解く（yomu）
+		expect(notice.name).toBe(RaishuNotice.kyotenFugoOf("Iga2Shin", teigi.kyoten))
+		expect(RaishuNotice.yomu(notice)).toEqual({ kyoten = "Toride8", name = "八の砦", gun = "Tekigun" })
 		expect(RaishuNotice.titleOf(notice)).toBe("八の砦から増援が来襲！")
 	end
 )

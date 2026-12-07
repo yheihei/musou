@@ -22,6 +22,7 @@ local Characters = require("./Characters")
 local Colors = require("./Colors")
 local Config = require("./Config")
 local Karada = require("./Karada")
+local MojiFuda = require("./MojiFuda")
 local Motions = require("./Motions")
 local TairyokuBar = require("./TairyokuBar")
 
@@ -171,7 +172,6 @@ function Appearance.attachNameTag(model: Model, characterId: string)
 		old:Destroy()
 	end
 
-	local character = Characters.get(characterId)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
@@ -180,7 +180,8 @@ function Appearance.attachNameTag(model: Model, characterId: string)
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextStrokeTransparency = 0.3
 	label.TextStrokeColor3 = Colors.Character[characterId] or FALLBACK_COLOR
-	label.Text = if character then character.displayName else characterId
+	-- 名札の文は名前の符号で書き、見る画面が今の言語の名前にする（MojiFuda。#392）。Text には日本語の名前が入る
+	MojiFuda.kaku(label, Characters.nameFugoOf(characterId))
 
 	local tag = Instance.new("BillboardGui")
 	tag.Name = NAME_TAG
@@ -201,15 +202,17 @@ local function nameTagLabelOf(model: Model): TextLabel?
 	return if tag then tag:FindFirstChildOfClass("TextLabel") else nil
 end
 
--- 名札の文を text にする。戦場の上忍と首領の個体に、戦場の名前（「カルマ」「敵首領」）を出す。名札が無ければ何もしない
+-- 名札の文を text にする。戦場の上忍と首領の個体に、戦場の名前（「カルマ」「敵首領」）を出す。名札が無ければ何もしない。
+-- text は名前の符号（上忍のデータの displayFugo・Characters.nameFugoOf。見る画面が今の言語の名前にする。#392）か、
+-- そのまま出す名前（プレイヤーの表示名）。どちらも MojiFuda で書く（Text だけを書くと、画面が前の符号の名前へ書き戻す）
 function Appearance.setNameTagText(model: Model, text: string)
 	local label = nameTagLabelOf(model)
 	if label then
-		label.Text = text
+		MojiFuda.kaku(label, text)
 	end
 end
 
--- 名札の文（確認用）。名札が無ければ nil
+-- 名札の文（確認用。サーバーでは日本語の名前）。名札が無ければ nil
 function Appearance.nameTagTextOf(model: Model): string?
 	local label = nameTagLabelOf(model)
 	return if label then label.Text else nil

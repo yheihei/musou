@@ -459,4 +459,13 @@ function GundanNotice.isNotice(value: unknown): boolean
 	return notice.saki == nil or type(notice.saki) == "string"
 end
 
+-- 届いた知らせの名前（上忍・首領・拠点。サーバーは名前の符号で送る。#392）を、今の言語の名前に解いた写しを返す。
+-- 受けた所（HikeiNoticeController）で 1 回通し、その後の見出し・並べる鍵・幅の計算・台詞の話者との照らしは、解いた名前だけを見る
+function GundanNotice.yomu(notice: Notice): Notice
+	local yonda = table.clone(notice)
+	yonda.name = Moji.toku(notice.name)
+	yonda.saki = if notice.saki then Moji.toku(notice.saki) else nil
+	return yonda
+end
+
 return GundanNotice

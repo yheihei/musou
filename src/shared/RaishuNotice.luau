@@ -60,10 +60,24 @@ function RaishuNotice.kyotenMeiOf(stageId: string, kyotenId: string): string?
 	return nil
 end
 
+-- 同じ名前の符号（Haichi.kyotenFugoOf。サーバーが知らせに載せ、受けた画面が今の言語の名前にする。#392）。名前が無ければ nil
+function RaishuNotice.kyotenFugoOf(stageId: string, kyotenId: string): string?
+	local haichi = Haichi.get(stageId)
+	if not haichi then
+		return nil
+	end
+	for _, kyoten in haichi.kyoten do
+		if kyoten.id == kyotenId then
+			return if kyoten.name and kyoten.name ~= "" then Haichi.kyotenFugoOf(kyoten) else nil
+		end
+	end
+	return nil
+end
+
 -- ステージ stageId の拠点 kyotenId から軍 gun の部隊が出撃した知らせ。serifu は出撃に付けた台詞の ID（無ければ nil）。
--- 拠点の名前を引けなければ nil（拠点 ID を画面に出さない）
+-- 拠点の名前を引けなければ nil（拠点 ID を画面に出さない）。名前は名前の符号で載せる（日本語で解くと kyotenMeiOf の名前）
 function RaishuNotice.of(stageId: string, kyotenId: string, gun: Gun.Gun, serifu: string?): Notice?
-	local name = RaishuNotice.kyotenMeiOf(stageId, kyotenId)
+	local name = RaishuNotice.kyotenFugoOf(stageId, kyotenId)
 	if not name then
 		return nil
 	end
@@ -112,6 +126,13 @@ function RaishuNotice.isNotice(value: unknown): boolean
 		return false
 	end
 	return notice.serifu == nil or type(notice.serifu) == "string"
+end
+
+-- 届いた知らせの拠点の名前（サーバーは名前の符号で送る。#392）を、今の言語の名前に解いた写しを返す
+function RaishuNotice.yomu(notice: Notice): Notice
+	local yonda = table.clone(notice)
+	yonda.name = Moji.toku(notice.name)
+	return yonda
 end
 
 return RaishuNotice

@@ -450,20 +450,22 @@ test(
 			return source :: string
 		end
 		local wants = {
+			-- 画面へ送る名前は、上忍のデータの名前の符号（displayFugo。読む画面が今の言語の名前にする。#392）。
 			-- ワールドの名札（#91）は、個体を出すたびに上忍のデータの名前を書く
-			["src/server/Services/JoninKotaiService.luau"] = { "Appearance.setNameTagText(model, jonin.displayName)" },
+			["src/server/Services/JoninKotaiService.luau"] = { "Appearance.setNameTagText(model, jonin.displayFugo)" },
 			-- 部隊名（交戦の相手と迎え撃つ相手の名前にもなる）は、部隊の軍で同じ規則から決める
-			["src/server/Services/ButaiService.luau"] = { "Characters.senjoNameOf(spec.jonin, spec.gun, false)" },
+			["src/server/Services/ButaiService.luau"] = { "Characters.senjoFugoOf(spec.jonin, spec.gun, false)" },
 			-- ミニマップの部隊を失った上忍の詳細が読む名前（将の Attribute を書く 1 つの入口 kakuSho へ、上忍のデータの名前を渡す。#216）
 			["src/server/Services/JoninService.luau"] = {
-				"\t\tjonin.id,\n\t\tjonin.displayName,\n",
+				"\t\tjonin.id,\n\t\tjonin.displayFugo,\n",
 				'instance:SetAttribute("DisplayName", displayName)',
 			},
-			-- 秘計の知らせの使い手の名前。プレイヤーは表示名のまま
+			-- 秘計の知らせの使い手の名前。プレイヤーは表示名のまま。上忍と首領は、送る時に上忍のデータの名前の符号へ替える
 			["src/server/Services/HikeiService.luau"] = {
 				"return if jonin then jonin.displayName else user",
 				"name = jonin.displayName,",
 				"name = player.DisplayName,",
+				"notice.userName = jonin.displayFugo",
 			},
 		}
 		for path, lines in wants do
@@ -487,7 +489,8 @@ test(
 				"src/client/Controllers/HikeiNoticeController.luau",
 			}
 		do
-			if string.find(sourceOf(path), "senjoNameOf(", 1, true) then
+			local source = sourceOf(path)
+			if string.find(source, "senjoNameOf(", 1, true) or string.find(source, "senjoFugoOf(", 1, true) then
 				error(
 					`{path} が戦場の名前の規則を呼んでいる（名前は上忍のデータか部隊の表示名から読む）`
 				)

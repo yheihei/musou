@@ -3873,8 +3873,8 @@ function naibu.seiatsuAizu(kyotenId: string)
 	end
 	local folder = ReplicatedStorage:FindFirstChild(KYOTEN_FOLDER)
 	local kyoten = if folder then folder:FindFirstChild(kyotenId) else nil
-	local name = if kyoten then kyoten:GetAttribute("DisplayName") else nil
-	local namae = if type(name) == "string" and name ~= "" then name else kyotenId
+	-- 名前は Attribute に名前の符号で届く（#392）。今の言語の名前で読む
+	local namae = LabelSentaku.kyotenNameOf(if kyoten then kyoten:GetAttribute("DisplayName") else nil, kyotenId)
 	if seiatsu then
 		naibu.showSeiatsu(namae)
 	else
@@ -3899,7 +3899,7 @@ function naibu.raishuAizu(aizu: unknown, value: unknown)
 		warn("HikeiNoticeController: 来襲の知らせの形が正しくない")
 		return
 	end
-	local notice = value :: any
+	local notice = RaishuNotice.yomu(value :: any)
 	local text: string = RaishuNotice.titleOf(notice)
 	local gun: Gun.Gun = notice.gun
 	local kyoten: string = notice.kyoten
@@ -3981,8 +3981,7 @@ function naibu.watchKyoten(kyoten: Instance)
 				end
 			end
 			for _, each in narabi do
-				local name = each:GetAttribute("DisplayName")
-				table.insert(names, if type(name) == "string" and name ~= "" then name else each.Name)
+				table.insert(names, LabelSentaku.kyotenNameOf(each:GetAttribute("DisplayName"), each.Name))
 			end
 			require(script.Parent.Parent.ObiKanri).shirase("Kiki", nil, function()
 				naibu.showKyotenKiki(names)
@@ -4227,7 +4226,8 @@ function HikeiNoticeController.start()
 			warn("HikeiNoticeController: 秘計の知らせの形が正しくない")
 			return
 		end
-		local received = notice :: HikeiNotice.Notice
+		-- 発動者の名前（上忍と首領は名前の符号で届く。#392）は、受けた所で今の言語の名前にする
+		local received = HikeiNotice.yomu(notice :: HikeiNotice.Notice)
 		-- 発動の知らせ（どちらの軍の秘計でも）には、秘計の発動の音を添える（#381。札が見えたコマで鳴る）。本人の秘計は、
 		-- 使った時に枚の「済」と墨帯（HUDController・TouchControlsController）が画面に出るので、その時（届いた時）に鳴らし、
 		-- 札には持たせない
@@ -4266,7 +4266,9 @@ function HikeiNoticeController.start()
 			warn("HikeiNoticeController: 上忍の軍団の知らせの形が正しくない")
 			return
 		end
-		local received = notice :: GundanNotice.Notice
+		-- 名前（上忍・首領・拠点。名前の符号で届く。#392）は、受けた所で今の言語の名前にする。この後の見出し・まとめの鍵・
+		-- 台詞の話者との照らし（taihiSetsumeiIma）は、解いた名前だけを見る
+		local received = GundanNotice.yomu(notice :: GundanNotice.Notice)
 		-- 自分の軍の上忍の一時退避・予備兵なし・撤退は、危機の知らせ（待たせるときも先に出す）。敵の将の撃破（Uchitori）は
 		-- 捨てない知らせ（上限を超えても待ちすぎでも出し、戦闘の終わりにも短く出す。ObiJun.gundanShuruiOf）で、待っている
 		-- 知らせの先頭・次の台詞が何でも先に出す（#213 の PM判断 2026-12-01 17:30。ObiJun.SAKI_JUN・warikomuOf）。

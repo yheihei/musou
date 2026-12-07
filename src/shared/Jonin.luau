@@ -49,6 +49,9 @@ export type Jonin = {
 	-- 画面に出す名前。戦場の名前（Characters.senjoNameOf。「カルマ」「上忍1」「味方首領 ハヤテ」。#119）。
 	-- 名札・ミニマップの詳細・秘計の知らせなど、上忍と首領の名前を出す表示は、この値をそのまま出す（表記を重ねて足さない）
 	displayName: string,
+	-- 同じ名前の符号（Characters.senjoFugoOf。#392）。クライアントへ送る名前（Attribute・Remote・名札）はこの値で、受けた画面が
+	-- 今の言語の名前にする（Moji.toku）。displayName は日本語の名前のままで、サーバーのログと窓口の返り値が読む
+	displayFugo: string,
 	gun: Gun.Gun,
 	-- 今の能力値。軍の補正と人数による調整に、支配エリアの中なら支配エリアの補正と、秘計の効果の補正を足したもの
 	stats: Stats.Values,
@@ -191,6 +194,7 @@ function Jonin.new(entry: Entry, position: Point, partySize: number?): Jonin
 	return {
 		id = entry.id,
 		displayName = Characters.senjoNameOf(entry.id, entry.gun, entry.shuryo),
+		displayFugo = Characters.senjoFugoOf(entry.id, entry.gun, entry.shuryo),
 		gun = entry.gun,
 		stats = stats,
 		modifiers = modifiers,

@@ -208,6 +208,8 @@ type Entry = {
 	size: Vector3,
 	-- 配置の構成の拠点の名前（Haichi.luau の name）。無ければ拠点 ID を出す
 	name: string?,
+	-- 同じ名前の符号（Haichi.kyotenFugoOf。#392）。Attribute の DisplayName に書き、読む画面が今の言語の名前にする
+	fugo: string?,
 }
 
 local KyotenService = {}
@@ -530,7 +532,7 @@ local function publish(entry: Entry)
 	local look = entry.cframe.LookVector
 	config:SetAttribute("Yaw", Minimap.facingOf(look.X, look.Z))
 	config:SetAttribute("Bottom", center.Y - entry.size.Y / 2)
-	config:SetAttribute("DisplayName", entry.name or state.id)
+	config:SetAttribute("DisplayName", entry.fugo or entry.name or state.id)
 	local koritsu, neverIsolated = koritsuOf(state.id)
 	config:SetAttribute("Koritsu", koritsu)
 	config:SetAttribute("NeverIsolated", neverIsolated)
@@ -1632,9 +1634,11 @@ local function onStarted(info: StageService.StartInfo)
 		yukaSageru(stageKukaku)
 	end
 	local names: { [string]: string } = {}
+	local fugo: { [string]: string } = {}
 	for _, kyoten in (Haichi.get(info.stageId) :: Haichi.Haichi).kyoten do
 		if kyoten.name then
 			names[kyoten.id] = kyoten.name
+			fugo[kyoten.id] = Haichi.kyotenFugoOf(kyoten)
 		end
 	end
 	for _, kyoten in loaded.kyoten do
@@ -1643,6 +1647,7 @@ local function onStarted(info: StageService.StartInfo)
 			cframe = kyoten.cframe,
 			size = kyoten.size,
 			name = names[kyoten.id],
+			fugo = fugo[kyoten.id],
 		}
 		table.insert(entries, entry)
 		hojuElapsed[kyoten.id] = 0

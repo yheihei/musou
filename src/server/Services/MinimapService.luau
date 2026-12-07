@@ -39,6 +39,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Keshiki = require(ReplicatedStorage.Shared.Keshiki)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local Shikake = require(ReplicatedStorage.Shared.Shikake)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
@@ -150,17 +151,18 @@ local function describe(butai: Butai.Butai, config: Instance, now: number): { [s
 	local joninId, health, maxHealth = joninOf(butai)
 	return {
 		id = butai.id,
-		name = config:GetAttribute("DisplayName"),
+		-- 名前の Attribute（DisplayName・Ikisaki）は名前の符号で書いてある（#392）。窓口へは日本語の名前で返す
+		name = Moji.tokuMoshi(config:GetAttribute("DisplayName"), Moji.KITEI),
 		gun = butai.gun,
 		jotai = config:GetAttribute("Jotai"),
 		junban = config:GetAttribute("Junban"),
-		ikisaki = config:GetAttribute("Ikisaki"),
+		ikisaki = Moji.tokuMoshi(config:GetAttribute("Ikisaki"), Moji.KITEI),
 		geigeki = config:GetAttribute("Geigeki"),
 		muki = config:GetAttribute("Muki"),
 		kosen = if type(aite) == "string"
 			then {
 				id = aite,
-				name = if aiteConfig then aiteConfig:GetAttribute("DisplayName") else nil,
+				name = if aiteConfig then Moji.tokuMoshi(aiteConfig:GetAttribute("DisplayName"), Moji.KITEI) else nil,
 				heisu = if aiteConfig then aiteConfig:GetAttribute("Heisu") else nil,
 			}
 			else nil,
@@ -204,7 +206,7 @@ local function jotaiLine(config: Instance): string
 	if config:GetAttribute("Kusen") then
 		table.insert(parts, "苦戦")
 	end
-	local ikisaki = config:GetAttribute("Ikisaki")
+	local ikisaki = Moji.tokuMoshi(config:GetAttribute("Ikisaki"), Moji.KITEI)
 	if ikisaki ~= nil then
 		local geigeki = if config:GetAttribute("Geigeki") then "（迎え撃ち）" else ""
 		table.insert(parts, `行き先 {ikisaki}{geigeki}`)
@@ -239,7 +241,7 @@ local function logStep()
 		local previous = lastSeen[butai.id]
 		if previous ~= line then
 			print(
-				`[部隊の状態] {elapsed} 秒 {butai.id}（{ButaiService.displayNameOf(butai.id) or butai.id}）兵 {butai.heisu}: `
+				`[部隊の状態] {elapsed} 秒 {butai.id}（{ButaiService.displayNameJaOf(butai.id) or butai.id}）兵 {butai.heisu}: `
 					.. `{previous or "（初め）"} → {line}`
 			)
 			lastSeen[butai.id] = line

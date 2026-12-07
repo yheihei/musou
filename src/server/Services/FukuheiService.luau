@@ -1102,7 +1102,7 @@ function FukuheiService.start()
 	-- 伏兵部隊が追う将のミニマップの行き先の名前（「迎撃 → 上忍1」）
 	ButaiService.setAiteNameProvider(function(id: string): string?
 		local jonin = JoninService.get(id)
-		return if jonin then jonin.displayName else nil
+		return if jonin then jonin.displayFugo else nil
 	end)
 	StageService.started:Connect(function()
 		table.clear(kirokuList)

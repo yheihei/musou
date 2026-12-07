@@ -1897,7 +1897,8 @@ local function nafuda(kiroku: Kiroku, karada: Karada)
 	local character = Characters.get(kiroku.hito.id)
 	local text = Tsuiju.nameTagOf(if character then character.displayName else kiroku.hito.id)
 	if Appearance.nameTagTextOf(karada.model) ~= text then
-		Appearance.setNameTagText(karada.model, text)
+		-- 名札は名前の符号で書く（見る画面が今の言語の名前にする。#392）。サーバーの Text は日本語の名前（上の text と同じ）
+		Appearance.setNameTagText(karada.model, Tsuiju.nameTagOf(Characters.nameFugoOf(kiroku.hito.id)))
 	end
 	if karada.model:GetAttribute("Heisu") ~= heisu then
 		karada.model:SetAttribute("Heisu", heisu)
@@ -1929,9 +1930,9 @@ local function noseSho(kiroku: Kiroku)
 		JoninService.orosu(id)
 		return
 	end
-	local character = Characters.get(id)
+	-- 名前は名前の符号で載せる（Attribute の DisplayName。読む画面が今の言語の名前にする。#392）
 	JoninService.noseru(id, {
-		displayName = Tsuiju.nameTagOf(if character then character.displayName else id),
+		displayName = Tsuiju.nameTagOf(Characters.nameFugoOf(id)),
 		gun = GUN,
 		position = { x = sho.x, z = sho.z },
 		health = sho.health,

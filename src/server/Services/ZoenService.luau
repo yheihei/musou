@@ -609,7 +609,7 @@ local function michiStep(
 			local kyori = round(michiKyoriOf(butai.position, michi))
 			if jotai == "Kikan" or jotai == "KeiroNashi" then
 				-- 帰る・その場で待つ間に将への道ができた。将へ走り直す
-				ButaiService.setRiyu(id, "Gouryu", jonin.displayName)
+				ButaiService.setRiyu(id, "Gouryu", jonin.displayFugo)
 				kazuFor(gundan.id).fukki += 1
 				addKiroku({
 					jikoku = round(now - startedAt),
@@ -696,7 +696,7 @@ local function michiStep(
 		if jotai ~= "Matsu" then
 			iwaMachiOf[id] = now
 			if jotai == "Kikan" or jotai == "KeiroNashi" then
-				ButaiService.setRiyu(id, "Gouryu", jonin.displayName)
+				ButaiService.setRiyu(id, "Gouryu", jonin.displayFugo)
 			end
 			kazuFor(gundan.id).iwaMachi += 1
 			addKiroku({ jikoku = round(now - startedAt), gundan = gundan.id, kind = "IwaMachi", butai = id })
@@ -809,7 +809,7 @@ local function dispatch(
 		return false
 	end
 	ButaiService.setMokutekichi(id, shutsugen.mokutekichi, shutsugen.keiyuten)
-	ButaiService.setRiyu(id, "Gouryu", jonin.displayName)
+	ButaiService.setRiyu(id, "Gouryu", jonin.displayFugo)
 	ashiatoOf[id] = shutsugen.mokutekichi
 	shozokuOf[id] = shozokuKey()
 	binOf[id] = { at = now, sho = { x = sho.x, z = sho.z }, butaiNashi = butaiNashi }

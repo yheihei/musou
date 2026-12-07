@@ -90,9 +90,21 @@ local warnIma: (string) -> () = kiteiWarn
 -- warn を出したキー（同じキーで何度も出さない）
 local dashita: { [string]: boolean } = {}
 
+-- 解いた符号の覚え（言語 → 符号 → 文）。名札やミニマップは同じ名前の符号を描き直すたびに解くので、読み直さない。
+-- 表を替えたら捨てる。数が OBOE_MAX を超えたら捨てて覚え直す
+local OBOE_MAX = 512
+local oboe: { [string]: { [string]: string } } = {}
+local oboeKazu = 0
+
+local function oboeSuteru()
+	table.clear(oboe)
+	oboeKazu = 0
+end
+
 -- 表を引く口を替える（nil で自前の表に戻す）
 function Moji.setHyo(hyo: Hyo?)
 	hyoIma = hyo or kiteiHyo
+	oboeSuteru()
 end
 
 -- warn の口を替える（nil で標準の warn に戻す。テスト用）
@@ -103,6 +115,7 @@ end
 -- warn を出したキーの覚えを捨てる（テスト用）
 function Moji.wasureru()
 	table.clear(dashita)
+	oboeSuteru()
 end
 
 local function ichidoWarn(key: string, message: string)
@@ -260,12 +273,29 @@ function Moji.toku(value: string, gengo: Gengo?): string
 	if not Moji.fugoKa(value) then
 		return value
 	end
+	local kotoba = gengo or gengoIma
+	local hyo = oboe[kotoba]
+	local oboeta = if hyo then hyo[value] else nil
+	if oboeta ~= nil then
+		return oboeta
+	end
 	local key, vars, tsugi = yomuFugo(value, 1)
 	if not key or tsugi ~= #value + 1 then
 		ichidoWarn(value, `Moji: 符号 {value} の形が違うので、そのまま出す`)
 		return value
 	end
-	return Moji.hiku(gengo or gengoIma, key, vars)
+	local bun = Moji.hiku(kotoba, key, vars)
+	if oboeKazu >= OBOE_MAX then
+		oboeSuteru()
+	end
+	local saki = oboe[kotoba]
+	if not saki then
+		saki = {}
+		oboe[kotoba] = saki
+	end
+	saki[value] = bun
+	oboeKazu += 1
+	return bun
 end
 
 -- 符号かもしれない値（Attribute・Remote の欄）を文に組む。文字列でなければ nil

@@ -282,7 +282,8 @@ local function sendNotice(gundan: Gundan.Gundan, kind: GundanNotice.Kind, saki: 
 	local jonin = if joninId then JoninService.get(joninId) else nil
 	local notice: GundanNotice.Notice = {
 		kind = kind,
-		name = if jonin then jonin.displayName else joninId or gundan.id,
+		-- 名前は名前の符号で送り、受けた画面が今の言語の名前にする（#392。下のログと記録は、サーバーの言語の日本語で組まれる）
+		name = if jonin then jonin.displayFugo else joninId or gundan.id,
 		gun = gundan.gun,
 		yobihei = gundan.yobihei,
 		saki = if saki then kyotenNames[saki] or saki else nil,
@@ -323,7 +324,7 @@ function GundanService.kyotekiShirase(id: string): boolean
 		return false
 	end
 	local notice: GundanNotice.Notice =
-		{ kind = "Kyoteki", name = jonin.displayName, gun = jonin.gun, yobihei = 0, saki = nil, id = id }
+		{ kind = "Kyoteki", name = jonin.displayFugo, gun = jonin.gun, yobihei = 0, saki = nil, id = id }
 	log(`知らせ（強敵 {id}）: {GundanNotice.titleOf(notice)}`)
 	for _, member in StageService.getMembers() do
 		remote:FireClient(member, notice)
@@ -343,7 +344,7 @@ function GundanService.kyuchiShirase(kind: "Kyuchi" | "Utareta", ids: { string }
 	for _, id in ids do
 		local jonin = JoninService.get(id)
 		if jonin then
-			table.insert(names, jonin.displayName)
+			table.insert(names, jonin.displayFugo)
 			gun = gun or jonin.gun
 		end
 	end
@@ -352,7 +353,7 @@ function GundanService.kyuchiShirase(kind: "Kyuchi" | "Utareta", ids: { string }
 	end
 	local notice: GundanNotice.Notice = {
 		kind = kind,
-		name = if kind == "Kyuchi" then GundanNotice.kyuchiNameOf(names) else GundanNotice.matomeNameOf(names),
+		name = if kind == "Kyuchi" then GundanNotice.kyuchiNameFugoOf(names) else GundanNotice.matomeNameFugoOf(names),
 		gun = gun,
 		yobihei = 0,
 		saki = nil,
@@ -1394,8 +1395,9 @@ local function onStarted(info: StageService.StartInfo)
 	ZoenService.clear(startedAt)
 	table.insert(setteiRireki, { jikoku = 0, seiatsuSaisetsuzoku = saisetsuzokuEnabled() })
 	local haichi = Haichi.get(info.stageId)
+	-- 拠点の名前は名前の符号で持ち（#392）、Attribute の GundanSaki と知らせの saki に載せる
 	for _, kyoten in if haichi then haichi.kyoten else {} do
-		kyotenNames[kyoten.id] = kyoten.name or kyoten.id
+		kyotenNames[kyoten.id] = Haichi.kyotenFugoOf(kyoten)
 	end
 	install()
 	log(

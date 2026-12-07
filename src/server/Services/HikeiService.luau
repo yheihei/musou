@@ -635,6 +635,12 @@ end
 -- だれの発動か（dare）・本人の操作の連番（sousa。本人の知らせだけ）・効果を直接受けたか（eikyo。発動で、処理が知らせた
 -- ときだけ）を載せる（HikeiNoticeBunrui・HikeiNoticeSousa）
 local function notifyMembers(notice: HikeiNotice.Notice, user: string, merge: boolean, sousa: number?, eikyo: Eikyo?)
+	-- 上忍と首領の名前は名前の符号で送り、受けた画面が今の言語の名前にする（#392）。プレイヤーの名前は表示名のまま
+	local jonin = if playerOf(user) or nuketaName[user] then nil else JoninService.get(user)
+	if jonin then
+		notice = table.clone(notice)
+		notice.userName = jonin.displayFugo
+	end
 	if merge then
 		local key = `{notice.kind}|{user}|{notice.hikei}`
 		local now = os.clock()

@@ -52,7 +52,8 @@
 --   workspace:GetServerTimeNow()）。苦戦の基準は兵数を書くたびに決め直し、相手が替わったら取り直す
 -- - 表示名は足したときに決める（ButaiJotai.nameOf）。拠点の守備の部隊（AddSpec の shubi。配置で方針が防衛の
 --   上忍のいない部隊と、KyotenService の補充の部隊）は、拠点の名前（Haichi.luau の name。無ければ拠点 ID）を使う。
---   上忍が率いる部隊は、上忍のデータと同じ戦場の名前（Characters.senjoNameOf）の「カルマ」「上忍1」にする（#119）
+--   上忍が率いる部隊は、上忍のデータと同じ戦場の名前（Characters.senjoFugoOf）の「カルマ」「上忍1」にする（#119）。
+--   どの名前も名前の符号で書き、読む画面が今の言語の名前にする（#392）
 -- - 待つか動く理由（#102・#119。コードは Hoshin.luau の Riyu）を Attribute の Riyu で複製する。潜んでいる伏兵部隊は Senpuku
 --   （複製はしないが、窓口の記録には出す）、
 --   ほかは方針の判断（HoshinService が setRiyu で渡す）。交戦中の敵の手前で待つこと（Junban・Attribute の Junban）は、#89 の
@@ -114,6 +115,7 @@ local KotaiNarabi = require(ReplicatedStorage.Shared.KotaiNarabi)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local KyotenJufuku = require(ReplicatedStorage.Shared.KyotenJufuku)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local Shiki = require(ReplicatedStorage.Shared.Shiki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -216,9 +218,10 @@ local kotaiProvider: ((butaiId: string) -> Kotaisen.Kotai)? = nil
 local tankiSuProvider: ((butaiId: string) -> number)? = nil
 -- 部隊を外す前に呼ぶ関数（軍団の帳簿を使う間だけ GundanService が登録する）
 local removeHook: RemoveHook? = nil
--- 部隊 ID から引く表示名。部隊を外しても残し（迎え撃ちの行き先がしばらく名前で引く）、片付けで消す
+-- 部隊 ID から引く表示名。部隊を外しても残し（迎え撃ちの行き先がしばらく名前で引く）、片付けで消す。
+-- 名前の符号（ButaiJotai.nameFugoOf。#392）で持ち、Attribute に書く。ログと窓口へは Moji.toku で日本語の名前にして出す
 local displayNames: { [string]: string } = {}
--- 出撃したステージの拠点 ID から引く、拠点の名前（Haichi.luau の name。無ければ拠点 ID）
+-- 出撃したステージの拠点 ID から引く、拠点の名前の符号（Haichi.kyotenFugoOf。名前が無ければ拠点 ID）
 local kyotenNames: { [string]: string } = {}
 -- 部隊 ID から引く、苦戦の基準（今の交戦の相手と、その相手との交戦を始めたときの兵数）
 local kijunOf: { [string]: ButaiJotai.Kijun } = {}
@@ -545,20 +548,20 @@ function ButaiService.add(spec: AddSpec): Butai.Butai?
 		butai.shiki = provider(butai)
 	end
 	-- 率いる上忍の名前は、上忍のデータと同じ戦場の名前（首領は部隊を率いない）
-	local joninName = if spec.jonin then Characters.senjoNameOf(spec.jonin, spec.gun, false) else nil
+	-- 名前は名前の符号で持ち（#392）、Attribute の DisplayName・Ikisaki・Mokuhyo に書く。読む画面が今の言語の名前にする
+	local joninName = if spec.jonin then Characters.senjoFugoOf(spec.jonin, spec.gun, false) else nil
 	local shubiKyoten = if spec.shubi and spec.kyoten then kyotenNames[spec.kyoten] or spec.kyoten else nil
-	displayNames[butaiId] = ButaiJotai.nameOf(butaiId, joninName, spec.fukuhei == true, shubiKyoten)
+	displayNames[butaiId] = ButaiJotai.nameFugoOf(butaiId, joninName, spec.fukuhei == true, shubiKyoten)
 	local zoen = spec.zoen
 	if zoen then
-		displayNames[butaiId] = ButaiJotai.zoenNameOf(Characters.senjoNameOf(zoen, spec.gun, false))
+		displayNames[butaiId] = ButaiJotai.zoenNameFugoOf(Characters.senjoFugoOf(zoen, spec.gun, false))
 	end
 	shubiOf[butaiId] = if spec.shubi then true else nil
 	shubiKyotenOf[butaiId] = if spec.shubi then spec.kyoten else nil
 	zoenOf[butaiId] = zoen
 	local goei = spec.goei
 	if goei then
-		local hito = Characters.get(goei)
-		displayNames[butaiId] = ButaiJotai.goeiNameOf(if hito then hito.displayName else goei)
+		displayNames[butaiId] = ButaiJotai.goeiNameFugoOf(Characters.nameFugoOf(goei))
 		goeiOf[butaiId] = goei
 		kosenMachi[butaiId] = true
 		debanMae[butaiId] = if spec.debanMae then true else nil
@@ -799,9 +802,14 @@ function ButaiService.kumiList(): { Kosen.Pair }
 	return list
 end
 
--- 部隊の表示名（ButaiJotai.nameOf）。足したことの無い部隊 ID なら nil
+-- 部隊の表示名の符号（ButaiJotai.nameFugoOf。Attribute に書く値。#392）。足したことの無い部隊 ID なら nil
 function ButaiService.displayNameOf(id: string): string?
 	return displayNames[id]
+end
+
+-- 部隊の表示名（日本語。ログと窓口の返り値に使う）。足したことの無い部隊 ID なら nil
+function ButaiService.displayNameJaOf(id: string): string?
+	return Moji.tokuMoshi(displayNames[id], Moji.KITEI)
 end
 
 -- 部隊の今の交戦で、交戦を始めてからの交戦の損害（交戦の計算で減った兵数と、個体戦で相手の個体に倒された個体の数）の合計。
@@ -1343,7 +1351,7 @@ local function onStarted(info: StageService.StartInfo)
 	end
 	haichi = loaded
 	for _, kyoten in definition.kyoten do
-		kyotenNames[kyoten.id] = kyoten.name or kyoten.id
+		kyotenNames[kyoten.id] = Haichi.kyotenFugoOf(kyoten)
 	end
 	local kaseiOf: { [string]: KaseiJonin.Hensei } = {}
 	for _, hensei in KaseiJonin.henseiOfStage(info.stageId, info.partySize) do
@@ -1783,7 +1791,7 @@ local function describe(butai: Butai.Butai): { [string]: any }
 	end
 	return {
 		id = butai.id,
-		name = displayNames[butai.id],
+		name = ButaiService.displayNameJaOf(butai.id),
 		gun = butai.gun,
 		-- ミニマップに出す状態と、苦戦の基準（交戦を始めたときの兵数）と苦戦か
 		jotai = jotai,

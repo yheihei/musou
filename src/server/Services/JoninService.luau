@@ -145,6 +145,7 @@ local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local JoninHidame = require(ReplicatedStorage.Shared.JoninHidame)
 local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local Kosen = require(ReplicatedStorage.Shared.Kosen)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local Shiki = require(ReplicatedStorage.Shared.Shiki)
@@ -457,7 +458,7 @@ end
 local function publish(jonin: Jonin.Jonin)
 	local instance = kakuSho(
 		jonin.id,
-		jonin.displayName,
+		jonin.displayFugo,
 		jonin.gun,
 		jonin.shuryo,
 		jonin.butai,
@@ -2290,7 +2291,8 @@ local function registerDebugCommands()
 					-- 部隊を失った上忍（#102）
 					jotai = if state then state:GetAttribute("Jotai") else nil,
 					riyu = if state then state:GetAttribute("Riyu") else nil,
-					ikisaki = if state then state:GetAttribute("Ikisaki") else nil,
+					-- 行き先の名前は Attribute に名前の符号で書いてある（#392）。窓口へは日本語の名前で返す
+					ikisaki = if state then Moji.tokuMoshi(state:GetAttribute("Ikisaki"), Moji.KITEI) else nil,
 					joninKyoten = if jonin.butai and not kirihanashi then nil else joninKyotenOf[jonin.id],
 					kikan = if kikan then { kyoten = kikan.kyoten, points = #kikan.points } else nil,
 					stranded = if stranded then { round(stranded.x), round(stranded.z) } else nil,

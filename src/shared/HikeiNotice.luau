@@ -256,6 +256,14 @@ function HikeiNotice.isNotice(value: unknown): boolean
 	return notice.hikei ~= nil
 end
 
+-- 届いた知らせの発動者の名前（上忍と首領は、サーバーが名前の符号で送る。#392。プレイヤーの名前はそのまま届く）を、今の言語の
+-- 名前に解いた写しを返す。受けた所（HikeiNoticeController）で 1 回通す
+function HikeiNotice.yomu(notice: Notice): Notice
+	local yonda = table.clone(notice)
+	yonda.userName = Moji.toku(notice.userName)
+	return yonda
+end
+
 -- 見出しに出す秘計の名前。秘計の無い失敗は「秘計」
 function HikeiNotice.titleOf(notice: Notice): string
 	local id = notice.hikei
