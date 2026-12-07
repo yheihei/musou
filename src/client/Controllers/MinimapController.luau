@@ -163,6 +163,7 @@ local HudIsho = require(script.Parent.Parent.HudIsho)
 local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
+local Tobidogu = require(ReplicatedStorage.Shared.Tobidogu)
 local EventSceneController = require(script.Parent.EventSceneController)
 local LabelSentakuController = require(script.Parent.LabelSentakuController)
 
@@ -287,9 +288,11 @@ local KYOTEN_FUCHI: { [MinimapMoji.KyotenFuchi]: { color: Color3, thickness: num
 }
 
 -- 地図の層。後に並べたものほど上に重ねる
-local LAYERS = { "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Butai", "Jonin", "Shikake", "Moji", "Members", "North" }
+local LAYERS =
+	{ "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Butai", "Jonin", "Shikake", "Shasen", "Moji", "Members", "North" }
 -- 描き直すたびに中身を作り直す層（北の印は作ったまま残す）
-local DRAWN_LAYERS = { "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Butai", "Jonin", "Shikake", "Moji", "Members" }
+local DRAWN_LAYERS =
+	{ "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Butai", "Jonin", "Shikake", "Shasen", "Moji", "Members" }
 
 -- 描くときの範囲。中心と縮尺
 type View = {
@@ -986,6 +989,28 @@ local function drawShikake(view: View)
 	removeUnseen(layer, seen)
 end
 
+-- 部隊の飛び道具の射線（#402）。策の側が出すと決めている間（Tobidogu.MINIMAP_ATTRIBUTE が true）だけ、今狙っている帯を
+-- 線で描く（撃つ時刻まで）。帯の知らせは地面の帯（ShasenController）と同じ Attribute
+local function drawShasen(view: View)
+	local layer = gui.layers.Shasen
+	local seen: { [string]: boolean } = {}
+	local shirase = ReplicatedStorage:FindFirstChild(Tobidogu.FOLDER)
+	if shirase and shirase:GetAttribute(Tobidogu.MINIMAP_ATTRIBUTE) == true then
+		local now = workspace:GetServerTimeNow()
+		local iro = Config.Tobidogu.Obi.MinimapIro
+		for index, obi in Tobidogu.obiOf(shirase:GetAttribute(Tobidogu.SHASEN_ATTRIBUTE)) do
+			if obi.utsuAt > now then
+				local name = tostring(index)
+				seen[name] = true
+				local ax, ay = mapPoint(view, Vector2.new(obi.x1, obi.z1))
+				local bx, by = mapPoint(view, Vector2.new(obi.x2, obi.z2))
+				drawSegment(layer, name, ax, ay, bx, by).BackgroundColor3 = Color3.fromRGB(iro[1], iro[2], iro[3])
+			end
+		end
+	end
+	removeUnseen(layer, seen)
+end
+
 -- 上忍と首領を軍の色の丸に頭文字を添えて描く。首領は大きく、率いる部隊が交戦中なら黄色い縁、
 -- 率いる味方部隊が苦戦していれば赤と黄色に切り替わる縁。倒れた上忍は出さない。字を絞る画面では頭文字を隠す（段に出す武将の字は札で出す）
 local function drawJonin(view: View, jokyo: Jokyo, mokuhyo: { [string]: boolean })
@@ -1564,6 +1589,7 @@ local function redraw()
 	drawTsunagari(view)
 	drawKyoten(view, mokuhyo)
 	drawShikake(view)
+	drawShasen(view)
 	drawButai(view, jokyo)
 	drawJonin(view, jokyo, mokuhyo)
 	drawMembers(view)
