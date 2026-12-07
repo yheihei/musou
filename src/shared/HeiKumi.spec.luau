@@ -304,12 +304,12 @@ test(
 		local aizu: { [string]: HeiKumi.Aizu } = {
 			Teki2 = aizuOf("Nerai", 1765170000.12, 1765170001.32),
 			Teki1 = aizuOf("Machi", 1765170000, 0),
-			["Saihen:Teki2:1"] = aizuOf("Komenaoshi", 10.5, 14),
+			Teki2Saihen1 = aizuOf("Komenaoshi", 10.5, 14),
 		}
 		local text = HeiKumi.aizuTextOf(7, aizu)
 		expect(text).toBe(
-			"7|Saihen:Teki2:1,Teppo,Komenaoshi,10.50,14.00;Teki1,Teppo,Machi,1765170000.00,0.00;"
-				.. "Teki2,Teppo,Nerai,1765170000.12,1765170001.32"
+			"7|Teki1,Teppo,Machi,1765170000.00,0.00;Teki2,Teppo,Nerai,1765170000.12,1765170001.32;"
+				.. "Teki2Saihen1,Teppo,Komenaoshi,10.50,14.00"
 		)
 		expect(HeiKumi.aizuOf(text)).toEqual(aizu)
 		expect(string.sub(HeiKumi.aizuTextOf(8, aizu), 2)).toBe(string.sub(text, 2))

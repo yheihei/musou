@@ -16,8 +16,9 @@ Meshy のクリップが取れるまでの仮の動き。構え（Kamae）・狙
 from hito import DEFAULTS, Clip, K, P
 from rig import add, cross, dot, length, mul, norm, qrot, sub
 
-# 下忍の体の 1 スタッド（GLB の長さ）。頭を 0.6 に縮めた体の全高（約 136）が 5 スタッド
-STUD = 27.2
+# 下忍の体の 1 スタッド（GLB の長さ）。型紙（assets/karada/Genin*.rbxmx）の骨は GLB の長さのままで、取り込み縮尺
+# （Attribute の ImportScale）が 1/34、下忍の体の倍率（Config.luau の Genin 節の Scale）が 1
+STUD = 34.0
 # 右手の骨から見た、親指の向きと掌の向く向き（Buki.luau の MIGI_OYAYUBI・MIGI_HIRA を GLB の向きへ直したもの）
 OYA = (0.7071, 0.0, 0.7071)
 HIRA = (-0.7071, 0.0, 0.7071)
@@ -25,11 +26,11 @@ HIRA = (-0.7071, 0.0, 0.7071)
 ICHI = 0.4 * STUD
 ATSUMI = 0.11 * STUD
 # 握りから筒の先までと、握りから台尻まで（モデルの寸法）
-SAKI = 2.5 * STUD
-SHIRI = 0.55 * STUD
+SAKI = 2.1 * STUD
+SHIRI = 0.5 * STUD
 # 左手が台を支える所（握りから筒の先の側へ）と、台の下へ下げる長さ、掌の中心が手首から離れる長さ
-SOE = 0.8 * STUD
-SOE_SHITA = 0.2 * STUD
+SOE = 0.65 * STUD
+SOE_SHITA = 0.16 * STUD
 TE_NAKA = 0.3 * STUD
 # 右の手首を親指の側・小指の側へ傾ける角度の上限（度）。鉄砲の上が親指の向きなので、筒の上下はこの傾きで決まる。指の骨の無い
 # 手なので、hito.py の mukeru の 35 度より広く取る
@@ -139,7 +140,7 @@ def e_no_sen(pos, world):
     hira = qrot(q, HIRA)
     nigiri = add(add(pos["RightHand"], mul(saki, ICHI)), mul(hira, ATSUMI))
     shiri = sub(nigiri, mul(saki, SHIRI))
-    dai = add(nigiri, mul(saki, 1.65 * STUD))
+    dai = add(nigiri, mul(saki, 1.5 * STUD))
     tsutsu0 = add(sub(nigiri, mul(saki, 0.2 * STUD)), mul(ue, 0.16 * STUD))
     tsutsu1 = add(add(nigiri, mul(saki, SAKI)), mul(ue, 0.16 * STUD))
     return [(shiri, dai, "#8a5a2b", 7), (tsutsu0, tsutsu1, "#222222", 4)]
@@ -195,7 +196,7 @@ def teppo(h, kakunin=None):
     ], utsu=0.0, fps=30, memo="鉄砲の組の撃つ姿。狙った姿から 0.06 秒で後ろへ跳ね（筒の先が上がり胸が反る）、狙った姿へ戻ってから鉄砲を下ろし始める")
 
     # ----- 込め直し（Komenaoshi）: 鉄砲を体の前に斜めに立て、左手で火薬と玉を込めて突く -----
-    # 握りから筒の先までは腕の長さの 1.75 倍あり、まっすぐ立てると左手が筒の先に届かない。右手を右の腰に置き、筒の先を
+    # 握りから筒の先までは腕の長さの 1.85 倍あり、まっすぐ立てると左手が筒の先に届かない。右手を右の腰に置き、筒の先を
     # 左の上へ向けて体の前に斜めに渡すと、筒の先が左の肩の前に来て左手が届く
     tate_dodai = dict(ashi, hy=-0.08, hz=0.03, hyaw=-12, cyaw=-10, cpitch=6, hdpitch=10, hdyaw=14, relb=30, relbz=0.8)
     tate = motsu(h, tate_dodai, (-13.0, 64.0, 8.0), (0.72, 0.62, 0.3))
@@ -204,9 +205,9 @@ def teppo(h, kakunin=None):
         oku(h, dict(tate, lelb=55, lelbz=0.6, hdyaw=20, hdpitch=16), "Left", (19.0, 64.0, 5.0)),
         l=((-0.3, -0.85, 0.4), (-1.0, 0.0, 0.0)),
     )  # 左手を腰の袋へ
-    saki_te = soeru(h, dict(tate, lelb=50, lelbz=0.0, **kuchi_te), wari=0.9, shita=-0.12 * STUD)  # 筒の口へ
-    tsuki_ue = soeru(h, dict(tate, lelb=50, lelbz=0.0, **kuchi_te), wari=0.92, shita=-0.12 * STUD)
-    tsuki_shita = soeru(h, dict(tate, lelb=50, lelbz=0.0, hy=tate["hy"] - 0.015, **kuchi_te), wari=0.6, shita=-0.12 * STUD)
+    saki_te = soeru(h, dict(tate, lelb=50, lelbz=0.0, **kuchi_te), wari=0.87, shita=-0.1 * STUD)  # 筒の口へ
+    tsuki_ue = soeru(h, dict(tate, lelb=50, lelbz=0.0, **kuchi_te), wari=0.88, shita=-0.1 * STUD)
+    tsuki_shita = soeru(h, dict(tate, lelb=50, lelbz=0.0, hy=tate["hy"] - 0.015, **kuchi_te), wari=0.58, shita=-0.1 * STUD)
     komenaoshi = Clip("Komenaoshi", 3.0, [
         K(0.0, orosu),
         K(0.35, sasae),
