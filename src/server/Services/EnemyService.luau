@@ -39,6 +39,11 @@
 -- - 撤退か突破で行き先へ動いている部隊（setTettaiProvider で登録した関数で引く。HoshinService。#102）の敵軍の個体は、
 --   プレイヤーを狙わず（攻撃トークンの候補にも入らない）、部隊について歩く（攻め先の後方を失った部隊の兵も一緒に下がる）。
 --   攻撃は受ける（被弾と反応はふだんどおり）
+-- - 持ち場で構える部隊（setMochibaProvider で登録した関数が様子を返す部隊。TobidoguService。#403 の PM判断 2026-12-08 07:15
+--   「撃てる間、鉄砲隊の下人の体は持ち場で構えて撃つ。近づいて斬りに来ない」）の個体は、両軍とも、プレイヤーも個体戦の相手も
+--   単騎の上忍も狙わず、部隊の位置（飛び道具の帯の出どころ）の周りの自分の位置へ戻って止まり、様子の向き（狙う向き）へ向き直る。
+--   体には印（HeiKumi.KOTAI_ATTRIBUTE。値は部隊 ID）を書き、端末の HeiKumiController が構える・狙う・撃つ・込め直しの姿と
+--   持ち物を見せる。様子が nil になったら（雨で撃てない）印を消し、今までどおり近づいて斬る。登録の無い部隊の道は変わらない
 -- - 将へ走る増援の部隊（合流する前。setZoenProvider で登録した関数で引く。GeninKotaiService。#181 の PM判断 2026-10-23 11:45
 --   「増援として移動中の兵は、敵味方共通で合流を優先し、近くのプレイヤーや他部隊を自発的に追って攻撃しない」）の個体は、両軍とも
 --   プレイヤーを狙わず（攻撃トークンの候補にも入らない）、個体戦の相手も持たず（相手に選ばれもしない。増援の部隊は交戦しない）、
@@ -259,6 +264,7 @@ local GeninKotai = require(ReplicatedStorage.Shared.GeninKotai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
+local HeiKumi = require(ReplicatedStorage.Shared.HeiKumi)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local HonjinBunri = require(ReplicatedStorage.Shared.HonjinBunri)
 local Karada = require(ReplicatedStorage.Shared.Karada)
@@ -353,6 +359,10 @@ type Enemy = {
 	lastHitSho: string?,
 	-- 追跡を絞る部隊の個体の、追跡の様子（追っている・戻っている。とどまっていれば nil）
 	tsuiseki: HonjinBunri.TsuisekiJotai?,
+	-- 持ち場で構えている個体の、体に書いた印の部隊 ID（#403。HeiKumi.KOTAI_ATTRIBUTE。構えていなければ nil）と、
+	-- 自分の位置に着いて止まっているか
+	mochiba: string?,
+	mochibaTsuita: boolean?,
 	-- 部隊のいる地点が自軍の兵站切断の区域か（#101。syncHeitanSetsudan）。切断の間はタグ HeitanSetsudan.TAG も付ける。切断でなければ nil
 	heitanSetsudan: boolean?,
 	-- setKotaiSpeed で決めた歩く速さ（増援の速さ）。nil なら種類の速さ（Genin 節の WalkSpeed）
@@ -441,6 +451,17 @@ export type TsuisekiInfo = {
 	hani: number,
 	haba: number,
 }
+
+-- 持ち場で構える部隊の様子（setMochibaProvider で登録した関数が返す。#403）
+export type MochibaInfo = {
+	-- 持ち場に着いて止まった体が向く向き（水平。長さ 1）。決まっていなければ nil（向きを変えない）
+	mukiX: number?,
+	mukiZ: number?,
+}
+
+-- 持ち場で構える部隊の個体の数（窓口の確認用。mochibaYosuOf）。kotai は生きている個体、shirushi は持ち場の印の付いた個体、
+-- tsuita は印が付いて自分の位置に着いている（戻る位置から HomeRadius の内で歩いていない）個体
+export type MochibaYosu = { kotai: number, shirushi: number, tsuita: number }
 
 -- 交戦中の部隊の個体の様子（窓口の確認用。kosenKotaiOf）
 export type KosenKotai = {
@@ -634,6 +655,8 @@ local tsuisekiProvider: ((butaiId: string) -> TsuisekiInfo?)? = nil
 local tettaiProvider: ((butaiId: string) -> boolean)? = nil
 -- 部隊 ID から、将へ走る増援の部隊（合流する前）で個体の狙いを抑えるかを引く関数（GeninKotaiService が登録する。#181）
 local zoenProvider: ((butaiId: string) -> boolean)? = nil
+-- 部隊 ID から、持ち場で構える部隊の様子を引く関数（TobidoguService が登録する。#403）。構えない部隊は nil を返す
+local mochibaProvider: ((butaiId: string) -> MochibaInfo?)? = nil
 -- 斬りかかられる単騎の上忍の個体の一覧を返す関数（JoninKotaiService が登録する。#102）
 local tankiProvider: (() -> { TankiMato })? = nil
 -- 斬りかかられる守る人物（付いてくる人物）の体の一覧を返す関数（TsuijuService が登録する。#159 の PM判断 2026-11-21）。
@@ -1648,7 +1671,18 @@ local function semeru(enemy: Enemy, seme: Seme, mato: TankiMato, now: number)
 	end)
 end
 
-local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
+-- 体に、持ち場で構えている部隊の印（HeiKumi.KOTAI_ATTRIBUTE。値は部隊 ID）を書く・消す（#403）。変わった時だけ書く。
+-- 端末（HeiKumiController）は、印のある体にだけ隊の合図の姿を流す。倒れた体の印は、プールへ返すまで残す（持ち物を持ったまま倒れる）
+local function shirusuMochiba(enemy: Enemy, butaiId: string?)
+	if enemy.mochiba == butaiId or (butaiId == nil and enemy.humanoid.Health <= 0) then
+		return
+	end
+	enemy.mochiba = butaiId
+	enemy.model:SetAttribute(HeiKumi.KOTAI_ATTRIBUTE, butaiId)
+end
+
+local function updateEnemy(enemy: Enemy, now: number, aim: Target?, mochiba: MochibaInfo?)
+	enemy.mochibaTsuita = nil
 	updatePoison(enemy, now)
 	if enemy.humanoid.Health <= 0 then
 		return
@@ -1727,6 +1761,20 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 			end
 		end
 		tomaru(enemy)
+		-- 持ち場で構える部隊の個体（#403）は、自分の位置に着いたら狙う向きへ向き直る（斬りの始めと同じ向け方）
+		if mochiba and home then
+			enemy.mochibaTsuita = true
+			local mukiX, mukiZ = mochiba.mukiX, mochiba.mukiZ
+			if mukiX and mukiZ then
+				local look = enemy.root.CFrame.LookVector
+				local nagasa = math.sqrt(look.X * look.X + look.Z * look.Z)
+				local cos = if nagasa > 1e-3 then (look.X * mukiX + look.Z * mukiZ) / nagasa else -1
+				if cos < math.cos(math.rad(Config.Tobidogu.Kumi.MukiYurumi)) then
+					local position = enemy.root.Position
+					enemy.root.CFrame = CFrame.lookAt(position, position + Vector3.new(mukiX, 0, mukiZ))
+				end
+			end
+		end
 		return
 	end
 	local targetPlayer, targetRoot = aim.player, aim.root
@@ -2196,8 +2244,24 @@ local function thinkOnce(now: number)
 		end
 		return cached == true
 	end
+	-- 部隊 ID ごとの、持ち場で構える部隊の様子（#403。飛び道具を撃てる間の隊）。この判断の中で部隊ごとに1回だけ引く
+	-- （構えなければ false）。登録が無ければ何も引かない（今までどおり）
+	local mochibaCache: { [string]: MochibaInfo | false } = {}
+	local function mochibaOf(butaiId: string?): MochibaInfo?
+		local provider = mochibaProvider
+		if not butaiId or not provider then
+			return nil
+		end
+		local cached = mochibaCache[butaiId]
+		if cached == nil then
+			local ok, result = pcall(provider, butaiId)
+			cached = if ok and type(result) == "table" then result else false
+			mochibaCache[butaiId] = cached
+		end
+		return if cached then cached else nil
+	end
 	-- 部隊 ID ごとの交戦の様子。この判断の中で部隊ごとに1回だけ引く（交戦していなければ false）。将へ走る増援の部隊の個体は
-	-- 個体戦の相手を持たないので、交戦していないとみなす（#181）
+	-- 個体戦の相手を持たないので、交戦していないとみなす（#181）。持ち場で構える部隊の個体も同じ（#403）
 	local kosenCache: { [string]: KosenInfo | false } = {}
 	local function kosenOf(butaiId: string?): KosenInfo?
 		local provider = kosenProvider
@@ -2206,7 +2270,7 @@ local function thinkOnce(now: number)
 		end
 		local cached = kosenCache[butaiId]
 		if cached == nil then
-			cached = if zoenOf(butaiId) then false else provider(butaiId) or false
+			cached = if zoenOf(butaiId) or mochibaOf(butaiId) then false else provider(butaiId) or false
 			kosenCache[butaiId] = cached
 		end
 		return if cached then cached else nil
@@ -2364,7 +2428,8 @@ local function thinkOnce(now: number)
 				end
 				-- 撤退か突破で行き先へ動いている部隊の個体は、プレイヤーを狙わずに部隊について歩く（#102）。将へ走る増援の部隊の
 				-- 個体も、合流するまでプレイヤーを狙わずに部隊について将へ走る（#181）
-				if tettaiOf(enemy.butai) or zoenOf(enemy.butai) then
+				-- 持ち場で構える部隊の個体（#403）も、プレイヤーを狙わずに部隊の位置の周りの自分の位置で構える
+				if tettaiOf(enemy.butai) or zoenOf(enemy.butai) or mochibaOf(enemy.butai) then
 					range = 0
 					chikaku = false
 				end
@@ -2383,7 +2448,7 @@ local function thinkOnce(now: number)
 				and Tanki.semeKotei(tsuigekiOf(butaiId), seme.id, matoById[seme.id] ~= nil)
 		end, now)
 		assignSeme(aims, matos, function(butaiId: string?): boolean
-			return zoenOf(butaiId) or tettaiOf(butaiId)
+			return zoenOf(butaiId) or tettaiOf(butaiId) or mochibaOf(butaiId) ~= nil
 		end, tsuigekiOf, now)
 		-- 単騎の味方軍の上忍の近くでも、斬りかかる枠（Tanki 節の Kogekisha）に入らなかった体は、ふだんの距離のプレイヤーを狙う
 		-- （#102。上忍のそばで棒立ちにしない）。斬りかかる体は狙わない
@@ -2401,7 +2466,10 @@ local function thinkOnce(now: number)
 		michiFukki(enemy, now)
 		local aim = aims[enemy]
 		enemy.target = if aim then aim.player else nil
-		updateEnemy(enemy, now, aim)
+		-- 持ち場で構える部隊の生きている個体には、体に印（部隊 ID）を書く（#403。変わった時だけ。動きを止めている間は外す）
+		local mochiba = if aiEnabled and enemy.humanoid.Health > 0 then mochibaOf(enemy.butai) else nil
+		shirusuMochiba(enemy, if mochiba then enemy.butai else nil)
+		updateEnemy(enemy, now, aim, mochiba)
 	end
 end
 
@@ -2475,6 +2543,11 @@ end
 local function recycle(enemy: Enemy)
 	Hanno.forget(enemy.body)
 	removePoisonLook(enemy)
+	-- 持ち場の印（#403）は、プールの体に残さない
+	if enemy.mochiba ~= nil then
+		enemy.mochiba = nil
+		enemy.model:SetAttribute(HeiKumi.KOTAI_ATTRIBUTE, nil)
+	end
 	CollectionService:RemoveTag(enemy.model, HeitanSetsudan.TAG)
 	putBack(enemy.model)
 end
@@ -2965,6 +3038,31 @@ end
 -- true の部隊の個体は、両軍ともプレイヤーも個体戦の相手も狙わず、部隊の位置の周りの自分の位置へ戻って部隊について歩く
 function EnemyService.setZoenProvider(provider: ((butaiId: string) -> boolean)?)
 	zoenProvider = provider
+end
+
+-- 部隊 ID から、持ち場で構える部隊の様子（#403。飛び道具を撃てる間の隊。TobidoguService）を引く関数を登録する（nil で外す）。
+-- 様子を返した部隊の個体は、両軍ともプレイヤーも個体戦の相手も単騎の上忍も狙わず、部隊の位置の周りの自分の位置へ戻って
+-- 止まり、様子の向きへ向き直る（斬りに行かない。攻撃は受ける）。体には印（HeiKumi.KOTAI_ATTRIBUTE）を書く。nil を返した
+-- 部隊と、登録が無い間は、今までどおり動く
+function EnemyService.setMochibaProvider(provider: ((butaiId: string) -> MochibaInfo?)?)
+	mochibaProvider = provider
+end
+
+-- 部隊 butaiId の生きている個体のうち、持ち場の印の付いた数と、自分の位置に着いて止まっている数（#403 の確認用）
+function EnemyService.mochibaYosuOf(butaiId: string): MochibaYosu
+	local yosu: MochibaYosu = { kotai = 0, shirushi = 0, tsuita = 0 }
+	for _, enemy in enemies do
+		if enemy.butai == butaiId and enemy.humanoid.Health > 0 then
+			yosu.kotai += 1
+			if enemy.mochiba ~= nil then
+				yosu.shirushi += 1
+				if enemy.mochibaTsuita then
+					yosu.tsuita += 1
+				end
+			end
+		end
+	end
+	return yosu
 end
 
 -- 斬りかかられる守る人物の体の一覧を返す関数を登録する（nil で外す。TsuijuService が登録する。#159）。単騎の上忍の個体と

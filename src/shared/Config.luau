@@ -3169,6 +3169,18 @@ export type TobidoguShurui = {
 	Oto: string,
 	-- 雨が降り出して撃てなくなった時に、隊の将が言う台詞の ID（Serifu.luau。#404）。省くと何も言わない
 	AmeSerifu: string?,
+	-- 隊の下忍の個体が、持ち場で構えて流すモーションの組（#403。HeiKumi.luau・Motions.luau の HeiKumi）。省くと、持ち場には
+	-- 留まるが、下忍の共通のモーションのまま
+	Kumi: string?,
+}
+
+-- 兵の組（#403。値の説明は下の Tobidogu 節の Kumi）
+export type TobidoguKumi = {
+	Utsuri: number,
+	UtsuUtsuri: number,
+	Iri: number,
+	MukiYurumi: number,
+	KakuKyori: number,
 }
 
 -- 部隊の飛び道具（#402。値の説明は下の Tobidogu 節）
@@ -3190,6 +3202,7 @@ export type TobidoguSection = {
 		MinimapIro: { number },
 	},
 	Shurui: { [string]: TobidoguShurui },
+	Kumi: TobidoguKumi,
 }
 
 -- 天気が景色の姿（KeshikiSugata）に掛ける変え方（#404。Keshiki.tenkiKakeru）。行の姿に掛ける形なので、どの区画の行にも、
@@ -13065,7 +13078,19 @@ local Config: Config = {
 				HeisuSongai = 2, -- 帯 1 本が、相手の部隊の個体として出ていない兵に与える損害（兵数）
 				Oto = "ZanbatoHit", -- 撃つ音（Sounds.luau の名前。鉄砲の音を登録するまでの代わり）
 				AmeSerifu = "TobidoguHinawa", -- 雨が降り出して撃てなくなった時の、隊の将（鉄砲頭）の一言（#404）
+				Kumi = "Teppo", -- 隊の下忍の個体が持ち場で流すモーションの組（#403。鉄砲の組）
 			},
+		},
+		-- 兵の組（#403。飛び道具の隊の下忍の個体が、撃てる間、持ち場で構える・狙う・撃つ・込め直す。計算は HeiKumi.luau、
+		-- 骨へ書くのは HeiKumiController、持ち場に留めるのは EnemyService）。どれも見た目を見る前の仮の値
+		Kumi = {
+			Utsuri = 0.15, -- 姿が替わる時に、前の姿から重ねて移る秒
+			UtsuUtsuri = 0.02, -- 撃つ姿へ移る秒（跳ねを薄めないよう短い）
+			Iri = 0.2, -- 組の姿へ入る・抜ける秒（体の印が付いた・のけぞりなどの反応へ譲る・戻る）
+			-- 持ち場で止まった体の向きと、狙う向きの差がこの角度（度）より大きければ、狙う向きへ向き直る
+			MukiYurumi = 6,
+			-- カメラからこの距離（スタッド）より遠い体には、骨を書かない（下忍の待機のまま。持ち物は持たせたまま）
+			KakuKyori = 180,
 		},
 	},
 

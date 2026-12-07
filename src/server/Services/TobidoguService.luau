@@ -25,7 +25,13 @@
 --   雨かを読むのは下の ameKa の 1 か所だけ（天気の状態 TenkiService.ameKa。窓口の SetTobidoguAme は、天気を変えずに
 --   飛び道具だけ雨として試す値）。戦闘の中で雨が降り出した（降っていない → 降っている）時は、雨で撃てなくなる隊の将が
 --   一言を言う（種類の行の AmeSerifu。鉄砲は「火縄が…！」。選び方は Tobidogu.ameWashaOf。将のいない隊だけなら言わない）
--- - 下忍の個体の動き（近づいて斬る）と構えて撃つモーションは変えていない（#403）。今の隊の様子は jotaiOf で引ける
+-- - 撃てる間（様子が Ame でない間）、隊の下忍の個体は持ち場（隊の位置 = 帯の出どころの周りの自分の位置）で構えて撃ち、
+--   近づいて斬りに来ない（#403 の PM判断 2026-12-08 07:15）。EnemyService.setMochibaProvider に mochibaOf を登録し、止まった
+--   体は最後に狙った向きへ向く。雨で撃てない間（Ame）は何も返さないので、今までどおり刀で斬りに来る。乱れている間（Midare）は
+--   持ち場で構えたまま撃たない。飛び道具の欄の無い部隊には何も返さない（伊賀1〜3 の下人は今までどおり）
+-- - 種類の行に Kumi（モーションの組。HeiKumi.luau）がある隊のうち個体を出している隊の、今の様子と時刻を、同じ Folder の
+--   Attribute の HeiKumi に 1 つの文字列で書く（HeiKumi.aizuTextOf。1 隊に 1 つの合図。中身が変わった時だけ）。込め直しの
+--   始まりは撃つ時刻（狙う様子の終わる時刻。帯の utsuAt）で書くので、端末の撃つ姿は帯が光るのと同じ時に始まる
 -- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu
 
 local HttpService = game:GetService("HttpService")
@@ -36,6 +42,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local HeiKumi = require(ReplicatedStorage.Shared.HeiKumi)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
@@ -76,6 +83,12 @@ type Tai = {
 	obi: { Tobidogu.Obi },
 	-- 撃った回数
 	utta: number,
+	-- 今の様子（狙う・込め直し）が始まった時刻と終わる時刻（workspace:GetServerTimeNow の秒。隊の合図に書く。#403）
+	hajimeS: number,
+	madeS: number,
+	-- 最後に狙った向き（水平。長さ 1。持ち場の体が向く。まだ狙っていなければ nil。#403）
+	mukiX: number?,
+	mukiZ: number?,
 }
 
 -- 1 回の斉射の結果（確認用）
@@ -131,6 +144,9 @@ local maeAme: boolean? = nil
 local ameSerifuKazu = 0
 -- Attribute を書き換えた回数
 local ban = 0
+-- 隊の合図（#403。Attribute の HeiKumi）を書き換えた回数と、今書いてある中身（番号を除いた文字列）
+local kumiBan = 0
+local kumiNakami = ""
 -- 出撃した時刻（os.clock）と、斉射の記録
 local hajime = 0
 local kiroku: { Kekka } = {}
@@ -196,6 +212,39 @@ local function publish()
 	end
 	ban += 1
 	target:SetAttribute(Tobidogu.SHASEN_ATTRIBUTE, Tobidogu.obiTextOf(ban, obi))
+end
+
+-- 隊の合図（#403）を Attribute に書く。種類の行にモーションの組があり、持ち場で構えていて、個体を出している隊の分だけ。
+-- 中身が前と同じなら書かない。kesu が true なら空にする（戦闘の外・出撃の前）
+local function publishKumi(kesu: boolean)
+	local target = folder
+	if not target then
+		return
+	end
+	local aizu: { [string]: HeiKumi.Aizu } = {}
+	if not kesu then
+		for _, butai in ButaiService.list() do
+			local kumi = TobidoguService.kumiOf(butai.id)
+			if kumi and TobidoguService.mochibaOf(butai.id) and GeninKotaiService.countOf(butai.id) > 0 then
+				local tai = taiOf[butai.id]
+				local jotai = TobidoguService.jotaiOf(butai.id) or "Machi"
+				local ugoku = tai ~= nil and (jotai == "Nerai" or jotai == "Komenaoshi")
+				aizu[butai.id] = {
+					kumi = kumi,
+					jotai = jotai,
+					hajime = if tai and ugoku then tai.hajimeS else 0,
+					made = if tai and ugoku then tai.madeS else 0,
+				}
+			end
+		end
+	end
+	local nakami = string.sub(HeiKumi.aizuTextOf(0, aizu), 2)
+	if nakami == kumiNakami and target:GetAttribute(HeiKumi.ATTRIBUTE) ~= nil then
+		return
+	end
+	kumiNakami = nakami
+	kumiBan += 1
+	target:SetAttribute(HeiKumi.ATTRIBUTE, HeiKumi.aizuTextOf(kumiBan, aizu))
 end
 
 local function publishMinimap()
@@ -293,7 +342,11 @@ local function nerau(butai: Butai.Butai, setsu: Setsu, tai: Tai, mato: { Tobidog
 	tai.sen = {}
 	tai.moto = {}
 	tai.obi = {}
-	for _, sen in Tobidogu.obiNarabe(ox, oz, mato, shurui, hon) do
+	for index, sen in Tobidogu.obiNarabe(ox, oz, mato, shurui, hon) do
+		if index == 1 then
+			-- 1 本目の帯（1 人目の相手）の向きを、持ち場の体が向く向きにする（#403）
+			tai.mukiX, tai.mukiZ = (sen.x2 - ox) / shurui.Nagasa, (sen.z2 - oz) / shurui.Nagasa
+		end
 		table.insert(tai.moto, table.clone(sen))
 		local dx, dz = (sen.x2 - ox) / shurui.Nagasa, (sen.z2 - oz) / shurui.Nagasa
 		local made = Tobidogu.hakoMade(hako, ox, oz, dx, dz, shurui.Nagasa)
@@ -504,6 +557,7 @@ local function tick()
 		if kawatta then
 			publish()
 		end
+		publishKumi(true)
 		return
 	end
 	local now = os.clock()
@@ -526,7 +580,17 @@ local function tick()
 			end
 			local tai = taiOf[butai.id]
 			if not tai then
-				tai = { tai = Tobidogu.newTai(), ox = 0, oz = 0, sen = {}, moto = {}, obi = {}, utta = 0 }
+				tai = {
+					tai = Tobidogu.newTai(),
+					ox = 0,
+					oz = 0,
+					sen = {},
+					moto = {},
+					obi = {},
+					utta = 0,
+					hajimeS = 0,
+					madeS = 0,
+				}
 				taiOf[butai.id] = tai
 			end
 			local midare = (midareMade[key] or 0) > now
@@ -553,9 +617,16 @@ local function tick()
 				Tobidogu.komenaoshiByoOf(shurui, bairitsu)
 			)
 			if susumi == "Nerau" then
+				-- 隊の合図の時刻（#403）。狙う様子は今から撃つ時刻まで
+				local serverNow = workspace:GetServerTimeNow()
+				tai.hajimeS = serverNow
+				tai.madeS = serverNow + (tai.tai.made - now)
 				nerau(butai, setsu, tai, mato, hon, miseru)
 				kawatta = #tai.obi > 0 or kawatta
 			elseif susumi == "Utsu" then
+				-- 込め直しの始まりは、撃つ時刻（狙う様子の終わる時刻）で書く（端末の撃つ姿が、合図の前後で飛ばない）
+				tai.hajimeS = tai.madeS
+				tai.madeS = workspace:GetServerTimeNow() + (tai.tai.made - now)
 				utsu(butai, setsu, tai)
 				kawatta = taiNoObiWoKesu(tai) or kawatta
 			elseif susumi == "Yameru" then
@@ -573,6 +644,7 @@ local function tick()
 	if kawatta then
 		publish()
 	end
+	publishKumi(false)
 end
 
 -- 出撃したステージの遮る物の目印を読み、建物の無い区画のステージ（Stages.luau の kyotenBan）では板で見せる
@@ -648,6 +720,7 @@ local function reset(stageId: string?)
 	haichiNiAru = false
 	Saegiri.kesu()
 	publish()
+	publishKumi(true)
 	publishMinimap()
 	if stageId then
 		yomuHako(stageId)
@@ -719,6 +792,33 @@ function TobidoguService.jotaiOf(butaiId: string): string?
 	return if tai then tai.tai.jotai else "Machi"
 end
 
+-- 部隊 butaiId の下忍の個体が持ち場で流すモーションの組（#403。種類の行の Kumi。HeiKumi.luau）。飛び道具の無い部隊と、
+-- 行に組の無い種類・知らない組は nil（下忍の共通のモーションのまま）
+function TobidoguService.kumiOf(butaiId: string): string?
+	local setsu = setsuOf(butaiId)
+	local kumi = if setsu then setsu.shurui.Kumi else nil
+	return if kumi and HeiKumi.aruKa(kumi) then kumi else nil
+end
+
+-- 部隊 butaiId の下忍の個体が、持ち場で構える様子（#403。EnemyService.setMochibaProvider に登録する）。戦闘の間の、飛び道具の
+-- ある部隊（伏兵でなく兵が残っている）で、雨で撃てなくなっていない間だけ返す（待つ・狙う・込め直す・乱れている間）。向きは
+-- 最後に狙った向き。返さない部隊の個体は、今までどおり近づいて斬る
+function TobidoguService.mochibaOf(butaiId: string): EnemyService.MochibaInfo?
+	if StageService.getPhase() ~= "Battle" then
+		return nil
+	end
+	local jotai = TobidoguService.jotaiOf(butaiId)
+	if not jotai or jotai == "Ame" then
+		return nil
+	end
+	local butai = ButaiService.get(butaiId)
+	if not butai or butai.fukuhei or butai.heisu <= 0 then
+		return nil
+	end
+	local tai = taiOf[butaiId]
+	return { mukiX = if tai then tai.mukiX else nil, mukiZ = if tai then tai.mukiZ else nil }
+end
+
 local function toBool(value: unknown): boolean
 	return value == true or value == "true" or value == "on" or value == 1 or value == "1"
 end
@@ -727,13 +827,34 @@ local function round1(value: number): number
 	return math.round(value * 10) / 10
 end
 
+-- 部隊 butaiId の個体が今流す姿の名前（#403 の確認用。端末と同じ計算 HeiKumi.sugataOf を骨の表の長さで引く）。
+-- 持ち場で構えていない・組が無ければ nil
+local function sugataOf(butaiId: string): string?
+	local kumi = TobidoguService.kumiOf(butaiId)
+	if not kumi or not TobidoguService.mochibaOf(butaiId) then
+		return nil
+	end
+	local tai = taiOf[butaiId]
+	local sugata = HeiKumi.sugataOf({
+		kumi = kumi,
+		jotai = TobidoguService.jotaiOf(butaiId) or "Machi",
+		hajime = if tai then tai.hajimeS else 0,
+		made = if tai then tai.madeS else 0,
+	}, workspace:GetServerTimeNow(), HeiKumi.nagasaOf(kumi, HeiKumi.UTSU), HeiKumi.nagasaOf(kumi, HeiKumi.KOMENAOSHI))
+	return sugata
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpTobidogu",
 		"",
 		"部隊の飛び道具（#402）の様子を JSON で返す。tai は飛び道具のある部隊ごとの種類 shurui・様子 jotai（Machi・Nerai・"
 			.. "Komenaoshi・Midare・Ame）・今の状態の残り秒 nokori・乱れの残り秒 midare・屋根の下か yane・狙っている帯の数 sen・"
-			.. "クライアントへ出している帯の数 obi・撃った回数 utta・隊の位置。obi は出している帯の合計（上限は obiMax）、"
+			.. "クライアントへ出している帯の数 obi・撃った回数 utta・隊の位置と、持ち場で構える様子（#403）: モーションの組 kumi・"
+			.. "個体が今流す姿 sugata（Kamae・Nerai・Utsu・Komenaoshi。構えていなければ false）・持ち場で構えているか mochiba"
+			.. "（雨で撃てない間は false = 刀で斬りに来る）・体が向く向き muki・個体の数 kotai（生きている kotai・持ち場の印の"
+			.. "付いた shirushi・自分の位置に着いて止まっている tsuita）。kumi は端末へ知らせている隊の合図の文字列"
+			.. "（個体を出している隊だけ）、obi は出している帯の合計（上限は obiMax）、"
 			.. "bairitsu は込め直しと予兆の倍率とミニマップに出すか、ame は雨か、hako は遮る物の箱の数、en は時間で消える"
 			.. "遮る領域（花吹雪）の数、kiroku は最近の斉射（部隊・出撃からの秒 t・帯の数 hon・出した帯 obi・プレイヤーごとの"
 			.. "結果 player（Hit・Guard・GuardWare・Invulnerable・Saegiri・Nashi）・遮られた数 saegi・当てた下忍の個体 kotai・"
@@ -760,11 +881,22 @@ local function registerDebugCommands()
 						z = round1(butai.position.z),
 						jonin = butai.jonin or false,
 						heisu = butai.heisu,
+						-- 持ち場で構える組と今の姿（#403）
+						kumi = TobidoguService.kumiOf(butai.id) or false,
+						sugata = sugataOf(butai.id) or false,
+						mochiba = TobidoguService.mochibaOf(butai.id) ~= nil,
+						muki = if item
+								and item.mukiX
+								and item.mukiZ
+							then { math.round(item.mukiX * 100) / 100, math.round(item.mukiZ * 100) / 100 }
+							else false,
+						kotai = EnemyService.mochibaYosuOf(butai.id),
 					}
 				end
 			end
 			return HttpService:JSONEncode({
 				tai = tai,
+				kumi = folder and folder:GetAttribute(HeiKumi.ATTRIBUTE) or "",
 				obi = dashiteiruKazu(),
 				obiMax = Config.Tobidogu.ObiMax,
 				bairitsu = bairitsu,
@@ -884,6 +1016,7 @@ function TobidoguService.start()
 	created.Parent = ReplicatedStorage
 	folder = created
 	publish()
+	publishKumi(true)
 	publishMinimap()
 
 	StageService.started:Connect(function(info: StageService.StartInfo)
@@ -901,6 +1034,8 @@ function TobidoguService.start()
 			midareMade[kashira.key] = os.clock() + kashira.byo
 		end
 	end)
+	-- 撃てる間、隊の下忍の個体を持ち場で構えさせる（#403）
+	EnemyService.setMochibaProvider(TobidoguService.mochibaOf)
 	registerDebugCommands()
 
 	task.spawn(function()

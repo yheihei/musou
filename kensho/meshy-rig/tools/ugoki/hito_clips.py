@@ -3,6 +3,7 @@
 使い方（リポジトリの直下で）:
   python3 -I kensho/meshy-rig/tools/ugoki/hito_clips.py                      全員を解いて src/shared/Ugoki<人物>.luau を書く
   python3 -I kensho/meshy-rig/tools/ugoki/hito_clips.py <人物>...             その人物だけを書く（例 Oto）
+  python3 -I kensho/meshy-rig/tools/ugoki/hito_clips.py Teppo                 兵の組（鉄砲の組。#403）を src/shared/HeiKumiTeppo.luau に書く
   python3 -I kensho/meshy-rig/tools/ugoki/hito_clips.py e <人物> <動き> <出力.png> [コマ数] [始め 終わり]   棒人形の下見（hito_e.py）
   python3 -I kensho/meshy-rig/tools/ugoki/hito_clips.py te <人物> <動き> <秒>...   その秒の手の向き（指・掌）を出す
 
@@ -1311,6 +1312,14 @@ for _name, _mod in KOGA.items():
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), f"hito_{_mod}.py")):
         HITO[_name] = _koga(_mod)
 
+# 兵の組（#403。飛び道具の欄のある部隊の下忍の個体が、合図に合わせて流す動き）。人物ではないので Ugoki<人物>.luau でなく
+# src/shared/HeiKumi<組>.luau に書く（読むのは HeiKumi.luau）。キーは hito_<id>.py（関数名は <id>）、リグは下忍の体
+# （4 クランとも同じ骨。~/musou-work/characters/genin_saika/genin_saika.glb）。全員を書く時（引数なし）には書かない
+HEI = {"Teppo": "teppo"}
+HEI_RIG = {"Teppo": ("genin_saika", "genin_saika.glb")}
+for _name, _mod in HEI.items():
+    HITO[_name] = _koga(_mod)
+
 
 def encode(value):
     n = int(round((max(-1.0, min(1.0, value)) + 1.0) * KIZAMI))
@@ -1320,7 +1329,7 @@ def encode(value):
 def luau_of(name, clips, baked):
     lines = [
         "--!strict",
-        f"-- {name} の動き（{'#294〜#298' if name in KOGA else '#194'}）。kensho/meshy-rig/tools/ugoki/hito_clips.py が書いた生成物で、手では直さない。",
+        f"-- {name} の動き（{'#403。兵の組' if name in HEI else '#294〜#298' if name in KOGA else '#194'}）。kensho/meshy-rig/tools/ugoki/hito_clips.py が書いた生成物で、手では直さない。",
         "-- 形と読み方は Ugoki.luau。koma は 1 コマ 1 行で、骨 22 本の Bone.Transform の回転（x・y・z・w を 2 文字ずつ）、",
         "-- koshi は 1 コマに 3 つで、Hips の Transform の位置（型紙の骨の長さ。体の縮尺を掛けて使う）",
         "",
@@ -1365,8 +1374,14 @@ def fmt(v):
     return "0" if s in ("-0", "") else s
 
 
+def rig_path(name):
+    if name in HEI_RIG:
+        return os.path.join(CHARA, *HEI_RIG[name])
+    return os.path.join(CHARA, RIG_OF[name], "rig.rigged_character_glb.glb")
+
+
 def solve(name):
-    rig = Rig(os.path.join(CHARA, RIG_OF[name], "rig.rigged_character_glb.glb"), ASHI.get(name, 1.0))
+    rig = Rig(rig_path(name), ASHI.get(name, 1.0))
     hito = Hito(rig)
     clips = HITO[name](hito)
     baked = {}
@@ -1397,13 +1412,19 @@ def main():
             near = min(range(kazu), key=lambda i: abs(times[i] - u))
             if abs(times[near] - u) < (times[-1] - times[0]) / kazu:
                 times[near] = u
-        sheet(rig, baked[mei], times, out, f"{name} {mei} {clip.length}s utsu={clip.utsu} {baked[mei]['check']}")
+        tasu = None
+        if name in HEI:
+            import importlib
+
+            # 持ち物の線（鉄砲の台と筒）を棒人形に足す
+            tasu = getattr(importlib.import_module("hito_" + HEI[name]), "e_no_sen", None)
+        sheet(rig, baked[mei], times, out, f"{name} {mei} {clip.length}s utsu={clip.utsu} {baked[mei]['check']}", tasu=tasu)
         print(out, baked[mei]["check"])
         return
     if args and args[0] == "te":
         # 手の向きの確かめ: te <人物> <動き> <秒>...。右手と左手の、指の向きと掌の向く向き（o 外・u 上・f 前。回る前の体の軸）
         name, mei = args[1], args[2]
-        rig = Rig(os.path.join(CHARA, RIG_OF[name], "rig.rigged_character_glb.glb"), ASHI.get(name, 1.0))
+        rig = Rig(rig_path(name), ASHI.get(name, 1.0))
         hito = Hito(rig)
         clip = [c for c in HITO[name](hito) if c.name == mei][0]
         curves = clip.curves()
@@ -1415,9 +1436,9 @@ def main():
                 print(f"{name} {mei} {t:.2f} {side} yubi=({yubi[0]:.2f},{yubi[1]:.2f},{yubi[2]:.2f}) hira=({hira[0]:.2f},{hira[1]:.2f},{hira[2]:.2f})")
         return
     # 引数に人物の名前を並べると、その人物だけを書く（例: hito_clips.py Oto）
-    for name in args or HITO:
+    for name in args or [n for n in HITO if n not in HEI]:
         rig, clips, baked = solve(name)
-        path = os.path.join(REPO, "src", "shared", f"Ugoki{name}.luau")
+        path = os.path.join(REPO, "src", "shared", f"{'HeiKumi' if name in HEI else 'Ugoki'}{name}.luau")
         with open(path, "w") as f:
             f.write(luau_of(name, clips, baked))
         for clip in clips:

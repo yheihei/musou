@@ -484,6 +484,22 @@ Motions.BoneGenin = {
 	TaoreChakuchi = Motions.BoneClips[189],
 } :: { [string]: number }
 
+-- 兵の組のモーション（#403。下忍の共通のモーション Motions.Genin の横に足す組。今は鉄砲の組だけ）。飛び道具の欄のある部隊の
+-- 下忍の個体が、撃てる間、持ち場で隊の合図（狙う・斉射・込め直し）に合わせて流す。どの組を使うかは部隊のデータ（飛び道具の
+-- 種類の行の Kumi。Config.luau の Tobidogu 節）で選び、欄の無い部隊は Motions.Genin だけで今までどおり動く（HeiKumi.luau）。
+-- 値は項目ごとの公開済みのアニメーション ID。0 の項目は、公開なしの骨の表（HeiKumi<組>.luau。Ugoki と同じ作り方の仮の動き）を
+-- 流す。骨の表とクリップのどちらを流すかは、ここの 1 か所で決まる（Meshy のクリップを取って公開したら、ID を書くだけで
+-- その項目が差し替わる。体は下忍の骨の体。流すのは HeiKumiController）。ID のクリップは、項目の姿の秒に合わせて位置を進める
+-- - Kamae: 持ち場の構え（くり返す） - Nerai: 狙う（終わりの姿で止まる） - Utsu: 撃つ - Komenaoshi: 込め直し
+Motions.HeiKumi = {
+	Teppo = {
+		Kamae = 0,
+		Nerai = 0,
+		Utsu = 0,
+		Komenaoshi = 0,
+	},
+} :: { [string]: { [string]: number } }
+
 -- 下忍のモーションの項目の並び（Motions.Genin の項目と同じ。窓口で項目を確かめて並べるときに使う）
 Motions.GENIN_ITEMS = { "Idle", "Run", "Attack", "Flinch", "Knockback", "Launch", "Down", "GetUp" } :: { string }
 

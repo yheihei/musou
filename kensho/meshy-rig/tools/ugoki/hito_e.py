@@ -29,7 +29,7 @@ LINKS = (
 IRO = {"t": "#666666", "l": "#2a6fd6", "r": "#d6402a"}
 
 
-def sheet(rig, baked, times, out_path, title="", cell=300):
+def sheet(rig, baked, times, out_path, title="", cell=300, tasu=None):
     height = max(p[1] for p in rig.rest_pos.values()) * 1.75
     scale = (cell - 20) / height
     views = (("front", lambda p: (p[0], p[1], p[2])), ("side", lambda p: (p[2], p[1], -p[0])))
@@ -74,6 +74,10 @@ def sheet(rig, baked, times, out_path, title="", cell=300):
                 th = scr(add(hp, mul(qrot(hq, rig.thumb[side]), 6.0)))
                 p0 = scr(hp)
                 items.append((p0[2] + 0.02, line(p0, tip, "#111111", 6) + " " + line(p0, th, "#e0a000", 3)))
+            # 持ち物の線（tasu が骨の位置と回転から返す (始め, 終わり, 色, 太さ) の並び。鉄砲の組の鉄砲。#403）
+            for a, b, color, wid in tasu(pos, world) if tasu else ():
+                pa, pb = scr(a), scr(b)
+                items.append(((pa[2] + pb[2]) / 2 + 0.03, line(pa, pb, color, wid)))
             items.sort(key=lambda it: it[0])
             mvg.extend(it[1] for it in items)
             if row == 0:

@@ -41,6 +41,7 @@ Buki.ids = {
 	"Makimono",
 	"Gofu",
 	"OiIto",
+	"Teppo",
 }
 
 -- 下忍の体が持つ武器のモデルの ID（#142）。軍とクランによらず同じ。試験の上忍と首領も持つ（#143）。武器種（bukishuOf）は無い
@@ -62,6 +63,9 @@ Buki.names = {
 	Makimono = "巻物",
 	Gofu = "護符",
 	OiIto = "笈と糸",
+	-- 鉄砲の組の下忍の個体の持ち物（#403。火縄銃）。木の台・鉄の筒・真鍮のからくりの 3 つの部品で組んだ仮の見た目だけのモデルで、
+	-- 握りから筒の先まで 2.5、台尻まで 0.55。武器種は無い。組の姿の間だけ端末が右手に持たせる（HeiKumi.luau の BUKI）
+	Teppo = "鉄砲",
 	Shuriken = "手裏剣",
 	-- 酉花の手裏剣。NINJAMCP の武器は手裏剣で、毒は奥義の名前で言うので、武器の名前は手裏剣のまま
 	DokuShuriken = "手裏剣",
@@ -269,6 +273,15 @@ Buki.boneMigi = {
 		ichi = 0.45,
 		migi = MIGI_HIRA,
 		ue = vector.cross(MIGI_HIRA, MIGI_YUBI),
+		mae = MIGI_YUBI,
+	},
+	-- 鉄砲（#403）は台の横に手を添えて持つ: 筒の先（mae）が指の向き、鉄砲の上（ue）が親指の向き、鉄砲は掌の側
+	-- （モデルの右 migi が掌の逆。握りの Grip は台の右の面にある）。鉄砲の組の動き（HeiKumiTeppo.luau。キーは
+	-- kensho/meshy-rig/tools/ugoki/hito_teppo.py）の右手の向きを、この握りで筒が狙う向きを向くように解いてある
+	Teppo = {
+		ichi = 0.4,
+		migi = -MIGI_HIRA,
+		ue = MIGI_OYAYUBI,
 		mae = MIGI_YUBI,
 	},
 } :: { [string]: BoneMount }
