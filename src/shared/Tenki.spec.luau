@@ -263,7 +263,7 @@ test(
 		expect(Tenki.tsubuDojiOf(false, false) <= 200).toBe(true)
 		expect(Tenki.tsubuDojiOf(true, false) < Tenki.tsubuDojiOf(false, false)).toBe(true)
 		expect(Tenki.tsubuDojiOf(true, true) < Tenki.tsubuDojiOf(false, false) / 2).toBe(true)
-		expect(p.Tsubu.Nobashi >= 0 and p.Tsubu.Nobashi <= 3).toBe(true)
+		expect(p.Tsubu.Nobashi >= -3 and p.Tsubu.Nobashi < 0).toBe(true)
 		expect(p.Tsubu.Toumei >= 0 and p.Tsubu.Toumei < 1).toBe(true)
 		expect(p.Tsubu.Jumyo[1] <= p.Tsubu.Jumyo[2]).toBe(true)
 		expect(p.Tsubu.Hayasa[1] <= p.Tsubu.Hayasa[2]).toBe(true)

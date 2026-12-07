@@ -13099,9 +13099,11 @@ local Config: Config = {
 			Jumyo = { 0.55, 0.65 }, -- 粒の寿命（秒）の下限と上限
 			Hayasa = { 85, 105 }, -- 落ちる速さ（スタッド/秒）
 			Kaze = { 6, 0, 3 }, -- 粒に掛ける加速（風。スタッド/秒²）
-			Okisa = 0.5, -- 粒の太さ
-			Nobashi = 2.7, -- 粒を落ちる向きへ細長く伸ばす強さ（ParticleEmitter の Squash。0〜3）
-			Toumei = 0.5, -- 粒の透明度
+			Okisa = 1, -- 粒の太さ
+			-- 粒を落ちる向きへ細長く伸ばす強さ（ParticleEmitter の Squash。-3〜0。向きが VelocityParallel の時は負で落ちる向きへ
+			-- 伸びる。正だと横へつぶれて筋が見えない。2026-12-08 に Studio の画で確かめた）
+			Nobashi = -2.7,
+			Toumei = 0.4, -- 粒の透明度
 			Iro = { 200, 212, 230 },
 			Hikari = 0.25, -- 粒の LightEmission
 		},
