@@ -68,6 +68,22 @@ label.Text = Moji.get("Result.Elapsed", { time = "12:34" }) -- ja「経過時間
 - サーバーが札（BillboardGui の TextLabel）の Text に直に書いている文は、`MojiFuda.kaku` で書く
 - Roblox の切断の画面（`Player:Kick`）の文は、クライアントで組めないので、サーバーが本人の言語（`Moji.gengoOf(player.LocaleId, Attribute の Gengo)`）で `Moji.hiku` する
 - ログ（`print`・`warn`）と窓口の返り値は訳さない
+- 上忍・首領・部隊・拠点の名前は、名前の符号で送る（#392）。上忍のデータの `displayFugo`（`Characters.senjoFugoOf`）、拠点は `Haichi.kyotenFugoOf`、部隊は `ButaiJotai.nameFugoOf`・`zoenNameFugoOf`・`goeiNameFugoOf`。Attribute（`DisplayName`・`Ikisaki`・`Mokuhyo`・`GundanSaki`）・知らせの Remote の名前の欄・頭上の名札（`MojiFuda`）に載せる。上忍のデータの `displayName` は日本語のまま（ログと窓口）
+- Remote で届いた知らせは、受けた所で 1 回だけ今の言語の名前に解く（`GundanNotice.yomu`・`HikeiNotice.yomu`・`RaishuNotice.yomu`）。その後のまとめの鍵・幅の計算・台詞の話者との照らしは、解いた名前だけを見る。Attribute の名前は読む口で解く（`ButaiJotai` の入力・`LabelSentaku.kyotenNameOf`）
+- 目標の文は、台詞の表の符号（`Serifu.fugoOf`。`Mokuhyo.textOf` も同じ値）を Attribute（`Dankai.MOKUHYO_ATTRIBUTE`）に書く。今の目標の文かどうかは符号どうしで比べ、出す所だけ `Dankai.hyojiBunOf` で解く。表に行の無い文（伊賀2・伊賀3・伊賀4 の段の指示）は日本語のまま出る
+
+### 言語で長さの変わる欄
+
+欄の幅を日本語の字数で決めていた所は、文の幅だけを今の言語で測る（#392 の PM判断 2026-12-08 07:15）。日本語の幅を下限にするので、日本語の並びは変わらない。言語では分けない。
+
+| 欄 | 口 |
+|---|---|
+| 左下の枠の見出し（体力・奥義）とゲージの左端 | `TairyokuWaku.midashiWidth()`・`narabi()` |
+| 秘計の枚の「済」の札（PC のキーの札・スマホの枚） | `HikeiMai.keyWidthOf`・`touchSumiOf`・`touchNakamiOf` |
+| 墨帯の朱の印（秘計） | `Sumiobi.inHabaOf()`・`meiDanOf` |
+| 戦況の士気の名前 | `BattleStatus.haichiOf`（文字の表の `BattleStatus.ShikiShort`） |
+
+数の書き方が言語で違う文（最大の格の節目。日本語は漢数字の「二千人撃破」、英語は「2000 KOs」）は、両方の差込（`kanji`・`value`）を渡し、言語の文が使うほうだけを書く（`Hud.Gekiha.FushimeSen`。`Moji.spec.luau` の「言語が差込を選ぶ行」に並べる。ほかの行は ja と en で差込の名前をそろえる）。
 
 ### 表の置き方
 

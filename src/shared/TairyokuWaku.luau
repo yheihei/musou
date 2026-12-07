@@ -15,8 +15,10 @@
 -- - 枠の上の再出撃の保護の表示も同じ下限を守る。説明の 2 行目を隠し、残りの秒数の文を読める大きさにする（hogoHyojiOf。#178）
 -- - 地は数とストックの丸の後ろでも薄れきらない濃さを残す（obiKoisaOf。明るい地面の上でも読めるように）
 
+local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local HudKankaku = require("./HudKankaku")
+local Moji = require("./Moji")
 
 export type Rect = {
 	x: number,
@@ -29,8 +31,9 @@ export type Narabi = {
 	-- 1行目（体力）と2行目（奥義）の縦の中心
 	row1Y: number,
 	row2Y: number,
-	-- 見出し（体力・奥義）の左端
+	-- 見出し（体力・奥義）の左端と欄の幅（今の言語の見出しの幅。midashiWidth）
 	midashiX: number,
+	midashiWidth: number,
 	-- 体力と奥義のゲージの左端と長さ
 	gaugeX: number,
 	gaugeWidth: number,
@@ -71,7 +74,7 @@ TairyokuWaku.HEIGHT = 72
 TairyokuWaku.ROW_HEIGHT = 24
 TairyokuWaku.HEALTH_BAR_HEIGHT = 20
 TairyokuWaku.GAUGE_HEIGHT = 12
--- 見出し（体力・奥義）の文字の大きさ（Ui.TextSize.Small）と、欄の幅（2字ぶん）
+-- 見出し（体力・奥義）の文字の大きさ（Ui.TextSize.Small）と、欄の幅の下限（日本語の 2 字ぶん。今の言語の幅は midashiWidth）
 TairyokuWaku.MIDASHI_SIZE = 14
 TairyokuWaku.MIDASHI_WIDTH = TairyokuWaku.MIDASHI_SIZE * 2
 -- 体力の数の欄の幅（「360 / 360」が右の余白の内に入る幅。HUDController の HEALTH_TEXT_WIDTH）
@@ -105,15 +108,31 @@ local YOMERU_GOSA = 1e-6
 -- 枠の中の、体力の数とストックの丸の右端（右の余白の内）
 local MIGI = TairyokuWaku.WIDTH - HudKankaku.WakuYoko
 
--- 枠の中の並び
+-- 見出し（体力・奥義）の文字の表のキー
+local MIDASHI_KEY = { "Hud.HealthLabel", "Hud.OugiLabel" }
+
+-- 見出しの欄の幅。今の言語の見出しの文の幅（BattleStatus.textWidth の見積もり。長いほう）で、日本語の 2 字ぶん
+-- （MIDASHI_WIDTH）より狭くはしない（#392。日本語の並びは今までと同じ。英語の「Ougi」は 2 字ぶんに入らない）。
+-- 言語では分けず、文の幅だけを今の言語で測る
+function TairyokuWaku.midashiWidth(): number
+	local width = TairyokuWaku.MIDASHI_WIDTH
+	for _, key in MIDASHI_KEY do
+		width = math.max(width, BattleStatus.textWidth(Moji.get(key), TairyokuWaku.MIDASHI_SIZE))
+	end
+	return width
+end
+
+-- 枠の中の並び（見出しの欄は今の言語の幅。ゲージは見出しの右から）
 function TairyokuWaku.narabi(): Narabi
 	local left = HudKankaku.WakuYoko
-	local gaugeX = left + TairyokuWaku.MIDASHI_WIDTH + HudKankaku.Kumi
+	local midashiWidth = TairyokuWaku.midashiWidth()
+	local gaugeX = left + midashiWidth + HudKankaku.Kumi
 	local half = TairyokuWaku.ROW_HEIGHT / 2
 	return {
 		row1Y = HudKankaku.WakuTate + half,
 		row2Y = TairyokuWaku.HEIGHT - HudKankaku.WakuTate - half,
 		midashiX = left,
+		midashiWidth = midashiWidth,
 		gaugeX = gaugeX,
 		gaugeWidth = MIGI - TairyokuWaku.SUU_WIDTH - HudKankaku.Retsu - gaugeX,
 		migi = MIGI,

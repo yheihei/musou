@@ -1754,3 +1754,29 @@ test("今の言語が en なら、朱の印と秘計の帯の名前は英語で�
 		error(err, 0)
 	end
 end)
+
+test(
+	"朱の印の幅は今の言語の文の幅。日本語は InHaba のまま、英語は印の文が入る幅に広げて名前を右から始める（#392）",
+	function()
+		local h = Config.Sumiobi.Hikei
+		expect(Sumiobi.inHabaOf()).toBe(h.InHaba)
+		local ja = Sumiobi.meiDanOf(232, 40, 1)
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			local haba = Sumiobi.inHabaOf()
+			expect(haba > h.InHaba).toBe(true)
+			expect(haba >= BattleStatus.textWidth(Sumiobi.inMoji(), h.InSize)).toBe(true)
+			local en = Sumiobi.meiDanOf(232, 40, 1)
+			-- 印の左端は同じで、名前と札と切り抜きの幅が、印を広げた分だけ右へ動く
+			expect(en.inX).toBe(ja.inX)
+			expect(en.meiX - ja.meiX).toBe(haba - h.InHaba)
+			expect((en.fudaX :: number) - (ja.fudaX :: number)).toBe(haba - h.InHaba)
+			expect(en.kiriHaba - ja.kiriHaba).toBe(haba - h.InHaba)
+		end)
+		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
+	end
+)

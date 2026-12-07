@@ -1039,7 +1039,7 @@ function HikeiNoticeFuda.dumpOf(haba: number, takasa: number, settei: DumpSettei
 		tablet = settei.tablet,
 		kaiwa = settei.kaiwa,
 		ue = settei.ue,
-		title = "秘計",
+		title = HikeiNotice.titleOf({ kind = "Shippai", userName = "", gun = "Mikatagun", reason = riyu } :: any),
 		detail = detail,
 		detailKugiri = (HikeiNotice.failureKugiri :: { [string]: { string } })[riyu],
 		titleTakasa = HikeiNoticeFuda.MITSUMORI_TITLE,

@@ -680,6 +680,8 @@ local function layoutHikei(g: HikeiGui, okiba: Sumiobi.Okiba, moji: Sumiobi.Hike
 	local fudaHaba = if fuda then measure(fuda, H.FudaSize, Ui.Font.Heavy) + FUDA_YOKO * 2 else nil
 	local dan = Sumiobi.meiDanOf(meiHaba, fudaHaba, okiba.scale)
 	g.inFrame.Position = UDim2.fromOffset(dan.inX, (H.MeiTakasa - H.InTakasa) / 2)
+	-- 印の幅は今の言語の文の幅（Sumiobi.inHabaOf。#392。名前と札はその右から。dan.meiX）
+	g.inFrame.Size = UDim2.fromOffset(Sumiobi.inHabaOf(), H.InTakasa)
 	g.mei.Position = UDim2.fromOffset(dan.meiX, 0)
 	g.mei.Size = UDim2.fromOffset(meiHaba, H.MeiTakasa)
 	g.meiKage.Position = UDim2.fromOffset(dan.meiX, KAGE_Y)

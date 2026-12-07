@@ -832,6 +832,8 @@ function TouchControlsController.start()
 		refresh()
 	end)
 	Ui.onInputKindChanged(refresh)
+	-- 言語が変わったら、枚の名前と「済」の札の幅を引き直して並べ直す（#392）
+	require(script.Parent.Parent.GengoKanri).onKawatta(refresh)
 	-- PreferredInput・ViewportDisplaySize の無い Roblox では、変化の通知を作れない（最後の入力の種類の変化で決め直す）。
 	-- キーボードをつないだ・外したときも決め直す
 	for _, pair in

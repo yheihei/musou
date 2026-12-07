@@ -70,6 +70,7 @@ local TairyokuWaku = require(ReplicatedStorage.Shared.TairyokuWaku)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
+local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local SumiobiHyoji = require(script.Parent.Parent.SumiobiHyoji)
@@ -749,6 +750,10 @@ function HUDController.start()
 		hojo = hyoji.hojo
 		gui.healthLabel.Visible = hojo
 		gui.ougiLabel.Visible = hojo
+		-- 見出しの欄は今の言語の文の幅（TairyokuWaku.midashiWidth。#392）。ゲージはその右から（hyoji.gaugeX）
+		local midashi = UDim2.fromOffset(TairyokuWaku.midashiWidth(), ROW_HEIGHT)
+		gui.healthLabel.Size = midashi
+		gui.ougiLabel.Size = midashi
 		for _, frame in { gui.healthBar, gui.gaugeBar } do
 			frame.Position = UDim2.fromOffset(hyoji.gaugeX, frame.Position.Y.Offset)
 			frame.Size = UDim2.fromOffset(hyoji.gaugeWidth, frame.Size.Y.Offset)
@@ -766,6 +771,8 @@ function HUDController.start()
 		end
 	end
 	Ui.onTouchLayoutChanged(refreshHyoji)
+	-- 言語が変わったら、見出しの欄の幅とゲージの左端を決め直す（#392）
+	GengoKanri.onKawatta(refreshHyoji)
 	refreshHyoji()
 
 	local healthConnections: { RBXScriptConnection } = {}
@@ -825,6 +832,8 @@ function HUDController.start()
 
 	-- 秘計の枚のボタン表記は入力の種類で替える
 	Ui.onInputKindChanged(refreshHikei)
+	-- 言語が変わったら、枚の名前と「済」の札を引き直して並べ直す（#392）
+	GengoKanri.onKawatta(refreshHikei)
 	RunService.Heartbeat:Connect(refreshHogo)
 	-- 操作ボタンを出している間は秘計の枚を隠し、タッチの配置で出していない間は左上へ収める（左上へ移した撃破数の並びは
 	-- GekihaHyoji、枠の位置と縮めるのは Ui.fitTouchLayout）

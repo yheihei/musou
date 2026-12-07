@@ -1,7 +1,9 @@
 --!strict
 local Config = require("./Config")
 local GekihaEnshutsu = require("./GekihaEnshutsu")
+local BattleStatus = require("./BattleStatus")
 local HudKankaku = require("./HudKankaku")
+local Moji = require("./Moji")
 local TairyokuWaku = require("./TairyokuWaku")
 local TouchLayout = require("./TouchLayout")
 local testkit = require("@testkit")
@@ -300,5 +302,40 @@ test(
 		-- 文は入る限り長いまま。入らない狭さで短くする
 		expect(TairyokuWaku.hogoHyojiOf(317 / 640).tanbun).toBe(false)
 		expect(TairyokuWaku.hogoHyojiOf(240 / 640).tanbun).toBe(true)
+	end
+)
+
+test(
+	"見出しの欄は今の言語の文の幅。日本語は 2 字ぶんのまま、英語は「Ougi」が入る幅に広げてゲージを右から始める（#392）",
+	function()
+		-- 日本語（既定）は今までの並び
+		expect(TairyokuWaku.midashiWidth()).toBe(TairyokuWaku.MIDASHI_WIDTH)
+		local ja = TairyokuWaku.narabi()
+		expect(ja.midashiWidth).toBe(TairyokuWaku.MIDASHI_WIDTH)
+		expect(ja.gaugeX).toBe(ja.midashiX + TairyokuWaku.MIDASHI_WIDTH + HudKankaku.Kumi)
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			local haba = TairyokuWaku.midashiWidth()
+			expect(haba >= BattleStatus.textWidth("Ougi", TairyokuWaku.MIDASHI_SIZE)).toBe(true)
+			expect(haba >= BattleStatus.textWidth("HP", TairyokuWaku.MIDASHI_SIZE)).toBe(true)
+			expect(haba > TairyokuWaku.MIDASHI_WIDTH).toBe(true)
+			local en = TairyokuWaku.narabi()
+			expect(en.midashiWidth).toBe(haba)
+			-- 見出しとゲージの間は同じで、ゲージの右端（体力の数の左）は動かない
+			expect(en.gaugeX).toBe(en.midashiX + haba + HudKankaku.Kumi)
+			expect(en.gaugeX + en.gaugeWidth).toBe(ja.gaugeX + ja.gaugeWidth)
+			expect(en.gaugeWidth > 0).toBe(true)
+			-- 縮めて見出しを出さない画面は、今までどおり見出しの左端からゲージを始める
+			local hyoji = TairyokuWaku.hyojiOf(0.5)
+			if not hyoji.hojo then
+				expect(hyoji.gaugeX).toBe(en.midashiX)
+				expect(hyoji.gaugeX + hyoji.gaugeWidth).toBe(ja.gaugeX + ja.gaugeWidth)
+			end
+		end)
+		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
 	end
 )

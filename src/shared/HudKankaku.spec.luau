@@ -53,7 +53,7 @@ test(
 		expect(waku ~= nil).toBe(true)
 		for _, line in
 			{
-				"local gaugeX = left + TairyokuWaku.MIDASHI_WIDTH + HudKankaku.Kumi",
+				"local gaugeX = left + midashiWidth + HudKankaku.Kumi",
 				"gaugeWidth = MIGI - TairyokuWaku.SUU_WIDTH - HudKankaku.Retsu - gaugeX",
 				"row1Y = HudKankaku.WakuTate + half,",
 				"row2Y = TairyokuWaku.HEIGHT - HudKankaku.WakuTate - half,",

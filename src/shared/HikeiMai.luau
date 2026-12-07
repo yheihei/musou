@@ -176,6 +176,14 @@ function HikeiMai.sumiPopOf(key: Rect, cardWidth: number?, cardHeight: number?):
 	return math.max(1, math.min(HikeiMai.SUMI_POP, fitX, fitY))
 end
 
+-- スマホの枚の「済」の札の文の幅（文字の大きさ size）。今の言語の文の幅（BattleStatus.textWidth の見積もり）で、日本語の
+-- 1 字ぶん（size）より狭くはせず、枚（cardWidth）の左右の余白（HudKankaku.FudaYoko）の内に収める（#392。日本語の札は
+-- 今までと同じ。英語の「Used」は 1 字ぶんに入らない）。言語では分けず、文の幅だけを今の言語で測る
+local function sumiHabaOf(size: number, cardWidth: number): number
+	local haba = math.max(size, BattleStatus.textWidth(HikeiMai.sumiText(), size))
+	return math.max(size, math.min(haba, cardWidth - (HudKankaku.FudaYoko + TOUCH_SUMI_PADDING_X) * 2))
+end
+
 -- スマホの秘計の枚（設計の大きさ cardWidth x cardHeight を戦闘の画面の倍率 layoutScale で縮めて出す）の「済」の札の文字の大きさと
 -- 範囲（枚の中の位置）。文字は TOUCH_SUMI_SIZE を基に、縮めた画面でも読める下限（Config.luau の SmallScreen 節の MinTextSize）を
 -- 下回らない大きさまで上げ、札は枚の下の真ん中に置く（前の「使用済み」の 18px は、一番小さいスマホで約 7px だった）
@@ -184,7 +192,7 @@ function HikeiMai.touchSumiOf(cardWidth: number, cardHeight: number, layoutScale
 	if layoutScale > 0 then
 		size = math.max(size, math.ceil(Config.SmallScreen.MinTextSize / layoutScale))
 	end
-	local width = size + TOUCH_SUMI_PADDING_X * 2
+	local width = sumiHabaOf(size, cardWidth) + TOUCH_SUMI_PADDING_X * 2
 	local height = size + TOUCH_SUMI_PADDING_Y * 2
 	return size, rect((cardWidth - width) / 2, cardHeight - TOUCH_SUMI_BOTTOM - height, width, height)
 end
@@ -210,7 +218,7 @@ function HikeiMai.touchNakamiOf(cardWidth: number, cardHeight: number, cardScale
 	if cardScale > 0 then
 		sumiSize = math.max(sumiSize, math.ceil(Config.SmallScreen.MinTextSize / cardScale))
 	end
-	local sumiWidth = sumiSize + TOUCH_SUMI_PADDING_X * 2
+	local sumiWidth = sumiHabaOf(sumiSize, cardWidth) + TOUCH_SUMI_PADDING_X * 2
 	local sumiHeight = sumiSize + TOUCH_SUMI_PADDING_Y * 2
 	return {
 		name = rect(padX, HikeiMai.CHIISAI_NAME_Y, cardWidth - padX * 2, HikeiMai.CHIISAI_NAME_HEIGHT),

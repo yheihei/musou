@@ -545,3 +545,42 @@ test("今の言語が en なら、使用済みの印は英語で出る（#392）
 		error(err, 0)
 	end
 end)
+
+test(
+	"スマホの枚の「済」の札は今の言語の文の幅。日本語は 1 字ぶんのまま、英語は「Used」が入る幅で枚の内に収まる（#392）",
+	function()
+		local W, H = 140, 96
+		local jaSize, ja = HikeiMai.touchSumiOf(W, H, 1)
+		local jaChiisai = HikeiMai.touchNakamiOf(W, H, 1, true)
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			for _, scale in { 1, 0.6, 0.45 } do
+				local size, en = HikeiMai.touchSumiOf(W, H, scale)
+				expect(en.width > size).toBe(true)
+				expect(en.width >= math.min(BattleStatus.textWidth("Used", size), W - HudKankaku.FudaYoko * 2)).toBe(
+					true
+				)
+				-- 枚の真ん中に置き、枚の左右の余白の内に収める
+				expect(en.x + en.width / 2).toBe(W / 2)
+				expect(en.x >= HudKankaku.FudaYoko).toBe(true)
+				expect(en.x + en.width <= W - HudKankaku.FudaYoko).toBe(true)
+			end
+			local size, en = HikeiMai.touchSumiOf(W, H, 1)
+			expect(size).toBe(jaSize)
+			expect({ en.y, en.height }).toEqual({ ja.y, ja.height })
+			expect(en.width > ja.width).toBe(true)
+			local chiisai = HikeiMai.touchNakamiOf(W, H, 1, true)
+			expect(chiisai.sumi.width > jaChiisai.sumi.width).toBe(true)
+			expect(chiisai.sumi.x + chiisai.sumi.width / 2).toBe(W / 2)
+		end)
+		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
+		-- 日本語は 1 字ぶんと左右の余白
+		expect(ja.width - jaSize > 0).toBe(true)
+		local _, mata = HikeiMai.touchSumiOf(W, H, 1)
+		expect(mata).toEqual(ja)
+	end
+)

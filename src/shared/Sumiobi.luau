@@ -39,6 +39,7 @@
 -- - 演出の軽減の間（節目だけ）は、伸ばす・寄せる・広げる・飛沫・動かすを止め、KeigenIn 秒で薄く出して Kieru 秒で薄く消す
 -- - 上の大演出か危機で打ち切ったら、その時の見え方から Uchikiri 秒で薄くして消す
 
+local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local Hikei = require("./Hikei")
 local Jukurendo = require("./Jukurendo")
@@ -121,6 +122,18 @@ Sumiobi.KAO_HYOJO = "Ikari" :: KaoGraphic.Hyojo
 -- 朱の印の文（日本語は縦に2字。文字の表の Sumiobi.In。#392）
 function Sumiobi.inMoji(): string
 	return Moji.get("Sumiobi.In")
+end
+
+-- 朱の印の幅（見本のピクセル）。今の言語の印の文の、いちばん長い行の幅（BattleStatus.textWidth の見積もり）に左右の余白
+-- （日本語の印の InHaba から 1 字ぶんを引いた分）を足した幅で、InHaba より狭くはしない（#392。日本語の印は今までと同じ
+-- 幅。英語の「Stratagem」は 1 字ぶんの幅に入らない）。言語では分けず、文の幅だけを今の言語で測る
+function Sumiobi.inHabaOf(): number
+	local h = Config.Sumiobi.Hikei
+	local haba = 0
+	for _, gyo in string.split(Sumiobi.inMoji(), "\n") do
+		haba = math.max(haba, BattleStatus.textWidth(gyo, h.InSize))
+	end
+	return math.max(h.InHaba, haba + (h.InHaba - h.InSize))
 end
 -- 朱の印と系統の札の縁（UIStroke の Border。枠の外へ太さの分を描く）の太さ（見本のピクセル）
 Sumiobi.IN_FUCHI = 2
@@ -690,7 +703,7 @@ end
 function Sumiobi.meiDanOf(meiHaba: number, fudaHaba: number?, scale: number): MeiDan
 	local h = Config.Sumiobi.Hikei
 	local hidari = kiriYoyuOf(Sumiobi.IN_FUCHI, scale)
-	local meiX = hidari + h.InHaba + h.Kan
+	local meiX = hidari + Sumiobi.inHabaOf() + h.Kan
 	local migi = meiX + meiHaba
 	local fudaX: number? = nil
 	if fudaHaba then
