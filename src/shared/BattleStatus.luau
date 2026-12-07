@@ -274,9 +274,13 @@ local TEXT_SIZE = {
 	Shikenchi = 12,
 }
 
--- 士気の名前の書き方の組（味方軍の欄と敵軍の欄）。左右の両方が幅に入る一番前の組を使い、左右の書き方をそろえる
+-- 士気の名前の書き方の組（味方軍の欄と敵軍の欄）。左右の両方が幅に入る一番前の組を使い、左右の書き方をそろえる。
+-- 文は並べるたびに文字の表から今の言語で引く（#392）
 type Kumi = { string }
-local SHIKI_NAME: { Kumi } = { { "士気", "士気" } }
+local function shikiName(): { Kumi }
+	local mei = Moji.get("BattleStatus.ShikiShort")
+	return { { mei, mei } }
+end
 
 -- 画面に出す数。端数は切り捨て、負の値と数でない値（NaN）は 0
 local function shownCount(value: number): number
@@ -319,7 +323,7 @@ function BattleStatus.kazuText(value: number, params: Config.BattleStatusSection
 	local p = params or Config.BattleStatus
 	local count = shownCount(value)
 	if count >= p.ManMin then
-		return `{count // 10000}万`
+		return Moji.get("BattleStatus.Man", { man = count // 10000 })
 	end
 	return tostring(count)
 end
@@ -547,7 +551,7 @@ local function ichidanAn(
 	local y = math.floor((obiHeight - height) / 2)
 	local width = centerWidthOf(remainingText, remainingSize, nil, subSize)
 	result.remaining = centerItem(width, y, height, remainingSize)
-	local mei, gauge, kumi = shikiRow(SHIKI_NAME, shikiSize, y, height, GAUGE_THICK, sideRightOf(width), false)
+	local mei, gauge, kumi = shikiRow(shikiName(), shikiSize, y, height, GAUGE_THICK, sideRightOf(width), false)
 	result.mikatagunShiki = mei
 	result.tekigunShiki = mirror(mei, if kumi then kumi[2] else nil)
 	result.mikatagunGauge = gauge
@@ -658,7 +662,7 @@ function BattleStatus.haichiOf(input: HaichiInput, params: Config.SmallScreenSec
 			result.sub = centerItem(width, rows[2], heights[2], subSize)
 		end
 		local shiki, gauge, shikiKumi =
-			shikiRow(SHIKI_NAME, shikiSize, rows[2], heights[2], GAUGE_THIN, sideRightOf(width), true)
+			shikiRow(shikiName(), shikiSize, rows[2], heights[2], GAUGE_THIN, sideRightOf(width), true)
 		result.mikatagunShiki = shiki
 		result.tekigunShiki = mirror(shiki, if shikiKumi then shikiKumi[2] else nil)
 		result.mikatagunGauge = gauge
@@ -689,7 +693,7 @@ function BattleStatus.haichiOf(input: HaichiInput, params: Config.SmallScreenSec
 		result.sub = centerItem(width, rows[2], heights[2], subSize)
 	end
 	-- 士気の名前は、ゲージの外側の端（枠の左右の余白）にそろえて置く
-	local kumi = fittingKumi(SHIKI_NAME, shikiSize, sideRight - SIDE_PADDING)
+	local kumi = fittingKumi(shikiName(), shikiSize, sideRight - SIDE_PADDING)
 	if kumi then
 		local title = koumoku(SIDE_PADDING, rows[2], sideRight - SIDE_PADDING, heights[2], shikiSize, kumi[1])
 		result.mikatagunShiki = title

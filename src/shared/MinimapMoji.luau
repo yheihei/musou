@@ -19,6 +19,7 @@
 
 local ChumokuNidan = require("./ChumokuNidan")
 local Config = require("./Config")
+local Moji = require("./Moji")
 
 -- 札の候補。x・y は地図の上の位置、hankei はその位置の印の半径（札を印の外に置く。0 なら印の真ん中にも置ける）
 export type Koho = {
@@ -129,7 +130,12 @@ end
 
 -- 拠点の字
 function MinimapMoji.kyotenMojiOf(honjin: boolean, hyoroko: boolean, koritsu: boolean): string
-	return if honjin then "本" elseif hyoroko then "糧" elseif koritsu then "孤" else ""
+	-- 字は文字の表から今の言語で引く（#392。英語は頭文字）
+	return if honjin
+		then Moji.get("Minimap.Honjin")
+		elseif hyoroko then Moji.get("Minimap.Hyoroko")
+		elseif koritsu then Moji.get("Minimap.Koritsu")
+		else ""
 end
 
 -- 拠点の縁の種類。兵糧庫の金の縁は、字を隠す画面でだけ（本陣の白い縁と孤立の薄い塗りはどの画面でも同じ）

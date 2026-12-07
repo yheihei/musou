@@ -73,6 +73,7 @@
 --   MinimapController と検査が同じ読み方をする）
 
 local Config = require("./Config")
+local Moji = require("./Moji")
 
 export type Params = Config.MinimapSection
 
@@ -188,86 +189,100 @@ ButaiJotai.jotaiList = { "Shingun", "Kosen", "Taiki" } :: { Jotai }
 -- 対応させる（「注目中」の文字では示さない）
 ButaiJotai.CHUMOKU_MARK = "◆"
 
--- 札の文
-ButaiJotai.KUSEN = "苦戦"
-ButaiJotai.OWARI = "交戦終了"
+-- 文は文字の表（MojiHyoHud の Minimap.Shosai.*）にあり、読むたびに今の言語で引く（#392）。コードの表（GUNDAN_JOTAI など）は
+-- Moji.hyoOf の表で、引き方は今までと同じ（`hyo[code]`・`for code, bun in hyo do`）
 
--- 拠点の守備の部隊の表示名の結び（「{拠点の名前}の守備」）
-local SHUBI_NAME = "の守備"
--- 将のもとへ走る増援の部隊の表示名の結び（「{上忍の名前}の増援」。#181 の PM判断 2026-10-23 00:38）
-ButaiJotai.ZOEN_NAME = "の増援"
--- 付いてくる人物の部隊の表示名の後ろ（#159。「令の隊」）
-ButaiJotai.GOEI_NAME = "の隊"
+-- 札の文
+function ButaiJotai.kusenText(): string
+	return Moji.get("Minimap.Shosai.Fuda.Kusen")
+end
+function ButaiJotai.owariText(): string
+	return Moji.get("Minimap.Shosai.Fuda.Owari")
+end
+
+-- 部隊の表示名の文のキー。拠点の守備の部隊（「{拠点の名前}の守備」）、将のもとへ走る増援の部隊（「{上忍の名前}の増援」。#181 の
+-- PM判断 2026-10-23 00:38）、付いてくる人物の部隊（#159。「令の隊」）、伏兵部隊
+local NAME_KEY = {
+	Shubi = "Minimap.Shosai.ButaiName.Shubi",
+	Zoen = "Minimap.Shosai.ButaiName.Zoen",
+	Goei = "Minimap.Shosai.ButaiName.Goei",
+	Fukuhei = "Minimap.Shosai.ButaiName.Fukuhei",
+}
 
 -- 軍団の状態のコードの札の文（CONTEXT.md の「軍団と兵の数」、Gundan.luau の状態）。健在（Kenzai）は札を出さない。
 -- 率いる部隊を失ったが予備兵か合流中の増援がある上忍（増援 Zoen。#181 の PM判断 2026-10-23 00:38）も札を出さない（補充へ帰らずに
 -- 今の方針で戦い続け、数秒で増援が合流する。2行目は動きの理由、3行目は「部隊なし」）
-ButaiJotai.GUNDAN_JOTAI = {
-	Kikan = "帰還",
-	KikanFuno = "帰還不能",
-	Saihen = "再編中",
-	Bobi = "防備",
+ButaiJotai.GUNDAN_JOTAI = Moji.hyoOf({
+	Kikan = "Minimap.Shosai.Fuda.Gundan.Kikan",
+	KikanFuno = "Minimap.Shosai.Fuda.Gundan.KikanFuno",
+	Saihen = "Minimap.Shosai.Fuda.Gundan.Saihen",
+	Bobi = "Minimap.Shosai.Fuda.Gundan.Bobi",
 	-- 率いる兵も予備兵も無く、補充を待たずに相手へ進んで戦う上忍（#181 の PM判断 2026-10-22 18:42。2行目は動きの理由
 	-- 「攻略 → {拠点}」など）。前の防備（Bobi）の代わりに帳簿が使う
-	Totsugeki = "突撃",
-	SaihenChudan = "再編中断",
+	Totsugeki = "Minimap.Shosai.Fuda.Gundan.Totsugeki",
+	SaihenChudan = "Minimap.Shosai.Fuda.Gundan.SaihenChudan",
 	-- 再起待ち。上忍の撃破の後に残った部隊に、上忍がいないことを出す（戻るかは2行目の「再出撃待ち」「再出撃不可」で書く。
-	-- 札は幅 64 に入る4字まで）
-	Saikimachi = "退避中",
-	Taijo = "退場",
-} :: { [string]: string }
+	-- 日本語の札は幅 64 に入る4字まで）
+	Saikimachi = "Minimap.Shosai.Fuda.Gundan.Saikimachi",
+	Taijo = "Minimap.Shosai.Fuda.Gundan.Taijo",
+}) :: { [string]: string }
 
 -- 上忍の率いない部隊（上忍の撃破の後に残った部隊・伏兵部隊）にも札を出す、上忍の状態のコード
 local LEADER_JOTAI = { Saikimachi = true, Taijo = true }
 
 -- 再編中断の理由のコードの文（Gundan.luau の Reason のうち、再編中断の理由になるもの）
-ButaiJotai.CHUDAN = {
-	Soshitsu = "拠点喪失",
-	Koritsu = "孤立",
-	Kiken = "危険",
-	NoRoute = "経路なし",
-} :: { [string]: string }
+ButaiJotai.CHUDAN = Moji.hyoOf({
+	Soshitsu = "Minimap.Shosai.Chudan.Soshitsu",
+	Koritsu = "Minimap.Shosai.Chudan.Koritsu",
+	Kiken = "Minimap.Shosai.Chudan.Kiken",
+	NoRoute = "Minimap.Shosai.Chudan.NoRoute",
+}) :: { [string]: string }
 
 -- 軍団の待つ理由のコードの文（再編中断で向かえる先が無いとき。Gundan.luau の Reason）
-ButaiJotai.GUNDAN_RIYU = {
-	NoCandidate = "行き先なし",
-	Kiken = "行き先が危険",
-	NoRoute = "帰り道なし",
-	NoYobihei = "予備兵なし",
-} :: { [string]: string }
+ButaiJotai.GUNDAN_RIYU = Moji.hyoOf({
+	NoCandidate = "Minimap.Shosai.GundanRiyu.NoCandidate",
+	Kiken = "Minimap.Shosai.GundanRiyu.Kiken",
+	NoRoute = "Minimap.Shosai.GundanRiyu.NoRoute",
+	NoYobihei = "Minimap.Shosai.GundanRiyu.NoYobihei",
+}) :: { [string]: string }
 
--- 再編の2行目の文。再編先にとどまって立て直している間と、再編先へ動いている間
-ButaiJotai.SAIHEN = "再編中"
-ButaiJotai.SAIHEN_IDOU = "再編"
--- 再編中断で、向かう先をまだ選んでいない間（方針の判断の間隔まで）の文
-ButaiJotai.ERABINAOSHI = "選び直し中"
+-- 再編の2行目の文は「再編中」「再編中（{再編先}）」（再編先にとどまって立て直している間）と「再編」「再編 → {再編先}」（再編先へ
+-- 動いている間）。再編中断で、向かう先をまだ選んでいない間（方針の判断の間隔まで）は「選び直し中」
+function ButaiJotai.erabinaoshiText(): string
+	return Moji.get("Minimap.Shosai.Taiki.Erabinaoshi")
+end
 -- 上忍の撃破の後に残った部隊の2行目の、上忍の再起待ちの文（#181 の PM判断 2026-10-21 20:14。画面では再起を「再出撃」と書く）。
 -- 予備兵が無くて再起できないときは「再出撃不可」
-ButaiJotai.SAISHUTSUGEKI_MACHI = "再出撃待ち"
-ButaiJotai.SAISHUTSUGEKI_FUKA = "再出撃不可"
+function ButaiJotai.saishutsugekiMachiText(): string
+	return Moji.get("Minimap.Shosai.Jotai.SaishutsugekiMachi")
+end
+function ButaiJotai.saishutsugekiFukaText(): string
+	return Moji.get("Minimap.Shosai.Jotai.SaishutsugekiFuka")
+end
 
--- 3行目の兵力の文の頭（「兵力 90」）と、部隊を失った上忍の3行目の右の文
-ButaiJotai.HEIRYOKU = "兵力"
-ButaiJotai.BUTAI_NASHI = "部隊なし"
+-- 部隊を失った上忍の3行目の右の文（3行目の左は兵力の文「兵力 90」）
+function ButaiJotai.butaiNashiText(): string
+	return Moji.get("Minimap.Shosai.Heisu.ButaiNashi")
+end
 
 -- 行き先へ動く実理由のコードの文（サーバーが部隊の Riyu と、部隊を失った上忍の Jotai に書く。#102・#119）。
 -- 進軍の詳細を「{文} → {目指す拠点}」と書く。迎え撃ち（Geigeki）は相手の部隊へ向かう今までの「迎撃 → {相手}」のまま、
 -- 目的地の差し替え（Sashikae）は「進軍 → {行き先}」のまま
-ButaiJotai.IDOU = {
-	Koryaku = "攻略",
-	Kyuen = "救援",
-	Kikan = "帰還",
-	Saisetsuzoku = "再接続",
-	Tettai = "撤退",
-	Toppa = "突破",
-	Gouryu = "合流",
+ButaiJotai.IDOU = Moji.hyoOf({
+	Koryaku = "Minimap.Shosai.Idou.Koryaku",
+	Kyuen = "Minimap.Shosai.Idou.Kyuen",
+	Kikan = "Minimap.Shosai.Idou.Kikan",
+	Saisetsuzoku = "Minimap.Shosai.Idou.Saisetsuzoku",
+	Tettai = "Minimap.Shosai.Idou.Tettai",
+	Toppa = "Minimap.Shosai.Idou.Toppa",
+	Gouryu = "Minimap.Shosai.Idou.Gouryu",
 	-- 防衛・救援の部隊が、相手の軍に取られた担当の拠点を取り返す（#102 の PM判断 2026-10-28 09:45 の1。前は「帰還 → {拠点}」で
 	-- 向かい、中で「守備（{拠点}）」と出た）
-	Dakkai = "奪回",
+	Dakkai = "Minimap.Shosai.Idou.Dakkai",
 	-- 守られている攻城兵器のそばへ向かうか、そばにとどまる（#346。目指す先の名前は兵器の名前で「護衛 → 衝車」。前は
 	-- 「守備」で、進む間は「進軍」）
-	Goei = "護衛",
-} :: { [string]: string }
+	Goei = "Minimap.Shosai.Idou.Goei",
+}) :: { [string]: string }
 -- 動きの理由のうち、目指す拠点に着いた後も中で同じ目的を続ける理由（Hoshin.luau の Riyu。判断は着いた後も同じ理由と拠点のまま）。
 -- 相手の拠点を攻める攻略・再接続・突破・奪回と、救援が要る自分の軍の拠点を救う救援と、攻城兵器のそばにとどまる護衛
 -- （#346。目指す先は兵器の名前）。目指す拠点の中にとどまる待機も
@@ -281,8 +296,7 @@ local NAKA_TSUZUKE = {
 	Kyuen = true,
 	Goei = true,
 } :: { [string]: boolean }
--- 迎え撃ちの2行目の頭（「迎撃 → {相手}」）。迎え撃ちに向かう部隊と、増援を待つ防衛の上忍の迎え撃ち（#181）に使う
-ButaiJotai.GEIGEKI = "迎撃"
+-- 迎え撃ちの2行目は「迎撃 → {相手}」。迎え撃ちに向かう部隊と、増援を待つ防衛の上忍の迎え撃ち（#181）に使う
 
 -- 部隊を失った上忍の動きのコード（上忍の Attribute の Jotai）に、理由のコードをそのまま使う単騎の動き（#181。HoshinService が
 -- 単騎の判断の理由を渡す）。攻略・迎え撃ち・救援・再接続・突破・撤退・帰還・奪回。迎え撃ちと救援は、増援を待つ防衛・救援の上忍
@@ -301,16 +315,16 @@ local TANKI_IDOU = {
 
 -- 待つ実理由のコードの文（サーバーが部隊と、部隊を失った上忍の Riyu に書く）。待機の詳細を、それ自体が待つ様子の語
 -- （TAIKI_TANDOKU）はその語だけ、ほかは「待機（{文}）」と書く。守備は守る拠点を添える（shubiText）
-ButaiJotai.TAIKI = {
-	Shubi = "守備",
-	Junban = "交戦の順番待ち",
-	Senpuku = "潜伏中",
-	Senryoku = "戦力不足",
-	KeiroNashi = "帰り道なし",
-	Kiken = "行き先が危険",
-	Teishi = "停止中",
-	Erabinaoshi = ButaiJotai.ERABINAOSHI,
-} :: { [string]: string }
+ButaiJotai.TAIKI = Moji.hyoOf({
+	Shubi = "Minimap.Shosai.Taiki.Shubi",
+	Junban = "Minimap.Shosai.Taiki.Junban",
+	Senpuku = "Minimap.Shosai.Taiki.Senpuku",
+	Senryoku = "Minimap.Shosai.Taiki.Senryoku",
+	KeiroNashi = "Minimap.Shosai.Taiki.KeiroNashi",
+	Kiken = "Minimap.Shosai.Taiki.Kiken",
+	Teishi = "Minimap.Shosai.Taiki.Teishi",
+	Erabinaoshi = "Minimap.Shosai.Taiki.Erabinaoshi",
+}) :: { [string]: string }
 
 -- 待つ理由のうち、それ自体が待つ様子の語（守備・順番待ち・潜伏・停止・選び直し）。「待機（交戦の順番待ち）」と待つことを
 -- 2度書かない
@@ -322,15 +336,11 @@ local TAIKI_TANDOKU = {
 	Erabinaoshi = true,
 } :: { [string]: boolean }
 
--- 軍団の状態ごとの、2行目がその状態をもう書いているときの書き出し（「再編中（門前）」「再編 → 門前」「防備（門前）」、
--- 中断の理由の無い「再編中断 → 竹林」）。2行目がこれで始まれば、名前の行に同じ状態の札を出さない
-local FUDA_DOUGI = {
-	Saihen = ButaiJotai.SAIHEN_IDOU,
-	Bobi = ButaiJotai.GUNDAN_JOTAI.Bobi,
-	SaihenChudan = ButaiJotai.GUNDAN_JOTAI.SaihenChudan,
-	-- 上忍の撃破の後に残った部隊の2行目が「再出撃待ち」「再出撃不可」なら、札の「退避中」を重ねない
-	Saikimachi = "再出撃",
-} :: { [string]: string }
+-- 2行目がもう軍団の状態を書いているとき（「再編中（門前）」「再編 → 門前」「防備（門前）」、中断の理由の無い
+-- 「再編中断 → 竹林」、上忍の撃破の後に残った部隊の「再出撃待ち」「再出撃不可」）は、名前の行に同じ状態の札を出さない。
+-- 2行目を書いた関数が、書いた軍団の状態のコード（Dougi）を一緒に返し、札の状態と同じなら札を出さない（文の書き出しでは
+-- 比べない。言語で文が変わる。#392）
+type Dougi = string?
 
 -- 軍団の状態から決まる部隊の理由（サーバーが上忍の率いる部隊に書く）と、その軍団の状態。照らして合うときだけ使う
 local GUNDAN_RIYU_JOTAI = { Saihen = "Saihen", SaihenChudan = "SaihenChudan" } :: { [string]: string }
@@ -397,36 +407,57 @@ function ButaiJotai.isOwari(jotai: Jotai, owariAt: number?, now: number, params:
 	return now - owariAt <= p.KosenOwariTime
 end
 
--- 部隊の表示名。joninName は率いる上忍の名前（戦場の名前。Characters.senjoNameOf）、fukuhei は伏兵部隊か、
+-- 部隊の表示名（今の言語）。joninName は率いる上忍の名前（戦場の名前。Characters.senjoNameOf）、fukuhei は伏兵部隊か、
 -- shubiKyoten は拠点の守備の部隊ならその拠点の名前
 function ButaiJotai.nameOf(id: string, joninName: string?, fukuhei: boolean, shubiKyoten: string?): string
+	return Moji.toku(ButaiJotai.nameFugoOf(id, joninName, fukuhei, shubiKyoten))
+end
+
+-- nameOf と同じ組み立ての符号（サーバーが Attribute で送り、クライアントが Moji.toku で今の言語の名前にする。#392）。
+-- joninName・shubiKyoten は符号（Characters.senjoFugoOf・Haichi.kyotenFugoOf）でも名前でもよい
+function ButaiJotai.nameFugoOf(id: string, joninName: string?, fukuhei: boolean, shubiKyoten: string?): string
 	if joninName then
 		return joninName
 	elseif fukuhei then
-		return "伏兵部隊"
+		return Moji.fugo(NAME_KEY.Fukuhei)
 	elseif shubiKyoten then
-		return `{shubiKyoten}{SHUBI_NAME}`
+		return Moji.fugo(NAME_KEY.Shubi, { kyoten = shubiKyoten })
 	end
 	return id
 end
 
 -- 将のもとへ走る増援の部隊（#181 の PM判断 2026-10-23 00:38）の表示名（「上忍1の増援」）。joninName は合流する上忍の名前
 function ButaiJotai.zoenNameOf(joninName: string): string
-	return `{joninName}{ButaiJotai.ZOEN_NAME}`
+	return Moji.toku(ButaiJotai.zoenNameFugoOf(joninName))
+end
+
+-- zoenNameOf と同じ組み立ての符号（サーバーが送る。#392）
+function ButaiJotai.zoenNameFugoOf(joninName: string): string
+	return Moji.fugo(NAME_KEY.Zoen, { jonin = joninName })
 end
 
 -- 付いてくる人物の部隊（#159 の PM判断 2026-11-21 18:58）の表示名（「令の隊」）。hitoName は人物の表示名
 function ButaiJotai.goeiNameOf(hitoName: string): string
-	return `{hitoName}{ButaiJotai.GOEI_NAME}`
+	return Moji.toku(ButaiJotai.goeiNameFugoOf(hitoName))
 end
 
--- 表示名が拠点の守備の部隊のもの（nameOf の「{拠点の名前}の守備」）なら、その拠点の名前。ほかの表示名は nil
+-- goeiNameOf と同じ組み立ての符号（サーバーが送る。#392）
+function ButaiJotai.goeiNameFugoOf(hitoName: string): string
+	return Moji.fugo(NAME_KEY.Goei, { jonin = hitoName })
+end
+
+-- 表示名（今の言語に解いた文）が拠点の守備の部隊のもの（nameOf の「{拠点の名前}の守備」）なら、その拠点の名前。ほかの表示名は
+-- nil。文字の表の守備の部隊の名前の文から、拠点の名前の前と後ろの文を読んで照らす（言語で分けない）
 function ButaiJotai.shubiKyotenOf(name: string): string?
-	local length = #SHUBI_NAME
-	if #name <= length or string.sub(name, -length) ~= SHUBI_NAME then
+	-- 差込を渡さずに引くと {kyoten} が残る
+	local mae, ato = string.match(Moji.get(NAME_KEY.Shubi), "^(.-){kyoten}(.*)$")
+	if not mae or not ato or #name <= #mae + #ato then
 		return nil
 	end
-	return string.sub(name, 1, #name - length)
+	if string.sub(name, 1, #mae) ~= mae or string.sub(name, #name - #ato + 1) ~= ato then
+		return nil
+	end
+	return string.sub(name, #mae + 1, #name - #ato)
 end
 
 -- 詳細の1行目の文。見ている対象の印と名前
@@ -441,33 +472,46 @@ end
 
 -- 軍団の状態から決まる2行目（再編中・再編中断）。上忍と、上忍が率いる部隊にだけ使う。idou は動いているか（部隊は進軍、
 -- 上忍は合流の歩き）、basho は軍団の再編先の名前が無いときの再編先（部隊が目指す拠点か、上忍の行き先）。
--- 文と、待っている文か（向かえる先が無い）を返す。軍団の様子が無いか、再編中・再編中断でなければ nil
-local function gundanJotaiText(gundan: GundanInput?, idou: boolean, basho: string?): (string?, boolean)
+-- 文と、待っている文か（向かえる先が無い）と、文が書いた軍団の状態（Dougi。中断の理由を書いた再編中断は nil）を返す。
+-- 軍団の様子が無いか、再編中・再編中断でなければ nil
+local function gundanJotaiText(gundan: GundanInput?, idou: boolean, basho: string?): (string?, boolean, Dougi)
 	if not gundan then
-		return nil, false
+		return nil, false, nil
 	end
 	if gundan.jotai == "Saihen" then
 		local saki = gundan.saki or basho
-		local head = if idou then ButaiJotai.SAIHEN_IDOU else ButaiJotai.SAIHEN
 		if not saki then
-			return head, false
+			return Moji.get(if idou then "Minimap.Shosai.Jotai.SaihenIdou" else "Minimap.Shosai.Jotai.Saihen"),
+				false,
+				"Saihen"
 		end
-		return if idou then `{head} → {saki}` else `{head}（{saki}）`, false
+		return Moji.get(
+			if idou then "Minimap.Shosai.Jotai.SaihenIdouTo" else "Minimap.Shosai.Jotai.SaihenAt",
+			{ saki = saki }
+		),
+			false,
+			"Saihen"
 	elseif gundan.jotai == "SaihenChudan" then
 		local chudan = if gundan.chudan then ButaiJotai.CHUDAN[gundan.chudan] else nil
 		local riyu = chudan or ButaiJotai.GUNDAN_JOTAI.SaihenChudan
+		local dougi: Dougi = if chudan then nil else "SaihenChudan"
 		local saki = gundan.saki
 		if saki then
-			return `{riyu} → {saki}`, false
+			return Moji.get("Minimap.Shosai.Jotai.ChudanTo", { riyu = riyu, saki = saki }), false, dougi
 		end
 		local machi = if gundan.riyu then ButaiJotai.GUNDAN_RIYU[gundan.riyu] else nil
 		if gundan.chudan == "NoRoute" and gundan.riyu == "NoRoute" then
 			-- 道が切れて、ほかにも向かえる先が無い（同じ理由を2つ並べない）
-			return riyu, true
+			return riyu, true, dougi
 		end
-		return `{riyu}・{machi or ButaiJotai.ERABINAOSHI}`, true
+		return Moji.get(
+			"Minimap.Shosai.Jotai.ChudanMachi",
+			{ riyu = riyu, machi = machi or ButaiJotai.erabinaoshiText() }
+		),
+			true,
+			dougi
 	end
-	return nil, false
+	return nil, false, nil
 end
 
 -- 上忍が再起待ちの軍団の、上忍の撃破の後に残った部隊の2行目。予備兵が無ければ「再出撃不可」（予備兵の数は出さない）、
@@ -477,10 +521,12 @@ local function saikiText(gundan: GundanInput?): string?
 		return nil
 	end
 	if gundan.riyu == "NoYobihei" then
-		return ButaiJotai.SAISHUTSUGEKI_FUKA
+		return ButaiJotai.saishutsugekiFukaText()
 	end
 	local riyu = if gundan.riyu then ButaiJotai.GUNDAN_RIYU[gundan.riyu] else nil
-	return if riyu then `{ButaiJotai.SAISHUTSUGEKI_MACHI}（{riyu}）` else ButaiJotai.SAISHUTSUGEKI_MACHI
+	return if riyu
+		then Moji.get("Minimap.Shosai.Jotai.SaishutsugekiMachiRiyu", { riyu = riyu })
+		else ButaiJotai.saishutsugekiMachiText()
 end
 
 -- 部隊の詳細に使ってよい軍団の様子と、上忍が率いる部隊として読むか。部隊と上忍のつながり（部隊の Jonin と上忍の体力）と
@@ -522,7 +568,7 @@ local function taikiText(riyu: string): string?
 	if not text then
 		return nil
 	end
-	return if TAIKI_TANDOKU[riyu] then text else `待機（{text}）`
+	return if TAIKI_TANDOKU[riyu] then text else Moji.get("Minimap.Shosai.Jotai.TaikiRiyu", { riyu = text })
 end
 
 -- 守備の2行目。守る拠点（判断が目指す拠点 mokuhyo。無ければ、拠点の守備の部隊の担当の拠点）を添えて「守備（{拠点}）」。
@@ -533,65 +579,80 @@ local function shubiText(name: string, mokuhyo: string?): string?
 	if tanto and basho == tanto then
 		return nil
 	end
-	local shubi = ButaiJotai.TAIKI.Shubi
-	return if basho then `{shubi}（{basho}）` else shubi
+	return if basho then Moji.get("Minimap.Shosai.Jotai.ShubiAt", { kyoten = basho }) else ButaiJotai.TAIKI.Shubi
+end
+
+-- 動きの理由 idou（ButaiJotai.IDOU の文）と目指す先 saki の2行目（「攻略 → {拠点}」。先が無ければ理由だけ）
+local function idouText(idou: string, saki: string?): string
+	return if saki then Moji.get("Minimap.Shosai.Jotai.IdouTo", { riyu = idou, mokuhyo = saki }) else idou
+end
+
+-- 迎え撃ちの2行目（「迎撃 → {相手}」。相手が無ければ「進軍」）
+local function geigekiText(ikisaki: string?): string
+	return if ikisaki
+		then Moji.get("Minimap.Shosai.Jotai.Geigeki", { ikisaki = ikisaki })
+		else Moji.get("Minimap.Shosai.Jotai.Shingun")
 end
 
 -- 2行目。状態と、行き先か交戦の相手か待機の理由。gundan は照らした軍団の様子、hikiiru は上忍が率いる部隊として読むか。
--- 名前と同じことしか言わないなら nil
-local function jotaiText(input: ShosaiInput, gundan: GundanInput?, hikiiru: boolean): string?
+-- 名前と同じことしか言わないなら nil。2 つ目は、文が書いた軍団の状態（Dougi。軍団の状態で書いた文だけ）
+local function jotaiText(input: ShosaiInput, gundan: GundanInput?, hikiiru: boolean): (string?, Dougi)
 	local riyu = riyuOf(input, gundan, hikiiru)
 	if input.jotai == "Kosen" then
-		return `交戦 vs {input.aite or "敵の部隊"}`
+		return Moji.get(
+			"Minimap.Shosai.Jotai.Kosen",
+			{ aite = input.aite or Moji.get("Minimap.Shosai.Jotai.AiteFallback") }
+		),
+			nil
 	end
 	-- 上忍が率いて再編・再編中断している部隊は、軍団の実際の状態で書く（交戦・交戦の順番待ち・判断の停止中が先）
 	if hikiiru and not input.junban and riyu ~= "Teishi" then
-		local text = gundanJotaiText(gundan, input.jotai == "Shingun", input.mokuhyo or input.ikisaki)
+		local text, _, dougi = gundanJotaiText(gundan, input.jotai == "Shingun", input.mokuhyo or input.ikisaki)
 		if text then
-			return text
+			return text, dougi
 		end
 	end
 	-- 上忍の撃破の後に残った部隊は、上忍が再起待ちなら上忍の軍団の実際の状態で書く（交戦・交戦の順番待ち・潜伏・判断の停止中が先）
 	if not hikiiru and not input.junban and not input.fukuhei and riyu ~= "Teishi" then
 		local text = saikiText(gundan)
 		if text then
-			return text
+			return text, "Saikimachi"
 		end
 	end
 	if input.jotai == "Shingun" then
 		local ikisaki = input.ikisaki
 		if input.geigeki then
-			return if ikisaki then `{ButaiJotai.GEIGEKI} → {ikisaki}` else "進軍"
+			return geigekiText(ikisaki), nil
 		end
 		-- 攻略・帰還・撤退など、サーバーが動きの理由を書いた進軍は、その理由と目指す拠点で書く
 		local idou = if riyu then ButaiJotai.IDOU[riyu] else nil
 		local mokuhyo = input.mokuhyo or ikisaki
 		if idou then
-			return if mokuhyo then `{idou} → {mokuhyo}` else idou
+			return idouText(idou, mokuhyo), nil
 		end
-		return if ikisaki then `進軍 → {ikisaki}` else "進軍"
+		return if ikisaki
+			then Moji.get("Minimap.Shosai.Jotai.ShingunTo", { ikisaki = ikisaki })
+			else Moji.get("Minimap.Shosai.Jotai.Shingun"),
+			nil
 	elseif input.fukuhei then
-		return ButaiJotai.TAIKI.Senpuku
+		return ButaiJotai.TAIKI.Senpuku, nil
 	elseif input.junban then
-		return ButaiJotai.TAIKI.Junban
+		return ButaiJotai.TAIKI.Junban, nil
 	elseif riyu == "Shubi" then
-		return shubiText(input.name, input.mokuhyo)
+		return shubiText(input.name, input.mokuhyo), nil
 	elseif riyu and NAKA_TSUZUKE[riyu] then
 		-- 目指す相手の拠点の中にとどまって攻めているか、救援が要る自分の軍の拠点の中で救援を続けている（#102 の PM判断
 		-- 2026-10-28 11:45「敵拠点内で実際に攻略を続ける場合は詳細を『攻略 → {拠点}』に揃える」、13:45 の4「救援の部隊も、救援対象の
 		-- 自軍拠点内で救援の目的を継続している間は『救援 → 拠点』に揃えます」。前は「待機」。奪回は 09:45 の1 から、取られた拠点を
 		-- 「守備」と書かない）
-		local mokuhyo = input.mokuhyo or input.ikisaki
-		local idou = ButaiJotai.IDOU[riyu]
-		return if mokuhyo then `{idou} → {mokuhyo}` else idou
+		return idouText(ButaiJotai.IDOU[riyu], input.mokuhyo or input.ikisaki), nil
 	end
-	return (if riyu then taikiText(riyu) else nil) or "待機"
+	return (if riyu then taikiText(riyu) else nil) or Moji.get("Minimap.Shosai.Jotai.Taiki"), nil
 end
 
--- 軍団の状態の札を、2行目がもう同じ状態を書き出しているときは出さない（FUDA_DOUGI）
-local function withoutDougi(fuda: string?, gundan: GundanInput?, jotai: string?): string?
-	local head = if gundan and gundan.jotai then FUDA_DOUGI[gundan.jotai] else nil
-	if fuda and head and jotai and string.sub(jotai, 1, #head) == head then
+-- 軍団の状態の札を、2行目がもう同じ状態を書いているときは出さない（dougi は2行目を書いた関数が返した軍団の状態）
+local function withoutDougi(fuda: string?, gundan: GundanInput?, dougi: Dougi): string?
+	if fuda and gundan and gundan.jotai and dougi == gundan.jotai then
 		return nil
 	end
 	return fuda
@@ -616,7 +677,7 @@ end
 
 -- 3行目の左の文（「兵力 90」）
 local function heiryokuRow(gundan: GundanInput?, heisu: number): string
-	return `{ButaiJotai.HEIRYOKU} {heisuText(ButaiJotai.heiryokuOf(gundan, heisu))}`
+	return Moji.get("Minimap.Shosai.Heiryoku", { heiryoku = heisuText(ButaiJotai.heiryokuOf(gundan, heisu)) })
 end
 
 -- 部隊の詳細の行（2行目が名前と同じことしか言わなければ2行）
@@ -624,12 +685,12 @@ function ButaiJotai.shosaiOf(input: ShosaiInput): Shosai
 	local fuda: string? = nil
 	local fudaKind: FudaKind? = nil
 	local gundan, hikiiru = butaiGundanOf(input)
-	local jotai = jotaiText(input, gundan, hikiiru)
-	local gundanFuda = withoutDougi(ButaiJotai.gundanFudaOf(gundan, hikiiru), gundan, jotai)
+	local jotai, dougi = jotaiText(input, gundan, hikiiru)
+	local gundanFuda = withoutDougi(ButaiJotai.gundanFudaOf(gundan, hikiiru), gundan, dougi)
 	if input.kusen then
-		fuda, fudaKind = ButaiJotai.KUSEN, "Kusen"
+		fuda, fudaKind = ButaiJotai.kusenText(), "Kusen"
 	elseif input.owari then
-		fuda, fudaKind = ButaiJotai.OWARI, "Owari"
+		fuda, fudaKind = ButaiJotai.owariText(), "Owari"
 	elseif gundanFuda then
 		fuda, fudaKind = gundanFuda, "Gundan"
 	end
@@ -639,7 +700,7 @@ function ButaiJotai.shosaiOf(input: ShosaiInput): Shosai
 		fudaKind = fudaKind,
 		jotai = jotai,
 		heisu = heiryokuRow(input.gundan, input.heisu),
-		shiki = `士気 {math.round(input.shiki)}`,
+		shiki = Moji.get("Minimap.Shosai.Shiki.Plain", { shiki = math.round(input.shiki) }),
 	}
 end
 
@@ -662,48 +723,52 @@ end
 -- （判断の停止中は除く。gundan は照らした軍団の様子）、動きのコード（jotai）が合流で行き先があれば
 -- 「合流 → {行き先}」、防備は「防備（{行き先}）」、それ以外は理由があれば待つ理由の書き方（「停止中」「待機（帰り道なし）」）、
 -- 何も無ければ「待機」（部隊を失ったことは3行目の「部隊なし」で書く）
-local function joninJotaiText(input: JoninShosaiInput, gundan: GundanInput?): (string, boolean)
+local function joninJotaiText(input: JoninShosaiInput, gundan: GundanInput?): (string, boolean, Dougi)
 	local jotai, ikisaki = input.jotai, input.ikisaki
 	if jotai == "Chohatsu" then
-		return "挑発に乗った", false
+		return Moji.get("Minimap.Shosai.Jotai.Chohatsu"), false, nil
 	elseif jotai == "Geigeki" then
 		-- 増援を待つ防衛の上忍の迎え撃ち（#181）。行き先は迎え撃つ相手の部隊の名前で、部隊の迎え撃ちと同じ書き方
-		return if ikisaki then `{ButaiJotai.GEIGEKI} → {ikisaki}` else "進軍", false
+		return geigekiText(ikisaki), false, nil
 	end
 	local idou = if jotai then ButaiJotai.IDOU[jotai] else nil
 	-- 単騎で戦う上忍（#181。合流のほかの動きのコードは単騎の判断だけが書く）は、軍団の再編中断の文より今の単騎の動き
 	-- （「突破 → {拠点}」など）を先に書く。再編中断は名前の行の札で示す
 	if idou and jotai ~= "Gouryu" then
-		return if ikisaki then `{idou} → {ikisaki}` else idou, false
+		return idouText(idou, ikisaki), false, nil
 	end
 	if input.riyu ~= "Teishi" then
-		local text, taiki = gundanJotaiText(gundan, jotai == "Gouryu", ikisaki)
+		local text, taiki, dougi = gundanJotaiText(gundan, jotai == "Gouryu", ikisaki)
 		if text then
-			return text, taiki
+			return text, taiki, dougi
 		end
 	end
 	if idou then
-		return if ikisaki then `{idou} → {ikisaki}` else idou, false
+		return idouText(idou, ikisaki), false, nil
 	elseif jotai == "Bobi" then
-		return if ikisaki then `防備（{ikisaki}）` else "防備", false
+		return if ikisaki
+			then Moji.get("Minimap.Shosai.Jotai.BobiAt", { ikisaki = ikisaki })
+			else Moji.get("Minimap.Shosai.Jotai.Bobi"),
+			false,
+			"Bobi"
 	end
 	local text = if input.riyu then taikiText(input.riyu) else nil
-	return text or "待機", true
+	return text or Moji.get("Minimap.Shosai.Jotai.Taiki"), true, nil
 end
 
 -- 部隊を失って生き残った味方の上忍の詳細の3行。印と名前、動き、兵力（上忍の軍団の残兵力。帳簿の無い戦いでは部隊が無いので 0）と
 -- 「部隊なし」。上忍の体力は出さない
 function ButaiJotai.joninShosaiOf(input: JoninShosaiInput): Shosai
 	local gundan = joninGundanOf(input)
-	local jotai, taiki = joninJotaiText(input, gundan)
-	local gundanFuda = withoutDougi(ButaiJotai.gundanFudaOf(gundan), gundan, jotai)
+	local jotai, taiki, dougi = joninJotaiText(input, gundan)
+	local gundanFuda = withoutDougi(ButaiJotai.gundanFudaOf(gundan), gundan, dougi)
 	return {
 		name = nameRow(input.name),
 		fuda = gundanFuda,
 		fudaKind = if gundanFuda then "Gundan" else nil,
 		jotai = jotai,
 		heisu = heiryokuRow(input.gundan, 0),
-		shiki = ButaiJotai.BUTAI_NASHI,
+		shiki = ButaiJotai.butaiNashiText(),
 		taiki = taiki,
 	}
 end
@@ -716,7 +781,7 @@ function ButaiJotai.shuryoShosaiOf(input: ShuryoShosaiInput): Shosai
 		name = nameRow(input.name),
 		jotai = nil,
 		heisu = heiryokuRow(input.gundan, 0),
-		shiki = if shiki then `士気 {math.round(shiki)}` else "",
+		shiki = if shiki then Moji.get("Minimap.Shosai.Shiki.Plain", { shiki = math.round(shiki) }) else "",
 	}
 end
 
@@ -726,6 +791,11 @@ export type Attributes = (name: string) -> any
 local function stringOf(attributes: Attributes, name: string): string?
 	local value = attributes(name)
 	return if type(value) == "string" then value else nil
+end
+
+-- 名前の Attribute（部隊・上忍・拠点の表示名。サーバーが符号で書いた名前も）を、今の言語の名前で読む（#392）
+local function meiOf(attributes: Attributes, name: string): string?
+	return Moji.tokuMoshi(attributes(name))
 end
 
 local function numberOf(attributes: Attributes, name: string): number?
@@ -745,7 +815,7 @@ function ButaiJotai.gundanInputOf(attributes: Attributes): GundanInput?
 		jotai = stringOf(attributes, "GundanJotai"),
 		riyu = stringOf(attributes, "GundanRiyu"),
 		chudan = stringOf(attributes, "GundanChudan"),
-		saki = stringOf(attributes, "GundanSaki"),
+		saki = meiOf(attributes, "GundanSaki"),
 		butai = stringOf(attributes, "GundanButai"),
 	}
 end
@@ -769,20 +839,20 @@ function ButaiJotai.shosaiInputOf(
 	local living = joninHealth ~= nil and joninHealth > 0
 	return {
 		id = id,
-		name = stringOf(attributes, "DisplayName") or id,
+		name = meiOf(attributes, "DisplayName") or id,
 		jotai = current,
 		junban = attributes("Junban") == true,
 		fukuhei = attributes("Fukuhei") == true,
-		ikisaki = stringOf(attributes, "Ikisaki"),
+		ikisaki = meiOf(attributes, "Ikisaki"),
 		geigeki = attributes("Geigeki") == true,
-		aite = if aite then stringOf(aite, "DisplayName") or stringOf(attributes, "Kosen") else nil,
+		aite = if aite then meiOf(aite, "DisplayName") or stringOf(attributes, "Kosen") else nil,
 		heisu = numberOf(attributes, "Heisu") or 0,
 		kusen = attributes("Kusen") == true,
 		owari = ButaiJotai.isOwari(current, numberOf(attributes, "KosenOwari"), now, params),
 		shiki = numberOf(attributes, "Shiki") or 0,
 		joninHealth = if living then joninHealth else nil,
 		riyu = stringOf(attributes, "Riyu"),
-		mokuhyo = stringOf(attributes, "Mokuhyo"),
+		mokuhyo = meiOf(attributes, "Mokuhyo"),
 		gundan = ButaiJotai.gundanInputOf(attributes),
 	}
 end
@@ -795,7 +865,7 @@ function ButaiJotai.shuryoShosaiInputOf(id: string, attributes: Attributes, shik
 		return nil
 	end
 	return {
-		name = stringOf(attributes, "DisplayName") or id,
+		name = meiOf(attributes, "DisplayName") or id,
 		shiki = shiki,
 		gundan = ButaiJotai.gundanInputOf(attributes),
 	}
@@ -808,11 +878,11 @@ function ButaiJotai.joninShosaiInputOf(id: string, attributes: Attributes): Joni
 		return nil
 	end
 	return {
-		name = stringOf(attributes, "DisplayName") or id,
+		name = meiOf(attributes, "DisplayName") or id,
 		butai = stringOf(attributes, "Butai"),
 		jotai = stringOf(attributes, "Jotai"),
 		riyu = stringOf(attributes, "Riyu"),
-		ikisaki = stringOf(attributes, "Ikisaki"),
+		ikisaki = meiOf(attributes, "Ikisaki"),
 		health = health,
 		gundan = ButaiJotai.gundanInputOf(attributes),
 	}

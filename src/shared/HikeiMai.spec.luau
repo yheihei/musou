@@ -6,6 +6,7 @@ local HikeiMai = require("./HikeiMai")
 local HudKankaku = require("./HudKankaku")
 local InputMap = require("./InputMap")
 local TouchLayout = require("./TouchLayout")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -97,7 +98,7 @@ test(
 		for _, binding in InputMap.Hikei do
 			for _, key in { binding.labels.Keyboard, binding.labels.Gamepad } do
 				-- 札の幅は入力の表記と「済」の広いほうで決まり、「済」も入る
-				expect(BattleStatus.textWidth(HikeiMai.SUMI_TEXT, HikeiMai.KEY_SIZE) <= HikeiMai.keyWidthOf(key)).toBe(
+				expect(BattleStatus.textWidth(HikeiMai.sumiText(), HikeiMai.KEY_SIZE) <= HikeiMai.keyWidthOf(key)).toBe(
 					true
 				)
 				expect(BattleStatus.textWidth(key, HikeiMai.KEY_SIZE) <= HikeiMai.keyWidthOf(key)).toBe(true)
@@ -159,7 +160,7 @@ test(
 				"HikeiMai.touchNakamiOf(w, h, layout.hikeiMaiScale, layout.hikeiChiisai)",
 				"card.name.TextSize = nakami.nameSize",
 				"card.used.TextSize = nakami.sumiSize",
-				"Text = HikeiMai.SUMI_TEXT",
+				"MojiBun = HikeiMai.sumiText",
 			}
 		do
 			if not string.find(source, word, 1, true) then
@@ -459,7 +460,7 @@ test(
 						-- 文字は札と欄の幅と高さに入る
 						if
 							BattleStatus.textWidth(key, waku.keySize) > haichi.key.width
-							or BattleStatus.textWidth(HikeiMai.SUMI_TEXT, waku.keySize) > haichi.key.width
+							or BattleStatus.textWidth(HikeiMai.sumiText(), waku.keySize) > haichi.key.width
 							or BattleStatus.textWidth(name, waku.nameSize) > haichi.name.width
 							or waku.keySize > haichi.key.height
 							or waku.nameSize > haichi.name.height
@@ -531,3 +532,16 @@ test(
 		})
 	end
 )
+
+test("今の言語が en なら、使用済みの印は英語で出る（#392）", function()
+	Moji.setGengo("en")
+	local ok, err = pcall(function()
+		expect(HikeiMai.keyTextOf("1", true)).toBe("Used")
+		expect(HikeiMai.keyTextOf("1", false)).toBe("1")
+	end)
+	-- ほかの spec は既定の ja で走る
+	Moji.setGengo(Moji.KITEI)
+	if not ok then
+		error(err, 0)
+	end
+end)

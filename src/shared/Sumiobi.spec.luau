@@ -7,6 +7,7 @@ local KaiwaWaku = require("./KaiwaWaku")
 local KaoGraphic = require("./KaoGraphic")
 local Sumiobi = require("./Sumiobi")
 local TouchLayout = require("./TouchLayout")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -1737,3 +1738,19 @@ test(
 		expect(kazu > 0).toBe(true)
 	end
 )
+
+test("今の言語が en なら、朱の印と秘計の帯の名前は英語で出る（#392）", function()
+	Moji.setGengo("en")
+	local ok, err = pcall(function()
+		expect(Sumiobi.inMoji()).toBe("Stratagem")
+		local moji = Sumiobi.hikeiMojiOf("Kishinka")
+		assert(moji, "moji")
+		expect(moji.mei).toBe(Hikei.nameOf("Kishinka"))
+		expect(moji.mei ~= "鬼神化").toBe(true)
+	end)
+	-- ほかの spec は既定の ja で走る
+	Moji.setGengo(Moji.KITEI)
+	if not ok then
+		error(err, 0)
+	end
+end)

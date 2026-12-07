@@ -5,6 +5,7 @@ local HudKankaku = require("./HudKankaku")
 local Kanki = require("./Kanki")
 local Sounds = require("./Sounds")
 local TouchLayout = require("./TouchLayout")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -725,6 +726,23 @@ test(
 				error(`{oto.Sound} は Sounds.luau の登録表に無い`)
 			end
 			expect(oto.Speed > 0 and oto.Volume > 0 and oto.Volume <= 1).toBe(true)
+		end
+	end
+)
+
+test(
+	"今の言語が en なら、節目の文は数字で出る（最大の格も漢数字にしない。#392）",
+	function()
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			expect(GekihaEnshutsu.fushimeText(100, 1)).toBe("100 KOs")
+			expect(GekihaEnshutsu.fushimeText(1000, 3)).toBe("1000 KOs")
+			expect(GekihaEnshutsu.fushimeText(12000, 3)).toBe("12000 KOs")
+		end)
+		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
 		end
 	end
 )

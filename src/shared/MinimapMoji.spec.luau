@@ -2,6 +2,7 @@
 local Config = require("./Config")
 local MinimapMoji = require("./MinimapMoji")
 local TouchLayout = require("./TouchLayout")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -257,4 +258,19 @@ end)
 test("拠点の字の大きさは Ui.TextSize.Small と同じ", function()
 	local ui = testkit.readFile("src/client/Ui.luau") :: string
 	expect(string.find(ui, `Small = {MinimapMoji.KYOTEN_MOJI},`, 1, true) ~= nil).toBe(true)
+end)
+
+test("今の言語が en なら、拠点の字は英語の頭文字で出る（#392）", function()
+	Moji.setGengo("en")
+	local ok, err = pcall(function()
+		expect(MinimapMoji.kyotenMojiOf(true, true, false)).toBe("M")
+		expect(MinimapMoji.kyotenMojiOf(false, true, false)).toBe("G")
+		expect(MinimapMoji.kyotenMojiOf(false, false, true)).toBe("I")
+		expect(MinimapMoji.kyotenMojiOf(false, false, false)).toBe("")
+	end)
+	-- ほかの spec は既定の ja で走る
+	Moji.setGengo(Moji.KITEI)
+	if not ok then
+		error(err, 0)
+	end
 end)

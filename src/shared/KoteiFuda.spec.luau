@@ -7,6 +7,7 @@ local HudKankaku = require("./HudKankaku")
 local KoteiFuda = require("./KoteiFuda")
 local Kyoten = require("./Kyoten")
 local LabelSentaku = require("./LabelSentaku")
+local Moji = require("./Moji")
 local TouchLayout = require("./TouchLayout")
 local testkit = require("@testkit")
 
@@ -431,3 +432,20 @@ test(
 		end
 	end
 )
+
+test("今の言語が en なら、固定札の文は英語で出る（#392）", function()
+	Moji.setGengo("en")
+	local ok, err = pcall(function()
+		local input = inputOf(info("Fumoto", "Gate", "Tekigun", 6.2, 80, true), true)
+		expect(input.midashi).toBe("Enemy Durability")
+		expect(input.suuji).toBe("7/80")
+		expect(KoteiFuda.compactDetailOf(input)).toBe("Enemy Durability 7/80")
+		expect(input.jotai[1].moji).toBe("Isolated")
+		expect(input.jotai[2].moji).toBe("Granary")
+	end)
+	-- ほかの spec は既定の ja で走る
+	Moji.setGengo(Moji.KITEI)
+	if not ok then
+		error(err, 0)
+	end
+end)

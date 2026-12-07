@@ -3,6 +3,7 @@ local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local RemoteSchema = require("./RemoteSchema")
 local ResultMessage = require("./ResultMessage")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -1240,6 +1241,29 @@ test(
 			if not string.find(stage, word, 1, true) then
 				error(`StageService.luau に「{word}」が無い`)
 			end
+		end
+	end
+)
+
+test(
+	"今の言語が en なら、兵力・再出撃の残り・万の位の数・士気の名前は英語で出る（#392）",
+	function()
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			expect(BattleStatus.heiryokuText(7)).toBe("Respawns 7")
+			expect(BattleStatus.heiryokuText(nil)).toBe("Respawns -")
+			expect(BattleStatus.heiryokuLabelText(3, true)).toBe("Respawns Left 3")
+			expect(BattleStatus.heiryokuLabelText(nil, true)).toBe("Respawns Left -")
+			expect(BattleStatus.kazuText(123456, PARAMS)).toBe("120k")
+			expect(BattleStatus.kazuText(9999, PARAMS)).toBe("9999")
+			local haichi = BattleStatus.haichiOf({ scale = 1, remaining = "12:34", sub = nil, soheiryoku = nil })
+			expect(haichi.mikatagunShiki.text).toBe("Morale")
+			expect(haichi.tekigunShiki.text).toBe("Morale")
+		end)
+		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
 		end
 	end
 )

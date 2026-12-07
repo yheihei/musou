@@ -27,6 +27,7 @@ local Config = require("./Config")
 local Hikei = require("./Hikei")
 local HudKankaku = require("./HudKankaku")
 local LabelSentaku = require("./LabelSentaku")
+local Moji = require("./Moji")
 
 export type Rect = {
 	x: number,
@@ -143,10 +144,19 @@ function KoteiFuda.jotaiOf(parts: LabelSentaku.KyotenDetailParts, hyoroko: boole
 		table.insert(list, { kind = "Koritsu", moji = parts.koritsuMoji })
 	end
 	if hyoroko then
-		local definition = Hikei.get("Hyoroko")
-		table.insert(list, { kind = "Hyoroko", moji = if definition then definition.displayName else "Hyoroko" })
+		table.insert(list, { kind = "Hyoroko", moji = Hikei.nameOf("Hyoroko") })
 	end
 	return list
+end
+
+-- 2行目の軍の名前 gun と「耐久」midashi の並び（文字の表の KoteiFuda.Midashi。固定札は色を付けた文を渡す。#392）
+function KoteiFuda.midashiOf(gun: string, midashi: string): string
+	return Moji.get("KoteiFuda.Midashi", { gun = gun, midashi = midashi })
+end
+
+-- 省スペース版の2行目の、軍の名前と耐久 midashi と数 suuji の並び（文字の表の KoteiFuda.CompactDetail）
+function KoteiFuda.compactBunOf(midashi: string, suuji: string): string
+	return Moji.get("KoteiFuda.CompactDetail", { midashi = midashi, suuji = suuji })
 end
 
 -- 拠点の名札と同じ部分（LabelSentaku.kyotenDetailParts）から、固定札に並べる中身を作る
@@ -154,7 +164,7 @@ function KoteiFuda.inputOf(title: string, parts: LabelSentaku.KyotenDetailParts,
 	return {
 		title = title,
 		jotai = KoteiFuda.jotaiOf(parts, hyoroko),
-		midashi = `{parts.gun} {parts.taikyuMidashi}`,
+		midashi = KoteiFuda.midashiOf(parts.gun, parts.taikyuMidashi),
 		suuji = `{parts.taikyu}/{parts.maxTaikyu}`,
 		suujiHaba = `{parts.maxTaikyu}/{parts.maxTaikyu}`,
 	}
@@ -162,7 +172,7 @@ end
 
 -- 省スペース版の2行目の文（軍の名前・耐久・数の1行）
 function KoteiFuda.compactDetailOf(input: Input): string
-	return `{input.midashi} {input.suuji}`
+	return KoteiFuda.compactBunOf(input.midashi, input.suuji)
 end
 
 local function rect(x: number, y: number, width: number, height: number): Rect

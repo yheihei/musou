@@ -4,6 +4,7 @@ local Dankai = require("./Dankai")
 local Haichi = require("./Haichi")
 local OiteMugen = require("./OiteMugen")
 local RaishuNotice = require("./RaishuNotice")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -132,3 +133,24 @@ test("台詞を待つ秒数の上限は、知らせを古くしすぎない長�
 	expect(Config.Raishu.SerifuMachiMax > Config.KaiwaObi.ShiraseMachiMax).toBe(true)
 	expect(Config.Raishu.SerifuMachiMax < Config.OiteMugen.Kankaku).toBe(true)
 end)
+
+test(
+	"今の言語が en なら、来襲の知らせは英語で出る。拠点の名前が符号でも今の言語で解く（#392）",
+	function()
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			expect(RaishuNotice.titleOf({ kyoten = "A", name = "Gate", gun = "Tekigun" })).toBe(
+				"Reinforcements incoming from Gate!"
+			)
+			local fugo = Moji.fugo("RaishuNotice.Title", { name = "X" })
+			expect(RaishuNotice.titleOf({ kyoten = "A", name = fugo, gun = "Tekigun" })).toBe(
+				"Reinforcements incoming from Reinforcements incoming from X!!"
+			)
+		end)
+		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
+	end
+)

@@ -6,6 +6,7 @@
 
 local Gun = require("./Gun")
 local Hikei = require("./Hikei")
+local Moji = require("./Moji")
 
 -- 知らせの種類。発動、打ち消し、期限切れ、失敗
 export type Kind = "Hatsudo" | "Uchikeshi" | "Kigengire" | "Shippai"
@@ -49,71 +50,65 @@ HikeiNotice.dare = { "Honnin", "Mikata", "Teki" } :: { Dare }
 HikeiNotice.eikyo = { "Jibun", "Nashi" } :: { Eikyo }
 HikeiNotice.uketa = { "Tsuzuku", "Owari" } :: { Uketa }
 
--- 失敗の理由の文
-local failureMessages: { [Hikei.UseFailure]: string } = {
-	NoSlot = "その番号の秘計は持ち込んでいません",
-	Used = "この戦いで使用済みです",
-	NotBattle = "戦闘中だけ使えます",
-	Down = "倒れている間は使えません",
-	NotReady = "この秘計はまだ使えません",
-	NoTarget = "近くに対象がありません",
-	AlreadyActive = "すでに効果が出ています",
-	LowTaikyu = "拠点の耐久が減りすぎています",
-	NoYobihei = "予備兵がいません",
-	-- 見出しが秘計の名前（伏兵）なので、文には繰り返さない
-	NearTeki = "敵が近すぎて設置できません",
-}
+-- 文は文字の表（MojiHyoHud の HikeiNotice.*）にあり、読むたびに今の言語で引く（#392）。
+-- 表の文には、狭い知らせで折り返してよい場所に区切りの印（KUGIRI）を入れてある。印を取ると全文、印で切ると区切りの並びになる
+-- （日本語も英語も同じ決め方。英語は語の間の空白を区切りの前の側に持つので、つなぐと全文になる）
+local KUGIRI = "|"
+
+-- 表の文（区切りの印つき）を、区切りの並びにして差込を埋める。差込は切ってから埋める（名前の中の字を区切りと読まない）
+local function kugiriOf(key: string, vars: Moji.Vars?): { string }
+	local list = string.split(Moji.get(key), KUGIRI)
+	for index, bun in list do
+		list[index] = Moji.sashikomu(bun, vars)
+	end
+	return list
+end
+
+-- 表の文（区切りの印つき）の全文
+local function zenbunOf(key: string, vars: Moji.Vars?): string
+	return table.concat(kugiriOf(key, vars))
+end
+
+-- 「名前 → キー」の表から、読むたびに今の言語で引く表を作る（引き方は今までと同じ `hyo[name]`。表に無い名前は nil）。
+-- yomu は全文（zenbunOf）か区切りの並び（kugiriOf）
+local function hyoOf<T>(keys: { [string]: string }, yomu: (key: string) -> T): { [string]: T }
+	return setmetatable({}, {
+		__index = function(_, name: any): T?
+			local key = keys[name]
+			return if key ~= nil then yomu(key) else nil
+		end,
+	}) :: any
+end
+
+-- 失敗の理由のキー（全文と区切りは同じ行から作る）
+local FAILURE_KEY: { [string]: string } = {}
+-- 失敗の理由の短い文のキー
+local FAILURE_TANBUN_KEY: { [string]: string } = {}
+for _, reason in Hikei.useFailures do
+	FAILURE_KEY[reason] = `HikeiNotice.Failure.{reason}`
+	FAILURE_TANBUN_KEY[reason] = `HikeiNotice.FailureTanbun.{reason}`
+end
+
+-- 失敗の理由の文（「その番号の秘計は持ち込んでいません」など。見出しが秘計の名前の理由は、文に名前を繰り返さない）
+local failureMessages: { [Hikei.UseFailure]: string } = hyoOf(FAILURE_KEY, zenbunOf) :: any
 
 HikeiNotice.failureMessages = failureMessages
 
 -- 失敗の理由の文の区切り（つなぐと failureMessages の文になる。狭い知らせで折り返す場所。#144）
-local failureKugiri: { [Hikei.UseFailure]: { string } } = {
-	NoSlot = { "その番号の", "秘計は", "持ち込んで", "いません" },
-	Used = { "この戦いで", "使用済みです" },
-	NotBattle = { "戦闘中だけ", "使えます" },
-	Down = { "倒れている間は", "使えません" },
-	NotReady = { "この秘計は", "まだ", "使えません" },
-	NoTarget = { "近くに", "対象が", "ありません" },
-	AlreadyActive = { "すでに", "効果が", "出ています" },
-	LowTaikyu = { "拠点の", "耐久が", "減りすぎています" },
-	NoYobihei = { "予備兵が", "いません" },
-	NearTeki = { "敵が", "近すぎて", "設置できません" },
-}
+local failureKugiri: { [Hikei.UseFailure]: { string } } = hyoOf(FAILURE_KEY, kugiriOf) :: any
 
 HikeiNotice.failureKugiri = failureKugiri
 
 -- 失敗の理由の短い文（#144 の PM判断 2026-11-15 15:45「小画面で全文が置けない時は、同じ失敗理由が分かる短文を既存の空きに
 -- 出す比較から」。切り替え HikeiNoticeShippaiTanbun のときだけ、固定札に掛かって全文が置けない本人の失敗に使う）。
--- 理由ごとに違う文にし、全文の決め手の語（番号・近く・戦闘中・倒れ・拠点の耐久など）を残す。どれも元の幅の 1 行に入る長さ
--- （全角 7 字まで）。英訳案は docs/i18n/hud.md の「失敗の短い文（比較案）」（英語の表示の切り替えはまだ無い）
-local failureTanbun: { [Hikei.UseFailure]: string } = {
-	NoSlot = "その番号は空き",
-	Used = "使用済み",
-	NotBattle = "戦闘中のみ",
-	Down = "倒れていて不可",
-	NotReady = "まだ使えない",
-	NoTarget = "近くに対象なし",
-	AlreadyActive = "すでに効果中",
-	LowTaikyu = "拠点の耐久不足",
-	NoYobihei = "予備兵なし",
-	NearTeki = "敵が近すぎる",
-}
+-- 理由ごとに違う文にし、全文の決め手の語（番号・近く・戦闘中・倒れ・拠点の耐久など）を残す。日本語はどれも元の幅の 1 行に入る
+-- 長さ（全角 7 字まで）
+local failureTanbun: { [Hikei.UseFailure]: string } = hyoOf(FAILURE_TANBUN_KEY, zenbunOf) :: any
 
 HikeiNotice.failureTanbun = failureTanbun
 
 -- 短い文の区切り（つなぐと failureTanbun の文になる）
-local failureTanbunKugiri: { [Hikei.UseFailure]: { string } } = {
-	NoSlot = { "その番号は", "空き" },
-	Used = { "使用済み" },
-	NotBattle = { "戦闘中のみ" },
-	Down = { "倒れていて", "不可" },
-	NotReady = { "まだ", "使えない" },
-	NoTarget = { "近くに", "対象なし" },
-	AlreadyActive = { "すでに", "効果中" },
-	LowTaikyu = { "拠点の", "耐久不足" },
-	NoYobihei = { "予備兵なし" },
-	NearTeki = { "敵が", "近すぎる" },
-}
+local failureTanbunKugiri: { [Hikei.UseFailure]: { string } } = hyoOf(FAILURE_TANBUN_KEY, kugiriOf) :: any
 
 HikeiNotice.failureTanbunKugiri = failureTanbunKugiri
 
@@ -263,21 +258,25 @@ end
 
 -- 見出しに出す秘計の名前。秘計の無い失敗は「秘計」
 function HikeiNotice.titleOf(notice: Notice): string
-	local definition = if notice.hikei then Hikei.get(notice.hikei) else nil
-	return if definition then definition.displayName else "秘計"
+	local id = notice.hikei
+	return if id and Hikei.get(id) then Hikei.nameOf(id) else Moji.get("HikeiNotice.TitleFallback")
 end
+
+-- 発動・打ち消し・時間切れの添える文のキー（差込の user は発動者の名前。サーバーが符号で送った名前は Moji が今の言語で解く）
+local DETAIL_KEY: { [string]: string } = {
+	Hatsudo = "HikeiNotice.Hatsudo",
+	Uchikeshi = "HikeiNotice.Uchikeshi",
+	Kigengire = "HikeiNotice.Kigengire",
+}
 
 -- 見出しに添える文
 function HikeiNotice.detailOf(notice: Notice): string
-	if notice.kind == "Hatsudo" then
-		return `{notice.userName}が発動`
-	elseif notice.kind == "Uchikeshi" then
-		return `{notice.userName}の効果が打ち消された`
-	elseif notice.kind == "Kigengire" then
-		return `{notice.userName}の効果が切れた`
+	local key = DETAIL_KEY[notice.kind]
+	if key then
+		return zenbunOf(key, { user = notice.userName })
 	end
 	local reason = notice.reason
-	return if reason then failureMessages[reason] or reason else "使えません"
+	return if reason then failureMessages[reason] or reason else Moji.get("HikeiNotice.DetailFallback")
 end
 
 -- 失敗の知らせの短い文と区切り（failureTanbun・failureTanbunKugiri）。失敗でない知らせ・理由の無い失敗・短い文の無い理由・
@@ -309,24 +308,21 @@ function HikeiNotice.uketaDetailOf(notice: Notice): string?
 	if not HikeiNotice.uketaKa(notice) then
 		return nil
 	end
-	return `{notice.userName}から受けた`
+	return zenbunOf("HikeiNotice.Uketa", { user = notice.userName })
 end
 
 function HikeiNotice.uketaKugiriOf(notice: Notice): { string }?
 	if not HikeiNotice.uketaKa(notice) then
 		return nil
 	end
-	return { `{notice.userName}から`, "受けた" }
+	return kugiriOf("HikeiNotice.Uketa", { user = notice.userName })
 end
 
 -- 添える文の区切り（つなぐと detailOf の文になる）。狭い知らせは、発動者の名前と助詞の後・文節の間で折り返す（#144）
 function HikeiNotice.detailKugiriOf(notice: Notice): { string }
-	if notice.kind == "Hatsudo" then
-		return { `{notice.userName}が`, "発動" }
-	elseif notice.kind == "Uchikeshi" then
-		return { `{notice.userName}の`, "効果が", "打ち消された" }
-	elseif notice.kind == "Kigengire" then
-		return { `{notice.userName}の`, "効果が", "切れた" }
+	local key = DETAIL_KEY[notice.kind]
+	if key then
+		return kugiriOf(key, { user = notice.userName })
 	end
 	local reason = notice.reason
 	return if reason and failureKugiri[reason] then failureKugiri[reason] else { HikeiNotice.detailOf(notice) }

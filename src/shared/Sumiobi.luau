@@ -43,6 +43,7 @@ local Config = require("./Config")
 local Hikei = require("./Hikei")
 local Jukurendo = require("./Jukurendo")
 local KaoGraphic = require("./KaoGraphic")
+local Moji = require("./Moji")
 local TouchLayout = require("./TouchLayout")
 
 export type Shurui = "Fushime" | "Hikei"
@@ -117,8 +118,10 @@ local Sumiobi = {}
 
 -- 秘計の帯の顔の表情（見本の GIF の金鬼は怒りの顔）
 Sumiobi.KAO_HYOJO = "Ikari" :: KaoGraphic.Hyojo
--- 朱の印の文（縦に2字）
-Sumiobi.IN_MOJI = "秘\n計"
+-- 朱の印の文（日本語は縦に2字。文字の表の Sumiobi.In。#392）
+function Sumiobi.inMoji(): string
+	return Moji.get("Sumiobi.In")
+end
 -- 朱の印と系統の札の縁（UIStroke の Border。枠の外へ太さの分を描く）の太さ（見本のピクセル）
 Sumiobi.IN_FUCHI = 2
 Sumiobi.FUDA_FUCHI = 1
@@ -659,7 +662,7 @@ function Sumiobi.hikeiMojiOf(id: string, setsumei: string?): HikeiMoji?
 	end
 	local keito = Jukurendo.keitoOf(id)
 	return {
-		mei = definition.displayName,
+		mei = Hikei.nameOf(id),
 		fuda = if keito then Jukurendo.names[keito] else nil,
 		setsumei = setsumei or Hikei.tanbunOf(id),
 	}

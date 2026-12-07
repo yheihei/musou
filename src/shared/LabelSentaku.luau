@@ -62,6 +62,7 @@ local Config = require("./Config")
 local Gun = require("./Gun")
 local Kyoten = require("./Kyoten")
 local Mejirushi = require("./Mejirushi")
+local Moji = require("./Moji")
 
 export type Params = Config.LabelSentakuSection
 
@@ -174,20 +175,20 @@ LabelSentaku.KOTEI_BASHO_OFF = "Off"
 -- 理由ごとの優先（小さいほど先に置く）
 local TIER: { [Reason]: number } = { Inside = 1, Focus = 2, Usable = 3, Near = 4, Hold = 5 }
 
--- 所属の軍の書き方
-local GUN_NAMES: { [Gun.Gun]: string } = {
-	Mikatagun = "味方軍",
-	Tekigun = "敵軍",
-}
+-- 所属の軍の書き方（文は文字の表にあり、読むたびに今の言語で引く。#392）
+local GUN_NAMES: { [Gun.Gun]: string } = Moji.hyoOf({
+	Mikatagun = "KoteiFuda.Gun.Mikatagun",
+	Tekigun = "KoteiFuda.Gun.Tekigun",
+}) :: any
 
--- 秘計の地点の役割と、何ができる地点かの説明。hikei はその地点を対象にする秘計
+-- 秘計の地点の役割と、何ができる地点かの説明（文字の表のキー）。hikei はその地点を対象にする秘計
 type ChitenDef = { role: string, setsumei: string, hikei: string }
 
 local CHITEN: { [Kind]: ChitenDef } = {
 	-- 落石の説明は「道を塞ぎ、敵の兵站を切る」を基準にする（#114 の PM判断 2026-10-24 15:45。前の「落石で敵の道を塞げる」は、
 	-- 岩が自軍も止めるのに自軍は通れるように読めた）
-	Rakuseki = { role = "落石地点", setsumei = "道を塞ぎ、敵の兵站を切る", hikei = "Rakuseki" },
-	Daikakei = { role = "大火計地域", setsumei = "大火計で中の敵を焼ける", hikei = "Daikakei" },
+	Rakuseki = { role = "Label.Rakuseki.Title", setsumei = "Label.Rakuseki.Detail", hikei = "Rakuseki" },
+	Daikakei = { role = "Label.Daikakei.Title", setsumei = "Label.Daikakei.Detail", hikei = "Daikakei" },
 }
 
 LabelSentaku.chitenKinds = { "Rakuseki", "Daikakei" } :: { Kind }
@@ -579,16 +580,20 @@ end
 -- 孤立していれば「孤立」を足す。showId なら1行目に拠点 ID を添える
 function LabelSentaku.kyotenText(info: KyotenInfo, showId: boolean): (string, string)
 	local title = info.id
-	local name = info.name
+	-- 名前（サーバーが符号で書いた名前も）は今の言語で出す（#392）
+	local name = if info.name then Moji.toku(info.name) else nil
 	if name and name ~= "" then
 		title = if showId then `{name} {info.id}` else name
 	end
 	local parts = LabelSentaku.kyotenDetailParts(info)
-	local detail = `{parts.gun} {parts.taikyuMidashi} {parts.taikyu}/{parts.maxTaikyu}`
-	if parts.koritsu then
-		detail ..= ` {parts.koritsuMoji}`
-	end
-	return title, detail
+	local vars = {
+		gun = parts.gun,
+		midashi = parts.taikyuMidashi,
+		taikyu = parts.taikyu,
+		taikyuMax = parts.maxTaikyu,
+		koritsu = parts.koritsuMoji,
+	}
+	return title, Moji.get(if parts.koritsu then "Label.Kyoten.DetailKoritsu" else "Label.Kyoten.Detail", vars)
 end
 
 -- 拠点の名札の2行目を、強弱を付けて書き分けるための部分（固定札の RichText。#182 の PM判断 2026-10-22 朝で見比べた
@@ -605,11 +610,11 @@ export type KyotenDetailParts = {
 function LabelSentaku.kyotenDetailParts(info: KyotenInfo): KyotenDetailParts
 	return {
 		gun = GUN_NAMES[info.gun],
-		taikyuMidashi = "耐久",
+		taikyuMidashi = Moji.get("Label.Kyoten.Taikyu"),
 		taikyu = tostring(Kyoten.displayTaikyu(info.taikyu)),
 		maxTaikyu = tostring(info.maxTaikyu),
 		koritsu = info.koritsu,
-		koritsuMoji = "孤立",
+		koritsuMoji = Moji.get("KoteiFuda.Jotai.Koritsu"),
 	}
 end
 
@@ -629,8 +634,9 @@ function LabelSentaku.chitenText(kind: Kind, id: string, usable: boolean, showId
 	if not definition then
 		return id, nil
 	end
-	local title = if showId then `{definition.role} {id}` else definition.role
-	return title, if usable then definition.setsumei else nil
+	local role = Moji.get(definition.role)
+	local title = if showId then `{role} {id}` else role
+	return title, if usable then Moji.get(definition.setsumei) else nil
 end
 
 -- 秘計の地点を対象にする秘計を、持ち込んでいてまだ使っていないか。mochikomi と used は秘計 ID の一覧

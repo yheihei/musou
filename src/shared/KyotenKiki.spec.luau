@@ -2,6 +2,7 @@
 local Config = require("./Config")
 local Haichi = require("./Haichi")
 local KyotenKiki = require("./KyotenKiki")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -348,4 +349,19 @@ test("まとめた文は拠点の名前を「・」でつなぎ、1つなら単�
 	expect(KyotenKiki.isshoFromText("Kawabe,Mori")).toEqual({ "Kawabe", "Mori" })
 	expect(KyotenKiki.isshoFromText("")).toEqual({})
 	expect(KyotenKiki.isshoFromText(nil)).toEqual({})
+end)
+
+test("今の言語が en なら、拠点の危機の案内は英語で出る（#392）", function()
+	Moji.setGengo("en")
+	local ok, err = pcall(function()
+		expect(KyotenKiki.titleOf("A")).toBe("A is in danger! Send help")
+		expect(KyotenKiki.matomeTitleOf({ "A" })).toBe("A is in danger! Send help")
+		expect(KyotenKiki.matomeTitleOf({ "A", "B" })).toBe("A and B are in danger! Send help")
+		expect(KyotenKiki.matomeTitleOf({ "A", "B", "C" })).toBe("A, B, C are in danger! Send help")
+	end)
+	-- ほかの spec は既定の ja で走る
+	Moji.setGengo(Moji.KITEI)
+	if not ok then
+		error(err, 0)
+	end
 end)

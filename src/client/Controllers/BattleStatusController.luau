@@ -57,6 +57,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
+local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local HokokuOtoKanri = require(script.Parent.Parent.HokokuOtoKanri)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
@@ -488,6 +489,8 @@ function BattleStatusController.start()
 	for _, attribute in BattleStatus.SHIKENCHI_ATTRIBUTES do
 		workspace:GetAttributeChangedSignal(attribute):Connect(refreshSoheiryoku)
 	end
+	-- 言語が変わったら、数と兵力と士気の名前を引き直して並べ直す（#392）
+	GengoKanri.onKawatta(refreshSoheiryoku)
 	-- 比べる設定の1段案を切り替えたら、すぐ並べ直す
 	workspace:GetAttributeChangedSignal(BattleStatus.ICHIDAN_ATTRIBUTE):Connect(relayout)
 	Ui.onTouchLayoutChanged(function()

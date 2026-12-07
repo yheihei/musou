@@ -9,6 +9,7 @@ local Haichi = require("./Haichi")
 local Jonin = require("./Jonin")
 local Stages = require("./Stages")
 local TouchLayout = require("./TouchLayout")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -812,5 +813,62 @@ test(
 		end)).toBe("カルマ・アトザ・アウンが糸脈で弱体化！")
 		expect(kazu > 100).toBe(true)
 		expect(hairanai).toEqual({})
+	end
+)
+
+test(
+	"今の言語が en なら、上忍の軍団の知らせは英語で出る。名前が符号でも今の言語で解く（#392）",
+	function()
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			expect(GundanNotice.titleOf(notice("Taihi", "A", 30))).toBe("A withdrew")
+			expect(GundanNotice.detailOf(notice("Taihi", "A", 30))).toBe("Awaiting respawn / Reserves 30")
+			expect(GundanNotice.detailOf(notice("Saishutsugeki", "A", 30, "Gate"))).toBe("From Gate / Reserves 30")
+			expect(GundanNotice.detailOf(notice("Saishutsugeki", "A", 30))).toBe("Reserves 30")
+			expect(GundanNotice.titleOf(notice("Uchitori", "A", 0))).toBe("Defeated A!")
+			expect(GundanNotice.titleOf(notice("Kyoteki", "A", 0))).toBe("Strong foe A appears")
+			expect(GundanNotice.titleOf(notice("Tettai", "A", 0))).toBe("A retreated")
+			expect(GundanNotice.detailOf(notice("Tettai", "A", 0))).toBe("Can't respawn (out of troops)")
+			local karma = Moji.namaeFugo("Character.Karma.Name", "カルマ")
+			expect(GundanNotice.titleOf(notice("Taihi", karma, 30))).toBe("Karma withdrew")
+			-- 並べた名前は今の言語のつなぎで並び、符号でも同じ並びになる
+			expect(GundanNotice.narabiOf({ "A", "B", "C" })).toBe("A, B, C")
+			expect(Moji.toku(GundanNotice.narabiFugoOf({ karma, "B" }))).toBe("Karma, B")
+			expect(Moji.toku(GundanNotice.narabiFugoOf({ karma, "B" }), "ja")).toBe("カルマ・B")
+			-- 窮地の知らせ: 何人かは最初の名前と人数へ縮める（サーバーが日本語でつないだ名前も、符号でつないだ名前も）
+			local kyuchi = notice("Kyuchi", GundanNotice.narabiFugoOf({ karma, "B", "C" }), 0)
+			kyuchi.ninzu = 3
+			expect(GundanNotice.titleOf(kyuchi)).toBe("Karma, B, C are surrounded by an ambush!")
+			expect(GundanNotice.titleOf(kyuchi, function(title: string): boolean
+				return #title <= 22
+			end)).toBe("Karma & co. (3) are surrounded!")
+			kyuchi.name = "A・B・C"
+			expect(GundanNotice.titleOf(kyuchi, function(title: string): boolean
+				return #title <= 30
+			end)).toBe("A & co. (3) are surrounded!")
+			local matome = GundanNotice.uchitoriNew()
+			GundanNotice.uchitoriIreru(matome, notice("Uchitori", "A", 0))
+			GundanNotice.uchitoriIreru(matome, notice("Uchitori", karma, 0))
+			expect(GundanNotice.uchitoriTitleOf(matome)).toBe("Defeated A, Karma! ×2")
+		end)
+		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
+	end
+)
+
+test(
+	"名前の並びとまとめの符号は、日本語では今までの文と同じになる（サーバーが送る口。#392）",
+	function()
+		local names = { "カルマ", "アトザ", "アウン" }
+		expect(GundanNotice.narabiOf(names)).toBe("カルマ・アトザ・アウン")
+		expect(Moji.toku(GundanNotice.narabiFugoOf(names))).toBe("カルマ・アトザ・アウン")
+		expect(Moji.toku(GundanNotice.kyuchiNameFugoOf(names))).toBe(GundanNotice.kyuchiNameOf(names))
+		expect(Moji.toku(GundanNotice.matomeNameFugoOf(names))).toBe(GundanNotice.matomeNameOf(names))
+		expect(GundanNotice.matomeNameOf(names)).toBe("カルマら3人")
+		expect(Moji.toku(GundanNotice.matomeNameFugoOf({ "令", "紫苑" }))).toBe("令・紫苑")
+		expect(GundanNotice.matomeNameFugoOf({ "令" })).toBe("令")
 	end
 )

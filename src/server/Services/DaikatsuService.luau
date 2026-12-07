@@ -28,6 +28,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Daikatsu = require(ReplicatedStorage.Shared.Daikatsu)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local Moji = require(ReplicatedStorage.Shared.Moji)
+local MojiFuda = require(ReplicatedStorage.Shared.MojiFuda)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local ButaiService = require(script.Parent.ButaiService)
 local HikeiService = require(script.Parent.HikeiService)
@@ -153,7 +155,8 @@ local function addLabel(player: Player)
 	text.TextScaled = true
 	text.TextColor3 = LABEL_COLOR
 	text.TextStrokeTransparency = 0.3
-	text.Text = "動揺"
+	-- 札の文は符号で書き、クライアントが今の言語で出す（#392）
+	MojiFuda.kaku(text, Moji.fugo("Senjo.Doyo"))
 	text.Parent = billboard
 	billboard.Adornee = head
 	billboard.Parent = head

@@ -6,6 +6,7 @@ local Haichi = require("./Haichi")
 local KoteiFuda = require("./KoteiFuda")
 local Kyoten = require("./Kyoten")
 local LabelSentaku = require("./LabelSentaku")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -1256,7 +1257,7 @@ test(
 				"Size = UDim2.fromOffset(KoteiFuda.TSUJO.width, KoteiFuda.TSUJO.height),",
 				'input = KoteiFuda.inputOf(title, parts, config:GetAttribute("NeverIsolated") == true),',
 				-- 省スペース版は2行目の文に数も入れる（KoteiFuda.compactDetailOf と同じ並び）
-				"local detail = if kotei.compact then `{midashi} {suuji}` else midashi",
+				"local detail = if kotei.compact then KoteiFuda.compactBunOf(midashi, suuji) else midashi",
 			}
 		do
 			if not string.find(source, line, 1, true) then
@@ -1335,6 +1336,33 @@ test(
 		-- クライアントが自分の画面で切った札を上書きしないよう、サーバーは作った後に札の Enabled を書かない
 		if string.find(hyoroko, "%.Enabled%s*=") then
 			error("HyorokoService.luau が兵糧庫の札の Enabled を書いている")
+		end
+	end
+)
+
+test(
+	"今の言語が en なら、名札の文は英語で出る。拠点の名前が符号でも今の言語で解く（#392）",
+	function()
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			local title, detail = LabelSentaku.kyotenText({
+				id = "Chikurin",
+				name = Moji.namaeFugo("Shiken.Nai.Chikurin", "竹林"),
+				gun = "Mikatagun",
+				taikyu = 12,
+				maxTaikyu = 30,
+				koritsu = true,
+			}, false)
+			expect(title).toBe("竹林")
+			expect(detail).toBe("Allied Durability 12/30 Isolated")
+			local role, setsumei = LabelSentaku.chitenText("Rakuseki", "R1", true, false)
+			expect(role).toBe("Rockfall Point")
+			expect(setsumei).toBe("Cuts enemy supply")
+		end)
+		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
 		end
 	end
 )

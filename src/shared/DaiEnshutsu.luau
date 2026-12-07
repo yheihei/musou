@@ -27,6 +27,7 @@
 local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local GundanNotice = require("./GundanNotice")
+local Moji = require("./Moji")
 
 export type Shurui = "Hikei" | "Seiatsu" | "Fushime"
 export type Katachi = "Midashi" | "Hashi"
@@ -204,21 +205,27 @@ function DaiEnshutsu.owaru(state: State, shurui: Shurui)
 	nozoku(state, shurui)
 end
 
--- 拠点の制圧の知らせの見出し
-DaiEnshutsu.SEIATSU_TITLE = "拠点制圧"
 -- 添える文に名前を並べる拠点の数（超えた分は「ほか N か所」）
 local SEIATSU_NAMES = 2
 
 -- 拠点の制圧の知らせの見出しと添える文。names は1件にまとめた制圧した拠点の表示名（制圧した順）。2か所からは見出しに
--- 数を添え、添える文は SEIATSU_NAMES か所まで名前を並べる（知らせの枠の幅に収める）
+-- 数を添え、添える文は SEIATSU_NAMES か所まで名前を並べる（知らせの枠の幅に収める）。文は文字の表の SeiatsuNotice.*
+-- （#392。名前が符号でも Moji が今の言語で解く）
 function DaiEnshutsu.seiatsuTextOf(names: { string }): (string, string)
 	local count = #names
-	local title = if count >= 2 then `{DaiEnshutsu.SEIATSU_TITLE} ×{count}` else DaiEnshutsu.SEIATSU_TITLE
-	local shown = table.concat(names, "・", 1, math.min(count, SEIATSU_NAMES))
+	local title = if count >= 2
+		then Moji.get("SeiatsuNotice.TitleCount", { count = count })
+		else Moji.get("SeiatsuNotice.Title")
 	if count > SEIATSU_NAMES then
-		shown ..= `ほか{count - SEIATSU_NAMES}か所`
+		return title,
+			Moji.get(
+				"SeiatsuNotice.DetailHoka",
+				{ kyoten1 = names[1], kyoten2 = names[2], count = count - SEIATSU_NAMES }
+			)
+	elseif count == 2 then
+		return title, Moji.get("SeiatsuNotice.DetailNi", { kyoten1 = names[1], kyoten2 = names[2] })
 	end
-	return title, `{shown}を制圧した`
+	return title, Moji.get("SeiatsuNotice.Detail", { kyoten = names[1] or "" })
 end
 
 -- 知らせの並び（右上、ミニマップの左。HikeiNoticeController）に出している知らせの種類。Kiki は危機の知らせ（自分の軍の上忍の

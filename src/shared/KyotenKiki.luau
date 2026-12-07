@@ -20,6 +20,8 @@
 
 local Config = require("./Config")
 local Gun = require("./Gun")
+local GundanNotice = require("./GundanNotice")
+local Moji = require("./Moji")
 
 export type Params = Config.KyotenKikiSection
 
@@ -206,12 +208,17 @@ end
 
 -- 画面に出す文。name は拠点の表示名
 function KyotenKiki.titleOf(name: string): string
-	return `{name}が危ない！ 救援を`
+	return Moji.get("KyotenKiki.Title", { kyoten = name })
 end
 
 -- まとめた案内の文。names は拠点の表示名（表の順）。1つなら titleOf と同じ
 function KyotenKiki.matomeTitleOf(names: { string }): string
-	return KyotenKiki.titleOf(table.concat(names, "・"))
+	if #names == 2 then
+		return Moji.get("KyotenKiki.TitleMatome", { kyoten1 = names[1], kyoten2 = names[2] })
+	elseif #names > 2 then
+		return Moji.get("KyotenKiki.TitleOoi", { kyoten = GundanNotice.narabiOf(names) })
+	end
+	return KyotenKiki.titleOf(names[1] or "")
 end
 
 -- 一緒に出す拠点の ID を Attribute（ATTRIBUTE_ISSHO）の文字列にする・戻す

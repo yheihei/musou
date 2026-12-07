@@ -459,7 +459,7 @@ local function buildGui()
 			Font = Ui.Font.Heavy,
 			TextColor3 = HudIsho.NibuKinzoku,
 			TextXAlignment = Enum.TextXAlignment.Center,
-			Text = HikeiMai.SUMI_TEXT,
+			MojiBun = HikeiMai.sumiText,
 			ZIndex = 2,
 			Visible = false,
 			Parent = view.button,

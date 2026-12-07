@@ -14,6 +14,7 @@
 
 local Config = require("./Config")
 local Hikei = require("./Hikei")
+local Moji = require("./Moji")
 local Sumiobi = require("./Sumiobi")
 
 -- 実発火の種類。伏兵の奇襲、爆破罠の爆発
@@ -37,7 +38,9 @@ local HikeiHakka = {}
 HikeiHakka.KIND_OF = { Fukuhei = "Kishu", Bakuhawana = "Bakuhatsu" } :: { [string]: Kind }
 
 -- 実発火の帯の大きい文字（実発火と分かる短文）
-HikeiHakka.MEI = { Kishu = "奇襲開始", Bakuhatsu = "罠が炸裂" } :: { [Kind]: string }
+-- （文は文字の表にあり、読むたびに今の言語で引く。#392）
+HikeiHakka.MEI =
+	Moji.hyoOf({ Kishu = "HikeiHakka.Mei.Kishu", Bakuhatsu = "HikeiHakka.Mei.Bakuhatsu" }) :: { [Kind]: string }
 
 -- 拠点の ID の長さの上限（RemoteSchema.MAX_ID_LENGTH と同じ）
 local KYOTEN_MAX = 64
@@ -74,13 +77,13 @@ function HikeiHakka.mojiOf(hakka: Hakka, kyotenName: string?): Sumiobi.HikeiMoji
 	end
 	local setsumei
 	if kind == "Kishu" then
-		setsumei = "潜ませた部隊が敵に襲いかかった"
+		setsumei = Moji.get("HikeiHakka.Setsumei.Kishu")
 	elseif kyotenName and kyotenName ~= "" then
-		setsumei = `{kyotenName}に仕掛けた罠で敵を吹き飛ばした`
+		setsumei = Moji.get("HikeiHakka.Setsumei.Bakuhatsu", { kyoten = kyotenName })
 	else
-		setsumei = "仕掛けた罠で拠点の敵を吹き飛ばした"
+		setsumei = Moji.get("HikeiHakka.Setsumei.BakuhatsuNoName")
 	end
-	return { mei = HikeiHakka.MEI[kind], fuda = definition.displayName, setsumei = setsumei }
+	return { mei = HikeiHakka.MEI[kind], fuda = Hikei.nameOf(definition.id), setsumei = setsumei }
 end
 
 -- 知らせ済みの仕掛けの表を作る

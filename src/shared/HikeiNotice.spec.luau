@@ -1,6 +1,7 @@
 --!strict
 local Hikei = require("./Hikei")
 local HikeiNotice = require("./HikeiNotice")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -350,3 +351,37 @@ test("比較用の切り替え keizoku・tanbun: 窓口の項目から Attribute
 	expect(table.find(HikeiNotice.SHIKEN_KOMOKU, "keizoku") ~= nil).toBe(true)
 	expect(table.find(HikeiNotice.SHIKEN_KOMOKU, "tanbun") ~= nil).toBe(true)
 end)
+
+test(
+	"今の言語が en なら、秘計の知らせの文と区切りは英語で出て、区切りをつなぐと全文になる（#392）",
+	function()
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			local hatsudo = notice("Hatsudo", "Kishinka")
+			hatsudo.userName = "Player1"
+			expect(HikeiNotice.detailOf(hatsudo)).toBe("Player1 activated it")
+			expect(HikeiNotice.detailKugiriOf(hatsudo)).toEqual({ "Player1 ", "activated it" })
+			expect(HikeiNotice.titleOf(notice("Shippai", nil, "NoSlot"))).toBe("Stratagem")
+			expect(HikeiNotice.detailOf(notice("Shippai", nil, "NoSlot"))).toBe("No stratagem in that slot")
+			expect(HikeiNotice.failureKugiri.NoSlot).toEqual({ "No stratagem ", "in that slot" })
+			for _, failure in Hikei.useFailures do
+				local shippai = notice("Shippai", nil, failure)
+				expect(table.concat(HikeiNotice.detailKugiriOf(shippai))).toBe(HikeiNotice.detailOf(shippai))
+				-- 短い文は、どの理由も全文より短い（短い文へ替えられる）
+				local tanbun, kugiri = HikeiNotice.tanbunOf(shippai)
+				assert(tanbun and kugiri, failure)
+				expect(table.concat(kugiri)).toBe(tanbun)
+			end
+			-- 発動者の名前が符号（サーバーが送る名前）でも、今の言語で解く。名前の中の区切りの字では切らない
+			hatsudo.userName = Moji.namaeFugo("Character.Karma.Name", "カルマ")
+			expect(HikeiNotice.detailOf(hatsudo)).toBe("Karma activated it")
+			hatsudo.userName = "a|b"
+			expect(HikeiNotice.detailKugiriOf(hatsudo)).toEqual({ "a|b ", "activated it" })
+		end)
+		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
+	end
+)

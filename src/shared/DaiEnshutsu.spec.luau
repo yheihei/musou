@@ -1,6 +1,7 @@
 --!strict
 local Config = require("./Config")
 local DaiEnshutsu = require("./DaiEnshutsu")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -347,3 +348,23 @@ test(
 		expect(DaiEnshutsu.hakkaDashiteOf(hakka, 0.2)).toBe(true)
 	end
 )
+
+test("今の言語が en なら、拠点の制圧の知らせは英語で出る（#392）", function()
+	Moji.setGengo("en")
+	local ok, err = pcall(function()
+		local title, detail = DaiEnshutsu.seiatsuTextOf({ "A" })
+		expect(title).toBe("Base Captured")
+		expect(detail).toBe("Captured A")
+		title, detail = DaiEnshutsu.seiatsuTextOf({ "A", "B" })
+		expect(title).toBe("Base Captured ×2")
+		expect(detail).toBe("Captured A and B")
+		title, detail = DaiEnshutsu.seiatsuTextOf({ "A", "B", "C", "D" })
+		expect(title).toBe("Base Captured ×4")
+		expect(detail).toBe("Captured A, B, and 2 more")
+	end)
+	-- ほかの spec は既定の ja で走る
+	Moji.setGengo(Moji.KITEI)
+	if not ok then
+		error(err, 0)
+	end
+end)

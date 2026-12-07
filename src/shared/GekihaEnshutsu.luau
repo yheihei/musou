@@ -210,17 +210,18 @@ local function kanjiOf(n: number): string
 end
 
 -- 節目の大見出しの文。最大の格（1000ごと）は「千人撃破」「二千人撃破」「一万人撃破」のように漢数字で書き、
--- ほかは「100撃破」のように数字で書く
+-- ほかは「100撃破」のように数字で書く。最大の格の数の書き方は言語で違う（英語は数字の「2000 KOs」。#392）ので、漢数字
+-- （kanji）と数（value）の両方を差込に渡し、文字の表の文（Hud.Gekiha.FushimeSen）が使うほうを出す。言語では分けない
 function GekihaEnshutsu.fushimeText(value: number, kaku: number): string
 	if kaku >= 3 and value % 1000 == 0 and value < 100000000 then
 		local man = value // 10000
 		local sen = (value % 10000) // 1000
-		local text = if man > 0 then kanjiOf(man) .. "万" else ""
+		local kanji = if man > 0 then kanjiOf(man) .. "万" else ""
 		if sen > 0 then
 			-- 千の位だけなら「千」、万に続くなら「一千」と書く
-			text ..= (if sen == 1 and man == 0 then "" else KANJI_DIGITS[sen]) .. "千"
+			kanji ..= (if sen == 1 and man == 0 then "" else KANJI_DIGITS[sen]) .. "千"
 		end
-		return text .. "人撃破"
+		return Moji.get("Hud.Gekiha.FushimeSen", { kanji = kanji, value = value })
 	end
 	return Moji.get("Hud.Gekiha.Fushime", { value = value })
 end

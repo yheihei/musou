@@ -223,7 +223,7 @@ end
 -- 2行目の軍の名前と「耐久」
 local function koteiMidashiOf(parts: LabelSentaku.KyotenDetailParts, gun: Gun.Gun): string
 	local gunColor = if gun == "Mikatagun" then HudIsho.Color.MikataMoji else HudIsho.Color.TekiMoji
-	return `{moji(gunColor, parts.gun)} {moji(HudIsho.Color.Kinzoku, parts.taikyuMidashi)}`
+	return KoteiFuda.midashiOf(moji(gunColor, parts.gun), moji(HudIsho.Color.Kinzoku, parts.taikyuMidashi))
 end
 
 -- 2行目の今の耐久と上限の数
@@ -474,7 +474,7 @@ local function showKotei(text: KyotenText?)
 		local midashi = koteiMidashiOf(text.parts, text.gun)
 		local suuji = koteiSuujiOf(text.parts)
 		-- 省スペース版は2行目の文に数も入れる（KoteiFuda.compactDetailOf と同じ並び）
-		local detail = if kotei.compact then `{midashi} {suuji}` else midashi
+		local detail = if kotei.compact then KoteiFuda.compactBunOf(midashi, suuji) else midashi
 		if kotei.detail.Text ~= detail then
 			kotei.detail.Text = detail
 		end

@@ -11,6 +11,7 @@
 -- - 「最高潮！」と「低いまま」の文は開発の仮（本人の指定は「敵の士気が上昇」だけ）
 
 local Gun = require("./Gun")
+local Moji = require("./Moji")
 local Shiki = require("./Shiki")
 
 export type Notice = {
@@ -31,13 +32,10 @@ end
 
 -- 見出し。軍 playerGun のプレイヤーに出す文
 function ShikiNotice.titleOf(notice: Notice, playerGun: Gun.Gun): string
-	local dare = if notice.gun == playerGun then "味方" else "敵"
-	if notice.kind == "Josho" then
-		return `{dare}の士気が上昇！`
-	elseif notice.kind == "Saikocho" then
-		return `{dare}の士気は最高潮！`
-	end
-	return `{dare}の士気は低いまま`
+	-- 文は文字の表の ShikiNotice.<様子>.Title.<Mikata か Teki>（#392）
+	local dare = if notice.gun == playerGun then "Mikata" else "Teki"
+	local yosu = if notice.kind == "Josho" or notice.kind == "Saikocho" then notice.kind else "Kawarazu"
+	return Moji.get(`ShikiNotice.{yosu}.Title.{dare}`)
 end
 
 -- 届いた値を知らせとして受け付けるか

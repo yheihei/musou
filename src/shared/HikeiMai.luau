@@ -28,6 +28,7 @@
 local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local HudKankaku = require("./HudKankaku")
+local Moji = require("./Moji")
 
 export type Rect = {
 	x: number,
@@ -55,8 +56,10 @@ HikeiMai.HEIGHT = 58
 -- 名前とキーの札の文字の大きさ（名前は資料の A の約 18px。キーの札は小さい文字の 14px）
 HikeiMai.NAME_SIZE = 18
 HikeiMai.KEY_SIZE = 14
--- 使用済みの印
-HikeiMai.SUMI_TEXT = "済"
+-- 使用済みの印（文は文字の表の Hud.HikeiSumi。#392）
+function HikeiMai.sumiText(): string
+	return Moji.get("Hud.HikeiSumi")
+end
 -- 自分の秘計を使った枚の、「済」の判子を広げる倍率（資料の A の 1.6 倍。枚に収まらなければ収まる倍率まで下げる）と戻す秒数、
 -- 枚を金に光らせて引く秒数（資料の A の 0.25 秒）
 HikeiMai.SUMI_POP = 1.6
@@ -153,13 +156,13 @@ end
 -- （省くと KEY_SIZE）
 function HikeiMai.keyWidthOf(keyText: string, keySize: number?): number
 	local size = keySize or HikeiMai.KEY_SIZE
-	local text = math.max(BattleStatus.textWidth(keyText, size), BattleStatus.textWidth(HikeiMai.SUMI_TEXT, size))
+	local text = math.max(BattleStatus.textWidth(keyText, size), BattleStatus.textWidth(HikeiMai.sumiText(), size))
 	return math.max(KEY_MIN_WIDTH, text + KEY_PADDING)
 end
 
 -- キーの札に出す文。使用済みなら「済」、使えるなら入力の表記
 function HikeiMai.keyTextOf(keyText: string, used: boolean): string
-	return if used then HikeiMai.SUMI_TEXT else keyText
+	return if used then HikeiMai.sumiText() else keyText
 end
 
 -- 自分の秘計を使った枚の「済」の札 key（PC はキーの札、スマホは touchSumiOf の札）を、札の真ん中を要にして広げる倍率。

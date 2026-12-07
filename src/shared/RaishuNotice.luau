@@ -18,6 +18,7 @@
 
 local Gun = require("./Gun")
 local Haichi = require("./Haichi")
+local Moji = require("./Moji")
 
 export type Notice = {
 	-- 出撃した拠点 ID（確認用の記録に書く）
@@ -71,7 +72,7 @@ end
 
 -- 見出し
 function RaishuNotice.titleOf(notice: Notice): string
-	return `{notice.name}から増援が来襲！`
+	return Moji.get("RaishuNotice.Title", { name = notice.name })
 end
 
 -- 台詞 serifu の後に出す知らせを、今は出さずに持っておくか。ima は会話の枠に今出している台詞の ID（無ければ nil）、

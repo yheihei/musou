@@ -17,6 +17,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local Moji = require(ReplicatedStorage.Shared.Moji)
+local MojiFuda = require(ReplicatedStorage.Shared.MojiFuda)
 local HeitansenService = require(script.Parent.HeitansenService)
 local HikeiService = require(script.Parent.HikeiService)
 local KyotenService = require(script.Parent.KyotenService)
@@ -90,7 +92,8 @@ local function buildVisual(kyotenId: string, gun: Gun.Gun)
 	text.TextScaled = true
 	text.TextColor3 = Color3.new(1, 1, 1)
 	text.TextStrokeTransparency = 0.3
-	text.Text = "兵糧庫"
+	-- 札の文は符号で書き、クライアントが今の言語で出す（#392）
+	MojiFuda.kaku(text, Moji.fugo("Senjo.Hyoroko"))
 	text.Parent = billboard
 	billboard.Adornee = top
 	billboard.Parent = model

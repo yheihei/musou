@@ -3,6 +3,7 @@ local Config = require("./Config")
 local Hikei = require("./Hikei")
 local HikeiHakka = require("./HikeiHakka")
 local Sumiobi = require("./Sumiobi")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -206,3 +207,19 @@ test(
 		expect(countOf(kanri, "DaiEnshutsu.tairyokuUchikiri(")).toBe(1)
 	end
 )
+
+test("今の言語が en なら、実発火の帯の文は英語で出る（#392）", function()
+	Moji.setGengo("en")
+	local ok, err = pcall(function()
+		expect(HikeiHakka.MEI.Kishu).toBe("Surprise Attack")
+		local moji = HikeiHakka.mojiOf({ hikei = "Bakuhawana", kind = "Bakuhatsu" }, "Gate")
+		assert(moji, "moji")
+		expect(moji.mei).toBe("Trap Detonated")
+		expect(moji.setsumei).toBe("Your trap at Gate blasted away enemies")
+	end)
+	-- ほかの spec は既定の ja で走る
+	Moji.setGengo(Moji.KITEI)
+	if not ok then
+		error(err, 0)
+	end
+end)

@@ -1,6 +1,7 @@
 --!strict
 local ButaiJotai = require("./ButaiJotai")
 local Config = require("./Config")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -613,7 +614,7 @@ test(
 		expect(dougi.fuda).toBe(nil)
 		expect(dougi.fudaKind).toBe(nil)
 		local kusen = ButaiJotai.shosaiOf(hikiiru({ kusen = true, gundan = { yobihei = 40, jotai = "Saihen" } }))
-		expect(kusen.fuda).toBe(ButaiJotai.KUSEN)
+		expect(kusen.fuda).toBe(ButaiJotai.kusenText())
 		expect(kusen.fudaKind).toBe("Kusen")
 		local owari = ButaiJotai.shosaiOf(input({ owari = true, gundan = { yobihei = 40, jotai = "Saikimachi" } }))
 		expect(owari.fudaKind).toBe("Owari")
@@ -703,10 +704,10 @@ test(
 		-- どの文も詳細の幅に入る
 		for _, text in
 			{
-				ButaiJotai.SAISHUTSUGEKI_MACHI,
-				ButaiJotai.SAISHUTSUGEKI_FUKA,
+				ButaiJotai.saishutsugekiMachiText(),
+				ButaiJotai.saishutsugekiFukaText(),
 				kiken.jotai :: string,
-				`{ButaiJotai.SAISHUTSUGEKI_MACHI}（{ButaiJotai.GUNDAN_RIYU.NoCandidate}）`,
+				`{ButaiJotai.saishutsugekiMachiText()}（{ButaiJotai.GUNDAN_RIYU.NoCandidate}）`,
 			}
 		do
 			if BattleStatus.textWidth(text, SHOSAI_TEXT_SIZE) > SHOSAI_ROW_WIDTH then
@@ -918,7 +919,7 @@ test(
 			gundan = { yobihei = 25, zanheiryoku = 30, jotai = "Zoen" },
 		})
 		expect(geigeki.fuda).toBe(nil)
-		expect(geigeki.jotai).toBe(`{ButaiJotai.GEIGEKI} → 上忍3`)
+		expect(geigeki.jotai).toBe("迎撃 → 上忍3")
 		expect(geigeki.jotai).toBe("迎撃 → 上忍3")
 		expect(geigeki.taiki).toBe(false)
 		local kyuen = ButaiJotai.joninShosaiOf({
@@ -1108,7 +1109,7 @@ test(
 						heisu = 10,
 						kusen = true,
 					}))
-					expect(kusen.fuda).toBe(ButaiJotai.KUSEN)
+					expect(kusen.fuda).toBe(ButaiJotai.kusenText())
 					local lone = ButaiJotai.joninShosaiOf({
 						name = joninName,
 						health = 100,
@@ -2524,7 +2525,7 @@ test(
 				apply(jonin, gundanAttributesOf(gundan))
 				local found = ButaiJotai.joninShosaiInputOf(J_ID, attributesOf(jonin)) :: ButaiJotai.JoninShosaiInput
 				local shosai = ButaiJotai.joninShosaiOf(found)
-				if shosai.heisu ~= text or shosai.shiki ~= ButaiJotai.BUTAI_NASHI then
+				if shosai.heisu ~= text or shosai.shiki ~= ButaiJotai.butaiNashiText() then
 					error(
 						`{bamen}: 部隊を失った上忍の詳細が「{shosai.heisu} / {shosai.shiki}」（期待は「{text} / 部隊なし」）`
 					)
@@ -2682,7 +2683,7 @@ test(
 			gundan = { yobihei = 0, zanheiryoku = 0, jotai = "Totsugeki" },
 		})
 		expect(saiki.heisu).toBe("兵力 0")
-		expect(saiki.shiki).toBe(ButaiJotai.BUTAI_NASHI)
+		expect(saiki.shiki).toBe(ButaiJotai.butaiNashiText())
 		expect(saiki.jotai).toBe("攻略 → 門前")
 		for _, line in { saiki.name, saiki.jotai or "", saiki.heisu, saiki.shiki } do
 			expect(string.find(line, "540", 1, true)).toBe(nil)
@@ -2733,7 +2734,82 @@ test(
 		)
 		expect(nashi.name).toBe(`{ButaiJotai.CHUMOKU_MARK} 令`)
 		expect(nashi.jotai).toBe("待機")
-		expect(nashi.shiki).toBe(ButaiJotai.BUTAI_NASHI)
+		expect(nashi.shiki).toBe(ButaiJotai.butaiNashiText())
 		expect(nashi.fuda).toBe(nil)
+	end
+)
+
+test(
+	"今の言語が en なら、部隊の詳細は英語で出る。名前の Attribute が符号でも今の言語で解く（#392）",
+	function()
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			local fumoto = Moji.namaeFugo("Shiken.Nai.Fumoto", "峠のふもと")
+			expect(ButaiJotai.nameOf("Shubi1", nil, false, "Gate")).toBe("Gate Garrison")
+			expect(ButaiJotai.nameOf("F1", nil, true, nil)).toBe("Ambush Unit")
+			expect(ButaiJotai.zoenNameOf("Jonin 1")).toBe("Jonin 1's Reinforcements")
+			expect(ButaiJotai.goeiNameOf("Rei")).toBe("Rei's Unit")
+			expect(ButaiJotai.shubiKyotenOf("Gate Garrison")).toBe("Gate")
+			expect(ButaiJotai.shubiKyotenOf("Ambush Unit")).toBe(nil)
+			local kosen = ButaiJotai.shosaiOf(input({ jotai = "Kosen", kusen = true }))
+			expect(kosen.jotai).toBe("Engaged vs enemy unit")
+			expect(kosen.fuda).toBe("At risk")
+			expect(kosen.heisu).toBe("Troops 30")
+			expect(kosen.shiki).toBe("Morale 50")
+			expect(ButaiJotai.shosaiOf(input({ jotai = "Shingun", ikisaki = "Gate" })).jotai).toBe("Advancing → Gate")
+			expect(ButaiJotai.shosaiOf(input({ jotai = "Shingun", riyu = "Koryaku", mokuhyo = "Gate" })).jotai).toBe(
+				"Attacking → Gate"
+			)
+			expect(ButaiJotai.shosaiOf(input({ riyu = "Senryoku" })).jotai).toBe("Holding (too few troops)")
+			-- 拠点の守備の部隊が担当の拠点を守るだけなら 2 行目を出さず、ほかの拠点なら守る拠点を添える
+			expect(ButaiJotai.shosaiOf(input({ name = "Gate Garrison", riyu = "Shubi", mokuhyo = "Gate" })).jotai).toBe(
+				nil
+			)
+			expect(ButaiJotai.shosaiOf(input({ name = "Gate Garrison", riyu = "Shubi", mokuhyo = "Ford" })).jotai).toBe(
+				"Garrisoning Ford"
+			)
+			-- 2 行目が軍団の状態を書いていれば、同じ状態の札を出さない（文の書き出しでなく、書いた状態のコードで決める）
+			local saihen = ButaiJotai.shosaiOf(input({
+				joninHealth = 100,
+				riyu = "Saihen",
+				gundan = { yobihei = 10, jotai = "Saihen", saki = "Gate", butai = "Mikata1" },
+			}))
+			expect(saihen.jotai).toBe("Regrouping at Gate")
+			expect(saihen.fuda).toBe(nil)
+			-- Attribute の名前（DisplayName・Ikisaki・Mokuhyo・交戦の相手）は、符号でも今の言語の名前で読む
+			local atai: { [string]: any } = {
+				Jotai = "Shingun",
+				DisplayName = ButaiJotai.nameFugoOf("Shubi1", nil, false, fumoto),
+				Ikisaki = fumoto,
+				Heisu = 12,
+				Shiki = 40,
+			}
+			local yonda = ButaiJotai.shosaiInputOf("Shubi1", function(name: string): any
+				return atai[name]
+			end, nil, nil, 0)
+			assert(yonda, "input")
+			expect(yonda.name).toBe("峠のふもと Garrison")
+			expect(yonda.ikisaki).toBe("峠のふもと")
+		end)
+		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
+	end
+)
+
+test(
+	"部隊の表示名の符号は、日本語では今までの名前と同じになる（サーバーが送る口。#392）",
+	function()
+		expect(Moji.toku(ButaiJotai.nameFugoOf("Shubi1", nil, false, "峠のふもと"))).toBe(
+			"峠のふもとの守備"
+		)
+		expect(Moji.toku(ButaiJotai.nameFugoOf("F1", nil, true, nil))).toBe("伏兵部隊")
+		expect(ButaiJotai.nameFugoOf("Mikata1", "試験の上忍3", false, "門前")).toBe("試験の上忍3")
+		expect(ButaiJotai.nameFugoOf("Tsuika1", nil, false, nil)).toBe("Tsuika1")
+		expect(Moji.toku(ButaiJotai.zoenNameFugoOf("上忍1"))).toBe(ButaiJotai.zoenNameOf("上忍1"))
+		expect(ButaiJotai.zoenNameOf("上忍1")).toBe("上忍1の増援")
+		expect(Moji.toku(ButaiJotai.goeiNameFugoOf("令"))).toBe("令の隊")
 	end
 )

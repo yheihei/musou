@@ -44,6 +44,7 @@
 
 local Config = require("./Config")
 local Gun = require("./Gun")
+local Moji = require("./Moji")
 
 -- 知らせの種類。一時退避・再出撃・予備兵なしの一時退避（Fuka）・撤退（自分の軍の上忍の退場）・補充の帰還（部隊を失って
 -- 再編先へ帰り始めた）・敵将の撃破（Uchitori。相手の軍の上忍の退場）
@@ -102,47 +103,107 @@ GundanNotice.kinds = {
 	"Utareta",
 } :: { Kind }
 
--- 何人かの将の名前を 1 本の知らせにまとめる時のつなぎ（#339 の窮地。「令・紫苑」）
+-- 何人かの将の名前を 1 本の知らせにまとめる時のつなぎ（#339 の窮地。「令・紫苑」）。既定の言語（日本語）の字。今の言語の
+-- つなぎは文字の表の Namae.Narabi（「{mae}・{ato}」）で、並べるのは narabiOf（#392）
 GundanNotice.NAME_TSUNAGI = "・"
 -- まとめた名前の文字数の上限。超えたら、最初の名前と人数だけにする（「カルマら3人」。知らせの枠の幅に収める）
 GundanNotice.MATOME_NAME_MAX = 8
+
+-- 2 つの名前を並べる文のキー（3 つからは前から畳む）と、最初の名前と人数だけにする文のキー
+local NARABI_KEY = "Namae.Narabi"
+local RA_KEY = "Namae.Ra"
 
 local function mojisu(text: string): number
 	return utf8.len(text) or #text
 end
 
+-- 名前 names（並べた順）を、今の言語のつなぎで 1 本に並べる（「令・紫苑」。#392）。名前が符号（Moji.fugo）でも同じ言語で解く
+function GundanNotice.narabiOf(names: { string }): string
+	local text = Moji.toku(names[1] or "")
+	for index = 2, #names do
+		text = Moji.get(NARABI_KEY, { mae = text, ato = names[index] })
+	end
+	return text
+end
+
+-- narabiOf と同じ並びの符号（サーバーが Remote・Attribute で送り、クライアントが Moji.toku で今の言語の並びにする。#392）
+function GundanNotice.narabiFugoOf(names: { string }): string
+	local fugo = names[1] or ""
+	for index = 2, #names do
+		fugo = Moji.fugo(NARABI_KEY, { mae = fugo, ato = names[index] })
+	end
+	return fugo
+end
+
+-- 並べた名前 name（narabiOf の文。サーバーが既定の言語でつないだ文も）の、最初の名前。今の言語のつなぎと既定の言語の
+-- つなぎで切る（つなぎは表の Namae.Narabi から読む。言語で分けない）
+local function atamaOf(name: string): string
+	local atama = name
+	for _, tsunagi in { Moji.get(NARABI_KEY, { mae = "", ato = "" }), GundanNotice.NAME_TSUNAGI } do
+		if tsunagi ~= "" then
+			atama = string.split(atama, tsunagi)[1]
+		end
+	end
+	return atama
+end
+
 -- 何人かの将の表示名 names（並べた順）を、知らせと目標の文に書く 1 本の名前にまとめる（#339）。「令・紫苑」。長ければ
 -- 「カルマら3人」
 function GundanNotice.matomeNameOf(names: { string }): string
-	local tsunaida = table.concat(names, GundanNotice.NAME_TSUNAGI)
+	local tsunaida = GundanNotice.narabiOf(names)
 	if #names <= 1 or mojisu(tsunaida) <= GundanNotice.MATOME_NAME_MAX then
 		return tsunaida
 	end
-	return `{names[1]}ら{#names}人`
+	return Moji.get(RA_KEY, { name = names[1], ninzu = #names })
 end
+
+-- matomeNameOf と同じまとめの符号（サーバーが送る。#392）。長さは既定の言語（日本語）の文で決める（サーバーは人ごとの言語を
+-- 知らない）
+function GundanNotice.matomeNameFugoOf(names: { string }): string
+	local fugo = GundanNotice.narabiFugoOf(names)
+	if #names <= 1 or mojisu(Moji.toku(fugo, Moji.KITEI)) <= GundanNotice.MATOME_NAME_MAX then
+		return fugo
+	end
+	return Moji.fugo(RA_KEY, { name = names[1], ninzu = #names })
+end
+
 -- 窮地の知らせ（#339・#372）の名前。何人でも全員の表示名 names を「・」でつなぐ（「カルマ・アトザ・アウン」）。枠に入らない
 -- 時に「カルマら3人」へ縮めるのは見出しを作る時（titleOf の hairuKa）
 function GundanNotice.kyuchiNameOf(names: { string }): string
-	return table.concat(names, GundanNotice.NAME_TSUNAGI)
+	return GundanNotice.narabiOf(names)
+end
+
+-- kyuchiNameOf と同じ並びの符号（サーバーが送る。#392）
+function GundanNotice.kyuchiNameFugoOf(names: { string }): string
+	return GundanNotice.narabiFugoOf(names)
+end
+
+-- 1 人の文のキー key の、何人かをまとめた名前のときのキー（英語は動詞の形が変わる。日本語は同じ文）
+local function ninzuKeyOf(key: string, ninzu: number): string
+	return if ninzu > 1 then key .. "Fukusu" else key
 end
 
 -- 窮地の知らせの見出しの候補（長い順。titleOf が枠に入る最初のものを選ぶ）: 全員の名前 →（何人かなら）最初の名前と人数 →
--- （弱体の無い知らせだけ）「伏兵に」を省く
+-- （弱体の無い知らせだけ）「伏兵に」を省く。名前（サーバーが符号で送った名前も）は今の言語に解いてから組む
 local function kyuchiKohoOf(notice: Notice): { string }
 	local teigi = if notice.jakutai then Config.Jakutai.Teigi[notice.jakutai] else nil
-	local ato = if teigi then `{teigi.Na}で弱体化！` else "伏兵に囲まれた！"
 	local ninzu = notice.ninzu or 1
-	local names = { notice.name }
+	local name = Moji.toku(notice.name)
+	local names = { name }
 	if ninzu > 1 then
-		local atama = string.split(notice.name, GundanNotice.NAME_TSUNAGI)[1]
-		table.insert(names, `{atama}ら{ninzu}人`)
+		table.insert(names, Moji.get(RA_KEY, { name = atamaOf(name), ninzu = ninzu }))
 	end
 	local koho: { string } = {}
-	for _, name in names do
-		table.insert(koho, `{name}が{ato}`)
+	for _, each in names do
+		if teigi then
+			local jakutai = Moji.namae(`Jakutai.{notice.jakutai}.Name`, teigi.Na)
+			table.insert(koho, Moji.get("GundanNotice.Kyuchi.TitleJakutai", { name = each, jakutai = jakutai }))
+		else
+			table.insert(koho, Moji.get(ninzuKeyOf("GundanNotice.Kyuchi.Title", ninzu), { name = each }))
+		end
 	end
 	if not teigi then
-		table.insert(koho, `{names[#names]}が囲まれた！`)
+		table.insert(koho, Moji.get(ninzuKeyOf("GundanNotice.Kyuchi.TitleTan", ninzu), { name = names[#names] }))
 	end
 	return koho
 end
@@ -234,20 +295,7 @@ end
 -- 見出し（上忍の名前と、何が起きたか）。hairuKa は見出しが枠に 1 行で入るか（クライアントが今の知らせの幅で測る）。窮地の
 -- 知らせは、候補を長い順に試して入る最初のものにする（どれも入らなければ一番短いもの）。省くと一番長い候補
 function GundanNotice.titleOf(notice: Notice, hairuKa: ((title: string) -> boolean)?): string
-	if notice.kind == "Taihi" then
-		return `{notice.name}が一時退避`
-	elseif notice.kind == "Saishutsugeki" then
-		return `{notice.name}が再出撃`
-	elseif notice.kind == "Fuka" then
-		-- 予備兵なしでも、伏兵の返却で戻れば再起できるので一時退避と書く（#138 の PM判断 2026-10-23 20:10）
-		return `{notice.name}が一時退避`
-	elseif notice.kind == "Kikan" then
-		return `{notice.name}が補充に戻る`
-	elseif notice.kind == "Uchitori" then
-		return `{notice.name}を撃破！`
-	elseif notice.kind == "Kyoteki" then
-		return `強敵 {notice.name} 現る`
-	elseif notice.kind == "Kyuchi" then
+	if notice.kind == "Kyuchi" then
 		local koho = kyuchiKohoOf(notice)
 		if not hairuKa then
 			return koho[1]
@@ -259,23 +307,28 @@ function GundanNotice.titleOf(notice: Notice, hairuKa: ((title: string) -> boole
 		end
 		return koho[#koho]
 	elseif notice.kind == "Utareta" then
-		return `{notice.name}が討たれた…`
+		return Moji.get(ninzuKeyOf("GundanNotice.Utareta.Title", notice.ninzu or 1), { name = notice.name })
 	end
-	return `{notice.name}が撤退`
+	-- ほかの知らせは「{名前}が一時退避」などの 1 つの文（文字の表の GundanNotice.<種類>.Title。差込の name が符号でも Moji が解く）
+	return Moji.get(`GundanNotice.{notice.kind}.Title`, { name = notice.name })
 end
 
 -- 見出しに添える文。一時退避は再出撃を待つことと予備兵、再出撃は出た拠点と予備兵、予備兵なしの一時退避と撤退は理由、補充の
 -- 帰還は帰る再編先（予備兵の数は書かない。#181 の PM判断 2026-10-22 18:46）。敵将の撃破は添えない（空の文。見出しだけを出す）
 function GundanNotice.detailOf(notice: Notice): string
 	if notice.kind == "Taihi" then
-		return `再出撃待ち ・ 予備兵 {heisuText(notice.yobihei)}`
+		return Moji.get("GundanNotice.Taihi.Detail", { yobihei = heisuText(notice.yobihei) })
 	elseif notice.kind == "Saishutsugeki" then
-		local yobihei = `予備兵 {heisuText(notice.yobihei)}`
-		return if notice.saki then `{notice.saki}から ・ {yobihei}` else yobihei
+		local yobihei = heisuText(notice.yobihei)
+		return if notice.saki
+			then Moji.get("GundanNotice.Saishutsugeki.Detail", { saki = notice.saki, yobihei = yobihei })
+			else Moji.get("GundanNotice.Saishutsugeki.DetailNoSaki", { yobihei = yobihei })
 	elseif notice.kind == "Fuka" then
-		return "予備兵なし"
+		return Moji.get("GundanNotice.Fuka.Detail")
 	elseif notice.kind == "Kikan" then
-		return if notice.saki then `{notice.saki}で部隊を立て直す` else "部隊を立て直す"
+		return if notice.saki
+			then Moji.get("GundanNotice.Kikan.Detail", { saki = notice.saki })
+			else Moji.get("GundanNotice.Kikan.DetailNoSaki")
 	elseif
 		notice.kind == "Uchitori"
 		or notice.kind == "Kyoteki"
@@ -284,7 +337,7 @@ function GundanNotice.detailOf(notice: Notice): string
 	then
 		return ""
 	end
-	return "再出撃不可（兵が尽きた）"
+	return Moji.get("GundanNotice.Tettai.Detail")
 end
 
 -- 1 枚にまとめた敵将の撃破の札の中身
@@ -322,9 +375,14 @@ end
 -- 1 枚にまとめた敵将の撃破の札の見出し。1 人なら今までどおり「{名前}を撃破！」（titleOf と同じ）。2 人からは名前を
 -- 「・」で並べて数を添える（「岩爺・近習を撃破！ ×2」。拠点の制圧の「拠点制圧 ×2」と同じ形。新しい文は足さない）
 function GundanNotice.uchitoriTitleOf(matome: UchitoriMatome): string
-	local shown = table.concat(matome.names, "・", 1, math.min(#matome.names, UCHITORI_NAMES))
-	local title = `{shown}を撃破！`
-	return if matome.kazu >= 2 then `{title} ×{matome.kazu}` else title
+	local narabu: { string } = {}
+	for index = 1, math.min(#matome.names, UCHITORI_NAMES) do
+		narabu[index] = matome.names[index]
+	end
+	local shown = GundanNotice.narabiOf(narabu)
+	return if matome.kazu >= 2
+		then Moji.get("GundanNotice.Uchitori.TitleCount", { name = shown, count = matome.kazu })
+		else Moji.get("GundanNotice.Uchitori.Title", { name = shown })
 end
 
 -- 敵将の撃破の札（Uchitori。「{名前}を撃破！」）と撃破した人の台詞を、軍団の退場（残った兵が尽きる）を待たずに、倒した

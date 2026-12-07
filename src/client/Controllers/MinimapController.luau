@@ -1064,6 +1064,11 @@ local function drawJonin(view: View, jokyo: Jokyo, mokuhyo: { [string]: boolean 
 		end
 		local initial = dot:FindFirstChild("Initial") :: TextLabel?
 		if initial then
+			-- 頭文字は今の言語で引く（言語が変わったら、次の描き直しで替わる。#392）
+			local moji = Characters.initialOf(config.Name)
+			if initial.Text ~= moji then
+				initial.Text = moji
+			end
 			setMoji(initial, if shuryo then MinimapMoji.KYOTEN_MOJI else INITIAL_MOJI)
 		end
 		-- 今の目標の対象の将なら、丸い強調を重ねる（済んでいない対象の全部に。倒れている間は印ごと出ない）

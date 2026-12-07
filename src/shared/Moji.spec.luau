@@ -207,6 +207,13 @@ local function sashikomiOf(bun: string): { string }
 	return names
 end
 
+-- 言語が差込を選ぶ行（数の書き方が言語で違う文。渡す側は並べた差込を全部渡し、言語の文が使うほうだけを書く。#392）。
+-- ほかの行は、ja と en で差込の名前をそろえる
+local ERABU: { [string]: { string } } = {
+	-- 最大の格の節目。日本語は漢数字（kanji）、英語は数字（value）。GekihaEnshutsu.fushimeText
+	["Hud.Gekiha.FushimeSen"] = { "kanji", "value" },
+}
+
 test("自前の表は、ja と en でキーの集合と差込の名前がそろっている", function()
 	local kazu = 0
 	for key, bun in MojiHyo.ja do
@@ -218,7 +225,22 @@ test("自前の表は、ja と en でキーの集合と差込の名前がそろ�
 		if #bun == 0 or #eigo == 0 then
 			error(`{key} の文が空`, 0)
 		end
-		expect(sashikomiOf(eigo)).toEqual(sashikomiOf(bun))
+		local erabu = ERABU[key]
+		if erabu then
+			-- どちらの文も、並べた差込のどれか 1 つだけを使う
+			for _, each in { bun, eigo } do
+				local names = sashikomiOf(each)
+				expect(#names).toBe(1)
+				expect(table.find(erabu, names[1]) ~= nil).toBe(true)
+			end
+		else
+			expect(sashikomiOf(eigo)).toEqual(sashikomiOf(bun))
+		end
+	end
+	for key in ERABU do
+		if MojiHyo.ja[key] == nil then
+			error(`{key} が表に無い（言語が差込を選ぶ行の表を直す）`, 0)
+		end
 	end
 	for key in MojiHyo.en do
 		if MojiHyo.ja[key] == nil then

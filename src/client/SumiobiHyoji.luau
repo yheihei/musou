@@ -433,7 +433,7 @@ local function buildHikei(): HikeiGui
 	-- 朱の「秘計」の印・名前・系統の札（左から現れる）
 	local inMoji = Ui.text({
 		Name = "Moji",
-		Text = Sumiobi.IN_MOJI,
+		MojiBun = Sumiobi.inMoji,
 		Font = Ui.Font.Heavy,
 		TextSize = H.InSize,
 		TextColor3 = IN_MOJI,

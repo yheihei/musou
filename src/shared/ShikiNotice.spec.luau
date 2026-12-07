@@ -1,6 +1,7 @@
 --!strict
 local Shiki = require("./Shiki")
 local ShikiNotice = require("./ShikiNotice")
+local Moji = require("./Moji")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -43,4 +44,20 @@ test("知らせの形を確かめる", function()
 	expect(ShikiNotice.isNotice({ kind = "Agaru", gun = "Tekigun" })).toBe(false)
 	expect(ShikiNotice.isNotice({ kind = "Josho", gun = "Fuma" })).toBe(false)
 	expect(ShikiNotice.isNotice({ kind = "Josho" })).toBe(false)
+end)
+
+test("今の言語が en なら、士気の知らせは英語で出る（#392）", function()
+	Moji.setGengo("en")
+	local ok, err = pcall(function()
+		expect(ShikiNotice.titleOf({ kind = "Josho", gun = "Tekigun" }, "Mikatagun")).toBe("Enemy morale rose!")
+		expect(ShikiNotice.titleOf({ kind = "Saikocho", gun = "Mikatagun" }, "Mikatagun")).toBe(
+			"Allied morale at its peak!"
+		)
+		expect(ShikiNotice.titleOf({ kind = "Kawarazu", gun = "Tekigun" }, "Mikatagun")).toBe("Enemy morale stays low")
+	end)
+	-- ほかの spec は既定の ja で走る
+	Moji.setGengo(Moji.KITEI)
+	if not ok then
+		error(err, 0)
+	end
 end)
