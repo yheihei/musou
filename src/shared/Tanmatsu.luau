@@ -91,7 +91,7 @@ function Tanmatsu.touchAri(kinds: { Kind }): boolean
 	return false
 end
 
--- 重い端末か（スマホ・タブレット）。重さのための間引き（下忍の数・兵站切断の光・花びら）はこれだけで決める。サーバーへ知らせる
+-- 重い端末か（スマホ・タブレット）。重さのための間引き（下忍の数・兵站切断の光・花びら）はこれだけで決める（雨の粒 #404 だけは、小さい画面の倍率も重ねて掛ける。頭の表）。サーバーへ知らせる
 -- 端末の種類（kindOf）と同じ判断で、タブレットの判断の根拠（TouchControls.tabletKonkyoOf。タッチの配置の端末と、キーボードを
 -- つないだタブレット）があるか。PreferredInput・最後の入力の種類・画面の大きさは見ない（ゲームパッドやキーボードを使っても、
 -- 窓の大きさを変えても替わらない）。Studio のテストプレイは、窓口の SetTouchControls on か SetDeviceGiji が無ければ PC

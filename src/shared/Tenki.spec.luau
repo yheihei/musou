@@ -62,7 +62,7 @@ test("ステージの始めの天気は欄の値。欄が無い・天気でな�
 end)
 
 test(
-	"今のステージに天気の欄は無く、どれも晴れで始まる（伊賀1〜3 は今までどおり）。欄を書くなら天気の名前",
+	"伊賀1〜3 に天気の欄は無く、晴れで始まる（今までどおり）。欄を書くステージは天気の名前で書く",
 	function()
 		for id, stage in Stages.definitions do
 			if stage.tenki ~= nil then
@@ -70,7 +70,7 @@ test(
 			end
 			expect(Stages.tenkiOf(id)).toBe(stage.tenki)
 		end
-		for _, id in { "Iga1", "Iga2Shin", "Iga3", "Iga4", "Test" } do
+		for _, id in { "Iga1", "Iga2Shin", "Iga3" } do
 			expect(Stages.get(id) ~= nil).toBe(true)
 			expect(Stages.tenkiOf(id)).toBe(nil)
 			expect(Tenki.hajimeOf(Stages.tenkiOf(id))).toBe("Hare")
