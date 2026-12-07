@@ -40,7 +40,7 @@ test(
 			{
 				"local PANEL_PADDING = HudKankaku.WakuYoko",
 				"local NARABI = TairyokuWaku.narabi()",
-				"local haichi = HikeiMai.haichiOf(keyText, definition.displayName, keySize, nameSize)",
+				"local haichi = HikeiMai.haichiOf(keyText, Hikei.nameOf(definition.id), keySize, nameSize)",
 				"Position = UDim2.fromOffset(PANEL_PADDING, TairyokuWaku.HOGO_JIKAN_Y)",
 			}
 		do

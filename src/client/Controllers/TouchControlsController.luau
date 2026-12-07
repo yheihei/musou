@@ -793,7 +793,7 @@ local function refreshHikei()
 			continue
 		end
 		local isUsed = table.find(used, definition.id) ~= nil
-		card.name.Text = definition.displayName
+		card.name.Text = Hikei.nameOf(definition.id)
 		card.name.TextColor3 = if isUsed then Ui.Color.Disabled else Ui.Color.Text
 		card.used.Visible = isUsed
 		card.sen.Visible = isUsed

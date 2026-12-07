@@ -696,7 +696,7 @@ function HUDController.start()
 			end
 			local isUsed = table.find(used, definition.id) ~= nil
 			local keyText = Ui.label(InputMap.Hikei[slot].labels)
-			local haichi = HikeiMai.haichiOf(keyText, definition.displayName, keySize, nameSize)
+			local haichi = HikeiMai.haichiOf(keyText, Hikei.nameOf(definition.id), keySize, nameSize)
 			view.key.TextSize = keySize
 			view.name.TextSize = nameSize
 			-- キーの札は真ん中を要に置く（「済」の判子を真ん中から広げる）
@@ -707,7 +707,7 @@ function HUDController.start()
 			view.key.Text = HikeiMai.keyTextOf(keyText, isUsed)
 			view.name.Position = UDim2.fromOffset(haichi.name.x, haichi.name.y)
 			view.name.Size = UDim2.fromOffset(haichi.name.width, haichi.name.height)
-			view.name.Text = definition.displayName
+			view.name.Text = Hikei.nameOf(definition.id)
 			view.frame.BackgroundTransparency = if isUsed then HIKEI_USED_TRANSPARENCY else HIKEI_TRANSPARENCY
 			view.fuchi.Transparency = if isUsed then HIKEI_USED_FUCHI_TRANSPARENCY else HIKEI_FUCHI_TRANSPARENCY
 			-- キーの札は、使えるときは金、使用済みは弱い金属の色の「済」（赤い印にしない）

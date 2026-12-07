@@ -97,12 +97,13 @@ type Retsu = {
 }
 
 local function buildCard(id: string, onPress: (string) -> ()): Card
-	local definition = Hikei.get(id) :: Hikei.Definition
 	local name = Ui.text({
 		Name = "HikeiName",
 		Font = Ui.Font.Bold,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		Text = definition.displayName,
+		MojiBun = function(): string
+			return Hikei.nameOf(id)
+		end,
 	})
 	local setsumei = Ui.text({
 		Name = "Setsumei",

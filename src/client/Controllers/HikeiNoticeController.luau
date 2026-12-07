@@ -4335,8 +4335,7 @@ function HikeiNoticeController.start()
 			shitteiru = ima
 			local id = Tsuiju.hinshiIdOf(ima)
 			if id and GekihaHyoji.isActive() then
-				local character = Characters.get(id)
-				local names = { if character then character.displayName else id }
+				local names = { Characters.nameOf(id) }
 				ObiKanri.shirase("Kiki", nil, function()
 					naibu.showKyotenKiki(names)
 				end)
