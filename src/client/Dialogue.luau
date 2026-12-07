@@ -3,7 +3,9 @@
 -- 1文字ずつ表示して、表示時間がたったら戻る。全員が同じ進行で見るよう、ボタンでなく時間で送る。
 -- 送りの速さと表示時間は Config.luau の Serifu 節にあり、秒数の計算は ReplicatedStorage.Shared.Serifu が持つ。
 --
--- - 話者はキャラクター ID。名前はキャラクターの定義表から引き、無ければ渡した文字列をそのまま名前にする
+-- - 話者はキャラクター ID。名前はキャラクターの名前（Characters.nameOf。今の言語）で、定義に無ければ渡した文字列をそのまま名前にする
+-- - 文は、呼ぶ側が今の言語の表から引いて渡す（EventScenes.hyojiOf。#393）。台本の行は、表示時間 byo に台本の文（日本語）の
+--   長さで決めた秒（Serifu.lineTime）を渡す（言語で進行を変えない。全員が同じ時刻に次の台詞へ進む）
 -- - 顔は顔グラフィックの登録表（KaoGraphic）から引く。登録の無い話者は顔の枠を出さず、台詞を左へ広げる
 -- - 長い台詞は折り返し、枠に収まらなければ文字を小さくする（TEXT_SIZE_MIN まで）
 -- - say を続けて呼ぶと、前の台詞を打ち切って新しい台詞を出す
@@ -212,14 +214,15 @@ local function nagasu(label: TextLabel, text: string, byo: number, token: number
 end
 
 -- 会話窓に台詞を出し、1文字ずつ表示して、表示時間がたったら戻る（その間は待つ）。
--- 戻った後も窓は残る。閉じるのは close。ue を渡すと、画面の下の窓でなく画面の上部の会話の枠に出す
-function Dialogue.say(speaker: string, hyojo: RemoteSchema.Hyojo, line: string, ue: boolean?)
+-- 戻った後も窓は残る。閉じるのは close。ue を渡すと、画面の下の窓でなく画面の上部の会話の枠に出す。
+-- byo は表示時間（秒）。省くと line の長さで決める（Serifu.lineTime）
+function Dialogue.say(speaker: string, hyojo: RemoteSchema.Hyojo, line: string, ue: boolean?, byo: number?)
 	current += 1
 	local token = current
 	local view = getGui()
-	local character = Characters.get(speaker)
 	local image = KaoGraphic.imageOf(speaker, hyojo)
-	local name = if character then character.displayName else speaker
+	local name = Characters.nameOf(speaker)
+	local zentai = byo or Serifu.lineTime(line)
 	-- 1文字ずつ出す本文の部品
 	local label: TextLabel
 	if ue then
@@ -231,7 +234,6 @@ function Dialogue.say(speaker: string, hyojo: RemoteSchema.Hyojo, line: string, 
 		view.screen:SetAttribute("Ichi", "Ue")
 		view.screen.Enabled = true
 		-- 枠に収まらず分けた文は、表示時間を部分の文字の数で分けて、部分ごとに1文字ずつ出す（分けていなければ1回で終わる）
-		local zentai = Serifu.lineTime(line)
 		while nagasu(label, KaiwaMado.bunOf(view.ue), KaiwaMado.jikanOf(view.ue, zentai), token) do
 			if not KaiwaMado.susumeru(view.ue) then
 				break
@@ -259,7 +261,7 @@ function Dialogue.say(speaker: string, hyojo: RemoteSchema.Hyojo, line: string, 
 		label = view.text
 	end
 
-	nagasu(label, line, Serifu.lineTime(line), token)
+	nagasu(label, line, zentai, token)
 end
 
 -- 会話窓を閉じる。出している途中の台詞は打ち切る

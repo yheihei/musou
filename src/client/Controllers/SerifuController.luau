@@ -2,8 +2,11 @@
 -- 戦闘中の台詞。Remotes.PlaySerifu（話者のキャラクター ID・表情・台詞 ID・話者の名前）を受けて、画面の上部の会話の枠
 -- （KaiwaMado。上部の戦況の帯の下・ミニマップの左）に顔グラフィックと名前と台詞を大きく出す（#125 の PM判断 2026-11-10 18:03。
 -- 本人「白い枠のところに大きく出してほしい。左下の会話の枠は廃止」。前の左下の枠は出さない）。名前はサーバーが送った名前
--- （今の戦場の上忍と首領は名札と同じ「敵首領」。#119）をそのまま出し、届かなければキャラクターの表示名にする。入力を受け取らない
+-- （今の戦場の上忍と首領は名札と同じ「敵首領」。#119。名前の符号で届くので、今の言語の名前に組む。Moji.toku）を出し、
+-- 届かなければキャラクターの名前（Characters.nameOf）にする。入力を受け取らない
 -- 表示だけなので、出している間も操作・カメラ・HUD はそのまま。
+-- 枠に出す文は、出す時に今の言語の表から引く（Serifu.hyojiOf。#393。表に行の無い台詞は台本の日本語のまま）。出しておく秒・
+-- 順番待ち・矛盾の判断は、どの言語でも台本の日本語の文と台詞 ID で決める（サーバーの送る間隔と、全員の進みを変えない）。
 -- 続けて届いた台詞は順番に出し、順番待ちの上限を超えたら古い台詞から捨てる（最終離脱と討ち取りの台詞は押し出さない）。
 -- 1本を出しておく秒数（Serifu.battleTime。長い文ほど長く、待ちが重なれば短く。本人の台本の行＝Serifu.isMonogatari は待ちが
 -- 重なっても短くしない。#125 の PM判断 2026-11-10 18:03）と順番待ちの上限は Config.luau の Serifu 節、文は ReplicatedStorage.Shared.Serifu にある。開始の会話を
@@ -75,6 +78,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
@@ -92,11 +96,11 @@ local SerifuController = {}
 
 type Line = {
 	speaker: string,
-	-- サーバーが送った話者の名前と、話者の軍（分からなければ nil）
+	-- サーバーが送った話者の名前（名前の符号。出す時に今の言語で組む）と、話者の軍（分からなければ nil）
 	name: string?,
 	gun: string?,
 	hyojo: RemoteSchema.Hyojo,
-	-- 台詞 ID と文
+	-- 台詞 ID と、台本の文（日本語。出しておく秒はこの長さで決める。枠に出す文は、出す時に今の言語の表から引く）
 	id: string,
 	text: string,
 	-- 届いた時刻（os.clock）
@@ -118,10 +122,9 @@ local function buildGui(): Gui
 	return { screen = screen, mado = mado }
 end
 
--- 枠に出す話者の表示名
+-- 枠に出す話者の表示名（今の言語）
 local function nameOf(line: Line): string
-	local character = Characters.get(line.speaker)
-	return if line.name then line.name elseif character then character.displayName else line.speaker
+	return if line.name then Moji.toku(line.name) else Characters.nameOf(line.speaker)
 end
 
 -- 順番を待っている台詞（SerifuIma に渡す形）
@@ -136,7 +139,7 @@ end
 -- machi は、line を取り出した後の順番待ち
 local function display(gui: Gui, line: Line, machi: { Line })
 	local name = nameOf(line)
-	KaiwaMado.dasu(gui.mado, line.speaker, name, line.hyojo, line.text, false, line.gun)
+	KaiwaMado.dasu(gui.mado, line.speaker, name, line.hyojo, Serifu.hyojiOf(line.id, line.text), false, line.gun)
 	-- 枠を置いた後に知らせる（知らせの並びは、台詞の枠の下へ寄せた後の置き場所で、退避の知らせをゆずるかを決める）。
 	-- 出している 1 本と順番待ちを一度に書き換える
 	SerifuIma.dasu(line.id, name, machiOf(machi))

@@ -23,8 +23,10 @@ local TweenService = game:GetService("TweenService")
 
 local Bgm = require(ReplicatedStorage.Shared.Bgm)
 local Config = require(ReplicatedStorage.Shared.Config)
+local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
+local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local Dialogue = require(script.Parent.Parent.Dialogue)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local ObiKanri = require(script.Parent.Parent.ObiKanri)
@@ -106,7 +108,10 @@ local function startKaiwa(enshutsu: RemoteSchema.KetchakuEnshutsu)
 			ObiKanri.owariShimeru()
 			local step = item.step
 			shirusu(step.id or "Kaiwa")
-			task.spawn(Dialogue.say, step.speaker :: string, step.hyojo or "Tsujo", step.text :: string, true)
+			-- 出す文は今の言語の表から引き、表示時間は台本の文の長さのまま（サーバーの会話の秒数と合わせる。#393）
+			local text = step.text :: string
+			local bun = EventScenes.hyojiOf(enshutsu.kaiwa :: string, step)
+			task.spawn(Dialogue.say, step.speaker :: string, step.hyojo or "Tsujo", bun, true, Serifu.lineTime(text))
 		end
 		local nokori = startedAt + (enshutsu.kaiwaMae or 0) + (enshutsu.kaiwaSeconds or 0) - os.clock()
 		if nokori > 0 then

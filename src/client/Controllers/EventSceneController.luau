@@ -27,6 +27,7 @@ local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
+local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local Dialogue = require(script.Parent.Parent.Dialogue)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
@@ -438,7 +439,15 @@ local function say(playback: Playback, step: EventScenes.Step)
 		return
 	end
 	local hyojo: RemoteSchema.Hyojo = step.hyojo or "Tsujo"
-	task.spawn(Dialogue.say, characterId, hyojo, text)
+	-- 出す文は今の言語の表から引き、表示時間は台本の文の長さのまま（全員が同じ時刻に次の手順へ進む。#393）
+	task.spawn(
+		Dialogue.say,
+		characterId,
+		hyojo,
+		EventScenes.hyojiOf(playback.scene.id, step),
+		false,
+		Serifu.lineTime(text)
+	)
 end
 
 local function execute(playback: Playback, step: EventScenes.Step)

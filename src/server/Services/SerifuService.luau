@@ -3,7 +3,9 @@
 -- クライアントが ReplicatedStorage.Shared.Serifu から文を引いて画面の端に出す。
 -- 話者の名前は、話者が今の戦場の上忍か首領なら、上忍のデータの名前（名札・ミニマップの詳細と同じ「敵首領」「味方首領 ハヤテ」。
 -- Serifu.speakerNameOf。#119 の PM判断 10/21 21:18）にする。キャラクター ID はそのまま送る（顔グラフィックを引くため）。
--- プレイヤーが使うキャラクターは上忍と首領の顔ぶれに入らないので、表示名のまま。台詞の文は変えない
+-- プレイヤーが使うキャラクターは上忍と首領の顔ぶれに入らないので、表示名のまま。台詞の文は変えない。
+-- 人ごとに言語が違うので、名前は文でなく名前の符号（Serifu.speakerFugoOf。Moji.fugo）で送り、クライアントが今の言語の
+-- 名前に組む（#393。Remote の欄は今までと同じ 4 つ目の文字列）。台詞の文も、台詞 ID からクライアントが今の言語の表で引く
 -- 戦況に合わせて台詞を出す処理（SenkyoSerifuService）は、出撃メンバーにだけ送る（ロビーで待っている人には出さない）。
 -- 窓口の PlaySerifu は全員に送る。
 -- 戦況の台詞と討ち取りの台詞（UchitoriService）は戦闘のフェーズの間だけ送る。クライアント（SerifuController）は、戦闘の
@@ -28,6 +30,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Characters = require(ReplicatedStorage.Shared.Characters)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
@@ -48,6 +51,15 @@ local PLAYER_GUN: Gun.Gun = "Mikatagun"
 -- 話者の軍（クライアントが足元の帯の話者の名前の色に使う。#182 の PM判断 2026-11-28）。戦場の上忍と首領はその軍、
 -- 付いてくる人物（上忍と首領でない将）も同じ入口から味方軍（#216 の PM判断 2026-12-01。JoninService.gunOf）、
 -- プレイヤーが使っているキャラクターは味方軍、ほか（戦場にいない NPC）は分からないので nil。順は Jonin.gunJunOf
+-- 話者の名前の符号（Remotes.PlaySerifu の 4 つ目）。今の戦場の上忍か首領は戦場の名前、ほかはキャラクターの名前
+local function nameFugoOf(characterId: string): string
+	local jonin = JoninService.get(characterId)
+	return Serifu.speakerFugoOf(
+		characterId,
+		if jonin then Characters.senjoFugoOf(jonin.id, jonin.gun, jonin.shuryo) else nil
+	)
+end
+
 local function gunOf(characterId: string): Gun.Gun?
 	local playerGun: Gun.Gun? = nil
 	for _, player in Players:GetPlayers() do
@@ -88,8 +100,7 @@ function SerifuService.play(
 		warn(`SerifuService: 出しておく秒 {tostring(byo)} が正しくない`)
 		return false
 	end
-	local jonin = JoninService.get(characterId)
-	local name = Serifu.speakerNameOf(characterId, if jonin then jonin.displayName else nil)
+	local name = nameFugoOf(characterId)
 	local gun = gunOf(characterId)
 	if players then
 		local phase = StageService.getPhase()
