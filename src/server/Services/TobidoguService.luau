@@ -22,7 +22,8 @@
 -- - 倍率（込め直しの秒・予兆の秒）とミニマップに射線を出すかは、策の側（#405）が setKomenaoshiBairitsu・setNeraiBairitsu・
 --   setMinimap で書き、ここが読む。出撃とロビーへ戻る時に戻す
 -- - 天気（#404）が雨の間は撃たない。屋根の下の印（配置の tobidogu の yane）がある隊だけは雨でも撃てる（Tobidogu.uteru）。
---   雨かを読むのは下の ameKa の 1 か所だけ（天気の状態ができるまでは、窓口の SetTobidoguAme の値）
+--   雨かを読むのは下の ameKa の 1 か所だけ（天気の状態 TenkiService.ameKa。窓口の SetTobidoguAme は、天気を変えずに
+--   飛び道具だけ雨として試す値）
 -- - 下忍の個体の動き（近づいて斬る）と構えて撃つモーションは変えていない（#403）。今の隊の様子は jotaiOf で引ける
 -- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu
 
@@ -55,6 +56,7 @@ local KukakuService = require(script.Parent.KukakuService)
 local KyotenService = require(script.Parent.KyotenService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local StageService = require(script.Parent.StageService)
+local TenkiService = require(script.Parent.TenkiService)
 
 -- 部隊の飛び道具の設定（配置の欄か、窓口の SetTobidogu）
 type Setsu = { shuruiId: string, shurui: Tobidogu.Shurui, yane: boolean }
@@ -119,7 +121,7 @@ local bairitsu: Tobidogu.Bairitsu = Tobidogu.newBairitsu()
 local hako: { Tobidogu.Hako } = {}
 -- 出撃したステージの配置に、飛び道具の欄のある部隊があるか
 local haichiNiAru = false
--- 窓口の SetTobidoguAme の値（天気の状態ができるまでの雨）
+-- 窓口の SetTobidoguAme の値（天気を変えずに、飛び道具だけ雨として試す）
 local ameShiken = false
 -- Attribute を書き換えた回数
 local ban = 0
@@ -127,10 +129,10 @@ local ban = 0
 local hajime = 0
 local kiroku: { Kekka } = {}
 
--- 天気が雨か。#404 の天気の状態ができたら、ここでその状態を読む（読む口はここだけ。雨で撃てるかの決まりは Tobidogu.uteru）。
--- 天気の状態が無い間は晴れ（撃てる）で、窓口の SetTobidoguAme で雨にして確かめる
+-- 天気が雨か（#404）。天気の状態（TenkiService。雨へ切り替わって降り出した後）を読む。読む口はここだけで、雨で撃てるかの
+-- 決まりは Tobidogu.uteru。窓口の SetTobidoguAme が true の間も雨として扱う
 local function ameKa(): boolean
-	return ameShiken
+	return ameShiken or TenkiService.ameKa()
 end
 
 -- 部隊の軍団の ID（乱れと将の対応の鍵）。軍団の帳簿に無い部隊は部隊 ID
@@ -785,8 +787,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetTobidoguAme",
 		"<true か false>",
-		"飛び道具から見た天気を雨にする（天気の状態 #404 ができるまでの確認用。#402）。雨の間は、屋根の下の印の無い隊は"
-			.. "撃たない。決めた値を返す",
+		"天気（#404。SetTenki）を変えずに、飛び道具から見た天気だけを雨にする（#402 の確認用）。雨の間は、屋根の下の印の"
+			.. "無い隊は撃たない。決めた値を返す",
 		function(ame: unknown)
 			ameShiken = toBool(ame)
 			return `Ame:{ameShiken}`

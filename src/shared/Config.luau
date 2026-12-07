@@ -2644,6 +2644,9 @@ export type KeshikiDef = {
 	Honoo: KeshikiHonoo?,
 	-- 足元の予兆の倍率（#318。省くと 1 倍で、今までどおりの見た目）
 	Yocho: KeshikiYocho?,
+	-- 天気（#404。Tenki.luau の天気の名前）ごとの、この区画の空・霧・光の変え方。省いた行・省いた天気は、Tenki 節の Kae の
+	-- 共通の変え方（Keshiki.tenkiKaeOf）。晴れは書かない（晴れは行の姿のまま）
+	Tenki: { [string]: TenkiKae }?,
 }
 
 export type KeshikiSection = { [string]: KeshikiDef }
@@ -3187,6 +3190,58 @@ export type TobidoguSection = {
 	Shurui: { [string]: TobidoguShurui },
 }
 
+-- 天気が景色の姿（KeshikiSugata）に掛ける変え方（#404。Keshiki.tenkiKakeru）。行の姿に掛ける形なので、どの区画の行にも、
+-- 行の無い区画の元の景色にも、進み（夜明け前 → 朝日）の途中にも同じに効く。日の向き（ClockTime・GeographicLatitude）は
+-- 変えない（切り替わりの間に日が空を走らない）。色は RGB（0〜255）
+export type TenkiKae = {
+	Akarusa: number, -- Brightness（日の光）に掛ける倍率
+	Roshutsu: number, -- ExposureCompensation に足す値
+	Ambient: number, -- Ambient・OutdoorAmbient に掛ける倍率
+	Kankyo: number, -- EnvironmentDiffuseScale・EnvironmentSpecularScale に掛ける倍率
+	KiriDensity: number, -- 霧（Atmosphere）の Density に足す値（0〜1 に収める）
+	KiriHaze: number, -- 霧の Haze に足す値
+	KiriGlare: number, -- 霧の Glare に掛ける倍率
+	KiriIro: { number }, -- 霧の色（Color・Decay）を寄せる先の色
+	KiriMaze: number, -- 霧の色を寄せる割合（0〜1）
+	Saido: number, -- 色の補正の Saturation に足す値
+	Contrast: number, -- 色の補正の Contrast に足す値
+	Tint: { number }, -- 色の補正の TintColor を寄せる先の色
+	TintMaze: number, -- TintColor を寄せる割合（0〜1）
+	Bloom: number, -- Bloom の Intensity に掛ける倍率
+	SunRays: number, -- SunRays の Intensity に掛ける倍率
+	KumoCover: number, -- 雲の Cover の下限（今の値より小さければ今の値のまま）
+	KumoDensity: number, -- 雲の Density の下限
+	KumoIro: { number }, -- 雲の色を寄せる先の色
+	KumoMaze: number, -- 雲の色を寄せる割合（0〜1）
+}
+
+-- 天気（#404。値の説明は下の Tenki 節）
+export type TenkiSection = {
+	Kirikae: number,
+	Ame: { FuriMachi: number, FuriByo: number, YamiByo: number },
+	Kaminari: { At: { number }, Hikari: number, HikariYowai: number, Byo: number, Oto: string },
+	Tsubu: {
+		Texture: string,
+		Rate: number,
+		OmoiBai: number,
+		ChiisaiBai: number,
+		Haba: number,
+		Takasa: number,
+		Ue: number,
+		Mae: number,
+		Jumyo: { number },
+		Hayasa: { number },
+		Kaze: { number },
+		Okisa: number,
+		Nobashi: number,
+		Toumei: number,
+		Iro: { number },
+		Hikari: number,
+	},
+	SerifuMachi: number,
+	Kae: { [string]: TenkiKae },
+}
+
 export type Config = {
 	Tsuiju: TsuijuSection,
 	Party: PartySection,
@@ -3314,6 +3369,7 @@ export type Config = {
 	TairyokuBar: TairyokuBarSection,
 	Omosa: OmosaSection,
 	Tobidogu: TobidoguSection,
+	Tenki: TenkiSection,
 }
 
 -- ロビーの景色の姿（Keshiki 節の Lobby。#338）。秋の昼下がり。日は南西へ少し傾き（ClockTime 15.2）、暖かい色の日差しと
@@ -13002,6 +13058,92 @@ local Config: Config = {
 				GuardWaru = true, -- ガードを割る当たりか（Damage.luau の guardWaru。本人 2026-12-07「一発でガードが割れ、大きな隙」）
 				HeisuSongai = 2, -- 帯 1 本が、相手の部隊の個体として出ていない兵に与える損害（兵数）
 				Oto = "ZanbatoHit", -- 撃つ音（Sounds.luau の名前。鉄砲の音を登録するまでの代わり）
+			},
+		},
+	},
+
+	-- 天気（#404。晴れ・曇り・雨。計算は Tenki.luau、持つのは TenkiService、画面は TenkiController と KeshikiController）。
+	-- ステージの状態の 1 つで、ステージ ID では分けない（始めの天気はステージの定義の省ける欄 tenki。無ければ晴れ）。
+	-- 切り替わりは、切り替わった時刻からの経過だけで全員の画面を同じに進める。どれも見た目を見る前の仮の値
+	Tenki = {
+		Kirikae = 3, -- 空・霧・光が、前の天気の姿から今の天気の姿へ切り替わる秒
+		Ame = {
+			-- 雨へ切り替わってから降り出すまでの秒（空が暗くなり雷が鳴る間）。この後から、サーバーは「雨」として扱う
+			-- （飛び道具が撃てなくなる。Tenki.futteiruKa）
+			FuriMachi = 2,
+			FuriByo = 2.5, -- 降り出してから降りきるまでの秒（粒の数と雨の音を 0 から上げる）
+			YamiByo = 4, -- 雨からほかの天気へ切り替わってから、粒と音が消えるまでの秒
+		},
+		-- 雨へ切り替わる時の雷。At は切り替わってからの秒（その時に光と音。全員の画面で同じ時）、Hikari は画面の明るさに足す
+		-- 値（色の補正の Brightness）、HikariYowai は動きを減らす設定の時の値、Byo は光が消えるまでの秒、Oto は Sounds.luau の名前
+		Kaminari = { At = { 0.8, 1.9 }, Hikari = 0.42, HikariYowai = 0.1, Byo = 0.4, Oto = "TenkiKaminari" },
+		-- 雨の粒（クライアントだけ。カメラに付いて動く見えない箱 1 つと ParticleEmitter 1 つ。カメラの周りにだけ降らせる）
+		Tsubu = {
+			Texture = "rbxasset://textures/particles/smoke_main.dds",
+			-- 1 秒に出す粒の数（降りきった時）。同時に出ている粒は Rate × Jumyo で、PC 約 170・重い端末 約 100・
+			-- スマホ（重い端末で小さい画面）約 60
+			Rate = 260,
+			OmoiBai = 0.6, -- 重い端末（スマホ・タブレット。Tanmatsu.omoiOf）の倍率
+			ChiisaiBai = 0.6, -- 小さい画面（Tanmatsu.chiisaiOf）の倍率
+			Haba = 90, -- 粒を出す箱の幅と奥行き（スタッド）
+			Takasa = 2, -- 箱の高さ
+			Ue = 30, -- 箱の中心の、カメラからの高さ
+			Mae = 24, -- 箱の中心を、カメラの向く方（水平）へ寄せる長さ
+			Jumyo = { 0.55, 0.65 }, -- 粒の寿命（秒）の下限と上限
+			Hayasa = { 85, 105 }, -- 落ちる速さ（スタッド/秒）
+			Kaze = { 6, 0, 3 }, -- 粒に掛ける加速（風。スタッド/秒²）
+			Okisa = 0.3, -- 粒の太さ
+			Nobashi = 2.7, -- 粒を落ちる向きへ細長く伸ばす強さ（ParticleEmitter の Squash。0〜3）
+			Toumei = 0.6, -- 粒の透明度
+			Iro = { 200, 212, 230 },
+			Hikari = 0.25, -- 粒の LightEmission
+		},
+		-- 雨が降り出してから、飛び道具の隊の将が「火縄が…！」と言うまでの秒（TobidoguService）
+		SerifuMachi = 0.6,
+		-- 天気ごとの、空・霧・光の共通の変え方（景色の行に Tenki の欄が無い区画・行の無い区画に使う仮の値。行の欄があれば
+		-- その行の値。#401 が伊賀4 の行に書く）。晴れは書かない
+		Kae = {
+			Kumori = {
+				Akarusa = 0.7,
+				Roshutsu = -0.1,
+				Ambient = 0.9,
+				Kankyo = 0.85,
+				KiriDensity = 0.06,
+				KiriHaze = 0.6,
+				KiriGlare = 0.5,
+				KiriIro = { 176, 182, 192 },
+				KiriMaze = 0.4,
+				Saido = -0.12,
+				Contrast = 0,
+				Tint = { 232, 236, 244 },
+				TintMaze = 0.5,
+				Bloom = 0.8,
+				SunRays = 0.3,
+				KumoCover = 0.8,
+				KumoDensity = 0.7,
+				KumoIro = { 170, 174, 184 },
+				KumoMaze = 0.6,
+			},
+			Ame = {
+				Akarusa = 0.4,
+				Roshutsu = -0.35,
+				Ambient = 0.72,
+				Kankyo = 0.7,
+				KiriDensity = 0.14,
+				KiriHaze = 1.4,
+				KiriGlare = 0.2,
+				KiriIro = { 128, 138, 154 },
+				KiriMaze = 0.7,
+				Saido = -0.28,
+				Contrast = 0.06,
+				Tint = { 206, 216, 236 },
+				TintMaze = 0.8,
+				Bloom = 0.6,
+				SunRays = 0,
+				KumoCover = 0.95,
+				KumoDensity = 0.9,
+				KumoIro = { 96, 102, 116 },
+				KumoMaze = 0.85,
 			},
 		},
 	},

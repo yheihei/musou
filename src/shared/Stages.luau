@@ -140,6 +140,9 @@ export type Stage = {
 	-- その軍の部隊の将にできる（joninClanKa）。人物の ID・体・型・動きはそのまま使い、援軍用の別の ID を作らない。配下の兵の
 	-- 体・軍の色・軍の名前・首領は軍のクランのまま。省くと軍のクランだけ
 	rengo: { mikatagun: { ClanId }?, tekigun: { ClanId }? }?,
+	-- ステージの始めの天気（#404。Tenki.luau の天気の名前）。省くと晴れ（今までどおり）。戦いの途中の切り替えは、策の側が
+	-- TenkiService.set で書く（ここには始めの値だけ）
+	tenki: ("Hare" | "Kumori" | "Ame")?,
 }
 
 local Stages = {}
@@ -569,6 +572,12 @@ end
 function Stages.shiroOf(stageId: string?): string?
 	local stage = if stageId then definitions[stageId] else nil
 	return if stage then stage.shiro else nil
+end
+
+-- ステージ stageId の始めの天気の欄（ステージの定義の tenki。#404）。欄かステージが無ければ nil（晴れ。Tenki.hajimeOf）
+function Stages.tenkiOf(stageId: string?): string?
+	local stage = if stageId then definitions[stageId] else nil
+	return if stage then stage.tenki else nil
 end
 
 -- キャラクター characterId が、ステージ stageId で一言も喋らせない人物か（ステージの定義の mugon）。ステージが無ければ false
