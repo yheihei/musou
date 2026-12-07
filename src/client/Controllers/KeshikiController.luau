@@ -84,6 +84,8 @@ local naka = false
 -- 天気の状態（#404。workspace の Attribute）と、前の天気の姿から今の天気の姿へ寄せる重み（Tenki.soraOf）
 local tenki: Tenki.Jotai = Tenki.newJotai()
 local tenkiSora = 1
+-- 最後に読んだ Attribute の値（変わった時だけ読み直す）
+local tenkiText: unknown = nil
 -- 景色の行の無い区画で、元の景色に天気だけを掛けているか
 local tenkiDake = false
 
@@ -395,7 +397,11 @@ local function step(dt: number)
 		matsu(false)
 		return
 	end
-	tenki = Tenki.yomu(workspace:GetAttribute(Tenki.ATTRIBUTE))
+	local text = workspace:GetAttribute(Tenki.ATTRIBUTE)
+	if text ~= tenkiText then
+		tenkiText = text
+		tenki = Tenki.yomu(text)
+	end
 	tenkiSora = Tenki.soraOf(tenki, workspace:GetServerTimeNow())
 	local tsugi, mokuhyoOmomi, norikae = Keshiki.kirikaeOf(ima, iru, omomi)
 	if tsugi ~= ima then

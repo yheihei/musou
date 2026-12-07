@@ -36,6 +36,9 @@ local TANMATSU_KANKAKU = 0.5
 -- これより小さい Rate の違いは書き直さない
 local RATE_EPS = 0.5
 
+-- 天気の状態と、最後に読んだ Attribute の値（変わった時だけ読み直す）
+local jotai: Tenki.Jotai = Tenki.newJotai()
+local jotaiText: unknown = nil
 local box: Part? = nil
 local emitter: ParticleEmitter? = nil
 local effect: ColorCorrectionEffect? = nil
@@ -172,7 +175,11 @@ local function kakuKakunin(furi: number, rate: number)
 end
 
 local function step()
-	local jotai = Tenki.yomu(workspace:GetAttribute(Tenki.ATTRIBUTE))
+	local text = workspace:GetAttribute(Tenki.ATTRIBUTE)
+	if text ~= jotaiText then
+		jotaiText = text
+		jotai = Tenki.yomu(text)
+	end
 	local now = workspace:GetServerTimeNow()
 	local clock = os.clock()
 	local naka = KeshikiController.hannai()
