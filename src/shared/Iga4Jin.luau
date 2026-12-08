@@ -37,7 +37,8 @@
 -- 本山（KARUI の 4 拠点と、Kido の門 2 つとその壁）は特に軽く作る（#423 の PM判断 2026-12-08。本山の櫓の前の描く数は、敵の
 -- 体だけで伊賀3 の最大を超えている）
 -- - 見える部品の材質を KARUI_ZAIRYO で 3 つ（WoodPlanks・Fabric・Cobblestone）にまとめる。色の違いは部品の Color だけで出す
---   （漆喰の白・瓦の灰も板の材質に塗る）。模様の材質も Ita と Ishigaki の 2 つだけになる
+--   （漆喰の白・瓦の灰も板の材質に塗る）。模様の材質と合わせた組も 3 つだけ（WoodPlanks + Ita・Cobblestone + Ishigaki・
+--   Fabric。石は濃い石の色でいちばん長い辺 8 以上にそろえ、模様なしの Cobblestone を作らない）
 -- - 炎・明かり・光る部品（Neon）を置かない（篝火・石灯籠は、両翼の山の門・連合の本陣・祭壇だけ）
 -- - 道具の数を DOGU_KAZU.karui までにし、陣幕の白い帯・木の柵を省く。量は JIN の行と DOGU_KAZU・MAKU_KAZU で決める
 
@@ -132,7 +133,7 @@ Iga4Jin.KARUI_ZAIRYO = {
 } :: { [string]: string }
 -- 軽く作る所（本山の 4 拠点と木戸 2 つとその壁）の、部品の数と（材質, 色）の種類の数の上限（検査が見張る。減らす時は JIN の
 -- 行と DOGU_KAZU を変える）
-Iga4Jin.KARUI_MAX = { buhin = 520, shurui = 22 }
+Iga4Jin.KARUI_MAX = { buhin = 420, shurui = 22 }
 
 -- 拠点ごとの並び（拠点 ID → 行。配置に無い拠点 ID は JIN_KITEI）
 -- - honjin: 本陣の布と紋のクラン（替えない布。奥の陣幕にクランを交互に並べる）。省くと通常拠点（所属の軍の色と紋に替わる布）
@@ -735,8 +736,12 @@ local function yamaKesho(w: Waku, nagasa: number, umaru: number, karui: boolean)
 		D.hako(w, "Ishigaki", 0, -3, 0, nagasa, 11, atsusa + 6, IRO.ISHI_KOI, "Cobblestone")
 	end
 	if umaru < 13 then
-		-- 軽く作る壁は、上の石垣も下と同じ材質（色だけ変える）
-		D.hako(w, "IshigakiUe", 0, 8, 0, nagasa, 5, atsusa + 3.6, IRO.ISHI, if karui then "Cobblestone" else "Slate")
+		-- 軽く作る壁は、上の石垣も下と同じ材質と色（石垣の模様の材質 Ishigaki は、濃い石の色の行にだけ付く）
+		if karui then
+			D.hako(w, "IshigakiUe", 0, 8, 0, nagasa, 5, atsusa + 3.6, IRO.ISHI_KOI, "Cobblestone")
+		else
+			D.hako(w, "IshigakiUe", 0, 8, 0, nagasa, 5, atsusa + 3.6, IRO.ISHI, "Slate")
+		end
 	end
 	D.hako(w, "Itabei", 0, 13, 0, nagasa, 9.8, atsusa + 1.2, ITA, "WoodPlanks")
 	D.yane(w, "Yane", 0, 22.6, 0, nagasa, atsusa + 6.4, 4, 0, YANE, "WoodPlanks")

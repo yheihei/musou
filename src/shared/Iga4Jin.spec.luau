@@ -514,7 +514,8 @@ test(
 	"本山（軽く作る 4 拠点と木戸 2 つとその壁）は、見える部品の材質が 3 つだけで、炎・明かり・光る部品が無い。数と種類は上限の内",
 	function()
 		local yurusu = { WoodPlanks = true, Fabric = true, Cobblestone = true }
-		local moyo = { Ita = true, Ishigaki = true }
+		-- 描く材質は、材質と模様の材質の組で決まる。組もちょうど 3 つ（模様なしの板・石を混ぜない）
+		local zairyoKumi: { [string]: boolean } = {}
 		local kazu = 0
 		local shurui: { [string]: boolean } = {}
 		local shuruiKazu = 0
@@ -533,7 +534,7 @@ test(
 			if mieru(buhin) then
 				expect(yurusu[buhin.material]).toBe(true)
 				zairyo[buhin.material] = true
-				expect(buhin.materialVariant == nil or moyo[buhin.materialVariant] == true).toBe(true)
+				zairyoKumi[`{buhin.material}+{buhin.materialVariant or "-"}`] = true
 				local key = `{buhin.material}:{buhin.color[1]},{buhin.color[2]},{buhin.color[3]}`
 				if not shurui[key] then
 					shurui[key] = true
@@ -542,6 +543,7 @@ test(
 			end
 		end
 		expect(zairyo).toEqual(yurusu)
+		expect(zairyoKumi).toEqual({ ["WoodPlanks+Ita"] = true, ["Cobblestone+Ishigaki"] = true, ["Fabric+-"] = true })
 		expect(kazu > 200).toBe(true)
 		expect(kazu <= Iga4Jin.KARUI_MAX.buhin).toBe(true)
 		expect(shuruiKazu <= Iga4Jin.KARUI_MAX.shurui).toBe(true)
