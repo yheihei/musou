@@ -131,7 +131,7 @@ end
 local function machiOf(items: { Line }): { SerifuIma.Machi }
 	local narabi: { SerifuIma.Machi } = {}
 	for _, line in items do
-		table.insert(narabi, { id = line.id, name = nameOf(line), at = line.at })
+		table.insert(narabi, { id = line.id, speaker = line.speaker, at = line.at })
 	end
 	return narabi
 end
@@ -141,8 +141,8 @@ local function display(gui: Gui, line: Line, machi: { Line })
 	local name = nameOf(line)
 	KaiwaMado.dasu(gui.mado, line.speaker, name, line.hyojo, Serifu.hyojiOf(line.id, line.text), false, line.gun)
 	-- 枠を置いた後に知らせる（知らせの並びは、台詞の枠の下へ寄せた後の置き場所で、退避の知らせをゆずるかを決める）。
-	-- 出している 1 本と順番待ちを一度に書き換える
-	SerifuIma.dasu(line.id, name, machiOf(machi))
+	-- 出している 1 本と順番待ちを一度に書き換える。話者は名前でなくキャラクター ID で渡す（知らせの上忍の ID と比べる。#424）
+	SerifuIma.dasu(line.id, line.speaker, machiOf(machi))
 end
 
 function SerifuController.start()

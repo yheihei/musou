@@ -2,6 +2,7 @@
 local BattleStatus = require("./BattleStatus")
 local Characters = require("./Characters")
 local Config = require("./Config")
+local Dankai = require("./Dankai")
 local Gun = require("./Gun")
 local Gundan = require("./Gundan")
 local GundanNotice = require("./GundanNotice")
@@ -447,7 +448,79 @@ test("正しい形の知らせだけを受け付ける", function()
 	local wrongSaki = notice("Saishutsugeki", "上忍1", 60) :: any
 	wrongSaki.saki = 3
 	expect(GundanNotice.isNotice(wrongSaki)).toBe(false)
+	-- 上忍の ID（#424）は省けて、あれば文字列
+	local joninAri = notice("Taihi", "上忍1", 60)
+	joninAri.jonin = "ShikenJonin1"
+	expect(GundanNotice.isNotice(joninAri)).toBe(true)
+	local wrongJonin = notice("Taihi", "上忍1", 60) :: any
+	wrongJonin.jonin = 1
+	expect(GundanNotice.isNotice(wrongJonin)).toBe(false)
 end)
+
+test(
+	"同じ上忍の知らせかは、どちらにも ID があれば ID で、無い知らせが混ざれば名前で比べる（#424）",
+	function()
+		-- 言語を切り替える途中に届いた 2 つ（名前は受けた時の言語）でも、ID が同じなら同じ上忍
+		expect(GundanNotice.onajiJonin("Aun", "アウン", "Aun", "Aum")).toBe(true)
+		-- 同じ表示名の別の上忍は別
+		expect(GundanNotice.onajiJonin("Iwajii1", "岩爺", "Iwajii2", "岩爺")).toBe(false)
+		-- ID の無い知らせ（何人かをまとめた窮地の知らせなど）は、今までどおり名前
+		expect(GundanNotice.onajiJonin("Aun", "アウン", nil, "アウン")).toBe(true)
+		expect(GundanNotice.onajiJonin(nil, "アウン", nil, "アウン")).toBe(true)
+		expect(GundanNotice.onajiJonin("Aun", "アウン", nil, "カルマ")).toBe(false)
+	end
+)
+
+-- 一時退避の知らせ（サーバーの GundanService.sendNotice と同じ形。名前は上忍のデータの名前の符号、jonin は上忍の ID）を
+-- 言語 gengo の画面が受けた形と、同じ上忍が話す台詞の話者の欄の名前（SerifuService が送る符号を同じ言語で解いた文）
+local function taihiUketa(id: string, gun: Gun.Gun, shuryo: boolean, gengo: Moji.Gengo): (GundanNotice.Notice, string)
+	Moji.setGengo(gengo)
+	local ok, shirase, washa = pcall(function(): (GundanNotice.Notice, string)
+		local okutta: GundanNotice.Notice = {
+			kind = "Taihi",
+			name = Characters.senjoFugoOf(id, gun, shuryo),
+			gun = gun,
+			yobihei = 30,
+			id = "Teki1",
+			jonin = id,
+		}
+		return GundanNotice.yomu(okutta), Moji.toku(Characters.washaFugoOf(id, gun, shuryo))
+	end)
+	-- ほかの spec は既定の ja で走る
+	Moji.setGengo(Moji.KITEI)
+	if not ok then
+		error(shirase, 0)
+	end
+	return shirase, washa
+end
+
+test(
+	"退避の知らせと台詞の話者は ID で照らすので、ja と en で同じ結果になる。名前は言語と首領の話者の欄で食い違う（#424）",
+	function()
+		for _, gengo in { "ja", "en" } :: { Moji.Gengo } do
+			-- 上忍（アウン）: 話者（PlaySerifu の 1 つ目）も知らせの jonin も同じキャラクター ID
+			local aun = taihiUketa("Aun", "Tekigun", false, gengo)
+			expect(aun.jonin).toBe("Aun")
+			expect(Dankai.taihiSetsumeiOf(true, "Aun", aun.jonin)).toBe(true)
+			-- 別の上忍（カルマ）の退避の台詞は、アウンの退避を説明しない
+			expect(Dankai.taihiSetsumeiOf(true, "Karma", aun.jonin)).toBe(false)
+			-- 首領（アトザ）でも同じ（首領が一時退避の台詞を話すステージが出来ても、言語で結果が変わらない）
+			local atoza = taihiUketa("Atoza", "Tekigun", true, gengo)
+			expect(Dankai.taihiSetsumeiOf(true, "Atoza", atoza.jonin)).toBe(true)
+		end
+		-- 前の決まり（解いた表示名どうし）では食い違った所: 英語の首領は、知らせの名前が表記つき、話者の欄が名前だけ
+		local jaShirase, jaWasha = taihiUketa("Atoza", "Tekigun", true, "ja")
+		expect(jaShirase.name).toBe(jaWasha)
+		local enShirase, enWasha = taihiUketa("Atoza", "Tekigun", true, "en")
+		expect(enShirase.name).toBe("Enemy Commander Atoza")
+		expect(enWasha).toBe("Atoza")
+		-- 言語を切り替える途中（知らせは ja で受け、台詞は en で出す）も、名前は合わず、ID は合う
+		local jaAun = taihiUketa("Aun", "Tekigun", false, "ja")
+		local _, enAunWasha = taihiUketa("Aun", "Tekigun", false, "en")
+		expect(jaAun.name == enAunWasha).toBe(false)
+		expect(Dankai.taihiSetsumeiOf(true, "Aun", jaAun.jonin)).toBe(true)
+	end
+)
 
 test(
 	"ステージで黙らせる人物は、退避・撤退の札だけを出さず、敵将の撃破・再出撃・補充の帰還は出す（本人の依頼 2026-11-23）",

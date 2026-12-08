@@ -87,6 +87,10 @@ export type Notice = {
 	ninzu: number?,
 	-- 窮地の知らせ（Kyuchi）の、囲まれた将に掛けた弱体（#372。Config.luau の Jakutai 節の Teigi の名前）。省くと「伏兵に囲まれた！」
 	jakutai: string?,
+	-- 上忍のキャラクター ID（#424。1 人の上忍の知らせだけ。何人かをまとめた知らせと、上忍の分からない知らせは nil）。
+	-- 画面には出さない。台詞の話者の ID と比べて「会話の枠がこの上忍の退避を説明しているか」を決め（Dankai.taihiSetsumeiOf）、
+	-- 同じ上忍の知らせかを見分ける（onajiJonin）。name は今の言語に解くので、比べるのには使わない
+	jonin: string?,
 }
 
 local GundanNotice = {}
@@ -456,11 +460,26 @@ function GundanNotice.isNotice(value: unknown): boolean
 	if notice.jakutai ~= nil and type(notice.jakutai) ~= "string" then
 		return false
 	end
+	if notice.jonin ~= nil and type(notice.jonin) ~= "string" then
+		return false
+	end
 	return notice.saki == nil or type(notice.saki) == "string"
 end
 
+-- 2 つの知らせが同じ上忍のものか（持っている退避の知らせを、同じ上忍の次の知らせで捨てる。HikeiNoticeController）。
+-- joninA・joninB は知らせの上忍のキャラクター ID（Notice の jonin）、nameA・nameB は名前。どちらにも ID があれば ID で比べる
+-- （#424。名前は受けた時の言語に解いてあるので、言語を切り替える途中に届いた 2 つは同じ上忍でも合わない）。ID の無い知らせ
+-- （何人かをまとめた窮地の知らせなど）が混ざれば、今までどおり名前で比べる
+function GundanNotice.onajiJonin(joninA: string?, nameA: string, joninB: string?, nameB: string): boolean
+	if joninA ~= nil and joninB ~= nil then
+		return joninA == joninB
+	end
+	return nameA == nameB
+end
+
 -- 届いた知らせの名前（上忍・首領・拠点。サーバーは名前の符号で送る。#392）を、今の言語の名前に解いた写しを返す。
--- 受けた所（HikeiNoticeController）で 1 回通し、その後の見出し・並べる鍵・幅の計算・台詞の話者との照らしは、解いた名前だけを見る
+-- 受けた所（HikeiNoticeController）で 1 回通し、その後の見出し・並べる鍵・幅の計算は、解いた名前だけを見る。
+-- 上忍の ID（jonin）はそのまま写す（台詞の話者との照らしと、同じ上忍の知らせかは ID で比べる。#424）
 function GundanNotice.yomu(notice: Notice): Notice
 	local yonda = table.clone(notice)
 	yonda.name = Moji.toku(notice.name)

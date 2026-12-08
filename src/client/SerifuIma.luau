@@ -10,14 +10,15 @@ local SerifuIma = {}
 export type Ima = {
 	-- 台詞 ID
 	id: string,
-	-- 枠に出す話者の表示名
-	name: string,
+	-- 話者のキャラクター ID（Remotes.PlaySerifu の 1 つ目。知らせの上忍の ID と比べる。#424。枠に出す話者の名前は今の言語に
+	-- 解いた文で、言語で変わるので持たない）
+	speaker: string,
 }
 
 -- 順番を待っている台詞
 export type Machi = {
 	id: string,
-	name: string,
+	speaker: string,
 	-- 届いた時刻（os.clock。待っている一時退避の台詞は TaihiSerifu.kigenGire の秒を過ぎると出ない）
 	at: number,
 }
@@ -40,8 +41,8 @@ function SerifuIma.machi(): { Machi }
 end
 
 -- SerifuController だけが呼ぶ。台詞を出した（narabi は、その台詞を取り出した後の順番待ち）
-function SerifuIma.dasu(id: string, name: string, narabi: { Machi })
-	ima = { id = id, name = name }
+function SerifuIma.dasu(id: string, speaker: string, narabi: { Machi })
+	ima = { id = id, speaker = speaker }
 	machi = narabi
 	event:Fire()
 end

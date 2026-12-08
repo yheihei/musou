@@ -1316,10 +1316,13 @@ function Dankai.taihiShiraseOf(kind: string, kiki: boolean): boolean
 	return not kiki and kind == "Taihi"
 end
 
--- 会話の枠に出している台詞が、表示名 name の上忍の一時退避を説明しているか。taihi は出している台詞が倒れた本人の
--- 一時退避の文か（TaihiSerifu.isTaihi）、washa はその話者の表示名（台詞を出していなければ nil）
-function Dankai.taihiSetsumeiOf(taihi: boolean, washa: string?, name: string): boolean
-	return taihi and washa ~= nil and washa == name
+-- 会話の枠に出している台詞が、上忍 jonin の一時退避を説明しているか。taihi は出している台詞が倒れた本人の
+-- 一時退避の文か（TaihiSerifu.isTaihi）、washa はその話者のキャラクター ID（台詞を出していなければ nil）、jonin は知らせの
+-- 上忍のキャラクター ID（GundanNotice の jonin。分からない知らせは nil で、説明していない扱い）。
+-- 表示名では比べない（#424。今の言語に解いた名前は、言語を切り替える途中・訳の重なる名前・話者の欄だけ表記の違う首領
+-- （英語の「Atoza」と「Enemy Commander Atoza」）で食い違う。ID は言語で変わらない）
+function Dankai.taihiSetsumeiOf(taihi: boolean, washa: string?, jonin: string?): boolean
+	return taihi and washa ~= nil and jonin ~= nil and washa == jonin
 end
 
 -- 退避の知らせ（taihiShiraseOf）を出す前に、ゆずるかが決まるまで少し待つか（Config.luau の Dankai 節の TaihiMachiByo 秒）。

@@ -345,19 +345,22 @@ local nokoshi: Nokoshi? = nil
 -- 残して出している目標の文が次の段の文に替わった時刻（os.clock。#159 の PM判断 2026-11-19 09:45。この出撃でまだ替わって
 -- いなければ nil。戦闘の出撃メンバーの間から外れたら忘れる）
 local nokoshiSusunda: number? = nil
--- 並びに出している、新しい目標へゆずれる退避の知らせ（枠 → 上忍の表示名。Dankai.taihiShiraseOf）
-local taihiOf: { [Frame]: string } = {}
--- 新しい目標へゆずって、出さなかった・消した退避の知らせの数（確認用。List の Attribute の TaihiYuzuri と SaigoTaihiYuzuri）
+-- 並びに出している、新しい目標へゆずれる退避の知らせ（枠 → 上忍の表示名と、上忍のキャラクター ID。Dankai.taihiShiraseOf。
+-- 台詞の話者と照らすのは ID。#424）
+local taihiOf: { [Frame]: { name: string, jonin: string? } } = {}
+-- 新しい目標へゆずって、出さなかった・消した退避の知らせの数（確認用。List の Attribute の TaihiYuzuri と SaigoTaihiYuzuri。
+-- 最後にゆずった上忍の ID は SaigoTaihiYuzuriId、決めた時の材料は SaigoTaihiHandan。#424）
 kaisu.taihiYuzuri = 0
 -- ゆずるかを決めるまで出すのを待った退避の知らせの数（確認用。List の Attribute の TaihiMachi）
 kaisu.taihiMachi = 0
--- 出すのを待っている退避の知らせ（上忍の表示名と、ゆずるか出すかを決める処理。決めたら dasu を nil にする）。
+-- 出すのを待っている退避の知らせ（上忍の表示名・上忍のキャラクター ID と、ゆずるか出すかを決める処理。決めたら dasu を nil にする）。
 -- motsu は、待つ秒が過ぎた後も、その上忍の退避の台詞が順番を待っているので出さずに持っている（Dankai.taihiMotsuOf）。
 -- motanai は、待つ秒の間に同じ上忍の次の知らせが届いたので持たない。dasuJikoku は、持っている知らせを出すと決めて
 -- 確かめ直す時刻（os.clock。まだなら nil）
 local taihiMachiChu: {
 	{
 		name: string,
+		jonin: string?,
 		dasu: (() -> ())?,
 		motsu: boolean,
 		motanai: boolean,
@@ -998,15 +1001,17 @@ local function nokoshiMieruKimeru()
 	list:SetAttribute("NokoshiMieru", mieru)
 end
 
--- 表示名 name の上忍の退避の知らせを、今、進んだばかりの段の新しい目標へゆずるか（Dankai.taihiYuzuruOf。#159 の PM判断
--- 2026-11-19 09:45）。残す枠ともう 1 段が入らないタッチの配置で、段が進んでから少しの間、会話の枠がその退避を説明している間だけ
--- 会話の枠が、表示名 name の上忍の一時退避を今説明しているか（Dankai.taihiSetsumeiOf。出している台詞は SerifuIma）
-local function taihiSetsumeiIma(name: string): boolean
+-- 上忍 jonin（知らせの上忍のキャラクター ID。GundanNotice の jonin）の退避の知らせを、今、進んだばかりの段の新しい目標へ
+-- ゆずるか（Dankai.taihiYuzuruOf。#159 の PM判断 2026-11-19 09:45）。残す枠ともう 1 段が入らないタッチの配置で、段が進んでから
+-- 少しの間、会話の枠がその退避を説明している間だけ
+-- 会話の枠が、上忍 jonin の一時退避を今説明しているか（Dankai.taihiSetsumeiOf。出している台詞は SerifuIma）。話者と知らせの
+-- 上忍は、今の言語に解く前の ID どうしで比べる（#424。表示名は言語で変わる）
+local function taihiSetsumeiIma(jonin: string?): boolean
 	local ima = SerifuIma.get()
-	return Dankai.taihiSetsumeiOf(ima ~= nil and TaihiSerifu.isTaihi(ima.id), if ima then ima.name else nil, name)
+	return Dankai.taihiSetsumeiOf(ima ~= nil and TaihiSerifu.isTaihi(ima.id), if ima then ima.speaker else nil, jonin)
 end
 
-local function taihiYuzuruIma(name: string): boolean
+local function taihiYuzuruIma(jonin: string?): boolean
 	local susunda = nokoshiSusunda
 	local current = nokoshi
 	-- 目標の枠を時間で消した後は、ゆずらせない（守る枠が無い。#201）
@@ -1016,17 +1021,17 @@ local function taihiYuzuruIma(name: string): boolean
 		niDanAki,
 		Dankai.nokoshiWakuOf(current ~= nil, current ~= nil and current.gire),
 		if susunda then os.clock() - susunda else nil,
-		taihiSetsumeiIma(name)
+		taihiSetsumeiIma(jonin)
 	)
 end
 
--- 表示名 name の上忍の一時退避の台詞が、会話の枠の順番を待っているか（SerifuIma の順番待ち）。待ちの期限を過ぎた台詞は、
+-- 上忍 jonin の一時退避の台詞が、会話の枠の順番を待っているか（SerifuIma の順番待ち）。待ちの期限を過ぎた台詞は、
 -- 番が来ても出ない（TaihiSerifu.kigenGire）ので数えない
-function naibu.taihiSerifuMachiIma(name: string): boolean
+function naibu.taihiSerifuMachiIma(jonin: string?): boolean
 	local now = os.clock()
 	for _, each in SerifuIma.machi() do
 		if
-			Dankai.taihiSetsumeiOf(TaihiSerifu.isTaihi(each.id), each.name, name)
+			Dankai.taihiSetsumeiOf(TaihiSerifu.isTaihi(each.id), each.speaker, jonin)
 			and not TaihiSerifu.kigenGire(each.id, each.at, now)
 		then
 			return true
@@ -1036,7 +1041,7 @@ function naibu.taihiSerifuMachiIma(name: string): boolean
 end
 
 -- 待っていた退避の知らせを、待つ秒が過ぎても出さずに持っておくか（Dankai.taihiMotsuOf。#159 の PM判断 2026-11-19 11:45）
-function naibu.taihiMotsuIma(name: string): boolean
+function naibu.taihiMotsuIma(jonin: string?): boolean
 	local susunda = nokoshiSusunda
 	local current = nokoshi
 	return Dankai.taihiMotsuOf(
@@ -1045,17 +1050,49 @@ function naibu.taihiMotsuIma(name: string): boolean
 		niDanAki,
 		Dankai.nokoshiWakuOf(current ~= nil, current ~= nil and current.gire),
 		if susunda then os.clock() - susunda else nil,
-		naibu.taihiSerifuMachiIma(name)
+		naibu.taihiSerifuMachiIma(jonin)
+	)
+end
+
+-- 退避の知らせをゆずるか出すかを決めた時の材料を、確認用に List の Attribute の SaigoTaihiHandan へ書く（#424。ASCII だけ。
+-- どの条件で決まったかを後から読む）。kekka は決めた結果（Yuzuru ゆずった・Dasu 出す・Motsu 台詞の順番待ちで持つ）、jonin は
+-- 知らせの上忍の ID、washa と serifu は出している台詞の話者の ID と台詞 ID、taihi はその台詞が一時退避の文か、machi は
+-- その上忍の退避の台詞が順番を待っているか、残りは Dankai.taihiYuzuruOf に渡す値（keika は段が進んでからの秒）
+function naibu.taihiHandanKaku(kekka: string, jonin: string?)
+	local ima = SerifuIma.get()
+	local susunda = nokoshiSusunda
+	local current = nokoshi
+	local function maru(value: boolean): string
+		return if value then "1" else "0"
+	end
+	list:SetAttribute(
+		"SaigoTaihiHandan",
+		string.format(
+			"%s jonin=%s washa=%s serifu=%s taihi=%s machi=%s touch=%s sumaho=%s niDan=%s waku=%s keika=%s",
+			kekka,
+			jonin or "-",
+			if ima then ima.speaker else "-",
+			if ima then ima.id else "-",
+			maru(ima ~= nil and TaihiSerifu.isTaihi(ima.id)),
+			maru(naibu.taihiSerifuMachiIma(jonin)),
+			maru(Ui.shiraseTouchLayout().active),
+			maru(Ui.isSumaho()),
+			maru(niDanAki),
+			maru(Dankai.nokoshiWakuOf(current ~= nil, current ~= nil and current.gire)),
+			if susunda then string.format("%.2f", os.clock() - susunda) else "-"
+		)
 	)
 end
 
 -- 退避の知らせを、その上忍の退避の台詞・進んだ段の新しい目標へゆずった。ゆずった札の音 oto（まだ鳴らしていなければ）は、
 -- ゆずった先が画面に出ているこの時に鳴らす（#382。札を出さなくても退避は画面に出ているので、撃破の歓声を消さない。#381 の
--- 「情報が画面に出た時に鳴らす」）
-local function taihiYuzuriKaku(name: string, oto: HokokuOto.Oto?)
+-- 「情報が画面に出た時に鳴らす」）。name は上忍の表示名（今の言語）、jonin は上忍のキャラクター ID（言語で変わらない。#424）
+local function taihiYuzuriKaku(name: string, jonin: string?, oto: HokokuOto.Oto?)
 	kaisu.taihiYuzuri += 1
+	naibu.taihiHandanKaku("Yuzuru", jonin)
 	list:SetAttribute("TaihiYuzuri", kaisu.taihiYuzuri)
 	list:SetAttribute("SaigoTaihiYuzuri", name)
+	list:SetAttribute("SaigoTaihiYuzuriId", jonin or "")
 	if oto then
 		HokokuOtoKanri.hyoji(oto, GekihaHyoji.isActive())
 	end
@@ -1081,8 +1118,8 @@ local function taihiMachiMiru()
 		if machi.motsu then
 			local waku = nokoshi
 			local owari = Dankai.taihiMotsuOwariOf(
-				taihiSetsumeiIma(machi.name),
-				naibu.taihiSerifuMachiIma(machi.name),
+				taihiSetsumeiIma(machi.jonin),
+				naibu.taihiSerifuMachiIma(machi.jonin),
 				GekihaHyoji.isActive(),
 				Dankai.nokoshiWakuOf(waku ~= nil, waku ~= nil and waku.gire)
 			)
@@ -1106,7 +1143,7 @@ local function taihiMachiMiru()
 				table.remove(taihiMachiChu, index)
 			end
 			if owari == "Yuzuru" then
-				taihiYuzuriKaku(machi.name, machi.oto)
+				taihiYuzuriKaku(machi.name, machi.jonin, machi.oto)
 			elseif owari == "Suteru" then
 				kaisu.taihiMotsuSuteta += 1
 				list:SetAttribute("TaihiMotsuSuteta", kaisu.taihiMotsuSuteta)
@@ -1115,7 +1152,7 @@ local function taihiMachiMiru()
 				list:SetAttribute("TaihiMotsuDashita", kaisu.taihiMotsuDashita)
 				dasu()
 			end
-		elseif Dankai.taihiSuguOf(Ui.isSumaho(), niDanAki, taihiSetsumeiIma(machi.name)) then
+		elseif Dankai.taihiSuguOf(Ui.isSumaho(), niDanAki, taihiSetsumeiIma(machi.jonin)) then
 			machi.dasu = nil
 			dasu()
 		end
@@ -1125,14 +1162,15 @@ end
 taihiMachiMiruAto = taihiMachiMiru
 
 -- 持っている退避の知らせ（motsu）を出さずに捨てる。name を渡すとその上忍の分だけ（同じ上忍の後の知らせが届いた。再出撃・
--- 予備兵なし・撤退・撃破が今の様子を伝える）、渡さなければ全部（戦闘の出撃メンバーの間から外れた）。
+-- 予備兵なし・撤退・撃破が今の様子を伝える。jonin は後の知らせの上忍のキャラクター ID で、同じ上忍かは
+-- GundanNotice.onajiJonin が ID で比べる。#424）、渡さなければ全部（戦闘の出撃メンバーの間から外れた）。
 -- 待つ秒の間の知らせ（まだ持っていない）は捨てず、持たない印だけを付ける（今までどおり待つ秒の後に出すか決める。
 -- 印が無いと、次の知らせの後から持ち始めて、台詞の期限切れで古い「一時退避」を「予備兵なし」の後に出した。
 -- 2026-11-19 の Studio）
-function naibu.taihiMotsuSuteru(name: string?)
+function naibu.taihiMotsuSuteru(name: string?, jonin: string?)
 	for index = #taihiMachiChu, 1, -1 do
 		local machi = taihiMachiChu[index]
-		if name ~= nil and machi.name ~= name then
+		if name ~= nil and not GundanNotice.onajiJonin(machi.jonin, machi.name, jonin, name) then
 			continue
 		end
 		if machi.motsu then
@@ -1150,18 +1188,18 @@ end
 -- 知らせ・段の進み・退避の台詞は届く順が決まっていないので、段が進んだ・台詞が替わった・並びを置き直した後に毎回確かめる
 local function taihiYuzuriMiru()
 	local kesu: { Frame } = {}
-	for panel, name in taihiOf do
-		if panel.Parent and taihiYuzuruIma(name) then
+	for panel, taihi in taihiOf do
+		if panel.Parent and taihiYuzuruIma(taihi.jonin) then
 			table.insert(kesu, panel)
 		end
 	end
 	for _, panel in kesu do
 		-- 消す途中の並べ直しが先に消していたら数えない
-		local name = taihiOf[panel]
-		if name then
+		local taihi = taihiOf[panel]
+		if taihi then
 			taihiOf[panel] = nil
 			-- まだ見えずに音を鳴らしていなかった札なら、ここで鳴らす（見えて鳴らした札は otoOf から外してある）
-			taihiYuzuriKaku(name, naibu.otoOf[panel])
+			taihiYuzuriKaku(taihi.name, taihi.jonin, naibu.otoOf[panel])
 			remove(panel)
 		end
 	end
@@ -3340,16 +3378,19 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 	-- 2026-11-19 09:45。出さないので音も鳴らさない。#381）。後から段が進んだ・台詞が出たときは taihiYuzuriMiru が消す
 	local yuzureru = Dankai.taihiShiraseOf(notice.kind, shurui == "Kiki")
 	-- 同じ上忍の前の退避の知らせを、台詞の順番待ちで持ったままなら捨てる（この知らせが今の様子を伝える）
-	naibu.taihiMotsuSuteru(notice.name)
+	naibu.taihiMotsuSuteru(notice.name, notice.jonin)
 	-- 待ち始めたときの知らせの番号（待たなければ nil。番号は新しいほど小さい）
 	local machiOrder: number? = nil
 	local function dasu()
 		if notice.kind == "Uchitori" and naibu.uchitoriMatomeru(notice, byo) then
 			return
 		end
-		if yuzureru and taihiYuzuruIma(notice.name) then
-			taihiYuzuriKaku(notice.name, HokokuOto.otoGundan(notice.kind, notice.gun, notice.name))
+		if yuzureru and taihiYuzuruIma(notice.jonin) then
+			taihiYuzuriKaku(notice.name, notice.jonin, HokokuOto.otoGundan(notice.kind, notice.gun, notice.name))
 			return
+		end
+		if yuzureru then
+			naibu.taihiHandanKaku("Dasu", notice.jonin)
 		end
 		-- 待つ間に後から出た知らせで並びが埋まっていたら、出さない（Dankai.taihiOsareOf。待たずに出していれば、後の知らせに
 		-- 押し出されていた。待った分だけ遅れて出すと、後から届いた危機の知らせを 1 コマで押し出した。2026-11-19 の Studio）
@@ -3391,7 +3432,7 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 		)
 		-- 出す途中の並べ直しが、待っていた別の知らせを出してこの枠を押し出していたら覚えない
 		if yuzureru and panel.Parent then
-			taihiOf[panel] = notice.name
+			taihiOf[panel] = { name = notice.name, jonin = notice.jonin }
 		end
 		if detail == "" then
 			title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
@@ -3415,7 +3456,7 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 	-- 目標の枠を時間で消した後（#201）も待つ（段の進みが後から届くと、消えていた枠が出し直される）
 	if
 		yuzureru
-		and not taihiYuzuruIma(notice.name)
+		and not taihiYuzuruIma(notice.jonin)
 		and Dankai.taihiMatsuOf(Ui.shiraseTouchLayout().active, nokoshi ~= nil)
 	then
 		-- ここでは「すぐ出す」（Dankai.taihiSuguOf）を見ない。退避の台詞が同じ回に先に届いていると、並びの置き直しがまだで
@@ -3425,6 +3466,7 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 		list:SetAttribute("TaihiMachi", kaisu.taihiMachi)
 		local machi = {
 			name = notice.name,
+			jonin = notice.jonin,
 			dasu = dasu :: (() -> ())?,
 			motsu = false,
 			motanai = false,
@@ -3439,11 +3481,12 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 			if
 				machi.dasu
 				and not machi.motanai
-				and not taihiYuzuruIma(notice.name)
-				and naibu.taihiMotsuIma(notice.name)
+				and not taihiYuzuruIma(notice.jonin)
+				and naibu.taihiMotsuIma(notice.jonin)
 			then
 				machi.motsu = true
 				kaisu.taihiMotsu += 1
+				naibu.taihiHandanKaku("Motsu", notice.jonin)
 				list:SetAttribute("TaihiMotsu", kaisu.taihiMotsu)
 				-- 前の台詞が長く続いて、待っている退避の台詞が期限切れになったら（番が来ても出ない）、その時点で知らせを出す
 				task.delay(Config.TaihiSerifu.MachiMax + 0.1, taihiMachiMiru)
@@ -4277,8 +4320,8 @@ function HikeiNoticeController.start()
 			warn("HikeiNoticeController: 上忍の軍団の知らせの形が正しくない")
 			return
 		end
-		-- 名前（上忍・首領・拠点。名前の符号で届く。#392）は、受けた所で今の言語の名前にする。この後の見出し・まとめの鍵・
-		-- 台詞の話者との照らし（taihiSetsumeiIma）は、解いた名前だけを見る
+		-- 名前（上忍・首領・拠点。名前の符号で届く。#392）は、受けた所で今の言語の名前にする。この後の見出し・まとめの鍵は、
+		-- 解いた名前だけを見る。台詞の話者との照らし（taihiSetsumeiIma）は、名前でなく上忍の ID（jonin）で比べる（#424）
 		local received = GundanNotice.yomu(notice :: GundanNotice.Notice)
 		-- 自分の軍の上忍の一時退避・予備兵なし・撤退は、危機の知らせ（待たせるときも先に出す）。敵の将の撃破（Uchitori）は
 		-- 捨てない知らせ（上限を超えても待ちすぎでも出し、戦闘の終わりにも短く出す。ObiJun.gundanShuruiOf）で、待っている

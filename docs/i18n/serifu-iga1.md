@@ -259,7 +259,7 @@ Hayate・Atoza は Aum より 2〜3 字長いだけなので、本文に使え�
 ## 残したこと
 
 - **目標の指示の 2 行は、画面ではまだ日本語のまま出る。** サーバーが日本語の文そのものを Attribute（`Dankai.MOKUHYO_ATTRIBUTE`）に書き、今の目標の行（`MokuhyoGyoController`）と知らせの並び（`HikeiNoticeController` の `showMokuhyo`・`nokoshiKimeru`）がそのまま出す。文の一致（`MokuhyoKanri`・`HikeiNoticeController`）でも比べているので、台詞の側だけでは替えられない。読む側の 2 つは #392 が触っているファイルなので、変えていない。替え方は、読む側の出す所に `Moji.toku` を通してから、`Mokuhyo.textOf` が `Serifu.fugoOf(id)` を返す形にする（サーバーとクライアントが同じ符号を比べるので、文の一致の判断は変わらない）
-- 知らせの並びが「会話の枠が退避を説明しているか」を話者の名前の一致で比べている（`Dankai.taihiSetsumeiOf`）。台詞の枠の名前は今の言語なので、知らせの側の上忍の名前が日本語のままだと、英語の画面ではゆずらない（タッチの配置だけの動き。日本語の画面は今までどおり）
+- 知らせの並びが「会話の枠が退避を説明しているか」を話者の名前の一致で比べていた（`Dankai.taihiSetsumeiOf`）のは、#424 で、台詞の話者のキャラクター ID と知らせの上忍のキャラクター ID（`GundanNotice` の `jonin`）を比べる形に替えた（名前は今の言語に解いた文なので比べない）
 - 出している途中で言語を替えても、出ている 1 本は書き直さない（次の台詞から替わる）
 - hud.md の `Mokuhyo.Aun` の英訳案は Defeat Aun! のまま（古い綴り）。hud.md は #392 の範囲なので直していない。表のキーは `Serifu.MokuhyoAun`・`Serifu.MokuhyoAtoza` で、hud.md の `Mokuhyo.Aun`・`Mokuhyo.Atoza` と同じ文
 - Studio・スマホ実機・複数人では確かめていない

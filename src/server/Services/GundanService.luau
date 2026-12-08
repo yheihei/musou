@@ -288,6 +288,8 @@ local function sendNotice(gundan: Gundan.Gundan, kind: GundanNotice.Kind, saki: 
 		yobihei = gundan.yobihei,
 		saki = if saki then kyotenNames[saki] or saki else nil,
 		id = gundan.id,
+		-- 上忍のキャラクター ID（台詞の話者の ID と比べる。#424）
+		jonin = joninId,
 	}
 	local title, detail = GundanNotice.titleOf(notice), GundanNotice.detailOf(notice)
 	table.insert(shiraseKiroku, {
@@ -324,7 +326,7 @@ function GundanService.kyotekiShirase(id: string): boolean
 		return false
 	end
 	local notice: GundanNotice.Notice =
-		{ kind = "Kyoteki", name = jonin.displayFugo, gun = jonin.gun, yobihei = 0, saki = nil, id = id }
+		{ kind = "Kyoteki", name = jonin.displayFugo, gun = jonin.gun, yobihei = 0, saki = nil, id = id, jonin = id }
 	log(`知らせ（強敵 {id}）: {GundanNotice.titleOf(notice)}`)
 	for _, member in StageService.getMembers() do
 		remote:FireClient(member, notice)

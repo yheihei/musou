@@ -865,16 +865,19 @@ test(
 )
 
 test(
-	"会話の枠が退避を説明しているのは、同じ表示名の上忍の一時退避の台詞を出している間だけ",
+	"会話の枠が退避を説明しているのは、知らせと同じ ID の上忍が一時退避の台詞を話している間だけ（#424）",
 	function()
-		expect(Dankai.taihiSetsumeiOf(true, "狐白", "狐白")).toBe(true)
+		expect(Dankai.taihiSetsumeiOf(true, "Kohaku", "Kohaku")).toBe(true)
 		-- 別の上忍の一時退避の台詞
-		expect(Dankai.taihiSetsumeiOf(true, "咲耶", "狐白")).toBe(false)
+		expect(Dankai.taihiSetsumeiOf(true, "Sakuya", "Kohaku")).toBe(false)
 		-- 同じ上忍の、一時退避でない台詞
-		expect(Dankai.taihiSetsumeiOf(false, "狐白", "狐白")).toBe(false)
+		expect(Dankai.taihiSetsumeiOf(false, "Kohaku", "Kohaku")).toBe(false)
 		-- 台詞を出していない
-		expect(Dankai.taihiSetsumeiOf(false, nil, "狐白")).toBe(false)
-		expect(Dankai.taihiSetsumeiOf(true, nil, "狐白")).toBe(false)
+		expect(Dankai.taihiSetsumeiOf(false, nil, "Kohaku")).toBe(false)
+		expect(Dankai.taihiSetsumeiOf(true, nil, "Kohaku")).toBe(false)
+		-- 上忍の ID が分からない知らせは、説明していない扱い（今までどおり出す）
+		expect(Dankai.taihiSetsumeiOf(true, "Kohaku", nil)).toBe(false)
+		expect(Dankai.taihiSetsumeiOf(true, nil, nil)).toBe(false)
 	end
 )
 
