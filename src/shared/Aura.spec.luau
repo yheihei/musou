@@ -16,6 +16,9 @@ local KARADA = {
 	{ atama = 14, ashi = 3 },
 }
 
+-- 足元の輪の欄の仕組みを確かめる試しの値（#427 で強敵の種類から輪を外した。その前に強敵が書いていた値）
+local WA_TAMESHI: Config.AuraWa = { Iro = { 64, 201, 204 }, Tomei = 0.2, Hankei = 3.5, Futosa = 0.6, Uki = 0.25 }
+
 test(
 	"兵站切断の見た目は前と同じ: 種類の表の値は、前の HeitanSetsudanController の定数と HeitanSetsudan 節の値そのまま（#101）",
 	function()
@@ -145,7 +148,7 @@ local function tomeiAt(oresen: { { number } }, t: number): number
 end
 
 test(
-	"強いオーラの部品（重ねる帯・足元の輪・明かり）は種類の表の省ける欄: 兵站切断には無く、強敵にはある（#331 の PM判断 2026-12-05 13:20）",
+	"強いオーラの部品（重ねる帯・足元の輪・明かり）は種類の表の省ける欄: 兵站切断には無く、強敵は重ねる帯と明かりを持つ（#331 の PM判断 2026-12-05 13:20）。足元の輪は強敵も持たない（#427）",
 	function()
 		-- 兵站切断は欄を書かない: 重ねる帯は空、輪と明かりは無い（見た目は前のまま）
 		local def = Config.Aura.Shurui.HeitanSetsudan
@@ -164,9 +167,18 @@ test(
 		for _, karada in KARADA do
 			expect(Aura.waKeiOf(setsudan, Aura.keiOf(setsudan, karada.atama, karada.ashi))).toBe(nil)
 		end
-		-- 強敵は 3 つとも持つ
+		-- 強敵は重ねる帯と明かりを持ち、足元の輪は持たない（#427 の本人の依頼 2026-12-08「こはくが倒れると円形のエフェクトも
+		-- 倒れるんだよね。変だから無くしておいて。立ち上るオーラはいい感じなのでそのままで良い」。輪は体の根に付いて傾く）
 		local teigi = Aura.teigiOf("Kyoteki") :: Aura.Teigi
-		local wa = teigi.wa :: Config.AuraWa
+		expect(Config.Aura.Shurui.Kyoteki.Wa).toBe(nil)
+		expect(teigi.wa).toBe(nil)
+		for _, karada in KARADA do
+			expect(Aura.waKeiOf(teigi, Aura.keiOf(teigi, karada.atama, karada.ashi))).toBe(nil)
+		end
+		-- 輪を書いている種類は今は無い（足す時は、倒れる体に付けて傾かないかを先に見る）
+		for _, shurui in Config.Aura.Shurui do
+			expect((shurui :: any).Wa).toBe(nil)
+		end
 		local akari = teigi.akari :: Config.AuraAkari
 		expect(#teigi.obiKasane >= 2).toBe(true)
 		-- 強敵の帯は、透明度の折れ線の点（主役 7 点）が読まれる数に分ける（1 だと上端と下端の値だけになり、頭の上の
@@ -175,7 +187,6 @@ test(
 		expect(teigi.obiBunkatsu <= 20).toBe(true)
 		expect(teigi.obiAkarusa > 1).toBe(true)
 		expect(teigi.obiAkarusa <= 3).toBe(true)
-		expect(wa ~= nil).toBe(true)
 		expect(akari ~= nil).toBe(true)
 
 		-- 帯: 頭の上 4 以上まで立ちのぼり、兵站切断より太い
@@ -255,15 +266,13 @@ test(
 		-- 落ちる種類なら正（向きは種類の Muki）
 		expect(Aura.nagareOf(setsudan, 2)).toBe(2)
 
-		-- 足元の輪: 縁取りと同じ浅葱。体（幅 2〜3）の外に出る半径で、足の裏から少しだけ浮かせる
-		expect(wa.Iro).toEqual(teigi.fuchiIro)
-		expect(wa.Hankei >= 2.5 and wa.Hankei <= 6).toBe(true)
-		expect(wa.Futosa >= 0.3 and wa.Futosa <= 1.5).toBe(true)
-		expect(wa.Tomei >= 0 and wa.Tomei <= 0.5).toBe(true)
-		expect(wa.Uki > 0 and wa.Uki <= 0.5).toBe(true)
+		-- 足元の輪の欄の仕組みは残す（#427。強敵は書かない）。試しの輪を持たせた定義で、足の裏から少し浮いた、穴のある輪になる
+		local wa = WA_TAMESHI
+		local waAri = table.clone(teigi)
+		waAri.wa = wa
 		for _, karada in KARADA do
-			local k = Aura.keiOf(teigi, karada.atama, karada.ashi)
-			local waKei = Aura.waKeiOf(teigi, k) :: Aura.WaKei
+			local k = Aura.keiOf(waAri, karada.atama, karada.ashi)
+			local waKei = Aura.waKeiOf(waAri, k) :: Aura.WaKei
 			expect(waKei.y).toBeNear(-karada.ashi + wa.Uki, 1e-9)
 			expect(waKei.soto).toBe(wa.Hankei)
 			expect(waKei.uchi).toBeNear(wa.Hankei - wa.Futosa, 1e-9)
@@ -504,6 +513,10 @@ test(
 			def.Wa = nil
 			def.Akari = nil
 		end)).toEqual({})
+		-- 輪は書けば通る（欄の仕組みは残す。#427）
+		expect(tameshi(function(def)
+			def.Wa = table.clone(WA_TAMESHI)
+		end)).toEqual({})
 		expect(tameshi(function(def)
 			local kasane = table.clone(def.ObiKasane[1])
 			kasane.HabaUe = 0
@@ -535,7 +548,7 @@ test(
 			}
 		do
 			expect(tameshi(function(def)
-				def.Wa = table.clone(def.Wa)
+				def.Wa = table.clone(WA_TAMESHI)
 				kaeru(def.Wa)
 			end)).toEqual({
 				"種類 Kyoteki の足元の輪の色・透明度・半径・幅・高さのどれかが範囲の外",
