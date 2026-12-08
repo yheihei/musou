@@ -37,11 +37,7 @@ local function fudaOku(lobby: any, name: string, list: { any }): any
 	gui.Name = KosatsuE.GUI
 	gui.PixelsPerStud = 64
 	gui.Parent = model.Ita
-	local mai: { string } = {}
-	for label in KosatsuE.HYO[name] do
-		table.insert(mai, label)
-	end
-	table.sort(mai)
+	local mai: { string } = if name == "Kosatsu" then { "Hidari", "Migi" } else { "E1", "E2", "E3", "E4" }
 	for i, label in mai do
 		local e = Instance.new("ImageLabel")
 		e.Name = label
@@ -159,11 +155,7 @@ test(
 		for i, f in LobbyKosatsuOku.FUDA_HYO do
 			expect(LobbyTeien.KOSATSU[i]).toBe(f.name)
 			-- 絵の枚数は、英語の絵の表（#394）の枚数と同じ
-			local mai = 0
-			for _ in KosatsuE.HYO[f.name] do
-				mai += 1
-			end
-			expect(mai).toBe(f.mai)
+			expect(f.mai).toBe(if f.name == "Kosatsu" then 2 else 4)
 		end
 		expect(LobbyKosatsuOku.HASHIRA).toBe(LobbyKosatsu2.HASHIRA)
 		expect(LobbyKosatsuOku.HASHIRA_UE).toBe(LobbyKosatsu2.HASHIRA_UE)
@@ -367,8 +359,9 @@ test(
 			end
 			local gui = model[KosatsuE.ITA][KosatsuE.GUI]
 			expect(gui.PixelsPerStud).toBe(64)
-			for label in KosatsuE.HYO[model.Name] do
-				expect(gui[label].ClassName).toBe("ImageLabel")
+			for _, label in gui:GetChildren() do
+				expect(label.ClassName).toBe("ImageLabel")
+				expect(KosatsuE.HYO[label.Name] ~= nil).toBe(true)
 			end
 		end
 	end

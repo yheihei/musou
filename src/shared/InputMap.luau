@@ -19,7 +19,8 @@
 --   ガードカウンターの出し方（GuardCounter.luau と Config の GuardCounter 節）、ガードできない攻撃（Damage.luau の guardable）、
 --   敵の将の大技の合図の見た目（体が光り、足もとに赤い範囲。JoninKotaiService の予備動作）。
 --   assets/kosatsu/kosatsu2.py の頭の表を直して作り直し（絵も変わるなら gen_waza の指示文から codex で描き直す）、4 枚の絵を
---   upload_image で上げて、Kosatsu2.Ita.E の E1〜E4 の Image を替える（立て直すときは tools/place/lobby_kosatsu2.luau）
+--   upload_image で上げて、E1〜E4 の Image を替える（#422 で 2 枚に分けた。E1・E2 は Kosatsu2.Ita.E、E3・E4 は Kosatsu3.Ita.E。
+--   置き場所と分け方は tools/place/lobby_kosatsu_oku.luau）
 -- - 高札は 2 枚とも英語版がある（#394。日本語の設定でない人に出す）。どちらの道具も頭の表に ja と en があるので、両方を直し、
 --   `--gengo en` でも作り直して（出力の名前の尾が _en）、英語版の絵も上げ直す。英語版の絵の ID はプレースでなく
 --   src/shared/KosatsuE.luau の表に入れる（KosatsuController が、日本語でない人の画面でだけ絵を替える）
