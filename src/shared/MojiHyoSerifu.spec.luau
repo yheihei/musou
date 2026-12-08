@@ -1,9 +1,12 @@
 --!strict
--- 台詞の表（MojiHyoSerifu。#393）が、台詞の定義（Serifu.luau・EventScenes.luau）と対訳表（docs/i18n/serifu-iga1.md）と
--- 食い違っていないかを見張る。日本語の画面は今までどおり台本の文で出て、英語の画面は表の英語で出る。
--- 英訳の無い台詞（伊賀2・伊賀3 など）は、英語の画面でも台本の日本語のまま出る。
+-- 台詞の表（MojiHyoSerifu。伊賀1 は #393、伊賀2 は #419）が、台詞の定義（Serifu.luau・EventScenes.luau）と対訳表
+-- （docs/i18n/serifu-iga1.md・serifu-iga2.md）と食い違っていないかを見張る。日本語の画面は今までどおり台本の文で出て、
+-- 英語の画面は表の英語で出る。英訳の無い台詞（伊賀3・伊賀4 など）は、英語の画面でも台本の日本語のまま出る。
+-- ステージの台詞を足す時は、対訳表を TAIYAKU に 1 行足し、そのステージの行数の test を 1 つ足す（台詞 ID は stageIds が
+-- データの表から集める）
 -- 今の言語（Moji.setGengo）は替えない（ほかの spec へ漏れる）。言語は引数で渡して確かめる
 local Characters = require("./Characters")
+local Dankai = require("./Dankai")
 local EventScenes = require("./EventScenes")
 local Haichi = require("./Haichi")
 local Jonin = require("./Jonin")
@@ -47,9 +50,9 @@ local function warnWoAtsumeru(fn: () -> ()): { string }
 	return deta
 end
 
--- 伊賀第1ステージで出る台詞 ID を、データの表から集める（#393 の対象の 48 行）。返すのは 種類 → 台詞 ID の並び
-local function iga1Ids(): { [string]: { string } }
-	local stageId = "Iga1"
+-- ステージ stageId で出る台詞 ID を、データの表から集める。返すのは 種類 → 台詞 ID の並び。
+-- 段の目標の文（Dankai.luau の段の mokuhyo）は台詞の枠に出さない画面の文字なので、入れない（伊賀2 は #418）
+local function stageIds(stageId: string): { [string]: { string } }
 	local stage = Stages.get(stageId) :: Stages.Stage
 	local result: { [string]: { string } } = {}
 	local function tasu(shurui: string, id: string)
@@ -58,11 +61,12 @@ local function iga1Ids(): { [string]: { string } }
 			table.insert(result[shurui], id)
 		end
 	end
-	-- 開始・勝利・敗北の会話（台本の ID のある台詞の手順）
+	-- 開始・勝利・敗北の会話（台本の ID のある台詞の手順。シーンの無いステージは何も足さない）
+	local eventScenes = stage.eventScenes or {}
 	local scenes: { [string]: string? } = {
-		Kaishi = stage.eventScenes.start,
-		Shori = stage.eventScenes.kachiKaiwa,
-		Haiboku = stage.eventScenes.defeat,
+		Kaishi = eventScenes.start,
+		Shori = eventScenes.kachiKaiwa,
+		Haiboku = eventScenes.defeat,
 	}
 	for shurui, sceneId in scenes do
 		local scene = EventScenes.get(sceneId) :: EventScenes.EventScene
@@ -79,7 +83,13 @@ local function iga1Ids(): { [string]: { string } }
 	for _, entry in Mokuhyo.entriesOf(stageId) do
 		tasu("Mokuhyo", entry.id)
 	end
-	-- 上忍の一時退避と最終離脱（戦場の上忍の組の候補）と、敵軍の首領の決着の締め
+	-- 無限の追手の出撃の一言（段の表の oiteMugen）
+	local dankai = Dankai.get(stageId)
+	local oite = if dankai then dankai.oiteMugen else nil
+	if oite and oite.serifu then
+		tasu("Oite", oite.serifu.id)
+	end
+	-- 上忍の一時退避と最終離脱（戦場の上忍の組の候補）
 	local haichi = Haichi.get(stageId) :: Haichi.Haichi
 	for _, entry in Jonin.entriesOf(haichi, stage) do
 		local kumiName = if entry.shuryo then nil else TaihiSerifu.kumiNameOf(entry.id, nil, stageId)
@@ -93,11 +103,40 @@ local function iga1Ids(): { [string]: { string } }
 			end
 		end
 	end
-	for _, shime in Ketchaku.shime[stage.shuryo.tekigun] or {} do
+	-- 決着の締め（敵軍の首領の締めと、ステージの締め・その後に続ける行）
+	local boss = stage.shuryo.tekigun
+	for _, shime in (if boss then Ketchaku.shime[boss] else nil) or {} do
 		tasu("Shime", shime.id)
+	end
+	for _, shime in Ketchaku.stageShime[stageId] or {} do
+		tasu("Shime", shime.id)
+		for _, gyo in shime.tsuzuki or {} do
+			tasu("Shime", gyo.id)
+		end
 	end
 	tasu("Uchitori", "Uchitori")
 	return result
+end
+
+-- 種類ごとの並びを、台詞 ID の集合と種類ごとの数にする。同じ ID が 2 つの種類にあれば止める
+local function kazoeru(ids: { [string]: { string } }): ({ [string]: boolean }, { [string]: number }, number)
+	local aru: { [string]: boolean } = {}
+	local kazu: { [string]: number } = {}
+	local zenbu = 0
+	for shurui, list in ids do
+		kazu[shurui] = #list
+		for _, id in list do
+			if aru[id] then
+				error(`{id} が 2 つの種類にある`, 0)
+			end
+			aru[id] = true
+			zenbu += 1
+			if MojiHyo.en[Serifu.keyOf(id)] == nil then
+				error(`{shurui} の {id} が台詞の表に無い`, 0)
+			end
+		end
+	end
+	return aru, kazu, zenbu
 end
 
 test(
@@ -122,23 +161,7 @@ test(
 )
 
 test("伊賀第1ステージで出る台詞の 48 行が、過不足なく表にある", function()
-	local ids = iga1Ids()
-	local kazu: { [string]: number } = {}
-	local aru: { [string]: boolean } = {}
-	local zenbu = 0
-	for shurui, list in ids do
-		kazu[shurui] = #list
-		for _, id in list do
-			if aru[id] then
-				error(`{id} が 2 つの種類にある`, 0)
-			end
-			aru[id] = true
-			zenbu += 1
-			if MojiHyo.en[Serifu.keyOf(id)] == nil then
-				error(`{shurui} の {id} が台詞の表に無い`, 0)
-			end
-		end
-	end
+	local _, kazu, zenbu = kazoeru(stageIds("Iga1"))
 	-- 開始 6・戦闘中 11・目標 2・一時退避と最終離脱 18・勝利 5・敗北 3・決着の締め 2・討ち取り 1（docs/i18n/serifu-iga1.md）
 	expect(kazu).toEqual({
 		Kaishi = 6,
@@ -151,10 +174,63 @@ test("伊賀第1ステージで出る台詞の 48 行が、過不足なく表に
 		Uchitori = 1,
 	})
 	expect(zenbu).toBe(48)
-	expect(#MojiHyoSerifu).toBe(48)
+end)
+
+test(
+	"伊賀第2ステージで出る台詞の 41 行が表にあり、うち 35 行が伊賀2 で足した行（#419）",
+	function()
+		local iga1 = kazoeru(stageIds("Iga1"))
+		local iga2, kazu, zenbu = kazoeru(stageIds("Iga2Shin"))
+		-- 戦闘中 22（開始の 3 行を含む）・無限の追手 1・一時退避と最終離脱 13（岩爺 2・咲耶 2・狐白 4・名の無い風魔の上忍 5）・
+		-- 脱出の締め 4・討ち取り 1（docs/i18n/serifu-iga2.md）。会話のシーンは無い（負けの台詞も無い）
+		expect(kazu).toEqual({
+			Sento = 22,
+			Oite = 1,
+			Taihi = 13,
+			Shime = 4,
+			Uchitori = 1,
+		})
+		expect(zenbu).toBe(41)
+		local tashita = 0
+		for id in iga2 do
+			if not iga1[id] then
+				tashita += 1
+			end
+		end
+		expect(tashita).toBe(35)
+		-- 伊賀2 の名前で始まる台詞 ID は、上の集め方から漏れた行（後から足した出し方）も含めて、全部表にある
+		local atama = 0
+		for id in Serifu.definitions do
+			if string.sub(id, 1, 8) == "Iga2Shin" then
+				atama += 1
+				if MojiHyo.en[Serifu.keyOf(id)] == nil then
+					error(`{id} が台詞の表に無い`, 0)
+				end
+				if not iga2[id] then
+					error(`{id} は伊賀第2ステージの台詞の集め方（stageIds）に入っていない`, 0)
+				end
+			end
+		end
+		expect(atama).toBe(27)
+	end
+)
+
+test("台詞の表の行は、どれも伊賀1 か伊賀2 で出る台詞で、余りが無い", function()
+	local iga1, _, kazu1 = kazoeru(stageIds("Iga1"))
+	local iga2 = kazoeru(stageIds("Iga2Shin"))
+	local futatsu = 0
+	for id in iga2 do
+		if iga1[id] then
+			futatsu += 1
+		end
+	end
+	-- 名の無い風魔の上忍の 5 行と討ち取りは、両方のステージで出る
+	expect(futatsu).toBe(6)
+	expect(#MojiHyoSerifu).toBe(kazu1 + 35)
 	for _, gyo in MojiHyoSerifu do
-		if not aru[idOf(gyo[1])] then
-			error(`{gyo[1]} は伊賀第1ステージで出る台詞でない`, 0)
+		local id = idOf(gyo[1])
+		if not iga1[id] and not iga2[id] then
+			error(`{gyo[1]} は伊賀1 でも伊賀2 でも出る台詞でない`, 0)
 		end
 	end
 end)
@@ -180,7 +256,7 @@ test(
 )
 
 test(
-	"表に行の無い台詞（伊賀2・伊賀3 など）は、英語の画面でも台本の日本語のまま出て、落ちない",
+	"表に行の無い台詞（伊賀3・伊賀4・試験用の行など）は、英語の画面でも台本の日本語のまま出て、落ちない",
 	function()
 		local nai = 0
 		local deta = warnWoAtsumeru(function()
@@ -194,10 +270,10 @@ test(
 					expect(bun).toBe(eigo)
 				end
 			end
-			-- 伊賀2 の行は表に無い
-			local iga2 = Serifu.textOf("Iga2ShinAtoza1") :: string
-			expect(MojiHyo.en[Serifu.keyOf("Iga2ShinAtoza1")]).toBe(nil)
-			expect(Serifu.hyojiOf("Iga2ShinAtoza1", iga2, "en")).toBe(iga2)
+			-- 試験用の行は表に無い
+			local shiken = Serifu.textOf("ShikenTsujo") :: string
+			expect(MojiHyo.en[Serifu.keyOf("ShikenTsujo")]).toBe(nil)
+			expect(Serifu.hyojiOf("ShikenTsujo", shiken, "en")).toBe(shiken)
 			-- 表に無い台詞 ID（定義にも無い）も、渡した文のまま
 			expect(Serifu.hyojiOf("Inai", "無い台詞", "en")).toBe("無い台詞")
 		end)
@@ -265,6 +341,72 @@ test(
 )
 
 test(
+	"伊賀第2ステージの話者の名前は、英語で名前の表の英語になる（戦場の将・付いてくる人物・首領）",
+	function()
+		local stageId = "Iga2Shin"
+		local stage = Stages.get(stageId) :: Stages.Stage
+		local haichi = Haichi.get(stageId) :: Haichi.Haichi
+		-- 戦場の将（上忍と首領）。話者の欄の名前の符号は SerifuService と同じ組み方
+		local senjo: { [string]: string } = {}
+		for _, entry in Jonin.entriesOf(haichi, stage) do
+			local jonin = Jonin.new(entry, { x = 0, z = 0 })
+			senjo[entry.id] = Characters.washaFugoOf(jonin.id, jonin.gun, jonin.shuryo)
+			expect(Moji.toku(senjo[entry.id], "ja")).toBe(Serifu.speakerNameOf(entry.id, jonin.displayName))
+		end
+		-- 台詞の表に書いた話者（戦況の台詞・無限の追手・脱出の締め）と、倒れた時に本人が言う戦場の将の全員
+		local washa: { [string]: boolean } = {}
+		for _, entry in SenkyoSerifu.entriesOf(stageId) do
+			washa[entry.speaker] = true
+		end
+		local dankai = Dankai.get(stageId) :: Dankai.Teigi
+		washa[((dankai.oiteMugen :: Dankai.OiteMugen).serifu :: { speaker: string }).speaker] = true
+		for _, shime in Ketchaku.stageShime[stageId] do
+			washa[shime.speaker] = true
+			for _, gyo in shime.tsuzuki or {} do
+				washa[gyo.speaker] = true
+			end
+		end
+		for id in senjo do
+			washa[id] = true
+		end
+		local kazu = 0
+		local deta = warnWoAtsumeru(function()
+			for id in washa do
+				kazu += 1
+				-- 付いてくる人物（令・結・紫苑・餡音・アトザ）は戦場の将の表に無く、キャラクターの名前で出る。
+				-- 将として載っていても（JoninService.noseru）、上忍の話者の欄は名前だけなので同じ文になる
+				local fugo = Serifu.speakerFugoOf(id, senjo[id])
+				local eigo = Moji.toku(fugo, "en")
+				if string.match(eigo, "^[\32-\126]+$") == nil then
+					error(`{id} の話者の名前「{eigo}」が英語でない`, 0)
+				end
+				expect(Moji.toku(Characters.washaFugoOf(id, "Mikatagun", false), "en")).toBe(
+					Moji.toku(Characters.nameFugoOf(id), "en")
+				)
+			end
+		end)
+		-- 名前の表に行の無い話者はいない（表に無ければ日本語の名前へ落ちて知らせが出る）
+		expect(#deta).toBe(0)
+		expect(kazu > 0).toBe(true)
+		local function eigoOf(id: string): string
+			return Moji.toku(Serifu.speakerFugoOf(id, senjo[id]), "en")
+		end
+		expect(eigoOf("Hayate")).toBe("Hayate")
+		expect(Moji.toku(senjo.Hayate, "ja")).toBe("味方首領 ハヤテ")
+		expect(eigoOf("KariKohaku")).toBe("Kohaku")
+		expect(eigoOf("KariSakuya")).toBe("Sakuya")
+		expect(eigoOf("KariGanzi")).toBe("Ganzi")
+		expect(eigoOf("KariGanziGen3")).toBe("Ganzi")
+		expect(eigoOf("KariRei")).toBe("Rei")
+		expect(eigoOf("KariYui")).toBe("Yui")
+		expect(eigoOf("KariShion")).toBe("Shion")
+		expect(eigoOf("KariAnne")).toBe("Anne")
+		expect(eigoOf("Atoza")).toBe("Atoza")
+		expect(eigoOf("KariOite1")).toBe("Pursuer A")
+	end
+)
+
+test(
 	"首領の話者の欄は、日本語で今までどおり表記と名前、英語で名前だけ（#393 の PM判断 2026-12-08）",
 	function()
 		local hayate = Serifu.speakerFugoOf("Hayate", Characters.washaFugoOf("Hayate", "Mikatagun", true))
@@ -320,9 +462,9 @@ test(
 		expect(Moji.toku(fugo, "en")).toBe("Defeat Aum!")
 		expect(Serifu.fugoOf("Inai")).toBe(nil)
 		local deta = warnWoAtsumeru(function()
-			local iga2 = Serifu.fugoOf("Iga2ShinAtoza1") :: string
-			expect(Moji.toku(iga2, "ja")).toBe(Serifu.textOf("Iga2ShinAtoza1"))
-			expect(Moji.toku(iga2, "en")).toBe(Serifu.textOf("Iga2ShinAtoza1"))
+			local shiken = Serifu.fugoOf("ShikenTsujo") :: string
+			expect(Moji.toku(shiken, "ja")).toBe(Serifu.textOf("ShikenTsujo"))
+			expect(Moji.toku(shiken, "en")).toBe(Serifu.textOf("ShikenTsujo"))
 		end)
 		expect(#deta).toBe(1)
 	end
@@ -357,15 +499,26 @@ test(
 			if string.match(gyo[3], "^%s") or string.match(gyo[3], "%s$") or string.find(gyo[3], "  ", 1, true) then
 				error(`{gyo[1]} の英語「{gyo[3]}」の空白が余っている`, 0)
 			end
+			-- 差込の括弧（Moji が埋めようとする）と、対訳表の列の区切りは書かない
+			if string.find(gyo[3], "[{}|]") then
+				error(`{gyo[1]} の英語「{gyo[3]}」に括弧か縦線がある`, 0)
+			end
 		end
 	end
 )
 
--- 対訳表（docs/i18n/serifu-iga1.md）の行（| `キー` | 話者 | 日本語 | 英訳 | 備考 |）をキーで引く
-local function taiyakuRows(): ({ [string]: { string } }, number)
-	local doc = testkit.readFile("docs/i18n/serifu-iga1.md")
+-- 対訳表（ステージごと）。ステージの台詞を足す時は、ここに 1 行足す
+local TAIYAKU: { { path: string, stageId: string, kazu: number } } = {
+	{ path = "docs/i18n/serifu-iga1.md", stageId = "Iga1", kazu = 48 },
+	-- 伊賀2 の対訳表は伊賀2 で足した行だけ（伊賀1 と同じ行は伊賀1 の対訳表にある）
+	{ path = "docs/i18n/serifu-iga2.md", stageId = "Iga2Shin", kazu = 35 },
+}
+
+-- 対訳表 path の行（| `キー` | 話者 | 日本語 | 英訳 | 備考 |）をキーで引く
+local function taiyakuRows(path: string): ({ [string]: { string } }, number)
+	local doc = testkit.readFile(path)
 	if doc == nil then
-		error("docs/i18n/serifu-iga1.md が無い", 0)
+		error(`{path} が無い`, 0)
 	end
 	local rows: { [string]: { string } } = {}
 	local kazu = 0
@@ -377,7 +530,7 @@ local function taiyakuRows(): ({ [string]: { string } }, number)
 		local key = if #cells >= 5 then string.match(cells[1], "^`(Serifu%.[%w%.]+)`$") else nil
 		if key then
 			if rows[key] then
-				error(`対訳表に {key} の行が 2 つある`, 0)
+				error(`{path} に {key} の行が 2 つある`, 0)
 			end
 			rows[key] = cells
 			kazu += 1
@@ -387,10 +540,27 @@ local function taiyakuRows(): ({ [string]: { string } }, number)
 end
 
 test(
-	"対訳表（docs/i18n/serifu-iga1.md）の日本語と英訳が、台詞の表と同じ（表を直したら対訳表の同じ行も直す）",
+	"対訳表（docs/i18n/serifu-iga1.md・serifu-iga2.md）の日本語と英訳が、台詞の表と同じ（表を直したら対訳表の同じ行も直す）",
 	function()
-		local rows, kazu = taiyakuRows()
-		expect(kazu).toBe(#MojiHyoSerifu)
+		-- 表の行は、どれか 1 つの対訳表にだけある
+		local rows: { [string]: { string } } = {}
+		local zenbu = 0
+		for _, taiyaku in TAIYAKU do
+			local ids = kazoeru(stageIds(taiyaku.stageId))
+			local stageRows, kazu = taiyakuRows(taiyaku.path)
+			expect(kazu).toBe(taiyaku.kazu)
+			zenbu += kazu
+			for key, row in stageRows do
+				if rows[key] then
+					error(`{key} の行が 2 つの対訳表にある（{taiyaku.path}）`, 0)
+				end
+				if not ids[idOf(key)] then
+					error(`{taiyaku.path} の {key} は {taiyaku.stageId} で出る台詞でない`, 0)
+				end
+				rows[key] = row
+			end
+		end
+		expect(zenbu).toBe(#MojiHyoSerifu)
 		for _, gyo in MojiHyoSerifu do
 			local row = rows[gyo[1]]
 			if row == nil then
