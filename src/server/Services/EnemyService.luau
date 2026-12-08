@@ -44,7 +44,9 @@
 --   単騎の上忍も狙わず、部隊の位置（飛び道具の帯の出どころ）の周りの自分の位置へ戻って止まり、様子の向き（狙う向き）へ向き直る。
 --   様子に並び（narabi。#425。HeiKumiNarabi.luau）がある間は、円の中の自分の位置の代わりに、空いている番号のいちばん小さい席を
 --   もらい（sekiWoKubaru。判断のたびに生きている体から数え直す。倒れた体・並びの無くなった隊の体は席を返す）、帯の元の後ろの
---   横の列の席へ歩いて止まる（席の Yurumi の内。歩く体は目標の手前で止まるので、席の少し先を目指す）。席をもらった体は、
+--   横の列の席へ歩いて止まる（席の Yurumi の内。歩く体は目標の手前で止まるので、席の少し先を目指す）。席は、将の体の周りの
+--   穴と遮る物の箱に掛からないものを配り（列は穴の所で割れる）、もらった後で掛かった席は AnaMachi 秒で返して取り直す。
+--   席をもらった体は、
 --   近くの体と重なっても席を譲らない（肩を並べる。席の間は体の半径の 2 倍より狭く、着く幅も狭いので、よけると戻るのを
 --   くり返すため。体どうしはぶつからない。席の無い体の側は今までどおりよける）。将の体の周りの穴は今までどおり避ける。
 --   自分の位置のずれ（offset。#356 の席も）は書き換えないので、並びが無くなれば（雨）元の位置へ戻る。並びを返さない部隊の
@@ -373,6 +375,8 @@ type Enemy = {
 	mochibaTsuita: boolean?,
 	-- 持ち場の並び（#425。様子の narabi）の中の、自分の席の番号（並んでいなければ nil。sekiWoKubaru）
 	mochibaSeki: number?,
+	-- もらった席が、将の体の周りの穴か遮る物に掛かり始めた時刻（os.clock。掛かっていなければ nil。#425）
+	mochibaKakari: number?,
 	-- 部隊のいる地点が自軍の兵站切断の区域か（#101。syncHeitanSetsudan）。切断の間はタグ HeitanSetsudan.TAG も付ける。切断でなければ nil
 	heitanSetsudan: boolean?,
 	-- setKotaiSpeed で決めた歩く速さ（増援の速さ）。nil なら種類の速さ（Genin 節の WalkSpeed）
@@ -475,13 +479,16 @@ export type MochibaInfo = {
 -- tsuita は印が付いて自分の位置に着いている（戻る位置から HomeRadius の内で歩いていない）個体。
 -- 並び（#425）のある隊は、席をもらった個体 seki・列ごとの数 retsu（前の列から）・席に着いて止まっている個体の、席からの距離の
 -- 最大 hazure と、帯の元から見た場所の幅（並びの向きへの距離の最小 maeMin と最大 maeMax。負は後ろ。横の最小 yokoMin と最大
--- yokoMax。どれも 0.1 刻み）。並びが無ければ seki は 0 で、ほかは無い
+-- yokoMax。どれも 0.1 刻み）。mada は、席をもらってまだ席に着いていない個体の内訳: 反応の最中（のけぞり・ダウン）hanno・
+-- 席が将の体の周りの穴か遮る物に掛かっている kakari・歩いていないのに着いていない tsumari（速さ 0.5 未満。詰まり）・
+-- 席へ歩いている aruki。並びが無ければ seki は 0 で、ほかは無い
 export type MochibaYosu = {
 	kotai: number,
 	shirushi: number,
 	tsuita: number,
 	seki: number,
 	retsu: { number }?,
+	mada: { hanno: number, kakari: number, tsumari: number, aruki: number }?,
 	hazure: number?,
 	maeMin: number?,
 	maeMax: number?,
@@ -1799,8 +1806,12 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?, mochiba: Moc
 				if saki.x ~= mx or saki.z ~= mz then
 					local yoketa = michiPoint(Vector3.new(saki.x, position.Y, saki.z))
 					mx, mz = yoketa.X, yoketa.Z
-				elseif narabi and mx == goal.X and mz == goal.Z then
-					-- 席へまっすぐ歩く体は、歩く先の手前（ARRIVAL_GAP）で止まるぶん、席の先を目指す（席の上で止まる）
+				end
+				if narabi then
+					-- 席へ歩く体は、歩く先の手前（ARRIVAL_GAP）で止まるぶん、歩く先の少し先を目指す（席の上で止まる）。
+					-- 将の体の周りの穴を回る点も同じ: 手前で止まると、次の判断の回る点が ARRIVAL_GAP の内に来て、席に
+					-- 着かないまま止まり続けた（2026-12-08 の Studio。30 体のうち 11 体。着く幅 Yurumi が狭いので、
+					-- 今までの HomeRadius 4 のようには吸われない）
 					mx, mz = HeiKumiNarabi.sakiOf(position.X, position.Z, mx, mz, ARRIVAL_GAP)
 				end
 				aruku(enemy, Vector3.new(mx, position.Y, mz))
@@ -2273,39 +2284,64 @@ end
 -- 将へ走る増援の部隊の個体は、両軍ともプレイヤーも個体戦の相手も狙わない（#181）
 -- 持ち場の並び（#425。様子の narabi。HeiKumiNarabi.luau）の席を配る。判断のたびに、生きている個体から数え直す:
 -- 並びのある隊の生きている個体は、もらっている席をそのまま持ち（同じ席を 2 体が持っていたら後の 1 体は取り直す）、席の無い
--- 個体は空いている番号のいちばん小さい席をもらう。倒れた個体・並びの無い（無くなった）隊の個体・動きを止めている間は、席を返す。
+-- 個体は、空いていて、将の体の周りの穴（Kasanari.shoAna。updateEnemy が避ける円）と並びの箱（遮る物）に掛からない席のうち、
+-- 番号のいちばん小さい席をもらう（HeiKumiNarabi.sekiErabu。列は穴の所で割れて、その左右に並ぶ）。もらった席が後から掛かった
+-- 個体（将が列の中へ来た・並びの向きが替わった）は、掛かったまま AnaMachi 秒が過ぎたら席を返して取り直す。
+-- 倒れた個体・並びの無い（無くなった）隊の個体・動きを止めている間は、席を返す。
 -- mochibaOf は部隊 ID から持ち場の様子を引く関数（判断の中で部隊ごとに 1 回だけ引く表）。登録が無ければ何もしない
-local function sekiWoKubaru(mochibaOf: (butaiId: string?) -> MochibaInfo?)
+local function sekiWoKubaru(mochibaOf: (butaiId: string?) -> MochibaInfo?, now: number)
 	if not mochibaProvider then
 		return
 	end
 	local umatta: { [string]: { [number]: boolean } } = {}
+	local motoOf: { [string]: HeiKumiNarabi.Point | false } = {}
 	local machi: { Enemy } = {}
 	for _, enemy in enemies do
 		local butaiId = enemy.butai
 		local mochiba = if butaiId and aiEnabled and enemy.humanoid.Health > 0 then mochibaOf(butaiId) else nil
-		if not butaiId or not mochiba or not mochiba.narabi then
+		local narabi = if mochiba then mochiba.narabi else nil
+		if not butaiId or not narabi then
 			enemy.mochibaSeki = nil
+			enemy.mochibaKakari = nil
 			continue
 		end
 		local hyo = umatta[butaiId]
 		if not hyo then
 			hyo = {}
 			umatta[butaiId] = hyo
+			local home = if homeProvider then homeProvider(butaiId) else nil
+			motoOf[butaiId] = if home then { x = home.X, z = home.Z } else false
 		end
 		local seki = enemy.mochibaSeki
+		local moto = motoOf[butaiId]
+		if seki and moto and HeiKumiNarabi.sekiKakaruKa(narabi, moto, seki, Kasanari.shoAna(enemy.radius)) then
+			-- 席が穴か箱に掛かっている: 掛かり始めた時刻を覚え、AnaMachi 秒そのままなら席を返す
+			local kara = enemy.mochibaKakari or now
+			enemy.mochibaKakari = kara
+			if now - kara >= narabi.params.AnaMachi then
+				seki = nil
+			end
+		else
+			enemy.mochibaKakari = nil
+		end
 		if seki and not hyo[seki] then
 			hyo[seki] = true
 		else
 			enemy.mochibaSeki = nil
+			enemy.mochibaKakari = nil
 			table.insert(machi, enemy)
 		end
 	end
 	for _, enemy in machi do
-		local hyo = umatta[enemy.butai :: string]
-		local seki = HeiKumiNarabi.akiOf(hyo)
-		hyo[seki] = true
-		enemy.mochibaSeki = seki
+		local butaiId = enemy.butai :: string
+		local mochiba = mochibaOf(butaiId)
+		local narabi = if mochiba then mochiba.narabi else nil
+		local hyo = umatta[butaiId]
+		if narabi and hyo then
+			local seki = HeiKumiNarabi.sekiErabu(narabi, motoOf[butaiId] or nil, hyo, Kasanari.shoAna(enemy.radius))
+			hyo[seki] = true
+			enemy.mochibaSeki = seki
+		end
 	end
 end
 
@@ -2547,7 +2583,7 @@ local function thinkOnce(now: number)
 			enemy.seme = nil
 		end
 	end
-	sekiWoKubaru(mochibaOf)
+	sekiWoKubaru(mochibaOf, now)
 	for _, enemy in enemies do
 		michiFukki(enemy, now)
 		local aim = aims[enemy]
@@ -2635,6 +2671,7 @@ local function recycle(enemy: Enemy)
 		enemy.model:SetAttribute(HeiKumi.KOTAI_ATTRIBUTE, nil)
 	end
 	enemy.mochibaSeki = nil
+	enemy.mochibaKakari = nil
 	CollectionService:RemoveTag(enemy.model, HeitanSetsudan.TAG)
 	putBack(enemy.model)
 end
@@ -3176,6 +3213,27 @@ function EnemyService.mochibaYosuOf(butaiId: string): MochibaYosu
 				end
 				retsu[retsuBan] += 1
 				local zure = sekiZureOf(enemy, mochiba)
+				if not enemy.mochibaTsuita then
+					local mada = yosu.mada or { hanno = 0, kakari = 0, tsumari = 0, aruki = 0 }
+					yosu.mada = mada
+					if Hanno.kindOf(enemy.body) ~= nil then
+						mada.hanno += 1
+					elseif
+						home
+						and HeiKumiNarabi.sekiKakaruKa(
+							narabi,
+							{ x = home.X, z = home.Z },
+							seki,
+							Kasanari.shoAna(enemy.radius)
+						)
+					then
+						mada.kakari += 1
+					elseif horizontalSpeedOf(enemy.root) < 0.5 then
+						mada.tsumari += 1
+					else
+						mada.aruki += 1
+					end
+				end
 				if home and zure and enemy.mochibaTsuita then
 					local position = enemy.root.Position
 					local dx, dz = position.X - home.X, position.Z - home.Z

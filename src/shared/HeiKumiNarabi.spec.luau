@@ -19,6 +19,9 @@ local PARAMS: HeiKumiNarabi.Params = {
 	Ushiro = 5,
 	Yurumi = 0.6,
 	MukiKae = 30,
+	AnaYoyu = 0.7,
+	HakoYoyu = 1,
+	AnaMachi = 2,
 }
 
 local function narabiOf(mukiX: number, mukiZ: number, params: HeiKumiNarabi.Params?): HeiKumiNarabi.Narabi
@@ -281,7 +284,8 @@ test(
 		local params = HeiKumiNarabi.paramsOf("Teppo")
 		assert(params, "鉄砲の組の並べ方が無い")
 		expect(params.Retsu).toBe(2)
-		expect(params.Yoko >= 1).toBe(true)
+		-- 30 体の隊で、穴に掛かる席を飛ばしても 2 列に収まる（1 列 15 席より多い）
+		expect(params.Yoko > 15).toBe(true)
 		expect(params.Ushiro >= 0).toBe(true)
 		expect(params.RetsuAida > 0).toBe(true)
 		expect(params.Chidori >= 0 and params.Chidori < 1).toBe(true)
@@ -300,7 +304,284 @@ test(
 		end
 		-- 体の見た目の幅（肩幅の例 2）より、席の間が広い。着く幅のぶん両方が寄っても重ならない
 		expect(saishoAida(narabi, seki + params.Yoko) - params.Yurumi * 2 >= 1.5).toBe(true)
-		-- 前の列は、隊の位置に立つ将の体の周りの穴（将の体の半径 2 + 下忍の体の半径 2 + ShoAna）にかからない
-		expect(params.Ushiro >= 2 + 2 + Config.Kasanari.ShoAna).toBe(true)
+		-- 前の列は、隊の位置（帯の元）に立つ将の体の周りの穴（将の体の半径 2 + 下忍の体の半径 2 + ShoAna）に余裕を足した
+		-- 円にかからない（将が帯の元にいれば、列は割れない）
+		local ana = { { x = 0, z = 0, radius = 2 + 2 + Config.Kasanari.ShoAna } }
+		expect(params.Ushiro >= 2 + 2 + Config.Kasanari.ShoAna + params.AnaYoyu).toBe(true)
+		for index = 1, 30 do
+			expect(HeiKumiNarabi.sekiKakaruKa(narabi, { x = 0, z = 0 }, index, ana)).toBe(false)
+		end
+		-- 穴の余裕は着く幅より広い（席に着いた体が穴に入らない）。掛かった席を返すまでの秒がある
+		expect(params.AnaYoyu > params.Yurumi).toBe(true)
+		expect(params.HakoYoyu >= 0).toBe(true)
+		expect(params.AnaMachi > 0).toBe(true)
+		-- 将が前の列の真ん中に立っても、30 体は 2 列のまま（飛ばした分は外側の席）
+		local naka = HeiKumiNarabi.zureOf(narabi, 1)
+		assert(naka, "席 1 が無い")
+		local umatta: { [number]: boolean } = {}
+		for _ = 1, 30 do
+			local erabi = HeiKumiNarabi.sekiErabu(
+				narabi,
+				{ x = 0, z = 0 },
+				umatta,
+				{ { x = naka.x, z = naka.z, radius = 5 } }
+			)
+			umatta[erabi] = true
+			local retsu = HeiKumiNarabi.retsuOf(erabi, params)
+			expect(retsu == 1 or retsu == 2).toBe(true)
+		end
+	end
+)
+
+-- ここから、穴と箱に掛かる席を飛ばす配り方（#425 の 2026-12-08 の Studio の直し）
+
+-- 席を kazu 体ぶん、番号の小さい順に配る（EnemyService.sekiWoKubaru と同じ配り方）
+local function kubaru(
+	narabi: HeiKumiNarabi.Narabi,
+	moto: HeiKumiNarabi.Point?,
+	ana: { HeiKumiNarabi.Ana },
+	kazu: number
+): { number }
+	local umatta: { [number]: boolean } = {}
+	local seki: { number } = {}
+	for _ = 1, kazu do
+		local erabi = HeiKumiNarabi.sekiErabu(narabi, moto, umatta, ana)
+		umatta[erabi] = true
+		table.insert(seki, erabi)
+	end
+	return seki
+end
+
+test(
+	"穴も箱も無い時の配り方は、番号の小さい順のまま（今までの並びと同じ）。帯の元が分からない時も同じ",
+	function()
+		local narabi = narabiOf(0, -1)
+		local moto = { x = 100, z = -50 }
+		local narabe: { number } = {}
+		for index = 1, 30 do
+			narabe[index] = index
+		end
+		expect(kubaru(narabi, moto, {}, 30)).toEqual(narabe)
+		expect(kubaru(narabi, nil, { { x = 100, z = -45, radius = 5 } }, 30)).toEqual(narabe)
+		local hakoNashi = narabiOf(0, -1)
+		hakoNashi.hako = {}
+		expect(kubaru(hakoNashi, moto, {}, 30)).toEqual(narabe)
+		-- 遠い穴と箱は掛からない
+		local toi = narabiOf(0, -1)
+		toi.hako = { { x = 100, z = 40, ux = 1, uz = 0, hx = 8, hz = 1.5 } }
+		expect(kubaru(toi, moto, { { x = 160, z = -50, radius = 5 } }, 30)).toEqual(narabe)
+		-- 空いている席から（埋まった席は飛ばす）
+		expect(HeiKumiNarabi.sekiErabu(narabi, moto, { [1] = true, [2] = true, [4] = true }, {})).toBe(3)
+	end
+)
+
+test(
+	"将の体の周りの穴に掛かる席は配らない: 配った席はどれも穴の外で、列は穴の左右に割れ、列の数は 2 のまま、体どうしは重ならない",
+	function()
+		local params: HeiKumiNarabi.Params = table.clone(PARAMS)
+		params.Yoko = 20
+		local moto = { x = 100, z = -50 }
+		for _, m in { { 0, -1 }, { 1, 0 }, { 0.6, 0.8 } } do
+			local narabi = narabiOf(m[1], m[2], params)
+			-- 将は、前の列の真ん中の席の上（帯の元から Ushiro 後ろ）に立つ。穴の半径 5（将 2 + 下忍 2 + ShoAna 1）
+			local naka = zureOf(narabi, 1)
+			local ana = { { x = moto.x + naka.x, z = moto.z + naka.z, radius = 5 } }
+			local seki = kubaru(narabi, moto, ana, 30)
+			local kazu: { [number]: number } = {}
+			local hidari, migi = 0, 0
+			for a, index in seki do
+				-- 穴（半径 + 余裕）の外
+				expect(HeiKumiNarabi.sekiKakaruKa(narabi, moto, index, ana)).toBe(false)
+				local pa = zureOf(narabi, index)
+				local dx, dz = moto.x + pa.x - ana[1].x, moto.z + pa.z - ana[1].z
+				expect(math.sqrt(dx * dx + dz * dz) >= 5 + params.AnaYoyu - 1e-9).toBe(true)
+				-- 列は 2 のまま
+				local retsu = HeiKumiNarabi.retsuOf(index, params)
+				assert(retsu, `席 {index} が無い`)
+				kazu[retsu] = (kazu[retsu] or 0) + 1
+				-- 前の列は穴の左右に分かれる
+				local _, yoko = HeiKumiNarabi.ichiOf(index, params)
+				assert(yoko, `席 {index} が無い`)
+				if retsu == 1 then
+					if yoko < 0 then
+						hidari += 1
+					else
+						migi += 1
+					end
+				end
+				-- 体どうしは重ならない（間は Aida 以上）
+				for b = a + 1, #seki do
+					local pb = zureOf(narabi, seki[b])
+					expect(math.sqrt((pa.x - pb.x) ^ 2 + (pa.z - pb.z) ^ 2) >= params.Aida - 1e-9).toBe(true)
+				end
+			end
+			expect(#seki).toBe(30)
+			expect((kazu[1] or 0) + (kazu[2] or 0)).toBe(30)
+			expect(kazu[3]).toBe(nil)
+			expect(hidari > 0 and migi > 0).toBe(true)
+			expect(math.abs(hidari - migi) <= 1).toBe(true)
+			-- 飛ばしたのは掛かる席だけ（掛からない席を、番号の小さい順に全部使っている）
+			local saigo = 0
+			local tsukatta: { [number]: boolean } = {}
+			for _, index in seki do
+				saigo = math.max(saigo, index)
+				tsukatta[index] = true
+			end
+			local tobashita = 0
+			for index = 1, saigo do
+				if not tsukatta[index] then
+					tobashita += 1
+					expect(HeiKumiNarabi.sekiKakaruKa(narabi, moto, index, ana)).toBe(true)
+				end
+			end
+			-- 半径 5 + 余裕 0.7 の内: 前の列の真ん中の 3 席（横 0・±3）と、後ろの列の 4 席（横 ±1.5・±4.5。前後に 3 離れる）
+			expect(tobashita).toBe(7)
+			expect(tsukatta[1]).toBe(nil)
+		end
+	end
+)
+
+test(
+	"遮る物の箱に掛かる席も配らない（箱は HakoYoyu だけ広げて見る。向きのある箱も）",
+	function()
+		local moto = { x = 0, z = 0 }
+		-- 北を向いた並び。前の列（z 5）の右寄りに、東西に長い竹束（半分の大きさ 4 × 1）を置く
+		local narabi = narabiOf(0, -1)
+		narabi.hako = { { x = 7.5, z = 5, ux = 1, uz = 0, hx = 4, hz = 1 } }
+		local seki = kubaru(narabi, moto, {}, 30)
+		for _, index in seki do
+			local zure = zureOf(narabi, index)
+			-- 箱を 1 広げた範囲（x 2.5〜12.5、z 3〜7）の外
+			expect(zure.x > 2.5 and zure.x < 12.5 and zure.z > 3 and zure.z < 7).toBe(false)
+		end
+		-- 前の列の横 3・6・9・12 の 4 席を飛ばす。後ろの列（z 8）は掛からない
+		local tsukatta: { [number]: boolean } = {}
+		for _, index in seki do
+			tsukatta[index] = true
+		end
+		local tobashita: { number } = {}
+		for index = 1, 34 do
+			if not tsukatta[index] then
+				local _, yoko = HeiKumiNarabi.ichiOf(index, PARAMS)
+				assert(yoko, `席 {index} が無い`)
+				expect(HeiKumiNarabi.retsuOf(index, PARAMS)).toBe(1)
+				table.insert(tobashita, yoko)
+			end
+		end
+		table.sort(tobashita)
+		expect(tobashita).toEqual({ 3, 6, 9, 12 })
+		-- 斜めの箱: 横の向きが (0.6, 0.8) の箱の中の点は掛かり、同じ距離でも箱の外の点は掛からない
+		local naname = { { x = 0, z = 0, ux = 0.6, uz = 0.8, hx = 6, hz = 0.5 } }
+		expect(HeiKumiNarabi.kakaruKa({ x = 3, z = 4 }, {}, naname, PARAMS)).toBe(true)
+		expect(HeiKumiNarabi.kakaruKa({ x = -4, z = 3 }, {}, naname, PARAMS)).toBe(false)
+		expect(HeiKumiNarabi.kakaruKa({ x = -0.8, z = 0.6 }, {}, naname, PARAMS)).toBe(true)
+	end
+)
+
+test(
+	"掛かるかは、穴は半径に AnaYoyu を足した円の内（縁の上は掛からない）。穴と箱がどの席にも掛かる時は、空いている番号の小さい席",
+	function()
+		expect(HeiKumiNarabi.kakaruKa({ x = 5.6, z = 0 }, { { x = 0, z = 0, radius = 5 } }, nil, PARAMS)).toBe(true)
+		expect(HeiKumiNarabi.kakaruKa({ x = 5.7, z = 0 }, { { x = 0, z = 0, radius = 5 } }, nil, PARAMS)).toBe(false)
+		expect(HeiKumiNarabi.kakaruKa({ x = 9, z = 0 }, { { x = 0, z = 0, radius = 5 } }, nil, PARAMS)).toBe(false)
+		expect(HeiKumiNarabi.kakaruKa({ x = 9, z = 0 }, {}, nil, PARAMS)).toBe(false)
+		-- 席の無い番号は掛からない
+		local narabi = narabiOf(0, -1)
+		expect(HeiKumiNarabi.sekiKakaruKa(narabi, { x = 0, z = 0 }, 0, { { x = 0, z = 5, radius = 5 } })).toBe(false)
+		expect(HeiKumiNarabi.sekiKakaruKa(narabi, { x = 0, z = 0 }, 1, { { x = 0, z = 5, radius = 5 } })).toBe(true)
+		-- 戦場ごと覆う穴: 探すのをやめて、空いている番号のいちばん小さい席
+		local hiroi = { { x = 0, z = 0, radius = 100000 } }
+		expect(HeiKumiNarabi.sekiErabu(narabi, { x = 0, z = 0 }, {}, hiroi)).toBe(1)
+		expect(HeiKumiNarabi.sekiErabu(narabi, { x = 0, z = 0 }, { [1] = true }, hiroi)).toBe(2)
+	end
+)
+
+-- 席へ歩く体の動きを、EnemyService の updateEnemy と同じ順（戻る位置を穴の外へ → modoriSaki → anaYoke → 歩く先を延ばす）で
+-- 30 秒ぶん進める。歩く体は、歩く先の手前 tomaru（EnemyService の ARRIVAL_GAP）で止まる。nobasu が false なら、穴を回る点を
+-- 延ばさない（直す前の歩かせ方）。席に着いた（着く幅の内で止まった）体の数と、1.5 より近くに重なった体の組の数を返す
+local function arukaseru(
+	narabi: HeiKumiNarabi.Narabi,
+	ana: { HeiKumiNarabi.Ana },
+	seki: { number },
+	nobasu: boolean
+): (number, number)
+	local EnemySpacing = require("./EnemySpacing")
+	local params = narabi.params
+	local tomaru = 0.8
+	local karada: { { x: number, z: number, seki: number, spin: number, saki: HeiKumiNarabi.Point? } } = {}
+	for index, ban in seki do
+		-- 隊の位置の周りの半径 10 の円の中に散らす（黄金角）
+		local kaku = index * 2.399963
+		local reach = math.sqrt(index / #seki) * 10
+		karada[index] = { x = math.cos(kaku) * reach, z = math.sin(kaku) * reach, seki = ban, spin = kaku }
+	end
+	local tsuita = 0
+	for _ = 1, 120 do
+		tsuita = 0
+		for _, k in karada do
+			local zure = zureOf(narabi, k.seki)
+			local goal = EnemySpacing.anaSoto({ x = zure.x, z = zure.z }, ana, k.spin)
+			local here = { x = k.x, z = k.z }
+			local saki, aruku = EnemySpacing.modoriSaki(here, 2, goal, params.Yurumi, {}, k.spin, 0.3, 6, goal, 6)
+			saki, aruku = EnemySpacing.anaYoke(here, saki, aruku, ana, k.spin, 8)
+			k.saki = nil
+			if not aruku then
+				tsuita += 1
+			elseif nobasu or (saki.x == goal.x and saki.z == goal.z) then
+				local x, z = HeiKumiNarabi.sakiOf(k.x, k.z, saki.x, saki.z, tomaru)
+				k.saki = { x = x, z = z }
+			else
+				k.saki = saki
+			end
+		end
+		-- 判断の間隔 0.25 秒を、1/60 秒ずつ歩かせる（速さ 12）
+		for _ = 1, 15 do
+			for _, k in karada do
+				local saki = k.saki
+				if saki then
+					local dx, dz = saki.x - k.x, saki.z - k.z
+					local kyori = math.sqrt(dx * dx + dz * dz)
+					if kyori > tomaru then
+						local susumu = math.min(12 / 60, kyori)
+						k.x += dx / kyori * susumu
+						k.z += dz / kyori * susumu
+					end
+				end
+			end
+		end
+	end
+	local kasanari = 0
+	for a = 1, #karada do
+		for b = a + 1, #karada do
+			if math.sqrt((karada[a].x - karada[b].x) ^ 2 + (karada[a].z - karada[b].z) ^ 2) < 1.5 then
+				kasanari += 1
+			end
+		end
+	end
+	return tsuita, kasanari
+end
+
+test(
+	"将の体の周りの穴を回って席へ歩く体は、30 体とも席に着き、重ならない（回る点を延ばさないと、手前で止まったまま着かない）",
+	function()
+		local params = HeiKumiNarabi.paramsOf("Teppo")
+		assert(params, "鉄砲の組の並べ方が無い")
+		local narabi = narabiOf(0, -1, params)
+		-- 将の立つ場所: 帯の元・列の中・列の後ろ
+		for _, sho in { { 0, 0 }, { 0, 3 }, { 0, 6 }, { 2, 6 }, { -3, 7 }, { 4, 9 } } do
+			local ana = { { x = sho[1], z = sho[2], radius = 5 } }
+			local seki = kubaru(narabi, { x = 0, z = 0 }, ana, 30)
+			local tsuita, kasanari = arukaseru(narabi, ana, seki, true)
+			expect(tsuita).toBe(30)
+			expect(kasanari).toBe(0)
+			-- 同じ席・同じ始まりで、回る点を延ばさない歩かせ方（2026-12-08 の Studio で 30 体のうち 19 体しか着かなかった形）は、
+			-- 着かない体が残る
+			local mae = arukaseru(narabi, ana, seki, false)
+			expect(mae < 30).toBe(true)
+		end
+		-- 穴が無ければ、どちらの歩かせ方でも 30 体とも着く
+		local narabe = kubaru(narabi, { x = 0, z = 0 }, {}, 30)
+		expect((arukaseru(narabi, {}, narabe, true))).toBe(30)
+		expect((arukaseru(narabi, {}, narabe, false))).toBe(30)
 	end
 )

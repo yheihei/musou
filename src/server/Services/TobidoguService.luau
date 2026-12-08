@@ -1118,7 +1118,8 @@ function TobidoguService.mochibaOf(butaiId: string): EnemyService.MochibaInfo?
 	local retsuX, retsuZ = if tai then tai.retsuX else nil, if tai then tai.retsuZ else nil
 	local narabi = if retsuX and retsuZ then HeiKumiNarabi.paramsOf(TobidoguService.kumiOf(butaiId)) else nil
 	if narabi and retsuX and retsuZ then
-		yosu.narabi = { mukiX = retsuX, mukiZ = retsuZ, params = narabi }
+		-- 遮る物の箱（竹束・土塁）に掛かる席は配らせない
+		yosu.narabi = { mukiX = retsuX, mukiZ = retsuZ, params = narabi, hako = hako }
 	end
 	return yosu
 end
@@ -1160,7 +1161,9 @@ local function registerDebugCommands()
 			.. "直角。並びが無ければ false）・個体の数 kotai（生きている kotai・持ち場の印の"
 			.. "付いた shirushi・自分の位置に着いて止まっている tsuita・並びの席をもらった seki・列ごとの数 retsu（前の列から）・"
 			.. "席に着いた体の席からの距離の最大 hazure・帯の元から見た並びの向きへの距離 maeMin〜maeMax（負は後ろ）と横の幅 "
-			.. "yokoMin〜yokoMax）。kumi は端末へ知らせている隊の合図の文字列"
+			.. "yokoMin〜yokoMax・席に着いていない体の内訳 mada（反応の最中 hanno・席が将の穴か遮る物に掛かっている kakari・"
+			.. "止まったまま着いていない tsumari・歩いている aruki。全員が着いていれば無い））。"
+			.. "kumi は端末へ知らせている隊の合図の文字列"
 			.. "（個体を出している隊だけ）、obi は出している帯の合計（上限は obiMax）、"
 			.. "bairitsu は込め直しと予兆の倍率とミニマップに出すか、ame は雨か、hako は遮る物の箱の数、en は時間で消える"
 			.. "遮る領域（花吹雪）の数、kiroku は最近の斉射（部隊・出撃からの秒 t・帯の数 hon・出した帯 obi・プレイヤーごとの"
