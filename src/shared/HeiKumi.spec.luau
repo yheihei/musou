@@ -338,3 +338,130 @@ test(
 		expect(HeiKumi.aizuOf("Teki2,Teppo,Machi,1,2")).toEqual({})
 	end
 )
+
+-- ここから銃口の火（#425）
+
+local HI: HeiKumi.HiParams =
+	{ Max = 8, Byo = 0.1, Okure = 0.3, Nagasa = 1.6, Futosa = 0.7, Toumei = 0, Iro = { 255, 206, 110 } }
+
+test(
+	"銃口の火は組で選ぶ。行の無い組・組の無い種類は出さない。行のある組の持ち物には銃口の Attachment がある",
+	function()
+		local section: HeiKumi.Params =
+			{ Utsuri = 0.15, UtsuUtsuri = 0.02, Iri = 0.2, MukiYurumi = 6, KakuKyori = 180, Hi = { Teppo = HI } }
+		expect(HeiKumi.hiOf("Teppo", section)).toBe(HI)
+		expect(HeiKumi.hiOf("Yumi", section)).toBe(nil)
+		expect(HeiKumi.hiOf(nil, section)).toBe(nil)
+		expect(HeiKumi.hiOf(3, section)).toBe(nil)
+		-- 火の表の無い設定（#403 までの形）は、どの組も出さない
+		expect(HeiKumi.hiOf("Teppo", PARAMS)).toBe(nil)
+		local hyo = Config.Tobidogu.Kumi.Hi
+		assert(hyo, "Config.Tobidogu.Kumi.Hi が無い")
+		expect(HeiKumi.hiOf(Config.Tobidogu.Shurui.Teppo.Kumi)).toBe(hyo.Teppo)
+		local kazu = 0
+		for kumi, hi in hyo do
+			kazu += 1
+			expect(HeiKumi.aruKa(kumi)).toBe(true)
+			-- 1 回の斉射の数に上限があり、火は短い（0.1 秒前後）
+			expect(hi.Max >= 1 and hi.Max % 1 == 0).toBe(true)
+			expect(hi.Max <= 12).toBe(true)
+			expect(hi.Byo > 0 and hi.Byo <= 0.2).toBe(true)
+			expect(hi.Okure > 0).toBe(true)
+			expect(hi.Nagasa > 0 and hi.Futosa > 0).toBe(true)
+			expect(hi.Toumei >= 0 and hi.Toumei < 1).toBe(true)
+			expect(#hi.Iro).toBe(3)
+			-- 持ち物の武器のモデルに、銃口の Attachment（筒の部品の子。-Z の端）がある
+			local bukiId = HeiKumi.bukiOf(kumi)
+			assert(bukiId, `組 {kumi} の持ち物が無い`)
+			local model = testkit.readJson(`assets/weapons/{bukiId}.model.json`)
+			local juko = nil
+			local oya = nil
+			for _, part in model.Children do
+				for _, child in part.Children or {} do
+					if child.Name == HeiKumi.JUKO then
+						juko, oya = child, part
+					end
+				end
+			end
+			assert(juko and oya, `{bukiId} に銃口の Attachment が無い`)
+			expect(juko.ClassName).toBe("Attachment")
+			local ichi = juko.Properties.CFrame.CFrame.position
+			local size = oya.Properties.Size
+			expect(ichi[1]).toBe(0)
+			expect(ichi[2]).toBe(0)
+			expect(ichi[3]).toBeNear(-size[3] / 2, 1e-6)
+		end
+		expect(kazu > 0).toBe(true)
+	end
+)
+
+test(
+	"撃つ時刻は、狙う様子の終わる時刻 = 込め直しの始まり（同じ斉射は同じ時刻）。待つ・乱れには無い",
+	function()
+		expect(HeiKumi.utsuAtOf(aizuOf("Nerai", 100, 101.2))).toBe(101.2)
+		expect(HeiKumi.utsuAtOf(aizuOf("Komenaoshi", 101.2, 104.7))).toBe(101.2)
+		expect(HeiKumi.utsuAtOf(aizuOf("Machi", 0, 0))).toBe(nil)
+		expect(HeiKumi.utsuAtOf(aizuOf("Midare", 0, 0))).toBe(nil)
+	end
+)
+
+test(
+	"銃口の火は 1 回の斉射に 1 度: 撃つ時刻の前は出さず、過ぎたら出して覚え、合図が込め直しに替わっても出し直さない",
+	function()
+		local okure = 0.3
+		local nerai = aizuOf("Nerai", 100, 101.2)
+		local kome = aizuOf("Komenaoshi", 101.2, 104.7)
+		-- 撃つ時刻の前
+		expect({ HeiKumi.hiHantei(HeiKumi.utsuAtOf(nerai), 101.19, nil, okure) }).toEqual({ false, false })
+		-- 撃つ時刻を過ぎたコマ: 出して覚える
+		expect({ HeiKumi.hiHantei(HeiKumi.utsuAtOf(nerai), 101.21, nil, okure) }).toEqual({ true, true })
+		-- 次のコマ・合図が込め直しに替わった後: 済ませた斉射
+		expect({ HeiKumi.hiHantei(HeiKumi.utsuAtOf(nerai), 101.23, 101.2, okure) }).toEqual({ false, false })
+		expect({ HeiKumi.hiHantei(HeiKumi.utsuAtOf(kome), 101.3, 101.2, okure) }).toEqual({ false, false })
+		expect({ HeiKumi.hiHantei(HeiKumi.utsuAtOf(kome), 104, 101.2, okure) }).toEqual({ false, false })
+		-- 次の斉射（前の斉射を覚えていても出す）
+		local tsugi = aizuOf("Nerai", 104.7, 105.9)
+		expect({ HeiKumi.hiHantei(HeiKumi.utsuAtOf(tsugi), 105.5, 101.2, okure) }).toEqual({ false, false })
+		expect({ HeiKumi.hiHantei(HeiKumi.utsuAtOf(tsugi), 105.92, 101.2, okure) }).toEqual({ true, true })
+		-- 撃つ時刻を遅れて知った斉射（途中参加・込め直しの途中から見えた隊）: 覚えるだけで出さない
+		expect({ HeiKumi.hiHantei(HeiKumi.utsuAtOf(kome), 103, nil, okure) }).toEqual({ true, false })
+		-- 待つ・乱れ（撃たずにやめた）は出さない
+		expect({ HeiKumi.hiHantei(HeiKumi.utsuAtOf(aizuOf("Midare", 0, 0)), 200, nil, okure) }).toEqual({ false, false })
+		expect({ HeiKumi.hiHantei(HeiKumi.utsuAtOf(aizuOf("Machi", 0, 0)), 200, 101.2, okure) }).toEqual({
+			false,
+			false,
+		})
+		expect({ HeiKumi.hiHantei(0 / 0, 200, nil, okure) }).toEqual({ false, false })
+	end
+)
+
+test(
+	"1 回の斉射で火を出す体は、カメラに近い順に上限まで（同じ距離は番号の小さい順）",
+	function()
+		expect(HeiKumi.hiErabu({ 30, 10, 20, 40 }, 2)).toEqual({ 2, 3 })
+		expect(HeiKumi.hiErabu({ 30, 10, 20, 40 }, 8)).toEqual({ 2, 3, 1, 4 })
+		expect(HeiKumi.hiErabu({ 5, 5, 5 }, 2)).toEqual({ 1, 2 })
+		expect(HeiKumi.hiErabu({ 30, 10 }, 0)).toEqual({})
+		expect(HeiKumi.hiErabu({ 30, 10 }, -1)).toEqual({})
+		expect(HeiKumi.hiErabu({}, 8)).toEqual({})
+		expect(HeiKumi.hiErabu({ 30, 0 / 0, 10 }, 8)).toEqual({ 3, 1 })
+		-- 30 体の隊でも、出すのは上限の数だけ
+		local kyori: { number } = {}
+		for index = 1, 30 do
+			kyori[index] = 100 - index
+		end
+		local erabu = HeiKumi.hiErabu(kyori, HI.Max)
+		expect(#erabu).toBe(8)
+		expect(erabu[1]).toBe(30)
+		expect(erabu[8]).toBe(23)
+	end
+)
+
+test("銃口の火の透明度は、出た瞬間の値から Byo 秒で見えなくなる", function()
+	expect(HeiKumi.hiToumei(0, 0.1, 0.05)).toBeNear(0.05, 1e-9)
+	expect(HeiKumi.hiToumei(0.05, 0.1, 0)).toBeNear(0.5, 1e-9)
+	expect(HeiKumi.hiToumei(0.1, 0.1, 0)).toBe(1)
+	expect(HeiKumi.hiToumei(5, 0.1, 0)).toBe(1)
+	expect(HeiKumi.hiToumei(0, 0, 0)).toBe(1)
+	expect(HeiKumi.hiToumei(-1, 0.1, 0.2)).toBeNear(0.2, 1e-9)
+end)

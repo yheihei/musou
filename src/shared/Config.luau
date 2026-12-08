@@ -3223,6 +3223,33 @@ export type TobidoguKumi = {
 	Iri: number,
 	MukiYurumi: number,
 	KakuKyori: number,
+	-- 組ごとの並べ方（#425。組の ID → 行。HeiKumiNarabi.luau）。省いた組は、今までどおり部隊の位置の周りの円の中の自分の位置
+	Narabi: { [string]: TobidoguKumiNarabi }?,
+	-- 組ごとの銃口の火（#425。組の ID → 行。HeiKumi.luau の hi〜）。省いた組は出さない
+	Hi: { [string]: TobidoguKumiHi }?,
+}
+
+-- 兵の組の並べ方の行（#425。値の説明は下の Tobidogu 節の Kumi の Narabi）
+export type TobidoguKumiNarabi = {
+	Retsu: number,
+	Yoko: number,
+	Aida: number,
+	RetsuAida: number,
+	Chidori: number,
+	Ushiro: number,
+	Yurumi: number,
+	MukiKae: number,
+}
+
+-- 兵の組の銃口の火の行（#425。値の説明は下の Tobidogu 節の Kumi の Hi）
+export type TobidoguKumiHi = {
+	Max: number,
+	Byo: number,
+	Okure: number,
+	Nagasa: number,
+	Futosa: number,
+	Toumei: number,
+	Iro: { number },
 }
 
 -- 部隊の飛び道具（#402。値の説明は下の Tobidogu 節）
@@ -13468,6 +13495,41 @@ local Config: Config = {
 			MukiYurumi = 6,
 			-- カメラからこの距離（スタッド）より遠い体には、骨を書かない（下忍の待機のまま。持ち物は持たせたまま）
 			KakuKyori = 180,
+			-- 組ごとの並べ方（#425 の PM判断 2026-12-08 10:55。計算は HeiKumiNarabi.luau、席を配るのは EnemyService）。行のある組の
+			-- 個体は、持ち場で構える間、帯の元（隊の位置）の後ろに、並びの向き（最後に狙った向き）と直角の横の列で並ぶ。
+			-- 行の無い組は、今までどおり部隊の位置の周りの円（GeninKotai 節の Spread）の中の自分の位置。どれも見た目を見る前の仮の値
+			Narabi = {
+				Teppo = {
+					Retsu = 2, -- 列の数（前の列から後ろへ）
+					-- 1 列の席の数の上限。Retsu × Yoko より多い個体は、同じ決まりでその後ろの列に並ぶ（30 体までは 2 列）
+					Yoko = 15,
+					-- 列の中の隣の席との間（スタッド）。並んだ体どうしは重なりをよけ合わない（EnemyService）ので、体の半径 2 の
+					-- 2 倍より詰めて肩を並べられる
+					Aida = 3,
+					RetsuAida = 3, -- 前の列と後ろの列の間（スタッド）
+					Chidori = 0.5, -- 1 つおきの列を横へずらす量（Aida に対する割合。前の列の体の間から後ろの列が撃つ）
+					-- 帯の元（隊の位置）から、いちばん前の列までの後ろへの距離（スタッド）。隊の位置に立つ将の体の周りの穴
+					-- （Kasanari 節の ShoAna。将 2 + 下忍 2 + 1）にかからない距離
+					Ushiro = 5,
+					-- 席からこの距離（スタッド）の内に着いたら止まる。歩く体は目標の手前 0.8 で止まるので、席の少し先を目指して歩く
+					Yurumi = 0.6,
+					-- 狙う向きが並びの向きからこの角度（度）より大きく外れたら、狙う向きへ並び直す（狙うたびには並び直さない）
+					MukiKae = 30,
+				},
+			},
+			-- 組ごとの銃口の火（#425。斉射の瞬間に、持ち物の銃口の Attachment（HeiKumi.JUKO）の先へ端末が出す光る部品。
+			-- 描くのは HeiKumiController。煙と音は今までどおり 1 隊に 1 つ）。行の無い組は出さない
+			Hi = {
+				Teppo = {
+					Max = 8, -- 1 回の斉射（1 隊）で火を出す体の上限（スマホの重さ。カメラに近い体から選ぶ）
+					Byo = 0.1, -- 火が出ている秒
+					Okure = 0.3, -- 撃つ時刻からこの秒より遅れて知った斉射には出さない（途中参加・読み込みの遅れ）
+					Nagasa = 1.6, -- 火の長さ（銃口から筒の向きへ。スタッド）
+					Futosa = 0.7, -- 火の太さ（スタッド）
+					Toumei = 0.05, -- 出た瞬間の透明度（Byo の間に 1 へ）
+					Iro = { 255, 206, 110 }, -- 火の色
+				},
+			},
 		},
 		-- 狙撃（#405。伊賀4 の最後の祈りの、孫市の狙撃。段の表 Dankai.luau の欄 sogeki の行の種類。計算は Tobidogu.luau、
 		-- 動かすのは TobidoguService）。行の段の番の間、撃つ将が狙う将へ 1 発ずつ撃つ。狙う間は、狙う将の手前に射線の帯

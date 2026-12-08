@@ -42,6 +42,11 @@
 -- - 持ち場で構える部隊（setMochibaProvider で登録した関数が様子を返す部隊。TobidoguService。#403 の PM判断 2026-12-08 07:15
 --   「撃てる間、鉄砲隊の下人の体は持ち場で構えて撃つ。近づいて斬りに来ない」）の個体は、両軍とも、プレイヤーも個体戦の相手も
 --   単騎の上忍も狙わず、部隊の位置（飛び道具の帯の出どころ）の周りの自分の位置へ戻って止まり、様子の向き（狙う向き）へ向き直る。
+--   様子に並び（narabi。#425。HeiKumiNarabi.luau）がある間は、円の中の自分の位置の代わりに、空いている番号のいちばん小さい席を
+--   もらい（sekiWoKubaru。判断のたびに生きている体から数え直す。倒れた体・並びの無くなった隊の体は席を返す）、帯の元の後ろの
+--   横の列の席へ歩いて止まる（席の Yurumi の内。歩く体は目標の手前で止まるので、席の少し先を目指す）。同じ隊の席に着く体
+--   どうしは重なりをよけ合わない（肩を並べる）。自分の位置のずれ（offset。#356 の席も）は書き換えないので、並びが無くなれば
+--   （雨）元の位置へ戻る。並びを返さない部隊の道は変わらない
 --   体には印（HeiKumi.KOTAI_ATTRIBUTE。値は部隊 ID）を書き、端末の HeiKumiController が構える・狙う・撃つ・込め直しの姿と
 --   持ち物を見せる。様子が nil になったら（雨で撃てない）印を消し、今までどおり近づいて斬る。登録の無い部隊の道は変わらない
 -- - 将へ走る増援の部隊（合流する前。setZoenProvider で登録した関数で引く。GeninKotaiService。#181 の PM判断 2026-10-23 11:45
@@ -265,6 +270,7 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
 local HeiKumi = require(ReplicatedStorage.Shared.HeiKumi)
+local HeiKumiNarabi = require(ReplicatedStorage.Shared.HeiKumiNarabi)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local HonjinBunri = require(ReplicatedStorage.Shared.HonjinBunri)
 local Karada = require(ReplicatedStorage.Shared.Karada)
@@ -363,6 +369,8 @@ type Enemy = {
 	-- 自分の位置に着いて止まっているか
 	mochiba: string?,
 	mochibaTsuita: boolean?,
+	-- 持ち場の並び（#425。様子の narabi）の中の、自分の席の番号（並んでいなければ nil。sekiWoKubaru）
+	mochibaSeki: number?,
 	-- 部隊のいる地点が自軍の兵站切断の区域か（#101。syncHeitanSetsudan）。切断の間はタグ HeitanSetsudan.TAG も付ける。切断でなければ nil
 	heitanSetsudan: boolean?,
 	-- setKotaiSpeed で決めた歩く速さ（増援の速さ）。nil なら種類の速さ（Genin 節の WalkSpeed）
@@ -457,11 +465,27 @@ export type MochibaInfo = {
 	-- 持ち場に着いて止まった体が向く向き（水平。長さ 1）。決まっていなければ nil（向きを変えない）
 	mukiX: number?,
 	mukiZ: number?,
+	-- 個体の並び（#425。帯の元の後ろの横の列。HeiKumiNarabi.luau）。無ければ、今までどおり部隊の位置の周りの自分の位置
+	narabi: HeiKumiNarabi.Narabi?,
 }
 
 -- 持ち場で構える部隊の個体の数（窓口の確認用。mochibaYosuOf）。kotai は生きている個体、shirushi は持ち場の印の付いた個体、
--- tsuita は印が付いて自分の位置に着いている（戻る位置から HomeRadius の内で歩いていない）個体
-export type MochibaYosu = { kotai: number, shirushi: number, tsuita: number }
+-- tsuita は印が付いて自分の位置に着いている（戻る位置から HomeRadius の内で歩いていない）個体。
+-- 並び（#425）のある隊は、席をもらった個体 seki・列ごとの数 retsu（前の列から）・席に着いて止まっている個体の、席からの距離の
+-- 最大 hazure と、帯の元から見た場所の幅（並びの向きへの距離の最小 maeMin と最大 maeMax。負は後ろ。横の最小 yokoMin と最大
+-- yokoMax。どれも 0.1 刻み）。並びが無ければ seki は 0 で、ほかは無い
+export type MochibaYosu = {
+	kotai: number,
+	shirushi: number,
+	tsuita: number,
+	seki: number,
+	retsu: { number }?,
+	hazure: number?,
+	maeMin: number?,
+	maeMax: number?,
+	yokoMin: number?,
+	yokoMax: number?,
+}
 
 -- 交戦中の部隊の個体の様子（窓口の確認用。kosenKotaiOf）
 export type KosenKotai = {
@@ -899,7 +923,8 @@ local function neighborsOf(
 	enemy: Enemy,
 	attackersOnly: boolean,
 	except: Enemy?,
-	mato: Instance?
+	mato: Instance?,
+	narabiButai: string?
 ): { EnemySpacing.Neighbor }
 	local list = {}
 	local position = enemy.root.Position
@@ -909,6 +934,8 @@ local function neighborsOf(
 			and other ~= except
 			and other.humanoid.Health > 0
 			and not (attackersOnly and isWaiting(other))
+			-- 同じ隊の並び（#425）の席をもらった体どうしは、よけ合わない（narabiButai を渡した時だけ）
+			and not (narabiButai ~= nil and other.butai == narabiButai and other.mochibaSeki ~= nil)
 		then
 			local p = other.root.Position
 			local reach = enemy.radius + other.radius
@@ -1020,8 +1047,9 @@ end
 
 -- 部隊の位置 home の周りの、個体 enemy の戻る位置（道の障壁の範囲の中へ寄せた点）。将の体の周りの穴 ana（Kasanari.shoAna）の
 -- 中なら穴の縁へ出して、もう一度範囲の中へ寄せる（#196。穴が無ければ、今までどおり部隊の位置に自分の位置のずれを足した点）
-local function modoriIchi(enemy: Enemy, home: Vector3, ana: { EnemySpacing.Neighbor }): Vector3
-	local goal = michiPoint(home + enemy.offset)
+-- zure を渡すと、自分の位置のずれの代わりに使う（持ち場の並びの席。#425）
+local function modoriIchi(enemy: Enemy, home: Vector3, ana: { EnemySpacing.Neighbor }, zure: Vector3?): Vector3
+	local goal = michiPoint(home + (zure or enemy.offset))
 	if #ana == 0 then
 		return goal
 	end
@@ -1681,6 +1709,18 @@ local function shirusuMochiba(enemy: Enemy, butaiId: string?)
 	enemy.model:SetAttribute(HeiKumi.KOTAI_ATTRIBUTE, butaiId)
 end
 
+-- 持ち場の並び（#425。様子 mochiba の narabi）の席をもらっている個体 enemy の、帯の元（部隊の位置）から席へのずれ。
+-- 並びが無い・席をもらっていなければ nil（今までどおり自分の位置のずれ offset を使う）
+local function sekiZureOf(enemy: Enemy, mochiba: MochibaInfo?): Vector3?
+	local narabi = if mochiba then mochiba.narabi else nil
+	local seki = enemy.mochibaSeki
+	if not narabi or not seki then
+		return nil
+	end
+	local zure = HeiKumiNarabi.zureOf(narabi, seki)
+	return if zure then Vector3.new(zure.x, 0, zure.z) else nil
+end
+
 local function updateEnemy(enemy: Enemy, now: number, aim: Target?, mochiba: MochibaInfo?)
 	enemy.mochibaTsuita = nil
 	updatePoison(enemy, now)
@@ -1726,7 +1766,11 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?, mochiba: Moc
 		local home = if enemy.butai and homeProvider then homeProvider(enemy.butai) else nil
 		if home then
 			local ana = Kasanari.shoAna(enemy.radius)
-			local goal = modoriIchi(enemy, home, ana)
+			-- 持ち場の並び（#425）の席をもらっている個体は、自分の位置の代わりに席へ戻る。席の Yurumi の内に着いたら止まり、
+			-- 同じ隊の席に着く体とはよけ合わない。並びが無ければ（sekiZure が nil）今までどおり
+			local sekiZure = sekiZureOf(enemy, mochiba)
+			local narabi = if sekiZure and mochiba then mochiba.narabi else nil
+			local goal = modoriIchi(enemy, home, ana, sekiZure)
 			local position = enemy.root.Position
 			local kasanari = Config.Kasanari
 			local mx, mz = michiGoal(position, goal.X, goal.Z)
@@ -1734,8 +1778,10 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?, mochiba: Moc
 				{ x = position.X, z = position.Z },
 				enemy.radius,
 				{ x = goal.X, z = goal.Z },
-				Config.GeninKotai.HomeRadius,
-				if Kasanari.isYuko() then neighborsOf(enemy, false) else {},
+				if narabi then narabi.params.Yurumi else Config.GeninKotai.HomeRadius,
+				if Kasanari.isYuko()
+					then neighborsOf(enemy, false, nil, nil, if narabi then enemy.butai else nil)
+					else {},
 				enemy.spin,
 				kasanari.MinZure,
 				kasanari.MaxZure,
@@ -1755,6 +1801,9 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?, mochiba: Moc
 				if saki.x ~= mx or saki.z ~= mz then
 					local yoketa = michiPoint(Vector3.new(saki.x, position.Y, saki.z))
 					mx, mz = yoketa.X, yoketa.Z
+				elseif narabi and mx == goal.X and mz == goal.Z then
+					-- 席へまっすぐ歩く体は、歩く先の手前（ARRIVAL_GAP）で止まるぶん、席の先を目指す（席の上で止まる）
+					mx, mz = HeiKumiNarabi.sakiOf(position.X, position.Z, mx, mz, ARRIVAL_GAP)
 				end
 				aruku(enemy, Vector3.new(mx, position.Y, mz))
 				return
@@ -2224,6 +2273,44 @@ end
 -- 動かす。味方軍の下忍の個体はプレイヤーを狙わず、攻撃トークンの候補にも入らない（部隊について歩くか、交戦中なら個体戦）。
 -- 交戦中の部隊の敵軍の個体は、Zensen 節の AggroRange 以内のプレイヤーだけを狙い、狙っている間は個体戦の相手を持たない。
 -- 将へ走る増援の部隊の個体は、両軍ともプレイヤーも個体戦の相手も狙わない（#181）
+-- 持ち場の並び（#425。様子の narabi。HeiKumiNarabi.luau）の席を配る。判断のたびに、生きている個体から数え直す:
+-- 並びのある隊の生きている個体は、もらっている席をそのまま持ち（同じ席を 2 体が持っていたら後の 1 体は取り直す）、席の無い
+-- 個体は空いている番号のいちばん小さい席をもらう。倒れた個体・並びの無い（無くなった）隊の個体・動きを止めている間は、席を返す。
+-- mochibaOf は部隊 ID から持ち場の様子を引く関数（判断の中で部隊ごとに 1 回だけ引く表）。登録が無ければ何もしない
+local function sekiWoKubaru(mochibaOf: (butaiId: string?) -> MochibaInfo?)
+	if not mochibaProvider then
+		return
+	end
+	local umatta: { [string]: { [number]: boolean } } = {}
+	local machi: { Enemy } = {}
+	for _, enemy in enemies do
+		local butaiId = enemy.butai
+		local mochiba = if butaiId and aiEnabled and enemy.humanoid.Health > 0 then mochibaOf(butaiId) else nil
+		if not butaiId or not mochiba or not mochiba.narabi then
+			enemy.mochibaSeki = nil
+			continue
+		end
+		local hyo = umatta[butaiId]
+		if not hyo then
+			hyo = {}
+			umatta[butaiId] = hyo
+		end
+		local seki = enemy.mochibaSeki
+		if seki and not hyo[seki] then
+			hyo[seki] = true
+		else
+			enemy.mochibaSeki = nil
+			table.insert(machi, enemy)
+		end
+	end
+	for _, enemy in machi do
+		local hyo = umatta[enemy.butai :: string]
+		local seki = HeiKumiNarabi.akiOf(hyo)
+		hyo[seki] = true
+		enemy.mochibaSeki = seki
+	end
+end
+
 local function thinkOnce(now: number)
 	-- 落石の岩の並びは、この判断の間（と、次の判断までの攻撃の当たり）で同じものを使う
 	refreshIwa()
@@ -2462,6 +2549,7 @@ local function thinkOnce(now: number)
 			enemy.seme = nil
 		end
 	end
+	sekiWoKubaru(mochibaOf)
 	for _, enemy in enemies do
 		michiFukki(enemy, now)
 		local aim = aims[enemy]
@@ -2548,6 +2636,7 @@ local function recycle(enemy: Enemy)
 		enemy.mochiba = nil
 		enemy.model:SetAttribute(HeiKumi.KOTAI_ATTRIBUTE, nil)
 	end
+	enemy.mochibaSeki = nil
 	CollectionService:RemoveTag(enemy.model, HeitanSetsudan.TAG)
 	putBack(enemy.model)
 end
@@ -3049,8 +3138,19 @@ function EnemyService.setMochibaProvider(provider: ((butaiId: string) -> Mochiba
 end
 
 -- 部隊 butaiId の生きている個体のうち、持ち場の印の付いた数と、自分の位置に着いて止まっている数（#403 の確認用）
+-- 並び（#425。様子の narabi）のある隊は、席をもらった数・列ごとの数と、席に着いて止まっている体の実際の場所（帯の元から見た
+-- 並びの向きへの距離と横の幅・席からの距離の最大）も返す
 function EnemyService.mochibaYosuOf(butaiId: string): MochibaYosu
-	local yosu: MochibaYosu = { kotai = 0, shirushi = 0, tsuita = 0 }
+	local yosu: MochibaYosu = { kotai = 0, shirushi = 0, tsuita = 0, seki = 0 }
+	local provider = mochibaProvider
+	local ok, mochiba = pcall(function(): MochibaInfo?
+		return if provider then provider(butaiId) else nil
+	end)
+	local narabi = if ok and mochiba then mochiba.narabi else nil
+	local home = if narabi and homeProvider then homeProvider(butaiId) else nil
+	local function round1(value: number): number
+		return math.round(value * 10) / 10
+	end
 	for _, enemy in enemies do
 		if enemy.butai == butaiId and enemy.humanoid.Health > 0 then
 			yosu.kotai += 1
@@ -3058,6 +3158,30 @@ function EnemyService.mochibaYosuOf(butaiId: string): MochibaYosu
 				yosu.shirushi += 1
 				if enemy.mochibaTsuita then
 					yosu.tsuita += 1
+				end
+			end
+			local seki = enemy.mochibaSeki
+			local retsuBan = if narabi and seki then HeiKumiNarabi.retsuOf(seki, narabi.params) else nil
+			if narabi and seki and retsuBan then
+				yosu.seki += 1
+				local retsu = yosu.retsu or {}
+				yosu.retsu = retsu
+				for index = #retsu + 1, retsuBan do
+					retsu[index] = 0
+				end
+				retsu[retsuBan] += 1
+				local zure = sekiZureOf(enemy, mochiba)
+				if home and zure and enemy.mochibaTsuita then
+					local position = enemy.root.Position
+					local dx, dz = position.X - home.X, position.Z - home.Z
+					local mae = round1(dx * narabi.mukiX + dz * narabi.mukiZ)
+					local yoko = round1(-dx * narabi.mukiZ + dz * narabi.mukiX)
+					local hazure = round1(horizontalDistance(position, home + zure))
+					yosu.hazure = math.max(yosu.hazure or 0, hazure)
+					yosu.maeMin = math.min(yosu.maeMin or mae, mae)
+					yosu.maeMax = math.max(yosu.maeMax or mae, mae)
+					yosu.yokoMin = math.min(yosu.yokoMin or yoko, yoko)
+					yosu.yokoMax = math.max(yosu.yokoMax or yoko, yoko)
 				end
 			end
 		end

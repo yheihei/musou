@@ -34,6 +34,10 @@
 --   近づいて斬りに来ない（#403 の PM判断 2026-12-08 07:15）。EnemyService.setMochibaProvider に mochibaOf を登録し、止まった
 --   体は最後に狙った向きへ向く。雨で撃てない間（Ame）は何も返さないので、今までどおり刀で斬りに来る。乱れている間（Midare）は
 --   持ち場で構えたまま撃たない。飛び道具の欄の無い部隊には何も返さない（伊賀1〜3 の下人は今までどおり）
+-- - 組に並べ方の行（Config.luau の Tobidogu 節の Kumi の Narabi。#425。HeiKumiNarabi.luau）がある隊は、狙い始めるたびに
+--   並びの向きを見直し（狙う向きが MukiKae 度より大きく外れた時だけ替える）、持ち場の様子に並び（narabi）を添える。個体は
+--   帯の元の後ろに、並びの向きと直角の横の列で並ぶ（席を配るのは EnemyService）。まだ狙ったことの無い隊と、行の無い組の隊には
+--   添えない（今までどおり隊の位置の周りの円）
 -- - 種類の行に Kumi（モーションの組。HeiKumi.luau）がある隊のうち個体を出している隊の、今の様子と時刻を、同じ Folder の
 --   Attribute の HeiKumi に 1 つの文字列で書く（HeiKumi.aizuTextOf。1 隊に 1 つの合図。中身が変わった時だけ）。込め直しの
 --   始まりは撃つ時刻（狙う様子の終わる時刻。帯の utsuAt）で書くので、端末の撃つ姿は帯が光るのと同じ時に始まる
@@ -57,6 +61,7 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local HeiKumi = require(ReplicatedStorage.Shared.HeiKumi)
+local HeiKumiNarabi = require(ReplicatedStorage.Shared.HeiKumiNarabi)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
@@ -104,6 +109,9 @@ type Tai = {
 	-- 最後に狙った向き（水平。長さ 1。持ち場の体が向く。まだ狙っていなければ nil。#403）
 	mukiX: number?,
 	mukiZ: number?,
+	-- 個体の並びの向き（水平。長さ 1。#425。組に並べ方の行がある隊だけ。狙う向きが大きく外れた時だけ替える。まだ無ければ nil）
+	retsuX: number?,
+	retsuZ: number?,
 }
 
 -- 1 回の斉射の結果（確認用）
@@ -392,7 +400,13 @@ local function nerau(butai: Butai.Butai, setsu: Setsu, tai: Tai, mato: { Tobidog
 	for index, sen in Tobidogu.obiNarabe(ox, oz, mato, shurui, hon) do
 		if index == 1 then
 			-- 1 本目の帯（1 人目の相手）の向きを、持ち場の体が向く向きにする（#403）
-			tai.mukiX, tai.mukiZ = (sen.x2 - ox) / shurui.Nagasa, (sen.z2 - oz) / shurui.Nagasa
+			local mukiX, mukiZ = (sen.x2 - ox) / shurui.Nagasa, (sen.z2 - oz) / shurui.Nagasa
+			tai.mukiX, tai.mukiZ = mukiX, mukiZ
+			-- 組に並べ方の行がある隊は、並びの向きを見直す（#425）
+			local narabi = HeiKumiNarabi.paramsOf(TobidoguService.kumiOf(butai.id))
+			if narabi then
+				tai.retsuX, tai.retsuZ = HeiKumiNarabi.mukiOf(tai.retsuX, tai.retsuZ, mukiX, mukiZ, narabi)
+			end
 		end
 		table.insert(tai.moto, table.clone(sen))
 		local dx, dz = (sen.x2 - ox) / shurui.Nagasa, (sen.z2 - oz) / shurui.Nagasa
@@ -1098,7 +1112,15 @@ function TobidoguService.mochibaOf(butaiId: string): EnemyService.MochibaInfo?
 		return nil
 	end
 	local tai = taiOf[butaiId]
-	return { mukiX = if tai then tai.mukiX else nil, mukiZ = if tai then tai.mukiZ else nil }
+	local yosu: EnemyService.MochibaInfo =
+		{ mukiX = if tai then tai.mukiX else nil, mukiZ = if tai then tai.mukiZ else nil }
+	-- 並びの向きが決まっている隊は、個体の並びを添える（#425。組に並べ方の行がある隊だけが向きを持つ）
+	local retsuX, retsuZ = if tai then tai.retsuX else nil, if tai then tai.retsuZ else nil
+	local narabi = if retsuX and retsuZ then HeiKumiNarabi.paramsOf(TobidoguService.kumiOf(butaiId)) else nil
+	if narabi and retsuX and retsuZ then
+		yosu.narabi = { mukiX = retsuX, mukiZ = retsuZ, params = narabi }
+	end
+	return yosu
 end
 
 local function toBool(value: unknown): boolean
@@ -1134,8 +1156,11 @@ local function registerDebugCommands()
 			.. "Komenaoshi・Midare・Ame）・今の状態の残り秒 nokori・乱れの残り秒 midare・屋根の下か yane・狙っている帯の数 sen・"
 			.. "クライアントへ出している帯の数 obi・撃った回数 utta・隊の位置と、持ち場で構える様子（#403）: モーションの組 kumi・"
 			.. "個体が今流す姿 sugata（Kamae・Nerai・Utsu・Komenaoshi。構えていなければ false）・持ち場で構えているか mochiba"
-			.. "（雨で撃てない間は false = 刀で斬りに来る）・体が向く向き muki・個体の数 kotai（生きている kotai・持ち場の印の"
-			.. "付いた shirushi・自分の位置に着いて止まっている tsuita）。kumi は端末へ知らせている隊の合図の文字列"
+			.. "（雨で撃てない間は false = 刀で斬りに来る）・体が向く向き muki・個体の並びの向き narabi（#425。横の列はこの向きと"
+			.. "直角。並びが無ければ false）・個体の数 kotai（生きている kotai・持ち場の印の"
+			.. "付いた shirushi・自分の位置に着いて止まっている tsuita・並びの席をもらった seki・列ごとの数 retsu（前の列から）・"
+			.. "席に着いた体の席からの距離の最大 hazure・帯の元から見た並びの向きへの距離 maeMin〜maeMax（負は後ろ）と横の幅 "
+			.. "yokoMin〜yokoMax）。kumi は端末へ知らせている隊の合図の文字列"
 			.. "（個体を出している隊だけ）、obi は出している帯の合計（上限は obiMax）、"
 			.. "bairitsu は込め直しと予兆の倍率とミニマップに出すか、ame は雨か、hako は遮る物の箱の数、en は時間で消える"
 			.. "遮る領域（花吹雪）の数、kiroku は最近の斉射（部隊・出撃からの秒 t・帯の数 hon・出した帯 obi・プレイヤーごとの"
@@ -1191,6 +1216,11 @@ local function registerDebugCommands()
 								and item.mukiX
 								and item.mukiZ
 							then { math.round(item.mukiX * 100) / 100, math.round(item.mukiZ * 100) / 100 }
+							else false,
+						narabi = if item
+								and item.retsuX
+								and item.retsuZ
+							then { math.round(item.retsuX * 100) / 100, math.round(item.retsuZ * 100) / 100 }
 							else false,
 						kotai = EnemyService.mochibaYosuOf(butai.id),
 					}
