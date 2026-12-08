@@ -1590,8 +1590,8 @@ test(
 			["Iga4/TekiTeppo3"] = "Teppo",
 			["Iga4/TekiTeppo4"] = "Teppo",
 			["Iga4/TekiTeppo5"] = "Teppo",
-			-- 本山の鉄砲櫓は屋根の下（雨でも撃てる）
-			["Iga4/TekiTeppo6"] = "Teppo:yane",
+			-- 本山の鉄砲櫓は屋根の下（雨でも撃てる）で、広い射線の種類（#407）
+			["Iga4/TekiTeppo6"] = "TeppoYagura:yane",
 			["Iga4/TekiTeppo7"] = "Teppo",
 			["Iga4/TekiTeppo8"] = "Teppo",
 			["Iga4/TekiYobi"] = "Teppo",

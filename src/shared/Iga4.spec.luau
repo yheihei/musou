@@ -807,11 +807,48 @@ test(
 		for _, butai in haichi.butai do
 			if butai.gun == "Tekigun" and not TOMOSHIBI_TAI[butai.id] and not KYUCHI_TAI[butai.id] then
 				local kitai = if string.sub(butai.id, 1, 9) == "TekiTeppo"
-					then { shurui = "Teppo", yane = if butai.id == "TekiTeppo6" then true else nil }
+					then {
+						shurui = if butai.id == "TekiTeppo6" then "TeppoYagura" else "Teppo",
+						yane = if butai.id == "TekiTeppo6" then true else nil,
+					}
 					else nil
 				expect(butai.tobidogu).toEqual(kitai)
 			end
 		end
+		-- 鉄砲櫓の一斉射撃（#407。8 段の罠）: 櫓の隊の種類は、鉄砲の行の写しに広い射線だけを書き替えた行。帯は鉄砲より
+		-- 幅が広く、射程は本山の木戸の口から櫓の拠点の中心まで届き、平野の柵の線の手前（1〜5 段で味方が行ける所）へは
+		-- 届かない。帯の数は鉄砲と同じ（同時の帯の上限は変えない）。ほかの値は鉄砲と同じで、雨でも撃てる（屋根の下の印）
+		local teppoGyo = Tobidogu.shuruiOf("Teppo") :: Tobidogu.Shurui
+		local yaguraGyo = Tobidogu.shuruiOf("TeppoYagura") :: Tobidogu.Shurui
+		expect(yaguraGyo.Haba > teppoGyo.Haba * 2).toBe(true)
+		expect(yaguraGyo.Hon).toBe(teppoGyo.Hon)
+		expect(yaguraGyo.Nagasa >= yaguraGyo.Shatei).toBe(true)
+		local kawaru = { Haba = true, Shatei = true, Nagasa = true }
+		for key, value in teppoGyo :: any do
+			if not kawaru[key] then
+				expect({ key, (yaguraGyo :: any)[key] } :: { any }).toEqual({ key, value } :: { any })
+			end
+		end
+		local yaguraIchi = mejirushi.kyoten.Yagura
+		local kido: Haichi.MonIchi? = nil
+		local saku: Haichi.MonIchi? = nil
+		for _, mon in monList do
+			if mon.id == "HonzanKido" then
+				kido = mon
+			elseif mon.id == "SakuMonNaka" then
+				saku = mon
+			end
+		end
+		expect(math.abs((kido :: Haichi.MonIchi).z - yaguraIchi.z) <= yaguraGyo.Shatei).toBe(true)
+		-- 柵の線（1〜5 段で味方が行ける北の端）は、射程にも帯の先にも入らない
+		local sakuKyori = math.abs((saku :: Haichi.MonIchi).z - yaguraIchi.z)
+		expect(sakuKyori > yaguraGyo.Shatei and sakuKyori > yaguraGyo.Nagasa).toBe(true)
+		local function yaneOf(butaiId: string): boolean
+			local ran = butaiOf(butaiId).tobidogu :: { shurui: string, yane: boolean? }
+			return ran.yane == true
+		end
+		expect(Tobidogu.uteru(true, yaneOf("TekiTeppo6"))).toBe(true)
+		expect(Tobidogu.uteru(true, yaneOf("TekiTeppo5"))).toBe(false)
 		-- 開始時からいる敵軍の合計は約 2 万（守備 810 + 孫市の兵 3000 + 将 6 隊 8000 + 鉄砲頭 8 隊 8000）。祭壇の灯を壊しに
 		-- 来る 5 隊（段の効果で出る。80・80・100・100・150）を足して 20320
 		-- 罠の窮地の伏兵の頭の 5 隊（#407。窮地の行が出す。500・1000・900 × 3）を足して 24520

@@ -13802,6 +13802,16 @@ do
 	-- 開始時の士気（Shiki 節の StageInitial。敵 60・味方 60）。敵は 60 から始める（#405 の PM判断 2026-12-08 09:10。前は 80 で、
 	-- 策を 2 つ落とすと上限の 100 に当たり、失敗の積み上がりが見えなかった）
 	Config.Shiki.StageInitial.Iga4 = { Tekigun = 60, Mikatagun = 60 }
+	-- 罠（#407）の「鉄砲櫓の一斉射撃」（8 段。本山の鉄砲櫓の隊 TekiTeppo6 の飛び道具の種類。Tobidogu 節の Shurui の行）。
+	-- 鉄砲の行（Teppo）の写しに、櫓の上からの広い射線だけを書き替える: 帯の幅 5 → 14、射程 80 → 100（本山の木戸の口から
+	-- 櫓の拠点の中心までが 80）、帯の長さ 90 → 110。帯の数は 3 のまま（同時の帯の上限 ObiMax 8 は変えない）。狙う秒・
+	-- 込め直し・威力・ガード割れ・乱れ・兵の組は鉄砲と同じ値を読む（鉄砲の行を変えれば一緒に変わる）。雨でも撃てるのは、
+	-- 配置の部隊の屋根の下の印（Haichi.luau の tobidogu の yane）。仮の値で、遊んで決める
+	local yaguraTeppo = table.clone(Config.Tobidogu.Shurui.Teppo)
+	yaguraTeppo.Haba = 14
+	yaguraTeppo.Shatei = 100
+	yaguraTeppo.Nagasa = 110
+	Config.Tobidogu.Shurui.TeppoYagura = yaguraTeppo
 	-- 罠（#407）の伏せ鉄砲の窮地の見た目の種類（Kyuchi 節の Mitame の行。草むらから立つ土煙。演出は伏兵と同じで、不覚の
 	-- 台詞の表 Kyuchi.luau の FUKAKU を伏兵と分けるための行）
 	Config.Kyuchi.Mitame.FuseTeppo = { Araware = "Tsuchikemuri" }
