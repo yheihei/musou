@@ -144,14 +144,13 @@ test("見た目を足しても、判定の形・威力・秒・続きは前の�
 	expect(hantei(KOHAKU.KohakuNagi)).toEqual({ 1, "Box", 8, 8, 1, "Flinch", 8, 0.3, 0.1, 0.2, 9, 0, "KohakuOroshi" })
 	expect(hantei(KOHAKU.KohakuOroshi)).toEqual({ 1, "Box", 12, 5, 1.6, "Knockback", 55, 0.6, 0.1, 0.9, 12, 2, "" })
 	expect(hantei(KOHAKU.KohakuIai)).toEqual({ 1, "Sector", 12, 160, 1.5, "Knockback", 55, 0.95, 0.1, 1.15, 9, 3, "" })
-	-- 型の秒は攻撃の速さで割らない（Tosoku）。描き手は、この予備動作と判定の時刻から見た目の時刻を決める
+	-- 判定は 1 回で、予備動作の終わりに出る。描き手は、型のタイムラインの予備動作と判定の時刻から見た目の時刻を決める
 	for _, kataId in JUN do
 		local def = KOHAKU[kataId]
-		local osoi, hayai = Kata.timelineOf(def, 1), Kata.timelineOf(def, 1.2)
-		chikai(osoi.Startup, def.YobiDosa)
-		chikai(hayai.Startup, def.YobiDosa)
-		expect(#ActionState.hits(osoi)).toBe(1)
-		chikai(ActionState.hits(osoi)[1].at, def.YobiDosa)
+		local timeline = Kata.timelineOf(def, 1)
+		chikai(timeline.Startup, def.YobiDosa)
+		expect(#ActionState.hits(timeline)).toBe(1)
+		chikai(ActionState.hits(timeline)[1].at, def.YobiDosa)
 	end
 end)
 

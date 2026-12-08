@@ -36,15 +36,18 @@ local TEMAE_HABA = 2
 -- 裂け目の、地面からの高さと厚み（細い線。予兆の印を覆わない）
 local JI_UKI = 0.24
 local JI_ATSUSA = 0.1
--- 抜き打ちの溜め: 刃筋の細い線の太さと透明度（始めと、抜く直前）
-local SEN_FUTOSA = 0.14
-local SEN_TOUMEI = 0.6
-local SEN_TOUMEI_OWARI = 0.3
--- 鞘口の光: 芯の玉と暈の玉の大きさ（始めと終わり）、暈の透明度、刀が見つからない体での鞘口の位置（体の向きを前とした、
--- 足もとからの右・高さ・前）
+-- 抜き打ちの溜め: 刃筋の細い線の太さと透明度（始めと、抜く直前）。細くても扇の向きと広さが読める濃さにする
+-- （おえんの宙の糸と同じくらい。太さ 0.16・透明度 0.2〜0.02）
+local SEN_FUTOSA = 0.18
+local SEN_TOUMEI = 0.3
+local SEN_TOUMEI_OWARI = 0.05
+-- 鞘口の光: 芯の玉の大きさ（始めと終わり）と抜く直前の閃きで足す割合、暈の玉の倍率と透明度（体を覆わない大きさ。
+-- 暈はいちばん大きい時で 2 スタッドより小さい）、刀が見つからない体での鞘口の位置（体の向きを前とした、足もとからの
+-- 右・高さ・前）
 local TAMA_HAJIME = 0.3
-local TAMA_OWARI = 1.1
-local KASA_BAI = 2.1
+local TAMA_OWARI = 1
+local TAMA_HIRAMEKI = 0.25
+local KASA_BAI = 1.5
 local KASA_TOUMEI = 0.7
 local SAYAGUCHI = Vector3.new(-1.1, 2.9, -0.5)
 
@@ -286,7 +289,8 @@ egakite[KohakuZan.IAI] = {
 				local tame = KohakuZan.tameOf(nukuAt, t)
 				local base = kijunOf(root, ashimoto)
 				local kuchi = sayaguchiOf(model, base)
-				local okisa = (TAMA_HAJIME + (TAMA_OWARI - TAMA_HAJIME) * tame.hikari) * (1 + 0.35 * tame.hirameki)
+				local okisa = (TAMA_HAJIME + (TAMA_OWARI - TAMA_HAJIME) * tame.hikari)
+					* (1 + TAMA_HIRAMEKI * tame.hirameki)
 				tama.Size = Vector3.new(okisa, okisa, okisa)
 				tama.Position = kuchi
 				tama.Transparency = 0.25 - 0.25 * tame.hikari
@@ -356,9 +360,9 @@ egakite[KohakuZan.IAI] = {
 		end)
 	end,
 	atari = function(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
-		-- 抜いた左の腰で散る狐火の火花と、カメラの揺れ（弧は hajime の続く見た目が描く）
+		-- 抜いた左の腰で散る狐火の火花を少し（体のそばに留める）と、カメラの揺れ（弧は hajime の続く見た目が描く）
 		local base = kijunOf(bamen.root, bamen.ashimoto)
-		dogu.chirasu(base * SAYAGUCHI, dogu.KIRAMEKI, dogu.iroOf(bamen.def.Iro2), 10, 0.8, 5)
+		dogu.chirasu(base * SAYAGUCHI, dogu.KIRAMEKI, dogu.iroOf(bamen.def.Iro2), 8, 0.7, 3)
 		dogu.shime(bamen.def, bamen.root.Position, bamen.hankei)
 	end,
 }
