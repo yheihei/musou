@@ -18,7 +18,8 @@
 -- 秒を決め打ちにしない（ステージが型を速くしても、同じ割合で進む）。
 -- 予備動作の間の見た目は、型を出し始めてからの秒と体の今の位置だけで姿が決まる（途中から見え始めても同じ姿になる。向き直りにも
 -- 付いていく）。のけぞって型をやめた時は bamen.jotai.kesu が片付ける。
--- 部品の数（dogu.buhin）: 払い・返しは 18（帯 6・芯 6・珠 5・粒の元 1）、喝は 23（玉 2・筋 2・気の粒 6・波 12・粒の元 1）
+-- 部品の数（dogu.buhin。#317 の重さの記録は 1 フレームに作った数の最大）: 払い・返しは当たりのフレームに 18（帯 6・芯 6・
+-- 珠 5・粒の元 1）。喝は出し始めのフレームに 10（玉 2・筋 2・気の粒 6）、当たりのフレームに 13（波 12・粒の元 1）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -110,10 +111,28 @@ local function atariNoToki(bamen: Bamen): number
 	return if hits[1] then hits[1].at else bamen.timeline.Startup
 end
 
--- 体の中の、名前 name の骨か部品（掌の位置を読む）と、その今の位置
-local function teWoSagasu(model: Model, name: string): Instance?
-	local found = model:FindFirstChild(name, true)
-	return if found and (found:IsA("Bone") or found:IsA("BasePart")) then found else nil
+-- 体の中の、右と左の手の関節（骨の体は骨、R15 の体は部品。無ければ nil。掌の位置を読む）と、その今の位置
+local function teWoSagasu(model: Model): { Instance? }
+	local migi: Instance? = nil
+	local hidari: Instance? = nil
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("Bone") then
+			if descendant.Name == "RightHand" then
+				migi = migi or descendant
+			elseif descendant.Name == "LeftHand" then
+				hidari = hidari or descendant
+			end
+		end
+	end
+	if not migi then
+		local part = model:FindFirstChild("RightHand")
+		migi = if part and part:IsA("BasePart") then part else nil
+	end
+	if not hidari then
+		local part = model:FindFirstChild("LeftHand")
+		hidari = if part and part:IsA("BasePart") then part else nil
+	end
+	return { migi, hidari }
 end
 
 local function teNoIchi(te: Instance?): Vector3?
@@ -223,7 +242,7 @@ local function katsuHajime(dogu: Dogu, bamen: Bamen)
 	local yobi = bamen.timeline.Startup
 	local atariAt = atariNoToki(bamen)
 	local kazu = math.clamp(math.floor(def.Kazu), 1, KI_MAX)
-	local te: { Instance? } = { teWoSagasu(bamen.model, "RightHand"), teWoSagasu(bamen.model, "LeftHand") }
+	local te = teWoSagasu(bamen.model)
 	local tama: { Part } = {}
 	local suji: { Part } = {}
 	for index = 1, 2 do
