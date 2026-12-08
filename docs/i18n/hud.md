@@ -1338,3 +1338,31 @@ PM判断（2026-10-22 13:45）で、固定札は拠点の名前・軍・状態�
 | `KoteiFuda.Gun.Tekigun` | 固定札の2行目の `{gun}`（敵軍の拠点） | 敵軍 | Enemy | なし | `src/shared/LabelSentaku.luau:163`（固定札に渡すのは `src/shared/KoteiFuda.luau:157`） | 訳案 | 用語 軍、`ead10a9` で足した、名札の2行目（`Label.Kyoten.Detail.Tekigun`）と同じく Forces を省いた |
 | `KoteiFuda.Jotai.Koritsu` | 固定札の1行目の右端の状態の札（孤立した拠点） | 孤立 | Isolated | なし | `src/shared/LabelSentaku.luau:550`（札にするのは `src/shared/KoteiFuda.luau:143`、出すのは `src/client/Controllers/LabelSentakuController.luau:371`） | 訳案 | 用語 孤立、`ead10a9` で足した、名札の文の末尾の「 孤立」と同じ定数を引くが、状態の名前として訳せるように Key を分けた、孤立を色だけで示さない（PM判断 2026-10-19 09:45）、推定超過（札は 14px の太字で英語は約61px、日本語は約30px。名前の欄が通常の形で約105px、省スペース版で約53px に狭まり、名前は 14px まで縮めて末尾を切るので、通常の形は Foot of the Pass・Fuma Main Camp・`066ce85` の Above the Cliff、省スペース版は Upriver のほかの名前の末尾が切れる見込み）、PM判断（2026-10-22 13:45）で名前の末尾の省略は許し、札は消さない |
 | `KoteiFuda.Jotai.Hyoroko` | 固定札の1行目の右端の状態の札（兵糧庫にした拠点） | 兵糧庫 | Granary | なし | `src/shared/Hikei.luau:113`（札にするのは `src/shared/KoteiFuda.luau:146`、出すのは `src/client/Controllers/LabelSentakuController.luau:371`） | 訳案 | `ead10a9` で足した、秘計の兵糧庫の名前（hikei-tokugi.md の `Hikei.Hyoroko.Name`）を引くが、拠点の状態の名前として訳せるように Key を分けた（戦場の札の `Senjo.Hyoroko` も別の Key）、推定超過（札は 14px の太字で英語は約58px、日本語は約44px。名前の欄が通常の形で約108px、省スペース版で約56px に狭まり、切れる名前は `KoteiFuda.Jotai.Koritsu` と同じ） |
+
+## 文字の表にあって、この一覧に行の無かったキー（#424）
+
+#392 で文を `src/shared/MojiHyoHud.luau` へ移した時に、この一覧の ID（仮）に無いキーが残った（#392 の side ⑤）。2026-12-08 に表のキー 190 個をこの一覧の ID の列と照らすと、行の無いキーは 48 個だった。
+うち 29 個は、画面に出なくなった文としてこの一覧から消した行のキーで（帰還・帰還不能・再編・再編中断・中断の理由・再出撃待ち・補充の帰還の知らせなど。上の各節と README の「消した文言」）、表には文が残っているが行は足さない。
+残りの 19 個を下に足した（#392 の報告の「18 個」は数え直すと 19 個）。英訳は表の 3 つ目の値をそのまま写した（正は `MojiHyoHud.luau`）。幅は見積もっていない。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Ketchaku.Title.Taoreta` | 決着の表示の大きい文（敗北。守る人物が倒れた。#159） | {name}が倒れた！ | {name} Went Down! | `{name}` 倒れた人物のキャラクターの名前 | `src/shared/Ketchaku.luau` の `haibokuTitle` | 訳案 | 名前を引けない時は `Ketchaku.Title.NakamaFallback` |
+| `Ketchaku.Title.NakamaFallback` | 決着の表示の大きい文（敗北。守る人物が倒れたが、名前を引けない） | 仲間が倒れた！ | An Ally Went Down! | なし | `src/shared/Ketchaku.luau` の `haibokuTitle` | 訳案 |  |
+| `Ketchaku.Title.Defeat` | 決着の表示の大きい文（敗北。上のどの理由でもない時の控え） | 敗北 | Defeat | なし | `src/shared/Ketchaku.luau` の `haibokuTitle` | 訳案 | リザルトの見出し（result.md の `Result.Headline.Defeat`）と同じ語 |
+| `Namae.Narabi` | 名前を 2 つ並べるつなぎ（3 つからは前から畳む）。窮地の知らせ・拠点の危機の案内・撃破の札のまとめ | {mae}・{ato} | {mae}, {ato} | `{mae}` 前の名前（並べ終えた分）、`{ato}` 次の名前 | `src/shared/GundanNotice.luau` の `narabiOf`・`narabiFugoOf` | 訳案 | 「令・紫苑」／ Rei, Shion |
+| `Namae.Ra` | 並べた名前が枠に入らない時の、最初の名前と人数 | {name}ら{ninzu}人 | {name} & co. ({ninzu}) | `{name}` 最初の名前、`{ninzu}` 人数 | `src/shared/GundanNotice.luau` の `matomeNameOf`・`kyuchiKohoOf` | 訳案 | 「カルマら3人」／ Karma & co. (3) |
+| `GundanNotice.Uchitori.TitleCount` | 敵将の撃破の札の見出し（別の将の撃破をまとめた時。#213） | {name}を撃破！ ×{count} | Defeated {name}! ×{count} | `{name}` 将の名前（同じ表示名は 1 回。`Namae.Narabi` で並べる）、`{count}` 将の数 | `src/shared/GundanNotice.luau` の `uchitoriTitleOf` | 訳案 | 1 人だけなら `GundanNotice.Uchitori.Title` |
+| `GundanNotice.Kyoteki.Title` | 倒せない強敵が現れた知らせの見出し（#331） | 強敵 {name} 現る | Strong foe {name} appears | `{name}` 将の戦場の名前 | `src/shared/GundanNotice.luau` の `titleOf`（送るのは `GundanService.kyotekiShirase`） | 訳案 | 添える文は無い |
+| `GundanNotice.Kyuchi.TitleFukusu` | 窮地の知らせの見出し（何人かをまとめた名前。#339） | {name}が伏兵に囲まれた！ | {name} are surrounded by an ambush! | `{name}` 並べた名前（`Namae.Narabi`・`Namae.Ra`） | `src/shared/GundanNotice.luau` の `kyuchiKohoOf`（キーは `ninzuKeyOf`） | 訳案 | 日本語は 1 人の `GundanNotice.Kyuchi.Title` と同じ文。英語は動詞の形だけが違う |
+| `GundanNotice.Kyuchi.TitleTan` | 窮地の知らせの見出し（枠に入らない時の「伏兵に」を省いた形。1 人） | {name}が囲まれた！ | {name} is surrounded! | `{name}` 名前 | `src/shared/GundanNotice.luau` の `kyuchiKohoOf` | 訳案 | この一覧の前の ID は `GundanNotice.Kyuchi.TitleMatome`（「窮地の知らせと目標（伊賀3）」の行） |
+| `GundanNotice.Kyuchi.TitleTanFukusu` | 同じ形の、何人かをまとめた名前 | {name}が囲まれた！ | {name} are surrounded! | `{name}` 並べた名前 | `src/shared/GundanNotice.luau` の `kyuchiKohoOf` | 訳案 | 日本語は `GundanNotice.Kyuchi.TitleTan` と同じ文 |
+| `GundanNotice.Kyuchi.TitleJakutai` | 窮地の知らせの見出し（囲まれた将に弱体を掛ける罠。#372） | {name}が{jakutai}で弱体化！ | {name} weakened by {jakutai}! | `{name}` 名前（並べた名前も）、`{jakutai}` 弱体の名前（`Jakutai.<名前>.Name`。表に行が無く今は日本語のまま。#420） | `src/shared/GundanNotice.luau` の `kyuchiKohoOf` | 訳案 | 伊賀3 だけ |
+| `GundanNotice.Utareta.TitleFukusu` | 囲まれた将が倒された知らせの見出し（何人かをまとめた名前） | {name}が討たれた… | {name} have fallen... | `{name}` 並べた名前 | `src/shared/GundanNotice.luau` の `titleOf` | 訳案 | 日本語は 1 人の `GundanNotice.Utareta.Title` と同じ文 |
+| `RaishuNotice.Title` | 増援の来襲の知らせの見出し（#330） | {name}から増援が来襲！ | Reinforcements incoming from {name}! | `{name}` 拠点の名前 | `src/shared/RaishuNotice.luau` の `titleOf` | 訳案 | 伊賀2 の新しい配置の無限の追手 |
+| `KyotenKiki.TitleOoi` | 拠点の危機の案内（3 つ以上の拠点をまとめた時） | {kyoten}が危ない！ 救援を | {kyoten} are in danger! Send help | `{kyoten}` 並べた拠点の名前（`Namae.Narabi`） | `src/shared/KyotenKiki.luau` の `matomeTitleOf` | 訳案 | 1 つは `KyotenKiki.Title`、2 つは `KyotenKiki.TitleMatome`。日本語は `KyotenKiki.Title` と同じ文 |
+| `Minimap.Shosai.ButaiName.Goei` | ミニマップの詳細の部隊名（付いてくる人物の部隊。#159） | {jonin}の隊 | {jonin}'s Unit | `{jonin}` 人物の名前 | `src/shared/ButaiJotai.luau` の `NAME_KEY` | 訳案 | 「令の隊」／ Rei's Unit |
+| `Label.Kyoten.Detail` | 拠点の名札の 2 行目（ワールドの名札） | {gun} {midashi} {taikyu}/{taikyuMax} | {gun} {midashi} {taikyu}/{taikyuMax} | `{gun}` 軍の名前（`KoteiFuda.Gun.*`）、`{midashi}` 耐久の見出し（`Label.Kyoten.Taikyu`）、`{taikyu}` 今の耐久、`{taikyuMax}` 上限 | `src/shared/LabelSentaku.luau` の `kyotenText` | 訳案 | 並びだけの行（言語で順を替えられるように表に置いた。#392） |
+| `Label.Kyoten.DetailKoritsu` | 拠点の名札の 2 行目（孤立した拠点） | {gun} {midashi} {taikyu}/{taikyuMax} {koritsu} | {gun} {midashi} {taikyu}/{taikyuMax} {koritsu} | 上の 4 つと、`{koritsu}` 孤立の語（`KoteiFuda.Jotai.Koritsu`） | `src/shared/LabelSentaku.luau` の `kyotenText` | 訳案 | 並びだけの行 |
+| `Label.Kyoten.Taikyu` | 拠点の名札と固定札の 2 行目の `{midashi}` | 耐久 | Durability | なし | `src/shared/LabelSentaku.luau` の `kyotenDetailParts` | 訳案 | 用語 耐久 |
+| `KoteiFuda.Midashi` | 固定札の 2 行目の、軍の名前と「耐久」の並び | {gun} {midashi} | {gun} {midashi} | `{gun}` 軍の名前、`{midashi}` 耐久の見出し | `src/shared/KoteiFuda.luau` の `midashiOf` | 訳案 | この一覧の前の ID は `KoteiFuda.Taikyu`（「{gun} 耐久」。上の「中にいる拠点の固定札」の行）。省スペース版はこの後ろに数を続ける（`KoteiFuda.CompactDetail`。スマホ幅の英語は欄に収まるまで字を縮める。#424） |

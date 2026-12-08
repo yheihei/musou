@@ -137,10 +137,12 @@ label.Text = Moji.get("Result.Elapsed", { time = "12:34" }) -- ja「経過時間
 | [title-lobby.md](title-lobby.md) | 37 | 37 | 0 | 0 | 0 |
 | [selection.md](selection.md) | 94 | 94 | 0 | 0 | 0 |
 | [hikei-tokugi.md](hikei-tokugi.md) | 77 | 77 | 0 | 0 | 0 |
-| [hud.md](hud.md) | 173 | 173 | 0 | 0 | 0 |
+| [hud.md](hud.md) | 192 | 192 | 0 | 0 | 0 |
 | [result.md](result.md) | 26 | 26 | 0 | 0 | 0 |
-| [names.md](names.md) | 144 | 133 | 0 | 11 | 0 |
-| 計 | 551 | 540 | 0 | 11 | 0 |
+| [names.md](names.md) | 146 | 135 | 0 | 11 | 0 |
+| 計 | 572 | 561 | 0 | 11 | 0 |
+
+#424 で、台詞の話者の欄の首領の 2 行（names.md の `Senjo.Washa.Mikatagun.Shuryo`・`Senjo.Washa.Tekigun.Shuryo`。#393 で表に足した行）と、文字の表にあってこの一覧に行の無かった 19 行（hud.md の最後の節。`Ketchaku.Title.Taoreta` など。#392 で表へ移した時に残ったキー）を足した（訳案 21。上の表はこの 21 行を足しただけで、表の行から数え直してはいない。hud.md の行の無いキーは 48 個あり、29 個は画面に出なくなった文として消した行なので足していない）。
 
 #360 で、伊賀3 の敵の罠の名前の 4 行（hud.md の `Wana.Iga3.HiNoHori.Name`・`Wana.Iga3.AburaNoSawa.Name`・`Wana.Iga3.Rakuseki.Name`・`Wana.Iga3.Bakuha.Name`）を消した（#342 で罠の行が `Wana.luau` から無くなり、文が画面に出なくなった。下の「消した文言」。上の表はこの 4 行を引いただけで、表の行から数え直してはいない）。
 
