@@ -49,8 +49,10 @@
 --   （Dankai.SAKU_ATTRIBUTE。「Monomi:Seiko,Yodo:Shippai」）に書き、kekkaOf でも引ける（読む側は、この状態か、下の効果の
 --   受け口で受ける）。条件つきの効果（表の効果の欄 moshi）は、指した段の済み方が合う時だけ起こす（Dankai.kokaOkoruKa。
 --   起こさなかった効果は記録に KokaTobashi）。耐える段（Taeru）は、番の間に将が倒れたら（JoninService.defeated）その場で
---   失敗として進む（記録は JikanGire でなく Shippai → Sunda）
--- - ほかのサービスが受ける効果（TobidoguKae・HeikiKae。#405）は、受け口（setKokaUke）へ渡す。ここは飛び道具・攻城兵器の
+--   失敗として進む（記録は JikanGire でなく Shippai → Sunda）。番が来た時に将がもう倒れている時も、その評価で失敗として
+--   進む（#405 の PM判断 2026-12-08 09:10。今倒れているかを taoreteiru で Dankai.susumu に渡す。秒は進まず、段の番を読む
+--   狙撃も飛ばない）
+-- - ほかのサービスが受ける効果（TobidoguKae・HeikiKae・TobidoguKarauchi。#405）は、受け口（setKokaUke）へ渡す。ここは飛び道具・攻城兵器の
 --   サービスを知らない（どちらもこのサービスを読むので、こちらから読むと輪になる）。受け口の無い効果は記録に KokaUkeNashi
 -- - 効果は出撃の通し番号（kai）ごと。前の出撃の段の進みが、次の出撃の門や部隊を動かさない（出撃のたびに記録を作り直し、
 --   効果は記録を作った出撃の間だけ起こす）
@@ -69,6 +71,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Heiki = require(ReplicatedStorage.Shared.Heiki)
+local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Keshiki = require(ReplicatedStorage.Shared.Keshiki)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
@@ -144,7 +147,8 @@ end
 export type KokaUke = (koka: Dankai.Koka, stageId: string, danId: string) -> string?
 local kokaUke: { [string]: KokaUke } = {}
 
--- 効果の種類 shurui（TobidoguKae・HeikiKae）を受ける関数を渡す（#405。TobidoguService・HeikiService が start で渡す）
+-- 効果の種類 shurui（TobidoguKae・HeikiKae・TobidoguKarauchi）を受ける関数を渡す（#405。TobidoguService・HeikiService が
+-- start で渡す）
 function DankaiService.setKokaUke(shurui: string, uke: KokaUke)
 	kokaUke[shurui] = uke
 end
@@ -324,6 +328,13 @@ local function totatsu(current: Dankai.State): boolean
 	return false
 end
 
+-- 将 id が今、戦場で倒れているか（耐える段の番が来た時に、守る将がもう倒れていれば失敗にする。#405 の PM判断 2026-12-08
+-- 09:10。Dankai.susumu の taoreteiru）。まだ戦場に着いていない将（待つ部隊の将）と、いない将は false
+local function taoreteiru(id: string): boolean
+	local jonin = JoninService.get(id)
+	return jonin ~= nil and Jonin.isDefeated(jonin)
+end
+
 -- ステージ stageId の段 danId の効果 1 件を起こす
 local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 	if koka.shurui == "ShikiAgeru" then
@@ -376,10 +387,10 @@ local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 		local kawatta = TenkiService.set(koka.tenki :: any)
 		nokosu(if kawatta then "Tenki" else "TenkiKawarazu", tostring(koka.tenki))
 	elseif kokaUke[koka.shurui] then
-		-- ほかのサービスが受ける効果（#405。TobidoguKae・HeikiKae）
+		-- ほかのサービスが受ける効果（#405。TobidoguKae・HeikiKae・TobidoguKarauchi）
 		local bun = kokaUke[koka.shurui](koka, stageId, danId)
 		nokosu(koka.shurui, bun or danId)
-	elseif koka.shurui == "TobidoguKae" or koka.shurui == "HeikiKae" then
+	elseif koka.shurui == "TobidoguKae" or koka.shurui == "HeikiKae" or koka.shurui == "TobidoguKarauchi" then
 		nokosu("KokaUkeNashi", `{danId}:{koka.shurui}`)
 		warn(`[Dankai] 段 {danId} の効果 {koka.shurui} の受け口が無い`)
 	elseif koka.shurui == "SetsudanMenjo" then
@@ -562,7 +573,7 @@ local function hyoka(kyosei: boolean?, shippai: boolean?)
 	-- 時刻を渡して、制限時間のある段（段の欄 seigenByo。#399）の秒を数える。時間切れで進んだ段も済んだ段として効果を起こす
 	local kekka = if kyosei
 		then Dankai.tobasu(current, shippai)
-		else Dankai.susumu(current, totatsu(current), os.clock())
+		else Dankai.susumu(current, totatsu(current), os.clock(), taoreteiru)
 	for _, id in kekka.sunda do
 		if table.find(kekka.shippai, id) then
 			-- 制限時間のある段は時間切れ、耐える段は将が倒れた（#405）

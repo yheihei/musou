@@ -447,3 +447,48 @@ test(
 		end
 	end
 )
+
+test(
+	"斉射の音と煙だけを出す隊（段の効果 TobidoguKarauchi。#405）: 書いた部隊と、その軍団の作り直した部隊のうち、兵が残り、飛び道具の欄があり、天気で撃てる隊。欄のある部隊が無いステージでは空",
+	function()
+		local function koho(
+			id: string,
+			heisu: number,
+			gundan: string?,
+			setsu: boolean,
+			yane: boolean?
+		): Tobidogu.KarauchiKoho
+			return { id = id, heisu = heisu, gundan = gundan, setsu = setsu, yane = yane == true }
+		end
+		local senjo = {
+			koho("TekiTeppo1", 1000, "TekiTeppo1", true),
+			koho("TekiTeppo2", 800, "TekiTeppo2", true),
+			-- 全滅した隊は出さない
+			koho("TekiTeppo3", 0, "TekiTeppo3", true),
+			-- 書いていない鉄砲隊と、飛び道具の欄の無い部隊は出さない
+			koho("TekiTeppo4", 1000, "TekiTeppo4", true),
+			koho("TekiSakuNaka", 45, "TekiSakuNaka", false),
+			-- 増援で作り直した部隊は、軍団の ID で引く（配置の欄を引き継ぐ）
+			koho("Zoen12", 300, "TekiTeppo3", true),
+			-- 屋根の下の隊
+			koho("TekiTeppo6", 1000, "TekiTeppo6", true, true),
+		}
+		local saku = { "TekiTeppo1", "TekiTeppo2", "TekiTeppo3" }
+		expect(Tobidogu.karauchiOf(saku, senjo, false)).toEqual({ "TekiTeppo1", "TekiTeppo2", "Zoen12" })
+		-- 雨の間は、屋根の下の隊だけ
+		expect(Tobidogu.karauchiOf(saku, senjo, true)).toEqual({})
+		expect(Tobidogu.karauchiOf({ "TekiTeppo1", "TekiTeppo6" }, senjo, true)).toEqual({ "TekiTeppo6" })
+		-- 同じ部隊を 2 度書いても 1 回。書いた順でなく戦場の並びの順
+		expect(Tobidogu.karauchiOf({ "TekiTeppo2", "TekiTeppo1", "TekiTeppo2" }, senjo, false)).toEqual({
+			"TekiTeppo1",
+			"TekiTeppo2",
+		})
+		-- 飛び道具の欄の無い部隊を書いても出さない。軍団の帳簿に無い部隊（gundan が nil）は部隊 ID だけで引く
+		expect(Tobidogu.karauchiOf({ "TekiSakuNaka", "Inai" }, senjo, false)).toEqual({})
+		expect(Tobidogu.karauchiOf({ "Kari" }, { koho("Kari", 10, nil, true) }, false)).toEqual({ "Kari" })
+		-- 書いていない・戦場に部隊がいない・飛び道具の欄のある部隊が 1 つも無いステージ（伊賀1〜3）では何も起きない
+		expect(Tobidogu.karauchiOf({}, senjo, false)).toEqual({})
+		expect(Tobidogu.karauchiOf(saku, {}, false)).toEqual({})
+		expect(Tobidogu.karauchiOf(saku, { koho("TekiTeppo1", 100, "TekiTeppo1", false) }, false)).toEqual({})
+	end
+)

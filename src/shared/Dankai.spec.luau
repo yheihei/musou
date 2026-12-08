@@ -87,6 +87,18 @@ local function butaiOf(stageId: string): { [string]: boolean }
 	return result
 end
 
+-- 配置の飛び道具の欄のある部隊（#405。効果 TobidoguKarauchi の部隊を照らす）
+local function tobidoguOf(stageId: string): { [string]: boolean }
+	local haichi = Haichi.get(stageId)
+	local result = {}
+	for _, butai in if haichi then haichi.butai else {} do
+		if butai.tobidogu then
+			result[butai.id] = true
+		end
+	end
+	return result
+end
+
 -- 見本の 3 段（上忍 1 人の撃破 → 上忍 1 人の撃破 → 到達）。段の進め方を確かめるための表で、どのステージにも無い
 local MIHON_ID = "DankaiMihon"
 local MIHON: Dankai.Teigi = {
@@ -130,7 +142,8 @@ test(
 			shuryoOf,
 			Haichi.mochikomiOf,
 			mochibaOf,
-			butaiOf
+			butaiOf,
+			tobidoguOf
 		)).toEqual({})
 	end
 )
@@ -2591,7 +2604,7 @@ test(
 )
 
 test(
-	"耐える段（Taeru。#405）: 番が来てから byo 秒、将が倒れなければ済む。番の間に倒れたら、その時に失敗で進む。番の前に倒れていたことは数えない。示すのは条件の拠点。残りの秒は制限時間と同じ口で読め、窓口で替えられる",
+	"耐える段（Taeru。#405）: 番が来てから byo 秒、将が倒れなければ済む。番の間に倒れたら、その時に失敗で進む。番の前に 1 度倒れても、番の時に立っていれば数えない。示すのは条件の拠点。残りの秒は制限時間と同じ口で読め、窓口で替えられる",
 	function()
 		local teigi = sakuMihon()
 		local function inoriMade(state: Dankai.State)
@@ -2601,7 +2614,7 @@ test(
 			Dankai.susumu(state, false, 100)
 		end
 		teigiDe(teigi, function()
-			-- 番の前に倒れていた将は数えない
+			-- 番の前に 1 度倒れた将は数えない（今倒れているかを渡さない呼び出し。渡す呼び出しは下のテスト）
 			local state = Dankai.new(MIHON_ID) :: Dankai.State
 			Dankai.susumu(state, false, 0)
 			Dankai.okiru(state, "KariSakuya")
@@ -2681,7 +2694,101 @@ test(
 )
 
 test(
-	"策の効果の表の誤り（#405）は検査に出る: 条件の段が後の段・失敗しない段、耐える段の秒と将、量の名前、兵数を減らす部隊、台詞、天気、替える欄の無い飛び道具の効果、兵器の値の組",
+	"耐える段の番が来た時に、守る将がもう倒れていたら、その時に失敗で進む（#405 の PM判断 2026-12-08 09:10。秒を進めない）。再起して立っている将は数えず、ほかの将が倒れていても進まない。耐える段の無い表は、渡しても何も変わらない",
+	function()
+		local teigi = sakuMihon()
+		-- 今倒れている将の集合から、susumu に渡す関数を作る。聞かれた将を kiita に残す
+		local function taoreteiruOf(taoreta: { [string]: boolean }, kiita: { string }?): (jonin: string) -> boolean
+			return function(jonin: string): boolean
+				if kiita then
+					table.insert(kiita, jonin)
+				end
+				return taoreta[jonin] == true
+			end
+		end
+		teigiDe(teigi, function()
+			-- 番の前に倒れ、倒れたまま番が来た: 前の段が済んだのと同じ呼び出しで、失敗として進む（秒は 0 のまま）
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			local taoreta = { KariSakuya = true }
+			Dankai.susumu(state, false, 0, taoreteiruOf(taoreta))
+			Dankai.okiru(state, "KariSakuya")
+			expect(state.taoreta).toEqual({})
+			Dankai.seiatsu(state, "Toride3")
+			Dankai.okiru(state, "KariKohaku")
+			local kekka = Dankai.susumu(state, false, 100, taoreteiruOf(taoreta))
+			expect(kekka.sunda).toEqual({ "Monomi", "Sho", "Inori" })
+			expect(kekka.shippai).toEqual({ "Inori" })
+			expect(kekka.owari).toBe(true)
+			expect(kekka.tsugi).toBe(nil)
+			expect(kekka.kyuchiOkosu).toEqual({})
+			expect(Dankai.kekkaOf(state, "Inori")).toBe("Shippai")
+			-- 失敗の報いだけが起きる
+			expect(okoruMon(teigi, state, "Inori")).toEqual({ "Mon2" })
+			expect(Dankai.sakuTextOf(state)).toBe("Monomi:Seiko,Inori:Shippai")
+		end)
+		teigiDe(teigi, function()
+			-- 番の前に倒れたが、再起して番の時に立っている: 数えない。番の間は 30 秒で済む
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			local taoreta: { [string]: boolean } = { KariSakuya = true }
+			Dankai.susumu(state, false, 0, taoreteiruOf(taoreta))
+			Dankai.okiru(state, "KariSakuya")
+			Dankai.seiatsu(state, "Toride3")
+			taoreta.KariSakuya = nil
+			-- ほかの将（倒す相手の狐白）が倒れていても、耐える段は進まない
+			taoreta.KariKohaku = true
+			Dankai.okiru(state, "KariKohaku")
+			local kiita: { string } = {}
+			local kekka = Dankai.susumu(state, false, 100, taoreteiruOf(taoreta, kiita))
+			expect(kekka.sunda).toEqual({ "Monomi", "Sho" })
+			expect((kekka.tsugi :: Dankai.Dan).id).toBe("Inori")
+			-- 聞くのは、耐える段の守る将だけ
+			expect(kiita).toEqual({ "KariSakuya" })
+			expect(Dankai.nokoriByoOf(state, 110)).toBe(20)
+			expect(Dankai.susumu(state, false, 129.9, taoreteiruOf(taoreta)).sunda).toEqual({})
+			local owari = Dankai.susumu(state, false, 130, taoreteiruOf(taoreta))
+			expect(owari.sunda).toEqual({ "Inori" })
+			expect(owari.shippai).toEqual({})
+			expect(Dankai.kekkaOf(state, "Inori")).toBe("Seiko")
+		end)
+		teigiDe(teigi, function()
+			-- 窓口で前の段を飛ばして番が来た時も、次の評価で失敗として進む（時刻を渡さない評価でも）
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			Dankai.susumu(state, false, 0)
+			Dankai.tobasu(state)
+			Dankai.tobasu(state)
+			expect((Dankai.imaOf(state) :: Dankai.Dan).id).toBe("Inori")
+			local kekka = Dankai.susumu(state, false, nil, taoreteiruOf({ KariSakuya = true }))
+			expect(kekka.sunda).toEqual({ "Inori" })
+			expect(kekka.shippai).toEqual({ "Inori" })
+		end)
+		-- 耐える段の無い表（伊賀2・伊賀3）は、関数を渡しても聞かれず、進み方は渡さない時と同じ
+		for _, stageId in { "Iga2Shin", "Iga3" } do
+			local kiita: { string } = {}
+			local subete = taoreteiruOf({}, kiita)
+			local function zenbuTaoreta(jonin: string): boolean
+				subete(jonin)
+				return true
+			end
+			local ari = Dankai.new(stageId) :: Dankai.State
+			local nashi = Dankai.new(stageId) :: Dankai.State
+			local kazu = #(Dankai.get(stageId) :: Dankai.Teigi).dan
+			for kai = 1, kazu do
+				local a = Dankai.susumu(ari, false, kai, zenbuTaoreta)
+				local b = Dankai.susumu(nashi, false, kai)
+				expect(a.sunda).toEqual(b.sunda)
+				expect(a.shippai).toEqual(b.shippai)
+				Dankai.tobasu(ari)
+				Dankai.tobasu(nashi)
+			end
+			expect(ari.ima).toBe(nashi.ima)
+			expect(ari.shippai).toEqual(nashi.shippai)
+			expect(kiita).toEqual({})
+		end
+	end
+)
+
+test(
+	"策の効果の表の誤り（#405）は検査に出る: 条件の段が後の段・失敗しない段、耐える段の秒と将、量の名前、兵数を減らす部隊、台詞、天気、替える欄の無い飛び道具の効果、兵器の値の組、斉射の音と煙を出す部隊",
 	function()
 		-- 伊賀4 の表の効果を kaeru で差し替えて検査する（差し替えた後は元へ戻す）
 		local function kensa(kaeru: (dan: { Dankai.Dan }) -> ()): { string }
@@ -2713,7 +2820,8 @@ test(
 					shuryoOf,
 					Haichi.mochikomiOf,
 					mochibaOf,
-					butaiOf
+					butaiOf,
+					tobidoguOf
 				)
 			end)
 			Dankai.definitions.Iga4 = saved
@@ -2761,6 +2869,9 @@ test(
 				{ shurui = "TobidoguKae", komenaoshi = "Nai", minimap = true },
 				{ shurui = "HeikiKae", heiki = { "Inai" }, kumi = "Nai" },
 				{ shurui = "HeikiKae", heiki = {}, kumi = "Tomoshibi" },
+				{ shurui = "TobidoguKarauchi", butai = { "TekiTeppo1", "MikataRei", "Inai" } },
+				{ shurui = "TobidoguKarauchi", butai = {} },
+				{ shurui = "TobidoguKarauchi" },
 			}
 		end)).toEqual({
 			"Iga4 の段 Chakujin の士気の量 Nai が Config.Dankai.Ryo の Iga4 に無い",
@@ -2777,7 +2888,24 @@ test(
 			"Iga4 の段 Chakujin の値の組を替える兵器 Inai が兵器の表に無い",
 			"Iga4 の段 Chakujin の兵器の値の組 Nai が Config.Heiki.Kumi に無い",
 			"Iga4 の段 Chakujin の値の組を替える兵器が無い",
+			-- 斉射の音と煙だけを出す部隊は、配置の飛び道具の欄のある部隊（鉄砲頭の隊）だけ
+			"Iga4 の段 Chakujin の斉射の音と煙を出す部隊 MikataRei は配置の飛び道具の部隊に無い",
+			"Iga4 の段 Chakujin の斉射の音と煙を出す部隊 Inai は配置の飛び道具の部隊に無い",
+			"Iga4 の段 Chakujin の斉射の音と煙を出す部隊が無い",
+			"Iga4 の段 Chakujin の斉射の音と煙を出す部隊が無い",
 		})
+		-- この効果を持つのは伊賀4 の 1 段だけ（伊賀2・伊賀3 の表には無い）
+		local karauchi = {}
+		for stageId, teigi in Dankai.definitions do
+			for _, dan in teigi.dan do
+				for _, koka in dan.koka or {} do
+					if koka.shurui == "TobidoguKarauchi" then
+						table.insert(karauchi, `{stageId}:{dan.id}:{table.concat(koka.butai or {}, ",")}`)
+					end
+				end
+			end
+		end
+		expect(karauchi).toEqual({ "Iga4:Chakujin:TekiTeppo1,TekiTeppo2,TekiTeppo3" })
 		-- 量の名前は、ステージごとの表から引く（ほかのステージの名前は引けない）。渡した表からも引ける
 		expect(Dankai.ryoOf("Iga4", "MonomiShippaiShiki")).toBe(10)
 		expect(Dankai.ryoOf("Iga3", "MonomiShippaiShiki")).toBe(nil)

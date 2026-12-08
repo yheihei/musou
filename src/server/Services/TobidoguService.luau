@@ -22,6 +22,10 @@
 -- - 倍率（込め直しの秒・予兆の秒）とミニマップに射線を出すかは、策の側（#405）が setKomenaoshiBairitsu・setNeraiBairitsu・
 --   setMinimap で書き、ここが読む。出撃とロビーへ戻る時に戻す。策の側の入口は、段の効果 TobidoguKae（Dankai.luau。
 --   DankaiService.setKokaUke で受ける。倍率は量の名前で Config.luau の Dankai 節の Ryo から引く）
+-- - 段の効果 TobidoguKarauchi（#405 の PM判断 2026-12-08 09:10。伊賀4 の最初の一斉射撃の、柵の列の煙と音）も同じ受け口で
+--   受ける: 効果に書いた隊（その軍団の、再編・増援で作り直した部隊も）が、斉射の時と同じ音と煙を 1 隊に 1 つ出す
+--   （karauchi。選び方は Tobidogu.karauchiOf）。射線の帯は出さず、誰にも当てず、周期も変えない。出撃メンバーが近くに
+--   いなくても出す（段の演出なので、見ている人がいるかで分けない）
 -- - 天気（#404）が雨の間は撃たない。屋根の下の印（配置の tobidogu の yane）がある隊だけは雨でも撃てる（Tobidogu.uteru）。
 --   雨かを読むのは下の ameKa の 1 か所だけ（天気の状態 TenkiService.ameKa。窓口の SetTobidoguAme は、天気を変えずに
 --   飛び道具だけ雨として試す値）。戦闘の中で雨が降り出した（降っていない → 降っている）時は、雨で撃てなくなる隊の将が
@@ -41,7 +45,7 @@
 --   誰もいなければ狙う将が体力の上限の MatoWariai を失う（JoninService.setHealth）。遮る物の目印と花吹雪が射線を遮って
 --   いれば誰にも当たらない。撃つ将か狙う将が倒れている発は撃たない。飛び道具の欄のある部隊が無いステージでも動く
 -- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu・
---   SogekiNerau
+--   SogekiNerau・KarauchiTobidogu
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -546,6 +550,41 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 	while #kiroku > KIROKU_MAX do
 		table.remove(kiroku, 1)
 	end
+end
+
+-- 段の効果 TobidoguKarauchi（#405）: 効果に書いた部隊 shitei のうち、戦場にいて撃てる隊（Tobidogu.karauchiOf）が、斉射の
+-- 時と同じ音と煙を 1 隊に 1 つ出す（射線の帯は出さず、誰にも当てず、周期も変えない）。出した隊の ID を返す
+local function karauchi(shitei: { string }): { string }
+	local koho: { Tobidogu.KarauchiKoho } = {}
+	local butaiOf: { [string]: Butai.Butai } = {}
+	for _, butai in ButaiService.list() do
+		if butai.fukuhei then
+			continue
+		end
+		local setsu = setsuOf(butai.id)
+		butaiOf[butai.id] = butai
+		table.insert(koho, {
+			id = butai.id,
+			heisu = butai.heisu,
+			gundan = GundanService.gundanIdOf(butai.id),
+			setsu = setsu ~= nil,
+			yane = setsu ~= nil and setsu.yane,
+		})
+	end
+	local dashita = Tobidogu.karauchiOf(shitei, koho, ameKa())
+	for _, id in dashita do
+		local butai = butaiOf[id]
+		local setsu = setsuOf(id)
+		if butai and setsu then
+			local x, z = butai.position.x, butai.position.z
+			local moto = Vector3.new(x, jimenOf(x, z, 0) + 3, z)
+			if Sounds.aruKa(setsu.shurui.Oto) then
+				SoundPlayer.playAt(setsu.shurui.Oto, moto)
+			end
+			Vfx.smoke(moto)
+		end
+	end
+	return dashita
 end
 
 -- 狙撃（#405）の帯を、今の撃つ将と狙う将の位置から引く。どちらかが戦場にいないか倒れていれば nil
@@ -1199,6 +1238,26 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"KarauchiTobidogu",
+		"<部隊 ID> [部隊 ID…]",
+		"飛び道具の隊（#402）に、斉射の音と煙だけを 1 回出させる（#405。段の効果 TobidoguKarauchi と同じ口。確認用。射線の帯は"
+			.. "出さず、誰にも当てない）。出した隊の数と ID を「3:TekiTeppo1,TekiTeppo2,TekiTeppo3」の形で返す（戦場にいない隊・"
+			.. "飛び道具の欄の無い隊・雨で撃てない隊は入らない）。戦闘の外は NotBattle",
+		function(...: unknown)
+			if StageService.getPhase() ~= "Battle" then
+				return "NotBattle"
+			end
+			local shitei: { string } = {}
+			for _, id in { ... } do
+				if type(id) == "string" then
+					table.insert(shitei, id)
+				end
+			end
+			local dashita = karauchi(shitei)
+			return `{#dashita}:{table.concat(dashita, ",")}`
+		end
+	)
+	DebugCommand.register(
 		"SetTobidogu",
 		"<部隊 ID> <種類の ID か off> [屋根の下か]",
 		"部隊の飛び道具（#402）を、配置の欄の代わりに決める（確認用。どの部隊にも付けられる）。種類は Config.luau の Tobidogu 節の "
@@ -1327,6 +1386,11 @@ function TobidoguService.start()
 	-- 撃てる間、隊の下忍の個体を持ち場で構えさせる（#403）
 	EnemyService.setMochibaProvider(TobidoguService.mochibaOf)
 	registerDebugCommands()
+	-- 段の効果 TobidoguKarauchi（#405）を受ける: 書いてある隊が、斉射の音と煙だけを出す。記録は「出した数:部隊 ID」
+	DankaiService.setKokaUke("TobidoguKarauchi", function(koka): string?
+		local dashita = karauchi(koka.butai or {})
+		return `{#dashita}:{table.concat(dashita, ",")}`
+	end)
 	-- 段の効果 TobidoguKae（#405）を受ける: 書いてある欄だけ、ステージ全体の倍率とミニマップの表示を替える
 	DankaiService.setKokaUke("TobidoguKae", function(koka, stageId): string?
 		local komenaoshi = if koka.komenaoshi then Dankai.ryoOf(stageId, koka.komenaoshi) else nil

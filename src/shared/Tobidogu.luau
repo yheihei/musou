@@ -112,6 +112,32 @@ function Tobidogu.uteru(ame: boolean, yane: boolean): boolean
 	return not ame or yane
 end
 
+-- 段の効果 TobidoguKarauchi（#405。斉射の音と煙だけを出す。Dankai.luau）の、戦場の部隊 1 つ。gundan は属する軍団の ID
+-- （軍団の帳簿に無い部隊は nil）、setsu は飛び道具の欄があるか（配置の欄か、窓口の SetTobidogu）、yane は屋根の下の印
+export type KarauchiKoho = { id: string, heisu: number, gundan: string?, setsu: boolean, yane: boolean }
+
+-- 段の効果 TobidoguKarauchi で、斉射の音と煙だけを出す隊の ID（戦場の並び butai の順。同じ部隊は 1 回）。shitei は効果に
+-- 書いた部隊 ID（配置の部隊の ID）、ame は雨か。出すのは、書いた ID の部隊か、その ID の軍団の部隊（再編・増援で作り直した
+-- 部隊。配置の飛び道具の欄を軍団で引くのと同じ決まり。Haichi.tobidoguOf）のうち、兵が残り、飛び道具の欄があり、天気で
+-- 撃てる隊（uteru）。飛び道具の欄のある部隊が無いステージ・書いた部隊が戦場にいない時は空（何も起きない）
+function Tobidogu.karauchiOf(shitei: { string }, butai: { KarauchiKoho }, ame: boolean): { string }
+	local result: { string } = {}
+	for _, koho in butai do
+		local ataru = table.find(shitei, koho.id) ~= nil
+			or (koho.gundan ~= nil and table.find(shitei, koho.gundan) ~= nil)
+		if
+			ataru
+			and koho.heisu > 0
+			and koho.setsu
+			and Tobidogu.uteru(ame, koho.yane)
+			and not table.find(result, koho.id)
+		then
+			table.insert(result, koho.id)
+		end
+	end
+	return result
+end
+
 -- 雨が降り出した時に一言を言う隊の候補（#404）。jonin は隊を率いる将（いなければ nil）、serifu は種類の行の AmeSerifu、
 -- yane は屋根の下の印、heisu は兵数、hanaseru は将が戦場にいて倒れていないか、chikai は出撃メンバーが近くにいるか
 export type AmeKoho = {

@@ -19,8 +19,11 @@
 --   | HeikiZenin | 攻城兵器 heikiList の全部が働いた（#244。Heiki.luau。順は問わない。兵器は、この段の番の間だけ出るので、 |
 --   |            | 番の前には済まない。壊されて出し直した兵器も、働けば済む） |
 --   | Taeru | 番が来てから byo 秒のあいだ、将 jonin（配置の部隊の上忍。味方でも敵でも）が倒れなかった（#405。伊賀4 の |
---   |       | 最後の祈り）。番の間に倒れたら、その時に失敗で次の段へ進む（下の「策の成功と失敗」）。番の前に倒れていた |
---   |       | ことは数えない（再起して戻った将も、番の間に倒れなければ済む）。秒は susumu に渡す時刻で数える |
+--   |       | 最後の祈り）。番の間に倒れたら、その時に失敗で次の段へ進む（下の「策の成功と失敗」）。番が来た時に将が |
+--   |       | もう倒れている（倒れたまま戻っていない）時も、その時に失敗で進む（#405 の PM判断 2026-12-08 09:10。秒は |
+--   |       | 進めない。守る将がいないのに耐え切ったことにしない。今倒れているかは、呼ぶ側が susumu の taoreteiru で |
+--   |       | 渡す）。番の前に 1 度倒れても、再起して番の時に立っている将は数えない（番の間に倒れなければ済む）。 |
+--   |       | 秒は susumu に渡す時刻で数える |
 -- - 上忍の撃破の条件（JoninGekiha・JoninZenin・JoninDareka）の対象は、配置の部隊の上忍か、敵軍の首領（Stages.luau の
 --   shuryo.tekigun。#265。伊賀3 の最後の段の岩爺）。首領の撃破も JoninService.defeated で届くので、覚え方と進み方は上忍と同じ。
 --   表の勝ちの理由が敵軍の首領の撃破（TekigunShuryoGekiha）のステージでは、首領が倒れるとふだんの勝ちの条件も同じ理由で
@@ -62,6 +65,10 @@
 --   |             | DankaiService.setKokaUke で受ける） |
 --   | HeikiKae | 攻城兵器 heiki（Heiki.luau のそのステージの表の ID）の値の組を kumi（Config.luau の Heiki 節の Kumi の行）へ |
 --   |          | 替える（#405。伊賀4 の祭壇の灯の守る秒。次に出る・出し直す時から効く。HeikiService が setKokaUke で受ける） |
+--   | TobidoguKarauchi | 飛び道具の隊 butai（配置の部隊の欄 tobidogu のある部隊。#402）に、斉射の音と煙だけを 1 回出させる |
+--   |                  | （#405 の PM判断 2026-12-08 09:10。伊賀4 の最初の一斉射撃の、柵の列の煙と音）。斉射の時と同じ音と煙を |
+--   |                  | 1 隊に 1 つ出すだけで、射線の帯は出さず、誰にも当てず、隊の周期（狙う・込め直す）も変えない。戦場に |
+--   |                  | いない隊・雨で撃てない隊は飛ばす（TobidoguService が setKokaUke で受ける） |
 -- - 量の名前（効果の欄 ryo・komenaoshi・nerai。#405）は、Config.luau の Dankai 節の Ryo の、そのステージの行の名前（ryoOf）。
 --   数値は表に書かず、名前で引く。ShikiAgeru は、欄 ryo を書けばその値、省けば今までどおり ShikiAge のその段の値
 -- - 条件つきの効果（効果の欄 moshi。#405）: moshi = { dan, shippai } を書いた効果は、段 dan（同じ段か前の段）が、shippai が
@@ -70,7 +77,7 @@
 --   雨乞いの段で出る）
 -- - 策の成功と失敗（#405 の PM判断 2026-12-08 07:15「策の時間切れ = 失敗。失敗の時は成功の報いを起こさず、失敗の欄を起こす。
 --   時間切れでも次の段へは進む」）: 失敗しうる段は、制限時間のある段（seigenByo。時間切れが失敗）と、耐える段（Taeru。
---   将が倒れたら失敗）。済み方は記録に残り（State の shippai・kekkaOf・sakuTextOf）、成功の報いと失敗の報いは、条件つきの
+--   将が倒れたら失敗。番が来た時にもう倒れていても失敗）。済み方は記録に残り（State の shippai・kekkaOf・sakuTextOf）、成功の報いと失敗の報いは、条件つきの
 --   効果（moshi）で書き分ける。サーバーは済み方を workspace の Attribute（SAKU_ATTRIBUTE）にも書く
 -- - 段の gekihaSugu が true なら、その段の番の間に倒された対象の上忍の「{名前}を撃破！」を、部隊の全滅を待たずにその場で出す
 --   （#202 の本文 2026-11-28「倒した 1 人ごとに『岩爺を撃破！』を出してよい」。GekihaShirase と同じ知らせで、重ねない）
@@ -162,7 +169,8 @@ export type Koka = {
 		| "Serifu"
 		| "Tenki"
 		| "TobidoguKae"
-		| "HeikiKae",
+		| "HeikiKae"
+		| "TobidoguKarauchi",
 	-- この効果を起こす条件（#405。冒頭の「条件つきの効果」）。省くと、段が成功でも失敗でも起こす
 	moshi: Moshi?,
 	-- MonAkeru・MonShimeru: 門 ID
@@ -189,6 +197,8 @@ export type Koka = {
 	on: boolean?,
 	-- Shutsugen: 出す部隊 ID（配置の machi の部隊）
 	-- Ugokidasu: 動き出させる部隊 ID（配置の mochiba の部隊。#367）
+	-- HeisuSongai: 兵数を減らす部隊 ID（配置の部隊）
+	-- TobidoguKarauchi: 斉射の音と煙だけを出す部隊 ID（配置の、飛び道具の欄 tobidogu のある部隊）
 	butai: { string }?,
 	-- JoninKieru: 消す上忍のキャラクター ID（配置の部隊の上忍）
 	-- GekihaShirase: 倒されていれば撃破の知らせを出す上忍のキャラクター ID（配置の部隊の上忍）
@@ -403,7 +413,8 @@ export type State = {
 	banAt: number?,
 	-- 失敗で進んだ段の ID（#399 の時間切れ。#405 の耐える段の将が倒れた時も）
 	shippai: { [string]: boolean },
-	-- 番の間に、倒れてはいけない将が倒れた耐える段（Taeru）の ID（#405。次の susumu で失敗として進める）
+	-- 番の間に、倒れてはいけない将が倒れた耐える段（Taeru）の ID（#405。次の susumu で失敗として進める）。番が来た時に
+	-- 将がもう倒れていた段も入る（susumu の taoreteiru）
 	taoreta: { [string]: boolean },
 }
 
@@ -781,8 +792,10 @@ local definitions: { [string]: Teigi } = {
 --   | 火薬（Kayaku。240 秒） | 込め直し 3.5 → 6 秒 | 敵士気 +10、祭壇の灯の守る秒 45 → 60 |
 --   | 四方の灯（Tomoshibi） | 灯 4 つが点って、最後の祈りへ | 壊された灯は 60 秒後に出し直す（制限時間は無い） |
 --   | 最後の祈り（Inori。30 秒） | 雨。敵士気 −25・味方 +20 | 岩爺が倒れたら雨乞い失敗: 敵士気 100、三段撃ち（込め直し 1.5 秒） |
--- - 1 段が済んだ時の「最初の一斉射撃」: 関の陣へ出た味方の 4 隊（令・餡音・咲耶・紫苑）の兵をまとめて減らし、孫市・令・
---   岩爺の 3 行を出す（平野の柵は関の陣から 370 離れていて、鉄砲の射程 80 では届かないので、段の効果で起こす）
+-- - 1 段が済んだ時の「最初の一斉射撃」: 柵の列の鉄砲隊 3 つ（西・中・東の柵）が斉射の音と煙を出し（TobidoguKarauchi。
+--   射線の帯は出さない。#405 の PM判断 2026-12-08 09:10）、関の陣へ出た味方の 4 隊（令・餡音・咲耶・紫苑）の兵をまとめて
+--   減らし、孫市・令・岩爺の 3 行を出す（平野の柵は関の陣から 370 離れていて、鉄砲の射程 80 では届かないので、段の効果で
+--   起こす）
 -- - 3 段の「風魔が尾根口を取る」は、今ある制圧の条件（味方軍が尾根口を 1 度落とす。誰が落としてもよい）で持つ。西の筋の
 --   風魔の 3 隊（アトザ・アウン・カルマ）は開始時から連合の本陣の西の持ち場で待ち、2 段が済んだ（か、時間切れで進んだ）
 --   時に動き出して尾根口へ向かう。久遠の伏兵が 3 人を囲む罠は、罠の Issue（#407）で窮地の行として足す
@@ -790,19 +803,22 @@ local definitions: { [string]: Teigi } = {
 --   だけ、尾根の鉄砲隊の別働を祭壇のそばへ出すことで持つ（尾根の鉄砲陣から祭壇は 660 離れていて、射程では届かない）
 -- - 祭壇の灯（Heiki.luau の Iga4 の 4 行。伊賀3 の攻城兵器の守りと同じ仕組み、見た目は要石）は 5 段の番に出る。灯を壊しに
 --   来る隊（Haichi.luau の Iga4 の待つ部隊）は、4 段が済んだ（か、時間切れで進んだ）時に出す
--- - 最後の祈り（耐える段）: 番が来てから 30 秒、岩爺が倒れなければ雨。番の間に倒れたら、その時に雨乞い失敗。孫市の狙撃
+-- - 最後の祈り（耐える段）: 番が来てから 30 秒、岩爺が倒れなければ雨。番の間に倒れたら、その時に雨乞い失敗。番が来た時に
+--   もう倒れていても、その時に雨乞い失敗（秒は進まず、狙撃も飛ばない）。孫市の狙撃
 --   （本山から 3 回。射線に割って入って受ける）は、段の表の欄 sogeki（下の MagoichiInori の行）
 -- - 門 7 つは、どの段も開けない（柵は雨の後の 6 段、山の木戸は 7・8 段。1〜5 段の間は全部閉じたまま）
 -- - 倒せない強敵・無限の追手・付いてくる人物・窮地はまだ無い
 local IGA4_TOMOSHIBI = { "TomoshibiKita", "TomoshibiHigashi", "TomoshibiMinami", "TomoshibiNishi" }
 definitions.Iga4 = {
 	dan = {
-		-- 1 着陣: 関の陣を落とす → 最初の一斉射撃（味方の 4 隊の兵が減り、孫市・令・岩爺の 3 行）
+		-- 1 着陣: 関の陣を落とす → 最初の一斉射撃（柵の列の鉄砲隊 3 つに斉射の音と煙、味方の 4 隊の兵が減り、孫市・令・
+		-- 岩爺の 3 行）
 		{
 			id = "Chakujin",
 			mokuhyo = "DankaiIga4Chakujin",
 			joken = { shurui = "Seiatsu", kyotenList = { "SekiJin" } },
 			koka = {
+				{ shurui = "TobidoguKarauchi", butai = { "TekiTeppo1", "TekiTeppo2", "TekiTeppo3" } },
 				{
 					shurui = "HeisuSongai",
 					butai = { "MikataRei", "MikataAnne", "MikataSakuya", "MikataShion" },
@@ -936,8 +952,8 @@ definitions.Iga4 = {
 				},
 			},
 		},
-		-- 5 雨乞いの策（最後の祈り）: 岩爺が 30 秒祈る。倒れなければ雨（敵士気 −25・味方 +20）。番の間に倒れたら雨乞い失敗
-		-- （敵士気 100、三段撃ちで込め直し 1.5 秒。やり直しは無い）
+		-- 5 雨乞いの策（最後の祈り）: 岩爺が 30 秒祈る。倒れなければ雨（敵士気 −25・味方 +20）。番の間に倒れたら（番が来た
+		-- 時にもう倒れていても）雨乞い失敗（敵士気 100、三段撃ちで込め直し 1.5 秒。やり直しは無い）
 		{
 			id = "Inori",
 			mokuhyo = "DankaiIga4Inori",
@@ -1666,8 +1682,11 @@ end
 -- 覚え、条件を満たせないまま seigenByo 秒が過ぎた段は、時間切れで進める（sunda と shippai の両方に並べる。窮地は起こさない）。
 -- 渡さない呼び出しは時間を見ない（番の時刻も覚えない）
 -- 耐える段（Taeru。#405）は、番の間に将が倒れていたら失敗で進め（sunda と shippai の両方）、倒れないまま条件の byo 秒が
--- 過ぎたら済む
-function Dankai.susumu(state: State, totatsu: boolean, now: number?): Kekka
+-- 過ぎたら済む。
+-- taoreteiru は、将（キャラクター ID）が今、倒れているかを返す関数（呼ぶ側が戦場の将から引く。#405 の PM判断 2026-12-08
+-- 09:10）。渡すと、耐える段の番で守る将が今倒れていれば、その評価で失敗として進める（番が来た時にもう倒れていた将。
+-- 番が来たのと同じ呼び出しでも。秒を待たない）。渡さない呼び出しは、今までどおり番の間の撃破（okiru）だけを見る
+function Dankai.susumu(state: State, totatsu: boolean, now: number?, taoreteiru: ((jonin: string) -> boolean)?): Kekka
 	local teigi = definitions[state.stageId]
 	local sunda = {}
 	local kyuchiOkosu = {}
@@ -1681,9 +1700,13 @@ function Dankai.susumu(state: State, totatsu: boolean, now: number?): Kekka
 		local jikanGire = false
 		if dan.joken.shurui == "Taeru" then
 			-- 耐える段（#405）: 番の間に将が倒れていたら失敗で進め、倒れないまま秒が過ぎたら済む。時刻を渡さない呼び出しは
-			-- 秒を見ない（倒れた時だけ進む）
+			-- 秒を見ない（倒れた時だけ進む）。番が来た時に将がもう倒れていれば（taoreteiru）、その時に失敗で進める
 			local byo, banAt = dan.joken.byo, state.banAt
+			local mamoru = dan.joken.jonin
 			if state.taoreta[dan.id] then
+				jikanGire = true
+			elseif taoreteiru and mamoru and taoreteiru(mamoru) then
+				state.taoreta[dan.id] = true
 				jikanGire = true
 			elseif not (byo and now and banAt and now - banAt >= byo) then
 				break
@@ -1876,7 +1899,8 @@ end
 -- 敵軍の首領は、上忍の撃破の条件の対象にだけ書ける（効果の消す上忍・撃破を知らせる上忍は、配置の部隊の上忍だけ）。
 -- mochikomiOf は stageId から引く、上忍のキャラクター ID → 持ち込む秘計 ID（Haichi.mochikomiOf。省くと、効果 HikeiTsukau の
 -- 秘計が持ち込みにあるかを見ない）。butaiOf は stageId から引く、配置の部隊の ID の集合（省くと、効果 HeisuSongai の部隊を
--- 配置と照らさない。#405）
+-- 配置と照らさない。#405）。tobidoguOf は stageId から引く、配置の飛び道具の欄（tobidogu）のある部隊の ID の集合（省くと、
+-- 効果 TobidoguKarauchi の部隊を配置と照らさない。#405）
 function Dankai.check(
 	joninOf: (stageId: string) -> { [string]: boolean }?,
 	kyotenOf: (stageId: string) -> { [string]: boolean }?,
@@ -1888,7 +1912,8 @@ function Dankai.check(
 	shuryoOf: ((stageId: string) -> string?)?,
 	mochikomiOf: ((stageId: string) -> { [string]: { string } })?,
 	mochibaOf: ((stageId: string) -> { [string]: boolean })?,
-	butaiOf: ((stageId: string) -> { [string]: boolean })?
+	butaiOf: ((stageId: string) -> { [string]: boolean })?,
+	tobidoguOf: ((stageId: string) -> { [string]: boolean })?
 ): { string }
 	local problems = {}
 	local mokuhyoIds: { [string]: string } = {}
@@ -1929,6 +1954,8 @@ function Dankai.check(
 		local ids: { [string]: boolean } = {}
 		-- 配置の部隊（渡さなければ、効果 HeisuSongai の部隊を配置と照らさない）
 		local butaiIds = if butaiOf then butaiOf(stageId) else nil
+		-- 配置の飛び道具の欄のある部隊（渡さなければ、効果 TobidoguKarauchi の部隊を配置と照らさない）
+		local tobidoguIds = if tobidoguOf then tobidoguOf(stageId) else nil
 		-- 失敗しうる段（#405。効果の条件 moshi が指せる段。前の段と同じ段だけ指せるので、表の順に足す）
 		local shippaiDan: { [string]: boolean } = {}
 		for _, dan in teigi.dan do
@@ -2258,6 +2285,21 @@ function Dankai.check(
 					end
 					ryoKensa("込め直しの倍率", koka.komenaoshi, false)
 					ryoKensa("予兆の倍率", koka.nerai, false)
+				elseif koka.shurui == "TobidoguKarauchi" then
+					if not koka.butai or #koka.butai == 0 then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の斉射の音と煙を出す部隊が無い`
+						)
+					end
+					for _, id in koka.butai or {} do
+						if tobidoguIds and not tobidoguIds[id] then
+							table.insert(
+								problems,
+								`{stageId} の段 {dan.id} の斉射の音と煙を出す部隊 {id} は配置の飛び道具の部隊に無い`
+							)
+						end
+					end
 				elseif koka.shurui == "HeikiKae" then
 					if not koka.heiki or #koka.heiki == 0 then
 						table.insert(problems, `{stageId} の段 {dan.id} の値の組を替える兵器が無い`)

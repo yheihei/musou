@@ -586,8 +586,8 @@ test(
 			table.insert(basho, `{zure.x},{zure.z}`)
 		end
 		expect(basho).toEqual({ "-80,-20", "-80,5", "-80,30" })
-		-- 開始時の士気は敵 80・味方 60
-		expect(Shiki.shokiOf(STAGE_ID, "Tekigun")).toBe(80)
+		-- 開始時の士気は敵 60・味方 60（#405 の PM判断 2026-12-08 09:10。前は敵 80）
+		expect(Shiki.shokiOf(STAGE_ID, "Tekigun")).toBe(60)
 		expect(Shiki.shokiOf(STAGE_ID, "Mikatagun")).toBe(60)
 		-- 首領の格: 両軍の首領と、部隊の将のアトザと岩爺は首領の窓、ほかの将は上忍の窓
 		for _, entry in Jonin.entriesOf(haichi, stage) do
@@ -1072,6 +1072,7 @@ test(
 		expect(Dankai.owatta(seiko)).toBe(true)
 		expect(Dankai.sakuTextOf(seiko)).toBe("Monomi:Seiko,Yodo:Seiko,Kayaku:Seiko,Inori:Seiko")
 		expect(okoruKoka(seiko, "Chakujin")).toEqual({
+			"TobidoguKarauchi:TekiTeppo1,TekiTeppo2,TekiTeppo3",
 			"HeisuSongai:IsseiSongai",
 			"Serifu:Iga4Issei1",
 		})
@@ -1165,16 +1166,31 @@ test(
 		expect(Serifu.textOf("Iga4Issei3")).toBe("雨を呼ぶ。それまで時を稼げ")
 		expect(Serifu.textOf("Iga4AmagoiShippai1")).toBe("雑賀の鉄砲、三段撃ち！")
 		-- 一斉射撃で兵が減るのは、関の陣へ出る中と東の 4 隊（開始時からいる味方の攻略の部隊）
-		local issei = ((Dankai.danOf(STAGE_ID, "Chakujin") :: Dankai.Dan).koka :: { Dankai.Koka })[1]
+		local chakujinKoka = (Dankai.danOf(STAGE_ID, "Chakujin") :: Dankai.Dan).koka :: { Dankai.Koka }
+		local issei = chakujinKoka[2]
+		expect(issei.shurui).toBe("HeisuSongai")
 		for _, id in issei.butai :: { string } do
 			expect(butaiOf(id).gun).toBe("Mikatagun")
 			expect(butaiOf(id).yusen).toBe("SekiJin")
 		end
+		-- 一斉射撃の音と煙を出すのは、柵の列（西・中・東の柵）の鉄砲頭の 3 隊（#405 の PM判断 2026-12-08 09:10。射線の帯は
+		-- 出さない。成功・失敗の条件は無い）
+		local karauchi = chakujinKoka[1]
+		expect(karauchi.shurui).toBe("TobidoguKarauchi")
+		expect(karauchi.moshi).toBe(nil)
+		local saku = {}
+		for _, id in karauchi.butai :: { string } do
+			local butai = butaiOf(id)
+			expect(butai.gun).toBe("Tekigun")
+			expect((butai.tobidogu :: { shurui: string }).shurui).toBe("Teppo")
+			table.insert(saku, butai.kyoten)
+		end
+		expect(saku).toEqual({ "SakuNishi", "SakuNaka", "SakuHigashi" })
 	end
 )
 
 test(
-	"策の値（#405 の本文の表。Config.Dankai.Ryo の Iga4）: 予兆 1.2 → 1.6 秒、込め直し 3.5 → 6 秒、三段撃ち 1.5 秒。敵士気は 80 から +10・+15・+10（上限 100）、雨で敵 −25・味方 +20、雨乞いの失敗で敵 100",
+	"策の値（#405 の本文の表。Config.Dankai.Ryo の Iga4）: 予兆 1.2 → 1.6 秒、込め直し 3.5 → 6 秒、三段撃ち 1.5 秒。敵士気は 60 から +10・+15・+10（上限 100 に削られない）、雨で敵 −25・味方 +20、雨乞いの失敗で敵 100",
 	function()
 		local ryo = (Config.Dankai.Ryo :: { [string]: { [string]: number } }).Iga4
 		local teppo = Config.Tobidogu.Shurui.Teppo
@@ -1200,16 +1216,20 @@ test(
 			1e-9
 		)
 		expect(ryo.IsseiSongai).toBe(0.2)
-		-- 士気: 開始時は敵 80・味方 60
+		-- 士気: 開始時は敵 60・味方 60（#405 の PM判断 2026-12-08 09:10）
 		local zenShippai = Shiki.newGun(nil, STAGE_ID)
-		expect(zenShippai).toEqual({ Mikatagun = 60, Tekigun = 80 })
+		expect(zenShippai).toEqual({ Mikatagun = 60, Tekigun = 60 })
 		local ato = {}
+		local fueta = {}
 		for _, name in { "MonomiShippaiShiki", "YodoShippaiShiki", "KayakuShippaiShiki", "AmagoiShippaiShiki" } do
-			table.insert(ato, Shiki.ageru(zenShippai, "Tekigun", Dankai.ryoOf(STAGE_ID, name) :: number).ato)
+			local kekka = Shiki.ageru(zenShippai, "Tekigun", Dankai.ryoOf(STAGE_ID, name) :: number)
+			table.insert(ato, kekka.ato)
+			table.insert(fueta, kekka.ato - kekka.mae)
 		end
-		-- 物見 +10 で 90、陽動 +15 で上限の 100、火薬 +10 は上限のまま、雨乞いの失敗で 100
+		-- 物見 +10 で 70、陽動 +15 で 85、火薬 +10 で 95（3 つとも上限に削られずに出る）、雨乞いの失敗で 100
 		expect({ ryo.MonomiShippaiShiki, ryo.YodoShippaiShiki, ryo.KayakuShippaiShiki }).toEqual({ 10, 15, 10 })
-		expect(ato).toEqual({ 90, 100, 100, 100 })
+		expect(ato).toEqual({ 70, 85, 95, 100 })
+		expect(fueta).toEqual({ 10, 15, 10, 5 })
 		expect(zenShippai.Mikatagun).toBe(60)
 		-- 雨乞いの失敗は、策を落としていない回でも敵士気を 100 にする
 		local shippaiDake = Shiki.newGun(nil, STAGE_ID)
@@ -1217,9 +1237,9 @@ test(
 		-- 雨: 敵 −25（下がる側の軍の倍率 0.5 が掛かるので、量は 50）・味方 +20
 		local seiko = Shiki.newGun(nil, STAGE_ID)
 		local mae, sageta = Shiki.sageru(seiko, "Tekigun", Dankai.ryoOf(STAGE_ID, "AmagoiTekiSage") :: number)
-		expect({ mae, sageta }).toEqual({ 80, 55 })
+		expect({ mae, sageta }).toEqual({ 60, 35 })
 		expect(Shiki.ageru(seiko, "Mikatagun", Dankai.ryoOf(STAGE_ID, "AmagoiMikataAge") :: number).ato).toBe(80)
-		expect(seiko).toEqual({ Mikatagun = 80, Tekigun = 55 })
+		expect(seiko).toEqual({ Mikatagun = 80, Tekigun = 35 })
 		-- 表に無い名前・ほかのステージからは引けない
 		expect(Dankai.ryoOf(STAGE_ID, "Nai")).toBe(nil)
 		expect(Dankai.ryoOf("Iga3", "MonomiNerai")).toBe(nil)
