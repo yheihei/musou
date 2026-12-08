@@ -180,6 +180,16 @@ function Tenki.tsubuRateOf(furi: number, omoi: boolean, chiisai: boolean, params
 	return rate
 end
 
+-- 雨の粒の太さと透明度（#401）。小さい画面（chiisai）は、粒の数を増やさずに、太く濃くして筋を見せる（節の ChiisaiOkisa・
+-- ChiisaiToumei。無ければ PC と同じ）。重い端末かどうかでは変えない（粒の数だけが変わる）
+function Tenki.tsubuMitameOf(chiisai: boolean, params: Config.TenkiSection?): (number, number)
+	local p = (params or Config.Tenki).Tsubu
+	if chiisai then
+		return p.ChiisaiOkisa or p.Okisa, p.ChiisaiToumei or p.Toumei
+	end
+	return p.Okisa, p.Toumei
+end
+
 -- 画面に同時に出ている粒のおおよその上限（Rate × 寿命の上限）。重さの目安（spec と確認用）
 function Tenki.tsubuDojiOf(omoi: boolean, chiisai: boolean, params: Config.TenkiSection?): number
 	local p = (params or Config.Tenki).Tsubu

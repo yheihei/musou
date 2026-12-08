@@ -7,7 +7,9 @@
 -- - 出すのは、体が出撃した区画の範囲の中にいる間だけ（KeshikiController.hannai。ロビーで待つ人には降らせない）
 -- - 雨の粒は、カメラに付いて動く見えない箱（workspace.CurrentCamera の子の TenkiAme）1 つと ParticleEmitter（Tsubu）1 つ。
 --   カメラの周りにだけ降らせる（サーバーで出した粒は写らないので、ここで作る）。粒の数は雨の強さ（Tenki.furiOf）に合わせ、
---   重い端末（Ui.isOmoiTanmatsu）と小さい画面（Ui.isSmallScreen）で減らす（Tenki.tsubuRateOf）。降っていない間は箱を消す
+--   重い端末（Ui.isOmoiTanmatsu）と小さい画面（Ui.isSmallScreen）で減らす（Tenki.tsubuRateOf）。降っていない間は箱を消す。
+--   小さい画面は、減らした粒の筋が見えるよう、粒を太く濃くする（#401。Tenki.tsubuMitameOf。画面の大きさが変わったら
+--   出ている粒の箱にも当て直す）
 -- - 雷は、雨へ切り替わった経過が雷の時刻をまたいだ時に、画面を一瞬明るくして（Lighting の ColorCorrectionEffect の
 --   TenkiKaminari）音を鳴らす。途中参加・範囲へ入り直した画面では鳴り直さない。動きを減らす設定
 --   （GuiService.ReducedMotionEnabled）では光を弱める
@@ -53,12 +55,22 @@ local kesuAt: number? = nil
 local omoi = false
 local chiisai = false
 local tanmatsuAt = 0
+-- 粒の太さと透明度を当てた時の、画面が小さいか（箱を作っていなければ nil）
+local mitameChiisai: boolean? = nil
 -- 確認用の Attribute に最後に書いた値
 local kaitaFuri: number? = nil
 local kaitaRate: number? = nil
 
 local function iroOf(rgb: { number }): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
+
+-- 粒の太さと透明度を、今の画面の大きさで当てる（小さい画面は太く濃く。Tenki.tsubuMitameOf）
+local function ateruMitame(e: ParticleEmitter)
+	local okisa, toumei = Tenki.tsubuMitameOf(chiisai)
+	e.Size = NumberSequence.new(okisa)
+	e.Transparency = NumberSequence.new(toumei)
+	mitameChiisai = chiisai
 end
 
 -- 雨の粒を出す箱と ParticleEmitter（無ければ作る）
@@ -95,11 +107,10 @@ local function tsubuOf(): ParticleEmitter?
 	e.Lifetime = NumberRange.new(p.Jumyo[1], p.Jumyo[2])
 	e.Speed = NumberRange.new(p.Hayasa[1], p.Hayasa[2])
 	e.Acceleration = Vector3.new(p.Kaze[1], p.Kaze[2], p.Kaze[3])
-	e.Size = NumberSequence.new(p.Okisa)
+	ateruMitame(e)
 	-- 落ちる向きへ細長く伸ばす（1 枚の粒を雨の筋に見せる）
 	e.Orientation = Enum.ParticleOrientation.VelocityParallel
 	e.Squash = NumberSequence.new(p.Nobashi)
-	e.Transparency = NumberSequence.new(p.Toumei)
 	e.Color = ColorSequence.new(iroOf(p.Iro))
 	e.LightEmission = p.Hikari
 	e.LightInfluence = 1 - p.Hikari
@@ -120,6 +131,7 @@ local function kesuTsubu()
 	box = nil
 	emitter = nil
 	kesuAt = nil
+	mitameChiisai = nil
 end
 
 -- 箱をカメラの上（向いている方へ少し寄せた所）へ動かす
@@ -214,6 +226,10 @@ local function step()
 		local e = tsubuOf()
 		if e and math.abs(e.Rate - rate) > RATE_EPS then
 			e.Rate = rate
+		end
+		if e and mitameChiisai ~= chiisai then
+			-- 降っている間に画面の大きさが変わった（窓の大きさ・端末の向き）
+			ateruMitame(e)
 		end
 	elseif box then
 		-- 降りやんだ: 出ている粒が消えきってから箱を消す

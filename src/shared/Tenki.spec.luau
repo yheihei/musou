@@ -239,6 +239,39 @@ test("雨の粒は、重い端末と小さい画面で減らす。降ってい�
 end)
 
 test(
+	"雨の粒の太さと透明度は、小さい画面だけ別の値（欄が無ければ PC と同じ）。重い端末かどうかでは変わらない（#401）",
+	function()
+		-- 欄の無い節は、どの画面も同じ
+		local a, b = Tenki.tsubuMitameOf(false, P)
+		expect({ a, b }).toEqual({ 0.3, 0.5 })
+		a, b = Tenki.tsubuMitameOf(true, P)
+		expect({ a, b }).toEqual({ 0.3, 0.5 })
+		local q = table.clone(P)
+		q.Tsubu = table.clone(P.Tsubu)
+		q.Tsubu.ChiisaiOkisa = 0.9
+		q.Tsubu.ChiisaiToumei = 0.2
+		a, b = Tenki.tsubuMitameOf(false, q)
+		expect({ a, b }).toEqual({ 0.3, 0.5 })
+		a, b = Tenki.tsubuMitameOf(true, q)
+		expect({ a, b }).toEqual({ 0.9, 0.2 })
+		-- 片方だけ書いた節
+		q.Tsubu.ChiisaiToumei = nil
+		a, b = Tenki.tsubuMitameOf(true, q)
+		expect({ a, b }).toEqual({ 0.9, 0.5 })
+		-- 粒の数は変えない（太さと濃さだけ）
+		expect(Tenki.tsubuRateOf(1, true, true, q)).toBe(Tenki.tsubuRateOf(1, true, true, P))
+		-- Config の値: 小さい画面は PC より太く濃い。粒の数（スマホ幅 93.6）は増やしていない
+		local p = Config.Tenki.Tsubu
+		local okisa, toumei = Tenki.tsubuMitameOf(false)
+		expect({ okisa, toumei }).toEqual({ p.Okisa, p.Toumei })
+		local cOkisa, cToumei = Tenki.tsubuMitameOf(true)
+		expect(cOkisa > okisa).toBe(true)
+		expect(cToumei < toumei and cToumei >= 0).toBe(true)
+		expect(Tenki.tsubuRateOf(1, true, true) <= 93.6 + 1e-6).toBe(true)
+	end
+)
+
+test(
 	"Config の値: 雷は降り出す前に鳴り、粒は ParticleEmitter 1 つで同時に 200 個まで、スマホは PC の半分より少ない",
 	function()
 		local p = Config.Tenki

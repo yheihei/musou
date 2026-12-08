@@ -3280,6 +3280,9 @@ export type TenkiSection = {
 		Okisa: number,
 		Nobashi: number,
 		Toumei: number,
+		-- 小さい画面（Tanmatsu.chiisaiOf）の粒の太さと透明度（#401。省くと Okisa・Toumei のまま。Tenki.tsubuMitameOf）
+		ChiisaiOkisa: number?,
+		ChiisaiToumei: number?,
 		Iro: { number },
 		Hikari: number,
 	},
@@ -13342,6 +13345,12 @@ local Config: Config = {
 			-- 伸びる。正だと横へつぶれて筋が見えない。2026-12-08 に Studio の画で確かめた）
 			Nobashi = -2.7,
 			Toumei = 0.4, -- 粒の透明度
+			-- 小さい画面（スマホ幅）の粒の太さと透明度（#401 の PM判断 2026-12-08 07:15。スマホ幅・低い画質では、粒 93.6 の筋が
+			-- ごく薄かった。粒の数は増やさず、太さと濃さで見せる）。スマホ幅の表示域の高さ（388）はタブレット幅（819）の
+			-- 0.47 倍で、同じ太さの粒は画面の上で半分の幅になるので、太さを 2 倍にしてタブレット幅と同じ幅にそろえ、粒が
+			-- PC の 0.36 倍に減るぶん濃くする。画面で合わせる前の仮の値
+			ChiisaiOkisa = 2,
+			ChiisaiToumei = 0.25,
 			Iro = { 200, 212, 230 },
 			Hikari = 0.25, -- 粒の LightEmission
 		},

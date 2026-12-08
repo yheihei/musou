@@ -16,7 +16,7 @@
 -- |---|---|
 -- | 重い端末か | 重さのための間引き 4 つ。下忍の個体の上限 0.7 倍（サーバー。組に 1 人でもいれば全員。GeninKotai.capOf、#204）、兵站切断の光の上限（AuraController。HikariMaxSumaho）、花吹雪の花びらの枚数 0.6 倍（HanabiraController。TouchBai）、雨の粒の数 0.6 倍（TenkiController。Tenki.tsubuRateOf の OmoiBai。#404） |
 -- | タッチで操作しているか | 戦闘の操作ボタン（TouchControlsController。TouchControls.isShown。戦闘の HUD をタッチの配置にするかは下の表）、スキップのボタンの大きさと位置（SkipController の place。押すキーの表記は今の入力の種類）、会話の枠が右上のスキップを避けるか（KaiwaMado）、足元の帯の置き場所（Ui.touchHaichi。画面が小さい人も同じ置き場所。下の表の hudTouchHaichiOf）、選択画面の指で押せる大きさの下限（ZenmenMado。SentakuZenmen.haichiOf）、ガードのカメラが読む標準のカメラの設定（GuardCameraController。GuardCamera.isFollow） |
--- | 画面が小さいか | 詰めて並べる配置（SelectionZenmenController の入口・LobbyWindow・NoticeController・BoshuAnnaiController・ResultController・TitleController・Dialogue・KikanSection）と、ロビー・リザルト・待機中に HUD を隠すか（HUDController）、戦闘の HUD をタッチの配置にするか（下の表）。雨の粒の数 0.6 倍（TenkiController。Tenki.tsubuRateOf の ChiisaiBai。#404 の本文「小さい画面では粒を減らす」。小さい画面は同じ数でも粒が詰まって見えるので、重い端末の倍率に重ねて掛ける） |
+-- | 画面が小さいか | 詰めて並べる配置（SelectionZenmenController の入口・LobbyWindow・NoticeController・BoshuAnnaiController・ResultController・TitleController・Dialogue・KikanSection）と、ロビー・リザルト・待機中に HUD を隠すか（HUDController）、戦闘の HUD をタッチの配置にするか（下の表）。雨の粒の数 0.6 倍（TenkiController。Tenki.tsubuRateOf の ChiisaiBai。#404 の本文「小さい画面では粒を減らす」。小さい画面は同じ数でも粒が詰まって見えるので、重い端末の倍率に重ねて掛ける）と、雨の粒を太く濃くするか（TenkiController。Tenki.tsubuMitameOf の ChiisaiOkisa・ChiisaiToumei。#401 の PM判断 2026-12-08。減らした粒の筋をスマホ幅で見せる） |
 -- | 今の入力の種類 | キーの表記を出す・隠す・替える所の全部（MenuHint、TitleController のはじめる、SkipController のスキップ、HUDController の秘計の枠のキーの札、ZenmenStage の送りの絵。Ui.label・Ui.glyph）と、ゲームパッドで画面のボタンを選ぶか（各画面の GuiService.SelectedObject） |
 --
 -- 4 つの問いの答えを組み合わせて決めるもの（新しい問いは足さない）
