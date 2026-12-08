@@ -27,6 +27,7 @@ PM判断（2026-10-21）で、兵力差を Troop Gap、予備兵を Reserve Troo
 PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮採用した（ミニマップの札・名札の2行目・伊賀1・敗北確認の名前。README の「はみ出しの推定と対処案」）。
 この表の用語の訳（交戦の Engagement など）と状態は変えず、交戦の英訳案の括弧の中（交戦終了の札）と、軍・交戦・孤立の備考を直した。
 PM判断（2026-12-08 07:15、#393）で、台詞に出る絵巻を scroll、瞳術を eye jutsu に決めた（下の「世界観」）。
+#419 で、伊賀第2ステージの台詞に出る幻術（illusion jutsu）と変わり身（substitute）を、訳案として足した（下の「世界観」。PM判断は受けていない）。
 仮採用は確定ではない。
 実画面で分かりにくければ見直す。
 画面ごとの表の英訳案は、この表の訳と下の書き方の決まりで書いている。
@@ -149,6 +150,8 @@ Troops にしたのは、総兵力の Total Troops（軍のすべての軍団の
 | クラン | `Clan` | Clan | clan | 訳案 |  | 4つの名前は Iga・Koga・Fuma・Saika（本作の暫定表示で未照合。[names.md](names.md)） |
 | 絵巻 | なし | scroll | scroll | 決定（PM 2026-12-08） |  | 伊賀第1ステージの台詞の「風魔の絵巻」（the Fuma scroll。[serifu-iga1.md](serifu-iga1.md)）、台詞の中は小文字、成長の巻物（`Makimono` の Scroll）と同じ語になる |
 | 瞳術 | なし | eye jutsu | eye jutsu | 決定（PM 2026-12-08） |  | 伊賀第1ステージの台詞 `Iga1B27`（It's eye jutsu!）、jutsu は小文字 |
+| 幻術 | なし | illusion jutsu | illusion jutsu | 訳案 |  | 伊賀第2ステージの台詞 `Iga2ShinWana2`（Father's illusion jutsu!。[serifu-iga2.md](serifu-iga2.md)）、岩爺の術、瞳術の eye jutsu と同じ形で jutsu は小文字、開発の訳で PM判断は受けていない（#419） |
+| 変わり身 | なし | substitute | substitute | 訳案 |  | 伊賀第2ステージの狐白の台詞 `TaihiKohaku1`（That was a substitute.）・`SaigoKohaku1`（Out of substitutes.）、変わり身の術で身代わりになった体、術の名前として書く時は substitution jutsu、開発の訳で PM判断は受けていない（#419） |
 
 ## 戦場
 
