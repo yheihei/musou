@@ -7946,11 +7946,25 @@ local Config: Config = {
 					},
 				},
 			},
-			-- 狐白（刀）。通常は 袈裟→横薙ぎ→真っ向の斬り下ろしの 3 段。溜めてから前を広く抜き打つチャージを混ぜる
+			-- 狐白（刀）。通常は 袈裟→横薙ぎ→真っ向の斬り下ろしの 3 段。溜めてから前を広く抜き打つチャージを混ぜる。
+			-- 通常 3 段と抜き打ちの見た目（Enshutsu。#431）は、乱舞と同じ白い刃の光（Iro）に狐火の浅葱（Iro2）を少し。種類は型と同じ
+			-- 名前で、描くのは人物ごとの描き手（src/client/KataEgaku/Kohaku.luau。形の計算は KohakuZan.luau）。Kazu は弧の節の数、
+			-- Nobi は弧が走って濃いままの秒、Nokori は消えるまでの秒。判定・威力・秒・動きは変えていない
 			KariKohaku = {
 				-- 1 段目。右肩の上から左下へ袈裟に斬る
 				KohakuKesa = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "KohakuKesa",
+						Iro = { 236, 246, 255 },
+						Iro2 = { 96, 214, 220 },
+						Kazu = 7,
+						Nobi = 0.1,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 7,
 					Weight = 5,
 					YobiDosa = 0.4,
@@ -7971,6 +7985,17 @@ local Config: Config = {
 				-- 2 段目。左の腰へ流れた刀を返し、左から右へ水平に薙ぐ。続きだけで出す（Weight 0）
 				KohakuNagi = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "KohakuNagi",
+						Iro = { 236, 246, 255 },
+						Iro2 = { 96, 214, 220 },
+						Kazu = 7,
+						Nobi = 0.1,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 9,
 					Weight = 0,
 					YobiDosa = 0.3,
@@ -7993,6 +8018,17 @@ local Config: Config = {
 				-- 幅 5 の細長い範囲なので、横へ歩いて避ける。低く残る後隙 0.9 秒の間に反撃できる
 				KohakuOroshi = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "KohakuOroshi",
+						Iro = { 236, 246, 255 },
+						Iro2 = { 96, 214, 220 },
+						Kazu = 6,
+						Nobi = 0.12,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.15,
+					},
 					Maai = 12,
 					MaaiUchi = 6,
 					Weight = 2,
@@ -8015,6 +8051,17 @@ local Config: Config = {
 				-- 同じ長さで、扇（半径 12・160 度）の横か後ろへ出て避ける。残心の後隙 1.15 秒が反撃の機会。10 秒に 1 回まで
 				KohakuIai = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "KohakuIai",
+						Iro = { 236, 246, 255 },
+						Iro2 = { 96, 214, 220 },
+						Kazu = 12,
+						Nobi = 0.12,
+						Nokori = 0.32,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.2,
+					},
 					Charge = true,
 					Maai = 9,
 					Weight = 3,

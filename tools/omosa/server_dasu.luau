@@ -1,7 +1,13 @@
 --!strict
 -- #317 の測定の道具（3）。テストプレイのサーバー（execute_luau の Server）で流す。ゲームには入らない（Rojo の同期の外）。
+<<<<<<< HEAD
 -- 甲賀の敵将 5 人と首領の岩爺（HITO。岩爺は #429 の通常 3 段と乱舞）の型を 1 つずつ UseKata で出し、クライアントの型ごとの
 -- 重さの記録（KataEnshutsuController の workspace.KataOmosa）を回ごとに client_hajime.luau に写させる。返り値は ASCII だけ。
+=======
+-- 甲賀の敵将 5 人と狐白でない者（HITO。人物ごとの描き手の型を持つ人物。同じ型の表を引く人物は 1 人だけ）の型を 1 つずつ
+-- UseKata で出し、クライアントの型ごとの重さの記録（KataEnshutsuController の
+-- workspace.KataOmosa）を回ごとに client_hajime.luau に写させる。返り値は ASCII だけ。
+>>>>>>> 4728d142 (feat: 狐白の通常 3 段と抜き打ちに斬撃の弧の見た目を足す #431)
 --
 -- 流す順（Studio の決まりは AGENTS.md の Studio の節。Edit を確かめてから start_stop_play で始めた、自分の回のテストプレイ
 -- 1 つ・1 人で。Rojo で同期したプレース）
@@ -14,6 +20,8 @@
 -- 6. Client: tools/omosa/client_yomu.luau（MODE = "matome" は型ごとの表、"zenbu" は回ごとの行も）
 --
 -- 回のしかた
+-- - 狐白でない者（KariKohakuJo。#431）は 4 段に出てから去るまでの間だけ戦場にいる（Dankai.luau の kyoteki）。いない時は
+--   nokotai になるので、4 段で止めた場面（SusumeDankai を 3 回）で HITO をこの 1 人にして測る
 -- - 出す型は人物の型（Kata.listOf）のうち、見た目のある型で、ほかの型の続きでない型（Omosa.dasuJunOf。通常 1 段目・チャージ・
 --   乱舞の 3 つ）。通常 1 段目は 2・3 段目へ続いて出るので、1 回の記録に 3 つの型が入る
 -- - 人物が替わる時に WarpToJonin で将のそばへ移り、個体が出るのを待つ（最大 5 秒）。回ごとに、将の南 9 に北向きで立ち直し、
@@ -21,8 +29,12 @@
 --   出す。個体の KusariAt が 1 秒続けて無くなるまで待ち（続きの型を含む。最大 25 秒）、残る見た目の片付けを 2.5 秒待ってから
 --   「…:owari:結果」を書いて 1 秒待つ（クライアントが写す）。結果は ok・nokotai（個体が出ない）・nodeta（型が始まらない）
 
+<<<<<<< HEAD
 -- 東曲輪の咲耶（KariSakuyaJo。#430 の通常 3 段の見た目）は、伊賀2・4 の咲耶と同じ型の表なので、伊賀3 の 1 人で測る
 local HITO = { "KariOto", "KariOen", "KariKogaBan2", "KariUka", "KariKogaBan4", "KariGanziJo", "KariSakuyaJo" }
+=======
+local HITO = { "KariOto", "KariOen", "KariKogaBan2", "KariUka", "KariKogaBan4", "KariKohakuJo" }
+>>>>>>> 4728d142 (feat: 狐白の通常 3 段と抜き打ちに斬撃の弧の見た目を足す #431)
 local KAI = 3
 
 local HttpService = game:GetService("HttpService")
