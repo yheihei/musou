@@ -289,10 +289,18 @@ test(
 				table.insert(ganzi, entry)
 			end
 		end
+		-- 首領の岩爺は、名前のある敵将の部隊と同じ強さの組で全体に 1.2 倍速い（#426）。味方軍の首領には組を書かない
 		expect(ganzi).toEqual({
-			{ id = "KariGanziJo", gun = "Tekigun", butai = nil, shuryo = true, kyoten = "Honmaru", tsuyosa = nil },
+			{
+				id = "KariGanziJo",
+				gun = "Tekigun",
+				butai = nil,
+				shuryo = true,
+				kyoten = "Honmaru",
+				tsuyosa = "Binsoku",
+			} :: any,
 		})
-		expect(stage.shuryoTsuyosa).toBe(nil)
+		expect(stage.shuryoTsuyosa).toEqual({ tekigun = "Binsoku" })
 		expect(stage.tochaku).toBe(nil)
 		expect(Characters.senjoNameOf("KariGanziJo", "Tekigun", true)).toBe("敵首領 岩爺")
 		-- 岩爺が率いていた兵 180 は、将のいない本丸の守備の 2 隊目として残る。所属の拠点兵は先に書いた本丸の守備 100。

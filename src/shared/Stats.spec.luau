@@ -195,12 +195,13 @@ test(
 		expect(doko.Attack).toBe(shuryo.Attack)
 		expect(doko.Defense).toBe(shuryo.Defense)
 		expect(Stats.npcBaseOf(true, "Hayate")).toEqual(shuryo)
-		-- 組の項目は能力値の名前か、型の間隔の倍率（KataKankaku。能力値ではない。#331）で、倍率は正の数
+		-- 組の項目は能力値の名前か、型の間隔の倍率（KataKankaku。能力値ではない。#331）か、型の速さ（KataHayasa。能力値では
+		-- ない。#426）で、倍率は正の数
 		for kumi, komoku in Config.Stats.TsuyosaKumi do
 			for name, bairitsu in komoku do
-				if (not Stats.isName(name) and name ~= "KataKankaku") or bairitsu <= 0 then
+				if (not Stats.isName(name) and name ~= "KataKankaku" and name ~= "KataHayasa") or bairitsu <= 0 then
 					error(
-						`強さの組 {kumi} の項目 {name} が能力値の名前でも KataKankaku でもないか、倍率が正の数でない`
+						`強さの組 {kumi} の項目 {name} が能力値の名前でも KataKankaku・KataHayasa でもないか、倍率が正の数でない`
 					)
 				end
 			end

@@ -3592,10 +3592,18 @@ local Config: Config = {
 		-- 秒）に掛ける倍率（#331 の PM判断 2026-12-05 13:20。Kata.kankakuBairitsuOf・Kata.nextTime。省くと 1）。強敵は 0.7
 		-- （= 1/1.4。1.2〜2.0 秒 → 0.84〜1.4 秒）で攻めの手数だけを増やす。予兆・判定・後隙と、型ごとの待ち（Machi・HajimeMachi）は
 		-- 縮めない
+		-- Binsoku は全体に 1.2 倍速い将（#426 の本人の依頼 2026-12-08「伊賀3の名前付きの敵武将、全体的な速度を今の1.2倍にして。
+		-- ちょっとトロくて」。伊賀3 の咲耶・於兎・宇迦・おえん・コンガ・イズナの部隊と、敵軍の首領の岩爺。狐白でない者は
+		-- Kyoteki のまま）。移動 1.2 倍、型の速さ 1.2 倍、型の間隔 1/1.2。仮の値で、遊んで決める。体力・攻撃・防御は変えない
+		-- KataHayasa は能力値でなく、型の速さ（KataHayasa.luau。Kata.hayasaOf・Kata.timelineOf。省くと 1）。攻撃の速さで割らない型
+		-- （Tosoku）にも掛かり、判定の秒・骨の動きの流す速さ・型の演出の秒が同じ写しで速くなる。大技（無双乱舞 MusouHatsudo と
+		-- チャージ Charge）は予兆（予備動作）を縮めず、その後の判定と後隙だけを速くする。型の表の秒・踏み込む距離・飛ぶ物の
+		-- 速さ・型ごとの待ち（Machi・HajimeMachi）は変えない
 		TsuyosaKumi = {
 			Oite = { MaxHealth = 1.5, Attack = 1.5 },
 			Doko = { MaxHealth = 0.56 },
 			Kyoteki = { WalkSpeed = 1.6, AttackSpeed = 1.4, KataKankaku = 0.7 },
+			Binsoku = { WalkSpeed = 1.2, KataHayasa = 1.2, KataKankaku = 1 / 1.2 },
 		},
 		-- 強さの組ごとの、型の抽選の重みに掛ける倍率（#331。KataOmomi.luau。型の表は写さず、抽選の時だけ掛ける。組の無い将と
 		-- 表に無い組は 1 倍）。Kawashi は横へ抜ける動きを持つ型（型の Kawashi。狐白の変わり身）で、強敵は多く選んで動き回る

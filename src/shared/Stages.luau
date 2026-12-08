@@ -360,6 +360,9 @@ local definitions: { [string]: Stage } = {
 			mikatagun = "Hayate",
 			tekigun = "KariGanziJo",
 		},
+		-- 敵軍の首領の岩爺は、名前のある敵将の部隊（Haichi.luau）と同じ強さの組で全体に 1.2 倍速い（#426 の本人の依頼
+		-- 2026-12-08。移動・型の速さ・型の間隔。倍率は Config.luau の Stats 節の TsuyosaKumi の Binsoku）
+		shuryoTsuyosa = { tekigun = "Binsoku" },
 		npcs = {
 			"Atoza",
 			"Aun",

@@ -274,6 +274,15 @@ test(
 					-- 組は配置の組として残り、求め直しても戻らない（setTsuyosa の nil）
 					Jonin.setTsuyosa(shuryo, nil)
 					expect(shuryo.stats.MaxHealth).toBeNear(756, 1e-9)
+				elseif e.tsuyosa == "Binsoku" then
+					-- 伊賀3 の敵軍の首領の岩爺は、全体に 1.2 倍速い組（#426）。体力・攻撃・防御・攻撃の速さは首領のままで、
+					-- 移動だけが 1.2 倍（型の速さと間隔は能力値でない。KataHayasa.spec.luau）
+					expect({ stageId, e.gun, e.id } :: { any }).toEqual({ "Iga3", "Tekigun", "KariGanziJo" } :: { any })
+					expect(shuryo.stats.MaxHealth).toBeNear(shuryoMax, 1e-9)
+					expect(shuryo.stats.Attack).toBeNear(Config.Stats.Shuryo.Attack, 1e-9)
+					expect(shuryo.stats.Defense).toBeNear(Config.Stats.Shuryo.Defense, 1e-9)
+					expect(shuryo.stats.AttackSpeed).toBeNear(Config.Stats.Shuryo.AttackSpeed, 1e-9)
+					expect(shuryo.stats.WalkSpeed).toBeNear(Config.Stats.Shuryo.WalkSpeed * 1.2, 1e-9)
 				else
 					expect(e.tsuyosa).toBe(nil)
 					expect(shuryo.stats.MaxHealth).toBeNear(

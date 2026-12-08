@@ -990,7 +990,18 @@ definitions.Iga3 = {
 		{ id = "TekiHonmaru", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Honmaru" },
 		-- 咲耶 = 東曲輪。本丸の総大将の岩爺は敵軍の首領なので部隊の将に書かない（#265）。TekiGanziJo は、岩爺が率いていた兵を
 		-- 本丸の守備の 2 隊目として残したもの（所属の拠点兵は先に書いた TekiHonmaru のまま）
-		{ id = "TekiSakuyaJo", gun = "Tekigun", jonin = "KariSakuyaJo", hoshin = "Boei", kyoten = "HigashiKuruwa" },
+		-- 伊賀3 の名前のある敵将（咲耶・於兎・宇迦・コンガ・イズナ・おえん）の部隊は、強さの組 Binsoku で全体に 1.2 倍速い
+		-- （#426 の本人の依頼 2026-12-08「伊賀3の名前付きの敵武将、全体的な速度を今の1.2倍にして」。移動・型の速さ・型の間隔。
+		-- 倍率は Config.luau の Stats 節の TsuyosaKumi。首領の岩爺は Stages.luau の shuryoTsuyosa）。狐白でない者（TekiNise）は
+		-- Kyoteki のまま、名前の無い役（搦手番 TekiBan1・水門番 TekiBan3・窮地の頭）には付けない
+		{
+			id = "TekiSakuyaJo",
+			gun = "Tekigun",
+			jonin = "KariSakuyaJo",
+			hoshin = "Boei",
+			kyoten = "HigashiKuruwa",
+			tsuyosa = "Binsoku",
+		},
 		{ id = "TekiGanziJo", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Honmaru" },
 		-- 2 段の奇襲の於兎と宇迦。開始時から西の竹林・東の沢の中心にいて、その拠点を守る（#367 の本人の依頼 2026-12-06
 		-- 「伏兵とかで出てくるやつ以外は、最初から戦場にいてもいい」。前は待つ部隊で、前線の陣を落としたら出た。方針は防衛。
@@ -1006,6 +1017,7 @@ definitions.Iga3 = {
 			jonin = "KariOto",
 			hoshin = "Boei",
 			kyoten = "NishiTake",
+			tsuyosa = "Binsoku",
 			saikiKaisu = 1,
 			saikiSaki = { "NishiTake", "NishiKuruwa" },
 		},
@@ -1015,6 +1027,7 @@ definitions.Iga3 = {
 			jonin = "KariUka",
 			hoshin = "Boei",
 			kyoten = "HigashiSawa",
+			tsuyosa = "Binsoku",
 			saikiKaisu = 1,
 			saikiSaki = { "HigashiSawa", "HigashiKuruwa" },
 		},
@@ -1043,6 +1056,7 @@ definitions.Iga3 = {
 			jonin = "KariKogaBan2",
 			hoshin = "Koryaku",
 			kyoten = "ZensenJin",
+			tsuyosa = "Binsoku",
 			mochiba = true,
 			saikiNashi = true,
 			heiki = "Shosha",
@@ -1087,6 +1101,7 @@ definitions.Iga3 = {
 			jonin = "KariKogaBan4",
 			hoshin = "Koryaku",
 			kyoten = "OkuNaka",
+			tsuyosa = "Binsoku",
 			mochiba = true,
 			saikiKaisu = 1,
 			saikiSaki = { "OkuNaka", "Ninomaru" },
@@ -1108,6 +1123,7 @@ definitions.Iga3 = {
 			jonin = "KariOen",
 			hoshin = "Boei",
 			kyoten = "OkuNaka",
+			tsuyosa = "Binsoku",
 			machi = true,
 			saikiKaisu = 1,
 			saikiSaki = { "OkuNaka", "Ninomaru" },

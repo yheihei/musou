@@ -2,14 +2,27 @@
 local ActionState = require("./ActionState")
 local Config = require("./Config")
 local Fumikomi = require("./Fumikomi")
+local Haichi = require("./Haichi")
+local Jonin = require("./Jonin")
 local Kata = require("./Kata")
+local KataEnshutsu = require("./KataEnshutsu")
 local KataHayasa = require("./KataHayasa")
+local ShurikenMitame = require("./ShurikenMitame")
+local Stages = require("./Stages")
+local Stats = require("./Stats")
+local Ugoki = require("./Ugoki")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
 -- 比べる時の許す差（秒・スタッド）。値の表は持たず、同じ実行の中で、組を付けない時の値と比べる
 local SA = 1e-9
+
+-- 全体に 1.2 倍速い組（#426）
+local BINSOKU = "Binsoku"
+
+-- 伊賀3 の名前のある敵将 7 人（#426 の対象。狐白でない者・名前の無い役は入らない）
+local SHICHININ = { "KariGanziJo", "KariKogaBan2", "KariKogaBan4", "KariOen", "KariOto", "KariSakuyaJo", "KariUka" }
 
 -- 型の例（Config の値に寄らない）。通常の型と、同じ秒の大技（チャージ）と、続けて当たる大技（無双乱舞）
 local function kataOf(ogata: string?, hits: { Config.HitDef }): Config.KataDef
@@ -41,6 +54,21 @@ local RENZOKU: { Config.HitDef } = {
 		Knockback = 5,
 	},
 }
+
+-- ステージ stageId の将の顔ぶれ（キャラクター ID → Jonin.Entry）
+local function kaoBureOf(stageId: string): { [string]: Jonin.Entry }
+	local haichi = Haichi.get(stageId) :: Haichi.Haichi
+	local hyo: { [string]: Jonin.Entry } = {}
+	for _, entry in Jonin.entriesOf(haichi, Stages.definitions[stageId]) do
+		hyo[entry.id] = entry
+	end
+	return hyo
+end
+
+-- 将 entry が出す型（人物の型と、仮の役の試験用の型。伊賀3 は仮の役の型を出撃から入れている）
+local function kataListOf(entry: Jonin.Entry): { Kata.Entry }
+	return Kata.listOf(entry.shuryo, nil, entry.id, true)
+end
 
 test(
 	"写しは、等倍の間はそのまま、その後は速さの分だけ表の時間が速く進む。実時間へ戻す関数と逆になり、写しが無ければそのまま",
@@ -194,6 +222,364 @@ test(
 				expect(lockAt).toBeNear(motoLock, SA)
 			end
 		end
+	end
+)
+
+test(
+	"型の速さは強さの組の欄（KataHayasa）。全体に速い組は 移動 1.2・型の速さ 1.2・型の間隔 1/1.2 を 1 か所に持ち、ほかの組と組の無い将は 1",
+	function()
+		expect(KataHayasa.KOMOKU).toBe("KataHayasa")
+		local kumi = Config.Stats.TsuyosaKumi[BINSOKU]
+		expect(kumi).toEqual({ WalkSpeed = 1.2, KataHayasa = 1.2, KataKankaku = 1 / 1.2 })
+		expect(Kata.hayasaOf(BINSOKU)).toBe(1.2)
+		expect(Kata.kankakuBairitsuOf(BINSOKU) * Kata.hayasaOf(BINSOKU)).toBeNear(1, SA)
+		-- 体力・攻撃・防御・攻撃の速さ（AttackSpeed）は組に書かない
+		for _, name in { "MaxHealth", "Attack", "Defense", "AttackSpeed" } do
+			expect(kumi[name]).toBe(nil)
+		end
+		-- ほかの組は型の速さを持たない（強敵は今までどおり、攻撃の速さと間隔だけ）
+		expect(Kata.hayasaOf(nil)).toBe(1)
+		expect(Kata.hayasaOf("Inai")).toBe(1)
+		for name, hoka in Config.Stats.TsuyosaKumi do
+			if name ~= BINSOKU then
+				expect({ name, hoka[KataHayasa.KOMOKU] } :: { any }).toEqual({ name, nil } :: { any })
+				expect(Kata.hayasaOf(name)).toBe(1)
+			end
+		end
+		expect(Config.Stats.TsuyosaKumi.Kyoteki).toEqual({ WalkSpeed = 1.6, AttackSpeed = 1.4, KataKankaku = 0.7 })
+		-- 表を渡せば、どの組にも書ける。正でない値は 1
+		local hyo = { Hayai = { KataHayasa = 2 }, Futsu = { Attack = 2 }, Hen = { KataHayasa = 0 } }
+		expect(Kata.hayasaOf("Hayai", hyo)).toBe(2)
+		expect(Kata.hayasaOf("Futsu", hyo)).toBe(1)
+		expect(Kata.hayasaOf("Hen", hyo)).toBe(1)
+		-- 能力値ではない（組に書いても能力値は変わらない）
+		expect(Stats.isName(KataHayasa.KOMOKU)).toBe(false)
+	end
+)
+
+test(
+	"全体に速い組が付くのは、伊賀3 の名前のある敵将 7 人だけ。狐白でない者は強敵の組のまま、名前の無い役とほかのステージの将には付かない",
+	function()
+		local tsuita: { string } = {}
+		for stageId, stage in Stages.definitions do
+			local haichi = Haichi.get(stageId)
+			if not haichi then
+				continue
+			end
+			for _, entry in Jonin.entriesOf(haichi, stage) do
+				if entry.tsuyosa == BINSOKU then
+					expect({ entry.id, stageId, entry.gun } :: { any }).toEqual(
+						{ entry.id, "Iga3", "Tekigun" } :: { any }
+					)
+					table.insert(tsuita, entry.id)
+				end
+			end
+		end
+		table.sort(tsuita)
+		expect(tsuita).toEqual(SHICHININ)
+		local iga3 = kaoBureOf("Iga3")
+		expect(iga3.KariGanziJo.shuryo).toBe(true)
+		expect(iga3.KariKohakuJo.tsuyosa).toBe("Kyoteki")
+		for _, id in { "KariKogaBan1", "KariKogaBan3", "KariKakomi1", "KariKakomi2" } do
+			expect({ id, iga3[id] ~= nil, iga3[id].tsuyosa } :: { any }).toEqual({ id, true, nil } :: { any })
+		end
+		-- 伊賀3 の味方の将には付かない
+		for id, entry in iga3 do
+			if entry.gun == "Mikatagun" then
+				expect({ id, entry.tsuyosa } :: { any }).toEqual({ id, nil } :: { any })
+			end
+		end
+	end
+)
+
+test(
+	"伊賀3 の 7 人は、通常の型の秒が 1/1.2、大技は予備動作が同じで後が 1/1.2。判定の実時間を写しで戻すと表の時刻と骨の動きの打つ時刻になる",
+	function()
+		local iga3 = kaoBureOf("Iga3")
+		local hayasa = Kata.hayasaOf(BINSOKU)
+		for _, id in SHICHININ do
+			local entry = iga3[id]
+			local jonin = Jonin.new(entry, { x = 0, z = 0 })
+			expect(jonin.tsuyosa).toBe(BINSOKU)
+			local attackSpeed = jonin.stats.AttackSpeed
+			local futsu, ogata = 0, 0
+			for _, kata in kataListOf(entry) do
+				local def = kata.def
+				local label = `{id} {kata.id}`
+				local moto = Kata.timelineOf(def, attackSpeed)
+				local hayai = Kata.timelineOf(def, attackSpeed, Kata.hayasaOf(jonin.tsuyosa))
+				local utsushi = Kata.utsushiOf(def, attackSpeed, Kata.hayasaOf(jonin.tsuyosa))
+				-- 7 人の型は割らない型なので、組を付けない時の秒は表の秒
+				expect({ label, def.Tosoku } :: { any }).toEqual({ label, true } :: { any })
+				expect(moto.Startup).toBe(def.YobiDosa)
+				local motoHits, hits = ActionState.hits(moto), ActionState.hits(hayai)
+				expect({ label, #hits } :: { any }).toEqual({ label, #motoHits } :: { any })
+				if KataHayasa.ogataKa(def) then
+					ogata += 1
+					-- 予兆（予備動作）は今の長さ。その後の判定と後隙だけが 1/1.2
+					expect({ label, hayai.Startup } :: { any }).toEqual({ label, moto.Startup } :: { any })
+					expect((utsushi :: KataHayasa.Utsushi).tobai).toBe(moto.Startup)
+					for index, hit in hits do
+						expect(hit.at).toBeNear(moto.Startup + (motoHits[index].at - moto.Startup) / hayasa, SA)
+						expect(hit.at >= moto.Startup).toBe(true)
+					end
+					expect(ActionState.duration(hayai)).toBeNear(
+						moto.Startup + (moto.Active + moto.Recovery) / hayasa,
+						SA
+					)
+				else
+					futsu += 1
+					expect(hayai.Startup).toBeNear(moto.Startup / hayasa, SA)
+					expect((utsushi :: KataHayasa.Utsushi).tobai).toBe(0)
+					for index, hit in hits do
+						expect(hit.at).toBeNear(motoHits[index].at / hayasa, SA)
+					end
+					expect(ActionState.duration(hayai)).toBeNear(ActionState.duration(moto) / hayasa, SA)
+				end
+				expect(hayai.Active).toBeNear(moto.Active / hayasa, SA)
+				expect(hayai.Recovery).toBeNear(moto.Recovery / hayasa, SA)
+				expect(ActionState.duration(hayai) < ActionState.duration(moto)).toBe(true)
+				-- 判定の実時間を、骨の動きを引くのと同じ写し（KataHayasa.motoOf）で戻すと、表の判定の時刻
+				for index, hit in hits do
+					expect(KataHayasa.motoOf(utsushi, hit.at)).toBeNear(motoHits[index].at, SA)
+					-- 同じ判定（形・威力・反応）が同じ順に出る
+					expect(hit.hit.Shape).toBe(motoHits[index].hit.Shape)
+					expect(hit.hit.Power).toBe(motoHits[index].hit.Power)
+					expect(hit.hit.Reaction).toBe(motoHits[index].hit.Reaction)
+				end
+				expect(KataHayasa.motoOf(utsushi, ActionState.duration(hayai))).toBeNear(ActionState.duration(moto), SA)
+				-- 骨の動き。当たりの瞬間に、速さ 1 の時と同じ打つ姿（動きの utsu・utsuRetsu の秒）が来て、型の終わりに動きも終わる
+				local mei = Ugoki.kataMeiOf(id, kata.id)
+				local clip = if mei then Ugoki.clipOf(id, mei) else nil
+				if not clip then
+					error(`{label} の骨の動きが無い`)
+				end
+				expect(KataHayasa.motoOf(utsushi, ActionState.duration(hayai))).toBeNear(clip.length, 1e-6)
+				if clip.utsu and hits[1] then
+					expect(KataHayasa.motoOf(utsushi, hits[1].at)).toBeNear(clip.utsu, 1e-6)
+				end
+				for index, utsu in clip.utsuRetsu or {} do
+					expect(KataHayasa.motoOf(utsushi, hits[index].at)).toBeNear(utsu, 1e-6)
+				end
+			end
+			-- どの人物も、通常の型と大技の両方を持つ
+			expect({ id, futsu >= 3, ogata >= 1 } :: { any }).toEqual({ id, true, true } :: { any })
+		end
+	end
+)
+
+test(
+	"伊賀3 の 7 人は、踏み込む距離と判定の位置が同じ、飛ぶ物の速さと長さが同じ、型の間隔が 1/1.2、歩きが 1.2 倍。体力・攻撃・防御は同じ",
+	function()
+		local iga3 = kaoBureOf("Iga3")
+		local hayasa = Kata.hayasaOf(BINSOKU)
+		local fumikomu, tobu = 0, 0
+		for _, id in SHICHININ do
+			local entry = iga3[id]
+			local jonin = Jonin.new(entry, { x = 0, z = 0 })
+			local nashi = Jonin.new({
+				id = entry.id,
+				gun = entry.gun,
+				butai = entry.butai,
+				shuryo = entry.shuryo,
+				kyoten = entry.kyoten,
+				tsuyosa = nil,
+			}, { x = 0, z = 0 })
+			-- 歩きだけが 1.2 倍。ほかの能力値は組を付けない時と同じ
+			expect(jonin.stats.WalkSpeed).toBeNear(nashi.stats.WalkSpeed * 1.2, SA)
+			for _, name in { "MaxHealth", "Attack", "Defense", "AttackSpeed" } do
+				expect({ id, name, (jonin.stats :: any)[name] } :: { any }).toEqual(
+					{ id, name, (nashi.stats :: any)[name] } :: { any }
+				)
+			end
+			-- 型の間隔は 1/1.2（組を付けない時の間隔と同じ乱数で比べる）
+			local bairitsu = Kata.kankakuBairitsuOf(jonin.tsuyosa)
+			for _, roll in { 0, 0.5, 0.99 } do
+				local futsu = Kata.nextTime(0, roll, nil, Kata.kankakuBairitsuOf(nashi.tsuyosa))
+				expect(Kata.nextTime(0, roll, nil, bairitsu)).toBeNear(futsu / hayasa, SA)
+			end
+			local attackSpeed = jonin.stats.AttackSpeed
+			for _, kata in kataListOf(entry) do
+				local def = kata.def
+				local utsushi = Kata.utsushiOf(def, attackSpeed, hayasa)
+				local moto = Kata.timelineOf(def, attackSpeed)
+				local hayai = Kata.timelineOf(def, attackSpeed, hayasa)
+				-- 踏み込み。距離は同じで、判定ごとに踏み込んだ後の位置も同じ
+				local motoPlan, motoLock = Kata.fumikomiOf(def, moto)
+				local plan, lockAt, bai = Kata.fumikomiOf(def, hayai, nil, utsushi)
+				expect(#plan).toBe(#motoPlan)
+				expect(Fumikomi.total(plan)).toBe(Fumikomi.total(motoPlan))
+				local motoHits, hits = ActionState.hits(moto), ActionState.hits(hayai)
+				for index, hit in hits do
+					expect(Fumikomi.offsetAt(plan, hit.at)).toBeNear(
+						Fumikomi.offsetAt(motoPlan, motoHits[index].at),
+						SA
+					)
+				end
+				if #plan > 0 then
+					fumikomu += 1
+				end
+				-- 向き直れる角度（速さ × 固定までの秒）は同じ
+				expect(lockAt * bai).toBeNear(motoLock, SA)
+				-- 飛ぶ物（判定の直線に沿って飛ぶ見た目）は、数・向き・長さ・速さ・見た目が同じで、投げる時刻だけが写る
+				local motoNage, nage = ShurikenMitame.nageOf(moto), ShurikenMitame.nageOf(hayai)
+				expect(#nage).toBe(#motoNage)
+				for index, item in nage do
+					tobu += 1
+					expect(item.speed).toBe(motoNage[index].speed)
+					expect(item.length).toBe(motoNage[index].length)
+					expect(item.yaw).toBe(motoNage[index].yaw)
+					expect(item.mitame).toBe(motoNage[index].mitame)
+					expect(item.at).toBeNear(KataHayasa.jitsuOf(utsushi, motoNage[index].at), SA)
+					-- 飛び終える秒（直線の端に届くまで）も同じ
+					expect(ShurikenMitame.jikanOf(item.length, item.speed)).toBe(
+						ShurikenMitame.jikanOf(motoNage[index].length, motoNage[index].speed)
+					)
+				end
+				-- 判定の形（速さ Speed を含む）は表のまま
+				for index, hit in hayai.Hits or {} do
+					expect(hit.Shape).toBe(def.Hits[index].Shape)
+				end
+				-- 型ごとの待ち（Machi・HajimeMachi）は縮めない
+				expect(Kata.machiByoOf(def, id)).toBe(if def.Machi then def.Machi * Kata.machiBairitsuOf(id) else nil)
+			end
+		end
+		-- 7 人の中に、踏み込む型と飛ぶ物のある型がある（確かめる中身が空でない）
+		expect(fumikomu > 0).toBe(true)
+		expect(tobu > 0).toBe(true)
+	end
+)
+
+test(
+	"組の無い将と速さの欄の無い組の将（狐白でない者、伊賀1・伊賀2・伊賀4 の将、味方の将）は、型の秒・踏み込み・間隔・歩きが今までの呼び方と同じ",
+	function()
+		local kazu, kyoteki, onajiHyo = 0, 0, 0
+		for stageId, stage in Stages.definitions do
+			local haichi = Haichi.get(stageId)
+			if not haichi then
+				continue
+			end
+			for _, entry in Jonin.entriesOf(haichi, stage) do
+				if entry.tsuyosa == BINSOKU then
+					continue
+				end
+				local label = `{stageId} {entry.id}`
+				local jonin = Jonin.new(entry, { x = 0, z = 0 })
+				local hayasa = Kata.hayasaOf(jonin.tsuyosa)
+				expect({ label, hayasa } :: { any }).toEqual({ label, 1 } :: { any })
+				-- 歩きと間隔は、組の表の値だけで決まる（型の速さの欄は掛からない）
+				local kumi = if entry.tsuyosa then Config.Stats.TsuyosaKumi[entry.tsuyosa] else nil
+				local base = Stats.npcBaseOf(entry.shuryo, entry.id)
+				expect(Stats.npcBaseOf(entry.shuryo, entry.id, entry.tsuyosa).WalkSpeed).toBeNear(
+					base.WalkSpeed * (if kumi then kumi.WalkSpeed or 1 else 1),
+					SA
+				)
+				expect(Kata.kankakuBairitsuOf(jonin.tsuyosa)).toBe(if kumi then kumi.KataKankaku or 1 else 1)
+				local attackSpeed = jonin.stats.AttackSpeed
+				for _, kata in kataListOf(entry) do
+					kazu += 1
+					local def = kata.def
+					-- 今までの呼び方（攻撃の速さだけ）と同じタイムラインで、写しは無い
+					local moto = Kata.timelineOf(def, attackSpeed)
+					expect(Kata.utsushiOf(def, attackSpeed, hayasa)).toBe(nil)
+					expect(Kata.timelineOf(def, attackSpeed, hayasa)).toEqual(moto)
+					local motoPlan, motoLock = Kata.fumikomiOf(def, moto)
+					local plan, lockAt, bai = Kata.fumikomiOf(def, moto, nil, Kata.utsushiOf(def, attackSpeed, hayasa))
+					expect(plan).toEqual(motoPlan)
+					expect(lockAt).toBe(motoLock)
+					expect(bai).toBe(1)
+					if entry.tsuyosa == "Kyoteki" then
+						kyoteki += 1
+					end
+				end
+			end
+		end
+		expect(kazu > 0).toBe(true)
+		-- 狐白でない者（強敵の組）の型も数えた
+		expect(kyoteki > 0).toBe(true)
+		-- 岩爺・咲耶の型の表は、伊賀2・伊賀4 の同じ人物と同じ表のまま（表を写していない。速さは組で掛ける）
+		local kojin = Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }
+		for _, kumi in
+			{
+				{ "KariGanziJo", "KariGanzi", "KariGanziAto", "KariGanziRen" },
+				{ "KariSakuyaJo", "KariSakuya", "KariSakuyaAto", "KariSakuyaRen" },
+				{ "KariKohakuJo", "KariKohaku", "KariKohakuAto", "KariKohakuSai" },
+			}
+		do
+			for index = 2, #kumi do
+				if kojin[kumi[index]] then
+					onajiHyo += 1
+					expect({ kumi[index], kojin[kumi[index]] == kojin[kumi[1]] } :: { any }).toEqual(
+						{ kumi[index], true } :: { any }
+					)
+				end
+			end
+		end
+		expect(onajiHyo >= 3).toBe(true)
+		-- 同じ表の型でも、組の無い将（伊賀2 の岩爺）は表の秒のまま、伊賀3 の岩爺だけが速い
+		local iga2 = kaoBureOf("Iga2Shin")
+		local iga3 = kaoBureOf("Iga3")
+		expect(iga2.KariGanzi.tsuyosa).toBe(nil)
+		for _, kata in kataListOf(iga3.KariGanziJo) do
+			local osoi = Kata.timelineOf(kata.def, 1, Kata.hayasaOf(iga2.KariGanzi.tsuyosa))
+			local hayai = Kata.timelineOf(kata.def, 1, Kata.hayasaOf(iga3.KariGanziJo.tsuyosa))
+			expect(osoi.Startup).toBe(kata.def.YobiDosa)
+			expect(osoi.Active).toBe(kata.def.Active)
+			expect(osoi.Recovery).toBe(kata.def.Recovery)
+			expect(ActionState.duration(hayai) < ActionState.duration(osoi)).toBe(true)
+		end
+	end
+)
+
+test(
+	"型の見た目が持つ秒（Nobi・Nokori・GamenByo・ShimeMachi）も同じ速さで縮めた写しで描く。大きさ・数・色は同じで、型の表は書き換えない",
+	function()
+		local iga3 = kaoBureOf("Iga3")
+		local hayasa = Kata.hayasaOf(BINSOKU)
+		local kazu, shime = 0, 0
+		for _, id in SHICHININ do
+			for _, kata in kataListOf(iga3[id]) do
+				local def = kata.def.Enshutsu
+				if not def then
+					continue
+				end
+				kazu += 1
+				local mae = table.clone(def)
+				local utsushi = KataEnshutsu.hayasaDe(def, hayasa)
+				expect(utsushi ~= def).toBe(true)
+				expect(utsushi.Nobi).toBeNear(def.Nobi / hayasa, SA)
+				expect(utsushi.Nokori).toBeNear(def.Nokori / hayasa, SA)
+				expect(utsushi.GamenByo).toBeNear(def.GamenByo / hayasa, SA)
+				if def.ShimeMachi then
+					shime += 1
+					expect(utsushi.ShimeMachi :: number).toBeNear(def.ShimeMachi / hayasa, SA)
+				else
+					expect(utsushi.ShimeMachi).toBe(nil)
+				end
+				for _, name in { "Kind", "Iro", "Iro2", "Kazu", "Gamen", "Yure", "Shime" } do
+					expect({ kata.id, name, (utsushi :: any)[name] } :: { any }).toEqual(
+						{ kata.id, name, (def :: any)[name] } :: { any }
+					)
+				end
+				-- 元の定義は書き換えない。同じ定義と速さには同じ写しを返す（毎フレーム作り直さない）
+				expect(def).toEqual(mae)
+				expect(KataEnshutsu.hayasaDe(def, hayasa) == utsushi).toBe(true)
+				-- 速さが 1・無い時は元の定義そのもの
+				expect(KataEnshutsu.hayasaDe(def, 1) == def).toBe(true)
+				expect(KataEnshutsu.hayasaDe(def, nil) == def).toBe(true)
+				-- 当たりの見た目が次の判定までに広がりきる型は、縮めた後も広がりきる（判定の間隔も同じだけ縮む）
+				local moto = ActionState.hits(Kata.timelineOf(kata.def, 1))
+				local hayai = ActionState.hits(Kata.timelineOf(kata.def, 1, hayasa))
+				for index = 2, #moto do
+					local aida = moto[index].at - moto[index - 1].at
+					if aida > 0 and def.Nobi < aida then
+						expect(utsushi.Nobi < hayai[index].at - hayai[index - 1].at).toBe(true)
+					end
+				end
+			end
+		end
+		expect(kazu > 0).toBe(true)
+		expect(shime > 0).toBe(true)
 	end
 )
 
