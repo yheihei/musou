@@ -96,9 +96,11 @@ Iga4Jin.ONOBORI = { takasa = 32, haba = 4, nagasa = 12, mon = 3.5 }
 Iga4Jin.KOBATA = { takasa = 23, haba = 2.5 }
 -- 門の袖の上の雑賀の幟（竿は壁の上の端から立つ）
 Iga4Jin.MON_NOBORI = { takasa = 20, haba = 3.4, nagasa = 10, mon = 2.8 }
--- 門の壁の化粧: 1 区間の長さの上限（軽く作る壁は karui）、狭間の間隔（軽く作る壁は samaKarui）、壁の上の端から deru より下に
+-- 門の壁の化粧: 1 区間の長さの上限（軽く作る壁は karui）、狭間の間隔（軽く作る壁は samaKarui）、平野の柵の上に雑賀の幟を
+-- 立てる区間の長さの下限 hata、壁の上の端から deru より下に
 -- 地面があれば露出とみなす、露出の区間を埋まる側へ延ばす長さ nobasu、地面を調べる刻み kizami と壁の真ん中からの距離 men
-Iga4Jin.KABE = { nagasa = 72, karui = 130, sama = 28, samaKarui = 60, deru = 1, nobasu = 4, kizami = 4, men = 4 }
+Iga4Jin.KABE =
+	{ nagasa = 72, karui = 130, sama = 28, samaKarui = 60, hata = 20, deru = 1, nobasu = 4, kizami = 4, men = 4 }
 -- 門の袖（口の端から壁の化粧が始まるまで）
 Iga4Jin.SODE = 12.5
 
@@ -154,9 +156,9 @@ Iga4Jin.JIN = {
 		tatemono = { { mono = "Bakusha", hen = "WE" } },
 		dogu = { "KagaribiHi", "KagaribiHi", "Shogi", "Shogi", "Yaridate", "Tawara3" },
 	},
-	-- 雨乞いの祭壇（鳥居と祭壇。灯 4 つはサーバーが置く要石）
+	-- 雨乞いの祭壇（鳥居と祭壇、斎竹。灯 4 つはサーバーが置く要石）
 	Saidan = {
-		tatemono = { { mono = "Saidan", hen = "EN" } },
+		tatemono = { { mono = "Saidan", hen = "EN" }, { mono = "Imidake", hen = "N" }, { mono = "Imidake", hen = "S" } },
 		dogu = { "KagaribiHi", "KagaribiHi", "ToroHi", "ToroHi" },
 	},
 	-- 関の陣（木戸と柵、物見櫓）
@@ -529,6 +531,17 @@ local function saidan(w: Waku)
 	end
 end
 
+-- 斎竹（祭壇の脇に立てる青竹 2 本と、間に渡す注連縄と紙垂）。幅 9
+local function imidake(w: Waku)
+	for _, muki in { -1, 1 } do
+		D.tate(w, "ImidakeTake", muki * 4, -Iga4Jin.NE, 0, 0.4, 15 + Iga4Jin.NE, { 112, 148, 74 }, "Wood")
+	end
+	D.bo(w, "ImidakeNawa", -4, 9, 0, 4, 9, 0, 0.35, NAWA, "Fabric", "Cylinder")
+	for index = -1, 1 do
+		D.hako(w, "ImidakeShide", index * 2.4, 7.7, 0, 0.6, 1.1, 0.08, SHIRO_NUNO, "Fabric")
+	end
+end
+
 -- 屋根付きの鉄砲櫓（柱 6 本・外の側の胸壁と狭間・桁・板葺きの屋根・雑賀の横幕。兵の立つ土間は空ける）。幅 nagasa・奥行き 8。
 -- 屋根の下の四角を返す（枠の中の u・v の半分の幅と、下・上の高さ）
 local function teppoYagura(w: Waku, nagasa: number): (number, number, number, number)
@@ -644,6 +657,7 @@ local TATEMONO: { [string]: Tatemono } = {
 	},
 	Butai = { haba = 14, soto = 4, uchi = 4, tsukuru = butai },
 	Saidan = { haba = 13, soto = 3.5, uchi = 3.5, tsukuru = saidan },
+	Imidake = { haba = 9, soto = 0.5, uchi = 0.5, tsukuru = imidake },
 	Monomi = {
 		haba = 8,
 		soto = 4,
@@ -686,7 +700,8 @@ Iga4Jin.TATEMONO = TATEMONO
 ----------------------------------------------------------------------------------------------------------------------
 -- 門の壁の化粧と、門の構え
 
--- 平野の柵の線の化粧（土塁に丸太の柵。高さ 26.5）。枠の u が壁に沿い、地面は高さ 0（口の地面）
+-- 平野の柵の線の化粧（土塁に丸太の柵。高さ 26.5。長さ KABE.hata 以上の区間は、真ん中の柵の上に雑賀の幟 1 本）。枠の u が
+-- 壁に沿い、地面は高さ 0（口の地面）
 local function sakuKesho(w: Waku, nagasa: number)
 	local atsusa = Iga4Jin.KABE_ATSUSA
 	local takasa = Iga4Jin.KABE_TAKASA
@@ -706,6 +721,9 @@ local function sakuKesho(w: Waku, nagasa: number)
 			local s = u + nagasa / kazu / 2
 			D.hako(w, "SakuSama", s, 13.4, 0, 0.9, 2.4, atsusa + 1.5, IRO.MADO, "SmoothPlastic")
 		end
+	end
+	if nagasa >= Iga4Jin.KABE.hata then
+		nobori(w, 1, Iga4Jin.MON_NOBORI, KURAN_NUNO.Saika, takasa)
 	end
 end
 
