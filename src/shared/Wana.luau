@@ -24,7 +24,8 @@
 -- - 発動の条件（行の欄 hatsudo。#407。伊賀4 の火薬樽「拠点を落とす間際に火を付ける」）: 欄を書いた罠は、地域へ入った時でなく、
 --   拠点 kyoten の耐久が上限の wariai を上から下へ越えた時（その拠点が敵軍のものの間。爆破罠の秘計と同じ見方。hatsudoKoeta）に
 --   発動する。置物が立っている間だけで、先に置物を壊せば発動しない。発動から先（予兆・知らせ・士気・掛け直し）は同じ。
---   欄の無い罠は今までどおり、外から地域へ入った時
+--   欄の無い罠は今までどおり、外から地域へ入った時。置く時（出る段に入った時）に、拠点がもう敵軍のものでなければ置かず、
+--   耐久がもう割合を下回っていれば置いた時から条件がそろっている（hatsudoHajimeOf）
 -- - 呪い（行の欄 noroi。#407。伊賀4 の呪いの釘「踏むと足が鈍る」）: 秘計の代わりに、発動の予兆（地域の枠の点滅。秘計と同じ
 --   YochoByo 秒）の後、その時に地域の中にいる味方の操作キャラと将の能力値へ、呪いの行（Config.luau の Wana 節の Noroi）の
 --   倍率を Byo 秒だけ掛ける（かかり直すと秒を延ばす。重ねない）。行には秘計 hikei か呪い noroi のどちらか 1 つを書く
@@ -385,6 +386,24 @@ function Wana.noroiTokeru(kakari: { [string]: number }, now: number): { string }
 		kakari[id] = nil
 	end
 	return toketa
+end
+
+-- 発動の条件のある罠（行の欄 hatsudo。#407）を置く時の、条件の拠点の様子からの始め方。tekiNoMono は拠点が敵軍のものか、
+-- taikyu・maxTaikyu は今の耐久と上限
+-- - Okanai: 拠点がもう敵軍のものでない（落ちた後）。罠は置かない（火を付ける者がいない）
+-- - Sumi: 敵軍のものだが、耐久がもう割合を下回っている（出る段の前に攻められていた）。越える書き換えはもう来ないので、
+--   置いた時から条件がそろっている（次の見回りで発動する）
+-- - Machi: 耐久が割合より上。越えるのを待つ
+function Wana.hatsudoHajimeOf(
+	joken: { kyoten: string, wariai: number },
+	tekiNoMono: boolean,
+	taikyu: number,
+	maxTaikyu: number
+): "Okanai" | "Sumi" | "Machi"
+	if not tekiNoMono then
+		return "Okanai"
+	end
+	return if taikyu < maxTaikyu * joken.wariai then "Sumi" else "Machi"
 end
 
 -- ステージの罠の表 teigi の行の検査（#407 で足した欄）。問題の文の並びを返す（無ければ空）。kyotenOf は配置の拠点か、

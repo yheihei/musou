@@ -15,6 +15,8 @@
 --   HoshinService.setWanaProvider に場所を渡す。Wana.luau の kowashiniIkuKa）
 -- - 発動の条件のある罠（行の欄 hatsudo。#407）: 条件の拠点の耐久が割合を上から下へ越えた時（KyotenService.addTaikyuListener。
 --   その拠点が敵軍のものの間で、置物が立っている間）に印を付け、次の見回りで Wana.susumeru へ渡す（そこから先は同じ）
+--   置く時に、拠点がもう敵軍のものでなければ置かず（記録 Okanai）、耐久がもう割合を下回っていれば置いた時から印を付ける
+--   （記録 HatsudoSumi。Wana.hatsudoHajimeOf）
 -- - 行ごとの掛け手（行の欄 kakete。#407）: 掛け直すかは、罠ごとに、その罠の掛け手（無ければステージの掛け手）が生きているかで
 --   決める。掛け手が倒れたら消える罠（行の欄 kaketeKieru）は、倒れた見回りで置物を片付け、地域の枠も隠す（出来事 Kieta）
 -- - 呪い（行の欄 noroi。#407）: かかったら、秘計の罠と同じ予兆（地域の枠の点滅。YochoByo 秒）を出し、掛け手が生きていれば
@@ -279,6 +281,16 @@ local function onStarted(info: StageService.StartInfo)
 	end
 end
 
+-- 発動の条件のある罠（行の欄 hatsudo。#407）を置く時の始め方（Wana.hatsudoHajimeOf）。条件の無い罠と、拠点をまだ読めない時は nil
+local function hatsudoHajimeOf(teigi: Wana.Teigi): ("Okanai" | "Sumi" | "Machi")?
+	local joken = teigi.hatsudo
+	local kyoten = if joken then KyotenService.get(joken.kyoten) else nil
+	if not joken or not kyoten then
+		return nil
+	end
+	return Wana.hatsudoHajimeOf(joken, kyoten.gun == TEKI, kyoten.taikyu, Kyoten.maxTaikyu(kyoten))
+end
+
 -- まだ置いていない罠を、出る段に入っていて（#278）地域が読み込まれていれば置く
 local function okiNaosu()
 	local ima = DankaiService.imaOf()
@@ -287,7 +299,23 @@ local function okiNaosu()
 		if not Wana.deteiruOf(teigi, danJun, ima) then
 			continue
 		end
+		-- 発動の条件の拠点がもう敵軍のものでなければ、置かない（地域も隠したまま。#407）
+		local hajime = hatsudoHajimeOf(teigi)
+		if hajime == "Okanai" then
+			table.remove(machi, index)
+			if not kakushi[teigi.chiiki] then
+				kakushi[teigi.chiiki] = true
+				HaichiService.setDaikakeiKakushi(teigi.chiiki, true)
+			end
+			nokosu("Okanai", teigi.id)
+			continue
+		end
 		local okimono = oku(teigi)
+		if okimono and hajime == "Sumi" then
+			-- 耐久がもう割合を下回っている。置いた時から条件がそろっている（この見回りで発動する）
+			okimono.hatsudo = true
+			nokosu("HatsudoSumi", teigi.id)
+		end
 		if okimono then
 			if kakushi[teigi.chiiki] then
 				kakushi[teigi.chiiki] = nil

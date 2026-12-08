@@ -389,7 +389,7 @@ z  600 └───────────────────────�
 | 伏せ鉄砲・東 | 2 物見 | 同じ（`FuseTeppoHigashi`・`TekiFuseHigashi`） | 咲耶か紫苑の隊（先に入った方）が地域（x 55〜225・z 145〜295）に入る | 同じ | 鉄砲頭「沢伏頭」 |
 | 久遠の伏兵 ×3 | 3 陽動 | 窮地の 3 行 `KuonAtoza`・`KuonAun`・`KuonKarma`。囲む部隊 `TekiKuonFuse1`〜`3` | アトザ・アウン・カルマの隊が地域（x -460〜-340・z 215〜425。尾根口とその南の登り道）に入る。3 人同時 | 土煙 1 秒 → 囲む | 伏兵の頭「伏の甲・乙・丙」を 1 人ずつ倒す |
 | 呪いの釘 | 4 火薬 | 罠の地域の行 `NoroiKugi`（`Wana.luau`）。効果は呪い（`Config.Wana.Noroi.Kugi`） | 4 段から。味方の隊か操作キャラが、西の火薬蔵の中心の 50 × 50 へ外から入る | 地域の枠の点滅 2 秒と瀬織の一言 → 中にいる操作キャラと将の歩く速さが 12 秒半分（体が紫に光る） | 瀬織を倒すと消える。置物（藁人形の杭）を壊すと、瀬織が打ち直す（45 秒）まで止まる |
-| 火薬樽の爆発 | 4 火薬 | 罠の地域の行 `KayakuTaru`。効果は爆破罠の地域の形。発動の条件の欄 `hatsudo` | 4 段から。東の火薬蔵が敵軍のものの間に、耐久が上限の 4 割を下回る | 地域の枠の点滅 2 秒と知らせ → 蔵の中心の 50 × 50 で爆発（1 回きり） | 置物（火薬樽の山）を先に壊す |
+| 火薬樽の爆発 | 4 火薬 | 罠の地域の行 `KayakuTaru`。効果は爆破罠の地域の形。発動の条件の欄 `hatsudo` | 4 段から。東の火薬蔵が敵軍のものの間に、耐久が上限の 4 割を下回る（4 段に入った時にもう下回っていれば、すぐ。もう味方軍のものなら置かない） | 地域の枠の点滅 2 秒と知らせ → 蔵の中心の 50 × 50 で爆発（1 回きり） | 置物（火薬樽の山）を先に壊す |
 | 鉄砲櫓の一斉射撃 | 8 | 鉄砲櫓の隊 `TekiTeppo6` の飛び道具の種類 `TeppoYagura`（鉄砲の写しで、帯の幅 14・射程 100・帯の長さ 110）と屋根の下の印 `yane` | 味方が射程に入る（本山の木戸が開いた後。今は窓口で） | 射線の帯 1.2 秒 → 斉射。雨でも撃つ | 鉄砲頭「櫓頭」を倒すと 20 秒乱れる |
 
 - 窮地の 5 行は伊賀3 と同じ流れ。2 段の 2 つは重ねない（1 つずつ）。2 段と 3 段は、条件を満たして済む時に、まだ発動していない行をその場で起こす（`kyuchiOkosu`。時間切れで進んだ時は起こさない）。同時に囲めるのは 3 人まで（`Config.Kyuchi.DojiJogen`。全部の段で数える）なので、伏せ鉄砲がまだ囲んでいる間は、久遠の伏兵は 2 つまでになる
@@ -406,7 +406,7 @@ z  600 └───────────────────────�
 |---|---|---|---|
 | 伏せ鉄砲 | 2 段の番で `OkosuKyuchi FuseTeppoNishi`（東は `FuseTeppoHigashi`）→ `WarpToJonin <名前> KariAnne` | `DumpKyuchi` の行が Yocho → Kakomi。`DumpTobidogu` の `tai` に `TekiFuseNishi`、`kiroku` の `sho` が増える。画面は餡音の周りの鉄砲隊の輪と赤い帯 | `SetJoninHealth KariFuseKusa 0`（東は `KariFuseSawa`）→ 行が Tasuketa・理由 Kashira |
 | 久遠の伏兵 | 3 段の番で `OkosuKyuchi KuonAtoza`・`KuonAun`・`KuonKarma` | `DumpKyuchi` の 3 行が Kakomi、目標が「アトザら3人を救え！」 | `SetJoninHealth KariKuonFuse1 0`（`2`・`3` も） |
-| 呪いの釘 | 4 段の番で `WarpToKyoten <名前> KuraNishi`（入ればかかる）か `HairuWana NoroiKugi` | 枠が 2 秒点滅 → `DumpWana` の `noroi.Kugi` に `Player:<UserId>` と残りの秒、`DumpPlayerStats <名前>` の歩く速さが半分。12 秒で戻る | `SetJoninHealth KariSeori 0` → `DumpWana` の `NoroiKugi` が `kieta` true、置物と枠が消える |
+| 呪いの釘 | 4 段の番で `WarpToKyoten <名前> KuraNishi`（入ればかかる。`HairuWana NoroiKugi` は、蔵の中心に立ってから打つ。掛かるのは 2 秒後に中にいる者） | 枠が 2 秒点滅 → `DumpWana` の `noroi.Kugi` に `Player:<UserId>` と残りの秒、`DumpPlayerStats <名前>` の歩く速さが半分。12 秒で戻る | `SetJoninHealth KariSeori 0` → `DumpWana` の `NoroiKugi` が `kieta` true、置物と枠が消える |
 | 火薬樽 | 4 段の番で `SetKyotenTaikyu KuraHigashi 20` | `DumpWana` の `KayakuTaru` の `hatsudo` true → `kiroku` に Kakatta。枠が 2 秒点滅して爆発（`DumpBakuhatsu` には載らない。地域の形の爆発） | 先に `KowasuWana KayakuTaru` → 耐久を下げても発動しない |
 | 鉄砲櫓 | `WarpToKyoten <名前> Yagura` | 幅の広い赤い帯 3 本 → 斉射。`SetTobidoguAme true` でも `TekiTeppo6` だけ撃つ（`DumpTobidogu` の `yane` true） | `SetJoninHealth KariTeppo6 0` → `Midare` |
 

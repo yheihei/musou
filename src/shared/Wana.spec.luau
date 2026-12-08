@@ -413,6 +413,16 @@ test(
 		expect(Wana.hatsudoKoeta(joken, 20, 60, 80)).toBe(false)
 		-- 一度に 0 まで減っても越える（制圧の前に印が付く）
 		expect(Wana.hatsudoKoeta(joken, 80, 0, 80)).toBe(true)
+		-- 置く時の始め方: 拠点がもう敵軍のものでなければ置かない。敵軍のもので、もう割合を下回っていれば置いた時から
+		-- そろっている（越える書き換えはもう来ない）。ちょうどの値と、それより上は待つ
+		expect(Wana.hatsudoHajimeOf(joken, false, 80, 80)).toBe("Okanai")
+		expect(Wana.hatsudoHajimeOf(joken, false, 10, 80)).toBe("Okanai")
+		expect(Wana.hatsudoHajimeOf(joken, true, 31, 80)).toBe("Sumi")
+		expect(Wana.hatsudoHajimeOf(joken, true, 0, 80)).toBe("Sumi")
+		expect(Wana.hatsudoHajimeOf(joken, true, 32, 80)).toBe("Machi")
+		expect(Wana.hatsudoHajimeOf(joken, true, 80, 80)).toBe("Machi")
+		-- 待つ値からは、越える書き換えが必ず来る（待つ・越えたの境は同じ値）
+		expect(Wana.hatsudoKoeta(joken, 32, 31, 80)).toBe(true)
 		local function kyotenOf(id: string): boolean
 			return id == "K"
 		end
