@@ -20,6 +20,16 @@ local SakuyaEnshutsu = {}
 
 export type Def = Config.KataEnshutsuDef
 
+-- 型ごとの形（種類 = 型の Enshutsu の Kind → 形）。katamuki は閃きの十字の傾き（ラジアン。0 は縦に長い）、wa は手裏剣の
+-- 届いた所に花びらの輪を出すか。1 段目は縦に長い十字（上から打ち下ろす）、2 段目は横に長い十字（水平に払う）、3 段目は
+-- 斜めの十字と花びらの輪
+export type Katachi = { katamuki: number, wa: boolean }
+SakuyaEnshutsu.KATACHI = {
+	SakuyaUchi = { katamuki = 0, wa = false },
+	SakuyaKaeshi = { katamuki = math.pi / 2, wa = false },
+	SakuyaTobi = { katamuki = math.pi / 4, wa = true },
+} :: { [string]: Katachi }
+
 -- 判定の直線の幅が引けない時の、幅の半分
 local HABA_NASHI = 1
 -- 印の閃きが灯り始める、予備動作に対する割合

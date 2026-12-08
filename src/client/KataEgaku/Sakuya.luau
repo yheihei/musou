@@ -43,8 +43,8 @@ local HANA_AGE = math.rad(22)
 -- 桜の粒の大きさ
 local TSUBU_OKISA = 0.45
 
--- 型ごとの形。katamuki は閃きの十字の傾き（0 は縦に長い）、wa は手裏剣の届いた所に花びらの輪を出すか
-type Katachi = { katamuki: number, wa: boolean }
+-- 型ごとの形（閃きの十字の傾きと、花びらの輪を出すか。SakuyaEnshutsu.KATACHI）
+type Katachi = SakuyaEnshutsu.Katachi
 
 -- 手裏剣の出る手元の関節（個体 → 関節。体が消えたら一緒に消える）
 local teNoKansetsu: { [Model]: Instance } = setmetatable({}, { __mode = "k" }) :: any
@@ -253,13 +253,10 @@ local function egakiteOf(katachi: Katachi): KataEgakuDogu.Egakite
 	}
 end
 
-local hyo: { [string]: KataEgakuDogu.Egakite } = {
-	-- 通常 1・直打ち
-	SakuyaUchi = egakiteOf({ katamuki = 0, wa = false }),
-	-- 通常 2・返し
-	SakuyaKaeshi = egakiteOf({ katamuki = math.pi / 2, wa = false }),
-	-- 通常 3・跳んで打ち下ろし
-	SakuyaTobi = egakiteOf({ katamuki = math.pi / 4, wa = true }),
-}
+-- 種類ごとの描き手（1 段目 SakuyaUchi・2 段目 SakuyaKaeshi・3 段目 SakuyaTobi）
+local hyo: { [string]: KataEgakuDogu.Egakite } = {}
+for kind, katachi in SakuyaEnshutsu.KATACHI do
+	hyo[kind] = egakiteOf(katachi)
+end
 
 return hyo
