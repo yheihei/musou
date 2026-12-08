@@ -35,7 +35,7 @@ test("道具はどれもコンパイルできる", function()
 end)
 
 test(
-	"測る人物は、人物ごとの描き手の型を持つ人物（伊賀3 の甲賀の敵将 5 人と、通常の型に見た目を足した岩爺 #429・咲耶 #430）。同じ型の表を写して使う個体は 1 人だけ測る",
+	"測る人物は、人物ごとの描き手の型を持つ人物（伊賀3 の甲賀の敵将 5 人と、通常の型に見た目を足した岩爺 #429・咲耶 #430・狐白 #431）。同じ型の表を写して使う個体は 1 人だけ測る",
 	function()
 		-- 描き手の型を持つ人物の、型の表 → その表を使うキャラクター ID（同じ人物の別の個体は、同じ表を写して使う）
 		local kumi: { [any]: { string } } = {}
@@ -55,7 +55,7 @@ test(
 			end
 		end
 		local source = yomu("tools/omosa/server_dasu.luau")
-		local list = string.match(source, "local HITO = (%b{})") :: string
+		local list = string.match(source, "local HITO =%s*(%b{})") :: string
 		expect(list ~= nil).toBe(true)
 		local hito: { string } = {}
 		for id in string.gmatch(list, '"(%w+)"') do
@@ -70,10 +70,11 @@ test(
 			hakatta[hyo] = id
 		end
 		expect(#hito).toBe(hyoKazu)
-		expect(#hito).toBe(7)
-		-- 道具は伊賀3 へ出撃して測る。岩爺は伊賀3 の首領の個体、咲耶は東曲輪の個体で測る
+		expect(#hito).toBe(8)
+		-- 道具は伊賀3 へ出撃して測る。岩爺は伊賀3 の首領の個体、咲耶は東曲輪の個体、狐白は 4 段の狐白でない者で測る
 		expect(table.find(hito, "KariGanziJo") ~= nil).toBe(true)
 		expect(table.find(hito, "KariSakuyaJo") ~= nil).toBe(true)
+		expect(table.find(hito, "KariKohakuJo") ~= nil).toBe(true)
 	end
 )
 
