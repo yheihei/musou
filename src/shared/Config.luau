@@ -8035,10 +8035,23 @@ local Config: Config = {
 				},
 			},
 			-- 岩爺（数珠・幻術 漆黒）。通常は、右手に下げた数珠の 払い→打ち返し→両の掌を突き出す喝 の 3 段。左手は片手拝みのまま動かさない
+			-- 通常 3 段の見た目（#429。紫の念の弧と珠の残光、喝の念の筋・気の粒・衝撃の波）は Client の KataEgaku/Ganzi が描く
+			-- （位置の計算は GanziEnshutsu.luau。判定の箱の中に収める）。Enshutsu の Kazu は、1・2 段目が珠の数、3 段目が気の粒の数
 			KariGanzi = {
 				-- 1 段目。背の右手を外へ大きく引き、数珠を右から左へ水平に払う
 				GanziHarai = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "GanziHarai",
+						Iro = { 170, 90, 255 },
+						Iro2 = { 226, 196, 255 },
+						Kazu = 5,
+						Nobi = 0.12,
+						Nokori = 0.22,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 8,
 					Weight = 5,
 					YobiDosa = 0.55,
@@ -8059,6 +8072,17 @@ local Config: Config = {
 				-- 2 段目。左肩の前へ流れた数珠を、手の甲から左から右へ打ち返す。続きだけで出す（Weight 0）
 				GanziKaeshi = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "GanziKaeshi",
+						Iro = { 170, 90, 255 },
+						Iro2 = { 226, 196, 255 },
+						Kazu = 5,
+						Nobi = 0.12,
+						Nokori = 0.22,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 10,
 					Weight = 0,
 					YobiDosa = 0.4,
@@ -8081,6 +8105,17 @@ local Config: Config = {
 				-- （MaaiUchi より遠いとき）。幅 7 の範囲なので、横へ歩いて避ける。後隙 1 秒の間に反撃できる
 				GanziKatsu = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "GanziKatsu",
+						Iro = { 170, 90, 255 },
+						Iro2 = { 226, 196, 255 },
+						Kazu = 6,
+						Nobi = 0.16,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.2,
+					},
 					Maai = 12,
 					MaaiUchi = 6,
 					Weight = 2,

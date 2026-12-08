@@ -1,7 +1,7 @@
 --!strict
 -- #317 の測定の道具（3）。テストプレイのサーバー（execute_luau の Server）で流す。ゲームには入らない（Rojo の同期の外）。
--- 甲賀の敵将 5 人（HITO）の型を 1 つずつ UseKata で出し、クライアントの型ごとの重さの記録（KataEnshutsuController の
--- workspace.KataOmosa）を回ごとに client_hajime.luau に写させる。返り値は ASCII だけ。
+-- 甲賀の敵将 5 人と首領の岩爺（HITO。岩爺は #429 の通常 3 段と乱舞）の型を 1 つずつ UseKata で出し、クライアントの型ごとの
+-- 重さの記録（KataEnshutsuController の workspace.KataOmosa）を回ごとに client_hajime.luau に写させる。返り値は ASCII だけ。
 --
 -- 流す順（Studio の決まりは AGENTS.md の Studio の節。Edit を確かめてから start_stop_play で始めた、自分の回のテストプレイ
 -- 1 つ・1 人で。Rojo で同期したプレース）
@@ -9,7 +9,7 @@
 -- 2. Server: tools/omosa/server_junbi.luau（MODE = "kata"。約 15 秒）→ 窓口ごとの ok と、個体の出ている将
 -- 3. Client: tools/omosa/client_yomu.luau（MODE = "okimono"）→ 置物の描き手の行（出撃の時に組んだ ms と、動かす ms）。
 --    攻城兵器 3 つを組む重さは 5 段では出ないので、別のテストプレイで 1 → server_junbi.luau（MODE = "heiki"）→ この 3 で測る
--- 4. Server: このファイル（HITO・KAI を選ぶ）→ "started N"。すぐ返り、裏で回す（1 回 6〜12 秒。5 人 × 3 型 × 3 回で約 8 分）
+-- 4. Server: このファイル（HITO・KAI を選ぶ）→ "started N"。すぐ返り、裏で回す（1 回 6〜12 秒。5 人 × 3 型 × 3 回で約 8 分。岩爺の 2 型 × 3 回で約 1 分増える）
 -- 5. Server か Client で return workspace:GetAttribute("OmosaJotai") が "owari N" になるまで待つ（途中は "run i/N 人物 型"）
 -- 6. Client: tools/omosa/client_yomu.luau（MODE = "matome" は型ごとの表、"zenbu" は回ごとの行も）
 --
@@ -21,7 +21,7 @@
 --   出す。個体の KusariAt が 1 秒続けて無くなるまで待ち（続きの型を含む。最大 25 秒）、残る見た目の片付けを 2.5 秒待ってから
 --   「…:owari:結果」を書いて 1 秒待つ（クライアントが写す）。結果は ok・nokotai（個体が出ない）・nodeta（型が始まらない）
 
-local HITO = { "KariOto", "KariOen", "KariKogaBan2", "KariUka", "KariKogaBan4" }
+local HITO = { "KariOto", "KariOen", "KariKogaBan2", "KariUka", "KariKogaBan4", "KariGanziJo" }
 local KAI = 3
 
 local HttpService = game:GetService("HttpService")

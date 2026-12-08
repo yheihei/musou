@@ -35,19 +35,25 @@ test("道具はどれもコンパイルできる", function()
 end)
 
 test(
-	"測る人物は、人物ごとの描き手の型を持つ人物（伊賀3 の甲賀の敵将 5 人）と同じ",
+	"測る人物は、人物ごとの描き手の型を持つ人物（伊賀3 の甲賀の敵将 5 人と、首領の岩爺 #429）。同じ型の表を写して使う個体は 1 人だけ測る",
 	function()
-		local egakite: { string } = {}
+		-- 描き手の型を持つ人物の、型の表 → その表を使うキャラクター ID（同じ人物の別の個体は、同じ表を写して使う）
+		local kumi: { [any]: { string } } = {}
+		local hyoKazu = 0
 		for _, id in Kata.kojinIds() do
 			for _, entry in Kata.listOf(false, nil, id) do
 				local def = entry.def.Enshutsu
 				if def and not JIBUN_DE_EGAKU[def.Kind] then
-					table.insert(egakite, id)
+					local hyo = Kata.kojinOf(id) :: any
+					if not kumi[hyo] then
+						kumi[hyo] = {}
+						hyoKazu += 1
+					end
+					table.insert(kumi[hyo], id)
 					break
 				end
 			end
 		end
-		table.sort(egakite)
 		local source = yomu("tools/omosa/server_dasu.luau")
 		local list = string.match(source, "local HITO = (%b{})") :: string
 		expect(list ~= nil).toBe(true)
@@ -55,9 +61,18 @@ test(
 		for id in string.gmatch(list, '"(%w+)"') do
 			table.insert(hito, id)
 		end
-		table.sort(hito)
-		expect(hito).toEqual(egakite)
-		expect(#hito).toBe(5)
+		-- 測る人物はどれも描き手の型を持ち、型の表ごとにちょうど 1 人
+		local hakatta: { [any]: string } = {}
+		for _, id in hito do
+			local hyo = Kata.kojinOf(id) :: any
+			expect({ id, hyo ~= nil and kumi[hyo] ~= nil } :: { any }).toEqual({ id, true } :: { any })
+			expect({ id, hakatta[hyo] } :: { any }).toEqual({ id, nil } :: { any })
+			hakatta[hyo] = id
+		end
+		expect(#hito).toBe(hyoKazu)
+		expect(#hito).toBe(6)
+		-- 道具は伊賀3 へ出撃して測る。岩爺は伊賀3 の首領の個体で測る
+		expect(table.find(hito, "KariGanziJo") ~= nil).toBe(true)
 	end
 )
 

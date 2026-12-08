@@ -45,6 +45,10 @@ test(
 		end
 		table.sort(aru)
 		expect(aru).toEqual({
+			-- 岩爺の通常 3 段（#429。描き手は KataEgaku/Ganzi。決まりは GanziEnshutsu.spec.luau）
+			"GanziHarai:GanziHarai",
+			"GanziKaeshi:GanziKaeshi",
+			"GanziKatsu:GanziKatsu",
 			"GanziShikkoku:Shikkoku",
 			"KariGanziJutsu:Genjutsu",
 			"KohakuRanbu:Zangeki",
