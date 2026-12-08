@@ -161,6 +161,44 @@ local gyo: { { string } } = {
 		"{kyoten1} and {kyoten2} are in danger! Send help",
 	},
 	{ "KyotenKiki.TitleOoi", "{kyoten}が危ない！ 救援を", "{kyoten} are in danger! Send help" },
+	-- 段階の目標の指示（伊賀2「伊賀の城 炎上」。#418）。キーは `Serifu.` + 台詞 ID（Serifu.keyOf。伊賀1 の Serifu.MokuhyoAun と
+	-- 同じ形）で、サーバーは今までどおり Serifu.fugoOf の符号を目標の文の Attribute に書く。日本語の元は Serifu.luau の
+	-- DankaiIga2Shin* の文（1 文字でも違えば MojiHyoIga2.spec が落ちる）。英語は、スマホの知らせの並びの見出し（1 行）に
+	-- 入る長さにしてある（docs/i18n/hud.md の「段階の目標（伊賀2）」）
+	{
+		"Serifu.DankaiIga2ShinShurai",
+		"味方拠点の咲耶と狐白を撃破せよ！",
+		"Allied Base: defeat Sakuya and Kohaku!",
+	},
+	{ "Serifu.DankaiIga2ShinYonban", "四の砦を落とせ！", "Capture Fort 4!" },
+	{ "Serifu.DankaiIga2ShinGoban", "二の門を抜けて五の砦へ進め！", "Advance through Gate 2 to Fort 5!" },
+	{
+		"Serifu.DankaiIga2ShinGobanGekiha",
+		"五の砦の岩爺と上忍2人を撃破し、結を救え！",
+		"Defeat Ganzi and 2 Jonin. Save Yui!",
+	},
+	{
+		"Serifu.DankaiIga2ShinNanaban",
+		"三の門を抜けて七の砦へ進め！",
+		"Advance through Gate 3 to Fort 7!",
+	},
+	{
+		"Serifu.DankaiIga2ShinNanabanGekiha",
+		"岩爺・咲耶・狐白を撃破せよ！",
+		"Defeat Ganzi, Sakuya, and Kohaku!",
+	},
+	{
+		"Serifu.DankaiIga2ShinKyushutsu",
+		"九の砦と十の砦を落とし、紫苑と餡音を救え！",
+		"Capture Forts 9 & 10. Save Shion & Anne!",
+	},
+	{ "Serifu.DankaiIga2ShinWana", "最後の門を抜けて脱出せよ！", "Escape through the last gate!" },
+	{ "Serifu.DankaiIga2ShinWanaGekiha", "岩爺 3 人をすべて撃破せよ！", "Defeat all 3 Ganzi!" },
+	{
+		"Serifu.DankaiIga2ShinDasshutsu",
+		"六の門を抜けて脱出地点へ急げ！",
+		"Hurry to the Escape Point via Gate 6!",
+	},
 	-- ミニマップの部隊の詳細（ButaiJotai）。部隊の表示名
 	{ "Minimap.Shosai.ButaiName.Fukuhei", "伏兵部隊", "Ambush Unit" },
 	{ "Minimap.Shosai.ButaiName.Shubi", "{kyoten}の守備", "{kyoten} Garrison" },
