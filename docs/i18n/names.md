@@ -338,7 +338,7 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Stage.Iga2Shin.Name` | ステージの名前 | 伊賀2・炎上（新配置・灰箱） | Iga 2, Ablaze (New Layout, Graybox) | なし | `src/shared/Stages.luau:217` | 未照合 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、伊賀は暫定表示の Iga（未照合）、形は `Stage.Iga2.Name` にそろえた |
+| `Stage.Iga2Shin.Name` | ステージの名前 | 伊賀の城 炎上 | Iga Castle Ablaze | なし | `src/shared/Stages.luau` の `Iga2Shin` の `displayName` | 訳案 | `977bdb1b`（#159 #154）で足した時は「伊賀2・炎上（新配置・灰箱）」（Iga 2, Ablaze (New Layout, Graybox)）。#319 で伊賀1 の次の本編になり、今の名前になった。#392 で文の表（`MojiHyoNames`）に入った |
 | `Kyoten.Iga2Shin.HayateJin.Name` | 拠点の名前（伊賀2の新しい配置の灰箱。味方軍の本陣） | ハヤテの陣 | Hayate's Camp | なし | `src/shared/Haichi.luau:411` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、ハヤテは `Character.Hayate.Name`、陣は `Kyoten.Iga2.YoseteJin.Name` と同じ Camp、城の外 |
 | `Kyoten.Iga2Shin.MikataKyoten.Name` | 拠点の名前（伊賀2の新しい配置の灰箱） | 味方拠点 | Allied Base | なし | `src/shared/Haichi.luau:412` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、用語 拠点、味方は `Kyoten.Test.MikataHonjin.Name` と同じ Allied、城の中で開始時は孤立している |
 | `Kyoten.Iga2Shin.DasshutsuChi.Name` | 拠点の名前（伊賀2の新しい配置の灰箱） | 脱出地点 | Escape Point | なし | `src/shared/Haichi.luau:413` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、地点は落石地点（hud.md の `Label.Rakuseki.Title`）と同じ Point、最後の段の脱出の場所 |
@@ -370,6 +370,26 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 | `Character.KariOite1.Initial` | ミニマップの頭文字 | 甲 | A | なし | `src/shared/Characters.luau:351` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、甲・乙・丙は A・B・C |
 | `Character.KariOite2.Initial` | ミニマップの頭文字 | 乙 | B | なし | `src/shared/Characters.luau:360` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、上と同じ |
 | `Character.KariOite3.Initial` | ミニマップの頭文字 | 丙 | C | なし | `src/shared/Characters.luau:369` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、上と同じ |
+
+#418 で、伊賀2 で通る名前のうち、この表に無かった行を足した（文の表 `MojiHyoNames` には #392 で入っている。ここは対訳の記録）。
+九〜十一の砦は 2026-11-27 の北への延長、岩爺の幻術の 3 人は本人の指示 2026-11-27（`Characters.luau` の注釈）、無限の追手の名の無い上忍は #212 で足した定義である。
+英語の頭文字は、足した時に重なりを見ていない（下の備考）。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Kyoten.Iga2Shin.Toride9.Name` | 拠点の名前（伊賀2） | 九の砦 | Fort 9 | なし | `src/shared/Haichi.luau` の `Iga2Shin` の `Toride9` | 訳案 | 紫苑が囲まれている砦。砦は Fort に番号（`Kyoten.Iga2Shin.Toride1.Name` と同じ） |
+| `Kyoten.Iga2Shin.Toride10.Name` | 拠点の名前（伊賀2） | 十の砦 | Fort 10 | なし | `src/shared/Haichi.luau` の `Iga2Shin` の `Toride10` | 訳案 | 餡音が囲まれている砦 |
+| `Kyoten.Iga2Shin.Toride11.Name` | 拠点の名前（伊賀2） | 十一の砦 | Fort 11 | なし | `src/shared/Haichi.luau` の `Iga2Shin` の `Toride11` | 訳案 | 罠の砦（岩爺が 3 人出る） |
+| `Character.KariGanziGen1.Name` | キャラクターの名前（仮の役） | 岩爺 | Ganzi | なし | `src/shared/Characters.luau` の `KariGanziGen1` | 訳案 | 十一の砦の幻術の岩爺（3 人とも同じ名前）。NINJAMCP #016 |
+| `Character.KariGanziGen2.Name` | キャラクターの名前（仮の役） | 岩爺 | Ganzi | なし | `src/shared/Characters.luau` の `KariGanziGen2` | 訳案 | 上と同じ |
+| `Character.KariGanziGen3.Name` | キャラクターの名前（仮の役） | 岩爺 | Ganzi | なし | `src/shared/Characters.luau` の `KariGanziGen3` | 訳案 | 上と同じ |
+| `Character.KariGanziGen1.Initial` | ミニマップの頭文字 | 幻 | I | なし | `src/shared/Characters.luau` の `KariGanziGen1` | 訳案 | 幻（Illusion）の I |
+| `Character.KariGanziGen2.Initial` | ミニマップの頭文字 | 影 | S | なし | `src/shared/Characters.luau` の `KariGanziGen2` | 訳案 | 影（Shadow）の S。無限の追手で出る咲耶（`Character.KariSakuya.Initial` の S）と同じ字（同じ時に戦場に出うる。未解決） |
+| `Character.KariGanziGen3.Initial` | ミニマップの頭文字 | 朧 | H | なし | `src/shared/Characters.luau` の `KariGanziGen3` | 訳案 | 朧（Haze）の H。味方首領 ハヤテの H と同じ字（軍の色は違う。未解決） |
+| `Character.KariMugen1.Name` | キャラクターの名前（仮の役） | 追手丁 | Pursuer D | なし | `src/shared/Characters.luau` の `KariMugen1` | 訳案 | 八の砦から出る無限の追手の名の無い上忍。甲・乙・丙（A・B・C）の続き |
+| `Character.KariMugen2.Name` | キャラクターの名前（仮の役） | 追手戊 | Pursuer E | なし | `src/shared/Characters.luau` の `KariMugen2` | 訳案 | 上と同じ |
+| `Character.KariMugen1.Initial` | ミニマップの頭文字 | 丁 | D | なし | `src/shared/Characters.luau` の `KariMugen1` | 訳案 | Pursuer D の D |
+| `Character.KariMugen2.Initial` | ミニマップの頭文字 | 戊 | E | なし | `src/shared/Characters.luau` の `KariMugen2` | 訳案 | Pursuer E の E。五の砦の護衛（`Character.KariGoei1.Initial` の E）と同じ字（岩爺を倒すまでは同じ時に戦場に出うる。未解決） |
 
 ## 伊賀3（開発確認用）
 

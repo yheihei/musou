@@ -70,7 +70,7 @@ label.Text = Moji.get("Result.Elapsed", { time = "12:34" }) -- ja「経過時間
 - ログ（`print`・`warn`）と窓口の返り値は訳さない
 - 上忍・首領・部隊・拠点の名前は、名前の符号で送る（#392）。上忍のデータの `displayFugo`（`Characters.senjoFugoOf`）、拠点は `Haichi.kyotenFugoOf`、部隊は `ButaiJotai.nameFugoOf`・`zoenNameFugoOf`・`goeiNameFugoOf`。Attribute（`DisplayName`・`Ikisaki`・`Mokuhyo`・`GundanSaki`）・知らせの Remote の名前の欄・頭上の名札（`MojiFuda`）に載せる。上忍のデータの `displayName` は日本語のまま（ログと窓口）
 - Remote で届いた知らせは、受けた所で 1 回だけ今の言語の名前に解く（`GundanNotice.yomu`・`HikeiNotice.yomu`・`RaishuNotice.yomu`）。その後のまとめの鍵・幅の計算・台詞の話者との照らしは、解いた名前だけを見る。Attribute の名前は読む口で解く（`ButaiJotai` の入力・`LabelSentaku.kyotenNameOf`）
-- 目標の文は、台詞の表の符号（`Serifu.fugoOf`。`Mokuhyo.textOf` も同じ値）を Attribute（`Dankai.MOKUHYO_ATTRIBUTE`）に書く。今の目標の文かどうかは符号どうしで比べ、出す所だけ `Dankai.hyojiBunOf` で解く。表に行の無い文（伊賀2・伊賀3・伊賀4 の段の指示）は日本語のまま出る
+- 目標の文は、台詞の表の符号（`Serifu.fugoOf`。`Mokuhyo.textOf` も同じ値）を Attribute（`Dankai.MOKUHYO_ATTRIBUTE`）に書く。今の目標の文かどうかは符号どうしで比べ、出す所だけ `Dankai.hyojiBunOf` で解く。伊賀2 の段の指示の 10 行は、同じ `Serifu.` + 台詞 ID のキーで `MojiHyoHud` にある（#418。hud.md の「段階の目標（伊賀2）」、見張りは `MojiHyoIga2.spec.luau`）。表に行の無い文（伊賀3・伊賀4 の段の指示）は日本語のまま出る（符号やキーは出ない）
 
 ### 言語で長さの変わる欄
 
@@ -1253,6 +1253,8 @@ PM判断（2026-11-18 15:44）の仮の候補 `Defeat Sakuya. Rescue Rei!` は�
 「仮」の Temp を残した `Defeat Temp Sakuya. Rescue Rei!` は、294px と 263px には入り、210px は下限にわずかに届かない（14px で 226px）。3つの幅に入ったので、さらに短い案は比べていない。
 2行は、2026-11-18 の午後に Studio の編集中の画面で同じ字体（GothamSSm の Heavy）の字の幅を測った値で、テストプレイの部品を読んだ値でも、部品に英語を入れた実測でもない（前の表の `Defeat Temp Sakuya, rescue Rei's group!` の 448px と日本語の 357px が同じ値で出ることを確かめてから測った）。
 対訳の表（hud.md）の仮訳、2行の枠、コードは変えていない（同じ PM判断で、今回の灰箱では進めない）。「見積もり」の表と印の数（76か所）も変えていない。
+
+#418 で、今の伊賀2（`Iga2Shin`）の段階の目標の 10 行の英語を文の表へ入れた。この節の 3 行（前の灰箱 `Iga2` の文）は表に無い。10 行の幅の見積もり（この節で測った 11 本の幅に字の種類ごとの幅を当てはめた推定。749×388・667×375・560×320）は hud.md の「段階の目標（伊賀2）」にある。Studio では測っていない。
 
 ### 対処案
 

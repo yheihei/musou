@@ -861,22 +861,49 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 
 この灰箱は 2026-11-27 にコードから外したので、3行（`Mokuhyo.Dankai.Iga2.Shurai`・`Kyushutsu`・`Dasshutsu`）は表から消した。
 
-### 段階の目標（伊賀2の新しい配置の灰箱）
+### 段階の目標（伊賀2）
 
-#159 #154 の `977bdb1b`（PM判断 2026-11-20）から、伊賀2の新しい配置の灰箱（開発確認用。names.md の「伊賀2の新しい配置の灰箱」）は、7つの段階の目標を順に出す（襲来 → 救出 → 五の砦へ → 五の砦の3人 → 七の砦へ → 七の砦の3人 → 脱出。`Dankai.luau` の `Iga2Shin`）。
-出し方は上の伊賀2の灰箱と同じで、段が進むたびに目標の指示と同じ金の帯と見出しで知らせの並びへ出し、今の段の文を並びの枠1つに残す（タッチの配置での見せ方は README の「出る場面が変わった文言」）。
-文は本人未承認の仮で（`Serifu.luau` の注釈）、人物の名は仮の役の表示名、場所は拠点の名前と門の呼び名である（門の名前は表示用の表に無く、この文と台詞の中にだけ出る）。
-出典は `616a1ad4` の時点の行である。コードを読んで書いた。画面では確かめていない。英語の表示は入れていない。幅は7行とも見積もっておらず、測ってもいない。
+#159 #154 の `977bdb1b`（PM判断 2026-11-20）から、伊賀2「伊賀の城 炎上」（`Stages.luau`・`Dankai.luau` の `Iga2Shin`。#319 から伊賀1 の次の本編。前は開発確認用の「伊賀2の新しい配置の灰箱」）は、段階の目標を順に出す。
+#199・#202（2026-11-27・11-28）から 10 段である（襲来 → 四の砦 → 五の砦へ → 五の砦の3人と結 → 七の砦へ → 七の砦の3人 → 九の砦と十の砦 → 最後の門 → 岩爺 3 人 → 脱出）。
+文は `Serifu.luau` の表（ID は `Dankai.luau` の段の `mokuhyo`）にあり、段が進むたびに、目標の指示（下の `Mokuhyo.*`）と同じ金の帯と見出しで知らせの並びへ出し、今の段の文を並びの枠1つと、上部の戦況の帯の下の目標の行（`MokuhyoGyoController.luau`）に残す。
+日本語の文は本人未承認の仮で（`Serifu.luau` の注釈）、人物の名は仮の役の表示名、場所は拠点の名前と門の呼び名である（門の名前は表示用の表に無く、この文と台詞の中にだけ出る）。
+
+#418 で、10 行を文の表（`src/shared/MojiHyoHud.luau`）へ入れた。
+キーは伊賀1 の目標（`Serifu.MokuhyoAun`）と同じ `Serifu.` + 台詞 ID の形で、サーバー（`DankaiService`）は今までどおり `Serifu.fugoOf` の符号を目標の文の Attribute に書き、画面が `Dankai.hyojiBunOf` で今の言語の文に解く。
+前の ID（仮）は `Mokuhyo.Dankai.Iga2Shin.<段>` だった（7 行。`616a1ad4` の時点の文で、救出・五の砦・脱出の文は今の文と違っていた）。
+日本語の文が `Serifu.luau` の文と同じこと・10 行が段の表と過不足ないこと・英語に日本語の字が無いことは `src/shared/MojiHyoIga2.spec.luau` が見張る。
+英語の表示は Studio の画面ではまだ確かめていない（#418 の確認待ち）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Mokuhyo.Dankai.Iga2Shin.Shurai` | 目標の指示の見出しと、知らせの並びに残す今の段の目標（出撃の直後） | 味方拠点の咲耶と狐白を撃破せよ！ | Defeat Sakuya and Kohaku at the Allied Base! | なし | `src/shared/Serifu.luau:87`（段の表は `src/shared/Dankai.luau`。出すのは `src/client/Controllers/HikeiNoticeController.luau` の `showMokuhyo`・`nokoshiKimeru`） | 訳案 | 仮訳、開発確認用の灰箱、撃破の訳は `Mokuhyo.Aun` と同じ、名前と拠点は names.md の `Character.KariSakuya.Name`・`Character.KariKohaku.Name`・`Kyoten.Iga2Shin.MikataKyoten.Name` |
-| `Mokuhyo.Dankai.Iga2Shin.Kyushutsu` | 同じ（咲耶と狐白を倒した後） | 三の砦と四の砦を落とし、餡音と紫苑を救え！ | Capture Fort 3 and Fort 4 and rescue Anne and Shion! | なし | `src/shared/Serifu.luau:88`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用の灰箱、落とすは制圧の Capture（段の条件は2つの砦を味方軍が制圧すること。順は問わない）、救うは `Mokuhyo.Dankai.Iga2.Kyushutsu` と同じ rescue、文の中の名前は names.md の `Character.KariAnne.Name`・`Character.KariShion.Name`、英名の Anne・Shion は NINJAMCP #009・#031（2026-11-21 に `list_characters` で照合） |
-| `Mokuhyo.Dankai.Iga2Shin.Goban` | 同じ（三の砦と四の砦を制圧した後） | 二の門を抜けて五の砦へ進め！ | Go through Gate 2 and advance to Fort 5! | なし | `src/shared/Serifu.luau:89`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用の灰箱、門は Gate に番号（門の名前は表示用の表に無い）、砦は names.md の `Kyoten.Iga2Shin.Toride5.Name`、五の砦に着くと済む |
-| `Mokuhyo.Dankai.Iga2Shin.GobanGekiha` | 同じ（五の砦に着いた後） | 五の砦の岩爺と上忍2人を撃破せよ！ | Defeat Ganzi and the two Jonin at Fort 5! | なし | `src/shared/Serifu.luau:90`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用の灰箱、用語 上忍、上忍2人は護衛と近習（names.md の `Character.KariGoei1.Name`・`Character.KariGoei2.Name`） |
-| `Mokuhyo.Dankai.Iga2Shin.Nanaban` | 同じ（五の砦の3人を倒した後） | 三の門を抜けて七の砦へ進め！ | Go through Gate 3 and advance to Fort 7! | なし | `src/shared/Serifu.luau:91`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用の灰箱、七の砦に着くと済む |
-| `Mokuhyo.Dankai.Iga2Shin.NanabanGekiha` | 同じ（七の砦に着いた後） | 岩爺・咲耶・狐白を撃破せよ！ | Defeat Ganzi, Sakuya, and Kohaku! | なし | `src/shared/Serifu.luau:92`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用の灰箱、名前は names.md の `Character.KariGanziAto.Name`・`Character.KariSakuyaAto.Name`・`Character.KariKohakuAto.Name` |
-| `Mokuhyo.Dankai.Iga2Shin.Dasshutsu` | 同じ（七の砦の3人を倒した後） | 最後の門を抜けて脱出せよ！ | Go through the last gate and escape! | なし | `src/shared/Serifu.luau:93`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用の灰箱、脱出地点（names.md の `Kyoten.Iga2Shin.DasshutsuChi.Name`）に着くと `Result.Reason.Dasshutsu`（result.md）の勝ち |
+| `Serifu.DankaiIga2ShinShurai` | 目標の行（上部の戦況の帯の下）と、知らせの並びに残す今の段の目標（出撃の直後） | 味方拠点の咲耶と狐白を撃破せよ！ | Allied Base: defeat Sakuya and Kohaku! | なし | `src/shared/Serifu.luau` の `DankaiIga2ShinShurai`（段の表は `src/shared/Dankai.luau` の `Iga2Shin`。出すのは `HikeiNoticeController.luau` の `showMokuhyo`・`nokoshiKimeru` と `MokuhyoGyoController.luau`） | 訳案 | 仮訳。場所を先に出す形（README の短い案の `Main Gate: defeat …` と同じ）。前の訳案 `Defeat Sakuya and Kohaku at the Allied Base!` は 44 字で、下限の 14px で約 296px（欄 294px）になるので短くした。名前と拠点は names.md の `Character.KariSakuya.Name`・`Character.KariKohaku.Name`・`Kyoten.Iga2Shin.MikataKyoten.Name` |
+| `Serifu.DankaiIga2ShinYonban` | 同じ（咲耶と狐白を倒した後） | 四の砦を落とせ！ | Capture Fort 4! | なし | `src/shared/Serifu.luau` の `DankaiIga2ShinYonban`（段の表は `src/shared/Dankai.luau` の `Iga2Shin`。出すのは `HikeiNoticeController.luau` の `showMokuhyo`・`nokoshiKimeru` と `MokuhyoGyoController.luau`） | 訳案 | 仮訳。落とすは制圧の Capture（段の条件は四の砦を味方軍が制圧すること。知らせの `SeiatsuNotice.*` と同じ語） |
+| `Serifu.DankaiIga2ShinGoban` | 同じ（四の砦を制圧した後） | 二の門を抜けて五の砦へ進め！ | Advance through Gate 2 to Fort 5! | なし | `src/shared/Serifu.luau` の `DankaiIga2ShinGoban`（段の表は `src/shared/Dankai.luau` の `Iga2Shin`。出すのは `HikeiNoticeController.luau` の `showMokuhyo`・`nokoshiKimeru` と `MokuhyoGyoController.luau`） | 訳案 | 仮訳。門は Gate に番号（門の名前は表示用の表に無い）。前の訳案 `Go through Gate 2 and advance to Fort 5!`（40 字）を短くした。五の砦に着くと済む |
+| `Serifu.DankaiIga2ShinGobanGekiha` | 同じ（五の砦に着いた後） | 五の砦の岩爺と上忍2人を撃破し、結を救え！ | Defeat Ganzi and 2 Jonin. Save Yui! | なし | `src/shared/Serifu.luau` の `DankaiIga2ShinGobanGekiha`（段の表は `src/shared/Dankai.luau` の `Iga2Shin`。出すのは `HikeiNoticeController.luau` の `showMokuhyo`・`nokoshiKimeru` と `MokuhyoGyoController.luau`） | 訳案 | 仮訳。場所（五の砦）を落とした（この段は五の砦に着いた時に始まる。PM判断 2026-11-18 15:44 の「場所はミニマップと先の案内で分かる」と同じ形の 2 文）。用語 上忍。上忍2人は護衛と近習（names.md の `Character.KariGoei1.Name`・`Character.KariGoei2.Name`） |
+| `Serifu.DankaiIga2ShinNanaban` | 同じ（五の砦の3人を倒した後） | 三の門を抜けて七の砦へ進め！ | Advance through Gate 3 to Fort 7! | なし | `src/shared/Serifu.luau` の `DankaiIga2ShinNanaban`（段の表は `src/shared/Dankai.luau` の `Iga2Shin`。出すのは `HikeiNoticeController.luau` の `showMokuhyo`・`nokoshiKimeru` と `MokuhyoGyoController.luau`） | 訳案 | 仮訳。七の砦に着くと済む |
+| `Serifu.DankaiIga2ShinNanabanGekiha` | 同じ（七の砦に着いた後） | 岩爺・咲耶・狐白を撃破せよ！ | Defeat Ganzi, Sakuya, and Kohaku! | なし | `src/shared/Serifu.luau` の `DankaiIga2ShinNanabanGekiha`（段の表は `src/shared/Dankai.luau` の `Iga2Shin`。出すのは `HikeiNoticeController.luau` の `showMokuhyo`・`nokoshiKimeru` と `MokuhyoGyoController.luau`） | 訳案 | 仮訳。名前は names.md の `Character.KariGanziAto.Name`・`Character.KariSakuyaAto.Name`・`Character.KariKohakuAto.Name` |
+| `Serifu.DankaiIga2ShinKyushutsu` | 同じ（七の砦の3人を倒した後） | 九の砦と十の砦を落とし、紫苑と餡音を救え！ | Capture Forts 9 & 10. Save Shion & Anne! | なし | `src/shared/Serifu.luau` の `DankaiIga2ShinKyushutsu`（段の表は `src/shared/Dankai.luau` の `Iga2Shin`。出すのは `HikeiNoticeController.luau` の `showMokuhyo`・`nokoshiKimeru` と `MokuhyoGyoController.luau`） | 訳案 | 仮訳。はみ出しの印（下の表。749×388 は入る見込み、667×375 より狭い画面は下限の 14px にわずかに届かない）。`Capture Forts 9 & 10. Rescue Shion & Anne!`（42 字）は 14px で約 290px（欄 294px。余りが約 1%）なので、救えを Save にした。英名の Shion・Anne は NINJAMCP #031・#009 |
+| `Serifu.DankaiIga2ShinWana` | 同じ（九の砦と十の砦を制圧した後） | 最後の門を抜けて脱出せよ！ | Escape through the last gate! | なし | `src/shared/Serifu.luau` の `DankaiIga2ShinWana`（段の表は `src/shared/Dankai.luau` の `Iga2Shin`。出すのは `HikeiNoticeController.luau` の `showMokuhyo`・`nokoshiKimeru` と `MokuhyoGyoController.luau`） | 訳案 | 仮訳。罠を明かさない文（十一の砦に着くと岩爺が 3 人出る）。前の訳案 `Go through the last gate and escape!` を短くした |
+| `Serifu.DankaiIga2ShinWanaGekiha` | 同じ（十一の砦に着いた後） | 岩爺 3 人をすべて撃破せよ！ | Defeat all 3 Ganzi! | なし | `src/shared/Serifu.luau` の `DankaiIga2ShinWanaGekiha`（段の表は `src/shared/Dankai.luau` の `Iga2Shin`。出すのは `HikeiNoticeController.luau` の `showMokuhyo`・`nokoshiKimeru` と `MokuhyoGyoController.luau`） | 訳案 | 仮訳。岩爺 3 人は幻術の 3 人（names.md の `Character.KariGanziGen1.Name`〜`Gen3`。名前はどれも Ganzi） |
+| `Serifu.DankaiIga2ShinDasshutsu` | 同じ（岩爺 3 人を倒した後） | 六の門を抜けて脱出地点へ急げ！ | Hurry to the Escape Point via Gate 6! | なし | `src/shared/Serifu.luau` の `DankaiIga2ShinDasshutsu`（段の表は `src/shared/Dankai.luau` の `Iga2Shin`。出すのは `HikeiNoticeController.luau` の `showMokuhyo`・`nokoshiKimeru` と `MokuhyoGyoController.luau`） | 訳案 | 仮訳。脱出地点は names.md の `Kyoten.Iga2Shin.DasshutsuChi.Name`。着くと `Result.Reason.Dasshutsu`（result.md）の勝ち。`Hurry through Gate 6 to the Escape Point!`（41 字）は 14px で約 270px |
+
+英語の幅の見積もり（#418。Studio では測っていない。推定）。
+知らせの並びの見出しは、幅 294px（並び 320px）・GothamSSm の Heavy・`TextScaled` で 14〜24px の 1 行である（タッチの配置では並びごと縮むが、設計の幅と字の下限は同じ。`TouchLayout.hikeiNoticeOf` で、749×388 は並びが 320px のまま、667×375 は約 299px（見出し約 273px）、560×320 は約 286px（見出し約 260px））。
+字の幅は、README の「伊賀2の灰箱の札・段階の目標・脱出の理由の幅」で測った 11 本（Heavy の 24px）に、字の種類ごとの幅（空白 12.0・細い字 7.4・大文字と数字と & と m w 15.6・ほかの小文字 11.9。24px の時の px）を当てはめた値で数えた（測った 11 本との差は 2% 以内）。
+目標の行は、幅 560px（設計の大きさ）・GothamSSm の Bold の 1 行で、749×388 では字が設計の 24px になる（頭の「◆ 」を足して数えた。Bold の幅は Heavy と同じとみなした）。
+
+| ID（仮） | 英語の字数 | 14px での幅（推定） | 入る大きさ（294px ／ 273px ／ 260px） | 目標の行（749×388。560px） | 結果 |
+|---|---|---|---|---|---|
+| `Serifu.DankaiIga2ShinShurai` | 38 | 254px | 16.2 ／ 15.0 ／ 14.3px | 約 466px | 入る見込み |
+| `Serifu.DankaiIga2ShinYonban` | 15 | 98px | 24 ／ 24 ／ 24px | 約 198px | 入る見込み |
+| `Serifu.DankaiIga2ShinGoban` | 33 | 222px | 18.6 ／ 17.2 ／ 16.4px | 約 411px | 入る見込み |
+| `Serifu.DankaiIga2ShinGobanGekiha` | 35 | 238px | 17.3 ／ 16.1 ／ 15.3px | 約 438px | 入る見込み |
+| `Serifu.DankaiIga2ShinNanaban` | 33 | 222px | 18.6 ／ 17.2 ／ 16.4px | 約 411px | 入る見込み |
+| `Serifu.DankaiIga2ShinNanabanGekiha` | 33 | 222px | 18.5 ／ 17.2 ／ 16.4px | 約 411px | 入る見込み |
+| `Serifu.DankaiIga2ShinKyushutsu` | 40 | 276px | 14.9 ／ 13.8 ／ 13.2px | 約 503px | 印。749×388 は入る見込み（余り約 6%）。667×375 と 560×320 は下限の 14px にわずかに届かない |
+| `Serifu.DankaiIga2ShinWana` | 29 | 185px | 22.2 ／ 20.6 ／ 19.6px | 約 347px | 入る見込み |
+| `Serifu.DankaiIga2ShinWanaGekiha` | 19 | 123px | 24 ／ 24 ／ 24px | 約 241px | 入る見込み |
+| `Serifu.DankaiIga2ShinDasshutsu` | 37 | 244px | 16.8 ／ 15.6 ／ 14.9px | 約 448px | 入る見込み |
 
 ### 段階の目標（伊賀3）
 
