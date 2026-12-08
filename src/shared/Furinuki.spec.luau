@@ -1,8 +1,10 @@
 --!strict
 local ActionState = require("./ActionState")
+local Characters = require("./Characters")
 local Config = require("./Config")
 local Furinuki = require("./Furinuki")
 local GuardCounter = require("./GuardCounter")
+local GuardCounterEnshutsu = require("./GuardCounterEnshutsu")
 local HitShape = require("./HitShape")
 local Kiseki = require("./Kiseki")
 local testkit = require("@testkit")
@@ -781,6 +783,34 @@ test(
 		expect(sekishusai.uke ~= nil).toBe(true)
 		expect(hadeYoteiOf("Attack", 1).uke).toBe(nil)
 		expect((Furinuki.of("Sekishusai", "Attack", 1, nil, true) :: Furinuki.Yotei).uke).toBe(nil)
+	end
+)
+
+test(
+	"ガードカウンターの返しの弧は、武器種の扇を広げても変わらず、武器種で共通の扇から決める（#428）",
+	function()
+		local kyotsu = Config.GuardCounter.Timeline
+		local hits = hitsOf(kyotsu)
+		for _, characterId in { "Jin", "Torika", "Sekishusai", "KanaOni" } do
+			local character = Characters.get(characterId) :: Characters.Character
+			for _, enshutsu in { "Genko", "C4", "Hirameki" } :: { GuardCounterEnshutsu.Enshutsu } do
+				for _, hade in { true, false } do
+					local yotei =
+						Furinuki.of(characterId, GuardCounter.ACTION, nil, nil, hade, enshutsu) :: Furinuki.Yotei
+					-- 共通のタイムラインから同じ決め方で組んだ予定と同じ
+					local defs =
+						Furinuki.defsOf(character.bukishu, GuardCounter.ACTION, nil, enshutsu) :: { Config.FurinukiKoDef }
+					local kae = GuardCounterEnshutsu.furinukiKaeOf(character.bukishu, enshutsu)
+					expect(yotei).toEqual(Furinuki.yoteiOf(kyotsu, kyotsu, defs, hade, kae))
+					-- 弧は1つ出ていて（広げた扇の高さに収まらずに消えていない）、外の縁は共通の扇の届く距離の HankeiWariai 倍
+					expect(#yotei.ko).toBe(1)
+					local katachi = yotei.ko[1].katachi
+					expect(katachi.hankei + katachi.haba / 2).toBeNear(
+						(hits[1].Shape.Radius :: number) * SECTION.HankeiWariai
+					)
+				end
+			end
+		end
 	end
 )
 

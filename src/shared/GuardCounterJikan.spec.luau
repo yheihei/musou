@@ -221,6 +221,75 @@ test(
 	end
 )
 
+test(
+	"判定の扇は武器種ごとに上書きでき、刃（手裏剣セット）だけ半径 12・開きは 140 度のまま。ほかの武器種は共通の表そのもの（#428）",
+	function()
+		local kyotsu = (SECTION.Timeline.Hits :: { Config.HitDef })[1].Shape
+		expect(kyotsu).toEqual({ Kind = "Sector", Radius = 8, Angle = 140 })
+		-- 省いたときと、上書きの無い武器種（酉花・石舟斎・金鬼）と、知らない武器種は、共通の形とタイムラインそのもの（同じ表）
+		expect(GuardCounterJikan.hanteiOf(nil)).toBe(kyotsu)
+		for _, bukishu in { "Doku", "Katana", "Zanbato", "Nai" } do
+			expect(SECTION.Hantei[bukishu]).toBe(nil)
+			expect(GuardCounterJikan.hanteiOf(bukishu)).toBe(kyotsu)
+			for _, an in GuardCounterJikan.ANS do
+				expect(GuardCounterJikan.timelineOf(an, bukishu)).toBe(GuardCounterJikan.timelineOf(an))
+			end
+		end
+		expect(GuardCounterJikan.timelineOf(nil)).toBe(SECTION.Timeline)
+		expect(GuardCounterJikan.timelineOf("Ichibyo")).toBe(SECTION.Timeline)
+		-- 刃（手裏剣セット）は半径だけ 12。開きはガードの正面の角度のまま
+		local shuriken = GuardCounterJikan.hanteiOf("Shuriken")
+		expect(shuriken).toEqual({ Kind = "Sector", Radius = 12, Angle = kyotsu.Angle })
+		expect(shuriken.Angle).toBe(Config.Guard.Angle)
+		expect(SECTION.Hantei.Shuriken).toEqual({ Radius = 12 })
+		for _, an in GuardCounterJikan.ANS do
+			local moto = GuardCounterJikan.timelineOf(an)
+			local timeline = GuardCounterJikan.timelineOf(an, "Shuriken")
+			expect(timeline ~= moto).toBe(true)
+			-- 同じ案と武器種は同じ表（行動の間、判定と見た目が同じ表を引く）
+			expect(GuardCounterJikan.timelineOf(an, "Shuriken")).toBe(timeline)
+			-- 判定の形のほかは共通のまま（時間・威力・反応・見た目）
+			for key, value in moto :: { [string]: any } do
+				if key ~= "Hits" then
+					expect((timeline :: any)[key]).toBe(value)
+				end
+			end
+			local motoHits = moto.Hits :: { Config.HitDef }
+			local hits = timeline.Hits :: { Config.HitDef }
+			expect(#hits).toBe(#motoHits)
+			expect(hits[1].Shape).toBe(shuriken)
+			for key, value in motoHits[1] :: { [string]: any } do
+				if key ~= "Shape" then
+					expect((hits[1] :: any)[key]).toBe(value)
+				end
+			end
+			-- 行動の長さは同じなので、長さから読む案は武器種で変わらない
+			expect(GuardCounterJikan.anOfDuration(ActionState.duration(timeline))).toBe(an)
+			expect(GuardCounterJikan.mutekiOf(timeline)).toBe(GuardCounterJikan.mutekiOf(moto))
+			expect(KogekiYotei.timesOf(timeline)).toEqual(KogekiYotei.timesOf(moto))
+		end
+		-- 上書きを引いた後も、Config の共通の形は書き換わっていない（短縮案の共通の判定も同じ表のまま）
+		expect((SECTION.Timeline.Hits :: { Config.HitDef })[1].Shape).toBe(kyotsu)
+		expect(kyotsu).toEqual({ Kind = "Sector", Radius = 8, Angle = 140 })
+		expect(GuardCounterJikan.timelineOf("Tanshuku").Hits).toBe(SECTION.Timeline.Hits)
+	end
+)
+
+test(
+	"武器種の扇の上書きは、ある武器種にだけ書き、共通の扇を含む広さ（返しの弧は共通の扇で決めるので、狭めない）",
+	function()
+		local kyotsu = (SECTION.Timeline.Hits :: { Config.HitDef })[1].Shape
+		for bukishu in SECTION.Hantei do
+			expect(Config.Bukishu[bukishu] ~= nil).toBe(true)
+			local shape = GuardCounterJikan.hanteiOf(bukishu)
+			expect(shape.Kind).toBe(kyotsu.Kind)
+			expect((shape.Radius :: number) >= (kyotsu.Radius :: number)).toBe(true)
+			expect((shape.Angle :: number) >= (kyotsu.Angle :: number)).toBe(true)
+			expect((shape.Angle :: number) <= 180).toBe(true)
+		end
+	end
+)
+
 test("戦闘の行動を受け付けない間に入った反撃だけを打ち切る", function()
 	expect(GuardCounterJikan.uchikiru(GuardCounter.ACTION, false)).toBe(true)
 	expect(GuardCounterJikan.uchikiru(GuardCounter.ACTION, true)).toBe(false)

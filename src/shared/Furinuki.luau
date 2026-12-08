@@ -36,6 +36,7 @@ local Characters = require("./Characters")
 local Config = require("./Config")
 local GuardCounter = require("./GuardCounter")
 local GuardCounterEnshutsu = require("./GuardCounterEnshutsu")
+local GuardCounterJikan = require("./GuardCounterJikan")
 local HitShape = require("./HitShape")
 local KogekiYotei = require("./KogekiYotei")
 
@@ -698,7 +699,10 @@ function Furinuki.yoteiOf(
 end
 
 -- キャラクター characterId の今の行動（Attribute の Action・ActionStep・ActionDuration）の弧と手元の光。出さない技なら nil。
--- hade が真なら派手な見た目の予定。enshutsu はガードカウンターの演出の案（省くと現行）
+-- hade が真なら派手な見た目の予定。enshutsu はガードカウンターの演出の案（省くと現行）。
+-- ガードカウンターの返しの弧は、武器種で共通の扇から決める（#428。武器種ごとに広げた扇では決めない）。弧は体の近くの武器の振りで、
+-- 決めてある弧の大きさを変えない（広げた扇の半径で決めると、刃の縦の弧は判定の高さに収まらずに消える）。武器種の扇は共通の扇を
+-- 含む（GuardCounterJikan.spec.luau で確かめる）ので、弧は判定の中のまま。届く広さは、前へ出す効果（GuardCounterEnshutsu）が見せる
 function Furinuki.of(
 	characterId: string,
 	action: string,
@@ -712,7 +716,9 @@ function Furinuki.of(
 		return nil
 	end
 	local defs = Furinuki.defsOf(character.bukishu, action, step, enshutsu)
-	local base = KogekiYotei.timelineOf(characterId, action, step, duration)
+	local base = if action == GuardCounter.ACTION
+		then GuardCounterJikan.timelineOf(GuardCounterJikan.anOfDuration(duration))
+		else KogekiYotei.timelineOf(characterId, action, step, duration)
 	if not defs or not base then
 		return nil
 	end

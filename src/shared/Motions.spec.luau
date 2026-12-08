@@ -1748,7 +1748,7 @@ test(
 		expect(source.to <= clip.length).toBe(true)
 		-- 判定の時刻と行動の長さは Config のまま（攻撃の速さで伸び縮みさせない）
 		local timeline = KogekiYotei.of("Jin", "GuardCounter", nil, nil) :: ActionState.Timeline
-		expect(timeline).toBe(Config.GuardCounter.Timeline)
+		expect(timeline).toBe(GuardCounterJikan.timelineOf(nil, "Shuriken"))
 		local times = KogekiYotei.timesOf(timeline)
 		expect(times).toEqual({ Config.GuardCounter.Timeline.Startup })
 		local duration = ActionState.duration(timeline)

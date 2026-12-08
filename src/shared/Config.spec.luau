@@ -1273,6 +1273,9 @@ local SNAPSHOT = {
 				},
 			},
 		},
+		Hantei = {
+			Shuriken = { Radius = 12 },
+		},
 		Tanshuku = {
 			Furidashi = 0.45,
 			Startup = 0.65,

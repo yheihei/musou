@@ -256,7 +256,8 @@ end
 local function counterKoka(player: Player, root: BasePart, kekka: CounterKekka)
 	local bukishu = counterBukishuOf(player)
 	local koka = GuardCounterEnshutsu.kokaOf(bukishu, kekka.enshutsu)
-	local def = Config.GuardCounter.Timeline.Hits[1].Shape
+	-- 判定と同じ口から、その武器種の扇を引く（#428。扇を変えたら効果の大きさも付いてくる）
+	local def = GuardCounterJikan.hanteiOf(bukishu)
 	if not koka or def.Kind ~= "Sector" then
 		return
 	end
@@ -824,10 +825,11 @@ local function registerActions()
 
 	-- ガードカウンター（#56 の PM判断 2026-10-24 13:34）。ActionService がガードかガードで受けた硬直から始める（どちらも地上）。
 	-- 手裏剣・刀で共通の技を、攻撃の速さで伸び縮みさせずにその場で出す。出した後はコンボが途切れる。
-	-- 時間は今選んでいる案（#56 の PM判断 2026-11-09）。成功の音は成功を確定した瞬間（行動の開始）に1回だけ鳴らし、振りの音は鳴らさない
+	-- 時間は今選んでいる案（#56 の PM判断 2026-11-09）。成功の音は成功を確定した瞬間（行動の開始）に1回だけ鳴らし、振りの音は鳴らさない。
+	-- 判定の扇は使うキャラクターの武器種の形（#428。GuardCounterJikan.hanteiOf）
 	ActionService.register(ActionService.GuardCounter, {
-		timeline = function()
-			return GuardCounterJikan.timelineOf(ActionService.counterAn())
+		timeline = function(player)
+			return GuardCounterJikan.timelineOf(ActionService.counterAn(), counterBukishuOf(player))
 		end,
 		begin = function(player, t, timeline)
 			combos[player] = Combo.new()
@@ -1087,6 +1089,7 @@ function CombatService.start()
 			.. "oto は成功の音を鳴らした回数、上忍と首領ごとの反応 jonin。None は反応を延ばさずダメージだけ。enshutsu は演出の案、"
 			.. "furiOto は返しの音、meichuOto は命中の締めの音を鳴らした回数、koka は前へ出した効果、seikoOto は鳴らした成功音、"
 			.. "meichuHikari は当てた体を武器種の色で光らせた回数、kiroku は出した効果と音の種類と開始からの秒）、enshutsu は今選んでいる演出の案、"
+			.. "hantei は使うキャラクターの武器種の判定の扇（#428。bukishu は武器種、radius は半径、angle は開きの度）、"
 			.. "fukitobashi は上忍と首領を最後に反撃で吹き飛ばしてからの秒（確認用）",
 		function(name)
 			local player = DebugCommand.findPlayer(name)
@@ -1120,6 +1123,8 @@ function CombatService.start()
 			end
 			local timeline = GuardCounterJikan.timelineOf(an)
 			local kugiri = GuardCounterJikan.kugiriOf(an)
+			local bukishu = counterBukishuOf(player)
+			local hantei = GuardCounterJikan.hanteiOf(bukishu)
 			local ima: { [string]: any }? = nil
 			local action, startedAt = ActionService.current(player)
 			local genzai = ActionService.timelineOf(player)
@@ -1143,6 +1148,7 @@ function CombatService.start()
 				oshita = if oshitaAt then round(now - oshitaAt) else nil,
 				an = an,
 				enshutsu = GuardCounterEnshutsu.of(workspace:GetAttribute(GuardCounterEnshutsu.ATTRIBUTE)),
+				hantei = { bukishu = bukishu, radius = hantei.Radius, angle = hantei.Angle },
 				jikan = {
 					furidashi = round3(kugiri.Furi),
 					hantei = round3(kugiri.Hantei),

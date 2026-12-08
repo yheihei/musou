@@ -1,6 +1,8 @@
 --!strict
 local ActionState = require("./ActionState")
+local Characters = require("./Characters")
 local Config = require("./Config")
+local GuardCounterJikan = require("./GuardCounterJikan")
 local KogekiYotei = require("./KogekiYotei")
 local testkit = require("@testkit")
 
@@ -17,7 +19,25 @@ test("刃の通常攻撃とチャージ攻撃は、手裏剣セットの段と C
 end)
 
 test("ガードカウンターと奥義は、それぞれの節から引く", function()
-	expect(KogekiYotei.timelineOf("Jin", "GuardCounter", nil)).toBe(Config.GuardCounter.Timeline)
+	-- ガードカウンターは、サーバーと同じ口（GuardCounterJikan.timelineOf）から、キャラクターの武器種の判定の扇のタイムライン（#428）
+	for _, id in { "Jin", "Torika", "Sekishusai", "KanaOni" } do
+		local character = Characters.get(id) :: Characters.Character
+		local bukishu = character.bukishu :: string
+		expect(KogekiYotei.timelineOf(id, "GuardCounter", nil)).toBe(GuardCounterJikan.timelineOf(nil, bukishu))
+		for _, an in GuardCounterJikan.ANS do
+			local nagasa = ActionState.duration(GuardCounterJikan.timelineOf(an))
+			expect(KogekiYotei.timelineOf(id, "GuardCounter", nil, nagasa)).toBe(
+				GuardCounterJikan.timelineOf(an, bukishu)
+			)
+		end
+	end
+	-- 刃（手裏剣セット）だけ広げた扇で、酉花・石舟斎・金鬼は武器種で共通の表そのもの
+	expect(KogekiYotei.timelineOf("Jin", "GuardCounter", nil) ~= Config.GuardCounter.Timeline).toBe(true)
+	for _, id in { "Torika", "Sekishusai", "KanaOni" } do
+		expect(KogekiYotei.timelineOf(id, "GuardCounter", nil)).toBe(Config.GuardCounter.Timeline)
+	end
+	-- 知らないキャラクターは武器種で共通の扇
+	expect(KogekiYotei.timelineOf("Nai", "GuardCounter", nil)).toBe(Config.GuardCounter.Timeline)
 	expect(KogekiYotei.timelineOf("Jin", "Ougi", nil)).toBe(Config.Ougi.Timelines.Katon)
 end)
 

@@ -453,6 +453,12 @@ export type GuardCounterHiramekiDef = {
 	MeichuOto: { [string]: string },
 }
 
+-- 武器種ごとの判定の扇の上書き（#428。引く口は GuardCounterJikan.hanteiOf）。書いた欄だけを Timeline の判定の形に重ねる
+export type GuardCounterHanteiDef = {
+	Radius: number?,
+	Angle: number?,
+}
+
 export type GuardCounterSection = {
 	Senko: number,
 	Ato: number,
@@ -462,6 +468,7 @@ export type GuardCounterSection = {
 	JoninKankaku: number,
 	Furidashi: number,
 	Timeline: ActionTimeline,
+	Hantei: { [string]: GuardCounterHanteiDef },
 	Tanshuku: GuardCounterTanshukuDef,
 	C4: GuardCounterC4Def,
 	Hirameki: GuardCounterHiramekiDef,
@@ -5111,7 +5118,8 @@ local Config: Config = {
 		JoninKankaku = 2.5,
 		-- 振り出しを始める時刻（行動の開始からの秒）。受けて溜める間と、最後の鋭い振りを分ける（モーションの区切り。Motions.BoneCounterRenzoku）
 		Furidashi = 0.75,
-		-- 反撃の技。武器種で共通。前方 140 度・半径 8 スタッドの扇を、通常攻撃1発（手裏剣の1段目と同じ倍率 1）で
+		-- 反撃の技。武器種で共通（判定の扇だけは、下の Hantei で武器種ごとに上書きする。#428）。
+		-- 前方 140 度・半径 8 スタッドの扇を、通常攻撃1発（手裏剣の1段目と同じ倍率 1）で
 		-- 吹き飛ばす（初速 45 を比べる起点）。その場で出し、攻撃の速さで伸び縮みさせない。終わったときにガードを押したままなら
 		-- ガードへ戻る。モーションは Motions.luau の BoneCounterRenzoku（武器種ごと）。
 		-- 判定の見た目は斬る技と同じ Kiseki で、手足を動かすモーションを流す体（骨の体）にはクライアントが受けの集中光・返しの弧・
@@ -5136,6 +5144,13 @@ local Config: Config = {
 					Mitame = "Kiseki",
 				},
 			},
+		},
+		-- 武器種ごとの判定の扇の上書き（#428 の PM判断 2026-12-08。本人「範囲も広めにして」）。書いた欄だけを上の Timeline の判定の
+		-- 形に重ね、無い武器種は共通の形のまま。手裏剣セット（刃）だけ半径 12（刃のチャージ攻撃の扇 11〜13 と同じくらい）で、開きは
+		-- ガードの正面の 140 度のまま。判定・敵のガードの機会・返しの弧・前へ出す効果は、GuardCounterJikan.hanteiOf と timelineOf
+		-- から同じ形を引く
+		Hantei = {
+			Shuriken = { Radius = 12 },
 		},
 		-- 短縮案（#56 の PM判断 2026-11-09 の比較用。動作全体で約 1 秒）。Timeline の時間だけを替える。窓口の SetGuardCounterAn で選ぶ
 		Tanshuku = {

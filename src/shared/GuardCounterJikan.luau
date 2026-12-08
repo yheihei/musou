@@ -10,6 +10,9 @@
 -- - 次の反撃を出せるのは、技の全体の秒 + Saihatsudo 秒が過ぎてから。行動の開始から数えるので、早く終えても縮まない
 -- - まだ出していない判定は、行動が変わったら CombatService が出さない（行動の開始の時刻で見分ける）。戦闘の行動を受け付けない間に
 --   入った反撃は、行動ごと打ち切る（uchikiru。無敵と未発生の判定を残さない）
+-- - 判定の扇は武器種ごとに上書きできる（#428。Config の GuardCounter 節の Hantei）。形を引く口は hanteiOf の1つで、技のタイムライン
+--   （timelineOf の bukishu）も同じ形を使う。サーバーの判定・敵のガードの機会・クライアントの返しの弧・前へ出す効果は、どれもここから
+--   引く（Config の Timeline の判定の形を直に読まない）。上書きの無い武器種は、共通の表そのものを返す
 
 local ActionState = require("./ActionState")
 local Config = require("./Config")
@@ -40,9 +43,40 @@ GuardCounterJikan.ANS = { "Ichibyo", "Tanshuku" } :: { An }
 local NAGASA_EPSILON = 1e-3
 
 local tanshukuTimeline: ActionState.Timeline? = nil
+-- 武器種ごとに上書きした判定の列と、それを入れたタイムライン（案と武器種ごと）。Config の表は書き換えない
+local bukishuHits: { [string]: { Config.HitDef } } = {}
+local bukishuTimelines: { [string]: ActionState.Timeline } = {}
 
--- 案 an（省くと既定）の技のタイムライン。短縮案は既定の技の時間だけを替えたもの
-function GuardCounterJikan.timelineOf(an: An?): ActionState.Timeline
+-- 武器種で共通の判定の列
+local function kyotsuHits(): { Config.HitDef }
+	return Config.GuardCounter.Timeline.Hits :: { Config.HitDef }
+end
+
+-- 武器種 bukishu の判定の列。上書きの無い武器種（と省いたとき）は nil（共通の列を使う）。上書きは判定ごとの形の写しに重ねる
+local function hitsOf(bukishu: string?): { Config.HitDef }?
+	local kae = if bukishu then Config.GuardCounter.Hantei[bukishu] else nil
+	if not bukishu or not kae then
+		return nil
+	end
+	local cached = bukishuHits[bukishu]
+	if cached then
+		return cached
+	end
+	local hits: { Config.HitDef } = {}
+	for index, moto in kyotsuHits() do
+		local hit = table.clone(moto)
+		local shape = table.clone(moto.Shape)
+		shape.Radius = kae.Radius or shape.Radius
+		shape.Angle = kae.Angle or shape.Angle
+		hit.Shape = shape
+		hits[index] = hit
+	end
+	bukishuHits[bukishu] = hits
+	return hits
+end
+
+-- 案 an（省くと既定）の、武器種で共通の技のタイムライン。短縮案は既定の技の時間だけを替えたもの
+local function kyotsuTimeline(an: An?): ActionState.Timeline
 	if an ~= "Tanshuku" then
 		return Config.GuardCounter.Timeline
 	end
@@ -57,6 +91,31 @@ function GuardCounterJikan.timelineOf(an: An?): ActionState.Timeline
 	timeline.Recovery = section.Recovery
 	timeline.CancelFrom = section.CancelFrom
 	tanshukuTimeline = timeline
+	return timeline
+end
+
+-- 武器種 bukishu の反撃の判定の形（最初の判定。#428）。Config の Hantei に書いた欄だけを共通の形に重ねたもので、省くか、表に無い
+-- 武器種は共通の形そのもの（同じ表）。判定と見た目は、どちらもここから形を引く
+function GuardCounterJikan.hanteiOf(bukishu: string?): Config.ShapeDef
+	return (hitsOf(bukishu) or kyotsuHits())[1].Shape
+end
+
+-- 案 an（省くと既定）・武器種 bukishu の技のタイムライン。時間は案で決まり、判定の形は武器種で決まる（hanteiOf と同じ形）。
+-- 武器種を省くか、上書きの無い武器種は、共通のタイムラインそのもの（同じ表）
+function GuardCounterJikan.timelineOf(an: An?, bukishu: string?): ActionState.Timeline
+	local kyotsu = kyotsuTimeline(an)
+	local hits = hitsOf(bukishu)
+	if not bukishu or not hits then
+		return kyotsu
+	end
+	local kagi = `{if an == "Tanshuku" then an else "Ichibyo"}:{bukishu}`
+	local cached = bukishuTimelines[kagi]
+	if cached then
+		return cached
+	end
+	local timeline = table.clone(kyotsu)
+	timeline.Hits = hits
+	bukishuTimelines[kagi] = timeline
 	return timeline
 end
 

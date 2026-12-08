@@ -5,7 +5,8 @@
 -- 出すのに使う。判定と命中はサーバーだけが決め、ここは見た目のための読み取りだけ。Roblox の API は使わない
 --
 -- - 通常攻撃（Attack）の段とチャージ攻撃（ChargeKogeki）の C は、キャラクターの武器種の Config.Bukishu 節から引く。
---   ガードカウンター（GuardCounter）は行動の長さから決めた案のタイムライン（GuardCounterJikan.anOfDuration）、奥義（Ougi）は
+--   ガードカウンター（GuardCounter）は行動の長さから決めた案と、キャラクターの武器種の判定の扇のタイムライン
+--   （GuardCounterJikan.anOfDuration・timelineOf。#428。知らないキャラクターは武器種で共通の扇）、奥義（Ougi）は
 --   キャラクターの奥義の Config.Ougi.Timelines から引く。ほかの行動（ガード・被弾など）は判定が無いので nil
 -- - サーバーはタイムラインを攻撃の速さの倍率で一律に伸び縮みさせて行動の長さ（ActionDuration）に書くので、
 --   倍率は 元の長さ ÷ ActionDuration で戻せる（クライアントは能力値を読まなくてよい）
@@ -29,10 +30,12 @@ function KogekiYotei.timelineOf(
 	step: number?,
 	duration: number?
 ): ActionState.Timeline?
-	if action == GuardCounter.ACTION then
-		return GuardCounterJikan.timelineOf(GuardCounterJikan.anOfDuration(duration))
-	end
 	local character = Characters.get(characterId)
+	if action == GuardCounter.ACTION then
+		-- 武器種はサーバー（CombatService）と同じ決め方（武器種の無いキャラクターは手裏剣セット）
+		local bukishu = if character then character.bukishu or "Shuriken" else nil
+		return GuardCounterJikan.timelineOf(GuardCounterJikan.anOfDuration(duration), bukishu)
+	end
 	if not character then
 		return nil
 	end

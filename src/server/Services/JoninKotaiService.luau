@@ -3519,10 +3519,12 @@ local function tekiGuardWoUkeru(id: string, hit: JoninService.Hit, attacker: Pla
 	return Kamae.ukeru(kamaeYado, kotai, hit, attacker)
 end
 
--- プレイヤー player が今始めた攻撃の段 action のタイムライン（届く距離を測る）。無ければ nil
+-- プレイヤー player が今始めた攻撃の段 action のタイムライン（届く距離を測る）。無ければ nil。ガードカウンターは、今始めた行動の
+-- タイムライン（武器種ごとの判定の扇。#428）
 local function kogekiTimelineOf(player: Player, action: string): Config.ActionTimeline?
 	if action == ActionService.GuardCounter then
-		return Config.GuardCounter.Timeline
+		local nowAction = ActionService.current(player)
+		return if nowAction == action then ActionService.timelineOf(player) else nil
 	end
 	local character = Characters.get(PlayerService.getCharacterId(player))
 	local set = if character and character.bukishu then (Config.Bukishu :: any)[character.bukishu] else nil
