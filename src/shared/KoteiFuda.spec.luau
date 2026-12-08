@@ -449,3 +449,77 @@ test("今の言語が en なら、固定札の文は英語で出る（#392）", 
 		error(err, 0)
 	end
 end)
+
+-- 省スペース版の2行目の、前の決まりの大きさ（MOJI から読める下限の MinTextSize まで、1 ずつ下げて入る一番大きい文字。
+-- 入らなければ MinTextSize。#424 の前の KoteiFuda.kumiOf と同じ決め方を、ここに写して比べる）
+local function maeNoDetailSize(input: KoteiFuda.Input): number
+	local inner = KoteiFuda.COMPACT.width - KoteiFuda.COMPACT.paddingX * 2
+	for size = KoteiFuda.MOJI, MIN_TEXT, -1 do
+		if math.ceil(measure(KoteiFuda.compactDetailOf(input), size)) <= inner then
+			return size
+		end
+	end
+	return MIN_TEXT
+end
+
+test(
+	"省スペース版の2行目は、入る文は今までの大きさのまま。日本語は全部のステージの拠点で 1 つも変わらない（#424）",
+	function()
+		expect(KoteiFuda.COMPACT_KAGEN < MIN_TEXT).toBe(true)
+		local count = 0
+		for _, case in allCases() do
+			if not case.real then
+				continue
+			end
+			local input = inputOf(case.kyoten, case.hyoroko, false)
+			local kumi = KoteiFuda.kumiOf(input, true, measure)
+			count += 1
+			if kumi.detailSize ~= maeNoDetailSize(input) or kumi.detailSize < MIN_TEXT or not kumi.detailFits then
+				error(
+					`{case.where}: 2行目「{KoteiFuda.compactDetailOf(input)}」の文字が {kumi.detailSize} に変わった`
+				)
+			end
+			-- 通常の固定札は、この口を通しても同じ（名前は titleMax から MOJI まで、2行目は MOJI から MinTextSize まで）
+			local tsujo = KoteiFuda.kumiOf(input, false, measure)
+			if tsujo.detailSize < MIN_TEXT or tsujo.titleSize < KoteiFuda.MOJI then
+				error(`{case.where}: 通常の固定札の文字が下限を下回る`)
+			end
+		end
+		expect(count > 50).toBe(true)
+	end
+)
+
+test(
+	"省スペース版の2行目は、読める下限でも入らない長い文だけ COMPACT_KAGEN まで縮める。訳と欄は変えない（#424）",
+	function()
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			local input = inputOf(info("IgaHonjin", "Iga Main Camp", "Mikatagun", 120, 120, false), false)
+			expect(KoteiFuda.compactDetailOf(input)).toBe("Allied Durability 120/120")
+			local kumi = KoteiFuda.kumiOf(input, true, measure)
+			-- 欄は同じ（幅 124・高さ 16）で、文字だけが前の下限より小さくなる
+			expect(kumi.detail).toEqual({ x = 4, y = 20, width = 124, height = 16 })
+			expect(maeNoDetailSize(input)).toBe(MIN_TEXT)
+			expect(kumi.detailSize < MIN_TEXT).toBe(true)
+			expect(kumi.detailSize >= KoteiFuda.COMPACT_KAGEN).toBe(true)
+			-- 文の幅を実際に近く測れば（半角を文字の大きさの半分と数える）、下限までに入る一番大きい文字で止まる
+			local function semai(text: string, size: number): number
+				return #text * size / 2
+			end
+			local jissai = KoteiFuda.kumiOf(input, true, semai)
+			expect(jissai.detailFits).toBe(true)
+			expect(math.ceil(semai(KoteiFuda.compactDetailOf(input), jissai.detailSize)) <= 124).toBe(true)
+			expect(math.ceil(semai(KoteiFuda.compactDetailOf(input), jissai.detailSize + 1)) > 124).toBe(true)
+			-- 短い文（入る文）は英語でも今までの大きさ
+			local mijikai = KoteiFuda.kumiOf(input, true, function(text: string, size: number): number
+				return #text * size / 4
+			end)
+			expect(mijikai.detailSize).toBe(KoteiFuda.MOJI)
+		end)
+		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
+	end
+)

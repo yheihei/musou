@@ -20,7 +20,9 @@
 -- - 省スペース版の2行目は、軍の名前・耐久・数の1行の文のまま（ゲージは入らないので出さない。#182 の 10/22 朝の決まり）
 -- - 文字は、名前と状態の札と通常の固定札の2行目を MOJI（14）以上にする。タッチの配置で読める下限で止めた倍率（TouchLayout の
 --   KOTEI_FUDA_TEXT_MIN）で縮めても 12 ピクセル（SmallScreen 節の MinTextSize）を下回らない。省スペース版の2行目は、
---   入らなければ MinTextSize まで縮める（前の TextScaled の下限と同じ）
+--   入らなければ MinTextSize まで縮める（前の TextScaled の下限と同じ）。それでも入らない文（英語の
+--   「Allied Durability 120/120」。#424）だけ、COMPACT_KAGEN まで縮める（日本語の文は MinTextSize までに入るので
+--   変わらない。KoteiFuda.spec）。縮め方は共通の口（MojiOsame.sizeOf。入る文は縮めない）
 -- - 状態の札の縁（UIStroke）は札の外側に FUCHI だけ出るので、縁も1行目と内側の余白の中に収め、札どうしの縁の間を Dan あける
 
 local Config = require("./Config")
@@ -28,6 +30,7 @@ local Hikei = require("./Hikei")
 local HudKankaku = require("./HudKankaku")
 local LabelSentaku = require("./LabelSentaku")
 local Moji = require("./Moji")
+local MojiOsame = require("./MojiOsame")
 
 export type Rect = {
 	x: number,
@@ -130,6 +133,9 @@ KoteiFuda.COMPACT = {
 KoteiFuda.MOJI = 14
 -- 状態の札の外側の縁の太さ
 KoteiFuda.FUCHI = 1
+-- 省スペース版の2行目の文字の下限（#424。MOJI から 1 ずつ下げて、入る一番大きい文字にする。MinTextSize の 12 までに入る
+-- 日本語の文は変わらない。12 でも入らない長い文だけ、ここまで縮める。これでも入らなければこの大きさのままはみ出す）
+KoteiFuda.COMPACT_KAGEN = 9
 -- 名前の欄の下限（MOJI の2字分）。これより狭くなるなら後ろの札から省く
 KoteiFuda.NAME_MIN = 28
 -- 通常の固定札の2行目の耐久のゲージの太さ（見本の 5）と、出す下限の長さ
@@ -184,22 +190,6 @@ local function habaOf(measure: Measure, text: string, size: number): number
 	return math.ceil(measure(text, size))
 end
 
--- 文が幅 width に入る一番大きい文字の大きさ（maxSize から minSize まで、1 ずつ下げる）。minSize でも入らなければ minSize と false
-local function fitSize(
-	measure: Measure,
-	text: string,
-	width: number,
-	maxSize: number,
-	minSize: number
-): (number, boolean)
-	for size = maxSize, minSize, -1 do
-		if habaOf(measure, text, size) <= width then
-			return size, true
-		end
-	end
-	return minSize, false
-end
-
 -- 状態の札の幅（縁を含まない）
 local function fudaWidthOf(measure: Measure, moji: string, k: Katachi): number
 	return habaOf(measure, moji, KoteiFuda.MOJI) + k.fudaPaddingX * 2
@@ -248,13 +238,20 @@ function KoteiFuda.kumiOf(input: Input, compact: boolean, measure: Measure): Kum
 		x -= HudKankaku.Dan + fuchi * 2
 	end
 	local nameWidth = nameRight - left
-	local titleSize, titleFits = fitSize(measure, input.title, nameWidth, k.titleMax, KoteiFuda.MOJI)
+	local titleSize, titleFits = MojiOsame.sizeOf(measure, input.title, nameWidth, k.titleMax, KoteiFuda.MOJI)
 
 	-- 2行目
 	local detailY = k.paddingY + k.titleHeight + k.dan
 	local minText = Config.SmallScreen.MinTextSize
 	if compact then
-		local size, fits = fitSize(measure, KoteiFuda.compactDetailOf(input), inner, KoteiFuda.MOJI, minText)
+		-- 入る文は今までの大きさ（MOJI から MinTextSize までに入る一番大きい文字）のまま。入らない文だけ COMPACT_KAGEN まで
+		local size, fits = MojiOsame.sizeOf(
+			measure,
+			KoteiFuda.compactDetailOf(input),
+			inner,
+			KoteiFuda.MOJI,
+			math.min(minText, KoteiFuda.COMPACT_KAGEN)
+		)
 		return {
 			compact = true,
 			width = k.width,

@@ -83,6 +83,15 @@ label.Text = Moji.get("Result.Elapsed", { time = "12:34" }) -- ja「経過時間
 | 墨帯の朱の印（秘計） | `Sumiobi.inHabaOf()`・`meiDanOf` |
 | 戦況の士気の名前 | `BattleStatus.haichiOf`（文字の表の `BattleStatus.ShikiShort`） |
 
+欄を広げられない所は、訳を変えずに、欄に収まらない文だけ字を縮める（#424 の PM判断 2026-12-08 09:10）。今の大きさで 1 行に入る文は今の大きさのまま（日本語の見た目は変わらない）、入らない文だけ、入る一番大きい文字まで 1 ずつ下げる。下限でも入らなければ下限のまま。決め方は `src/shared/MojiOsame.luau` の `sizeOf`（文の幅は呼ぶ側が測る）で、言語では分けない。
+
+| 欄 | 口 | 下限 |
+|---|---|---|
+| スマホの秘計の枚の名前（「Great Fire」） | `Ui.osameru`（TouchControlsController。欄と下限は `HikeiMai.touchNakamiOf` の `name`・`nameKagen`） | 画面で 12px（`MojiOsame.yomeruKagenOf`。枚の倍率で割った大きさ） |
+| 固定札の省スペース版の 2 行目（「Allied Durability 120/120」） | `KoteiFuda.kumiOf`（文の幅は LabelSentakuController が TextService で測る） | `KoteiFuda.COMPACT_KAGEN` の 9（前の下限は 12。固定札の倍率を掛ける前の値） |
+
+新しい欄に通すときは、TextScaled を入れずに `Ui.osameru(文字, 欄の幅, 今の大きさ, 下限)` を、欄か文が変わるたびに呼ぶ（RichText の欄は、タグを除いた文を 5 つ目に渡す）。
+
 数の書き方が言語で違う文（最大の格の節目。日本語は漢数字の「二千人撃破」、英語は「2000 KOs」）は、両方の差込（`kanji`・`value`）を渡し、言語の文が使うほうだけを書く（`Hud.Gekiha.FushimeSen`。`Moji.spec.luau` の「言語が差込を選ぶ行」に並べる。ほかの行は ja と en で差込の名前をそろえる）。
 
 ### 表の置き方

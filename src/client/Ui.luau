@@ -15,17 +15,23 @@
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 local UserInputService = game:GetService("UserInputService")
 
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local Moji = require(ReplicatedStorage.Shared.Moji)
+local MojiOsame = require(ReplicatedStorage.Shared.MojiOsame)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local Tanmatsu = require(ReplicatedStorage.Shared.Tanmatsu)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local GengoKanri = require(script.Parent.GengoKanri)
 
 local Ui = {}
+
+-- 欄に収める文の幅（Ui.osameru）に足す余り。測った幅と描いた幅の端数で、ちょうどの文がはみ出さないように
+-- （固定札の文の幅の MEASURE_YOYUU と同じ値。LabelSentakuController）
+local OSAME_YOYUU = 2
 
 -- ScreenGui の重なり順（DisplayOrder）。後に書いたものほど上に重なる
 Ui.Layer = {
@@ -891,6 +897,22 @@ function Ui.fitHeight(object: GuiObject, limit: () -> (number?, number)): () -> 
 	object:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
 	refresh()
 	return refresh
+end
+
+-- 文字 label の文が幅 haba の欄に 1 行で収まらない時だけ、字を縮める（#424。決め方は ReplicatedStorage.Shared.MojiOsame の
+-- sizeOf。言語で長さの変わる文の欄に通す。言語では分けず、今出している文の幅だけを測る）。
+-- - 今の大きさ saidai で収まる文は saidai のまま（見た目を変えない）。収まらなければ 1 ずつ下げ、下限 kagen でも収まらなければ
+--   kagen のままにする
+-- - haba と saidai・kagen は label と同じ座標の値（UIScale で縮める前のピクセル。TextService の幅も縮める前の値）
+-- - 測る文は label.Text。RichText の欄は、タグを除いた文を bun で渡す
+-- label の TextSize を書き、決めた大きさと、収まったかを返す。文か欄が変わるたびに呼ぶ（TextScaled のように自動では追わない）
+function Ui.osameru(label: TextLabel, haba: number, saidai: number, kagen: number, bun: string?): (number, boolean)
+	local font = label.Font
+	local size, fits = MojiOsame.sizeOf(function(text: string, moji: number): number
+		return TextService:GetTextSize(text, moji, font, Vector2.new(8192, 8192)).X + OSAME_YOYUU
+	end, bun or label.Text, haba, saidai, kagen)
+	label.TextSize = size
+	return size, fits
 end
 
 -- TouchLayout の既定のトップバーを実際の値にする（値を渡さない置き場所の判断も同じトップバーで決める。#182）

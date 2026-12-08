@@ -29,6 +29,7 @@ local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local HudKankaku = require("./HudKankaku")
 local Moji = require("./Moji")
+local MojiOsame = require("./MojiOsame")
 
 export type Rect = {
 	x: number,
@@ -99,6 +100,9 @@ export type TouchNakami = {
 	-- 名前の欄と文字の大きさ
 	name: Rect,
 	nameSize: number,
+	-- 名前が欄に収まらない時に縮める下限（#424。縮めた画面で読める下限を下回らない大きさ。MojiOsame.yomeruKagenOf。
+	-- 欄に入る名前は nameSize のまま）
+	nameKagen: number,
 	-- 使用済みの「済」の札と文字の大きさ
 	sumi: Rect,
 	sumiSize: number,
@@ -201,7 +205,9 @@ end
 -- chiisai（TouchLayout の hikeiChiisai。タブレットの小さい枚）でなければ、名前を上端 TOUCH_NAME_Y から高さ TOUCH_NAME_HEIGHT の
 -- 欄に TOUCH_NAME_SIZE で、「済」の札を touchSumiOf で置く（今までの並び）。chiisai なら、名前を CHIISAI_NAME_SIZE で
 -- CHIISAI_NAME_Y からの欄に、「済」の札を CHIISAI_SUMI_SIZE を基に（読める下限を下回らない大きさまで上げて）枚の下の真ん中に
--- 置き、上下の余白を詰める。名前の欄の左右の余白は小さい札の余白（HudKankaku.FudaYoko）
+-- 置き、上下の余白を詰める。名前の欄の左右の余白は小さい札の余白（HudKankaku.FudaYoko）。
+-- nameKagen は、名前が欄に収まらない時だけ字を縮める下限（#424。画面で読める下限を下回らない大きさ。日本語の名前は
+-- 欄に入るので nameSize のまま。縮めるのはクライアントの Ui.osameru）
 function HikeiMai.touchNakamiOf(cardWidth: number, cardHeight: number, cardScale: number, chiisai: boolean): TouchNakami
 	local padX = HudKankaku.FudaYoko
 	if not chiisai then
@@ -209,6 +215,7 @@ function HikeiMai.touchNakamiOf(cardWidth: number, cardHeight: number, cardScale
 		return {
 			name = rect(padX, HikeiMai.TOUCH_NAME_Y, cardWidth - padX * 2, HikeiMai.TOUCH_NAME_HEIGHT),
 			nameSize = HikeiMai.TOUCH_NAME_SIZE,
+			nameKagen = MojiOsame.yomeruKagenOf(HikeiMai.TOUCH_NAME_SIZE, cardScale),
 			sumi = sumi,
 			sumiSize = sumiSize,
 			senY = HikeiMai.TOUCH_NAME_Y + HikeiMai.TOUCH_NAME_HEIGHT / 2,
@@ -223,6 +230,7 @@ function HikeiMai.touchNakamiOf(cardWidth: number, cardHeight: number, cardScale
 	return {
 		name = rect(padX, HikeiMai.CHIISAI_NAME_Y, cardWidth - padX * 2, HikeiMai.CHIISAI_NAME_HEIGHT),
 		nameSize = HikeiMai.CHIISAI_NAME_SIZE,
+		nameKagen = MojiOsame.yomeruKagenOf(HikeiMai.CHIISAI_NAME_SIZE, cardScale),
 		sumi = rect((cardWidth - sumiWidth) / 2, cardHeight - CHIISAI_SUMI_BOTTOM - sumiHeight, sumiWidth, sumiHeight),
 		sumiSize = sumiSize,
 		senY = HikeiMai.CHIISAI_NAME_Y + HikeiMai.CHIISAI_NAME_HEIGHT / 2,

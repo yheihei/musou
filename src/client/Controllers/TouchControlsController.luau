@@ -139,6 +139,10 @@ type View = {
 type HikeiCard = {
 	view: View,
 	name: TextLabel,
+	-- 名前の欄の幅と、文字の大きさ・収まらない時に縮める下限（applyLayout が枚の形で決める。まだなら幅 0。#424）
+	nameHaba: number,
+	nameSize: number,
+	nameKagen: number,
 	used: TextLabel,
 	-- 「済」の判子を広げる倍率と、今の配置で広げてよい一番大きい倍率（HikeiMai.sumiPopOf）
 	usedPop: UIScale,
@@ -164,6 +168,14 @@ local ougiTap = OugiTap.new()
 local ougiMode: OugiTap.Mode = "Oshi"
 local ougiOkutta = 0
 local hikeiCards: { HikeiCard } = {}
+-- 枚の名前が欄に収まらない時だけ、字を縮める（#424。共通の口 Ui.osameru。日本語の名前は欄に収まるので今までの大きさのまま、
+-- 英語の「Great Fire」のような長い名前だけ縮む。下限は画面で読める大きさ。HikeiMai.touchNakamiOf の nameKagen）。
+-- 欄（applyLayout）か文（refreshHikei・言語）が変わるたびに呼ぶ
+local function osameruName(card: HikeiCard)
+	if card.nameHaba > 0 then
+		Ui.osameru(card.name, card.nameHaba, card.nameSize, card.nameKagen)
+	end
+end
 -- 前に読んだ秘計の使用済み（自分の秘計を使った枚を見分ける。まだ読んでいなければ nil）と、光らせた回数（確認用の Attribute）
 local lastUsed: { string }? = nil
 local hikariKaisu = 0
@@ -482,9 +494,12 @@ local function buildGui()
 			Visible = false,
 			Parent = view.button,
 		}, Ui.Color.Disabled, HudIsho.Mai.SenKatamuki, "None")
-		table.insert(hikeiCards, {
+		local card: HikeiCard = {
 			view = view,
 			name = name,
+			nameHaba = 0,
+			nameSize = HikeiMai.TOUCH_NAME_SIZE,
+			nameKagen = HikeiMai.TOUCH_NAME_SIZE,
 			used = used,
 			usedPop = usedPop,
 			sumiPop = 1,
@@ -492,7 +507,12 @@ local function buildGui()
 			hikari = hikari,
 			tweens = {},
 			token = 0,
-		})
+		}
+		table.insert(hikeiCards, card)
+		-- 名前の文が替わったら（持ち込み・言語）、欄に収まるかを決め直す
+		name:GetPropertyChangedSignal("Text"):Connect(function()
+			osameruName(card)
+		end)
 	end
 end
 
@@ -591,6 +611,8 @@ local function applyLayout(sumaho: boolean, tablet: boolean, botan: boolean): To
 		card.name.Position = UDim2.fromOffset(nakami.name.x, nakami.name.y)
 		card.name.Size = UDim2.new(1, -nakami.name.x * 2, 0, nakami.name.height)
 		card.name.TextSize = nakami.nameSize
+		card.nameHaba, card.nameSize, card.nameKagen = nakami.name.width, nakami.nameSize, nakami.nameKagen
+		osameruName(card)
 		card.sen.Position = UDim2.new(0.5, 0, 0, nakami.senY)
 		card.used.TextSize = nakami.sumiSize
 		card.used.Position = UDim2.fromOffset(sumi.x + sumi.width / 2, sumi.y + sumi.height / 2)

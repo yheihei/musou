@@ -5,6 +5,7 @@ local Hikei = require("./Hikei")
 local HikeiMai = require("./HikeiMai")
 local HudKankaku = require("./HudKankaku")
 local InputMap = require("./InputMap")
+local MojiOsame = require("./MojiOsame")
 local TouchLayout = require("./TouchLayout")
 local Moji = require("./Moji")
 local testkit = require("@testkit")
@@ -159,6 +160,9 @@ test(
 			{
 				"HikeiMai.touchNakamiOf(w, h, layout.hikeiMaiScale, layout.hikeiChiisai)",
 				"card.name.TextSize = nakami.nameSize",
+				-- 名前は、欄に収まらない時だけ字を縮める共通の口に通す（#424）
+				"Ui.osameru(card.name, card.nameHaba, card.nameSize, card.nameKagen)",
+				"nakami.name.width, nakami.nameSize, nakami.nameKagen",
 				"card.used.TextSize = nakami.sumiSize",
 				"MojiBun = HikeiMai.sumiText",
 			}
@@ -582,5 +586,86 @@ test(
 		expect(ja.width - jaSize > 0).toBe(true)
 		local _, mata = HikeiMai.touchSumiOf(W, H, 1)
 		expect(mata).toEqual(ja)
+	end
+)
+
+-- スマホとタブレットのタッチの配置の、秘計の枚の形（画面の大きさ・スマホの小さい画面か・タブレットか）
+local OSAME_GAMEN: { { any } } = {
+	{ 749, 388, true, false },
+	{ 844, 390, true, false },
+	{ 667, 317, true, false },
+	{ 560, 240, true, false },
+	{ 1179, 819, false, true },
+	{ 1366, 966, false, true },
+	{ 900, 700, false, true },
+}
+
+test(
+	"スマホの枚の名前は、欄に収まる文は今までの大きさのまま。日本語の秘計の名前は全部、どの画面でも縮まない（#424）",
+	function()
+		local kazu = 0
+		for _, gamen in OSAME_GAMEN do
+			local layout = TouchLayout.compute(gamen[1], gamen[2], nil, gamen[3], gamen[4])
+			local nakami = HikeiMai.touchNakamiOf(
+				layout.hikeiMaiWidth,
+				layout.hikeiMaiHeight,
+				layout.hikeiMaiScale,
+				layout.hikeiChiisai
+			)
+			-- 下限は今の大きさ以下で、画面で読める下限（MinTextSize）を下回らない
+			expect(nakami.nameKagen <= nakami.nameSize).toBe(true)
+			expect(nakami.nameKagen).toBe(MojiOsame.yomeruKagenOf(nakami.nameSize, layout.hikeiMaiScale))
+			if nakami.nameKagen < nakami.nameSize then
+				expect(nakami.nameKagen * layout.hikeiMaiScale >= Config.SmallScreen.MinTextSize - 1e-9).toBe(true)
+			end
+			for id in Hikei.definitions do
+				local name = Hikei.nameOf(id)
+				local size, fits =
+					MojiOsame.sizeOf(BattleStatus.textWidth, name, nakami.name.width, nakami.nameSize, nakami.nameKagen)
+				kazu += 1
+				if size ~= nakami.nameSize or not fits then
+					error(
+						`{gamen[1]}x{gamen[2]} の枚の「{name}」の文字が {nakami.nameSize} から {size} に変わる`
+					)
+				end
+			end
+		end
+		expect(kazu >= 8 * #OSAME_GAMEN).toBe(true)
+	end
+)
+
+test(
+	"スマホの枚の名前は、欄に収まらない長い名前だけ、読める下限までの間で縮める。訳と欄は変えない（#424）",
+	function()
+		local layout = TouchLayout.compute(749, 388, nil, true, false)
+		local nakami = HikeiMai.touchNakamiOf(layout.hikeiMaiWidth, layout.hikeiMaiHeight, layout.hikeiMaiScale, false)
+		expect(nakami.name.width).toBe(140 - HudKankaku.FudaYoko * 2)
+		expect(nakami.nameSize).toBe(32)
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			local name = Hikei.nameOf("Daikakei")
+			expect(name).toBe("Great Fire")
+			local size =
+				MojiOsame.sizeOf(BattleStatus.textWidth, name, nakami.name.width, nakami.nameSize, nakami.nameKagen)
+			expect(size < nakami.nameSize).toBe(true)
+			expect(size >= nakami.nameKagen).toBe(true)
+			-- 短い名前は英語でも今までの大きさ
+			expect(
+				(
+					MojiOsame.sizeOf(
+						BattleStatus.textWidth,
+						"Taunt",
+						nakami.name.width,
+						nakami.nameSize,
+						nakami.nameKagen
+					)
+				)
+			).toBe(nakami.nameSize)
+		end)
+		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
 	end
 )
