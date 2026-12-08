@@ -793,8 +793,8 @@ test(
 				expect(teigi.sugata[ichido.mae] ~= nil and teigi.sugata[ichido.ato] ~= nil).toBe(true)
 			end
 		end
-		-- 要石（#362）で 11
-		expect(shuruiKazu).toBe(11)
+		-- 要石（#362）で 11。呪いの釘（#407）で 12
+		expect(shuruiKazu).toBe(12)
 	end
 )
 
@@ -1231,5 +1231,49 @@ test(
 		-- 撃ち続ける動きは無い
 		expect(maruta.utsu).toBe(nil)
 		expect((OkimonoMitame.get("Shosha") :: OkimonoMitame.Teigi).utsu).toBe(nil)
+	end
+)
+
+test(
+	"呪いの釘（#407。伊賀4 の罠の置物の見た目替え）: ほかの罠の置物と同じ決まり（立った形の上の端は操作キャラの背の 1.5〜2 倍、倒れた形は低い残骸、動かす部品も炎も光る部品も無い、広がりは足場の半分の幅の内、土煙は倒れる変わり目だけ）。高い杭と藁人形・五寸釘・足もとの釘がある",
+	function()
+		local shurui = "NoroiKugi"
+		local row = OkimonoMitame.get(shurui) :: OkimonoMitame.Teigi
+		local kakatte, hazure = katachi(shurui, Wana.KAKATTE), katachi(shurui, Wana.HAZURE)
+		expect({ kakatte.ugoku, hazure.ugoku, kakatte.ugokuKazu, hazure.ugokuKazu } :: { any }).toEqual(
+			{ false, false, 0, 0 } :: { any }
+		)
+		local shita, ue = takasaOf(kakatte.buhin)
+		expect(shita > -0.6).toBe(true)
+		expect(ue >= OkimonoMitame.WANA_TAKASA_MIN and ue <= OkimonoMitame.WANA_TAKASA_MAX).toBe(true)
+		local _, taore = takasaOf(hazure.buhin)
+		expect(taore <= OkimonoMitame.ZANGAI_TAKASA).toBe(true)
+		expect(#hazure.buhin <= OkimonoMitame.ZANGAI_MAX).toBe(true)
+		expect(#kakatte.buhin <= OkimonoMitame.BUHIN_MAX).toBe(true)
+		expect(OkimonoMitame.hankeiOf(shurui) <= Config.MichiShoheki.AshibaYoyu).toBe(true)
+		for _, sugata in { kakatte, hazure } do
+			for _, buhin in sugata.buhin do
+				expect(buhin.honoo).toBe(nil)
+				expect(buhin.material ~= "Neon").toBe(true)
+			end
+		end
+		local namae: { [string]: number } = {}
+		for _, buhin in kakatte.buhin do
+			local moto = string.match(buhin.name, "^(%a+)%d*$") :: string
+			namae[moto] = (namae[moto] or 0) + 1
+		end
+		expect({ namae.Kui, namae.WaraDo, namae.Gosunkugi, namae.Fuda, namae.Kugi } :: { any }).toEqual(
+			{ 1, 1, 1, 1, 6 } :: { any }
+		)
+		expect(OkimonoMitame.ichidoKa(row, Wana.KAKATTE, Wana.HAZURE)).toBe(true)
+		expect(OkimonoMitame.ichidoKa(row, Wana.HAZURE, Wana.KAKATTE)).toBe(false)
+		-- 罠の表の行の見た目の欄は、全部この表にある
+		for _, stage in Wana.definitions do
+			for _, teigi in stage.list do
+				expect({ teigi.id, OkimonoMitame.get(teigi.mitame) ~= nil } :: { any }).toEqual(
+					{ teigi.id, true } :: { any }
+				)
+			end
+		end
 	end
 )

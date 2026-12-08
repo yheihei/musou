@@ -2093,3 +2093,80 @@ test(
 		expect((Haichi.hikeiBashoOf(STAGE_ID) :: any).daikakeiChiiki).toBe(0)
 	end
 )
+
+test(
+	"罠の呪いの釘（#407。4 段）: 罠の地域の行で、西の火薬蔵の中心の地域へ外から入ると、予兆の後、中にいる味方の足が鈍る（呪いの行 Kugi。歩く速さだけ半分・12 秒）。掛け手は西の火薬蔵を守る瀬織で、倒すと消える。4 段から出る。地域は罠だけの地域で、蔵の範囲の内。置物は藁人形の杭で、地域の外の蔵の台の上",
+	function()
+		local wana = Wana.get(STAGE_ID) :: Wana.StageTeigi
+		local row, chiiki = wanaOf("NoroiKugi")
+		expect({ row.name, row.hikei, row.noroi, row.chiiki, row.dan, row.mitame } :: { any }).toEqual({
+			"呪いの釘",
+			nil,
+			"Kugi",
+			"KugiNishi",
+			"Kayaku",
+			"NoroiKugi",
+		} :: { any })
+		-- 発動は地域へ入った時（発動の条件の欄は無い）
+		expect(row.hatsudo).toBe(nil)
+		-- 掛け手は瀬織（西の火薬蔵の防衛の将。開始時からいる）で、倒すと消える。火薬樽には掛け手が無い（1 回きり）
+		expect({ row.kakete, row.kaketeKieru } :: { any }).toEqual({ "KariSeori", true } :: { any })
+		expect(Wana.kaketeOf(wana, row)).toBe("KariSeori")
+		expect({ butaiOf("TekiSeori").jonin, butaiOf("TekiSeori").kyoten } :: { any }).toEqual(
+			{ "KariSeori", "KuraNishi" } :: { any }
+		)
+		local taru = wanaOf("KayakuTaru")
+		expect(Wana.kaketeOf(wana, taru)).toBe(nil)
+		expect(taru.kaketeKieru).toBe(nil)
+		-- 罠の行は 2 つ（火薬樽・呪いの釘）で、地域は別
+		local ids = {}
+		for _, item in wana.list do
+			table.insert(ids, `{item.id}:{item.chiiki}`)
+		end
+		expect(ids).toEqual({ "KayakuTaru:KayakuHigashi", "NoroiKugi:KugiNishi" })
+		-- 出るのは 4 段（火薬の策）から
+		local jun: { string } = {}
+		for _, dan in teigi.dan do
+			table.insert(jun, dan.id)
+		end
+		local deru = {}
+		for _, danId in jun do
+			table.insert(deru, Wana.deteiruOf(row, jun, danId))
+		end
+		expect(deru).toEqual({ false, false, false, true, true, true })
+		-- 呪いの行: 歩く速さだけ半分。掛け手の一言は台詞の表にある
+		local kugi = Wana.noroiOf(row.noroi) :: Config.WanaNoroi
+		local moto = Stats.baseOf(Characters.DEFAULT_ID) :: Stats.Values
+		local kakatta = Stats.compute(moto, Wana.noroiHoseiOf(kugi))
+		expect(kakatta.WalkSpeed).toBe(moto.WalkSpeed * 0.5)
+		expect({ kakatta.Attack, kakatta.Defense, kakatta.MaxHealth, kakatta.AttackSpeed } :: { any }).toEqual(
+			{ moto.Attack, moto.Defense, moto.MaxHealth, moto.AttackSpeed } :: { any }
+		)
+		expect(Serifu.textOf(kugi.Serifu :: string) ~= nil).toBe(true)
+		-- 掛け直しの間（ModoruByo）より短い（打ち直されるまでに、足は戻る）
+		expect(kugi.Byo < Config.Wana.ModoruByo).toBe(true)
+		-- 地域: 罠だけの地域で、西の火薬蔵の中心にあり、蔵の範囲の内。予兆の間に、中心から歩いて外へ出られる広さ
+		local kura = mejirushi.kyoten.KuraNishi
+		expect({ chiiki.x, chiiki.z, chiiki.wanaDake } :: { any }).toEqual({ kura.x, kura.z, true } :: { any })
+		expect(chiiki.sizeX < kura.sizeX and chiiki.sizeZ < kura.sizeZ).toBe(true)
+		expect(chiiki.sizeX / 2 / Config.Wana.YochoByo < moto.WalkSpeed).toBe(true)
+		expect(chiiki.sizeZ / 2 / Config.Wana.YochoByo < moto.WalkSpeed).toBe(true)
+		-- 置物: 攻める側（南の尾根の鉄砲陣）から来て、地域へ入る前に寄れる
+		local _, _, _, oz = wanaOf("NoroiKugi")
+		expect(oz > chiiki.z + chiiki.sizeZ / 2).toBe(true)
+		wanaOkimonoMiru("NoroiKugi", "KuraNishi")
+		-- 秘計の大火計の的にならない（伊賀4 に大火計の使える場所は無いまま）
+		expect((Haichi.hikeiBashoOf(STAGE_ID) :: any).daikakeiChiiki).toBe(0)
+		-- 伊賀4 の罠の行に誤りが無い（効果は秘計か呪いの 1 つ・掛け手は配置の将）
+		expect(Wana.kensa(wana, function(id: string): boolean
+			return mejirushi.kyoten[id] ~= nil
+		end, function(id: string): boolean
+			for _, butai in haichi.butai do
+				if butai.jonin == id then
+					return true
+				end
+			end
+			return false
+		end)).toEqual({})
+	end
+)

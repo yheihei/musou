@@ -425,14 +425,55 @@ test(
 			mitame = "KayakuTaru",
 			hatsudo = joken,
 		}
-		expect(Wana.kensa({ list = { row } }, kyotenOf)).toEqual({})
+		local function shoOf(id: string): boolean
+			return id == "S"
+		end
+		expect(Wana.kensa({ list = { row } }, kyotenOf, shoOf)).toEqual({})
 		local nai = table.clone(row)
 		nai.hatsudo = { kyoten = "Nai", wariai = 1 }
-		expect(Wana.kensa({ list = { row, row, nai } }, kyotenOf)).toEqual({
+		expect(Wana.kensa({ list = { row, row, nai } }, kyotenOf, shoOf)).toEqual({
 			"罠 A が重なっている",
 			"罠 A が重なっている",
 			"罠 A の発動の条件の拠点 Nai が配置に無い",
 			"罠 A の発動の条件の割合は 0 より大きく 1 より小さい",
+		})
+		-- 効果は秘計か呪いのどちらか 1 つ。呪いは表にあるもの。行の掛け手は配置の部隊の将。掛け手が倒れたら消える欄は、
+		-- 掛け手（行かステージ）のある罠にだけ
+		local noroi = table.clone(row)
+		noroi.id, noroi.hikei, noroi.hatsudo, noroi.noroi = "B", nil, nil, "Kugi"
+		noroi.kakete, noroi.kaketeKieru = "S", true
+		expect(Wana.kensa({ list = { noroi } }, kyotenOf, shoOf)).toEqual({})
+		local ryoho = table.clone(noroi)
+		ryoho.hikei = "Bakuhawana"
+		local nashi = table.clone(noroi)
+		nashi.noroi = nil
+		local shiranai = table.clone(noroi)
+		shiranai.noroi, shiranai.kakete = "Nai", "Dare"
+		expect(Wana.kensa({ list = { ryoho } }, kyotenOf, shoOf)).toEqual({
+			"罠 B は hikei か noroi のどちらか 1 つを書く",
+		})
+		expect(Wana.kensa({ list = { nashi } }, kyotenOf, shoOf)).toEqual({
+			"罠 B は hikei か noroi のどちらか 1 つを書く",
+		})
+		expect(Wana.kensa({ list = { shiranai } }, kyotenOf, shoOf)).toEqual({
+			"罠 B の呪い Nai は Wana 節の Noroi に無い",
+			"罠 B の掛け手 Dare が配置の部隊の将に無い",
+		})
+		local kaketeNashi = table.clone(noroi)
+		kaketeNashi.kakete = nil
+		expect(Wana.kensa({ list = { kaketeNashi } }, kyotenOf, shoOf)).toEqual({
+			"罠 B の kaketeKieru は、掛け手のある罠にだけ書ける",
+		})
+		-- ステージの掛け手があれば、行に無くても書ける。行の掛け手はステージの掛け手より先
+		expect(Wana.kensa({ kakete = "S", list = { kaketeNashi } }, kyotenOf, shoOf)).toEqual({})
+		expect(Wana.kaketeOf({ kakete = "S", list = {} }, kaketeNashi)).toBe("S")
+		expect(Wana.kaketeOf({ kakete = "T", list = {} }, noroi)).toBe("S")
+		expect(Wana.kaketeOf({ list = {} }, row)).toBe(nil)
+		-- 体力の最大を変える呪いは弾く
+		local params = table.clone(Config.Wana)
+		params.Noroi = { Kugi = { Byo = 1, Hosei = { MaxHealth = 0.5 }, Iro = { 0, 0, 0 } } }
+		expect(Wana.kensa({ list = { noroi } }, kyotenOf, shoOf, params)).toEqual({
+			"罠 B の呪い Kugi は体力の最大を変えない",
 		})
 		-- 表の全部のステージの行に誤りが無い
 		for stageId, teigi in Wana.definitions do
@@ -446,8 +487,102 @@ test(
 						end
 					end
 					return false
+				end, function(id: string): boolean
+					for _, butai in haichi.butai do
+						if butai.jonin == id then
+							return true
+						end
+					end
+					return false
 				end),
 			} :: { any }).toEqual({ stageId, {} } :: { any })
 		end
+	end
+)
+
+test(
+	"掛け手が倒れたら消える罠（行の欄 kaketeKieru。#407）: 掛け手が倒れた見回りで 1 回だけ Kieta を返し、置物は外れて戻らず、その後は入っても削っても何も起きない。掛け手が生きている間と、欄の無い罠は今までどおり（掛け手が倒れても、立っている置物は残ってかかる）",
+	function()
+		-- 欄のある罠: 掛け手が生きている間は今までどおり
+		local jotai = Wana.shoki()
+		local ikiteru = nyuryoku({ now = 0 })
+		ikiteru.kaketeKieru = true
+		expect(Wana.susumeru(jotai, ikiteru)).toBe(nil)
+		expect(jotai.kakatte).toBe(true)
+		-- 掛け手が倒れた見回りで消える（地域に入った者がいても、かかったにはならない）
+		local taoreta = nyuryoku({ now = 1, hairu = true, kaketeIkiteru = false })
+		taoreta.kaketeKieru = true
+		local dekigoto, dare = Wana.susumeru(jotai, taoreta)
+		expect({ dekigoto, dare } :: { any }).toEqual({ "Kieta" } :: { any })
+		expect({ jotai.kakatte, jotai.taikyu, jotai.modoruAt, jotai.kieta } :: { any }).toEqual(
+			{ false, 0, nil, true } :: { any }
+		)
+		-- その後は何も起きない（入り直しても、削っても、時間が経っても）
+		local ato = {
+			nyuryoku({ now = 2, kaketeIkiteru = false }),
+			nyuryoku({ now = 3, hairu = true, kaketeIkiteru = false }),
+			nyuryoku({ now = 4, ninzu = 100, kaketeIkiteru = false }),
+			nyuryoku({ now = 1000, hairu = true }),
+		}
+		for _, n in ato do
+			n.kaketeKieru = true
+			expect(Wana.susumeru(jotai, n)).toBe(nil)
+		end
+		expect(jotai.kakatte).toBe(false)
+		-- 掛け直しを待っている間（外した後）に掛け手が倒れても、消える
+		local machi = Wana.shoki()
+		local kezuru = nyuryoku({ now = 0, ninzu = 100 })
+		kezuru.kaketeKieru = true
+		expect((Wana.susumeru(machi, kezuru))).toBe("Hazureta")
+		expect(machi.modoruAt ~= nil).toBe(true)
+		local taoretaAto = nyuryoku({ now = 1, kaketeIkiteru = false })
+		taoretaAto.kaketeKieru = true
+		expect((Wana.susumeru(machi, taoretaAto))).toBe("Kieta")
+		expect(machi.modoruAt).toBe(nil)
+		-- 欄の無い罠: 掛け手が倒れても、立っている置物は残り、入ればかかる（戻らないだけ。#270 のまま）
+		local futsu = Wana.shoki()
+		expect(Wana.susumeru(futsu, nyuryoku({ now = 0, kaketeIkiteru = false }))).toBe(nil)
+		expect(futsu.kakatte).toBe(true)
+		expect((Wana.susumeru(futsu, nyuryoku({ now = 1, hairu = true, kaketeIkiteru = false })))).toBe("Kakatta")
+		expect(futsu.kieta).toBe(nil)
+	end
+)
+
+test(
+	"呪い（行の欄 noroi。#407）: 呪いの釘は 12 秒、歩く速さだけ半分（攻撃・防御・体力の最大は変えない）。掛かり直すと遅いほうの時刻まで延ばし（重ねない）、時刻を過ぎた者だけ解ける。補正のキーは秘計と重ならない",
+	function()
+		local kugi = Wana.noroiOf("Kugi") :: Config.WanaNoroi
+		expect({ kugi.Byo, kugi.Hosei.WalkSpeed, kugi.Serifu } :: { any }).toEqual(
+			{ 12, 0.5, "Iga4NoroiKugi" } :: { any }
+		)
+		expect(Wana.noroiHoseiOf(kugi)).toEqual({ { stat = "WalkSpeed", multiply = 0.5 } })
+		expect(Wana.noroiOf("Nai")).toBe(nil)
+		expect(Wana.noroiOf(nil)).toBe(nil)
+		-- 表の呪いは全部、体力の最大を変えず、倍率は 0 より大きく 1 以下（弱める向き）、秒は予兆より長い
+		for name, noroi in Config.Wana.Noroi :: { [string]: Config.WanaNoroi } do
+			expect({ name, noroi.Hosei.MaxHealth } :: { any }).toEqual({ name, nil } :: { any })
+			for stat, bai in noroi.Hosei do
+				expect({ name, stat, bai > 0 and bai <= 1 } :: { any }).toEqual({ name, stat, true } :: { any })
+			end
+			expect(noroi.Byo > Config.Wana.YochoByo).toBe(true)
+			expect(#noroi.Iro).toBe(3)
+		end
+		expect(Wana.noroiKeyOf("Kugi")).toBe("WanaNoroi:Kugi")
+		expect(Hikei.get(Wana.noroiKeyOf("Kugi"))).toBe(nil)
+		-- 掛ける・延ばす・解ける
+		local kakari: { [string]: number } = {}
+		expect(Wana.noroiKakeru(kakari, "Player:1", 10, 12)).toBe(true)
+		expect(Wana.noroiKakeru(kakari, "Jonin:A", 12, 12)).toBe(true)
+		expect(kakari).toEqual({ ["Player:1"] = 22, ["Jonin:A"] = 24 })
+		-- 掛かり直し: 延びるだけ（新しく掛かったことにはならない）。短い秒で掛け直しても縮まない
+		expect(Wana.noroiKakeru(kakari, "Player:1", 15, 12)).toBe(false)
+		expect(kakari["Player:1"]).toBe(27)
+		expect(Wana.noroiKakeru(kakari, "Player:1", 16, 1)).toBe(false)
+		expect(kakari["Player:1"]).toBe(27)
+		expect(Wana.noroiTokeru(kakari, 23.9)).toEqual({})
+		expect(Wana.noroiTokeru(kakari, 24)).toEqual({ "Jonin:A" })
+		expect(kakari).toEqual({ ["Player:1"] = 27 })
+		expect(Wana.noroiTokeru(kakari, 100)).toEqual({ "Player:1" })
+		expect(kakari).toEqual({})
 	end
 )

@@ -1654,9 +1654,11 @@ definitions.Iga4 = {
 		},
 		rakusekiChiten = {},
 		-- 罠の地域（#407。Wana.luau の Iga4 の行が使う。罠だけの地域なので、秘計の大火計の的にも使える場所にもならない）。
-		-- KayakuHigashi は火薬樽の爆発の当たる範囲（東の火薬蔵の中心の 50 × 50。拠点の範囲 80 × 80 の内）
+		-- KayakuHigashi は火薬樽の爆発の当たる範囲（東の火薬蔵の中心の 50 × 50。拠点の範囲 80 × 80 の内）、KugiNishi は
+		-- 呪いの釘の打ってある範囲（西の火薬蔵の中心の 50 × 50）
 		daikakeiChiiki = {
 			{ id = "KayakuHigashi", x = 400, z = 20, sizeX = 50, sizeZ = 50, wanaDake = true },
+			{ id = "KugiNishi", x = -400, z = 10, sizeX = 50, sizeZ = 50, wanaDake = true },
 		},
 		mon = {
 			-- 柵の線（z -40）に 5 つ並べる（1 枚の壁に口が 5 つ）。両端が両翼の山の門（門 2）、間が平野の柵（柵 3）。

@@ -140,6 +140,8 @@ local definitions: { [string]: string } = {
 	Iga4YodoShippai = "尾根を取れなかった…。尾根の鉄砲が祭壇へ向くぞ",
 	Iga4KayakuSeiko = "火薬蔵を落とした！ 込め直しが遅くなるはずよ",
 	Iga4KayakuShippai = "火薬が残った…。灯を守る時が長くなるぞ",
+	-- 罠の呪いの釘（#407）にかかった時の、掛け手の瀬織の一言（開発の仮の文。本文は #416）
+	Iga4NoroiKugi = "踏んだね。その足、呪いの釘が縫い止めるよ",
 	Iga4Tomoshibi = "四方に灯を点す。祈りが済むまで、灯を守ってくれ",
 	Iga4Inori = "灯は点った。最後の祈りじゃ。孫市がわしを狙う。射線に入って受けてくれ！",
 	Iga4AmagoiSeiko = "来たぞ、雨じゃ！ 火縄はもう使えん！",

@@ -15,8 +15,15 @@
 --   HoshinService.setWanaProvider に場所を渡す。Wana.luau の kowashiniIkuKa）
 -- - 発動の条件のある罠（行の欄 hatsudo。#407）: 条件の拠点の耐久が割合を上から下へ越えた時（KyotenService.addTaikyuListener。
 --   その拠点が敵軍のものの間で、置物が立っている間）に印を付け、次の見回りで Wana.susumeru へ渡す（そこから先は同じ）
+-- - 行ごとの掛け手（行の欄 kakete。#407）: 掛け直すかは、罠ごとに、その罠の掛け手（無ければステージの掛け手）が生きているかで
+--   決める。掛け手が倒れたら消える罠（行の欄 kaketeKieru）は、倒れた見回りで置物を片付け、地域の枠も隠す（出来事 Kieta）
+-- - 呪い（行の欄 noroi。#407）: かかったら、秘計の罠と同じ予兆（地域の枠の点滅。YochoByo 秒）を出し、掛け手が生きていれば
+--   一言（呪いの行の Serifu）を言い、予兆の後、その時に地域の中にいる味方の操作キャラと将へ、呪いの行の倍率を Byo 秒掛ける
+--   （操作キャラは能力値の補正 PlayerService.addModifierProvider と歩く速さの当て直し、将はキー付きの補正
+--   JoninService.setHosei。掛かった体は Byo 秒光る）。解けるのは見回りで（Wana.noroiTokeru）、ロビーへ戻る時は全部外す
 -- - 窓口: DumpWana（罠ごとの状態と記録、知っている罠 shitteru、壊しに向かっている部隊 kowashini）、KowasuWana <罠 id>（置物を外す）、HairuWana <罠 id>（かかったことにする）
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Butai = require(ReplicatedStorage.Shared.Butai)
@@ -26,8 +33,11 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local Stats = require(ReplicatedStorage.Shared.Stats)
 local Wana = require(ReplicatedStorage.Shared.Wana)
+local Vfx = require(script.Parent.Parent.Combat.Vfx)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local ActionService = require(script.Parent.ActionService)
 local ButaiService = require(script.Parent.ButaiService)
 local DankaiService = require(script.Parent.DankaiService)
 local HaichiService = require(script.Parent.HaichiService)
@@ -35,6 +45,8 @@ local HikeiService = require(script.Parent.HikeiService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
+local PlayerService = require(script.Parent.PlayerService)
+local SerifuService = require(script.Parent.SerifuService)
 local ShikiService = require(script.Parent.ShikiService)
 local HoshinService = require(script.Parent.HoshinService)
 local StageService = require(script.Parent.StageService)
@@ -58,6 +70,8 @@ type Okimono = {
 	fuda: TextLabel,
 	-- 発動の条件（行の欄 hatsudo。#407）がそろったか。条件の無い罠は nil
 	hatsudo: boolean?,
+	-- この罠を掛け直す将（行の欄 kakete。無ければステージの掛け手。#407）
+	kakete: string?,
 }
 
 local stageId: string? = nil
@@ -75,6 +89,9 @@ local kowashini: { [string]: string } = {}
 -- 味方の軍が知っている罠の ID（#289。一度かかった罠。置物が立っている間、道筋がその地域に入る部隊が壊しに行く）
 local shitteru: { [string]: boolean } = {}
 local startAt = os.clock()
+-- 呪い（行の欄 noroi。#407）: 呪いの名前 → 掛かっている者（操作キャラは "Player:<UserId>"、将は "Jonin:<キャラクター ID>"）→
+-- 解ける時刻（os.clock）
+local noroiKakari: { [string]: { [string]: number } } = {}
 
 local function folderOf(): Folder
 	local folder = workspace:FindFirstChild(FOLDER)
@@ -94,9 +111,67 @@ local function nokosu(dekigoto: string, id: string)
 	end
 end
 
+local function playerKeyOf(player: Player): string
+	return `Player:{player.UserId}`
+end
+
+-- 呪い name の掛かり・解けを、者 id の能力値へ当てる。操作キャラは歩く速さを今の補正で当て直し（補正そのものは
+-- noroiModifiersOf が毎回返す）、将はキー付きの補正を足すか外す
+local function noroiAteru(name: string, id: string, kakeru: boolean)
+	local userId = string.match(id, "^Player:(%-?%d+)$")
+	if userId then
+		local player = Players:GetPlayerByUserId(tonumber(userId) :: number)
+		if player then
+			ActionService.refreshWalkSpeed(player)
+		end
+		return
+	end
+	local joninId = string.match(id, "^Jonin:(.+)$")
+	local noroi = Wana.noroiOf(name)
+	if joninId then
+		JoninService.setHosei(
+			joninId,
+			Wana.noroiKeyOf(name),
+			if kakeru and noroi then Wana.noroiHoseiOf(noroi) else nil
+		)
+	end
+end
+
+-- 操作キャラに掛かっている呪いの補正（PlayerService.addModifierProvider に登録する。掛かっていなければ空）
+local function noroiModifiersOf(player: Player): { Stats.Modifier }
+	local hosei: { Stats.Modifier } = {}
+	if next(noroiKakari) == nil then
+		return hosei
+	end
+	local key = playerKeyOf(player)
+	local now = os.clock()
+	for name, kakari in noroiKakari do
+		local made = kakari[key]
+		local noroi = if made and now < made then Wana.noroiOf(name) else nil
+		if noroi then
+			for _, modifier in Wana.noroiHoseiOf(noroi) do
+				table.insert(hosei, modifier)
+			end
+		end
+	end
+	return hosei
+end
+
+-- 掛かっている呪いを全部外す（ロビーへ戻る時と出撃し直す時）
+local function noroiZenbuTokeru()
+	local mae = noroiKakari
+	noroiKakari = {}
+	for name, kakari in mae do
+		for id in kakari do
+			noroiAteru(name, id, false)
+		end
+	end
+end
+
 local function clear()
 	stageId = nil
 	kakete = nil
+	noroiZenbuTokeru()
 	table.clear(list)
 	table.clear(machi)
 	table.clear(danJun)
@@ -172,6 +247,7 @@ local function oku(teigi: Wana.Teigi): Okimono?
 		hako = hako,
 		fuda = fuda,
 		hatsudo = if teigi.hatsudo then false else nil,
+		kakete = teigi.kakete or kakete,
 	}
 	miseru(okimono)
 	return okimono
@@ -224,8 +300,9 @@ local function okiNaosu()
 	end
 end
 
-local function kaketeIkiteru(): boolean
-	local id = kakete
+-- 掛け手 shitei（罠の掛け手。省くとステージの掛け手）が生きているか。掛け手が無ければ false
+local function kaketeIkiteru(shitei: string?): boolean
+	local id = shitei or kakete
 	if not id then
 		return false
 	end
@@ -238,19 +315,109 @@ local function chiikiNaka(chiiki: HaichiService.LoadedDaikakei, x: number, z: nu
 	return math.abs(offset.X) <= chiiki.size.X / 2 and math.abs(offset.Z) <= chiiki.size.Z / 2
 end
 
+-- 呪いの罠（行の欄 noroi。#407）がかかった: 予兆（地域の枠の点滅）と掛け手の一言を出し、予兆の後、その時に地域の中にいる
+-- 味方の操作キャラと将へ呪いを掛ける
+local function noroiHatsudo(okimono: Okimono, name: string)
+	local id = okimono.teigi.id
+	local noroi = Wana.noroiOf(name)
+	if not noroi then
+		nokosu("NoroiNashi", `{id}:{name}`)
+		return
+	end
+	local chiiki = okimono.chiiki
+	local yochoByo = Config.Wana.YochoByo
+	-- 予兆は秘計の罠と同じ Attribute（HikeiService の地域の予兆。クライアントの HikeiMejirushiController が枠を点滅させる）
+	HikeiService.folderOf("Daikakei"):SetAttribute(`Yocho_{chiiki.id}`, workspace:GetServerTimeNow() + yochoByo)
+	local kaketeId = okimono.kakete
+	if noroi.Serifu and kaketeId and kaketeIkiteru(kaketeId) then
+		local okutta = SerifuService.play(kaketeId, "Tsujo", noroi.Serifu, StageService.getMembers())
+		nokosu(if okutta then "Serifu" else "SerifuShippai", noroi.Serifu)
+	end
+	local kai = startAt
+	task.delay(yochoByo, function()
+		-- 予兆の間にステージが終わっていれば（出撃し直していれば）掛けない
+		if StageService.getPhase() ~= "Battle" or startAt ~= kai then
+			return
+		end
+		local iro = Color3.fromRGB(noroi.Iro[1], noroi.Iro[2], noroi.Iro[3])
+		local center = chiiki.cframe.Position
+		local jimen = Ground.heightAt(center.X, center.Z) or center.Y
+		Vfx.ring(Vector3.new(center.X, jimen, center.Z), math.max(chiiki.size.X, chiiki.size.Z) / 2, iro)
+		local kakari = noroiKakari[name]
+		if not kakari then
+			kakari = {}
+			noroiKakari[name] = kakari
+		end
+		local now = os.clock()
+		local dare: { string } = {}
+		for _, player in StageService.getMembers() do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if character and root and humanoid and humanoid.Health > 0 then
+				if chiikiNaka(chiiki, root.Position.X, root.Position.Z) then
+					local key = playerKeyOf(player)
+					Wana.noroiKakeru(kakari, key, now, noroi.Byo)
+					noroiAteru(name, key, true)
+					Vfx.glow(character, iro, noroi.Byo)
+					table.insert(dare, player.Name)
+				end
+			end
+		end
+		for _, jonin in JoninService.list() do
+			if
+				jonin.gun == MIKATA
+				and not Jonin.isDefeated(jonin)
+				and chiikiNaka(chiiki, jonin.position.x, jonin.position.z)
+			then
+				local key = `Jonin:{jonin.id}`
+				Wana.noroiKakeru(kakari, key, now, noroi.Byo)
+				noroiAteru(name, key, true)
+				table.insert(dare, jonin.id)
+			end
+		end
+		nokosu("Noroi", `{id}:{name}:{table.concat(dare, ",")}`)
+		print(`[Wana] 罠 {id} の呪い {name} が {#dare} 人に掛かった`)
+	end)
+end
+
+-- 解ける時刻を過ぎた呪いを外す（見回りごと）
+local function noroiSusumeru(now: number)
+	for name, kakari in noroiKakari do
+		for _, id in Wana.noroiTokeru(kakari, now) do
+			noroiAteru(name, id, false)
+			nokosu("NoroiToketa", `{name}:{id}`)
+		end
+	end
+end
+
 local function okosu(okimono: Okimono, dekigoto: Wana.Dekigoto, haitta: { string }?)
 	local id = okimono.teigi.id
 	nokosu(dekigoto, id)
+	if dekigoto == "Kieta" then
+		-- 掛け手が倒れて消えた（行の欄 kaketeKieru。#407）。置物を片付け、地域の枠も隠す。士気は動かさない
+		kakushi[okimono.teigi.chiiki] = true
+		HaichiService.setDaikakeiKakushi(okimono.teigi.chiiki, true)
+		okimono.model.Parent = nil
+		print(`[Wana] 罠 {id} が消えた（掛け手が倒れた）`)
+		return
+	end
 	if dekigoto == "Kakatta" then
 		-- 味方の軍がこの罠を覚える（#289。次からは、道筋がこの地域に入る部隊が先に置物を壊しに行く）
 		shitteru[id] = true
 		nokosu("KakattaDare", `{id}:{table.concat(haitta or {}, ",")}`)
 		local center = okimono.chiiki.cframe.Position
-		-- 地域を渡すので、どの秘計も地域の形で効く（予兆は地域の枠の点滅。#275）
-		local ok, failure =
-			HikeiService.useAt(`Wana:{id}`, okimono.teigi.name, TEKI, okimono.teigi.hikei, center, okimono.chiiki.id)
-		if not ok then
-			nokosu("HatsudoShippai", `{id}:{tostring(failure)}`)
+		local hikeiId, noroi = okimono.teigi.hikei, okimono.teigi.noroi
+		if hikeiId then
+			-- 地域を渡すので、どの秘計も地域の形で効く（予兆は地域の枠の点滅。#275）
+			local ok, failure =
+				HikeiService.useAt(`Wana:{id}`, okimono.teigi.name, TEKI, hikeiId, center, okimono.chiiki.id)
+			if not ok then
+				nokosu("HatsudoShippai", `{id}:{tostring(failure)}`)
+			end
+		elseif noroi then
+			-- 呪いの罠（#407）は、秘計の代わりに呪いを掛ける
+			noroiHatsudo(okimono, noroi)
 		end
 		local mae, ato =
 			ShikiService.sageru(MIKATA, Config.Wana.ShikiKakaru, "WanaKakatta", { x = center.X, z = center.Z })
@@ -279,8 +446,8 @@ local function susumeru(dt: number)
 	if #machi > 0 then
 		okiNaosu()
 	end
-	local ikiteru = kaketeIkiteru()
 	local now = os.clock()
+	noroiSusumeru(now)
 	local players: { { id: string, position: Vector3 } } = {}
 	for _, player in StageService.getMembers() do
 		local character = player.Character
@@ -325,8 +492,9 @@ local function susumeru(dt: number)
 			heisu = heisu,
 			ninzu = ninzu,
 			naka = naka,
-			kaketeIkiteru = ikiteru,
+			kaketeIkiteru = kaketeIkiteru(okimono.kakete),
 			hatsudo = okimono.hatsudo,
+			kaketeKieru = okimono.teigi.kaketeKieru,
 		})
 		if dekigoto then
 			okosu(okimono, dekigoto, haitta)
@@ -366,7 +534,8 @@ local function registerDebugCommands()
 		"DumpWana",
 		"",
 		"出撃したステージの敵の罠（#270）: 罠ごとの掛かっているか kakatte・耐久 taikyu・戻るまでの秒 modoru・地域 chiiki・置物の位置・"
-			.. "発動の条件がそろったか hatsudo（条件のある罠だけ。#407）、"
+			.. "発動の条件がそろったか hatsudo（条件のある罠だけ。#407）・罠の掛け手 kakete と生きているか kaketeIkiteru・"
+			.. "掛け手が倒れて消えたか kieta、掛かっている呪い noroi（呪いの名前 → 者 → 残りの秒）、"
 			.. "まだ出ていない罠 mada（出る段 dan の前。#278）と今の段 ima、"
 			.. "掛け手 kakete と生きているか ikiteru、記録 kiroku（Kakatta・Hazureta・Modotta・士気）を JSON で返す",
 		function()
@@ -384,6 +553,9 @@ local function registerDebugCommands()
 					x = math.round(okimono.ichi.X),
 					z = math.round(okimono.ichi.Z),
 					hatsudo = okimono.hatsudo,
+					kakete = okimono.kakete,
+					kaketeIkiteru = kaketeIkiteru(okimono.kakete),
+					kieta = okimono.jotai.kieta,
 				})
 			end
 			-- まだ出ていない罠（出る段の前。#278）
@@ -397,7 +569,17 @@ local function registerDebugCommands()
 				table.insert(shitteruList, wanaId)
 			end
 			table.sort(shitteruList)
+			-- 掛かっている呪い（#407。呪いの名前 → 者 → 残りの秒）
+			local noroi = {}
+			for name, kakari in noroiKakari do
+				local nokori = {}
+				for id, made in kakari do
+					nokori[id] = math.round((made - now) * 10) / 10
+				end
+				noroi[name] = nokori
+			end
 			return HttpService:JSONEncode({
+				noroi = noroi,
 				kakete = kakete,
 				ikiteru = kaketeIkiteru(),
 				shitteru = shitteruList,
@@ -425,7 +607,7 @@ local function registerDebugCommands()
 				heisu = 0,
 				ninzu = 1,
 				naka = okimono.jotai.naka,
-				kaketeIkiteru = kaketeIkiteru(),
+				kaketeIkiteru = kaketeIkiteru(okimono.kakete),
 			})
 			if dekigoto then
 				okosu(okimono, dekigoto)
@@ -457,7 +639,7 @@ local function registerDebugCommands()
 				heisu = 0,
 				ninzu = 0,
 				naka = naka,
-				kaketeIkiteru = kaketeIkiteru(),
+				kaketeIkiteru = kaketeIkiteru(okimono.kakete),
 			})
 			if dekigoto then
 				okosu(okimono, dekigoto)
@@ -509,6 +691,7 @@ function WanaService.start()
 	registerDebugCommands()
 	HoshinService.setWanaProvider(WanaService.kowasuIchiOf)
 	KyotenService.addTaikyuListener(onTaikyuChanging)
+	PlayerService.addModifierProvider(noroiModifiersOf)
 	StageService.started:Connect(onStarted)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then

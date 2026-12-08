@@ -2359,6 +2359,17 @@ export type WanaSection = {
 	IshiPower: number,
 	IshiHeisuRate: number,
 	IshiKazu: number,
+	-- 呪いの行（#407。罠の行の欄 noroi が名前で引く。値の説明は下の Wana 節）
+	Noroi: { [string]: WanaNoroi }?,
+}
+
+-- 罠の呪い 1 つ（#407）。Byo は掛かっている秒、Hosei は能力値ごとの倍率（体力の最大は書かない）、Serifu は発動した時に掛け手が
+-- 言う台詞の ID（Serifu.luau。省くと言わない）、Iro は掛かった体と地域に出す光の色（RGB）
+export type WanaNoroi = {
+	Byo: number,
+	Hosei: { [string]: number },
+	Serifu: string?,
+	Iro: { number },
 }
 
 -- 窮地（#339）の伏兵の強さの組 1 つ。TaoreruByo は、囲まれた時の体力が、伏兵が 1 人も減らないまま尽きるまでの秒。
@@ -11899,6 +11910,11 @@ local Config: Config = {
 		IshiPower = 40, -- 落石の罠（道を塞がない落石。#275）の石が地域の中の相手に与える威力
 		IshiHeisuRate = 0.1, -- 落石の罠の石が、地域の中の相手の部隊の兵数（個体で出ていない分）を減らす割合
 		IshiKazu = 8, -- 落石の罠で地域へ落とす石の数（見た目）
+		-- 呪い（#407。罠の行の欄 noroi。秘計の代わりに、予兆の後で地域の中の味方の操作キャラと将に掛ける）。仮の値で、遊んで決める
+		Noroi = {
+			-- 呪いの釘（伊賀4 の瀬織の罠）: 12 秒、足が半分の速さになる（歩く速さだけ。攻撃・防御は変えない）
+			Kugi = { Byo = 12, Hosei = { WalkSpeed = 0.5 }, Serifu = "Iga4NoroiKugi", Iro = { 150, 90, 210 } },
+		},
 	},
 
 	-- 援軍の門（#247 の PM判断 2026-12-03 20:15。伊賀3 の二の丸西・二の丸東。どの拠点が門かは Haichi.luau の拠点の欄 engunMon、

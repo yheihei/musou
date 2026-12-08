@@ -25,16 +25,28 @@
 --   拠点 kyoten の耐久が上限の wariai を上から下へ越えた時（その拠点が敵軍のものの間。爆破罠の秘計と同じ見方。hatsudoKoeta）に
 --   発動する。置物が立っている間だけで、先に置物を壊せば発動しない。発動から先（予兆・知らせ・士気・掛け直し）は同じ。
 --   欄の無い罠は今までどおり、外から地域へ入った時
+-- - 呪い（行の欄 noroi。#407。伊賀4 の呪いの釘「踏むと足が鈍る」）: 秘計の代わりに、発動の予兆（地域の枠の点滅。秘計と同じ
+--   YochoByo 秒）の後、その時に地域の中にいる味方の操作キャラと将の能力値へ、呪いの行（Config.luau の Wana 節の Noroi）の
+--   倍率を Byo 秒だけ掛ける（かかり直すと秒を延ばす。重ねない）。行には秘計 hikei か呪い noroi のどちらか 1 つを書く
+-- - 行ごとの掛け手（行の欄 kakete。#407）: 書いた罠は、ステージの掛け手の代わりにその将が掛け直す（その将が生きている間だけ
+--   戻る）。省いた罠はステージの掛け手（今までどおり）
+-- - 掛け手が倒れたら消える（行の欄 kaketeKieru。#407「瀬織を倒すと消える」）: 書いた罠は、掛け手が倒れた見回りで、立っている
+--   置物ごと消える（出来事 Kieta。外したのとは違い士気は動かない。地域の枠も隠し、その後は何も起きない）。省くと今までどおり
+--   （立っている置物は残り、掛け直しだけ止まる）
 -- - 罠ごとの専用の処理は書かない。足すときはこの表の行だけ
 
 local Config = require("./Config")
+local Stats = require("./Stats")
 
 export type Teigi = {
 	id: string,
 	-- 画面の名前（置物の札・知らせ）
 	name: string,
-	-- 発動する秘計の ID（Daikakei・Rakuseki・Bakuhawana。地域の形で効く。#275）
-	hikei: string,
+	-- 発動する秘計の ID（Daikakei・Rakuseki・Bakuhawana。地域の形で効く。#275）。呪い noroi を書く罠は書かない
+	hikei: string?,
+	-- 発動する呪い（#407。Config.luau の Wana 節の Noroi の行の名前）。書くと、秘計の代わりに、予兆の後で地域の中の味方の
+	-- 操作キャラと将の能力値へ、行の倍率を行の秒だけ掛ける。hikei とどちらか 1 つ
+	noroi: string?,
 	-- 地域（配置の大火計地域の id）
 	chiiki: string,
 	-- 置物の場所。地域の中心からのずれ（スタッド。x は東、z は南が +）
@@ -46,6 +58,11 @@ export type Teigi = {
 	-- 発動の条件（#407）。書くと、地域へ入った時でなく、拠点 kyoten（配置の拠点 ID）の耐久が、上限の wariai（0 より大きく
 	-- 1 より小さい）を上から下へ越えた時に発動する（その拠点が敵軍のものの間）。省くと今までどおり、外から地域へ入った時
 	hatsudo: { kyoten: string, wariai: number }?,
+	-- この罠を掛け直す将のキャラクター ID（配置の部隊の上忍。#407）。省くとステージの掛け手（StageTeigi の kakete）
+	kakete: string?,
+	-- true なら、掛け手が倒れた時に、立っている置物ごと消える（#407）。掛け手（行かステージ）のある罠にだけ書ける。
+	-- 省くと今までどおり（掛け直しだけ止まる）
+	kaketeKieru: boolean?,
 }
 
 export type StageTeigi = {
@@ -62,9 +79,11 @@ export type Jotai = {
 	modoruAt: number?,
 	-- 前の見回りで地域の中にいた者（部隊 ID・操作キャラの ID。#275。外から入った時だけかける）
 	naka: { [string]: boolean },
+	-- 掛け手が倒れて消えたか（行の欄 kaketeKieru。#407。消えた罠は、その後は何も起きない）
+	kieta: boolean?,
 }
 
-export type Dekigoto = "Hazureta" | "Kakatta" | "Modotta"
+export type Dekigoto = "Hazureta" | "Kakatta" | "Modotta" | "Kieta"
 
 export type Nyuryoku = {
 	now: number,
@@ -79,6 +98,8 @@ export type Nyuryoku = {
 	-- 発動の条件（行の欄 hatsudo。#407）のある罠の、条件がこの見回りまでにそろったか。条件の無い罠は nil（地域へ入った時に
 	-- かかる）。false の間は、地域へ入ってもかからない
 	hatsudo: boolean?,
+	-- 掛け手が倒れたら消える罠（行の欄 kaketeKieru。#407）か。省くと消えない
+	kaketeKieru: boolean?,
 }
 
 local Wana = {}
@@ -110,6 +131,21 @@ local definitions: { [string]: StageTeigi } = {
 				dan = "Kayaku",
 				mitame = "KayakuTaru",
 				hatsudo = { kyoten = "KuraHigashi", wariai = 0.4 },
+			},
+			-- 呪いの釘（4 段。瀬織が西の火薬蔵の周りに打つ）。蔵の中心の 50 × 50 へ外から入ると、2 秒の予兆（地域の枠の点滅）の
+			-- 後、その時に中にいる味方の操作キャラと将の足が鈍る（呪いの行 Kugi）。掛け手は瀬織で、生きている間は打ち直し
+			-- （ModoruByo 秒）、倒すと消える。置物は藁人形を打ち付けた杭で、蔵の南（攻める側の尾根の鉄砲陣から来る道の西の脇。
+			-- 地域の外）。先に壊せば、打ち直すまでかからない
+			{
+				id = "NoroiKugi",
+				name = "呪いの釘",
+				noroi = "Kugi",
+				chiiki = "KugiNishi",
+				okimono = { x = -16, z = 33 },
+				dan = "Kayaku",
+				mitame = "NoroiKugi",
+				kakete = "KariSeori",
+				kaketeKieru = true,
 			},
 		},
 	},
@@ -157,6 +193,18 @@ end
 -- 2 つ目の値は、かかった（Kakatta）時の、外から地域に入った者の ID の並び（#289。かかった部隊が置物を壊しに行く）。ほかは nil
 function Wana.susumeru(jotai: Jotai, nyuryoku: Nyuryoku, params: Config.WanaSection?): (Dekigoto?, { string }?)
 	local p = params or Config.Wana
+	-- 掛け手が倒れたら消える罠（#407）: 倒れた見回りで 1 回だけ Kieta を返し、その後は何も起きない
+	if jotai.kieta then
+		return nil
+	end
+	if nyuryoku.kaketeKieru and not nyuryoku.kaketeIkiteru then
+		jotai.kieta = true
+		jotai.kakatte = false
+		jotai.taikyu = 0
+		jotai.modoruAt = nil
+		jotai.naka = table.clone(nyuryoku.naka)
+		return "Kieta"
+	end
 	-- 外から地域に入った者がいるか（前の見回りで中にいなかった者が今は中にいる）。置物が戻った時に中にいた者は数えない
 	local mae = jotai.naka
 	jotai.naka = table.clone(nyuryoku.naka)
@@ -288,8 +336,65 @@ function Wana.hatsudoKoeta(
 	return before >= shikii and after < shikii
 end
 
--- ステージの罠の表 teigi の行の検査（#407 で足した欄）。問題の文の並びを返す（無ければ空）。kyotenOf は配置の拠点か
-function Wana.kensa(teigi: StageTeigi, kyotenOf: (id: string) -> boolean): { string }
+-- 罠 wana を掛け直す将（行の欄 kakete。無ければステージの掛け手。どちらも無ければ nil = 掛け直さない。#407）
+function Wana.kaketeOf(teigi: StageTeigi, wana: Teigi): string?
+	return wana.kakete or teigi.kakete
+end
+
+-- 呪いの行（Config の Wana 節の Noroi。#407）。無ければ nil
+function Wana.noroiOf(name: string?, params: Config.WanaSection?): Config.WanaNoroi?
+	local hyo = (params or Config.Wana).Noroi
+	return if name and hyo then hyo[name] else nil
+end
+
+-- 呪い name の、能力値の補正のキー（将のキー付きの補正 Jonin.setHosei。秘計 ID・弱体のキーと重ならない）
+function Wana.noroiKeyOf(name: string): string
+	return `WanaNoroi:{name}`
+end
+
+-- 呪いの行の補正（能力値の名前の順。体力の最大は変えない = 行に書かない。Wana.kensa）
+function Wana.noroiHoseiOf(noroi: Config.WanaNoroi): { Stats.Modifier }
+	local list: { Stats.Modifier } = {}
+	for _, stat in Stats.names do
+		local bai = noroi.Hosei[stat]
+		if bai ~= nil then
+			table.insert(list, { stat = stat, multiply = bai })
+		end
+	end
+	return list
+end
+
+-- 呪いが掛かっている者（操作キャラ・将の ID → 解ける時刻）へ、id を now から byo 秒掛ける。もう掛かっていれば、遅いほうの
+-- 時刻まで延ばす（重ねない）。新しく掛かったら true
+function Wana.noroiKakeru(kakari: { [string]: number }, id: string, now: number, byo: number): boolean
+	local mae = kakari[id]
+	kakari[id] = math.max(mae or 0, now + byo)
+	return mae == nil
+end
+
+-- 解ける時刻を過ぎた者を外して、その ID を返す（ID の順）
+function Wana.noroiTokeru(kakari: { [string]: number }, now: number): { string }
+	local toketa: { string } = {}
+	for id, made in kakari do
+		if now >= made then
+			table.insert(toketa, id)
+		end
+	end
+	table.sort(toketa)
+	for _, id in toketa do
+		kakari[id] = nil
+	end
+	return toketa
+end
+
+-- ステージの罠の表 teigi の行の検査（#407 で足した欄）。問題の文の並びを返す（無ければ空）。kyotenOf は配置の拠点か、
+-- shoOf は配置の部隊の将か
+function Wana.kensa(
+	teigi: StageTeigi,
+	kyotenOf: (id: string) -> boolean,
+	shoOf: (id: string) -> boolean,
+	params: Config.WanaSection?
+): { string }
 	local mondai: { string } = {}
 	local ids: { [string]: boolean } = {}
 	for _, wana in teigi.list do
@@ -297,6 +402,25 @@ function Wana.kensa(teigi: StageTeigi, kyotenOf: (id: string) -> boolean): { str
 			table.insert(mondai, `罠 {wana.id} が重なっている`)
 		end
 		ids[wana.id] = true
+		-- 効果は、秘計か呪いのどちらか 1 つ
+		if (wana.hikei == nil) == (wana.noroi == nil) then
+			table.insert(mondai, `罠 {wana.id} は hikei か noroi のどちらか 1 つを書く`)
+		end
+		local noroi = wana.noroi
+		if noroi ~= nil then
+			local row = Wana.noroiOf(noroi, params)
+			if not row then
+				table.insert(mondai, `罠 {wana.id} の呪い {noroi} は Wana 節の Noroi に無い`)
+			elseif row.Hosei.MaxHealth ~= nil then
+				table.insert(mondai, `罠 {wana.id} の呪い {noroi} は体力の最大を変えない`)
+			end
+		end
+		if wana.kakete ~= nil and not shoOf(wana.kakete) then
+			table.insert(mondai, `罠 {wana.id} の掛け手 {wana.kakete} が配置の部隊の将に無い`)
+		end
+		if wana.kaketeKieru and Wana.kaketeOf(teigi, wana) == nil then
+			table.insert(mondai, `罠 {wana.id} の kaketeKieru は、掛け手のある罠にだけ書ける`)
+		end
 		local hatsudo = wana.hatsudo
 		if hatsudo then
 			if not kyotenOf(hatsudo.kyoten) then

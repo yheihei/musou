@@ -940,6 +940,35 @@ local function kayakuTaru(k: Kumi, _sugata: string): { [string]: Fushi }
 	return {}
 end
 
+-- 呪いの釘（#407。伊賀4 の瀬織の罠。罠の地域の見た目替え）。注連縄を巻いた高い杭に、藁人形を五寸釘で打ち付け、杭の頭に
+-- 呪いの札。足もとの地面に、太い釘が輪になって斜めに刺さる。上の端 9.1。動かす節は無い
+local WARA = { 196, 170, 104 }
+local NOROI_FUDA = { 110, 70, 160 }
+local function noroiKugi(k: Kumi, _sugata: string): { [string]: Fushi }
+	maru(k, KARADA, "Kui", 0, 4.5, 0, 9, 1.1, "Y", KI_KOI, "Wood")
+	for _, y in { 2, 7.9 } do
+		maru(k, KARADA, "Shimenawa", 0, y, 0, 0.4, 1.7, "Y", NAWA, "Fabric")
+	end
+	-- 藁人形（胴・頭・両腕・両脚）。杭の前（+z）の面
+	maru(k, KARADA, "WaraDo", 0, 5.1, 0.9, 2.2, 0.85, "Y", WARA, "Fabric")
+	tama(k, KARADA, "WaraAtama", 0, 6.65, 0.9, 0.95, WARA, "Fabric")
+	maru(k, KARADA, "WaraUde", 0, 5.75, 0.9, 2.8, 0.45, "X", WARA, "Fabric")
+	for _, muki in { -1, 1 } do
+		bo(k, KARADA, "WaraAshi", muki * 0.3, 4.1, 0.9, muki * 0.8, 2.8, 0.9, 0.4, WARA, "Fabric")
+	end
+	-- 胸に打った五寸釘（前へ突き出す）と、杭の頭の呪いの札
+	maru(k, KARADA, "Gosunkugi", 0, 5.3, 1.75, 1.3, 0.24, "Z", TETSU, "Metal")
+	hako(k, KARADA, "Fuda", 0, 7.6, 0.62, 1, 1.5, 0.08, NOROI_FUDA, "Fabric")
+	-- 足もとの釘（6 本。頭を外へ倒して刺さる）
+	for i = 0, 5 do
+		local kaku = math.rad(i * 60 + 30)
+		local c, s = math.cos(kaku), math.sin(kaku)
+		bo(k, KARADA, "Kugi", 2.2 * c, 0, 2.2 * s, 2.9 * c, 2.3, 2.9 * s, 0.32, TETSU, "Metal")
+		tama(k, KARADA, "KugiAtama", 2.95 * c, 2.4, 2.95 * s, 0.7, TETSU, "Metal")
+	end
+	return {}
+end
+
 -- 要石（#362。伊賀4 の 3 段。攻城兵器の仕組みの見た目替え）。石の台の上に、注連縄を巻いた 3 段の石を積み、頭の上に封印の
 -- 光の玉（節 Tama。守っている間は上下に揺れ、働いた時に 1 度高く上がる）。働いた後は、玉の下に光の柱が立つ。残骸は石と縄
 -- だけ（光る部品は残らない）。上の端は、頭上の帯（地面から 16）より低い
@@ -1026,6 +1055,7 @@ local KUMU: { [string]: (k: Kumi, sugata: string) -> { [string]: Fushi } } = {
 	AburaTsubo = aburaTsubo,
 	Kagari = kagari,
 	KayakuTaru = kayakuTaru,
+	NoroiKugi = noroiKugi,
 	Kanameishi = kanameishi,
 }
 
@@ -1205,6 +1235,7 @@ local TEIGI: { [string]: Teigi } = {
 	AburaTsubo = { shurui = "AburaTsubo", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
 	Kagari = { shurui = "Kagari", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
 	KayakuTaru = { shurui = "KayakuTaru", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
+	NoroiKugi = { shurui = "NoroiKugi", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
 	-- 要石（#362）: 狙う先・飛ぶ物・進む動きは無い。働いた変わり目に、玉が上がって足もとに土煙
 	Kanameishi = {
 		shurui = "Kanameishi",
