@@ -281,14 +281,14 @@ test(
 		expect(newly).toEqual({})
 		expect(Progress.isCleared(ato, STAGE_ID)).toBe(false)
 		expect(ato.unlocked).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
-		-- 伊賀4 だけの UI・カメラ・景色・炎上の行は無い（行が無ければ既定に落ちる）
+		-- 伊賀4 だけの UI・カメラ・炎上の行は無い（行が無ければ既定に落ちる）。景色の行は #401 で足した（検査は Keshiki.spec.luau）
 		expect(stage.eyecatch).toBe(nil)
 		expect(stage.eventScenes).toEqual({})
 		expect(stage.shiro).toBe(nil)
 		expect(stage.michiShoheki).toBe(nil)
 		expect(stage.kataYami).toBe(nil)
 		expect(stage.gundan).toBe(true)
-		expect(Keshiki.of(STAGE_ID)).toBe(nil)
+		expect(Keshiki.of(stage.kukaku)).toBe(Config.Keshiki.Iga4)
 		expect(ShiroEnjo.of(STAGE_ID)).toBe(nil)
 	end
 )

@@ -20,7 +20,9 @@
 -- - 画面が描かれていない間も値が進むよう Heartbeat で動かす。確かめるときは Lighting.Keshiki の Enabled と Attribute の
 --   KeshikiKukaku（当てている行の名前）・KeshikiOmomi（入れ替えの重み）・KeshikiSusumi（進み）を読む
 -- - 見た目の値を Studio で試すときは、Lighting の Attribute の KeshikiTomeru を true にすると、ここは書くのを止める
---   （その間に Lighting の値を手で変えて見比べ、決めた値を Config.luau の Keshiki 節へ写す）
+--   （その間に Lighting の値を手で変えて見比べ、決めた値を Config.luau の Keshiki 節へ写す）。行の途中の姿・勝った後の姿を
+--   戦いを進めずに出すときは、Lighting の Attribute の KeshikiSusumiKotei（Keshiki.SUSUMI_KOTEI_ATTRIBUTE）に進み（0〜1）を
+--   書く（#401。その進みの姿を出し続ける。天気は今の状態のまま掛かる。消すと今の進みへ戻る）
 -- - 天気（#404。workspace の Attribute の Tenki.ATTRIBUTE。曇り・雨）は、出撃した区画の範囲の中にいる間だけ、行の姿に
 --   変え方を掛けて当てる（Keshiki.tenkiSugataOf。前の天気の姿から今の天気の姿へ、切り替わった時刻からの経過で寄せるので、
 --   全員の画面で同じ時に暗くなる）。景色の行の無い区画（試験用ステージ）でも、範囲の中なら元の景色に天気だけを掛け、
@@ -70,6 +72,8 @@ local kara: Sugata? = nil
 -- 行を当て始めた最初の回か（進みを寄せずにそのまま置く）
 local hajimete = false
 local susumi = 0
+-- 画面に出している進み（確認用の決め打ち Keshiki.SUSUMI_KOTEI_ATTRIBUTE が無ければ susumi と同じ）
+local miseru = 0
 local kattaAt: number? = nil
 local deadline: number? = nil
 local nokoriSaigo: number? = nil
@@ -428,6 +432,7 @@ local function step(dt: number)
 		def = Keshiki.of(tsugi)
 		-- 進みの状態を始めに戻す（前の戦闘の時間・段・勝ちの進みを、ロビーと次の出撃へ持ち越さない）
 		susumi = 0
+		miseru = 0
 		kattaAt = nil
 		deadline = nil
 		nokoriSaigo = nil
@@ -488,7 +493,8 @@ local function step(dt: number)
 	susumi = if kattaKara
 		then mokuhyoSusumi
 		else Keshiki.yoseru(susumi, mokuhyoSusumi, dt, Keshiki.susumiByoOf(current))
-	local sugata = Keshiki.mazeru(current.Hajime, current.Owari, susumi)
+	miseru = Keshiki.susumiKoteiOf(Lighting:GetAttribute(Keshiki.SUSUMI_KOTEI_ATTRIBUTE), susumi)
+	local sugata = Keshiki.mazeru(current.Hajime, current.Owari, miseru)
 	-- 天気（#404）は、出撃した区画の行にだけ掛ける（ロビーの行には掛けない）。晴れの間は sugata のまま
 	local tenkiAteru = Keshiki.tenkiAteruKa(ima, naka)
 	if tenkiAteru then
@@ -500,18 +506,18 @@ local function step(dt: number)
 	kakuTenki(tenkiAteru and Keshiki.tenkiKikuKa(current, tenki.mae, tenki.tenki, tenkiSora))
 	for _, item in current.Tadayoi do
 		local entry = tadayoiOf(item)
-		entry.emitter.Rate = Keshiki.tadayoiRateOf(item, susumi) * omomi
+		entry.emitter.Rate = Keshiki.tadayoiRateOf(item, miseru) * omomi
 	end
 	yoseruTadayoi()
 	Lighting:SetAttribute("KeshikiKukaku", ima)
 	Lighting:SetAttribute("KeshikiOmomi", math.round(omomi * 1000) / 1000)
-	Lighting:SetAttribute("KeshikiSusumi", math.round(susumi * 1000) / 1000)
+	Lighting:SetAttribute("KeshikiSusumi", math.round(miseru * 1000) / 1000)
 end
 
 -- 今当てている景色の行の定義（無ければ nil）と、その進み・入れ替えの重み（行の欄で足元の予兆を太く明るくする
 -- YochoMitameController が読む。#318）
 function KeshikiController.jotai(): (Keshiki.Def?, number, number)
-	return def, susumi, omomi
+	return def, miseru, omomi
 end
 
 -- 体が出撃した区画の範囲の中か（#404。天気は範囲の中だけ。雨の粒と音を出す TenkiController が読む）

@@ -92,6 +92,19 @@ function Keshiki.susumiMotoOf(def: Def, m: Moto): number
 	return Keshiki.susumiOf(def, m.nokori, m.zentai, m.kattaKara)
 end
 
+-- 画面に出す進みを決め打ちする、Lighting の Attribute（#401。見た目の値を合わせる時の確認用。クライアントの画面で書く）。
+-- 数を書くと、当てている行の姿をその進み（0〜1）で出し続ける（段・時間・勝ちを読まない。天気は今の状態のまま掛かる）。
+-- 消すと今の進みへ戻る
+Keshiki.SUSUMI_KOTEI_ATTRIBUTE = "KeshikiSusumiKotei"
+
+-- 画面に出す進み。kotei は SUSUMI_KOTEI_ATTRIBUTE の値で、数なら 0〜1 に収めたその値、数でなければ今の進み susumi のまま
+function Keshiki.susumiKoteiOf(kotei: unknown, susumi: number): number
+	if type(kotei) == "number" and kotei == kotei then
+		return math.clamp(kotei, 0, 1)
+	end
+	return susumi
+end
+
 -- 今の進みを目標へ寄せる速さ（0 から 1 まで動くのに掛かる秒）。行に無ければ 3
 function Keshiki.susumiByoOf(def: Def): number
 	return def.SusumiByo or 3

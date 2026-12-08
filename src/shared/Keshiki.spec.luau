@@ -100,7 +100,8 @@ test(
 		table.sort(kukaku)
 		-- 伊賀3 の行は #341 で足した（下の検査）
 		-- ロビーの行は #338 で足した（下の検査）
-		expect(kukaku).toEqual({ "Iga1", "Iga2Shin", "Iga3", "Lobby" })
+		-- 伊賀4 の行は #401 で足した（末尾の検査）
+		expect(kukaku).toEqual({ "Iga1", "Iga2Shin", "Iga3", "Iga4", "Lobby" })
 		-- 夜（日の出の前）で、時間では進まない
 		expect(def.Hajime.ClockTime < 4 or def.Hajime.ClockTime > 20).toBe(true)
 		expect(def.JikanSusumi).toBe(0)
@@ -653,3 +654,236 @@ test("共通の変え方の値は、色が RGB、寄せる割合が 0〜1、倍�
 		expect(kae.Saido <= 0).toBe(true)
 	end
 end)
+
+----------------------------------------------------------------------------------------------------------------------
+-- 伊賀4「雑賀の山の決戦」の行（#401）。画面で合わせる値そのものは照らさず、行が守る決まりだけを照らす
+
+local IGA4 = Config.Keshiki.Iga4
+
+-- 霞み方が「濃さ × 距離」で決まると見た時の、濃さの上限。プレースの元の霧（濃さ 0.3）で 500 先は青くかすんで見え、
+-- 730〜1000 先は空に溶けた（#400 の 2026-12-08 の画）。kyori 先が「0.3 の 500 先」より霞まない濃さ
+local function kiriJogen(kyori: number): number
+	return 0.3 * 500 / kyori
+end
+
+local function wa(rgb: { number }): number
+	return rgb[1] + rgb[2] + rgb[3]
+end
+
+-- 伊賀4 の行に、天気 tenki を掛けきった姿（進み susumi）
+local function iga4Sugata(susumi: number, tenki: string?): Keshiki.Sugata
+	local s = Keshiki.mazeru(IGA4.Hajime, IGA4.Owari, susumi)
+	return if tenki then Keshiki.tenkiSugataOf(s, IGA4, "Hare", tenki, 1) else s
+end
+
+test(
+	"伊賀4 は段で進む。表の ID は今の段にあり、段の順に減らず、戦いの間は半分までで、勝つと終わりの姿まで進む（#401）",
+	function()
+		local stage = Stages.get("Iga4")
+		local teigi = Dankai.get("Iga4")
+		assert(stage and teigi, "伊賀4 のステージと段の表が無い")
+		expect(Keshiki.of(stage.kukaku)).toBe(IGA4)
+		expect(Keshiki.danDeSusumu(IGA4)).toBe(true)
+		expect(IGA4.JikanSusumi).toBe(0)
+		local hyo = IGA4.DanSusumi
+		assert(hyo, "伊賀4 の景色に段ごとの進みが無い")
+		-- 表の ID はどれも今の段。段が後から増えても落ちないよう、全部の段に行があることは求めない（表に無い段は前の段の
+		-- 値のまま。Keshiki.danSusumiOf）
+		local ids: { [string]: boolean } = {}
+		for _, dan in teigi.dan do
+			ids[dan.id] = true
+		end
+		for id in hyo do
+			expect(ids[id]).toBe(true)
+		end
+		expect(hyo[teigi.dan[1].id]).toBe(0)
+		local mae = 0
+		for _, dan in teigi.dan do
+			local ima = Keshiki.danSusumiOf(IGA4, dan.id, mae)
+			expect(ima >= mae).toBe(true)
+			-- 戦いの間は曇りを保つ（勝った時に雲が大きく切れるぶんを残す）
+			expect(ima <= 0.5).toBe(true)
+			mae = ima
+		end
+		-- 段の進みがそのまま景色の進みで、時間では進まない。勝つと KattaByo 秒で終わりの姿へ
+		local zentai = Config.Stage.TimeLimit
+		expect(Keshiki.susumiMotoOf(IGA4, { nokori = 0, zentai = zentai, dan = mae })).toBe(mae)
+		expect(Keshiki.susumiMotoOf(IGA4, { dan = mae, kattaKara = IGA4.KattaByo })).toBeNear(1, 1e-9)
+		expect(Keshiki.susumiByoOf(IGA4) >= 10).toBe(true)
+	end
+)
+
+test(
+	"伊賀4 の霧は、本陣から 1000 先の本山が空に溶けない濃さ。雨と曇りを掛けても 730 先の肩が残る（#401。#400 の画が基準）",
+	function()
+		for _, susumi in { 0, 0.2, 0.5, 1 } do
+			local hare = iga4Sugata(susumi)
+			expect(hare.Kiri.Density <= kiriJogen(1000) + 1e-9).toBe(true)
+			-- 伊賀3 の昼より薄い（伊賀3 は 800 × 1000、伊賀4 は 1000 × 1200 で、見上げる山が遠い）
+			expect(hare.Kiri.Density < Config.Keshiki.Iga3.Hajime.Kiri.Density).toBe(true)
+			expect(hare.Kiri.Haze > 0).toBe(true)
+			for _, tenki in { "Ame", "Kumori" } do
+				local s = iga4Sugata(susumi, tenki)
+				expect(s.Kiri.Density >= hare.Kiri.Density).toBe(true)
+				expect(s.Kiri.Density <= kiriJogen(730) + 1e-9).toBe(true)
+			end
+		end
+		-- 共通の変え方（行に欄が無い時の値）をそのまま掛けると、この上限を越える（だから行に書く）
+		local kyotsu = Keshiki.tenkiKakeru(IGA4.Hajime, Config.Tenki.Kae.Ame)
+		expect(kyotsu.Kiri.Density > kiriJogen(730)).toBe(true)
+		-- 遠くの山を空の前に輪郭で残す向きに、Offset は伊賀3 より下げない
+		expect(IGA4.Hajime.Kiri.Offset >= Config.Keshiki.Iga3.Hajime.Kiri.Offset).toBe(true)
+		expect(IGA4.Hajime.Kiri.Offset).toBe(IGA4.Owari.Kiri.Offset)
+	end
+)
+
+test(
+	"伊賀4 は朝の重い曇りに始まり、勝つと雲が切れて午後の日が差す。日の向きの決まりは伊賀3 と同じ（#401）",
+	function()
+		local hajime, owari = IGA4.Hajime, IGA4.Owari
+		-- 朝（日は東の低い所）から、夕焼けの前の午後（空が橙に変わる 17.6 時より前。伊賀3 の終わりの橙にしない）
+		expect(hajime.ClockTime >= 7 and hajime.ClockTime <= 11).toBe(true)
+		expect(owari.ClockTime >= 13 and owari.ClockTime <= 17).toBe(true)
+		-- 緯度は途中で変えず、伊賀3 と同じ（北半球の高め。日は南の本陣の側を低く回る。Studio で向きを確かめた値）
+		expect(hajime.GeographicLatitude).toBe(owari.GeographicLatitude)
+		expect(hajime.GeographicLatitude).toBe(Config.Keshiki.Iga3.Hajime.GeographicLatitude)
+		-- 始めは厚い雲と弱い日（伊賀3 の昼より暗い）、光の筋は無い。終わりは雲が切れて明るく、光の筋が出る
+		expect(hajime.Kumo.Cover >= 0.8).toBe(true)
+		expect(hajime.Brightness < Config.Keshiki.Iga3.Hajime.Brightness).toBe(true)
+		expect(hajime.SunRays.Intensity).toBe(0)
+		expect(owari.Kumo.Cover <= hajime.Kumo.Cover - 0.2).toBe(true)
+		expect(owari.Brightness > hajime.Brightness).toBe(true)
+		expect(owari.SunRays.Intensity > 0).toBe(true)
+		expect(owari.Kiri.Glare > hajime.Kiri.Glare).toBe(true)
+		-- 色調は伊賀3 と変える: 始めは彩度を落とした冷たい色（赤 < 青）、伊賀3 は暖かい色（赤 > 青）
+		expect(hajime.Iro.Saturation < 0).toBe(true)
+		expect(hajime.Iro.TintColor[1] < hajime.Iro.TintColor[3]).toBe(true)
+		local iga3 = Config.Keshiki.Iga3.Hajime.Iro
+		expect(iga3.Saturation > 0 and iga3.TintColor[1] > iga3.TintColor[3]).toBe(true)
+		for _, sugata in { hajime, owari } do
+			for _, rgb in
+				{
+					sugata.Ambient,
+					sugata.OutdoorAmbient,
+					sugata.Kiri.Color,
+					sugata.Kiri.Decay,
+					sugata.Iro.TintColor,
+					sugata.Kumo.Color,
+				}
+			do
+				expect(#rgb).toBe(3)
+				for _, value in rgb do
+					expect(value >= 0 and value <= 255).toBe(true)
+				end
+			end
+			expect(sugata.Kumo.Cover >= 0 and sugata.Kumo.Cover <= 1).toBe(true)
+			expect(sugata.Kumo.Density >= 0 and sugata.Kumo.Density <= 1).toBe(true)
+		end
+	end
+)
+
+test(
+	"伊賀4 の天気の欄は雨と曇り。雨は暗く・霧は青く濃く、曇りは雨ほど暗くしない。どの姿でも外の環境光は夜の伊賀2 より落とさない（#401）",
+	function()
+		local ran = IGA4.Tenki
+		assert(ran, "伊賀4 の景色に天気の欄が無い")
+		expect(Keshiki.tenkiKaeOf(IGA4, "Ame")).toBe(ran.Ame)
+		expect(Keshiki.tenkiKaeOf(IGA4, "Kumori")).toBe(ran.Kumori)
+		expect(Keshiki.tenkiKaeOf(IGA4, "Hare")).toBe(nil)
+		-- 値の形は共通の変え方と同じ決まり
+		for _, kae in ran do
+			for _, rgb in { kae.KiriIro, kae.Tint, kae.KumoIro } do
+				expect(#rgb).toBe(3)
+				for _, value in rgb do
+					expect(value >= 0 and value <= 255).toBe(true)
+				end
+			end
+			for _, wari in { kae.KiriMaze, kae.TintMaze, kae.KumoMaze, kae.KumoCover, kae.KumoDensity } do
+				expect(wari >= 0 and wari <= 1).toBe(true)
+			end
+			for _, bai in { kae.Akarusa, kae.Ambient, kae.Kankyo, kae.KiriGlare, kae.Bloom, kae.SunRays } do
+				expect(bai >= 0 and bai <= 1).toBe(true)
+			end
+			expect(kae.KiriDensity >= 0).toBe(true)
+			expect(kae.KiriHaze >= 0).toBe(true)
+			expect(kae.Saido <= 0).toBe(true)
+		end
+		local yoru = wa(Config.Keshiki.Iga2Shin.Hajime.OutdoorAmbient)
+		for _, susumi in { 0, 0.2, 0.5, 1 } do
+			local hare = iga4Sugata(susumi)
+			local ame = iga4Sugata(susumi, "Ame")
+			local kumori = iga4Sugata(susumi, "Kumori")
+			-- 日の向きは天気で変わらない
+			expect(ame.ClockTime).toBe(hare.ClockTime)
+			expect(ame.GeographicLatitude).toBe(hare.GeographicLatitude)
+			expect(ame.Brightness < kumori.Brightness and kumori.Brightness < hare.Brightness).toBe(true)
+			-- 雨の霧は青い側へ（青 > 赤）
+			expect(ame.Kiri.Color[3] > ame.Kiri.Color[1]).toBe(true)
+			expect(ame.Iro.Saturation < hare.Iro.Saturation).toBe(true)
+			-- 敵・予兆・名札が読める明るさ
+			for _, s in { hare, ame, kumori } do
+				expect(wa(s.OutdoorAmbient) >= yoru).toBe(true)
+				expect(s.Brightness >= 1).toBe(true)
+			end
+		end
+	end
+)
+
+test(
+	"伊賀4 は、雨のまま勝っても雲が切れて見える（天気の雲の下限が始めの雲より低く、終わりの姿に光の筋が残る。#401）",
+	function()
+		for _, tenki in { "Ame", "Kumori" } do
+			local kae = Keshiki.tenkiKaeOf(IGA4, tenki)
+			assert(kae, "伊賀4 の天気の欄が無い")
+			-- 戦いの間（始めの姿）は、行の厚い雲がそのまま残る
+			expect(kae.KumoCover <= IGA4.Hajime.Kumo.Cover).toBe(true)
+			local hajime = iga4Sugata(0, tenki)
+			local owari = iga4Sugata(1, tenki)
+			expect(hajime.Kumo.Cover).toBe(IGA4.Hajime.Kumo.Cover)
+			expect(owari.Kumo.Cover <= hajime.Kumo.Cover - 0.15).toBe(true)
+			expect(owari.Brightness > hajime.Brightness).toBe(true)
+			expect(owari.SunRays.Intensity > 0).toBe(true)
+			expect(wa(owari.Kumo.Color) > wa(hajime.Kumo.Color)).toBe(true)
+		end
+	end
+)
+
+test(
+	"伊賀4 の漂う粒は伊賀3 より少ない（スマホの重さは伊賀3 並み。#401）。炎の基準と予兆の倍率は持たない",
+	function()
+		local function saidai(def: Keshiki.Def): number
+			local goukei = 0
+			for _, item in def.Tadayoi do
+				goukei += math.max(Keshiki.tadayoiRateOf(item, 0), Keshiki.tadayoiRateOf(item, 1))
+			end
+			return goukei
+		end
+		expect(#IGA4.Tadayoi <= #Config.Keshiki.Iga1.Tadayoi).toBe(true)
+		expect(saidai(IGA4) <= saidai(Config.Keshiki.Iga3)).toBe(true)
+		for _, item in IGA4.Tadayoi do
+			expect(item.Jumyo[1] <= item.Jumyo[2]).toBe(true)
+			expect(item.Hayasa[1] <= item.Hayasa[2]).toBe(true)
+			-- 足元と戦いを隠さない薄さ
+			expect(item.Toumei[1] >= 0.9).toBe(true)
+		end
+		expect(IGA4.Honoo).toBe(nil)
+		expect(IGA4.Yocho).toBe(nil)
+		expect(Keshiki.honooOf("Iga4")).toBe(nil)
+	end
+)
+
+test(
+	"確認用の進みの決め打ちは、数なら 0〜1 に収めたその値、数でなければ今の進みのまま（#401）",
+	function()
+		expect(Keshiki.SUSUMI_KOTEI_ATTRIBUTE).toBe("KeshikiSusumiKotei")
+		expect(Keshiki.susumiKoteiOf(nil, 0.3)).toBe(0.3)
+		expect(Keshiki.susumiKoteiOf(false, 0.3)).toBe(0.3)
+		expect(Keshiki.susumiKoteiOf("1", 0.3)).toBe(0.3)
+		expect(Keshiki.susumiKoteiOf(0 / 0, 0.3)).toBe(0.3)
+		expect(Keshiki.susumiKoteiOf(0, 0.3)).toBe(0)
+		expect(Keshiki.susumiKoteiOf(0.5, 0.3)).toBe(0.5)
+		expect(Keshiki.susumiKoteiOf(1, 0.3)).toBe(1)
+		expect(Keshiki.susumiKoteiOf(7, 0.3)).toBe(1)
+		expect(Keshiki.susumiKoteiOf(-2, 0.3)).toBe(0)
+	end
+)

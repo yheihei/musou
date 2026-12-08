@@ -12264,6 +12264,160 @@ local Config: Config = {
 				Terikaeshi = { Color = { 255, 168, 88 }, Range = 16, RangeOkisa = 12, Brightness = 2.6 },
 			},
 		},
+		-- 伊賀4「雑賀の山の決戦」（#401。本人 2026-12-07「マップの品質はこれまでと比べて最高潮に」「ライティングとか、いろんな面で
+		-- こだわって」）。朝の重い曇り空 → 雨乞いが通ると雨と雷 → 勝つと雲が切れて午後の日が差す。進みの元は段（DanSusumi）で、
+		-- 時間では進まない。値は見た目の仮（画面で合わせる前。合わせ方は README の「区画の景色」）
+		-- - 天気の持ち方: 重い曇り空は行の姿（Hajime）そのもので、天気の状態は晴れ（Hare）のまま始める。天気の状態は「雨が
+		--   降っているか」のための状態で、雨（Ame。最後の祈りが済んだ時）は下の Tenki の変え方をこの行の姿に掛ける。雨乞いに
+		--   失敗した回（雨なしの決戦）は天気が変わらないので、曇りの姿のまま段で進み、勝った時に初めて雲が切れる
+		-- - 霧: 本陣から北の本山（両の肩 730〜1000 先、背の峰 1300〜1570 先）が空に溶けない濃さ。プレースの元の霧（濃さ 0.3）で
+		--   「500 先は青くかすんで見え、730〜1000 先は空に溶ける」（#400 の 2026-12-08 の画）ので、霞み方が濃さ × 距離で決まると
+		--   見て、1000 先が「0.3 の 500 先」と同じになる 0.15 を上限にし、その少し下の 0.14 から始める（伊賀3 の昼は 0.2）。
+		--   雨の中でも、730 先の肩が「0.3 の 500 先」より霞まない（0.3 × 500 ÷ 730 = 0.205 まで）。Offset は伊賀3（0.2）より
+		--   上げて、遠くの山を空の前に輪郭で残す（公式の説明の向き。画面では未確認なので 0.2・0.3・0.45 を見比べる）
+		-- - 日の向き: 緯度は伊賀3 と同じ 55（日は南の本陣の側を低く回る。真昼でも高さ 35 度）。朝は東南東の低い日（9.2 時で
+		--   高さ約 25 度）で、南の本陣から北の本山を見上げると、山肌の東と南の面に日が当たり、谷と西の面が影になって山の
+		--   重なりが出る。西の尾根から平野を見下ろすと逆光で、東の山（狐白の陣）が影の塊になる。東の山の影が平野の東へ
+		--   伸びる（高さ 190 の背の山で約 400）。勝った後は西南西の日（15.2 時。夕焼けの前で、伊賀3 の橙にしない）で、
+		--   本山の上から南の平野を振り返ると、切れた雲の間の日と光の筋が正面に来る
+		-- - 色: 伊賀3（暖かい白 → 橙）と変えて、彩度を落とした青緑の鉄の色（濡れた杉と硝煙）から、雨上がりの淡い金へ
+		Iga4 = {
+			-- 朝の重い曇り空。日は雲の向こうで弱く、山は青緑に霞んで重なる
+			Hajime = {
+				ClockTime = 9.2,
+				GeographicLatitude = 55,
+				Brightness = 1.9,
+				ExposureCompensation = 0.15,
+				Ambient = { 86, 94, 100 },
+				OutdoorAmbient = { 142, 152, 160 },
+				EnvironmentDiffuseScale = 0.75,
+				EnvironmentSpecularScale = 0.45,
+				Kiri = {
+					Density = 0.14,
+					Offset = 0.3,
+					Color = { 172, 184, 190 },
+					Decay = { 112, 128, 140 },
+					Glare = 0.15,
+					Haze = 1.5,
+				},
+				Iro = { Brightness = 0, Contrast = 0.14, Saturation = -0.14, TintColor = { 228, 238, 236 } },
+				-- 曇りの下で、銃口の火と祭壇の灯だけがにじむしきい
+				Bloom = { Intensity = 0.55, Size = 24, Threshold = 1.15 },
+				SunRays = { Intensity = 0, Spread = 0.6 },
+				Kumo = { Cover = 0.9, Density = 0.8, Color = { 150, 154, 164 } },
+			},
+			-- 勝った後。雲が切れて、西南西の日が濡れた山と平野に差す。霧は薄く金色に光り、光の筋が出る
+			Owari = {
+				ClockTime = 15.2,
+				GeographicLatitude = 55,
+				Brightness = 3.1,
+				ExposureCompensation = 0.15,
+				Ambient = { 96, 98, 100 },
+				OutdoorAmbient = { 164, 166, 162 },
+				EnvironmentDiffuseScale = 0.9,
+				EnvironmentSpecularScale = 0.7,
+				Kiri = {
+					Density = 0.11,
+					Offset = 0.3,
+					Color = { 214, 216, 206 },
+					Decay = { 168, 160, 136 },
+					Glare = 0.9,
+					Haze = 1.9,
+				},
+				Iro = { Brightness = 0.02, Contrast = 0.12, Saturation = 0.06, TintColor = { 255, 247, 230 } },
+				Bloom = { Intensity = 0.85, Size = 30, Threshold = 1.02 },
+				SunRays = { Intensity = 0.22, Spread = 0.8 },
+				Kumo = { Cover = 0.52, Density = 0.55, Color = { 236, 226, 208 } },
+			},
+			JikanSusumi = 0,
+			KattaByo = 14,
+			Kirikae = 1.2,
+			SusumiMoto = "Dan",
+			-- 段ごとの進み（ClockTime は 9.2 + 6 × 進み。着陣 9.2 → 最後の祈り 10.4）。戦いの間は進みを半分までに抑えて
+			-- 曇りを保ち、勝った時に雲が大きく切れる。表に無い段（6 段から先。#406・#415 が足す）は前の段の値のままなので、
+			-- 足す時にここへ 1 行ずつ書く（見込みは 6 段 0.26・7 段 0.32・8 段 0.38・9 段 0.44・10 段 0.5 = 真昼の 12.2 時）
+			DanSusumi = {
+				Chakujin = 0,
+				Monomi = 0.04,
+				Yodo = 0.08,
+				Kayaku = 0.12,
+				Tomoshibi = 0.16,
+				Inori = 0.2,
+			},
+			-- 段が進んだとき、日と雲がゆっくり動いて見える速さ（段 1 つぶんの 0.04 で約 1 秒）
+			SusumiByo = 30,
+			Tadayoi = {
+				-- 山から平野へ下りる霧。足元を隠さない薄さで、地面の近くを北から南へ流れる。晴れるほど減る（伊賀1 の霧と
+				-- 同じ作り。粒の数は伊賀3 の火の粉より少ない）
+				{
+					Name = "Kiri",
+					Texture = "rbxasset://textures/particles/smoke_main.dds",
+					Rate = 1.6,
+					RateOwari = 0.5,
+					Haba = 150,
+					Takasa = 8,
+					Ue = -5,
+					Iro = { 196, 206, 212 },
+					Okisa = { 28, 44 },
+					Toumei = { 0.93, 1 },
+					Jumyo = { 14, 20 },
+					Hayasa = { 0.5, 1.5 },
+					Kaze = { 0.4, 0, 0.6 },
+					Hikari = 0,
+					Kaiten = 8,
+				},
+			},
+			-- 天気の変え方（#404。この行の姿に掛ける）。共通の変え方（Tenki 節の Kae）は霧を 0.14 濃くするので、ここでは山が
+			-- 消えない足し方にする。雲の下限（KumoCover・KumoDensity）は Hajime の雲より低く置く: 戦いの間は Hajime の厚い雲が
+			-- そのまま残り、雨のまま勝っても Owari で雲が切れて見える（雨を止めるかは段の側が決める）
+			Tenki = {
+				-- 雨（最後の祈りが済んだ後）。空は鉛色に沈み、霧は青く濃くなる。銃口の火が消えるぶん、灯と雷だけが光る
+				Ame = {
+					Akarusa = 0.55,
+					Roshutsu = -0.2,
+					Ambient = 0.9,
+					Kankyo = 0.85,
+					KiriDensity = 0.04,
+					KiriHaze = 0.5,
+					KiriGlare = 0.5,
+					KiriIro = { 120, 134, 148 },
+					KiriMaze = 0.6,
+					Saido = -0.1,
+					Contrast = 0.04,
+					Tint = { 204, 218, 232 },
+					TintMaze = 0.7,
+					Bloom = 0.9,
+					SunRays = 0.5,
+					KumoCover = 0.6,
+					KumoDensity = 0.75,
+					KumoIro = { 84, 90, 102 },
+					KumoMaze = 0.7,
+				},
+				-- 曇り（今の段の表は使わない。窓口の SetTenki kumori と、雨乞いの失敗で天気を曇りへ切り替える場合のための姿）。
+				-- 硝煙が空に溜まったような黄土の濁り。雨ほど暗くしない
+				Kumori = {
+					Akarusa = 0.8,
+					Roshutsu = -0.08,
+					Ambient = 0.95,
+					Kankyo = 0.9,
+					KiriDensity = 0.02,
+					KiriHaze = 0.3,
+					KiriGlare = 0.6,
+					KiriIro = { 150, 142, 124 },
+					KiriMaze = 0.35,
+					Saido = -0.06,
+					Contrast = 0.04,
+					Tint = { 236, 228, 210 },
+					TintMaze = 0.5,
+					Bloom = 1,
+					SunRays = 0.3,
+					KumoCover = 0.7,
+					KumoDensity = 0.8,
+					KumoIro = { 110, 104, 98 },
+					KumoMaze = 0.6,
+				},
+			},
+		},
 	},
 
 	-- 効果音。素材は Sounds.luau の登録表にあり、SoundPlayer.luau が鳴らす
