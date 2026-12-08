@@ -798,7 +798,7 @@ local definitions: { [string]: Teigi } = {
 --   起こす）
 -- - 3 段の「風魔が尾根口を取る」は、今ある制圧の条件（味方軍が尾根口を 1 度落とす。誰が落としてもよい）で持つ。西の筋の
 --   風魔の 3 隊（アトザ・アウン・カルマ）は開始時から連合の本陣の西の持ち場で待ち、2 段が済んだ（か、時間切れで進んだ）
---   時に動き出して尾根口へ向かう。久遠の伏兵が 3 人を囲む罠は、罠の Issue（#407）で窮地の行として足す
+--   時に動き出して尾根口へ向かう。久遠の伏兵が 3 人を囲む罠は、窮地の行（下の kyuchi。#407）
 -- - 鉄砲の倍率（予兆・込め直し）はステージ全体で 1 つ（#402 の PM判断）。尾根の鉄砲隊の「向き」は、陽動の策を落とした時に
 --   だけ、尾根の鉄砲隊の別働を祭壇のそばへ出すことで持つ（尾根の鉄砲陣から祭壇は 660 離れていて、射程では届かない）
 -- - 祭壇の灯（Heiki.luau の Iga4 の 4 行。伊賀3 の攻城兵器の守りと同じ仕組み、見た目は要石）は 5 段の番に出る。灯を壊しに
@@ -807,7 +807,11 @@ local definitions: { [string]: Teigi } = {
 --   もう倒れていても、その時に雨乞い失敗（秒は進まず、狙撃も飛ばない）。孫市の狙撃
 --   （本山から 3 回。射線に割って入って受ける）は、段の表の欄 sogeki（下の MagoichiInori の行）
 -- - 門 7 つは、どの段も開けない（柵は雨の後の 6 段、山の木戸は 7・8 段。1〜5 段の間は全部閉じたまま）
--- - 倒せない強敵・無限の追手・付いてくる人物・窮地はまだ無い
+-- - 罠（#407）のうち窮地の 5 行（下の kyuchi。伊賀3 と同じ仕組み）: 2 段の伏せ鉄砲・西と東（鉄砲隊が、物見へ向かう味方の
+--   将を囲んで撃ち続ける。鉄砲頭を倒すと止まる）、3 段の久遠の伏兵 3 つ（陽動のアトザ・アウン・カルマを 1 人ずつ、3 人同時に
+--   囲む）。山場が飛ばないよう、2 段と 3 段は、条件を満たして済む時にまだ発動していない行をその場で発動させる
+--   （kyuchiOkosu。時間切れで進んだ時は起こさない）。呪いの釘と火薬樽は罠の地域（Wana.luau）
+-- - 倒せない強敵・無限の追手・付いてくる人物はまだ無い
 local IGA4_TOMOSHIBI = { "TomoshibiKita", "TomoshibiHigashi", "TomoshibiMinami", "TomoshibiNishi" }
 definitions.Iga4 = {
 	dan = {
@@ -842,6 +846,8 @@ definitions.Iga4 = {
 			mokuhyo = "DankaiIga4Monomi",
 			joken = { shurui = "Seiatsu", kyotenList = { "MonomiNishi", "NakaHayashi", "HigashiSawa" } },
 			seigenByo = 180,
+			-- この段の番の間、伏せ鉄砲（西・東。下の kyuchi）が物見へ向かう味方の将を囲む（#407）
+			kyuchiOkosu = true,
 			koka = {
 				{ shurui = "Ugokidasu", butai = { "MikataAtoza", "MikataAun", "MikataKarma" } },
 				{
@@ -875,6 +881,8 @@ definitions.Iga4 = {
 			mokuhyo = "DankaiIga4Yodo",
 			joken = { shurui = "Seiatsu", kyotenList = { "OneGuchi" } },
 			seigenByo = 240,
+			-- この段の番の間、久遠の伏兵（下の kyuchi の 3 行）が陽動の 3 人を囲む（#407）
+			kyuchiOkosu = true,
 			koka = {
 				{
 					shurui = "Serifu",
@@ -1004,6 +1012,73 @@ definitions.Iga4 = {
 	-- Ippatsu。孫市の一発必中の型そのものは #409）
 	sogeki = {
 		{ id = "MagoichiInori", dan = "Inori", ite = "KariMagoichi", mato = "KariGanziRen", shurui = "Ippatsu" },
+	},
+	-- 罠（#407）のうち、窮地の仕組みの 5 行（伊賀3 と同じ流れ: 発動 → 予兆の土煙 → 伏兵の頭の部隊が将を囲む → 頭を倒すか
+	-- 囲む兵を倒し切れば救えた / 将が倒されたら救えなかった。伏兵の頭の部隊は Haichi.luau の Iga4 の待つ部隊、兵数は
+	-- Config.luau の Butai 節。台詞は開発の仮の文で、本文は #416）
+	kyuchi = {
+		-- 2 段の伏せ鉄砲・西と東。関の陣から物見（西の物見台・東の沢）へ向かう道の後ろ半分と物見の拠点を覆う地域に、
+		-- 物見へ向かう味方の将（西は餡音、東は咲耶か紫苑の先に入った方）が入ると、草むらから鉄砲隊（囲む部隊の飛び道具の
+		-- 欄 tobidogu。#402）が立って囲み、撃ち続ける（射線の帯 → 斉射。囲まれた将のほか、近くの操作キャラと隊も撃つ）。
+		-- 鉄砲頭（伏兵の頭）を倒すと、残りの兵は敗走して止まる。2 つは重ねない（1 つずつ救える並び。伊賀3 の 2 段と同じ）。
+		-- 地域は関の陣の範囲（x -45〜45）に掛からない。体力の減りは、鉄砲の当たりが足されるので遅い組
+		{
+			id = "FuseTeppoNishi",
+			dan = "Monomi",
+			chiiki = { kyoten = "MonomiNishi", zure = { x = 40, z = 30 }, size = { x = 170, z = 150 } },
+			fukuhei = "TekiFuseNishi",
+			aite = { kimekata = "Saisho", kouho = { "KariAnne" } },
+			tsuyosa = "Osoi",
+			shiki = "Futsu",
+			mitame = "FuseTeppo",
+			kasanenai = true,
+		},
+		{
+			id = "FuseTeppoHigashi",
+			dan = "Monomi",
+			chiiki = { kyoten = "HigashiSawa", zure = { x = -40, z = 30 }, size = { x = 170, z = 150 } },
+			fukuhei = "TekiFuseHigashi",
+			aite = { kimekata = "Saisho", kouho = { "KariSakuyaRen", "KariShion" } },
+			tsuyosa = "Osoi",
+			shiki = "Futsu",
+			mitame = "FuseTeppo",
+			kasanenai = true,
+		},
+		-- 3 段の久遠の伏兵（伊賀3 の奥曲輪の大伏兵と同じく 3 人同時）。陽動の 3 人（アトザ・アウン・カルマ）に 1 行ずつで、
+		-- 重ねない欄は付けない。地域は 3 行とも、尾根口の拠点と、その南の登り道（連合の本陣から西へ出た角 (-400, 480) の
+		-- 手前まで）を覆う帯（区画の中心から x -460〜-340・z 215〜425）。持ち場（本陣の西）と角は地域の外。体力の減りは
+		-- 将ごとにずらす（アトザが速く、カルマが遅い。救う順を選べる）。罠の主（nushi）は書かない: 久遠は尾根の砦の防衛の
+		-- ままで、尾根の門が閉じている間は倒しに行けない（救うのは伏兵の頭 3 人を倒す）
+		{
+			id = "KuonAtoza",
+			dan = "Yodo",
+			chiiki = { kyoten = "OneGuchi", zure = { x = 0, z = 60 }, size = { x = 120, z = 210 } },
+			fukuhei = "TekiKuonFuse1",
+			aite = { kimekata = "Saisho", kouho = { "Atoza" } },
+			tsuyosa = "Hayai",
+			shiki = "Futsu",
+			mitame = "Fukuhei",
+		},
+		{
+			id = "KuonAun",
+			dan = "Yodo",
+			chiiki = { kyoten = "OneGuchi", zure = { x = 0, z = 60 }, size = { x = 120, z = 210 } },
+			fukuhei = "TekiKuonFuse2",
+			aite = { kimekata = "Saisho", kouho = { "Aun" } },
+			tsuyosa = "Naka",
+			shiki = "Futsu",
+			mitame = "Fukuhei",
+		},
+		{
+			id = "KuonKarma",
+			dan = "Yodo",
+			chiiki = { kyoten = "OneGuchi", zure = { x = 0, z = 60 }, size = { x = 120, z = 210 } },
+			fukuhei = "TekiKuonFuse3",
+			aite = { kimekata = "Saisho", kouho = { "Karma" } },
+			tsuyosa = "Osoi",
+			shiki = "Futsu",
+			mitame = "Fukuhei",
+		},
 	},
 }
 

@@ -733,7 +733,7 @@ test("表の誤り（段・拠点・伏兵・相手・組・見た目）を弾�
 end)
 
 test(
-	"値: 予兆は 1 秒、同時は 3 人、何もしなければ 60〜90 秒で倒れる速さ。士気は救えた +8、倒された 味方 −15・敵 +10（将が倒れた時の共通の上下を含む合計）。見た目は伏兵・糸・狐火",
+	"値: 予兆は 1 秒、同時は 3 人、何もしなければ 60〜90 秒で倒れる速さ。士気は救えた +8、倒された 味方 −15・敵 +10（将が倒れた時の共通の上下を含む合計）。見た目は伏兵・糸・狐火と、伊賀4 の伏せ鉄砲（#407）",
 	function()
 		local p = Config.Kyuchi
 		expect(p.YochoByo).toBe(1)
@@ -758,7 +758,9 @@ test(
 			expect(Config.Aura.Araware[row.Araware] ~= nil).toBe(true)
 		end
 		table.sort(mitame)
-		expect(mitame).toEqual({ "Fukuhei", "Ito", "Kitsunebi" })
+		expect(mitame).toEqual({ "Fukuhei", "FuseTeppo", "Ito", "Kitsunebi" })
+		-- 伏せ鉄砲（#407）の演出は伏兵と同じ土煙で、弱体は無い
+		expect(p.Mitame.FuseTeppo).toEqual(p.Mitame.Fukuhei)
 		-- 予兆の点は、下忍の広がりの内（伏兵の兵が出る辺り）
 		expect(p.YochoHankei <= Config.GeninKotai.Spread).toBe(true)
 		-- お礼の台詞は台詞の表にある
@@ -1794,7 +1796,7 @@ local function fukakuTeigiOf(id: string, aite: string, mitame: string, nushi: st
 end
 
 test(
-	"不覚の台詞の表（#365）: fukakuOf は見た目の種類と将で引ける。同じ将でも見た目で違う。表に無い組み合わせは nil。表情と台詞の ID は正しく、文は本文の 9 本",
+	"不覚の台詞の表（#365）: fukakuOf は見た目の種類と将で引ける。同じ将でも見た目で違う。表に無い組み合わせは nil。表情と台詞の ID は正しく、文は本文の 9 本と、伊賀4 の罠（#407）の 6 本",
 	function()
 		expect(Kyuchi.fukakuOf("KariRei", "Fukuhei")).toEqual({ hyojo = "Odoroki", id = "KyuchiFukakuFukuheiRei" })
 		expect(Kyuchi.fukakuOf("KariRei", "Ito")).toEqual({ hyojo = "Kumon", id = "KyuchiFukakuItoRei" })
@@ -1807,7 +1809,14 @@ test(
 		-- 表に無い組み合わせ（その見た目では囲まれない将・無い見た目・無い将）
 		expect(Kyuchi.fukakuOf("KariShion", "Fukuhei")).toBe(nil)
 		expect(Kyuchi.fukakuOf("KariRei", "Kitsunebi")).toBe(nil)
-		expect(Kyuchi.fukakuOf("Karma", "Fukuhei")).toBe(nil)
+		expect(Kyuchi.fukakuOf("KariYui", "Fukuhei")).toBe(nil)
+		-- 伊賀4 の罠（#407）: 久遠の伏兵（見た目は伏兵）の 3 人と、伏せ鉄砲の 3 人
+		expect(Kyuchi.fukakuOf("Karma", "Fukuhei")).toEqual({ hyojo = "Kumon", id = "KyuchiFukakuFukuheiKarma" })
+		expect(Kyuchi.fukakuOf("KariShion", "FuseTeppo")).toEqual({
+			hyojo = "Odoroki",
+			id = "KyuchiFukakuFuseTeppoShion",
+		})
+		expect(Kyuchi.fukakuOf("Karma", "FuseTeppo")).toBe(nil)
 		expect(Kyuchi.fukakuOf("KariRei", "Nai")).toBe(nil)
 		expect(Kyuchi.fukakuOf("Nai", "Ito")).toBe(nil)
 		local kazu = 0
@@ -1827,7 +1836,7 @@ test(
 				expect({ fukaku.id, Serifu.isSakidashi(fukaku.id) } :: { any }).toEqual({ fukaku.id, true } :: { any })
 			end
 		end
-		expect(kazu).toBe(9)
+		expect(kazu).toBe(9 + 6)
 		-- お礼の台詞は「先に出す」台詞ではない（救えた後の一言は順番どおり）
 		for _, orei in Kyuchi.OREI do
 			expect({ orei.id, Serifu.isSakidashi(orei.id) } :: { any }).toEqual({ orei.id, false } :: { any })
@@ -2326,9 +2335,9 @@ test(
 		})
 		-- 相手に将を足すと、その将の台詞が無い（糸の台詞は持っていても、伏兵の台詞は無い）
 		row = table.clone(moto)
-		row.aite = { kimekata = "Saisho", kouho = { "KariRei", "Karma" } }
+		row.aite = { kimekata = "Saisho", kouho = { "KariRei", "KariYui" } }
 		expect(kensa("Iga3", { row })).toEqual({
-			"窮地 OtoFukuhei の相手 Karma の不覚の台詞（見た目 Fukuhei）が無い",
+			"窮地 OtoFukuhei の相手 KariYui の不覚の台詞（見た目 Fukuhei）が無い",
 		})
 		-- 表の台詞の ID が台詞の表に無い
 		local saved = Kyuchi.FUKAKU.Fukuhei.KariRei
@@ -2339,9 +2348,10 @@ test(
 			"窮地 OtoFukuhei の相手 KariRei の不覚の台詞 NaiSerifu が台詞の表に無い",
 		})
 		expect(kensa("Iga3", { moto })).toEqual({})
-		-- 窮地の行を持つ定義（今は伊賀3 だけ）は、kouho × mitame が全部そろい、文もある
+		-- 窮地の行を持つ定義（伊賀3 と、伊賀4 の罠 #407）は、kouho × mitame が全部そろい、文もある
 		local stages: { string } = {}
 		local kumi = 0
+		local kumiOf: { [string]: number } = {}
 		for stageId, teigi in Dankai.definitions do
 			if teigi.kyuchi then
 				table.insert(stages, stageId)
@@ -2349,6 +2359,7 @@ test(
 				for _, wana in teigi.kyuchi do
 					for _, aite in wana.aite.kouho or {} do
 						kumi += 1
+						kumiOf[stageId] = (kumiOf[stageId] or 0) + 1
 						local fukaku = Kyuchi.fukakuOf(aite, wana.mitame)
 						expect({ wana.id, aite, fukaku ~= nil and Serifu.textOf((fukaku :: any).id) ~= nil } :: { any }).toEqual(
 							{ wana.id, aite, true } :: { any }
@@ -2357,9 +2368,12 @@ test(
 				end
 			end
 		end
-		expect(stages).toEqual({ "Iga3" })
-		-- 伊賀3 は 2 段の令・紫苑と、5 段の 3 + 1 + 3 人
-		expect(kumi).toBe(9)
+		table.sort(stages)
+		expect(stages).toEqual({ "Iga3", "Iga4" })
+		-- 伊賀3 は 2 段の令・紫苑と、5 段の 3 + 1 + 3 人。伊賀4 は 2 段の餡音・咲耶と紫苑、3 段のアトザ・アウン・カルマ
+		expect(kumiOf.Iga3).toBe(9)
+		expect(kumiOf.Iga4).toBe(6)
+		expect(kumi).toBe(9 + 6)
 	end
 )
 

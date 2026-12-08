@@ -295,6 +295,8 @@ local definitions: { [string]: string } = {
 	KyuchiOreiAtoza = "…すまん、助かった。この借りは戦で返す",
 	KyuchiOreiAun = "ちっ、手間をかけたな。助かったぜ！",
 	KyuchiOreiAnne = "ありがとー！ お礼に団子、半分あげるね！",
+	-- 伊賀4 の伏せ鉄砲（#407）で囲まれる咲耶のぶん（開発の仮の文。本文は #416）
+	KyuchiOreiSakuya = "助かったわ。…鉄砲の伏せ勢、覚えておく",
 	-- 窮地（#365 の本人の依頼 2026-12-06。Kyuchi.luau の FUKAKU）で、罠にかかった将が「救え」の前に状況を一言いう不覚の台詞
 	-- （開発の仮の文。口調は上のお礼と一時退避の行に合わせた）。罠の見た目の種類（伏兵 Fukuhei・狐火 Kitsunebi・糸 Ito）ごとに、
 	-- 囲む相手に書いた将（行の kouho）のぶんだけ持つ
@@ -307,6 +309,14 @@ local definitions: { [string]: string } = {
 	KyuchiFukakuItoAtoza = "ちっ…不覚。糸の罠か、囲まれた",
 	KyuchiFukakuItoAun = "くそっ、糸だと！？ こんな所に兵を伏せてやがったか！",
 	KyuchiFukakuItoAnne = "わわっ、ベタベタの糸！？ ふ、不覚…お団子みたいにくっついちゃった！",
+	-- 伊賀4 の罠（#407）: 2 段の伏せ鉄砲（見た目の種類 FuseTeppo。餡音・咲耶・紫苑）と、3 段の久遠の伏兵（見た目の種類は
+	-- 伏兵 Fukuhei。アトザ・アウン・カルマ）の不覚の台詞（開発の仮の文。本文は #416）
+	KyuchiFukakuFuseTeppoAnne = "わわっ、草むらから鉄砲！？ ふ、不覚…撃たれっぱなしだよ！",
+	KyuchiFukakuFuseTeppoSakuya = "伏せ鉄砲…！ 不覚、囲まれて撃たれている",
+	KyuchiFukakuFuseTeppoShion = "ひっ…鉄砲が、沢の陰から…！ ふ、不覚です…！",
+	KyuchiFukakuFukuheiAtoza = "ちっ…不覚。久遠の伏兵か、囲まれた",
+	KyuchiFukakuFukuheiAun = "くそっ、伏兵だと！？ 尾根の下に潜んでやがったか！",
+	KyuchiFukakuFukuheiKarma = "…伏兵か。不覚だ、陽動を読まれていたな",
 	TaihiFuma1 = "くそっ、一度引く！",
 	TaihiFuma2 = "ここは退く。風魔はまだ折れん",
 	TaihiFuma3 = "隊をまとめて出直す",
@@ -456,6 +466,12 @@ local sakidashiIds: { [string]: true } = {
 	KyuchiFukakuItoAtoza = true,
 	KyuchiFukakuItoAun = true,
 	KyuchiFukakuItoAnne = true,
+	KyuchiFukakuFuseTeppoAnne = true,
+	KyuchiFukakuFuseTeppoSakuya = true,
+	KyuchiFukakuFuseTeppoShion = true,
+	KyuchiFukakuFukuheiAtoza = true,
+	KyuchiFukakuFukuheiAun = true,
+	KyuchiFukakuFukuheiKarma = true,
 }
 
 Serifu.sakidashiIds = sakidashiIds

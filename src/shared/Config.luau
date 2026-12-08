@@ -13788,11 +13788,23 @@ do
 		TekiYobi = 20,
 		TekiFuse = 20,
 		TekiBetsu = 30,
+		-- 罠（#407）の窮地の伏兵の頭の部隊（段の表の kyuchi の行が、囲む将のそばへ出す待つ部隊）。倍率の後で 伏せ鉄砲・西
+		-- 500・東 1000・久遠の伏兵 900 ずつ。伊賀3（100）より多いのは、囲まれる味方の隊が 5 倍（餡音 750・咲耶 1000 と
+		-- 紫苑 750・アトザ 2000・アウン 1500・カルマ 1000）だから。開始時の士気と兵数で、味方の部隊との交戦（データの計算）
+		-- だけでは将が倒れる前に伏兵が尽きない数にした（伊賀3 と同じ見方。Iga4.spec.luau。操作キャラが救いに行く）
+		TekiFuseNishi = 100,
+		TekiFuseHigashi = 200,
+		TekiKuonFuse1 = 180,
+		TekiKuonFuse2 = 180,
+		TekiKuonFuse3 = 180,
 	}
 	Config.Butai.HeisuBairitsu.Iga4 = { Mikatagun = 5, Tekigun = 5 }
 	-- 開始時の士気（Shiki 節の StageInitial。敵 60・味方 60）。敵は 60 から始める（#405 の PM判断 2026-12-08 09:10。前は 80 で、
 	-- 策を 2 つ落とすと上限の 100 に当たり、失敗の積み上がりが見えなかった）
 	Config.Shiki.StageInitial.Iga4 = { Tekigun = 60, Mikatagun = 60 }
+	-- 罠（#407）の伏せ鉄砲の窮地の見た目の種類（Kyuchi 節の Mitame の行。草むらから立つ土煙。演出は伏兵と同じで、不覚の
+	-- 台詞の表 Kyuchi.luau の FUKAKU を伏兵と分けるための行）
+	Config.Kyuchi.Mitame.FuseTeppo = { Araware = "Tsuchikemuri" }
 	-- 関の陣の耐久（Kyoten 節の StageTaikyu の拠点 ID ごとの上限 ById。#405 の PM判断 2026-12-08 09:10「関の陣を固くする。
 	-- 目安は味方の軍団だけで約 90 秒以上」）。敵軍のものの間だけ 330（ほかの拠点は Taikyu と同じ 80・本陣 300。味方軍が
 	-- 取った後は味方軍の 60）。前は 80 で、味方の 4 隊（令・餡音・咲耶・紫苑。倍率の後で 3750）だけで、出撃から約 15 秒で

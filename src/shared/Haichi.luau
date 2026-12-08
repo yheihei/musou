@@ -1350,6 +1350,9 @@ definitions.Iga3 = {
 --   南の縁に出る）は物見の策を落とした時だけ、尾根の鉄砲隊の別働（西の灯。本陣からの道の上に出る）は陽動の策を落とした
 --   時だけ出る（段の効果の条件 moshi。Dankai.luau）。どれも名の無い雑賀の上忍が率い（凪紗の体と型は #408・#411）、
 --   再起しない（灯を出し直した時に、隊も出し直す。HeikiService）。出る場所は、どれも拠点の台か道の上（地形 Iga4Chikei）
+-- - 罠（#407）: 2 段の伏せ鉄砲（西・東）と 3 段の久遠の伏兵（3 つ）は、窮地の行（Dankai.luau の Iga4 の kyuchi。伊賀3 と同じ
+--   仕組み）で、囲む伏兵の頭の部隊（待つ部隊。下の iga4Kyuchi）を持つ。久遠（TekiKuon）は尾根の砦の防衛のまま（罠の主には
+--   しない。尾根の門が閉じている間は倒しに行けない）
 -- - 位置・兵数は仮の値。区画がプレースにできたら目印へ移し、shikenMejirushi を外す
 local IGA4_SENSEN_NISHI =
 	{ "OneGuchi", "OneTeppo", "KuraNishi", "OneToride", "SakuNishi", "SakuNaka", "Yagura", "SaikaHonjin" }
@@ -1416,6 +1419,23 @@ local function iga4Tomoshibi(
 		saikiNashi = true,
 		heiki = heiki,
 		deruZure = { x = x - chushin.x, z = z - chushin.z },
+		tobidogu = if teppo then { shurui = "Teppo" } else nil,
+	}
+end
+
+-- 伊賀4 の罠（#407）の窮地の伏兵の頭の部隊（部隊 ID・将・担当の拠点・鉄砲隊か）。段の表の窮地の行（Dankai.luau の Iga4 の
+-- kyuchi）の番に、囲む将のそばへ出る待つ部隊（出す場所は KyuchiService が渡す。拠点の中心には出さない）。伊賀3 の伏兵の
+-- 頭の部隊と同じ欄: 再起しない。頭を倒すと残りの兵は敗走する（出す時に軍団に印が付く）。囲んだ将を倒した後は、担当の
+-- 拠点の防衛に回る。伏せ鉄砲は鉄砲隊（#402 の飛び道具。囲んだ将と近くの相手を撃ち続け、頭を倒すと乱れて止まる）
+local function iga4Kyuchi(id: string, jonin: string, kyoten: string, teppo: boolean): Butai
+	return {
+		id = id,
+		gun = "Tekigun",
+		jonin = jonin,
+		hoshin = "Boei",
+		kyoten = kyoten,
+		machi = true,
+		saikiNashi = true,
 		tobidogu = if teppo then { shurui = "Teppo" } else nil,
 	}
 end
@@ -1541,6 +1561,13 @@ definitions.Iga4 = {
 		iga4Tomoshibi("TekiYobi", "KariYobi", "TomoshibiNishi", "SekiJin", 30, 512, true),
 		iga4Tomoshibi("TekiFuse", "KariFuse", "TomoshibiMinami", "HigashiSawa", 130, 562, true),
 		iga4Tomoshibi("TekiBetsu", "KariBetsu", "TomoshibiNishi", "SekiJin", -10, 508, true),
+		-- 罠（#407）の窮地の伏兵の頭の部隊（段の表の kyuchi の行が出す。段の効果には書かない）。2 段の伏せ鉄砲・西と東
+		-- （鉄砲隊。西の物見台と東の沢の担当）、3 段の久遠の伏兵 3 つ（陽動のアトザ・アウン・カルマを 1 人ずつ囲む。尾根口の担当）
+		iga4Kyuchi("TekiFuseNishi", "KariFuseKusa", "MonomiNishi", true),
+		iga4Kyuchi("TekiFuseHigashi", "KariFuseSawa", "HigashiSawa", true),
+		iga4Kyuchi("TekiKuonFuse1", "KariKuonFuse1", "OneGuchi", false),
+		iga4Kyuchi("TekiKuonFuse2", "KariKuonFuse2", "OneGuchi", false),
+		iga4Kyuchi("TekiKuonFuse3", "KariKuonFuse3", "OneGuchi", false),
 	},
 	shikenMejirushi = {
 		kukakuSizeX = 1000,

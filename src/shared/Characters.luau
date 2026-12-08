@@ -861,6 +861,54 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "弐",
 	},
+	-- 伊賀4 の罠（#407）の窮地の伏兵の頭（Dankai.luau の Iga4 の kyuchi の行の、囲む待つ部隊の将。どれも名の無い雑賀の上忍で、
+	-- 体は雑賀の下忍の型紙、型は共通の型。仮の役）。KariFuseKusa・KariFuseSawa は 2 段の伏せ鉄砲の鉄砲頭（西の物見台への
+	-- 草むら・東の沢）、KariKuonFuse1〜3 は 3 段の久遠の伏兵の頭（陽動のアトザ・アウン・カルマを 1 人ずつ囲む）
+	KariFuseKusa = {
+		id = "KariFuseKusa",
+		displayName = "草伏頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "草",
+	},
+	KariFuseSawa = {
+		id = "KariFuseSawa",
+		displayName = "沢伏頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "沢",
+	},
+	KariKuonFuse1 = {
+		id = "KariKuonFuse1",
+		displayName = "伏の甲",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "甲",
+	},
+	KariKuonFuse2 = {
+		id = "KariKuonFuse2",
+		displayName = "伏の乙",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "乙",
+	},
+	KariKuonFuse3 = {
+		id = "KariKuonFuse3",
+		displayName = "伏の丙",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "丙",
+	},
 }
 
 Characters.definitions = definitions

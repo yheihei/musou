@@ -164,6 +164,8 @@ Kyuchi.OREI = {
 	Atoza = { hyojo = "Tsujo", id = "KyuchiOreiAtoza" },
 	Aun = { hyojo = "Yorokobi", id = "KyuchiOreiAun" },
 	KariAnne = { hyojo = "Yorokobi", id = "KyuchiOreiAnne" },
+	-- 伊賀4 の伏せ鉄砲（#407）で囲まれる咲耶（連合の出会いの ID）
+	KariSakuyaRen = { hyojo = "Tsujo", id = "KyuchiOreiSakuya" },
 } :: { [string]: { hyojo: RemoteSchema.Hyojo, id: string } }
 
 function Kyuchi.oreiOf(joninId: string): { hyojo: RemoteSchema.Hyojo, id: string }?
@@ -177,6 +179,16 @@ end
 Kyuchi.FUKAKU = {
 	Fukuhei = {
 		KariRei = { hyojo = "Odoroki", id = "KyuchiFukakuFukuheiRei" },
+		-- 伊賀4 の 3 段の久遠の伏兵（#407）
+		Atoza = { hyojo = "Kumon", id = "KyuchiFukakuFukuheiAtoza" },
+		Aun = { hyojo = "Ikari", id = "KyuchiFukakuFukuheiAun" },
+		Karma = { hyojo = "Kumon", id = "KyuchiFukakuFukuheiKarma" },
+	},
+	-- 伊賀4 の 2 段の伏せ鉄砲（#407）
+	FuseTeppo = {
+		KariAnne = { hyojo = "Odoroki", id = "KyuchiFukakuFuseTeppoAnne" },
+		KariSakuyaRen = { hyojo = "Kumon", id = "KyuchiFukakuFuseTeppoSakuya" },
+		KariShion = { hyojo = "Odoroki", id = "KyuchiFukakuFuseTeppoShion" },
 	},
 	Kitsunebi = {
 		KariShion = { hyojo = "Odoroki", id = "KyuchiFukakuKitsunebiShion" },

@@ -71,6 +71,12 @@ local KUMI_MADA: { [string]: { [string]: boolean } } = {
 		KariYobi = true,
 		KariKage1 = true,
 		KariKage2 = true,
+		-- 罠の窮地の伏兵の頭（#407。名の無い雑賀の上忍）
+		KariFuseKusa = true,
+		KariFuseSawa = true,
+		KariKuonFuse1 = true,
+		KariKuonFuse2 = true,
+		KariKuonFuse3 = true,
 	},
 }
 

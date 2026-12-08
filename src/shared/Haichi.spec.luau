@@ -1573,7 +1573,7 @@ test(
 )
 
 test(
-	"部隊の飛び道具（tobidogu）は試験用ステージの東の守備（Teki2）と、伊賀4 の鉄砲頭 8 隊・祭壇へ来る鉄砲隊 3 隊（#405）にあり、伊賀1〜3 の部隊には無い（#402）",
+	"部隊の飛び道具（tobidogu）は試験用ステージの東の守備（Teki2）と、伊賀4 の鉄砲頭 8 隊・祭壇へ来る鉄砲隊 3 隊（#405）・伏せ鉄砲 2 隊（#407）にあり、伊賀1〜3 の部隊には無い（#402）",
 	function()
 		local aru: { [string]: string } = {}
 		for stageId, haichi in Haichi.definitions do
@@ -1597,6 +1597,9 @@ test(
 			["Iga4/TekiYobi"] = "Teppo",
 			["Iga4/TekiFuse"] = "Teppo",
 			["Iga4/TekiBetsu"] = "Teppo",
+			-- 罠の伏せ鉄砲（窮地の伏兵の頭の部隊。#407）
+			["Iga4/TekiFuseNishi"] = "Teppo",
+			["Iga4/TekiFuseHigashi"] = "Teppo",
 		})
 	end
 )
