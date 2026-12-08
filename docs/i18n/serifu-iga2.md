@@ -257,5 +257,14 @@
 
 ## 決めてほしいこと
 
+- **スマホ幅で 2 つに分かれる 4 行を、内容を削って 1 つの枠に収めるか。** 今の訳は日本語の内容を全部残していて、749×388 では日本語と同じく 2 つに分かれる（切れない・はみ出さない。部分ごとの秒が延びる）。1 つの枠（2 行）に収めるには、下のように内容を削ることになる（見積もりでは 4 つとも 2 行に収まる）
+
+| 台詞 ID | 削った案 | 削る内容 |
+|---|---|---|
+| `Iga2ShinKaishi2` | Fuma and Koga both...! Why, Sakuya! Kohaku! | 「忍びまで」「どういうつもりだ」を Why に縮める |
+| `Iga2ShinKaishi7` | Lady Rei's group is surrounded! Save them! | 「城のあちこちで」 |
+| `Iga2ShinNanaban1` | All three at once! They never quit! | 3 人の名前（岩爺に咲耶、狐白） |
+| `Iga2ShinAtoza1` | The gate is open, Iga ninja! Fuma joins you! | 「無事か」 |
+
 - 幻術（illusion jutsu）と変わり身（substitute）の訳語。開発の訳案として glossary.md に足した
 - 脱出の締めのアトザの 1 行目は、幅のために「全軍」を訳に出していない（Fuma was told to retreat.）。入れるなら All Fuma forces were told to retreat. で、スマホ幅では 2 つに分かれる
