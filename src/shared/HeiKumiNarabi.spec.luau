@@ -315,6 +315,21 @@ test(
 		expect(params.AnaYoyu > params.Yurumi).toBe(true)
 		expect(params.HakoYoyu >= 0).toBe(true)
 		expect(params.AnaMachi > 0).toBe(true)
+		-- 幅 16・奥行き 3 の竹束が 2 列の上に寝て、将が列の別の所に立っても、30 体は 2 列のまま
+		local kita = narabiOf(0, -1, params)
+		kita.hako = { { x = 0, z = params.Ushiro + params.RetsuAida / 2, ux = 1, uz = 0, hx = 8, hz = 1.5 } }
+		local tsumatta: { [number]: boolean } = {}
+		for _ = 1, 30 do
+			local erabi = HeiKumiNarabi.sekiErabu(
+				kita,
+				{ x = 0, z = 0 },
+				tsumatta,
+				{ { x = 12, z = params.Ushiro + params.RetsuAida / 2, radius = 5 } }
+			)
+			tsumatta[erabi] = true
+			local retsu = HeiKumiNarabi.retsuOf(erabi, params)
+			expect(retsu == 1 or retsu == 2).toBe(true)
+		end
 		-- 将が前の列の真ん中に立っても、30 体は 2 列のまま（飛ばした分は外側の席）
 		local naka = HeiKumiNarabi.zureOf(narabi, 1)
 		assert(naka, "席 1 が無い")
@@ -564,8 +579,10 @@ end
 test(
 	"将の体の周りの穴を回って席へ歩く体は、30 体とも席に着き、重ならない（回る点を延ばさないと、手前で止まったまま着かない）",
 	function()
-		local params = HeiKumiNarabi.paramsOf("Teppo")
-		assert(params, "鉄砲の組の並べ方が無い")
+		-- 値を固定した決まり（前の列は帯の元から 6 後ろ、1 列 24 席まで）
+		local params: HeiKumiNarabi.Params = table.clone(PARAMS)
+		params.Yoko = 24
+		params.Ushiro = 6
 		local narabi = narabiOf(0, -1, params)
 		-- 将の立つ場所: 帯の元・列の中・列の後ろ
 		for _, sho in { { 0, 0 }, { 0, 3 }, { 0, 6 }, { 2, 6 }, { -3, 7 }, { 4, 9 } } do
