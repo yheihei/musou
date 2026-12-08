@@ -2,9 +2,14 @@
 -- 伊賀4 の区画を置く道具（iga4_kukaku.luau）の検査（#362 #399）。サーバーが作る灰箱の区画（KukakuService.tsukuruKariKukaku）と同じ
 -- 床・外周の壁・範囲が組めること、拠点・門の座標が地図（docs/map/iga-4.md）と合い区画の内に収まること、ほかの区画と
 -- ロビーに触れず前の状態を失わないこと、TAMESHI はテストプレイのサーバーでだけ通り、サーバーの灰箱を置き換えて目印を
--- 引き継ぐことを確かめる。Studio の確かめの代わりにはしない
+-- 引き継ぐこと、建物（#423。Iga4Jin の部品の並び）が区画の下の Jin に組まれ、地形の塗った印の版と照らされることを確かめる。
+-- Studio の確かめの代わりにはしない
 local Config = require("../../src/shared/Config")
 local Haichi = require("../../src/shared/Haichi")
+local Iga2ShinShiroKumitate = require("../../src/shared/Iga2ShinShiroKumitate")
+local Iga4Chikei = require("../../src/shared/Iga4Chikei")
+local Iga4Jin = require("../../src/shared/Iga4Jin")
+local Kamon = require("../../src/shared/Kamon")
 local Mejirushi = require("../../src/shared/Mejirushi")
 local Iga4Kukaku = require("./iga4_kukaku")
 local roblox = require("@lune/roblox")
@@ -34,6 +39,11 @@ local function sekai(placeId: number?, isRunning: boolean?, isServer: boolean?):
 		workspace = workspace,
 		serverStorage = serverStorage,
 		haichi = haichi,
+		jin = Iga4Jin,
+		kumitate = Iga2ShinShiroKumitate,
+		chikei = Iga4Chikei,
+		-- 地形が塗ってあるプレース（印の版は今の地形の版）
+		chikeiShirushi = Iga4Chikei.versionOf(nil),
 		mon = Config.Mon,
 		mejirushi = Mejirushi,
 		addTag = function(instance: any, tag: string)
@@ -205,11 +215,38 @@ test(
 		local s = honmono()
 		local out = Iga4Kukaku.run(s.env, "check", false)
 		local lines = string.split(out, "\n")
-		expect(lines).toEqual({
-			`[Iga4Kukaku] version {Iga4Kukaku.VERSION} MODE check`,
-			"floor 1, outer walls 4, bounds 1, kukaku 1000 x 1200 center (0, -11500), kyoten 20 mon 7 match docs/map/iga-4.md and are inside, nearest Iga3 2400 (need 1024)",
-			"checked only (nothing changed)",
-		})
+		-- 建物の行（#423）: 合計・版・上限・まとまり・明かり・炎・所属で替える印・紋の面と、拠点ごと・門ごと・壁ごとの数、屋根の下
+		local kosei = Iga4Jin.koseiOf(haichi)
+		local kazu = Iga4Jin.kazuOf(Iga4Jin.buhinOf(kosei))
+		local uchiwake = Iga4Jin.uchiwakeOf(kosei)
+		local kyotenWa, monWa, kabeWa = 0, 0, 0
+		for _, n in uchiwake.kyoten do
+			kyotenWa += n
+		end
+		for _, n in uchiwake.mon do
+			monWa += n
+		end
+		for _, n in uchiwake.kabe do
+			kabeWa += n
+		end
+		expect(kyotenWa + monWa + kabeWa).toBe(kazu.buhin)
+		expect(#lines).toBe(9)
+		expect(lines[1]).toBe(`[Iga4Kukaku] version {Iga4Kukaku.VERSION} MODE check`)
+		expect(lines[2]).toBe(
+			"floor 1, outer walls 4, bounds 1, kukaku 1000 x 1200 center (0, -11500), kyoten 20 mon 7 match docs/map/iga-4.md and are inside, nearest Iga3 2400 (need 1024)"
+		)
+		expect(aru(lines[3], `jin {kazu.buhin} parts (version {Iga4Jin.VERSION}, max {Iga4Jin.BUHIN_MAX}; models `)).toBe(
+			true
+		)
+		expect(aru(lines[3], `lights {kazu.akari}, fires {kazu.honoo}, kyoten-colored `)).toBe(true)
+		expect(aru(lines[3], `heights of terrain {Iga4Chikei.VERSION} (terrain mark matches)`)).toBe(true)
+		expect(aru(lines[4], `jin kyoten {kyotenWa}: Emakigura={uchiwake.kyoten.Emakigura} `)).toBe(true)
+		expect(aru(lines[4], ` Yagura={uchiwake.kyoten.Yagura}`)).toBe(true)
+		expect(aru(lines[5], `jin mon {monWa}: HigashiMon={uchiwake.mon.HigashiMon} `)).toBe(true)
+		expect(aru(lines[6], `jin kabe {kabeWa}: HigashiMon={uchiwake.kabe.HigashiMon} `)).toBe(true)
+		expect(aru(lines[7], "jin yane-shita Yagura: center (")).toBe(true)
+		expect(aru(lines[8], "jin yane-shita Yagura: center (")).toBe(true)
+		expect(lines[9]).toBe("checked only (nothing changed)")
 		expect(string.match(out, "[\128-\255]")).toBe(nil)
 		expect(s.stages:FindFirstChild("Iga4")).toBe(nil)
 		expect(#s.serverStorage:GetChildren()).toBe(0)
@@ -275,7 +312,8 @@ test(
 		local kukaku = s.stages:FindFirstChild("Iga4") :: any
 		expect(kukaku:GetAttribute(Iga4Kukaku.MARK)).toBe(Iga4Kukaku.VERSION)
 		expect(kukaku:GetAttribute("KariKukaku")).toBe(nil)
-		expect(#kukaku:GetChildren()).toBe(6)
+		-- 床・外周の壁 4 枚・目印のフォルダ・建物（Jin）
+		expect(#kukaku:GetChildren()).toBe(7)
 		-- 床: 1000 × 4 × 1200、上の面が 0、区画の中心 (0, -11500)
 		local yuka = kukaku:FindFirstChild("Floor") :: any
 		expect({ yuka.Size.X, yuka.Size.Y, yuka.Size.Z }).toEqual({ 1000, 4, 1200 })
@@ -496,3 +534,115 @@ test(
 		expect(aru(source, "local TAMESHI = false\n")).toBe(true)
 	end
 )
+
+test(
+	"建物（#423）は区画の下の Jin に、部品の並び（Iga4Jin）のとおりに組まれる。どれも見た目だけで、版・数・地形の版の Attribute を持つ",
+	function()
+		local s = honmono()
+		Iga4Kukaku.run(s.env, "place", false)
+		local kukaku = s.stages:FindFirstChild("Iga4") :: any
+		local jin = kukaku:FindFirstChild(Iga4Jin.FOLDER) :: any
+		expect(jin ~= nil).toBe(true)
+		local list = Iga4Jin.buhinOf(Iga4Jin.koseiOf(haichi))
+		expect(jin:GetAttribute(Iga4Jin.MARK)).toBe(Iga4Jin.VERSION)
+		expect(jin:GetAttribute("Kazu")).toBe(#list)
+		expect(jin:GetAttribute("Chikei")).toBe(Iga4Chikei.VERSION)
+		local kazu = Iga4Jin.kazuOf(list)
+		expect(jin:GetAttribute("Akari")).toBe(kazu.akari)
+		expect(jin:GetAttribute("Honoo")).toBe(kazu.honoo)
+		-- まとまり（Model）ごとに部品が入り、全部品が見た目だけ
+		local parts, iro, yaneShita, saika = 0, 0, 0, 0
+		for _, model in jin:GetChildren() do
+			expect(model.ClassName).toBe("Model")
+			for _, part in model:GetChildren() do
+				parts += 1
+				expect(part.Anchored).toBe(true)
+				expect(part.CanCollide).toBe(false)
+				expect(part.CanTouch).toBe(false)
+				expect(part.CanQuery).toBe(false)
+				if part:GetAttribute(Mejirushi.KYOTEN_IRO_KYOTEN) ~= nil then
+					iro += 1
+				end
+				if string.match(part.Name, "^YaneShita%d*$") then
+					yaneShita += 1
+					expect(part.Transparency).toBe(1)
+					expect(part.CastShadow).toBe(false)
+				end
+				for _, men in part:GetChildren() do
+					-- 替えない紋の面（クラン Saika）は、画像の行ができるまで空
+					if men.Name == Kamon.MEN and part:GetAttribute(Mejirushi.KYOTEN_IRO_KYOTEN) == nil then
+						saika += 1
+					end
+				end
+			end
+		end
+		expect(parts).toBe(#list)
+		expect(iro > 0).toBe(true)
+		expect(saika > 0).toBe(true)
+		expect(yaneShita).toBe(#Iga4Jin.yaneShitaOf(Iga4Jin.koseiOf(haichi)))
+		-- 位置は区画の中心 (0, -11500) からで、高さは床の上の面から（部品の並びの y そのまま）
+		local saisho = list[1]
+		local part = jin:FindFirstChild(saisho.group):FindFirstChild(saisho.name) :: any
+		local p = part.CFrame.Position
+		expect(math.abs(p.X - saisho.x) < 1e-3).toBe(true)
+		expect(math.abs(p.Y - saisho.y) < 1e-3).toBe(true)
+		expect(math.abs(p.Z - (-11500 + saisho.z)) < 1e-3).toBe(true)
+		-- 雑賀の本陣の大櫓だけ、遠くからも見せる（Persistent）
+		local tooku = 0
+		for _, model in jin:GetChildren() do
+			if model.ModelStreamingMode == roblox.Enum.ModelStreamingMode.Persistent then
+				tooku += 1
+				expect(model.Name).toBe("OyaguraSaikaHonjin")
+			end
+		end
+		expect(tooku).toBe(1)
+	end
+)
+
+test(
+	"地形の塗った印の版が、建物の読んだ高さの版と違えば置かずに止める。印が無ければ WARN を出して置く。DAN は地形の道具と同じ値",
+	function()
+		-- 前の版の地形が塗ってある
+		local s = honmono()
+		s.env.chikeiShirushi = "2026-12-08.1"
+		local out = Iga4Kukaku.run(s.env, "place", false)
+		expect(
+			aru(
+				out,
+				`STOP: terrain mark Iga4KeshikiChikei is 2026-12-08.1 but jin reads heights of {Iga4Chikei.VERSION}`
+			)
+		).toBe(true)
+		expect(s.stages:FindFirstChild("Iga4")).toBe(nil)
+		-- 地形がまだ無い（地形の道具は区画を先に確かめる）
+		s.env.chikeiShirushi = nil
+		out = Iga4Kukaku.run(s.env, "place", false)
+		expect(aru(out, "WARN: no terrain mark Iga4KeshikiChikei")).toBe(true)
+		expect(aru(out, "placed Workspace.Stages.Iga4")).toBe(true)
+		expect(string.match(out, "[\128-\255]")).toBe(nil)
+		-- 段の倍率 0 の地形（歩く面が全部平野の高さ）: 印は「版-dan0」。DAN を渡さないと止まり、渡すと平野の高さで組む
+		local t = honmono()
+		t.env.chikeiShirushi = Iga4Chikei.versionOf(0)
+		expect(aru(Iga4Kukaku.run(t.env, "place", false), "STOP: terrain mark")).toBe(true)
+		out = Iga4Kukaku.run(t.env, "place", false, 0)
+		expect(aru(out, " DAN 0")).toBe(true)
+		expect(aru(out, "placed Workspace.Stages.Iga4")).toBe(true)
+		local jin = t.stages:FindFirstChild("Iga4"):FindFirstChild(Iga4Jin.FOLDER) :: any
+		expect(jin:GetAttribute("Chikei")).toBe(Iga4Chikei.versionOf(0))
+		-- 絵巻蔵（段の倍率 1 では高さ 95）の建物も、平野の高さ（4）の近くに立つ
+		local takai = -math.huge
+		for _, part in jin:FindFirstChild("JinEmakigura"):GetChildren() do
+			takai = math.max(takai, part.CFrame.Position.Y)
+		end
+		expect(takai < Iga4Chikei.HEIYA + 40).toBe(true)
+	end
+)
+
+test("建物の部品の表か組み立てが読めなければ止まる", function()
+	local s = honmono()
+	s.env.jin = nil
+	expect(aru(Iga4Kukaku.run(s.env, "check", false), "STOP: Shared.Iga4Jin")).toBe(true)
+	local t = honmono()
+	t.env.chikei = nil
+	expect(aru(Iga4Kukaku.run(t.env, "place", false), "STOP: Shared.Iga4Jin")).toBe(true)
+	expect(t.stages:FindFirstChild("Iga4")).toBe(nil)
+end)
