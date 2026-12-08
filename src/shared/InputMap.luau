@@ -14,7 +14,7 @@
 --   消した。H と十字キー下は戦闘で使っていない
 -- - 割り当てか表記を変えたら、ロビーの高札の絵（プレースの Workspace.Lobby.Kosatsu。#277）も直す。assets/kosatsu/kosatsu.py の
 --   頭の表を直して作り直し、左右の絵を upload_image で上げて、Kosatsu.Ita.E の Hidari・Migi の Image を替える
--- - 2 枚目の高札「チャージ攻撃と守り」（プレースの Workspace.Lobby.Kosatsu2。#335）も、次のどれかを変えたら直す:
+-- - 高札「チャージ攻撃と守り」（プレースの Workspace.Lobby.Kosatsu2・Kosatsu3。#335）も、次のどれかを変えたら直す:
 --   通常攻撃・チャージ攻撃・ガードの割り当てか表記、チャージ攻撃の数と効き方（C1〜C6。Combo.chargeIndex と Config の Bukishu 節）、
 --   ガードカウンターの出し方（GuardCounter.luau と Config の GuardCounter 節）、ガードできない攻撃（Damage.luau の guardable）、
 --   敵の将の大技の合図の見た目（体が光り、足もとに赤い範囲。JoninKotaiService の予備動作）。

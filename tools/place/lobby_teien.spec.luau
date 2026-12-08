@@ -34,8 +34,8 @@ local function kukakuOku(stages: any, name: string, x: number, z: number, sizeX:
 	kukaku.Parent = stages
 end
 
--- 今のプレースと同じ形（2026-12-05 21:50 に Edit で読んだ値）。ロビーに床・出る位置・高札 2 枚、区画は伊賀1・伊賀2・伊賀3・試験用。
--- 高札は lobby_kosatsu_oku.luau で出陣の庭の奥へ動かした後の場所（#422）。mae が true なら動かす前の場所
+-- 今のプレースと同じ形（2026-12-05 21:50 に Edit で読んだ値）。ロビーに床・出る位置・高札、区画は伊賀1・伊賀2・伊賀3・試験用。
+-- 高札は lobby_kosatsu_oku.luau で出陣の庭の奥に 3 枚並べた後の場所（#422）。mae が true なら動かす前の場所（2 枚）
 local function makePlace(mae: boolean?): any
 	local workspace = Instance.new("Folder")
 	local serverStorage = Instance.new("Folder")
@@ -50,16 +50,18 @@ local function makePlace(mae: boolean?): any
 		LobbyKosatsuOku.buhinOf(motoCFrame, 16, 2, 0.6, 0),
 		LobbyKosatsu2.haichi(motoCFrame, motoSize, { sukima = 4, muki = 0, takasa = 0 }).buhin,
 	}
+	local namae = { "Kosatsu", "Kosatsu2" }
 	if not mae then
 		local ita, h = LobbyKosatsuOku.itaOf(spawn.CFrame.Position, 1, LobbyKosatsuOku.OKU, LobbyKosatsuOku.NIWA, 16)
 		for i, f in LobbyKosatsuOku.FUDA_HYO do
-			hyo[i] = LobbyKosatsuOku.buhinOf(ita[i], h, f.mai, 0.6, 0)
+			hyo[i] = LobbyKosatsuOku.buhinOf(ita[i], h, #f.e, 0.6, 0)
+			namae[i] = f.name
 		end
 	end
 	local fuda = {}
-	for i, f in LobbyKosatsuOku.FUDA_HYO do
+	for i, name in namae do
 		local model = Instance.new("Model")
-		model.Name = f.name
+		model.Name = name
 		for _, b in hyo[i] do
 			part(b.name, b.cframe, b.size, model)
 		end
@@ -69,7 +71,7 @@ local function makePlace(mae: boolean?): any
 		model.Parent = lobby
 		fuda[i] = model
 	end
-	local kosatsu, kosatsu2 = fuda[1], fuda[2]
+	local kosatsu, kosatsu2, kosatsu3 = fuda[1], fuda[2], fuda[3]
 	local stages = Instance.new("Folder")
 	stages.Name = Mejirushi.STAGES
 	stages.Parent = workspace
@@ -88,6 +90,8 @@ local function makePlace(mae: boolean?): any
 		spawn = spawn,
 		kosatsu = kosatsu,
 		kosatsu2 = kosatsu2,
+		kosatsu3 = kosatsu3,
+		fuda = fuda,
 		clock = 0,
 		yasumu = 0,
 	}
@@ -120,7 +124,7 @@ end
 -- 触れてはいけない物の写し（名前・CFrame・大きさ・子の数）
 local function utsushi(place: any): { any }
 	local out = {}
-	for _, root in { place.spawn, place.kosatsu, place.kosatsu2 } do
+	for _, root in { place.spawn, table.unpack(place.fuda) } do
 		table.insert(out, { root.Name, root.Parent == place.lobby, #root:GetDescendants() })
 		for _, d in { root, table.unpack(root:GetDescendants()) } do
 			if d:IsA("BasePart") then
@@ -344,18 +348,21 @@ test(
 		for _, zone in zones do
 			byName[zone.name] = zone
 		end
-		-- 板の前の面 z -41.7 から 22、左右は柱の外まで（庭の奥の縁から板までの広場と、出陣の庭が入る）
-		expect(byName["yomu:Kosatsu"].z0).toBeNear(-41.7, 1e-3)
-		expect(byName["yomu:Kosatsu"].z1).toBeNear(-19.7, 1e-3)
-		expect(byName["yomu:Kosatsu"].x0).toBeNear(-36.04, 1e-2)
-		expect(byName["yomu:Kosatsu2"].x0).toBeNear(3.58, 1e-2)
-		expect(byName["yomu:Kosatsu2"].x1).toBeNear(70.58, 1e-2)
-		expect(byName["yomu:Kosatsu2"].z1).toBeNear(-19.7, 1e-3)
+		-- 板の前の面（板の面 OKU.z の 0.3 手前）から 22、左右は柱の外まで（庭の奥の縁から板までの広場と、出陣の庭が入る）
+		local oki = LobbyKosatsuOku.okiOf(LobbyKosatsuOku.OKU, LobbyKosatsuOku.NIWA, 16)
+		local mae = LobbyKosatsuOku.OKU.z + 0.3
+		for i, f in LobbyKosatsuOku.FUDA_HYO do
+			local yomu = byName[`yomu:{f.name}`]
+			expect(yomu.z0).toBeNear(mae, 1e-3)
+			expect(yomu.z1).toBeNear(mae + 22, 1e-3)
+			expect(yomu.x0).toBeNear(oki[i].x0 - 1.5, 1e-3)
+			expect(yomu.x1).toBeNear(oki[i].x1 + 1.5, 1e-3)
+		end
 		expect(byName.spawn.x0).toBe(-12)
 		expect(byName.spawn.z0).toBe(-12)
 		expect(byName["boshu:Niwa2"].z1).toBe(-12)
-		expect(#zones).toBe(6)
-		expect(#michi).toBe(5)
+		expect(#zones).toBe(7)
+		expect(#michi).toBe(6)
 		local parts = {}
 		for _, model in kumi.teien do
 			for _, p in partsOf(model) do
@@ -368,16 +375,19 @@ test(
 		jama.Name = "Jama"
 		part("Hashira", CFrame.new(13, 3, -11.1), Vector3.new(1, 4, 1), jama)
 		expect(LobbyTeien.fusagu(partsOf(jama), 1, zones, michi)).toEqual({
-			"michi:Kosatsu2: Jama.Hashira",
+			"michi:Kosatsu3: Jama.Hashira",
 			"michi:Niwa3: Jama.Hashira",
 		})
 		jama.Hashira.CFrame = CFrame.new(60, 3, -30)
-		expect(LobbyTeien.fusagu(partsOf(jama), 1, zones, michi)).toEqual({ "yomu:Kosatsu2: Jama.Hashira" })
+		expect(LobbyTeien.fusagu(partsOf(jama), 1, zones, michi)).toEqual({
+			"yomu:Kosatsu3: Jama.Hashira",
+			"michi:Kosatsu3: Jama.Hashira",
+		})
 		-- 当たりなし・床の高さの物は掛からない
 		jama.Hashira.CanCollide = false
 		expect(LobbyTeien.fusagu(partsOf(jama), 1, zones, michi)).toEqual({})
 		-- 読む場所の中にあるのは、当たりなしの物（砂利・石畳・出陣の庭・飛び石）だけ
-		for _, name in { "yomu:Kosatsu", "yomu:Kosatsu2" } do
+		for _, name in { "yomu:Kosatsu", "yomu:Kosatsu2", "yomu:Kosatsu3" } do
 			local yomu = byName[name]
 			for _, p in parts do
 				local q = p.CFrame.Position
@@ -402,7 +412,7 @@ local function wakeru(place: any, kumi: any): ({ any }, { any }, { any }, { any 
 			end
 		end
 	end
-	for _, model in { place.kosatsu, place.kosatsu2 } do
+	for _, model in place.fuda do
 		for _, p in partsOf(model) do
 			table.insert(fuda, p)
 		end
@@ -417,7 +427,7 @@ test(
 		local kumi = LobbyTeien.kumu(GENTEN)
 		local niwa, hoka, fuda, zenbu = wakeru(place, kumi)
 		expect(#niwa > 60).toBe(true)
-		expect(#fuda).toBe(12)
+		expect(#fuda).toBe(18)
 		expect(LobbyTeien.kasanari(niwa, hoka)).toEqual({})
 		expect(LobbyTeien.kasanari(fuda, hoka)).toEqual({})
 		expect(LobbyTeien.kasanari(fuda, niwa)).toEqual({})
@@ -439,7 +449,7 @@ test(
 		local ita = part("Ita", CFrame.new(-15, 1.3, -20), Vector3.new(6, 0.1, 6), jama)
 		expect(LobbyTeien.kasanari(niwa, { ita })).toEqual({ "Boshu.Niwa1 x Jama.Ita", "Jin1.Fuchi x Jama.Ita" })
 		local eda = part("Eda", CFrame.new(40, 20, -39), Vector3.new(8, 8, 8), jama)
-		expect(LobbyTeien.kasanari(fuda, { eda })).toEqual({ "Kosatsu2.Ita x Jama.Eda" })
+		expect(LobbyTeien.kasanari(fuda, { eda })).toEqual({ "Kosatsu3.Ita x Jama.Eda" })
 		eda.CFrame = CFrame.new(40, 33, -39)
 		expect(LobbyTeien.kasanari(fuda, { eda })).toEqual({})
 		-- 重ねた薄い板（砂利・土・石畳・敷石・矢印・目印・縁）は、重なる所で上の面の高さが 0.01 以上ちがう（ちらつかない）
@@ -488,7 +498,7 @@ test(
 		expect(miru[3][1]).toBe("Niwa2")
 		expect((miru[3][2] - Vector3.new(0, 9.7, -12 + 12.1)).Magnitude < 1e-4).toBe(true)
 		for _, m in miru do
-			for _, model in { place.kosatsu, place.kosatsu2 } do
+			for _, model in place.fuda do
 				expect(LobbyTeien.saegiru(zenbu, 1, m[2], model.Ita)).toBe(nil)
 			end
 		end
@@ -654,7 +664,7 @@ test("MODE check は何も変えず、数・箱・区画との間・物ごとの
 	expect(aru(out, "\nBoshu.Niwa3 (22.0, 1.1, -20.0) 14.0 x 0.2 x 14.0 n=1")).toBe(true)
 	expect(aru(out, "\nJin2 (")).toBe(true)
 	expect(string.find(out, "[\128-\255]")).toBe(nil)
-	expect(#place.lobby:GetChildren()).toBe(4)
+	expect(#place.lobby:GetChildren()).toBe(5)
 	expect(#place.serverStorage:GetChildren()).toBe(0)
 	expect(utsushi(place)).toEqual(mae)
 	expect(place.yasumu).toBe(0)
@@ -670,7 +680,7 @@ test("MODE check は何も変えず、数・箱・区画との間・物ごとの
 end)
 
 test(
-	"MODE place は庭と目印を置き、床を控えへ移す。出る場所と高札 2 枚には触れない",
+	"MODE place は庭と目印を置き、床を控えへ移す。出る場所と高札 3 枚には触れない",
 	function()
 		local place = makePlace()
 		local mae = utsushi(place)
@@ -732,7 +742,7 @@ test(
 		expect(teien2.Parent).toBe(place.serverStorage.LobbyTeienHokan.kai3)
 		expect(place.lobby:FindFirstChild("Teien")).toBe(nil)
 		expect(place.lobby:FindFirstChild("Boshu")).toBe(nil)
-		expect(#place.lobby:GetChildren()).toBe(4)
+		expect(#place.lobby:GetChildren()).toBe(5)
 		expect(utsushi(place)).toEqual(mae)
 		-- 庭が無ければ remove は何もしない
 		local out4 = LobbyTeien.run(makeEnv(place), "remove", false)

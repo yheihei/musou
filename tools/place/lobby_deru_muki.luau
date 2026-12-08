@@ -47,6 +47,7 @@ LobbyDeruMuki.MIRU = {
 	{ "Boshu", "Niwa3" },
 	{ "Kosatsu", "Ita" },
 	{ "Kosatsu2", "Ita" },
+	{ "Kosatsu3", "Ita" },
 }
 -- カメラは体の後ろ。その分さがった所からも見る
 LobbyDeruMuki.USHIRO = 12.5

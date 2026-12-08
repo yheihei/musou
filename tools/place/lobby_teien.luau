@@ -13,13 +13,14 @@
 -- - 後ろ（+Z）: 母屋（壁 z 19〜44、x ±60）と縁側（z 9〜19）。当たりのある壁は出る場所の 19 後ろ（カメラの寄りを起こさない）
 -- - 正面: 出陣の庭（募集エリア。BOSHU_AREA の 3 つを横一列。真ん中が真正面）。濡れ縁の先に石畳、庭ごとに入口（手前の縁の切れ目・
 --   敷石・金の矢印・石柱と幟 2 本）。左右と奥の角は陣幕で囲み、手前と奥の真ん中は空ける
--- - その奥: 操作の高札（#277）と 2 枚目（#335）。場所は lobby_kosatsu_oku.luau が決め、この道具はプレースの板を読むだけ。
+-- - その奥: 操作の高札（#277）と、チャージ攻撃と守りの高札（#335。#422 で絵 2 枚ずつの 2 枚に分けた）の 3 枚。場所は
+--   lobby_kosatsu_oku.luau が決め、この道具はプレースの板（KOSATSU の名前のうち、ある物）を読むだけ。
 --   板の手前 22 は読む場所で、当たりのある物を置かない（庭の奥の縁と板の間は、近くで読む砂利の広場）
 -- - 左手: 枯山水（x −72〜−46、z −28〜0）。右手: 池（x 106〜146、z −16〜8）と朱の太鼓橋
 -- - 奥: 表門（z −57。閉じた二階門）、築地塀（x −86〜162、z −58〜50）、塀の外に木と山の影
 --
--- 触ってよい既存の物は床（Workspace.Lobby.Floor）だけ。消さずに ServerStorage の控えへ移す。SpawnLocation・Kosatsu・Kosatsu2 には
--- 触れない（場所を読むだけ）。高札を動かすのは lobby_kosatsu_oku.luau で、この道具より先に流す
+-- 触ってよい既存の物は床（Workspace.Lobby.Floor）だけ。消さずに ServerStorage の控えへ移す。SpawnLocation と高札（Kosatsu・
+-- Kosatsu2・Kosatsu3）には触れない（場所を読むだけ）。高札を動かすのは lobby_kosatsu_oku.luau で、この道具より先に流す
 --
 -- 使い方
 -- - MODE "check": 何も変えない。親なしで全部組んで、部品の数・明かりの数・包む箱・区画との間・読む場所と通り道・出陣の庭と
@@ -84,8 +85,8 @@ LobbyTeien.ISHIDATAMI = -9.5
 -- 高札の見通しを確かめるカメラ（lobby_kosatsu_oku.luau と同じ。体の後ろ ushiro・地面から takasa。庭の手前は縁から TEMAE 手前）
 LobbyTeien.CAMERA = { ushiro = 12.1, takasa = 8.7 }
 LobbyTeien.TEMAE = 1
--- 高札の Model の名前（プレースから読む）
-LobbyTeien.KOSATSU = { "Kosatsu", "Kosatsu2" }
+-- 高札の Model の名前（プレースから読む。無い名前は飛ばす。lobby_kosatsu_oku.luau の FUDA_HYO と同じ並びで、検査が照らす）
+LobbyTeien.KOSATSU = { "Kosatsu", "Kosatsu2", "Kosatsu3" }
 -- 区画の目印の名前（src/shared/Mejirushi.luau と同じ。検査が照らす）と、伊賀1 の地形の範囲（iga1_keshiki.luau の CHIKEI）
 LobbyTeien.STAGES = "Stages"
 LobbyTeien.MEJIRUSHI = "Mejirushi"
@@ -970,7 +971,7 @@ function LobbyTeien.zonesOf(lobby: any, spawn: any, boshu: { any }): ({ Zone }, 
 		z0 = sp.Z - mawari,
 		z1 = sp.Z + ss.Z / 2 + 0.2,
 	})
-	for _, name in { "Kosatsu", "Kosatsu2" } do
+	for _, name in LobbyTeien.KOSATSU do
 		local model = lobby:FindFirstChild(name)
 		local ita = if model then model:FindFirstChild("Ita") else nil
 		if ita and ita:IsA("BasePart") then

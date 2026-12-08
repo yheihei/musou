@@ -34,6 +34,9 @@
 -- 絵の ID は左から 78991719721375・139235001359932・81904244215284・126347418067276
 --
 -- 2026-12-08 の #422 で、置く場所は lobby_kosatsu_oku.luau が決める形にした（この道具は、絵を入れ直して作り直す時に使う）
+-- 同じ日の PM判断で、絵 4 枚のこの高札を絵 2 枚ずつの Kosatsu2（E1・E2）と Kosatsu3（E3・E4）に分けた（分けるのも
+-- lobby_kosatsu_oku.luau）。分けた後のプレースでは、この道具の place と remove は止まる（Kosatsu3 がある間）。絵 4 枚の 1 枚へ
+-- 立て直すなら、先に lobby_kosatsu_oku.luau の MODE "remove" で分ける前へ戻す
 --
 -- 絵を替えるだけのとき（割り当てや文言を変えて作り直した後）は、道具を流さずに Kosatsu2.Ita.E の E1〜E4 の Image を替える。
 -- 英語の絵はプレースに入れず、クライアントが同じ ImageLabel に書く（#394。src/shared/KosatsuE.luau）
@@ -67,6 +70,8 @@ LobbyKosatsu2.VERSION = "2026-12-05.1"
 LobbyKosatsu2.NAME = "Kosatsu2"
 LobbyKosatsu2.MOTO = "Kosatsu"
 LobbyKosatsu2.HOKAN = "LobbyKosatsu2Hokan"
+-- 絵 2 枚ずつに分けた後の、後半の高札の名前（lobby_kosatsu_oku.luau の FUDA_HYO。これがある間は place と remove を止める）
+LobbyKosatsu2.WAKETA = "Kosatsu3"
 -- 絵の枚数（1 枚は正方形。板の幅は高さの MAI 倍）と、1 枚の辺の px
 LobbyKosatsu2.MAI = 4
 LobbyKosatsu2.E_PX = 1024
@@ -268,6 +273,12 @@ function LobbyKosatsu2.run(env: Env, mode: string, tameshi: boolean, e: { string
 		return stop("Workspace.Lobby not found")
 	end
 	local mae = lobby:FindFirstChild(LobbyKosatsu2.NAME)
+	-- 絵 2 枚ずつに分けた後（#422。lobby_kosatsu_oku.luau）は、絵 4 枚の板を立てない
+	if mode ~= "check" and lobby:FindFirstChild(LobbyKosatsu2.WAKETA) then
+		return stop(
+			`Workspace.Lobby.{LobbyKosatsu2.WAKETA} exists (the board is split in two, #422). run lobby_kosatsu_oku.luau MODE remove first. nothing changed`
+		)
+	end
 
 	local function hokan(target: Instance): string
 		local folder = env.serverStorage:FindFirstChild(LobbyKosatsu2.HOKAN)

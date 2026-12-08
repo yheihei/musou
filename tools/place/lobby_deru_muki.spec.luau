@@ -143,7 +143,7 @@ test(
 		for name, x in { Niwa1 = -22, Niwa2 = 0, Niwa3 = 22 } do
 			p.lobby.Boshu[name].CFrame = CFrame.new(x, 1.12, -20)
 		end
-		p.lobby.Kosatsu.Ita.CFrame = CFrame.new(-18.54, 16, -42)
+		p.lobby.Kosatsu.Ita.CFrame = CFrame.new(-18.43, 16, -42.5)
 		LobbyDeruMuki.run(p.env, "place", 25)
 		local out = LobbyDeruMuki.run(p.env, "modosu", 25)
 		expect(string.find(out, "after modosu: heading 0 deg", 1, true) ~= nil).toBe(true)
@@ -151,7 +151,7 @@ test(
 		-- 左が正。カメラ（体の 12.5 後ろ）から、庭の柱は 34 度、操作の高札の板の中心は 19 度（画面の端は ipad で 45 度）
 		expect(string.find(out, "Boshu.Niwa1: 48 deg from spawn, 34 deg from camera", 1, true) ~= nil).toBe(true)
 		expect(string.find(out, "Boshu.Niwa3: -48 deg from spawn, -34 deg from camera", 1, true) ~= nil).toBe(true)
-		expect(string.find(out, "Kosatsu.Ita: 24 deg from spawn, 19 deg from camera", 1, true) ~= nil).toBe(true)
+		expect(string.find(out, "Kosatsu.Ita: 23 deg from spawn, 19 deg from camera", 1, true) ~= nil).toBe(true)
 		expect(p.spawn.CFrame.LookVector.Z).toBeNear(-1, 1e-6)
 	end
 )
