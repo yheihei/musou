@@ -1,5 +1,6 @@
 --!strict
 local Config = require("./Config")
+local Kata = require("./Kata")
 local KataEnshutsu = require("./KataEnshutsu")
 local SakuyaEnshutsu = require("./SakuyaEnshutsu")
 local ShurikenMitame = require("./ShurikenMitame")
@@ -187,5 +188,189 @@ test(
 		local chiisai = SakuyaEnshutsu.inKatachiOf(1.5, 0)
 		local okii = SakuyaEnshutsu.inKatachiOf(1.5, 1)
 		expect(chiisai > 0 and okii > chiisai).toBe(true)
+	end
+)
+
+-- ここから下は、型の表（Config.luau の Kata 節の Kojin.KariSakuya）に書いた見た目の検査
+
+local function enshutsuOf(kataId: string): Config.KataEnshutsuDef
+	local e = KOJIN.KariSakuya[kataId].Enshutsu
+	if not e then
+		error(`{kataId} に見た目（Enshutsu）が無い`)
+	end
+	return e
+end
+
+test(
+	"咲耶の通常 3 段には、どれも見た目があり、種類は型と同じ名前（Sakuya で始まり、ほかの型と重ならない）。色は乱舞と同じ桃で、画面の色もカメラの揺れも足さない。描き手は 3 つの種類を全部描く（#430）",
+	function()
+		local ranbu = KOJIN.KariSakuya.SakuyaRanbu.Enshutsu :: Config.KataEnshutsuDef
+		-- 種類ごとの、その種類を持つ型の定義の数（別の出会いが同じ表を引いていても 1 回だけ数える）
+		local kazu: { [string]: number } = {}
+		local mita: { [any]: boolean } = {}
+		for _, bu in { Config.Kata.Kojin, Config.Kata.MikataKojin or {} } :: { any } do
+			for _, hyo in bu :: { [string]: { [string]: Config.KataDef } } do
+				for _, def in hyo do
+					if def.Enshutsu and not mita[def] then
+						mita[def] = true
+						kazu[def.Enshutsu.Kind] = (kazu[def.Enshutsu.Kind] or 0) + 1
+					end
+				end
+			end
+		end
+		for _, kataId in TSUJO do
+			local e = enshutsuOf(kataId)
+			expect(e.Kind).toBe(kataId)
+			expect(string.sub(e.Kind, 1, 6)).toBe("Sakuya")
+			expect({ kataId, kazu[e.Kind] } :: { any }).toEqual({ kataId, 1 } :: { any })
+			expect(e.Iro).toEqual(ranbu.Iro)
+			expect(e.Iro2).toEqual(ranbu.Iro2)
+			expect(e.Kazu >= 1 and e.Kazu <= 8).toBe(true)
+			expect(e.Nobi > 0 and e.Nokori > 0).toBe(true)
+			expect({ e.Gamen, e.GamenByo, e.Yure }).toEqual({ 0, 0, 0 })
+			-- 種類ごとの形がある（描き手は、形の表の種類を全部描く）
+			expect({ kataId, SakuyaEnshutsu.KATACHI[e.Kind] ~= nil } :: { any }).toEqual({ kataId, true } :: { any })
+		end
+		-- 形の表にあるのは 3 段の種類だけで、花びらの輪は続きの無い締めの段（3 段目）だけ
+		local katachiKazu = 0
+		for kind, katachi in SakuyaEnshutsu.KATACHI do
+			katachiKazu += 1
+			local def = KOJIN.KariSakuya[kind]
+			expect({ kind, def ~= nil and def.Enshutsu ~= nil } :: { any }).toEqual({ kind, true } :: { any })
+			expect({ kind, katachi.wa } :: { any }).toEqual({ kind, def.Tsugi == nil } :: { any })
+		end
+		expect(katachiKazu).toBe(#TSUJO)
+		local egakite = testkit.readFile("src/client/KataEgaku/Sakuya.luau")
+		expect(egakite ~= nil).toBe(true)
+		expect(string.find(egakite :: string, "for kind, katachi in SakuyaEnshutsu.KATACHI do", 1, true) ~= nil).toBe(
+			true
+		)
+		-- 乱舞の見た目は今のまま（KataEnshutsuController が描く Shuriken）
+		expect(ranbu).toEqual({
+			Kind = "Shuriken",
+			Iro = { 255, 214, 232 },
+			Iro2 = { 255, 120, 170 },
+			Kazu = 8,
+			Nobi = 0.22,
+			Nokori = 0.14,
+			Gamen = 0,
+			GamenByo = 0,
+			Yure = 0.25,
+		})
+	end
+)
+
+test(
+	"見た目を足しても、判定の直線・威力・秒と、飛ぶ手裏剣（Mitame の Shuriken）の向きと速さは前のまま。伊賀2 の 2 度目・伊賀3・伊賀4 の咲耶も同じ表を引く（#430）",
+	function()
+		local function hantei(kataId: string): { any }
+			local def = KOJIN.KariSakuya[kataId]
+			local hit = def.Hits[1]
+			local shape = hit.Shape
+			return {
+				#def.Hits,
+				shape.Kind,
+				shape.Length,
+				shape.Width,
+				shape.Speed,
+				hit.Yaw or 0,
+				hit.Repeat or 1,
+				hit.Power,
+				hit.Mitame,
+				def.YobiDosa,
+				def.Active,
+				def.Recovery,
+				def.Tsugi or "",
+			}
+		end
+		expect(hantei("SakuyaUchi")).toEqual({
+			1,
+			"Line",
+			26,
+			3,
+			90,
+			0,
+			1,
+			0.8,
+			"Shuriken",
+			0.4,
+			0.1,
+			0.25,
+			"SakuyaKaeshi",
+		})
+		expect(hantei("SakuyaKaeshi")).toEqual({
+			1,
+			"Line",
+			26,
+			3,
+			90,
+			0,
+			1,
+			0.8,
+			"Shuriken",
+			0.3,
+			0.1,
+			0.25,
+			"SakuyaTobi",
+		})
+		expect(hantei("SakuyaTobi")).toEqual({ 1, "Line", 30, 3, 90, 0, 1, 1.5, "Shuriken", 0.5, 0.1, 0.8, "" })
+		for _, kataId in TSUJO do
+			local def = KOJIN.KariSakuya[kataId]
+			local shape = def.Hits[1].Shape
+			-- 見た目の大きさの基準は、判定の直線の長さ
+			expect(KataEnshutsu.hankeiOf(def)).toBe(shape.Length)
+			-- 飛ぶ手裏剣の予定は 1 枚で、投げる時刻は判定の時刻、長さと速さは判定のまま
+			local timeline = Kata.timelineOf(def)
+			local nage = ShurikenMitame.nageOf(timeline)
+			expect(#nage).toBe(1)
+			expect({ nage[1].at, nage[1].yaw, nage[1].length, nage[1].speed, nage[1].mitame } :: { any }).toEqual({
+				timeline.Startup,
+				0,
+				shape.Length,
+				shape.Speed,
+				"Shuriken",
+			} :: { any })
+			-- 型 ID から引いても同じ定義（見た目ごと）
+			local entry = Kata.get(kataId) :: Kata.Entry
+			expect(entry.def).toBe(def)
+			expect(entry.def.Enshutsu).toBe(enshutsuOf(kataId))
+		end
+		-- 別の出会いは、表を写さず同じ表を引く（見た目も一緒に運ばれる）
+		for _, id in { "KariSakuyaAto", "KariSakuyaJo", "KariSakuyaRen" } do
+			expect(KOJIN[id]).toBe(KOJIN.KariSakuya)
+			local aru = 0
+			for _, entry in Kata.listOf(false, nil, id) do
+				if entry.def.Enshutsu and string.sub(entry.def.Enshutsu.Kind, 1, 6) == "Sakuya" then
+					aru += 1
+				end
+			end
+			expect({ id, aru } :: { any }).toEqual({ id, #TSUJO } :: { any })
+		end
+	end
+)
+
+test(
+	"型の表の見た目の値で、3 段のどれも判定の直線の中に収まる。帯と花びらの輪は、次の段を投げる前に消える（重ならない。#430）",
+	function()
+		for _, kataId in TSUJO do
+			local def = KOJIN.KariSakuya[kataId]
+			local e = enshutsuOf(kataId)
+			local length = def.Hits[1].Shape.Length :: number
+			for _, todoita in { -1, length, length * 0.5, 4, 1, 0.2, 0, length + 10 } do
+				naka(`{kataId} {todoita}`, def, e, if todoita < 0 then nil else todoita)
+			end
+			-- 手元の閃きは、型を終えるまでに消える
+			local timeline = Kata.timelineOf(def)
+			expect(KataEnshutsu.nagasaOf(e) < timeline.Active + timeline.Recovery).toBe(true)
+			-- 飛ぶ間の見た目（投げてから消えるまで）は、続きの型を投げる時刻より前に消える
+			local tsugi = if def.Tsugi then KOJIN.KariSakuya[def.Tsugi] else nil
+			if tsugi then
+				local kyori = SakuyaEnshutsu.todokuOf(def, nil)
+				local hayasa = SakuyaEnshutsu.hayasaOf(def, nil)
+				local tsugiNageru = timeline.Active + timeline.Recovery + Kata.timelineOf(tsugi).Startup
+				local wa = SakuyaEnshutsu.KATACHI[e.Kind].wa
+				expect(SakuyaEnshutsu.owariOf(e, kyori, hayasa, wa) < tsugiNageru).toBe(true)
+			end
+		end
 	end
 )

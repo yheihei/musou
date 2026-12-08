@@ -21,7 +21,8 @@
 --   出す。個体の KusariAt が 1 秒続けて無くなるまで待ち（続きの型を含む。最大 25 秒）、残る見た目の片付けを 2.5 秒待ってから
 --   「…:owari:結果」を書いて 1 秒待つ（クライアントが写す）。結果は ok・nokotai（個体が出ない）・nodeta（型が始まらない）
 
-local HITO = { "KariOto", "KariOen", "KariKogaBan2", "KariUka", "KariKogaBan4", "KariGanziJo" }
+-- 東曲輪の咲耶（KariSakuyaJo。#430 の通常 3 段の見た目）は、伊賀2・4 の咲耶と同じ型の表なので、伊賀3 の 1 人で測る
+local HITO = { "KariOto", "KariOen", "KariKogaBan2", "KariUka", "KariKogaBan4", "KariGanziJo", "KariSakuyaJo" }
 local KAI = 3
 
 local HttpService = game:GetService("HttpService")

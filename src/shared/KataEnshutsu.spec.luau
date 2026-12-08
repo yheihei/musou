@@ -52,7 +52,11 @@ test(
 			"GanziShikkoku:Shikkoku",
 			"KariGanziJutsu:Genjutsu",
 			"KohakuRanbu:Zangeki",
+			-- 咲耶の通常 3 段（#430。描き手は src/client/KataEgaku/Sakuya.luau、検査は SakuyaEnshutsu.spec.luau）
+			"SakuyaKaeshi:SakuyaKaeshi",
 			"SakuyaRanbu:Shuriken",
+			"SakuyaTobi:SakuyaTobi",
+			"SakuyaUchi:SakuyaUchi",
 		})
 		for _, id in { "KariSakuya", "KariKohaku", "KariGanzi" } do
 			expect(KOJIN[id .. "Ato"]).toBe(KOJIN[id])

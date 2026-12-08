@@ -7807,6 +7807,20 @@ local Config: Config = {
 				-- 1 段目。右手を頭の横へ振りかぶり、上から前へ打つ。向きは始めに固定する（手裏剣の見た目の向きを型の始めに書く）
 				SakuyaUchi = {
 					Tosoku = true,
+					-- 通常 3 段の見た目（#430。描くのは src/client/KataEgaku/Sakuya.luau、計算は SakuyaEnshutsu.luau）。乱舞と同じ桃で、
+					-- 手元の印の閃きと桜の粒（Kazu 個）、飛ぶ手裏剣の後ろの残光の帯。3 段目は手裏剣の届いた所に花びら（Kazu 枚）の輪。
+					-- Nobi は閃きと輪が広がりきる秒、Nokori は消えるまでの秒（帯は Nokori 秒ぶんの長さ）。飛ぶ手裏剣（Mitame）は今のまま
+					Enshutsu = {
+						Kind = "SakuyaUchi",
+						Iro = { 255, 214, 232 },
+						Iro2 = { 255, 120, 170 },
+						Kazu = 5,
+						Nobi = 0.1,
+						Nokori = 0.16,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 20,
 					Weight = 5,
 					YobiDosa = 0.4,
@@ -7827,6 +7841,17 @@ local Config: Config = {
 				-- 2 段目。返す体で、左手を右肩の前から水平に払って打つ。続きだけで出す（Weight 0）
 				SakuyaKaeshi = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "SakuyaKaeshi",
+						Iro = { 255, 214, 232 },
+						Iro2 = { 255, 120, 170 },
+						Kazu = 5,
+						Nobi = 0.1,
+						Nokori = 0.16,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 22,
 					Weight = 0,
 					YobiDosa = 0.3,
@@ -7849,6 +7874,17 @@ local Config: Config = {
 				-- 着地の後隙 0.8 秒が反撃の機会
 				SakuyaTobi = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "SakuyaTobi",
+						Iro = { 255, 214, 232 },
+						Iro2 = { 255, 120, 170 },
+						Kazu = 5,
+						Nobi = 0.14,
+						Nokori = 0.22,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 24,
 					Weight = 0,
 					YobiDosa = 0.5,
