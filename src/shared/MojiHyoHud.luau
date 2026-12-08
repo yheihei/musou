@@ -164,7 +164,7 @@ local gyo: { { string } } = {
 	-- 段階の目標の指示（伊賀2「伊賀の城 炎上」。#418）。キーは `Serifu.` + 台詞 ID（Serifu.keyOf。伊賀1 の Serifu.MokuhyoAun と
 	-- 同じ形）で、サーバーは今までどおり Serifu.fugoOf の符号を目標の文の Attribute に書く。日本語の元は Serifu.luau の
 	-- DankaiIga2Shin* の文（1 文字でも違えば MojiHyoIga2.spec が落ちる）。英語は、スマホの知らせの並びの見出し（1 行）に
-	-- 入る長さにしてある（docs/i18n/hud.md の「段階の目標（伊賀2）」）
+	-- 入る見込みの長さにしてある（幅は推定。docs/i18n/hud.md の「段階の目標（伊賀2）」）
 	{
 		"Serifu.DankaiIga2ShinShurai",
 		"味方拠点の咲耶と狐白を撃破せよ！",

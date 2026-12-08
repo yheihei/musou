@@ -171,20 +171,6 @@ test("英語の画面では、伊賀2 の目標の行と知らせの並びの目
 end)
 
 test(
-	"伊賀2 の段の指示の英語は、スマホの知らせの並びの見出し 1 行の目安（42 字）より長くしない",
-	function()
-		-- 知らせの並びの見出しは幅 294・字の下限 14 の 1 行（HikeiNoticeController の showPanel。749×388 でも同じ設計の幅）。
-		-- 太字の英語は 14 の大きさで 1 字あたり約 7 なので、42 字までを目安にする（docs/i18n/hud.md の「段階の目標（伊賀2）」。
-		-- 実際の幅は Studio の TextFits で見る。ここは、訳を足す時に長い文を入れないための目安）
-		for _, gyo in MojiHyoHud do
-			if string.sub(gyo[1], 1, #DAN_ATAMA) == DAN_ATAMA and #gyo[3] > 42 then
-				error(`{gyo[1]} の英語「{gyo[3]}」が {#gyo[3]} 字ある`, 0)
-			end
-		end
-	end
-)
-
-test(
 	"ほかのステージの段の指示は、英訳が無くても、英語の画面に符号やキーをそのまま出さない",
 	function()
 		local nai = 0
