@@ -6,6 +6,9 @@
 -- - サーバーは、Enshutsu のある型を出し始めたときに、個体（workspace.JoninKotai の子）へ型 ID・攻撃の速さ・出し始めた時刻を
 --   書く（Kusari.luau の KATA・BAI・AT。分銅の型と同じ Attribute）。ここはそれを読んで、サーバーの時間軸で見た目を出す。
 --   型をやめたら AT が消えるので、続いている見た目（刀の軌跡・闇・陣）を片付ける
+-- - 型の速さ（#426。将の強さの組で型を速く出す時の個体の Attribute。KataHayasa.luau）があれば、サーバーの判定と同じ写しで
+--   秒を引く（Kata.timelineOf の 3 つ目）。描き手は型の秒を bamen.timeline から、見た目が持つ秒を bamen.def から読めば
+--   付いてくる（型の表 bamen.kata の YobiDosa・Active・Recovery・判定の Delay・Interval を直に読んで時刻を決めない）
 -- - 判定はサーバーが今までどおり出す。ここは描くだけで、当たり判定・ダメージ・予兆の円には触らない。
 --   見た目は判定の半径の中に収める（KataEnshutsu.hankeiOf）。地面の輪は細い線で、予兆の円を覆わない
 -- - 素材は、部品の色（Neon）と、エンジンの組み込みの粒の絵（smoke_main.dds・sparkles_main.dds）だけ
@@ -836,7 +839,11 @@ local function step()
 			continue
 		end
 		local bai = model:GetAttribute(Kusari.BAI)
-		local timeline = Kata.timelineOf(entry.def, if type(bai) == "number" then bai else 1)
+		-- 型の速さ（#426。将の強さの組で型を速く出す時にサーバーが個体へ書く）も、サーバーと同じ写しで掛ける。描き手へ渡す
+		-- bamen.timeline は写した後の秒で、見た目が持つ秒（Nobi・Nokori・GamenByo・ShimeMachi）も同じ速さで縮めた定義を渡す
+		local hayasa = Kata.kotaiHayasaOf(model)
+		local timeline = Kata.timelineOf(entry.def, if type(bai) == "number" then bai else 1, hayasa)
+		def = KataEnshutsu.hayasaDe(def, hayasa)
 		local t = serverNow - at
 		local jotai = jotaiOf[model]
 		if jotai and jotai.at ~= at then

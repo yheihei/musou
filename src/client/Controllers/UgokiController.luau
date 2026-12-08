@@ -5,6 +5,9 @@
 -- - 上忍の個体（workspace.JoninKotai の子）と付いてくる人物（workspace.Tsuiju の子）の Attribute（Ugoki.MEI・AT。サーバーが
 --   型と攻撃の始めに書く）を見張り、サーバーの時刻から動きの秒を出して、物理を進める前（PreSimulation。Animator が Transform を
 --   書いた後）に 22 本の骨へ書く。Transform は複製されないので、全員の画面でここが書く
+-- - 型の速さの写し（#426。個体の Attribute の KataHayasa.HAYASA・TOBAI。将の強さの組で型を速く出す時にサーバーが型の始めに
+--   書く）があれば、型を出し始めてからの実時間を、サーバーの判定と同じ写し（KataHayasa.motoOf）で元の表の時間に直して動きを
+--   引く。当たりの瞬間の姿・刃の軌跡の間・影の輪の時刻は、速さ 1 の時と同じ所に来る。人物 ID・ステージ ID では分けない
 -- - 型の動きは全身に書く。付いてくる人物の攻撃は、歩いている間は上半身にだけ書く（足は下で流れている走りのまま）
 -- - 構え（Ugoki.KAMAE）は合図なしで、立って止まっていて、行動のモーションが流れていない間だけくり返す（止まっている速さと
 --   行動の重みの境は Config.luau の Taiki 節と同じ）
@@ -26,6 +29,7 @@ local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Buki = require(ReplicatedStorage.Shared.Buki)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Karada = require(ReplicatedStorage.Shared.Karada)
+local KataHayasa = require(ReplicatedStorage.Shared.KataHayasa)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
 
@@ -78,6 +82,10 @@ type Entry = {
 	furu: boolean,
 	-- 影の輪を出した（か、出さないと決めた）動きの始めた時刻
 	kageAt: number?,
+	-- 型の速さの写し（#426）と、それを作った時の個体の Attribute の値（変わった時だけ作り直す）
+	utsushi: KataHayasa.Utsushi?,
+	hayasaAtai: any,
+	tobaiAtai: any,
 }
 
 -- 出ている影の輪。dai は透明な台、wa は輪の面、fuchi は外側の縁（付けない設定なら nil）、hajime は出した時刻（os.clock）
@@ -367,7 +375,13 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 			current.zenshin = mei ~= Ugoki.KOGEKI
 			kazoeru(characterId, mei)
 		end
-		current.t = serverNow - at
+		-- 型の速さの写し（#426）で、実時間を動きの表の時間に直す（サーバーの判定の時刻と同じ写し）
+		local hayasaAtai, tobaiAtai = model:GetAttribute(KataHayasa.HAYASA), model:GetAttribute(KataHayasa.TOBAI)
+		if hayasaAtai ~= current.hayasaAtai or tobaiAtai ~= current.tobaiAtai then
+			current.hayasaAtai, current.tobaiAtai = hayasaAtai, tobaiAtai
+			current.utsushi = KataHayasa.yomu(model)
+		end
+		current.t = KataHayasa.motoOf(current.utsushi, serverNow - at)
 		dosaMokuhyo = Ugoki.omomiOf(clip, current.t)
 	else
 		current.at = nil

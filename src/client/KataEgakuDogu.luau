@@ -75,7 +75,12 @@ export type Dogu = {
 }
 
 -- 描き手に渡す場面。def は型の Enshutsu、kata は型の定義（判定の形を読む）、timeline は型の秒（Startup = 予備動作）、
--- ashimoto は足もとの高さ（Y）、hankei は判定の半径（箱と直線は前へ届く長さ）
+-- ashimoto は足もとの高さ（Y）、hankei は判定の半径（箱と直線は前へ届く長さ）。
+-- 秒の読み方（#426）: 型の秒（予備動作・判定の時刻・判定の間・後隙）は timeline から読む（ActionState.hits(timeline) と
+-- timeline.Startup・Active・Recovery）。将の強さの組で型を速く出す個体では、サーバーの判定と同じ写しで縮んだ秒が入っている
+-- （大技は予備動作だけ今の長さ）。kata の YobiDosa・Active・Recovery と判定の Delay・Interval は表の秒のままなので、時刻を
+-- 決めるのに直に読まない（kata から読むのは判定の形・Yaw・Speed だけ）。見た目が持つ秒は def の Nobi・Nokori・GamenByo・
+-- ShimeMachi から読む（同じ速さで縮めた写しが入っている）。飛ぶ物は判定の Shape の Speed で飛ばす（速さは変えない）
 export type Bamen = {
 	model: Model,
 	root: BasePart,

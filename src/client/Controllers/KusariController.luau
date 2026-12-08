@@ -544,7 +544,8 @@ local function step()
 		end
 		local current = mitame :: Mitame
 		local bai = model:GetAttribute(Kusari.BAI)
-		local timeline = Kata.timelineOf(entry.def, if type(bai) == "number" then bai else 1)
+		-- 型の速さ（#426。将の強さの組で型を速く出す時にサーバーが個体へ書く）も、サーバーと同じ写しで掛ける
+		local timeline = Kata.timelineOf(entry.def, if type(bai) == "number" then bai else 1, Kata.kotaiHayasaOf(model))
 		local t = serverNow - at
 		local kusariDef = entry.def.Kusari
 		local jotai = if kusariDef then Kusari.jotaiOf(kusariDef, timeline, t) else nil

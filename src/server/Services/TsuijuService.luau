@@ -1286,7 +1286,8 @@ local function onTekiKata(shoId: string, kataId: string)
 	then
 		return
 	end
-	local timeline = Kata.timelineOf(entry.def, jonin.stats.AttackSpeed)
+	-- 将の型の速さ（強さの組の欄 KataHayasa。#426）も、将の個体が出す秒と同じに掛ける
+	local timeline = Kata.timelineOf(entry.def, jonin.stats.AttackSpeed, Kata.hayasaOf(jonin.tsuyosa))
 	local aite = shoRoot.Position
 	local muki = shoRoot.CFrame.LookVector
 	local mitooshi = JoninKotaiService.mitooshiOf(GUN)

@@ -9,6 +9,9 @@
 -- - 当たりの見た目は、判定の時刻に出し、次の判定までに広がりきる（Nobi は判定の間隔より短い。KataEnshutsu.spec.luau）
 -- - 術の陣は、予備動作の JIN_TODOKU の割合までに判定の半径へ届き、当たりまでその大きさで回り続ける
 --   （溜めの後半は、当たる範囲がそのまま見えている）
+-- - 型の速さ（#426。将の強さの組で型を速く出す。KataHayasa.luau）が 1 でない個体の型は、見た目が持つ秒（Nobi・Nokori・
+--   GamenByo・ShimeMachi）も同じ速さで縮めた写しで描く（hayasaDe）。判定の間隔も同じだけ縮むので、当たりの見た目は次の
+--   判定までに広がりきるまま。型の表（Config）は書き換えない
 
 local Config = require("./Config")
 
@@ -36,6 +39,33 @@ local ONIBI_OWARI = math.rad(420)
 -- 鬼火の巡る半径（判定の半径に対する割合。始めと終わり）
 local ONIBI_UCHI = 0.22
 local ONIBI_SOTO = 0.5
+
+-- 速さごとに縮めた見た目の定義（元の定義 → 速さ → 写し。元の定義が捨てられたら一緒に捨てる）
+local hayasaNoUtsushi: { [Def]: { [number]: Def } } = setmetatable({}, { __mode = "k" }) :: any
+
+-- 型の見た目の定義 def の、見た目が持つ秒（当たりの見た目の届く秒 Nobi・消える秒 Nokori・画面の色の秒 GamenByo・網が締まり
+-- 始めるまでの秒 ShimeMachi）を型の速さ hayasa で割った写し（#426）。大きさ・数・色・強さは同じ。速さが 1・無い・正でないなら
+-- def をそのまま返す。同じ定義と速さには同じ写しを返す（毎フレーム呼んでも作り直さない）
+function KataEnshutsu.hayasaDe(def: Def, hayasa: number?): Def
+	if not hayasa or hayasa == 1 or hayasa <= 0 then
+		return def
+	end
+	local hyo = hayasaNoUtsushi[def]
+	if not hyo then
+		hyo = {}
+		hayasaNoUtsushi[def] = hyo
+	end
+	local utsushi = hyo[hayasa]
+	if not utsushi then
+		utsushi = table.clone(def)
+		utsushi.Nobi = def.Nobi / hayasa
+		utsushi.Nokori = def.Nokori / hayasa
+		utsushi.GamenByo = def.GamenByo / hayasa
+		utsushi.ShimeMachi = if def.ShimeMachi then def.ShimeMachi / hayasa else nil
+		hyo[hayasa] = utsushi
+	end
+	return utsushi
+end
 
 -- 型の定義の、見た目の大きさの基準にする半径（最初の判定の形の Radius）。半径の無い形は、前へ届く長さ（箱の Range、
 -- 直線の Length。#294〜#298 の甲賀の敵将の帯と直線の型）。どれも無い形なら nil

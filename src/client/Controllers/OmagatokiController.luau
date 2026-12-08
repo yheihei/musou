@@ -54,7 +54,12 @@ local function mokuhyoOf(): number
 			continue
 		end
 		local attackSpeed = child:GetAttribute(Kusari.BAI)
-		local timeline = Kata.timelineOf(entry.def, if type(attackSpeed) == "number" then attackSpeed else 1)
+		-- 型の速さ（#426。将の強さの組で型を速く出す時にサーバーが個体へ書く）も、サーバーと同じ写しで掛ける
+		local timeline = Kata.timelineOf(
+			entry.def,
+			if type(attackSpeed) == "number" then attackSpeed else 1,
+			Kata.kotaiHayasaOf(child)
+		)
 		mokuhyo = math.max(mokuhyo, Omagatoki.omoOf(def, serverNow - at, ActionState.duration(timeline)))
 	end
 	return mokuhyo

@@ -27,6 +27,9 @@
 -- - 仮の役の試験用の型（Kari。#194 の PM判断 2026-11-20 11:45）は、既定では一覧に入れない。listOf に kari を渡したときだけ、
 --   仮の役の今の型に加える（kariOf）。秒は攻撃の速さで割らない（Tosoku。timelineOf）。入れている間に武器を見えなくする仮の役は
 --   kariBukiNashi、型の間の横への移動（Kawashi）の計算は Kawarimi.luau
+-- - 型の速さ（#426。将の強さの組の欄 KataHayasa。hayasaOf）は、攻撃の速さで割らない型（Tosoku）にも掛かる。型の表は書き
+--   換えず、実時間から表の時間への写し 1 つ（KataHayasa.luau）で、判定の秒（timelineOf）・骨の動き・型の見た目を同じだけ速く
+--   する。大技（無双乱舞とチャージ）は予備動作を縮めない。踏み込む距離は変えない（fumikomiOf）
 -- - 位置は水平の (x, z) で扱う
 
 local ActionState = require("./ActionState")
@@ -34,9 +37,13 @@ local Config = require("./Config")
 local Fumikomi = require("./Fumikomi")
 local Gun = require("./Gun")
 local HitShape = require("./HitShape")
+local KataHayasa = require("./KataHayasa")
 
 export type Params = Config.KataSection
 export type Def = Config.KataDef
+
+-- 型の速さの写し（実時間から表の時間へ。#426。KataHayasa.luau）
+export type Utsushi = KataHayasa.Utsushi
 
 -- 水平の位置。x は東、z は南が +（ワールドの座標）
 export type Point = { x: number, z: number }
@@ -463,8 +470,10 @@ end
 
 -- 型を行動のタイムラインにする。発生（Startup）が予備動作で、判定（Hits）は予備動作の後 Delay 秒で出る。
 -- 時間は攻撃の速さ attackSpeed（省くと 1）で割る。判定の時刻は ActionState.hits、全体の長さは ActionState.duration で求める。
--- 割らない型（Tosoku。#194 の試験用の型）は、攻撃の速さによらず書いた秒のまま
-function Kata.timelineOf(def: Def, attackSpeed: number?): ActionState.Timeline
+-- 割らない型（Tosoku。#194 の試験用の型）は、攻撃の速さによらず書いた秒のまま。
+-- hayasa は型の速さ（将の強さの組の欄 KataHayasa。hayasaOf。#426。省くと 1 で今までどおり）。割らない型にも掛かり、大技
+-- （KataHayasa.ogataKa）は予備動作を縮めず、その後だけを速くする（写しは utsushiOf。KataHayasa.luau）
+function Kata.timelineOf(def: Def, attackSpeed: number?, hayasa: number?): ActionState.Timeline
 	local timeline: ActionState.Timeline = {
 		Startup = def.YobiDosa,
 		Active = def.Active,
@@ -473,7 +482,27 @@ function Kata.timelineOf(def: Def, attackSpeed: number?): ActionState.Timeline
 		Advance = 0,
 		Hits = def.Hits,
 	}
-	return ActionState.scale(timeline, if def.Tosoku then 1 else attackSpeed or 1)
+	local moto = ActionState.scale(timeline, if def.Tosoku then 1 else attackSpeed or 1)
+	return KataHayasa.timelineOf(moto, KataHayasa.utsushiOf(KataHayasa.ogataKa(def), moto.Startup, hayasa))
+end
+
+-- 強さの組 tsuyosa（部隊の tsuyosa → 将の今の組。Jonin.luau）の型の速さ（#426。Stats 節の TsuyosaKumi の組の欄 KataHayasa）。
+-- 組の無い将・表に無い組・欄の無い組は 1（今までどおり）。人物では分けない
+function Kata.hayasaOf(tsuyosa: string?, hyo: { [string]: { [string]: number } }?): number
+	return KataHayasa.bairitsuOf(tsuyosa, hyo)
+end
+
+-- 型 def を攻撃の速さ attackSpeed・型の速さ hayasa で出すときの、実時間から表の時間への写し（timelineOf が使ったものと同じ。
+-- #426）。等倍なら nil。サーバーが型の始めに個体へ書き（KataHayasa.kaku）、骨の動きを流す側が読む
+function Kata.utsushiOf(def: Def, attackSpeed: number?, hayasa: number?): KataHayasa.Utsushi?
+	local yobi = def.YobiDosa / (if def.Tosoku then 1 else attackSpeed or 1)
+	return KataHayasa.utsushiOf(KataHayasa.ogataKa(def), yobi, hayasa)
+end
+
+-- 個体 model に書いてある型の速さ（KataHayasa.HAYASA。無ければ nil = 等倍）。型の見た目を描く側が、個体の攻撃の速さと一緒に
+-- timelineOf へ渡して、サーバーと同じ秒を引く（#426）
+function Kata.kotaiHayasaOf(model: any): number?
+	return KataHayasa.hayasaOf(model)
 end
 
 -- 型のタイムライン timeline の判定ごと（Hits の順）の、判定が出る時刻（型を出し始めてからの秒）の並び。繰り返す判定は回数だけ並べる
@@ -492,16 +521,32 @@ end
 -- 型 def をタイムライン timeline（timelineOf。攻撃の速さで割ったもの）で出すときの、踏み込みの計画と、狙いを固定する時刻
 -- （型を出し始めてからの秒）。判定の時刻ごとに型の Fumikomi スタッドを、判定の時刻に終わる FumikomiJikan 秒で踏み込む。
 -- 狙いは最初の判定の NeraiKotei 秒前に固定し（型の Tsuibi が無ければ始めから）、踏み込みはその前には始めない。
--- Fumikomi の無い型は踏み込まない（空の計画）
-function Kata.fumikomiOf(def: Def, timeline: ActionState.Timeline, params: Params?): (Fumikomi.Plan, number)
+-- Fumikomi の無い型は踏み込まない（空の計画）。
+-- utsushi は型の速さの写し（utsushiOf。#426。timeline がその写しで実時間に直したもののときに渡す）。計画と狙いを固定する時刻を
+-- 表の時間で決めてから実時間に写すので、踏み込む距離は同じで、区間は骨の動きの同じ所に重なる（秒が縮んだ分だけ速く進む）。
+-- 3 つ目の返り値は、狙いを固定するまでの向き直り（追尾）の速さに掛ける倍率（縮んだ間に同じ角度まで向き直れる。等倍なら 1）
+function Kata.fumikomiOf(
+	def: Def,
+	timeline: ActionState.Timeline,
+	params: Params?,
+	utsushi: KataHayasa.Utsushi?
+): (Fumikomi.Plan, number, number)
 	local p = params or Config.Kata
 	local times: { number } = {}
 	for _, scheduled in ActionState.hits(timeline) do
-		table.insert(times, scheduled.at)
+		table.insert(times, KataHayasa.motoOf(utsushi, scheduled.at))
 	end
-	local first = times[1] or timeline.Startup
+	local first = times[1] or KataHayasa.motoOf(utsushi, timeline.Startup)
 	local lockAt = Fumikomi.lockAt(first, p.NeraiKotei, def.Tsuibi or 0)
-	return Fumikomi.plan(times, def.Fumikomi or 0, p.FumikomiJikan, lockAt), lockAt
+	local plan = Fumikomi.plan(times, def.Fumikomi or 0, p.FumikomiJikan, lockAt)
+	if not utsushi then
+		return plan, lockAt, 1
+	end
+	for _, kukan in plan do
+		kukan.start = KataHayasa.jitsuOf(utsushi, kukan.start)
+		kukan.finish = KataHayasa.jitsuOf(utsushi, kukan.finish)
+	end
+	return plan, KataHayasa.jitsuOf(utsushi, lockAt), KataHayasa.hiOf(utsushi, 0, lockAt)
 end
 
 -- 型 def が、岩と道の障壁の壁に遮られる型か（Saegirareru。#91）

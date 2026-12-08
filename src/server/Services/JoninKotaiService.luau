@@ -517,6 +517,8 @@ type Kotai = {
 	erabi: Kata.ErabiKiroku?,
 	-- 型の間隔の記録（掛けた倍率・引いた間隔・実際に空いた秒。確認用。窓口の DumpJoninKotai の kankaku。#331）
 	kankaku: Kata.KankakuKiroku?,
+	-- 最後に出し始めた型の秒の記録（確認用。窓口の DumpJoninKotai の kataByo。#426。kataTimelineOf が書く）
+	kataByo: { [string]: any }?,
 	-- 味方軍の個体が敵軍の将の個体を狙う判断（#361。Engun.neraiOf。engunKohoWo と engunKimeru が書く）。
 	-- engunNerai は、今狙っている敵軍の将を狙う理由（Dochu 加勢の枠で入った・AiteNashi ほかに戦う相手がいないので向かった。
 	-- 敵軍の将を狙っていない間は nil）。engunKoho は、最後の判断で狙えた敵軍の将の個体ごとの理由。engunAiteAri は、最後の
@@ -1028,6 +1030,34 @@ JoninKotaiService.engunAtari = {} :: { [string]: { kaisu: number, damage: number
 JoninKotaiService.yochoRireki = require(ReplicatedStorage.Shared.YochoRireki).new()
 -- 出し始めた型の数（#332 の確認用。KataKazoe.luau。型を出し始めた時に ugokiWo が数え、窓口の DumpKataKazu で読む）
 JoninKotaiService.kataKazoe = require(ReplicatedStorage.Shared.KataKazoe).new(os.clock())
+
+-- 個体 kotai（将 jonin）が型 entry を今から出すときのタイムラインと、型の速さの写し（#426。KataHayasa.luau）。型の速さは将の
+-- 今の強さの組の欄（Kata.hayasaOf。Stats 節の TsuyosaKumi の KataHayasa。組の無い将は 1 で今までどおり）で、人物では分けない。
+-- 写しを個体の Attribute に書く（等倍なら消す。前の型の写しを残さない）。骨の動きと型の見た目を描く側（UgokiController・
+-- KataEnshutsuController ほか）がこれを読んで、サーバーの判定と同じ写しで秒を引くので、型の見た目と骨の動きの始めの
+-- Attribute（kusariWo・ugokiWo）より先に呼ぶ。確認用に、出し始めた型の秒を kotai.kataByo に残す（DumpJoninKotai）
+function JoninKotaiService.kataTimelineOf(
+	kotai: Kotai,
+	jonin: Jonin.Jonin,
+	entry: Kata.Entry
+): (ActionState.Timeline, Kata.Utsushi?)
+	local hayasa = Kata.hayasaOf(jonin.tsuyosa)
+	local utsushi = Kata.utsushiOf(entry.def, jonin.stats.AttackSpeed, hayasa)
+	local timeline = Kata.timelineOf(entry.def, jonin.stats.AttackSpeed, hayasa)
+	require(ReplicatedStorage.Shared.KataHayasa).kaku(kotai.model, utsushi)
+	local function marume(value: number): number
+		return math.floor(value * 1000 + 0.5) / 1000
+	end
+	kotai.kataByo = {
+		kata = entry.id,
+		hayasa = hayasa,
+		tobai = if utsushi then marume(utsushi.tobai) else nil,
+		yobi = marume(timeline.Startup),
+		hantei = marume(timeline.Active),
+		ato = marume(timeline.Recovery),
+	}
+	return timeline, utsushi
+end
 
 -- 型 kataId を出し始めた個体 model に、人物ごとの動き（#194。Ugoki.luau）があれば動きの名前と始めた時刻を書き（全員の画面の
 -- UgokiController が骨に書く）、出し始めた型として数える。判定のある型（startRun）も見た目だけの型（startFuri）もここを通る。
@@ -2362,13 +2392,19 @@ end
 
 -- 分銅か目の光か体の大きさか空の色の変わる型か、人物の型の見た目（Enshutsu。#194 の本人の依頼 2026-11-24）のある型なら、
 -- クライアントが描けるよう、型 ID・攻撃の速さ・型を出し始めたサーバーの時刻を個体の Attribute に書く（#108）
-local function kusariWo(kotai: Kotai, entry: Kata.Entry, attackSpeed: number, furi: boolean?)
+local function kusariWo(
+	kotai: Kotai,
+	entry: Kata.Entry,
+	attackSpeed: number,
+	timeline: ActionState.Timeline,
+	furi: boolean?
+)
 	-- 分身の出る型（Bunshin。#293）は、型 ID と、分身の出る間（判定の出ている間）のサーバーの時刻を個体の Attribute に書く。
 	-- 描くのはクライアントの BunshinController。単騎の見た目だけの型（判定なし）では出さない。分銅の型の Attribute（Kusari.AT）は
 	-- 待機の姿などほかの見た目も読むので、使い回さない
 	if entry.def.Bunshin and not furi then
 		local Bunshin = require(ReplicatedStorage.Shared.Bunshin)
-		local kara, made = Bunshin.aidaOf(Kata.timelineOf(entry.def, attackSpeed))
+		local kara, made = Bunshin.aidaOf(timeline)
 		local ima = workspace:GetServerTimeNow()
 		kotai.model:SetAttribute(Bunshin.KATA, entry.id)
 		kotai.model:SetAttribute(Bunshin.KARA, ima + kara)
@@ -2472,12 +2508,13 @@ local function startRun(
 	kotai.hangeki = nil
 	Hanno.stopWalking(kotai.body)
 	faceToward(kotai, targetPosition)
-	local timeline = Kata.timelineOf(entry.def, jonin.stats.AttackSpeed)
+	local timeline, utsushi = JoninKotaiService.kataTimelineOf(kotai, jonin, entry)
 	local duration = ActionState.duration(timeline)
 	local yobiDosa = timeline.Startup
 	local origin = Hitbox.originOf(kotai.root)
 	local look: Vector3 = origin.look
-	local plan, lockAt = Kata.fumikomiOf(entry.def, timeline)
+	-- 型の速さの写し（#426）があれば、踏み込む距離は同じで区間だけが縮み、向き直りはその分だけ速くなる
+	local plan, lockAt, tsuibiBai = Kata.fumikomiOf(entry.def, timeline, nil, utsushi)
 	local run: Run = {
 		id = entry.id,
 		look = look,
@@ -2540,7 +2577,7 @@ local function startRun(
 			plan = plan,
 			aite = target,
 			tsuibi = tsuibi,
-			tsuibiSokudo = Config.Kata.TsuibiSokudo,
+			tsuibiSokudo = Config.Kata.TsuibiSokudo * tsuibiBai,
 			lockAt = lockAt,
 			passable = if MichiShohekiService.isActive()
 				then function(x: number, z: number): boolean
@@ -2595,7 +2632,7 @@ local function startRun(
 	kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
 	kotai.model:SetAttribute(KATA_OWARI_ATTRIBUTE, workspace:GetServerTimeNow() + duration)
 	kataNageWo(kotai, run)
-	kusariWo(kotai, entry, jonin.stats.AttackSpeed)
+	kusariWo(kotai, entry, jonin.stats.AttackSpeed, timeline)
 	if entry.def.MusouHatsudo then
 		SoundPlayer.playMusouHatsudo(kotai.root)
 	end
@@ -2689,7 +2726,7 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 		Hanno.stopWalking(kotai.body)
 		faceToward(kotai, aitePosition)
 	end
-	local timeline = Kata.timelineOf(entry.def, jonin.stats.AttackSpeed)
+	local timeline = JoninKotaiService.kataTimelineOf(kotai, jonin, entry)
 	local duration = ActionState.duration(timeline)
 	local run: Run = {
 		id = entry.id,
@@ -2714,7 +2751,7 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 		kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
 		kotai.model:SetAttribute(KATA_OWARI_ATTRIBUTE, workspace:GetServerTimeNow() + duration)
 		kataNageWo(kotai, run)
-		kusariWo(kotai, entry, jonin.stats.AttackSpeed, true)
+		kusariWo(kotai, entry, jonin.stats.AttackSpeed, timeline, true)
 	end
 	run.track = playMotion(kotai, entry.id, duration, timeline)
 	JoninKotaiService.ugokiWo(kotai.model, kotai.id, entry.id, timeline.Startup)
@@ -3956,6 +3993,9 @@ local function registerDebugCommands()
 			.. "型の間隔の記録 kankaku（#331。強さの組の倍率 bairitsu・型を出し終えて間隔を引いた回数 kaisu・引いた間隔の平均 machi と"
 			.. "最後の値 saigo・出し終えてから次の型を抽選で出し始めるまでの実際の秒を測った回数 akiKaisu と平均 aki。型を出し終える"
 			.. "までは無い）・"
+			.. "最後に出し始めた型の秒 kataByo（#426。型 ID kata・型の速さ hayasa（将の強さの組の欄 KataHayasa。無い将は 1）・"
+			.. "等倍の間 tobai（大技の予備動作。通常の型は 0、等倍の将には無い）・写した後の予備動作 yobi・判定 hantei・後隙 ato の秒。"
+			.. "型を出すまでは無い）・"
 			.. "同じ相手を狙う敵軍の将がほかにいる間は semeNarabi（#196。同じ相手を狙う将の数 ninzu・ずらした側 gawa（1・-1。0 は"
 			.. "ずらしていない）・相手から見た今の向き moto とずらした後の向き kaku とその差 zure（度。東が 0、+z の側が正）・相手の周りの"
 			.. "止まる位置 saki（寄せる前）・判断からの秒数 mae。1 人だけで狙う間と SetKasanari off の間は無い）・"
@@ -4033,6 +4073,7 @@ local function registerDebugCommands()
 					semeNarabi = if kotai.target then Kasanari.shoSemeYosuOf(kotai.model) else nil,
 					erabi = kotai.erabi,
 					kankaku = Kata.kankakuDumpOf(kotai.kankaku),
+					kataByo = kotai.kataByo,
 					kata = if kotai.run then kotai.run.id else nil,
 					furi = if kotai.run and kotai.run.furi then true else nil,
 					kosenFuri = if kotai.run and kotai.run.kosen then true else nil,
@@ -4556,10 +4597,21 @@ local function registerDebugCommands()
 				saki, sakiRef = Vector3.new(here.X + mx, saki.Y, here.Z + mz), nil
 			end
 			startRun(kotai, jonin, entry, saki, aite, now, sakiRef)
-			local yobiDosa = round(Kata.timelineOf(entry.def, jonin.stats.AttackSpeed).Startup)
+			-- 型の速さ（将の強さの組の欄 KataHayasa。#426）が 1 でない将は、速さと、写した後の全体の秒も返す
+			local hayasa = Kata.hayasaOf(jonin.tsuyosa)
+			local timeline = Kata.timelineOf(entry.def, jonin.stats.AttackSpeed, hayasa)
+			local yobiDosa = round(timeline.Startup)
 			local away = round(best)
 			local mukiBun = if kakudo then `、相手の方から {kakudo} 度回した向き` else ""
-			return `{jonin.displayName} が {chosen.ref.Name} へ型 {entry.id} を出した（予備動作 {yobiDosa} 秒、{away} スタッド先{mukiBun}）`
+			local function marume(value: number): number
+				return math.floor(value * 1000 + 0.5) / 1000
+			end
+			local hayasaBun = if hayasa ~= 1
+				then `、型の速さ {hayasa} 倍で予備動作 {marume(timeline.Startup)} 秒・全体 {marume(
+					ActionState.duration(timeline)
+				)} 秒`
+				else ""
+			return `{jonin.displayName} が {chosen.ref.Name} へ型 {entry.id} を出した（予備動作 {yobiDosa} 秒、{away} スタッド先{mukiBun}{hayasaBun}）`
 		end
 	)
 end
