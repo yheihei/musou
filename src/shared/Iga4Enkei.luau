@@ -170,8 +170,9 @@ function Iga4Enkei.karadaOf(takasa: ((x: number, z: number) -> (number, number?)
 	return list
 end
 
--- 部品の並びを組む（Roblox に依存しない。位置は区画の中心からの x・z と、床の上の面からの高さ y）
-function Iga4Enkei.buhinOf(): { Buhin }
+-- 部品の並びを組む（Roblox に依存しない。位置は区画の中心からの x・z と、床の上の面からの高さ y）。takasa は地形の高さの図
+-- （省くと Iga4Chikei.takasa。地形を段の倍率を変えて描く時は、道具がその図を渡す）
+function Iga4Enkei.buhinOf(takasa: ((x: number, z: number) -> (number, number?))?): { Buhin }
 	local list: { Buhin } = {}
 	local kazu: { [string]: number } = {}
 	local function oku(
@@ -205,7 +206,7 @@ function Iga4Enkei.buhinOf(): { Buhin }
 	end
 
 	-- 山並みの身代わり
-	for _, k in Iga4Enkei.karadaOf() do
+	for _, k in Iga4Enkei.karadaOf(takasa) do
 		oku(
 			`Yama{k.gawa}`,
 			k.x,
@@ -252,8 +253,13 @@ export type Api = { Instance: any, Vector3: any, CFrame: any, Color3: any, Enum:
 
 -- 遠景を親なしの Model で組む（口は Iga3Enkei.kumu と同じ）。chushin は区画の中心（ワールド）、streaming は読み込み方
 -- （"Persistent"・"LevelOfDetail"・"Atomic"。山並みの身代わりは読み込みの外から見せる物なので、Persistent で置く）。
--- 部品の数も返す。どの部品も見た目だけで、影を落とさない
-function Iga4Enkei.kumu(api: Api, chushin: { x: number, z: number }, streaming: string): (any, number)
+-- 部品の数も返す。どの部品も見た目だけで、影を落とさない。takasa は地形の高さの図（省くと Iga4Chikei.takasa）
+function Iga4Enkei.kumu(
+	api: Api,
+	chushin: { x: number, z: number },
+	streaming: string,
+	takasa: ((x: number, z: number) -> (number, number?))?
+): (any, number)
 	local Enum = api.Enum
 	local model = api.Instance.new("Model")
 	model.Name = Iga4Enkei.MODEL
@@ -266,7 +272,7 @@ function Iga4Enkei.kumu(api: Api, chushin: { x: number, z: number }, streaming: 
 		model.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
 	end
 	local kazu = 0
-	for _, buhin in Iga4Enkei.buhinOf() do
+	for _, buhin in Iga4Enkei.buhinOf(takasa) do
 		local part = api.Instance.new("Part")
 		part.Name = buhin.name
 		part.Anchored = true

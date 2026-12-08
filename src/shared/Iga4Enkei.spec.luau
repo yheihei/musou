@@ -132,11 +132,19 @@ test(
 			expect(sageta[index].z).toBe(k.z)
 			expect(sageta[index].y).toBeNear(k.y - 50, 1e-6)
 		end
-		local taira = Iga4Enkei.karadaOf(function(): (number, number?)
+		local function tairaZu(): (number, number?)
 			return 100, nil
-		end)
-		for _, k in taira do
+		end
+		for _, k in Iga4Enkei.karadaOf(tairaZu) do
 			expect(k.y + k.hy).toBeNear(100 - Iga4Enkei.UMERU, 1e-6)
+		end
+		-- 部品の並びも、渡した図で組む（道具が、段の倍率を変えた地形の図を渡す）
+		for index, buhin in Iga4Enkei.buhinOf(tairaZu) do
+			if index <= #karada then
+				expect(buhin.y + buhin.sy / 2).toBeNear(100 - Iga4Enkei.UMERU, 1e-3)
+			else
+				expect(buhin).toEqual(list[index])
+			end
 		end
 	end
 )
