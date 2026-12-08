@@ -3673,6 +3673,7 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Butai.Heisu.Iga4 = Config.Butai.Heisu.Iga4
 	SNAPSHOT.Butai.HeisuBairitsu.Iga4 = Config.Butai.HeisuBairitsu.Iga4
 	SNAPSHOT.Shiki.StageInitial.Iga4 = Config.Shiki.StageInitial.Iga4
+	SNAPSHOT.Kyoten.StageTaikyu.Iga4 = Config.Kyoten.StageTaikyu.Iga4
 	expect(Config).toEqual(SNAPSHOT)
 	-- 確かめるために消した毒を戻す
 	for _, index in { 4, 5, 6 } do

@@ -19,6 +19,7 @@ local Karada = require("./Karada")
 local Kata = require("./Kata")
 local Keshiki = require("./Keshiki")
 local Ketchaku = require("./Ketchaku")
+local Kyoten = require("./Kyoten")
 local Moji = require("./Moji")
 local Mon = require("./Mon")
 local OkimonoMitame = require("./OkimonoMitame")
@@ -1186,6 +1187,43 @@ test(
 			table.insert(saku, butai.kyoten)
 		end
 		expect(saku).toEqual({ "SakuNishi", "SakuNaka", "SakuHigashi" })
+	end
+)
+
+test(
+	"関の陣は固い（#405 の PM判断 2026-12-08 09:10）: 敵軍のものの間だけ耐久の上限が高く、ほかの敵軍の拠点は 80・本陣 300、味方軍の拠点は 60・本陣 120 のまま。味方軍が取った後の関の陣は 60。守備 45 と予備兵 90 は変えず、耐久はその合計より多い",
+	function()
+		local function jogenOf(id: string, honjin: boolean, gun: "Mikatagun" | "Tekigun", stageId: string?): number
+			return Kyoten.maxTaikyu(Kyoten.new(id, honjin, gun, nil, stageId or STAGE_ID))
+		end
+		local byId = Config.Kyoten.StageTaikyu.Iga4.Tekigun.ById :: { [string]: number }
+		local ids = {}
+		for id in byId do
+			table.insert(ids, id)
+		end
+		expect(ids).toEqual({ "SekiJin" })
+		local seki = jogenOf("SekiJin", false, "Tekigun")
+		expect(seki).toBe(byId.SekiJin)
+		-- 開始時の耐久もこの上限から
+		expect(Kyoten.new("SekiJin", false, "Tekigun", nil, STAGE_ID).taikyu).toBe(seki)
+		for _, kyoten in haichi.kyoten do
+			local kitai = if kyoten.id == "SekiJin"
+				then seki
+				elseif kyoten.gun == "Tekigun" then (if kyoten.honjin then 300 else 80)
+				else (if kyoten.honjin then 120 else 60)
+			expect(`{kyoten.id} {jogenOf(kyoten.id, kyoten.honjin, kyoten.gun)}`).toBe(`{kyoten.id} {kitai}`)
+		end
+		-- 味方軍が取った後は味方軍の通常拠点の上限。ほかのステージの同じ ID の拠点には掛からない
+		expect(jogenOf("SekiJin", false, "Mikatagun")).toBe(60)
+		expect(jogenOf("SekiJin", false, "Tekigun", "Iga3")).toBe(80)
+		expect(jogenOf("SekiJin", false, "Tekigun", "Iga1")).toBe(80)
+		-- 守備は 45 のまま（本人の確定 2026-12-07）。予備兵はその 2 倍。耐久はその合計（守備の兵が倒れて減る分）より多く、
+		-- 残りは攻める軍が範囲にいる間の時間の減りで落ちる（見積もりは Config.luau の伊賀4 の節）
+		local shubi = Haichi.heisuOf(STAGE_ID, "TekiSeki") :: number
+		expect(shubi).toBe(45)
+		expect(Config.Gundan.YobiheiRate).toBe(2)
+		expect(seki > shubi * (1 + Config.Gundan.YobiheiRate)).toBe(true)
+		expect(seki > Config.Kyoten.Taikyu.Tekigun.Kyoten).toBe(true)
 	end
 )
 

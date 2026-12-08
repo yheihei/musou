@@ -179,7 +179,7 @@ test(
 )
 
 test(
-	"耐久の上限は全部のステージ（試験用ステージ Test も）で、通常拠点が敵軍 80・味方軍 60、本陣が敵軍 300・味方軍 120。ステージの上書きは伊賀2 の五の砦と伊賀3 の城内だけ（#134 の PM判断 10/22 15:36・18:41 ごろ、#86 の PM判断 11/04 20:47）",
+	"耐久の上限は全部のステージ（試験用ステージ Test も）で、通常拠点が敵軍 80・味方軍 60、本陣が敵軍 300・味方軍 120。ステージの上書きは伊賀2 の五の砦と伊賀3 の城内と伊賀4 の関の陣だけ（#134 の PM判断 10/22 15:36・18:41 ごろ、#86 の PM判断 11/04 20:47）",
 	function()
 		local count = 0
 		for stageId, haichi in Haichi.definitions do
@@ -199,6 +199,10 @@ test(
 					local iga3Soto = { ZensenJin = true, NishiTake = true, HigashiSawa = true }
 					if stageId == "Iga3" and gun == "Tekigun" and not iga3Soto[entry.id] then
 						jogen = if entry.honjin then 600 else 160
+					end
+					-- 伊賀4 の関の陣だけ、敵軍の間は固い（#405。値は Studio で測って決めるので、今の値と比べる。Iga4.spec.luau）
+					if stageId == "Iga4" and entry.id == "SekiJin" and gun == "Tekigun" then
+						jogen = (Config.Kyoten.StageTaikyu.Iga4.Tekigun.ById :: { [string]: number }).SekiJin
 					end
 					expect(kyoten.taikyu).toBe(jogen)
 					expect(Kyoten.maxTaikyu(kyoten)).toBe(jogen)
@@ -275,7 +279,7 @@ test(
 )
 
 test(
-	"Kyoten 節は敵軍 80・300、味方軍 60・120 の上限と満耐久の制圧（SeiatsuRate 1）で、ステージの上書き（StageTaikyu）は伊賀2 の新しい配置の五の砦と、伊賀3 の城内の 7 拠点（2 倍。#323）だけ",
+	"Kyoten 節は敵軍 80・300、味方軍 60・120 の上限と満耐久の制圧（SeiatsuRate 1）で、ステージの上書き（StageTaikyu）は伊賀2 の新しい配置の五の砦と、伊賀3 の城内の 7 拠点（2 倍。#323）と、伊賀4 の関の陣（#405）だけ",
 	function()
 		expect(Config.Kyoten.Taikyu).toEqual({
 			Mikatagun = { Kyoten = 60, Honjin = 120 },
@@ -299,6 +303,14 @@ test(
 						NinoNishi = 160,
 						NinoHigashi = 160,
 					},
+				},
+			},
+			-- 伊賀4 は関の陣だけ（#405。値は Studio で測って決めるので、ここでは今の値と比べる。大きさの検査は Iga4.spec.luau）
+			Iga4 = {
+				Tekigun = {
+					Kyoten = 80,
+					Honjin = 300,
+					ById = { SekiJin = (Config.Kyoten.StageTaikyu.Iga4.Tekigun.ById :: { [string]: number }).SekiJin },
 				},
 			},
 		})
