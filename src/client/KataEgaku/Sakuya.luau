@@ -46,8 +46,11 @@ local TSUBU_OKISA = 0.45
 -- 型ごとの形（閃きの十字の傾きと、花びらの輪を出すか。SakuyaEnshutsu.KATACHI）
 type Katachi = SakuyaEnshutsu.Katachi
 
--- 手裏剣の出る手元の関節（個体 → 関節。体が消えたら一緒に消える）
-local teNoKansetsu: { [Model]: Instance } = setmetatable({}, { __mode = "k" }) :: any
+-- 関節がまだ届いていない体を探し直す秒
+local SAGASU_KANKAKU = 1
+
+-- 手裏剣の出る手元の関節（個体 → 関節と、次に探し直す時刻。体が消えたら一緒に消える）
+local teNoKansetsu: { [Model]: { joint: Instance?, tsugi: number } } = setmetatable({}, { __mode = "k" }) :: any
 
 -- 体の向き（水平）
 local function mukiOf(root: BasePart): Vector3
@@ -59,9 +62,17 @@ end
 -- 手裏剣の出る手元の今の位置（NageShurikenController の teOf と同じ。骨の体は右の手首の骨、R15 の体は右手の部品。
 -- 無ければ体の位置）
 local function teOf(model: Model, root: BasePart): Vector3
-	local joint: Instance? = teNoKansetsu[model]
-	if not joint or not joint:IsDescendantOf(model) then
+	local oboe = teNoKansetsu[model]
+	if not oboe then
+		oboe = { joint = nil, tsugi = 0 }
+		teNoKansetsu[model] = oboe
+	end
+	local joint = oboe.joint
+	if joint and not joint:IsDescendantOf(model) then
 		joint = nil
+	end
+	if not joint and os.clock() >= oboe.tsugi then
+		oboe.tsugi = os.clock() + SAGASU_KANKAKU
 		if Appearance.isBoneBody(model) then
 			local name = Kiseki.boneOf("RightWrist") or "RightHand"
 			for _, descendant in model:GetDescendants() do
@@ -73,10 +84,8 @@ local function teOf(model: Model, root: BasePart): Vector3
 		else
 			joint = model:FindFirstChild("RightHand")
 		end
-		if joint then
-			teNoKansetsu[model] = joint
-		end
 	end
+	oboe.joint = joint
 	if joint and joint:IsA("Bone") then
 		return joint.TransformedWorldCFrame.Position
 	elseif joint and joint:IsA("BasePart") then
