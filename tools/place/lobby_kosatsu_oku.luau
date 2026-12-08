@@ -28,6 +28,12 @@
 --   作り直す。どちらも PM が決める
 -- - となりの板との間は 4.86 と 7.35。笠木（板より左右に KASAGI_DERU）と屋根（YANE_DERU）は、となりと当たらない長さにした
 --   （前は 3 と 2）
+-- - ここまでの計算は、体が出る位置の真ん中（x 0）に立ち、カメラが真後ろにある時のもの。体が左右に d ずれると、板の面の
+--   柱の線は逆へ 0.70 × d 動くので、字に掛からないのは左右 0.35 まで（MODE check の「sideways」の行）。#422 の画 3 枚
+--   （docs/shots/422/2026-12-08-fuda-*.jpg）では、真ん中の柱が画面の真ん中から PC で +56 px・iPad で −41 px・スマホ横で −28 px
+--   ずれていて、体は出る位置（12 × 12）の真ん中から左へ 2.9・右へ 2.7・右へ 4.4 に立っていた（左右の柱は真ん中の柱に対して
+--   対称なので、向きでなく位置のずれ）。出るたびに立つ所が変わるなら、板の置き方だけでは「出た直後に柱が字に掛からない」を
+--   毎回は満たせない（出る位置を小さくする・出た体を真ん中へ置く、は PM が決める）
 -- - 庭の手前に立つと自分の庭の柱は消える（Config の Boshu 節の ChikaKyori）
 -- - 板は地面から OKU.shita 持ち上げる（庭の幟・陣幕・立っている人の頭・札「出陣」ごしに見える高さ）。柱は地面まで延ばす
 -- - 庭の奥の縁と板の間（z −27〜OKU.z）は、近くで読む場所。右の外の Kosatsu3 は、出た直後の画面には一部しか入らない
@@ -202,6 +208,27 @@ function LobbyKosatsuOku.kakaruOf(hashira: { Hashira }, a0: number, a1: number):
 		end
 	end
 	return math.max(kakaru, 0), amari
+end
+
+-- 出た体が出る位置の真ん中から左右にずれても、どの柱も板の字と絵に掛からない幅（片側。KIZAMI 刻みで、SAGASU まで探す）
+LobbyKosatsuOku.ZURE = { kizami = 0.05, sagasu = 6 }
+function LobbyKosatsuOku.zureOf(oku: Oku, niwa: Niwa, h: number): number
+	local oki = LobbyKosatsuOku.okiOf(oku, niwa, h)
+	local z = LobbyKosatsuOku.ZURE
+	local daijobu = 0
+	for n = 0, math.floor(z.sagasu / z.kizami + 0.5) do
+		local d = n * z.kizami
+		for _, muki in { -1, 1 } do
+			local hashira = LobbyKosatsuOku.hashiraOf(oku, niwa, muki * d, LobbyKosatsuOku.CAMERA.ushiro)
+			for _, o in oki do
+				if LobbyKosatsuOku.kakaruOf(hashira, o.naka0, o.naka1) > 0 then
+					return daijobu
+				end
+			end
+		end
+		daijobu = d
+	end
+	return daijobu
 end
 
 -- 板（CFrame・高さ h・絵の枚数 mai）の高札の部品の表。柱は shitaY（ワールドの高さ）まで延ばす
@@ -544,6 +571,15 @@ function LobbyKosatsuOku.run(env: Env, mode: string, tameshi: boolean, oku: Oku,
 	if amariMin < 0 then
 		return stop("a pillar covers the text of a board from the spawn camera. move OKU.z back")
 	end
+	table.insert(
+		lines,
+		string.format(
+			"sideways: no pillar covers text while the body stands within %.2f of the spawn center line (the pillar lines move %.2f per stud; the SpawnLocation is %.0f wide)",
+			LobbyKosatsuOku.zureOf(oku, niwa, h),
+			(cam.ushiro - oku.z) / (cam.ushiro - niwa.z) - 1,
+			spawn.Size.X
+		)
+	)
 	-- となりの板との間。笠木が当たらないこと
 	for i = 2, #oki do
 		local aki = oki[i].x0 - oki[i - 1].x1

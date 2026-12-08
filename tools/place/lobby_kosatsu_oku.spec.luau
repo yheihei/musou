@@ -303,6 +303,31 @@ test(
 )
 
 test(
+	"柱が字に掛からないのは、体が出る位置の真ん中から左右 0.3〜0.5 まで。出る位置の幅（左右 6）までは持たない",
+	function()
+		local cam = LobbyKosatsuOku.CAMERA
+		local yurusu = LobbyKosatsuOku.zureOf(OKU, NIWA, 16)
+		expect(yurusu >= 0.3 and yurusu <= 0.5).toBe(true)
+		-- 体が右へ d ずれると、板の面の柱の線は左へ 0.70 × d 動く
+		local d = cam.ushiro - OKU.z
+		local zureta = LobbyKosatsuOku.hashiraOf(OKU, NIWA, 1, cam.ushiro)
+		expect(zureta[2].x).toBeNear(1 - d / 32.1, 1e-9)
+		expect(d / 32.1 - 1 > 0.69 and d / 32.1 - 1 < 0.71).toBe(true)
+		-- #422 の画では体が真ん中から 2.7〜4.4 ずれていた（道具の頭の説明）。その幅では、どこかの板の字に柱が掛かる
+		local oki = LobbyKosatsuOku.okiOf(OKU, NIWA, 16)
+		for _, zure in { -2.9, 2.7, 4.4 } do
+			local hashira = LobbyKosatsuOku.hashiraOf(OKU, NIWA, zure, cam.ushiro)
+			local kakaru = 0
+			for _, o in oki do
+				kakaru = math.max(kakaru, (LobbyKosatsuOku.kakaruOf(hashira, o.naka0, o.naka1)))
+			end
+			expect(kakaru > 1).toBe(true)
+		end
+		expect(yurusu < 6).toBe(true)
+	end
+)
+
+test(
 	"出た直後の画面（iPad・PC・スマホ横）に、操作と前半の 2 枚は全部入る。右の外の 1 枚は一部だけ。操作の板は左上の札の外",
 	function()
 		local oki = LobbyKosatsuOku.okiOf(OKU, NIWA, 16)
@@ -414,6 +439,12 @@ test(
 			)
 		).toBe(true)
 		expect(aru(out, "text is 0.58 clear of the pillars. card frames: 0.50 clear")).toBe(true)
+		expect(
+			aru(
+				out,
+				"sideways: no pillar covers text while the body stands within 0.35 of the spawn center line (the pillar lines move 0.70 per stud; the SpawnLocation is 12 wide)"
+			)
+		).toBe(true)
 		expect(aru(out, "gap Kosatsu - Kosatsu2: 4.86")).toBe(true)
 		expect(aru(out, "gap Kosatsu2 - Kosatsu3: 7.35")).toBe(true)
 		expect(aru(out, "from front of area 2 (own pillar hidden): pillars cover text of Kosatsu3")).toBe(true)
