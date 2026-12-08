@@ -1415,11 +1415,12 @@ function Vfx.sakuretsu(origin: HitShape.Origin, toge: { GuardCounterEnshutsu.Tog
 	local y = jimenOf(position) + def.Uki
 	local model = matome(GuardCounterEnshutsu.SAKURETSU, def.Nokori + 0.05)
 	model:SetAttribute("Kazu", #toge)
-	-- 点の Attachment を付ける台。世界の原点に置き、Attachment の位置をそのまま世界の位置にする
+	-- 点の Attachment を付ける台。判定の原点に向きなしで置き、Attachment の位置は台からの差で書く（#428。前は世界の原点に
+	-- 置いていて、原点から遠い区画では StreamingEnabled の読み込みの外になり、台ごとクライアントへ届かず何も出なかった）
 	local dai = Instance.new("Part")
 	dai.Name = "Dai"
 	dai.Size = Vector3.one * 0.05
-	dai.CFrame = CFrame.identity
+	dai.CFrame = CFrame.new(position)
 	dai.Transparency = 1
 	mitameBuhin(dai)
 	dai.Parent = model
@@ -1436,7 +1437,7 @@ function Vfx.sakuretsu(origin: HitShape.Origin, toge: { GuardCounterEnshutsu.Tog
 		local muki = CFrame.fromAxisAngle(Vector3.yAxis, -math.rad(hon.yaw)):VectorToWorldSpace(forward)
 		local moto = Vector3.new(position.X, y, position.Z) + forward * hon.moto
 		local ne = Instance.new("Attachment")
-		ne.Position = moto + muki * hon.kara
+		ne.Position = moto + muki * hon.kara - position
 		ne.Parent = dai
 		local saki = Instance.new("Attachment")
 		saki.Position = ne.Position + muki * 0.1
@@ -1455,7 +1456,7 @@ function Vfx.sakuretsu(origin: HitShape.Origin, toge: { GuardCounterEnshutsu.Tog
 		beam.Parent = dai
 		local nagasa = hon.made - hon.kara
 		local owari = moto + muki * hon.made + Vector3.new(0, nagasa * agari, 0)
-		table.insert(tweens, TweenService:Create(saki, nobi, { Position = owari }))
+		table.insert(tweens, TweenService:Create(saki, nobi, { Position = owari - position }))
 		table.insert(tweens, TweenService:Create(beam, hosoru, { Width0 = 0 }))
 		tooi = math.max(tooi, (Vector3.new(owari.X, position.Y, owari.Z) - position).Magnitude)
 	end
@@ -1483,11 +1484,12 @@ function Vfx.tsumeato(origin: HitShape.Origin, kizu: { GuardCounterEnshutsu.Kizu
 	local migi = forward:Cross(Vector3.yAxis)
 	local model = matome(GuardCounterEnshutsu.TSUMEATO, def.Nokori + 0.05)
 	model:SetAttribute("Kazu", #kizu)
-	-- 点の Attachment を付ける台。世界の原点に置き、Attachment の位置をそのまま世界の位置にする
+	-- 点の Attachment を付ける台。判定の原点に向きなしで置き、Attachment の位置は台からの差で書く（#428。前は世界の原点に
+	-- 置いていて、原点から遠い区画では StreamingEnabled の読み込みの外になり、台ごとクライアントへ届かず何も出なかった）
 	local dai = Instance.new("Part")
 	dai.Name = "Dai"
 	dai.Size = Vector3.one * 0.05
-	dai.CFrame = CFrame.identity
+	dai.CFrame = CFrame.new(position)
 	dai.Transparency = 1
 	mitameBuhin(dai)
 	dai.Parent = model
@@ -1512,11 +1514,11 @@ function Vfx.tsumeato(origin: HitShape.Origin, kizu: { GuardCounterEnshutsu.Kizu
 		local moto = Vector3.new(motoFlat.X, jimenOf(motoFlat) + def.Uki, motoFlat.Z)
 		local saki = Vector3.new(sakiFlat.X, jimenOf(sakiFlat) + def.Takasa, sakiFlat.Z)
 		local naka = Instance.new("Attachment")
-		naka.Position = (moto + saki) / 2
+		naka.Position = (moto + saki) / 2 - position
 		naka.Parent = dai
 		for _, hashi in { moto, saki } do
 			local togari = Instance.new("Attachment")
-			togari.Position = hashi
+			togari.Position = hashi - position
 			togari.Parent = dai
 			local beam = Instance.new("Beam")
 			beam.Attachment0 = naka
