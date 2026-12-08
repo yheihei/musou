@@ -13,6 +13,7 @@
 -- - SakuyaUchi（1 段目・直打ち）: 閃きは縦に長い十字（上から打ち下ろす）
 -- - SakuyaKaeshi（2 段目・返し）: 閃きは横に長い十字（水平に払う）
 -- - SakuyaTobi（3 段目・跳んで打ち下ろし）: 閃きは斜めの十字。手裏剣の届いた所に、花びら（Kazu 枚）が輪に散って消える
+--   （輪は水平で、高さは足もとから 3.6 より下げない）
 --
 -- 飛ぶ道は、本物の手裏剣と同じ（個体の Attribute の KataNage…。投げた手元から、壁で打ち切られた判定の直線の端へ。
 -- ShurikenMitame.kataMichiOf）。見た目は直線の幅と届く長さの中に収め、地面には何も置かない（足元の予兆を覆わない）。
@@ -37,9 +38,10 @@ local SENKO_FUTOSA = 0.18
 -- 残光の帯の、後ろの端の太さと、手裏剣の側の透明度（手裏剣と、手裏剣の短い残光が透けて見える）
 local OBI_ATO = 0.15
 local OBI_TOUMEI = 0.3
--- 花びらの厚みと、外の先を持ち上げる角度
+-- 花びらの厚みと、外の先を持ち上げる角度、輪の高さの下限（足もとから。周りを囲む下忍の頭より上）
 local HANA_ATSUSA = 0.08
 local HANA_AGE = math.rad(22)
+local HANA_SHITA = 3.6
 -- 桜の粒の大きさ
 local TSUBU_OKISA = 0.45
 
@@ -211,7 +213,8 @@ local function nageru(dogu: Dogu, bamen: Bamen, katachi: Katachi)
 			hana[index] = dogu.buhin(Vector3.new(0.1, HANA_ATSUSA, 0.1), if index % 2 == 1 then iro2 else iro, 1)
 		end
 	end
-	local chushin = te + forward * SakuyaEnshutsu.hanaChushinOf(haba, kyori)
+	local todoita = te + forward * SakuyaEnshutsu.hanaChushinOf(haba, kyori)
+	local chushin = Vector3.new(todoita.X, math.max(todoita.Y, bamen.ashimoto + HANA_SHITA), todoita.Z)
 	local hanaBase = CFrame.lookAt(chushin, chushin + muki)
 	local tobu = SakuyaEnshutsu.tobuByoOf(kyori, hayasa)
 	local chitta = false
