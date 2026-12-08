@@ -121,7 +121,11 @@ test(
 	function()
 		expect(Wana.get("Iga3")).toBe(nil)
 		expect(Wana.get("Iga1")).toBe(nil)
-		expect(Wana.definitions).toEqual({})
+		-- 罠の行を持つのは伊賀4 だけ（#407。中身は Iga4.spec.luau）
+		for stageId in Wana.definitions do
+			expect(stageId).toBe("Iga4")
+		end
+		expect(Wana.get("Iga4") ~= nil).toBe(true)
 		local haichi = Haichi.get("Iga3") :: Haichi.Haichi
 		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
 		-- 大火計地域 D1〜D5 は無い（地面の枠も、大火計の的も出ない）
@@ -354,5 +358,96 @@ test(
 		)
 		expect(kakatta).toBe("Kakatta")
 		expect(table.concat(haitta or {}, ",")).toBe("MikataAnne")
+	end
+)
+
+test(
+	"発動の条件のある罠（行の欄 hatsudo。#407）: 条件がそろうまでは地域へ入ってもかからず、そろった見回りでかかる（かかった者は、その時に地域の中にいる者）。置物を先に壊せば発動しない。条件の無い罠（入力の hatsudo が nil）は今までどおり、外から入った時にかかる",
+	function()
+		-- 条件の無い罠: 入力に欄を足しても足さなくても、今までどおり
+		local futsu = Wana.shoki()
+		expect(Wana.susumeru(futsu, nyuryoku({ now = 0 }))).toBe(nil)
+		expect((Wana.susumeru(futsu, nyuryoku({ now = 1, hairu = true })))).toBe("Kakatta")
+		-- 条件のある罠: そろう前は、入ってもかからない（中にいる者は覚える）
+		local jotai = Wana.shoki()
+		local mae = nyuryoku({ now = 0, naka = { B = true, A = true } })
+		mae.hatsudo = false
+		expect(Wana.susumeru(jotai, mae)).toBe(nil)
+		expect(jotai.kakatte).toBe(true)
+		-- そろった見回りでかかる。前から中にいた者も、かかった者に入る
+		local sorotta = nyuryoku({ now = 1, naka = { B = true, A = true } })
+		sorotta.hatsudo = true
+		local dekigoto, dare = Wana.susumeru(jotai, sorotta)
+		expect(dekigoto).toBe("Kakatta")
+		expect(dare).toEqual({ "A", "B" })
+		expect(jotai.kakatte).toBe(false)
+		-- 掛け手が生きていれば戻り、倒れていれば戻らない（ほかの罠と同じ）
+		expect(jotai.modoruAt).toBe(1 + Config.Wana.ModoruByo)
+		-- 誰も中にいなくても、そろえばかかる（かかった者は空）
+		local daremo = Wana.shoki()
+		local kara = nyuryoku({ now = 0, kaketeIkiteru = false })
+		kara.hatsudo = true
+		local d2, dare2 = Wana.susumeru(daremo, kara)
+		expect(d2).toBe("Kakatta")
+		expect(dare2).toEqual({})
+		expect(daremo.modoruAt).toBe(nil)
+		-- 置物を先に壊すと外れ、その後に条件がそろっても発動しない
+		local kowasu = Wana.shoki()
+		local kezuru = nyuryoku({ now = 0, ninzu = 100 })
+		kezuru.hatsudo = false
+		expect((Wana.susumeru(kowasu, kezuru))).toBe("Hazureta")
+		local ato = nyuryoku({ now = 1, kaketeIkiteru = false })
+		ato.hatsudo = true
+		expect(Wana.susumeru(kowasu, ato)).toBe(nil)
+	end
+)
+
+test(
+	"発動の条件の越え方（#407）: 拠点の耐久が上限の割合を上から下へ越えた書き換えだけ（爆破罠の秘計と同じ見方）。ちょうどの値・もう下回っている・増えた、では越えていない。行の検査は、配置に無い拠点と 0〜1 の外の割合を弾く",
+	function()
+		local joken = { kyoten = "K", wariai = 0.4 }
+		expect(Wana.hatsudoKoeta(joken, 80, 31, 80)).toBe(true)
+		expect(Wana.hatsudoKoeta(joken, 32, 31, 80)).toBe(true)
+		expect(Wana.hatsudoKoeta(joken, 33, 32, 80)).toBe(false)
+		expect(Wana.hatsudoKoeta(joken, 31, 20, 80)).toBe(false)
+		expect(Wana.hatsudoKoeta(joken, 20, 60, 80)).toBe(false)
+		-- 一度に 0 まで減っても越える（制圧の前に印が付く）
+		expect(Wana.hatsudoKoeta(joken, 80, 0, 80)).toBe(true)
+		local function kyotenOf(id: string): boolean
+			return id == "K"
+		end
+		local row: Wana.Teigi = {
+			id = "A",
+			name = "罠",
+			hikei = "Bakuhawana",
+			chiiki = "D",
+			okimono = { x = 40, z = 0 },
+			mitame = "KayakuTaru",
+			hatsudo = joken,
+		}
+		expect(Wana.kensa({ list = { row } }, kyotenOf)).toEqual({})
+		local nai = table.clone(row)
+		nai.hatsudo = { kyoten = "Nai", wariai = 1 }
+		expect(Wana.kensa({ list = { row, row, nai } }, kyotenOf)).toEqual({
+			"罠 A が重なっている",
+			"罠 A が重なっている",
+			"罠 A の発動の条件の拠点 Nai が配置に無い",
+			"罠 A の発動の条件の割合は 0 より大きく 1 より小さい",
+		})
+		-- 表の全部のステージの行に誤りが無い
+		for stageId, teigi in Wana.definitions do
+			local haichi = Haichi.get(stageId) :: Haichi.Haichi
+			expect({
+				stageId,
+				Wana.kensa(teigi, function(id: string): boolean
+					for _, kyoten in haichi.kyoten do
+						if kyoten.id == id then
+							return true
+						end
+					end
+					return false
+				end),
+			} :: { any }).toEqual({ stageId, {} } :: { any })
+		end
 	end
 )

@@ -13,6 +13,8 @@
 --   出さず、大火計の的にもならない）。段に入った見回りで置物を置き、地域を戻す
 -- - 味方の軍は一度かかった罠を覚え、置物が立っている間、行き先への道筋がその地域に入る部隊が先に壊しに行く（#289。
 --   HoshinService.setWanaProvider に場所を渡す。Wana.luau の kowashiniIkuKa）
+-- - 発動の条件のある罠（行の欄 hatsudo。#407）: 条件の拠点の耐久が割合を上から下へ越えた時（KyotenService.addTaikyuListener。
+--   その拠点が敵軍のものの間で、置物が立っている間）に印を付け、次の見回りで Wana.susumeru へ渡す（そこから先は同じ）
 -- - 窓口: DumpWana（罠ごとの状態と記録、知っている罠 shitteru、壊しに向かっている部隊 kowashini）、KowasuWana <罠 id>（置物を外す）、HairuWana <罠 id>（かかったことにする）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +24,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Wana = require(ReplicatedStorage.Shared.Wana)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -30,6 +33,7 @@ local DankaiService = require(script.Parent.DankaiService)
 local HaichiService = require(script.Parent.HaichiService)
 local HikeiService = require(script.Parent.HikeiService)
 local JoninService = require(script.Parent.JoninService)
+local KyotenService = require(script.Parent.KyotenService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local ShikiService = require(script.Parent.ShikiService)
 local HoshinService = require(script.Parent.HoshinService)
@@ -52,6 +56,8 @@ type Okimono = {
 	model: Model,
 	hako: Part,
 	fuda: TextLabel,
+	-- 発動の条件（行の欄 hatsudo。#407）がそろったか。条件の無い罠は nil
+	hatsudo: boolean?,
 }
 
 local stageId: string? = nil
@@ -165,6 +171,7 @@ local function oku(teigi: Wana.Teigi): Okimono?
 		model = model,
 		hako = hako,
 		fuda = fuda,
+		hatsudo = if teigi.hatsudo then false else nil,
 	}
 	miseru(okimono)
 	return okimono
@@ -256,6 +263,10 @@ local function okosu(okimono: Okimono, dekigoto: Wana.Dekigoto, haitta: { string
 		nokosu("ShikiAgeru", `{MIKATA}:{if kekka then `{kekka.mae}>{kekka.ato}` else "-"}`)
 		print(`[Wana] 罠 {id} を外した`)
 	elseif dekigoto == "Modotta" then
+		-- 発動の条件のある罠（#407）は、掛け直されたら条件を数え直す
+		if okimono.teigi.hatsudo then
+			okimono.hatsudo = false
+		end
 		print(`[Wana] 罠 {id} が掛け直された`)
 	end
 	miseru(okimono)
@@ -315,11 +326,28 @@ local function susumeru(dt: number)
 			ninzu = ninzu,
 			naka = naka,
 			kaketeIkiteru = ikiteru,
+			hatsudo = okimono.hatsudo,
 		})
 		if dekigoto then
 			okosu(okimono, dekigoto, haitta)
 		elseif math.ceil(mae) ~= math.ceil(okimono.jotai.taikyu) then
 			miseru(okimono)
+		end
+	end
+end
+
+-- 発動の条件のある罠（行の欄 hatsudo。#407）: 条件の拠点の耐久が、書き換えで割合を上から下へ越えるなら印を付ける（その拠点が
+-- 敵軍のものの間で、置物が立っている間だけ。次の見回りがかかったことにする）
+local function onTaikyuChanging(kyotenId: string, before: number, after: number)
+	for _, okimono in list do
+		local joken = okimono.teigi.hatsudo
+		if not joken or joken.kyoten ~= kyotenId or okimono.hatsudo or not okimono.jotai.kakatte then
+			continue
+		end
+		local kyoten = KyotenService.get(kyotenId)
+		if kyoten and kyoten.gun == TEKI and Wana.hatsudoKoeta(joken, before, after, Kyoten.maxTaikyu(kyoten)) then
+			okimono.hatsudo = true
+			nokosu("Hatsudo", `{okimono.teigi.id}:{kyotenId}:{math.round(before)}>{math.round(after)}`)
 		end
 	end
 end
@@ -337,7 +365,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpWana",
 		"",
-		"出撃したステージの敵の罠（#270）: 罠ごとの掛かっているか kakatte・耐久 taikyu・戻るまでの秒 modoru・地域 chiiki・置物の位置、"
+		"出撃したステージの敵の罠（#270）: 罠ごとの掛かっているか kakatte・耐久 taikyu・戻るまでの秒 modoru・地域 chiiki・置物の位置・"
+			.. "発動の条件がそろったか hatsudo（条件のある罠だけ。#407）、"
 			.. "まだ出ていない罠 mada（出る段 dan の前。#278）と今の段 ima、"
 			.. "掛け手 kakete と生きているか ikiteru、記録 kiroku（Kakatta・Hazureta・Modotta・士気）を JSON で返す",
 		function()
@@ -354,6 +383,7 @@ local function registerDebugCommands()
 					chiiki = okimono.teigi.chiiki,
 					x = math.round(okimono.ichi.X),
 					z = math.round(okimono.ichi.Z),
+					hatsudo = okimono.hatsudo,
 				})
 			end
 			-- まだ出ていない罠（出る段の前。#278）
@@ -478,6 +508,7 @@ end
 function WanaService.start()
 	registerDebugCommands()
 	HoshinService.setWanaProvider(WanaService.kowasuIchiOf)
+	KyotenService.addTaikyuListener(onTaikyuChanging)
 	StageService.started:Connect(onStarted)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then

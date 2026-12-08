@@ -21,6 +21,10 @@
 --   先に置物を壊しに行く。壊したら（外したら）元の目標へ戻る（#289 の PM判断 2026-12-05 02:06。共通の決まり）。発動すると置物は
 --   倒れて掛け直しを待つので、待つ間は目標にしない。置物への道筋が地域を横切る（もう地域の向こうにいる）部隊も行かない
 --   （kowashiniIkuKa）。部隊ごとでなく軍で覚える（再編した部隊は ID が変わるので、部隊ごとでは同じ将の隊が何度もかかる）
+-- - 発動の条件（行の欄 hatsudo。#407。伊賀4 の火薬樽「拠点を落とす間際に火を付ける」）: 欄を書いた罠は、地域へ入った時でなく、
+--   拠点 kyoten の耐久が上限の wariai を上から下へ越えた時（その拠点が敵軍のものの間。爆破罠の秘計と同じ見方。hatsudoKoeta）に
+--   発動する。置物が立っている間だけで、先に置物を壊せば発動しない。発動から先（予兆・知らせ・士気・掛け直し）は同じ。
+--   欄の無い罠は今までどおり、外から地域へ入った時
 -- - 罠ごとの専用の処理は書かない。足すときはこの表の行だけ
 
 local Config = require("./Config")
@@ -39,6 +43,9 @@ export type Teigi = {
 	dan: string?,
 	-- 置物の見た目の種類（#304。形の表 OkimonoMitame.luau の行。部品の模型を、クライアントの描き手が描く）
 	mitame: string,
+	-- 発動の条件（#407）。書くと、地域へ入った時でなく、拠点 kyoten（配置の拠点 ID）の耐久が、上限の wariai（0 より大きく
+	-- 1 より小さい）を上から下へ越えた時に発動する（その拠点が敵軍のものの間）。省くと今までどおり、外から地域へ入った時
+	hatsudo: { kyoten: string, wariai: number }?,
 }
 
 export type StageTeigi = {
@@ -69,6 +76,9 @@ export type Nyuryoku = {
 	naka: { [string]: boolean },
 	-- 掛け手が生きているか
 	kaketeIkiteru: boolean,
+	-- 発動の条件（行の欄 hatsudo。#407）のある罠の、条件がこの見回りまでにそろったか。条件の無い罠は nil（地域へ入った時に
+	-- かかる）。false の間は、地域へ入ってもかからない
+	hatsudo: boolean?,
 }
 
 local Wana = {}
@@ -79,11 +89,31 @@ Wana.FOLDER = "Wana"
 Wana.KAKATTE = "Kakatte"
 Wana.HAZURE = "Hazure"
 
--- 今、罠の行を持つステージは無い。伊賀3 の火の堀 HiNoHori・油の沢 AburaNoSawa・落石 Rakuseki・爆破罠 Bakuha と、おえんの
--- 掛け直し（kakete）は外した（#342 の本人の依頼 2026-12-05「大火計とか落石はちょっとよくわからない」「罠を全面的に考え直して」。
--- 伊賀3 の罠は窮地 #339 に置き換えた。Dankai.luau の kyuchi と Kyuchi.luau）。仕組み（この表の読み方・WanaService・地域で使う
--- 秘計）は共通の部品として残す。足すときは、ステージ ID の行に list（と掛け直す将 kakete）を書く
-local definitions: { [string]: StageTeigi } = {}
+-- 伊賀3 の火の堀 HiNoHori・油の沢 AburaNoSawa・落石 Rakuseki・爆破罠 Bakuha と、おえんの掛け直し（kakete）は外した（#342 の
+-- 本人の依頼 2026-12-05「大火計とか落石はちょっとよくわからない」「罠を全面的に考え直して」。伊賀3 の罠は窮地 #339 に
+-- 置き換えた。Dankai.luau の kyuchi と Kyuchi.luau）。仕組み（この表の読み方・WanaService・地域で使う秘計）は共通の部品で、
+-- 足すときは、ステージ ID の行に list（と掛け直す将 kakete）を書く
+local definitions: { [string]: StageTeigi } = {
+	-- 伊賀4 の罠（#407）のうち、罠の地域の行。地域は配置の罠だけの地域（Haichi.luau の Iga4 の daikakeiChiiki の wanaDake。秘計の
+	-- 大火計の的にならない）
+	Iga4 = {
+		list = {
+			-- 火薬樽の爆発（4 段。東の火薬蔵を落とす間際に雑賀が火を付ける）。東の火薬蔵の耐久が上限の 4 割を下回った時に
+			-- 発動し、2 秒の予兆（地域の枠の点滅と知らせ）の後、蔵の中心の 50 × 50 で爆ぜる（爆破罠の地域の形。掛け直さない）。
+			-- 置物は火薬樽の山で、蔵の南（攻める側の東の麓から来る道の東の脇。地域の外）。先に壊せば爆発しない
+			{
+				id = "KayakuTaru",
+				name = "火薬樽",
+				hikei = "Bakuhawana",
+				chiiki = "KayakuHigashi",
+				okimono = { x = 16, z = 33 },
+				dan = "Kayaku",
+				mitame = "KayakuTaru",
+				hatsudo = { kyoten = "KuraHigashi", wariai = 0.4 },
+			},
+		},
+	},
+}
 
 Wana.definitions = definitions
 
@@ -138,6 +168,15 @@ function Wana.susumeru(jotai: Jotai, nyuryoku: Nyuryoku, params: Config.WanaSect
 	end
 	table.sort(haittaIds)
 	local haitta = #haittaIds > 0
+	-- 発動の条件のある罠（#407）は、地域へ入ったかでなく条件で発動する。かかった者は、その時に地域の中にいる者
+	if nyuryoku.hatsudo ~= nil then
+		haitta = nyuryoku.hatsudo
+		table.clear(haittaIds)
+		for id in nyuryoku.naka do
+			table.insert(haittaIds, id)
+		end
+		table.sort(haittaIds)
+	end
 	if not nyuryoku.kaketeIkiteru then
 		jotai.modoruAt = nil
 	end
@@ -235,6 +274,40 @@ end
 -- 分岐は書かない（表の値だけ）
 function Wana.atariByoOf(hikeiId: string, params: Config.WanaSection?): number
 	return (params or Config.Wana).YochoByo + Wana.atariOkureOf(hikeiId, params)
+end
+
+-- 発動の条件 joken（行の欄 hatsudo。#407）の拠点の耐久が、before から after に変わった時に、上限 maxTaikyu の wariai を上から下へ
+-- 越えたか（爆破罠の秘計 Bakuhawana.crossed と同じ見方。ちょうどの値はまだ越えていない）
+function Wana.hatsudoKoeta(
+	joken: { kyoten: string, wariai: number },
+	before: number,
+	after: number,
+	maxTaikyu: number
+): boolean
+	local shikii = maxTaikyu * joken.wariai
+	return before >= shikii and after < shikii
+end
+
+-- ステージの罠の表 teigi の行の検査（#407 で足した欄）。問題の文の並びを返す（無ければ空）。kyotenOf は配置の拠点か
+function Wana.kensa(teigi: StageTeigi, kyotenOf: (id: string) -> boolean): { string }
+	local mondai: { string } = {}
+	local ids: { [string]: boolean } = {}
+	for _, wana in teigi.list do
+		if ids[wana.id] then
+			table.insert(mondai, `罠 {wana.id} が重なっている`)
+		end
+		ids[wana.id] = true
+		local hatsudo = wana.hatsudo
+		if hatsudo then
+			if not kyotenOf(hatsudo.kyoten) then
+				table.insert(mondai, `罠 {wana.id} の発動の条件の拠点 {hatsudo.kyoten} が配置に無い`)
+			end
+			if not (hatsudo.wariai > 0 and hatsudo.wariai < 1) then
+				table.insert(mondai, `罠 {wana.id} の発動の条件の割合は 0 より大きく 1 より小さい`)
+			end
+		end
+	end
+	return mondai
 end
 
 -- 置物が地域の外か（地域の中心からのずれ okimono が、大きさ sizeX × sizeZ の地域の縁より外。向きは回さない）

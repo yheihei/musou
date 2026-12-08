@@ -232,6 +232,22 @@ test(
 		expect(Haichi.hikeiBashoOf("Iga3")).toEqual({ rakusekiChiten = 0, daikakeiChiiki = 0 })
 		expect(Haichi.hikeiBashoOf("Iga2Shin")).toEqual({ rakusekiChiten = 1, daikakeiChiiki = 0 })
 		expect(Haichi.hikeiBashoOf("Test")).toEqual({ rakusekiChiten = 2, daikakeiChiiki = 2 })
+		-- 伊賀4 の罠の地域（#407）は罠だけの地域（wanaDake）なので、大火計の使える場所に数えない（大火計の枚を渡さない）
+		expect(#((Haichi.get("Iga4") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi).daikakeiChiiki > 0).toBe(
+			true
+		)
+		expect(Haichi.hikeiBashoOf("Iga4")).toEqual({ rakusekiChiten = 0, daikakeiChiiki = 0 })
+		expect(Hikei.tsukaeruOf({ "Daikakei", "Rakuseki" }, Haichi.hikeiBashoOf("Iga4") :: Hikei.Basho)).toEqual({})
+		expect(Haichi.daikakeiMatoKazu({ {}, { wanaDake = true }, { wanaDake = false } })).toBe(2)
+		-- 罠だけの地域の印を持つのは伊賀4 だけ（伊賀1〜3 と試験用ステージの地域は今までどおり）
+		for stageId, haichi in Haichi.definitions do
+			local mejirushi = haichi.shikenMejirushi
+			for _, chiiki in if mejirushi then mejirushi.daikakeiChiiki else {} do
+				expect({ stageId, chiiki.id, chiiki.wanaDake } :: { any }).toEqual(
+					{ stageId, chiiki.id, if stageId == "Iga4" then true else nil } :: { any }
+				)
+			end
+		end
 		-- 伊賀1 と、同じ区画を使う確認用の 2 つは、落石地点と大火計地域をプレースの目印に持つ（サーバーが出撃の時に数える）
 		for _, stageId in { "Iga1", "Iga1Haiboku", "Iga1Gundan" } do
 			expect(Haichi.hikeiBashoOf(stageId)).toBe(nil)

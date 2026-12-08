@@ -80,6 +80,8 @@ export type LoadedDaikakei = {
 	-- 範囲の中心と向き、大きさ
 	cframe: CFrame,
 	size: Vector3,
+	-- 罠だけの地域か（#407。目印の Attribute の WanaDake。秘計の大火計の的にせず、使える場所にも数えない）
+	wanaDake: boolean?,
 }
 
 export type LoadedTaihi = {
@@ -295,13 +297,15 @@ function HaichiService.placeShikenMejirushi(stageId: string): boolean
 	daikakeiFolder.Name = Mejirushi.DAIKAKEI_CHIIKI
 	for _, chiiki in mejirushi.daikakeiChiiki do
 		local ground = groundPoint(center, chiiki.x, chiiki.z)
-		makeMarker(
+		local part = makeMarker(
 			chiiki.id,
 			Vector3.new(chiiki.sizeX, DAIKAKEI_THICKNESS, chiiki.sizeZ),
 			CFrame.new(ground + Vector3.new(0, DAIKAKEI_THICKNESS / 2, 0)),
 			DAIKAKEI_COLOR,
 			daikakeiFolder
 		)
+		-- 罠だけの地域の印（#407。省いた地域には書かない）
+		part:SetAttribute(Mejirushi.WANA_DAKE, if chiiki.wanaDake then true else nil)
 	end
 	local taihiFolder = Instance.new("Folder")
 	taihiFolder.Name = Mejirushi.TAIHI_CHITEN
@@ -459,7 +463,12 @@ function HaichiService.loadHikeiMejirushi(stageId: string): LoadedHikeiMejirushi
 	for _, part in daikakeiParts do
 		if usableDaikakei[part.Name] then
 			usableDaikakei[part.Name] = nil
-			table.insert(loaded.daikakei, { id = part.Name, cframe = part.CFrame, size = part.Size })
+			table.insert(loaded.daikakei, {
+				id = part.Name,
+				cframe = part.CFrame,
+				size = part.Size,
+				wanaDake = if part:GetAttribute(Mejirushi.WANA_DAKE) == true then true else nil,
+			})
 		end
 	end
 
@@ -486,7 +495,8 @@ function HaichiService.hikeiBashoOf(stageId: string): Hikei.Basho
 	local loaded = if current and current.stageId == stageId then current else HaichiService.loadHikeiMejirushi(stageId)
 	return {
 		rakusekiChiten = if loaded then #loaded.rakuseki else 0,
-		daikakeiChiiki = if loaded then #loaded.daikakei else 0,
+		-- 罠だけの地域（#407）は、大火計の使える場所に数えない
+		daikakeiChiiki = if loaded then Haichi.daikakeiMatoKazu(loaded.daikakei) else 0,
 	}
 end
 
@@ -576,7 +586,8 @@ function HaichiService.daikakeiChiikiOf(id: string): LoadedDaikakei?
 end
 
 -- 出撃しているステージの大火計地域のうち、position から距離の上限（TargetRange.Daikakei）以内で一番近いもの。
--- 距離は地域の縁までの水平の距離で（高さは見ない）、地域の中なら 0。誰も入れない地域は選ばない。無ければ nil
+-- 距離は地域の縁までの水平の距離で（高さは見ない）、地域の中なら 0。誰も入れない地域と、罠だけの地域（#407）は選ばない。
+-- 無ければ nil
 function HaichiService.nearestDaikakeiChiiki(position: Vector3): LoadedDaikakei?
 	local current = currentHikei
 	if not current then
@@ -585,7 +596,8 @@ function HaichiService.nearestDaikakeiChiiki(position: Vector3): LoadedDaikakei?
 	local hairu = daikakeiHairuProvider
 	local candidates = {}
 	for _, chiiki in current.daikakei do
-		if daikakeiKakushi[chiiki.id] or (hairu and not hairu(chiiki)) then
+		-- 罠だけの地域（#407）は選ばない
+		if chiiki.wanaDake or daikakeiKakushi[chiiki.id] or (hairu and not hairu(chiiki)) then
 			continue
 		end
 		local offset = chiiki.cframe:PointToObjectSpace(Vector3.new(position.X, chiiki.cframe.Position.Y, position.Z))

@@ -33,9 +33,11 @@ local Shiki = require("./Shiki")
 local ShiroEnjo = require("./ShiroEnjo")
 local Shohai = require("./Shohai")
 local Stages = require("./Stages")
+local Stats = require("./Stats")
 local TaihiSerifu = require("./TaihiSerifu")
 local Tobidogu = require("./Tobidogu")
 local Ugoki = require("./Ugoki")
+local Wana = require("./Wana")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -2000,5 +2002,94 @@ test(
 		Kyuchi.susumeru(kasanaru, nyuryoku(21, "Kayaku", minna, fuse))
 		expect((Kyuchi.find(kasanaru, "KuonKarma") :: Kyuchi.Wana).jotai).toBe("Kieta")
 		expect((Kyuchi.find(kasanaru, "FuseTeppoNishi") :: Kyuchi.Wana).jotai).toBe("Kakomi")
+	end
+)
+
+-- 罠の地域の行（#407）の、地域（配置の罠だけの地域）と置物の場所（区画の中心から）
+local function wanaOf(id: string): (Wana.Teigi, Haichi.DaikakeiIchi, number, number)
+	for _, row in (Wana.get(STAGE_ID) :: Wana.StageTeigi).list do
+		if row.id == id then
+			for _, chiiki in mejirushi.daikakeiChiiki do
+				if chiiki.id == row.chiiki then
+					return row, chiiki, chiiki.x + row.okimono.x, chiiki.z + row.okimono.z
+				end
+			end
+		end
+	end
+	error(`罠 {id} か、その地域が無い`)
+end
+
+-- 罠の置物の場所の決まり（#407）: 地域の外、区画の中、拠点 kyotenId の台（範囲 + 余裕）の上で平ら、竹束・土塁・沢・祭壇の灯に
+-- 掛からない
+local function wanaOkimonoMiru(id: string, kyotenId: string)
+	local row, chiiki, x, z = wanaOf(id)
+	local kyoten = mejirushi.kyoten[kyotenId]
+	expect({ id, Wana.sotoKa(row, chiiki.sizeX, chiiki.sizeZ) } :: { any }).toEqual({ id, true } :: { any })
+	expect(kukakuNai(x, z)).toBe(true)
+	local han = OkimonoMitame.hankeiOf(row.mitame)
+	expect(han > 0).toBe(true)
+	expect(math.abs(x - kyoten.x) + han <= kyoten.sizeX / 2 + Iga4Chikei.DAI_YOYU).toBe(true)
+	expect(math.abs(z - kyoten.z) + han <= kyoten.sizeZ / 2 + Iga4Chikei.DAI_YOYU).toBe(true)
+	local takasa = Iga4Chikei.takasaOf(1)
+	expect((takasa(x, z))).toBe((takasa(kyoten.x, kyoten.z)))
+	expect(Iga4Chikei.okimonoKyori(x, z) > Iga4Chikei.OKIMONO_YOYU + han).toBe(true)
+	expect(Iga4Chikei.sawaKyori(x, z) > 20).toBe(true)
+	for _, heiki in Heiki.listOf(STAGE_ID) do
+		expect(math.sqrt((x - heiki.x) ^ 2 + (z - heiki.z) ^ 2) >= 15 + han).toBe(true)
+	end
+end
+
+test(
+	"罠の火薬樽（#407。4 段）: 罠の地域の行で、東の火薬蔵の耐久が 4 割を下回った時に発動し、予兆の後、蔵の中心の地域で爆ぜる（爆破罠の地域の形）。4 段から出て、掛け直さない。地域は罠だけの地域で、蔵の範囲の内。置物は火薬樽の山で、地域の外の蔵の台の上",
+	function()
+		local wana = Wana.get(STAGE_ID) :: Wana.StageTeigi
+		local row, chiiki = wanaOf("KayakuTaru")
+		expect({ row.name, row.hikei, row.chiiki, row.dan, row.mitame } :: { any }).toEqual({
+			"火薬樽",
+			"Bakuhawana",
+			"KayakuHigashi",
+			"Kayaku",
+			"KayakuTaru",
+		} :: { any })
+		expect(row.hatsudo).toEqual({ kyoten = "KuraHigashi", wariai = 0.4 })
+		-- ステージの掛け手は書かない（火薬樽は 1 回きり）
+		expect(wana.kakete).toBe(nil)
+		-- 出るのは 4 段（火薬の策）から。1〜3 段の間は置物も地域の枠も出ない
+		local jun: { string } = {}
+		for _, dan in teigi.dan do
+			table.insert(jun, dan.id)
+		end
+		local deru = {}
+		for _, danId in jun do
+			table.insert(deru, Wana.deteiruOf(row, jun, danId))
+		end
+		expect(deru).toEqual({ false, false, false, true, true, true })
+		-- 4 段の条件は火薬蔵 2 つの制圧で、発動の条件の拠点はその 1 つ（開始時は敵軍の拠点）
+		local kayaku = Dankai.danOf(STAGE_ID, "Kayaku") :: Dankai.Dan
+		expect(table.find(kayaku.joken.kyotenList :: { string }, "KuraHigashi") ~= nil).toBe(true)
+		for _, kyoten in haichi.kyoten do
+			if kyoten.id == "KuraHigashi" then
+				expect(kyoten.gun).toBe("Tekigun")
+			end
+		end
+		-- 越える耐久は、敵軍の拠点の耐久の上限の 4 割（0 より上で、上限より下）
+		local jogen = Kyoten.maxTaikyu(Kyoten.new("KuraHigashi", false, "Tekigun", nil, STAGE_ID))
+		expect(jogen > 0).toBe(true)
+		expect(Wana.hatsudoKoeta(row.hatsudo :: any, jogen, jogen * 0.4 - 1, jogen)).toBe(true)
+		expect(Wana.hatsudoKoeta(row.hatsudo :: any, jogen, jogen * 0.4, jogen)).toBe(false)
+		-- 地域: 罠だけの地域で、東の火薬蔵の中心にあり、蔵の範囲の内（拠点の外へはみ出さない）
+		local kura = mejirushi.kyoten.KuraHigashi
+		expect({ chiiki.x, chiiki.z, chiiki.wanaDake } :: { any }).toEqual({ kura.x, kura.z, true } :: { any })
+		expect(chiiki.sizeX < kura.sizeX and chiiki.sizeZ < kura.sizeZ).toBe(true)
+		-- 予兆（2 秒）の間に、地域の中心から歩いて外へ出られる広さ（地域の半分の幅 ÷ 予兆の秒が、操作キャラの歩く速さより小さい）
+		local aruku = (Stats.baseOf(Characters.DEFAULT_ID) :: Stats.Values).WalkSpeed
+		expect(chiiki.sizeX / 2 / Config.Wana.YochoByo < aruku).toBe(true)
+		expect(chiiki.sizeZ / 2 / Config.Wana.YochoByo < aruku).toBe(true)
+		-- 置物: 攻める側（南の東の麓）から来て、地域へ入る前に寄れる
+		local _, _, _, oz = wanaOf("KayakuTaru")
+		expect(oz > chiiki.z + chiiki.sizeZ / 2).toBe(true)
+		wanaOkimonoMiru("KayakuTaru", "KuraHigashi")
+		-- 秘計の大火計の的にならない（伊賀4 に大火計の使える場所は無いまま）
+		expect((Haichi.hikeiBashoOf(STAGE_ID) :: any).daikakeiChiiki).toBe(0)
 	end
 )

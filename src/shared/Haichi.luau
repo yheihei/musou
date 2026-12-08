@@ -141,8 +141,10 @@ export type TsunagariIchi = {
 }
 -- 落石地点。kyotenA と kyotenB は塞ぐ区間（つながり）の両端の拠点
 export type RakusekiIchi = { id: string, kyotenA: string, kyotenB: string, x: number, z: number }
--- 大火計地域。sizeX と sizeZ は範囲の大きさ
-export type DaikakeiIchi = { id: string, x: number, z: number, sizeX: number, sizeZ: number }
+-- 大火計地域。sizeX と sizeZ は範囲の大きさ。wanaDake は罠だけの地域の印（#407。敵の罠 Wana.luau の地域にだけ使う）: 書くと、
+-- 秘計の大火計の的にせず（プレイヤーも敵将も選べない）、秘計の使える場所にも数えない（hikeiBashoOf。大火計地域の無い
+-- ステージのまま = 大火計の枚を渡さない。#359）。地面の枠と罠の予兆は今までどおり出す。省くと今までどおり
+export type DaikakeiIchi = { id: string, x: number, z: number, sizeX: number, sizeZ: number, wanaDake: boolean? }
 -- 再出撃の退避地点。kyoten は退避先にする本陣の拠点 ID、facing は立つ向き（北から時計回りの度）
 export type TaihiIchi = { id: string, kyoten: string, x: number, z: number, facing: number }
 -- イベントシーンのカメラのショット。カメラの位置（y は地面からの高さ）と、見る先（lookY は地面からの高さ）
@@ -1651,7 +1653,11 @@ definitions.Iga4 = {
 			{ kyotenA = "SaikaHonjin", kyotenB = "Emakigura", keiyuten = {} },
 		},
 		rakusekiChiten = {},
-		daikakeiChiiki = {},
+		-- 罠の地域（#407。Wana.luau の Iga4 の行が使う。罠だけの地域なので、秘計の大火計の的にも使える場所にもならない）。
+		-- KayakuHigashi は火薬樽の爆発の当たる範囲（東の火薬蔵の中心の 50 × 50。拠点の範囲 80 × 80 の内）
+		daikakeiChiiki = {
+			{ id = "KayakuHigashi", x = 400, z = 20, sizeX = 50, sizeZ = 50, wanaDake = true },
+		},
 		mon = {
 			-- 柵の線（z -40）に 5 つ並べる（1 枚の壁に口が 5 つ）。両端が両翼の山の門（門 2）、間が平野の柵（柵 3）。
 			-- その北に本山の木戸（z -220）と本陣の木戸（z -410。山の木戸 2）
@@ -1954,6 +1960,17 @@ function Haichi.mochikomiOf(stageId: string): { [string]: { string } }
 	return result
 end
 
+-- 大火計地域の並びのうち、秘計の大火計の的になる地域の数（罠だけの地域 wanaDake は数えない。#407）
+function Haichi.daikakeiMatoKazu(list: { { wanaDake: boolean? } }): number
+	local kazu = 0
+	for _, chiiki in list do
+		if not chiiki.wanaDake then
+			kazu += 1
+		end
+	end
+	return kazu
+end
+
 -- 配置の表（shikenMejirushi）にある、秘計の対象にする場所の数（#359。Hikei.bashoAru・tsukaeruOf に渡す）。目印をプレースに
 -- 持つステージ（伊賀1 など。落石地点と大火計地域は目印だけにある）と配置の構成の無いステージは、表からは分からないので nil。
 -- 戦場の枚を絞るサーバーは、出撃の時に実際に読み込んだ目印を数える（HaichiService.hikeiBashoOf。プレースの目印も数えられ、
@@ -1964,7 +1981,10 @@ function Haichi.hikeiBashoOf(stageId: string): Hikei.Basho?
 	if not mejirushi then
 		return nil
 	end
-	return { rakusekiChiten = #mejirushi.rakusekiChiten, daikakeiChiiki = #mejirushi.daikakeiChiiki }
+	return {
+		rakusekiChiten = #mejirushi.rakusekiChiten,
+		daikakeiChiiki = Haichi.daikakeiMatoKazu(mejirushi.daikakeiChiiki),
+	}
 end
 
 local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, problems: { string })

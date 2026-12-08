@@ -196,11 +196,14 @@ local function add(instance: Instance)
 	end
 end
 
--- 出している落石地点と大火計地域の目印（名札を付ける先）。表は写し
+-- 出している落石地点と大火計地域の目印（名札を付ける先）。表は写し。罠だけの地域（目印の Attribute の WanaDake。#407）は、
+-- 枠と予兆は出すが、秘計の大火計の的でないので名札（「大火計地域」）を付ける先に入れない
 function HikeiMejirushiController.list(): { Chiten }
 	local result = {}
 	for _, entry in chiten do
-		table.insert(result, entry)
+		if entry.marker:GetAttribute(Mejirushi.WANA_DAKE) ~= true then
+			table.insert(result, entry)
+		end
 	end
 	return result
 end
