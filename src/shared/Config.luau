@@ -409,6 +409,27 @@ export type GuardCounterSakuretsuDef = {
 	ShinIro: { number },
 }
 
+-- 刃の爪痕（#428 の PM判断 2026-12-08。正面の地面から胸の高さへ、斜めの太い裂け目を平行に並べる。位置は
+-- GuardCounterEnshutsu.tsumeatoOf が判定の扇から決める）。Kazu は裂け目の数、Naname は裂け目の向き（体の正面からの角度。度。右が正）、
+-- Kara と Made は一番手前と一番奥の裂け目の線の体からの距離（Kara は判定の半径の割合、Made は効果を収める円の半径の割合）、
+-- Mijikai は出す裂け目の一番短い長さ（扇に収めてこれより短ければ出さない）、Uki は手前の端の地面からの高さ、Takasa は奥の端の
+-- 地面からの高さ（胸）、Haba は真ん中の太さ（両端は尖る）、Tamotsu は太さを保つ秒、Nokori は消えるまでの秒、Toumei は透明度
+export type GuardCounterTsumeatoDef = {
+	Kazu: number,
+	Naname: number,
+	Kara: number,
+	Made: number,
+	Mijikai: number,
+	Uki: number,
+	Takasa: number,
+	Haba: number,
+	Tamotsu: number,
+	Nokori: number,
+	Toumei: number,
+	Iro: { number },
+	ShinIro: { number },
+}
+
 -- 金鬼の地面の短い破片（小さい石の欠片）。Kazu は数、Hirogari は判定の扇の半分の開きのうち散らす割合、Kara と Made は体からの
 -- 距離（判定の半径の割合）、Okisa と OkisaSaisho は欠片の大きさ、Agari は跳ね上がる高さ、Tobi は外へ動く距離、Kaiten は回る角度（度）、
 -- Nokori は消えるまでの秒
@@ -435,7 +456,7 @@ export type GuardCounterMeichuDef = {
 
 -- Wariai・OtoMae・MeichuOnryo・MeichuOto は C4 参考案と同じ意味。FuriOto は振りの音（武器種ごとに読み替える前の名前）、
 -- Yaku は武器種ごとの返しの弧と軌跡の見た目（弧の形は C4 参考案の Ko のまま）、Koka はサーバーが判定の時刻に前へ出す効果
--- （Sakuretsu か Hahen。無ければ弧だけ）、Meichu は武器種ごとの命中の光
+-- （Tsumeato か Sakuretsu か Hahen。無ければ弧だけ）、Meichu は武器種ごとの命中の光
 export type GuardCounterHiramekiDef = {
 	Wariai: number,
 	OtoMae: number,
@@ -448,6 +469,7 @@ export type GuardCounterHiramekiDef = {
 	Yaku: { [string]: FurinukiHadeYakuSection },
 	Koka: { [string]: string },
 	Sakuretsu: GuardCounterSakuretsuDef,
+	Tsumeato: GuardCounterTsumeatoDef,
 	Hahen: GuardCounterHahenDef,
 	Meichu: { [string]: GuardCounterMeichuDef },
 	MeichuOto: { [string]: string },
@@ -5225,8 +5247,9 @@ local Config: Config = {
 		-- 「カウンター成功するとシュイーンって音が鳴ってから反撃発動って感じ」）。窓口の SetGuardCounterEnshutsu の Hirameki（既定）。
 		-- 動きと弧の形は C4 参考案のまま、反撃の間に出る丸い効果（受けの集中光の玉・手元の光の玉・煙玉と炸裂の芯・地面の輪・命中の芯と
 		-- 暈と波紋）を出さない。成功の確定に手元の斜めの閃きと少しの火花と成功音、溜めは腕の細い残光だけ、振り出しから命中は武器種ごと
-		-- （刃は前への鋭い炸裂、酉花は薄い毒の軌跡、石舟斎は細く切れる斬撃、金鬼は重い刃の軌道と地面の短い破片）、命中の光と音は
-		-- 当てたときだけ。前へ出す効果は判定の扇（前方 140 度・半径 8）の中（GuardCounterEnshutsu.spec.luau で確かめる）。
+		-- （刃は正面の爪痕、酉花は薄い毒の軌跡、石舟斎は細く切れる斬撃、金鬼は重い刃の軌道と地面の短い破片）、命中の光と音は
+		-- 当てたときだけ。前へ出す効果は、その武器種の判定の扇（前方 140 度・半径 8。刃は半径 12。GuardCounterJikan.hanteiOf）の中
+		-- （GuardCounterEnshutsu.spec.luau で確かめる）。
 		-- 判定・威力・無敵・時間は変えない。値は見た目と音の仮の値で、画面と音で確かめていない
 		Hirameki = {
 			Wariai = 0.9,
@@ -5350,8 +5373,9 @@ local Config: Config = {
 					AuraFukurami = 0,
 				},
 			},
-			-- 刃は前への鋭い炸裂、金鬼は地面の短い破片。酉花と石舟斎は弧だけ
-			Koka = { Shuriken = "Sakuretsu", Zanbato = "Hahen" },
+			-- 刃は正面の爪痕（#428 の PM判断 2026-12-08。本人「地味なので正面に爪痕みたいなエフェクトが武器を振った時にばんって出て」。
+			-- 前への鋭い炸裂 Sakuretsu から置き換えた。Sakuretsu は選べる種類として残す）、金鬼は地面の短い破片。酉花と石舟斎は弧だけ
+			Koka = { Shuriken = "Tsumeato", Zanbato = "Hahen" },
 			Sakuretsu = {
 				Kazu = 5,
 				Hirogari = 0.7,
@@ -5367,6 +5391,23 @@ local Config: Config = {
 				Toumei = 0.1,
 				Iro = { 70, 175, 255 },
 				ShinIro = { 240, 250, 255 },
+			},
+			-- 爪痕。判定の時刻に、太い裂け目 4 本を扇の幅いっぱいに斜めに並べて一度に出し、少し保ってから細らせて消す。
+			-- 刃の青白い色（真ん中が白く、尖った両端が水色）。空振りでも出す。値は見た目の仮の値で、画面で確かめていない
+			Tsumeato = {
+				Kazu = 4,
+				Naname = 65,
+				Kara = 0.25,
+				Made = 0.8,
+				Mijikai = 2,
+				Uki = 0.3,
+				Takasa = 3.2,
+				Haba = 1.5,
+				Tamotsu = 0.1,
+				Nokori = 0.32,
+				Toumei = 0.05,
+				Iro = { 70, 175, 255 },
+				ShinIro = { 235, 248, 255 },
 			},
 			Hahen = {
 				Kazu = 6,

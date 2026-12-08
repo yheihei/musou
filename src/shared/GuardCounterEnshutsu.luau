@@ -16,9 +16,11 @@
 --   シュイーンって音が鳴ってから反撃発動って感じ」。既定）は、動きと弧の形は C4 参考案のまま、反撃の間の丸い効果（受けの集中光と手元の
 --   光の玉・煙玉と炸裂の芯・地面の輪・命中の芯と暈と波紋）を出さない（furinukiKaeOf・kokaOf・meichuOf）。
 --   成功の確定に手元の斜めの閃きと少しの火花（hiramekiMadoOf・senOf・chiriOf）と成功音（seikoOtoOf。本人が選んだ音を登録するまでは
---   登録済みの音）、溜めは腕の細い残光（tameOf）、振り出しから命中は武器種ごとの弧（yakuOf）と、刃の前への鋭い炸裂（sakuretsuOf）・
---   金鬼の地面の短い破片（hahenOf）。前へ出す効果は判定の扇の中に置き、命中の光と音は当てたときだけ。値は Config の GuardCounter 節の
---   Hirameki
+--   登録済みの音）、溜めは腕の細い残光（tameOf）、振り出しから命中は武器種ごとの弧（yakuOf）と、刃の正面の爪痕（tsumeatoOf。#428 の
+--   PM判断 2026-12-08。本人「地味なので正面に爪痕みたいなエフェクトが武器を振った時にばんって出て」。前への鋭い炸裂 sakuretsuOf から
+--   置き換えた）・金鬼の地面の短い破片（hahenOf）。前へ出す効果は判定の扇の中に置き、命中の光と音は当てたときだけ。値は Config の
+--   GuardCounter 節の Hirameki
+-- - 前へ出す効果の大きさは、その武器種の判定の扇（GuardCounterJikan.hanteiOf。#428）から決める。扇を変えたら効果も付いてくる
 
 local Config = require("./Config")
 local GuardCounterJikan = require("./GuardCounterJikan")
@@ -33,7 +35,8 @@ GuardCounterEnshutsu.ATTRIBUTE = "GuardCounterEnshutsu"
 GuardCounterEnshutsu.KIHON = "Hirameki" :: Enshutsu
 -- 案の並び
 GuardCounterEnshutsu.ENSHUTSUS = { "Genko", "C4", "Hirameki" } :: { Enshutsu }
--- 閃きの案がサーバーで前へ出す効果の名前（刃の鋭い炸裂と、金鬼の地面の破片）
+-- 閃きの案がサーバーで前へ出す効果の名前（刃の爪痕と、金鬼の地面の破片。鋭い炸裂は今は使う武器種が無い）
+GuardCounterEnshutsu.TSUMEATO = "Tsumeato"
 GuardCounterEnshutsu.SAKURETSU = "Sakuretsu"
 GuardCounterEnshutsu.HAHEN = "Hahen"
 
@@ -69,6 +72,15 @@ export type Toge = {
 	made: number,
 }
 
+-- 爪痕の裂け目1本の両端（体の向きの座標の水平の位置。スタッド）。moto は体に近い低い端、saki は遠い高い端で、Migi は体の右へ、
+-- Mae は体の前への距離
+export type Kizu = {
+	motoMigi: number,
+	motoMae: number,
+	sakiMigi: number,
+	sakiMae: number,
+}
+
 -- 地面の破片1つ。yaw は体の正面からの向き（度。右が正）、kyori は体からの水平の距離、okisa は大きさ
 export type Kakera = {
 	yaw: number,
@@ -102,7 +114,7 @@ function GuardCounterEnshutsu.ugokiOf(enshutsu: Enshutsu?): "Genko" | "C4"
 end
 
 -- 武器種 bukishu・案 enshutsu でサーバーが判定の時刻に出す効果。C4 参考案は判定の見た目の名前（Kemuri・Shogeki）、閃きの案は
--- SAKURETSU か HAHEN。出さなければ nil
+-- TSUMEATO か SAKURETSU か HAHEN。出さなければ nil
 function GuardCounterEnshutsu.kokaOf(bukishu: string, enshutsu: Enshutsu): string?
 	if enshutsu == "C4" then
 		return Config.GuardCounter.C4.Koka[bukishu]
@@ -315,6 +327,66 @@ function GuardCounterEnshutsu.sakuretsuOf(hankei: number, kakudo: number): { Tog
 		end
 	end
 	return toge
+end
+
+-- 半径 hankei・開き kakudo 度の判定の扇の中に出す、正面の爪痕の裂け目（刃。#428）。体の正面から Naname 度の向きの平行な線を、
+-- 体からの距離（線までの距離）が半径の Kara 倍から効果を収める円（半径の Wariai 倍）の Made 倍までに均等に Kazu 本並べ、それぞれを
+-- 扇の中に収まる所で切る（扇の幅いっぱいの斜めの裂け目）。真ん中の線は、裂け目の太さの半分だけ内側の円と辺の中に収めるので、
+-- 太さを入れても扇の外へ出ない。体に近い端（前への距離が小さい端）が moto。切った長さが Mijikai より短い線は出さない。扇が無ければ空
+function GuardCounterEnshutsu.tsumeatoOf(hankei: number, kakudo: number): { Kizu }
+	local section = Config.GuardCounter.Hirameki
+	local def = section.Tsumeato
+	local kizu: { Kizu } = {}
+	local yohaku = def.Haba / 2
+	local soto = math.min(hankei * section.Wariai, hankei - yohaku)
+	local chikai = hankei * def.Kara
+	local tooi = soto * def.Made
+	if hankei <= 0 or kakudo <= 0 or def.Kazu < 1 or tooi <= chikai then
+		return kizu
+	end
+	-- 裂け目の向き（右、前）と、線を並べる向き（裂け目に直交する、前の側）
+	local naname = math.rad(def.Naname)
+	local mukiMigi, mukiMae = math.sin(naname), math.cos(naname)
+	local narabi = if mukiMigi >= 0 then 1 else -1
+	local narabiMigi, narabiMae = -mukiMae * narabi, mukiMigi * narabi
+	-- 扇の左右の辺の内向きの法線（右、前）は (±cos, sin)
+	local hiraki = math.rad(math.min(kakudo, 180) / 2)
+	local henMigi, henMae = math.cos(hiraki), math.sin(hiraki)
+	for index = 1, def.Kazu do
+		local wari = if def.Kazu > 1 then (index - 1) / (def.Kazu - 1) else 0.5
+		local kyori = chikai + (tooi - chikai) * wari
+		-- 線の、体に一番近い点
+		local motoMigi, motoMae = narabiMigi * kyori, narabiMae * kyori
+		-- 線の上の位置 t（一番近い点から裂け目の向きへの距離）の、円の中の範囲
+		local han = math.sqrt(soto * soto - kyori * kyori)
+		local kara, made = -han, han
+		-- 左右の辺から yohaku だけ内側の範囲へ狭める
+		for _, migi in { henMigi, -henMigi } do
+			local susumi = mukiMigi * migi + mukiMae * henMae
+			local tarinai = yohaku - (motoMigi * migi + motoMae * henMae)
+			if susumi > 1e-9 then
+				kara = math.max(kara, tarinai / susumi)
+			elseif susumi < -1e-9 then
+				made = math.min(made, tarinai / susumi)
+			elseif tarinai > 0 then
+				made = kara - 1
+			end
+		end
+		if made - kara >= def.Mijikai and made > kara then
+			-- 前への距離が小さい端を moto（低い端）にする
+			local a, b = kara, made
+			if mukiMae < 0 then
+				a, b = made, kara
+			end
+			table.insert(kizu, {
+				motoMigi = motoMigi + mukiMigi * a,
+				motoMae = motoMae + mukiMae * a,
+				sakiMigi = motoMigi + mukiMigi * b,
+				sakiMae = motoMae + mukiMae * b,
+			})
+		end
+	end
+	return kizu
 end
 
 -- 半径 hankei・開き kakudo 度の判定の扇の中に出す、地面の短い破片（金鬼）。扇の半分の開きの Hirogari 倍までへ均等に並べ、体からの

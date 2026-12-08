@@ -11,6 +11,7 @@ local test, expect = testkit.test, testkit.expect
 
 local C4 = Config.GuardCounter.C4
 local HIRAMEKI = Config.GuardCounter.Hirameki
+-- 武器種で共通の判定の形。武器種ごとの形は GuardCounterJikan.hanteiOf（判定と同じ口。#428）
 local HANTEI = Config.GuardCounter.Timeline.Hits[1].Shape
 local BUKISHU = { "Shuriken", "Doku", "Katana", "Zanbato" }
 
@@ -59,23 +60,29 @@ test("扇に内接する円は、弧と両の辺に接し、原点の後ろへ�
 end)
 
 test(
-	"C4 参考案の効果の円は、反撃の判定の扇（前方 140 度・半径 8）の中に収まり、自分の体に重ならず、後ろと横の敵に掛からない",
+	"C4 参考案の効果の円は、その武器種の反撃の判定の扇（前方 140 度・半径 8。刃は半径 12）の中に収まり、自分の体に重ならず、後ろと横の敵に掛からない",
 	function()
 		expect(HANTEI.Kind).toBe("Sector")
-		local hankei, kakudo = HANTEI.Radius :: number, HANTEI.Angle :: number
-		local oku, en = GuardCounterEnshutsu.kokaEnOf(hankei, kakudo)
 		expect(C4.Wariai > 0 and C4.Wariai <= 1).toBe(true)
-		local shape = HitShape.fromDef(HANTEI, Config.Hitbox.Height)
 		local origin: HitShape.Origin = { position = vector.create(0, 0, 0), look = vector.create(0, 0, -1) }
-		-- 円の縁の点はどれも判定の扇の中（前は -z）
-		for kaku = 0, 345, 15 do
-			local x = math.sin(math.rad(kaku)) * en * 0.999
-			local z = -oku + math.cos(math.rad(kaku)) * en * 0.999
-			local naka = HitShape.query(shape, origin, { { ref = kaku, position = vector.create(x, 0, z) } })
-			expect(#naka).toBe(1)
+		local en = 0
+		for _, bukishu in BUKISHU do
+			local hantei = GuardCounterJikan.hanteiOf(bukishu)
+			local oku: number
+			oku, en = GuardCounterEnshutsu.kokaEnOf(hantei.Radius :: number, hantei.Angle :: number)
+			local shape = HitShape.fromDef(hantei, Config.Hitbox.Height)
+			-- 円の縁の点はどれも判定の扇の中（前は -z）
+			for kaku = 0, 345, 15 do
+				local x = math.sin(math.rad(kaku)) * en * 0.999
+				local z = -oku + math.cos(math.rad(kaku)) * en * 0.999
+				local naka = HitShape.query(shape, origin, { { ref = kaku, position = vector.create(x, 0, z) } })
+				expect(#naka).toBe(1)
+			end
+			-- 体の中心（原点）は円の外で、円はすべて前の側
+			expect(oku - en > 0.5).toBe(true)
+			-- 効果の煙は C4 の煙玉（半径 11）より小さい
+			expect(en < 11 / 2).toBe(true)
 		end
-		-- 体の中心（原点）は円の外で、円はすべて前の側
-		expect(oku - en > 0.5).toBe(true)
 		-- 刃と酉花は C4 と同じ煙玉、金鬼は地面の衝撃の輪、石舟斎は弧だけ。現行は何も出さない
 		expect(GuardCounterEnshutsu.kokaOf("Shuriken", "C4")).toBe("Kemuri")
 		expect(GuardCounterEnshutsu.kokaOf("Doku", "C4")).toBe("Kemuri")
@@ -87,8 +94,6 @@ test(
 			local koka = GuardCounterEnshutsu.kokaOf(bukishu, "C4")
 			expect(koka == nil or koka == "Kemuri" or koka == "Shogeki").toBe(true)
 		end
-		-- 効果の煙は C4 の煙玉（半径 11）より小さい
-		expect(en < 11 / 2).toBe(true)
 	end
 )
 
@@ -150,11 +155,12 @@ test(
 	end
 )
 
--- 判定の扇と、その原点（前は -z）
-local function ogiOf(): (HitShape.Shape, HitShape.Origin, number, number)
-	local shape = HitShape.fromDef(HANTEI, Config.Hitbox.Height)
+-- 武器種 bukishu（省くと武器種で共通）の判定の扇と、その原点（前は -z）。判定と同じ口（GuardCounterJikan.hanteiOf）から引く
+local function ogiOf(bukishu: string?): (HitShape.Shape, HitShape.Origin, number, number)
+	local hantei = GuardCounterJikan.hanteiOf(bukishu)
+	local shape = HitShape.fromDef(hantei, Config.Hitbox.Height)
 	local origin: HitShape.Origin = { position = vector.create(0, 0, 0), look = vector.create(0, 0, -1) }
-	return shape, origin, HANTEI.Radius :: number, HANTEI.Angle :: number
+	return shape, origin, hantei.Radius :: number, hantei.Angle :: number
 end
 
 -- 体の正面から yaw 度（右が正）の水平の向き（前は -z、右は +x）
@@ -163,7 +169,7 @@ local function mukiOf(yaw: number): vector
 end
 
 test(
-	"閃きの案は丸い効果を出さない（受けの集中光と手元の光を止め、煙玉と輪の代わりに鋭い炸裂と破片、命中は体を光らせるだけ）",
+	"閃きの案は丸い効果を出さない（受けの集中光と手元の光を止め、煙玉と輪の代わりに爪痕と破片、命中は体を光らせるだけ）",
 	function()
 		for _, bukishu in BUKISHU do
 			local kae = GuardCounterEnshutsu.furinukiKaeOf(bukishu, "Hirameki") :: GuardCounterEnshutsu.FurinukiKae
@@ -187,7 +193,12 @@ test(
 			expect(GuardCounterEnshutsu.meichuOf(bukishu, "C4")).toBe(nil)
 			expect(GuardCounterEnshutsu.meichuOf(bukishu, "Genko")).toBe(nil)
 		end
-		expect(GuardCounterEnshutsu.kokaOf("Shuriken", "Hirameki")).toBe(GuardCounterEnshutsu.SAKURETSU)
+		-- 刃は爪痕（#428。前への鋭い炸裂から置き換えた。重ねない）
+		expect(GuardCounterEnshutsu.kokaOf("Shuriken", "Hirameki")).toBe(GuardCounterEnshutsu.TSUMEATO)
+		expect(GuardCounterEnshutsu.TSUMEATO ~= GuardCounterEnshutsu.SAKURETSU).toBe(true)
+		for _, bukishu in BUKISHU do
+			expect(GuardCounterEnshutsu.kokaOf(bukishu, "Hirameki") ~= GuardCounterEnshutsu.SAKURETSU).toBe(true)
+		end
 		expect(GuardCounterEnshutsu.kokaOf("Zanbato", "Hirameki")).toBe(GuardCounterEnshutsu.HAHEN)
 		expect(GuardCounterEnshutsu.kokaOf("Doku", "Hirameki")).toBe(nil)
 		expect(GuardCounterEnshutsu.kokaOf("Katana", "Hirameki")).toBe(nil)
@@ -327,49 +338,174 @@ test(
 	end
 )
 
+-- 前への鋭い炸裂が、武器種 bukishu（省くと武器種で共通）の判定の扇の中か
+local function sakuretsuWoMiru(bukishu: string?)
+	local shape, origin, hankei, kakudo = ogiOf(bukishu)
+	local def = HIRAMEKI.Sakuretsu
+	local toge = GuardCounterEnshutsu.sakuretsuOf(hankei, kakudo)
+	expect(#toge).toBe(def.Kazu)
+	local saidai = 0
+	for index, hon in toge do
+		expect(math.abs(hon.yaw) <= kakudo / 2 * def.Hirogari + 1e-6).toBe(true)
+		expect(hon.made > hon.kara).toBe(true)
+		-- 左右対称に広げる
+		expect(hon.yaw).toBeNear(-toge[#toge + 1 - index].yaw)
+		local moto = mukiOf(0) * hon.moto
+		local muki = mukiOf(hon.yaw)
+		local yoko = vector.create(-muki.z, 0, muki.x)
+		-- 根元（太さの半分を両側へ）から先まで、どの点も扇の中
+		for k = 0, 10 do
+			local kyori = hon.kara + (hon.made - hon.kara) * k / 10
+			local haba = def.Haba / 2 * (1 - k / 10)
+			for _, zure in { -haba, 0, haba } do
+				local ten = moto + muki * kyori + yoko * zure
+				expect((HitShape.test(shape, origin, ten))).toBe(true)
+				-- 体の前だけ
+				expect(ten.z < 0).toBe(true)
+			end
+		end
+		local saki = moto + muki * hon.made
+		expect(vector.magnitude(saki) <= hankei * HIRAMEKI.Wariai + 1e-6).toBe(true)
+		saidai = math.max(saidai, vector.magnitude(saki))
+	end
+	-- 真ん中の筋が一番遠くまで届き、判定の届く広さを見せる
+	expect(saidai).toBeNear(hankei * HIRAMEKI.Wariai)
+	-- 短く消す
+	expect(def.Nokori <= 0.2 and def.Nobi < def.Nokori).toBe(true)
+	expect(#GuardCounterEnshutsu.sakuretsuOf(0, 140)).toBe(0)
+	expect(#GuardCounterEnshutsu.sakuretsuOf(8, 0)).toBe(0)
+	expect(#GuardCounterEnshutsu.sakuretsuOf(def.Moto, 140)).toBe(0)
+end
+
 test(
-	"刃の前への鋭い炸裂は、根元から先まで判定の扇（前方 140 度・半径 8）の中で、後ろと横へ出ない",
+	"前への鋭い炸裂（今は使う武器種が無い）は、根元から先まで判定の扇（前方 140 度・半径 8。刃は半径 12）の中で、後ろと横へ出ない",
 	function()
-		local shape, origin, hankei, kakudo = ogiOf()
-		local def = HIRAMEKI.Sakuretsu
-		local toge = GuardCounterEnshutsu.sakuretsuOf(hankei, kakudo)
-		expect(#toge).toBe(def.Kazu)
-		local saidai = 0
-		for index, hon in toge do
-			expect(math.abs(hon.yaw) <= kakudo / 2 * def.Hirogari + 1e-6).toBe(true)
-			expect(hon.made > hon.kara).toBe(true)
-			-- 左右対称に広げる
-			expect(hon.yaw).toBeNear(-toge[#toge + 1 - index].yaw)
-			local moto = mukiOf(0) * hon.moto
-			local muki = mukiOf(hon.yaw)
-			local yoko = vector.create(-muki.z, 0, muki.x)
-			-- 根元（太さの半分を両側へ）から先まで、どの点も扇の中
-			for k = 0, 10 do
-				local kyori = hon.kara + (hon.made - hon.kara) * k / 10
-				local haba = def.Haba / 2 * (1 - k / 10)
-				for _, zure in { -haba, 0, haba } do
-					local ten = moto + muki * kyori + yoko * zure
-					expect((HitShape.test(shape, origin, ten))).toBe(true)
-					-- 体の前だけ
-					expect(ten.z < 0).toBe(true)
+		sakuretsuWoMiru(nil)
+		for _, bukishu in BUKISHU do
+			sakuretsuWoMiru(bukishu)
+		end
+	end
+)
+
+test(
+	"刃の爪痕は、斜めの太い裂け目 3〜4 本を平行に、太さを入れても刃の判定の扇（前方 140 度・半径 12）の中へ、扇の幅いっぱいに出す（#428）",
+	function()
+		local def = HIRAMEKI.Tsumeato
+		-- 太い 3〜4 本。1 回の反撃で Beam は裂け目の 2 倍（スマホで重くしない。粒は使わない）
+		expect(def.Kazu >= 3 and def.Kazu <= 4).toBe(true)
+		expect(def.Haba >= 1 and def.Haba > HIRAMEKI.Sakuretsu.Haba).toBe(true)
+		-- 地面の近くから胸の高さへ
+		expect(def.Uki >= 0 and def.Uki < 1).toBe(true)
+		expect(def.Takasa >= 2.5 and def.Takasa <= 4).toBe(true)
+		-- 一度に出して、少し保ってから短く消す（鋭い炸裂より長く残す）
+		expect(def.Tamotsu > 0 and def.Tamotsu < def.Nokori).toBe(true)
+		expect(def.Nokori > HIRAMEKI.Sakuretsu.Nokori and def.Nokori <= 0.4).toBe(true)
+		-- 刃の青白い色（刃の返しの弧と同じ水色）
+		expect(def.Iro).toEqual(HIRAMEKI.Yaku.Shuriken.Iro)
+		-- 斜め（真正面へでも真横へでもない）
+		local naname = math.abs(def.Naname)
+		expect(naname >= 30 and naname <= 80).toBe(true)
+		-- 刃の扇と、武器種で共通の扇（爪痕を使う武器種を替えても扇の中）
+		local todoku: { number } = {}
+		for index, bukishu in { "Shuriken", "Katana" } do
+			local shape, origin, hankei, kakudo = ogiOf(bukishu)
+			local kizu = GuardCounterEnshutsu.tsumeatoOf(hankei, kakudo)
+			expect(#kizu).toBe(def.Kazu)
+			local muki0: vector? = nil
+			local saidai, hidari, migi = 0, 0, 0
+			for _, hon in kizu do
+				local moto = vector.create(hon.motoMigi, 0, -hon.motoMae)
+				local saki = vector.create(hon.sakiMigi, 0, -hon.sakiMae)
+				local nagasa = vector.magnitude(saki - moto)
+				expect(nagasa >= def.Mijikai).toBe(true)
+				-- 体に近い端が低い端（moto）
+				expect(hon.motoMae < hon.sakiMae).toBe(true)
+				-- どの裂け目も平行で、決めた斜めの向き
+				local muki = (saki - moto) / nagasa
+				local kijun = muki0 or muki
+				muki0 = kijun
+				expect(vector.dot(muki, kijun)).toBeNear(1, 1e-4)
+				expect(muki.x).toBeNear(math.sin(math.rad(def.Naname)), 1e-4)
+				expect(-muki.z).toBeNear(math.cos(math.rad(def.Naname)), 1e-4)
+				local yoko = vector.create(-muki.z, 0, muki.x)
+				-- 端から端まで、太さ（真ん中が太く、両端が尖る）の縁まで扇の中で、体の前だけ
+				for k = 0, 20 do
+					local wari = k / 20
+					local haba = def.Haba / 2 * (1 - math.abs(wari * 2 - 1))
+					for _, zure in { -haba, 0, haba } do
+						local ten = moto + (saki - moto) * wari + yoko * zure
+						expect((HitShape.test(shape, origin, ten))).toBe(true)
+						expect(ten.z < 0).toBe(true)
+						expect(vector.magnitude(ten) <= hankei).toBe(true)
+						-- 自分の体（原点の近く）に重ねない
+						expect(vector.magnitude(ten) > 1).toBe(true)
+					end
+				end
+				for _, ten in { moto, saki } do
+					-- 真ん中の線は、効果を収める円（半径の Wariai 倍）の中（vector は単精度なので、差を少し見込む）
+					expect(vector.magnitude(ten) <= hankei * HIRAMEKI.Wariai + 1e-3).toBe(true)
+					saidai = math.max(saidai, vector.magnitude(ten))
+					local yaw = math.deg(math.atan2(ten.x, -ten.z))
+					hidari = math.min(hidari, yaw)
+					migi = math.max(migi, yaw)
 				end
 			end
-			local saki = moto + muki * hon.made
-			expect(vector.magnitude(saki) <= hankei * HIRAMEKI.Wariai + 1e-6).toBe(true)
-			saidai = math.max(saidai, vector.magnitude(saki))
+			-- 扇の幅いっぱい（左右とも、扇の半分の開きの 6 割より外まで）で、判定の届く広さを見せる（効果を収める円まで届く）
+			expect(hidari <= -kakudo / 2 * 0.6 and migi >= kakudo / 2 * 0.6).toBe(true)
+			expect(saidai >= hankei * HIRAMEKI.Wariai * 0.95).toBe(true)
+			todoku[index] = saidai
 		end
-		-- 真ん中の筋が一番遠くまで届き、判定の届く広さを見せる
-		expect(saidai).toBeNear(hankei * HIRAMEKI.Wariai)
-		-- 短く消す
-		expect(def.Nokori <= 0.2 and def.Nobi < def.Nokori).toBe(true)
-		expect(#GuardCounterEnshutsu.sakuretsuOf(0, 140)).toBe(0)
-		expect(#GuardCounterEnshutsu.sakuretsuOf(8, 0)).toBe(0)
-		expect(#GuardCounterEnshutsu.sakuretsuOf(def.Moto, 140)).toBe(0)
+		-- 判定の扇から決めるので、広げた刃の扇では爪痕も遠くまで届く（共通の扇の半径より先）
+		expect(todoku[1] > todoku[2]).toBe(true)
+		expect(todoku[1] > (HANTEI.Radius :: number)).toBe(true)
+		expect(#GuardCounterEnshutsu.tsumeatoOf(0, 140)).toBe(0)
+		expect(#GuardCounterEnshutsu.tsumeatoOf(8, 0)).toBe(0)
+		-- 細い扇では、収まる裂け目だけ（外へ出さない）
+		for _, kakudo in { 30, 60, 90, 180, 360 } do
+			local shape =
+				HitShape.fromDef({ Kind = "Sector", Radius = 12, Angle = math.min(kakudo, 180) }, Config.Hitbox.Height)
+			local origin: HitShape.Origin = { position = vector.create(0, 0, 0), look = vector.create(0, 0, -1) }
+			for _, hon in GuardCounterEnshutsu.tsumeatoOf(12, kakudo) do
+				for _, ten in
+					{ vector.create(hon.motoMigi, 0, -hon.motoMae), vector.create(hon.sakiMigi, 0, -hon.sakiMae) }
+				do
+					expect((HitShape.test(shape, origin, ten))).toBe(true)
+				end
+			end
+		end
+	end
+)
+
+test(
+	"酉花・石舟斎・金鬼の反撃は、判定の扇も前へ出す効果も今までのまま（刃の扇と爪痕で変わらない。#428）",
+	function()
+		for _, bukishu in { "Doku", "Katana", "Zanbato" } do
+			-- 判定の扇は武器種で共通の表そのもの
+			expect(GuardCounterJikan.hanteiOf(bukishu)).toBe(HANTEI)
+			for _, an in GuardCounterJikan.ANS do
+				expect(GuardCounterJikan.timelineOf(an, bukishu)).toBe(GuardCounterJikan.timelineOf(an))
+			end
+			-- 爪痕は出さない
+			for _, enshutsu in GuardCounterEnshutsu.ENSHUTSUS do
+				expect(GuardCounterEnshutsu.kokaOf(bukishu, enshutsu) ~= GuardCounterEnshutsu.TSUMEATO).toBe(true)
+			end
+		end
+		expect(HANTEI).toEqual({ Kind = "Sector", Radius = 8, Angle = 140 })
+		-- 酉花と石舟斎は弧だけ、金鬼は地面の破片（共通の扇から決めた破片と同じ）
+		expect(GuardCounterEnshutsu.kokaOf("Doku", "Hirameki")).toBe(nil)
+		expect(GuardCounterEnshutsu.kokaOf("Katana", "Hirameki")).toBe(nil)
+		expect(GuardCounterEnshutsu.kokaOf("Zanbato", "Hirameki")).toBe(GuardCounterEnshutsu.HAHEN)
+		local _, _, hankei, kakudo = ogiOf("Zanbato")
+		expect(GuardCounterEnshutsu.hahenOf(hankei, kakudo)).toEqual(
+			GuardCounterEnshutsu.hahenOf(HANTEI.Radius :: number, HANTEI.Angle :: number)
+		)
+		expect(HIRAMEKI.Koka).toEqual({ Shuriken = "Tsumeato", Zanbato = "Hahen" })
+		expect(C4.Koka).toEqual({ Shuriken = "Kemuri", Doku = "Kemuri", Zanbato = "Shogeki" })
 	end
 )
 
 test("金鬼の地面の破片は、跳ねた後まで判定の扇の中で、小さく少なく短い", function()
-	local shape, origin, hankei, kakudo = ogiOf()
+	local shape, origin, hankei, kakudo = ogiOf("Zanbato")
 	local def = HIRAMEKI.Hahen
 	local kakera = GuardCounterEnshutsu.hahenOf(hankei, kakudo)
 	expect(#kakera).toBe(def.Kazu)

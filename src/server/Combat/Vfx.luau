@@ -880,7 +880,7 @@ end
 -- 当てた数。上限で火花を出さなかった分も含む）・Kemuri と KemuriShin と KemuriChosei（C4 の煙玉と、そのうち派手な版の炸裂の芯と、
 -- そのうち重なりを抑えた版）・Shogeki（C6 の締めの衝撃）と、最後の火花の版（Hade）・技（Waza）・種類（Shurui。Tsujo・Shime・
 -- Mae・Hikari）。Hikari は芯・暈・波紋を出さずに体を光らせただけの当たり、Sakuretsu と Hahen は前への鋭い炸裂と地面の破片
--- （どれもガードカウンターの閃きの案。#56）
+-- （どれもガードカウンターの閃きの案。#56）、Tsumeato は刃の正面の爪痕（#428）
 local kirokuFolder: Folder? = nil
 local kirokuKazu: { [string]: number } = {
 	Hibana = 0,
@@ -896,6 +896,7 @@ local kirokuKazu: { [string]: number } = {
 	Shogeki = 0,
 	Hikari = 0,
 	Sakuretsu = 0,
+	Tsumeato = 0,
 	Hahen = 0,
 	Hanafubuki = 0,
 }
@@ -1465,6 +1466,81 @@ function Vfx.sakuretsu(origin: HitShape.Origin, toge: { GuardCounterEnshutsu.Tog
 		played:Play()
 	end
 	kazoeru("Sakuretsu")
+	return true
+end
+
+-- 正面の爪痕（ガードカウンターの閃きの案の刃。#428 の PM判断 2026-12-08）。判定の原点 origin の前に、斜めの太い裂け目を平行に並べて
+-- 一度に出す。裂け目1本は、真ん中が太く両端が尖る光の帯（真ん中から両端へ細る Beam 2 本。カメラへ向ける）で、体に近い端は地面の
+-- 少し上、遠い端は胸の高さ。Tamotsu 秒だけ太さを保ってから細らせて Nokori 秒で消す。裂け目の位置は GuardCounterEnshutsu.tsumeatoOf
+-- （判定の扇の中に収まる）。1 回に Beam は裂け目の数の 2 倍だけで、粒・玉・輪・煙は出さない。出したら true
+function Vfx.tsumeato(origin: HitShape.Origin, kizu: { GuardCounterEnshutsu.Kizu }): boolean
+	if #kizu == 0 then
+		return false
+	end
+	local def = Config.GuardCounter.Hirameki.Tsumeato
+	local position: Vector3 = origin.position
+	local forward = forwardOf(origin)
+	local migi = forward:Cross(Vector3.yAxis)
+	local model = matome(GuardCounterEnshutsu.TSUMEATO, def.Nokori + 0.05)
+	model:SetAttribute("Kazu", #kizu)
+	-- 点の Attachment を付ける台。世界の原点に置き、Attachment の位置をそのまま世界の位置にする
+	local dai = Instance.new("Part")
+	dai.Name = "Dai"
+	dai.Size = Vector3.one * 0.05
+	dai.CFrame = CFrame.identity
+	dai.Transparency = 1
+	mitameBuhin(dai)
+	dai.Parent = model
+	-- 真ん中（白い芯の色）から尖った端（刃の水色）へ
+	local color = ColorSequence.new(
+		Color3.fromRGB(def.ShinIro[1], def.ShinIro[2], def.ShinIro[3]),
+		Color3.fromRGB(def.Iro[1], def.Iro[2], def.Iro[3])
+	)
+	local hosoru = TweenInfo.new(
+		math.max(def.Nokori - def.Tamotsu, 0.01),
+		Enum.EasingStyle.Quad,
+		Enum.EasingDirection.In,
+		0,
+		false,
+		def.Tamotsu
+	)
+	local tweens: { Tween } = {}
+	local tooi = 0
+	for _, hon in kizu do
+		local motoFlat = position + migi * hon.motoMigi + forward * hon.motoMae
+		local sakiFlat = position + migi * hon.sakiMigi + forward * hon.sakiMae
+		local moto = Vector3.new(motoFlat.X, jimenOf(motoFlat) + def.Uki, motoFlat.Z)
+		local saki = Vector3.new(sakiFlat.X, jimenOf(sakiFlat) + def.Takasa, sakiFlat.Z)
+		local naka = Instance.new("Attachment")
+		naka.Position = (moto + saki) / 2
+		naka.Parent = dai
+		for _, hashi in { moto, saki } do
+			local togari = Instance.new("Attachment")
+			togari.Position = hashi
+			togari.Parent = dai
+			local beam = Instance.new("Beam")
+			beam.Attachment0 = naka
+			beam.Attachment1 = togari
+			beam.Width0 = def.Haba
+			beam.Width1 = 0
+			beam.Color = color
+			beam.Transparency = NumberSequence.new(def.Toumei)
+			beam.LightEmission = 1
+			beam.LightInfluence = 0
+			beam.FaceCamera = true
+			beam.Segments = 1
+			beam.Parent = dai
+			table.insert(tweens, TweenService:Create(beam, hosoru, { Width0 = 0 }))
+			tooi = math.max(tooi, (Vector3.new(hashi.X, position.Y, hashi.Z) - position).Magnitude)
+		end
+	end
+	-- 一番遠い端の、判定の原点からの水平の距離（判定の半径の中かを Studio で確かめる）
+	model:SetAttribute("Tooi", tooi)
+	model.Parent = workspace
+	for _, played in tweens do
+		played:Play()
+	end
+	kazoeru("Tsumeato")
 	return true
 end
 

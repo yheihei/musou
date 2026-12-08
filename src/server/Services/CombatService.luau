@@ -68,7 +68,7 @@
 --   最後の1回の結果は窓口の DumpGuardCounter で、受付の状態と一緒に返す。
 --   演出の案（GuardCounterEnshutsu。窓口の SetGuardCounterEnshutsu）が閃きの案（既定。#56 の PM判断 2026-11-10 の作り直し）なら、
 --   成功音（本人が選んだ音を登録するまでは登録済みの音）→ 振りの音 → 当てたときだけ命中の音と、当てた体を武器種の色で光らせる
---   命中の光（芯・暈・波紋の丸い光は出さない）、判定の時刻に刃の前への鋭い炸裂と金鬼の地面の短い破片を出す
+--   命中の光（芯・暈・波紋の丸い光は出さない）、判定の時刻に刃の正面の爪痕（#428。空振りでも出す）と金鬼の地面の短い破片を出す
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -252,7 +252,8 @@ end
 
 -- C4 参考案の効果（#56 の PM判断 2026-11-10）を、判定を出す体 root の前に出す。武器種ごとの煙玉の炸裂か地面の衝撃の輪を、判定の扇に
 -- 内接する円の中に出し（GuardCounterEnshutsu.kokaEnOf）、後ろと横へ広げない。現行の案と、効果の無い武器種は何も出さない。
--- 閃きの案は、丸い効果の代わりに、刃の前への鋭い炸裂（Vfx.sakuretsu）か金鬼の地面の短い破片（Vfx.hahen）を判定の扇の中に出す
+-- 閃きの案は、丸い効果の代わりに、刃の正面の爪痕（Vfx.tsumeato。#428）か前への鋭い炸裂（Vfx.sakuretsu）か金鬼の地面の短い破片
+-- （Vfx.hahen）を判定の扇の中に出す。判定を出す時に呼ぶので、空振りでも出る
 local function counterKoka(player: Player, root: BasePart, kekka: CounterKekka)
 	local bukishu = counterBukishuOf(player)
 	local koka = GuardCounterEnshutsu.kokaOf(bukishu, kekka.enshutsu)
@@ -268,9 +269,15 @@ local function counterKoka(player: Player, root: BasePart, kekka: CounterKekka)
 	end
 	mae = mae.Unit
 	local dashita = false
-	if koka == GuardCounterEnshutsu.SAKURETSU or koka == GuardCounterEnshutsu.HAHEN then
+	if
+		koka == GuardCounterEnshutsu.TSUMEATO
+		or koka == GuardCounterEnshutsu.SAKURETSU
+		or koka == GuardCounterEnshutsu.HAHEN
+	then
 		local moto: HitShape.Origin = { position = root.Position, look = mae }
-		if koka == GuardCounterEnshutsu.SAKURETSU then
+		if koka == GuardCounterEnshutsu.TSUMEATO then
+			dashita = Vfx.tsumeato(moto, GuardCounterEnshutsu.tsumeatoOf(def.Radius or 0, def.Angle or 0))
+		elseif koka == GuardCounterEnshutsu.SAKURETSU then
 			dashita = Vfx.sakuretsu(moto, GuardCounterEnshutsu.sakuretsuOf(def.Radius or 0, def.Angle or 0))
 		else
 			dashita = Vfx.hahen(moto, GuardCounterEnshutsu.hahenOf(def.Radius or 0, def.Angle or 0))
@@ -1204,7 +1211,7 @@ function CombatService.start()
 		"SetGuardCounterEnshutsu",
 		`<{table.concat(GuardCounterEnshutsu.ENSHUTSUS, "|")}>`,
 		"ガードカウンターの演出の案を替える（#56 の PM判断 2026-11-10 の比較用。時間の案 SetGuardCounterAn とは別の軸）。Hirameki は"
-			.. "丸い光を出さず、手元の斜めの閃きと火花と成功音 → 腕の細い残光 → 武器種ごとの弧（刃は前への鋭い炸裂、金鬼は地面の破片）→ "
+			.. "丸い光を出さず、手元の斜めの閃きと火花と成功音 → 腕の細い残光 → 武器種ごとの弧（刃は正面の爪痕、金鬼は地面の破片）→ "
 			.. "当てたときだけ命中の光と音（既定）、C4 は各キャラクターの C4 の動き・弧・前の扇に収めた煙玉と輪・返しと命中の音、"
 			.. "Genko は今までの受け→溜め→突きの弧。判定・威力・無敵・時間はどれも同じ。次に始める反撃から効き、workspace の "
 			.. "Attribute の GuardCounterEnshutsu に書く（テストプレイを止めれば消える）",
