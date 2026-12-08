@@ -945,3 +945,35 @@ test(
 		expect(GundanNotice.matomeNameFugoOf({ "令" })).toBe("令")
 	end
 )
+
+test(
+	"退避の知らせと台詞の話者を ID で照らす配線が、サーバーとクライアントに残っている（#424）",
+	function()
+		-- 知らせに上忍の ID を足すのはサーバー（足さないと、クライアントは黙って「説明していない」と決める）
+		local kumi: { { string } } = {
+			{ "src/server/Services/GundanService.luau", "jonin = joninId," },
+			-- 台詞の側は、話者の名前でなくキャラクター ID を渡す
+			{ "src/client/Controllers/SerifuController.luau", "SerifuIma.dasu(line.id, line.speaker, machiOf(machi))" },
+			{ "src/client/Controllers/SerifuController.luau", "speaker = line.speaker, at = line.at" },
+			-- 知らせの並びは、出している台詞・待っている台詞の話者の ID と、知らせの上忍の ID を比べる
+			{ "src/client/Controllers/HikeiNoticeController.luau", "if ima then ima.speaker else nil, jonin)" },
+			{
+				"src/client/Controllers/HikeiNoticeController.luau",
+				"Dankai.taihiSetsumeiOf(TaihiSerifu.isTaihi(each.id), each.speaker, jonin)",
+			},
+			{ "src/client/Controllers/HikeiNoticeController.luau", "jonin = notice.jonin" },
+		}
+		for _, each in kumi do
+			local source = testkit.readFile(each[1]) :: string
+			expect(source ~= nil).toBe(true)
+			if not string.find(source, each[2], 1, true) then
+				error(`{each[1]} に「{each[2]}」が無い`)
+			end
+		end
+		-- 表示名で照らす形（SerifuIma の name）を残さない
+		local ima = testkit.readFile("src/client/SerifuIma.luau") :: string
+		if string.find(ima, "name: string", 1, true) then
+			error("SerifuIma.luau に話者の表示名の欄が残る")
+		end
+	end
+)
