@@ -2469,6 +2469,11 @@ export type EngunMonSection = {
 	Interval: number,
 	Heisu: number,
 	Jogen: number,
+	TsukuHeisu: number,
+}
+
+export type IkikiSection = {
+	TsumariByo: number,
 }
 
 export type HeikiSection = {
@@ -3489,6 +3494,7 @@ export type Config = {
 	Heiki: HeikiSection,
 	OkimonoMitame: OkimonoMitameSection,
 	EngunMon: EngunMonSection,
+	Ikiki: IkikiSection,
 	Kyoteki: KyotekiSection,
 	Wana: WanaSection,
 	Kyuchi: KyuchiSection,
@@ -12553,6 +12559,18 @@ local Config: Config = {
 		Interval = 10, -- 門 1 つが、送り先の守備へ兵を足す間隔（秒）
 		Heisu = 10, -- 1 回に足す兵数（門 1 つにつき）
 		Jogen = 1.5, -- 送り先の守備の上限（配置の兵数に掛ける。ここまで来たら足さない）
+		-- 補充を運ぶ将（門の欄 jonin）が持ち場を行き来する門（#452。将の部隊の欄 ikiki）で、将が門の拠点に着いた時に 1 回に
+		-- 足す兵数。その門は Interval ごとには足さない。中の柵 ⇄ 鉄砲櫓の片道は約 20 秒（部隊の速さ 12）で、門 1 つは往復ごとに
+		-- 1 回なので、前の 10 秒ごとに 10 人（毎分 60 人）を少し下回る数にした。仮の値
+		TsukuHeisu = 30,
+	},
+
+	-- 持ち場を行き来する将（#452。伊賀4 のイチヤの伝令。どの将がどの拠点の間を回るかは Haichi.luau の部隊の欄 ikiki、決まりは
+	-- Ikiki.luau、動かすのは IkikiService）
+	Ikiki = {
+		-- 行き先へ向かい始めてから、この秒数たっても着かなければ（道で止まった・扉に当たった・長い交戦）、着いたとせずに次の
+		-- 行き先へ向かう（着いた時の補充は流さない）。片道（約 20 秒）の 3 倍。仮の値
+		TsumariByo = 60,
 	},
 
 	-- 無限の追手（#212。本人の依頼 2026-11-29「もう少し敵に追われる感じを出したい。1分間に一回左側の敵拠点から、追手の

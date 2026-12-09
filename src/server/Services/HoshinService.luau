@@ -132,6 +132,7 @@ local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local EnemyService = require(script.Parent.EnemyService)
 local HeitansenService = require(script.Parent.HeitansenService)
+local IkikiService = require(script.Parent.IkikiService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
@@ -175,6 +176,8 @@ type Entry = {
 	heiki: string?,
 	-- 持ち場で待つ部隊の持ち場（配置の mochiba。#367）。書いていない部隊は nil
 	mochiba: Mochiba?,
+	-- 持ち場を行き来する将の部隊（配置の ikiki。#452）の、配置の部隊 ID（IkikiService で今の行き先を引く）。書いていない部隊は nil
+	ikiki: string?,
 }
 
 -- 外から差し替えた目的地。拠点か位置のどちらか。untilTime（os.clock）を過ぎたら方針の判断に戻す。
@@ -439,8 +442,16 @@ function HoshinService.inheritHoshin(butaiId: string, fromId: string): boolean
 		sensenMon = entry.sensenMon,
 		heiki = entry.heiki,
 		mochiba = entry.mochiba,
+		ikiki = entry.ikiki,
 	}
 	return true
+end
+
+-- 判断に渡す担当の拠点。持ち場を行き来する将の部隊（#452）は、行き来している間は今の行き先（防衛の部隊のまま、そこへ戻って守る
+-- 判断になる）。ほかは配置の担当の拠点
+local function tantoInputOf(entry: Entry): string
+	local ikisaki = if entry.ikiki then IkikiService.ikisakiOf(entry.ikiki) else nil
+	return ikisaki or entry.tanto
 end
 
 -- 判断に渡す持ち場の場所（#367。持ち場で待つ部隊が動き出すまでの間だけ。動き出した後と、配置に書いていない部隊、拠点の
@@ -1184,7 +1195,7 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 				if entry
 					then {
 						hoshin = entry.hoshin,
-						tanto = entry.tanto,
+						tanto = tantoInputOf(entry),
 						yusen = yusenInputOf(entry),
 						todomaru = if entry.yusen then entry.yusen.todomaru else nil,
 						sensen = entry.sensen,
@@ -1284,7 +1295,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		gun = butai.gun,
 		position = butai.position,
 		hoshin = entry.hoshin,
-		tanto = entry.tanto,
+		tanto = tantoInputOf(entry),
 		kyoten = kyoten,
 		mokutekiKyoten = butai.mokutekiKyoten,
 		atKyoten = KyotenService.contains(kyoten, butai.position),
@@ -1812,6 +1823,7 @@ local function onStarted(info: StageService.StartInfo)
 			mochiba = if butai.mochiba
 				then { kyoten = butai.kyoten, zure = butai.deruZure, ugoita = false, ugoitaAt = nil }
 				else nil,
+			ikiki = if butai.ikiki then butai.id else nil,
 		}
 		if butai.jonin then
 			haichiButaiOf[butai.jonin] = butai.id

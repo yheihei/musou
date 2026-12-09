@@ -131,6 +131,13 @@ export type Butai = {
 	-- shikaku は席を配る四角（#425。伊賀4 の本山の鉄砲櫓の屋根の下。HeiKumiNarabi.luau）: 書くと、隊の個体の並びの席を
 	-- 帯の元の後ろの列でなく、この四角の中だけに配る（入りきらない体は後ろで待つ）。省くと今までどおりの列
 	tobidogu: Tobidogu?,
+	-- 率いる上忍が持ち場を行き来する拠点 ID の並び（#452。伊賀4 のイチヤの伝令。決まりは Ikiki.luau、動かすのは IkikiService）。
+	-- 書くと、防衛の部隊の担当の拠点を、並びの拠点の今の行き先に替えて判断する（道・迎え撃ち・交戦は防衛の部隊のまま。行き先の
+	-- 範囲に入ったら次の拠点へ）。部隊を失った上忍も同じ。並びの拠点のうち部隊の軍のものが 2 つより少なければ、配置の担当の
+	-- 拠点 kyoten のまま（今までどおり）。将が門の拠点に着くと、その援軍の門（engunMon の jonin がこの将の門）が 1 回補充する。
+	-- 防衛の上忍の部隊にだけ書け、待つ部隊（machi）・持ち場で待つ部隊（mochiba）とは両方書けない。並びは 2 つ以上で、配置の拠点
+	-- kyoten を含み、どれも開始時に部隊の軍の拠点で、隣どうし（3 つ以上なら最後と最初も）がつながっていること。省くと今までどおり
+	ikiki: { string }?,
 }
 
 -- 部隊の飛び道具の欄（上の Butai の tobidogu）
@@ -1400,6 +1407,13 @@ local function iga4Boei(id: string, gun: Gun.Gun, jonin: string?, kyoten: string
 	return { id = id, gun = gun, jonin = jonin, hoshin = "Boei", kyoten = kyoten }
 end
 
+-- 伊賀4 の持ち場を行き来する将の部隊（#452。部隊 ID・将・行き来する拠点の並び。配置の拠点は並びの先頭）
+local function iga4Ikiki(id: string, jonin: string, ikiki: { string }): Butai
+	local butai = iga4Boei(id, "Tekigun", jonin, ikiki[1])
+	butai.ikiki = ikiki
+	return butai
+end
+
 -- 伊賀4 の鉄砲頭の隊（部隊 ID・将・守る拠点・屋根の下か・飛び道具の種類）。拠点の防衛で、鉄砲を撃つ（#402 の飛び道具）。
 -- 種類を省くと鉄砲（Teppo）
 local function iga4Teppo(
@@ -1582,7 +1596,8 @@ definitions.Iga4 = {
 		iga4Boei("TekiKohaku", "Tekigun", "KariKohakuSai", "KohakuJin"),
 		iga4Boei("TekiBenten", "Tekigun", "KariBenten", "Norito"),
 		iga4Boei("TekiNagisa", "Tekigun", "KariNagisa", "HigashiFumoto"),
-		iga4Boei("TekiIchiya", "Tekigun", "KariIchiya", "SakuNaka"),
+		-- イチヤは中の柵と本山の鉄砲櫓の間を行き来する伝令（#452。着くたびに援軍の門が 1 回補充する）
+		iga4Ikiki("TekiIchiya", "KariIchiya", { "SakuNaka", "Yagura" }),
 		iga4Boei("TekiKuon", "Tekigun", "KariKuon", "OneToride"),
 		iga4Boei("TekiSeori", "Tekigun", "KariSeori", "KuraNishi"),
 		-- 9 段の裏切り（#415）で絵巻蔵に現れる狐白の兵（狐白の陣の狐白とは別の出会いの ID）。8 段が済んだ時に段の効果で出る
@@ -2471,6 +2486,40 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 				problems,
 				`待つ部隊 {butai.id} に率いる上忍がいない（待つのは上忍の部隊だけ）`
 			)
+		end
+		local ikiki = butai.ikiki
+		if ikiki then
+			if not butai.jonin or butai.hoshin ~= "Boei" or butai.machi or butai.mochiba then
+				table.insert(
+					problems,
+					`部隊 {butai.id} の行き来（ikiki）は、待たない防衛の上忍の部隊にしか書けない`
+				)
+			end
+			if #ikiki < 2 or not table.find(ikiki, butai.kyoten) then
+				table.insert(
+					problems,
+					`部隊 {butai.id} の行き来（ikiki）は 2 つ以上で、配置の拠点 {butai.kyoten} を含む`
+				)
+			end
+			for ban, id in ikiki do
+				local ikikiKyoten = byId[id]
+				if not ikikiKyoten then
+					table.insert(problems, `部隊 {butai.id} の行き来（ikiki）の拠点 {id} が配置に無い`)
+				elseif ikikiKyoten.gun ~= butai.gun then
+					table.insert(
+						problems,
+						`部隊 {butai.id} の行き来（ikiki）の拠点 {id} は開始時に部隊の軍の拠点でない`
+					)
+				end
+				local tsugi = ikiki[ban % #ikiki + 1]
+				-- 2 つの並びは往きと帰りが同じつながりなので 1 回だけ見る
+				if (ban < #ikiki or #ikiki > 2) and not seenPairs[Haichi.pairKey(id, tsugi)] then
+					table.insert(
+						problems,
+						`部隊 {butai.id} の行き来（ikiki）の {id} と {tsugi} がつながっていない`
+					)
+				end
+			end
 		end
 		if butai.yusenTodomaru and (not butai.yusen or butai.hoshin ~= "Koryaku") then
 			table.insert(

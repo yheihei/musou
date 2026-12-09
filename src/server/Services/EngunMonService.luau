@@ -10,10 +10,13 @@
 -- - 相手の軍が門の拠点を取ると（門を閉じると）その門は足さない。取り返されたら、また足す
 -- - 欄に将 jonin（#406。伊賀4 のイチヤの伝令）のある門は、その将が戦場にいて倒れていない間だけ足す（JoninService で見る。
 --   待つ部隊の将でまだ着いていない間・倒れた後は足さない）
+-- - その将が持ち場を行き来する将（部隊の欄 ikiki。#452。IkikiService）なら、その門は Interval ごとには足さず、将が門の拠点に
+--   着いた時（IkikiService.tsuita）に 1 回だけ TsukuHeisu 人を足す（上の決まりはそのまま。足さなかった時も記録に残す）
 -- - 見せ方は足していない（ミニマップの拠点の印と札は今までどおり）
 --
 -- 窓口
--- - DumpEngunMon で、門ごとの今の持ち主・送り先・守備の部隊と兵数・上限・判断・足した合計と、記録を JSON で返す
+-- - DumpEngunMon で、門ごとの今の持ち主・送り先・守備の部隊と兵数・上限・判断・足した合計・将が着いた時に足す門か・着いた回数と、
+--   記録を JSON で返す
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,13 +32,23 @@ local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local DankaiService = require(script.Parent.DankaiService)
 local GundanService = require(script.Parent.GundanService)
+local IkikiService = require(script.Parent.IkikiService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
 local StageService = require(script.Parent.StageService)
 
 local EngunMonService = {}
 
-type Kiroku = { at: number, mon: string, butai: string, ryo: number, heisu: number }
+-- tsuku は将が着いた時の 1 回か（#452。そのときは足さなかった回も、判断 handan と一緒に残す）
+type Kiroku = {
+	at: number,
+	mon: string,
+	butai: string?,
+	ryo: number,
+	heisu: number?,
+	tsuku: boolean?,
+	handan: string?,
+}
 
 local stageId: string? = nil
 local partySize: number? = nil
@@ -43,6 +56,8 @@ local monList: { EngunMon.Mon } = {}
 local danIds: { string } = {}
 -- 門の拠点 ID → 足した兵数の合計
 local dashita: { [string]: number } = {}
+-- 門の拠点 ID → 将が着いた回数（#452）
+local tsukuKaisu: { [string]: number } = {}
 local kiroku: { Kiroku } = {}
 local battleAt: number? = nil
 
@@ -52,8 +67,14 @@ local function clear()
 	table.clear(monList)
 	table.clear(danIds)
 	table.clear(dashita)
+	table.clear(tsukuKaisu)
 	table.clear(kiroku)
 	battleAt = nil
+end
+
+-- 門 mon が、将が着いた時に足す門か（#452）
+local function tsukuKa(mon: EngunMon.Mon): boolean
+	return mon.jonin ~= nil and IkikiService.isIkiki(mon.jonin)
 end
 
 -- 門 mon の今の様子と、送り先の守備の部隊 ID
@@ -86,6 +107,9 @@ local function susumeru()
 		battleAt = os.clock()
 	end
 	for _, mon in monList do
+		if tsukuKa(mon) then
+			continue
+		end
 		local yosu, butaiId = yosuOf(mon)
 		local ryo = EngunMon.ryoOf(mon, yosu)
 		if ryo > 0 and butaiId then
@@ -102,6 +126,33 @@ local function susumeru()
 				})
 			end
 		end
+	end
+end
+
+-- 将 joninId が拠点 kyotenId に着いた（#452。IkikiService.tsuita。at は戦闘からの秒）。その拠点の、その将の門を 1 回足す
+local function onTsuita(joninId: string, kyotenId: string, at: number)
+	if #monList == 0 or StageService.getPhase() ~= "Battle" then
+		return
+	end
+	for _, mon in EngunMon.tsukuMonOf(monList, kyotenId, joninId) do
+		tsukuKaisu[mon.mon] = (tsukuKaisu[mon.mon] or 0) + 1
+		local yosu, butaiId = yosuOf(mon)
+		local ryo = EngunMon.ryoOf(mon, yosu, nil, true)
+		local moved = if ryo > 0 and butaiId then GundanService.kyotenHoju(butaiId, ryo) else 0
+		local heisu = yosu.heisu
+		if moved > 0 and butaiId then
+			heisu = ButaiService.changeHeisu(butaiId, moved) or 0
+			dashita[mon.mon] = (dashita[mon.mon] or 0) + moved
+		end
+		table.insert(kiroku, {
+			at = at,
+			mon = mon.mon,
+			butai = butaiId,
+			ryo = moved,
+			heisu = heisu,
+			tsuku = true,
+			handan = EngunMon.handanOf(mon, yosu),
+		})
 	end
 end
 
@@ -127,7 +178,8 @@ local function registerDebugCommands()
 		"",
 		"援軍の門（#247）ごとの、門の拠点 mon・今の持ち主 monGun・送り先 saki と持ち主 sakiGun・送り先の守備の部隊 butai と"
 			.. "兵数 heisu・上限 jogen・補充を運ぶ将 jonin とその将が戦場にいて倒れていないか joninIru（#406）・"
-			.. "判断 handan（Mae・Inai・Tojita・SakiNashi・Ippai・Dasu）・足した合計 dashita と、記録を JSON で返す",
+			.. "判断 handan（Mae・Inai・Tojita・SakiNashi・Ippai・Dasu）・足した合計 dashita・将が着いた時に足す門か tsuku と"
+			.. "着いた回数 tsukuKaisu（#452）と、記録 kiroku（足した回。着いた時の回 tsuku は足さなかった回も handan と残す）を JSON で返す",
 		function()
 			local list = {}
 			for _, mon in monList do
@@ -147,6 +199,8 @@ local function registerDebugCommands()
 					jogen = if yosu.moto then EngunMon.jogenOf(yosu.moto) else nil,
 					handan = EngunMon.handanOf(mon, yosu),
 					dashita = dashita[mon.mon] or 0,
+					tsuku = tsukuKa(mon),
+					tsukuKaisu = tsukuKaisu[mon.mon] or 0,
 				})
 			end
 			return HttpService:JSONEncode({
@@ -162,6 +216,7 @@ end
 function EngunMonService.start()
 	registerDebugCommands()
 	StageService.started:Connect(onStarted)
+	IkikiService.tsuita:Connect(onTsuita)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then
 			clear()

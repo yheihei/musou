@@ -4,7 +4,9 @@
 -- 守備の部隊へ、Config.luau の EngunMon 節の間隔ごとに兵を足す（送り先も同じ軍のものの間だけ）。相手の軍が門の拠点を取ると
 -- （門を閉じると）その門の補充が止まり、取り返されたら戻る。動かすのは EngunMonService。ステージ ID では分けない
 -- （欄のあるステージだけ動く）。欄に将 jonin を書いた門は、その将が戦場にいて倒れていない間だけ補充する（#406。伊賀4 の
--- イチヤの伝令。倒すと止まる）。Roblox に依存しない
+-- イチヤの伝令。倒すと止まる）。その将が持ち場を行き来する将（部隊の欄 ikiki。#452。Ikiki.luau）なら、門は Interval ごとでなく、
+-- 将が門の拠点に着いた時に 1 回だけ TsukuHeisu 人を足す（着いた時も上の決まりはそのまま。将が倒れていれば足さない）。
+-- Roblox に依存しない
 
 local Config = require("./Config")
 local Haichi = require("./Haichi")
@@ -83,14 +85,31 @@ function EngunMon.handanOf(mon: Mon, yosu: Yosu, params: Params?): Handan
 	return "Dasu"
 end
 
--- 1 回に足す兵数（Heisu。上限までの残りより多くは足さない）。補充しない様子なら 0
-function EngunMon.ryoOf(mon: Mon, yosu: Yosu, params: Params?): number
+-- 1 回に足す兵数（Heisu。将が着いた時の 1 回は tsuku で TsukuHeisu。上限までの残りより多くは足さない）。補充しない様子なら 0
+function EngunMon.ryoOf(mon: Mon, yosu: Yosu, params: Params?, tsuku: boolean?): number
 	local p = params or Config.EngunMon
 	if EngunMon.handanOf(mon, yosu, p) ~= "Dasu" then
 		return 0
 	end
 	local nokori = EngunMon.jogenOf(yosu.moto :: number, p) - (yosu.heisu :: number)
-	return math.max(math.min(p.Heisu, nokori), 0)
+	local heisu = if tsuku then p.TsukuHeisu else p.Heisu
+	return math.max(math.min(heisu, nokori), 0)
+end
+
+-- 門 mon が、Interval ごとでなく将が着いた時に足す門か（#452。補充を運ぶ将が、持ち場を行き来する将 ikikiJonin の中にいる）
+function EngunMon.tsukuKa(mon: Mon, ikikiJonin: { [string]: boolean }): boolean
+	return mon.jonin ~= nil and ikikiJonin[mon.jonin] == true
+end
+
+-- 将 jonin が拠点 kyoten に着いた時に 1 回足す門（#452。門の拠点が kyoten で、補充を運ぶ将が jonin の門。門の並びの順）
+function EngunMon.tsukuMonOf(list: { Mon }, kyoten: string, jonin: string): { Mon }
+	local result: { Mon } = {}
+	for _, mon in list do
+		if mon.mon == kyoten and mon.jonin == jonin then
+			table.insert(result, mon)
+		end
+	end
+	return result
 end
 
 -- 欄の誤りを日本語の文で返す。danIds は配置のステージの段の並び（段階の目標が無ければ nil）

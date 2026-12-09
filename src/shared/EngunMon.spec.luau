@@ -8,7 +8,7 @@ local testkit = require("@testkit")
 local test, expect = testkit.test, testkit.expect
 
 -- Config.luau の値を調整しても変わらないよう、判断のテストでは決まった値を使う
-local PARAMS: EngunMon.Params = { Interval = 10, Heisu = 10, Jogen = 1.5 }
+local PARAMS: EngunMon.Params = { Interval = 10, Heisu = 10, Jogen = 1.5, TsukuHeisu = 30 }
 local MON: EngunMon.Mon = { mon = "NinoNishi", gun = "Tekigun", dan = "Ninomaru", saki = "Ninomaru" }
 
 local function danIdsOf(stageId: string): { string }?
@@ -28,9 +28,9 @@ local function yosu(hajimatta: boolean, monGun: string?, sakiGun: string?, heisu
 end
 
 test(
-	"Config の値（仮）: 門 1 つが 10 秒ごとに 10 人、送り先の守備は配置の兵数の 1.5 倍まで",
+	"Config の値（仮）: 門 1 つが 10 秒ごとに 10 人、送り先の守備は配置の兵数の 1.5 倍まで。行き来する将の門は着くたびに 30 人",
 	function()
-		expect(Config.EngunMon).toEqual({ Interval = 10, Heisu = 10, Jogen = 1.5 })
+		expect(Config.EngunMon).toEqual({ Interval = 10, Heisu = 10, Jogen = 1.5, TsukuHeisu = 30 })
 	end
 )
 
@@ -170,5 +170,38 @@ test(
 		expect(EngunMon.handanOf(mon, tojita, PARAMS)).toBe("Tojita")
 		-- 将の欄の無い門は、joninIru を見ない
 		expect(EngunMon.handanOf(MON, yosuJonin(false), PARAMS)).toBe("Dasu")
+	end
+)
+
+test(
+	"将が着いた時に足す門（#452。イチヤの伝令）: 行き来する将の門だけが着いた時の門。着いた拠点が門の拠点の門を 1 回、TsukuHeisu 人（上限までの残りまで）",
+	function()
+		local list = EngunMon.listOf(Haichi.get("Iga4"))
+		local ikikiJonin = { KariIchiya = true }
+		for _, mon in list do
+			expect(EngunMon.tsukuKa(mon, ikikiJonin)).toBe(true)
+		end
+		-- 将の欄の無い門（伊賀3）と、行き来しない将の門は、今までどおり Interval ごと
+		expect(EngunMon.tsukuKa(MON, ikikiJonin)).toBe(false)
+		expect(EngunMon.tsukuKa(list[1], {})).toBe(false)
+		-- 中の柵に着いたら中の柵の門（送り先は鉄砲櫓）、鉄砲櫓に着いたら鉄砲櫓の門（送り先は中の柵）。ほかの将・拠点は無い
+		local saku = EngunMon.tsukuMonOf(list, "SakuNaka", "KariIchiya")
+		expect(#saku).toBe(1)
+		expect(saku[1].saki).toBe("Yagura")
+		local yagura = EngunMon.tsukuMonOf(list, "Yagura", "KariIchiya")
+		expect(#yagura).toBe(1)
+		expect(yagura[1].saki).toBe("SakuNaka")
+		expect(EngunMon.tsukuMonOf(list, "SakuNishi", "KariIchiya")).toEqual({})
+		expect(EngunMon.tsukuMonOf(list, "Yagura", "KariRei")).toEqual({})
+		-- 着いた時の量は TsukuHeisu。上限までの残りより多くは足さない。将が倒れていれば 0
+		local function yosuJonin(iru: boolean, heisu: number): EngunMon.Yosu
+			local y = yosu(true, "Tekigun", "Tekigun", heisu, 80)
+			y.joninIru = iru
+			return y
+		end
+		expect(EngunMon.ryoOf(saku[1], yosuJonin(true, 80), PARAMS, true)).toBe(30)
+		expect(EngunMon.ryoOf(saku[1], yosuJonin(true, 80), PARAMS)).toBe(10)
+		expect(EngunMon.ryoOf(saku[1], yosuJonin(true, 110), PARAMS, true)).toBe(10)
+		expect(EngunMon.ryoOf(saku[1], yosuJonin(false, 80), PARAMS, true)).toBe(0)
 	end
 )
