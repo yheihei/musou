@@ -152,6 +152,10 @@ Troops にしたのは、総兵力の Total Troops（軍のすべての軍団の
 | 瞳術 | なし | eye jutsu | eye jutsu | 決定（PM 2026-12-08） |  | 伊賀第1ステージの台詞 `Iga1B27`（It's eye jutsu!）、jutsu は小文字 |
 | 幻術 | なし | illusion jutsu | illusion jutsu | 訳案 |  | 伊賀第2ステージの台詞 `Iga2ShinWana2`（Father's illusion jutsu!。[serifu-iga2.md](serifu-iga2.md)）、岩爺の術、瞳術の eye jutsu と同じ形で jutsu は小文字、開発の訳で PM判断は受けていない（#419） |
 | 変わり身 | なし | substitute | substitute | 訳案 |  | 伊賀第2ステージの狐白の台詞 `TaihiKohaku1`（That was a substitute.）・`SaigoKohaku1`（Out of substitutes.）、変わり身の術で身代わりになった体、術の名前として書く時は substitution jutsu、開発の訳で PM判断は受けていない（#419） |
+| 灯（祭壇の灯） | なし | lamp | lamp | 訳案 |  | 伊賀第4ステージの台詞（`Iga4Tomoshibi`・`Iga4Inori`。[serifu-iga4.md](serifu-iga4.md)）、岩爺が祭壇の四方に点す灯 |
+| 火縄 | なし | matchcord | matchcord | 訳案 |  | 伊賀第4ステージの台詞（`Iga4AmagoiSeiko`・`TobidoguHinawa`）、雨で火縄銃が撃てなくなる |
+| 三段撃ち | なし | three-rank volley | three-rank volley | 訳案 |  | 伊賀第4ステージの孫市の台詞 `Iga4AmagoiShippai1`（Saika guns, three-rank volley!） |
+| 祝詞 | なし | chanting | chanting | 訳案 |  | 伊賀第4ステージの台詞 `Iga4Benten`。拠点の名前の祝詞の陣は Norito Camp（[names.md](names.md)） |
 
 ## 戦場
 

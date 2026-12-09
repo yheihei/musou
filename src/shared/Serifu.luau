@@ -134,16 +134,15 @@ local definitions: { [string]: string } = {
 	DankaiIga4Benten = "祝詞の陣の弁天を倒せ！",
 	DankaiIga4Chufuku = "祝詞の陣と鉄砲櫓を落とせ！",
 	-- 伊賀4 の台詞（#416。原稿は docs/map/iga-4.md の「台詞」、英訳は docs/i18n/serifu-iga4.md）。最初の一斉射撃の 3 行と
-	-- 「三段撃ち」は本人の文（#405 の本文）で 1 字も変えない。開始の 7 行・久遠・弁天・「天よ、雨を」は #416 の本文の台詞の
-	-- きっかけ（案）のまま（開始は 8 行のうち 2 行を外し、孫市の長い 1 行を 2 つに分けた。iga-4.md）。ほかは開発の文。1 出撃 1 回の行は物語の行
+	-- 「三段撃ち」は本人の文（#405 の本文）で 1 字も変えない。開始の 6 行・久遠・弁天・「天よ、雨を」は #416 の本文の台詞の
+	-- きっかけ（案）のまま（開始は案の 8 行のうち 3 行を外し、孫市の長い 1 行を 2 つに分けた。iga-4.md）。ほかは開発の文。1 出撃 1 回の行は物語の行
 	-- （下の monogatariIds）。開始と段の始めの一言は SenkyoSerifu.luau の Iga4、段の済んだ時の行は Dankai.luau の段の効果 Serifu
 	Iga4Kaishi1 = "狐白は「次は、雑賀」と言った。止めに行くぞ",
 	Iga4Kaishi2 = "鉄砲が相手なら、雨を呼ぶしかない",
 	Iga4Kaishi3 = "孫市殿、狐白という者を止めに来た。雑賀の絵巻が狙われている",
 	Iga4Kaishi4 = "風魔がそれを言うか。伊賀へ攻め入っておいて、",
 	Iga4Kaishi5 = "今度は伊賀と組んで雑賀へ来た。信じろというほうが無理だ",
-	Iga4Kaishi6 = "…伊賀の件は風魔の不始末だ。だが今は違う",
-	Iga4Kaishi7 = "撃て！ 風魔を一人も山へ上げるな",
+	Iga4Kaishi6 = "撃て！ 風魔を一人も山へ上げるな",
 	Iga4Kuon = "やはり風魔が先陣か。狐白殿の読みどおりだ",
 	Iga4Issei1 = "狐白の言ったとおりだ。風魔が絵巻を奪いに来た",
 	Iga4Issei2 = "これでは近づけない",
@@ -484,7 +483,6 @@ local monogatariIds: { [string]: true } = {
 	Iga4Kaishi4 = true,
 	Iga4Kaishi5 = true,
 	Iga4Kaishi6 = true,
-	Iga4Kaishi7 = true,
 	Iga4Issei1 = true,
 	Iga4Issei2 = true,
 	Iga4Issei3 = true,

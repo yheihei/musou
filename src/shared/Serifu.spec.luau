@@ -363,7 +363,7 @@ test(
 	end
 )
 
--- 伊賀4 の物語の行（#416。1 出撃 1 回の行。開始 7・段の済んだ時 19・段の始め 2）
+-- 伊賀4 の物語の行（#416。1 出撃 1 回の行。開始 6・段の済んだ時 19・段の始め 2）
 local IGA4_MONOGATARI: { [string]: boolean } = {}
 for _, id in
 	{
@@ -373,7 +373,6 @@ for _, id in
 		"Iga4Kaishi4",
 		"Iga4Kaishi5",
 		"Iga4Kaishi6",
-		"Iga4Kaishi7",
 		"Iga4Issei1",
 		"Iga4Issei2",
 		"Iga4Issei3",
@@ -454,7 +453,7 @@ test(
 			iga4Kazu += 1
 			expect(Serifu.textOf(id) ~= nil).toBe(true)
 		end
-		expect(iga4Kazu).toBe(28)
+		expect(iga4Kazu).toBe(27)
 		for _, entry in SenkyoSerifu.entriesOf("Iga4") do
 			expect(`{entry.id} {Serifu.isMonogatari(entry.id)}`).toBe(`{entry.id} {not entry.kurikaeshi}`)
 		end

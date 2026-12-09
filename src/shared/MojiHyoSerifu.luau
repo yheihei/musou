@@ -11,7 +11,7 @@
 -- - 伊賀1 の 48 行（#393）。口調は、アウンは荒く、カルマは静かで丁寧、アトザは首領の重さ、ハヤテは伊賀の首領の落ち着き
 -- - 伊賀2 の 35 行（#419。docs/i18n/serifu-iga2.md）。伊賀1 と同じ行（名の無い風魔の上忍の退避・討ち取り）は足していない。
 --   段の目標の文（DankaiIga2Shin*）は画面の文字の側（#418）で、ここには無い
--- - 伊賀4 の 31 行（#416。docs/i18n/serifu-iga4.md）。開始・1〜8 段・何度も出る 3 行。伊賀1・2 と同じ行（退避・討ち取り）は
+-- - 伊賀4 の 30 行（#416。docs/i18n/serifu-iga4.md）。開始・1〜8 段・何度も出る 3 行。伊賀1・2 と同じ行（退避・討ち取り）は
 --   足していない。9 段からの行と狐白が倒せるようになった時の一言は #415 で文が決まってから足す
 
 local gyo: { { string } } = {
@@ -337,11 +337,11 @@ local gyo: { { string } } = {
 		"確かめるぞ。次は甲賀の城だ！",
 		"We will find out. Next, Koga Castle!",
 	},
-	-- 伊賀4 の開始（SenkyoSerifu.luau の Iga4 のきっかけ Kaishi。軍議 2 行・対面 4 行・孫市の「撃て！」。#416）
+	-- 伊賀4 の開始（SenkyoSerifu.luau の Iga4 のきっかけ Kaishi。軍議 2 行・対面 3 行・孫市の「撃て！」。#416）
 	{
 		"Serifu.Iga4Kaishi1",
 		"狐白は「次は、雑賀」と言った。止めに行くぞ",
-		"Kohaku said, 'Next, Saika.' We go to stop her.",
+		"Kohaku said, 'Next, Saika.' We go to stop this.",
 	},
 	{
 		"Serifu.Iga4Kaishi2",
@@ -351,7 +351,7 @@ local gyo: { { string } } = {
 	{
 		"Serifu.Iga4Kaishi3",
 		"孫市殿、狐白という者を止めに来た。雑賀の絵巻が狙われている",
-		"Lord Magoichi, we came to stop one called Kohaku. She is after the Saika scroll.",
+		"Lord Magoichi, we came to stop one called Kohaku. The Saika scroll is the target.",
 	},
 	{
 		"Serifu.Iga4Kaishi4",
@@ -365,11 +365,6 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4Kaishi6",
-		"…伊賀の件は風魔の不始末だ。だが今は違う",
-		"...What happened in Iga was Fuma's failing. But this is different.",
-	},
-	{
-		"Serifu.Iga4Kaishi7",
 		"撃て！ 風魔を一人も山へ上げるな",
 		"Fire! Not one Fuma sets foot on this mountain!",
 	},
@@ -395,7 +390,7 @@ local gyo: { { string } } = {
 	{
 		"Serifu.Iga4Kuon",
 		"やはり風魔が先陣か。狐白殿の読みどおりだ",
-		"So Fuma leads the charge. Just as Lady Kohaku foresaw.",
+		"So Fuma leads the charge. Just as Kohaku foresaw.",
 	},
 	{
 		"Serifu.Iga4YodoSeiko",
@@ -454,7 +449,7 @@ local gyo: { { string } } = {
 		"木戸が開いたよ！ 鉄砲櫓と祝詞の陣まで、一気に登っちゃお！",
 		"The gate's open! Let's race up to the gun tower and Norito Camp!",
 	},
-	{ "Serifu.Iga4BentenKohaku", "狐白殿の陣は、なぜ動かぬ", "Why does Lady Kohaku's camp not move?" },
+	{ "Serifu.Iga4BentenKohaku", "狐白殿の陣は、なぜ動かぬ", "Why does Kohaku's camp not move?" },
 	{
 		"Serifu.Iga4Benten",
 		"祝詞が止んだわ！ 雑賀の鉄砲が鈍るはずよ",

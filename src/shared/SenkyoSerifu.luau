@@ -513,7 +513,7 @@ local definitions: { [string]: { Entry } } = {
 		},
 	},
 	-- 伊賀4（#416。文は Serifu.luau、原稿は docs/map/iga-4.md の「台詞」）
-	-- - 開始は、軍議（ハヤテ → 岩爺）と対面（アトザ → 孫市 2 行 → アトザ）、続けて孫市の「撃て！」。最初の段の目標が続く
+	-- - 開始は、軍議（ハヤテ → 岩爺）と対面（アトザ → 孫市 2 行）、続けて孫市の「撃て！」。最初の段の目標が続く
 	-- - 段の始めの一言: 3 段（陽動）の始めに尾根の砦の久遠、8 段（本山の中腹）の始めに祝詞の陣の弁天（前の段が済んだ時）。
 	--   段の済んだ時の行は Dankai.luau の段の効果 Serifu
 	-- - 狐白の陣の狐白（#406）は攻めて来ず、倒せない強敵のまま（Dankai.luau の Iga4 の kyoteki）。近づくと一言
@@ -524,8 +524,7 @@ local definitions: { [string]: { Entry } } = {
 		{ id = "Iga4Kaishi3", kikkake = "Kaishi", speaker = "Atoza", hyojo = "Tsujo" },
 		{ id = "Iga4Kaishi4", kikkake = "Kaishi", speaker = "KariMagoichi", hyojo = "Ikari" },
 		{ id = "Iga4Kaishi5", kikkake = "Kaishi", speaker = "KariMagoichi", hyojo = "Ikari" },
-		{ id = "Iga4Kaishi6", kikkake = "Kaishi", speaker = "Atoza", hyojo = "Kumon" },
-		{ id = "Iga4Kaishi7", kikkake = "Kaishi", speaker = "KariMagoichi", hyojo = "Ikari" },
+		{ id = "Iga4Kaishi6", kikkake = "Kaishi", speaker = "KariMagoichi", hyojo = "Ikari" },
 		{ id = "Iga4Kuon", kikkake = "Dankai", dan = "Monomi", speaker = "KariKuon", hyojo = "Tsujo" },
 		{ id = "Iga4BentenKohaku", kikkake = "Dankai", dan = "Yamazeme", speaker = "KariBenten", hyojo = "Kumon" },
 		{
