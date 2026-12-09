@@ -812,6 +812,8 @@ test(
 					then {
 						shurui = if butai.id == "TekiTeppo6" then "TeppoYagura" else "Teppo",
 						yane = if butai.id == "TekiTeppo6" then true else nil,
+						-- 櫓の隊の席は屋根の下の四角の中だけ（#425。四角は Iga4Jin.spec.luau が照らす）
+						shikaku = if butai.id == "TekiTeppo6" then butai.tobidogu and butai.tobidogu.shikaku else nil,
 					}
 					else nil
 				expect(butai.tobidogu).toEqual(kitai)

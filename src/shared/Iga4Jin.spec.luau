@@ -689,6 +689,26 @@ test(
 			end
 		end
 		expect(yaneButai).toBe(1)
+		-- 櫓の隊の席を配る四角（部隊の欄 tobidogu.shikaku。#425）は、屋根の下の四角と同じ（拠点の中心から見た位置）
+		local shikaku: { Haichi.SekiShikaku } = {}
+		for _, butai in haichi.butai do
+			for _, item in (if butai.tobidogu then butai.tobidogu.shikaku else nil) or {} do
+				expect(butai.id).toBe("TekiTeppo6")
+				table.insert(shikaku, item)
+			end
+		end
+		local kitai: { Haichi.SekiShikaku } = {}
+		for _, item in yane do
+			local kyotenIchi = mejirushi.kyoten[item.kyoten]
+			table.insert(kitai, {
+				kyoten = item.kyoten,
+				x = item.x - kyotenIchi.x,
+				z = item.z - kyotenIchi.z,
+				sizeX = item.sizeX,
+				sizeZ = item.sizeZ,
+			})
+		end
+		expect(shikaku).toEqual(kitai)
 	end
 )
 

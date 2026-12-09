@@ -10,7 +10,14 @@
 --   Ushiro 後ろ、列の間は RetsuAida。列の中は真ん中から左右へ交互に Aida ずつ広がる（席の番号の小さい順に、前の列 → 後ろの列 →
 --   その隣…）。1 つおきの列は横へ Chidori × Aida ずらす（前の列の体の間から後ろの列が撃つ）。席の場所は席の番号だけで決まり、
 --   個体の数で変わらない（倒れて席が空いても、ほかの体は動かない。真ん中の席から埋まるので、列はいつも帯の元を中心に並ぶ）
--- - 1 列の席は Yoko まで。Retsu × Yoko より多い席は、同じ決まりでその後ろの列に並ぶ
+-- - 1 列の席は Yoko まで。配る席は Retsu × Yoko まで（#425 の PM判断 2026-12-08 13:15 の (b)。前の Retsu 列だけ）。
+--   席をもらえなかった体は、帯の元から MachiUshiro 後ろを中心にした今までの円（GeninKotai 節の Spread）の中の自分の位置で
+--   待ち、前の体が倒れて席が空いたら、次の判断で席をもらう（EnemyService）。retsuOf・ichiOf は Retsu × Yoko より多い番号にも
+--   同じ決まりで後ろの列の場所を返すが、その席は配らない
+-- - 席の四角（shikaku。部隊の配置の欄 tobidogu の shikaku を、拠点の中心から世界の位置へ直したもの。伊賀4 の本山の鉄砲櫓の
+--   屋根の下）のある隊は、帯の元の後ろの列の代わりに、四角の中だけに席を配る（shikakuSekiOf）。四角ごとに、長い辺に沿った
+--   列を Retsu まで（四角に入る数まで）、列の中は Aida ずつ真ん中から左右へ。いちばん前の列は並びの向きの側。席の番号は、
+--   前の列から、四角を交互に真ん中から外へ。四角の縁から Aida の半分より内だけに置く。入りきらない体は、上と同じく後ろで待つ
 -- - 席を配る時（sekiErabu）は、将の体の周りの穴（円。半径に AnaYoyu を足す）と遮る物の箱（HakoYoyu 広げる）に掛かる席を
 --   飛ばし、掛からない席を番号の小さい順（= 真ん中から外へ）に使う。列は穴の所で割れて、その左右に並ぶ（穴の縁へ寄せて
 --   重ねない。飛ばした分だけ外側の席を使い、列の数は変わらない）。穴も箱も無ければ、番号の小さい順のまま。
@@ -30,11 +37,22 @@ export type Ana = { x: number, z: number, radius: number }
 -- 席を配らない箱（遮る物。Tobidogu.luau の Hako と同じ形）。中心 (x, z)、横の向き (ux, uz)（長さ 1）、半分の大きさ hx（横）・hz
 export type Hako = { x: number, z: number, ux: number, uz: number, hx: number, hz: number }
 
--- 隊の並び。mukiX・mukiZ は並びの向き（水平。長さ 1。帯の向き）、params は組の並べ方の行、hako は席を配らない箱（省ける）
-export type Narabi = { mukiX: number, mukiZ: number, params: Params, hako: { Hako }? }
+-- 席を配る四角（世界の水平の位置。東西 sizeX・南北 sizeZ。向きは世界の軸のまま）
+export type Shikaku = { x: number, z: number, sizeX: number, sizeZ: number }
 
--- 席を探す数の上限（穴と箱がどの席にも掛かる時に、探し続けない）
-local SAGASU_MAX = 400
+-- 四角の中の席（世界の水平の位置と、列の番号。1 がいちばん前）
+export type SekiTen = { x: number, z: number, retsu: number }
+
+-- 隊の並び。mukiX・mukiZ は並びの向き（水平。長さ 1。帯の向き）、params は組の並べ方の行、hako は席を配らない箱（省ける）、
+-- shikaku は席を配る四角（省ける。あれば四角の中だけに配る）。sekiTen は shikaku から作った席の覚え（shikakuSekiOf が書く）
+export type Narabi = {
+	mukiX: number,
+	mukiZ: number,
+	params: Params,
+	hako: { Hako }?,
+	shikaku: { Shikaku }?,
+	sekiTen: { SekiTen }?,
+}
 
 local HeiKumiNarabi = {}
 
@@ -72,8 +90,130 @@ function HeiKumiNarabi.ichiOf(seki: number, params: Params): (number?, number?)
 	return -(math.max(params.Ushiro, 0) + (retsu - 1) * params.RetsuAida), (zurasu + k) * params.Aida
 end
 
--- 席 seki の場所の、帯の元（隊の位置）からのずれ。席が無ければ nil
-function HeiKumiNarabi.zureOf(narabi: Narabi, seki: number): Point?
+-- 真ん中から左右へ交互に並べた、列の中の横の位置（0, -1, +1, -2, +2… に Aida を掛けて zurasu を足す）のうち、絶対値が
+-- haba の内のもの
+local function yokoNarabe(zurasu: number, aida: number, haba: number): { number }
+	local list: { number } = {}
+	if aida <= 0 then
+		return list
+	end
+	local ban = 0
+	while true do
+		local k = if ban % 2 == 0 then ban / 2 else -(ban + 1) / 2
+		local u = zurasu + k * aida
+		if math.abs(k) * aida - math.abs(zurasu) > haba + 1e-9 then
+			break
+		end
+		if math.abs(u) <= haba + 1e-9 then
+			table.insert(list, u)
+		end
+		ban += 1
+	end
+	return list
+end
+
+-- 四角の中の席（narabi.shikaku から作り、narabi.sekiTen に覚える）。四角が無ければ nil
+function HeiKumiNarabi.shikakuSekiOf(narabi: Narabi): { SekiTen }?
+	local shikaku = narabi.shikaku
+	if not shikaku then
+		return nil
+	end
+	local oboe = narabi.sekiTen
+	if oboe then
+		return oboe
+	end
+	local params = narabi.params
+	local fuchi = math.max(params.Aida, 0) / 2
+	-- 四角ごと・列ごとの、席の世界の位置（真ん中から外への順）
+	local hyo: { { { Point } } } = {}
+	local retsuMax = 0
+	for index, s in shikaku do
+		local nagaiX = s.sizeX >= s.sizeZ
+		local nagai, mijikai = if nagaiX then s.sizeX else s.sizeZ, if nagaiX then s.sizeZ else s.sizeX
+		local haba = nagai / 2 - fuchi
+		local fukasa = math.max(mijikai / 2 - fuchi, 0)
+		local retsuAida = math.max(params.RetsuAida, 0)
+		local hairu = if retsuAida > 0 then math.floor(fukasa * 2 / retsuAida + 1e-9) + 1 else 1
+		local kazu = math.max(math.min(math.floor(params.Retsu), hairu), 1)
+		-- いちばん前の列は、短い辺の向きのうち並びの向きの側
+		local mae = if nagaiX then narabi.mukiZ else narabi.mukiX
+		local fugo = if mae < 0 then -1 else 1
+		local retsuList: { { Point } } = {}
+		for r = 1, kazu do
+			local v = fugo * ((kazu - 1) / 2 - (r - 1)) * retsuAida
+			local zurasu = if r % 2 == 0 then params.Chidori * params.Aida else 0
+			local list: { Point } = {}
+			if haba >= 0 then
+				for _, u in yokoNarabe(zurasu, params.Aida, haba) do
+					table.insert(list, if nagaiX then { x = s.x + u, z = s.z + v } else { x = s.x + v, z = s.z + u })
+				end
+			end
+			retsuList[r] = list
+		end
+		hyo[index] = retsuList
+		retsuMax = math.max(retsuMax, kazu)
+	end
+	local seki: { SekiTen } = {}
+	for r = 1, retsuMax do
+		local nagasa = 0
+		for _, retsuList in hyo do
+			nagasa = math.max(nagasa, if retsuList[r] then #retsuList[r] else 0)
+		end
+		for ban = 1, nagasa do
+			for _, retsuList in hyo do
+				local ten = if retsuList[r] then retsuList[r][ban] else nil
+				if ten then
+					table.insert(seki, { x = ten.x, z = ten.z, retsu = r })
+				end
+			end
+		end
+	end
+	narabi.sekiTen = seki
+	return seki
+end
+
+-- 配る席の数（席の四角があれば四角の中の席の数、無ければ Retsu × Yoko）
+function HeiKumiNarabi.sekiKazuOf(narabi: Narabi): number
+	local sekiTen = HeiKumiNarabi.shikakuSekiOf(narabi)
+	if sekiTen then
+		return #sekiTen
+	end
+	return math.max(math.floor(narabi.params.Retsu), 1) * math.max(math.floor(narabi.params.Yoko), 1)
+end
+
+-- 配る席 seki の列の番号（1 がいちばん前）。配る席でなければ nil
+function HeiKumiNarabi.sekiRetsuOf(narabi: Narabi, seki: number): number?
+	if seki < 1 or seki % 1 ~= 0 or seki > HeiKumiNarabi.sekiKazuOf(narabi) then
+		return nil
+	end
+	local sekiTen = HeiKumiNarabi.shikakuSekiOf(narabi)
+	if sekiTen then
+		return sekiTen[seki].retsu
+	end
+	return (HeiKumiNarabi.retsuOf(seki, narabi.params))
+end
+
+-- 点 ten が、席の四角のどれかの中にあるか（四角が無ければ false）
+function HeiKumiNarabi.shikakuNaiKa(narabi: Narabi, ten: Point): boolean
+	for _, s in narabi.shikaku or {} do
+		if math.abs(ten.x - s.x) <= s.sizeX / 2 and math.abs(ten.z - s.z) <= s.sizeZ / 2 then
+			return true
+		end
+	end
+	return false
+end
+
+-- 席 seki の場所の、帯の元（隊の位置）からのずれ。席が無ければ nil。席の四角のある隊の席は世界の位置で決まるので、
+-- 帯の元 moto が要る（無ければ nil）
+function HeiKumiNarabi.zureOf(narabi: Narabi, seki: number, moto: Point?): Point?
+	local sekiTen = HeiKumiNarabi.shikakuSekiOf(narabi)
+	if sekiTen then
+		local ten = if seki >= 1 and seki % 1 == 0 then sekiTen[seki] else nil
+		if not ten or not moto then
+			return nil
+		end
+		return { x = ten.x - moto.x, z = ten.z - moto.z }
+	end
 	local mae, yoko = HeiKumiNarabi.ichiOf(seki, narabi.params)
 	if not mae or not yoko then
 		return nil
@@ -119,25 +259,30 @@ end
 
 -- 帯の元 moto の隊の席 seki が、席を配らない所（穴 ana と、並びの箱）に掛かるか。席が無ければ false
 function HeiKumiNarabi.sekiKakaruKa(narabi: Narabi, moto: Point, seki: number, ana: { Ana }): boolean
-	local zure = HeiKumiNarabi.zureOf(narabi, seki)
+	local zure = HeiKumiNarabi.zureOf(narabi, seki, moto)
 	if not zure then
 		return false
 	end
 	return HeiKumiNarabi.kakaruKa({ x = moto.x + zure.x, z = moto.z + zure.z }, ana, narabi.hako, narabi.params)
 end
 
--- 配る席: 空いていて、席を配らない所（穴 ana と、並びの箱）に掛からない席のうち、番号のいちばん小さい席（= 真ん中に近い席）。
--- umatta は席の番号 → 埋まっているか、moto は帯の元（隊の位置。分からなければ nil で、掛かるかを見ない）。
--- 掛からない席が見つからなければ（穴と箱が広い）、空いている番号のいちばん小さい席
-function HeiKumiNarabi.sekiErabu(narabi: Narabi, moto: Point?, umatta: { [number]: boolean }, ana: { Ana }): number
-	if moto and (#ana > 0 or (narabi.hako ~= nil and #narabi.hako > 0)) then
-		for seki = 1, SAGASU_MAX do
-			if not umatta[seki] and not HeiKumiNarabi.sekiKakaruKa(narabi, moto, seki, ana) then
-				return seki
-			end
+-- 配る席: 配る席（sekiKazuOf まで）のうち、空いていて、席を配らない所（穴 ana と、並びの箱）に掛からない席のうち、番号の
+-- いちばん小さい席（= 真ん中に近い席）。umatta は席の番号 → 埋まっているか、moto は帯の元（隊の位置。分からなければ nil で、
+-- 掛かるかを見ない）。そういう席が無ければ nil（後ろで待つ。掛かる席へは配らない）
+function HeiKumiNarabi.sekiErabu(narabi: Narabi, moto: Point?, umatta: { [number]: boolean }, ana: { Ana }): number?
+	local miru = moto ~= nil and (#ana > 0 or (narabi.hako ~= nil and #narabi.hako > 0))
+	for seki = 1, HeiKumiNarabi.sekiKazuOf(narabi) do
+		if not umatta[seki] and not (miru and HeiKumiNarabi.sekiKakaruKa(narabi, moto :: Point, seki, ana)) then
+			return seki
 		end
 	end
-	return HeiKumiNarabi.akiOf(umatta)
+	return nil
+end
+
+-- 席をもらえなかった体が待つ円の中心の、帯の元からのずれ（並びの向きの後ろへ MachiUshiro）
+function HeiKumiNarabi.machiZureOf(narabi: Narabi): Point
+	local ushiro = math.max(narabi.params.MachiUshiro, 0)
+	return { x = -narabi.mukiX * ushiro, z = -narabi.mukiZ * ushiro }
 end
 
 -- 並びの向き。今の並びの向き (imaX, imaZ)（まだ無ければ nil）と、狙う向き (neraiX, neraiZ) から決める。狙う向きが今の向きから

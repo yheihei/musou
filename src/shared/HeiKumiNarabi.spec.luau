@@ -361,6 +361,7 @@ local function kubaru(
 	local seki: { number } = {}
 	for _ = 1, kazu do
 		local erabi = HeiKumiNarabi.sekiErabu(narabi, moto, umatta, ana)
+		assert(erabi, "配る席が無い")
 		umatta[erabi] = true
 		table.insert(seki, erabi)
 	end
@@ -460,8 +461,10 @@ test(
 	"遮る物の箱に掛かる席も配らない（箱は HakoYoyu だけ広げて見る。向きのある箱も）",
 	function()
 		local moto = { x = 0, z = 0 }
-		-- 北を向いた並び。前の列（z 5）の右寄りに、東西に長い竹束（半分の大きさ 4 × 1）を置く
-		local narabi = narabiOf(0, -1)
+		-- 北を向いた並び（1 列 24 席）。前の列（z 5）の右寄りに、東西に長い竹束（半分の大きさ 4 × 1）を置く
+		local params: HeiKumiNarabi.Params = table.clone(PARAMS)
+		params.Yoko = 24
+		local narabi = narabiOf(0, -1, params)
 		narabi.hako = { { x = 7.5, z = 5, ux = 1, uz = 0, hx = 4, hz = 1 } }
 		local seki = kubaru(narabi, moto, {}, 30)
 		for _, index in seki do
@@ -477,9 +480,9 @@ test(
 		local tobashita: { number } = {}
 		for index = 1, 34 do
 			if not tsukatta[index] then
-				local _, yoko = HeiKumiNarabi.ichiOf(index, PARAMS)
+				local _, yoko = HeiKumiNarabi.ichiOf(index, params)
 				assert(yoko, `席 {index} が無い`)
-				expect(HeiKumiNarabi.retsuOf(index, PARAMS)).toBe(1)
+				expect(HeiKumiNarabi.retsuOf(index, params)).toBe(1)
 				table.insert(tobashita, yoko)
 			end
 		end
@@ -494,7 +497,7 @@ test(
 )
 
 test(
-	"掛かるかは、穴は半径に AnaYoyu を足した円の内（縁の上は掛からない）。穴と箱がどの席にも掛かる時は、空いている番号の小さい席",
+	"掛かるかは、穴は半径に AnaYoyu を足した円の内（縁の上は掛からない）。穴と箱がどの席にも掛かる時は配らない（nil。後ろで待つ）",
 	function()
 		expect(HeiKumiNarabi.kakaruKa({ x = 5.6, z = 0 }, { { x = 0, z = 0, radius = 5 } }, nil, PARAMS)).toBe(true)
 		expect(HeiKumiNarabi.kakaruKa({ x = 5.7, z = 0 }, { { x = 0, z = 0, radius = 5 } }, nil, PARAMS)).toBe(false)
@@ -504,10 +507,12 @@ test(
 		local narabi = narabiOf(0, -1)
 		expect(HeiKumiNarabi.sekiKakaruKa(narabi, { x = 0, z = 0 }, 0, { { x = 0, z = 5, radius = 5 } })).toBe(false)
 		expect(HeiKumiNarabi.sekiKakaruKa(narabi, { x = 0, z = 0 }, 1, { { x = 0, z = 5, radius = 5 } })).toBe(true)
-		-- 戦場ごと覆う穴: 探すのをやめて、空いている番号のいちばん小さい席
+		-- 戦場ごと覆う穴: 掛かる席へは配らない（#425 の PM判断 2026-12-08 13:15 の後。前は空いている番号の小さい席）
 		local hiroi = { { x = 0, z = 0, radius = 100000 } }
-		expect(HeiKumiNarabi.sekiErabu(narabi, { x = 0, z = 0 }, {}, hiroi)).toBe(1)
-		expect(HeiKumiNarabi.sekiErabu(narabi, { x = 0, z = 0 }, { [1] = true }, hiroi)).toBe(2)
+		expect(HeiKumiNarabi.sekiErabu(narabi, { x = 0, z = 0 }, {}, hiroi)).toBe(nil)
+		expect(HeiKumiNarabi.sekiErabu(narabi, { x = 0, z = 0 }, { [1] = true }, hiroi)).toBe(nil)
+		-- 帯の元が分からなければ掛かるかを見ない
+		expect(HeiKumiNarabi.sekiErabu(narabi, nil, { [1] = true }, hiroi)).toBe(2)
 	end
 )
 
@@ -600,5 +605,222 @@ test(
 		local narabe = kubaru(narabi, { x = 0, z = 0 }, {}, 30)
 		expect((arukaseru(narabi, {}, narabe, true))).toBe(30)
 		expect((arukaseru(narabi, {}, narabe, false))).toBe(30)
+	end
+)
+
+-- ここから、配る席の上限と席の四角（#425 の PM判断 2026-12-08 13:15）
+
+-- EnemyService.sekiWoKubaru と同じ配り方を 1 回: ima は体ごとの今の席（nil は席無し。false は倒れた体）。持っている席は
+-- そのまま、席の無い体は番号の小さい順に空いた席をもらう（無ければ nil のまま後ろで待つ）。新しい席の表を返す
+local function haiseki(
+	narabi: HeiKumiNarabi.Narabi,
+	moto: HeiKumiNarabi.Point?,
+	ana: { HeiKumiNarabi.Ana },
+	ima: { number | false | nil },
+	kazu: number
+): { number | false | nil }
+	local umatta: { [number]: boolean } = {}
+	local tsugi: { number | false | nil } = {}
+	for index = 1, kazu do
+		local seki = ima[index]
+		if seki == false then
+			tsugi[index] = false
+		elseif seki and not umatta[seki] then
+			umatta[seki] = true
+			tsugi[index] = seki
+		end
+	end
+	for index = 1, kazu do
+		if tsugi[index] == nil then
+			local seki = HeiKumiNarabi.sekiErabu(narabi, moto, umatta, ana)
+			if seki then
+				umatta[seki] = true
+				tsugi[index] = seki
+			end
+		end
+	end
+	return tsugi
+end
+
+-- 席の表の、列ごとの数（前の列から）と、席の無い生きている体の数
+local function retsuKazu(
+	narabi: HeiKumiNarabi.Narabi,
+	seki: { number | false | nil },
+	kazu: number
+): ({ number }, number)
+	local retsu: { number } = {}
+	local machi = 0
+	for index = 1, kazu do
+		local ban = seki[index]
+		if ban == nil then
+			machi += 1
+		elseif ban then
+			local r = HeiKumiNarabi.sekiRetsuOf(narabi, ban)
+			assert(r, `席 {ban} は配る席でない`)
+			for i = #retsu + 1, r do
+				retsu[i] = 0
+			end
+			retsu[r] += 1
+		end
+	end
+	return retsu, machi
+end
+
+test(
+	"配る席は前の 2 列（Config.luau の鉄砲の組で 48 席）まで: 30 体は [15, 15]、48 体は [24, 24]、78 体・153 体も [24, 24] で残りは後ろで待つ",
+	function()
+		local params = HeiKumiNarabi.paramsOf("Teppo") :: HeiKumiNarabi.Params
+		expect(params.Retsu * params.Yoko).toBe(48)
+		local moto = { x = 0, z = 0 }
+		for _, m in { { 0, -1 }, { 1, 0 }, { 0.6, 0.8 } } do
+			local narabi = narabiOf(m[1], m[2], params)
+			expect(HeiKumiNarabi.sekiKazuOf(narabi)).toBe(48)
+			-- 将は帯の元に立つ（穴の半径 5。列は Ushiro 6 後ろなので割れない）
+			local ana = { { x = 0, z = 0, radius = 5 } }
+			for _, rei in
+				{ { 30, { 15, 15 }, 0 }, { 48, { 24, 24 }, 0 }, { 78, { 24, 24 }, 30 }, { 153, { 24, 24 }, 105 } }
+			do
+				local kazu = rei[1] :: number
+				local seki = haiseki(narabi, moto, ana, {}, kazu)
+				local retsu, machi = retsuKazu(narabi, seki, kazu)
+				expect(retsu).toEqual(rei[2])
+				expect(machi).toBe(rei[3])
+			end
+		end
+		-- 配る席の外の番号は列を持たない（retsuOf は後ろの列の場所を返すが、配らない）
+		local narabi = narabiOf(0, -1, params)
+		expect(HeiKumiNarabi.sekiRetsuOf(narabi, 48)).toBe(2)
+		expect(HeiKumiNarabi.sekiRetsuOf(narabi, 49)).toBe(nil)
+		expect(HeiKumiNarabi.sekiRetsuOf(narabi, 0)).toBe(nil)
+		local full: { [number]: boolean } = {}
+		for seki = 1, 48 do
+			full[seki] = true
+		end
+		expect(HeiKumiNarabi.sekiErabu(narabi, moto, full, {})).toBe(nil)
+		expect(HeiKumiNarabi.sekiErabu(narabi, nil, full, {})).toBe(nil)
+	end
+)
+
+test(
+	"前の体が倒れたら、後ろで待つ体が次の配りでその席を埋める（列の数は 2 のまま）",
+	function()
+		local params = HeiKumiNarabi.paramsOf("Teppo") :: HeiKumiNarabi.Params
+		local narabi = narabiOf(0, -1, params)
+		local moto = { x = 0, z = 0 }
+		local kazu = 78
+		local seki = haiseki(narabi, moto, {}, {}, kazu)
+		local _, machi = retsuKazu(narabi, seki, kazu)
+		expect(machi).toBe(30)
+		-- 前の列の真ん中・後ろの列の端・前の列の端の 3 体が倒れる
+		local taoreta: { number } = {}
+		for index = 1, kazu do
+			local ban = seki[index]
+			if ban == 1 or ban == 46 or ban == 47 then
+				seki[index] = false
+				table.insert(taoreta, ban)
+			end
+		end
+		expect(#taoreta).toBe(3)
+		local tsugi = haiseki(narabi, moto, {}, seki, kazu)
+		local retsu, machiAto = retsuKazu(narabi, tsugi, kazu)
+		expect(retsu).toEqual({ 24, 24 })
+		expect(machiAto).toBe(27)
+		-- 席を持っていた体は動かず、空いた 3 席を、待っていた体が埋めた
+		local umeta: { number } = {}
+		for index = 1, kazu do
+			if seki[index] then
+				expect(tsugi[index]).toBe(seki[index])
+			elseif seki[index] == nil and tsugi[index] then
+				table.insert(umeta, tsugi[index] :: number)
+			end
+		end
+		table.sort(umeta)
+		table.sort(taoreta)
+		expect(umeta).toEqual(taoreta)
+	end
+)
+
+-- 伊賀4 の本山の鉄砲櫓の屋根の下の四角 2 つ（拠点 Yagura の中心 (0, -300) + 配置の欄の四角。世界の位置）
+local YAGURA_SHIKAKU: { HeiKumiNarabi.Shikaku } = {
+	{ x = -31.5, z = -253, sizeX = 21, sizeZ = 11 },
+	{ x = 31.5, z = -253, sizeX = 21, sizeZ = 11 },
+}
+
+test(
+	"席の四角のある隊（櫓）は四角の中だけに席を配る: 2 列まで、体どうしは重ならず、入りきらない体は後ろで待つ。前の列は並びの向きの側",
+	function()
+		local params = HeiKumiNarabi.paramsOf("Teppo") :: HeiKumiNarabi.Params
+		-- 帯の元は拠点の中心（四角から 47 離れる）
+		local moto = { x = 0, z = -300 }
+		for _, m in { { 0, 1 }, { 0, -1 }, { 0.6, 0.8 }, { 1, 0 } } do
+			local narabi = narabiOf(m[1], m[2], params)
+			narabi.shikaku = YAGURA_SHIKAKU
+			local sekiTen = HeiKumiNarabi.shikakuSekiOf(narabi) :: { HeiKumiNarabi.SekiTen }
+			-- 1 つの四角に、前の列 7 席（横 0・±3・±6・±9）と、半席ずれた後ろの列 6 席（±1.5・±4.5・±7.5）
+			expect(#sekiTen).toBe(26)
+			expect(HeiKumiNarabi.sekiKazuOf(narabi)).toBe(26)
+			local fuchi = params.Aida / 2
+			for a, ten in sekiTen do
+				-- 四角の縁から Aida の半分より内
+				local naka = false
+				for _, s in YAGURA_SHIKAKU do
+					naka = naka
+						or (
+							math.abs(ten.x - s.x) <= s.sizeX / 2 - fuchi + 1e-9
+							and math.abs(ten.z - s.z) <= s.sizeZ / 2 - fuchi + 1e-9
+						)
+				end
+				expect(naka).toBe(true)
+				expect(HeiKumiNarabi.shikakuNaiKa(narabi, ten)).toBe(true)
+				expect(ten.retsu == 1 or ten.retsu == 2).toBe(true)
+				-- 前の列は並びの向きの側（南北に短い四角なので、並びの向きの z の側。z が 0 なら南）
+				local fugo = if m[2] < 0 then -1 else 1
+				expect((ten.z - -253) * fugo).toBeNear(if ten.retsu == 1 then 1.5 else -1.5, 1e-9)
+				for b = a + 1, #sekiTen do
+					local other = sekiTen[b]
+					expect(math.sqrt((ten.x - other.x) ^ 2 + (ten.z - other.z) ^ 2) >= params.Aida - 1e-9).toBe(true)
+				end
+				-- 席のずれは、帯の元から席の世界の位置へ
+				local zure = HeiKumiNarabi.zureOf(narabi, a, moto) :: HeiKumiNarabi.Point
+				expect({ moto.x + zure.x, moto.z + zure.z }).toEqual({ ten.x, ten.z })
+			end
+			-- 帯の元が分からなければ、席の四角の席の場所は決まらない
+			expect(HeiKumiNarabi.zureOf(narabi, 1, nil)).toBe(nil)
+			expect(HeiKumiNarabi.zureOf(narabi, 27, moto)).toBe(nil)
+			-- 153 体: 26 体が屋根の下の席、127 体は後ろで待つ。列は 2 まで（前の列から 14・12）
+			local seki = haiseki(narabi, moto, { { x = moto.x, z = moto.z, radius = 5 } }, {}, 153)
+			local retsu, machi = retsuKazu(narabi, seki, 153)
+			expect(retsu).toEqual({ 14, 12 })
+			expect(machi).toBe(127)
+			-- 前の列から、四角を交互に真ん中から外へ: 1・2 席目は 2 つの四角の前の列の真ん中
+			expect({ sekiTen[1].x, sekiTen[2].x }).toEqual({ -31.5, 31.5 })
+			expect({ sekiTen[1].retsu, sekiTen[2].retsu, sekiTen[14].retsu, sekiTen[15].retsu }).toEqual({ 1, 1, 1, 2 })
+		end
+		-- 席の四角に掛かる穴の所は配らない（将が屋根の下に来た）
+		local narabi = narabiOf(0, 1, params)
+		narabi.shikaku = YAGURA_SHIKAKU
+		local ana = { { x = -31.5, z = -253, radius = 5 } }
+		local seki = haiseki(narabi, moto, ana, {}, 153)
+		local _, machi = retsuKazu(narabi, seki, 153)
+		expect(machi > 127).toBe(true)
+		for index = 1, 153 do
+			local ban = seki[index]
+			if ban then
+				expect(HeiKumiNarabi.sekiKakaruKa(narabi, moto, ban, ana)).toBe(false)
+			end
+		end
+	end
+)
+
+test(
+	"席をもらえなかった体が待つ円は、帯の元から並びの向きの後ろへ MachiUshiro。円（Spread）は後ろの列と重ならない",
+	function()
+		local params = HeiKumiNarabi.paramsOf("Teppo") :: HeiKumiNarabi.Params
+		local narabi = narabiOf(0.6, 0.8, params)
+		local machi = HeiKumiNarabi.machiZureOf(narabi)
+		expect(machi.x).toBeNear(-0.6 * params.MachiUshiro, 1e-9)
+		expect(machi.z).toBeNear(-0.8 * params.MachiUshiro, 1e-9)
+		local ushiroRetsu = params.Ushiro + (params.Retsu - 1) * params.RetsuAida
+		expect(params.MachiUshiro - Config.GeninKotai.Spread > ushiroRetsu).toBe(true)
 	end
 )

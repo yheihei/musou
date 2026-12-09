@@ -126,9 +126,17 @@ export type Butai = {
 	-- この部隊の飛び道具（#402。伊賀4 の鉄砲隊。Tobidogu.luau）。shurui は種類の ID（Config.luau の Tobidogu 節の Shurui の行）。
 	-- 書くと、この部隊は狙う → 一斉に撃つ → 込め直す、をくり返す（TobidoguService。率いる上忍を倒されると、行の Midare 秒
 	-- 乱れて撃たない）。yane は屋根の下の印（本山の鉄砲櫓。雨でも撃てる）。再編・増援で作り直した部隊も、同じ軍団なら同じ
-	-- 欄（tobidoguOf）。兵数・方針・交戦は変えない。どちらの軍の部隊にも書ける。省くと今までどおり（撃たない）
-	tobidogu: { shurui: string, yane: boolean? }?,
+	-- 欄（tobidoguOf）。兵数・方針・交戦は変えない。どちらの軍の部隊にも書ける。省くと今までどおり（撃たない）。
+	-- shikaku は席を配る四角（#425。伊賀4 の本山の鉄砲櫓の屋根の下。HeiKumiNarabi.luau）: 書くと、隊の個体の並びの席を
+	-- 帯の元の後ろの列でなく、この四角の中だけに配る（入りきらない体は後ろで待つ）。省くと今までどおりの列
+	tobidogu: Tobidogu?,
 }
+
+-- 部隊の飛び道具の欄（上の Butai の tobidogu）
+export type Tobidogu = { shurui: string, yane: boolean?, shikaku: { SekiShikaku }? }
+
+-- 席を配る四角（#425。拠点 kyoten の中心から見た真ん中 (x, z)（X は東、Z は南が +）と、東西 sizeX・南北 sizeZ の大きさ）
+export type SekiShikaku = { kyoten: string, x: number, z: number, sizeX: number, sizeZ: number }
 
 -- 試験用ステージの目印の位置。区画の中心からのスタッドで、X は東、Z は南が +
 export type KyotenIchi = { x: number, z: number, sizeX: number, sizeZ: number }
@@ -1393,11 +1401,25 @@ end
 
 -- 伊賀4 の鉄砲頭の隊（部隊 ID・将・守る拠点・屋根の下か・飛び道具の種類）。拠点の防衛で、鉄砲を撃つ（#402 の飛び道具）。
 -- 種類を省くと鉄砲（Teppo）
-local function iga4Teppo(id: string, jonin: string, kyoten: string, yane: boolean?, shurui: string?): Butai
+local function iga4Teppo(
+	id: string,
+	jonin: string,
+	kyoten: string,
+	yane: boolean?,
+	shurui: string?,
+	shikaku: { SekiShikaku }?
+): Butai
 	local butai = iga4Boei(id, "Tekigun", jonin, kyoten)
-	butai.tobidogu = { shurui = shurui or "Teppo", yane = yane }
+	butai.tobidogu = { shurui = shurui or "Teppo", yane = yane, shikaku = shikaku }
 	return butai
 end
+
+-- 本山の鉄砲櫓（拠点 Yagura）の屋根の下の四角 2 つ（#425。櫓の隊の席を配る四角。Iga4Jin.yaneShitaOf と同じ四角を、拠点の
+-- 中心から見た位置で書く。Iga4Jin.spec.luau が照らす）
+local IGA4_YAGURA_YANE: { SekiShikaku } = {
+	{ kyoten = "Yagura", x = -31.5, z = 47, sizeX = 21, sizeZ = 11 },
+	{ kyoten = "Yagura", x = 31.5, z = 47, sizeX = 21, sizeZ = 11 },
+}
 
 -- 伊賀4 の雨乞いの祭壇の灯を壊しに来る隊（#405。部隊 ID・将・壊しに行く灯・配置の拠点・出る場所（区画の中心から）・
 -- 鉄砲隊か）。段の効果で出る待つ部隊で、再起しない。配置の拠点は開始時に敵軍の拠点（部隊は自分の軍の拠点から始まる
@@ -1556,7 +1578,7 @@ definitions.Iga4 = {
 		iga4Teppo("TekiTeppo3", "KariTeppo3", "SakuHigashi"),
 		iga4Teppo("TekiTeppo4", "KariTeppo4", "OneGuchi"),
 		iga4Teppo("TekiTeppo5", "KariTeppo5", "OneTeppo"),
-		iga4Teppo("TekiTeppo6", "KariTeppo6", "Yagura", true, "TeppoYagura"),
+		iga4Teppo("TekiTeppo6", "KariTeppo6", "Yagura", true, "TeppoYagura", IGA4_YAGURA_YANE),
 		iga4Teppo("TekiTeppo7", "KariTeppo7", "Norito"),
 		iga4Teppo("TekiTeppo8", "KariTeppo8", "KohakuJin"),
 		-- 雨乞いの祭壇の灯を壊しに来る隊（#405。4 段が済んだ時に出る。出る場所は区画の中心から）。影分身は東の沢から
@@ -1926,8 +1948,8 @@ end
 -- 配置の部隊の並び butai から、戦場の部隊 butaiId の飛び道具の欄（部隊の tobidogu。#402）。引き方は heiKaradaOf と同じで、
 -- 配置に同じ ID の部隊があればその部隊の欄、無ければ（再編・増援で作り直した部隊）属する軍団の ID gundanId の部隊の欄。
 -- どちらも無ければ nil（撃たない）
-function Haichi.tobidoguOf(butai: { Butai }, butaiId: string, gundanId: string?): { shurui: string, yane: boolean? }?
-	local gundanNo: { shurui: string, yane: boolean? }? = nil
+function Haichi.tobidoguOf(butai: { Butai }, butaiId: string, gundanId: string?): Tobidogu?
+	local gundanNo: Tobidogu? = nil
 	for _, item in butai do
 		if item.id == butaiId then
 			return item.tobidogu

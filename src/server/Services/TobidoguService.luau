@@ -87,8 +87,15 @@ local SerifuService = require(script.Parent.SerifuService)
 local StageService = require(script.Parent.StageService)
 local TenkiService = require(script.Parent.TenkiService)
 
--- 部隊の飛び道具の設定（配置の欄か、窓口の SetTobidogu）
-type Setsu = { shuruiId: string, shurui: Tobidogu.Shurui, yane: boolean }
+-- 部隊の飛び道具の設定（配置の欄か、窓口の SetTobidogu）。shikaku は席を配る四角（#425。配置の欄。拠点の中心から）、
+-- shikakuSekai はそれを世界の位置へ直した覚え（拠点の目印を読めた時に mochibaOf が書く）
+type Setsu = {
+	shuruiId: string,
+	shurui: Tobidogu.Shurui,
+	yane: boolean,
+	shikaku: { Haichi.SekiShikaku }?,
+	shikakuSekai: { HeiKumiNarabi.Shikaku }?,
+}
 
 -- 隊の周期と、狙っている帯
 type Tai = {
@@ -205,12 +212,36 @@ local function keyOf(butaiId: string): string
 	return GundanService.gundanIdOf(butaiId) or butaiId
 end
 
-local function setsuOfRan(ran: { shurui: string, yane: boolean? }?): Setsu | false
+local function setsuOfRan(ran: Haichi.Tobidogu?): Setsu | false
 	local shurui = if ran then Tobidogu.shuruiOf(ran.shurui) else nil
 	if not ran or not shurui then
 		return false
 	end
-	return { shuruiId = ran.shurui, shurui = shurui, yane = ran.yane == true }
+	return { shuruiId = ran.shurui, shurui = shurui, yane = ran.yane == true, shikaku = ran.shikaku }
+end
+
+-- 設定の席を配る四角（#425）の世界の位置（拠点の中心 + 四角のずれ）。四角が無ければ nil。拠点の目印を読めない四角は入れず、
+-- 覚えない（次に読み直す）
+local function shikakuSekaiOf(setsu: Setsu): { HeiKumiNarabi.Shikaku }?
+	local shikaku = setsu.shikaku
+	if not shikaku or #shikaku == 0 then
+		return nil
+	end
+	local oboe = setsu.shikakuSekai
+	if oboe then
+		return oboe
+	end
+	local list: { HeiKumiNarabi.Shikaku } = {}
+	for _, item in shikaku do
+		local center = ButaiService.kyotenPosition(item.kyoten)
+		if center then
+			table.insert(list, { x = center.x + item.x, z = center.z + item.z, sizeX = item.sizeX, sizeZ = item.sizeZ })
+		end
+	end
+	if #list == #shikaku then
+		setsu.shikakuSekai = list
+	end
+	return list
 end
 
 -- 部隊の飛び道具の設定。欄の無い部隊は nil（何もしない）
@@ -1118,8 +1149,16 @@ function TobidoguService.mochibaOf(butaiId: string): EnemyService.MochibaInfo?
 	local retsuX, retsuZ = if tai then tai.retsuX else nil, if tai then tai.retsuZ else nil
 	local narabi = if retsuX and retsuZ then HeiKumiNarabi.paramsOf(TobidoguService.kumiOf(butaiId)) else nil
 	if narabi and retsuX and retsuZ then
-		-- 遮る物の箱（竹束・土塁）に掛かる席は配らせない
-		yosu.narabi = { mukiX = retsuX, mukiZ = retsuZ, params = narabi, hako = hako }
+		-- 遮る物の箱（竹束・土塁）に掛かる席は配らせない。席を配る四角（#425。本山の鉄砲櫓の屋根の下）のある隊は、四角の
+		-- 中だけに配る
+		local setsu = setsuOf(butaiId)
+		yosu.narabi = {
+			mukiX = retsuX,
+			mukiZ = retsuZ,
+			params = narabi,
+			hako = hako,
+			shikaku = if setsu then shikakuSekaiOf(setsu) else nil,
+		}
 	end
 	return yosu
 end
@@ -1162,7 +1201,8 @@ local function registerDebugCommands()
 			.. "付いた shirushi・自分の位置に着いて止まっている tsuita・並びの席をもらった seki・列ごとの数 retsu（前の列から）・"
 			.. "席に着いた体の席からの距離の最大 hazure・帯の元から見た並びの向きへの距離 maeMin〜maeMax（負は後ろ）と横の幅 "
 			.. "yokoMin〜yokoMax・席に着いていない体の内訳 mada（反応の最中 hanno・席が将の穴か遮る物に掛かっている kakari・"
-			.. "止まったまま着いていない tsumari・歩いている aruki。全員が着いていれば無い））。"
+			.. "止まったまま着いていない tsumari・歩いている aruki。全員が着いていれば無い）・席をもらえずに後ろで待つ machi・"
+			.. "席の四角（本山の鉄砲櫓の屋根の下）のある隊は四角の中に立つ体の数 shikaku）。"
 			.. "kumi は端末へ知らせている隊の合図の文字列"
 			.. "（個体を出している隊だけ）、obi は出している帯の合計（上限は obiMax）、"
 			.. "bairitsu は込め直しと予兆の倍率とミニマップに出すか、ame は雨か、hako は遮る物の箱の数、en は時間で消える"

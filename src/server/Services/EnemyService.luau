@@ -46,6 +46,9 @@
 --   もらい（sekiWoKubaru。判断のたびに生きている体から数え直す。倒れた体・並びの無くなった隊の体は席を返す）、帯の元の後ろの
 --   横の列の席へ歩いて止まる（席の Yurumi の内。歩く体は目標の手前で止まるので、席の少し先を目指す）。席は、将の体の周りの
 --   穴と遮る物の箱に掛からないものを配り（列は穴の所で割れる）、もらった後で掛かった席は AnaMachi 秒で返して取り直す。
+--   配る席は前の Retsu 列（Retsu × Yoko 席）まで、席の四角（narabi.shikaku）のある隊は四角の中の席だけ。席をもらえなかった
+--   体は、帯の元から並びの向きの後ろへ MachiUshiro の所を中心にした今までの円の中の自分の位置で待ち、席が空いたら次の
+--   判断でもらう（#425 の PM判断 2026-12-08 13:15）。
 --   席をもらった体は、
 --   近くの体と重なっても席を譲らない（肩を並べる。席の間は体の半径の 2 倍より狭く、着く幅も狭いので、よけると戻るのを
 --   くり返すため。体どうしはぶつからない。席の無い体の側は今までどおりよける）。将の体の周りの穴は今までどおり避ける。
@@ -494,6 +497,10 @@ export type MochibaYosu = {
 	maeMax: number?,
 	yokoMin: number?,
 	yokoMax: number?,
+	-- 並びのある隊で、印が付いて席をもらえずに後ろで待っている体の数（#425）
+	machi: number?,
+	-- 席の四角（narabi.shikaku）のある隊で、四角の中に立っている生きている体の数（#425。櫓の屋根の下）
+	shikaku: number?,
 }
 
 -- 交戦中の部隊の個体の様子（窓口の確認用。kosenKotaiOf）
@@ -1715,15 +1722,15 @@ local function shirusuMochiba(enemy: Enemy, butaiId: string?)
 	enemy.model:SetAttribute(HeiKumi.KOTAI_ATTRIBUTE, butaiId)
 end
 
--- 持ち場の並び（#425。様子 mochiba の narabi）の席をもらっている個体 enemy の、帯の元（部隊の位置）から席へのずれ。
+-- 持ち場の並び（#425。様子 mochiba の narabi）の席をもらっている個体 enemy の、帯の元（部隊の位置 home）から席へのずれ。
 -- 並びが無い・席をもらっていなければ nil（今までどおり自分の位置のずれ offset を使う）
-local function sekiZureOf(enemy: Enemy, mochiba: MochibaInfo?): Vector3?
+local function sekiZureOf(enemy: Enemy, mochiba: MochibaInfo?, home: Vector3?): Vector3?
 	local narabi = if mochiba then mochiba.narabi else nil
 	local seki = enemy.mochibaSeki
 	if not narabi or not seki then
 		return nil
 	end
-	local zure = HeiKumiNarabi.zureOf(narabi, seki)
+	local zure = HeiKumiNarabi.zureOf(narabi, seki, if home then { x = home.X, z = home.Z } else nil)
 	return if zure then Vector3.new(zure.x, 0, zure.z) else nil
 end
 
@@ -1775,8 +1782,14 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?, mochiba: Moc
 			-- 持ち場の並び（#425）の席をもらっている個体は、自分の位置の代わりに席へ戻る。席の Yurumi の内に着いたら止まり、
 			-- 近くの体と重なっても席を譲らない（肩を並べる。よけては戻るのをくり返さない）。将の体の周りの穴は今までどおり
 			-- 避ける。並びが無ければ（sekiZure が nil）今までどおり
-			local sekiZure = sekiZureOf(enemy, mochiba)
+			local sekiZure = sekiZureOf(enemy, mochiba, home)
 			local narabi = if sekiZure and mochiba then mochiba.narabi else nil
+			-- 並びのある隊で席をもらえなかった個体は、後ろ（MachiUshiro）を中心にした今までの円の中の自分の位置で待つ
+			local machiNarabi = if not sekiZure and mochiba then mochiba.narabi else nil
+			if machiNarabi then
+				local machi = HeiKumiNarabi.machiZureOf(machiNarabi)
+				home += Vector3.new(machi.x, 0, machi.z)
+			end
 			local goal = modoriIchi(enemy, home, ana, sekiZure)
 			local position = enemy.root.Position
 			local kasanari = Config.Kasanari
@@ -2287,7 +2300,8 @@ end
 -- 個体は、空いていて、将の体の周りの穴（Kasanari.shoAna。updateEnemy が避ける円）と並びの箱（遮る物）に掛からない席のうち、
 -- 番号のいちばん小さい席をもらう（HeiKumiNarabi.sekiErabu。列は穴の所で割れて、その左右に並ぶ）。もらった席が後から掛かった
 -- 個体（将が列の中へ来た・並びの向きが替わった）は、掛かったまま AnaMachi 秒が過ぎたら席を返して取り直す。
--- 倒れた個体・並びの無い（無くなった）隊の個体・動きを止めている間は、席を返す。
+-- 倒れた個体・並びの無い（無くなった）隊の個体・動きを止めている間は、席を返す。配る席は sekiKazuOf まで（前の Retsu 列か、
+-- 席の四角の中）で、もらえなかった個体は席無しのまま後ろで待ち、次の判断で空いた席をもらう（#425）。
 -- mochibaOf は部隊 ID から持ち場の様子を引く関数（判断の中で部隊ごとに 1 回だけ引く表）。登録が無ければ何もしない
 local function sekiWoKubaru(mochibaOf: (butaiId: string?) -> MochibaInfo?, now: number)
 	if not mochibaProvider then
@@ -2324,7 +2338,7 @@ local function sekiWoKubaru(mochibaOf: (butaiId: string?) -> MochibaInfo?, now: 
 		else
 			enemy.mochibaKakari = nil
 		end
-		if seki and not hyo[seki] then
+		if seki and not hyo[seki] and seki <= HeiKumiNarabi.sekiKazuOf(narabi) then
 			hyo[seki] = true
 		else
 			enemy.mochibaSeki = nil
@@ -2332,15 +2346,21 @@ local function sekiWoKubaru(mochibaOf: (butaiId: string?) -> MochibaInfo?, now: 
 			table.insert(machi, enemy)
 		end
 	end
+	-- 配れる席が無くなった隊（この判断の中では、席は埋まるだけなので、もう探さない）
+	local mitsu: { [string]: boolean } = {}
 	for _, enemy in machi do
 		local butaiId = enemy.butai :: string
 		local mochiba = mochibaOf(butaiId)
 		local narabi = if mochiba then mochiba.narabi else nil
 		local hyo = umatta[butaiId]
-		if narabi and hyo then
+		if narabi and hyo and not mitsu[butaiId] then
 			local seki = HeiKumiNarabi.sekiErabu(narabi, motoOf[butaiId] or nil, hyo, Kasanari.shoAna(enemy.radius))
-			hyo[seki] = true
-			enemy.mochibaSeki = seki
+			if seki then
+				hyo[seki] = true
+				enemy.mochibaSeki = seki
+			else
+				mitsu[butaiId] = true
+			end
 		end
 	end
 end
@@ -3110,7 +3130,7 @@ function EnemyService.kotaiYosuOf(model: Model, x: number, z: number): Zoen.Kota
 	local provider = mochibaProvider
 	if enemy.mochibaSeki and provider then
 		local ok, mochiba = pcall(provider, butaiId)
-		sekiZure = if ok then sekiZureOf(enemy, mochiba) else nil
+		sekiZure = if ok then sekiZureOf(enemy, mochiba, home) else nil
 	end
 	local dx, dz = position.X - x, position.Z - z
 	return {
@@ -3203,7 +3223,18 @@ function EnemyService.mochibaYosuOf(butaiId: string): MochibaYosu
 				end
 			end
 			local seki = enemy.mochibaSeki
-			local retsuBan = if narabi and seki then HeiKumiNarabi.retsuOf(seki, narabi.params) else nil
+			local retsuBan = if narabi and seki then HeiKumiNarabi.sekiRetsuOf(narabi, seki) else nil
+			if narabi and narabi.shikaku then
+				local position = enemy.root.Position
+				if HeiKumiNarabi.shikakuNaiKa(narabi, { x = position.X, z = position.Z }) then
+					yosu.shikaku = (yosu.shikaku or 0) + 1
+				else
+					yosu.shikaku = yosu.shikaku or 0
+				end
+			end
+			if narabi and enemy.mochiba ~= nil and not retsuBan then
+				yosu.machi = (yosu.machi or 0) + 1
+			end
 			if narabi and seki and retsuBan then
 				yosu.seki += 1
 				local retsu = yosu.retsu or {}
@@ -3212,7 +3243,7 @@ function EnemyService.mochibaYosuOf(butaiId: string): MochibaYosu
 					retsu[index] = 0
 				end
 				retsu[retsuBan] += 1
-				local zure = sekiZureOf(enemy, mochiba)
+				local zure = sekiZureOf(enemy, mochiba, home)
 				if not enemy.mochibaTsuita then
 					local mada = yosu.mada or { hanno = 0, kakari = 0, tsumari = 0, aruki = 0 }
 					yosu.mada = mada
