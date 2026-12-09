@@ -736,12 +736,20 @@ test(
 )
 
 test(
-	"伊賀4 は朝の重い曇りに始まり、勝つと雲が切れて午後の日が差す。日の向きの決まりは伊賀3 と同じ（#401）",
+	"伊賀4 は朝の重い曇りに始まり、勝つと雲が切れて西日が差す。戦いの間は橙にしない。日の向きの決まりは伊賀3 と同じ（#401）",
 	function()
 		local hajime, owari = IGA4.Hajime, IGA4.Owari
-		-- 朝（日は東の低い所）から、夕焼けの前の午後（空が橙に変わる 17.6 時より前。伊賀3 の終わりの橙にしない）
+		-- 朝（日は東の低い所）から、勝った後は雨上がりの西日（Studio で空が橙に変わる 17.6 時を過ぎ、月明かりに替わる 18 の
+		-- 前。#401 の PM判断 2026-12-09 17:10）
 		expect(hajime.ClockTime >= 7 and hajime.ClockTime <= 11).toBe(true)
-		expect(owari.ClockTime >= 13 and owari.ClockTime <= 17).toBe(true)
+		expect(owari.ClockTime > 17.6 and owari.ClockTime < 18).toBe(true)
+		-- 戦いの間（段の進みのいちばん先まで）は、空が橙に変わる前の昼
+		local saigo = 0
+		for _, susumi in IGA4.DanSusumi or {} do
+			saigo = math.max(saigo, susumi)
+		end
+		local senchu = Keshiki.mazeru(hajime, owari, saigo).ClockTime
+		expect(senchu >= 11 and senchu < 17).toBe(true)
 		-- 緯度は途中で変えず、伊賀3 と同じ側（北半球の高め。日は南の本陣の側を低く回る）
 		expect(hajime.GeographicLatitude).toBe(owari.GeographicLatitude)
 		expect(hajime.GeographicLatitude > 23.5).toBe(true)
