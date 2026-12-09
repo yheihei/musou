@@ -603,6 +603,8 @@ end
 
 -- 今、持ち場に留めている将（#447。耐える段の条件の欄 tomeru）のキャラクター ID。留めていなければ nil
 local tometeiru: string? = nil
+-- 最後に持ち場に留めた将のキャラクター ID（#447。番が過ぎた・将が倒れた後も、窓口の DumpDankai の tomeruKiroku で記録を読む）
+local tomeruSaigo: string? = nil
 
 -- 番の間だけ守る将を留める（#447）。今の番から留める将を引き（Dankai.tomeruOf。戦闘のフェーズの間だけ）、持ち場と半径を
 -- JoninService へ渡す。留める将が替わった・いなくなった時は、前の将を放す。まだ着いていない・倒れている将は留められないので、
@@ -620,6 +622,7 @@ local function tomeruMinaosu()
 	end
 	if tomeru and center then
 		tometeiru = tomeru.jonin
+		tomeruSaigo = tomeru.jonin
 		if JoninService.setTomeru(tomeru.jonin, { x = center.x, z = center.z }, tomeru.hankei) then
 			nokosu("Tomeru", `{tomeru.jonin}:{tomeru.kyoten}:{tomeru.hankei}`)
 		end
@@ -743,7 +746,8 @@ local function registerDebugCommands()
 			.. "上限で上げなかった時は ShikiJoninJogen）・"
 			.. "今の番で持ち場に留める将（tomeru。#447。将 jonin・持ち場の拠点 kyoten・半径 hankei・留めているか tometeiru・"
 			.. "体が出ているか karada・体の今の位置から持ち場までの距離 kyori（体が出ていなければ出ない）・番の始めに移した Utsushi と持ち場の"
-			.. "外へ出た Deta の記録 kiroku。欄の無い段は出ない。記録は Tomeru・TomeruOwari）・"
+			.. "外へ出た Deta の記録 kiroku。欄の無い段は出ない。記録は Tomeru・TomeruOwari）・最後に留めた将の記録（tomeruKiroku。"
+			.. "番が過ぎた・将が倒れた後も出る）・"
 			.. "区画の景色が今の段で向かう進みと時刻（keshiki。#341。段で進む区画だけ。画面の今の値はクライアントの Lighting の"
 			.. " Attribute の KeshikiSusumi）・"
 			.. "今の段で燃えている城の場所（enjo。#348。表のある区画だけ。basho は行ごとの場所で、x・y・z は区画の中心から、"
@@ -855,6 +859,10 @@ local function registerDebugCommands()
 				saku = Dankai.sakuTextOf(current),
 				-- 今の番で持ち場に留める将（#447。欄の無い段は出ない）
 				tomeru = tomeruDump,
+				-- 最後に留めた将の記録（#447。番が過ぎた・将が倒れた後も読める。この出撃で留めていなければ出ない）
+				tomeruKiroku = if tomeruSaigo
+					then { jonin = tomeruSaigo, kiroku = JoninService.tomeruKirokuOf(tomeruSaigo) }
+					else nil,
 				-- 将が生きている間に士気を上げる行（#406）ごとの、将 jonin・軍 gun・次に上げるまでの秒 tsugi（将がいない・倒れた
 				-- 間は無い）
 				shikiJonin = shikiJoninDump,
@@ -938,6 +946,7 @@ function DankaiService.start()
 	StageService.started:Connect(function(info: StageService.StartInfo)
 		state = Dankai.new(info.stageId)
 		table.clear(shikiJoninTsugi)
+		tomeruSaigo = nil
 		kiroku = {}
 		shirase = false
 		kai += 1
