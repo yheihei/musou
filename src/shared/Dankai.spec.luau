@@ -2918,6 +2918,30 @@ test(
 			"Iga4 の段 Inori の拠点 Nai が配置に無い",
 			"Iga4 の段 Inori の制限時間（seigenByo）は、耐える段には書かない",
 		})
+		-- 将が生きている間に士気を上げる行（#406）: 将は配置の部隊の上忍、軍は軍、量・間隔・上限は Ryo の 0 より大きい数
+		local motoIga4 = Dankai.definitions.Iga4
+		local kariIga4 = table.clone(motoIga4)
+		kariIga4.shikiJonin = {
+			{ jonin = "Inai", gun = "Nai", ryo = "NoritoShiki", kankaku = "Nai", jogen = "IsseiSongai" },
+		}
+		Dankai.definitions.Iga4 = kariIga4
+		local shikiKekka = kensa(function() end)
+		Dankai.definitions.Iga4 = motoIga4
+		expect(shikiKekka).toEqual({
+			"Iga4 の士気を上げる将 Inai が配置の部隊の上忍に無い",
+			"Iga4 の士気を上げる将 Inai の軍 Nai は無い",
+			"Iga4 の士気を上げる将 Inai の量 Nai が Config.Dankai.Ryo に無いか、0 より大きい数でない",
+		})
+		-- 1 回に上げる量: 上限までの残りより多くは上げない
+		local hyo = { Mihon = { Age = 2, Jogen = 80 } }
+		local gyo: Dankai.ShikiJonin = { jonin = "X", gun = "Tekigun", ryo = "Age", kankaku = "Age", jogen = "Jogen" }
+		expect(Dankai.shikiJoninRyoOf("Mihon", gyo, 60, hyo)).toBe(2)
+		expect(Dankai.shikiJoninRyoOf("Mihon", gyo, 79, hyo)).toBe(1)
+		expect(Dankai.shikiJoninRyoOf("Mihon", gyo, 80, hyo)).toBe(0)
+		expect(Dankai.shikiJoninRyoOf("Mihon", gyo, 100, hyo)).toBe(0)
+		expect(Dankai.shikiJoninRyoOf("Nai", gyo, 60, hyo)).toBe(0)
+		expect(Dankai.shikiJoninOf(nil)).toEqual({})
+		expect(Dankai.shikiJoninOf("Iga3")).toEqual({})
 		-- 飛び道具の倍率を掛ける欄（#406）は、倍率の欄と一緒に書く
 		expect(kensa(function(dan)
 			dan[1].koka = { { shurui = "TobidoguKae", minimap = true, kakeru = true } }

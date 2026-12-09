@@ -55,6 +55,9 @@
 -- - 番の間だけ守る将を留める（耐える段の条件の欄 tomeru。#447）: 評価のたびに Dankai.tomeruOf で今留める将を引き、持ち場
 --   （条件の拠点の中心）と半径を JoninService.setTomeru へ渡す。番が過ぎた・失敗が決まった・戦闘のフェーズでなくなったら
 --   放す（記録は Tomeru・TomeruOwari。窓口の DumpDankai の tomeru に、留めている将・半径・持ち場からの今の距離）
+-- - 将が生きている間、軍の士気を少しずつ上げる（段の表の欄 shikiJonin。#406。伊賀4 の弁天の祝詞）: 見回りのたびに、行の将が
+--   戦場にいて倒れていなければ、間隔の秒ごとに ShikiService.ageru で上げる（上限は Dankai.shikiJoninRyoOf。記録は ShikiJonin・
+--   上限で上げなかった時は ShikiJoninJogen）。将がいない・倒れた間は数えず、戻ったらそこから間隔を数え直す
 -- - ほかのサービスが受ける効果（TobidoguKae・HeikiKae・TobidoguKarauchi。#405）は、受け口（setKokaUke）へ渡す。ここは飛び道具・攻城兵器の
 --   サービスを知らない（どちらもこのサービスを読むので、こちらから読むと輪になる）。受け口の無い効果は記録に KokaUkeNashi
 -- - 効果は出撃の通し番号（kai）ごと。前の出撃の段の進みが、次の出撃の門や部隊を動かさない（出撃のたびに記録を作り直し、
@@ -565,6 +568,39 @@ local function torikaesuMinaosu()
 	end
 end
 
+-- 将が生きている間に士気を上げる行（#406）ごとの、次に上げる時刻（os.clock）。将がいない・倒れた間は nil。出撃ごとに作り直す
+local shikiJoninTsugi: { [number]: number } = {}
+
+-- 将が生きている間に士気を上げる（#406。段の表の欄 shikiJonin）。戦闘のフェーズの間だけ
+local function shikiJoninSusumeru()
+	local current = state
+	if not current or StageService.getPhase() ~= "Battle" then
+		return
+	end
+	local now = os.clock()
+	for index, gyo in Dankai.shikiJoninOf(current.stageId) do
+		local jonin = JoninService.get(gyo.jonin)
+		local iru = jonin ~= nil and not Jonin.isDefeated(jonin) and not JoninService.isTochakuMachi(gyo.jonin)
+		local kankaku = Dankai.ryoOf(current.stageId, gyo.kankaku)
+		local tsugi = shikiJoninTsugi[index]
+		if not iru or not kankaku or kankaku <= 0 then
+			shikiJoninTsugi[index] = nil
+		elseif tsugi == nil then
+			shikiJoninTsugi[index] = now + kankaku
+		elseif now >= tsugi then
+			shikiJoninTsugi[index] = now + kankaku
+			local gun = gyo.gun :: any
+			local ryo = Dankai.shikiJoninRyoOf(current.stageId, gyo, ShikiService.ofGun(gun))
+			if ryo > 0 then
+				local kekka = ShikiService.ageru(gun, ryo, "ShikiJonin")
+				nokosu("ShikiJonin", `{gyo.jonin}:{gyo.gun}:{if kekka then kekka.ato else 0}`)
+			else
+				nokosu("ShikiJoninJogen", `{gyo.jonin}:{gyo.gun}`)
+			end
+		end
+	end
+end
+
 -- 今、持ち場に留めている将（#447。耐える段の条件の欄 tomeru）のキャラクター ID。留めていなければ nil
 local tometeiru: string? = nil
 
@@ -703,6 +739,8 @@ local function registerDebugCommands()
 			.. "今の段の制限時間の残りの秒（seigenNokori。#399。耐える段は済むまでの秒。どちらでもない段は出ない）と失敗で"
 			.. "進んだ段（jikanGire。記録は時間切れが JikanGire、耐える段の将が倒れた時が Shippai）・"
 			.. "済んだ策の済み方（saku。#405。「Monomi:Seiko,Yodo:Shippai」。条件つきの効果を起こさなかった記録は KokaTobashi）・"
+			.. "将が生きている間に士気を上げる行（shikiJonin。#406。将 jonin・軍 gun・次に上げるまでの秒 tsugi。記録は ShikiJonin・"
+			.. "上限で上げなかった時は ShikiJoninJogen）・"
 			.. "今の番で持ち場に留める将（tomeru。#447。将 jonin・持ち場の拠点 kyoten・半径 hankei・留めているか tometeiru・"
 			.. "将の今の位置から持ち場までの距離 kyori。欄の無い段は出ない。記録は Tomeru・TomeruOwari）・"
 			.. "区画の景色が今の段で向かう進みと時刻（keshiki。#341。段で進む区画だけ。画面の今の値はクライアントの Lighting の"
@@ -779,6 +817,15 @@ local function registerDebugCommands()
 					kyori = tomeruKyori,
 				}
 			end
+			local shikiJoninDump = {}
+			for index, gyo in Dankai.shikiJoninOf(current.stageId) do
+				local tsugi = shikiJoninTsugi[index]
+				table.insert(shikiJoninDump, {
+					jonin = gyo.jonin,
+					gun = gyo.gun,
+					tsugi = if tsugi then math.round((tsugi - os.clock()) * 10) / 10 else nil,
+				})
+			end
 			return HttpService:JSONEncode({
 				stage = current.stageId,
 				dankai = true,
@@ -802,6 +849,9 @@ local function registerDebugCommands()
 				saku = Dankai.sakuTextOf(current),
 				-- 今の番で持ち場に留める将（#447。欄の無い段は出ない）
 				tomeru = tomeruDump,
+				-- 将が生きている間に士気を上げる行（#406）ごとの、将 jonin・軍 gun・次に上げるまでの秒 tsugi（将がいない・倒れた
+				-- 間は無い）
+				shikiJonin = shikiJoninDump,
 				-- 区画の景色が今の段で向かう進み（#341。段で進む区画だけ。全部済んだ後は最後の段の値を画面が持つので出さない）
 				keshiki = keshikiOf(current.stageId, dan),
 				-- 今の段で燃えている城の場所（#348。表 ShiroEnjo.luau の行の ID と、炎・照り返し・煙・炎の形の数、行ごとの場所
@@ -881,6 +931,7 @@ function DankaiService.start()
 	publish()
 	StageService.started:Connect(function(info: StageService.StartInfo)
 		state = Dankai.new(info.stageId)
+		table.clear(shikiJoninTsugi)
 		kiroku = {}
 		shirase = false
 		kai += 1
@@ -963,6 +1014,11 @@ function DankaiService.start()
 			local okMinaosu, problemMinaosu = pcall(torikaesuMinaosu)
 			if not okMinaosu then
 				warn(`[Dankai] 目標の見直しが失敗した: {problemMinaosu}`)
+			end
+			-- 将が生きている間に士気を上げる（#406）
+			local okShiki, problemShiki = pcall(shikiJoninSusumeru)
+			if not okShiki then
+				warn(`[Dankai] 士気を上げる将の見回りが失敗した: {problemShiki}`)
 			end
 			-- 留めている将を見直す（#447。決着・ロビーへ戻った後は放す。留め損ねた将はここでまた試す）
 			local okTomeru, problemTomeru = pcall(tomeruMinaosu)

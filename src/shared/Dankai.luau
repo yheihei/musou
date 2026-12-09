@@ -326,7 +326,15 @@ export type Teigi = {
 	kyuchi: { Kyuchi }?,
 	-- 狙撃（#405）。省くと無い
 	sogeki: { Sogeki }?,
+	-- 将が生きている間、軍の士気を少しずつ上げる（#406）。省くと無い
+	shikiJonin: { ShikiJonin }?,
 }
+
+-- 将が生きている間、軍の士気を少しずつ上げる行（#406。伊賀4 の弁天の祝詞）。将 jonin（配置の部隊の上忍）が戦場にいて倒れて
+-- いない間、kankaku 秒ごとに軍 gun の士気を ryo 上げる。今の士気が jogen 以上なら上げず、jogen を越える分は削る（量の名前は
+-- どれも Config.luau の Dankai 節の Ryo のそのステージの行）。倒すと止まる（再起しても、倒れていない間はまた上げる）。
+-- 上げ方は段の効果の ShikiAgeru と同じ（ShikiService.ageru。士気の上がりの知らせも出る）。動かすのは DankaiService
+export type ShikiJonin = { jonin: string, gun: string, ryo: string, kankaku: string, jogen: string }
 
 -- 狙撃（#405。伊賀4 の最後の祈りの、孫市の狙撃）の行。段 dan の番の間、撃つ将 ite が、狙う将 mato へ 1 発ずつ撃つ。
 -- 秒・回数・威力・帯の形は種類の行（Config.luau の Tobidogu 節の Sogeki）。計算は Tobidogu.luau（sogekiByoOf・sogekiSenOf・
@@ -1089,6 +1097,17 @@ definitions.Iga4 = {
 	sogeki = {
 		{ id = "MagoichiInori", dan = "Inori", ite = "KariMagoichi", mato = "KariGanziRen", shurui = "Ippatsu" },
 	},
+	-- 弁天の祝詞（#406。案の 1〜8 段）: 祝詞の陣の弁天が生きている間、雑賀の士気が少しずつ上がる（上限まで）。倒すと止まり、
+	-- 8 段の効果で込め直しが延びる。量・間隔・上限は Config.luau の Dankai 節の Ryo の Iga4（仮の値）
+	shikiJonin = {
+		{
+			jonin = "KariBenten",
+			gun = "Tekigun",
+			ryo = "NoritoShiki",
+			kankaku = "NoritoKankaku",
+			jogen = "NoritoJogen",
+		},
+	},
 	-- 罠（#407）のうち、窮地の仕組みの 5 行（伊賀3 と同じ流れ: 発動 → 予兆の土煙 → 伏兵の頭の部隊が将を囲む → 頭を倒すか
 	-- 囲む兵を倒し切れば救えた / 将が倒されたら救えなかった。伏兵の頭の部隊は Haichi.luau の Iga4 の待つ部隊、兵数は
 	-- Config.luau の Butai 節。台詞は開発の仮の文で、本文は #416）
@@ -1167,6 +1186,27 @@ function Dankai.kyuchiOf(stageId: string?): { Kyuchi }
 end
 
 -- ステージ stageId の狙撃（#405）の行。無いステージは空
+function Dankai.shikiJoninOf(stageId: string?): { ShikiJonin }
+	local teigi = if stageId then definitions[stageId] else nil
+	return if teigi then teigi.shikiJonin or {} else {}
+end
+
+-- 行 gyo が今 1 回に上げる士気（#406）。ima は軍の今の士気。上限 jogen までの残りより多くは上げない（上限以上なら 0）。
+-- 量の名前が表に無ければ 0
+function Dankai.shikiJoninRyoOf(
+	stageId: string,
+	gyo: ShikiJonin,
+	ima: number,
+	hyo: { [string]: { [string]: number } }?
+): number
+	local ryo = Dankai.ryoOf(stageId, gyo.ryo, hyo)
+	local jogen = Dankai.ryoOf(stageId, gyo.jogen, hyo)
+	if not ryo or not jogen then
+		return 0
+	end
+	return math.max(math.min(ryo, jogen - ima), 0)
+end
+
 function Dankai.sogekiOf(stageId: string?): { Sogeki }
 	local teigi = if stageId then definitions[stageId] else nil
 	return if teigi then teigi.sogeki or {} else {}
@@ -2621,6 +2661,27 @@ function Dankai.check(
 					problems,
 					`{stageId} の狙撃 {sogeki.id} の種類 {sogeki.shurui} の値が正しくない`
 				)
+			end
+		end
+		-- 将が生きている間に士気を上げる行（#406）: 将は配置の部隊の上忍、軍は軍、量・間隔・上限は Ryo の 0 より大きい数
+		for _, gyo in teigi.shikiJonin or {} do
+			if not jonin[gyo.jonin] then
+				table.insert(
+					problems,
+					`{stageId} の士気を上げる将 {gyo.jonin} が配置の部隊の上忍に無い`
+				)
+			end
+			if gyo.gun ~= "Mikatagun" and gyo.gun ~= "Tekigun" then
+				table.insert(problems, `{stageId} の士気を上げる将 {gyo.jonin} の軍 {gyo.gun} は無い`)
+			end
+			for _, name in { gyo.ryo, gyo.kankaku, gyo.jogen } do
+				local atai = Dankai.ryoOf(stageId, name)
+				if type(atai) ~= "number" or not (atai > 0) then
+					table.insert(
+						problems,
+						`{stageId} の士気を上げる将 {gyo.jonin} の量 {tostring(name)} が Config.Dankai.Ryo に無いか、0 より大きい数でない`
+					)
+				end
 			end
 		end
 		-- 持ち場で待つ部隊（#367）は、どれかの段で動き出させる（動き出さない部隊は、防衛の部隊として書く）

@@ -2442,3 +2442,34 @@ test(
 		expect(EngunMon.check(haichi, jun)).toEqual({})
 	end
 )
+
+test(
+	"弁天の祝詞（#406。段1〜8）: 祝詞の陣の弁天が生きている間、雑賀の士気が 40 秒ごとに +2、80 まで上がる（仮の値）。倒すのは 8 段の最初の段で、倒すと込め直しが延びる",
+	function()
+		local list = Dankai.shikiJoninOf(STAGE_ID)
+		expect(list).toEqual({
+			{
+				jonin = "KariBenten",
+				gun = "Tekigun",
+				ryo = "NoritoShiki",
+				kankaku = "NoritoKankaku",
+				jogen = "NoritoJogen",
+			},
+		})
+		expect(butaiOf("TekiBenten").jonin).toBe("KariBenten")
+		expect(butaiOf("TekiBenten").gun).toBe("Tekigun")
+		expect(Dankai.ryoOf(STAGE_ID, "NoritoShiki")).toBe(2)
+		expect(Dankai.ryoOf(STAGE_ID, "NoritoKankaku")).toBe(40)
+		expect(Dankai.ryoOf(STAGE_ID, "NoritoJogen")).toBe(80)
+		-- 開始時の 60 から上げ、上限の 80 で止まる。上限は士気の最大（100）より下で、雨乞い失敗の 100 を下げない
+		local shoki = Config.Shiki.StageInitial.Iga4.Tekigun
+		expect(Dankai.shikiJoninRyoOf(STAGE_ID, list[1], shoki)).toBe(2)
+		expect(Dankai.shikiJoninRyoOf(STAGE_ID, list[1], 79)).toBe(1)
+		expect(Dankai.shikiJoninRyoOf(STAGE_ID, list[1], 100)).toBe(0)
+		-- 1〜4 段に 10 分かかると、策を全部成功させても上限の 80 に着く（それより上へは上げない）
+		local age = math.floor(600 / 40) * 2
+		expect(math.min(shoki + age, 80)).toBe(80)
+		-- 弁天の段は JoninGekiha（倒した時に段の効果で込め直しが延びる）
+		expect((Dankai.danOf(STAGE_ID, "Benten") :: Dankai.Dan).joken.jonin).toBe("KariBenten")
+	end
+)
