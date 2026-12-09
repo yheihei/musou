@@ -7,6 +7,7 @@
 local Chikei = require("../../src/shared/Chikei")
 local Hayashi = require("../../src/shared/Hayashi")
 local Iga4Chikei = require("../../src/shared/Iga4Chikei")
+local Iga4Enkei = require("../../src/shared/Iga4Enkei")
 local Haichi = require("../../src/shared/Haichi")
 local Mejirushi = require("../../src/shared/Mejirushi")
 local Iga4Keshiki = require("./iga4_keshiki")
@@ -190,7 +191,9 @@ test(
 		local ground = testkit.readFile("src/shared/Ground.luau") :: string
 		expect(aru(ground, `Ground.IGNORE_TAG = "{Iga4Keshiki.NOT_GROUND}"`)).toBe(true)
 		local source = testkit.readFile("tools/place/iga4_keshiki.luau") :: string
-		expect(aru(source, 'local MODE: "check" | "place" | "remove" | "chikei" | "buhin" = "check"\n')).toBe(true)
+		expect(aru(source, 'local MODE: "check" | "place" | "remove" | "chikei" | "buhin" | "enkei" = "check"\n')).toBe(
+			true
+		)
 		expect(aru(source, "local DAN: number? = nil\n")).toBe(true)
 	end
 )
@@ -485,5 +488,41 @@ test(
 		expect(s.terrain.attrs.Iga1KeshikiChikei).toBe("2026-11-07.1")
 		expect(s.terrain.attrs.Iga3KeshikiChikei).toBe("2026-12-06.1")
 		expect(s.terrain.kesuHako).toEqual({ x0 = -1088, x1 = 1088, z0 = -13164, z1 = -10540 })
+	end
+)
+
+test(
+	"enkei は遠景だけを置き、同じ版なら何もしない。違う版は控えへ移す（消さない）。place も遠景を置く（#401）",
+	function()
+		local s = sekai()
+		s.env.iga4Enkei = Iga4Enkei
+		local out = Iga4Keshiki.run(s.env, "enkei")
+		expect(aru(out, `placed Enkei {Iga4Enkei.VERSION}`)).toBe(true)
+		local enkei = s.kukaku:FindFirstChild(Iga4Enkei.MODEL)
+		expect(enkei ~= nil).toBe(true)
+		expect(enkei:GetAttribute(Iga4Enkei.MARK)).toBe(Iga4Enkei.VERSION)
+		local parts = 0
+		for _, d in enkei:GetDescendants() do
+			if d:IsA("BasePart") then
+				parts += 1
+			end
+		end
+		expect(parts).toBe(#Iga4Enkei.buhinOf(Iga4Chikei.defOf().takasa))
+		expect(parts <= Iga4Enkei.BUHIN_MAX).toBe(true)
+		-- 地形と Keshiki には触れない
+		expect(s.terrain.kaita + s.terrain.kesita).toBe(0)
+		expect(s.kukaku:FindFirstChild("Keshiki")).toBe(nil)
+		-- 同じ版なら置き換えない
+		local again = Iga4Keshiki.run(s.env, "enkei")
+		expect(aru(again, `Enkei: already version {Iga4Enkei.VERSION}`)).toBe(true)
+		expect(s.kukaku:FindFirstChild(Iga4Enkei.MODEL)).toBe(enkei)
+		-- 違う版は控えへ
+		enkei:SetAttribute(Iga4Enkei.MARK, "old")
+		local kae = Iga4Keshiki.run(s.env, "enkei")
+		expect(aru(kae, "moved the old Enkei to ServerStorage.Iga4KeshikiHokan.20261208-120000")).toBe(true)
+		expect(enkei.Parent).toBe(s.serverStorage:FindFirstChild(Iga4Keshiki.HOKAN):FindFirstChild("20261208-120000"))
+		-- 遠景の並びが読めなければ止める
+		s.env.iga4Enkei = nil
+		expect(aru(Iga4Keshiki.run(s.env, "enkei"), "STOP: Shared.Iga4Enkei is not readable")).toBe(true)
 	end
 )

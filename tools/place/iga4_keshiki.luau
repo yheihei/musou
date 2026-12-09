@@ -32,6 +32,9 @@
 --   移す。消さない）、地形は少しずつ描く。Terrain の Attribute の Iga4KeshikiJotai が "done" になれば済み（途中は
 --   "clear i/N"・"chikei i/N"、失敗は "fail: ..."）
 -- - MODE "chikei": 地形だけを描き直す。"buhin": Keshiki だけを置き直す
+-- - MODE "enkei": 遠景（区画の外の山並みの身代わりと下地。src/shared/Iga4Enkei.luau。#401）だけを置く。区画の Enkei が今の版
+--   なら何もしない。違う版なら前の物を ServerStorage.Iga4KeshikiHokan.<時刻> へ移す（消さない）。place も同じく遠景を置く。
+--   地形の高さの図は DAN の版（Iga4Chikei.defOf(dan).takasa）から読む
 -- - MODE "remove": Keshiki を控えへ移し、この道具の描いた範囲の地形を消して印を外す（区画は平らな床へ戻る）
 -- - DAN: 歩く面の段の高さへ掛ける倍率（nil は Iga4Chikei.DAN_BAIRITSU = 1）。0 にすると、拠点・道・門の口は全部平野の
 --   高さになり、山肌だけが立ち上がる（坂の上で体や見た目が乱れた時の戻り道。DAN を変えたら place で地形と Keshiki の
@@ -42,7 +45,7 @@
 -- - ほかの区画とロビーの物・ほかの区画の地形（印の範囲）には触れない。返す文字と Attribute の値は ASCII だけ
 
 -- 流す人が変える値
-local MODE: "check" | "place" | "remove" | "chikei" | "buhin" = "check"
+local MODE: "check" | "place" | "remove" | "chikei" | "buhin" | "enkei" = "check"
 local DAN: number? = nil
 
 -- Lune の検査から読むときは game が無いので、Roblox の型と Instance を @lune/roblox から借りる
@@ -114,6 +117,8 @@ export type Env = {
 	chikei: any,
 	hayashi: any,
 	iga4Chikei: any,
+	-- 遠景の並び（Shared.Iga4Enkei。無ければ遠景を置かない）
+	iga4Enkei: any?,
 	haichi: any,
 	mejirushi: { STAGES: string, FOLDER: string, BOUNDS: string, LOBBY: string }?,
 	addTag: (instance: any, tag: string) -> (),
@@ -500,8 +505,15 @@ function Iga4Keshiki.run(env: Env, mode: string, danSashizu: number?): string
 		table.insert(lines, `STOP: {message}`)
 		return table.concat(lines, "\n")
 	end
-	if mode ~= "check" and mode ~= "place" and mode ~= "remove" and mode ~= "chikei" and mode ~= "buhin" then
-		return stop(`MODE is {mode} (check, place, remove, chikei or buhin)`)
+	if
+		mode ~= "check"
+		and mode ~= "place"
+		and mode ~= "remove"
+		and mode ~= "chikei"
+		and mode ~= "buhin"
+		and mode ~= "enkei"
+	then
+		return stop(`MODE is {mode} (check, place, remove, chikei, buhin or enkei)`)
 	end
 	if env.placeId ~= Iga4Keshiki.PLACE_ID then
 		return stop(`place id is {env.placeId} (expected {Iga4Keshiki.PLACE_ID})`)
@@ -567,6 +579,48 @@ function Iga4Keshiki.run(env: Env, mode: string, danSashizu: number?): string
 		lines,
 		`clear range x {kesuHako.x0}..{kesuHako.x1} z {kesuHako.z0}..{kesuHako.z1} (this range and the range of the previous version)`
 	)
+
+	-- 遠景（#401）。区画の Enkei の版を見て、違えば置き換える
+	local Enkei = env.iga4Enkei
+	local oldEnkei = if Enkei then kukaku:FindFirstChild(Enkei.MODEL) else nil
+	local enkeiKaeru = Enkei ~= nil and (oldEnkei == nil or oldEnkei:GetAttribute(Enkei.MARK) ~= Enkei.VERSION)
+	if Enkei then
+		local oldParts = 0
+		for _, d in if oldEnkei then oldEnkei:GetDescendants() else {} do
+			if d:IsA("BasePart") then
+				oldParts += 1
+			end
+		end
+		table.insert(
+			lines,
+			if enkeiKaeru
+				then `Enkei: replace version {tostring(if oldEnkei then oldEnkei:GetAttribute(Enkei.MARK) else nil)} (parts {oldParts}) with {Enkei.VERSION} (parts {#Enkei.buhinOf(
+					def.takasa
+				)}, streaming Persistent)`
+				else `Enkei: already version {Enkei.VERSION} (parts {oldParts}), keep`
+		)
+	else
+		table.insert(lines, "Enkei: Shared.Iga4Enkei is not readable (not placing the far view)")
+	end
+	local function okuEnkei(stamp: string)
+		if not (Enkei and enkeiKaeru) then
+			return
+		end
+		if oldEnkei then
+			oldEnkei.Parent = hokanOf(env, stamp)
+			table.insert(lines, `moved the old Enkei to ServerStorage.{Iga4Keshiki.HOKAN}.{stamp}`)
+		end
+		local enkei, kazu = Enkei.kumu(Iga4Keshiki.API, Iga4Chikei.CENTER, "Persistent", def.takasa)
+		enkei.Parent = kukaku
+		table.insert(lines, `placed Enkei {Enkei.VERSION} (parts {kazu})`)
+	end
+	if mode == "enkei" then
+		if not Enkei then
+			return stop("Shared.Iga4Enkei is not readable (sync src with Rojo first)")
+		end
+		okuEnkei(env.now())
+		return table.concat(lines, "\n")
+	end
 
 	if mode == "remove" then
 		local stamp = env.now()
@@ -664,6 +718,9 @@ function Iga4Keshiki.run(env: Env, mode: string, danSashizu: number?): string
 		end
 		keshiki.Parent = kukaku
 		table.insert(lines, `placed {Iga4Keshiki.FOLDER} (trees {#ki}, dan {dan})`)
+		if mode == "place" then
+			okuEnkei(stamp)
+		end
 	else
 		keshiki:Destroy()
 	end
@@ -753,6 +810,7 @@ function Iga4Keshiki.studioEnv(): Env
 		chikei = yomu("Chikei"),
 		hayashi = yomu("Hayashi"),
 		iga4Chikei = yomu("Iga4Chikei"),
+		iga4Enkei = yomu("Iga4Enkei"),
 		haichi = if haichi then haichi.get(Iga4Keshiki.STAGE) else nil,
 		mejirushi = yomu("Mejirushi"),
 		addTag = function(instance: any, tag: string)
