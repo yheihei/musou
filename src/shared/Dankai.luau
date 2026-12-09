@@ -791,10 +791,10 @@ local definitions: { [string]: Teigi } = {
 }
 
 -- 伊賀4「雑賀の山の決戦」（#398 の本人の確定 2026-12-07。土台は #399、雨乞いまでの策の連鎖は #405。Stages.luau・Haichi.luau の
--- Iga4。案の 10 段は docs/map/iga-4.md）。案の 1〜5 段を置く。案の 5 段（雨乞いの策）は、四方の灯（Tomoshibi）と最後の祈り
--- （Inori）の 2 つの段に分けて持つ（策は 5 つ: 物見・陽動・火薬・四方の灯・最後の祈り）。文は仮。6 段から先（柵・山攻め・
--- 裏切り・決着。#406・#415）を足すまでは、最後の祈りが済む（か、失敗する）と表の勝ちの理由で終わる（仮の終わり。雨なしの
--- 決戦は 6 段を足すまで遊べない。勝ちの理由は 10 段を足す時に、敵軍の首領の孫市の撃破へ決め直す）
+-- Iga4。案の 10 段は docs/map/iga-4.md）。案の 1〜8 段を置く（6〜8 段は #406）。案の 5 段（雨乞いの策）は、四方の灯（Tomoshibi）と最後の祈り
+-- （Inori）の 2 つの段に分けて持つ（策は 5 つ: 物見・陽動・火薬・四方の灯・最後の祈り）。文は仮。9 段から先（裏切り・決着。
+-- #415）を足すまでは、表の最後の段が済むと表の勝ちの理由で終わる（仮の終わり。勝ちの理由は 10 段を足す時に、敵軍の首領の
+-- 孫市の撃破へ決め直す）
 -- - 策の成功と失敗（#405 の PM判断 2026-12-08 07:15。冒頭の「策の成功と失敗」）: 策を落としても次の段へ進む。成功の報いと
 --   失敗の報いは、条件つきの効果（moshi）で書き分ける。数値は Config.luau の Dankai 節の Ryo の Iga4（量の名前で引く）
 --   | 策（段） | 成功 | 失敗 |
@@ -819,7 +819,8 @@ local definitions: { [string]: Teigi } = {
 -- - 最後の祈り（耐える段）: 番が来てから 30 秒、岩爺が倒れなければ雨。番の間に倒れたら、その時に雨乞い失敗。番が来た時に
 --   もう倒れていても、その時に雨乞い失敗（秒は進まず、狙撃も飛ばない）。孫市の狙撃
 --   （本山から 3 回。射線に割って入って受ける）は、段の表の欄 sogeki（下の MagoichiInori の行）
--- - 門 7 つは、どの段も開けない（柵は雨の後の 6 段、山の木戸は 7・8 段。1〜5 段の間は全部閉じたまま）
+-- - 門 7 つは 1〜5 段の間は全部閉じたまま。最後の祈りが済む（雨でも雨乞い失敗でも）と平野の柵 3 つが開き、6 段が済むと
+--   両翼の山の門 2 つ、7 段が済むと本山の木戸、8 段が済むと本陣の木戸が開く（#406。開く門は docs/map/iga-4.md の門の表）
 -- - 罠（#407）のうち窮地の 5 行（下の kyuchi。伊賀3 と同じ仕組み）: 2 段の伏せ鉄砲・西と東（鉄砲隊が、物見へ向かう味方の
 --   将を囲んで撃ち続ける。鉄砲頭を倒すと止まる）、3 段の久遠の伏兵 3 つ（陽動のアトザ・アウン・カルマを 1 人ずつ、3 人同時に
 --   囲む）。山場が飛ばないよう、2 段と 3 段は、条件を満たして済む時にまだ発動していない行をその場で発動させる
@@ -981,6 +982,10 @@ definitions.Iga4 = {
 			-- 番の間だけ、岩爺を祭壇の中心から 8 の中に留める（#447。迎え撃ちで祭壇を離れず、狙撃の帯が祭壇の上に収まる）
 			joken = { shurui = "Taeru", jonin = "KariGanziRen", byo = 30, kyoten = "Saidan", tomeru = { hankei = 8 } },
 			koka = {
+				-- 雨でも雨乞い失敗でも、平野の柵 3 つを開ける（#406。6 段の雨中の突破。雨なしの決戦も 6 段から先へ進める）
+				{ shurui = "MonAkeru", mon = "SakuMonNishi" },
+				{ shurui = "MonAkeru", mon = "SakuMonNaka" },
+				{ shurui = "MonAkeru", mon = "SakuMonHigashi" },
 				{ shurui = "Tenki", tenki = "Ame", moshi = { dan = "Inori", shippai = false } },
 				{
 					shurui = "ShikiSageru",
@@ -1017,6 +1022,24 @@ definitions.Iga4 = {
 						{ speaker = "KariRei", hyojo = "Kumon", id = "Iga4AmagoiShippai2", at = 5 },
 					},
 					moshi = { dan = "Inori", shippai = true },
+				},
+			},
+		},
+		-- 6 雨中の突破: 平野の柵 3 つ（西・中・東の柵）を落とす（順は問わない。制限時間は無い）→ 雑賀が山へ退く（両翼の山の
+		-- 門 2 つが開いて、7 段の山攻めへ）。柵の門は最後の祈りが済んだ時に開いている
+		{
+			id = "Uchu",
+			mokuhyo = "DankaiIga4Uchu",
+			joken = { shurui = "Seiatsu", kyotenList = { "SakuNishi", "SakuNaka", "SakuHigashi" } },
+			koka = {
+				{ shurui = "MonAkeru", mon = "OneMon" },
+				{ shurui = "MonAkeru", mon = "HigashiMon" },
+				{
+					shurui = "Serifu",
+					narabi = {
+						{ speaker = "KariMagoichi", hyojo = "Ikari", id = "Iga4Uchu1", at = 0 },
+						{ speaker = "KariRei", hyojo = "Tsujo", id = "Iga4Uchu2", at = 5 },
+					},
 				},
 			},
 		},

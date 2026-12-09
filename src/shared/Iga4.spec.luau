@@ -874,6 +874,7 @@ local function okoruKoka(state: Dankai.State, danId: string): { string }
 			local nakami = koka.ryo
 				or koka.tenki
 				or koka.kumi
+				or koka.mon
 				or (if koka.butai then table.concat(koka.butai, ",") else nil)
 				or (if koka.narabi then koka.narabi[1].id else nil)
 				or `{koka.komenaoshi or "-"}/{koka.nerai or "-"}/{tostring(koka.minimap)}`
@@ -918,7 +919,7 @@ local function shippaiNoKai(): Dankai.State
 end
 
 test(
-	"段は 6 つ（案の 1〜5 段。#405）: 着陣 → 物見の策（180 秒）→ 陽動の策（240 秒）→ 火薬の策（火薬蔵 2 つ・240 秒）→ 四方の灯（灯 4 つ）→ 最後の祈り（岩爺が 30 秒耐える）。策は落としても次へ進み、最後の祈りが済むと表の勝ちの理由で終わる（仮の終わり）。門は開けない",
+	"案の 1〜5 段（#405）: 着陣 → 物見の策（180 秒）→ 陽動の策（240 秒）→ 火薬の策（火薬蔵 2 つ・240 秒）→ 四方の灯（灯 4 つ）→ 最後の祈り（岩爺が 30 秒耐える）。策は落としても次へ進み、最後の祈りが済むと（雨乞い失敗でも）6 段へ進む。門は最後の祈りまで開けない",
 	function()
 		local ids, byo, joken = {}, {}, {}
 		for _, dan in teigi.dan do
@@ -928,9 +929,9 @@ test(
 			expect(Serifu.textOf(dan.mokuhyo) ~= nil).toBe(true)
 			expect(dan.joken.kazu).toBe(nil)
 		end
-		expect(ids).toEqual({ "Chakujin", "Monomi", "Yodo", "Kayaku", "Tomoshibi", "Inori" })
-		expect(byo).toEqual({ 0, 180, 240, 240, 0, 0 })
-		expect(joken).toEqual({ "Seiatsu", "Seiatsu", "Seiatsu", "Seiatsu", "HeikiZenin", "Taeru" })
+		expect(ids).toEqual({ "Chakujin", "Monomi", "Yodo", "Kayaku", "Tomoshibi", "Inori", "Uchu" })
+		expect(byo).toEqual({ 0, 180, 240, 240, 0, 0, 0 })
+		expect(joken).toEqual({ "Seiatsu", "Seiatsu", "Seiatsu", "Seiatsu", "HeikiZenin", "Taeru", "Seiatsu" })
 		expect(Serifu.textOf("DankaiIga4Chakujin")).toBe("関の陣を落とせ！")
 		expect(Serifu.textOf("DankaiIga4Monomi")).toBe("物見を 3 つ落とせ！")
 		expect(Serifu.textOf("DankaiIga4Yodo")).toBe("西の尾根口を取れ！")
@@ -964,9 +965,9 @@ test(
 		-- 窮地は罠の 5 行（#407。下の「罠の窮地」の検査）
 		expect(#(teigi.kyuchi :: { Dankai.Kyuchi })).toBe(5)
 		expect(teigi.oiteMugen).toBe(nil)
-		-- 門 7 つは、どの段も開けない
-		for _, dan in teigi.dan do
-			for _, item in dan.koka or {} do
+		-- 門 7 つは、四方の灯までのどの段も開けない（最後の祈りから先は下の「6〜8 段」の検査）
+		for index = 1, 5 do
+			for _, item in teigi.dan[index].koka or {} do
 				expect(item.shurui ~= "MonAkeru" and item.shurui ~= "MonShimeru").toBe(true)
 			end
 		end
@@ -1032,8 +1033,8 @@ test(
 		kekka = Dankai.susumu(state, false, 20030)
 		expect(kekka.sunda).toEqual({ "Inori" })
 		expect(kekka.shippai).toEqual({})
-		expect(kekka.tsugi).toBe(nil)
-		expect(kekka.owari).toBe(true)
+		expect((kekka.tsugi :: Dankai.Dan).id).toBe("Uchu")
+		expect(kekka.owari).toBe(false)
 		expect(Dankai.sakuTextOf(state)).toBe("Monomi:Seiko,Yodo:Seiko,Kayaku:Seiko,Inori:Seiko")
 		-- 策を落とす: 物見を 1 つ残したまま 180 秒、尾根口を取れないまま 240 秒、火薬蔵を 1 つ残したまま 240 秒が過ぎると、
 		-- 時間切れで進む（負けにしない）
@@ -1077,7 +1078,9 @@ test(
 		kekka = Dankai.susumu(otosu, false, 906)
 		expect(kekka.sunda).toEqual({ "Inori" })
 		expect(kekka.shippai).toEqual({ "Inori" })
-		expect(kekka.owari).toBe(true)
+		-- 雨乞い失敗でも、6 段（雨中の突破）へ進む
+		expect((kekka.tsugi :: Dankai.Dan).id).toBe("Uchu")
+		expect(kekka.owari).toBe(false)
 		expect(Dankai.sakuTextOf(otosu)).toBe("Monomi:Shippai,Yodo:Shippai,Kayaku:Shippai,Inori:Shippai")
 		-- 番の前に落としていた拠点も数える（関の陣の前に物見 3 つを落としていれば、1 段と一緒に 2 段も済む）
 		local saki = Dankai.new(STAGE_ID) :: Dankai.State
@@ -1086,12 +1089,12 @@ test(
 			Dankai.seiatsu(saki, id)
 		end
 		expect(Dankai.susumu(saki, false, 300).sunda).toEqual({ "Chakujin", "Monomi" })
-		-- 窓口で段を進めても（SusumeDankai。条件を待たない）、同じ順に 6 つ済む。shippai を渡すと、策を失敗として進める
-		-- （失敗しない 1 段と四方の灯は、渡しても失敗にならない）
+		-- 窓口で段を進めても（SusumeDankai。条件を待たない）、同じ順に全部済む。shippai を渡すと、策を失敗として進める
+		-- （失敗しない 1 段・四方の灯・6 段から先は、渡しても失敗にならない）
 		local tobasu = Dankai.new(STAGE_ID) :: Dankai.State
 		Dankai.susumu(tobasu, false, 0)
 		local tobashita = {}
-		for index = 1, 6 do
+		for index = 1, #teigi.dan do
 			local shippai = index % 2 == 1
 			local susunda = Dankai.tobasu(tobasu, shippai)
 			table.insert(tobashita, `{susunda.sunda[1]}:{#susunda.shippai}:{susunda.owari}`)
@@ -1102,7 +1105,8 @@ test(
 			"Yodo:1:false",
 			"Kayaku:0:false",
 			"Tomoshibi:0:false",
-			"Inori:0:true",
+			"Inori:0:false",
+			"Uchu:0:true",
 		})
 		expect(Dankai.sakuTextOf(tobasu)).toBe("Monomi:Seiko,Yodo:Shippai,Kayaku:Seiko,Inori:Seiko")
 		-- 2 段の効果で動き出す 3 隊は、配置の持ち場で待つ部隊の全部
@@ -1113,9 +1117,9 @@ test(
 			end
 		end
 		expect(mochiba).toEqual({ "MikataAtoza", "MikataAun", "MikataKarma" })
-		-- 段の対象の拠点は、門が全部閉じたままでたどれる（柵の線の手前）
-		for _, dan in teigi.dan do
-			for _, id in dan.joken.kyotenList or {} do
+		-- 1〜5 段の対象の拠点は、門が全部閉じたままでたどれる（柵の線の手前）
+		for index = 1, 6 do
+			for _, id in teigi.dan[index].joken.kyotenList or {} do
 				expect(mejirushi.kyoten[id].z > -40).toBe(true)
 			end
 		end
@@ -1128,11 +1132,95 @@ test(
 	end
 )
 
+-- 段 index の番の時に開いている門（それより前の段の効果 MonAkeru。門を開ける効果に条件 moshi は付けない）
+local function akuMonOf(index: number): { [string]: boolean }
+	local aku: { [string]: boolean } = {}
+	for mae = 1, index - 1 do
+		for _, koka in teigi.dan[mae].koka or {} do
+			if koka.shurui == "MonAkeru" then
+				expect(koka.moshi).toBe(nil)
+				aku[koka.mon :: string] = true
+			end
+		end
+	end
+	return aku
+end
+
+-- 開いている門 aku で、連合の本陣からつながりをたどれる拠点（閉じた門をくぐるつながりは通れない。拠点の持ち主は見ない）
+local function tadoreruOf(aku: { [string]: boolean }): { [string]: boolean }
+	local tojita: { [string]: boolean } = {}
+	for _, mon in monList do
+		if not aku[mon.id] then
+			tojita[Haichi.pairKey(mon.kyotenA, mon.kyotenB)] = true
+		end
+	end
+	return tadoreru("RengoJin", tojita)
+end
+
+-- 段 danId の表の行と、並びの番号
+local function danGyoOf(danId: string): (Dankai.Dan, number)
+	for index, dan in teigi.dan do
+		if dan.id == danId then
+			return dan, index
+		end
+	end
+	error(`段 {danId} が無い`)
+end
+
+-- 段 danId の効果のうち、種類 shurui の効果
+local function kokaOf(danId: string, shurui: string): { Dankai.Koka }
+	local list: { Dankai.Koka } = {}
+	for _, koka in (danGyoOf(danId)).koka or {} do
+		if koka.shurui == shurui then
+			table.insert(list, koka)
+		end
+	end
+	return list
+end
+
+test(
+	"6〜8 段（#406）: 最後の祈りが済むと（雨でも雨乞い失敗でも）平野の柵 3 つが開き、6 段の雨中の突破は柵 3 つを落とす（制限時間なし）→ 両翼の山の門が開く。どの段の対象の拠点も、その番に開いている門で連合の本陣からたどれる",
+	function()
+		-- 門を開ける効果は条件を付けない（雨乞い失敗の回も同じ門が開く）
+		local monOf = function(danId: string): { string }
+			local list: { string } = {}
+			for _, koka in kokaOf(danId, "MonAkeru") do
+				table.insert(list, koka.mon :: string)
+			end
+			return list
+		end
+		expect(monOf("Inori")).toEqual({ "SakuMonNishi", "SakuMonNaka", "SakuMonHigashi" })
+		local uchu = danGyoOf("Uchu")
+		expect(uchu.joken).toEqual({ shurui = "Seiatsu", kyotenList = { "SakuNishi", "SakuNaka", "SakuHigashi" } })
+		expect(uchu.seigenByo).toBe(nil)
+		expect(Serifu.textOf(uchu.mokuhyo)).toBe("平野の柵を 3 つ破れ！")
+		expect(monOf("Uchu")).toEqual({ "OneMon", "HigashiMon" })
+		-- どの段の対象の拠点も、その番に開いている門でたどれる。閉じたままの門の向こうは段の対象にしない
+		for index, dan in teigi.dan do
+			local tsuku = tadoreruOf(akuMonOf(index))
+			for _, id in dan.joken.kyotenList or {} do
+				expect({ dan.id, id, tsuku[id] == true } :: { any }).toEqual({ dan.id, id, true } :: { any })
+			end
+		end
+		-- 雨の回も雨乞い失敗の回も、6 段へ進み、柵 3 つを落とすと済む
+		for _, state in { seikoNoKai(), shippaiNoKai() } do
+			local ima = Dankai.imaOf(state) :: Dankai.Dan
+			expect(ima.id).toBe("Uchu")
+			expect(Dankai.taishoListOf(state)).toEqual({ "SakuNishi", "SakuNaka", "SakuHigashi" })
+			Dankai.seiatsu(state, "SakuNaka")
+			Dankai.seiatsu(state, "SakuNishi")
+			expect(Dankai.susumu(state, false, 5000).sunda).toEqual({})
+			Dankai.seiatsu(state, "SakuHigashi")
+			expect(Dankai.susumu(state, false, 5001).sunda[1]).toBe("Uchu")
+		end
+	end
+)
+
 test(
 	"策の連鎖（#405 の本文の表）: 全部成功させた回は、予兆の倍率とミニマップ → 込め直しの倍率 → 灯を壊しに来る 3 隊 → 雨と士気。全部落とした回は、成功の報いが起きず、敵士気 +10・+15・+10、灯の守る秒が長い組、伏せ鉄砲と尾根の鉄砲隊の別働、敵士気 100 と三段撃ち",
 	function()
 		local seiko = seikoNoKai()
-		expect(Dankai.owatta(seiko)).toBe(true)
+		expect((Dankai.imaOf(seiko) :: Dankai.Dan).id).toBe("Uchu")
 		expect(Dankai.sakuTextOf(seiko)).toBe("Monomi:Seiko,Yodo:Seiko,Kayaku:Seiko,Inori:Seiko")
 		expect(okoruKoka(seiko, "Chakujin")).toEqual({
 			"TobidoguKarauchi:TekiTeppo1,TekiTeppo2,TekiTeppo3",
@@ -1152,14 +1240,18 @@ test(
 			"Serifu:Iga4Tomoshibi",
 		})
 		expect(okoruKoka(seiko, "Tomoshibi")).toEqual({ "Serifu:Iga4Inori" })
+		local sakuAku = { "MonAkeru:SakuMonNishi", "MonAkeru:SakuMonNaka", "MonAkeru:SakuMonHigashi" }
 		expect(okoruKoka(seiko, "Inori")).toEqual({
+			sakuAku[1],
+			sakuAku[2],
+			sakuAku[3],
 			"Tenki:Ame",
 			"ShikiSageru:AmagoiTekiSage",
 			"ShikiAgeru:AmagoiMikataAge",
 			"Serifu:Iga4AmagoiSeiko",
 		})
 		local shippai = shippaiNoKai()
-		expect(Dankai.owatta(shippai)).toBe(true)
+		expect((Dankai.imaOf(shippai) :: Dankai.Dan).id).toBe("Uchu")
 		expect(Dankai.sakuTextOf(shippai)).toBe("Monomi:Shippai,Yodo:Shippai,Kayaku:Shippai,Inori:Shippai")
 		-- 1 段は策でない（成功・失敗が無い）
 		expect(okoruKoka(shippai, "Chakujin")).toEqual(okoruKoka(seiko, "Chakujin"))
@@ -1184,6 +1276,9 @@ test(
 			"Serifu:Iga4Tomoshibi",
 		})
 		expect(okoruKoka(shippai, "Inori")).toEqual({
+			sakuAku[1],
+			sakuAku[2],
+			sakuAku[3],
 			"ShikiAgeru:AmagoiShippaiShiki",
 			"TobidoguKae:SandanKomenaoshi/-/nil",
 			"Serifu:Iga4AmagoiShippai1",
@@ -1206,8 +1301,9 @@ test(
 			"Shutsugen:TekiFuse",
 			"Serifu:Iga4Tomoshibi",
 		})
-		-- まだ済んでいない段を指した効果は起こさない（最後の祈りの効果は、番の間は 1 つも起きない）
-		expect(okoruKoka(monomi, "Inori")).toEqual({})
+		-- まだ済んでいない段を指した効果は起こさない（最後の祈りの効果のうち、条件の付いたものは番の間は 1 つも起きない。
+		-- 残るのは条件の無い柵の門 3 つ）
+		expect(okoruKoka(monomi, "Inori")).toEqual(sakuAku)
 		-- 台詞の話者は、この戦場にいる人物（敵軍の首領の孫市と、配置の部隊の将）。文は全部ある
 		local washa: { [string]: boolean } = { KariMagoichi = true }
 		for _, butai in haichi.butai do
@@ -2067,7 +2163,10 @@ test(
 		for _, danId in jun do
 			table.insert(deru, Wana.deteiruOf(row, jun, danId))
 		end
-		expect(deru).toEqual({ false, false, false, true, true, true })
+		-- 4 段から後は出たまま
+		for index, item in deru do
+			expect({ jun[index], item } :: { any }).toEqual({ jun[index], index >= 4 } :: { any })
+		end
 		-- 4 段の条件は火薬蔵 2 つの制圧で、発動の条件の拠点はその 1 つ（開始時は敵軍の拠点）
 		local kayaku = Dankai.danOf(STAGE_ID, "Kayaku") :: Dankai.Dan
 		expect(table.find(kayaku.joken.kyotenList :: { string }, "KuraHigashi") ~= nil).toBe(true)
@@ -2137,7 +2236,10 @@ test(
 		for _, danId in jun do
 			table.insert(deru, Wana.deteiruOf(row, jun, danId))
 		end
-		expect(deru).toEqual({ false, false, false, true, true, true })
+		-- 4 段から後は出たまま
+		for index, item in deru do
+			expect({ jun[index], item } :: { any }).toEqual({ jun[index], index >= 4 } :: { any })
+		end
 		-- 呪いの行: 歩く速さだけ半分。掛け手の一言は台詞の表にある
 		local kugi = Wana.noroiOf(row.noroi) :: Config.WanaNoroi
 		local moto = Stats.baseOf(Characters.DEFAULT_ID) :: Stats.Values
