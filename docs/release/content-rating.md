@@ -9,7 +9,7 @@ Kids（5〜8 歳）・Select（9〜15 歳）・16 歳以上のどれにも届く
 公式の区分の説明では、これは「繰り返す軽い暴力」で Mild に当たる。
 倒れた体が残る秒数を「現実的な反応」と取られると Moderate になる。
 
-この文書は 2026-12-09 の main（`ce58bef5`）の中身と、同じ日の公式ページで書いた。
+この文書は 2026-12-09 の main（`7dda77b3`）の中身と、同じ日の公式ページで書いた。
 送るのは本人（#434）。伊賀4 は #398 の予定で書いたので、出来たら見直す。
 
 ## 公式の決まり
@@ -75,7 +75,7 @@ Kids（5〜8 歳）・Select（9〜15 歳）・16 歳以上のどれにも届く
 - 狐の兵は `src/shared/Haichi.luau:1112`・`:1153`、四つ足の体は `src/shared/Kemono.luau:2`
 - 門・兵器・罠の置物も壊す（`src/shared/Mon.luau`・`src/shared/Heiki.luau`・`src/shared/Wana.luau`）
 - 武器は忍者刀・苦無・鎖鎌・金棒・手裏剣など（`src/shared/Buki.luau:60` から）
-- 絵柄はデフォルメのアニメ調（頭が大きい 3 頭身。`.agents/skills/meshy-character/SKILL.md:47`）
+- 絵柄はデフォルメのアニメ調（頭が大きい。頭の高さは全高の 4 割まで。`.agents/skills/meshy-character/SKILL.md:164`）
 - 当たると吹き飛び、宙を舞い、倒れる（現実の体の動きではない。`src/server/Combat/Hanno.luau:41`）
 - 体が物理で崩れる Ragdoll は切ってある（`src/server/Combat/Hanno.luau:298`）
 - 体がばらばらにならない設定（`BreakJointsOnDeath = false`。`src/server/Services/EnemyService.luau:812`）
