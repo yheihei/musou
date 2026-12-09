@@ -75,20 +75,20 @@ test(
 		expect(stage.shiken).toBe(nil)
 		expect(stage.naibu).toBe(nil)
 		expect(stage.order).toBe(3)
-		-- 伊賀4 はまだ無いので、ストーリーの最後
-		expect(stage.next).toBe(nil)
+		-- 次は伊賀4（#458）
+		expect(stage.next).toBe("Iga4")
 		expect(stage.clan).toBe("Iga")
 		expect(stage.tekigun).toBe("Koga")
 		-- 敵軍の首領は岩爺（#265。伊賀1 のアトザと同じ役目）。首領は NPC の並びに書かない（伊賀1 と同じ）
 		expect(stage.shuryo).toEqual({ mikatagun = "Hayate", tekigun = "KariGanziJo" })
 		expect(table.find(stage.npcs, "KariGanziJo")).toBe(nil)
 		expect(table.find(stage.npcs, "KariSakuyaJo") ~= nil).toBe(true)
-		-- ストーリーは伊賀1 → 伊賀2 → 伊賀3（2026-12-05 までは試験用ステージで、伊賀2 が最後だった）
+		-- ストーリーは伊賀1 → 伊賀2 → 伊賀3 → 伊賀4（2026-12-05 までは試験用ステージで、伊賀2 が最後だった。伊賀4 は #458）
 		local story = {}
 		for _, item in Stages.storyOf("Iga") do
 			table.insert(story, item.id)
 		end
-		expect(story).toEqual({ "Iga1", "Iga2Shin", STAGE_ID })
+		expect(story).toEqual({ "Iga1", "Iga2Shin", STAGE_ID, "Iga4" })
 		expect((Stages.get("Iga1") :: Stages.Stage).next).toBe("Iga2Shin")
 		expect((Stages.get("Iga2Shin") :: Stages.Stage).next).toBe(STAGE_ID)
 		local tsugi = Stages.nextOf("Iga2Shin")
@@ -148,11 +148,11 @@ test(
 		-- リザルトの「新しく開放」の行（順番と名前は定義から）
 		local ResultMessage = require("./ResultMessage")
 		expect(ResultMessage.stageName(STAGE_ID)).toBe("第3ステージ　甲賀の城 総攻め")
-		-- 伊賀3 の勝利は、試験用ステージだった時と違ってクリアに残る。次はまだ無いので、新しく開くものは無い
+		-- 伊賀3 の勝利は、試験用ステージだった時と違ってクリアに残る。次の伊賀4 が開く（#458）
 		data, newly = Progress.recordClear(data, STAGE_ID)
-		expect(newly).toEqual({})
+		expect(newly).toEqual({ "Iga4" })
 		expect(data.cleared).toEqual({ "Iga1", "Iga2Shin", STAGE_ID })
-		expect(data.unlocked).toEqual({ "Iga1", "Iga2Shin", STAGE_ID })
+		expect(data.unlocked).toEqual({ "Iga1", "Iga2Shin", STAGE_ID, "Iga4" })
 		-- 伊賀3 が本編に入る前に伊賀2 までクリアした人の保存データ（伊賀3 の開放は書かれていない）。保存の形は変えずに、
 		-- 読んだ時にクリア済みのステージの次を開く（Progress.normalize）
 		local mae = { version = 1, unlocked = { "Iga1", "Iga2Shin" }, cleared = { "Iga1", "Iga2Shin" } }

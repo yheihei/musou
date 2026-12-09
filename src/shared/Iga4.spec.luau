@@ -243,20 +243,22 @@ local function tadoreru(kara: string, tojita: { [string]: boolean }?): { [string
 end
 
 test(
-	"伊賀4 は選択画面に出ず、本編の進行にも入らない（窓口の Shutsugeki だけ）。伊賀1〜3 の並び・次のステージ・開放は今までどおり",
+	"伊賀4 は本編の 4 番目で、伊賀3 の次（#458）。選択画面に並び、開放済みなら選べて、未開放なら断る。伊賀3 を勝つと開く",
 	function()
-		-- 内部の試験用ステージ（伊賀1・敗北確認と同じ決まり）。本編入りは #417
-		expect(stage.shiken).toBe(true)
-		expect(stage.naibu).toBe(true)
-		expect(stage.order).toBe(0)
+		-- 伊賀1〜3 と同じ本編のステージ（#458。2026-12-09 までは内部の試験用ステージ）
+		expect(stage.shiken).toBe(nil)
+		expect(stage.naibu).toBe(nil)
+		expect(stage.order).toBe(4)
+		-- 次のステージはまだ無いので、ストーリーの最後
 		expect(stage.next).toBe(nil)
 		expect(stage.archived).toBe(nil)
 		expect(stage.displayName).toBe("雑賀の山の決戦")
 		expect(stage.clan).toBe("Iga")
 		expect(stage.kukaku).toBe(STAGE_ID)
-		-- 本編は伊賀1 → 伊賀2 → 伊賀3 のまま。伊賀3 の次は書いていない
-		expect((Stages.get("Iga3") :: Stages.Stage).next).toBe(nil)
-		expect(Stages.nextOf("Iga3")).toBe(nil)
+		-- 本編は伊賀1 → 伊賀2 → 伊賀3 → 伊賀4
+		expect((Stages.get("Iga3") :: Stages.Stage).next).toBe(STAGE_ID)
+		local tsugi = Stages.nextOf("Iga3")
+		expect(tsugi and tsugi.id).toBe(STAGE_ID)
 		local moto = Stages.SHIKEN_ENTRY
 		for _, entry in { false, true } do
 			Stages.SHIKEN_ENTRY = entry
@@ -272,29 +274,46 @@ test(
 					table.insert(shiken, item.id)
 				end
 			end
-			-- 開放済みと書いた保存データでも、選択と出撃を断る
 			local erabu = SelectionRules.checkStageId(STAGE_ID, { "Iga1", "Iga2Shin", "Iga3", STAGE_ID })
+			local shimatta = SelectionRules.checkStageId(STAGE_ID, { "Iga1", "Iga2Shin", "Iga3" })
 			Stages.SHIKEN_ENTRY = moto
-			expect(story).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
-			expect(table.find(sentaku, STAGE_ID)).toBe(nil)
+			expect(story).toEqual({ "Iga1", "Iga2Shin", "Iga3", STAGE_ID })
 			expect(table.find(shiken, STAGE_ID)).toBe(nil)
-			expect({ sentaku[1], sentaku[2], sentaku[3] }).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
-			expect(erabu).toBe("UnknownStage")
+			expect({ sentaku[1], sentaku[2], sentaku[3], sentaku[4] }).toEqual({ "Iga1", "Iga2Shin", "Iga3", STAGE_ID })
+			expect(erabu).toBe(nil)
+			expect(shimatta).toBe("StageLocked")
 		end
-		-- 窓口の出撃のために、定義と配置は引ける
 		expect(Stages.isAvailable(STAGE_ID)).toBe(true)
 		expect(Haichi.isReady(STAGE_ID)).toBe(true)
 		expect(Haichi.validate(haichi, stage)).toEqual({})
-		-- 勝っても、クリアにも開放にも残らない。伊賀3 を勝っても伊賀4 は開かない
+		-- 伊賀3 を勝つと伊賀4 が開き、伊賀4 の勝利はクリアに残る。次は無いので新しく開くものは無い
 		local data = Progress.new()
-		for _, id in { "Iga1", "Iga2Shin", "Iga3" } do
+		local newly
+		for _, id in { "Iga1", "Iga2Shin" } do
 			data = Progress.recordClear(data, id)
 		end
-		expect(data.unlocked).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
-		local ato, newly = Progress.recordClear(data, STAGE_ID)
+		expect(Progress.isUnlocked(data, STAGE_ID)).toBe(false)
+		data, newly = Progress.recordClear(data, "Iga3")
+		expect(newly).toEqual({ STAGE_ID })
+		expect(data.unlocked).toEqual({ "Iga1", "Iga2Shin", "Iga3", STAGE_ID })
+		expect(ResultMessage.stageName(STAGE_ID)).toBe("第4ステージ　雑賀の山の決戦")
+		local ato
+		ato, newly = Progress.recordClear(data, STAGE_ID)
 		expect(newly).toEqual({})
-		expect(Progress.isCleared(ato, STAGE_ID)).toBe(false)
-		expect(ato.unlocked).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
+		expect(Progress.isCleared(ato, STAGE_ID)).toBe(true)
+		expect(ato.unlocked).toEqual({ "Iga1", "Iga2Shin", "Iga3", STAGE_ID })
+		-- 伊賀4 が本編に入る前に伊賀3 までクリアした人の保存データ。読んだ時に開く（Progress.normalize）
+		local mae = { version = 1, unlocked = { "Iga1", "Iga2Shin", "Iga3" }, cleared = { "Iga1", "Iga2Shin", "Iga3" } }
+		local yonda = Progress.normalize(mae) :: Progress.Data
+		expect(yonda.cleared).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
+		expect(yonda.unlocked).toEqual({ "Iga1", "Iga2Shin", "Iga3", STAGE_ID })
+		-- 伊賀3 を勝っていない人には開かない
+		local ni = Progress.normalize({
+			version = 1,
+			unlocked = { "Iga1", "Iga2Shin", "Iga3" },
+			cleared = { "Iga1", "Iga2Shin" },
+		})
+		expect((ni :: Progress.Data).unlocked).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
 		-- 伊賀4 だけの UI・カメラ・炎上の行は無い（行が無ければ既定に落ちる）。景色の行は #401 で足した（検査は Keshiki.spec.luau）
 		expect(stage.eyecatch).toBe(nil)
 		-- イベントシーンは勝った時だけ（#415。勝利の会話と、勝った後のシーン → エンディング。Iga4Ato.spec.luau）

@@ -574,13 +574,13 @@ test(
 		-- 読んだだけでは書かない（保存データは次のクリアの時に書き足される）
 		expect(world.writes).toBe(0)
 		expect(world.saved.unlocked).toEqual({ "Iga1", "Iga2Shin" })
-		-- 伊賀3 の勝利。前から開いているので新しく開くものは無く、クリアが保存に残る
+		-- 伊賀3 の勝利。次の伊賀4 が開き（#458）、クリアが保存に残る
 		local newly, mikakunin = service.recordClear({ player }, "Iga3")
-		expect(newly[player]).toEqual({})
+		expect(newly[player]).toEqual({ "Iga4" })
 		expect(mikakunin[player]).toBe(nil)
 		world.clock.advance(0.1)
 		expect(world.saved.cleared).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
-		expect(world.saved.unlocked).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
+		expect(world.saved.unlocked).toEqual({ "Iga1", "Iga2Shin", "Iga3", "Iga4" })
 		local keys = {}
 		for key in world.saved do
 			table.insert(keys, key)
@@ -596,7 +596,7 @@ test(
 		expect(service2.isUnlocked(player2, "Iga3")).toBe(false)
 		expect(service2.recordClear({ player2 }, "Iga2Shin")[player2]).toEqual({ "Iga3" })
 		expect(world2.commands.RecordClear(player2, "Iga3")).toBe(
-			"A の Iga3 のクリアを記録した（新しく開放: なし）"
+			"A の Iga3 のクリアを記録した（新しく開放: Iga4）"
 		)
 		-- 2 つの保存は 1 つずつ書く
 		world2.clock.advance(1)

@@ -352,9 +352,9 @@ local definitions: { [string]: Stage } = {
 		eyecatch = "Siege",
 		displayName = "甲賀の城 総攻め",
 		clan = "Iga",
-		-- 伊賀2 の次の本編（#319）。伊賀4 ができたら next に書く
+		-- 伊賀2 の次の本編（#319）。次は伊賀4（#458。勝つと伊賀4 が開く）
 		order = 3,
-		next = nil,
+		next = "Iga4",
 		tekigun = "Koga",
 		shuryo = {
 			mikatagun = "Hayate",
@@ -424,9 +424,11 @@ local definitions: { [string]: Stage } = {
 	},
 	-- 伊賀4「雑賀の山の決戦」の土台（#398 の本人の確定 2026-12-07。#399。地図は docs/map/iga-4.md）。前の骨組み（#362）を
 	-- 置き換えた。出撃して 1〜3 段まで進める形だけを先に置く（地形・景色・鉄砲・雨・新しい体は別の Issue）。
-	-- - 選択画面に出さず、本編の進行（開放・クリアの記録）にも入れない: 内部の試験用ステージ（shiken と naibu。伊賀1・敗北確認と
-	--   同じ決まり）。出撃は窓口の Shutsugeki <プレイヤー名> Iga4 だけ。伊賀3 の next も書かない。本編に入れる時（#417）に、
-	--   shiken と naibu を外して order と伊賀3 の next を書く
+	-- - 伊賀3 の次の本編（#458。#417 の 1・2 項目）。伊賀3 を勝つと開き、選択画面のストーリーの 4 枚目に「第4ステージ」で並ぶ
+	--   （開放・クリアの記録・札は伊賀1〜3 と同じ決まり。ステージ ID で分ける所は無い）。伊賀3 を前にクリアした人の保存済みの
+	--   進行でも、読んだ時に開く（Progress.normalize）。2026-12-09 までは内部の試験用ステージ（shiken と naibu）で、出撃は
+	--   窓口の Shutsugeki だけだった。本番のサーバーは灰箱の区画を作らないので、プレースに区画（Workspace.Stages.Iga4）が
+	--   無いと出撃を KukakuMissing で断る（伊賀2・伊賀3 と同じ。Haichi.kariKukakuWake）
 	-- - 連合軍（伊賀と、手を貸す風魔・甲賀）が南の本陣から、平野を三方の山（北の本山・西の尾根・東の山）に囲まれた雑賀へ
 	--   攻め上がる。筋は 本陣 = ハヤテ、祭壇 = 岩爺・結、西（陽動）= アトザ・アウン・カルマ、中 = 令・餡音、東 = 咲耶・紫苑。
 	--   首領ハヤテは本陣にとどまる。岩爺と咲耶は、伊賀2・3 と同じ人物の別の出会いの ID（KariGanziRen・KariSakuyaRen。
@@ -441,7 +443,8 @@ local definitions: { [string]: Stage } = {
 		id = "Iga4",
 		displayName = "雑賀の山の決戦",
 		clan = "Iga",
-		order = 0,
+		-- 伊賀3 の次の本編（#458）。次のステージはまだ無い
+		order = 4,
 		next = nil,
 		tekigun = "Saika",
 		shuryo = {
@@ -488,8 +491,6 @@ local definitions: { [string]: Stage } = {
 		-- 勝った時（#415）: 孫市の一言を決着の演出の中で流し（kachiKaiwa）、勝った後のシーンとエンディングを続けて流す
 		-- （victory。Iga4Kachi の tsugi が Iga4Ending）。開始と負けのシーンは無い
 		eventScenes = { kachiKaiwa = "Iga4KachiKaiwa", victory = "Iga4Kachi" },
-		shiken = true,
-		naibu = true,
 		kyotenBan = true,
 		gundan = true,
 		rengo = { mikatagun = { "Fuma", "Koga" }, tekigun = { "Fuma" } },

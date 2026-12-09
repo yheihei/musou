@@ -112,10 +112,12 @@ test("最初のステージと次のステージを引ける", function()
 	expect(Stages.firstOf("Koga")).toBe(nil)
 	local tsugi = Stages.nextOf("Iga1")
 	expect(tsugi and tsugi.id).toBe("Iga2Shin")
-	-- 伊賀2 の次は伊賀3（#319）。伊賀3 がストーリーの最後
+	-- 伊賀2 の次は伊賀3（#319）、伊賀3 の次は伊賀4（#458）。伊賀4 がストーリーの最後
 	local sono = Stages.nextOf("Iga2Shin")
 	expect(sono and sono.id).toBe("Iga3")
-	expect(Stages.nextOf("Iga3")).toBe(nil)
+	local yon = Stages.nextOf("Iga3")
+	expect(yon and yon.id).toBe("Iga4")
+	expect(Stages.nextOf("Iga4")).toBe(nil)
 	expect(Stages.nextOf("NoSuchStage")).toBe(nil)
 end)
 
@@ -165,8 +167,8 @@ test("ストーリーのステージを順番に引け、試験用ステージ�
 	for _, stage in Stages.storyOf("Iga") do
 		table.insert(ids, stage.id)
 	end
-	-- 伊賀3 は 2026-12-05 から本編の 3 番目（#319。前は試験用ステージ）
-	expect(ids).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
+	-- 伊賀3 は 2026-12-05 から本編の 3 番目（#319）、伊賀4 は 2026-12-09 から 4 番目（#458。どちらも前は試験用ステージ）
+	expect(ids).toEqual({ "Iga1", "Iga2Shin", "Iga3", "Iga4" })
 	expect(Stages.storyOf("Koga")).toEqual({})
 	local first = Stages.firstOf("Iga")
 	expect(first and first.id).toBe("Iga1")
@@ -187,7 +189,7 @@ test("開発確認用の欄は Studio では出し、本番では出さない（
 end)
 
 test(
-	"出撃前の画面に送って見せるステージは、伊賀1・伊賀2・伊賀3・試験用の順。本番は伊賀1・伊賀2・伊賀3 だけ（#319）",
+	"出撃前の画面に送って見せるステージは、伊賀1〜伊賀4・試験用の順。本番は伊賀1〜伊賀4 だけ（#319・#458）",
 	function()
 		local function idsOf(clan: any): { string }
 			local ids = {}
@@ -196,8 +198,8 @@ test(
 			end
 			return ids
 		end
-		-- 伊賀3（#159）は本編の 3 番目（#319）。試験用ステージはその後ろ（ID の順）
-		expect(idsOf("Iga")).toEqual({ "Iga1", "Iga2Shin", "Iga3", "Test" })
+		-- 伊賀3（#159）は本編の 3 番目（#319）、伊賀4 は 4 番目（#458）。試験用ステージはその後ろ（ID の順）
+		expect(idsOf("Iga")).toEqual({ "Iga1", "Iga2Shin", "Iga3", "Iga4", "Test" })
 		expect(idsOf("Koga")).toEqual({})
 		-- 絵と題と出撃先を同じ定義から引く
 		local iga1, iga2, iga3 = Stages.get("Iga1"), Stages.get("Iga2Shin"), Stages.get("Iga3")
@@ -214,7 +216,7 @@ test(
 		Stages.SHIKEN_ENTRY = false
 		local honban = idsOf("Iga")
 		Stages.SHIKEN_ENTRY = moto
-		expect(honban).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
+		expect(honban).toEqual({ "Iga1", "Iga2Shin", "Iga3", "Iga4" })
 	end
 )
 
@@ -288,11 +290,11 @@ test(
 		expect((Stages.get("Iga1") :: Stages.Stage).eyecatch).toBe("Invasion")
 		expect((Stages.get("Iga2Shin") :: Stages.Stage).eyecatch).toBe("BurningCastle")
 		expect((Stages.get("Iga3") :: Stages.Stage).eyecatch).toBe("Siege")
-		for _, id in { "Iga1", "Iga2Shin", "Iga3", "Test" } do
+		for _, id in { "Iga1", "Iga2Shin", "Iga3", "Iga4", "Test" } do
 			expect((Stages.get(id) :: Stages.Stage).naibu).toBe(nil)
 		end
 		for _, stage in Stages.storyOf("Iga") do
-			expect(stage.id == "Iga1" or stage.id == "Iga2Shin" or stage.id == "Iga3").toBe(true)
+			expect(stage.id == "Iga1" or stage.id == "Iga2Shin" or stage.id == "Iga3" or stage.id == "Iga4").toBe(true)
 		end
 	end
 )

@@ -318,10 +318,10 @@ test(
 				expect(Characters.get(name) ~= nil).toBe(true)
 			end
 		end
-		-- 裏ステージは開かない（次のステージは無く、勝っても何も開かない。本編入りは #417）
+		-- 裏ステージは開かない（次のステージは無く、勝っても伊賀4 のクリアが残るだけ。本編入りは #458）
 		expect(stage.next).toBe(nil)
 		local _, newly = Progress.recordClear(Progress.new(), STAGE_ID)
-		expect(newly).toEqual({})
+		expect(newly).toEqual({ STAGE_ID })
 	end
 )
 

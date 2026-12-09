@@ -6,7 +6,7 @@
 
 ## 今の持ち方
 
-- ステージの定義は `src/shared/Stages.luau` の `Iga4`。内部の試験用ステージ（`shiken` と `naibu`）で、選択画面に出さず、本編の進行にも入れない。出撃は窓口の `Shutsugeki <プレイヤー名> Iga4` だけ。本編入りは #417
+- ステージの定義は `src/shared/Stages.luau` の `Iga4`。伊賀3 の次の本編（#458。`order = 4`、`Iga3` の `next`）で、伊賀3 を勝つと開き、選択画面のストーリーの 4 枚目に「第4ステージ」で並ぶ。伊賀3 を前にクリアした人は、保存済みの進行を読んだ時に開く（`Progress.normalize`）。2026-12-09 までは内部の試験用ステージ（`shiken` と `naibu`）で、出撃は窓口の `Shutsugeki <プレイヤー名> Iga4` だけだった（窓口は今も開放を問わず出られる）
 - 構成と位置は `src/shared/Haichi.luau` の `Iga4`（位置は灰箱の間だけコードに持つ `shikenMejirushi`）
 - 兵数は `Config.luau` の `Butai.Heisu.Iga4`（案の数）と `Butai.HeisuBairitsu.Iga4`（両軍 5 倍）。開始の士気は `Shiki.StageInitial.Iga4`（敵 60・味方 60。#405 の PM判断 2026-12-08 09:10 で敵を 80 → 60）。関の陣の耐久は `Kyoten.StageTaikyu.Iga4`（敵軍のものの間だけ 330。下の「関の陣の耐久」）
 - 段の表は `src/shared/Dankai.luau` の `Iga4`、目標の文は `Serifu.luau` の `DankaiIga4…`。策の成功・失敗で替わる値（士気・鉄砲の倍率・一斉射撃の損害）は `Config.luau` の `Dankai.Ryo.Iga4`、祭壇の灯は `src/shared/Heiki.luau` の `Iga4`（値の組は `Config.Heiki.Kumi` の `Tomoshibi`・`TomoshibiNagai`）、孫市の狙撃は段の表の欄 `sogeki`（種類は `Config.Tobidogu.Sogeki.Ippatsu`）
