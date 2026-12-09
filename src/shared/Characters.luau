@@ -686,6 +686,17 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "副",
 	},
+	-- 9 段の裏切り（#415）で絵巻蔵に現れる狐白（狐白の陣の狐白 KariKohakuSai とは別の出会いの ID。体・型・動きは同じ表を指す）
+	KariKohakuUra = {
+		id = "KariKohakuUra",
+		displayName = "狐白",
+		honnin = "KariKohaku",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "裏",
+	},
 	KariMagoichi = {
 		id = "KariMagoichi",
 		displayName = "孫市",

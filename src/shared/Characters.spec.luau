@@ -355,8 +355,9 @@ test(
 		-- 罠を掛け直すおえん（#270）で 30。窮地の伏兵の頭 2 人（KariKakomi1・2。#339）で 32。奥曲輪の大伏兵の頭 3 人
 		-- （KariKakomi3〜5。#343）で 35。伊賀4 の 17 人（連合軍の岩爺・咲耶と雑賀の副将の狐白の別の出会い、雑賀の敵将 6 人、
 		-- 鉄砲頭 8 人。#399）で 52。伊賀4 の祭壇の灯を壊しに来る隊の将 5 人（伏せ鉄砲・尾根の別働・イチヤが呼ぶ鉄砲隊の頭と
-		-- 凪紗の影分身 2 人。#405）で 57。伊賀4 の罠の窮地の伏兵の頭 5 人（伏せ鉄砲の鉄砲頭 2 人と久遠の伏兵の頭 3 人。#407）で 62
-		expect(count).toBe(62)
+		-- 凪紗の影分身 2 人。#405）で 57。伊賀4 の罠の窮地の伏兵の頭 5 人（伏せ鉄砲の鉄砲頭 2 人と久遠の伏兵の頭 3 人。#407）で 62。
+		-- 伊賀4 の 9 段の裏切りで絵巻蔵に現れる狐白の別の出会い（#415）で 63
+		expect(count).toBe(63)
 		expect(Characters.senjoNameOf("KariGanzi", "Tekigun", true)).toBe("敵首領 岩爺")
 	end
 )
@@ -380,8 +381,9 @@ test(
 			end
 		end
 		-- 七の砦の 3 人と、十一の砦の罠の岩爺 3 人（幻術。2026-11-27）と、伊賀3 の甲賀の城の岩爺・咲耶（#159）と、伊賀3 の
-		-- 4 段の倒せない強敵（狐白の体。#249）と、伊賀4 の連合軍の岩爺・咲耶（#362）と雑賀の副将の狐白（#399）
-		expect(count).toBe(12)
+		-- 4 段の倒せない強敵（狐白の体。#249）と、伊賀4 の連合軍の岩爺・咲耶（#362）と雑賀の副将の狐白（#399）と、9 段の
+		-- 裏切りで絵巻蔵に現れる狐白（#415）
+		expect(count).toBe(13)
 		expect(Characters.honninOf("KariGanziRen")).toBe("KariGanzi")
 		expect(Characters.honninOf("KariSakuyaRen")).toBe("KariSakuya")
 		expect(Characters.honninOf("KariKohakuSai")).toBe("KariKohaku")

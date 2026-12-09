@@ -394,6 +394,15 @@ for _, id in
 		"Iga4Yamazeme",
 		"Iga4BentenKohaku",
 		"Iga4Benten",
+		-- 9 段の裏切り・追撃・10 段の決着（#415）
+		"Iga4KohakuTaoseru",
+		"Iga4Dan9Fukusho",
+		"Iga4Dan9Kuru",
+		"Iga4Dan9Magoichi",
+		"Iga4Dan9Ubau",
+		"Iga4TsuigekiSakuya",
+		"Iga4Dan10Kessen",
+		"Iga4Dan10Atoza",
 	}
 do
 	IGA4_MONOGATARI[id] = true
@@ -430,7 +439,7 @@ test(
 				and string.match(id, "^Iga3Shori") == nil
 				and id ~= "Iga3GanziTaoreru"
 				and id ~= "Iga3Kowasareta"
-			-- 伊賀4（#416）。1 出撃 1 回の行だけ（IGA4_MONOGATARI）。狐白の遭遇・呪いの釘・狐白が倒せるようになった時の行は
+			-- 伊賀4（#416）。1 出撃 1 回の行だけ（IGA4_MONOGATARI）。狐白の遭遇・呪いの釘の行は
 			-- 物語の行でない
 			local iga4 = IGA4_MONOGATARI[id] == true
 			expect(Serifu.isMonogatari(id)).toBe(iga1 or shin or iga3 or iga4)
@@ -447,13 +456,13 @@ test(
 		-- 五の砦 2、七の砦 1、罠 1、アトザ 2）。発火の表（SenkyoSerifu.luau の Iga2Shin）の行と同じ
 		-- セリフの見直し（2026-11-28）で 2 行を足した・戻した。#231 で七の砦のハヤテの 1 行を足した
 		expect(kazuShin).toBe(21)
-		-- 伊賀4 の物語の行（#416）は全部表にあり、発火の表の伊賀4 の行は、繰り返し出す狐白の遭遇の一言のほかは物語の行
+		-- 伊賀4 の物語の行（#416 の 27 行と #415 の 8 行）は全部表にあり、発火の表の伊賀4 の行は、繰り返し出す狐白の遭遇の一言のほかは物語の行
 		local iga4Kazu = 0
 		for id in IGA4_MONOGATARI do
 			iga4Kazu += 1
 			expect(Serifu.textOf(id) ~= nil).toBe(true)
 		end
-		expect(iga4Kazu).toBe(27)
+		expect(iga4Kazu).toBe(35)
 		for _, entry in SenkyoSerifu.entriesOf("Iga4") do
 			expect(`{entry.id} {Serifu.isMonogatari(entry.id)}`).toBe(`{entry.id} {not entry.kurikaeshi}`)
 		end

@@ -418,7 +418,7 @@ test(
 				true
 			)
 		end
-		-- 定義表の中で、敵軍の首領を対象にする段は伊賀3 の最後の段だけ
+		-- 定義表の中で、敵軍の首領を対象にする段は伊賀3 と伊賀4（#415。孫市との決着）の最後の段だけ
 		local aru = {}
 		for stageId, teigi in Dankai.definitions do
 			local shuryo = shuryoOf(stageId)
@@ -429,7 +429,8 @@ test(
 				end
 			end
 		end
-		expect(aru).toEqual({ "Iga3:Honmaru:KariGanziJo" })
+		table.sort(aru)
+		expect(aru).toEqual({ "Iga3:Honmaru:KariGanziJo", "Iga4:Kessen:KariMagoichi" })
 	end
 )
 

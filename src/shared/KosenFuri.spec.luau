@@ -250,6 +250,8 @@ test(
 			KariSakuyaRen = { kata = {}, todoku = -1 },
 			-- 伊賀4 の雑賀の副将の狐白（#399）も狐白の同じ表
 			KariKohakuSai = { kata = { "KohakuKesa", "KohakuOroshi" }, todoku = 12 },
+			-- 伊賀4 の 9 段の裏切りで絵巻蔵に現れる狐白（#415）も同じ表
+			KariKohakuUra = { kata = { "KohakuKesa", "KohakuOroshi" }, todoku = 12 },
 		}
 		-- 伊賀3 の甲賀の敵将（#251）は、人物の通常の型（#294〜#298）をまだ持たない間は上忍の共通の型を持つ。人物の通常の型を
 		-- 持つ人物は、そのうち重みがあって見た目だけの型として出せるもの（判定に見た目を持たない、チャージでも無双でもない型）

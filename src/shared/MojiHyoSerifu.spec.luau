@@ -1,7 +1,7 @@
 --!strict
 -- 台詞の表（MojiHyoSerifu。伊賀1 は #393、伊賀2 は #419、伊賀4 は #416）が、台詞の定義（Serifu.luau・EventScenes.luau）と
 -- 対訳表（docs/i18n/serifu-iga1.md・serifu-iga2.md・serifu-iga4.md）と食い違っていないかを見張る。日本語の画面は今までどおり
--- 台本の文で出て、英語の画面は表の英語で出る。英訳の無い台詞（伊賀3 と伊賀4 の 9 段から）は、英語の画面でも日本語のまま出る。
+-- 台本の文で出て、英語の画面は表の英語で出る。英訳の無い台詞（伊賀3 など）は、英語の画面でも日本語のまま出る。
 -- ステージの台詞を足す時は、対訳表を TAIYAKU に 1 行足し、そのステージの行数の test を 1 つ足す（台詞 ID は stageIds が
 -- データの表から集める）
 -- 今の言語（Moji.setGengo）は替えない（ほかの spec へ漏れる）。言語は引数で渡して確かめる
@@ -152,7 +152,7 @@ local function stageIds(stageId: string): { [string]: { string } }
 end
 
 -- 種類ごとの並びを、台詞 ID の集合と種類ごとの数にする。同じ ID が 2 つの種類にあれば止める。yurui でなければ、表に行の無い
--- 台詞でも止める（yurui は、まだ全部の行を表に入れていないステージ。伊賀4 の 9 段からの行は #415 で足す）
+-- 台詞でも止める（yurui は、まだ全部の行を表に入れていないステージ。今は使うステージが無い。伊賀4 は #415 で全部の行を足した）
 local function kazoeru(
 	ids: { [string]: { string } },
 	yurui: boolean?
@@ -252,8 +252,8 @@ test(
 	end
 )
 
--- 伊賀4 で表に足した 30 行（#416。docs/i18n/serifu-iga4.md）。開始 6・段の行 21（段の効果の並び 19 と段の始めの一言 2）・
--- 何度も出る 3 行。9 段からの行（#415）と狐白が倒せるようになった時の一言はまだ表に無い（英語の画面でも日本語のまま出る）
+-- 伊賀4 で表に足した 38 行（docs/i18n/serifu-iga4.md）。#416 の 30 行（開始 6・段の行 21（段の効果の並び 19 と段の始めの
+-- 一言 2）・何度も出る 3 行）と、#415 の 9 段の裏切り・追撃・10 段の決着の 8 行（段の効果の並び 5・強敵の行の taoseru 3）
 local IGA4: { [string]: string } = {
 	Iga4Kaishi1 = "Sento",
 	Iga4Kaishi2 = "Sento",
@@ -285,10 +285,19 @@ local IGA4: { [string]: string } = {
 	Iga4Benten = "Dankai",
 	Iga4NoroiKugi = "Wana",
 	TobidoguHinawa = "Tobidogu",
+	-- 9 段の裏切り・追撃・10 段の決着（#415）
+	Iga4KohakuTaoseru = "Kyoteki",
+	Iga4Dan9Fukusho = "Dankai",
+	Iga4Dan9Kuru = "Dankai",
+	Iga4Dan9Magoichi = "Dankai",
+	Iga4Dan9Ubau = "Dankai",
+	Iga4TsuigekiSakuya = "Dankai",
+	Iga4Dan10Kessen = "Kyoteki",
+	Iga4Dan10Atoza = "Kyoteki",
 }
 
 test(
-	"伊賀第4ステージで足した 30 行（#416）が表にあり、どれも伊賀4 で出る台詞。退避と討ち取りは伊賀1・2 と同じ行で表にある",
+	"伊賀第4ステージで足した 38 行（#416・#415）が表にあり、どれも伊賀4 で出る台詞。退避と討ち取りは伊賀1・2 と同じ行で表にある",
 	function()
 		local ids = stageIds("Iga4")
 		local shuruiOf: { [string]: string } = {}
@@ -305,7 +314,7 @@ test(
 				error(`{id} が台詞の表に無い`, 0)
 			end
 		end
-		expect(kazu).toBe(30)
+		expect(kazu).toBe(38)
 		-- 一時退避と最終離脱・討ち取りは、伊賀1・2 で表に入れた行（足し直さない。同じキーは表の読み込みで止まる）
 		for _, shurui in { "Taihi", "Uchitori" } do
 			for _, id in ids[shurui] or {} do
@@ -327,7 +336,7 @@ test(
 test("台詞の表の行は、どれも伊賀1・伊賀2・伊賀4 で出る台詞で、余りが無い", function()
 	local iga1, _, kazu1 = kazoeru(stageIds("Iga1"))
 	local iga2 = kazoeru(stageIds("Iga2Shin"))
-	local iga4 = kazoeru(stageIds("Iga4"), true)
+	local iga4 = kazoeru(stageIds("Iga4"))
 	local futatsu = 0
 	for id in iga2 do
 		if iga1[id] then
@@ -336,7 +345,7 @@ test("台詞の表の行は、どれも伊賀1・伊賀2・伊賀4 で出る台�
 	end
 	-- 名の無い風魔の上忍の 5 行と討ち取りは、両方のステージで出る
 	expect(futatsu).toBe(6)
-	expect(#MojiHyoSerifu).toBe(kazu1 + 35 + 30)
+	expect(#MojiHyoSerifu).toBe(kazu1 + 35 + 38)
 	for _, gyo in MojiHyoSerifu do
 		local id = idOf(gyo[1])
 		if not iga1[id] and not iga2[id] and not iga4[id] then
@@ -622,8 +631,8 @@ local TAIYAKU: { { path: string, stageId: string, kazu: number, yurui: boolean? 
 	{ path = "docs/i18n/serifu-iga1.md", stageId = "Iga1", kazu = 48 },
 	-- 伊賀2 の対訳表は伊賀2 で足した行だけ（伊賀1 と同じ行は伊賀1 の対訳表にある）
 	{ path = "docs/i18n/serifu-iga2.md", stageId = "Iga2Shin", kazu = 35 },
-	-- 伊賀4 も足した行だけ。9 段からの行（#415）はまだ表に無い（yurui）
-	{ path = "docs/i18n/serifu-iga4.md", stageId = "Iga4", kazu = 30, yurui = true },
+	-- 伊賀4 も足した行だけ（1〜8 段は #416、9 段からは #415）
+	{ path = "docs/i18n/serifu-iga4.md", stageId = "Iga4", kazu = 38 },
 }
 
 -- 対訳表 path の行（| `キー` | 話者 | 日本語 | 英訳 | 備考 |）をキーで引く

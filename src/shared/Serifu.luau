@@ -170,9 +170,23 @@ local definitions: { [string]: string } = {
 	-- 8 段の弁天を倒した時（#406。込め直しが延びる）
 	Iga4Benten = "祝詞が止んだわ！ 雑賀の鉄砲が鈍るはずよ",
 	-- 狐白の陣の狐白（#406。動かない狐白）: 近づいた時（SenkyoSerifu の遭遇の行。何度でも出るので物語の行でない）と、倒せる
-	-- ようになった時（Dankai の kyoteki の taoseru。9 段の裏切り #415 で段と文を決める）の一言
+	-- ようになった時（Dankai の kyoteki の taoseru）の一言。倒せるようになるのは 8 段が済んだ時で、9 段の裏切りの始めの一言
+	-- （#415。狐白は陣を離れて絵巻蔵へ現れる。1 出撃 1 回なので物語の行）
 	Iga4KohakuSoguu = "…まだその時ではない。",
 	Iga4KohakuTaoseru = "…そろそろ、か。",
+	-- 伊賀4 の 9 段の裏切り・追撃・10 段の決着（#415。Dankai.luau の Iga4 の Chufuku から後の段の効果の並びと、強敵の行の
+	-- taoseru）。文は docs/map/iga-4.md の「9 段・10 段・勝った後・エンディング」の原稿（孫市・咲耶の行は #415 の本文の文）。
+	-- 1 出撃 1 回なので物語の行（monogatariIds）。目標の 3 行は画面の文字（英訳は MojiHyoHud）
+	Iga4Dan9Mokuhyo = "絵巻蔵へ急げ！ 狐白を止めろ！",
+	Iga4TsuigekiMokuhyo = "狐白を追え！",
+	Iga4Dan10Mokuhyo = "孫市を討て！",
+	Iga4Dan9Fukusho = "副将がやっと来たか",
+	Iga4Dan9Kuru = "狐白が来るぞ。構えろ！",
+	Iga4Dan9Magoichi = "狐白、何をしている。…あの流言もお前か",
+	Iga4Dan9Ubau = "…雑賀の絵巻、もらった。",
+	Iga4TsuigekiSakuya = "…狐白？",
+	Iga4Dan10Kessen = "乗せられたのはこちらか。だが、ここで引けば雑賀の名が立たん",
+	Iga4Dan10Atoza = "ならば受けて立つ。雑賀の総大将、孫市！",
 	-- 伊賀3 の 4 段の倒せない強敵「狐白でない者」（#249）が現れた時と去る時の台詞の並び（#369。Dankai.luau の kyoteki の
 	-- deru・saru）。出た時は狐白 → アトザ（倒せないことを伝える。#252 の案）、去る時は狐白 → アトザ → ハヤテ。狐白の 2 行は
 	-- 開発の仮の文（今の狐白の行に合わせ、短く冷たく「…」で始める）。去る時のアトザ・ハヤテの行は本人の文（2026-12-06）で、
@@ -476,7 +490,7 @@ local monogatariIds: { [string]: true } = {
 	Iga2ShinAtoza1 = true,
 	Iga2ShinAtoza3 = true,
 	-- 伊賀4（#416。1 出撃 1 回の行）。狐白の遭遇の一言（何度でも出る）・呪いの釘の一言（かかるたびに出る）・鉄砲頭の雨の
-	-- 一言（隊ごとに出る）・狐白が倒せるようになった時の一言（9 段の #415 で決める）は入れない
+	-- 一言（隊ごとに出る）は入れない
 	Iga4Kaishi1 = true,
 	Iga4Kaishi2 = true,
 	Iga4Kaishi3 = true,
@@ -504,6 +518,15 @@ local monogatariIds: { [string]: true } = {
 	Iga4Yamazeme = true,
 	Iga4BentenKohaku = true,
 	Iga4Benten = true,
+	-- 9 段の裏切り・追撃・10 段の決着（#415）
+	Iga4KohakuTaoseru = true,
+	Iga4Dan9Fukusho = true,
+	Iga4Dan9Kuru = true,
+	Iga4Dan9Magoichi = true,
+	Iga4Dan9Ubau = true,
+	Iga4TsuigekiSakuya = true,
+	Iga4Dan10Kessen = true,
+	Iga4Dan10Atoza = true,
 }
 
 Serifu.monogatariIds = monogatariIds

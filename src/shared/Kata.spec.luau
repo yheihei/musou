@@ -1131,6 +1131,8 @@ local KARI_YAKU = {
 	"KariKohakuJo",
 	-- 伊賀4 の雑賀の副将の狐白（同じ人物の別の出会い。#399）
 	"KariKohakuSai",
+	-- 伊賀4 の 9 段の裏切りで絵巻蔵に現れる狐白（同じ人物の別の出会い。#415）
+	"KariKohakuUra",
 	"KariSakuya",
 	"KariSakuyaAto",
 	"KariSakuyaJo",
@@ -1165,6 +1167,7 @@ SANNIN.KariKohakuJo = SANNIN.KariKohaku
 SANNIN.KariGanziRen = SANNIN.KariGanzi
 SANNIN.KariSakuyaRen = SANNIN.KariSakuya
 SANNIN.KariKohakuSai = SANNIN.KariKohaku
+SANNIN.KariKohakuUra = SANNIN.KariKohaku
 
 test(
 	"試験用の型は既定では誰の一覧にも入らず、仮の役は人物の型だけを出して共通の型を出さない（#194）",

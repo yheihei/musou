@@ -1585,6 +1585,17 @@ definitions.Iga4 = {
 		iga4Boei("TekiIchiya", "Tekigun", "KariIchiya", "SakuNaka"),
 		iga4Boei("TekiKuon", "Tekigun", "KariKuon", "OneToride"),
 		iga4Boei("TekiSeori", "Tekigun", "KariSeori", "KuraNishi"),
+		-- 9 段の裏切り（#415）で絵巻蔵に現れる狐白の兵（狐白の陣の狐白とは別の出会いの ID）。8 段が済んだ時に段の効果で出る
+		-- 待つ部隊で、再起しない。絵巻蔵の防衛（追撃が済むと、狐白は幻として消える）
+		{
+			id = "TekiKohakuUra",
+			gun = "Tekigun",
+			jonin = "KariKohakuUra",
+			hoshin = "Boei",
+			kyoten = "Emakigura",
+			machi = true,
+			saikiNashi = true,
+		},
 		-- 鉄砲頭 8 人（柵 3・尾根 2 = 尾根口と尾根の鉄砲陣・本山 2 = 鉄砲櫓と祝詞の陣・狐白の陣 1）。拠点の防衛
 		-- 鉄砲隊（#402 の飛び道具）。本山の鉄砲櫓の隊は屋根の下（雨でも撃てる）で、櫓の上からの広い射線（罠の「鉄砲櫓の
 		-- 一斉射撃」。#407。種類の行 TeppoYagura。本山の木戸が閉じている間は、味方は射程に入れない）

@@ -199,6 +199,11 @@ local gyo: { { string } } = {
 		"六の門を抜けて脱出地点へ急げ！",
 		"Hurry to the Escape Point via Gate 6!",
 	},
+	-- 段階の目標の指示（伊賀4 の 9 段・追撃・10 段。#415）。形は上の伊賀2 と同じ。日本語の元は Serifu.luau。開発の仮の文で、
+	-- 本文は #416
+	{ "Serifu.Iga4Dan9Mokuhyo", "絵巻蔵へ急げ！ 狐白を止めろ！", "To the Scroll Vault! Stop Kohaku!" },
+	{ "Serifu.Iga4TsuigekiMokuhyo", "狐白を追え！", "Chase Kohaku!" },
+	{ "Serifu.Iga4Dan10Mokuhyo", "孫市を討て！", "Defeat Magoichi!" },
 	-- ミニマップの部隊の詳細（ButaiJotai）。部隊の表示名
 	{ "Minimap.Shosai.ButaiName.Fukuhei", "伏兵部隊", "Ambush Unit" },
 	{ "Minimap.Shosai.ButaiName.Shubi", "{kyoten}の守備", "{kyoten} Garrison" },

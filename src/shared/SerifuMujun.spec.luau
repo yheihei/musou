@@ -189,8 +189,8 @@ test(
 		expect(iga3).toBe(23)
 		-- 伊賀3 の強敵の並びの 5 行（出た時 2・去る時 3。#369）
 		expect(kyoteki).toBe(5)
-		-- 伊賀4 の 27 行（#416。開始 6・段の始め 2・段の済んだ時 19）
-		expect(iga4).toBe(27)
+		-- 伊賀4 の 35 行（#416 の開始 6・段の始め 2・段の済んだ時 19 と、#415 の 9 段から後の 8 行）
+		expect(iga4).toBe(35)
 		expect(iga4Hyo).toBe(8)
 		local hyo = 0
 		for _ in IGA1 do

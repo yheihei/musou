@@ -179,6 +179,8 @@ Ugoki.HITO = {
 	KariGanziRen = "Ganzi",
 	KariSakuyaRen = "Sakuya",
 	KariKohakuSai = "Kohaku",
+	-- 9 段の裏切りで絵巻蔵に現れる狐白（#415）
+	KariKohakuUra = "Kohaku",
 } :: { [string]: string }
 
 -- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞

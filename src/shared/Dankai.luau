@@ -1094,14 +1094,70 @@ definitions.Iga4 = {
 				},
 			},
 		},
+		-- 8 段が済むと、9 段の裏切り（#415）が始まる: 狐白の陣の狐白が陣を離れ（幻として消える。撃破ではない）、本山の裏の
+		-- 絵巻蔵へ現れる（別の出会いの ID の狐白。下の kyoteki の倒せない強敵で、現れた時に「強敵 現る」と味方の士気 −10）。
+		-- 狐白の陣の狐白は、倒せない段（Chufuku）が済んだ時の一言「…そろそろ、か。」を言ってから消える（KyotekiService が
+		-- 段が済んだ知らせで送る。消すのは次の順番なので、一言の方が先に届く）
 		{
 			id = "Chufuku",
 			mokuhyo = "DankaiIga4Chufuku",
 			joken = { shurui = "Seiatsu", kyotenList = { "Norito", "Yagura" } },
-			koka = { { shurui = "MonAkeru", mon = "HonjinKido" } },
+			koka = {
+				{ shurui = "MonAkeru", mon = "HonjinKido" },
+				{
+					shurui = "Serifu",
+					narabi = {
+						{ speaker = "KariMagoichi", hyojo = "Tsujo", id = "Iga4Dan9Fukusho", at = 3 },
+						{ speaker = "Hayate", hyojo = "Ikari", id = "Iga4Dan9Kuru", at = 8 },
+					},
+				},
+				{ shurui = "JoninKieru", jonin = { "KariKohakuSai" } },
+				{ shurui = "Shutsugen", butai = { "TekiKohakuUra" } },
+			},
+		},
+		-- 9 裏切り（#415）: 絵巻蔵に現れた狐白が、20 秒のうちに雑賀の兵を斬り、絵巻を奪う（耐える段の形。狐白は倒せない強敵
+		-- なので倒れず、いつも済む。失敗にならない）→ 絵巻蔵の守備の兵が減り（狐白の兵に斬られる）、孫市と狐白の 2 行
+		{
+			id = "Uragiri",
+			mokuhyo = "Iga4Dan9Mokuhyo",
+			joken = { shurui = "Taeru", jonin = "KariKohakuUra", byo = 20, kyoten = "Emakigura" },
+			koka = {
+				{ shurui = "HeisuSongai", butai = { "TekiEmaki" }, ryo = "UragiriSongai", oto = "ZanbatoHit" },
+				{
+					shurui = "Serifu",
+					narabi = {
+						{ speaker = "KariMagoichi", hyojo = "Ikari", id = "Iga4Dan9Magoichi", at = 0 },
+						{ speaker = "KariKohakuUra", hyojo = "Tsujo", id = "Iga4Dan9Ubau", at = 6 },
+					},
+				},
+			},
+		},
+		-- 追撃（#415。60 秒）: 絵巻を奪った倒せない強敵の狐白を追う。追いつけば足止めはできるが、倒せず、絵巻は取り返せない
+		-- （耐える段の形で、狐白は倒れないので、いつも済む。追いつけなくても失敗にしない）→ 狐白は幻として消え（東の山の
+		-- 向こうへ。撃破ではない）、咲耶だけが「…狐白？」とつぶやく。孫市は倒せるようになり、決着の 2 行（下の kyoteki の
+		-- 孫市の行の taoseru。咲耶の後）
+		{
+			id = "Tsuigeki",
+			mokuhyo = "Iga4TsuigekiMokuhyo",
+			joken = { shurui = "Taeru", jonin = "KariKohakuUra", byo = 60, kyoten = "Emakigura" },
+			koka = {
+				{
+					shurui = "Serifu",
+					narabi = { { speaker = "KariSakuyaRen", hyojo = "Odoroki", id = "Iga4TsuigekiSakuya", at = 1 } },
+				},
+				{ shurui = "JoninKieru", jonin = { "KariKohakuUra" } },
+			},
+		},
+		-- 10 決着（#415）: 孫市（敵軍の首領）を倒す → 勝ち。雨を止める（雲が切れて西日。景色は勝った後の姿へ進む。雨の無い
+		-- 回は晴れのまま）
+		{
+			id = "Kessen",
+			mokuhyo = "Iga4Dan10Mokuhyo",
+			joken = { shurui = "JoninGekiha", jonin = "KariMagoichi" },
+			koka = { { shurui = "Tenki", tenki = "Hare" } },
 		},
 	},
-	shori = "TekigunHonjinSeiatsu",
+	shori = "TekigunShuryoGekiha",
 	-- 最後の祈りの間、孫市が本山から岩爺を 3 回狙撃する（#405。射線に割って入って受ける。秒と威力は Tobidogu 節の Sogeki の
 	-- Ippatsu。孫市の一発必中の型そのものは #409）
 	sogeki = {
@@ -1112,6 +1168,20 @@ definitions.Iga4 = {
 	-- 出た時の台詞は置かない。開始時からいるので、出た時の士気の下げと「強敵 現る」も出さない（shizukaniDeru。#406 の
 	-- PM判断 2026-12-09 13:09。オーラは残す）
 	kyoteki = {
+		-- 9 段で絵巻蔵に現れる狐白（#415。狐白の陣の狐白とは別の出会いの ID）。現れた時に「強敵 現る」と味方の士気 −10。
+		-- 倒せず、追撃が済んだ時の段の効果（JoninKieru）で幻として消える（秒 Byo より先。秒で去る時の台詞は置かない）
+		{ jonin = "KariKohakuUra", aura = "Kyoteki" },
+		-- 総大将の孫市（敵軍の首領。#415）は、追撃が済むまで倒せない（9 段や追撃の間に倒して、決着の段を飛ばさない）。開始から
+		-- 戦場にいるので、出た時の知らせと士気の下げは出さない。倒せるようになった時に決着の 2 行（咲耶の「…狐白？」の後）
+		{
+			jonin = "KariMagoichi",
+			taoseruDan = "Tsuigeki",
+			shizukaniDeru = true,
+			taoseru = {
+				{ speaker = "KariMagoichi", hyojo = "Ikari", id = "Iga4Dan10Kessen", at = 5 },
+				{ speaker = "Atoza", hyojo = "Ikari", id = "Iga4Dan10Atoza", at = 12 },
+			},
+		},
 		{
 			jonin = "KariKohakuSai",
 			taoseruDan = "Chufuku",

@@ -112,6 +112,8 @@ local gyo: { { string } } = {
 	{ "Character.KariMagoichi.Initial", "孫", "M" },
 	{ "Character.KariKohakuSai.Name", "狐白", "Kohaku" },
 	{ "Character.KariKohakuSai.Initial", "副", "K" },
+	{ "Character.KariKohakuUra.Name", "狐白", "Kohaku" },
+	{ "Character.KariKohakuUra.Initial", "裏", "K" },
 	{ "Character.KariBenten.Name", "弁天", "Benten" },
 	{ "Character.KariBenten.Initial", "弁", "B" },
 	{ "Character.KariNagisa.Name", "凪紗", "Nagisa" },

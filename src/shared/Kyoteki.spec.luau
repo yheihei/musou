@@ -355,7 +355,8 @@ test(
 				end
 			end
 		end
-		expect(mita).toBe(2)
+		-- 伊賀3 の狐白でない者・伊賀4 の狐白の陣の狐白と、#415 の絵巻蔵の狐白・孫市
+		expect(mita).toBe(4)
 		-- 倒せるようになった時の汎用の一言（物語の行でない。待ちが重なったら早送りしてよい）
 		expect(Serifu.textOf(TAOSERU_GYO.id)).toBe("奴の守りが解けた！ 今なら倒せるぞ！")
 		expect(Serifu.isMonogatari(TAOSERU_GYO.id)).toBe(false)

@@ -12584,6 +12584,10 @@ local Config: Config = {
 				Yamazeme = 0.32,
 				Benten = 0.35,
 				Chufuku = 0.38,
+				-- 9 段・追撃・10 段（#415）。決着で真昼の 12.2 時。勝つと KattaByo 秒で終わりの姿（雲が切れて西日）へ
+				Uragiri = 0.44,
+				Tsuigeki = 0.47,
+				Kessen = 0.5,
 			},
 			-- 段が進んだとき、日と雲がゆっくり動いて見える速さ（段 1 つぶんの 0.04 で約 1 秒）
 			SusumiByo = 30,
@@ -13798,6 +13802,8 @@ do
 		TekiHonjin = 9,
 		TekiMagoichi = 600,
 		TekiKohaku = 400,
+		-- 9 段の裏切り（#415）で絵巻蔵に現れる狐白の兵（倍率の後で 500）
+		TekiKohakuUra = 100,
 		TekiBenten = 300,
 		TekiNagisa = 200,
 		TekiIchiya = 200,
@@ -13894,6 +13900,8 @@ do
 		NoritoShiki = 2,
 		NoritoKankaku = 40,
 		NoritoJogen = 65,
+		-- 9 段の裏切り（#415）: 絵巻蔵の守備の雑賀の兵が、狐白の兵に斬られて失う兵数の割合（仮の値）
+		UragiriSongai = 0.9,
 	}
 	-- 祭壇の灯（#405。Heiki.luau の Iga4 の 4 行の値の組。Heiki 節の Kumi）。各 45 秒守ると点り、壊されたら 60 秒後に
 	-- 出し直す。火薬の策を落とすと、守る秒が 60 の組へ替わる（段の効果 HeikiKae）。耐久は攻城兵器（750）より低く、灯 1 つ
@@ -13908,7 +13916,15 @@ do
 	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
 	local hamari = Config.Kata.Hamari :: { [string]: HamariDef }
 	local kari = Config.Kata.Kari :: KariKataSection
-	for ren, moto in { KariGanziRen = "KariGanzi", KariSakuyaRen = "KariSakuya", KariKohakuSai = "KariKohaku" } do
+	-- 9 段の裏切りで絵巻蔵に現れる狐白（KariKohakuUra。#415）も同じ人物の別の出会い
+	for ren, moto in
+		{
+			KariGanziRen = "KariGanzi",
+			KariSakuyaRen = "KariSakuya",
+			KariKohakuSai = "KariKohaku",
+			KariKohakuUra = "KariKohaku",
+		}
+	do
 		kojin[ren] = kojin[moto]
 		hamari[ren] = hamari[moto]
 		kari.Yaku[ren] = kari.Yaku[moto]

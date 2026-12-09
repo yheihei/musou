@@ -1,7 +1,7 @@
 # 伊賀第4ステージの台詞の対訳表
 
-伊賀第4ステージ「雑賀の山の決戦」（`Iga4`）の 1〜8 段で出る台詞の英訳（#416）。
-ここで足したのは 30 行。一時退避と最終離脱（岩爺・咲耶・狐白と名の無い上忍の組）と討ち取りは伊賀1・2 と同じ行で、[serifu-iga1.md](serifu-iga1.md)・[serifu-iga2.md](serifu-iga2.md) にある。
+伊賀第4ステージ「雑賀の山の決戦」（`Iga4`）で出る台詞の英訳（1〜8 段は #416、9 段の裏切りから後は #415）。
+ここで足したのは 38 行。一時退避と最終離脱（岩爺・咲耶・狐白と名の無い上忍の組）と討ち取りは伊賀1・2 と同じ行で、[serifu-iga1.md](serifu-iga1.md)・[serifu-iga2.md](serifu-iga2.md) にある。
 原稿は [`docs/map/iga-4.md`](../map/iga-4.md) の「台詞」で、日本語の文は `Serifu.luau` の表と 1 文字も変えていない。
 英訳は開発の訳で、本人の確認は受けていない。仕組みは伊賀1（#393）のままで、足したのは表の行だけ。
 
@@ -11,7 +11,7 @@
 - 直すのは 2 か所: `MojiHyoSerifu.luau` の行と、下の表の同じ行。食い違うと `MojiHyoSerifu.spec.luau` が落ちる
 - 英語は印字できる ASCII だけで書く（三点リーダーは `...`）。波かっこと縦棒は書かない。台詞の中の引用は `'` で囲む
 - 日本語の文は `Serifu.luau` が元。表の日本語は写しで、違えば同じ spec が落ちる
-- 9 段からの行（#415）と、狐白が倒せるようになった時の一言（`Iga4KohakuTaoseru`）は、文が決まってからこの表と `MojiHyoSerifu.luau` に足す（今は英語の画面でも日本語のまま出る）。足す時は `MojiHyoSerifu.spec.luau` の `IGA4`・行数（30）・`TAIYAKU` の `kazu` を一緒に直す
+- 行を足す時は `MojiHyoSerifu.spec.luau` の `IGA4`・行数（38）・`TAIYAKU` の `kazu` を一緒に直す
 
 ## 出る場面
 
@@ -20,6 +20,7 @@
 | 開始 | 6 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Kaishi`。軍議（ハヤテ・岩爺）→ 対面（アトザ・孫市 2 行）→ 孫市の「撃て！」 |
 | 段の済んだ時 | 19 | `Dankai.luau` の `Iga4` の段の効果 `Serifu`。策の成功と失敗で分かれる行は、どちらか一方だけ出る |
 | 段の始め | 2 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Dankai`。3 段の始め（2 段が済んだ時）に久遠、8 段の始め（7 段が済んだ時）に弁天 |
+| 9 段・追撃・10 段（#415） | 8 | 8 段が済んだ時の狐白の一言と、9 段・追撃が済んだ時の行（`Dankai.luau` の段の効果 `Serifu`）、追撃が済んだ時の孫市とアトザ（孫市の強敵の行の `taoseru`） |
 | 何度も出る行 | 3 | 狐白に近づいた時（遭遇の繰り返しの行）、呪いの釘にかかった時（罠の行の呪い）、雨で撃てなくなった鉄砲頭（飛び道具の種類の行の `AmeSerifu`） |
 
 - 会話のシーン（開始・勝利・敗北のイベントシーン）は、このステージに無い（`Stages.luau` の `eventScenes` が空）。開始は戦闘中の台詞の枠で流す
@@ -110,6 +111,21 @@
 | `Serifu.Iga4KohakuSoguu` | 狐白 | …まだその時ではない。 | ...It is not time yet. | 狐白の型どおり ... で始めて短く |
 | `Serifu.Iga4NoroiKugi` | 瀬織 | 踏んだね。その足、呪いの釘が縫い止めるよ | You stepped on it. The cursed nail pins that foot down. |  |
 | `Serifu.TobidoguHinawa` | 鉄砲頭 | 火縄が…！ ええい、刀を抜け！ | Our matchcords...! Blast it, draw swords! | 伊賀4 の鉄砲頭のどれでも |
+
+### 9 段・追撃・10 段（8 行。#415）
+
+8 段が済んだ時の狐白の一言（`Dankai.luau` の強敵の行 `taoseru`）と、9 段・追撃が済んだ時の行（段の効果 `Serifu`）、追撃が済んで孫市が倒せるようになった時の 2 行（孫市の強敵の行 `taoseru`）。
+
+| キー | 話者 | 日本語 | 英訳 | 備考 |
+|---|---|---|---|---|
+| `Serifu.Iga4KohakuTaoseru` | 狐白 | …そろそろ、か。 | ...So, it is time. | 8 段が済んだ時（狐白が陣を離れる）。強敵の行の taoseru |
+| `Serifu.Iga4Dan9Fukusho` | 孫市 | 副将がやっと来たか | So my second in command finally comes. | 8 段が済んだ時（#415 の本文の文） |
+| `Serifu.Iga4Dan9Kuru` | ハヤテ | 狐白が来るぞ。構えろ！ | Kohaku is coming. Be ready! | 8 段が済んだ時 |
+| `Serifu.Iga4Dan9Magoichi` | 孫市 | 狐白、何をしている。…あの流言もお前か | Kohaku, what are you doing? ...Was that rumor yours as well? | 9 段が済んだ時（#415 の本文の文）。流言は rumor |
+| `Serifu.Iga4Dan9Ubau` | 狐白 | …雑賀の絵巻、もらった。 | ...The Saika scroll. Mine. | 9 段が済んだ時（絵巻蔵が落ちる） |
+| `Serifu.Iga4TsuigekiSakuya` | 咲耶 | …狐白？ | ...Kohaku? | 追撃が済んだ時（狐白が消える。#415 の本文の文） |
+| `Serifu.Iga4Dan10Kessen` | 孫市 | 乗せられたのはこちらか。だが、ここで引けば雑賀の名が立たん | So we were the ones deceived. But if I pull back now, the Saika name falls. | 追撃が済んだ時（孫市が倒せるようになる。強敵の行の taoseru。#415 の本文の文） |
+| `Serifu.Iga4Dan10Atoza` | アトザ | ならば受けて立つ。雑賀の総大将、孫市！ | Then I accept. Face me, Magoichi, commander of Saika! | 追撃が済んだ時（孫市の後） |
 
 ## 長さ
 

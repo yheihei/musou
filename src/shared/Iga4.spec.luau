@@ -706,7 +706,7 @@ test(
 		expect(butaiOf("TekiMagoichi").jonin).toBe(nil)
 		expect(butaiOf("TekiMagoichi").kyoten).toBe("SaikaHonjin")
 		expect(Haichi.heisuOf(STAGE_ID, "TekiMagoichi")).toBe(3000)
-		local shubi, sho, gokei, tomoshibiTai, kyuchiTai = {}, 0, 0, 0, 0
+		local shubi, sho, gokei, tomoshibiTai, kyuchiTai, uraTai = {}, 0, 0, 0, 0, 0
 		local shubiKyoten: { [string]: number } = {}
 		local namae: { [string]: boolean } = {}
 		local initial: { [string]: boolean } = {}
@@ -726,6 +726,12 @@ test(
 			if KYUCHI_TAI[butai.id] then
 				expect(heisu).toBe(KYUCHI_TAI[butai.id][4])
 				kyuchiTai += 1
+				continue
+			end
+			-- 9 段の裏切りで絵巻蔵に現れる狐白の兵（#415。待つ部隊）は Iga4Ato.spec.luau で見る
+			if butai.id == "TekiKohakuUra" then
+				expect(heisu).toBe(500)
+				uraTai += 1
 				continue
 			end
 			-- ほかの敵軍の部隊は全部、開始時から拠点にいる防衛（待つ部隊・持ち場・兵器・再起の欄は無い）
@@ -860,7 +866,9 @@ test(
 		-- 罠の窮地の伏兵の頭の 5 隊（#407。窮地の行が出す。500・1000・900 × 3）を足して 24520
 		expect(tomoshibiTai).toBe(5)
 		expect(kyuchiTai).toBe(5)
-		expect(gokei).toBe(19810 + 510 + 4200)
+		expect(uraTai).toBe(1)
+		-- 開始時からいる 19810・灯を壊しに来る隊 510・罠の窮地 4200・9 段の裏切りの狐白の兵 500（#415）
+		expect(gokei).toBe(19810 + 510 + 4200 + 500)
 		-- 援軍の門はイチヤの伝令の 2 つ（#406。中の柵と鉄砲櫓が互いへ。下の検査）。櫓はまだ無い
 		expect(#EngunMon.listOf(haichi)).toBe(2)
 		expect(Heiki.yaguraListOf(STAGE_ID)).toEqual({})
@@ -942,8 +950,12 @@ test(
 			"Yamazeme",
 			"Benten",
 			"Chufuku",
+			-- 9 段から後（#415。Iga4Ato.spec.luau）
+			"Uragiri",
+			"Tsuigeki",
+			"Kessen",
 		})
-		expect(byo).toEqual({ 0, 180, 240, 240, 0, 0, 0, 0, 0, 0 })
+		expect(byo).toEqual({ 0, 180, 240, 240, 0, 0, 0, 0, 0, 0, 0, 0, 0 })
 		expect(joken).toEqual({
 			"Seiatsu",
 			"Seiatsu",
@@ -955,6 +967,9 @@ test(
 			"Seiatsu",
 			"JoninGekiha",
 			"Seiatsu",
+			"Taeru",
+			"Taeru",
+			"JoninGekiha",
 		})
 		expect(Serifu.textOf("DankaiIga4Chakujin")).toBe("関の陣を落とせ！")
 		expect(Serifu.textOf("DankaiIga4Monomi")).toBe("物見を 3 つ落とせ！")
@@ -985,7 +1000,8 @@ test(
 		expect(ResultMessage.reasons[teigi.shori] ~= nil).toBe(true)
 		expect(Dankai.kachiTomeru(STAGE_ID)).toBe(true)
 		expect(teigi.tsuiju).toBe(nil)
-		expect(#(teigi.kyoteki :: { Dankai.Kyoteki })).toBe(1)
+		-- 強敵は狐白の陣の狐白と、#415 の絵巻蔵の狐白・孫市
+		expect(#(teigi.kyoteki :: { Dankai.Kyoteki })).toBe(3)
 		-- 窮地は罠の 5 行（#407。下の「罠の窮地」の検査）
 		expect(#(teigi.kyuchi :: { Dankai.Kyuchi })).toBe(5)
 		expect(teigi.oiteMugen).toBe(nil)
@@ -1133,9 +1149,16 @@ test(
 			"Uchu:0:false",
 			"Yamazeme:0:false",
 			"Benten:0:false",
-			"Chufuku:0:true",
+			"Chufuku:0:false",
+			-- 9 段から後（#415）。9 段と追撃は耐える段の形なので、窓口で失敗として飛ばすと失敗の記録になる（遊ぶ時は
+			-- 狐白が倒れないので、いつも成功）
+			"Uragiri:1:false",
+			"Tsuigeki:0:false",
+			"Kessen:0:true",
 		})
-		expect(Dankai.sakuTextOf(tobasu)).toBe("Monomi:Seiko,Yodo:Shippai,Kayaku:Seiko,Inori:Seiko")
+		expect(Dankai.sakuTextOf(tobasu)).toBe(
+			"Monomi:Seiko,Yodo:Shippai,Kayaku:Seiko,Inori:Seiko,Uragiri:Shippai,Tsuigeki:Seiko"
+		)
 		-- 2 段の効果で動き出す 3 隊は、配置の持ち場で待つ部隊の全部
 		local mochiba = {}
 		for _, butai in haichi.butai do
@@ -1295,14 +1318,16 @@ test(
 			Dankai.seiatsu(mae, id)
 		end
 		expect(Dankai.susumu(mae, false, 6000).sunda).toEqual({ "Uchu", "Yamazeme" })
-		-- 8 段: 祝詞の陣と鉄砲櫓を先に落としていても、弁天を倒すまで済まない。倒すと 2 つとも済んで終わる（仮の終わり）
+		-- 8 段: 祝詞の陣と鉄砲櫓を先に落としていても、弁天を倒すまで済まない。倒すと 2 つとも済んで、9 段の裏切りへ（#415。
+		-- 9 段から後は Iga4Ato.spec.luau）
 		Dankai.seiatsu(mae, "Norito")
 		Dankai.seiatsu(mae, "Yagura")
 		expect(Dankai.susumu(mae, false, 6100).sunda).toEqual({})
 		Dankai.okiru(mae, "KariBenten")
 		local owari = Dankai.susumu(mae, false, 6101)
 		expect(owari.sunda).toEqual({ "Benten", "Chufuku" })
-		expect(owari.owari).toBe(true)
+		expect(owari.owari).toBe(false)
+		expect((Dankai.imaOf(mae) :: Dankai.Dan).id).toBe("Uragiri")
 	end
 )
 
@@ -1394,8 +1419,8 @@ test(
 		-- まだ済んでいない段を指した効果は起こさない（最後の祈りの効果のうち、条件の付いたものは番の間は 1 つも起きない。
 		-- 残るのは条件の無い柵の門 3 つ）
 		expect(okoruKoka(monomi, "Inori")).toEqual(sakuAku)
-		-- 台詞の話者は、この戦場にいる人物（敵軍の首領の孫市と、配置の部隊の将）。文は全部ある
-		local washa: { [string]: boolean } = { KariMagoichi = true }
+		-- 台詞の話者は、この戦場にいる人物（両軍の首領のハヤテと孫市と、配置の部隊の将）。文は全部ある
+		local washa: { [string]: boolean } = { KariMagoichi = true, Hayate = true }
 		for _, butai in haichi.butai do
 			if butai.jonin then
 				washa[butai.jonin] = true
@@ -1672,8 +1697,8 @@ test(
 			local kitai = TOMOSHIBI_TAI[butai.id]
 			if not kitai then
 				expect(butai.heiki).toBe(nil)
-				-- 待つ部隊は、灯を壊しに来る隊のほかは罠の窮地の伏兵の頭の部隊（#407）だけ
-				expect(butai.machi).toBe(if KYUCHI_TAI[butai.id] then true else nil)
+				-- 待つ部隊は、灯を壊しに来る隊のほかは罠の窮地の伏兵の頭の部隊（#407）と、9 段の裏切りの狐白の兵（#415）だけ
+				expect(butai.machi).toBe(if KYUCHI_TAI[butai.id] or butai.id == "TekiKohakuUra" then true else nil)
 				continue
 			end
 			kazu += 1
@@ -1743,6 +1768,8 @@ test(
 			TekiYobi = "Kayaku:itsumo",
 			TekiFuse = "Kayaku:Monomi:true",
 			TekiBetsu = "Kayaku:Yodo:true",
+			-- 9 段の裏切りで絵巻蔵に現れる狐白の兵（#415。8 段が済んだ時）
+			TekiKohakuUra = "Chufuku:itsumo",
 		})
 		-- 灯は道の障壁の無いステージに置く（全体に効く欄と重ならない）。遮る物の目印も無い
 		expect(stage.michiShoheki).toBe(nil)
@@ -2485,13 +2512,15 @@ test(
 	"狐白の陣が動かない（#406。段1〜8）: 狐白は狐白の陣の防衛で攻めて来ず、倒せない強敵として表の最後の段が済むまで無敵（秒では去らない）。近づくと「まだその時ではない」（何度でも出る遭遇の行）",
 	function()
 		local list = Dankai.kyotekiOf(STAGE_ID)
-		expect(#list).toBe(1)
-		local kohaku = list[1]
+		-- 強敵の行は 3 つ（狐白の陣の狐白と、#415 の絵巻蔵の狐白・孫市。後の 2 つは Iga4Ato.spec.luau）
+		expect(#list).toBe(3)
+		local kohaku = list[#list]
 		expect(kohaku.jonin).toBe("KariKohakuSai")
 		expect(kohaku.ashidome).toBe(nil)
 		expect(kohaku.deru).toBe(nil)
-		-- 倒せるのは表の最後の段が済んだ後（9 段を足すまでは、済むと勝ちで終わる）。秒では去らない
-		expect(kohaku.taoseruDan).toBe(teigi.dan[#teigi.dan].id)
+		-- 倒せるのは 8 段（Chufuku）が済んだ後（その時に陣を離れて消え、9 段の裏切りで絵巻蔵に別の出会いの狐白が現れる。
+		-- #415）。秒では去らない
+		expect(kohaku.taoseruDan).toBe("Chufuku")
 		expect(Kyoteki.byoDeSaruKa(kohaku)).toBe(false)
 		-- 開始からいるので、出た時の士気の下げと「強敵 現る」は出さない。強敵の気配（オーラ）は残す（#406 の PM判断
 		-- 2026-12-09 13:09 の ask①・ask②）
@@ -2504,7 +2533,7 @@ test(
 		end
 		expect(Kyoteki.kensa(list, jun)).toEqual({})
 		local sunda: Kyoteki.Sunda = {}
-		for index = 1, #jun - 1 do
+		for index = 1, (table.find(jun, "Chufuku") :: number) - 1 do
 			sunda[jun[index]] = true
 			expect(Kyoteki.taosenaiKa(kohaku, sunda)).toBe(true)
 		end

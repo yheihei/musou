@@ -133,6 +133,8 @@ do
 	TAIOU.KariSakuyaRen = sannin.KariSakuya
 	-- 伊賀4 の雑賀の副将の狐白（#399）も狐白の同じ表
 	TAIOU.KariKohakuSai = sannin.KariKohaku
+	-- 伊賀4 の 9 段の裏切りで絵巻蔵に現れる狐白（#415）も同じ表
+	TAIOU.KariKohakuUra = sannin.KariKohaku
 	-- 伊賀3 の甲賀の敵将 5 人（#294〜#298）は、通常の 3 段（3 段目で吹き飛ばす）・チャージ・無双を人物の型で持つ。
 	-- 人物の通常の型をまだ持たない人物は、上忍の共通の型に人物の大技（無双）を 1 つ足した表（#251）
 	local koga: { [string]: { [string]: string } } = {

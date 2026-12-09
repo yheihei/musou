@@ -468,6 +468,27 @@ local gyo: { { string } } = {
 		"火縄が…！ ええい、刀を抜け！",
 		"Our matchcords...! Blast it, draw swords!",
 	},
+	-- 伊賀4 の 9 段の裏切り・追撃・10 段の決着（#415）。段の効果の並びと、強敵の行（狐白・孫市）の taoseru
+	{ "Serifu.Iga4KohakuTaoseru", "…そろそろ、か。", "...So, it is time." },
+	{ "Serifu.Iga4Dan9Fukusho", "副将がやっと来たか", "So my second in command finally comes." },
+	{ "Serifu.Iga4Dan9Kuru", "狐白が来るぞ。構えろ！", "Kohaku is coming. Be ready!" },
+	{
+		"Serifu.Iga4Dan9Magoichi",
+		"狐白、何をしている。…あの流言もお前か",
+		"Kohaku, what are you doing? ...Was that rumor yours as well?",
+	},
+	{ "Serifu.Iga4Dan9Ubau", "…雑賀の絵巻、もらった。", "...The Saika scroll. Mine." },
+	{ "Serifu.Iga4TsuigekiSakuya", "…狐白？", "...Kohaku?" },
+	{
+		"Serifu.Iga4Dan10Kessen",
+		"乗せられたのはこちらか。だが、ここで引けば雑賀の名が立たん",
+		"So we were the ones deceived. But if I pull back now, the Saika name falls.",
+	},
+	{
+		"Serifu.Iga4Dan10Atoza",
+		"ならば受けて立つ。雑賀の総大将、孫市！",
+		"Then I accept. Face me, Magoichi, commander of Saika!",
+	},
 }
 
 return gyo
