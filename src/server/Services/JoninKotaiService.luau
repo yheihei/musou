@@ -175,7 +175,7 @@
 --   短ければ動かない。Kawarimi.luau）へずらす（kawashiWoHajimeru）。踏み込みと同じ光線（FumikomiDosa.reach。個体の衝突のグループで
 --   ぶつかる壁・門の壁と閉じた扉・道の障壁の柵と岩・その軍を止める落石の岩、足元の端、道の障壁の通れる範囲）で距離を打ち切り、
 --   型をやめたら止まる。判定・無敵・予兆は足さない
--- - 同心円の衝撃波（判定の Nami。アトザの逢魔刻。#108 の PM判断 2026-11-05 18:40）は、判定の時刻の位置を中心に型の Active 秒で外周まで広がり、届いた相手に 1 回だけ当たる
+-- - 同心円の衝撃波（判定の Nami。アトザの逢魔刻。#108 の PM判断 2026-11-05 18:40）は、判定の時刻の位置を中心に型の Active 秒（型の速さを掛ける前。#451）で外周まで広がり、届いた相手に 1 回だけ当たる
 --   （namiWoHashiraseru。決まりは ReplicatedStorage.Shared.Nami）。見通しは届いた時に確かめる（Kata.ateruKohoOf）。輪は波の先に合わせて描き、型をやめたら波も止まる。窓口 DumpNami で読む。
 --   夕闇の色はクライアントの OmagatokiController が、分銅の型と同じ Attribute を見て描く
 -- - はめの見張り（Config.luau の Kata 節の Hamari を持つキャラクター。#108 の PM判断 2026-11-03 07:30。決まりは
@@ -356,6 +356,8 @@ type Run = {
 	timeline: ActionState.Timeline,
 	startedAt: number,
 	groundY: number,
+	-- 同心円の衝撃波（判定の Nami）が外周まで広がる秒（型の速さを掛ける前の Active。Kata.namiByoOf。#451）。無ければ timeline.Active
+	namiByo: number?,
 	-- 踏み込みの計画と、打ち切った踏み込みの距離（#99）
 	plan: Fumikomi.Plan,
 	allowed: number,
@@ -2134,7 +2136,8 @@ local function namiMaru(value: number): number
 end
 
 -- 同心円の衝撃波（判定の Nami。#108 の PM判断 2026-11-05 18:40）を、判定を出す位置 origin を中心に走らせる。判定の時刻に呼び、外周に着くか型をやめたら戻る。
--- 毎フレーム波の先を進め、新しく届いた相手を見通して 1 回だけ当てる（決まりは Nami.luau）。輪は Mitame で波の先に合わせて描く。外周まで広がる秒は型の Active
+-- 毎フレーム波の先を進め、新しく届いた相手を見通して 1 回だけ当てる（決まりは Nami.luau）。輪は Mitame で波の先に合わせて描く。外周まで広がる秒は
+-- 型の速さ（#426）を掛ける前の Active（run.namiByo。#451。地を走る輪は飛ぶ物と同じに、型の速さで速くしない）
 local function namiWoHashiraseru(
 	kotai: Kotai,
 	run: Run,
@@ -2154,11 +2157,12 @@ local function namiWoHashiraseru(
 	local mitame = hit.Mitame
 	local jotai = Nami.new()
 	local hajime = os.clock()
+	local byo = run.namiByo or run.timeline.Active
 	local atari: { { [string]: any } } = {}
 	local kiroku: { [string]: any } = {
 		kata = run.id,
 		gaishu = shape.outer,
-		yotei = namiMaru(run.timeline.Active),
+		yotei = namiMaru(byo),
 		atari = atari,
 	}
 	namiKiroku = kiroku
@@ -2175,7 +2179,7 @@ local function namiWoHashiraseru(
 			kiroku.yameta = namiMaru(ima - hajime)
 			return
 		end
-		local hankei = Nami.hankeiOf(shape.outer, run.timeline.Active, ima - hajime)
+		local hankei = Nami.hankeiOf(shape.outer, byo, ima - hajime)
 		if mitame then
 			for _, wa in Nami.waOf(jotai, nami.Haba, shape.outer, hankei) do
 				Vfx.mitame(mitame, { kind = "Ring", inner = wa.inner, outer = wa.outer, height = shape.height }, origin)
@@ -2314,13 +2318,16 @@ end
 
 -- 予備動作の足元の範囲を描く（描いていた範囲は消す）。判定ごとに、向き look で踏み込んだ後の位置（打ち切った距離 allowed まで）へ
 -- ずらし、繰り返す判定は一番先の位置まで箱と直線を伸ばす（移動を含む最終到達範囲。#99）。予備動作が明けるまで残す。
--- YochoNokoru の型は判定の終わりまで残す（#108）
+-- YochoNokoru の型は判定の終わりまで残す（#108）。衝撃波の型は、波が外周に着くまで（#451。型の速さで判定が縮んでも、波は縮まない）
 local function drawAreas(kotai: Kotai, run: Run, look: Vector3, allowed: number)
 	for _, area in run.areas do
 		area:Destroy()
 	end
 	table.clear(run.areas)
-	local nokoru = if run.entry.def.YochoNokoru then run.timeline.Active else 0
+	local namiOwari = Kata.namiOwariOf(run.timeline, run.namiByo or run.timeline.Active)
+	local nokoru = if run.entry.def.YochoNokoru
+		then math.max(run.timeline.Active, if namiOwari then namiOwari - run.timeline.Startup else 0)
+		else 0
 	local lifetime = run.startedAt + run.timeline.Startup + nokoru - os.clock()
 	if lifetime <= 0 then
 		return
@@ -2525,6 +2532,7 @@ local function startRun(
 		timeline = timeline,
 		startedAt = os.clock(),
 		groundY = kotai.root.Position.Y - kotai.body.standHeight,
+		namiByo = Kata.namiByoOf(entry.def, jonin.stats.AttackSpeed),
 		plan = plan,
 		allowed = 0,
 		dosa = nil,

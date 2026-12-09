@@ -495,6 +495,28 @@ function Kata.timelineOf(def: Def, attackSpeed: number?, hayasa: number?): Actio
 	return KataHayasa.timelineOf(moto, KataHayasa.utsushiOf(KataHayasa.ogataKa(def), moto.Startup, hayasa))
 end
 
+-- 型 def の同心円の衝撃波（判定の Nami）が、判定の時刻から外周まで広がる秒。攻撃の速さ attackSpeed で割った後で、型の速さ
+-- （#426）を掛ける前の Active（#451 の PM判断 2026-12-09。地を走る輪は飛ぶ物と同じに扱い、型の速さで速くしない）。
+-- サーバーの波（namiWoHashiraseru）と、波に合わせて走る飾り（描き手の bamen.namiByo）は、どちらもこの秒を使う
+function Kata.namiByoOf(def: Def, attackSpeed: number?): number
+	return Kata.timelineOf(def, attackSpeed).Active
+end
+
+-- タイムライン timeline（型の速さで写した後）の型の、最後の衝撃波が外周に着く時刻（型を出し始めてからの秒）。波は判定の時刻から
+-- namiByo 秒（namiByoOf）で広がる。衝撃波の判定の無い型は nil
+function Kata.namiOwariOf(timeline: ActionState.Timeline, namiByo: number): number?
+	local owari: number? = nil
+	local hits = timeline.Hits or {}
+	for index, times in Kata.hitTimesOf(timeline) do
+		if hits[index].Nami then
+			for _, at in times do
+				owari = math.max(owari or 0, at + namiByo)
+			end
+		end
+	end
+	return owari
+end
+
 -- 強さの組 tsuyosa（部隊の tsuyosa → 将の今の組。Jonin.luau）の型の速さ（#426。Stats 節の TsuyosaKumi の組の欄 KataHayasa）。
 -- 組の無い将・表に無い組・欄の無い組は 1（今までどおり）。人物では分けない
 function Kata.hayasaOf(tsuyosa: string?, hyo: { [string]: { [string]: number } }?): number

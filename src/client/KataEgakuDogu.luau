@@ -89,6 +89,8 @@ export type Bamen = {
 	def: Def,
 	kata: Config.KataDef,
 	timeline: ActionState.Timeline,
+	-- 判定の衝撃の輪（Nami）が外周まで広がる秒（型の速さを掛ける前の Active。Kata.namiByoOf。#451）。輪に合わせて走る飾りはこれで描く
+	namiByo: number,
 	jotai: Jotai,
 }
 

@@ -8,7 +8,7 @@
 -- - OtoHaneUsagi（チャージ。口寄せ・跳ね兎）: 溜めの間、足もとに小さな陣。当たりの少し前に陣から大兎が前へ弧を描いて跳び、
 --   当たりの時刻に箱の中へ着地する（輪と粒）。もうひと跳ねして箱の先で消える
 -- - OtoUsagi（乱舞。口寄せ・百兎走）: 予兆の間、頭の上に開いた紙の輪と、足もとに判定の半径まで広がる陣（外の輪と、兎の走る
---   向きの線）。当たりの時刻から、兎の群れが波の先（半径 × 経過 / Active）に合わせて放射に跳ねて走り、判定の端で消える。
+--   向きの線）。当たりの時刻から、兎の群れが波の先（半径 × 経過 / bamen.namiByo）に合わせて放射に跳ねて走り、判定の端で消える。
 --   群れが走り切る頃に、大兎が於兎の後ろへ落ちて白い粒を上げる。群れと大兎の部品は、予備動作の間に数フレームに分けて
 --   先に作り、見えないまま置いておく（#317。当たりのフレームに作る重さを分ける。見た目は同じ）
 --
@@ -680,7 +680,8 @@ end
 local function hyakuAtari(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 	local def = bamen.def
 	local hankei = bamen.hankei
-	local active = math.max(bamen.timeline.Active, 0.1)
+	-- 兎の群れと大兎の落ちる秒は、判定の衝撃の輪（波）が外周へ着く秒（型の速さを掛ける前の Active。bamen.namiByo。#451）
+	local active = math.max(bamen.namiByo, 0.1)
 	local root = bamen.root
 	local here = root.Position
 	local ashimoto = bamen.ashimoto
@@ -705,7 +706,7 @@ local function hyakuAtari(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 		hajime = os.clock(),
 		nagasa = active + 0.05,
 		koshin = function(t: number)
-			-- 波の先 = 半径 × 経過 / Active。終わりの 15% で薄れて、判定の端で消える
+			-- 波の先 = 半径 × 経過 / namiByo。終わりの 15% で薄れて、判定の端で消える
 			local susumi = math.clamp(t / active, 0, 1)
 			local kyori = math.max((hankei - HYAKU_HANASAKI) * susumi, 1.2)
 			local toumei = dogu.toumeiOf(0, (1 - susumi) / 0.15)

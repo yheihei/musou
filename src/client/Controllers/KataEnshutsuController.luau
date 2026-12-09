@@ -841,7 +841,7 @@ local function step()
 		local bai = model:GetAttribute(Kusari.BAI)
 		-- 型の速さ（#426。将の強さの組で型を速く出す時にサーバーが個体へ書く）も、サーバーと同じ写しで掛ける。描き手へ渡す
 		-- bamen.timeline は写した後の秒で、見た目が持つ秒（Nokori・GamenByo・ShimeMachi）も同じ速さで縮めた定義を渡す
-		-- （当たりから届く秒 Nobi は縮めない。飛ぶ物の速さは変えない）
+		-- （当たりから届く秒 Nobi は縮めない。飛ぶ物の速さは変えない）。衝撃の輪に合わせる飾りは bamen.namiByo（縮めない。#451）
 		local hayasa = Kata.kotaiHayasaOf(model)
 		local timeline = Kata.timelineOf(entry.def, if type(bai) == "number" then bai else 1, hayasa)
 		def = KataEnshutsu.hayasaDe(def, hayasa)
@@ -886,6 +886,7 @@ local function step()
 				def = def,
 				kata = entry.def,
 				timeline = timeline,
+				namiByo = Kata.namiByoOf(entry.def, if type(bai) == "number" then bai else 1),
 				jotai = current,
 			}
 			else nil

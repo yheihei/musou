@@ -419,9 +419,9 @@ end
 -- 地響き: 足元から放射に走る地割れの線と、線の上で跳ねる土のつぶて、足元の閃き
 local function jihibiki(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 	local def = bamen.def
-	-- 線の先とつぶては、判定の衝撃の輪（波）と同じ速さで外へ走る。波が外周へ着く秒はサーバーと同じ写しの Active（型の表では
-	-- Enshutsu の Nobi と同じ。#426 で型が速い個体は、Nobi を縮めないので、波に合わせて Active から読む）
-	local nami = math.max(bamen.timeline.Active, 0.01)
+	-- 線の先とつぶては、判定の衝撃の輪（波）と同じ速さで外へ走る。波が外周へ着く秒はサーバーと同じ、型の速さを掛ける前の Active
+	-- （bamen.namiByo。型の表では Enshutsu の Nobi と同じ。#451 で型が速い個体でも波は速くしない）
+	local nami = math.max(bamen.namiByo, 0.01)
 	local here = bamen.root.Position
 	local jimen = Vector3.new(here.X, bamen.ashimoto + JIMEN_UKI, here.Z)
 	local hankei = bamen.hankei
