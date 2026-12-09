@@ -70,7 +70,7 @@ label.Text = Moji.get("Result.Elapsed", { time = "12:34" }) -- ja「経過時間
 - ログ（`print`・`warn`）と窓口の返り値は訳さない
 - 上忍・首領・部隊・拠点の名前は、名前の符号で送る（#392）。上忍のデータの `displayFugo`（`Characters.senjoFugoOf`）、拠点は `Haichi.kyotenFugoOf`、部隊は `ButaiJotai.nameFugoOf`・`zoenNameFugoOf`・`goeiNameFugoOf`。Attribute（`DisplayName`・`Ikisaki`・`Mokuhyo`・`GundanSaki`）・知らせの Remote の名前の欄・頭上の名札（`MojiFuda`）に載せる。上忍のデータの `displayName` は日本語のまま（ログと窓口）
 - Remote で届いた知らせは、受けた所で 1 回だけ今の言語の名前に解く（`GundanNotice.yomu`・`HikeiNotice.yomu`・`RaishuNotice.yomu`）。その後のまとめの鍵・幅の計算・台詞の話者との照らしは、解いた名前だけを見る。Attribute の名前は読む口で解く（`ButaiJotai` の入力・`LabelSentaku.kyotenNameOf`）
-- 目標の文は、台詞の表の符号（`Serifu.fugoOf`。`Mokuhyo.textOf` も同じ値）を Attribute（`Dankai.MOKUHYO_ATTRIBUTE`）に書く。今の目標の文かどうかは符号どうしで比べ、出す所だけ `Dankai.hyojiBunOf` で解く。伊賀2 の段の指示の 10 行は、同じ `Serifu.` + 台詞 ID のキーで `MojiHyoHud` にある（#418。hud.md の「段階の目標（伊賀2）」、見張りは `MojiHyoIga2.spec.luau`）。表に行の無い文（伊賀3・伊賀4 の段の指示）は日本語のまま出る（符号やキーは出ない）
+- 目標の文は、台詞の表の符号（`Serifu.fugoOf`。`Mokuhyo.textOf` も同じ値）を Attribute（`Dankai.MOKUHYO_ATTRIBUTE`）に書く。今の目標の文かどうかは符号どうしで比べ、出す所だけ `Dankai.hyojiBunOf` で解く。伊賀2 の段の指示の 10 行は、同じ `Serifu.` + 台詞 ID のキーで `MojiHyoHud` にある（#418。hud.md の「段階の目標（伊賀2）」、見張りは `MojiHyoIga2.spec.luau`）。伊賀4 の段の指示の 13 行も同じ形で `MojiHyoHud` にある（#415・#416。hud.md の「段階の目標（伊賀4）」、見張りは `MojiHyoIga4.spec.luau`）。表に行の無い文（伊賀3 の段の指示）は日本語のまま出る（符号やキーは出ない）
 
 ### 言語で長さの変わる欄
 
@@ -129,7 +129,7 @@ label.Text = Moji.get("Result.Elapsed", { time = "12:34" }) -- ja「経過時間
 | [result.md](result.md) | リザルト（`fb23b785` からの脱出の勝ちの理由を含む） |
 | [serifu-iga1.md](serifu-iga1.md) | 伊賀第1ステージの台詞 48 行の対訳表と、台詞を言語ごとの表から引く仕組み・行数と秒の見積もり（#393。下の「件数」と「範囲」には数えていない） |
 | [serifu-iga2.md](serifu-iga2.md) | 伊賀第2ステージ（`Iga2Shin`）の台詞 35 行の対訳表と、スマホ幅の行数と秒の見積もり（#419。仕組みは serifu-iga1.md と同じ。下の「件数」と「範囲」には数えていない） |
-| [serifu-iga4.md](serifu-iga4.md) | 伊賀第4ステージ（`Iga4`）の台詞 46 行の対訳表（1〜8 段の 30 行は #416、9 段の裏切り・追撃・10 段と勝った後・エンディングの 16 行は #415。仕組みは serifu-iga1.md と同じ。下の「件数」と「範囲」には数えていない） |
+| [serifu-iga4.md](serifu-iga4.md) | 伊賀第4ステージ（`Iga4`）の台詞 43 行の対訳表（1〜8 段の 27 行は #416（開始は 2026-12-09 に 6 行から 3 行）、9 段の裏切り・追撃・10 段と勝った後・エンディングの 16 行は #415。仕組みは serifu-iga1.md と同じ。下の「件数」と「範囲」には数えていない） |
 
 ## 件数
 
