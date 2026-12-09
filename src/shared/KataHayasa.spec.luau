@@ -3,10 +3,12 @@ local ActionState = require("./ActionState")
 local Config = require("./Config")
 local Fumikomi = require("./Fumikomi")
 local Haichi = require("./Haichi")
+local HitShape = require("./HitShape")
 local Jonin = require("./Jonin")
 local Kata = require("./Kata")
 local KataEnshutsu = require("./KataEnshutsu")
 local KataHayasa = require("./KataHayasa")
+local Nami = require("./Nami")
 local ShurikenMitame = require("./ShurikenMitame")
 local Stages = require("./Stages")
 local Stats = require("./Stats")
@@ -532,7 +534,7 @@ test(
 )
 
 test(
-	"型の見た目が持つ秒（Nobi・Nokori・GamenByo・ShimeMachi）も同じ速さで縮めた写しで描く。大きさ・数・色は同じで、型の表は書き換えない",
+	"型の見た目が持つ秒（Nokori・GamenByo・ShimeMachi）は同じ速さで縮めた写しで描く。当たりから届く秒 Nobi・大きさ・数・色は同じで、型の表は書き換えない",
 	function()
 		local iga3 = kaoBureOf("Iga3")
 		local hayasa = Kata.hayasaOf(BINSOKU)
@@ -547,7 +549,8 @@ test(
 				local mae = table.clone(def)
 				local utsushi = KataEnshutsu.hayasaDe(def, hayasa)
 				expect(utsushi ~= def).toBe(true)
-				expect(utsushi.Nobi).toBeNear(def.Nobi / hayasa, SA)
+				-- 飛ぶ物・広がる飾りの速さは変えない（#426 の PM判断 2026-12-08 13:15）
+				expect(utsushi.Nobi).toBe(def.Nobi)
 				expect(utsushi.Nokori).toBeNear(def.Nokori / hayasa, SA)
 				expect(utsushi.GamenByo).toBeNear(def.GamenByo / hayasa, SA)
 				if def.ShimeMachi then
@@ -556,7 +559,7 @@ test(
 				else
 					expect(utsushi.ShimeMachi).toBe(nil)
 				end
-				for _, name in { "Kind", "Iro", "Iro2", "Kazu", "Gamen", "Yure", "Shime" } do
+				for _, name in { "Kind", "Iro", "Iro2", "Kazu", "Nobi", "Gamen", "Yure", "Shime" } do
 					expect({ kata.id, name, (utsushi :: any)[name] } :: { any }).toEqual(
 						{ kata.id, name, (def :: any)[name] } :: { any }
 					)
@@ -580,6 +583,109 @@ test(
 		end
 		expect(kazu > 0).toBe(true)
 		expect(shime > 0).toBe(true)
+	end
+)
+
+-- 伊賀3 の将 id の型 kataId（Kata.Entry）
+local function iga3KataOf(id: string, kataId: string): Kata.Entry
+	for _, kata in kataListOf(kaoBureOf("Iga3")[id]) do
+		if kata.id == kataId then
+			return kata
+		end
+	end
+	error(`{id} の型 {kataId} が無い`)
+end
+
+-- 直線の判定（飛ぶ物）が、先 nagasa の所の相手に届くまでの、判定の時刻からの秒（HitShape.query の delay）。直線でなければ 0
+local function hanteiTodokuOf(shapeDef: Config.ShapeDef, nagasa: number): number
+	local shape = HitShape.fromDef(shapeDef, 8)
+	local origin = { position = vector.create(0, 0, 0), look = vector.create(0, 0, -1) }
+	local hits = HitShape.query(shape, origin, { { ref = 1, position = vector.create(0, 0, -nagasa), radius = 0 } })
+	return if hits[1] then hits[1].delay else 0
+end
+
+test(
+	"伊賀3 の 7 人の当たりの飾り（宇迦の焔札・コンガのつぶて・咲耶の乱舞の手裏剣ほか）の先は、速さ 1.2 でも判定の先と同じずれで届く。飛ぶ物の判定は直線の Speed のまま",
+	function()
+		local hayasa = Kata.hayasaOf(BINSOKU) :: number
+		expect(hayasa).toBe(1.2)
+		local mita: { [string]: boolean } = {}
+		for _, id in SHICHININ do
+			for _, kata in kataListOf(kaoBureOf("Iga3")[id]) do
+				local def = kata.def.Enshutsu
+				if not def then
+					continue
+				end
+				local utsushi = KataEnshutsu.hayasaDe(def, hayasa)
+				local moto = ActionState.hits(Kata.timelineOf(kata.def, 1))
+				local hayai = ActionState.hits(Kata.timelineOf(kata.def, 1, hayasa))
+				expect(#hayai).toBe(#moto)
+				local hankei = KataEnshutsu.hankeiOf(kata.def) or 0
+				for index = 1, #moto do
+					local hit = kata.def.Hits[math.min(index, #kata.def.Hits)]
+					-- 判定の先が届く時刻（直線は先まで Speed で飛ぶ。ほかの形は判定の時刻に全体へ）と、飾りの先が届く時刻
+					-- （当たりの見た目は Nobi 秒で広がりきる。KataEnshutsu.hirogariOf）
+					local hanteiMoto = moto[index].at + hanteiTodokuOf(hit.Shape, hankei)
+					local hanteiHayai = hayai[index].at + hanteiTodokuOf(hit.Shape, hankei)
+					local kazariMoto = moto[index].at + def.Nobi
+					local kazariHayai = hayai[index].at + utsushi.Nobi
+					local zure = math.abs((kazariHayai - hanteiHayai) - (kazariMoto - hanteiMoto))
+					expect({ kata.id, index, zure < 1e-9 } :: { any }).toEqual({ kata.id, index, true } :: { any })
+					expect(KataEnshutsu.hirogariOf(utsushi, utsushi.Nobi) :: number).toBeNear(1, SA)
+					expect((KataEnshutsu.hirogariOf(utsushi, utsushi.Nobi * 0.9) :: number) < 1).toBe(true)
+				end
+				mita[kata.id] = true
+			end
+		end
+		-- 本文の 3 つ（宇迦の焔札・扇、コンガの叩き割りのつぶて、咲耶の乱舞の放射の手裏剣）を通った
+		for _, kataId in { "UkaHomuraOgi", "KongaTatakiwari", "SakuyaRanbu" } do
+			expect({ kataId, mita[kataId] } :: { any }).toEqual({ kataId, true } :: { any })
+		end
+		-- 宇迦の札打ちは、飾りの札と判定の先が同時に届く（Nobi = 長さ / Speed）。速さ 1.2 でも同じ
+		local fuda = iga3KataOf("KariUka", "UkaFudaUchi")
+		local fudaShape = fuda.def.Hits[1].Shape
+		local fudaEnshutsu = fuda.def.Enshutsu :: Config.KataEnshutsuDef
+		expect(KataEnshutsu.hayasaDe(fudaEnshutsu, hayasa).Nobi).toBeNear(
+			hanteiTodokuOf(fudaShape, fudaShape.Length :: number),
+			1e-6
+		)
+		expect(fudaEnshutsu.Nobi).toBeNear(hanteiTodokuOf(fudaShape, fudaShape.Length :: number), 1e-6)
+		-- 速さ 1 の時の値は今と同じ（写しを作らない）
+		for _, kataId in { "UkaHomuraOgi", "KongaTatakiwari", "SakuyaRanbu", "UkaFudaUchi" } do
+			local id = if string.sub(kataId, 1, 3) == "Uka"
+				then "KariUka"
+				elseif string.sub(kataId, 1, 5) == "Konga" then "KariKogaBan2"
+				else "KariSakuyaJo"
+			local def = iga3KataOf(id, kataId).def.Enshutsu :: Config.KataEnshutsuDef
+			expect(KataEnshutsu.hayasaDe(def, 1) == def).toBe(true)
+		end
+	end
+)
+
+test(
+	"コンガの地響きの線とつぶては、判定の衝撃の輪（Nami）と同じ秒（写した後の Active）で外周へ届く。速さ 1 では Enshutsu の Nobi と同じ",
+	function()
+		local hayasa = Kata.hayasaOf(BINSOKU)
+		local kata = iga3KataOf("KariKogaBan2", "KongaJihibiki")
+		local def = kata.def.Enshutsu :: Config.KataEnshutsuDef
+		local hit = kata.def.Hits[1]
+		expect(hit.Nami ~= nil).toBe(true)
+		local radius = hit.Shape.Radius :: number
+		-- 型の表では、飾りの届く秒 Nobi と波の広がる秒 Active が同じ（速さ 1 の描き方は今と同じ）
+		expect(def.Nobi).toBe(kata.def.Active)
+		expect(Kata.timelineOf(kata.def, 1).Active).toBe(def.Nobi)
+		-- 速さ 1.2 では、波は写した後の Active で外周へ届く（サーバーの namiWoHashiraseru）。描き手も同じ秒から読む
+		local hayai = Kata.timelineOf(kata.def, 1, hayasa)
+		expect(hayai.Active < kata.def.Active).toBe(true)
+		expect(Nami.hankeiOf(radius, hayai.Active, hayai.Active)).toBe(radius)
+		expect(Nami.hankeiOf(radius, hayai.Active, hayai.Active * 0.9) < radius).toBe(true)
+		local fs = require("@lune/fs")
+		local text = fs.readFile("src/client/KataEgaku/Konga.luau")
+		local hajime = string.find(text, "local function jihibiki(", 1, true) :: number
+		local owari = string.find(text, "\nend\n", hajime, true) :: number
+		local jihibiki = string.sub(text, hajime, owari)
+		expect(string.find(jihibiki, "local nami = math.max(bamen.timeline.Active, 0.01)", 1, true) ~= nil).toBe(true)
+		expect(string.find(jihibiki, "def.Nobi", 1, true)).toBe(nil)
 	end
 )
 

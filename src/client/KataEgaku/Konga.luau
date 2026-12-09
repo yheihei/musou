@@ -419,6 +419,9 @@ end
 -- 地響き: 足元から放射に走る地割れの線と、線の上で跳ねる土のつぶて、足元の閃き
 local function jihibiki(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 	local def = bamen.def
+	-- 線の先とつぶては、判定の衝撃の輪（波）と同じ速さで外へ走る。波が外周へ着く秒はサーバーと同じ写しの Active（型の表では
+	-- Enshutsu の Nobi と同じ。#426 で型が速い個体は、Nobi を縮めないので、波に合わせて Active から読む）
+	local nami = math.max(bamen.timeline.Active, 0.01)
 	local here = bamen.root.Position
 	local jimen = Vector3.new(here.X, bamen.ashimoto + JIMEN_UKI, here.Z)
 	local hankei = bamen.hankei
@@ -447,7 +450,7 @@ local function jihibiki(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 				one.moto + one.muki * (one.nagasa * wari),
 				hayasa,
 				random:NextNumber(0.6, 1),
-				wari * def.Nobi,
+				wari * nami,
 				random
 			)
 		)
@@ -459,9 +462,8 @@ local function jihibiki(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 		hajime = os.clock(),
 		nagasa = nagasa,
 		koshin = function(t: number)
-			-- 線の先は、衝撃の輪（波）と同じ速さで外へ走る（Nobi = 型の Active）
-			local susumi = math.clamp(t / def.Nobi, 0, 1)
-			local kosa = if t <= def.Nobi then 1 else 1 - math.clamp((t - def.Nobi) / def.Nokori, 0, 1)
+			local susumi = math.clamp(t / nami, 0, 1)
+			local kosa = if t <= nami then 1 else 1 - math.clamp((t - nami) / def.Nokori, 0, 1)
 			for _, one in hibi do
 				hibiWoOku(one, susumi, dogu.toumeiOf(0.02, kosa))
 			end
