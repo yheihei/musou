@@ -434,9 +434,9 @@ local definitions: { [string]: Stage } = {
 	-- - 敵軍は雑賀。総大将の孫市が敵軍の首領（伊賀3 の岩爺と同じ役目で、雑賀の本陣にとどまる）、副将の狐白は東の山の
 	--   狐白の陣（風魔の人物なので、敵軍の連合のクランに風魔を書く）。弁天・凪紗・イチヤ・久遠・瀬織と鉄砲頭 8 人は、名前と
 	--   拠点だけ先に置いた仮の役で、体は雑賀の下忍の型紙を借りる（新しい体は #408）。狐白は今の体
-	-- - 段は 1〜3 だけ（Dankai.luau。着陣 → 物見の策 → 陽動の策）。区画は、プレースに置く（道具 tools/place/iga4_kukaku.luau）
-	--   までは Studio でサーバーが作る灰箱（Haichi.luau の shikenMejirushi）。城の見た目・道の障壁・景色・イベントシーン・
-	--   戦況の台詞は無い（どれも、行が無ければ既定に落ちる）
+	-- - 段は 1〜10（Dankai.luau。docs/map/iga-4.md）。区画は、プレースに置く（道具 tools/place/iga4_kukaku.luau）
+	--   までは Studio でサーバーが作る灰箱（Haichi.luau の shikenMejirushi）。勝った時は勝利の会話・勝った後のシーン・
+	--   エンディング（#415。目印が無い間は拠点のそばに映す）
 	Iga4 = {
 		id = "Iga4",
 		displayName = "雑賀の山の決戦",
@@ -485,7 +485,9 @@ local definitions: { [string]: Stage } = {
 			"KariKuonFuse3",
 		},
 		kukaku = "Iga4",
-		eventScenes = {},
+		-- 勝った時（#415）: 孫市の一言を決着の演出の中で流し（kachiKaiwa）、勝った後のシーンとエンディングを続けて流す
+		-- （victory。Iga4Kachi の tsugi が Iga4Ending）。開始と負けのシーンは無い
+		eventScenes = { kachiKaiwa = "Iga4KachiKaiwa", victory = "Iga4Kachi" },
 		shiken = true,
 		naibu = true,
 		kyotenBan = true,

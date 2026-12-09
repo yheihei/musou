@@ -255,3 +255,82 @@ test(
 		expect(Config.Dankai.Ryo.Iga4.UragiriSongai > 0 and Config.Dankai.Ryo.Iga4.UragiriSongai <= 1).toBe(true)
 	end
 )
+
+test(
+	"勝った時（#415）: 決着の演出の中で孫市の一言、続けて勝った後のシーン → エンディング（暗転で幕）。裏ステージは開かない",
+	function()
+		local EventScenes = require("./EventScenes")
+		local Ketchaku = require("./Ketchaku")
+		local Progress = require("./Progress")
+		local stage = Stages.get(STAGE_ID) :: Stages.Stage
+		expect(stage.eventScenes.kachiKaiwa).toBe("Iga4KachiKaiwa")
+		expect(stage.eventScenes.victory).toBe("Iga4Kachi")
+		expect(stage.eventScenes.start).toBe(nil)
+		expect(stage.eventScenes.defeat).toBe(nil)
+		local kaiwa = EventScenes.get("Iga4KachiKaiwa") :: EventScenes.EventScene
+		expect(kaiwa.senjo).toBe(true)
+		expect(((kaiwa.steps :: { EventScenes.Step })[1]).text).toBe("絵巻を取り返すまで、鉄砲を貸す")
+		expect(Ketchaku.planOf(stage, true, teigi.shori).kaiwa).toBe("Iga4KachiKaiwa")
+		-- 勝った後のシーンは、終わるとエンディングを続けて流す。どちらも表の誤りが無い
+		local kachi = EventScenes.get("Iga4Kachi") :: EventScenes.EventScene
+		expect(kachi.tsugi).toBe("Iga4Ending")
+		local ending = EventScenes.get("Iga4Ending") :: EventScenes.EventScene
+		expect(ending.tsugi).toBe(nil)
+		for _, scene in { kaiwa, kachi, ending } do
+			expect(EventScenes.check(scene)).toEqual({})
+		end
+		-- 勝った後のシーンに結は出ない（いなくなっている）。エンディングは岩爺の「結…」の後に暗転で終わる
+		expect(table.find(EventScenes.yakushaOf(kachi), "KariYui")).toBe(nil)
+		local steps = ending.steps :: { EventScenes.Step }
+		local yui, anten = 0, 0
+		for index, step in steps do
+			if step.kind == "Serifu" and step.text == "結…" then
+				yui = index
+			elseif step.kind == "Anten" then
+				anten = index
+			end
+		end
+		expect(yui > 0 and anten == yui + 1).toBe(true)
+		expect(steps[#steps].kind).toBe("Wait")
+		-- 役者とカメラは目印の無い間、拠点のそば。拠点は配置にある
+		local haichi = Haichi.get(STAGE_ID) :: Haichi.Haichi
+		local kyoten: { [string]: boolean } = {}
+		for _, row in haichi.kyoten do
+			kyoten[row.id] = true
+		end
+		for _, scene in { kachi, ending } do
+			for _, id in scene.shotBasho or {} do
+				expect(kyoten[id]).toBe(true)
+			end
+			for name, id in scene.yakushaBasho or {} do
+				expect(kyoten[id]).toBe(true)
+				expect(Characters.get(name) ~= nil).toBe(true)
+			end
+		end
+		-- 裏ステージは開かない（次のステージは無く、勝っても何も開かない。本編入りは #417）
+		expect(stage.next).toBe(nil)
+		local _, newly = Progress.recordClear(Progress.new(), STAGE_ID)
+		expect(newly).toEqual({})
+	end
+)
+
+test(
+	"暗転の手順（Anten）と続けて流すシーン（tsugi）の検査: 秒の無い暗転、無いシーン・戦闘画面の会話・自分への続きを拾う",
+	function()
+		local EventScenes = require("./EventScenes")
+		expect(table.find(EventScenes.stepKinds, "Anten") ~= nil).toBe(true)
+		local function check(scene: any): number
+			return #EventScenes.check(scene)
+		end
+		expect(check({ id = "A", steps = { { kind = "Anten", time = 1 } } })).toBe(0)
+		expect(check({ id = "A", steps = { { kind = "Anten" } } })).toBe(1)
+		expect(check({ id = "A", senjo = true, steps = { { kind = "Anten", time = 1 } } })).toBe(1)
+		expect(check({ id = "A", tsugi = "Nai" })).toBe(1)
+		expect(check({ id = "A", tsugi = "A" })).toBe(1)
+		expect(check({ id = "A", tsugi = "Iga4KachiKaiwa" })).toBe(1)
+		expect(check({ id = "A", tsugi = "Iga4Ending" })).toBe(0)
+		-- 暗転の秒は台本の長さに数える（黒になってから幕）
+		local scene = { id = "A", steps = { { kind = "Anten", time = 2.5 }, { kind = "Wait", time = 1.5 } } } :: any
+		expect(EventScenes.lengthOf(scene)).toBe(4)
+	end
+)

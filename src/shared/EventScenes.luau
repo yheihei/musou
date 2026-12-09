@@ -16,6 +16,7 @@
 -- | Serifu | 会話窓に話者（speaker）・表情（hyojo）・文（text。出す文は hyojiOf が今の言語の表から引く） | 文を送るまで（Serifu.lineTime。どの言語でも台本の文の長さ） |
 -- | Wait | 待つ。sento を true にすると、戦闘の画面で流す開始の会話（KaishiKaiwa.luau の Sento）でも同じ秒数を空ける | time |
 -- | Narukami | 鷹ナルカミを役者（yakusha）の腕に止める（dousa = Tomaru）か、太陽の方へ飛び立たせる（Tobitatsu）。#184 | 0 |
+-- | Anten | 画面の全面を time 秒で黒へ（暗転。#415）。シーンを終えるまで黒のまま | time |
 --
 -- - 役者の名前は、NPC はキャラクター ID、出撃したプレイヤーは出撃した順に Player1〜Player4（ADR 0006 の目印の名前）
 -- - 位置とカメラの向きは、区画の目印（<区画>.Mejirushi.EventScene.<シーン ID> の Camera と Yakusha）から引く
@@ -23,13 +24,15 @@
 -- - 手順に shutsugeki・zaisen・taijo を置くと、出撃しているキャラクターと最終離脱した上忍（Joken）で流すかが決まる（#184）。
 --   流さない手順は時刻にも数えない。サーバーが Joken を決めて PlayEventScene に添え、全クライアントが同じ順で進める
 -- - shotBasho・yakushaBasho は、目印がまだ無いショットと役者を、指定の拠点のそばに出す（目印があれば目印が先。#184）
+-- - tsugi を書いたシーンは、終わった時（長さが過ぎたか全員がスキップした）に、同じフェーズのまま続けて tsugi のシーンを流す
+--   （#415。伊賀4 の勝った後のシーン → エンディング。続けたシーンもスキップできる）
 
 local Config = require("./Config")
 local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
 
-export type StepKind = "Camera" | "Appear" | "Exit" | "Move" | "Serifu" | "Wait" | "Narukami"
+export type StepKind = "Camera" | "Appear" | "Exit" | "Move" | "Serifu" | "Wait" | "Narukami" | "Anten"
 
 export type Step = {
 	kind: StepKind,
@@ -40,7 +43,7 @@ export type Step = {
 	-- Move で歩く先。役者の立ち位置から見て右へ x、前へ z スタッド
 	x: number?,
 	z: number?,
-	-- Camera と Move にかける秒数、Wait で待つ秒数
+	-- Camera と Move にかける秒数、Wait で待つ秒数、Anten で黒になるまでの秒数
 	time: number?,
 	-- Serifu の話者（役者の名前）・表情・文
 	speaker: string?,
@@ -83,6 +86,8 @@ export type EventScene = {
 	shotBasho: { [string]: string }?,
 	-- 目印の無い役者を出す拠点（役者の名前から拠点 ID を引く）
 	yakushaBasho: { [string]: string }?,
+	-- このシーンが終わった時に、同じフェーズのまま続けて流すシーンの ID（#415）。省くと続けない
+	tsugi: string?,
 }
 
 -- 始める時刻（シーンの開始からの秒）を付けた手順
@@ -98,7 +103,7 @@ local PLAYER_PREFIX = "Player"
 -- 台本の無いシーンの長さ（秒）
 local DEFAULT_DURATION = 5
 
-EventScenes.stepKinds = { "Camera", "Appear", "Exit", "Move", "Serifu", "Wait", "Narukami" } :: { StepKind }
+EventScenes.stepKinds = { "Camera", "Appear", "Exit", "Move", "Serifu", "Wait", "Narukami", "Anten" } :: { StepKind }
 
 local definitions: { [string]: EventScene } = {
 	-- 伊賀第1ステージの開始（#184。本人の台本 docs/story/iga-1.md の S 行）。目印と蔵が置かれるまでカメラと役者は拠点のそばに出す
@@ -245,6 +250,117 @@ local definitions: { [string]: EventScene } = {
 			{ kind = "Wait", time = 1.5 },
 		},
 	},
+	-- 伊賀第4ステージの勝利の会話（#415。孫市を倒した時）。決着の演出の中で、勝敗の表示の前に戦闘画面のまま流す
+	-- （Stages.luau の kachiKaiwa。伊賀1 の Iga1Victory と同じ形）。文は docs/map/iga-4.md の原稿（#415 の本文の文）
+	Iga4KachiKaiwa = {
+		id = "Iga4KachiKaiwa",
+		senjo = true,
+		steps = {
+			{
+				kind = "Serifu",
+				id = "K01",
+				speaker = "KariMagoichi",
+				hyojo = "Tsujo",
+				text = "絵巻を取り返すまで、鉄砲を貸す",
+			},
+		},
+	},
+	-- 伊賀第4ステージの勝った後のシーン（#415。戦場の外で会話と演出だけ。Stages.luau の victory）。孫市とアトザが話して、
+	-- 「風魔が攻めてくる」は狐白の流言だったと分かる → 祭壇へ戻ると結がいない。狐白が結を伊賀の絵巻ごと連れ去った。
+	-- 戦いの最中には起きないので、プレイヤーが守れなかった失敗にはしない（本人 2026-12-07）。目印はまだ無いので、カメラと
+	-- 役者は拠点のそば（shotBasho・yakushaBasho）。終わるとエンディング（tsugi）を続けて流す。文は docs/map/iga-4.md の原稿
+	Iga4Kachi = {
+		id = "Iga4Kachi",
+		shotBasho = { Honjin = "SaikaHonjin", Saidan = "Saidan" },
+		yakushaBasho = {
+			KariMagoichi = "SaikaHonjin",
+			Atoza = "SaikaHonjin",
+			KariGanziRen = "Saidan",
+			KariRei = "Saidan",
+		},
+		tsugi = "Iga4Ending",
+		steps = {
+			{ kind = "Camera", shot = "Honjin" },
+			{ kind = "Appear", yakusha = "KariMagoichi" },
+			{ kind = "Appear", yakusha = "Atoza" },
+			{ kind = "Wait", time = 1 },
+			{
+				kind = "Serifu",
+				id = "K01",
+				speaker = "KariMagoichi",
+				hyojo = "Kumon",
+				text = "風魔が攻めてくる、というのは狐白の流言だったか",
+			},
+			{
+				kind = "Serifu",
+				id = "K02",
+				speaker = "Atoza",
+				hyojo = "Tsujo",
+				text = "我らは狐白を止めに来ただけだ",
+			},
+			{ kind = "Exit", yakusha = "KariMagoichi" },
+			{ kind = "Exit", yakusha = "Atoza" },
+			{ kind = "Camera", shot = "Saidan" },
+			{ kind = "Appear", yakusha = "KariGanziRen" },
+			{ kind = "Appear", yakusha = "KariRei" },
+			{ kind = "Wait", time = 1 },
+			{
+				kind = "Serifu",
+				id = "K03",
+				speaker = "KariRei",
+				hyojo = "Odoroki",
+				text = "結…？ 結がいない！",
+			},
+			{
+				kind = "Serifu",
+				id = "K04",
+				speaker = "KariGanziRen",
+				hyojo = "Ikari",
+				text = "狐白め…結を、伊賀の絵巻ごと連れ去ったか",
+			},
+			{
+				kind = "Serifu",
+				id = "K05",
+				speaker = "Atoza",
+				hyojo = "Kumon",
+				text = "連合を雑賀へ呼べば、結も付いてくる。…初めから、それが狙いか",
+			},
+		},
+	},
+	-- 伊賀第4ステージのエンディング（#415。勝った後のシーンに続けて流す）。風魔（伊賀1 で盗まれた）・甲賀（伊賀3）・雑賀
+	-- （9 段）・伊賀（勝った後）の 4 巻が狐白にそろい、「滅びの術」を開く気配で幕。岩爺「結…」で暗転。裏ステージは開かない
+	-- （次の解放は出さない。Stages.luau の next は無いまま）。狐白は東の山（狐白の陣）のそばに出す
+	Iga4Ending = {
+		id = "Iga4Ending",
+		shotBasho = { Higashi = "KohakuJin", Saidan = "Saidan" },
+		yakushaBasho = { KariKohakuSai = "KohakuJin", KariGanziRen = "Saidan" },
+		steps = {
+			{ kind = "Camera", shot = "Higashi" },
+			{ kind = "Appear", yakusha = "KariKohakuSai" },
+			{ kind = "Wait", time = 1.5 },
+			{
+				kind = "Serifu",
+				id = "N01",
+				speaker = "KariKohakuSai",
+				hyojo = "Tsujo",
+				text = "…風魔、甲賀、雑賀、伊賀。四つ、そろった。",
+			},
+			{ kind = "Wait", time = 2 },
+			{ kind = "Exit", yakusha = "KariKohakuSai" },
+			{ kind = "Camera", shot = "Saidan" },
+			{ kind = "Appear", yakusha = "KariGanziRen" },
+			{ kind = "Wait", time = 1 },
+			{
+				kind = "Serifu",
+				id = "N02",
+				speaker = "KariGanziRen",
+				hyojo = "Kumon",
+				text = "結…",
+			},
+			{ kind = "Anten", time = 2.5 },
+			{ kind = "Wait", time = 1.5 },
+		},
+	},
 	-- 試験用のシーン。試験用ステージ（Test）の区画で、カメラの切り替えと移動、役者の出し入れと移動、
 	-- NPC と出撃したプレイヤーの台詞を確かめる。目印の位置は Haichi.luau の試験用ステージにある
 	Shiken = {
@@ -322,7 +438,7 @@ end
 local function spanOf(step: Step): number
 	if step.kind == "Serifu" then
 		return Serifu.lineTime(step.text or "")
-	elseif step.kind == "Wait" or step.kind == "Camera" or step.kind == "Move" then
+	elseif step.kind == "Wait" or step.kind == "Camera" or step.kind == "Move" or step.kind == "Anten" then
 		return math.max(step.time or 0, 0)
 	end
 	return 0
@@ -330,7 +446,7 @@ end
 
 -- 手順が次の手順を待たせる秒数
 local function holdOf(step: Step): number
-	if step.kind == "Serifu" or step.kind == "Wait" then
+	if step.kind == "Serifu" or step.kind == "Wait" or step.kind == "Anten" then
 		return spanOf(step)
 	end
 	return 0
@@ -459,10 +575,25 @@ function EventScenes.check(scene: EventScene): { string }
 			if not table.find(RemoteSchema.hyojo, step.hyojo :: any) then
 				table.insert(problems, `{where} の表情 {tostring(step.hyojo)} は無い`)
 			end
-		elseif step.kind == "Wait" then
+		elseif step.kind == "Wait" or step.kind == "Anten" then
 			if (step.time or 0) <= 0 then
 				table.insert(problems, `{where} に秒数が無い`)
 			end
+		end
+	end
+	-- 続けて流すシーン（#415）は表にあり、戦闘画面のまま流す会話でない。自分へは続けない
+	local tsugi = scene.tsugi
+	if tsugi ~= nil then
+		local next = definitions[tsugi]
+		if not next then
+			table.insert(problems, `{scene.id} の続けて流すシーン {tsugi} が無い`)
+		elseif next.senjo or scene.senjo then
+			table.insert(
+				problems,
+				`{scene.id} の続けて流すシーン {tsugi} は戦闘画面のまま流す会話にできない`
+			)
+		elseif tsugi == scene.id then
+			table.insert(problems, `{scene.id} が自分へ続けている`)
 		end
 	end
 	return problems

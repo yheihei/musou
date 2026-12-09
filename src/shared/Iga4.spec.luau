@@ -297,7 +297,8 @@ test(
 		expect(ato.unlocked).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
 		-- 伊賀4 だけの UI・カメラ・炎上の行は無い（行が無ければ既定に落ちる）。景色の行は #401 で足した（検査は Keshiki.spec.luau）
 		expect(stage.eyecatch).toBe(nil)
-		expect(stage.eventScenes).toEqual({})
+		-- イベントシーンは勝った時だけ（#415。勝利の会話と、勝った後のシーン → エンディング。Iga4Ato.spec.luau）
+		expect(stage.eventScenes).toEqual({ kachiKaiwa = "Iga4KachiKaiwa", victory = "Iga4Kachi" })
 		expect(stage.shiro).toBe(nil)
 		expect(stage.michiShoheki).toBe(nil)
 		expect(stage.kataYami).toBe(nil)
@@ -1173,11 +1174,11 @@ test(
 				expect(mejirushi.kyoten[id].z > -40).toBe(true)
 			end
 		end
-		-- 勝ちの決着は、ステージの締め台詞の行が無いままで組める
+		-- 勝ちの決着は、ステージの締め台詞の行が無いままで組める。勝利の会話（孫市の一言。#415）を流す
 		local kachi = Ketchaku.planOf(stage, true, teigi.shori)
 		expect(kachi.victory).toBe(true)
 		expect(Moji.tokuMoshi(kachi.title)).toBe("伊賀軍勝利")
-		expect(kachi.kaiwa).toBe(nil)
+		expect(kachi.kaiwa).toBe("Iga4KachiKaiwa")
 		expect(Ketchaku.totalOf(kachi) > 0).toBe(true)
 	end
 )

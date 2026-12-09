@@ -69,13 +69,18 @@ local function stageIds(stageId: string): { [string]: { string } }
 		Kaishi = eventScenes.start,
 		Shori = eventScenes.kachiKaiwa,
 		Haiboku = eventScenes.defeat,
+		Kachi = eventScenes.victory,
 	}
 	for shurui, sceneId in scenes do
-		local scene = EventScenes.get(sceneId) :: EventScenes.EventScene
-		for _, step in scene.steps or {} do
-			if step.kind == "Serifu" and step.id then
-				tasu(shurui, KaishiKaiwa.serifuIdOf(scene.id, step.id))
+		-- 続けて流すシーン（tsugi。#415）も同じ種類で数える
+		local scene = EventScenes.get(sceneId)
+		while scene do
+			for _, step in scene.steps or {} do
+				if step.kind == "Serifu" and step.id then
+					tasu(shurui, KaishiKaiwa.serifuIdOf(scene.id, step.id))
+				end
 			end
+			scene = EventScenes.get(scene.tsugi)
 		end
 	end
 	-- 戦闘中の台詞と目標の指示
@@ -252,8 +257,9 @@ test(
 	end
 )
 
--- 伊賀4 で表に足した 38 行（docs/i18n/serifu-iga4.md）。#416 の 30 行（開始 6・段の行 21（段の効果の並び 19 と段の始めの
--- 一言 2）・何度も出る 3 行）と、#415 の 9 段の裏切り・追撃・10 段の決着の 8 行（段の効果の並び 5・強敵の行の taoseru 3）
+-- 伊賀4 で表に足した 46 行（docs/i18n/serifu-iga4.md）。#416 の 30 行（開始 6・段の行 21（段の効果の並び 19 と段の始めの
+-- 一言 2）・何度も出る 3 行）と、#415 の 16 行（9 段の裏切り・追撃・10 段の決着の 8 行（段の効果の並び 5・強敵の行の taoseru 3）と、
+-- 勝利の会話 1・勝った後のシーン 5・エンディング 2）
 local IGA4: { [string]: string } = {
 	Iga4Kaishi1 = "Sento",
 	Iga4Kaishi2 = "Sento",
@@ -294,10 +300,19 @@ local IGA4: { [string]: string } = {
 	Iga4TsuigekiSakuya = "Dankai",
 	Iga4Dan10Kessen = "Kyoteki",
 	Iga4Dan10Atoza = "Kyoteki",
+	-- 勝利の会話・勝った後のシーン・エンディング（#415）
+	["Iga4KachiKaiwa.K01"] = "Shori",
+	["Iga4Kachi.K01"] = "Kachi",
+	["Iga4Kachi.K02"] = "Kachi",
+	["Iga4Kachi.K03"] = "Kachi",
+	["Iga4Kachi.K04"] = "Kachi",
+	["Iga4Kachi.K05"] = "Kachi",
+	["Iga4Ending.N01"] = "Kachi",
+	["Iga4Ending.N02"] = "Kachi",
 }
 
 test(
-	"伊賀第4ステージで足した 38 行（#416・#415）が表にあり、どれも伊賀4 で出る台詞。退避と討ち取りは伊賀1・2 と同じ行で表にある",
+	"伊賀第4ステージで足した 46 行（#416・#415）が表にあり、どれも伊賀4 で出る台詞。退避と討ち取りは伊賀1・2 と同じ行で表にある",
 	function()
 		local ids = stageIds("Iga4")
 		local shuruiOf: { [string]: string } = {}
@@ -314,7 +329,7 @@ test(
 				error(`{id} が台詞の表に無い`, 0)
 			end
 		end
-		expect(kazu).toBe(38)
+		expect(kazu).toBe(46)
 		-- 一時退避と最終離脱・討ち取りは、伊賀1・2 で表に入れた行（足し直さない。同じキーは表の読み込みで止まる）
 		for _, shurui in { "Taihi", "Uchitori" } do
 			for _, id in ids[shurui] or {} do
@@ -345,7 +360,7 @@ test("台詞の表の行は、どれも伊賀1・伊賀2・伊賀4 で出る台�
 	end
 	-- 名の無い風魔の上忍の 5 行と討ち取りは、両方のステージで出る
 	expect(futatsu).toBe(6)
-	expect(#MojiHyoSerifu).toBe(kazu1 + 35 + 38)
+	expect(#MojiHyoSerifu).toBe(kazu1 + 35 + 46)
 	for _, gyo in MojiHyoSerifu do
 		local id = idOf(gyo[1])
 		if not iga1[id] and not iga2[id] and not iga4[id] then
@@ -632,7 +647,7 @@ local TAIYAKU: { { path: string, stageId: string, kazu: number, yurui: boolean? 
 	-- 伊賀2 の対訳表は伊賀2 で足した行だけ（伊賀1 と同じ行は伊賀1 の対訳表にある）
 	{ path = "docs/i18n/serifu-iga2.md", stageId = "Iga2Shin", kazu = 35 },
 	-- 伊賀4 も足した行だけ（1〜8 段は #416、9 段からは #415）
-	{ path = "docs/i18n/serifu-iga4.md", stageId = "Iga4", kazu = 38 },
+	{ path = "docs/i18n/serifu-iga4.md", stageId = "Iga4", kazu = 46 },
 }
 
 -- 対訳表 path の行（| `キー` | 話者 | 日本語 | 英訳 | 備考 |）をキーで引く

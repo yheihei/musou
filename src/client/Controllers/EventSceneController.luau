@@ -16,6 +16,7 @@
 -- - フェーズがイベントシーンでなくなったら（長さが過ぎたか全員がスキップした）、すぐに片付けて元に戻す。
 --   台本を終えてもフェーズが変わらなければ、シーンの長さに END_TIMEOUT 秒を足した時刻で元に戻す
 -- - 途中で人が抜けても、写した役者で最後まで進める
+-- - 暗転の手順（Anten。#415）は、黒帯と同じ画面の全面の黒を time 秒で濃くし、シーンを片付けるまで黒のまま残す
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -100,6 +101,8 @@ type Letterbox = {
 	screen: ScreenGui,
 	top: Frame,
 	bottom: Frame,
+	-- 暗転の手順（Anten。#415）の全面の黒。ふだんは透明
+	anten: Frame,
 }
 
 -- 止める前の自分のキャラクターの歩く速さと跳ぶ高さ
@@ -112,6 +115,8 @@ type Frozen = {
 local current: Playback? = nil
 local token = 0
 local letterbox: Letterbox? = nil
+-- 暗転の手順（Anten）で全面を黒へ濃くしている Tween
+local antenTween: Tween? = nil
 local frozen: Frozen? = nil
 
 local startedEvent = Instance.new("BindableEvent")
@@ -145,10 +150,17 @@ local function getLetterbox(): Letterbox
 	end
 	local top = bar("Top", 0)
 	local bottom = bar("Bottom", 1)
-	local screen = Ui.screenGui("Letterbox", Ui.Layer.Letterbox, { top, bottom })
+	local anten = Ui.create("Frame", {
+		Name = "Anten",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+	})
+	local screen = Ui.screenGui("Letterbox", Ui.Layer.Letterbox, { anten, top, bottom })
 	screen.IgnoreGuiInset = true
 	screen.Enabled = false
-	local created: Letterbox = { screen = screen, top = top, bottom = bottom }
+	local created: Letterbox = { screen = screen, top = top, bottom = bottom, anten = anten }
 	letterbox = created
 	return created
 end
@@ -461,6 +473,14 @@ local function execute(playback: Playback, step: EventScenes.Step)
 		move(playback, step)
 	elseif step.kind == "Serifu" then
 		say(playback, step)
+	elseif step.kind == "Anten" then
+		-- 全面を time 秒で黒へ（片付けるまで黒のまま。stop で透明へ戻す）
+		local view = getLetterbox()
+		view.screen.Enabled = true
+		local info = TweenInfo.new(math.max(step.time or 0, 0), Enum.EasingStyle.Sine, Enum.EasingDirection.In)
+		local tween = TweenService:Create(view.anten, info, { BackgroundTransparency = 0 })
+		antenTween = tween
+		tween:Play()
 	elseif step.kind == "Narukami" then
 		local actor = playback.actors[step.yakusha or ""]
 		if actor then
@@ -496,6 +516,13 @@ local function stop()
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		camera.CameraSubject = humanoid
+	end
+	if antenTween then
+		antenTween:Cancel()
+		antenTween = nil
+	end
+	if letterbox then
+		letterbox.anten.BackgroundTransparency = 1
 	end
 	showLetterbox(false)
 	HUDController.setVisible(true)

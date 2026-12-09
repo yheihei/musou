@@ -1,7 +1,7 @@
 # 伊賀第4ステージの台詞の対訳表
 
 伊賀第4ステージ「雑賀の山の決戦」（`Iga4`）で出る台詞の英訳（1〜8 段は #416、9 段の裏切りから後は #415）。
-ここで足したのは 38 行。一時退避と最終離脱（岩爺・咲耶・狐白と名の無い上忍の組）と討ち取りは伊賀1・2 と同じ行で、[serifu-iga1.md](serifu-iga1.md)・[serifu-iga2.md](serifu-iga2.md) にある。
+ここで足したのは 46 行。一時退避と最終離脱（岩爺・咲耶・狐白と名の無い上忍の組）と討ち取りは伊賀1・2 と同じ行で、[serifu-iga1.md](serifu-iga1.md)・[serifu-iga2.md](serifu-iga2.md) にある。
 原稿は [`docs/map/iga-4.md`](../map/iga-4.md) の「台詞」で、日本語の文は `Serifu.luau` の表と 1 文字も変えていない。
 英訳は開発の訳で、本人の確認は受けていない。仕組みは伊賀1（#393）のままで、足したのは表の行だけ。
 
@@ -11,7 +11,7 @@
 - 直すのは 2 か所: `MojiHyoSerifu.luau` の行と、下の表の同じ行。食い違うと `MojiHyoSerifu.spec.luau` が落ちる
 - 英語は印字できる ASCII だけで書く（三点リーダーは `...`）。波かっこと縦棒は書かない。台詞の中の引用は `'` で囲む
 - 日本語の文は `Serifu.luau` が元。表の日本語は写しで、違えば同じ spec が落ちる
-- 行を足す時は `MojiHyoSerifu.spec.luau` の `IGA4`・行数（38）・`TAIYAKU` の `kazu` を一緒に直す
+- 行を足す時は `MojiHyoSerifu.spec.luau` の `IGA4`・行数（46）・`TAIYAKU` の `kazu` を一緒に直す
 
 ## 出る場面
 
@@ -21,9 +21,10 @@
 | 段の済んだ時 | 19 | `Dankai.luau` の `Iga4` の段の効果 `Serifu`。策の成功と失敗で分かれる行は、どちらか一方だけ出る |
 | 段の始め | 2 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Dankai`。3 段の始め（2 段が済んだ時）に久遠、8 段の始め（7 段が済んだ時）に弁天 |
 | 9 段・追撃・10 段（#415） | 8 | 8 段が済んだ時の狐白の一言と、9 段・追撃が済んだ時の行（`Dankai.luau` の段の効果 `Serifu`）、追撃が済んだ時の孫市とアトザ（孫市の強敵の行の `taoseru`） |
+| 勝利の会話・勝った後・エンディング（#415） | 8 | `EventScenes.luau` の `Iga4KachiKaiwa`（決着の演出の中）・`Iga4Kachi`（勝った後のシーン）・`Iga4Ending`（続けて流すエンディング。最後に暗転） |
 | 何度も出る行 | 3 | 狐白に近づいた時（遭遇の繰り返しの行）、呪いの釘にかかった時（罠の行の呪い）、雨で撃てなくなった鉄砲頭（飛び道具の種類の行の `AmeSerifu`） |
 
-- 会話のシーン（開始・勝利・敗北のイベントシーン）は、このステージに無い（`Stages.luau` の `eventScenes` が空）。開始は戦闘中の台詞の枠で流す
+- 開始と敗北の会話のシーンは無い。開始は戦闘中の台詞の枠で流す。勝った時は勝利の会話と、勝った後のシーン・エンディング（#415）
 - 段の目標の文（`DankaiIga4*` の 10 行）は、台詞の枠でなく上の目標の行と知らせに出る画面の文字で、この表には入れていない
 
 ## 口調
@@ -126,6 +127,21 @@
 | `Serifu.Iga4TsuigekiSakuya` | 咲耶 | …狐白？ | ...Kohaku? | 追撃が済んだ時（狐白が消える。#415 の本文の文） |
 | `Serifu.Iga4Dan10Kessen` | 孫市 | 乗せられたのはこちらか。だが、ここで引けば雑賀の名が立たん | So we were the ones deceived. But if I pull back now, the Saika name falls. | 追撃が済んだ時（孫市が倒せるようになる。強敵の行の taoseru。#415 の本文の文） |
 | `Serifu.Iga4Dan10Atoza` | アトザ | ならば受けて立つ。雑賀の総大将、孫市！ | Then I accept. Face me, Magoichi, commander of Saika! | 追撃が済んだ時（孫市の後） |
+
+### 勝利の会話・勝った後のシーン・エンディング（8 行。#415）
+
+勝利の会話（`Stages.luau` の `kachiKaiwa`。決着の演出の中で戦闘画面のまま）、勝った後のシーン（`victory`）、エンディング（勝った後のシーンの `tsugi`）。キーはシーンの行の形（シーン ID.台本の ID）。
+
+| キー | 話者 | 日本語 | 英訳 | 備考 |
+|---|---|---|---|---|
+| `Serifu.Iga4KachiKaiwa.K01` | 孫市 | 絵巻を取り返すまで、鉄砲を貸す | Until the scroll is recovered, our guns are yours. | 勝利の会話（決着の演出の中。#415 の本文の文） |
+| `Serifu.Iga4Kachi.K01` | 孫市 | 風魔が攻めてくる、というのは狐白の流言だったか | So 'Fuma is coming to attack' was Kohaku's rumor. | 勝った後のシーン |
+| `Serifu.Iga4Kachi.K02` | アトザ | 我らは狐白を止めに来ただけだ | We came only to stop Kohaku. | 勝った後のシーン |
+| `Serifu.Iga4Kachi.K03` | 令 | 結…？ 結がいない！ | Yui...? Yui is gone! | 勝った後のシーン（祭壇へ戻る） |
+| `Serifu.Iga4Kachi.K04` | 岩爺 | 狐白め…結を、伊賀の絵巻ごと連れ去ったか | Kohaku... took Yui, and the Iga scroll with her. | 勝った後のシーン。her は結 |
+| `Serifu.Iga4Kachi.K05` | アトザ | 連合を雑賀へ呼べば、結も付いてくる。…初めから、それが狙いか | Lure the alliance to Saika, and Yui follows. ...That was the aim from the start. | 勝った後のシーン |
+| `Serifu.Iga4Ending.N01` | 狐白 | …風魔、甲賀、雑賀、伊賀。四つ、そろった。 | ...Fuma, Koga, Saika, Iga. All four, gathered. | エンディング |
+| `Serifu.Iga4Ending.N02` | 岩爺 | 結… | Yui... | エンディング（#415 の本文の文）。この後に暗転 |
 
 ## 長さ
 

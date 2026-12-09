@@ -393,6 +393,8 @@ end
 
 -- 決着の演出を終える処理（下で定義する）
 local endKetchaku: (current: Session) -> ()
+-- 下で定める（続けて流すシーン #415 のため、endScene から呼ぶ）
+local beginScene: (current: Session, sceneId: string?) -> ()
 
 -- 決着の演出からリザルトへ進める待ちを掛ける。掛け直したら前の待ちは何もしない
 local function machiKetchaku(current: Session, seconds: number)
@@ -408,7 +410,8 @@ end
 -- イベントシーンのフェーズを終えて次のフェーズへ進める。シーンを流していなければ何もしない。
 -- 決着の演出の中の会話なら、会話を飛ばして勝敗の表示へ進める（フェーズは変えない）
 local function endScene(current: Session)
-	if session ~= current or not current.scene then
+	local run = current.scene
+	if session ~= current or not run then
 		return
 	end
 	current.scene = nil
@@ -422,13 +425,19 @@ local function endScene(current: Session)
 		end
 		return
 	end
+	-- 続けて流すシーン（EventScenes の tsugi。#415）があれば、同じフェーズのまま流す（スキップの集計は流し直しで始め直す）
+	local ended = EventScenes.get(run.id)
+	if ended and ended.tsugi and EventScenes.get(ended.tsugi) then
+		beginScene(current, ended.tsugi)
+		return
+	end
 	if transition("SceneEnd") then
 		afterScene(current)
 	end
 end
 
 -- イベントシーンのフェーズを始める。流すシーンが無いか定義に無ければ、すぐ次のフェーズへ進める
-local function beginScene(current: Session, sceneId: string?)
+function beginScene(current: Session, sceneId: string?)
 	local scene = EventScenes.get(sceneId)
 	if not scene then
 		if sceneId then

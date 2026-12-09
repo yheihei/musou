@@ -489,6 +489,47 @@ local gyo: { { string } } = {
 		"ならば受けて立つ。雑賀の総大将、孫市！",
 		"Then I accept. Face me, Magoichi, commander of Saika!",
 	},
+	-- 伊賀4 の勝利の会話・勝った後のシーン・エンディング（#415。EventScenes.luau の Iga4KachiKaiwa・Iga4Kachi・Iga4Ending）
+	{
+		"Serifu.Iga4KachiKaiwa.K01",
+		"絵巻を取り返すまで、鉄砲を貸す",
+		"Until the scroll is recovered, our guns are yours.",
+	},
+	{
+		"Serifu.Iga4Kachi.K01",
+		"風魔が攻めてくる、というのは狐白の流言だったか",
+		"So 'Fuma is coming to attack' was Kohaku's rumor.",
+	},
+	{
+		"Serifu.Iga4Kachi.K02",
+		"我らは狐白を止めに来ただけだ",
+		"We came only to stop Kohaku.",
+	},
+	{
+		"Serifu.Iga4Kachi.K03",
+		"結…？ 結がいない！",
+		"Yui...? Yui is gone!",
+	},
+	{
+		"Serifu.Iga4Kachi.K04",
+		"狐白め…結を、伊賀の絵巻ごと連れ去ったか",
+		"Kohaku... took Yui, and the Iga scroll with her.",
+	},
+	{
+		"Serifu.Iga4Kachi.K05",
+		"連合を雑賀へ呼べば、結も付いてくる。…初めから、それが狙いか",
+		"Lure the alliance to Saika, and Yui follows. ...That was the aim from the start.",
+	},
+	{
+		"Serifu.Iga4Ending.N01",
+		"…風魔、甲賀、雑賀、伊賀。四つ、そろった。",
+		"...Fuma, Koga, Saika, Iga. All four, gathered.",
+	},
+	{
+		"Serifu.Iga4Ending.N02",
+		"結…",
+		"Yui...",
+	},
 }
 
 return gyo
