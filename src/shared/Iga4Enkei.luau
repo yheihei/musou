@@ -36,13 +36,13 @@ local Iga4Chikei = require("./Iga4Chikei")
 
 local Iga4Enkei = {}
 
-Iga4Enkei.VERSION = "2026-12-09.1"
+Iga4Enkei.VERSION = "2026-12-09.2"
 Iga4Enkei.STAGE = "Iga4"
 -- 区画のフォルダの下に置く Model の名前と、印の Attribute
 Iga4Enkei.MODEL = "Enkei"
 Iga4Enkei.MARK = "Iga4Enkei"
 -- 部品の数の上限
-Iga4Enkei.BUHIN_MAX = 80
+Iga4Enkei.BUHIN_MAX = 90
 -- 区画の大きさ（配置の構成 Haichi.luau の Iga4 の区画と同じ値。検査が照らす）
 Iga4Enkei.KUKAKU = { sizeX = 1000, sizeZ = 1200 }
 -- 埋める層の塊を、地形の上面からどれだけ下に埋めるか（地形は 4 のマスで描かれ、遠くでは粗い形になるので余裕を取る）
@@ -222,6 +222,8 @@ Iga4Enkei.MOYO = {
 	ZURE = { 0, 0.28, -0.22, 0.12, -0.3, 0.2, -0.1 },
 	TAKASA = { 0.55, 1, 0.3, 0.8, 0.45, 0.95, 0.15, 0.7, 0.4, 0.85 },
 	OKU_ZURE = { 0, 70, -40, 110, 30, -20, 90 },
+	-- 埋める裾の 1 本ごとに、見る向きの面の中で傾ける角（度。大きさだけを使い、向きは組む時に地形から決める）
+	SUSO_KATAMUKI = { 24, 20, 26, 22, 20, 25, 8, 21 },
 }
 -- 埋める層の頂を探す時に、縁に沿って動かす幅（列の間隔に掛ける。両側へ）
 Iga4Enkei.SAGASU_YOKO = 0.2
@@ -231,8 +233,10 @@ Iga4Enkei.IWA_KANKAKU = 3
 -- 裾（角を上にした塊は下の角も尖るので、低い所から見ると峰の間の下に空や下の角が抜ける。その下を、縁に沿って横たえた
 -- 長い塊で埋める）。縁に沿った kara〜made を kazu 本で覆い、断面は正方形を 45 度回した菱形（半分の幅 futosa の辺）。
 -- 奥の層の裾は、縁から kyori 先に、上の稜を高さ ue に置く。手前の層の裾（sagasu がある行）は、縁からの距離 sagasu の
--- 範囲で稜線（縁に沿った地形の高さの平均がいちばん高い所）を探し、手前の層の塊と同じく地形の中に埋める。部品の大きさの
--- 上限 2048 に収める
+-- 範囲で稜線（縁に沿った地形の高さの平均がいちばん高い所）を探し、手前の層の塊と同じく地形の中に埋める。手前の層の裾は
+-- 1 本の長い稜だと上が平らな帯に見える（#401 の PM判断 2026-12-09 17:10）ので、短く分けて隣と SUSO_KASANE だけ重ね、
+-- 長さ（模様の OOKISA）と傾き（SUSO_KATAMUKI の大きさ。向きは地形の高い側の端を上げる）を 1 本ごとに変えて、稜を
+-- ぎざぎざにする。部品の大きさの上限 2048 に収める
 export type Fumoto = {
 	gawa: string,
 	kara: number,
@@ -249,9 +253,11 @@ Iga4Enkei.FUMOTO = {
 	{ gawa = "W", kara = -1500, made = 1250, kazu = 2, kyori = 990, ue = 420, futosa = 200 },
 	{ gawa = "S", kara = -1020, made = 1020, kazu = 1, kyori = 840, ue = 190, futosa = 150 },
 	-- 東・西の 2 層目の峰の下（尾根から平野ごしに見ると、読み込みの外の峰の塊の下の角が浮いて見える）
-	{ gawa = "E", kara = -600, made = 760, kazu = 1, futosa = 70, sagasu = { 340, 470 } },
-	{ gawa = "W", kara = -600, made = 760, kazu = 1, futosa = 70, sagasu = { 340, 470 } },
+	{ gawa = "E", kara = -600, made = 760, kazu = 4, futosa = 70, sagasu = { 340, 470 } },
+	{ gawa = "W", kara = -600, made = 760, kazu = 4, futosa = 70, sagasu = { 340, 470 } },
 } :: { Fumoto }
+-- 埋める裾の 1 本の長さに足す、隣と重ねる長さ（縁に沿った間隔に掛ける。OOKISA のいちばん小さい倍率でも隙間が空かない）
+Iga4Enkei.SUSO_KASANE = 0.35
 -- 側ごとの、見る向きの面の向き（yaw。塊のローカルの X が縁に沿う）
 Iga4Enkei.MUKI = { N = 0, S = 180, E = 90, W = -90 }
 
@@ -472,6 +478,7 @@ function Iga4Enkei.karadaOf(takasa: ((x: number, z: number) -> (number, number?)
 		end
 	end
 	-- 裾
+	local suso = 0
 	for _, fumoto in Iga4Enkei.FUMOTO do
 		local nagasa = (fumoto.made - fumoto.kara) / fumoto.kazu
 		local tate = fumoto.gawa == "N" or fumoto.gawa == "S"
@@ -507,6 +514,13 @@ function Iga4Enkei.karadaOf(takasa: ((x: number, z: number) -> (number, number?)
 				end
 			end
 			local x, z = tenOf(d, ichi)
+			-- 埋める裾は、長さと傾きを 1 本ごとに変える
+			local sx, roll = nagasa, 0
+			if umeruKa then
+				suso += 1
+				sx = nagasa * (1 + Iga4Enkei.SUSO_KASANE) * hiku(M.OOKISA, suso)
+				roll = hiku(M.SUSO_KATAMUKI, suso)
+			end
 			local k: Karada = {
 				so = if umeruKa then "Mae" else "Oku",
 				gawa = fumoto.gawa,
@@ -514,16 +528,27 @@ function Iga4Enkei.karadaOf(takasa: ((x: number, z: number) -> (number, number?)
 				x = round(x),
 				y = 0,
 				z = round(z),
-				sx = round(nagasa),
+				sx = round(sx),
 				sy = fumoto.futosa * 2,
 				sz = fumoto.futosa * 2,
 				yaw = Iga4Enkei.MUKI[fumoto.gawa],
 				pitch = 45,
-				roll = 0,
+				roll = roll,
 				fumoto = true,
 			}
 			if umeruKa then
-				k.y = umeruY(k)
+				-- 傾けた塊を地形の範囲の中に収める。傾ける向きは、沈みが浅いほう（地形の高い側の端を上げる）
+				local hx, _, hz = Iga4Enkei.hanbunOf(k)
+				k.x = round(math.clamp(k.x, hani.minX + hx + kizami, hani.maxX - hx - kizami))
+				k.z = round(math.clamp(k.z, hani.minZ + hz + kizami, hani.maxZ - hz - kizami))
+				local ue = umeruY(k)
+				k.roll = -roll
+				local gyaku = umeruY(k)
+				if gyaku > ue then
+					k.y = gyaku
+				else
+					k.roll, k.y = roll, ue
+				end
 			else
 				k.y = round((fumoto.ue :: number) - fumoto.futosa * math.sqrt(2))
 			end

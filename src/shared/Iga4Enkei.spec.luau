@@ -42,10 +42,11 @@ local function hajimari(text: string, prefix: string): boolean
 end
 
 test(
-	"遠景は角を上へ回した塊の山並み（3 つの層と奥の裾）と下地の板だけ。楕円・家・明かりは無く、数は上限 80 の内で、部品は Roblox の大きさの上限に収まる",
+	"遠景は角を上へ回した塊の山並み（3 つの層と奥の裾）と下地の板だけ。楕円・家・明かりは無く、数は上限 90 の内で、部品は Roblox の大きさの上限に収まる",
 	function()
 		expect(Iga4Enkei.buhinOf()).toEqual(list)
-		expect(Iga4Enkei.BUHIN_MAX <= 80).toBe(true)
+		-- 描く数を伊賀3 の本陣から北の最大（153）の 1.2 倍の内に収める見込みの数（#401）
+		expect(Iga4Enkei.BUHIN_MAX <= 90).toBe(true)
 		expect(#list <= Iga4Enkei.BUHIN_MAX).toBe(true)
 		local zenbu = 0
 		for _, nami in Iga4Enkei.NAMI do
@@ -477,6 +478,88 @@ test(
 			end
 			if mieru * 2 <= zenbu then
 				error(`{miru.name}: 奥の層が見える向きが {mieru}/{zenbu}`)
+			end
+		end
+	end
+)
+
+test(
+	"東・西の手前の層の裾は、短く分けて隣と重ね、傾ける: 西の尾根から東・東の山から西の画で、裾が手前の層の稜線になる所に、2 度の幅で平らな所が無い（#401）",
+	function()
+		-- 埋める裾の 1 本ずつ（縁に沿って並ぶ順）。模様の大きさで傾き（向きは地形で決まる）、隣と隙間なく重なる
+		for _, fumoto in Iga4Enkei.FUMOTO do
+			if fumoto.sagasu == nil then
+				continue
+			end
+			expect(fumoto.kazu >= 3).toBe(true)
+			local hon: { Iga4Enkei.Karada } = {}
+			for _, k in karada do
+				if k.fumoto and k.so == "Mae" and k.gawa == fumoto.gawa then
+					table.insert(hon, k)
+				end
+			end
+			expect(#hon).toBe(fumoto.kazu)
+			for _, k in hon do
+				expect(k.roll ~= 0).toBe(true)
+			end
+			for index = 2, #hon do
+				local a, b = hon[index - 1], hon[index]
+				local aida = math.abs(if fumoto.gawa == "N" or fumoto.gawa == "S" then b.x - a.x else b.z - a.z)
+				expect(aida < (a.sx + b.sx) / 2).toBe(true)
+			end
+		end
+		local dai: { [string]: Iga4Chikei.Dai } = {}
+		for _, kyoten in Iga4Chikei.KYOTEN do
+			dai[kyoten.id] = kyoten
+		end
+		local yomikomi = Iga4Chikei.MIRU_KYORI.yomikomi
+		for _, miru in { { id = "OneToride", gawa = "E", yaw = 90 }, { id = "KohakuJin", gawa = "W", yaw = -90 } } do
+			local p = dai[miru.id]
+			local eye = Iga4Chikei.takasa(p.x, p.z) + Iga4Chikei.MIRU_TAKASA
+			local erabareta: { Iga4Enkei.Karada } = {}
+			for _, k in karada do
+				if k.so == "Mae" and k.gawa == miru.gawa then
+					table.insert(erabareta, k)
+				end
+			end
+			-- 向きごとの手前の層の稜線の仰角と、それが裾か
+			local sen: { { kaku: number, fumoto: boolean } } = {}
+			local fumotoKazu = 0
+			for zure = -40, 40, 0.5 do
+				local rad = math.rad(miru.yaw + zure)
+				local dx, dz = math.sin(rad), -math.cos(rad)
+				local best, fumoto = -90, false
+				local d = yomikomi
+				while d <= 3200 do
+					for _, k in erabareta do
+						local ue = Iga4Enkei.ueOf(k, p.x + dx * d, p.z + dz * d)
+						if ue then
+							local kaku = math.deg(math.atan2(ue - eye, d))
+							if kaku > best then
+								best, fumoto = kaku, k.fumoto == true
+							end
+						end
+					end
+					d += 8
+				end
+				table.insert(sen, { kaku = best, fumoto = fumoto })
+				if fumoto then
+					fumotoKazu += 1
+				end
+			end
+			-- 裾が稜線になる向きはある（峰の間の下を埋めている）が、続けて 5 つ（2 度）が裾の所では、仰角が 0.25 度以上動く
+			expect(fumotoKazu > 0).toBe(true)
+			for index = 1, #sen - 4 do
+				local zenbu, hiku, taka = true, math.huge, -math.huge
+				for j = index, index + 4 do
+					zenbu = zenbu and sen[j].fumoto
+					hiku, taka = math.min(hiku, sen[j].kaku), math.max(taka, sen[j].kaku)
+				end
+				if zenbu and taka - hiku < 0.25 then
+					error(
+						`{miru.id} の向き {miru.yaw - 40 + (index - 1) * 0.5} から 2 度、裾の稜が平ら（{taka - hiku} 度）`
+					)
+				end
 			end
 		end
 	end
