@@ -181,11 +181,20 @@ local function bashoHaichi(
 		local toward = Vector3.new(base.Position.X - center.X, 0, base.Position.Z - center.Z)
 		return center, y, if toward.Magnitude > 1 then toward.Unit else Vector3.new(0, 0, 1)
 	end
+	-- 寄せたショット（シーンの欄 yori。#415 の side④）は、役者が画の高さの割合に写る距離まで拠点の中心へ寄せ、目の高さから
+	-- 体の中ほどを見る
+	local yori = EventScenes.yoriOf(scene)
 	for shot, id in scene.shotBasho or {} do
 		if not camera[shot] then
 			local center, y, toward = hanteiOf(id)
 			local kyoten = kyotenOf[id]
-			if center and kyoten then
+			if center and yori then
+				local eyeX, eyeZ = center.X + toward.X * yori.kyori, center.Z + toward.Z * yori.kyori
+				local jimen = Ground.heightAt(eyeX, eyeZ, y + 60) or y
+				local eyeY = math.max(y + yori.takasa, jimen + yori.jimen)
+				camera[shot] =
+					CFrame.lookAt(Vector3.new(eyeX, eyeY, eyeZ), Vector3.new(center.X, y + yori.miru, center.Z))
+			elseif center and kyoten then
 				local kyori = math.clamp(
 					math.min(kyoten.size.X, kyoten.size.Z) * BASHO_CAMERA_RATE,
 					BASHO_CAMERA_MIN,

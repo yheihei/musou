@@ -1226,6 +1226,14 @@ export type TojoSection = {
 	Kasane: boolean,
 }
 
+export type EventSceneYoriSection = {
+	Fov: number,
+	YakushaTakasa: number,
+	MeTakasa: number,
+	MiruTakasa: number,
+	JimenYoyu: number,
+}
+
 export type JittaikakenSection = {
 	AppearRadius: number,
 	DisappearRadius: number,
@@ -3412,6 +3420,7 @@ export type Config = {
 	Kasanari: KasanariSection,
 	Engun: EngunSection,
 	Tojo: TojoSection,
+	EventSceneYori: EventSceneYoriSection,
 	Jittaikaken: JittaikakenSection,
 	Kata: KataSection,
 	Kosen: KosenSection,
@@ -7195,6 +7204,16 @@ local Config: Config = {
 		-- 体を見せる瞬間にも同じ煙をもう 1 回重ねるか（Vfx.smoke は 0.6 秒で消え、0.25 秒後には 7 割ほど透けているので、
 		-- 体が煙の中から現れるように重ねる。false にすると最初の 1 回だけ）
 		Kasane = true,
+	},
+
+	-- イベントシーンの寄せたショット（#415 の PM判断 2026-12-09 17:10 の side④。シーンの欄 yori。EventScenes.yoriOf）。
+	-- 目印の無いショット（shotBasho）のカメラを、役者が画の高さの yori の割合に写る距離まで役者の立ち位置へ寄せる
+	EventSceneYori = {
+		Fov = 70, -- シーンのカメラの縦の視野角（度。EventSceneController は変えないので Roblox の既定の 70）
+		YakushaTakasa = 5, -- 役者の全高（スタッド。体の全高は 5 にそろえてある）
+		MeTakasa = 4, -- カメラの、役者の足元からの高さ（目の高さ。少し見下ろす）
+		MiruTakasa = 2.5, -- 見る先の、役者の足元からの高さ（体の中ほど。役者が画の上下の真ん中に来る）
+		JimenYoyu = 2, -- カメラの下が坂で高い時に、カメラを地面から離す高さの下限
 	},
 
 	-- 実体化圏。プレイヤーの周りに入った上忍と首領（両軍）と両軍の部隊の下忍を個体として出し、全員のプレイヤーから離れたら

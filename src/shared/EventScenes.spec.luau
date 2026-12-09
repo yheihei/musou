@@ -321,3 +321,40 @@ test(
 		expect(#EventScenes.check(warui)).toBe(2)
 	end
 )
+
+test(
+	"寄せたショット（#415 の side④）: 伊賀4 の勝った後のシーンとエンディングだけ役者が画の高さの約 3 分の 1 に写る距離へ寄せ、ほかは今のまま",
+	function()
+		local c = Config.EventSceneYori
+		for key, scene in EventScenes.definitions do
+			local yori = EventScenes.yoriOf(scene)
+			if key == "Iga4Kachi" or key == "Iga4Ending" then
+				expect(scene.yori).toBe(1 / 3)
+				local y = yori :: EventScenes.Yori
+				-- 距離 d で見える縦の幅 2·d·tan(Fov/2) に、全高がちょうど 3 分の 1
+				local mieru = 2 * y.kyori * math.tan(math.rad(c.Fov / 2))
+				expect(math.abs(c.YakushaTakasa / mieru - 1 / 3) < 1e-6).toBe(true)
+				-- Fov 70・全高 5 で約 10.7（今の引いたショットの下限 14 より近い）
+				expect(y.kyori > 10 and y.kyori < 11.5).toBe(true)
+				-- 目の高さから体の中ほどを見る（少し見下ろす）
+				expect(y.takasa > y.miru).toBe(true)
+			else
+				expect(scene.yori).toBe(nil)
+				expect(yori).toBe(nil)
+			end
+		end
+		-- 欄の誤りは check が拾う
+		local base = EventScenes.get("Iga4Kachi") :: EventScenes.EventScene
+		local function kaeta(henko: { [string]: any }): EventScenes.EventScene
+			local scene = table.clone(base) :: any
+			for k, v in henko do
+				scene[k] = v
+			end
+			return scene
+		end
+		expect(#EventScenes.check(kaeta({ yori = 0 }))).toBe(1)
+		expect(#EventScenes.check(kaeta({ yori = 1.2 }))).toBe(1)
+		expect(EventScenes.yoriOf(kaeta({ yori = 1.2 }))).toBe(nil)
+		expect(#EventScenes.check(kaeta({ shotBasho = {} }))).toBe(1)
+	end
+)

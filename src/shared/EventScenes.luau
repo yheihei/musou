@@ -24,6 +24,9 @@
 -- - 手順に shutsugeki・zaisen・taijo を置くと、出撃しているキャラクターと最終離脱した上忍（Joken）で流すかが決まる（#184）。
 --   流さない手順は時刻にも数えない。サーバーが Joken を決めて PlayEventScene に添え、全クライアントが同じ順で進める
 -- - shotBasho・yakushaBasho は、目印がまだ無いショットと役者を、指定の拠点のそばに出す（目印があれば目印が先。#184）
+-- - yori を書いたシーンは、目印の無いショット（shotBasho）のカメラを、役者が画の高さの yori の割合（1/3 なら約 3 分の 1）に
+--   写る距離まで、拠点の中心（役者の立ち位置）へ寄せる（#415 の side④。距離は yoriOf、値は Config.luau の EventSceneYori 節）。
+--   省くと今までの引いたショット。目印のあるショットは変えない
 -- - tsugi を書いたシーンは、終わった時（長さが過ぎたか全員がスキップした）に、同じフェーズのまま続けて tsugi のシーンを流す
 --   （#415。伊賀4 の勝った後のシーン → エンディング。続けたシーンもスキップできる）
 
@@ -88,6 +91,17 @@ export type EventScene = {
 	yakushaBasho: { [string]: string }?,
 	-- このシーンが終わった時に、同じフェーズのまま続けて流すシーンの ID（#415）。省くと続けない
 	tsugi: string?,
+	-- 目印の無いショットで、役者が画の高さに占める割合（0 より大きく 1 より小さい。#415 の side④）。省くと寄せない
+	yori: number?,
+}
+
+-- 寄せたショット（yoriOf）の、役者の立ち位置の中心からのカメラの水平の距離と、足元からのカメラの高さ・見る先の高さ・
+-- カメラを地面から離す高さの下限（スタッド）
+export type Yori = {
+	kyori: number,
+	takasa: number,
+	miru: number,
+	jimen: number,
 }
 
 -- 始める時刻（シーンの開始からの秒）を付けた手順
@@ -279,6 +293,8 @@ local definitions: { [string]: EventScene } = {
 			KariRei = "Saidan",
 		},
 		tsugi = "Iga4Ending",
+		-- 役者が画の高さの約 3 分の 1 に写るまで寄せる（#415 の side④）
+		yori = 1 / 3,
 		steps = {
 			{ kind = "Camera", shot = "Honjin" },
 			{ kind = "Appear", yakusha = "KariMagoichi" },
@@ -334,6 +350,7 @@ local definitions: { [string]: EventScene } = {
 		id = "Iga4Ending",
 		shotBasho = { Higashi = "KohakuJin", Saidan = "Saidan" },
 		yakushaBasho = { KariKohakuSai = "KohakuJin", KariGanziRen = "Saidan" },
+		yori = 1 / 3,
 		steps = {
 			{ kind = "Camera", shot = "Higashi" },
 			{ kind = "Appear", yakusha = "KariKohakuSai" },
@@ -534,6 +551,22 @@ function EventScenes.shotsOf(scene: EventScene): { string }
 end
 
 -- 台本の誤りを並べる。誤りが無ければ空
+-- シーン scene の寄せたショットの距離と高さ（#415 の side④）。yori を書いていなければ nil。距離は、縦の視野角 Fov で役者の
+-- 全高 YakushaTakasa が画の高さの yori の割合になる d = 全高 / (yori × 2 × tan(Fov / 2))（Fov 70・全高 5・1/3 で約 10.7）
+function EventScenes.yoriOf(scene: EventScene): Yori?
+	local wari = scene.yori
+	if wari == nil or wari <= 0 or wari >= 1 then
+		return nil
+	end
+	local c = Config.EventSceneYori
+	return {
+		kyori = c.YakushaTakasa / (wari * 2 * math.tan(math.rad(c.Fov / 2))),
+		takasa = c.MeTakasa,
+		miru = c.MiruTakasa,
+		jimen = c.JimenYoyu,
+	}
+end
+
 function EventScenes.check(scene: EventScene): { string }
 	local problems = {}
 	local appeared: { [string]: boolean } = {}
@@ -579,6 +612,19 @@ function EventScenes.check(scene: EventScene): { string }
 			if (step.time or 0) <= 0 then
 				table.insert(problems, `{where} に秒数が無い`)
 			end
+		end
+	end
+	-- 寄せたショット（#415 の side④）は、目印の無いショットを拠点のそばに出すシーンだけで、割合は 0 と 1 の間
+	local yori = scene.yori
+	if yori ~= nil then
+		if yori <= 0 or yori >= 1 then
+			table.insert(problems, `{scene.id} の寄せる割合 {yori} は 0 と 1 の間でない`)
+		end
+		if not scene.shotBasho or next(scene.shotBasho) == nil then
+			table.insert(
+				problems,
+				`{scene.id} は寄せる割合を書いたが、拠点のそばに出すショットが無い`
+			)
 		end
 	end
 	-- 続けて流すシーン（#415）は表にあり、戦闘画面のまま流す会話でない。自分へは続けない

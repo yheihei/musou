@@ -3687,6 +3687,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Tobidogu = Config.Tobidogu
 	-- 天気（#404。仮の値。値は Tenki.spec.luau と Keshiki.spec.luau が確かめる）
 	SNAPSHOT.Tenki = Config.Tenki
+	-- イベントシーンの寄せたショット（#415 の side④。値は EventScenes.spec.luau が確かめる）
+	SNAPSHOT.EventSceneYori = Config.EventSceneYori
 	-- 伊賀4（#399）の値は、Config の終わりで各節の表へ足す（値は Iga4.spec.luau が確かめる。Kata 節の Kojin・Hamari・
 	-- Kari は上で今の値と比べている）
 	SNAPSHOT.Butai.Heisu.Iga4 = Config.Butai.Heisu.Iga4
