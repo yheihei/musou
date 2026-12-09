@@ -6,7 +6,8 @@ Kids（5〜8 歳）・Select（9〜15 歳）・16 歳以上のどれにも届く
 決め手は暴力の 1 項目。
 人型の忍者を、繰り返し、刀や手裏剣で倒す。
 血・傷・体のばらばらは無く、絵柄はデフォルメで、倒れた体は 2〜3 秒で消える。
-公式の区分の説明では、これは「繰り返す軽い暴力」で Mild に当たる。
+公式の区分の説明で Mild は「繰り返す軽い暴力」までなので、ここに当たると読んだ。
+「軽い暴力」の定義は今のヘルプに無く、消えた前の案内ページの例で判断した。
 倒れた体が残る秒数を「現実的な反応」と取られると Moderate になる。
 
 この文書は 2026-12-09 の main（`7dda77b3`）の中身と、同じ日の公式ページで書いた。
@@ -15,6 +16,7 @@ Kids（5〜8 歳）・Select（9〜15 歳）・16 歳以上のどれにも届く
 ## 公式の決まり
 
 出典は次の 3 つ。英語の問いの文はここから写した。
+案内ページの文は、そのソースの GitHub（`Roblox/creator-docs` の `a98a0b13`）から読んだ。
 
 - 質問票の案内 https://create.roblox.com/docs/production/promotion/content-ratings （ソースの最終更新 2026-11-11）
 - Kids と Select の条件 https://create.roblox.com/docs/production/publishing/kids-and-select
@@ -52,7 +54,7 @@ Kids（5〜8 歳）・Select（9〜15 歳）・16 歳以上のどれにも届く
 - IARC の部の問いの文（下の表の英語は案内ページの見出しで、画面の文とは照らしていない）
 - IARC の答えから Minimal・Mild・Moderate を決める対応表（今の案内ページに無い）
 
-対応表は、2026-11-11 に消えた前の案内ページ（content-maturity）にあった。
+対応表は、2026-11-11 に消えた前の案内ページ（content-maturity、`Roblox/creator-docs` の `031a0e3f` の版）にあった。
 そこでは、0 になった瞬間に消える体が Mild の例で、現実的に見える暴力や死が Moderate の例だった。
 今もこの考え方で決まるかは未確認。
 
@@ -97,12 +99,13 @@ Kids（5〜8 歳）・Select（9〜15 歳）・16 歳以上のどれにも届く
 奥義で寄るカメラは無い（`src/client/Controllers/KataEnshutsuController.luau:2`）。
 台本の場面だけカメラを固定するが、そこでは戦わない（`src/client/Controllers/EventSceneController.luau:408`）。
 
-画は次で確かめた。どれも血は無く、倒れた下忍が地面に寝ている。
+画は次で確かめた。どれにも血は写っていない。
 
-- 伊賀1 `docs/shots/376/2026-12-06-iga1-mae.jpg`
-- 伊賀2 `docs/shots/159/2026-11-29-iga2-toshi-yoru-toride11.jpg`
-- 伊賀3 `docs/shots/376/2026-12-06-iga3-mae.jpg`
-- 倒れた下忍の群れ `docs/shots/142/2026-11-02-taore-mure.jpg`
+- 伊賀2 の夜の乱戦と、地面に寝る下忍 `docs/shots/159/2026-11-29-iga2-toshi-yoru-toride11.jpg`
+- 伊賀3 の 7 人の将の当たりの前後（赤いのは地面の予兆の枠） `docs/shots/426/2026-12-09-7nin-atari.jpg`
+- 伊賀1・伊賀4 の刃の爪痕（白と水色） `docs/shots/449/2026-12-09-tsumeato-iga1-iga4.jpg`
+- 倒れた下忍の群れ（試験の場） `docs/shots/142/2026-11-02-taore-mure.jpg`
+- 伊賀1 の画は戦いの前だけ（`docs/shots/376/2026-12-06-iga1-mae.jpg`）で、伊賀1 の戦う場面の画は見ていない
 
 答えの案は次のとおり。
 
@@ -133,14 +136,21 @@ Realistic を選ぶと、区分が上がる見込みがある（hyp）。
 このゲームの体は倒れて 2〜3 秒寝てから消えるので、その間にある。
 案は Unrealistic とした（痛み・血・傷が無いため）。
 
-血に見えるものは次の 3 つで、どれも体から流れる液体ではない。
+赤い見た目は次のとおりで、どれも体から流れる液体ではない。
 
 - 気絶の見た目は、体の暗い赤の光と頭の上の赤い火花（`src/server/Combat/Vfx.luau:83`・`:517`）
-- 鬼神化は、強くなった間の赤い気（`src/shared/Kishinka.luau:2`）
-- 当たりの光は白から薄い黄（`src/server/Combat/Vfx.luau:133`、`src/shared/Config.luau:6090`）
+- 鬼神化の間は、体を赤く縁取る（`src/server/Services/KishinkaService.luau:37`）
+- カルマの瞳術は、目の赤い光（`src/client/Controllers/KusariController.luau:50`）
+- 攻撃の予兆と鉄砲の射線は、地面の赤い枠と帯（`src/shared/Config.luau:13482`）
+- 炎と大火計は橙（`src/server/Combat/Vfx.luau:126`）
+
+当たりの光は白から薄い黄（`src/server/Combat/Vfx.luau:133`、`src/shared/Config.luau:6090`）。
+刃の爪痕は白と水色で、空中と地面に出る。
 
 公式は「赤い粒の効果」を非現実的な血の例に挙げている。
-上の 3 つは傷から出るものではないので、案は「血は無い」とした。
+上の赤はどれも傷から出るものではないので、案は「血は無い」とした。
+当たった体から赤い粒が飛ぶ見た目は見つからなかった。
+もし「非現実的な血」と取られても、Mild の範囲に入る（Mild は「多くの非現実的な血」まで）。
 
 伊賀4（#398 の予定）で増えるものは次のとおり。
 
