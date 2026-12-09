@@ -678,6 +678,8 @@ end
 
 -- 幻として消えた上忍の印（kesu。#159 の PM判断 2026-11-27）。トップレベルのローカルを増やさず、モジュールの表に持つ
 JoninService.kieta = {} :: { [string]: boolean }
+-- 消える時の煙の種類（kesu の kemuri。段の表の JoninKieru の欄。#415 の side②）。無ければ幻の紫の煙
+JoninService.kieKemuri = {} :: { [string]: string }
 
 -- 将の見た目の欄（#331。全身のオーラの種類 aura と、登場した所に出す現れの演出の種類 araware。Config.luau の Aura 節の
 -- 名前）を返す関数の並び。どの将にどの見た目を付けるかを知っている側（強敵は KyotekiService）が、起動の時に 1 回だけ足す
@@ -1355,6 +1357,7 @@ function JoninService.saiki(
 	-- 幻として消えた上忍（kesu）を戻したら、消えた印を外す（次に倒された時は、撃破の札・歓声・撃破数を今までどおり出す。
 	-- #212 の退いた追手の出し直し）
 	JoninService.kieta[id] = nil
+	JoninService.kieKemuri[id] = nil
 	jonin.butai = nil
 	kirihanashiOf[id] = nil
 	jonin.position = { x = position.x, z = position.z }
@@ -1491,13 +1494,15 @@ end
 -- 消す」）。生きている上忍を場から外す仕組みはほかに無いので、データの上では倒れた上忍と同じ（体力 0。再起しない配置の
 -- 上忍に使う）にして defeated で知らせる。先に印（isKieta）を付けるので、聞く側は撃破の知らせ・軍全体の士気の出来事（ShikiService）・台詞を出さず、
 -- 個体は倒れずに煙で消える（JoninKotaiService）。誰の撃破数にも数えない。印は、再起（saiki）で戻すまで残る。率いていた部隊は上忍を失った部隊として残る（撃破と同じ loseJonin。部隊の士気は下がる）。
--- 無敵の間でも消す。いないか、すでに倒れていれば false
-function JoninService.kesu(id: string): boolean
+-- 無敵の間でも消す。いないか、すでに倒れていれば false。kemuri は体が消える時の煙の種類（段の表の JoninKieru の欄。
+-- "Tojo" で共通の煙。省くと幻の紫の煙。#415 の side②）
+function JoninService.kesu(id: string, kemuri: string?): boolean
 	local jonin = find(id)
 	if not jonin or Jonin.isDefeated(jonin) then
 		return false
 	end
 	JoninService.kieta[id] = true
+	JoninService.kieKemuri[id] = kemuri
 	require(ReplicatedStorage.Shared.Tojo).hazusu(JoninService.tojo, id)
 	mutekiMade[id] = nil
 	return JoninService.setHealth(id, 0, nil, "Sonota:Kesu")
@@ -1505,6 +1510,7 @@ end
 
 local function clear()
 	table.clear(JoninService.kieta)
+	table.clear(JoninService.kieKemuri)
 	require(ReplicatedStorage.Shared.Tojo).clear(JoninService.tojo)
 	table.clear(joninList)
 	table.clear(tochakuMachi)

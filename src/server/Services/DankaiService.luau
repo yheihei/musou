@@ -473,7 +473,7 @@ local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 			-- 撃破の知らせ（JoninService.defeated）の処理の中から呼ばれるので、次の順番へ送る（同じ知らせの中で、消した上忍の
 			-- defeated から段の判断へ入り直さない）。倒された 1 人は倒れているので何もしない
 			task.defer(function()
-				if state and JoninService.kesu(id) then
+				if state and JoninService.kesu(id, koka.kemuri) then
 					nokosu("JoninKieru", id)
 				end
 			end)

@@ -182,6 +182,17 @@ test(
 		expect(saru > danOf("Uragiri").joken.byo :: number + danOf("Tsuigeki").joken.byo :: number).toBe(true)
 		-- 倒せない（段が無いので、ずっと）
 		expect(Kyoteki.taosenaiKa(ura, { Chufuku = true, Uragiri = true, Tsuigeki = true })).toBe(true)
+		-- 追撃が済んで消える時は、持ち場へ移す時・登場と同じ共通の煙（#415 の side②。走らせない）。狐白の陣の狐白
+		-- （8 段で消える）は欄を書かず、今までの幻の煙
+		local kemuri: { [string]: string } = {}
+		for _, id in { "Chufuku", "Tsuigeki" } do
+			for _, koka in danOf(id).koka or {} do
+				if koka.shurui == "JoninKieru" then
+					kemuri[(koka.jonin :: { string })[1]] = koka.kemuri or "-"
+				end
+			end
+		end
+		expect(kemuri).toEqual({ KariKohakuUra = "Tojo", KariKohakuSai = "-" })
 		-- 狐白の陣の狐白は 8 段が済むと倒せる行のまま（倒せるようになった時の一言を言って、同じ段の効果で消える）
 		local sai = kyotekiOf("KariKohakuSai")
 		expect(sai.taoseruDan).toBe("Chufuku")

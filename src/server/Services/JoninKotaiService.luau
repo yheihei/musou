@@ -3834,13 +3834,18 @@ local function onDefeated(id: string)
 	if not kotai or kotai.dying then
 		return
 	end
-	-- 幻として消えた上忍（JoninService.kesu。#159 の PM判断 2026-11-27）は、倒れずに煙を残してすぐ消える（煙は 1 秒以上見える）
+	-- 幻として消えた上忍（JoninService.kesu。#159 の PM判断 2026-11-27）は、倒れずに煙を残してすぐ消える（煙は 1 秒以上見える）。
+	-- 煙は段の表の JoninKieru の欄 kemuri で、"Tojo" なら持ち場へ移す時・登場と同じ共通の煙（#415 の side②）
 	if JoninService.isKieta(id) then
 		cancelRun(kotai, os.clock())
 		Kamae.yameru(kotai, os.clock())
 		yameKyotenKogeki(kotai)
 		setTarget(kotai, nil)
-		Vfx.maboroshiKemuri(kotai.root.Position)
+		if JoninService.kieKemuri[id] == "Tojo" then
+			Vfx.smoke(kotai.root.Position)
+		else
+			Vfx.maboroshiKemuri(kotai.root.Position)
+		end
 		despawn(id)
 		return
 	end

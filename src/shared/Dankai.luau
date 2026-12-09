@@ -43,6 +43,8 @@
 --   |           | 次の判断から、配置の方針（攻略・壊しに行く兵器・戦線）で動く。部隊を失った上忍も）。部隊ごとに 1 回だけ書ける |
 --   | JoninKieru | 上忍 jonin のうち、まだ倒れていない人を場から消す（幻。#159 の PM判断 2026-11-27。JoninService.kesu）。誰の撃破数にも |
 --   |            | 数えず、撃破の知らせ・軍全体の士気の出来事・台詞は出さない。率いていた部隊は上忍を失った部隊として残る |
+--   |            | （倒せない強敵の行の上忍は、部隊も同時に敗走で外す。#415 の side⑤。KyotekiService）。煙は kemuri（省くと幻の |
+--   |            | 紫の煙、"Tojo" で共通の煙。#415 の side②） |
 --   | GekihaShirase | 上忍 jonin のうち、倒された人の「{名前}を撃破！」を、率いていた部隊の全滅を待たずに今 1 回出す（#159 の PM判断 |
 --   |               | 2026-11-27 13:20。GundanService.gekihaShirase）。後で部隊が全滅しても、同じ人の知らせは重ねない |
 --   | ShikiAgeru | 軍 gun の軍全体の士気を上げる（#202。量は Config.luau の Dankai 節の ShikiAge の、そのステージのその段の値。相手の軍は下げない。 |
@@ -219,6 +221,9 @@ export type Koka = {
 	-- GekihaShirase: 倒されていれば撃破の知らせを出す上忍のキャラクター ID（配置の部隊の上忍）
 	-- HikeiTsukau: 秘計を使う上忍のキャラクター ID（配置の部隊の上忍）
 	jonin: { string }?,
+	-- JoninKieru: 消える時の煙。"Tojo" は将の登場や持ち場へ移す時と同じ共通の煙（Vfx.smoke。#415 の PM判断 2026-12-09
+	-- 17:10 の side②。倒せない強敵が去る時）。省くと幻の紫の煙（Vfx.maboroshiKemuri。#159）
+	kemuri: "Tojo"?,
 	-- HikeiTsukau: 使う秘計の ID（上忍の持ち込みにあるもの）
 	hikei: string?,
 	-- HikeiTsukau: 使う場所（拠点 kyoten の中心から zure ずれた所。x は東、z は南が +。#320）。省くと上忍の今の場所
@@ -1145,7 +1150,7 @@ definitions.Iga4 = {
 					shurui = "Serifu",
 					narabi = { { speaker = "KariSakuyaRen", hyojo = "Odoroki", id = "Iga4TsuigekiSakuya", at = 1 } },
 				},
-				{ shurui = "JoninKieru", jonin = { "KariKohakuUra" } },
+				{ shurui = "JoninKieru", jonin = { "KariKohakuUra" }, kemuri = "Tojo" },
 			},
 		},
 		-- 10 決着（#415）: 孫市（敵軍の首領）を倒す → 勝ち。雨を止める（雲が切れて西日。景色は勝った後の姿へ進む。雨の無い
@@ -2510,6 +2515,11 @@ function Dankai.check(
 								`{stageId} の段 {dan.id} の{nani} {id} が配置の部隊の上忍に無い`
 							)
 						end
+					end
+					-- 消える時の煙（#415 の side②）は JoninKieru だけの欄で、"Tojo" か省く
+					local kemuri: string? = koka.kemuri
+					if kemuri ~= nil and (koka.shurui ~= "JoninKieru" or kemuri ~= "Tojo") then
+						table.insert(problems, `{stageId} の段 {dan.id} の煙 {kemuri} は使えない`)
 					end
 				elseif koka.shurui == "HikeiTsukau" then
 					if not koka.jonin or #koka.jonin == 0 then
