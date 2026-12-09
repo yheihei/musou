@@ -220,6 +220,11 @@ local function setsuOfRan(ran: Haichi.Tobidogu?): Setsu | false
 	return { shuruiId = ran.shurui, shurui = shurui, yane = ran.yane == true, shikaku = ran.shikaku }
 end
 
+-- 体の行き先を道の障壁の通れる範囲へ寄せる（EnemyService の michiPoint と同じ寄せ方）
+local function yoseruMichi(x: number, z: number): (number, number)
+	return MichiShohekiService.clamp(x, z)
+end
+
 -- 設定の席を配る四角（#425）の世界の位置（拠点の中心 + 四角のずれ）。四角が無ければ nil。拠点の目印を読めない四角は入れず、
 -- 覚えない（次に読み直す）
 local function shikakuSekaiOf(setsu: Setsu): { HeiKumiNarabi.Shikaku }?
@@ -1158,6 +1163,8 @@ function TobidoguService.mochibaOf(butaiId: string): EnemyService.MochibaInfo?
 			params = narabi,
 			hako = hako,
 			shikaku = if setsu then shikakuSekaiOf(setsu) else nil,
+			-- 四角の席は、体の行き先と同じく道の障壁の通れる範囲へ寄せて置く（寄って重なる席は配らない）
+			yoseru = if MichiShohekiService.isActive() then yoseruMichi else nil,
 		}
 	end
 	return yosu

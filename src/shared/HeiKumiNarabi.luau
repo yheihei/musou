@@ -17,7 +17,10 @@
 -- - 席の四角（shikaku。部隊の配置の欄 tobidogu の shikaku を、拠点の中心から世界の位置へ直したもの。伊賀4 の本山の鉄砲櫓の
 --   屋根の下）のある隊は、帯の元の後ろの列の代わりに、四角の中だけに席を配る（shikakuSekiOf）。四角ごとに、長い辺に沿った
 --   列を Retsu まで（四角に入る数まで）、列の中は Aida ずつ真ん中から左右へ。いちばん前の列は並びの向きの側。席の番号は、
---   前の列から、四角を交互に真ん中から外へ。四角の縁から Aida の半分より内だけに置く。入りきらない体は、上と同じく後ろで待つ
+--   前の列から、四角を交互に真ん中から外へ。四角の縁から Aida の半分より内だけに置く。入りきらない体は、上と同じく後ろで待つ。
+--   体の行き先を寄せる関数（yoseru。道の障壁の通れる範囲へ寄せる MichiShohekiService.clamp）を渡すと、席を寄せた先に置き、
+--   寄せた先が四角の外の席と、前の席と Aida より近くなった席は配らない（伊賀4 の櫓の屋根は、拠点の範囲の縁から 3.5 だけ
+--   はみ出して、後ろの列が前の列の上へ寄る）
 -- - 席を配る時（sekiErabu）は、将の体の周りの穴（円。半径に AnaYoyu を足す）と遮る物の箱（HakoYoyu 広げる）に掛かる席を
 --   飛ばし、掛からない席を番号の小さい順（= 真ん中から外へ）に使う。列は穴の所で割れて、その左右に並ぶ（穴の縁へ寄せて
 --   重ねない。飛ばした分だけ外側の席を使い、列の数は変わらない）。穴も箱も無ければ、番号の小さい順のまま。
@@ -44,13 +47,15 @@ export type Shikaku = { x: number, z: number, sizeX: number, sizeZ: number }
 export type SekiTen = { x: number, z: number, retsu: number }
 
 -- 隊の並び。mukiX・mukiZ は並びの向き（水平。長さ 1。帯の向き）、params は組の並べ方の行、hako は席を配らない箱（省ける）、
--- shikaku は席を配る四角（省ける。あれば四角の中だけに配る）。sekiTen は shikaku から作った席の覚え（shikakuSekiOf が書く）
+-- shikaku は席を配る四角（省ける。あれば四角の中だけに配る）、yoseru は体の行き先を寄せる関数（省ける。四角の席だけに使う）。
+-- sekiTen は shikaku から作った席の覚え（shikakuSekiOf が書く）
 export type Narabi = {
 	mukiX: number,
 	mukiZ: number,
 	params: Params,
 	hako: { Hako }?,
 	shikaku: { Shikaku }?,
+	yoseru: ((x: number, z: number) -> (number, number))?,
 	sekiTen: { SekiTen }?,
 }
 
@@ -125,7 +130,7 @@ function HeiKumiNarabi.shikakuSekiOf(narabi: Narabi): { SekiTen }?
 	local params = narabi.params
 	local fuchi = math.max(params.Aida, 0) / 2
 	-- 四角ごと・列ごとの、席の世界の位置（真ん中から外への順）
-	local hyo: { { { Point } } } = {}
+	local hyo: { { { SekiTen } } } = {}
 	local retsuMax = 0
 	for index, s in shikaku do
 		local nagaiX = s.sizeX >= s.sizeZ
@@ -138,14 +143,20 @@ function HeiKumiNarabi.shikakuSekiOf(narabi: Narabi): { SekiTen }?
 		-- いちばん前の列は、短い辺の向きのうち並びの向きの側
 		local mae = if nagaiX then narabi.mukiZ else narabi.mukiX
 		local fugo = if mae < 0 then -1 else 1
-		local retsuList: { { Point } } = {}
+		local retsuList: { { SekiTen } } = {}
 		for r = 1, kazu do
 			local v = fugo * ((kazu - 1) / 2 - (r - 1)) * retsuAida
 			local zurasu = if r % 2 == 0 then params.Chidori * params.Aida else 0
-			local list: { Point } = {}
+			-- retsu には四角の番号を一時に入れる（寄せた先が四角の中かを見る）
+			local list: { SekiTen } = {}
 			if haba >= 0 then
 				for _, u in yokoNarabe(zurasu, params.Aida, haba) do
-					table.insert(list, if nagaiX then { x = s.x + u, z = s.z + v } else { x = s.x + v, z = s.z + u })
+					table.insert(
+						list,
+						if nagaiX
+							then { x = s.x + u, z = s.z + v, retsu = index }
+							else { x = s.x + v, z = s.z + u, retsu = index }
+					)
 				end
 			end
 			retsuList[r] = list
@@ -154,6 +165,8 @@ function HeiKumiNarabi.shikakuSekiOf(narabi: Narabi): { SekiTen }?
 		retsuMax = math.max(retsuMax, kazu)
 	end
 	local seki: { SekiTen } = {}
+	local yoseru = narabi.yoseru
+	local chikai = math.max(params.Aida, 0) - 1e-6
 	for r = 1, retsuMax do
 		local nagasa = 0
 		for _, retsuList in hyo do
@@ -163,7 +176,22 @@ function HeiKumiNarabi.shikakuSekiOf(narabi: Narabi): { SekiTen }?
 			for _, retsuList in hyo do
 				local ten = if retsuList[r] then retsuList[r][ban] else nil
 				if ten then
-					table.insert(seki, { x = ten.x, z = ten.z, retsu = r })
+					local x, z = ten.x, ten.z
+					if yoseru then
+						x, z = yoseru(x, z)
+					end
+					local s = shikaku[ten.retsu]
+					local okeru = math.abs(x - s.x) <= s.sizeX / 2 + 1e-9 and math.abs(z - s.z) <= s.sizeZ / 2 + 1e-9
+					for _, mae in seki do
+						if not okeru then
+							break
+						end
+						local dx, dz = x - mae.x, z - mae.z
+						okeru = dx * dx + dz * dz >= chikai * chikai
+					end
+					if okeru then
+						table.insert(seki, { x = x, z = z, retsu = r })
+					end
 				end
 			end
 		end

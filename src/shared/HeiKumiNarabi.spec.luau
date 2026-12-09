@@ -824,3 +824,106 @@ test(
 		expect(params.MachiUshiro - Config.GeninKotai.Spread > ushiroRetsu).toBe(true)
 	end
 )
+
+test(
+	"四角の席は、行き先を寄せる関数（道の障壁）で寄せた先に置き、四角の外へ出た席と前の席に Aida より近くなった席は配らない",
+	function()
+		local params = HeiKumiNarabi.paramsOf("Teppo") :: HeiKumiNarabi.Params
+		-- 南の縁が z -255 の範囲（四角の北の 3.5 だけが範囲の中）
+		local function yoseru(x: number, z: number): (number, number)
+			return x, math.min(z, -255)
+		end
+		for _, m in { { 0, 1 }, { 0, -1 } } do
+			local narabi = narabiOf(m[1], m[2], params)
+			narabi.shikaku = YAGURA_SHIKAKU
+			narabi.yoseru = yoseru
+			local sekiTen = HeiKumiNarabi.shikakuSekiOf(narabi) :: { HeiKumiNarabi.SekiTen }
+			-- 2 列とも z -255 の線へ寄り、半席ずれた後ろの列は前の列と 1.5 しか離れないので配らない: 四角ごとに 7 席
+			expect(#sekiTen).toBe(14)
+			for a, ten in sekiTen do
+				expect(ten.z).toBe(-255)
+				expect(ten.retsu).toBe(1)
+				expect(HeiKumiNarabi.shikakuNaiKa(narabi, ten)).toBe(true)
+				for b = a + 1, #sekiTen do
+					local other = sekiTen[b]
+					expect(math.sqrt((ten.x - other.x) ^ 2 + (ten.z - other.z) ^ 2) >= params.Aida - 1e-6).toBe(true)
+				end
+			end
+		end
+		-- 四角の外へ寄せる関数なら、席は無い（体はみな後ろで待つ）
+		local narabi = narabiOf(0, 1, params)
+		narabi.shikaku = YAGURA_SHIKAKU
+		narabi.yoseru = function(x: number, _z: number): (number, number)
+			return x, -300
+		end
+		expect(HeiKumiNarabi.sekiKazuOf(narabi)).toBe(0)
+		expect(HeiKumiNarabi.sekiErabu(narabi, { x = 0, z = -300 }, {}, {})).toBe(nil)
+	end
+)
+
+test(
+	"伊賀4 の櫓の隊の席（配置の欄の四角）は、道の障壁の通れる範囲で寄せても屋根の下に残り、寄せ直しても動かない",
+	function()
+		local MichiShoheki = require("./MichiShoheki")
+		local Okiba = require("./Okiba")
+		local STAGE = "Iga4"
+		local haichi = Haichi.get(STAGE) :: Haichi.Haichi
+		local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
+		-- 道の障壁の範囲（Iga3Komono.spec.luau の haniOf と同じ入力）
+		local kyoten = {}
+		for id, item in mejirushi.kyoten do
+			table.insert(kyoten, { id = id, x = item.x, z = item.z, sizeX = item.sizeX, sizeZ = item.sizeZ })
+		end
+		table.sort(kyoten, function(a, b)
+			return a.id < b.id
+		end)
+		local tsunagari = {}
+		for _, item in mejirushi.tsunagari do
+			table.insert(tsunagari, { kyotenA = item.kyotenA, kyotenB = item.kyotenB, keiyuten = item.keiyuten or {} })
+		end
+		local shutsugeki = {}
+		for index, chiten in mejirushi.shutsugekiChiten or {} do
+			table.insert(shutsugeki, { id = tostring(index), x = chiten.x, z = chiten.z })
+		end
+		local okimono = Okiba.resolve(Okiba.listOf(STAGE), { x = 0, z = 0 }, function(ref)
+			local item = mejirushi.kyoten[ref]
+			return if item then { x = item.x, z = item.z } else nil
+		end, function()
+			return nil
+		end)
+		local hani = MichiShoheki.build({
+			kyoten = kyoten,
+			tsunagari = tsunagari,
+			shutsugeki = shutsugeki,
+			taihi = {},
+			rakuseki = {},
+			okimono = okimono,
+		})
+		local function yoseru(x: number, z: number): (number, number)
+			return MichiShoheki.clamp(hani, x, z, Config.MichiShoheki.KotaiFuchi)
+		end
+		-- 櫓の隊の四角を世界の位置へ（拠点の中心 + 欄のずれ）
+		local shikaku: { HeiKumiNarabi.Shikaku } = {}
+		for _, butai in haichi.butai do
+			for _, item in (if butai.tobidogu then butai.tobidogu.shikaku else nil) or {} do
+				local k = mejirushi.kyoten[item.kyoten]
+				table.insert(shikaku, { x = k.x + item.x, z = k.z + item.z, sizeX = item.sizeX, sizeZ = item.sizeZ })
+			end
+		end
+		expect(#shikaku).toBe(2)
+		local params = HeiKumiNarabi.paramsOf("Teppo") :: HeiKumiNarabi.Params
+		for _, m in { { 0, 1 }, { 0, -1 }, { 1, 0 } } do
+			local narabi = narabiOf(m[1], m[2], params)
+			narabi.shikaku = shikaku
+			narabi.yoseru = yoseru
+			local sekiTen = HeiKumiNarabi.shikakuSekiOf(narabi) :: { HeiKumiNarabi.SekiTen }
+			-- 屋根の四角は拠点の範囲の南の縁から 3.5 はみ出すので、2 列は縁の線へ寄って 1 列（四角ごとに 7 席）になる
+			expect(#sekiTen).toBe(14)
+			for _, ten in sekiTen do
+				expect(HeiKumiNarabi.shikakuNaiKa(narabi, ten)).toBe(true)
+				local x, z = yoseru(ten.x, ten.z)
+				expect({ x, z }).toEqual({ ten.x, ten.z })
+			end
+		end
+	end
+)

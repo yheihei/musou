@@ -353,7 +353,7 @@ musou の遊びと作り方の決定事項をまとめる。
 - 隊を率いる将（鉄砲頭）を倒すと、その隊は 20 秒乱れて撃たない
 - 込め直しの秒と予兆の秒の倍率、射線をミニマップに出すかは、策の側が状態として書く（`TobidoguService.setKomenaoshiBairitsu`・`setNeraiBairitsu`・`setMinimap`）。雨の間は撃たず、屋根の下の印（`tobidogu` の `yane`）のある隊だけ撃てる（天気の状態は下の「天気」。TobidoguService は `TenkiService.ameKa` を読むだけ）
 - 射線の帯は、`ReplicatedStorage.Tobidogu` の Attribute `Shasen` に全部の隊の分を 1 つの文字列で書き、クライアントの ShasenController が部品 8 枚を使い回して描く（新しい Remote は無い。途中参加にも届く）。見た目は将の型の予兆の板と同じ作りで、闇と景色の場面の太さ・明るさも同じ決まり
-- 撃てる間、隊の下忍の個体は持ち場（隊の位置 = 帯の出どころの後ろの横 2 列の席。まだ狙ったことの無い隊は、隊の位置の周りの自分の位置）に留まり、最後に狙った向きを向いて、構える → 狙う → 撃つ → 込め直す、を隊の周期に合わせて見せる（#403。鉄砲の組）。近づいて斬りに来ない。雨で撃てなくなると、刀に持ち替えて今までどおり斬りに来る。乱れている間は持ち場で構えたまま撃たない
+- 撃てる間、隊の下忍の個体は持ち場（隊の位置 = 帯の出どころの後ろの横 2 列の席。席は 48 まで、本山の鉄砲櫓の隊は屋根の下の四角の中だけで、席の無い体は後ろの円で待って空いた席を埋める。まだ狙ったことの無い隊は、隊の位置の周りの自分の位置）に留まり、最後に狙った向きを向いて、構える → 狙う → 撃つ → 込め直す、を隊の周期に合わせて見せる（#403。鉄砲の組）。近づいて斬りに来ない。雨で撃てなくなると、刀に持ち替えて今までどおり斬りに来る。乱れている間は持ち場で構えたまま撃たない
   - 持ち場に留めるのはサーバー（`EnemyService.setMochibaProvider` に TobidoguService が登録。プレイヤー・個体戦の相手・単騎の上忍を狙わせない）。飛び道具の欄の無い部隊の道は変わらない
   - モーションの組（`Motions.HeiKumi`。下忍の共通のモーション `Motions.Genin` の横）は、種類の行の `Kumi` で選ぶ（ステージでは分けない）。項目の ID が 0 の間は、公開なしの骨の表（`src/shared/HeiKumiTeppo.luau`。キーは `kensho/meshy-rig/tools/ugoki/hito_teppo.py`、書き出しは `hito_clips.py Teppo`）を流す。Meshy のクリップを公開したら `Motions.HeiKumi` に ID を書くと、その項目だけクリップに替わる
   - 合図は 1 隊に 1 つ（`ReplicatedStorage.Tobidogu` の Attribute `HeiKumi`。組・様子・始まりと終わりの時刻）。体には「どの隊の個体として構えているか」だけを書く（Attribute `HeiKumiButai`）。姿の計算は `src/shared/HeiKumi.luau`、骨へ書いて鉄砲（`assets/weapons/Teppo.model.json`。部品 3 つの仮の形）を右手に持たせるのはクライアントの HeiKumiController（自分の画面にだけ写す。下忍の刀はその間だけ透明にする）
