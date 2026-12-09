@@ -9445,6 +9445,8 @@ local Config: Config = {
 				-- 予備動作の秒（YobiDosa）は行の Nerai（このファイルの終わりで写す）。離れた相手にだけ出す（MaaiUchi より遠いとき）。
 				-- 狙っている間に孫市をのけぞらせれば撃たない（耐えない型）。遮る物（竹束・土塁・結の花吹雪）の陰でも当たらない
 				MagoichiSogeki = {
+					-- 秒は狙撃の行の値なので、攻撃の速さで割らない（首領の 1.44 倍でも、段の表の狙撃と同じ 3 秒）
+					Tosoku = true,
 					Sogeki = "Ippatsu",
 					Maai = 40,
 					MaaiUchi = 14,

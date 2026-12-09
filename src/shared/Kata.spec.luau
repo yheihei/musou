@@ -1325,7 +1325,8 @@ test("試験用の型の秒は攻撃の速さで割らず、今の型は今ま�
 			-- 伊賀3 の甲賀の敵将 5 人（#294〜#298）の人物の型も同じ（人物の動きのある型に Tosoku が付くことは Ugoki.spec.luau が
 			-- 確かめる。上忍の共通の型を写している間の、写した型と動きの無い大技は割る）
 			local koga = Ugoki.hitoOf(characterId) ~= nil and not KARI.Yaku[characterId] and def.Tosoku == true
-			if KARI.Yaku[characterId] or koga then
+			-- 狙撃の型（#409）は秒を狙撃の行（段の表の狙撃と同じ 3 秒）から読むので、動きが無くても割らない
+			if KARI.Yaku[characterId] or koga or def.Sogeki then
 				-- 伊賀2 の襲来側 3 人の人物の型は、人物の動き（Ugoki.luau）の秒に合わせるので割らない。予備動作はある
 				expect(def.Tosoku).toBe(true)
 				expect(def.YobiDosa > 0).toBe(true)
@@ -1788,6 +1789,10 @@ test(
 		expect(gyo).toBe((Config.Tobidogu.Sogeki :: any).Ippatsu)
 		expect(sogeki.YobiDosa).toBe(gyo.Nerai)
 		expect(Kata.timelineOf(sogeki).Startup).toBe(gyo.Nerai)
+		-- 首領の攻撃の速さ（1.44）でも 3 秒のまま（段の表の狙撃と同じ秒）。型の速さの組（#426。KataHayasa）の将なら縮むが、
+		-- 帯は型の予備動作の秒で撃つ（JoninKotaiService が予備動作の秒を渡す）ので、帯と撃つ時刻はずれない
+		expect(sogeki.Tosoku).toBe(true)
+		expect(Kata.timelineOf(sogeki, Config.Stats.Shuryo.AttackSpeed).Startup).toBe(gyo.Nerai)
 		expect(#sogeki.Hits).toBe(0)
 		-- 帯が止まってから撃つまでに横へ出られる間がある（帯の幅の半分 + 体の半径を、上忍より遅くない足で抜ける）
 		local kotei = gyo.Kotei :: number
@@ -1838,5 +1843,33 @@ test(
 		expect(gyo[1].kata).toBe("BentenNorito")
 		expect(Kata.get(gyo[1].kata :: string) ~= nil).toBe(true)
 		expect((Kata.get(gyo[1].kata :: string) :: Kata.Entry).def).toBe(norito)
+	end
+)
+
+test(
+	"判定を持たない型（#409 の狙撃・#410 の祝詞）も、型を出す処理が読む計算を空のまま通る（当たる時刻・踏み込み・飛ぶ物は無い）",
+	function()
+		local Hirumi = require("./Hirumi")
+		local KogekiYotei = require("./KogekiYotei")
+		local ShurikenMitame = require("./ShurikenMitame")
+		local kojin = Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }
+		for _, def in { kojin.KariMagoichi.MagoichiSogeki, kojin.KariBenten.BentenNorito } do
+			for _, rate in { 1, 1.44 } do
+				for _, hayasa in { 1, 1.2 } do
+					local timeline = Kata.timelineOf(def, rate, hayasa)
+					local utsushi = Kata.utsushiOf(def, rate, hayasa)
+					local plan = Kata.fumikomiOf(def, timeline, nil, utsushi)
+					expect(#plan).toBe(0)
+					expect(#Kata.hitTimesOf(timeline)).toBe(0)
+					expect(#ActionState.hits(timeline)).toBe(0)
+					expect(#KogekiYotei.timesOf(timeline)).toBe(0)
+					expect(#ShurikenMitame.nageOf(timeline :: any)).toBe(0)
+					local owari = Kata.hanteiOwariOf(def, timeline, rate)
+					expect(owari >= timeline.Startup).toBe(true)
+					expect(Kata.namiOwariOf(timeline, Kata.namiByoOf(def, rate))).toBe(nil)
+					expect(Hirumi.kataTaeruMade(Hirumi.new(), 0, false, owari)).toBe(nil)
+				end
+			end
+		end
 	end
 )

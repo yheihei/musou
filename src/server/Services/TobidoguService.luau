@@ -1238,10 +1238,11 @@ function TobidoguService.hagemasu(
 	local shape = HitShape.fromDef({ Kind = "Ring", Inner = 0, Radius = norito.Wa }, Config.Hitbox.Height)
 	for _, butai in ButaiService.list() do
 		local dx, dz = butai.position.x - x, butai.position.z - z
+		-- 持ち場で構えている隊だけ（伏兵の伏せ鉄砲・兵の尽きた隊・雨で撃てない隊は光らせない。mochibaOf と同じ決まり）
 		if
 			butai.gun == gun
 			and dx * dx + dz * dz <= norito.Hankei * norito.Hankei
-			and TobidoguService.jotaiOf(butai.id)
+			and TobidoguService.mochibaOf(butai.id)
 		then
 			local ichi = Vector3.new(butai.position.x, 0, butai.position.z)
 			Vfx.area(shape, { position = ichi, look = Vector3.new(0, 0, -1) }, jimenOf(ichi.X, ichi.Z, 0), iro, byo)
