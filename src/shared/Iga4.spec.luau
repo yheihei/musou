@@ -2446,7 +2446,7 @@ test(
 )
 
 test(
-	"弁天の祝詞（#406。段1〜8）: 祝詞の陣の弁天が生きている間、雑賀の士気が 40 秒ごとに +2、80 まで上がる（仮の値）。倒すのは 8 段の最初の段で、倒すと込め直しが延びる",
+	"弁天の祝詞（#406。段1〜8）: 祝詞の陣の弁天が生きている間、雑賀の士気が 40 秒ごとに +2、65 まで上がる（仮の値。策を全部落とした +35 を足しても 100 に削られない）。倒すのは 8 段の最初の段で、倒すと込め直しが延びる",
 	function()
 		local list = Dankai.shikiJoninOf(STAGE_ID)
 		expect(list).toEqual({
@@ -2462,15 +2462,20 @@ test(
 		expect(butaiOf("TekiBenten").gun).toBe("Tekigun")
 		expect(Dankai.ryoOf(STAGE_ID, "NoritoShiki")).toBe(2)
 		expect(Dankai.ryoOf(STAGE_ID, "NoritoKankaku")).toBe(40)
-		expect(Dankai.ryoOf(STAGE_ID, "NoritoJogen")).toBe(80)
-		-- 開始時の 60 から上げ、上限の 80 で止まる。上限は士気の最大（100）より下で、雨乞い失敗の 100 を下げない
+		expect(Dankai.ryoOf(STAGE_ID, "NoritoJogen")).toBe(65)
+		-- 開始時の 60 から上げ、上限の 65 で止まる。上限は士気の最大（100）より下で、雨乞い失敗の 100 を下げない
 		local shoki = Config.Shiki.StageInitial.Iga4.Tekigun
 		expect(Dankai.shikiJoninRyoOf(STAGE_ID, list[1], shoki)).toBe(2)
-		expect(Dankai.shikiJoninRyoOf(STAGE_ID, list[1], 79)).toBe(1)
+		expect(Dankai.shikiJoninRyoOf(STAGE_ID, list[1], 64)).toBe(1)
+		expect(Dankai.shikiJoninRyoOf(STAGE_ID, list[1], 65)).toBe(0)
 		expect(Dankai.shikiJoninRyoOf(STAGE_ID, list[1], 100)).toBe(0)
-		-- 1〜4 段に 10 分かかると、策を全部成功させても上限の 80 に着く（それより上へは上げない）
-		local age = math.floor(600 / 40) * 2
-		expect(math.min(shoki + age, 80)).toBe(80)
+		-- 上限に策を全部落とした分（物見 +10・陽動 +15・火薬 +10）を足しても、士気の最大 100 を越えない（#405 の PM判断
+		-- 2026-12-08 09:10 の「削られない」を崩さない）
+		local shippaiAge = 0
+		for _, name in { "MonomiShippaiShiki", "YodoShippaiShiki", "KayakuShippaiShiki" } do
+			shippaiAge += Dankai.ryoOf(STAGE_ID, name) :: number
+		end
+		expect(65 + shippaiAge <= 100).toBe(true)
 		-- 弁天の段は JoninGekiha（倒した時に段の効果で込め直しが延びる）
 		expect((Dankai.danOf(STAGE_ID, "Benten") :: Dankai.Dan).joken.jonin).toBe("KariBenten")
 	end
