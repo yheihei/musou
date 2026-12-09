@@ -182,6 +182,15 @@ do
 			MagoichiSogeki = "Tsujo",
 			MagoichiRanbu = "Musou",
 		},
+		-- 伊賀4 の弁天（#410）。祝詞は判定を持たない（段の表の行が出す）ので通常に数える
+		KariBenten = {
+			BentenBachi = "Tsujo",
+			BentenKaeshi = "Tsujo",
+			BentenTsurune = "Dan3",
+			BentenGenha = "Charge",
+			BentenNorito = "Tsujo",
+			BentenRanbu = "Musou",
+		},
 	}
 	for id, jibun in koga do
 		local kojin = (Config.Kata.Kojin :: any)[id]

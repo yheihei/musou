@@ -339,7 +339,9 @@ export type Teigi = {
 -- いない間、kankaku 秒ごとに軍 gun の士気を ryo 上げる。今の士気が jogen 以上なら上げず、jogen を越える分は削る（量の名前は
 -- どれも Config.luau の Dankai 節の Ryo のそのステージの行）。倒すと止まる（再起しても、倒れていない間はまた上げる）。
 -- 上げ方は段の効果の ShikiAgeru と同じ（ShikiService.ageru。士気の上がりの知らせも出る）。動かすのは DankaiService
-export type ShikiJonin = { jonin: string, gun: string, ryo: string, kankaku: string, jogen: string }
+-- kata は、士気を上げる時に将に出させる型（#410。弁天の祝詞 BentenNorito。将の人物の型の ID。型を出している最中・のけぞりの最中・
+-- 個体が出ていない時は出さず、士気だけ上げる）。省くと型は出さない
+export type ShikiJonin = { jonin: string, gun: string, ryo: string, kankaku: string, jogen: string, kata: string? }
 
 -- 狙撃（#405。伊賀4 の最後の祈りの、孫市の狙撃）の行。段 dan の番の間、撃つ将 ite が、狙う将 mato へ 1 発ずつ撃つ。
 -- 秒・回数・威力・帯の形は種類の行（Config.luau の Tobidogu 節の Sogeki）。計算は Tobidogu.luau（sogekiByoOf・sogekiSenOf・
@@ -1204,6 +1206,8 @@ definitions.Iga4 = {
 			ryo = "NoritoShiki",
 			kankaku = "NoritoKankaku",
 			jogen = "NoritoJogen",
+			-- 上げる時に弁天が祝詞の型を出す（#410。周りの鉄砲隊の足元が光る見た目）
+			kata = "BentenNorito",
 		},
 	},
 	-- 罠（#407）のうち、窮地の仕組みの 5 行（伊賀3 と同じ流れ: 発動 → 予兆の土煙 → 伏兵の頭の部隊が将を囲む → 頭を倒すか

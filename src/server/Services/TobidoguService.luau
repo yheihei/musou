@@ -62,6 +62,7 @@ local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local HeiKumi = require(ReplicatedStorage.Shared.HeiKumi)
@@ -197,6 +198,8 @@ local sogekiList: { Sogeki } = {}
 -- 狙撃の型（#409）で狙っている発（撃つ将のキャラクター ID → 発）と、発ごとの結果（確認用。全部の将でまとめる）
 local kataSogekiOf: { [string]: Sogeki } = {}
 local kataSogekiKiroku: { { [string]: any } } = {}
+-- 祝詞の型（#410）で最後に光らせた時（出撃からの秒 t と、光らせた隊の数 kazu。確認用）
+local hagemashi: { t: number, kazu: number }? = nil
 -- 窓口の SetTobidoguAme の値（天気を変えずに、飛び道具だけ雨として試す）
 local ameShiken = false
 -- 前の周期に雨だったか（戦闘の外・出撃の直後は nil。雨が降り出した瞬間を見つける）
@@ -1104,6 +1107,7 @@ local function reset(stageId: string?)
 	table.clear(sogekiList)
 	table.clear(kataSogekiOf)
 	table.clear(kataSogekiKiroku)
+	hagemashi = nil
 	bairitsu = Tobidogu.newBairitsu()
 	ameShiken = false
 	maeAme = nil
@@ -1218,6 +1222,34 @@ function TobidoguService.kataSogekiNerau(
 	kataSogekiOf[iteId] = sogeki
 	publish()
 	return true
+end
+
+-- 祝詞の型（#410。弁天。型の欄 Norito）の見た目: 軍 gun の飛び道具の隊のうち、隊の位置が (x, z) から norito.Hankei の内の
+-- 隊の足元に、norito.Iro の輪（半径 norito.Wa）を byo 秒出す（鉄砲隊が強まる見た目。撃ち方は変えない）。出した隊の数を返す
+function TobidoguService.hagemasu(
+	gun: string,
+	x: number,
+	z: number,
+	norito: { Hankei: number, Wa: number, Iro: { number } },
+	byo: number
+): number
+	local kazu = 0
+	local iro = Color3.fromRGB(norito.Iro[1], norito.Iro[2], norito.Iro[3])
+	local shape = HitShape.fromDef({ Kind = "Ring", Inner = 0, Radius = norito.Wa }, Config.Hitbox.Height)
+	for _, butai in ButaiService.list() do
+		local dx, dz = butai.position.x - x, butai.position.z - z
+		if
+			butai.gun == gun
+			and dx * dx + dz * dz <= norito.Hankei * norito.Hankei
+			and TobidoguService.jotaiOf(butai.id)
+		then
+			local ichi = Vector3.new(butai.position.x, 0, butai.position.z)
+			Vfx.area(shape, { position = ichi, look = Vector3.new(0, 0, -1) }, jimenOf(ichi.X, ichi.Z, 0), iro, byo)
+			kazu += 1
+		end
+	end
+	hagemashi = { t = math.round((os.clock() - hajime) * 10) / 10, kazu = kazu }
+	return kazu
 end
 
 -- 将 iteId の狙撃の型の狙いをやめる（型をやめた・のけぞった・倒れた。#409）。狙っていなければ何もしない
@@ -1423,6 +1455,7 @@ local function registerDebugCommands()
 				kiroku = kiroku,
 				sogeki = sogeki,
 				kataSogeki = kataSogeki,
+				hagemashi = hagemashi or false,
 			})
 		end
 	)

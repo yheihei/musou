@@ -30,6 +30,8 @@ function KosenFuri.daseru(def: Kata.Def): boolean
 		or def.Charge
 		-- 狙撃の型（#409）は判定を持たず、帯と撃つのは TobidoguService なので、見た目だけでは出せない
 		or def.Sogeki
+		-- 祝詞の型（#410）も判定を持たず、段の表の行が出す
+		or def.Norito
 	then
 		return false
 	end

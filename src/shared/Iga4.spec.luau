@@ -787,9 +787,10 @@ test(
 					expect(character.clan).toBe("Fuma")
 					expect(Stages.karadaOf(STAGE_ID)[butai.jonin]).toBe(Stages.karadaOf("Iga2Shin").KariKohaku)
 				else
-					-- 雑賀の敵将と鉄砲頭は、雑賀の下忍の型紙を借りる仮の体。型は名の無い上忍の共通の型
+					-- 雑賀の敵将と鉄砲頭は、雑賀の下忍の型紙を借りる仮の体。型は名の無い上忍の共通の型。弁天（#410）だけは
+					-- 人物の型（体は #408 まで同じ仮の体）
 					expect(character.clan).toBe("Saika")
-					expect(Kata.kojinOf(butai.jonin)).toBe(nil)
+					expect(Kata.kojinOf(butai.jonin) ~= nil).toBe(butai.jonin == "KariBenten")
 					expect(Stages.karadaOf(STAGE_ID)[butai.jonin]).toBe(nil)
 					expect(JoninKarada.kariKaradaOf(butai.jonin, "Tekigun")).toBe("GeninSaika")
 					expect(TaihiSerifu.kumiNameOf(butai.jonin, nil, STAGE_ID)).toBe(nil)
@@ -2503,6 +2504,8 @@ test(
 				ryo = "NoritoShiki",
 				kankaku = "NoritoKankaku",
 				jogen = "NoritoJogen",
+				-- 上げる時に弁天が祝詞の型を出す（#410）
+				kata = "BentenNorito",
 			},
 		})
 		expect(butaiOf("TekiBenten").jonin).toBe("KariBenten")

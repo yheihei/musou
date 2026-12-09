@@ -590,6 +590,12 @@ local function shikiJoninSusumeru()
 		elseif now >= tsugi then
 			shikiJoninTsugi[index] = now + kankaku
 			local gun = gyo.gun :: any
+			-- 行の型（#410。弁天の祝詞）を将に出させる（個体が出ていない・型やのけぞりの最中なら出さない。士気は上げる）
+			local kata = gyo.kata
+			if kata then
+				local dashita = require(script.Parent.JoninKotaiService).kataWoDasaseru(gyo.jonin, kata)
+				nokosu(if dashita then "ShikiJoninKata" else "ShikiJoninKataNashi", `{gyo.jonin}:{kata}`)
+			end
 			local ryo = Dankai.shikiJoninRyoOf(current.stageId, gyo, ShikiService.ofGun(gun))
 			if ryo > 0 then
 				local kekka = ShikiService.ageru(gun, ryo, "ShikiJonin")
@@ -743,7 +749,7 @@ local function registerDebugCommands()
 			.. "進んだ段（jikanGire。記録は時間切れが JikanGire、耐える段の将が倒れた時が Shippai）・"
 			.. "済んだ策の済み方（saku。#405。「Monomi:Seiko,Yodo:Shippai」。条件つきの効果を起こさなかった記録は KokaTobashi）・"
 			.. "将が生きている間に士気を上げる行（shikiJonin。#406。将 jonin・軍 gun・次に上げるまでの秒 tsugi。記録は ShikiJonin・"
-			.. "上限で上げなかった時は ShikiJoninJogen）・"
+			.. "上限で上げなかった時は ShikiJoninJogen。行の型 kata を出させたら ShikiJoninKata、出せなかったら ShikiJoninKataNashi。#410）・"
 			.. "今の番で持ち場に留める将（tomeru。#447。将 jonin・持ち場の拠点 kyoten・半径 hankei・留めているか tometeiru・"
 			.. "体が出ているか karada・体の今の位置から持ち場までの距離 kyori（体が出ていなければ出ない）・番の始めに移した Utsushi と持ち場の"
 			.. "外へ出た Deta の記録 kiroku。欄の無い段は出ない。記録は Tomeru・TomeruOwari）・最後に留めた将の記録（tomeruKiroku。"

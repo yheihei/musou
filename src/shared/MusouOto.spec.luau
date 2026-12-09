@@ -52,6 +52,8 @@ test(
 			IzunaKudagitsune = true,
 			-- 伊賀4 の孫市（#409）
 			MagoichiRanbu = true,
+			-- 伊賀4 の弁天（#410）
+			BentenRanbu = true,
 		})
 		for id in found do
 			expect((Kata.get(id) :: Kata.Entry).def.MusouHatsudo).toBe(true)

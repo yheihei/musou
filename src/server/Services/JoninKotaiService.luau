@@ -2632,6 +2632,12 @@ local function startRun(
 	if sogeki then
 		require(script.Parent.TobidoguService).kataSogekiNerau(kotai.id, entry.id, aiteRef, sogeki, yobiDosa)
 	end
+	-- 祝詞の型（#410。弁天）は、型の間、周りの同じ軍の鉄砲隊の足元を光らせる（見た目だけ）
+	local norito = entry.def.Norito
+	if norito then
+		local position = kotai.root.Position
+		require(script.Parent.TobidoguService).hagemasu(kotai.gun, position.X, position.Z, norito, duration)
+	end
 	-- 予備動作の見た目。判定ごとに足元へ範囲を描き、体を光らせる
 	drawAreas(kotai, run, run.look, run.allowed)
 	run.drawn = true
@@ -4799,6 +4805,28 @@ local function registerDebugCommands()
 end
 
 -- 倒れてからの寿命の後も残している首領の体のキャラクター ID（窓口 DumpKetchaku。#126）
+-- 将 id の個体に、人物の型 kataId を今の向きの前へ 1 回出させる（#410。段の表の shikiJonin の行の欄 kata。弁天の祝詞）。
+-- 個体が出ていない・倒れかけ・型を出している最中・のけぞりの最中・戦う相手の軍が無い・型が無いときは出さずに false
+function JoninKotaiService.kataWoDasaseru(id: string, kataId: string): boolean
+	local kotai = kotaiOf[id]
+	local jonin = JoninService.get(id)
+	local entry = Kata.get(kataId)
+	local now = os.clock()
+	if not kotai or kotai.dying or not jonin or Jonin.isDefeated(jonin) or not entry then
+		return false
+	end
+	if kotai.run or Hanno.busy(kotai.body, now) then
+		return false
+	end
+	local aite = aiteOf(kotai)
+	if not aite then
+		return false
+	end
+	local root = kotai.root
+	startRun(kotai, jonin, entry, root.Position + root.CFrame.LookVector * 5, aite, now, nil)
+	return true
+end
+
 function JoninKotaiService.nokoshiOf(): { string }
 	local list = {}
 	for id, kotai in kotaiOf do

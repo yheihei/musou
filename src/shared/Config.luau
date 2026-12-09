@@ -1356,6 +1356,9 @@ export type KataDef = {
 	-- 撃つ将から狙う相手まで射線の帯を出し、予備動作の終わりに行の値で 1 発撃つ（段の表の欄 sogeki の狙撃と同じ口）。
 	-- 予備動作の秒は行の Nerai（Config の終わりで YobiDosa へ写す）。型をやめたら（のけぞり・倒れた）狙いもやめる
 	Sogeki: string?,
+	-- 祝詞の型（#410。弁天）の見た目。型の間、個体から Hankei の内の同じ軍の飛び道具の隊の足元に、色 Iro（RGB）の輪（半径 Wa）を
+	-- 出す（鉄砲隊が強まる見た目。見た目だけ。描くのは TobidoguService.hagemasu）。段の表の shikiJonin の行の欄 kata で出す
+	Norito: { Hankei: number, Wa: number, Iro: { number } }?,
 }
 
 -- 分身の見た目（#293）。Kazu は写しの数（右・左・右…の順に並べる）、Yoko は隣との横の間隔（スタッド）、Tomei は写しの透明度
@@ -9486,6 +9489,139 @@ local Config: Config = {
 					},
 				},
 			},
+			-- 弁天（#410。伊賀4 の祝詞の陣の副将。孫市から雑賀の里を任されている。忍術は祝詞、武器は三味線。NINJAMCP #023）。
+			-- 通常は 撥打ち → 返し撥 → 弦音 の 3 段（右手の撥と三味線の音）。チャージは弦をかき鳴らして足元から音の輪を広げる弦波、
+			-- 大技は三味線の乱れ弾き。祝詞（BentenNorito）は抽選に出さず、段の表の欄 shikiJonin の行（#406。40 秒ごとに雑賀の
+			-- 士気 +2、65 まで）が士気を上げる時に出す（行の欄 kata）。祝詞の間は周りの雑賀の鉄砲隊の足元が光る（Norito）。
+			-- 人物の動き（Ugoki）は #408 の体が入ってから同じ型 ID で足す（足す時に Tosoku を付ける）。それまでは仮の体のまま、
+			-- 足元の予兆と体の光と当たりの見た目だけで出し、秒は攻撃の速さで割る。当たりの形・威力・秒は開発の仮の値
+			KariBenten = {
+				-- 1 段目（撥打ち）。右手の撥を振りかぶって、踏み込んで前へ打ち下ろす。前の箱 8×6 なので、正面から外れて避ける
+				BentenBachi = {
+					Maai = 8,
+					Weight = 5,
+					YobiDosa = 0.4,
+					Active = 0.1,
+					Recovery = 0.25,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "BentenKaeshi",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 6 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2 段目（返し撥）。撥を返して左から右へ払う。前の扇（半径 9・120 度）なので、背後へ回って避ける。続きだけで出す
+				BentenKaeshi = {
+					Maai = 9,
+					Weight = 0,
+					YobiDosa = 0.35,
+					Active = 0.1,
+					Recovery = 0.3,
+					Fumikomi = 1,
+					Tsuibi = 20,
+					Tsugi = "BentenTsurune",
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 9, Angle = 120 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 8,
+						},
+					},
+				},
+				-- 3 段目（弦音）。三味線を胸の前へ構え直し、一撥強くかき鳴らして、足元の円（半径 9）の音の波で吹き飛ばす。予兆の
+				-- 0.6 秒で円の外へ下がる。後隙 0.9 秒が反撃の機会
+				BentenTsurune = {
+					Maai = 9,
+					Weight = 0,
+					YobiDosa = 0.6,
+					Active = 0.1,
+					Recovery = 0.9,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 9, Height = 8 },
+							Power = 1.2,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- チャージ（弦波）。片膝をついて三味線をかき鳴らし続け（予兆の円 半径 12 が 1.2 秒）、締めの一撥で音の輪が弾けて
+				-- 円の中を吹き飛ばす。耐える。円の外へ出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも選ばれる
+				BentenGenha = {
+					Charge = true,
+					Maai = 10,
+					Weight = 3,
+					Machi = 10,
+					HajimeMachi = 4,
+					YobiDosa = 1.2,
+					Active = 0.1,
+					Recovery = 1.1,
+					Taeru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 12, Height = 8 },
+							Power = 1.5,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 祝詞（弁天の忍術。#410 の PM判断 2026-12-09 20:15）。三味線を奏でながら祝詞を唱える（予備動作 2 秒の間、体が光る）。
+				-- 判定は持たない。抽選に出さず（Weight 0）、段の表の shikiJonin の行（#406）が士気を上げる時に、行の欄 kata で
+				-- 出す（型を出している最中・のけぞりの最中は出さない。士気は型を出せなくても上がる）。型の間、弁天から Hankei の内の
+				-- 同じ軍の飛び道具の隊（鉄砲隊）の足元に、Iro の輪（半径 Wa）を出す（強まる見た目。見た目だけで、撃ち方は変えない）。
+				-- 唱えている間に攻撃してのけぞらせれば、祝詞の見た目は止まる
+				BentenNorito = {
+					Maai = 50,
+					Weight = 0,
+					YobiDosa = 2,
+					Active = 0.1,
+					Recovery = 0.5,
+					Hits = {},
+					Norito = { Hankei = 60, Wa = 8, Iro = { 255, 205, 110 } },
+				},
+				-- 乱舞（弁財天の調べ）。三味線を頭上へ掲げて溜め（予兆の円 半径 20 が 2 秒）、乱れ弾きの音の波を 0.3 秒おきに 6 回
+				-- 広げ、最後の一撥で吹き飛ばす（無双の締めは吹き飛ばす決まり）。予兆の 2 秒のうちに円の外へ出る。判定の終わりまで
+				-- 無敵。弾き終えた後隙 2 秒が反撃の機会
+				BentenRanbu = {
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
+					Maai = 18,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 2,
+					Active = 1.8,
+					Recovery = 2,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 20, Height = 8 },
+							Delay = 0,
+							Repeat = 6,
+							Interval = 0.3,
+							Power = 0.7,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 4,
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+			},
 		},
 		-- キャラクターごとの、型の待ち（Machi と HajimeMachi）に掛ける倍率（#202）。型の表は岩爺（KariGanzi）と同じものを使い、
 		-- 待ちだけを短くする（型 ID は増やさない。五の砦と七の砦の岩爺は変えない）。十一の砦の罠の岩爺 3 人は、乱舞（GanziShikkoku）を
@@ -9905,6 +10041,8 @@ local Config: Config = {
 			KariKogaBan4 = { Kata = "IzunaKudagitsune", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 36 },
 			-- 伊賀4 の孫市（#409）。Todoku は乱舞の円の半径
 			KariMagoichi = { Kata = "MagoichiRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
+			-- 伊賀4 の弁天（#410）。Todoku は乱舞の円の半径
+			KariBenten = { Kata = "BentenRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
 		},
 		-- 逢魔刻の夕闇の色。値は見た目の仮で、判定には関係しない。Todoku は AggroRange と同じ（狙われる距離で色が付く）
 		OmagatokiMitame = {
@@ -13928,7 +14066,7 @@ end
 -- Ugoki.spec.luau が確かめる）
 do
 	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
-	for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4", "KariMagoichi" } do
+	for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4", "KariMagoichi", "KariBenten" } do
 		-- 人物のチャージの型（Charge）は、敵のガードの反撃が選ぶ型の表（TekiGuard 節の Charge）にも入れる（2 か所に書かない）
 		for name, def in kojin[id] do
 			if def.Charge then

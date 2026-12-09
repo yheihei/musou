@@ -1803,3 +1803,40 @@ test(
 		expect(KosenFuri.daseru(sogeki)).toBe(false)
 	end
 )
+
+test(
+	"伊賀4 の弁天（#410）は人物の型だけを出し、祝詞の型は抽選に出さず、段の表の祝詞の行（士気を上げる行）が出す",
+	function()
+		local Dankai = require("./Dankai")
+		local KosenFuri = require("./KosenFuri")
+		local kojin = Kata.kojinOf("KariBenten") :: { [string]: Config.KataDef }
+		expect(kojin ~= nil).toBe(true)
+		for _, shuryo in { false, true } do
+			for _, entry in Kata.listOf(shuryo, nil, "KariBenten") do
+				expect(string.sub(entry.id, 1, 6)).toBe("Benten")
+				expect(entry.def == kojin[entry.id]).toBe(true)
+			end
+		end
+		expect(kojin.BentenBachi.Tsugi).toBe("BentenKaeshi")
+		expect(kojin.BentenKaeshi.Tsugi).toBe("BentenTsurune")
+		expect(kojin.BentenGenha.Charge).toBe(true)
+		expect(kojin.BentenRanbu.MusouHatsudo).toBe(true)
+		expect((Config.Kata.Hamari :: any).KariBenten.Kata).toBe("BentenRanbu")
+		-- 祝詞: 重み 0 なので、どの距離でも抽選に入らない。判定を持たず、見た目だけの型にもならない
+		local norito = kojin.BentenNorito
+		expect(norito.Weight).toBe(0)
+		expect(#norito.Hits).toBe(0)
+		expect(norito.Norito ~= nil).toBe(true)
+		expect(KosenFuri.daseru(norito)).toBe(false)
+		for _, kyori in { 0, 5, 10, 30, 50 } do
+			expect(Kata.hazureRiyuOf({ id = "BentenNorito", def = norito, shuryo = false }, kyori) ~= nil).toBe(true)
+		end
+		-- 祝詞の行（#406。士気の量・間隔・上限は前のまま）が、士気を上げる時に弁天の祝詞の型を出す
+		local gyo = Dankai.shikiJoninOf("Iga4")
+		expect(#gyo).toBe(1)
+		expect(gyo[1].jonin).toBe("KariBenten")
+		expect(gyo[1].kata).toBe("BentenNorito")
+		expect(Kata.get(gyo[1].kata :: string) ~= nil).toBe(true)
+		expect((Kata.get(gyo[1].kata :: string) :: Kata.Entry).def).toBe(norito)
+	end
+)

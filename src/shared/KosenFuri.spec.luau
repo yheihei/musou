@@ -256,7 +256,7 @@ test(
 		-- 伊賀3 の甲賀の敵将（#251）は、人物の通常の型（#294〜#298）をまだ持たない間は上忍の共通の型を持つ。人物の通常の型を
 		-- 持つ人物は、そのうち重みがあって見た目だけの型として出せるもの（判定に見た目を持たない、チャージでも無双でもない型）
 		-- 伊賀4 の孫市（#409）も同じ（狙撃の型は見た目だけでは出せない）
-		for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4", "KariMagoichi" } do
+		for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4", "KariMagoichi", "KariBenten" } do
 			local kojin = (Config.Kata.Kojin :: any)[id] :: { [string]: Config.KataDef }
 			if kojin.Kesagiri then
 				kitai[id] = { kata = { "Kesagiri", "Renzan" }, todoku = 7 }
