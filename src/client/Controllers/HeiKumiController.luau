@@ -3,7 +3,8 @@
 -- ReplicatedStorage.Shared.HeiKumi。判定と命中・持ち場に留まるかはサーバーだけが決め、ここは見た目だけ。
 --
 -- - 見るのは workspace.Enemies の子のうち、体の Attribute（HeiKumi.KOTAI_ATTRIBUTE。サーバーの EnemyService が、持ち場で
---   構えている個体に部隊 ID を書く）がある骨の体だけ。印の無い体（伊賀1〜3 の下人・雨で刀に持ち替えた隊）には何もしない
+--   構えている個体に部隊 ID を書く）がある骨の体だけ。印の無い体（伊賀1〜3 の下人・雨で刀に持ち替えた隊）には何もしない。
+--   並びの席をもらえずに後ろで待つ体（#425。HeiKumi.MACHI_ATTRIBUTE）は、持ち物を持たせるだけで姿を書かず、銃口の火にも選ばない
 -- - 姿は隊の合図（ReplicatedStorage.Tobidogu の Attribute の HeiKumi。1 隊に 1 つ）とサーバーの時刻から決める
 --   （HeiKumi.sugataOf。構え・狙う・撃つ・込め直し）。体ごとの合図は無い
 -- - 姿の中身は、Motions.HeiKumi の ID が 0 の項目は骨の表（HeiKumi<組>.luau）を物理を進める前（PreSimulation。Animator が
@@ -22,7 +23,7 @@
 --   楕円の玉 1 つ。明かりも粒も使わないので、画質の設定が低くても写る）を Byo 秒だけ出す。部品は使い回し、出ている間は銃口に
 --   付いて動く。自分の画面にだけ作る（サーバーの煙と音は今までどおり 1 隊に 1 つ）。行の無い組・印の無い体には何もしない
 -- - 確かめる用に、自分の画面の workspace.HeiKumiKiroku の Attribute に、印のある体の数（Kazu）・持ち物を持たせている数
---   （Mochimono）・このコマに骨を書いた体の数（Kaku）・姿を始めた回数（<組>_<姿>）・銃口の火を出した斉射の数（HiIssei）・
+--   （Mochimono）・このコマに骨を書いた体の数（Kaku）・印のある体のうち席の無い待つ体の数（Machi。#425）・姿を始めた回数（<組>_<姿>）・銃口の火を出した斉射の数（HiIssei）・
 --   最後の斉射で出した火の数（HiSaigo）・出した火の合計（Hi）・今出ている火の数（HiDeteiru）を書く。持ち物のモデルと火の部品は
 --   このフォルダの子
 
@@ -66,6 +67,8 @@ type Entry = {
 	model: Model,
 	-- 体の印の部隊 ID（印が消えて抜けている間は nil）
 	butai: string?,
+	-- 並びの席をもらえずに後ろで待つ体か（#425。HeiKumi.MACHI_ATTRIBUTE。姿を書かず、銃口の火にも選ばない）
+	machi: boolean,
 	nextTry: number,
 	bones: { Bone }?,
 	te: Bone?,
@@ -453,12 +456,21 @@ local function hiWoMiru(serverNow: number, now: number, camera: Vector3?)
 		if not dasu then
 			continue
 		end
-		-- 候補は、その隊の印のある体のうち、銃口のある持ち物を持ち、倒れておらず、のけぞりなどへ譲っていない体
+		-- 候補は、その隊の印のある体のうち、席の無い待つ体でなく（#425）、銃口のある持ち物を持ち、倒れておらず、のけぞりなどへ
+		-- 譲っていない体
 		local koho: { Attachment } = {}
 		local kyori: { number } = {}
 		for _, entry in entries do
 			local juko, root, humanoid = entry.juko, entry.root, entry.humanoid
-			if entry.butai == butaiId and juko and root and humanoid and humanoid.Health > 0 and not entry.yuzutta then
+			if
+				entry.butai == butaiId
+				and HeiKumi.kamaeruKa(entry.butai, entry.machi)
+				and juko
+				and root
+				and humanoid
+				and humanoid.Health > 0
+				and not entry.yuzutta
+			then
 				table.insert(koho, juko)
 				table.insert(kyori, if camera then (root.Position - camera).Magnitude else 0)
 			end
@@ -487,9 +499,15 @@ local function step(entry: Entry, dt: number, serverNow: number, now: number, ca
 	-- 印のある間だけ、隊の合図から組と姿を決める
 	local aizu = if entry.butai then aizuOf[entry.butai] else nil
 	local kumi = if aizu and HeiKumi.aruKa(aizu.kumi) then aizu.kumi else nil
+	local kamaeru = HeiKumi.kamaeruKa(entry.butai, entry.machi)
 	if not aizu or not kumi then
 		-- 印が消えた・合図がまだ無い: 持ち物を消して刀を戻し、最後の姿から抜ける
 		katazukeru(entry)
+		entry.sugata = nil
+	elseif not kamaeru then
+		-- 席の無い待つ体（#425）: 持ち物は持たせたまま、組の姿を書かずに最後の姿から抜ける（下忍の待機と走りのまま）
+		mochimonoWoMotaseru(entry, kumi, now)
+		trackWoTomeru(entry, params.Iri)
 		entry.sugata = nil
 	else
 		local sugata, t = HeiKumi.sugataOf(
@@ -551,7 +569,7 @@ local function step(entry: Entry, dt: number, serverNow: number, now: number, ca
 		or root.Anchored
 		or actionNoOmomi(entry.animator, entry.track) > Config.Taiki.ActionGendo
 	entry.yuzutta = yuzuru
-	local kaku = kumi ~= nil and entry.aru and entry.track == nil
+	local kaku = kumi ~= nil and kamaeru and entry.aru and entry.track == nil
 	entry.omomi = yoseru(entry.omomi, if kaku and not yuzuru then 1 else 0, dt / math.max(params.Iri, 1e-3))
 	local velocity = root.AssemblyLinearVelocity
 	local tomaru = math.sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z) <= Config.Taiki.Hayasa
@@ -577,10 +595,11 @@ local function step(entry: Entry, dt: number, serverNow: number, now: number, ca
 	return kaitaKa
 end
 
--- 体の印を読み直す。印が付いたら覚え、消えたら抜け始める（持ち物を消して刀を戻す）
+-- 体の印を読み直す。印が付いたら覚え、消えたら抜け始める（持ち物を消して刀を戻す）。待つ体の印（#425）も読む
 local function minaosu(entry: Entry)
 	local butai = entry.model:GetAttribute(HeiKumi.KOTAI_ATTRIBUTE)
 	entry.butai = if type(butai) == "string" then butai else nil
+	entry.machi = entry.model:GetAttribute(HeiKumi.MACHI_ATTRIBUTE) == true
 	if not entry.butai then
 		katazukeru(entry)
 	end
@@ -593,6 +612,7 @@ local function oboeru(child: Instance)
 	local entry: Entry = {
 		model = child,
 		butai = nil,
+		machi = false,
 		nextTry = 0,
 		scale = 1,
 		kawatta = 0,
@@ -609,8 +629,10 @@ local function oboeru(child: Instance)
 		tracks = {},
 	}
 	entries[child] = entry
-	entry.signal = child:GetAttributeChangedSignal(HeiKumi.KOTAI_ATTRIBUTE):Connect(function()
-		minaosu(entry)
+	entry.signal = child.AttributeChanged:Connect(function(name: string)
+		if name == HeiKumi.KOTAI_ATTRIBUTE or name == HeiKumi.MACHI_ATTRIBUTE then
+			minaosu(entry)
+		end
 	end)
 	minaosu(entry)
 end
@@ -643,7 +665,7 @@ local function susumeru(dt: number)
 	local now = os.clock()
 	local kamera = workspace.CurrentCamera
 	local camera = if kamera then kamera.CFrame.Position else nil
-	local kazu, mochimono, kaku = 0, 0, 0
+	local kazu, mochimono, kaku, machi = 0, 0, 0, 0
 	for _, entry in entries do
 		-- 印が無く、抜け終えた体には何もしない（伊賀1〜3 の下人はここで終わる）
 		if not entry.butai and entry.omomi <= 0 then
@@ -652,6 +674,9 @@ local function susumeru(dt: number)
 		end
 		if entry.butai then
 			kazu += 1
+			if entry.machi then
+				machi += 1
+			end
 		end
 		local ok, result = pcall(step, entry, dt, serverNow, now, camera)
 		if not ok then
@@ -666,6 +691,7 @@ local function susumeru(dt: number)
 	kirokuWoKaku("Kazu", kazu)
 	kirokuWoKaku("Mochimono", mochimono)
 	kirokuWoKaku("Kaku", kaku)
+	kirokuWoKaku("Machi", machi)
 	-- 銃口の火（持ち物を右手へ動かした後に、銃口の今の位置で出す）
 	local ok, result = pcall(hiWoMiru, serverNow, now, camera)
 	if not ok then

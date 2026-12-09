@@ -378,6 +378,8 @@ type Enemy = {
 	mochibaTsuita: boolean?,
 	-- 持ち場の並び（#425。様子の narabi）の中の、自分の席の番号（並んでいなければ nil。sekiWoKubaru）
 	mochibaSeki: number?,
+	-- 体に書いた、席をもらえずに後ろで待つ体の印（#425。HeiKumi.MACHI_ATTRIBUTE。待っていなければ nil）
+	mochibaMachi: boolean?,
 	-- もらった席が、将の体の周りの穴か遮る物に掛かり始めた時刻（os.clock。掛かっていなければ nil。#425）
 	mochibaKakari: number?,
 	-- 部隊のいる地点が自軍の兵站切断の区域か（#101。syncHeitanSetsudan）。切断の間はタグ HeitanSetsudan.TAG も付ける。切断でなければ nil
@@ -1713,13 +1715,21 @@ local function semeru(enemy: Enemy, seme: Seme, mato: TankiMato, now: number)
 end
 
 -- 体に、持ち場で構えている部隊の印（HeiKumi.KOTAI_ATTRIBUTE。値は部隊 ID）を書く・消す（#403）。変わった時だけ書く。
--- 端末（HeiKumiController）は、印のある体にだけ隊の合図の姿を流す。倒れた体の印は、プールへ返すまで残す（持ち物を持ったまま倒れる）
-local function shirusuMochiba(enemy: Enemy, butaiId: string?)
-	if enemy.mochiba == butaiId or (butaiId == nil and enemy.humanoid.Health <= 0) then
+-- 端末（HeiKumiController）は、印のある体にだけ隊の合図の姿を流す。倒れた体の印は、プールへ返すまで残す（持ち物を持ったまま倒れる）。
+-- machi は、並びの席をもらえずに後ろで待つ体か（#425。HeiKumi.MACHI_ATTRIBUTE。端末は待つ体に姿を書かず、銃口の火にも選ばない）
+local function shirusuMochiba(enemy: Enemy, butaiId: string?, machi: boolean)
+	if enemy.humanoid.Health <= 0 and butaiId == nil then
 		return
 	end
-	enemy.mochiba = butaiId
-	enemy.model:SetAttribute(HeiKumi.KOTAI_ATTRIBUTE, butaiId)
+	if enemy.mochiba ~= butaiId then
+		enemy.mochiba = butaiId
+		enemy.model:SetAttribute(HeiKumi.KOTAI_ATTRIBUTE, butaiId)
+	end
+	local machiNara = butaiId ~= nil and machi
+	if (enemy.mochibaMachi == true) ~= machiNara then
+		enemy.mochibaMachi = if machiNara then true else nil
+		enemy.model:SetAttribute(HeiKumi.MACHI_ATTRIBUTE, if machiNara then true else nil)
+	end
 end
 
 -- 持ち場の並び（#425。様子 mochiba の narabi）の席をもらっている個体 enemy の、帯の元（部隊の位置 home）から席へのずれ。
@@ -2610,7 +2620,11 @@ local function thinkOnce(now: number)
 		enemy.target = if aim then aim.player else nil
 		-- 持ち場で構える部隊の生きている個体には、体に印（部隊 ID）を書く（#403。変わった時だけ。動きを止めている間は外す）
 		local mochiba = if aiEnabled and enemy.humanoid.Health > 0 then mochibaOf(enemy.butai) else nil
-		shirusuMochiba(enemy, if mochiba then enemy.butai else nil)
+		shirusuMochiba(
+			enemy,
+			if mochiba then enemy.butai else nil,
+			mochiba ~= nil and HeiKumiNarabi.machiKa(mochiba.narabi, enemy.mochibaSeki)
+		)
 		updateEnemy(enemy, now, aim, mochiba)
 	end
 end
@@ -2689,6 +2703,10 @@ local function recycle(enemy: Enemy)
 	if enemy.mochiba ~= nil then
 		enemy.mochiba = nil
 		enemy.model:SetAttribute(HeiKumi.KOTAI_ATTRIBUTE, nil)
+	end
+	if enemy.mochibaMachi then
+		enemy.mochibaMachi = nil
+		enemy.model:SetAttribute(HeiKumi.MACHI_ATTRIBUTE, nil)
 	end
 	enemy.mochibaSeki = nil
 	enemy.mochibaKakari = nil
@@ -3232,7 +3250,7 @@ function EnemyService.mochibaYosuOf(butaiId: string): MochibaYosu
 					yosu.shikaku = yosu.shikaku or 0
 				end
 			end
-			if narabi and enemy.mochiba ~= nil and not retsuBan then
+			if enemy.mochiba ~= nil and HeiKumiNarabi.machiKa(narabi, seki) then
 				yosu.machi = (yosu.machi or 0) + 1
 			end
 			if narabi and seki and retsuBan then

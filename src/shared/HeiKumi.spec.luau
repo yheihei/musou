@@ -465,3 +465,38 @@ test("銃口の火の透明度は、出た瞬間の値から Byo 秒で見えな
 	expect(HeiKumi.hiToumei(0, 0, 0)).toBe(1)
 	expect(HeiKumi.hiToumei(-1, 0.1, 0.2)).toBeNear(0.2, 1e-9)
 end)
+
+test(
+	"組の姿を書く体（kamaeruKa。#425）: 印のある体のうち、席の無い待つ体でない体だけ。待つ体は銃口の火にも選ばない",
+	function()
+		expect(HeiKumi.MACHI_ATTRIBUTE).toBe("HeiKumiMachi")
+		expect(HeiKumi.MACHI_ATTRIBUTE ~= HeiKumi.KOTAI_ATTRIBUTE).toBe(true)
+		expect(HeiKumi.kamaeruKa("TekiTeppo2", nil)).toBe(true)
+		expect(HeiKumi.kamaeruKa("TekiTeppo2", false)).toBe(true)
+		expect(HeiKumi.kamaeruKa("TekiTeppo2", true)).toBe(false)
+		-- 印の無い体（伊賀1〜3 の下人・雨で刀に持ち替えた隊）は、待つ印があっても書かない
+		expect(HeiKumi.kamaeruKa(nil, nil)).toBe(false)
+		expect(HeiKumi.kamaeruKa(nil, true)).toBe(false)
+		-- 端末の火の選び方: 隊の印のある体から待つ体を外し、残りからカメラに近い順に選ぶ
+		local tai = {
+			{ butai = "Teki", machi = true, kyori = 1 },
+			{ butai = "Teki", machi = false, kyori = 5 },
+			{ butai = "Teki", machi = true, kyori = 2 },
+			{ butai = "Teki", machi = false, kyori = 3 },
+		}
+		local koho: { number } = {}
+		local kyori: { number } = {}
+		for index, t in tai do
+			if HeiKumi.kamaeruKa(t.butai, t.machi) then
+				table.insert(koho, index)
+				table.insert(kyori, t.kyori)
+			end
+		end
+		local erabu = HeiKumi.hiErabu(kyori, 8)
+		local erabareta: { number } = {}
+		for _, index in erabu do
+			table.insert(erabareta, koho[index])
+		end
+		expect(erabareta).toEqual({ 4, 2 })
+	end
+)

@@ -307,6 +307,15 @@ function HeiKumiNarabi.sekiErabu(narabi: Narabi, moto: Point?, umatta: { [number
 	return nil
 end
 
+-- 並び narabi のある隊の体が、席をもらえずに後ろで待つ体か（#425）。seki は体のもらった席の番号（無ければ nil）。並びが
+-- 無ければ false（今までどおりの円で、どの体も構える）。配る席でない番号（sekiRetsuOf が nil）を持つ体も待つ体に数える
+function HeiKumiNarabi.machiKa(narabi: Narabi?, seki: number?): boolean
+	if not narabi then
+		return false
+	end
+	return seki == nil or HeiKumiNarabi.sekiRetsuOf(narabi, seki) == nil
+end
+
 -- 席をもらえなかった体が待つ円の中心の、帯の元からのずれ（並びの向きの後ろへ MachiUshiro）
 function HeiKumiNarabi.machiZureOf(narabi: Narabi): Point
 	local ushiro = math.max(narabi.params.MachiUshiro, 0)

@@ -927,3 +927,39 @@ test(
 		end
 	end
 )
+
+test(
+	"待つ体（machiKa。#425 の PM判断 2026-12-09 13:09）: 並びのある隊で、席が無い・配る席の外の番号の体だけ。並びが無ければどの体も待たない",
+	function()
+		local params = HeiKumiNarabi.paramsOf("Teppo") :: HeiKumiNarabi.Params
+		-- 並びの向きがまだ無い隊（今までどおりの円）は、席が無くても待つ体ではない（構える）
+		expect(HeiKumiNarabi.machiKa(nil, nil)).toBe(false)
+		expect(HeiKumiNarabi.machiKa(nil, 3)).toBe(false)
+		-- 横 2 列の隊: 席 1〜48 は前の 2 列の体、席の無い体と 49 番からは待つ体
+		local narabi = narabiOf(0, -1, params)
+		expect(HeiKumiNarabi.machiKa(narabi, 1)).toBe(false)
+		expect(HeiKumiNarabi.machiKa(narabi, 48)).toBe(false)
+		expect(HeiKumiNarabi.machiKa(narabi, nil)).toBe(true)
+		expect(HeiKumiNarabi.machiKa(narabi, 49)).toBe(true)
+		expect(HeiKumiNarabi.machiKa(narabi, 0)).toBe(true)
+		-- 78 体の隊は、席を配った後に 48 体が構え、30 体が待つ（席の数と待つ数は列の数え方と同じ）
+		local moto = { x = 0, z = 0 }
+		local seki = haiseki(narabi, moto, {}, {}, 78)
+		local kamae, machi = 0, 0
+		for kotai = 1, 78 do
+			local ban = seki[kotai]
+			if HeiKumiNarabi.machiKa(narabi, if ban then ban else nil) then
+				machi += 1
+			else
+				kamae += 1
+			end
+		end
+		expect({ kamae, machi }).toEqual({ 48, 30 })
+		-- 席の四角のある隊（櫓）: 四角の中の 26 席の体だけ構え、27 番からは待つ
+		local yagura = narabiOf(0, 1, params)
+		yagura.shikaku = YAGURA_SHIKAKU
+		expect(HeiKumiNarabi.machiKa(yagura, 26)).toBe(false)
+		expect(HeiKumiNarabi.machiKa(yagura, 27)).toBe(true)
+		expect(HeiKumiNarabi.machiKa(yagura, nil)).toBe(true)
+	end
+)

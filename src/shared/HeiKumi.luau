@@ -23,6 +23,8 @@
 --   込め直しの始まり）に、1 隊の 1 回の斉射で 1 度だけ、印のある体のうちカメラに近い Max 体まで（hiErabu）の持ち物の銃口
 --   （武器のモデルの Attachment。名前は JUKO）に、Byo 秒だけ光る部品を端末が出す（hiHantei・hiToumei。描くのは HeiKumiController）。
 --   撃たずにやめた時（乱れ・雨）は撃つ時刻の前に合図が替わるので出ない。煙と音は今までどおりサーバーが 1 隊に 1 つ
+-- - 並びの席をもらえずに後ろで待つ体（#425。体の Attribute の MACHI_ATTRIBUTE。EnemyService）は、持ち物を持ったまま
+--   姿を書かず（kamaeruKa）、銃口の火にも選ばない
 -- - 立つ場所の並べ方（#425。横 2 列）は HeiKumiNarabi.luau
 
 local Config = require("./Config")
@@ -43,6 +45,8 @@ local HeiKumi = {}
 -- Attribute の名前（値は部隊 ID）
 HeiKumi.ATTRIBUTE = "HeiKumi"
 HeiKumi.KOTAI_ATTRIBUTE = "HeiKumiButai"
+-- 印のある体のうち、並びの席をもらえずに後ろで待っている体に書く Attribute の名前（#425。値は true、待っていなければ無い）
+HeiKumi.MACHI_ATTRIBUTE = "HeiKumiMachi"
 
 -- 持ち物の武器のモデルの、銃口の Attachment の名前（#425。筒の先に置き、-Z が筒の向き。無いモデルには火を出さない）
 HeiKumi.JUKO = "Juko"
@@ -141,6 +145,13 @@ function HeiKumi.utsuriOmomi(keika: number, byo: number): number
 		return 1
 	end
 	return math.clamp(keika / byo, 0, 1)
+end
+
+-- 体に組の姿（構え・狙う・撃つ・込め直し）を書くか（#425 の PM判断 2026-12-09 13:09）。体の印 butai（部隊 ID）があり、
+-- 並びの席をもらえずに後ろで待つ体（machi。HeiKumi.MACHI_ATTRIBUTE）でない時だけ。待つ体は持ち物を持ったまま下忍の待機と
+-- 走りのままで、銃口の火の候補にも入らない（火は席の体から）
+function HeiKumi.kamaeruKa(butai: unknown, machi: unknown): boolean
+	return type(butai) == "string" and machi ~= true
 end
 
 -- 組 kumi の銃口の火の行（#425）。組が無い・行が無ければ nil（出さない）。params は Tobidogu 節の Kumi（省くと Config.luau の値）
