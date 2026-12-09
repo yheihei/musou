@@ -1,11 +1,11 @@
 --!strict
 -- タイトル画面。入室するたびに、ロビーの画面より手前に出す（保存はしない）。
--- タイトル、非公式ファンゲームかつパラレル設定である旨の表記、「はじめる」のボタンを並べ、
--- はじめるを押したら閉じて、ロビーの画面（出撃前の画面と非公式の表記。待機中の人には待機中の表示）に進む。
--- タイトルは ReplicatedStorage.Shared.Title、表記の文言は ReplicatedStorage.Shared.Notice にある。
+-- タイトルと「はじめる」のボタンを並べ、
+-- はじめるを押したら閉じて、ロビーの画面（出撃前の画面。待機中の人には待機中の表示）に進む。
+-- タイトルは ReplicatedStorage.Shared.Title にある。
 -- サーバーへは何も送らない（表示だけ）。
 --
--- - 出撃前の画面と非公式の表記は、isOpen と changed を見て、タイトル画面を閉じるまで出さない
+-- - 出撃前の画面と待機中の表示は、isOpen と changed を見て、タイトル画面を閉じるまで出さない
 --   （後ろの出撃前の画面のボタンを、ゲームパッドで選べないように）
 -- - はじめるは、クリック・タッチと、InputMap の Hajimeru（Enter と、ゲームパッドの A・B・X・Y のどれでも）で押す。
 --   ゲームパッドのボタンは画面の選択を通さずに受けるので、入室してすぐに押せる（はじめるを選ぶ待ちは無い。#148）。
@@ -32,7 +32,6 @@ local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local Kanki = require(ReplicatedStorage.Shared.Kanki)
 local Moji = require(ReplicatedStorage.Shared.Moji)
 local MusouOto = require(ReplicatedStorage.Shared.MusouOto)
-local Notice = require(ReplicatedStorage.Shared.Notice)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
@@ -54,9 +53,8 @@ local GLYPH_SIZE = 28
 -- 中身の幅の上限と、画面の左右の端からの余白（ピクセル）。狭い画面（スマホの横画面）では、画面の幅に合わせて縮める
 local CONTENT_WIDTH = 600
 local MARGIN = 16
--- 中身の行の間隔と、表記の枠の内側の余白
+-- 中身の行の間隔
 local GAP = 12
-local PADDING = 12
 -- タイトルの行の高さ。文字は行の幅に収まるよう縮め、Ui.TextSize.Huge より大きくしない
 local HEADLINE_HEIGHT = Ui.TextSize.Huge + 8
 -- はじめるのボタンの大きさ
@@ -69,7 +67,7 @@ local MIN_SCALE = SmallScreen.minScale(Ui.TextSize.Body, BUTTON_HEIGHT)
 type Gui = {
 	screen: ScreenGui,
 	backdrop: Frame,
-	-- タイトル・表記・はじめるを縦に並べる中身と、その並び
+	-- タイトル・はじめるを縦に並べる中身と、その並び
 	content: Frame,
 	list: UIListLayout,
 	hajimeru: TextButton,
@@ -89,52 +87,6 @@ TitleController.changed = changedEvent.Event
 -- タイトル画面を出しているか
 function TitleController.isOpen(): boolean
 	return open
-end
-
--- 非公式ファンゲームかつパラレル設定である旨の表記の枠。文言はロビーの表記と同じ Notice.unofficial
-local function noticeBox(order: number): Frame
-	local children: { Instance } = {
-		Ui.create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }),
-		Ui.create("UIPadding", {
-			PaddingTop = UDim.new(0, PADDING),
-			PaddingBottom = UDim.new(0, PADDING),
-			PaddingLeft = UDim.new(0, PADDING),
-			PaddingRight = UDim.new(0, PADDING),
-		}),
-		Ui.create("UICorner", { CornerRadius = UDim.new(0, 8) }),
-		Ui.text({
-			Name = "Heading",
-			LayoutOrder = 0,
-			Size = UDim2.new(1, 0, 0, Ui.TextSize.Large),
-			Font = Ui.Font.Bold,
-			TextSize = Ui.TextSize.Large,
-			TextColor3 = Ui.Color.Accent,
-			MojiBun = Notice.unofficialTitle,
-		}),
-	}
-	for index in Notice.unofficial.lines do
-		table.insert(
-			children,
-			Ui.text({
-				Name = `Line{index}`,
-				LayoutOrder = index,
-				Size = UDim2.fromScale(1, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				TextWrapped = true,
-				MojiBun = function(): string
-					return Notice.unofficial.lines[index]
-				end,
-			})
-		)
-	end
-	return Ui.create("Frame", {
-		Name = "Notice",
-		LayoutOrder = order,
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Ui.Color.Panel,
-		BorderSizePixel = 0,
-	}, children)
 end
 
 local function buildGui(): Gui
@@ -209,7 +161,6 @@ local function buildGui(): Gui
 		list,
 		headline,
 		subtitle,
-		noticeBox(3),
 		hajimeru,
 		credit,
 	})

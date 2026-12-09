@@ -11,7 +11,6 @@
 -- - キャンセルは × と同じ（画面が渡す onCancel）。ゲームパッドでは選ばせない（B で閉じる）
 -- - タブの配置の選んだ内容は、選んでいないものを薄い線の空き枠で見せる（「未選択」の字を出さない）。待ちの文が無い間は、
 --   今のまま出撃すると本人の秘計・特技が無くなる旨（秘計なし・特技なし）を同じ場所に出す（3 列では人数の枠の中に出る）
--- - 非公式の表記（ADR 0001・#39）は、幕で隠れる左上の表記の代わりに、この帯に出す。3 列は見出しと全文、タブは見出しだけ
 -- - 確認用に、帯の Attribute で読める。NinzuFusoku は設定人数まであと何人か（検査が無効な間は無い）、Tome は着いたサーバーが
 --   出撃を断っている理由（断らない間は無い）、Dekiru は出撃ボタンが明るいか
 
@@ -22,7 +21,6 @@ local Boshu = require(ReplicatedStorage.Shared.Boshu)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local NinzuHyoji = require(ReplicatedStorage.Shared.NinzuHyoji)
-local Notice = require(ReplicatedStorage.Shared.Notice)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
@@ -126,31 +124,6 @@ function ZenmenObi.build(context: SectionKit.Context, onCancel: () -> ()): Zenme
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Text = "",
 	})
-	-- 非公式の表記。見出しと本文（本文は 3 列だけ）
-	local noticeTitle = Ui.text({
-		Name = "Title",
-		Font = Ui.Font.Bold,
-		TextSize = Ui.TextSize.Small,
-		TextColor3 = Ui.Color.Accent,
-		MojiBun = Notice.unofficialTitle,
-	})
-	local noticeBody = Ui.text({
-		Name = "Body",
-		Position = UDim2.fromOffset(0, 18),
-		Size = UDim2.new(1, 0, 1, -18),
-		TextSize = Ui.TextSize.Small,
-		TextColor3 = ZenmenKit.USUI,
-		TextWrapped = true,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		MojiBun = Notice.unofficialBody,
-	})
-	local notice: Frame = Ui.create("Frame", {
-		Name = "Hikoshiki",
-		ZIndex = 2,
-		BackgroundTransparency = 1,
-	}, { noticeTitle, noticeBody })
-
 	-- 選んだ内容の小さな並び（タブの配置だけ）
 	local ninzuChip = buildChip("Ninzu")
 	local stageChip = buildChip("Stage")
@@ -168,7 +141,7 @@ function ZenmenObi.build(context: SectionKit.Context, onCancel: () -> ()): Zenme
 		Name = "Obi",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-	}, { nuri, cancel, button, machi, notice, sum })
+	}, { nuri, cancel, button, machi, sum })
 
 	local kata: SentakuZenmen.Kata = "Pc"
 	local isLeader = false
@@ -232,10 +205,6 @@ function ZenmenObi.build(context: SectionKit.Context, onCancel: () -> ()): Zenme
 		ZenmenKit.oku(machi, o.machi)
 		machi.TextSize = if pc then 20 else Ui.TextSize.Small
 		machi.TextXAlignment = if pc then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
-		ZenmenKit.oku(notice, o.notice)
-		noticeBody.Visible = pc
-		noticeTitle.Size = if pc then UDim2.new(1, 0, 0, 18) else UDim2.fromScale(1, 1)
-		noticeTitle.TextXAlignment = if pc then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right
 		sum.Visible = not pc
 		ZenmenKit.oku(sum, o.sum)
 		if not pc then

@@ -375,50 +375,46 @@ test(
 	end
 )
 
-test(
-	"下の帯は、キャンセル・非公式の表記・待ちの文・出撃が重ならず、帯に収まる",
-	function()
-		local pc = SentakuZenmen.obiOf("Pc")
-		local pcObi = SentakuZenmen.wakuOf("Pc").obi
-		local cancel = pc.cancel :: SentakuZenmen.Rect
-		local list = { cancel, pc.notice, pc.machi, pc.go }
-		for i, a in list do
-			expect(osamaru(a, pcObi.width, pcObi.height)).toBe(true)
-			for j, b in list do
-				if i ~= j then
-					expect(kasanaru(a, b)).toBe(false)
-				end
+test("下の帯は、キャンセル・待ちの文・出撃が重ならず、帯に収まる", function()
+	local pc = SentakuZenmen.obiOf("Pc")
+	local pcObi = SentakuZenmen.wakuOf("Pc").obi
+	local cancel = pc.cancel :: SentakuZenmen.Rect
+	local list = { cancel, pc.machi, pc.go }
+	for i, a in list do
+		expect(osamaru(a, pcObi.width, pcObi.height)).toBe(true)
+		for j, b in list do
+			if i ~= j then
+				expect(kasanaru(a, b)).toBe(false)
 			end
 		end
-		expect(cancel.height >= SentakuZenmen.KIJUN_OSU).toBe(true)
-		expect(pc.go.height >= SentakuZenmen.KIJUN_OSU).toBe(true)
-		-- 待ちの文のいちばん長い文（20 の字で 20 字）が入る
-		expect(pc.machi.width >= 20 * 20).toBe(true)
-
-		local tab = SentakuZenmen.obiOf("Tab")
-		local tabObi = SentakuZenmen.wakuOf("Tab").obi
-		expect(tab.cancel).toBe(nil)
-		-- 待ちの文を出している間は、選んだ内容を上へ上げて 2 段にする
-		local nidan: SentakuZenmen.Rect =
-			{ x = tab.sum.x, y = tab.sumNidan, width = tab.sum.width, height = tab.sum.height }
-		expect(kasanaru(nidan, tab.machi)).toBe(false)
-		for _, a in { tab.sum, nidan, tab.machi, tab.notice, tab.go } do
-			expect(osamaru(a, tabObi.width, tabObi.height)).toBe(true)
-		end
-		for _, a in { tab.sum, nidan, tab.machi } do
-			expect(kasanaru(a, tab.notice)).toBe(false)
-			expect(kasanaru(a, tab.go)).toBe(false)
-		end
-		expect(kasanaru(tab.notice, tab.go)).toBe(false)
-		expect(tab.go.height >= SentakuZenmen.KIJUN_OSU).toBe(true)
-		-- 待ちの文（14 の字で 20 字）と、非公式の表記の見出し（14 の字で 9 字）が入る
-		expect(tab.machi.width >= 14 * 20).toBe(true)
-		expect(tab.notice.width >= 14 * 9).toBe(true)
 	end
-)
+	expect(cancel.height >= SentakuZenmen.KIJUN_OSU).toBe(true)
+	expect(pc.go.height >= SentakuZenmen.KIJUN_OSU).toBe(true)
+	-- 待ちの文のいちばん長い文（20 の字で 20 字）が入る
+	expect(pc.machi.width >= 20 * 20).toBe(true)
+
+	local tab = SentakuZenmen.obiOf("Tab")
+	local tabObi = SentakuZenmen.wakuOf("Tab").obi
+	expect(tab.cancel).toBe(nil)
+	-- 待ちの文を出している間は、選んだ内容を上へ上げて 2 段にする
+	local nidan: SentakuZenmen.Rect =
+		{ x = tab.sum.x, y = tab.sumNidan, width = tab.sum.width, height = tab.sum.height }
+	expect(kasanaru(nidan, tab.machi)).toBe(false)
+	for _, a in { tab.sum, nidan, tab.machi, tab.go } do
+		expect(osamaru(a, tabObi.width, tabObi.height)).toBe(true)
+	end
+	for _, a in { tab.sum, nidan, tab.machi } do
+		expect(kasanaru(a, tab.go)).toBe(false)
+		-- 出撃ボタンの左 12 まで使い、帯に空きの穴を残さない
+		expect(a.x + a.width).toBe(tab.go.x - 12)
+	end
+	expect(tab.go.height >= SentakuZenmen.KIJUN_OSU).toBe(true)
+	-- 待ちの文（14 の字で 20 字）が入る
+	expect(tab.machi.width >= 14 * 20).toBe(true)
+end)
 
 test(
-	"断りの知らせは、下の帯の待ちの文の場所に収まり、押せる部品と非公式の表記に掛からない",
+	"断りの知らせは、下の帯の待ちの文の場所に収まり、押せる部品に掛からない",
 	function()
 		for _, kata in { "Pc" :: SentakuZenmen.Kata, "Tab" :: SentakuZenmen.Kata } do
 			local s = SentakuZenmen.shiraseOf(kata)
@@ -433,7 +429,7 @@ test(
 				-- 帯の中
 				expect(s.x >= w.obi.x and s.x + s.width <= w.obi.x + w.obi.width).toBe(true)
 				expect(s.y >= w.obi.y and s.y + s.height <= w.obi.y + w.obi.height).toBe(true)
-				local osu = { gamen(o.go), gamen(o.notice), w.tojiru, w.tokugi }
+				local osu = { gamen(o.go), w.tojiru, w.tokugi }
 				if o.cancel then
 					table.insert(osu, gamen(o.cancel))
 				end

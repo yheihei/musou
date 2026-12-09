@@ -28,13 +28,10 @@
 -- - 拒否の理由と、サーバーを移れなかった理由と今いる場所の文（IdoClient.shippai）は、下の帯の上の知らせに出す
 --   （画面の上の浮いた文は幕に重なるので、IdoClient.shiraseAzukaru で隠す。出しておく秒は Config の Ido 節の ShippaiHyoji）。
 --   着いたサーバーが出撃を中止した後は、帰還の欄（KikanSection）が同じ文を常設するので、知らせには出さない（#190）
--- - 幕の下に隠れる左上の非公式の表記（NoticeController）は、出している間は消し（Player の Attribute の
---   SentakuZenmenHiraki）、同じ表記を下の帯に出す（ZenmenObi）
 -- - 確認用に、今ゲームパッドで移れる段の名前（上から順）を ScreenGui の Attribute の Dan にコンマ区切りで置く
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -44,7 +41,6 @@ local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SentakuDan = require(ReplicatedStorage.Shared.SentakuDan)
 local SentakuHiraki = require(ReplicatedStorage.Shared.SentakuHiraki)
-local SentakuZenmen = require(ReplicatedStorage.Shared.SentakuZenmen)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
@@ -488,8 +484,6 @@ function SelectionZenmenController.start()
 		local hyoji = SentakuHiraki.miru(hiraki, shouldShow(), kumiChu())
 		local visible = hyoji.gamen
 		gamen.screen.Enabled = visible
-		-- 幕の下に隠れる左上の非公式の表記を消す（同じ表記を下の帯に出している）
-		Players.LocalPlayer:SetAttribute(SentakuZenmen.HIRAKI_ATTRIBUTE, if visible then true else nil)
 		bindMenu(visible)
 		iriguchi.Enabled = hyoji.iriguchi
 		bindHiraku(hyoji.iriguchi)

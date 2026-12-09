@@ -3408,7 +3408,6 @@ local SNAPSHOT = {
 		Gap = 8,
 		MinTextSize = 12,
 		MinTouchSize = 44,
-		NoticeMinWidth = 248,
 		PanelMinWidth = 360,
 		PanelMaxWidth = 460,
 		DialogueHeight = 128,

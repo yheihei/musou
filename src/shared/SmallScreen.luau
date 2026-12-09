@@ -5,10 +5,10 @@
 --
 -- - 安全な範囲の幅か高さが Width x Height に満たない画面を小さい画面とする。大きい画面（PC の窓とタブレット）は今の配置のまま。
 --   入力の種類と端末の種類は見ないので、Width x Height に満たない PC の窓も小さい画面の配置になる（#222 の PM判断 2026-12-02）
--- - 小さい画面では、非公式の表記・待機中の表示・特技ツリーの窓・リザルト・タイトル画面・会話窓を、縮めずに
+-- - 小さい画面では、待機中の表示・特技ツリーの窓・リザルト・タイトル画面・会話窓を、縮めずに
 --   詰めて並べ、収まらない分はスクロールする（出撃前の画面は別で、基準の配置を 1 つの倍率で縮める。SentakuZenmen.luau）。
 --   文字とボタンは大きい画面と同じ大きさのまま使うので、文字は読める下限
---   （MinTextSize）を、ボタンは指で押せる大きさ（MinTouchSize）を下回らない。高さが文の長さで決まる非公式の表記・
+--   （MinTextSize）を、ボタンは指で押せる大きさ（MinTouchSize）を下回らない。高さが文の長さで決まる
 --   待機中の表示・タイトル画面は、収まらなければ、読める下限と押せる大きさを下回らない倍率まで縮める（fitScale）
 -- - 戦闘の画面はタッチの配置（TouchLayout.luau）で画面の大きさに合わせて縮める。戦闘中の台詞と秘計の知らせのように
 --   読ませる部品は、一番小さい文字が読める下限を下回るほどは縮めない（withReadableFloor）
@@ -33,8 +33,6 @@ export type Rect = {
 
 -- ロビーの配置
 export type Lobby = {
-	-- 非公式の表記（左上）。高さは置ける上限
-	notice: Rect,
 	-- 右の枠。閉じた出撃前の画面を開き直す入口（SelectionIriguchi）を、この右上の角に置く
 	-- （前は右寄せの出撃前の画面の場所だった。場所は変えていない。#242）
 	panel: Rect,
@@ -183,16 +181,14 @@ function SmallScreen.innerOf(width: number, height: number, params: Config.Small
 	return rect(p.Margin, p.Margin, width - p.Margin * 2, height - p.Margin * 2)
 end
 
--- 小さい画面のロビー。左上に非公式の表記、右に右の枠（高さいっぱい。待機中の表示・満員の案内・入口の場所）を並べる。
--- 右の枠の幅は PanelMinWidth から PanelMaxWidth の間で、表記に NoticeMinWidth を残す（画面の幅が
--- 余白と両方の下限の和に満たなければ、表記を狭くする）。左下は標準のサムスティックのために空ける
+-- 小さい画面のロビー。右に右の枠（高さいっぱい。待機中の表示・満員の案内・入口の場所）を置く。
+-- 右の枠の幅は、余白の内側の幅を PanelMinWidth から PanelMaxWidth の間に収めた幅。左下は標準のサムスティックのために空ける
 function SmallScreen.lobbyOf(width: number, height: number, params: Config.SmallScreenSection?): Lobby
 	local p = params or Config.SmallScreen
 	local m = p.Margin
-	local panelWidth = math.clamp(width - m * 3 - p.NoticeMinWidth, p.PanelMinWidth, p.PanelMaxWidth)
+	local panelWidth = math.clamp(width - m * 2, p.PanelMinWidth, p.PanelMaxWidth)
 	local inner = height - m * 2
 	return {
-		notice = rect(m, m, width - m * 3 - panelWidth, inner),
 		panel = rect(width - m - panelWidth, m, panelWidth, inner),
 		waiting = rect(width - m - panelWidth, m, panelWidth, inner),
 	}

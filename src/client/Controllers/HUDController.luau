@@ -40,7 +40,7 @@
 --   （#126 の PM判断 2026-11-10 10:58。案は ReplicatedStorage.Shared.Ketchaku の hudTaihiOf、窓口の SetKetchakuKaiwa Hud Mae で隠さない前の形）。
 --   会話を終えたら（流しきった・全員がスキップ・演出を抜けた）戻す。確かめる用に、隠しているかを ScreenGui の Attribute KaiwaTaihi に書く
 -- - 小さい画面（スマホ横画面。Ui.isSmallScreen）では、戦闘のフェーズの出撃メンバーにだけ出す。ロビー・リザルトと
---   待機中の人には出さない（狭い画面を出撃前の画面と非公式の表記に使う。出す条件は画面上部の戦況と同じ BattleStatus.isVisible）
+--   待機中の人には出さない（狭い画面を出撃前の画面に使う。出す条件は画面上部の戦況と同じ BattleStatus.isVisible）
 -- - タッチの配置（スマホの戦闘の操作ボタンを出している間と、画面が小さい人の戦闘の画面。Ui.touchLayout の active）では、
 --   右下を操作ボタンに空けるため、撃破数を左上（ReplicatedStorage.Shared.TouchLayout の touchGekihasuOf）へ移す。見た目は PC と
 --   同じ形で、左上の空けてある範囲に収まる大きさへ詰める（#221 の PM判断 2026-12-01）。体力と奥義ゲージの枠と撃破数は、

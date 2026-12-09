@@ -2998,7 +2998,6 @@ export type SmallScreenSection = {
 	Gap: number,
 	MinTextSize: number,
 	MinTouchSize: number,
-	NoticeMinWidth: number,
 	PanelMinWidth: number,
 	PanelMaxWidth: number,
 	DialogueHeight: number,
@@ -13176,8 +13175,9 @@ local Config: Config = {
 	SmallScreen = {
 		-- 安全な範囲（Roblox のトップバーと、端末のノッチやホームバーを除いた範囲）の幅か高さがこれに満たない画面を
 		-- 小さい画面とし、出撃前の画面・特技ツリーの窓・リザルト・タイトル画面・会話窓を詰めて並べる。
-		-- 幅はロビーの非公式の表記と出撃前の画面が横に並ぶ幅（16 + 480 + 16 + 460 + 16）、高さは出撃前の画面の欄の
-		-- スクロールに 160 ほど残る高さ。PC の窓（1280x600 で安全な範囲は 1280x542）とタブレットは大きい画面のまま
+		-- 幅は、もとはロビーの左上の表記と出撃前の画面が横に並ぶ幅（16 + 480 + 16 + 460 + 16）で決めた（表記は本人
+		-- 2026-12-09 の指示で消した。#454。値はそのまま）。高さは出撃前の画面の欄のスクロールに 160 ほど残る高さ。
+		-- PC の窓（1280x600 で安全な範囲は 1280x542）とタブレットは大きい画面のまま
 		Width = 1000,
 		Height = 480,
 		-- タッチの端末で、安全な範囲の短い辺がこれに満たない画面をスマホの小さい画面（SmallScreen.isSumaho）とし、ミニマップの
@@ -13193,9 +13193,7 @@ local Config: Config = {
 		-- （一番小さい Ui.TextSize.Small は 14）、戦闘の画面を縮めるときも、台詞と秘計の知らせはこれを下回るほど縮めない
 		MinTextSize = 12,
 		MinTouchSize = 44, -- 指で押せるボタンの短い辺の下限（TouchLayout の操作ボタンと同じ 44）
-		-- ロビー。左上に非公式の表記、右に出撃前の画面を並べる。出撃前の画面の幅は下限と上限の間で、表記に NoticeMinWidth を残す。
-		-- NoticeMinWidth は、表記の見出し（Ui.TextSize.Large で9文字）が内側の余白を除いて収まる幅
-		NoticeMinWidth = 248,
+		-- ロビーの右の枠（待機中の表示・満員の案内・出撃前の画面の入口）の幅の下限と上限。SmallScreen.lobbyOf
 		PanelMinWidth = 360,
 		PanelMaxWidth = 460, -- 大きい画面の出撃前の画面の幅（SelectionController の PANEL_WIDTH）
 		-- 会話窓（イベントシーン）の高さと、顔グラフィックの一辺。台詞は Ui.TextSize.Large から 14 まで縮めて収める

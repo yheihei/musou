@@ -113,41 +113,27 @@ test("収まる倍率は、収まれば 1、収まらなければ縮め、下限
 end)
 
 test(
-	"スマホのロビーは、左上に非公式の表記、右に右の枠（待機中の表示と入口の場所）を、重ねずに画面の中へ並べる",
+	"スマホのロビーは、右の枠（待機中の表示と入口の場所）を、画面の中の右に寄せて置く",
 	function()
 		local p = Config.SmallScreen
 		for _, phone in PHONES do
 			local lobby = SmallScreen.lobbyOf(phone.width, phone.height)
 			local where = `{phone.name}（{phone.width}x{phone.height}）`
-			for name, r in { notice = lobby.notice, panel = lobby.panel, waiting = lobby.waiting } do
+			for name, r in { panel = lobby.panel, waiting = lobby.waiting } do
 				if not inside(r, phone.width, phone.height) then
 					error(`{where}: {name} が画面からはみ出す`)
 				end
 			end
-			if overlaps(lobby.notice, lobby.panel) or overlaps(lobby.notice, lobby.waiting) then
-				error(`{where}: 非公式の表記と右の枠が重なる`)
-			end
-			expect(lobby.notice.x).toBe(p.Margin)
 			expect(lobby.panel.x + lobby.panel.width).toBe(phone.width - p.Margin)
+			expect(lobby.panel.y).toBe(p.Margin)
+			expect(lobby.panel.height).toBe(phone.height - p.Margin * 2)
 			expect(lobby.panel.width >= p.PanelMinWidth and lobby.panel.width <= p.PanelMaxWidth).toBe(true)
+			-- 待機中の表示と満員の案内は右の枠と同じ場所
+			expect(lobby.waiting.x).toBe(lobby.panel.x)
+			expect(lobby.waiting.width).toBe(lobby.panel.width)
 		end
-	end
-)
-
-test(
-	"非公式の表記は、見出しが収まる幅を残す（余白と両方の幅の下限が入る画面）",
-	function()
-		local p = Config.SmallScreen
-		for width = p.Margin * 3 + p.NoticeMinWidth + p.PanelMinWidth, p.Width - 1, 25 do
-			local lobby = SmallScreen.lobbyOf(width, 317)
-			expect(lobby.notice.width >= p.NoticeMinWidth).toBe(true)
-			-- 間は余白と同じ
-			expect(lobby.panel.x - (lobby.notice.x + lobby.notice.width)).toBe(p.Margin)
-		end
-		-- 広い小さい画面では、右の枠は幅の上限（PanelMaxWidth）にし、残りを表記に使う
-		local wide = SmallScreen.lobbyOf(990, 400)
-		expect(wide.panel.width).toBe(p.PanelMaxWidth)
-		expect(wide.notice.width > p.NoticeMinWidth).toBe(true)
+		-- スマホの幅なら、右の枠は幅の上限（大きい画面の出撃前の画面と同じ幅）
+		expect(SmallScreen.lobbyOf(568, 262).panel.width).toBe(p.PanelMaxWidth)
 	end
 )
 

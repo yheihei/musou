@@ -328,7 +328,7 @@ test(
 )
 
 test(
-	"出た直後の画面（iPad・PC・スマホ横）に、操作と前半の 2 枚は全部入る。右の外の 1 枚は一部だけ。操作の板は左上の札の外",
+	"出た直後の画面（iPad・PC・スマホ横）に、操作と前半の 2 枚は全部入る。右の外の 1 枚は一部だけ。操作の板の上の端は画面の上の 4 分の 1",
 	function()
 		local oki = LobbyKosatsuOku.okiOf(OKU, NIWA, 16)
 		local naka = OKU.shita + 8
@@ -345,9 +345,8 @@ test(
 			expect(a < yoko and b > yoko).toBe(true)
 			local wariai = (yoko - a) / (b - a)
 			expect(wariai > hani[n][1] and wariai < hani[n][2]).toBe(true)
-			-- 左上の非公式の札（NoticeController。左上から 16、英語で 150 × 26。#422 の DEV 07:43）は、操作の板の左上より左
-			local kx, ky = LobbyKosatsuOku.gamenOf(OKU, oki[1].x0, OKU.shita + 16, yoko, tate)
-			expect(kx > 16 + 150).toBe(true)
+			-- 操作の板の左上は、画面の上の 4 分の 1 に写る
+			local _, ky = LobbyKosatsuOku.gamenOf(OKU, oki[1].x0, OKU.shita + 16, yoko, tate)
 			expect(ky > 0 and ky < tate / 4).toBe(true)
 		end
 		-- 画面の真ん中の高さ（カメラが見下ろす 15 度の線の上）は、縦の真ん中に写る

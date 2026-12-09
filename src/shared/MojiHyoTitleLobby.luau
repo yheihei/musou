@@ -14,23 +14,7 @@ local gyo: { { string } } = {
 		"効果音：OtoLogic（CC BY 4.0）／一部編集",
 		"Sound effects: OtoLogic (CC BY 4.0) / Partially edited",
 	},
-	-- 非公式の表記と待機中の表示
-	{ "Notice.Unofficial.Title", "非公式ファンゲーム", "Unofficial Fan Game" },
-	{
-		"Notice.Unofficial.Line1",
-		"このゲームは CryptoNinja のファンが作った非公式のゲームです。",
-		"This is an unofficial game made by CryptoNinja fans.",
-	},
-	{
-		"Notice.Unofficial.Line2",
-		"CryptoNinja 公式とは関係ありません。",
-		"It is not affiliated with the official CryptoNinja project.",
-	},
-	{
-		"Notice.Unofficial.Line3",
-		"物語と設定は、公式と異なるパラレル設定です。",
-		"The story and setting are an alternate version that differs from the official one.",
-	},
+	-- 待機中の表示
 	{ "Notice.Waiting.Title", "待機中", "Waiting" },
 	{
 		"Notice.Waiting.Body",

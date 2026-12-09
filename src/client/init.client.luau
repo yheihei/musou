@@ -110,7 +110,7 @@ if not IdoClient.busy() then
 end
 TokugiClient.start()
 JukurendoClient.start()
--- 入室したらタイトル画面を出す。出撃前の画面と非公式の表記は、タイトル画面を閉じるまで出さないので、それらより先に始める
+-- 入室したらタイトル画面を出す。出撃前の画面と待機中の表示は、タイトル画面を閉じるまで出さないので、それらより先に始める
 TitleController.start()
 InputController.start()
 -- ゲームパッドの入力と、画面の操作が受けた入力を記録する（#148 の確認用。LocalPlayer の Attribute の GamepadLog）

@@ -43,9 +43,6 @@ SentakuZenmen.KIJUN_OSU = 44
 SentakuZenmen.KOSHI_MAX = 6
 -- 欄の見出しの行の高さ。3 列は右上の × と同じ高さ、タブは詰める
 SentakuZenmen.MIDASHI = { Pc = 44, Tab = 22 }
--- 全画面の配置を出している間だけ true にする、Player の Attribute。幕の下に隠れる左上の非公式の表記（NoticeController）を
--- 消すのに使う（同じ表記は下の帯に出す）
-SentakuZenmen.HIRAKI_ATTRIBUTE = "SentakuZenmenHiraki"
 
 -- 場所と大きさ（基準の大きさのピクセル）
 export type Rect = {
@@ -420,11 +417,9 @@ export type Obi = {
 	go: Rect,
 	-- 待ちの文。3 列は出撃ボタンの左に右寄せ、タブは選んだ内容の下
 	machi: Rect,
-	-- 選んだ内容の小さな並び（タブだけ）。待ちの文を出している間は sumNidan の高さへ上げる
+	-- 選んだ内容の小さな並び（タブだけ。左から詰める）。待ちの文を出している間は sumNidan の高さへ上げる
 	sum: Rect,
 	sumNidan: number,
-	-- 非公式の表記
-	notice: Rect,
 }
 
 function SentakuZenmen.obiOf(kata: Kata): Obi
@@ -437,24 +432,24 @@ function SentakuZenmen.obiOf(kata: Kata): Obi
 			machi = rect(go.x - 20 - 420, 0, 420, PC_OBI),
 			sum = rect(0, 0, 0, 0),
 			sumNidan = 0,
-			notice = rect(PC_HASHI + 168 + 16, 8, 440, 72),
 		}
 	end
 	local w = SentakuZenmen.TAB.width
 	local go = rect(w - 12 - 164, 6, 164, 48)
+	-- 選んだ内容と待ちの文は、出撃ボタンの左 12 まで使う
+	local haba = go.x - 12 - TAB_HASHI
 	return {
 		cancel = nil,
 		go = go,
-		machi = rect(TAB_HASHI, 35, 322, 20),
-		sum = rect(TAB_HASHI, 15, 322, 30),
+		machi = rect(TAB_HASHI, 35, haba, 20),
+		sum = rect(TAB_HASHI, 15, haba, 30),
 		sumNidan = 3,
-		notice = rect(TAB_HASHI + 322 + 8, 0, go.x - 12 - (TAB_HASHI + 322 + 8), TAB_OBI),
 	}
 end
 
 -- 断りの知らせ（「リーダーだけができます」など）の置き場所（画面の基準の大きさの左上から）。押せる部品に掛けないよう、
 -- 下の帯の待ちの文の場所に重ねる（3 列は待ちの文の枠、タブは選んだ内容と待ちの文の枠。出している間だけ待ちの文を隠す）。
--- キャンセル・出撃・非公式の表記・欄・タブ・× には掛からない（#185 の 2026-11-16 の PM判断）
+-- キャンセル・出撃・欄・タブ・× には掛からない（#185 の 2026-11-16 の PM判断）
 local PC_SHIRASE_UE = 12
 local TAB_SHIRASE_UE = 4
 
