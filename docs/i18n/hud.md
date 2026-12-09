@@ -938,6 +938,48 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Heiki.Otose.Matome` | 同じ（3 つ以上） | 拠点を落とせ！ | Capture the bases! | なし | 同じ | 訳案 | 仮訳、開発確認用 |
 | `Wana.Fuda.Taikyu` | 敵の罠の置物の札（罠が掛かっている間） | {name} {taikyu} | {name} {taikyu} | `{name}` 罠の名前（罠の表 `Wana.luau` の行の `name`。今は罠の行を持つステージが無い。#342）、`{taikyu}` 置物の耐久（切り上げた整数） | `src/server/Services/WanaService.luau:90` | 訳案 | 開発確認用、外れている間は名前だけを出す、語順は変えない |
 
+### 段階の目標（伊賀4）
+
+#416 の PM判断（2026-12-09 17:10）で、伊賀4「雑賀の山の決戦」（`Dankai.luau` の `Iga4`）の段階の目標 10 行（1〜8 段の `DankaiIga4*`）を文の表（`src/shared/MojiHyoHud.luau`）へ入れた。9 段から後の 3 行（`Iga4Dan9Mokuhyo`・`Iga4TsuigekiMokuhyo`・`Iga4Dan10Mokuhyo`）は #415 で入れてあり、重ねていない。
+キーと出し方は上の「段階の目標（伊賀2）」と同じ（`Serifu.` + 台詞 ID、サーバーは `Serifu.fugoOf` の符号を書き、画面が今の言語で解く）。日本語の文は開発の仮（`Serifu.luau` の注釈）。
+場所と人の名前は names.md の英語（`Kyoten.Iga4.*`・`Character.*`）と同じ綴りで、`src/shared/MojiHyoIga4.spec.luau` が、日本語が `Serifu.luau` と 1 文字も違わないこと・英語の文・名前の綴り・幅の見積もりを見張る。
+伊賀4 の拠点の名前（`Kyoten.Iga4.*.Name` の 20 行）は前から names.md と `MojiHyoNames.luau` にあり、足していない。
+英語の表示は Studio の画面ではまだ確かめていない。
+
+| ID | 出る時 | 日本語 | 英訳案 | 状態 | 備考 |
+|---|---|---|---|---|---|
+| `Serifu.DankaiIga4Chakujin` | 目標の行と知らせの並びの今の段の目標（出撃の直後） | 関の陣を落とせ！ | Capture the Barrier Camp! | 訳案 | 拠点は names.md の `Kyoten.Iga4.SekiJin.Name`。落とすは制圧の Capture（伊賀2 と同じ） |
+| `Serifu.DankaiIga4Monomi` | 目標の行と知らせの並びの今の段の目標（関の陣を制圧した後） | 物見を 3 つ落とせ！ | Capture 3 Lookouts! | 訳案 | 物見は西の物見台・中の林・東の沢（`Kyoten.Iga4.MonomiNishi.Name` の Lookout） |
+| `Serifu.DankaiIga4Yodo` | 目標の行と知らせの並びの今の段の目標（物見の段が済んだ後） | 西の尾根口を取れ！ | Capture the Ridge Mouth! | 訳案 | 拠点は `Kyoten.Iga4.OneGuchi.Name`（名前に「西」は無いので訳さない）。段の条件は制圧 |
+| `Serifu.DankaiIga4Kayaku` | 目標の行と知らせの並びの今の段の目標（陽動の段が済んだ後） | 火薬蔵を 2 つ落とせ！ | Capture 2 Powder Stores! | 訳案 | `Kyoten.Iga4.KuraNishi.Name`・`KuraHigashi` の Powder Store |
+| `Serifu.DankaiIga4Tomoshibi` | 目標の行と知らせの並びの今の段の目標（火薬の段が済んだ後） | 祭壇の灯を 4 つ守り切れ！ | Protect the 4 Altar Lamps! | 訳案 | 灯は glossary.md の lamp。守り切るは伊賀3 の兵器と同じ Protect |
+| `Serifu.DankaiIga4Inori` | 目標の行と知らせの並びの今の段の目標（灯が点った後） | 岩爺の祈りを守れ！ | Protect Ganzi's prayer! | 訳案 | 岩爺は `Character.KariGanziRen.Name` |
+| `Serifu.DankaiIga4Uchu` | 目標の行と知らせの並びの今の段の目標（最後の祈りの後） | 平野の柵を 3 つ破れ！ | Break 3 Fences on the plain! | 訳案 | 柵は `Kyoten.Iga4.SakuNishi.Name` などの Fence。段の条件は 3 つの制圧 |
+| `Serifu.DankaiIga4Yamazeme` | 目標の行と知らせの並びの今の段の目標（柵を 3 つ制圧した後） | 尾根の砦と東の麓を落とせ！ | Capture Ridge Fort and East Foothill! | 訳案 | `Kyoten.Iga4.OneToride.Name`・`HigashiFumoto`。the を付けると 41 字で長いので付けない |
+| `Serifu.DankaiIga4Benten` | 目標の行と知らせの並びの今の段の目標（山攻めの段が済んだ後） | 祝詞の陣の弁天を倒せ！ | Defeat Benten at Norito Camp! | 訳案 | `Character.KariBenten.Name`・`Kyoten.Iga4.Norito.Name`。倒すは撃破の Defeat |
+| `Serifu.DankaiIga4Chufuku` | 目標の行と知らせの並びの今の段の目標（弁天を倒した後） | 祝詞の陣と鉄砲櫓を落とせ！ | Capture Norito Camp & the Gun Tower! | 訳案 | 鉄砲櫓は `Kyoten.Iga4.Yagura.Name`（Main Peak Gun Tower）を縮めた Gun Tower。全部の名前だと 44 字で入らない。& は伊賀2 の Forts 9 & 10 と同じ |
+| `Serifu.Iga4Dan9Mokuhyo` | 目標の行と知らせの並びの今の段の目標（本山の中腹が済んだ後（#415）） | 絵巻蔵へ急げ！ 狐白を止めろ！ | To the Scroll Storehouse! Stop Kohaku! | 訳案 | #416 で、拠点の名前 `Kyoten.Iga4.Emakigura.Name` にそろえた（前は Scroll Vault） |
+| `Serifu.Iga4TsuigekiMokuhyo` | 目標の行と知らせの並びの今の段の目標（9 段が済んだ後（#415）） | 狐白を追え！ | Chase Kohaku! | 訳案 | #415 の文のまま |
+| `Serifu.Iga4Dan10Mokuhyo` | 目標の行と知らせの並びの今の段の目標（追撃が済んだ後（#415）） | 孫市を討て！ | Defeat Magoichi! | 訳案 | #415 の文のまま。倒すと `Result.Reason.TekigunShuryoGekiha` の勝ち |
+
+英語の幅の見積もり（上の伊賀2 と同じ決まり。推定で、Studio では測っていない）。14px の下限で一番狭い見出し（560×320 の約 260px）に入るかを spec が見る。
+
+| ID | 英語の字数 | 14px での幅（推定） | 入る大きさ（294px ／ 273px ／ 260px） | 結果 |
+|---|---|---|---|---|
+| `Serifu.DankaiIga4Chakujin` | 25 | 161px | 24.0 ／ 23.7 ／ 22.6px | 入る見込み |
+| `Serifu.DankaiIga4Monomi` | 19 | 128px | 24.0 ／ 24.0 ／ 24.0px | 入る見込み |
+| `Serifu.DankaiIga4Yodo` | 24 | 158px | 24.0 ／ 24.0 ／ 23.0px | 入る見込み |
+| `Serifu.DankaiIga4Kayaku` | 24 | 162px | 24.0 ／ 23.6 ／ 22.5px | 入る見込み |
+| `Serifu.DankaiIga4Tomoshibi` | 26 | 171px | 24.0 ／ 22.4 ／ 21.3px | 入る見込み |
+| `Serifu.DankaiIga4Inori` | 23 | 143px | 24.0 ／ 24.0 ／ 24.0px | 入る見込み |
+| `Serifu.DankaiIga4Uchu` | 28 | 188px | 21.9 ／ 20.3 ／ 19.4px | 入る見込み |
+| `Serifu.DankaiIga4Yamazeme` | 37 | 239px | 17.2 ／ 16.0 ／ 15.2px | 入る見込み |
+| `Serifu.DankaiIga4Benten` | 29 | 191px | 21.5 ／ 20.0 ／ 19.1px | 入る見込み |
+| `Serifu.DankaiIga4Chufuku` | 36 | 247px | 16.7 ／ 15.5 ／ 14.7px | 入る見込み |
+| `Serifu.Iga4Dan9Mokuhyo` | 38 | 251px | 16.4 ／ 15.2 ／ 14.5px | 入る見込み |
+| `Serifu.Iga4TsuigekiMokuhyo` | 13 | 92px | 24.0 ／ 24.0 ／ 24.0px | 入る見込み |
+| `Serifu.Iga4Dan10Mokuhyo` | 16 | 102px | 24.0 ／ 24.0 ／ 24.0px | 入る見込み |
+
 ### 窮地の知らせと目標（伊賀3）
 
 #339（本人の依頼 2026-12-05「罠が発動 -> 味方将を救え -> 救えないと士気が下がる」）から、味方の将が伏兵に囲まれる罠（窮地。`Dankai.luau` の段の表の `kyuchi`。伊賀3 の 2 段の令と紫苑）の知らせと目標を出す。

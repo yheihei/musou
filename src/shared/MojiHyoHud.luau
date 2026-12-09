@@ -199,9 +199,34 @@ local gyo: { { string } } = {
 		"六の門を抜けて脱出地点へ急げ！",
 		"Hurry to the Escape Point via Gate 6!",
 	},
-	-- 段階の目標の指示（伊賀4 の 9 段・追撃・10 段。#415）。形は上の伊賀2 と同じ。日本語の元は Serifu.luau。開発の仮の文で、
-	-- 本文は #416
-	{ "Serifu.Iga4Dan9Mokuhyo", "絵巻蔵へ急げ！ 狐白を止めろ！", "To the Scroll Vault! Stop Kohaku!" },
+	-- 段階の目標の指示（伊賀4「雑賀の山の決戦」の 1〜8 段。#416）。形は上の伊賀2 と同じ。日本語の元は Serifu.luau の
+	-- DankaiIga4*（1 文字でも違えば MojiHyoIga4.spec が落ちる）。場所と人の名前は MojiHyoNames の英語にそろえ、英語は
+	-- 知らせの並びの見出し（1 行）に 14px で入る長さ（docs/i18n/hud.md の「段階の目標（伊賀4）」）
+	{ "Serifu.DankaiIga4Chakujin", "関の陣を落とせ！", "Capture the Barrier Camp!" },
+	{ "Serifu.DankaiIga4Monomi", "物見を 3 つ落とせ！", "Capture 3 Lookouts!" },
+	{ "Serifu.DankaiIga4Yodo", "西の尾根口を取れ！", "Capture the Ridge Mouth!" },
+	{ "Serifu.DankaiIga4Kayaku", "火薬蔵を 2 つ落とせ！", "Capture 2 Powder Stores!" },
+	{ "Serifu.DankaiIga4Tomoshibi", "祭壇の灯を 4 つ守り切れ！", "Protect the 4 Altar Lamps!" },
+	{ "Serifu.DankaiIga4Inori", "岩爺の祈りを守れ！", "Protect Ganzi's prayer!" },
+	{ "Serifu.DankaiIga4Uchu", "平野の柵を 3 つ破れ！", "Break 3 Fences on the plain!" },
+	{
+		"Serifu.DankaiIga4Yamazeme",
+		"尾根の砦と東の麓を落とせ！",
+		"Capture Ridge Fort and East Foothill!",
+	},
+	{ "Serifu.DankaiIga4Benten", "祝詞の陣の弁天を倒せ！", "Defeat Benten at Norito Camp!" },
+	{
+		"Serifu.DankaiIga4Chufuku",
+		"祝詞の陣と鉄砲櫓を落とせ！",
+		"Capture Norito Camp & the Gun Tower!",
+	},
+	-- 段階の目標の指示（伊賀4 の 9 段・追撃・10 段。#415）。形は上と同じ。開発の仮の文。絵巻蔵は拠点の名前の英語
+	-- （Kyoten.Iga4.Emakigura.Name）にそろえた（#416。前は Scroll Vault）
+	{
+		"Serifu.Iga4Dan9Mokuhyo",
+		"絵巻蔵へ急げ！ 狐白を止めろ！",
+		"To the Scroll Storehouse! Stop Kohaku!",
+	},
 	{ "Serifu.Iga4TsuigekiMokuhyo", "狐白を追え！", "Chase Kohaku!" },
 	{ "Serifu.Iga4Dan10Mokuhyo", "孫市を討て！", "Defeat Magoichi!" },
 	-- ミニマップの部隊の詳細（ButaiJotai）。部隊の表示名
