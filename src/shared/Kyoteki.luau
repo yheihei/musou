@@ -82,6 +82,12 @@ function Kyoteki.mutekiByoOf(teigi: Dankai.Kyoteki, byo: number, sunda: Sunda, y
 	return math.huge
 end
 
+-- 行 teigi の強敵が、現れた時の味方の士気の下げ（Kyoteki 節の ShikiSage）と知らせ「強敵 {名前} 現る」を出すか（#406）。
+-- 表の shizukaniDeru が true の行（開始から戦場にいる強敵）だけ出さない。省くと出す
+function Kyoteki.arawareWoShiraseruKa(teigi: Dankai.Kyoteki): boolean
+	return teigi.shizukaniDeru ~= true
+end
+
 -- 将の見た目の欄（#331）。行 teigi の、全身のオーラの種類 aura と現れの演出の種類 araware。どちらも無ければ nil。
 -- KyotekiService が JoninService の見た目の欄へ渡すだけで、付けるのは体を出し入れする側（JoninKotaiService）
 export type Mitame = { aura: string?, araware: string? }

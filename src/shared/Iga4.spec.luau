@@ -2493,6 +2493,11 @@ test(
 		-- 倒せるのは表の最後の段が済んだ後（9 段を足すまでは、済むと勝ちで終わる）。秒では去らない
 		expect(kohaku.taoseruDan).toBe(teigi.dan[#teigi.dan].id)
 		expect(Kyoteki.byoDeSaruKa(kohaku)).toBe(false)
+		-- 開始からいるので、出た時の士気の下げと「強敵 現る」は出さない。強敵の気配（オーラ）は残す（#406 の PM判断
+		-- 2026-12-09 13:09 の ask①・ask②）
+		expect(kohaku.shizukaniDeru).toBe(true)
+		expect(Kyoteki.arawareWoShiraseruKa(kohaku)).toBe(false)
+		expect(Kyoteki.mitameOf(kohaku)).toEqual({ aura = "Kyoteki" })
 		local jun: { string } = {}
 		for _, dan in teigi.dan do
 			table.insert(jun, dan.id)

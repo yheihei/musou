@@ -23,6 +23,8 @@
 --   - 速さと攻めの手数（型の間隔の倍率）は部隊の強さの組（Haichi.luau の部隊の tsuyosa。Stats 節の TsuyosaKumi）
 --   - 現れた時に、右上の知らせ「強敵 {名前} 現る」を出撃メンバーへ送る（GundanService.kyotekiShirase。今ある知らせの並びと
 --     悪報の太鼓。新しい HUD は足さない）
+-- - 静かに出る行（#406。表の shizukaniDeru。開始から戦場にいる伊賀4 の狐白）: 現れた時の士気の下げと「強敵 現る」の知らせを
+--   出さず、記録に Shizuka を残す（Kyoteki.arawareWoShiraseruKa）。無敵・見た目・台詞・足止めはほかの行と同じ
 --
 -- 「この段が済むまで倒せない」（#309。表の taoseruDan・byoDeSaru・taoseru。伊賀4 の準備で、今の表に書いた行は無い）
 -- - 今は倒せないか・倒せるか・去るかと、無敵を何秒掛けるかは ReplicatedStorage.Shared.Kyoteki が決める（ここは呼ぶだけ）。
@@ -144,11 +146,15 @@ local function mitsukeru()
 		if muteki then
 			JoninService.setMuteki(jotai.teigi.jonin, "Kyoteki", now + muteki)
 		end
-		local mae, ato = ShikiService.sageru("Mikatagun", Config.Kyoteki.ShikiSage, "Kyoteki")
 		nokosu("Deta", jotai.teigi.jonin)
-		nokosu("ShikiSageru", `Mikatagun:{tostring(mae)}>{tostring(ato)}`)
-		local okutta = GundanService.kyotekiShirase(jotai.teigi.jonin)
-		nokosu(if okutta then "Shirase" else "ShiraseShippai", jotai.teigi.jonin)
+		if Kyoteki.arawareWoShiraseruKa(jotai.teigi) then
+			local mae, ato = ShikiService.sageru("Mikatagun", Config.Kyoteki.ShikiSage, "Kyoteki")
+			nokosu("ShikiSageru", `Mikatagun:{tostring(mae)}>{tostring(ato)}`)
+			local okutta = GundanService.kyotekiShirase(jotai.teigi.jonin)
+			nokosu(if okutta then "Shirase" else "ShiraseShippai", jotai.teigi.jonin)
+		else
+			nokosu("Shizuka", jotai.teigi.jonin)
+		end
 		serifu(jotai.teigi.deru)
 		local itsu = if saruByo then `{saruByo} 秒で去る` else "秒では去らない"
 		local dan = jotai.teigi.taoseruDan
@@ -261,7 +267,8 @@ local function registerDebugCommands()
 		"倒せない強敵（#249）ごとの、出たか deta・残り秒 nokori（秒で去らない行は無し）・体力 health・無敵か muteki・"
 			.. "今残っている無敵の理由 mutekiRiyu（#310。Kyoteki 強敵・Musou 無双の判定の終わりまで）・去ったか satta・"
 			.. "全身のオーラの種類 aura・現れの演出の種類 araware（#331）・"
-			.. "倒せない段 taoseruDan・今は倒せないか taosenai・倒されたか taosareta（#309）と、記録を JSON で返す。"
+			.. "倒せない段 taoseruDan・今は倒せないか taosenai・倒されたか taosareta（#309）・"
+			.. "静かに出る行か shizukaniDeru（#406。記録は ShikiSageru・Shirase の代わりに Shizuka）と、記録を JSON で返す。"
 			.. "記録の台詞の並びの行（#369）は Serifu 送った・SerifuShippai・SerifuTobashi 飛ばした（riyu Gekiha 撃破中・"
 			.. "TochakuMachi 到着待ち）・SerifuYame 残りを送らなかった（id は台詞 ID）",
 		function()
@@ -284,6 +291,7 @@ local function registerDebugCommands()
 					araware = jotai.teigi.araware,
 					taosenai = jotai.taosenai,
 					taosareta = jotai.taosareta,
+					shizukaniDeru = jotai.teigi.shizukaniDeru == true,
 				})
 			end
 			return HttpService:JSONEncode({ stage = stageId, kyoteki = result, kiroku = kiroku })

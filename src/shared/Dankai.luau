@@ -417,6 +417,9 @@ export type Kyoteki = {
 	aura: string?,
 	-- 登場した所に出す現れの演出の種類（#331。Aura 節の Araware の名前。将の登場の煙 #336 と同じ時に出す）。省くと煙だけ
 	araware: string?,
+	-- 静かに出るか（#406。開始から戦場にいる強敵）。true なら、現れた時の味方の士気の下げ（Kyoteki 節の ShikiSage）と
+	-- 知らせ「強敵 {名前} 現る」を出さない（無敵・見た目・台詞 deru は変えない）。省くと出す（#249 のまま）
+	shizukaniDeru: boolean?,
 }
 
 -- 1回の出撃の記録
@@ -1103,11 +1106,13 @@ definitions.Iga4 = {
 	},
 	-- 狐白の陣が動かない（#406。案の 1〜8 段）: 狐白は狐白の陣の防衛（Haichi.luau の TekiKohaku）のまま攻めて来ない。倒せない
 	-- 強敵として、表の最後の段が済むまで無敵（秒では去らない）。9 段（裏切り。#415）を足す時に taoseruDan をその段へ替える。
-	-- 出た時の台詞は置かない（開始時からいるので、強敵の知らせだけが開始時に出る）
+	-- 出た時の台詞は置かない。開始時からいるので、出た時の士気の下げと「強敵 現る」も出さない（shizukaniDeru。#406 の
+	-- PM判断 2026-12-09 13:09。オーラは残す）
 	kyoteki = {
 		{
 			jonin = "KariKohakuSai",
 			taoseruDan = "Chufuku",
+			shizukaniDeru = true,
 			taoseru = { { speaker = "KariKohakuSai", hyojo = "Tsujo", id = "Iga4KohakuTaoseru", at = 0 } },
 			aura = "Kyoteki",
 		},

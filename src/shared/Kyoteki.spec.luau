@@ -481,3 +481,34 @@ test(
 		expect(byo).toBe(math.ceil((hajime - Kyoten.gekihaDamage(40)) / gensho))
 	end
 )
+
+test(
+	"静かに出る行（#406。表の shizukaniDeru）: true の行だけ、現れた時の士気の下げと「強敵 現る」を出さない。欄の無い行（伊賀3）は今のまま出す。無敵・見た目は欄で変わらない",
+	function()
+		local shizuka: Dankai.Kyoteki = {
+			jonin = "Nise",
+			taoseruDan = "Tokeru",
+			taoseru = TAOSERU,
+			aura = "Kyoteki",
+			shizukaniDeru = true,
+		}
+		expect(Kyoteki.arawareWoShiraseruKa(shizuka)).toBe(false)
+		-- 省いた行と false の行は出す
+		expect(Kyoteki.arawareWoShiraseruKa(DAN)).toBe(true)
+		expect(Kyoteki.arawareWoShiraseruKa(BYO_DAKE)).toBe(true)
+		local dasu: Dankai.Kyoteki = { jonin = "Nise", taoseruDan = "Tokeru", taoseru = TAOSERU, shizukaniDeru = false }
+		expect(Kyoteki.arawareWoShiraseruKa(dasu)).toBe(true)
+		-- 欄は無敵・去り方・見た目・表の検査に効かない
+		local onaji: Dankai.Kyoteki = { jonin = "Nise", taoseruDan = "Tokeru", taoseru = TAOSERU, aura = "Kyoteki" }
+		local byo = Config.Kyoteki.Byo
+		expect(Kyoteki.mutekiByoOf(shizuka, byo, {})).toBe(Kyoteki.mutekiByoOf(onaji, byo, {}))
+		expect(Kyoteki.saruByoOf(shizuka, byo)).toBe(Kyoteki.saruByoOf(onaji, byo))
+		expect(Kyoteki.mitameOf(shizuka)).toEqual(Kyoteki.mitameOf(onaji))
+		expect(Kyoteki.kensa({ shizuka }, DAN_IDS)).toEqual({})
+		-- 伊賀3 の「狐白でない者」は欄を書かず、今までどおり士気の下げと知らせを出す
+		for _, teigi in Dankai.kyotekiOf("Iga3") do
+			expect(teigi.shizukaniDeru).toBe(nil)
+			expect(Kyoteki.arawareWoShiraseruKa(teigi)).toBe(true)
+		end
+	end
+)
