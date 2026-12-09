@@ -9,11 +9,8 @@ local gyo: { { string } } = {
 	{ "Hud.GekihasuTate", "撃\n破", "K\nO" },
 	{ "Hud.Hogo.Time", "再出撃保護中 {seconds}秒", "Respawn Protection {seconds}s" },
 	{ "Hud.Hogo.TimeTan", "保護中 {seconds}秒", "Protected {seconds}s" },
-	{
-		"Hud.Hogo.Kaijo",
-		"攻撃・奥義・秘計を使うと解除",
-		"Ends when you attack, use Ougi, or use a stratagem",
-	},
+	-- 英語は体力の枠の上の欄（268px・14px で折り返さない）に収まる長さ（#459。前の訳は約 335px で欄を超えた）
+	{ "Hud.Hogo.Kaijo", "攻撃・奥義・秘計を使うと解除", "Ends on attack, Ougi, or stratagem" },
 	{ "Hud.Gekiha.Fushime", "{value}撃破", "{value} KOs" },
 	-- 最大の格の節目（1000 ごと）。数の書き方が言語で違う（日本語は漢数字の「二千」、英語は数字の「2000」）ので、両方の差込
 	-- （kanji・value）を渡し、言語の文が使うほうを出す（GekihaEnshutsu.fushimeText。Moji.spec の「言語が差込を選ぶ行」）

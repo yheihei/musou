@@ -945,3 +945,19 @@ test("保護の残りは 0.1 秒単位で切り上げて出し、切れたら消
 	expect(Saishutsugeki.hogoTextOf(0 / 0)).toBe(nil)
 	expect(Saishutsugeki.HOGO_KAIJO_TEXT).toBe("攻撃・奥義・秘計を使うと解除")
 end)
+
+test(
+	"英語の時、保護の外れる条件の札は英語で、体力の枠の上の欄に収まる長さ（#459）",
+	function()
+		local Moji = require("./Moji")
+		Moji.setGengo("en")
+		local en = Saishutsugeki.hogoKaijoText()
+		Moji.setGengo(Moji.KITEI)
+		-- 日本語の文字（3 バイトの UTF-8）が残らない
+		expect(string.find(en, "[\227-\233]")).toBe(nil)
+		expect(en).toBe("Ends on attack, Ougi, or stratagem")
+		-- 欄は 268px・14px で折り返さない。Studio の iphone_14 で約 225px（前の 51 字の訳は約 335px で超えた）。字数で見張る
+		expect(#en <= 36).toBe(true)
+		expect(Saishutsugeki.hogoKaijoText()).toBe(Saishutsugeki.HOGO_KAIJO_TEXT)
+	end
+)
