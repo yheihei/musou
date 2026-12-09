@@ -363,16 +363,13 @@ test(
 	end
 )
 
--- 伊賀4 の物語の行（#416。1 出撃 1 回の行。開始 6・段の済んだ時 19・段の始め 2）
+-- 伊賀4 の物語の行（#416。1 出撃 1 回の行。開始 3・段の済んだ時 19・段の始め 2）
 local IGA4_MONOGATARI: { [string]: boolean } = {}
 for _, id in
 	{
 		"Iga4Kaishi1",
 		"Iga4Kaishi2",
 		"Iga4Kaishi3",
-		"Iga4Kaishi4",
-		"Iga4Kaishi5",
-		"Iga4Kaishi6",
 		"Iga4Issei1",
 		"Iga4Issei2",
 		"Iga4Issei3",
@@ -456,13 +453,13 @@ test(
 		-- 五の砦 2、七の砦 1、罠 1、アトザ 2）。発火の表（SenkyoSerifu.luau の Iga2Shin）の行と同じ
 		-- セリフの見直し（2026-11-28）で 2 行を足した・戻した。#231 で七の砦のハヤテの 1 行を足した
 		expect(kazuShin).toBe(21)
-		-- 伊賀4 の物語の行（#416 の 27 行と #415 の 8 行）は全部表にあり、発火の表の伊賀4 の行は、繰り返し出す狐白の遭遇の一言のほかは物語の行
+		-- 伊賀4 の物語の行（#416 の 24 行と #415 の 8 行。#416 の開始は PM判断 2026-12-09 17:10 で 6 行から 3 行）は全部表にあり、発火の表の伊賀4 の行は、繰り返し出す狐白の遭遇の一言のほかは物語の行
 		local iga4Kazu = 0
 		for id in IGA4_MONOGATARI do
 			iga4Kazu += 1
 			expect(Serifu.textOf(id) ~= nil).toBe(true)
 		end
-		expect(iga4Kazu).toBe(35)
+		expect(iga4Kazu).toBe(32)
 		for _, entry in SenkyoSerifu.entriesOf("Iga4") do
 			expect(`{entry.id} {Serifu.isMonogatari(entry.id)}`).toBe(`{entry.id} {not entry.kurikaeshi}`)
 		end

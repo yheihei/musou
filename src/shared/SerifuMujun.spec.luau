@@ -152,7 +152,7 @@ test(
 				expect((izon :: SerifuMujun.Izon).kiki).toBe(false)
 				continue
 			end
-			-- 伊賀4 の行（#416）。開始と段の始めの一言（発火の表の 8 行）は話者の最終離脱で捨てるかの依存を表から引ける（危機では
+			-- 伊賀4 の行（#416）。開始と段の始めの一言（発火の表の 5 行）は話者の最終離脱で捨てるかの依存を表から引ける（危機では
 			-- 捨てない）。段の済んだ時の行（Dankai.luau の段の効果の並び）は表に無く、送る時にサーバーが話者を確かめるので捨てない
 			if string.match(id, "^Iga4") then
 				iga4 += 1
@@ -189,9 +189,10 @@ test(
 		expect(iga3).toBe(23)
 		-- 伊賀3 の強敵の並びの 5 行（出た時 2・去る時 3。#369）
 		expect(kyoteki).toBe(5)
-		-- 伊賀4 の 35 行（#416 の開始 6・段の始め 2・段の済んだ時 19 と、#415 の 9 段から後の 8 行）
-		expect(iga4).toBe(35)
-		expect(iga4Hyo).toBe(8)
+		-- 伊賀4 の 32 行（#416 の開始 3（PM判断 2026-12-09 17:10 で 6 から）・段の始め 2・段の済んだ時 19 と、#415 の 9 段から
+		-- 後の 8 行）
+		expect(iga4).toBe(32)
+		expect(iga4Hyo).toBe(5)
 		local hyo = 0
 		for _ in IGA1 do
 			hyo += 1

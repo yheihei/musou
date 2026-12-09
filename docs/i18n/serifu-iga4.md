@@ -1,7 +1,7 @@
 # 伊賀第4ステージの台詞の対訳表
 
 伊賀第4ステージ「雑賀の山の決戦」（`Iga4`）で出る台詞の英訳（1〜8 段は #416、9 段の裏切りから後は #415）。
-ここで足したのは 46 行。一時退避と最終離脱（岩爺・咲耶・狐白と名の無い上忍の組）と討ち取りは伊賀1・2 と同じ行で、[serifu-iga1.md](serifu-iga1.md)・[serifu-iga2.md](serifu-iga2.md) にある。
+ここで足したのは 43 行（開始は #416 の PM判断 2026-12-09 17:10 で 6 行から 3 行にした）。一時退避と最終離脱（岩爺・咲耶・狐白と名の無い上忍の組）と討ち取りは伊賀1・2 と同じ行で、[serifu-iga1.md](serifu-iga1.md)・[serifu-iga2.md](serifu-iga2.md) にある。
 原稿は [`docs/map/iga-4.md`](../map/iga-4.md) の「台詞」で、日本語の文は `Serifu.luau` の表と 1 文字も変えていない。
 英訳は開発の訳で、本人の確認は受けていない。仕組みは伊賀1（#393）のままで、足したのは表の行だけ。
 
@@ -11,13 +11,13 @@
 - 直すのは 2 か所: `MojiHyoSerifu.luau` の行と、下の表の同じ行。食い違うと `MojiHyoSerifu.spec.luau` が落ちる
 - 英語は印字できる ASCII だけで書く（三点リーダーは `...`）。波かっこと縦棒は書かない。台詞の中の引用は `'` で囲む
 - 日本語の文は `Serifu.luau` が元。表の日本語は写しで、違えば同じ spec が落ちる
-- 行を足す時は `MojiHyoSerifu.spec.luau` の `IGA4`・行数（46）・`TAIYAKU` の `kazu` を一緒に直す
+- 行を足す時は `MojiHyoSerifu.spec.luau` の `IGA4`・行数（43）・`TAIYAKU` の `kazu` を一緒に直す
 
 ## 出る場面
 
 | 場面 | 行数 | 出し方 |
 |---|---|---|
-| 開始 | 6 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Kaishi`。軍議（ハヤテ・岩爺）→ 対面（アトザ・孫市 2 行）→ 孫市の「撃て！」 |
+| 開始 | 3 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Kaishi`。対面（アトザ・孫市）→ 孫市の「撃て！」 |
 | 段の済んだ時 | 19 | `Dankai.luau` の `Iga4` の段の効果 `Serifu`。策の成功と失敗で分かれる行は、どちらか一方だけ出る |
 | 段の始め | 2 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Dankai`。3 段の始め（2 段が済んだ時）に久遠、8 段の始め（7 段が済んだ時）に弁天 |
 | 9 段・追撃・10 段（#415） | 8 | 8 段が済んだ時の狐白の一言と、9 段・追撃が済んだ時の行（`Dankai.luau` の段の効果 `Serifu`）、追撃が済んだ時の孫市とアトザ（孫市の強敵の行の `taoseru`） |
@@ -25,7 +25,7 @@
 | 何度も出る行 | 3 | 狐白に近づいた時（遭遇の繰り返しの行）、呪いの釘にかかった時（罠の行の呪い）、雨で撃てなくなった鉄砲頭（飛び道具の種類の行の `AmeSerifu`） |
 
 - 開始と敗北の会話のシーンは無い。開始は戦闘中の台詞の枠で流す。勝った時は勝利の会話と、勝った後のシーン・エンディング（#415）
-- 段の目標の文（`DankaiIga4*` の 10 行）は、台詞の枠でなく上の目標の行と知らせに出る画面の文字で、この表には入れていない
+- 段の目標の文（`DankaiIga4*` の 10 行と 9 段から後の 3 行）は、台詞の枠でなく上の目標の行と知らせに出る画面の文字で、この表には入れていない（英訳は `MojiHyoHud.luau`、対訳は [hud.md](hud.md) の「段階の目標（伊賀4）」）
 
 ## 口調
 
@@ -62,18 +62,15 @@
 
 ## 対訳表
 
-### 開始（6 行）
+### 開始（3 行）
 
 `SenkyoSerifu.luau` の `Iga4` のきっかけ `Kaishi`。続けて最初の段の目標が出る。
 
 | キー | 話者 | 日本語 | 英訳 | 備考 |
 |---|---|---|---|---|
-| `Serifu.Iga4Kaishi1` | ハヤテ | 狐白は「次は、雑賀」と言った。止めに行くぞ | Kohaku said, 'Next, Saika.' We go to stop this. | 「」の中の引用は ' '。狐白の性別は公式の設定に無いので、代名詞を使わない |
-| `Serifu.Iga4Kaishi2` | 岩爺 | 鉄砲が相手なら、雨を呼ぶしかない | Against guns, we must call down the rain. | 雨乞いの前触れ |
-| `Serifu.Iga4Kaishi3` | アトザ | 孫市殿、狐白という者を止めに来た。雑賀の絵巻が狙われている | Lord Magoichi, we came to stop one called Kohaku. The Saika scroll is the target. | 殿は様と同じ Lord（孫市）。絵巻は scroll。狐白に代名詞を使わない |
-| `Serifu.Iga4Kaishi4` | 孫市 | 風魔がそれを言うか。伊賀へ攻め入っておいて、 | You, Fuma, say that? After invading Iga, | 1 つの行（50 字）だとスマホ幅で 4 つに分かれるので、読点で 2 つに分けた |
-| `Serifu.Iga4Kaishi5` | 孫市 | 今度は伊賀と組んで雑賀へ来た。信じろというほうが無理だ | now you come to Saika at Iga's side. How could I believe you? |  |
-| `Serifu.Iga4Kaishi6` | 孫市 | 撃て！ 風魔を一人も山へ上げるな | Fire! Not one Fuma sets foot on this mountain! |  |
+| `Serifu.Iga4Kaishi1` | アトザ | 孫市殿、狐白という者を止めに来た。雑賀の絵巻が狙われている | Lord Magoichi, we came to stop one called Kohaku. The Saika scroll is the target. | 殿は様と同じ Lord（孫市）。絵巻は scroll。狐白の性別は公式の設定に無いので、代名詞を使わない |
+| `Serifu.Iga4Kaishi2` | 孫市 | 伊賀を攻めた風魔が、今度は伊賀と組むか | Fuma attacked Iga, and now you side with Iga? | 案の「風魔がそれを言うか。伊賀へ攻め入っておいて、今度は伊賀と組んで雑賀へ来た。信じろというほうが無理だ」（50 字）を、意味を保ってスマホ幅の帯 1 つに収まる 19 字に縮めた（#416 の PM判断 2026-12-09 17:10） |
+| `Serifu.Iga4Kaishi3` | 孫市 | 撃て！ 風魔を一人も山へ上げるな | Fire! Not one Fuma sets foot on this mountain! |  |
 
 ### 段の行（21 行）
 
@@ -145,7 +142,7 @@
 
 ## 長さ
 
-- 英語が 60 字を超える行（スマホ幅で 2 つに分かれる見込み。日本語も同じく分かれる見込み）: `Iga4Kaishi3`（81 字）・`Iga4Kaishi5`（61 字）・`Iga4MonomiSeiko`（61 字）・`Iga4YodoShippai`（63 字）・`Iga4Inori`（91 字）・`Iga4Uchu1`（86 字）・`Iga4Uchu2`（97 字）・`Iga4Yamazeme`（64 字）
+- 英語が 60 字を超える行（スマホ幅で 2 つに分かれる見込み。日本語も同じく分かれる見込み）: `Iga4Kaishi1`（81 字）・`Iga4MonomiSeiko`（61 字）・`Iga4YodoShippai`（63 字）・`Iga4Inori`（91 字）・`Iga4Uchu1`（86 字）・`Iga4Uchu2`（97 字）・`Iga4Yamazeme`（64 字）
 - 字数の見積もりと実画面の幅は、Studio とスマホ実機で確かめていない
 
 ## 残したこと

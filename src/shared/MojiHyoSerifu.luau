@@ -337,34 +337,19 @@ local gyo: { { string } } = {
 		"確かめるぞ。次は甲賀の城だ！",
 		"We will find out. Next, Koga Castle!",
 	},
-	-- 伊賀4 の開始（SenkyoSerifu.luau の Iga4 のきっかけ Kaishi。軍議 2 行・対面 3 行・孫市の「撃て！」。#416）
+	-- 伊賀4 の開始（SenkyoSerifu.luau の Iga4 のきっかけ Kaishi。対面のアトザ・孫市と、孫市の「撃て！」の 3 行。#416）
 	{
 		"Serifu.Iga4Kaishi1",
-		"狐白は「次は、雑賀」と言った。止めに行くぞ",
-		"Kohaku said, 'Next, Saika.' We go to stop this.",
-	},
-	{
-		"Serifu.Iga4Kaishi2",
-		"鉄砲が相手なら、雨を呼ぶしかない",
-		"Against guns, we must call down the rain.",
-	},
-	{
-		"Serifu.Iga4Kaishi3",
 		"孫市殿、狐白という者を止めに来た。雑賀の絵巻が狙われている",
 		"Lord Magoichi, we came to stop one called Kohaku. The Saika scroll is the target.",
 	},
 	{
-		"Serifu.Iga4Kaishi4",
-		"風魔がそれを言うか。伊賀へ攻め入っておいて、",
-		"You, Fuma, say that? After invading Iga,",
+		"Serifu.Iga4Kaishi2",
+		"伊賀を攻めた風魔が、今度は伊賀と組むか",
+		"Fuma attacked Iga, and now you side with Iga?",
 	},
 	{
-		"Serifu.Iga4Kaishi5",
-		"今度は伊賀と組んで雑賀へ来た。信じろというほうが無理だ",
-		"now you come to Saika at Iga's side. How could I believe you?",
-	},
-	{
-		"Serifu.Iga4Kaishi6",
+		"Serifu.Iga4Kaishi3",
 		"撃て！ 風魔を一人も山へ上げるな",
 		"Fire! Not one Fuma sets foot on this mountain!",
 	},
