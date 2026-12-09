@@ -1759,3 +1759,47 @@ test(
 		expect(fudan({ x = 130, z = 420 })).toEqual({ x = 130, z = 480 })
 	end
 )
+
+test(
+	"伊賀4 の孫市（#409）は人物の型だけを出し、一発必中の狙撃は段の表の狙撃と同じ行を読む（予備動作は行の Nerai、判定を持たない、離れた相手にだけ）",
+	function()
+		local KosenFuri = require("./KosenFuri")
+		local Tobidogu = require("./Tobidogu")
+		local kojin = Kata.kojinOf("KariMagoichi") :: { [string]: Config.KataDef }
+		expect(kojin ~= nil).toBe(true)
+		-- 上忍の共通の型は写さない（首領の型も出さない）
+		for _, shuryo in { false, true } do
+			for _, entry in Kata.listOf(shuryo, nil, "KariMagoichi") do
+				expect(string.sub(entry.id, 1, 8)).toBe("Magoichi")
+				expect(entry.def == kojin[entry.id]).toBe(true)
+			end
+		end
+		-- 通常の 3 段は 1 段目から続く
+		expect(kojin.MagoichiJudai.Tsugi).toBe("MagoichiNicho")
+		expect(kojin.MagoichiNicho.Tsugi).toBe("MagoichiRensha")
+		expect(kojin.MagoichiNicho.Weight).toBe(0)
+		expect(kojin.MagoichiRensha.Weight).toBe(0)
+		expect(kojin.MagoichiKomeuchi.Charge).toBe(true)
+		expect(kojin.MagoichiRanbu.MusouHatsudo).toBe(true)
+		expect((Config.Kata.Hamari :: any).KariMagoichi.Kata).toBe("MagoichiRanbu")
+		-- 狙撃: 段の表の狙撃（伊賀4 の最後の祈り）と同じ行。予備動作の秒は行の狙う秒で、型の速さでは割らない値を 1 か所に書く
+		local sogeki = kojin.MagoichiSogeki
+		local gyo = Tobidogu.sogekiShuruiOf(sogeki.Sogeki :: string) :: Tobidogu.SogekiShurui
+		expect(gyo).toBe((Config.Tobidogu.Sogeki :: any).Ippatsu)
+		expect(sogeki.YobiDosa).toBe(gyo.Nerai)
+		expect(Kata.timelineOf(sogeki).Startup).toBe(gyo.Nerai)
+		expect(#sogeki.Hits).toBe(0)
+		-- 帯が止まってから撃つまでに横へ出られる間がある（帯の幅の半分 + 体の半径を、上忍より遅くない足で抜ける）
+		local kotei = gyo.Kotei :: number
+		expect(kotei > 0 and kotei < gyo.Nerai).toBe(true)
+		expect(kotei * Config.Stats.Jonin.WalkSpeed > gyo.Haba / 2 + Config.Tobidogu.PlayerHankei).toBe(true)
+		-- 帯の届く長さの内で、近い相手には出さない（近い間合いの 3 段・込め撃ちと混ぜる）
+		expect(sogeki.Maai <= gyo.Nagasa).toBe(true)
+		local uchi = sogeki.MaaiUchi :: number
+		expect(uchi >= kojin.MagoichiKomeuchi.Maai).toBe(true)
+		expect(Kata.hazureRiyuOf({ id = "MagoichiSogeki", def = sogeki, shuryo = false }, uchi - 1) ~= nil).toBe(true)
+		expect(Kata.hazureRiyuOf({ id = "MagoichiSogeki", def = sogeki, shuryo = false }, uchi + 1)).toBe(nil)
+		-- 見た目だけの型（上忍どうしの振り）にはならない（撃つのは TobidoguService）
+		expect(KosenFuri.daseru(sogeki)).toBe(false)
+	end
+)

@@ -1407,6 +1407,10 @@ local function cancelRun(kotai: Kotai, now: number)
 		kotai.kosenFuriAt = KosenFuri.tsugiOf(now, kosenRandom:NextNumber())
 		return
 	end
+	-- 狙撃の型（#409）は、撃つ前にやめたら狙いもやめる。このファイルはローカル変数の数が上限に近いので、require をその場に書く
+	if run.entry.def.Sogeki then
+		require(script.Parent.TobidoguService).kataSogekiYameru(kotai.id)
+	end
 	-- 投げる前にやめたら投げていない。投げた手裏剣はそのまま飛ぶ（続けて投げる型は、まだ投げていない発だけを取り消す。#293）
 	nageYameru(kotai, run)
 	kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, nil)
@@ -2621,6 +2625,12 @@ local function startRun(
 	local kawashi = entry.def.Kawashi
 	if kawashi then
 		kawashiWoHajimeru(kotai, run, kawashi, look)
+	end
+	-- 狙撃の型（#409。孫市の一発必中）は、予備動作の間 TobidoguService が相手まで射線の帯を出し、予備動作の終わりに撃つ
+	-- （段の表の狙撃と同じ行と撃ち方）。このファイルはローカル変数の数が上限に近いので、require をその場に書く
+	local sogeki = entry.def.Sogeki
+	if sogeki then
+		require(script.Parent.TobidoguService).kataSogekiNerau(kotai.id, entry.id, aiteRef, sogeki, yobiDosa)
 	end
 	-- 予備動作の見た目。判定ごとに足元へ範囲を描き、体を光らせる
 	drawAreas(kotai, run, run.look, run.allowed)

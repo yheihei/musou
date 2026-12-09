@@ -173,6 +173,15 @@ do
 			IzunaMadoibi = "Charge",
 			IzunaKudagitsune = "Musou",
 		},
+		-- 伊賀4 の孫市（#409）。狙撃は判定を持たない（TobidoguService が撃つ）ので通常に数える
+		KariMagoichi = {
+			MagoichiJudai = "Tsujo",
+			MagoichiNicho = "Tsujo",
+			MagoichiRensha = "Dan3",
+			MagoichiKomeuchi = "Charge",
+			MagoichiSogeki = "Tsujo",
+			MagoichiRanbu = "Musou",
+		},
 	}
 	for id, jibun in koga do
 		local kojin = (Config.Kata.Kojin :: any)[id]

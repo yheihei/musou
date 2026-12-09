@@ -1352,6 +1352,10 @@ export type KataDef = {
 	-- 判定の出ている間（Active）だけ、体の左右に半透明の体の写しを並べる（分身。#293）。見た目だけで、判定の形・秒・威力には
 	-- 関わらない。描くのはクライアントの BunshinController、計算は Bunshin.luau
 	Bunshin: BunshinDef?,
+	-- 狙撃の型（#409。孫市の一発必中）。Tobidogu 節の Sogeki の行の名前。判定（Hits）は持たず、予備動作の間 TobidoguService が
+	-- 撃つ将から狙う相手まで射線の帯を出し、予備動作の終わりに行の値で 1 発撃つ（段の表の欄 sogeki の狙撃と同じ口）。
+	-- 予備動作の秒は行の Nerai（Config の終わりで YobiDosa へ写す）。型をやめたら（のけぞり・倒れた）狙いもやめる
+	Sogeki: string?,
 }
 
 -- 分身の見た目（#293）。Kazu は写しの数（右・左・右…の順に並べる）、Yoko は隣との横の間隔（スタッド）、Tomei は写しの透明度
@@ -3312,6 +3316,9 @@ export type TobidoguSogeki = {
 	GuardWaru: boolean,
 	MatoWariai: number,
 	Oto: string,
+	-- プレイヤーを狙う狙撃の型（#409。KataDef の Sogeki）で、撃つ前のこの秒は帯を相手へ合わせ直さない（横へ出て避ける間）。
+	-- 将を狙う段の表の狙撃は撃つ瞬間まで追う（見ない）
+	Kotei: number?,
 }
 
 -- 天気が景色の姿（KeshikiSugata）に掛ける変え方（#404。Keshiki.tenkiKakeru）。行の姿に掛ける形なので、どの区画の行にも、
@@ -9331,6 +9338,154 @@ local Config: Config = {
 					},
 				},
 			},
+			-- 孫市（#409。伊賀4 の総大将、敵軍の首領。雑賀の首領で銃の名手。忍術は一発必中、武器は回転式の拳銃 2 丁。NINJAMCP #034）。
+			-- 通常は 銃床打ち → 二丁撃ち → 乱れ撃ち の 3 段。離れた相手へは一発必中の狙撃（MagoichiSogeki。伊賀4 の最後の祈りの
+			-- 狙撃と同じ Tobidogu 節の Sogeki の Ippatsu の行を読む）と、溜めて太い 1 発の込め撃ち（チャージ）を混ぜ、大技は全方位の
+			-- 乱射。人物の動き（Ugoki）は #408 の体が入ってから同じ型 ID で足す（足す時に、動きの秒に合わせて Tosoku を付ける）。
+			-- それまでは仮の体のまま、足元の予兆と体の光と当たりの見た目だけで出し、秒は攻撃の速さで割る（動きの無い型の決まり。
+			-- Kata.spec.luau）。当たりの形・威力・秒は開発の仮の値
+			KariMagoichi = {
+				-- 1 段目（銃床打ち）。右の拳銃をくるりと返し、踏み込んで銃床で横に殴る。前の箱 8×7 なので、正面から外れて避ける
+				MagoichiJudai = {
+					Maai = 8,
+					Weight = 5,
+					YobiDosa = 0.45,
+					Active = 0.1,
+					Recovery = 0.25,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "MagoichiNicho",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 7 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2 段目（二丁撃ち）。左右の拳銃を前へそろえて、0.15 秒おきに 2 発。細い直線（長さ 22・幅 3）なので、横へ出て避ける。
+				-- 続きだけで出す（Weight 0）
+				MagoichiNicho = {
+					Maai = 12,
+					Weight = 0,
+					YobiDosa = 0.35,
+					Active = 0.2,
+					Recovery = 0.3,
+					Tsuibi = 20,
+					Saegirareru = true,
+					Tsugi = "MagoichiRensha",
+					Hits = {
+						{
+							Shape = { Kind = "Line", Length = 22, Width = 3, Speed = 140 },
+							Repeat = 2,
+							Interval = 0.15,
+							Power = 0.6,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 4,
+						},
+					},
+				},
+				-- 3 段目（乱れ撃ち）。二丁を左右へ振りながら前の扇（半径 14・90 度）へ 0.12 秒おきに 4 回撃ち、締めの 1 回で吹き飛ばす。
+				-- 扇は締めまで足元に残す（YochoNokoru）。扇の外（横か背後）へ回って避け、撃ち終えた後隙 0.9 秒に反撃する
+				MagoichiRensha = {
+					Maai = 12,
+					Weight = 0,
+					YobiDosa = 0.6,
+					Active = 0.45,
+					Recovery = 0.9,
+					Tsuibi = 20,
+					YochoNokoru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 14, Angle = 90 },
+							Repeat = 4,
+							Interval = 0.12,
+							Power = 0.5,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 4,
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+				-- チャージ（込め撃ち）。二丁を胸の前で交差して溜め、両方の銃口をそろえて太い 1 発（長さ 30・幅 6 の直線）を撃ち、
+				-- 吹き飛ばす。予備動作 1.2 秒の間に横へ出て避ける。撃った後の後隙 1.1 秒が反撃の機会。10 秒に 1 回まで。敵の
+				-- ガードの反撃にも選ばれる
+				MagoichiKomeuchi = {
+					Charge = true,
+					Maai = 14,
+					Weight = 3,
+					Machi = 10,
+					HajimeMachi = 4,
+					YobiDosa = 1.2,
+					Active = 0.1,
+					Recovery = 1.1,
+					Tsuibi = 25,
+					Taeru = true,
+					Saegirareru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Line", Length = 30, Width = 6, Speed = 160 },
+							Power = 1.5,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 一発必中の狙撃（孫市の忍術。#409 の PM判断 2026-12-09 20:15）。伊賀4 の最後の祈りで岩爺を撃つ狙撃（#405。段の表の
+				-- 欄 sogeki）と同じ Tobidogu 節の Sogeki の行（Sogeki に行の名前）を読み、同じ TobidoguService が撃つ。予備動作の間、
+				-- 孫市から狙う相手まで赤い射線の帯を出し（帯の長さ・幅・撃つ音・威力・ガード割りは行の値。判定の Hits は持たない）、
+				-- 予備動作の終わりに 1 発撃つ。帯は相手を追い、撃つ前の行の Kotei 秒だけ止まる（そこで横へ出れば外れる）。
+				-- 予備動作の秒（YobiDosa）は行の Nerai（このファイルの終わりで写す）。離れた相手にだけ出す（MaaiUchi より遠いとき）。
+				-- 狙っている間に孫市をのけぞらせれば撃たない（耐えない型）。遮る物（竹束・土塁・結の花吹雪）の陰でも当たらない
+				MagoichiSogeki = {
+					Sogeki = "Ippatsu",
+					Maai = 40,
+					MaaiUchi = 14,
+					Weight = 2,
+					Machi = 15,
+					HajimeMachi = 6,
+					YobiDosa = 0,
+					Active = 0.1,
+					Recovery = 1,
+					Hits = {},
+				},
+				-- 乱舞（雑賀の銃雨）。二丁を頭上で交差して溜め（予兆の円 半径 20 が 2 秒）、両腕を広げて回りながら全方位へ 0.3 秒おきに
+				-- 6 回撃ちまくり、最後に天へ撃った弾が降り注いで吹き飛ばす（無双の締めは吹き飛ばす決まり）。予兆の 2 秒のうちに円の
+				-- 外へ出る。判定の終わりまで無敵。撃ち終えた後隙 2 秒が反撃の機会
+				MagoichiRanbu = {
+					Oto = {
+						Furi = { Sound = "ZanbatoHit", Volume = 0.3 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
+					Maai = 18,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 2,
+					Active = 1.8,
+					Recovery = 2,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 20, Height = 8 },
+							Delay = 0,
+							Repeat = 6,
+							Interval = 0.3,
+							Power = 0.7,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 4,
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+			},
 		},
 		-- キャラクターごとの、型の待ち（Machi と HajimeMachi）に掛ける倍率（#202）。型の表は岩爺（KariGanzi）と同じものを使い、
 		-- 待ちだけを短くする（型 ID は増やさない。五の砦と七の砦の岩爺は変えない）。十一の砦の罠の岩爺 3 人は、乱舞（GanziShikkoku）を
@@ -9748,6 +9903,8 @@ local Config: Config = {
 			-- コンガ・イズナ（#279）。Todoku は帯・直線の長さ
 			KariKogaBan2 = { Kata = "KongaTosshin", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 26 },
 			KariKogaBan4 = { Kata = "IzunaKudagitsune", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 36 },
+			-- 伊賀4 の孫市（#409）。Todoku は乱舞の円の半径
+			KariMagoichi = { Kata = "MagoichiRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
 		},
 		-- 逢魔刻の夕闇の色。値は見た目の仮で、判定には関係しない。Todoku は AggroRange と同じ（狙われる距離で色が付く）
 		OmagatokiMitame = {
@@ -13618,6 +13775,8 @@ local Config: Config = {
 				-- 誰も割って入らなかった時に、狙われた将が失う体力（体力の上限に対する割合。3 発とも通ると倒れる）
 				MatoWariai = 0.34,
 				Oto = "ZanbatoHit", -- 撃つ音（鉄砲の音を登録するまでの代わり）
+				-- 孫市の狙撃の型（#409）でプレイヤーを狙う時、撃つ前のこの秒は帯を止める（帯が止まったら横へ出て避ける）
+				Kotei = 1,
 			},
 		},
 	},
@@ -13769,7 +13928,7 @@ end
 -- Ugoki.spec.luau が確かめる）
 do
 	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
-	for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4" } do
+	for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4", "KariMagoichi" } do
 		-- 人物のチャージの型（Charge）は、敵のガードの反撃が選ぶ型の表（TekiGuard 節の Charge）にも入れる（2 か所に書かない）
 		for name, def in kojin[id] do
 			if def.Charge then
@@ -13950,6 +14109,17 @@ do
 		kari.Yaku[ren] = kari.Yaku[moto]
 	end
 	(kari.Stage :: { [string]: boolean }).Iga4 = true
+	-- 狙撃の型（#409。孫市の一発必中。KataDef の Sogeki）の予備動作の秒は、読む狙撃の行の狙う秒（Nerai）。値は行に 1 か所だけ
+	-- 書き、ここで写す（段の表の狙撃と型の狙撃で同じ 3 秒）
+	local sogekiHyo = Config.Tobidogu.Sogeki or {}
+	for _, kata in kojin do
+		for _, def in kata do
+			local gyo = if def.Sogeki then sogekiHyo[def.Sogeki] else nil
+			if gyo then
+				def.YobiDosa = gyo.Nerai
+			end
+		end
+	end
 	-- 要石の見た目の秒と振れ幅（OkimonoMitame 節。形は OkimonoMitame.luau の Kanameishi）。守っている間は玉が 3 秒の周期で
 	-- 揺れ、働いた時に 1.5 秒で 1 度上がる。飛ぶ物・進む動きは無い
 	Config.OkimonoMitame.Kanameishi = {

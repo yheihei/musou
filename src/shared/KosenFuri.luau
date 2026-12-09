@@ -28,6 +28,8 @@ function KosenFuri.daseru(def: Kata.Def): boolean
 		or def.Settchi
 		or def.MusouHatsudo
 		or def.Charge
+		-- 狙撃の型（#409）は判定を持たず、帯と撃つのは TobidoguService なので、見た目だけでは出せない
+		or def.Sogeki
 	then
 		return false
 	end
