@@ -168,7 +168,8 @@ test(
 	function()
 		expect(Iga4Keshiki.PLACE_ID).toBe(Iga4Kukaku.PLACE_ID)
 		expect(Iga4Keshiki.KUKAKU_MARK).toBe(Iga4Kukaku.MARK)
-		expect(Iga4Kukaku.HIKITSUGU).toEqual({ Iga4Keshiki.FOLDER })
+		-- 区画の道具は、この道具が置く Keshiki と遠景 Enkei を置き直しのとき引き継ぐ（#401）
+		expect(Iga4Kukaku.HIKITSUGU).toEqual({ Iga4Keshiki.FOLDER, Iga4Enkei.MODEL })
 		expect(Iga4Kukaku.CHIKEI_MARK).toBe(Iga4Chikei.MARK)
 		expect(Iga4Keshiki.HOKAN).toBe("Iga4KeshikiHokan")
 		expect(Iga4Keshiki.HOKAN ~= Iga4Kukaku.HOKAN and Iga4Keshiki.HOKAN ~= Iga3Keshiki.HOKAN).toBe(true)

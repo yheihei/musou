@@ -472,15 +472,18 @@ test(
 )
 
 test(
-	"置き直しは、前の区画の Keshiki（地形と林の道具が置いた物）を新しい区画へ移す。置き換えで失敗したら前の区画へ戻す",
+	"置き直しは、前の区画の Keshiki と遠景 Enkei（地形と林の道具が置いた物）を新しい区画へ移す。置き換えで失敗したら前の区画へ戻す",
 	function()
-		expect(Iga4Kukaku.HIKITSUGU).toEqual({ "Keshiki" })
+		expect(Iga4Kukaku.HIKITSUGU).toEqual({ "Keshiki", "Enkei" })
 		local s = sekai()
 		Iga4Kukaku.run(s.env, "place", false)
 		local first = s.stages:FindFirstChild("Iga4") :: any
 		local keshiki = Instance.new("Folder")
 		keshiki.Name = "Keshiki"
 		keshiki.Parent = first
+		local enkei = Instance.new("Model")
+		enkei.Name = "Enkei"
+		enkei.Parent = first
 		s.env.hook = function(name: string)
 			if name == "afterParent" then
 				error("fail on purpose", 0)
@@ -491,15 +494,18 @@ test(
 		)
 		expect(s.stages:FindFirstChild("Iga4")).toBe(first)
 		expect(keshiki.Parent).toBe(first)
+		expect(enkei.Parent).toBe(first)
 		s.env.hook = nil
 		local again = Iga4Kukaku.run(s.env, "place", false)
-		expect(string.find(again, "Keshiki of the previous kukaku carried over to the new one", 1, true) ~= nil).toBe(
-			true
-		)
+		for _, name in { "Keshiki", "Enkei" } do
+			expect(aru(again, `{name} of the previous kukaku carried over to the new one`)).toBe(true)
+		end
 		local second = s.stages:FindFirstChild("Iga4")
 		expect(second ~= first).toBe(true)
 		expect(keshiki.Parent).toBe(second)
+		expect(enkei.Parent).toBe(second)
 		expect(first:FindFirstChild("Keshiki")).toBe(nil)
+		expect(first:FindFirstChild("Enkei")).toBe(nil)
 	end
 )
 

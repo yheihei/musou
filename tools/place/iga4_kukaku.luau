@@ -18,7 +18,8 @@
 -- - 拠点・つながり・出撃地点の目印（HaichiService が配置の構成 shikenMejirushi から作る）と、門の壁と扉（MonService）、
 --   祭壇の灯（HeikiService）。位置がまだ仮の値なので、構成に持ったままにする
 -- - 山・平野の地形と林・竹束・沢の水面・見えない壁（#400）。地形と林の道具 tools/place/iga4_keshiki.luau が、Terrain と
---   区画の下の Keshiki に置く（この道具は、置き直しのとき Keshiki を新しい区画へ引き継ぐ）。地形は、この区画の拠点・門の
+--   区画の下の Keshiki に置く（この道具は、置き直しのとき Keshiki を新しい区画へ引き継ぐ）。区画の外の遠景 Enkei（#401。
+--   src/shared/Iga4Enkei.luau）も地形の道具が置き、この道具は置き直しのとき同じく引き継ぐ（前の区画と一緒に控えへ移さない）。地形は、この区画の拠点・門の
 --   座標（下の ZU。docs/map/iga-4.md）に合わせて作ってある。景色（ライティング・空・霧）は #401
 --
 -- プレースに区画があると、サーバーは灰箱の区画を作らない（プレースの物を使う）。外せば（MODE remove）、サーバーが作る形へ
@@ -83,8 +84,8 @@ Iga4Kukaku.HANARE_MIN = 1024
 -- この区画の地形の塗った印（Terrain の Attribute。地形と林の道具 iga4_keshiki.luau が書く）。ほかの区画・ロビーとの離れを
 -- 測るときに数えない
 Iga4Kukaku.CHIKEI_MARK = "Iga4KeshikiChikei"
--- 置き直しのとき、前の区画から新しい区画へ引き継ぐ子（地形と林の道具が置いた林・竹束・沢の水面・見えない壁）
-Iga4Kukaku.HIKITSUGU = { "Keshiki" }
+-- 置き直しのとき、前の区画から新しい区画へ引き継ぐ子（地形と林の道具が置いた林・竹束・沢の水面・見えない壁と、遠景）
+Iga4Kukaku.HIKITSUGU = { "Keshiki", "Enkei" }
 
 -- 地図（docs/map/iga-4.md の「縮尺と区画」「拠点（20）」「門（7）」の表）の写し。区画の中心はワールド、拠点・門は区画の
 -- 中心からのスタッド（x は東、z は南が +）。配置の構成（Haichi.luau の Iga4 の shikenMejirushi）と違えば、置かずに止める。
@@ -672,7 +673,7 @@ function Iga4Kukaku.run(env: Env, mode: string, tameshi: boolean, dan: number?):
 	local backup: any = nil
 	local hikitsuida: { any } = {}
 	local ok, err = pcall(function()
-		-- 前の区画の Keshiki（地形と林の道具が置いた物）は、新しい区画へ移す
+		-- 前の区画の Keshiki・Enkei（地形と林の道具が置いた物）は、新しい区画へ移す
 		if old then
 			for _, name in Iga4Kukaku.HIKITSUGU do
 				local child = old:FindFirstChild(name)
