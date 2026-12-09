@@ -742,7 +742,8 @@ local function registerDebugCommands()
 			.. "将が生きている間に士気を上げる行（shikiJonin。#406。将 jonin・軍 gun・次に上げるまでの秒 tsugi。記録は ShikiJonin・"
 			.. "上限で上げなかった時は ShikiJoninJogen）・"
 			.. "今の番で持ち場に留める将（tomeru。#447。将 jonin・持ち場の拠点 kyoten・半径 hankei・留めているか tometeiru・"
-			.. "将の今の位置から持ち場までの距離 kyori。欄の無い段は出ない。記録は Tomeru・TomeruOwari）・"
+			.. "体が出ているか karada・体の今の位置から持ち場までの距離 kyori（体が出ていなければ出ない）・番の始めに移した Utsushi と持ち場の"
+			.. "外へ出た Deta の記録 kiroku。欄の無い段は出ない。記録は Tomeru・TomeruOwari）・"
 			.. "区画の景色が今の段で向かう進みと時刻（keshiki。#341。段で進む区画だけ。画面の今の値はクライアントの Lighting の"
 			.. " Attribute の KeshikiSusumi）・"
 			.. "今の段で燃えている城の場所（enjo。#348。表のある区画だけ。basho は行ごとの場所で、x・y・z は区画の中心から、"
@@ -802,19 +803,24 @@ local function registerDebugCommands()
 			local tomeru = Dankai.tomeruOf(current)
 			local tomeruDump: { [string]: any }? = nil
 			if tomeru then
+				-- 距離は体の位置（体が出ている間、データの位置は毎回体の位置に合わせる）。体が出ていなければ kyori は出さず
+				-- karada が false（データの位置は持ち場の手前で止まるので、体の距離と取り違えない。#447 の do②）
 				local mochiba = KyotenService.centerOf(tomeru.kyoten)
 				local sho = JoninService.get(tomeru.jonin)
-				local tomeruKyori: number? = nil
-				if mochiba and sho then
-					local dx, dz = sho.position.x - mochiba.x, sho.position.z - mochiba.z
-					tomeruKyori = math.round(math.sqrt(dx * dx + dz * dz) * 10) / 10
-				end
+				local karada = sho ~= nil and JoninService.isKotai(tomeru.jonin)
 				tomeruDump = {
 					jonin = tomeru.jonin,
 					kyoten = tomeru.kyoten,
 					hankei = tomeru.hankei,
 					tometeiru = JoninService.tomeruOf(tomeru.jonin) ~= nil,
-					kyori = tomeruKyori,
+					karada = karada,
+					kyori = require(ReplicatedStorage.Shared.Tomeru).dumpKyoriOf(
+						if mochiba then { x = mochiba.x, z = mochiba.z } else nil,
+						if sho then sho.position else nil,
+						karada
+					),
+					-- 留めた記録（番の始めに移した Utsushi・持ち場の外へ出た Deta とその時の様子ほか。JoninService.tomeruKirokuOf）
+					kiroku = JoninService.tomeruKirokuOf(tomeru.jonin),
 				}
 			end
 			local shikiJoninDump = {}

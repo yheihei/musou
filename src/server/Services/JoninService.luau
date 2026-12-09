@@ -242,7 +242,15 @@ local overrideOf: { [string]: () -> Jonin.Point? } = {}
 local returningOf: { [string]: boolean } = {}
 -- 持ち場に留めている将（#447。setTomeru）のキャラクター ID から引く、持ち場・動いてよい半径と、目的地の差し替えに渡した関数
 -- （差し替えがほかの口で書き換えられた・倒れて外れたら、留めていないとみなす。tomeruOf）
-local tomeruIchiOf: { [string]: { x: number, z: number, hankei: number, saki: () -> Jonin.Point? } } = {}
+-- utsushiMachi は、留め始めてから番の始めに持ち場へ移すかをまだ決めていないか（#447 の PM判断 2026-12-09 13:09。体が出ていれば
+-- JoninKotaiService が決めて tomeruUtsushiSumi で下ろす）
+local tomeruIchiOf: {
+	[string]: { x: number, z: number, hankei: number, saki: () -> Jonin.Point?, utsushiMachi: boolean },
+} =
+	{}
+-- 留めた将の記録（#447。番の始めに移した Utsushi・差し替えを取り返した Torikaeshi・持ち場の外へ出た Deta とその時の様子。
+-- JoninKotaiService が書く）。新しく留め始めるたびに作り直し、放した後も次に留めるまで残す（窓口の DumpDankai・DumpJoninAruki）
+local tomeruKirokuOf: { [string]: { { [string]: any } } } = {}
 -- 部隊を失った上忍のキャラクター ID から引く、とどまる位置（部隊を失ったときの位置か、歩いて着いた位置。個体が戻る位置）
 local strandedAt: { [string]: Jonin.Point } = {}
 -- 部隊を失った上忍の個体を歩かせるとき、戻る位置を個体の今の位置から次の経由点へ向けてこの距離（スタッド）先に置く。
@@ -1008,8 +1016,11 @@ function JoninService.releaseMokutekichi(id: string): boolean
 end
 
 -- 将 id を持ち場 ichi から半径 hankei の中に留める（#447。耐える段の番の間だけ守る将を留める。Dankai.tomeruOf を
--- DankaiService が渡す）。目的地の差し替え（overrideMokutekichi）と同じ道で持ち場へ歩かせ、率いる部隊の迎え撃ちには
+-- DankaiService が渡す）。目的地の差し替え（overrideMokutekichi）と同じ道で持ち場へ向かわせ、率いる部隊の迎え撃ちには
 -- 付いて行かない。個体の追いかける範囲は、持ち場から hankei の円になる（JoninKotaiService が tomeruOf で読む）。
+-- 新しく留め始めた時に持ち場から hankei より遠ければ、歩かせずに持ち場へ移す（#447 の PM判断 2026-12-09 13:09。体が出て
+-- いなければここでデータの位置を移し、出ていれば JoninKotaiService が体を移す。Tomeru.kimeru）。差し替えをほかの口に
+-- 取られた後に取り返す時は移さない（記録 Torikaeshi）。
 -- ichi を省くと放す（歩いて部隊へ戻る。releaseMokutekichi）。様子が変わったら true。首領・いない将・倒れた将は留めない
 function JoninService.setTomeru(id: string, ichi: Jonin.Point?, hankei: number?): boolean
 	local mae = tomeruIchiOf[id]
@@ -1034,17 +1045,71 @@ function JoninService.setTomeru(id: string, ichi: Jonin.Point?, hankei: number?)
 		tomeruIchiOf[id] = nil
 		return false
 	end
-	tomeruIchiOf[id] = { x = ten.x, z = ten.z, hankei = hankei, saki = saki }
+	local atarashii = not mae or mae.x ~= ten.x or mae.z ~= ten.z or mae.hankei ~= hankei
+	local record = {
+		x = ten.x,
+		z = ten.z,
+		hankei = hankei,
+		saki = saki,
+		utsushiMachi = if mae and not atarashii then mae.utsushiMachi else true,
+	}
+	tomeruIchiOf[id] = record
+	if not atarashii then
+		JoninService.tomeruKirokuNokosu(id, { shurui = "Torikaeshi" })
+		return true
+	end
+	tomeruKirokuOf[id] = {}
+	-- 体が出ていなければ、データの位置で番の始めの移すかを決める（体が出ていれば JoninKotaiService が体の位置で決める）
+	local jonin = find(id)
+	if jonin and not kotaiOf[id] then
+		record.utsushiMachi = false
+		local Tomeru = require(ReplicatedStorage.Shared.Tomeru)
+		local kyori = Tomeru.kyoriOf(ten, jonin.position)
+		if (Tomeru.kimeru(true, false, kyori, hankei)) == "Utsusu" then
+			jonin.position = { x = ten.x, z = ten.z }
+			publish(jonin)
+			JoninService.tomeruKirokuNokosu(id, { shurui = "Utsushi", karada = false, kara = round(kyori) })
+		end
+	end
 	return true
 end
 
--- 将 id を今、持ち場に留めていれば、持ち場と半径（#447）。留めていなければ nil
-function JoninService.tomeruOf(id: string): { x: number, z: number, hankei: number }?
+-- 将 id を今、持ち場に留めていれば、持ち場と半径と、番の始めに持ち場へ移すかをまだ決めていないか（#447）。留めていなければ nil
+function JoninService.tomeruOf(id: string): { x: number, z: number, hankei: number, utsushiMachi: boolean }?
 	local ima = tomeruIchiOf[id]
 	if not ima or overrideOf[id] ~= ima.saki then
 		return nil
 	end
-	return { x = ima.x, z = ima.z, hankei = ima.hankei }
+	return { x = ima.x, z = ima.z, hankei = ima.hankei, utsushiMachi = ima.utsushiMachi }
+end
+
+-- 番の始めに持ち場へ移すかを決め終えた（#447。JoninKotaiService が体の位置で決めた後に呼ぶ）
+function JoninService.tomeruUtsushiSumi(id: string)
+	local ima = tomeruIchiOf[id]
+	if ima then
+		ima.utsushiMachi = false
+	end
+end
+
+-- 留めた将 id の記録に 1 件足す（#447。出撃からの秒 byo を足す。新しいものから 20 件まで）。足した表を返す
+-- （出た後に戻った秒・いちばん遠くまで出た距離を、書いた側が後から書き足す）
+function JoninService.tomeruKirokuNokosu(id: string, item: { [string]: any }): { [string]: any }
+	local list = tomeruKirokuOf[id]
+	if not list then
+		list = {}
+		tomeruKirokuOf[id] = list
+	end
+	item.byo = math.round((os.clock() - startedAt) * 10) / 10
+	table.insert(list, item)
+	while #list > 20 do
+		table.remove(list, 1)
+	end
+	return item
+end
+
+-- 留めた将 id の記録（#447。古い順。留めたことが無ければ nil）
+function JoninService.tomeruKirokuOf(id: string): { { [string]: any } }?
+	return tomeruKirokuOf[id]
 end
 
 -- 部隊から離れているか（目的地を差し替えているか、部隊へ戻る途中か、部隊へ戻る道を切られているか）
@@ -1450,6 +1515,7 @@ local function clear()
 	table.clear(mutekiMade)
 	table.clear(overrideOf)
 	table.clear(tomeruIchiOf)
+	table.clear(tomeruKirokuOf)
 	table.clear(returningOf)
 	table.clear(strandedAt)
 	table.clear(kikanOf)
@@ -1818,6 +1884,12 @@ local function ugokiOf(jonin: Jonin.Jonin): string
 		return if returningOf[jonin.id] then "Modori" else "Tsuiju"
 	end
 	return if kikanOf[jonin.id] then "Kikan" else "Taiki"
+end
+
+-- 将 id の今の動き（窓口の DumpJoninAruki の ugoki と同じ名前。#447 の留めた将の記録に書く）。いなければ nil
+function JoninService.ugokiNameOf(id: string): string?
+	local jonin = find(id)
+	return if jonin then ugokiOf(jonin) else nil
 end
 
 -- 個体が出ていない間にデータの位置が (fromX, fromZ) から今の位置へ動いたことを、窓口の DumpJoninAruki 用に記録する。
@@ -2382,6 +2454,8 @@ local function registerDebugCommands()
 			.. "個体が出ていない間の最近の位置 kiseki（出撃からの秒・動き・x・z）と、その間に位置が壁を越えた回数 kabegoshi と最後の記録 kabegoshiRei、落石の岩の並びを越えた回数 iwagoshi と"
 			.. "最後の記録 iwagoshiRei。部隊を率いる上忍は、部隊の位置へ岩を除いた迂回路で行けるか tsujiru。部隊へ戻る道を切られた上忍"
 			.. "（Kirihanashi）と部隊を失った上忍は、歩いている拠点 kikanSaki・理由 riyu・とどまる位置 todomaru）を JSON で返す。"
+			.. "持ち場に留めている将（#447）は tomeru（持ち場 x・z・半径 hankei・番の始めに移すかを決めていないか utsushiMachi）と、"
+			.. "留めた記録 tomeruKiroku（Utsushi・Torikaeshi・持ち場の外へ出た Deta とその時の様子。放した後も残る）。"
 			.. "ID を渡すとその上忍だけ",
 		function(only)
 			local list = {}
@@ -2443,6 +2517,8 @@ local function registerDebugCommands()
 					kikanSaki = if kikan then kikan.kyoten else nil,
 					riyu = kikanRiyuOf[jonin.id],
 					todomaru = if todomaru then { round(todomaru.x), round(todomaru.z) } else nil,
+					tomeru = JoninService.tomeruOf(jonin.id),
+					tomeruKiroku = tomeruKirokuOf[jonin.id],
 				})
 			end
 			return HttpService:JSONEncode({ shoheki = MichiShohekiService.isActive(), jonin = list })

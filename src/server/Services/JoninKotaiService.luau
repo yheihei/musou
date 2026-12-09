@@ -530,6 +530,12 @@ type Kotai = {
 	engunKoho: { [Instance]: "Dochu" | "AiteNashi" }?,
 	engunAiteAri: boolean?,
 	engunHandan: { [string]: string }?,
+	-- 最後に受けた当たり（os.clock の時刻・反応・吹き飛ばす強さ・当たりの種類）。持ち場に留めている将が持ち場の外へ出た時の
+	-- 記録に書く（#447。onDamaged が書く）
+	saigoUke: { at: number, reaction: string, force: number, kogeki: string? }?,
+	-- 持ち場に留めている将（#447）の、前の判断で持ち場から留める半径の外にいたか soto・持ち場へ歩いて戻っているか modoru・
+	-- 外へ出た時の記録 deta とその時刻 detaAt（JoninKotaiService.tomeruKoeWoKaku・tomeruDeUgoku。留めていなければ nil）
+	tomeruYosu: { soto: boolean, modoru: boolean, deta: { [string]: any }?, detaAt: number? }?,
 }
 
 local JoninKotaiService = {}
@@ -2448,11 +2454,7 @@ local function kawashiWoHajimeru(kotai: Kotai, run: Run, params: Config.KawashiD
 	local plan = Kawarimi.planOf(params)
 	local kyori = Fumikomi.total(plan)
 	local group = CollisionGroups.kotaiGroupOf(kotai.gun)
-	local passable = if MichiShohekiService.isActive()
-		then function(x: number, z: number): boolean
-			return MichiShohekiService.contains(x, z)
-		end
-		else nil
+	local passable = JoninKotaiService.toreruOf(kotai)
 	local function mukiOf(gawa: Kawarimi.Gawa): Vector3?
 		local x, z = Kawarimi.mukiOf(look.X, look.Z, gawa)
 		return if x and z then Vector3.new(x, 0, z) else nil
@@ -2587,11 +2589,7 @@ local function startRun(
 			tsuibi = tsuibi,
 			tsuibiSokudo = Config.Kata.TsuibiSokudo * tsuibiBai,
 			lockAt = lockAt,
-			passable = if MichiShohekiService.isActive()
-				then function(x: number, z: number): boolean
-					return MichiShohekiService.contains(x, z)
-				end
-				else nil,
+			passable = JoninKotaiService.toreruOf(kotai),
 			alive = function(): boolean
 				return kotai.run == run and not kotai.dying and kotaiOf[kotai.id] == kotai
 			end,
@@ -3347,6 +3345,152 @@ local function syncHeitanSetsudan(kotai: Kotai, jonin: Jonin.Jonin)
 	end
 end
 
+-- 踏み込み・横へかわす動き（FumikomiDosa）が通ってよい点か。道の障壁を置いている間は範囲の中、持ち場に留めている将（#447）は
+-- 持ち場から留める半径の中（Tomeru.toreruKa。型の踏み込みで持ち場の外へ出ない）。どちらでもなければ nil（どこでも通る）
+function JoninKotaiService.toreruOf(kotai: Kotai): ((x: number, z: number) -> boolean)?
+	local shoheki = MichiShohekiService.isActive()
+	local tomeru = JoninService.tomeruOf(kotai.id)
+	if not shoheki and not tomeru then
+		return nil
+	end
+	local Tomeru = require(ReplicatedStorage.Shared.Tomeru)
+	return function(x: number, z: number): boolean
+		if shoheki and not MichiShohekiService.contains(x, z) then
+			return false
+		end
+		return tomeru == nil or Tomeru.toreruKa(tomeru, tomeru.hankei, x, z)
+	end
+end
+
+-- 持ち場に留めている将（#447）が、持ち場から留める半径の外へ出た時と戻った時を記録する（JoninService.tomeruKirokuNokosu。
+-- 窓口の DumpDankai の tomeru.kiroku・DumpJoninAruki の tomeruKiroku）。出た時は、その時の動き ugoki・反応 hanno と飛んで
+-- いるか busy・出している型 kata と踏み込む距離 fumikomi・最後に受けた当たり uke（反応・強さ・種類・何秒前 mae）・狙う相手
+-- nerai・近づいて止まる位置 semeSaki・歩く先 walkTo・戻っている途中か modoru を残し、外にいる間のいちばん遠い距離 saidai と、
+-- 戻るまでの秒 modoriByo を書き足す。飛んでいる間も見る（updateKotai が Hanno.busy の前に呼ぶ）。番の始めに移すかを決める
+-- 前は数えない（遠くから移す前の位置を「出た」と書かない）
+function JoninKotaiService.tomeruKoeWoKaku(kotai: Kotai, now: number)
+	local tomeru = JoninService.tomeruOf(kotai.id)
+	if not tomeru then
+		kotai.tomeruYosu = nil
+		return
+	end
+	if tomeru.utsushiMachi then
+		return
+	end
+	local Tomeru = require(ReplicatedStorage.Shared.Tomeru)
+	local function r1(value: number): number
+		return math.round(value * 10) / 10
+	end
+	local yosu = kotai.tomeruYosu
+	if not yosu then
+		yosu = { soto = false, modoru = false }
+		kotai.tomeruYosu = yosu
+	end
+	local position = kotai.root.Position
+	local kyori = Tomeru.kyoriOf(tomeru, { x = position.X, z = position.Z })
+	local koe = Tomeru.koeOf(yosu.soto, kyori, tomeru.hankei)
+	local deta = yosu.deta
+	if koe == "Deta" then
+		yosu.soto = true
+		local uke = kotai.saigoUke
+		local run = kotai.run
+		local walkTo = kotai.humanoid.WalkToPoint
+		local target = kotai.target
+		local semeSaki = kotai.semeSaki
+		yosu.detaAt = now
+		yosu.deta = JoninService.tomeruKirokuNokosu(kotai.id, {
+			shurui = "Deta",
+			kyori = r1(kyori),
+			saidai = r1(kyori),
+			x = r1(position.X),
+			z = r1(position.Z),
+			ugoki = JoninService.ugokiNameOf(kotai.id),
+			hanno = Hanno.kindOf(kotai.body) or "Nashi",
+			busy = Hanno.busy(kotai.body, now),
+			kata = if run then run.id else nil,
+			fumikomi = if run then r1(Fumikomi.total(run.plan)) else nil,
+			uke = if uke
+				then { reaction = uke.reaction, force = r1(uke.force), kogeki = uke.kogeki, mae = r1(now - uke.at) }
+				else nil,
+			nerai = if target then target.Name else nil,
+			semeSaki = if target and semeSaki then { r1(semeSaki.x), r1(semeSaki.z) } else nil,
+			walkTo = { r1(walkTo.X), r1(walkTo.Z) },
+			modoru = yosu.modoru,
+		})
+	elseif koe == "Modotta" then
+		yosu.soto = false
+		local detaAt = yosu.detaAt
+		if deta and detaAt then
+			deta.modoriByo = r1(now - detaAt)
+		end
+		yosu.deta = nil
+		yosu.detaAt = nil
+	elseif deta and yosu.soto and kyori > deta.saidai then
+		deta.saidai = r1(kyori)
+	end
+end
+
+-- 持ち場に留めている将（#447 の PM判断 2026-12-09 13:09）の動き。番の始めに持ち場から留める半径より遠ければ、歩かせずに
+-- 持ち場へ移す（置けなければ歩いて戻る。記録 Utsushi・UtsushiShippai）。番の中で半径の外へ出ていれば（吹き飛び・押し）、
+-- 型をやめ、相手を狙わずに持ち場へ歩いて戻る（追いかける範囲の中へ入るまで。Tomeru.kimeru）。動かしたら true（呼び出し元は
+-- この判断を終える）。飛んでいる・倒れている・起き上がる間は呼ばない（明けてから決める）
+function JoninKotaiService.tomeruDeUgoku(kotai: Kotai, now: number): boolean
+	local tomeru = JoninService.tomeruOf(kotai.id)
+	if not tomeru then
+		kotai.tomeruYosu = nil
+		return false
+	end
+	local Tomeru = require(ReplicatedStorage.Shared.Tomeru)
+	local yosu = kotai.tomeruYosu
+	if not yosu then
+		yosu = { soto = false, modoru = false }
+		kotai.tomeruYosu = yosu
+	end
+	local position = kotai.root.Position
+	local kyori = Tomeru.kyoriOf(tomeru, { x = position.X, z = position.Z })
+	local kime, modoru = Tomeru.kimeru(tomeru.utsushiMachi, yosu.modoru, kyori, tomeru.hankei)
+	if tomeru.utsushiMachi then
+		JoninService.tomeruUtsushiSumi(kotai.id)
+	end
+	local function yameru()
+		cancelRun(kotai, now)
+		Kamae.yameru(kotai, now)
+		kotai.hangeki = nil
+		yameKyotenKogeki(kotai)
+		setTarget(kotai, nil)
+	end
+	if kime == "Utsusu" then
+		yameru()
+		Hanno.stopWalking(kotai.body)
+		local x, z = MichiShohekiService.clamp(tomeru.x, tomeru.z)
+		local kara = math.round(kyori * 10) / 10
+		if Ground.placeCharacter(kotai.model, x, z) then
+			kotai.root.AssemblyLinearVelocity = Vector3.zero
+			JoninService.setPosition(kotai.id, { x = x, z = z })
+			kotai.groundPoint = { x = x, z = z }
+			yosu.soto = false
+			yosu.deta = nil
+			yosu.detaAt = nil
+			yosu.modoru = false
+			-- 消えて現れたのが分かるよう、元の位置と移した先に登場と同じ煙を出す
+			Vfx.smoke(position)
+			Vfx.smoke(kotai.root.Position)
+			JoninService.tomeruKirokuNokosu(kotai.id, { shurui = "Utsushi", karada = true, kara = kara })
+			return true
+		end
+		JoninService.tomeruKirokuNokosu(kotai.id, { shurui = "UtsushiShippai", karada = true, kara = kara })
+		kime, modoru = "Modoru", true
+	end
+	yosu.modoru = modoru
+	if kime ~= "Modoru" then
+		return false
+	end
+	yameru()
+	local mx, mz = MichiShohekiService.nextPoint(position.X, position.Z, tomeru.x, tomeru.z, kotai.gun)
+	kotai.humanoid:MoveTo(Vector3.new(mx, position.Y, mz))
+	return true
+end
+
 local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	syncHealth(kotai, jonin)
 	syncHeitanSetsudan(kotai, jonin)
@@ -3361,6 +3505,8 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	if position.X ~= jonin.position.x or position.Z ~= jonin.position.z then
 		JoninService.setPosition(kotai.id, { x = position.X, z = position.Z })
 	end
+	-- 持ち場に留めている将が持ち場の外へ出た・戻ったのを記録する（#447。飛ばされている間も）
+	JoninKotaiService.tomeruKoeWoKaku(kotai, now)
 	if Hanno.busy(kotai.body, now) then
 		-- 飛んでいる・倒れている・起き上がる間は、型をやめて動かない（拠点の攻撃もやめ、時間の減りに戻す。#134）
 		cancelRun(kotai, now)
@@ -3398,6 +3544,10 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		return
 	end
 	yameAtozusari(kotai, jonin)
+	-- 持ち場に留めている将（#447）は、番の始めに遠ければ持ち場へ移し、番の中で持ち場の外へ出ていれば持ち場へ歩いて戻る
+	if JoninKotaiService.tomeruDeUgoku(kotai, now) then
+		return
+	end
 	if kotai.run and not kotai.run.kosen then
 		-- 型の最中は動かない（上忍どうしの見た目だけの型は、下で実戦と相手の消えたのを確かめてから止まる。#102）
 		return
@@ -3425,7 +3575,9 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	kotai.hangeki = nil
 	setTarget(kotai, nil)
 	-- 単騎でデータの上で戦っている間は、戻る位置へ歩かずに相手へ近づいて見た目だけの型を出す（#102・#181）
-	local tankiAite = JoninService.tankiAiteIchiOf(kotai.id)
+	-- 持ち場に留めている将（#447）は、単騎の戦いにも拠点の攻撃にも出ず、持ち場で待つ（戻る位置は持ち場）
+	local tometeiru = JoninService.tomeruOf(kotai.id) ~= nil
+	local tankiAite = if tometeiru then nil else JoninService.tankiAiteIchiOf(kotai.id)
 	-- ここから下で型の最中なのは、上忍どうしの見た目だけの型だけ。単騎の戦い・拠点の攻撃・戻る位置への歩きに替わるときは
 	-- すぐやめて今までの動きへ進み、戻る位置で立ち止まっている間だけ続ける（#102 の PM判断 2026-11-12 22:54）
 	if tankiAite then
@@ -3436,7 +3588,7 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	end
 	-- ほかに戦う相手がいなくて、守備のいない相手の拠点の範囲の中にいれば、戻る位置へ戻らずに拠点を攻撃する（#134 の PM判断
 	-- 2026-10-24 朝。AI を止めている間と撤退中は攻撃しない）
-	if aite then
+	if aite and not tometeiru then
 		local kyotenId, center = KyotenService.joninKogekiSakiOf(kotai.id)
 		if kyotenId and center then
 			cancelRun(kotai, now)
@@ -3655,6 +3807,7 @@ local function onDamaged(id: string, _amount: number, hit: JoninService.Hit?, at
 			hit.reaction = "Flinch"
 		end
 		local kekka = ShoUke.react(kotai.body, hit, now, isNoFlinch(id) or yoke, taeruMade ~= nil and now < taeruMade)
+		kotai.saigoUke = { at = now, reaction = hit.reaction, force = hit.force, kogeki = hit.kogeki }
 		if Hanno.busy(kotai.body, now) then
 			cancelRun(kotai, now)
 			-- のけぞれば敵のガードの構えは解け、反撃もしない（#108）
