@@ -6,12 +6,16 @@
 -- - 文の幅は呼ぶ側が測る（measure(文, 文字の大きさ)。クライアントは TextService、Lune のテストは BattleStatus.textWidth の
 --   見積もり。KoteiFuda.luau の Measure と同じ形）
 -- - 縮めるのは下限まで。下限でも入らない文は下限の大きさのまま（呼ぶ側が末尾を省くか、はみ出したままにする）
--- - 使う所: 中にいる拠点の固定札の名前と 2 行目（KoteiFuda.kumiOf）、スマホの秘計の枚の名前（クライアントの Ui.osameru。
---   TouchControlsController）。新しい欄に通すときも、この口を使う
+-- - 使う所: 中にいる拠点の固定札の名前と 2 行目（KoteiFuda.kumiOf）、ミニマップの詳細の状態の行（ShosaiWaku.kumiOf）、
+--   スマホの秘計の枚の名前（クライアントの Ui.osameru。TouchControlsController）。新しい欄に通すときも、この口を使う
 
 local Config = require("./Config")
 
 local MojiOsame = {}
+
+-- 欄の倍率を掛ける前の大きさで決めた欄（固定札・ミニマップの詳細の状態の行）の、縮める文字の下限（#448 の PM判断。
+-- #424 の Studio で英語の固定札の 2 行目「Allied Durability 120/120」が入った大きさ）。これでも入らない文は訳を短くする
+MojiOsame.KAGEN = 11
 
 -- 文の幅を測る関数。measure(文, 文字の大きさ) は、その大きさで 1 行に書いた文の幅（ピクセル）
 export type Measure = (string, number) -> number

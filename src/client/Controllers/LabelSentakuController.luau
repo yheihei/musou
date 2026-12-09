@@ -220,10 +220,15 @@ local function moji(color: Color3, text: string): string
 	return `<font color="#{color:ToHex()}">{text}</font>`
 end
 
+-- 2行目の軍の名前（軍の文字の色）
+local function koteiGunOf(parts: LabelSentaku.KyotenDetailParts, gun: Gun.Gun): string
+	local gunColor = if gun == "Mikatagun" then HudIsho.Color.MikataMoji else HudIsho.Color.TekiMoji
+	return moji(gunColor, parts.gun)
+end
+
 -- 2行目の軍の名前と「耐久」
 local function koteiMidashiOf(parts: LabelSentaku.KyotenDetailParts, gun: Gun.Gun): string
-	local gunColor = if gun == "Mikatagun" then HudIsho.Color.MikataMoji else HudIsho.Color.TekiMoji
-	return KoteiFuda.midashiOf(moji(gunColor, parts.gun), moji(HudIsho.Color.Kinzoku, parts.taikyuMidashi))
+	return KoteiFuda.midashiOf(koteiGunOf(parts, gun), moji(HudIsho.Color.Kinzoku, parts.taikyuMidashi))
 end
 
 -- 2行目の今の耐久と上限の数
@@ -474,7 +479,9 @@ local function showKotei(text: KyotenText?)
 		local midashi = koteiMidashiOf(text.parts, text.gun)
 		local suuji = koteiSuujiOf(text.parts)
 		-- 省スペース版は2行目の文に数も入れる（KoteiFuda.compactDetailOf と同じ並び）
-		local detail = if kotei.compact then KoteiFuda.compactBunOf(midashi, suuji) else midashi
+		local detail = if kotei.compact
+			then KoteiFuda.compactBunOf(midashi, suuji, koteiGunOf(text.parts, text.gun))
+			else midashi
 		if kotei.detail.Text ~= detail then
 			kotei.detail.Text = detail
 		end

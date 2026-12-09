@@ -88,7 +88,10 @@ label.Text = Moji.get("Result.Elapsed", { time = "12:34" }) -- ja「経過時間
 | 欄 | 口 | 下限 |
 |---|---|---|
 | スマホの秘計の枚の名前（「Great Fire」） | `Ui.osameru`（TouchControlsController。欄と下限は `HikeiMai.touchNakamiOf` の `name`・`nameKagen`） | 画面で 12px（`MojiOsame.yomeruKagenOf`。枚の倍率で割った大きさ） |
-| 固定札の省スペース版の 2 行目（「Allied Durability 120/120」） | `KoteiFuda.kumiOf`（文の幅は LabelSentakuController が TextService で測る） | `KoteiFuda.COMPACT_KAGEN` の 9（前の下限は 12。固定札の倍率を掛ける前の値） |
+| 固定札の名前（「Alliance Main Camp」）と省スペース版の 2 行目 | `KoteiFuda.kumiOf`（文の幅は LabelSentakuController が TextService で測る） | `KoteiFuda.KAGEN`（`MojiOsame.KAGEN` の 11。#448。名前は 14、2 行目は 12 で入らない文だけ。固定札の倍率を掛ける前の値） |
+| ミニマップの詳細の状態の行（前の「Engaged vs Hayate's Camp」） | `ShosaiWaku.kumiOf`（文の幅は MinimapController が TextService で測る） | `ShosaiWaku.JOTAI_KAGEN`（`MojiOsame.KAGEN` の 11。#448。14 で入らない文だけ） |
+
+下限でも入らない文は訳を短くする（#448 の PM判断）。英語の省スペース版の固定札の 2 行目は、「耐久」の見出しを省いて軍の名前と数（「Enemy 200/200」）にした（PM判断 2026-10-22 13:45 の仮案。`KoteiFuda.CompactDetail` は言語で差込が違う行で、`Moji.spec.luau` の `KOTONARU` に並べる）。状態の行の英語も、伊賀1・伊賀2 の名前で下限までに入るように `Minimap.Shosai.Jotai.Kosen`（vs {aite}）・`SaishutsugekiMachiRiyu`（Respawn wait）・`Idou.Toppa`（Breakout）・`Idou.Saisetsuzoku`（Relinking）を短くした（迎え撃ちの `Geigeki` は、長い部隊名で下限のまま末尾を省くことがある。未解決）。英語の拠点の名前と 2 行目が下限までに入ることは `KoteiFuda.spec.luau` が、英語の状態の行は `ShosaiWaku.spec.luau` が、日本語の名前・2 行目・状態の行が縮める道を通らないことは `KoteiFuda.spec.luau`・`ShosaiWaku.spec.luau` が見張る（下の「見積もり」の英字の決まりと、Studio に近い見積もり）。
 
 新しい欄に通すときは、TextScaled を入れずに `Ui.osameru(文字, 欄の幅, 今の大きさ, 下限)` を、欄か文が変わるたびに呼ぶ（RichText の欄は、タグを除いた文を 5 つ目に渡す）。
 
@@ -4758,7 +4761,7 @@ hud.md の「失敗の短い文（比較案）」の説明が引いていた `cc
 | `Minimap.Shosai.Fuda.Kyoten.Hyoroko` | 兵糧庫 | Granary | 同じく（`Hikei.luau:120` を `KoteiFuda.luau:146` と `ButaiJotai.luau:694` で札にした）。推定超過だった。固定札の札（`KoteiFuda.Jotai.Hyoroko`）は残る |
 | `Minimap.Shosai.Taiki.Senpuku` | 潜伏中 | In hiding | 潜んでいる味方軍の伏兵部隊の2行目（`ButaiJotai.luau:288` の TAIKI。入れるのは550行）。伏兵部隊は段に出ない。英語は約59px で印は無かった |
 | `Minimap.Shosai.Jotai.SaishutsugekiMachi` | 再出撃待ち | Awaiting respawn | 上忍の撃破の後に残った部隊の2行目（`ButaiJotai.luau:248` を459行で入れる）。上忍の軍団の知らせの下の文（`GundanNotice.Taihi.Detail`）の再出撃待ちは残る。印は無かった |
-| `Minimap.Shosai.Jotai.SaishutsugekiMachiRiyu` | 再出撃待ち（{riyu}） | Awaiting respawn ({riyu}) | 同じく、再起先が無くて待つ間（`ButaiJotai.luau:459`）。英語は Awaiting respawn (no destination) で約224px の推定超過だった |
+| `Minimap.Shosai.Jotai.SaishutsugekiMachiRiyu` | 再出撃待ち（{riyu}） | Respawn wait ({riyu})（#448 で Awaiting respawn から短くした） | 同じく、再起先が無くて待つ間（`ButaiJotai.luau:459`）。英語は Awaiting respawn (no destination) で約224px の推定超過だった |
 | `Minimap.Shosai.Jotai.SaishutsugekiFuka` | 再出撃不可 | Can't respawn | 同じく、予備兵が無くて上忍が戻れない間（`ButaiJotai.luau:249` を456行で入れる）。上忍の軍団の知らせ（`GundanNotice.Fuka.*`。見出しは一時退避）との語の食い違いも画面に出なくなった（下の「決めること」から外した）。印は無かった |
 | `Minimap.Shosai.GundanRiyu.NoCandidate` | 行き先なし | no destination | 再出撃待ちの括弧の中の理由（`ButaiJotai.luau:235` の GUNDAN_RIYU）。印は無かった |
 | `Minimap.Shosai.GundanRiyu.Kiken` | 行き先が危険 | danger ahead | 同じく（`ButaiJotai.luau:236`）。同じ文の待つ理由の `Minimap.Shosai.Taiki.Kiken`（部隊を失った上忍）は残る |

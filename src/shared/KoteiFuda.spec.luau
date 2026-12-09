@@ -21,6 +21,25 @@ end
 
 local MIN_TEXT = Config.SmallScreen.MinTextSize
 
+-- docs/i18n/README.md の「はみ出しの推定と対処案」の英字の見積もり（英字は 0.6 倍、空白と細い字は 0.3 倍、大文字は 0.7 倍、
+-- 太字はさらに 1.075 倍。日本語は 1 倍）。固定札は太字（LabelSentakuController の Ui.Font.Bold）
+local HOSOI = "iljtfrI.,/:;'()-!|"
+local function eigoHaba(text: string, size: number): number
+	local em = 0
+	for _, code in utf8.codes(text) do
+		if code == 32 or (code < 128 and string.find(HOSOI, string.char(code), 1, true)) then
+			em += 0.3
+		elseif code >= 65 and code <= 90 then
+			em += 0.7
+		elseif code < 128 then
+			em += 0.6
+		else
+			em += 1
+		end
+	end
+	return em * 1.075 * size
+end
+
 local function info(id: string, name: string?, gun: Gun.Gun, taikyu: number, maxTaikyu: number, koritsu: boolean)
 	return { id = id, name = name, gun = gun, taikyu = taikyu, maxTaikyu = maxTaikyu, koritsu = koritsu }
 end
@@ -39,8 +58,9 @@ local function bottomOf(rect: KoteiFuda.Rect): number
 	return rect.y + rect.height
 end
 
--- 並べ方が枠と行の中に収まり、部品どうしが重ならないことを確かめる。where は失敗したときの説明
-local function checkKumi(kumi: KoteiFuda.Kumi, input: KoteiFuda.Input, where: string)
+-- 並べ方が枠と行の中に収まり、部品どうしが重ならないことを確かめる。where は失敗したときの説明、hakari は文の幅の測り方（省くと measure）
+local function checkKumi(kumi: KoteiFuda.Kumi, input: KoteiFuda.Input, where: string, hakari: KoteiFuda.Measure?)
+	local hakaru: KoteiFuda.Measure = hakari or measure
 	local k = if kumi.compact then KoteiFuda.COMPACT else KoteiFuda.TSUJO
 	local left, right = k.paddingX, k.width - k.paddingX
 	local rowTop, rowBottom = k.paddingY, k.paddingY + k.titleHeight
@@ -51,14 +71,17 @@ local function checkKumi(kumi: KoteiFuda.Kumi, input: KoteiFuda.Input, where: st
 	expect(kumi.width).toBe(k.width)
 	expect(kumi.height).toBe(k.height)
 
-	-- 1行目の名前は左の余白から始まり、1行目の中。文字は MOJI 以上
+	-- 1行目の名前は左の余白から始まり、1行目の中。文字は KAGEN 以上で、MOJI より小さいのは MOJI で入らない名前だけ（#448）
 	if kumi.title.x < left or kumi.title.y < rowTop or bottomOf(kumi.title) > rowBottom then
 		fail("名前が1行目の外にある")
 	end
-	if kumi.titleSize < KoteiFuda.MOJI or kumi.titleSize > k.titleMax then
-		fail(`名前の文字 {kumi.titleSize} が {KoteiFuda.MOJI}〜{k.titleMax} の外`)
+	if kumi.titleSize < KoteiFuda.KAGEN or kumi.titleSize > k.titleMax then
+		fail(`名前の文字 {kumi.titleSize} が {KoteiFuda.KAGEN}〜{k.titleMax} の外`)
 	end
-	if kumi.titleFits and measure(input.title, kumi.titleSize) > kumi.title.width then
+	if kumi.titleSize < KoteiFuda.MOJI and hakaru(input.title, KoteiFuda.MOJI) <= kumi.title.width then
+		fail(`名前が {KoteiFuda.MOJI} で入るのに {kumi.titleSize} に縮めた`)
+	end
+	if kumi.titleFits and hakaru(input.title, kumi.titleSize) > kumi.title.width then
 		fail("名前が欄に入ると言うのに入らない")
 	end
 
@@ -76,7 +99,7 @@ local function checkKumi(kumi: KoteiFuda.Kumi, input: KoteiFuda.Input, where: st
 		then
 			fail(`状態の札「{item.moji}」の縁が1行目の外に出る`)
 		end
-		if measure(item.moji, KoteiFuda.MOJI) + k.fudaPaddingX * 2 > r.width or r.height < KoteiFuda.MOJI then
+		if hakaru(item.moji, KoteiFuda.MOJI) + k.fudaPaddingX * 2 > r.width or r.height < KoteiFuda.MOJI then
 			fail(`状態の札「{item.moji}」の文字が札に入らない`)
 		end
 		previousRight = rightOf(r) + fuchi + HudKankaku.Dan
@@ -91,14 +114,23 @@ local function checkKumi(kumi: KoteiFuda.Kumi, input: KoteiFuda.Input, where: st
 	if kumi.detail.x < left or rightOf(kumi.detail) > right then
 		fail("2行目の文が内側の余白の外に出る")
 	end
-	if kumi.detailSize < MIN_TEXT then
-		fail(`2行目の文字 {kumi.detailSize} が読める下限より小さい`)
+	-- 2行目は読める下限以上。省スペース版だけ、下限で入らない文を KAGEN まで縮める（#424）
+	local detailKagen = if kumi.compact then KoteiFuda.KAGEN else MIN_TEXT
+	if kumi.detailSize < detailKagen then
+		fail(`2行目の文字 {kumi.detailSize} が下限 {detailKagen} より小さい`)
+	end
+	if
+		kumi.compact
+		and kumi.detailSize < MIN_TEXT
+		and hakaru(KoteiFuda.compactDetailOf(input), MIN_TEXT) <= kumi.detail.width
+	then
+		fail(`2行目が {MIN_TEXT} で入るのに {kumi.detailSize} に縮めた`)
 	end
 	if kumi.compact then
 		expect(kumi.detailFull).toBe(true)
 		expect(kumi.gauge).toBe(nil)
 		expect(kumi.suuji).toBe(nil)
-		if kumi.detailFits and measure(KoteiFuda.compactDetailOf(input), kumi.detailSize) > kumi.detail.width then
+		if kumi.detailFits and hakaru(KoteiFuda.compactDetailOf(input), kumi.detailSize) > kumi.detail.width then
 			fail("省スペース版の2行目が欄に入らない")
 		end
 		return
@@ -112,13 +144,10 @@ local function checkKumi(kumi: KoteiFuda.Kumi, input: KoteiFuda.Input, where: st
 	if rightOf(suuji) > right + 1e-9 or suuji.y ~= detailTop or bottomOf(suuji) ~= detailBottom then
 		fail("数の欄が2行目の外にある")
 	end
-	if measure(input.midashi, kumi.detailSize) > kumi.detail.width then
+	if hakaru(input.midashi, kumi.detailSize) > kumi.detail.width then
 		fail(`「{input.midashi}」が欄に入らない`)
 	end
-	if
-		measure(input.suuji, kumi.detailSize) > suuji.width
-		or measure(input.suujiHaba, kumi.detailSize) > suuji.width
-	then
+	if hakaru(input.suuji, kumi.detailSize) > suuji.width or hakaru(input.suujiHaba, kumi.detailSize) > suuji.width then
 		fail(`数「{input.suuji}」が欄に入らない`)
 	end
 	local gauge = kumi.gauge
@@ -267,6 +296,10 @@ test(
 					if not kumi.titleFits and not showId then
 						error(`{case.where}: 名前「{input.title}」が入らない`)
 					end
+					-- 日本語の名前は前と同じ MOJI 以上のまま（#448 の KAGEN まで縮める道を通らない）
+					if not showId and kumi.titleSize < KoteiFuda.MOJI then
+						error(`{case.where}: 名前「{input.title}」が {kumi.titleSize} に縮んだ`)
+					end
 					-- 2行目は縮めずに 14 ピクセルで、ゲージを GAUGE_MIN 以上の長さで出す
 					expect(kumi.detailSize).toBe(KoteiFuda.MOJI)
 					expect(kumi.detailFits).toBe(true)
@@ -299,9 +332,9 @@ test(
 				if case.real and not showId then
 					count += 1
 					expect(#kumi.fuda).toBe(#input.jotai)
-					-- どの拠点の名前も、状態の札と並べて 14 ピクセル以上で入る
-					if not kumi.titleFits then
-						error(`{case.where}: 名前「{input.title}」が入らない`)
+					-- どの拠点の名前も、状態の札と並べて 14 ピクセル以上で入る（#448 の KAGEN まで縮める道を通らない）
+					if not kumi.titleFits or kumi.titleSize < KoteiFuda.MOJI then
+						error(`{case.where}: 名前「{input.title}」が 14 ピクセルで入らない`)
 					end
 					-- 2行目は見積もりでは 14 ピクセルで入らない文がある（「味方軍 耐久 30/30」で 126）ので、下限の 12 までに入る
 					-- ことだけを確かめる（実際の幅は狭い。10/20 の Studio で、孤立まで入れた長い文が 14 ピクセルで 114）
@@ -342,8 +375,8 @@ test(
 		expect(#kumi.fuda).toBe(1)
 		expect(kumi.fuda[1].kind).toBe("Koritsu")
 		expect(kumi.title.width >= KoteiFuda.NAME_MIN).toBe(true)
-		-- 名前は入らなければ 14 ピクセルで末尾を省く（titleFits false）
-		expect(kumi.titleSize).toBe(KoteiFuda.MOJI)
+		-- 名前は入らなければ KAGEN まで縮め、それでも入らなければ末尾を省く（titleFits false。#448）
+		expect(kumi.titleSize).toBe(KoteiFuda.KAGEN)
 		expect(kumi.titleFits).toBe(false)
 		-- 2行目も入らなければ、通常の固定札はゲージを省き、読める下限まで縮める
 		local tsujo = KoteiFuda.kumiOf(input, false, wide)
@@ -439,7 +472,9 @@ test("今の言語が en なら、固定札の文は英語で出る（#392）", 
 		local input = inputOf(info("Fumoto", "Gate", "Tekigun", 6.2, 80, true), true)
 		expect(input.midashi).toBe("Enemy Durability")
 		expect(input.suuji).toBe("7/80")
-		expect(KoteiFuda.compactDetailOf(input)).toBe("Enemy Durability 7/80")
+		-- 省スペース版の2行目は「耐久」の見出しを省く（#448）
+		expect(input.gun).toBe("Enemy")
+		expect(KoteiFuda.compactDetailOf(input)).toBe("Enemy 7/80")
 		expect(input.jotai[1].moji).toBe("Isolated")
 		expect(input.jotai[2].moji).toBe("Granary")
 	end)
@@ -465,7 +500,7 @@ end
 test(
 	"省スペース版の2行目は、入る文は今までの大きさのまま。日本語は全部のステージの拠点で 1 つも変わらない（#424）",
 	function()
-		expect(KoteiFuda.COMPACT_KAGEN < MIN_TEXT).toBe(true)
+		expect(KoteiFuda.KAGEN < MIN_TEXT).toBe(true)
 		local count = 0
 		for _, case in allCases() do
 			if not case.real then
@@ -490,33 +525,88 @@ test(
 )
 
 test(
-	"省スペース版の2行目は、読める下限でも入らない長い文だけ COMPACT_KAGEN まで縮める。訳と欄は変えない（#424）",
+	"省スペース版の2行目は、読める下限でも入らない長い文だけ KAGEN まで縮める。欄は変えない（#424・#448）",
 	function()
 		Moji.setGengo("en")
 		local ok, err = pcall(function()
 			local input = inputOf(info("IgaHonjin", "Iga Main Camp", "Mikatagun", 120, 120, false), false)
-			expect(KoteiFuda.compactDetailOf(input)).toBe("Allied Durability 120/120")
-			local kumi = KoteiFuda.kumiOf(input, true, measure)
-			-- 欄は同じ（幅 124・高さ 16）で、文字だけが前の下限より小さくなる
+			-- 英語は「耐久」の見出しを省いた短い訳（#448）で、今までの大きさのまま入る
+			expect(KoteiFuda.compactDetailOf(input)).toBe("Allied 120/120")
+			local kumi = KoteiFuda.kumiOf(input, true, eigoHaba)
 			expect(kumi.detail).toEqual({ x = 4, y = 20, width = 124, height = 16 })
-			expect(maeNoDetailSize(input)).toBe(MIN_TEXT)
-			expect(kumi.detailSize < MIN_TEXT).toBe(true)
-			expect(kumi.detailSize >= KoteiFuda.COMPACT_KAGEN).toBe(true)
-			-- 文の幅を実際に近く測れば（半角を文字の大きさの半分と数える）、下限までに入る一番大きい文字で止まる
-			local function semai(text: string, size: number): number
-				return #text * size / 2
+			expect(kumi.detailSize).toBe(KoteiFuda.MOJI)
+			expect(kumi.detailFits).toBe(true)
+			-- 文の幅を 1.43 倍に広く測ると（長い訳の代わり）、読める下限の 12 でも入らず、KAGEN の 11 で止まる
+			local function hiroku(text: string, size: number): number
+				return eigoHaba(text, size) * 1.43
 			end
-			local jissai = KoteiFuda.kumiOf(input, true, semai)
-			expect(jissai.detailFits).toBe(true)
-			expect(math.ceil(semai(KoteiFuda.compactDetailOf(input), jissai.detailSize)) <= 124).toBe(true)
-			expect(math.ceil(semai(KoteiFuda.compactDetailOf(input), jissai.detailSize + 1)) > 124).toBe(true)
-			-- 短い文（入る文）は英語でも今までの大きさ
-			local mijikai = KoteiFuda.kumiOf(input, true, function(text: string, size: number): number
-				return #text * size / 4
+			expect(maeNoDetailSize(input) >= MIN_TEXT).toBe(true)
+			local nagai = KoteiFuda.kumiOf(input, true, hiroku)
+			expect(nagai.detail).toEqual({ x = 4, y = 20, width = 124, height = 16 })
+			expect(math.ceil(hiroku(KoteiFuda.compactDetailOf(input), MIN_TEXT)) > 124).toBe(true)
+			expect(nagai.detailSize).toBe(KoteiFuda.KAGEN)
+			expect(nagai.detailFits).toBe(true)
+			-- それより広い文は KAGEN のままはみ出す（fits false）
+			local hamidasu = KoteiFuda.kumiOf(input, true, function(text: string, size: number): number
+				return eigoHaba(text, size) * 2
 			end)
-			expect(mijikai.detailSize).toBe(KoteiFuda.MOJI)
+			expect(hamidasu.detailSize).toBe(KoteiFuda.KAGEN)
+			expect(hamidasu.detailFits).toBe(false)
 		end)
 		-- ほかの spec は既定の ja で走る
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
+	end
+)
+
+test(
+	"英語の拠点の名前と省スペース版の2行目は、どのステージでも下限 KAGEN までに入る（#448。入らない訳は短くする）",
+	function()
+		local inner = KoteiFuda.COMPACT.width - KoteiFuda.COMPACT.paddingX * 2
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			local count = 0
+			for _, haichi in Haichi.definitions do
+				for _, entry in haichi.kyoten do
+					local name = Haichi.kyotenNameOf(entry)
+					for _, gun in Gun.list do
+						local maxTaikyu = Kyoten.new(entry.id, entry.honjin, gun, nil, haichi.stageId).taikyu
+						local input = inputOf(info(entry.id, name, gun, maxTaikyu, maxTaikyu, false), false)
+						expect(input.title).toBe(name)
+						count += 1
+						-- 状態の札の無い省スペース版の名前の欄（124）に、KAGEN までで入る
+						local kumi = KoteiFuda.kumiOf(input, true, eigoHaba)
+						checkKumi(kumi, input, `英語 省スペース版 {haichi.stageId} {entry.id} {gun}`, eigoHaba)
+						if not kumi.titleFits then
+							error(
+								`{haichi.stageId} {entry.id}: 名前「{name}」が {KoteiFuda.KAGEN} でも入らない`
+							)
+						end
+						if not kumi.detailFits then
+							error(
+								`{haichi.stageId} {entry.id}: 2行目「{KoteiFuda.compactDetailOf(input)}」が入らない`
+							)
+						end
+						-- 通常の固定札の名前は縮めずに入る
+						local tsujo = KoteiFuda.kumiOf(input, false, eigoHaba)
+						checkKumi(tsujo, input, `英語 通常 {haichi.stageId} {entry.id} {gun}`, eigoHaba)
+						expect(tsujo.titleFits).toBe(true)
+						expect(tsujo.titleSize >= KoteiFuda.MOJI).toBe(true)
+					end
+				end
+			end
+			expect(count > 50).toBe(true)
+			-- スマホ幅で切れていた連合の本陣は、MOJI では入らず、末尾を省かずに縮めて入る
+			local rengo = inputOf(info("RengoJin", "Alliance Main Camp", "Mikatagun", 120, 120, false), false)
+			local kumi = KoteiFuda.kumiOf(rengo, true, eigoHaba)
+			expect(eigoHaba("Alliance Main Camp", KoteiFuda.MOJI) > inner).toBe(true)
+			expect(kumi.titleFits).toBe(true)
+			expect(kumi.titleSize < KoteiFuda.MOJI).toBe(true)
+			expect(kumi.titleSize >= KoteiFuda.KAGEN).toBe(true)
+			expect(kumi.detailSize >= KoteiFuda.KAGEN).toBe(true)
+		end)
 		Moji.setGengo(Moji.KITEI)
 		if not ok then
 			error(err, 0)

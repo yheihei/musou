@@ -2752,7 +2752,7 @@ test(
 			expect(ButaiJotai.shubiKyotenOf("Gate Garrison")).toBe("Gate")
 			expect(ButaiJotai.shubiKyotenOf("Ambush Unit")).toBe(nil)
 			local kosen = ButaiJotai.shosaiOf(input({ jotai = "Kosen", kusen = true }))
-			expect(kosen.jotai).toBe("Engaged vs enemy unit")
+			expect(kosen.jotai).toBe("vs enemy unit")
 			expect(kosen.fuda).toBe("At risk")
 			expect(kosen.heisu).toBe("Troops 30")
 			expect(kosen.shiki).toBe("Morale 50")

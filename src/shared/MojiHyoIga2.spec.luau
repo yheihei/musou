@@ -361,3 +361,74 @@ test(
 		end)
 	end
 )
+
+test(
+	"伊賀2 で同じ時に戦場に出うる人のミニマップの頭文字は、英語でも重ならない（#448。岩爺の幻 2 と咲耶、幻 3 とハヤテ、追手戊と護衛）",
+	function()
+		local stage, haichi, teigi = stageOf(), haichiOf(), teigiOf()
+		-- 伊賀2 で丸に頭文字を出す人（配置の上忍と首領・段で出る将・付いてくる人物・無限の追手）
+		local hito: { [string]: boolean } = {}
+		for _, entry in Jonin.entriesOf(haichi, stage) do
+			hito[entry.id] = true
+		end
+		for _, id in stage.npcs or {} do
+			hito[id] = true
+		end
+		for _, each in teigi.tsuiju or {} do
+			hito[each.id] = true
+		end
+		local waku = OiteMugen.wakuOf(STAGE) :: OiteMugen.WakuHyo
+		for _, narabi in { waku.mumei, waku.namae } do
+			for _, each in narabi do
+				hito[each.jonin] = true
+			end
+		end
+		local function kashiraOf(id: string, gengo: string): string
+			Moji.setGengo(gengo)
+			local ok, kashira = pcall(Characters.initialOf, id)
+			Moji.setGengo(Moji.KITEI)
+			if not ok then
+				error(kashira, 0)
+			end
+			return kashira
+		end
+		local kumi = {
+			{ "KariGanziGen2", "KariSakuya" },
+			{ "KariGanziGen3", "Hayate" },
+			{ "KariMugen2", "KariGoei1" },
+		}
+		for _, pair in kumi do
+			for _, id in pair do
+				if not hito[id] then
+					error(`{id} が伊賀2 の人に無い`)
+				end
+			end
+			-- 日本語は前から違い、英語も違う
+			expect(kashiraOf(pair[1], "ja") ~= kashiraOf(pair[2], "ja")).toBe(true)
+			if kashiraOf(pair[1], "en") == kashiraOf(pair[2], "en") then
+				error(`{pair[1]} と {pair[2]} の英語の頭文字が同じ {kashiraOf(pair[1], "en")}`)
+			end
+		end
+		-- 替えた字は、伊賀2 のほかの人のどの頭文字とも、地図の字（本陣・兵糧庫・孤立・北）とも重ならない（新しい重なりを作らない）
+		local chizu = {}
+		for _, key in { "Minimap.Honjin", "Minimap.Hyoroko", "Minimap.Koritsu", "Minimap.North" } do
+			table.insert(chizu, MojiHyo.en[key])
+		end
+		expect(#chizu).toBe(4)
+		for _, id in { "KariGanziGen2", "KariGanziGen3", "KariGoei1" } do
+			local kashira = kashiraOf(id, "en")
+			if table.find(chizu, kashira) then
+				error(`{id} の英語の頭文字 {kashira} が地図の字と重なる`)
+			end
+			for other in hito do
+				if other ~= id and kashiraOf(other, "en") == kashira then
+					error(`{id} の英語の頭文字 {kashira} が {other} と重なる`)
+				end
+			end
+		end
+		-- 日本語の頭文字は変えていない
+		expect(kashiraOf("KariGanziGen2", "ja")).toBe("影")
+		expect(kashiraOf("KariGanziGen3", "ja")).toBe("朧")
+		expect(kashiraOf("KariGoei1", "ja")).toBe("護")
+	end
+)

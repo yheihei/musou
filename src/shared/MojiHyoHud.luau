@@ -243,7 +243,7 @@ local gyo: { { string } } = {
 	{ "Minimap.Shosai.Fuda.Gundan.Saikimachi", "退避中", "Withdrawn" },
 	{ "Minimap.Shosai.Fuda.Gundan.Taijo", "退場", "Out" },
 	-- 2行目（状態と、行き先・交戦の相手・理由）
-	{ "Minimap.Shosai.Jotai.Kosen", "交戦 vs {aite}", "Engaged vs {aite}" },
+	{ "Minimap.Shosai.Jotai.Kosen", "交戦 vs {aite}", "vs {aite}" },
 	{ "Minimap.Shosai.Jotai.AiteFallback", "敵の部隊", "enemy unit" },
 	{ "Minimap.Shosai.Jotai.Shingun", "進軍", "Advancing" },
 	{ "Minimap.Shosai.Jotai.ShingunTo", "進軍 → {ikisaki}", "Advancing → {ikisaki}" },
@@ -262,7 +262,7 @@ local gyo: { { string } } = {
 	{ "Minimap.Shosai.Jotai.ChudanTo", "{riyu} → {saki}", "{riyu} → {saki}" },
 	{ "Minimap.Shosai.Jotai.ChudanMachi", "{riyu}・{machi}", "{riyu} / {machi}" },
 	{ "Minimap.Shosai.Jotai.SaishutsugekiMachi", "再出撃待ち", "Awaiting respawn" },
-	{ "Minimap.Shosai.Jotai.SaishutsugekiMachiRiyu", "再出撃待ち（{riyu}）", "Awaiting respawn ({riyu})" },
+	{ "Minimap.Shosai.Jotai.SaishutsugekiMachiRiyu", "再出撃待ち（{riyu}）", "Respawn wait ({riyu})" },
 	{ "Minimap.Shosai.Jotai.SaishutsugekiFuka", "再出撃不可", "Can't respawn" },
 	-- 再編中断の理由と、軍団の待つ理由
 	{ "Minimap.Shosai.Chudan.Soshitsu", "拠点喪失", "Base lost" },
@@ -277,9 +277,9 @@ local gyo: { { string } } = {
 	{ "Minimap.Shosai.Idou.Koryaku", "攻略", "Attacking" },
 	{ "Minimap.Shosai.Idou.Kyuen", "救援", "Relieving" },
 	{ "Minimap.Shosai.Idou.Kikan", "帰還", "Returning" },
-	{ "Minimap.Shosai.Idou.Saisetsuzoku", "再接続", "Reconnecting" },
+	{ "Minimap.Shosai.Idou.Saisetsuzoku", "再接続", "Relinking" },
 	{ "Minimap.Shosai.Idou.Tettai", "撤退", "Retreating" },
-	{ "Minimap.Shosai.Idou.Toppa", "突破", "Breaking through" },
+	{ "Minimap.Shosai.Idou.Toppa", "突破", "Breakout" },
 	{ "Minimap.Shosai.Idou.Gouryu", "合流", "Joining" },
 	{ "Minimap.Shosai.Idou.Dakkai", "奪回", "Recapturing" },
 	{ "Minimap.Shosai.Idou.Goei", "護衛", "Escorting" },
@@ -315,7 +315,7 @@ local gyo: { { string } } = {
 	{ "KoteiFuda.Gun.Tekigun", "敵軍", "Enemy" },
 	{ "KoteiFuda.Jotai.Koritsu", "孤立", "Isolated" },
 	{ "KoteiFuda.Midashi", "{gun} {midashi}", "{gun} {midashi}" },
-	{ "KoteiFuda.CompactDetail", "{midashi} {suuji}", "{midashi} {suuji}" },
+	{ "KoteiFuda.CompactDetail", "{midashi} {suuji}", "{gun} {suuji}" },
 	-- サーバーが作る戦場の札（MojiFuda）
 	{ "Senjo.Hyoroko", "兵糧庫", "Granary" },
 	{ "Senjo.Doyo", "動揺", "Shaken" },

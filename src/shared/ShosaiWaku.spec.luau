@@ -5,8 +5,12 @@ local Characters = require("./Characters")
 local Config = require("./Config")
 local Haichi = require("./Haichi")
 local HudKankaku = require("./HudKankaku")
+local Jonin = require("./Jonin")
+local Moji = require("./Moji")
+local MojiHyo = require("./MojiHyo")
 local ShosaiWaku = require("./ShosaiWaku")
 local SmallScreen = require("./SmallScreen")
+local Stages = require("./Stages")
 local TouchLayout = require("./TouchLayout")
 local testkit = require("@testkit")
 
@@ -73,7 +77,9 @@ local function problemsOf(kumi: ShosaiWaku.Kumi): { string }
 		if ran.textSize > ran.height then
 			table.insert(problems, `{name} の字 {ran.textSize} が行の高さ {ran.height} に入らない`)
 		end
-		if ran.textSize < ShosaiWaku.TEXT_MIN then
+		-- 2行目（状態）だけは、TEXT_MIN で入らない文を JOTAI_KAGEN まで縮める（#448）
+		local kagen = if name == "jotai" then ShosaiWaku.JOTAI_KAGEN else ShosaiWaku.TEXT_MIN
+		if ran.textSize < kagen then
 			table.insert(problems, `{name} の字 {ran.textSize} が下限より小さい`)
 		end
 		for other, ran2 in rans do
@@ -389,7 +395,8 @@ test(
 							end
 							-- 省くのは、字を下限まで下げても入らないときだけ
 							for name, ran in ransOf(kumi) do
-								if not ran.fits and ran.textSize ~= ShosaiWaku.TEXT_MIN then
+								local kagen = if name == "jotai" then ShosaiWaku.JOTAI_KAGEN else ShosaiWaku.TEXT_MIN
+								if not ran.fits and ran.textSize ~= kagen then
 									error(`{shosai.name}: {name} を {ran.textSize} で省いた`)
 								end
 							end
@@ -426,5 +433,222 @@ test(
 			end
 		end
 		expect(placed > 0).toBe(true)
+	end
+)
+
+-- 状態の行の文 jotai だけを並べた段
+local function jotaiDan(jotai: string): ShosaiWaku.Bun
+	return { name = "◆ 名前", jotai = jotai, heisu = "兵力 1", shiki = "士気 1" }
+end
+
+test(
+	"状態の行は、TEXT_MIN で入らない文だけ JOTAI_KAGEN まで縮め、それでも入らなければ末尾を省く（#448）",
+	function()
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			-- iPad の幅で切れていた英語の交戦の行（前の訳）は、Studio に近い見積もりで TEXT_MIN で入らず、縮めて省かずに入る
+			local bun = "Engaged vs Hayate's Camp"
+			expect(ShosaiWaku.fitsIn(chikai(bun, ShosaiWaku.TEXT_MIN), ShosaiWaku.INNER)).toBe(false)
+			local kumi = ShosaiWaku.kumiOf(jotaiDan(bun), chikai)
+			local jotai = kumi.jotai :: ShosaiWaku.Ran
+			expect(jotai.fits).toBe(true)
+			expect(jotai.textSize < ShosaiWaku.TEXT_MIN).toBe(true)
+			expect(jotai.textSize >= ShosaiWaku.JOTAI_KAGEN).toBe(true)
+			expect(ShosaiWaku.fitsIn(chikai(bun, jotai.textSize), jotai.width)).toBe(true)
+			expect(ShosaiWaku.fitsIn(chikai(bun, jotai.textSize + 1), jotai.width)).toBe(false)
+			expect(#problemsOf(kumi)).toBe(0)
+			-- 欄と行の高さは変えない
+			expect(jotai.width).toBe(ShosaiWaku.INNER)
+			expect(jotai.height).toBe(ShosaiWaku.GYO.Jotai.height)
+			-- JOTAI_KAGEN でも入らない長い文は、JOTAI_KAGEN のまま末尾を省く
+			local nagai = ShosaiWaku.kumiOf(jotaiDan(string.rep(bun, 2)), chikai).jotai :: ShosaiWaku.Ran
+			expect(nagai.textSize).toBe(ShosaiWaku.JOTAI_KAGEN)
+			expect(nagai.fits).toBe(false)
+			-- ほかの行は縮めない（名前の行は前と同じく TEXT_MIN で省く）
+			local namae = ShosaiWaku.kumiOf({
+				name = string.rep("◆ Hayate's Camp", 3),
+				jotai = "Holding",
+				heisu = "Troops 1",
+				shiki = "Morale 1",
+			}, chikai)
+			expect(namae.butai.textSize).toBe(ShosaiWaku.TEXT_MIN)
+			expect(namae.butai.fits).toBe(false)
+		end)
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
+	end
+)
+
+test(
+	"日本語の状態の行は、どの差込に一番長い名前や理由を入れても TEXT_MIN までに入り、縮める道を通らない（#448。見た目は変わらない）",
+	function()
+		expect(Moji.gengo()).toBe("ja")
+		-- 差込に入りうる文。理由は詳細の差込の無い文の組（行のキーの頭）から、ほかは拠点の名前と部隊の名前（守備・増援・伏兵・
+		-- 付いてくる人物の隊・上忍と首領）から（ButaiJotai の組み立てと同じ組み合わせ）
+		local function hyoOf(atama: string): { string }
+			local list: { string } = {}
+			for key, bun in MojiHyo.ja do
+				if string.sub(key, 1, #atama) == atama then
+					table.insert(list, bun)
+				end
+			end
+			expect(#list > 0).toBe(true)
+			return list
+		end
+		local kyotenMei: { string } = {}
+		local butaiMei: { string } = { ButaiJotai.nameOf("Fukuhei", nil, true, nil) }
+		for stageId, haichi in Haichi.definitions do
+			for _, kyoten in haichi.kyoten do
+				local name = Haichi.kyotenNameOf(kyoten)
+				table.insert(kyotenMei, name)
+				table.insert(butaiMei, ButaiJotai.nameOf(`Shubi{kyoten.id}`, nil, false, name))
+			end
+			local stage = Stages.get(stageId)
+			if stage then
+				for _, entry in Jonin.entriesOf(haichi, stage) do
+					local name = Jonin.new(entry, { x = 0, z = 0 }).displayName
+					table.insert(butaiMei, name)
+					table.insert(butaiMei, ButaiJotai.zoenNameOf(name))
+				end
+			end
+		end
+		for id in Characters.definitions do
+			table.insert(butaiMei, ButaiJotai.goeiNameOf(Characters.nameOf(id)))
+		end
+		local function nagaiOf(list: { string }): string
+			local nagai = ""
+			for _, bun in list do
+				if chikai(bun, ShosaiWaku.TEXT_MIN) > chikai(nagai, ShosaiWaku.TEXT_MIN) then
+					nagai = bun
+				end
+			end
+			return nagai
+		end
+		local ikisaki = table.clone(kyotenMei)
+		table.move(butaiMei, 1, #butaiMei, #ikisaki + 1, ikisaki)
+		local chudan = hyoOf("Minimap.Shosai.Chudan.")
+		table.insert(chudan, ButaiJotai.GUNDAN_JOTAI.SaihenChudan :: string)
+		local SASHIKOMI: { [string]: string } = {
+			aite = nagaiOf(butaiMei),
+			ikisaki = nagaiOf(ikisaki),
+			kyoten = nagaiOf(kyotenMei),
+			saki = nagaiOf(kyotenMei),
+			mokuhyo = nagaiOf(kyotenMei),
+			machi = nagaiOf(hyoOf("Minimap.Shosai.GundanRiyu.")),
+		}
+		local RIYU: { [string]: string } = {
+			IdouTo = nagaiOf(hyoOf("Minimap.Shosai.Idou.")),
+			TaikiRiyu = nagaiOf(hyoOf("Minimap.Shosai.Taiki.")),
+			ChudanTo = nagaiOf(chudan),
+			ChudanMachi = nagaiOf(chudan),
+			SaishutsugekiMachiRiyu = nagaiOf(hyoOf("Minimap.Shosai.GundanRiyu.")),
+		}
+		local count = 0
+		for key, bun in MojiHyo.ja do
+			if string.sub(key, 1, 21) == "Minimap.Shosai.Jotai." then
+				count += 1
+				local mei = string.sub(key, 22)
+				local text = string.gsub(bun, "{(%w+)}", function(sashikomi: string): string
+					local ireru = if sashikomi == "riyu" then RIYU[mei] else SASHIKOMI[sashikomi]
+					if not ireru then
+						error(`{key} の差込 {sashikomi} に入れる文が無い`)
+					end
+					return ireru
+				end)
+				local jotai = ShosaiWaku.kumiOf(jotaiDan(text), chikai).jotai :: ShosaiWaku.Ran
+				if jotai.textSize < ShosaiWaku.TEXT_MIN or not jotai.fits then
+					error(`{key}「{text}」が {jotai.textSize} になる`)
+				end
+			end
+		end
+		expect(count > 10).toBe(true)
+	end
+)
+
+test(
+	"英語の状態の行は、伊賀1・伊賀2 の名前と理由で JOTAI_KAGEN までに入る（#448。迎え撃ちの長い部隊名は除く）",
+	function()
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			local function hyoOf(atama: string): { string }
+				local list: { string } = {}
+				for key, bun in MojiHyo.en do
+					if string.sub(key, 1, #atama) == atama then
+						table.insert(list, bun)
+					end
+				end
+				return list
+			end
+			local count = 0
+			local hamidasu: { string } = {}
+			for _, stageId in { "Iga1", "Iga2Shin" } do
+				local haichi = Haichi.get(stageId) :: Haichi.Haichi
+				local stage = Stages.get(stageId) :: Stages.Stage
+				-- 拠点の名前と、交戦の相手になる部隊の名前（守備・伏兵・上忍と首領・増援）
+				local kyotenMei: { string } = {}
+				local butaiMei: { string } = { ButaiJotai.nameOf("Fukuhei", nil, true, nil) }
+				for _, kyoten in haichi.kyoten do
+					local name = Haichi.kyotenNameOf(kyoten)
+					table.insert(kyotenMei, name)
+					table.insert(butaiMei, ButaiJotai.nameOf(`Shubi{kyoten.id}`, nil, false, name))
+				end
+				for _, entry in Jonin.entriesOf(haichi, stage) do
+					table.insert(butaiMei, Jonin.new(entry, { x = 0, z = 0 }).displayName)
+					-- 増援の名前は首領の表記を付けない（ButaiService と同じ）
+					table.insert(butaiMei, ButaiJotai.zoenNameOf(Characters.senjoNameOf(entry.id, entry.gun, false)))
+				end
+				local riyuHyo: { [string]: { string } } = {
+					IdouTo = hyoOf("Minimap.Shosai.Idou."),
+					TaikiRiyu = hyoOf("Minimap.Shosai.Taiki."),
+					ChudanTo = hyoOf("Minimap.Shosai.Chudan."),
+					ChudanMachi = hyoOf("Minimap.Shosai.Chudan."),
+					SaishutsugekiMachiRiyu = hyoOf("Minimap.Shosai.GundanRiyu."),
+				}
+				local sashikomiHyo: { [string]: { string } } = {
+					aite = butaiMei,
+					ikisaki = kyotenMei,
+					kyoten = kyotenMei,
+					saki = kyotenMei,
+					mokuhyo = kyotenMei,
+					machi = hyoOf("Minimap.Shosai.GundanRiyu."),
+				}
+				for key, bun in MojiHyo.en do
+					local mei = string.sub(key, 22)
+					-- 迎え撃ち（相手の部隊の名前）は、長い名前で JOTAI_KAGEN のまま末尾を省くことがある（未解決）
+					if string.sub(key, 1, 21) ~= "Minimap.Shosai.Jotai." or mei == "Geigeki" then
+						continue
+					end
+					-- 差込ごとに一番長い文を入れる
+					local text = string.gsub(bun, "{(%w+)}", function(sashikomi: string): string
+						local list = if sashikomi == "riyu" then riyuHyo[mei] else sashikomiHyo[sashikomi]
+						if not list then
+							error(`{key} の差込 {sashikomi} に入れる文が無い`)
+						end
+						local nagai = ""
+						for _, each in list do
+							if chikai(each, ShosaiWaku.JOTAI_KAGEN) > chikai(nagai, ShosaiWaku.JOTAI_KAGEN) then
+								nagai = each
+							end
+						end
+						return nagai
+					end)
+					count += 1
+					local jotai = ShosaiWaku.kumiOf(jotaiDan(text), chikai).jotai :: ShosaiWaku.Ran
+					if not jotai.fits then
+						table.insert(hamidasu, `{stageId} {key}「{text}」`)
+					end
+				end
+			end
+			expect(count > 20).toBe(true)
+			if #hamidasu > 0 then
+				error(`{ShosaiWaku.JOTAI_KAGEN} でも入らない: {table.concat(hamidasu, "、")}`)
+			end
+		end)
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
 	end
 )

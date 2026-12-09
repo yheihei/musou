@@ -367,7 +367,7 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 | `Character.KariGanziAto.Initial` | ミニマップの頭文字 | 爺 | Z | なし | `src/shared/Characters.luau:304` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、日本語は岩爺の2字目（1度目の出会いの「岩」と分ける）、英語も Ganzi のうち2字目に当たる zi の頭の1字 |
 | `Character.KariSakuyaAto.Initial` | ミニマップの頭文字 | 耶 | Y | なし | `src/shared/Characters.luau:314` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、日本語は咲耶の2字目、英語も Sakuya のうち2字目に当たる ya の頭の1字 |
 | `Character.KariKohakuAto.Initial` | ミニマップの頭文字 | 白 | U | なし | `src/shared/Characters.luau:324` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、日本語は狐白の2字目、英語は Kohaku の末尾の1字（2字目に当たる haku の頭の H は、味方首領 ハヤテの H と重なる） |
-| `Character.KariGoei1.Initial` | ミニマップの頭文字 | 護 | E | なし | `src/shared/Characters.luau:333` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、Escort の E |
+| `Character.KariGoei1.Initial` | ミニマップの頭文字 | 護 | O | なし | `src/shared/Characters.luau:333` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、Escort の 4 字目の O（#448 で E から替えた。追手戊の E と重なった。S・C・R・T は伊賀2 のほかの人と重なる） |
 | `Character.KariGoei2.Initial` | ミニマップの頭文字 | 近 | R | なし | `src/shared/Characters.luau:342` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、Retainer の R |
 | `Character.KariOite1.Initial` | ミニマップの頭文字 | 甲 | A | なし | `src/shared/Characters.luau:351` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、甲・乙・丙は A・B・C |
 | `Character.KariOite2.Initial` | ミニマップの頭文字 | 乙 | B | なし | `src/shared/Characters.luau:360` | 訳案 | `977bdb1b`（#159 #154）で足した、開発確認用の灰箱、上と同じ |
@@ -386,8 +386,8 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 | `Character.KariGanziGen2.Name` | キャラクターの名前（仮の役） | 岩爺 | Ganzi | なし | `src/shared/Characters.luau` の `KariGanziGen2` | 訳案 | 上と同じ |
 | `Character.KariGanziGen3.Name` | キャラクターの名前（仮の役） | 岩爺 | Ganzi | なし | `src/shared/Characters.luau` の `KariGanziGen3` | 訳案 | 上と同じ |
 | `Character.KariGanziGen1.Initial` | ミニマップの頭文字 | 幻 | I | なし | `src/shared/Characters.luau` の `KariGanziGen1` | 訳案 | 幻（Illusion）の I |
-| `Character.KariGanziGen2.Initial` | ミニマップの頭文字 | 影 | S | なし | `src/shared/Characters.luau` の `KariGanziGen2` | 訳案 | 影（Shadow）の S。無限の追手で出る咲耶（`Character.KariSakuya.Initial` の S）と同じ字（同じ時に戦場に出うる。未解決） |
-| `Character.KariGanziGen3.Initial` | ミニマップの頭文字 | 朧 | H | なし | `src/shared/Characters.luau` の `KariGanziGen3` | 訳案 | 朧（Haze）の H。味方首領 ハヤテの H と同じ字（軍の色は違う。未解決） |
+| `Character.KariGanziGen2.Initial` | ミニマップの頭文字 | 影 | W | なし | `src/shared/Characters.luau` の `KariGanziGen2` | 訳案 | 影（Wraith）の W（#448 で S から替えた。無限の追手で出る咲耶の S と重なった） |
+| `Character.KariGanziGen3.Initial` | ミニマップの頭文字 | 朧 | V | なし | `src/shared/Characters.luau` の `KariGanziGen3` | 訳案 | 朧（Veil）の V（#448 で H から替えた。味方首領 ハヤテの H と重なった。M は地図の本陣の字） |
 | `Character.KariMugen1.Name` | キャラクターの名前（仮の役） | 追手丁 | Pursuer D | なし | `src/shared/Characters.luau` の `KariMugen1` | 訳案 | 八の砦から出る無限の追手の名の無い上忍。甲・乙・丙（A・B・C）の続き |
 | `Character.KariMugen2.Name` | キャラクターの名前（仮の役） | 追手戊 | Pursuer E | なし | `src/shared/Characters.luau` の `KariMugen2` | 訳案 | 上と同じ |
 | `Character.KariMugen1.Initial` | ミニマップの頭文字 | 丁 | D | なし | `src/shared/Characters.luau` の `KariMugen1` | 訳案 | Pursuer D の D |

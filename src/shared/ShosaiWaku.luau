@@ -19,7 +19,9 @@
 -- - 字の大きさは行ごとに大きい順の段階を持ち、測った幅に余裕（FIT_RATE 倍と FIT_PAD）を足して欄に入る一番大きい段階にする。
 --   名前・状態・士気は 18、兵力は 20、札は 16 から（PM判断の目安。名前・士気は 18 前後、兵力は 20 前後）。どの行も一番小さい
 --   段階は TEXT_MIN（14。前の詳細の字と同じ）で、それでも入らなければ TEXT_MIN のまま末尾を省く（fits が false）。
---   前より小さい字にはしない
+--   前より小さい字にはしない。ただし2行目（状態）は、TEXT_MIN で入らない文（英語の長い部隊名や拠点名の入る文。#448）だけ、
+--   末尾を省く前に共通の口（MojiOsame.sizeOf）で JOTAI_KAGEN まで 1 ずつ縮める（日本語の状態の文は TEXT_MIN までに入るので
+--   変わらない。ShosaiWaku.spec）
 -- - 余裕は、タッチの配置で枠ごと縮めたときに1字ごとの幅が整数に丸まって広がる分（a4c216c の Studio の値で 5% ほど）を見込む
 -- - 1行目は札を出す間だけ、名前の欄を札の左までにする。3行目は兵力を先に大きくし（20 から）、士気を入る大きさにする。
 --   兵力と士気は下端にそろえて、大きさの違う字の並びの下の線を合わせる
@@ -27,6 +29,7 @@
 --   上下は TATE（前と同じ 6）
 
 local HudKankaku = require("./HudKankaku")
+local MojiOsame = require("./MojiOsame")
 
 -- 文の太さ。名前・兵力・札は太字、状態と士気は本文の字
 export type Futosa = "Body" | "Bold"
@@ -77,6 +80,8 @@ ShosaiWaku.YOKO = HudKankaku.SemaiWakuYoko
 ShosaiWaku.TATE = 6
 -- 字の大きさの下限（前の詳細の字の Ui.TextSize.Small。TouchLayout の SHOSAI_TEXT_MIN）
 ShosaiWaku.TEXT_MIN = 14
+-- 2行目（状態）だけの、TEXT_MIN で入らない文を縮める下限（#448。固定札と同じ MojiOsame.KAGEN）
+ShosaiWaku.JOTAI_KAGEN = MojiOsame.KAGEN
 
 -- 行ごとの高さと字の大きさの段階。1行目（名前）・2行目（状態）・3行目（兵力）
 ShosaiWaku.GYO = {
@@ -221,6 +226,12 @@ function ShosaiWaku.kumiOf(bun: Bun, measure: Measure, compact: boolean?): Kumi
 	if jotaiText then
 		local gyo = ShosaiWaku.GYO.Jotai
 		local size, fits = ShosaiWaku.fitSize(jotaiText, inner, gyo.sizes, "Body", measure)
+		if not fits then
+			-- TEXT_MIN でも入らない文だけ、末尾を省く前に JOTAI_KAGEN まで縮める（余裕の見込みは fitsIn と同じ）
+			size, fits = MojiOsame.sizeOf(function(text: string, moji: number): number
+				return measure(text, moji, "Body") * ShosaiWaku.FIT_RATE + ShosaiWaku.FIT_PAD
+			end, jotaiText, inner, size - 1, ShosaiWaku.JOTAI_KAGEN)
+		end
 		jotai = { x = yoko, y = y, width = inner, height = gyo.height, textSize = size, fits = fits }
 		y += gyo.height
 	end

@@ -21,8 +21,9 @@
 -- - 文字は、名前と状態の札と通常の固定札の2行目を MOJI（14）以上にする。タッチの配置で読める下限で止めた倍率（TouchLayout の
 --   KOTEI_FUDA_TEXT_MIN）で縮めても 12 ピクセル（SmallScreen 節の MinTextSize）を下回らない。省スペース版の2行目は、
 --   入らなければ MinTextSize まで縮める（前の TextScaled の下限と同じ）。それでも入らない文（英語の
---   「Allied Durability 120/120」。#424）だけ、COMPACT_KAGEN まで縮める（日本語の文は MinTextSize までに入るので
---   変わらない。KoteiFuda.spec）。縮め方は共通の口（MojiOsame.sizeOf。入る文は縮めない）
+--   「Allied Durability 120/120」。#424）だけ、KAGEN まで縮める。名前も、MOJI で入らない文（英語の「Alliance Main Camp」。
+--   #448）だけ、末尾を省く前に KAGEN まで縮める（日本語の名前は MOJI で、2行目は MinTextSize までに入るので変わらない。
+--   KoteiFuda.spec）。縮め方は共通の口（MojiOsame.sizeOf。入る文は縮めない）
 -- - 状態の札の縁（UIStroke）は札の外側に FUCHI だけ出るので、縁も1行目と内側の余白の中に収め、札どうしの縁の間を Dan あける
 
 local Config = require("./Config")
@@ -64,12 +65,13 @@ export type Jotai = {
 	moji: string,
 }
 
--- 並べる中身。title は1行目の名前、jotai は状態の札（jotaiOf）、midashi は2行目の軍の名前と「耐久」、
--- suuji は今の耐久と上限の数、suujiHaba は数の欄の幅を取る数（「上限/上限」）
+-- 並べる中身。title は1行目の名前、jotai は状態の札（jotaiOf）、midashi は2行目の軍の名前と「耐久」、gun は軍の名前だけ
+-- （英語の省スペース版の2行目。compactBunOf）、suuji は今の耐久と上限の数、suujiHaba は数の欄の幅を取る数（「上限/上限」）
 export type Input = {
 	title: string,
 	jotai: { Jotai },
 	midashi: string,
+	gun: string,
 	suuji: string,
 	suujiHaba: string,
 }
@@ -133,9 +135,10 @@ KoteiFuda.COMPACT = {
 KoteiFuda.MOJI = 14
 -- 状態の札の外側の縁の太さ
 KoteiFuda.FUCHI = 1
--- 省スペース版の2行目の文字の下限（#424。MOJI から 1 ずつ下げて、入る一番大きい文字にする。MinTextSize の 12 までに入る
--- 日本語の文は変わらない。12 でも入らない長い文だけ、ここまで縮める。これでも入らなければこの大きさのままはみ出す）
-KoteiFuda.COMPACT_KAGEN = 9
+-- 名前と省スペース版の2行目の文字の下限（#424・#448。1 ずつ下げて、入る一番大きい文字にする。名前は MOJI、2行目は
+-- MinTextSize の 12 までに入る日本語の文は変わらない。入らない長い文だけ、ここまで縮める。これでも入らなければ、名前は末尾を省き、
+-- 2行目はこの大きさのままはみ出す。英語の拠点の名前と2行目がこの大きさで入ることは KoteiFuda.spec で見張る）
+KoteiFuda.KAGEN = MojiOsame.KAGEN
 -- 名前の欄の下限（MOJI の2字分）。これより狭くなるなら後ろの札から省く
 KoteiFuda.NAME_MIN = 28
 -- 通常の固定札の2行目の耐久のゲージの太さ（見本の 5）と、出す下限の長さ
@@ -160,9 +163,11 @@ function KoteiFuda.midashiOf(gun: string, midashi: string): string
 	return Moji.get("KoteiFuda.Midashi", { gun = gun, midashi = midashi })
 end
 
--- 省スペース版の2行目の、軍の名前と耐久 midashi と数 suuji の並び（文字の表の KoteiFuda.CompactDetail）
-function KoteiFuda.compactBunOf(midashi: string, suuji: string): string
-	return Moji.get("KoteiFuda.CompactDetail", { midashi = midashi, suuji = suuji })
+-- 省スペース版の2行目の、軍の名前と耐久 midashi と数 suuji の並び（文字の表の KoteiFuda.CompactDetail）。gun は軍の名前だけ。
+-- 英語の文は「耐久」の見出しを省いて gun と数だけにする（#448。PM判断 2026-10-22 13:45 の「長い見出しを先に短く」の仮案。
+-- 「Enemy Durability 200/200」は下限 KAGEN でも入らない見込み）。日本語の文は今までどおり midashi と数
+function KoteiFuda.compactBunOf(midashi: string, suuji: string, gun: string): string
+	return Moji.get("KoteiFuda.CompactDetail", { midashi = midashi, suuji = suuji, gun = gun })
 end
 
 -- 拠点の名札と同じ部分（LabelSentaku.kyotenDetailParts）から、固定札に並べる中身を作る
@@ -171,6 +176,7 @@ function KoteiFuda.inputOf(title: string, parts: LabelSentaku.KyotenDetailParts,
 		title = title,
 		jotai = KoteiFuda.jotaiOf(parts, hyoroko),
 		midashi = KoteiFuda.midashiOf(parts.gun, parts.taikyuMidashi),
+		gun = parts.gun,
 		suuji = `{parts.taikyu}/{parts.maxTaikyu}`,
 		suujiHaba = `{parts.maxTaikyu}/{parts.maxTaikyu}`,
 	}
@@ -178,7 +184,7 @@ end
 
 -- 省スペース版の2行目の文（軍の名前・耐久・数の1行）
 function KoteiFuda.compactDetailOf(input: Input): string
-	return KoteiFuda.compactBunOf(input.midashi, input.suuji)
+	return KoteiFuda.compactBunOf(input.midashi, input.suuji, input.gun)
 end
 
 local function rect(x: number, y: number, width: number, height: number): Rect
@@ -239,18 +245,21 @@ function KoteiFuda.kumiOf(input: Input, compact: boolean, measure: Measure): Kum
 	end
 	local nameWidth = nameRight - left
 	local titleSize, titleFits = MojiOsame.sizeOf(measure, input.title, nameWidth, k.titleMax, KoteiFuda.MOJI)
+	if not titleFits then
+		titleSize, titleFits = MojiOsame.sizeOf(measure, input.title, nameWidth, KoteiFuda.MOJI - 1, KoteiFuda.KAGEN)
+	end
 
 	-- 2行目
 	local detailY = k.paddingY + k.titleHeight + k.dan
 	local minText = Config.SmallScreen.MinTextSize
 	if compact then
-		-- 入る文は今までの大きさ（MOJI から MinTextSize までに入る一番大きい文字）のまま。入らない文だけ COMPACT_KAGEN まで
+		-- 入る文は今までの大きさ（MOJI から MinTextSize までに入る一番大きい文字）のまま。入らない文だけ KAGEN まで
 		local size, fits = MojiOsame.sizeOf(
 			measure,
 			KoteiFuda.compactDetailOf(input),
 			inner,
 			KoteiFuda.MOJI,
-			math.min(minText, KoteiFuda.COMPACT_KAGEN)
+			math.min(minText, KoteiFuda.KAGEN)
 		)
 		return {
 			compact = true,

@@ -1257,7 +1257,7 @@ test(
 				"Size = UDim2.fromOffset(KoteiFuda.TSUJO.width, KoteiFuda.TSUJO.height),",
 				'input = KoteiFuda.inputOf(title, parts, config:GetAttribute("NeverIsolated") == true),',
 				-- 省スペース版は2行目の文に数も入れる（KoteiFuda.compactDetailOf と同じ並び）
-				"local detail = if kotei.compact then KoteiFuda.compactBunOf(midashi, suuji) else midashi",
+				"then KoteiFuda.compactBunOf(midashi, suuji, koteiGunOf(text.parts, text.gun))",
 			}
 		do
 			if not string.find(source, line, 1, true) then

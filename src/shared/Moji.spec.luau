@@ -214,6 +214,12 @@ local ERABU: { [string]: { string } } = {
 	["Hud.Gekiha.FushimeSen"] = { "kanji", "value" },
 }
 
+-- 言語で使う差込が違う行（英語を短くするために見出しを省く。渡す側は並べた差込を全部渡す。#448）
+local KOTONARU: { [string]: { ja: { string }, en: { string } } } = {
+	-- 省スペース版の固定札の2行目。日本語は「味方軍 耐久」と数、英語は軍の名前と数（KoteiFuda.compactBunOf）
+	["KoteiFuda.CompactDetail"] = { ja = { "midashi", "suuji" }, en = { "gun", "suuji" } },
+}
+
 test("自前の表は、ja と en でキーの集合と差込の名前がそろっている", function()
 	local kazu = 0
 	for key, bun in MojiHyo.ja do
@@ -226,7 +232,11 @@ test("自前の表は、ja と en でキーの集合と差込の名前がそろ�
 			error(`{key} の文が空`, 0)
 		end
 		local erabu = ERABU[key]
-		if erabu then
+		local kotonaru = KOTONARU[key]
+		if kotonaru then
+			expect(sashikomiOf(bun)).toEqual(kotonaru.ja)
+			expect(sashikomiOf(eigo)).toEqual(kotonaru.en)
+		elseif erabu then
 			-- どちらの文も、並べた差込のどれか 1 つだけを使う
 			for _, each in { bun, eigo } do
 				local names = sashikomiOf(each)
@@ -240,6 +250,11 @@ test("自前の表は、ja と en でキーの集合と差込の名前がそろ�
 	for key in ERABU do
 		if MojiHyo.ja[key] == nil then
 			error(`{key} が表に無い（言語が差込を選ぶ行の表を直す）`, 0)
+		end
+	end
+	for key in KOTONARU do
+		if MojiHyo.ja[key] == nil then
+			error(`{key} が表に無い（言語で使う差込が違う行の表を直す）`, 0)
 		end
 	end
 	for key in MojiHyo.en do
