@@ -517,6 +517,19 @@ function Kata.namiOwariOf(timeline: ActionState.Timeline, namiByo: number): numb
 	return owari
 end
 
+-- 型 def をタイムライン timeline（型の速さで写した後）・攻撃の速さ attackSpeed で出す時の、判定の終わり（型を出し始めて
+-- からの秒）。踏ん張り（Hirumi.kataTaeruMade）と無双の無敵はここまで続く。Startup + Active と、衝撃波が外周に着く時刻
+-- （namiOwariOf）の遅いほう。型の速さで判定が縮んでも、輪が外周に着くまでのけぞらない（速さ 1 と同じ。#451 の PM判断
+-- 2026-12-09 17:10）。衝撃波の無い型は Startup + Active のまま
+function Kata.hanteiOwariOf(def: Def, timeline: ActionState.Timeline, attackSpeed: number?): number
+	local owari = timeline.Startup + timeline.Active
+	local nami = Kata.namiOwariOf(timeline, Kata.namiByoOf(def, attackSpeed))
+	if nami and nami > owari then
+		return nami
+	end
+	return owari
+end
+
 -- 強さの組 tsuyosa（部隊の tsuyosa → 将の今の組。Jonin.luau）の型の速さ（#426。Stats 節の TsuyosaKumi の組の欄 KataHayasa）。
 -- 組の無い将・表に無い組・欄の無い組は 1（今までどおり）。人物では分けない
 function Kata.hayasaOf(tsuyosa: string?, hyo: { [string]: { [string]: number } }?): number

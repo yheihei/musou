@@ -3,6 +3,7 @@ local ActionState = require("./ActionState")
 local Config = require("./Config")
 local Fumikomi = require("./Fumikomi")
 local Haichi = require("./Haichi")
+local Hirumi = require("./Hirumi")
 local HitShape = require("./HitShape")
 local Jonin = require("./Jonin")
 local Kata = require("./Kata")
@@ -887,5 +888,109 @@ test(
 		expect(
 			aru(yomu("src/server/Services/TsuijuService.luau"), "Kata.timelineOf(entry.def, jonin.stats.AttackSpeed)")
 		).toBe(false)
+	end
+)
+
+-- 型の表の全部（人物の型・仮の役の型・上忍と首領の共通の型）。型 ID の順
+local function subeteKataList(): { Kata.Entry }
+	local list: { Kata.Entry } = {}
+	local mita: { [string]: boolean } = {}
+	local function miru(hyo: { [string]: Config.KataDef }?)
+		for id in hyo or {} do
+			if not mita[id] then
+				mita[id] = true
+				table.insert(list, Kata.get(id) :: Kata.Entry)
+			end
+		end
+	end
+	local p = Config.Kata
+	miru(p.Jonin)
+	miru(p.Shuryo)
+	for _, hyo in { p.Kojin or {}, p.MikataKojin or {} } do
+		for _, kojin in hyo do
+			miru(kojin)
+		end
+	end
+	for _, kojin in if p.Kari then p.Kari.Kata else {} do
+		miru(kojin)
+	end
+	table.sort(list, function(a, b)
+		return a.id < b.id
+	end)
+	return list
+end
+
+test(
+	"輪のある型は、踏ん張り（taeruMade）と無双の無敵を輪が外周に着く時刻まで延ばす。型の速さ 1.2 でも 1 と同じで、輪の無い型は判定の終わりのまま（#451）",
+	function()
+		local hayasa = Kata.hayasaOf(BINSOKU)
+		local nami: { [string]: boolean } = {}
+		for _, kata in namiKataList() do
+			nami[kata.id] = true
+			for _, attackSpeed in { 1, 1.25 } do
+				for _, sokudo in { 1, hayasa } do
+					local timeline = Kata.timelineOf(kata.def, attackSpeed, sokudo)
+					local owari = Kata.hanteiOwariOf(kata.def, timeline, attackSpeed)
+					local gaishu = Kata.namiOwariOf(timeline, Kata.namiByoOf(kata.def, attackSpeed)) :: number
+					local mei = { kata.id, attackSpeed, sokudo } :: { any }
+					-- 外周に着く秒まで踏ん張り、型が終わる前に切れる
+					expect({ mei, owari >= gaishu - SA } :: { any }).toEqual({ mei, true } :: { any })
+					expect({ mei, owari >= timeline.Startup + timeline.Active - SA } :: { any }).toEqual(
+						{ mei, true } :: { any }
+					)
+					expect({ mei, owari <= ActionState.duration(timeline) } :: { any }).toEqual(
+						{ mei, true } :: { any }
+					)
+					-- 耐える型（Taeru）は、出した時から owari 秒まで踏ん張る（Hirumi.kataTaeruMade に渡す値）
+					local made = Hirumi.kataTaeruMade(Hirumi.new(), 10, kata.def.Taeru == true, owari)
+					if kata.def.Taeru then
+						expect({ mei, (made :: number) - 10 >= gaishu - SA } :: { any }).toEqual(
+							{ mei, true } :: { any }
+						)
+					end
+				end
+				-- 速さ 1.2 の踏ん張りの、判定の時刻から外周までの残りは、速さ 1 と同じ
+				local moto = Kata.timelineOf(kata.def, attackSpeed)
+				local hayai = Kata.timelineOf(kata.def, attackSpeed, hayasa)
+				expect(Kata.hanteiOwariOf(kata.def, hayai, attackSpeed) - Kata.hitTimesOf(hayai)[1][1]).toBeNear(
+					Kata.hanteiOwariOf(kata.def, moto, attackSpeed) - Kata.hitTimesOf(moto)[1][1],
+					SA
+				)
+			end
+		end
+		-- 輪の無い型は今までどおり Startup + Active
+		local kazu = 0
+		for _, kata in subeteKataList() do
+			if nami[kata.id] then
+				continue
+			end
+			for _, attackSpeed in { 1, 1.25 } do
+				for _, sokudo in { 1, hayasa } do
+					local timeline = Kata.timelineOf(kata.def, attackSpeed, sokudo)
+					expect(Kata.hanteiOwariOf(kata.def, timeline, attackSpeed)).toBe(timeline.Startup + timeline.Active)
+				end
+			end
+			kazu += 1
+		end
+		expect(kazu > 10).toBe(true)
+		-- サーバーの上忍の個体は、型を出す時（startRun）と反撃のチャージで、この秒を踏ん張りの終わりにする（無双の無敵と
+		-- はめの飛ばされ直さない間は run.taeruMade を読む）
+		local fs = require("@lune/fs")
+		local server = fs.readFile("src/server/Services/JoninKotaiService.luau")
+		expect(string.find(server, "Kata.hanteiOwariOf(entry.def, timeline, jonin.stats.AttackSpeed)", 1, true) ~= nil).toBe(
+			true
+		)
+		expect(
+			string.find(
+				server,
+				"run.taeruMade = run.startedAt + Kata.hanteiOwariOf(charge.def, run.timeline, jonin.stats.AttackSpeed)",
+				1,
+				true
+			) ~= nil
+		).toBe(true)
+		expect(string.find(server, "run.startedAt + run.timeline.Startup + run.timeline.Active", 1, true)).toBe(nil)
+		expect(string.find(server, 'JoninService.setMuteki(kotai.id, "Musou", run.taeruMade)', 1, true) ~= nil).toBe(
+			true
+		)
 	end
 )

@@ -2542,12 +2542,13 @@ local function startRun(
 		kyoten = kyotenId,
 		aite = aite,
 		aiteRef = aiteRef,
-		-- 明示的に耐える型と、踏ん張る間に出し始めた型は、判定の終わりまで踏ん張る（#99 の PM判断 2026-10-30）
+		-- 明示的に耐える型と、踏ん張る間に出し始めた型は、判定の終わりまで踏ん張る（#99 の PM判断 2026-10-30）。衝撃波の型は
+		-- 輪が外周に着くまで（Kata.hanteiOwariOf。#451）
 		taeruMade = Hirumi.kataTaeruMade(
 			Hanno.hirumiJotaiOf(kotai.body),
 			os.clock(),
 			entry.def.Taeru == true,
-			timeline.Startup + timeline.Active
+			Kata.hanteiOwariOf(entry.def, timeline, jonin.stats.AttackSpeed)
 		),
 	}
 	kotai.run = run
@@ -3273,7 +3274,7 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 			startRun(kotai, jonin, charge, targetPosition, aite, now, chosen)
 			local run = kotai.run
 			if run then
-				run.taeruMade = run.startedAt + run.timeline.Startup + run.timeline.Active
+				run.taeruMade = run.startedAt + Kata.hanteiOwariOf(charge.def, run.timeline, jonin.stats.AttackSpeed)
 			end
 			kazu.hangeki[charge.id] = (kazu.hangeki[charge.id] or 0) + 1
 			kazu.saigoHangeki = charge.id
