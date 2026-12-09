@@ -2309,6 +2309,7 @@ local SNAPSHOT = {
 	Kata = {
 		AggroRange = 50,
 		ChaseRadius = 40,
+		TomeruOi = 0.75,
 		AttackerMemory = 5,
 		SwitchMargin = 6,
 		Maai = 5,

@@ -1546,6 +1546,7 @@ export type OiKyokaiSection = {
 export type KataSection = {
 	AggroRange: number,
 	ChaseRadius: number,
+	TomeruOi: number,
 	AttackerMemory: number,
 	SwitchMargin: number,
 	Maai: number,
@@ -7216,6 +7217,10 @@ local Config: Config = {
 		AggroRange = 50, -- 個体からこの距離（スタッド）までの相手を狙う
 		-- 上忍が戻る位置（率いる部隊の位置）から、追いかけて離れてよい距離（スタッド）。首領は本陣の範囲の中を追いかける
 		ChaseRadius = 40,
+		-- 持ち場に留めている将（#447。耐える段の条件の欄 tomeru。Dankai.tomeruOf）が追いかけてよい距離の、留める半径に対する
+		-- 割合（Kata.tomeruHaniOf）。型の踏み込みと止まる位置のずれで縁を越えても、留める半径の中に収まる余りを取る
+		-- （半径 8 なら持ち場から 6 まで追う。仮の値）
+		TomeruOi = 0.75,
 		-- 将が追う境界（#159 の PM判断 2026-11-20 15:45「E7-only boss pursuit boundary at the E6/E7 approach」。計算は OiKyokai.luau）。
 		-- 配置の部隊の oiKyokai（Haichi.luau。今は Iga2Shin の七の砦の 3 部隊だけ）を持つ将は、moto の拠点の中心から saki の拠点の
 		-- 中心へ向かう軸の上で、射影した距離が Deru を超えたプレイヤーを狙う相手の候補から外し、Modoru を下回るまで外したままにする

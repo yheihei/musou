@@ -2697,6 +2697,66 @@ test(
 )
 
 test(
+	"番の間だけ守る将を留める（#447）: 欄 tomeru のある耐える段の番の間だけ、tomeruOf が将・持ち場の拠点・半径を返す。番の前・済んだ後・倒れて失敗した後と、欄の無い行は nil（今と同じ動き）。伊賀4 の最後の祈りは岩爺を祭壇から 8",
+	function()
+		local function inoriMade(state: Dankai.State)
+			Dankai.susumu(state, false, 0)
+			Dankai.seiatsu(state, "Toride3")
+			Dankai.okiru(state, "KariKohaku")
+			Dankai.susumu(state, false, 100)
+		end
+		-- 欄の無い行: 番の間も留めない
+		teigiDe(sakuMihon(), function()
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			inoriMade(state)
+			expect((Dankai.imaOf(state) :: Dankai.Dan).id).toBe("Inori")
+			expect(Dankai.tomeruOf(state)).toBe(nil)
+		end)
+		local teigi = sakuMihon()
+		local inori = teigi.dan[3]
+		expect(inori.id).toBe("Inori")
+		inori.joken.tomeru = { hankei = 8 }
+		teigiDe(teigi, function()
+			-- 番の前は留めない。番の間だけ留め、済んだら放す
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			Dankai.susumu(state, false, 0)
+			expect(Dankai.tomeruOf(state)).toBe(nil)
+			inoriMade(state)
+			expect(Dankai.tomeruOf(state)).toEqual({ jonin = "KariSakuya", kyoten = "Toride5", hankei = 8 })
+			expect(Dankai.susumu(state, false, 129.9).sunda).toEqual({})
+			expect(Dankai.tomeruOf(state)).toEqual({ jonin = "KariSakuya", kyoten = "Toride5", hankei = 8 })
+			expect(Dankai.susumu(state, false, 130).sunda).toEqual({ "Inori" })
+			expect(Dankai.tomeruOf(state)).toBe(nil)
+		end)
+		teigiDe(teigi, function()
+			-- 番の間に倒れて失敗したら放す
+			local state = Dankai.new(MIHON_ID) :: Dankai.State
+			inoriMade(state)
+			Dankai.okiru(state, "KariSakuya")
+			expect(Dankai.susumu(state, false, 105).shippai).toEqual({ "Inori" })
+			expect(Dankai.tomeruOf(state)).toBe(nil)
+		end)
+		-- 伊賀4 の最後の祈りの行
+		local iga4Inori: Dankai.Dan? = nil
+		for _, dan in (Dankai.get("Iga4") :: Dankai.Teigi).dan do
+			if dan.id == "Inori" then
+				iga4Inori = dan
+			end
+		end
+		local joken = (iga4Inori :: Dankai.Dan).joken
+		expect(joken.jonin).toBe("KariGanziRen")
+		expect(joken.kyoten).toBe("Saidan")
+		expect(joken.tomeru).toEqual({ hankei = 8 })
+		-- 伊賀4 のほかの段には留める欄が無い
+		for _, dan in (Dankai.get("Iga4") :: Dankai.Teigi).dan do
+			if dan.id ~= "Inori" then
+				expect(dan.joken.tomeru).toBe(nil)
+			end
+		end
+	end
+)
+
+test(
 	"耐える段の番が来た時に、守る将がもう倒れていたら、その時に失敗で進む（#405 の PM判断 2026-12-08 09:10。秒を進めない）。再起して立っている将は数えず、ほかの将が倒れていても進まない。耐える段の無い表は、渡しても何も変わらない",
 	function()
 		local teigi = sakuMihon()
@@ -2857,6 +2917,15 @@ test(
 			"Iga4 の段 Inori の耐える秒（byo）は 0 より大きい数にする",
 			"Iga4 の段 Inori の拠点 Nai が配置に無い",
 			"Iga4 の段 Inori の制限時間（seigenByo）は、耐える段には書かない",
+		})
+		-- 番の間だけ留める欄（#447）: 半径は 0 より大きい数、拠点と一緒に、耐える条件にだけ書く
+		expect(kensa(function(dan)
+			dan[6].joken = { shurui = "Taeru", jonin = "KariGanziRen", byo = 30, tomeru = { hankei = 0 } }
+			dan[1].joken.tomeru = { hankei = 8 }
+		end)).toEqual({
+			"Iga4 の段 Chakujin の留める欄（tomeru）は、耐える条件にだけ書く",
+			"Iga4 の段 Inori の留める半径（tomeru.hankei）は 0 より大きい数にする",
+			"Iga4 の段 Inori の留める欄（tomeru）は、持ち場の拠点（kyoten）と一緒に書く",
 		})
 		-- 効果の欄
 		expect(kensa(function(dan)

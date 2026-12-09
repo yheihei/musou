@@ -950,6 +950,8 @@ test(
 			jonin = "KariGanziRen",
 			byo = 30,
 			kyoten = "Saidan",
+			-- 番の間だけ、岩爺を祭壇の中心から 8 の中に留める（#447）
+			tomeru = { hankei = 8 },
 		})
 		-- 岩爺は、開始時から雨乞いの祭壇を守る味方の将
 		expect(butaiOf("MikataGanzi").jonin).toBe("KariGanziRen")

@@ -18,6 +18,7 @@ local test, expect = testkit.test, testkit.expect
 local PARAMS: Kata.Params = {
 	AggroRange = 50,
 	ChaseRadius = 40,
+	TomeruOi = 0.75,
 	AttackerMemory = 5,
 	SwitchMargin = 6,
 	Maai = 5,
@@ -1721,5 +1722,37 @@ test(
 		local tsuiju = testkit.readFile("src/server/Services/TsuijuService.luau") :: string
 		expect(countOf(tsuiju, 'local GUN = "Mikatagun"\n')).toBe(1)
 		expect(countOf(tsuiju, "Vfx.shape(shape, origin, Colors.Gun[GUN], 0.82)")).toBe(1)
+	end
+)
+
+test(
+	"持ち場に留めている将の追いかける範囲（#447）: 持ち場から、留める半径 × TomeruOi の円。円の外の相手へ近づく先も、円の外の点も、留める半径の中に収まる。ふだんの範囲（ChaseRadius の円）は変わらない",
+	function()
+		local mochiba = { x = 130, z = 520 }
+		local hani = Kata.tomeruHaniOf(mochiba, 8, PARAMS)
+		-- 円の中の点はそのまま、外の点は縁（半径 6）へ寄せる
+		expect(hani({ x = 133, z = 524 })).toEqual({ x = 133, z = 524 })
+		for _, ten in { { x = 130, z = 420 }, { x = 250, z = 520 }, { x = 10, z = 400 }, { x = 136.1, z = 520 } } do
+			local yoseta = hani(ten)
+			expect(Kata.distance(mochiba, yoseta) <= 8 * PARAMS.TomeruOi + 1e-6).toBe(true)
+			expect(Kata.distance(mochiba, yoseta) <= 8).toBe(true)
+			-- 相手へ近づいて止まる位置も、留める半径の中
+			for _, here in { mochiba, { x = 134, z = 516 }, { x = 124, z = 520 } } do
+				local saki = Kata.approachPoint(here, ten, hani)
+				expect(Kata.distance(mochiba, saki) <= 8).toBe(true)
+			end
+		end
+		-- 100 先の相手は、円の外へ Maai より出ているので狙わない（追わない）。円のすぐ外の相手は迎え撃つ
+		local toi = Kata.candidateOf("toi", mochiba, { x = 130, z = 420 }, hani)
+		expect(Kata.canTarget(toi, PARAMS)).toBe(false)
+		local chikai = Kata.candidateOf("chikai", mochiba, { x = 130, z = 511 }, hani)
+		expect(Kata.canTarget(chikai, PARAMS)).toBe(true)
+		-- 既定の値でも留める半径の中（割合は 0〜1）
+		expect(Config.Kata.TomeruOi > 0 and Config.Kata.TomeruOi <= 1).toBe(true)
+		local kitei = Kata.tomeruHaniOf(mochiba, 8)
+		expect(Kata.distance(mochiba, kitei({ x = 130, z = 0 })) <= 8).toBe(true)
+		-- ふだんの範囲は今までどおり ChaseRadius の円
+		local fudan = Kata.circle(mochiba, PARAMS.ChaseRadius)
+		expect(fudan({ x = 130, z = 420 })).toEqual({ x = 130, z = 480 })
 	end
 )

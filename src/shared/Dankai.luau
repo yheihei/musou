@@ -23,7 +23,8 @@
 --   |       | もう倒れている（倒れたまま戻っていない）時も、その時に失敗で進む（#405 の PM判断 2026-12-08 09:10。秒は |
 --   |       | 進めない。守る将がいないのに耐え切ったことにしない。今倒れているかは、呼ぶ側が susumu の taoreteiru で |
 --   |       | 渡す）。番の前に 1 度倒れても、再起して番の時に立っている将は数えない（番の間に倒れなければ済む）。 |
---   |       | 秒は susumu に渡す時刻で数える |
+--   |       | 秒は susumu に渡す時刻で数える。省ける欄 tomeru = { hankei } を書くと、番の間だけ、守る将を持ち場（条件の |
+--   |       | 拠点 kyoten の中心）から半径 hankei の中に留める（#447。下の「番の間だけ守る将を留める」） |
 -- - 上忍の撃破の条件（JoninGekiha・JoninZenin・JoninDareka）の対象は、配置の部隊の上忍か、敵軍の首領（Stages.luau の
 --   shuryo.tekigun。#265。伊賀3 の最後の段の岩爺）。首領の撃破も JoninService.defeated で届くので、覚え方と進み方は上忍と同じ。
 --   表の勝ちの理由が敵軍の首領の撃破（TekigunShuryoGekiha）のステージでは、首領が倒れるとふだんの勝ちの条件も同じ理由で
@@ -79,6 +80,11 @@
 --   時間切れでも次の段へは進む」）: 失敗しうる段は、制限時間のある段（seigenByo。時間切れが失敗）と、耐える段（Taeru。
 --   将が倒れたら失敗。番が来た時にもう倒れていても失敗）。済み方は記録に残り（State の shippai・kekkaOf・sakuTextOf）、成功の報いと失敗の報いは、条件つきの
 --   効果（moshi）で書き分ける。サーバーは済み方を workspace の Attribute（SAKU_ATTRIBUTE）にも書く
+-- - 番の間だけ守る将を留める（耐える段の条件の省ける欄 tomeru。#447 の PM判断 2026-12-08 13:15。伊賀4 の最後の祈り）: 欄を
+--   書いた耐える段の番の間だけ、守る将は持ち場（条件の拠点の中心）へ戻り、持ち場から半径 hankei の円の中で迎え撃つ
+--   （円の外へは追わない。率いる部隊の迎え撃ちにも付いて行かない）。番の外（前と後）と、欄の無い段は今までどおり。
+--   誰をどこへ留めるかは tomeruOf が今の番から返し、留めて放すのはサーバー（DankaiService → JoninService.setTomeru。
+--   追いかける範囲は JoninKotaiService が Kata.circle に半径を渡す）。人物・ステージでは分けない
 -- - 段の gekihaSugu が true なら、その段の番の間に倒された対象の上忍の「{名前}を撃破！」を、部隊の全滅を待たずにその場で出す
 --   （#202 の本文 2026-11-28「倒した 1 人ごとに『岩爺を撃破！』を出してよい」。GekihaShirase と同じ知らせで、重ねない）
 -- - 助けた後にリーダーへ付いてくる人物（tsuiju）。段 dan が済むか、拠点 seiatsu が味方軍に制圧されたら付いてくる（TsuijuService）
@@ -151,7 +157,13 @@ export type Joken = {
 	kazu: number?,
 	-- HeikiZenin: 全部が働けば済む攻城兵器の ID（1つ以上。Heiki.luau のそのステージの表。兵器の段 dan はこの段）
 	heikiList: { string }?,
+	-- Taeru: 番の間だけ、守る将 jonin を持ち場（拠点 kyoten の中心）から半径 hankei（スタッド。0 より大きい数）の中に留める
+	-- （#447。冒頭の「番の間だけ守る将を留める」。書くなら kyoten も書く）。省くと留めない（今までどおり）
+	tomeru: { hankei: number }?,
 }
+
+-- 番の間だけ留める将（#447。tomeruOf）。jonin は留める将、kyoten は持ち場の拠点（中心が持ち場）、hankei は動いてよい半径
+export type Tomeru = { jonin: string, kyoten: string, hankei: number }
 
 -- 段が済んだときの効果
 export type Koka = {
@@ -803,6 +815,7 @@ local definitions: { [string]: Teigi } = {
 --   だけ、尾根の鉄砲隊の別働を祭壇のそばへ出すことで持つ（尾根の鉄砲陣から祭壇は 660 離れていて、射程では届かない）
 -- - 祭壇の灯（Heiki.luau の Iga4 の 4 行。伊賀3 の攻城兵器の守りと同じ仕組み、見た目は要石）は 5 段の番に出る。灯を壊しに
 --   来る隊（Haichi.luau の Iga4 の待つ部隊）は、4 段が済んだ（か、時間切れで進んだ）時に出す
+-- - 最後の祈りの番の間だけ、岩爺は祭壇の中心から 8 の中に留まる（条件の欄 tomeru。#447）
 -- - 最後の祈り（耐える段）: 番が来てから 30 秒、岩爺が倒れなければ雨。番の間に倒れたら、その時に雨乞い失敗。番が来た時に
 --   もう倒れていても、その時に雨乞い失敗（秒は進まず、狙撃も飛ばない）。孫市の狙撃
 --   （本山から 3 回。射線に割って入って受ける）は、段の表の欄 sogeki（下の MagoichiInori の行）
@@ -965,7 +978,8 @@ definitions.Iga4 = {
 		{
 			id = "Inori",
 			mokuhyo = "DankaiIga4Inori",
-			joken = { shurui = "Taeru", jonin = "KariGanziRen", byo = 30, kyoten = "Saidan" },
+			-- 番の間だけ、岩爺を祭壇の中心から 8 の中に留める（#447。迎え撃ちで祭壇を離れず、狙撃の帯が祭壇の上に収まる）
+			joken = { shurui = "Taeru", jonin = "KariGanziRen", byo = 30, kyoten = "Saidan", tomeru = { hankei = 8 } },
 			koka = {
 				{ shurui = "Tenki", tenki = "Ame", moshi = { dan = "Inori", shippai = false } },
 				{
@@ -1824,6 +1838,22 @@ function Dankai.susumu(state: State, totatsu: boolean, now: number?, taoreteiru:
 	}
 end
 
+-- 今、持ち場に留める将（#447）。今の番が、留める欄（条件の tomeru）のある耐える段で、まだ失敗が決まっていない間だけ、
+-- 留める将・持ち場の拠点・半径を返す。欄の無い段・番の前と後（段が進んだ・全部済んだ）・将か拠点の無い行は nil
+-- （留めない = 今までどおり）
+function Dankai.tomeruOf(state: State): Tomeru?
+	local dan = Dankai.imaOf(state)
+	if not dan or dan.joken.shurui ~= "Taeru" or state.taoreta[dan.id] then
+		return nil
+	end
+	local joken = dan.joken
+	local tomeru = joken.tomeru
+	if not tomeru or not joken.jonin or not joken.kyoten or not (tomeru.hankei > 0) then
+		return nil
+	end
+	return { jonin = joken.jonin, kyoten = joken.kyoten, hankei = tomeru.hankei }
+end
+
 -- 段 danId が失敗で進んだか（#399 の時間切れ・#405 の耐える段の将が倒れた。条件を満たして済んだ段・まだ番の済んでいない
 -- 段は false）
 function Dankai.shippaiKa(state: State, danId: string): boolean
@@ -2167,6 +2197,22 @@ function Dankai.check(
 						`{stageId} の段 {dan.id} の制限時間（seigenByo）は、耐える段には書かない`
 					)
 				end
+				-- 番の間だけ守る将を留める欄（#447）: 半径は 0 より大きい数。持ち場は条件の拠点なので、拠点も書く
+				local tomeru = joken.tomeru
+				if tomeru ~= nil then
+					if type(tomeru) ~= "table" or type(tomeru.hankei) ~= "number" or not (tomeru.hankei > 0) then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の留める半径（tomeru.hankei）は 0 より大きい数にする`
+						)
+					end
+					if joken.kyoten == nil then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の留める欄（tomeru）は、持ち場の拠点（kyoten）と一緒に書く`
+						)
+					end
+				end
 			else
 				table.insert(problems, `{stageId} の段 {dan.id} の条件 {tostring(joken.shurui)} は無い`)
 			end
@@ -2174,6 +2220,12 @@ function Dankai.check(
 				table.insert(
 					problems,
 					`{stageId} の段 {dan.id} の秒の欄（byo）は、耐える条件にだけ書く`
+				)
+			end
+			if joken.tomeru ~= nil and joken.shurui ~= "Taeru" then
+				table.insert(
+					problems,
+					`{stageId} の段 {dan.id} の留める欄（tomeru）は、耐える条件にだけ書く`
 				)
 			end
 			-- 量の名前（#405）が Config.Dankai.Ryo のそのステージの行にあり、0 より大きい数か

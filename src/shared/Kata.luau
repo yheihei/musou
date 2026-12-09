@@ -100,6 +100,15 @@ function Kata.circle(center: Point, radius: number): Clamp
 	end
 end
 
+-- 持ち場に留めている将（#447。耐える段の番の間の守る将。Dankai.tomeruOf）の追いかける範囲。持ち場 mochiba から、留める半径
+-- hankei × Kata 節の TomeruOi（1 より小さい。型の踏み込みで円の縁を越えても、留める半径の中に収まる余り）の円。
+-- ふだんの範囲（戻る位置から ChaseRadius の円）の代わりに使う
+function Kata.tomeruHaniOf(mochiba: Point, hankei: number, params: Params?): Clamp
+	local p = params or Config.Kata
+	local oi = math.clamp(p.TomeruOi, 0, 1)
+	return Kata.circle({ x = mochiba.x, z = mochiba.z }, math.max(hankei, 0) * oi)
+end
+
 -- 位置 point にいる相手 key の、狙う相手の候補。here は個体の位置、clamp は追いかける範囲
 function Kata.candidateOf<K>(key: K, here: Point, point: Point, clamp: Clamp): Candidate<K>
 	return { key = key, distance = Kata.distance(here, point), beyond = Kata.distance(point, clamp(point)) }

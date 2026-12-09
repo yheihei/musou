@@ -3096,9 +3096,14 @@ end
 local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: Aite, now: number): boolean
 	local position = kotai.root.Position
 	local here: Kata.Point = { x = position.X, z = position.Z }
-	local zone = zoneOf(jonin, home)
+	-- 持ち場に留めている将（#447。耐える段の番の間の守る将）は、持ち場から留める半径の円の中だけを追う（Kata.tomeruHaniOf。
+	-- 円の外の相手へは近づかず、円の中で迎え撃つ。単騎でも同じ）
+	local tomeru = JoninService.tomeruOf(kotai.id)
+	local zone = if tomeru then Kata.tomeruHaniOf(tomeru, tomeru.hankei) else zoneOf(jonin, home)
 	-- 単騎で戦う上忍は、下忍の体を個体の今の位置の周りで狙う（#102。戻る位置が部隊を失った位置のままでも、目の前の兵と戦う）
-	local karadaZone = if JoninService.isTanki(kotai.id) then Kata.circle(here, Config.Kata.ChaseRadius) else zone
+	local karadaZone = if not tomeru and JoninService.isTanki(kotai.id)
+		then Kata.circle(here, Config.Kata.ChaseRadius)
+		else zone
 	local candidates: { Kata.Candidate<Instance> } = {}
 	local positionOf: { [Instance]: Vector3 } = {}
 	local zoneOfRef: { [Instance]: Kata.Clamp } = {}

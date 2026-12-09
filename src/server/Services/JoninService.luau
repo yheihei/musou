@@ -25,6 +25,9 @@
 -- - 上忍の目的地は外から差し替えられる（overrideMokutekichi。秘計の挑発が使う）。差し替えている間は部隊に追従しない。
 --   個体が出ていれば個体が目的地へ歩き、出ていなければデータの位置を上忍の歩く速さ（Stats 節の WalkSpeed）で、
 --   部隊を進める間隔ごとに目的地へ進める。目的地から Config.luau の Jittaikaken 節の HomeRadius の距離で止める
+-- - 持ち場に留める（setTomeru。#447。耐える段の番の間だけ守る将を留める。DankaiService が段の表の欄から渡す）は、同じ
+--   差し替えの道で将を持ち場へ歩かせ、個体の追いかける範囲を持ち場から半径の円にする（tomeruOf を JoninKotaiService が
+--   読む）。放すと、差し替えを外した時と同じに歩いて部隊へ戻る
 -- - 差し替えを外したら（releaseMokutekichi）、いきなり部隊の位置へ移さず、率いる部隊へ歩いて戻る。
 --   個体が出ていなければデータの位置を歩く速さで進め、部隊の位置から HomeRadius 以内に着いたら部隊への追従に戻す。
 --   個体が出ていれば、部隊の位置から個体の追いかける範囲（Kata 節の ChaseRadius）の中に入ったら戻り終えたとみなす
@@ -237,6 +240,9 @@ local nose = { dekiru = false, id = {} :: { [string]: boolean }, gun = {} :: { [
 local overrideOf: { [string]: () -> Jonin.Point? } = {}
 -- 差し替えを外した後、率いる部隊へ歩いて戻る途中の上忍のキャラクター ID
 local returningOf: { [string]: boolean } = {}
+-- 持ち場に留めている将（#447。setTomeru）のキャラクター ID から引く、持ち場・動いてよい半径と、目的地の差し替えに渡した関数
+-- （差し替えがほかの口で書き換えられた・倒れて外れたら、留めていないとみなす。tomeruOf）
+local tomeruIchiOf: { [string]: { x: number, z: number, hankei: number, saki: () -> Jonin.Point? } } = {}
 -- 部隊を失った上忍のキャラクター ID から引く、とどまる位置（部隊を失ったときの位置か、歩いて着いた位置。個体が戻る位置）
 local strandedAt: { [string]: Jonin.Point } = {}
 -- 部隊を失った上忍の個体を歩かせるとき、戻る位置を個体の今の位置から次の経由点へ向けてこの距離（スタッド）先に置く。
@@ -1001,6 +1007,46 @@ function JoninService.releaseMokutekichi(id: string): boolean
 	return true
 end
 
+-- 将 id を持ち場 ichi から半径 hankei の中に留める（#447。耐える段の番の間だけ守る将を留める。Dankai.tomeruOf を
+-- DankaiService が渡す）。目的地の差し替え（overrideMokutekichi）と同じ道で持ち場へ歩かせ、率いる部隊の迎え撃ちには
+-- 付いて行かない。個体の追いかける範囲は、持ち場から hankei の円になる（JoninKotaiService が tomeruOf で読む）。
+-- ichi を省くと放す（歩いて部隊へ戻る。releaseMokutekichi）。様子が変わったら true。首領・いない将・倒れた将は留めない
+function JoninService.setTomeru(id: string, ichi: Jonin.Point?, hankei: number?): boolean
+	local mae = tomeruIchiOf[id]
+	if not ichi or not hankei then
+		if not mae then
+			return false
+		end
+		tomeruIchiOf[id] = nil
+		if overrideOf[id] == mae.saki then
+			JoninService.releaseMokutekichi(id)
+		end
+		return true
+	end
+	if mae and mae.x == ichi.x and mae.z == ichi.z and mae.hankei == hankei and overrideOf[id] == mae.saki then
+		return false
+	end
+	local ten = { x = ichi.x, z = ichi.z }
+	local function saki(): Jonin.Point?
+		return ten
+	end
+	if not JoninService.overrideMokutekichi(id, saki) then
+		tomeruIchiOf[id] = nil
+		return false
+	end
+	tomeruIchiOf[id] = { x = ten.x, z = ten.z, hankei = hankei, saki = saki }
+	return true
+end
+
+-- 将 id を今、持ち場に留めていれば、持ち場と半径（#447）。留めていなければ nil
+function JoninService.tomeruOf(id: string): { x: number, z: number, hankei: number }?
+	local ima = tomeruIchiOf[id]
+	if not ima or overrideOf[id] ~= ima.saki then
+		return nil
+	end
+	return { x = ima.x, z = ima.z, hankei = ima.hankei }
+end
+
 -- 部隊から離れているか（目的地を差し替えているか、部隊へ戻る途中か、部隊へ戻る道を切られているか）
 local function isAway(id: string): boolean
 	return overrideOf[id] ~= nil or returningOf[id] == true or kirihanashiOf[id] ~= nil
@@ -1403,6 +1449,7 @@ local function clear()
 	table.clear(poisonOf)
 	table.clear(mutekiMade)
 	table.clear(overrideOf)
+	table.clear(tomeruIchiOf)
 	table.clear(returningOf)
 	table.clear(strandedAt)
 	table.clear(kikanOf)
@@ -1763,7 +1810,7 @@ local function ugokiOf(jonin: Jonin.Jonin): string
 	elseif jonin.shuryo then
 		return "Shuryo"
 	elseif overrideOf[jonin.id] then
-		return "Chohatsu"
+		return if JoninService.tomeruOf(jonin.id) then "Tomeru" else "Chohatsu"
 	elseif jonin.butai then
 		if kirihanashiOf[jonin.id] then
 			return "Kirihanashi"
@@ -2330,7 +2377,7 @@ local function registerDebugCommands()
 		"DumpJoninAruki",
 		"[キャラクター ID]",
 		"上忍と首領のデータの歩き（#129。道の障壁を置いているか shoheki と、上忍ごとの個体として出ているか kotai・動き ugoki"
-			.. "（Tsuiju・Modori・Kirihanashi・Chohatsu・Kikan・Taiki・Shuryo・伏兵の奇襲のきっかけの隙で後ずさる Atozusari。#113）・"
+			.. "（Tsuiju・Modori・Kirihanashi・Chohatsu・持ち場に留めている Tomeru #447・Kikan・Taiki・Shuryo・伏兵の奇襲のきっかけの隙で後ずさる Atozusari。#113）・"
 			.. "位置・範囲の中か naka・行き先 ikisaki・壁と自分の軍を止める落石の岩を回り込む次の点 tsugi・残りの経由点 keiyuten・"
 			.. "個体が出ていない間の最近の位置 kiseki（出撃からの秒・動き・x・z）と、その間に位置が壁を越えた回数 kabegoshi と最後の記録 kabegoshiRei、落石の岩の並びを越えた回数 iwagoshi と"
 			.. "最後の記録 iwagoshiRei。部隊を率いる上忍は、部隊の位置へ岩を除いた迂回路で行けるか tsujiru。部隊へ戻る道を切られた上忍"

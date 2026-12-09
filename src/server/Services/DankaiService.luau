@@ -52,6 +52,9 @@
 --   失敗として進む（記録は JikanGire でなく Shippai → Sunda）。番が来た時に将がもう倒れている時も、その評価で失敗として
 --   進む（#405 の PM判断 2026-12-08 09:10。今倒れているかを taoreteiru で Dankai.susumu に渡す。秒は進まず、段の番を読む
 --   狙撃も飛ばない）
+-- - 番の間だけ守る将を留める（耐える段の条件の欄 tomeru。#447）: 評価のたびに Dankai.tomeruOf で今留める将を引き、持ち場
+--   （条件の拠点の中心）と半径を JoninService.setTomeru へ渡す。番が過ぎた・失敗が決まった・戦闘のフェーズでなくなったら
+--   放す（記録は Tomeru・TomeruOwari。窓口の DumpDankai の tomeru に、留めている将・半径・持ち場からの今の距離）
 -- - ほかのサービスが受ける効果（TobidoguKae・HeikiKae・TobidoguKarauchi。#405）は、受け口（setKokaUke）へ渡す。ここは飛び道具・攻城兵器の
 --   サービスを知らない（どちらもこのサービスを読むので、こちらから読むと輪になる）。受け口の無い効果は記録に KokaUkeNashi
 -- - 効果は出撃の通し番号（kai）ごと。前の出撃の段の進みが、次の出撃の門や部隊を動かさない（出撃のたびに記録を作り直し、
@@ -562,6 +565,31 @@ local function torikaesuMinaosu()
 	end
 end
 
+-- 今、持ち場に留めている将（#447。耐える段の条件の欄 tomeru）のキャラクター ID。留めていなければ nil
+local tometeiru: string? = nil
+
+-- 番の間だけ守る将を留める（#447）。今の番から留める将を引き（Dankai.tomeruOf。戦闘のフェーズの間だけ）、持ち場と半径を
+-- JoninService へ渡す。留める将が替わった・いなくなった時は、前の将を放す。まだ着いていない・倒れている将は留められないので、
+-- 次の評価でまた試す
+local function tomeruMinaosu()
+	local current = state
+	local tomeru = if current and StageService.getPhase() == "Battle" then Dankai.tomeruOf(current) else nil
+	local center = if tomeru then KyotenService.centerOf(tomeru.kyoten) else nil
+	local mae = tometeiru
+	if mae and (not tomeru or not center or tomeru.jonin ~= mae) then
+		tometeiru = nil
+		if JoninService.setTomeru(mae, nil) then
+			nokosu("TomeruOwari", mae)
+		end
+	end
+	if tomeru and center then
+		tometeiru = tomeru.jonin
+		if JoninService.setTomeru(tomeru.jonin, { x = center.x, z = center.z }, tomeru.hankei) then
+			nokosu("Tomeru", `{tomeru.jonin}:{tomeru.kyoten}:{tomeru.hankei}`)
+		end
+	end
+end
+
 -- 済んだ段を進め、番の来た段の目標の指示を送り、全部済んだら勝ちの理由を知らせる。戦闘のフェーズの間だけ。
 -- kyosei が true なら、今の段を条件を満たしたことにして 1 つ進める（窓口の SusumeDankai。shippai が true なら、失敗しうる段を
 -- 失敗として進める。#405）
@@ -606,6 +634,8 @@ local function hyoka(kyosei: boolean?, shippai: boolean?)
 			nokosu("MokuhyoShippai", tsugi.id)
 		end
 	end
+	-- 番の来た耐える段の守る将を留め、番の過ぎた将を放す（#447。評価の間隔を待たない）
+	tomeruMinaosu()
 	if kekka.owari and not shirase then
 		shirase = true
 		local teigi = Dankai.get(current.stageId) :: Dankai.Teigi
@@ -673,6 +703,8 @@ local function registerDebugCommands()
 			.. "今の段の制限時間の残りの秒（seigenNokori。#399。耐える段は済むまでの秒。どちらでもない段は出ない）と失敗で"
 			.. "進んだ段（jikanGire。記録は時間切れが JikanGire、耐える段の将が倒れた時が Shippai）・"
 			.. "済んだ策の済み方（saku。#405。「Monomi:Seiko,Yodo:Shippai」。条件つきの効果を起こさなかった記録は KokaTobashi）・"
+			.. "今の番で持ち場に留める将（tomeru。#447。将 jonin・持ち場の拠点 kyoten・半径 hankei・留めているか tometeiru・"
+			.. "将の今の位置から持ち場までの距離 kyori。欄の無い段は出ない。記録は Tomeru・TomeruOwari）・"
 			.. "区画の景色が今の段で向かう進みと時刻（keshiki。#341。段で進む区画だけ。画面の今の値はクライアントの Lighting の"
 			.. " Attribute の KeshikiSusumi）・"
 			.. "今の段で燃えている城の場所（enjo。#348。表のある区画だけ。basho は行ごとの場所で、x・y・z は区画の中心から、"
@@ -727,6 +759,26 @@ local function registerDebugCommands()
 			for _, item in kiroku do
 				table.insert(list, { dekigoto = item.dekigoto, id = item.id })
 			end
+			-- 番の間だけ留める将（#447）。今の番に欄があれば、将・持ち場の拠点・半径と、実際に留めているか（tometeiru）・
+			-- 将の今の位置から持ち場までの距離（kyori。留めていれば半径の内）
+			local tomeru = Dankai.tomeruOf(current)
+			local tomeruDump: { [string]: any }? = nil
+			if tomeru then
+				local mochiba = KyotenService.centerOf(tomeru.kyoten)
+				local sho = JoninService.get(tomeru.jonin)
+				local tomeruKyori: number? = nil
+				if mochiba and sho then
+					local dx, dz = sho.position.x - mochiba.x, sho.position.z - mochiba.z
+					tomeruKyori = math.round(math.sqrt(dx * dx + dz * dz) * 10) / 10
+				end
+				tomeruDump = {
+					jonin = tomeru.jonin,
+					kyoten = tomeru.kyoten,
+					hankei = tomeru.hankei,
+					tometeiru = JoninService.tomeruOf(tomeru.jonin) ~= nil,
+					kyori = tomeruKyori,
+				}
+			end
 			return HttpService:JSONEncode({
 				stage = current.stageId,
 				dankai = true,
@@ -748,6 +800,8 @@ local function registerDebugCommands()
 				jikanGire = jikanGire,
 				-- 済んだ策（失敗しうる段。#405）の済み方（「段 ID:Seiko」「段 ID:Shippai」を「,」でつないだもの。Attribute と同じ）
 				saku = Dankai.sakuTextOf(current),
+				-- 今の番で持ち場に留める将（#447。欄の無い段は出ない）
+				tomeru = tomeruDump,
 				-- 区画の景色が今の段で向かう進み（#341。段で進む区画だけ。全部済んだ後は最後の段の値を画面が持つので出さない）
 				keshiki = keshikiOf(current.stageId, dan),
 				-- 今の段で燃えている城の場所（#348。表 ShiroEnjo.luau の行の ID と、炎・照り返し・煙・炎の形の数、行ごとの場所
@@ -874,6 +928,8 @@ function DankaiService.start()
 			state = nil
 			publish()
 		end
+		-- 戦闘のフェーズでなくなったら、留めている将を放す（#447）
+		tomeruMinaosu()
 	end)
 	JoninService.defeated:Connect(function(id: string)
 		local current = state
@@ -907,6 +963,11 @@ function DankaiService.start()
 			local okMinaosu, problemMinaosu = pcall(torikaesuMinaosu)
 			if not okMinaosu then
 				warn(`[Dankai] 目標の見直しが失敗した: {problemMinaosu}`)
+			end
+			-- 留めている将を見直す（#447。決着・ロビーへ戻った後は放す。留め損ねた将はここでまた試す）
+			local okTomeru, problemTomeru = pcall(tomeruMinaosu)
+			if not okTomeru then
+				warn(`[Dankai] 留める将の見直しが失敗した: {problemTomeru}`)
 			end
 		end
 	end)
