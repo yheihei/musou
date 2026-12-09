@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Meshy の FBX の頭だけを縮めた候補を作り、読み直して確かめる（標準ライブラリだけ）。head_end が無い体（アウン・アトザ）も扱う。
+head_end の骨はあるがクラスタ（重みのある頂点）が無い体（於兎・孫市・弁天）は、骨の位置（Lcl・BindPose・アニメ）だけ動かし、クラスタの行列は飛ばす。
 
   python3 -I head_kogata.py build  SRC.fbx OUT.fbx 0.75
   python3 -I head_kogata.py verify SRC.fbx OUT.fbx 0.75
@@ -118,29 +119,32 @@ def build(src, out, s):
     vp.set_values(v)
 
     # Head より先の骨
-    for name in [b for b in MOVED_BONES if b in rig.clusters]:
+    for name in [b for b in MOVED_BONES if b in rig.models]:
         # Lcl Translation（Head の子なので、そのまま s 倍で pivot へ寄る）
         pp = rig.lcl(name)
         for a in (4, 5, 6):
             pp.props[a].value *= s
 
-        cl = rig.clusters[name]
-        tl = cl.child(b"TransformLink").props[0]
-        m = tl.values()
-        old_t = (m[12], m[13], m[14])
-        new_t = tuple(pv[a] + s * (old_t[a] - pv[a]) for a in range(3))
-        for a in range(3):
-            m[12 + a] = new_t[a]
-        tl.set_values(m)
+        cl = rig.clusters.get(name)
+        if cl is not None:
+            tl = cl.child(b"TransformLink").props[0]
+            m = tl.values()
+            old_t = (m[12], m[13], m[14])
+            new_t = tuple(pv[a] + s * (old_t[a] - pv[a]) for a in range(3))
+            for a in range(3):
+                m[12 + a] = new_t[a]
+            tl.set_values(m)
 
-        # Transform はファイルの中では骨の空間（TransformLink の逆 × メッシュの行列）
-        tr = cl.child(b"Transform").props[0]
-        mi = tr.values()
-        delta = tuple(new_t[a] - old_t[a] for a in range(3))
-        dr = mul3(mi, delta)
-        for a in range(3):
-            mi[12 + a] -= dr[a]
-        tr.set_values(mi)
+            # Transform はファイルの中では骨の空間（TransformLink の逆 × メッシュの行列）
+            tr = cl.child(b"Transform").props[0]
+            mi = tr.values()
+            delta = tuple(new_t[a] - old_t[a] for a in range(3))
+            dr = mul3(mi, delta)
+            for a in range(3):
+                mi[12 + a] -= dr[a]
+            tr.set_values(mi)
+        else:
+            print(f"{name}: クラスタなし。Lcl・BindPose・アニメの値だけ動かす")
 
         # BindPose の行列
         pm = rig.pose_matrix(name)
@@ -258,8 +262,9 @@ def verify(src, out, s):
     n_lcl = sum(1 for p in names if p.endswith("/P") and "[head" in p and "Model" in p)
     n_cn = sum(1 for p in names if p.endswith("/P") and "AnimationCurveNode" in p)
     n_kv = sum(1 for p in names if p.endswith("/KeyValueFloat"))
-    check(n_vert == 1 and n_tl == 2 and n_tr == 2 and n_pm == 2 and n_lcl == 2 and n_cn == 6 and n_kv == 6 and len(names) == 1 + 2 + 2 + 2 + 2 + 6 + 6,
-          f"違う節は Vertices 1・TransformLink 2・Transform 2・Matrix 2・Lcl 2・CurveNode 6・Curve 6 だけ（{len(names)} 個）")
+    n_cl = sum(1 for nm in MOVED_BONES if nm in rb.clusters)  # クラスタのある骨の数だけ TransformLink・Transform が変わる
+    check(n_vert == 1 and n_tl == n_cl and n_tr == n_cl and n_pm == 2 and n_lcl == 2 and n_cn == 6 and n_kv == 6 and len(names) == 1 + n_cl + n_cl + 2 + 2 + 6 + 6,
+          f"違う節は Vertices 1・TransformLink {n_cl}・Transform {n_cl}・Matrix 2・Lcl 2・CurveNode 6・Curve 6 だけ（{len(names)} 個）")
 
     # 2. 数
     va, vb = ra.vertices().values(), rb.vertices().values()
@@ -311,6 +316,17 @@ def verify(src, out, s):
 
     # 5. 骨: 親からたどった世界の行列と、書いた TransformLink・Transform・BindPose がそろう
     for name in MOVED_BONES + ("Head",):
+        if name not in rb.clusters:
+            pm = list(rb.pose_matrix(name).values())
+            om = list(ra.pose_matrix(name).values())
+            wm = world_of(rb, name)
+            d_chain = max(abs(pm[12 + c] - wm[12 + c]) for c in range(3))
+            d_rot = max(abs(pm[c] - om[c]) for c in range(12))
+            want = [pv[c] + s * (om[12 + c] - pv[c]) for c in range(3)]
+            d_want = max(abs(pm[12 + c] - want[c]) for c in range(3))
+            print(f"     {name}（クラスタなし）: BindPose の位置 ({pm[12]:.4f}, {pm[13]:.4f}, {pm[14]:.4f}) 親からの計算との差 {d_chain:.1e}, pivot へ s 倍で寄せた位置との差 {d_want:.1e}, 回転の変化 {d_rot:.1e}")
+            check(d_chain < 1e-3 and d_want < 1e-9 and d_rot == 0, f"{name} の行列がそろう（クラスタなし）")
+            continue
         cl = rb.clusters[name]
         tl = list(cl.child(b"TransformLink").props[0].values())
         tr = list(cl.child(b"Transform").props[0].values())
