@@ -314,6 +314,27 @@ test(
 )
 
 test(
+	"幻として消えた強敵は、欄や倒せるかにかかわらず Kieta（部隊も同時に外す。#415 の side⑤）。消えていなければ撃破の判断のまま",
+	function()
+		for _, taosenai in { true, false } do
+			for _, saruAri in { true, false } do
+				-- 消された将は体力 0 なので taoreta も立つ。どちらでも消えたのが先
+				expect(Kyoteki.owariOf(taosenai, saruAri, true, true)).toBe("Kieta")
+				expect(Kyoteki.owariOf(taosenai, saruAri, false, true)).toBe("Kieta")
+				expect(Kyoteki.owariOf(taosenai, saruAri, false, false)).toBe(nil)
+				local taosareta = Kyoteki.taosaretaKa(taosenai, saruAri, true)
+				expect(Kyoteki.owariOf(taosenai, saruAri, true, false)).toBe(if taosareta then "Taosareta" else nil)
+			end
+		end
+		-- 伊賀4 の 3 行（欄の無い絵巻蔵の狐白・倒せる段のある孫市・狐白の陣の狐白）は、どれも消えたら Kieta
+		for _, row in (Dankai.get("Iga4") :: Dankai.Teigi).kyoteki or {} do
+			local saruAri = Kyoteki.saruByoOf(row, BYO) ~= nil
+			expect(Kyoteki.owariOf(Kyoteki.taosenaiKa(row, {}), saruAri, true, true)).toBe("Kieta")
+		end
+	end
+)
+
+test(
 	"表の検査: 段の ID の書き間違い・倒せず去らない行・台詞の過不足を拾う。今のステージの表は問題なし",
 	function()
 		expect(Kyoteki.kensa({ DAN, RYOHO, BYO_DAKE }, DAN_IDS)).toEqual({})

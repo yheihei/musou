@@ -12,6 +12,8 @@
 -- - 秒が尽きたら: 表の台詞の並び（saru）を送り始めてから（秒 0 の行は消す前に届く）、幻として消す（JoninService.kesu。撃破の札・
 --   歓声・撃破数は出ない）。率いていた兵は敗走で外す（GundanService.haisoSaseru）。足止めの部隊を方針の判断へ戻す
 --   （HoshinService.release）
+-- - 秒より先に段の効果 JoninKieru で消されたら（#415 の side⑤。Kyoteki.owariOf の Kieta）: 消えた知らせ（JoninService.defeated）の
+--   次の順番で、率いていた兵を同じく敗走で外し、足止めの部隊を戻す（去る時の台詞は送らない）。表の欄の無い行も同じ
 -- - 台詞の並び（#369。表の deru・saru・taoseru。行ごとに話者・表情・ID と起点からの秒）は SerifuService.okuruNarabi に渡すだけ。
 --   誰が何秒後に話すかは表にだけ書き、話者が撃破中か到着待ちの行を飛ばすのも okuruNarabi（話者の様子だけで決まる）。
 --   次の出撃へ持ち越さない（出撃ごとの番 kai が変わったら残りを送らない）。行ごとの結果は記録に残す
@@ -190,6 +192,19 @@ local function taosareta(jotai: Jotai)
 	print(`[Kyoteki] {jotai.teigi.jonin} が倒された`)
 end
 
+-- 場から消えた強敵の後始末: 率いていた部隊を同時に敗走で外し（#415 の side⑤。表の欄の無い行も同じ）、足止めの部隊を
+-- 方針の判断へ戻す。秒で去る時（saru）と、段の効果 JoninKieru で消された時（kieru）の両方が通る
+local function atoshimatsu(jotai: Jotai)
+	if jotai.butai then
+		local kazu = GundanService.haisoSaseru(jotai.butai)
+		nokosu("Haiso", `{jotai.butai}:{kazu}`)
+	end
+	local ashidome = jotai.teigi.ashidome
+	if ashidome then
+		HoshinService.release(ashidome, true)
+	end
+end
+
 local function saru(jotai: Jotai)
 	jotai.satta = true
 	local id = jotai.teigi.jonin
@@ -199,15 +214,21 @@ local function saru(jotai: Jotai)
 	if JoninService.kesu(id) then
 		nokosu("Satta", id)
 	end
-	if jotai.butai then
-		local kazu = GundanService.haisoSaseru(jotai.butai)
-		nokosu("Haiso", `{jotai.butai}:{kazu}`)
-	end
-	local ashidome = jotai.teigi.ashidome
-	if ashidome then
-		HoshinService.release(ashidome, true)
-	end
+	atoshimatsu(jotai)
 	print(`[Kyoteki] {id} が去った`)
+end
+
+-- 秒より先に、段の効果 JoninKieru などで幻として消された（Kyoteki.owariOf の Kieta）。去る時の台詞は送らない（消した
+-- 段の効果が自分の台詞を持つ）。前は秒が尽きるまで部隊が残っていた（#415 の side⑤。伊賀4 の絵巻蔵の狐白で約 100 秒）
+local function kieru(jotai: Jotai)
+	if jotai.satta or jotai.taosareta then
+		return
+	end
+	-- 無敵は消した時に JoninService.kesu が理由ごと外している
+	jotai.satta = true
+	nokosu("Kieta", jotai.teigi.jonin)
+	atoshimatsu(jotai)
+	print(`[Kyoteki] {jotai.teigi.jonin} が消えた（部隊も外した）`)
 end
 
 local function susumeru()
@@ -223,7 +244,12 @@ local function susumeru()
 		local jonin = JoninService.get(jotai.teigi.jonin)
 		-- 倒せる間（taoseruDan の段が済んだ後）に撃破されたら終える。秒で去る倒せない行（#249 の形）はここを通らない
 		local taoreta = not jonin or Jonin.isDefeated(jonin)
-		if Kyoteki.taosaretaKa(jotai.taosenai, jotai.made ~= nil, taoreta) then
+		local owari =
+			Kyoteki.owariOf(jotai.taosenai, jotai.made ~= nil, taoreta, JoninService.isKieta(jotai.teigi.jonin))
+		if owari == "Kieta" then
+			kieru(jotai)
+			continue
+		elseif owari == "Taosareta" then
 			taosareta(jotai)
 			continue
 		end
@@ -329,6 +355,23 @@ function KyotekiService.start()
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then
 			clear()
+		end
+	end)
+	-- 段の効果 JoninKieru で消された強敵は、見直し（1 秒ごと）を待たずに部隊も外す（#415 の side⑤「同時に」）。消す処理
+	-- （JoninService.kesu）の知らせの中から呼ばれるので、次の順番へ送る。秒で去る時（saru）は satta を先に立てるので通らない
+	JoninService.defeated:Connect(function(id: string)
+		if not JoninService.isKieta(id) then
+			return
+		end
+		for _, jotai in list do
+			if jotai.teigi.jonin == id and jotai.deta and not jotai.satta and not jotai.taosareta then
+				local ima = kai
+				task.defer(function()
+					if kai == ima then
+						kieru(jotai)
+					end
+				end)
+			end
 		end
 	end)
 	DankaiService.sunda:Connect(function(_stage: string, danId: string)

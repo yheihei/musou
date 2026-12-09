@@ -70,6 +70,18 @@ function Kyoteki.taosaretaKa(taosenai: boolean, saruAri: boolean, taoreta: boole
 	return taoreta and (not taosenai or not saruAri)
 end
 
+-- 戦場に出ている強敵が場から外れた時の終わり方（#415 の PM判断 2026-12-09 17:10 の side⑤）。kieta は幻として消されたか
+-- （段の効果 JoninKieru・秒で去る。JoninService.kesu）、taoreta は撃破されていたか。消えたら Kieta（強敵の部隊も同時に
+-- 敗走で外す。表の欄の無い行も同じ）、撃破は taosaretaKa のとおり Taosareta（部隊は残す。ふつうの将と同じ）、ほかは nil
+-- （まだ戦場にいる）。消えたのが先（消された将も体力 0 で、taoreta が立つ）
+export type Owari = "Kieta" | "Taosareta"
+function Kyoteki.owariOf(taosenai: boolean, saruAri: boolean, taoreta: boolean, kieta: boolean): Owari?
+	if kieta then
+		return "Kieta"
+	end
+	return if Kyoteki.taosaretaKa(taosenai, saruAri, taoreta) then "Taosareta" else nil
+end
+
 -- 現れた時に、強敵の理由で何秒の無敵を掛けるか。倒せるなら掛けない（nil）。段の欄が無く秒で去る行（#249 のまま）は
 -- 秒 + yoyu（省くと Kyoteki 節の MutekiYoyu）、ほかの行は切れない期限（math.huge。倒せるようになった時に呼ぶ側が外す）
 function Kyoteki.mutekiByoOf(teigi: Dankai.Kyoteki, byo: number, sunda: Sunda, yoyu: number?): number?
