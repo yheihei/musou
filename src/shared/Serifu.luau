@@ -42,7 +42,7 @@ local definitions: { [string]: string } = {
 	KyotekiTaoseru = "奴の守りが解けた！ 今なら倒せるぞ！",
 
 	-- 雨が降り出して鉄砲が撃てなくなった時に、鉄砲隊の将（鉄砲頭）が言う（#404。Config.luau の Tobidogu 節の鉄砲の行の
-	-- AmeSerifu。出すのはサーバーの TobidoguService）。開発の仮の文で、台詞の Issue（#416）でそろえる
+	-- AmeSerifu。出すのはサーバーの TobidoguService）。#416 の本文の「火縄が…！」。隊ごとに出るので物語の行でない
 	TobidoguHinawa = "火縄が…！ ええい、刀を抜け！",
 
 	-- 決着の締め台詞（#126 の PM判断 2026-11-05 21:24。表は Ketchaku.luau。文は開発の仮で、本人の確定ではない）。
@@ -133,34 +133,45 @@ local definitions: { [string]: string } = {
 	DankaiIga4Yamazeme = "尾根の砦と東の麓を落とせ！",
 	DankaiIga4Benten = "祝詞の陣の弁天を倒せ！",
 	DankaiIga4Chufuku = "祝詞の陣と鉄砲櫓を落とせ！",
-	-- 伊賀4 の雨乞いまでの策の連鎖の台詞（#405。Dankai.luau の Iga4 の段の効果 Serifu）。最初の一斉射撃の 3 行は本人の文
-	-- （#405 の本文）。ほかは開発の仮の文で、台詞の Issue（#416）でそろえる。物語の行（下の monogatariIds）と、話者の
-	-- 最終離脱で捨てるかの分け（SerifuMujun）にはまだ入れていない（待ちが重なれば早送りされる汎用の行の扱い。#416 で決める）
+	-- 伊賀4 の台詞（#416。原稿は docs/map/iga-4.md の「台詞」、英訳は docs/i18n/serifu-iga4.md）。最初の一斉射撃の 3 行と
+	-- 「三段撃ち」は本人の文（#405 の本文）で 1 字も変えない。開始の 7 行・久遠・弁天・「天よ、雨を」は #416 の本文の台詞の
+	-- きっかけ（案）のまま（開始は 8 行のうち 2 行を外し、孫市の長い 1 行を 2 つに分けた。iga-4.md）。ほかは開発の文。1 出撃 1 回の行は物語の行
+	-- （下の monogatariIds）。開始と段の始めの一言は SenkyoSerifu.luau の Iga4、段の済んだ時の行は Dankai.luau の段の効果 Serifu
+	Iga4Kaishi1 = "狐白は「次は、雑賀」と言った。止めに行くぞ",
+	Iga4Kaishi2 = "鉄砲が相手なら、雨を呼ぶしかない",
+	Iga4Kaishi3 = "孫市殿、狐白という者を止めに来た。雑賀の絵巻が狙われている",
+	Iga4Kaishi4 = "風魔がそれを言うか。伊賀へ攻め入っておいて、",
+	Iga4Kaishi5 = "今度は伊賀と組んで雑賀へ来た。信じろというほうが無理だ",
+	Iga4Kaishi6 = "…伊賀の件は風魔の不始末だ。だが今は違う",
+	Iga4Kaishi7 = "撃て！ 風魔を一人も山へ上げるな",
+	Iga4Kuon = "やはり風魔が先陣か。狐白殿の読みどおりだ",
 	Iga4Issei1 = "狐白の言ったとおりだ。風魔が絵巻を奪いに来た",
 	Iga4Issei2 = "これでは近づけない",
 	Iga4Issei3 = "雨を呼ぶ。それまで時を稼げ",
-	Iga4MonomiSeiko = "物見は潰した。鉄砲の射線が読めるぞ！",
+	Iga4MonomiSeiko = "物見、ぜんぶ潰したよ！ これで射線が丸見えだね！",
 	Iga4MonomiShippai = "物見を残したか…。祭壇を狙われるぞ",
-	Iga4YodoSeiko = "尾根の鉄砲は俺たちが引き受ける。祭壇は撃たせん！",
+	Iga4YodoSeiko = "尾根口は取った。尾根の鉄砲は風魔が引き受ける！",
 	Iga4YodoShippai = "尾根を取れなかった…。尾根の鉄砲が祭壇へ向くぞ",
 	Iga4KayakuSeiko = "火薬蔵を落とした！ 込め直しが遅くなるはずよ",
-	Iga4KayakuShippai = "火薬が残った…。灯を守る時が長くなるぞ",
-	-- 罠の呪いの釘（#407）にかかった時の、掛け手の瀬織の一言（開発の仮の文。本文は #416）
+	Iga4KayakuShippai = "火薬が残ったか…。灯を守る時が長うなるぞ",
+	-- 罠の呪いの釘（#407）にかかった時の、掛け手の瀬織の一言（かかるたびに出るので物語の行でない）
 	Iga4NoroiKugi = "踏んだね。その足、呪いの釘が縫い止めるよ",
-	Iga4Tomoshibi = "四方に灯を点す。祈りが済むまで、灯を守ってくれ",
-	Iga4Inori = "灯は点った。最後の祈りじゃ。孫市がわしを狙う。射線に入って受けてくれ！",
+	Iga4Tomoshibi = "四方に灯を点す。灯が点りきるまで、守ってくれ",
+	Iga4Inori = "灯は点った。祈りの間、孫市がわしを狙う。射線に入って受けてくれ！",
+	Iga4Inori2 = "天よ、雨を…！",
 	Iga4AmagoiSeiko = "来たぞ、雨じゃ！ 火縄はもう使えん！",
 	Iga4AmagoiShippai1 = "雑賀の鉄砲、三段撃ち！",
 	Iga4AmagoiShippai2 = "雨は来ない…。このまま押し通るしかない！",
-	-- 6 段（雨中の突破。#406）が済んだ時: 孫市が山へ退かせ、令が山攻めへ向かう（開発の仮の文。本文は #416）
+	-- 6 段（雨中の突破。#406）が済んだ時: 孫市が山へ退かせ、令が山攻めへ向かう
 	Iga4Uchu1 = "柵は捨てよ。山へ退け！ 尾根と麓で迎え撃つ",
-	Iga4Uchu2 = "柵を抜けた！ 尾根の砦と東の麓を落とせば、本山へ登れる",
-	-- 7 段（山攻め。#406）が済んだ時（開発の仮の文。本文は #416）
-	Iga4Yamazeme = "本山の木戸が開いた！ 鉄砲櫓と祝詞の陣へ登るよ！",
-	-- 8 段の弁天を倒した時（#406。込め直しが延びる。開発の仮の文。本文は #416）
-	Iga4Benten = "祝詞が止んだ！ 雑賀の鉄砲の込めが鈍るぞ！",
-	-- 狐白の陣の狐白（#406。動かない狐白）: 近づいた時（SenkyoSerifu の遭遇の行。何度でも）と、倒せるようになった時（Dankai の
-	-- kyoteki の taoseru）の一言（開発の仮の文。本文は #416）
+	Iga4Uchu2 = "柵を抜けたわ！ 尾根の砦と東の麓を落とせば、本山へ登れる",
+	-- 7 段（山攻め。#406）が済んだ時。続けて 8 段の始めに弁天が狐白の陣を訝しむ
+	Iga4Yamazeme = "木戸が開いたよ！ 鉄砲櫓と祝詞の陣まで、一気に登っちゃお！",
+	Iga4BentenKohaku = "狐白殿の陣は、なぜ動かぬ",
+	-- 8 段の弁天を倒した時（#406。込め直しが延びる）
+	Iga4Benten = "祝詞が止んだわ！ 雑賀の鉄砲が鈍るはずよ",
+	-- 狐白の陣の狐白（#406。動かない狐白）: 近づいた時（SenkyoSerifu の遭遇の行。何度でも出るので物語の行でない）と、倒せる
+	-- ようになった時（Dankai の kyoteki の taoseru。9 段の裏切り #415 で段と文を決める）の一言
 	Iga4KohakuSoguu = "…まだその時ではない。",
 	Iga4KohakuTaoseru = "…そろそろ、か。",
 	-- 伊賀3 の 4 段の倒せない強敵「狐白でない者」（#249）が現れた時と去る時の台詞の並び（#369。Dankai.luau の kyoteki の
@@ -465,6 +476,36 @@ local monogatariIds: { [string]: true } = {
 	Iga2ShinWana2 = true,
 	Iga2ShinAtoza1 = true,
 	Iga2ShinAtoza3 = true,
+	-- 伊賀4（#416。1 出撃 1 回の行）。狐白の遭遇の一言（何度でも出る）・呪いの釘の一言（かかるたびに出る）・鉄砲頭の雨の
+	-- 一言（隊ごとに出る）・狐白が倒せるようになった時の一言（9 段の #415 で決める）は入れない
+	Iga4Kaishi1 = true,
+	Iga4Kaishi2 = true,
+	Iga4Kaishi3 = true,
+	Iga4Kaishi4 = true,
+	Iga4Kaishi5 = true,
+	Iga4Kaishi6 = true,
+	Iga4Kaishi7 = true,
+	Iga4Issei1 = true,
+	Iga4Issei2 = true,
+	Iga4Issei3 = true,
+	Iga4MonomiSeiko = true,
+	Iga4MonomiShippai = true,
+	Iga4Kuon = true,
+	Iga4YodoSeiko = true,
+	Iga4YodoShippai = true,
+	Iga4KayakuSeiko = true,
+	Iga4KayakuShippai = true,
+	Iga4Tomoshibi = true,
+	Iga4Inori = true,
+	Iga4Inori2 = true,
+	Iga4AmagoiSeiko = true,
+	Iga4AmagoiShippai1 = true,
+	Iga4AmagoiShippai2 = true,
+	Iga4Uchu1 = true,
+	Iga4Uchu2 = true,
+	Iga4Yamazeme = true,
+	Iga4BentenKohaku = true,
+	Iga4Benten = true,
 }
 
 Serifu.monogatariIds = monogatariIds

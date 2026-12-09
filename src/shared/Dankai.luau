@@ -988,7 +988,10 @@ definitions.Iga4 = {
 			koka = {
 				{
 					shurui = "Serifu",
-					narabi = { { speaker = "KariGanziRen", hyojo = "Tsujo", id = "Iga4Inori" } },
+					narabi = {
+						{ speaker = "KariGanziRen", hyojo = "Tsujo", id = "Iga4Inori" },
+						{ speaker = "KariGanziRen", hyojo = "Tsujo", id = "Iga4Inori2", at = 6 },
+					},
 				},
 			},
 		},

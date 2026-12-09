@@ -363,6 +363,43 @@ test(
 	end
 )
 
+-- 伊賀4 の物語の行（#416。1 出撃 1 回の行。開始 7・段の済んだ時 19・段の始め 2）
+local IGA4_MONOGATARI: { [string]: boolean } = {}
+for _, id in
+	{
+		"Iga4Kaishi1",
+		"Iga4Kaishi2",
+		"Iga4Kaishi3",
+		"Iga4Kaishi4",
+		"Iga4Kaishi5",
+		"Iga4Kaishi6",
+		"Iga4Kaishi7",
+		"Iga4Issei1",
+		"Iga4Issei2",
+		"Iga4Issei3",
+		"Iga4MonomiSeiko",
+		"Iga4MonomiShippai",
+		"Iga4Kuon",
+		"Iga4YodoSeiko",
+		"Iga4YodoShippai",
+		"Iga4KayakuSeiko",
+		"Iga4KayakuShippai",
+		"Iga4Tomoshibi",
+		"Iga4Inori",
+		"Iga4Inori2",
+		"Iga4AmagoiSeiko",
+		"Iga4AmagoiShippai1",
+		"Iga4AmagoiShippai2",
+		"Iga4Uchu1",
+		"Iga4Uchu2",
+		"Iga4Yamazeme",
+		"Iga4BentenKohaku",
+		"Iga4Benten",
+	}
+do
+	IGA4_MONOGATARI[id] = true
+end
+
 test(
 	"物語の行は、開始の会話のシーンの行と本人の台本の行で、汎用の行と試験用の行は当たらない（#125）",
 	function()
@@ -394,7 +431,10 @@ test(
 				and string.match(id, "^Iga3Shori") == nil
 				and id ~= "Iga3GanziTaoreru"
 				and id ~= "Iga3Kowasareta"
-			expect(Serifu.isMonogatari(id)).toBe(iga1 or shin or iga3)
+			-- 伊賀4（#416）。1 出撃 1 回の行だけ（IGA4_MONOGATARI）。狐白の遭遇・呪いの釘・狐白が倒せるようになった時の行は
+			-- 物語の行でない
+			local iga4 = IGA4_MONOGATARI[id] == true
+			expect(Serifu.isMonogatari(id)).toBe(iga1 or shin or iga3 or iga4)
 			if iga1 then
 				kazu += 1
 			elseif shin then
@@ -408,6 +448,19 @@ test(
 		-- 五の砦 2、七の砦 1、罠 1、アトザ 2）。発火の表（SenkyoSerifu.luau の Iga2Shin）の行と同じ
 		-- セリフの見直し（2026-11-28）で 2 行を足した・戻した。#231 で七の砦のハヤテの 1 行を足した
 		expect(kazuShin).toBe(21)
+		-- 伊賀4 の物語の行（#416）は全部表にあり、発火の表の伊賀4 の行は、繰り返し出す狐白の遭遇の一言のほかは物語の行
+		local iga4Kazu = 0
+		for id in IGA4_MONOGATARI do
+			iga4Kazu += 1
+			expect(Serifu.textOf(id) ~= nil).toBe(true)
+		end
+		expect(iga4Kazu).toBe(28)
+		for _, entry in SenkyoSerifu.entriesOf("Iga4") do
+			expect(`{entry.id} {Serifu.isMonogatari(entry.id)}`).toBe(`{entry.id} {not entry.kurikaeshi}`)
+		end
+		expect(Serifu.isMonogatari("Iga4KohakuSoguu")).toBe(false)
+		expect(Serifu.isMonogatari("Iga4NoroiKugi")).toBe(false)
+		expect(Serifu.isMonogatari("TobidoguHinawa")).toBe(false)
 		-- 発火の表の行は、繰り返し出す行（kurikaeshi。#232 の追手の将に近づいた時の一言）のほかは全部が物語の行
 		local shinGyo = SenkyoSerifu.entriesOf("Iga2Shin")
 		local shinMonogatari = 0

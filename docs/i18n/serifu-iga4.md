@@ -1,0 +1,124 @@
+# 伊賀第4ステージの台詞の対訳表
+
+伊賀第4ステージ「雑賀の山の決戦」（`Iga4`）の 1〜8 段で出る台詞の英訳（#416）。
+ここで足したのは 31 行。一時退避と最終離脱（岩爺・咲耶・狐白と名の無い上忍の組）と討ち取りは伊賀1・2 と同じ行で、[serifu-iga1.md](serifu-iga1.md)・[serifu-iga2.md](serifu-iga2.md) にある。
+原稿は [`docs/map/iga-4.md`](../map/iga-4.md) の「台詞」で、日本語の文は `Serifu.luau` の表と 1 文字も変えていない。
+英訳は開発の訳で、本人の確認は受けていない。仕組みは伊賀1（#393）のままで、足したのは表の行だけ。
+
+## 直すとき
+
+- 英訳の正は `src/shared/MojiHyoSerifu.luau` の行の 3 つ目（`{ キー, 日本語, 英語 }`）。画面はこの表から引く
+- 直すのは 2 か所: `MojiHyoSerifu.luau` の行と、下の表の同じ行。食い違うと `MojiHyoSerifu.spec.luau` が落ちる
+- 英語は印字できる ASCII だけで書く（三点リーダーは `...`）。波かっこと縦棒は書かない。台詞の中の引用は `'` で囲む
+- 日本語の文は `Serifu.luau` が元。表の日本語は写しで、違えば同じ spec が落ちる
+- 9 段からの行（#415）と、狐白が倒せるようになった時の一言（`Iga4KohakuTaoseru`）は、文が決まってからこの表と `MojiHyoSerifu.luau` に足す（今は英語の画面でも日本語のまま出る）。足す時は `MojiHyoSerifu.spec.luau` の `IGA4`・行数（31）・`TAIYAKU` の `kazu` を一緒に直す
+
+## 出る場面
+
+| 場面 | 行数 | 出し方 |
+|---|---|---|
+| 開始 | 7 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Kaishi`。軍議（ハヤテ・岩爺）→ 対面（アトザ・孫市 2 行・アトザ）→ 孫市の「撃て！」 |
+| 段の済んだ時 | 19 | `Dankai.luau` の `Iga4` の段の効果 `Serifu`。策の成功と失敗で分かれる行は、どちらか一方だけ出る |
+| 段の始め | 2 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Dankai`。3 段の始め（2 段が済んだ時）に久遠、8 段の始め（7 段が済んだ時）に弁天 |
+| 何度も出る行 | 3 | 狐白に近づいた時（遭遇の繰り返しの行）、呪いの釘にかかった時（罠の行の呪い）、雨で撃てなくなった鉄砲頭（飛び道具の種類の行の `AmeSerifu`） |
+
+- 会話のシーン（開始・勝利・敗北のイベントシーン）は、このステージに無い（`Stages.luau` の `eventScenes` が空）。開始は戦闘中の台詞の枠で流す
+- 段の目標の文（`DankaiIga4*` の 10 行）は、台詞の枠でなく上の目標の行と知らせに出る画面の文字で、この表には入れていない
+
+## 口調
+
+| 話者 | 英語の書き方 |
+|---|---|
+| ハヤテ（Hayate） | 伊賀1・2 と同じ。落ち着いた命令と断定 |
+| アトザ（Atoza） | 伊賀1・2 と同じ。首領の重さ、短縮形なしの短い言い切り。孫市殿は Lord Magoichi |
+| 孫市（Magoichi） | 雑賀の総大将。疑い深く荒い命令口調。短縮形なし |
+| 岩爺（Ganzi） | 正気に戻った老人。わし・じゃの重さを I will・must の固さで出す |
+| 令（Rei） | 伊賀2 と同じ。落ち着いた言い方、短縮形は少なめ |
+| 餡音（Anne） | 伊賀2 と同じ軽口。短縮形を使う（gate's・Let's） |
+| 咲耶（Sakuya） | 正気に戻った。はっきりした短い言い方 |
+| 久遠・弁天（Kuon・Benten） | 雑賀の将。狐白殿は Lady Kohaku |
+| 狐白（Kohaku） | 伊賀2 と同じ。日本語が「…」で始まる行は `...` で始め、短く冷たく |
+| 瀬織（Seori） | からかう言い方 |
+
+## 用語
+
+| 日本語 | 英語 | 根拠 |
+|---|---|---|
+| 絵巻 | scroll | glossary.md（決定 PM 2026-12-08） |
+| 雑賀・風魔・伊賀 | Saika・Fuma・Iga | names.md のクラン |
+| 殿 | Lord・Lady | 伊賀1 の様（Lord）と同じ扱い。狐白は女なので Lady |
+| 物見 | lookout | names.md の `Kyoten.Iga4.MonomiNishi.Name`（West Lookout） |
+| 尾根口・尾根の砦・東の麓 | Ridge Mouth・Ridge Fort・East Foothill | names.md の `Kyoten.Iga4.*` |
+| 火薬蔵 | powder store | names.md の `Kyoten.Iga4.KuraNishi.Name`（West Powder Store） |
+| 祝詞の陣 | Norito Camp | names.md の `Kyoten.Iga4.Norito.Name`。台詞の中の祝詞そのものは chanting |
+| 鉄砲櫓 | gun tower | names.md の `Kyoten.Iga4.Yagura.Name`（Main Peak Gun Tower） |
+| 祭壇・灯 | altar・lamp | names.md の `Kyoten.Iga4.Saidan.Name`（Rain Altar）。灯は開発の訳 |
+| 射線 | line of fire・line | 開発の訳 |
+| 火縄 | matchcord | 開発の訳 |
+| 三段撃ち | three-rank volley | 開発の訳 |
+| 本山 | main peak | names.md の Main Peak Gun Tower に合わせた |
+
+## 対訳表
+
+### 開始（7 行）
+
+`SenkyoSerifu.luau` の `Iga4` のきっかけ `Kaishi`。続けて最初の段の目標が出る。
+
+| キー | 話者 | 日本語 | 英訳 | 備考 |
+|---|---|---|---|---|
+| `Serifu.Iga4Kaishi1` | ハヤテ | 狐白は「次は、雑賀」と言った。止めに行くぞ | Kohaku said, 'Next, Saika.' We go to stop her. | 「」の中は引用の ' '。狐白は女なので her |
+| `Serifu.Iga4Kaishi2` | 岩爺 | 鉄砲が相手なら、雨を呼ぶしかない | Against guns, we must call down the rain. | 雨乞いの前触れ |
+| `Serifu.Iga4Kaishi3` | アトザ | 孫市殿、狐白という者を止めに来た。雑賀の絵巻が狙われている | Lord Magoichi, we came to stop one called Kohaku. She is after the Saika scroll. | 殿は様と同じ Lord。絵巻は scroll |
+| `Serifu.Iga4Kaishi4` | 孫市 | 風魔がそれを言うか。伊賀へ攻め入っておいて、 | You, Fuma, say that? After invading Iga, | 1 つの行（50 字）だとスマホ幅で 4 つに分かれるので、読点で 2 つに分けた |
+| `Serifu.Iga4Kaishi5` | 孫市 | 今度は伊賀と組んで雑賀へ来た。信じろというほうが無理だ | now you come to Saika at Iga's side. How could I believe you? |  |
+| `Serifu.Iga4Kaishi6` | アトザ | …伊賀の件は風魔の不始末だ。だが今は違う | ...What happened in Iga was Fuma's failing. But this is different. | 不始末は failing |
+| `Serifu.Iga4Kaishi7` | 孫市 | 撃て！ 風魔を一人も山へ上げるな | Fire! Not one Fuma sets foot on this mountain! |  |
+
+### 段の行（21 行）
+
+段が済んだ時の行（`Dankai.luau` の段の効果）と、段の始めの久遠・弁天の一言。成功と失敗で分かれる策（物見・陽動・火薬・最後の祈り）は、どちらか一方だけ出る。
+
+| キー | 話者 | 日本語 | 英訳 | 備考 |
+|---|---|---|---|---|
+| `Serifu.Iga4Issei1` | 孫市 | 狐白の言ったとおりだ。風魔が絵巻を奪いに来た | Just as Kohaku said. Fuma came to steal the scroll. | 本人の文 |
+| `Serifu.Iga4Issei2` | 令 | これでは近づけない | We cannot get close like this. | 本人の文 |
+| `Serifu.Iga4Issei3` | 岩爺 | 雨を呼ぶ。それまで時を稼げ | I will call the rain. Buy time until then. | 本人の文 |
+| `Serifu.Iga4MonomiSeiko` | 餡音 | 物見、ぜんぶ潰したよ！ これで射線が丸見えだね！ | All the lookouts are down! Now we can see every line of fire! | 物見は lookout（names.md の West Lookout） |
+| `Serifu.Iga4MonomiShippai` | 岩爺 | 物見を残したか…。祭壇を狙われるぞ | A lookout still stands... They will aim at the altar. | 祭壇は altar（Rain Altar） |
+| `Serifu.Iga4Kuon` | 久遠 | やはり風魔が先陣か。狐白殿の読みどおりだ | So Fuma leads the charge. Just as Lady Kohaku foresaw. | 殿は Lady（狐白は女） |
+| `Serifu.Iga4YodoSeiko` | アトザ | 尾根口は取った。尾根の鉄砲は風魔が引き受ける！ | The Ridge Mouth is ours. Fuma will take on the ridge guns! | 尾根口は Ridge Mouth |
+| `Serifu.Iga4YodoShippai` | アトザ | 尾根を取れなかった…。尾根の鉄砲が祭壇へ向くぞ | We failed to take the ridge... Its guns will turn on the altar. |  |
+| `Serifu.Iga4KayakuSeiko` | 咲耶 | 火薬蔵を落とした！ 込め直しが遅くなるはずよ | The powder stores are down! Their reloading should slow. | 火薬蔵は Powder Store |
+| `Serifu.Iga4KayakuShippai` | 岩爺 | 火薬が残ったか…。灯を守る時が長うなるぞ | Their powder remains... We must guard the lamps longer. | 灯は lamp |
+| `Serifu.Iga4Tomoshibi` | 岩爺 | 四方に灯を点す。灯が点りきるまで、守ってくれ | I will light the four lamps. Guard them until they are lit. |  |
+| `Serifu.Iga4Inori` | 岩爺 | 灯は点った。祈りの間、孫市がわしを狙う。射線に入って受けてくれ！ | The lamps are lit. Magoichi will aim at me as I pray. Step into the line and take the shot! | 射線は line（line of fire） |
+| `Serifu.Iga4Inori2` | 岩爺 | 天よ、雨を…！ | Heaven, send rain...! |  |
+| `Serifu.Iga4AmagoiSeiko` | 岩爺 | 来たぞ、雨じゃ！ 火縄はもう使えん！ | Here it comes, rain! Their matchcords are useless now! | 火縄は matchcord |
+| `Serifu.Iga4AmagoiShippai1` | 孫市 | 雑賀の鉄砲、三段撃ち！ | Saika guns, three-rank volley! | 本人の文。三段撃ちは three-rank volley |
+| `Serifu.Iga4AmagoiShippai2` | 令 | 雨は来ない…。このまま押し通るしかない！ | No rain is coming... We must push through as we are! |  |
+| `Serifu.Iga4Uchu1` | 孫市 | 柵は捨てよ。山へ退け！ 尾根と麓で迎え撃つ | Abandon the fences. Fall back to the mountain! We meet them at the ridge and foothill. |  |
+| `Serifu.Iga4Uchu2` | 令 | 柵を抜けたわ！ 尾根の砦と東の麓を落とせば、本山へ登れる | We are through the fences! Take the Ridge Fort and East Foothill, and we can climb the main peak. | Ridge Fort・East Foothill は names.md |
+| `Serifu.Iga4Yamazeme` | 餡音 | 木戸が開いたよ！ 鉄砲櫓と祝詞の陣まで、一気に登っちゃお！ | The gate's open! Let's race up to the gun tower and Norito Camp! | 祝詞の陣は Norito Camp |
+| `Serifu.Iga4BentenKohaku` | 弁天 | 狐白殿の陣は、なぜ動かぬ | Why does Lady Kohaku's camp not move? |  |
+| `Serifu.Iga4Benten` | 令 | 祝詞が止んだわ！ 雑賀の鉄砲が鈍るはずよ | The chanting has stopped! The Saika guns should slow. | 祝詞は chanting |
+
+### 何度も出る行（3 行）
+
+物語の行でないので、後ろに 3 本以上待っていると 4 秒で送られる。
+
+| キー | 話者 | 日本語 | 英訳 | 備考 |
+|---|---|---|---|---|
+| `Serifu.Iga4KohakuSoguu` | 狐白 | …まだその時ではない。 | ...It is not time yet. | 狐白の型どおり ... で始めて短く |
+| `Serifu.Iga4NoroiKugi` | 瀬織 | 踏んだね。その足、呪いの釘が縫い止めるよ | You stepped on it. The cursed nail pins that foot down. |  |
+| `Serifu.TobidoguHinawa` | 鉄砲頭 | 火縄が…！ ええい、刀を抜け！ | Our matchcords...! Blast it, draw swords! | 伊賀4 の鉄砲頭のどれでも |
+
+## 長さ
+
+- 英語が 60 字を超える行（スマホ幅で 2 つに分かれる見込み。日本語も同じく分かれる見込み）: `Iga4Kaishi3`（80 字）・`Iga4Kaishi5`（61 字）・`Iga4Kaishi6`（66 字）・`Iga4MonomiSeiko`（61 字）・`Iga4YodoShippai`（63 字）・`Iga4Inori`（91 字）・`Iga4Uchu1`（86 字）・`Iga4Uchu2`（97 字）・`Iga4Yamazeme`（64 字）
+- 字数の見積もりと実画面の幅は、Studio とスマホ実機で確かめていない
+
+## 残したこと
+
+- 段の目標の 10 行（`DankaiIga4Chakujin` など）と拠点・ミッションの文は、英語の画面でも日本語のまま出る（画面の文字の側）
+- 雑賀の敵将と鉄砲頭の一時退避と最終離脱の組（雑賀の口調の行）はまだ無い。今は既定の組の行を言う
+- Studio・スマホ実機・複数人では確かめていない

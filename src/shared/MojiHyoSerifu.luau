@@ -1,16 +1,18 @@
 --!strict
--- 画面の文字の表の領域: 台詞（docs/i18n/serifu-iga1.md・serifu-iga2.md）。
+-- 画面の文字の表の領域: 台詞（docs/i18n/serifu-iga1.md・serifu-iga2.md・serifu-iga4.md）。
 -- 1 行は「{ キー, 日本語, 英語 }」。まとめるのは MojiHyo、引くのは Moji（書き方の決まりは MojiHyo の頭）。
 --
 -- - キーは `Serifu.` + 台詞 ID（Serifu.keyOf）。台詞 ID は Serifu.luau の表の ID（`Iga1B25`）か、イベントシーンの台本の行の
 --   「シーン ID.台本の ID」（`Iga1Start.S01`。KaishiKaiwa.serifuIdOf と同じ形）
 -- - 日本語の文の元は Serifu.luau と EventScenes.luau（時間の計算・台本の照合はそちらを読む）。ここの日本語は写しで、
 --   1 文字でも違えば MojiHyoSerifu.spec が落ちる。英訳を直す時は、この表の 3 つ目と、対訳表（docs/i18n/serifu-iga1.md・
---   serifu-iga2.md）の同じ行を直す
--- - 行の無い台詞（伊賀3・伊賀4 など、英訳がまだ無い行）は、どの言語でも元の日本語のまま出る（Serifu.hyojiOf）
+--   serifu-iga2.md・serifu-iga4.md）の同じ行を直す
+-- - 行の無い台詞（伊賀3 と伊賀4 の 9 段から、英訳がまだ無い行）は、どの言語でも元の日本語のまま出る（Serifu.hyojiOf）
 -- - 伊賀1 の 48 行（#393）。口調は、アウンは荒く、カルマは静かで丁寧、アトザは首領の重さ、ハヤテは伊賀の首領の落ち着き
 -- - 伊賀2 の 35 行（#419。docs/i18n/serifu-iga2.md）。伊賀1 と同じ行（名の無い風魔の上忍の退避・討ち取り）は足していない。
 --   段の目標の文（DankaiIga2Shin*）は画面の文字の側（#418）で、ここには無い
+-- - 伊賀4 の 31 行（#416。docs/i18n/serifu-iga4.md）。開始・1〜8 段・何度も出る 3 行。伊賀1・2 と同じ行（退避・討ち取り）は
+--   足していない。9 段からの行と狐白が倒せるようになった時の一言は #415 で文が決まってから足す
 
 local gyo: { { string } } = {
 	-- 開始の会話（EventScenes.luau の Iga1Start。通常の出撃は戦闘中の台詞の枠で流す）
@@ -334,6 +336,142 @@ local gyo: { { string } } = {
 		"Serifu.Iga2ShinDasshutsuAtoza3",
 		"確かめるぞ。次は甲賀の城だ！",
 		"We will find out. Next, Koga Castle!",
+	},
+	-- 伊賀4 の開始（SenkyoSerifu.luau の Iga4 のきっかけ Kaishi。軍議 2 行・対面 4 行・孫市の「撃て！」。#416）
+	{
+		"Serifu.Iga4Kaishi1",
+		"狐白は「次は、雑賀」と言った。止めに行くぞ",
+		"Kohaku said, 'Next, Saika.' We go to stop her.",
+	},
+	{
+		"Serifu.Iga4Kaishi2",
+		"鉄砲が相手なら、雨を呼ぶしかない",
+		"Against guns, we must call down the rain.",
+	},
+	{
+		"Serifu.Iga4Kaishi3",
+		"孫市殿、狐白という者を止めに来た。雑賀の絵巻が狙われている",
+		"Lord Magoichi, we came to stop one called Kohaku. She is after the Saika scroll.",
+	},
+	{
+		"Serifu.Iga4Kaishi4",
+		"風魔がそれを言うか。伊賀へ攻め入っておいて、",
+		"You, Fuma, say that? After invading Iga,",
+	},
+	{
+		"Serifu.Iga4Kaishi5",
+		"今度は伊賀と組んで雑賀へ来た。信じろというほうが無理だ",
+		"now you come to Saika at Iga's side. How could I believe you?",
+	},
+	{
+		"Serifu.Iga4Kaishi6",
+		"…伊賀の件は風魔の不始末だ。だが今は違う",
+		"...What happened in Iga was Fuma's failing. But this is different.",
+	},
+	{
+		"Serifu.Iga4Kaishi7",
+		"撃て！ 風魔を一人も山へ上げるな",
+		"Fire! Not one Fuma sets foot on this mountain!",
+	},
+
+	-- 伊賀4 の段の行（Dankai.luau の Iga4 の段の効果 Serifu と、段の始めの久遠・弁天の一言。1〜8 段）
+	{
+		"Serifu.Iga4Issei1",
+		"狐白の言ったとおりだ。風魔が絵巻を奪いに来た",
+		"Just as Kohaku said. Fuma came to steal the scroll.",
+	},
+	{ "Serifu.Iga4Issei2", "これでは近づけない", "We cannot get close like this." },
+	{ "Serifu.Iga4Issei3", "雨を呼ぶ。それまで時を稼げ", "I will call the rain. Buy time until then." },
+	{
+		"Serifu.Iga4MonomiSeiko",
+		"物見、ぜんぶ潰したよ！ これで射線が丸見えだね！",
+		"All the lookouts are down! Now we can see every line of fire!",
+	},
+	{
+		"Serifu.Iga4MonomiShippai",
+		"物見を残したか…。祭壇を狙われるぞ",
+		"A lookout still stands... They will aim at the altar.",
+	},
+	{
+		"Serifu.Iga4Kuon",
+		"やはり風魔が先陣か。狐白殿の読みどおりだ",
+		"So Fuma leads the charge. Just as Lady Kohaku foresaw.",
+	},
+	{
+		"Serifu.Iga4YodoSeiko",
+		"尾根口は取った。尾根の鉄砲は風魔が引き受ける！",
+		"The Ridge Mouth is ours. Fuma will take on the ridge guns!",
+	},
+	{
+		"Serifu.Iga4YodoShippai",
+		"尾根を取れなかった…。尾根の鉄砲が祭壇へ向くぞ",
+		"We failed to take the ridge... Its guns will turn on the altar.",
+	},
+	{
+		"Serifu.Iga4KayakuSeiko",
+		"火薬蔵を落とした！ 込め直しが遅くなるはずよ",
+		"The powder stores are down! Their reloading should slow.",
+	},
+	{
+		"Serifu.Iga4KayakuShippai",
+		"火薬が残ったか…。灯を守る時が長うなるぞ",
+		"Their powder remains... We must guard the lamps longer.",
+	},
+	{
+		"Serifu.Iga4Tomoshibi",
+		"四方に灯を点す。灯が点りきるまで、守ってくれ",
+		"I will light the four lamps. Guard them until they are lit.",
+	},
+	{
+		"Serifu.Iga4Inori",
+		"灯は点った。祈りの間、孫市がわしを狙う。射線に入って受けてくれ！",
+		"The lamps are lit. Magoichi will aim at me as I pray. Step into the line and take the shot!",
+	},
+	{ "Serifu.Iga4Inori2", "天よ、雨を…！", "Heaven, send rain...!" },
+	{
+		"Serifu.Iga4AmagoiSeiko",
+		"来たぞ、雨じゃ！ 火縄はもう使えん！",
+		"Here it comes, rain! Their matchcords are useless now!",
+	},
+	{ "Serifu.Iga4AmagoiShippai1", "雑賀の鉄砲、三段撃ち！", "Saika guns, three-rank volley!" },
+	{
+		"Serifu.Iga4AmagoiShippai2",
+		"雨は来ない…。このまま押し通るしかない！",
+		"No rain is coming... We must push through as we are!",
+	},
+	{
+		"Serifu.Iga4Uchu1",
+		"柵は捨てよ。山へ退け！ 尾根と麓で迎え撃つ",
+		"Abandon the fences. Fall back to the mountain! We meet them at the ridge and foothill.",
+	},
+	{
+		"Serifu.Iga4Uchu2",
+		"柵を抜けたわ！ 尾根の砦と東の麓を落とせば、本山へ登れる",
+		"We are through the fences! Take the Ridge Fort and East Foothill, and we can climb the main peak.",
+	},
+	{
+		"Serifu.Iga4Yamazeme",
+		"木戸が開いたよ！ 鉄砲櫓と祝詞の陣まで、一気に登っちゃお！",
+		"The gate's open! Let's race up to the gun tower and Norito Camp!",
+	},
+	{ "Serifu.Iga4BentenKohaku", "狐白殿の陣は、なぜ動かぬ", "Why does Lady Kohaku's camp not move?" },
+	{
+		"Serifu.Iga4Benten",
+		"祝詞が止んだわ！ 雑賀の鉄砲が鈍るはずよ",
+		"The chanting has stopped! The Saika guns should slow.",
+	},
+
+	-- 伊賀4 の何度も出る行（狐白に近づいた時・呪いの釘にかかった時・雨で撃てなくなった鉄砲頭）
+	{ "Serifu.Iga4KohakuSoguu", "…まだその時ではない。", "...It is not time yet." },
+	{
+		"Serifu.Iga4NoroiKugi",
+		"踏んだね。その足、呪いの釘が縫い止めるよ",
+		"You stepped on it. The cursed nail pins that foot down.",
+	},
+	{
+		"Serifu.TobidoguHinawa",
+		"火縄が…！ ええい、刀を抜け！",
+		"Our matchcords...! Blast it, draw swords!",
 	},
 }
 

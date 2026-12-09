@@ -131,6 +131,8 @@ test(
 		local shin = 0
 		local iga3 = 0
 		local kyoteki = 0
+		local iga4 = 0
+		local iga4Hyo = 0
 		for id in Serifu.monogatariIds do
 			-- 伊賀3 の倒せない強敵の並びの行（#369）は発火の表に無く、送る時にサーバーが話者を確かめる
 			-- （SerifuService.okuruNarabi。撃破中・到着待ちの行は送らない）ので、ここでは捨てない
@@ -148,6 +150,17 @@ test(
 				local izon = SerifuMujun.izonOf(id)
 				expect(izon ~= nil).toBe(true)
 				expect((izon :: SerifuMujun.Izon).kiki).toBe(false)
+				continue
+			end
+			-- 伊賀4 の行（#416）。開始と段の始めの一言（発火の表の 9 行）は話者の最終離脱で捨てるかの依存を表から引ける（危機では
+			-- 捨てない）。段の済んだ時の行（Dankai.luau の段の効果の並び）は表に無く、送る時にサーバーが話者を確かめるので捨てない
+			if string.match(id, "^Iga4") then
+				iga4 += 1
+				local izon = SerifuMujun.izonOf(id)
+				if izon then
+					iga4Hyo += 1
+					expect(izon.kiki).toBe(false)
+				end
 				continue
 			end
 			if string.match(id, "^Iga2Shin") then
@@ -176,6 +189,9 @@ test(
 		expect(iga3).toBe(23)
 		-- 伊賀3 の強敵の並びの 5 行（出た時 2・去る時 3。#369）
 		expect(kyoteki).toBe(5)
+		-- 伊賀4 の 27 行（#416。開始 7・段の始め 2・段の済んだ時 19）
+		expect(iga4).toBe(28)
+		expect(iga4Hyo).toBe(9)
 		local hyo = 0
 		for _ in IGA1 do
 			hyo += 1
