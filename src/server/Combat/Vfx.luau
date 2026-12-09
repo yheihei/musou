@@ -714,6 +714,21 @@ local function mitameBuhin(part: BasePart)
 	part.CastShadow = false
 end
 
+-- 効果の台（Beam・粒・光の Attachment を付ける見えない部品）を ichi に向きなしで置き、model に入れて返す（#449）。
+-- 台は効果の出る所に置く。世界の原点に置くと、原点から遠い区画では StreamingEnabled の読み込みの外になり、台ごと
+-- クライアントへ届かず何も出ない（#428）。Attachment の位置は台からの差（世界の位置 - ichi）で書く。
+-- サーバーで台を作る時はこの口を通す（tools/kouka_dai の spec が見張る）
+local function daiWoOku(model: Model, ichi: Vector3): Part
+	local dai = Instance.new("Part")
+	dai.Name = "Dai"
+	dai.Size = Vector3.one * 0.05
+	dai.CFrame = CFrame.new(ichi)
+	dai.Transparency = 1
+	mitameBuhin(dai)
+	dai.Parent = model
+	return dai
+end
+
 -- 煙玉の炸裂（C4）の今までの見た目（KisekiHade が false のとき）。判定の球の中心の足もとから、灰色の玉を判定の半径の近くまで
 -- 広げながら膨らませて消す。煙で判定の届く広さを見せ、KEMURI_LIFETIME 秒で消して敵を長く隠さない。球でなければ何も出さずに
 -- false を返す
@@ -1415,15 +1430,8 @@ function Vfx.sakuretsu(origin: HitShape.Origin, toge: { GuardCounterEnshutsu.Tog
 	local y = jimenOf(position) + def.Uki
 	local model = matome(GuardCounterEnshutsu.SAKURETSU, def.Nokori + 0.05)
 	model:SetAttribute("Kazu", #toge)
-	-- 点の Attachment を付ける台。判定の原点に向きなしで置き、Attachment の位置は台からの差で書く（#428。前は世界の原点に
-	-- 置いていて、原点から遠い区画では StreamingEnabled の読み込みの外になり、台ごとクライアントへ届かず何も出なかった）
-	local dai = Instance.new("Part")
-	dai.Name = "Dai"
-	dai.Size = Vector3.one * 0.05
-	dai.CFrame = CFrame.new(position)
-	dai.Transparency = 1
-	mitameBuhin(dai)
-	dai.Parent = model
+	-- 点の Attachment を付ける台（判定の原点。Attachment の位置は台からの差で書く）
+	local dai = daiWoOku(model, position)
 	local color = ColorSequence.new(
 		Color3.fromRGB(def.ShinIro[1], def.ShinIro[2], def.ShinIro[3]),
 		Color3.fromRGB(def.Iro[1], def.Iro[2], def.Iro[3])
@@ -1484,15 +1492,8 @@ function Vfx.tsumeato(origin: HitShape.Origin, kizu: { GuardCounterEnshutsu.Kizu
 	local migi = forward:Cross(Vector3.yAxis)
 	local model = matome(GuardCounterEnshutsu.TSUMEATO, def.Nokori + 0.05)
 	model:SetAttribute("Kazu", #kizu)
-	-- 点の Attachment を付ける台。判定の原点に向きなしで置き、Attachment の位置は台からの差で書く（#428。前は世界の原点に
-	-- 置いていて、原点から遠い区画では StreamingEnabled の読み込みの外になり、台ごとクライアントへ届かず何も出なかった）
-	local dai = Instance.new("Part")
-	dai.Name = "Dai"
-	dai.Size = Vector3.one * 0.05
-	dai.CFrame = CFrame.new(position)
-	dai.Transparency = 1
-	mitameBuhin(dai)
-	dai.Parent = model
+	-- 点の Attachment を付ける台（判定の原点。Attachment の位置は台からの差で書く）
+	local dai = daiWoOku(model, position)
 	-- 真ん中（白い芯の色）から尖った端（刃の水色）へ
 	local color = ColorSequence.new(
 		Color3.fromRGB(def.ShinIro[1], def.ShinIro[2], def.ShinIro[3]),
