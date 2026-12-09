@@ -50,6 +50,10 @@ test(
 			-- コンガ・イズナ（#279）
 			KongaTosshin = true,
 			IzunaKudagitsune = true,
+			-- 伊賀4 のイチヤ（#412）
+			IchiyaRanbu = true,
+			-- 伊賀4 の瀬織（#414）
+			SeoriRanbu = true,
 			-- 伊賀4 の孫市（#409）
 			MagoichiRanbu = true,
 			-- 伊賀4 の弁天（#410）

@@ -3599,7 +3599,19 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Kata.YochoMitame = Config.Kata.YochoMitame
 	-- 伊賀3 の甲賀の敵将 5 人のチャージの型（#294〜#298）は、Config の終わりで敵のガードの反撃の表にも入る
 	-- （表と型がそろうことは MusouFuttobi.spec.luau と TekiGuard.spec.luau が確かめる）
-	for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4", "KariMagoichi", "KariBenten" } do
+	for _, id in
+		{
+			"KariOto",
+			"KariUka",
+			"KariOen",
+			"KariKogaBan2",
+			"KariKogaBan4",
+			"KariIchiya",
+			"KariSeori",
+			"KariMagoichi",
+			"KariBenten",
+		}
+	do
 		for name, def in (Config.Kata.Kojin :: any)[id] do
 			if def.Charge then
 				SNAPSHOT.TekiGuard.Charge[name] = true

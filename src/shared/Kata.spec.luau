@@ -1762,6 +1762,125 @@ test(
 )
 
 test(
+	"伊賀4 のイチヤ（#412）は人物の型だけを出し、忍びいろはは孫市の狙撃と同じ口で Iroha の行を読む（予備動作は行の Nerai で割らない、判定を持たない、光る字）",
+	function()
+		local KosenFuri = require("./KosenFuri")
+		local Tobidogu = require("./Tobidogu")
+		local kojin = Kata.kojinOf("KariIchiya") :: { [string]: Config.KataDef }
+		expect(kojin ~= nil).toBe(true)
+		-- 上忍の共通の型は写さない（首領の型も出さない）
+		for _, shuryo in { false, true } do
+			for _, entry in Kata.listOf(shuryo, nil, "KariIchiya") do
+				expect(string.sub(entry.id, 1, 6)).toBe("Ichiya")
+				expect(entry.def == kojin[entry.id]).toBe(true)
+			end
+		end
+		-- 通常の 3 段は 1 段目から続く
+		expect(kojin.IchiyaHarai.Tsugi).toBe("IchiyaHane")
+		expect(kojin.IchiyaHane.Tsugi).toBe("IchiyaHitofude")
+		expect(kojin.IchiyaHane.Weight).toBe(0)
+		expect(kojin.IchiyaHitofude.Weight).toBe(0)
+		expect(kojin.IchiyaOmoji.Charge).toBe(true)
+		expect(kojin.IchiyaRanbu.MusouHatsudo).toBe(true)
+		expect((Config.Kata.Hamari :: any).KariIchiya.Kata).toBe("IchiyaRanbu")
+		-- 忍びいろは: 狙撃の型と同じ口（型の欄 Sogeki）で、孫市の行とは別の Iroha の行を読む
+		local iroha = kojin.IchiyaIroha
+		expect(iroha.Sogeki).toBe("Iroha")
+		local gyo = Tobidogu.sogekiShuruiOf(iroha.Sogeki :: string) :: Tobidogu.SogekiShurui
+		expect(gyo).toBe((Config.Tobidogu.Sogeki :: any).Iroha)
+		expect(gyo == (Config.Tobidogu.Sogeki :: any).Ippatsu).toBe(false)
+		-- 予備動作の秒は行の狙う秒で、攻撃の速さで割らない（首領の速さでも、字を書いて光る秒は同じ）
+		expect(iroha.YobiDosa).toBe(gyo.Nerai)
+		expect(iroha.Tosoku).toBe(true)
+		expect(Kata.timelineOf(iroha).Startup).toBe(gyo.Nerai)
+		expect(Kata.timelineOf(iroha, Config.Stats.Shuryo.AttackSpeed).Startup).toBe(gyo.Nerai)
+		expect(#iroha.Hits).toBe(0)
+		-- 帯が止まってから飛ぶまでに横へ出られる間がある（帯の幅の半分 + 体の半径を、上忍より遅くない足で抜ける）
+		local kotei = gyo.Kotei :: number
+		expect(kotei > 0 and kotei < gyo.Nerai).toBe(true)
+		expect(kotei * Config.Stats.Jonin.WalkSpeed > gyo.Haba / 2 + Config.Tobidogu.PlayerHankei).toBe(true)
+		-- 孫市の一発必中より弱く、ガードで防げる
+		local ippatsu = (Config.Tobidogu.Sogeki :: any).Ippatsu :: Tobidogu.SogekiShurui
+		expect(gyo.Iryoku < ippatsu.Iryoku).toBe(true)
+		expect(gyo.GuardWaru).toBe(false)
+		-- 光る字（見た目だけ）。書いて光る高さ・大きさ・飛ぶ速さと、1 字ごとに回す色
+		local moji = gyo.Moji :: Config.TobidoguMoji
+		expect(moji ~= nil).toBe(true)
+		expect(moji.Takasa > 0 and moji.Okisa > 0 and moji.Hayasa > 0).toBe(true)
+		expect(#moji.Iro > 0).toBe(true)
+		for _, iro in moji.Iro do
+			expect(#iro).toBe(3)
+		end
+		-- 帯の届く長さの内で、近い相手には出さない（近い間合いの 3 段と混ぜる）
+		expect(iroha.Maai <= gyo.Nagasa).toBe(true)
+		local uchi = iroha.MaaiUchi :: number
+		expect(uchi >= kojin.IchiyaHane.Maai).toBe(true)
+		expect(Kata.hazureRiyuOf({ id = "IchiyaIroha", def = iroha, shuryo = false }, uchi - 1) ~= nil).toBe(true)
+		expect(Kata.hazureRiyuOf({ id = "IchiyaIroha", def = iroha, shuryo = false }, uchi + 1)).toBe(nil)
+		expect(KosenFuri.daseru(iroha)).toBe(false)
+	end
+)
+
+test(
+	"伊賀4 の瀬織（#414）は人物の型だけを出し、呪いの釘の型は段 4 の呪いの釘の罠と同じ呪いの行を判定の欄 Noroi で読む",
+	function()
+		local Wana = require("./Wana")
+		local kojin = Kata.kojinOf("KariSeori") :: { [string]: Config.KataDef }
+		expect(kojin ~= nil).toBe(true)
+		for _, shuryo in { false, true } do
+			for _, entry in Kata.listOf(shuryo, nil, "KariSeori") do
+				expect(string.sub(entry.id, 1, 5)).toBe("Seori")
+				expect(entry.def == kojin[entry.id]).toBe(true)
+			end
+		end
+		expect(kojin.SeoriUchi.Tsugi).toBe("SeoriNagi")
+		expect(kojin.SeoriNagi.Tsugi).toBe("SeoriKuiuchi")
+		expect(kojin.SeoriNagi.Weight).toBe(0)
+		expect(kojin.SeoriKuiuchi.Weight).toBe(0)
+		expect(kojin.SeoriHarae.Charge).toBe(true)
+		expect(kojin.SeoriRanbu.MusouHatsudo).toBe(true)
+		expect((Config.Kata.Hamari :: any).KariSeori.Kata).toBe("SeoriRanbu")
+		-- 呪いの釘: 段 4 の罠の行（掛け手が瀬織）と同じ呪いの名前を、判定の欄 Noroi で読む（呪いの秒・倍率・色は 1 か所）
+		local wanaNoroi: string? = nil
+		for _, teigi in (Wana.get("Iga4") :: Wana.StageTeigi).list do
+			if teigi.kakete == "KariSeori" then
+				wanaNoroi = teigi.noroi
+			end
+		end
+		expect(wanaNoroi ~= nil).toBe(true)
+		local kugi = kojin.SeoriKugi
+		expect(#kugi.Hits).toBe(1)
+		expect(kugi.Hits[1].Noroi).toBe(wanaNoroi)
+		expect(Wana.noroiOf(kugi.Hits[1].Noroi) ~= nil).toBe(true)
+		-- 攻撃の速さ・型の速さで写した判定にも欄が残る（サーバーが当てる判定は ActionState.hits の写し）
+		for _, rate in { 1, 1.44 } do
+			for _, hayasa in { 1, 1.2 } do
+				local list = ActionState.hits(Kata.timelineOf(kugi, rate, hayasa))
+				expect(#list).toBe(1)
+				for _, item in list do
+					expect(item.hit.Noroi).toBe(wanaNoroi)
+				end
+			end
+		end
+		-- 呪いを持つ判定はこの型だけ（ほかの型・乱舞では掛けない）
+		for kataId, def in kojin do
+			for _, hit in def.Hits do
+				expect(`{kataId} {hit.Noroi ~= nil}`).toBe(`{kataId} {kataId == "SeoriKugi"}`)
+			end
+		end
+		-- 予兆の円が見えてから逃げられる長さで、打っている間にのけぞらせれば止まる（耐えない）。抽選に入り、待ちがある
+		expect(kugi.YobiDosa >= 1).toBe(true)
+		expect(kugi.Taeru).toBe(nil)
+		expect(kugi.Tosoku).toBe(nil)
+		expect(kugi.Weight > 0).toBe(true)
+		expect((kugi.Machi :: number) > 0).toBe(true)
+		-- 間合いに入った相手は円の中（円の外へ出れば当たらない）
+		local shape = kugi.Hits[1].Shape :: any
+		expect(kugi.Maai < shape.Radius).toBe(true)
+	end
+)
+
+test(
 	"伊賀4 の孫市（#409）は人物の型だけを出し、一発必中の狙撃は段の表の狙撃と同じ行を読む（予備動作は行の Nerai、判定を持たない、離れた相手にだけ）",
 	function()
 		local KosenFuri = require("./KosenFuri")
@@ -1853,7 +1972,13 @@ test(
 		local KogekiYotei = require("./KogekiYotei")
 		local ShurikenMitame = require("./ShurikenMitame")
 		local kojin = Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }
-		for _, def in { kojin.KariMagoichi.MagoichiSogeki, kojin.KariBenten.BentenNorito } do
+		for _, def in
+			{
+				kojin.KariIchiya.IchiyaIroha,
+				kojin.KariMagoichi.MagoichiSogeki,
+				kojin.KariBenten.BentenNorito,
+			}
+		do
 			for _, rate in { 1, 1.44 } do
 				for _, hayasa in { 1, 1.2 } do
 					local timeline = Kata.timelineOf(def, rate, hayasa)

@@ -51,7 +51,9 @@
 -- - 狙撃の型（#409。孫市の一発必中。型の欄 Sogeki）: JoninKotaiService が型を出し始めた時に kataSogekiNerau で、撃つ将から
 --   型の相手まで、上と同じ種類の行の帯を出させ、型の予備動作の終わりに上と同じ撃ち方で撃つ。帯は相手（プレイヤーか体）を
 --   追い、撃つ前の行の Kotei 秒だけ止まる。帯の中の、帯の元にいちばん近いプレイヤーが受け、誰もいなければ外れ（将を狙う
---   行と違って、狙う相手の体力は減らさない）。型をやめたら（kataSogekiYameru）狙いもやめる。段の番は見ない
+--   行と違って、狙う相手の体力は減らさない）。型をやめたら（kataSogekiYameru）狙いもやめる。段の番は見ない。
+--   種類の行に光る字（欄 Moji。#412 のイチヤの忍びいろは）があれば、狙う間は撃つ将の頭の上に字を書いて光らせ、撃つ時に
+--   帯の先へ飛ばす（Combat/SogekiMoji。見た目だけ）
 -- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu・
 --   SogekiNerau・KarauchiTobidogu
 
@@ -76,6 +78,7 @@ local Stages = require(ReplicatedStorage.Shared.Stages)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Tobidogu = require(ReplicatedStorage.Shared.Tobidogu)
 local Saegiri = require(script.Parent.Parent.Combat.Saegiri)
+local SogekiMoji = require(script.Parent.Parent.Combat.SogekiMoji)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
@@ -162,6 +165,8 @@ type Sogeki = {
 	matoRef: Instance?,
 	-- 狙撃の型で、帯を相手へ合わせ直すのをやめる時刻（os.clock）
 	kotei: number?,
+	-- 狙撃の型の光る字（#412。種類の行の欄 Moji。Combat/SogekiMoji）。撃つ時に飛ばし、撃たずに終わったら消す
+	moji: Model?,
 }
 
 local TobidoguService = {}
@@ -774,6 +779,12 @@ local function sogekiUtsu(sogeki: Sogeki)
 	sogeki.kyosei = false
 	local shurui = sogeki.shurui
 	local sen = nerai.sen
+	-- 光る字（#412）は、撃つ時に帯の先へ飛ぶ（当たりは下の帯で決める）
+	local moji = sogeki.moji
+	if moji and shurui.Moji then
+		sogeki.moji = nil
+		SogekiMoji.tobasu(moji, Vector3.new(sen.x2, nerai.obi.y2, sen.z2), shurui.Moji)
+	end
 	local moto = Vector3.new(sen.x1, nerai.obi.y1 + 3, sen.z1)
 	if Sounds.aruKa(shurui.Oto) then
 		SoundPlayer.playAt(shurui.Oto, moto)
@@ -850,6 +861,7 @@ local function tickSogeki()
 			if battle and nerai then
 				sogekiNokosu(sogeki, { kekka = "Nashi" })
 			end
+			SogekiMoji.kesu(sogeki.moji)
 			kataSogekiOf[iteId] = nil
 			kawatta = true
 			continue
@@ -1105,6 +1117,9 @@ local function reset(stageId: string?)
 	table.clear(midareMade)
 	table.clear(kiroku)
 	table.clear(sogekiList)
+	for _, sogeki in kataSogekiOf do
+		SogekiMoji.kesu(sogeki.moji)
+	end
 	table.clear(kataSogekiOf)
 	table.clear(kataSogekiKiroku)
 	hagemashi = nil
@@ -1193,6 +1208,10 @@ function TobidoguService.kataSogekiNerau(
 	shuruiId: string,
 	neraiByo: number
 ): boolean
+	local mae = kataSogekiOf[iteId]
+	if mae then
+		SogekiMoji.kesu(mae.moji)
+	end
 	kataSogekiOf[iteId] = nil
 	local shurui = Tobidogu.sogekiShuruiOf(shuruiId)
 	if StageService.getPhase() ~= "Battle" or not shurui or not mato then
@@ -1214,11 +1233,14 @@ function TobidoguService.kataSogekiNerau(
 	if not sen then
 		return false
 	end
-	sogeki.nerai = {
-		sen = sen,
-		utsuAt = now + neraiByo,
-		obi = sogekiObiOf(sen, workspace:GetServerTimeNow() + neraiByo),
-	}
+	local obi = sogekiObiOf(sen, workspace:GetServerTimeNow() + neraiByo)
+	sogeki.nerai = { sen = sen, utsuAt = now + neraiByo, obi = obi }
+	-- 光る字（#412。種類の行の欄 Moji）: 撃つ将の頭の上に、狙う秒で書いて光らせる
+	local moji = shurui.Moji
+	if moji then
+		sogeki.moji =
+			SogekiMoji.kaku(Vector3.new(sen.x1, obi.y1, sen.z1), Vector3.new(sen.x2, obi.y2, sen.z2), moji, neraiByo)
+	end
 	kataSogekiOf[iteId] = sogeki
 	publish()
 	return true
@@ -1260,6 +1282,8 @@ function TobidoguService.kataSogekiYameru(iteId: string)
 		return
 	end
 	kataSogekiOf[iteId] = nil
+	SogekiMoji.kesu(sogeki.moji)
+	sogeki.moji = nil
 	sogekiNokosu(sogeki, { kekka = "Yameta" })
 	publish()
 end

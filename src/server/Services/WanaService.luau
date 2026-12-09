@@ -23,6 +23,8 @@
 --   一言（呪いの行の Serifu）を言い、予兆の後、その時に地域の中にいる味方の操作キャラと将へ、呪いの行の倍率を Byo 秒掛ける
 --   （操作キャラは能力値の補正 PlayerService.addModifierProvider と歩く速さの当て直し、将はキー付きの補正
 --   JoninService.setHosei。掛かった体は Byo 秒光る）。解けるのは見回りで（Wana.noroiTokeru）、ロビーへ戻る時は全部外す
+-- - 型の当たりの呪い（#414。上忍・首領の型の判定の欄 Noroi。瀬織の呪いの釘）: JoninKotaiService がまともに当たったプレイヤーを
+--   kataNoroi に渡し、罠の呪いと同じ行・同じ掛け方で掛ける（罠の無いステージでも、呪いは見回りで解く）
 -- - 窓口: DumpWana（罠ごとの状態と記録、知っている罠 shitteru、壊しに向かっている部隊 kowashini）、KowasuWana <罠 id>（置物を外す）、HairuWana <罠 id>（かかったことにする）
 
 local Players = game:GetService("Players")
@@ -157,6 +159,21 @@ local function noroiModifiersOf(player: Player): { Stats.Modifier }
 		end
 	end
 	return hosei
+end
+
+-- 呪い name（行 noroi）を者 key へ掛ける（掛かりの表へ足して能力値へ当て、体 karada があれば Byo 秒光らせる）。罠の呪いと、
+-- 型の当たりの呪い（#414。WanaService.kataNoroi）が通る同じ口
+local function noroiWoKakeru(name: string, noroi: Config.WanaNoroi, key: string, karada: Model?)
+	local kakari = noroiKakari[name]
+	if not kakari then
+		kakari = {}
+		noroiKakari[name] = kakari
+	end
+	Wana.noroiKakeru(kakari, key, os.clock(), noroi.Byo)
+	noroiAteru(name, key, true)
+	if karada then
+		Vfx.glow(karada, Color3.fromRGB(noroi.Iro[1], noroi.Iro[2], noroi.Iro[3]), noroi.Byo)
+	end
 end
 
 -- 掛かっている呪いを全部外す（ロビーへ戻る時と出撃し直す時）
@@ -371,12 +388,6 @@ local function noroiHatsudo(okimono: Okimono, name: string)
 		local center = chiiki.cframe.Position
 		local jimen = Ground.heightAt(center.X, center.Z) or center.Y
 		Vfx.ring(Vector3.new(center.X, jimen, center.Z), math.max(chiiki.size.X, chiiki.size.Z) / 2, iro)
-		local kakari = noroiKakari[name]
-		if not kakari then
-			kakari = {}
-			noroiKakari[name] = kakari
-		end
-		local now = os.clock()
 		local dare: { string } = {}
 		for _, player in StageService.getMembers() do
 			local character = player.Character
@@ -384,10 +395,7 @@ local function noroiHatsudo(okimono: Okimono, name: string)
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			if character and root and humanoid and humanoid.Health > 0 then
 				if chiikiNaka(chiiki, root.Position.X, root.Position.Z) then
-					local key = playerKeyOf(player)
-					Wana.noroiKakeru(kakari, key, now, noroi.Byo)
-					noroiAteru(name, key, true)
-					Vfx.glow(character, iro, noroi.Byo)
+					noroiWoKakeru(name, noroi, playerKeyOf(player), character)
 					table.insert(dare, player.Name)
 				end
 			end
@@ -398,9 +406,7 @@ local function noroiHatsudo(okimono: Okimono, name: string)
 				and not Jonin.isDefeated(jonin)
 				and chiikiNaka(chiiki, jonin.position.x, jonin.position.z)
 			then
-				local key = `Jonin:{jonin.id}`
-				Wana.noroiKakeru(kakari, key, now, noroi.Byo)
-				noroiAteru(name, key, true)
+				noroiWoKakeru(name, noroi, `Jonin:{jonin.id}`, nil)
 				table.insert(dare, jonin.id)
 			end
 		end
@@ -468,14 +474,15 @@ local function okosu(okimono: Okimono, dekigoto: Wana.Dekigoto, haitta: { string
 end
 
 local function susumeru(dt: number)
+	local now = os.clock()
+	-- 呪いは、罠の無いステージでも型の当たり（#414）で掛かるので、罠の表を見る前に解く
+	noroiSusumeru(now)
 	if not stageId or StageService.getPhase() ~= "Battle" then
 		return
 	end
 	if #machi > 0 then
 		okiNaosu()
 	end
-	local now = os.clock()
-	noroiSusumeru(now)
 	local players: { { id: string, position: Vector3 } } = {}
 	for _, player in StageService.getMembers() do
 		local character = player.Character
@@ -565,7 +572,8 @@ local function registerDebugCommands()
 			.. "発動の条件がそろったか hatsudo（条件のある罠だけ。#407）・罠の掛け手 kakete と生きているか kaketeIkiteru・"
 			.. "掛け手が倒れて消えたか kieta、掛かっている呪い noroi（呪いの名前 → 者 → 残りの秒）、"
 			.. "まだ出ていない罠 mada（出る段 dan の前。#278）と今の段 ima、"
-			.. "掛け手 kakete と生きているか ikiteru、記録 kiroku（Kakatta・Hazureta・Modotta・士気）を JSON で返す",
+			.. "掛け手 kakete と生きているか ikiteru、記録 kiroku（Kakatta・Hazureta・Modotta・士気、型の当たりの呪い KataNoroi"
+			.. "「将:呪い:プレイヤー」。#414）を JSON で返す",
 		function()
 			local HttpService = game:GetService("HttpService")
 			local now = os.clock()
@@ -713,6 +721,21 @@ function WanaService.kowasuIchiOf(butai: Butai.Butai, saki: Butai.Point): Butai.
 		end
 	end
 	return nil
+end
+
+-- 型の当たりの呪い（#414。判定の欄 Noroi。瀬織の呪いの釘）: 当たった操作キャラ player へ、罠と同じ呪いの行 name を掛ける
+-- （掛け方・解け方・窓口 DumpWana の noroi・ロビーへ戻る時に外すのは罠の呪いと同じ。予兆の点滅と一言は型の側にあるので
+-- 出さない）。sho は型を出した将（記録 KataNoroi に残す）。行が無いかキャラクターが無ければ掛けずに false
+function WanaService.kataNoroi(name: string, player: Player, sho: string?): boolean
+	local noroi = Wana.noroiOf(name)
+	local character = player.Character
+	if not noroi or not character then
+		nokosu("KataNoroiNashi", `{sho or "-"}:{name}:{player.Name}`)
+		return false
+	end
+	noroiWoKakeru(name, noroi, playerKeyOf(player), character)
+	nokosu("KataNoroi", `{sho or "-"}:{name}:{player.Name}`)
+	return true
 end
 
 function WanaService.start()

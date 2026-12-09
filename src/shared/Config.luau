@@ -215,6 +215,9 @@ export type HitDef = {
 	-- 同心円の衝撃波（#108 の PM判断 2026-11-05 18:40。アトザの逢魔刻）。形は足元の輪（Inner 0）で、判定の時刻から型の Active 秒で外周まで広がり、
 	-- 届いた瞬間に 1 人 1 回だけ当たる（Nami.luau）
 	Nami: NamiDef?,
+	-- まともに当たった（ガード・無敵でない）操作キャラへ、罠の呪いの行（Wana 節の Noroi の名前）を掛ける（#414。瀬織の呪いの釘。
+	-- 伊賀4 の段 4 の呪いの釘の罠と同じ行と同じ掛け方。WanaService.kataNoroi）。上忍・首領の型の判定だけが読む
+	Noroi: string?,
 }
 
 -- 同心円の衝撃波の見た目。Haba は Mitame の輪を描く幅（波の先がその幅の真ん中に来た時に描く）。判定には関係しない
@@ -3322,6 +3325,18 @@ export type TobidoguSogeki = {
 	-- プレイヤーを狙う狙撃の型（#409。KataDef の Sogeki）で、撃つ前のこの秒は帯を相手へ合わせ直さない（横へ出て避ける間）。
 	-- 将を狙う段の表の狙撃は撃つ瞬間まで追う（見ない）
 	Kotei: number?,
+	-- 狙う間、撃つ将の頭の上に書く光る字（#412。イチヤの忍びいろは）。省くと字は出さない（弾の物体は飛ばさない）
+	Moji: TobidoguMoji?,
+}
+
+-- 狙撃の型の光る字（#412。描くのは TobidoguService）。撃つ将の足元から Takasa 上に、高さ Okisa の字を、狙う秒の前半で 1 画ずつ
+-- 書いて光らせ、撃つ時に帯の元から帯の先へ Hayasa（スタッド/秒）で飛ばす。色は Iro（RGB の並び）を 1 字ごとに順に使う（虹色）。
+-- 見た目だけで、当たりは帯で決める（撃つ瞬間に帯の中にいる人。鉄砲と同じ）
+export type TobidoguMoji = {
+	Takasa: number,
+	Okisa: number,
+	Hayasa: number,
+	Iro: { { number } },
 }
 
 -- 天気が景色の姿（KeshikiSugata）に掛ける変え方（#404。Keshiki.tenkiKakeru）。行の姿に掛ける形なので、どの区画の行にも、
@@ -9341,6 +9356,296 @@ local Config: Config = {
 					},
 				},
 			},
+			-- イチヤ（#412。伊賀4 の中の柵を守る雑賀の伝令。忍術は忍びいろは、武器は筆。NINJAMCP #025「筆で綴る虹色の文字が空を
+			-- 舞い、離れた場所へメッセージを届ける」）。通常は 筆払い → 撥ね筆 → 一筆書き の 3 段。チャージは大筆で地を走る太い
+			-- 一文字、忍術の忍びいろは（IchiyaIroha）は空に書いた虹色の字が光ってから相手へ飛ぶ弾（Tobidogu 節の Sogeki の
+			-- Iroha の行を、孫市の狙撃と同じ口で読む。字の見た目は行の Moji）。大技は周りを七色の字で埋めるいろは歌。
+			-- 人物の動き（Ugoki）は #408 の体が入ってから同じ型 ID で足す（足す時に Tosoku を付ける）。それまでは仮の体のまま、
+			-- 足元の予兆と体の光と当たりの見た目だけで出し、秒は攻撃の速さで割る（忍びいろはだけは行の秒で割らない）。
+			-- 当たりの形・威力・秒は開発の仮の値
+			KariIchiya = {
+				-- 1 段目（筆払い）。筆を振りかぶって、踏み込んで前へ払う。前の箱 8×6 なので、正面から外れて避ける
+				IchiyaHarai = {
+					Maai = 8,
+					Weight = 5,
+					YobiDosa = 0.4,
+					Active = 0.1,
+					Recovery = 0.25,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "IchiyaHane",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 6 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2 段目（撥ね筆）。筆を返して右から左へ撥ね、墨を扇に飛ばす。前の扇（半径 10・100 度）なので、背後へ回って避ける。
+				-- 続きだけで出す
+				IchiyaHane = {
+					Maai = 10,
+					Weight = 0,
+					YobiDosa = 0.35,
+					Active = 0.1,
+					Recovery = 0.3,
+					Fumikomi = 1,
+					Tsuibi = 20,
+					Tsugi = "IchiyaHitofude",
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 10, Angle = 100 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 8,
+						},
+					},
+				},
+				-- 3 段目（一筆書き）。筆を大きく引いて、前へ墨の一筆（直線 長さ 18・幅 4）を走らせて吹き飛ばす。予兆の 0.6 秒で
+				-- 線の横へ出る。後隙 0.9 秒が反撃の機会
+				IchiyaHitofude = {
+					Maai = 14,
+					Weight = 0,
+					YobiDosa = 0.6,
+					Active = 0.1,
+					Recovery = 0.9,
+					Tsuibi = 20,
+					Saegirareru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Line", Length = 18, Width = 4, Speed = 120 },
+							Power = 1.2,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- チャージ（大筆の一文字）。筆を頭上に構えて墨を溜め（予兆の直線 長さ 28・幅 7 が 1.2 秒）、地を這う太い一文字を
+				-- 走らせて吹き飛ばす。耐える。直線の横へ出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも
+				-- 選ばれる
+				IchiyaOmoji = {
+					Charge = true,
+					Maai = 16,
+					Weight = 3,
+					Machi = 10,
+					HajimeMachi = 4,
+					YobiDosa = 1.2,
+					Active = 0.1,
+					Recovery = 1.1,
+					Tsuibi = 25,
+					Taeru = true,
+					Saegirareru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Line", Length = 28, Width = 7, Speed = 140 },
+							Power = 1.5,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 忍びいろは（イチヤの忍術。#412 の PM判断 2026-12-10 08:34）。筆で空に虹色の字を書き（予備動作の間、イチヤの頭の
+				-- 上で字が 1 画ずつ光る）、書き終えた字が相手へ飛ぶ。弾は孫市の狙撃と同じ口（Tobidogu 節の Sogeki の Iroha の行。
+				-- 型の欄 Sogeki。帯・撃ち方は TobidoguService）。予備動作の間、イチヤから相手まで帯を出し、帯は相手を追って、
+				-- 飛ぶ前の行の Kotei 秒は止まる。飛ぶ時に帯の中の、イチヤにいちばん近いプレイヤーが受ける（ガードで防げる）。
+				-- 予備動作の秒は行の Nerai（このファイルの終わりで写す）で、攻撃の速さで割らない。離れた相手にだけ出す（MaaiUchi
+				-- より遠いとき）。書いている間にのけぞらせれば飛ばない（耐えない型）。竹束・土塁・花吹雪の陰でも当たらない
+				IchiyaIroha = {
+					Tosoku = true,
+					Sogeki = "Iroha",
+					Maai = 34,
+					MaaiUchi = 12,
+					Weight = 2,
+					Machi = 12,
+					HajimeMachi = 5,
+					YobiDosa = 0,
+					Active = 0.1,
+					Recovery = 0.8,
+					Hits = {},
+				},
+				-- 乱舞（いろは歌）。筆を天へ掲げて溜め（予兆の円 半径 18 が 2 秒）、回りながら七色の字を周りへ書き散らして 0.3 秒
+				-- おきに 6 回当て、最後の一筆で吹き飛ばす（無双の締めは吹き飛ばす決まり）。予兆の 2 秒のうちに円の外へ出る。
+				-- 判定の終わりまで無敵。書き終えた後隙 2 秒が反撃の機会
+				IchiyaRanbu = {
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
+					Maai = 16,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 2,
+					Active = 1.8,
+					Recovery = 2,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 18, Height = 8 },
+							Delay = 0,
+							Repeat = 6,
+							Interval = 0.3,
+							Power = 0.7,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 4,
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+			},
+			-- 瀬織（#414。伊賀4 の西の火薬蔵を守る雑賀の呪い師。忍術は丑の刻参り、武器は木槌。パートナーの「ミタマ」を伴う。
+			-- NINJAMCP #032）。通常は 木槌打ち → 横薙ぎ → 杭打ち の 3 段。チャージは大きく振りかぶった祓え打ち、忍術の呪いの釘
+			-- （SeoriKugi）は藁人形に釘を打ち、周りの円の中でまともに受けたプレイヤーの足を鈍らせる（段 4 の呪いの釘の罠と同じ
+			-- Wana 節の Noroi の Kugi の行を、判定の欄 Noroi で読み、同じ WanaService の口で掛ける）。大技は丑三つの乱れ打ち。
+			-- ミタマ（瀬織の横に浮かぶ霊）は乱舞の見た目だけに出す（描くのは #408 の体と一緒）。人物の動き（Ugoki）は #408 の体が
+			-- 入ってから同じ型 ID で足す（足す時に Tosoku を付ける）。それまでは仮の体のまま、足元の予兆と体の光と当たりの見た目
+			-- だけで出し、秒は攻撃の速さで割る。当たりの形・威力・秒は開発の仮の値
+			KariSeori = {
+				-- 1 段目（木槌打ち）。木槌を振りかぶって、踏み込んで前へ打ち下ろす。前の箱 7×6 なので、正面から外れて避ける
+				SeoriUchi = {
+					Maai = 7,
+					Weight = 5,
+					YobiDosa = 0.45,
+					Active = 0.1,
+					Recovery = 0.25,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "SeoriNagi",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 7, Width = 6 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2 段目（横薙ぎ）。木槌を返して左から右へ薙ぐ。前の扇（半径 9・140 度）なので、背後へ回って避ける。続きだけで出す
+				SeoriNagi = {
+					Maai = 9,
+					Weight = 0,
+					YobiDosa = 0.35,
+					Active = 0.1,
+					Recovery = 0.3,
+					Fumikomi = 1,
+					Tsuibi = 20,
+					Tsugi = "SeoriKuiuchi",
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 9, Angle = 140 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 8,
+						},
+					},
+				},
+				-- 3 段目（杭打ち）。木槌を両手で頭上へ上げ、足元の地面を打って、足元の円（半径 8）で吹き飛ばす。予兆の 0.6 秒で
+				-- 円の外へ下がる。後隙 0.9 秒が反撃の機会
+				SeoriKuiuchi = {
+					Maai = 8,
+					Weight = 0,
+					YobiDosa = 0.6,
+					Active = 0.1,
+					Recovery = 0.9,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 8, Height = 8 },
+							Power = 1.2,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- チャージ（祓え打ち）。木槌を背まで振りかぶって溜め（予兆の箱 前へ 14・幅 8 が 1.2 秒）、踏み込んで叩きつけて
+				-- 吹き飛ばす。耐える。箱の横へ出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも選ばれる
+				SeoriHarae = {
+					Charge = true,
+					Maai = 12,
+					Weight = 3,
+					Machi = 10,
+					HajimeMachi = 4,
+					YobiDosa = 1.2,
+					Active = 0.1,
+					Recovery = 1.1,
+					Fumikomi = 2,
+					Tsuibi = 25,
+					Taeru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 14, Width = 8 },
+							Power = 1.5,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 呪いの釘（瀬織の忍術、丑の刻参り。#414 の PM判断 2026-12-10 08:34）。藁人形を胸の前に掲げ、木槌で釘を 3 度打つ
+				-- （予備動作 1.5 秒。足元の円 半径 11 が出る）。円の中でまともに受けたプレイヤー（ガード・回避の無敵では掛からない）
+				-- は、段 4 の呪いの釘の罠と同じ呪い（Wana 節の Noroi の Kugi の行。歩く速さが半分・12 秒）を受ける（判定の欄 Noroi。
+				-- 掛けるのは WanaService.kataNoroi）。当たりは軽いのけぞり。耐えない型なので、打っている間に攻撃してのけぞらせれば
+				-- 呪いは出ない。円の外へ出るか、ガードで避ける
+				SeoriKugi = {
+					Maai = 10,
+					Weight = 2,
+					Machi = 14,
+					HajimeMachi = 5,
+					YobiDosa = 1.5,
+					Active = 0.1,
+					Recovery = 1,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 11, Height = 8 },
+							Power = 0.6,
+							Reaction = "Flinch",
+							Knockback = 4,
+							Noroi = "Kugi",
+						},
+					},
+				},
+				-- 乱舞（丑三つの乱れ打ち）。木槌を天へ掲げて溜め（予兆の円 半径 18 が 2 秒）、回りながら周りの地面へ釘を打ち込んで
+				-- 0.3 秒おきに 6 回当て、最後の大槌で吹き飛ばす（無双の締めは吹き飛ばす決まり）。予兆の 2 秒のうちに円の外へ出る。
+				-- 判定の終わりまで無敵。打ち終えた後隙 2 秒が反撃の機会。ミタマはこの乱舞の見た目だけに出す（まだ描いていない。#408 の体と一緒に）
+				SeoriRanbu = {
+					Oto = {
+						Furi = { Sound = "ZanbatoHit", Volume = 0.3 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
+					Maai = 16,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 2,
+					Active = 1.8,
+					Recovery = 2,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 18, Height = 8 },
+							Delay = 0,
+							Repeat = 6,
+							Interval = 0.3,
+							Power = 0.7,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 4,
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+			},
 			-- 孫市（#409。伊賀4 の総大将、敵軍の首領。雑賀の首領で銃の名手。忍術は一発必中、武器は回転式の拳銃 2 丁。NINJAMCP #034）。
 			-- 通常は 銃床打ち → 二丁撃ち → 乱れ撃ち の 3 段。離れた相手へは一発必中の狙撃（MagoichiSogeki。伊賀4 の最後の祈りの
 			-- 狙撃と同じ Tobidogu 節の Sogeki の Ippatsu の行を読む）と、溜めて太い 1 発の込め撃ち（チャージ）を混ぜ、大技は全方位の
@@ -10041,6 +10346,10 @@ local Config: Config = {
 			-- コンガ・イズナ（#279）。Todoku は帯・直線の長さ
 			KariKogaBan2 = { Kata = "KongaTosshin", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 26 },
 			KariKogaBan4 = { Kata = "IzunaKudagitsune", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 36 },
+			-- 伊賀4 のイチヤ（#412）。Todoku は乱舞の円の半径
+			KariIchiya = { Kata = "IchiyaRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 18 },
+			-- 伊賀4 の瀬織（#414）。Todoku は乱舞の円の半径
+			KariSeori = { Kata = "SeoriRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 18 },
 			-- 伊賀4 の孫市（#409）。Todoku は乱舞の円の半径
 			KariMagoichi = { Kata = "MagoichiRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
 			-- 伊賀4 の弁天（#410）。Todoku は乱舞の円の半径
@@ -13918,6 +14227,36 @@ local Config: Config = {
 				-- 孫市の狙撃の型（#409）でプレイヤーを狙う時、撃つ前のこの秒は帯を止める（帯が止まったら横へ出て避ける）
 				Kotei = 1,
 			},
+			-- 忍びいろは（イチヤ。型は #412）。筆で空に書いた虹色の字が光り、狙う秒の終わりに帯に沿って相手へ飛ぶ。型だけが読み、
+			-- 段の表の狙撃には使わない（Hajime・Kankaku・Kaisu・MatoWariai は段の表の狙撃だけが読む）
+			Iroha = {
+				Hajime = 0,
+				Kankaku = 0,
+				Kaisu = 1,
+				Nerai = 1.8, -- 字を書いて光らせる秒（帯を出している間）
+				Nagasa = 34, -- 帯の長さ（型の間合い Maai と同じ）
+				Haba = 5,
+				Iryoku = 18, -- 受けたプレイヤーへの威力（鉄砲の 30 より弱い）
+				Reaction = "Flinch",
+				GuardWaru = false, -- ガードで防げる
+				MatoWariai = 0,
+				Oto = "KinkyuKaihi", -- 字が飛ぶ音（筆の音を登録するまでの代わり）
+				Kotei = 0.7, -- 飛ぶ前のこの秒は帯を止める（帯が止まったら横へ出る）
+				Moji = {
+					Takasa = 7,
+					Okisa = 3,
+					Hayasa = 70,
+					Iro = {
+						{ 255, 90, 90 },
+						{ 255, 170, 70 },
+						{ 255, 230, 90 },
+						{ 110, 230, 120 },
+						{ 90, 200, 255 },
+						{ 120, 130, 255 },
+						{ 200, 120, 255 },
+					},
+				},
+			},
 		},
 	},
 
@@ -14068,7 +14407,19 @@ end
 -- Ugoki.spec.luau が確かめる）
 do
 	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
-	for _, id in { "KariOto", "KariUka", "KariOen", "KariKogaBan2", "KariKogaBan4", "KariMagoichi", "KariBenten" } do
+	for _, id in
+		{
+			"KariOto",
+			"KariUka",
+			"KariOen",
+			"KariKogaBan2",
+			"KariKogaBan4",
+			"KariIchiya",
+			"KariSeori",
+			"KariMagoichi",
+			"KariBenten",
+		}
+	do
 		-- 人物のチャージの型（Charge）は、敵のガードの反撃が選ぶ型の表（TekiGuard 節の Charge）にも入れる（2 か所に書かない）
 		for name, def in kojin[id] do
 			if def.Charge then

@@ -803,9 +803,12 @@ test(
 				else
 					-- 雑賀の敵将と鉄砲頭は自分の型紙（#408。鉄砲頭 8 人は 1 つの共通の体、大きくしない）。瀬織だけは
 					-- 体が入るまで雑賀の下忍の型紙を借りる。型紙を組めていない間の体は、どの将も雑賀の下忍。型は名の無い上忍の
-					-- 共通の型で、弁天（#410）だけは人物の型
+					-- 共通の型で、イチヤ（#412）・瀬織（#414）・弁天（#410）は人物の型
+					local kojinAri: { [string]: boolean } = { KariIchiya = true, KariSeori = true, KariBenten = true }
 					expect(character.clan).toBe("Saika")
-					expect(Kata.kojinOf(butai.jonin) ~= nil).toBe(butai.jonin == "KariBenten")
+					expect(`{butai.jonin} {Kata.kojinOf(butai.jonin) ~= nil}`).toBe(
+						`{butai.jonin} {kojinAri[butai.jonin] == true}`
+					)
 					local karada = Stages.karadaOf(STAGE_ID)[butai.jonin]
 					expect(karada).toBe(HONBAN_NO_KARADA[butai.jonin])
 					if karada then

@@ -173,6 +173,24 @@ do
 			IzunaMadoibi = "Charge",
 			IzunaKudagitsune = "Musou",
 		},
+		-- 伊賀4 のイチヤ（#412）。忍びいろはは判定を持たない（TobidoguService が撃つ）ので通常に数える
+		KariIchiya = {
+			IchiyaHarai = "Tsujo",
+			IchiyaHane = "Tsujo",
+			IchiyaHitofude = "Dan3",
+			IchiyaOmoji = "Charge",
+			IchiyaIroha = "Tsujo",
+			IchiyaRanbu = "Musou",
+		},
+		-- 伊賀4 の瀬織（#414）
+		KariSeori = {
+			SeoriUchi = "Tsujo",
+			SeoriNagi = "Tsujo",
+			SeoriKuiuchi = "Dan3",
+			SeoriHarae = "Charge",
+			SeoriKugi = "Tsujo",
+			SeoriRanbu = "Musou",
+		},
 		-- 伊賀4 の孫市（#409）。狙撃は判定を持たない（TobidoguService が撃つ）ので通常に数える
 		KariMagoichi = {
 			MagoichiJudai = "Tsujo",

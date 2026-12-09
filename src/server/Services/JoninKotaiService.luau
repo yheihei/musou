@@ -777,6 +777,11 @@ local MEMBER_AITE: Aite = {
 		if not outcome then
 			return nil
 		end
+		-- 呪いの判定（#414。瀬織の呪いの釘）は、まともに当たった時だけ罠と同じ呪いを掛ける。このファイルはローカル変数の数が
+		-- 上限に近いので、require をその場に書く
+		if hit.Noroi and outcome.result == "Hit" then
+			require(script.Parent.WanaService).kataNoroi(hit.Noroi, player, sho)
+		end
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		return {
