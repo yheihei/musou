@@ -21,6 +21,7 @@ local Keshiki = require("./Keshiki")
 local Ketchaku = require("./Ketchaku")
 local Kosen = require("./Kosen")
 local Kyoten = require("./Kyoten")
+local Kyoteki = require("./Kyoteki")
 local Kyuchi = require("./Kyuchi")
 local Moji = require("./Moji")
 local Mon = require("./Mon")
@@ -28,6 +29,7 @@ local OkimonoMitame = require("./OkimonoMitame")
 local Progress = require("./Progress")
 local ResultMessage = require("./ResultMessage")
 local SelectionRules = require("./SelectionRules")
+local SenkyoSerifu = require("./SenkyoSerifu")
 local Serifu = require("./Serifu")
 local Shiki = require("./Shiki")
 local ShiroEnjo = require("./ShiroEnjo")
@@ -983,7 +985,7 @@ test(
 		expect(ResultMessage.reasons[teigi.shori] ~= nil).toBe(true)
 		expect(Dankai.kachiTomeru(STAGE_ID)).toBe(true)
 		expect(teigi.tsuiju).toBe(nil)
-		expect(teigi.kyoteki).toBe(nil)
+		expect(#(teigi.kyoteki :: { Dankai.Kyoteki })).toBe(1)
 		-- 窮地は罠の 5 行（#407。下の「罠の窮地」の検査）
 		expect(#(teigi.kyuchi :: { Dankai.Kyuchi })).toBe(5)
 		expect(teigi.oiteMugen).toBe(nil)
@@ -2471,5 +2473,58 @@ test(
 		expect(math.min(shoki + age, 80)).toBe(80)
 		-- 弁天の段は JoninGekiha（倒した時に段の効果で込め直しが延びる）
 		expect((Dankai.danOf(STAGE_ID, "Benten") :: Dankai.Dan).joken.jonin).toBe("KariBenten")
+	end
+)
+
+test(
+	"狐白の陣が動かない（#406。段1〜8）: 狐白は狐白の陣の防衛で攻めて来ず、倒せない強敵として表の最後の段が済むまで無敵（秒では去らない）。近づくと「まだその時ではない」（何度でも出る遭遇の行）",
+	function()
+		local list = Dankai.kyotekiOf(STAGE_ID)
+		expect(#list).toBe(1)
+		local kohaku = list[1]
+		expect(kohaku.jonin).toBe("KariKohakuSai")
+		expect(kohaku.ashidome).toBe(nil)
+		expect(kohaku.deru).toBe(nil)
+		-- 倒せるのは表の最後の段が済んだ後（9 段を足すまでは、済むと勝ちで終わる）。秒では去らない
+		expect(kohaku.taoseruDan).toBe(teigi.dan[#teigi.dan].id)
+		expect(Kyoteki.byoDeSaruKa(kohaku)).toBe(false)
+		local jun: { string } = {}
+		for _, dan in teigi.dan do
+			table.insert(jun, dan.id)
+		end
+		expect(Kyoteki.kensa(list, jun)).toEqual({})
+		local sunda: Kyoteki.Sunda = {}
+		for index = 1, #jun - 1 do
+			sunda[jun[index]] = true
+			expect(Kyoteki.taosenaiKa(kohaku, sunda)).toBe(true)
+		end
+		-- 攻めて来ない: 狐白の陣の防衛の部隊（持ち場で待つ部隊でも、攻略の部隊でもない）
+		local butai = butaiOf("TekiKohaku")
+		expect({ butai.jonin, butai.hoshin, butai.kyoten, butai.mochiba } :: { any }).toEqual({
+			"KariKohakuSai",
+			"Boei",
+			"KohakuJin",
+			nil,
+		} :: { any })
+		-- 狐白の陣は、どの段の制圧の対象でもない
+		for _, dan in teigi.dan do
+			expect(table.find(dan.joken.kyotenList or {}, "KohakuJin")).toBe(nil)
+		end
+		-- 近づいた時の一言（何度でも出る遭遇の行）
+		local gyo = nil
+		for _, entry in SenkyoSerifu.entriesOf(STAGE_ID) do
+			if entry.id == "Iga4KohakuSoguu" then
+				gyo = entry
+			end
+		end
+		assert(gyo, "狐白の遭遇の行が無い")
+		expect({ gyo.kikkake, gyo.jonin, gyo.speaker, gyo.kurikaeshi } :: { any }).toEqual({
+			"Soguu",
+			"KariKohakuSai",
+			"KariKohakuSai",
+			true,
+		} :: { any })
+		expect(Serifu.textOf("Iga4KohakuSoguu")).toBe("…まだその時ではない。")
+		expect(Serifu.textOf("Iga4KohakuTaoseru") ~= nil).toBe(true)
 	end
 )

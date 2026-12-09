@@ -836,7 +836,11 @@ local definitions: { [string]: Teigi } = {
 --   将を囲んで撃ち続ける。鉄砲頭を倒すと止まる）、3 段の久遠の伏兵 3 つ（陽動のアトザ・アウン・カルマを 1 人ずつ、3 人同時に
 --   囲む）。山場が飛ばないよう、2 段と 3 段は、条件を満たして済む時にまだ発動していない行をその場で発動させる
 --   （kyuchiOkosu。時間切れで進んだ時は起こさない）。呪いの釘と火薬樽は罠の地域（Wana.luau）
--- - 倒せない強敵・無限の追手・付いてくる人物はまだ無い
+-- - 倒せない強敵は狐白（#406。下の kyoteki。#309 の段まで倒せない形）: 狐白の陣の防衛のまま攻めて来ず、表の最後の段（今は
+--   8 段の Chufuku。9 段の裏切りを足す #415 で 9 段へ替える）が済むまで倒せない。近づくと「まだその時ではない」
+--   （SenkyoSerifu.luau の Iga4 の遭遇の行）
+-- - 弁天の祝詞（#406。下の shikiJonin）・イチヤの伝令（#406。Haichi.luau の Iga4 の中の柵と鉄砲櫓の援軍の門）
+-- - 無限の追手・付いてくる人物はまだ無い
 local IGA4_TOMOSHIBI = { "TomoshibiKita", "TomoshibiHigashi", "TomoshibiMinami", "TomoshibiNishi" }
 definitions.Iga4 = {
 	dan = {
@@ -1096,6 +1100,17 @@ definitions.Iga4 = {
 	-- Ippatsu。孫市の一発必中の型そのものは #409）
 	sogeki = {
 		{ id = "MagoichiInori", dan = "Inori", ite = "KariMagoichi", mato = "KariGanziRen", shurui = "Ippatsu" },
+	},
+	-- 狐白の陣が動かない（#406。案の 1〜8 段）: 狐白は狐白の陣の防衛（Haichi.luau の TekiKohaku）のまま攻めて来ない。倒せない
+	-- 強敵として、表の最後の段が済むまで無敵（秒では去らない）。9 段（裏切り。#415）を足す時に taoseruDan をその段へ替える。
+	-- 出た時の台詞は置かない（開始時からいるので、強敵の知らせだけが開始時に出る）
+	kyoteki = {
+		{
+			jonin = "KariKohakuSai",
+			taoseruDan = "Chufuku",
+			taoseru = { { speaker = "KariKohakuSai", hyojo = "Tsujo", id = "Iga4KohakuTaoseru", at = 0 } },
+			aura = "Kyoteki",
+		},
 	},
 	-- 弁天の祝詞（#406。案の 1〜8 段）: 祝詞の陣の弁天が生きている間、雑賀の士気が少しずつ上がる（上限まで）。倒すと止まり、
 	-- 8 段の効果で込め直しが延びる。量・間隔・上限は Config.luau の Dankai 節の Ryo の Iga4（仮の値）

@@ -336,7 +336,7 @@ test(
 		expect(Kyoteki.kensa({ { jonin = "Nise", taoseru = TAOSERU } }, DAN_IDS)).toEqual({
 			"Nise は taoseruDan が無いのに taoseru の台詞がある",
 		})
-		-- 今のステージの表（伊賀3 だけ。新しい欄は無い）
+		-- 今のステージの表（伊賀3 の狐白でない者と、伊賀4 の狐白。#406）
 		local mita = 0
 		for stageId, teigi in Dankai.definitions do
 			local danIds = {}
@@ -355,7 +355,7 @@ test(
 				end
 			end
 		end
-		expect(mita).toBe(1)
+		expect(mita).toBe(2)
 		-- 倒せるようになった時の汎用の一言（物語の行でない。待ちが重なったら早送りしてよい）
 		expect(Serifu.textOf(TAOSERU_GYO.id)).toBe("奴の守りが解けた！ 今なら倒せるぞ！")
 		expect(Serifu.isMonogatari(TAOSERU_GYO.id)).toBe(false)

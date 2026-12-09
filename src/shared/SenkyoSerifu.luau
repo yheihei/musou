@@ -512,6 +512,18 @@ local definitions: { [string]: { Entry } } = {
 			hyojo = "Ikari",
 		},
 	},
+	-- 伊賀4（#406）。狐白の陣の狐白は攻めて来ず、倒せない強敵のまま（Dankai.luau の Iga4 の kyoteki）。近づくと一言
+	-- （何度も出る行。狐白の 1 回の出撃につき 1 回、前のこの行から KurikaeshiMachi 秒は出さない）
+	Iga4 = {
+		{
+			id = "Iga4KohakuSoguu",
+			kikkake = "Soguu",
+			jonin = "KariKohakuSai",
+			kurikaeshi = true,
+			speaker = "KariKohakuSai",
+			hyojo = "Tsujo",
+		},
+	},
 	-- 試験用ステージ。どのきっかけも1本ずつ確かめられるよう、伊賀第1ステージの台本のきっかけを試験用の上忍と首領に置き換えた。
 	-- 味方軍は首領ハヤテと上忍3（西の Mikata1）、敵軍は首領と上忍1（中央の Teki1）・上忍2（東の Teki2）
 	-- 伊賀3「甲賀の城 総攻め」（#252 の PM判断 2026-12-04 13:20。案の表を仮の文として入れた。文は Serifu.luau）。
