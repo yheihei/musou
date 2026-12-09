@@ -929,8 +929,19 @@ test(
 			expect(Serifu.textOf(dan.mokuhyo) ~= nil).toBe(true)
 			expect(dan.joken.kazu).toBe(nil)
 		end
-		expect(ids).toEqual({ "Chakujin", "Monomi", "Yodo", "Kayaku", "Tomoshibi", "Inori", "Uchu", "Yamazeme" })
-		expect(byo).toEqual({ 0, 180, 240, 240, 0, 0, 0, 0 })
+		expect(ids).toEqual({
+			"Chakujin",
+			"Monomi",
+			"Yodo",
+			"Kayaku",
+			"Tomoshibi",
+			"Inori",
+			"Uchu",
+			"Yamazeme",
+			"Benten",
+			"Chufuku",
+		})
+		expect(byo).toEqual({ 0, 180, 240, 240, 0, 0, 0, 0, 0, 0 })
 		expect(joken).toEqual({
 			"Seiatsu",
 			"Seiatsu",
@@ -939,6 +950,8 @@ test(
 			"HeikiZenin",
 			"Taeru",
 			"Seiatsu",
+			"Seiatsu",
+			"JoninGekiha",
 			"Seiatsu",
 		})
 		expect(Serifu.textOf("DankaiIga4Chakujin")).toBe("関の陣を落とせ！")
@@ -1116,7 +1129,9 @@ test(
 			"Tomoshibi:0:false",
 			"Inori:0:false",
 			"Uchu:0:false",
-			"Yamazeme:0:true",
+			"Yamazeme:0:false",
+			"Benten:0:false",
+			"Chufuku:0:true",
 		})
 		expect(Dankai.sakuTextOf(tobasu)).toBe("Monomi:Seiko,Yodo:Shippai,Kayaku:Seiko,Inori:Seiko")
 		-- 2 段の効果で動き出す 3 隊は、配置の持ち場で待つ部隊の全部
@@ -1211,6 +1226,43 @@ test(
 		expect(yamazeme.seigenByo).toBe(nil)
 		expect(Serifu.textOf(yamazeme.mokuhyo)).toBe("尾根の砦と東の麓を落とせ！")
 		expect(monOf("Yamazeme")).toEqual({ "HonzanKido" })
+		-- 8 段の本山の中腹: 弁天を倒す（倒した時にすぐ撃破の知らせ）→ 祝詞の陣と鉄砲櫓 → 雑賀の本陣の木戸
+		local benten, bentenBan = danGyoOf("Benten")
+		expect(benten.joken).toEqual({ shurui = "JoninGekiha", jonin = "KariBenten" })
+		expect(benten.gekihaSugu).toBe(true)
+		expect(Serifu.textOf(benten.mokuhyo)).toBe("祝詞の陣の弁天を倒せ！")
+		expect(butaiOf("TekiBenten").jonin).toBe("KariBenten")
+		expect(butaiOf("TekiBenten").kyoten).toBe("Norito")
+		expect(tadoreruOf(akuMonOf(bentenBan)).Norito).toBe(true)
+		local chufuku = danGyoOf("Chufuku")
+		expect(chufuku.joken).toEqual({ shurui = "Seiatsu", kyotenList = { "Norito", "Yagura" } })
+		expect(Serifu.textOf(chufuku.mokuhyo)).toBe("祝詞の陣と鉄砲櫓を落とせ！")
+		expect(monOf("Chufuku")).toEqual({ "HonjinKido" })
+		-- 8 段が済むと、門は 7 つとも開いている
+		local zenbu = akuMonOf(#teigi.dan + 1)
+		for _, mon in monList do
+			expect({ mon.id, zenbu[mon.id] == true } :: { any }).toEqual({ mon.id, true } :: { any })
+		end
+		-- 弁天を倒した時の込め直し: 条件の無い効果で、その時の倍率に掛ける（火薬の策の成功・既定・三段撃ちのどの後でも延びる）
+		local kae = kokaOf("Benten", "TobidoguKae")
+		expect(#kae).toBe(1)
+		expect({ kae[1].komenaoshi, kae[1].kakeru, kae[1].moshi } :: { any }).toEqual({
+			"BentenKomenaoshi",
+			true,
+			nil,
+		} :: { any })
+		local bai = Dankai.ryoOf(STAGE_ID, "BentenKomenaoshi") :: number
+		expect(bai > 1).toBe(true)
+		local teppo = Config.Tobidogu.Shurui.Teppo.Komenaoshi
+		for _, mae in
+			{
+				1,
+				Dankai.ryoOf(STAGE_ID, "KayakuKomenaoshi") :: number,
+				Dankai.ryoOf(STAGE_ID, "SandanKomenaoshi") :: number,
+			}
+		do
+			expect(teppo * mae * bai > teppo * mae).toBe(true)
+		end
 		-- どの段の対象の拠点も、その番に開いている門でたどれる。閉じたままの門の向こうは段の対象にしない
 		for index, dan in teigi.dan do
 			local tsuku = tadoreruOf(akuMonOf(index))
@@ -1241,6 +1293,14 @@ test(
 			Dankai.seiatsu(mae, id)
 		end
 		expect(Dankai.susumu(mae, false, 6000).sunda).toEqual({ "Uchu", "Yamazeme" })
+		-- 8 段: 祝詞の陣と鉄砲櫓を先に落としていても、弁天を倒すまで済まない。倒すと 2 つとも済んで終わる（仮の終わり）
+		Dankai.seiatsu(mae, "Norito")
+		Dankai.seiatsu(mae, "Yagura")
+		expect(Dankai.susumu(mae, false, 6100).sunda).toEqual({})
+		Dankai.okiru(mae, "KariBenten")
+		local owari = Dankai.susumu(mae, false, 6101)
+		expect(owari.sunda).toEqual({ "Benten", "Chufuku" })
+		expect(owari.owari).toBe(true)
 	end
 )
 

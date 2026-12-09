@@ -63,7 +63,8 @@
 --   | Tenki | 天気を tenki（Hare・Kumori・Ame。Tenki.luau）へ切り替える（#405。伊賀4 の雨乞い。TenkiService.set） |
 --   | TobidoguKae | 部隊の飛び道具（#402）の、ステージ全体の倍率を替える（#405）。komenaoshi は込め直しの秒の倍率、nerai は |
 --   |             | 予兆（狙う秒）の倍率の、量の名前。minimap は射線をミニマップに出すか。書いた欄だけ替える（TobidoguService が |
---   |             | DankaiService.setKokaUke で受ける） |
+--   |             | DankaiService.setKokaUke で受ける）。kakeru が true なら、倍率を置き換えずに今の倍率へ掛ける（#406。伊賀4 の |
+--   |             | 弁天を倒した時。火薬の策の成功・三段撃ちのどの後でも、その時の込め直しから延びる） |
 --   | HeikiKae | 攻城兵器 heiki（Heiki.luau のそのステージの表の ID）の値の組を kumi（Config.luau の Heiki 節の Kumi の行）へ |
 --   |          | 替える（#405。伊賀4 の祭壇の灯の守る秒。次に出る・出し直す時から効く。HeikiService が setKokaUke で受ける） |
 --   | TobidoguKarauchi | 飛び道具の隊 butai（配置の部隊の欄 tobidogu のある部隊。#402）に、斉射の音と煙だけを 1 回出させる |
@@ -202,6 +203,8 @@ export type Koka = {
 	komenaoshi: string?,
 	nerai: string?,
 	minimap: boolean?,
+	-- TobidoguKae: true なら、komenaoshi・nerai の値を今の倍率へ掛ける（#406）。省くと置き換える
+	kakeru: boolean?,
 	-- HeikiKae: 値の組を替える攻城兵器の ID（1 つ以上）と、替える先の組（Config.luau の Heiki 節の Kumi の行の名前）
 	heiki: { string }?,
 	kumi: string?,
@@ -1056,6 +1059,28 @@ definitions.Iga4 = {
 					narabi = { { speaker = "KariAnne", hyojo = "Yorokobi", id = "Iga4Yamazeme", at = 0 } },
 				},
 			},
+		},
+		-- 8 本山の中腹（2 つの段に分けて持つ）: 祝詞の陣の弁天を倒す（倒すと、込め直しがその時の秒から延びる）→ 祝詞の陣と
+		-- 鉄砲櫓を落とす → 雑賀の本陣の木戸が開く。弁天を先に倒していても、拠点を先に落としていても数える
+		-- （弁天の段を先に置くのは、倒した時にすぐ込め直しを延ばすため）
+		{
+			id = "Benten",
+			mokuhyo = "DankaiIga4Benten",
+			joken = { shurui = "JoninGekiha", jonin = "KariBenten" },
+			gekihaSugu = true,
+			koka = {
+				{ shurui = "TobidoguKae", komenaoshi = "BentenKomenaoshi", kakeru = true },
+				{
+					shurui = "Serifu",
+					narabi = { { speaker = "KariRei", hyojo = "Yorokobi", id = "Iga4Benten", at = 0 } },
+				},
+			},
+		},
+		{
+			id = "Chufuku",
+			mokuhyo = "DankaiIga4Chufuku",
+			joken = { shurui = "Seiatsu", kyotenList = { "Norito", "Yagura" } },
+			koka = { { shurui = "MonAkeru", mon = "HonjinKido" } },
 		},
 	},
 	shori = "TekigunHonjinSeiatsu",
@@ -2452,6 +2477,12 @@ function Dankai.check(
 					end
 					ryoKensa("込め直しの倍率", koka.komenaoshi, false)
 					ryoKensa("予兆の倍率", koka.nerai, false)
+					if koka.kakeru ~= nil and koka.komenaoshi == nil and koka.nerai == nil then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の効果 TobidoguKae の kakeru は、倍率の欄（komenaoshi・nerai）と書く`
+						)
+					end
 				elseif koka.shurui == "TobidoguKarauchi" then
 					if not koka.butai or #koka.butai == 0 then
 						table.insert(

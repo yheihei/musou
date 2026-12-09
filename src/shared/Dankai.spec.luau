@@ -2918,6 +2918,12 @@ test(
 			"Iga4 の段 Inori の拠点 Nai が配置に無い",
 			"Iga4 の段 Inori の制限時間（seigenByo）は、耐える段には書かない",
 		})
+		-- 飛び道具の倍率を掛ける欄（#406）は、倍率の欄と一緒に書く
+		expect(kensa(function(dan)
+			dan[1].koka = { { shurui = "TobidoguKae", minimap = true, kakeru = true } }
+		end)).toEqual({
+			"Iga4 の段 Chakujin の効果 TobidoguKae の kakeru は、倍率の欄（komenaoshi・nerai）と書く",
+		})
 		-- 番の間だけ留める欄（#447）: 半径は 0 より大きい数、拠点と一緒に、耐える条件にだけ書く
 		expect(kensa(function(dan)
 			dan[6].joken = { shurui = "Taeru", jonin = "KariGanziRen", byo = 30, tomeru = { hankei = 0 } }

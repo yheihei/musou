@@ -1471,15 +1471,17 @@ function TobidoguService.start()
 		local dashita = karauchi(koka.butai or {})
 		return `{#dashita}:{table.concat(dashita, ",")}`
 	end)
-	-- 段の効果 TobidoguKae（#405）を受ける: 書いてある欄だけ、ステージ全体の倍率とミニマップの表示を替える
+	-- 段の効果 TobidoguKae（#405）を受ける: 書いてある欄だけ、ステージ全体の倍率とミニマップの表示を替える。欄 kakeru（#406）が
+	-- あれば、置き換えずに今の倍率へ掛ける
 	DankaiService.setKokaUke("TobidoguKae", function(koka, stageId): string?
 		local komenaoshi = if koka.komenaoshi then Dankai.ryoOf(stageId, koka.komenaoshi) else nil
 		local nerai = if koka.nerai then Dankai.ryoOf(stageId, koka.nerai) else nil
+		local kakeru = koka.kakeru == true
 		if komenaoshi then
-			TobidoguService.setKomenaoshiBairitsu(komenaoshi)
+			TobidoguService.setKomenaoshiBairitsu(if kakeru then bairitsu.komenaoshi * komenaoshi else komenaoshi)
 		end
 		if nerai then
-			TobidoguService.setNeraiBairitsu(nerai)
+			TobidoguService.setNeraiBairitsu(if kakeru then bairitsu.nerai * nerai else nerai)
 		end
 		if koka.minimap ~= nil then
 			TobidoguService.setMinimap(koka.minimap)
