@@ -148,6 +148,18 @@ local definitions: { [string]: StageTeigi } = {
 				kakete = "KariSeori",
 				kaketeKieru = true,
 			},
+			-- 尾根の落石（7 段の山攻め。#406）。尾根の砦の南の半分（尾根の門から登って来た攻め手が砦へ入る所）へ外から入ると、
+			-- 予兆（地域の枠の点滅）の後、地域に岩が落ちて当たる（秘計の落石の地域の形。道は塞がない）。置物は岩の山で、
+			-- 砦の北の高い側（地域の外、砦の台の上）。先に壊せば落ちない。掛け手はいないので、1 度落ちたら戻らない
+			{
+				id = "Rakuseki",
+				name = "落石",
+				hikei = "Rakuseki",
+				chiiki = "RakusekiOne",
+				okimono = { x = 20, z = -35 },
+				dan = "Yamazeme",
+				mitame = "Rakuseki",
+			},
 		},
 	},
 }

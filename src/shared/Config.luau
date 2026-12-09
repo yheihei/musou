@@ -12581,6 +12581,7 @@ local Config: Config = {
 				Tomoshibi = 0.16,
 				Inori = 0.2,
 				Uchu = 0.26,
+				Yamazeme = 0.32,
 			},
 			-- 段が進んだとき、日と雲がゆっくり動いて見える速さ（段 1 つぶんの 0.04 で約 1 秒）
 			SusumiByo = 30,

@@ -929,9 +929,18 @@ test(
 			expect(Serifu.textOf(dan.mokuhyo) ~= nil).toBe(true)
 			expect(dan.joken.kazu).toBe(nil)
 		end
-		expect(ids).toEqual({ "Chakujin", "Monomi", "Yodo", "Kayaku", "Tomoshibi", "Inori", "Uchu" })
-		expect(byo).toEqual({ 0, 180, 240, 240, 0, 0, 0 })
-		expect(joken).toEqual({ "Seiatsu", "Seiatsu", "Seiatsu", "Seiatsu", "HeikiZenin", "Taeru", "Seiatsu" })
+		expect(ids).toEqual({ "Chakujin", "Monomi", "Yodo", "Kayaku", "Tomoshibi", "Inori", "Uchu", "Yamazeme" })
+		expect(byo).toEqual({ 0, 180, 240, 240, 0, 0, 0, 0 })
+		expect(joken).toEqual({
+			"Seiatsu",
+			"Seiatsu",
+			"Seiatsu",
+			"Seiatsu",
+			"HeikiZenin",
+			"Taeru",
+			"Seiatsu",
+			"Seiatsu",
+		})
 		expect(Serifu.textOf("DankaiIga4Chakujin")).toBe("関の陣を落とせ！")
 		expect(Serifu.textOf("DankaiIga4Monomi")).toBe("物見を 3 つ落とせ！")
 		expect(Serifu.textOf("DankaiIga4Yodo")).toBe("西の尾根口を取れ！")
@@ -1106,7 +1115,8 @@ test(
 			"Kayaku:0:false",
 			"Tomoshibi:0:false",
 			"Inori:0:false",
-			"Uchu:0:true",
+			"Uchu:0:false",
+			"Yamazeme:0:true",
 		})
 		expect(Dankai.sakuTextOf(tobasu)).toBe("Monomi:Seiko,Yodo:Shippai,Kayaku:Seiko,Inori:Seiko")
 		-- 2 段の効果で動き出す 3 隊は、配置の持ち場で待つ部隊の全部
@@ -1195,6 +1205,12 @@ test(
 		expect(uchu.seigenByo).toBe(nil)
 		expect(Serifu.textOf(uchu.mokuhyo)).toBe("平野の柵を 3 つ破れ！")
 		expect(monOf("Uchu")).toEqual({ "OneMon", "HigashiMon" })
+		-- 7 段の山攻め: 尾根の砦と東の麓（制限時間なし）→ 本山の木戸
+		local yamazeme = danGyoOf("Yamazeme")
+		expect(yamazeme.joken).toEqual({ shurui = "Seiatsu", kyotenList = { "OneToride", "HigashiFumoto" } })
+		expect(yamazeme.seigenByo).toBe(nil)
+		expect(Serifu.textOf(yamazeme.mokuhyo)).toBe("尾根の砦と東の麓を落とせ！")
+		expect(monOf("Yamazeme")).toEqual({ "HonzanKido" })
 		-- どの段の対象の拠点も、その番に開いている門でたどれる。閉じたままの門の向こうは段の対象にしない
 		for index, dan in teigi.dan do
 			local tsuku = tadoreruOf(akuMonOf(index))
@@ -1212,7 +1228,19 @@ test(
 			expect(Dankai.susumu(state, false, 5000).sunda).toEqual({})
 			Dankai.seiatsu(state, "SakuHigashi")
 			expect(Dankai.susumu(state, false, 5001).sunda[1]).toBe("Uchu")
+			-- 7 段: 尾根の砦だけでは済まない。東の麓は番の前（2 段から攻められる）に落としていても数え、取り返されても消えない
+			expect(Dankai.taishoListOf(state)).toEqual({ "OneToride", "HigashiFumoto" })
+			Dankai.seiatsu(state, "OneToride")
+			expect(Dankai.susumu(state, false, 5100).sunda).toEqual({})
+			Dankai.seiatsu(state, "HigashiFumoto")
+			expect(Dankai.susumu(state, false, 5101).sunda[1]).toBe("Yamazeme")
 		end
+		local mae = shippaiNoKai()
+		Dankai.seiatsu(mae, "HigashiFumoto")
+		for _, id in { "SakuNishi", "SakuNaka", "SakuHigashi", "OneToride" } do
+			Dankai.seiatsu(mae, id)
+		end
+		expect(Dankai.susumu(mae, false, 6000).sunda).toEqual({ "Uchu", "Yamazeme" })
 	end
 )
 
@@ -2221,12 +2249,12 @@ test(
 		local taru = wanaOf("KayakuTaru")
 		expect(Wana.kaketeOf(wana, taru)).toBe(nil)
 		expect(taru.kaketeKieru).toBe(nil)
-		-- 罠の行は 2 つ（火薬樽・呪いの釘）で、地域は別
+		-- 罠の行は 3 つ（火薬樽・呪いの釘・尾根の落石 #406）で、地域は別
 		local ids = {}
 		for _, item in wana.list do
 			table.insert(ids, `{item.id}:{item.chiiki}`)
 		end
-		expect(ids).toEqual({ "KayakuTaru:KayakuHigashi", "NoroiKugi:KugiNishi" })
+		expect(ids).toEqual({ "KayakuTaru:KayakuHigashi", "NoroiKugi:KugiNishi", "Rakuseki:RakusekiOne" })
 		-- 出るのは 4 段（火薬の策）から
 		local jun: { string } = {}
 		for _, dan in teigi.dan do
@@ -2274,5 +2302,52 @@ test(
 			end
 			return false
 		end)).toEqual({})
+	end
+)
+
+test(
+	"罠の尾根の落石（#406。7 段）: 罠の地域の行で、尾根の砦の南の半分へ外から入ると、予兆の後、地域に岩が落ちる（秘計の落石の地域の形）。7 段の山攻めから出る。地域は罠だけの地域で、砦の範囲の内。置物は岩の山で、地域の外の砦の台の上（北の高い側）",
+	function()
+		local row, chiiki = wanaOf("Rakuseki")
+		expect({ row.name, row.hikei, row.chiiki, row.dan, row.mitame } :: { any }).toEqual({
+			"落石",
+			"Rakuseki",
+			"RakusekiOne",
+			"Yamazeme",
+			"Rakuseki",
+		} :: { any })
+		expect(row.hatsudo).toBe(nil)
+		expect(row.noroi).toBe(nil)
+		expect(row.kakete).toBe(nil)
+		-- 出るのは 7 段（山攻め）から
+		local jun: { string } = {}
+		for _, dan in teigi.dan do
+			table.insert(jun, dan.id)
+		end
+		local yamazeme = table.find(jun, "Yamazeme") :: number
+		for index, danId in jun do
+			expect({ danId, Wana.deteiruOf(row, jun, danId) } :: { any }).toEqual(
+				{ danId, index >= yamazeme } :: { any }
+			)
+		end
+		-- 7 段の条件に尾根の砦がある（落石は砦を攻める間に落ちる）
+		local dan = Dankai.danOf(STAGE_ID, "Yamazeme") :: Dankai.Dan
+		expect(table.find(dan.joken.kyotenList :: { string }, "OneToride") ~= nil).toBe(true)
+		-- 地域: 罠だけの地域で、尾根の砦の範囲の内の南の半分（尾根の門の側）
+		local toride = mejirushi.kyoten.OneToride
+		expect(chiiki.wanaDake).toBe(true)
+		expect(math.abs(chiiki.x - toride.x) + chiiki.sizeX / 2 <= toride.sizeX / 2).toBe(true)
+		expect(math.abs(chiiki.z - toride.z) + chiiki.sizeZ / 2 <= toride.sizeZ / 2).toBe(true)
+		expect(chiiki.z > toride.z).toBe(true)
+		-- 予兆（2 秒）の間に、地域の中心から歩いて外へ出られる広さ
+		local aruku = (Stats.baseOf(Characters.DEFAULT_ID) :: Stats.Values).WalkSpeed
+		expect(chiiki.sizeX / 2 / Config.Wana.YochoByo < aruku).toBe(true)
+		expect(chiiki.sizeZ / 2 / Config.Wana.YochoByo < aruku).toBe(true)
+		-- 置物: 地域の北（砦の奥）
+		local _, _, _, oz = wanaOf("Rakuseki")
+		expect(oz < chiiki.z - chiiki.sizeZ / 2).toBe(true)
+		wanaOkimonoMiru("Rakuseki", "OneToride")
+		-- 秘計の大火計の的にならない
+		expect((Haichi.hikeiBashoOf(STAGE_ID) :: any).daikakeiChiiki).toBe(0)
 	end
 )

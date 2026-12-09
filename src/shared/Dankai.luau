@@ -1043,6 +1043,20 @@ definitions.Iga4 = {
 				},
 			},
 		},
+		-- 7 山攻め: 尾根の砦と東の麓を落とす（順は問わない。制限時間は無い。東の麓は 2 段から攻められるので、先に落としていれば
+		-- 尾根の砦だけ）→ 本山の木戸が開く。尾根の砦の南の登りに落石の罠（Wana.luau の Iga4 の Rakuseki。この段から）
+		{
+			id = "Yamazeme",
+			mokuhyo = "DankaiIga4Yamazeme",
+			joken = { shurui = "Seiatsu", kyotenList = { "OneToride", "HigashiFumoto" } },
+			koka = {
+				{ shurui = "MonAkeru", mon = "HonzanKido" },
+				{
+					shurui = "Serifu",
+					narabi = { { speaker = "KariAnne", hyojo = "Yorokobi", id = "Iga4Yamazeme", at = 0 } },
+				},
+			},
+		},
 	},
 	shori = "TekigunHonjinSeiatsu",
 	-- 最後の祈りの間、孫市が本山から岩爺を 3 回狙撃する（#405。射線に割って入って受ける。秒と威力は Tobidogu 節の Sogeki の
