@@ -21,6 +21,7 @@ local Config = require("./Config")
 local Karada = require("./Karada")
 local KaradaIdo = require("./KaradaIdo")
 local Motions = require("./Motions")
+local Stages = require("./Stages")
 
 local JoninKarada = {}
 
@@ -41,6 +42,31 @@ function JoninKarada.kariKaradaOf(characterId: string, gun: string): string?
 	end
 	local clan = if character.kari then Config.Appearance.KariKaradaClan[character.clan] else nil
 	return clan or Config.Appearance.ShikenKarada[gun]
+end
+
+-- イベントシーンの役者（EventSceneService）の体の型紙の候補を、使う順に返す（#457）。戦いの中の個体と同じ体にする: ステージの
+-- 本番の体（Stages.luau の karada）→ 自分の型紙 → 仮の役が借りる下忍の型紙（kariKaradaOf。役者は軍を持たないので敵軍の行）。
+-- 役者の雛形はステージを問わず使い回すので、ステージの体はどのステージの karada の行からも引く（キャラクター ID はステージの
+-- 出会いごとに別で、同じ ID を別の型紙に当てる行は無い。JoninKarada.spec.luau が見張る）。窓口の代役（SetKaradaDaiyaku）は
+-- たどらない（#141）。同じ型紙は 1 回だけ並べる
+function JoninKarada.yakushaKaradaOf(characterId: string): { string }
+	local result: { string } = {}
+	local function add(id: string?)
+		if id and not table.find(result, id) then
+			table.insert(result, id)
+		end
+	end
+	local ids = {}
+	for stageId in Stages.definitions do
+		table.insert(ids, stageId)
+	end
+	table.sort(ids)
+	for _, stageId in ids do
+		add(Stages.karadaOf(stageId)[characterId])
+	end
+	add(characterId)
+	add(JoninKarada.kariKaradaOf(characterId, "Tekigun"))
+	return result
 end
 
 -- キャラクター characterId の骨の体の見た目の倍率（KaradaService.scaleBody に渡す）。下忍の型紙を借りるキャラクターだけ大きくし、

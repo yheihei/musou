@@ -25,6 +25,7 @@ local Characters = require(ReplicatedStorage.Shared.Characters)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local JoninKarada = require(ReplicatedStorage.Shared.JoninKarada)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -72,20 +73,42 @@ local BASHO_SPACING = 7
 
 local folder: Folder
 
+-- 役者の雛形に、どの型紙の体の写しかを書く Attribute（#457。後から組み終えた、先に使う型紙の体へ替えるときに読む）
+local KARADA_ATTRIBUTE = "YakushaKarada"
+
 -- 骨の体の役者の雛形。組んだ骨の体 body の写しに、名札と武器を付ける（Appearance.createModel と同じく。
--- applyToCharacter の ApplyDescription は当てないので、HipHeight は組んだときの値のまま）
+-- applyToCharacter の ApplyDescription は当てないので、HipHeight は組んだときの値のまま）。戦いの中の個体の雛形
+-- （JoninKotaiService の honeTemplateOf）と同じく、下忍の型紙を借りる仮の役は大きくし、武器を持たない体には武器を付けない
 local function boneTemplateOf(characterId: string, body: Model): Model
 	local model = body:Clone()
 	model.Name = characterId
 	model:SetAttribute("CharacterId", characterId)
+	model:SetAttribute(KARADA_ATTRIBUTE, body.Name)
+	if not JoninKarada.bukiNashiKa(body.Name) then
+		Appearance.attachBuki(model, characterId)
+	end
+	local scale = JoninKarada.scaleOf(characterId, body.Name)
+	if scale ~= 1 then
+		KaradaService.scaleBody(model, scale)
+	end
 	Appearance.attachNameTag(model, characterId)
-	Appearance.attachBuki(model, characterId)
 	return model
+end
+
+-- キャラクター characterId の役者に着せる、組み終えた骨の体と、候補の中の順番（#457。JoninKarada.yakushaKaradaOf）。無ければ nil
+local function yakushaBodyOf(characterId: string): (Model?, number?)
+	for index, karada in JoninKarada.yakushaKaradaOf(characterId) do
+		local body = KaradaService.readyBodyOf(karada, true)
+		if body then
+			return body, index
+		end
+	end
+	return nil, nil
 end
 
 -- 役者の雛形を作る。骨の体を組み終えていればその写し、ほかは仮の見た目（R15）
 local function createTemplate(characterId: string): Model
-	local body = KaradaService.readyBodyOf(characterId, true)
+	local body = yakushaBodyOf(characterId)
 	if body then
 		return boneTemplateOf(characterId, body)
 	end
@@ -116,29 +139,40 @@ local function ensureTemplate(characterId: string): Model?
 	return model
 end
 
--- 骨の体を組み終えたキャラクターの雛形を、骨の体の雛形に替える（先に置いた仮の見た目の雛形は外す。
--- 仮の見た目を作っている途中なら、作り終えた方が骨の体の雛形を見つけて自分のモデルを捨てる）。
--- 替える前に写した役者は、そのシーンの終わりまで仮の見た目のまま
-local function useBoneBody(characterId: string)
-	local body = KaradaService.readyBodyOf(characterId, true)
-	if not body or not Characters.get(characterId) then
-		return
+-- 型紙 karada の骨の体を組み終えたので、その体を着せる役者の雛形を骨の体の雛形に替える（先に置いた仮の見た目の雛形と、
+-- 後の順番の型紙の体の雛形は外す。仮の見た目を作っている途中なら、作り終えた方が骨の体の雛形を見つけて自分のモデルを捨てる）。
+-- 役者は自分の型紙のほか、ステージの本番の体や借りる下忍の型紙も着る（#457。JoninKarada.yakushaKaradaOf）。
+-- 替える前に写した役者は、そのシーンの終わりまで前の見た目のまま
+local function useBoneBody(karada: string)
+	for characterId in Characters.definitions do
+		local kohos = JoninKarada.yakushaKaradaOf(characterId)
+		if not table.find(kohos, karada) then
+			continue
+		end
+		local body, index = yakushaBodyOf(characterId)
+		if not body or body.Name ~= karada then
+			continue
+		end
+		local existing = folder:FindFirstChild(characterId)
+		if existing and existing:IsA("Model") and Appearance.isBoneBody(existing) then
+			local ima = existing:GetAttribute(KARADA_ATTRIBUTE)
+			local imaIndex = if type(ima) == "string" then table.find(kohos, ima) else nil
+			if imaIndex and index and imaIndex <= index then
+				continue
+			end
+		end
+		local ok, model = pcall(boneTemplateOf, characterId, body)
+		if not ok then
+			warn(
+				`EventSceneService: 役者 {characterId} の骨の体の雛形を作れなかったので、仮の見た目のまま: {model}`
+			)
+			continue
+		end
+		if existing then
+			existing:Destroy()
+		end
+		model.Parent = folder
 	end
-	local existing = folder:FindFirstChild(characterId)
-	if existing and existing:IsA("Model") and Appearance.isBoneBody(existing) then
-		return
-	end
-	local ok, model = pcall(boneTemplateOf, characterId, body)
-	if not ok then
-		warn(
-			`EventSceneService: 役者 {characterId} の骨の体の雛形を作れなかったので、仮の見た目のまま: {model}`
-		)
-		return
-	end
-	if existing then
-		existing:Destroy()
-	end
-	model.Parent = folder
 end
 
 -- 目印のフォルダの下のパーツの CFrame を名前で引く
@@ -356,6 +390,7 @@ local function registerDebugCommands()
 					rootHeight = if root and root:IsA("BasePart") then root.Size.Y else nil,
 					animate = template:FindFirstChild("Animate") ~= nil,
 					nameTag = Appearance.nameTagTextOf(template),
+					karada = template:GetAttribute(KARADA_ATTRIBUTE),
 					buki = if buki then buki:GetAttribute("BukiId") else nil,
 				}
 			end

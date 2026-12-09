@@ -328,3 +328,31 @@ test(
 		).toBe(true)
 	end
 )
+
+test(
+	"イベントシーンの役者は、戦いの中と同じ体を着る: ステージの本番の体 → 自分の型紙 → 借りる下忍の型紙の順（#457）",
+	function()
+		local Stages = require("./Stages")
+		-- 伊賀4 の勝った後のシーンとエンディングの役者。岩爺・令・狐白は伊賀2・3 と同じ型紙、アトザは自分の型紙、
+		-- 孫市は体が入るまで雑賀の下忍の型紙を借りる（#408）
+		expect(JoninKarada.yakushaKaradaOf("KariGanziRen")[1]).toBe("Ganzi")
+		expect(JoninKarada.yakushaKaradaOf("KariRei")[1]).toBe("Rei")
+		expect(JoninKarada.yakushaKaradaOf("KariKohakuSai")[1]).toBe("Kohaku")
+		expect(JoninKarada.yakushaKaradaOf("Atoza")).toEqual({ "Atoza" })
+		expect(JoninKarada.yakushaKaradaOf("KariMagoichi")).toEqual({ "KariMagoichi", "GeninSaika" })
+		-- 役者の雛形はステージを問わず使い回すので、同じキャラクター ID を別の型紙に当てるステージの行は無い
+		local ate: { [string]: string } = {}
+		for stageId in Stages.definitions do
+			for characterId, karada in Stages.karadaOf(stageId) do
+				expect(ate[characterId] == nil or ate[characterId] == karada).toBe(true)
+				ate[characterId] = karada
+			end
+		end
+		-- 本番の体の行のある役者は、行の型紙が先で、自分の型紙と借りる型紙は後ろ（組めていない間の控え）
+		for characterId, karada in ate do
+			local kohos = JoninKarada.yakushaKaradaOf(characterId)
+			expect(kohos[1]).toBe(karada)
+			expect(table.find(kohos, characterId) ~= nil).toBe(true)
+		end
+	end
+)
