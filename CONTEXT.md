@@ -1,7 +1,7 @@
 # musou
 
 CryptoNinja のキャラクターで遊ぶ、真・三國無双6ライクな Roblox の協力アクションゲーム。
-CryptoNinja 公式とは関係のない非公式ファンゲームである。
+CryptoNinja の権利者から許諾を受けたファンゲームである（本人 2026-11-26）。
 
 ## Language
 

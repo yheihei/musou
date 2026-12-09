@@ -135,19 +135,21 @@ label.Text = Moji.get("Result.Elapsed", { time = "12:34" }) -- ja「経過時間
 
 | ファイル | 行の数 | 訳案 | 未確定用語 | 未照合 | 未翻訳 |
 |---|---|---|---|---|---|
-| [title-lobby.md](title-lobby.md) | 37 | 37 | 0 | 0 | 0 |
+| [title-lobby.md](title-lobby.md) | 33 | 33 | 0 | 0 | 0 |
 | [selection.md](selection.md) | 94 | 94 | 0 | 0 | 0 |
 | [hikei-tokugi.md](hikei-tokugi.md) | 77 | 77 | 0 | 0 | 0 |
 | [hud.md](hud.md) | 192 | 192 | 0 | 0 | 0 |
 | [result.md](result.md) | 26 | 26 | 0 | 0 | 0 |
 | [names.md](names.md) | 146 | 135 | 0 | 11 | 0 |
-| 計 | 572 | 561 | 0 | 11 | 0 |
+| 計 | 568 | 557 | 0 | 11 | 0 |
 
 #424 で、台詞の話者の欄の首領の 2 行（names.md の `Senjo.Washa.Mikatagun.Shuryo`・`Senjo.Washa.Tekigun.Shuryo`。#393 で表に足した行）と、文字の表にあってこの一覧に行の無かった 19 行（hud.md の最後の節。`Ketchaku.Title.Taoreta` など。#392 で表へ移した時に残ったキー）を足した（訳案 21。上の表はこの 21 行を足しただけで、表の行から数え直してはいない。hud.md の行の無いキーは 48 個あり、29 個は画面に出なくなった文として消した行なので足していない）。
 
 #360 で、伊賀3 の敵の罠の名前の 4 行（hud.md の `Wana.Iga3.HiNoHori.Name`・`Wana.Iga3.AburaNoSawa.Name`・`Wana.Iga3.Rakuseki.Name`・`Wana.Iga3.Bakuha.Name`）を消した（#342 で罠の行が `Wana.luau` から無くなり、文が画面に出なくなった。下の「消した文言」。上の表はこの 4 行を引いただけで、表の行から数え直してはいない）。
 
 #354 で、続けて倒した数の札の見出しの 1 行（hud.md の `Hud.Gekiha.Renzoku`）を消した（札・秘計の知らせの並びの先頭の枠・数え方がコードから無くなり、文が画面に出なくなった。下の「消した文言」。glossary.md の用語の行も消した。上の表はこの 1 行を引いただけで、表の行から数え直してはいない）。
+
+#454 で、非公式の表記の 4 行（title-lobby.md の `Notice.Unofficial.*`）を消した（本人 2026-12-09 の指示。許諾済み。下の「消した文言」。上の表はこの 4 行を引いただけで、表の行から数え直してはいない）。
 
 #339 で、窮地（伊賀3 の 2 段。味方の将が伏兵に囲まれる罠）の 8 行を足した（hud.md の「窮地の知らせと目標（伊賀3）」の 4 行と、names.md の伏兵の頭 2 人の名前と頭文字の 4 行。どれも訳案の仮訳で、コードを読んで書いた。画面では確かめておらず、幅も見積もっていない。上の表はこの 8 行を足しただけで、表の行から数え直してはいない）。
 
@@ -4837,6 +4839,15 @@ PM判断（2026-11-18 13:48、#162）で、この2行を hikei-tokugi.md から�
 | `Wana.Iga3.AburaNoSawa.Name` | 油の沢 | Oil Creek | 伊賀3 の本陣から東の沢へ向かう道の罠。#342 で外した |
 | `Wana.Iga3.Rakuseki.Name` | 落石 | Rockfall | 伊賀3 の本陣から西の竹林へ向かう斜面の罠。#342 で外した |
 | `Wana.Iga3.Bakuha.Name` | 爆破罠 | Blast Trap | 伊賀3 の二の丸門の下の罠。#342 で外した |
+
+#454 で、非公式の表記の 4 行を title-lobby.md から消した。本人 2026-12-09「許諾済みなので注意書き自体を消しちゃって」。タイトル画面・ロビー左上の札・出撃前の画面の下の帯から、表記ごと消した。
+
+| ID（仮） | 日本語 | 英訳案 | 消した理由 |
+|---|---|---|---|
+| `Notice.Unofficial.Title` | 非公式ファンゲーム | Unofficial Fan Game | 非公式の表記の見出し。#454 で外した |
+| `Notice.Unofficial.Line1` | このゲームは CryptoNinja のファンが作った非公式のゲームです。 | This is an unofficial game made by CryptoNinja fans. | 非公式の表記の 1 行目。#454 で外した |
+| `Notice.Unofficial.Line2` | CryptoNinja 公式とは関係ありません。 | It is not affiliated with the official CryptoNinja project. | 非公式の表記の 2 行目。#454 で外した |
+| `Notice.Unofficial.Line3` | 物語と設定は、公式と異なるパラレル設定です。 | The story and setting are an alternate version that differs from the official one. | 非公式の表記の 3 行目。#454 で外した |
 
 ### 出る場面が変わった文言
 

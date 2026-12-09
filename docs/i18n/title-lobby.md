@@ -1,6 +1,6 @@
 # タイトル画面とロビーの文言
 
-タイトル画面（効果音のクレジットを含む）・ロビーの非公式の表記・待機中の表示と、サーバーが満員のときの切断の文と、募集エリアの札の満員の印と、定員で断られた人への満員の案内（#191）と、サーバーを移る間の読み込み表示の文（#187）。
+タイトル画面（効果音のクレジットを含む）・待機中の表示と、サーバーが満員のときの切断の文と、募集エリアの札の満員の印と、定員で断られた人への満員の案内（#191）と、サーバーを移る間の読み込み表示の文（#187）。
 出典の行は `210076b` の時点のもの（`26e757b` で足した `Title.Credit` は `26e757b` の時点のもの。ずれた行は README の「差分の追跡」）。
 列と状態の意味は [README](README.md) にある。
 
@@ -26,22 +26,18 @@
 
 | おそれ | 中身 |
 |---|---|
-| 綴り | 公式の表記は CryptoNinja（1語）で、今の英題の Crypto Ninja（2語）と違う。非公式の表記の文（`Notice.Unofficial.*`）は CryptoNinja と書いている |
+| 綴り | 公式の表記は CryptoNinja（1語）で、今の英題の Crypto Ninja（2語）と違う |
 | Battle Royale の意味 | 英語の Battle Royale は、大勢が戦って最後の1人が残る対戦（PvP）を連想させる。本作は最大4人のパーティーが味方軍として敵軍と戦う協力プレイで、中身と食い違う |
 
 日本語の題「クリプト忍者バトルロイヤル」も、バトルロイヤルの語を使っている。
 題が決まったら、`src/shared/Title.luau` の2行と `Title.Name` の行を直す。
 
-## 非公式の表記と待機中の表示
+## 待機中の表示
 
-非公式の表記は、タイトル画面とロビーの両方に同じ文を出す（`TitleController.luau`・`NoticeController.luau`）。
+非公式の表記（`Notice.Unofficial.*` の 4 行）は、本人 2026-12-09 の指示で消した（許諾済み。#454）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Notice.Unofficial.Title` | 非公式の表記の見出し | 非公式ファンゲーム | Unofficial Fan Game | なし | `src/shared/Notice.luau:9` | 訳案 |  |
-| `Notice.Unofficial.Line1` | 非公式の表記の1行目 | このゲームは CryptoNinja のファンが作った非公式のゲームです。 | This is an unofficial game made by CryptoNinja fans. | なし | `src/shared/Notice.luau:11` | 訳案 |  |
-| `Notice.Unofficial.Line2` | 非公式の表記の2行目 | CryptoNinja 公式とは関係ありません。 | It is not affiliated with the official CryptoNinja project. | なし | `src/shared/Notice.luau:12` | 訳案 |  |
-| `Notice.Unofficial.Line3` | 非公式の表記の3行目 | 物語と設定は、公式と異なるパラレル設定です。 | The story and setting are an alternate version that differs from the official one. | なし | `src/shared/Notice.luau:13` | 訳案 |  |
 | `Notice.Waiting.Title` | ロビーの待機中の表示の見出し | 待機中 | Waiting | なし | `src/shared/Notice.luau:19` | 訳案 |  |
 | `Notice.Waiting.Body` | ロビーの待機中の表示の本文 | パーティーが出撃中です。ステージが終わるとロビーで合流できます。 | Your party is currently deployed. You can join them in the lobby when the stage ends. | なし | `src/shared/Notice.luau:20` | 訳案 | 用語 出撃（出撃中は deployed） |
 
