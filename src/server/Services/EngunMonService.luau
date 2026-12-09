@@ -8,6 +8,8 @@
 --   同じ軍のものなら、送り先の守備の部隊（拠点の補充を受ける部隊。KyotenService.hojuButaiOf）へ Heisu 人を足す。上限は
 --   配置の兵数 × Jogen。帳簿は拠点の補充と同じ決まり（GundanService.kyotenHoju。拠点の兵は無償）
 -- - 相手の軍が門の拠点を取ると（門を閉じると）その門は足さない。取り返されたら、また足す
+-- - 欄に将 jonin（#406。伊賀4 のイチヤの伝令）のある門は、その将が戦場にいて倒れていない間だけ足す（JoninService で見る。
+--   待つ部隊の将でまだ着いていない間・倒れた後は足さない）
 -- - 見せ方は足していない（ミニマップの拠点の印と札は今までどおり）
 --
 -- 窓口
@@ -20,12 +22,14 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local EngunMon = require(ReplicatedStorage.Shared.EngunMon)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local DankaiService = require(script.Parent.DankaiService)
 local GundanService = require(script.Parent.GundanService)
+local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
 local StageService = require(script.Parent.StageService)
 
@@ -58,8 +62,14 @@ local function yosuOf(mon: EngunMon.Mon): (EngunMon.Yosu, string?)
 	local sakiKyoten = KyotenService.get(mon.saki)
 	local butaiId = KyotenService.hojuButaiOf(mon.saki)
 	local butai = if butaiId then ButaiService.get(butaiId) else nil
+	local joninIru: boolean? = nil
+	if mon.jonin then
+		local jonin = JoninService.get(mon.jonin)
+		joninIru = jonin ~= nil and not Jonin.isDefeated(jonin) and not JoninService.isTochakuMachi(mon.jonin)
+	end
 	return {
 		hajimatta = EngunMon.hajimattaKa(danIds, DankaiService.imaOf(), mon.dan),
+		joninIru = joninIru,
 		monGun = if monKyoten then monKyoten.gun else nil,
 		sakiGun = if sakiKyoten then sakiKyoten.gun else nil,
 		heisu = if butai then butai.heisu else nil,
@@ -116,7 +126,8 @@ local function registerDebugCommands()
 		"DumpEngunMon",
 		"",
 		"援軍の門（#247）ごとの、門の拠点 mon・今の持ち主 monGun・送り先 saki と持ち主 sakiGun・送り先の守備の部隊 butai と"
-			.. "兵数 heisu・上限 jogen・判断 handan（Mae・Tojita・SakiNashi・Ippai・Dasu）・足した合計 dashita と、記録を JSON で返す",
+			.. "兵数 heisu・上限 jogen・補充を運ぶ将 jonin とその将が戦場にいて倒れていないか joninIru（#406）・"
+			.. "判断 handan（Mae・Inai・Tojita・SakiNashi・Ippai・Dasu）・足した合計 dashita と、記録を JSON で返す",
 		function()
 			local list = {}
 			for _, mon in monList do
@@ -126,6 +137,8 @@ local function registerDebugCommands()
 					gun = mon.gun,
 					dan = mon.dan,
 					saki = mon.saki,
+					jonin = mon.jonin,
+					joninIru = yosu.joninIru,
 					hajimatta = yosu.hajimatta,
 					monGun = yosu.monGun,
 					sakiGun = yosu.sakiGun,

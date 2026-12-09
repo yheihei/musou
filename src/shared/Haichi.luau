@@ -29,8 +29,9 @@ export type Kyoten = {
 	name: string?,
 	-- 援軍の門（#247 の PM判断 2026-12-03 20:15。EngunMon.luau）。この拠点が開始時の軍 gun のものの間、段 dan の番から後、
 	-- つながっている拠点 saki の守備の部隊へ兵を足す（saki も同じ軍のものの間。間隔と人数は Config.luau の EngunMon 節）。
-	-- 相手の軍がこの拠点を取ると止まり、取り返されたら戻る。省くと何もしない
-	engunMon: { dan: string, saki: string }?,
+	-- 相手の軍がこの拠点を取ると止まり、取り返されたら戻る。省くと何もしない。jonin（配置の部隊の上忍。#406 の伊賀4 の
+	-- イチヤの伝令）を書くと、その将が戦場にいて倒れていない間だけ足す（省くと将を見ない）
+	engunMon: { dan: string, saki: string, jonin: string? }?,
 }
 
 export type Tsunagari = {
@@ -1478,7 +1479,15 @@ definitions.Iga4 = {
 		{ id = "NakaHayashi", honjin = false, gun = "Tekigun", name = "中の林" },
 		{ id = "HigashiSawa", honjin = false, gun = "Tekigun", name = "東の沢" },
 		{ id = "SakuNishi", honjin = false, gun = "Tekigun", name = "西の柵" },
-		{ id = "SakuNaka", honjin = false, gun = "Tekigun", name = "中の柵" },
+		-- 中の柵と本山の鉄砲櫓は、互いへの援軍の門（#406。イチヤの伝令: 2 段から、イチヤが生きている間、中の柵と鉄砲櫓の
+		-- 守備に兵が足される。中の柵を落とすと 2 つとも止まる）
+		{
+			id = "SakuNaka",
+			honjin = false,
+			gun = "Tekigun",
+			name = "中の柵",
+			engunMon = { dan = "Monomi", saki = "Yagura", jonin = "KariIchiya" },
+		},
 		{ id = "SakuHigashi", honjin = false, gun = "Tekigun", name = "東の柵" },
 		-- 西の尾根
 		{ id = "OneGuchi", honjin = false, gun = "Tekigun", name = "尾根口" },
@@ -1491,7 +1500,13 @@ definitions.Iga4 = {
 		{ id = "KohakuJin", honjin = false, gun = "Tekigun", name = "狐白の陣" },
 		-- 北の本山
 		{ id = "Norito", honjin = false, gun = "Tekigun", name = "祝詞の陣" },
-		{ id = "Yagura", honjin = false, gun = "Tekigun", name = "本山鉄砲櫓" },
+		{
+			id = "Yagura",
+			honjin = false,
+			gun = "Tekigun",
+			name = "本山鉄砲櫓",
+			engunMon = { dan = "Monomi", saki = "SakuNaka", jonin = "KariIchiya" },
+		},
 		{ id = "Emakigura", honjin = false, gun = "Tekigun", name = "絵巻蔵" },
 		{ id = "SaikaHonjin", honjin = true, gun = "Tekigun", name = "雑賀の本陣" },
 	},

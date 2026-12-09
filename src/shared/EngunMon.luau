@@ -3,29 +3,33 @@
 -- 配置の拠点の欄 engunMon（Haichi.luau）に書く。門の拠点が開始時の軍のものの間、欄の段の番から後、欄の送り先の拠点の
 -- 守備の部隊へ、Config.luau の EngunMon 節の間隔ごとに兵を足す（送り先も同じ軍のものの間だけ）。相手の軍が門の拠点を取ると
 -- （門を閉じると）その門の補充が止まり、取り返されたら戻る。動かすのは EngunMonService。ステージ ID では分けない
--- （欄のあるステージだけ動く）。Roblox に依存しない
+-- （欄のあるステージだけ動く）。欄に将 jonin を書いた門は、その将が戦場にいて倒れていない間だけ補充する（#406。伊賀4 の
+-- イチヤの伝令。倒すと止まる）。Roblox に依存しない
 
 local Config = require("./Config")
 local Haichi = require("./Haichi")
 
 export type Params = Config.EngunMonSection
 
--- 配置の欄から引いた門 1 つ。mon は門の拠点、gun は門を持つ軍（拠点の開始時の軍）、dan は補充が始まる段、saki は送り先の拠点
-export type Mon = { mon: string, gun: string, dan: string, saki: string }
+-- 配置の欄から引いた門 1 つ。mon は門の拠点、gun は門を持つ軍（拠点の開始時の軍）、dan は補充が始まる段、saki は送り先の拠点、
+-- jonin は補充を運ぶ将（#406。省くと将を見ない）
+export type Mon = { mon: string, gun: string, dan: string, saki: string, jonin: string? }
 
 -- 今の様子。hajimatta は欄の段の番か、その後か。monGun・sakiGun は今の持ち主（拠点が無ければ nil）。heisu は送り先の守備の
--- 部隊の今の兵数（部隊がいなければ nil）、moto はその部隊の配置の兵数（無ければ nil）
+-- 部隊の今の兵数（部隊がいなければ nil）、moto はその部隊の配置の兵数（無ければ nil）。joninIru は欄の将が戦場にいて倒れて
+-- いないか（#406。将の欄の無い門は見ない）
 export type Yosu = {
 	hajimatta: boolean,
+	joninIru: boolean?,
 	monGun: string?,
 	sakiGun: string?,
 	heisu: number?,
 	moto: number?,
 }
 
--- Mae は段の番の前、Tojita は門の拠点が相手の軍のもの（閉じた）、SakiNashi は送り先が相手の軍のものか守備の部隊がいない、
--- Ippai は送り先の守備が上限まで来ている、Dasu は補充する
-export type Handan = "Mae" | "Tojita" | "SakiNashi" | "Ippai" | "Dasu"
+-- Mae は段の番の前、Inai は欄の将が戦場にいないか倒れている（#406）、Tojita は門の拠点が相手の軍のもの（閉じた）、SakiNashi は
+-- 送り先が相手の軍のものか守備の部隊がいない、Ippai は送り先の守備が上限まで来ている、Dasu は補充する
+export type Handan = "Mae" | "Inai" | "Tojita" | "SakiNashi" | "Ippai" | "Dasu"
 
 local EngunMon = {}
 
@@ -35,7 +39,7 @@ function EngunMon.listOf(haichi: Haichi.Haichi?): { Mon }
 	for _, kyoten in if haichi then haichi.kyoten else {} do
 		local ran = kyoten.engunMon
 		if ran then
-			table.insert(list, { mon = kyoten.id, gun = kyoten.gun, dan = ran.dan, saki = ran.saki })
+			table.insert(list, { mon = kyoten.id, gun = kyoten.gun, dan = ran.dan, saki = ran.saki, jonin = ran.jonin })
 		end
 	end
 	return list
@@ -63,6 +67,9 @@ end
 function EngunMon.handanOf(mon: Mon, yosu: Yosu, params: Params?): Handan
 	if not yosu.hajimatta then
 		return "Mae"
+	end
+	if mon.jonin ~= nil and yosu.joninIru ~= true then
+		return "Inai"
 	end
 	if yosu.monGun ~= mon.gun then
 		return "Tojita"
@@ -107,6 +114,26 @@ function EngunMon.check(haichi: Haichi.Haichi, danIds: { string }?): { string }
 				problems,
 				`{haichi.stageId} の援軍の門 {mon.mon} の送り先 {mon.saki} は開始時の軍が違う`
 			)
+		end
+		-- 補充を運ぶ将（#406）は、配置の部隊の上忍で、門と同じ軍
+		if mon.jonin ~= nil then
+			local gun: string? = nil
+			for _, butai in haichi.butai do
+				if butai.jonin == mon.jonin then
+					gun = butai.gun
+				end
+			end
+			if gun == nil then
+				table.insert(
+					problems,
+					`{haichi.stageId} の援軍の門 {mon.mon} の将 {mon.jonin} が配置の部隊の上忍に無い`
+				)
+			elseif gun ~= mon.gun then
+				table.insert(
+					problems,
+					`{haichi.stageId} の援軍の門 {mon.mon} の将 {mon.jonin} は門と軍が違う`
+				)
+			end
 		end
 		if mon.saki == mon.mon then
 			table.insert(problems, `{haichi.stageId} の援軍の門 {mon.mon} の送り先が自分である`)

@@ -85,7 +85,7 @@ test(
 )
 
 test(
-	"援軍の門があるのは伊賀3 の二の丸西・二の丸東だけ（敵軍。5 段の番から、二の丸の守備へ）。伊賀1・伊賀2 とほかの配置には無く、欄に誤りが無い",
+	"援軍の門があるのは伊賀3 の二の丸西・二の丸東（敵軍。5 段の番から、二の丸の守備へ）と、伊賀4 の中の柵・鉄砲櫓（#406。イチヤの伝令。2 段の番から互いの守備へ、イチヤが生きている間）だけ。伊賀1・伊賀2 とほかの配置には無く、欄に誤りが無い",
 	function()
 		local ari = {}
 		for stageId, haichi in Haichi.definitions do
@@ -96,11 +96,15 @@ test(
 			expect(EngunMon.check(haichi, danIdsOf(stageId))).toEqual({})
 		end
 		table.sort(ari)
-		expect(ari).toEqual({ "Iga3" })
+		expect(ari).toEqual({ "Iga3", "Iga4" })
 		expect(EngunMon.listOf(nil)).toEqual({})
 		expect(EngunMon.listOf(Haichi.get("Iga3"))).toEqual({
 			{ mon = "NinoNishi", gun = "Tekigun", dan = "Ninomaru", saki = "Ninomaru" },
 			{ mon = "NinoHigashi", gun = "Tekigun", dan = "Ninomaru", saki = "Ninomaru" },
+		})
+		expect(EngunMon.listOf(Haichi.get("Iga4"))).toEqual({
+			{ mon = "SakuNaka", gun = "Tekigun", dan = "Monomi", saki = "Yagura", jonin = "KariIchiya" },
+			{ mon = "Yagura", gun = "Tekigun", dan = "Monomi", saki = "SakuNaka", jonin = "KariIchiya" },
 		})
 		-- 送り先の二の丸の守備の部隊は、配置の兵数 22.5 に伊賀3 の敵軍の倍率 2（#321）を掛けた 45（#388。上限 68）
 		expect(Haichi.heisuOf("Iga3", "TekiNinomaru")).toBe(45)
@@ -132,5 +136,39 @@ test(
 		expect(kaeru({ dan = "Ninomaru", saki = "Ninomaru" })).toEqual({})
 		-- 段階の目標の無いステージに書いた門は、段が無い
 		expect(#EngunMon.check(haichi, nil)).toBe(2)
+		-- 補充を運ぶ将（#406）は、配置の部隊の上忍で、門と同じ軍
+		expect(kaeru({ dan = "Ninomaru", saki = "Ninomaru", jonin = "Nai" } :: any)).toEqual({
+			"Iga3 の援軍の門 NinoNishi の将 Nai が配置の部隊の上忍に無い",
+		})
+		expect(kaeru({ dan = "Ninomaru", saki = "Ninomaru", jonin = "KariRei" } :: any)).toEqual({
+			"Iga3 の援軍の門 NinoNishi の将 KariRei は門と軍が違う",
+		})
+	end
+)
+
+test(
+	"補充を運ぶ将のある門（#406。伊賀4 のイチヤの伝令）: 将が戦場にいて倒れていない間だけ補充する。いない・倒れた間は Inai（段の番の前は Mae のまま）。将の欄の無い門は将を見ない",
+	function()
+		local mon: EngunMon.Mon =
+			{ mon = "SakuNaka", gun = "Tekigun", dan = "Monomi", saki = "Yagura", jonin = "KariIchiya" }
+		local function yosuJonin(iru: boolean?): EngunMon.Yosu
+			local y = yosu(true, "Tekigun", "Tekigun", 80, 80)
+			y.joninIru = iru
+			return y
+		end
+		expect(EngunMon.handanOf(mon, yosuJonin(true), PARAMS)).toBe("Dasu")
+		expect(EngunMon.ryoOf(mon, yosuJonin(true), PARAMS) > 0).toBe(true)
+		expect(EngunMon.handanOf(mon, yosuJonin(false), PARAMS)).toBe("Inai")
+		expect(EngunMon.handanOf(mon, yosuJonin(nil), PARAMS)).toBe("Inai")
+		expect(EngunMon.ryoOf(mon, yosuJonin(false), PARAMS)).toBe(0)
+		local mae = yosuJonin(false)
+		mae.hajimatta = false
+		expect(EngunMon.handanOf(mon, mae, PARAMS)).toBe("Mae")
+		-- 将がいても、門を取られれば止まる
+		local tojita = yosuJonin(true)
+		tojita.monGun = "Mikatagun"
+		expect(EngunMon.handanOf(mon, tojita, PARAMS)).toBe("Tojita")
+		-- 将の欄の無い門は、joninIru を見ない
+		expect(EngunMon.handanOf(MON, yosuJonin(false), PARAMS)).toBe("Dasu")
 	end
 )

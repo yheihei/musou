@@ -859,8 +859,8 @@ test(
 		expect(tomoshibiTai).toBe(5)
 		expect(kyuchiTai).toBe(5)
 		expect(gokei).toBe(19810 + 510 + 4200)
-		-- 援軍の門・櫓はまだ無い
-		expect(EngunMon.listOf(haichi)).toEqual({})
+		-- 援軍の門はイチヤの伝令の 2 つ（#406。中の柵と鉄砲櫓が互いへ。下の検査）。櫓はまだ無い
+		expect(#EngunMon.listOf(haichi)).toBe(2)
 		expect(Heiki.yaguraListOf(STAGE_ID)).toEqual({})
 		expect(haichi.mochikomi).toBe(nil)
 	end
@@ -2409,5 +2409,36 @@ test(
 		wanaOkimonoMiru("Rakuseki", "OneToride")
 		-- 秘計の大火計の的にならない
 		expect((Haichi.hikeiBashoOf(STAGE_ID) :: any).daikakeiChiiki).toBe(0)
+	end
+)
+
+test(
+	"イチヤの伝令（#406。段2〜6）: 中の柵と本山の鉄砲櫓が互いへの援軍の門で、2 段の番から、イチヤが生きている間だけ守備に兵が足される。イチヤは中の柵の防衛で、6 段で中の柵を落とすと 2 つとも止まる",
+	function()
+		local list = EngunMon.listOf(haichi)
+		expect(list).toEqual({
+			{ mon = "SakuNaka", gun = "Tekigun", dan = "Monomi", saki = "Yagura", jonin = "KariIchiya" },
+			{ mon = "Yagura", gun = "Tekigun", dan = "Monomi", saki = "SakuNaka", jonin = "KariIchiya" },
+		})
+		expect(butaiOf("TekiIchiya").jonin).toBe("KariIchiya")
+		expect(butaiOf("TekiIchiya").kyoten).toBe("SakuNaka")
+		-- 6 段の条件に中の柵がある（落とすと、中の柵の門は閉じ、鉄砲櫓の門の送り先は相手の軍のもの）
+		local uchu = Dankai.danOf(STAGE_ID, "Uchu") :: Dankai.Dan
+		expect(table.find(uchu.joken.kyotenList :: { string }, "SakuNaka") ~= nil).toBe(true)
+		local function yosu(monGun: string, sakiGun: string, iru: boolean): EngunMon.Yosu
+			return { hajimatta = true, joninIru = iru, monGun = monGun, sakiGun = sakiGun, heisu = 45, moto = 45 }
+		end
+		expect(EngunMon.handanOf(list[1], yosu("Tekigun", "Tekigun", true))).toBe("Dasu")
+		expect(EngunMon.handanOf(list[1], yosu("Tekigun", "Tekigun", false))).toBe("Inai")
+		expect(EngunMon.handanOf(list[1], yosu("Mikatagun", "Tekigun", true))).toBe("Tojita")
+		expect(EngunMon.handanOf(list[2], yosu("Tekigun", "Mikatagun", true))).toBe("SakiNashi")
+		-- 1 段（着陣）の間は始まらず、2 段から
+		local jun: { string } = {}
+		for _, dan in teigi.dan do
+			table.insert(jun, dan.id)
+		end
+		expect(EngunMon.hajimattaKa(jun, "Chakujin", "Monomi")).toBe(false)
+		expect(EngunMon.hajimattaKa(jun, "Monomi", "Monomi")).toBe(true)
+		expect(EngunMon.check(haichi, jun)).toEqual({})
 	end
 )
