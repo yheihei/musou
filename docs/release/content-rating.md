@@ -37,7 +37,7 @@ Kids（5〜8 歳）・Select（9〜15 歳）・16 歳以上のどれにも届く
 
 ### 質問票の流れ
 
-1. 最初に、年齢制限の中身があるかを 1 問だけ聞かれる。「いいえ」なら Content May Vary で 16 歳以上にだけ届く
+1. 最初に、年齢制限の中身があるかを 1 問だけ聞かれる（「いいえ」なら Content May Vary で 16 歳以上にだけ届く）
 2. Kids・Select に届けるには、全部の問いに答える
 3. 全部の問いは 4 部に分かれる（App type → IARC questions → Roblox questions → Preview）
 4. 送る前に Preview で、区分と地域ごとの IARC の区分を見られる
@@ -49,7 +49,7 @@ Kids（5〜8 歳）・Select（9〜15 歳）・16 歳以上のどれにも届く
 
 - 最初の 1 問の英語の文（公式ページに文が無い）
 - 最初の 1 問で「いいえ」の後、全部の問いへ進む画面の手順
-- IARC の部の問いの文。下の表の英語は案内ページの見出しで、画面の文と同じかは見ていない
+- IARC の部の問いの文（下の表の英語は案内ページの見出しで、画面の文とは照らしていない）
 - IARC の答えから Minimal・Mild・Moderate を決める対応表（今の案内ページに無い）
 
 対応表は、2026-11-11 に消えた前の案内ページ（content-maturity）にあった。
@@ -75,10 +75,10 @@ Kids（5〜8 歳）・Select（9〜15 歳）・16 歳以上のどれにも届く
 - 狐の兵は `src/shared/Haichi.luau:1112`・`:1153`、四つ足の体は `src/shared/Kemono.luau:2`
 - 門・兵器・罠の置物も壊す（`src/shared/Mon.luau`・`src/shared/Heiki.luau`・`src/shared/Wana.luau`）
 - 武器は忍者刀・苦無・鎖鎌・金棒・手裏剣など（`src/shared/Buki.luau:60` から）
-- 絵柄はデフォルメのアニメ調（頭が大きい。頭の高さは全高の 4 割まで。`.agents/skills/meshy-character/SKILL.md:164`）
-- 当たると吹き飛び、宙を舞い、倒れる（現実の体の動きではない。`src/server/Combat/Hanno.luau:41`）
+- 絵柄はデフォルメのアニメ調（頭が大きく、頭の高さは全高の 4 割まで、`.agents/skills/meshy-character/SKILL.md:164`）
+- 当たると吹き飛び、宙を舞い、倒れる（現実の体の動きではない、`src/server/Combat/Hanno.luau:41`）
 - 体が物理で崩れる Ragdoll は切ってある（`src/server/Combat/Hanno.luau:298`）
-- 体がばらばらにならない設定（`BreakJointsOnDeath = false`。`src/server/Services/EnemyService.luau:812`）
+- 体がばらばらにならない設定（`BreakJointsOnDeath = false`、`src/server/Services/EnemyService.luau:812`）
 
 倒れた後の体は次のとおり。
 
@@ -144,8 +144,8 @@ Realistic を選ぶと、区分が上がる見込みがある（hyp）。
 
 伊賀4（#398 の予定）で増えるものは次のとおり。
 
-- 火縄銃の一斉射撃。弾は飛ばず、地面の帯の中に当たる（`src/shared/Tobidogu.luau:10`）
-- 火薬樽の爆発。短い光と煙と輪（`src/shared/BakuhatsuEnshutsu.luau:2`、`src/shared/OkimonoMitame.luau:924`）
+- 火縄銃の一斉射撃（弾は飛ばず、地面の帯の中に当たる）（`src/shared/Tobidogu.luau:10`）
+- 火薬樽の爆発と、短い光と煙と輪（`src/shared/BakuhatsuEnshutsu.luau:2`、`src/shared/OkimonoMitame.luau:924`）
 - 孫市の狙撃、尾根の落石
 
 公式は「撃たれる・爆発で飛ぶ」も Direct violence の例に挙げている。
@@ -160,7 +160,7 @@ Realistic を選ぶと、区分が上がる見込みがある（hyp）。
 | Horrifying elements（ぞっとさせる要素） | 無い | 飛び出す驚かし・長い緊張・崩れた顔・傷が無い |
 
 - 伊賀2 は夜の城攻め（`src/shared/Config.luau:12308`、`ClockTime = 0.4`）
-- 岩爺の幻術で戦場が数秒暗くなる（真っ暗にはしない。`src/shared/Config.luau:9742`）
+- 岩爺の幻術で戦場が数秒暗くなる（真っ暗にはしない、`src/shared/Config.luau:9742`）
 - 幻術の間、体の周りを鬼火が回る（`src/client/Controllers/KataEnshutsuController.luau:20`）
 - 伊賀3 の狐の兵と、伊賀4 の呪いの釘（`src/shared/Config.luau:11916`）
 
@@ -188,7 +188,7 @@ Realistic を選ぶと、区分が上がる見込みがある（hyp）。
 
 - 英語 `src/shared/MojiHyoSerifu.luau:131`「Damn, pulling back for now!」（日本語は「くそっ、一度引く！」）
 - 日本語だけの台詞 `src/shared/Serifu.luau:312`・`:320`「くそっ」
-- 「バカな...！」（驚きの言葉。`src/shared/EventScenes.luau:146`）
+- 「バカな...！」（驚きの言葉、`src/shared/EventScenes.luau:146`）
 
 公式は「Damn」を Mild language の例に挙げている。
 強い言葉（f-word など）、死ね・殺すの言葉は無い。
@@ -285,7 +285,7 @@ Realistic を選ぶと、区分が上がる見込みがある（hyp）。
 
 ### Moderate と判定された時に Mild へ戻すには
 
-- 倒れた体をすぐ消す（`CorpseLifetime` を 0 に近づけるか、煙で消す見た目にする。`src/shared/Config.luau:6919`・`:7207`）
+- 倒れた体をすぐ消す（`CorpseLifetime` を 0 に近づけるか、煙で消す見た目、`src/shared/Config.luau:6919`・`:7207`）
 - 勝った時に首領の体を残す演出をやめる（`src/server/Services/JoninKotaiService.luau:3698`）
 - 「戦死」を「倒れた」などに変える（`src/shared/MojiHyoHud.luau:49`）
 - 世界の種類の答えを Fantastical にそろえる（忍術・幻術の場面を先に見せる）
