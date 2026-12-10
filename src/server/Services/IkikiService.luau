@@ -10,13 +10,14 @@
 --   援軍の門（EngunMonService）が受けて、その拠点の門を 1 回補充する
 -- - 将が戦場にいない間（倒れた・まだ着いていない）は数えない。戻ったら、いる拠点を着いたに数えずに次から向かう
 -- - 行き先は HoshinService が ikisakiOf で読み、防衛の部隊の担当の拠点の代わりに判断へ渡す（道・迎え撃ち・交戦は防衛のまま）
--- - 閉じた門の扉は将の体を止める（MonService。データの部隊は抜ける）。個体が戻る位置（率いる部隊の位置）へ歩こうとしながら
---   止まり、閉じた自軍の門（口の両側が将の軍の拠点で、閉じている間に止める軍に入っていない門）の前で、戻る位置が門の向こうなら、
---   門を跳び越えて向こうの口の前へ降りる（#467 の PM判断。伊賀4 の 2〜5 段に、プレイヤーが近くてイチヤの個体が出ていると、本山の
---   木戸の前で止まった）。決まりは Shared.IkikiTobi、数値は Config.luau の IkikiTobi 節。JoninKotaiService が戻る位置へ歩くたびに
---   知らせ（JoninKotaiService.aruki）、跳ぶ間は HumanoidRootPart を固定して軌道どおりに動かす（型も歩きも出させない）。門・扉の当たり・
---   段の進みは変えないので、プレイヤーと味方は閉じた門を通れないまま。跳べずに着かなければ、今までどおり TsumariByo 秒で次の
---   行き先へ向かう（詰まり。補充は流さない）
+-- - 閉じた門の扉は将の体を止める（MonService。データの部隊は抜ける）。個体が戻る位置（率いる部隊の位置）か、狙う相手へ寄る
+--   位置（追う範囲の縁）へ歩こうとしながら止まり、閉じた自軍の門（口の両側が将の軍の拠点で、閉じている間に止める軍に入って
+--   いない門）の前で、戻る位置と歩く先が門の向こうなら、門を跳び越えて向こうの口の前へ降りる（#467 の PM判断。伊賀4 の 2〜5 段に、
+--   プレイヤーが近くてイチヤの個体が出ていると、本山の木戸の前で止まった）。決まりは Shared.IkikiTobi、数値は Config.luau の
+--   IkikiTobi 節。JoninKotaiService が歩くたびに知らせ（JoninKotaiService.aruki）、跳ぶ間は HumanoidRootPart を固定して軌道どおりに
+--   動かす（型も歩きも出させない。のけぞりは跳び続け、吹き飛び・打ち上げ・倒れる反応は反応に任せる）。門・扉の当たり・段の進みは
+--   変えないので、プレイヤーと味方は閉じた門を通れないまま。跳べずに着かなければ、今までどおり TsumariByo 秒で次の行き先へ
+--   向かう（詰まり。補充は流さない）
 --
 -- 窓口
 -- - DumpIkiki で、将ごとの並び・今の行き先・着いた記録・跳び越えた記録と、1 秒ごとの位置の記録を JSON で返す
@@ -105,12 +106,12 @@ local tsuitaEvent = Instance.new("BindableEvent")
 -- 将が行き先に着いた（将のキャラクター ID・拠点 ID・戦闘のフェーズからの秒）
 IkikiService.tsuita = tsuitaEvent.Event
 
-local owaru: (item: Item, kekka: string) -> ()
+local owaru: (item: Item, kekka: string, oku: boolean?) -> ()
 
 local function clear()
 	for _, item in items do
 		if item.tobu then
-			owaru(item, "Chudan")
+			owaru(item, "Chudan", true)
 		end
 	end
 	table.clear(items)
@@ -150,10 +151,11 @@ local function itemOf(joninId: string): Item?
 	return nil
 end
 
--- 跳ぶのを終える（#467）。kekka が Chakuchi なら体の固定を外して着地点に降ろす。Kieta（体が消えた）なら、データの位置を
--- 着地点にする（門の線の上から出し直して扉の上に立たない）。Chudan（攻撃を受けた反応・倒れた・戦闘の終わり）は、体の動きを
--- 反応と倒れる側に任せ、触らない
-owaru = function(item: Item, kekka: string)
+-- 跳ぶのを終える（#467）。kekka が Chakuchi（着地した）か、Chudan で oku のとき（倒れた・戦闘の終わりで、体を動かす反応が
+-- 無い）は、体の固定を外して着地点に降ろす（固定したまま宙に残さない）。Kieta（体が消えた）なら、データの位置を着地点にする
+-- （門の線の上から出し直して扉の上に立たない）。Chudan で oku でないとき（吹き飛び・打ち上げ・倒れる反応が体を固定して
+-- 動かしている）は、体を反応に任せて触らない
+owaru = function(item: Item, kekka: string, oku: boolean?)
 	local jotai = item.tobu
 	if not jotai then
 		return
@@ -165,7 +167,8 @@ owaru = function(item: Item, kekka: string)
 	jotai.kiroku.kekka = kekka
 	local kido = jotai.kido
 	local root = jotai.root
-	if kekka == "Chakuchi" then
+	local orosu = kekka == "Chakuchi" or (kekka == "Chudan" and oku == true)
+	if orosu and jotai.model.Parent then
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
 		root.Anchored = false
@@ -176,9 +179,11 @@ owaru = function(item: Item, kekka: string)
 			-- 歩く先は跳ぶ前に外してある。次の考える間隔で戻る位置へ歩き出す
 			humanoid:MoveTo(root.Position)
 		end
-		Vfx.smoke(root.Position)
+		if kekka == "Chakuchi" then
+			Vfx.smoke(root.Position)
+		end
 	end
-	if kekka == "Chakuchi" or kekka == "Kieta" then
+	if orosu or kekka == "Kieta" then
 		JoninService.setPosition(item.shogun.jonin, { x = kido.x1, z = kido.z1 })
 	end
 	local tomari = item.tomari
@@ -250,14 +255,15 @@ local function tobaseru(
 			owaru(item, "Kieta")
 			return
 		end
-		local jonin = JoninService.get(id)
-		if
-			not jonin
-			or Jonin.isDefeated(jonin)
-			or JoninKotaiService.hannoOf(id) ~= nil
-			or StageService.getPhase() ~= "Battle"
-		then
+		-- 吹き飛び・打ち上げ・倒れる反応（Hanno が体を固定して動かす）は反応に任せる。のけぞりは体を動かさないので跳び続ける
+		local hanno = JoninKotaiService.hannoOf(id)
+		if hanno ~= nil and hanno ~= "Flinch" then
 			owaru(item, "Chudan")
+			return
+		end
+		local jonin = JoninService.get(id)
+		if not jonin or Jonin.isDefeated(jonin) or StageService.getPhase() ~= "Battle" then
+			owaru(item, "Chudan", true)
 			return
 		end
 		local t = os.clock() - jotai.startedAt
@@ -269,9 +275,9 @@ local function tobaseru(
 	end)
 end
 
--- 個体が戻る位置へ歩こうとしている（JoninKotaiService が考える間隔ごとに呼ぶ）。止まったまま閉じた自軍の門の前で、戻る位置が
--- 門の向こうなら跳び越えさせる（#467）
-local function aruku(id: string, model: Model, humanoid: Humanoid, root: BasePart, now: number)
+-- 個体が戻る位置か、狙う相手へ寄る位置 saki へ歩こうとしている（JoninKotaiService が考える間隔ごとに呼ぶ）。止まったまま閉じた
+-- 自軍の門の前で、戻る位置と saki が門の向こうなら跳び越えさせる（#467）
+local function aruku(id: string, model: Model, humanoid: Humanoid, root: BasePart, saki: Jonin.Point, now: number)
 	local item = itemOf(id)
 	if not item or not item.iru or item.tobu or StageService.getPhase() ~= "Battle" then
 		return
@@ -292,6 +298,7 @@ local function aruku(id: string, model: Model, humanoid: Humanoid, root: BasePar
 	local mon, x, z = IkikiTobi.koeruOf(
 		{ x = position.X, z = position.Z },
 		home,
+		saki,
 		MonService.tojitaOf(),
 		item.shogun.gun,
 		jibunOf(item)

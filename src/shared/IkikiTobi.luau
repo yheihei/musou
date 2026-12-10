@@ -78,11 +78,13 @@ local function jibunNoMon(mon: Mon, gun: string, jibun: (string) -> boolean): bo
 	return jibun(mon.kyotenA) and jibun(mon.kyotenB)
 end
 
--- 個体の位置 ichi から戻る位置 home へ向かう将（軍 gun、jibun(拠点 ID) は将の軍の拠点か）が越える閉じた門と着地点。
--- 越える門が無ければ nil
+-- 個体の位置 ichi で止まった将（軍 gun、jibun(拠点 ID) は将の軍の拠点か。戻る位置 home）が越える閉じた門と着地点。歩こうと
+-- している先 saki（戻る位置か、狙う相手へ寄る位置）も戻る位置と同じ向こう側にある時だけ越える（追う範囲の外の相手へ向かって
+-- 戻る位置の側から跳び戻らない）。越える門が無ければ nil
 function IkikiTobi.koeruOf(
 	ichi: { x: number, z: number },
 	home: { x: number, z: number },
+	saki: { x: number, z: number },
 	tojita: { Mon },
 	gun: string,
 	jibun: (string) -> boolean,
@@ -94,9 +96,10 @@ function IkikiTobi.koeruOf(
 	local bestKyori = math.huge
 	for _, mon in tojita do
 		local mae = ichi.z - mon.z
-		local saki = home.z - mon.z
-		-- 戻る位置が門の線の向こう（扉の厚みの外）にあって、個体はこちら側
-		if math.abs(saki) <= hanAtsusa or mae * saki >= 0 then
+		local modoru = home.z - mon.z
+		local muko = saki.z - mon.z
+		-- 戻る位置と歩く先が門の線の向こう（扉の厚みの外）にあって、個体はこちら側
+		if math.abs(modoru) <= hanAtsusa or mae * modoru >= 0 or math.abs(muko) <= hanAtsusa or mae * muko >= 0 then
 			continue
 		end
 		if math.abs(mae) > p.ChikaKyori or math.abs(ichi.x - mon.x) > mon.haba / 2 + p.YokoKyori then

@@ -884,10 +884,10 @@ local aiteByGun: { [Gun.Gun]: Aite } = { Tekigun = MEMBER_AITE, Mikatagun = ENEM
 -- 近いので、ローカルを増やさずモジュールの表に持つ（下の shoAite・tasuAiteList・ateruListOf も同じ理由で表に持つ）
 JoninKotaiService.goeiAite = nil :: GoeiAite?
 
--- 戻る位置へ歩く個体の知らせ先（#467。IkikiService が登録する。行き来する将の、閉じた自軍の門の跳び越え）。aruku は戻る位置へ
--- 歩こうとするたびに呼ぶ。tobu が true の間（跳んでいる間）は、updateKotai は型も歩きも出さない
+-- 歩く個体の知らせ先（#467。IkikiService が登録する。行き来する将の、閉じた自軍の門の跳び越え）。aruku は戻る位置か、狙う相手へ
+-- 寄る位置 saki へ歩こうとするたびに呼ぶ。tobu が true の間（跳んでいる間）は、updateKotai は型も歩きも出さない
 JoninKotaiService.aruki = nil :: {
-	aruku: (id: string, model: Model, humanoid: Humanoid, root: BasePart, now: number) -> (),
+	aruku: (id: string, model: Model, humanoid: Humanoid, root: BasePart, saki: Kata.Point, now: number) -> (),
 	tobu: (id: string) -> boolean,
 }?
 
@@ -3293,6 +3293,11 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	if Kata.distance(here, goal) > STOP_TOLERANCE then
 		local x, z = MichiShohekiService.nextPoint(here.x, here.z, goal.x, goal.z)
 		kotai.humanoid:MoveTo(Vector3.new(x, position.Y, z))
+		-- 寄る位置へ歩こうとしているのを知らせる（#467。追う範囲が閉じた自軍の門の向こうで、扉に張り付いたら跳び越える）
+		local aruki = JoninKotaiService.aruki
+		if aruki then
+			aruki.aruku(kotai.id, kotai.model, kotai.humanoid, kotai.root, goal, now)
+		end
 	else
 		Hanno.stopWalking(kotai.body)
 		faceToward(kotai, targetPosition, TURN_THRESHOLD)
@@ -3682,7 +3687,7 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		kotai.humanoid:MoveTo(Vector3.new(mx, position.Y, mz))
 		-- 戻る位置へ歩こうとしているのを知らせる（#467。止まったまま閉じた自軍の門の前なら跳び越える）
 		if aruki then
-			aruki.aruku(kotai.id, kotai.model, kotai.humanoid, kotai.root, now)
+			aruki.aruku(kotai.id, kotai.model, kotai.humanoid, kotai.root, { x = hx, z = hz }, now)
 		end
 	else
 		-- 追いかけていた位置へ歩き続けないよう、歩く先も外す
