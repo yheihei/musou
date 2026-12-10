@@ -838,3 +838,25 @@ test(
 		expect(select(2, HokokuOto.handan(state, kanraku, ato, true))).toBe("Narasu")
 	end
 )
+
+test(
+	"策の成否の札（#472）: 成功は良報の歓声、失敗は悪報の太鼓。ほかの良報・悪報と同じ間隔で見て、軍では裏返さない",
+	function()
+		local seiko = HokokuOto.hyojiOf(HokokuOto.new(), HokokuOto.otoSaku("Seiko"), 0, true, MINE)
+		expect({ seiko.oto, seiko.kekka, seiko.kanki, seiko.kei, seiko.dedokoro }).toEqual(
+			{ HokokuOto.OTO.Ryoho, "Narasu", "Ryoho", "Ryoho", "Saku.Seiko" } :: { any }
+		)
+		local shippai = HokokuOto.hyojiOf(HokokuOto.new(), HokokuOto.otoSaku("Shippai"), 0, true, "Tekigun")
+		expect({ shippai.oto, shippai.kekka, shippai.kanki, shippai.kei }).toEqual(
+			{ HokokuOto.OTO.Akuho, "Narasu", nil, "Akuho" } :: { any }
+		)
+		-- 失敗の時に同時に出る「敵の士気が上昇！」の太鼓の直後は重ねない
+		local state = HokokuOto.new()
+		HokokuOto.hyojiOf(state, HokokuOto.otoShiki("Josho", "Tekigun"), 10, true, MINE)
+		local kasanaru = HokokuOto.hyojiOf(state, HokokuOto.otoSaku("Shippai"), 10.1, true, MINE)
+		expect({ kasanaru.oto, kasanaru.kekka }).toEqual({ nil, "Kankaku" } :: { any })
+		-- 鳴らせない間（戦闘の外）は鳴らさない。表に無い済み方は中立
+		expect(HokokuOto.hyojiOf(HokokuOto.new(), HokokuOto.otoSaku("Seiko"), 0, false, MINE).kekka).toBe("Mienai")
+		expect(HokokuOto.hyojiOf(HokokuOto.new(), HokokuOto.otoSaku("x"), 0, true, MINE).kekka).toBe("Chuuritsu")
+	end
+)

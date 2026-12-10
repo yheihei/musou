@@ -224,6 +224,29 @@ local gyo: { { string } } = {
 	},
 	{ "Dankai.Iga4Tomoshibi.Mikaeri", "守れば: 雨乞いの祈りが始まる", "If held: the rain prayer begins" },
 	{ "Dankai.Iga4Inori.Mikaeri", "守れば: 雨で鉄砲が止まる", "If held: rain stops their guns" },
+	-- 策の成否の札（#472。Dankai.luau の段の欄 sakuFuda、組むのは SakuFuda.luau）。見出しは「{策の名} 成功／失敗」、下の 1 行は
+	-- 変わったこと（見返りの 1 行 Mikaeri と同じ中身。失敗は表の冒頭の「策の成功と失敗」の失敗の欄）。文は 14px で 260px 以内
+	-- （SakuFuda.spec）。四方の灯は失敗しない段なので失敗の行が無い
+	{ "Dankai.Saku.Seiko", "{saku} 成功", "{saku}: Success" },
+	{ "Dankai.Saku.Shippai", "{saku} 失敗", "{saku}: Failed" },
+	{ "Dankai.Iga4Monomi.Saku", "物見", "Lookouts" },
+	{ "Dankai.Iga4Monomi.SakuSeiko", "祭壇へ来る鉄砲隊が 1 つ減る", "Fewer guns at the altar" },
+	{
+		"Dankai.Iga4Monomi.SakuShippai",
+		"雨乞いがばれ、祭壇へ鉄砲隊が来る",
+		"Ritual spotted: guns head to altar",
+	},
+	{ "Dankai.Iga4Yodo.Saku", "陽動", "Diversion" },
+	{ "Dankai.Iga4Yodo.SakuSeiko", "尾根の鉄砲が祭壇へ向かない", "No ridge guns at the altar" },
+	{ "Dankai.Iga4Yodo.SakuShippai", "尾根の鉄砲隊が祭壇へ来る", "Ridge guns head to the altar" },
+	{ "Dankai.Iga4Kayaku.Saku", "火薬", "Powder" },
+	{ "Dankai.Iga4Kayaku.SakuSeiko", "鉄砲の込め直しが遅くなる", "Their guns reload slower" },
+	{ "Dankai.Iga4Kayaku.SakuShippai", "灯を守る時が長くなる", "Lamps take longer to guard" },
+	{ "Dankai.Iga4Tomoshibi.Saku", "四方の灯", "Altar Lamps" },
+	{ "Dankai.Iga4Tomoshibi.SakuSeiko", "雨乞いの祈りが始まる", "The rain prayer begins" },
+	{ "Dankai.Iga4Inori.Saku", "最後の祈り", "Final Prayer" },
+	{ "Dankai.Iga4Inori.SakuSeiko", "雨で鉄砲が止まる", "Rain stops their guns" },
+	{ "Dankai.Iga4Inori.SakuShippai", "雨は来ず、鉄砲が三段撃ちに", "No rain: three-rank volleys" },
 	-- 段階の目標の指示（伊賀4「雑賀の山の決戦」の 1〜8 段。#416）。形は上の伊賀2 と同じ。日本語の元は Serifu.luau の
 	-- DankaiIga4*（1 文字でも違えば MojiHyoIga4.spec が落ちる）。場所と人の名前は MojiHyoNames の英語にそろえ、英語は
 	-- 知らせの並びの見出し（1 行）に 14px で入る長さ（docs/i18n/hud.md の「段階の目標（伊賀4）」）

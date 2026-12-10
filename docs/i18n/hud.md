@@ -1001,6 +1001,31 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Dankai.Iga4Tomoshibi.Mikaeri` | 四方の灯の番 | 守れば: 雨乞いの祈りが始まる | If held: the rain prayer begins | 243px | 訳案 |
 | `Dankai.Iga4Inori.Mikaeri` | 最後の祈りの番 | 守れば: 雨で鉄砲が止まる | If held: rain stops their guns | 234px | 訳案 |
 
+#### 策の成否の札（伊賀4。#472）
+
+策の段が済んだ時（成功・失敗・時間切れ）に、知らせの並びへ 1 枚出す（`HikeiNoticeController` の `naibu.showSaku`。組むのは `SakuFuda.luau`、文のキーは段の表の欄 `sakuFuda`。伊賀1〜3 には欄が無い）。見出しは「{策の名} 成功／失敗」、下の 1 行は変わったこと。
+成功の 1 行は上の見返りの 1 行と同じ中身、失敗の 1 行は `Dankai.luau` の伊賀4 の冒頭の「策の成功と失敗」の表の失敗の欄（士気の上昇は「敵の士気が上昇！」の札が別に出るので書かない）。四方の灯は失敗しない段なので、成功の札だけ。
+見出しは 24px から 14px まで縮み、下の 1 行は 14px で末尾を切る。どちらも 14px で 260px 以内（`SakuFuda.spec.luau` の見積もり。英語は Heavy の字の幅、全角は 1 字 14px）。画面では確かめていない。
+
+| ID | 出る時 | 日本語 | 英訳案 | 状態 |
+|---|---|---|---|---|
+| `Dankai.Saku.Seiko` | 札の見出し（成功）。`{saku}` は策の名 | {saku} 成功 | {saku}: Success | 訳案 |
+| `Dankai.Saku.Shippai` | 札の見出し（失敗・時間切れ） | {saku} 失敗 | {saku}: Failed | 訳案 |
+| `Dankai.Iga4Monomi.Saku` | 物見の策の名 | 物見 | Lookouts | 訳案 |
+| `Dankai.Iga4Monomi.SakuSeiko` | 物見の成功 | 祭壇へ来る鉄砲隊が 1 つ減る | Fewer guns at the altar | 訳案 |
+| `Dankai.Iga4Monomi.SakuShippai` | 物見の失敗 | 雨乞いがばれ、祭壇へ鉄砲隊が来る | Ritual spotted: guns head to altar | 訳案 |
+| `Dankai.Iga4Yodo.Saku` | 陽動の策の名 | 陽動 | Diversion | 訳案 |
+| `Dankai.Iga4Yodo.SakuSeiko` | 陽動の成功 | 尾根の鉄砲が祭壇へ向かない | No ridge guns at the altar | 訳案 |
+| `Dankai.Iga4Yodo.SakuShippai` | 陽動の失敗 | 尾根の鉄砲隊が祭壇へ来る | Ridge guns head to the altar | 訳案 |
+| `Dankai.Iga4Kayaku.Saku` | 火薬の策の名 | 火薬 | Powder | 訳案 |
+| `Dankai.Iga4Kayaku.SakuSeiko` | 火薬の成功 | 鉄砲の込め直しが遅くなる | Their guns reload slower | 訳案 |
+| `Dankai.Iga4Kayaku.SakuShippai` | 火薬の失敗 | 灯を守る時が長くなる | Lamps take longer to guard | 訳案 |
+| `Dankai.Iga4Tomoshibi.Saku` | 四方の灯の名 | 四方の灯 | Altar Lamps | 訳案 |
+| `Dankai.Iga4Tomoshibi.SakuSeiko` | 四方の灯の成功（失敗しない段） | 雨乞いの祈りが始まる | The rain prayer begins | 訳案 |
+| `Dankai.Iga4Inori.Saku` | 最後の祈りの名 | 最後の祈り | Final Prayer | 訳案 |
+| `Dankai.Iga4Inori.SakuSeiko` | 最後の祈りの成功 | 雨で鉄砲が止まる | Rain stops their guns | 訳案 |
+| `Dankai.Iga4Inori.SakuShippai` | 最後の祈りの失敗 | 雨は来ず、鉄砲が三段撃ちに | No rain: three-rank volleys | 訳案 |
+
 ### 窮地の知らせと目標（伊賀3）
 
 #339（本人の依頼 2026-12-05「罠が発動 -> 味方将を救え -> 救えないと士気が下がる」）から、味方の将が伏兵に囲まれる罠（窮地。`Dankai.luau` の段の表の `kyuchi`。伊賀3 の 2 段の令と紫苑）の知らせと目標を出す。

@@ -60,7 +60,17 @@ local ObiJun = {}
 -- Uchitori は敵の将（相手の軍の上忍）の撃破の知らせ（GundanNotice の Uchitori）。Gekiha は敵の将の撃破を伝えるほかの札
 -- （相手の軍の上忍の一時退避・予備兵なし。HokokuOto.gekihaFudaKa。#382）。Gundan はほかの上忍の軍団の知らせ
 -- Kyoteki は倒せない強敵が現れた知らせ（GundanNotice の Kyoteki。本人 2026-12-07「強敵の知らせは優先して表示してほしい」）
-export type Shurui = "Mokuhyo" | "Kiki" | "Hikei" | "Uchitori" | "Gekiha" | "Gundan" | "Seiatsu" | "Shiki" | "Kyoteki"
+export type Shurui =
+	"Mokuhyo"
+	| "Kiki"
+	| "Hikei"
+	| "Uchitori"
+	| "Gekiha"
+	| "Gundan"
+	| "Seiatsu"
+	| "Shiki"
+	| "Kyoteki"
+	| "Saku"
 
 -- 待っている知らせ 1 件
 export type Ken = {
@@ -124,7 +134,7 @@ end
 
 -- 捨てない種類か（上限を超えても、待ちすぎでも出す）。目標の指示・秘計の知らせ・敵の将の撃破の知らせ・敵の将の
 -- 一時退避と予備兵なしの知らせ（#382。捨てると撃破の歓声も消える）・自分の軍の拠点の制圧の知らせ（#225 の PM判断
--- 2026-11-30「拠点制圧の音と札はいつも出す」）
+-- 2026-11-30「拠点制圧の音と札はいつも出す」）・策の成否の札（#472。1 出撃に策の数だけ。捨てると何が変わったかが残らない）
 function ObiJun.sutenaiOf(shurui: Shurui): boolean
 	return shurui == "Mokuhyo"
 		or shurui == "Hikei"
@@ -132,6 +142,7 @@ function ObiJun.sutenaiOf(shurui: Shurui): boolean
 		or shurui == "Gekiha"
 		or shurui == "Seiatsu"
 		or shurui == "Kyoteki"
+		or shurui == "Saku"
 end
 
 -- 上忍の軍団の知らせ（GundanNotice）の種類。kiki は自分の軍の上忍の一時退避・予備兵なし・撤退か

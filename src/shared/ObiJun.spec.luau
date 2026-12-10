@@ -266,6 +266,8 @@ test(
 			expect(ObiJun.sutenaiOf(shurui)).toBe(false)
 		end
 		expect(ObiJun.sutenaiOf("Seiatsu")).toBe(true)
+		-- 策の成否の札（#472）も捨てない
+		expect(ObiJun.sutenaiOf("Saku")).toBe(true)
 		expect(table.concat(ObiJun.SUTERU_JUN, ",")).toBe("Shiki,Gundan,Kiki")
 		-- 撃破の知らせだけが上限を超えて届いても、1 つも捨てない
 		local dake = ObiJun.new()

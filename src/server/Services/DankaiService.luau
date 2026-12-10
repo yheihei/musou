@@ -52,6 +52,8 @@
 --   失敗として進む（記録は JikanGire でなく Shippai → Sunda）。番が来た時に将がもう倒れている時も、その評価で失敗として
 --   進む（#405 の PM判断 2026-12-08 09:10。今倒れているかを taoreteiru で Dankai.susumu に渡す。秒は進まず、段の番を読む
 --   狙撃も飛ばない）
+-- - 策の成否の札（#472。段の欄 sakuFuda）: 済んだ札の段を全部並べた値（SakuFuda.textOf）を workspace の Attribute
+--   （SakuFuda.ATTRIBUTE）に書く。画面（HikeiNoticeController）が前の値と比べ、増えた段の札を知らせの並びに出す
 -- - 番の間だけ守る将を留める（耐える段の条件の欄 tomeru。#447）: 評価のたびに Dankai.tomeruOf で今留める将を引き、持ち場
 --   （条件の拠点の中心）と半径を JoninService.setTomeru へ渡す。番が過ぎた・失敗が決まった・戦闘のフェーズでなくなったら
 --   放す（記録は Tomeru・TomeruOwari。窓口の DumpDankai の tomeru に、留めている将・半径・持ち場からの今の距離）
@@ -80,6 +82,7 @@ local Heiki = require(ReplicatedStorage.Shared.Heiki)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Keshiki = require(ReplicatedStorage.Shared.Keshiki)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
+local SakuFuda = require(ReplicatedStorage.Shared.SakuFuda)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local ShiroEnjo = require(ReplicatedStorage.Shared.ShiroEnjo)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
@@ -271,6 +274,8 @@ local function publish()
 	workspace:SetAttribute(IMA_ATTRIBUTE, if dan then dan.id else "")
 	-- 済んだ策の済み方（#405。失敗しうる段の成功・失敗）
 	workspace:SetAttribute(Dankai.SAKU_ATTRIBUTE, if current then Dankai.sakuTextOf(current) else "")
+	-- 済んだ策の札の段（#472。段の欄 sakuFuda。画面が前の値と比べて、増えた段の札を知らせの並びに出す）
+	workspace:SetAttribute(SakuFuda.ATTRIBUTE, if current then SakuFuda.textOf(current) else "")
 	if bun then
 		local taisho = Dankai.taishoText(torikaesu)
 		workspace:SetAttribute(MOKUHYO_ATTRIBUTE, bun)

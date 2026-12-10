@@ -34,6 +34,11 @@
 -- TobidoguService が Folder の Attribute（Tobidogu.SOGEKI_SHIRASE_ATTRIBUTE）に書く連番の変化を見る（新しい Remote は作らない）。
 -- 帯は狙う秒（3 秒）の後に撃たれるので、台詞の順番を待たずに出す（ObiKanri.shirase の kiken）。確認用に、List の Attribute
 -- に出した回数（SogekiShiraseKaisu）と最後の文（SaigoSogekiShirase）を書く
+-- 策の成否の札（#472。「物見 成功」と変わったことを 1 行。文と決まりは ReplicatedStorage.Shared.SakuFuda、文は段の表の欄
+-- sakuFuda のキー）も、同じ並びに同じ枠と秒数で出す。成功は自分の軍の色、失敗は秘計の失敗と同じ灰色の帯。サーバーの
+-- DankaiService が workspace の Attribute（SakuFuda.ATTRIBUTE）に書く済んだ札の段の並びの増えた分を見る（新しい Remote は
+-- 作らない）。札が見えたコマで成功は歓声、失敗は太鼓（HokokuOto の Saku）。確認用に、List の Attribute に出した回数
+-- （SakuFudaKaisu）と最後の札（SaigoSakuFuda。「段 ID:Seiko」）を書く
 -- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」「アトザを撃破せよ！」。MokuhyoKanri の teijiSareta）も、同じ並びに
 -- 同じ枠と秒数で、金の帯と見出しだけで出す（効果音 Mokuhyo.OTO は、合図が届いた時に MokuhyoKanri.todoita が鳴らす。#314）。
 -- ほかの知らせが続いても押し出さず（件数に数えない）、
@@ -329,6 +334,8 @@ kaisu.raishuMachiKaisu = 0
 kaisu.raishuKaisu = 0
 -- 出した狙撃の知らせ（#478）の数（確認用。List の Attribute の SogekiShiraseKaisu）
 kaisu.sogekiShiraseKaisu = 0
+-- 出した策の成否の札（#472）の数（確認用。List の Attribute の SakuFudaKaisu）
+kaisu.sakuFudaKaisu = 0
 -- 並びにある目標の指示の枠（#184。ほかの知らせで押し出さない。戦闘の外に出たらまとめて消す）と、出した回数（確認用の Attribute に書く）
 local mokuhyoOf: { [Frame]: boolean } = {}
 -- 残して出している目標の枠の記録（下の nokoshi。型の別名はローカルを増やさない）
@@ -3578,6 +3585,31 @@ function naibu.showSogeki(text: string)
 	list:SetAttribute("SaigoSogekiShirase", text)
 end
 
+-- 策の成否の札（#472。ReplicatedStorage.Shared.SakuFuda）。見出し「{策の名} 成功／失敗」と、変わったことを 1 行。成功は自分の
+-- 軍の色、失敗は秘計の失敗と同じ灰色の帯。文は出す時の言語で組む。札が見えたコマで、成功は歓声・失敗は太鼓（#381。
+-- HokokuOto の Saku）。札の欄の無い段は出さない
+function naibu.showSaku(stageId: string, danId: string, kekka: string)
+	local SakuFuda = require(ReplicatedStorage.Shared.SakuFuda)
+	local fuda = SakuFuda.fudaOf(stageId, danId, if kekka == "Shippai" then "Shippai" else "Seiko")
+	if not fuda then
+		return
+	end
+	showPanel(
+		fuda.midashi,
+		fuda.bun,
+		if fuda.seiko then Colors.Gun[PLAYER_GUN] else FAILURE_COLOR,
+		not fuda.seiko,
+		true,
+		nil,
+		nil,
+		nil,
+		HokokuOto.otoSaku(kekka)
+	)
+	kaisu.sakuFudaKaisu += 1
+	list:SetAttribute("SakuFudaKaisu", kaisu.sakuFudaKaisu)
+	list:SetAttribute("SaigoSakuFuda", `{danId}:{kekka}`)
+end
+
 -- 今の段の目標（#159。workspace の Attribute の Dankai.MOKUHYO_ATTRIBUTE）を、知らせの並びに残して出すかを決め直す。
 -- 段階の目標のあるステージの、戦闘の出撃メンバーの間だけ、目標の指示と同じ金の帯の枠を1つ出しておく（showPanel の消す予約はやめる）。
 -- 段が進んだら同じ枠の文を替え、全部済むか戦闘の出撃メンバーの間から外れたら消す。音は鳴らさない（届いた指示が鳴らす）。
@@ -4469,6 +4501,26 @@ function HikeiNoticeController.start()
 				ObiKanri.shirase("Kiki", nil, function()
 					naibu.showSogeki(text)
 				end, "Sogeki", true)
+			end
+		end)
+	end)
+	-- 策の成否の札（#472）。サーバーの DankaiService が、済んだ札の段を全部並べた値を workspace の Attribute
+	-- （SakuFuda.ATTRIBUTE）に書く。前に見た値から増えた段ごとに 1 枚出す（1 回の評価で 2 つ済んでも落とさない）。最初に見た
+	-- 値は覚えるだけ。出撃メンバーの戦闘の間だけ出す
+	task.spawn(function()
+		local SakuFuda = require(ReplicatedStorage.Shared.SakuFuda)
+		local mita = workspace:GetAttribute(SakuFuda.ATTRIBUTE)
+		workspace:GetAttributeChangedSignal(SakuFuda.ATTRIBUTE):Connect(function()
+			local ima = workspace:GetAttribute(SakuFuda.ATTRIBUTE)
+			local atarashi = SakuFuda.atarashiOf(mita, ima)
+			mita = ima
+			if not GekihaHyoji.isActive() then
+				return
+			end
+			for _, each in atarashi do
+				ObiKanri.shirase("Saku", nil, function()
+					naibu.showSaku(each.stageId, each.dan, each.kekka)
+				end, `Saku:{each.dan}`)
 			end
 		end)
 	end)

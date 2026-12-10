@@ -52,6 +52,8 @@ local KAISU_ATTRIBUTE: { [HokokuOto.OtoShurui]: string } = {
 	Gekiha = "ShoGekihaKaisu",
 	Mokuhyo = "MokuhyoKaisu",
 	Kanraku = "KanrakuKaisu",
+	-- 策の成否の札（#472）
+	Saku = "SakuKaisu",
 }
 
 local state = HokokuOto.new()

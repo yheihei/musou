@@ -240,6 +240,9 @@ export type Moshi = { dan: string, shippai: boolean }
 -- 失敗しうる段の済み方（#405）。Seiko は条件を満たして済んだ、Shippai は時間切れか、耐える段の将が倒れて進んだ
 export type SakuKekka = "Seiko" | "Shippai"
 
+-- 策の成否の札の文のキー（段の欄 sakuFuda。#472）
+export type SakuFudaKeys = { na: string, seiko: string, shippai: string? }
+
 export type Dan = {
 	id: string,
 	-- 番が来たときに出す目標の指示の ID（Serifu.luau の表）
@@ -248,6 +251,10 @@ export type Dan = {
 	-- （Dankai.<ステージ ID><段 ID>.Mikaeri）。サーバーが符号で workspace に書き（MIKAERI_ATTRIBUTE）、画面が今の言語の文に
 	-- 解く。省くと何も出さない（段 ID・ステージ ID で分けない）
 	mikaeri: string?,
+	-- 策の成否の札（#472。SakuFuda.luau）。この段が済んだ時に、知らせの並びへ「{策の名} 成功／失敗」と変わったことを 1 行
+	-- 出す。na は策の名、seiko・shippai は変わったことの 1 行（どれも画面の文字の表 MojiHyoHud のキー。中身は見返りの 1 行
+	-- mikaeri と同じ）。失敗しない段は shippai を省く。欄の無い段は札を出さない（段 ID・ステージ ID で分けない）
+	sakuFuda: SakuFudaKeys?,
 	joken: Joken,
 	-- 済んだときの効果（並べた順に起こす）。省くと何も起こさない
 	koka: { Koka }?,
@@ -895,6 +902,11 @@ definitions.Iga4 = {
 			id = "Monomi",
 			mokuhyo = "DankaiIga4Monomi",
 			mikaeri = "Dankai.Iga4Monomi.Mikaeri",
+			sakuFuda = {
+				na = "Dankai.Iga4Monomi.Saku",
+				seiko = "Dankai.Iga4Monomi.SakuSeiko",
+				shippai = "Dankai.Iga4Monomi.SakuShippai",
+			},
 			joken = { shurui = "Seiatsu", kyotenList = { "MonomiNishi", "NakaHayashi", "HigashiSawa" } },
 			seigenByo = 180,
 			-- この段の番の間、伏せ鉄砲（西・東。下の kyuchi）が物見へ向かう味方の将を囲む（#407）
@@ -930,6 +942,11 @@ definitions.Iga4 = {
 			id = "Yodo",
 			mokuhyo = "DankaiIga4Yodo",
 			mikaeri = "Dankai.Iga4Yodo.Mikaeri",
+			sakuFuda = {
+				na = "Dankai.Iga4Yodo.Saku",
+				seiko = "Dankai.Iga4Yodo.SakuSeiko",
+				shippai = "Dankai.Iga4Yodo.SakuShippai",
+			},
 			joken = { shurui = "Seiatsu", kyotenList = { "OneGuchi" } },
 			seigenByo = 240,
 			-- この段の番の間、久遠の伏兵（下の kyuchi の 3 行）が陽動の 3 人を囲む（#407）
@@ -966,6 +983,11 @@ definitions.Iga4 = {
 			id = "Kayaku",
 			mokuhyo = "DankaiIga4Kayaku",
 			mikaeri = "Dankai.Iga4Kayaku.Mikaeri",
+			sakuFuda = {
+				na = "Dankai.Iga4Kayaku.Saku",
+				seiko = "Dankai.Iga4Kayaku.SakuSeiko",
+				shippai = "Dankai.Iga4Kayaku.SakuShippai",
+			},
 			joken = { shurui = "Seiatsu", kyotenList = { "KuraNishi", "KuraHigashi" } },
 			seigenByo = 240,
 			koka = {
@@ -1016,6 +1038,10 @@ definitions.Iga4 = {
 			id = "Tomoshibi",
 			mokuhyo = "DankaiIga4Tomoshibi",
 			mikaeri = "Dankai.Iga4Tomoshibi.Mikaeri",
+			sakuFuda = {
+				na = "Dankai.Iga4Tomoshibi.Saku",
+				seiko = "Dankai.Iga4Tomoshibi.SakuSeiko",
+			},
 			joken = { shurui = "HeikiZenin", heikiList = IGA4_TOMOSHIBI },
 			koka = {
 				{
@@ -1033,6 +1059,11 @@ definitions.Iga4 = {
 			id = "Inori",
 			mokuhyo = "DankaiIga4Inori",
 			mikaeri = "Dankai.Iga4Inori.Mikaeri",
+			sakuFuda = {
+				na = "Dankai.Iga4Inori.Saku",
+				seiko = "Dankai.Iga4Inori.SakuSeiko",
+				shippai = "Dankai.Iga4Inori.SakuShippai",
+			},
 			-- 番の間だけ、岩爺を祭壇の中心から 8 の中に留める（#447。迎え撃ちで祭壇を離れず、狙撃の帯が祭壇の上に収まる）
 			joken = { shurui = "Taeru", jonin = "KariGanziRen", byo = 30, kyoten = "Saidan", tomeru = { hankei = 8 } },
 			koka = {

@@ -65,11 +65,12 @@ export type State = {
 
 -- 画面に出した情報の音の種類（#381）。足元の帯の札（Gundan 上忍の軍団の知らせ・Shiki 士気の知らせ・Kiki 危機と来襲・
 -- Seiatsu 拠点制圧・Hikei 秘計の発動）、札の出ない敵将の撃破（Gekiha）、上の目標の行（Mokuhyo）、戦況の拠点の色（Kanraku
--- 自分の軍の拠点の陥落）
-export type OtoShurui = "Gundan" | "Shiki" | "Kiki" | "Seiatsu" | "Hikei" | "Gekiha" | "Mokuhyo" | "Kanraku"
+-- 自分の軍の拠点の陥落）、策の成否の札（Saku。#472）
+export type OtoShurui = "Gundan" | "Shiki" | "Kiki" | "Seiatsu" | "Hikei" | "Gekiha" | "Mokuhyo" | "Kanraku" | "Saku"
 
 -- 画面に出した情報 1 件の音の札（#381）。知らせを出す側が作り、出した時に HokokuOtoKanri.hyoji へ渡す。kind・gun・name は
--- Gundan（上忍の軍団の知らせの種類・上忍の軍・表示名）と Shiki（士気の知らせの種類・士気を上げた軍）だけが使う
+-- Gundan（上忍の軍団の知らせの種類・上忍の軍・表示名）と Shiki（士気の知らせの種類・士気を上げた軍）が使い、Saku（策の成否の
+-- 札）は kind に済み方（Seiko・Shippai）を入れる
 export type Oto = {
 	shurui: OtoShurui,
 	kind: string?,
@@ -140,6 +141,11 @@ HokokuOto.KEI = {
 		Gekiha = "Ryoho",
 		Seiatsu = "Ryoho",
 		Kiki = "Akuho",
+	},
+	-- 策の成否の札（#472。SakuFuda。プレイヤーの軍の策なので軍で裏返さない）。成功は良報、失敗（時間切れも）は悪報
+	Saku = {
+		Seiko = "Ryoho",
+		Shippai = "Akuho",
 	},
 } :: { [string]: { [string]: Kei } }
 
@@ -293,6 +299,11 @@ function HokokuOto.otoShiki(kind: string, gun: string): Oto
 	return { shurui = "Shiki", kind = kind, gun = gun }
 end
 
+-- 策の成否の札（#472）の音。kekka は済み方（Seiko・Shippai）
+function HokokuOto.otoSaku(kekka: string): Oto
+	return { shurui = "Saku", kind = kekka }
+end
+
 -- 種類だけで決まる音の札（Kiki・Seiatsu・Hikei・Gekiha・Mokuhyo・Kanraku。#381）
 function HokokuOto.otoOf(shurui: OtoShurui): Oto
 	return { shurui = shurui }
@@ -351,6 +362,16 @@ function HokokuOto.hyojiOf(state: State, oto: Oto, now: number, kanou: boolean, 
 	elseif shurui == "Kiki" then
 		kettei.oto, kettei.kekka = HokokuOto.kiki(state, now)
 		kettei.kei = HokokuOto.KEI.Itsumo.Kiki
+	elseif shurui == "Saku" then
+		-- 策の成否の札（#472）。ほかの良報・悪報と同じ間隔で見る（失敗の時に同時に出る「敵の士気が上昇！」の太鼓と重ねない）
+		local kind = oto.kind or "-"
+		local kei = HokokuOto.KEI.Saku[kind]
+		kettei.dedokoro = `Saku.{kind}`
+		kettei.kei = kei or "-"
+		kettei.oto, kettei.kekka = HokokuOto.handan(state, { kei = kei }, now, kanou)
+		if kettei.oto and kei == "Ryoho" then
+			kettei.kanki = "Ryoho"
+		end
 	elseif shurui == "Kanraku" then
 		local kei = HokokuOto.KEI.Kyoten.Kanraku
 		kettei.kei = kei
