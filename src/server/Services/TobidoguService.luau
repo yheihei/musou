@@ -68,7 +68,6 @@ local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
-local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local HeiKumi = require(ReplicatedStorage.Shared.HeiKumi)
@@ -209,8 +208,8 @@ local kataSogekiOf: { [string]: Sogeki } = {}
 local kataSogekiKiroku: { { [string]: any } } = {}
 -- 段の表の狙撃と重なるので、狙撃の型を選ばせなかった回数（#409。確認用）
 local kataSogekiFusagi = 0
--- 祝詞の型（#410）で最後に光らせた時（出撃からの秒 t と、光らせた隊の数 kazu。確認用）
-local hagemashi: { t: number, kazu: number }? = nil
+-- 祝詞の型（#410）で最後に光らせた時（出撃からの秒 t と、光らせた隊の数 kazu と、粒を付けた体の数 karada。確認用）
+local hagemashi: { t: number, kazu: number, karada: number }? = nil
 -- 窓口の SetTobidoguAme の値（天気を変えずに、飛び道具だけ雨として試す）
 local ameShiken = false
 -- 前の周期に雨だったか（戦闘の外・出撃の直後は nil。雨が降り出した瞬間を見つける）
@@ -1296,17 +1295,19 @@ function TobidoguService.kataSogekiEraberuKa(iteId: string, byo: number): boolea
 end
 
 -- 祝詞の型（#410。弁天。型の欄 Norito）の見た目: 軍 gun の飛び道具の隊のうち、隊の位置が (x, z) から norito.Hankei の内の
--- 隊の足元に、norito.Iro の輪（半径 norito.Wa）を byo 秒出す（鉄砲隊が強まる見た目。撃ち方は変えない）。出した隊の数を返す
+-- 持ち場で構えている隊の、出ている体の頭の上へ norito.Iro の光の粒を byo 秒昇らせる（Vfx.noboruHikari。1 隊で
+-- NoboruHikari.KaradaMax の体まで。地面に範囲は描かない。#410 の PM判断 2026-12-10 08:45。鉄砲隊が強まる見た目で、撃ち方は
+-- 変えない）。体の出ていない隊（誰も近くにいない）は数えるだけ。光らせた隊の数を返す
 function TobidoguService.hagemasu(
 	gun: string,
 	x: number,
 	z: number,
-	norito: { Hankei: number, Wa: number, Iro: { number } },
+	norito: { Hankei: number, Iro: { number } },
 	byo: number
 ): number
-	local kazu = 0
 	local iro = Color3.fromRGB(norito.Iro[1], norito.Iro[2], norito.Iro[3])
-	local shape = HitShape.fromDef({ Kind = "Ring", Inner = 0, Radius = norito.Wa }, Config.Hitbox.Height)
+	local tai: { [string]: number } = {}
+	local kazu = 0
 	for _, butai in ButaiService.list() do
 		local dx, dz = butai.position.x - x, butai.position.z - z
 		-- 持ち場で構えている隊だけ（伏兵の伏せ鉄砲・兵の尽きた隊・雨で撃てない隊は光らせない。mochibaOf と同じ決まり）
@@ -1315,12 +1316,24 @@ function TobidoguService.hagemasu(
 			and dx * dx + dz * dz <= norito.Hankei * norito.Hankei
 			and TobidoguService.mochibaOf(butai.id)
 		then
-			local ichi = Vector3.new(butai.position.x, 0, butai.position.z)
-			Vfx.area(shape, { position = ichi, look = Vector3.new(0, 0, -1) }, jimenOf(ichi.X, ichi.Z, 0), iro, byo)
+			tai[butai.id] = 0
 			kazu += 1
 		end
 	end
-	hagemashi = { t = math.round((os.clock() - hajime) * 10) / 10, kazu = kazu }
+	local karada = 0
+	local jogen = Config.Kata.NoboruHikari.KaradaMax
+	for _, target in EnemyService.getTargets(gun :: Gun.Gun) do
+		local model = target.ref
+		local butaiId = EnemyService.butaiOf(model)
+		local tsuketa = if butaiId then tai[butaiId] else nil
+		local root = model.PrimaryPart or model:FindFirstChild("HumanoidRootPart")
+		if butaiId and tsuketa and tsuketa < jogen and root and root:IsA("BasePart") then
+			Vfx.noboruHikari(root, iro, byo)
+			tai[butaiId] = tsuketa + 1
+			karada += 1
+		end
+	end
+	hagemashi = { t = math.round((os.clock() - hajime) * 10) / 10, kazu = kazu, karada = karada }
 	return kazu
 end
 
@@ -1450,7 +1463,8 @@ local function registerDebugCommands()
 			.. "kataSogeki は狙撃の型（#409。孫市の一発必中）の、狙っている発 nerai（撃つ将 → 相手 mato・撃つまでの秒 nokori・"
 			.. "帯が止まるまでの秒 kotei）と、最近の発の結果 kiroku（上の kekka に、型をやめた Yameta。Hazure は相手が帯の外。#409 の"
 			.. "帯は同時に 1 本まで: 同じ将の段の表の行が狙っていたので狙わなかった Fusagari・行が狙い始めたので捨てた Yuzutta）と、"
-			.. "段の表の行と重なるので狙撃の型を選ばせなかった回数 fusagi",
+			.. "段の表の行と重なるので狙撃の型を選ばせなかった回数 fusagi。hagemashi は祝詞の型（#410）で最後に光らせた時の、"
+			.. "出撃からの秒 t・光らせた隊の数 kazu・頭の上に光の粒を付けた体の数 karada（まだ無ければ false）",
 		function()
 			local now = os.clock()
 			local sogeki = {}

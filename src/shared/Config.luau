@@ -1361,7 +1361,7 @@ export type KataDef = {
 	Sogeki: string?,
 	-- 祝詞の型（#410。弁天）の見た目。型の間、個体から Hankei の内の同じ軍の飛び道具の隊の足元に、色 Iro（RGB）の輪（半径 Wa）を
 	-- 出す（鉄砲隊が強まる見た目。見た目だけ。描くのは TobidoguService.hagemasu）。段の表の shikiJonin の行の欄 kata で出す
-	Norito: { Hankei: number, Wa: number, Iro: { number } }?,
+	Norito: { Hankei: number, Iro: { number } }?,
 	-- 影分身の術（#411。凪紗）。型の予備動作が明けた時に、見た目だけの写しを並べて残す（KagebunshinDef。判定は持たない）。
 	-- 持つのはサーバーの KagebunshinService、描くのはクライアントの BunshinController、決まりは Kagebunshin.luau
 	Kagebunshin: KagebunshinDef?,
@@ -1504,6 +1504,20 @@ export type HanafubukiDef = {
 -- O は尾（Trail）で、Haba は根元の幅、Byo は残る秒、Iro・SakiIro は根元と先の色、Tomei は根元の透明度（先は消える）。
 -- Kona は玉からこぼれる火の粉（ParticleEmitter）で、Rate は 1 秒の粒の数、Jumyo は残る秒（下限と上限）、Hayasa は散る速さ
 -- （下限と上限）、Okisa は出たときの大きさ（消えるまでに 0 へ）、Iro は色、Tomei は出たときの透明度
+-- 体の頭の上へ光の粒が昇る見た目（#410。Vfx.noboruHikari。描くのは各端末で、サーバーは体の芯に発生器を付けるだけ）。地面に範囲を
+-- 描かないので、攻撃の予兆（足元の範囲）と見分けられる。Takasa は体の芯（HumanoidRootPart）から粒の出る所までの高さ（頭の上）、
+-- Rate は 1 秒の粒の数、Jumyo は粒の残る秒（下限と上限）、Hayasa は昇る速さ（下限と上限）、Okisa は出たときの大きさ（消えるまでに
+-- 0 へ）、Hirogari は出る所の広がり（度）、KaradaMax は 1 隊で粒を付ける体の数の上限（多い隊でも発生器を増やしすぎない）
+export type NoboruHikariDef = {
+	Takasa: number,
+	Rate: number,
+	Jumyo: { number },
+	Hayasa: { number },
+	Okisa: number,
+	Hirogari: number,
+	KaradaMax: number,
+}
+
 export type KitsunebiDef = {
 	Shin: number,
 	Soto: number,
@@ -1643,6 +1657,8 @@ export type KataSection = {
 	Hanafubuki: HanafubukiDef,
 	-- 狐火の光る玉の見た目（#293）
 	Kitsunebi: KitsunebiDef,
+	-- 体の頭の上へ光の粒が昇る見た目（#410。祝詞の間の鉄砲隊。Vfx.noboruHikari）
+	NoboruHikari: NoboruHikariDef,
 }
 
 -- 部隊の交戦で上忍どうしが戦う間の、個体の見た目だけの型（KosenFuri.luau。#102）
@@ -9849,7 +9865,7 @@ local Config: Config = {
 			-- 弁天（#410。伊賀4 の祝詞の陣の副将。孫市から雑賀の里を任されている。忍術は祝詞、武器は三味線。NINJAMCP #023）。
 			-- 通常は 撥打ち → 返し撥 → 弦音 の 3 段（右手の撥と三味線の音）。チャージは弦をかき鳴らして足元から音の輪を広げる弦波、
 			-- 大技は三味線の乱れ弾き。祝詞（BentenNorito）は抽選に出さず、段の表の欄 shikiJonin の行（#406。40 秒ごとに雑賀の
-			-- 士気 +2、65 まで）が士気を上げる時に出す（行の欄 kata）。祝詞の間は周りの雑賀の鉄砲隊の足元が光る（Norito）。
+			-- 士気 +2、65 まで）が士気を上げる時に出す（行の欄 kata）。祝詞の間は周りの雑賀の鉄砲隊の頭の上へ金の光の粒が昇る（Norito）。
 			-- 人物の動き（Ugoki）は #408 の体が入ってから同じ型 ID で足す。それまでは仮の体のまま、足元の予兆と体の光と当たりの
 			-- 見た目だけで出す。秒は人物の型の決まりで攻撃の速さで割らない（Tosoku。#410 の PM判断 2026-12-10 08:45）。当たりの形・
 			-- 威力・秒は開発の仮の値
@@ -9940,7 +9956,8 @@ local Config: Config = {
 				-- 祝詞（弁天の忍術。#410 の PM判断 2026-12-09 20:15）。三味線を奏でながら祝詞を唱える（予備動作 2 秒の間、体が光る）。
 				-- 判定は持たない。抽選に出さず（Weight 0）、段の表の shikiJonin の行（#406）が士気を上げる時に、行の欄 kata で
 				-- 出す（型を出している最中・のけぞりの最中は出さない。士気は型を出せなくても上がる）。型の間、弁天から Hankei の内の
-				-- 同じ軍の飛び道具の隊（鉄砲隊）の足元に、Iro の輪（半径 Wa）を出す（強まる見た目。見た目だけで、撃ち方は変えない）。
+				-- 同じ軍の飛び道具の隊（鉄砲隊）の体の頭の上へ、Iro の光の粒を昇らせる（強まる見た目。Kata 節の NoboruHikari。見た目
+				-- だけで、撃ち方は変えない。#410 の PM判断 2026-12-10 08:45: 地面に範囲を描かず、攻撃の予兆と見分ける）。
 				-- 唱えている間に攻撃してのけぞらせれば、祝詞の見た目は止まる
 				BentenNorito = {
 					Tosoku = true,
@@ -9950,7 +9967,7 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.5,
 					Hits = {},
-					Norito = { Hankei = 60, Wa = 8, Iro = { 255, 205, 110 } },
+					Norito = { Hankei = 60, Iro = { 255, 205, 110 } },
 				},
 				-- 乱舞（弁財天の調べ）。三味線を頭上へ掲げて溜め（予兆の円 半径 20 が 2 秒）、乱れ弾きの音の波を 0.3 秒おきに 6 回
 				-- 広げ、最後の一撥で吹き飛ばす（無双の締めは吹き飛ばす決まり）。予兆の 2 秒のうちに円の外へ出る。判定の終わりまで
@@ -10821,6 +10838,17 @@ local Config: Config = {
 				Iro2 = { 255, 165, 205 },
 				Usui = 0.15,
 			},
+		},
+		-- 体の頭の上へ光の粒が昇る見た目（#410。祝詞の間の鉄砲隊。Vfx.noboruHikari）。頭の少し上から細く昇って消える金の粒で、
+		-- 地面には何も描かない。値は見た目の仮（画面で合わせる前）
+		NoboruHikari = {
+			Takasa = 3.2,
+			Rate = 12,
+			Jumyo = { 0.8, 1.3 },
+			Hayasa = { 3, 5 },
+			Okisa = 0.45,
+			Hirogari = 20,
+			KaradaMax = 12,
 		},
 		-- 狐火の光る玉の見た目（#293。イズナの管狐の弾）。青白い芯の玉を薄い光の玉で包み、光と尾と火の粉を付ける。芯は判定の直線の
 		-- 太さ（4）より細くして、玉が通る所の外では当たらないように見せる。値は見た目の仮で、判定には関係しない

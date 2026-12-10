@@ -2698,3 +2698,35 @@ test(
 		expect(string.find(server, "if sogekiFuka then Kata.sogekiNashi(list) else list", 1, true) ~= nil).toBe(true)
 	end
 )
+
+test(
+	"弁天の祝詞（#410）の見た目は、鉄砲隊の体の頭の上へ金の光の粒が昇る形で、地面に範囲を描かない（攻撃の予兆と見分ける）。描き手は共通の口 Vfx.noboruHikari",
+	function()
+		local fs = require("@lune/fs")
+		local norito = (Kata.kojinOf("KariBenten") :: { [string]: Config.KataDef }).BentenNorito
+		-- 輪の半径の欄は無い（色と届く広さだけ）
+		expect(norito.Norito).toEqual({ Hankei = 60, Iro = { 255, 205, 110 } })
+		local def = Config.Kata.NoboruHikari
+		-- 粒は頭の上から出て、上へ昇り、出した秒の後に消える
+		expect(def.Takasa > 2.5).toBe(true)
+		expect(def.Rate > 0 and def.KaradaMax > 0).toBe(true)
+		expect(def.Jumyo[1] > 0 and def.Jumyo[1] <= def.Jumyo[2]).toBe(true)
+		expect(def.Hayasa[1] > 0 and def.Hayasa[1] <= def.Hayasa[2]).toBe(true)
+		local function honbun(path: string, hajimari: string): string
+			local text = fs.readFile(path)
+			local hajime = string.find(text, hajimari, 1, true) :: number
+			local owari = string.find(text, "\nend\n", hajime, true) :: number
+			return string.sub(text, hajime, owari)
+		end
+		local hagemasu = honbun("src/server/Services/TobidoguService.luau", "function TobidoguService.hagemasu(")
+		expect(string.find(hagemasu, "Vfx.noboruHikari(", 1, true) ~= nil).toBe(true)
+		expect(string.find(hagemasu, "Vfx.area", 1, true)).toBe(nil)
+		-- 描き手は出ている体に付け（台の部品を置かない）、端末へ写る Rate・Enabled で出して止める（作った直後の Emit は写らない）
+		local kakite = honbun("src/server/Combat/Vfx.luau", "function Vfx.noboruHikari(")
+		expect(string.find(kakite, "attachment.Parent = root", 1, true) ~= nil).toBe(true)
+		expect(string.find(kakite, "emitter.Enabled = false", 1, true) ~= nil).toBe(true)
+		expect(string.find(kakite, ":Emit(", 1, true)).toBe(nil)
+		expect(string.find(kakite, 'Instance.new("Part")', 1, true)).toBe(nil)
+		expect(string.find(kakite, "Enum.NormalId.Top", 1, true) ~= nil).toBe(true)
+	end
+)

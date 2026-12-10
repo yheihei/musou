@@ -2644,7 +2644,7 @@ local function startRun(
 	if sogeki then
 		require(script.Parent.TobidoguService).kataSogekiNerau(kotai.id, entry.id, aiteRef, sogeki, yobiDosa)
 	end
-	-- 祝詞の型（#410。弁天）は、型の間、周りの同じ軍の鉄砲隊の足元を光らせる（見た目だけ）
+	-- 祝詞の型（#410。弁天）は、型の間、周りの同じ軍の鉄砲隊の頭の上へ光の粒を昇らせる（見た目だけ）
 	local norito = entry.def.Norito
 	if norito then
 		local position = kotai.root.Position

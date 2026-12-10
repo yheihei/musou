@@ -544,6 +544,41 @@ function Vfx.kizetsu(model: Model, root: BasePart, tsuzuku: () -> boolean)
 	end)
 end
 
+-- 体の頭の上へ光の粒が昇る見た目（#410。祝詞の間の鉄砲隊。値は Config.luau の Kata 節の NoboruHikari）。体の芯 root に
+-- Attachment を頭の上の高さで付け、色 iro の粒を byo 秒だけ上へ昇らせて止め、粒が消えたら外す。地面には何も描かない（攻撃の
+-- 予兆の足元の範囲と見分ける）。台の部品は置かず、出ている体に付ける（体と一緒に端末へ届く。世界の原点に置かない #428）。
+-- 作った直後の Emit は端末へ写らないことがあるので、写る値（Rate・Enabled）で出して止める（#208）。出した Attachment を返す
+function Vfx.noboruHikari(root: BasePart, iro: Color3, byo: number): Attachment
+	local def = Config.Kata.NoboruHikari
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "NoboruHikari"
+	attachment.Position = Vector3.new(0, def.Takasa, 0)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Color = ColorSequence.new(iro, Color3.new(1, 1, 1))
+	emitter.Size = NumberSequence.new(def.Okisa, 0)
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.1),
+		NumberSequenceKeypoint.new(0.6, 0.3),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Lifetime = NumberRange.new(def.Jumyo[1], def.Jumyo[2])
+	emitter.Speed = NumberRange.new(def.Hayasa[1], def.Hayasa[2])
+	emitter.EmissionDirection = Enum.NormalId.Top
+	emitter.SpreadAngle = Vector2.new(def.Hirogari, def.Hirogari)
+	emitter.LightEmission = 1
+	emitter.LightInfluence = 0
+	emitter.Rate = def.Rate
+	emitter.Enabled = true
+	emitter.Parent = attachment
+	attachment.Parent = root
+	task.delay(byo, function()
+		emitter.Enabled = false
+	end)
+	Debris:AddItem(attachment, byo + def.Jumyo[2])
+	return attachment
+end
+
 -- 炎の仮エフェクト。扇の中に炎の塊を散らす。扇でない形は形のとおりに描く
 function Vfx.flame(shape: HitShape.Shape, origin: HitShape.Origin)
 	if shape.kind ~= "Sector" then
