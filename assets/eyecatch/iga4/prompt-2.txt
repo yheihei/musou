@@ -1,0 +1,15 @@
+画像生成で1枚作り、作業用の場所に iga-4-yama-2.png として保存する（横長 16:9。ほかのファイルは変えない。添付の画像は書き換えない）。指示文は次のとおり。
+
+Edit the attached image (Image 1, a finished 16:9 key-art card for a ninja action game) and output ONE edited picture of the same size and aspect ratio.
+
+The only change:
+- Remove the smoking pipe (kiseru) from the mouth of the green-haired man with the eyepatch on the left, and remove the wisp of smoke that rises from the pipe. Paint his mouth as a closed, confident smirk (lips closed, no teeth showing, nothing in or near the mouth). Fill the area where the pipe and its smoke were with the rain, mountains and background that would be behind them, in the same style.
+- After the edit there must be no pipe, no cigarette, no cigar, no tobacco, no smoking, no smoke coming from any character's mouth or face, no alcohol and no drugs anywhere in the picture.
+
+Keep everything else exactly as in Image 1:
+- The same composition, framing, camera, character sizes and positions.
+- The left man: the same face, spiky dark green hair, the round black eyepatch with the gold flower crest on the same side as in Image 1, the green eye, the short green goatee, the tattoos, the open black jacket, the white rope belt, the brown gloves, and both revolvers with the muzzle flash and the gunsmoke at the muzzle of the aimed revolver (gunsmoke from the guns stays).
+- The woman with the shamisen on the right: unchanged.
+- The background: the mountain camp, the gun tower, the gunners' volley and their gunsmoke, the rain-prayer altar with its incense smoke, the red maples, the soldiers and banners, the rice paddies, the storm clouds, the rain and the lightning: unchanged.
+- The same colours, brightness, contrast and rendering (thick black outlines, flat cel colouring, painted background).
+- No text, no letters, no kanji, no numbers, no logos, no signature, no watermark, no border, no frame, no UI. One single picture, full bleed.
