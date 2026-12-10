@@ -39,6 +39,7 @@ RIG_OF = {
     # 伊賀4 の雑賀の敵将（#463）。キーは人物ごとの別のファイル（下の IGA4）
     "Nagisa": "nagisa",
     "Ichiya": "ichiya",
+    "Kuon": "kuon",
 }
 # 脚の骨を縮めた体（#326。Skill meshy-character の ashi_mijikaku.py の値）。GLB は縮める前のままなので、解く前に同じ値で骨を縮める
 ASHI = {"Oto": 0.70, "Oen": 0.75, "Uka": 0.73}
@@ -1316,7 +1317,7 @@ for _name, _mod in KOGA.items():
         HITO[_name] = _koga(_mod)
 
 # 伊賀4 の雑賀の敵将（#463。#408 の体が入った人物）のキーも、KOGA と同じ形の別のファイル hito_<id>.py に書く
-IGA4 = {"Nagisa": "nagisa", "Ichiya": "ichiya"}
+IGA4 = {"Nagisa": "nagisa", "Ichiya": "ichiya", "Kuon": "kuon"}
 for _name, _mod in IGA4.items():
     HITO[_name] = _koga(_mod)
 

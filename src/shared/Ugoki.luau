@@ -28,6 +28,7 @@ local UgokiIchiya = require("./UgokiIchiya")
 local UgokiIzuna = require("./UgokiIzuna")
 local UgokiKohaku = require("./UgokiKohaku")
 local UgokiKonga = require("./UgokiKonga")
+local UgokiKuon = require("./UgokiKuon")
 local UgokiNagisa = require("./UgokiNagisa")
 local UgokiOen = require("./UgokiOen")
 local UgokiOto = require("./UgokiOto")
@@ -154,6 +155,7 @@ Ugoki.HYO = {
 	-- 伊賀4 の雑賀の敵将（#463。#408 の体が入った人物。通常の 3 段・チャージ・忍術・乱舞と構え）
 	Nagisa = UgokiNagisa,
 	Ichiya = UgokiIchiya,
+	Kuon = UgokiKuon,
 } :: { [string]: { [string]: Clip } }
 
 -- キャラクター ID から人物へ。上忍の仮の役は前と後の 2 つの ID が同じ人物
@@ -191,6 +193,7 @@ Ugoki.HITO = {
 	-- 伊賀4 の雑賀の敵将（#463）
 	KariNagisa = "Nagisa",
 	KariIchiya = "Ichiya",
+	KariKuon = "Kuon",
 } :: { [string]: string }
 
 -- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞
@@ -266,6 +269,13 @@ Ugoki.KATA = {
 	IchiyaOmoji = "IchiyaOmoji",
 	IchiyaIroha = "IchiyaIroha",
 	IchiyaRanbu = "IchiyaRanbu",
+	KuonTsume = "KuonTsume",
+	KuonHarai = "KuonHarai",
+	KuonHaze = "KuonHaze",
+	KuonOnibiWa = "KuonOnibiWa",
+	KuonNekonome = "KuonNekonome",
+	KuonOnibi = "KuonOnibi",
+	KuonRanbu = "KuonRanbu",
 } :: { [string]: string }
 
 -- 文字から値へ（0〜61）。hito_clips.py の ALPHA と同じ並び
