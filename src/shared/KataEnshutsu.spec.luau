@@ -21,7 +21,7 @@ local JUTSU = Config.Kata.Kari.Kata.Ganzi.KariGanziJutsu
 local KOGA = { KariOto = "Oto", KariUka = "Uka", KariOen = "Oen", KariKogaBan2 = "Konga", KariKogaBan4 = "Izuna" }
 
 test(
-	"見た目のある型は、伊賀2 の岩爺・咲耶・狐白の無双と岩爺の術、狐白の通常 3 段と抜き打ち（#431）と、伊賀3 の甲賀の敵将 5 人の型だけ（#194 の本人の依頼 2026-11-24、#294〜#298）。後半の別の個体も同じ表を引く",
+	"見た目のある型は、伊賀2 の岩爺・咲耶・狐白の無双と岩爺の術、狐白の通常 3 段と抜き打ち（#431）、伊賀4 の孫市（#469）と、伊賀3 の甲賀の敵将 5 人の型だけ（#194 の本人の依頼 2026-11-24、#294〜#298）。後半の別の個体も同じ表を引く",
 	function()
 		local aru: { string } = {}
 		local mita: { [any]: boolean } = {}
@@ -56,6 +56,12 @@ test(
 			"KohakuNagi:KohakuNagi",
 			"KohakuOroshi:KohakuOroshi",
 			"KohakuRanbu:Zangeki",
+			-- 孫市の通常 3 段・込め撃ち・乱舞（#469。描き手は src/client/KataEgaku/Magoichi.luau、検査は MagoichiEnshutsu.spec.luau）
+			"MagoichiJudai:MagoichiJudai",
+			"MagoichiKomeuchi:MagoichiKomeuchi",
+			"MagoichiNicho:MagoichiNicho",
+			"MagoichiRanbu:MagoichiRanbu",
+			"MagoichiRensha:MagoichiRensha",
 			-- 咲耶の通常 3 段（#430。描き手は src/client/KataEgaku/Sakuya.luau、検査は SakuyaEnshutsu.spec.luau）
 			"SakuyaKaeshi:SakuyaKaeshi",
 			"SakuyaRanbu:Shuriken",

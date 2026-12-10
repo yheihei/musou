@@ -9821,11 +9821,26 @@ local Config: Config = {
 			-- 狙撃と同じ Tobidogu 節の Sogeki の Ippatsu の行を読む）と、溜めて太い 1 発の込め撃ち（チャージ）を混ぜ、大技は全方位の
 			-- 乱射。人物の動き（Ugoki）は #408 の体が入ってから同じ型 ID で足す。それまでは仮の体のまま、足元の予兆と体の光と当たりの
 			-- 見た目だけで出す。秒は人物の型の決まりで攻撃の速さで割らない（Tosoku。#409 の PM判断 2026-12-10 08:45。首領の 1.44 倍
-			-- でも表の秒。動きは後からこの秒に合わせる）。当たりの形・威力・秒は開発の仮の値
+			-- でも表の秒。動きは後からこの秒に合わせる）。当たりの形・威力・秒は開発の仮の値。
+			-- 見た目（Enshutsu。#469）は、銃口の火（Iro）と弾の筋・きらめき（Iro2）。部品は射線の帯と同じ client の Juko.luau、
+			-- 描くのは人物ごとの描き手（src/client/KataEgaku/Magoichi.luau。形の計算は MagoichiEnshutsu.luau）。Kazu は煙の粒の数
+			-- （銃床打ちは火花、乱舞は締めの弾の雨の数）、Nobi + Nokori は火が出ている秒。狙撃（MagoichiSogeki）は判定を持たない
+			-- ので、見た目は射線の帯（Tobidogu 節の Sogeki の Ippatsu の Juko。#476）が出す。判定・威力・秒・動きは変えていない
 			KariMagoichi = {
 				-- 1 段目（銃床打ち）。右の拳銃をくるりと返し、踏み込んで銃床で横に殴る。前の箱 8×7 なので、正面から外れて避ける
 				MagoichiJudai = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "MagoichiJudai",
+						Iro = { 255, 214, 140 },
+						Iro2 = { 230, 236, 245 },
+						Kazu = 8,
+						Nobi = 0.08,
+						Nokori = 0.18,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 8,
 					Weight = 5,
 					YobiDosa = 0.45,
@@ -9847,6 +9862,17 @@ local Config: Config = {
 				-- 続きだけで出す（Weight 0）
 				MagoichiNicho = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "MagoichiNicho",
+						Iro = { 255, 190, 90 },
+						Iro2 = { 255, 240, 190 },
+						Kazu = 3,
+						Nobi = 0.06,
+						Nokori = 0.08,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 12,
 					Weight = 0,
 					YobiDosa = 0.35,
@@ -9871,6 +9897,17 @@ local Config: Config = {
 				-- 扇は締めまで足元に残す（YochoNokoru）。扇の外（横か背後）へ回って避け、撃ち終えた後隙 0.9 秒に反撃する
 				MagoichiRensha = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "MagoichiRensha",
+						Iro = { 255, 190, 90 },
+						Iro2 = { 255, 240, 190 },
+						Kazu = 3,
+						Nobi = 0.05,
+						Nokori = 0.06,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.15,
+					},
 					Maai = 12,
 					Weight = 0,
 					YobiDosa = 0.6,
@@ -9896,6 +9933,17 @@ local Config: Config = {
 				-- ガードの反撃にも選ばれる
 				MagoichiKomeuchi = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "MagoichiKomeuchi",
+						Iro = { 255, 190, 90 },
+						Iro2 = { 255, 240, 190 },
+						Kazu = 6,
+						Nobi = 0.1,
+						Nokori = 0.18,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.25,
+					},
 					Charge = true,
 					Maai = 14,
 					Weight = 3,
@@ -9942,6 +9990,17 @@ local Config: Config = {
 				-- 外へ出る。判定の終わりまで無敵。撃ち終えた後隙 2 秒が反撃の機会
 				MagoichiRanbu = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "MagoichiRanbu",
+						Iro = { 255, 190, 90 },
+						Iro2 = { 255, 240, 190 },
+						Kazu = 10,
+						Nobi = 0.08,
+						Nokori = 0.14,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.3,
+					},
 					Oto = {
 						Furi = { Sound = "ZanbatoHit", Volume = 0.3 },
 						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },

@@ -26,8 +26,8 @@ export type Dogu = {
 	tasu: (koka: Koka) -> (),
 }
 
--- 狙っている間のきらめき。koshin に撃つ時刻までの残りの秒を毎回渡し、kesu で片付ける
-export type Kirameki = { koshin: (nokori: number) -> (), kesu: () -> () }
+-- 狙っている間のきらめき。koshin に撃つ時刻までの残りの秒を毎回渡し、kesu で片付ける。idou は位置を移す（手に持つ銃の銃口）
+export type Kirameki = { koshin: (nokori: number) -> (), idou: (ichi: Vector3) -> (), kesu: () -> () }
 
 -- ここで持つ道具の部品を置く Folder の名前（workspace の下。自分の画面だけ）
 local FOLDER = "JukoMitame"
@@ -157,6 +157,9 @@ function Juko.kirameki(dogu: Dogu, ichi: Vector3, ookisa: number?, iro: Color3?)
 			end
 			gui.Size = UDim2.fromOffset(okisa * wariai, okisa * wariai)
 			toumeiWoKaku(frames, toumei)
+		end,
+		idou = function(basho: Vector3)
+			dai.CFrame = CFrame.new(basho)
 		end,
 		kesu = function()
 			dai:Destroy()
