@@ -3949,3 +3949,73 @@ test(
 		expect(mikataAto).toBe(mikataMae)
 	end
 )
+
+test(
+	"敵軍の個体を出す速さの上限の残り（tekiNokori）は、まとまりの敵軍へ出す数だけを抑え、味方軍は抑えない（#481）",
+	function()
+		local plan = planOf({ mikata("m1", 0, 50, 40), teki("t1", 0, -50, 60) })
+		local teki0 = GeninKotai.tekiTargets(plan, { 0 })
+		-- 残り 0 でも味方軍には出す。見送った数は、敵軍の足りない数を全体の予算 8 で抑えた数
+		local calls, spawn = recorder()
+		local spawned, _, miokuri = GeninKotai.fill(plan, teki0, {}, {}, MAX_PER_TICK, spawn, nil, { 0 })
+		expect(calls).toEqual({ { id = "m1", want = 8 } })
+		expect(spawned).toEqual({ m1 = 8 })
+		expect(miokuri).toEqual({ 8 })
+		-- 残り 3 なら、敵軍へは 3 体まで（全体の予算 8 のうち味方軍の 2 の残り 6 より少ない）。上限で抑えた分は、全体の予算で
+		-- 出しに行かなかった数（yosan）に数えない
+		local calls2, spawn2 = recorder()
+		local _, note2, miokuri2 = GeninKotai.fill(plan, teki0, { m1 = 8 }, {}, MAX_PER_TICK, spawn2, nil, { 3 })
+		expect(calls2).toEqual({ { id = "m1", want = 2 }, { id = "t1", want = 3 } })
+		expect(note2).toEqual({ want = 5, spawned = 5, miokuri = 0, yosan = 0 })
+		expect(miokuri2).toEqual({ 5 })
+	end
+)
+
+test(
+	"上限の残りが足りていれば（nil・残りが多い）、出し方と内訳は上限の無いときと同じ（#481）",
+	function()
+		local plan = planOf({ mikata("m1", 0, 50, 40), teki("t1", 0, -50, 60) })
+		local teki0 = GeninKotai.tekiTargets(plan, { 0 })
+		local calls, spawn = recorder()
+		local spawned, note, miokuri = GeninKotai.fill(plan, teki0, { m1 = 8 }, {}, MAX_PER_TICK, spawn)
+		local calls2, spawn2 = recorder()
+		local spawned2, note2, miokuri2 = GeninKotai.fill(
+			plan,
+			teki0,
+			{ m1 = 8 },
+			{},
+			MAX_PER_TICK,
+			spawn2,
+			nil,
+			{ math.huge }
+		)
+		local calls3, spawn3 = recorder()
+		local spawned3, note3 = GeninKotai.fill(plan, teki0, { m1 = 8 }, {}, MAX_PER_TICK, spawn3, nil, { 100 })
+		expect(calls2).toEqual(calls)
+		expect(calls3).toEqual(calls)
+		expect(spawned2).toEqual(spawned)
+		expect(spawned3).toEqual(spawned)
+		expect(note2).toEqual(note)
+		expect(note3).toEqual(note)
+		expect(miokuri).toEqual({})
+		expect(miokuri2).toEqual({ 0 })
+	end
+)
+
+test(
+	"上限の残りはまとまりごと。離れた2人の片方が上限に届いても、もう片方のまとまりの敵軍には出す（#481）",
+	function()
+		local members = { { id = "A", x = 0, z = 0 }, { id = "B", x = 300, z = 0 } }
+		local plan = planOf({ teki("t1", 0, 30, 50), teki("t2", 300, 30, 50) }, members)
+		local teki0 = GeninKotai.tekiTargets(plan, {})
+		local indexA = plan.groupOf.t1
+		local indexB = plan.groupOf.t2
+		local nokori = {}
+		nokori[indexA] = 0
+		nokori[indexB] = 2
+		local calls, spawn = recorder()
+		local spawned = GeninKotai.fill(plan, teki0, {}, {}, MAX_PER_TICK, spawn, nil, nokori)
+		expect(calls).toEqual({ { id = "t2", want = 2 } })
+		expect(spawned).toEqual({ t2 = 2 })
+	end
+)

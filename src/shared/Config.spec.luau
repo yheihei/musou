@@ -2261,6 +2261,8 @@ local SNAPSHOT = {
 		MaxPerTick = 8,
 		MaxPerTickStage = {},
 		HojuTomeNokoriStage = {},
+		-- #481 の仮の値（伊賀3 の測った数を入れる）
+		TekiShutsugenJogen = { Byo = 60, Kazu = 960 },
 		Spread = 10,
 		WideSpread = 40,
 		PopDistance = 100,

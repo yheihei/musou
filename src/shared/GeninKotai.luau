@@ -130,6 +130,7 @@ local Config = require("./Config")
 local Gun = require("./Gun")
 local Jittaikaken = require("./Jittaikaken")
 local KotaiHaibun = require("./KotaiHaibun")
+local TekiShutsugenJogen = require("./TekiShutsugenJogen")
 
 -- 共用枠の決まり（冒頭の「共用枠」）。waku はまとまりの共用枠の上限、wariai はまとまりの味方軍の上限のうち共用枠にする割合の上限（0〜1）
 export type Kyoyo = { waku: number, wariai: number }
@@ -1138,7 +1139,11 @@ export type FillNote = { want: number, spawned: number, miokuri: number, yosan: 
 -- 補充を止めているまとまり（hojuStopped）の敵軍には出さない。tomeNokori が true なら、止めているまとまりの敵軍にも、
 -- 味方軍の目標の分を残した枠の空き（Q − max(a + はみ出し, 味方軍が押さえている数 h) − 敵軍の出ている数）までは出す（冒頭の
 -- 「枠の返却」。#203）。先に出す数のある部隊（plan.sakiOf。#356）は、軍ごとに増援・伏兵の次に回り、止めているまとまりの敵軍でも、
--- 先に出す数に足りない分だけ同じ空きまでは出す（冒頭の「先に出す数」）。部隊 ID ごとに出した数と、内訳（FillNote）を返す
+-- 先に出す数に足りない分だけ同じ空きまでは出す（冒頭の「先に出す数」）。
+-- tekiNokori はまとまりごとの、敵軍の個体を出す速さの上限の残り（#481。TekiShutsugenJogen.nokoriOf）で、まとまりの敵軍へ出す数は
+-- これを超えない（味方軍は抑えない。nil なら上限なし）。部隊 ID ごとに出した数と、内訳（FillNote）と、まとまりごとの上限で
+-- 見送った数（まとまりの敵軍の足りない数を、まとまりの枠の残りと全体の予算 budget で抑えた数のうち、上限の残りを超えた分。
+-- 味方軍が先に使う予算と出す位置は数えない。tekiNokori が nil なら空）を返す
 function GeninKotai.fill(
 	plan: WakuPlan,
 	teki: TekiPlan,
@@ -1146,9 +1151,11 @@ function GeninKotai.fill(
 	requested: { [string]: number },
 	budget: number,
 	spawn: (id: string, want: number) -> number,
-	tomeNokori: boolean?
-): ({ [string]: number }, FillNote)
+	tomeNokori: boolean?,
+	tekiNokori: { number }?
+): ({ [string]: number }, FillNote, { number })
 	local stopped = GeninKotai.hojuStopped(plan, requested)
+	local jogenMiokuri: { number } = {}
 	local groupBudget: { number } = {}
 	local mikataBudget: { number } = {}
 	-- 補充を止めているまとまりの、敵軍へ出せる数の残り（止めていないまとまりは制限なし）
@@ -1156,6 +1163,8 @@ function GeninKotai.fill(
 	local needs: { Need } = {}
 	for index, group in plan.groups do
 		local mikataPresent, tekiPresent = 0, 0
+		-- まとまりの敵軍の部隊の、出しに行ける足りない数の和（上限で見送った数を数える）
+		local tekiFusoku = 0
 		for _, id in group.mikataButai do
 			mikataPresent += present[id] or 0
 			local missing = (plan.mikataTargets[id] or 0) - (present[id] or 0)
@@ -1176,6 +1185,7 @@ function GeninKotai.fill(
 			-- 先に出す数に足りない分（欄の無い部隊は 0）
 			local sakiNokori = (plan.sakiOf[id] or 0) - (present[id] or 0)
 			if missing > 0 and (not stopped[index] or tomeNokori) then
+				tekiFusoku += missing
 				table.insert(needs, {
 					id = id,
 					group = index,
@@ -1185,6 +1195,7 @@ function GeninKotai.fill(
 					missing = missing,
 				})
 			elseif missing > 0 and sakiNokori > 0 then
+				tekiFusoku += math.min(missing, sakiNokori)
 				-- 補充を止めているまとまりでも、先に出す数に足りない分だけは回る（出せるのは下の tekiBudget まで）
 				table.insert(needs, {
 					id = id,
@@ -1204,6 +1215,14 @@ function GeninKotai.fill(
 		tekiBudget[index] = if stopped[index]
 			then math.max(group.quota - math.max(mikataWaku, teki.held[index] or 0) - tekiPresent, 0)
 			else math.huge
+		local nokori = if tekiNokori then tekiNokori[index] else nil
+		if nokori then
+			jogenMiokuri[index] = TekiShutsugenJogen.miokuriOf(
+				math.min(tekiFusoku, groupBudget[index], tekiBudget[index], math.max(math.floor(budget), 0)),
+				nokori
+			)
+			tekiBudget[index] = math.min(tekiBudget[index], math.max(math.floor(nokori), 0))
+		end
 	end
 	table.sort(needs, function(a, b)
 		if a.mikata ~= b.mikata then
@@ -1270,7 +1289,7 @@ function GeninKotai.fill(
 			yosanTeki[need.group] = math.max(yosanTeki[need.group] - cut - spawned, 0)
 		end
 	end
-	return spawnedOf, note
+	return spawnedOf, note, jogenMiokuri
 end
 
 return GeninKotai

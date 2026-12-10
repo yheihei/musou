@@ -187,6 +187,11 @@
 --   （HojuTomeNokoriStage。GeninKotai.fill の tomeNokori）を替える（#203 の比べる設定。テストプレイを止めれば消える）
 -- - DumpGeninKotai の saidai は、出撃してから（か DumpGeninKotai reset の後）の個体の数の最大（合計・軍ごと。出し入れの
 --   判断のたびに数える。戦闘が終わった後も次の出撃まで読める）
+-- - 敵軍の個体を出す速さの上限（#481。全ステージで同じ値 Config.luau の GeninKotai 節の TekiShutsugenJogen）。出撃メンバーの
+--   まとまりごとに、直近 Byo 秒に新しく出した敵軍の個体（補充・新しい部隊・出し直しのどれも）を Kazu 体までにする。数は
+--   メンバーの名前ごとに持ち（TekiShutsugenJogen.luau）、残りを GeninKotai.fill の tekiNokori で敵軍へ出す数にだけ掛ける
+--   （味方軍・1回の判断の上限・出す位置の決まりは変えない）。窓口の SetTekiShutsugenJogen <数|off|default> [秒] で替え、
+--   DumpTekiShutsugen [reset] でまとまりごとの窓の中の数・その最大・60 秒あたり・敵軍の個体の数・上限で見送った数を読む
 -- - 負荷の記録の間だけ（KotaiFukaService が setShindanListener で登録する）、判断ごとに上限・出ている数・まとまりの枠と需要・
 --   出しに行った数と出した数・出す位置が無く出せなかった数・1回の上限で出しに行かなかった数・戻した数・判断にかかった時間を渡す
 --   （上限に届かない理由は ReplicatedStorage.Shared.KotaiFuka が数える。出し方は変えない）
@@ -211,6 +216,7 @@ local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local ShubiChuo = require(ReplicatedStorage.Shared.ShubiChuo)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
+local TekiShutsugenJogen = require(ReplicatedStorage.Shared.TekiShutsugenJogen)
 local Zoen = require(ReplicatedStorage.Shared.Zoen)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
@@ -319,8 +325,33 @@ local maxKotaiOverride: number? = nil
 -- 端末の倍率で下がる途中の上限（#204。susumeruCap が出し入れの判断のたびに進める。nil なら GeninKotai.capOf のまま）
 local yuruyaka: { cap: number? } = {}
 -- 窓口で替えた出す速さの設定（#203 の比べる設定。nil なら Config.luau の今のステージの値）。perTick は SetMaxPerTick の
--- 1回の判断で出す個体の上限、tomeNokori は SetHojuTomeNokori の、補充を止めている間も枠の空きを敵軍へ出すか
-local hayasaOverride: { perTick: number?, tomeNokori: boolean? } = {}
+-- 1回の判断で出す個体の上限、tomeNokori は SetHojuTomeNokori の、補充を止めている間も枠の空きを敵軍へ出すか。
+-- jogenKazu・jogenByo・jogenOff は SetTekiShutsugenJogen の、敵軍の個体を出す速さの上限（#481）
+local hayasaOverride: {
+	perTick: number?,
+	tomeNokori: boolean?,
+	jogenKazu: number?,
+	jogenByo: number?,
+	jogenOff: boolean?,
+} =
+	{}
+-- 敵軍の個体を出す速さの上限の記録（#481。TekiShutsugenJogen）。kiroku はメンバーごとの出した時刻で、上限を決める。
+-- tokei は窓口の DumpTekiShutsugen の数（まとまりの印ごと。上限は変えない）で、since は数え始めた時刻。出撃したとき・
+-- 戦闘が終わったときに両方を、窓口の reset（DumpTekiShutsugen・DumpGeninKotai）で tokei だけを数え直す
+type TekiShutsugenTokei = {
+	members: { string },
+	ruikei: number,
+	madoSaidai: number,
+	tekiKotaiSaidai: number,
+	jogenKai: number,
+	miokuriSaigo: number,
+}
+local tekiShutsugen: {
+	kiroku: TekiShutsugenJogen.Kiroku,
+	tokei: { [string]: TekiShutsugenTokei },
+	since: number,
+} =
+	{ kiroku = TekiShutsugenJogen.new(), tokei = {}, since = os.clock() }
 -- 個体の数の最大（#203。窓口の DumpGeninKotai の saidai）。出し入れの判断のたびに数え、出撃したときと
 -- DumpGeninKotai reset で数え直す。since は数え始めた時刻、at は合計が最大になった時刻
 local saidai = { total = 0, Mikatagun = 0, Tekigun = 0, since = os.clock(), at = os.clock() }
@@ -656,6 +687,25 @@ local function tomeNokoriOf(): boolean
 		return override
 	end
 	return GeninKotai.tomeNokoriOf(StageService.getStage())
+end
+
+-- 今の敵軍の個体を出す速さの上限（#481。窓口の SetTekiShutsugenJogen で替えた値か、Config.luau の値。全ステージで同じ）。
+-- 上限を切っていれば Kazu が nil
+local function jogenParamsOf(): TekiShutsugenJogen.Params
+	local base = Config.GeninKotai.TekiShutsugenJogen
+	return {
+		Byo = hayasaOverride.jogenByo or base.Byo,
+		Kazu = if hayasaOverride.jogenOff then nil else hayasaOverride.jogenKazu or base.Kazu,
+	}
+end
+
+-- 出す速さの上限の数（窓口の DumpTekiShutsugen）を数え直す。zenbu なら上限を決める記録も捨てる（出撃・戦闘の終わり）
+local function resetTekiShutsugen(zenbu: boolean)
+	if zenbu then
+		tekiShutsugen.kiroku = TekiShutsugenJogen.new()
+	end
+	tekiShutsugen.tokei = {}
+	tekiShutsugen.since = os.clock()
 end
 
 -- 個体の数の最大を数え直す（今の数から）
@@ -2121,6 +2171,70 @@ local function updateKaramachi(butaiList: { Butai.Butai }, points: { KotaiHaibun
 end
 
 -- 出し入れを1回決める
+-- まとまりごとの、敵軍の個体を出す速さの上限の残り（#481）。上限を切っていれば nil（GeninKotai.fill の tekiNokori）
+local function tekiNokoriOf(plan: GeninKotai.WakuPlan, now: number): { number }?
+	local jogen = jogenParamsOf()
+	TekiShutsugenJogen.prune(tekiShutsugen.kiroku, now, jogen.Byo)
+	if jogen.Kazu == nil then
+		return nil
+	end
+	local nokori: { number } = {}
+	for index, group in plan.groups do
+		nokori[index] = TekiShutsugenJogen.nokoriOf(tekiShutsugen.kiroku, group.members, now, jogen)
+	end
+	return nokori
+end
+
+-- この判断で出した敵軍の個体を、まとまりのメンバーの記録に足し、窓口の DumpTekiShutsugen の数を進める（#481）。
+-- 上限を切っていても数える（測るため）。miokuri は GeninKotai.fill が返した、まとまりごとの上限で見送った数
+local function kirokuTekiShutsugen(
+	plan: GeninKotai.WakuPlan,
+	spawnedOf: { [string]: number },
+	gunOf: { [string]: Gun.Gun },
+	miokuri: { number },
+	now: number
+)
+	local byo = jogenParamsOf().Byo
+	local deta: { [number]: number } = {}
+	for id, count in spawnedOf do
+		local index = plan.groupOf[id]
+		if count > 0 and index and gunOf[id] == "Tekigun" then
+			deta[index] = (deta[index] or 0) + count
+		end
+	end
+	for index, group in plan.groups do
+		local amount = deta[index] or 0
+		if amount > 0 then
+			TekiShutsugenJogen.record(tekiShutsugen.kiroku, group.members, amount, now, byo)
+		end
+		local key = groupKey(group)
+		local tokei = tekiShutsugen.tokei[key]
+		if tokei == nil then
+			tokei = {
+				members = table.clone(group.members),
+				ruikei = 0,
+				madoSaidai = 0,
+				tekiKotaiSaidai = 0,
+				jogenKai = 0,
+				miokuriSaigo = 0,
+			}
+			tekiShutsugen.tokei[key] = tokei
+		end
+		local tekiKotai = 0
+		for _, id in group.tekiButai do
+			tekiKotai += prune(id)
+		end
+		local mado = TekiShutsugenJogen.countOf(tekiShutsugen.kiroku, group.members, now, byo)
+		tokei.ruikei += amount
+		tokei.madoSaidai = math.max(tokei.madoSaidai, mado)
+		tokei.tekiKotaiSaidai = math.max(tokei.tekiKotaiSaidai, tekiKotai)
+		tokei.miokuriSaigo = miokuri[index] or 0
+		if tokei.miokuriSaigo > 0 then
+			tokei.jogenKai += 1
+		end
+	end
+end
+
 local function tick()
 	local bounds = battleBounds()
 	if not bounds then
@@ -2228,7 +2342,9 @@ local function tick()
 		after[butai.id] = prune(butai.id)
 	end
 	local budget = math.min(perTickOf(), cap - totalCount())
-	local spawnedOf, fillNote = GeninKotai.fill(
+	-- 敵軍の個体を出す速さの上限（#481。まとまりの敵軍へ出す数だけを抑える。1回の判断の上限と出す位置の決まりはそのまま）
+	local jogenNow = os.clock()
+	local spawnedOf, fillNote, jogenMiokuri = GeninKotai.fill(
 		plan,
 		teki,
 		after,
@@ -2280,8 +2396,10 @@ local function tick()
 			end
 			return spawned
 		end,
-		tomeNokoriOf()
+		tomeNokoriOf(),
+		tekiNokoriOf(plan, jogenNow)
 	)
+	kirokuTekiShutsugen(plan, spawnedOf, gunOf, jogenMiokuri, jogenNow)
 	updateSaidai()
 	-- 空待ちが続いたのに、範囲の中の敵軍の部隊の目標が 0 で出せない拠点は、1回だけ記録に出す（枠の分け方の確かめ用）
 	for id in karamachiAllowed do
@@ -2685,6 +2803,107 @@ local function registerDebugCommands()
 	)
 
 	DebugCommand.register(
+		"SetTekiShutsugenJogen",
+		"<数|off|default> [秒]",
+		"敵軍の個体を出す速さの上限（#481。Config.luau の GeninKotai 節の TekiShutsugenJogen。全ステージで同じ）を替える。"
+			.. "出撃メンバーのまとまりごとに、直近の秒数に新しく出した敵軍の個体を数までにする（味方軍は抑えない）。"
+			.. "数は 1〜2000 の整数、秒は 1〜600 で省くと今の秒数。off は上限なし（数えるのは続ける）、default は既定"
+			.. "（数と秒の両方）。次の判断から効く。出撃し直しても続き、テストプレイを止めれば消える。数は DumpTekiShutsugen",
+		function(value, byo)
+			local text = if type(value) == "string" then string.lower(value) else tostring(value)
+			if text == "default" then
+				hayasaOverride.jogenKazu = nil
+				hayasaOverride.jogenByo = nil
+				hayasaOverride.jogenOff = nil
+			elseif text == "off" then
+				hayasaOverride.jogenOff = true
+			else
+				local wanted = tonumber(value)
+				if wanted == nil or wanted ~= math.floor(wanted) or wanted < 1 or wanted > 2000 then
+					error(`数は 1〜2000 の整数か off・default で指定する（{tostring(value)}）`, 0)
+				end
+				hayasaOverride.jogenKazu = wanted
+				hayasaOverride.jogenOff = nil
+			end
+			if byo ~= nil and text ~= "default" then
+				local seconds = tonumber(byo)
+				if seconds == nil or seconds < 1 or seconds > 600 then
+					error(`秒は 1〜600 で指定する（{tostring(byo)}）`, 0)
+				end
+				hayasaOverride.jogenByo = seconds
+			end
+			local jogen = jogenParamsOf()
+			local base = Config.GeninKotai.TekiShutsugenJogen
+			local head = if jogen.Kazu == nil
+				then `敵軍の個体を出す速さの上限を切った（{jogen.Byo} 秒の窓で数えるのは続ける）`
+				else `敵軍の個体を出す速さの上限を、まとまりごとに {jogen.Byo} 秒に {jogen.Kazu} 体にした`
+			return `{head}（既定 {base.Byo} 秒に {base.Kazu} 体）`
+		end
+	)
+
+	DebugCommand.register(
+		"DumpTekiShutsugen",
+		"[reset]",
+		"敵軍の個体を出す速さの上限（#481）の様子を JSON で返す。今の決まり（byo・kazu。kazu が無ければ上限なし・"
+			.. "kazuDefault・byoDefault）と、数え始めてからの秒数（byo0）と、出撃メンバーのまとまりの印ごとに、"
+			.. "メンバー（members）・今の窓の中に出した敵軍の個体の数（mado）・その最大（madoSaidai）・数え始めてから出した数"
+			.. "（ruikei）とその 60 秒あたり（per60）・まとまりの敵軍の部隊の今の個体の数（tekiKotai）とその最大"
+			.. "（tekiKotaiSaidai）・上限で見送った判断の回数（jogenKai。Interval 秒ごと）と最後の判断で見送った数"
+			.. "（miokuriSaigo）・最後の判断のまとまりの番号（group。DumpKotaiHaibun の group）。全体の敵軍の個体の数は"
+			.. "DumpGeninKotai の totals・saidai。reset を付けると今から数え直す（上限を決める窓の記録は捨てない。"
+			.. "DumpGeninKotai reset でも数え直す）。出撃したときと戦闘が終わったときは窓の記録も捨てる",
+		function(value)
+			if type(value) == "string" and string.lower(value) == "reset" then
+				resetTekiShutsugen(false)
+			end
+			local now = os.clock()
+			local jogen = jogenParamsOf()
+			local byo0 = now - tekiShutsugen.since
+			local indexOf: { [string]: number } = {}
+			local tekiKotaiOf: { [string]: number } = {}
+			local last = lastPlan
+			if last then
+				for index, group in last.plan.groups do
+					local key = groupKey(group)
+					indexOf[key] = index
+					local count = 0
+					for _, id in group.tekiButai do
+						count += prune(id)
+					end
+					tekiKotaiOf[key] = count
+				end
+			end
+			local groups = {}
+			for key, tokei in tekiShutsugen.tokei do
+				table.insert(groups, {
+					members = tokei.members,
+					group = indexOf[key],
+					mado = TekiShutsugenJogen.countOf(tekiShutsugen.kiroku, tokei.members, now, jogen.Byo),
+					madoSaidai = tokei.madoSaidai,
+					ruikei = tokei.ruikei,
+					per60 = if byo0 > 0 then round(tokei.ruikei / byo0 * 60) else nil,
+					tekiKotai = tekiKotaiOf[key],
+					tekiKotaiSaidai = tokei.tekiKotaiSaidai,
+					jogenKai = tokei.jogenKai,
+					miokuriSaigo = tokei.miokuriSaigo,
+				})
+			end
+			table.sort(groups, function(a, b)
+				return table.concat(a.members, "、") < table.concat(b.members, "、")
+			end)
+			return HttpService:JSONEncode({
+				byo = jogen.Byo,
+				kazu = jogen.Kazu,
+				byoDefault = Config.GeninKotai.TekiShutsugenJogen.Byo,
+				kazuDefault = Config.GeninKotai.TekiShutsugenJogen.Kazu,
+				byo0 = round(byo0),
+				tekiTotal = countOfGun("Tekigun"),
+				groups = groups,
+			})
+		end
+	)
+
+	DebugCommand.register(
 		"SetHojuTomeNokori",
 		"<on|off|default>",
 		"味方軍の部隊が枠の返却を求めている間（敵軍の補充を止めている間）も、味方軍の目標の分を残した枠の空きを敵軍へ出すかを"
@@ -2747,6 +2966,7 @@ local function registerDebugCommands()
 			if type(value) == "string" and string.lower(value) == "reset" then
 				resetSaidai()
 				updateSaidai()
+				resetTekiShutsugen(false)
 			end
 			local last = lastPlan
 			local list = {}
@@ -3480,11 +3700,13 @@ function GeninKotaiService.start()
 			zoenModoshiBy = newModoshi()
 			hikitsugiNashi = 0
 			lastPlan = nil
+			resetTekiShutsugen(true)
 		end
 	end)
 	-- 個体の数の最大は、出撃したときに数え直す（戦闘が終わった後も、次の出撃まで読める。#203）
 	StageService.started:Connect(function()
 		resetSaidai()
+		resetTekiShutsugen(true)
 	end)
 
 	registerDebugCommands()

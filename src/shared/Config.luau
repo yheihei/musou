@@ -1115,6 +1115,7 @@ export type GeninKotaiSection = {
 	MikataReclaimStep: number,
 	Interval: number,
 	MaxPerTick: number,
+	TekiShutsugenJogen: { Byo: number, Kazu: number },
 	Spread: number,
 	WideSpread: number,
 	PopDistance: number,
@@ -7148,6 +7149,13 @@ local Config: Config = {
 		-- 味方軍に先に回る。比べるときは窓口の SetHojuTomeNokori。
 		-- 今は書いたステージが無い（伊賀2 の新しい配置は #205 の本人の言葉 2026-11-29 で消し、伊賀1 と同じに戻した）
 		HojuTomeNokoriStage = {},
+		-- 敵軍の個体を出す速さの上限（#481。本人 2026-12-10「兵の湧きはどこも一定にしてほしいね。伊賀3ぐらいがいいのよ」）。
+		-- 出撃メンバーのまとまり（DumpKotaiHaibun の group）ごとに、直近 Byo 秒に新しく出した敵軍の個体（倒された分の補充も、
+		-- 新しい部隊の出現も、出し直しも数える。味方軍は数えない）を Kazu 体までにする。全ステージで同じ値（計算は
+		-- TekiShutsugenJogen.luau）。数はメンバーごとに持ち、まとまりの数はメンバーの和（まとまりが分かれても続く）。
+		-- Kazu は仮の値 960（MaxPerTick ÷ Interval × 60 で、今の出す速さでは届かない＝今と同じ）。伊賀3 の測った数を入れる
+		-- （窓口の DumpTekiShutsugen の madoSaidai）。比べるときは窓口の SetTekiShutsugenJogen
+		TekiShutsugenJogen = { Byo = 60, Kazu = 960 },
 		Spread = 10, -- 部隊の位置からこの半径（スタッド）の中に個体を出し、戦う相手がいない個体はこの中へ戻る
 		-- 部隊の位置の周り（Spread）に出し入れしてよい位置が無いとき（出撃メンバーの近くで、視界の中）、部隊の位置から
 		-- Spread〜この半径（スタッド）の輪の中の、視界の外の位置に出す。出た個体は相手か部隊の位置へ歩く（#76）
