@@ -986,16 +986,16 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 知らせは上忍の軍団の知らせ（上の「上忍の一時退避と再出撃の知らせ」）と同じ並び・枠で、添える文は無い。自分の軍の将なので危機の知らせになる。
 何人かが同じ時に囲まれると、名前を「・」でつないで 1 本にまとめ、「伏兵に」を省く。まとめた名前が 8 文字を超えると、最初の名前と人数だけにする（`GundanNotice.matomeNameOf`。英語の並べ方は決めていない）。
 目標の文は、段階の目標の枠（上の「段階の目標（伊賀3）」）の文を、囲まれている間だけ差し替える（`DankaiService` の `setKyuchiProvider`）。
-救われた将のお礼の台詞（`Serifu.luau` の `KyuchiOrei*`）は、今までの台詞と同じく表に入れていない（README の「範囲」）。
-罠にかかった将の不覚の台詞（#365。`Serifu.luau` の `KyuchiFukaku*`）も同じく表に入れていない。この台詞を言う将は、知らせと目標の文をその将の台詞の出だしから 2.5 秒後（`Config.Kyuchi.SukueMaByo`）に出す。何人も同時に罠にかかった時は 1 人ずつ言い、知らせは 1 人ずつ、目標の文は名前が 1 人ずつ増える（まとめ方は上と同じ）。文は変わらない。
-文は開発の仮である。コードを読んで書いた。画面では確かめていない。英語の表示は入れていない。英語の幅は見積もっておらず、測ってもいない。
+救われた将のお礼の台詞（`Serifu.luau` の `KyuchiOrei*`）と、罠にかかった将の不覚の台詞（#365。`Serifu.luau` の `KyuchiFukaku*`）は台詞の表にある。伊賀4 で出る 12 行は #462 で足した（[serifu-iga4.md](serifu-iga4.md) の「窮地」）。伊賀3 だけで出る行（令・結の行、糸・狐火の行）は #421。
+不覚の台詞を言う将は、知らせと目標の文をその将の台詞の出だしから 2.5 秒後（`Config.Kyuchi.SukueMaByo`）に出す。何人も同時に罠にかかった時は 1 人ずつ言い、知らせは 1 人ずつ、目標の文は名前が 1 人ずつ増える（まとめ方は上と同じ）。文は変わらない。
+文は開発の仮である。コードを読んで書いた。知らせの 4 行は #392 で、目標の文は #462 で表へ移した（サーバーはキーと名前の符号を送る）。目標の文の英語は、伊賀4 の囲まれうる 6 人の 1〜3 人の並びで、一番狭い画面の見出しに下限の 14px で入る見込み（`MojiHyoIga4.spec.luau`。見積もりは「段階の目標（伊賀4）」と同じ決まり）。画面では確かめていない。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
 | `GundanNotice.Kyuchi.Title` | 上忍の軍団の知らせの見出し（味方の将が伏兵に囲まれた。1 人） | {name}が伏兵に囲まれた！ | {name} is surrounded by an ambush! | `{name}` 囲まれた将の戦場の名前 | `src/shared/GundanNotice.luau:224`（送るのは `src/server/Services/GundanService.luau` の `kyuchiShirase`） | 訳案 | 仮訳、開発確認用、伏兵は秘計の `Hikei.Fukuhei.Name` と同じ Ambush、名前が長い時（上忍のデータが引けない時）は下の `TitleMatome` の文になる |
 | `GundanNotice.Kyuchi.TitleMatome` | 同じ（何人かをまとめた 1 本） | {name}が囲まれた！ | {name} are surrounded! | `{name}` 「・」でつないだ名前（「令・紫苑」）か、最初の名前と人数（「カルマら3人」） | `src/shared/GundanNotice.luau:222` | 訳案 | 仮訳、開発確認用、英語の名前の並べ方（A and B・A, B, and C・A and 2 others）は決めていない |
 | `GundanNotice.Utareta.Title` | 上忍の軍団の知らせの見出し（囲まれた将が倒された） | {name}が討たれた… | {name} has fallen... | `{name}` 倒された将の戦場の名前 | `src/shared/GundanNotice.luau:226` | 訳案 | 仮訳、開発確認用、同じ撃破の `GundanNotice.Taihi.Title` は出さない（1 枚にする）。将は一時退避で、再出撃する（最終離脱なら `GundanNotice.Tettai.Title` が続く） |
-| `Mokuhyo.Kyuchi` | 知らせの並びに残す目標の文（将が囲まれている間だけ、今の段の文と差し替える） | {name}を救え！ | Rescue {name}! | `{name}` 囲まれている将の名前（何人かは上の `TitleMatome` と同じまとめ方） | `src/shared/Kyuchi.luau:433`（出すのは `src/client/Controllers/HikeiNoticeController.luau` の `nokoshiKimeru`） | 訳案 | 仮訳、開発確認用、救うは `Mokuhyo.Dankai.Iga2Shin.Kyushutsu` と同じ rescue、目標の光とミニマップの輪は伏兵の頭（names.md の `Character.KariKakomi1.Name`・`Character.KariKakomi2.Name`）に出る。囲んでいる行に罠の主（#343。伊賀3 の 5 段のおえん）がいて戦場に出ていれば、主にも出る（文は変わらない） |
+| `Mokuhyo.Kyuchi` | 上の目標の行と、知らせの並びに残す目標の文（将が囲まれている間だけ、今の段の文と差し替える） | {name}を救え！ | Save {name}! | `{name}` 囲まれている将の名前（何人かは知らせと同じまとめ方。`Namae.Narabi`・`Namae.Ra`） | `src/shared/Kyuchi.luau` の `mokuhyoFugoOf`（表は `MojiHyoHud.luau`。出すのは `src/client/Controllers/HikeiNoticeController.luau` の `nokoshiKimeru` と `MokuhyoGyoController`） | 訳案 | 仮訳、開発確認用、救うは伊賀2 の段の指示（`Serifu.DankaiIga2ShinKyushutsu`）と同じ Save（#418・#462）、目標の光とミニマップの輪は伏兵の頭（names.md の `Character.KariKakomi1.Name`・`Character.KariKakomi2.Name`）に出る。囲んでいる行に罠の主（#343。伊賀3 の 5 段のおえん）がいて戦場に出ていれば、主にも出る（文は変わらない） |
 
 ### 受けた結果の文（比較案）
 

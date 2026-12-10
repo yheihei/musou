@@ -523,7 +523,7 @@ local function onStarted(info: StageService.StartInfo)
 	end
 end
 
--- 今、囲まれている将の目標の文と対象（伏兵の頭）。「救え」を出してよい行だけ（不覚の台詞を出した組は、予兆から
+-- 今、囲まれている将の目標の文（符号。Kyuchi.mokuhyoFugoOf。#462）と対象（伏兵の頭）。「救え」を出してよい行だけ（不覚の台詞を出した組は、予兆から
 -- SukueMaByo 秒後から。#365）。出す行が無ければ文は nil
 local function mokuhyoOf(): (string?, { string })
 	local current = state
@@ -537,7 +537,7 @@ local function mokuhyoOf(): (string?, { string })
 	for _, wana in Kyuchi.sukueListOf(current, os.clock()) do
 		local jonin = if wana.sho then JoninService.get(wana.sho) else nil
 		if jonin and not Jonin.isDefeated(jonin) then
-			table.insert(names, jonin.displayName)
+			table.insert(names, jonin.displayFugo)
 			local kashira = kashiraOf[wana.teigi.id]
 			if kashira then
 				table.insert(taisho, kashira)
@@ -553,7 +553,7 @@ local function mokuhyoOf(): (string?, { string })
 	for _, id in nushiTaisho do
 		table.insert(taisho, id)
 	end
-	return Kyuchi.mokuhyoTextOf(names), taisho
+	return Kyuchi.mokuhyoFugoOf(names), taisho
 end
 
 local function registerDebugCommands()

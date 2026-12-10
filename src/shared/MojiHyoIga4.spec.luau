@@ -9,6 +9,7 @@ local GundanNotice = require("./GundanNotice")
 local Haichi = require("./Haichi")
 local Jonin = require("./Jonin")
 local KyotenKiki = require("./KyotenKiki")
+local Kyuchi = require("./Kyuchi")
 local Moji = require("./Moji")
 local MojiHyo = require("./MojiHyo")
 local MojiHyoHud = require("./MojiHyoHud")
@@ -191,6 +192,106 @@ test(
 			for _, id in stage.npcs or {} do
 				eigoDake(`NPC {id}`, Moji.toku(Characters.nameFugoOf(id), "en"))
 			end
+		end)
+		Moji.setGengo(Moji.KITEI)
+		if not ok then
+			error(err, 0)
+		end
+	end
+)
+
+test(
+	"伊賀4 の窮地（#407）の目標の文・知らせ・不覚とお礼の台詞は、英語の画面で日本語の字が残らず、日本語の画面は前の文のまま（#462）",
+	function()
+		local stage = Stages.get(STAGE) :: Stages.Stage
+		local haichi = Haichi.get(STAGE) :: Haichi.Haichi
+		local kyuchi = (Dankai.get(STAGE) :: Dankai.Teigi).kyuchi or {}
+		expect(#kyuchi).toBe(5)
+		local jonin: { [string]: Jonin.Jonin } = {}
+		for _, entry in Jonin.entriesOf(haichi, stage) do
+			jonin[entry.id] = Jonin.new(entry, { x = 0, z = 0 })
+		end
+		-- 囲まれうる将（行の kouho。並べた順）
+		local sho: { string } = {}
+		for _, wana in kyuchi do
+			for _, id in wana.aite.kouho or {} do
+				if not jonin[id] then
+					error(`窮地 {wana.id} の相手 {id} が伊賀4 の上忍に無い`, 0)
+				end
+				if not table.find(sho, id) then
+					table.insert(sho, id)
+				end
+				-- 不覚の台詞とお礼の台詞は表の英語で出る
+				for nani, serifu in { Fukaku = Kyuchi.fukakuOf(id, wana.mitame), Orei = Kyuchi.oreiOf(id) } do
+					if not serifu then
+						error(`窮地 {wana.id} の {id} の {nani} の台詞が無い`, 0)
+					end
+					local text = Serifu.textOf(serifu.id) :: string
+					expect(Serifu.hyojiOf(serifu.id, text, "ja")).toBe(text)
+					eigoDake(`窮地 {wana.id} の {id} の {nani}`, Serifu.hyojiOf(serifu.id, text, "en"))
+				end
+			end
+		end
+		expect(#sho).toBe(6)
+		-- 1〜3 人（同時の上限）の並びすべて
+		local kumi: { { string } } = {}
+		local function tsukuru(mae: { string })
+			if #mae > 0 then
+				table.insert(kumi, mae)
+			end
+			if #mae == 3 then
+				return
+			end
+			for _, id in sho do
+				if not table.find(mae, id) then
+					local tsugi = table.clone(mae)
+					table.insert(tsugi, id)
+					tsukuru(tsugi)
+				end
+			end
+		end
+		tsukuru({})
+		expect(#kumi).toBe(6 + 30 + 120)
+		for _, ids in kumi do
+			local fugo: { string } = {}
+			local namae: { string } = {}
+			for _, id in ids do
+				table.insert(fugo, jonin[id].displayFugo)
+				table.insert(namae, jonin[id].displayName)
+			end
+			local bun = Kyuchi.mokuhyoFugoOf(fugo) :: string
+			local nani = `窮地の目標 {table.concat(ids, "+")}`
+			-- 日本語は、名前の文で組んでいた前の目標の文と 1 文字も違わない
+			expect(Moji.toku(bun, "ja")).toBe(`{GundanNotice.matomeNameOf(namae)}を救え！`)
+			local eigo = Moji.toku(bun, "en")
+			eigoDake(nani, eigo)
+			if haba14(eigo) > MIDASHI_SEMAI then
+				error(`{nani} の英語「{eigo}」は 14px で約 {math.round(haba14(eigo))}px`, 0)
+			end
+		end
+		Moji.setGengo("en")
+		local ok, err = pcall(function()
+			for _, ids in kumi do
+				local fugo: { string } = {}
+				for _, id in ids do
+					table.insert(fugo, jonin[id].displayFugo)
+				end
+				for _, kind in { "Kyuchi", "Utareta" } :: { GundanNotice.Kind } do
+					local notice = GundanNotice.yomu({
+						kind = kind,
+						name = if kind == "Kyuchi"
+							then GundanNotice.kyuchiNameFugoOf(fugo)
+							else GundanNotice.matomeNameFugoOf(fugo),
+						gun = "Mikatagun",
+						yobihei = 0,
+						id = table.concat(ids, "+"),
+						ninzu = #ids,
+					})
+					eigoDake(`{table.concat(ids, "+")} の知らせ {kind}`, GundanNotice.titleOf(notice))
+				end
+			end
+			-- 目標の文は、今の言語（英語）でも組める
+			expect(Kyuchi.mokuhyoTextOf({ jonin.KariAnne.displayFugo })).toBe("Save Anne!")
 		end)
 		Moji.setGengo(Moji.KITEI)
 		if not ok then

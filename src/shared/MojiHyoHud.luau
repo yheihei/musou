@@ -125,6 +125,9 @@ local gyo: { { string } } = {
 	{ "GundanNotice.Kyuchi.TitleTan", "{name}が囲まれた！", "{name} is surrounded!" },
 	{ "GundanNotice.Kyuchi.TitleTanFukusu", "{name}が囲まれた！", "{name} are surrounded!" },
 	{ "GundanNotice.Kyuchi.TitleJakutai", "{name}が{jakutai}で弱体化！", "{name} weakened by {jakutai}!" },
+	-- 窮地の目標の文（#339。囲まれている将を救う指示。上の目標の行と知らせの並びに残す枠。サーバーは Kyuchi.mokuhyoFugoOf の
+	-- 符号を Attribute に書く。#462）。「救え」は Save（伊賀2 の段の指示と同じ。#418）
+	{ "Mokuhyo.Kyuchi", "{name}を救え！", "Save {name}!" },
 	{ "GundanNotice.Utareta.Title", "{name}が討たれた…", "{name} has fallen..." },
 	{ "GundanNotice.Utareta.TitleFukusu", "{name}が討たれた…", "{name} have fallen..." },
 	{ "GundanNotice.Taihi.Detail", "再出撃待ち ・ 予備兵 {yobihei}", "Awaiting respawn / Reserves {yobihei}" },

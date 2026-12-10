@@ -54,6 +54,7 @@ local Config = require("./Config")
 local Dankai = require("./Dankai")
 local GundanNotice = require("./GundanNotice")
 local KotaiNarabi = require("./KotaiNarabi")
+local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 
 export type Params = Config.KyuchiSection
@@ -152,6 +153,9 @@ export type Dekigoto = {
 }
 
 local Kyuchi = {}
+
+-- 目標の文のキー（文字の表 MojiHyoHud。#462）
+local MOKUHYO_KEY = "Mokuhyo.Kyuchi"
 
 -- 救われた将のお礼の台詞（キャラクター ID → 表情と Serifu.luau の ID。開発の仮の文）。表に無い将は台詞を出さない。
 -- 行の kouho に書いた将は必ずここに持つ（kensa）
@@ -718,12 +722,20 @@ function Kyuchi.matomeNameOf(names: { string }): string
 	return GundanNotice.matomeNameOf(names)
 end
 
--- 目標の文（「令・紫苑を救え！」）。誰もいなければ nil
-function Kyuchi.mokuhyoTextOf(names: { string }): string?
+-- 目標の文の符号（文字の表の Mokuhyo.Kyuchi「{name}を救え！」。#462）。サーバーが目標の文の Attribute（Dankai.MOKUHYO_ATTRIBUTE）
+-- に書き、読む画面が Dankai.hyojiBunOf で今の言語の文に解く。names は将の名前の符号（上忍のデータの displayFugo）で、まとめ方は
+-- 知らせと同じ（GundanNotice.matomeNameFugoOf。長さは日本語の文で決める）。誰もいなければ nil
+function Kyuchi.mokuhyoFugoOf(names: { string }): string?
 	if #names == 0 then
 		return nil
 	end
-	return `{Kyuchi.matomeNameOf(names)}を救え！`
+	return Moji.fugo(MOKUHYO_KEY, { name = GundanNotice.matomeNameFugoOf(names) })
+end
+
+-- 目標の文（「令・紫苑を救え！」）を今の言語で組んだもの（mokuhyoFugoOf を解いた文）。誰もいなければ nil
+function Kyuchi.mokuhyoTextOf(names: { string }): string?
+	local fugo = Kyuchi.mokuhyoFugoOf(names)
+	return if fugo then Moji.toku(fugo) else nil
 end
 
 -- 今、囲まれている将の罠（表の順。予兆の間は入れない。目標の文と光は、このうち「救え」を出してよい罠 = sukueListOf）
