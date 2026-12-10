@@ -30,9 +30,10 @@ local IGA4 = {
 	KariKuon = "Kuon",
 	KariMagoichi = "Magoichi",
 	KariBenten = "Benten",
+	KariSeori = "Seori",
 }
 
-test("17 人とも、その人物だけの動きの表を持ち、構えを持つ", function()
+test("18 人とも、その人物だけの動きの表を持ち、構えを持つ", function()
 	local hito: { string } = {}
 	for name in Ugoki.HYO do
 		table.insert(hito, name)
@@ -54,6 +55,7 @@ test("17 人とも、その人物だけの動きの表を持ち、構えを持�
 		"Oto",
 		"Rei",
 		"Sakuya",
+		"Seori",
 		"Shion",
 		"Uka",
 		"Yui",

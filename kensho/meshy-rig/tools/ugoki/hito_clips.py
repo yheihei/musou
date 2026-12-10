@@ -42,6 +42,9 @@ RIG_OF = {
     "Kuon": "kuon",
     "Magoichi": "magoichi",
     "Benten": "benten",
+    # 瀬織の体は GLB の後で腕の付け根を肩へ直した（#408 の 62972609）。行を (GLB のフォルダ, 型紙のパス) にすると、型紙にある
+    # 骨の休息を型紙の値で上書きして解く（ゲームの体は型紙が正。型紙に無い headfront は GLB のまま）
+    "Seori": ("seori/v1", "assets/karada/Seori.rbxmx"),
 }
 # 脚の骨を縮めた体（#326。Skill meshy-character の ashi_mijikaku.py の値）。GLB は縮める前のままなので、解く前に同じ値で骨を縮める
 ASHI = {"Oto": 0.70, "Oen": 0.75, "Uka": 0.73}
@@ -1319,7 +1322,14 @@ for _name, _mod in KOGA.items():
         HITO[_name] = _koga(_mod)
 
 # 伊賀4 の雑賀の敵将（#463。#408 の体が入った人物）のキーも、KOGA と同じ形の別のファイル hito_<id>.py に書く
-IGA4 = {"Nagisa": "nagisa", "Ichiya": "ichiya", "Kuon": "kuon", "Magoichi": "magoichi", "Benten": "benten"}
+IGA4 = {
+    "Nagisa": "nagisa",
+    "Ichiya": "ichiya",
+    "Kuon": "kuon",
+    "Magoichi": "magoichi",
+    "Benten": "benten",
+    "Seori": "seori",
+}
 for _name, _mod in IGA4.items():
     HITO[_name] = _koga(_mod)
 
@@ -1388,11 +1398,20 @@ def fmt(v):
 def rig_path(name):
     if name in HEI_RIG:
         return os.path.join(CHARA, *HEI_RIG[name])
-    return os.path.join(CHARA, RIG_OF[name], "rig.rigged_character_glb.glb")
+    row = RIG_OF[name]
+    folder = row[0] if isinstance(row, tuple) else row
+    return os.path.join(CHARA, folder, "rig.rigged_character_glb.glb")
+
+
+def make_rig(name):
+    """人物のリグ。RIG_OF の行が (GLB のフォルダ, 型紙のパス) なら、型紙の骨の休息で上書きする"""
+    row = RIG_OF.get(name)
+    katagami = os.path.join(REPO, row[1]) if isinstance(row, tuple) else None
+    return Rig(rig_path(name), ASHI.get(name, 1.0), katagami=katagami)
 
 
 def solve(name):
-    rig = Rig(rig_path(name), ASHI.get(name, 1.0))
+    rig = make_rig(name)
     hito = Hito(rig)
     clips = HITO[name](hito)
     baked = {}
@@ -1435,7 +1454,7 @@ def main():
     if args and args[0] == "te":
         # 手の向きの確かめ: te <人物> <動き> <秒>...。右手と左手の、指の向きと掌の向く向き（o 外・u 上・f 前。回る前の体の軸）
         name, mei = args[1], args[2]
-        rig = Rig(rig_path(name), ASHI.get(name, 1.0))
+        rig = make_rig(name)
         hito = Hito(rig)
         clip = [c for c in HITO[name](hito) if c.name == mei][0]
         curves = clip.curves()

@@ -1899,7 +1899,8 @@ test(
 		-- 予兆の円が見えてから逃げられる長さで、打っている間にのけぞらせれば止まる（耐えない）。抽選に入り、待ちがある
 		expect(kugi.YobiDosa >= 1).toBe(true)
 		expect(kugi.Taeru).toBe(nil)
-		expect(kugi.Tosoku).toBe(nil)
+		-- 秒は人物の動き（UgokiSeori.luau。#463）に合わせて攻撃の速さで割らない
+		expect(kugi.Tosoku).toBe(true)
 		expect(kugi.Weight > 0).toBe(true)
 		expect((kugi.Machi :: number) > 0).toBe(true)
 		-- 間合いに入った相手は円の中（円の外へ出れば当たらない）

@@ -139,9 +139,33 @@ def load_glb_json(path):
     return json.loads(data[20 : 20 + length_json])
 
 
+def katagami_hone(path):
+    """型紙（assets/karada/<人物>.rbxmx）の骨の休息（親から見た位置と回転）を、GLB の座標で返す。{骨の名前: (t, r)}。
+    型紙は GLB を Y 軸まわりに 180 度回した向き（X と Z が逆）で、長さは GLB と同じ（ImportScale は部品にだけ掛かる）"""
+    import re
+
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    out = {}
+    pattern = (
+        r'<Item class="Bone"[^>]*>\s*<Properties>\s*<string name="Name">([^<]*)</string>\s*'
+        r'<CoordinateFrame name="CFrame">(.*?)</CoordinateFrame>'
+    )
+    for m in re.finditer(pattern, text, re.S):
+        v = {k: float(x) for k, x in re.findall(r"<(\w+)>([-0-9.eE+]+)</\1>", m.group(2))}
+        # M R M（M = diag(-1, 1, -1)）で GLB の向きへ戻す。列ごとに渡す
+        col_x = (v["R00"], -v["R10"], v["R20"])
+        col_y = (-v["R01"], v["R11"], -v["R21"])
+        col_z = (v["R02"], -v["R12"], v["R22"])
+        out[m.group(1)] = ((-v["X"], v["Y"], -v["Z"]), qfrom_cols(col_x, col_y, col_z))
+    return out
+
+
 class Rig:
-    def __init__(self, path, ashi=1.0):
-        """ashi は脚の骨（腿とすね）の倍率。FBX を ashi_mijikaku.py で縮めた体は、同じ値を渡して同じ骨にする（GLB は縮める前のまま）。"""
+    def __init__(self, path, ashi=1.0, katagami=None):
+        """ashi は脚の骨（腿とすね）の倍率。FBX を ashi_mijikaku.py で縮めた体は、同じ値を渡して同じ骨にする（GLB は縮める前のまま）。
+        katagami は型紙（rbxmx）のパス。渡すと、型紙にある骨の休息を型紙の値で上書きする（ゲームの体は型紙が正。GLB の後で
+        骨を直した体のため。#463 の瀬織）。根の骨の位置と、型紙に無い骨（headfront など）は GLB のまま"""
         js = load_glb_json(path)
         nodes = js["nodes"]
         self.bones = {}
@@ -167,6 +191,14 @@ class Rig:
 
         root = [i for i in joints if parent_of.get(i) not in joints][0]
         walk(root)
+        if katagami:
+            for name, (t, r) in katagami_hone(katagami).items():
+                b = self.bones.get(name)
+                if b is None:
+                    continue
+                if b["parent"]:
+                    b["t"] = t
+                b["r"] = r
         if ashi != 1.0:
             # 膝と足首を親から ashi 倍の所へ寄せ、足の裏が地面のままになるように根を下げる（ashi_mijikaku.py と同じ骨になる）
             agaru = []

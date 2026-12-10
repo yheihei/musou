@@ -36,6 +36,7 @@ local UgokiOen = require("./UgokiOen")
 local UgokiOto = require("./UgokiOto")
 local UgokiRei = require("./UgokiRei")
 local UgokiSakuya = require("./UgokiSakuya")
+local UgokiSeori = require("./UgokiSeori")
 local UgokiShion = require("./UgokiShion")
 local UgokiUka = require("./UgokiUka")
 local UgokiYui = require("./UgokiYui")
@@ -160,6 +161,7 @@ Ugoki.HYO = {
 	Kuon = UgokiKuon,
 	Magoichi = UgokiMagoichi,
 	Benten = UgokiBenten,
+	Seori = UgokiSeori,
 } :: { [string]: { [string]: Clip } }
 
 -- キャラクター ID から人物へ。上忍の仮の役は前と後の 2 つの ID が同じ人物
@@ -200,6 +202,7 @@ Ugoki.HITO = {
 	KariKuon = "Kuon",
 	KariMagoichi = "Magoichi",
 	KariBenten = "Benten",
+	KariSeori = "Seori",
 } :: { [string]: string }
 
 -- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞
@@ -294,6 +297,12 @@ Ugoki.KATA = {
 	BentenGenha = "BentenGenha",
 	BentenNorito = "BentenNorito",
 	BentenRanbu = "BentenRanbu",
+	SeoriUchi = "SeoriUchi",
+	SeoriNagi = "SeoriNagi",
+	SeoriKuiuchi = "SeoriKuiuchi",
+	SeoriHarae = "SeoriHarae",
+	SeoriKugi = "SeoriKugi",
+	SeoriRanbu = "SeoriRanbu",
 } :: { [string]: string }
 
 -- 文字から値へ（0〜61）。hito_clips.py の ALPHA と同じ並び
