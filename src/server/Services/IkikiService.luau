@@ -10,25 +10,35 @@
 --   援軍の門（EngunMonService）が受けて、その拠点の門を 1 回補充する
 -- - 将が戦場にいない間（倒れた・まだ着いていない）は数えない。戻ったら、いる拠点を着いたに数えずに次から向かう
 -- - 行き先は HoshinService が ikisakiOf で読み、防衛の部隊の担当の拠点の代わりに判断へ渡す（道・迎え撃ち・交戦は防衛のまま）
--- - 閉じた門の扉は将の体を止める（MonService。データの部隊は抜ける）。体が扉で止まって着かなければ、TsumariByo 秒で次の
---   行き先へ向かう（詰まり。補充は流さない）。伊賀4 の 2〜5 段は柵の門が閉じていてプレイヤーが本山の木戸から 180 より遠く、
---   イチヤの個体は出ない（位置は部隊のデータ）ので、木戸を抜けて鉄砲櫓に着く
+-- - 閉じた門の扉は将の体を止める（MonService。データの部隊は抜ける）。個体が戻る位置（率いる部隊の位置）へ歩こうとしながら
+--   止まり、閉じた自軍の門（口の両側が将の軍の拠点で、閉じている間に止める軍に入っていない門）の前で、戻る位置が門の向こうなら、
+--   門を跳び越えて向こうの口の前へ降りる（#467 の PM判断。伊賀4 の 2〜5 段に、プレイヤーが近くてイチヤの個体が出ていると、本山の
+--   木戸の前で止まった）。決まりは Shared.IkikiTobi、数値は Config.luau の IkikiTobi 節。JoninKotaiService が戻る位置へ歩くたびに
+--   知らせ（JoninKotaiService.aruki）、跳ぶ間は HumanoidRootPart を固定して軌道どおりに動かす（型も歩きも出させない）。門・扉の当たり・
+--   段の進みは変えないので、プレイヤーと味方は閉じた門を通れないまま。跳べずに着かなければ、今までどおり TsumariByo 秒で次の
+--   行き先へ向かう（詰まり。補充は流さない）
 --
 -- 窓口
--- - DumpIkiki で、将ごとの並び・今の行き先・着いた記録と、1 秒ごとの位置の記録を JSON で返す
+-- - DumpIkiki で、将ごとの並び・今の行き先・着いた記録・跳び越えた記録と、1 秒ごとの位置の記録を JSON で返す
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Ground = require(ReplicatedStorage.Shared.Ground)
 local Ikiki = require(ReplicatedStorage.Shared.Ikiki)
+local IkikiTobi = require(ReplicatedStorage.Shared.IkikiTobi)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local Vfx = require(script.Parent.Parent.Combat.Vfx)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
+local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
+local MonService = require(script.Parent.MonService)
 local StageService = require(script.Parent.StageService)
 
 local IkikiService = {}
@@ -37,8 +47,31 @@ local IkikiService = {}
 local TICK = 0.25
 local KIROKU_KANKAKU = 1
 local KIROKU_KAZU = 900
+-- 跳び越えた記録を残す数（#467。古いものから捨てる）
+local TOBI_KAZU = 50
 
 type Tsuki = { at: number, kyoten: string, kekka: string }
+-- 跳び越えた記録（kekka は Chakuchi が着地した、Chudan が途中でやめた。from・to はワールドの x z）
+type Tobi = {
+	at: number,
+	mon: string,
+	fromX: number,
+	fromZ: number,
+	toX: number,
+	toZ: number,
+	kekka: string?,
+}
+-- 跳んでいる間の様子
+type Tobu = {
+	model: Model,
+	root: BasePart,
+	kido: IkikiTobi.Kido,
+	startedAt: number,
+	-- 体の向き（跳ぶ間は変えない）
+	muki: CFrame,
+	kiroku: Tobi,
+	connection: RBXScriptConnection?,
+}
 type Ichi = {
 	at: number,
 	x: number,
@@ -56,6 +89,10 @@ type Item = {
 	iru: boolean,
 	tsuki: { Tsuki },
 	ichi: { Ichi },
+	-- 個体の止まり（#467）と、跳んでいる間の様子・跳び越えた記録
+	tomari: IkikiTobi.Tomari?,
+	tobu: Tobu?,
+	tobi: { Tobi },
 }
 
 local items: { Item } = {}
@@ -68,7 +105,14 @@ local tsuitaEvent = Instance.new("BindableEvent")
 -- 将が行き先に着いた（将のキャラクター ID・拠点 ID・戦闘のフェーズからの秒）
 IkikiService.tsuita = tsuitaEvent.Event
 
+local owaru: (item: Item, kekka: string) -> ()
+
 local function clear()
+	for _, item in items do
+		if item.tobu then
+			owaru(item, "Chudan")
+		end
+	end
 	table.clear(items)
 	table.clear(byButai)
 	battleAt = nil
@@ -94,6 +138,167 @@ end
 
 local function byoOf(now: number): number
 	return math.round((now - (battleAt or now)) * 10) / 10
+end
+
+-- 将 joninId の行き来の様子（行き来する将でなければ nil）
+local function itemOf(joninId: string): Item?
+	for _, item in items do
+		if item.shogun.jonin == joninId then
+			return item
+		end
+	end
+	return nil
+end
+
+-- 跳ぶのを終える（#467）。kekka が Chakuchi なら体の固定を外して着地点に降ろす。Kieta（体が消えた）なら、データの位置を
+-- 着地点にする（門の線の上から出し直して扉の上に立たない）。Chudan（攻撃を受けた反応・倒れた・戦闘の終わり）は、体の動きを
+-- 反応と倒れる側に任せ、触らない
+owaru = function(item: Item, kekka: string)
+	local jotai = item.tobu
+	if not jotai then
+		return
+	end
+	item.tobu = nil
+	if jotai.connection then
+		jotai.connection:Disconnect()
+	end
+	jotai.kiroku.kekka = kekka
+	local kido = jotai.kido
+	local root = jotai.root
+	if kekka == "Chakuchi" then
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		root.Anchored = false
+		Ground.placeCharacter(jotai.model, kido.x1, kido.z1, kido.y1)
+		root.AssemblyLinearVelocity = Vector3.zero
+		local humanoid = jotai.model:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			-- 歩く先は跳ぶ前に外してある。次の考える間隔で戻る位置へ歩き出す
+			humanoid:MoveTo(root.Position)
+		end
+		Vfx.smoke(root.Position)
+	end
+	if kekka == "Chakuchi" or kekka == "Kieta" then
+		JoninService.setPosition(item.shogun.jonin, { x = kido.x1, z = kido.z1 })
+	end
+	local tomari = item.tomari
+	if tomari then
+		IkikiTobi.naosu(tomari, kido.x1, kido.z1, os.clock())
+	end
+end
+
+-- 個体を、閉じた門 mon を越えて着地点 (x, z) へ跳ばせる（#467）。着地点の地面が見つからなければ跳ばない
+local function tobaseru(
+	item: Item,
+	model: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	mon: IkikiTobi.Mon,
+	x: number,
+	z: number,
+	now: number
+)
+	local p = Config.IkikiTobi
+	local position = root.Position
+	local ashi = humanoid.HipHeight + root.Size.Y / 2
+	local jimen = Ground.heightNear(x, z, position.Y - ashi, p.SagasuUe, p.SagasuShita)
+	if not jimen then
+		return
+	end
+	local kido = IkikiTobi.kidoOf(
+		{ x = position.X, y = position.Y, z = position.Z },
+		{ x = x, y = jimen + ashi, z = z },
+		ashi,
+		mon
+	)
+	local mae = Vector3.new(x - position.X, 0, z - position.Z)
+	local muki = if mae.Magnitude > 1e-3 then CFrame.lookAt(Vector3.zero, mae.Unit) else root.CFrame.Rotation
+	humanoid:MoveTo(position)
+	humanoid:Move(Vector3.zero)
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.Anchored = true
+	Vfx.smoke(position)
+	local kiroku: Tobi = {
+		at = byoOf(now),
+		mon = mon.id,
+		fromX = math.round(position.X),
+		fromZ = math.round(position.Z),
+		toX = math.round(x),
+		toZ = math.round(z),
+		kekka = nil,
+	}
+	table.insert(item.tobi, kiroku)
+	if #item.tobi > TOBI_KAZU then
+		table.remove(item.tobi, 1)
+	end
+	local jotai: Tobu = {
+		model = model,
+		root = root,
+		kido = kido,
+		startedAt = now,
+		muki = muki,
+		kiroku = kiroku,
+		connection = nil,
+	}
+	item.tobu = jotai
+	local id = item.shogun.jonin
+	jotai.connection = RunService.Heartbeat:Connect(function()
+		if item.tobu ~= jotai then
+			return
+		end
+		if not model.Parent or JoninKotaiService.modelOf(id) ~= model then
+			owaru(item, "Kieta")
+			return
+		end
+		local jonin = JoninService.get(id)
+		if
+			not jonin
+			or Jonin.isDefeated(jonin)
+			or JoninKotaiService.hannoOf(id) ~= nil
+			or StageService.getPhase() ~= "Battle"
+		then
+			owaru(item, "Chudan")
+			return
+		end
+		local t = os.clock() - jotai.startedAt
+		local tx, ty, tz = IkikiTobi.ichiOf(kido, t)
+		root.CFrame = CFrame.new(tx, ty, tz) * muki
+		if t >= kido.byo then
+			owaru(item, "Chakuchi")
+		end
+	end)
+end
+
+-- 個体が戻る位置へ歩こうとしている（JoninKotaiService が考える間隔ごとに呼ぶ）。止まったまま閉じた自軍の門の前で、戻る位置が
+-- 門の向こうなら跳び越えさせる（#467）
+local function aruku(id: string, model: Model, humanoid: Humanoid, root: BasePart, now: number)
+	local item = itemOf(id)
+	if not item or not item.iru or item.tobu or StageService.getPhase() ~= "Battle" then
+		return
+	end
+	local position = root.Position
+	local tomari = item.tomari
+	if not tomari then
+		tomari = IkikiTobi.newTomari(position.X, position.Z, now)
+		item.tomari = tomari
+	end
+	if not IkikiTobi.tomaru(tomari, position.X, position.Z, now) then
+		return
+	end
+	local home = JoninService.homeOf(id)
+	if not home then
+		return
+	end
+	local mon, x, z = IkikiTobi.koeruOf(
+		{ x = position.X, z = position.Z },
+		home,
+		MonService.tojitaOf(),
+		item.shogun.gun,
+		jibunOf(item)
+	)
+	if mon then
+		tobaseru(item, model, humanoid, root, mon, x, z, now)
+	end
 end
 
 -- 配置の部隊 butaiId（再編で作り直した部隊も、HoshinService が配置の部隊 ID で引く）の将の今の行き先。行き来しない部隊・
@@ -192,6 +397,9 @@ local function onStarted(info: StageService.StartInfo)
 			iru = false,
 			tsuki = {},
 			ichi = {},
+			tomari = nil,
+			tobu = nil,
+			tobi = {},
 		}
 		table.insert(items, item)
 		byButai[shogun.butai] = item
@@ -203,7 +411,9 @@ local function registerDebugCommands()
 		"DumpIkiki",
 		"[<将のキャラクター ID|all>] [<位置の記録の件数>]",
 		"持ち場を行き来する将（#452）ごとの、部隊 butai・行き来する拠点の並び narabi・今の行き先 ikisaki・戦場にいるか iru・"
-			.. "着いた記録 tsuki（戦闘からの秒 at・拠点 kyoten・結果 kekka Tsuita か Tsumari）と、1 秒ごとの位置の記録 ichi"
+			.. "着いた記録 tsuki（戦闘からの秒 at・拠点 kyoten・結果 kekka Tsuita か Tsumari）・跳んでいる間か tobu・"
+			.. "閉じた自軍の門を跳び越えた記録 tobi（#467。at・門 mon・跳んだ所 fromX fromZ・着地点 toX toZ・結果 kekka Chakuchi か"
+			.. " Kieta か Chudan、跳んでいる間は無し。新しい 50 件）と、1 秒ごとの位置の記録 ichi"
 			.. "（at・将の位置 x z・その時の行き先 saki・いる並びの拠点 naka・個体が出ているか kotai・率いる部隊の位置 bx bz。"
 			.. "残すのは新しい 900 件）を JSON で返す。将を渡すとその将だけ（all で全員）。位置の記録は新しいものから件数だけ"
 			.. "（省くと 120 件 = 2 分）",
@@ -221,6 +431,8 @@ local function registerDebugCommands()
 					ikisaki = IkikiService.ikisakiOf(item.shogun.butai),
 					iru = item.iru,
 					tsuki = item.tsuki,
+					tobu = item.tobu ~= nil,
+					tobi = item.tobi,
 					ichi = table.move(item.ichi, math.max(#item.ichi - kazu + 1, 1), #item.ichi, 1, {}),
 				})
 			end
@@ -235,6 +447,13 @@ end
 
 function IkikiService.start()
 	registerDebugCommands()
+	JoninKotaiService.aruki = {
+		aruku = aruku,
+		tobu = function(id: string): boolean
+			local item = itemOf(id)
+			return item ~= nil and item.tobu ~= nil
+		end,
+	}
 	StageService.started:Connect(onStarted)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then

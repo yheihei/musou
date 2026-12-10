@@ -2531,6 +2531,21 @@ export type IkikiSection = {
 	TsumariByo: number,
 }
 
+export type IkikiTobiSection = {
+	TomariByo: number,
+	TomariKyori: number,
+	KireByo: number,
+	ChikaKyori: number,
+	YokoKyori: number,
+	ChakuchiKyori: number,
+	Fuchi: number,
+	Takasa: number,
+	Yoyu: number,
+	Byo: number,
+	SagasuUe: number,
+	SagasuShita: number,
+}
+
 export type HeikiSection = {
 	Interval: number,
 	MamoruByo: number,
@@ -3550,6 +3565,7 @@ export type Config = {
 	OkimonoMitame: OkimonoMitameSection,
 	EngunMon: EngunMonSection,
 	Ikiki: IkikiSection,
+	IkikiTobi: IkikiTobiSection,
 	Kyoteki: KyotekiSection,
 	Wana: WanaSection,
 	Kyuchi: KyuchiSection,
@@ -13002,6 +13018,31 @@ local Config: Config = {
 		-- 行き先へ向かう（着いた時の補充は流さない）。中の柵と鉄砲櫓の中心の間は 200（部隊の速さ 12 で 17 秒ほど。測っていない）
 		-- なので、その 3 倍ほど。仮の値
 		TsumariByo = 60,
+	},
+
+	-- 行き来する将の個体の、閉じた自軍の門の跳び越え（#467 の PM判断。伊賀4 のイチヤが本山の木戸の前で止まった。決まりは
+	-- IkikiTobi.luau、動かすのは IkikiService）。どれも仮の値
+	IkikiTobi = {
+		-- 戻る位置へ歩こうとしながら、TomariKyori（スタッド）より動かずにこの秒数たったら止まっている（PM判断の「例 2 秒」）
+		TomariByo = 2,
+		TomariKyori = 2,
+		-- 歩こうとしている知らせ（JoninKotaiService の考える間隔 0.25 秒ごと）がこの秒数より空いたら、止まりを数え直す
+		-- （型・反応・待ちの間は数えない）
+		KireByo = 0.75,
+		-- 門の線からこの距離の内、口の端から YokoKyori の内で止まっていたら、門の前で止まっている
+		ChikaKyori = 12,
+		YokoKyori = 20,
+		-- 着地点は門の線から ChakuchiKyori 先。東西は口の端から Fuchi の内（扉の厚み 4 の半分と体の幅より先に降りる）
+		ChakuchiKyori = 12,
+		Fuchi = 4,
+		-- 放物線の頂の高さの下限（両端の直線から）と、門の線を越える時の足と扉の上（Mon 節の Takasa 24）の間
+		Takasa = 8,
+		Yoyu = 4,
+		-- 跳んでから着地までの秒
+		Byo = 1,
+		-- 着地点の地面は、跳ぶ所の足もとから上 SagasuUe・下 SagasuShita の間で探す（門の屋根や扉の上に降りない）
+		SagasuUe = 16,
+		SagasuShita = 40,
 	},
 
 	-- 無限の追手（#212。本人の依頼 2026-11-29「もう少し敵に追われる感じを出したい。1分間に一回左側の敵拠点から、追手の

@@ -36,6 +36,8 @@
 --   ように。HeitansenService.block は方針の道のりにも効く。RakusekiService.tsukoFukaOf）。開けたら戻し、閉じ直したらまた
 --   止める。HeitansenService は拠点ができた時につながりを作り直すので、求め直しの知らせ（changed）のたびに止め直す
 --   （出撃の時の順に頼らない）。書いていない門は今までどおり
+-- - tojitaOf で、閉じている門のワールドの位置・口の幅・両側の拠点・扉の上の高さを返す（読むだけ。#467 の行き来する将が
+--   閉じた自軍の門を跳び越える IkikiService が使う。扉の当たりはそのままで、プレイヤーと味方は通れない）
 --
 -- 窓口
 -- - SetMon <門 ID> <true|false> で開け閉め（true で開ける）
@@ -49,6 +51,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local IkikiTobi = require(ReplicatedStorage.Shared.IkikiTobi)
 local Mon = require(ReplicatedStorage.Shared.Mon)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -507,6 +510,34 @@ function MonService.isAki(id: string): boolean?
 		return nil
 	end
 	return jotai.aki
+end
+
+-- 閉じている門（ワールドの座標と扉の上の高さ Y。#467 の行き来する将の跳び越えが読む。読むだけで門は変えない）。
+-- 門の無いステージとロビーでは空
+function MonService.tojitaOf(): { IkikiTobi.Mon }
+	local placed = current
+	local list: { IkikiTobi.Mon } = {}
+	if not placed then
+		return list
+	end
+	for _, jotai in placed.narabi do
+		if jotai.aki then
+			continue
+		end
+		local ichi = jotai.ichi
+		local tobira = jotai.tobira
+		table.insert(list, {
+			id = ichi.id,
+			x = placed.chushinX + ichi.x,
+			z = placed.chushinZ + ichi.z,
+			haba = ichi.haba,
+			kyotenA = ichi.kyotenA,
+			kyotenB = ichi.kyotenB,
+			tojiTomeru = ichi.tojiTomeru,
+			ue = tobira.Position.Y + tobira.Size.Y / 2,
+		})
+	end
+	return list
 end
 
 local function monpiMieru(kumi: MonpiKumi): number

@@ -884,6 +884,13 @@ local aiteByGun: { [Gun.Gun]: Aite } = { Tekigun = MEMBER_AITE, Mikatagun = ENEM
 -- 近いので、ローカルを増やさずモジュールの表に持つ（下の shoAite・tasuAiteList・ateruListOf も同じ理由で表に持つ）
 JoninKotaiService.goeiAite = nil :: GoeiAite?
 
+-- 戻る位置へ歩く個体の知らせ先（#467。IkikiService が登録する。行き来する将の、閉じた自軍の門の跳び越え）。aruku は戻る位置へ
+-- 歩こうとするたびに呼ぶ。tobu が true の間（跳んでいる間）は、updateKotai は型も歩きも出さない
+JoninKotaiService.aruki = nil :: {
+	aruku: (id: string, model: Model, humanoid: Humanoid, root: BasePart, now: number) -> (),
+	tobu: (id: string) -> boolean,
+}?
+
 -- 味方軍の上忍と首領の個体の相手（#228 の本人の依頼 2026-12-01「ハヤテが敵の無双乱舞の中にいてもダメージを食らってないようだった。
 -- 食らってほしい。他のキャラクターは大丈夫だった。特別なことやってたりする場合共通化してね」）。前は、敵軍の将の型の判定は
 -- プレイヤー・味方軍の下忍の体・守る人物の体にだけ当たり、味方軍の将の個体は、どのステージでも範囲の中にいても当たらなかった
@@ -3550,6 +3557,11 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	end
 	-- 持ち場に留めている将が持ち場の外へ出た・戻ったのを記録する（#447。飛ばされている間も）
 	JoninKotaiService.tomeruKoeWoKaku(kotai, now)
+	-- 閉じた自軍の門を跳び越えている間（#467。IkikiService が体を動かす）は、型も歩きも出さない
+	local aruki = JoninKotaiService.aruki
+	if aruki and aruki.tobu(kotai.id) then
+		return
+	end
 	if Hanno.busy(kotai.body, now) then
 		-- 飛んでいる・倒れている・起き上がる間は、型をやめて動かない（拠点の攻撃もやめ、時間の減りに戻す。#134）
 		cancelRun(kotai, now)
@@ -3668,6 +3680,10 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		end
 		cancelRun(kotai, now)
 		kotai.humanoid:MoveTo(Vector3.new(mx, position.Y, mz))
+		-- 戻る位置へ歩こうとしているのを知らせる（#467。止まったまま閉じた自軍の門の前なら跳び越える）
+		if aruki then
+			aruki.aruku(kotai.id, kotai.model, kotai.humanoid, kotai.root, now)
+		end
 	else
 		-- 追いかけていた位置へ歩き続けないよう、歩く先も外す
 		Hanno.stopWalking(kotai.body)

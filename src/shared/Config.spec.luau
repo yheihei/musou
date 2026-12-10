@@ -3669,6 +3669,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.EngunMon = Config.EngunMon
 	-- 持ち場を行き来する将（#452。仮の値。値は Ikiki.spec.luau が確かめる）
 	SNAPSHOT.Ikiki = Config.Ikiki
+	-- 行き来する将の閉じた自軍の門の跳び越え（#467。仮の値。値は IkikiTobi.spec.luau が確かめる）
+	SNAPSHOT.IkikiTobi = Config.IkikiTobi
 	-- 倒せない強敵（#249。仮の値。値は Iga3.spec.luau が確かめる）
 	SNAPSHOT.Kyoteki = Config.Kyoteki
 	-- 将の登場の煙（#336。仮の値。値は Tojo.spec.luau が確かめる）
