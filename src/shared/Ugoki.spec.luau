@@ -24,9 +24,9 @@ for _, hito in KOGA do
 end
 
 -- 伊賀4 の雑賀の敵将（#463。#408 の体が入った人物）。キャラクター ID → 人物（体の型紙の名前と同じ）
-local IGA4 = { KariNagisa = "Nagisa", KariIchiya = "Ichiya", KariKuon = "Kuon" }
+local IGA4 = { KariNagisa = "Nagisa", KariIchiya = "Ichiya", KariKuon = "Kuon", KariMagoichi = "Magoichi" }
 
-test("15 人とも、その人物だけの動きの表を持ち、構えを持つ", function()
+test("16 人とも、その人物だけの動きの表を持ち、構えを持つ", function()
 	local hito: { string } = {}
 	for name in Ugoki.HYO do
 		table.insert(hito, name)
@@ -41,6 +41,7 @@ test("15 人とも、その人物だけの動きの表を持ち、構えを持�
 		"Kohaku",
 		"Konga",
 		"Kuon",
+		"Magoichi",
 		"Nagisa",
 		"Oen",
 		"Oto",
