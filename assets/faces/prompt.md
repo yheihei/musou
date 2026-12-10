@@ -65,6 +65,21 @@ ID は `KaoGraphic.luau` の `genga` にある（七の砦の 2 度目の出会�
 | コンガ | `KariKogaBan2` | #030 | `https://cn-lore-mcp.nubonba.workers.dev/images/030.jpg` | 1000 × 1000 | 580・210・95 | 120556447634959 |
 | イズナ | `KariKogaBan4` | #037 | `https://cn-lore-mcp.nubonba.workers.dev/images/037.jpg` | 1000 × 1000 | 580・200・80 | 114471687433795 |
 
+### 伊賀4 の雑賀の敵将 6 人
+
+#460（#284 と同じ作り）。元画像は NINJAMCP の `image_url` の 2D イラストを 2026-12-10 に落とし、下の切り抜きで作った。鉄砲頭は名の無い組頭なので、顔は共通のまま。Roblox の ID は登録の後に書く（TBD のあいだは `KaoGraphic.luau` の `genga` に行が無く、顔の枠は出ない）。
+
+| キャラクター | KaoGraphic の ID | NINJAMCP の ID | 元画像 | 元の大きさ | 切り抜き（1辺・左・上） | Roblox の ID |
+|---|---|---|---|---|---|---|
+| 孫市 | `KariMagoichi` | #034 | `https://cn-lore-mcp.nubonba.workers.dev/images/034.jpg` | 1000 × 1000 | 580・215・95 | TBD |
+| 弁天 | `KariBenten` | #023 | `https://cn-lore-mcp.nubonba.workers.dev/images/023.jpg` | 1000 × 1000 | 600・220・40 | TBD |
+| 凪紗 | `KariNagisa` | #008 | `https://cn-lore-mcp.nubonba.workers.dev/images/008.jpg` | 1000 × 1000 | 560・220・130 | TBD |
+| イチヤ | `KariIchiya` | #025 | `https://cn-lore-mcp.nubonba.workers.dev/images/025.jpg` | 1000 × 1000 | 580・230・110 | TBD |
+| 久遠 | `KariKuon` | #033 | `https://cn-lore-mcp.nubonba.workers.dev/images/033.jpg` | 1000 × 1000 | 580・265・60 | TBD |
+| 瀬織 | `KariSeori` | #032 | `https://cn-lore-mcp.nubonba.workers.dev/images/032.jpg` | 1000 × 1000 | 600・255・50 | TBD |
+
+- 久遠の左の鬼火と、瀬織の左の相棒ミタマは、顔を中央に置くため範囲の外にした
+
 ### 規格
 
 | 項目 | 値 |
