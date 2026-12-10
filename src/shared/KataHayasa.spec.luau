@@ -26,6 +26,9 @@ local BINSOKU = "Binsoku"
 
 -- 伊賀3 の名前のある敵将 7 人（#426 の対象。狐白でない者・名前の無い役は入らない）
 local SHICHININ = { "KariGanziJo", "KariKogaBan2", "KariKogaBan4", "KariOen", "KariOto", "KariSakuyaJo", "KariUka" }
+-- 伊賀4 の名前のある敵将 6 人と首領の孫市（#483。伊賀3 と同じ組）
+local IGA4_SHICHININ =
+	{ "KariBenten", "KariIchiya", "KariKohakuSai", "KariKuon", "KariMagoichi", "KariNagisa", "KariSeori" }
 
 -- 型の例（Config の値に寄らない）。通常の型と、同じ秒の大技（チャージ）と、続けて当たる大技（無双乱舞）
 local function kataOf(ogata: string?, hits: { Config.HitDef }): Config.KataDef
@@ -261,9 +264,10 @@ test(
 )
 
 test(
-	"全体に速い組が付くのは、伊賀3 の名前のある敵将 7 人だけ。狐白でない者は強敵の組のまま、名前の無い役とほかのステージの将には付かない",
+	"全体に速い組が付くのは、伊賀3 と伊賀4（#483）の名前のある敵将 7 人ずつだけ。狐白でない者は強敵の組のまま、名前の無い役とほかのステージの将には付かない",
 	function()
 		local tsuita: { string } = {}
+		local tsuita4: { string } = {}
 		for stageId, stage in Stages.definitions do
 			local haichi = Haichi.get(stageId)
 			if not haichi then
@@ -271,15 +275,17 @@ test(
 			end
 			for _, entry in Jonin.entriesOf(haichi, stage) do
 				if entry.tsuyosa == BINSOKU then
-					expect({ entry.id, stageId, entry.gun } :: { any }).toEqual(
-						{ entry.id, "Iga3", "Tekigun" } :: { any }
+					expect({ entry.id, stageId == "Iga3" or stageId == "Iga4", entry.gun } :: { any }).toEqual(
+						{ entry.id, true, "Tekigun" } :: { any }
 					)
-					table.insert(tsuita, entry.id)
+					table.insert(if stageId == "Iga4" then tsuita4 else tsuita, entry.id)
 				end
 			end
 		end
 		table.sort(tsuita)
 		expect(tsuita).toEqual(SHICHININ)
+		table.sort(tsuita4)
+		expect(tsuita4).toEqual(IGA4_SHICHININ)
 		local iga3 = kaoBureOf("Iga3")
 		expect(iga3.KariGanziJo.shuryo).toBe(true)
 		expect(iga3.KariKohakuJo.tsuyosa).toBe("Kyoteki")
@@ -1003,8 +1009,8 @@ test(
 		for _, id in { "KariMagoichi", "KariBenten" } do
 			local entry = iga4[id]
 			local jonin = Jonin.new(entry, { x = 0, z = 0 })
-			-- 強さの組は付いていない（型の速さは等倍）
-			expect({ id, jonin.tsuyosa } :: { any }).toEqual({ id, nil } :: { any })
+			-- 伊賀3 の名前のある敵将と同じ全体に速い組（#483）
+			expect({ id, jonin.tsuyosa } :: { any }).toEqual({ id, BINSOKU } :: { any })
 			local attackSpeed = jonin.stats.AttackSpeed
 			local list = kataListOf(entry)
 			expect(#list).toBe(6)
@@ -1012,11 +1018,16 @@ test(
 				local def = kata.def
 				local label = `{id} {kata.id}`
 				expect({ label, def.Tosoku } :: { any }).toEqual({ label, true } :: { any })
-				local timeline = Kata.timelineOf(def, attackSpeed, Kata.hayasaOf(jonin.tsuyosa))
+				-- 速い組の写しを掛ける前（表の秒のまま。攻撃の速さで割らない）
+				local timeline = Kata.timelineOf(def, attackSpeed)
 				expect({ label, timeline.Startup } :: { any }).toEqual({ label, def.YobiDosa } :: { any })
 				expect({ label, timeline.Active } :: { any }).toEqual({ label, def.Active } :: { any })
 				expect({ label, timeline.Recovery } :: { any }).toEqual({ label, def.Recovery } :: { any })
 				yobi[kata.id] = timeline.Startup
+				-- 速い組の後: 大技と狙撃（ogataKa）は予備動作が表の秒のまま、ほかは 1/1.2
+				local hayai = Kata.timelineOf(def, attackSpeed, Kata.hayasaOf(jonin.tsuyosa))
+				local kitai = if KataHayasa.ogataKa(def) then def.YobiDosa else def.YobiDosa / 1.2
+				expect({ label, hayai.Startup } :: { any }).toEqual({ label, kitai } :: { any })
 			end
 		end
 		expect(Jonin.new(iga4.KariMagoichi, { x = 0, z = 0 }).stats.AttackSpeed).toBeNear(1.44, SA)

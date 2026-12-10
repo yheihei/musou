@@ -1407,6 +1407,12 @@ local function iga4Boei(id: string, gun: Gun.Gun, jonin: string?, kyoten: string
 	return { id = id, gun = gun, jonin = jonin, hoshin = "Boei", kyoten = kyoten }
 end
 
+-- 伊賀4 の名前のある敵将の部隊に強さの組 Binsoku（全体に 1.2 倍速い。伊賀3 と同じ組。#483 の本人の依頼 2026-12-10）を付ける
+local function binsoku(butai: Butai): Butai
+	butai.tsuyosa = "Binsoku"
+	return butai
+end
+
 -- 伊賀4 の持ち場を行き来する将の部隊（#452。部隊 ID・将・行き来する拠点の並び。配置の拠点は並びの先頭）
 local function iga4Ikiki(id: string, jonin: string, ikiki: { string }): Butai
 	local butai = iga4Boei(id, "Tekigun", jonin, ikiki[1])
@@ -1592,14 +1598,14 @@ definitions.Iga4 = {
 		-- （所属の拠点兵は先に書いた TekiHonjin のまま）
 		iga4Boei("TekiMagoichi", "Tekigun", nil, "SaikaHonjin"),
 		-- 名前つきの将 6 人（副将の狐白 = 狐白の陣、弁天 = 祝詞の陣、凪紗 = 東の麓、イチヤ = 中の柵、久遠 = 尾根の砦、
-		-- 瀬織 = 西の火薬蔵）。拠点の防衛
-		iga4Boei("TekiKohaku", "Tekigun", "KariKohakuSai", "KohakuJin"),
-		iga4Boei("TekiBenten", "Tekigun", "KariBenten", "Norito"),
-		iga4Boei("TekiNagisa", "Tekigun", "KariNagisa", "HigashiFumoto"),
+		-- 瀬織 = 西の火薬蔵）。拠点の防衛。伊賀3 の名前のある敵将と同じく強さの組 Binsoku（#483）
+		binsoku(iga4Boei("TekiKohaku", "Tekigun", "KariKohakuSai", "KohakuJin")),
+		binsoku(iga4Boei("TekiBenten", "Tekigun", "KariBenten", "Norito")),
+		binsoku(iga4Boei("TekiNagisa", "Tekigun", "KariNagisa", "HigashiFumoto")),
 		-- イチヤは中の柵と本山の鉄砲櫓の間を行き来する伝令（#452。着くたびに援軍の門が 1 回補充する）
-		iga4Ikiki("TekiIchiya", "KariIchiya", { "SakuNaka", "Yagura" }),
-		iga4Boei("TekiKuon", "Tekigun", "KariKuon", "OneToride"),
-		iga4Boei("TekiSeori", "Tekigun", "KariSeori", "KuraNishi"),
+		binsoku(iga4Ikiki("TekiIchiya", "KariIchiya", { "SakuNaka", "Yagura" })),
+		binsoku(iga4Boei("TekiKuon", "Tekigun", "KariKuon", "OneToride")),
+		binsoku(iga4Boei("TekiSeori", "Tekigun", "KariSeori", "KuraNishi")),
 		-- 9 段の裏切り（#415）で絵巻蔵に現れる狐白の兵（狐白の陣の狐白とは別の出会いの ID）。8 段が済んだ時に段の効果で出る
 		-- 待つ部隊で、再起しない。絵巻蔵の防衛（追撃が済むと、狐白は幻として消える）
 		{

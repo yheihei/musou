@@ -41,9 +41,10 @@ function KataHayasa.bairitsuOf(tsuyosa: string?, hyo: { [string]: { [string]: nu
 	return if hayasa and hayasa > 0 then hayasa else 1
 end
 
--- 型 def が大技（見てから避ける型）か。無双乱舞（発動音の型。MusouHatsudo）とチャージ扱いの型（Charge）。人物では分けない
+-- 型 def が大技（見てから避ける型）か。無双乱舞（発動音の型。MusouHatsudo）とチャージ扱いの型（Charge）と、狙撃の帯を引く型
+-- （Sogeki。#409。帯の秒は飛び道具の行の値で、速い組でも縮めない。#483）。人物では分けない
 function KataHayasa.ogataKa(def: Config.KataDef): boolean
-	return def.MusouHatsudo == true or def.Charge == true
+	return def.MusouHatsudo == true or def.Charge == true or def.Sogeki ~= nil
 end
 
 -- 予備動作が yobi 秒（攻撃の速さで割った後）の型を、速さ hayasa で出すときの写し。大技（ogata）は予備動作の間を等倍にする。

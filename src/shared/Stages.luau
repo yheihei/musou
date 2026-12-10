@@ -453,6 +453,9 @@ local definitions: { [string]: Stage } = {
 			mikatagun = "Hayate",
 			tekigun = "KariMagoichi",
 		},
+		-- 敵軍の首領の孫市は、伊賀3 の岩爺と同じく強さの組 Binsoku で全体に 1.2 倍速い（#483 の本人の依頼 2026-12-10。
+		-- 名前のある敵将の部隊（Haichi.luau）と同じ組。倍率は Config.luau の Stats 節の TsuyosaKumi の Binsoku）
+		shuryoTsuyosa = { tekigun = "Binsoku" },
 		npcs = {
 			"Atoza",
 			"Aun",
