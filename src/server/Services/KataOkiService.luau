@@ -117,7 +117,8 @@ end
 local function shirushi(oki: Oki, x: number, gy: number, z: number, lifetime: number)
 	local origin = { position = Vector3.new(x, gy, z), look = Vector3.new(0, 0, -1) }
 	local color = if oki.gun == "Mikatagun" then IRO.Mikatagun else IRO.Tekigun
-	for _, part in Vfx.area(shapeOf(oki), origin, gy, color, lifetime, true) do
+	-- 敵軍の印は、群れの陰でも読めるよう手前にも描く（型の予備動作の足元の範囲と同じ）
+	for _, part in Vfx.area(shapeOf(oki), origin, gy, color, lifetime, oki.gun ~= "Mikatagun") do
 		table.insert(oki.areas, part)
 	end
 end
@@ -213,9 +214,15 @@ local function hanatsu(oki: Oki)
 	end
 	local kx, kz = jonin.position.x, jonin.position.z
 	local aite = aiteRootOf(oki.aite)
-	local mae = if aite then aite.Position - Vector3.new(kx, aite.Position.Y, kz) else Vector3.new(0, 0, -1)
+	-- 相手がいなければ（倒れた・相手を渡さずに出した）放たない（猫の目と同じ）
+	if not aite then
+		nokosu({ sho = oki.id, kata = oki.kataId, kekka = "Nashi" })
+		katazukeru(oki)
+		return
+	end
+	local mae = aite.Position - Vector3.new(kx, aite.Position.Y, kz)
 	mae = if mae.Magnitude > 1e-3 then mae.Unit else Vector3.new(0, 0, -1)
-	local y0 = if aite then aite.Position.Y + TAMA_UKI else jimenOf(kx, 100, kz) + 4
+	local y0 = aite.Position.Y + TAMA_UKI
 	local tama = tamaWoTsukuru(oki, Vector3.new(kx, y0, kz) + mae * 2)
 	oki.tama = tama
 	oki.jotai = "Oi"
