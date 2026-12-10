@@ -6,11 +6,12 @@ local StageEyecatch = {}
 
 -- 承認済みの v2。Creator Dashboard の画像 ID（デカール本体ではない）、yhei_hei 所有、Restricted。
 -- Siege は伊賀3「甲賀の城 総攻め」（#327。絵と指示文は assets/eyecatch/iga3）。MountainStorm は伊賀4「雑賀の山の決戦」
--- （#461。絵と指示文は assets/eyecatch/iga4）。登録して ID を足すまでは影絵だけを出す
+-- （#461。絵と指示文は assets/eyecatch/iga4。孫市のキセルと煙を消した 2 回目）
 local IMAGES: { [string]: string } = {
 	Invasion = "rbxassetid://122422701212895",
 	BurningCastle = "rbxassetid://83658618284250",
 	Siege = "rbxassetid://134802272224010", -- 2026-12-05 に upload_image で登録（1672×941）
+	MountainStorm = "rbxassetid://78013124479407", -- 2026-12-10 に upload_image で登録（1672×941）
 }
 
 local function color(hex: string): Color3

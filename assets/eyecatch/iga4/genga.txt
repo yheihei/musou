@@ -3,7 +3,7 @@
 絵: iga-4-yama.png（1672 x 941。2 回目の codex の出力のまま。色や大きさを後から変えていない）
 指示文: prompt.txt（1 回目）、prompt-2.txt（2 回目。codex に渡した文そのまま）
 作った日: 2026-12-10
-Roblox の画像 ID: TBD（登録したら書く。StageEyecatch.luau の IMAGES の MountainStorm）
+Roblox の画像 ID: 78013124479407（2026-12-10、2 回目の絵を upload_image。StageEyecatch.luau の IMAGES の MountainStorm）
 
 元にした公式原画（NINJAMCP の 2D イラスト。元画像はリポジトリに入れない）
 - #034 孫市（雑賀。敵軍の首領） https://cn-lore-mcp.nubonba.workers.dev/images/034.jpg  左の手前
