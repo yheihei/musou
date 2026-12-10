@@ -208,7 +208,11 @@ local gyo: { { string } } = {
 	-- DankaiIga4*（1 文字でも違えば MojiHyoIga4.spec が落ちる）。場所と人の名前は MojiHyoNames の英語にそろえ、英語は
 	-- 知らせの並びの見出し（1 行）に 14px で入る長さ（docs/i18n/hud.md の「段階の目標（伊賀4）」）
 	{ "Serifu.DankaiIga4Chakujin", "関の陣を落とせ！", "Capture the Barrier Camp!" },
-	{ "Serifu.DankaiIga4Monomi", "物見を 3 つ落とせ！", "Capture 3 Lookouts!" },
+	{
+		"Serifu.DankaiIga4Monomi",
+		"祭壇を見張る物見を 3 つ落とせ！",
+		"Take the 3 lookouts watching the altar!",
+	},
 	{ "Serifu.DankaiIga4Yodo", "西の尾根口を取れ！", "Capture the Ridge Mouth!" },
 	{ "Serifu.DankaiIga4Kayaku", "火薬蔵を 2 つ落とせ！", "Capture 2 Powder Stores!" },
 	{ "Serifu.DankaiIga4Tomoshibi", "祭壇の灯を 4 つ守り切れ！", "Protect the 4 Altar Lamps!" },

@@ -1356,8 +1356,8 @@ definitions.Iga3 = {
 --   尾根の鉄砲陣を攻める西の筋と、祭壇へ来る隊（下）
 -- - 雨乞いの祭壇の灯を壊しに来る隊（#405。Heiki.luau の Iga4 の灯 4 つ。部隊の欄 heiki）: 4 段（火薬の策）が済んだ
 --   （か、時間切れで進んだ）時に、段の効果で祭壇のそばへ出る待つ部隊（machi）。凪紗の影分身 2 隊（北の灯・東の灯。東の沢
---   からの道の上に出る）とイチヤが呼ぶ鉄砲隊（西の灯。本陣からの道の上に出る）はいつも出る。伏せ鉄砲（南の灯。祭壇の
---   南の縁に出る）は物見の策を落とした時だけ、尾根の鉄砲隊の別働（西の灯。本陣からの道の上に出る）は陽動の策を落とした
+--   からの道の上に出る）とイチヤが呼ぶ鉄砲隊（西の灯。本陣からの道の上に出る）はいつも出る。伏せ鉄砲（南の灯。雨乞いが
+--   ばれて送られた隊。祭壇の外の東の沢からの道の上に、影分身より北に出て、南の灯まで歩いて来る。#491）は物見の策を落とした時だけ、尾根の鉄砲隊の別働（西の灯。本陣からの道の上に出る）は陽動の策を落とした
 --   時だけ出る（段の効果の条件 moshi。Dankai.luau）。どれも名の無い雑賀の上忍が率い（凪紗の体と型は #408・#411）、
 --   再起しない（灯を出し直した時に、隊も出し直す。HeikiService）。出る場所は、どれも拠点の台か道の上（地形 Iga4Chikei）
 -- - 罠（#407）: 2 段の伏せ鉄砲（西・東）と 3 段の久遠の伏兵（3 つ）は、窮地の行（Dankai.luau の Iga4 の kyuchi。伊賀3 と同じ
@@ -1614,11 +1614,12 @@ definitions.Iga4 = {
 		iga4Teppo("TekiTeppo7", "KariTeppo7", "Norito"),
 		iga4Teppo("TekiTeppo8", "KariTeppo8", "KohakuJin"),
 		-- 雨乞いの祭壇の灯を壊しに来る隊（#405。4 段が済んだ時に出る。出る場所は区画の中心から）。影分身は東の沢から
-		-- 祭壇への道の上、イチヤが呼ぶ鉄砲隊と尾根の鉄砲隊の別働は本陣から祭壇への道の上、伏せ鉄砲は祭壇の台の南の縁
+		-- 祭壇への道の上、イチヤが呼ぶ鉄砲隊と尾根の鉄砲隊の別働は本陣から祭壇への道の上、伏せ鉄砲は東の沢から祭壇への道の上の
+		-- 影分身より北（祭壇の台の外。雑賀の側から南の灯まで歩いて来る。#491。前は祭壇の台の南の縁 (130, 562) にいきなり出た）
 		iga4Tomoshibi("TekiKage1", "KariKage1", "TomoshibiHigashi", "HigashiSawa", 148, 400, false),
 		iga4Tomoshibi("TekiKage2", "KariKage2", "TomoshibiKita", "HigashiSawa", 142, 440, false),
 		iga4Tomoshibi("TekiYobi", "KariYobi", "TomoshibiNishi", "SekiJin", 30, 512, true),
-		iga4Tomoshibi("TekiFuse", "KariFuse", "TomoshibiMinami", "HigashiSawa", 130, 562, true),
+		iga4Tomoshibi("TekiFuse", "KariFuse", "TomoshibiMinami", "HigashiSawa", 152, 377, true),
 		iga4Tomoshibi("TekiBetsu", "KariBetsu", "TomoshibiNishi", "SekiJin", -10, 508, true),
 		-- 罠（#407）の窮地の伏兵の頭の部隊（段の表の kyuchi の行が出す。段の効果には書かない）。2 段の伏せ鉄砲・西と東
 		-- （鉄砲隊。西の物見台と東の沢の担当）、3 段の久遠の伏兵 3 つ（陽動のアトザ・アウン・カルマを 1 人ずつ囲む。尾根口の担当）

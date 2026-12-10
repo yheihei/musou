@@ -122,7 +122,7 @@ local definitions: { [string]: string } = {
 	DankaiMokuhyoKae = "目標が替わった！",
 	-- 伊賀4「雑賀の山の決戦」の段階の目標（#399。Dankai.luau の Iga4 の 1〜3 段。docs/map/iga-4.md の仮の文）
 	DankaiIga4Chakujin = "関の陣を落とせ！",
-	DankaiIga4Monomi = "物見を 3 つ落とせ！",
+	DankaiIga4Monomi = "祭壇を見張る物見を 3 つ落とせ！",
 	DankaiIga4Yodo = "西の尾根口を取れ！",
 	-- 伊賀4 の 4 段からの段階の目標（#405。火薬の策・四方の灯・最後の祈り。開発の仮の文）
 	DankaiIga4Kayaku = "火薬蔵を 2 つ落とせ！",
@@ -147,8 +147,11 @@ local definitions: { [string]: string } = {
 	Iga4Issei1 = "狐白の言ったとおりだ。風魔が絵巻を奪いに来た",
 	Iga4Issei2 = "種子島の弾幕がすごいわ。近づくのは無理ね。",
 	Iga4Issei3 = "火縄は雨で無効化する。雨を呼ぶまで祭壇をまもってくれい。",
-	Iga4MonomiSeiko = "物見、ぜんぶ潰したよ！ これで射線が丸見えだね！",
-	Iga4MonomiShippai = "物見を残したか…。祭壇を狙われるぞ",
+	-- 物見は祭壇の雨乞いを見張る物見（#491。わいへい 2026-12-10「物見があると、祭壇でなにかしてるのがバレて兵を出される」）
+	Iga4MonomiSeiko = "物見、ぜんぶこわしたよ！ これで祭壇で何してるか、もうバレないね！",
+	Iga4MonomiShippai = "物見が残ったか…。これでは雨乞いがバレバレじゃ。祭壇へ兵が来るぞ",
+	-- 物見を残した回の雨乞いの番に、伏せ鉄砲が祭壇へ送られた時の孫市（#491）
+	Iga4FuseKuru = "物見から知らせだ。祭壇で雨を呼ぶ気か。鉄砲を回せ！",
 	Iga4YodoSeiko = "尾根口は取った。尾根の鉄砲は風魔が引き受ける！",
 	Iga4YodoShippai = "尾根を取れなかった…。尾根の鉄砲が祭壇へ向くぞ",
 	-- 咲耶は正気に戻って天真爛漫な言い方（#484 の本人 2026-12-10）
@@ -157,7 +160,7 @@ local definitions: { [string]: string } = {
 	-- 罠の呪いの釘（#407）にかかった時の、掛け手の瀬織の一言（かかるたびに出るので物語の行でない）
 	Iga4NoroiKugi = "踏んだね。その足、呪いの釘が縫い止めるよ",
 	Iga4Tomoshibi = "四方に灯を点す。灯が点りきるまで、守ってくれ",
-	Iga4Inori = "灯は点った。祈りの間、孫市がわしを狙う。射線に入って受けてくれ！",
+	Iga4Inori = "灯が点れば、もう隠せん。祈りの間、孫市がわしを狙う。射線に入って受けてくれ！",
 	Iga4Inori2 = "天よ、雨を…！",
 	Iga4AmagoiSeiko = "来たぞ、雨じゃ！ 火縄はもう使えん！",
 	Iga4AmagoiShippai1 = "雑賀の鉄砲、三段撃ち！",
@@ -519,6 +522,7 @@ local monogatariIds: { [string]: true } = {
 	Iga4Issei3 = true,
 	Iga4MonomiSeiko = true,
 	Iga4MonomiShippai = true,
+	Iga4FuseKuru = true,
 	Iga4Kuon = true,
 	Iga4YodoSeiko = true,
 	Iga4YodoShippai = true,

@@ -1,7 +1,7 @@
 # 伊賀第4ステージの台詞の対訳表
 
 伊賀第4ステージ「雑賀の山の決戦」（`Iga4`）で出る台詞の英訳（1〜8 段は #416、9 段の裏切りから後は #415、窮地は #462）。
-ここで足したのは 90 行（開始は #416 の PM判断 2026-12-09 17:10 で 6 行から 3 行にした。一時退避と最終離脱の 35 行は #484）。アウン・狐白・名の無い上忍の組の一時退避と最終離脱と、討ち取りは伊賀1・2 と同じ行で、[serifu-iga1.md](serifu-iga1.md)・[serifu-iga2.md](serifu-iga2.md) にある。
+ここで足したのは 91 行（開始は #416 の PM判断 2026-12-09 17:10 で 6 行から 3 行にした。一時退避と最終離脱の 35 行は #484）。アウン・狐白・名の無い上忍の組の一時退避と最終離脱と、討ち取りは伊賀1・2 と同じ行で、[serifu-iga1.md](serifu-iga1.md)・[serifu-iga2.md](serifu-iga2.md) にある。
 原稿は [`docs/map/iga-4.md`](../map/iga-4.md) の「台詞」で、日本語の文は `Serifu.luau` の表と 1 文字も変えていない。
 英訳は開発の訳で、本人の確認は受けていない。仕組みは伊賀1（#393）のままで、足したのは表の行だけ。
 
@@ -11,14 +11,14 @@
 - 直すのは 2 か所: `MojiHyoSerifu.luau` の行と、下の表の同じ行。食い違うと `MojiHyoSerifu.spec.luau` が落ちる
 - 英語は印字できる ASCII だけで書く（三点リーダーは `...`）。波かっこと縦棒は書かない。台詞の中の引用は `'` で囲む
 - 日本語の文は `Serifu.luau` が元。表の日本語は写しで、違えば同じ spec が落ちる
-- 行を足す時は `MojiHyoSerifu.spec.luau` の `IGA4`（一時退避と最終離脱のほかの 55 行）・行数・`TAIYAKU` の `kazu`（90）を一緒に直す
+- 行を足す時は `MojiHyoSerifu.spec.luau` の `IGA4`（一時退避と最終離脱のほかの 56 行）・行数・`TAIYAKU` の `kazu`（91）を一緒に直す
 
 ## 出る場面
 
 | 場面 | 行数 | 出し方 |
 |---|---|---|
 | 開始 | 3 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Kaishi`。対面（アトザ・孫市）→ 孫市の「撃て！」 |
-| 段の済んだ時 | 19 | `Dankai.luau` の `Iga4` の段の効果 `Serifu`。策の成功と失敗で分かれる行は、どちらか一方だけ出る |
+| 段の済んだ時 | 20 | `Dankai.luau` の `Iga4` の段の効果 `Serifu`。策の成功と失敗で分かれる行は、どちらか一方だけ出る。物見を残した回の孫市の 1 行（#491）は 4 段が済んだ時 |
 | 段の始め | 2 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Dankai`。3 段の始め（2 段が済んだ時）に久遠、8 段の始め（7 段が済んだ時）に弁天 |
 | 9 段・追撃・10 段（#415） | 8 | 8 段が済んだ時の狐白の一言と、9 段・追撃が済んだ時の行（`Dankai.luau` の段の効果 `Serifu`）、追撃が済んだ時の孫市とアトザ（孫市の強敵の行の `taoseru`） |
 | 勝利の会話・勝った後・エンディング（#415） | 8 | `EventScenes.luau` の `Iga4KachiKaiwa`（決着の演出の中）・`Iga4Kachi`（勝った後のシーン）・`Iga4Ending`（続けて流すエンディング。最後に暗転） |
@@ -75,7 +75,7 @@
 | `Serifu.Iga4Kaishi2` | 孫市 | 今度は伊賀と組んで雑賀を攻めるとは。騙されぬぞ。 | Now you join Iga to attack Saika? I won't be fooled. | 本人の文（#484。伊賀4 のセリフ一覧 Doc のコメント 2026-12-10）。前は案を 19 字に縮めた「伊賀を攻めた風魔が、今度は伊賀と組むか」。帯に収まらなければ台詞の枠が「。」で分けて順に出す（`KaiwaBunkatsu`） |
 | `Serifu.Iga4Kaishi3` | 孫市 | 撃て！ 風魔を一人も山へ上げるな | Fire! Not one Fuma sets foot on this mountain! |  |
 
-### 段の行（21 行）
+### 段の行（22 行）
 
 段が済んだ時の行（`Dankai.luau` の段の効果）と、段の始めの久遠・弁天の一言。成功と失敗で分かれる策（物見・陽動・火薬・最後の祈り）は、どちらか一方だけ出る。
 
@@ -84,15 +84,16 @@
 | `Serifu.Iga4Issei1` | 孫市 | 狐白の言ったとおりだ。風魔が絵巻を奪いに来た | Just as Kohaku said. Fuma came to steal the scroll. | 本人の文 |
 | `Serifu.Iga4Issei2` | 令 | 種子島の弾幕がすごいわ。近づくのは無理ね。 | That matchlock barrage is fierce. No way we can get close. | 本人の文（#484 で直した）。種子島は matchlock |
 | `Serifu.Iga4Issei3` | 岩爺 | 火縄は雨で無効化する。雨を呼ぶまで祭壇をまもってくれい。 | Rain will silence their matchlocks. Guard the altar until I call it down. | 本人の文（#484 で直した） |
-| `Serifu.Iga4MonomiSeiko` | 餡音 | 物見、ぜんぶ潰したよ！ これで射線が丸見えだね！ | All the lookouts are down! Now we can see every line of fire! | 物見は lookout（names.md の West Lookout） |
-| `Serifu.Iga4MonomiShippai` | 岩爺 | 物見を残したか…。祭壇を狙われるぞ | A lookout still stands... They will aim at the altar. | 祭壇は altar（Rain Altar） |
+| `Serifu.Iga4MonomiSeiko` | 餡音 | 物見、ぜんぶこわしたよ！ これで祭壇で何してるか、もうバレないね！ | All the lookouts are smashed! Now they can't see what we're up to at the altar! | 物見は lookout（names.md の West Lookout）。#491 で物見の意味を「祭壇の雨乞いを見張る物見」に替えた |
+| `Serifu.Iga4MonomiShippai` | 岩爺 | 物見が残ったか…。これでは雨乞いがバレバレじゃ。祭壇へ兵が来るぞ | A lookout still stands... They'll see the ritual plain as day. Men will come for the altar. | 祭壇は altar（Rain Altar）。雨乞いは ritual（#491） |
+| `Serifu.Iga4FuseKuru` | 孫市 | 物見から知らせだ。祭壇で雨を呼ぶ気か。鉄砲を回せ！ | Word from the lookouts. Calling rain at the altar? Send the guns! | 物見を残した回だけ。4 段が済んで伏せ鉄砲が祭壇へ送られた 3 秒後（#491） |
 | `Serifu.Iga4Kuon` | 久遠 | ふふん、やはり風魔が先陣か。狐白殿の読みどおりなのじゃ！ | Heh heh, so Fuma leads the charge! Just as Kohaku foretold, it is! | ロリババアの口調（#484）。狐白殿の殿は訳に出さない（性別の設定が無いので Lord・Lady を使わない） |
 | `Serifu.Iga4YodoSeiko` | アトザ | 尾根口は取った。尾根の鉄砲は風魔が引き受ける！ | The Ridge Mouth is ours. Fuma will take on the ridge guns! | 尾根口は Ridge Mouth |
 | `Serifu.Iga4YodoShippai` | アトザ | 尾根を取れなかった…。尾根の鉄砲が祭壇へ向くぞ | We failed to take the ridge... Its guns will turn on the altar. |  |
 | `Serifu.Iga4KayakuSeiko` | 咲耶 | 火薬蔵、落としたよ！ これで鉄砲の込め直し、遅くなるはず！ | Powder stores down! Their reloading should slow now! | 火薬蔵は Powder Store。天真爛漫な言い方（#484） |
 | `Serifu.Iga4KayakuShippai` | 岩爺 | 火薬が残ったか…。灯を守る時が長うなるぞ | Their powder remains... We must guard the lamps longer. | 灯は lamp |
 | `Serifu.Iga4Tomoshibi` | 岩爺 | 四方に灯を点す。灯が点りきるまで、守ってくれ | I will light the four lamps. Guard them until they are lit. |  |
-| `Serifu.Iga4Inori` | 岩爺 | 灯は点った。祈りの間、孫市がわしを狙う。射線に入って受けてくれ！ | The lamps are lit. Magoichi will aim at me as I pray. Step into the line and take the shot! | 射線は line（line of fire） |
+| `Serifu.Iga4Inori` | 岩爺 | 灯が点れば、もう隠せん。祈りの間、孫市がわしを狙う。射線に入って受けてくれ！ | With the lamps lit, we can't hide it now. Magoichi will aim at me as I pray. Step into the line and take the shot! | 射線は line（line of fire）。頭の一言は #491（物見を落とした回も、灯が点って隠せなくなったので狙撃が来る） |
 | `Serifu.Iga4Inori2` | 岩爺 | 天よ、雨を…！ | Heaven, send rain...! |  |
 | `Serifu.Iga4AmagoiSeiko` | 岩爺 | 来たぞ、雨じゃ！ 火縄はもう使えん！ | Here it comes, rain! Their matchcords are useless now! | 火縄は matchcord |
 | `Serifu.Iga4AmagoiShippai1` | 孫市 | 雑賀の鉄砲、三段撃ち！ | Saika guns, three-rank volley! | 本人の文。三段撃ちは three-rank volley |
@@ -206,7 +207,7 @@
 
 ## 長さ
 
-- 英語が 60 字を超える行（スマホ幅で 2 つに分かれる見込み。日本語も同じく分かれる見込み）: `Iga4Kaishi1`（81 字）・`Iga4Issei3`（73 字）・`Iga4Kuon`（66 字）・`KyuchiOreiSakuya`（69 字）・`Iga4MonomiSeiko`（61 字）・`Iga4YodoShippai`（63 字）・`Iga4Inori`（91 字）・`Iga4Uchu1`（86 字）・`Iga4Uchu2`（97 字）・`Iga4Yamazeme`（64 字）
+- 英語が 60 字を超える行（スマホ幅で 2 つに分かれる見込み。日本語も同じく分かれる見込み）: `Iga4Kaishi1`（81 字）・`Iga4Issei3`（73 字）・`Iga4Kuon`（66 字）・`KyuchiOreiSakuya`（69 字）・`Iga4YodoShippai`（63 字）・`Iga4Inori`（114 字）・`Iga4MonomiShippai`（91 字）・`Iga4MonomiSeiko`（79 字）・`Iga4FuseKuru`（65 字）・`Iga4Uchu1`（86 字）・`Iga4Uchu2`（97 字）・`Iga4Yamazeme`（64 字）
 - 字数の見積もりと実画面の幅は、Studio とスマホ実機で確かめていない
 
 ## 残したこと

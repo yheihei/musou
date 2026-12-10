@@ -194,7 +194,8 @@ local TOMOSHIBI_TAI: { [string]: { any } } = {
 	TekiKage1 = { "KariKage1", "TomoshibiHigashi", "影の壱", 32, 148, 400, false },
 	TekiKage2 = { "KariKage2", "TomoshibiKita", "影の弐", 32, 142, 440, false },
 	TekiYobi = { "KariYobi", "TomoshibiNishi", "増援頭", 40, 30, 512, true },
-	TekiFuse = { "KariFuse", "TomoshibiMinami", "伏撃頭", 40, 130, 562, true },
+	-- 伏せ鉄砲は雨乞いがばれて送られた隊（#491）。祭壇の台の外の、東の沢からの道の上（影分身より北）に出て、南の灯へ歩いて来る
+	TekiFuse = { "KariFuse", "TomoshibiMinami", "急襲頭", 40, 152, 377, true },
 	TekiBetsu = { "KariBetsu", "TomoshibiNishi", "別働頭", 60, -10, 508, true },
 }
 -- 罠（#407）の窮地の伏兵の頭の部隊（部隊 ID → 将・担当の拠点・名前・兵数（倍率の後）・鉄砲隊か）。窮地の行が出す待つ部隊
@@ -1029,7 +1030,7 @@ test(
 			"JoninGekiha",
 		})
 		expect(Serifu.textOf("DankaiIga4Chakujin")).toBe("関の陣を落とせ！")
-		expect(Serifu.textOf("DankaiIga4Monomi")).toBe("物見を 3 つ落とせ！")
+		expect(Serifu.textOf("DankaiIga4Monomi")).toBe("祭壇を見張る物見を 3 つ落とせ！")
 		expect(Serifu.textOf("DankaiIga4Yodo")).toBe("西の尾根口を取れ！")
 		expect(Serifu.textOf("DankaiIga4Kayaku")).toBe("火薬蔵を 2 つ落とせ！")
 		expect(Serifu.textOf("DankaiIga4Tomoshibi")).toBe("祭壇の灯を 4 つ守り切れ！")
@@ -1389,7 +1390,7 @@ test(
 )
 
 test(
-	"策の連鎖（#405 の本文の表）: 全部成功させた回は、予兆の倍率とミニマップ → 込め直しの倍率 → 灯を壊しに来る 3 隊 → 雨と士気。全部落とした回は、成功の報いが起きず、敵士気 +10・+15・+10、灯の守る秒が長い組、伏せ鉄砲と尾根の鉄砲隊の別働、敵士気 100 と三段撃ち",
+	"策の連鎖（#405 の本文の表）: 全部成功させた回は、込め直しの倍率 → 灯を壊しに来る 3 隊 → 雨と士気（物見の成功の効果は無い。#491）。全部落とした回は、成功の報いが起きず、敵士気 +10・+15・+10、灯の守る秒が長い組、伏せ鉄砲（孫市の一言）と尾根の鉄砲隊の別働、敵士気 100 と三段撃ち",
 	function()
 		local seiko = seikoNoKai()
 		expect((Dankai.imaOf(seiko) :: Dankai.Dan).id).toBe("Uchu")
@@ -1401,7 +1402,6 @@ test(
 		})
 		expect(okoruKoka(seiko, "Monomi")).toEqual({
 			"Ugokidasu:MikataAtoza,MikataAun,MikataKarma",
-			"TobidoguKae:-/MonomiNerai/true",
 			"Serifu:Iga4MonomiSeiko",
 		})
 		expect(okoruKoka(seiko, "Yodo")).toEqual({ "Serifu:Iga4YodoSeiko" })
@@ -1444,6 +1444,7 @@ test(
 			"Serifu:Iga4KayakuShippai",
 			"Shutsugen:TekiKage1,TekiKage2,TekiYobi",
 			"Shutsugen:TekiFuse",
+			"Serifu:Iga4FuseKuru",
 			"Shutsugen:TekiBetsu",
 			"Serifu:Iga4Tomoshibi",
 		})
@@ -1471,6 +1472,7 @@ test(
 			"Serifu:Iga4KayakuSeiko",
 			"Shutsugen:TekiKage1,TekiKage2,TekiYobi",
 			"Shutsugen:TekiFuse",
+			"Serifu:Iga4FuseKuru",
 			"Serifu:Iga4Tomoshibi",
 		})
 		-- まだ済んでいない段を指した効果は起こさない（最後の祈りの効果のうち、条件の付いたものは番の間は 1 つも起きない。
@@ -1560,7 +1562,7 @@ test(
 )
 
 test(
-	"策の値（#405 の本文の表。Config.Dankai.Ryo の Iga4）: 予兆 1.2 → 1.6 秒、込め直し 3.5 → 6 秒、三段撃ち 1.5 秒。敵士気は 60 から +10・+15・+10（上限 100 に削られない）、雨で敵 −25・味方 +20、雨乞いの失敗で敵 100",
+	"策の値（#405 の本文の表。Config.Dankai.Ryo の Iga4）: 予兆は 1.2 秒のまま（物見の成功の 1.6 秒は #491 でやめた）、込め直し 3.5 → 6 秒、三段撃ち 1.5 秒。敵士気は 60 から +10・+15・+10（上限 100 に削られない）、雨で敵 −25・味方 +20、雨乞いの失敗で敵 100",
 	function()
 		local ryo = (Config.Dankai.Ryo :: { [string]: { [string]: number } }).Iga4
 		local teppo = Config.Tobidogu.Shurui.Teppo
@@ -1572,11 +1574,15 @@ test(
 		-- 何も起きていない間
 		expect(Tobidogu.neraiByoOf(teppo, Tobidogu.newBairitsu())).toBe(1.2)
 		expect(Tobidogu.komenaoshiByoOf(teppo, Tobidogu.newBairitsu())).toBe(3.5)
-		-- 物見の成功・火薬の成功・雨乞いの失敗（三段撃ち）
-		expect(Tobidogu.neraiByoOf(teppo, bairitsu(1, Dankai.ryoOf(STAGE_ID, "MonomiNerai") :: number))).toBeNear(
-			1.6,
-			1e-9
-		)
+		-- 物見の成功は飛び道具を変えない（#491。狙う秒の倍率もミニマップの射線も無い）。火薬の成功・雨乞いの失敗（三段撃ち）
+		expect(Dankai.ryoOf(STAGE_ID, "MonomiNerai")).toBe(nil)
+		for _, dan in teigi.dan do
+			for _, koka in dan.koka or {} do
+				if koka.shurui == "TobidoguKae" then
+					expect(`{dan.id} {koka.nerai} {koka.minimap}`).toBe(`{dan.id} nil nil`)
+				end
+			end
+		end
 		expect(Tobidogu.komenaoshiByoOf(teppo, bairitsu(Dankai.ryoOf(STAGE_ID, "KayakuKomenaoshi") :: number, 1))).toBeNear(
 			6,
 			1e-9
@@ -1612,7 +1618,7 @@ test(
 		expect(seiko).toEqual({ Mikatagun = 80, Tekigun = 35 })
 		-- 表に無い名前・ほかのステージからは引けない
 		expect(Dankai.ryoOf(STAGE_ID, "Nai")).toBe(nil)
-		expect(Dankai.ryoOf("Iga3", "MonomiNerai")).toBe(nil)
+		expect(Dankai.ryoOf("Iga3", "KayakuKomenaoshi")).toBe(nil)
 	end
 )
 
@@ -1807,6 +1813,20 @@ test(
 			-- 灯の上には出ない（灯から 15 以上）
 			for _, heiki in Heiki.listOf(STAGE_ID) do
 				expect(math.sqrt((x - heiki.x) ^ 2 + (z - heiki.z) ^ 2) >= 15).toBe(true)
+			end
+			-- 伏せ鉄砲（#491）は雨乞いがばれて送られた隊: 祭壇の台の外の道の上で、ほかの隊の出る場所から 15 以上離れ、
+			-- 南の灯より遠い（雑賀の側から歩いて来る）
+			if butai.id == "TekiFuse" then
+				expect(dai).toBe(false)
+				expect(Iga4Chikei.michiKyori(x, z) <= Iga4Chikei.MICHI_HABA).toBe(true)
+				for id, hoka in TOMOSHIBI_TAI do
+					if id ~= "TekiFuse" then
+						expect(`{id} {math.sqrt((x - hoka[5]) ^ 2 + (z - hoka[6]) ^ 2) >= 15}`).toBe(`{id} true`)
+					end
+				end
+				local minami = Heiki.get(STAGE_ID, "TomoshibiMinami") :: Heiki.Teigi
+				expect(math.sqrt((x - minami.x) ^ 2 + (z - minami.z) ^ 2) > 100).toBe(true)
+				expect(z < saidan.z - saidan.sizeZ / 2 - Iga4Chikei.DAI_YOYU).toBe(true)
 			end
 		end
 		expect(kazu).toBe(5)

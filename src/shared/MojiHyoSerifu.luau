@@ -374,13 +374,18 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4MonomiSeiko",
-		"物見、ぜんぶ潰したよ！ これで射線が丸見えだね！",
-		"All the lookouts are down! Now we can see every line of fire!",
+		"物見、ぜんぶこわしたよ！ これで祭壇で何してるか、もうバレないね！",
+		"All the lookouts are smashed! Now they can't see what we're up to at the altar!",
 	},
 	{
 		"Serifu.Iga4MonomiShippai",
-		"物見を残したか…。祭壇を狙われるぞ",
-		"A lookout still stands... They will aim at the altar.",
+		"物見が残ったか…。これでは雨乞いがバレバレじゃ。祭壇へ兵が来るぞ",
+		"A lookout still stands... They'll see the ritual plain as day. Men will come for the altar.",
+	},
+	{
+		"Serifu.Iga4FuseKuru",
+		"物見から知らせだ。祭壇で雨を呼ぶ気か。鉄砲を回せ！",
+		"Word from the lookouts. Calling rain at the altar? Send the guns!",
 	},
 	{
 		"Serifu.Iga4Kuon",
@@ -414,8 +419,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4Inori",
-		"灯は点った。祈りの間、孫市がわしを狙う。射線に入って受けてくれ！",
-		"The lamps are lit. Magoichi will aim at me as I pray. Step into the line and take the shot!",
+		"灯が点れば、もう隠せん。祈りの間、孫市がわしを狙う。射線に入って受けてくれ！",
+		"With the lamps lit, we can't hide it now. Magoichi will aim at me as I pray. Step into the line and take the shot!",
 	},
 	{ "Serifu.Iga4Inori2", "天よ、雨を…！", "Heaven, send rain...!" },
 	{
