@@ -3334,6 +3334,9 @@ export type TobidoguShurui = {
 	-- 隊の下忍の個体が、持ち場で構えて流すモーションの組（#403。HeiKumi.luau・Motions.luau の HeiKumi）。省くと、持ち場には
 	-- 留まるが、下忍の共通のモーションのまま
 	Kumi: string?,
+	-- 銃か（#476）。true の種類の帯は、狙う間に出どころに銃口のきらめき、撃つ瞬間に火と弾の筋を出す（下の Tobidogu 節の Juko。
+	-- 描くのは ShasenController）。省くと出さない
+	Juko: boolean?,
 }
 
 -- 兵の組（#403。値の説明は下の Tobidogu 節の Kumi）
@@ -3396,6 +3399,8 @@ export type TobidoguSection = {
 	},
 	Shurui: { [string]: TobidoguShurui },
 	Kumi: TobidoguKumi,
+	-- 銃の帯の見た目（#476。種類の行の Juko が true の帯。値の説明は下の Tobidogu 節の Juko）
+	Juko: TobidoguJuko,
 	-- 狙撃の種類（#405。段の表の欄 sogeki の行が名前で引く。Tobidogu.sogekiShuruiOf）
 	Sogeki: { [string]: TobidoguSogeki }?,
 }
@@ -3418,6 +3423,36 @@ export type TobidoguSogeki = {
 	Kotei: number?,
 	-- 狙う間、撃つ将の頭の上に書く光る字（#412。イチヤの忍びいろは）。省くと字は出さない（弾の物体は飛ばさない）
 	Moji: TobidoguMoji?,
+	-- 銃か（#476。部隊の種類の行の Juko と同じ）。省くと出さない
+	Juko: boolean?,
+}
+
+-- 銃の帯の見た目（#476。値の説明は下の Tobidogu 節の Juko）
+export type TobidoguJuko = {
+	Kirameki: { Takasa: number, Ookisa: number, Kankaku: number, Iro: { number }, Toumei: number },
+	Hi: {
+		Byo: number,
+		Nagasa: number,
+		Futosa: number,
+		Iro: { number },
+		Toumei: number,
+		Hikari: number,
+		Ookisa: number,
+	},
+	Tama: { Hayasa: number, Nagasa: number, Futosa: number, Iro: { number }, Toumei: number, Takasa: number },
+}
+
+-- 撃たれた向きの印（#476。値の説明は下の UtaretaMuki 節。計算は UtaretaMuki.luau）
+export type UtaretaMukiSection = {
+	Byo: number,
+	Kieru: number,
+	Ookisa: number,
+	Hashi: number,
+	Aida: number,
+	Kizami: number,
+	Max: number,
+	Furusa: number,
+	Iro: { number },
 }
 
 -- 狙撃の型の光る字（#412。描くのは TobidoguService）。撃つ将の足元から Takasa 上に、高さ Okisa の字を、狙う秒の前半で 1 画ずつ
@@ -3616,6 +3651,7 @@ export type Config = {
 	TairyokuBar: TairyokuBarSection,
 	Omosa: OmosaSection,
 	Tobidogu: TobidoguSection,
+	UtaretaMuki: UtaretaMukiSection,
 	Tenki: TenkiSection,
 }
 
@@ -14685,6 +14721,40 @@ local Config: Config = {
 				Oto = "ZanbatoHit", -- 撃つ音（Sounds.luau の名前。鉄砲の音を登録するまでの代わり）
 				AmeSerifu = "TobidoguHinawa", -- 雨が降り出して撃てなくなった時の、隊の将（鉄砲頭）の一言（#404）
 				Kumi = "Teppo", -- 隊の下忍の個体が持ち場で流すモーションの組（#403。鉄砲の組）
+				Juko = true, -- 銃（#476。狙う間の銃口のきらめき・撃つ瞬間の火と弾の筋）
+			},
+		},
+		-- 銃の帯の見た目（#476。種類の行の Juko が true の帯。描くのは ShasenController、部品は client の Juko.luau、計算は
+		-- JukoMitame.luau）。出どころは帯の始め（隊の位置。狙撃は帯の元）で、高さはサーバーの煙と同じ地面 +Takasa。煙と音は
+		-- 今までどおりサーバー（TobidoguService）が出す。どれも見た目の仮の値
+		Juko = {
+			-- 狙っている間の銃口のきらめき（画面のピクセルの大きさの十字の光。遠くからも同じ大きさで見える）。撃つ時刻まで
+			-- Kankaku 秒ごとに瞬き、撃つ時刻に近いほど速く瞬く
+			Kirameki = {
+				Takasa = 3, -- 地面からの高さ（スタッド。サーバーの煙と同じ）
+				Ookisa = 30, -- 十字の大きさ（ピクセル）
+				Kankaku = 0.45, -- 瞬きの周期（秒。撃つ時刻の 1 秒前からは半分）
+				Iro = { 255, 236, 170 },
+				Toumei = 0.05, -- いちばん明るい時の透明度
+			},
+			-- 撃った瞬間の火（銃口から帯の向きへ伸びる光る部品と、画面のピクセルの大きさの閃光と、明かり）
+			Hi = {
+				Byo = 0.16, -- 出ている秒（その間に消える）
+				Nagasa = 3, -- 火の長さ（スタッド）
+				Futosa = 1.2, -- 火の太さ（スタッド）
+				Iro = { 255, 196, 96 },
+				Toumei = 0.05, -- 出た瞬間の透明度
+				Hikari = 16, -- 明かりの届く距離（スタッド）
+				Ookisa = 70, -- 閃光の大きさ（ピクセル）
+			},
+			-- 帯の上を走る弾の筋（細い光の線。出どころから帯の先へ）
+			Tama = {
+				Hayasa = 360, -- 走る速さ（スタッド/秒。帯の長さ 90 を 0.25 秒）
+				Nagasa = 12, -- 筋の長さ（スタッド）
+				Futosa = 0.22, -- 筋の太さ（スタッド）
+				Iro = { 255, 240, 190 },
+				Toumei = 0.1,
+				Takasa = 2.5, -- 帯の先の、地面からの高さ（スタッド。体の胸の高さ）
 			},
 		},
 		-- 兵の組（#403。飛び道具の隊の下忍の個体が、撃てる間、持ち場で構える・狙う・撃つ・込め直す。計算は HeiKumi.luau、
@@ -14769,6 +14839,7 @@ local Config: Config = {
 				Oto = "ZanbatoHit", -- 撃つ音（鉄砲の音を登録するまでの代わり）
 				-- 孫市の狙撃の型（#409）でプレイヤーを狙う時、撃つ前のこの秒は帯を止める（帯が止まったら横へ出て避ける）
 				Kotei = 1,
+				Juko = true, -- 銃（#476。狙う間の銃口のきらめき・撃つ瞬間の火と弾の筋）
 			},
 			-- 忍びいろは（イチヤ。型は #412）。筆で空に書いた虹色の字が光り、狙う秒の終わりに帯に沿って相手へ飛ぶ。型だけが読み、
 			-- 段の表の狙撃には使わない（Hajime・Kankaku・Kaisu・MatoWariai は段の表の狙撃だけが読む）
@@ -14801,6 +14872,21 @@ local Config: Config = {
 				},
 			},
 		},
+	},
+
+	-- 撃たれた向きの印（#476。遠くからの当たり（Damage.Attack の tooku。部隊の飛び道具と狙撃）で体力が減った時、画面の端に
+	-- 撃たれた向きの印を短く出す。サーバーは当たりの時に Player の Attribute へ出どころの点を書き、画面（UtaretaMukiController）
+	-- が描く。位置の計算は UtaretaMuki.luau）。どれも見た目の仮の値
+	UtaretaMuki = {
+		Byo = 1.2, -- 出ている秒
+		Kieru = 0.4, -- 終わりのこの秒で消えていく
+		Ookisa = 40, -- 印の大きさ（ピクセル。正方形）
+		Hashi = 16, -- 画面（安全な範囲）の端からの余白（ピクセル）
+		Aida = 8, -- タッチの操作ボタンとの間（ピクセル）。ボタンに掛かる時は、同じ向きのまま画面の中へ寄せる
+		Kizami = 4, -- 中へ寄せる刻み（ピクセル）
+		Max = 3, -- 同時に出す印の数
+		Furusa = 3, -- 当たりからこの秒より後に知った知らせは出さない（途中参加・出現し直し）
+		Iro = { 255, 72, 48 },
 	},
 
 	-- 天気（#404。晴れ・曇り・雨。計算は Tenki.luau、持つのは TenkiService、画面は TenkiController と KeshikiController）。

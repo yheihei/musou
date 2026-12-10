@@ -36,6 +36,8 @@ local OSAME_YOYUU = 2
 -- ScreenGui の重なり順（DisplayOrder）。後に書いたものほど上に重なる
 Ui.Layer = {
 	Hud = 10,
+	-- 撃たれた向きの印（UtaretaMukiController。#476）。HUD より上、タッチの操作ボタンより下
+	UtaretaMuki = 11,
 	TouchControls = 12,
 	BattleStatus = 15,
 	-- 中にいる拠点の固定札（LabelSentakuController）

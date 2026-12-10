@@ -206,6 +206,8 @@ require(Controllers:WaitForChild("YochoMitameController")).start()
 HanabiraController.start()
 -- 部隊の飛び道具の射線の帯（#402）。予兆の線を太くする YochoMitameController の後に始める
 require(Controllers:WaitForChild("ShasenController")).start()
+-- 遠くから撃たれた時の、画面の端の向きの印（#476）。ローカル変数を増やさないよう、その場で読む
+require(Controllers:WaitForChild("UtaretaMukiController")).start()
 -- 兵の組（鉄砲の組）の構える・狙う・撃つ・込め直しの姿と持ち物（#403）。飛び道具の隊の合図を読む。ローカル変数を増やさないよう、
 -- その場で読む
 require(Controllers:WaitForChild("HeiKumiController")).start()

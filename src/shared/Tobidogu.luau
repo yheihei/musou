@@ -34,7 +34,8 @@ export type Ten = { x: number, z: number }
 -- 射線の帯。(x1, z1) から (x2, z2) へ延びる幅 haba の長方形
 export type Sen = { x1: number, z1: number, x2: number, z2: number, haba: number }
 
--- クライアントへ知らせる射線の帯。y1・y2 は両端の地面の高さ、utsuAt は撃つ時刻（workspace:GetServerTimeNow の秒）
+-- クライアントへ知らせる射線の帯。y1・y2 は両端の地面の高さ、utsuAt は撃つ時刻（workspace:GetServerTimeNow の秒）。
+-- juko は銃の帯か（#476。種類の行の Juko。省くと銃でない。画面は出どころ (x1, z1) に銃口のきらめき・火と弾の筋を出す）
 export type Obi = {
 	x1: number,
 	y1: number,
@@ -44,6 +45,7 @@ export type Obi = {
 	z2: number,
 	haba: number,
 	utsuAt: number,
+	juko: boolean?,
 }
 
 -- 遮る物の箱（竹束・土塁の目印）。中心 (x, z)、幅の向き（長さ 1）(ux, uz)、幅の半分 hx、奥行きの半分 hz
@@ -572,7 +574,8 @@ function Tobidogu.sogekiDamageOf(shurui: SogekiShurui, maxHealth: number): numbe
 	return math.max(maxHealth, 0) * math.max(shurui.MatoWariai, 0)
 end
 
--- クライアントへ知らせる文字列。ban は書き換えるたびに増やす番号（同じ中身でも値を変える）。帯は ObiMax 本まで
+-- クライアントへ知らせる文字列。ban は書き換えるたびに増やす番号（同じ中身でも値を変える）。帯は ObiMax 本まで。
+-- 1 本は 8 つの値で、銃の帯（juko）だけ 9 つ目に 1 を足す（#476。銃でない帯は前と同じ文字列）
 function Tobidogu.obiTextOf(ban: number, obi: { Obi }, params: Params?): string
 	local kumi: { string } = {}
 	for index = 1, math.min(#obi, paramsOf(params).ObiMax) do
@@ -587,12 +590,13 @@ function Tobidogu.obiTextOf(ban: number, obi: { Obi }, params: Params?): string
 			item.z2,
 			item.haba,
 			item.utsuAt
-		)
+		) .. (if item.juko then ",1" else "")
 	end
 	return string.format("%d|%s", ban, table.concat(kumi, ";"))
 end
 
--- obiTextOf の文字列から帯を読む。読めない組は飛ばし、ObiMax 本で止める。文字列でなければ空
+-- obiTextOf の文字列から帯を読む（8 つか 9 つの値の組。9 つ目が 1 なら銃の帯）。読めない組は飛ばし、ObiMax 本で止める。
+-- 文字列でなければ空
 function Tobidogu.obiOf(text: unknown, params: Params?): { Obi }
 	local result: { Obi } = {}
 	if type(text) ~= "string" then
@@ -616,7 +620,7 @@ function Tobidogu.obiOf(text: unknown, params: Params?): { Obi }
 			end
 			table.insert(atai, n)
 		end
-		if #atai == 8 then
+		if #atai == 8 or #atai == 9 then
 			table.insert(result, {
 				x1 = atai[1],
 				y1 = atai[2],
@@ -626,6 +630,7 @@ function Tobidogu.obiOf(text: unknown, params: Params?): { Obi }
 				z2 = atai[6],
 				haba = atai[7],
 				utsuAt = atai[8],
+				juko = if atai[9] == 1 then true else nil,
 			})
 		end
 	end

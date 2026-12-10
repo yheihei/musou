@@ -43,6 +43,7 @@ local GuardOshi = require(ReplicatedStorage.Shared.GuardOshi)
 local Oshimodoshi = require(ReplicatedStorage.Shared.Oshimodoshi)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local UtaretaMuki = require(ReplicatedStorage.Shared.UtaretaMuki)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ActionService = require(script.Parent.ActionService)
 local PartyService = require(script.Parent.PartyService)
@@ -62,6 +63,8 @@ type Record = {
 local DamageService = {}
 
 local records: { [Player]: Record } = {}
+-- 撃たれた向きの知らせ（#476。UtaretaMuki.ATTRIBUTE）を書いた回数。同じ出どころからの続けての当たりでも値を変える
+local utaretaKaisu = 0
 -- プレイヤーがのけぞらない状態かを返す関数（秘計の鬼神化が登録する）
 local noFlinchProviders: { (Player) -> boolean } = {}
 -- 踏ん張ったとき（のけぞらない状態でのけぞりの攻撃を受けたとき）に呼ぶ関数（秘計の鬼神化が登録する）
@@ -456,6 +459,14 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 	if outcome.amount > 0 then
 		humanoid.Health = math.max(humanoid.Health - outcome.amount, 0)
 		SoundPlayer.playAt("Hurt", root)
+		-- 遠くからの当たり（#476）で体力が減ったら、受けた人へ出どころを知らせる（画面の端の撃たれた向きの印）
+		if attack.tooku then
+			utaretaKaisu += 1
+			player:SetAttribute(
+				UtaretaMuki.ATTRIBUTE,
+				UtaretaMuki.textOf(utaretaKaisu, workspace:GetServerTimeNow(), attack.origin.x, attack.origin.z)
+			)
+		end
 	elseif outcome.result == "Guard" or outcome.result == "GuardWare" then
 		SoundPlayer.playAt("Guard", root)
 	end
@@ -511,10 +522,11 @@ local function registerDebugCommands()
 	Futtobi.registerDebugCommands()
 	DebugCommand.register(
 		"Damage",
-		`<プレイヤー名> <威力> [{table.concat(Damage.reactions, "|")}] [Front|Back|Left|Right|攻撃元の位置の Vector3] [無双の最終段の強さ]`,
+		`<プレイヤー名> <威力> [{table.concat(Damage.reactions, "|")}] [Front|Back|Left|Right|攻撃元の位置の Vector3] [無双の最終段の強さ] [Tooku]`,
 		`被ダメージの窓口で攻撃を当てる。反応の既定は Flinch、攻撃元はプレイヤーの向きから見た方向へ {DEBUG_ORIGIN_DISTANCE} スタッド（既定は Front）か、渡した位置（斜めや動かない攻撃元の確認用。#56）。`
-			.. "無双の最終段の強さ（技の Knockback）を渡すと、Knockback か Launch のダウンで体ごと飛ぶ（#108。DumpMusouFuttobi で読む）",
-		function(name, power, reaction, side, futtobi)
+			.. "無双の最終段の強さ（技の Knockback）を渡すと、Knockback か Launch のダウンで体ごと飛ぶ（#108。DumpMusouFuttobi で読む）。"
+			.. "6 つ目に Tooku を渡すと遠くからの当たりにする（#476。体力が減れば画面の端に撃たれた向きの印。無双の最終段の強さは nil で飛ばす）",
+		function(name, power, reaction, side, futtobi, tooku)
 			local player = DebugCommand.findPlayer(name)
 			local amount = DebugCommand.toNumber(power, "威力")
 			local kind = reaction or "Flinch"
@@ -549,6 +561,7 @@ local function registerDebugCommands()
 				power = amount,
 				reaction = kind :: Damage.Reaction,
 				futtobi = if futtobi ~= nil then DebugCommand.toNumber(futtobi, "無双の最終段の強さ") else nil,
+				tooku = tooku == "Tooku",
 			})
 			if not outcome then
 				return `{player.Name} は倒れている`

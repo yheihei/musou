@@ -9,15 +9,22 @@
 -- - 部品は ObiMax 枚を使い回す（出すたびに作らない）
 -- - 撃つ時刻になったら、帯を短く白く光らせて消す（撃った合図）。撃つ前に知らせから消えた帯（隊が乱れた・雨）は光らせずに消す
 -- - Folder と一緒に届いた値も読むので、途中参加の画面にも今の帯が出る
--- - 確かめるときは workspace.Shasen の子の数（出ている帯）を読む
+-- - 銃の帯（#476。帯の juko。種類の行の Juko）は、狙っている間、出どころ（帯の始め (x1, z1) の地面 + Kirameki の Takasa。
+--   サーバーの煙と同じ高さ）に銃口のきらめきを出し、撃った時に出どころの火と、帯の上を先まで走る弾の筋を出す（部品は
+--   client の Juko.luau、値は Config.luau の Tobidogu 節の Juko）。1 隊の斉射は同じ出どころから何本も出るので、きらめきと火は
+--   出どころごとに 1 つ（JukoMitame.motoKeyOf）、弾の筋は帯ごとに 1 本。きらめきの瞬きは撃つ時刻までの残りの秒で決める
+--   （狙撃の帯を相手へ合わせ直して出し直しても途切れない）。撃たずに消えた帯（隊が乱れた・雨）は、きらめきを黙って消す
+-- - 確かめるときは workspace.Shasen の子の数（出ている帯）と、workspace.JukoMitame の子の数（きらめき・火・弾の筋）を読む
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local JukoMitame = require(ReplicatedStorage.Shared.JukoMitame)
 local Tobidogu = require(ReplicatedStorage.Shared.Tobidogu)
 local YochoMitame = require(ReplicatedStorage.Shared.YochoMitame)
+local Juko = require(script.Parent.Parent.Juko)
 
 local ShasenController = {}
 
@@ -31,13 +38,20 @@ local SEN_AKARUSA = 2
 local UTTA_YOYU = 0.15
 -- 光っている間の面の透明度
 local HIKARI_TOUMEI = 0.25
+-- 撃った出どころを覚えておく秒（同じ斉射の帯で火を 2 度出さない）
+local UTTA_OBOERU = 2
 
 type Dashita = {
 	part: BasePart,
 	obi: Tobidogu.Obi,
 	-- 光らせ終わる時刻（workspace:GetServerTimeNow。光らせる前は nil）
 	hikariMade: number?,
+	-- 銃の帯の、きらめきの出どころの鍵（#476。きらめきを離したら nil）
+	kiramekiKey: string?,
 }
+
+-- 出どころごとのきらめき（#476）。kazu はそのきらめきを使っている帯の数、utsuAt は撃つ時刻
+type Kirameki = { juko: Juko.Kirameki, kazu: number, utsuAt: number }
 
 local folder: Folder? = nil
 -- 使っていない部品
@@ -45,6 +59,10 @@ local amari: { BasePart } = {}
 -- 出している帯（鍵は帯の両端と撃つ時刻）
 local deteiru: { [string]: Dashita } = {}
 local step: RBXScriptConnection? = nil
+-- 出どころの鍵 → きらめき（#476）
+local kiramekiOf: { [string]: Kirameki } = {}
+-- 火を出した出どころの鍵 → 出した時刻（os.clock）
+local utta: { [string]: number } = {}
 
 local function iroOf(rgb: { number }): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
@@ -103,7 +121,66 @@ local function tsukuru(): BasePart
 	return part
 end
 
+-- 帯の出どころ（地面 + Kirameki の Takasa）と、帯の先（地面 + 弾の筋の Takasa）
+local function motoOf(obi: Tobidogu.Obi): Vector3
+	return Vector3.new(obi.x1, obi.y1 + Config.Tobidogu.Juko.Kirameki.Takasa, obi.z1)
+end
+
+local function sakiOf(obi: Tobidogu.Obi): Vector3
+	return Vector3.new(obi.x2, obi.y2 + Config.Tobidogu.Juko.Tama.Takasa, obi.z2)
+end
+
+-- 銃の帯の出どころのきらめきを使い始める（同じ出どころの帯は 1 つを使い回す）
+local function kiramekiWoTsukau(dashita: Dashita)
+	local obi = dashita.obi
+	local key = JukoMitame.motoKeyOf(obi.x1, obi.z1, obi.utsuAt)
+	local kirameki = kiramekiOf[key]
+	if not kirameki then
+		kirameki = { juko = Juko.kirameki(Juko.dogu(), motoOf(obi)), kazu = 0, utsuAt = obi.utsuAt }
+		kiramekiOf[key] = kirameki
+	end
+	kirameki.kazu += 1
+	dashita.kiramekiKey = key
+end
+
+-- 帯がきらめきを使い終える（使う帯が無くなったら消す）
+local function kiramekiWoHanasu(dashita: Dashita)
+	local key = dashita.kiramekiKey
+	if not key then
+		return
+	end
+	dashita.kiramekiKey = nil
+	local kirameki = kiramekiOf[key]
+	if not kirameki then
+		return
+	end
+	kirameki.kazu -= 1
+	if kirameki.kazu <= 0 then
+		kiramekiOf[key] = nil
+		kirameki.juko.kesu()
+	end
+end
+
+-- 銃の帯を撃った: 出どころの火（同じ斉射で 1 度）と、帯の上を走る弾の筋
+local function jukoWoUtsu(obi: Tobidogu.Obi)
+	local now = os.clock()
+	for key, at in utta do
+		if now - at > UTTA_OBOERU then
+			utta[key] = nil
+		end
+	end
+	local moto, saki = motoOf(obi), sakiOf(obi)
+	local dogu = Juko.dogu()
+	local key = JukoMitame.motoKeyOf(obi.x1, obi.z1, obi.utsuAt)
+	if not utta[key] then
+		utta[key] = now
+		Juko.hi(dogu, moto, Vector3.new(obi.x2 - obi.x1, 0, obi.z2 - obi.z1))
+	end
+	Juko.tama(dogu, moto, saki)
+end
+
 local function modosu(dashita: Dashita)
+	kiramekiWoHanasu(dashita)
 	local def = Config.Tobidogu.Obi
 	local part = dashita.part
 	part.Parent = nil
@@ -135,17 +212,29 @@ local function dasu(obi: Tobidogu.Obi): Dashita?
 	part.Size = Vector3.new(obi.haba, def.Atsumi, nagasa)
 	part.CFrame = CFrame.lookAt(naka, made)
 	part.Parent = folderOf()
-	return { part = part, obi = obi, hikariMade = nil }
+	local dashita: Dashita = { part = part, obi = obi, hikariMade = nil, kiramekiKey = nil }
+	if obi.juko then
+		kiramekiWoTsukau(dashita)
+	end
+	return dashita
 end
 
 local function hikaraseru(dashita: Dashita, now: number)
 	dashita.hikariMade = now + Config.Tobidogu.Obi.Hikari
 	dashita.part.Color = Color3.new(1, 1, 1)
 	dashita.part.Transparency = HIKARI_TOUMEI
+	-- 銃の帯は、きらめきを消して、火と弾の筋を出す（#476）
+	kiramekiWoHanasu(dashita)
+	if dashita.obi.juko then
+		jukoWoUtsu(dashita.obi)
+	end
 end
 
 local function susumeru()
 	local now = workspace:GetServerTimeNow()
+	for _, kirameki in kiramekiOf do
+		kirameki.juko.koshin(kirameki.utsuAt - now)
+	end
 	for key, dashita in deteiru do
 		local hikariMade = dashita.hikariMade
 		if hikariMade then

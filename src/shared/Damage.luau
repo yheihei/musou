@@ -57,6 +57,9 @@ export type Attack = {
 	oshi: number?,
 	-- 攻撃した側の名札（確認用の記録だけに使う。受け方は変えない。下忍は「Genin:<部隊 ID>」。#159）
 	moto: string?,
+	-- 遠くからの当たりか（#476。部隊の飛び道具・狙撃）。省くと false。受け方は変えず、体力が減った時に窓口（DamageService）が
+	-- 受けた人へ出どころ origin を知らせる（画面の端の撃たれた向きの印。UtaretaMuki.luau）
+	tooku: boolean?,
 }
 
 -- 受ける側の状態

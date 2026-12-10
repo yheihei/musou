@@ -320,6 +320,30 @@ test(
 )
 
 test(
+	"銃の帯（#476。種類の行の Juko）は 9 つ目の値で知らせ、読み戻せる。銃でない帯の文字列は前と同じ 8 つの値。鉄砲と孫市の狙撃は銃、忍びいろはは銃でない",
+	function()
+		local obi: { Tobidogu.Obi } = {
+			{ x1 = 1, y1 = 2, z1 = 3, x2 = 91, y2 = 2, z2 = 3, haba = 5, utsuAt = 100.5, juko = true },
+			{ x1 = 1, y1 = 2, z1 = 3, x2 = 91, y2 = 2, z2 = 3, haba = 5, utsuAt = 100.5 },
+		}
+		local text = Tobidogu.obiTextOf(3, obi)
+		expect(text).toBe("3|1.0,2.0,3.0,91.0,2.0,3.0,5.0,100.50,1;1.0,2.0,3.0,91.0,2.0,3.0,5.0,100.50")
+		local yonda = Tobidogu.obiOf(text)
+		expect(#yonda).toBe(2)
+		expect(yonda[1].juko).toBe(true)
+		expect(yonda[2].juko).toBe(nil)
+		-- 9 つ目が 1 でない組は銃でない帯として読む。10 個の組は読めない
+		expect(Tobidogu.obiOf("1|0,0,0,90,0,0,5,10,0")[1].juko).toBe(nil)
+		expect(#Tobidogu.obiOf("1|0,0,0,90,0,0,5,10,1,1")).toBe(0)
+		local params = Config.Tobidogu
+		expect(params.Shurui.Teppo.Juko).toBe(true)
+		local sogeki = params.Sogeki :: { [string]: Config.TobidoguSogeki }
+		expect(sogeki.Ippatsu.Juko).toBe(true)
+		expect(sogeki.Iroha.Juko).toBe(nil)
+	end
+)
+
+test(
 	"雨が降り出した時の一言は、雨で撃てなくなる隊の話せる将が言う。近くに出撃メンバーがいる隊が先で、いなければ言わない（#404）",
 	function()
 		local function koho(jonin: string?, over: { [string]: any }?): Tobidogu.AmeKoho

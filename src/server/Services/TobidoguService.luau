@@ -60,6 +60,9 @@
 --   型の狙う秒の内に行が狙い始める間は、その将は狙撃の型を選ばない（kataSogekiEraberuKa。Tobidogu.sogekiKakaruKa）。それでも
 --   重なる時（窓口で出した時）は段の表の行を先にする: 行が狙っている将の型は狙わず（Fusagari）、行が狙い始めた将の型の狙いは
 --   捨てる（Yuzutta）
+-- - 銃の帯（#476。種類の行の Juko）は、知らせる帯の 9 つ目の値で銃と知らせる（Tobidogu.obiTextOf）。画面（ShasenController）が
+--   狙う間の銃口のきらめき・撃つ瞬間の火と弾の筋を出す。煙と音は今までどおりここが帯の始め +3 に出す。プレイヤーへの当たりは
+--   遠くからの当たり（Damage.Attack の tooku）として渡し、体力が減れば撃たれた向きの印が出る（DamageService・UtaretaMuki）
 -- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu・
 --   SogekiNerau・KarauchiTobidogu
 
@@ -507,6 +510,7 @@ local function nerau(butai: Butai.Butai, setsu: Setsu, tai: Tai, mato: { Tobidog
 				z2 = sen.z2,
 				haba = sen.haba,
 				utsuAt = utsuAt,
+				juko = shurui.Juko,
 			})
 		end
 	end
@@ -568,6 +572,7 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 						power = shurui.Iryoku,
 						reaction = shurui.Reaction,
 						guardWaru = shurui.GuardWaru,
+						tooku = true,
 						moto = `Tobidogu:{butai.id}`,
 					})
 					kekka.player[name] = if outcome then outcome.result else "Nashi"
@@ -712,8 +717,9 @@ local function sogekiSenIma(sogeki: Sogeki): Tobidogu.Sen?
 	return Tobidogu.sogekiSenOf(sogeki.shurui, ite.position.x, ite.position.z, mato.position.x, mato.position.z)
 end
 
--- 狙撃の帯 sen を、クライアントへ知らせる帯にする（両端の地面の高さを足す）。utsuAt は撃つ時刻（サーバーの時刻）
-local function sogekiObiOf(sen: Tobidogu.Sen, utsuAt: number): Tobidogu.Obi
+-- 狙撃の帯 sen を、クライアントへ知らせる帯にする（両端の地面の高さを足す）。utsuAt は撃つ時刻（サーバーの時刻）、juko は
+-- 銃の帯か（#476。種類の行の Juko）
+local function sogekiObiOf(sen: Tobidogu.Sen, utsuAt: number, juko: boolean?): Tobidogu.Obi
 	local y2 = jimenOf(sen.x2, sen.z2, 0)
 	return {
 		x1 = sen.x1,
@@ -724,6 +730,7 @@ local function sogekiObiOf(sen: Tobidogu.Sen, utsuAt: number): Tobidogu.Obi
 		z2 = sen.z2,
 		haba = sen.haba,
 		utsuAt = utsuAt,
+		juko = juko,
 	}
 end
 
@@ -739,7 +746,7 @@ local function sogekiNerau(sogeki: Sogeki, now: number): boolean
 	sogeki.nerai = {
 		sen = sen,
 		utsuAt = now + nerai,
-		obi = sogekiObiOf(sen, workspace:GetServerTimeNow() + nerai),
+		obi = sogekiObiOf(sen, workspace:GetServerTimeNow() + nerai, sogeki.shurui.Juko),
 	}
 	local shirase = sogeki.teigi.shirase
 	local mato = JoninService.get(sogeki.teigi.mato)
@@ -776,7 +783,7 @@ local function sogekiOu(sogeki: Sogeki): boolean
 		return false
 	end
 	nerai.sen = sen
-	nerai.obi = sogekiObiOf(sen, nerai.obi.utsuAt)
+	nerai.obi = sogekiObiOf(sen, nerai.obi.utsuAt, sogeki.shurui.Juko)
 	return true
 end
 
@@ -861,6 +868,7 @@ local function sogekiUtsu(sogeki: Sogeki)
 			power = shurui.Iryoku,
 			reaction = shurui.Reaction,
 			guardWaru = shurui.GuardWaru,
+			tooku = true,
 			moto = `Sogeki:{sogeki.teigi.id}`,
 		})
 		sogekiNokosu(
@@ -1288,7 +1296,7 @@ function TobidoguService.kataSogekiNerau(
 	if not sen then
 		return false
 	end
-	local obi = sogekiObiOf(sen, workspace:GetServerTimeNow() + neraiByo)
+	local obi = sogekiObiOf(sen, workspace:GetServerTimeNow() + neraiByo, shurui.Juko)
 	sogeki.nerai = { sen = sen, utsuAt = now + neraiByo, obi = obi }
 	-- 光る字（#412。種類の行の欄 Moji）: 撃つ将の頭の上に、狙う秒で書いて光らせる
 	local moji = shurui.Moji

@@ -3711,6 +3711,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Omosa = Config.Omosa
 	-- 部隊の飛び道具（#402。仮の値。値は Tobidogu.spec.luau が確かめる）
 	SNAPSHOT.Tobidogu = Config.Tobidogu
+	-- 撃たれた向きの印（#476。見た目の仮の値。値は UtaretaMuki.spec.luau が確かめる）
+	SNAPSHOT.UtaretaMuki = Config.UtaretaMuki
 	-- 天気（#404。仮の値。値は Tenki.spec.luau と Keshiki.spec.luau が確かめる）
 	SNAPSHOT.Tenki = Config.Tenki
 	-- イベントシーンの寄せたショット（#415 の side④。値は EventScenes.spec.luau が確かめる）
