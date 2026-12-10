@@ -525,7 +525,7 @@ local function registerDebugCommands()
 		`<プレイヤー名> <威力> [{table.concat(Damage.reactions, "|")}] [Front|Back|Left|Right|攻撃元の位置の Vector3] [無双の最終段の強さ] [Tooku]`,
 		`被ダメージの窓口で攻撃を当てる。反応の既定は Flinch、攻撃元はプレイヤーの向きから見た方向へ {DEBUG_ORIGIN_DISTANCE} スタッド（既定は Front）か、渡した位置（斜めや動かない攻撃元の確認用。#56）。`
 			.. "無双の最終段の強さ（技の Knockback）を渡すと、Knockback か Launch のダウンで体ごと飛ぶ（#108。DumpMusouFuttobi で読む）。"
-			.. "6 つ目に Tooku を渡すと遠くからの当たりにする（#476。体力が減れば画面の端に撃たれた向きの印。無双の最終段の強さは nil で飛ばす）",
+			.. "Tooku を 5 つ目（無双の最終段の強さの代わり）か 6 つ目に渡すと、遠くからの当たりにする（#476。体力が減れば画面の端に撃たれた向きの印）",
 		function(name, power, reaction, side, futtobi, tooku)
 			local player = DebugCommand.findPlayer(name)
 			local amount = DebugCommand.toNumber(power, "威力")
@@ -560,8 +560,10 @@ local function registerDebugCommands()
 				origin = origin,
 				power = amount,
 				reaction = kind :: Damage.Reaction,
-				futtobi = if futtobi ~= nil then DebugCommand.toNumber(futtobi, "無双の最終段の強さ") else nil,
-				tooku = tooku == "Tooku",
+				futtobi = if futtobi ~= nil and futtobi ~= "Tooku"
+					then DebugCommand.toNumber(futtobi, "無双の最終段の強さ")
+					else nil,
+				tooku = tooku == "Tooku" or futtobi == "Tooku",
 			})
 			if not outcome then
 				return `{player.Name} は倒れている`

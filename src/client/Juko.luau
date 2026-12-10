@@ -181,7 +181,7 @@ function Juko.hi(dogu: Dogu, ichi: Vector3, muki: Vector3, ookisa: number?, iro:
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = hi
-	local base = CFrame.lookAt(ichi, ichi + mae)
+	local base = CFrame.lookAt(ichi, ichi + mae, if math.abs(mae.Y) > 0.99 then Vector3.xAxis else Vector3.yAxis)
 	local function oku(wariai: number)
 		local l = nagasa * wariai
 		hi.Size = Vector3.new(futosa * wariai, futosa * wariai, l)
@@ -232,6 +232,8 @@ function Juko.tama(
 		return
 	end
 	local muki = (made - kara).Unit
+	-- 真上・真下へ走る筋（孫市の乱舞の弾の雨）は、上の向きを横にして向きを決める
+	local ue = if math.abs(muki.Y) > 0.99 then Vector3.xAxis else Vector3.yAxis
 	local f = futosa or def.Futosa
 	local suji = dogu.buhin(Vector3.new(f, f, 0.1), iro or iroOf(def.Iro), 1)
 	dogu.tasu({
@@ -245,7 +247,7 @@ function Juko.tama(
 			end
 			local naka = kara + muki * ((mae + ushiro) / 2)
 			suji.Size = Vector3.new(f, f, mae - ushiro)
-			suji.CFrame = CFrame.lookAt(naka, naka + muki)
+			suji.CFrame = CFrame.lookAt(naka, naka + muki, ue)
 			suji.Transparency = def.Toumei
 		end,
 		kesu = function()

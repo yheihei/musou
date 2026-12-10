@@ -9,7 +9,7 @@
 --   Y の上。MagoichiEnshutsu.jukoYOf）に火と煙の粒、銃口から判定の形の中を走る弾の筋
 -- - 込め撃ちと乱舞は、予備動作（溜め）の間、両手の銃口にきらめきを灯す（撃つ時刻に近いほど速く瞬く）
 -- - 乱れ撃ちの締めは両手で扇の両端へ撃ち、込め撃ちは太い弾の筋。締めはカメラを少し揺らす（dogu.shime）
--- - 乱舞の締め（天へ撃った弾が降り注ぐ）は、判定の輪の内の点へ上から弾の筋が落ち、地面に輪が広がる
+-- - 乱舞の締め（天へ撃った弾が降り注ぐ）は、判定の輪の内の点へ上から弾の筋が落ち、真ん中に火花、地面に輪が広がる
 -- - 銃床打ち（MagoichiJudai）は撃たない。体の前の箱の中に、右から左へ払う弧と、打ち込んだ所の火花
 -- - 狙撃（MagoichiSogeki）は判定を持たないのでここへ来ない。見た目は射線の帯（ShasenController。#476）が出す
 
@@ -37,7 +37,7 @@ local JUDAI_FUTOSA = 0.35
 local JUDAI_ATSUSA = 0.5
 local HIBANA_OKISA = 0.5
 local HIBANA_HAYASA = 9
--- 弾の雨の筋の速さ・長さ・太さ、着いた所の粒の数、地面の輪の太さと濃さ
+-- 弾の雨の筋の速さ・長さ・太さ、筋 1 本あたりの火花の粒の数、地面の輪の太さと濃さ
 local AME_HAYASA = 160
 local AME_NAGASA = 6
 local AME_FUTOSA = 0.25
@@ -158,8 +158,16 @@ local function ameWoFurasu(dogu: Dogu, bamen: Bamen)
 			AME_FUTOSA,
 			iro2
 		)
-		dogu.chirasu(jimen, dogu.KIRAMEKI, iro, AME_TSUBU, HIBANA_OKISA, HIBANA_HAYASA)
 	end
+	-- 着いた所の火花は真ん中に 1 度だけ（部品を増やさない）
+	dogu.chirasu(
+		chushin + Vector3.new(0, 0.3, 0),
+		dogu.KIRAMEKI,
+		iro,
+		AME_TSUBU * math.max(math.floor(def.Kazu), 1),
+		HIBANA_OKISA,
+		HIBANA_HAYASA
+	)
 	dogu.hirogaruWa(def, CFrame.new(chushin + Vector3.new(0, 0.2, 0)), bamen.hankei, iro, AME_WA_FUTOSA, AME_WA_TOUMEI)
 end
 
