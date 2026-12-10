@@ -1403,8 +1403,10 @@ test(
 		expect(okoruKoka(seiko, "Monomi")).toEqual({
 			"Ugokidasu:MikataAtoza,MikataAun,MikataKarma",
 			"Serifu:Iga4MonomiSeiko",
+			-- 陽動の段の始めの見返り（#477。成功でも失敗でも）
+			"Serifu:Iga4YodoMikaeri",
 		})
-		expect(okoruKoka(seiko, "Yodo")).toEqual({ "Serifu:Iga4YodoSeiko" })
+		expect(okoruKoka(seiko, "Yodo")).toEqual({ "Serifu:Iga4YodoSeiko", "Serifu:Iga4KayakuMikaeri" })
 		expect(okoruKoka(seiko, "Kayaku")).toEqual({
 			"TobidoguKae:KayakuKomenaoshi/-/nil",
 			"Serifu:Iga4KayakuSeiko",
@@ -1432,10 +1434,12 @@ test(
 			"Ugokidasu:MikataAtoza,MikataAun,MikataKarma",
 			"ShikiAgeru:MonomiShippaiShiki",
 			"Serifu:Iga4MonomiShippai",
+			"Serifu:Iga4YodoMikaeri",
 		})
 		expect(okoruKoka(shippai, "Yodo")).toEqual({
 			"ShikiAgeru:YodoShippaiShiki",
 			"Serifu:Iga4YodoShippai",
+			"Serifu:Iga4KayakuMikaeri",
 		})
 		-- 火薬を落としても雨乞いは始まる。物見・陽動を落としていた分の隊が、ここで祭壇へ出る
 		expect(okoruKoka(shippai, "Kayaku")).toEqual({

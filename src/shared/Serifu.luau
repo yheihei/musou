@@ -147,6 +147,10 @@ local definitions: { [string]: string } = {
 	Iga4Issei1 = "狐白の言ったとおりだ。風魔が絵巻を奪いに来た",
 	Iga4Issei2 = "種子島の弾幕がすごいわ。近づくのは無理ね。",
 	Iga4Issei3 = "火縄は雨で無効化する。雨を呼ぶまで祭壇をまもってくれい。",
+	-- 策の段の始めに、落とした時の見返りを味方が言う一言（#477。Dankai.luau の段の欄 mikaeri と同じ中身）
+	Iga4MonomiMikaeri = "物見を潰せば、祭壇で雨を呼んでも気づかれないよ！",
+	Iga4YodoMikaeri = "尾根口を取れば、尾根の鉄砲は風魔が引き受ける。祭壇へは行かせん",
+	Iga4KayakuMikaeri = "火薬蔵を落とせば、鉄砲の込め直しが遅くなるはずよ",
 	-- 物見は祭壇の雨乞いを見張る物見（#491。わいへい 2026-12-10「物見があると、祭壇でなにかしてるのがバレて兵を出される」）
 	Iga4MonomiSeiko = "物見、ぜんぶこわしたよ！ これで祭壇で何してるか、もうバレないね！",
 	Iga4MonomiShippai = "物見が残ったか…。これでは雨乞いがバレバレじゃ。祭壇へ兵が来るぞ",
@@ -520,6 +524,9 @@ local monogatariIds: { [string]: true } = {
 	Iga4Issei1 = true,
 	Iga4Issei2 = true,
 	Iga4Issei3 = true,
+	Iga4MonomiMikaeri = true,
+	Iga4YodoMikaeri = true,
+	Iga4KayakuMikaeri = true,
 	Iga4MonomiSeiko = true,
 	Iga4MonomiShippai = true,
 	Iga4FuseKuru = true,

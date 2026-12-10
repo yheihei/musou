@@ -373,6 +373,10 @@ for _, id in
 		"Iga4Issei1",
 		"Iga4Issei2",
 		"Iga4Issei3",
+		-- 策の段の始めの見返りの一言（#477）
+		"Iga4MonomiMikaeri",
+		"Iga4YodoMikaeri",
+		"Iga4KayakuMikaeri",
 		"Iga4MonomiSeiko",
 		"Iga4MonomiShippai",
 		-- 物見を残した回の孫市の一言（#491）
@@ -462,7 +466,8 @@ test(
 			expect(Serifu.textOf(id) ~= nil).toBe(true)
 		end
 		-- #491 で物見を残した回の孫市の 1 行を足した
-		expect(iga4Kazu).toBe(33)
+		-- #477 で策の段の始めの見返りの 3 行を足した
+		expect(iga4Kazu).toBe(36)
 		for _, entry in SenkyoSerifu.entriesOf("Iga4") do
 			expect(`{entry.id} {Serifu.isMonogatari(entry.id)}`).toBe(`{entry.id} {not entry.kurikaeshi}`)
 		end

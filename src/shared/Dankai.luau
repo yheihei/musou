@@ -881,6 +881,8 @@ definitions.Iga4 = {
 						{ speaker = "KariMagoichi", hyojo = "Ikari", id = "Iga4Issei1", at = 0 },
 						{ speaker = "KariRei", hyojo = "Kumon", id = "Iga4Issei2", at = 5 },
 						{ speaker = "KariGanziRen", hyojo = "Tsujo", id = "Iga4Issei3", at = 10 },
+						-- 物見の段の始めに、落とした時の見返りを餡音が一言（#477。段の欄 mikaeri と同じ中身）
+						{ speaker = "KariAnne", hyojo = "Tsujo", id = "Iga4MonomiMikaeri", at = 16 },
 					},
 				},
 			},
@@ -915,6 +917,11 @@ definitions.Iga4 = {
 					narabi = { { speaker = "KariGanziRen", hyojo = "Kumon", id = "Iga4MonomiShippai" } },
 					moshi = { dan = "Monomi", shippai = true },
 				},
+				-- 陽動の段の始めに、落とした時の見返りをアトザが一言（#477。段の欄 mikaeri と同じ中身。成否の行と久遠の一言の後）
+				{
+					shurui = "Serifu",
+					narabi = { { speaker = "Atoza", hyojo = "Tsujo", id = "Iga4YodoMikaeri", at = 12 } },
+				},
 			},
 		},
 		-- 3 陽動の策: 風魔が尾根口を取る（味方軍が尾根口を落とす。240 秒）。失敗: 敵士気 +15（尾根の鉄砲隊の別働は 4 段の
@@ -943,6 +950,11 @@ definitions.Iga4 = {
 					shurui = "Serifu",
 					narabi = { { speaker = "Atoza", hyojo = "Kumon", id = "Iga4YodoShippai" } },
 					moshi = { dan = "Yodo", shippai = true },
+				},
+				-- 火薬の段の始めに、落とした時の見返りを咲耶が一言（#477。段の欄 mikaeri と同じ中身。成否の行の後）
+				{
+					shurui = "Serifu",
+					narabi = { { speaker = "KariSakuyaRen", hyojo = "Tsujo", id = "Iga4KayakuMikaeri", at = 8 } },
 				},
 			},
 		},

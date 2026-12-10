@@ -372,6 +372,22 @@ local gyo: { { string } } = {
 		"火縄は雨で無効化する。雨を呼ぶまで祭壇をまもってくれい。",
 		"Rain will silence their matchlocks. Guard the altar until I call it down.",
 	},
+	-- 策の段の始めの見返りの一言（#477）
+	{
+		"Serifu.Iga4MonomiMikaeri",
+		"物見を潰せば、祭壇で雨を呼んでも気づかれないよ！",
+		"Take out the lookouts and they won't notice us calling rain at the altar!",
+	},
+	{
+		"Serifu.Iga4YodoMikaeri",
+		"尾根口を取れば、尾根の鉄砲は風魔が引き受ける。祭壇へは行かせん",
+		"Take the Ridge Mouth and Fuma will hold the ridge guns. They won't reach the altar.",
+	},
+	{
+		"Serifu.Iga4KayakuMikaeri",
+		"火薬蔵を落とせば、鉄砲の込め直しが遅くなるはずよ",
+		"Take the powder stores and their reloading should slow.",
+	},
 	{
 		"Serifu.Iga4MonomiSeiko",
 		"物見、ぜんぶこわしたよ！ これで祭壇で何してるか、もうバレないね！",
