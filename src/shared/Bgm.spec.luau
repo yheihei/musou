@@ -135,13 +135,13 @@ test(
 	end
 )
 
-test("伊賀1〜3 の戦闘はステージごとの曲、ほかのステージは登録表の戦闘の曲", function()
+test("伊賀1〜4 の戦闘はステージごとの曲、ほかのステージは登録表の戦闘の曲", function()
 	local Stages = require("./Stages")
 	local seen: { [number]: string } = {}
 	for _, scene in Bgm.scenes do
 		seen[(Bgm.get(scene) :: Bgm.Definition).id] = scene
 	end
-	for _, stage in { "Iga1", "Iga2Shin", "Iga3" } do
+	for _, stage in { "Iga1", "Iga2Shin", "Iga3", "Iga4" } do
 		expect(Stages.get(stage) ~= nil).toBe(true)
 		local definition = Bgm.battleOf(stage)
 		expect(definition).toBe(Bgm.battleByStage[stage])
@@ -150,6 +150,6 @@ test("伊賀1〜3 の戦闘はステージごとの曲、ほかのステージ�
 		expect(seen[definition.id]).toBe(nil)
 		seen[definition.id] = stage
 	end
-	expect(Bgm.battleOf("Iga4")).toBe(Bgm.get("Battle"))
+	expect(Bgm.battleOf("Mitei")).toBe(Bgm.get("Battle"))
 	expect(Bgm.battleOf(nil)).toBe(Bgm.get("Battle"))
 end)

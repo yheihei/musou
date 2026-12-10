@@ -98,6 +98,8 @@ local battleByStage: { [string]: Definition } = {
 		39.0
 	),
 	Iga3 = kounyu(114302495345023, "43459 ハードスポーツ、挑戦物タイトル（ループ）", 126.9),
+	-- 2026-12-10 本人の依頼。前置き約 6 秒と締めを除いて切り出した
+	Iga4 = kounyu(105963325467049, "51501 重厚、闘志、スポーツ、挑戦、力強い（ループ）", 201.2),
 }
 
 Bgm.battleByStage = battleByStage
