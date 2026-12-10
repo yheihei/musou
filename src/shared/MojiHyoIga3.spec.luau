@@ -25,11 +25,11 @@ local STAGE = "Iga3"
 -- 段の指示の英語
 local EIGO: { [string]: string } = {
 	DankaiIga3Kaisen = "Capture the Forward Camp!",
-	DankaiIga3Kishu = "Grove & Creek: defeat Oto and Uka!",
+	DankaiIga3Kishu = "Defeat Oto and Uka!",
 	DankaiIga3Kojo = "Protect the siege weapons!",
-	DankaiIga3Sannomaru = "Capture West, Front, and East Baileys!",
+	DankaiIga3Sannomaru = "Capture the 3 Baileys!",
 	DankaiIga3Okukuruwa = "Capture the Rear Bailey!",
-	DankaiIga3Ninomaru = "Guard the Ram. Take 2 Second Baileys!",
+	DankaiIga3Ninomaru = "Guard the Ram, take 2 baileys!",
 	DankaiIga3Honmaru = "Defeat Ganzi in the Inner Bailey!",
 }
 

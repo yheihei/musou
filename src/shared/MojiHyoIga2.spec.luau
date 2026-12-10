@@ -154,16 +154,16 @@ test("英語の画面では、伊賀2 の目標の行と知らせの並びの目
 		local function hyoji(id: string): string
 			return Dankai.hyojiBunOf(Serifu.fugoOf(id) :: string)
 		end
-		expect(hyoji("DankaiIga2ShinShurai")).toBe("Allied Base: defeat Sakuya and Kohaku!")
+		expect(hyoji("DankaiIga2ShinShurai")).toBe("Defeat Sakuya and Kohaku!")
 		expect(hyoji("DankaiIga2ShinYonban")).toBe("Capture Fort 4!")
-		expect(hyoji("DankaiIga2ShinGoban")).toBe("Advance through Gate 2 to Fort 5!")
-		expect(hyoji("DankaiIga2ShinGobanGekiha")).toBe("Defeat Ganzi and 2 Jonin. Save Yui!")
-		expect(hyoji("DankaiIga2ShinNanaban")).toBe("Advance through Gate 3 to Fort 7!")
-		expect(hyoji("DankaiIga2ShinNanabanGekiha")).toBe("Defeat Ganzi, Sakuya, and Kohaku!")
-		expect(hyoji("DankaiIga2ShinKyushutsu")).toBe("Capture Forts 9 & 10. Save Shion & Anne!")
+		expect(hyoji("DankaiIga2ShinGoban")).toBe("Go through Gate 2 to Fort 5!")
+		expect(hyoji("DankaiIga2ShinGobanGekiha")).toBe("Defeat Ganzi & co. Save Yui!")
+		expect(hyoji("DankaiIga2ShinNanaban")).toBe("Go through Gate 3 to Fort 7!")
+		expect(hyoji("DankaiIga2ShinNanabanGekiha")).toBe("Defeat Ganzi, Sakuya, Kohaku!")
+		expect(hyoji("DankaiIga2ShinKyushutsu")).toBe("Forts 9, 10: free Shion, Anne!")
 		expect(hyoji("DankaiIga2ShinWana")).toBe("Escape through the last gate!")
 		expect(hyoji("DankaiIga2ShinWanaGekiha")).toBe("Defeat all 3 Ganzi!")
-		expect(hyoji("DankaiIga2ShinDasshutsu")).toBe("Hurry to the Escape Point via Gate 6!")
+		expect(hyoji("DankaiIga2ShinDasshutsu")).toBe("Gate 6 to the Escape Point!")
 	end)
 	-- 既定の言語（日本語）へ戻ると、今までどおりの文
 	expect(Dankai.hyojiBunOf(Serifu.fugoOf("DankaiIga2ShinShurai") :: string)).toBe(

@@ -167,41 +167,42 @@ local gyo: { { string } } = {
 	{ "Tobidogu.Sogeki.Ukero", "射線に入って受けろ！", "Step into the line!" },
 	-- 段階の目標の指示（伊賀2「伊賀の城 炎上」。#418）。キーは `Serifu.` + 台詞 ID（Serifu.keyOf。伊賀1 の Serifu.MokuhyoAun と
 	-- 同じ形）で、サーバーは今までどおり Serifu.fugoOf の符号を目標の文の Attribute に書く。日本語の元は Serifu.luau の
-	-- DankaiIga2Shin* の文（1 文字でも違えば MojiHyoIga2.spec が落ちる）。英語は、スマホの知らせの並びの見出し（1 行）に
-	-- 入る見込みの長さにしてある（幅は推定。docs/i18n/hud.md の「段階の目標（伊賀2）」）
+	-- DankaiIga2Shin* の文（1 文字でも違えば MojiHyoIga2.spec が落ちる）。英語は、上の目標の行の GothamBold 18px
+	-- （「◆ 」込み）で 280px 以内（いちばん狭い 560×320 でも 1 行。#479。見張りは MokuhyoGyoEigo.spec。docs/i18n/hud.md の
+	-- 「段階の目標（伊賀2）」）。伊賀3・伊賀4 の段の指示も同じ決まり
 	{
 		"Serifu.DankaiIga2ShinShurai",
 		"味方拠点の咲耶と狐白を撃破せよ！",
-		"Allied Base: defeat Sakuya and Kohaku!",
+		"Defeat Sakuya and Kohaku!",
 	},
 	{ "Serifu.DankaiIga2ShinYonban", "四の砦を落とせ！", "Capture Fort 4!" },
-	{ "Serifu.DankaiIga2ShinGoban", "二の門を抜けて五の砦へ進め！", "Advance through Gate 2 to Fort 5!" },
+	{ "Serifu.DankaiIga2ShinGoban", "二の門を抜けて五の砦へ進め！", "Go through Gate 2 to Fort 5!" },
 	{
 		"Serifu.DankaiIga2ShinGobanGekiha",
 		"五の砦の岩爺と上忍2人を撃破し、結を救え！",
-		"Defeat Ganzi and 2 Jonin. Save Yui!",
+		"Defeat Ganzi & co. Save Yui!",
 	},
 	{
 		"Serifu.DankaiIga2ShinNanaban",
 		"三の門を抜けて七の砦へ進め！",
-		"Advance through Gate 3 to Fort 7!",
+		"Go through Gate 3 to Fort 7!",
 	},
 	{
 		"Serifu.DankaiIga2ShinNanabanGekiha",
 		"岩爺・咲耶・狐白を撃破せよ！",
-		"Defeat Ganzi, Sakuya, and Kohaku!",
+		"Defeat Ganzi, Sakuya, Kohaku!",
 	},
 	{
 		"Serifu.DankaiIga2ShinKyushutsu",
 		"九の砦と十の砦を落とし、紫苑と餡音を救え！",
-		"Capture Forts 9 & 10. Save Shion & Anne!",
+		"Forts 9, 10: free Shion, Anne!",
 	},
 	{ "Serifu.DankaiIga2ShinWana", "最後の門を抜けて脱出せよ！", "Escape through the last gate!" },
 	{ "Serifu.DankaiIga2ShinWanaGekiha", "岩爺 3 人をすべて撃破せよ！", "Defeat all 3 Ganzi!" },
 	{
 		"Serifu.DankaiIga2ShinDasshutsu",
 		"六の門を抜けて脱出地点へ急げ！",
-		"Hurry to the Escape Point via Gate 6!",
+		"Gate 6 to the Escape Point!",
 	},
 	-- 段階の目標の指示（伊賀4「雑賀の山の決戦」の 1〜8 段。#416）。形は上の伊賀2 と同じ。日本語の元は Serifu.luau の
 	-- DankaiIga4*（1 文字でも違えば MojiHyoIga4.spec が落ちる）。場所と人の名前は MojiHyoNames の英語にそろえ、英語は
@@ -211,25 +212,25 @@ local gyo: { { string } } = {
 	{ "Serifu.DankaiIga4Yodo", "西の尾根口を取れ！", "Capture the Ridge Mouth!" },
 	{ "Serifu.DankaiIga4Kayaku", "火薬蔵を 2 つ落とせ！", "Capture 2 Powder Stores!" },
 	{ "Serifu.DankaiIga4Tomoshibi", "祭壇の灯を 4 つ守り切れ！", "Protect the 4 Altar Lamps!" },
-	{ "Serifu.DankaiIga4Inori", "孫市の狙撃から岩爺を守れ！", "Shield Ganzi from Magoichi's shots!" },
+	{ "Serifu.DankaiIga4Inori", "孫市の狙撃から岩爺を守れ！", "Shield Ganzi from Magoichi!" },
 	{ "Serifu.DankaiIga4Uchu", "平野の柵を 3 つ破れ！", "Break 3 Fences on the plain!" },
 	{
 		"Serifu.DankaiIga4Yamazeme",
 		"尾根の砦と東の麓を落とせ！",
-		"Capture Ridge Fort and East Foothill!",
+		"Take Ridge Fort, East Foothill!",
 	},
 	{ "Serifu.DankaiIga4Benten", "祝詞の陣の弁天を倒せ！", "Defeat Benten at Norito Camp!" },
 	{
 		"Serifu.DankaiIga4Chufuku",
 		"祝詞の陣と鉄砲櫓を落とせ！",
-		"Capture Norito Camp & the Gun Tower!",
+		"Take Norito Camp, Gun Tower!",
 	},
 	-- 段階の目標の指示（伊賀4 の 9 段・追撃・10 段。#415）。形は上と同じ。開発の仮の文。絵巻蔵は拠点の名前の英語
 	-- （Kyoten.Iga4.Emakigura.Name）にそろえた（#416。前は Scroll Vault）
 	{
 		"Serifu.Iga4Dan9Mokuhyo",
 		"絵巻蔵へ急げ！ 狐白を止めろ！",
-		"To the Scroll Storehouse! Stop Kohaku!",
+		"Scroll Storehouse: stop Kohaku!",
 	},
 	{ "Serifu.Iga4TsuigekiMokuhyo", "狐白を追え！", "Chase Kohaku!" },
 	{ "Serifu.Iga4Dan10Mokuhyo", "孫市を討て！", "Defeat Magoichi!" },
@@ -239,19 +240,19 @@ local gyo: { { string } } = {
 	{
 		"Serifu.DankaiIga3Kishu",
 		"西の竹林の於兎と東の沢の宇迦を撃破せよ！",
-		"Grove & Creek: defeat Oto and Uka!",
+		"Defeat Oto and Uka!",
 	},
 	{ "Serifu.DankaiIga3Kojo", "攻城兵器を守り切れ！", "Protect the siege weapons!" },
 	{
 		"Serifu.DankaiIga3Sannomaru",
 		"西曲輪・大手曲輪・東曲輪を落とせ！",
-		"Capture West, Front, and East Baileys!",
+		"Capture the 3 Baileys!",
 	},
 	{ "Serifu.DankaiIga3Okukuruwa", "奥曲輪を落とせ！", "Capture the Rear Bailey!" },
 	{
 		"Serifu.DankaiIga3Ninomaru",
 		"衝車を守り、二の丸の拠点を 2 つ落とせ！",
-		"Guard the Ram. Take 2 Second Baileys!",
+		"Guard the Ram, take 2 baileys!",
 	},
 	{ "Serifu.DankaiIga3Honmaru", "本丸の岩爺を撃破せよ！", "Defeat Ganzi in the Inner Bailey!" },
 	-- 兵器が手前の拠点を待つ間、段の目標の文と差し替える指示（#300。Heiki.torikaeseFugoOf。#420）。kyoten は拠点の名前の符号。
