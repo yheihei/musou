@@ -994,3 +994,46 @@ test(
 		)
 	end
 )
+
+test(
+	"伊賀4 の孫市・弁天の型（#409・#410）は、伊賀4 の将の攻撃の速さ（孫市は首領の 1.44）でも予兆・判定・後隙が表の秒（Tosoku）",
+	function()
+		local iga4 = kaoBureOf("Iga4")
+		local yobi: { [string]: number } = {}
+		for _, id in { "KariMagoichi", "KariBenten" } do
+			local entry = iga4[id]
+			local jonin = Jonin.new(entry, { x = 0, z = 0 })
+			-- 強さの組は付いていない（型の速さは等倍）
+			expect({ id, jonin.tsuyosa } :: { any }).toEqual({ id, nil } :: { any })
+			local attackSpeed = jonin.stats.AttackSpeed
+			local list = kataListOf(entry)
+			expect(#list).toBe(6)
+			for _, kata in list do
+				local def = kata.def
+				local label = `{id} {kata.id}`
+				expect({ label, def.Tosoku } :: { any }).toEqual({ label, true } :: { any })
+				local timeline = Kata.timelineOf(def, attackSpeed, Kata.hayasaOf(jonin.tsuyosa))
+				expect({ label, timeline.Startup } :: { any }).toEqual({ label, def.YobiDosa } :: { any })
+				expect({ label, timeline.Active } :: { any }).toEqual({ label, def.Active } :: { any })
+				expect({ label, timeline.Recovery } :: { any }).toEqual({ label, def.Recovery } :: { any })
+				yobi[kata.id] = timeline.Startup
+			end
+		end
+		expect(Jonin.new(iga4.KariMagoichi, { x = 0, z = 0 }).stats.AttackSpeed).toBeNear(1.44, SA)
+		-- 予兆の秒（確認表の値）
+		expect(yobi).toEqual({
+			MagoichiJudai = 0.45,
+			MagoichiNicho = 0.35,
+			MagoichiRensha = 0.6,
+			MagoichiKomeuchi = 1.2,
+			MagoichiSogeki = 3,
+			MagoichiRanbu = 2,
+			BentenBachi = 0.4,
+			BentenKaeshi = 0.35,
+			BentenTsurune = 0.6,
+			BentenGenha = 1.2,
+			BentenNorito = 2,
+			BentenRanbu = 2,
+		})
+	end
+)

@@ -1325,8 +1325,10 @@ test("試験用の型の秒は攻撃の速さで割らず、今の型は今ま�
 			-- 伊賀3 の甲賀の敵将 5 人（#294〜#298）の人物の型も同じ（人物の動きのある型に Tosoku が付くことは Ugoki.spec.luau が
 			-- 確かめる。上忍の共通の型を写している間の、写した型と動きの無い大技は割る）
 			local koga = Ugoki.hitoOf(characterId) ~= nil and not KARI.Yaku[characterId] and def.Tosoku == true
-			-- 狙撃の型（#409）は秒を狙撃の行（段の表の狙撃と同じ 3 秒）から読むので、動きが無くても割らない
-			if KARI.Yaku[characterId] or koga or def.Sogeki then
+			-- 狙撃の型（#409）は秒を狙撃の行（段の表の狙撃と同じ 3 秒）から読むので、動きが無くても割らない。孫市・弁天（#409・#410 の
+			-- PM判断 2026-12-10 08:45）は人物の動きが入る前から、表の全部の型を割らない（動きは後から表の秒に合わせる）
+			local hyoGoto = characterId == "KariMagoichi" or characterId == "KariBenten"
+			if KARI.Yaku[characterId] or koga or def.Sogeki or hyoGoto then
 				-- 伊賀2 の襲来側 3 人の人物の型は、人物の動き（Ugoki.luau）の秒に合わせるので割らない。予備動作はある
 				expect(def.Tosoku).toBe(true)
 				expect(def.YobiDosa > 0).toBe(true)
