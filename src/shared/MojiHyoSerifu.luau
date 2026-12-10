@@ -14,6 +14,7 @@
 -- - 伊賀4 の 30 行（#416。docs/i18n/serifu-iga4.md）。開始・1〜8 段・何度も出る 3 行。伊賀1・2 と同じ行（退避・討ち取り）は
 --   足していない。9 段からの行と狐白が倒せるようになった時の一言は #415 で文が決まってから足す
 -- - 伊賀4 の窮地の 12 行（#462。不覚の台詞 6・お礼 6）。お礼の 5 行は伊賀3 の窮地でも出る
+-- - 伊賀4 の一時退避と最終離脱の 35 行（#484。味方の将 8 人のステージの組と久遠の組。伊賀3 の組の行も伊賀4 で出るので入れた）
 
 local gyo: { { string } } = {
 	-- 開始の会話（EventScenes.luau の Iga1Start。通常の出撃は戦闘中の台詞の枠で流す）
@@ -346,8 +347,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4Kaishi2",
-		"伊賀を攻めた風魔が、今度は伊賀と組むか",
-		"Fuma attacked Iga, and now you side with Iga?",
+		"今度は伊賀と組んで雑賀を攻めるとは。騙されぬぞ。",
+		"Now you join Iga to attack Saika? I won't be fooled.",
 	},
 	{
 		"Serifu.Iga4Kaishi3",
@@ -361,8 +362,16 @@ local gyo: { { string } } = {
 		"狐白の言ったとおりだ。風魔が絵巻を奪いに来た",
 		"Just as Kohaku said. Fuma came to steal the scroll.",
 	},
-	{ "Serifu.Iga4Issei2", "これでは近づけない", "We cannot get close like this." },
-	{ "Serifu.Iga4Issei3", "雨を呼ぶ。それまで時を稼げ", "I will call the rain. Buy time until then." },
+	{
+		"Serifu.Iga4Issei2",
+		"種子島の弾幕がすごいわ。近づくのは無理ね。",
+		"That matchlock barrage is fierce. No way we can get close.",
+	},
+	{
+		"Serifu.Iga4Issei3",
+		"火縄は雨で無効化する。雨を呼ぶまで祭壇をまもってくれい。",
+		"Rain will silence their matchlocks. Guard the altar until I call it down.",
+	},
 	{
 		"Serifu.Iga4MonomiSeiko",
 		"物見、ぜんぶ潰したよ！ これで射線が丸見えだね！",
@@ -375,8 +384,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4Kuon",
-		"やはり風魔が先陣か。狐白殿の読みどおりだ",
-		"So Fuma leads the charge. Just as Kohaku foresaw.",
+		"ふふん、やはり風魔が先陣か。狐白殿の読みどおりなのじゃ！",
+		"Heh heh, so Fuma leads the charge! Just as Kohaku foretold, it is!",
 	},
 	{
 		"Serifu.Iga4YodoSeiko",
@@ -390,8 +399,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4KayakuSeiko",
-		"火薬蔵を落とした！ 込め直しが遅くなるはずよ",
-		"The powder stores are down! Their reloading should slow.",
+		"火薬蔵、落としたよ！ これで鉄砲の込め直し、遅くなるはず！",
+		"Powder stores down! Their reloading should slow now!",
 	},
 	{
 		"Serifu.Iga4KayakuShippai",
@@ -524,8 +533,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.KyuchiFukakuFuseTeppoSakuya",
-		"伏せ鉄砲…！ 不覚、囲まれて撃たれている",
-		"Hidden guns...! Careless. Surrounded and under fire.",
+		"えっ、鉄砲が隠れてたの！？ 囲まれちゃった、助けてー！",
+		"Wait, hidden guns!? I'm surrounded, help me!",
 	},
 	{
 		"Serifu.KyuchiFukakuFuseTeppoShion",
@@ -554,8 +563,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.KyuchiOreiSakuya",
-		"助かったわ。…鉄砲の伏せ勢、覚えておく",
-		"You saved me. ...I will remember those hidden guns.",
+		"ありがとう、助かったー！ 次は伏せ鉄砲、ぜったい見つけるからね！",
+		"Thanks, you saved me! Next time I'll find those hidden guns for sure!",
 	},
 	{
 		"Serifu.KyuchiOreiShion",
@@ -576,6 +585,184 @@ local gyo: { { string } } = {
 		"Serifu.KyuchiOreiKarma",
 		"糸は見えていた。切れなかっただけだ。…礼を言う",
 		"I saw the threads. I just could not cut them. ...Thank you.",
+	},
+	-- 伊賀4 の一時退避と最終離脱（#484。TaihiSerifu.luau のステージの組 Iga4 と人物の組 Kuon）。岩爺・咲耶・アトザ・カルマ・
+	-- 令の 1 本目は伊賀4 の新しい行、ほかは伊賀3 の組の行（伊賀3 には英訳の表が無いので、伊賀4 で出る行としてここに入れる。
+	-- 伊賀3 で足し直さない。同じキーは表の読み込みで止まる）。アウンは伊賀1 の組のまま
+	{
+		"Serifu.TaihiIga4Ganzi1",
+		"むう、不覚…。一度退くぞ",
+		"Hmph, careless of me... I must fall back.",
+	},
+	{
+		"Serifu.TaihiIga4Ganzi2",
+		"わしも、まだまだじゃな…。少し下がる",
+		"I still have much to learn... Pulling back a little.",
+	},
+	{
+		"Serifu.TaihiIga4Ganzi3",
+		"息を整えたら、すぐ戻る",
+		"Once I catch my breath, I will return.",
+	},
+	{
+		"Serifu.SaigoGanziIga4",
+		"ここまでじゃ…。祭壇を、頼んだぞ",
+		"This is my limit... The altar is in your hands.",
+	},
+	{
+		"Serifu.TaihiIga4Sakuya1",
+		"わわっ、やられちゃった！ ちょっとだけ下がるね！",
+		"Whoa, they got me! Backing off for a bit!",
+	},
+	{
+		"Serifu.TaihiIga4Sakuya2",
+		"もー、しつこいなあ！ いったん引くよ！",
+		"Ugh, so pushy! I'm pulling back for now!",
+	},
+	{
+		"Serifu.TaihiIga4Sakuya3",
+		"すぐ戻るから、待っててね！",
+		"I'll be right back, wait for me!",
+	},
+	{
+		"Serifu.SaigoSakuyaIga4",
+		"うう、ここまでかぁ…。みんな、あとはよろしくね！",
+		"Ugh, guess this is it... Everyone, it's up to you!",
+	},
+	{
+		"Serifu.TaihiIga4Atoza1",
+		"ちっ…一度退く。尾根口は任せたぞ",
+		"Tch... I withdraw for now. The Ridge Mouth is yours.",
+	},
+	{
+		"Serifu.TaihiAtoza2",
+		"下がって兵をまとめる",
+		"I will fall back and gather my men.",
+	},
+	{
+		"Serifu.TaihiAtoza3",
+		"立て直したら、すぐ戻る",
+		"Once I regroup, I will return at once.",
+	},
+	{
+		"Serifu.SaigoAtoza",
+		"ここまでか…。借りは、まだ返し切れていない",
+		"So this is the end...? My debt is not yet fully repaid.",
+	},
+	{
+		"Serifu.TaihiIga4Karma1",
+		"一度下がる。目はまだ、尾根を見ている",
+		"I will fall back. My eyes are still on the ridge.",
+	},
+	{
+		"Serifu.TaihiKarmaMikata2",
+		"間合いを取り直そう",
+		"Let me reset the distance.",
+	},
+	{
+		"Serifu.TaihiKarmaMikata3",
+		"見切った。次は外さない…すぐ戻る",
+		"I have read it. I will not miss next time... I return soon.",
+	},
+	{
+		"Serifu.SaigoKarmaIga3",
+		"見えていたのに…。アウン様、後は頼みます",
+		"I saw it coming, and yet... Lord Aum, I leave the rest to you.",
+	},
+	{
+		"Serifu.TaihiIga4Rei1",
+		"少し下がるわ…。柵は、必ず破る",
+		"I'll fall back a little... We will break that fence.",
+	},
+	{
+		"Serifu.TaihiRei2",
+		"ここで倒れるわけにはいかないの。一度退くわ",
+		"I cannot fall here. I will pull back for now.",
+	},
+	{
+		"Serifu.TaihiRei3",
+		"隊を整えて、すぐ戻ります",
+		"I will regroup my unit and return soon.",
+	},
+	{
+		"Serifu.SaigoRei1",
+		"ごめんなさい…。結、お父様をお願い",
+		"I am sorry... Yui, please look after Father.",
+	},
+	{
+		"Serifu.TaihiYui1",
+		"いったん引くね！ 前に出すぎちゃった…",
+		"Pulling back for now! I got too far ahead...",
+	},
+	{
+		"Serifu.TaihiYui2",
+		"ここは下がるよ。母様、無理しないで！",
+		"I'm falling back. Mother, don't push yourself!",
+	},
+	{
+		"Serifu.TaihiYui3",
+		"すぐ戻るから、待ってて！",
+		"I'll be back soon, hang on!",
+	},
+	{
+		"Serifu.SaigoYui1",
+		"ここまでみたい…。母様、あとはお願い",
+		"Looks like this is it... Mother, the rest is up to you.",
+	},
+	{
+		"Serifu.TaihiAnne1",
+		"あいたた…ちょっと休憩！",
+		"Ow ow ow... Break time!",
+	},
+	{
+		"Serifu.TaihiAnne2",
+		"うわっ、やられた！ いったん逃げるよー！",
+		"Whoa, they got me! Running away for now!",
+	},
+	{
+		"Serifu.TaihiAnne3",
+		"団子を食べたら、すぐ戻るからね！",
+		"I'll be right back after some dumplings!",
+	},
+	{
+		"Serifu.SaigoAnne1",
+		"もう動けない…。みんな、ごめん！",
+		"Can't move anymore... Sorry, everyone!",
+	},
+	{
+		"Serifu.TaihiShion1",
+		"ひっ…ご、ごめんなさい。少し下がります…！",
+		"Eek... I-I am sorry. Falling back a little...!",
+	},
+	{
+		"Serifu.TaihiShion2",
+		"爪が届かない…。いったん退きます",
+		"My claws cannot reach... I will withdraw for now.",
+	},
+	{
+		"Serifu.TaihiShion3",
+		"すぐ…すぐ戻ります…！",
+		"I will be back... right back...!",
+	},
+	{
+		"Serifu.SaigoShion1",
+		"ここまで、です…。令さま、ごめんなさい…",
+		"This is... as far as I go... Lady Rei, I am sorry...",
+	},
+	{
+		"Serifu.TaihiKuon1",
+		"むむっ、やりおるのう！ 一度退いてやるのじゃ",
+		"Hmph, you're a feisty one! I shall withdraw... for now!",
+	},
+	{
+		"Serifu.TaihiKuon2",
+		"おのれ、小童のくせに生意気なのじゃ！",
+		"Curses! Rather cheeky for a whelp!",
+	},
+	{
+		"Serifu.SaigoKuon1",
+		"ぐぬぬ…今日のところは、勘弁してやるのじゃ…",
+		"Grr... I shall let you off for today, I suppose...",
 	},
 }
 

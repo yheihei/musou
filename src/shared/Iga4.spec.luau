@@ -691,7 +691,10 @@ test(
 			expect(Stages.karadaOf(STAGE_ID)[ren]).toBe(iga2[moto])
 			expect(JoninKarada.scaleOf(ren, Stages.karadaOf(STAGE_ID)[ren])).toBe(1)
 			expect(KaoGraphic.get(ren, "Tsujo")).toBe(KaoGraphic.get(moto, "Tsujo"))
-			expect(TaihiSerifu.kumiNameOf(ren, nil, STAGE_ID)).toBe(TaihiSerifu.kumiNameOf(moto))
+			-- 伊賀4 の岩爺・咲耶は、人物（honnin）で引くステージの組（正気に戻った文。#484）。狐白は伊賀2 と同じ組
+			expect(TaihiSerifu.kumiNameOf(ren, nil, STAGE_ID)).toBe(
+				TaihiSerifu.stageKumiOf[STAGE_ID][moto] or TaihiSerifu.kumiNameOf(moto)
+			)
 			-- 伊賀3 の闇（総大将の岩爺の乱舞。ID で引く）は、味方の岩爺には掛からない
 			for kataId in kojin[ren] do
 				expect(Stages.kataYamiOf(ren, kataId)).toBe(nil)
@@ -824,7 +827,10 @@ test(
 						expect(JoninKarada.scaleOf(butai.jonin, karada)).toBe(1)
 					end
 					expect(JoninKarada.kariKaradaOf(butai.jonin, "Tekigun")).toBe("GeninSaika")
-					expect(TaihiSerifu.kumiNameOf(butai.jonin, nil, STAGE_ID)).toBe(nil)
+					-- 組は久遠だけ（#484。人物の組 Kuon）
+					expect(TaihiSerifu.kumiNameOf(butai.jonin, nil, STAGE_ID)).toBe(
+						if butai.jonin == "KariKuon" then "Kuon" else nil
+					)
 				end
 			elseif butai.id ~= "TekiMagoichi" then
 				table.insert(shubi, butai.id)
@@ -1487,8 +1493,10 @@ test(
 		end
 		-- 最初の一斉射撃の 3 行は本文の文
 		expect(Serifu.textOf("Iga4Issei1")).toBe("狐白の言ったとおりだ。風魔が絵巻を奪いに来た")
-		expect(Serifu.textOf("Iga4Issei2")).toBe("これでは近づけない")
-		expect(Serifu.textOf("Iga4Issei3")).toBe("雨を呼ぶ。それまで時を稼げ")
+		expect(Serifu.textOf("Iga4Issei2")).toBe("種子島の弾幕がすごいわ。近づくのは無理ね。")
+		expect(Serifu.textOf("Iga4Issei3")).toBe(
+			"火縄は雨で無効化する。雨を呼ぶまで祭壇をまもってくれい。"
+		)
 		expect(Serifu.textOf("Iga4AmagoiShippai1")).toBe("雑賀の鉄砲、三段撃ち！")
 		-- 一斉射撃で兵が減るのは、関の陣へ出る中と東の 4 隊（開始時からいる味方の攻略の部隊）
 		local chakujinKoka = (Dankai.danOf(STAGE_ID, "Chakujin") :: Dankai.Dan).koka :: { Dankai.Koka }

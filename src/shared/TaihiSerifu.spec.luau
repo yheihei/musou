@@ -46,8 +46,8 @@ end)
 -- 組を持たないまま部隊の将として出る上忍（ステージ ID → キャラクター ID）。伊賀3 の骨組み（#159）のアトザだけ。アトザは
 -- 伊賀1 では首領で、組が無いので最終離脱の行を出さない（下の「組の無いキャラクターは台詞を出さない」と Mokuhyo.spec）。組は
 -- 人物で引くので、伊賀3 のために足すと伊賀1 も変わる。伊賀3 のアトザは、台詞を決めるまで退避の台詞を出さない
--- 伊賀4（#399）のアトザも同じ。伊賀4 の雑賀の敵将 5 人と鉄砲頭 8 人も、組がまだ無い（雑賀の組と台詞は #416 で作る。
--- それまで退避の台詞を出さない）
+-- 伊賀4（#399）のアトザも同じ（伊賀3・伊賀4 のアトザは、どちらもステージの組で引く。#252・#484）。伊賀4 の雑賀の敵将 4 人
+-- （久遠のほか。久遠は #484 で人物の組 Kuon）と鉄砲頭 8 人は、組がまだ無い（退避の台詞を出さない）
 local KUMI_MADA: { [string]: { [string]: boolean } } = {
 	Iga3 = { Atoza = true },
 	Iga4 = {
@@ -55,7 +55,6 @@ local KUMI_MADA: { [string]: { [string]: boolean } } = {
 		KariBenten = true,
 		KariNagisa = true,
 		KariIchiya = true,
-		KariKuon = true,
 		KariSeori = true,
 		KariTeppo1 = true,
 		KariTeppo2 = true,
@@ -1209,5 +1208,50 @@ test(
 		expect(warikomu(FUKAKU, { "Kiki" })).toBe(false)
 		-- 撃破の札は、次が「先に出す」台詞でも先に出す（今までどおり、札は次の台詞が何でも先）
 		expect(warikomu(FUKAKU, { "Uchitori" })).toBe(true)
+	end
+)
+
+test(
+	"伊賀4 の味方の将 8 人と久遠は伊賀4 の文の組を引き、伊賀2・3 の岩爺・咲耶・令たちの組は変わらない（#484）",
+	function()
+		local iga4: { [string]: string } = {
+			KariGanziRen = "GanziIga4",
+			KariSakuyaRen = "SakuyaIga4",
+			Atoza = "AtozaIga4",
+			Karma = "KarmaIga4",
+			KariRei = "ReiIga4",
+			KariYui = "YuiIga3",
+			KariAnne = "AnneIga3",
+			KariShion = "ShionIga3",
+			Aun = "Aun",
+			KariKuon = "Kuon",
+		}
+		for id, kumi in iga4 do
+			expect(`{id} {TaihiSerifu.kumiNameOf(id, nil, "Iga4")}`).toBe(`{id} {kumi}`)
+		end
+		-- 伊賀2・3 の岩爺・咲耶は「一時撤退する...」のまま。伊賀3 の令たちは伊賀3 の組
+		for _, stageId in { "Iga2Shin", "Iga3" } do
+			for _, id in GANZI do
+				expect(TaihiSerifu.kumiNameOf(id, nil, stageId)).toBe("Ganzi")
+			end
+			for _, id in SAKUYA do
+				expect(TaihiSerifu.kumiNameOf(id, nil, stageId)).toBe("Sakuya")
+			end
+		end
+		expect(TaihiSerifu.kumiNameOf("KariRei", nil, "Iga3")).toBe("ReiIga3")
+		expect(TaihiSerifu.kumiNameOf("Atoza", nil, "Iga3")).toBe("AtozaIga3")
+		expect(TaihiSerifu.kumiNameOf("Karma", nil, "Iga3")).toBe("KarmaIga3")
+		-- 伊賀4 の岩爺の一時退避と最終離脱は正気に戻った文
+		local state = TaihiSerifu.new()
+		expect(idOf(TaihiSerifu.erabu(state, "KariGanziRen", "Ikiteru", "Taihi", first, nil, "Iga4"))).toBe(
+			"TaihiIga4Ganzi1"
+		)
+		expect(idOf(TaihiSerifu.erabu(state, "KariGanziRen", "Taihi", "Tettai", first, nil, "Iga4"))).toBe(
+			"SaigoGanziIga4"
+		)
+		-- 久遠は 2 本の一時退避（予備兵なしでも選べる）と 1 本の最終離脱
+		local kuon = TaihiSerifu.new()
+		expect(idOf(TaihiSerifu.erabu(kuon, "KariKuon", "Ikiteru", "Fuka", last, nil, "Iga4"))).toBe("TaihiKuon2")
+		expect(idOf(TaihiSerifu.erabu(kuon, "KariKuon", "Fuka", "Tettai", first, nil, "Iga4"))).toBe("SaigoKuon1")
 	end
 )

@@ -353,7 +353,8 @@ test(
 			end
 		end
 		expect(kazu).toBe(55)
-		-- 一時退避と最終離脱・討ち取りは、伊賀1・2 で表に入れた行（足し直さない。同じキーは表の読み込みで止まる）
+		-- 一時退避と最終離脱・討ち取りも表にある（アウンと名の無い上忍の組・討ち取りは伊賀1・2 で入れた行。伊賀4 のステージの組と
+		-- 久遠の組の 35 行は #484 で入れた）
 		for _, shurui in { "Taihi", "Uchitori" } do
 			for _, id in ids[shurui] or {} do
 				if MojiHyo.en[Serifu.keyOf(id)] == nil then
@@ -383,7 +384,8 @@ test("台詞の表の行は、どれも伊賀1・伊賀2・伊賀4 で出る台�
 	end
 	-- 名の無い風魔の上忍の 5 行と討ち取りは、両方のステージで出る
 	expect(futatsu).toBe(6)
-	expect(#MojiHyoSerifu).toBe(kazu1 + 35 + 55)
+	-- 伊賀4 は、上の 55 行と一時退避・最終離脱の 35 行（#484）
+	expect(#MojiHyoSerifu).toBe(kazu1 + 35 + 55 + 35)
 	for _, gyo in MojiHyoSerifu do
 		local id = idOf(gyo[1])
 		if not iga1[id] and not iga2[id] and not iga4[id] then
@@ -670,7 +672,7 @@ local TAIYAKU: { { path: string, stageId: string, kazu: number, yurui: boolean? 
 	-- 伊賀2 の対訳表は伊賀2 で足した行だけ（伊賀1 と同じ行は伊賀1 の対訳表にある）
 	{ path = "docs/i18n/serifu-iga2.md", stageId = "Iga2Shin", kazu = 35 },
 	-- 伊賀4 も足した行だけ（1〜8 段は #416、9 段からは #415）
-	{ path = "docs/i18n/serifu-iga4.md", stageId = "Iga4", kazu = 55 },
+	{ path = "docs/i18n/serifu-iga4.md", stageId = "Iga4", kazu = 90 },
 }
 
 -- 対訳表 path の行（| `キー` | 話者 | 日本語 | 英訳 | 備考 |）をキーで引く

@@ -1,7 +1,7 @@
 # 伊賀第4ステージの台詞の対訳表
 
 伊賀第4ステージ「雑賀の山の決戦」（`Iga4`）で出る台詞の英訳（1〜8 段は #416、9 段の裏切りから後は #415、窮地は #462）。
-ここで足したのは 55 行（開始は #416 の PM判断 2026-12-09 17:10 で 6 行から 3 行にした）。一時退避と最終離脱（岩爺・咲耶・狐白と名の無い上忍の組）と討ち取りは伊賀1・2 と同じ行で、[serifu-iga1.md](serifu-iga1.md)・[serifu-iga2.md](serifu-iga2.md) にある。
+ここで足したのは 90 行（開始は #416 の PM判断 2026-12-09 17:10 で 6 行から 3 行にした。一時退避と最終離脱の 35 行は #484）。アウン・狐白・名の無い上忍の組の一時退避と最終離脱と、討ち取りは伊賀1・2 と同じ行で、[serifu-iga1.md](serifu-iga1.md)・[serifu-iga2.md](serifu-iga2.md) にある。
 原稿は [`docs/map/iga-4.md`](../map/iga-4.md) の「台詞」で、日本語の文は `Serifu.luau` の表と 1 文字も変えていない。
 英訳は開発の訳で、本人の確認は受けていない。仕組みは伊賀1（#393）のままで、足したのは表の行だけ。
 
@@ -11,7 +11,7 @@
 - 直すのは 2 か所: `MojiHyoSerifu.luau` の行と、下の表の同じ行。食い違うと `MojiHyoSerifu.spec.luau` が落ちる
 - 英語は印字できる ASCII だけで書く（三点リーダーは `...`）。波かっこと縦棒は書かない。台詞の中の引用は `'` で囲む
 - 日本語の文は `Serifu.luau` が元。表の日本語は写しで、違えば同じ spec が落ちる
-- 行を足す時は `MojiHyoSerifu.spec.luau` の `IGA4`・行数（55）・`TAIYAKU` の `kazu` を一緒に直す
+- 行を足す時は `MojiHyoSerifu.spec.luau` の `IGA4`（一時退避と最終離脱のほかの 55 行）・行数・`TAIYAKU` の `kazu`（90）を一緒に直す
 
 ## 出る場面
 
@@ -22,6 +22,7 @@
 | 段の始め | 2 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Dankai`。3 段の始め（2 段が済んだ時）に久遠、8 段の始め（7 段が済んだ時）に弁天 |
 | 9 段・追撃・10 段（#415） | 8 | 8 段が済んだ時の狐白の一言と、9 段・追撃が済んだ時の行（`Dankai.luau` の段の効果 `Serifu`）、追撃が済んだ時の孫市とアトザ（孫市の強敵の行の `taoseru`） |
 | 勝利の会話・勝った後・エンディング（#415） | 8 | `EventScenes.luau` の `Iga4KachiKaiwa`（決着の演出の中）・`Iga4Kachi`（勝った後のシーン）・`Iga4Ending`（続けて流すエンディング。最後に暗転） |
+| 一時退避と最終離脱（#484） | 35 | `TaihiSerifu.luau` のステージの組 `Iga4`（味方の将 8 人）と人物の組 `Kuon`。アウンは伊賀1 の組の行 |
 | 窮地（#462） | 12 | `Dankai.luau` の `Iga4` の `kyuchi` の 5 行。罠にかかった将の不覚の台詞（`Kyuchi.luau` の `FUKAKU`）と、救われた時のお礼（`OREI`） |
 | 何度も出る行 | 3 | 狐白に近づいた時（遭遇の繰り返しの行）、呪いの釘にかかった時（罠の行の呪い）、雨で撃てなくなった鉄砲頭（飛び道具の種類の行の `AmeSerifu`） |
 
@@ -38,8 +39,9 @@
 | 岩爺（Ganzi） | 正気に戻った老人。わし・じゃの重さを I will・must の固さで出す |
 | 令（Rei） | 伊賀2 と同じ。落ち着いた言い方、短縮形は少なめ |
 | 餡音（Anne） | 伊賀2 と同じ軽口。短縮形を使う（gate's・Let's） |
-| 咲耶（Sakuya） | 正気に戻った。はっきりした短い言い方 |
-| 久遠・弁天（Kuon・Benten） | 雑賀の将。狐白殿は Kohaku（殿は訳に出さない） |
+| 咲耶（Sakuya） | 正気に戻った。天真爛漫で明るい、くだけた言い方（だよ・ね・〜ちゃった）。英語も短縮形を使う |
+| 久遠（Kuon） | 雑賀の将。ロリババア。言い回しは老女（のじゃ・おる・わらわ）、調子は若い娘。英語は古風で若々しく（I shall・whelp・Heh heh）。狐白殿は Kohaku（殿は訳に出さない） |
+| 弁天（Benten） | 雑賀の将。狐白殿は Kohaku（殿は訳に出さない） |
 | 狐白（Kohaku） | 伊賀2 と同じ。日本語が「…」で始まる行は `...` で始め、短く冷たく |
 | 瀬織（Seori） | からかう言い方 |
 
@@ -70,7 +72,7 @@
 | キー | 話者 | 日本語 | 英訳 | 備考 |
 |---|---|---|---|---|
 | `Serifu.Iga4Kaishi1` | アトザ | 孫市殿、狐白という者を止めに来た。雑賀の絵巻が狙われている | Lord Magoichi, we came to stop one called Kohaku. The Saika scroll is the target. | 殿は様と同じ Lord（孫市）。絵巻は scroll。狐白の性別は公式の設定に無いので、代名詞を使わない |
-| `Serifu.Iga4Kaishi2` | 孫市 | 伊賀を攻めた風魔が、今度は伊賀と組むか | Fuma attacked Iga, and now you side with Iga? | 案の「風魔がそれを言うか。伊賀へ攻め入っておいて、今度は伊賀と組んで雑賀へ来た。信じろというほうが無理だ」（50 字）を、意味を保ってスマホ幅の帯 1 つに収まる 19 字に縮めた（#416 の PM判断 2026-12-09 17:10） |
+| `Serifu.Iga4Kaishi2` | 孫市 | 今度は伊賀と組んで雑賀を攻めるとは。騙されぬぞ。 | Now you join Iga to attack Saika? I won't be fooled. | 本人の文（#484。伊賀4 のセリフ一覧 Doc のコメント 2026-12-10）。前は案を 19 字に縮めた「伊賀を攻めた風魔が、今度は伊賀と組むか」。帯に収まらなければ台詞の枠が「。」で分けて順に出す（`KaiwaBunkatsu`） |
 | `Serifu.Iga4Kaishi3` | 孫市 | 撃て！ 風魔を一人も山へ上げるな | Fire! Not one Fuma sets foot on this mountain! |  |
 
 ### 段の行（21 行）
@@ -80,14 +82,14 @@
 | キー | 話者 | 日本語 | 英訳 | 備考 |
 |---|---|---|---|---|
 | `Serifu.Iga4Issei1` | 孫市 | 狐白の言ったとおりだ。風魔が絵巻を奪いに来た | Just as Kohaku said. Fuma came to steal the scroll. | 本人の文 |
-| `Serifu.Iga4Issei2` | 令 | これでは近づけない | We cannot get close like this. | 本人の文 |
-| `Serifu.Iga4Issei3` | 岩爺 | 雨を呼ぶ。それまで時を稼げ | I will call the rain. Buy time until then. | 本人の文 |
+| `Serifu.Iga4Issei2` | 令 | 種子島の弾幕がすごいわ。近づくのは無理ね。 | That matchlock barrage is fierce. No way we can get close. | 本人の文（#484 で直した）。種子島は matchlock |
+| `Serifu.Iga4Issei3` | 岩爺 | 火縄は雨で無効化する。雨を呼ぶまで祭壇をまもってくれい。 | Rain will silence their matchlocks. Guard the altar until I call it down. | 本人の文（#484 で直した） |
 | `Serifu.Iga4MonomiSeiko` | 餡音 | 物見、ぜんぶ潰したよ！ これで射線が丸見えだね！ | All the lookouts are down! Now we can see every line of fire! | 物見は lookout（names.md の West Lookout） |
 | `Serifu.Iga4MonomiShippai` | 岩爺 | 物見を残したか…。祭壇を狙われるぞ | A lookout still stands... They will aim at the altar. | 祭壇は altar（Rain Altar） |
-| `Serifu.Iga4Kuon` | 久遠 | やはり風魔が先陣か。狐白殿の読みどおりだ | So Fuma leads the charge. Just as Kohaku foresaw. | 狐白殿の殿は訳に出さない（性別の設定が無いので Lord・Lady を使わない） |
+| `Serifu.Iga4Kuon` | 久遠 | ふふん、やはり風魔が先陣か。狐白殿の読みどおりなのじゃ！ | Heh heh, so Fuma leads the charge! Just as Kohaku foretold, it is! | ロリババアの口調（#484）。狐白殿の殿は訳に出さない（性別の設定が無いので Lord・Lady を使わない） |
 | `Serifu.Iga4YodoSeiko` | アトザ | 尾根口は取った。尾根の鉄砲は風魔が引き受ける！ | The Ridge Mouth is ours. Fuma will take on the ridge guns! | 尾根口は Ridge Mouth |
 | `Serifu.Iga4YodoShippai` | アトザ | 尾根を取れなかった…。尾根の鉄砲が祭壇へ向くぞ | We failed to take the ridge... Its guns will turn on the altar. |  |
-| `Serifu.Iga4KayakuSeiko` | 咲耶 | 火薬蔵を落とした！ 込め直しが遅くなるはずよ | The powder stores are down! Their reloading should slow. | 火薬蔵は Powder Store |
+| `Serifu.Iga4KayakuSeiko` | 咲耶 | 火薬蔵、落としたよ！ これで鉄砲の込め直し、遅くなるはず！ | Powder stores down! Their reloading should slow now! | 火薬蔵は Powder Store。天真爛漫な言い方（#484） |
 | `Serifu.Iga4KayakuShippai` | 岩爺 | 火薬が残ったか…。灯を守る時が長うなるぞ | Their powder remains... We must guard the lamps longer. | 灯は lamp |
 | `Serifu.Iga4Tomoshibi` | 岩爺 | 四方に灯を点す。灯が点りきるまで、守ってくれ | I will light the four lamps. Guard them until they are lit. |  |
 | `Serifu.Iga4Inori` | 岩爺 | 灯は点った。祈りの間、孫市がわしを狙う。射線に入って受けてくれ！ | The lamps are lit. Magoichi will aim at me as I pray. Step into the line and take the shot! | 射線は line（line of fire） |
@@ -148,25 +150,67 @@
 | キー | 話者 | 日本語 | 英訳 | 備考 |
 |---|---|---|---|---|
 | `Serifu.KyuchiFukakuFuseTeppoAnne` | 餡音 | わわっ、草むらから鉄砲！？ ふ、不覚…撃たれっぱなしだよ！ | Whoa, guns in the grass!? M-my bad... they keep shooting! | 2 段の伏せ鉄砲・西（予兆に入った時）。不覚は軽口の my bad |
-| `Serifu.KyuchiFukakuFuseTeppoSakuya` | 咲耶 | 伏せ鉄砲…！ 不覚、囲まれて撃たれている | Hidden guns...! Careless. Surrounded and under fire. | 2 段の伏せ鉄砲・東。伏せ鉄砲は hidden guns |
+| `Serifu.KyuchiFukakuFuseTeppoSakuya` | 咲耶 | えっ、鉄砲が隠れてたの！？ 囲まれちゃった、助けてー！ | Wait, hidden guns!? I'm surrounded, help me! | 2 段の伏せ鉄砲・東。伏せ鉄砲は hidden guns。天真爛漫な言い方（#484） |
 | `Serifu.KyuchiFukakuFuseTeppoShion` | 紫苑 | ひっ…鉄砲が、沢の陰から…！ ふ、不覚です…！ | Eek... guns, from behind the stream...! H-how careless...! | 2 段の伏せ鉄砲・東（咲耶より先に紫苑が入った時） |
 | `Serifu.KyuchiFukakuFukuheiAtoza` | アトザ | ちっ…不覚。久遠の伏兵か、囲まれた | Tch... careless. Kuon's ambush. I am surrounded. | 3 段の久遠の伏兵。伏兵は Ambush（glossary.md） |
 | `Serifu.KyuchiFukakuFukuheiAun` | アウン | くそっ、伏兵だと！？ 尾根の下に潜んでやがったか！ | Damn, an ambush!? They were lurking below the ridge! | 3 段の久遠の伏兵 |
 | `Serifu.KyuchiFukakuFukuheiKarma` | カルマ | …伏兵か。不覚だ、陽動を読まれていたな | ...An ambush. Careless of me. They read our feint. | 3 段の久遠の伏兵。陽動は feint |
 | `Serifu.KyuchiOreiAnne` | 餡音 | ありがとー！ お礼に団子、半分あげるね！ | Thank youuu! Here, half my dumplings for you! | 救われた時（伊賀3 と同じ行） |
-| `Serifu.KyuchiOreiSakuya` | 咲耶 | 助かったわ。…鉄砲の伏せ勢、覚えておく | You saved me. ...I will remember those hidden guns. | 救われた時 |
+| `Serifu.KyuchiOreiSakuya` | 咲耶 | ありがとう、助かったー！ 次は伏せ鉄砲、ぜったい見つけるからね！ | Thanks, you saved me! Next time I'll find those hidden guns for sure! | 救われた時（#484 で天真爛漫な言い方に） |
 | `Serifu.KyuchiOreiShion` | 紫苑 | あ、ありがとうございます…！ もう、だめかと思いました… | Th-thank you so much...! I thought it was the end... | 救われた時（伊賀3 と同じ行） |
 | `Serifu.KyuchiOreiAtoza` | アトザ | …すまん、助かった。この借りは戦で返す | ...Forgive me. You saved me. I will repay this in battle. | 救われた時（伊賀3 と同じ行） |
 | `Serifu.KyuchiOreiAun` | アウン | ちっ、手間をかけたな。助かったぜ！ | Tch, sorry for the trouble. Thanks, you saved me! | 救われた時（伊賀3 と同じ行） |
 | `Serifu.KyuchiOreiKarma` | カルマ | 糸は見えていた。切れなかっただけだ。…礼を言う | I saw the threads. I just could not cut them. ...Thank you. | 救われた時（伊賀3 と同じ行。糸は伊賀3 の奥曲輪の罠の文のまま訳した） |
 
+### 一時退避と最終離脱（35 行。#484）
+
+`TaihiSerifu.luau` のステージの組 `Iga4`（岩爺・咲耶・アトザ・カルマ・令・結・餡音・紫苑）と、久遠の人物の組 `Kuon`。岩爺・咲耶・アトザ・カルマ・令の 1 本目と久遠は伊賀4 で足した文、ほかは伊賀3 の組の行（伊賀3 には対訳表が無いので、伊賀4 で出る行としてここに入れた）。アウンは伊賀1 の組の行（[serifu-iga1.md](serifu-iga1.md)）。
+
+| キー | 話者 | 日本語 | 英訳 | 備考 |
+|---|---|---|---|---|
+| `Serifu.TaihiIga4Ganzi1` | 岩爺 | むう、不覚…。一度退くぞ | Hmph, careless of me... I must fall back. | 一時退避。正気に戻った岩爺（伊賀2・3 の「一時撤退する...」は操られていた時の文） |
+| `Serifu.TaihiIga4Ganzi2` | 岩爺 | わしも、まだまだじゃな…。少し下がる | I still have much to learn... Pulling back a little. | 一時退避 |
+| `Serifu.TaihiIga4Ganzi3` | 岩爺 | 息を整えたら、すぐ戻る | Once I catch my breath, I will return. | 一時退避（戻ると約束する文。予備兵なしでは選ばない） |
+| `Serifu.SaigoGanziIga4` | 岩爺 | ここまでじゃ…。祭壇を、頼んだぞ | This is my limit... The altar is in your hands. | 最終離脱 |
+| `Serifu.TaihiIga4Sakuya1` | 咲耶 | わわっ、やられちゃった！ ちょっとだけ下がるね！ | Whoa, they got me! Backing off for a bit! | 一時退避。天真爛漫 |
+| `Serifu.TaihiIga4Sakuya2` | 咲耶 | もー、しつこいなあ！ いったん引くよ！ | Ugh, so pushy! I'm pulling back for now! | 一時退避 |
+| `Serifu.TaihiIga4Sakuya3` | 咲耶 | すぐ戻るから、待っててね！ | I'll be right back, wait for me! | 一時退避（戻ると約束する文） |
+| `Serifu.SaigoSakuyaIga4` | 咲耶 | うう、ここまでかぁ…。みんな、あとはよろしくね！ | Ugh, guess this is it... Everyone, it's up to you! | 最終離脱 |
+| `Serifu.TaihiIga4Atoza1` | アトザ | ちっ…一度退く。尾根口は任せたぞ | Tch... I withdraw for now. The Ridge Mouth is yours. | 一時退避。伊賀3 の 1 本目（大手）を尾根口に替えた。尾根口は Ridge Mouth |
+| `Serifu.TaihiAtoza2` | アトザ | 下がって兵をまとめる | I will fall back and gather my men. | 一時退避（伊賀3 の行） |
+| `Serifu.TaihiAtoza3` | アトザ | 立て直したら、すぐ戻る | Once I regroup, I will return at once. | 一時退避（伊賀3 の行。戻ると約束する文） |
+| `Serifu.SaigoAtoza` | アトザ | ここまでか…。借りは、まだ返し切れていない | So this is the end...? My debt is not yet fully repaid. | 最終離脱（伊賀3 の行） |
+| `Serifu.TaihiIga4Karma1` | カルマ | 一度下がる。目はまだ、尾根を見ている | I will fall back. My eyes are still on the ridge. | 一時退避。伊賀3 の 1 本目（城）を尾根に替えた |
+| `Serifu.TaihiKarmaMikata2` | カルマ | 間合いを取り直そう | Let me reset the distance. | 一時退避（伊賀3 の行） |
+| `Serifu.TaihiKarmaMikata3` | カルマ | 見切った。次は外さない…すぐ戻る | I have read it. I will not miss next time... I return soon. | 一時退避（伊賀3 の行。戻ると約束する文） |
+| `Serifu.SaigoKarmaIga3` | カルマ | 見えていたのに…。アウン様、後は頼みます | I saw it coming, and yet... Lord Aum, I leave the rest to you. | 最終離脱（伊賀3 の行）。アウン様は伊賀1 と同じ Lord Aum |
+| `Serifu.TaihiIga4Rei1` | 令 | 少し下がるわ…。柵は、必ず破る | I'll fall back a little... We will break that fence. | 一時退避。伊賀3 の 1 本目（お父様のところへ）を柵に替えた |
+| `Serifu.TaihiRei2` | 令 | ここで倒れるわけにはいかないの。一度退くわ | I cannot fall here. I will pull back for now. | 一時退避（伊賀3 の行） |
+| `Serifu.TaihiRei3` | 令 | 隊を整えて、すぐ戻ります | I will regroup my unit and return soon. | 一時退避（伊賀3 の行。戻ると約束する文） |
+| `Serifu.SaigoRei1` | 令 | ごめんなさい…。結、お父様をお願い | I am sorry... Yui, please look after Father. | 最終離脱（伊賀3 の行。祭壇で岩爺と結が並ぶので伊賀4 にも合う）。お父様は Father |
+| `Serifu.TaihiYui1` | 結 | いったん引くね！ 前に出すぎちゃった… | Pulling back for now! I got too far ahead... | 一時退避（伊賀3 の行） |
+| `Serifu.TaihiYui2` | 結 | ここは下がるよ。母様、無理しないで！ | I'm falling back. Mother, don't push yourself! | 一時退避（伊賀3 の行）。母様は Mother |
+| `Serifu.TaihiYui3` | 結 | すぐ戻るから、待ってて！ | I'll be back soon, hang on! | 一時退避（伊賀3 の行。戻ると約束する文） |
+| `Serifu.SaigoYui1` | 結 | ここまでみたい…。母様、あとはお願い | Looks like this is it... Mother, the rest is up to you. | 最終離脱（伊賀3 の行） |
+| `Serifu.TaihiAnne1` | 餡音 | あいたた…ちょっと休憩！ | Ow ow ow... Break time! | 一時退避（伊賀3 の行） |
+| `Serifu.TaihiAnne2` | 餡音 | うわっ、やられた！ いったん逃げるよー！ | Whoa, they got me! Running away for now! | 一時退避（伊賀3 の行） |
+| `Serifu.TaihiAnne3` | 餡音 | 団子を食べたら、すぐ戻るからね！ | I'll be right back after some dumplings! | 一時退避（伊賀3 の行。戻ると約束する文） |
+| `Serifu.SaigoAnne1` | 餡音 | もう動けない…。みんな、ごめん！ | Can't move anymore... Sorry, everyone! | 最終離脱（伊賀3 の行） |
+| `Serifu.TaihiShion1` | 紫苑 | ひっ…ご、ごめんなさい。少し下がります…！ | Eek... I-I am sorry. Falling back a little...! | 一時退避（伊賀3 の行）。です・ますは短縮形なし |
+| `Serifu.TaihiShion2` | 紫苑 | 爪が届かない…。いったん退きます | My claws cannot reach... I will withdraw for now. | 一時退避（伊賀3 の行） |
+| `Serifu.TaihiShion3` | 紫苑 | すぐ…すぐ戻ります…！ | I will be back... right back...! | 一時退避（伊賀3 の行。戻ると約束する文） |
+| `Serifu.SaigoShion1` | 紫苑 | ここまで、です…。令さま、ごめんなさい… | This is... as far as I go... Lady Rei, I am sorry... | 最終離脱（伊賀3 の行）。令さまは Lady Rei |
+| `Serifu.TaihiKuon1` | 久遠 | むむっ、やりおるのう！ 一度退いてやるのじゃ | Hmph, you're a feisty one! I shall withdraw... for now! | 一時退避。ロリババアの口調 |
+| `Serifu.TaihiKuon2` | 久遠 | おのれ、小童のくせに生意気なのじゃ！ | Curses! Rather cheeky for a whelp! | 一時退避。小童は whelp |
+| `Serifu.SaigoKuon1` | 久遠 | ぐぬぬ…今日のところは、勘弁してやるのじゃ… | Grr... I shall let you off for today, I suppose... | 最終離脱 |
+
 ## 長さ
 
-- 英語が 60 字を超える行（スマホ幅で 2 つに分かれる見込み。日本語も同じく分かれる見込み）: `Iga4Kaishi1`（81 字）・`Iga4MonomiSeiko`（61 字）・`Iga4YodoShippai`（63 字）・`Iga4Inori`（91 字）・`Iga4Uchu1`（86 字）・`Iga4Uchu2`（97 字）・`Iga4Yamazeme`（64 字）
+- 英語が 60 字を超える行（スマホ幅で 2 つに分かれる見込み。日本語も同じく分かれる見込み）: `Iga4Kaishi1`（81 字）・`Iga4Issei3`（73 字）・`Iga4Kuon`（66 字）・`KyuchiOreiSakuya`（69 字）・`Iga4MonomiSeiko`（61 字）・`Iga4YodoShippai`（63 字）・`Iga4Inori`（91 字）・`Iga4Uchu1`（86 字）・`Iga4Uchu2`（97 字）・`Iga4Yamazeme`（64 字）
 - 字数の見積もりと実画面の幅は、Studio とスマホ実機で確かめていない
 
 ## 残したこと
 
 - 段の目標の 10 行（`DankaiIga4Chakujin` など）の英訳は #416 で `MojiHyoHud.luau` に入れた（[hud.md](hud.md) の「段階の目標（伊賀4）」）。拠点の名前は前から `MojiHyoNames.luau` にある
-- 雑賀の敵将と鉄砲頭の一時退避と最終離脱の組（雑賀の口調の行）はまだ無い。今は既定の組の行を言う
+- 雑賀の敵将のうち久遠のほかの 4 人と鉄砲頭の一時退避と最終離脱の組（雑賀の口調の行）はまだ無い。組が無いので退避の台詞を言わない
 - Studio・スマホ実機・複数人では確かめていない

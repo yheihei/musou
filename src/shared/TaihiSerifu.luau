@@ -176,6 +176,49 @@ local KUMI: { [string]: Kumi } = {
 		},
 		saigo = { { id = "SaigoShion1", hyojo = "Kumon" } },
 	},
+	-- 伊賀4 の味方の将（#484 の本人の依頼 2026-12-10。ステージの組 STAGE_KUMI_OF で引く）。岩爺と咲耶は正気に戻った文
+	-- （伊賀2・3 の人物の組 Ganzi・Sakuya の「一時撤退する...」は操られていた時の文で、そのまま）。咲耶は天真爛漫。
+	-- アトザ・カルマ・令は、伊賀3 の組の 1 本目（城を攻める文）だけ伊賀4 の文に替え、ほかは伊賀3 の行。表情は伊賀3 の組にそろえた
+	GanziIga4 = {
+		taihi = {
+			{ id = "TaihiIga4Ganzi1", hyojo = "Kumon" },
+			{ id = "TaihiIga4Ganzi2", hyojo = "Kumon" },
+			{ id = "TaihiIga4Ganzi3", hyojo = "Tsujo", modoru = true },
+		},
+		saigo = { { id = "SaigoGanziIga4", hyojo = "Kumon" } },
+	},
+	SakuyaIga4 = {
+		taihi = {
+			{ id = "TaihiIga4Sakuya1", hyojo = "Odoroki" },
+			{ id = "TaihiIga4Sakuya2", hyojo = "Ikari" },
+			{ id = "TaihiIga4Sakuya3", hyojo = "Yorokobi", modoru = true },
+		},
+		saigo = { { id = "SaigoSakuyaIga4", hyojo = "Kumon" } },
+	},
+	AtozaIga4 = {
+		taihi = {
+			{ id = "TaihiIga4Atoza1", hyojo = "Ikari" },
+			{ id = "TaihiAtoza2", hyojo = "Kumon" },
+			{ id = "TaihiAtoza3", hyojo = "Ikari", modoru = true },
+		},
+		saigo = { { id = "SaigoAtoza", hyojo = "Kumon" } },
+	},
+	KarmaIga4 = {
+		taihi = {
+			{ id = "TaihiIga4Karma1", hyojo = "Tsujo" },
+			{ id = "TaihiKarmaMikata2", hyojo = "Tsujo" },
+			{ id = "TaihiKarmaMikata3", hyojo = "Ikari", modoru = true },
+		},
+		saigo = { { id = "SaigoKarmaIga3", hyojo = "Kumon" } },
+	},
+	ReiIga4 = {
+		taihi = {
+			{ id = "TaihiIga4Rei1", hyojo = "Kumon" },
+			{ id = "TaihiRei2", hyojo = "Kumon" },
+			{ id = "TaihiRei3", hyojo = "Tsujo", modoru = true },
+		},
+		saigo = { { id = "SaigoRei1", hyojo = "Kumon" } },
+	},
 	-- 名の無い伊賀の上忍（部隊を率いる将）
 	Iga = {
 		taihi = {
@@ -296,6 +339,16 @@ local KUMI: { [string]: Kumi } = {
 		shibori = true,
 		iinaosu = true,
 	},
+	-- 伊賀4 の雑賀の将の久遠（#484 の本人 2026-12-10「くおんはロリババアっぽくね」。言い回しは老女、調子は若い娘）。
+	-- 一時退避は 2 本で、戻ると約束する文を置かないので、本数を絞った組。表情は伊賀3 の敵将の組にそろえた
+	Kuon = {
+		taihi = {
+			{ id = "TaihiKuon1", hyojo = "Kumon" },
+			{ id = "TaihiKuon2", hyojo = "Ikari" },
+		},
+		saigo = { { id = "SaigoKuon1", hyojo = "Kumon" } },
+		shibori = true,
+	},
 }
 
 -- 上忍の人物の ID（Characters.honninOf。別の出会いとして ID を分けた役は最初の出会いの ID）から引く組。引くのは kumiNameOf
@@ -351,7 +404,9 @@ local KUMI_OF: { [string]: string } = {
 	KariAnne = "Iga",
 	KariShion = "Iga",
 	-- 伊賀4（#399）の連合軍の岩爺・咲耶（KariGanziRen・KariSakuyaRen）と雑賀の副将の狐白（KariKohakuSai）は人物で引くので、
-	-- 書かなくても伊賀2 と同じ人物の組になる。雑賀の敵将と鉄砲頭の組はまだ無い（台詞は #416）
+	-- 書かなくても伊賀2 と同じ人物の組になる（伊賀4 だけは下のステージの組）。雑賀の敵将は久遠だけ人物の組（#484。久遠が
+	-- 話すのは伊賀4 だけ）。ほかの雑賀の敵将と鉄砲頭の組はまだ無い
+	KariKuon = "Kuon",
 }
 
 -- ステージ ID から引く、そのステージだけ人物の組を替える表（人物の ID → 組の名前。#252 の do 2。12/03 17:10 の PM判断
@@ -363,6 +418,18 @@ local STAGE_KUMI_OF: { [string]: { [string]: string } } = {
 		Karma = "KarmaIga3",
 		-- 令・結・餡音・紫苑は、岩爺のいる城を攻める場面の人物の文（#328）
 		KariRei = "ReiIga3",
+		KariYui = "YuiIga3",
+		KariAnne = "AnneIga3",
+		KariShion = "ShionIga3",
+	},
+	-- 伊賀4 の連合軍の味方の将（#484）。岩爺・咲耶は人物（honnin）の ID で書く（KariGanziRen・KariSakuyaRen の最初の出会い）。
+	-- 結・餡音・紫苑は伊賀3 の組の文がそのまま合う。アウンは伊賀1 の組のまま
+	Iga4 = {
+		KariGanzi = "GanziIga4",
+		KariSakuya = "SakuyaIga4",
+		Atoza = "AtozaIga4",
+		Karma = "KarmaIga4",
+		KariRei = "ReiIga4",
 		KariYui = "YuiIga3",
 		KariAnne = "AnneIga3",
 		KariShion = "ShionIga3",
