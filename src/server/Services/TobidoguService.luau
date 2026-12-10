@@ -1326,7 +1326,8 @@ function TobidoguService.hagemasu(
 		local model = target.ref
 		local butaiId = EnemyService.butaiOf(model)
 		local tsuketa = if butaiId then tai[butaiId] else nil
-		local root = model.PrimaryPart or model:FindFirstChild("HumanoidRootPart")
+		-- 体の芯は EnemyService と同じ HumanoidRootPart（PrimaryPart は体によって別の部品のことがある）
+		local root = model:FindFirstChild("HumanoidRootPart")
 		if butaiId and tsuketa and tsuketa < jogen and root and root:IsA("BasePart") then
 			Vfx.noboruHikari(root, iro, byo)
 			tai[butaiId] = tsuketa + 1

@@ -1206,7 +1206,7 @@ definitions.Iga4 = {
 			ryo = "NoritoShiki",
 			kankaku = "NoritoKankaku",
 			jogen = "NoritoJogen",
-			-- 上げる時に弁天が祝詞の型を出す（#410。周りの鉄砲隊の足元が光る見た目）
+			-- 上げる時に弁天が祝詞の型を出す（#410。周りの鉄砲隊の頭の上へ金の粒が昇る見た目）
 			kata = "BentenNorito",
 		},
 	},
