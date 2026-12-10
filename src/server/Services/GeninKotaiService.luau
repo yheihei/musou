@@ -62,6 +62,11 @@
 --   倒れたメンバーも、体が残っている間はカメラが戦場を映しているので、視界にも遠さの判定にも入れる。
 --   部隊の位置の周り（Spread の円）に出せる位置が無ければ、Spread〜WideSpread の輪の視界の外に出す（#76。正面を向いて
 --   いても、横や後ろから歩いて来る）。それでも無ければ、次の判断まで見送る（視界の中の出し入れの保留）
+-- - 拠点の守備の部隊（分類 Shubi。HeitanHoju.bunruiOf）の個体は、部隊が自分の拠点の範囲の中にいて拠点が同じ軍の間、上の決まりに
+--   よらず拠点の中央に一番近い歩ける点の周りに出す（#482。本人 2026-12-10「入口で倒したあと拠点の外の背後から補充される。
+--   中央から湧くように全ステージ一律」。決まりは ReplicatedStorage.Shared.ShubiChuo、値は Config.luau の ShubiChuo 節）。
+--   視界の中でもよく、見える位置は将の登場と同じ煙（Tojo 節。#336）を先に出し、Okure 秒の後の判断で体を出す（出した位置の
+--   種類 Chuo）。歩ける点が無い拠点と、範囲の外へ迎え撃ちに出た間は今までどおり。並び方の席（#356）は先に使う
 -- - 空待ち（敵軍の拠点の範囲の中に出撃メンバーがいて、その拠点の敵軍の部隊に兵数が残るのに、個体が1体も出ていない。
 --   GeninKotai.updateKaramachi）が KaramachiWait 秒続いたら、その拠点の敵軍の部隊の個体だけは、視界の中でも出撃メンバー
 --   全員から KaramachiMinDistance より離れた位置に、煙玉の見た目（Vfx.smoke）を添えて出す（#76。攻める相手も耐久の減りも
@@ -203,6 +208,7 @@ local KotaiNarabi = require(ReplicatedStorage.Shared.KotaiNarabi)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local KyotenJufuku = require(ReplicatedStorage.Shared.KyotenJufuku)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
+local ShubiChuo = require(ReplicatedStorage.Shared.ShubiChuo)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local Zoen = require(ReplicatedStorage.Shared.Zoen)
@@ -224,7 +230,8 @@ local GeninKotaiService = {}
 
 local kotaiSpawnedEvent = Instance.new("BindableEvent")
 -- 個体を出したときに、モデル・部隊 ID・軍・出した位置の種類（Near は部隊の位置の周り、Wide は輪の視界の外、
--- Karamachi は空待ちが続いた拠点で視界の中、Zoen は増援の部隊の視界の中、Michi は兵站の道の上、Kawari は代わりの全周）で発火する
+-- Karamachi は空待ちが続いた拠点で視界の中、Zoen は増援の部隊の視界の中、Michi は兵站の道の上、Kawari は代わりの全周、
+-- Narabi は並び方の席、Chuo は拠点の中央（#482））で発火する
 GeninKotaiService.kotaiSpawned = kotaiSpawnedEvent.Event
 
 -- 部隊の今の交戦で、交戦の計算の損害を出ている個体が受けて倒れさせた数（taoshita）と、生きている個体が足りないので
@@ -266,8 +273,8 @@ local kosenRecords: { [string]: KosenRecord } = {}
 -- 出す位置の種類。Near は部隊の位置の周り（Spread の円）、Wide は Spread〜WideSpread の輪の視界の外、
 -- Karamachi は空待ちが続いた拠点で視界の中に出した位置（#76）、Zoen は増援の部隊の個体を視界の中に出した位置（#181）、
 -- Michi は敵将の部隊の個体を兵站の道の上に出した位置、Kawari は兵站の側に出せず代わりの全周に出した位置（#181 の HeitanHoju）、
--- Narabi は並び方のある部隊の個体を席に出した位置（#356）
-type SpotKind = "Near" | "Wide" | "Karamachi" | "Zoen" | "Michi" | "Kawari" | "Narabi"
+-- Narabi は並び方のある部隊の個体を席に出した位置（#356）、Chuo は拠点の守備の個体を拠点の中央に出した位置（#482）
+type SpotKind = "Near" | "Wide" | "Karamachi" | "Zoen" | "Michi" | "Kawari" | "Narabi" | "Chuo"
 
 -- 空待ちの対策（輪の視界の外と、空待ちが続いたときの視界の中の煙玉。#76）を使うか。窓口の SetKaramachi で切り替える
 local karamachiEnabled = true
@@ -292,7 +299,13 @@ local karamachiSakanobori: { [string]: number } = {}
 local hayameru = false
 -- この戦闘で出した個体の数を、出した位置の種類ごとに数える（窓口の確認用）
 local spawnedBy: { [SpotKind]: number } =
-	{ Near = 0, Wide = 0, Karamachi = 0, Zoen = 0, Michi = 0, Kawari = 0, Narabi = 0 }
+	{ Near = 0, Wide = 0, Karamachi = 0, Zoen = 0, Michi = 0, Kawari = 0, Narabi = 0, Chuo = 0 }
+-- 拠点 ID ごとの、拠点の中央に一番近い歩ける点（#482。ShubiChuo。高さは体の中ほど）。探して無かった拠点は false。
+-- 戦闘のフェーズが終わったら忘れる
+local chuoTen: { [string]: Vector3 | false } = {}
+-- 部隊 ID ごとの、拠点の中央に煙を出して体を待つ予約（#482。ShubiChuo.susumiOf）。at は煙を出した時刻（os.clock）、
+-- spots は体を出す位置
+local chuoYoyaku: { [string]: { at: number, spots: { Vector3 } } } = {}
 -- 並び方のある部隊（ButaiService.narabiOf。#356）の、席の番号ごとの個体（部隊 ID → 席の番号 → 体）
 local narabiSeki: { [string]: { [number]: Model } } = {}
 -- この戦闘で、部隊 ID ごとに出した個体の数を、出した位置の種類ごとに数える（#134 の窓口 DumpKyoten の守備の出現の位置）。
@@ -995,6 +1008,10 @@ local function findSpot(
 	return nil, nil, seen
 end
 
+-- 拠点の守備の個体を出す拠点の中央（#482。ShubiChuo）。kyoten は拠点 ID、ten は中央に一番近い歩ける点（高さは体の中ほど）、
+-- center は拠点の中央（目印の中心）
+type Chuo = { kyoten: string, ten: Vector3, center: Vector3 }
+
 -- 兵站の側から出す個体の、候補を試す順と候補（#181。HeitanHoju.junOf）。ougi は兵站の側の扇、yoko はその外側、michi は道の上の候補
 type Hoko = {
 	jun: { HeitanHoju.Dan },
@@ -1179,7 +1196,8 @@ local function kirokuShutsugen(
 	michinori: number?,
 	spot: Vector3,
 	center: { x: number, z: number },
-	watchers: { KotaiHaibun.Member }
+	watchers: { KotaiHaibun.Member },
+	chuo: Chuo?
 )
 	local dx, dz = spot.X - center.x, spot.Z - center.z
 	local item: HeitanHoju.Item = {
@@ -1193,6 +1211,10 @@ local function kirokuShutsugen(
 		kyori = round(math.sqrt(dx * dx + dz * dz)),
 		mie = false,
 	}
+	if chuo then
+		item.kyoten = chuo.kyoten
+		item.chuoKyori = round(ShubiChuo.kyoriOf({ x = chuo.center.X, z = chuo.center.Z }, { x = spot.X, z = spot.Z }))
+	end
 	if bunrui ~= "Mikata" then
 		item.playerKyori = if #watchers > 0 then round(nearestDistance(spot, watchers)) else nil
 		local kamera = kameraSaOf(spot)
@@ -1367,6 +1389,195 @@ local function narabiMinaosu()
 	end
 end
 
+-- (x, z) の真上から当てた地面の高さ（個体を置くのと同じ当て方。Ground.placeCharacter）が、拠点の目印の下の面 kijun から
+-- ShubiChuo 節の TakasaSa の内で、その上に体の箱が空いていれば、その高さ（#482。ShubiChuo.arukeruKa）。歩けなければ nil
+local function chuoChimenOf(x: number, z: number, kijun: number, excluded: { Instance }): number?
+	local result = Ground.raycast(Vector3.new(x, 1000, z), Vector3.new(0, -2000, 0), excluded)
+	local chimen = if result then result.Position.Y else nil
+	if not chimen or not ShubiChuo.takasaKa(chimen, kijun) then
+		return nil
+	end
+	local params = Config.ShubiChuo
+	local hako = Vector3.new(params.KaradaHaba, params.KaradaTakasa, params.KaradaHaba)
+	local aiteru = Ground.isClear(CFrame.new(x, chimen + 0.5 + params.KaradaTakasa / 2, z), hako)
+	return if ShubiChuo.arukeruKa(chimen, kijun, aiteru) then chimen else nil
+end
+
+-- 拠点 kyotenId の中央に一番近い歩ける点（#482。ShubiChuo.kohoOf の順に、区画と拠点の範囲の中で chuoChimenOf を確かめる）。
+-- 拠点ごとに 1 回だけ探して覚える（マップの建物は動かない）。無ければ nil（今までの決まりで出す）
+local function chuoTenOf(kyotenId: string, bounds: BasePart): Vector3?
+	local cached = chuoTen[kyotenId]
+	if cached ~= nil then
+		return cached or nil
+	end
+	local center = KyotenService.positionOf(kyotenId)
+	local kijun = KyotenService.bottomOf(kyotenId)
+	local found: Vector3? = nil
+	if center and kijun then
+		local excluded = Ground.excludedOf()
+		local chimenOf: { [ShubiChuo.Point]: number } = {}
+		local ten = ShubiChuo.saishoOf(ShubiChuo.kohoOf({ x = center.X, z = center.Z }), function(point)
+			if
+				not insideBounds(bounds, Vector3.new(point.x, 0, point.z))
+				or not KyotenService.contains(kyotenId, point)
+			then
+				return false
+			end
+			local chimen = chuoChimenOf(point.x, point.z, kijun, excluded)
+			if chimen then
+				chimenOf[point] = chimen
+			end
+			return chimen ~= nil
+		end)
+		if ten then
+			found = Vector3.new(ten.x, chimenOf[ten] + BODY_CENTER_HEIGHT, ten.z)
+		end
+	end
+	chuoTen[kyotenId] = found or false
+	if found and center then
+		local zure = ShubiChuo.kyoriOf({ x = center.X, z = center.Z }, { x = found.X, z = found.Z })
+		log(
+			`拠点 {kyotenId} の守備の補充は、中央から {round(zure)} の歩ける点の周りに出す（#482）`
+		)
+	else
+		log(
+			`拠点 {kyotenId} の中央から {Config.ShubiChuo.SagasuHankei} の中に歩ける点が無いので、守備の補充は今までの決まりで出す（#482）`
+		)
+	end
+	return found
+end
+
+-- 部隊 butaiId の個体を拠点の中央から出すなら、その拠点の中央（#482。ShubiChuo.taishoKa。分類 Shubi の部隊が自分の拠点の範囲の
+-- 中にいて、拠点が同じ軍の間）。対象でないか、歩ける点が無ければ nil
+local function chuoOf(butaiId: string, gun: Gun.Gun, bunrui: HeitanHoju.Bunrui, bounds: BasePart): Chuo?
+	if bunrui ~= "Shubi" then
+		return nil
+	end
+	local kyotenId = ButaiService.shubiKyotenOf(butaiId)
+	local butai = ButaiService.get(butaiId)
+	local kyoten = if kyotenId then KyotenService.get(kyotenId) else nil
+	if
+		not kyotenId
+		or not ShubiChuo.taishoKa({
+			enabled = Config.ShubiChuo.Enabled,
+			bunrui = bunrui,
+			onajiGun = kyoten ~= nil and kyoten.gun == gun,
+			naka = butai ~= nil and KyotenService.contains(kyotenId, butai.position),
+		})
+	then
+		return nil
+	end
+	local center = KyotenService.positionOf(kyotenId)
+	local ten = chuoTenOf(kyotenId, bounds)
+	if not center or not ten then
+		return nil
+	end
+	return { kyoten = kyotenId, ten = ten, center = center }
+end
+
+-- 拠点の中央の歩ける点 chuo.ten から ShubiChuo 節の Hankei の中に、個体を出す位置を1か所選ぶ（#482）。区画・道の障壁・岩は
+-- checkSpot で、歩けるかは chuoChimenOf で確かめ、出ている体に重ならない位置を数か所まで選び直す（pickSpot と同じ）。
+-- どこもだめなら歩ける点そのもの
+local function chuoSpotOf(
+	chuo: Chuo,
+	center: { x: number, z: number },
+	gun: Gun.Gun,
+	bounds: BasePart,
+	excluded: { Instance }
+): Vector3?
+	local kijun = KyotenService.bottomOf(chuo.kyoten) or (chuo.ten.Y - BODY_CENTER_HEIGHT)
+	local saisho: Vector3? = nil
+	for _ = 1, DASU_KOHO * 2 do
+		local angle = math.random() * math.pi * 2
+		local reach = GeninKotai.ringReach(math.random(), 0, Config.ShubiChuo.Hankei)
+		local x, z = chuo.ten.X + math.cos(angle) * reach, chuo.ten.Z + math.sin(angle) * reach
+		local spot = checkSpot(center, gun, bounds, x, z)
+		if spot and chuoChimenOf(spot.X, spot.Z, kijun, excluded) then
+			saisho = saisho or spot
+			if
+				not EnemyService.kasanaru(spot.X, spot.Z)
+				and not Kasanari.kasanaru(DASU_YOKERU, spot.X, spot.Z, Config.Kasanari.PlayerHankei)
+			then
+				return spot
+			end
+		end
+	end
+	return saisho or checkSpot(center, gun, bounds, chuo.ten.X, chuo.ten.Z)
+end
+
+-- 拠点の守備の部隊 butaiId の個体を、拠点の中央 chuo の周りに count 体まで出す（#482。決まりは ShubiChuo の冒頭）。誰にも
+-- 見られない位置はすぐ出す。見える位置は、将の登場と同じ煙（Tojo 節）を先に出して位置を予約し、Okure 秒の後の判断で予約した
+-- 位置に出す（その判断を Okure 秒の後に早める）。予約が待っている間は、見える位置を増やさない。出した数を返す
+local function chuoDasu(
+	butaiId: string,
+	gun: Gun.Gun,
+	chuo: Chuo,
+	center: { x: number, z: number },
+	count: number,
+	watchers: { KotaiHaibun.Member },
+	bounds: BasePart,
+	color: Color3?,
+	clan: Stages.ClanId?,
+	heiKarada: string?,
+	bunrui: HeitanHoju.Bunrui,
+	sho: string?
+): number
+	if count <= 0 then
+		return 0
+	end
+	local spawned = 0
+	local function dasu(spot: Vector3, kemuri: boolean)
+		local model = EnemyService.spawnKotai(butaiId, gun, spot.X, spot.Z, color, clan, heiKarada)
+		if not model then
+			return
+		end
+		torokuKotai(butaiId, gun, model, "Chuo")
+		spawned += 1
+		-- 体を見せる瞬間にも同じ煙を重ねる（Tojo 節の Kasane。先の煙は Okure 秒で透けている）
+		if kemuri and Config.Tojo.Kasane then
+			Vfx.smoke(spot)
+		end
+		kirokuShutsugen(model, butaiId, bunrui, sho, "Chuo", "Chuo", nil, spot, center, watchers, chuo)
+		kotaiSpawnedEvent:Fire(model, butaiId, gun, "Chuo")
+	end
+	local now = os.clock()
+	local yoyaku = chuoYoyaku[butaiId]
+	local susumi = ShubiChuo.susumiOf(if yoyaku then yoyaku.at else nil, now, Config.Tojo.Okure)
+	if susumi == "Dasu" and yoyaku then
+		chuoYoyaku[butaiId] = nil
+		for _, spot in yoyaku.spots do
+			if spawned >= count then
+				break
+			end
+			dasu(spot, true)
+		end
+	end
+	local excluded = Ground.excludedOf()
+	local mieru: { Vector3 } = {}
+	for _ = 1, count - spawned do
+		local spot = chuoSpotOf(chuo, center, gun, bounds, excluded)
+		if not spot then
+			break
+		end
+		if popSafe(spot, watchers) then
+			dasu(spot, false)
+		elseif susumi ~= "Matsu" then
+			table.insert(mieru, spot)
+		end
+	end
+	if #mieru > 0 then
+		local sage = Vector3.new(0, Config.Tojo.Takasa - BODY_CENTER_HEIGHT, 0)
+		for _, spot in mieru do
+			Vfx.smoke(spot + sage)
+		end
+		chuoYoyaku[butaiId] = { at = now, spots = mieru }
+		task.delay(Config.Tojo.Okure, function()
+			hayameru = true
+		end)
+	end
+	return spawned
+end
+
 -- 軍 gun の部隊の位置の周りに個体を count 体まで出す。karamachi（空待ちが続いた拠点の部隊の Karamachi か、増援の部隊の Zoen）
 -- なら、視界の中にも出す（煙玉の見た目を添える）。color は体の色、clan は体のクラン（骨の体の型紙を選ぶ。#142）、heiKarada は
 -- 部隊の兵の体の型紙（#383 #384。組めていればクランの型紙の代わりに使う）。
@@ -1398,6 +1609,17 @@ local function materialize(
 		if dashita > 0 then
 			kinds.Narabi = dashita
 		end
+	end
+	-- 拠点の守備の部隊が拠点の範囲の中にいる間は、拠点の中央から出す（#482）
+	local chuo = chuoOf(butaiId, gun, bunrui, bounds)
+	if chuo then
+		local dashita =
+			chuoDasu(butaiId, gun, chuo, center, count - spawned, watchers, bounds, color, clan, heiKarada, bunrui, sho)
+		spawned += dashita
+		if dashita > 0 then
+			kinds.Chuo = dashita
+		end
+		return spawned, seen, kinds
 	end
 	local misses = 0
 	for _ = 1, count * TRIES_PER_KOTAI do
@@ -2034,6 +2256,9 @@ local function tick()
 				end
 				if (kinds.Narabi or 0) > 0 then
 					table.insert(parts, `並び方の席に {kinds.Narabi} 体`)
+				end
+				if (kinds.Chuo or 0) > 0 then
+					table.insert(parts, `拠点の中央に {kinds.Chuo} 体`)
 				end
 				local detail = if #parts > 0 then `。うち{table.concat(parts, "、")}` else ""
 				log(`部隊 {id} から個体を {spawned} 体出した（出している数 {prune(id)}{detail}）`)
@@ -2825,12 +3050,15 @@ local function registerDebugCommands()
 		"[件数]",
 		"この戦闘で出した個体の出どころを JSON で返す（#181 の PM判断 2026-11-01 17:04）。分類（bunrui）は Sho 敵将の戦闘・Zoen 増援の部隊・"
 			.. "Tsujo 通常の個体化・Shubi 拠点の守備・Hoka 将を失った部隊など・Mikata 味方軍。候補（koho）は Ougi 兵站の側の扇・Yoko 扇の外側・"
-			.. "Michi 兵站の道の上・Kemuri 扇の中の煙玉・Kawari 代わりの全周・Zenshu 今までの全周。分類ごとの出した位置の種類の数（kind）・候補の"
+			.. "Michi 兵站の道の上・Kemuri 扇の中の煙玉・Kawari 代わりの全周・Zenshu 今までの全周・Chuo 拠点の中央（#482。拠点の守備）。"
+			.. "分類ごとの出した位置の種類の数（kind）・候補の"
 			.. "数（koho）・将から見た側の数（gawa。Heitan 扇の中・Yoko 横・Hantai 反対）・出す位置が無くて見送った数（miokuri。判断ごとに足す）と、"
-			.. "将ごとの兵站の道（michi。終わりの拠点 kyoten・向きの方位 hoi・道のり nagasa）、敵軍の個体の最後の件数（省くと 30。古い順）"
+			.. "将ごとの兵站の道（michi。終わりの拠点 kyoten・向きの方位 hoi・道のり nagasa）、拠点ごとの中央の歩ける点（chuo。点 ten・"
+			.. "拠点の中央からの距離 zure。無ければ ten が false）、敵軍の個体の最後の件数（省くと 30。古い順）"
 			.. "（kiroku）を出す。個体は、記録を始めてからの秒 byo・部隊 butai・将 sho・分類 bunrui・種類 kind・候補 koho・道の終わりの拠点 michi・"
 			.. "道の上の候補の道のり michinori・将から見た方位 hoi（北から時計回りの度）・兵站の側の向きとの差 sa（度。0 が兵站の側）・側 gawa・"
-			.. "部隊の位置からの距離 kyori・一番近いメンバーからの距離 playerKyori・そのカメラの向きとの差 kamera（度。180 が真後ろ）・出したときに"
+			.. "部隊の位置からの距離 kyori・拠点の中央から出した個体は拠点 kyoten と拠点の中央からの距離 chuoKyori・"
+			.. "一番近いメンバーからの距離 playerKyori・そのカメラの向きとの差 kamera（度。180 が真後ろ）・出したときに"
 			.. "視界にかかっていたか mie と、今も生きていれば今の様子 ima（出てからの秒 byo・自分の部隊の位置までの距離 butaiKyori・メンバーまでの"
 			.. "距離 playerKyori。詰まりを読む）",
 		function(kensu)
@@ -2859,6 +3087,17 @@ local function registerDebugCommands()
 				end
 				table.insert(items, item)
 			end
+			-- 拠点の中央（#482）。拠点ごとの歩ける点 ten（無ければ false）と、拠点の中央（目印の中心）からの距離 zure
+			local chuoDump: { [string]: any } = {}
+			for kyotenId, ten in chuoTen do
+				local center = KyotenService.positionOf(kyotenId)
+				chuoDump[kyotenId] = {
+					ten = if ten then { x = round(ten.X), z = round(ten.Z) } else false,
+					zure = if ten and center
+						then round(ShubiChuo.kyoriOf({ x = center.X, z = center.Z }, { x = ten.X, z = ten.Z }))
+						else nil,
+				}
+			end
 			local michi: { [string]: any } = {}
 			for joninId, cached in heitanMichi do
 				local shoMichi = cached.michi
@@ -2886,6 +3125,7 @@ local function registerDebugCommands()
 				gawa = heitanKiroku.gawa,
 				miokuri = heitanKiroku.miokuri,
 				michi = michi,
+				chuo = chuoDump,
 				kiroku = items,
 			})
 		end
@@ -3206,7 +3446,9 @@ function GeninKotaiService.start()
 			forgetRequests("戦闘のフェーズが終わった")
 			forgetKaramachi()
 			table.clear(karamachiLongest)
-			spawnedBy = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0, Michi = 0, Kawari = 0, Narabi = 0 }
+			spawnedBy = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0, Michi = 0, Kawari = 0, Narabi = 0, Chuo = 0 }
+			table.clear(chuoTen)
+			table.clear(chuoYoyaku)
 			table.clear(narabiSeki)
 			heitanKiroku = HeitanHoju.newKiroku()
 			heitanStartedAt = os.clock()

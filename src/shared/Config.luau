@@ -1229,6 +1229,18 @@ export type TojoSection = {
 	Kasane: boolean,
 }
 
+-- 拠点の守備の補充を拠点の中央から出す（#482）。決まりは ShubiChuo.luau
+export type ShubiChuoSection = {
+	Enabled: boolean,
+	SagasuHankei: number,
+	SagasuKizami: number,
+	TakasaSa: number,
+	KaradaHaba: number,
+	KaradaTakasa: number,
+	Hankei: number,
+	Kigen: number,
+}
+
 export type EventSceneYoriSection = {
 	Fov: number,
 	YakushaTakasa: number,
@@ -3520,6 +3532,7 @@ export type Config = {
 	Kasanari: KasanariSection,
 	Engun: EngunSection,
 	Tojo: TojoSection,
+	ShubiChuo: ShubiChuoSection,
 	EventSceneYori: EventSceneYoriSection,
 	Jittaikaken: JittaikakenSection,
 	Kata: KataSection,
@@ -7306,6 +7319,23 @@ local Config: Config = {
 		-- 体を見せる瞬間にも同じ煙をもう 1 回重ねるか（Vfx.smoke は 0.6 秒で消え、0.25 秒後には 7 割ほど透けているので、
 		-- 体が煙の中から現れるように重ねる。false にすると最初の 1 回だけ）
 		Kasane = true,
+	},
+
+	-- 拠点の守備の補充を拠点の中央から出す（#482。本人 2026-12-10「入口で敵拠点兵を倒したあと、拠点の外の背後から敵拠点兵が
+	-- 補充される。敵拠点の中央から湧くように全ステージ一律」）。分類 Shubi（HeitanHoju.bunruiOf）の個体だけ、部隊が拠点の範囲の
+	-- 中にいる間は、拠点の中央に一番近い歩ける点の周りに出す。視界の中なら、将の登場と同じ煙（Tojo 節の Okure・Takasa・Kasane）を
+	-- 先に出してから体を出す。決まりは ShubiChuo.luau、出すのは GeninKotaiService。どれも仮の値
+	ShubiChuo = {
+		Enabled = true,
+		SagasuHankei = 48, -- 中央から歩ける点を探す半径（スタッド）。この中に無ければ今までの決まり（部隊の周りの視界の外）で出す
+		SagasuKizami = 4, -- 歩ける点を探す格子の間隔（スタッド）
+		-- 歩ける点の地面の高さと、拠点の目印の下の面（地面の高さ）の差の上限（スタッド）。これより高い所（屋根・櫓の上）は選ばない
+		TakasaSa = 6,
+		KaradaHaba = 3, -- 歩ける点の上に空いていてほしい体の箱の幅（スタッド。下忍の体の幅と少しの余り）
+		KaradaTakasa = 5, -- 同じく高さ（スタッド。全高 5）
+		Hankei = 8, -- 歩ける点からこの半径の中に個体を出す（体が重ならない広さ）
+		-- 煙を出してから体を出すまでを待つ上限の秒。これを過ぎた煙の予約は捨てて、出し直すときに煙から出し直す
+		Kigen = 2,
 	},
 
 	-- イベントシーンの寄せたショット（#415 の PM判断 2026-12-09 17:10 の side④。シーンの欄 yori。EventScenes.yoriOf）。

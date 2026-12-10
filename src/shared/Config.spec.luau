@@ -3675,6 +3675,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Kyoteki = Config.Kyoteki
 	-- 将の登場の煙（#336。仮の値。値は Tojo.spec.luau が確かめる）
 	SNAPSHOT.Tojo = Config.Tojo
+	-- 拠点の守備の補充を拠点の中央から出す（#482。仮の値。値は ShubiChuo.spec.luau が確かめる）
+	SNAPSHOT.ShubiChuo = Config.ShubiChuo
 	-- 全身のオーラの種類と現れの演出（#331。仮の値。値は Aura.spec.luau が確かめる）
 	SNAPSHOT.Aura = Config.Aura
 	-- 敵の罠（#270。仮の値。値は Wana.spec.luau が確かめる）

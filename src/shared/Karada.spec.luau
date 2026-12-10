@@ -166,12 +166,12 @@ test(
 		expect(string.find(enemy, "(part == nil or part.Parent == model)", 1, true) ~= nil).toBe(true)
 
 		local kotai = readSource("src/server/Services/GeninKotaiService.luau")
-		-- 部隊の個体は、並びの席とふだんの場所のどちらも部隊の兵の体を渡す（#383 #384）
+		-- 部隊の個体は、並びの席・拠点の中央（#482）・ふだんの場所のどれも部隊の兵の体を渡す（#383 #384）
 		local _, spawnKazu =
 			string.gsub(kotai, "EnemyService%.spawnKotai%(butaiId, gun, spot%.X, spot%.Z, color, clan, heiKarada%)", "")
-		expect(spawnKazu).toBe(2)
+		expect(spawnKazu).toBe(3)
 		local _, zenbu = string.gsub(kotai, "EnemyService%.spawnKotai%(", "")
-		expect(zenbu).toBe(2)
+		expect(zenbu).toBe(3)
 		expect(string.find(kotai, "kotaiColor%(gun%),%s*kotaiClan%(gun%),%s*kotaiHeiKarada%(id%)") ~= nil).toBe(true)
 		expect(string.find(kotai, "Haichi.heiKaradaOf(haichi.butai, butaiId", 1, true) ~= nil).toBe(true)
 		local gundan = readSource("src/server/Services/GundanService.luau")
