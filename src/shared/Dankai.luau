@@ -244,6 +244,10 @@ export type Dan = {
 	id: string,
 	-- 番が来たときに出す目標の指示の ID（Serifu.luau の表）
 	mokuhyo: string,
+	-- 目標の行の下に出す見返りの 1 行（#474。落とす・守ると何が得かを短く言う）。画面の文字の表（MojiHyoHud）のキー
+	-- （Dankai.<ステージ ID><段 ID>.Mikaeri）。サーバーが符号で workspace に書き（MIKAERI_ATTRIBUTE）、画面が今の言語の文に
+	-- 解く。省くと何も出さない（段 ID・ステージ ID で分けない）
+	mikaeri: string?,
 	joken: Joken,
 	-- 済んだときの効果（並べた順に起こす）。省くと何も起こさない
 	koka: { Koka }?,
@@ -888,6 +892,7 @@ definitions.Iga4 = {
 		{
 			id = "Monomi",
 			mokuhyo = "DankaiIga4Monomi",
+			mikaeri = "Dankai.Iga4Monomi.Mikaeri",
 			joken = { shurui = "Seiatsu", kyotenList = { "MonomiNishi", "NakaHayashi", "HigashiSawa" } },
 			seigenByo = 180,
 			-- この段の番の間、伏せ鉄砲（西・東。下の kyuchi）が物見へ向かう味方の将を囲む（#407）
@@ -917,6 +922,7 @@ definitions.Iga4 = {
 		{
 			id = "Yodo",
 			mokuhyo = "DankaiIga4Yodo",
+			mikaeri = "Dankai.Iga4Yodo.Mikaeri",
 			joken = { shurui = "Seiatsu", kyotenList = { "OneGuchi" } },
 			seigenByo = 240,
 			-- この段の番の間、久遠の伏兵（下の kyuchi の 3 行）が陽動の 3 人を囲む（#407）
@@ -947,6 +953,7 @@ definitions.Iga4 = {
 		{
 			id = "Kayaku",
 			mokuhyo = "DankaiIga4Kayaku",
+			mikaeri = "Dankai.Iga4Kayaku.Mikaeri",
 			joken = { shurui = "Seiatsu", kyotenList = { "KuraNishi", "KuraHigashi" } },
 			seigenByo = 240,
 			koka = {
@@ -996,6 +1003,7 @@ definitions.Iga4 = {
 		{
 			id = "Tomoshibi",
 			mokuhyo = "DankaiIga4Tomoshibi",
+			mikaeri = "Dankai.Iga4Tomoshibi.Mikaeri",
 			joken = { shurui = "HeikiZenin", heikiList = IGA4_TOMOSHIBI },
 			koka = {
 				{
@@ -1012,6 +1020,7 @@ definitions.Iga4 = {
 		{
 			id = "Inori",
 			mokuhyo = "DankaiIga4Inori",
+			mikaeri = "Dankai.Iga4Inori.Mikaeri",
 			-- 番の間だけ、岩爺を祭壇の中心から 8 の中に留める（#447。迎え撃ちで祭壇を離れず、狙撃の帯が祭壇の上に収まる）
 			joken = { shurui = "Taeru", jonin = "KariGanziRen", byo = 30, kyoten = "Saidan", tomeru = { hankei = 8 } },
 			koka = {
@@ -1386,6 +1395,9 @@ end
 -- 今の段の ID と目標の文を、サーバー（DankaiService）が workspace に書く Attribute。無いステージと全部済んだ後は空
 Dankai.IMA_ATTRIBUTE = "DankaiIma"
 Dankai.MOKUHYO_ATTRIBUTE = "DankaiMokuhyo"
+-- 今の段の見返りの 1 行（段の欄 mikaeri。#474）の符号を、サーバーが workspace に書く Attribute。目標の文を差し替えている
+-- 間（取り返せ・落とせ・救え）と、欄の無い段・段の無いステージは空
+Dankai.MIKAERI_ATTRIBUTE = "DankaiMikaeri"
 -- 今の段の、目標の指示で示す対象（taishoListOf を taishoText でつないだもの）を、サーバーが workspace に書く Attribute
 Dankai.TAISHO_ATTRIBUTE = "DankaiTaisho"
 
@@ -1533,6 +1545,21 @@ function Dankai.nokosuBunOf(attribute: unknown, active: boolean): string?
 		return nil
 	end
 	return attribute
+end
+
+-- 段 dan の見返りの 1 行の符号（MIKAERI_ATTRIBUTE に書く値。Moji.fugo。#474）。段が無いか、欄の無い段は空
+function Dankai.mikaeriFugoOf(dan: Dan?): string
+	local key = if dan then dan.mikaeri else nil
+	return if key then Moji.fugo(key) else ""
+end
+
+-- 目標の行の下に出す見返りの 1 行（#474）。attribute は workspace の MIKAERI_ATTRIBUTE の値、nokoshi は目標の行に出している
+-- 文（無ければ nil）。目標の行を出していない時と、値が空の時は nil。返すのは今の言語に解いた文
+function Dankai.mikaeriBunOf(attribute: unknown, nokoshi: string?): string?
+	if nokoshi == nil or type(attribute) ~= "string" or attribute == "" then
+		return nil
+	end
+	return Moji.toku(attribute)
 end
 
 -- 目標の文 bun（workspace の MOKUHYO_ATTRIBUTE の値か、届いた指示の文）を、画面に出す文にする（#392）。サーバーは表の目標の

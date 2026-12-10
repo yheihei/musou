@@ -204,6 +204,26 @@ local gyo: { { string } } = {
 		"六の門を抜けて脱出地点へ急げ！",
 		"Gate 6 to the Escape Point!",
 	},
+	-- 策の段の見返りの 1 行（#474。Dankai.luau の段の欄 mikaeri。目標の行の下に小さく出す）。伊賀4 の策 5 つ。英語は
+	-- GothamBold 18px で 280px 以内（MojiHyoIga4.spec）。灯と祈りは段の効果に合わせた（雨は最後の祈りの成功の効果で、灯を
+	-- 守り切ると祈りへ進む）
+	{
+		"Dankai.Iga4Monomi.Mikaeri",
+		"落とせば: 祭壇へ来る鉄砲隊が 1 つ減る",
+		"If taken: fewer guns at the altar",
+	},
+	{
+		"Dankai.Iga4Yodo.Mikaeri",
+		"落とせば: 尾根の鉄砲が祭壇へ向かない",
+		"If taken: no ridge guns at altar",
+	},
+	{
+		"Dankai.Iga4Kayaku.Mikaeri",
+		"落とせば: 鉄砲の込め直しが遅くなる",
+		"If taken: guns reload slower",
+	},
+	{ "Dankai.Iga4Tomoshibi.Mikaeri", "守れば: 雨乞いの祈りが始まる", "If held: the rain prayer begins" },
+	{ "Dankai.Iga4Inori.Mikaeri", "守れば: 雨で鉄砲が止まる", "If held: rain stops their guns" },
 	-- 段階の目標の指示（伊賀4「雑賀の山の決戦」の 1〜8 段。#416）。形は上の伊賀2 と同じ。日本語の元は Serifu.luau の
 	-- DankaiIga4*（1 文字でも違えば MojiHyoIga4.spec が落ちる）。場所と人の名前は MojiHyoNames の英語にそろえ、英語は
 	-- 知らせの並びの見出し（1 行）に 14px で入る長さ（docs/i18n/hud.md の「段階の目標（伊賀4）」）

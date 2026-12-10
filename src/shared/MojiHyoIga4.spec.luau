@@ -299,3 +299,60 @@ test(
 		end
 	end
 )
+
+-- 策の段の見返りの 1 行（#474。段の欄 mikaeri）。段 ID → 日本語・英語
+local MIKAERI: { [string]: { string } } = {
+	Monomi = { "落とせば: 祭壇へ来る鉄砲隊が 1 つ減る", "If taken: fewer guns at the altar" },
+	Yodo = { "落とせば: 尾根の鉄砲が祭壇へ向かない", "If taken: no ridge guns at altar" },
+	Kayaku = { "落とせば: 鉄砲の込め直しが遅くなる", "If taken: guns reload slower" },
+	Tomoshibi = { "守れば: 雨乞いの祈りが始まる", "If held: the rain prayer begins" },
+	Inori = { "守れば: 雨で鉄砲が止まる", "If held: rain stops their guns" },
+}
+-- 見返りの行の英語の上限（GothamBold 18px で 280px。#474 の PM判断）
+local MIKAERI_HABA = 280
+
+test(
+	"策の段の見返りの 1 行（#474）: 伊賀4 の策 5 つだけが欄を持ち、文は表にあって英語の画面で英語に解け、英語は 18px で 280px 以内。伊賀1〜3 の段には無い",
+	function()
+		local kazu = 0
+		for _, each in (Dankai.get(STAGE) :: Dankai.Teigi).dan do
+			local kitai = MIKAERI[each.id]
+			expect(`{each.id} {each.mikaeri ~= nil}`).toBe(`{each.id} {kitai ~= nil}`)
+			if kitai and each.mikaeri then
+				kazu += 1
+				expect(each.mikaeri).toBe(`Dankai.{STAGE}{each.id}.Mikaeri`)
+				expect(MojiHyo.ja[each.mikaeri]).toBe(kitai[1])
+				expect(MojiHyo.en[each.mikaeri]).toBe(kitai[2])
+				expect(string.match(kitai[2], "^[\32-\126]+$") ~= nil).toBe(true)
+				local haba = haba14(kitai[2]) * 18 / 14
+				if haba > MIKAERI_HABA then
+					error(`{each.id} の見返りの英語「{kitai[2]}」は 18px で約 {math.round(haba)}px`, 0)
+				end
+				-- サーバーが Attribute に書く符号を、画面が今の言語で解く。目標の行を出していない時は出さない
+				local fugo = Dankai.mikaeriFugoOf(each)
+				expect(Moji.toku(fugo, "ja")).toBe(kitai[1])
+				expect(Moji.toku(fugo, "en")).toBe(kitai[2])
+				expect(Dankai.mikaeriBunOf(fugo, nil)).toBe(nil)
+			end
+		end
+		expect(kazu).toBe(5)
+		for _, stageId in { "Iga1", "Iga2Shin", "Iga3" } do
+			local teigi = Dankai.get(stageId)
+			for _, each in (if teigi then teigi.dan else nil) or {} do
+				expect(`{stageId} {each.id} {each.mikaeri}`).toBe(`{stageId} {each.id} nil`)
+				expect(Dankai.mikaeriFugoOf(each)).toBe("")
+			end
+		end
+		expect(Dankai.mikaeriFugoOf(nil)).toBe("")
+		expect(Dankai.mikaeriBunOf("", "x")).toBe(nil)
+		expect(Dankai.mikaeriBunOf(nil, "x")).toBe(nil)
+		-- 表の見返りの行は、どれも段の欄から引かれる（余りが無い）
+		local hyo = 0
+		for _, gyo in MojiHyoHud do
+			if string.match(gyo[1], "^Dankai%..+%.Mikaeri$") then
+				hyo += 1
+			end
+		end
+		expect(hyo).toBe(5)
+	end
+)

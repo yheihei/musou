@@ -274,6 +274,8 @@ local function publish()
 	if bun then
 		local taisho = Dankai.taishoText(torikaesu)
 		workspace:SetAttribute(MOKUHYO_ATTRIBUTE, bun)
+		-- 差し替えた目標の文には、段の見返りの 1 行を添えない（#474）
+		workspace:SetAttribute(Dankai.MIKAERI_ATTRIBUTE, "")
 		workspace:SetAttribute(TAISHO_ATTRIBUTE, taisho)
 		if mae ~= taisho or kyuchiIma ~= (kyuchiBun ~= nil) then
 			torikaesuIma = taisho
@@ -297,6 +299,8 @@ local function publish()
 	workspace:SetAttribute(Dankai.KAE_ATTRIBUTE, "")
 	-- 段の目標の文は符号で書き（Serifu.fugoOf。Mokuhyo.textOf と同じ値。#392）、読む画面が今の言語の文に解く
 	workspace:SetAttribute(MOKUHYO_ATTRIBUTE, if dan then Serifu.fugoOf(dan.mokuhyo) or "" else "")
+	-- 段の見返りの 1 行（#474。欄の無い段・段の無いステージは空）
+	workspace:SetAttribute(Dankai.MIKAERI_ATTRIBUTE, Dankai.mikaeriFugoOf(dan))
 	workspace:SetAttribute(TAISHO_ATTRIBUTE, if current then Dankai.taishoText(Dankai.taishoListOf(current)) else "")
 	if mae then
 		torikaesuIma = nil

@@ -987,6 +987,20 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Serifu.Iga4TsuigekiMokuhyo` | 13 | 92px | 24.0 ／ 24.0 ／ 24.0px | 入る見込み |
 | `Serifu.Iga4Dan10Mokuhyo` | 16 | 102px | 24.0 ／ 24.0 ／ 24.0px | 入る見込み |
 
+#### 策の段の見返りの 1 行（伊賀4。#474）
+
+策の段の目標の行のすぐ下に、落とす・守ると何が得かを 1 行で小さく出す（`MokuhyoGyoController`。目標の行の字の 0.75 倍。段の表の欄 `mikaeri` のある段だけで、伊賀1〜3 には無い）。目標の文を「取り返せ！」「落とせ！」「救え！」へ差し替えている間は出さない。
+文は #474 の PM判断の案を段の効果（`Dankai.luau` の `moshi`）に合わせた。灯と最後の祈りは、雨が最後の祈りの成功の効果なので、灯を「守れば: 雨乞いの祈りが始まる」、祈りを「守れば: 雨で鉄砲が止まる」にした（案は灯「守れば: 雨で鉄砲が止まる」・祈り「守れば: 雨乞いが成る」）。物見は、落としても影分身 2 隊とイチヤが呼ぶ鉄砲隊は祭壇へ来て、来なくなるのは伏せ鉄砲 1 隊だけなので「祭壇へ来る鉄砲隊が 1 つ減る」にした（案は「雨乞いがばれず祭壇に兵が来ない」）。
+英語は GothamBold 18px で 280px 以内（`MojiHyoIga4.spec.luau` の見積もり。上の決まりを 18px にしたもの）。画面では確かめていない。
+
+| ID | 出る時 | 日本語 | 英訳案 | 18px での幅（推定） | 状態 |
+|---|---|---|---|---|---|
+| `Dankai.Iga4Monomi.Mikaeri` | 物見の策の番 | 落とせば: 祭壇へ来る鉄砲隊が 1 つ減る | If taken: fewer guns at the altar | 261px | 訳案 |
+| `Dankai.Iga4Yodo.Mikaeri` | 陽動の策の番 | 落とせば: 尾根の鉄砲が祭壇へ向かない | If taken: no ridge guns at altar | 252px | 訳案 |
+| `Dankai.Iga4Kayaku.Mikaeri` | 火薬の策の番 | 落とせば: 鉄砲の込め直しが遅くなる | If taken: guns reload slower | 226px | 訳案 |
+| `Dankai.Iga4Tomoshibi.Mikaeri` | 四方の灯の番 | 守れば: 雨乞いの祈りが始まる | If held: the rain prayer begins | 243px | 訳案 |
+| `Dankai.Iga4Inori.Mikaeri` | 最後の祈りの番 | 守れば: 雨で鉄砲が止まる | If held: rain stops their guns | 234px | 訳案 |
+
 ### 窮地の知らせと目標（伊賀3）
 
 #339（本人の依頼 2026-12-05「罠が発動 -> 味方将を救え -> 救えないと士気が下がる」）から、味方の将が伏兵に囲まれる罠（窮地。`Dankai.luau` の段の表の `kyuchi`。伊賀3 の 2 段の令と紫苑）の知らせと目標を出す。
