@@ -956,7 +956,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | ID | 出る時 | 日本語 | 英訳案 | 状態 | 備考 |
 |---|---|---|---|---|---|
 | `Serifu.DankaiIga4Chakujin` | 目標の行と知らせの並びの今の段の目標（出撃の直後） | 関の陣を落とせ！ | Capture the Barrier Camp! | 訳案 | 拠点は names.md の `Kyoten.Iga4.SekiJin.Name`。落とすは制圧の Capture（伊賀2 と同じ） |
-| `Serifu.DankaiIga4Monomi` | 目標の行と知らせの並びの今の段の目標（関の陣を制圧した後） | 祭壇を見張る物見を 3 つ落とせ！ | Take the 3 lookouts watching the altar! | 訳案 | 物見は西の物見台・中の林・東の沢（`Kyoten.Iga4.MonomiNishi.Name` の Lookout）。#491 で物見の意味を「祭壇の雨乞いを見張る物見」に替えた（前は「物見を 3 つ落とせ！」Capture 3 Lookouts!） |
+| `Serifu.DankaiIga4Monomi` | 目標の行と知らせの並びの今の段の目標（関の陣を制圧した後） | 祭壇を見張る物見を 3 つ落とせ！ | Take the 3 altar lookouts! | 訳案 | 物見は西の物見台・中の林・東の沢（`Kyoten.Iga4.MonomiNishi.Name` の Lookout）。#491 で物見の意味を「祭壇の雨乞いを見張る物見」に替えた（前は「物見を 3 つ落とせ！」Capture 3 Lookouts!） |
 | `Serifu.DankaiIga4Yodo` | 目標の行と知らせの並びの今の段の目標（物見の段が済んだ後） | 西の尾根口を取れ！ | Capture the Ridge Mouth! | 訳案 | 拠点は `Kyoten.Iga4.OneGuchi.Name`（名前に「西」は無いので訳さない）。段の条件は制圧 |
 | `Serifu.DankaiIga4Kayaku` | 目標の行と知らせの並びの今の段の目標（陽動の段が済んだ後） | 火薬蔵を 2 つ落とせ！ | Capture 2 Powder Stores! | 訳案 | `Kyoten.Iga4.KuraNishi.Name`・`KuraHigashi` の Powder Store |
 | `Serifu.DankaiIga4Tomoshibi` | 目標の行と知らせの並びの今の段の目標（火薬の段が済んだ後） | 祭壇の灯を 4 つ守り切れ！ | Protect the 4 Altar Lamps! | 訳案 | 灯は glossary.md の lamp。守り切るは伊賀3 の兵器と同じ Protect |

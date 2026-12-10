@@ -231,7 +231,7 @@ local gyo: { { string } } = {
 	{
 		"Serifu.DankaiIga4Monomi",
 		"祭壇を見張る物見を 3 つ落とせ！",
-		"Take the 3 lookouts watching the altar!",
+		"Take the 3 altar lookouts!",
 	},
 	{ "Serifu.DankaiIga4Yodo", "西の尾根口を取れ！", "Capture the Ridge Mouth!" },
 	{ "Serifu.DankaiIga4Kayaku", "火薬蔵を 2 つ落とせ！", "Capture 2 Powder Stores!" },

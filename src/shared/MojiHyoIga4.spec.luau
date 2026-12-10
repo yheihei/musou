@@ -24,7 +24,7 @@ local STAGE = "Iga4"
 -- 段の指示の英語。1〜8 段は DankaiIga4*、9 段から後は Iga4*Mokuhyo（#415）
 local EIGO: { [string]: string } = {
 	DankaiIga4Chakujin = "Capture the Barrier Camp!",
-	DankaiIga4Monomi = "Take the 3 lookouts watching the altar!",
+	DankaiIga4Monomi = "Take the 3 altar lookouts!",
 	DankaiIga4Yodo = "Capture the Ridge Mouth!",
 	DankaiIga4Kayaku = "Capture 2 Powder Stores!",
 	DankaiIga4Tomoshibi = "Protect the 4 Altar Lamps!",
