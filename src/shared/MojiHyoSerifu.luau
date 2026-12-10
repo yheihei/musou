@@ -13,6 +13,7 @@
 --   段の目標の文（DankaiIga2Shin*）は画面の文字の側（#418）で、ここには無い
 -- - 伊賀4 の 30 行（#416。docs/i18n/serifu-iga4.md）。開始・1〜8 段・何度も出る 3 行。伊賀1・2 と同じ行（退避・討ち取り）は
 --   足していない。9 段からの行と狐白が倒せるようになった時の一言は #415 で文が決まってから足す
+-- - 伊賀4 の窮地の 12 行（#462。不覚の台詞 6・お礼 6）。お礼の 5 行は伊賀3 の窮地でも出る
 
 local gyo: { { string } } = {
 	-- 開始の会話（EventScenes.luau の Iga1Start。通常の出撃は戦闘中の台詞の枠で流す）
@@ -514,6 +515,67 @@ local gyo: { { string } } = {
 		"Serifu.Iga4Ending.N02",
 		"結…",
 		"Yui...",
+	}, -- 伊賀4 の窮地（#407。#462）。罠にかかった将の不覚の台詞（2 段の伏せ鉄砲は餡音・咲耶・紫苑、3 段の久遠の伏兵はアトザ・
+	-- アウン・カルマ）と、救われた将のお礼の台詞。お礼は伊賀3 の窮地と同じ行（伊賀3 で足し直さない。同じキーは表の読み込みで止まる）
+	{
+		"Serifu.KyuchiFukakuFuseTeppoAnne",
+		"わわっ、草むらから鉄砲！？ ふ、不覚…撃たれっぱなしだよ！",
+		"Whoa, guns in the grass!? M-my bad... they keep shooting!",
+	},
+	{
+		"Serifu.KyuchiFukakuFuseTeppoSakuya",
+		"伏せ鉄砲…！ 不覚、囲まれて撃たれている",
+		"Hidden guns...! Careless. Surrounded and under fire.",
+	},
+	{
+		"Serifu.KyuchiFukakuFuseTeppoShion",
+		"ひっ…鉄砲が、沢の陰から…！ ふ、不覚です…！",
+		"Eek... guns, from behind the stream...! H-how careless...!",
+	},
+	{
+		"Serifu.KyuchiFukakuFukuheiAtoza",
+		"ちっ…不覚。久遠の伏兵か、囲まれた",
+		"Tch... careless. Kuon's ambush. I am surrounded.",
+	},
+	{
+		"Serifu.KyuchiFukakuFukuheiAun",
+		"くそっ、伏兵だと！？ 尾根の下に潜んでやがったか！",
+		"Damn, an ambush!? They were lurking below the ridge!",
+	},
+	{
+		"Serifu.KyuchiFukakuFukuheiKarma",
+		"…伏兵か。不覚だ、陽動を読まれていたな",
+		"...An ambush. Careless of me. They read our feint.",
+	},
+	{
+		"Serifu.KyuchiOreiAnne",
+		"ありがとー！ お礼に団子、半分あげるね！",
+		"Thank youuu! Here, half my dumplings for you!",
+	},
+	{
+		"Serifu.KyuchiOreiSakuya",
+		"助かったわ。…鉄砲の伏せ勢、覚えておく",
+		"You saved me. ...I will remember those hidden guns.",
+	},
+	{
+		"Serifu.KyuchiOreiShion",
+		"あ、ありがとうございます…！ もう、だめかと思いました…",
+		"Th-thank you so much...! I thought it was the end...",
+	},
+	{
+		"Serifu.KyuchiOreiAtoza",
+		"…すまん、助かった。この借りは戦で返す",
+		"...Forgive me. You saved me. I will repay this in battle.",
+	},
+	{
+		"Serifu.KyuchiOreiAun",
+		"ちっ、手間をかけたな。助かったぜ！",
+		"Tch, sorry for the trouble. Thanks, you saved me!",
+	},
+	{
+		"Serifu.KyuchiOreiKarma",
+		"糸は見えていた。切れなかっただけだ。…礼を言う",
+		"I saw the threads. I just could not cut them. ...Thank you.",
 	},
 }
 

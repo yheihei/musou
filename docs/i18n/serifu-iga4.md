@@ -1,7 +1,7 @@
 # 伊賀第4ステージの台詞の対訳表
 
-伊賀第4ステージ「雑賀の山の決戦」（`Iga4`）で出る台詞の英訳（1〜8 段は #416、9 段の裏切りから後は #415）。
-ここで足したのは 43 行（開始は #416 の PM判断 2026-12-09 17:10 で 6 行から 3 行にした）。一時退避と最終離脱（岩爺・咲耶・狐白と名の無い上忍の組）と討ち取りは伊賀1・2 と同じ行で、[serifu-iga1.md](serifu-iga1.md)・[serifu-iga2.md](serifu-iga2.md) にある。
+伊賀第4ステージ「雑賀の山の決戦」（`Iga4`）で出る台詞の英訳（1〜8 段は #416、9 段の裏切りから後は #415、窮地は #462）。
+ここで足したのは 55 行（開始は #416 の PM判断 2026-12-09 17:10 で 6 行から 3 行にした）。一時退避と最終離脱（岩爺・咲耶・狐白と名の無い上忍の組）と討ち取りは伊賀1・2 と同じ行で、[serifu-iga1.md](serifu-iga1.md)・[serifu-iga2.md](serifu-iga2.md) にある。
 原稿は [`docs/map/iga-4.md`](../map/iga-4.md) の「台詞」で、日本語の文は `Serifu.luau` の表と 1 文字も変えていない。
 英訳は開発の訳で、本人の確認は受けていない。仕組みは伊賀1（#393）のままで、足したのは表の行だけ。
 
@@ -11,7 +11,7 @@
 - 直すのは 2 か所: `MojiHyoSerifu.luau` の行と、下の表の同じ行。食い違うと `MojiHyoSerifu.spec.luau` が落ちる
 - 英語は印字できる ASCII だけで書く（三点リーダーは `...`）。波かっこと縦棒は書かない。台詞の中の引用は `'` で囲む
 - 日本語の文は `Serifu.luau` が元。表の日本語は写しで、違えば同じ spec が落ちる
-- 行を足す時は `MojiHyoSerifu.spec.luau` の `IGA4`・行数（43）・`TAIYAKU` の `kazu` を一緒に直す
+- 行を足す時は `MojiHyoSerifu.spec.luau` の `IGA4`・行数（55）・`TAIYAKU` の `kazu` を一緒に直す
 
 ## 出る場面
 
@@ -22,6 +22,7 @@
 | 段の始め | 2 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Dankai`。3 段の始め（2 段が済んだ時）に久遠、8 段の始め（7 段が済んだ時）に弁天 |
 | 9 段・追撃・10 段（#415） | 8 | 8 段が済んだ時の狐白の一言と、9 段・追撃が済んだ時の行（`Dankai.luau` の段の効果 `Serifu`）、追撃が済んだ時の孫市とアトザ（孫市の強敵の行の `taoseru`） |
 | 勝利の会話・勝った後・エンディング（#415） | 8 | `EventScenes.luau` の `Iga4KachiKaiwa`（決着の演出の中）・`Iga4Kachi`（勝った後のシーン）・`Iga4Ending`（続けて流すエンディング。最後に暗転） |
+| 窮地（#462） | 12 | `Dankai.luau` の `Iga4` の `kyuchi` の 5 行。罠にかかった将の不覚の台詞（`Kyuchi.luau` の `FUKAKU`）と、救われた時のお礼（`OREI`） |
 | 何度も出る行 | 3 | 狐白に近づいた時（遭遇の繰り返しの行）、呪いの釘にかかった時（罠の行の呪い）、雨で撃てなくなった鉄砲頭（飛び道具の種類の行の `AmeSerifu`） |
 
 - 開始と敗北の会話のシーンは無い。開始は戦闘中の台詞の枠で流す。勝った時は勝利の会話と、勝った後のシーン・エンディング（#415）
@@ -139,6 +140,25 @@
 | `Serifu.Iga4Kachi.K05` | アトザ | 連合を雑賀へ呼べば、結も付いてくる。…初めから、それが狙いか | Lure the alliance to Saika, and Yui follows. ...That was the aim from the start. | 勝った後のシーン |
 | `Serifu.Iga4Ending.N01` | 狐白 | …風魔、甲賀、雑賀、伊賀。四つ、そろった。 | ...Fuma, Koga, Saika, Iga. All four, gathered. | エンディング |
 | `Serifu.Iga4Ending.N02` | 岩爺 | 結… | Yui... | エンディング（#415 の本文の文）。この後に暗転 |
+
+### 窮地（12 行。#462）
+
+2 段の伏せ鉄砲（餡音・咲耶・紫苑）と 3 段の久遠の伏兵（アトザ・アウン・カルマ）の窮地（#407）。罠にかかった時の不覚の台詞と、救われた時のお礼。お礼の 5 行（咲耶のほか）は伊賀3 の窮地と同じ行で、伊賀3 の台詞（#421）では足し直さない。目標の文「{name}を救え！」（`Mokuhyo.Kyuchi`）は画面の文字で、[hud.md](hud.md) の「窮地の知らせと目標（伊賀3）」にある。
+
+| キー | 話者 | 日本語 | 英訳 | 備考 |
+|---|---|---|---|---|
+| `Serifu.KyuchiFukakuFuseTeppoAnne` | 餡音 | わわっ、草むらから鉄砲！？ ふ、不覚…撃たれっぱなしだよ！ | Whoa, guns in the grass!? M-my bad... they keep shooting! | 2 段の伏せ鉄砲・西（予兆に入った時）。不覚は軽口の my bad |
+| `Serifu.KyuchiFukakuFuseTeppoSakuya` | 咲耶 | 伏せ鉄砲…！ 不覚、囲まれて撃たれている | Hidden guns...! Careless. Surrounded and under fire. | 2 段の伏せ鉄砲・東。伏せ鉄砲は hidden guns |
+| `Serifu.KyuchiFukakuFuseTeppoShion` | 紫苑 | ひっ…鉄砲が、沢の陰から…！ ふ、不覚です…！ | Eek... guns, from behind the stream...! H-how careless...! | 2 段の伏せ鉄砲・東（咲耶より先に紫苑が入った時） |
+| `Serifu.KyuchiFukakuFukuheiAtoza` | アトザ | ちっ…不覚。久遠の伏兵か、囲まれた | Tch... careless. Kuon's ambush. I am surrounded. | 3 段の久遠の伏兵。伏兵は Ambush（glossary.md） |
+| `Serifu.KyuchiFukakuFukuheiAun` | アウン | くそっ、伏兵だと！？ 尾根の下に潜んでやがったか！ | Damn, an ambush!? They were lurking below the ridge! | 3 段の久遠の伏兵 |
+| `Serifu.KyuchiFukakuFukuheiKarma` | カルマ | …伏兵か。不覚だ、陽動を読まれていたな | ...An ambush. Careless of me. They read our feint. | 3 段の久遠の伏兵。陽動は feint |
+| `Serifu.KyuchiOreiAnne` | 餡音 | ありがとー！ お礼に団子、半分あげるね！ | Thank youuu! Here, half my dumplings for you! | 救われた時（伊賀3 と同じ行） |
+| `Serifu.KyuchiOreiSakuya` | 咲耶 | 助かったわ。…鉄砲の伏せ勢、覚えておく | You saved me. ...I will remember those hidden guns. | 救われた時 |
+| `Serifu.KyuchiOreiShion` | 紫苑 | あ、ありがとうございます…！ もう、だめかと思いました… | Th-thank you so much...! I thought it was the end... | 救われた時（伊賀3 と同じ行） |
+| `Serifu.KyuchiOreiAtoza` | アトザ | …すまん、助かった。この借りは戦で返す | ...Forgive me. You saved me. I will repay this in battle. | 救われた時（伊賀3 と同じ行） |
+| `Serifu.KyuchiOreiAun` | アウン | ちっ、手間をかけたな。助かったぜ！ | Tch, sorry for the trouble. Thanks, you saved me! | 救われた時（伊賀3 と同じ行） |
+| `Serifu.KyuchiOreiKarma` | カルマ | 糸は見えていた。切れなかっただけだ。…礼を言う | I saw the threads. I just could not cut them. ...Thank you. | 救われた時（伊賀3 と同じ行。糸は伊賀3 の奥曲輪の罠の文のまま訳した） |
 
 ## 長さ
 
