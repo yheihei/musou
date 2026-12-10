@@ -11,6 +11,7 @@ local Haichi = require("./Haichi")
 local Heiki = require("./Heiki")
 local Jonin = require("./Jonin")
 local KyotenKiki = require("./KyotenKiki")
+local Kyuchi = require("./Kyuchi")
 local Moji = require("./Moji")
 local MojiHyo = require("./MojiHyo")
 local Serifu = require("./Serifu")
@@ -184,6 +185,12 @@ test(
 			end
 		end
 		expect(#fugo >= 3).toBe(true)
+		-- どの兵器の拠点も、1 つの時の文が前の文のまま
+		for index, each in fugo do
+			expect(Moji.toku(Heiki.torikaeseFugoOf({ each }, false) :: string, "ja")).toBe(
+				`{namae[index]}を落とせ！`
+			)
+		end
 		for kazu = 1, 3 do
 			for _, ubawareta in { true, false } do
 				local f = table.move(fugo, 1, kazu, 1, {})
@@ -236,5 +243,61 @@ test(
 			end
 		end
 		expect(kazu > 0).toBe(true)
+	end
+)
+
+test(
+	"伊賀3 の窮地の目標の文（伊賀4 と同じ口。#462）は、日本語は名前の文で組んでいた前の文のまま、英語は日本語の字が残らず見出しに入る",
+	function()
+		local stage = Stages.get(STAGE) :: Stages.Stage
+		local haichi = Haichi.get(STAGE) :: Haichi.Haichi
+		local jonin: { [string]: Jonin.Jonin } = {}
+		for _, entry in Jonin.entriesOf(haichi, stage) do
+			jonin[entry.id] = Jonin.new(entry, { x = 0, z = 0 })
+		end
+		local sho: { string } = {}
+		for _, wana in (Dankai.get(STAGE) :: Dankai.Teigi).kyuchi or {} do
+			for _, id in wana.aite.kouho or {} do
+				if not jonin[id] then
+					error(`窮地 {wana.id} の相手 {id} が伊賀3 の上忍に無い`, 0)
+				end
+				if not table.find(sho, id) then
+					table.insert(sho, id)
+				end
+			end
+		end
+		expect(#sho >= 2).toBe(true)
+		local kazu = 0
+		local function miru(ids: { string })
+			kazu += 1
+			local fugo: { string } = {}
+			local namae: { string } = {}
+			for _, id in ids do
+				table.insert(fugo, jonin[id].displayFugo)
+				table.insert(namae, jonin[id].displayName)
+			end
+			local bun = Kyuchi.mokuhyoFugoOf(fugo) :: string
+			local nani = `窮地の目標 {table.concat(ids, "+")}`
+			expect(Moji.toku(bun, "ja")).toBe(`{GundanNotice.matomeNameOf(namae)}を救え！`)
+			local eigo = Moji.toku(bun, "en")
+			eigoDake(nani, eigo)
+			if haba14(eigo) > MIDASHI_SEMAI then
+				error(`{nani} の英語「{eigo}」は 14px で約 {math.round(haba14(eigo))}px`, 0)
+			end
+		end
+		for _, a in sho do
+			miru({ a })
+			for _, b in sho do
+				if b ~= a then
+					miru({ a, b })
+					for _, c in sho do
+						if c ~= a and c ~= b then
+							miru({ a, b, c })
+						end
+					end
+				end
+			end
+		end
+		expect(kazu > #sho).toBe(true)
 	end
 )
