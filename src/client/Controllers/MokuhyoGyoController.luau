@@ -27,9 +27,12 @@ local Ui = require(script.Parent.Parent.Ui)
 
 local MokuhyoGyoController = {}
 
--- 文字の大きさ、タッチの配置で縮んだときの実際の文字の下限、行の高さに足す余白、戦況の帯との間（ピクセル）
-local MOJI = 18
-local MOJI_MIN = 14
+-- 文字の大きさ、タッチの配置で縮んだときの実際の文字の下限、行の高さに足す余白、戦況の帯との間（ピクセル）。#479 の本人
+-- 2026-12-10「目的のフォントもう少し大きくしてもいいかも。ちっさすぎる」で 18・14 から 24・16。下限は、いちばん長い英語の
+-- 目標（Serifu.DankaiIga2ShinKyushutsu。GothamBold 18px で 342px、16px で約 304px）が、スマホの横持ち 749×388・667×375
+-- （行の実際の幅 560 × 倍率 = 339・328px）で 1 行に収まる大きさ（18 だと 667×375 で 4 つはみ出す）
+local MOJI = 24
+local MOJI_MIN = 16
 local YOHAKU = 6
 local AIDA = 2
 -- 文の頭の印（ミニマップの下の将の詳細と同じ菱形）
