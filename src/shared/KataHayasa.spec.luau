@@ -80,6 +80,30 @@ local function kaoBureOf(stageId: string): { [string]: Jonin.Entry }
 	return hyo
 end
 
+-- 全ステージの、全体に速い組の将（既定の組。#483）。人物 ID ごとに 1 つ（同じ ID は同じ型の表）。ID の順
+local function binsokuShoOf(): { Jonin.Entry }
+	local hyo: { [string]: Jonin.Entry } = {}
+	for stageId, stage in Stages.definitions do
+		local haichi = Haichi.get(stageId)
+		if not haichi then
+			continue
+		end
+		for _, entry in Jonin.entriesOf(haichi, stage) do
+			if entry.tsuyosa == BINSOKU then
+				hyo[entry.id] = entry
+			end
+		end
+	end
+	local list: { Jonin.Entry } = {}
+	for _, entry in hyo do
+		table.insert(list, entry)
+	end
+	table.sort(list, function(a, b)
+		return a.id < b.id
+	end)
+	return list
+end
+
 -- 将 entry が出す型（人物の型と、仮の役の試験用の型。伊賀3 は仮の役の型を出撃から入れている）
 local function kataListOf(entry: Jonin.Entry): { Kata.Entry }
 	return Kata.listOf(entry.shuryo, nil, entry.id, true)
@@ -315,12 +339,11 @@ test(
 )
 
 test(
-	"伊賀3 の 7 人は、通常の型の秒が 1/1.2、大技は予備動作が同じで後が 1/1.2。判定の実時間を写しで戻すと表の時刻と骨の動きの打つ時刻になる",
+	"全体に速い組の将（伊賀1〜4 の名前のある敵将と首領。#483）は、通常の型の秒が 1/1.2、大技は予備動作が同じで後が 1/1.2。判定の実時間を写しで戻すと表の時刻と骨の動きの打つ時刻になる",
 	function()
-		local iga3 = kaoBureOf("Iga3")
 		local hayasa = Kata.hayasaOf(BINSOKU)
-		for _, id in SHICHININ do
-			local entry = iga3[id]
+		for _, entry in binsokuShoOf() do
+			local id = entry.id
 			local jonin = Jonin.new(entry, { x = 0, z = 0 })
 			expect(jonin.tsuyosa).toBe(BINSOKU)
 			local attackSpeed = jonin.stats.AttackSpeed
@@ -331,9 +354,11 @@ test(
 				local moto = Kata.timelineOf(def, attackSpeed)
 				local hayai = Kata.timelineOf(def, attackSpeed, Kata.hayasaOf(jonin.tsuyosa))
 				local utsushi = Kata.utsushiOf(def, attackSpeed, Kata.hayasaOf(jonin.tsuyosa))
-				-- 7 人の型は割らない型なので、組を付けない時の秒は表の秒
-				expect({ label, def.Tosoku } :: { any }).toEqual({ label, true } :: { any })
-				expect(moto.Startup).toBe(def.YobiDosa)
+				-- 人物ごとの骨の動きの型（Tosoku）は割らない型なので、組を付けない時の秒は表の秒。公開したクリップの型（伊賀1 の
+				-- アウン・カルマ・アトザ）は攻撃の速さで割った秒で、クリップは型の長さに合わせて流す（JoninKotaiService の playMotion）
+				local mei = Ugoki.kataMeiOf(id, kata.id)
+				expect({ label, def.Tosoku == true } :: { any }).toEqual({ label, mei ~= nil } :: { any })
+				expect(moto.Startup).toBeNear(if def.Tosoku then def.YobiDosa else def.YobiDosa / attackSpeed, SA)
 				local motoHits, hits = ActionState.hits(moto), ActionState.hits(hayai)
 				expect({ label, #hits } :: { any }).toEqual({ label, #motoHits } :: { any })
 				if KataHayasa.ogataKa(def) then
@@ -371,8 +396,10 @@ test(
 				end
 				expect(KataHayasa.motoOf(utsushi, ActionState.duration(hayai))).toBeNear(ActionState.duration(moto), SA)
 				-- 骨の動き。当たりの瞬間に、速さ 1 の時と同じ打つ姿（動きの utsu・utsuRetsu の秒）が来て、型の終わりに動きも終わる
-				local mei = Ugoki.kataMeiOf(id, kata.id)
-				local clip = if mei then Ugoki.clipOf(id, mei) else nil
+				if not mei then
+					continue
+				end
+				local clip = Ugoki.clipOf(id, mei)
 				if not clip then
 					error(`{label} の骨の動きが無い`)
 				end
@@ -391,13 +418,12 @@ test(
 )
 
 test(
-	"伊賀3 の 7 人は、踏み込む距離と判定の位置が同じ、飛ぶ物の速さと長さが同じ、型の間隔が 1/1.2、歩きが 1.2 倍。体力・攻撃・防御は同じ",
+	"全体に速い組の将（伊賀1〜4 の名前のある敵将と首領。#483）は、踏み込む距離と判定の位置が同じ、飛ぶ物の速さと長さが同じ、型の間隔が 1/1.2、歩きが 1.2 倍。体力・攻撃・防御は同じ",
 	function()
-		local iga3 = kaoBureOf("Iga3")
 		local hayasa = Kata.hayasaOf(BINSOKU)
 		local fumikomu, tobu = 0, 0
-		for _, id in SHICHININ do
-			local entry = iga3[id]
+		for _, entry in binsokuShoOf() do
+			local id = entry.id
 			local jonin = Jonin.new(entry, { x = 0, z = 0 })
 			local nashi = Jonin.new({
 				id = entry.id,
@@ -554,11 +580,10 @@ test(
 test(
 	"型の見た目が持つ秒（Nokori・GamenByo・ShimeMachi）は同じ速さで縮めた写しで描く。当たりから届く秒 Nobi・大きさ・数・色は同じで、型の表は書き換えない",
 	function()
-		local iga3 = kaoBureOf("Iga3")
 		local hayasa = Kata.hayasaOf(BINSOKU)
 		local kazu, shime = 0, 0
-		for _, id in SHICHININ do
-			for _, kata in kataListOf(iga3[id]) do
+		for _, entry in binsokuShoOf() do
+			for _, kata in kataListOf(entry) do
 				local def = kata.def.Enshutsu
 				if not def then
 					continue
@@ -623,13 +648,13 @@ local function hanteiTodokuOf(shapeDef: Config.ShapeDef, nagasa: number): number
 end
 
 test(
-	"伊賀3 の 7 人の当たりの飾り（宇迦の焔札・コンガのつぶて・咲耶の乱舞の手裏剣ほか）の先は、速さ 1.2 でも判定の先と同じずれで届く。飛ぶ物の判定は直線の Speed のまま",
+	"全体に速い組の将（伊賀3 の 7 人ほか。#483）の当たりの飾り（宇迦の焔札・コンガのつぶて・咲耶の乱舞の手裏剣ほか）の先は、速さ 1.2 でも判定の先と同じずれで届く。飛ぶ物の判定は直線の Speed のまま",
 	function()
 		local hayasa = Kata.hayasaOf(BINSOKU) :: number
 		expect(hayasa).toBe(1.2)
 		local mita: { [string]: boolean } = {}
-		for _, id in SHICHININ do
-			for _, kata in kataListOf(kaoBureOf("Iga3")[id]) do
+		for _, entry in binsokuShoOf() do
+			for _, kata in kataListOf(entry) do
 				local def = kata.def.Enshutsu
 				if not def then
 					continue
