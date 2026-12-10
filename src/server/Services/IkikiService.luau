@@ -6,7 +6,7 @@
 -- - 出撃（StageService.started）で、配置（出撃した人数ぶんの加勢の上忍を足した配置）から行き来する将を引く。ロビーへ戻ったら
 --   手放す
 -- - 戦闘のフェーズの間、TICK 秒ごとに、将の位置（JoninService の位置。個体が出ていれば体、出ていなければ率いる部隊の位置）が
---   今の行き先の拠点の範囲に入ったかを見る。着いたら tsuita（将のキャラクター ID・拠点 ID・戦闘からの秒）を出して次の行き先へ。
+--   今の行き先の拠点の中心から Config.luau の Ikiki 節の TsukuHankei の内に入ったかを見る。着いたら tsuita（将のキャラクター ID・拠点 ID・戦闘からの秒）を出して次の行き先へ。
 --   援軍の門（EngunMonService）が受けて、その拠点の門を 1 回補充する
 -- - 将が戦場にいない間（倒れた・まだ着いていない）は数えない。戻ったら、いる拠点を着いたに数えずに次から向かう
 -- - 行き先は HoshinService が ikisakiOf で読み、防衛の部隊の担当の拠点の代わりに判断へ渡す（道・迎え撃ち・交戦は防衛のまま）
@@ -20,6 +20,7 @@
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Ikiki = require(ReplicatedStorage.Shared.Ikiki)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
@@ -148,7 +149,12 @@ local function susumeru()
 			Ikiki.hajimeru(item.jotai, shogun.narabi, nakaOf(item, position), now)
 		end
 		local kekka, saki = Ikiki.susumeru(item.jotai, shogun.narabi, jibun, function(id: string): boolean
-			return KyotenService.contains(id, position)
+			local center = KyotenService.centerOf(id)
+			if not center then
+				return false
+			end
+			local dx, dz = position.x - center.x, position.z - center.z
+			return dx * dx + dz * dz <= Config.Ikiki.TsukuHankei * Config.Ikiki.TsukuHankei
 		end, now)
 		if kekka and saki then
 			table.insert(item.tsuki, { at = byoOf(now), kyoten = saki, kekka = kekka })
@@ -195,15 +201,17 @@ end
 local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpIkiki",
-		"[<将のキャラクター ID>]",
+		"[<将のキャラクター ID|all>] [<位置の記録の件数>]",
 		"持ち場を行き来する将（#452）ごとの、部隊 butai・行き来する拠点の並び narabi・今の行き先 ikisaki・戦場にいるか iru・"
 			.. "着いた記録 tsuki（戦闘からの秒 at・拠点 kyoten・結果 kekka Tsuita か Tsumari）と、1 秒ごとの位置の記録 ichi"
 			.. "（at・将の位置 x z・その時の行き先 saki・いる並びの拠点 naka・個体が出ているか kotai・率いる部隊の位置 bx bz。"
-			.. "新しい 900 件）を JSON で返す。将を渡すとその将だけ",
-		function(joninId)
+			.. "残すのは新しい 900 件）を JSON で返す。将を渡すとその将だけ（all で全員）。位置の記録は新しいものから件数だけ"
+			.. "（省くと 120 件 = 2 分）",
+		function(joninId, kensu)
+			local kazu = if kensu ~= nil then DebugCommand.toNumber(kensu, "件数") else 120
 			local list = {}
 			for _, item in items do
-				if type(joninId) == "string" and item.shogun.jonin ~= joninId then
+				if type(joninId) == "string" and joninId ~= "all" and item.shogun.jonin ~= joninId then
 					continue
 				end
 				table.insert(list, {
@@ -213,7 +221,7 @@ local function registerDebugCommands()
 					ikisaki = IkikiService.ikisakiOf(item.shogun.butai),
 					iru = item.iru,
 					tsuki = item.tsuki,
-					ichi = item.ichi,
+					ichi = table.move(item.ichi, math.max(#item.ichi - kazu + 1, 1), #item.ichi, 1, {}),
 				})
 			end
 			return HttpService:JSONEncode({

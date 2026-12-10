@@ -2,29 +2,33 @@
 local Config = require("./Config")
 local Haichi = require("./Haichi")
 local Ikiki = require("./Ikiki")
+local KaseiJonin = require("./KaseiJonin")
 local Stages = require("./Stages")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
 -- Config.luau の値を調整しても変わらないよう、決まりのテストでは決まった値を使う
-local PARAMS: Ikiki.Params = { TsumariByo = 60 }
+local PARAMS: Ikiki.Params = { TsukuHankei = 20, TsumariByo = 60 }
 local NARABI = { "SakuNaka", "Yagura" }
 
 local function zenbu(_id: string): boolean
 	return true
 end
 
--- 拠点 id の範囲に将がいるか（naka の拠点だけ）
+-- 将が拠点の着いた内にいるか（naka の拠点だけ）
 local function naka(id: string?): (string) -> boolean
 	return function(kyoten: string): boolean
 		return kyoten == id
 	end
 end
 
-test("Config の値（仮）: 60 秒たっても着かなければ次の行き先へ", function()
-	expect(Config.Ikiki).toEqual({ TsumariByo = 60 })
-end)
+test(
+	"Config の値（仮）: 拠点の中心から 20 の内で着いた、60 秒たっても着かなければ次の行き先へ",
+	function()
+		expect(Config.Ikiki).toEqual({ TsukuHankei = 20, TsumariByo = 60 })
+	end
+)
 
 test(
 	"配置の欄: 伊賀4 のイチヤだけが中の柵と本山の鉄砲櫓を行き来する（配置の拠点は中の柵）",
@@ -37,6 +41,12 @@ test(
 			expect(Ikiki.listOf(Haichi.get(stageId))).toEqual({})
 		end
 		expect(Ikiki.listOf(nil)).toEqual({})
+		-- サーバーが読む配置（出撃した人数ぶんの加勢の上忍を足した配置）にも欄が残る
+		for _, ninzu in { 1, 4 } do
+			expect(Ikiki.listOf(KaseiJonin.haichiOfStage("Iga4", ninzu))).toEqual({
+				{ butai = "TekiIchiya", jonin = "KariIchiya", gun = "Tekigun", tanto = "SakuNaka", narabi = NARABI },
+			})
+		end
 	end
 )
 
@@ -96,6 +106,16 @@ test(
 		-- 次の行き先の時計は詰まった時から数え直す
 		expect((Ikiki.susumeru(jotai, NARABI, zenbu, naka(nil), 219, PARAMS))).toBe(nil)
 		expect((Ikiki.susumeru(jotai, NARABI, zenbu, naka(nil), 220, PARAMS))).toBe("Tsumari")
+		-- 中の柵に立ったまま（交戦・扉の前）詰まりで行き先が中の柵に替わっても、着いたに数えない。一度出て戻ったら着いた
+		local tachi = Ikiki.new(NARABI, "SakuNaka", 0)
+		expect((Ikiki.susumeru(tachi, NARABI, zenbu, naka("SakuNaka"), 60, PARAMS))).toBe("Tsumari")
+		for t = 61, 119 do
+			expect((Ikiki.susumeru(tachi, NARABI, zenbu, naka("SakuNaka"), t, PARAMS))).toBe(nil)
+		end
+		-- 60 秒たってまた詰まり（行き先は鉄砲櫓へ）。中の柵で補充は流れない
+		expect((Ikiki.susumeru(tachi, NARABI, zenbu, naka("SakuNaka"), 120, PARAMS))).toBe("Tsumari")
+		expect((Ikiki.susumeru(tachi, NARABI, zenbu, naka(nil), 121, PARAMS))).toBe(nil)
+		expect((Ikiki.susumeru(tachi, NARABI, zenbu, naka("Yagura"), 130, PARAMS))).toBe("Tsuita")
 	end
 )
 

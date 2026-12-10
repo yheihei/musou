@@ -2,7 +2,9 @@
 -- 持ち場を行き来する将（#452 の PM判断。伊賀4 のイチヤの伝令）。配置の部隊の欄 ikiki（Haichi.luau。拠点 ID の並び）を書いた
 -- 防衛の上忍の部隊は、並びの拠点を順に回る。人物・ステージ ID では分けない（欄のある部隊だけ動く）。Roblox に依存しない。
 --
--- - 今の行き先は並びの番 ban の拠点。将がその拠点の範囲に入ったら「着いた」で、次の番（最後の次は最初）へ向かう
+-- - 今の行き先は並びの番 ban の拠点。将がその拠点の中心から Config.luau の Ikiki 節の TsukuHankei の内に入ったら「着いた」で、
+--   次の番（最後の次は最初）へ向かう。行き先になってから一度もその内の外に出ていなければ着いたに数えない（詰まりで行き先が
+--   替わった時に、その拠点に立ったままの将が着いたことにならない）
 -- - 並びの拠点のうち将の軍のものでない拠点は飛ばす。将の軍のものが 2 つより少なければ行き来しない（行き先 nil。呼ぶ側は配置の
 --   担当の拠点のまま、今までどおりの防衛にする）
 -- - 向かい始めてから Config.luau の Ikiki 節の TsumariByo 秒たっても着かなければ「詰まり」で、着いたとせずに次の番へ向かう
@@ -16,8 +18,9 @@ local Haichi = require("./Haichi")
 
 export type Params = Config.IkikiSection
 
--- 将ごとの状態。ban は今の行き先の並びの番、mukaiAt は今の行き先へ向かい始めた時刻（秒）
-export type Jotai = { ban: number, mukaiAt: number }
+-- 将ごとの状態。ban は今の行き先の並びの番、mukaiAt は今の行き先へ向かい始めた時刻（秒）、soto は今の行き先になってから
+-- 将がその拠点の着いた内の外にいたことがあるか
+export type Jotai = { ban: number, mukaiAt: number, soto: boolean }
 
 -- Tsuita は行き先に着いた、Tsumari は TsumariByo 秒たっても着かずに次へ向かった
 export type Kekka = "Tsuita" | "Tsumari"
@@ -72,11 +75,12 @@ function Ikiki.hajimeru(jotai: Jotai, narabi: { string }, naka: string?, now: nu
 		jotai.ban = ban % #narabi + 1
 	end
 	jotai.mukaiAt = now
+	jotai.soto = false
 end
 
 -- 始まりの状態（配置の拠点 tanto にいるものとして、その次の番から）
 function Ikiki.new(narabi: { string }, tanto: string, now: number): Jotai
-	local jotai = { ban = 1, mukaiAt = now }
+	local jotai = { ban = 1, mukaiAt = now, soto = false }
 	Ikiki.hajimeru(jotai, narabi, tanto, now)
 	return jotai
 end
@@ -92,7 +96,7 @@ function Ikiki.ikisakiOf(jotai: Jotai, narabi: { string }, jibun: (string) -> bo
 	return if ban then narabi[ban] else nil
 end
 
--- 時刻 now まで進める。tsuita(拠点 ID) は将がその拠点の範囲の中にいるか。返り値は結果（着いた・詰まり。どちらでもなければ
+-- 時刻 now まで進める。tsuita(拠点 ID) は将がその拠点の着いた内（中心から TsukuHankei）にいるか。返り値は結果（着いた・詰まり。どちらでもなければ
 -- nil）と、その時の行き先（結果が nil なら今の行き先。行き来しない間は nil）
 function Ikiki.susumeru(
 	jotai: Jotai,
@@ -112,17 +116,22 @@ function Ikiki.susumeru(
 		-- 行き先が将の軍のものでなくなったので、次の拠点へ向かい直す
 		jotai.ban = ban
 		jotai.mukaiAt = now
+		jotai.soto = false
 	end
 	local saki = narabi[ban]
 	local kekka: Kekka? = nil
-	if tsuita(saki) then
+	if not tsuita(saki) then
+		jotai.soto = true
+	elseif jotai.soto then
 		kekka = "Tsuita"
-	elseif now - jotai.mukaiAt >= p.TsumariByo then
+	end
+	if not kekka and now - jotai.mukaiAt >= p.TsumariByo then
 		kekka = "Tsumari"
 	end
 	if kekka then
 		jotai.ban = ban % #narabi + 1
 		jotai.mukaiAt = now
+		jotai.soto = false
 	end
 	return kekka, saki
 end
