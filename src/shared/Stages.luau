@@ -74,7 +74,7 @@ export type Stage = {
 	shuryoDoko: boolean?,
 	-- 首領の強さの組（Config.luau の Stats 節の TsuyosaKumi の組の名前。#228）。部隊の tsuyosa（Haichi.luau）と同じ仕組みで、
 	-- このステージに出る首領の基本の能力値に組の倍率が掛かる（Jonin.entriesOf）。人物でなくステージに書くので、同じ人物の
-	-- ほかのステージの値は変わらない。省いた軍は 1 倍
+	-- ほかのステージの値は変わらない。省いた軍は、敵軍の名前のある首領なら既定の組（Stats 節の TsuyosaKihon。#483）、ほかは 1 倍
 	shuryoTsuyosa: { mikatagun: string?, tekigun: string? }?,
 	-- 敵軍に予備兵を持たせないか（#159 の PM判断 2026-11-21、本人「敵の兵力はかなり多くしつつ、イベント以外で
 	-- 再出撃しない」）。true のステージでは、敵軍の軍団は開始時も段の効果で出たときも予備兵 0（将の再起・増援なし）。
@@ -360,9 +360,6 @@ local definitions: { [string]: Stage } = {
 			mikatagun = "Hayate",
 			tekigun = "KariGanziJo",
 		},
-		-- 敵軍の首領の岩爺は、名前のある敵将の部隊（Haichi.luau）と同じ強さの組で全体に 1.2 倍速い（#426 の本人の依頼
-		-- 2026-12-08。移動・型の速さ・型の間隔。倍率は Config.luau の Stats 節の TsuyosaKumi の Binsoku）
-		shuryoTsuyosa = { tekigun = "Binsoku" },
 		npcs = {
 			"Atoza",
 			"Aun",
@@ -453,9 +450,6 @@ local definitions: { [string]: Stage } = {
 			mikatagun = "Hayate",
 			tekigun = "KariMagoichi",
 		},
-		-- 敵軍の首領の孫市は、伊賀3 の岩爺と同じく強さの組 Binsoku で全体に 1.2 倍速い（#483 の本人の依頼 2026-12-10。
-		-- 名前のある敵将の部隊（Haichi.luau）と同じ組。倍率は Config.luau の Stats 節の TsuyosaKumi の Binsoku）
-		shuryoTsuyosa = { tekigun = "Binsoku" },
 		npcs = {
 			"Atoza",
 			"Aun",

@@ -243,7 +243,7 @@ test(
 )
 
 test(
-	"首領の強さの組はステージから引く。伊賀2 の同行するハヤテの体力の上限は 756（令たち 600 の 1.26 倍）で、ほかのステージのハヤテと敵軍の首領は変わらない（#228）",
+	"首領の強さの組はステージから引く。伊賀2 の同行するハヤテの体力の上限は 756（令たち 600 の 1.26 倍）で、ほかのステージのハヤテは変わらない（#228）。敵軍の名前のある首領は既定の組（#483）",
 	function()
 		local scale = Config.Stats.MikatagunScale
 		local shuryoMax = Config.Stats.Shuryo.MaxHealth
@@ -274,13 +274,11 @@ test(
 					-- 組は配置の組として残り、求め直しても戻らない（setTsuyosa の nil）
 					Jonin.setTsuyosa(shuryo, nil)
 					expect(shuryo.stats.MaxHealth).toBeNear(756, 1e-9)
-				elseif e.tsuyosa == "Binsoku" then
-					-- 伊賀3 の敵軍の首領の岩爺は、全体に 1.2 倍速い組（#426）。体力・攻撃・防御・攻撃の速さは首領のままで、
+				elseif e.gun == "Tekigun" and not Characters.yakuKa(e.id) then
+					-- 敵軍の名前のある首領（伊賀1 のアトザ・伊賀3 の岩爺・伊賀4 の孫市）は、ステージに書かなくても既定の組
+					-- （Stats 節の TsuyosaKihon。#483）で全体に 1.2 倍速い（#426）。体力・攻撃・防御・攻撃の速さは首領のままで、
 					-- 移動だけが 1.2 倍（型の速さと間隔は能力値でない。KataHayasa.spec.luau）
-					-- 伊賀4 の首領の孫市も同じ組（#483）
-					local kitai = if stageId == "Iga4" then "KariMagoichi" else "KariGanziJo"
-					expect({ stageId, e.gun, e.id } :: { any }).toEqual({ stageId, "Tekigun", kitai } :: { any })
-					expect(stageId == "Iga3" or stageId == "Iga4").toBe(true)
+					expect({ stageId, e.id, e.tsuyosa } :: { any }).toEqual({ stageId, e.id, "Binsoku" } :: { any })
 					expect(shuryo.stats.MaxHealth).toBeNear(shuryoMax, 1e-9)
 					expect(shuryo.stats.Attack).toBeNear(Config.Stats.Shuryo.Attack, 1e-9)
 					expect(shuryo.stats.Defense).toBeNear(Config.Stats.Shuryo.Defense, 1e-9)
@@ -526,7 +524,7 @@ test(
 )
 
 test(
-	"強さの組は配置の部隊から引く。伊賀2 の追手の 5 隊の将は追手の組で、最初の出会いと七の砦の咲耶・狐白は組が無い（#232）",
+	"強さの組は配置の部隊から引く。伊賀2 の追手の 5 隊の将は追手の組で、最初の出会いと七の砦の咲耶・狐白は既定の組（#232 #483）",
 	function()
 		local haichi = Haichi.get("Iga2Shin") :: Haichi.Haichi
 		local stage = Stages.get("Iga2Shin") :: Stages.Stage
@@ -538,16 +536,29 @@ test(
 				kumiOf[e.id] = e.tsuyosa
 			end
 		end
+		-- 部隊に組を書かない名前のある敵将は既定の組（Stats 節の TsuyosaKihon。#483）。護衛・近習は名前の無い役で組が無い
+		local kihon = Config.Stats.TsuyosaKihon
 		expect(kumiOf).toEqual({
 			KariOite1 = "Oite",
 			KariOite2 = "Oite",
 			KariOite3 = "Oite",
 			KariMugen1 = "Oite",
 			KariMugen2 = "Oite",
+			KariSakuya = kihon,
+			KariKohaku = kihon,
+			KariGanzi = kihon,
+			KariGanziAto = kihon,
+			KariSakuyaAto = kihon,
+			KariKohakuAto = kihon,
+			KariGanziGen1 = kihon,
+			KariGanziGen2 = kihon,
+			KariGanziGen3 = kihon,
 			-- 同行する首領の組（ステージの shuryoTsuyosa。#228）
 			Hayate = "Doko",
 		})
-		for _, id in { "KariSakuya", "KariKohaku", "KariSakuyaAto", "KariKohakuAto", "KariGanzi" } do
+		for _, id in
+			{ "KariSakuya", "KariKohaku", "KariSakuyaAto", "KariKohakuAto", "KariGanzi", "KariGoei1", "KariGoei2" }
+		do
 			expect(iru[id]).toBe(true)
 		end
 		-- サーバーは、加勢の上忍を足した配置から顔ぶれを作る（JoninService。KaseiJonin.haichiOf）。1 人でも 2 人以上でも、

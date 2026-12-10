@@ -28,6 +28,8 @@ export type StatsSection = {
 	NpcKomoku: { [string]: { [string]: number } },
 	-- 強さの組ごとの倍率。項目は能力値の名前（Stats.names）と、型の間隔の倍率 KataKankaku（#331。省くと 1）
 	TsuyosaKumi: { [string]: { [string]: number } },
+	-- 敵軍の名前のある将と首領の既定の組（TsuyosaKumi の組の名前。#483）
+	TsuyosaKihon: string,
 	KataOmomi: { [string]: { [string]: number } },
 	MikatagunScale: number,
 	DefenseHalf: number,
@@ -3747,7 +3749,7 @@ local Config: Config = {
 		},
 		-- 強さの組ごとの、項目ごとの倍率（NpcKomoku と同じ所で、書いた項目にだけ掛ける。Stats.npcBaseOf）。組は人物でなく部隊に
 		-- 書く（Haichi.luau の部隊の tsuyosa と、Dankai.luau の oiteMugen の tsuyosa。首領はステージに書く。Stages.luau の
-		-- shuryoTsuyosa）。同じ人物でも、出方で強さを変えられる。
+		-- shuryoTsuyosa。書かない敵軍の将は既定の TsuyosaKihon）。同じ人物でも、出方で強さを変えられる。
 		-- Oite は追手として出た部隊の将（#232 の本人の依頼 2026-12-01「敵追手のキャラは1.5倍強くして」。PM判断で攻撃と体力。
 		-- 一の砦の追手 3 隊・無限の追手の名の無い 2 隊・無限の追手として出し直した回の咲耶と狐白。兵数は変えない）
 		-- Doko は同行する味方軍の首領（伊賀2 のハヤテ。Stages.luau の shuryoTsuyosa。本人 2026-12-02「ハヤテのHPの方を調整しようか。
@@ -3760,8 +3762,9 @@ local Config: Config = {
 		-- （= 1/1.4。1.2〜2.0 秒 → 0.84〜1.4 秒）で攻めの手数だけを増やす。予兆・判定・後隙と、型ごとの待ち（Machi・HajimeMachi）は
 		-- 縮めない
 		-- Binsoku は全体に 1.2 倍速い将（#426 の本人の依頼 2026-12-08「伊賀3の名前付きの敵武将、全体的な速度を今の1.2倍にして。
-		-- ちょっとトロくて」。伊賀3 の咲耶・於兎・宇迦・おえん・コンガ・イズナの部隊と、敵軍の首領の岩爺。狐白でない者は
-		-- Kyoteki のまま）。移動 1.2 倍、型の速さ 1.2 倍、型の間隔 1/1.2。仮の値で、遊んで決める。体力・攻撃・防御は変えない
+		-- ちょっとトロくて」）。移動 1.2 倍、型の速さ 1.2 倍、型の間隔 1/1.2。仮の値で、遊んで決める。体力・攻撃・防御は変えない。
+		-- 敵軍の名前のある将と首領の既定の組（下の TsuyosaKihon。#483 の本人の依頼 2026-12-10「敵将のスピードとかそういうの、
+		-- 基本的にこの設定が通常になるようにしようか」）
 		-- KataHayasa は能力値でなく、型の速さ（KataHayasa.luau。Kata.hayasaOf・Kata.timelineOf。省くと 1）。攻撃の速さで割らない型
 		-- （Tosoku）にも掛かり、判定の秒・骨の動きの流す速さ・型の演出の秒が同じ写しで速くなる。大技（無双乱舞 MusouHatsudo と
 		-- チャージ Charge）は予兆（予備動作）を縮めず、その後の判定と後隙だけを速くする。型の表の秒・踏み込む距離・飛ぶ物の
@@ -3772,6 +3775,10 @@ local Config: Config = {
 			Kyoteki = { WalkSpeed = 1.6, AttackSpeed = 1.4, KataKankaku = 0.7 },
 			Binsoku = { WalkSpeed = 1.2, KataHayasa = 1.2, KataKankaku = 1 / 1.2 },
 		},
+		-- 敵軍の上忍と首領で、部隊（Haichi.luau の tsuyosa）にもステージ（Stages.luau の shuryoTsuyosa）にも組が書かれていない時の
+		-- 組（#483。Jonin.kihonTsuyosaOf）。名前の無い役（Characters.luau の yaku）と味方軍の将には掛けない。違う組を書いた部隊・
+		-- ステージは、その組に置き換わる（組は 1 将に 1 つ）
+		TsuyosaKihon = "Binsoku",
 		-- 強さの組ごとの、型の抽選の重みに掛ける倍率（#331。KataOmomi.luau。型の表は写さず、抽選の時だけ掛ける。組の無い将と
 		-- 表に無い組は 1 倍）。Kawashi は横へ抜ける動きを持つ型（型の Kawashi。狐白の変わり身）で、強敵は多く選んで動き回る
 		-- （間合いの中の抽選で、変わり身 4/14 → 8/18）。仮の値

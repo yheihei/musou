@@ -53,6 +53,10 @@ export type Character = {
 	-- 付いてくる人物（Tsuiju.shuryoKakuKa）と上忍・首領の個体（Jonin.shuryoKakuKa）が同じ欄を読む（shuryoKakuKa）。
 	-- 役目（首領として本陣にとどまる・型の表・能力値・名前の表記）は変えない。書かない人物は、役目が首領の時だけ首領の格
 	shuryoKaku: boolean?,
+	-- 名前の無い役で呼ぶ上忍・首領か（#483。試験の上忍・加勢の上忍・護衛・追手・搦手番・水門番・窮地の頭・鉄砲頭・灯を壊しに
+	-- 来る隊の頭・影分身など）。敵軍の上忍と首領のうち、true でない人物にだけ、強さの組の既定（Config.luau の Stats 節の
+	-- TsuyosaKihon）を掛ける（Jonin.kihonTsuyosaOf）。書かない人物は名前のある将
+	yaku: boolean?,
 }
 
 local Characters = {}
@@ -167,6 +171,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		shiken = true,
 		initial = "首",
+		yaku = true,
 	},
 	ShikenJonin1 = {
 		id = "ShikenJonin1",
@@ -177,6 +182,7 @@ local definitions: { [string]: Character } = {
 		shiken = true,
 		initial = "一",
 		bango = "1",
+		yaku = true,
 	},
 	ShikenJonin2 = {
 		id = "ShikenJonin2",
@@ -187,6 +193,7 @@ local definitions: { [string]: Character } = {
 		shiken = true,
 		initial = "二",
 		bango = "2",
+		yaku = true,
 	},
 	ShikenJonin3 = {
 		id = "ShikenJonin3",
@@ -197,6 +204,7 @@ local definitions: { [string]: Character } = {
 		shiken = true,
 		initial = "三",
 		bango = "3",
+		yaku = true,
 	},
 	-- 伊賀1 の崖上の部隊（Haichi の Teki6。#117）と、伊賀1・敗北確認（Stages.luau の Iga1Haiboku。#134）の崖下と川上の部隊を率いる敵軍の上忍
 	ShikenJonin4 = {
@@ -208,6 +216,7 @@ local definitions: { [string]: Character } = {
 		shiken = true,
 		initial = "四",
 		bango = "4",
+		yaku = true,
 	},
 	ShikenJonin5 = {
 		id = "ShikenJonin5",
@@ -218,6 +227,7 @@ local definitions: { [string]: Character } = {
 		shiken = true,
 		initial = "五",
 		bango = "5",
+		yaku = true,
 	},
 	-- 伊賀1の左に足す味方の上忍（#117 の PM判断 2026-11-04 09:02 の仮配役。固有名と台詞は本人のシナリオ待ち）
 	ShikenJonin6 = {
@@ -229,6 +239,7 @@ local definitions: { [string]: Character } = {
 		shiken = true,
 		initial = "六",
 		bango = "6",
+		yaku = true,
 	},
 	-- 加勢の上忍（#134 の PM判断 2026-11-11。KaseiJonin.luau）。出撃した人数に応じて敵軍の拠点へ足す、物語を持たない汎用の上忍。
 	-- 固有名と自分だけの台詞は持たず（倒れた時は名の無い上忍の組の台詞。#219）、試験の上忍と同じ扱い（shiken。体は軍の下忍の型紙、戦場の名前は「上忍7」）で、番号を続ける。
@@ -242,6 +253,7 @@ local definitions: { [string]: Character } = {
 		shiken = true,
 		initial = "七",
 		bango = "7",
+		yaku = true,
 	},
 	KaseiJonin2 = {
 		id = "KaseiJonin2",
@@ -252,6 +264,7 @@ local definitions: { [string]: Character } = {
 		shiken = true,
 		initial = "八",
 		bango = "8",
+		yaku = true,
 	},
 	KaseiJonin3 = {
 		id = "KaseiJonin3",
@@ -262,6 +275,7 @@ local definitions: { [string]: Character } = {
 		shiken = true,
 		initial = "九",
 		bango = "9",
+		yaku = true,
 	},
 	-- 伊賀2「伊賀の城 炎上」の灰箱（#159 の PM判断 2026-11-17 17:48「Use existing stand-ins only」「clearly marked placeholders」）の
 	-- 仮の役。本番の体（#193）とモーション（#194）ができるまで、軍の下忍の型紙を借りて名前だけを付ける（kari）。本番の人物の ID
@@ -374,6 +388,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "護",
+		yaku = true,
 	},
 	KariGoei2 = {
 		id = "KariGoei2",
@@ -383,6 +398,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "近",
+		yaku = true,
 	},
 	KariOite1 = {
 		id = "KariOite1",
@@ -392,6 +408,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "甲",
+		yaku = true,
 	},
 	KariOite2 = {
 		id = "KariOite2",
@@ -401,6 +418,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "乙",
+		yaku = true,
 	},
 	KariOite3 = {
 		id = "KariOite3",
@@ -410,6 +428,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "丙",
+		yaku = true,
 	},
 	-- 無限の追手（#212。本人の依頼 2026-11-29「1分間に一回左側の敵拠点から、追手の上忍が無限にわいて来る」。Dankai.luau の
 	-- oiteMugen）の名の無い上忍の枠（追手甲〜丙と同じ体・型）。倒されたら同じ ID で出し直すので、同時に出る数だけ持つ。
@@ -422,6 +441,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "丁",
+		yaku = true,
 	},
 	KariMugen2 = {
 		id = "KariMugen2",
@@ -431,6 +451,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "戊",
+		yaku = true,
 	},
 	KariRei = {
 		id = "KariRei",
@@ -548,6 +569,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "搦",
+		yaku = true,
 	},
 	KariKogaBan2 = {
 		id = "KariKogaBan2",
@@ -567,6 +589,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "水",
+		yaku = true,
 	},
 	-- 伊賀3 の 4 段の倒せない強敵「狐白でない者」（#249。狐白の体と型。正体と決着は伊賀4）。敵軍は甲賀で、この人物は風魔
 	-- なので、伊賀3 の敵軍の連合のクラン（Stages.luau の rengo.tekigun）に風魔を書いて部隊の将にしている
@@ -602,6 +625,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "伏",
+		yaku = true,
 	},
 	KariKakomi2 = {
 		id = "KariKakomi2",
@@ -611,6 +635,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "火",
+		yaku = true,
 	},
 	-- 奥曲輪の大伏兵（#343。おえんの糸）で、3 つの戦線の将を 1 人ずつ囲む伏兵の頭（名の無い甲賀の上忍。上の 2 人と同じ扱い）。
 	-- 同じ戦場に 3 人出るので名前と頭文字を分ける（名前は 3 字まで。会話の枠の名前の幅 KaiwaWaku.spec）。おえんを倒すと、
@@ -623,6 +648,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "西",
+		yaku = true,
 	},
 	KariKakomi4 = {
 		id = "KariKakomi4",
@@ -632,6 +658,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "中",
+		yaku = true,
 	},
 	KariKakomi5 = {
 		id = "KariKakomi5",
@@ -641,6 +668,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "東",
+		yaku = true,
 	},
 	-- 伊賀4「雑賀の山の決戦」（#398 #399。Stages.luau の Iga4）の仮の役。
 	-- - KariGanziRen・KariSakuyaRen は、連合軍の味方の将として出る岩爺と咲耶（伊賀2・3 と同じ人物の別の出会い。honnin。
@@ -769,6 +797,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "西",
+		yaku = true,
 	},
 	KariTeppo2 = {
 		id = "KariTeppo2",
@@ -778,6 +807,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "中",
+		yaku = true,
 	},
 	KariTeppo3 = {
 		id = "KariTeppo3",
@@ -787,6 +817,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "東",
+		yaku = true,
 	},
 	KariTeppo4 = {
 		id = "KariTeppo4",
@@ -796,6 +827,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "口",
+		yaku = true,
 	},
 	KariTeppo5 = {
 		id = "KariTeppo5",
@@ -805,6 +837,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "尾",
+		yaku = true,
 	},
 	KariTeppo6 = {
 		id = "KariTeppo6",
@@ -814,6 +847,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "櫓",
+		yaku = true,
 	},
 	KariTeppo7 = {
 		id = "KariTeppo7",
@@ -823,6 +857,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "祝",
+		yaku = true,
 	},
 	KariTeppo8 = {
 		id = "KariTeppo8",
@@ -832,6 +867,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "山",
+		yaku = true,
 	},
 	-- 伊賀4 の雨乞いの祭壇の灯を壊しに来る隊の将（#405。段の効果で祭壇のそばに出る待つ部隊。どれも名の無い雑賀の上忍で、体は
 	-- 雑賀の下忍の型紙、型は共通の型。仮の役）。KariFuse は伏せ鉄砲の頭（物見の策を落とした時だけ出る）、KariBetsu は
@@ -845,6 +881,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "伏",
+		yaku = true,
 	},
 	KariBetsu = {
 		id = "KariBetsu",
@@ -854,6 +891,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "別",
+		yaku = true,
 	},
 	KariYobi = {
 		id = "KariYobi",
@@ -863,6 +901,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "増",
+		yaku = true,
 	},
 	KariKage1 = {
 		id = "KariKage1",
@@ -873,6 +912,7 @@ local definitions: { [string]: Character } = {
 		teBuki = "NagisaMakimono",
 		kari = true,
 		initial = "壱",
+		yaku = true,
 	},
 	KariKage2 = {
 		id = "KariKage2",
@@ -883,6 +923,7 @@ local definitions: { [string]: Character } = {
 		teBuki = "NagisaMakimono",
 		kari = true,
 		initial = "弐",
+		yaku = true,
 	},
 	-- 伊賀4 の罠（#407）の窮地の伏兵の頭（Dankai.luau の Iga4 の kyuchi の行の、囲む待つ部隊の将。どれも名の無い雑賀の上忍で、
 	-- 体は雑賀の下忍の型紙、型は共通の型。仮の役）。KariFuseKusa・KariFuseSawa は 2 段の伏せ鉄砲の鉄砲頭（西の物見台への
@@ -895,6 +936,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "草",
+		yaku = true,
 	},
 	KariFuseSawa = {
 		id = "KariFuseSawa",
@@ -904,6 +946,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "沢",
+		yaku = true,
 	},
 	KariKuonFuse1 = {
 		id = "KariKuonFuse1",
@@ -913,6 +956,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "甲",
+		yaku = true,
 	},
 	KariKuonFuse2 = {
 		id = "KariKuonFuse2",
@@ -922,6 +966,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "乙",
+		yaku = true,
 	},
 	KariKuonFuse3 = {
 		id = "KariKuonFuse3",
@@ -931,6 +976,7 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "丙",
+		yaku = true,
 	},
 }
 
@@ -944,6 +990,12 @@ end
 function Characters.shuryoKakuKa(id: string): boolean
 	local character = definitions[id]
 	return character ~= nil and character.shuryoKaku == true
+end
+
+-- キャラクター id が名前の無い役で呼ぶ人物か（定義の yaku。定義表に無い ID は false）
+function Characters.yakuKa(id: string): boolean
+	local character = definitions[id]
+	return character ~= nil and character.yaku == true
 end
 
 -- クランの操作キャラクターを ID の順に返す

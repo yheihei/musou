@@ -1,5 +1,6 @@
 --!strict
 local ActionState = require("./ActionState")
+local Characters = require("./Characters")
 local Config = require("./Config")
 local Fumikomi = require("./Fumikomi")
 local Haichi = require("./Haichi")
@@ -26,9 +27,17 @@ local BINSOKU = "Binsoku"
 
 -- 伊賀3 の名前のある敵将 7 人（#426 の対象。狐白でない者・名前の無い役は入らない）
 local SHICHININ = { "KariGanziJo", "KariKogaBan2", "KariKogaBan4", "KariOen", "KariOto", "KariSakuyaJo", "KariUka" }
--- 伊賀4 の名前のある敵将 6 人と首領の孫市（#483。伊賀3 と同じ組）
-local IGA4_SHICHININ =
-	{ "KariBenten", "KariIchiya", "KariKohakuSai", "KariKuon", "KariMagoichi", "KariNagisa", "KariSeori" }
+-- 伊賀4 の名前のある敵将 6 人と首領の孫市、9 段の裏切りの狐白（#483。既定の組で伊賀3 と同じ組）
+local IGA4_NAMAE = {
+	"KariBenten",
+	"KariIchiya",
+	"KariKohakuSai",
+	"KariKohakuUra",
+	"KariKuon",
+	"KariMagoichi",
+	"KariNagisa",
+	"KariSeori",
+}
 
 -- 型の例（Config の値に寄らない）。通常の型と、同じ秒の大技（チャージ）と、続けて当たる大技（無双乱舞）
 local function kataOf(ogata: string?, hits: { Config.HitDef }): Config.KataDef
@@ -264,7 +273,7 @@ test(
 )
 
 test(
-	"全体に速い組が付くのは、伊賀3 と伊賀4（#483）の名前のある敵将 7 人ずつだけ。狐白でない者は強敵の組のまま、名前の無い役とほかのステージの将には付かない",
+	"全体に速い組（既定の組。#483）が付くのは、敵軍の名前のある将と首領だけ。伊賀3 の 7 人と伊賀4 の 8 人に付き、狐白でない者は強敵の組のまま、名前の無い役と味方の将には付かない",
 	function()
 		local tsuita: { string } = {}
 		local tsuita4: { string } = {}
@@ -275,17 +284,21 @@ test(
 			end
 			for _, entry in Jonin.entriesOf(haichi, stage) do
 				if entry.tsuyosa == BINSOKU then
-					expect({ entry.id, stageId == "Iga3" or stageId == "Iga4", entry.gun } :: { any }).toEqual(
-						{ entry.id, true, "Tekigun" } :: { any }
+					expect({ entry.id, Characters.yakuKa(entry.id), entry.gun } :: { any }).toEqual(
+						{ entry.id, false, "Tekigun" } :: { any }
 					)
-					table.insert(if stageId == "Iga4" then tsuita4 else tsuita, entry.id)
+					if stageId == "Iga3" then
+						table.insert(tsuita, entry.id)
+					elseif stageId == "Iga4" then
+						table.insert(tsuita4, entry.id)
+					end
 				end
 			end
 		end
 		table.sort(tsuita)
 		expect(tsuita).toEqual(SHICHININ)
 		table.sort(tsuita4)
-		expect(tsuita4).toEqual(IGA4_SHICHININ)
+		expect(tsuita4).toEqual(IGA4_NAMAE)
 		local iga3 = kaoBureOf("Iga3")
 		expect(iga3.KariGanziJo.shuryo).toBe(true)
 		expect(iga3.KariKohakuJo.tsuyosa).toBe("Kyoteki")
@@ -460,7 +473,7 @@ test(
 )
 
 test(
-	"組の無い将と速さの欄の無い組の将（狐白でない者、伊賀1・伊賀2・伊賀4 の将、味方の将）は、型の秒・踏み込み・間隔・歩きが今までの呼び方と同じ",
+	"組の無い将と速さの欄の無い組の将（狐白でない者、追手、名前の無い役、味方の将）は、型の秒・踏み込み・間隔・歩きが今までの呼び方と同じ",
 	function()
 		local kazu, kyoteki, onajiHyo = 0, 0, 0
 		for stageId, stage in Stages.definitions do
@@ -525,12 +538,10 @@ test(
 			end
 		end
 		expect(onajiHyo >= 3).toBe(true)
-		-- 同じ表の型でも、組の無い将（伊賀2 の岩爺）は表の秒のまま、伊賀3 の岩爺だけが速い
-		local iga2 = kaoBureOf("Iga2Shin")
+		-- 同じ表の型でも、組の無い出方は表の秒のまま、既定の組の伊賀3 の岩爺は速い
 		local iga3 = kaoBureOf("Iga3")
-		expect(iga2.KariGanzi.tsuyosa).toBe(nil)
 		for _, kata in kataListOf(iga3.KariGanziJo) do
-			local osoi = Kata.timelineOf(kata.def, 1, Kata.hayasaOf(iga2.KariGanzi.tsuyosa))
+			local osoi = Kata.timelineOf(kata.def, 1, Kata.hayasaOf(nil))
 			local hayai = Kata.timelineOf(kata.def, 1, Kata.hayasaOf(iga3.KariGanziJo.tsuyosa))
 			expect(osoi.Startup).toBe(kata.def.YobiDosa)
 			expect(osoi.Active).toBe(kata.def.Active)

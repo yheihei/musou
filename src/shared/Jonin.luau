@@ -4,8 +4,8 @@
 -- 画面に出す名前は、戦場の名前（Characters.senjoNameOf。「カルマ」「上忍1」「味方首領 ハヤテ」。#119）。
 -- 能力値は Config.luau の Stats 節（上忍は Jonin、首領は Shuryo。キャラクターごとの倍率 NpcBairitsu を掛ける）に、補正を Stats.compute で足して求める。
 -- 味方軍の上忍と首領は、体力・攻撃・防御に Stats 節の MikatagunScale を掛けて敵軍よりやや弱くする。
--- 強さの組（#232。配置の部隊の tsuyosa か、出し直す側が渡す組。首領はステージの shuryoTsuyosa。#228）のある上忍と首領は、
--- 組の倍率（Stats 節の TsuyosaKumi）を基本の値に掛ける
+-- 強さの組（#232。配置の部隊の tsuyosa か、出し直す側が渡す組。首領はステージの shuryoTsuyosa。#228。どれも無い敵軍の
+-- 名前のある将は既定の組 Stats 節の TsuyosaKihon。#483）のある上忍と首領は、組の倍率（Stats 節の TsuyosaKumi）を基本の値に掛ける
 -- （setTsuyosa。組は置き換えるので、出し直しても重ならない）。
 -- 自分の軍の支配エリアの中では、攻撃と防御が上がる（ShihaiArea.modifiersOf）。
 -- 自軍の兵站切断の区域の中では、体力以外の4つが下がる（HeitanSetsudan.modifiersOf。#101 の PM判断 2026-11-04 20:49。1つの状態で足し外しする）。
@@ -39,7 +39,7 @@ export type Entry = {
 	-- 開始時にいる拠点（首領は本陣）
 	kyoten: string,
 	-- 率いる部隊の強さの組（Haichi.luau の部隊の tsuyosa。#232）。首領はステージの組（Stages.luau の shuryoTsuyosa。#228）。
-	-- 無ければ nil
+	-- 無ければ既定の組（kihonTsuyosaOf。敵軍の名前のある将だけ。#483）、それも無ければ nil
 	tsuyosa: string?,
 }
 
@@ -79,8 +79,18 @@ export type Jonin = {
 
 local Jonin = {}
 
+-- 部隊にもステージにも強さの組が書かれていない、軍 gun の人物 id の組（#483）。敵軍の名前のある将と首領（キャラクターの
+-- 定義表の yaku でない人物）は既定の組（Stats 節の TsuyosaKihon）、味方軍と名前の無い役は nil（1 倍）
+function Jonin.kihonTsuyosaOf(id: string, gun: Gun.Gun): string?
+	if gun ~= "Tekigun" or Characters.yakuKa(id) then
+		return nil
+	end
+	return Config.Stats.TsuyosaKihon
+end
+
 -- 配置の構成とステージの定義から、開始時の上忍と首領を並べる。上忍は構成の部隊の順、首領は味方軍・敵軍の順。
--- 本陣の無い軍の首領と、ステージに首領の決まっていない軍は入れない。強さの組は、上忍は部隊から、首領はステージから引く
+-- 本陣の無い軍の首領と、ステージに首領の決まっていない軍は入れない。強さの組は、上忍は部隊から、首領はステージから引き、
+-- どちらにも無ければ既定の組（kihonTsuyosaOf）
 function Jonin.entriesOf(haichi: Haichi.Haichi, stage: Stages.Stage): { Entry }
 	local entries: { Entry } = {}
 	for _, butai in haichi.butai do
@@ -92,16 +102,17 @@ function Jonin.entriesOf(haichi: Haichi.Haichi, stage: Stages.Stage): { Entry }
 				butai = butai.id,
 				shuryo = false,
 				kyoten = butai.kyoten,
-				tsuyosa = butai.tsuyosa,
+				tsuyosa = butai.tsuyosa or Jonin.kihonTsuyosaOf(jonin, butai.gun),
 			})
 		end
 	end
 	for _, gun in Gun.list do
 		local shuryo = if gun == "Mikatagun" then stage.shuryo.mikatagun else stage.shuryo.tekigun
 		local kumi = stage.shuryoTsuyosa
-		local tsuyosa = if not kumi then nil elseif gun == "Mikatagun" then kumi.mikatagun else kumi.tekigun
+		local kaita = if not kumi then nil elseif gun == "Mikatagun" then kumi.mikatagun else kumi.tekigun
 		local honjin = Haichi.honjinOf(haichi, gun)
 		if shuryo and honjin then
+			local tsuyosa = kaita or Jonin.kihonTsuyosaOf(shuryo, gun)
 			table.insert(
 				entries,
 				{ id = shuryo, gun = gun, butai = nil, shuryo = true, kyoten = honjin, tsuyosa = tsuyosa }

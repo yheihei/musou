@@ -117,7 +117,8 @@ export type Butai = {
 	oiKyokai: { moto: string, saki: string }?,
 	-- 率いる上忍の強さの組（#232 の本人の依頼 2026-12-01。Config.luau の Stats 節の TsuyosaKumi の組の名前）。書くと、この部隊を
 	-- 率いて出る上忍の能力値に、組の倍率が掛かる（Stats.npcBaseOf）。人物でなく部隊に書くので、同じ人物の別の出会いには
-	-- 掛からない。上忍の部隊にだけ書ける。省くと 1 倍
+	-- 掛からない。上忍の部隊にだけ書ける。省くと、敵軍の名前のある将は既定の組（Stats 節の TsuyosaKihon。#483。
+	-- Jonin.kihonTsuyosaOf）、ほかは 1 倍
 	tsuyosa: string?,
 	-- この部隊の兵（下忍の個体）に着せる体の型紙の ID（assets/karada の型紙。#383 #384。狐火・管狐の兵）。書くと、軍のクランの
 	-- 下忍の型紙の代わりにこの型紙の体で出す（Karada.heiKaradaKohoOf）。再編・増援で作り直した部隊も、同じ軍団なら同じ体
@@ -1008,17 +1009,12 @@ definitions.Iga3 = {
 		{ id = "TekiHonmaru", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Honmaru" },
 		-- 咲耶 = 東曲輪。本丸の総大将の岩爺は敵軍の首領なので部隊の将に書かない（#265）。TekiGanziJo は、岩爺が率いていた兵を
 		-- 本丸の守備の 2 隊目として残したもの（所属の拠点兵は先に書いた TekiHonmaru のまま）
-		-- 伊賀3 の名前のある敵将（咲耶・於兎・宇迦・コンガ・イズナ・おえん）の部隊は、強さの組 Binsoku で全体に 1.2 倍速い
-		-- （#426 の本人の依頼 2026-12-08「伊賀3の名前付きの敵武将、全体的な速度を今の1.2倍にして」。移動・型の速さ・型の間隔。
-		-- 倍率は Config.luau の Stats 節の TsuyosaKumi。首領の岩爺は Stages.luau の shuryoTsuyosa）。狐白でない者（TekiNise）は
-		-- Kyoteki のまま、名前の無い役（搦手番 TekiBan1・水門番 TekiBan3・窮地の頭）には付けない
 		{
 			id = "TekiSakuyaJo",
 			gun = "Tekigun",
 			jonin = "KariSakuyaJo",
 			hoshin = "Boei",
 			kyoten = "HigashiKuruwa",
-			tsuyosa = "Binsoku",
 		},
 		{ id = "TekiGanziJo", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Honmaru" },
 		-- 2 段の奇襲の於兎と宇迦。開始時から西の竹林・東の沢の中心にいて、その拠点を守る（#367 の本人の依頼 2026-12-06
@@ -1035,7 +1031,6 @@ definitions.Iga3 = {
 			jonin = "KariOto",
 			hoshin = "Boei",
 			kyoten = "NishiTake",
-			tsuyosa = "Binsoku",
 			saikiKaisu = 1,
 			saikiSaki = { "NishiTake", "NishiKuruwa" },
 		},
@@ -1045,7 +1040,6 @@ definitions.Iga3 = {
 			jonin = "KariUka",
 			hoshin = "Boei",
 			kyoten = "HigashiSawa",
-			tsuyosa = "Binsoku",
 			saikiKaisu = 1,
 			saikiSaki = { "HigashiSawa", "HigashiKuruwa" },
 		},
@@ -1074,7 +1068,6 @@ definitions.Iga3 = {
 			jonin = "KariKogaBan2",
 			hoshin = "Koryaku",
 			kyoten = "ZensenJin",
-			tsuyosa = "Binsoku",
 			mochiba = true,
 			saikiNashi = true,
 			heiki = "Shosha",
@@ -1119,7 +1112,6 @@ definitions.Iga3 = {
 			jonin = "KariKogaBan4",
 			hoshin = "Koryaku",
 			kyoten = "OkuNaka",
-			tsuyosa = "Binsoku",
 			mochiba = true,
 			saikiKaisu = 1,
 			saikiSaki = { "OkuNaka", "Ninomaru" },
@@ -1141,7 +1133,6 @@ definitions.Iga3 = {
 			jonin = "KariOen",
 			hoshin = "Boei",
 			kyoten = "OkuNaka",
-			tsuyosa = "Binsoku",
 			machi = true,
 			saikiKaisu = 1,
 			saikiSaki = { "OkuNaka", "Ninomaru" },
@@ -1407,12 +1398,6 @@ local function iga4Boei(id: string, gun: Gun.Gun, jonin: string?, kyoten: string
 	return { id = id, gun = gun, jonin = jonin, hoshin = "Boei", kyoten = kyoten }
 end
 
--- 伊賀4 の名前のある敵将の部隊に強さの組 Binsoku（全体に 1.2 倍速い。伊賀3 と同じ組。#483 の本人の依頼 2026-12-10）を付ける
-local function binsoku(butai: Butai): Butai
-	butai.tsuyosa = "Binsoku"
-	return butai
-end
-
 -- 伊賀4 の持ち場を行き来する将の部隊（#452。部隊 ID・将・行き来する拠点の並び。配置の拠点は並びの先頭）
 local function iga4Ikiki(id: string, jonin: string, ikiki: { string }): Butai
 	local butai = iga4Boei(id, "Tekigun", jonin, ikiki[1])
@@ -1598,14 +1583,14 @@ definitions.Iga4 = {
 		-- （所属の拠点兵は先に書いた TekiHonjin のまま）
 		iga4Boei("TekiMagoichi", "Tekigun", nil, "SaikaHonjin"),
 		-- 名前つきの将 6 人（副将の狐白 = 狐白の陣、弁天 = 祝詞の陣、凪紗 = 東の麓、イチヤ = 中の柵、久遠 = 尾根の砦、
-		-- 瀬織 = 西の火薬蔵）。拠点の防衛。伊賀3 の名前のある敵将と同じく強さの組 Binsoku（#483）
-		binsoku(iga4Boei("TekiKohaku", "Tekigun", "KariKohakuSai", "KohakuJin")),
-		binsoku(iga4Boei("TekiBenten", "Tekigun", "KariBenten", "Norito")),
-		binsoku(iga4Boei("TekiNagisa", "Tekigun", "KariNagisa", "HigashiFumoto")),
+		-- 瀬織 = 西の火薬蔵）。拠点の防衛
+		iga4Boei("TekiKohaku", "Tekigun", "KariKohakuSai", "KohakuJin"),
+		iga4Boei("TekiBenten", "Tekigun", "KariBenten", "Norito"),
+		iga4Boei("TekiNagisa", "Tekigun", "KariNagisa", "HigashiFumoto"),
 		-- イチヤは中の柵と本山の鉄砲櫓の間を行き来する伝令（#452。着くたびに援軍の門が 1 回補充する）
-		binsoku(iga4Ikiki("TekiIchiya", "KariIchiya", { "SakuNaka", "Yagura" })),
-		binsoku(iga4Boei("TekiKuon", "Tekigun", "KariKuon", "OneToride")),
-		binsoku(iga4Boei("TekiSeori", "Tekigun", "KariSeori", "KuraNishi")),
+		iga4Ikiki("TekiIchiya", "KariIchiya", { "SakuNaka", "Yagura" }),
+		iga4Boei("TekiKuon", "Tekigun", "KariKuon", "OneToride"),
+		iga4Boei("TekiSeori", "Tekigun", "KariSeori", "KuraNishi"),
 		-- 9 段の裏切り（#415）で絵巻蔵に現れる狐白の兵（狐白の陣の狐白とは別の出会いの ID）。8 段が済んだ時に段の効果で出る
 		-- 待つ部隊で、再起しない。絵巻蔵の防衛（追撃が済むと、狐白は幻として消える）
 		{

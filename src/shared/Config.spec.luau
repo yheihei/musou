@@ -71,6 +71,7 @@ local SNAPSHOT = {
 			Kyoteki = { WalkSpeed = 1.6, AttackSpeed = 1.4, KataKankaku = 0.7 },
 			Binsoku = { WalkSpeed = 1.2, KataHayasa = 1.2, KataKankaku = 1 / 1.2 },
 		},
+		TsuyosaKihon = "Binsoku",
 		KataOmomi = {
 			Kyoteki = { Kawashi = 2 },
 		},
