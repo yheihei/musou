@@ -84,9 +84,9 @@
 | `Serifu.Iga4Issei1` | 孫市 | 狐白の言ったとおりだ。風魔が絵巻を奪いに来た | Just as Kohaku said. Fuma came to steal the scroll. | 本人の文 |
 | `Serifu.Iga4Issei2` | 令 | 種子島の弾幕がすごいわ。近づくのは無理ね。 | That matchlock barrage is fierce. No way we can get close. | 本人の文（#484 で直した）。種子島は matchlock |
 | `Serifu.Iga4Issei3` | 岩爺 | 火縄は雨で無効化する。雨を呼ぶまで祭壇をまもってくれい。 | Rain will silence their matchlocks. Guard the altar until I call it down. | 本人の文（#484 で直した） |
-| `Serifu.Iga4MonomiMikaeri` | 餡音 | 物見を潰せば、祭壇で雨を呼んでも気づかれないよ！ | Take out the lookouts and they won't notice us calling rain at the altar! | 物見の段の始め（1 段が済んだ時の並びの 16 秒）。見返りの行 `Dankai.Iga4Monomi.Mikaeri` と同じ中身（#477） |
+| `Serifu.Iga4MonomiMikaeri` | 餡音 | 物見があると祭壇で何やってるかバレバレだね。よーし、物見をこわしちゃえ！ | With those lookouts up, they can see everything we do at the altar. Okay, let's smash them! | 物見の段の始め（1 段が済んだ時の並びの 16 秒）。見返りの行 `Dankai.Iga4Monomi.Mikaeri` と同じ中身（#477） |
 | `Serifu.Iga4YodoMikaeri` | アトザ | 尾根口を取れば、尾根の鉄砲は風魔が引き受ける。祭壇へは行かせん | Take the Ridge Mouth and Fuma will hold the ridge guns. They won't reach the altar. | 陽動の段の始め（2 段が済んだ時の 12 秒。成否の行と久遠の後）。`Dankai.Iga4Yodo.Mikaeri` と同じ中身（#477） |
-| `Serifu.Iga4KayakuMikaeri` | 咲耶 | 火薬蔵を落とせば、鉄砲の込め直しが遅くなるはずよ | Take the powder stores and their reloading should slow. | 火薬の段の始め（3 段が済んだ時の 8 秒。成否の行の後）。`Dankai.Iga4Kayaku.Mikaeri` と同じ中身（#477） |
+| `Serifu.Iga4KayakuMikaeri` | 咲耶 | 火薬蔵を落とせば、鉄砲の込め直しが遅くなるはずだよ！ | Take the powder stores and their reloading should slow down! | 火薬の段の始め（3 段が済んだ時の 8 秒。成否の行の後）。`Dankai.Iga4Kayaku.Mikaeri` と同じ中身（#477） |
 | `Serifu.Iga4MonomiSeiko` | 餡音 | 物見、ぜんぶこわしたよ！ これで祭壇で何してるか、もうバレないね！ | All the lookouts are smashed! Now they can't see what we're up to at the altar! | 物見は lookout（names.md の West Lookout）。#491 で物見の意味を「祭壇の雨乞いを見張る物見」に替えた |
 | `Serifu.Iga4MonomiShippai` | 岩爺 | 物見が残ったか…。これでは雨乞いがバレバレじゃ。祭壇へ兵が来るぞ | A lookout still stands... They'll see the ritual plain as day. Men will come for the altar. | 祭壇は altar（Rain Altar）。雨乞いは ritual（#491） |
 | `Serifu.Iga4FuseKuru` | 孫市 | 物見から知らせだ。祭壇で雨を呼ぶ気か。鉄砲を回せ！ | Word from the lookouts. Calling rain at the altar? Send the guns! | 物見を残した回だけ。4 段が済んで伏せ鉄砲が祭壇へ送られた 3 秒後（#491） |

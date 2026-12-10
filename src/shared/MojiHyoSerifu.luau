@@ -375,8 +375,8 @@ local gyo: { { string } } = {
 	-- 策の段の始めの見返りの一言（#477）
 	{
 		"Serifu.Iga4MonomiMikaeri",
-		"物見を潰せば、祭壇で雨を呼んでも気づかれないよ！",
-		"Take out the lookouts and they won't notice us calling rain at the altar!",
+		"物見があると祭壇で何やってるかバレバレだね。よーし、物見をこわしちゃえ！",
+		"With those lookouts up, they can see everything we do at the altar. Okay, let's smash them!",
 	},
 	{
 		"Serifu.Iga4YodoMikaeri",
@@ -385,8 +385,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4KayakuMikaeri",
-		"火薬蔵を落とせば、鉄砲の込め直しが遅くなるはずよ",
-		"Take the powder stores and their reloading should slow.",
+		"火薬蔵を落とせば、鉄砲の込め直しが遅くなるはずだよ！",
+		"Take the powder stores and their reloading should slow down!",
 	},
 	{
 		"Serifu.Iga4MonomiSeiko",
