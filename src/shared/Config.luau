@@ -9421,12 +9421,12 @@ local Config: Config = {
 			-- 舞い、離れた場所へメッセージを届ける」）。通常は 筆払い → 撥ね筆 → 一筆書き の 3 段。チャージは大筆で地を走る太い
 			-- 一文字、忍術の忍びいろは（IchiyaIroha）は空に書いた虹色の字が光ってから相手へ飛ぶ弾（Tobidogu 節の Sogeki の
 			-- Iroha の行を、孫市の狙撃と同じ口で読む。字の見た目は行の Moji）。大技は周りを七色の字で埋めるいろは歌。
-			-- 人物の動き（Ugoki）は #408 の体が入ってから同じ型 ID で足す（足す時に Tosoku を付ける）。それまでは仮の体のまま、
-			-- 足元の予兆と体の光と当たりの見た目だけで出し、秒は攻撃の速さで割る（忍びいろはだけは行の秒で割らない）。
-			-- 当たりの形・威力・秒は開発の仮の値
+			-- 人物の動き（Ugoki。UgokiIchiya.luau。#463）は型 ID と同じ名前で、秒は動きに合わせて攻撃の速さで割らない（Tosoku。
+			-- 忍びいろはは前から行の秒で割らない）。当たりの形・威力・秒は開発の仮の値
 			KariIchiya = {
 				-- 1 段目（筆払い）。筆を振りかぶって、踏み込んで前へ払う。前の箱 8×6 なので、正面から外れて避ける
 				IchiyaHarai = {
+					Tosoku = true,
 					Maai = 8,
 					Weight = 5,
 					YobiDosa = 0.4,
@@ -9447,6 +9447,7 @@ local Config: Config = {
 				-- 2 段目（撥ね筆）。筆を返して右から左へ撥ね、墨を扇に飛ばす。前の扇（半径 10・100 度）なので、背後へ回って避ける。
 				-- 続きだけで出す
 				IchiyaHane = {
+					Tosoku = true,
 					Maai = 10,
 					Weight = 0,
 					YobiDosa = 0.35,
@@ -9468,6 +9469,7 @@ local Config: Config = {
 				-- 3 段目（一筆書き）。筆を大きく引いて、前へ墨の一筆（直線 長さ 18・幅 4）を走らせて吹き飛ばす。予兆の 0.6 秒で
 				-- 線の横へ出る。後隙 0.9 秒が反撃の機会
 				IchiyaHitofude = {
+					Tosoku = true,
 					Maai = 14,
 					Weight = 0,
 					YobiDosa = 0.6,
@@ -9489,6 +9491,7 @@ local Config: Config = {
 				-- 走らせて吹き飛ばす。耐える。直線の横へ出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも
 				-- 選ばれる
 				IchiyaOmoji = {
+					Tosoku = true,
 					Charge = true,
 					Maai = 16,
 					Weight = 3,
@@ -9533,6 +9536,7 @@ local Config: Config = {
 				-- おきに 6 回当て、最後の一筆で吹き飛ばす（無双の締めは吹き飛ばす決まり）。予兆の 2 秒のうちに円の外へ出る。
 				-- 判定の終わりまで無敵。書き終えた後隙 2 秒が反撃の機会
 				IchiyaRanbu = {
+					Tosoku = true,
 					Oto = {
 						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
 						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
