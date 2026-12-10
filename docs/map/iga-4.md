@@ -335,7 +335,7 @@ z  600 └───────────────────────�
 | 3 陽動の策 | `Yodo` | 尾根口の制圧（味方軍の誰が落としてもよい） | 240 秒 | 西の尾根口を取れ！ |
 | 4 火薬の策 | `Kayaku` | 西の火薬蔵・東の火薬蔵の制圧（順は問わない） | 240 秒 | 火薬蔵を 2 つ落とせ！ |
 | 5 四方の灯 | `Tomoshibi` | 祭壇の灯 4 つが点る（攻城兵器の段と同じ `HeikiZenin`） | — | 祭壇の灯を 4 つ守り切れ！ |
-| 5 最後の祈り | `Inori` | 番が来てから 30 秒、岩爺が倒れない（耐える段 `Taeru`。番が来た時にもう倒れていれば、その時に失敗）。番の間だけ、岩爺は祭壇の中心から 8 の中に留まる（条件の欄 `tomeru`。#447） | 30 秒で済む | 岩爺の祈りを守れ！ |
+| 5 最後の祈り | `Inori` | 番が来てから 30 秒、岩爺が倒れない（耐える段 `Taeru`。番が来た時にもう倒れていれば、その時に失敗）。番の間だけ、岩爺は祭壇の中心から 8 の中に留まる（条件の欄 `tomeru`。#447） | 30 秒で済む | 孫市の狙撃から岩爺を守れ！ |
 | 6 雨中の突破 | `Uchu` | 西の柵・中の柵・東の柵の制圧（順は問わない） | — | 平野の柵を 3 つ破れ！ |
 | 7 山攻め | `Yamazeme` | 尾根の砦・東の麓の制圧（順は問わない。東の麓は 2 段から攻められ、先に落としていれば数える） | — | 尾根の砦と東の麓を落とせ！ |
 | 8 本山の中腹（弁天） | `Benten` | 弁天の撃破（`JoninGekiha`。倒した時にすぐ撃破の知らせ `gekihaSugu`） | — | 祝詞の陣の弁天を倒せ！ |
@@ -579,7 +579,7 @@ z  600 └───────────────────────�
 6. 陽動の成功 → 効果は台詞だけ。失敗 → 敵士気 +15（`DumpShikiRireki` の `Dankai` の行の `ryo` が 15）
 7. 火薬の成功 → `bairitsu` の `komenaoshi` が 1.714（込め直し 6 秒）。失敗 → 敵士気 +10、`DumpHeiki` の灯 4 つの `kumi` が `TomoshibiNagai`（`mamoruByo` 60）
 8. 4 段が済むと、祭壇に灯 4 つ（要石の見た目）が出て、壊しに来る隊が出る（`DumpDankai` の記録の `Shutsugen`。物見・陽動を落とした回は `TekiFuse`・`TekiBetsu` も）。`DumpHeiki` で灯の `nokori`（45 か 60 から減る）と耐久。`SetHeikiNokori <灯の ID> 0` で待たずに点す、`SetHeikiTaikyu <灯の ID> 0` で壊す
-9. 灯 4 つが点ると最後の祈り（「岩爺の祈りを守れ！」。`seigenNokori` が 30 から減る）。6・16・26 秒に岩爺の北へ射線の帯が出て、3 秒後に撃たれる。帯の中に立つと自分が受け、立たないと岩爺の体力が減る（`DumpTobidogu` の `sogeki` の `kiroku`）。`SogekiNerau MagoichiInori` で、段を待たずに 1 発を試せる
+9. 灯 4 つが点ると最後の祈り（「孫市の狙撃から岩爺を守れ！」。`seigenNokori` が 30 から減る）。6・16・26 秒に岩爺の北へ射線の帯が出て、3 秒後に撃たれる。帯の中に立つと自分が受け、立たないと岩爺の体力が減る（`DumpTobidogu` の `sogeki` の `kiroku`）。`SogekiNerau MagoichiInori` で、段を待たずに 1 発を試せる
 10. 30 秒耐える → 雨（`DumpTenki` の `tenki` が Ame）、敵士気 −25・味方 +20、6 段へ。岩爺が倒れる（`DamageJonin KariGanziRen 99999`）→ 敵士気 100、`bairitsu` の `komenaoshi` が 0.429（込め直し 1.5 秒）、孫市「雑賀の鉄砲、三段撃ち！」、6 段へ。灯が点る前に岩爺を倒しておく（`SetJoninHealth KariGanziRen 0` → すぐ `SetHeikiNokori <灯の ID> 0` を 4 つ。岩爺は 45 秒で再起するので、その前に）→ 灯が点った時に `Inori:Shippai`（`DumpDankai` の `kiroku` に `Sunda` Tomoshibi → `Shippai` Inori → `Sunda` Inori。`DumpTobidogu` の `sogeki` の `sunda` は 0 のまま）
 11. 敵軍の拠点に近づくと、守備は 45 の群れで出る（伊賀3 と同じ見え方）。`DumpGundan` で両軍の兵数
 12. 9 段から（#415）: `SusumeDankai` を 8 段の `Chufuku` が済むまで打つ（`DumpDankai` の `ima` が `Uragiri`）。狐白「…そろそろ、か。」・孫市「副将がやっと来たか」・ハヤテ「狐白が来るぞ。構えろ！」、知らせ「強敵 狐白 現る」。`DumpKyoteki` で `KariKohakuSai` が `taosareta`（消えた）、`KariKohakuUra` が `deta = true`・`muteki = true`、`KariMagoichi` が `taosenai = true`。`DumpDankai` の記録に `JoninKieru` KariKohakuSai と `Shutsugen` TekiKohakuUra。目標「絵巻蔵へ急げ！ 狐白を止めろ！」

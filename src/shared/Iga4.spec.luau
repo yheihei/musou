@@ -1028,7 +1028,7 @@ test(
 		expect(Serifu.textOf("DankaiIga4Yodo")).toBe("西の尾根口を取れ！")
 		expect(Serifu.textOf("DankaiIga4Kayaku")).toBe("火薬蔵を 2 つ落とせ！")
 		expect(Serifu.textOf("DankaiIga4Tomoshibi")).toBe("祭壇の灯を 4 つ守り切れ！")
-		expect(Serifu.textOf("DankaiIga4Inori")).toBe("岩爺の祈りを守れ！")
+		expect(Serifu.textOf("DankaiIga4Inori")).toBe("孫市の狙撃から岩爺を守れ！")
 		-- 火薬の策は西と東の火薬蔵、四方の灯は兵器の表の灯 4 つ、最後の祈りは岩爺が 30 秒（示すのは雨乞いの祭壇）
 		expect((Dankai.danOf(STAGE_ID, "Kayaku") :: Dankai.Dan).joken.kyotenList).toEqual({ "KuraNishi", "KuraHigashi" })
 		expect((Dankai.danOf(STAGE_ID, "Tomoshibi") :: Dankai.Dan).joken.heikiList).toEqual({

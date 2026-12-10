@@ -955,7 +955,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Serifu.DankaiIga4Yodo` | 目標の行と知らせの並びの今の段の目標（物見の段が済んだ後） | 西の尾根口を取れ！ | Capture the Ridge Mouth! | 訳案 | 拠点は `Kyoten.Iga4.OneGuchi.Name`（名前に「西」は無いので訳さない）。段の条件は制圧 |
 | `Serifu.DankaiIga4Kayaku` | 目標の行と知らせの並びの今の段の目標（陽動の段が済んだ後） | 火薬蔵を 2 つ落とせ！ | Capture 2 Powder Stores! | 訳案 | `Kyoten.Iga4.KuraNishi.Name`・`KuraHigashi` の Powder Store |
 | `Serifu.DankaiIga4Tomoshibi` | 目標の行と知らせの並びの今の段の目標（火薬の段が済んだ後） | 祭壇の灯を 4 つ守り切れ！ | Protect the 4 Altar Lamps! | 訳案 | 灯は glossary.md の lamp。守り切るは伊賀3 の兵器と同じ Protect |
-| `Serifu.DankaiIga4Inori` | 目標の行と知らせの並びの今の段の目標（灯が点った後） | 岩爺の祈りを守れ！ | Protect Ganzi's prayer! | 訳案 | 岩爺は `Character.KariGanziRen.Name` |
+| `Serifu.DankaiIga4Inori` | 目標の行と知らせの並びの今の段の目標（灯が点った後） | 孫市の狙撃から岩爺を守れ！ | Shield Ganzi from Magoichi's shots! | 訳案 | 岩爺は `Character.KariGanziRen.Name`、孫市は `Character.KariMagoichi.Name`。#478 で「岩爺の祈りを守れ！」（Protect Ganzi's prayer!）から、守る相手が狙撃だと分かる文にした。受けるのは撃たれる瞬間なので Shield |
 | `Serifu.DankaiIga4Uchu` | 目標の行と知らせの並びの今の段の目標（最後の祈りの後） | 平野の柵を 3 つ破れ！ | Break 3 Fences on the plain! | 訳案 | 柵は `Kyoten.Iga4.SakuNishi.Name` などの Fence。段の条件は 3 つの制圧 |
 | `Serifu.DankaiIga4Yamazeme` | 目標の行と知らせの並びの今の段の目標（柵を 3 つ制圧した後） | 尾根の砦と東の麓を落とせ！ | Capture Ridge Fort and East Foothill! | 訳案 | `Kyoten.Iga4.OneToride.Name`・`HigashiFumoto`。the を付けると 41 字で長いので付けない |
 | `Serifu.DankaiIga4Benten` | 目標の行と知らせの並びの今の段の目標（山攻めの段が済んだ後） | 祝詞の陣の弁天を倒せ！ | Defeat Benten at Norito Camp! | 訳案 | `Character.KariBenten.Name`・`Kyoten.Iga4.Norito.Name`。倒すは撃破の Defeat |
@@ -973,7 +973,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Serifu.DankaiIga4Yodo` | 24 | 158px | 24.0 ／ 24.0 ／ 23.0px | 入る見込み |
 | `Serifu.DankaiIga4Kayaku` | 24 | 162px | 24.0 ／ 23.6 ／ 22.5px | 入る見込み |
 | `Serifu.DankaiIga4Tomoshibi` | 26 | 171px | 24.0 ／ 22.4 ／ 21.3px | 入る見込み |
-| `Serifu.DankaiIga4Inori` | 23 | 143px | 24.0 ／ 24.0 ／ 24.0px | 入る見込み |
+| `Serifu.DankaiIga4Inori` | 35 | 226px | 18.2 ／ 16.9 ／ 16.1px | 入る見込み（#478。前の Protect Ganzi's prayer! は 23 字・143px） |
 | `Serifu.DankaiIga4Uchu` | 28 | 188px | 21.9 ／ 20.3 ／ 19.4px | 入る見込み |
 | `Serifu.DankaiIga4Yamazeme` | 37 | 239px | 17.2 ／ 16.0 ／ 15.2px | 入る見込み |
 | `Serifu.DankaiIga4Benten` | 29 | 191px | 21.5 ／ 20.0 ／ 19.1px | 入る見込み |

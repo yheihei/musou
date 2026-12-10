@@ -127,7 +127,7 @@ local definitions: { [string]: string } = {
 	-- 伊賀4 の 4 段からの段階の目標（#405。火薬の策・四方の灯・最後の祈り。開発の仮の文）
 	DankaiIga4Kayaku = "火薬蔵を 2 つ落とせ！",
 	DankaiIga4Tomoshibi = "祭壇の灯を 4 つ守り切れ！",
-	DankaiIga4Inori = "岩爺の祈りを守れ！",
+	DankaiIga4Inori = "孫市の狙撃から岩爺を守れ！",
 	-- 伊賀4 の 6 段からの段階の目標（#406。雨中の突破・山攻め・本山の中腹。開発の仮の文）
 	DankaiIga4Uchu = "平野の柵を 3 つ破れ！",
 	DankaiIga4Yamazeme = "尾根の砦と東の麓を落とせ！",

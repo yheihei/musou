@@ -209,7 +209,7 @@ local gyo: { { string } } = {
 	{ "Serifu.DankaiIga4Yodo", "西の尾根口を取れ！", "Capture the Ridge Mouth!" },
 	{ "Serifu.DankaiIga4Kayaku", "火薬蔵を 2 つ落とせ！", "Capture 2 Powder Stores!" },
 	{ "Serifu.DankaiIga4Tomoshibi", "祭壇の灯を 4 つ守り切れ！", "Protect the 4 Altar Lamps!" },
-	{ "Serifu.DankaiIga4Inori", "岩爺の祈りを守れ！", "Protect Ganzi's prayer!" },
+	{ "Serifu.DankaiIga4Inori", "孫市の狙撃から岩爺を守れ！", "Shield Ganzi from Magoichi's shots!" },
 	{ "Serifu.DankaiIga4Uchu", "平野の柵を 3 つ破れ！", "Break 3 Fences on the plain!" },
 	{
 		"Serifu.DankaiIga4Yamazeme",
