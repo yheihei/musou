@@ -78,7 +78,7 @@ ID は `KaoGraphic.luau` の `genga` にある（七の砦の 2 度目の出会�
 | 久遠 | `KariKuon` | #033 | `https://cn-lore-mcp.nubonba.workers.dev/images/033.jpg` | 1000 × 1000 | 580・265・60 | TBD |
 | 瀬織 | `KariSeori` | #032 | `https://cn-lore-mcp.nubonba.workers.dev/images/032.jpg` | 1000 × 1000 | 600・255・50 | TBD |
 
-- 久遠の左の鬼火と、瀬織の左の相棒ミタマは、顔を中央に置くため範囲の外にした
+- 久遠の左の鬼火と、瀬織の左の相棒ミタマは、顔を中央に置くため範囲の外にした（左の端に数画素だけ掛かる）
 
 ### 規格
 
