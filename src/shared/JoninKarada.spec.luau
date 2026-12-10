@@ -334,12 +334,12 @@ test(
 	function()
 		local Stages = require("./Stages")
 		-- 伊賀4 の勝った後のシーンとエンディングの役者。岩爺・令・狐白は伊賀2・3 と同じ型紙、アトザは自分の型紙、
-		-- 孫市は体が入るまで雑賀の下忍の型紙を借りる（#408）
+		-- 孫市は伊賀4 の本番の体の型紙（#408）。組めていない間は雑賀の下忍の型紙を借りる
 		expect(JoninKarada.yakushaKaradaOf("KariGanziRen")[1]).toBe("Ganzi")
 		expect(JoninKarada.yakushaKaradaOf("KariRei")[1]).toBe("Rei")
 		expect(JoninKarada.yakushaKaradaOf("KariKohakuSai")[1]).toBe("Kohaku")
 		expect(JoninKarada.yakushaKaradaOf("Atoza")).toEqual({ "Atoza" })
-		expect(JoninKarada.yakushaKaradaOf("KariMagoichi")).toEqual({ "KariMagoichi", "GeninSaika" })
+		expect(JoninKarada.yakushaKaradaOf("KariMagoichi")).toEqual({ "Magoichi", "KariMagoichi", "GeninSaika" })
 		-- 役者の雛形はステージを問わず使い回すので、同じキャラクター ID を別の型紙に当てるステージの行は無い
 		local ate: { [string]: string } = {}
 		for stageId in Stages.definitions do

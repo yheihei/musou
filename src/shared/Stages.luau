@@ -435,7 +435,7 @@ local definitions: { [string]: Stage } = {
 	--   体・型・動きは同じ表）
 	-- - 敵軍は雑賀。総大将の孫市が敵軍の首領（伊賀3 の岩爺と同じ役目で、雑賀の本陣にとどまる）、副将の狐白は東の山の
 	--   狐白の陣（風魔の人物なので、敵軍の連合のクランに風魔を書く）。弁天・凪紗・イチヤ・久遠・瀬織と鉄砲頭 8 人は、名前と
-	--   拠点だけ先に置いた仮の役で、体は雑賀の下忍の型紙を借りる（新しい体は #408）。狐白は今の体
+	--   拠点だけ先に置いた仮の役。体は瀬織のほか自分の型紙（#408。下の karada）。狐白は今の体
 	-- - 段は 1〜10（Dankai.luau。docs/map/iga-4.md）。区画は、プレースに置く（道具 tools/place/iga4_kukaku.luau）
 	--   までは Studio でサーバーが作る灰箱（Haichi.luau の shikenMejirushi）。勝った時は勝利の会話・勝った後のシーン・
 	--   エンディング（#415。目印が無い間は拠点のそばに映す）
@@ -494,8 +494,9 @@ local definitions: { [string]: Stage } = {
 		kyotenBan = true,
 		gundan = true,
 		rengo = { mikatagun = { "Fuma", "Koga" }, tekigun = { "Fuma" } },
-		-- 取り込み済みの本番の体を着せる（伊賀2・3 と同じ型紙）。アトザ・アウン・カルマは自分の型紙。雑賀の敵将と鉄砲頭は
-		-- 雑賀の下忍の型紙を借りる（書かない。JoninKarada.kariKaradaOf）
+		-- 取り込み済みの本番の体を着せる（伊賀2・3 と同じ型紙）。アトザ・アウン・カルマは自分の型紙。雑賀の敵将 5 人と鉄砲頭は
+		-- 自分の型紙（#408。2026-12-10 に取り込んだ。目の高さ 4.0）。鉄砲頭 8 人は 1 つの共通の体、凪紗の影分身 2 人は凪紗の体。
+		-- 瀬織と、祭壇の灯を壊しに来る隊の頭・久遠の伏兵の頭は、雑賀の下忍の型紙を借りる（書かない。JoninKarada.kariKaradaOf）
 		karada = {
 			KariGanziRen = "Ganzi",
 			KariSakuyaRen = "Sakuya",
@@ -505,6 +506,21 @@ local definitions: { [string]: Stage } = {
 			KariYui = "Yui",
 			KariAnne = "Anne",
 			KariShion = "Shion",
+			KariMagoichi = "Magoichi",
+			KariBenten = "Benten",
+			KariNagisa = "Nagisa",
+			KariKage1 = "Nagisa",
+			KariKage2 = "Nagisa",
+			KariIchiya = "Ichiya",
+			KariKuon = "Kuon",
+			KariTeppo1 = "Teppogashira",
+			KariTeppo2 = "Teppogashira",
+			KariTeppo3 = "Teppogashira",
+			KariTeppo4 = "Teppogashira",
+			KariTeppo5 = "Teppogashira",
+			KariTeppo6 = "Teppogashira",
+			KariTeppo7 = "Teppogashira",
+			KariTeppo8 = "Teppogashira",
 		},
 	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。

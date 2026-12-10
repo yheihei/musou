@@ -51,6 +51,18 @@ local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
 local monList = mejirushi.mon :: { Haichi.MonIchi }
 local teigi = Dankai.get(STAGE_ID) :: Dankai.Teigi
 
+-- 雑賀の敵将と鉄砲頭に着せる本番の体の型紙（#408。2026-12-10 に取り込んだ。瀬織はまだ無い）
+local HONBAN_NO_KARADA: { [string]: string } = {
+	KariMagoichi = "Magoichi",
+	KariBenten = "Benten",
+	KariNagisa = "Nagisa",
+	KariIchiya = "Ichiya",
+	KariKuon = "Kuon",
+}
+for i = 1, 8 do
+	HONBAN_NO_KARADA[`KariTeppo{i}`] = "Teppogashira"
+end
+
 -- 地図（docs/map/iga-4.md の「拠点（20）」「門（7）」の表）の写し。区画の中心からのスタッド（x は東、z は南が +）。
 -- { x, z, 大きさ, 開始時の軍, 本陣か, 画面に出す名前 }
 local ZU_KYOTEN: { [string]: { any } } = {
@@ -722,6 +734,8 @@ test(
 		expect(magoichi.clan).toBe("Saika")
 		expect(magoichi.kari).toBe(true)
 		expect(table.find(stage.npcs, "KariMagoichi")).toBe(nil)
+		-- 体は孫市の型紙（#408）。組めていない間は雑賀の下忍の型紙を借りる
+		expect(Stages.karadaOf(STAGE_ID).KariMagoichi).toBe("Magoichi")
 		expect(JoninKarada.kariKaradaOf("KariMagoichi", "Tekigun")).toBe("GeninSaika")
 		expect(butaiOf("TekiMagoichi").jonin).toBe(nil)
 		expect(butaiOf("TekiMagoichi").kyoten).toBe("SaikaHonjin")
@@ -787,11 +801,17 @@ test(
 					expect(character.clan).toBe("Fuma")
 					expect(Stages.karadaOf(STAGE_ID)[butai.jonin]).toBe(Stages.karadaOf("Iga2Shin").KariKohaku)
 				else
-					-- 雑賀の敵将と鉄砲頭は、雑賀の下忍の型紙を借りる仮の体。型は名の無い上忍の共通の型。弁天（#410）だけは
-					-- 人物の型（体は #408 まで同じ仮の体）
+					-- 雑賀の敵将と鉄砲頭は自分の型紙（#408。鉄砲頭 8 人は 1 つの共通の体、大きくしない）。瀬織だけは
+					-- 体が入るまで雑賀の下忍の型紙を借りる。型紙を組めていない間の体は、どの将も雑賀の下忍。型は名の無い上忍の
+					-- 共通の型で、弁天（#410）だけは人物の型
 					expect(character.clan).toBe("Saika")
 					expect(Kata.kojinOf(butai.jonin) ~= nil).toBe(butai.jonin == "KariBenten")
-					expect(Stages.karadaOf(STAGE_ID)[butai.jonin]).toBe(nil)
+					local karada = Stages.karadaOf(STAGE_ID)[butai.jonin]
+					expect(karada).toBe(HONBAN_NO_KARADA[butai.jonin])
+					if karada then
+						expect(testkit.readFile(`assets/karada/{karada}.rbxmx`) ~= nil).toBe(true)
+						expect(JoninKarada.scaleOf(butai.jonin, karada)).toBe(1)
+					end
 					expect(JoninKarada.kariKaradaOf(butai.jonin, "Tekigun")).toBe("GeninSaika")
 					expect(TaihiSerifu.kumiNameOf(butai.jonin, nil, STAGE_ID)).toBe(nil)
 				end
@@ -1731,8 +1751,11 @@ test(
 			expect(butai.tobidogu).toEqual(if kitai[7] then { shurui = "Teppo" } else nil)
 			expect(Heiki.get(STAGE_ID, butai.heiki :: string) ~= nil).toBe(true)
 			taisho[butai.heiki :: string] = (taisho[butai.heiki :: string] or 0) + 1
-			-- 将は名の無い雑賀の上忍（仮の体・共通の型）。名前は 3 字まで
+			-- 将は名の無い雑賀の上忍（共通の型）。名前は 3 字まで。体は雑賀の下忍の型紙を借り、凪紗の影分身だけは凪紗の型紙（#408）
 			local character = Characters.get(butai.jonin :: string) :: Characters.Character
+			expect(Stages.karadaOf(STAGE_ID)[butai.jonin :: string]).toBe(
+				if string.find(butai.jonin :: string, "^KariKage") then "Nagisa" else nil
+			)
 			expect(character.displayName).toBe(kitai[3])
 			expect(character.clan).toBe("Saika")
 			expect(character.kari).toBe(true)
