@@ -148,12 +148,16 @@ z  600 └───────────────────────�
 
 `Iga4Chikei.DAN_BAIRITSU`（道具の `DAN`）は、歩く面の段の高さへ掛ける倍率。0 にすると、拠点・道・門の口は全部平野の高さになり、山肌だけが道の脇・拠点の背後・区画の縁から立ち上がる。坂の上で体や見た目（予兆の板・拠点の板）が乱れた時は、`DAN = 0` で place し直す。検査は 1 と 0 の両方で回している。
 
+### 山肌を離す所
+
+`Iga4Chikei.YAMA_HANARE` の枠の中は、山肌が立ち上がり始める歩く面からの距離を延ばし（3 → 22）、傾きを寝かせる（1.5 → 1.2）。枠の外へ `hashi` の幅で元へ戻す。今は連合の本陣から尾根口への道（x -470〜-330、z 250〜500）の 1 つ（版 2026-12-10.1。本人 2026-12-10「味方本陣西側の道の山がめり込む」。前は西の背の山の裾と南西の丘に挟まれて、道の端から 8〜10 で 13〜30 立ち上がり、体とカメラが山に埋まった）。道の中心から 26 の内の高さの差は 3 まで（`Iga4Chikei.spec`）
+
 ### 地形と林を置く道具
 
 `tools/place/iga4_keshiki.luau`（check / place / chikei / buhin / remove と `DAN`）。先に区画（下の「区画を置く道具」）を置く。
 
 1. Rojo で `src/shared` が同期された編集中のプレース（Edit）で、中身を `MODE = "check"` のまま流す → 描く範囲と消す範囲・塊とマスの数・木と部品の数・歩く面の見張り・見え方（450 以内と 1000 以内）が返る
-2. `MODE = "place"` で流す → `Workspace.Stages.Iga4.Keshiki`（林 `Mori1`…・`Takezaba`・`Sawa`・`MienaiKabe`）をすぐ置き、地形を少しずつ描く。Terrain の Attribute `Iga4KeshikiJotai` が `done` になれば済み（印 `Iga4KeshikiChikei` = `2026-12-08.2`）。前の Keshiki は `ServerStorage.Iga4KeshikiHokan.<日時>` へ移す（消さない）
+2. `MODE = "place"` で流す → `Workspace.Stages.Iga4.Keshiki`（林 `Mori1`…・`Takezaba`・`Sawa`・`MienaiKabe`）をすぐ置き、地形を少しずつ描く。Terrain の Attribute `Iga4KeshikiJotai` が `done` になれば済み（印 `Iga4KeshikiChikei` = `2026-12-10.1`）。前の Keshiki は `ServerStorage.Iga4KeshikiHokan.<日時>` へ移す（消さない）
 3. 描く前に消す範囲は、今の範囲と前の版の範囲（z -1664 まで）を包む箱。範囲を北で縮めたので、前の版の遠い峰を残さない
 4. 地形だけ描き直すのは `chikei`、Keshiki だけは `buhin`。外すのは `remove`（Keshiki を控えへ移し、この範囲の地形を消して印を外す。区画は平らな床へ戻る）
 5. 控えへ移るのは Keshiki だけ。地形は Terrain なので控えへ移せない。前の地形へ戻すには、その版の `src/shared` と道具（2026-12-08.1 は `09690b68`）を流し直す（塗った印 `Iga4KeshikiChikei` の版を見る）

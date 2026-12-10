@@ -16,7 +16,7 @@
 -- - 段の高さ（DAN_BAIRITSU が 1 のとき）: 平野 4 / 西の尾根は 尾根口 16 → 鉄砲陣 24 → 火薬蔵・尾根の門 31 → 尾根の砦 38 /
 --   東の山は 東の麓 18 → 火薬蔵・東の山の門 26 → 狐白の陣 37 / 北の本山は 本山の木戸 40 → 鉄砲櫓 45・祝詞の陣 59 →
 --   本陣の木戸 59 → 雑賀の本陣 66・絵巻蔵 95 / 雨乞いの祭壇は小山の上 12
---   （2026-12-08.2。前の版は本山の木戸 21 → 雑賀の本陣 47・絵巻蔵 58。PM判断 2026-12-08 07:15「本陣から本山を見上げる高さが
+--   （2026-12-10.1 で本陣から尾根口への道の脇の山肌を離した。YAMA_HANARE。2026-12-08.2。前の版は本山の木戸 21 → 雑賀の本陣 47・絵巻蔵 58。PM判断 2026-12-08 07:15「本陣から本山を見上げる高さが
 --   無い」。柵の拠点 3 つは柵の線の帯と同じ平野の高さで、台から次の門の線まで 59 しか無い。両翼の砦は柵の拠点から 114 の道で
 --   結ぶので、傾きの上限で 4 + 33 が上限。本山は、中の柵から本山の木戸への道を折れ坂（経由点 3 つ）にして坂を 129 に延ばした）
 -- - DAN_BAIRITSU: 歩く面の段の高さ（平野からの差）へ掛ける倍率。0 にすると歩く面は全部平野の高さになり、山肌だけが道の脇・
@@ -42,7 +42,7 @@ local Hayashi = require("./Hayashi")
 
 local Iga4Chikei = {}
 
-Iga4Chikei.VERSION = "2026-12-08.2"
+Iga4Chikei.VERSION = "2026-12-10.1"
 Iga4Chikei.STAGE = "Iga4"
 -- Terrain の Attribute（塗った印。範囲は印 + Chikei.HANI）
 Iga4Chikei.MARK = "Iga4KeshikiChikei"
@@ -72,6 +72,13 @@ Iga4Chikei.NARASU = 320
 Iga4Chikei.YAMA_KARA = 3
 Iga4Chikei.YAMA_MADE = 48
 Iga4Chikei.YAMA_KATAMUKI = 1.5
+-- 山肌を歩く面から離す所（本人 2026-12-10「味方本陣西側の道の山がめり込む」）。枠（x0〜x1・z0〜z1）の中では、山肌が立ち
+-- 上がり始める距離に kara を足し、傾きを katamuki に寝かせる。枠の外へ hashi の幅で元の決まりへ戻す（継ぎ目の段を作らない）。
+-- 連合の本陣から尾根口への道（x -400 を南北に通る区間と、本陣から西へ出る区間）は、西の背の山の裾と南西の丘に挟まれて、道の
+-- 端から 8〜10 で 13〜30 も立ち上がり、体とカメラが山に埋まった
+Iga4Chikei.YAMA_HANARE = {
+	{ x0 = -470, x1 = -330, z0 = 250, z1 = 500, hashi = 60, kara = 22, katamuki = 1.2 },
+}
 -- 見えない壁の下と上の端（y）。地形のいちばん高い歩ける所（区画の縁）より上まで
 Iga4Chikei.MIENAI_KABE = { shita = -10, ue = 520 }
 -- 門の壁の厚み・高さ・沈み（Config.Mon。検査が照らす）
@@ -804,6 +811,21 @@ end
 
 -- 区画の中の山肌の高さの上限（歩く面から十分に離れた所で、ならした面からこれだけ立ち上がる）。平野は 0。高さの大きい所は
 -- 裾を広く取る（マスクの幅 ÷ 高さを 1.5 前後までにして、歩く面から遠い所も崖にしない）
+-- 山肌が立ち上がり始める歩く面からの距離と、山肌の傾き（YAMA_HANARE の枠の中は離して寝かせる）
+function Iga4Chikei.yamaKaraOf(x: number, z: number): (number, number)
+	local kara, katamuki = Iga4Chikei.YAMA_KARA, Iga4Chikei.YAMA_KATAMUKI
+	for _, w in Iga4Chikei.YAMA_HANARE do
+		local dx = math.max(w.x0 - x, x - w.x1, 0)
+		local dz = math.max(w.z0 - z, z - w.z1, 0)
+		local omomi = 1 - nameraka(0, w.hashi, math.max(dx, dz))
+		if omomi > 0 then
+			kara = math.max(kara, Iga4Chikei.YAMA_KARA + (w.kara - Iga4Chikei.YAMA_KARA) * omomi)
+			katamuki = math.min(katamuki, Iga4Chikei.YAMA_KATAMUKI + (w.katamuki - Iga4Chikei.YAMA_KATAMUKI) * omomi)
+		end
+	end
+	return kara, katamuki
+end
+
 function Iga4Chikei.yamaHaba(x: number, z: number): number
 	local ax = math.abs(x)
 	local a = 0
@@ -889,9 +911,10 @@ local function nakaTakasa(k: number, x: number, z: number): number
 	local s, e = Iga4Chikei.narasu(k, x, z)
 	local h = s
 	local a = Iga4Chikei.yamaHaba(x, z)
-	if a > 0 and e > Iga4Chikei.YAMA_KARA then
-		local made = math.max(Iga4Chikei.YAMA_MADE, Iga4Chikei.YAMA_KARA + a / Iga4Chikei.YAMA_KATAMUKI)
-		local g = nameraka(Iga4Chikei.YAMA_KARA, made, e)
+	local kara, katamuki = Iga4Chikei.yamaKaraOf(x, z)
+	if a > 0 and e > kara then
+		local made = math.max(Iga4Chikei.YAMA_MADE + (kara - Iga4Chikei.YAMA_KARA), kara + a / katamuki)
+		local g = nameraka(kara, made, e)
 		-- 山肌のうねりは大きな波だけ（細かい凹凸を足さない。面を粗くして描く三角を増やさない）
 		h += a * g + math.noise(x / 110, z / 110, 9.1) * (1.2 + 0.03 * a) * g
 	end

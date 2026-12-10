@@ -556,3 +556,26 @@ test(
 		end
 	end
 )
+
+test(
+	"連合の本陣から尾根口への道は、道の中心から 26 の内に山肌が立ち上がらない（本人 2026-12-10「味方本陣西側の道の山がめり込む」）",
+	function()
+		local saidai = 0
+		-- x -400 を南北に通る区間（尾根口の台の南の縁から、本陣から西へ出る道の角まで）
+		for z = 310, 470, 4 do
+			local naka = takasa(-400, z)
+			for _, dx in { -26, -20, -14, 14, 20, 26 } do
+				saidai = math.max(saidai, math.abs(takasa(-400 + dx, z) - naka))
+			end
+		end
+		expect(saidai <= 3).toBe(true)
+		-- 枠の縁に段を作らない（12 離れた 2 点の差が、枠の外の同じ山肌の差の倍を超えない）
+		local dan = 0
+		for x = -500, -320, 10 do
+			for z = 200, 580, 12 do
+				dan = math.max(dan, math.abs(takasa(x, z + 12) - takasa(x, z)))
+			end
+		end
+		expect(dan <= 45).toBe(true)
+	end
+)
