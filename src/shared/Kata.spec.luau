@@ -1966,7 +1966,7 @@ test(
 )
 
 test(
-	"判定を持たない型（#409 の狙撃・#410 の祝詞）も、型を出す処理が読む計算を空のまま通る（当たる時刻・踏み込み・飛ぶ物は無い）",
+	"判定を持たない型（#409 の狙撃・#410 の祝詞・#411 の影分身・#413 の猫の目と鬼火）も、型を出す処理が読む計算を空のまま通る（当たる時刻・踏み込み・飛ぶ物は無い）",
 	function()
 		local Hirumi = require("./Hirumi")
 		local KogekiYotei = require("./KogekiYotei")
@@ -1977,6 +1977,9 @@ test(
 				kojin.KariIchiya.IchiyaIroha,
 				kojin.KariMagoichi.MagoichiSogeki,
 				kojin.KariBenten.BentenNorito,
+				kojin.KariNagisa.NagisaKagebunshin,
+				kojin.KariKuon.KuonNekonome,
+				kojin.KariKuon.KuonOnibi,
 			}
 		do
 			for _, rate in { 1, 1.44 } do
@@ -1996,5 +1999,93 @@ test(
 				end
 			end
 		end
+	end
+)
+
+-- プレイヤーのキャラクターでいちばん遅い歩きの速さ（置く当たり・影分身を避けられるかを見る）
+local function osoiAshi(): number
+	local osoi = math.huge
+	for _, stats in Config.Stats.Characters do
+		osoi = math.min(osoi, stats.WalkSpeed)
+	end
+	return osoi
+end
+
+test(
+	"伊賀4 の凪紗（#411）は人物の型だけを出し、影分身は判定を持たず予備動作の後に見た目だけの写しを残す（共通の型を写さない）",
+	function()
+		local kojin = Kata.kojinOf("KariNagisa") :: { [string]: Config.KataDef }
+		expect(kojin ~= nil).toBe(true)
+		for _, shuryo in { false, true } do
+			for _, entry in Kata.listOf(shuryo, nil, "KariNagisa") do
+				expect(string.sub(entry.id, 1, 6)).toBe("Nagisa")
+				expect(entry.def == kojin[entry.id]).toBe(true)
+			end
+		end
+		expect(kojin.NagisaUchi.Tsugi).toBe("NagisaHarai")
+		expect(kojin.NagisaHarai.Tsugi).toBe("NagisaMakiuchi")
+		expect(kojin.NagisaHarai.Weight).toBe(0)
+		expect(kojin.NagisaMakiuchi.Weight).toBe(0)
+		expect(kojin.NagisaKagenui.Charge).toBe(true)
+		expect(kojin.NagisaRanbu.MusouHatsudo).toBe(true)
+		expect((Config.Kata.Hamari :: any).KariNagisa.Kata).toBe("NagisaRanbu")
+		-- 影分身: 判定を持たず、抽選に出る（重みと待ち）。写しは型を出し終えた後も残る
+		local kage = kojin.NagisaKagebunshin
+		local def = kage.Kagebunshin :: Config.KagebunshinDef
+		expect(#kage.Hits).toBe(0)
+		expect(kage.Weight > 0).toBe(true)
+		expect((kage.Machi :: number) >= def.Nokoru).toBe(true)
+		expect(def.Nokoru > ActionState.duration(Kata.timelineOf(kage))).toBe(true)
+		expect(def.Kazu >= 1).toBe(true)
+		-- 写しどうし・本体と写しの当たりの半径が重ならない（1 振りで全部を消さない）
+		expect(def.Yoko > def.Hankei * 2).toBe(true)
+		expect(kage.Tosoku).toBe(nil)
+	end
+)
+
+test(
+	"伊賀4 の久遠（#413）は人物の型だけを出し、猫の目と鬼火は型に判定を持たず置く当たり（Oki）で、印から当たりまでに円の外へ出られる",
+	function()
+		local kojin = Kata.kojinOf("KariKuon") :: { [string]: Config.KataDef }
+		expect(kojin ~= nil).toBe(true)
+		for _, shuryo in { false, true } do
+			for _, entry in Kata.listOf(shuryo, nil, "KariKuon") do
+				expect(string.sub(entry.id, 1, 4)).toBe("Kuon")
+				expect(entry.def == kojin[entry.id]).toBe(true)
+			end
+		end
+		expect(kojin.KuonTsume.Tsugi).toBe("KuonHarai")
+		expect(kojin.KuonHarai.Tsugi).toBe("KuonHaze")
+		expect(kojin.KuonOnibiWa.Charge).toBe(true)
+		expect(kojin.KuonRanbu.MusouHatsudo).toBe(true)
+		expect((Config.Kata.Hamari :: any).KariKuon.Kata).toBe("KuonRanbu")
+		local ashi = osoiAshi()
+		for _, id in { "KuonNekonome", "KuonOnibi" } do
+			local kata = kojin[id]
+			local oki = kata.Oki :: Config.KataOkiDef
+			expect(#kata.Hits).toBe(0)
+			expect(kata.Weight > 0).toBe(true)
+			local atari = oki.Atari
+			expect(atari.Shape.Kind).toBe("Ring")
+			expect(atari.Repeat).toBe(nil)
+			expect(atari.Saigo).toBe(nil)
+			-- 大技は吹き飛ばす（敵の 3 段目・チャージ・無双の締めと同じ強さ）
+			expect(atari.Futtobi).toBe(true)
+			expect(atari.Reaction).toBe("Knockback")
+			expect(atari.Knockback).toBe(55)
+			-- 印が出てから当たるまでに、いちばん遅いプレイヤーでも円の真ん中から外へ出られる（首領の攻撃の速さでも）
+			local hankei = (atari.Shape.Radius :: number) + 1.5
+			local shirushiByo = if oki.Kind == "Yomi"
+				then Kata.timelineOf(kata, Config.Stats.Shuryo.AttackSpeed).Startup
+				else oki.Kotei :: number
+			expect(shirushiByo * ashi > hankei).toBe(true)
+		end
+		-- 鬼火はプレイヤーの歩きより遅く追い、近い相手には出さない
+		local onibi = kojin.KuonOnibi.Oki :: Config.KataOkiDef
+		expect(onibi.Kind).toBe("Oi")
+		expect((onibi.Hayasa :: number) < ashi).toBe(true)
+		expect((onibi.Oi :: number) > 0).toBe(true)
+		expect(kojin.KuonOnibi.MaaiUchi ~= nil).toBe(true)
+		expect((kojin.KuonNekonome.Oki :: Config.KataOkiDef).Kind).toBe("Yomi")
 	end
 )

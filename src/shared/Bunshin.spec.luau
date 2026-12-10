@@ -19,10 +19,14 @@ local function collect(value: any, path: string, found: { [string]: boolean })
 	end
 end
 
-test("分身はコンガの突進にだけ付き、判定・秒・予兆は変えない", function()
+test("分身はコンガの突進と凪紗の乱舞に付き、判定・秒・予兆は変えない", function()
 	local found = {}
 	collect(Config, "Config", found)
-	expect(found).toEqual({ ["Config.Kata.Kojin.KariKogaBan2.KongaTosshin"] = true })
+	-- 凪紗の乱舞（#411）は判定の間に左右へ分身を並べる見た目だけ
+	expect(found).toEqual({
+		["Config.Kata.Kojin.KariKogaBan2.KongaTosshin"] = true,
+		["Config.Kata.Kojin.KariNagisa.NagisaRanbu"] = true,
+	})
 
 	local def = (Kata.get("KongaTosshin", Config.Kata) :: Kata.Entry).def
 	expect(def.Bunshin).toEqual({ Kazu = 2, Yoko = 3, Tomei = 0.6 })

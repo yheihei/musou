@@ -615,6 +615,37 @@ function Vfx.smoke(position: Vector3)
 	end
 end
 
+-- 鬼火の火の玉（#413。久遠の鬼火。KataOkiService が動かして消す）。位置 position に、大きさ ookisa・色 iro の光る玉を置いて返す。
+-- 当たり判定は持たない（光線にも当てない）
+function Vfx.onibi(position: Vector3, ookisa: number, iro: Color3): BasePart
+	local part = Instance.new("Part")
+	part.Name = "Onibi"
+	part.Shape = Enum.PartType.Ball
+	part.Size = Vector3.one * ookisa
+	part.Material = Enum.Material.Neon
+	part.Color = iro
+	part.Transparency = 0.15
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.CFrame = CFrame.new(position)
+	local light = Instance.new("PointLight")
+	light.Color = iro
+	light.Range = 12
+	light.Brightness = 2
+	light.Parent = part
+	local fire = Instance.new("Fire")
+	fire.Color = iro
+	fire.SecondaryColor = Color3.new(1, 1, 1)
+	fire.Size = ookisa * 1.5
+	fire.Heat = 4
+	fire.Parent = part
+	part.Parent = workspace
+	return part
+end
+
 -- 現れの演出の目印（#331。Config.luau の Aura 節の Araware の種類 shurui）を、足元の位置 ashimoto に置く。見えない部品に
 -- タグと種類の Attribute を付けるだけで、柱・輪・粒・音は各クライアントの AuraController が自分の画面に出す（サーバーで
 -- 作った直後の粒はクライアントに写らないので、サーバーでは描かない）。当たり判定は持たない

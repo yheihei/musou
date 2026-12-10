@@ -17,11 +17,16 @@
 -- - 画面が描かれていない間も進むよう Heartbeat で動かす。そのコマのモーションと位置が決まった後に写す
 -- - 確かめる用に、写しの Model（名前は Bunshin）の Attribute に元の個体の名前（Moto）と横のずれ（Yoko）を、Folder の Attribute に
 --   分身を出した回数（Kaisu。型 1 回で 1）を書く
+-- - 影分身の術（#411。凪紗。型の欄 Kagebunshin。ReplicatedStorage.Shared.Kagebunshin）の写しも同じ作り方で描く。個体の Attribute
+--   （Kagebunshin.KATA・KARA・MADE・MIGI・NOKORI。サーバーの KagebunshinService が書く）を見張り、出る時刻から消える時刻まで、
+--   残っている写し（NOKORI が "1" の番）だけを、並べる右の向き（MIGI。出した時の体の右で止めた向き）へずらして並べる。
+--   攻撃が届いて消えた写しはその番だけ消す（煙はサーバーが出す）。写しのある間、本体の足元にだけ輪の印（KageShirushi）を出す
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Bunshin = require(ReplicatedStorage.Shared.Bunshin)
+local Kagebunshin = require(ReplicatedStorage.Shared.Kagebunshin)
 local Kata = require(ReplicatedStorage.Shared.Kata)
 
 local BunshinController = {}
@@ -53,6 +58,17 @@ type Jotai = {
 }
 
 local jotaiOf: { [Model]: Jotai } = {}
+
+-- 影分身の写しを出している個体（#411）。made は消えるサーバーの時刻（出した回の見分け）、utsushi は写しの番 → 写し、shirushi は
+-- 本体の足元の輪の印
+type Kage = {
+	made: number,
+	migi: Vector3,
+	utsushi: { [number]: Utsushi },
+	shirushi: BasePart,
+}
+local kageOf: { [Model]: Kage } = {}
+local SHIRUSHI_NAME = "KageShirushi"
 local container: Folder? = nil
 local kaisu = 0
 
@@ -122,9 +138,10 @@ local function utsusu(moto: BasePart, def: Bunshin.Def): Buhin?
 	return { moto = moto, utsushi = copy, hone = hone }
 end
 
--- 写しの部品を、元の部品の今の位置と姿から、体の右へ yoko だけずらした所へ置く
-local function oku(utsushi: Utsushi, root: BasePart)
-	local migi = root.CFrame.RightVector
+-- 写しの部品を、元の部品の今の位置と姿から、体の右へ yoko だけずらした所へ置く。kotei を渡すと、体の今の右の代わりにその
+-- 向きへずらす（影分身。#411）
+local function oku(utsushi: Utsushi, root: BasePart, kotei: Vector3?)
+	local migi = kotei or root.CFrame.RightVector
 	local suihei = Vector3.new(migi.X, 0, migi.Z)
 	local zure = if suihei.Magnitude > 1e-6 then suihei.Unit * utsushi.yoko else Vector3.zero
 	for _, buhin in utsushi.buhin do
@@ -197,6 +214,111 @@ local function imaOf(model: Model, now: number): (Bunshin.Def?, number?)
 	return if entry then entry.def.Bunshin else nil, made
 end
 
+-- 影分身（#411）: 個体 model が今、写しを出す間にいれば、その型の影分身の決まりと消える時刻と並べる右の向きと残っている写し
+local function kageImaOf(model: Model, now: number): (Kagebunshin.Def?, number?, Vector3?, { boolean }?)
+	local kataId = model:GetAttribute(Kagebunshin.KATA)
+	local kara = model:GetAttribute(Kagebunshin.KARA)
+	local made = model:GetAttribute(Kagebunshin.MADE)
+	local migi = model:GetAttribute(Kagebunshin.MIGI)
+	if type(kataId) ~= "string" or type(kara) ~= "number" or type(made) ~= "number" or typeof(migi) ~= "Vector3" then
+		return nil, nil, nil, nil
+	end
+	if not Bunshin.deteiruOf(kara, made, now) then
+		return nil, nil, nil, nil
+	end
+	local entry = Kata.get(kataId)
+	local def = if entry then entry.def.Kagebunshin else nil
+	if not def then
+		return nil, nil, nil, nil
+	end
+	local moji = model:GetAttribute(Kagebunshin.NOKORI)
+	return def, made, migi, Kagebunshin.nokoriOf(def, if type(moji) == "string" then moji else nil)
+end
+
+local function kageKesu(model: Model)
+	local kage = kageOf[model]
+	if not kage then
+		return
+	end
+	kageOf[model] = nil
+	for _, utsushi in kage.utsushi do
+		utsushi.model:Destroy()
+	end
+	kage.shirushi:Destroy()
+end
+
+-- 本体の足元の輪の印を作る
+local function shirushiWoTsukuru(model: Model, def: Kagebunshin.Def): BasePart
+	local part = Instance.new("Part")
+	part.Name = SHIRUSHI_NAME
+	part.Shape = Enum.PartType.Cylinder
+	part.Size = Vector3.new(0.15, def.Wa * 2, def.Wa * 2)
+	part.Material = Enum.Material.Neon
+	part.Color = Color3.fromRGB(def.Iro[1] or 255, def.Iro[2] or 255, def.Iro[3] or 255)
+	part.Transparency = 0.35
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part:SetAttribute("Moto", model.Name)
+	part.Parent = folderOf()
+	return part
+end
+
+-- 本体の足元（体の下端）に印を置く
+local function shirushiWoOku(kage: Kage, model: Model, root: BasePart)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local takasa = if humanoid then humanoid.HipHeight + root.Size.Y / 2 else 3
+	local ashimoto = root.Position - Vector3.new(0, takasa - 0.1, 0)
+	kage.shirushi.CFrame = CFrame.new(ashimoto) * CFrame.Angles(0, 0, math.pi / 2)
+end
+
+-- 影分身の写しを、出す間の個体ごとに作る・並べる・消す
+local function kageStep(now: number, folder: Instance)
+	for model, kage in kageOf do
+		local def: Kagebunshin.Def?, made: number? = nil, nil
+		if model:IsDescendantOf(workspace) then
+			def, made = kageImaOf(model, now)
+		end
+		if not def or made ~= kage.made then
+			kageKesu(model)
+		end
+	end
+	for _, child in folder:GetChildren() do
+		if not child:IsA("Model") then
+			continue
+		end
+		local def, made, migi, nokori = kageImaOf(child, now)
+		local root = child:FindFirstChild("HumanoidRootPart")
+		if not def or not made or not migi or not nokori or not root or not root:IsA("BasePart") then
+			continue
+		end
+		local kage = kageOf[child]
+		if not kage then
+			local list = tsukuru(child, Kagebunshin.bunshinOf(def))
+			if not list then
+				continue
+			end
+			local utsushi: { [number]: Utsushi } = table.clone(list)
+			kage = { made = made, migi = migi, utsushi = utsushi, shirushi = shirushiWoTsukuru(child, def) }
+			kageOf[child] = kage
+		end
+		local ima = kage :: Kage
+		-- 攻撃が届いて消えた写しを消す
+		for index, utsushi in ima.utsushi do
+			if not nokori[index] then
+				utsushi.model:Destroy()
+				ima.utsushi[index] = nil
+			end
+		end
+		for _, utsushi in ima.utsushi do
+			oku(utsushi, root, ima.migi)
+		end
+		shirushiWoOku(ima, child, root)
+	end
+end
+
 local function step()
 	local now = workspace:GetServerTimeNow()
 	-- 出る間の終わった分身と、やめた型の分身と、読み込みから外れた体の分身を消す
@@ -211,8 +333,12 @@ local function step()
 	end
 	local folder = workspace:FindFirstChild(KOTAI_FOLDER)
 	if not folder then
+		for model in kageOf do
+			kageKesu(model)
+		end
 		return
 	end
+	kageStep(now, folder)
 	for _, child in folder:GetChildren() do
 		if not child:IsA("Model") then
 			continue

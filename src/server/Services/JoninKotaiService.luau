@@ -1416,6 +1416,13 @@ local function cancelRun(kotai: Kotai, now: number)
 	if run.entry.def.Sogeki then
 		require(script.Parent.TobidoguService).kataSogekiYameru(kotai.id)
 	end
+	-- 影分身（#411）と置く当たり（#413。猫の目・鬼火）も、出す前にやめたら出さない（出した写し・放った鬼火は残す）
+	if run.entry.def.Kagebunshin then
+		require(script.Parent.KagebunshinService).yameru(kotai.id)
+	end
+	if run.entry.def.Oki then
+		require(script.Parent.KataOkiService).yameru(kotai.id)
+	end
 	-- 投げる前にやめたら投げていない。投げた手裏剣はそのまま飛ぶ（続けて投げる型は、まだ投げていない発だけを取り消す。#293）
 	nageYameru(kotai, run)
 	kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, nil)
@@ -2642,6 +2649,14 @@ local function startRun(
 	if norito then
 		local position = kotai.root.Position
 		require(script.Parent.TobidoguService).hagemasu(kotai.gun, position.X, position.Z, norito, duration)
+	end
+	-- 影分身の型（#411。凪紗）は予備動作の終わりに見た目だけの写しを並べ、置く当たりの型（#413。久遠の猫の目・鬼火）は相手の
+	-- 近くの地面に印を出してから当てる。どちらも予備動作の秒（攻撃の速さで割った後）を渡し、別のサービスが出す
+	if entry.def.Kagebunshin then
+		require(script.Parent.KagebunshinService).dasu(kotai.id, kotai.model, entry.id, yobiDosa)
+	end
+	if entry.def.Oki then
+		require(script.Parent.KataOkiService).hajimeru(kotai.id, entry.id, aiteRef, yobiDosa)
 	end
 	-- 予備動作の見た目。判定ごとに足元へ範囲を描き、体を光らせる
 	drawAreas(kotai, run, run.look, run.allowed)

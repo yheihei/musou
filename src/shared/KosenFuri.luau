@@ -32,6 +32,9 @@ function KosenFuri.daseru(def: Kata.Def): boolean
 		or def.Sogeki
 		-- 祝詞の型（#410）も判定を持たず、段の表の行が出す
 		or def.Norito
+		-- 影分身の型（#411）と置く当たりの型（#413）も判定を持たず、別のサービスが出す
+		or def.Kagebunshin
+		or def.Oki
 	then
 		return false
 	end

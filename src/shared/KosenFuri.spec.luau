@@ -267,6 +267,8 @@ test(
 				"KariSeori",
 				"KariMagoichi",
 				"KariBenten",
+				"KariNagisa",
+				"KariKuon",
 			}
 		do
 			local kojin = (Config.Kata.Kojin :: any)[id] :: { [string]: Config.KataDef }

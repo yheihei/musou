@@ -76,6 +76,8 @@ local GundanService = require(Services:WaitForChild("GundanService"))
 local OiteMugenService = require(Services:WaitForChild("OiteMugenService"))
 local TenkiService = require(Services:WaitForChild("TenkiService"))
 local TobidoguService = require(Services:WaitForChild("TobidoguService"))
+local KagebunshinService = require(Services:WaitForChild("KagebunshinService"))
+local KataOkiService = require(Services:WaitForChild("KataOkiService"))
 local HonjinBunriService = require(Services:WaitForChild("HonjinBunriService"))
 local HojuTempoService = require(Services:WaitForChild("HojuTempoService"))
 local IdoService = require(Services:WaitForChild("IdoService"))
@@ -160,6 +162,9 @@ OiteMugenService.start()
 TenkiService.start()
 -- 部隊の飛び道具（#402）。部隊・将・軍団の帳簿・下忍の個体を読むので、その後に始める
 TobidoguService.start()
+-- 影分身の写し（#411）と置く当たり（#413）。将の個体の型から呼ばれ、窓口だけを始める
+KagebunshinService.start()
+KataOkiService.start()
 HonjinBunriService.start()
 HojuTempoService.start()
 -- 着いたサーバーの出撃はほかのサービスを使うので、最後に始める

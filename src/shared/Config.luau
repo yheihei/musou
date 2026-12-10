@@ -1362,6 +1362,44 @@ export type KataDef = {
 	-- 祝詞の型（#410。弁天）の見た目。型の間、個体から Hankei の内の同じ軍の飛び道具の隊の足元に、色 Iro（RGB）の輪（半径 Wa）を
 	-- 出す（鉄砲隊が強まる見た目。見た目だけ。描くのは TobidoguService.hagemasu）。段の表の shikiJonin の行の欄 kata で出す
 	Norito: { Hankei: number, Wa: number, Iro: { number } }?,
+	-- 影分身の術（#411。凪紗）。型の予備動作が明けた時に、見た目だけの写しを並べて残す（KagebunshinDef。判定は持たない）。
+	-- 持つのはサーバーの KagebunshinService、描くのはクライアントの BunshinController、決まりは Kagebunshin.luau
+	Kagebunshin: KagebunshinDef?,
+	-- 置く当たり（#413。久遠の猫の目と鬼火）。型は判定（Hits）を持たず、KataOkiService が相手の近くの地面に判定を 1 つ置き、
+	-- 印を見せてから当てる（KataOkiDef。決まりは KataOki.luau）。型をやめたら（のけぞり・倒れた）、置く前なら置かない
+	Oki: KataOkiDef?,
+}
+
+-- 影分身（#411）。予備動作の終わりに、体の右・左・右…の順に Yoko ずつ離した所へ Kazu 体の写し（透明度 Tomei）を並べ、
+-- Nokoru 秒残す。並べる向きは出した時の体の右で止め、位置は本体に付いて動く。写しは見た目だけで本体の姿と動きをなぞり、
+-- 判定も予兆も持たない。プレイヤーの攻撃の判定が写し（半径 Hankei）に届くと、その写しは煙になって消え、本体に届くと全部
+-- 消える（見破った）。本体が倒れたか個体が消えた時も消える。写しのある間、本体の足元にだけ色 Iro（RGB）の輪（半径 Wa）の印を出す
+export type KagebunshinDef = {
+	Kazu: number,
+	Yoko: number,
+	Tomei: number,
+	Nokoru: number,
+	Hankei: number,
+	Wa: number,
+	Iro: { number },
+}
+
+-- 置く当たり（#413）。Atari は置く判定（足元の輪の形だけ。繰り返し・Saigo は使わない）で、威力は Power × 将の攻撃。
+-- 当てるのはプレイヤーだけ（孫市の狙撃と同じ。味方の将・兵には当てない）。
+-- - Yomi（猫の目）: 型を出し始めた時に、相手の今の位置と水平の速さから予備動作の終わりにいる所を読み（将から Made より遠ければ
+--   Made の所）、予備動作の間そこへ印を出し、予備動作の終わりに当てる（秒は型の予備動作で、攻撃の速さで割った秒）
+-- - Oi（鬼火）: 予備動作の終わりに、将の前から火の玉（大きさ Tama.Ookisa・色 Tama.Iro）を放つ。火の玉は Hayasa（スタッド/秒）で
+--   相手を追い、相手に Chikaku まで寄るか Oi 秒経つか、将から Made 離れたら止まる。止まった所の足元に印を出し、Kotei 秒後に
+--   落ちて当てる。放った後の秒は飛ぶ物なので攻撃の速さで割らず、将が別の型を出しても飛ぶ（将が倒れたら消える）
+export type KataOkiDef = {
+	Kind: "Yomi" | "Oi",
+	Atari: HitDef,
+	Made: number,
+	Hayasa: number?,
+	Oi: number?,
+	Chikaku: number?,
+	Kotei: number?,
+	Tama: { Ookisa: number, Iro: { number } }?,
 }
 
 -- 分身の見た目（#293）。Kazu は写しの数（右・左・右…の順に並べる）、Yoko は隣との横の間隔（スタッド）、Tomei は写しの透明度
@@ -9936,6 +9974,329 @@ local Config: Config = {
 					},
 				},
 			},
+			-- 凪紗（#411。伊賀4 の東の麓の雑賀の将。口数の少ない内気な密偵。忍術は影分身、武器は巻物。NINJAMCP #008）。
+			-- 通常は 巻物打ち → 巻物払い → 巻き打ち の 3 段。チャージは巻物を地に広げて影を噴き上げる影縫い、大技は分身と並んで
+			-- 巻物を振るう乱舞。影分身の術（NagisaKagebunshin）は判定を持たず、予備動作の後に見た目だけの写しを 3 体並べて
+			-- 12 秒残す（Kagebunshin）。写しは本体の動きをなぞるが当たらず、攻撃が届くと消え、本体に届くと全部消える。本体の
+			-- 足元にだけ印が出る。段 5 の灯を狙う影分身の隊（段の表の行）は別の物で、ここでは作らない。
+			-- 人物の動き（Ugoki）は #408 の体が入ってから同じ型 ID で足す（足す時に Tosoku を付ける）。それまでは仮の体のまま、
+			-- 足元の予兆と体の光と当たりの見た目だけで出し、秒は攻撃の速さで割る。当たりの形・威力・秒は開発の仮の値
+			KariNagisa = {
+				-- 1 段目（巻物打ち）。巻いたままの巻物で、踏み込んで前へ打つ。前の箱 8×6 なので、正面から外れて避ける
+				NagisaUchi = {
+					Maai = 8,
+					Weight = 5,
+					YobiDosa = 0.4,
+					Active = 0.1,
+					Recovery = 0.25,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "NagisaHarai",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 6 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2 段目（巻物払い）。巻物をほどいて広げ、右から左へ薙ぐ。前の扇（半径 10・140 度）なので、背後へ回って避ける。
+				-- 続きだけで出す
+				NagisaHarai = {
+					Maai = 10,
+					Weight = 0,
+					YobiDosa = 0.35,
+					Active = 0.1,
+					Recovery = 0.3,
+					Fumikomi = 1,
+					Tsuibi = 20,
+					Tsugi = "NagisaMakiuchi",
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 10, Angle = 140 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 8,
+						},
+					},
+				},
+				-- 3 段目（巻き打ち）。広げた巻物を巻き戻す勢いで、前へまっすぐ打ち出す（前の細い箱 13×4）。吹き飛ばす。
+				-- 予兆の 0.6 秒で横へ出る。後隙 0.9 秒が反撃の機会
+				NagisaMakiuchi = {
+					Maai = 12,
+					Weight = 0,
+					YobiDosa = 0.6,
+					Active = 0.1,
+					Recovery = 0.9,
+					Tsuibi = 20,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 13, Width = 4 },
+							Power = 1.2,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- チャージ（影縫い）。巻物を足元へ広げて印を結び（予兆の円 半径 12 が 1.2 秒）、巻物から影が噴き上がって円の中を
+				-- 吹き飛ばす。耐える。円の外へ出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも選ばれる
+				NagisaKagenui = {
+					Charge = true,
+					Maai = 10,
+					Weight = 3,
+					Machi = 10,
+					HajimeMachi = 4,
+					YobiDosa = 1.2,
+					Active = 0.1,
+					Recovery = 1.1,
+					Taeru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 12, Height = 8 },
+							Power = 1.5,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 影分身の術（凪紗の忍術。#411 の PM判断 2026-12-10 08:34）。巻物を口にくわえて印を結び（予備動作 1 秒、体が光る）、
+				-- 予備動作の終わりに体の右・左・右へ 6 ずつ離れた所に写しを 3 体出す。判定は持たない。写しは 12 秒残り、本体の
+				-- 姿と動きをなぞる（並べる向きは出した時の体の右で止める）が、当たらず予兆も出ない。プレイヤーの攻撃が届いた写しは
+				-- 煙になって消え、本体に届くと全部消える。本体の足元にだけ青い輪の印が出る。予備動作の間にのけぞらせれば出ない。
+				-- 20 秒に 1 回まで
+				NagisaKagebunshin = {
+					Maai = 30,
+					Weight = 3,
+					Machi = 20,
+					HajimeMachi = 3,
+					YobiDosa = 1,
+					Active = 0.1,
+					Recovery = 0.5,
+					Hits = {},
+					Kagebunshin = {
+						Kazu = 3,
+						Yoko = 6,
+						Tomei = 0.25,
+						Nokoru = 12,
+						Hankei = 2,
+						Wa = 3,
+						Iro = { 120, 200, 255 },
+					},
+				},
+				-- 乱舞（影分身・巻物乱舞）。分身を左右に 4 体並べて巻物を頭上で回し（予兆の円 半径 20 が 2 秒）、分身と一緒に巻物を
+				-- 0.3 秒おきに 6 回振るい、最後に巻物を叩き付けて吹き飛ばす（無双の締めは吹き飛ばす決まり）。分身（Bunshin）は判定の
+				-- 出ている間だけの見た目。予兆の 2 秒のうちに円の外へ出る。判定の終わりまで無敵。後隙 2 秒が反撃の機会
+				NagisaRanbu = {
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
+					Bunshin = { Kazu = 4, Yoko = 4, Tomei = 0.5 },
+					Maai = 18,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 2,
+					Active = 1.8,
+					Recovery = 2,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 20, Height = 8 },
+							Delay = 0,
+							Repeat = 6,
+							Interval = 0.3,
+							Power = 0.7,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 4,
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+			},
+			-- 久遠（#413。伊賀4 の尾根の砦の雑賀の将。猫又と同郷で年上、神出鬼没。「幸福な未来」を選び取る。忍術は猫の目の選択、
+			-- 武器は鬼火。NINJAMCP #033）。通常は 猫の爪 → 鬼火払い → 鬼火爆ぜ の 3 段。チャージは体の周りの鬼火を弾く鬼火の輪、
+			-- 大技は鬼火の乱舞。猫の目（KuonNekonome）は相手の動く先を読んで印を置き、そこへ鬼火の柱を立てる。鬼火（KuonOnibi）は
+			-- ゆっくり追う火の玉を放ち、止まった所の足元に印を出してから落とす。どちらも判定は型に持たず、KataOkiService が型の
+			-- 欄 Oki の Atari で当てる（プレイヤーだけ）。段 3 の伏兵（KariKuonFuse1〜3）は別の人物で、ここでは変えない。
+			-- 人物の動き（Ugoki）は #408 の体が入ってから同じ型 ID で足す。それまでは仮の体のまま、秒は攻撃の速さで割る（鬼火を
+			-- 放った後の追う秒・止まる秒は飛ぶ物なので割らない）。当たりの形・威力・秒は開発の仮の値
+			KariKuon = {
+				-- 1 段目（猫の爪）。鬼火をまとった手で、踏み込んで引っ掻く。前の箱 8×6 なので、正面から外れて避ける
+				KuonTsume = {
+					Maai = 8,
+					Weight = 5,
+					YobiDosa = 0.4,
+					Active = 0.1,
+					Recovery = 0.25,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "KuonHarai",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 6 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2 段目（鬼火払い）。手の鬼火を左から右へ払う。前の扇（半径 10・120 度）なので、背後へ回って避ける。続きだけで出す
+				KuonHarai = {
+					Maai = 10,
+					Weight = 0,
+					YobiDosa = 0.35,
+					Active = 0.1,
+					Recovery = 0.3,
+					Fumikomi = 1,
+					Tsuibi = 20,
+					Tsugi = "KuonHaze",
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 10, Angle = 120 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 8,
+						},
+					},
+				},
+				-- 3 段目（鬼火爆ぜ）。鬼火を足元へ落として爆ぜさせ、足元の円（半径 9）を吹き飛ばす。予兆の 0.6 秒で円の外へ下がる。
+				-- 後隙 0.9 秒が反撃の機会
+				KuonHaze = {
+					Maai = 9,
+					Weight = 0,
+					YobiDosa = 0.6,
+					Active = 0.1,
+					Recovery = 0.9,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 9, Height = 8 },
+							Power = 1.2,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- チャージ（鬼火の輪）。鬼火を体の周りに集めて巡らせ（予兆の円 半径 12 が 1.2 秒）、外へ弾いて円の中を吹き飛ばす。
+				-- 耐える。円の外へ出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも選ばれる
+				KuonOnibiWa = {
+					Charge = true,
+					Maai = 10,
+					Weight = 3,
+					Machi = 10,
+					HajimeMachi = 4,
+					YobiDosa = 1.2,
+					Active = 0.1,
+					Recovery = 1.1,
+					Taeru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 12, Height = 8 },
+							Power = 1.5,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 猫の目の選択（久遠の忍術。#413 の PM判断 2026-12-10 08:34）。目を細めて相手の行く末を読み（予備動作 1.2 秒、体が
+				-- 光る）、型を出し始めた時の相手の位置と速さから、予備動作の終わりに相手がいる所（30 より遠ければ 30 の所）へ赤い
+				-- 円（半径 6）の印を置く。予備動作の終わりに円から鬼火の柱が噴き上がって吹き飛ばす。走り続ければ円に入り、止まって
+				-- いれば足元に置かれるので、印を見て向きを変えるか円の外へ出る。予備動作の間にのけぞらせれば置かない。12 秒に 1 回
+				KuonNekonome = {
+					Maai = 30,
+					Weight = 2,
+					Machi = 12,
+					HajimeMachi = 5,
+					YobiDosa = 1.2,
+					Active = 0.1,
+					Recovery = 0.8,
+					Hits = {},
+					Oki = {
+						Kind = "Yomi",
+						Made = 30,
+						Atari = {
+							Shape = { Kind = "Ring", Inner = 0, Radius = 6, Height = 10 },
+							Power = 1.4,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 鬼火（久遠の武器。#413 の PM判断 2026-12-10 08:34）。掌に青白い鬼火を灯して放つ（予備動作 0.8 秒）。鬼火は 10/秒
+				-- （プレイヤーの歩きより遅い）で相手を追い、相手に 2 まで寄るか放ってから 4 秒経つと止まり、その足元に赤い円（半径 6）
+				-- の印を出して 1 秒後に落ちて爆ぜ、吹き飛ばす。放った後は久遠が別の型を出しても飛び続ける（久遠が倒れたら消える）。
+				-- 追われている間は走って引き離し、印が出たら円の外へ出る。10 より近い相手には出さない。14 秒に 1 回
+				KuonOnibi = {
+					Maai = 40,
+					MaaiUchi = 10,
+					Weight = 2,
+					Machi = 14,
+					HajimeMachi = 6,
+					YobiDosa = 0.8,
+					Active = 0.1,
+					Recovery = 0.6,
+					Hits = {},
+					Oki = {
+						Kind = "Oi",
+						Made = 60,
+						Hayasa = 10,
+						Oi = 4,
+						Chikaku = 2,
+						Kotei = 1,
+						Tama = { Ookisa = 2, Iro = { 140, 210, 255 } },
+						Atari = {
+							Shape = { Kind = "Ring", Inner = 0, Radius = 6, Height = 10 },
+							Power = 1.2,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 乱舞（百鬼の鬼火）。鬼火を頭上に幾つも灯して溜め（予兆の円 半径 20 が 2 秒）、鬼火の群れを周りへ 0.3 秒おきに
+				-- 6 回降らせ、最後に一斉に爆ぜて吹き飛ばす（無双の締めは吹き飛ばす決まり）。予兆の 2 秒のうちに円の外へ出る。
+				-- 判定の終わりまで無敵。後隙 2 秒が反撃の機会
+				KuonRanbu = {
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
+					Maai = 18,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 2,
+					Active = 1.8,
+					Recovery = 2,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 20, Height = 8 },
+							Delay = 0,
+							Repeat = 6,
+							Interval = 0.3,
+							Power = 0.7,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 4,
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+			},
 		},
 		-- キャラクターごとの、型の待ち（Machi と HajimeMachi）に掛ける倍率（#202）。型の表は岩爺（KariGanzi）と同じものを使い、
 		-- 待ちだけを短くする（型 ID は増やさない。五の砦と七の砦の岩爺は変えない）。十一の砦の罠の岩爺 3 人は、乱舞（GanziShikkoku）を
@@ -10361,6 +10722,9 @@ local Config: Config = {
 			KariMagoichi = { Kata = "MagoichiRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
 			-- 伊賀4 の弁天（#410）。Todoku は乱舞の円の半径
 			KariBenten = { Kata = "BentenRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
+			-- 伊賀4 の凪紗（#411）・久遠（#413）。Todoku は乱舞の円の半径
+			KariNagisa = { Kata = "NagisaRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
+			KariKuon = { Kata = "KuonRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
 		},
 		-- 逢魔刻の夕闇の色。値は見た目の仮で、判定には関係しない。Todoku は AggroRange と同じ（狙われる距離で色が付く）
 		OmagatokiMitame = {
@@ -14441,6 +14805,8 @@ do
 			"KariSeori",
 			"KariMagoichi",
 			"KariBenten",
+			"KariNagisa",
+			"KariKuon",
 		}
 	do
 		-- 人物のチャージの型（Charge）は、敵のガードの反撃が選ぶ型の表（TekiGuard 節の Charge）にも入れる（2 か所に書かない）

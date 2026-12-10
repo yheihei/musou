@@ -548,6 +548,9 @@ local function doHit(
 	if not (mitame and Vfx.mitame(mitame, shape, origin, hantei.doku)) then
 		style.draw(shape, origin)
 	end
+	-- 影分身（#411）の写しに届いたら写しを、本体に届いたら全部を消す（写しは見た目だけで、当てた数に数えない）。
+	-- このファイルの頭の require を増やさないよう、その場に書く
+	require(script.Parent.KagebunshinService).utsu(shape, origin)
 	local attack = PlayerService.getStats(player).Attack
 	local position: Vector3 = origin.position
 	local targets = EnemyService.getTargets(AITE_GUN)

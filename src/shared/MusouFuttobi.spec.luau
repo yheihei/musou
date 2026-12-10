@@ -209,6 +209,25 @@ do
 			BentenNorito = "Tsujo",
 			BentenRanbu = "Musou",
 		},
+		-- 伊賀4 の凪紗（#411）。影分身は判定を持たない（KagebunshinService が写しを出す）ので通常に数える
+		KariNagisa = {
+			NagisaUchi = "Tsujo",
+			NagisaHarai = "Tsujo",
+			NagisaMakiuchi = "Dan3",
+			NagisaKagenui = "Charge",
+			NagisaKagebunshin = "Tsujo",
+			NagisaRanbu = "Musou",
+		},
+		-- 伊賀4 の久遠（#413）。猫の目と鬼火は型に判定を持たない（KataOkiService が当てる）ので通常に数える
+		KariKuon = {
+			KuonTsume = "Tsujo",
+			KuonHarai = "Tsujo",
+			KuonHaze = "Dan3",
+			KuonOnibiWa = "Charge",
+			KuonNekonome = "Tsujo",
+			KuonOnibi = "Tsujo",
+			KuonRanbu = "Musou",
+		},
 	}
 	for id, jibun in koga do
 		local kojin = (Config.Kata.Kojin :: any)[id]

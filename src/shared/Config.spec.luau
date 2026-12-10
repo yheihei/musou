@@ -3610,6 +3610,8 @@ test("整理の前後で全ての値が一致する", function()
 			"KariSeori",
 			"KariMagoichi",
 			"KariBenten",
+			"KariNagisa",
+			"KariKuon",
 		}
 	do
 		for name, def in (Config.Kata.Kojin :: any)[id] do
