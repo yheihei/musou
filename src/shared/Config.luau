@@ -7153,9 +7153,10 @@ local Config: Config = {
 		-- 出撃メンバーのまとまり（DumpKotaiHaibun の group）ごとに、直近 Byo 秒に新しく出した敵軍の個体（倒された分の補充も、
 		-- 新しい部隊の出現も、出し直しも数える。味方軍は数えない）を Kazu 体までにする。全ステージで同じ値（計算は
 		-- TekiShutsugenJogen.luau）。数はメンバーごとに持ち、まとまりの数はメンバーの和（まとまりが分かれても続く）。
-		-- Kazu は仮の値 960（MaxPerTick ÷ Interval × 60 で、今の出す速さでは届かない＝今と同じ）。伊賀3 の測った数を入れる
-		-- （窓口の DumpTekiShutsugen の madoSaidai）。比べるときは窓口の SetTekiShutsugenJogen
-		TekiShutsugenJogen = { Byo = 60, Kazu = 960 },
+		-- Kazu は伊賀3 の測った数（窓口の DumpTekiShutsugen の madoSaidai。2026-12-10 の Studio、1 人で通常攻撃を続けて 60 秒:
+		-- 前線の陣 265・奥曲輪の中 421・敵本陣の入口 484）の最大を丸めた 490。同じ測り方で伊賀4（#480 の後）は 209・378・514 で、
+		-- 敵本陣の入口だけが上限に当たる。比べるときは窓口の SetTekiShutsugenJogen
+		TekiShutsugenJogen = { Byo = 60, Kazu = 490 },
 		Spread = 10, -- 部隊の位置からこの半径（スタッド）の中に個体を出し、戦う相手がいない個体はこの中へ戻る
 		-- 部隊の位置の周り（Spread）に出し入れしてよい位置が無いとき（出撃メンバーの近くで、視界の中）、部隊の位置から
 		-- Spread〜この半径（スタッド）の輪の中の、視界の外の位置に出す。出た個体は相手か部隊の位置へ歩く（#76）
