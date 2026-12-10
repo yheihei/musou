@@ -188,10 +188,12 @@
 -- - DumpGeninKotai の saidai は、出撃してから（か DumpGeninKotai reset の後）の個体の数の最大（合計・軍ごと。出し入れの
 --   判断のたびに数える。戦闘が終わった後も次の出撃まで読める）
 -- - 敵軍の個体を出す速さの上限（#481。全ステージで同じ値 Config.luau の GeninKotai 節の TekiShutsugenJogen）。出撃メンバーの
---   まとまりごとに、直近 Byo 秒に新しく出した敵軍の個体（補充・新しい部隊・出し直しのどれも）を Kazu 体までにする。数は
+--   まとまりごとに、直近 Byo 秒に新しく出した敵軍の個体（補充・新しい部隊・出し直しのどれも）を Kazu × まとまりの出撃メンバー
+--   数までにする（#481 の PM判断 2026-12-10 20:10。窓口で替えた Kazu にも人数を掛ける）。数は
 --   メンバーの名前ごとに持ち（TekiShutsugenJogen.luau）、残りを GeninKotai.fill の tekiNokori で敵軍へ出す数にだけ掛ける
 --   （味方軍・1回の判断の上限・出す位置の決まりは変えない）。窓口の SetTekiShutsugenJogen <数|off|default> [秒] で替え、
---   DumpTekiShutsugen [reset] でまとまりごとの窓の中の数・その最大・60 秒あたり・敵軍の個体の数・上限で見送った数を読む
+--   DumpTekiShutsugen [reset] でまとまりごとの人数（ninzu）と上限（jogen）・窓の中の数・その最大・60 秒あたり・敵軍の個体の数・
+--   上限で見送った数を読む
 -- - 負荷の記録の間だけ（KotaiFukaService が setShindanListener で登録する）、判断ごとに上限・出ている数・まとまりの枠と需要・
 --   出しに行った数と出した数・出す位置が無く出せなかった数・1回の上限で出しに行かなかった数・戻した数・判断にかかった時間を渡す
 --   （上限に届かない理由は ReplicatedStorage.Shared.KotaiFuka が数える。出し方は変えない）
@@ -2180,7 +2182,7 @@ local function tekiNokoriOf(plan: GeninKotai.WakuPlan, now: number): { number }?
 	end
 	local nokori: { number } = {}
 	for index, group in plan.groups do
-		nokori[index] = TekiShutsugenJogen.nokoriOf(tekiShutsugen.kiroku, group.members, now, jogen)
+		nokori[index] = TekiShutsugenJogen.nokoriOf(tekiShutsugen.kiroku, group.members, now, jogen, #group.members)
 	end
 	return nokori
 end
@@ -2846,7 +2848,8 @@ local function registerDebugCommands()
 		"[reset]",
 		"敵軍の個体を出す速さの上限（#481）の様子を JSON で返す。今の決まり（byo・kazu。kazu が無ければ上限なし・"
 			.. "kazuDefault・byoDefault）と、数え始めてからの秒数（byo0）と、出撃メンバーのまとまりの印ごとに、"
-			.. "メンバー（members）・今の窓の中に出した敵軍の個体の数（mado）・その最大（madoSaidai）・数え始めてから出した数"
+			.. "メンバー（members）・出撃メンバー数（ninzu）・まとまりの上限（jogen。kazu × ninzu）・"
+			.. "今の窓の中に出した敵軍の個体の数（mado）・その最大（madoSaidai）・数え始めてから出した数"
 			.. "（ruikei）とその 60 秒あたり（per60）・まとまりの敵軍の部隊の今の個体の数（tekiKotai）とその最大"
 			.. "（tekiKotaiSaidai）・上限で見送った判断の回数（jogenKai。Interval 秒ごと）と最後の判断で見送った数"
 			.. "（miokuriSaigo）・最後の判断のまとまりの番号（group。DumpKotaiHaibun の group）。全体の敵軍の個体の数は"
@@ -2877,6 +2880,9 @@ local function registerDebugCommands()
 			for key, tokei in tekiShutsugen.tokei do
 				table.insert(groups, {
 					members = tokei.members,
+					-- まとまりの出撃メンバー数と、それを掛けたまとまりの上限（kazu × ninzu。#481）
+					ninzu = #tokei.members,
+					jogen = TekiShutsugenJogen.kazuOf(jogen, #tokei.members),
 					group = indexOf[key],
 					mado = TekiShutsugenJogen.countOf(tekiShutsugen.kiroku, tokei.members, now, jogen.Byo),
 					madoSaidai = tokei.madoSaidai,

@@ -2,12 +2,13 @@
 -- 敵軍の個体を出す速さの上限（#481）。出撃メンバーのまとまりごとに、直近 Byo 秒に新しく出した敵軍の個体を Kazu 体までにする。
 -- まとまりの番号は判断ごとに変わり、まとまりは合わさったり分かれたりするので、出した記録はメンバーの名前ごとに持つ。
 -- まとまりで出した個体は、そのまとまりのメンバーのうち窓の中の数が少ない人へ 1 体ずつ付け（同じなら名前の順）、
--- まとまりの窓の中の数はメンバーの数の和にする。値は Config.luau の GeninKotai 節の TekiShutsugenJogen
+-- まとまりの窓の中の数はメンバーの数の和にする。まとまりの上限は Kazu × まとまりの出撃メンバー数（#481 の PM判断
+-- 2026-12-10 20:10。複数人で湧きが減らないように）。値は Config.luau の GeninKotai 節の TekiShutsugenJogen
 
 export type Params = {
 	-- 数える窓の秒数
 	Byo: number,
-	-- 窓の中で出してよい数。nil なら上限なし
+	-- 窓の中で出してよい数（出撃メンバー 1 人あたり。まとまりはこれに人数を掛ける）。nil なら上限なし
 	Kazu: number?,
 }
 
@@ -61,14 +62,33 @@ function TekiShutsugenJogen.countOf(kiroku: Kiroku, members: { string }, now: nu
 	return count
 end
 
--- まとまりが今の窓でまだ出してよい数（0 以上の整数）。Kazu が無ければ math.huge
-function TekiShutsugenJogen.nokoriOf(kiroku: Kiroku, members: { string }, now: number, params: Params): number
+-- 出撃メンバー ninzu 人のまとまりが、窓の中で出してよい数（Kazu × 人数。人数は 1 人より少なくしない）。Kazu が無ければ nil
+function TekiShutsugenJogen.kazuOf(params: Params, ninzu: number): number?
 	local kazu = params.Kazu
+	if kazu == nil then
+		return nil
+	end
+	local hito = math.floor(ninzu)
+	if hito < 1 then
+		hito = 1
+	end
+	return math.floor(kazu) * hito
+end
+
+-- 出撃メンバー ninzu 人のまとまりが、今の窓でまだ出してよい数（0 以上の整数）。Kazu が無ければ math.huge
+function TekiShutsugenJogen.nokoriOf(
+	kiroku: Kiroku,
+	members: { string },
+	now: number,
+	params: Params,
+	ninzu: number
+): number
+	local kazu = TekiShutsugenJogen.kazuOf(params, ninzu)
 	if kazu == nil then
 		return math.huge
 	end
 	local count = TekiShutsugenJogen.countOf(kiroku, members, now, params.Byo)
-	return math.max(math.floor(kazu) - count, 0)
+	return math.max(kazu - count, 0)
 end
 
 -- まとまりで amount 体を出したことを記録する。1 体ずつ、窓の中の数が一番少ないメンバーへ付ける（同じなら名前の順）

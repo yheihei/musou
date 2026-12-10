@@ -21,19 +21,19 @@ end)
 
 test("残りは Kazu − 窓の中の数で、0 より下にならない", function()
 	local kiroku = TekiShutsugenJogen.new()
-	expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A" }, 0, PARAMS)).toBe(30)
+	expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A" }, 0, PARAMS, 1)).toBe(30)
 	TekiShutsugenJogen.record(kiroku, { "A" }, 25, 0, 60)
-	expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A" }, 10, PARAMS)).toBe(5)
+	expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A" }, 10, PARAMS, 1)).toBe(5)
 	TekiShutsugenJogen.record(kiroku, { "A" }, 10, 10, 60)
-	expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A" }, 20, PARAMS)).toBe(0)
+	expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A" }, 20, PARAMS, 1)).toBe(0)
 	-- 窓が進んで 0 秒の 25 体が外れると、残りが戻る
-	expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A" }, 60, PARAMS)).toBe(20)
+	expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A" }, 60, PARAMS, 1)).toBe(20)
 end)
 
 test("Kazu が無ければ上限なし（数えるのは続ける）", function()
 	local kiroku = TekiShutsugenJogen.new()
 	TekiShutsugenJogen.record(kiroku, { "A" }, 500, 0, 60)
-	expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A" }, 1, { Byo = 60 })).toBe(math.huge)
+	expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A" }, 1, { Byo = 60 }, 1)).toBe(math.huge)
 	expect(TekiShutsugenJogen.countOf(kiroku, { "A" }, 1, 60)).toBe(500)
 end)
 
@@ -47,12 +47,36 @@ test(
 		expect(TekiShutsugenJogen.countOf(kiroku, { "A" }, 10, 60)).toBe(5)
 		expect(TekiShutsugenJogen.countOf(kiroku, { "B" }, 10, 60)).toBe(5)
 		expect(TekiShutsugenJogen.countOf(kiroku, { "A", "B" }, 10, 60)).toBe(10)
-		expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A", "B" }, 10, PARAMS)).toBe(20)
+		-- 2 人のまとまりの上限は Kazu × 2 = 60
+		expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A", "B" }, 10, PARAMS, 2)).toBe(50)
 		-- 分かれても、それぞれが付けた分を持ち越す（分かれた途端に溜めて出さない）
-		expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A" }, 20, PARAMS)).toBe(25)
-		expect(TekiShutsugenJogen.nokoriOf(kiroku, { "B" }, 20, PARAMS)).toBe(25)
+		expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A" }, 20, PARAMS, 1)).toBe(25)
+		expect(TekiShutsugenJogen.nokoriOf(kiroku, { "B" }, 20, PARAMS, 1)).toBe(25)
 	end
 )
+
+test("まとまりの上限は Kazu × 出撃メンバー数（1 人 490・2 人 980・4 人 1960）", function()
+	local params: TekiShutsugenJogen.Params = { Byo = 60, Kazu = 490 }
+	expect(TekiShutsugenJogen.kazuOf(params, 1)).toBe(490)
+	expect(TekiShutsugenJogen.kazuOf(params, 2)).toBe(980)
+	expect(TekiShutsugenJogen.kazuOf(params, 4)).toBe(1960)
+	-- 人数は 1 人より少なくしない。Kazu が無ければ上限なし
+	expect(TekiShutsugenJogen.kazuOf(params, 0)).toBe(490)
+	expect(TekiShutsugenJogen.kazuOf({ Byo = 60 }, 4)).toBe(nil)
+	local kiroku = TekiShutsugenJogen.new()
+	local members = { "A", "B", "C", "D" }
+	expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A" }, 0, params, 1)).toBe(490)
+	expect(TekiShutsugenJogen.nokoriOf(kiroku, { "A", "B" }, 0, params, 2)).toBe(980)
+	expect(TekiShutsugenJogen.nokoriOf(kiroku, members, 0, params, 4)).toBe(1960)
+	-- 4 人で 1000 体出しても、1 人ぶんの 490 を超えたところで止めない
+	TekiShutsugenJogen.record(kiroku, members, 1000, 0, 60)
+	expect(TekiShutsugenJogen.nokoriOf(kiroku, members, 10, params, 4)).toBe(960)
+	TekiShutsugenJogen.record(kiroku, members, 1000, 10, 60)
+	expect(TekiShutsugenJogen.nokoriOf(kiroku, members, 20, params, 4)).toBe(0)
+	-- 既定の値でも同じ掛け方
+	local kitei = Config.GeninKotai.TekiShutsugenJogen
+	expect(TekiShutsugenJogen.kazuOf(kitei, 4)).toBe(kitei.Kazu * 4)
+end)
 
 test("窓の外の記録を捨て、記録の無くなったメンバーも外す", function()
 	local kiroku = TekiShutsugenJogen.new()
