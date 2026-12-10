@@ -111,6 +111,19 @@ function ShubiChuo.susumiOf(yoyakuAt: number?, now: number, okure: number, param
 	return "Dasu"
 end
 
+-- 位置 point が、同じ判断で煙を出して予約した位置 yoyaku のどれからも KaradaHaba より離れているか（まだ体を出していない
+-- 予約どうしは、出ている体の重なりの確かめ（#196）に入らないので、ここで避ける）
+function ShubiChuo.hanareteKa(point: Point, yoyaku: { Point }, params: Params?): boolean
+	local haba = paramsOf(params).KaradaHaba
+	for _, other in yoyaku do
+		local dx, dz = other.x - point.x, other.z - point.z
+		if dx * dx + dz * dz < haba * haba then
+			return false
+		end
+	end
+	return true
+end
+
 -- 2 点の水平の距離
 function ShubiChuo.kyoriOf(a: Point, b: Point): number
 	local dx, dz = b.x - a.x, b.z - a.z

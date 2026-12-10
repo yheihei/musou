@@ -123,3 +123,11 @@ end)
 test("距離は水平の距離", function()
 	expect(ShubiChuo.kyoriOf({ x = 0, z = 0 }, { x = 3, z = 4 })).toBe(5)
 end)
+
+test("同じ判断で予約した位置どうしは、体の幅より離す", function()
+	local yoyaku = { { x = 0, z = 0 }, { x = 10, z = 0 } }
+	expect(ShubiChuo.hanareteKa({ x = 5, z = 0 }, yoyaku, PARAMS)).toBe(true)
+	expect(ShubiChuo.hanareteKa({ x = 1, z = 1 }, yoyaku, PARAMS)).toBe(false)
+	expect(ShubiChuo.hanareteKa({ x = 10, z = 2 }, yoyaku, PARAMS)).toBe(false)
+	expect(ShubiChuo.hanareteKa({ x = 1, z = 1 }, {}, PARAMS)).toBe(true)
+end)

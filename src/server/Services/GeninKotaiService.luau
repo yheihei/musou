@@ -1477,13 +1477,15 @@ end
 
 -- 拠点の中央の歩ける点 chuo.ten から ShubiChuo 節の Hankei の中に、個体を出す位置を1か所選ぶ（#482）。区画・道の障壁・岩は
 -- checkSpot で、歩けるかは chuoChimenOf で確かめ、出ている体に重ならない位置を数か所まで選び直す（pickSpot と同じ）。
--- どこもだめなら歩ける点そのもの
+-- 同じ判断で煙を出して予約した位置 yoyaku（まだ体が無い）の近くは選ばない（ShubiChuo.hanareteKa）。
+-- どこもだめなら歩ける点そのもの（そこも予約の近くなら nil。この判断では見送る）
 local function chuoSpotOf(
 	chuo: Chuo,
 	center: { x: number, z: number },
 	gun: Gun.Gun,
 	bounds: BasePart,
-	excluded: { Instance }
+	excluded: { Instance },
+	yoyaku: { ShubiChuo.Point }
 ): Vector3?
 	local kijun = KyotenService.bottomOf(chuo.kyoten) or (chuo.ten.Y - BODY_CENTER_HEIGHT)
 	local saisho: Vector3? = nil
@@ -1492,7 +1494,11 @@ local function chuoSpotOf(
 		local reach = GeninKotai.ringReach(math.random(), 0, Config.ShubiChuo.Hankei)
 		local x, z = chuo.ten.X + math.cos(angle) * reach, chuo.ten.Z + math.sin(angle) * reach
 		local spot = checkSpot(center, gun, bounds, x, z)
-		if spot and chuoChimenOf(spot.X, spot.Z, kijun, excluded) then
+		if
+			spot
+			and ShubiChuo.hanareteKa({ x = spot.X, z = spot.Z }, yoyaku)
+			and chuoChimenOf(spot.X, spot.Z, kijun, excluded)
+		then
 			saisho = saisho or spot
 			if
 				not EnemyService.kasanaru(spot.X, spot.Z)
@@ -1502,7 +1508,11 @@ local function chuoSpotOf(
 			end
 		end
 	end
-	return saisho or checkSpot(center, gun, bounds, chuo.ten.X, chuo.ten.Z)
+	if saisho then
+		return saisho
+	end
+	local ten = checkSpot(center, gun, bounds, chuo.ten.X, chuo.ten.Z)
+	return if ten and ShubiChuo.hanareteKa({ x = ten.X, z = ten.Z }, yoyaku) then ten else nil
 end
 
 -- 拠点の守備の部隊 butaiId の個体を、拠点の中央 chuo の周りに count 体まで出す（#482。決まりは ShubiChuo の冒頭）。誰にも
@@ -1554,8 +1564,9 @@ local function chuoDasu(
 	end
 	local excluded = Ground.excludedOf()
 	local mieru: { Vector3 } = {}
+	local yoyakuTen: { ShubiChuo.Point } = {}
 	for _ = 1, count - spawned do
-		local spot = chuoSpotOf(chuo, center, gun, bounds, excluded)
+		local spot = chuoSpotOf(chuo, center, gun, bounds, excluded, yoyakuTen)
 		if not spot then
 			break
 		end
@@ -1563,6 +1574,7 @@ local function chuoDasu(
 			dasu(spot, false)
 		elseif susumi ~= "Matsu" then
 			table.insert(mieru, spot)
+			table.insert(yoyakuTen, { x = spot.X, z = spot.Z })
 		end
 	end
 	if #mieru > 0 then
@@ -3053,7 +3065,7 @@ local function registerDebugCommands()
 			.. "Michi 兵站の道の上・Kemuri 扇の中の煙玉・Kawari 代わりの全周・Zenshu 今までの全周・Chuo 拠点の中央（#482。拠点の守備）。"
 			.. "分類ごとの出した位置の種類の数（kind）・候補の"
 			.. "数（koho）・将から見た側の数（gawa。Heitan 扇の中・Yoko 横・Hantai 反対）・出す位置が無くて見送った数（miokuri。判断ごとに足す）と、"
-			.. "将ごとの兵站の道（michi。終わりの拠点 kyoten・向きの方位 hoi・道のり nagasa）、拠点ごとの中央の歩ける点（chuo。点 ten・"
+			.. "将ごとの兵站の道（michi。終わりの拠点 kyoten・向きの方位 hoi・道のり nagasa）、敵軍の拠点ごとの中央の歩ける点（chuo。点 ten・"
 			.. "拠点の中央からの距離 zure。無ければ ten が false）、敵軍の個体の最後の件数（省くと 30。古い順）"
 			.. "（kiroku）を出す。個体は、記録を始めてからの秒 byo・部隊 butai・将 sho・分類 bunrui・種類 kind・候補 koho・道の終わりの拠点 michi・"
 			.. "道の上の候補の道のり michinori・将から見た方位 hoi（北から時計回りの度）・兵站の側の向きとの差 sa（度。0 が兵站の側）・側 gawa・"
@@ -3087,7 +3099,16 @@ local function registerDebugCommands()
 				end
 				table.insert(items, item)
 			end
-			-- 拠点の中央（#482）。拠点ごとの歩ける点 ten（無ければ false）と、拠点の中央（目印の中心）からの距離 zure
+			-- 拠点の中央（#482）。敵軍の拠点ごとの歩ける点 ten（無ければ false）と、拠点の中央（目印の中心）からの距離 zure。
+			-- まだ探していない敵軍の拠点もここで探す
+			local chuoBounds = battleBounds()
+			if chuoBounds then
+				for _, state in KyotenService.list() do
+					if state.gun == "Tekigun" then
+						chuoTenOf(state.id, chuoBounds)
+					end
+				end
+			end
 			local chuoDump: { [string]: any } = {}
 			for kyotenId, ten in chuoTen do
 				local center = KyotenService.positionOf(kyotenId)
