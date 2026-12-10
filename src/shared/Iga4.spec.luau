@@ -2624,3 +2624,77 @@ test(
 		expect(Serifu.textOf("Iga4KohakuTaoseru") ~= nil).toBe(true)
 	end
 )
+
+test(
+	"段5 の最後の祈りで、孫市の段の表の狙撃と狙撃の型の帯は重ならない（#409。同じ将の狙撃の帯は同時に 1 本まで）。段の 3 発は 9・19・29 秒のまま",
+	function()
+		local inori, ban = danGyoOf("Inori")
+		-- 段の番号は着陣を 0 から数える（5 段目）
+		expect(ban - 1).toBe(5)
+		local byo = (inori.joken :: any).byo :: number
+		expect(byo).toBe(30)
+		local gyo: Dankai.Sogeki? = nil
+		for _, item in Dankai.sogekiOf(STAGE_ID) do
+			if item.dan == "Inori" then
+				expect(gyo).toBe(nil)
+				gyo = item
+			end
+		end
+		local row = gyo :: Dankai.Sogeki
+		expect(row.ite).toBe("KariMagoichi")
+		local shurui = Tobidogu.sogekiShuruiOf(row.shurui) :: Tobidogu.SogekiShurui
+		local kata = (Kata.kojinOf(row.ite) :: { [string]: Config.KataDef }).MagoichiSogeki
+		local kataByo = kata.YobiDosa
+		-- 0.1 秒ごとに進める。型は待ち（Machi）が明けていれば毎コマ選ぼうとする（相手がいつも遠い、いちばん重なりやすい場合）。
+		-- 段の番の始めには型の待ちが明けているとする
+		local sunda, danMade = 0, nil :: number?
+		local kataMade, kataMachi = nil :: number?, 0
+		local danUtta, kataUtta, yuzutta, saidai = {}, {}, 0, 0
+		local eraberu: { string } = {}
+		local mae: boolean? = nil
+		for k = 0, byo * 10 do
+			local t = k / 10
+			if kataMade and t >= kataMade then
+				table.insert(kataUtta, t)
+				kataMade = nil
+			end
+			if danMade and t >= danMade then
+				table.insert(danUtta, t)
+				danMade = nil
+			elseif not danMade and Tobidogu.sogekiHajimeruKa(shurui, t, sunda) then
+				sunda += 1
+				danMade = t + shurui.Nerai
+				-- 行が狙い始めた時に型が狙っていたら、型を捨てる（TobidoguService。ここでは起きない）
+				if kataMade then
+					yuzutta += 1
+					kataMade = nil
+				end
+			end
+			-- 型を選べるか（TobidoguService.kataSogekiEraberuKa と同じ決まり）
+			local kakaru = Tobidogu.sogekiKakaruKa(shurui, t, sunda, danMade ~= nil, kataByo)
+			if kakaru ~= mae then
+				table.insert(eraberu, `{t}:{if kakaru then "x" else "o"}`)
+				mae = kakaru
+			end
+			if not kataMade and t >= kataMachi and not kakaru then
+				kataMade = t + kataByo
+				kataMachi = t + (kata.Machi :: number)
+			end
+			saidai = math.max(saidai, (if danMade then 1 else 0) + (if kataMade then 1 else 0))
+		end
+		-- 帯は同時に 1 本まで。段の行が型の狙いを捨てることも無い
+		expect(saidai).toBe(1)
+		expect(yuzutta).toBe(0)
+		-- 段の 3 発は表どおり（6・16・26 秒に狙い始めて 3 秒後）
+		expect(danUtta).toEqual({ 9, 19, 29 })
+		-- 型は 0 秒に狙って 3 秒に撃ち、待ち 15 秒の後は 19 秒（段の 2 発目の後）に狙って 22 秒に撃つ
+		expect(kataUtta).toEqual({ 3, 22 })
+		-- 型を選べる間（o）と選べない間（x）の変わり目: 0〜3・9〜13・19〜23・29〜30 秒だけ選べる
+		expect(eraberu).toEqual({ "0:o", "3.1:x", "9:o", "13.1:x", "19:o", "23.1:x", "29:o" })
+		-- 抽選は TobidoguService の口を通して、選べない間は狙撃の型を除く
+		local fs = require("@lune/fs")
+		local server = fs.readFile("src/server/Services/JoninKotaiService.luau")
+		expect(string.find(server, ".kataSogekiEraberuKa(kotai.id, sogekiByo)", 1, true) ~= nil).toBe(true)
+		expect(string.find(server, "if sogekiFuka then Kata.sogekiNashi(list) else list", 1, true) ~= nil).toBe(true)
+	end
+)

@@ -282,6 +282,32 @@ test(
 		musou.MusouHatsudo = true
 		local m = Kata.erabiKiroku(nil, { { id = "M", def = musou, shuryo = false } }, 5, nil, nil, true, nil)
 		expect(m.kata.M).toEqual({ MusouFuka = 1 })
+		-- 狙撃の型を選べない間（#409。同じ将の段の表の狙撃と重なる）は、候補に入るはずだった狙撃の型を SogekiFuka と数える。
+		-- 間合いで外れた時は今までの理由
+		local sogeki = table.clone((Kata.get("Nage", PARAMS) :: Kata.Entry).def)
+		sogeki.Sogeki = "Ippatsu"
+		local s = Kata.erabiKiroku(nil, { { id = "S", def = sogeki, shuryo = false } }, 5, nil, nil, false, nil, true)
+		s = Kata.erabiKiroku(s, { { id = "S", def = sogeki, shuryo = false } }, 100, nil, nil, false, nil, true)
+		s = Kata.erabiKiroku(s, { { id = "S", def = sogeki, shuryo = false } }, 5, nil, nil, false, "S", false)
+		expect(s.kata.S).toEqual({ SogekiFuka = 1, Toi = 1, Koho = 1, Eranda = 1 })
+	end
+)
+
+test(
+	"狙撃の型（#409。欄 Sogeki）を抽選から除く一覧と、狙撃の型の狙う秒（長いほう）",
+	function()
+		local entries = Kata.listOf(false, PARAMS)
+		expect(Kata.sogekiByoOf(entries)).toBe(nil)
+		expect(#Kata.sogekiNashi(entries)).toBe(#entries)
+		local kojin = Kata.listOf(true, nil, "KariMagoichi")
+		local nashi = Kata.sogekiNashi(kojin)
+		expect(#nashi).toBe(#kojin - 1)
+		for _, entry in nashi do
+			expect(entry.def.Sogeki).toBe(nil)
+		end
+		local sogeki = (Kata.kojinOf("KariMagoichi") :: { [string]: Config.KataDef }).MagoichiSogeki
+		expect(Kata.sogekiByoOf(kojin)).toBe(sogeki.YobiDosa)
+		expect(sogeki.YobiDosa).toBe(3)
 	end
 )
 

@@ -371,6 +371,30 @@ function Kata.musouNashi(entries: { Entry }): { Entry }
 	return list
 end
 
+-- entries から狙撃の型（#409。欄 Sogeki）を除いた一覧。同じ将の段の表の狙撃が狙っている（か、狙撃の型の狙う秒の内に狙い
+-- 始める）間の抽選に使う（同じ将の狙撃の帯は同時に 1 本まで。決めるのは TobidoguService.kataSogekiEraberuKa）
+function Kata.sogekiNashi(entries: { Entry }): { Entry }
+	local list: { Entry } = {}
+	for _, entry in entries do
+		if not entry.def.Sogeki then
+			table.insert(list, entry)
+		end
+	end
+	return list
+end
+
+-- entries の狙撃の型（#409。欄 Sogeki）の予備動作（狙う秒）の長いほう。狙撃の型が無ければ nil
+function Kata.sogekiByoOf(entries: { Entry }): number?
+	local byo: number? = nil
+	for _, entry in entries do
+		local yobi = entry.def.YobiDosa
+		if entry.def.Sogeki and (byo == nil or yobi > byo) then
+			byo = yobi
+		end
+	end
+	return byo
+end
+
 -- 型 def を出し終えたときに続けて出す型。続きが無いか、相手までの水平の距離 distance が続きの型の間合いの外なら nil
 function Kata.tsugiOf(def: Def, distance: number, params: Params?): Entry?
 	local tsugi = def.Tsugi
@@ -403,7 +427,7 @@ end
 
 -- 抽選の記録（確認用。窓口の DumpJoninKotai の erabi。#298）。kaisu は抽選した回数、kyoriWa・kyoriMin・kyoriMax は抽選した時の
 -- 狙う相手までの水平の距離の合計・最小・最大、kata は型 ID ごとの回数（Koho 候補に入った・Eranda 選んだ・hazureRiyuOf の理由・
--- MusouFuka 無双を選べない相手だった）
+-- MusouFuka 無双を選べない相手だった・SogekiFuka 同じ将の段の表の狙撃と重なるので狙撃の型を選べなかった。#409）
 export type ErabiKiroku = {
 	kaisu: number,
 	kyoriWa: number,
@@ -413,7 +437,9 @@ export type ErabiKiroku = {
 }
 
 -- 抽選 1 回を記録 kiroku に足して返す（kiroku が nil なら新しく作る）。entries は無双を除く前の一覧、musouFuka は無双を選べない
--- 相手だったか（狙う相手がプレイヤーでない・気絶している人が届く所にいる）、eranda は choose が返した型 ID
+-- 相手だったか（狙う相手がプレイヤーでない・気絶している人が届く所にいる）、eranda は choose が返した型 ID。sogekiFuka は
+-- 狙撃の型を選べなかったか（同じ将の段の表の狙撃と重なる。#409。Kata.sogekiNashi で除いた抽選）。間合い・待ちで外れて
+-- いない狙撃の型を SogekiFuka と数える
 function Kata.erabiKiroku(
 	kiroku: ErabiKiroku?,
 	entries: { Entry },
@@ -421,7 +447,8 @@ function Kata.erabiKiroku(
 	machi: { [string]: number }?,
 	now: number?,
 	musouFuka: boolean,
-	eranda: string?
+	eranda: string?,
+	sogekiFuka: boolean?
 ): ErabiKiroku
 	local k: ErabiKiroku = kiroku or { kaisu = 0, kyoriWa = 0, kyoriMin = math.huge, kyoriMax = 0, kata = {} }
 	k.kaisu += 1
@@ -429,9 +456,12 @@ function Kata.erabiKiroku(
 	k.kyoriMin = math.min(k.kyoriMin, distance)
 	k.kyoriMax = math.max(k.kyoriMax, distance)
 	for _, entry in entries do
+		-- 狙撃の型を選べなかったのは、ほかの理由で外れなかった（候補に入るはずだった）時だけ数える
 		local riyu = if musouFuka and entry.def.MusouHatsudo
 			then "MusouFuka"
-			else Kata.hazureRiyuOf(entry, distance, machi, now) or "Koho"
+			else Kata.hazureRiyuOf(entry, distance, machi, now) or (if sogekiFuka and entry.def.Sogeki
+				then "SogekiFuka"
+				else "Koho")
 		local kazu = k.kata[entry.id]
 		if not kazu then
 			kazu = {}

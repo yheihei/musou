@@ -399,6 +399,32 @@ test(
 )
 
 test(
+	"同じ将の狙撃の帯は同時に 1 本まで（#409）: 段の表の行が狙っている間と、型の狙う秒の内に行が次の発を狙い始める間は、狙撃の型が掛かる",
+	function()
+		-- 段の表の行は、番から 6・16・26 秒に狙い始める（sogekiHajimeruKa）
+		expect(Tobidogu.sogekiHajimeruKa(IPPATSU, 5.9, 0)).toBe(false)
+		expect(Tobidogu.sogekiHajimeruKa(IPPATSU, 6, 0)).toBe(true)
+		expect(Tobidogu.sogekiHajimeruKa(IPPATSU, 15, 1)).toBe(false)
+		expect(Tobidogu.sogekiHajimeruKa(IPPATSU, 16, 1)).toBe(true)
+		expect(Tobidogu.sogekiHajimeruKa(IPPATSU, 40, 3)).toBe(false)
+		-- 狙っている間は掛かる（番の外の、窓口で狙わせた発も）
+		expect(Tobidogu.sogekiKakaruKa(IPPATSU, 7, 1, true, 3)).toBe(true)
+		expect(Tobidogu.sogekiKakaruKa(IPPATSU, nil, 0, true, 3)).toBe(true)
+		-- 番の外で狙っていなければ掛からない
+		expect(Tobidogu.sogekiKakaruKa(IPPATSU, nil, 0, false, 3)).toBe(false)
+		-- 3 秒の型は、次の発の 3 秒前を過ぎたら掛かる（3 秒ちょうどは型が撃ってから狙い始めるので掛からない）
+		expect(Tobidogu.sogekiKakaruKa(IPPATSU, 3, 0, false, 3)).toBe(false)
+		expect(Tobidogu.sogekiKakaruKa(IPPATSU, 3.1, 0, false, 3)).toBe(true)
+		expect(Tobidogu.sogekiKakaruKa(IPPATSU, 9, 1, false, 3)).toBe(false)
+		expect(Tobidogu.sogekiKakaruKa(IPPATSU, 13.1, 1, false, 3)).toBe(true)
+		-- 狙い始める時を過ぎてまだ狙っていない発（この周期に狙い始める）も掛かる
+		expect(Tobidogu.sogekiKakaruKa(IPPATSU, 6, 0, false, 0)).toBe(true)
+		-- 全部の発を撃ち終えたら掛からない
+		expect(Tobidogu.sogekiKakaruKa(IPPATSU, 29, 3, false, 3)).toBe(false)
+	end
+)
+
+test(
 	"射線に割って入る（#405）: 帯の中にいる人のうち、帯の元にいちばん近い 1 人が受ける。帯の横に外れた人・狙う将より奥の人・帯の元より手前の人は数えない。誰もいなければ狙う将が、体力の上限の割合を失う",
 	function()
 		-- 帯は北 (0, -45) から狙う将 (0, 0) へ。幅 6（中心から 3 まで）

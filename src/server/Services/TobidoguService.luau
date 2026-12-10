@@ -54,6 +54,10 @@
 --   行と違って、狙う相手の体力は減らさない）。型をやめたら（kataSogekiYameru）狙いもやめる。段の番は見ない。
 --   種類の行に光る字（欄 Moji。#412 のイチヤの忍びいろは）があれば、狙う間は撃つ将の頭の上に字を書いて光らせ、撃つ時に
 --   帯の先へ飛ばす（Combat/SogekiMoji。見た目だけ）
+-- - 同じ将の狙撃の帯は同時に 1 本まで（#409 の PM判断 2026-12-10 08:45。段・人物で分けない）: 段の表の行が狙っている間と、狙撃の
+--   型の狙う秒の内に行が狙い始める間は、その将は狙撃の型を選ばない（kataSogekiEraberuKa。Tobidogu.sogekiKakaruKa）。それでも
+--   重なる時（窓口で出した時）は段の表の行を先にする: 行が狙っている将の型は狙わず（Fusagari）、行が狙い始めた将の型の狙いは
+--   捨てる（Yuzutta）
 -- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu・
 --   SogekiNerau・KarauchiTobidogu
 
@@ -203,6 +207,8 @@ local sogekiList: { Sogeki } = {}
 -- 狙撃の型（#409）で狙っている発（撃つ将のキャラクター ID → 発）と、発ごとの結果（確認用。全部の将でまとめる）
 local kataSogekiOf: { [string]: Sogeki } = {}
 local kataSogekiKiroku: { { [string]: any } } = {}
+-- 段の表の狙撃と重なるので、狙撃の型を選ばせなかった回数（#409。確認用）
+local kataSogekiFusagi = 0
 -- 祝詞の型（#410）で最後に光らせた時（出撃からの秒 t と、光らせた隊の数 kazu。確認用）
 local hagemashi: { t: number, kazu: number }? = nil
 -- 窓口の SetTobidoguAme の値（天気を変えずに、飛び道具だけ雨として試す）
@@ -770,6 +776,35 @@ end
 
 -- 狙っていた狙撃の 1 発を撃つ。帯の中へ割って入っているプレイヤーのうち、帯の元にいちばん近い 1 人が受ける。誰もいなければ
 -- 狙う将が受ける
+-- 将 iteId が撃つ段の表の狙撃の行が、今から byo 秒の間に狙っている時が掛かるか（#409。同じ将の狙撃の帯は同時に 1 本まで。
+-- Tobidogu.sogekiKakaruKa）。番の外の行は、狙っている発（窓口の SogekiNerau）だけを見る
+local function danNoSogekiGaKakaru(iteId: string, byo: number): boolean
+	local ima = if StageService.getPhase() == "Battle" then DankaiService.imaOf() else nil
+	local now = os.clock()
+	for _, sogeki in sogekiList do
+		if sogeki.teigi.ite == iteId then
+			local keika = if ima == sogeki.teigi.dan then now - (sogeki.banAt or now) else nil
+			if Tobidogu.sogekiKakaruKa(sogeki.shurui, keika, sogeki.sunda, sogeki.nerai ~= nil, byo) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- 段の表の行 sogeki が狙い始めた: 同じ将の狙撃の型の狙いを捨てる（#409。段の発を先にする。最後の祈りの 30 秒の内に 3 発を
+-- 収める）。ふつうは型を選ぶ側（kataSogekiEraberuKa）が重ならないように選ぶので、窓口で出した時だけ起きる
+local function kataWoYuzuraseru(sogeki: Sogeki)
+	local kata = kataSogekiOf[sogeki.teigi.ite]
+	if not kata then
+		return
+	end
+	kataSogekiOf[sogeki.teigi.ite] = nil
+	SogekiMoji.kesu(kata.moji)
+	kata.moji = nil
+	sogekiNokosu(kata, { kekka = "Yuzutta" })
+end
+
 local function sogekiUtsu(sogeki: Sogeki)
 	local nerai = sogeki.nerai
 	if not nerai then
@@ -890,16 +925,14 @@ local function tickSogeki()
 		elseif banNoAida then
 			local banAt = sogeki.banAt or now
 			sogeki.banAt = banAt
-			if sogeki.sunda < sogeki.shurui.Kaisu then
-				local nerauByo = Tobidogu.sogekiByoOf(sogeki.shurui, sogeki.sunda + 1)
-				if now - banAt >= nerauByo then
-					sogeki.sunda += 1
-					if sogekiNerau(sogeki, now) then
-						kawatta = true
-					else
-						-- 撃つ将か狙う将が倒れていて撃てない発は飛ばす
-						sogekiNokosu(sogeki, { kekka = "Nashi" })
-					end
+			if Tobidogu.sogekiHajimeruKa(sogeki.shurui, now - banAt, sogeki.sunda) then
+				sogeki.sunda += 1
+				if sogekiNerau(sogeki, now) then
+					kataWoYuzuraseru(sogeki)
+					kawatta = true
+				else
+					-- 撃つ将か狙う将が倒れていて撃てない発は飛ばす
+					sogekiNokosu(sogeki, { kekka = "Nashi" })
 				end
 			end
 		end
@@ -1122,6 +1155,7 @@ local function reset(stageId: string?)
 	end
 	table.clear(kataSogekiOf)
 	table.clear(kataSogekiKiroku)
+	kataSogekiFusagi = 0
 	hagemashi = nil
 	bairitsu = Tobidogu.newBairitsu()
 	ameShiken = false
@@ -1229,6 +1263,11 @@ function TobidoguService.kataSogekiNerau(
 		matoRef = mato,
 		kotei = now + math.max(neraiByo - (shurui.Kotei or 0), 0),
 	}
+	-- 同じ将の段の表の狙撃の行が狙っている間は狙わない（#409。帯は同時に 1 本まで。行を先にする）
+	if danNoSogekiGaKakaru(iteId, 0) then
+		sogekiNokosu(sogeki, { kekka = "Fusagari" })
+		return false
+	end
 	local sen = sogekiSenIma(sogeki)
 	if not sen then
 		return false
@@ -1243,6 +1282,16 @@ function TobidoguService.kataSogekiNerau(
 	end
 	kataSogekiOf[iteId] = sogeki
 	publish()
+	return true
+end
+
+-- 将 iteId が今、狙う秒 byo の狙撃の型を選べるか（#409。同じ将の狙撃の帯は同時に 1 本まで）。iteId が撃つ段の表の狙撃の行が
+-- 狙っている間と、byo 秒の内に狙い始める間は false（JoninKotaiService が抽選から狙撃の型を除く）
+function TobidoguService.kataSogekiEraberuKa(iteId: string, byo: number): boolean
+	if danNoSogekiGaKakaru(iteId, byo) then
+		kataSogekiFusagi += 1
+		return false
+	end
 	return true
 end
 
@@ -1399,7 +1448,9 @@ local function registerDebugCommands()
 			.. "nokori・発ごとの結果 kiroku（発の番号 n・出撃からの秒 t・kekka は Kabau（割って入った。player と受け方 uke）・"
 			.. "Mato（狙う将が受けた。体力 mae → ato と上限 max）・Saegiri（遮られた）・Hazure（将が帯の外）・Nashi（撃てなかった））。"
 			.. "kataSogeki は狙撃の型（#409。孫市の一発必中）の、狙っている発 nerai（撃つ将 → 相手 mato・撃つまでの秒 nokori・"
-			.. "帯が止まるまでの秒 kotei）と、最近の発の結果 kiroku（上の kekka に、型をやめた Yameta。Hazure は相手が帯の外）",
+			.. "帯が止まるまでの秒 kotei）と、最近の発の結果 kiroku（上の kekka に、型をやめた Yameta。Hazure は相手が帯の外。#409 の"
+			.. "帯は同時に 1 本まで: 同じ将の段の表の行が狙っていたので狙わなかった Fusagari・行が狙い始めたので捨てた Yuzutta）と、"
+			.. "段の表の行と重なるので狙撃の型を選ばせなかった回数 fusagi",
 		function()
 			local now = os.clock()
 			local sogeki = {}
@@ -1412,7 +1463,7 @@ local function registerDebugCommands()
 					kotei = if item.kotei then round1(math.max(item.kotei - now, 0)) else nil,
 				}
 			end
-			local kataSogeki = { nerai = kataNerai, kiroku = kataSogekiKiroku }
+			local kataSogeki = { nerai = kataNerai, kiroku = kataSogekiKiroku, fusagi = kataSogekiFusagi }
 			for _, item in sogekiList do
 				local banAt = item.banAt
 				local nerai = item.nerai
@@ -1502,6 +1553,7 @@ local function registerDebugCommands()
 					if not sogekiNerau(item, os.clock()) then
 						return "Nashi"
 					end
+					kataWoYuzuraseru(item)
 					item.kyosei = true
 					publish()
 					return `Nerai:{item.shurui.Nerai}`

@@ -3328,9 +3328,15 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 		)
 		local musouKa = musouWoEraberu(kotai, chosen, candidates, aite)
 		local kyori = Kata.distance(here, center)
+		-- 同じ将の狙撃の帯は同時に 1 本まで（#409）。段の表の狙撃が狙っている（か、狙撃の型の狙う秒の内に狙い始める）間は、
+		-- 狙撃の型を選ばない（TobidoguService の共通の決まり）。狙撃の型の無い将は聞かない
+		local sogekiByo = Kata.sogekiByoOf(list)
+		local sogekiFuka = sogekiByo ~= nil
+			and not require(script.Parent.TobidoguService).kataSogekiEraberuKa(kotai.id, sogekiByo)
+		local koho = if sogekiFuka then Kata.sogekiNashi(list) else list
 		local kataId =
-			Kata.choose(if musouKa then list else Kata.musouNashi(list), kyori, random:NextNumber(), kotai.machi, now)
-		kotai.erabi = Kata.erabiKiroku(kotai.erabi, list, kyori, kotai.machi, now, not musouKa, kataId)
+			Kata.choose(if musouKa then koho else Kata.musouNashi(koho), kyori, random:NextNumber(), kotai.machi, now)
+		kotai.erabi = Kata.erabiKiroku(kotai.erabi, list, kyori, kotai.machi, now, not musouKa, kataId, sogekiFuka)
 		local entry = if kataId then Kata.get(kataId) else nil
 		if entry and chosen then
 			-- 前の型を出し終えてから、この型を出し始めるまでの実際の秒を記録する（確認用。#331）

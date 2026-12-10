@@ -20,6 +20,8 @@
 --   番の間、撃つ将が狙う将へ 1 発ずつ撃つ（sogekiByoOf）。帯は、狙う将から撃つ将の向きへ Nagasa 戻った所から、狙う将まで
 --   （sogekiSenOf。撃つ将が遠くても、帯は狙う将の手前だけ）。撃つ瞬間に帯の中にいるプレイヤーのうち、帯の元にいちばん
 --   近い 1 人が受ける（kabauOf。射線に割って入る）。誰もいなければ、狙う将が体力の上限の MatoWariai を失う
+-- - 同じ将の狙撃の帯は同時に 1 本まで（#409）。段の表の行が狙っている間と、狙撃の型の狙う秒の内に行が狙い始める時は、
+--   その将は狙撃の型を選ばない（sogekiKakaruKa）。段・人物では分けない
 
 local Config = require("./Config")
 
@@ -467,6 +469,38 @@ end
 function Tobidogu.sogekiByoOf(shurui: SogekiShurui, n: number): (number, number)
 	local nerau = shurui.Hajime + (n - 1) * shurui.Kankaku
 	return nerau, nerau + shurui.Nerai
+end
+
+-- 段の表の狙撃の行（種類 shurui）が、番が来てから keika 秒の時に、sunda 発を狙い始めた後の次の発を今から狙い始めるか（#405）
+function Tobidogu.sogekiHajimeruKa(shurui: SogekiShurui, keika: number, sunda: number): boolean
+	return sunda < shurui.Kaisu and keika >= (Tobidogu.sogekiByoOf(shurui, sunda + 1))
+end
+
+-- 同じ将の狙撃の帯は同時に 1 本まで（#409 の PM判断 2026-12-10 08:45）。撃つ将の段の表の狙撃の行（種類 shurui）が、番が来て
+-- から keika 秒の時（番の外は nil）に、sunda 発を狙い始めていて、今狙っているか neratteiru。今から byo 秒の間（狙撃の型の
+-- 狙う間）に行の狙う間が掛かるなら true（その将はいま狙撃の型を選ばない）。今の発を狙っている間と、byo 秒の内に次の発を
+-- 狙い始める時が掛かる
+function Tobidogu.sogekiKakaruKa(
+	shurui: SogekiShurui,
+	keika: number?,
+	sunda: number,
+	neratteiru: boolean,
+	byo: number
+): boolean
+	if neratteiru then
+		return true
+	end
+	if keika == nil then
+		return false
+	end
+	for n = sunda + 1, shurui.Kaisu do
+		local nerau, utsu = Tobidogu.sogekiByoOf(shurui, n)
+		-- 狙い始める時を過ぎてまだ狙っていない発（この周期に狙い始める）も掛かる
+		if (nerau < keika + byo or nerau <= keika) and utsu > keika then
+			return true
+		end
+	end
+	return false
 end
 
 -- 狙撃の帯。狙う将 (mx, mz) から、撃つ将 (kx, kz) の向きへ Nagasa（2 人がそれより近ければその距離）戻った所から、狙う将まで。
