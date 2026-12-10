@@ -651,9 +651,10 @@ local definitions: { [string]: Character } = {
 	-- - KariKohakuSai は、雑賀の副将として東の山に陣を張る狐白（伊賀2・3 と同じ体・型・動き。同じ表を指す行を足してある）。
 	--   敵軍は雑賀で、この人物は風魔なので、敵軍の連合のクラン（Stages.luau の rengo.tekigun）に風魔を書いている
 	-- - 雑賀の敵将（総大将の孫市・弁天・凪紗・イチヤ・久遠・瀬織）は、名前と拠点だけ先に置いた仮の役（#399）。体は伊賀4 で
-	--   自分の型紙（#408。Stages.luau の karada）。瀬織と、型紙を組めていない間は雑賀の下忍の型紙を借りる（Config.luau の
-	--   Appearance 節の KariKaradaClan）。武器は仮の忍者刀。顔・武器・型は #409〜#414・#460・#463 で作る（公式の武器は
-	--   docs/story/roster.md）
+	--   自分の型紙（#408。Stages.luau の karada）。型紙を組めていない間は雑賀の下忍の型紙を借りる（Config.luau の
+	--   Appearance 節の KariKaradaClan）。持ち物は公式の武器（docs/story/roster.md）の見た目（#408。Buki.luau の mitame）:
+	--   孫市は両手に拳銃、弁天は右手に撥・左手に三味線、凪紗（と影分身）は巻物、イチヤは筆、瀬織は木槌。久遠は何も持たない
+	--   （両手に鬼火をまとう。#463 の動き）。武器種（buki）は仮の忍者刀のまま。顔・型は #409〜#414・#460・#463
 	-- - KariTeppo1〜8 は鉄砲頭（柵 3・尾根 2・本山 2・狐白の陣 1 の鉄砲隊を率いる。名の無い雑賀の上忍で、体は 8 人で 1 つの
 	--   鉄砲頭の型紙（#408）、型は共通の型）。同じ戦場に 8 人出るので、名前と頭文字を持ち場で分ける（名前は 3 字まで）。鉄砲の能力は #402
 	KariGanziRen = {
@@ -704,6 +705,8 @@ local definitions: { [string]: Character } = {
 		clan = "Saika",
 		playable = false,
 		buki = "Ninjato",
+		teBuki = "Kenju",
+		hidariBuki = "Kenju",
 		kari = true,
 		initial = "孫",
 	},
@@ -713,6 +716,8 @@ local definitions: { [string]: Character } = {
 		clan = "Saika",
 		playable = false,
 		buki = "Ninjato",
+		teBuki = "Bachi",
+		hidariBuki = "Shamisen",
 		kari = true,
 		initial = "弁",
 	},
@@ -722,6 +727,7 @@ local definitions: { [string]: Character } = {
 		clan = "Saika",
 		playable = false,
 		buki = "Ninjato",
+		teBuki = "NagisaMakimono",
 		kari = true,
 		initial = "凪",
 	},
@@ -731,6 +737,7 @@ local definitions: { [string]: Character } = {
 		clan = "Saika",
 		playable = false,
 		buki = "Ninjato",
+		teBuki = "Fude",
 		kari = true,
 		initial = "伝",
 	},
@@ -740,6 +747,7 @@ local definitions: { [string]: Character } = {
 		clan = "Saika",
 		playable = false,
 		buki = "Ninjato",
+		teBuki = false,
 		kari = true,
 		initial = "久",
 	},
@@ -749,6 +757,7 @@ local definitions: { [string]: Character } = {
 		clan = "Saika",
 		playable = false,
 		buki = "Ninjato",
+		teBuki = "Kizuchi",
 		kari = true,
 		initial = "瀬",
 	},
@@ -861,6 +870,7 @@ local definitions: { [string]: Character } = {
 		clan = "Saika",
 		playable = false,
 		buki = "Ninjato",
+		teBuki = "NagisaMakimono",
 		kari = true,
 		initial = "壱",
 	},
@@ -870,6 +880,7 @@ local definitions: { [string]: Character } = {
 		clan = "Saika",
 		playable = false,
 		buki = "Ninjato",
+		teBuki = "NagisaMakimono",
 		kari = true,
 		initial = "弐",
 	},

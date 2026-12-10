@@ -42,6 +42,12 @@ Buki.ids = {
 	"Gofu",
 	"OiIto",
 	"Teppo",
+	"Kenju",
+	"Shamisen",
+	"Bachi",
+	"NagisaMakimono",
+	"Fude",
+	"Kizuchi",
 }
 
 -- 下忍の体が持つ武器のモデルの ID（#142）。軍とクランによらず同じ。試験の上忍と首領も持つ（#143）。武器種（bukishuOf）は無い
@@ -96,6 +102,16 @@ Buki.names = {
 	-- 同じ並びで手の側から緑・白・桃の団子 3 つ（1 つの太さ 0.62。握りから串の先まで 2.8。見て分かるよう実物より大きめ）の
 	-- 見た目だけのモデル。右手に持たせるのは付いてくる人物の餡音だけ（Characters.luau の teBuki）で、武器種は無い
 	Dango = "団子",
+	-- 伊賀4 の雑賀の敵将の持ち物（#408・#463。本人 2026-12-10「武器とかもMeshy直接でいけたらおねがい」）。どれも Meshy の
+	-- メッシュの見た目（下の mitame）で、部品のモデルは作れなかった時の握りと胴だけ。武器種は無い（Characters.luau の teBuki・hidariBuki）。
+	-- 孫市の回転式の拳銃（両手に 1 丁ずつ）、弁天の三味線（左手で棹を持つ）と撥（右手）、凪紗の巻物（赤い筒に白い札。於兎の巻物とは
+	-- 別の見た目で、持ち方は同じ）、イチヤの筆（白い穂に赤い墨）、瀬織の木槌
+	Kenju = "拳銃",
+	Shamisen = "三味線",
+	Bachi = "撥",
+	NagisaMakimono = "巻物",
+	Fude = "筆",
+	Kizuchi = "木槌",
 } :: { [string]: string }
 
 -- 刃の軌跡（端末が振りの間だけ引く Trail。UgokiController）の両端にする、武器の Handle の子の Attachment の名前（刃の根元と切っ先）。
@@ -133,6 +149,61 @@ Buki.mitame = {
 		mae = vector.create(0.77871, 0.62738, 0),
 		ue = vector.create(-0.62738, 0.77871, 0),
 		nigiri = vector.create(-0.5944, -0.4474, 0),
+	},
+	-- 伊賀4 の雑賀の敵将の持ち物（#408）。本人の Meshy（2026-12-10）で公式原画の切り抜きから画像 → 3D → 3K のリメッシュ（三味線は 10K）、
+	-- Open Cloud で Model として上げて（拳銃 75137222131178・三味線 115033348383570・撥 133432849139107・巻物 120158150143340・
+	-- 筆 115128003600124・木槌 97048734301941）、中の MeshPart の MeshId と SurfaceAppearance の ColorMap を texture にした。
+	-- mae・ue・nigiri は Studio で EditableMesh の頂点を読んで決めた（主成分の軸と、軸に沿った太さで柄と先を見分け、柄の頂点の重心を握り）。
+	-- 拳銃は銃口が +X・上が +Y、三味線は棹から胴へ・皮の面が ue、撥は柄から広い刃へ・面が Z、巻物は筒の軸、筆は軸から穂へ、
+	-- 木槌は柄から頭へ・頭の筒の軸が ue。倍率は手の大きさから決めた見込み（握りから先まで 拳銃 0.98・三味線 1.56・撥 0.78・
+	-- 巻物 0.57・筆 1.00・木槌 0.85）
+	Kenju = {
+		mesh = "rbxassetid://126503760449885",
+		texture = "rbxassetid://133271136160025",
+		bairitsu = 0.65,
+		mae = vector.create(1.00000, 0.00000, 0.00000),
+		ue = vector.create(0.00000, 1.00000, 0.00000),
+		nigiri = vector.create(-0.55, -0.27, 0.0),
+	},
+	Shamisen = {
+		mesh = "rbxassetid://88709808626062",
+		texture = "rbxassetid://77991402204598",
+		bairitsu = 1.1,
+		mae = vector.create(0.02200, -0.56491, -0.82486),
+		ue = vector.create(-0.01000, 0.82490, -0.56520),
+		nigiri = vector.create(0.0, 0.242, 0.16),
+	},
+	Bachi = {
+		mesh = "rbxassetid://94617199981758",
+		texture = "rbxassetid://105155588813669",
+		bairitsu = 0.45,
+		mae = vector.create(0.54590, -0.83785, 0.00000),
+		ue = vector.create(0.83785, 0.54590, 0.00000),
+		nigiri = vector.create(-0.642, 0.76, 0.001),
+	},
+	NagisaMakimono = {
+		mesh = "rbxassetid://116263436669911",
+		texture = "rbxassetid://90862172196332",
+		bairitsu = 0.6,
+		mae = vector.create(1.00000, 0.00000, 0.00000),
+		ue = vector.create(0.00000, 1.00000, 0.00000),
+		nigiri = vector.create(0.0, 0.0, 0.0),
+	},
+	Fude = {
+		mesh = "rbxassetid://91434861790783",
+		texture = "rbxassetid://118006756697253",
+		bairitsu = 0.55,
+		mae = vector.create(0.69702, -0.71702, -0.00600),
+		ue = vector.create(0.00418, -0.00430, 0.99998),
+		nigiri = vector.create(-0.337, 0.361, -0.001),
+	},
+	Kizuchi = {
+		mesh = "rbxassetid://113066889482063",
+		texture = "rbxassetid://117281819301373",
+		bairitsu = 0.6,
+		mae = vector.create(-0.25592, 0.96670, -0.00100),
+		ue = vector.create(0.96670, 0.25592, -0.00000),
+		nigiri = vector.create(0.239, -0.756, 0.001),
 	},
 } :: { [string]: Mitame }
 
@@ -196,6 +267,8 @@ Buki.boneNigiri = {
 	-- 牛刀のクリップを流す（#108）。握る位置は手首から離す（アウンとアトザの手の中）。切っ先は牛刀より指の側へ倒し、叩きつけのコマで棍棒の先が地面に届く
 	-- （牛刀より短いので、70 度では先が地面から約 0.9 上に止まった。#108 の PM判断 2026-11-04 07:34。2026-11-04 の Studio）
 	Club = { taoshi = 58, ichi = 0.5 },
+	-- 瀬織の木槌（#408）は棍棒と同じく柄を握り、頭（の筒の軸が峰の向き）を親指の側へ倒す
+	Kizuchi = { taoshi = 60, ichi = 0.35 },
 } :: { [string]: BoneNigiri }
 
 -- 骨の体で左手に握る武器の握り（#108）。向きは下忍の型紙の骨で、待機の姿の左手から柄が上（少し前と外）へ立ち、刃が前を向くよう、
@@ -214,6 +287,24 @@ Buki.boneHidari = {
 		migi = vector.cross(vector.create(0, 1, 0), vector.create(math.sqrt(0.5), 0, math.sqrt(0.5))),
 		ue = vector.create(math.sqrt(0.5), 0, math.sqrt(0.5)),
 		mae = vector.create(0, 1, 0),
+	},
+	-- 孫市の左手の拳銃（#408）。右手と鏡: 銃口（mae）が指の向き、上（ue）が左手の親指の向き（孫市の動き UgokiMagoichi は
+	-- 両手とも「銃口の向き = 指の向き、掌は内」で作ってある）
+	Kenju = {
+		ichi = 0.4,
+		migi = vector.cross(vector.create(0, 1, 0), vector.create(math.sqrt(0.5), 0, -math.sqrt(0.5))),
+		ue = vector.create(math.sqrt(0.5), 0, -math.sqrt(0.5)),
+		mae = vector.create(0, 1, 0),
+	},
+	-- 弁天の左手の三味線（#408）。棹を刀の柄のように握り、胴（mae）が小指の側（左手の親指の逆）、皮の面（ue）が掌の向く向き
+	Shamisen = {
+		ichi = 0.45,
+		migi = vector.cross(
+			vector.create(-math.sqrt(0.5), 0, math.sqrt(0.5)),
+			vector.create(-math.sqrt(0.5), 0, -math.sqrt(0.5))
+		),
+		ue = vector.create(-math.sqrt(0.5), 0, -math.sqrt(0.5)),
+		mae = vector.create(-math.sqrt(0.5), 0, math.sqrt(0.5)),
 	},
 } :: { [string]: BoneMount }
 
@@ -282,6 +373,33 @@ Buki.boneMigi = {
 		ichi = 0.4,
 		migi = -MIGI_HIRA,
 		ue = MIGI_OYAYUBI,
+		mae = MIGI_YUBI,
+	},
+	-- 伊賀4 の雑賀の敵将の持ち物（#408）。向きは人物の動き（#463 の Ugoki）の手の向きの決まりに合わせた:
+	-- 孫市の拳銃は鉄砲と同じく銃口（mae）が指の向き・上（ue）が親指の向き。弁天の撥は扇子と同じく掌の続き（刃の面の法線が
+	-- 掌の向く向き）。凪紗の巻物は於兎の巻物と同じ持ち方。イチヤの筆は筆先が指の向き（団子の串と同じ）
+	Kenju = {
+		ichi = 0.4,
+		migi = -MIGI_HIRA,
+		ue = MIGI_OYAYUBI,
+		mae = MIGI_YUBI,
+	},
+	Bachi = {
+		ichi = 0.45,
+		migi = MIGI_HIRA,
+		ue = vector.cross(MIGI_HIRA, MIGI_YUBI),
+		mae = MIGI_YUBI,
+	},
+	NagisaMakimono = {
+		ichi = 0.5,
+		migi = MIGI_HIRA,
+		ue = vector.cross(MIGI_HIRA, MIGI_YUBI),
+		mae = MIGI_YUBI,
+	},
+	Fude = {
+		ichi = 0.45,
+		migi = MIGI_HIRA,
+		ue = vector.cross(MIGI_HIRA, MIGI_YUBI),
 		mae = MIGI_YUBI,
 	},
 } :: { [string]: BoneMount }

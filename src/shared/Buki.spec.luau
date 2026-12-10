@@ -391,3 +391,55 @@ test(
 		expect(Buki.bukishuOf.Dango).toBe(nil)
 	end
 )
+
+test(
+	"伊賀4 の雑賀の敵将の持ち物 6 つは Meshy のメッシュ: 軸は直交し、握りが Handle の中心、先が Handle の前、軌跡の先は先の位置（#408）",
+	function()
+		-- 握りから先までの距離（Buki.luau の mitame の説明の値。軌跡の先 KisekiSaki と同じ）
+		local SAKI = { Kenju = 0.98, Shamisen = 1.56, Bachi = 0.78, NagisaMakimono = 0.57, Fude = 1.0, Kizuchi = 0.85 }
+		for id, saki in SAKI do
+			expect(Buki.isBuki(id)).toBe(true)
+			expect(#(Buki.names[id] or "") > 0).toBe(true)
+			expect(Buki.bukishuOf[id]).toBe(nil)
+			local mitame = Buki.mitame[id]
+			local okiba = Buki.mitameOkibaOf(id) :: Buki.MitameOkiba
+			expect(mitame ~= nil and okiba ~= nil).toBe(true)
+			expect(string.find(mitame.mesh, "^rbxassetid://%d+$") ~= nil).toBe(true)
+			expect(string.find(mitame.texture, "^rbxassetid://%d+$") ~= nil).toBe(true)
+			expect(vector.magnitude(mitame.mae)).toBeNear(1, 1e-4)
+			expect(vector.magnitude(mitame.ue)).toBeNear(1, 1e-4)
+			expect(vector.dot(mitame.mae, mitame.ue)).toBeNear(0, 1e-4)
+			expect(vector.magnitude(vector.cross(okiba.x, okiba.y) - okiba.z)).toBeNear(0, 1e-4)
+			local function handleDe(p: vector): vector
+				return okiba.ichi + (okiba.x * p.x + okiba.y * p.y + okiba.z * p.z) * mitame.bairitsu
+			end
+			expect(vector.magnitude(handleDe(mitame.nigiri))).toBeNear(0, 1e-4)
+			-- 握りから mae の向きの点は Handle の -Z へ、ue の向きの点は +Y へ
+			local mae = handleDe(mitame.nigiri + mitame.mae)
+			expect(mae.z).toBeNear(-mitame.bairitsu, 1e-4)
+			local ue = handleDe(mitame.nigiri + mitame.ue)
+			expect(ue.y).toBeNear(mitame.bairitsu, 1e-4)
+			-- 部品のモデルの軌跡の先は、先の位置
+			local handle = childNamed(load(id), Buki.HANDLE) :: Node
+			local kiseki = childNamed(handle, Buki.KISEKI_SAKI) :: Node
+			expect((kiseki.Properties :: any).CFrame.CFrame.position[3]).toBeNear(-saki, 0.01)
+		end
+		-- 骨の体の握り: 右手はどれも直交、拳銃と三味線は左手の握りもある
+		for _, id in { "Kenju", "Bachi", "NagisaMakimono", "Fude", "Kizuchi" } do
+			local mount = Buki.boneMountOf(id) :: Buki.BoneMount
+			expect(mount ~= nil).toBe(true)
+			expect(vector.dot(mount.mae, mount.ue)).toBeNear(0, 1e-5)
+			expect(vector.magnitude(vector.cross(mount.mae, mount.ue) - mount.migi)).toBeNear(0, 1e-5)
+		end
+		for _, id in { "Kenju", "Shamisen" } do
+			local mount = Buki.boneHidari[id]
+			expect(vector.dot(mount.mae, mount.ue)).toBeNear(0, 1e-5)
+			expect(vector.magnitude(vector.cross(mount.mae, mount.ue) - mount.migi)).toBeNear(0, 1e-5)
+		end
+		-- 拳銃は右手と左手で鏡（銃口はどちらも指の向き）
+		expect(Buki.boneMigi.Kenju.mae.y).toBeNear(1, 1e-5)
+		expect(Buki.boneHidari.Kenju.mae.y).toBeNear(1, 1e-5)
+		expect(Buki.boneMigi.Kenju.ue.x).toBeNear(-Buki.boneHidari.Kenju.ue.x, 1e-5)
+		expect(Buki.boneMigi.Kenju.ue.z).toBeNear(Buki.boneHidari.Kenju.ue.z, 1e-5)
+	end
+)

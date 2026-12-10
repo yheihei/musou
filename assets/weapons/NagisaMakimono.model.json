@@ -1,0 +1,276 @@
+{
+	"ClassName": "Model",
+	"attributes": {
+		"Rojo_Target_PrimaryPart": "NagisaMakimono.Handle"
+	},
+	"Children": [
+		{
+			"Name": "Handle",
+			"ClassName": "Part",
+			"attributes": {
+				"Rojo_Id": "NagisaMakimono.Handle"
+			},
+			"Properties": {
+				"Material": "SmoothPlastic",
+				"Anchored": false,
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"Massless": true,
+				"TopSurface": "Smooth",
+				"BottomSurface": "Smooth",
+				"Size": [
+					0.16,
+					0.2,
+					0.3
+				],
+				"CFrame": {
+					"CFrame": {
+						"position": [
+							0,
+							0,
+							0
+						],
+						"orientation": [
+							[
+								1,
+								0,
+								0
+							],
+							[
+								0,
+								1,
+								0
+							],
+							[
+								0,
+								0,
+								1
+							]
+						]
+					}
+				},
+				"Color": [
+					0.62,
+					0.1,
+					0.12
+				]
+			},
+			"Children": [
+				{
+					"Name": "Grip",
+					"ClassName": "Attachment",
+					"Properties": {
+						"CFrame": {
+							"CFrame": {
+								"position": [
+									0,
+									0,
+									0
+								],
+								"orientation": [
+									[
+										1,
+										0,
+										0
+									],
+									[
+										0,
+										1,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								]
+							}
+						}
+					}
+				},
+				{
+					"Name": "KisekiMoto",
+					"ClassName": "Attachment",
+					"Properties": {
+						"CFrame": {
+							"CFrame": {
+								"position": [
+									0,
+									0,
+									-0.1
+								],
+								"orientation": [
+									[
+										1,
+										0,
+										0
+									],
+									[
+										0,
+										1,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								]
+							}
+						}
+					}
+				},
+				{
+					"Name": "KisekiSaki",
+					"ClassName": "Attachment",
+					"Properties": {
+						"CFrame": {
+							"CFrame": {
+								"position": [
+									0,
+									0,
+									-0.571
+								],
+								"orientation": [
+									[
+										1,
+										0,
+										0
+									],
+									[
+										0,
+										1,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								]
+							}
+						}
+					}
+				}
+			]
+		},
+		{
+			"Name": "Dou",
+			"ClassName": "Part",
+			"attributes": {
+				"Rojo_Id": "NagisaMakimono.Dou"
+			},
+			"Properties": {
+				"Material": "SmoothPlastic",
+				"Anchored": false,
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"Massless": true,
+				"TopSurface": "Smooth",
+				"BottomSurface": "Smooth",
+				"Size": [
+					0.2,
+					0.2,
+					1.141
+				],
+				"CFrame": {
+					"CFrame": {
+						"position": [
+							0,
+							0,
+							0.0
+						],
+						"orientation": [
+							[
+								1,
+								0,
+								0
+							],
+							[
+								0,
+								1,
+								0
+							],
+							[
+								0,
+								0,
+								1
+							]
+						]
+					}
+				},
+				"Color": [
+					0.62,
+					0.1,
+					0.12
+				]
+			},
+			"Children": [
+				{
+					"Name": "Weld",
+					"ClassName": "Weld",
+					"attributes": {
+						"Rojo_Target_Part0": "NagisaMakimono.Handle",
+						"Rojo_Target_Part1": "NagisaMakimono.Dou"
+					},
+					"Properties": {
+						"C0": {
+							"CFrame": {
+								"position": [
+									0,
+									0,
+									0.0
+								],
+								"orientation": [
+									[
+										1,
+										0,
+										0
+									],
+									[
+										0,
+										1,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								]
+							}
+						},
+						"C1": {
+							"CFrame": {
+								"position": [
+									0,
+									0,
+									0
+								],
+								"orientation": [
+									[
+										1,
+										0,
+										0
+									],
+									[
+										0,
+										1,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								]
+							}
+						}
+					}
+				}
+			]
+		}
+	]
+}

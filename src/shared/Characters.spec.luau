@@ -40,10 +40,36 @@ test(
 		expect(Characters.teBukiOf("KanaOni")).toBe("Gyuto")
 		expect(Characters.teBukiOf("ShikenJonin1")).toBe(Buki.GENIN)
 		expect(Characters.teBukiOf("Nobody")).toBe(nil)
+		-- 伊賀4 の雑賀の敵将の持ち物（#408）。久遠は何も持たない（両手に鬼火をまとう）
+		local IGA4_MOCHIMONO: { [string]: string | false } = {
+			KariMagoichi = "Kenju",
+			KariBenten = "Bachi",
+			KariNagisa = "NagisaMakimono",
+			KariKage1 = "NagisaMakimono",
+			KariKage2 = "NagisaMakimono",
+			KariIchiya = "Fude",
+			KariKuon = false,
+			KariSeori = "Kizuchi",
+		}
+		for id, mochimono in IGA4_MOCHIMONO do
+			expect(`{id} {tostring(Characters.teBukiOf(id))}`).toBe(`{id} {if mochimono then mochimono else "nil"}`)
+			if mochimono then
+				expect(Buki.isBuki(mochimono)).toBe(true)
+				expect(Buki.mitame[mochimono] ~= nil).toBe(true)
+				expect(Buki.boneMountOf(mochimono) ~= nil).toBe(true)
+			end
+		end
+		expect(Characters.hidariBukiOf("KariMagoichi")).toBe("Kenju")
+		expect(Characters.hidariBukiOf("KariBenten")).toBe("Shamisen")
+		for _, hidari in { "Kenju", "Shamisen" } do
+			expect(Buki.boneHidari[hidari] ~= nil).toBe(true)
+			expect(Buki.mitame[hidari] ~= nil).toBe(true)
+		end
 		for id, character in Characters.definitions do
 			-- 結は右手に扇子（#208。付いてくる人物の体に付ける）
 			expect(character.teBuki == nil).toBe(
-				id ~= "Jin"
+				IGA4_MOCHIMONO[id] == nil
+					and id ~= "Jin"
 					and id ~= "Torika"
 					and id ~= "Karma"
 					and id ~= "KariYui"

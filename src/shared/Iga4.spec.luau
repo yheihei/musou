@@ -51,13 +51,14 @@ local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
 local monList = mejirushi.mon :: { Haichi.MonIchi }
 local teigi = Dankai.get(STAGE_ID) :: Dankai.Teigi
 
--- 雑賀の敵将と鉄砲頭に着せる本番の体の型紙（#408。2026-12-10 に取り込んだ。瀬織はまだ無い）
+-- 雑賀の敵将と鉄砲頭に着せる本番の体の型紙（#408。2026-12-10 に取り込んだ）
 local HONBAN_NO_KARADA: { [string]: string } = {
 	KariMagoichi = "Magoichi",
 	KariBenten = "Benten",
 	KariNagisa = "Nagisa",
 	KariIchiya = "Ichiya",
 	KariKuon = "Kuon",
+	KariSeori = "Seori",
 }
 for i = 1, 8 do
 	HONBAN_NO_KARADA[`KariTeppo{i}`] = "Teppogashira"
@@ -802,9 +803,8 @@ test(
 					expect(character.clan).toBe("Fuma")
 					expect(Stages.karadaOf(STAGE_ID)[butai.jonin]).toBe(Stages.karadaOf("Iga2Shin").KariKohaku)
 				else
-					-- 雑賀の敵将と鉄砲頭は自分の型紙（#408。鉄砲頭 8 人は 1 つの共通の体、大きくしない）。瀬織だけは
-					-- 体が入るまで雑賀の下忍の型紙を借りる。型紙を組めていない間の体は、どの将も雑賀の下忍。型は名の無い上忍の
-					-- 共通の型で、イチヤ（#412）・瀬織（#414）・弁天（#410）・凪紗（#411）・
+					-- 雑賀の敵将と鉄砲頭は自分の型紙（#408。鉄砲頭 8 人は 1 つの共通の体、大きくしない）。型紙を組めていない
+					-- 間の体は、どの将も雑賀の下忍。型は名の無い上忍の共通の型で、イチヤ（#412）・瀬織（#414）・弁天（#410）・凪紗（#411）・
 					-- 久遠（#413）は人物の型
 					local kojinAri: { [string]: boolean } = {
 						KariIchiya = true,

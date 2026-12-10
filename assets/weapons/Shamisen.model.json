@@ -1,0 +1,276 @@
+{
+	"ClassName": "Model",
+	"attributes": {
+		"Rojo_Target_PrimaryPart": "Shamisen.Handle"
+	},
+	"Children": [
+		{
+			"Name": "Handle",
+			"ClassName": "Part",
+			"attributes": {
+				"Rojo_Id": "Shamisen.Handle"
+			},
+			"Properties": {
+				"Material": "SmoothPlastic",
+				"Anchored": false,
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"Massless": true,
+				"TopSurface": "Smooth",
+				"BottomSurface": "Smooth",
+				"Size": [
+					0.16,
+					0.2,
+					0.3
+				],
+				"CFrame": {
+					"CFrame": {
+						"position": [
+							0,
+							0,
+							0
+						],
+						"orientation": [
+							[
+								1,
+								0,
+								0
+							],
+							[
+								0,
+								1,
+								0
+							],
+							[
+								0,
+								0,
+								1
+							]
+						]
+					}
+				},
+				"Color": [
+					0.93,
+					0.88,
+					0.78
+				]
+			},
+			"Children": [
+				{
+					"Name": "Grip",
+					"ClassName": "Attachment",
+					"Properties": {
+						"CFrame": {
+							"CFrame": {
+								"position": [
+									0,
+									0,
+									0
+								],
+								"orientation": [
+									[
+										1,
+										0,
+										0
+									],
+									[
+										0,
+										1,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								]
+							}
+						}
+					}
+				},
+				{
+					"Name": "KisekiMoto",
+					"ClassName": "Attachment",
+					"Properties": {
+						"CFrame": {
+							"CFrame": {
+								"position": [
+									0,
+									0,
+									-0.1
+								],
+								"orientation": [
+									[
+										1,
+										0,
+										0
+									],
+									[
+										0,
+										1,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								]
+							}
+						}
+					}
+				},
+				{
+					"Name": "KisekiSaki",
+					"ClassName": "Attachment",
+					"Properties": {
+						"CFrame": {
+							"CFrame": {
+								"position": [
+									0,
+									0,
+									-1.559
+								],
+								"orientation": [
+									[
+										1,
+										0,
+										0
+									],
+									[
+										0,
+										1,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								]
+							}
+						}
+					}
+				}
+			]
+		},
+		{
+			"Name": "Dou",
+			"ClassName": "Part",
+			"attributes": {
+				"Rojo_Id": "Shamisen.Dou"
+			},
+			"Properties": {
+				"Material": "SmoothPlastic",
+				"Anchored": false,
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"Massless": true,
+				"TopSurface": "Smooth",
+				"BottomSurface": "Smooth",
+				"Size": [
+					0.2,
+					0.2,
+					2.533
+				],
+				"CFrame": {
+					"CFrame": {
+						"position": [
+							0,
+							0,
+							-0.292
+						],
+						"orientation": [
+							[
+								1,
+								0,
+								0
+							],
+							[
+								0,
+								1,
+								0
+							],
+							[
+								0,
+								0,
+								1
+							]
+						]
+					}
+				},
+				"Color": [
+					0.93,
+					0.88,
+					0.78
+				]
+			},
+			"Children": [
+				{
+					"Name": "Weld",
+					"ClassName": "Weld",
+					"attributes": {
+						"Rojo_Target_Part0": "Shamisen.Handle",
+						"Rojo_Target_Part1": "Shamisen.Dou"
+					},
+					"Properties": {
+						"C0": {
+							"CFrame": {
+								"position": [
+									0,
+									0,
+									-0.292
+								],
+								"orientation": [
+									[
+										1,
+										0,
+										0
+									],
+									[
+										0,
+										1,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								]
+							}
+						},
+						"C1": {
+							"CFrame": {
+								"position": [
+									0,
+									0,
+									0
+								],
+								"orientation": [
+									[
+										1,
+										0,
+										0
+									],
+									[
+										0,
+										1,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								]
+							}
+						}
+					}
+				}
+			]
+		}
+	]
+}
