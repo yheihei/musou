@@ -230,20 +230,20 @@ local function torikaesuOf(dan: Dankai.Dan?): { string }
 	return provider()
 end
 
--- 待たれている拠点 list を取りに行く指示の文（Heiki.torikaeseTextOf）。名前の無い拠点があれば nil（元の文のまま）。
+-- 待たれている拠点 list を取りに行く指示の文（符号。Heiki.torikaeseFugoOf。#420）。名前の無い拠点があれば nil（元の文のまま）。
 -- 2 つ目の値は、文が「取り返せ！」か（その全部がこの出撃で 1 度は味方軍のものだった。false なら「落とせ！」。#314）
 local function torikaesuBunOf(current: Dankai.State, list: { string }): (string?, boolean)
 	local names: { string } = {}
 	local ubawareta = true
 	for _, id in list do
-		local name = KyotenService.nameOf(id)
+		local name = KyotenService.fugoOf(id)
 		if not name then
 			return nil, false
 		end
 		table.insert(names, name)
 		ubawareta = ubawareta and current.seiatsu[id] == true
 	end
-	return Heiki.torikaeseTextOf(names, ubawareta), ubawareta
+	return Heiki.torikaeseFugoOf(names, ubawareta), ubawareta
 end
 
 -- 予約した「取り返せ！」の合図を送る（下で定める。publish が予約したら次の順番で呼ぶ）

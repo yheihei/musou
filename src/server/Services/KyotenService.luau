@@ -662,6 +662,12 @@ function KyotenService.nameOf(id: string): string?
 	return if entry then entry.name else nil
 end
 
+-- 拠点 id の名前の符号（Haichi.kyotenFugoOf。#392）。符号が無ければ名前。拠点が無ければ nil
+function KyotenService.fugoOf(id: string): string?
+	local entry = find(id)
+	return if entry then entry.fugo or entry.name else nil
+end
+
 -- 配置の順の拠点の一覧（表は写し。拠点の表はそのもの）
 function KyotenService.list(): { Kyoten.Kyoten }
 	local result = {}

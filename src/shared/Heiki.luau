@@ -53,6 +53,7 @@
 --   出る・出し直す時から効く（守っている間の残り秒と耐久は、出た時の組のまま数える）
 
 local Config = require("./Config")
+local Moji = require("./Moji")
 
 export type Params = Config.HeikiSection
 
@@ -701,12 +702,26 @@ end
 -- 混じれば false）。1 つ・2 つは名前を「・」で並べ、TORIKAESE_NARABERU を超えたら「拠点」とだけ書く。無ければ nil
 Heiki.TORIKAESE_NARABERU = 2
 
-function Heiki.torikaeseTextOf(names: { string }, ubawareta: boolean): string?
+-- 同じ文の符号（#420。文字の表 MojiHyoHud の Heiki.Torikaese.*・Heiki.Otose.*）。サーバーが目標の文の Attribute に書き、読む
+-- 画面が Dankai.hyojiBunOf で今の言語の文に解く。names は拠点の名前の符号（Haichi.kyotenFugoOf）でも名前の文でもよい。
+-- 英語は 2 つを and でつなぐので、1 つ・2 つ・まとめで行を分ける
+function Heiki.torikaeseFugoOf(names: { string }, ubawareta: boolean): string?
 	if #names == 0 then
 		return nil
 	end
-	local taisho = if #names > Heiki.TORIKAESE_NARABERU then "拠点" else table.concat(names, "・")
-	return if ubawareta then `{taisho}を取り返せ！` else `{taisho}を落とせ！`
+	local atama = if ubawareta then "Heiki.Torikaese." else "Heiki.Otose."
+	if #names > Heiki.TORIKAESE_NARABERU then
+		return Moji.fugo(atama .. "Matome")
+	elseif #names == 2 then
+		return Moji.fugo(atama .. "Futatsu", { kyoten1 = names[1], kyoten2 = names[2] })
+	end
+	return Moji.fugo(atama .. "Hitotsu", { kyoten = names[1] })
+end
+
+-- 符号（torikaeseFugoOf）を今の言語で組んだ文
+function Heiki.torikaeseTextOf(names: { string }, ubawareta: boolean): string?
+	local fugo = Heiki.torikaeseFugoOf(names, ubawareta)
+	return if fugo then Moji.toku(fugo) else nil
 end
 
 -- 戦線の攻める先の並び sensen（配置の部隊の欄。無ければ nil）を持つ部隊が、兵器 teigi の戦線の部隊か（並びに、兵器の手前の

@@ -218,6 +218,9 @@ local ERABU: { [string]: { string } } = {
 local KOTONARU: { [string]: { ja: { string }, en: { string } } } = {
 	-- 省スペース版の固定札の2行目。日本語は「味方軍 耐久」と数、英語は軍の名前と数（KoteiFuda.compactBunOf）
 	["KoteiFuda.CompactDetail"] = { ja = { "midashi", "suuji" }, en = { "gun", "suuji" } },
+	-- 兵器が待つ 2 つの拠点を取りに行く指示。日本語は 2 つの名前、英語は名前を書かない（一番狭い画面の見出しに入らない。#420）
+	["Heiki.Torikaese.Futatsu"] = { ja = { "kyoten1", "kyoten2" }, en = {} },
+	["Heiki.Otose.Futatsu"] = { ja = { "kyoten1", "kyoten2" }, en = {} },
 }
 
 test("自前の表は、ja と en でキーの集合と差込の名前がそろっている", function()

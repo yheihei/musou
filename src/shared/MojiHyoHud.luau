@@ -125,6 +125,8 @@ local gyo: { { string } } = {
 	{ "GundanNotice.Kyuchi.TitleTan", "{name}が囲まれた！", "{name} is surrounded!" },
 	{ "GundanNotice.Kyuchi.TitleTanFukusu", "{name}が囲まれた！", "{name} are surrounded!" },
 	{ "GundanNotice.Kyuchi.TitleJakutai", "{name}が{jakutai}で弱体化！", "{name} weakened by {jakutai}!" },
+	-- 弱体の名前（Config.Jakutai.Teigi の Na。上の {jakutai}。#372・#420）。伊賀3 の奥曲輪の大伏兵（おえんの糸）
+	{ "Jakutai.Shimyaku.Name", "糸脈", "Thread Snare" },
 	-- 窮地の目標の文（#339。囲まれている将を救う指示。上の目標の行と知らせの並びに残す枠。サーバーは Kyuchi.mokuhyoFugoOf の
 	-- 符号を Attribute に書く。#462）。「救え」は Save（伊賀2 の段の指示と同じ。#418）
 	{ "Mokuhyo.Kyuchi", "{name}を救え！", "Save {name}!" },
@@ -229,6 +231,36 @@ local gyo: { { string } } = {
 	},
 	{ "Serifu.Iga4TsuigekiMokuhyo", "狐白を追え！", "Chase Kohaku!" },
 	{ "Serifu.Iga4Dan10Mokuhyo", "孫市を討て！", "Defeat Magoichi!" },
+	-- 段階の目標の指示（伊賀3「甲賀の城 総攻め」。#420）。形は伊賀2 と同じ。開発の仮の文。場所と人の名前は名前の表の英語。
+	-- 奥曲輪は Rear Bailey、衝車は Ram と短くした（見張りは MojiHyoIga3.spec）
+	{ "Serifu.DankaiIga3Kaisen", "前線の陣を落とせ！", "Capture the Forward Camp!" },
+	{
+		"Serifu.DankaiIga3Kishu",
+		"西の竹林の於兎と東の沢の宇迦を撃破せよ！",
+		"Grove & Creek: defeat Oto and Uka!",
+	},
+	{ "Serifu.DankaiIga3Kojo", "攻城兵器を守り切れ！", "Protect the siege weapons!" },
+	{
+		"Serifu.DankaiIga3Sannomaru",
+		"西曲輪・大手曲輪・東曲輪を落とせ！",
+		"Capture West, Front, and East Baileys!",
+	},
+	{ "Serifu.DankaiIga3Okukuruwa", "奥曲輪を落とせ！", "Capture the Rear Bailey!" },
+	{
+		"Serifu.DankaiIga3Ninomaru",
+		"衝車を守り、二の丸の拠点を 2 つ落とせ！",
+		"Guard the Ram. Take 2 Second Baileys!",
+	},
+	{ "Serifu.DankaiIga3Honmaru", "本丸の岩爺を撃破せよ！", "Defeat Ganzi in the Inner Bailey!" },
+	-- 兵器が手前の拠点を待つ間、段の目標の文と差し替える指示（#300。Heiki.torikaeseFugoOf。#420）。kyoten は拠点の名前の符号。
+	-- 英語の 2 つの行は名前を並べると一番狭い画面の見出しに入らない（14px で約 250〜330px）ので、名前を書かない（対象は目標の光と
+	-- ミニマップの輪で示す。Moji.spec の KOTONARU）
+	{ "Heiki.Torikaese.Hitotsu", "{kyoten}を取り返せ！", "Retake {kyoten}!" },
+	{ "Heiki.Torikaese.Futatsu", "{kyoten1}・{kyoten2}を取り返せ！", "Retake both bases!" },
+	{ "Heiki.Torikaese.Matome", "拠点を取り返せ！", "Retake the bases!" },
+	{ "Heiki.Otose.Hitotsu", "{kyoten}を落とせ！", "Capture {kyoten}!" },
+	{ "Heiki.Otose.Futatsu", "{kyoten1}・{kyoten2}を落とせ！", "Capture both bases!" },
+	{ "Heiki.Otose.Matome", "拠点を落とせ！", "Capture the bases!" },
 	-- ミニマップの部隊の詳細（ButaiJotai）。部隊の表示名
 	{ "Minimap.Shosai.ButaiName.Fukuhei", "伏兵部隊", "Ambush Unit" },
 	{ "Minimap.Shosai.ButaiName.Shubi", "{kyoten}の守備", "{kyoten} Garrison" },
