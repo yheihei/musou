@@ -36,6 +36,7 @@ local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Title = require(ReplicatedStorage.Shared.Title)
+local FunnelShirase = require(script.Parent.Parent.FunnelShirase)
 local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local IdoClient = require(script.Parent.Parent.IdoClient)
 local InputLog = require(script.Parent.Parent.InputLog)
@@ -311,6 +312,8 @@ local function press(source: string)
 	InputLog.note(`はじめる（{source}）`)
 	SoundPlayer.playUi("Confirm")
 	close(true)
+	-- ファネルの記録（#441）。タイトルを抜けた
+	FunnelShirase.shiraseru("Title")
 end
 
 local function openTitle()

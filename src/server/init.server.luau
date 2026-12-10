@@ -82,6 +82,7 @@ local HonjinBunriService = require(Services:WaitForChild("HonjinBunriService"))
 local HojuTempoService = require(Services:WaitForChild("HojuTempoService"))
 local IdoService = require(Services:WaitForChild("IdoService"))
 local BoshuService = require(Services:WaitForChild("BoshuService"))
+local FunnelService = require(Services:WaitForChild("FunnelService"))
 
 CollisionGroups.setup()
 DebugCommand.start()
@@ -170,3 +171,5 @@ HojuTempoService.start()
 -- 着いたサーバーの出撃はほかのサービスを使うので、最後に始める
 IdoService.start()
 BoshuService.start()
+-- ファネルの記録（#441）。出撃・決着・将の撃破・進行を受けて記録するだけなので、最後に始める
+FunnelService.start()

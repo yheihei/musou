@@ -36,6 +36,9 @@
         "TaishutsuKumi": {
           "$className": "RemoteEvent"
         },
+        "Onboarding": {
+          "$className": "RemoteEvent"
+        },
         "Shutsugeki": {
           "$className": "RemoteEvent"
         },

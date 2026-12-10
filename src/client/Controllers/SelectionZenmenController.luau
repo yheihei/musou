@@ -46,6 +46,7 @@ local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local GengoKanri = require(script.Parent.Parent.GengoKanri)
+local FunnelShirase = require(script.Parent.Parent.FunnelShirase)
 local InputLog = require(script.Parent.Parent.InputLog)
 local MenuHint = require(script.Parent.Parent.MenuHint)
 local IdoClient = require(script.Parent.Parent.IdoClient)
@@ -492,6 +493,8 @@ function SelectionZenmenController.start()
 		if visible and not wasVisible then
 			-- 出していない間に変わった画面の大きさに合わせる
 			narabu()
+			-- ファネルの記録（#441）。出撃の準備の画面が出た
+			FunnelShirase.shiraseru("Junbi")
 		end
 		if state and visible then
 			for _, section in sections do

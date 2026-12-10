@@ -519,6 +519,40 @@ default.project.json  Rojo のインスタンスツリー定義（Remotes・Serv
 - 行動のモーションは、クライアントの MotionController が自分のキャラクターの Attribute（`Action`・`ActionStep`・`ActionDuration`・`ActionStartedAt`）を見て、項目の区間を行動の長さに合わせた速さで再生する。ID は体の種類（R15 の体か骨の体。`Appearance.motionBodyOf`）ごとの一覧（R15 は `Bukishu`・`Ougi`、骨の体は `BoneBukishu`・`BoneOugi`）から引き、その体の ID が 0 の行動は流さない（#16）。読み込んだトラックはモーションごとに使い回し、同じクリップ（同じ ID）の項目の行動が続くとき（刀の通常攻撃の1段目と2段目、ガードカウンターの後の1段目、ガードで受け直した硬直）は、同じ ID のもう1本のトラックで流して前の行動から重ねて移る（`Motions.reusableTrackOf`。1本のままだと次の区間の頭へ跳ぶ）。判定の時刻と移動量は `Config.luau` のままで、モーションには左右されない。窓口の `SetMotion <項目> <ID|0|一時 ID|off> [区間の頭 区間の終わり] [R15|Bone]`（項目の代わりに `off` で全部消す）で、武器種の行動と奥義の項目（`DumpMotions` の slot の名前）の体ごとの ID と区間をサーバーを止めるまで差し替えられる（体を省くと R15 の体。ID の代わりの `off` でその項目のその体の差し替えを消す）。Studio では、公開していないクリップの一時 ID（クライアントで `RegisterKeyframeSequence` が返す文字列。登録したクライアントでしか流れない）も渡せる（`kensho/meshy-rig/tools/jin_bundle.luau` の2本がこれを使う。通常の導入と受け入れの手順ではなく、テストプレイの中だけの任意の試験の資料（ADR 0007）。刃の 20 項目は公開した ID で流れ、2本を打つとその項目が一時 ID に替わる）。差し替えは `Motions` の ModuleScript の Attribute `Test` に JSON で入ってクライアントにも複製され、自分の行動と、その項目を流用する上忍と首領の型の両方に効く。流れているモーションの ID・位置・速さは、自分の行動は `DumpMotionPlay <プレイヤー名>`（クライアントから複製されたトラック。体の種類と AnimationId の文字列も返す）、上忍と首領の型は `DumpJoninKotai` の `motion` で確かめる
 - 下忍の体（両軍の部隊の下忍の個体と窓口で出した下忍）のモーションは、EnemyService がサーバーで体の Animator に流す（#88。#15 の案A。項目と ID は `Motions.luau` の Genin、数値は `Config.luau` の GeninMotion 節）。待機（Idle）と移動（Run）は Ninja パックのアニメーションで、Interval ごとに体の水平の速さが MoveThreshold を超えたら移動、止まって IdleDelay 秒たったら待機にし（のけぞりと起き上がりの間と、止まって攻撃するときはすぐ待機）、移動は歩く速さと RunSpeed の比の速さで流す。攻撃（Attack）はプレイヤーを攻撃したときと個体戦の攻撃で流す。被弾の反応（Flinch・Knockback・Launch・Down・GetUp）は、反応（Hanno）の状態が変わったとき（`onStateChanged`）に攻撃より上の優先度で流し、反応が終わったら止める。吹き飛びと打ち上げは、Hanno の飛んでいる間の状態に持たせた、飛ばした攻撃の反応（`reaction`）で分ける。ID が 0 の項目は流さない（個体戦の攻撃だけは仮の斬撃を出す）。飛んでいる間と倒れている間と倒れた後は待機と移動を止め、体をプールへ返すときはすべて止める。読み込んだトラックは体ごと・項目ごとに使い回す。攻撃と被弾の反応は項目の区間を等速で流し、攻撃は区間の終わりで止め、被弾の反応は区間の終わりの姿で反応が終わるまで残す。反応のモーションは ActionFade 秒だけ重ねて移るが、吹き飛び・打ち上げからダウンへ移るときだけ LandFade 秒（仮に 0。`Motions.geninReactionFadeOf`。窓口の `SetGeninLandFade <秒|default>` で差し替えて比べる）。窓口の `SetGeninMotion`（サーバーを止めるまで項目の ID を差し替える。区間を渡さなければ丸ごと流す。公開していないクリップは `KeyframeSequenceProvider:RegisterKeyframeSequence` が返す一時 ID も渡せる）と `DumpGeninMotion`（項目ごとの ID・区間・流している体の数と1体目の位置と速さ、プールの体で流しているものが無いこと）で確かめる。攻撃と被弾の反応の ID はまだ 0 で、下忍の体は R15 なので、公開するのは6本とも刃の取り込み縮尺を掛けた写し（上の項。刃のクリップ編集に読み込んだのは id182・id189・id003 で、id219・id179・id007 はまだ）
 
+### ファネルの記録（#441）
+
+最初の数分とステージの進みを、Roblox のファネル（`AnalyticsService`）に記録し、公開後に Creator Hub の Analytics で離脱を見る。外部の計測サービスは使わない。
+送るのはサーバーの `FunnelService` の 1 か所で、ほかのサービスの出来事を受けて記録する（ステージや画面ごとの道は作らない）。段の表と送るかの決まりは `src/shared/Funnel.luau`（`Funnel.spec.luau`）。
+Studio とクライアントからは届かない（呼び出しは `pcall` で包む）。Creator Hub に出るかは公開後に見る。
+
+最初の数分（`LogOnboardingFunnelStepEvent`。1 人 1 回）は 7 段。
+
+| 段 | 名前 | 受ける出来事 |
+|---|---|---|
+| 1 | Joined | 入室（`Players.PlayerAdded`。同じ体験の中でサーバーを移って着いた人（`GetJoinData` の `SourceGameId` がこの体験。戦闘のサーバーへの出撃と、ロビーへの帰還）は送らない。進行を読み終えてから決め、待つのは 15 秒まで） |
+| 2 | Passed Title | タイトルの「はじめる」（クライアントの `Remotes.Onboarding` の `Title`。ロビーのフェーズだけ受ける） |
+| 3 | Sortie Prep | 出撃の準備の画面が出た（`Remotes.Onboarding` の `Junbi`） |
+| 4 | First Sortie | 出撃（`StageService.started`） |
+| 5 | First KO | 出撃中に撃破数（Player の `Gekihasu`）が 1 以上になった（どの倒し方でも） |
+| 6 | First General KO | 敵軍の上忍か首領を自分で倒した（`JoninService.defeated` の倒した人） |
+| 7 | First Stage Clear | 勝って決着した（`StageService.ketchaku`） |
+
+- 同じ人に同じ段を二度送らない。送った一番後ろの段より後ろの段だけを送る（`Funnel.susumu`）。Roblox は後ろの段を送ると前の段を済んだことにするので、敵将を倒さずにクリアした人は 6 も済んだ扱いになる
+- クリア済みのステージがある人（進行の記録）は、オンボーディングを済ませた人として何も送らない（`Funnel.kanryoOf`）。送った段はサーバーのメモリにだけ持つので、まだクリアしていない人がサーバーを移るか入り直すと、同じ段をもう一度送る（Roblox は進みに数えない）
+
+ステージの進み（`LogFunnelStepEvent`）はステージごとのファネル（名前は `Stage <ステージ ID>`）で、出撃ごとに 1 つのセッション（GUID）。
+
+| 段 | 名前 | 送る時 |
+|---|---|---|
+| 1 | Sortie | 出撃した時 |
+| 2 | Stayed to Result | 決着の時にまだ残っている人（勝ち負けとも） |
+| 3 | Clear | 勝って決着した時 |
+
+- 段は一続きなので、離脱（決着の前に抜けた）は 1 → 2、敗北は 2 → 3 で止まった人の数で読む。離脱は送らず、窓口の記録にだけ数える
+- Creator Hub のファネルの画面は 10 本まで。ステージを足すと 1 本ずつ増える（今は最初の数分と 7 ステージ）
+
+窓口 `DumpFunnel` で、送った記録（段ごとの回数 `kaisu`、最後の 50 件 `kiroku`。`ok` が false なら呼び出しが失敗した。Studio では送れないので false になりうる）と、決着の前に抜けた数 `ridatsu`、人ごとの様子 `hito`（送った一番後ろの段 `saigo`・クリア済みか `kanryo`・今の出撃のセッション）を JSON で読む。同じ段が 2 回呼ばれていれば `kaisu` が 2 になる。`ResetFunnel`（Studio だけ）で記録を消し、その後はクリア済みのステージがある人にも送り、いる人の入室の段を送り直すので、最初の段から見直せる。
+
 ## クレジット
 
 | 素材 | 出典 | 規約 | 表記 | 使っているか |

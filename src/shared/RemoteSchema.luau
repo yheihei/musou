@@ -15,6 +15,7 @@
 -- | Shutsugeki・Retry・ReturnToLobby | C→S | なし（リーダーだけ有効） |
 -- | KobetsuKikan | C→S | なし（着いた戦闘のサーバーが出撃を中止した後に、本人だけ公開ロビーへ帰る。#190） |
 -- | SkipEventScene | C→S | なし |
+-- | Onboarding | C→S | 最初の数分の段（Funnel.CLIENT_DAN の "Title"・"Junbi"。タイトルを抜けた・出撃の準備の画面が出た。ファネルの記録だけに使う。#441） |
 -- | PartyState | S→C | PartyState |
 -- | SelectionRejected | S→C | RejectReason |
 -- | PlayEventScene | S→C | EventSceneId、役者とカメラの位置と流す手順の条件（EventSceneService.Setting。作れなければ nil） |
@@ -32,6 +33,7 @@
 -- | ReportCameraView | C→S | カメラの位置（Vector3）、向き（Vector3）、縦の画角（度）、画面の横と縦の比。検証は CameraView.validate。5 つ目は端末の種類（"Touch"・"Pc"。Tanmatsu.parse。種類だけを知らせるときは前の 4 つを nil にする。#204）。6 つ目は画面が明けて戦場が見えるようになった知らせ（"Aketa"。CameraView.gamenAketaOf。前の 5 つは nil。サーバーは CameraViewService.gamenAketa で配り、StageService が出撃の幕開けに使う。#358） |
 
 local Characters = require("./Characters")
+local Funnel = require("./Funnel")
 
 local RemoteSchema = {}
 
@@ -248,6 +250,7 @@ RemoteSchema.clientToServer = {
 	"ReturnToLobby",
 	"KobetsuKikan",
 	"SkipEventScene",
+	"Onboarding",
 }
 RemoteSchema.serverToClient = {
 	"PartyState",
@@ -304,6 +307,9 @@ RemoteSchema.validate = {
 	ReturnToLobby = noArguments,
 	KobetsuKikan = noArguments,
 	SkipEventScene = noArguments,
+	Onboarding = function(dan: unknown): boolean
+		return Funnel.isClientDan(dan)
+	end,
 }
 
 return RemoteSchema
