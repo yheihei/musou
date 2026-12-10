@@ -3018,7 +3018,7 @@ test(
 )
 
 test(
-	"狙撃の行の誤り（#405）は検査に出る: 段・撃つ将・狙う将・種類。狙撃の行があるのは伊賀4 だけ",
+	"狙撃の行の誤り（#405）は検査に出る: 段・撃つ将・狙う将・種類・知らせの文（#478）。狙撃の行があるのは伊賀4 だけ",
 	function()
 		local aru = {}
 		for stageId, teigi in Dankai.definitions do
@@ -3030,7 +3030,7 @@ test(
 		local saved = Dankai.definitions.Iga4
 		local teigi = table.clone(saved)
 		teigi.sogeki = {
-			{ id = "A", dan = "Nai", ite = "Inai", mato = "KariMagoichi", shurui = "Nai" },
+			{ id = "A", dan = "Nai", ite = "Inai", mato = "KariMagoichi", shurui = "Nai", shirase = "Tobidogu.Nai" },
 			{ id = "A", dan = "Inori", ite = "KariMagoichi", mato = "KariGanziRen", shurui = "Ippatsu" },
 		}
 		Dankai.definitions.Iga4 = teigi
@@ -3060,6 +3060,7 @@ test(
 			"Iga4 の狙撃 A の段 Nai が無い",
 			"Iga4 の狙撃 A の撃つ将 Inai が配置の部隊の上忍にも敵軍の首領にも無い",
 			"Iga4 の狙撃 A の狙う将 KariMagoichi が配置の部隊の上忍に無い",
+			"Iga4 の狙撃 A の知らせ Tobidogu.Nai が文の表に無い",
 			"Iga4 の狙撃 A の種類 Nai が Config.Tobidogu.Sogeki に無い",
 			"Iga4 の狙撃 A が2つある",
 		})

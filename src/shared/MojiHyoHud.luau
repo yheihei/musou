@@ -163,6 +163,8 @@ local gyo: { { string } } = {
 		"{kyoten1} and {kyoten2} are in danger! Send help",
 	},
 	{ "KyotenKiki.TitleOoi", "{kyoten}が危ない！ 救援を", "{kyoten} are in danger! Send help" },
+	-- 段の表の狙撃（#405）が味方の将を狙い始めた時の知らせ（#478。狙撃の行の欄 shirase で選ぶ。Tobidogu.SOGEKI_SHIRASE_ATTRIBUTE）
+	{ "Tobidogu.Sogeki.Ukero", "射線に入って受けろ！", "Step into the line!" },
 	-- 段階の目標の指示（伊賀2「伊賀の城 炎上」。#418）。キーは `Serifu.` + 台詞 ID（Serifu.keyOf。伊賀1 の Serifu.MokuhyoAun と
 	-- 同じ形）で、サーバーは今までどおり Serifu.fugoOf の符号を目標の文の Attribute に書く。日本語の元は Serifu.luau の
 	-- DankaiIga2Shin* の文（1 文字でも違えば MojiHyoIga2.spec が落ちる）。英語は、スマホの知らせの並びの見出し（1 行）に

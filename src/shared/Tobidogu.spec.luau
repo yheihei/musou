@@ -518,3 +518,13 @@ test(
 		expect(Tobidogu.karauchiOf(saku, { koho("TekiTeppo1", 100, "TekiTeppo1", false) }, false)).toEqual({})
 	end
 )
+
+-- 狙撃の知らせ（#478）の Attribute の値は、連番・狙う将の軍・文のキーを書いて読み戻せる。形の違う値は nil
+test("狙撃の知らせの値を書いて読める", function()
+	local text = Tobidogu.sogekiShiraseTextOf(3, "Mikatagun", "Tobidogu.Sogeki.Ukero")
+	expect(Tobidogu.sogekiShiraseOf(text)).toEqual({ gun = "Mikatagun", key = "Tobidogu.Sogeki.Ukero" })
+	expect(Tobidogu.sogekiShiraseTextOf(4, "Mikatagun", "Tobidogu.Sogeki.Ukero") ~= text).toBe(true)
+	expect(Tobidogu.sogekiShiraseOf(nil)).toBe(nil)
+	expect(Tobidogu.sogekiShiraseOf("")).toBe(nil)
+	expect(Tobidogu.sogekiShiraseOf("Mikatagun:Tobidogu.Sogeki.Ukero")).toBe(nil)
+end)

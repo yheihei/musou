@@ -356,6 +356,9 @@ export type Sogeki = {
 	mato: string,
 	-- 種類（Tobidogu 節の Sogeki の行の名前）
 	shurui: string,
+	-- 狙い始めた時に出す知らせの文のキー（#478。MojiHyo の行。1 回の狙いにつき 1 回、足元の帯の札に出す。画面は狙う将が
+	-- 自分の軍の将の時だけ出す）。省くと出さない
+	shirase: string?,
 }
 
 -- 窮地（#339 の本人の依頼 2026-12-05「罠が発動 -> 味方将を救え -> 救えないと士気が下がる、を一連の流れにしたい」）の罠 1 つ。
@@ -1168,7 +1171,15 @@ definitions.Iga4 = {
 	-- 最後の祈りの間、孫市が本山から岩爺を 3 回狙撃する（#405。射線に割って入って受ける。秒と威力は Tobidogu 節の Sogeki の
 	-- Ippatsu。孫市の一発必中の型そのものは #409）
 	sogeki = {
-		{ id = "MagoichiInori", dan = "Inori", ite = "KariMagoichi", mato = "KariGanziRen", shurui = "Ippatsu" },
+		-- 狙い始めに「射線に入って受けろ！」（#478）
+		{
+			id = "MagoichiInori",
+			dan = "Inori",
+			ite = "KariMagoichi",
+			mato = "KariGanziRen",
+			shurui = "Ippatsu",
+			shirase = "Tobidogu.Sogeki.Ukero",
+		},
 	},
 	-- 狐白の陣が動かない（#406。案の 1〜8 段）: 狐白は狐白の陣の防衛（Haichi.luau の TekiKohaku）のまま攻めて来ない。倒せない
 	-- 強敵として、8 段が済むまで無敵（秒では去らない）。8 段が済んだ時の効果で陣から消える（9 段の裏切り。#415）。
@@ -2750,6 +2761,12 @@ function Dankai.check(
 				table.insert(
 					problems,
 					`{stageId} の狙撃 {sogeki.id} の狙う将 {sogeki.mato} が配置の部隊の上忍に無い`
+				)
+			end
+			if sogeki.shirase and not Moji.aru(sogeki.shirase) then
+				table.insert(
+					problems,
+					`{stageId} の狙撃 {sogeki.id} の知らせ {sogeki.shirase} が文の表に無い`
 				)
 			end
 			local sogekiShurui = (Config.Tobidogu.Sogeki or {})[sogeki.shurui]

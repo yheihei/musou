@@ -579,7 +579,7 @@ z  600 └───────────────────────�
 6. 陽動の成功 → 効果は台詞だけ。失敗 → 敵士気 +15（`DumpShikiRireki` の `Dankai` の行の `ryo` が 15）
 7. 火薬の成功 → `bairitsu` の `komenaoshi` が 1.714（込め直し 6 秒）。失敗 → 敵士気 +10、`DumpHeiki` の灯 4 つの `kumi` が `TomoshibiNagai`（`mamoruByo` 60）
 8. 4 段が済むと、祭壇に灯 4 つ（要石の見た目）が出て、壊しに来る隊が出る（`DumpDankai` の記録の `Shutsugen`。物見・陽動を落とした回は `TekiFuse`・`TekiBetsu` も）。`DumpHeiki` で灯の `nokori`（45 か 60 から減る）と耐久。`SetHeikiNokori <灯の ID> 0` で待たずに点す、`SetHeikiTaikyu <灯の ID> 0` で壊す
-9. 灯 4 つが点ると最後の祈り（「孫市の狙撃から岩爺を守れ！」。`seigenNokori` が 30 から減る）。6・16・26 秒に岩爺の北へ射線の帯が出て、3 秒後に撃たれる。帯の中に立つと自分が受け、立たないと岩爺の体力が減る（`DumpTobidogu` の `sogeki` の `kiroku`）。`SogekiNerau MagoichiInori` で、段を待たずに 1 発を試せる
+9. 灯 4 つが点ると最後の祈り（「孫市の狙撃から岩爺を守れ！」。`seigenNokori` が 30 から減る）。6・16・26 秒に岩爺の北へ射線の帯が出て（出始めに知らせ「射線に入って受けろ！」。#478）、3 秒後に撃たれる。帯の中に立つと自分が受け、立たないと岩爺の体力が減る（`DumpTobidogu` の `sogeki` の `kiroku`）。`SogekiNerau MagoichiInori` で、段を待たずに 1 発を試せる
 10. 30 秒耐える → 雨（`DumpTenki` の `tenki` が Ame）、敵士気 −25・味方 +20、6 段へ。岩爺が倒れる（`DamageJonin KariGanziRen 99999`）→ 敵士気 100、`bairitsu` の `komenaoshi` が 0.429（込め直し 1.5 秒）、孫市「雑賀の鉄砲、三段撃ち！」、6 段へ。灯が点る前に岩爺を倒しておく（`SetJoninHealth KariGanziRen 0` → すぐ `SetHeikiNokori <灯の ID> 0` を 4 つ。岩爺は 45 秒で再起するので、その前に）→ 灯が点った時に `Inori:Shippai`（`DumpDankai` の `kiroku` に `Sunda` Tomoshibi → `Shippai` Inori → `Sunda` Inori。`DumpTobidogu` の `sogeki` の `sunda` は 0 のまま）
 11. 敵軍の拠点に近づくと、守備は 45 の群れで出る（伊賀3 と同じ見え方）。`DumpGundan` で両軍の兵数
 12. 9 段から（#415）: `SusumeDankai` を 8 段の `Chufuku` が済むまで打つ（`DumpDankai` の `ima` が `Uragiri`）。狐白「…そろそろ、か。」・孫市「副将がやっと来たか」・ハヤテ「狐白が来るぞ。構えろ！」、知らせ「強敵 狐白 現る」。`DumpKyoteki` で `KariKohakuSai` が `taosareta`（消えた）、`KariKohakuUra` が `deta = true`・`muteki = true`、`KariMagoichi` が `taosenai = true`。`DumpDankai` の記録に `JoninKieru` KariKohakuSai と `Shutsugen` TekiKohakuUra。目標「絵巻蔵へ急げ！ 狐白を止めろ！」

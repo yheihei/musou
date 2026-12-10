@@ -83,6 +83,26 @@ local Tobidogu = {}
 Tobidogu.FOLDER = "Tobidogu"
 Tobidogu.SHASEN_ATTRIBUTE = "Shasen"
 Tobidogu.MINIMAP_ATTRIBUTE = "Minimap"
+-- 段の表の狙撃（#405）の行が狙い始めた時の知らせ（#478。行の欄 shirase の文のキー）。サーバーが 1 回の狙いにつき 1 回、
+-- 連番と狙う将の軍と文のキーを sogekiShiraseTextOf の形で書く。画面は自分の軍の将が狙われた時だけ足元の帯の札に出す
+Tobidogu.SOGEKI_SHIRASE_ATTRIBUTE = "SogekiShirase"
+
+-- 狙撃の知らせの Attribute の値（kaisu は連番。値が前と同じだと画面が気づかないので、出撃をまたいでも戻さない）
+function Tobidogu.sogekiShiraseTextOf(kaisu: number, gun: string, key: string): string
+	return `{kaisu}:{gun}:{key}`
+end
+
+-- 狙撃の知らせの Attribute の値から、狙う将の軍と文のキーを読む。形が違えば nil
+function Tobidogu.sogekiShiraseOf(text: unknown): { gun: string, key: string }?
+	if type(text) ~= "string" then
+		return nil
+	end
+	local gun, key = string.match(text, "^%d+:([^:]+):(.+)$")
+	if not gun or not key then
+		return nil
+	end
+	return { gun = gun, key = key }
+end
 
 local EPSILON = 1e-6
 

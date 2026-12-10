@@ -29,6 +29,11 @@
 -- HokokuOto の Kiki。#381 で札が見えたコマ）。出撃に台詞が付いていれば（無限の追手の狐白の一言）、その台詞の後に出す（raishuAizu）。確認用に、
 -- List の Attribute に届いた合図の回数（RaishuAizuKaisu）・台詞を待たせた回数（RaishuMachiKaisu）・出した回数
 -- （RaishuKaisu）・最後の文（SaigoRaishu）を書く
+-- 段の表の狙撃（#405）が自分の軍の将を狙い始めた時の知らせ（#478。「射線に入って受けろ！」。文は狙撃の行の欄 shirase の
+-- キー）も、同じ並びに同じ枠で、自分の軍の色の帯を付けて見出しだけで出し、札が見えたコマで悪報の太鼓を鳴らす。サーバーの
+-- TobidoguService が Folder の Attribute（Tobidogu.SOGEKI_SHIRASE_ATTRIBUTE）に書く連番の変化を見る（新しい Remote は作らない）。
+-- 帯は狙う秒（3 秒）の後に撃たれるので、台詞の順番を待たずに出す（ObiKanri.shirase の kiken）。確認用に、List の Attribute
+-- に出した回数（SogekiShiraseKaisu）と最後の文（SaigoSogekiShirase）を書く
 -- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」「アトザを撃破せよ！」。MokuhyoKanri の teijiSareta）も、同じ並びに
 -- 同じ枠と秒数で、金の帯と見出しだけで出す（効果音 Mokuhyo.OTO は、合図が届いた時に MokuhyoKanri.todoita が鳴らす。#314）。
 -- ほかの知らせが続いても押し出さず（件数に数えない）、
@@ -322,6 +327,8 @@ kaisu.kyotenKikiKaisu = 0
 kaisu.raishuAizuKaisu = 0
 kaisu.raishuMachiKaisu = 0
 kaisu.raishuKaisu = 0
+-- 出した狙撃の知らせ（#478）の数（確認用。List の Attribute の SogekiShiraseKaisu）
+kaisu.sogekiShiraseKaisu = 0
 -- 並びにある目標の指示の枠（#184。ほかの知らせで押し出さない。戦闘の外に出たらまとめて消す）と、出した回数（確認用の Attribute に書く）
 local mokuhyoOf: { [Frame]: boolean } = {}
 -- 残して出している目標の枠の記録（下の nokoshi。型の別名はローカルを増やさない）
@@ -3559,6 +3566,18 @@ function naibu.showRaishu(text: string, gun: Gun.Gun)
 	list:SetAttribute("SaigoRaishu", text)
 end
 
+-- 段の表の狙撃が自分の軍の将を狙い始めた知らせ（#478。「射線に入って受けろ！」）。帯は自分の軍の色。拠点の危機の案内と
+-- 同じ危機の知らせで、添える文は無いので、見出しを枠の高さの真ん中に置く。札が見えたコマで、悪報の太鼓を鳴らす（#381）
+function naibu.showSogeki(text: string)
+	local _, title, detailLabel =
+		showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true, nil, nil, nil, HokokuOto.otoOf("Kiki"))
+	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
+	detailLabel.Visible = false
+	kaisu.sogekiShiraseKaisu += 1
+	list:SetAttribute("SogekiShiraseKaisu", kaisu.sogekiShiraseKaisu)
+	list:SetAttribute("SaigoSogekiShirase", text)
+end
+
 -- 今の段の目標（#159。workspace の Attribute の Dankai.MOKUHYO_ATTRIBUTE）を、知らせの並びに残して出すかを決め直す。
 -- 段階の目標のあるステージの、戦闘の出撃メンバーの間だけ、目標の指示と同じ金の帯の枠を1つ出しておく（showPanel の消す予約はやめる）。
 -- 段が進んだら同じ枠の文を替え、全部済むか戦闘の出撃メンバーの間から外れたら消す。音は鳴らさない（届いた指示が鳴らす）。
@@ -4430,6 +4449,29 @@ function HikeiNoticeController.start()
 	for _, child in Workspace:GetChildren() do
 		watchHeiki(child)
 	end
+	-- 段の表の狙撃（#478）の狙い始めの知らせ。サーバーの TobidoguService が、ReplicatedStorage の Folder の Attribute
+	-- （Tobidogu.SOGEKI_SHIRASE_ATTRIBUTE）に連番と狙う将の軍と文のキーを書く。自分の軍の将が狙われた時だけ出す。最初に見た値は
+	-- 覚えるだけ。狙う秒の後に撃たれるので、台詞の順番を待たずに出す（kiken）
+	task.spawn(function()
+		local Moji = require(ReplicatedStorage.Shared.Moji)
+		local Tobidogu = require(ReplicatedStorage.Shared.Tobidogu)
+		local tobidoguFolder = ReplicatedStorage:WaitForChild(Tobidogu.FOLDER)
+		local shitteiru = tobidoguFolder:GetAttribute(Tobidogu.SOGEKI_SHIRASE_ATTRIBUTE)
+		tobidoguFolder:GetAttributeChangedSignal(Tobidogu.SOGEKI_SHIRASE_ATTRIBUTE):Connect(function()
+			local ima = tobidoguFolder:GetAttribute(Tobidogu.SOGEKI_SHIRASE_ATTRIBUTE)
+			if ima == shitteiru then
+				return
+			end
+			shitteiru = ima
+			local shirase = Tobidogu.sogekiShiraseOf(ima)
+			if shirase and shirase.gun == PLAYER_GUN and GekihaHyoji.isActive() then
+				local text = Moji.get(shirase.key)
+				ObiKanri.shirase("Kiki", nil, function()
+					naibu.showSogeki(text)
+				end, "Sogeki", true)
+			end
+		end)
+	end)
 end
 
 return HikeiNoticeController

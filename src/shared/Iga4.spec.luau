@@ -1837,8 +1837,25 @@ test(
 	function()
 		local list = Dankai.sogekiOf(STAGE_ID)
 		expect(list).toEqual({
-			{ id = "MagoichiInori", dan = "Inori", ite = "KariMagoichi", mato = "KariGanziRen", shurui = "Ippatsu" },
+			{
+				id = "MagoichiInori",
+				dan = "Inori",
+				ite = "KariMagoichi",
+				mato = "KariGanziRen",
+				shurui = "Ippatsu",
+				shirase = "Tobidogu.Sogeki.Ukero",
+			},
 		})
+		-- 狙い始めの知らせ（#478）。岩爺は味方の将なので、画面に出る
+		expect(Moji.hiku("ja", list[1].shirase :: string)).toBe("射線に入って受けろ！")
+		expect(Moji.hiku("en", list[1].shirase :: string)).toBe("Step into the line!")
+		local matoGun = nil
+		for _, butai in haichi.butai do
+			if butai.jonin == list[1].mato then
+				matoGun = butai.gun
+			end
+		end
+		expect(matoGun).toBe("Mikatagun")
 		expect(Dankai.sogekiOf("Iga3")).toEqual({})
 		expect(Dankai.sogekiOf(nil)).toEqual({})
 		-- 撃つのは敵軍の首領の孫市、狙うのは最後の祈りの段で耐える将（岩爺）

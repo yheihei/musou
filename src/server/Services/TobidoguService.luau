@@ -48,6 +48,8 @@
 --   狙う間は、帯を狙う将の今の位置へ合わせ直す（将が迎え撃ちに動いても、撃つ瞬間まで追う。一発必中）。
 --   誰もいなければ狙う将が体力の上限の MatoWariai を失う（JoninService.setHealth）。遮る物の目印と花吹雪が射線を遮って
 --   いれば誰にも当たらない。撃つ将か狙う将が倒れている発は撃たない。飛び道具の欄のある部隊が無いステージでも動く
+--   行の欄 shirase があれば、1 発を狙い始めるたびに 1 回、狙い始めの知らせ（#478。「射線に入って受けろ！」）を Folder の
+--   Attribute（Tobidogu.SOGEKI_SHIRASE_ATTRIBUTE）に書く。画面（HikeiNoticeController）が足元の帯の札に出す
 -- - 狙撃の型（#409。孫市の一発必中。型の欄 Sogeki）: JoninKotaiService が型を出し始めた時に kataSogekiNerau で、撃つ将から
 --   型の相手まで、上と同じ種類の行の帯を出させ、型の予備動作の終わりに上と同じ撃ち方で撃つ。帯は相手（プレイヤーか体）を
 --   追い、撃つ前の行の Kotei 秒だけ止まる。帯の中の、帯の元にいちばん近いプレイヤーが受け、誰もいなければ外れ（将を狙う
@@ -206,6 +208,9 @@ local sogekiList: { Sogeki } = {}
 -- 狙撃の型（#409）で狙っている発（撃つ将のキャラクター ID → 発）と、発ごとの結果（確認用。全部の将でまとめる）
 local kataSogekiOf: { [string]: Sogeki } = {}
 local kataSogekiKiroku: { { [string]: any } } = {}
+-- 狙撃の行の知らせ（#478。Tobidogu.SOGEKI_SHIRASE_ATTRIBUTE）を書いた回数。値が前と同じだと画面が気づかないので、出撃を
+-- またいでも戻さない
+local sogekiShiraseKaisu = 0
 -- 段の表の狙撃と重なるので、狙撃の型を選ばせなかった回数（#409。確認用）
 local kataSogekiFusagi = 0
 -- 祝詞の型（#410）で最後に光らせた時（出撃からの秒 t と、光らせた隊の数 kazu と、粒を付けた体の数 karada。確認用）
@@ -722,7 +727,9 @@ local function sogekiObiOf(sen: Tobidogu.Sen, utsuAt: number): Tobidogu.Obi
 	}
 end
 
--- 狙撃（#405）の 1 発を狙い始める。撃つ将と狙う将が戦場にいて倒れていなければ、帯を決めて true。撃てなければ false
+-- 狙撃（#405）の 1 発を狙い始める。撃つ将と狙う将が戦場にいて倒れていなければ、帯を決めて true。撃てなければ false。
+-- 行に知らせの欄 shirase があれば、狙い始めの知らせ（#478）を 1 回書く（帯を合わせ直す sogekiOu では書かない）。狙う将の
+-- 軍を添え、画面は自分の軍の将の時だけ出す
 local function sogekiNerau(sogeki: Sogeki, now: number): boolean
 	local sen = sogekiSenIma(sogeki)
 	if not sen then
@@ -734,6 +741,16 @@ local function sogekiNerau(sogeki: Sogeki, now: number): boolean
 		utsuAt = now + nerai,
 		obi = sogekiObiOf(sen, workspace:GetServerTimeNow() + nerai),
 	}
+	local shirase = sogeki.teigi.shirase
+	local mato = JoninService.get(sogeki.teigi.mato)
+	local target = folder
+	if shirase and mato and target then
+		sogekiShiraseKaisu += 1
+		target:SetAttribute(
+			Tobidogu.SOGEKI_SHIRASE_ATTRIBUTE,
+			Tobidogu.sogekiShiraseTextOf(sogekiShiraseKaisu, mato.gun, shirase)
+		)
+	end
 	return true
 end
 
@@ -1493,6 +1510,9 @@ local function registerDebugCommands()
 					nerai = nerai ~= nil,
 					nokori = if nerai then round1(math.max(nerai.utsuAt - now, 0)) else nil,
 					kiroku = item.kiroku,
+					-- 狙い始めの知らせ（#478）の文のキーと、知らせを書いた回数（全部の行の合計）
+					shirase = item.teigi.shirase,
+					shiraseKaisu = sogekiShiraseKaisu,
 				})
 			end
 			local tai = {}
