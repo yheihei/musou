@@ -1,0 +1,30 @@
+伊賀4「雑賀の山の決戦」の選択画面の札の絵（#461）
+
+絵: iga-4-yama.png（1672 x 941。codex の出力のまま。色や大きさを後から変えていない）
+指示文: prompt.txt（codex に渡した文そのまま。1 回目）
+作った日: 2026-12-10
+Roblox の画像 ID: TBD（登録したら書く。StageEyecatch.luau の IMAGES の MountainStorm）
+
+元にした公式原画（NINJAMCP の 2D イラスト。元画像はリポジトリに入れない）
+- #034 孫市（雑賀。敵軍の首領） https://cn-lore-mcp.nubonba.workers.dev/images/034.jpg  左の手前
+- #023 弁天（雑賀） https://cn-lore-mcp.nubonba.workers.dev/images/023.jpg  右の手前
+
+絵柄の見本（絵柄・明るさをそろえるためだけに添付。人物と場面は写させていない）
+- 伊賀1 の v2（風魔襲来。ハヤテ・アトザ）
+- 伊賀2 の v2（炎上する天守。令・結）
+- 伊賀3（甲賀の城攻め。カルマ・紫苑・岩爺）
+
+呼び方（添付の順は 伊賀1・伊賀2・伊賀3・#034・#023）
+codex exec -i style-iga1.jpg -i style-iga2.jpg -i style-iga3.jpg -i 034-magoichi.jpg -i 023-benten.jpg \
+  -m gpt-6-astra -c 'model_reasoning_effort="low"' --skip-git-repo-check -C <作業場所> -s workspace-write \
+  --add-dir ~/.codex/generated_images - < prompt.txt
+
+測った値（ImageMagick。灰色にした平均の明るさ・標準偏差、1 画素に縮めた平均の色。4 枚を同じ測り方で）
+- 伊賀1 v2: 1672 x 941、0.292、0.185、srgb(30%,28%,38%) 青紫
+- 伊賀2 v2: 1672 x 941、0.318、0.198、srgb(48%,28%,26%) 赤
+- 伊賀3:    1672 x 941、0.318、0.223、srgb(32%,33%,31%) 緑
+- 伊賀4:    1672 x 941、0.314、0.228、srgb(35%,32%,28%) 鉛色の雨雲と金の雷光
+
+覚え書き
+- 指示文は孫市の眼帯を「本人の右目（見る側の左）」と書いたが、原画は見る側の右。codex は原画どおり見る側の右に描いた（この絵が正しい）
+- 城は描かせていない（伊賀3 の城攻めと見分けるため）。本山の柵と鉄砲櫓の斉射、南東の小山の雨乞いの祭壇、雷と雨

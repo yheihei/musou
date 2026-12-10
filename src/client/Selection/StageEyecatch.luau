@@ -5,7 +5,8 @@ local ContentProvider = game:GetService("ContentProvider")
 local StageEyecatch = {}
 
 -- 承認済みの v2。Creator Dashboard の画像 ID（デカール本体ではない）、yhei_hei 所有、Restricted。
--- Siege は伊賀3「甲賀の城 総攻め」（#327。絵と指示文は assets/eyecatch/iga3）
+-- Siege は伊賀3「甲賀の城 総攻め」（#327。絵と指示文は assets/eyecatch/iga3）。MountainStorm は伊賀4「雑賀の山の決戦」
+-- （#461。絵と指示文は assets/eyecatch/iga4）。登録して ID を足すまでは影絵だけを出す
 local IMAGES: { [string]: string } = {
 	Invasion = "rbxassetid://122422701212895",
 	BurningCastle = "rbxassetid://83658618284250",
@@ -57,7 +58,16 @@ local IRO: { [string]: Iro } = {
 	Invasion = { dark = color("121c22"), horizon = color("4c6667"), glow = color("e0c485"), glowX = 0.58 },
 	BurningCastle = { dark = color("211116"), horizon = color("813321"), glow = color("f1a44d"), glowX = 0.64 },
 	Siege = { dark = color("0f1d1b"), horizon = color("2d5a4f"), glow = color("c9d483"), glowX = 0.50 },
+	MountainStorm = { dark = color("181a1c"), horizon = color("56504a"), glow = color("d8b56a"), glowX = 0.64 },
 }
+
+-- 段に積んだ山の形。上ほど細い
+local function yama(parent: Frame, cx: number, base: number, w: number, h: number, fill: Color3)
+	for dan = 0, 5 do
+		local ww = w * (1 - dan * 0.16)
+		box(parent, cx - ww * 0.5, base - h * (dan + 1) / 6, ww, h / 6 + 0.002, fill)
+	end
+end
 
 -- 絵ごとの前景。空・明かり・稜線・地面は addFallback が共通で描く
 local ZENKEI: { [string]: (parent: Frame, iro: Iro) -> () } = {
@@ -127,6 +137,59 @@ local ZENKEI: { [string]: (parent: Frame, iro: Iro) -> () } = {
 				)
 				round(box(parent, x - 0.02 * s, 0.76, 0.04 * s, 0.09, iro.dark))
 			end
+		end
+	end,
+	-- 雑賀の山の決戦（伊賀4）。城は無く、三方の山と本山の柵・鉄砲櫓の斉射、南東の小山の雨乞いの祭壇、雷と降り出す雨。
+	MountainStorm = function(parent: Frame, iro: Iro)
+		local ink = color("1b2226")
+		local hi = color("f2d36b")
+		-- 低く垂れる雨雲
+		for i = 0, 6 do
+			round(box(parent, -0.05 + i * 0.17, 0.02 + (i * 5 % 3) * 0.025, 0.24, 0.12, color("2c3338")))
+		end
+		-- 西の空の雷
+		local inazuma = { { 0.300, 0.08, 25 }, { 0.300, 0.16, -30 }, { 0.290, 0.24, 25 }, { 0.290, 0.32, -30 } }
+		for _, p in inazuma do
+			box(parent, p[1], p[2], 0.010, 0.095, color("f4efd2")).Rotation = p[3]
+		end
+		-- 西の尾根・東の山・北の本山
+		yama(parent, 0.12, 0.66, 0.42, 0.26, iro.horizon:Lerp(ink, 0.35))
+		yama(parent, 0.86, 0.66, 0.40, 0.28, iro.horizon:Lerp(ink, 0.35))
+		yama(parent, 0.50, 0.66, 0.56, 0.40, ink)
+		-- 本山の柵と鉄砲櫓、柵に沿う斉射の火と硝煙
+		box(parent, 0.33, 0.43, 0.34, 0.035, color("2a2620"))
+		for i = 0, 8 do
+			box(parent, 0.335 + i * 0.04, 0.41, 0.008, 0.05, color("2a2620"))
+		end
+		box(parent, 0.555, 0.25, 0.01, 0.19, ink)
+		box(parent, 0.615, 0.25, 0.01, 0.19, ink)
+		roof(parent, 0.535, 0.21, 0.11, 0.06, color("3a3326"))
+		for i = 0, 5 do
+			local x = 0.35 + i * 0.05
+			round(box(parent, x, 0.415, 0.014, 0.022, hi))
+			round(box(parent, x + 0.012, 0.385 - (i % 2) * 0.02, 0.05, 0.04, color("8c9094")))
+		end
+		-- 南東の小山の雨乞いの祭壇と灯の輪、まっすぐ上る香の煙
+		yama(parent, 0.80, 0.84, 0.26, 0.12, color("2a2220"))
+		box(parent, 0.765, 0.67, 0.07, 0.035, color("6b4a2e"))
+		box(parent, 0.77, 0.655, 0.06, 0.012, color("e8e0c8"))
+		for i = 0, 4 do
+			round(box(parent, 0.745 + i * 0.024, 0.705, 0.012, 0.02, hi))
+		end
+		box(parent, 0.797, 0.30, 0.006, 0.35, color("9aa0a3")).BackgroundTransparency = 0.5
+		-- 田の畦を上る旗の列
+		for i = 0, 3 do
+			local x = 0.10 + i * 0.075
+			local y = 0.58 + i * 0.03
+			box(parent, x, y, 0.012, 0.88 - y, iro.dark)
+			box(parent, x + 0.012, y + 0.012, 0.048, 0.16, color(if i % 2 == 0 then "34386a" else "7d2c38"))
+			round(box(parent, x - 0.02, 0.76, 0.04, 0.09, iro.dark))
+		end
+		-- 斜めに降る雨
+		for i = 0, 13 do
+			local rain = box(parent, 0.03 + i * 0.072, 0.12 + (i * 7 % 5) * 0.11, 0.003, 0.16, color("aab4ba"))
+			rain.Rotation = 15
+			rain.BackgroundTransparency = 0.45
 		end
 	end,
 }

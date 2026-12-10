@@ -40,7 +40,7 @@ export type Stage = {
 	-- 選択画面に出す名前
 	displayName: string,
 	-- 選択画面の絵と影絵（StageEyecatch.luau）。指定しないステージは従来の塗りのまま
-	eyecatch: ("Invasion" | "BurningCastle" | "Siege")?,
+	eyecatch: ("Invasion" | "BurningCastle" | "Siege" | "MountainStorm")?,
 	-- 旧配置は記録・復元用に定義だけを残し、出撃や自動生成から外す
 	archived: boolean?,
 	-- どのクランのストーリーか
@@ -442,6 +442,8 @@ local definitions: { [string]: Stage } = {
 	Iga4 = {
 		id = "Iga4",
 		displayName = "雑賀の山の決戦",
+		-- 選択画面の絵は「雑賀の山の決戦」（#461。StageEyecatch.luau）。伊賀3 の城攻めを借りない
+		eyecatch = "MountainStorm",
 		clan = "Iga",
 		-- 伊賀3 の次の本編（#458）。次のステージはまだ無い
 		order = 4,

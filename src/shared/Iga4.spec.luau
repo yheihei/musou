@@ -326,8 +326,9 @@ test(
 			cleared = { "Iga1", "Iga2Shin" },
 		})
 		expect((ni :: Progress.Data).unlocked).toEqual({ "Iga1", "Iga2Shin", "Iga3" })
-		-- 伊賀4 だけの UI・カメラ・炎上の行は無い（行が無ければ既定に落ちる）。景色の行は #401 で足した（検査は Keshiki.spec.luau）
-		expect(stage.eyecatch).toBe(nil)
+		-- 伊賀4 だけの UI・カメラ・炎上の行は無い（行が無ければ既定に落ちる）。景色の行は #401 で足した（検査は Keshiki.spec.luau）。
+		-- 選択画面の絵は伊賀4 の「山の決戦」（#461）。伊賀3 の城攻めを借りない
+		expect(stage.eyecatch).toBe("MountainStorm")
 		-- イベントシーンは勝った時だけ（#415。勝利の会話と、勝った後のシーン → エンディング。Iga4Ato.spec.luau）
 		expect(stage.eventScenes).toEqual({ kachiKaiwa = "Iga4KachiKaiwa", victory = "Iga4Kachi" })
 		expect(stage.shiro).toBe(nil)

@@ -1,0 +1,32 @@
+画像生成で1枚作り、作業用の場所に iga-4-yama.png として保存する（横長 16:9。ほかのファイルは変えない。添付の画像は書き換えない）。指示文は次のとおり。
+
+Create ONE landscape 16:9 key-art illustration for a stage-select card of a ninja action game. Stage 4: "Decisive battle in the mountains of Saika" (a rain-prayer battle against the gunner clan).
+
+Attached images, in order:
+- Image 1, Image 2 and Image 3: the finished cards for stages 1, 2 and 3. They are STYLE references only. Match their rendering exactly: big chibi characters with thick black outlines and flat cel colouring in the foreground, a richly painted, detailed Japanese background with ink-like line work, the same level of detail, the same overall darkness and contrast (dark-to-mid tones, not bright daylight). Do NOT copy their characters, their composition or their scene.
+- Image 4: official character art of Magoichi (leader of the Saika clan, the enemy commander). Messy spiky dark green hair, a round black eyepatch with a gold flower crest over his right eye (viewer's left), one green eye, a short green goatee, a thin smoking pipe in his mouth, an open black jacket over a bare chest with dark tribal tattoos, a white rope belt, black trousers, two dark revolvers, one in each hand.
+- Image 5: official character art of Benten (Saika clan, she runs the village). Glossy black hair in a large traditional updo with a gold comb on top, straight blunt bangs, long side locks with red tassel ornaments, pale face with red make-up lines at the outer corners of the eyes and two red dots on the forehead, a black kimono with a red collar, red maple-leaf patterns and striped sleeves, playing a black shamisen with a grey body and a gold plectrum.
+
+Characters (keep the official designs from Images 4 and 5 faithfully: same faces, hair, costumes, colours, weapons, chibi proportions and thick outlines; do not redesign them and do not add other named characters):
+- Magoichi: large, in the left foreground, standing his ground on a wet rock, aiming one revolver straight out toward the viewer's right and holding the other raised, a bright muzzle flash and a puff of gunsmoke from the aimed revolver, pipe in his mouth, a cocky grin. Keep the eyepatch on HIS right eye (viewer's left) exactly as in Image 4. Three-quarter view so his face is clearly visible.
+- Benten: large, in the right foreground, strumming the shamisen with the plectrum, chanting a mantra with a calm, cold expression, a faint ring of pale golden sound ripples around the shamisen. Three-quarter view so her face is clearly visible.
+- They are the enemy commanders defending their mountains together. They are as LARGE in the frame as the characters in Images 1, 2 and 3: each head is about 40% of the picture height and each figure spans roughly 70% of the picture height, partly cropped by the left, right and bottom edges of the frame the same way as in Images 1, 2 and 3. The battlefield stays clearly visible between and above them.
+
+Scene (background):
+- A wide valley plain of terraced rice paddies surrounded on three sides by steep, layered mountains covered in dark cedar forest. NO castle and NO tiled tower keep anywhere in the picture (this must not look like the castle siege of Image 3).
+- On the big mountain in the upper centre: a fortified mountain camp of the gunner clan, made of rough wooden log palisades, a tall open wooden gun tower with a thatched roof, and plain dark curtain walls (jinmaku). Along the palisades, rows of small ninja gunners fire matchlock guns in a volley: a line of bright yellow muzzle flashes and long drifting clouds of white gunsmoke.
+- In the lower right middle distance, on a small hill with red autumn maples: the rain-prayer altar of the attackers, a raised wooden platform with a shimenawa straw rope, white zigzag paper streamers and a ring of small burning lanterns, a thin column of incense smoke rising straight into the clouds.
+- Small columns of attacking ninja soldiers with plain banners (deep indigo and dark crimson, no symbols) run up the paddy dikes toward the palisades.
+- The sky: huge, heavy, low storm clouds rolling down the mountains, the first curtain of rain just breaking over the battlefield from the clouds above the altar, long diagonal rain streaks, and one bright branching lightning bolt behind the mountain camp.
+- Keep the background bold and readable when the picture is shrunk to a small card (about 480 pixels wide): big clear mountain shapes, a clear gun tower and palisade, a clear lit altar, a few bold groups of soldiers and banners, not a mass of tiny details.
+
+Colour and light (important, so that this card is told apart from the other three at a glance):
+- Image 1 is a blue-violet moonlit night. Image 2 is a crimson and orange inferno. Image 3 is a jade green dawn siege of a white castle. This card must be none of these.
+- Dominant colours: cold slate grey, wet charcoal and dark steel tones of a rainstorm, with dark blue-green cedar shadows kept muted. The light comes from the storm itself: a silvery white lightning glow and a wide band of warm golden-ochre light where the clouds break behind the mountains, reflecting in the flooded rice paddies.
+- Warm colours as clear accents: the yellow muzzle flashes, the golden lightning glow, the altar lanterns, Benten's red details and the red maples, a little warm rim light on the characters. No large areas of red, orange, green or violet.
+- Overall brightness, saturation and contrast like Images 1, 2 and 3 (average tone dark-to-mid, strong lights and deep shadows). The card must not be darker or duller than them: the golden storm light and the reflections in the water must light the scene.
+
+Rules:
+- Landscape 16:9, full bleed, the picture fills the whole frame.
+- No text, no letters, no kanji, no numbers, no logos, no crests or symbols on banners, no signature, no watermark, no border, no frame, no UI.
+- One single picture, not a collage or panels.
