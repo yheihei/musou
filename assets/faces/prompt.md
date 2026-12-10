@@ -67,16 +67,16 @@ ID は `KaoGraphic.luau` の `genga` にある（七の砦の 2 度目の出会�
 
 ### 伊賀4 の雑賀の敵将 6 人
 
-#460（#284 と同じ作り）。元画像は NINJAMCP の `image_url` の 2D イラストを 2026-12-10 に落とし、下の切り抜きで作った。鉄砲頭は名の無い組頭なので、顔は共通のまま。Roblox の ID は登録の後に書く（TBD のあいだは `KaoGraphic.luau` の `genga` に行が無く、顔の枠は出ない）。
+#460（#284 と同じ作り）。元画像は NINJAMCP の `image_url` の 2D イラストを 2026-12-10 に落とし、下の切り抜きで作った。鉄砲頭は名の無い組頭なので、顔は共通のまま。Roblox の ID は 2026-12-10 に登録（孫市の原画はキセルをくわえていて、そのまま上げた 75581200108677 は「タバコ製品」で警告を受けた。使わない。孫市はキセルを消した版 `~/musou-work/props/magoichi_kao/kao.png` を登録し、`karimagoichi/kao.png` もその版。#460・#465）。ほかの 5 人は upload_image。
 
 | キャラクター | KaoGraphic の ID | NINJAMCP の ID | 元画像 | 元の大きさ | 切り抜き（1辺・左・上） | Roblox の ID |
 |---|---|---|---|---|---|---|
-| 孫市 | `KariMagoichi` | #034 | `https://cn-lore-mcp.nubonba.workers.dev/images/034.jpg` | 1000 × 1000 | 580・215・95 | TBD |
-| 弁天 | `KariBenten` | #023 | `https://cn-lore-mcp.nubonba.workers.dev/images/023.jpg` | 1000 × 1000 | 600・220・40 | TBD |
-| 凪紗 | `KariNagisa` | #008 | `https://cn-lore-mcp.nubonba.workers.dev/images/008.jpg` | 1000 × 1000 | 560・220・130 | TBD |
-| イチヤ | `KariIchiya` | #025 | `https://cn-lore-mcp.nubonba.workers.dev/images/025.jpg` | 1000 × 1000 | 580・230・110 | TBD |
-| 久遠 | `KariKuon` | #033 | `https://cn-lore-mcp.nubonba.workers.dev/images/033.jpg` | 1000 × 1000 | 580・265・60 | TBD |
-| 瀬織 | `KariSeori` | #032 | `https://cn-lore-mcp.nubonba.workers.dev/images/032.jpg` | 1000 × 1000 | 600・255・50 | TBD |
+| 孫市 | `KariMagoichi` | #034 | `https://cn-lore-mcp.nubonba.workers.dev/images/034.jpg` | 1000 × 1000 | 580・215・95 | 132331448725889（キセルを消した版。#460） |
+| 弁天 | `KariBenten` | #023 | `https://cn-lore-mcp.nubonba.workers.dev/images/023.jpg` | 1000 × 1000 | 600・220・40 | 91560830737714 |
+| 凪紗 | `KariNagisa` | #008 | `https://cn-lore-mcp.nubonba.workers.dev/images/008.jpg` | 1000 × 1000 | 560・220・130 | 88260867172606 |
+| イチヤ | `KariIchiya` | #025 | `https://cn-lore-mcp.nubonba.workers.dev/images/025.jpg` | 1000 × 1000 | 580・230・110 | 119742687110176 |
+| 久遠 | `KariKuon` | #033 | `https://cn-lore-mcp.nubonba.workers.dev/images/033.jpg` | 1000 × 1000 | 580・265・60 | 77526447137185 |
+| 瀬織 | `KariSeori` | #032 | `https://cn-lore-mcp.nubonba.workers.dev/images/032.jpg` | 1000 × 1000 | 600・255・50 | 104217756861241 |
 
 - 久遠の左の鬼火と、瀬織の左の相棒ミタマは、顔を中央に置くため範囲の外にした（左の端に数画素だけ掛かる）
 

@@ -58,6 +58,12 @@ local genga: { [string]: Genga } = {
 	KariOen = { ninja = "#036", assetId = 89521731149228 },
 	KariKogaBan2 = { ninja = "#030", assetId = 120556447634959 },
 	KariKogaBan4 = { ninja = "#037", assetId = 114471687433795 },
+	KariMagoichi = { ninja = "#034", assetId = 132331448725889 },
+	KariBenten = { ninja = "#023", assetId = 91560830737714 },
+	KariNagisa = { ninja = "#008", assetId = 88260867172606 },
+	KariIchiya = { ninja = "#025", assetId = 119742687110176 },
+	KariKuon = { ninja = "#033", assetId = 77526447137185 },
+	KariSeori = { ninja = "#032", assetId = 104217756861241 },
 }
 
 -- 旧の生成画像（Codex で作った5表情。公式原画を登録するまでの代わりと、戻すときのために残す）
