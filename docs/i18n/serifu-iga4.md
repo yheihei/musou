@@ -210,7 +210,7 @@
 
 ## 長さ
 
-- 英語が 60 字を超える行（スマホ幅で 2 つに分かれる見込み。日本語も同じく分かれる見込み）: `Iga4Kaishi1`（81 字）・`Iga4Issei3`（73 字）・`Iga4Kuon`（66 字）・`KyuchiOreiSakuya`（69 字）・`Iga4YodoShippai`（63 字）・`Iga4Inori`（114 字）・`Iga4MonomiShippai`（91 字）・`Iga4MonomiSeiko`（79 字）・`Iga4FuseKuru`（65 字）・`Iga4Uchu1`（86 字）・`Iga4Uchu2`（97 字）・`Iga4Yamazeme`（64 字）
+- 英語が 60 字を超える行（スマホ幅で 2 つに分かれる見込み。日本語も同じく分かれる見込み）: `Iga4Kaishi1`（81 字）・`Iga4Issei3`（73 字）・`Iga4Kuon`（66 字）・`KyuchiOreiSakuya`（69 字）・`Iga4YodoShippai`（63 字）・`Iga4Inori`（114 字）・`Iga4MonomiShippai`（91 字）・`Iga4MonomiSeiko`（79 字）・`Iga4FuseKuru`（65 字）・`Iga4MonomiMikaeri`（73 字）・`Iga4YodoMikaeri`（83 字）・`Iga4Uchu1`（86 字）・`Iga4Uchu2`（97 字）・`Iga4Yamazeme`（64 字）
 - 字数の見積もりと実画面の幅は、Studio とスマホ実機で確かめていない
 
 ## 残したこと
