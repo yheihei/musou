@@ -46,6 +46,8 @@ local MIRU = 0.3
 local IRO = Color3.fromRGB(255, 226, 120)
 -- 見返りの 1 行（#474）の文字の大きさの、目標の行の文字に対する割合と、色（目標の行の金より控えめな淡い金）
 local MIKAERI_WARIAI = 0.75
+-- 見返りの行の実際の字の下限（タッチの配置で縮んでも。#479 の本人「ちっさすぎる」で目標の行は 18、見返りは 16）
+local MIKAERI_MIN = 16
 local MIKAERI_IRO = Color3.fromRGB(240, 228, 190)
 
 function MokuhyoGyoController.start()
@@ -134,7 +136,7 @@ function MokuhyoGyoController.start()
 		local mikaeri = Dankai.mikaeriBunOf(workspace:GetAttribute(Dankai.MIKAERI_ATTRIBUTE), bun)
 		local mikaeriTakasa = 0
 		if mikaeri then
-			local mikaeriMoji = math.max(math.floor(moji * MIKAERI_WARIAI + 0.5), 1)
+			local mikaeriMoji = math.max(math.floor(moji * MIKAERI_WARIAI + 0.5), math.ceil(MIKAERI_MIN / scale))
 			mikaeriTakasa = mikaeriMoji + YOHAKU
 			mikaeriLabel.TextSize = mikaeriMoji
 			mikaeriLabel.Position = UDim2.new(0.5, 0, 1, AIDA + moji + YOHAKU)
