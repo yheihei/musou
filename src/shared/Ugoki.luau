@@ -23,6 +23,7 @@
 -- - 人物と根拠（公式の設定と、解釈の資料）は docs/jinbutsu-ugoki.md
 
 local UgokiAnne = require("./UgokiAnne")
+local UgokiBenten = require("./UgokiBenten")
 local UgokiGanzi = require("./UgokiGanzi")
 local UgokiIchiya = require("./UgokiIchiya")
 local UgokiIzuna = require("./UgokiIzuna")
@@ -158,6 +159,7 @@ Ugoki.HYO = {
 	Ichiya = UgokiIchiya,
 	Kuon = UgokiKuon,
 	Magoichi = UgokiMagoichi,
+	Benten = UgokiBenten,
 } :: { [string]: { [string]: Clip } }
 
 -- キャラクター ID から人物へ。上忍の仮の役は前と後の 2 つの ID が同じ人物
@@ -197,6 +199,7 @@ Ugoki.HITO = {
 	KariIchiya = "Ichiya",
 	KariKuon = "Kuon",
 	KariMagoichi = "Magoichi",
+	KariBenten = "Benten",
 } :: { [string]: string }
 
 -- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞
@@ -285,6 +288,12 @@ Ugoki.KATA = {
 	MagoichiKomeuchi = "MagoichiKomeuchi",
 	MagoichiSogeki = "MagoichiSogeki",
 	MagoichiRanbu = "MagoichiRanbu",
+	BentenBachi = "BentenBachi",
+	BentenKaeshi = "BentenKaeshi",
+	BentenTsurune = "BentenTsurune",
+	BentenGenha = "BentenGenha",
+	BentenNorito = "BentenNorito",
+	BentenRanbu = "BentenRanbu",
 } :: { [string]: string }
 
 -- 文字から値へ（0〜61）。hito_clips.py の ALPHA と同じ並び
