@@ -14925,14 +14925,14 @@ end
 -- 伊賀4「雑賀の山の決戦」の土台（#398 #399。Stages.luau・Haichi.luau・Dankai.luau の Iga4）。伊賀4 の値はここにまとめて、
 -- 各節の表へ行を足す（値の検査は Iga4.spec.luau）。どれも仮の値で、遊んで決める
 do
-	-- 部隊の兵数（Butai 節の Heisu と HeisuBairitsu。本人の確定 2026-12-07「兵力は味方も敵も案の 5 倍。拠点の守備兵 45 と
-	-- 湧き方はそのまま」）。表の数は案の数（倍率を掛ける前）で、両軍とも倍率 5 を掛けた数が配置の兵数になる
-	-- （Haichi.heisuOf）。
-	-- - 味方軍: ハヤテ直属 200（本陣の守備。倍率の後 1000）・岩爺 200・結 150（祭壇）・アトザ 400・アウン 300・カルマ 200
-	--   （西の陽動）・令 250・餡音 150（中）・咲耶 200・紫苑 150（東）。9 将の合計 2000（倍率の後 10000）
-	-- - 敵軍（雑賀）: 将のいない拠点の守備 18 隊は、倍率の後で伊賀1〜3 と同じ 45 になるよう 9（#388 と同じ引き方。合計 810）。
+	-- 部隊の兵数（Butai 節の Heisu と HeisuBairitsu）。本人の確定 2026-12-07「兵力は味方も敵も案の 5 倍。拠点の守備兵 45 と
+	-- 湧き方はそのまま」の後、#480（本人 2026-12-10「兵力が多すぎた。今のやつの2/5にして」）で両軍とも倍率 5 → 2。
+	-- 表の数は案の数（倍率を掛ける前）で、両軍とも倍率 2 を掛けた数が配置の兵数になる（Haichi.heisuOf）。
+	-- - 味方軍: ハヤテ直属 200（本陣の守備。倍率の後 400）・岩爺 200・結 150（祭壇）・アトザ 400・アウン 300・カルマ 200
+	--   （西の陽動）・令 250・餡音 150（中）・咲耶 200・紫苑 150（東）。9 将の合計 2000（倍率の後 4000）
+	-- - 敵軍（雑賀）: 将のいない拠点の守備 18 隊は、倍率の後で伊賀1〜3 と同じ 45 になるよう 22.5（合計 810）。
 	--   孫市の兵（本陣の 2 隊目）600・副将の狐白 400・弁天 300・久遠 300・凪紗 200・イチヤ 200・瀬織 200・鉄砲頭 8 隊は
-	--   200 ずつで、合計 3800（倍率の後 19000）。守備と合わせて 19810（約 2 万）
+	--   200 ずつで、合計 3800（倍率の後 7600）。守備と合わせて 8410
 	-- 将の部隊には、配置の兵数の 2 倍の予備兵が付く（Gundan 節の YobiheiRate。ほかのステージと同じ決まり）
 	Config.Butai.Heisu.Iga4 = {
 		MikataHonjin = 200,
@@ -14945,27 +14945,27 @@ do
 		MikataAnne = 150,
 		MikataSakuya = 200,
 		MikataShion = 150,
-		TekiSeki = 9,
-		TekiMonomi = 9,
-		TekiHayashi = 9,
-		TekiSawa = 9,
-		TekiSakuNishi = 9,
-		TekiSakuNaka = 9,
-		TekiSakuHigashi = 9,
-		TekiOneGuchi = 9,
-		TekiOneTeppo = 9,
-		TekiKuraNishi = 9,
-		TekiOneToride = 9,
-		TekiFumoto = 9,
-		TekiKuraHigashi = 9,
-		TekiKohakuJin = 9,
-		TekiNorito = 9,
-		TekiYagura = 9,
-		TekiEmaki = 9,
-		TekiHonjin = 9,
+		TekiSeki = 22.5,
+		TekiMonomi = 22.5,
+		TekiHayashi = 22.5,
+		TekiSawa = 22.5,
+		TekiSakuNishi = 22.5,
+		TekiSakuNaka = 22.5,
+		TekiSakuHigashi = 22.5,
+		TekiOneGuchi = 22.5,
+		TekiOneTeppo = 22.5,
+		TekiKuraNishi = 22.5,
+		TekiOneToride = 22.5,
+		TekiFumoto = 22.5,
+		TekiKuraHigashi = 22.5,
+		TekiKohakuJin = 22.5,
+		TekiNorito = 22.5,
+		TekiYagura = 22.5,
+		TekiEmaki = 22.5,
+		TekiHonjin = 22.5,
 		TekiMagoichi = 600,
 		TekiKohaku = 400,
-		-- 9 段の裏切り（#415）で絵巻蔵に現れる狐白の兵（倍率の後で 500）
+		-- 9 段の裏切り（#415）で絵巻蔵に現れる狐白の兵（倍率の後で 200）
 		TekiKohakuUra = 100,
 		TekiBenten = 300,
 		TekiNagisa = 200,
@@ -14980,16 +14980,16 @@ do
 		TekiTeppo6 = 200,
 		TekiTeppo7 = 200,
 		TekiTeppo8 = 200,
-		-- 雨乞いの祭壇の灯を壊しに来る隊（#405。段の効果で祭壇のそばに出る待つ部隊。倍率の後で 影分身 80 ずつ・イチヤが
-		-- 呼ぶ鉄砲隊 100・伏せ鉄砲 100・尾根の鉄砲隊の別働 150。伏せ鉄砲と別働は、物見・陽動の策を落とした時だけ出る）
+		-- 雨乞いの祭壇の灯を壊しに来る隊（#405。段の効果で祭壇のそばに出る待つ部隊。倍率の後で 影分身 32 ずつ・イチヤが
+		-- 呼ぶ鉄砲隊 40・伏せ鉄砲 40・尾根の鉄砲隊の別働 60。伏せ鉄砲と別働は、物見・陽動の策を落とした時だけ出る）
 		TekiKage1 = 16,
 		TekiKage2 = 16,
 		TekiYobi = 20,
 		TekiFuse = 20,
 		TekiBetsu = 30,
 		-- 罠（#407）の窮地の伏兵の頭の部隊（段の表の kyuchi の行が、囲む将のそばへ出す待つ部隊）。倍率の後で 伏せ鉄砲・西
-		-- 500・東 1000・久遠の伏兵 900 ずつ。伊賀3（100）より多いのは、囲まれる味方の隊が 5 倍（餡音 750・咲耶 1000 と
-		-- 紫苑 750・アトザ 2000・アウン 1500・カルマ 1000）だから。開始時の士気と兵数で、味方の部隊との交戦（データの計算）
+		-- 200・東 400・久遠の伏兵 360 ずつ（#480 の倍率 2）。伊賀3（100）より多いのは、囲まれる味方の隊が 2 倍（餡音 300・咲耶 400 と
+		-- 紫苑 300・アトザ 800・アウン 600・カルマ 400）だから。開始時の士気と兵数で、味方の部隊との交戦（データの計算）
 		-- だけでは将が倒れる前に伏兵が尽きない数にした（伊賀3 と同じ見方。Iga4.spec.luau。操作キャラが救いに行く）
 		TekiFuseNishi = 100,
 		TekiFuseHigashi = 200,
@@ -14997,7 +14997,7 @@ do
 		TekiKuonFuse2 = 180,
 		TekiKuonFuse3 = 180,
 	}
-	Config.Butai.HeisuBairitsu.Iga4 = { Mikatagun = 5, Tekigun = 5 }
+	Config.Butai.HeisuBairitsu.Iga4 = { Mikatagun = 2, Tekigun = 2 }
 	-- 開始時の士気（Shiki 節の StageInitial。敵 60・味方 60）。敵は 60 から始める（#405 の PM判断 2026-12-08 09:10。前は 80 で、
 	-- 策を 2 つ落とすと上限の 100 に当たり、失敗の積み上がりが見えなかった）
 	Config.Shiki.StageInitial.Iga4 = { Tekigun = 60, Mikatagun = 60 }

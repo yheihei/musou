@@ -111,14 +111,14 @@ local SENSEN_HIGASHI =
 -- 味方の部隊の筋・将・方針・いる拠点・兵数（倍率の後。本人の確定 2026-12-07 の表）・戦線の並び（攻略の部隊だけ）
 local MIKATA: { [string]: { suji: string, jonin: string, hoshin: string, kyoten: string, heisu: number, sensen: { string }? } } =
 	{
-		MikataGanzi = { suji = "祭壇", jonin = "KariGanziRen", hoshin = "Boei", kyoten = "Saidan", heisu = 1000 },
-		MikataYui = { suji = "祭壇", jonin = "KariYui", hoshin = "Boei", kyoten = "Saidan", heisu = 750 },
+		MikataGanzi = { suji = "祭壇", jonin = "KariGanziRen", hoshin = "Boei", kyoten = "Saidan", heisu = 400 },
+		MikataYui = { suji = "祭壇", jonin = "KariYui", hoshin = "Boei", kyoten = "Saidan", heisu = 300 },
 		MikataAtoza = {
 			suji = "西",
 			jonin = "Atoza",
 			hoshin = "Koryaku",
 			kyoten = "RengoJin",
-			heisu = 2000,
+			heisu = 800,
 			sensen = SENSEN_NISHI,
 		},
 		MikataAun = {
@@ -126,7 +126,7 @@ local MIKATA: { [string]: { suji: string, jonin: string, hoshin: string, kyoten:
 			jonin = "Aun",
 			hoshin = "Koryaku",
 			kyoten = "RengoJin",
-			heisu = 1500,
+			heisu = 600,
 			sensen = SENSEN_NISHI,
 		},
 		MikataKarma = {
@@ -134,7 +134,7 @@ local MIKATA: { [string]: { suji: string, jonin: string, hoshin: string, kyoten:
 			jonin = "Karma",
 			hoshin = "Koryaku",
 			kyoten = "RengoJin",
-			heisu = 1000,
+			heisu = 400,
 			sensen = SENSEN_NISHI,
 		},
 		MikataRei = {
@@ -142,7 +142,7 @@ local MIKATA: { [string]: { suji: string, jonin: string, hoshin: string, kyoten:
 			jonin = "KariRei",
 			hoshin = "Koryaku",
 			kyoten = "RengoJin",
-			heisu = 1250,
+			heisu = 500,
 			sensen = { "SekiJin", "NakaHayashi", "SakuNaka", "Yagura", "SaikaHonjin" },
 		},
 		MikataAnne = {
@@ -150,7 +150,7 @@ local MIKATA: { [string]: { suji: string, jonin: string, hoshin: string, kyoten:
 			jonin = "KariAnne",
 			hoshin = "Koryaku",
 			kyoten = "RengoJin",
-			heisu = 750,
+			heisu = 300,
 			sensen = { "SekiJin", "MonomiNishi", "SakuNishi", "SakuNaka", "Yagura", "SaikaHonjin" },
 		},
 		MikataSakuya = {
@@ -158,7 +158,7 @@ local MIKATA: { [string]: { suji: string, jonin: string, hoshin: string, kyoten:
 			jonin = "KariSakuyaRen",
 			hoshin = "Koryaku",
 			kyoten = "RengoJin",
-			heisu = 1000,
+			heisu = 400,
 			sensen = SENSEN_HIGASHI,
 		},
 		MikataShion = {
@@ -166,44 +166,44 @@ local MIKATA: { [string]: { suji: string, jonin: string, hoshin: string, kyoten:
 			jonin = "KariShion",
 			hoshin = "Koryaku",
 			kyoten = "RengoJin",
-			heisu = 750,
+			heisu = 300,
 			sensen = SENSEN_HIGASHI,
 		},
 	}
 -- 敵軍の将の部隊（部隊 ID → 将・拠点・名前・兵数（倍率の後））。総大将の孫市は敵軍の首領で、部隊の将でない
 local TEKI_SHO: { [string]: { any } } = {
-	TekiKohaku = { "KariKohakuSai", "KohakuJin", "狐白", 2000 },
-	TekiBenten = { "KariBenten", "Norito", "弁天", 1500 },
-	TekiNagisa = { "KariNagisa", "HigashiFumoto", "凪紗", 1000 },
-	TekiIchiya = { "KariIchiya", "SakuNaka", "イチヤ", 1000 },
-	TekiKuon = { "KariKuon", "OneToride", "久遠", 1500 },
-	TekiSeori = { "KariSeori", "KuraNishi", "瀬織", 1000 },
+	TekiKohaku = { "KariKohakuSai", "KohakuJin", "狐白", 800 },
+	TekiBenten = { "KariBenten", "Norito", "弁天", 600 },
+	TekiNagisa = { "KariNagisa", "HigashiFumoto", "凪紗", 400 },
+	TekiIchiya = { "KariIchiya", "SakuNaka", "イチヤ", 400 },
+	TekiKuon = { "KariKuon", "OneToride", "久遠", 600 },
+	TekiSeori = { "KariSeori", "KuraNishi", "瀬織", 400 },
 	-- 鉄砲頭 8 人（柵 3・尾根 2・本山 2・狐白の陣 1）
-	TekiTeppo1 = { "KariTeppo1", "SakuNishi", "西柵頭", 1000 },
-	TekiTeppo2 = { "KariTeppo2", "SakuNaka", "中柵頭", 1000 },
-	TekiTeppo3 = { "KariTeppo3", "SakuHigashi", "東柵頭", 1000 },
-	TekiTeppo4 = { "KariTeppo4", "OneGuchi", "尾口頭", 1000 },
-	TekiTeppo5 = { "KariTeppo5", "OneTeppo", "尾根頭", 1000 },
-	TekiTeppo6 = { "KariTeppo6", "Yagura", "櫓頭", 1000 },
-	TekiTeppo7 = { "KariTeppo7", "Norito", "祝詞頭", 1000 },
-	TekiTeppo8 = { "KariTeppo8", "KohakuJin", "東山頭", 1000 },
+	TekiTeppo1 = { "KariTeppo1", "SakuNishi", "西柵頭", 400 },
+	TekiTeppo2 = { "KariTeppo2", "SakuNaka", "中柵頭", 400 },
+	TekiTeppo3 = { "KariTeppo3", "SakuHigashi", "東柵頭", 400 },
+	TekiTeppo4 = { "KariTeppo4", "OneGuchi", "尾口頭", 400 },
+	TekiTeppo5 = { "KariTeppo5", "OneTeppo", "尾根頭", 400 },
+	TekiTeppo6 = { "KariTeppo6", "Yagura", "櫓頭", 400 },
+	TekiTeppo7 = { "KariTeppo7", "Norito", "祝詞頭", 400 },
+	TekiTeppo8 = { "KariTeppo8", "KohakuJin", "東山頭", 400 },
 }
 -- 雨乞いの祭壇の灯を壊しに来る隊（#405。部隊 ID → 将・壊しに行く灯・名前・兵数（倍率の後）・出る場所（区画の中心から）・
 -- 鉄砲隊か）。段の効果で出る待つ部隊
 local TOMOSHIBI_TAI: { [string]: { any } } = {
-	TekiKage1 = { "KariKage1", "TomoshibiHigashi", "影の壱", 80, 148, 400, false },
-	TekiKage2 = { "KariKage2", "TomoshibiKita", "影の弐", 80, 142, 440, false },
-	TekiYobi = { "KariYobi", "TomoshibiNishi", "増援頭", 100, 30, 512, true },
-	TekiFuse = { "KariFuse", "TomoshibiMinami", "伏撃頭", 100, 130, 562, true },
-	TekiBetsu = { "KariBetsu", "TomoshibiNishi", "別働頭", 150, -10, 508, true },
+	TekiKage1 = { "KariKage1", "TomoshibiHigashi", "影の壱", 32, 148, 400, false },
+	TekiKage2 = { "KariKage2", "TomoshibiKita", "影の弐", 32, 142, 440, false },
+	TekiYobi = { "KariYobi", "TomoshibiNishi", "増援頭", 40, 30, 512, true },
+	TekiFuse = { "KariFuse", "TomoshibiMinami", "伏撃頭", 40, 130, 562, true },
+	TekiBetsu = { "KariBetsu", "TomoshibiNishi", "別働頭", 60, -10, 508, true },
 }
 -- 罠（#407）の窮地の伏兵の頭の部隊（部隊 ID → 将・担当の拠点・名前・兵数（倍率の後）・鉄砲隊か）。窮地の行が出す待つ部隊
 local KYUCHI_TAI: { [string]: { any } } = {
-	TekiFuseNishi = { "KariFuseKusa", "MonomiNishi", "草伏頭", 500, true },
-	TekiFuseHigashi = { "KariFuseSawa", "HigashiSawa", "沢伏頭", 1000, true },
-	TekiKuonFuse1 = { "KariKuonFuse1", "OneGuchi", "伏の甲", 900, false },
-	TekiKuonFuse2 = { "KariKuonFuse2", "OneGuchi", "伏の乙", 900, false },
-	TekiKuonFuse3 = { "KariKuonFuse3", "OneGuchi", "伏の丙", 900, false },
+	TekiFuseNishi = { "KariFuseKusa", "MonomiNishi", "草伏頭", 200, true },
+	TekiFuseHigashi = { "KariFuseSawa", "HigashiSawa", "沢伏頭", 400, true },
+	TekiKuonFuse1 = { "KariKuonFuse1", "OneGuchi", "伏の甲", 360, false },
+	TekiKuonFuse2 = { "KariKuonFuse2", "OneGuchi", "伏の乙", 360, false },
+	TekiKuonFuse3 = { "KariKuonFuse3", "OneGuchi", "伏の丙", 360, false },
 }
 
 local function butaiOf(id: string): Haichi.Butai
@@ -563,15 +563,15 @@ test(
 )
 
 test(
-	"味方は 9 将で 10000 + ハヤテ直属 1000。筋は 祭壇 = 岩爺・結（防衛）、西 = アトザ・アウン・カルマ（持ち場で待つ陽動）、中 = 令・餡音、東 = 咲耶・紫苑。ハヤテは首領のまま本陣。連合のクランは風魔と甲賀",
+	"味方は 9 将で 4000 + ハヤテ直属 400（#480 で前の 2/5）。筋は 祭壇 = 岩爺・結（防衛）、西 = アトザ・アウン・カルマ（持ち場で待つ陽動）、中 = 令・餡音、東 = 咲耶・紫苑。ハヤテは首領のまま本陣。連合のクランは風魔と甲賀",
 	function()
 		expect(stage.shuryo.mikatagun).toBe("Hayate")
 		expect(stage.rengo).toEqual({ mikatagun = { "Fuma", "Koga" }, tekigun = { "Fuma" } })
 		expect(stage.shuryoDoko).toBe(nil)
 		expect(stage.goeiButai).toBe(nil)
-		-- 兵数は案の数 × 倍率 5（本人の確定 2026-12-07「味方も敵も案の 5 倍」）
-		expect(Haichi.bairitsuOf(STAGE_ID, "Mikatagun")).toBe(5)
-		expect(Haichi.heisuOf(STAGE_ID, "MikataHonjin")).toBe(1000)
+		-- 兵数は案の数 × 倍率 2（本人の確定 2026-12-07「味方も敵も案の 5 倍」の後、#480 で 2/5 の倍率 2）
+		expect(Haichi.bairitsuOf(STAGE_ID, "Mikatagun")).toBe(2)
+		expect(Haichi.heisuOf(STAGE_ID, "MikataHonjin")).toBe(400)
 		expect(butaiOf("MikataHonjin").jonin).toBe(nil)
 		expect(butaiOf("MikataHonjin").hoshin).toBe("Boei")
 		expect(butaiOf("MikataHonjin").kyoten).toBe("RengoJin")
@@ -592,7 +592,7 @@ test(
 			expect(butai.machi).toBe(nil)
 			expect(butai.heiki).toBe(nil)
 			expect(Haichi.heisuOf(STAGE_ID, butai.id)).toBe(kitai.heisu)
-			expect(Config.Butai.Heisu.Iga4[butai.id]).toBe(kitai.heisu / 5)
+			expect(Config.Butai.Heisu.Iga4[butai.id]).toBe(kitai.heisu / 2)
 			gokei += kitai.heisu
 			expect(table.find(stage.npcs, kitai.jonin) ~= nil).toBe(true)
 			-- 西の陽動の 3 隊だけ、開始時から本陣の西の外の持ち場で待つ（2 段が済んだ時に動き出す）
@@ -627,7 +627,7 @@ test(
 			end
 		end
 		expect(kazu).toBe(9)
-		expect(gokei).toBe(10000)
+		expect(gokei).toBe(4000)
 		-- 西の持ち場は 3 人とも別の場所
 		local basho = {}
 		for _, id in { "MikataAtoza", "MikataAun", "MikataKarma" } do
@@ -719,7 +719,7 @@ test(
 )
 
 test(
-	"敵軍は雑賀で約 2 万。総大将の孫市は敵軍の首領で雑賀の本陣、副将の狐白・弁天・凪紗・イチヤ・久遠・瀬織と鉄砲頭 8 人は拠点の防衛。将のいない拠点の守備は 18 隊とも倍率の後で 45（#388 と同じ引き方）",
+	"敵軍は雑賀で約 8400（#480 で前の 2/5）。総大将の孫市は敵軍の首領で雑賀の本陣、副将の狐白・弁天・凪紗・イチヤ・久遠・瀬織と鉄砲頭 8 人は拠点の防衛。将のいない拠点の守備は 18 隊とも倍率の後で 45（#388 と同じ引き方）",
 	function()
 		expect(stage.tekigun).toBe("Saika")
 		expect(stage.shuryo.tekigun).toBe("KariMagoichi")
@@ -729,7 +729,7 @@ test(
 		)
 		-- 兵の体は雑賀の下忍の型紙（軍のクランで決まる。伊賀4 だけの行は無い）
 		expect(Karada.geninKaradaOf("Genin", stage.tekigun)).toBe("GeninSaika")
-		expect(Haichi.bairitsuOf(STAGE_ID, "Tekigun")).toBe(5)
+		expect(Haichi.bairitsuOf(STAGE_ID, "Tekigun")).toBe(2)
 		-- 総大将の孫市: 部隊の将でなく敵軍の首領。兵は本陣の守備の 2 隊目
 		local magoichi = Characters.get("KariMagoichi") :: Characters.Character
 		expect(magoichi.displayName).toBe("孫市")
@@ -741,7 +741,7 @@ test(
 		expect(JoninKarada.kariKaradaOf("KariMagoichi", "Tekigun")).toBe("GeninSaika")
 		expect(butaiOf("TekiMagoichi").jonin).toBe(nil)
 		expect(butaiOf("TekiMagoichi").kyoten).toBe("SaikaHonjin")
-		expect(Haichi.heisuOf(STAGE_ID, "TekiMagoichi")).toBe(3000)
+		expect(Haichi.heisuOf(STAGE_ID, "TekiMagoichi")).toBe(1200)
 		local shubi, sho, gokei, tomoshibiTai, kyuchiTai, uraTai = {}, 0, 0, 0, 0, 0
 		local shubiKyoten: { [string]: number } = {}
 		local namae: { [string]: boolean } = {}
@@ -766,7 +766,7 @@ test(
 			end
 			-- 9 段の裏切りで絵巻蔵に現れる狐白の兵（#415。待つ部隊）は Iga4Ato.spec.luau で見る
 			if butai.id == "TekiKohakuUra" then
-				expect(heisu).toBe(500)
+				expect(heisu).toBe(200)
 				uraTai += 1
 				continue
 			end
@@ -829,8 +829,8 @@ test(
 			elseif butai.id ~= "TekiMagoichi" then
 				table.insert(shubi, butai.id)
 				shubiKyoten[butai.kyoten] = (shubiKyoten[butai.kyoten] or 0) + 1
-				-- 将のいない拠点の守備は、倍率の後で伊賀1〜3 と同じ 45（配置の値 9）
-				expect(Config.Butai.Heisu.Iga4[butai.id]).toBe(9)
+				-- 将のいない拠点の守備は、倍率の後で伊賀1〜3 と同じ 45（配置の値 22.5。#480 の倍率 2）
+				expect(Config.Butai.Heisu.Iga4[butai.id]).toBe(22.5)
 				expect(heisu).toBe(45)
 				expect(heisu).toBe(Haichi.heisuOf("Iga3", "TekiZensen"))
 			end
@@ -913,14 +913,13 @@ test(
 		end
 		expect(Tobidogu.uteru(true, yaneOf("TekiTeppo6"))).toBe(true)
 		expect(Tobidogu.uteru(true, yaneOf("TekiTeppo5"))).toBe(false)
-		-- 開始時からいる敵軍の合計は約 2 万（守備 810 + 孫市の兵 3000 + 将 6 隊 8000 + 鉄砲頭 8 隊 8000）。祭壇の灯を壊しに
-		-- 来る 5 隊（段の効果で出る。80・80・100・100・150）を足して 20320
-		-- 罠の窮地の伏兵の頭の 5 隊（#407。窮地の行が出す。500・1000・900 × 3）を足して 24520
+		-- 開始時からいる敵軍の合計は 8410（守備 810 + 孫市の兵 1200 + 将 6 隊 3200 + 鉄砲頭 8 隊 3200。#480 で倍率 2）。祭壇の灯を
+		-- 壊しに来る 5 隊（段の効果で出る。32・32・40・40・60）、罠の窮地の伏兵の頭の 5 隊（#407。200・400・360 × 3）も倍率 2
 		expect(tomoshibiTai).toBe(5)
 		expect(kyuchiTai).toBe(5)
 		expect(uraTai).toBe(1)
-		-- 開始時からいる 19810・灯を壊しに来る隊 510・罠の窮地 4200・9 段の裏切りの狐白の兵 500（#415）
-		expect(gokei).toBe(19810 + 510 + 4200 + 500)
+		-- 開始時からいる 8410・灯を壊しに来る隊 204・罠の窮地 1680・9 段の裏切りの狐白の兵 200（#415）
+		expect(gokei).toBe(8410 + 204 + 1680 + 200)
 		-- 援軍の門はイチヤの伝令の 2 つ（#406。中の柵と鉄砲櫓が互いへ。下の検査）。櫓はまだ無い
 		expect(#EngunMon.listOf(haichi)).toBe(2)
 		expect(Heiki.yaguraListOf(STAGE_ID)).toEqual({})
