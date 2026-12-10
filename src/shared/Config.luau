@@ -10008,11 +10008,12 @@ local Config: Config = {
 			-- 巻物を振るう乱舞。影分身の術（NagisaKagebunshin）は判定を持たず、予備動作の後に見た目だけの写しを 3 体並べて
 			-- 12 秒残す（Kagebunshin）。写しは本体の動きをなぞるが当たらず、攻撃が届くと消え、本体に届くと全部消える。本体の
 			-- 足元にだけ印が出る。段 5 の灯を狙う影分身の隊（段の表の行）は別の物で、ここでは作らない。
-			-- 人物の動き（Ugoki）は #408 の体が入ってから同じ型 ID で足す（足す時に Tosoku を付ける）。それまでは仮の体のまま、
-			-- 足元の予兆と体の光と当たりの見た目だけで出し、秒は攻撃の速さで割る。当たりの形・威力・秒は開発の仮の値
+			-- 人物の動き（Ugoki。UgokiNagisa.luau。#463）は型 ID と同じ名前で、秒は動きに合わせて攻撃の速さで割らない（Tosoku）。
+			-- 当たりの形・威力・秒は開発の仮の値
 			KariNagisa = {
 				-- 1 段目（巻物打ち）。巻いたままの巻物で、踏み込んで前へ打つ。前の箱 8×6 なので、正面から外れて避ける
 				NagisaUchi = {
+					Tosoku = true,
 					Maai = 8,
 					Weight = 5,
 					YobiDosa = 0.4,
@@ -10033,6 +10034,7 @@ local Config: Config = {
 				-- 2 段目（巻物払い）。巻物をほどいて広げ、右から左へ薙ぐ。前の扇（半径 10・140 度）なので、背後へ回って避ける。
 				-- 続きだけで出す
 				NagisaHarai = {
+					Tosoku = true,
 					Maai = 10,
 					Weight = 0,
 					YobiDosa = 0.35,
@@ -10054,6 +10056,7 @@ local Config: Config = {
 				-- 3 段目（巻き打ち）。広げた巻物を巻き戻す勢いで、前へまっすぐ打ち出す（前の細い箱 13×4）。吹き飛ばす。
 				-- 予兆の 0.6 秒で横へ出る。後隙 0.9 秒が反撃の機会
 				NagisaMakiuchi = {
+					Tosoku = true,
 					Maai = 12,
 					Weight = 0,
 					YobiDosa = 0.6,
@@ -10073,6 +10076,7 @@ local Config: Config = {
 				-- チャージ（影縫い）。巻物を足元へ広げて印を結び（予兆の円 半径 12 が 1.2 秒）、巻物から影が噴き上がって円の中を
 				-- 吹き飛ばす。耐える。円の外へ出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも選ばれる
 				NagisaKagenui = {
+					Tosoku = true,
 					Charge = true,
 					Maai = 10,
 					Weight = 3,
@@ -10098,6 +10102,7 @@ local Config: Config = {
 				-- 煙になって消え、本体に届くと全部消える。本体の足元にだけ青い輪の印が出る。予備動作の間にのけぞらせれば出ない。
 				-- 20 秒に 1 回まで
 				NagisaKagebunshin = {
+					Tosoku = true,
 					Maai = 30,
 					Weight = 3,
 					Machi = 20,
@@ -10120,6 +10125,7 @@ local Config: Config = {
 				-- 0.3 秒おきに 6 回振るい、最後に巻物を叩き付けて吹き飛ばす（無双の締めは吹き飛ばす決まり）。分身（Bunshin）は判定の
 				-- 出ている間だけの見た目。予兆の 2 秒のうちに円の外へ出る。判定の終わりまで無敵。後隙 2 秒が反撃の機会
 				NagisaRanbu = {
+					Tosoku = true,
 					Oto = {
 						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
 						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },

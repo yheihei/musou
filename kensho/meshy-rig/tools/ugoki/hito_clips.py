@@ -36,6 +36,8 @@ RIG_OF = {
     "Oen": "oen",
     "Konga": "konga",
     "Izuna": "izuna",
+    # 伊賀4 の雑賀の敵将（#463）。キーは人物ごとの別のファイル（下の IGA4）
+    "Nagisa": "nagisa",
 }
 # 脚の骨を縮めた体（#326。Skill meshy-character の ashi_mijikaku.py の値）。GLB は縮める前のままなので、解く前に同じ値で骨を縮める
 ASHI = {"Oto": 0.70, "Oen": 0.75, "Uka": 0.73}
@@ -1312,6 +1314,11 @@ for _name, _mod in KOGA.items():
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), f"hito_{_mod}.py")):
         HITO[_name] = _koga(_mod)
 
+# 伊賀4 の雑賀の敵将（#463。#408 の体が入った人物）のキーも、KOGA と同じ形の別のファイル hito_<id>.py に書く
+IGA4 = {"Nagisa": "nagisa"}
+for _name, _mod in IGA4.items():
+    HITO[_name] = _koga(_mod)
+
 # 兵の組（#403。飛び道具の欄のある部隊の下忍の個体が、合図に合わせて流す動き）。人物ではないので Ugoki<人物>.luau でなく
 # src/shared/HeiKumi<組>.luau に書く（読むのは HeiKumi.luau）。キーは hito_<id>.py（関数名は <id>）、リグは下忍の体
 # （4 クランとも同じ骨。~/musou-work/characters/genin_saika/genin_saika.glb）。全員を書く時（引数なし）には書かない
@@ -1329,7 +1336,7 @@ def encode(value):
 def luau_of(name, clips, baked):
     lines = [
         "--!strict",
-        f"-- {name} の動き（{'#403。兵の組' if name in HEI else '#294〜#298' if name in KOGA else '#194'}）。kensho/meshy-rig/tools/ugoki/hito_clips.py が書いた生成物で、手では直さない。",
+        f"-- {name} の動き（{'#403。兵の組' if name in HEI else '#294〜#298' if name in KOGA else '#463' if name in IGA4 else '#194'}）。kensho/meshy-rig/tools/ugoki/hito_clips.py が書いた生成物で、手では直さない。",
         "-- 形と読み方は Ugoki.luau。koma は 1 コマ 1 行で、骨 22 本の Bone.Transform の回転（x・y・z・w を 2 文字ずつ）、",
         "-- koshi は 1 コマに 3 つで、Hips の Transform の位置（型紙の骨の長さ。体の縮尺を掛けて使う）",
         "",

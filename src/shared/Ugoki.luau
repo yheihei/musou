@@ -18,6 +18,8 @@
 --   攻撃（KOGEKI）は付いてくる人物（TsuijuService）が始める。構え（KAMAE）は合図なしで、止まっている間だけ UgokiController がくり返す
 -- - 伊賀3 の甲賀の敵将 5 人（於兎・宇迦・おえん・コンガ・イズナ）も、通常の 3 段・チャージ・乱舞をこの動きで出す
 --   （2026-12-05。#294〜#298。型は Kata 節の Kojin。動きの名前は型 ID と同じ）
+-- - 伊賀4 の雑賀の敵将（凪紗ほか。#463）も同じ作り。判定の無い型（影分身・忍びいろは・猫の目・鬼火・狙撃・祝詞）の動きは
+--   utsu を持たない
 -- - 人物と根拠（公式の設定と、解釈の資料）は docs/jinbutsu-ugoki.md
 
 local UgokiAnne = require("./UgokiAnne")
@@ -25,6 +27,7 @@ local UgokiGanzi = require("./UgokiGanzi")
 local UgokiIzuna = require("./UgokiIzuna")
 local UgokiKohaku = require("./UgokiKohaku")
 local UgokiKonga = require("./UgokiKonga")
+local UgokiNagisa = require("./UgokiNagisa")
 local UgokiOen = require("./UgokiOen")
 local UgokiOto = require("./UgokiOto")
 local UgokiRei = require("./UgokiRei")
@@ -147,6 +150,8 @@ Ugoki.HYO = {
 	Oen = UgokiOen,
 	Konga = UgokiKonga,
 	Izuna = UgokiIzuna,
+	-- 伊賀4 の雑賀の敵将（#463。#408 の体が入った人物。通常の 3 段・チャージ・忍術・乱舞と構え）
+	Nagisa = UgokiNagisa,
 } :: { [string]: { [string]: Clip } }
 
 -- キャラクター ID から人物へ。上忍の仮の役は前と後の 2 つの ID が同じ人物
@@ -181,6 +186,8 @@ Ugoki.HITO = {
 	KariKohakuSai = "Kohaku",
 	-- 9 段の裏切りで絵巻蔵に現れる狐白（#415）
 	KariKohakuUra = "Kohaku",
+	-- 伊賀4 の雑賀の敵将（#463）
+	KariNagisa = "Nagisa",
 } :: { [string]: string }
 
 -- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞
@@ -243,6 +250,13 @@ Ugoki.KATA = {
 	IzunaKitsunebi = "IzunaKitsunebi",
 	IzunaMadoibi = "IzunaMadoibi",
 	IzunaKudagitsune = "IzunaKudagitsune",
+	-- 伊賀4 の雑賀の敵将（#463）。型は Kata 節の Kojin、動きの名前は型 ID と同じ
+	NagisaUchi = "NagisaUchi",
+	NagisaHarai = "NagisaHarai",
+	NagisaMakiuchi = "NagisaMakiuchi",
+	NagisaKagenui = "NagisaKagenui",
+	NagisaKagebunshin = "NagisaKagebunshin",
+	NagisaRanbu = "NagisaRanbu",
 } :: { [string]: string }
 
 -- 文字から値へ（0〜61）。hito_clips.py の ALPHA と同じ並び

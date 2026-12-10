@@ -2067,7 +2067,8 @@ test(
 		expect(def.Kazu >= 1).toBe(true)
 		-- 写しどうし・本体と写しの当たりの半径が重ならない（1 振りで全部を消さない）
 		expect(def.Yoko > def.Hankei * 2).toBe(true)
-		expect(kage.Tosoku).toBe(nil)
+		-- 秒は人物の動き（UgokiNagisa.luau。#463）に合わせて攻撃の速さで割らない
+		expect(kage.Tosoku).toBe(true)
 	end
 )
 
