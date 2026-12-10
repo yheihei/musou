@@ -141,6 +141,7 @@ local function assemble(template: Model): Model
 	local humanoid = Instance.new("Humanoid")
 	humanoid.RigType = Enum.HumanoidRigType.R15
 	humanoid.HipHeight = hipHeight
+	humanoid.MaxSlopeAngle = Config.Appearance.MaxSlopeAngle
 	humanoid.RequiresNeck = false
 	humanoid.Parent = model
 	model.PrimaryPart = root

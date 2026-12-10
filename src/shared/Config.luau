@@ -1946,6 +1946,7 @@ export type AppearanceSection = {
 	BoneHeadLift: number,
 	BoneHipHeight: number,
 	BoneRootSize: { number },
+	MaxSlopeAngle: number,
 	BoneFallMargin: number,
 	BoneIdoKasoku: number,
 	BoneDownMochiage: number,
@@ -11714,6 +11715,10 @@ local Config: Config = {
 		-- 高さ 5 の刃が床に足を着けて立つ値（2026-10-29 のテストプレイで、HipHeight 2 なら Running で足が床に着いた）
 		BoneHipHeight = 2,
 		BoneRootSize = { 2, 2, 1 },
+		-- 体が登れる斜面の角度の上限（度。Humanoid.MaxSlopeAngle。既定の 89 だと山肌を登れる）。伊賀4 の道・拠点・坂は 25 度
+		-- まで（道の傾きの上限 0.3 は 17 度）、道の脇の山肌は 40〜67 度で、その間に置いて山肌を壁にする。体の当たりは根の箱だけで
+		-- 脚に当たりが無いので、山肌に乗ると脚が斜面に埋まって見えた（2026-12-10 本人。西と南西の道）。どの体にも同じ値
+		MaxSlopeAngle = 35,
 		-- 落ちた骨の体を倒れたことにする高さの余裕（スタッド）。HumanoidRootPart が体の消える高さ
 		-- （workspace.FallenPartsDestroyHeight）のこれだけ上まで来たら体力を 0 にする（KaradaService）。
 		-- 2026-10-30 の Studio で、余裕 100 なら消える前にサーバーが気づいて（体の消える高さ -500 に対して -406 で）倒れた

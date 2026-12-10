@@ -2962,6 +2962,7 @@ local SNAPSHOT = {
 		BoneHeadLift = 0.5,
 		BoneHipHeight = 2,
 		BoneRootSize = { 2, 2, 1 },
+		MaxSlopeAngle = 35,
 		BoneFallMargin = 100,
 		BoneIdoKasoku = 1000,
 		BoneDownMochiage = 0.7,

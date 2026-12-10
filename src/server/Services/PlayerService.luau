@@ -461,6 +461,7 @@ local function onCharacterAdded(player: Player, character: Model)
 	-- 決着の演出の間に出てきた体も歩かせない（読み込みの途中で決着したとき。演出を抜けたら ActionService.atenaoshi で戻す。#126）
 	local ketchaku = PartyService.getPhase() == "Ketchaku"
 	humanoid.WalkSpeed = if ketchaku then 0 else stats.WalkSpeed
+	humanoid.MaxSlopeAngle = Config.Appearance.MaxSlopeAngle
 	humanoid.UseJumpPower = false
 	humanoid.JumpHeight = if ketchaku then 0 else Config.Jump.Height
 	humanoid.MaxHealth = stats.MaxHealth
