@@ -25,6 +25,7 @@ argument-hint: "[issue番号…（省略時は next から最大 8 件）]"
   - 手順は、開発者がテストプレイ中のコマンドバー（サーバー表示）でそのまま打てる形にする（例: `print(game.ServerStorage.DebugCommand:Invoke("Shutsugeki", "yhei_hei", "Test"))`）
   - 期待動作は、画面に何が出るか、窓口が何を返すかを具体的に書く
   - 出撃などの共通の準備は表の前にまとめ、確認しやすい順に並べる
+- テストは AGENTS.md の「テスト」の方針に従う。場面を通しで追うテスト・見た目や文言・ステージの実データを写すテストは書かない
 - コミット・push・CI の確認は AGENTS.md の「Git」に従う
 
 ## 許可
