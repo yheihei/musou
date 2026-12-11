@@ -809,6 +809,41 @@ local function gamenWoAwaseru()
 	end
 end
 
+-- 人物ごとの見た目か当たりの形の無い型の、共通の派手さの層だけを動かす（#506。KataHadeKaki）。層を足さない型（KataHade 節に
+-- 行の無い人物の型）と、型と残る時間を過ぎた型は false（呼ぶ側が片付ける）。発動の輪の半径は KataHade 節の HankeiKitei
+local function hadeDake(model: Model, entry: Kata.Entry, root: BasePart, at: number, serverNow: number): boolean
+	local bai = model:GetAttribute(Kusari.BAI)
+	local timeline = Kata.timelineOf(entry.def, if type(bai) == "number" then bai else 1, Kata.kotaiHayasaOf(model))
+	local t = serverNow - at
+	local jotai = jotaiOf[model]
+	if jotai and jotai.at ~= at then
+		katazukeru(model)
+		jotai = nil
+	end
+	if t > ActionState.duration(timeline) + 0.5 then
+		return false
+	end
+	local hajime = os.clock()
+	imaKata = entry.id
+	if not jotai then
+		local created: Jotai = { at = at, kata = entry.id, mae = t - 0.05, chijimu = 0, koshin = nil, kesu = {} }
+		jotaiOf[model] = created
+		jotai = created
+		created.hade = KataHadeKaki.hajime(DOGU, entry.id, entry.def, timeline, Config.KataHade.HankeiKitei, created)
+	end
+	local current = jotai :: Jotai
+	local hade = current.hade
+	if not hade then
+		imaKata = nil
+		return false
+	end
+	hade(t, current.mae, root, ashimotoOf(model, root))
+	current.mae = t
+	imaKata = nil
+	hakaru(entry.id, hajime)
+	return true
+end
+
 local function step()
 	-- 前のフレームが途中で止まっても、型の外から作った部品を数えない（#317）
 	imaKata = nil
@@ -836,6 +871,13 @@ local function step()
 		local def = if entry then entry.def.Enshutsu else nil
 		local root = model:FindFirstChild("HumanoidRootPart")
 		local hankei = if entry then KataEnshutsu.hankeiOf(entry.def) else nil
+		-- 人物ごとの見た目か当たりの形（Hits）の無い型（弾・分身・狙撃で当てる型）にも、共通の派手さの層だけは足す（#506）
+		if entry and root and root:IsA("BasePart") and (not def or not hankei) then
+			if not hadeDake(model, entry, root, at, serverNow) then
+				katazukeru(model)
+			end
+			continue
+		end
 		if not entry or not def or not hankei or not root or not root:IsA("BasePart") then
 			-- 動かせない個体（体の根が無いなど）の見た目は残さない（#317）
 			katazukeru(model)

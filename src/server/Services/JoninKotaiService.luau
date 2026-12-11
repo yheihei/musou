@@ -2457,6 +2457,8 @@ local function kusariWo(
 	if furi and (entry.def.Omagatoki or entry.def.Enshutsu) then
 		return
 	end
+	-- 敵将の技を派手にする共通の層（#506）のある人物の型は、人物ごとの見た目が無くても書く（弾・分身・狙撃で当てる型にも層を
+	-- 足す。描くのはクライアントの KataEnshutsuController。単騎の見た目だけの型は上で返している）
 	if
 		not entry.def.Kusari
 		and not entry.def.Hitomi
@@ -2464,6 +2466,7 @@ local function kusariWo(
 		and not entry.def.Omagatoki
 		and not entry.def.Settchi
 		and not entry.def.Enshutsu
+		and require(ReplicatedStorage.Shared.KataHade).jinbutsuOf(entry.id) == nil
 	then
 		return
 	end

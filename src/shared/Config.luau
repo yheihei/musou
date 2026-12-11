@@ -885,6 +885,7 @@ export type KataHadeSection = {
 	Dan: { Tsujo: KataHadeDanDef, Charge: KataHadeDanDef, Ranbu: KataHadeDanDef },
 	Jinbutsu: { [string]: KataHadeJinbutsuDef },
 	AtsumeHankei: number,
+	HankeiKitei: number,
 	TsuchiIro: { number },
 	SenkoByo: number,
 	WaByo: number,
@@ -6277,7 +6278,8 @@ local Config: Config = {
 	-- - Yure は当たりのカメラの揺れの強さ（スタッド。KameraYure 節と同じ形・OS の「動きを減らす」で止まる）。当たった本人は
 	--   そのまま、近くのプレイヤーは YureKyori までの距離で 0 へ落とす。今の揺れより弱ければ揺らし直さない
 	-- - Hatsudo と Atari は発動と当たりの音（Sounds.luau の登録済みの音。型の Oto の音は今までどおり鳴る）
-	-- AtsumeHankei は集まる粒の出る球の半径、TsuchiIro は土煙の色、SenkoByo・WaByo・HibanaByo は閃光・輪・火花の玉の秒。
+	-- AtsumeHankei は集まる粒の出る球の半径、HankeiKitei は当たりの形（Hits）の無い型（弾・分身・狙撃で当てる型）の発動の輪の
+	-- 半径（#506）、TsuchiIro は土煙の色、SenkoByo・WaByo・HibanaByo は閃光・輪・火花の玉の秒。
 	-- AtariMax・AtariAida は 1 体の将が AtariAida 秒の窓の中で出す当たりの印の上限（群れにまとめて当てても数を増やさない）、
 	-- OtoAida は当たりの音を鳴らし直さない秒
 	KataHade = {
@@ -6355,6 +6357,7 @@ local Config: Config = {
 			KariNagisa = { Iro = { { 120, 220, 255 }, { 220, 250, 255 } }, Tsuyosa = 1 },
 		},
 		AtsumeHankei = 4.5,
+		HankeiKitei = 8,
 		TsuchiIro = { 165, 145, 120 },
 		SenkoByo = 0.22,
 		WaByo = 0.45,
