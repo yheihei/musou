@@ -210,12 +210,20 @@ local function registerDebugCommands()
 		"戦闘中の台詞を全員の画面の端に出す（台詞 ID は Serifu.luau の表の ID。ShikenTsujo・ShikenTanshuku・ShikenNagai など）。"
 			.. "出しておく秒（#365）を渡すと、文の長さと待ちの数によらずその秒で次へ送る",
 		function(characterId, hyojo, serifuId, dashiByo)
-			if not SerifuService.play(characterId, hyojo, serifuId, nil, dashiByo) then
+			-- 窓口の引数は文字列で届くので、出しておく秒は数にして渡す
+			if
+				not SerifuService.play(characterId, hyojo, serifuId, nil, if dashiByo then tonumber(dashiByo) else nil)
+			then
 				return "台詞を出せなかった（警告を見る）"
 			end
 			local jonin = JoninService.get(characterId)
 			local name = Serifu.speakerNameOf(characterId, if jonin then jonin.displayName else nil)
-			local byo = Serifu.battleTime(KaishiKaiwa.textOf(serifuId) :: string, nil, nil, dashiByo)
+			local byo = Serifu.battleTime(
+				KaishiKaiwa.textOf(serifuId) :: string,
+				nil,
+				nil,
+				if dashiByo then tonumber(dashiByo) else nil
+			)
 			return `{characterId}（{name}）の台詞 {serifuId} を全員に出した（待ちが無ければ {byo} 秒）`
 		end
 	)
