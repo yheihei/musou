@@ -1323,6 +1323,10 @@ export type KataEnshutsuDef = {
 	-- ShimeMachi は最後の判定から網が締まり始めるまでの秒（無ければ 0）。最後の判定の瞬間まで、網は判定の半径いっぱいに張ったまま
 	Shime: number?,
 	ShimeMachi: number?,
+	-- 宙に書く字の見た目（#486。計算は IchiyaEnshutsu.luau、字の形は MojiKaku.luau の表）。Ji は書く字（当たりごとに順に回す）、
+	-- IroNami は画の色の並び（画ごとに順に回す）
+	Ji: { string }?,
+	IroNami: { { number } }?,
 }
 
 export type KataDef = {
@@ -3711,6 +3715,17 @@ local LOBBY_SUGATA: KeshikiSugata = {
 	Bloom = { Intensity = 0.55, Size = 26, Threshold = 1.2 },
 	SunRays = { Intensity = 0.08, Spread = 0.7 },
 	Kumo = { Cover = 0.42, Density = 0.4, Color = { 255, 246, 232 } },
+}
+
+-- 宙に書く字の七色（#486。イチヤの型の画。忍びいろはの字 Tobidogu 節の Sogeki の Iroha の Moji の Iro と同じ並び）
+local MOJI_NIJI = {
+	{ 255, 90, 90 },
+	{ 255, 170, 70 },
+	{ 255, 230, 90 },
+	{ 110, 230, 120 },
+	{ 90, 200, 255 },
+	{ 120, 130, 255 },
+	{ 200, 120, 255 },
 }
 
 local Config: Config = {
@@ -9555,11 +9570,27 @@ local Config: Config = {
 			-- 一文字、忍術の忍びいろは（IchiyaIroha）は空に書いた虹色の字が光ってから相手へ飛ぶ弾（Tobidogu 節の Sogeki の
 			-- Iroha の行を、孫市の狙撃と同じ口で読む。字の見た目は行の Moji）。大技は周りを七色の字で埋めるいろは歌。
 			-- 人物の動き（Ugoki。UgokiIchiya.luau。#463）は型 ID と同じ名前で、秒は動きに合わせて攻撃の速さで割らない（Tosoku。
-			-- 忍びいろはは前から行の秒で割らない）。当たりの形・威力・秒は開発の仮の値
+			-- 忍びいろはは前から行の秒で割らない）。当たりの形・威力・秒は開発の仮の値。
+			-- 見た目（Enshutsu。#486）は、筆で宙に書く字の画（字 Ji の画を IroNami の七色で。形は MojiKaku.luau の表、置き場所は
+			-- IchiyaEnshutsu.luau、描くのは src/client/KataEgaku/Ichiya.luau）。Iro は飛び散る墨、Iro2 は書き終えた所のきらめき、
+			-- Kazu は墨の粒の数、Nobi は画を書く秒（3 段目は走る字の着くまで）、Nokori は薄れる秒。判定・威力・秒・動きは変えていない
 			KariIchiya = {
 				-- 1 段目（筆払い）。筆を振りかぶって、踏み込んで前へ払う。前の箱 8×6 なので、正面から外れて避ける
 				IchiyaHarai = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "IchiyaHarai",
+						Iro = { 30, 24, 36 },
+						Iro2 = { 255, 245, 220 },
+						Kazu = 6,
+						Nobi = 0.08,
+						Nokori = 0.35,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						Ji = { "力" },
+						IroNami = MOJI_NIJI,
+					},
 					Maai = 8,
 					Weight = 5,
 					YobiDosa = 0.4,
@@ -9581,6 +9612,19 @@ local Config: Config = {
 				-- 続きだけで出す
 				IchiyaHane = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "IchiyaHane",
+						Iro = { 30, 24, 36 },
+						Iro2 = { 255, 245, 220 },
+						Kazu = 6,
+						Nobi = 0.08,
+						Nokori = 0.35,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						Ji = { "力" },
+						IroNami = MOJI_NIJI,
+					},
 					Maai = 10,
 					Weight = 0,
 					YobiDosa = 0.35,
@@ -9603,6 +9647,19 @@ local Config: Config = {
 				-- 線の横へ出る。後隙 0.9 秒が反撃の機会
 				IchiyaHitofude = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "IchiyaHitofude",
+						Iro = { 30, 24, 36 },
+						Iro2 = { 255, 245, 220 },
+						Kazu = 8,
+						Nobi = 0.13,
+						Nokori = 0.35,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						Ji = { "力" },
+						IroNami = MOJI_NIJI,
+					},
 					Maai = 14,
 					Weight = 0,
 					YobiDosa = 0.6,

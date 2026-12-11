@@ -1,0 +1,165 @@
+--!strict
+local Config = require("./Config")
+local IchiyaEnshutsu = require("./IchiyaEnshutsu")
+local KataEnshutsu = require("./KataEnshutsu")
+local MojiKaku = require("./MojiKaku")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+local function chikai(a: number, b: number)
+	expect(math.abs(a - b) < 1e-6).toBe(true)
+end
+
+local ICHIYA = (Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }).KariIchiya
+-- 字の画の見た目を足した型（#486）
+local KATA = { "IchiyaHarai", "IchiyaHane", "IchiyaHitofude" }
+
+local function enshutsuOf(kataId: string): Config.KataEnshutsuDef
+	return ICHIYA[kataId].Enshutsu :: Config.KataEnshutsuDef
+end
+
+test("イチヤの型の判定・威力・秒・予兆は、字の画を足す前のまま（#486）", function()
+	local function hantei(def: Config.KataDef): { any }
+		local hit = def.Hits[1]
+		local shape = hit.Shape :: any
+		return {
+			#def.Hits,
+			shape.Kind,
+			shape.Range or shape.Radius or shape.Length,
+			shape.Width or shape.Angle,
+			shape.Speed,
+			hit.Power,
+			hit.Reaction,
+			def.YobiDosa,
+			def.Active,
+			def.Recovery,
+			def.Tsugi,
+		}
+	end
+	expect(hantei(ICHIYA.IchiyaHarai)).toEqual({ 1, "Box", 8, 6, nil, 1, "Flinch", 0.4, 0.1, 0.25, "IchiyaHane" })
+	expect(hantei(ICHIYA.IchiyaHane)).toEqual({
+		1,
+		"Sector",
+		10,
+		100,
+		nil,
+		1.1,
+		"Flinch",
+		0.35,
+		0.1,
+		0.3,
+		"IchiyaHitofude",
+	})
+	expect(hantei(ICHIYA.IchiyaHitofude)).toEqual({ 1, "Line", 18, 4, 120, 1.2, "Knockback", 0.6, 0.1, 0.9, nil })
+end)
+
+test(
+	"通常 3 段の見た目は、種類が型と同じ名前で、字は表にあり、色は 0〜255 の 3 つ",
+	function()
+		for _, kataId in KATA do
+			local e = enshutsuOf(kataId)
+			expect(e.Kind).toBe(kataId)
+			expect(IchiyaEnshutsu.KATACHI[e.Kind] ~= nil).toBe(true)
+			local ji = IchiyaEnshutsu.jiOf(e, 1)
+			expect(ji).toBe("力")
+			expect(MojiKaku.kakuOf(ji) ~= nil).toBe(true)
+			local nami = e.IroNami :: { { number } }
+			expect(#nami).toBe(7)
+			for _, iro in { e.Iro, e.Iro2, table.unpack(nami) } do
+				expect(#iro).toBe(3)
+				for _, value in iro do
+					expect(value >= 0 and value <= 255).toBe(true)
+				end
+			end
+			-- 画は振った瞬間に宙に残り、0.3〜0.5 秒で薄れる
+			local nagasa = KataEnshutsu.nagasaOf(e)
+			expect(nagasa >= 0.3 and nagasa <= 0.5).toBe(true)
+		end
+		-- 1 段目は横の 1 画、2 段目は縦の撥ねの 2 画、3 段目は字の全部（4 画）
+		local function kazu(kataId: string): number
+			local katachi = IchiyaEnshutsu.KATACHI[kataId]
+			return #(IchiyaEnshutsu.kakuOf(katachi, "力") :: { MojiKaku.Kaku })
+		end
+		expect(kazu("IchiyaHarai")).toBe(1)
+		expect(kazu("IchiyaHane")).toBe(2)
+		expect(kazu("IchiyaHitofude")).toBe(4)
+		-- 3 段目は予備動作で書いて当たりで走る
+		expect(IchiyaEnshutsu.KATACHI.IchiyaHitofude.kakuMae).toBe(true)
+		expect(IchiyaEnshutsu.KATACHI.IchiyaHitofude.hashiru).toBe(true)
+	end
+)
+
+test(
+	"字の画は判定の形の中に出る（箱は幅と前の長さ、扇は半径と開き、直線は幅と長さ）。高さは下忍の頭の上あたり",
+	function()
+		for _, kataId in KATA do
+			local def = ICHIYA[kataId]
+			local e = enshutsuOf(kataId)
+			local katachi = IchiyaEnshutsu.KATACHI[e.Kind]
+			local ji = IchiyaEnshutsu.jiOf(e, 1) :: string
+			local yoko, shita, ue = IchiyaEnshutsu.hirogariOf(katachi, ji)
+			expect(shita >= 2.8 and ue <= 6.4).toBe(true)
+			local shape = def.Hits[1].Shape :: any
+			local han = IchiyaEnshutsu.FUTOSA / 2
+			-- 字の面の前の距離（走る字は始めと止まる所）
+			local maeList = { katachi.mae, IchiyaEnshutsu.hashiruOf(katachi, def, 10) }
+			for _, mae in maeList do
+				if shape.Kind == "Box" then
+					expect(mae - han >= 0 and mae + han <= shape.Range).toBe(true)
+					expect(yoko <= shape.Width / 2).toBe(true)
+				elseif shape.Kind == "Sector" then
+					local hashi = math.sqrt((mae + han) ^ 2 + yoko ^ 2)
+					expect(hashi <= shape.Radius).toBe(true)
+					expect(math.deg(math.atan2(yoko, mae - han)) <= shape.Angle / 2).toBe(true)
+				elseif shape.Kind == "Line" then
+					expect(mae - han >= 0 and mae + han <= shape.Length).toBe(true)
+					expect(yoko <= shape.Width / 2).toBe(true)
+				else
+					error(`形 {shape.Kind}`)
+				end
+			end
+		end
+	end
+)
+
+test(
+	"3 段目の字は、当たりから判定の直線の速さで前へ走り、端の手前で止まる（直線の当たりが届く秒と同じ）",
+	function()
+		local def = ICHIYA.IchiyaHitofude
+		local katachi = IchiyaEnshutsu.KATACHI.IchiyaHitofude
+		local shape = def.Hits[1].Shape :: any
+		chikai(IchiyaEnshutsu.hashiruOf(katachi, def, 0), katachi.mae)
+		chikai(IchiyaEnshutsu.hashiruOf(katachi, def, 0.05), katachi.mae + shape.Speed * 0.05)
+		local byo = IchiyaEnshutsu.hashiruByoOf(katachi, def)
+		chikai(byo, (shape.Length - 0.5 - katachi.mae) / shape.Speed)
+		chikai(IchiyaEnshutsu.hashiruOf(katachi, def, byo + 1), shape.Length - 0.5)
+		-- 走る秒は見た目の Nobi と同じくらい（Nobi の後に薄れる）
+		expect(math.abs(byo - enshutsuOf("IchiyaHitofude").Nobi) < 0.01).toBe(true)
+		-- 走らない型は動かない
+		local harai = IchiyaEnshutsu.KATACHI.IchiyaHarai
+		chikai(IchiyaEnshutsu.hashiruOf(harai, ICHIYA.IchiyaHarai, 1), harai.mae)
+		chikai(IchiyaEnshutsu.hashiruByoOf(harai, ICHIYA.IchiyaHarai), 0)
+	end
+)
+
+test(
+	"書く画は、書く画の枠の真ん中が字の真ん中に来るように寄せ、前から読む向き（横を裏返す）に置く",
+	function()
+		local katachi = IchiyaEnshutsu.KATACHI.IchiyaHarai
+		local list = IchiyaEnshutsu.kakuOf(katachi, "力") :: { MojiKaku.Kaku }
+		chikai(list[1].x, 0)
+		chikai(list[1].y, 0)
+		-- 同じ形と字には同じ並びを返す
+		expect(IchiyaEnshutsu.kakuOf(katachi, "力")).toBe(list)
+		local zenbu = IchiyaEnshutsu.KATACHI.IchiyaHitofude
+		local hane = (MojiKaku.kakuOf("力") :: { MojiKaku.Kaku })[2]
+		local cx = MojiKaku.nakaOf(MojiKaku.kakuOf("力") :: { MojiKaku.Kaku })
+		local x = IchiyaEnshutsu.okiOf(zenbu, (IchiyaEnshutsu.kakuOf(zenbu, "力") :: { MojiKaku.Kaku })[2], 1)
+		-- 縦の撥ねは字の右（読む人から見て）。面の局所の X では左（-）
+		chikai(x, -(hane.x - cx) * zenbu.okisa)
+		expect(x < 0).toBe(true)
+		expect(IchiyaEnshutsu.kakuOf(katachi, "無")).toBe(nil)
+		expect(IchiyaEnshutsu.jiOf(enshutsuOf("IchiyaHarai"), 3)).toBe("力")
+	end
+)

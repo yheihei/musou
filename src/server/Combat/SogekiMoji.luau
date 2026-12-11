@@ -7,27 +7,25 @@
 -- - tobasu: 撃つ時に、字を帯の先へ Hayasa で飛ばして消す
 -- - kesu: 撃たずに終わった（型をやめた・撃つ将が倒れた・戦闘の外）時に字を消す
 -- 部品は当たり・接触・空間の問い合わせから外し、固定した芯に溶接する（芯を動かすと字ごと動く）
+-- 字の形・置き方・画を出す順と秒は、型の見た目と同じ共通の表（ReplicatedStorage.Shared の MojiKaku。#486）から読む
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local MojiKaku = require(ReplicatedStorage.Shared.MojiKaku)
 
 local SogekiMoji = {}
 
--- 字の画（「い」）。字の大きさに対する、画の中心の横と縦の位置・長さ・傾き（度）
-local KAKU = {
-	{ x = -0.25, y = 0.05, nagasa = 0.9, katamuki = 8 },
-	{ x = -0.12, y = -0.42, nagasa = 0.22, katamuki = -50 },
-	{ x = 0.28, y = 0.12, nagasa = 0.6, katamuki = -12 },
-}
--- 画の太さ（スタッド）、書き終えた後に光って太る先の太さ、現れた画の透明度、狙う秒のうち画を書き終えるまでの割合
+-- 書く字（「い」）と、画の太さ・光って太る先の太さ・透明度・書き終えるまでの割合（MojiKaku.IROHA）
 -- （光は Neon の部品だけで出す。サーバーの光の部品は Vfx.luau だけが作る決まり。#449）
-local FUTOSA = 0.45
-local HIKARU_FUTOSA = 0.8
-local TOMEI = 0.1
-local KAKIOWARI = 0.5
+local JI = "い"
+local KAKU = MojiKaku.kakuOf(JI) :: { MojiKaku.Kaku }
+local FUTOSA = MojiKaku.IROHA.futosa
+local HIKARU_FUTOSA = MojiKaku.IROHA.hikaruFutosa
+local TOMEI = MojiKaku.IROHA.tomei
+local KAKIOWARI = MojiKaku.IROHA.kakiowari
 
 -- 何字目か（色を順に回す）
 local ban = 0
@@ -65,29 +63,21 @@ function SogekiMoji.kaku(moto: Vector3, saki: Vector3, moji: Config.TobidoguMoji
 	shin.Parent = model
 	model.PrimaryPart = shin
 	for index, kaku in KAKU do
-		local part = buhin(Vector3.new(FUTOSA, moji.Okisa * kaku.nagasa, FUTOSA), color)
+		local x, y, nagasa, katamuki = MojiKaku.okiOf(kaku, moji.Okisa, false)
+		local part = buhin(Vector3.new(FUTOSA, nagasa, FUTOSA), color)
 		part.Transparency = 1
 		part.Massless = true
-		part.CFrame = cframe
-			* CFrame.new(kaku.x * moji.Okisa, kaku.y * moji.Okisa, 0)
-			* CFrame.Angles(0, 0, math.rad(kaku.katamuki))
+		part.CFrame = cframe * CFrame.new(x, y, 0) * CFrame.Angles(0, 0, katamuki)
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0 = shin
 		weld.Part1 = part
 		weld.Parent = part
 		part.Parent = model
 		-- 1 画ずつ現れる（筆で書く順）
-		local hitotsu = byo * KAKIOWARI / #KAKU
+		local okure, nagasaByo = MojiKaku.dasuOf(index, #KAKU, byo, KAKIOWARI)
 		TweenService:Create(
 			part,
-			TweenInfo.new(
-				math.max(hitotsu, 0.05),
-				Enum.EasingStyle.Linear,
-				Enum.EasingDirection.Out,
-				0,
-				false,
-				hitotsu * (index - 1)
-			),
+			TweenInfo.new(nagasaByo, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, okure),
 			{ Transparency = TOMEI }
 		):Play()
 		-- 書き終えたら、飛ぶまでの間に画が光って太る（予兆が強まる）
