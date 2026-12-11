@@ -396,7 +396,7 @@ test(
 	"伊賀4 の雑賀の敵将の持ち物 6 つは Meshy のメッシュ: 軸は直交し、握りが Handle の中心、先が Handle の前、軌跡の先は先の位置（#408）",
 	function()
 		-- 握りから先までの距離（Buki.luau の mitame の説明の値。軌跡の先 KisekiSaki と同じ）
-		local SAKI = { Kenju = 0.98, Shamisen = 1.56, Bachi = 0.78, NagisaMakimono = 0.57, Fude = 1.0, Kizuchi = 0.85 }
+		local SAKI = { Kenju = 0.98, Shamisen = 1.56, Bachi = 0.78, NagisaMakimono = 0.57, Fude = 2.66, Kizuchi = 0.85 }
 		for id, saki in SAKI do
 			expect(Buki.isBuki(id)).toBe(true)
 			expect(#(Buki.names[id] or "") > 0).toBe(true)
