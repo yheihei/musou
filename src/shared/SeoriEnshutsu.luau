@@ -55,7 +55,7 @@ local HASHIRU = { 0.35, 0.6, 0.85 }
 -- 横薙ぎの弧の半径（扇の半径に対する割合）・開き（扇の開きに対する割合）・高さ
 local NAGI_HANKEI = 0.75
 local NAGI_HIRAKI = 0.85
-local NAGI_TAKASA = 3.2
+local NAGI_TAKASA = 4
 -- 呪いの釘を打つ所（胸の前）と、打つ時刻（予備動作に対する割合）、飛んだ釘の届く所（判定の半径に対する割合）と高さ
 SeoriEnshutsu.MUNE = { mae = 1, migi = 0, takasa = 3.6 } :: Ten
 SeoriEnshutsu.KUGI_UCHI = { 0.3, 0.6, 0.9 }

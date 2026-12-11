@@ -44,9 +44,9 @@ KuonEnshutsu.TSUME_FUSHI = 4
 -- 爪の筋の面の前の位置（箱の前の長さに対する割合）、横の広がり（箱の幅の半分に対する割合）、上と下の端の高さ、筋どうしの間
 local TSUME_MAE = 0.5
 local TSUME_YOKO = 0.7
-local TSUME_UE = 5.2
-local TSUME_SHITA = 2.8
-local TSUME_AIDA = 0.75
+local TSUME_UE = 5.4
+local TSUME_SHITA = 3.9
+local TSUME_AIDA = 0.55
 -- 払いの弧の半径（扇の半径に対する割合）・開き（扇の開きに対する割合）・高さ
 local HARAI_HANKEI = 0.75
 local HARAI_HIRAKI = 0.85
@@ -55,7 +55,7 @@ local HARAI_TAKASA = 4
 local HAZE_TE: Ten = { mae = 1.2, migi = 0.8, takasa = 4.2 }
 local HAZE_JIMEN: Ten = { mae = 1.5, migi = 0, takasa = 0.4 }
 -- 巡る鬼火の高さと、上下に揺れる幅
-local WA_TAKASA = 3.6
+local WA_TAKASA = 4.2
 local WA_YURE = 0.4
 -- 弾けた鬼火が届く所（判定の半径に対する割合）
 local TOBU_SOTO = 0.9

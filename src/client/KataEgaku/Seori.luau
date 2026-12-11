@@ -165,10 +165,13 @@ end
 
 -- 釘を a から b へ Nobi 秒で飛ばし（先を向けて）、着いたら刺さったまま Nokori 秒で消す
 local function kugiWoTobasu(dogu: Dogu, def: KataEgakuDogu.Def, michi: { { a: Vector3, b: Vector3 } }, color: Color3)
-	local list: { { kugi: Part, a: Vector3, b: Vector3 } } = {}
+	local list: { { kugi: Part, a: Vector3, b: Vector3, ue: Vector3 } } = {}
 	for _, item in michi do
 		local kugi = dogu.buhin(Vector3.new(KUGI_FUTOSA, KUGI_FUTOSA, KUGI_NAGASA), color, 1)
-		table.insert(list, { kugi = kugi, a = item.a, b = item.b })
+		-- 真下へ落ちる釘（乱舞）は、上の向きを横にして向きを決める（真上・真下を向く lookAt は向きが定まらない）
+		local muki = item.b - item.a
+		local ue = if muki.Magnitude > 0.01 and math.abs(muki.Unit.Y) > 0.99 then Vector3.xAxis else Vector3.yAxis
+		table.insert(list, { kugi = kugi, a = item.a, b = item.b, ue = ue })
 	end
 	dogu.tasu({
 		hajime = os.clock(),
@@ -179,7 +182,9 @@ local function kugiWoTobasu(dogu: Dogu, def: KataEgakuDogu.Def, michi: { { a: Ve
 			for _, item in list do
 				local ichi = item.a:Lerp(item.b, a)
 				local muki = item.b - item.a
-				item.kugi.CFrame = if muki.Magnitude > 0.01 then CFrame.lookAt(ichi, ichi + muki) else CFrame.new(ichi)
+				item.kugi.CFrame = if muki.Magnitude > 0.01
+					then CFrame.lookAt(ichi, ichi + muki, item.ue)
+					else CFrame.new(ichi)
 				item.kugi.Transparency = dogu.toumeiOf(KUGI_TOUMEI, kosa or 0)
 					+ math.max(TEMAE_TOUMEI - KUGI_TOUMEI, 0) * dogu.temaeOf(ichi, TEMAE_HABA)
 			end
