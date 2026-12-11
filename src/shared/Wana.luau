@@ -133,16 +133,16 @@ local definitions: { [string]: StageTeigi } = {
 				mitame = "KayakuTaru",
 				hatsudo = { kyoten = "KuraHigashi", wariai = 0.4 },
 			},
-			-- 呪いの釘（4 段。瀬織が西の火薬蔵の周りに打つ）。蔵の中心の 50 × 50 へ外から入ると、2 秒の予兆（地域の枠の点滅）の
+			-- 呪いの釘（4 段。瀬織が西の火薬蔵の周りに打つ）。蔵の中心の 90 × 90（拠点の範囲より少し広い。#522）へ外から入ると、2 秒の予兆（地域の枠の点滅）の
 			-- 後、その時に中にいる味方の操作キャラと将の足が鈍る（呪いの行 Kugi）。掛け手は瀬織で、生きている間は打ち直し
-			-- （ModoruByo 秒）、倒すと消える。置物は藁人形を打ち付けた杭で、蔵の南（攻める側の尾根の鉄砲陣から来る道の西の脇。
+			-- （ModoruByo 秒）、倒すと消える。置物は藁人形を打ち付けた杭で、蔵の南の入口の外（攻める側の尾根の鉄砲陣から来る道の西の脇。
 			-- 地域の外）。先に壊せば、打ち直すまでかからない
 			{
 				id = "NoroiKugi",
 				name = "呪いの釘",
 				noroi = "Kugi",
 				chiiki = "KugiNishi",
-				okimono = { x = -16, z = 33 },
+				okimono = { x = -16, z = 52 },
 				dan = "Kayaku",
 				mitame = "NoroiKugi",
 				kakete = "KariSeori",
