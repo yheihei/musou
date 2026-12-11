@@ -186,8 +186,10 @@ function MokuhyoGyoController.start()
 		-- 残りの秒（#473）。行の幅（帯の幅。縮める前のピクセル）に、文・間・秒の札が入らなければ字を縮める（実際の字は
 		-- MOJI_MIN より小さくしない。#479）
 		local nokori = nokoriOf() ~= nil
+		-- TextBounds は帯の倍率（タッチの配置）を掛けた後の実際のピクセルなので、縮める前のピクセルへ戻して比べる（#526。
+		-- 戻さないとスマホで文の幅を倍率の分だけ短く見て、秒の札が文の末尾に重なった）
 		local gyoHaba = panel.AbsoluteSize.X / scale
-		local bunHaba = label.TextBounds.X
+		local bunHaba = label.TextBounds.X / scale
 		local aida, nokoriHaba = 0, 0
 		if nokori then
 			aida, nokoriHaba = math.ceil(moji * NOKORI_AIDA), math.ceil(moji * NOKORI_HABA)
@@ -196,7 +198,7 @@ function MokuhyoGyoController.start()
 				moji = math.max(math.floor(moji * gyoHaba / zentai), math.ceil(MOJI_MIN / scale))
 				label.TextSize = moji
 				label.Size = UDim2.new(1, 0, 0, moji + YOHAKU)
-				bunHaba = label.TextBounds.X
+				bunHaba = label.TextBounds.X / scale
 				aida, nokoriHaba = math.ceil(moji * NOKORI_AIDA), math.ceil(moji * NOKORI_HABA)
 			end
 		end
@@ -233,7 +235,7 @@ function MokuhyoGyoController.start()
 		local hidari = gyoHaba / 2 - bunHaba / 2 - yose
 		local migi = gyoHaba / 2 + bunHaba / 2 + aida + nokoriHaba - yose
 		if mikaeri then
-			local mikaeriHaba = mikaeriLabel.TextBounds.X
+			local mikaeriHaba = mikaeriLabel.TextBounds.X / scale
 			hidari = math.min(hidari, gyoHaba / 2 - mikaeriHaba / 2)
 			migi = math.max(migi, gyoHaba / 2 + mikaeriHaba / 2)
 		end
