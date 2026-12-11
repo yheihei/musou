@@ -12,6 +12,8 @@
 -- - 人物ごとの立ち姿（Ugoki の構え・Taiki の待機の姿・武器種の構え）は、写した役者を TachiKarada の入口に渡し、戦場の個体と
 --   同じ決まりで UgokiController・TaikiController・KamaeController が書く（止まっている間は立ち姿、歩く間は上の歩き。#495）。
 --   立ち姿の無い人物と R15 の体は上の待機のまま
+-- - カメラを切り替える時刻に出す役者は、切り替えより OKU_KOMA コマ先に置く（#521）。置いた最初のコマは骨がまだ書かれて
+--   いないので、立ち姿が書かれてから写す。同じ時刻のほかの手順（退場・カメラ・台詞）は台本の順のまま、待った後に進める
 -- - 再生中は、操作（移動・ジャンプ・攻撃・秘計）を止め、HUD を隠し、上下に黒帯を出し、
 --   プレイヤーのキャラクターと名札を自分の画面で隠す。移動とジャンプは、入力を高い優先度で吸い取り、
 --   自分のキャラクターの歩く速さと跳ぶ高さを 0 にして止める（PlayerModule は StarterPlayer の下にあり、
@@ -67,6 +69,9 @@ local FREEZE_INPUTS: { Enum.KeyCode } = {
 }
 -- プレイヤーのキャラクターを毎フレーム隠し直す処理の名前
 local HIDE_STEP = "EventSceneHide"
+-- カメラを切り替える前に、新しく出す役者を置いてから待つコマ数（#521）。立ち姿は物理を進める前に骨へ書かれ、武器種の構えの
+-- トラックは出た次のコマから流れるので、その分を待ってから切り替える
+local OKU_KOMA = 3
 
 -- PlayEventScene に添えて届く役者とカメラの位置（サーバーの EventSceneService.Setting）
 type Setting = {
@@ -369,7 +374,8 @@ local function appear(playback: Playback, name: string)
 		actor.walk = loadTrack(actor.model, actor.walkId, Enum.AnimationPriority.Movement)
 	end
 	if actor.idle then
-		actor.idle:Play()
+		-- 初めて流す待機は溶かし込まない（#521）
+		actor.idle:Play(0)
 	end
 end
 
@@ -559,18 +565,56 @@ local function run(playback: Playback)
 		end
 	end
 	local startedAt = if setting then setting.startedAt else workspace:GetServerTimeNow()
-	for _, item in EventScenes.schedule(playback.scene, joken) do
-		local delay = startedAt + item.at - workspace:GetServerTimeNow()
+	local function susumeru(step: EventScenes.Step)
+		local ok, err = pcall(execute, playback, step)
+		if not ok then
+			warn(`EventSceneController: {playback.scene.id} の {step.kind} を進められなかった: {err}`)
+		end
+	end
+	local items = EventScenes.schedule(playback.scene, joken)
+	local index = 1
+	while index <= #items do
+		local at = items[index].at
+		local delay = startedAt + at - workspace:GetServerTimeNow()
 		if delay > 0 then
 			task.wait(delay)
 		end
 		if token ~= myToken then
 			return
 		end
-		local ok, err = pcall(execute, playback, item.step)
-		if not ok then
-			warn(`EventSceneController: {playback.scene.id} の {item.step.kind} を進められなかった: {err}`)
+		-- 同じ時刻の手順の束
+		local last = index
+		local kirikae = items[index].step.kind == "Camera"
+		while last < #items and items[last + 1].at == at do
+			last += 1
+			kirikae = kirikae or items[last].step.kind == "Camera"
 		end
+		-- カメラを切り替える束では、まだ出ていない役者を先に置き、立ち姿が書かれるまで待ってから残りを進める（#521）
+		local saki: { [number]: boolean } = {}
+		if kirikae then
+			for i = index, last do
+				local step = items[i].step
+				local actor = if step.kind == "Appear" then playback.actors[step.yakusha or ""] else nil
+				if actor and not actor.model.Parent then
+					saki[i] = true
+					susumeru(step)
+				end
+			end
+			if next(saki) then
+				for _ = 1, OKU_KOMA do
+					RunService.Heartbeat:Wait()
+				end
+				if token ~= myToken then
+					return
+				end
+			end
+		end
+		for i = index, last do
+			if not saki[i] then
+				susumeru(items[i].step)
+			end
+		end
+		index = last + 1
 	end
 	-- 台本を終えたら、フェーズが変わるまで最後の画面のまま待つ
 	local remaining = startedAt

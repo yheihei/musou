@@ -10,7 +10,8 @@
 --   引く。当たりの瞬間の姿・刃の軌跡の間・影の輪の時刻は、速さ 1 の時と同じ所に来る。人物 ID・ステージ ID では分けない
 -- - 型の動きは全身に書く。付いてくる人物の攻撃は、歩いている間は上半身にだけ書く（足は下で流れている走りのまま）
 -- - 構え（Ugoki.KAMAE）は合図なしで、立って止まっていて、行動のモーションが流れていない間だけくり返す（止まっている速さと
---   行動の重みの境は Config.luau の Taiki 節と同じ）
+--   行動の重みの境は Config.luau の Taiki 節と同じ）。初めて書く体（出たばかりの個体・イベントシーンの役者）は、構えと立ち姿の
+--   度合いを溶かし込まずに目標から始める（#521。Taiki.yoseru）。その後の出入りは今までどおり寄せる
 -- - 戦場の個体のほか、TachiKarada の入口で渡された体（イベントシーンの役者。#495）にも同じ決まりで書く。渡された体は
 --   HumanoidRootPart を固定して台本が動かすので、速さは位置の変わりで測り、固定を倒れたとは見ない（TachiKarada.hayasaOf）
 -- - 持ち物を担ぐ人物（Ugoki.KATSUGU。餡音の団子の串。#207）は、構えの姿のうち担ぐ腕の骨だけを、歩いている・走っている間も
@@ -32,6 +33,7 @@ local Buki = require(ReplicatedStorage.Shared.Buki)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Karada = require(ReplicatedStorage.Shared.Karada)
 local KataHayasa = require(ReplicatedStorage.Shared.KataHayasa)
+local Taiki = require(ReplicatedStorage.Shared.Taiki)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
 local TachiKarada = require(script.Parent.Parent.TachiKarada)
@@ -92,6 +94,8 @@ type Entry = {
 	-- TachiKarada で渡された体か（#495）と、その体の前のコマの HumanoidRootPart の位置（速さを位置の変わりで測る）
 	yakusha: boolean,
 	mae: Vector3?,
+	-- まだ構えと立ち姿の度合いを一度も決めていないか（#521。骨が見つかって初めて決めるコマで false にする）
+	hajime: boolean,
 }
 
 -- 出ている影の輪。dai は透明な台、wa は輪の面、fuchi は外側の縁（付けない設定なら nil）、hajime は出した時刻（os.clock）
@@ -152,10 +156,6 @@ local function actionNoOmomi(animator: Animator?): number
 		end
 	end
 	return omomi
-end
-
-local function yoseru(ima: number, mokuhyo: number, haba: number): number
-	return ima + math.clamp(mokuhyo - ima, -haba, haba)
 end
 
 -- 値の列 atai の骨 index 番の Transform。Hips だけ位置を持つ（型紙の長さなので体の縮尺を掛ける）
@@ -347,6 +347,7 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 			kisekiTry = 0,
 			furu = false,
 			yakusha = TachiKarada.ka(model),
+			hajime = true,
 		}
 		entries[model] = entry
 	end
@@ -406,7 +407,7 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 	if yuzuru then
 		dosaMokuhyo = 0
 	end
-	current.dosa = yoseru(current.dosa, dosaMokuhyo, dt / Ugoki.IRI)
+	current.dosa = Taiki.yoseru(current.dosa, dosaMokuhyo, dt / Ugoki.IRI)
 	-- 武器の刃の軌跡は、型の動きの振りの間だけ（のけぞりなどへ譲っている間は出さない）
 	kisekiWoAwaseru(
 		current,
@@ -430,13 +431,16 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 	-- 構え
 	local kamae = Ugoki.clipOf(characterId, Ugoki.KAMAE)
 	local tomaru = tatsu and hayasa <= Config.Taiki.Hayasa
-	current.tachi = yoseru(current.tachi, if tomaru then 1 else 0, dt / Config.Taiki.Byo)
+	-- 初めて決めるコマは溶かし込まずに目標から（#521）
+	local hajime = current.hajime
+	current.hajime = false
+	current.tachi = Taiki.yoseru(current.tachi, if tomaru then 1 else 0, dt / Config.Taiki.Byo, hajime)
 	local kamaeMokuhyo = if kamae and tomaru and not yuzuru then 1 else 0
-	current.kamae = yoseru(current.kamae, kamaeMokuhyo, dt / Ugoki.KAMAE_IRI)
+	current.kamae = Taiki.yoseru(current.kamae, kamaeMokuhyo, dt / Ugoki.KAMAE_IRI, hajime)
 	-- 持ち物を担ぐ腕は、動いていても立っている間は構えの姿のまま
 	local katsuguHone = Ugoki.katsuguOf(characterId)
 	local katsuguMokuhyo = if katsuguHone and kamae and tatsu and not yuzuru then 1 else 0
-	current.katsugu = yoseru(current.katsugu, katsuguMokuhyo, dt / Ugoki.KAMAE_IRI)
+	current.katsugu = Taiki.yoseru(current.katsugu, katsuguMokuhyo, dt / Ugoki.KAMAE_IRI, hajime)
 
 	local dosaClip = current.clip
 	local kamaeOmomi, dosaOmomi = current.kamae, if dosaClip then current.dosa else 0

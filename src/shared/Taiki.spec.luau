@@ -34,6 +34,13 @@ test("度合いは一気に変えない", function()
 	expect(Taiki.yoseOf(1, 0, byo * 2)).toBe(0)
 end)
 
+test("初めて書く体は溶かし込まずに目標から始める（#521）", function()
+	expect(Taiki.yoseru(0, 1, 0.01, true)).toBe(1)
+	expect(Taiki.yoseru(1, 0, 0.01, true)).toBe(0)
+	expect(Taiki.yoseru(0, 1, 0.01, false)).toBeNear(0.01)
+	expect(Taiki.yoseOf(0, 1, 0, true)).toBe(1)
+end)
+
 test("膝は 2 本の骨の長さで決まり、届かない距離は縮める", function()
 	local along, hiza, d = Taiki.hizaOf(0.76, 0.72, 1.2)
 	expect(d).toBeNear(1.2)

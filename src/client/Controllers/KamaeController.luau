@@ -93,7 +93,8 @@ local function watch(character: Model, yakusha: boolean)
 			current = track
 		end
 	end
-	tachiTrack:Play(section.FadeTachi)
+	-- 初めて流す立ちの構えは溶かし込まない（#521。出たばかりの体・イベントシーンの役者は最初から構えで立つ）
+	tachiTrack:Play(0)
 	-- 渡された体の前のコマの位置
 	local mae: Vector3? = nil
 	local connection: RBXScriptConnection

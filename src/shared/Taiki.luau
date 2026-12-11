@@ -4,7 +4,7 @@
 -- ここは Roblox に依存しない部分だけを置く。
 --
 -- - 止まっていて、行動のモーションが流れておらず、型を出しておらず、反応の最中でない体だけ待機の姿にする（mokuhyoOf）
--- - 度合いは一気に変えず、Byo 秒で寄せる（行動へ切り替えるときは型のモーションへ戻す。yoseOf）
+-- - 度合いは一気に変えず、Byo 秒で寄せる（行動へ切り替えるときは型のモーションへ戻す。yoseOf）。初めて書く体だけは目標から始める（#521）
 
 local Config = require("./Config")
 
@@ -37,10 +37,18 @@ function Taiki.mokuhyoOf(jotai: Jotai): number
 	return 1
 end
 
--- 度合い omomi を目標 mokuhyo へ dt 秒の分だけ寄せる
-function Taiki.yoseOf(omomi: number, mokuhyo: number, dt: number): number
-	local haba = dt / Config.Taiki.Byo
-	return omomi + math.clamp(mokuhyo - omomi, -haba, haba)
+-- 度合い ima を目標 mokuhyo へ haba だけ寄せる。hajime（初めて書く体。出たばかりの個体・イベントシーンの役者）は、溶かし込まずに
+-- 目標から始める（#521。止まって出た体は最初のコマから立ち姿、歩いて出た体は最初から歩き）
+function Taiki.yoseru(ima: number, mokuhyo: number, haba: number, hajime: boolean?): number
+	if hajime then
+		return mokuhyo
+	end
+	return ima + math.clamp(mokuhyo - ima, -haba, haba)
+end
+
+-- 度合い omomi を目標 mokuhyo へ dt 秒の分だけ寄せる。hajime は yoseru と同じ
+function Taiki.yoseOf(omomi: number, mokuhyo: number, dt: number, hajime: boolean?): number
+	return Taiki.yoseru(omomi, mokuhyo, dt / Config.Taiki.Byo, hajime)
 end
 
 -- 腰の骨から足首までの 2 本の骨で届く膝の位置を、根元から足首へ向かう向きの上の距離 along と、そこから膝の向きへの高さ hiza で返す。

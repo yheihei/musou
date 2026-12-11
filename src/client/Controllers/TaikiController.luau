@@ -10,6 +10,7 @@
 -- - 顔を上げる処理（KaradaKaoController）は omomiOf の分だけ弱める（頭の向きは姿に含める）
 -- - TachiKarada の入口で渡された体（イベントシーンの役者。#495）にも同じ決まりで書く。渡された体は HumanoidRootPart を固定して
 --   台本が動かすので、速さは位置の変わりで測り、固定を倒れたとは見ない（TachiKarada.hayasaOf）
+-- - 初めて書く体は、度合いを溶かし込まずに目標から始める（#521。Taiki.yoseOf の hajime）
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -48,6 +49,8 @@ type Entry = {
 	-- TachiKarada で渡された体か（#495）と、その体の前のコマの HumanoidRootPart の位置（速さを位置の変わりで測る）
 	yakusha: boolean,
 	maeIchi: Vector3?,
+	-- まだ度合いを一度も決めていないか（#521。骨が見つかって初めて決めるコマで false にする）
+	hajime: boolean,
 }
 
 local entries: { [Model]: Entry } = setmetatable({}, { __mode = "k" }) :: any
@@ -247,6 +250,7 @@ local function step(model: Model, characterId: string, kata: boolean, now: numbe
 			ashikubi = 0,
 			mae = {},
 			yakusha = TachiKarada.ka(model),
+			hajime = true,
 		}
 		entries[model] = entry
 	end
@@ -281,7 +285,9 @@ local function step(model: Model, characterId: string, kata: boolean, now: numbe
 		kata = kata,
 		tatsu = tatsu,
 	})
-	current.omomi = Taiki.yoseOf(current.omomi, mokuhyo, dt)
+	-- 初めて決めるコマは溶かし込まずに目標から（#521。出たばかりの体・イベントシーンの役者は最初のコマから待機の姿）
+	current.omomi = Taiki.yoseOf(current.omomi, mokuhyo, dt, current.hajime)
+	current.hajime = false
 	if current.omomi > 0 then
 		kaku(current, pose, current.omomi, now)
 	end
