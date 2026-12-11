@@ -70,15 +70,16 @@ test(
 			hakatta[hyo] = id
 		end
 		expect(#hito).toBe(hyoKazu)
-		expect(#hito).toBe(13)
+		expect(#hito).toBe(14)
 		-- 道具は伊賀3 へ出撃して測る。岩爺は伊賀3 の首領の個体、咲耶は東曲輪の個体、狐白は 4 段の狐白でない者で測る。
 		-- 孫市（#469）と弁天（#488）・凪紗（#470）・イチヤ（#486）は伊賀4 へ出撃して測る
 		expect(table.find(hito, "KariNagisa") ~= nil).toBe(true)
 		expect(table.find(hito, "KariMagoichi") ~= nil).toBe(true)
 		expect(table.find(hito, "KariBenten") ~= nil).toBe(true)
 		expect(table.find(hito, "KariIchiya") ~= nil).toBe(true)
-		-- 久遠（#471）も伊賀4 へ出撃して測る
+		-- 久遠・瀬織（#471）も伊賀4 へ出撃して測る
 		expect(table.find(hito, "KariKuon") ~= nil).toBe(true)
+		expect(table.find(hito, "KariSeori") ~= nil).toBe(true)
 		expect(table.find(hito, "KariGanziJo") ~= nil).toBe(true)
 		expect(table.find(hito, "KariSakuyaJo") ~= nil).toBe(true)
 		expect(table.find(hito, "KariKohakuJo") ~= nil).toBe(true)
