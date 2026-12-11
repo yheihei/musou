@@ -2833,6 +2833,8 @@ export type KaiwaObiSection = {
 	ShiraseMachiKazu: number,
 	ShiraseMachiMax: number,
 	ShiraseWarikomiByo: number,
+	SakuKiriageByo: number,
+	SakuFudaMachiByo: number,
 	SerifuMachiMax: number,
 	OwariUchitoriByo: number,
 	OwariMachiMax: number,
@@ -14116,6 +14118,13 @@ local Config: Config = {
 		-- 台詞が続くとき、この秒数より長く待った知らせを、次の台詞の前に 1 件だけ出す（仮の値。知らせ 1 件の NoticeTime 4 秒と
 		-- 同じ。危機は待たずに次の台詞の前に、目標の指示は台詞の順番待ちのその番で出す。ObiJun.warikomuOf）
 		ShiraseWarikomiByo = 4,
+		-- 策の成否の札（「物見 成功」。#472）が、出している一般の台詞を切り上げるまでに待つ秒（TaihiSerifu.kiriageOf）。
+		-- PM の完了条件「段が済んでから札が見えるまで 5 秒以内」と、札 4.3 秒 + 成否の台詞 約 7 秒の後の見返りの一言を
+		-- 15 秒以内（#477）に収める仮の値
+		SakuKiriageByo = 3,
+		-- 成否の台詞が、届いてから札（workspace の Attribute）を待つ秒（#472。Attribute が台詞より後のコマに届いても、札を
+		-- 先に出す。値は Dankai 節の TaihiMachiByo と同じ見込み）。札がもう出ていれば、この秒は札の後ろに隠れる
+		SakuFudaMachiByo = 0.2,
 		-- 台詞が、出ている知らせの消えるのを待つ秒数の上限（仮の値。知らせは NoticeTime 4 秒、目標は BunByo 5 秒で消える。
 		-- 消えない知らせで台詞を止めないための安全の値で、過ぎたら帯の上に知らせを積んだまま台詞を出す）
 		SerifuMachiMax = 8,

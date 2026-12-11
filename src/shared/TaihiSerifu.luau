@@ -690,15 +690,27 @@ end
 -- （無ければ nil）が「先に出す」台詞で、出しているのが一般の戦闘の台詞（一時退避も）で、最短の表示秒 byo（省くと
 -- Config.luau の Serifu 節の SakiKiriageByo）を過ぎている時だけ true。出しているのが物語の行・最終離脱・討ち取り・
 -- 「先に出す」台詞（と、枠に出さない目標の指示・台本の間）なら、何秒たっても切らない（終わるのを待つ）。先頭が討ち取りや
--- 最終離脱の間も切らない（今までどおり、出している 1 本を最後まで出す）
-function TaihiSerifu.kiriageOf(dashiteiru: string, keika: number, sento: string?, byo: number?): boolean
-	if sento == nil or not Serifu.isSakidashi(sento) then
-		return false
-	end
+-- 最終離脱の間も切らない（今までどおり、出している 1 本を最後まで出す）。
+-- sakuMachi は、帯で待っている策の成否の札の待った秒（#472。ObiJun.sakuMachiOf。待っていなければ nil）。Config.luau の
+-- KaiwaObi 節の SakuKiriageByo 秒待ったら、同じ一般の戦闘の台詞を切り上げてよい（切るものと切らないものの分けは同じ）。順番待ちの
+-- 先頭が札をゆずらない台詞（fudaDake）の間は切らない（切っても札は出ない）
+function TaihiSerifu.kiriageOf(
+	dashiteiru: string,
+	keika: number,
+	sento: string?,
+	byo: number?,
+	sakuMachi: number?
+): boolean
 	if nokosu(dashiteiru) or Serifu.maOf(dashiteiru) ~= nil then
 		return false
 	end
-	return keika >= (byo or Config.Serifu.SakiKiriageByo)
+	if sento ~= nil and Serifu.isSakidashi(sento) then
+		return keika >= (byo or Config.Serifu.SakiKiriageByo)
+	end
+	if sakuMachi == nil or (sento ~= nil and TaihiSerifu.fudaDake(sento)) then
+		return false
+	end
+	return sakuMachi >= Config.KaiwaObi.SakuKiriageByo
 end
 
 -- 順番待ち queue から、今の状態と矛盾する台詞（suteru が true を返す台詞。判断は SerifuMujun.riyuOf。#184 の PM判断

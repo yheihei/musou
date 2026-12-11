@@ -299,6 +299,12 @@ function ObiKanri.shirase(shurui: ObiJun.Shurui, matome: string?, dasu: () -> ()
 	kaku()
 end
 
+-- SerifuController だけが呼ぶ。待っている策の成否の札（#472）の待った秒。待っていなければ nil（出している一般の台詞を
+-- 切り上げるか。TaihiSerifu.kiriageOf）
+function ObiKanri.sakuMachi(): number?
+	return ObiJun.sakuMachiOf(jotai, os.clock())
+end
+
 -- SerifuController だけが呼ぶ。次の台詞を出す前に、帯を知らせにゆずるか。yusen は次の台詞が一時退避・最終離脱・討ち取りか、
 -- sumi はこの台詞の間で、敵の将の撃破の札のほかの知らせにもうゆずったか、uchitori は次の台詞が討ち取りの台詞か
 -- （討ち取りの前に出すのは撃破の札だけ。待っている目標の指示も先に出さない。#213 の PM判断 2026-12-02 09:55。

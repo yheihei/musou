@@ -608,6 +608,21 @@ local sakidashiIds: { [string]: true } = {
 
 Serifu.sakidashiIds = sakidashiIds
 
+-- 表の台詞のうち、策の段が済んだ時の台詞（#472）。Kekka は成否の台詞で、札「物見 成功」の後に出す（順は ObiJun.luau の
+-- 「策が済んだ時の順」、動かすのはクライアントの SerifuController）。札の欄 sakuFuda のある段の、成否の最初の行をここに書く
+export type SakuSerifu = "Kekka"
+local sakuIds: { [string]: SakuSerifu } = {
+	Iga4MonomiSeiko = "Kekka",
+	Iga4MonomiShippai = "Kekka",
+	Iga4YodoSeiko = "Kekka",
+	Iga4YodoShippai = "Kekka",
+	Iga4KayakuSeiko = "Kekka",
+	Iga4KayakuShippai = "Kekka",
+	Iga4Inori = "Kekka",
+	Iga4AmagoiSeiko = "Kekka",
+	Iga4AmagoiShippai1 = "Kekka",
+}
+
 -- 台詞 ID の文。表に無ければ nil
 function Serifu.textOf(id: string): string?
 	return definitions[id]
@@ -664,6 +679,11 @@ end
 -- 台詞 ID が「先に出す」台詞か（sakidashiIds）。ほかの行と、表に無い ID は false
 function Serifu.isSakidashi(id: string): boolean
 	return sakidashiIds[id] == true
+end
+
+-- 策の段が済んだ時の台詞（sakuIds）の種類。ほかの行と、表に無い ID は nil
+function Serifu.sakuOf(id: string): SakuSerifu?
+	return sakuIds[id]
 end
 
 -- 台詞 ID が台本の「間」（何も出さずに枠を空ける行）なら、空けておく秒数。ほかは nil

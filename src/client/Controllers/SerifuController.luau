@@ -73,6 +73,9 @@
 --   確認用に、切り上げた回数（Kiriage）と最後に切り上げた台詞 ID（SaigoKiriageId）、「先に出す」台詞を帯に出した回数
 --   （SakiDashita）を ScreenGui の Attribute に、切り上げた時刻を帯の時刻の記録（印 S/。中身は切られた台詞 ID・話者・
 --   見せた秒）に書く
+-- - 策の成否の札（「物見 成功」。#472）が帯で待っている間も、出している一般の台詞を Config.luau の KaiwaObi 節の
+--   SakuKiriageByo 秒で切り上げる（同じ kiriageOf・同じ記録）。成否の台詞（Serifu.sakuOf の Kekka）は、届いてから
+--   SakuFudaMachiByo 秒は出さずに札を待つ
 -- - 置き場所と文字の大きさは KaiwaMado（ReplicatedStorage.Shared.KaiwaWaku）が画面の大きさと部品の位置から決める。長い台詞は
 --   折り返して枠を下へ伸ばし、文字を読めない大きさまで縮めない。画面の大きさ・タッチの配置が変わったら、出している台詞を
 --   新しい置き場所で出し直す
@@ -80,6 +83,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Characters = require(ReplicatedStorage.Shared.Characters)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
 local Moji = require(ReplicatedStorage.Shared.Moji)
@@ -245,8 +249,21 @@ function SerifuController.start()
 		end
 	end
 
+	-- 順番待ちの先頭が、届いたばかりの成否の台詞（#472。Serifu.sakuOf の Kekka）なら、札の Attribute が届くのを少し待つ。
+	-- 待つ間に届いた札は帯の待ちに入り、次の obiWoMatsu が台詞より先に出させる。帯を使わない画面では待たない
+	local function sakuFudaWoMatsu()
+		local saki = queue.items[1]
+		if saki and Serifu.sakuOf(saki.id) == "Kekka" and ObiKanri.tsukau() then
+			local nokori = saki.at + Config.KaiwaObi.SakuFudaMachiByo - os.clock()
+			if nokori > 0 then
+				task.wait(nokori)
+			end
+		end
+	end
+
 	-- 出した台詞 line を byo 秒見せて待つ（枠に収まらず分けた文は、この秒数を部分で分けて順に出す。KaiwaMado.matsu）。
-	-- 待つ間、順番待ちの先頭に「先に出す」台詞が待っていて、line を切り上げてよくなったら（TaihiSerifu.kiriageOf。#365）、
+	-- 待つ間、順番待ちの先頭に「先に出す」台詞が待っているか、帯で策の成否の札が待っていて（#472）、line を切り上げて
+	-- よくなったら（TaihiSerifu.kiriageOf。#365）、
 	-- 残りを待たずに戻る（切り上げたら true）。時刻を予約せず、毎コマ今の様子から決める（届いた時がまだ最短の表示秒の前でも、
 	-- 過ぎた所で切る）。待ちの終わりの印は 1 本ごとに持つ（切られた行の待ちが後で覚めても、次の行の待ちを終わらせない。
 	-- 枠には触らない。KaiwaMado.matsu）
@@ -261,10 +278,15 @@ function SerifuController.start()
 			local sento = queue.items[1]
 			local keika = os.clock() - hajime
 			if
-				sento
-				and current == line
+				current == line
 				and Serifu.isCurrent(queue, generation)
-				and TaihiSerifu.kiriageOf(line.id, keika, sento.id)
+				and TaihiSerifu.kiriageOf(
+					line.id,
+					keika,
+					if sento then sento.id else nil,
+					nil,
+					if ObiKanri.tsukau() then ObiKanri.sakuMachi() else nil
+				)
 			then
 				ObiKanri.rireki(string.format("S/ %s %s %.2f", line.id, line.speaker, keika))
 				gui.screen:SetAttribute("SaigoKiriageId", line.id)
@@ -284,6 +306,7 @@ function SerifuController.start()
 			-- 帯が空くのを待ってから次の 1 本を取り出す（待つ間に届いた最終離脱・討ち取りが先に出て、一時退避の期限も
 			-- 出す時に確かめる）。待つ間に矛盾した台詞も外し直す
 			if Serifu.isCurrent(queue, generation) then
+				sakuFudaWoMatsu()
 				obiWoMatsu(generation)
 				mujunWoHarau()
 			end

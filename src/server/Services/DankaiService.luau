@@ -55,7 +55,8 @@
 --   進む（#405 の PM判断 2026-12-08 09:10。今倒れているかを taoreteiru で Dankai.susumu に渡す。秒は進まず、段の番を読む
 --   狙撃も飛ばない）
 -- - 策の成否の札（#472。段の欄 sakuFuda）: 済んだ札の段を全部並べた値（SakuFuda.textOf）を workspace の Attribute
---   （SakuFuda.ATTRIBUTE）に書く。画面（HikeiNoticeController）が前の値と比べ、増えた段の札を知らせの並びに出す
+--   （SakuFuda.ATTRIBUTE）に書く。画面（HikeiNoticeController）が前の値と比べ、増えた段の札を知らせの並びに出す。段の効果
+--   （成否の台詞）より先に書く（札 → 成否の台詞の順に見せる。ObiJun.luau の「策が済んだ時の順」）
 -- - 番の間だけ守る将を留める（耐える段の条件の欄 tomeru。#447）: 評価のたびに Dankai.tomeruOf で今留める将を引き、持ち場
 --   （条件の拠点の中心）と半径を JoninService.setTomeru へ渡す。番が過ぎた・失敗が決まった・戦闘のフェーズでなくなったら
 --   放す（記録は Tomeru・TomeruOwari。窓口の DumpDankai の tomeru に、留めている将・半径・持ち場からの今の距離）
@@ -279,6 +280,11 @@ local function seigenKaku()
 	)
 end
 
+-- 済んだ策の札の段を Attribute に書く（#472。段の欄 sakuFuda。画面が前の値と比べて、増えた段の札を知らせの並びに出す）
+local function sakuFudaKaku()
+	workspace:SetAttribute(SakuFuda.ATTRIBUTE, if state then SakuFuda.textOf(state) else "")
+end
+
 -- 今の段の ID・目標の文・対象を Attribute に書く。兵器が拠点を待っている間は、文と対象を拠点を取りに行く指示に替える（#300）。
 -- 味方の将が伏兵に囲まれている間は、文と対象を将を救う指示に替える（#339。拠点を取りに行く指示より先）。
 -- 替えていた指示から元の目標へ戻った時は、今の段の指示の送り直しを予約する（modoshiMachi。送るのは torikaesuMinaosu）。
@@ -303,8 +309,7 @@ local function publish()
 	workspace:SetAttribute(IMA_ATTRIBUTE, if dan then dan.id else "")
 	-- 済んだ策の済み方（#405。失敗しうる段の成功・失敗）
 	workspace:SetAttribute(Dankai.SAKU_ATTRIBUTE, if current then Dankai.sakuTextOf(current) else "")
-	-- 済んだ策の札の段（#472。段の欄 sakuFuda。画面が前の値と比べて、増えた段の札を知らせの並びに出す）
-	workspace:SetAttribute(SakuFuda.ATTRIBUTE, if current then SakuFuda.textOf(current) else "")
+	sakuFudaKaku()
 	if bun then
 		local taisho = Dankai.taishoText(torikaesu)
 		workspace:SetAttribute(MOKUHYO_ATTRIBUTE, bun)
@@ -719,6 +724,8 @@ local function hyoka(kyosei: boolean?, shippai: boolean?)
 			nokosu("KyuchiOkosu", id)
 			kyuchiOkosu(id)
 		end
+		-- 策の成否の札は、段の効果の成否の台詞より先に届ける（#472。起こした窮地の不覚の台詞は「先に出す」台詞なので、その後）
+		sakuFudaKaku()
 		okosu(current, id)
 	end
 	local tsugi = kekka.tsugi
