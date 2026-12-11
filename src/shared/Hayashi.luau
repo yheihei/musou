@@ -400,8 +400,95 @@ KUMU.Take = function(api, model, m, base, _kasa)
 	end
 end
 
--- 木 m を、足元 base（ワールド）から model の下に組む。kasa は杉の葉の笠を作る関数（Studio のメッシュ。無ければ四角）
-function Hayashi.kumu(api: Api, model: any, m: Ki, base: any, kasa: (() -> any)?)
+----------------------------------------------------------------------------------------------------------------------
+-- メッシュの木（#468）。種類 → 形の並び（Roblox に上げた Model のアセット ID。Meshy で作った木）。形は種（seed）で選ぶ。
+-- 表が空の種類と、読めなかった形は、上の部品の組み立てに戻る
+
+Hayashi.MESH = {
+	Sugi = { 109184097169526 } :: { number },
+	Matsu = { 78975217975034, 109959055728841 } :: { number },
+	Momiji = { 79500060070002, 138500870423015 } :: { number },
+	Take = { 117809000762054, 116793445905482 } :: { number },
+}
+
+-- 地面へ沈める深さ（足元の根が浮かないように。高さに比べた割合）
+Hayashi.MESH_SHIZUMU = 0.02
+
+-- 種類 kind・種 seed の木の形の番号（1 から。形が無ければ nil）
+function Hayashi.katachiOf(kind: string, seed: number): number?
+	local list = (Hayashi.MESH :: any)[kind]
+	if not list or #list == 0 then
+		return nil
+	end
+	return 1 + math.floor(Hayashi.randOf(seed, 11, 7)() * #list) % #list
+end
+
+-- 木の形の写す元を返す関数を作る。load はアセット ID から Model を読む関数（Studio の InsertService:LoadAsset）。
+-- 写す元は、部品を当たり・接触・空間クエリなしにし、足元の真ん中を軸（Pivot）にした Model。読めない形は nil
+export type KiMoto = (kind: string, seed: number) -> any?
+
+function Hayashi.motoOf(api: Api, load: (assetId: number) -> any?): KiMoto
+	local cache: { [number]: any } = {}
+	local dame: { [number]: boolean } = {}
+	return function(kind: string, seed: number): any?
+		local index = Hayashi.katachiOf(kind, seed)
+		if not index then
+			return nil
+		end
+		local id = (Hayashi.MESH :: any)[kind][index]
+		if dame[id] then
+			return nil
+		end
+		local moto = cache[id]
+		if not moto then
+			local loaded = load(id)
+			if not loaded then
+				dame[id] = true
+				return nil
+			end
+			moto = api.Instance.new("Model")
+			moto.Name = `Ki{kind}{index}`
+			for _, d in loaded:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+					d.CanCollide = false
+					d.CanTouch = false
+					d.CanQuery = false
+					d.CastShadow = true
+				end
+			end
+			for _, child in loaded:GetChildren() do
+				child.Parent = moto
+			end
+			local cframe, size = moto:GetBoundingBox()
+			if size.Y <= 0 then
+				dame[id] = true
+				return nil
+			end
+			moto.WorldPivot = api.CFrame.new(cframe.Position - api.Vector3.new(0, size.Y / 2, 0))
+			moto:SetAttribute("Takasa", size.Y)
+			cache[id] = moto
+		end
+		return moto:Clone()
+	end
+end
+
+-- 木 m を、足元 base（ワールド）から model の下に組む。kasa は杉の葉の笠を作る関数（Studio のメッシュ。無ければ四角）。
+-- moto（Hayashi.motoOf）があり、その種類の形が読めれば、メッシュの木を高さ m.s に合わせて置く
+function Hayashi.kumu(api: Api, model: any, m: Ki, base: any, kasa: (() -> any)?, moto: KiMoto?)
+	local ki = if moto then moto(m.kind, m.seed) else nil
+	if ki then
+		local takasa = ki:GetAttribute("Takasa")
+		ki:ScaleTo(m.s / takasa)
+		ki:PivotTo(
+			api.CFrame.new(base - api.Vector3.new(0, m.s * Hayashi.MESH_SHIZUMU, 0)) * api.CFrame.Angles(0, m.yaw, 0)
+		)
+		for _, child in ki:GetChildren() do
+			child.Parent = model
+		end
+		ki:Destroy()
+		return
+	end
 	local kumu = KUMU[m.kind]
 	assert(kumu, `木の種類 {m.kind} は無い`)
 	kumu(api, model, m, base, kasa)

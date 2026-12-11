@@ -88,6 +88,8 @@ export type Env = {
 	now: () -> string,
 	-- 杉の葉の笠を作る（Studio はメッシュ。無ければ四角の部品）
 	kasa: (() -> any)?,
+	-- メッシュの木の写す元（Hayashi.motoOf。#468）
+	moto: any?,
 	-- 地形を描く仕事を始める（Studio は task.spawn）と、合間に 1 コマ休む
 	hajimeru: (fn: () -> ()) -> (),
 	yasumu: () -> (),
@@ -157,7 +159,14 @@ function Iga3Keshiki.buildMori(env: Env, ki: { any }, stamp: string): (any, numb
 		local model = Instance.new("Model")
 		model.Name = `{m.kind}{counts[m.kind]}`
 		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-		env.hayashi.kumu(Iga3Keshiki.API, model, m, Vector3.new(center.x + m.x, m.y, center.z + m.z), env.kasa)
+		env.hayashi.kumu(
+			Iga3Keshiki.API,
+			model,
+			m,
+			Vector3.new(center.x + m.x, m.y, center.z + m.z),
+			env.kasa,
+			env.moto
+		)
 		local kage = not env.iga3Chikei.kiNoKage(m)
 		if not kage then
 			kagenashi += 1
@@ -463,6 +472,7 @@ function Iga3Keshiki.studioEnv(): Env
 		return if ok then result else nil
 	end
 	local haichi = yomu("Haichi")
+	local hayashiMoto = yomu("Hayashi")
 	local kasa: (() -> any)? = nil
 	local AssetService = game:GetService("AssetService")
 	local ok, proto = pcall(function()
@@ -500,6 +510,14 @@ function Iga3Keshiki.studioEnv(): Env
 			return string.format("%04d%02d%02d-%02d%02d%02d", t.year, t.month, t.day, t.hour, t.min, t.sec)
 		end,
 		kasa = kasa,
+		moto = if hayashiMoto
+			then hayashiMoto.motoOf(Iga3Keshiki.API, function(assetId: number): any?
+				local yometa, loaded = pcall(function()
+					return game:GetService("InsertService"):LoadAsset(assetId)
+				end)
+				return if yometa then loaded else nil
+			end)
+			else nil,
 		taiyo = function(): (number, number, any)
 			local Lighting = game:GetService("Lighting")
 			return Lighting.ClockTime, Lighting.GeographicLatitude, Lighting:GetSunDirection()

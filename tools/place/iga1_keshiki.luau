@@ -1091,6 +1091,8 @@ end
 type Kumi = {
 	center: Vector3,
 	kasa: (() -> BasePart)?,
+	-- メッシュの木の写す元（Hayashi.motoOf。#468）
+	moto: any?,
 	effects: boolean,
 }
 
@@ -1357,7 +1359,7 @@ local BUILD: { [string]: (kumi: Kumi, model: Model, m: Mono, base: Vector3) -> (
 -- 林の木（杉・松・紅葉・竹）は共通の組み立て（Hayashi.kumu）
 for _, kind in Hayashi.SHURUI do
 	BUILD[kind] = function(kumi, model, m, base)
-		Hayashi.kumu(API, model, m :: any, base, kumi.kasa)
+		Hayashi.kumu(API, model, m :: any, base, kumi.kasa, kumi.moto)
 	end
 end
 
@@ -2352,7 +2354,17 @@ function Iga1Keshiki.run(mode: string, tameshi: boolean): string
 	task.spawn(function()
 		local ok, err = pcall(function()
 			if not chikeiDake then
-				local kumi: Kumi = { center = center, kasa = kasaMaker(), effects = true }
+				local kumi: Kumi = {
+					center = center,
+					kasa = kasaMaker(),
+					moto = Hayashi.motoOf(API, function(assetId: number): any?
+						local yometa, loaded = pcall(function()
+							return game:GetService("InsertService"):LoadAsset(assetId)
+						end)
+						return if yometa then loaded else nil
+					end),
+					effects = true,
+				}
 				local groups = Iga1Keshiki.build(list, kumi)
 				local parts = 0
 				for _, group in groups do
