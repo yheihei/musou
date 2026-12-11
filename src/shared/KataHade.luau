@@ -20,35 +20,39 @@ KataHade.AITE = "Aite"
 
 export type Dan = "Tsujo" | "Charge" | "Ranbu"
 
--- 型 ID → キャラクター ID（初めて引いた時に Kata 節から作る）
-local mochinushi: { [string]: string }? = nil
+-- 節 → 型 ID → 行（初めて引いた時に、Jinbutsu の行のある人物の型を Kata 節の Kojin・MikataKojin から集めて作る）。
+-- 同じ型を持つ人物が何人もいる（伊賀2 の仮の役の写しなど）ので、行のある人物から引く。行のある人物どうしで型が重なったら、
+-- ID の順で先の人物の行
+local hyoOf: { [Config.KataHadeSection]: { [string]: Config.KataHadeJinbutsuDef } } = setmetatable({}, { __mode = "k" }) :: any
 
-local function mochinushiOf(kataId: string): string?
-	local hyo = mochinushi
-	if not hyo then
-		local made: { [string]: string } = {}
+local function hyoWo(section: Config.KataHadeSection): { [string]: Config.KataHadeJinbutsuDef }
+	local found = hyoOf[section]
+	if found then
+		return found
+	end
+	local ids: { string } = {}
+	for characterId in section.Jinbutsu do
+		table.insert(ids, characterId)
+	end
+	table.sort(ids)
+	local made: { [string]: Config.KataHadeJinbutsuDef } = {}
+	for _, characterId in ids do
+		local row = section.Jinbutsu[characterId]
 		for _, kojin in { Config.Kata.Kojin or {}, Config.Kata.MikataKojin or {} } do
-			for characterId, kata in kojin do
-				for id in kata do
-					if not made[id] then
-						made[id] = characterId
-					end
+			for id in kojin[characterId] or {} do
+				if not made[id] then
+					made[id] = row
 				end
 			end
 		end
-		mochinushi = made
-		hyo = made
 	end
-	return (hyo :: { [string]: string })[kataId]
+	hyoOf[section] = made
+	return made
 end
 
 -- 型 kataId を持つ人物の行。行の無い人物・人物の型でない型は nil
 function KataHade.jinbutsuOf(kataId: string, section: Config.KataHadeSection?): Config.KataHadeJinbutsuDef?
-	local characterId = mochinushiOf(kataId)
-	if not characterId then
-		return nil
-	end
-	return (section or Config.KataHade).Jinbutsu[characterId]
+	return hyoWo(section or Config.KataHade)[kataId]
 end
 
 -- 型 def の技の重さ
