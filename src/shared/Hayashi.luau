@@ -412,8 +412,8 @@ Hayashi.MESH = {
 	Take = { 117809000762054, 116793445905482 } :: { number },
 }
 
--- 地面へ沈める深さ（足元の根が浮かないように。高さに比べた割合）
-Hayashi.MESH_SHIZUMU = 0.02
+-- 地面へ沈める深さ（斜面の谷側で根元が浮かないように。高さに比べた割合）
+Hayashi.MESH_SHIZUMU = 0.05
 
 -- 種類 kind・種 seed の木の形の番号（1 から。形が無ければ nil）
 function Hayashi.katachiOf(kind: string, seed: number): number?
