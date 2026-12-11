@@ -1301,6 +1301,11 @@ export type ShubiChuoSection = {
 	Kigen: number,
 }
 
+export type EventSceneMachiSection = {
+	Jogen: number,
+	Koma: number,
+}
+
 export type EventSceneYoriSection = {
 	Fov: number,
 	YakushaTakasa: number,
@@ -3708,6 +3713,7 @@ export type Config = {
 	Engun: EngunSection,
 	Tojo: TojoSection,
 	ShubiChuo: ShubiChuoSection,
+	EventSceneMachi: EventSceneMachiSection,
 	EventSceneYori: EventSceneYoriSection,
 	Jittaikaken: JittaikakenSection,
 	Kata: KataSection,
@@ -7646,6 +7652,13 @@ local Config: Config = {
 		Hankei = 8, -- 歩ける点からこの半径の中に個体を出す（体が重ならない広さ）
 		-- 煙を出してから体を出すまでを待つ上限の秒。これを過ぎた煙の予約は捨てて、出し直すときに煙から出し直す
 		Kigen = 2,
+	},
+
+	-- イベントシーンでカメラを切り替える前に、新しく出す役者の体が見える状態になるのを待つ決まり（#521。EventSceneController）。
+	-- どちらも Studio の録画で見て直す仮の値（カットごとの待った秒は出力の [SceneKeisoku]）
+	EventSceneMachi = {
+		Jogen = 0.8, -- 待つ上限の秒。過ぎたら体が見えていなくても切り替える（次の手順の時刻が先なら、そこまで）
+		Koma = 3, -- 体の素材を読み終えてから切り替えるまでに描くコマ数
 	},
 
 	-- イベントシーンの寄せたショット（#415 の PM判断 2026-12-09 17:10 の side④。シーンの欄 yori。EventScenes.yoriOf）。

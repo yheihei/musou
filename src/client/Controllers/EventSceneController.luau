@@ -12,8 +12,15 @@
 -- - 人物ごとの立ち姿（Ugoki の構え・Taiki の待機の姿・武器種の構え）は、写した役者を TachiKarada の入口に渡し、戦場の個体と
 --   同じ決まりで UgokiController・TaikiController・KamaeController が書く（止まっている間は立ち姿、歩く間は上の歩き。#495）。
 --   立ち姿の無い人物と R15 の体は上の待機のまま
--- - カメラを切り替える時刻に出す役者は、切り替えより OKU_KOMA コマ先に置く（#521）。置いた最初のコマは骨がまだ書かれて
---   いないので、立ち姿が書かれてから写す。同じ時刻のほかの手順（退場・カメラ・台詞）は台本の順のまま、待った後に進める
+-- - カメラを切り替える時刻に出す役者は、切り替えより先に置き、体が見える状態を待ってから切り替える（#521）。待つのは、体の
+--   素材（メッシュ・絵・立ち姿のモーション）の先読みが済むことと、その後に描いたコマの数（Config.luau の EventSceneMachi 節）。
+--   「描き終えた」を直に言う API は無いので、この 2 つで見る。素材は、シーンの始めに全部のカットの役者と、続けて流すシーン
+--   （tsugi）の役者の分を読み始めておく。同じ時刻のほかの手順（退場・カメラ・台詞）は台本の順のまま、待った後に進める
+-- - 待ちは上限の秒か次の手順の時刻で切り上げて切り替える（描画が止まっていても進む）。手順の時刻は開始時刻から数えるので、
+--   待った分は次の手順へ持ち越さない
+-- - 役者の名札は、体が見える状態になるまで消しておく。待ちの様子はカットごとに出力の [SceneKeisoku] の 1 行に残す
+-- - 出撃の暗転（AntenClient）の幕が残っている間に始まったシーンは、最初のカットに切り替えるまで自分の黒で隠し、切り替えて
+--   から明ける。続けて流すシーンでは、最初のカットに切り替えるまで前のシーンの役者を残す（役者のいない画を見せない）
 -- - 再生中は、操作（移動・ジャンプ・攻撃・秘計）を止め、HUD を隠し、上下に黒帯を出し、
 --   プレイヤーのキャラクターと名札を自分の画面で隠す。移動とジャンプは、入力を高い優先度で吸い取り、
 --   自分のキャラクターの歩く速さと跳ぶ高さを 0 にして止める（PlayerModule は StarterPlayer の下にあり、
@@ -23,17 +30,21 @@
 -- - 途中で人が抜けても、写した役者で最後まで進める
 -- - 暗転の手順（Anten。#415）は、黒帯と同じ画面の全面の黒を time 秒で濃くし、シーンを片付けるまで黒のまま残す
 
+local ContentProvider = game:GetService("ContentProvider")
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
+local AntenClient = require(script.Parent.Parent.AntenClient)
 local Dialogue = require(script.Parent.Parent.Dialogue)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local TachiKarada = require(script.Parent.Parent.TachiKarada)
@@ -69,9 +80,6 @@ local FREEZE_INPUTS: { Enum.KeyCode } = {
 }
 -- プレイヤーのキャラクターを毎フレーム隠し直す処理の名前
 local HIDE_STEP = "EventSceneHide"
--- カメラを切り替える前に、新しく出す役者を置いてから待つコマ数（#521）。立ち姿は物理を進める前に骨へ書かれ、武器種の構えの
--- トラックは出た次のコマから流れるので、その分を待ってから切り替える
-local OKU_KOMA = 3
 
 -- PlayEventScene に添えて届く役者とカメラの位置（サーバーの EventSceneService.Setting）
 type Setting = {
@@ -93,6 +101,11 @@ type Actor = {
 	idle: AnimationTrack?,
 	walk: AnimationTrack?,
 	tween: Tween?,
+	-- 体が見える状態になるまで消しておく名札
+	nafuda: { BillboardGui },
+	-- 素材の先読みが済んだか（読めなかった物があっても、読み終えたら true）と、読めなかった物の数
+	yometa: boolean,
+	shippai: number,
 }
 
 type Playback = {
@@ -104,6 +117,10 @@ type Playback = {
 	cameraTween: Tween?,
 	-- 隠したプレイヤーの名札
 	hiddenTags: { BillboardGui | ParticleEmitter },
+	-- 最初のカットに切り替えるまで残す、続けて流す前のシーン
+	mae: Playback?,
+	-- 最初のカットに切り替えるまで、自分の黒で隠しているか
+	kuro: boolean,
 }
 
 type Letterbox = {
@@ -305,6 +322,75 @@ local function loadTrack(model: Model, animationId: string?, priority: Enum.Anim
 	return track
 end
 
+-- 体 model の、読み込みを待つ素材を持つ部品。PreloadAsync が子孫まで読むかは公式の説明に無いので、部品を並べて渡す
+-- （SurfaceAppearance は渡しても読まれないので入れない）
+local function sozaiOf(model: Model): { Instance }
+	local result: { Instance } = {}
+	for _, descendant in model:GetDescendants() do
+		if
+			descendant:IsA("MeshPart")
+			or descendant:IsA("DataModelMesh")
+			or descendant:IsA("Decal")
+			or descendant:IsA("Clothing")
+		then
+			table.insert(result, descendant)
+		end
+	end
+	return result
+end
+
+-- 素材 list を読み終えるまで待ち、読めなかった物の数を返す
+local function yomikomu(list: { Instance }): number
+	local shippai = 0
+	local ok = pcall(function()
+		ContentProvider:PreloadAsync(list, function(_, status: Enum.AssetFetchStatus)
+			if status ~= Enum.AssetFetchStatus.Success then
+				shippai += 1
+			end
+		end)
+	end)
+	return if ok then shippai else shippai + 1
+end
+
+-- 役者 actor（キャラクター characterId）の体と、止まっている間の姿のモーションを読み始める。読み終えたら actor.yometa を立てる
+local function sakiyomi(actor: Actor, characterId: string)
+	task.spawn(function()
+		local list = sozaiOf(actor.model)
+		for _, content in
+			{ actor.idleId or "", Motions.kamaeContentOf(MotionPlayer.tests(), characterId, "Tachi") or "" }
+		do
+			if content ~= "" then
+				local animation = Instance.new("Animation")
+				animation.AnimationId = content
+				table.insert(list, animation)
+			end
+		end
+		actor.shippai = yomikomu(list)
+		actor.yometa = true
+	end)
+end
+
+-- 続けて流すシーン（tsugi）の NPC の役者の体を、雛形から読み始めておく
+local function tsugiYomi(scene: EventScenes.EventScene, joken: EventScenes.Joken?)
+	local tsugi = EventScenes.get(scene.tsugi)
+	local templates = ReplicatedStorage:FindFirstChild("Yakusha")
+	if not tsugi or not templates then
+		return
+	end
+	for _, name in EventScenes.yakushaOf(tsugi, joken) do
+		local template = templates:FindFirstChild(name)
+		if template and template:IsA("Model") then
+			task.spawn(yomikomu, sozaiOf(template))
+		end
+	end
+end
+
+local function nafudaMiseru(actor: Actor, miseru: boolean)
+	for _, tag in actor.nafuda do
+		tag.Enabled = miseru
+	end
+end
+
 -- 雛形を写して役者を作る。まだ出さない
 local function createActor(characterId: string): Actor?
 	local templates = ReplicatedStorage:WaitForChild("Yakusha", TEMPLATE_TIMEOUT)
@@ -323,17 +409,21 @@ local function createActor(characterId: string): Actor?
 	if animate and animate:IsA("LocalScript") then
 		animate.Enabled = false
 	end
+	local nafuda: { BillboardGui } = {}
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			descendant.CanCollide = false
 			descendant.CanTouch = false
 			descendant.CanQuery = false
+		elseif descendant:IsA("BillboardGui") and descendant.Enabled then
+			descendant.Enabled = false
+			table.insert(nafuda, descendant)
 		end
 	end
 	root.Anchored = true
 	model.PrimaryPart = root
 	TachiKarada.tsukeru(model)
-	return {
+	local actor: Actor = {
 		model = model,
 		root = root,
 		home = root.CFrame,
@@ -342,7 +432,12 @@ local function createActor(characterId: string): Actor?
 		idle = nil,
 		walk = nil,
 		tween = nil,
+		nafuda = nafuda,
+		yometa = false,
+		shippai = 0,
 	}
+	sakiyomi(actor, characterId)
+	return actor
 end
 
 -- 水平の向き。上下の成分しか無ければ北
@@ -388,6 +483,41 @@ local function exit(playback: Playback, name: string)
 		actor.tween:Cancel()
 	end
 	actor.model.Parent = nil
+	nafudaMiseru(actor, false)
+end
+
+-- 置いた役者 actors の体が見える状態になるまで待つ。全員の素材を読み終えてから、Config.luau の EventSceneMachi 節の Koma
+-- コマを描き、同じ数だけ物理のコマも進んだら true（立ち姿は物理を進める前に骨へ書かれ、武器種の構えのトラックは出た次の
+-- コマから流れる）。jogen 秒が過ぎたか、シーンが終わったら待つのをやめて false。2 つ目は描いたコマの数
+local function mieruMatsu(playback: Playback, actors: { Actor }, jogen: number): (boolean, number)
+	local koma = Config.EventSceneMachi.Koma
+	local shimekiri = os.clock() + jogen
+	local byoga, butsuri = 0, 0
+	local yometa, mieru = false, false
+	-- 描画が止まっている間（ウィンドウの最小化など）は PreRender が来ないので、来るのを待たずに数だけ数える
+	local connection = RunService.PreRender:Connect(function()
+		byoga += 1
+	end)
+	while token == playback.token do
+		if not yometa then
+			yometa = true
+			for _, actor in actors do
+				yometa = yometa and actor.yometa
+			end
+			-- 読み終える前に描いたコマは、体が写っているとは限らないので数えない
+			byoga = 0
+		end
+		if yometa and byoga >= koma and butsuri >= koma then
+			mieru = true
+			break
+		elseif os.clock() >= shimekiri then
+			break
+		end
+		RunService.Heartbeat:Wait()
+		butsuri += 1
+	end
+	connection:Disconnect()
+	return mieru, byoga
 end
 
 -- 役者を、立ち位置から見て右へ x・前へ z スタッドの位置へ time 秒で歩かせる
@@ -503,7 +633,39 @@ local function execute(playback: Playback, step: EventScenes.Step)
 	end
 end
 
-local function stop()
+-- シーンの役者を片付ける（残していた前のシーンの役者も）
+local function katazukeru(playback: Playback)
+	for _, actor in playback.actors do
+		actor.model:Destroy()
+	end
+	playback.folder:Destroy()
+	if playback.mae then
+		katazukeru(playback.mae)
+		playback.mae = nil
+	end
+end
+
+-- 最初のカットに切り替えた。残していた前のシーンの役者を片付け、自分の黒を明ける（2 回目からは何もしない）
+local function saishoKirikaeta(playback: Playback)
+	if playback.mae then
+		katazukeru(playback.mae)
+		playback.mae = nil
+	end
+	if not playback.kuro then
+		return
+	end
+	playback.kuro = false
+	-- 同じ時刻に暗転の手順（Anten）があれば、そちらに任せる
+	if not antenTween then
+		local info = TweenInfo.new(Config.Anten.Fade, Enum.EasingStyle.Linear)
+		local tween = TweenService:Create(getLetterbox().anten, info, { BackgroundTransparency = 1 })
+		antenTween = tween
+		tween:Play()
+	end
+end
+
+-- 再生を終えて元に戻す。tsuzuku が true なら（続けて次のシーンを始める）、役者は片付けずに残す
+local function stop(tsuzuku: boolean?)
 	local playback = current
 	if not playback then
 		return
@@ -519,9 +681,10 @@ local function stop()
 		if actor.tween then
 			actor.tween:Cancel()
 		end
-		actor.model:Destroy()
 	end
-	playback.folder:Destroy()
+	if not tsuzuku then
+		katazukeru(playback)
+	end
 	RunService:UnbindFromRenderStep(HIDE_STEP)
 	showCharacters(playback)
 	local camera = workspace.CurrentCamera
@@ -564,7 +727,9 @@ local function run(playback: Playback)
 			end
 		end
 	end
+	tsugiYomi(playback.scene, joken)
 	local startedAt = if setting then setting.startedAt else workspace:GetServerTimeNow()
+	local nagasa = EventScenes.durationOf(playback.scene, joken)
 	local function susumeru(step: EventScenes.Step)
 		local ok, err = pcall(execute, playback, step)
 		if not ok then
@@ -589,38 +754,89 @@ local function run(playback: Playback)
 			last += 1
 			kirikae = kirikae or items[last].step.kind == "Camera"
 		end
-		-- カメラを切り替える束では、まだ出ていない役者を先に置き、立ち姿が書かれるまで待ってから残りを進める（#521）
+		-- 手順を進める。まだ出ていなかった役者を出したら、その役者を返す
+		local function dasu(step: EventScenes.Step): Actor?
+			local actor = if step.kind == "Appear" then playback.actors[step.yakusha or ""] else nil
+			local hatsu = actor ~= nil and actor.model.Parent == nil
+			susumeru(step)
+			return if actor and hatsu and actor.model.Parent then actor else nil
+		end
+		-- カメラを切り替える束では、まだ出ていない役者を先に置き、体が見える状態を待ってから残りを進める（#521）
 		local saki: { [number]: boolean } = {}
+		local oita: { Actor } = {}
 		if kirikae then
 			for i = index, last do
 				local step = items[i].step
 				local actor = if step.kind == "Appear" then playback.actors[step.yakusha or ""] else nil
 				if actor and not actor.model.Parent then
 					saki[i] = true
-					susumeru(step)
+					if dasu(step) then
+						table.insert(oita, actor)
+					end
 				end
 			end
-			if next(saki) then
-				for _ = 1, OKU_KOMA do
-					RunService.Heartbeat:Wait()
-				end
-				if token ~= myToken then
-					return
-				end
+		end
+		local mieta = false
+		if #oita > 0 then
+			-- 次の手順の時刻（後ろに無ければシーンの終わり）を越えて待たない
+			local tsugiAt = if last < #items then items[last + 1].at else nagasa
+			local nokori = startedAt + tsugiAt - workspace:GetServerTimeNow()
+			local hajime = os.clock()
+			local byoga
+			mieta, byoga = mieruMatsu(playback, oita, math.min(Config.EventSceneMachi.Jogen, nokori))
+			if token ~= myToken then
+				return
+			end
+			local yometa, shippai = 0, 0
+			for _, actor in oita do
+				yometa += if actor.yometa then 1 else 0
+				shippai += actor.shippai
+			end
+			print(
+				string.format(
+					"[SceneKeisoku] scene=%s at=%.2f okure=%.2f machi=%.2f byoga=%d yomi=%d/%d shippai=%d riyu=%s",
+					playback.scene.id,
+					at,
+					workspace:GetServerTimeNow() - startedAt - at,
+					os.clock() - hajime,
+					byoga,
+					yometa,
+					#oita,
+					shippai,
+					if mieta then "Mieta" else "Jogen"
+				)
+			)
+		end
+		local nafudaMachi: { Actor } = if mieta then {} else table.clone(oita)
+		if mieta then
+			for _, actor in oita do
+				nafudaMiseru(actor, true)
 			end
 		end
 		for i = index, last do
 			if not saki[i] then
-				susumeru(items[i].step)
+				local actor = dasu(items[i].step)
+				if actor then
+					table.insert(nafudaMachi, actor)
+				end
 			end
+		end
+		saishoKirikaeta(playback)
+		-- カメラを切り替えずに出した役者と、上限で切り替えたカットの役者の名札は、体が見える状態になってから（長くても上限の
+		-- 秒の後に）出す
+		for _, actor in nafudaMachi do
+			task.spawn(function()
+				mieruMatsu(playback, { actor }, Config.EventSceneMachi.Jogen)
+				if token == myToken and actor.model.Parent then
+					nafudaMiseru(actor, true)
+				end
+			end)
 		end
 		index = last + 1
 	end
+	saishoKirikaeta(playback)
 	-- 台本を終えたら、フェーズが変わるまで最後の画面のまま待つ
-	local remaining = startedAt
-		+ EventScenes.durationOf(playback.scene, joken)
-		+ END_TIMEOUT
-		- workspace:GetServerTimeNow()
+	local remaining = startedAt + nagasa + END_TIMEOUT - workspace:GetServerTimeNow()
 	if remaining > 0 then
 		task.wait(remaining)
 	end
@@ -630,12 +846,16 @@ local function run(playback: Playback)
 end
 
 local function start(sceneId: string, setting: Setting?)
-	stop()
 	local scene = EventScenes.get(sceneId)
 	if not scene then
+		stop()
 		warn(`EventSceneController: イベントシーン {sceneId} は EventScenes.luau の表に無い`)
 		return
 	end
+	local mae = current
+	-- 前のシーンが暗転の手順（Anten）の黒で終わっていたら、黒のまま次の最初のカットまでつなぐ
+	local kurai = mae ~= nil and getLetterbox().anten.BackgroundTransparency < 1
+	stop(true)
 	token += 1
 	local folder = Instance.new("Folder")
 	folder.Name = "EventSceneYakusha"
@@ -648,11 +868,23 @@ local function start(sceneId: string, setting: Setting?)
 		folder = folder,
 		cameraTween = nil,
 		hiddenTags = {},
+		mae = mae,
+		-- 出撃の暗転の幕がまだ残っている（明けるフェードの間も）
+		kuro = scene.steps ~= nil and setting ~= nil and (kurai or AntenClient.dashiteiru()),
 	}
 	current = playback
 	setControlsEnabled(false)
 	HUDController.setVisible(false)
 	showLetterbox(true)
+	if playback.kuro then
+		getLetterbox().anten.BackgroundTransparency = 0
+		-- 役者の雛形が届かない・準備に失敗したときも、黒のまま残さない
+		task.delay(TEMPLATE_TIMEOUT + Config.EventSceneMachi.Jogen, function()
+			if current == playback then
+				saishoKirikaeta(playback)
+			end
+		end)
+	end
 	if scene.steps and setting then
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
 		hideCharacters(playback)
