@@ -8,6 +8,8 @@
 --   すぐ求め直させる（ButaiService.refreshShiki）ので、started を聞く順（部隊を作るのが先か後か）で部隊の値が変わらない
 -- - 出来事は notify（種類・位置・得をする軍）で知らせる。戦闘のフェーズの外では受け付けない。
 --   下がる側の軍の量には、軍ごとの倍率（Config.Shiki.SageBairitsu。#233）が計算の中（Shiki.sageRyo）で掛かる。ここでは掛けない。
+--   上がる側の軍の量には、出撃しているステージと軍の倍率（Config.Shiki.StageAgeBairitsu。#517）が計算の中（Shiki.ageRyo）で
+--   掛かる。ここではステージ（StageService.getStage）を渡すだけで、倍率は掛けない。
 --   上忍の撃破は JoninService.defeated を受けてここで知らせる。拠点の陥落（#86・#90）と秘計（#93）は各処理が notify を呼ぶ
 -- - 軍全体の士気は ReplicatedStorage.Shiki（Configuration）の Attribute の Mikatagun・Tekigun でクライアントへ複製する。
 --   部隊の士気は ButaiService が部隊の Attribute の Shiki で複製する
@@ -97,7 +99,7 @@ end
 function ShikiService.ofButai(butai: Butai.Butai): number
 	local now = os.clock()
 	Shiki.prune(dekigotoList, now)
-	return Shiki.ofButai(gunShiki, butai, dekigotoList, now)
+	return Shiki.ofButai(gunShiki, butai, dekigotoList, now, nil, StageService.getStage())
 end
 
 -- 士気を上下させる出来事を知らせる。kind は種類、position は水平の位置、gun は得をする軍。
@@ -117,7 +119,7 @@ function ShikiService.notify(kind: Shiki.Kind, position: Shiki.Point, gun: Gun.G
 		at = os.clock(),
 	})
 	local mae = table.clone(gunShiki)
-	Shiki.applyToGun(gunShiki, kind, gun)
+	Shiki.applyToGun(gunShiki, kind, gun, nil, StageService.getStage())
 	for _, g in Gun.list do
 		kiroku(kind, g, mae[g], gunShiki[g], sensenOf(g, position))
 	end
@@ -128,7 +130,8 @@ end
 -- 途中で着く将が戦場に着いた（TochakuService）。軍 gun の軍全体の士気に倍率を掛け、知らせを出撃メンバー全員に送る。
 -- 掛けたら結果を返す。戦闘のフェーズの外と、この出撃で済ませていたら何もせず nil
 function ShikiService.tochakuKobu(gun: Gun.Gun): Shiki.Kobu?
-	local kobu = Shiki.tochakuKobu(kobuJotai, gunShiki, gun, StageService.getPhase() == "Battle")
+	local kobu =
+		Shiki.tochakuKobu(kobuJotai, gunShiki, gun, StageService.getPhase() == "Battle", nil, StageService.getStage())
 	if not kobu then
 		return nil
 	end
@@ -153,7 +156,7 @@ function ShikiService.ageru(gun: Gun.Gun, ryo: number, kind: string?, position: 
 	if StageService.getPhase() ~= "Battle" or not Gun.isGun(gun) then
 		return nil
 	end
-	local kekka = Shiki.ageru(gunShiki, gun, ryo)
+	local kekka = Shiki.ageru(gunShiki, gun, ryo, nil, StageService.getStage())
 	kiroku(kind or "Ageru", gun, kekka.mae, kekka.ato, sensenOf(gun, position))
 	ShikiService.ageKiroku = kekka
 	publishGun()
@@ -310,7 +313,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpShiki",
 		"",
-		"軍全体の士気、出撃しているステージ stage とその開始時の値 shoki、補正の残っている出来事（経過秒数つき）、部隊ごとの"
+		"軍全体の士気、出撃しているステージ stage とその開始時の値 shoki、上がる量の倍率 ageBairitsu、補正の残っている出来事（経過秒数つき）、部隊ごとの"
 			.. "士気を JSON で返す。tochakuKobu は途中で着いた将の"
 			.. "鼓舞（#184。済ませるまで無い）で、軍 gun・掛ける前 mae・掛けた後 ato・様子 yosu・知らせの文 shirase・"
 			.. "知らせを送った回数 kaisu",
@@ -326,17 +329,17 @@ local function registerDebugCommands()
 					elapsed = round(now - item.at),
 				})
 			end
+			local stageId = StageService.getStage()
 			local butai = {}
 			for _, item in ButaiService.list() do
 				table.insert(butai, {
 					id = item.id,
 					gun = item.gun,
-					shiki = round(Shiki.ofButai(gunShiki, item, dekigotoList, now)),
+					shiki = round(Shiki.ofButai(gunShiki, item, dekigotoList, now, nil, stageId)),
 					shikiHosei = item.shikiHosei,
 					doyo = item.doyo,
 				})
 			end
-			local stageId = StageService.getStage()
 			return HttpService:JSONEncode({
 				gun = { Mikatagun = round(gunShiki.Mikatagun), Tekigun = round(gunShiki.Tekigun) },
 				-- 出撃しているステージと、その開始時の値（#235）
@@ -344,6 +347,11 @@ local function registerDebugCommands()
 				shoki = {
 					Mikatagun = Shiki.shokiOf(stageId, "Mikatagun"),
 					Tekigun = Shiki.shokiOf(stageId, "Tekigun"),
+				},
+				-- 士気が上がる量に掛ける倍率（#517）
+				ageBairitsu = {
+					Mikatagun = Shiki.ageBairitsuOf(stageId, "Mikatagun"),
+					Tekigun = Shiki.ageBairitsuOf(stageId, "Tekigun"),
 				},
 				dekigoto = dekigoto,
 				butai = butai,

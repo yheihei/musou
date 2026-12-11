@@ -109,16 +109,22 @@ test("率いる上忍を失った部隊は残り、士気だけが下がる", fu
 end)
 
 test(
-	"引数を省くと Config.luau の倍率で下げる（敵軍の部隊は半分、味方軍の部隊は同じ）",
+	"士気の上がる量はステージと軍の表の倍率を掛け、表に無いステージ・軍は既定の倍率、0 以下はそのまま（#517）",
 	function()
-		local teki = newButai({ x = 0, z = 0 })
-		local mikata = newButai({ x = 0, z = 0 })
-		mikata.gun = "Mikatagun"
-		Butai.lowerShiki(teki, 10)
-		Butai.lowerShiki(mikata, 10)
-		expect(teki.shikiHosei).toBe(-10 * Config.Shiki.SageBairitsu.Tekigun)
-		expect(mikata.shikiHosei).toBe(-10 * Config.Shiki.SageBairitsu.Mikatagun)
-		expect(Config.Shiki.SageBairitsu).toEqual({ Mikatagun = 1, Tekigun = 0.5 })
+		local params = shikiParams(0.5)
+		params.AgeBairitsu = { Mikatagun = 1, Tekigun = 1 }
+		params.StageAgeBairitsu = { Iga4 = { Mikatagun = 0.5 } }
+		expect(Shiki.ageRyo("Mikatagun", 6, "Iga4", params)).toBe(3)
+		expect(Shiki.ageRyo("Tekigun", 6, "Iga4", params)).toBe(6)
+		expect(Shiki.ageRyo("Mikatagun", 6, "Iga1", params)).toBe(6)
+		expect(Shiki.ageRyo("Mikatagun", 6, nil, params)).toBe(6)
+		expect(Shiki.ageRyo("Mikatagun", -4, "Iga4", params)).toBe(-4)
+		-- 出来事では得をする軍の上がりにだけ掛かり、相手の軍の下がり（sageRyo）は変わらない
+		local gunShiki = { Mikatagun = 50, Tekigun = 50 }
+		Shiki.applyToGun(gunShiki, "KyotenKanraku", "Mikatagun", params, "Iga4")
+		local amount = params.Dekigoto.KyotenKanraku.Gun
+		expect(gunShiki.Mikatagun).toBe(50 + amount * 0.5)
+		expect(gunShiki.Tekigun).toBe(50 - amount * 0.5)
 	end
 )
 

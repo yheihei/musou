@@ -2276,6 +2276,8 @@ export type ShikiSection = {
 	Min: number,
 	Max: number,
 	SageBairitsu: { Mikatagun: number, Tekigun: number },
+	AgeBairitsu: { Mikatagun: number, Tekigun: number },
+	StageAgeBairitsu: { [string]: { [string]: number } },
 	StageInitial: { [string]: { [string]: number } },
 	Radius: number,
 	Duration: number,
@@ -13050,6 +13052,13 @@ local Config: Config = {
 		-- 率いる上忍を失った部隊（Butai 節の JoninGekihaShiki）、伏兵の奇襲（Fukuhei 節の KishuShiki）、大喝の動揺（Daikatsu 節の
 		-- Shiki）。それぞれの量は元のまま書いておき、上がる量には掛けない。敵軍 0.5 は仮で、落ち方の感じは本人が遊んで決める
 		SageBairitsu = { Mikatagun = 1, Tekigun = 0.5 },
+		-- 士気が上がる量に掛ける、上がる側の軍ごとの倍率（#517。本人の依頼 2026-12-11「伊賀4は味方の士気が増えやすすぎる。
+		-- 増え方2/3ぐらいに」）。全ステージの既定は AgeBairitsu、ステージと軍で替える値は StageAgeBairitsu（StageInitial と同じ
+		-- 持ち方。書いていないステージと軍は AgeBairitsu）。上げる入口（Shiki.ageRyo）で1回だけ掛ける: 下の Dekigoto の Gun・
+		-- Butai、段の効果 ShikiAgeru・窮地の Tasuketa・罠の ShikiHazusu・兵器の ShikiMamotta（Shiki.ageru）、途中で着く将の鼓舞の
+		-- 増えた分。それぞれの量は元のまま書いておく。ステージの値は末尾のステージのまとまりに書く
+		AgeBairitsu = { Mikatagun = 1, Tekigun = 1 },
+		StageAgeBairitsu = {},
 		Radius = 150, -- 出来事の補正が届く距離（スタッド）。出来事の位置で最大、この距離で 0 になる
 		Duration = 60, -- 出来事の補正が消えるまでの秒数。同じ速さで 0 へ戻る
 		-- 出来事の種類ごとの上下の量
@@ -15863,6 +15872,9 @@ do
 	-- 開始時の士気（Shiki 節の StageInitial。敵 60・味方 60）。敵は 60 から始める（#405 の PM判断 2026-12-08 09:10。前は 80 で、
 	-- 策を 2 つ落とすと上限の 100 に当たり、失敗の積み上がりが見えなかった）
 	Config.Shiki.StageInitial.Iga4 = { Tekigun = 60, Mikatagun = 60 }
+	-- 味方軍の士気が上がる量は 2/3（Shiki 節の StageAgeBairitsu。#517 の PM判断 2026-12-11。拠点の陥落 +5 → 約 +3.3、雨乞いの
+	-- 成功 +20 → 約 +13）。敵軍の上がり方と、両軍の下がり方は変えない
+	Config.Shiki.StageAgeBairitsu.Iga4 = { Mikatagun = 2 / 3 }
 	-- 罠（#407）の「鉄砲櫓の一斉射撃」（8 段。本山の鉄砲櫓の隊 TekiTeppo6 の飛び道具の種類。Tobidogu 節の Shurui の行）。
 	-- 鉄砲の行（Teppo）の写しに、櫓の上からの広い射線だけを書き替える: 帯の幅 5 → 14、射程 80 → 100（本山の木戸の口から
 	-- 櫓の拠点の中心までが 80）、帯の長さ 90 → 110。帯の数は 3 のまま（同時の帯の上限 ObiMax 8 は変えない）。狙う秒・
