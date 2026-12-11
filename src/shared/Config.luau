@@ -185,7 +185,18 @@ export type ShapeDef = {
 -- Hanafubuki は花吹雪（扇形と輪だけ。サーバーの Combat/Vfx.hanafubuki が判定の面へ花びらの粒を散らす。結の型。#208）。
 -- Kitsunebi は狐火の光る玉（直線だけ。#293）。Shuriken と同じ経路で判定の直線に沿って飛び、飛ぶ物だけが青白い玉と光と尾に替わる
 -- （部品だけで組む。値は Kata 節の Kitsunebi、飛ぶ物の Mitame の決まりは ShurikenMitame.luau、描くのは NageShurikenController）
-export type Mitame = "Shuriken" | "Kiseki" | "Kemuri" | "Shogeki" | "Hankyu" | "Funshutsu" | "Hanafubuki" | "Kitsunebi"
+-- Otonami は三味線の音の波（直線だけ。#488）。狐火と同じ経路で飛び、飛ぶ物が光る弧と音符の粒に替わる。大きさは判定の直線の Width
+-- （値は Kata 節の Otonami。幅が Kijun の時の大きさで、ほかの幅は幅に比べて大きくする。ShurikenMitame.okisaOf）
+export type Mitame =
+	"Shuriken"
+	| "Kiseki"
+	| "Kemuri"
+	| "Shogeki"
+	| "Hankyu"
+	| "Funshutsu"
+	| "Hanafubuki"
+	| "Kitsunebi"
+	| "Otonami"
 
 -- 技の判定1つ。発生（Startup）から Delay 秒後に出て、Repeat 回を Interval 秒ごとに繰り返す
 export type HitDef = {
@@ -1544,6 +1555,26 @@ export type KitsunebiDef = {
 	Kona: { Rate: number, Jumyo: { number }, Hayasa: { number }, Okisa: number, Iro: { number }, Tomei: number },
 }
 
+-- 三味線の音の波の見た目（#488。弁天の通常 3 段・チャージ）。判定の直線の幅が Kijun の時の大きさで、ほかの幅は 幅 / Kijun 倍にする
+-- （ShurikenMitame.okisaOf）。前・上へ反った光る弧（Beam）を Kazu 本、Aida ずつ後ろへ重ねる。Hiraki は弧の両端の間の、判定の幅に
+-- 対する割合（幅の外へ出さない）、Sori は弧の真ん中が前・上へ張り出す長さ、Futosa は弧の線の太さ。Iro は先頭の弧の色、AtoIro は
+-- 後ろの弧の色、Tomei は先頭の透明度（後ろほど薄い）。Onpu は弧の周りに浮かぶ音符の字（Moji を順に Kazu 個。Okisa は字の大きさ）、
+-- Kona は後ろへこぼれる光の粒。値は見た目の仮で、判定には関係しない
+export type OtonamiDef = {
+	Kijun: number,
+	Hiraki: number,
+	Sori: number,
+	Futosa: number,
+	Kazu: number,
+	Aida: number,
+	Iro: { number },
+	AtoIro: { number },
+	Tomei: number,
+	Hikari: { Iro: { number }, Akarusa: number, Todoku: number },
+	Onpu: { Moji: { string }, Kazu: number, Okisa: number, Iro: { number } },
+	Kona: { Rate: number, Jumyo: { number }, Hayasa: { number }, Okisa: number, Iro: { number }, Tomei: number },
+}
+
 -- 花吹雪の花びら（#208 の追加分。花びらの形の薄い部品を各端末が舞わせる。舞い方は Hanabira.luau）。Kazu・WaKazu は扇形と輪の
 -- 1 回の枚数、TouchBai は重い端末（スマホ・タブレット。Tanmatsu.omoiOf）で枚数に掛ける倍率、Jumyo は 1 枚の舞う秒（枚ごとに 0.75〜1 倍）、Dasu は出る時刻を
 -- ばらす秒、Uchi は届く先の内側の端（判定の端までの割合）、Uki は浮く高さ、Yure は横揺れの幅、Kie は終わりに薄くする割合、
@@ -1672,6 +1703,8 @@ export type KataSection = {
 	Hanafubuki: HanafubukiDef,
 	-- 狐火の光る玉の見た目（#293）
 	Kitsunebi: KitsunebiDef,
+	-- 三味線の音の波の見た目（#488）
+	Otonami: OtonamiDef,
 	-- 体の頭の上へ光の粒が昇る見た目（#410。祝詞の間の鉄砲隊。Vfx.noboruHikari）
 	NoboruHikari: NoboruHikariDef,
 }
@@ -10036,12 +10069,27 @@ local Config: Config = {
 			-- 士気 +2、65 まで）が士気を上げる時に出す（行の欄 kata）。祝詞の間は周りの雑賀の鉄砲隊の頭の上へ金の光の粒が昇る（Norito）。
 			-- 人物の動き（Ugoki）は #408 の体が入ってから同じ型 ID で足す。それまでは仮の体のまま、足元の予兆と体の光と当たりの
 			-- 見た目だけで出す。秒は人物の型の決まりで攻撃の速さで割らない（Tosoku。#410 の PM判断 2026-12-10 08:45）。当たりの形・
-			-- 威力・秒は開発の仮の値
+			-- 威力・秒は開発の仮の値。
+			-- 通常 3 段は三味線を弾いた音が飛ぶ当たり（#488。わいへい 2026-12-10「楽器を弾いてそのおとが飛んでくる感じで」）。
+			-- 1・2 段目は細い音の波、3 段目は太い波で、どれも前への直線（予兆は帯）を判定の見た目 Otonami（Kata 節の Otonami。
+			-- 大きさは直線の幅）が飛ぶ。間合いは中距離（12。単独で出せる型で待ちを持たない上限）。壁に遮られる（Saegirareru）。
+			-- 弾く手元の光（Enshutsu）は src/client/KataEgaku/Benten.luau（計算は BentenEnshutsu.luau）
 			KariBenten = {
-				-- 1 段目（撥打ち）。右手の撥を振りかぶって、踏み込んで前へ打ち下ろす。前の箱 8×6 なので、正面から外れて避ける
+				-- 1 段目（撥打ち）。撥を振り下ろして一撥弾くと、細い音の波が前へ飛ぶ（直線 長さ 16・幅 3.5・速さ 80）。帯の横へ出て避ける
 				BentenBachi = {
 					Tosoku = true,
-					Maai = 8,
+					Enshutsu = {
+						Kind = "BentenBachi",
+						Iro = { 255, 214, 120 },
+						Iro2 = { 255, 96, 70 },
+						Kazu = 6,
+						Nobi = 0.1,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Maai = 12,
 					Weight = 5,
 					YobiDosa = 0.4,
 					Active = 0.1,
@@ -10049,19 +10097,32 @@ local Config: Config = {
 					Fumikomi = 1.5,
 					Tsuibi = 20,
 					Tsugi = "BentenKaeshi",
+					Saegirareru = true,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 8, Width = 6 },
+							Shape = { Kind = "Line", Length = 16, Width = 3.5, Speed = 80 },
 							Power = 1,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Otonami",
 						},
 					},
 				},
-				-- 2 段目（返し撥）。撥を返して左から右へ払う。前の扇（半径 9・120 度）なので、背後へ回って避ける。続きだけで出す
+				-- 2 段目（返し撥）。撥を返して払い、もう一撥弾くと、細い音の波がもう 1 発飛ぶ（1 段目と同じ直線）。続きだけで出す
 				BentenKaeshi = {
 					Tosoku = true,
-					Maai = 9,
+					Enshutsu = {
+						Kind = "BentenKaeshi",
+						Iro = { 255, 214, 120 },
+						Iro2 = { 255, 96, 70 },
+						Kazu = 6,
+						Nobi = 0.1,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Maai = 12,
 					Weight = 0,
 					YobiDosa = 0.35,
 					Active = 0.1,
@@ -10069,32 +10130,47 @@ local Config: Config = {
 					Fumikomi = 1,
 					Tsuibi = 20,
 					Tsugi = "BentenTsurune",
+					Saegirareru = true,
 					Hits = {
 						{
-							Shape = { Kind = "Sector", Radius = 9, Angle = 120 },
+							Shape = { Kind = "Line", Length = 16, Width = 3.5, Speed = 80 },
 							Power = 1.1,
 							Reaction = "Flinch",
 							Tsuranuku = true,
 							Knockback = 8,
+							Mitame = "Otonami",
 						},
 					},
 				},
-				-- 3 段目（弦音）。三味線を胸の前へ構え直し、一撥強くかき鳴らして、足元の円（半径 9）の音の波で吹き飛ばす。予兆の
-				-- 0.6 秒で円の外へ下がる。後隙 0.9 秒が反撃の機会
+				-- 3 段目（弦音）。三味線を胸の前へ構え直し、一撥強くかき鳴らして、太い音の波（直線 長さ 18・幅 5・速さ 75）を飛ばし、
+				-- 当たると吹き飛ばす。予兆の 0.6 秒で帯の横へ出る。後隙 0.9 秒が反撃の機会
 				BentenTsurune = {
 					Tosoku = true,
-					Maai = 9,
+					Enshutsu = {
+						Kind = "BentenTsurune",
+						Iro = { 255, 214, 120 },
+						Iro2 = { 255, 96, 70 },
+						Kazu = 10,
+						Nobi = 0.12,
+						Nokori = 0.25,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.15,
+					},
+					Maai = 12,
 					Weight = 0,
 					YobiDosa = 0.6,
 					Active = 0.1,
 					Recovery = 0.9,
+					Saegirareru = true,
 					Hits = {
 						{
-							Shape = { Kind = "Ring", Inner = 0, Radius = 9, Height = 8 },
+							Shape = { Kind = "Line", Length = 18, Width = 5, Speed = 75 },
 							Power = 1.2,
 							Reaction = "Knockback",
 							Knockback = 55,
 							Futtobi = true,
+							Mitame = "Otonami",
 						},
 					},
 				},
@@ -11048,6 +11124,29 @@ local Config: Config = {
 				Okisa = 0.9,
 				Iro = { 130, 195, 255 },
 				Tomei = 0.25,
+			},
+		},
+		-- 三味線の音の波の見た目（#488。弁天の通常 3 段の細い波は幅 3.5、3 段目とチャージは太い波）。金の弧を朱の弧で追い、
+		-- 音符の字と金の粒を散らす。値は見た目の仮で、判定には関係しない
+		Otonami = {
+			Kijun = 3.5,
+			Hiraki = 0.9,
+			Sori = 1.2,
+			Futosa = 0.45,
+			Kazu = 3,
+			Aida = 0.9,
+			Iro = { 255, 226, 140 },
+			AtoIro = { 255, 96, 70 },
+			Tomei = 0.05,
+			Hikari = { Iro = { 255, 200, 120 }, Akarusa = 2.5, Todoku = 12 },
+			Onpu = { Moji = { "♪", "♫" }, Kazu = 2, Okisa = 1.6, Iro = { 255, 236, 190 } },
+			Kona = {
+				Rate = 40,
+				Jumyo = { 0.25, 0.45 },
+				Hayasa = { 1, 3 },
+				Okisa = 0.6,
+				Iro = { 255, 210, 130 },
+				Tomei = 0.3,
 			},
 		},
 		-- 地面から噴き上がる衝撃の見た目。値は見た目の仮で、判定には関係しない。1回の板は列ごとに Kazu 枚まで（輪は2列まで）

@@ -360,6 +360,59 @@ test("飛ぶ物の見た目は Shuriken と Kitsunebi で、回すのは手裏�
 end)
 
 test(
+	"見た目 Otonami（三味線の音の波。#488）は狐火と同じく飛んで回さず、大きさは判定の直線の幅で決まる",
+	function()
+		expect(ShurikenMitame.tobuOf("Otonami")).toBe(true)
+		expect(ShurikenMitame.mawaruOf("Otonami")).toBe(false)
+		local def = Config.Kata.Otonami
+		-- 幅が Kijun の時が 1 倍で、幅に比べて大きくなる。ほかの飛ぶ物と幅の分からない時は 1
+		expect(ShurikenMitame.okisaOf("Otonami", def.Kijun)).toBe(1)
+		expect(ShurikenMitame.okisaOf("Otonami", def.Kijun * 2)).toBe(2)
+		expect(ShurikenMitame.okisaOf("Otonami", nil)).toBe(1)
+		expect(ShurikenMitame.okisaOf("Otonami", 0)).toBe(1)
+		expect(ShurikenMitame.okisaOf("Kitsunebi", 8)).toBe(1)
+		expect(ShurikenMitame.okisaOf(nil, 8)).toBe(1)
+		-- 弧の両端は判定の幅の内
+		expect(def.Hiraki > 0 and def.Hiraki <= 1).toBe(true)
+		expect(def.Kazu >= 1 and def.Onpu.Kazu >= 0 and #def.Onpu.Moji >= 1).toBe(true)
+		for _, iro in { def.Iro, def.AtoIro, def.Hikari.Iro, def.Onpu.Iro, def.Kona.Iro } do
+			expect(#iro).toBe(3)
+		end
+		-- 見た目 Otonami は弁天の型の直線にだけ付く
+		local found: { [string]: boolean } = {}
+		local function collect(value: any, path: string)
+			if type(value) ~= "table" then
+				return
+			end
+			if value.Mitame == "Otonami" then
+				expect({ path, value.Shape.Kind } :: { any }).toEqual({ path, "Line" } :: { any })
+				found[path] = true
+			end
+			for key, child in value do
+				collect(child, `{path}.{key}`)
+			end
+		end
+		collect(Config, "Config")
+		for path in found do
+			expect({ path, string.find(path, "Config.Kata.Kojin.KariBenten.", 1, true) == 1 } :: { any }).toEqual(
+				{ path, true } :: { any }
+			)
+		end
+		expect(found["Config.Kata.Kojin.KariBenten.BentenBachi.Hits.1"]).toBe(true)
+		-- 続けて飛ばす発は、幅も同じものだけ数える
+		local function nageOf(haba: number): ShurikenMitame.Nage
+			return { at = 1, yaw = 0, length = 16, speed = 80, mitame = "Otonami", haba = haba }
+		end
+		local ni = nageOf(3.5)
+		ni.at = 1.3
+		expect(ShurikenMitame.renshaOf({ nageOf(3.5), ni })).toBe(2)
+		local futoi = nageOf(8)
+		futoi.at = 1.3
+		expect(ShurikenMitame.renshaOf({ nageOf(3.5), futoi })).toBe(1)
+	end
+)
+
+test(
 	"見た目 Kitsunebi はイズナの管狐の弾の直線にだけ付き、0.3 秒おきに 3 発を狐火の玉で投げる（#293）",
 	function()
 		local found = {}
@@ -429,7 +482,7 @@ test(
 	"続けて投げる数と間隔は、初発と同じ向き・長さ・速さ・見た目で同じ間隔の発だけを数える（#293）",
 	function()
 		local function nageAt(at: number, yaw: number?, mitame: Config.Mitame?): ShurikenMitame.Nage
-			return { at = at, yaw = yaw or 0, length = 30, speed = 90, mitame = mitame or "Shuriken" }
+			return { at = at, yaw = yaw or 0, length = 30, speed = 90, mitame = mitame or "Shuriken", haba = 3 }
 		end
 		local kara, karaMa = ShurikenMitame.renshaOf({})
 		expect(kara).toBe(0)

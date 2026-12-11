@@ -21,6 +21,8 @@
 -- - 飛ぶ物は判定の Mitame で選ぶ（#293）。Shuriken は武器の手裏剣のモデル、Kitsunebi は狐火の光る玉（部品だけで組む。値は
 --   Config.luau の Kata 節の Kitsunebi）。位置と時刻の決め方は同じで、玉は回さない（tobuOf・mawaruOf）。型の飛ぶ物の Mitame も
 --   個体の Attribute（KATA_NAGE_MITAME）で届く
+-- - Otonami は三味線の音の波（#488。弁天）。狐火と同じく部品で組み、回さない。大きさは判定の直線の幅で決める（okisaOf。値は
+--   Kata 節の Otonami）。型の幅は個体の Attribute（KATA_NAGE_HABA）で届く
 -- - 続けて投げる型（判定の Repeat。イズナの管狐の弾の 3 発。#293）は、型の始めに初発の時刻・数・間隔を書き（renshaOf）、
 --   クライアントが全部の発の時刻を並べて待つ（kataHasshaOf）。サーバーが投げなかった発から後だけを取り消す（yametaOf・torikesuOf）
 
@@ -41,10 +43,12 @@ ShurikenMitame.KATA_NAGE_YAMETA = "KataNageYameta"
 ShurikenMitame.KATA_NAGE_MITAME = "KataNageMitame"
 ShurikenMitame.KATA_NAGE_KAZU = "KataNageKazu"
 ShurikenMitame.KATA_NAGE_MA = "KataNageMa"
+-- 飛ぶ物の判定の直線の幅（#488。音の波の大きさ）。KATA_NAGE_AT より前に書く
+ShurikenMitame.KATA_NAGE_HABA = "KataNageHaba"
 
 -- 判定の直線に沿って物を飛ばす見た目（Config.Mitame）と、飛ぶ物を縦の軸の周りに回すか（#293）。手裏剣は回し、狐火の玉は回さない
--- （尾の向きがねじれる）
-local TOBU: { [string]: boolean } = { Shuriken = true, Kitsunebi = false }
+-- （尾の向きがねじれる）。音の波（#488）も回さない
+local TOBU: { [string]: boolean } = { Shuriken = true, Kitsunebi = false, Otonami = false }
 
 -- 取り消す時刻と投げる時刻を比べるときの、同じ時刻とみなす幅（秒）。続けて投げる間隔よりずっと短い
 local ONAJI_JIKOKU = 1e-3
@@ -58,8 +62,10 @@ export type Nage = {
 	-- 直線の長さ（スタッド）と飛ぶ速さ（スタッド/秒）
 	length: number,
 	speed: number,
-	-- 飛ぶ物の見た目（判定の Mitame。Shuriken か Kitsunebi。#293）
+	-- 飛ぶ物の見た目（判定の Mitame。Shuriken・Kitsunebi・Otonami。#293 #488）
 	mitame: Config.Mitame,
+	-- 直線の幅（スタッド。音の波の大きさ。#488）
+	haba: number,
 }
 
 -- 時刻 now の手裏剣の様子。Mada は投げる前、Tobu は飛んでいる間、Owari は飛び終えた後
@@ -102,7 +108,7 @@ function ShurikenMitame.kaitenOf(t: number): number
 	return math.rad(ShurikenMitame.KAITEN) * math.max(t, 0)
 end
 
--- 見た目 mitame が、判定の直線に沿って物を飛ばす見た目か（Shuriken と Kitsunebi。#293）
+-- 見た目 mitame が、判定の直線に沿って物を飛ばす見た目か（Shuriken・Kitsunebi・Otonami。#293 #488）
 function ShurikenMitame.tobuOf(mitame: string?): boolean
 	return mitame ~= nil and TOBU[mitame] ~= nil
 end
@@ -110,6 +116,15 @@ end
 -- 見た目 mitame の飛ぶ物を、縦の軸の周りに回すか（手裏剣だけ。#293）
 function ShurikenMitame.mawaruOf(mitame: string?): boolean
 	return mitame ~= nil and TOBU[mitame] == true
+end
+
+-- 見た目 mitame の飛ぶ物の大きさの倍率（#488）。音の波は判定の直線の幅 haba を Kata 節の Otonami の Kijun で割った倍率
+-- （幅の広い直線ほど大きな波）。ほかの飛ぶ物と、幅の分からないときは 1
+function ShurikenMitame.okisaOf(mitame: string?, haba: number?): number
+	if mitame ~= "Otonami" or haba == nil or haba <= 0 then
+		return 1
+	end
+	return haba / Config.Kata.Otonami.Kijun
 end
 
 -- タイムライン timeline（攻撃の速さで伸び縮みさせたもの）の中の、物を飛ばす見た目（tobuOf）の直線の判定を、投げる順に並べる。
@@ -128,6 +143,7 @@ function ShurikenMitame.nageOf(timeline: Config.ActionTimeline): { Nage }
 					length = shape.length,
 					speed = shape.speed,
 					mitame = mitame,
+					haba = shape.width,
 				})
 			end
 		end
@@ -192,6 +208,7 @@ function ShurikenMitame.renshaOf(list: { Nage }): (number, number)
 			or nage.length ~= first.length
 			or nage.speed ~= first.speed
 			or nage.mitame ~= first.mitame
+			or nage.haba ~= first.haba
 			or aida <= 0
 			or (index > 2 and math.abs(aida - ma) > ONAJI_JIKOKU)
 		then

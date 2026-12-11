@@ -3597,6 +3597,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Kata.Hanafubuki = Config.Kata.Hanafubuki
 	-- 狐火の光る玉の見た目（#293。値は ShurikenMitame.spec.luau が確かめる）
 	SNAPSHOT.Kata.Kitsunebi = Config.Kata.Kitsunebi
+	-- 三味線の音の波の見た目（#488。値は ShurikenMitame.spec.luau が確かめる）
+	SNAPSHOT.Kata.Otonami = Config.Kata.Otonami
 	-- 体の頭の上へ光の粒が昇る見た目（#410。祝詞の間の鉄砲隊。値は Iga4.spec.luau が確かめる）
 	SNAPSHOT.Kata.NoboruHikari = Config.Kata.NoboruHikari
 	-- 型の間、戦場を闇にする見た目（#299。値は Yami.spec.luau が確かめる）

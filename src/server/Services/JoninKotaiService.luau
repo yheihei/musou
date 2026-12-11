@@ -2396,7 +2396,7 @@ local function turnAreas(kotai: Kotai, run: Run, from: Vector3, to: Vector3)
 end
 
 -- 手裏剣を投げる型なら、クライアントが手元から描けるよう、投げる時刻・向き・届く長さ・速さを個体の Attribute に書く（#108）。
--- 飛ぶ物の見た目（判定の Mitame。手裏剣か狐火の玉）と、続けて投げる数と間隔も書く（#293。イズナの管狐の弾は 0.3 秒おきに 3 発。
+-- 飛ぶ物の見た目（判定の Mitame。手裏剣か狐火の玉か音の波）と直線の幅（#488）と、続けて投げる数と間隔も書く（#293。イズナの管狐の弾は 0.3 秒おきに 3 発。
 -- 時刻は初発だけを書き、クライアントが残りの発の時刻を並べる）。向きと届く長さは投げる時に読まれるので、予備動作の前半に狙いを
 -- 追う型（Tsuibi）は、狙いが変わるたびに mukiDake で向きと届く長さだけを書き直す（startRun の onAim）
 local function kataNageWo(kotai: Kotai, run: Run, mukiDake: boolean?)
@@ -2419,6 +2419,7 @@ local function kataNageWo(kotai: Kotai, run: Run, mukiDake: boolean?)
 	end
 	model:SetAttribute(ShurikenMitame.KATA_NAGE_HAYASA, nage.speed)
 	model:SetAttribute(ShurikenMitame.KATA_NAGE_MITAME, nage.mitame)
+	model:SetAttribute(ShurikenMitame.KATA_NAGE_HABA, nage.haba)
 	run.nageKazu, run.nageMa = ShurikenMitame.renshaOf(list)
 	model:SetAttribute(ShurikenMitame.KATA_NAGE_KAZU, run.nageKazu)
 	model:SetAttribute(ShurikenMitame.KATA_NAGE_MA, run.nageMa)
