@@ -491,6 +491,10 @@ export type SaihenMove = { butai: string, amount: number, created: boolean }
 -- 新しく帳簿に入れたか（呼ぶ側が将の位置に部隊を作り、将に率いさせる）
 export type GouryuMove = { butai: string, zoen: string, amount: number, created: boolean }
 
+-- 段の効果で満員に戻した兵（manin。#507）。butai は戻した部隊、amount は無償で足した兵、created は部隊を新しく帳簿に入れたか
+-- （呼ぶ側が戦場に部隊を作る）、hikiiru は上忍が率いる部隊か（作ったなら将の位置に作って率いさせ、そうでなければ配置の拠点に作る）
+export type ManinMove = { butai: string, amount: number, created: boolean, hikiiru: boolean }
+
 -- 再編先の様子（呼ぶ側が戦場から求める。mitooshi に渡す）
 export type SakiJokyo = {
 	-- 再編先を自分の軍が持っている
@@ -1934,6 +1938,67 @@ function Gundan.gouryu(state: State, butaiId: string): GouryuMove?
 	gundan.chudan = nil
 	gundan.kikenAt = nil
 	return { butai = id, zoen = butaiId, amount = amount, created = true }
+end
+
+-- 段の効果で上忍の軍団 gundanId の部隊を満員（定員 saihenMax）に戻す（#507 の PM判断「祈りの始めに祭壇を守る隊を満員に戻す」）。
+-- 足す兵は予備兵から出さず無償で、開始時の残兵力に足す（dashinaosu と同じ。総兵力は足した分だけ増え、検査は合う）。
+-- 軍団 ID は配置の部隊 ID のままなので、再編・増援で部隊 ID が変わっていても、部隊が全滅していても軍団から引ける。
+-- - 上忍が戦場にいて（健在・増援・突撃など）率いる部隊があれば、その部隊を定員まで足す
+-- - 上忍が戦場にいて率いる部隊が無ければ（全滅して増援を待つ・突撃）、定員の部隊を新しく作って率いさせ、健在に戻す
+--   （合流中の増援はそのまま。後で合流すれば定員を超える）
+-- - 上忍が倒れていれば（再起待ち・退場）、上忍なしで残った部隊のうち兵の多いものを定員まで足し、無ければ定員の部隊を新しく
+--   作る（上忍なし。再起は今の決まりのまま）。退場していたら、残兵力ができたので予備兵なしの再起待ちにする（gekiha と同じ形）
+-- もう定員なら amount 0 で返す。軍団が無い・上忍の軍団でない・定員が 0 なら nil
+function Gundan.manin(state: State, gundanId: string, now: number): ManinMove?
+	local gundan = state.gundan[gundanId]
+	if not gundan or gundan.kind ~= "Jonin" or gundan.saihenMax <= 0 then
+		return nil
+	end
+	local teiin = gundan.saihenMax
+	local taoreta = gundan.jotai == "Saikimachi" or gundan.jotai == "Taijo"
+	local saki: string? = nil
+	if not taoreta then
+		local led = gundan.butai
+		if led and gundan.heisu[led] ~= nil then
+			saki = led
+		end
+	else
+		-- 上忍なしで残った部隊のうち兵の多いもの（同じなら ID の順）
+		for butaiId, heisu in gundan.heisu do
+			local best = if saki then gundan.heisu[saki] else -1
+			if heisu > best or (heisu == best and saki ~= nil and butaiId < saki) then
+				saki = butaiId
+			end
+		end
+	end
+	if saki then
+		local amount = math.max(teiin - gundan.heisu[saki], 0)
+		gundan.heisu[saki] += amount
+		gundan.shoki += amount
+		return { butai = saki, amount = amount, created = false, hikiiru = not taoreta }
+	end
+	local id = newButaiId(state, gundan)
+	gundan.heisu[id] = teiin
+	state.butaiOf[id] = gundan.id
+	gundan.shoki += teiin
+	if taoreta then
+		if gundan.jotai == "Taijo" then
+			gundan.jotai = "Saikimachi"
+			gundan.gekihaAt = now
+			if gundan.yobihei <= 0 then
+				gundan.reason = "NoYobihei"
+			end
+		end
+	else
+		gundan.butai = id
+		gundan.jotai = "Kenzai"
+		gundan.saihensaki = nil
+		gundan.saihenAt = nil
+		gundan.reason = nil
+		gundan.chudan = nil
+		gundan.kikenAt = nil
+	end
+	return { butai = id, amount = teiin, created = true, hikiiru = not taoreta }
 end
 
 -- 再起待ちの軍団が今再起できるか（撃破されてから SaikiDelay 秒たち、予備兵がある）

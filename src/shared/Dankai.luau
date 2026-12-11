@@ -73,6 +73,8 @@
 --   |                  | （#405 の PM判断 2026-12-08 09:10。伊賀4 の最初の一斉射撃の、柵の列の煙と音）。斉射の時と同じ音と煙を |
 --   |                  | 1 隊に 1 つ出すだけで、射線の帯は出さず、誰にも当てず、隊の周期（狙う・込め直す）も変えない。戦場に |
 --   |                  | いない隊・雨で撃てない隊は飛ばす（TobidoguService が setKokaUke で受ける） |
+--   | Hojuu | 上忍が率いる部隊 butai（配置の部隊 ID = 軍団 ID）を、予備兵を使わず定員まで満員に戻す（#507。伊賀4 の最後の |
+--   |       | 祈りの始めの祭壇の守り）。部隊 ID が変わった・全滅した・将が倒れた隊も帳簿から引いて戻す（Gundan.manin） |
 -- - 量の名前（効果の欄 ryo・komenaoshi・nerai。#405）は、Config.luau の Dankai 節の Ryo の、そのステージの行の名前（ryoOf）。
 --   数値は表に書かず、名前で引く。ShikiAgeru は、欄 ryo を書けばその値、省けば今までどおり ShikiAge のその段の値
 -- - 条件つきの効果（効果の欄 moshi。#405）: moshi = { dan, shippai } を書いた効果は、段 dan（同じ段か前の段）が、shippai が
@@ -185,7 +187,8 @@ export type Koka = {
 		| "Tenki"
 		| "TobidoguKae"
 		| "HeikiKae"
-		| "TobidoguKarauchi",
+		| "TobidoguKarauchi"
+		| "Hojuu",
 	-- この効果を起こす条件（#405。冒頭の「条件つきの効果」）。省くと、段が成功でも失敗でも起こす
 	moshi: Moshi?,
 	-- MonAkeru・MonShimeru: 門 ID
@@ -216,6 +219,8 @@ export type Koka = {
 	-- Ugokidasu: 動き出させる部隊 ID（配置の mochiba の部隊。#367）
 	-- HeisuSongai: 兵数を減らす部隊 ID（配置の部隊）
 	-- TobidoguKarauchi: 斉射の音と煙だけを出す部隊 ID（配置の、飛び道具の欄 tobidogu のある部隊）
+	-- Hojuu: 満員（定員）に戻す部隊 ID（配置の、上忍が率いる部隊。#507。再編で部隊 ID が変わっていても、全滅していても、
+	-- 軍団の帳簿から引いて戻す。決まりは Gundan.manin）
 	butai: { string }?,
 	-- JoninKieru: 消す上忍のキャラクター ID（配置の部隊の上忍）
 	-- GekihaShirase: 倒されていれば撃破の知らせを出す上忍のキャラクター ID（配置の部隊の上忍）
@@ -1047,6 +1052,8 @@ definitions.Iga4 = {
 			},
 			joken = { shurui = "HeikiZenin", heikiList = IGA4_TOMOSHIBI },
 			koka = {
+				-- 最後の祈りの始めに、祭壇を守る岩爺・結の隊を満員に戻す（#507。急ぎ送りでも通しでも、祭壇の中の激戦を毎回起こす）
+				{ shurui = "Hojuu", butai = { "MikataGanzi", "MikataYui" } },
 				-- 最後の祈りの始めに、イチヤが中の柵から消えて、鉄砲隊を率いて祭壇へ押し寄せる（#505）
 				{ shurui = "JoninKieru", jonin = { "KariIchiya" }, kemuri = "Tojo" },
 				{ shurui = "Shutsugen", butai = { "TekiIchiyaInori", "TekiIchiyaTeppo" } },
@@ -2658,6 +2665,18 @@ function Dankai.check(
 					end
 					if koka.shurui == "SetsudanMenjo" and type(koka.on) ~= "boolean" then
 						table.insert(problems, `{stageId} の段 {dan.id} の効果 SetsudanMenjo の on が無い`)
+					end
+				elseif koka.shurui == "Hojuu" then
+					if not koka.butai or #koka.butai == 0 then
+						table.insert(problems, `{stageId} の段 {dan.id} の満員に戻す部隊が無い`)
+					end
+					for _, id in koka.butai or {} do
+						if butaiIds and not butaiIds[id] then
+							table.insert(
+								problems,
+								`{stageId} の段 {dan.id} の満員に戻す部隊 {id} が配置に無い`
+							)
+						end
 					end
 				elseif koka.shurui == "HeisuSongai" then
 					if not koka.butai or #koka.butai == 0 then

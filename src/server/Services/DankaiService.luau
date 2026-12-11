@@ -430,6 +430,16 @@ local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 			end
 			nokosu("Shutsugen", butaiId)
 		end
+	elseif koka.shurui == "Hojuu" then
+		-- 上忍が率いる部隊を満員に戻す（#507。伊賀4 の最後の祈りの始めの祭壇の守り）。部隊 ID は軍団 ID（配置の部隊 ID）で、
+		-- 再編で ID が変わった部隊・全滅した部隊・将が倒れた隊も帳簿から引いて戻す（GundanService.manin）
+		for _, gundanId in koka.butai or {} do
+			local bun, riyu = GundanService.manin(gundanId)
+			nokosu(if bun then "Hojuu" else "HojuuShippai", `{gundanId}:{bun or riyu or "-"}`)
+			if not bun then
+				warn(`[Dankai] 部隊 {gundanId} を満員に戻せなかった（{tostring(riyu)}）`)
+			end
+		end
 	elseif koka.shurui == "Ugokidasu" then
 		-- 開始時から持ち場で待っていた部隊（配置の mochiba。#367）を動き出させる（次の判断から配置の方針で動く。部隊を失った
 		-- 上忍も。もう倒れて退場していても、配置にあれば印だけ替える）

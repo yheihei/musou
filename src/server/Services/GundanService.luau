@@ -2074,6 +2074,86 @@ function GundanService.dasuMachi(butaiId: string, partySize: number?): boolean
 	return true
 end
 
+-- 段の効果 Hojuu（#507）。上忍の軍団 gundanId（配置の部隊 ID）の部隊を、予備兵を使わず定員まで満員に戻す（決まりは
+-- Gundan.manin）。先に戦場の兵数を帳簿へ合わせ（まだ数えていない損耗を数え）、帳簿を書いてから戦場の兵数を足す。部隊を作る時は、
+-- 上忍が率いるなら将の位置に作って率いさせ、上忍が倒れていれば配置の拠点に作る（方針は配置の部隊のものを継ぐ）。
+-- 記録に残す文を返す。戻せなければ nil と理由
+function GundanService.manin(gundanId: string): (string?, string?)
+	local current = state
+	if not current then
+		return nil, "NoGundan"
+	end
+	local gundan = Gundan.get(current, gundanId)
+	if not gundan then
+		return nil, "Nai"
+	end
+	local ids: { string } = {}
+	for butaiId in gundan.heisu do
+		table.insert(ids, butaiId)
+	end
+	for _, butaiId in ids do
+		local butai = ButaiService.get(butaiId)
+		if butai then
+			sync(current, butai)
+		end
+	end
+	local move = Gundan.manin(current, gundanId, os.clock())
+	if not move then
+		return nil, "NotJonin"
+	end
+	if not move.created then
+		if move.amount > 0 and not ButaiService.changeHeisu(move.butai, move.amount) then
+			addMondai(
+				`満員に戻す部隊 {move.butai} が戦場にいない（帳簿だけ {move.amount} 足した）`
+			)
+		end
+		log(`軍団 {gundanId} の部隊 {move.butai} を {move.amount} 足して満員に戻した`)
+		return `{move.butai}+{move.amount}`, nil
+	end
+	local jonin = if move.hikiiru and gundan.jonin then JoninService.get(gundan.jonin) else nil
+	local haichi = if stageId then Haichi.get(stageId) else nil
+	local kyoten: string? = nil
+	local shubi = false
+	for _, entry in if haichi then haichi.butai else {} do
+		if entry.id == gundanId then
+			kyoten = entry.kyoten
+			shubi = entry.hoshin == "Boei"
+			break
+		end
+	end
+	local position = if jonin
+		then { x = jonin.position.x, z = jonin.position.z }
+		elseif kyoten then ButaiService.kyotenPosition(kyoten)
+		else nil
+	local created = if position
+		then ButaiService.add({
+			id = move.butai,
+			gun = gundan.gun,
+			heisu = move.amount,
+			position = position,
+			jonin = if jonin then jonin.id else nil,
+			kyoten = if jonin then JoninService.kyotenOf(jonin.id) or KyotenService.kyotenAt(position) else kyoten,
+			shubi = shubi,
+		})
+		else nil
+	if not created then
+		-- 戦場に作れなければ、帳簿に入れた部隊を予備兵へ戻す（増援の合流で作れなかった時と同じ。損耗にしない）
+		Gundan.removeButai(current, move.butai, "Henkyaku")
+		addMondai(`満員に戻す部隊 {move.butai} を戦場に作れなかった`)
+		return nil, "NoButai"
+	end
+	if jonin then
+		JoninService.setButai(jonin.id, created.id)
+	end
+	HoshinService.inheritHoshin(created.id, gundanId)
+	log(
+		`軍団 {gundanId} の部隊 {created.id} を兵 {move.amount} で作り直して満員に戻した{if jonin
+			then `（{jonin.id} が率いる）`
+			else "（上忍なし）"}`
+	)
+	return `{created.id}={move.amount}{if jonin then "" else ":JoninNashi"}`, nil
+end
+
 function GundanService.start()
 	StageService.started:Connect(onStarted)
 	-- 再編・増援で作り直した部隊の兵にも、配置の部隊の兵の体を着せる（軍団の ID は配置の部隊の ID と同じ。#383 #384）

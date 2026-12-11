@@ -194,7 +194,7 @@ end)
 -- 補充・出し入れでは総兵力が変わらない
 
 test(
-	"補充は同じ軍団の予備兵から現在兵へ移すだけで、残兵力と総兵力は変わらない",
+	"補充は同じ軍団の予備兵から現在兵へ移すだけで、残兵力と総兵力は変わらない。足りなければある分だけ、0 なら補充しない",
 	function()
 		local state = newState()
 		Gundan.sonmo(state, "TShuryo", 10)
@@ -210,13 +210,7 @@ test(
 		expect(getOf(state, "ShubiTKyoten").yobihei).toBe(88)
 		expect(totalsOf(state)).toEqual(before)
 		expectKensaOk(state)
-	end
-)
-
-test(
-	"予備兵が足りなければある分だけ補充し、0 なら補充しない（部隊も作らない）",
-	function()
-		local state = newState()
+		-- 予備兵が足りなければある分だけ補充し、0 なら補充しない（部隊も作らない）
 		local shubi = getOf(state, "ShubiMKyoten")
 		expect(Gundan.addButai(state, "ShubiMKyoten", "ShubiMKyoten1", 85)).toBe(85)
 		expect(Gundan.hoju(state, "ShubiMKyoten1", 10)).toBe(5)
@@ -228,6 +222,52 @@ test(
 		-- 負の量や帳簿に無い部隊は動かさない
 		expect(Gundan.hoju(state, "MJonin", -3)).toBe(0)
 		expect(Gundan.hoju(state, "Nai", 3)).toBe(0)
+		expectKensaOk(state)
+	end
+)
+
+test(
+	"段の効果の満員（manin。#507）は予備兵を使わず定員まで足し、部隊が全滅していれば作り直す（倒れた上忍の軍団は上忍なしで）",
+	function()
+		local state = newState()
+		-- 率いる部隊が減っていれば定員まで足す（予備兵は減らず、総兵力は足した分だけ増える）
+		Gundan.sonmo(state, "MJonin", 12)
+		local before = Gundan.soheiryokuOf(state, "Mikatagun")
+		expect(Gundan.manin(state, "MJonin", 0)).toEqual({
+			butai = "MJonin",
+			amount = 12,
+			created = false,
+			hikiiru = true,
+		})
+		expect(getOf(state, "MJonin").yobihei).toBe(60)
+		expect(Gundan.soheiryokuOf(state, "Mikatagun")).toBe(before + 12)
+		-- 率いる部隊が全滅して増援を待つ上忍には、定員の部隊を作って率いさせ、健在に戻す
+		Gundan.removeButai(state, "MJonin", "Haiso")
+		expect(getOf(state, "MJonin").jotai).toBe("Zoen")
+		expect(Gundan.manin(state, "MJonin", 0)).toEqual({
+			butai = "MJonin",
+			amount = 30,
+			created = true,
+			hikiiru = true,
+		})
+		expect(getOf(state, "MJonin").jotai).toBe("Kenzai")
+		expect(getOf(state, "MJonin").butai).toBe("MJonin")
+		-- 上忍が倒れて退場していれば、上忍なしの部隊を作り、予備兵なしの再起待ちにする
+		Gundan.sonmoYobihei(state, "TJonin", 60)
+		Gundan.removeButai(state, "TJonin", "Haiso")
+		expect((Gundan.gekiha(state, "TJonin", 5))).toBe("Taijo")
+		expect(Gundan.manin(state, "TJonin", 10)).toEqual({
+			butai = "TJonin",
+			amount = 30,
+			created = true,
+			hikiiru = false,
+		})
+		expect(getOf(state, "TJonin").jotai).toBe("Saikimachi")
+		expect(getOf(state, "TJonin").reason).toBe("NoYobihei")
+		expect(getOf(state, "TJonin").butai).toBe(nil)
+		-- 首領の軍団と帳簿に無い軍団は戻さない
+		expect(Gundan.manin(state, "MShuryo", 0)).toBe(nil)
+		expect(Gundan.manin(state, "Nai", 0)).toBe(nil)
 		expectKensaOk(state)
 	end
 )
