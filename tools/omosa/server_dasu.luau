@@ -1,7 +1,7 @@
 --!strict
 -- #317 の測定の道具（3）。テストプレイのサーバー（execute_luau の Server）で流す。ゲームには入らない（Rojo の同期の外）。
 -- 人物ごとの描き手の型を持つ人物（HITO。甲賀の敵将 5 人と、通常の型に見た目を足した首領の岩爺 #429・東曲輪の咲耶 #430・
--- 狐白でない者 #431・伊賀4 の孫市 #469・弁天 #488。同じ型の表を引く人物は 1 人だけ）の型を 1 つずつ UseKata で出し、クライアントの型ごとの
+-- 狐白でない者 #431・伊賀4 の孫市 #469・弁天 #488・凪紗 #470。同じ型の表を引く人物は 1 人だけ）の型を 1 つずつ UseKata で出し、クライアントの型ごとの
 -- 重さの記録（KataEnshutsuController の workspace.KataOmosa）を回ごとに client_hajime.luau に写させる。返り値は ASCII だけ。
 --
 -- 流す順（Studio の決まりは AGENTS.md の Studio の節。Edit を確かめてから start_stop_play で始めた、自分の回のテストプレイ
@@ -20,6 +20,7 @@
 -- - 孫市（KariMagoichi。#469）は伊賀4 の首領で、伊賀3 には出ない（nokotai になる）。server_junbi.luau は伊賀3 用なので、
 --   別のテストプレイで窓口の Shutsugeki <名前> Iga4 で出撃し、孫市が戦場にいる場面で HITO をこの 1 人にして測る
 -- - 弁天（KariBenten。#488）も伊賀4 の副将（祝詞の陣）。孫市と同じく伊賀4 へ出撃し、HITO をこの 1 人にして測る
+-- - 凪紗（KariNagisa。#470）も伊賀4 の東の麓の将で、孫市と同じく伊賀4 へ出撃して HITO をこの 1 人にして測る
 -- - 出す型は人物の型（Kata.listOf）のうち、見た目のある型で、ほかの型の続きでない型（Omosa.dasuJunOf。通常 1 段目・チャージ・
 --   乱舞の 3 つ）。通常 1 段目は 2・3 段目へ続いて出るので、1 回の記録に 3 つの型が入る
 -- - 人物が替わる時に WarpToJonin で将のそばへ移り、個体が出るのを待つ（最大 5 秒）。回ごとに、将の南 9 に北向きで立ち直し、
@@ -39,6 +40,7 @@ local HITO = {
 	"KariKohakuJo",
 	"KariMagoichi",
 	"KariBenten",
+	"KariNagisa",
 }
 local KAI = 3
 

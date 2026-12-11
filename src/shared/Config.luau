@@ -10253,11 +10253,27 @@ local Config: Config = {
 			-- 12 秒残す（Kagebunshin）。写しは本体の動きをなぞるが当たらず、攻撃が届くと消え、本体に届くと全部消える。本体の
 			-- 足元にだけ印が出る。段 5 の灯を狙う影分身の隊（段の表の行）は別の物で、ここでは作らない。
 			-- 人物の動き（Ugoki。UgokiNagisa.luau。#463）は型 ID と同じ名前で、秒は動きに合わせて攻撃の速さで割らない（Tosoku）。
-			-- 当たりの形・威力・秒は開発の仮の値
+			-- 当たりの形・威力・秒は開発の仮の値。
+			-- 見た目（Enshutsu。#470）は、巻物の通り道の光の帯（Iro は芯、Iro2 は影分身の印と同じ水色の縁）。巻き打ちは前へ伸びる
+			-- 巻物の帯（Iro が紙の色）、影縫いは足元から外へ走る影の線と噴き上がる影（Iro が影の色）。描き手は
+			-- src/client/KataEgaku/Nagisa.luau、形の計算は NagisaEnshutsu.luau。Kazu は弧・帯の節の数（影縫いは影の線の数）。
+			-- 影分身の術は判定を持たないので見た目の欄を持たない（写しの出る瞬間の煙は BunshinController）。判定・威力・秒・動きは
+			-- 変えていない
 			KariNagisa = {
 				-- 1 段目（巻物打ち）。巻いたままの巻物で、踏み込んで前へ打つ。前の箱 8×6 なので、正面から外れて避ける
 				NagisaUchi = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "NagisaUchi",
+						Iro = { 240, 248, 255 },
+						Iro2 = { 120, 200, 255 },
+						Kazu = 6,
+						Nobi = 0.08,
+						Nokori = 0.16,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 8,
 					Weight = 5,
 					YobiDosa = 0.4,
@@ -10279,6 +10295,17 @@ local Config: Config = {
 				-- 続きだけで出す
 				NagisaHarai = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "NagisaHarai",
+						Iro = { 240, 248, 255 },
+						Iro2 = { 120, 200, 255 },
+						Kazu = 9,
+						Nobi = 0.1,
+						Nokori = 0.18,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 10,
 					Weight = 0,
 					YobiDosa = 0.35,
@@ -10301,6 +10328,17 @@ local Config: Config = {
 				-- 予兆の 0.6 秒で横へ出る。後隙 0.9 秒が反撃の機会
 				NagisaMakiuchi = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "NagisaMakiuchi",
+						Iro = { 250, 238, 205 },
+						Iro2 = { 120, 200, 255 },
+						Kazu = 8,
+						Nobi = 0.12,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.15,
+					},
 					Maai = 12,
 					Weight = 0,
 					YobiDosa = 0.6,
@@ -10321,6 +10359,17 @@ local Config: Config = {
 				-- 吹き飛ばす。耐える。円の外へ出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも選ばれる
 				NagisaKagenui = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "NagisaKagenui",
+						Iro = { 70, 50, 130 },
+						Iro2 = { 120, 200, 255 },
+						Kazu = 6,
+						Nobi = 0.12,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.2,
+					},
 					Charge = true,
 					Maai = 10,
 					Weight = 3,
@@ -10370,6 +10419,17 @@ local Config: Config = {
 				-- 出ている間だけの見た目。予兆の 2 秒のうちに円の外へ出る。判定の終わりまで無敵。後隙 2 秒が反撃の機会
 				NagisaRanbu = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "NagisaRanbu",
+						Iro = { 240, 248, 255 },
+						Iro2 = { 120, 200, 255 },
+						Kazu = 8,
+						Nobi = 0.08,
+						Nokori = 0.18,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.25,
+					},
 					Oto = {
 						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
 						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
