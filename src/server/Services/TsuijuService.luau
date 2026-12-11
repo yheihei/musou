@@ -2389,6 +2389,39 @@ function TsuijuService.jotaiOf(): { [string]: boolean }
 	return result
 end
 
+-- 秘計の全軍補給（#524。PM判断 2026-12-12 05:10「付いてくる人物も、体力を持つなら対象に入れる」）で体力を戻す候補: 戦闘中の、
+-- 倒れていない・出番の前でない人物のキャラクター ID・体力・上限。軍はいつも味方軍
+function TsuijuService.kaifukuKohoOf(): { { id: string, health: number, maxHealth: number } }
+	local result = {}
+	if StageService.getPhase() ~= "Battle" then
+		return result
+	end
+	for _, kiroku in kirokuList do
+		if not kiroku.taoreta and not Tsuiju.debanMaeKa(kiroku.hito.teigi.kakomare, kiroku.tsuiju) then
+			table.insert(
+				result,
+				{ id = kiroku.hito.id, health = kiroku.health, maxHealth = Config.Tsuiju.Tairyoku.Max }
+			)
+		end
+	end
+	return result
+end
+
+-- 倒れていない人物 characterId の体力を health へ戻す（全軍補給。上限で止め、今より下げない）。戻したか
+function TsuijuService.kaifuku(characterId: string, health: number): boolean
+	local kiroku = find(characterId)
+	if not kiroku or kiroku.taoreta then
+		return false
+	end
+	local ato = math.min(health, Config.Tsuiju.Tairyoku.Max)
+	if ato <= kiroku.health then
+		return false
+	end
+	kiroku.health = ato
+	utsusuTairyoku(kiroku)
+	return true
+end
+
 -- 人物 characterId の体。出ていなければ nil
 function TsuijuService.modelOf(characterId: string): Model?
 	local kiroku = find(characterId)

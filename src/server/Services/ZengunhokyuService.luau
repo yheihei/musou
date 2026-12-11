@@ -4,7 +4,9 @@
 -- Zengunhokyu 節にある。発動の入口・使用記録・士気・知らせは HikeiService にある。
 --
 -- - 将は出撃したステージの上忍と首領（JoninService.list）。まだ戦場に着いていない将は一覧に無く、倒れた将（一時退避・撤退・
---   幻として消えた将を含む。体力 0）は戻さない。付いてくる人物（上忍と首領でない将）は対象にしない
+--   幻として消えた将を含む。体力 0）は戻さない
+-- - 付いてくる人物（上忍と首領でない将。TsuijuService）も、倒れていない・出番の前でなければ戻す（味方軍の発動だけ。PM判断
+--   2026-12-12 05:10）。人物 ID では分けない
 -- - プレイヤーは味方軍なので、発動者の軍が味方軍の時だけ対象にする。倒れている人（復活待ち）は戻さない
 -- - 即時に戻すだけで、効果時間も効果の一覧（addEffect）も無い。戻せる相手が 1 人もいなければ（全員満タンか、いない）NoTarget で、
 --   枚は未使用のまま残る
@@ -20,6 +22,7 @@ local HikeiService = require(script.Parent.HikeiService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
 local StageService = require(script.Parent.StageService)
+local TsuijuService = require(script.Parent.TsuijuService)
 
 local ZengunhokyuService = {}
 
@@ -58,7 +61,18 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 	end
 	-- プレイヤーの UserId の文字列から引く体
 	local humanoidOf: { [string]: Humanoid } = {}
+	-- 付いてくる人物のキャラクター ID
+	local hitoOf: { [string]: boolean } = {}
 	if context.gun == "Mikatagun" then
+		for _, hito in TsuijuService.kaifukuKohoOf() do
+			hitoOf[hito.id] = true
+			table.insert(candidates, {
+				id = hito.id,
+				gun = "Mikatagun",
+				health = hito.health,
+				maxHealth = hito.maxHealth,
+			})
+		end
 		for _, member in StageService.getMembers() do
 			local humanoid = aliveHumanoid(member)
 			if humanoid then
@@ -83,6 +97,13 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		if humanoid then
 			humanoid.Health = health
 			hikari(humanoid.Parent and humanoid.Parent:FindFirstChild("HumanoidRootPart"))
+		elseif hitoOf[target.id] then
+			if TsuijuService.kaifuku(target.id, health) then
+				local model = TsuijuService.modelOf(target.id)
+				if model then
+					hikari(model.PrimaryPart or model:FindFirstChild("HumanoidRootPart"))
+				end
+			end
 		elseif JoninService.setHealth(target.id, health) then
 			local model = JoninKotaiService.modelOf(target.id)
 			if model then
