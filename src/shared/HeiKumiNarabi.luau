@@ -200,13 +200,15 @@ function HeiKumiNarabi.shikakuSekiOf(narabi: Narabi): { SekiTen }?
 	return seki
 end
 
--- 配る席の数（席の四角があれば四角の中の席の数、無ければ Retsu × Yoko）
+-- 配る席の数（Retsu × Yoko。席の四角があれば、四角の中の席の数とその小さいほう）
 function HeiKumiNarabi.sekiKazuOf(narabi: Narabi): number
+	local kazu = math.max(math.floor(narabi.params.Retsu), 1) * math.max(math.floor(narabi.params.Yoko), 1)
 	local sekiTen = HeiKumiNarabi.shikakuSekiOf(narabi)
 	if sekiTen then
-		return #sekiTen
+		-- 四角の席も Retsu × Yoko まで（#504。構える体の数 = 帯の数をそろえる。席の番号は前の列の真ん中から外へ）
+		return math.min(#sekiTen, kazu)
 	end
-	return math.max(math.floor(narabi.params.Retsu), 1) * math.max(math.floor(narabi.params.Yoko), 1)
+	return kazu
 end
 
 -- 配る席 seki の列の番号（1 がいちばん前）。配る席でなければ nil
