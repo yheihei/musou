@@ -38,6 +38,8 @@
 --   型をやめたら消す）を見張り、その時刻に右手の関節の位置から判定の直線の端へ飛ばす（ShurikenMitame.kataMichiOf。壁に遮られる
 --   型は壁の手前の端まで）。手裏剣の Attribute の Waza は「Kata」で、Folder の Attribute の Kata に出した数を書く（Kaisu より前）。
 --   サーバーが投げなかったと知らせたら（KataNageYameta に投げるはずだった時刻）、待っていれば出さず、描いていれば消す（Torikeshi）
+-- - 宙に書いた字（Moji。#487。イチヤのチャージ）は、字の画（判定の Ji。形は MojiKaku、値は Kata 節の Moji）を組んで、型の見た目が
+--   字を書いた所（ShurikenMitame.mojiMotoOf）から水平に飛ばす。Model の名前は NageMoji、Folder の Attribute の Moji に出した数
 -- - 飛ぶ物は判定の Mitame で選ぶ（#293。ShurikenMitame.tobuOf）。Shuriken は武器の手裏剣のモデル、Kitsunebi は狐火の光る玉で、
 --   青白い Neon の芯の玉を薄い光の玉で包み、PointLight・尾（Trail）・火の粉（ParticleEmitter）を付けたものをここで部品から組む
 --   （値は Config.luau の Kata 節の Kitsunebi。画像は使わない）。玉は回さず、派手な版の残光も引かない（自分の尾を引く）。
@@ -66,6 +68,7 @@ local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
+local MojiKaku = require(ReplicatedStorage.Shared.MojiKaku)
 local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
 
 local NageShurikenController = {}
@@ -80,6 +83,9 @@ local KITSUNEBI_SHIN = "Shin"
 local KITSUNEBI_SOTO = "Soto"
 -- 三味線の音の波（#488）の Model の名前
 local OTONAMI_NAME = "NageOtonami"
+-- 宙に書いた字（#487）の Model の名前と、字の芯（見えない部品。字の真ん中）の名前
+local MOJI_NAME = "NageMoji"
+local MOJI_SHIN = "Shin"
 local FOLDER_NAME = "ShurikenMitame"
 -- 個体を置くフォルダ（JoninKotaiService.FOLDER）
 local KOTAI_FOLDER = "JoninKotai"
@@ -133,6 +139,7 @@ local kazu: { [string]: number } = {
 	Kata = 0,
 	Kitsunebi = 0,
 	Otonami = 0,
+	Moji = 0,
 }
 -- 手裏剣を投げる型を出している個体と、初発の時刻 shohatsu と、まだ投げていない発の投げるサーバーの時刻 list
 -- （#108。続けて投げる型は発の数だけ並ぶ。#293）
@@ -141,6 +148,8 @@ local kataMachi: { [Model]: { shohatsu: number, list: { number } } } = {}
 local kitsunebi: Model? = nil
 -- 三味線の音の波の写す元（幅ごとに 1 回だけ組む。#488）
 local otonami: { [string]: Model } = {}
+-- 宙に書いた字の写す元（字 → Model。1回だけ組み、投げるたびに写す。#487）
+local mojiMoto: { [string]: Model } = {}
 
 local function folderOf(): Folder
 	local folder = container
@@ -378,13 +387,45 @@ local function otonamiOf(haba: number): Model
 	return model
 end
 
--- 見た目 mitame の飛ぶ物の写す元（#293）。狐火は部品から組んだ玉、音の波（#488）は幅 haba の弧、ほかは武器 bukiId の
--- 手裏剣のモデル（無ければ nil）
-local function motoOf(mitame: string, bukiId: string, haba: number?): Model?
+-- 宙に書いた字 ji の写す元（#487）。字の真ん中の見えない芯に、字の画（光る材質の棒。前から読む向き。形は MojiKaku）を並べる。
+-- 型の見た目（KataEgaku/Ichiya.luau）が書いた字と同じ形・大きさ・色。値は Config.luau の Kata 節の Moji。表に無い字は nil
+local function mojiOf(ji: string?): Model?
+	local list = MojiKaku.narabeOf(ji)
+	if not ji or not list then
+		return nil
+	end
+	local cached = mojiMoto[ji]
+	if cached then
+		return cached
+	end
+	local def = Config.Kata.Moji
+	local model = Instance.new("Model")
+	model.Name = MOJI_NAME
+	local shin = tamaOf(MOJI_SHIN, 0.2, iroOf(def.IroNami[1]), 1)
+	shin.Shape = Enum.PartType.Block
+	shin.Parent = model
+	for index, kaku in list do
+		local x, y, nagasa, katamuki = MojiKaku.okiOf(kaku, def.Okisa, true)
+		local part = tamaOf(`Kaku{index}`, 1, iroOf(def.IroNami[(index - 1) % #def.IroNami + 1]), def.Tomei)
+		part.Shape = Enum.PartType.Block
+		part.Size = Vector3.new(def.Futosa, nagasa, def.Futosa)
+		part.CFrame = CFrame.new(x, y, 0) * CFrame.Angles(0, 0, katamuki)
+		part.Parent = model
+	end
+	model.PrimaryPart = shin
+	mojiMoto[ji] = model
+	return model
+end
+
+-- 見た目 mitame の飛ぶ物の写す元（#293）。狐火は部品から組んだ玉、音の波（#488）は幅 haba の弧、字は字の画（ji。#487）、
+-- ほかは武器 bukiId の手裏剣のモデル（無ければ nil）
+local function motoOf(mitame: string, bukiId: string, haba: number?, ji: string?): Model?
 	if mitame == "Kitsunebi" then
 		return kitsunebiOf()
 	elseif mitame == "Otonami" then
 		return otonamiOf(haba or Config.Kata.Otonami.Kijun)
+	elseif mitame == "Moji" then
+		return mojiOf(ji)
 	end
 	return genkeiOf(bukiId)
 end
@@ -503,6 +544,8 @@ local function tobasu(args: TobasuArgs): (Model, boolean)
 		count("Kitsunebi")
 	elseif args.mitame == "Otonami" then
 		count("Otonami")
+	elseif args.mitame == "Moji" then
+		count("Moji")
 	end
 	model.Parent = folderOf()
 	local seconds = ShurikenMitame.jikanOf(length, speed)
@@ -535,7 +578,7 @@ local function nageru(item: Machi, now: number)
 		count("Owatte")
 		return
 	end
-	local source = motoOf(nage.mitame, item.buki, nage.haba)
+	local source = motoOf(nage.mitame, item.buki, nage.haba, nage.ji)
 	if not source then
 		return
 	end
@@ -606,13 +649,22 @@ local function kataNageru(kotai: Model, shohatsu: number, hassha: number, now: n
 	if not root or not root:IsA("BasePart") or typeof(muki) ~= "Vector3" or not nagasa or not hayasa then
 		return
 	end
-	local te = teOf(kotai, root)
-	local forward, kyori = ShurikenMitame.kataMichiOf(te :: any, root.Position :: any, muki :: any, nagasa)
-	local jotai, keika = ShurikenMitame.jotaiOf(hassha, now, kyori, hayasa)
 	-- 飛ぶ物は型の判定の Mitame で選ぶ（#293）。届いていないか知らない値なら手裏剣
 	local todoita = kotai:GetAttribute(ShurikenMitame.KATA_NAGE_MITAME)
 	local mitame = if type(todoita) == "string" and ShurikenMitame.tobuOf(todoita) then todoita else "Shuriken"
-	local source = motoOf(mitame, SHURIKEN_BUKI, numberAttribute(kotai, ShurikenMitame.KATA_NAGE_HABA))
+	-- 宙に書いた字（#487）は、書いた所から判定の直線の端の同じ高さへ水平に飛ぶ。ほかは手元から直線の端へ
+	local moji = mitame == "Moji"
+	local te = if moji then ShurikenMitame.mojiMotoOf(root.Position :: any, muki :: any) :: any else teOf(kotai, root)
+	local moto = if moji then ShurikenMitame.mojiHashiOf(root.Position :: any) :: any else root.Position
+	local forward, kyori = ShurikenMitame.kataMichiOf(te :: any, moto :: any, muki :: any, nagasa)
+	local jotai, keika = ShurikenMitame.jotaiOf(hassha, now, kyori, hayasa)
+	local ji = kotai:GetAttribute(ShurikenMitame.KATA_NAGE_JI)
+	local source = motoOf(
+		mitame,
+		SHURIKEN_BUKI,
+		numberAttribute(kotai, ShurikenMitame.KATA_NAGE_HABA),
+		if type(ji) == "string" then ji else nil
+	)
 	if jotai == "Owari" or not source then
 		return
 	end

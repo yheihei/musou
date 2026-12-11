@@ -8,13 +8,18 @@
 --   Nokori 秒で薄れる。書いた所に墨の粒とひと粒のきらめき
 -- - 3 段目（一筆書き）: 予備動作の間に、体の前の宙へ字の全部の画を順に書き（体の向きについて回る）、当たりで判定の直線に
 --   沿って前へ走り、端の手前で薄れる。型をやめたら書きかけの字は消す
--- - 画の色は IroNami の七色を画ごとに順に回す（書くたびに始めの色をずらす）
+-- - チャージ（大筆の一文字。#487）: 予備動作の始めに、飛ぶ字と同じ所（ShurikenMitame.mojiMotoOf）へ判定の Ji の字を素早く書き
+--   （Kata 節の Moji の KakuHajime・KakuByo。体の向きについて回る）、当たりで消す（飛ぶ字は NageShurikenController が同じ所から
+--   飛ばす）。当たりで墨の粒とカメラの小さな揺れ
+-- - 画の色は IroNami の七色を画ごとに順に回す（書くたびに始めの色をずらす。飛ぶ字に替わるチャージは飛ぶ字と同じ 1 色目から）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local IchiyaEnshutsu = require(ReplicatedStorage.Shared.IchiyaEnshutsu)
 local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
 local MojiKaku = require(ReplicatedStorage.Shared.MojiKaku)
+local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
 
 type Dogu = KataEgakuDogu.Dogu
@@ -48,17 +53,32 @@ local function menOf(root: BasePart, ashimoto: number, muki: Vector3, mae: numbe
 	return CFrame.lookAt(naka, naka + muki)
 end
 
+-- 飛ぶ字の書く所（#487）。体の真ん中から前へ Mae・上へ Ue に、前を向いて立てる（飛ぶ字が飛び始める所と同じ）
+local function mojiMenOf(root: BasePart, muki: Vector3): CFrame
+	local naka = ShurikenMitame.mojiMotoOf(root.Position :: any, muki :: any) :: any
+	return CFrame.lookAt(naka, naka + muki)
+end
+
 -- 字の画の部品を作る（まだ見せない）。画ごとの色は IroNami を順に回す。無ければ Iro2
-local function kakuWoTsukuru(dogu: Dogu, def: KataEgakuDogu.Def, kazu: number): { Part }
+-- 飛ぶ字に替わる型（tobu）は飛ぶ字と同じ色の並び（1 色目から）
+local function kakuWoTsukuru(dogu: Dogu, def: KataEgakuDogu.Def, kazu: number, tobu: boolean?): { Part }
 	iroBan += 1
-	local nami = def.IroNami
+	local nami = if tobu then Config.Kata.Moji.IroNami else def.IroNami
+	local hajime = if tobu then 1 else iroBan
 	local parts: { Part } = {}
 	for index = 1, kazu do
-		local rgb = if nami and #nami > 0 then nami[(iroBan + index - 2) % #nami + 1] else def.Iro2
-		local futosa = IchiyaEnshutsu.FUTOSA
-		parts[index] = dogu.buhin(Vector3.new(futosa, SAISHO, futosa), dogu.iroOf(rgb), 1)
+		local rgb = if nami and #nami > 0 then nami[(hajime + index - 2) % #nami + 1] else def.Iro2
+		parts[index] = dogu.buhin(Vector3.new(SAISHO, SAISHO, SAISHO), dogu.iroOf(rgb), 1)
 	end
 	return parts
+end
+
+-- 画の太さと透明度（飛ぶ字に替わる型は飛ぶ字と同じ Kata 節の Moji）
+local function futosaOf(katachi: Katachi): number
+	return if katachi.tobu then Config.Kata.Moji.Futosa else IchiyaEnshutsu.FUTOSA
+end
+local function tomeiOf(katachi: Katachi): number
+	return if katachi.tobu then Config.Kata.Moji.Tomei else IchiyaEnshutsu.TOMEI
 end
 
 -- 画の部品を、字の面 men の上に、書けた割合と透明度で置く
@@ -79,7 +99,8 @@ local function oku(
 			continue
 		end
 		local x, y, nagasa, katamuki = IchiyaEnshutsu.okiOf(katachi, kaku, miseru)
-		part.Size = Vector3.new(IchiyaEnshutsu.FUTOSA, math.max(nagasa, SAISHO), IchiyaEnshutsu.FUTOSA)
+		local futosa = futosaOf(katachi)
+		part.Size = Vector3.new(futosa, math.max(nagasa, SAISHO), futosa)
 		part.CFrame = men * CFrame.new(x, y, 0) * CFrame.Angles(0, 0, katamuki)
 		part.Transparency = toumei
 	end
@@ -106,7 +127,7 @@ local function kaku(dogu: Dogu, bamen: Bamen, katachi: Katachi, ban: number)
 		nagasa = KataEnshutsu.nagasaOf(def),
 		koshin = function(t: number)
 			local kosa = if t <= def.Nobi then 1 else 1 - (t - def.Nobi) / def.Nokori
-			oku(parts, list, katachi, men, t, def.Nobi, dogu.toumeiOf(IchiyaEnshutsu.TOMEI, kosa))
+			oku(parts, list, katachi, men, t, def.Nobi, dogu.toumeiOf(tomeiOf(katachi), kosa))
 		end,
 		kesu = function()
 			dogu.kesuAll(parts)
@@ -118,20 +139,26 @@ end
 -- 3 段目の予備動作: 体の前の宙へ字の全部の画を順に書く（体の向きについて回る）。書いた字は当たりで走らせる（hashiru）
 local function kakiHajime(dogu: Dogu, bamen: Bamen, katachi: Katachi)
 	local def = bamen.def
-	local list = IchiyaEnshutsu.kakuOf(katachi, IchiyaEnshutsu.jiOf(def, 1))
+	local list = IchiyaEnshutsu.kakuOf(katachi, IchiyaEnshutsu.jiOf(def, 1, bamen.kata))
 	if not list then
 		return
 	end
-	local parts = kakuWoTsukuru(dogu, def, #list)
-	local kakuByo = bamen.timeline.Startup * IchiyaEnshutsu.KAKU_WARIAI
+	local parts = kakuWoTsukuru(dogu, def, #list, katachi.tobu)
+	-- 飛ぶ字に替わる型は、表の秒で素早く書く。ほかは予備動作の KAKU_WARIAI までに書く
+	local moji = Config.Kata.Moji
+	local kakuHajime = if katachi.tobu then moji.KakuHajime else 0
+	local kakuByo = if katachi.tobu then moji.KakuByo else bamen.timeline.Startup * IchiyaEnshutsu.KAKU_WARIAI
 	local jotai = bamen.jotai
 	kaitaMoji[jotai] = parts
 	jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
 		if kaitaMoji[jotai] ~= parts then
 			return
 		end
-		local men = menOf(root, ashimoto, mukiOf(root), katachi.mae, katachi.takasa)
-		oku(parts, list, katachi, men, t, kakuByo, IchiyaEnshutsu.TOMEI)
+		local muki = mukiOf(root)
+		local men = if katachi.tobu
+			then mojiMenOf(root, muki)
+			else menOf(root, ashimoto, muki, katachi.mae, katachi.takasa)
+		oku(parts, list, katachi, men, t - kakuHajime, kakuByo, tomeiOf(katachi))
 	end
 	-- 型をやめたら書きかけの字を消す（走らせた字は走る見た目が消す）
 	table.insert(jotai.kesu, function()
@@ -140,6 +167,18 @@ local function kakiHajime(dogu: Dogu, bamen: Bamen, katachi: Katachi)
 			dogu.kesuAll(parts)
 		end
 	end)
+end
+
+-- チャージの当たり: 書いた字を消す（同じ所から飛ぶ字が飛ぶ）。墨の粒とカメラの小さな揺れ
+local function tobasu(dogu: Dogu, bamen: Bamen)
+	local parts = kaitaMoji[bamen.jotai]
+	kaitaMoji[bamen.jotai] = nil
+	if parts then
+		dogu.kesuAll(parts)
+	end
+	local root = bamen.root
+	chirasu(dogu, bamen.def, mojiMenOf(root, mukiOf(root)).Position)
+	dogu.shime(bamen.def, root.Position, bamen.hankei)
 end
 
 -- 3 段目の当たり: 書いた字が判定の直線に沿って前へ走り、端の手前で Nokori 秒で薄れる
@@ -166,7 +205,7 @@ local function hashiru(dogu: Dogu, bamen: Bamen, katachi: Katachi)
 			local men = CFrame.lookAt(naka, naka + muki)
 			local kosa = if t <= hashiruByo then 1 else 1 - (t - hashiruByo) / def.Nokori
 			-- 書き終えた字（書けた割合 1）のまま走る
-			oku(parts, list, katachi, men, 1, 0, dogu.toumeiOf(IchiyaEnshutsu.TOMEI, kosa))
+			oku(parts, list, katachi, men, 1, 0, dogu.toumeiOf(tomeiOf(katachi), kosa))
 		end,
 		kesu = function()
 			dogu.kesuAll(parts)
@@ -183,7 +222,9 @@ local function egakiteOf(katachi: Katachi): KataEgakuDogu.Egakite
 			end
 		end,
 		atari = function(dogu: Dogu, bamen: Bamen, ban: number, _kazu: number)
-			if katachi.hashiru then
+			if katachi.tobu then
+				tobasu(dogu, bamen)
+			elseif katachi.hashiru then
 				hashiru(dogu, bamen, katachi)
 			else
 				kaku(dogu, bamen, katachi, ban)
@@ -192,7 +233,7 @@ local function egakiteOf(katachi: Katachi): KataEgakuDogu.Egakite
 	}
 end
 
--- 種類ごとの描き手（IchiyaHarai・IchiyaHane・IchiyaHitofude）
+-- 種類ごとの描き手（IchiyaHarai・IchiyaHane・IchiyaHitofude・IchiyaOmoji）
 local hyo: { [string]: KataEgakuDogu.Egakite } = {}
 for kind, katachi in IchiyaEnshutsu.KATACHI do
 	hyo[kind] = egakiteOf(katachi)

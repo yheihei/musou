@@ -261,6 +261,10 @@ function Vfx.mitame(mitame: Config.Mitame, shape: HitShape.Shape, origin: HitSha
 	if mitame == "Kitsunebi" or mitame == "Otonami" then
 		return shape.kind == "Line"
 	end
+	-- 宙に書いた字（#487）も、クライアントが字の画で組んで飛ばす（NageShurikenController）
+	if mitame == "Moji" then
+		return shape.kind == "Line"
+	end
 	-- 斬る・蹴る判定は、クライアントが技の手足に軌跡を引く（KisekiController）ので、サーバーは何も描かない（軌跡を引かない体には
 	-- CombatService がここを呼ばずに仮エフェクトを出す）
 	if mitame == "Kiseki" then

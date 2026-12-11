@@ -187,6 +187,8 @@ export type ShapeDef = {
 -- （部品だけで組む。値は Kata 節の Kitsunebi、飛ぶ物の Mitame の決まりは ShurikenMitame.luau、描くのは NageShurikenController）
 -- Otonami は三味線の音の波（直線だけ。#488）。狐火と同じ経路で飛び、飛ぶ物が光る弧と音符の粒に替わる。大きさは判定の直線の Width
 -- （値は Kata 節の Otonami。幅が Kijun の時の大きさで、ほかの幅は幅に比べて大きくする。ShurikenMitame.okisaOf）
+-- Moji は宙に書いた漢字一字（直線だけ。#487。イチヤのチャージ）。狐火と同じ経路で判定の直線に沿って飛び、飛ぶ物が字の画に替わる
+-- （字は判定の欄 Ji、形は MojiKaku.luau の表、大きさ・置き場所・色は Kata 節の Moji。描くのは NageShurikenController）
 export type Mitame =
 	"Shuriken"
 	| "Kiseki"
@@ -197,6 +199,7 @@ export type Mitame =
 	| "Hanafubuki"
 	| "Kitsunebi"
 	| "Otonami"
+	| "Moji"
 
 -- 技の判定1つ。発生（Startup）から Delay 秒後に出て、Repeat 回を Interval 秒ごとに繰り返す
 export type HitDef = {
@@ -215,6 +218,8 @@ export type HitDef = {
 	Interval: number?,
 	-- 判定の見た目。付けると技の仮エフェクト（Combat/Vfx.shape）の代わりにこれを出す。判定は変えない。省くと仮エフェクト
 	Mitame: Mitame?,
+	-- 見た目 Moji（#487）で飛ぶ字（MojiKaku.luau の表の字）。英語の表示でも漢字のまま
+	Ji: string?,
 	-- 当てた敵を毒にする（Poison 節。#141 の酉花の C4〜C6）
 	Doku: boolean?,
 	-- のけぞりの攻撃が、のけぞらない間（プレイヤーの Damage 節の FlinchImmunity と、上忍・首領の Hirumi 節の踏ん張る間）を貫く
@@ -1548,6 +1553,20 @@ export type NoboruHikariDef = {
 	KaradaMax: number,
 }
 
+-- 宙に書いて飛ばす漢字一字の見た目（#487。判定の Mitame の Moji）。Okisa は字の大きさ、Futosa は画の太さ（スタッド）、
+-- Mae・Ue は字を書く所（体の真ん中から前へ Mae・上へ Ue。飛ぶ字はここから判定の直線に沿って水平に飛ぶ）、KakuHajime・KakuByo は
+-- 型を出し始めてから書き始める秒と、全部の画を書く秒、Tomei は画の透明度、IroNami は画の色の並び（画ごとに順に回す）
+export type MojiDef = {
+	Okisa: number,
+	Futosa: number,
+	Mae: number,
+	Ue: number,
+	KakuHajime: number,
+	KakuByo: number,
+	Tomei: number,
+	IroNami: { { number } },
+}
+
 export type KitsunebiDef = {
 	Shin: number,
 	Soto: number,
@@ -1709,6 +1728,8 @@ export type KataSection = {
 	Kitsunebi: KitsunebiDef,
 	-- 三味線の音の波の見た目（#488）
 	Otonami: OtonamiDef,
+	-- 宙に書いて飛ばす漢字一字の見た目（#487）
+	Moji: MojiDef,
 	-- 体の頭の上へ光の粒が昇る見た目（#410。祝詞の間の鉄砲隊。Vfx.noboruHikari）
 	NoboruHikari: NoboruHikariDef,
 }
@@ -9677,11 +9698,23 @@ local Config: Config = {
 						},
 					},
 				},
-				-- チャージ（大筆の一文字）。筆を頭上に構えて墨を溜め（予兆の直線 長さ 28・幅 7 が 1.2 秒）、地を這う太い一文字を
-				-- 走らせて吹き飛ばす。耐える。直線の横へ出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも
+				-- チャージ（大筆の一文字）。前の宙へ漢字一字（判定の Ji の「伝」）を素早く書き、筆を頭上に構えて墨を溜め（予兆の直線
+				-- 長さ 28・幅 7 が 1.2 秒）、書いた字を直線に沿って飛ばして吹き飛ばす（判定の Mitame の Moji。#487）。耐える。直線の横へ出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも
 				-- 選ばれる
 				IchiyaOmoji = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "IchiyaOmoji",
+						Iro = { 30, 24, 36 },
+						Iro2 = { 255, 245, 220 },
+						Kazu = 10,
+						Nobi = 0.1,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.2,
+						IroNami = MOJI_NIJI,
+					},
 					Charge = true,
 					Maai = 16,
 					Weight = 3,
@@ -9700,6 +9733,8 @@ local Config: Config = {
 							Reaction = "Knockback",
 							Knockback = 55,
 							Futtobi = true,
+							Mitame = "Moji",
+							Ji = "伝",
 						},
 					},
 				},
@@ -11294,6 +11329,19 @@ local Config: Config = {
 				Iro = { 255, 210, 130 },
 				Tomei = 0.3,
 			},
+		},
+		-- 宙に書いて飛ばす漢字一字の見た目（#487。イチヤのチャージ）。字の横の広がり（大きさ 4 で 2 ほど）は判定の直線の幅 7 の
+		-- 半分より狭い。書くのは予備動作 1.2 秒の始めの 0.12〜0.65 秒（動き UgokiIchiya の IchiyaOmoji の書く手と同じ秒）。値は見た目の仮で、
+		-- 判定には関係しない
+		Moji = {
+			Okisa = 4,
+			Futosa = 0.5,
+			Mae = 3,
+			Ue = 1.5,
+			KakuHajime = 0.12,
+			KakuByo = 0.53,
+			Tomei = 0.05,
+			IroNami = MOJI_NIJI,
 		},
 		-- 地面から噴き上がる衝撃の見た目。値は見た目の仮で、判定には関係しない。1回の板は列ごとに Kazu 枚まで（輪は2列まで）
 		Funshutsu = {

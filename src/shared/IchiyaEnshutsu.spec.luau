@@ -163,3 +163,50 @@ test(
 		expect(IchiyaEnshutsu.jiOf(enshutsuOf("IchiyaHarai"), 3)).toBe("力")
 	end
 )
+
+test(
+	"チャージ（#487）は前の宙へ「伝」を素早く書き、書いた字が判定の直線に沿って飛ぶ。直線・威力・予兆の秒は前のまま",
+	function()
+		local def = ICHIYA.IchiyaOmoji
+		local hit = def.Hits[1]
+		local shape = hit.Shape :: any
+		expect({ shape.Kind, shape.Length, shape.Width, shape.Speed } :: { any }).toEqual(
+			{ "Line", 28, 7, 140 } :: { any }
+		)
+		expect({ hit.Power, hit.Reaction, hit.Knockback, hit.Futtobi } :: { any }).toEqual(
+			{ 1.5, "Knockback", 55, true } :: { any }
+		)
+		expect({ def.YobiDosa, def.Active, def.Recovery, def.Machi, def.Taeru, def.Charge } :: { any }).toEqual(
+			{ 1.2, 0.1, 1.1, 10, true, true } :: { any }
+		)
+		-- 飛ぶ字は判定の欄（Mitame の Moji と Ji）。見た目は同じ欄を読む（Enshutsu に字を持たない）
+		expect(hit.Mitame).toBe("Moji")
+		expect(hit.Ji).toBe("伝")
+		local e = enshutsuOf("IchiyaOmoji")
+		expect(e.Kind).toBe("IchiyaOmoji")
+		expect(e.Ji).toBe(nil)
+		expect(IchiyaEnshutsu.jiOf(e, 1, def)).toBe("伝")
+		local katachi = IchiyaEnshutsu.KATACHI.IchiyaOmoji
+		expect(katachi.tobu).toBe(true)
+		expect(katachi.kakuMae).toBe(true)
+		-- 書く大きさと所は飛ぶ字と同じ
+		local moji = Config.Kata.Moji
+		expect(katachi.okisa).toBe(moji.Okisa)
+		expect(katachi.mae).toBe(moji.Mae)
+		-- 字は素早く書き、予備動作の 6 割までに書き終える（残りは筆を掲げて溜める）
+		expect(moji.KakuHajime >= 0).toBe(true)
+		expect(moji.KakuHajime + moji.KakuByo <= def.YobiDosa * 0.6).toBe(true)
+		-- 字の横の広がりは直線の幅の中、字の面は直線の長さの中
+		local yoko = 0
+		for _, kaku in IchiyaEnshutsu.kakuOf(katachi, "伝") :: { MojiKaku.Kaku } do
+			local ax, _, bx = MojiKaku.hashiOf(kaku, moji.Okisa, true)
+			yoko = math.max(yoko, math.abs(ax) + moji.Futosa / 2, math.abs(bx) + moji.Futosa / 2)
+		end
+		expect(yoko <= shape.Width / 2).toBe(true)
+		expect(moji.Mae > 0 and moji.Mae < shape.Length).toBe(true)
+		-- 色は 0〜255 の 3 つ
+		for _, iro in moji.IroNami do
+			expect(#iro).toBe(3)
+		end
+	end
+)

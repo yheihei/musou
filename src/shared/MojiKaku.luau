@@ -94,6 +94,45 @@ function MojiKaku.nakaOf(list: { Kaku }): (number, number)
 	return (x0 + x1) / 2, (y0 + y1) / 2
 end
 
+-- 寄せた並びの写し（字 → 書く画の番号を並べた鍵 → 並び）
+local narabeNoUtsushi: { [string]: { [string]: { Kaku } } } = {}
+
+-- 字 ji のうち、番号 bango の画（字の表の順。無ければ全部）を、書く画の枠の真ん中が字の真ん中（0, 0）に来るように寄せた並び
+-- （書く順）。型の見た目と飛ぶ字（#487）が同じ置き方で書く。字が表に無ければ nil。同じ字と番号には同じ並びを返す
+function MojiKaku.narabeOf(ji: string?, bango: { number }?): { Kaku }?
+	local zenbu = MojiKaku.kakuOf(ji)
+	if not zenbu or not ji then
+		return nil
+	end
+	local kagi = if bango then table.concat(bango, ",") else ""
+	local hyo = narabeNoUtsushi[ji]
+	if not hyo then
+		hyo = {}
+		narabeNoUtsushi[ji] = hyo
+	end
+	local cached = hyo[kagi]
+	if cached then
+		return cached
+	end
+	local list: { Kaku } = {}
+	if bango then
+		for _, index in bango do
+			local kaku = zenbu[index]
+			if kaku then
+				table.insert(list, kaku)
+			end
+		end
+	else
+		list = table.clone(zenbu)
+	end
+	local cx, cy = MojiKaku.nakaOf(list)
+	for index, kaku in list do
+		list[index] = { x = kaku.x - cx, y = kaku.y - cy, nagasa = kaku.nagasa, katamuki = kaku.katamuki }
+	end
+	hyo[kagi] = list
+	return list
+end
+
 -- kazu 本のうち index 本目の画が現れ始める遅れと、現れる長さ（秒）。byo 秒のうち wariai の割合で全部を書き終える
 -- （サーバーの Tween。忍びいろはの前の書き方と同じ）
 function MojiKaku.dasuOf(index: number, kazu: number, byo: number, wariai: number): (number, number)

@@ -7,6 +7,8 @@
 -- - 字は前から読む向き（MojiKaku の kagami）で、体の前の宙に立てる。画の真ん中の高さは足もとから takasa、面は前へ mae
 -- - 1 段目（筆払い）は字の横の 1 画、2 段目（撥ね筆）は縦の撥ねの 2 画を、当たりの瞬間に Nobi 秒で書いて Nokori 秒で薄れる
 -- - 3 段目（一筆書き）は予備動作の間に字の全部の画を書き（kakuMae）、当たりで判定の直線に沿って Speed で前へ走る（hashiru）
+-- - チャージ（大筆の一文字。#487）は予備動作の始めに判定の Ji の字を素早く書き（Kata 節の Moji の KakuHajime・KakuByo）、
+--   当たりで飛ぶ字（判定の Mitame の Moji。NageShurikenController）に替わる（tobu）。書く所と大きさは飛ぶ字と同じ
 -- - どの画も判定の形の中に収める（箱は幅と前の長さ、扇は半径と開き、直線は幅と長さ。IchiyaEnshutsu.spec.luau）
 
 local Config = require("./Config")
@@ -18,7 +20,7 @@ export type Def = Config.KataEnshutsuDef
 
 -- 型ごとの形（種類 = 型の Enshutsu の Kind → 形）。kaku は書く画の番号（字の表の順。無ければ全部）、okisa は字の大きさ、
 -- mae は字の面の前への距離、takasa は画の真ん中の高さ（足もとから）、kakuMae は予備動作の間に書くか、hashiru は当たりで
--- 判定の直線に沿って前へ走るか
+-- 判定の直線に沿って前へ走るか、tobu は当たりで飛ぶ字（判定の Mitame の Moji。NageShurikenController）に替わるか
 export type Katachi = {
 	kaku: { number }?,
 	okisa: number,
@@ -26,11 +28,21 @@ export type Katachi = {
 	takasa: number,
 	kakuMae: boolean,
 	hashiru: boolean,
+	tobu: boolean?,
 }
 IchiyaEnshutsu.KATACHI = {
 	IchiyaHarai = { kaku = { 1 }, okisa = 6, mae = 4, takasa = 4.6, kakuMae = false, hashiru = false },
 	IchiyaHane = { kaku = { 2, 3 }, okisa = 4.5, mae = 5, takasa = 4.6, kakuMae = false, hashiru = false },
 	IchiyaHitofude = { okisa = 3.2, mae = 2.5, takasa = 4.6, kakuMae = true, hashiru = true },
+	-- チャージ（#487）。書く所と大きさは飛ぶ字と同じ Kata 節の Moji（体の真ん中から前へ Mae・上へ Ue。takasa は使わない）
+	IchiyaOmoji = {
+		okisa = Config.Kata.Moji.Okisa,
+		mae = Config.Kata.Moji.Mae,
+		takasa = 0,
+		kakuMae = true,
+		hashiru = false,
+		tobu = true,
+	},
 } :: { [string]: Katachi }
 
 -- 画の太さ（スタッド）と、現れた画の透明度
@@ -41,50 +53,21 @@ IchiyaEnshutsu.KAKU_WARIAI = 0.8
 -- 走る字が止まる所の、直線の端からの手前（字の厚みの分）
 local HASHI_TEMAE = 0.5
 
--- 置き方を決めた画（字の面の局所。真ん中が (0, takasa)）の写し（形 → 字 → 画の並び）
-local narabeNoUtsushi: { [Katachi]: { [string]: { MojiKaku.Kaku } } } = setmetatable({}, { __mode = "k" }) :: any
-
--- 型の見た目の定義 def の、ban 回目の字（Ji の並びを順に回す）。無ければ nil
-function IchiyaEnshutsu.jiOf(def: Def, ban: number): string?
+-- 型の見た目の定義 def の、ban 回目の字（Ji の並びを順に回す）。無ければ型 kata の最初の判定の飛ぶ字（判定の Ji。#487。
+-- 飛ぶ字と同じ欄を読む）。どちらも無ければ nil
+function IchiyaEnshutsu.jiOf(def: Def, ban: number, kata: Config.KataDef?): string?
 	local list = def.Ji
 	if not list or #list == 0 then
-		return nil
+		local hit = if kata then kata.Hits[1] else nil
+		return if hit then hit.Ji else nil
 	end
 	return list[(math.max(ban, 1) - 1) % #list + 1]
 end
 
--- 形 katachi で書く字 ji の画の並び（書く順）。書く画の枠の真ん中が字の真ん中に来るように寄せる。字が表に無ければ nil
+-- 形 katachi で書く字 ji の画の並び（書く順）。書く画の枠の真ん中が字の真ん中に来るように寄せる（MojiKaku.narabeOf）。
+-- 字が表に無ければ nil
 function IchiyaEnshutsu.kakuOf(katachi: Katachi, ji: string?): { MojiKaku.Kaku }?
-	local zenbu = MojiKaku.kakuOf(ji)
-	if not zenbu or not ji then
-		return nil
-	end
-	local hyo = narabeNoUtsushi[katachi]
-	if not hyo then
-		hyo = {}
-		narabeNoUtsushi[katachi] = hyo
-	end
-	local cached = hyo[ji]
-	if cached then
-		return cached
-	end
-	local list: { MojiKaku.Kaku } = {}
-	if katachi.kaku then
-		for _, index in katachi.kaku do
-			local kaku = zenbu[index]
-			if kaku then
-				table.insert(list, kaku)
-			end
-		end
-	else
-		list = table.clone(zenbu)
-	end
-	local cx, cy = MojiKaku.nakaOf(list)
-	for index, kaku in list do
-		list[index] = { x = kaku.x - cx, y = kaku.y - cy, nagasa = kaku.nagasa, katamuki = kaku.katamuki }
-	end
-	hyo[ji] = list
-	return list
+	return MojiKaku.narabeOf(ji, katachi.kaku)
 end
 
 -- 画 kaku を、形 katachi の字の大きさで、前から読む向きに置く（MojiKaku.okiOf の kagami）。書けた割合 miseru

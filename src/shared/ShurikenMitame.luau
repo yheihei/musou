@@ -19,7 +19,8 @@
 -- - 上忍と首領の型の手裏剣（#108）は、投げた手元から判定の直線の端へ飛ぶ（kataMichiOf）。投げる時刻・向き・届く長さ・速さは
 --   個体の Attribute（KATA_NAGE_*。JoninKotaiService が型の始めに書く）で届く。行動の Attribute は個体に無い
 -- - 飛ぶ物は判定の Mitame で選ぶ（#293）。Shuriken は武器の手裏剣のモデル、Kitsunebi は狐火の光る玉（部品だけで組む。値は
---   Config.luau の Kata 節の Kitsunebi）。位置と時刻の決め方は同じで、玉は回さない（tobuOf・mawaruOf）。型の飛ぶ物の Mitame も
+--   Config.luau の Kata 節の Kitsunebi）。位置と時刻の決め方は同じで、玉は回さない（tobuOf・mawaruOf）。Moji（#487）は
+--   宙に書いた漢字一字（判定の Ji。形は MojiKaku）で、書いた所（mojiMotoOf）から水平に飛び、回さない。型の飛ぶ物の Mitame も
 --   個体の Attribute（KATA_NAGE_MITAME）で届く
 -- - Otonami は三味線の音の波（#488。弁天）。狐火と同じく部品で組み、回さない。大きさは判定の直線の幅で決める（okisaOf。値は
 --   Kata 節の Otonami）。型の幅は個体の Attribute（KATA_NAGE_HABA）で届く
@@ -45,10 +46,12 @@ ShurikenMitame.KATA_NAGE_KAZU = "KataNageKazu"
 ShurikenMitame.KATA_NAGE_MA = "KataNageMa"
 -- 飛ぶ物の判定の直線の幅（#488。音の波の大きさ）。KATA_NAGE_AT より前に書く
 ShurikenMitame.KATA_NAGE_HABA = "KataNageHaba"
+-- 飛ぶ字（見た目 Moji の判定の Ji。#487）。KATA_NAGE_AT より前に書く。字の無い型では消す
+ShurikenMitame.KATA_NAGE_JI = "KataNageJi"
 
 -- 判定の直線に沿って物を飛ばす見た目（Config.Mitame）と、飛ぶ物を縦の軸の周りに回すか（#293）。手裏剣は回し、狐火の玉は回さない
--- （尾の向きがねじれる）。音の波（#488）も回さない
-local TOBU: { [string]: boolean } = { Shuriken = true, Kitsunebi = false, Otonami = false }
+-- （尾の向きがねじれる）。音の波（#488）と宙に書いた字（Moji。#487。字が読めなくなる）も回さない
+local TOBU: { [string]: boolean } = { Shuriken = true, Kitsunebi = false, Otonami = false, Moji = false }
 
 -- 取り消す時刻と投げる時刻を比べるときの、同じ時刻とみなす幅（秒）。続けて投げる間隔よりずっと短い
 local ONAJI_JIKOKU = 1e-3
@@ -62,10 +65,12 @@ export type Nage = {
 	-- 直線の長さ（スタッド）と飛ぶ速さ（スタッド/秒）
 	length: number,
 	speed: number,
-	-- 飛ぶ物の見た目（判定の Mitame。Shuriken・Kitsunebi・Otonami。#293 #488）
+	-- 飛ぶ物の見た目（判定の Mitame。Shuriken・Kitsunebi・Otonami・Moji。#293 #488 #487）
 	mitame: Config.Mitame,
 	-- 直線の幅（スタッド。音の波の大きさ。#488）
 	haba: number,
+	-- 飛ぶ字（見た目 Moji の判定の Ji。#487）
+	ji: string?,
 }
 
 -- 時刻 now の手裏剣の様子。Mada は投げる前、Tobu は飛んでいる間、Owari は飛び終えた後
@@ -144,6 +149,7 @@ function ShurikenMitame.nageOf(timeline: Config.ActionTimeline): { Nage }
 					speed = shape.speed,
 					mitame = mitame,
 					haba = shape.width,
+					ji = hit.Ji,
 				})
 			end
 		end
@@ -190,6 +196,18 @@ function ShurikenMitame.kataMichiOf(te: vector, moto: vector, muki: vector, naga
 		return muki, 0
 	end
 	return along / kyori, kyori
+end
+
+-- 宙に書いた字（見た目 Moji。#487）の飛び始める所。体の真ん中 moto から、水平の向き muki へ Mae、上へ Ue（Kata 節の Moji）。
+-- 型の見た目（KataEgaku/Ichiya.luau）が字を書く所と同じ。字は判定の直線の端の同じ高さ（mojiHashiOf）へ水平に飛ぶ
+function ShurikenMitame.mojiMotoOf(moto: vector, muki: vector): vector
+	local def = Config.Kata.Moji
+	return moto + muki * def.Mae + vector.create(0, def.Ue, 0)
+end
+
+-- 宙に書いた字の飛ぶ先の基準（kataMichiOf の moto）。体の真ん中から上へ Ue（字の高さのまま飛ぶ）
+function ShurikenMitame.mojiHashiOf(moto: vector): vector
+	return moto + vector.create(0, Config.Kata.Moji.Ue, 0)
 end
 
 -- 上忍と首領の型が続けて投げる数と間隔（秒。#293）。投げる順の並び list（nageOf）の先頭から、初発と同じ向き・長さ・速さ・見た目で、

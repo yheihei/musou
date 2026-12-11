@@ -355,6 +355,9 @@ test("飛ぶ物の見た目は Shuriken と Kitsunebi で、回すのは手裏�
 	end
 	expect(ShurikenMitame.tobuOf(nil)).toBe(false)
 	expect(ShurikenMitame.mawaruOf(nil)).toBe(false)
+	-- 宙に書いた字（#487）も飛ぶ物で、回さない（字が読めなくなる）
+	expect(ShurikenMitame.tobuOf("Moji")).toBe(true)
+	expect(ShurikenMitame.mawaruOf("Moji")).toBe(false)
 	-- 手裏剣セットの手裏剣は見た目 Shuriken のまま届く
 	expect(ShurikenMitame.nageOf(SET.Attack[3])[1].mitame).toBe("Shuriken")
 end)
@@ -548,5 +551,28 @@ test(
 		-- やめた型の次に出した型（初発が知らせより後）の発は消さない
 		expect(ShurikenMitame.torikesuOf(100.9, 100.9, yameta)).toBe(false)
 		expect(ShurikenMitame.torikesuOf(100.9, 101.2, yameta)).toBe(false)
+	end
+)
+
+test(
+	"イチヤのチャージの字（#487）は、判定の直線に沿って飛び、字は判定の欄 Ji で届き、書いた所から同じ高さで水平に飛ぶ",
+	function()
+		local kata = (Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }).KariIchiya.IchiyaOmoji
+		local list = ShurikenMitame.nageOf(Kata.timelineOf(kata, 1))
+		expect(#list).toBe(1)
+		expect(list[1].mitame).toBe("Moji")
+		expect(list[1].ji).toBe("伝")
+		expect(list[1].length).toBe(28)
+		expect(list[1].speed).toBe(140)
+		-- 1 発だけ
+		expect({ ShurikenMitame.renshaOf(list) }).toEqual({ 1, 0 })
+		local moji = Config.Kata.Moji
+		local moto = vector.create(10, 3, 5)
+		local muki = vector.create(0, 0, -1)
+		local hajime = ShurikenMitame.mojiMotoOf(moto, muki)
+		expect(vector.magnitude(hajime - vector.create(10, 3 + moji.Ue, 5 - moji.Mae)) < 1e-6).toBe(true)
+		local forward, kyori = ShurikenMitame.kataMichiOf(hajime, ShurikenMitame.mojiHashiOf(moto), muki, 28)
+		expect(math.abs(forward.y) < 1e-6).toBe(true)
+		expect(math.abs(kyori - (28 - moji.Mae)) < 1e-6).toBe(true)
 	end
 )
