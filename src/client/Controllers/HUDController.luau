@@ -64,6 +64,7 @@ local HikeiMai = require(ReplicatedStorage.Shared.HikeiMai)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
+local MojiOsame = require(ReplicatedStorage.Shared.MojiOsame)
 local OugiHyoji = require(ReplicatedStorage.Shared.OugiHyoji)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local TairyokuWaku = require(ReplicatedStorage.Shared.TairyokuWaku)
@@ -709,6 +710,13 @@ function HUDController.start()
 			view.name.Position = UDim2.fromOffset(haichi.name.x, haichi.name.y)
 			view.name.Size = UDim2.fromOffset(haichi.name.width, haichi.name.height)
 			view.name.Text = Hikei.nameOf(definition.id)
+			-- 枚に収まらない名前だけ字を縮める（英語の Demon Form など。#524。収まる名前は nameSize のまま）
+			Ui.osameru(
+				view.name,
+				haichi.name.width,
+				nameSize,
+				MojiOsame.yomeruKagenOf(nameSize, if waku then waku.scale else 1)
+			)
 			view.frame.BackgroundTransparency = if isUsed then HIKEI_USED_TRANSPARENCY else HIKEI_TRANSPARENCY
 			view.fuchi.Transparency = if isUsed then HIKEI_USED_FUCHI_TRANSPARENCY else HIKEI_FUCHI_TRANSPARENCY
 			-- キーの札は、使えるときは金、使用済みは弱い金属の色の「済」（赤い印にしない）

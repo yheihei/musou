@@ -12,7 +12,7 @@ local gyo: { { string } } = {
 	{ "Hikei.Chohatsu.Name", "挑発", "Taunt" },
 	{ "Hikei.Kishinka.Name", "鬼神化", "Demon Form" },
 	{ "Hikei.Daikatsu.Name", "大喝", "War Cry" },
-	{ "Hikei.Zengunhokyu.Name", "全軍補給", "Army Resupply" },
+	{ "Hikei.Zengunhokyu.Name", "全軍補給", "Resupply" },
 	-- 出撃前の画面の欄の見出し
 	{ "Selection.Tokugi.Title", "特技", "Skills" },
 	-- 秘計の説明（Hikei.describe。出撃前の画面の全文）と短い一文（Hikei.tanbunOf。墨帯のカットインと出撃前の札）。
