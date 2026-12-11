@@ -130,8 +130,8 @@ local gyo: { { string } } = {
 	-- 窮地の目標の文（#339。囲まれている将を救う指示。上の目標の行と知らせの並びに残す枠。サーバーは Kyuchi.mokuhyoFugoOf の
 	-- 符号を Attribute に書く。#462）。「救え」は Save（伊賀2 の段の指示と同じ。#418）
 	{ "Mokuhyo.Kyuchi", "{name}を救え！", "Save {name}!" },
-	{ "GundanNotice.Utareta.Title", "{name}が討たれた…", "{name} has fallen..." },
-	{ "GundanNotice.Utareta.TitleFukusu", "{name}が討たれた…", "{name} have fallen..." },
+	{ "GundanNotice.Utareta.Title", "{name}が敗走！", "{name} has been routed!" },
+	{ "GundanNotice.Utareta.TitleFukusu", "{name}が敗走！", "{name} have been routed!" },
 	{ "GundanNotice.Taihi.Detail", "再出撃待ち ・ 予備兵 {yobihei}", "Awaiting respawn / Reserves {yobihei}" },
 	{ "GundanNotice.Saishutsugeki.Detail", "{saki}から ・ 予備兵 {yobihei}", "From {saki} / Reserves {yobihei}" },
 	{ "GundanNotice.Saishutsugeki.DetailNoSaki", "予備兵 {yobihei}", "Reserves {yobihei}" },

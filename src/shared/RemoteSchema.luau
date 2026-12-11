@@ -26,7 +26,7 @@
 -- | NotifyHikei | S→C | HikeiNotice.Notice（秘計の発動・打ち消し・期限切れ・失敗。受け取る人ごとに dare・sousa・eikyo を載せる） |
 -- | NotifyHikeiHakka | S→C | HikeiHakka.Hakka（伏兵の奇襲・爆破罠の爆発。仕掛けた本人にだけ） |
 -- | NotifyBakuhatsu | S→C | BakuhatsuEnshutsu.Bakuhatsu（爆破罠の爆発の現地の演出。爆発の中心と輪の半径。出撃メンバー全員に） |
--- | NotifyGundan | S→C | GundanNotice.Notice（上忍の一時退避・再出撃・予備兵なしの一時退避・撤退・補充の帰還・敵将の撃破・強敵の現れ・窮地の「囲まれた」「討たれた」）。敵の将が倒された合図は、1 つ目を nil、2 つ目を GundanNotice.GEKIHA_AIZU、3 つ目をその撃破で札を送ったか（boolean。#381）にして、撃破の札の後に送る（札を送らなかった撃破だけ、届いた時に歓声）。自分の軍の拠点の制圧の合図（#225）は、1 つ目を nil、2 つ目を GundanNotice.SEIATSU_AIZU、3 つ目を拠点 ID |
+-- | NotifyGundan | S→C | GundanNotice.Notice（上忍の一時退避・再出撃・予備兵なしの一時退避・撤退・補充の帰還・敵将の撃破・強敵の現れ・窮地の「囲まれた」「敗走」）。敵の将が倒された合図は、1 つ目を nil、2 つ目を GundanNotice.GEKIHA_AIZU、3 つ目をその撃破で札を送ったか（boolean。#381）にして、撃破の札の後に送る（札を送らなかった撃破だけ、届いた時に歓声）。自分の軍の拠点の制圧の合図（#225）は、1 つ目を nil、2 つ目を GundanNotice.SEIATSU_AIZU、3 つ目を拠点 ID |
 -- | NotifyShiki | S→C | ShikiNotice.Notice（途中で着いた将の鼓舞で、軍全体の士気が上がった・上限のまま・増えない） |
 -- | TokugiState | S→C | Tokugi.State（本人のキャラクターごとの巻物と覚えた特技） |
 -- | JukurendoState | S→C | Jukurendo.State（本人の系統ごとの熟練度と覚えた秘計） |

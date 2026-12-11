@@ -35,7 +35,7 @@
 --   （主を倒しても救える）
 -- - 救えた（Tasuketa）: 将と部隊を放し、味方軍の士気を上げ、将のお礼の台詞を 1 本送る。囲む兵が尽きて頭が残った時は、
 --   頭は部隊を失った敵の上忍としてそのまま残る（共通の決まり）
--- - 救えなかった（Utareta）: 知らせ「{名前}が討たれた…」を送り（同じ撃破の「一時退避」の札は出さない。
+-- - 救えなかった（Utareta）: 知らせ「{名前}が敗走！」を送り（同じ撃破の「一時退避」の札は出さない。
 --   GundanService.taihiFudaNashi。伏兵の減りで倒れる時は、体力を 0 にする直前に送って、撤退の札と本人の台詞より前に並べる）、味方軍の士気を下げ、敵軍の士気を上げる（将が倒れた時の共通の上下に足して、合計が
 --   組の値になる量）。伏兵は敵の部隊として残り、配置の方針（担当の拠点の防衛）へ戻る
 -- - 罠の主（行の欄 nushi。#343）: この主を持つ行が最初に発動した時（予兆）に、主の部隊を率いる上忍と一緒に配置の拠点へ出す
@@ -99,7 +99,7 @@ local sundaAri = false
 local kashiraOf: { [string]: string } = {}
 -- 伏兵を出した罠（罠の ID → true）
 local dashita: { [string]: boolean } = {}
--- 「討たれた」の知らせを、体力を 0 にする直前にもう送った将（キャラクター ID → true。倒れた後の見回りで重ねない）
+-- 「敗走」の知らせを、体力を 0 にする直前にもう送った将（キャラクター ID → true。倒れた後の見回りで重ねない）
 local utaretaZumi: { [string]: boolean } = {}
 -- 罠の主（行の欄 nushi。#343）の部隊 ID → 率いる上忍のキャラクター ID（配置から）と、戦場に出した主（部隊 ID → true）
 local nushiJonin: { [string]: string } = {}
@@ -276,7 +276,7 @@ local function kakomu(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi): boolean
 	JoninService.overrideMokutekichi(shoId, function()
 		return ichi
 	end)
-	-- 囲まれている間に倒されたら、退避の札の代わりに「討たれた」の札を出す（同じ将が別の罠でもう 1 度囲まれた時も出す）
+	-- 囲まれている間に倒されたら、退避の札の代わりに「敗走」の札を出す（同じ将が別の罠でもう 1 度囲まれた時も出す）
 	GundanService.taihiFudaNashi[shoId] = true
 	utaretaZumi[shoId] = nil
 	local jonin = JoninService.get(shoId)
@@ -421,7 +421,7 @@ local function okosu(current: Kyuchi.State, list: { Kyuchi.Dekigoto })
 			local jonin = if d.sho then JoninService.get(d.sho) else nil
 			if jonin and d.sho and d.ryo then
 				local ato = math.max(jonin.health - d.ryo, 0)
-				-- この減りで倒れるなら、「討たれた」を先に送る（倒れた時に出る撤退の札・本人の台詞より前に並べる）
+				-- この減りで倒れるなら、「敗走」を先に送る（倒れた時に出る撤退の札・本人の台詞より前に並べる）
 				if ato <= 0 and not JoninService.isMuteki(d.sho) and not utaretaZumi[d.sho] then
 					utaretaZumi[d.sho] = true
 					local okutta = GundanService.kyuchiShirase("Utareta", { d.sho })

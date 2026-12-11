@@ -191,7 +191,7 @@ GundanService.sakiShirase = {} :: { [string]: boolean }
 -- 退場のときの知らせは止めない（残った兵が尽きた時の 2 回目は #213 の open 5。答えが来るまで今のまま出す）
 GundanService.sokuShirase = {} :: { [string]: boolean }
 -- 上忍のキャラクター ID から引く、今の撃破の退避の札（一時退避・予備兵なしの一時退避）を、別の札が代わりに出るので送らないか
--- （#339 の窮地。囲まれている間に倒された将は「{名前}が討たれた…」を KyuchiService が送る。#213 の「同じ撃破で 2 枚出さない」と
+-- （#339 の窮地。囲まれている間に倒された将は「{名前}が敗走！」を KyuchiService が送る。#213 の「同じ撃破で 2 枚出さない」と
 -- 同じ決まり）。囲んだ時に立て、救えた時に外す（setTaihiFudaNashi）。戦場へ戻った時と出撃の始めにも消す。撤退の札は止めない
 GundanService.taihiFudaNashi = {} :: { [string]: boolean }
 -- 撃破の合図（gekihaAizu）を送った回数と、そのうち札を送った撃破の回数（サーバーを起こしてからの数。確認用）
@@ -336,7 +336,7 @@ end
 
 -- 窮地（#339）の知らせを出撃メンバー全員に送る。kind は Kyuchi（「{名前}が伏兵に囲まれた！」。何人かなら全員の名前を「・」で
 -- つないだ 1 本。GundanNotice.kyuchiNameOf。jakutai を渡すと「{名前}が{弱体の名前}で弱体化！」。#372）か Utareta（「{名前}が
--- 討たれた…」。名前は matomeNameOf）。ids は将のキャラクター ID（並べた順）。
+-- 敗走！」。名前は matomeNameOf）。ids は将のキャラクター ID（並べた順）。
 -- 今ある上忍の軍団の知らせと同じ Remote と並びで出す（自分の軍の将なら危機の知らせ。DaiEnshutsu の KIKI_GUNDAN）。
 -- 軍団の帳簿は見ない。名前の引けない将は飛ばし、1 人も引けなければ送らずに false
 function GundanService.kyuchiShirase(kind: "Kyuchi" | "Utareta", ids: { string }, jakutai: string?): boolean
@@ -494,10 +494,10 @@ local function notifyChanges(current: Gundan.State)
 			)
 			continue
 		end
-		-- 窮地で囲まれている間に倒された将の退避の札も送らない（#339。代わりに「{名前}が討たれた…」が出る。同じ決まり）
+		-- 窮地で囲まれている間に倒された将の退避の札も送らない（#339。代わりに「{名前}が敗走！」が出る。同じ決まり）
 		if GundanNotice.gekihaZumiOf(kind, joninId ~= nil and GundanService.taihiFudaNashi[joninId] == true) then
 			log(
-				`知らせ（軍団 {gundan.id}）: {kind} は、窮地の「討たれた」の札が代わりに出るので送らない`
+				`知らせ（軍団 {gundan.id}）: {kind} は、窮地の「敗走」の札が代わりに出るので送らない`
 			)
 			continue
 		end

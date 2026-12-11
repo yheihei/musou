@@ -53,7 +53,7 @@ local Moji = require("./Moji")
 -- Kyuchi は味方の将が伏兵に囲まれた（#339 の窮地。「{名前}が伏兵に囲まれた！」。弱体の罠の行は「{名前}が糸脈で弱体化！」。
 -- Notice の jakutai。#372。同じ組で囲まれた将は名前を 1 本にまとめ（kyuchiNameOf。Notice の ninzu が人数）、「カルマ・アトザ・
 -- アウンが糸脈で弱体化！」。枠に入らなければ「カルマら3人が…」。titleOf の hairuKa）、Utareta は囲まれた将が倒された
--- （「{名前}が討たれた…」。同じ撃破の「{名前}が一時退避」の札は出さない。GundanService.kyuchiShirase）。どちらも
+-- （「{名前}が敗走！」。同じ撃破の「{名前}が一時退避」の札は出さない。GundanService.kyuchiShirase）。どちらも
 -- KyuchiService が送り、添える文は無い
 export type Kind =
 	"Taihi"
