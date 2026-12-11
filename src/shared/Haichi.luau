@@ -1361,8 +1361,8 @@ definitions.Iga3 = {
 --   時だけ出る（段の効果の条件 moshi。Dankai.luau）。どれも名の無い雑賀の上忍が率い（凪紗の体と型は #408・#411）、
 --   再起しない（灯を出し直した時に、隊も出し直す。HeikiService）。出る場所は、どれも拠点の台か道の上（地形 Iga4Chikei）
 -- - 罠（#407）: 2 段の伏せ鉄砲（西・東）と 3 段の久遠の伏兵（3 つ）は、窮地の行（Dankai.luau の Iga4 の kyuchi。伊賀3 と同じ
---   仕組み）で、囲む伏兵の頭の部隊（待つ部隊。下の iga4Kyuchi）を持つ。久遠（TekiKuon）は尾根の砦の防衛のまま（罠の主には
---   しない。尾根の門が閉じている間は倒しに行けない）
+--   仕組み）で、囲む伏兵の頭の部隊（待つ部隊。下の iga4Kyuchi）を持つ。久遠（TekiKuon）は伏兵の地域の中の尾根口の防衛で、
+--   3 段の陽動の風魔と戦う（#500。罠の主にはしない）
 -- - 位置・兵数は仮の値。区画がプレースにできたら目印へ移し、shikenMejirushi を外す
 local IGA4_SENSEN_NISHI =
 	{ "OneGuchi", "OneTeppo", "KuraNishi", "OneToride", "SakuNishi", "SakuNaka", "Yagura", "SaikaHonjin" }
@@ -1582,14 +1582,14 @@ definitions.Iga4 = {
 		-- 総大将の孫市は敵軍の首領なので部隊の将に書かない。TekiMagoichi は孫市の兵で、雑賀の本陣の守備の 2 隊目
 		-- （所属の拠点兵は先に書いた TekiHonjin のまま）
 		iga4Boei("TekiMagoichi", "Tekigun", nil, "SaikaHonjin"),
-		-- 名前つきの将 6 人（副将の狐白 = 狐白の陣、弁天 = 祝詞の陣、凪紗 = 東の麓、イチヤ = 中の柵、久遠 = 尾根の砦、
+		-- 名前つきの将 6 人（副将の狐白 = 狐白の陣、弁天 = 祝詞の陣、凪紗 = 東の麓、イチヤ = 中の柵、久遠 = 尾根口（#500。3 段の陽動の的）、
 		-- 瀬織 = 西の火薬蔵）。拠点の防衛
 		iga4Boei("TekiKohaku", "Tekigun", "KariKohakuSai", "KohakuJin"),
 		iga4Boei("TekiBenten", "Tekigun", "KariBenten", "Norito"),
 		iga4Boei("TekiNagisa", "Tekigun", "KariNagisa", "HigashiFumoto"),
 		-- イチヤは中の柵と本山の鉄砲櫓の間を行き来する伝令（#452。着くたびに援軍の門が 1 回補充する）
 		iga4Ikiki("TekiIchiya", "KariIchiya", { "SakuNaka", "Yagura" }),
-		iga4Boei("TekiKuon", "Tekigun", "KariKuon", "OneToride"),
+		iga4Boei("TekiKuon", "Tekigun", "KariKuon", "OneGuchi"),
 		iga4Boei("TekiSeori", "Tekigun", "KariSeori", "KuraNishi"),
 		-- 9 段の裏切り（#415）で絵巻蔵に現れる狐白の兵（狐白の陣の狐白とは別の出会いの ID）。8 段が済んだ時に段の効果で出る
 		-- 待つ部隊で、再起しない。絵巻蔵の防衛（追撃が済むと、狐白は幻として消える）
