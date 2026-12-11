@@ -2826,6 +2826,26 @@ export type KaiwaObiSection = {
 	AshiAida: number,
 }
 
+-- 戦闘中の台詞の左下の立ち絵と細い会話帯（KaiwaTachie.luau。#515）
+export type KaiwaTachieSection = {
+	Aida: number,
+	KaoWariai: number,
+	KaoSemaiWariai: number,
+	HamidashiWariai: number,
+	UsureWariai: number,
+	KasaneWariai: number,
+	HabaWariai: number,
+	TateYohakuBai: number,
+	YokoYohakuBai: number,
+	JiIro: { number },
+	JiTomei: number,
+	FuchiIro: { number },
+	FuchiTomei: number,
+	Kado: number,
+	NamaeIro: { [string]: { number } },
+	HonbunIro: { number },
+}
+
 -- 区画の景色の1つの姿（Keshiki.luau）。色は RGB（0〜255）。Kiri は Atmosphere、Iro は ColorCorrectionEffect、
 -- Kumo は Terrain の Clouds の値
 export type KeshikiSugata = {
@@ -3734,6 +3754,7 @@ export type Config = {
 	Keshiki: KeshikiSection,
 	KaiwaWaku: KaiwaWakuSection,
 	KaiwaObi: KaiwaObiSection,
+	KaiwaTachie: KaiwaTachieSection,
 	Sound: SoundSection,
 	Uchitori: UchitoriSection,
 	Kanki: KankiSection,
@@ -14061,6 +14082,32 @@ local Config: Config = {
 		AshiKyori = 12.5,
 		AshiTakasa = 3,
 		AshiAida = 8,
+	},
+
+	-- 戦闘中の台詞の、左下の大きな立ち絵（背景抜きの顔）と右下の細い会話帯（KaiwaTachie.luau。#515。本人 2026-12-11
+	-- 「顔が見にくくてキャラが立たない」「会話ウィンドウはもう少し透明度を上げて戦闘のじゃまにならないように」「もう少し会話
+	-- ウィンドウ細くし、顔は少しだけ左に」）。割合は画面（安全な範囲）の高さに対する値。文字の大きさ・行数の上限・帯の幅の下限と
+	-- 上限・名前と本文の間は KaiwaObi 節の値を使う。勝利の会話は今までの足元の帯（KaiwaObi）のまま
+	KaiwaTachie = {
+		Aida = 6, -- 帯の下端と体力の枠の上端の間（ピクセル）
+		KaoWariai = 0.38, -- 立ち絵の一辺
+		KaoSemaiWariai = 0.3, -- 帯の幅の下限（KaiwaObi.HabaMin）が入らない狭い画面だけ、立ち絵をここまで縮める（仮の値）
+		HamidashiWariai = 0.046, -- 立ち絵が画面の左の外へはみ出す幅
+		UsureWariai = 0.16, -- 立ち絵の下の、透明へ薄れていく部分の、一辺に対する割合（胸の切れ目を見せない）
+		KasaneWariai = 0.23, -- 帯が立ち絵の右側に重なる幅の、一辺に対する割合（帯が手前）
+		HabaWariai = 0.69, -- 帯の幅（955 の高さで約 660）
+		TateYohakuBai = 0.45, -- 本文の上下の余白の、文字の大きさに対する割合（1 行の帯の高さ。955 で約 58）
+		YokoYohakuBai = 0.5, -- 帯の中の左右の余白の、文字の大きさに対する割合
+		-- 帯の地（一様な半透明の墨）と 1px の明るい縁、角の丸み。明るい地にするなら JiIro = { 232, 222, 196 }・JiTomei = 0.28、
+		-- 名前は濃い赤、本文は濃い茶（遊んでから決める。#515）
+		JiIro = { 16, 13, 10 },
+		JiTomei = 0.5,
+		FuchiIro = { 214, 204, 178 },
+		FuchiTomei = 0.55,
+		Kado = 3,
+		-- 名前の色（軍の色。分からない話者は Ui.Color.Accent）と本文の色
+		NamaeIro = { Mikatagun = { 143, 186, 255 }, Tekigun = { 255, 147, 138 } },
+		HonbunIro = { 255, 255, 255 },
 	},
 
 	-- 区画の景色（Keshiki.luau。空・光・霧・色・漂う粒）。KeshikiController が出撃した区画の中にいる本人の画面にだけ当てる。

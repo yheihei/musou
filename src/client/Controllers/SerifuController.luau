@@ -48,6 +48,10 @@
 --   KaiwaMado.new(true)、ReplicatedStorage.Shared.KaiwaObi）。PC もタッチの配置（スマホ・タブレット）も同じ帯（#182 の
 --   PM判断 2026-11-29 17:15。本人「下の真ん中中央に統一したい」「パソコンと同じ配置でいいからね」）。話者の名前は
 --   サーバーが送った軍（Remote の 5 つ目。戦場の上忍と首領の軍、出撃中のキャラクターは味方軍）の色にする
+-- - #515 から、足元の中央の帯でなく、左下の大きな立ち絵（背景抜きの顔。KaoGraphic.tachieOf）とその右下に重なる細い帯に
+--   「名前「本文」」を 1 行で出す（本人 2026-12-11「顔が見にくくてキャラが立たない」。KaiwaMado.new(true, true)、
+--   ReplicatedStorage.Shared.KaiwaTachie）。立ち絵の無い話者は帯の左端に今の四角い顔、顔の無い話者は帯を左へ寄せる。
+--   PC もタッチの配置も同じ決まり。勝利の会話（Dialogue）は今までの足元の帯のまま
 -- - 足元の帯は 1 本・1 つずつ（#182 の PM判断 2026-11-29。ReplicatedStorage.Shared.ObiJun、取り次ぎは ObiKanri）。帯を使う
 --   画面では、知らせの並び（HikeiNoticeController）は台詞を出している・順番を待っている間は新しい知らせを待たせる。
 --   台詞の側は、次の 1 本を取り出す前に、出ている知らせが消えるまで待つ（切らない）。台詞が続くときは、長く待った知らせ・
@@ -117,8 +121,9 @@ type Gui = {
 }
 
 local function buildGui(): Gui
-	local mado = KaiwaMado.new(true)
-	local screen = Ui.screenGui("BattleSerifu", Ui.Layer.BattleSerifu, { mado.panel })
+	-- 左下の大きな立ち絵と右下の細い帯（#515）。立ち絵は帯より奥（ZIndex 0）
+	local mado = KaiwaMado.new(true, true)
+	local screen = Ui.screenGui("BattleSerifu", Ui.Layer.BattleSerifu, { mado.tachie, mado.panel })
 	return { screen = screen, mado = mado }
 end
 

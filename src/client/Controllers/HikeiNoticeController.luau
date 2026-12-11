@@ -4214,7 +4214,12 @@ function HikeiNoticeController.start()
 			local shita = Ui.obiShiraseAwaseru(list)
 			list:SetAttribute("Ashimoto", shita ~= nil)
 			if shita then
-				-- 横は帯と同じ画面の中央。タッチの配置は、配置に使った画面の幅（窓口の SetScreenSize の仮の大きさ）の中央
+				-- 横は帯の中央（#515 から左下の立ち絵の右の細い帯。Ui.obiShiraseChuo）。それが無ければ画面の中央で、タッチの
+				-- 配置は、配置に使った画面の幅（窓口の SetScreenSize の仮の大きさ）の中央
+				local obiChuo = Ui.obiShiraseChuo()
+				if obiChuo then
+					return UDim2.fromOffset(obiChuo, shita), Vector2.new(0.5, 1), 1
+				end
 				local placement = Ui.touchLayout().placement
 				local chuo = if placement then math.round(placement.width * placement.scale) / 2 else 0
 				return UDim2.new(if placement then 0 else 0.5, chuo, 0, shita), Vector2.new(0.5, 1), 1

@@ -696,10 +696,10 @@ end
 -- タブレット表示時、会話と情報が右上とかにでたりしてる。下の真ん中中央に統一したい」「パソコンと同じ配置でいいからね」）。
 -- 下端は KaiwaMado が決める（帯を出していなければ帯の下端、出している間は帯の上。帯にできない狭い画面は nil で、今までの
 -- 右上）。KaiwaMado が provider を置き、帯を出した・隠したときに fireObiShiraseChanged で知らせる
-local obiShiraseProvider: (() -> number?)? = nil
+local obiShiraseProvider: (() -> (number?, number?))? = nil
 local obiShiraseChanged = Instance.new("BindableEvent")
 
-function Ui.setObiShiraseProvider(provider: () -> number?)
+function Ui.setObiShiraseProvider(provider: () -> (number?, number?))
 	obiShiraseProvider = provider
 	obiShiraseChanged:Fire()
 end
@@ -710,7 +710,20 @@ end
 
 -- 足元に積むときの並びの下端（安全な範囲の実際のピクセル）。帯にできない狭い画面は nil
 function Ui.obiShiraseShita(): number?
-	return if obiShiraseProvider then obiShiraseProvider() else nil
+	if not obiShiraseProvider then
+		return nil
+	end
+	local shita = obiShiraseProvider()
+	return shita
+end
+
+-- 足元に積むときの並びの横の中央（安全な範囲の実際のピクセル）。左下の立ち絵の右の細い帯（#515）の中央。nil なら画面の中央
+function Ui.obiShiraseChuo(): number?
+	if not obiShiraseProvider then
+		return nil
+	end
+	local _, chuo = obiShiraseProvider()
+	return chuo
 end
 
 -- 知らせの並び（HikeiNoticeController）が読むタッチの配置。足元に積む間は、タッチの配置を出していても出していない配置を返す

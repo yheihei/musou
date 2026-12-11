@@ -34,6 +34,9 @@
 --   勝利の会話（Dialogue）も同じ帯に出す（本人 2026-11-30「撃破したとき、右上にも中央下にも情報がでる」「中央下に統一して
 --   ほしい」。タッチの配置の幅 700 未満の画面も、帯の幅を下限まで広げて同じ帯。KaiwaObi.okibaOf）。
 --   帯にできない狭い画面（PC の、右下の部品をよけると幅が足りない窓）だけ、今までの上部の枠
+-- - 左下の立ち絵と細い帯（#515）。new(true, true) で作った枠（戦闘中の台詞）は、足元の中央の帯でなく、左下の大きな立ち絵
+--   （mado.tachie。panel の奥）と、その右下に重なる細い帯に「名前「本文」」を出す。置き場所は ReplicatedStorage.Shared.KaiwaTachie、
+--   値は Config.luau の KaiwaTachie 節。置けない画面だけ足元の帯（さらに置けなければ上部の枠）。勝利の会話は足元の帯のまま
 -- - 確かめる用に、枠（Panel）の Attribute に Moji（本文の文字の大きさ）・Kao（顔の一辺。出していなければ 0）・Gyo（本文の高さ）・
 --   Shita（左上の部品の下へ回したか）・Namae（名前の文字の大きさ）・NamaeOri（名前を2行に折り返したか）・Basho（置き場所。Moto・
 --   Ue・Yoko・足元の帯は Ashimoto）・Bubun（分けた数）・Ban（出している部分の番号）・Topbar（Roblox のトップバーの実際の高さ・使ってよい横の左端と右端。
@@ -48,6 +51,7 @@ local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local KaiwaBunkatsu = require(ReplicatedStorage.Shared.KaiwaBunkatsu)
 local KaiwaObi = require(ReplicatedStorage.Shared.KaiwaObi)
+local KaiwaTachie = require(ReplicatedStorage.Shared.KaiwaTachie)
 local KaiwaWaku = require(ReplicatedStorage.Shared.KaiwaWaku)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
@@ -74,6 +78,8 @@ local OBI_NAMAE_IRO: { [string]: Color3 } = {
 	Mikatagun = Color3.fromRGB(143, 186, 255),
 	Tekigun = Color3.fromRGB(255, 147, 138),
 }
+-- 細い帯（#515）の名前と本文の影の透明度
+local HONBUN_KAGE = 0.35
 -- 足元の帯の本文の幅に足す余裕（ピクセル。測り方の端数で 1 行の文が折り返されないように）
 local OBI_HABA_YOYU = 4
 
@@ -107,6 +113,13 @@ export type Mado = {
 	-- 足元の帯の地の薄れと、上の縁の線
 	usure: UIGradient,
 	sen: Frame,
+	-- 左下の立ち絵と細い帯に出す枠か（new で決める。戦闘中の台詞。#515）と、その立ち絵（panel の兄弟で、帯より奥。呼ぶ側が
+	-- panel と同じ親に入れる）。今、立ち絵と細い帯として出しているか
+	tachieMode: boolean,
+	tachie: ImageLabel,
+	hosoi: boolean,
+	-- 細い帯にする前の見た目（ほかの姿へ戻すときに使う）
+	moto: { iro: Color3, kado: UDim?, fuchiIro: Color3?, fuchiTomei: number?, fuchiFuto: number?, honbunIro: Color3 },
 }
 
 -- 出している枠（後から出したものが後ろ）
@@ -138,8 +151,13 @@ local function usureOf(hashi: number): NumberSequence
 	})
 end
 
--- 枠を作る（親は呼ぶ側が決める。作ったときは隠れている）。ashimoto が true の枠は、PC では足元の帯に出す
-function KaiwaMado.new(ashimoto: boolean?): Mado
+local function rgb(t: { number }): Color3
+	return Color3.fromRGB(t[1], t[2], t[3])
+end
+
+-- 枠を作る（親は呼ぶ側が決める。作ったときは隠れている）。ashimoto が true の枠は足元の帯に出す。tachie も true の枠は、
+-- 左下の大きな立ち絵と細い帯に出す（#515。立ち絵の ImageLabel は mado.tachie で、呼ぶ側が panel と同じ親に入れる）
+function KaiwaMado.new(ashimoto: boolean?, tachie: boolean?): Mado
 	local face = Ui.create("ImageLabel", {
 		Name = "Face",
 		BackgroundColor3 = Color3.new(0, 0, 0),
@@ -178,6 +196,34 @@ function KaiwaMado.new(ashimoto: boolean?): Mado
 		BackgroundTransparency = Config.KaiwaWaku.JiTomei,
 		Visible = false,
 	}, { usure, sen, face, name, text })
+	-- 立ち絵は絵だけ（入力を受け取らない）。下の UsureWariai を透明へ薄れさせる。帯（panel）より奥
+	local tachieE = Ui.create("ImageLabel", {
+		Name = "Tachie",
+		Active = false,
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		ZIndex = 0,
+		Visible = false,
+	}, {
+		Ui.create("UIGradient", {
+			Rotation = 90,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0),
+				NumberSequenceKeypoint.new(1 - Config.KaiwaTachie.UsureWariai, 0),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}),
+	}) :: ImageLabel
+	local fuchi = panel:FindFirstChild("Fuchi")
+	local kado = panel:FindFirstChildOfClass("UICorner")
+	local moto = {
+		iro = panel.BackgroundColor3,
+		kado = if kado then kado.CornerRadius else nil,
+		fuchiIro = if fuchi and fuchi:IsA("UIStroke") then fuchi.Color else nil,
+		fuchiTomei = if fuchi and fuchi:IsA("UIStroke") then fuchi.Transparency else nil,
+		fuchiFuto = if fuchi and fuchi:IsA("UIStroke") then fuchi.Thickness else nil,
+		honbunIro = text.TextColor3,
+	}
 	return {
 		panel = panel,
 		face = face :: ImageLabel,
@@ -192,6 +238,10 @@ function KaiwaMado.new(ashimoto: boolean?): Mado
 		obi = false,
 		usure = usure,
 		sen = sen,
+		tachieMode = ashimoto == true and tachie == true,
+		tachie = tachieE,
+		hosoi = false,
+		moto = moto,
 	}
 end
 
@@ -324,37 +374,77 @@ end
 -- 知らせの並び（HikeiNoticeController）を足元に積むときの下端。帯を出している間は帯の上、出していなければ帯の下端の位置
 -- （2026-11-29 からは「帯は 1 本・1 つずつ」で、知らせはふだん帯を出していない間だけ出る。ObiKanri。帯の上に積むのは、
 -- 台詞が知らせの消えるのを待ちきれずに出たときだけ）
-Ui.setObiShiraseProvider(function(): number?
+-- 2 つ目の値は並びの横の中央（帯の中央）。#515 から戦闘中の台詞は左下の立ち絵の右の細い帯なので、知らせもその帯の上
+-- （顔の右）に積む。帯を出していなければ細い帯の場所、細い帯を置けない画面は今までの足元の帯の場所（中央は nil＝画面の中央）
+Ui.setObiShiraseProvider(function(): (number?, number?)
 	-- 帯にできない狭い画面は、出している枠の様子によらず nil（今までの右上。画面の大きさが変わる前に出した帯の位置を
 	-- 持ったままの枠があっても、足元に積まない。タッチの配置の幅の狭いスマホで、右上の並びの下端に知らせが寄った。#182）
-	local obi = obiOf()
-	if not obi then
+	local input = obiInputOf()
+	local hosoi = KaiwaTachie.okibaOf(input, "Tachie")
+	local obi = if hosoi then nil else obiOf()
+	if not hosoi and not obi then
 		return nil
 	end
 	for i = #dashiteiru, 1, -1 do
 		local mado = dashiteiru[i]
 		local rect = mado.rect
 		if mado.obi and rect then
-			return rect.y - Config.KaiwaObi.ShiraseAida
+			return rect.y - Config.KaiwaObi.ShiraseAida, if mado.hosoi then rect.x + rect.width / 2 else nil
 		end
 	end
-	return obi.shita
+	if hosoi then
+		return hosoi.shita, hosoi.x + hosoi.width / 2
+	end
+	return if obi then obi.shita else nil, nil
 end)
 
--- 枠の見た目を、足元の帯（obi が true）か上部の枠にする。
--- 帯は四角い縁を出さず、地を左右へ薄れさせて上の縁に細い線を引き、話者の名前を軍の色 gun にする
-local function sugata(mado: Mado, obi: boolean, gun: string?)
+-- 枠の見た目を、足元の帯（obi が true）か上部の枠にする。hosoi も true なら左下の立ち絵の右の細い帯（#515）。
+-- 帯は四角い縁を出さず、地を左右へ薄れさせて上の縁に細い線を引き、話者の名前を軍の色 gun にする。
+-- 細い帯は一様な半透明の地に 1px の明るい縁、角を少し丸め、本文は白に濃い影（Config の KaiwaTachie 節）
+local function sugata(mado: Mado, obi: boolean, gun: string?, hosoi: boolean?)
+	local t = Config.KaiwaTachie
+	local h = obi and hosoi == true
 	mado.obi = obi
-	mado.usure.Enabled = obi
-	mado.sen.Visible = obi
+	mado.hosoi = h
+	mado.usure.Enabled = obi and not h
+	mado.sen.Visible = obi and not h
+	if not h then
+		mado.tachie.Visible = false
+	end
 	local fuchi = mado.panel:FindFirstChild("Fuchi")
 	if fuchi and fuchi:IsA("UIStroke") then
-		fuchi.Enabled = not obi
+		fuchi.Enabled = not obi or h
+		fuchi.Color = if h then rgb(t.FuchiIro) else mado.moto.fuchiIro or fuchi.Color
+		fuchi.Transparency = if h then t.FuchiTomei else mado.moto.fuchiTomei or fuchi.Transparency
+		fuchi.Thickness = if h then 1 else mado.moto.fuchiFuto or fuchi.Thickness
+		local iro = fuchi:FindFirstChildOfClass("UIGradient")
+		if iro then
+			iro.Enabled = not h
+		end
 	end
-	mado.panel.BackgroundTransparency = if obi then Config.KaiwaObi.JiTomei else Config.KaiwaWaku.JiTomei
+	local kado = mado.panel:FindFirstChildOfClass("UICorner")
+	if kado then
+		kado.CornerRadius = if h then UDim.new(0, t.Kado) else mado.moto.kado or kado.CornerRadius
+	end
+	mado.panel.BackgroundColor3 = if h then rgb(t.JiIro) else mado.moto.iro
+	mado.panel.BackgroundTransparency = if h
+		then t.JiTomei
+		elseif obi then Config.KaiwaObi.JiTomei
+		else Config.KaiwaWaku.JiTomei
 	mado.text.TextYAlignment = if obi then Enum.TextYAlignment.Center else Enum.TextYAlignment.Top
-	mado.name.TextColor3 = (if obi and gun then OBI_NAMAE_IRO[gun] else nil) or Ui.Color.Accent
-	mado.panel:SetAttribute("Sugata", if obi then "Ashimoto" else "Waku")
+	mado.text.TextColor3 = if h then rgb(t.HonbunIro) else mado.moto.honbunIro
+	mado.text.TextStrokeColor3 = Color3.new(0, 0, 0)
+	mado.text.TextStrokeTransparency = if h then HONBUN_KAGE else 1
+	local namaeIro = if h
+			and gun
+			and t.NamaeIro[gun]
+		then rgb(t.NamaeIro[gun])
+		elseif obi and gun then OBI_NAMAE_IRO[gun]
+		else nil
+	mado.name.TextColor3 = namaeIro or Ui.Color.Accent
+	mado.name.TextStrokeColor3 = Color3.new(0, 0, 0)
+	mado.name.TextStrokeTransparency = if h then HONBUN_KAGE else 1
+	mado.panel:SetAttribute("Sugata", if h then "Tachie" elseif obi then "Ashimoto" else "Waku")
 end
 
 -- 出している枠の並びの末尾へ入れて、範囲を知らせる
@@ -426,10 +516,90 @@ local function okuObi(mado: Mado, ima: Ima, moji0: number, obi: KaiwaObi.Obi)
 	narabeNaosu(mado)
 end
 
+-- 話者の顔の種類（立ち絵の登録があれば立ち絵、無ければ今の四角い顔、それも無ければ無し）と、その画像
+local function kaoShuruiOf(ima: Ima): (KaiwaTachie.Kao, string?)
+	local tachie = KaoGraphic.tachieOf(ima.speaker)
+	if tachie then
+		return "Tachie", `rbxassetid://{tachie}`
+	end
+	local image = KaoGraphic.imageOf(ima.speaker, ima.hyojo)
+	if image then
+		return "Kao", image
+	end
+	return "Nashi", nil
+end
+
+-- 今の文を、左下の立ち絵と細い帯 okiba に置く（#515）。名前と本文は帯の中に 1 行で「名前「本文」」。本文は GyoMax 行までで、
+-- 超える文は分け、moji0 文字目のある部分を出す。帯の高さは分けた部分のいちばん高い行数に合わせ、部分を送っても動かさない
+local function okuTachie(mado: Mado, ima: Ima, moji0: number, okiba: KaiwaTachie.Okiba, image: string?)
+	local namaeHaba = TextService:GetTextSize(ima.name, okiba.namae, NAMAE_FONT, Vector2.new(8192, 8192)).X + NAMAE_YOYU
+	local habaMax = KaiwaTachie.honbunMaxOf(okiba, namaeHaba)
+	local ichigyo = TextService:GetTextSize("あ", okiba.moji, HONBUN_FONT, Vector2.new(8192, 8192)).Y
+	local function hakaru(bun: string): Vector2
+		return TextService:GetTextSize(bun, okiba.moji, HONBUN_FONT, Vector2.new(habaMax, math.huge))
+	end
+	local bubun = KaiwaBunkatsu.wakeru(`「{ima.line}」`, function(bun: string): boolean
+		return hakaru(bun).Y <= ichigyo * okiba.gyoMax + GYO_YURUSHI
+	end)
+	local honbun = ichigyo
+	for _, bun in bubun do
+		honbun = math.max(honbun, hakaru(bun).Y)
+	end
+	local takasa = KaiwaTachie.takasaOf(okiba, honbun)
+	local narabi = KaiwaTachie.narabiOf(okiba, namaeHaba)
+	local rect = { x = okiba.x, y = okiba.shita - takasa, width = okiba.width, height = takasa }
+	local honbunY = math.floor((takasa - honbun) / 2)
+	sugata(mado, true, ima.gun, true)
+	local tachieAri = okiba.tachie > 0 and image ~= nil
+	mado.tachie.Image = if tachieAri then image or "" else ""
+	mado.tachie.Position = UDim2.fromOffset(okiba.tachieX, okiba.tachieShita - okiba.tachie)
+	mado.tachie.Size = UDim2.fromOffset(okiba.tachie, okiba.tachie)
+	mado.tachie.Visible = tachieAri
+	local kaoAri = okiba.kao > 0 and image ~= nil
+	mado.face.Visible = kaoAri
+	mado.face.Image = if kaoAri then image or "" else ""
+	mado.face.Position = UDim2.fromOffset(narabi.kaoX, math.floor((takasa - okiba.kao) / 2))
+	mado.face.Size = UDim2.fromOffset(okiba.kao, okiba.kao)
+	mado.name.Text = ima.name
+	mado.name.TextSize = okiba.namae
+	mado.name.TextWrapped = false
+	mado.name.Position = UDim2.fromOffset(narabi.namaeX, honbunY)
+	mado.name.Size = UDim2.fromOffset(namaeHaba, ichigyo)
+	mado.text.TextSize = okiba.moji
+	mado.text.TextYAlignment = Enum.TextYAlignment.Top
+	mado.bubun = bubun
+	bubunDasu(mado, KaiwaBunkatsu.banOf(bubun, moji0))
+	mado.text.Position = UDim2.fromOffset(narabi.honbunX, honbunY)
+	mado.text.Size = UDim2.fromOffset(habaMax, honbun + TAKASA_YOYU)
+	mado.panel.AnchorPoint = Vector2.zero
+	mado.panel.Position = UDim2.fromOffset(rect.x, rect.y)
+	mado.panel.Size = UDim2.fromOffset(rect.width, rect.height)
+	mado.panel:SetAttribute("Moji", okiba.moji)
+	mado.panel:SetAttribute("Kao", if kaoAri then okiba.kao else 0)
+	mado.panel:SetAttribute("Tachie", if tachieAri then okiba.tachie else 0)
+	mado.panel:SetAttribute("Gyo", honbun)
+	mado.panel:SetAttribute("Shita", false)
+	mado.panel:SetAttribute("Namae", okiba.namae)
+	mado.panel:SetAttribute("NamaeOri", false)
+	mado.panel:SetAttribute("Basho", "Tachie")
+	mado.panel.Visible = true
+	mado.rect = rect
+	narabeNaosu(mado)
+end
+
 -- 今の文（mado.ima）を、今の画面の置き場所に置く。行数の上限のある枠（スマホの小さい枠）は文を分け、moji 文字目（文の先頭から。
 -- 空白は数えない）のある部分を出す
 local function oku(mado: Mado, ima: Ima, moji0: number)
 	if mado.ashimoto then
+		-- 戦闘中の台詞は左下の立ち絵と細い帯（#515）。置けない画面だけ今までの足元の帯
+		if mado.tachieMode then
+			local kao, image = kaoShuruiOf(ima)
+			local okiba = KaiwaTachie.okibaOf(obiInputOf(), kao)
+			if okiba then
+				okuTachie(mado, ima, moji0, okiba, image)
+				return
+			end
+		end
 		local obi = obiOf()
 		if obi then
 			okuObi(mado, ima, moji0, obi)
@@ -578,6 +748,7 @@ end
 -- 枠を隠す
 function KaiwaMado.kesu(mado: Mado)
 	mado.panel.Visible = false
+	mado.tachie.Visible = false
 	mado.rect = nil
 	mado.sedai += 1
 	mado.ima = nil
