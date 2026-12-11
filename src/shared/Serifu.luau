@@ -609,8 +609,9 @@ local sakidashiIds: { [string]: true } = {
 Serifu.sakidashiIds = sakidashiIds
 
 -- 表の台詞のうち、策の段が済んだ時の台詞（#472）。Kekka は成否の台詞で、札「物見 成功」の後に出す（順は ObiJun.luau の
--- 「策が済んだ時の順」、動かすのはクライアントの SerifuController）。札の欄 sakuFuda のある段の、成否の最初の行をここに書く
-export type SakuSerifu = "Kekka"
+-- 「策が済んだ時の順」、動かすのはクライアントの SerifuController）。札の欄 sakuFuda のある段の、成否の最初の行をここに書く。
+-- Mikaeri は次の策の見返りの一言（#477。段の効果 Serifu の欄 mikaeriDan の行）で、成否の台詞の直後に出す
+export type SakuSerifu = "Kekka" | "Mikaeri"
 local sakuIds: { [string]: SakuSerifu } = {
 	Iga4MonomiSeiko = "Kekka",
 	Iga4MonomiShippai = "Kekka",
@@ -621,6 +622,9 @@ local sakuIds: { [string]: SakuSerifu } = {
 	Iga4Inori = "Kekka",
 	Iga4AmagoiSeiko = "Kekka",
 	Iga4AmagoiShippai1 = "Kekka",
+	Iga4MonomiMikaeri = "Mikaeri",
+	Iga4YodoMikaeri = "Mikaeri",
+	Iga4KayakuMikaeri = "Mikaeri",
 }
 
 -- 台詞 ID の文。表に無ければ nil

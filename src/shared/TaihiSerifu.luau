@@ -587,9 +587,10 @@ end
 
 -- 次の台詞の前に帯へ出してよい知らせが、敵の将の撃破の札だけの台詞か（足元の帯の順番 ObiJun.warikomuOf の uchitori。
 -- 待っている目標の指示も先に出させない）。討ち取りの台詞（札の直後に出す。isUchitori）と、「先に出す」台詞（#365。
--- 段を進めた直後は目標の指示が帯で待っていて、先に出させると不覚の台詞が「救え」より後になる）
+-- 段を進めた直後は目標の指示が帯で待っていて、先に出させると不覚の台詞が「救え」より後になる）と、策の見返りの一言
+-- （#477。成否の台詞の直後に出す。待っている制圧・危機の札はその後）
 function TaihiSerifu.fudaDake(id: string): boolean
-	return id == UCHITORI_ID or Serifu.isSakidashi(id)
+	return id == UCHITORI_ID or Serifu.isSakidashi(id) or Serifu.sakuOf(id) == "Mikaeri"
 end
 
 -- 台詞 ID が討ち取りの台詞か（足元の帯の順番 ObiJun.warikomuOf の uchitori。討ち取りの前に出す知らせは撃破の札だけ）
@@ -636,8 +637,10 @@ end
 -- 09:55）。倒れた本人の台詞（最終離脱 SAIGO_IDS と一時退避 TAIHI_IDS）は、将を倒した時の順（ObiJun.SHO_GEKIHA_JUN）が
 -- 討ち取り → 本人 なので追い越す。「先に出す」台詞（Serifu.isSakidashi。#365）は、先に待っている最終離脱・討ち取り・
 -- 「先に出す」台詞のうち一番後ろのものの次（無ければ先頭）で、待っている一般の台詞・一時退避・物語の行・目標の指示・間を
--- 追い越す（後から届く最終離脱は、待っている「先に出す」台詞の後ろ。nokosu）。ほかの台詞と、後ろに追い越す台詞が
--- 待っていなければ nil（末尾）
+-- 追い越す（後から届く最終離脱は、待っている「先に出す」台詞の後ろ。nokosu）。策の成否の台詞と見返りの一言
+-- （Serifu.sakuOf。#472・#477）は、待っている押し出さない台詞（nokosu）と一時退避（期限があるので追い越さない）のうち一番後ろの
+-- ものの次で、待っている一般の台詞だけを追い越す（同じ時に続けて送られた 2 つは並んだまま）。ほかの台詞と、後ろに追い越す
+-- 台詞が待っていなければ nil（末尾）
 function TaihiSerifu.ichi<T>(items: { T }, item: T): number?
 	local atarashii = (item :: any).id
 	if Serifu.isSakidashi(atarashii) then
@@ -645,6 +648,16 @@ function TaihiSerifu.ichi<T>(items: { T }, item: T): number?
 		for index, waiting in items do
 			local id = (waiting :: any).id
 			if mamoru(id) or Serifu.isSakidashi(id) then
+				ushiro = index
+			end
+		end
+		return if ushiro < #items then ushiro + 1 else nil
+	end
+	if Serifu.sakuOf(atarashii) ~= nil then
+		local ushiro = 0
+		for index, waiting in items do
+			local id = (waiting :: any).id
+			if nokosu(id) or TAIHI_IDS[id] == true then
 				ushiro = index
 			end
 		end

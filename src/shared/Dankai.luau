@@ -61,7 +61,8 @@
 --   | HeisuSongai | 部隊 butai の兵数を、今の兵数 × 割合（欄 ryo の名前の値。0〜1）だけ減らす（#405。伊賀4 の最初の一斉射撃）。 |
 --   |             | 戦場にいない部隊は飛ばす。欄 oto（Sounds.luau の名前）を書くと、減らした部隊の場所でその音を鳴らす |
 --   | Serifu | 台詞の並び narabi（SerifuNarabi.luau の形）を出撃メンバーへ送る（#405。SerifuService.okuruNarabi。話者が撃破中か |
---   |        | 到着待ちの行だけ飛ばす） |
+--   |        | 到着待ちの行だけ飛ばす）。欄 mikaeriDan を書くと、その段の見返りの一言として、送る時にその段がもう済んで |
+--   |        | いる（条件を満たしている）なら送らない（#477。sudeniOf） |
 --   | Tenki | 天気を tenki（Hare・Kumori・Ame。Tenki.luau）へ切り替える（#405。伊賀4 の雨乞い。TenkiService.set） |
 --   | TobidoguKae | 部隊の飛び道具（#402）の、ステージ全体の倍率を替える（#405）。komenaoshi は込め直しの秒の倍率、nerai は |
 --   |             | 予兆（狙う秒）の倍率の、量の名前。minimap は射線をミニマップに出すか。書いた欄だけ替える（TobidoguService が |
@@ -205,6 +206,9 @@ export type Koka = {
 	oto: string?,
 	-- Serifu: 送る台詞の並び
 	narabi: SerifuNarabi.Narabi?,
+	-- Serifu: この並びが見返りの一言をいう段（次の策の段 ID。#477）。送る時にその段がもう済んでいれば送らない（sudeniOf）。
+	-- 省くといつも送る
+	mikaeriDan: string?,
 	-- Tenki: 切り替える天気（Tenki.luau の Hare・Kumori・Ame）
 	tenki: string?,
 	-- TobidoguKae: 込め直しの秒の倍率・予兆（狙う秒）の倍率の、量の名前と、射線をミニマップに出すか。書いた欄だけ替える
@@ -908,9 +912,13 @@ definitions.Iga4 = {
 						{ speaker = "KariMagoichi", hyojo = "Ikari", id = "Iga4Issei1", at = 0 },
 						{ speaker = "KariRei", hyojo = "Kumon", id = "Iga4Issei2", at = 5 },
 						{ speaker = "KariGanziRen", hyojo = "Tsujo", id = "Iga4Issei3", at = 10 },
-						-- 物見の段の始めに、落とした時の見返りを餡音が一言（#477。段の欄 mikaeri と同じ中身）
-						{ speaker = "KariAnne", hyojo = "Tsujo", id = "Iga4MonomiMikaeri", at = 16 },
 					},
+				},
+				-- 物見の段の始めに、落とした時の見返りを餡音が一言（#477。段の欄 mikaeri と同じ中身。岩爺の行のすぐ後）
+				{
+					shurui = "Serifu",
+					narabi = { { speaker = "KariAnne", hyojo = "Tsujo", id = "Iga4MonomiMikaeri", at = 11 } },
+					mikaeriDan = "Monomi",
 				},
 			},
 		},
@@ -949,10 +957,12 @@ definitions.Iga4 = {
 					narabi = { { speaker = "KariGanziRen", hyojo = "Kumon", id = "Iga4MonomiShippai" } },
 					moshi = { dan = "Monomi", shippai = true },
 				},
-				-- 陽動の段の始めに、落とした時の見返りをアトザが一言（#477。段の欄 mikaeri と同じ中身。成否の行と久遠の一言の後）
+				-- 陽動の段の始めに、落とした時の見返りをアトザが一言（#477。段の欄 mikaeri と同じ中身。成否の行の直後、
+				-- 久遠の一言の前）
 				{
 					shurui = "Serifu",
-					narabi = { { speaker = "Atoza", hyojo = "Tsujo", id = "Iga4YodoMikaeri", at = 12 } },
+					narabi = { { speaker = "Atoza", hyojo = "Tsujo", id = "Iga4YodoMikaeri" } },
+					mikaeriDan = "Yodo",
 				},
 			},
 		},
@@ -988,10 +998,11 @@ definitions.Iga4 = {
 					narabi = { { speaker = "Atoza", hyojo = "Kumon", id = "Iga4YodoShippai" } },
 					moshi = { dan = "Yodo", shippai = true },
 				},
-				-- 火薬の段の始めに、落とした時の見返りを咲耶が一言（#477。段の欄 mikaeri と同じ中身。成否の行の後）
+				-- 火薬の段の始めに、落とした時の見返りを咲耶が一言（#477。段の欄 mikaeri と同じ中身。成否の行の直後）
 				{
 					shurui = "Serifu",
-					narabi = { { speaker = "KariSakuyaRen", hyojo = "Tsujo", id = "Iga4KayakuMikaeri", at = 8 } },
+					narabi = { { speaker = "KariSakuyaRen", hyojo = "Tsujo", id = "Iga4KayakuMikaeri" } },
+					mikaeriDan = "Kayaku",
 				},
 			},
 		},
@@ -2098,6 +2109,21 @@ local function sundaKa(state: State, dan: Dan, totatsu: boolean): boolean
 	return totatsu
 end
 
+-- 段 danId が、もう済んでいるか、番が来ればすぐ済むか（#477。見返りの一言を送るかの判断）。番を過ぎた段と、番の前に条件を
+-- 満たした段（先に落としていた拠点など。窓口の tobasu は 1 段ずつ進めるので、番の段がまだ進んでいないことがある）が true。
+-- 到達と耐える段は番の間しか済まないので、番を過ぎるまで false。無い段は false
+function Dankai.sudeniOf(state: State, danId: string): boolean
+	for bango, dan in definitions[state.stageId].dan do
+		if dan.id == danId then
+			if bango < state.ima then
+				return true
+			end
+			return dan.joken.shurui ~= "Taeru" and sundaKa(state, dan, false)
+		end
+	end
+	return false
+end
+
 -- 済んだ段を進める。totatsu は、今の番が到達の段のときに、出撃メンバーの誰かが半径の中にいるか（totatsuOf の拠点で
 -- 呼ぶ側が調べる。到達の段でなければ false でよい）。1回の呼び出しで到達を使うのは、呼んだときの番の段だけ
 -- （続けて番の来た到達の段を、前の段の位置のまま済ませない）。
@@ -2761,6 +2787,12 @@ function Dankai.check(
 						if not serifu(gyo.id) then
 							table.insert(problems, `{stageId} の段 {dan.id} の台詞 {gyo.id} の文が無い`)
 						end
+					end
+					if koka.mikaeriDan and not Dankai.danOf(stageId, koka.mikaeriDan) then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の見返りの一言の段 {koka.mikaeriDan} が無い`
+						)
 					end
 				elseif koka.shurui == "Tenki" then
 					if not Tenki.isTenki(koka.tenki) then

@@ -423,11 +423,20 @@ local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 			nokosu("HeisuSongai", `{butaiId}:{songai}`)
 		end
 	elseif koka.shurui == "Serifu" then
-		-- 台詞の並びを出撃メンバーへ送る（#405）。出撃し直した・ロビーへ戻った後の行は送らない
+		-- 台詞の並びを出撃メンバーへ送る（#405）。出撃し直した・ロビーへ戻った後の行は送らない。見返りの一言（欄 mikaeriDan。
+		-- #477）は、送る時にその段がもう済んでいれば送らない（結果は策の成否の札が伝える）
 		local current = state
+		local mikaeriDan = koka.mikaeriDan
+		local function sudeni(): boolean
+			return current ~= nil and mikaeriDan ~= nil and Dankai.sudeniOf(current, mikaeriDan)
+		end
+		if sudeni() then
+			nokosu("SerifuTobashi", `{danId}:{tostring(mikaeriDan)}`)
+			return
+		end
 		SerifuService.okuruNarabi(koka.narabi or {}, {
 			tsuzukuKa = function(): boolean
-				return state == current
+				return state == current and not sudeni()
 			end,
 		})
 		nokosu("Serifu", `{danId}:{#(koka.narabi or {})}`)
@@ -811,7 +820,8 @@ local function registerDebugCommands()
 			.. "今の段が、済む時にまだ発動していない窮地を発動させる段か（kyuchiOkosu。#343。済んだ時は記録に KyuchiOkosu）・"
 			.. "今の段の制限時間の残りの秒（seigenNokori。#399。耐える段は済むまでの秒。どちらでもない段は出ない）と失敗で"
 			.. "進んだ段（jikanGire。記録は時間切れが JikanGire、耐える段の将が倒れた時が Shippai）・"
-			.. "済んだ策の済み方（saku。#405。「Monomi:Seiko,Yodo:Shippai」。条件つきの効果を起こさなかった記録は KokaTobashi）・"
+			.. "済んだ策の済み方（saku。#405。「Monomi:Seiko,Yodo:Shippai」。条件つきの効果を起こさなかった記録は KokaTobashi、"
+			.. "もう済んだ策の見返りの一言を送らなかった記録は SerifuTobashi。#477）・"
 			.. "将が生きている間に士気を上げる行（shikiJonin。#406。将 jonin・軍 gun・次に上げるまでの秒 tsugi。記録は ShikiJonin・"
 			.. "上限で上げなかった時は ShikiJoninJogen。行の型 kata を出させたら ShikiJoninKata、出せなかったら ShikiJoninKataNashi。#410）・"
 			.. "今の番で持ち場に留める将（tomeru。#447。将 jonin・持ち場の拠点 kyoten・半径 hankei・留めているか tometeiru・"
