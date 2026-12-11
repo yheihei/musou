@@ -138,3 +138,65 @@ test(
 		end
 	end
 )
+
+test(
+	"弁天の乱舞は、当たり・秒・予兆を変えずに激しく弾く見た目を足す（#490）",
+	function()
+		local def = BENTEN.BentenRanbu
+		-- 当たり・秒・予兆は今のまま（予兆の円 半径 20 が 2 秒、0.3 秒おきに 6 回、締めで吹き飛ばす）
+		expect(def.YobiDosa).toBe(2)
+		expect(def.Active).toBe(1.8)
+		expect(def.Recovery).toBe(2)
+		expect(def.MusouHatsudo).toBe(true)
+		local hit = def.Hits[1]
+		expect(hit.Shape).toEqual({ Kind = "Ring", Inner = 0, Radius = 20, Height = 8 })
+		expect(hit.Repeat).toBe(6)
+		expect(hit.Interval).toBe(0.3)
+		expect(hit.Mitame).toBe(nil)
+		local e = def.Enshutsu :: Config.KataEnshutsuDef
+		expect(e.Kind).toBe("BentenRanbu")
+		expect(BentenEnshutsu.KATACHI.BentenRanbu.ranbu).toBe(true)
+		-- 揺れはほかの人物の乱舞と同じ強さの内
+		expect(e.Yure >= 0.25 and e.Yure <= 0.35).toBe(true)
+		-- 輪は 2 組を交互に使い回すので、1 つの輪が消えるまでの秒は当たりの間隔の 2 倍より短い（次に同じ組を使う前に消える）
+		expect(e.Nobi < hit.Interval).toBe(true)
+		expect(e.Nobi + e.Nokori < (hit.Interval :: number) * 2).toBe(true)
+		-- 乱舞の型だけが乱舞の描き方
+		for _, kataId in { "BentenBachi", "BentenKaeshi", "BentenTsurune", "BentenGenha" } do
+			expect(BentenEnshutsu.KATACHI[kataId].ranbu).toBe(false)
+		end
+	end
+)
+
+test(
+	"乱舞の輪は当たりごとに金と朱が交互で、渦は判定の内を回りながら舞い上がり、柱は判定の内（#490）",
+	function()
+		expect(BentenEnshutsu.waIroOf(1)).toBe(1)
+		expect(BentenEnshutsu.waIroOf(2)).toBe(2)
+		expect(BentenEnshutsu.waIroOf(5)).toBe(1)
+		expect(BentenEnshutsu.waIroOf(6)).toBe(2)
+		local hankei = 20
+		for step = 0, 40 do
+			local t = step * 0.05
+			for index = 1, 4 do
+				local u = BentenEnshutsu.uzuOf(t, index, 4, hankei)
+				local r = math.sqrt(u.mae ^ 2 + u.yoko ^ 2)
+				expect(r > 0 and r < hankei).toBe(true)
+				expect(u.takasa >= BentenEnshutsu.UZU_SHITA and u.takasa <= BentenEnshutsu.UZU_UE).toBe(true)
+			end
+		end
+		-- 少し後には上へ昇り、回っている
+		local mae = BentenEnshutsu.uzuOf(0.1, 1, 4, hankei)
+		local ato = BentenEnshutsu.uzuOf(0.3, 1, 4, hankei)
+		expect(ato.takasa > mae.takasa).toBe(true)
+		expect(math.abs(ato.mae - mae.mae) + math.abs(ato.yoko - mae.yoko) > 0.1).toBe(true)
+		-- 同じ時刻の渦はばらける
+		local hoka = BentenEnshutsu.uzuOf(0.1, 3, 4, hankei)
+		expect(math.abs(hoka.mae - mae.mae) + math.abs(hoka.yoko - mae.yoko) > 0.1).toBe(true)
+		local takasa, hashira = BentenEnshutsu.hashiraOf(hankei)
+		expect(takasa > 0).toBe(true)
+		expect(hashira > 0 and hashira < hankei).toBe(true)
+		local _, chiisai = BentenEnshutsu.hashiraOf(4)
+		expect(chiisai < 4).toBe(true)
+	end
+)

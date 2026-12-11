@@ -10,6 +10,10 @@
 --   Otonami。NageShurikenController）が描く。3 段目は輪と粒を大きくし、カメラを少し揺らす（dogu.shime）
 -- - チャージ（BentenGenha。前への帯。#489）: 溜めの間、撥の手に光を灯したまま、速くかき鳴らすたびに手元から金と朱の粒が散る。
 --   締めの一撥で大きな音の輪と粒、カメラの揺れ。飛ぶ大きな音の波は Mitame の Otonami
+-- - 乱舞（BentenRanbu。足元の円。#490）: 掲げて溜める間、撥の手に光が灯って大きくなる。6 回の当たりごとに、足元から金と朱の
+--   音の輪が交互に判定の半径まで広がり（輪の部品は 2 組を作って使い回す）、手元に粒が散る。弾いている間、撥の手が光って
+--   軌跡（Trail）を残し、音符の字と光の粒が体の周りを渦を巻いて舞い上がる。締めの一撥で大きな輪と光の柱、カメラの揺れ。
+--   当たり・秒・予兆は変えない
 --
 -- 直線の型は、飛ぶ波が判定の直線を進み、壁で止まる（Saegirareru）。ここは壁を知らないので、手元の見た目だけを描く
 
@@ -35,11 +39,23 @@ local TSUBU_HAYASA = 7
 -- 骨の見つからない体の、撥の手の位置（体の真ん中から前・上へ）
 local NASHI_MAE = 1.2
 local NASHI_UE = 0.6
+-- 乱舞の足元の輪の 1 組の部品の数・太さ・厚み、締めの大きな輪の太さ、光の柱の濃さ、撥の軌跡の秒と幅、渦の音符の字の数と大きさ
+local RANBU_WA_KAZU = 16
+local RANBU_WA_FUTOSA = 0.4
+local RANBU_WA_ATSUSA = 0.25
+local SHIME_WA_FUTOSA = 0.8
+local HASHIRA_TOUMEI = 0.2
+local KISEKI_BYO = 0.25
+local KISEKI_HABA = 0.7
+local ONPU_MOJI = { "♪", "♫", "♪" }
+local ONPU_OKISA = 2
 -- 手の骨がまだ届いていない体を探し直す秒
 local SAGASU_KANKAKU = 1
 
 -- 個体 → 撥の手（右手）の骨と、次に探し直す時刻（体が消えたら一緒に消える）
 local teNoHone: { [Model]: { joint: Instance?, tsugi: number } } = setmetatable({}, { __mode = "k" }) :: any
+-- 乱舞を出している個体の見た目 → 足もとの輪 2 組（金・朱。当たりごとに使い回す。見た目が消えたら一緒に消える）
+local waOf: { [KataEgakuDogu.Jotai]: { { Part } } } = setmetatable({}, { __mode = "k" }) :: any
 
 -- 体の向き（水平）
 local function mukiOf(root: BasePart): Vector3
@@ -181,10 +197,223 @@ local function hikuOf(katachi: Katachi): KataEgakuDogu.Egakite
 	}
 end
 
--- 種類ごとの描き手（BentenBachi・BentenKaeshi・BentenTsurune・BentenGenha）
+-- 足もとの輪の部品 parts を、時刻 os.clock() から広げる（判定の半径 hankei まで。濃さは Nobi・Nokori）
+local function waWoHirogeru(
+	dogu: Dogu,
+	def: KataEgakuDogu.Def,
+	parts: { Part },
+	base: CFrame,
+	hankei: number,
+	futosa: number
+)
+	dogu.tasu({
+		hajime = os.clock(),
+		nagasa = KataEnshutsu.nagasaOf(def),
+		koshin = function(t: number)
+			local hirogari, kosa = KataEnshutsu.hirogariOf(def, t)
+			if hirogari and kosa then
+				dogu.waWoOku(
+					parts,
+					base,
+					hankei * hirogari,
+					0,
+					math.pi * 2,
+					futosa,
+					RANBU_WA_ATSUSA,
+					dogu.toumeiOf(0.05, kosa),
+					false,
+					1
+				)
+			else
+				for _, part in parts do
+					part.Transparency = 1
+				end
+			end
+		end,
+		kesu = function() end,
+	})
+end
+
+-- 乱舞の始め: 撥の手の光と軌跡、音符と粒の渦、足もとの輪 2 組を作り、型の間ずっと動かす
+local function ranbuHajime(dogu: Dogu, bamen: Bamen, katachi: Katachi)
+	local def = bamen.def
+	local model = bamen.model
+	local yobi = bamen.timeline.Startup
+	local owari = yobi + bamen.timeline.Active
+	local kin, shu = dogu.iroOf(def.Iro), dogu.iroOf(def.Iro2)
+	-- 撥の手の光（溜めの間に大きくなり、弾いている間は瞬く）と、弾いている間の撥の軌跡
+	local te = dogu.buhin(Vector3.one * katachi.tomoshi, kin, 1)
+	te.Shape = Enum.PartType.Ball
+	local akari = Instance.new("PointLight")
+	akari.Color = kin
+	akari.Range = 14
+	akari.Brightness = 0
+	akari.Shadows = false
+	akari.Parent = te
+	local kisekiUe = Instance.new("Attachment")
+	kisekiUe.Position = Vector3.new(0, KISEKI_HABA / 2, 0)
+	kisekiUe.Parent = te
+	local kisekiShita = Instance.new("Attachment")
+	kisekiShita.Position = Vector3.new(0, -KISEKI_HABA / 2, 0)
+	kisekiShita.Parent = te
+	local kiseki = Instance.new("Trail")
+	kiseki.Attachment0 = kisekiUe
+	kiseki.Attachment1 = kisekiShita
+	kiseki.Lifetime = KISEKI_BYO
+	kiseki.Color = ColorSequence.new(kin, shu)
+	kiseki.Transparency = NumberSequence.new(0.1, 1)
+	kiseki.LightEmission = 1
+	kiseki.LightInfluence = 0
+	kiseki.FaceCamera = true
+	kiseki.Enabled = false
+	kiseki.Parent = te
+	-- 渦: 光の粒を出しながら回る部品 1 つと、音符の字（BillboardGui）を付ける見えない台 1 つ
+	local uzu = dogu.buhin(Vector3.one * 0.3, kin, 1)
+	local tsubu = Instance.new("ParticleEmitter")
+	tsubu.Texture = dogu.KIRAMEKI
+	tsubu.Color = ColorSequence.new(kin, shu)
+	tsubu.LightEmission = 1
+	tsubu.LightInfluence = 0
+	tsubu.Size = NumberSequence.new(0.7, 0)
+	tsubu.Lifetime = NumberRange.new(0.4, 0.7)
+	tsubu.Speed = NumberRange.new(0.5, 1.5)
+	tsubu.SpreadAngle = Vector2.new(180, 180)
+	tsubu.Rate = 40
+	tsubu.Enabled = false
+	tsubu.Parent = uzu
+	local dai = dogu.buhin(Vector3.one * 0.2, kin, 1)
+	local onpu: { { basho: Attachment, gui: BillboardGui } } = {}
+	for index, moji in ONPU_MOJI do
+		local basho = Instance.new("Attachment")
+		basho.Parent = dai
+		local gui = Instance.new("BillboardGui")
+		gui.Adornee = basho
+		gui.Size = UDim2.fromScale(ONPU_OKISA, ONPU_OKISA)
+		gui.LightInfluence = 0
+		gui.Enabled = false
+		gui.Parent = dai
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Text = moji
+		label.TextScaled = true
+		label.TextColor3 = if index % 2 == 1 then kin else shu
+		label.TextStrokeTransparency = 0.4
+		label.Font = Enum.Font.GothamBold
+		label.Parent = gui
+		onpu[index] = { basho = basho, gui = gui }
+	end
+	-- 足もとの輪 2 組（金と朱。当たりごとに交互に使い回す）
+	local sets = { dogu.waWoTsukuru(RANBU_WA_KAZU, kin), dogu.waWoTsukuru(RANBU_WA_KAZU, shu) }
+	waOf[bamen.jotai] = sets
+	bamen.jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
+		local hiku = t >= yobi and t < owari
+		-- 撥の手の光
+		local tame = BentenEnshutsu.tomoshiOf(t, yobi)
+		local kosa = if hiku then 0.8 + 0.2 * math.sin(t * 40) else tame
+		if kosa > 0 then
+			te.Position = teOf(model, root, ashimoto)
+			te.Size = Vector3.one * katachi.tomoshi * (0.5 + 0.5 * kosa)
+			te.Transparency = dogu.toumeiOf(0.1, kosa)
+			akari.Brightness = 3 * kosa
+		else
+			te.Transparency = 1
+			akari.Brightness = 0
+		end
+		kiseki.Enabled = hiku
+		-- 渦（弾いている間だけ）
+		tsubu.Enabled = hiku
+		local here = root.Position
+		local mae = mukiOf(root)
+		local migi = Vector3.new(-mae.Z, 0, mae.X)
+		local function ichiOf(index: number, kazu: number): Vector3
+			local u = BentenEnshutsu.uzuOf(t, index, kazu, bamen.hankei)
+			return Vector3.new(here.X, ashimoto + u.takasa, here.Z) + mae * u.mae + migi * u.yoko
+		end
+		if hiku then
+			uzu.Position = ichiOf(1, #ONPU_MOJI + 1)
+		end
+		dai.Position = Vector3.new(here.X, ashimoto, here.Z)
+		for index, item in onpu do
+			item.gui.Enabled = hiku
+			if hiku then
+				item.basho.WorldPosition = ichiOf(index + 1, #ONPU_MOJI + 1)
+			end
+		end
+	end
+	table.insert(bamen.jotai.kesu, function()
+		te:Destroy()
+		uzu:Destroy()
+		dai:Destroy()
+		for _, parts in sets do
+			dogu.kesuAll(parts)
+		end
+	end)
+end
+
+-- 乱舞の当たり: 足もとから金と朱の輪が交互に広がり、手元に粒が散る。締めは大きな輪と光の柱、カメラの揺れ
+local function ranbuAtari(dogu: Dogu, bamen: Bamen, ban: number, kazu: number)
+	local def = bamen.def
+	local root = bamen.root
+	local chushin = Vector3.new(root.Position.X, bamen.ashimoto + 0.3, root.Position.Z)
+	local base = CFrame.new(chushin)
+	local kumi = BentenEnshutsu.waIroOf(ban)
+	local iro = if kumi == 1 then def.Iro else def.Iro2
+	local sets = waOf[bamen.jotai]
+	if sets and sets[kumi] then
+		waWoHirogeru(dogu, def, sets[kumi], base, bamen.hankei, RANBU_WA_FUTOSA)
+	end
+	local te = teOf(bamen.model, root, bamen.ashimoto)
+	dogu.chirasu(te, dogu.KIRAMEKI, dogu.iroOf(iro), math.max(math.floor(def.Kazu), 1), TSUBU_OKISA, TSUBU_HAYASA)
+	if ban < kazu then
+		return
+	end
+	-- 締め: 大きな輪（金）と光の柱（朱の芯）
+	dogu.hirogaruWa(def, base, bamen.hankei, dogu.iroOf(def.Iro), SHIME_WA_FUTOSA, 0.05)
+	local takasa, hankei = BentenEnshutsu.hashiraOf(bamen.hankei)
+	local hashira = dogu.buhin(Vector3.new(takasa, hankei * 2, hankei * 2), dogu.iroOf(def.Iro2), 1)
+	hashira.Shape = Enum.PartType.Cylinder
+	local nagasa = KataEnshutsu.nagasaOf(def) * 1.5
+	dogu.tasu({
+		hajime = os.clock(),
+		nagasa = nagasa,
+		koshin = function(t: number)
+			local a = math.clamp(t / nagasa, 0, 1)
+			local nobi = math.clamp(t / math.max(def.Nobi, 0.01), 0, 1)
+			local h = takasa * (0.3 + 0.7 * nobi)
+			local futosa = hankei * 2 * (1 - 0.6 * a)
+			hashira.Size = Vector3.new(h, futosa, futosa)
+			hashira.CFrame = CFrame.new(chushin + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+			hashira.Transparency = dogu.toumeiOf(HASHIRA_TOUMEI, 1 - a)
+		end,
+		kesu = function()
+			hashira:Destroy()
+		end,
+	})
+	dogu.chirasu(
+		chushin + Vector3.new(0, 2, 0),
+		dogu.KIRAMEKI,
+		dogu.iroOf(def.Iro),
+		math.max(math.floor(def.Kazu), 1) * 3,
+		TSUBU_OKISA * 1.5,
+		TSUBU_HAYASA * 2
+	)
+	dogu.shime(def, root.Position, bamen.hankei)
+end
+
+-- 種類ごとの描き手（BentenBachi・BentenKaeshi・BentenTsurune・BentenGenha は弾く手元、BentenRanbu は乱舞）
 local hyo: { [string]: KataEgakuDogu.Egakite } = {}
 for kind, katachi in BentenEnshutsu.KATACHI do
-	hyo[kind] = hikuOf(katachi)
+	if katachi.ranbu then
+		hyo[kind] = {
+			hajime = function(dogu: Dogu, bamen: Bamen)
+				ranbuHajime(dogu, bamen, katachi)
+			end,
+			atari = ranbuAtari,
+		}
+	else
+		hyo[kind] = hikuOf(katachi)
+	end
 end
 
 return hyo

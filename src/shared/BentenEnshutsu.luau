@@ -9,6 +9,9 @@
 -- - 3 段目（弦音）は強くかき鳴らすので輪を大きく、粒を多くし、締めとしてカメラを少し揺らす
 -- - チャージ（弦波。#489）は、溜めの 1.2 秒の間、撥の手に光を灯したまま、KAKINARASU 秒ごとに手元から粒を散らす（速くかき鳴らす）。
 --   締めの一撥で大きな音の輪と粒、カメラの揺れ。飛ぶ大きな音の波は Mitame の Otonami（直線の幅 8 で大きくなる）
+-- - 乱舞（弁財天の調べ。#490）は、当たり・秒・予兆を変えずに見た目だけを足す。6 回の当たりごとに足元から金と朱の音の輪が
+--   交互に判定の半径まで広がり（waIroOf。輪の部品は 2 組を使い回す）、音符の字と光の粒が体の周りを渦を巻いて舞い上がる（uzuOf）。
+--   撥の手が光って軌跡を残す。締めの一撥で大きな輪と光の柱（hashiraOf）、カメラの揺れ（Enshutsu の Yure）
 
 local Config = require("./Config")
 
@@ -17,14 +20,29 @@ local BentenEnshutsu = {}
 export type Def = Config.KataEnshutsuDef
 
 -- 型ごとの形（種類 = 型の Enshutsu の Kind → 形）。wa は手元の音の輪の半径の、判定の直線の幅の半分に対する割合（1 以下）、
--- tomoshi は予備動作の間に撥の手に灯す光の大きさ（スタッド）、kakinarasu は予備動作の間にかき鳴らす粒を散らすか（チャージ）
-export type Katachi = { wa: number, tomoshi: number, kakinarasu: boolean }
+-- tomoshi は予備動作の間に撥の手に灯す光の大きさ（スタッド）、kakinarasu は予備動作の間にかき鳴らす粒を散らすか（チャージ）。
+-- ranbu は乱舞の描き方（足もとの輪・渦・柱）で描くか。乱舞は手元の輪を出さない（wa 0）
+export type Katachi = { wa: number, tomoshi: number, kakinarasu: boolean, ranbu: boolean }
 BentenEnshutsu.KATACHI = {
-	BentenBachi = { wa = 0.8, tomoshi = 0.5, kakinarasu = false },
-	BentenKaeshi = { wa = 0.8, tomoshi = 0.5, kakinarasu = false },
-	BentenTsurune = { wa = 0.95, tomoshi = 0.8, kakinarasu = false },
-	BentenGenha = { wa = 0.9, tomoshi = 1, kakinarasu = true },
+	BentenBachi = { wa = 0.8, tomoshi = 0.5, kakinarasu = false, ranbu = false },
+	BentenKaeshi = { wa = 0.8, tomoshi = 0.5, kakinarasu = false, ranbu = false },
+	BentenTsurune = { wa = 0.95, tomoshi = 0.8, kakinarasu = false, ranbu = false },
+	BentenGenha = { wa = 0.9, tomoshi = 1, kakinarasu = true, ranbu = false },
+	BentenRanbu = { wa = 0, tomoshi = 1.2, kakinarasu = false, ranbu = true },
 } :: { [string]: Katachi }
+
+-- 乱舞の渦（音符の字と光の粒）の、体の真ん中からの半径（判定の半径に対する割合と上限）、舞い上がる高さ（足もとから。下と上）、
+-- 回る速さ（ラジアン/秒）、1 周りで舞い上がる秒
+local UZU_WARIAI = 0.18
+local UZU_SAIDAI = 3.2
+BentenEnshutsu.UZU_SHITA = 1.5
+BentenEnshutsu.UZU_UE = 7.5
+local UZU_HAYASA = math.rad(300)
+local UZU_NOBORI = 1.1
+-- 締めの光の柱の高さと、半径（判定の半径に対する割合と上限）
+local HASHIRA_TAKASA = 18
+local HASHIRA_WARIAI = 0.12
+local HASHIRA_SAIDAI = 2.4
 
 -- チャージのかき鳴らす間隔（秒）。この秒ごとに手元から粒を散らす
 BentenEnshutsu.KAKINARASU = 0.15
@@ -72,6 +90,32 @@ function BentenEnshutsu.kakinarashiOf(t: number, yobi: number): number
 	end
 	local made = math.min(t, yobi - 1e-6)
 	return math.max(math.floor(made / BentenEnshutsu.KAKINARASU), 0)
+end
+
+-- 乱舞の ban 回目の当たりの輪の色と、使い回す輪の組（1 = 金の Iro、2 = 朱の Iro2。交互）
+function BentenEnshutsu.waIroOf(ban: number): number
+	return if math.max(math.floor(ban), 1) % 2 == 1 then 1 else 2
+end
+
+-- 乱舞の渦の kazu 個のうち index 個目の、型を出し始めてから t 秒の位置（体の真ん中から、前 mae・右 yoko・足もとからの高さ takasa）。
+-- 半径 hankei の判定の内で、体の周りを回りながら下から上へ舞い上がり、上に着いたら下から繰り返す
+export type Uzu = { mae: number, yoko: number, takasa: number }
+function BentenEnshutsu.uzuOf(t: number, index: number, kazu: number, hankei: number): Uzu
+	local n = math.max(math.floor(kazu), 1)
+	local zure = (index - 1) / n
+	local nobori = (math.max(t, 0) / UZU_NOBORI + zure) % 1
+	local r = math.min(hankei * UZU_WARIAI, UZU_SAIDAI) * (0.55 + 0.45 * nobori)
+	local kakudo = math.max(t, 0) * UZU_HAYASA + zure * math.pi * 2
+	return {
+		mae = r * math.cos(kakudo),
+		yoko = r * math.sin(kakudo),
+		takasa = BentenEnshutsu.UZU_SHITA + (BentenEnshutsu.UZU_UE - BentenEnshutsu.UZU_SHITA) * nobori,
+	}
+end
+
+-- 乱舞の締めの光の柱の高さと半径（判定の半径 hankei の内）
+function BentenEnshutsu.hashiraOf(hankei: number): (number, number)
+	return HASHIRA_TAKASA, math.min(hankei * HASHIRA_WARIAI, HASHIRA_SAIDAI)
 end
 
 return BentenEnshutsu
