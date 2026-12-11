@@ -914,10 +914,11 @@ definitions.Iga4 = {
 						{ speaker = "KariGanziRen", hyojo = "Tsujo", id = "Iga4Issei3", at = 10 },
 					},
 				},
-				-- 物見の段の始めに、落とした時の見返りを餡音が一言（#477。段の欄 mikaeri と同じ中身。岩爺の行のすぐ後）
+				-- 物見の段の始めに、落とした時の見返りを餡音が一言（#477。段の欄 mikaeri と同じ中身）。孫市の行の直後で、
+				-- 令・岩爺の行の前（3 行の後だと段の始めから 24 秒後になり、15 秒に入らない）
 				{
 					shurui = "Serifu",
-					narabi = { { speaker = "KariAnne", hyojo = "Tsujo", id = "Iga4MonomiMikaeri", at = 11 } },
+					narabi = { { speaker = "KariAnne", hyojo = "Tsujo", id = "Iga4MonomiMikaeri" } },
 					mikaeriDan = "Monomi",
 				},
 			},
