@@ -54,6 +54,7 @@ local KaiwaObi = require(ReplicatedStorage.Shared.KaiwaObi)
 local KaiwaTachie = require(ReplicatedStorage.Shared.KaiwaTachie)
 local KaiwaWaku = require(ReplicatedStorage.Shared.KaiwaWaku)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
@@ -538,7 +539,9 @@ local function okuTachie(mado: Mado, ima: Ima, moji0: number, okiba: KaiwaTachie
 	local function hakaru(bun: string): Vector2
 		return TextService:GetTextSize(bun, okiba.moji, HONBUN_FONT, Vector2.new(habaMax, math.huge))
 	end
-	local bubun = KaiwaBunkatsu.wakeru(`「{ima.line}」`, function(bun: string): boolean
+	-- かぎかっこは日本語のときだけ
+	local zenbun = if Moji.gengo() == "ja" then `「{ima.line}」` else ima.line
+	local bubun = KaiwaBunkatsu.wakeru(zenbun, function(bun: string): boolean
 		return hakaru(bun).Y <= ichigyo * okiba.gyoMax + GYO_YURUSHI
 	end)
 	local honbun = ichigyo
