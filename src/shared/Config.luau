@@ -12723,8 +12723,7 @@ local Config: Config = {
 		HikuiGashitsu = 3,
 		ArawareNokoru = 3, -- 現れの演出の目印（サーバーが置く見えない部品）を残す秒
 		Shurui = {
-			-- 兵站切断（#101）。くすんだ青灰が頭から足元へ流れ落ちる弱いオーラ。値は前の HeitanSetsudanController にあった定数を
-			-- そのまま写した（見た目は変えない。Aura.spec.luau が確かめる）。帯の幅と透明度・粒の形は HeitanSetsudan 節
+			-- 兵站切断（#101）。くすんだ青灰が頭から足元へ流れ落ちる弱いオーラ。帯の幅・粒の形は HeitanSetsudan 節
 			HeitanSetsudan = {
 				Tag = "HeitanSetsudan",
 				Yusen = 1,
@@ -12732,21 +12731,26 @@ local Config: Config = {
 				Muki = "Shita",
 				UeNobi = 0,
 				HikariIro = { 84, 100, 150 },
-				HikariTomei = 0.45,
+				-- #510（本人 2026-12-11「今の3割ぐらいに」）: 見えている量（1 − 透明度）・光・粒の数を前の 3 割にした。
+				-- 前は塗り 0.45・縁 0・帯の光と粒の光 0.25・粒 18・粒の透明度 0.35/0.45、帯は HeitanSetsudan 節の折れ線。
+				-- 帯の折れ線はほかの種類が省いた時の既定なので、節は変えずにここで持つ
+				HikariTomei = 0.84,
 				FuchiIro = { 178, 192, 235 },
-				FuchiTomei = 0,
+				FuchiTomei = 0.7,
 				ObiIro = { 150, 165, 215 },
 				ObiMoyo = 2.2,
 				ObiHayasa = 0.9,
-				ObiHikari = 0.25,
+				ObiHikari = 0.075,
 				ObiMaeShuyaku = 3,
 				ObiMaeGenin = 1,
+				ObiTomeiShuyaku = { { 0, 1 }, { 0.33, 0.964 }, { 0.45, 0.88 }, { 0.85, 0.88 }, { 1, 0.985 } },
+				ObiTomeiGenin = { { 0, 1 }, { 0.33, 0.955 }, { 0.42, 0.865 }, { 0.8, 0.88 }, { 1, 0.985 } },
 				TsubuTexture = "rbxasset://textures/particles/smoke_main.dds",
 				TsubuIro = { 165, 180, 230 },
-				TsubuHikari = 0.25,
-				TsubuRate = 18,
-				TsubuRateHikui = 18,
-				TsubuTomei = { { 0, 1 }, { 0.2, 0.35 }, { 0.7, 0.45 }, { 1, 1 } },
+				TsubuHikari = 0.075,
+				TsubuRate = 5,
+				TsubuRateHikui = 5,
+				TsubuTomei = { { 0, 1 }, { 0.2, 0.805 }, { 0.7, 0.835 }, { 1, 1 } },
 				TsubuSizeSaki = 0.2,
 			},
 			-- 倒せない強敵（#331。伊賀3 の「狐白でない者」）。狐の面の白を芯に、隈取りの浅葱を縁にした、足元から頭の上へ
