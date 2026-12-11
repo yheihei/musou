@@ -8,6 +8,8 @@
 -- - 通常 3 段（BentenBachi・BentenKaeshi・BentenTsurune。直線）: 予備動作の間、撥の手に金の光が灯って濃くなる。弾いた瞬間
 --   （判定の時刻）、手元から前へ向いた音の輪が広がり、金と朱の粒が散る。飛ぶ音の波そのものは判定の見た目（Mitame の
 --   Otonami。NageShurikenController）が描く。3 段目は輪と粒を大きくし、カメラを少し揺らす（dogu.shime）
+-- - チャージ（BentenGenha。前への帯。#489）: 溜めの間、撥の手に光を灯したまま、速くかき鳴らすたびに手元から金と朱の粒が散る。
+--   締めの一撥で大きな音の輪と粒、カメラの揺れ。飛ぶ大きな音の波は Mitame の Otonami
 --
 -- 直線の型は、飛ぶ波が判定の直線を進み、壁で止まる（Saegirareru）。ここは壁を知らないので、手元の見た目だけを描く
 
@@ -83,11 +85,13 @@ local function teOf(model: Model, root: BasePart, ashimoto: number): Vector3
 	return Vector3.new(ichi.X, math.max(ichi.Y, ashimoto + BentenEnshutsu.TE_SHITA), ichi.Z)
 end
 
--- 予備動作の間、撥の手に金の光を灯す（振りかぶるにつれて濃くなり、弾く時刻に消える）
+-- 予備動作の間、撥の手に金の光を灯す（振りかぶるにつれて濃くなり、弾く時刻に消える）。かき鳴らす型は、かき鳴らすたびに
+-- 手元から粒を散らす（型を出し始めてからの秒で数えるので、遅れて見え始めても散らしすぎない）
 local function tomosu(dogu: Dogu, bamen: Bamen, katachi: Katachi)
 	local def = bamen.def
 	local model = bamen.model
 	local yobi = bamen.timeline.Startup
+	local naratta = BentenEnshutsu.kakinarashiOf(bamen.jotai.mae, yobi)
 	local tama = dogu.buhin(Vector3.one * katachi.tomoshi, dogu.iroOf(def.Iro), 1)
 	tama.Shape = Enum.PartType.Ball
 	local akari = Instance.new("PointLight")
@@ -103,7 +107,16 @@ local function tomosu(dogu: Dogu, bamen: Bamen, katachi: Katachi)
 			akari.Brightness = 0
 			return
 		end
-		tama.Position = teOf(model, root, ashimoto)
+		local te = teOf(model, root, ashimoto)
+		tama.Position = te
+		if katachi.kakinarasu then
+			local kaisu = BentenEnshutsu.kakinarashiOf(t, yobi)
+			if kaisu > naratta then
+				naratta = kaisu
+				local iro = if kaisu % 2 == 0 then def.Iro else def.Iro2
+				dogu.chirasu(te, dogu.KIRAMEKI, dogu.iroOf(iro), 3, TSUBU_OKISA * 0.8, TSUBU_HAYASA * 0.6)
+			end
+		end
 		tama.Size = Vector3.one * katachi.tomoshi * (0.5 + 0.5 * kosa + math.sin(t * 30) * 0.06)
 		tama.Transparency = dogu.toumeiOf(0.15, kosa)
 		akari.Brightness = 2 * kosa
@@ -168,7 +181,7 @@ local function hikuOf(katachi: Katachi): KataEgakuDogu.Egakite
 	}
 end
 
--- 種類ごとの描き手（BentenBachi・BentenKaeshi・BentenTsurune）
+-- 種類ごとの描き手（BentenBachi・BentenKaeshi・BentenTsurune・BentenGenha）
 local hyo: { [string]: KataEgakuDogu.Egakite } = {}
 for kind, katachi in BentenEnshutsu.KATACHI do
 	hyo[kind] = hikuOf(katachi)

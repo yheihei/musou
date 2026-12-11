@@ -21,7 +21,7 @@ local JUTSU = Config.Kata.Kari.Kata.Ganzi.KariGanziJutsu
 local KOGA = { KariOto = "Oto", KariUka = "Uka", KariOen = "Oen", KariKogaBan2 = "Konga", KariKogaBan4 = "Izuna" }
 
 test(
-	"見た目のある型は、伊賀2 の岩爺・咲耶・狐白の無双と岩爺の術、狐白の通常 3 段と抜き打ち（#431）、伊賀4 の孫市（#469）・弁天（#488）・凪紗（#470）と、伊賀3 の甲賀の敵将 5 人の型だけ（#194 の本人の依頼 2026-11-24、#294〜#298）。後半の別の個体も同じ表を引く",
+	"見た目のある型は、伊賀2 の岩爺・咲耶・狐白の無双と岩爺の術、狐白の通常 3 段と抜き打ち（#431）、伊賀4 の孫市（#469）・弁天（#488 #489）・凪紗（#470）と、伊賀3 の甲賀の敵将 5 人の型だけ（#194 の本人の依頼 2026-11-24、#294〜#298）。後半の別の個体も同じ表を引く",
 	function()
 		local aru: { string } = {}
 		local mita: { [any]: boolean } = {}
@@ -47,6 +47,8 @@ test(
 		expect(aru).toEqual({
 			-- 弁天の通常 3 段（#488。描き手は src/client/KataEgaku/Benten.luau、検査は BentenEnshutsu.spec.luau）
 			"BentenBachi:BentenBachi",
+			-- 弁天のチャージ（#489）
+			"BentenGenha:BentenGenha",
 			"BentenKaeshi:BentenKaeshi",
 			"BentenTsurune:BentenTsurune",
 			-- 岩爺の通常 3 段（#429。描き手は KataEgaku/Ganzi。決まりは GanziEnshutsu.spec.luau）

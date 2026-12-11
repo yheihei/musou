@@ -82,3 +82,59 @@ test("撥の手の光は、振りかぶるにつれて濃くなり、弾く時�
 	expect(BentenEnshutsu.tomoshiOf(0.4, 0.4)).toBe(0)
 	expect(BentenEnshutsu.tomoshiOf(0.1, 0)).toBe(0)
 end)
+
+test(
+	"弁天のチャージ（弦波）は、前への帯（長さ 26・幅 8）に沿って大きな音の波が飛び、当たると吹き飛ばす（#489）",
+	function()
+		local def = BENTEN.BentenGenha
+		expect(#def.Hits).toBe(1)
+		local hit = def.Hits[1]
+		expect(hit.Shape).toEqual({ Kind = "Line", Length = 26, Width = 8, Speed = 65 })
+		expect(hit.Mitame).toBe("Otonami")
+		expect(hit.Futtobi).toBe(true)
+		expect(hit.Reaction).toBe("Knockback")
+		-- 予兆 1.2 秒・耐える・後隙 1.1・10 秒に 1 回は今のまま
+		expect(def.Charge).toBe(true)
+		expect(def.YobiDosa).toBe(1.2)
+		expect(def.Taeru).toBe(true)
+		expect(def.Recovery).toBe(1.1)
+		expect(def.Machi).toBe(10)
+		expect(def.Saegirareru).toBe(true)
+		-- 大きな音の波は通常の細い波より大きい（大きさは直線の幅）
+		local nage = ShurikenMitame.nageOf(Kata.timelineOf(def, 1))
+		expect(#nage).toBe(1)
+		expect(nage[1].haba).toBe(8)
+		local okii = ShurikenMitame.okisaOf("Otonami", nage[1].haba)
+		local hosoi = ShurikenMitame.okisaOf("Otonami", BENTEN.BentenBachi.Hits[1].Shape.Width)
+		expect(okii > hosoi).toBe(true)
+		-- 飛ぶ秒は型の終わりより短い
+		expect(ShurikenMitame.jikanOf(26, 65) < def.Active + def.Recovery).toBe(true)
+		-- かき鳴らす手元の見た目
+		local e = def.Enshutsu :: Config.KataEnshutsuDef
+		expect(e.Kind).toBe("BentenGenha")
+		local katachi = BentenEnshutsu.KATACHI.BentenGenha
+		expect(katachi.kakinarasu).toBe(true)
+		local wa = BentenEnshutsu.teWaOf(e.Kind, def)
+		expect(wa > 0 and wa <= 4).toBe(true)
+		expect(e.Yure > 0).toBe(true)
+	end
+)
+
+test(
+	"チャージのかき鳴らす回数は、溜めの間だけ KAKINARASU 秒ごとに増え、弾いた後は増えない（#489）",
+	function()
+		local ma = BentenEnshutsu.KAKINARASU
+		expect(BentenEnshutsu.kakinarashiOf(0, 1.2)).toBe(0)
+		expect(BentenEnshutsu.kakinarashiOf(ma * 0.5, 1.2)).toBe(0)
+		expect(BentenEnshutsu.kakinarashiOf(ma * 1.5, 1.2)).toBe(1)
+		local saigo = BentenEnshutsu.kakinarashiOf(1.2 - 1e-3, 1.2)
+		expect(BentenEnshutsu.kakinarashiOf(1.2, 1.2)).toBe(saigo)
+		expect(BentenEnshutsu.kakinarashiOf(3, 1.2)).toBe(saigo)
+		expect(saigo).toBe(math.floor((1.2 - 1e-3) / ma))
+		expect(BentenEnshutsu.kakinarashiOf(1, 0)).toBe(0)
+		-- 通常 3 段はかき鳴らさない
+		for _, kataId in TSUJO do
+			expect(BentenEnshutsu.KATACHI[kataId].kakinarasu).toBe(false)
+		end
+	end
+)

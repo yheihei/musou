@@ -7,6 +7,8 @@
 -- - 弾く手元の光: 予備動作（撥を振りかぶる間）に撥の手に灯る光と、弾いた瞬間に手元から前へ向いて広がる音の輪と光の粒。
 --   輪の半径は判定の直線の幅の半分の内（帯の外へ出さない）
 -- - 3 段目（弦音）は強くかき鳴らすので輪を大きく、粒を多くし、締めとしてカメラを少し揺らす
+-- - チャージ（弦波。#489）は、溜めの 1.2 秒の間、撥の手に光を灯したまま、KAKINARASU 秒ごとに手元から粒を散らす（速くかき鳴らす）。
+--   締めの一撥で大きな音の輪と粒、カメラの揺れ。飛ぶ大きな音の波は Mitame の Otonami（直線の幅 8 で大きくなる）
 
 local Config = require("./Config")
 
@@ -15,13 +17,17 @@ local BentenEnshutsu = {}
 export type Def = Config.KataEnshutsuDef
 
 -- 型ごとの形（種類 = 型の Enshutsu の Kind → 形）。wa は手元の音の輪の半径の、判定の直線の幅の半分に対する割合（1 以下）、
--- tomoshi は予備動作の間に撥の手に灯す光の大きさ（スタッド）
-export type Katachi = { wa: number, tomoshi: number }
+-- tomoshi は予備動作の間に撥の手に灯す光の大きさ（スタッド）、kakinarasu は予備動作の間にかき鳴らす粒を散らすか（チャージ）
+export type Katachi = { wa: number, tomoshi: number, kakinarasu: boolean }
 BentenEnshutsu.KATACHI = {
-	BentenBachi = { wa = 0.8, tomoshi = 0.5 },
-	BentenKaeshi = { wa = 0.8, tomoshi = 0.5 },
-	BentenTsurune = { wa = 0.95, tomoshi = 0.8 },
+	BentenBachi = { wa = 0.8, tomoshi = 0.5, kakinarasu = false },
+	BentenKaeshi = { wa = 0.8, tomoshi = 0.5, kakinarasu = false },
+	BentenTsurune = { wa = 0.95, tomoshi = 0.8, kakinarasu = false },
+	BentenGenha = { wa = 0.9, tomoshi = 1, kakinarasu = true },
 } :: { [string]: Katachi }
+
+-- チャージのかき鳴らす間隔（秒）。この秒ごとに手元から粒を散らす
+BentenEnshutsu.KAKINARASU = 0.15
 
 -- 手元の光の、足もとからの高さの下限（周りを囲む下忍の頭より上には上げない。撥の手が低い時の下限）
 BentenEnshutsu.TE_SHITA = 2.4
@@ -57,6 +63,15 @@ function BentenEnshutsu.tomoshiOf(t: number, yobi: number): number
 	end
 	local a = t / yobi
 	return 1 - (1 - a) ^ 2
+end
+
+-- 予備動作 yobi 秒の型の、始めから t 秒までにかき鳴らした回数（KAKINARASU 秒ごと。弾く時刻 yobi より前だけ数える）
+function BentenEnshutsu.kakinarashiOf(t: number, yobi: number): number
+	if t <= 0 or yobi <= 0 then
+		return 0
+	end
+	local made = math.min(t, yobi - 1e-6)
+	return math.max(math.floor(made / BentenEnshutsu.KAKINARASU), 0)
 end
 
 return BentenEnshutsu

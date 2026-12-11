@@ -10174,11 +10174,23 @@ local Config: Config = {
 						},
 					},
 				},
-				-- チャージ（弦波）。片膝をついて三味線をかき鳴らし続け（予兆の円 半径 12 が 1.2 秒）、締めの一撥で音の輪が弾けて
-				-- 円の中を吹き飛ばす。耐える。円の外へ出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも選ばれる
+				-- チャージ（弦波）。片膝をついて三味線をかき鳴らし続け（予兆は前への帯 長さ 26・幅 8 が 1.2 秒。#489）、締めの一撥で
+				-- 大きな音の波（Otonami。幅 8 なので細い波の約 2.3 倍）が帯に沿って速さ 65 で飛び、当たると吹き飛ばす。耐える。帯の横へ
+				-- 出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも選ばれる。かき鳴らす手元の光は Enshutsu
 				BentenGenha = {
 					Tosoku = true,
 					Charge = true,
+					Enshutsu = {
+						Kind = "BentenGenha",
+						Iro = { 255, 214, 120 },
+						Iro2 = { 255, 96, 70 },
+						Kazu = 14,
+						Nobi = 0.14,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.2,
+					},
 					Maai = 10,
 					Weight = 3,
 					Machi = 10,
@@ -10187,13 +10199,15 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 1.1,
 					Taeru = true,
+					Saegirareru = true,
 					Hits = {
 						{
-							Shape = { Kind = "Ring", Inner = 0, Radius = 12, Height = 8 },
+							Shape = { Kind = "Line", Length = 26, Width = 8, Speed = 65 },
 							Power = 1.5,
 							Reaction = "Knockback",
 							Knockback = 55,
 							Futtobi = true,
+							Mitame = "Otonami",
 						},
 					},
 				},
