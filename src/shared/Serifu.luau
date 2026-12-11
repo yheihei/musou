@@ -162,7 +162,7 @@ local definitions: { [string]: string } = {
 	Iga4KayakuSeiko = "火薬蔵、落としたよ！ これで鉄砲の込め直し、遅くなるはず！",
 	Iga4KayakuShippai = "火薬が残ったか…。灯を守る時が長うなるぞ",
 	-- 罠の呪いの釘（#407）にかかった時の、掛け手の瀬織の一言（かかるたびに出るので物語の行でない）
-	Iga4NoroiKugi = "踏んだね。その足、呪いの釘が縫い止めるよ",
+	Iga4NoroiKugi = "ふひっ…踏んだ。その足、もう動かないよ。呪いの釘、だから…",
 	Iga4Tomoshibi = "四方に灯を点す。灯が点りきるまで、守ってくれ",
 	Iga4Inori = "灯が点れば、もう隠せん。祈りの間、孫市がわしを狙う。射線に入って受けてくれ！",
 	Iga4Inori2 = "天よ、雨を…！",
@@ -174,7 +174,7 @@ local definitions: { [string]: string } = {
 	Iga4Uchu2 = "柵を抜けたわ！ 尾根の砦と東の麓を落とせば、本山へ登れる",
 	-- 7 段（山攻め。#406）が済んだ時。続けて 8 段の始めに弁天が狐白の陣を訝しむ
 	Iga4Yamazeme = "木戸が開いたよ！ 鉄砲櫓と祝詞の陣まで、一気に登っちゃお！",
-	Iga4BentenKohaku = "狐白殿の陣は、なぜ動かぬ",
+	Iga4BentenKohaku = "狐白殿の陣は、なんで動かないのかねぇ",
 	-- 8 段の弁天を倒した時（#406。込め直しが延びる）
 	Iga4Benten = "祝詞が止んだわ！ 雑賀の鉄砲が鈍るはずよ",
 	-- 狐白の陣の狐白（#406。動かない狐白）: 近づいた時（SenkyoSerifu の遭遇の行。何度でも出るので物語の行でない）と、倒せる
@@ -182,6 +182,14 @@ local definitions: { [string]: string } = {
 	-- （#415。狐白は陣を離れて絵巻蔵へ現れる。1 出撃 1 回なので物語の行）
 	Iga4KohakuSoguu = "…まだその時ではない。",
 	Iga4KohakuTaoseru = "…そろそろ、か。",
+	-- 雑賀の名前つきの将 5 人に初めて近づいた時の一言（#502。SenkyoSerifu の遭遇の行。1 出撃 1 回なので物語の行）。口調は
+	-- docs/i18n/serifu-iga4.md の「口調」（弁天は花魁・瀬織はオタクで陰キャ・イチヤは明るい兄ちゃん・凪紗は厨二病・久遠は
+	-- ロリババアで一人称は公式の「わし」）
+	Iga4KuonSoguu = "ふふん、来おったな小童！ わしの猫の目には、おぬしの負けが見えておるのじゃ！",
+	Iga4BentenSoguu = "おや、伊賀のお客さんかい？ この柵を越えたきゃ、あたしの三味線を一曲聴いておいき",
+	Iga4SeoriSoguu = "ひっ…リアルの伊賀忍者…。こ、こっち来ないで…。来たら、釘、打つから…ふひっ",
+	Iga4IchiyaSoguu = "よう、伊賀の衆！ 伝令のイチヤ様が、筆一本で相手してやるぜ！",
+	Iga4NagisaSoguu = "…ふっ、我が影に気づいたか。闇より出でし影分身、その目に焼き付けるがいい…！",
 	-- 伊賀4 の 9 段の裏切り・追撃・10 段の決着（#415。Dankai.luau の Iga4 の Chufuku から後の段の効果の並びと、強敵の行の
 	-- taoseru）。文は docs/map/iga-4.md の「9 段・10 段・勝った後・エンディング」の原稿（孫市・咲耶の行は #415 の本文の文）。
 	-- 1 出撃 1 回なので物語の行（monogatariIds）。目標の 3 行は画面の文字（英訳は MojiHyoHud）
@@ -547,6 +555,12 @@ local monogatariIds: { [string]: true } = {
 	Iga4BentenKohaku = true,
 	Iga4Benten = true,
 	-- 9 段の裏切り・追撃・10 段の決着（#415）
+	-- 雑賀の将 5 人の出会いの一言（#502）
+	Iga4KuonSoguu = true,
+	Iga4BentenSoguu = true,
+	Iga4SeoriSoguu = true,
+	Iga4IchiyaSoguu = true,
+	Iga4NagisaSoguu = true,
 	Iga4KohakuTaoseru = true,
 	Iga4Dan9Fukusho = true,
 	Iga4Dan9Kuru = true,

@@ -518,6 +518,7 @@ local definitions: { [string]: { Entry } } = {
 	--   段の済んだ時の行は Dankai.luau の段の効果 Serifu
 	-- - 狐白の陣の狐白（#406）は攻めて来ず、倒せない強敵のまま（Dankai.luau の Iga4 の kyoteki）。近づくと一言
 	--   （何度も出る行。狐白の 1 回の出撃につき 1 回、前のこの行から KurikaeshiMachi 秒は出さない）
+	-- - 雑賀の名前つきの将 5 人（久遠・弁天・瀬織・イチヤ・凪紗）は、初めて近づいた時に一言（#502。1 出撃 1 回の物語の行）
 	Iga4 = {
 		{ id = "Iga4Kaishi1", kikkake = "Kaishi", speaker = "Atoza", hyojo = "Tsujo" },
 		{ id = "Iga4Kaishi2", kikkake = "Kaishi", speaker = "KariMagoichi", hyojo = "Ikari" },
@@ -532,6 +533,11 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "KariKohakuSai",
 			hyojo = "Tsujo",
 		},
+		{ id = "Iga4KuonSoguu", kikkake = "Soguu", jonin = "KariKuon", speaker = "KariKuon", hyojo = "Tsujo" },
+		{ id = "Iga4BentenSoguu", kikkake = "Soguu", jonin = "KariBenten", speaker = "KariBenten", hyojo = "Tsujo" },
+		{ id = "Iga4SeoriSoguu", kikkake = "Soguu", jonin = "KariSeori", speaker = "KariSeori", hyojo = "Tsujo" },
+		{ id = "Iga4IchiyaSoguu", kikkake = "Soguu", jonin = "KariIchiya", speaker = "KariIchiya", hyojo = "Tsujo" },
+		{ id = "Iga4NagisaSoguu", kikkake = "Soguu", jonin = "KariNagisa", speaker = "KariNagisa", hyojo = "Tsujo" },
 	},
 	-- 試験用ステージ。どのきっかけも1本ずつ確かめられるよう、伊賀第1ステージの台本のきっかけを試験用の上忍と首領に置き換えた。
 	-- 味方軍は首領ハヤテと上忍3（西の Mikata1）、敵軍は首領と上忍1（中央の Teki1）・上忍2（東の Teki2）

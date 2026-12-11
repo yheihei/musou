@@ -465,19 +465,49 @@ local gyo: { { string } } = {
 		"木戸が開いたよ！ 鉄砲櫓と祝詞の陣まで、一気に登っちゃお！",
 		"The gate's open! Let's race up to the gun tower and Norito Camp!",
 	},
-	{ "Serifu.Iga4BentenKohaku", "狐白殿の陣は、なぜ動かぬ", "Why does Kohaku's camp not move?" },
+	{
+		"Serifu.Iga4BentenKohaku",
+		"狐白殿の陣は、なんで動かないのかねぇ",
+		"Now why won't Kohaku's camp move, I wonder?",
+	},
 	{
 		"Serifu.Iga4Benten",
 		"祝詞が止んだわ！ 雑賀の鉄砲が鈍るはずよ",
 		"The chanting has stopped! The Saika guns should slow.",
+	},
+	-- 伊賀4 の雑賀の将 5 人に初めて近づいた時の一言（#502）
+	{
+		"Serifu.Iga4KuonSoguu",
+		"ふふん、来おったな小童！ わしの猫の目には、おぬしの負けが見えておるのじゃ！",
+		"Heh heh, here comes the whelp! My cat's eyes already see your defeat, they do!",
+	},
+	{
+		"Serifu.Iga4BentenSoguu",
+		"おや、伊賀のお客さんかい？ この柵を越えたきゃ、あたしの三味線を一曲聴いておいき",
+		"Well now, guests from Iga, are we? If you want past this fence, stay and hear a song on my shamisen first.",
+	},
+	{
+		"Serifu.Iga4SeoriSoguu",
+		"ひっ…リアルの伊賀忍者…。こ、こっち来ないで…。来たら、釘、打つから…ふひっ",
+		"Eek... real Iga ninja... D-don't come over here... If you do, I'm driving in the nail... heh-heh.",
+	},
+	{
+		"Serifu.Iga4IchiyaSoguu",
+		"よう、伊賀の衆！ 伝令のイチヤ様が、筆一本で相手してやるぜ！",
+		"Hey there, Iga folks! Ichiya the messenger'll take you on with just one brush!",
+	},
+	{
+		"Serifu.Iga4NagisaSoguu",
+		"…ふっ、我が影に気づいたか。闇より出でし影分身、その目に焼き付けるがいい…！",
+		"...Heh. So you've noticed my shadow. Behold the doubles born of darkness, and burn them into your eyes...!",
 	},
 
 	-- 伊賀4 の何度も出る行（狐白に近づいた時・呪いの釘にかかった時・雨で撃てなくなった鉄砲頭）
 	{ "Serifu.Iga4KohakuSoguu", "…まだその時ではない。", "...It is not time yet." },
 	{
 		"Serifu.Iga4NoroiKugi",
-		"踏んだね。その足、呪いの釘が縫い止めるよ",
-		"You stepped on it. The cursed nail pins that foot down.",
+		"ふひっ…踏んだ。その足、もう動かないよ。呪いの釘、だから…",
+		"Heh-heh... you stepped on it. That foot isn't moving now. Cursed nail, y'know...",
 	},
 	{
 		"Serifu.TobidoguHinawa",
