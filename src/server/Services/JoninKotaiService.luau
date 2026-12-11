@@ -927,7 +927,7 @@ JoninKotaiService.shoAite = {
 			return nil
 		end
 		local Engun = require(ReplicatedStorage.Shared.Engun)
-		local amount, _, fuseida = JoninService.damage(id, Engun.iryokuOf(power), nil, {
+		local amount, taoreta, fuseida = JoninService.damage(id, Engun.iryokuOf(power), nil, {
 			reaction = hit.Reaction,
 			origin = origin,
 			force = hit.Knockback,
@@ -940,6 +940,10 @@ JoninKotaiService.shoAite = {
 		end
 		if amount <= 0 then
 			return nil
+		end
+		-- 呪いの判定（#414。瀬織の呪いの釘）は、まともに当たった味方の将にも、プレイヤーと同じ呪いを掛ける（#511）
+		if hit.Noroi and not taoreta then
+			require(script.Parent.WanaService).kataNoroiSho(hit.Noroi, id, sho)
 		end
 		return { result = "Hit", amount = amount, health = mikata.humanoid.Health }
 	end,

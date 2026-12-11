@@ -1,7 +1,7 @@
 # 伊賀第4ステージの台詞の対訳表
 
 伊賀第4ステージ「雑賀の山の決戦」（`Iga4`）で出る台詞の英訳（1〜8 段は #416、9 段の裏切りから後は #415、窮地は #462）。
-ここで足したのは 99 行（開始は #416 の PM判断 2026-12-09 17:10 で 6 行から 3 行にした。一時退避と最終離脱の 35 行は #484、雑賀の将 5 人の出会いの一言は #502）。アウン・狐白・名の無い上忍の組の一時退避と最終離脱と、討ち取りは伊賀1・2 と同じ行で、[serifu-iga1.md](serifu-iga1.md)・[serifu-iga2.md](serifu-iga2.md) にある。
+ここで足したのは 102 行（開始は #416 の PM判断 2026-12-09 17:10 で 6 行から 3 行にした。一時退避と最終離脱の 35 行は #484、雑賀の将 5 人の出会いの一言は #502、呪いの釘に掛かった風魔の将の一言は #511）。アウン・狐白・名の無い上忍の組の一時退避と最終離脱と、討ち取りは伊賀1・2 と同じ行で、[serifu-iga1.md](serifu-iga1.md)・[serifu-iga2.md](serifu-iga2.md) にある。
 原稿は [`docs/map/iga-4.md`](../map/iga-4.md) の「台詞」で、日本語の文は `Serifu.luau` の表と 1 文字も変えていない。
 英訳は開発の訳で、本人の確認は受けていない。仕組みは伊賀1（#393）のままで、足したのは表の行だけ。
 
@@ -25,7 +25,7 @@
 | 勝利の会話・勝った後・エンディング（#415） | 8 | `EventScenes.luau` の `Iga4KachiKaiwa`（決着の演出の中）・`Iga4Kachi`（勝った後のシーン）・`Iga4Ending`（続けて流すエンディング。最後に暗転） |
 | 一時退避と最終離脱（#484） | 35 | `TaihiSerifu.luau` のステージの組 `Iga4`（味方の将 8 人）と人物の組 `Kuon`。アウンは伊賀1 の組の行 |
 | 窮地（#462） | 12 | `Dankai.luau` の `Iga4` の `kyuchi` の 5 行。罠にかかった将の不覚の台詞（`Kyuchi.luau` の `FUKAKU`）と、救われた時のお礼（`OREI`） |
-| 何度も出る行 | 3 | 狐白に近づいた時（遭遇の繰り返しの行）、呪いの釘にかかった時（罠の行の呪い）、雨で撃てなくなった鉄砲頭（飛び道具の種類の行の `AmeSerifu`） |
+| 何度も出る行 | 6 | 狐白に近づいた時（遭遇の繰り返しの行）、呪いの釘にかかった時（罠の行の呪い）、呪いの釘が味方の風魔の将に掛かった時の本人（`Wana.luau` の `NOROI_HITOKOTO`。罠でも瀬織の型でも、1 出撃に将ごと 1 回。#511）、雨で撃てなくなった鉄砲頭（飛び道具の種類の行の `AmeSerifu`） |
 
 - 開始と敗北の会話のシーンは無い。開始は戦闘中の台詞の枠で流す。勝った時は勝利の会話と、勝った後のシーン・エンディング（#415）
 - 段の目標の文（`DankaiIga4*` の 10 行と 9 段から後の 3 行）は、台詞の枠でなく上の目標の行と知らせに出る画面の文字で、この表には入れていない（英訳は `MojiHyoHud.luau`、対訳は [hud.md](hud.md) の「段階の目標（伊賀4）」）
@@ -123,7 +123,7 @@
 | `Serifu.Iga4IchiyaSoguu` | イチヤ | よっ、伊賀のみんな！ 伝令のイチヤさんだよ。筆一本で相手するけど、恨みっこなしな！ | Hey there, Iga folks! Ichiya the messenger here. Just one brush from me, but no hard feelings, yeah? | #509（口調の直し）。伝令と筆（公式 #025） |
 | `Serifu.Iga4NagisaSoguu` | 凪紗 | …ふっ、我が影に気づいたか。闇より出でし影分身、その目に焼き付けるがいい…！ | ...Heh. So you've noticed my shadow. Behold the doubles born of darkness, and burn them into your eyes...! | 影分身（公式 #008） |
 
-### 何度も出る行（3 行）
+### 何度も出る行（6 行）
 
 物語の行でないので、後ろに 3 本以上待っていると 4 秒で送られる。
 
@@ -131,6 +131,9 @@
 |---|---|---|---|---|
 | `Serifu.Iga4KohakuSoguu` | 狐白 | …まだその時ではない。 | ...It is not time yet. | 狐白の型どおり ... で始めて短く |
 | `Serifu.Iga4NoroiKugi` | 瀬織 | ふひっ…踏んだ。その足、もう動かないよ。呪いの釘、だから… | Heh-heh... you stepped on it. That foot isn't moving now. Cursed nail, y'know... | オタクで陰キャの口調に直した（#502） |
+| `Serifu.Iga4NoroiAtoza` | アトザ | くっ…足が重い。呪いか | Ngh... my legs are heavy. A curse? | #511。短縮形なし |
+| `Serifu.Iga4NoroiAun` | アウン | なんだ、足が動かねえ！？ くそっ、呪いかよ！ | What!? My legs won't move! Damn it, a curse! | #511。伊賀1 と同じ荒い言い方 |
+| `Serifu.Iga4NoroiKarma` | カルマ | …足が鈍い。呪いの類か、厄介だな | ...My legs are sluggish. Some kind of curse. Troublesome. | #511。伊賀1 と同じ静かな言い方 |
 | `Serifu.TobidoguHinawa` | 鉄砲頭 | 火縄が…！ ええい、刀を抜け！ | Our matchcords...! Blast it, draw swords! | 伊賀4 の鉄砲頭のどれでも |
 
 ### 9 段・追撃・10 段（8 行。#415）

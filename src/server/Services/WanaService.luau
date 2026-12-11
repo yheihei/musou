@@ -24,7 +24,9 @@
 --   （操作キャラは能力値の補正 PlayerService.addModifierProvider と歩く速さの当て直し、将はキー付きの補正
 --   JoninService.setHosei。掛かった体は Byo 秒光る）。解けるのは見回りで（Wana.noroiTokeru）、ロビーへ戻る時は全部外す
 -- - 型の当たりの呪い（#414。上忍・首領の型の判定の欄 Noroi。瀬織の呪いの釘）: JoninKotaiService がまともに当たったプレイヤーを
---   kataNoroi に渡し、罠の呪いと同じ行・同じ掛け方で掛ける（罠の無いステージでも、呪いは見回りで解く）
+--   kataNoroi に、味方の将を kataNoroiSho に渡し（#511）、罠の呪いと同じ行・同じ掛け方で掛ける（罠の無いステージでも、呪いは
+--   見回りで解く）
+-- - 将に掛かった時（罠でも型でも。#511）は、個体の体を光らせ、一言の表（Wana.NOROI_HITOKOTO）にある将は 1 出撃に 1 回だけ言う
 -- - 窓口: DumpWana（罠ごとの状態と記録、知っている罠 shitteru、壊しに向かっている部隊 kowashini）、KowasuWana <罠 id>（置物を外す）、HairuWana <罠 id>（かかったことにする）
 
 local Players = game:GetService("Players")
@@ -46,6 +48,7 @@ local ButaiService = require(script.Parent.ButaiService)
 local DankaiService = require(script.Parent.DankaiService)
 local HaichiService = require(script.Parent.HaichiService)
 local HikeiService = require(script.Parent.HikeiService)
+local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
@@ -96,6 +99,8 @@ local startAt = os.clock()
 -- 呪い（行の欄 noroi。#407）: 呪いの名前 → 掛かっている者（操作キャラは "Player:<UserId>"、将は "Jonin:<キャラクター ID>"）→
 -- 解ける時刻（os.clock）
 local noroiKakari: { [string]: { [string]: number } } = {}
+-- 呪いに掛かって一言を言った将（#511。1 出撃に将ごと 1 回。出撃のたびとロビーへ戻る時に空にする）
+local noroiItta: { [string]: boolean } = {}
 
 local function folderOf(): Folder
 	local folder = workspace:FindFirstChild(FOLDER)
@@ -176,10 +181,24 @@ local function noroiWoKakeru(name: string, noroi: Config.WanaNoroi, key: string,
 	end
 end
 
+-- 呪い name（行 noroi）を味方の将 joninId へ掛ける（#511。罠の呪いと型の当たりの呪いの将の側の口）。個体の体があれば
+-- 操作キャラと同じく光らせ（体が出ていなければ能力値だけ）、一言の表（Wana.NOROI_HITOKOTO）にある将は 1 出撃に 1 回だけ言う
+local function shoNiKakeru(name: string, noroi: Config.WanaNoroi, joninId: string)
+	noroiWoKakeru(name, noroi, `Jonin:{joninId}`, JoninKotaiService.modelOf(joninId))
+	local hitokoto = Wana.noroiHitokotoOf(name, joninId)
+	if hitokoto and not noroiItta[joninId] then
+		if SerifuService.play(joninId, hitokoto.hyojo, hitokoto.id, StageService.getMembers()) then
+			noroiItta[joninId] = true
+			nokosu("NoroiHitokoto", `{joninId}:{hitokoto.id}`)
+		end
+	end
+end
+
 -- 掛かっている呪いを全部外す（ロビーへ戻る時と出撃し直す時）
 local function noroiZenbuTokeru()
 	local mae = noroiKakari
 	noroiKakari = {}
+	table.clear(noroiItta)
 	for name, kakari in mae do
 		for id in kakari do
 			noroiAteru(name, id, false)
@@ -406,7 +425,7 @@ local function noroiHatsudo(okimono: Okimono, name: string)
 				and not Jonin.isDefeated(jonin)
 				and chiikiNaka(chiiki, jonin.position.x, jonin.position.z)
 			then
-				noroiWoKakeru(name, noroi, `Jonin:{jonin.id}`, nil)
+				shoNiKakeru(name, noroi, jonin.id)
 				table.insert(dare, jonin.id)
 			end
 		end
@@ -735,6 +754,19 @@ function WanaService.kataNoroi(name: string, player: Player, sho: string?): bool
 	end
 	noroiWoKakeru(name, noroi, playerKeyOf(player), character)
 	nokosu("KataNoroi", `{sho or "-"}:{name}:{player.Name}`)
+	return true
+end
+
+-- 型の当たりの呪い（#511）の将の側: まともに当たった味方の将 joninId へ、罠と同じ呪いの行 name を掛ける（操作キャラの
+-- kataNoroi と同じ行・同じ掛け方。光と一言は罠の呪いの将と同じ shoNiKakeru）。行が無ければ掛けずに false
+function WanaService.kataNoroiSho(name: string, joninId: string, sho: string?): boolean
+	local noroi = Wana.noroiOf(name)
+	if not noroi then
+		nokosu("KataNoroiNashi", `{sho or "-"}:{name}:{joninId}`)
+		return false
+	end
+	shoNiKakeru(name, noroi, joninId)
+	nokosu("KataNoroi", `{sho or "-"}:{name}:{joninId}`)
 	return true
 end
 

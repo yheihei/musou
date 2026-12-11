@@ -15,6 +15,7 @@
 --   足していない。9 段からの行と狐白が倒せるようになった時の一言は #415 で文が決まってから足す
 -- - 伊賀4 の窮地の 12 行（#462。不覚の台詞 6・お礼 6）。お礼の 5 行は伊賀3 の窮地でも出る
 -- - 伊賀4 の一時退避と最終離脱の 35 行（#484。味方の将 8 人のステージの組と久遠の組。伊賀3 の組の行も伊賀4 で出るので入れた）
+-- - 伊賀4 の呪いの釘に掛かった風魔の将の一言の 3 行（#511。Wana.NOROI_HITOKOTO）
 
 local gyo: { { string } } = {
 	-- 開始の会話（EventScenes.luau の Iga1Start。通常の出撃は戦闘中の台詞の枠で流す）
@@ -517,6 +518,18 @@ local gyo: { { string } } = {
 		"Serifu.Iga4NoroiKugi",
 		"ふひっ…踏んだ。その足、もう動かないよ。呪いの釘、だから…",
 		"Heh-heh... you stepped on it. That foot isn't moving now. Cursed nail, y'know...",
+	},
+	-- 呪いの釘に掛かった味方の風魔の将の一言（#511）
+	{ "Serifu.Iga4NoroiAtoza", "くっ…足が重い。呪いか", "Ngh... my legs are heavy. A curse?" },
+	{
+		"Serifu.Iga4NoroiAun",
+		"なんだ、足が動かねえ！？ くそっ、呪いかよ！",
+		"What!? My legs won't move! Damn it, a curse!",
+	},
+	{
+		"Serifu.Iga4NoroiKarma",
+		"…足が鈍い。呪いの類か、厄介だな",
+		"...My legs are sluggish. Some kind of curse. Troublesome.",
 	},
 	{
 		"Serifu.TobidoguHinawa",

@@ -37,6 +37,7 @@
 -- - 罠ごとの専用の処理は書かない。足すときはこの表の行だけ
 
 local Config = require("./Config")
+local RemoteSchema = require("./RemoteSchema")
 local Stats = require("./Stats")
 
 export type Teigi = {
@@ -358,6 +359,24 @@ end
 function Wana.noroiOf(name: string?, params: Config.WanaSection?): Config.WanaNoroi?
 	local hyo = (params or Config.Wana).Noroi
 	return if name and hyo then hyo[name] else nil
+end
+
+-- 呪いに掛かった将の一言（#511。本人 2026-12-11「風魔の人が食らったらおもしろい」）: 呪いの名前 → 将のキャラクター ID → 表情と
+-- 台詞 ID（Serifu.luau）。罠の呪いでも型の当たりの呪い（瀬織の呪いの釘）でも、将に掛かった時に 1 出撃に将ごと 1 回だけ言う
+-- （WanaService）。表に無い将は黙る。操作キャラは言わない
+Wana.NOROI_HITOKOTO = {
+	-- 伊賀4 の呪いの釘。味方の風魔の将
+	Kugi = {
+		Atoza = { hyojo = "Kumon", id = "Iga4NoroiAtoza" },
+		Aun = { hyojo = "Ikari", id = "Iga4NoroiAun" },
+		Karma = { hyojo = "Kumon", id = "Iga4NoroiKarma" },
+	},
+} :: { [string]: { [string]: { hyojo: RemoteSchema.Hyojo, id: string } } }
+
+-- 呪い name に掛かった将 joninId の一言。表に無ければ nil
+function Wana.noroiHitokotoOf(name: string, joninId: string): { hyojo: RemoteSchema.Hyojo, id: string }?
+	local row = Wana.NOROI_HITOKOTO[name]
+	return if row then row[joninId] else nil
 end
 
 -- 呪い name の、能力値の補正のキー（将のキー付きの補正 Jonin.setHosei。秘計 ID・弱体のキーと重ならない）
