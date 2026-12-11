@@ -13,7 +13,10 @@
 --   左右へ Hirogari 度ずつ開いて並べる（obiNarabe）
 -- - 遮る物（竹束・土塁の目印の箱）は、帯の中心の線が最初に当たる所で帯を切る（hakoMade）。当たりは、隊の位置から相手への
 --   線分が箱を横切れば当てない（hakoSaegiru）。結の花吹雪は、扇か輪の領域を線分が横切れば当てない（enSaegiru）
--- - 帯は全部の隊を合わせて ObiMax 本まで（wakuOf）。誰も見ていない隊は帯を出さず、枠も使わない（TobidoguService）
+-- - 帯は全部の隊を合わせて ObiMax 本まで（wakuOf）。誰も見ていない隊は帯を出さず、枠も使わない（TobidoguService）。見せる隊が
+--   同時に狙う時は、残りの枠を狙い始める隊とすぐ後に狙える隊で分けて配る（haibunOf。1 隊に最低 1 本、構えた人数まで。#504）
+-- - 出ていない兵への損害は、帯 1 本ごとに HeisuSongai。見せない隊のデータの斉射は、1 回の合計を DataSongai までにする
+--   （heisuSongai の nokori。帯の本数で強さが変わらない。#504）
 -- - 雨の間は撃たない。屋根の下の印（配置の tobidogu の yane）がある隊だけは雨でも撃てる（uteru）
 -- - 倍率（込め直しの秒・予兆の秒）とミニマップに射線を出すかは、策の側が状態として書き、ここは読むだけ（Bairitsu）
 -- - 狙撃（#405。伊賀4 の最後の祈りの、孫市の狙撃。行は段の表 Dankai.luau の欄 sogeki、種類は Tobidogu 節の Sogeki）: 行の段の
@@ -237,6 +240,31 @@ end
 -- 今出している帯が dashiteiru 本の時に、あと何本出せるか
 function Tobidogu.wakuOf(dashiteiru: number, params: Params?): number
 	return math.max(paramsOf(params).ObiMax - dashiteiru, 0)
+end
+
+-- 残りの枠 waku 本を、狙う隊の欲しい本数 kibo（構えた人数まで）の並びへ配る（#504）。前から 1 本ずつ順に配るので、枠が
+-- 隊の数より多ければどの隊も 1 本以上もらい、欲しい本数を超えず、合計は waku を超えない。余りは前の隊から
+function Tobidogu.haibunOf(waku: number, kibo: { number }): { number }
+	local result: { number } = {}
+	for index = 1, #kibo do
+		result[index] = 0
+	end
+	local nokori = math.max(math.floor(waku), 0)
+	local fueta = true
+	while nokori > 0 and fueta do
+		fueta = false
+		for index, hoshii in kibo do
+			if nokori <= 0 then
+				break
+			end
+			if result[index] < math.floor(hoshii) then
+				result[index] += 1
+				nokori -= 1
+				fueta = true
+			end
+		end
+	end
+	return result
 end
 
 -- 隊の位置 (ox, oz) から距離 shatei の内の候補を、先に狙う順（jun の小さい順、同じなら近い順）に hon 個まで選ぶ
@@ -522,12 +550,13 @@ function Tobidogu.enSaegiru(en: En, ax: number, az: number, bx: number, bz: numb
 	return false
 end
 
--- 帯 1 本が、相手の部隊の個体として出ていない兵 deteinai に与える損害（兵数）
-function Tobidogu.heisuSongai(shurui: Shurui, deteinai: number): number
-	if deteinai <= 0 then
+-- 帯 1 本が、相手の部隊の個体として出ていない兵 deteinai に与える損害（兵数）。nokori はこの斉射でまだ与えられる損害
+-- （見せない隊のデータの斉射は DataSongai から当てた分を引いていく。見せる隊は math.huge。#504）
+function Tobidogu.heisuSongai(shurui: Shurui, deteinai: number, nokori: number): number
+	if deteinai <= 0 or nokori <= 0 then
 		return 0
 	end
-	return math.min(shurui.HeisuSongai, math.floor(deteinai))
+	return math.min(shurui.HeisuSongai, math.floor(deteinai), math.floor(nokori))
 end
 
 -- 狙撃の種類の ID の行（#405）。無ければ nil

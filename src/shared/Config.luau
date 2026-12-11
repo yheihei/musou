@@ -3428,6 +3428,7 @@ export type TobidoguShurui = {
 	Reaction: Reaction,
 	GuardWaru: boolean,
 	HeisuSongai: number,
+	DataSongai: number,
 	Oto: string,
 	-- 雨が降り出して撃てなくなった時に、隊の将が言う台詞の ID（Serifu.luau。#404）。省くと何も言わない
 	AmeSerifu: string?,
@@ -15339,7 +15340,9 @@ local Config: Config = {
 	-- 飛ばさず、狙う間だけ地面に射線の帯を出し、撃つ瞬間に帯の中の相手へ当てる。どれも PM の仮の値
 	Tobidogu = {
 		Kankaku = 0.1, -- 周期を進める間隔（秒）
-		ObiMax = 8, -- 同時に出す射線の帯の上限（本。スマホの重さ。親 #398）。枠が無い隊は、空くまで狙い始めない
+		-- 同時に出す射線の帯の上限（本。スマホの重さ。親 #398）。枠が無い隊は、空くまで狙い始めない。見せる隊が同時に狙う時は、
+		-- 残りの枠を狙い始める隊とすぐ後に狙える隊で分けて配る（1 隊に最低 1 本、構えた人数まで。#504 の PM判断 2026-12-11）
+		ObiMax = 8,
 		-- 隊からこの距離（スタッド）の内に出撃メンバーがいる時だけ、帯を出して枠を使う。誰も見ていない隊は、帯を出さずに
 		-- データの上だけで撃つ（枠を使わない）
 		ObiKyori = 220,
@@ -15383,6 +15386,9 @@ local Config: Config = {
 				Reaction = "Flinch",
 				GuardWaru = true, -- ガードを割る当たりか（Damage.luau の guardWaru。本人 2026-12-07「一発でガードが割れ、大きな隙」）
 				HeisuSongai = 2, -- 帯 1 本が、相手の部隊の個体として出ていない兵に与える損害（兵数）
+				-- 見せない隊（ObiKyori の内に出撃メンバーがいない隊）のデータの斉射 1 回で、出ていない兵に与える損害の合計の上限
+				-- （兵数。帯 1 本ごとに HeisuSongai ずつ、この値まで。帯の本数 Hon で強さが変わらない。#504 の PM判断 2026-12-11）
+				DataSongai = 6,
 				Oto = "ZanbatoHit", -- 撃つ音（Sounds.luau の名前。鉄砲の音を登録するまでの代わり）
 				AmeSerifu = "TobidoguHinawa", -- 雨が降り出して撃てなくなった時の、隊の将（鉄砲頭）の一言（#404）
 				Kumi = "Teppo", -- 隊の下忍の個体が持ち場で流すモーションの組（#403。鉄砲の組）

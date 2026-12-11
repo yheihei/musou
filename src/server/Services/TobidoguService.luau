@@ -9,13 +9,16 @@
 --   狙い始めに帯の位置と向きを決め、撃つ瞬間に帯の中にいる相手へ当てる（帯から出ていれば当たらない）。弾の物体は出さない
 -- - 当て方は爆破罠（BakuhawanaService）と同じ受け口: プレイヤーは DamageService.damage（行の GuardWaru ならガードを割る当たり。
 --   緊急回避の無敵は今までどおり効く）、将は JoninService.damage、下忍の個体は EnemyService.damage、部隊の個体として
---   出ていない兵は ButaiService.changeHeisu（帯 1 本ごとに行の HeisuSongai）。1 回の斉射で同じ相手に 2 度は当てない（部隊を除く）
+--   出ていない兵は ButaiService.changeHeisu（帯 1 本ごとに行の HeisuSongai。見せない隊のデータの斉射は 1 回の合計を行の
+--   DataSongai まで。#504）。1 回の斉射で同じ相手に 2 度は当てない（部隊を除く）
 -- - 遮り: 遮る物の目印（<区画>.Mejirushi.Saegiri。竹束・土塁）は、帯を手前で切り、隊と相手の間にあれば当てない。時間で消える
 --   領域（Combat/Saegiri。結の花吹雪）と、道の障壁の壁・落石の岩（将の型の見通しと同じ）も、間にあれば当てない
 -- - 射線の帯は、ReplicatedStorage.Tobidogu（Folder）の Attribute の Shasen に、全部の隊の分を 1 つの文字列で書く（Tobidogu.
 --   obiTextOf。新しい Remote は足さない。途中参加の画面にも届く）。描くのはクライアントの ShasenController。帯は全部で ObiMax
 --   本までで、枠が無い隊は空くまで狙い始めない（見えない帯で撃たない）。出撃メンバーが ObiKyori の内にいない隊は、帯を
---   出さずにデータの上だけで撃ち、枠を使わない
+--   出さずにデータの上だけで撃ち、枠を使わない。見せる隊が狙い始める時は、残りの枠を、その隊と、すぐ後（その隊の狙う秒の
+--   内）に狙える見せる隊とで分けて配る（#504。Tobidogu.haibunOf。1 隊に最低 1 本、構えた人数まで。隊 ID では分けない）。
+--   狙い始めた後に初めて相手を見つけた隊は、帯が空くまで（狙う秒 1 つぶんまで）待つ
 -- - 率いる将（鉄砲頭）を倒された隊は、行の Midare 秒乱れて撃たない（狙っている途中ならやめる）。将と隊の結び付きは撃破の
 --   合図の前に切れる（JoninService.setHealth）ので、将 → 軍団の対応をここで持つ（kashiraOf）。再編・増援で作り直した部隊も
 --   軍団で引く
@@ -152,6 +155,21 @@ type Tai = {
 	-- 個体の並びの向き（水平。長さ 1。#425。組に並べ方の行がある隊だけ。狙う向きが大きく外れた時だけ替える。まだ無ければ nil）
 	retsuX: number?,
 	retsuZ: number?,
+}
+
+-- 周期を進める前に集める、隊 1 つの様子（#504。帯の枠を、狙い始める隊とすぐ後に狙える隊で分けるため）。mato は狙える
+-- 相手（待っている隊だけ）、miseru は帯を出す隊か、uchite は構えた撃ち手の点、kibo は欲しい帯の数（見せる隊の、構えた人数
+-- まで）、hajimaru は狙い始められる時刻（os.clock。狙えない隊は math.huge）
+type Junbi = {
+	butai: Butai.Butai,
+	setsu: Setsu,
+	tai: Tai,
+	yurusu: boolean,
+	mato: { Tobidogu.Ten },
+	miseru: boolean,
+	uchite: { Tobidogu.Ten },
+	kibo: number,
+	hajimaru: number,
 }
 
 -- 1 回の斉射の結果（確認用）
@@ -661,6 +679,8 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 	local amount = Stats.damage(1, shurui.Iryoku, 0)
 	-- 1 回の斉射で同じ相手に 2 度は当てない（重なった帯）
 	local sumi: { [any]: boolean } = {}
+	-- 出ていない兵へまだ与えられる損害。見せない隊のデータの斉射は合計 DataSongai まで（#504。帯の本数で強さが変わらない）
+	local songaiNokori = if tai.miseta then math.huge else shurui.DataSongai
 	for index, sen in tai.sen do
 		-- プレイヤーは、切る前の帯の中にいて当たらなかった時も、遮られたと記録する（帯は遮る物の手前で切ってある）
 		local motoSen = tai.moto[index] or sen
@@ -749,9 +769,11 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 				and Tobidogu.obiNoNaka(sen, other.position.x, other.position.z, params.ButaiHankei)
 				and not saegirareru(sx, sz, other.position.x, other.position.z)
 			then
-				local loss = Tobidogu.heisuSongai(shurui, other.heisu - GeninKotaiService.countOf(other.id))
+				local loss =
+					Tobidogu.heisuSongai(shurui, other.heisu - GeninKotaiService.countOf(other.id), songaiNokori)
 				if loss > 0 and ButaiService.changeHeisu(other.id, -loss) then
 					kekka.heisu += loss
+					songaiNokori -= loss
 				end
 			end
 		end
@@ -1153,6 +1175,8 @@ local function tick()
 	maeAme = ame
 	local kawatta = false
 	local iru: { [string]: boolean } = {}
+	-- 1 周目: 隊ごとに、撃ってよいか・狙える相手・見せるか・構えた撃ち手を集める（2 周目で帯の枠を分けて配る。#504）
+	local junbi: { Junbi } = {}
 	for _, butai in ButaiService.list() do
 		local setsu = setsuOf(butai.id)
 		if setsu and not butai.fukuhei then
@@ -1180,64 +1204,102 @@ local function tick()
 			end
 			local midare = (midareMade[key] or 0) > now
 			local yurusu = not midare and butai.heisu > 0 and Tobidogu.uteru(ame, setsu.yane)
-			-- 待っている（込め直しが明けた）隊だけ、狙える相手と帯の枠を見る
-			local mato: { Tobidogu.Ten } = {}
-			local hon = 0
-			local miseru = false
-			local uchite: { Tobidogu.Ten } = {}
+			local item: Junbi = {
+				butai = butai,
+				setsu = setsu,
+				tai = tai,
+				yurusu = yurusu,
+				mato = {},
+				miseru = false,
+				uchite = {},
+				kibo = 0,
+				hajimaru = math.huge,
+			}
+			-- 待っている（込め直しが明けた）隊だけ、狙える相手を見る。見せる隊は、構えた撃ち手の体の数までしか帯を出さない
+			-- （#503）。込め直しの途中の見せる隊も、すぐ後に狙えるかもしれないので、構えた撃ち手と込め直しの明ける時刻を見る
+			-- （ほかの隊が狙い始める時に、枠を分けておく。#504）
 			local jotai = tai.tai.jotai
+			local ox, oz = butai.position.x, butai.position.z
 			if yurusu and (jotai == "Machi" or (jotai == "Komenaoshi" and now >= tai.tai.made)) then
-				local ox, oz = butai.position.x, butai.position.z
-				mato = Tobidogu.matoErabu(
+				item.mato = Tobidogu.matoErabu(
 					ox,
 					oz,
 					kohoOf(butai, mitooshiOf(butai.gun), setsu.saki),
 					shurui.Shatei,
 					shurui.Hon
 				)
-				if #mato > 0 then
-					miseru = miseruKa(ox, oz)
-					if miseru then
-						-- 見せる隊は、構えた撃ち手の体の数までしか帯を出さない。1 人もいなければ狙わず、体を先に出させる（#503）
-						uchite = uchiteOf(butai.id, setsu)
-						hon = math.min(shurui.Hon, Tobidogu.wakuOf(dashiteiruKazu()), #uchite)
-						if #uchite == 0 and not yobuOf[butai.id] and ButaiService.wakuSakiOf(butai.id) == nil then
-							if ButaiService.setWakuSaki(butai.id, Config.Tobidogu.UteYobu) then
-								yobuOf[butai.id] = true
-							end
-						end
-					else
-						hon = shurui.Hon
+				if #item.mato > 0 then
+					item.miseru = miseruKa(ox, oz)
+					item.hajimaru = now
+				end
+			elseif yurusu and jotai == "Komenaoshi" and tai.miseta then
+				item.miseru = miseruKa(ox, oz)
+				item.hajimaru = tai.tai.made
+			end
+			if item.miseru then
+				item.uchite = uchiteOf(butai.id, setsu)
+				item.kibo = math.min(shurui.Hon, #item.uchite)
+			end
+			table.insert(junbi, item)
+		end
+	end
+	-- 帯の枠を分ける相手の順（隊 ID の順。余りを前の隊から配る順を決めるだけ）
+	table.sort(junbi, function(a: Junbi, b: Junbi): boolean
+		return a.butai.id < b.butai.id
+	end)
+	-- 2 周目: 周期を進める
+	for _, item in junbi do
+		local butai, setsu, tai = item.butai, item.setsu, item.tai
+		local shurui = setsu.shurui
+		local neraiByo = Tobidogu.neraiByoOf(shurui, bairitsu)
+		local hon = 0
+		if #item.mato > 0 then
+			if item.miseru then
+				-- 残りの枠を、この隊と、この隊の狙う秒の内に狙える見せる隊（まだ帯を出していない、構えた撃ち手のいる隊）で
+				-- 分けて、この隊の分を取る（#504。1 隊に最低 1 本、構えた人数まで）
+				local kibo = { item.kibo }
+				for _, other in junbi do
+					if
+						other ~= item
+						and other.miseru
+						and other.kibo > 0
+						and other.tai.tai.jotai ~= "Nerai"
+						and other.hajimaru <= now + neraiByo
+					then
+						table.insert(kibo, other.kibo)
 					end
 				end
-			end
-			local susumi = Tobidogu.susumu(
-				tai.tai,
-				now,
-				yurusu,
-				hon > 0,
-				Tobidogu.neraiByoOf(shurui, bairitsu),
-				Tobidogu.komenaoshiByoOf(shurui, bairitsu)
-			)
-			if susumi == "Nerau" then
-				-- 隊の合図の時刻（#403）。狙う様子は今から撃つ時刻まで
-				local serverNow = workspace:GetServerTimeNow()
-				tai.hajimeS = serverNow
-				tai.madeS = serverNow + (tai.tai.made - now)
-				nerau(butai, setsu, tai, mato, hon, miseru, uchite)
-				kawatta = #tai.obi > 0 or kawatta
-			elseif susumi == "Utsu" then
-				-- 込め直しの始まりは、撃つ時刻（狙う様子の終わる時刻）で書く（端末の撃つ姿が、合図の前後で飛ばない）
-				tai.hajimeS = tai.madeS
-				tai.madeS = workspace:GetServerTimeNow() + (tai.tai.made - now)
-				-- 帯を出した斉射は、撃つ瞬間に構えた撃ち手が 1 人もいなければ撃たない（#503。狙う間に全部倒れた）
-				if not tai.miseta or #EnemyService.kamaeOf(butai.id) > 0 then
-					utsu(butai, setsu, tai)
+				hon = Tobidogu.haibunOf(Tobidogu.wakuOf(dashiteiruKazu()), kibo)[1]
+				-- 構えた撃ち手が 1 人もいなければ狙わず、体を先に出させる（#503）
+				if #item.uchite == 0 and not yobuOf[butai.id] and ButaiService.wakuSakiOf(butai.id) == nil then
+					if ButaiService.setWakuSaki(butai.id, Config.Tobidogu.UteYobu) then
+						yobuOf[butai.id] = true
+					end
 				end
-				kawatta = taiNoObiWoKesu(tai) or kawatta
-			elseif susumi == "Yameru" then
-				kawatta = taiNoObiWoKesu(tai) or kawatta
+			else
+				hon = shurui.Hon
 			end
+		end
+		local susumi =
+			Tobidogu.susumu(tai.tai, now, item.yurusu, hon > 0, neraiByo, Tobidogu.komenaoshiByoOf(shurui, bairitsu))
+		if susumi == "Nerau" then
+			-- 隊の合図の時刻（#403）。狙う様子は今から撃つ時刻まで
+			local serverNow = workspace:GetServerTimeNow()
+			tai.hajimeS = serverNow
+			tai.madeS = serverNow + (tai.tai.made - now)
+			nerau(butai, setsu, tai, item.mato, hon, item.miseru, item.uchite)
+			kawatta = #tai.obi > 0 or kawatta
+		elseif susumi == "Utsu" then
+			-- 込め直しの始まりは、撃つ時刻（狙う様子の終わる時刻）で書く（端末の撃つ姿が、合図の前後で飛ばない）
+			tai.hajimeS = tai.madeS
+			tai.madeS = workspace:GetServerTimeNow() + (tai.tai.made - now)
+			-- 帯を出した斉射は、撃つ瞬間に構えた撃ち手が 1 人もいなければ撃たない（#503。狙う間に全部倒れた）
+			if not tai.miseta or #EnemyService.kamaeOf(butai.id) > 0 then
+				utsu(butai, setsu, tai)
+			end
+			kawatta = taiNoObiWoKesu(tai) or kawatta
+		elseif susumi == "Yameru" then
+			kawatta = taiNoObiWoKesu(tai) or kawatta
 		end
 	end
 	-- いなくなった部隊（撃破・再編）の周期と帯を捨てる
