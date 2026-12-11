@@ -2533,6 +2533,9 @@ export type DankaiSection = {
 	ShikiAge: { [string]: { [string]: number } }?,
 	-- 段の効果が名前で引く量（ステージ ID → 量の名前 → 値。#405。引くのは Dankai.ryoOf）
 	Ryo: { [string]: { [string]: number } }?,
+	-- 制限時間のある段（#473）の残りの秒を、この秒数以下で SeigenKikenIro（R・G・B）の色にする
+	SeigenKiken: number,
+	SeigenKikenIro: { number },
 }
 
 export type WanaSection = {
@@ -13455,6 +13458,11 @@ local Config: Config = {
 		-- 段の効果で同じ拠点へ続けて出す部隊（Haichi.luau の machi）を、中心から東西へずらす幅（スタッド。#159 の
 		-- PM判断 2026-11-20。五の砦と七の砦に 3 隊ずつ出るので、将が 1 点に重ならないように）。遊んで決めた値でない
 		ShutsugenZure = 14,
+		-- 制限時間のある段（段の欄 seigenByo。#473）で目標の行の右に出す残りの秒を、残りがこの秒数以下になったら
+		-- SeigenKikenIro（R・G・B。暗い地の上で読める薄い赤。左下の危険の体力の数と同じ）にする（#473 の PM判断
+		-- 2026-12-11 21:20「残り 30 秒で色を変える」）
+		SeigenKiken = 30,
+		SeigenKikenIro = { 255, 156, 140 },
 	},
 
 	-- 攻城兵器（#244 の PM判断 2026-12-03 17:10。伊賀3 の 3 段の投石機・衝車・火矢台。どこに何を出すか・働きは Heiki.luau の表、

@@ -44,7 +44,9 @@
 --   sunda（ステージ ID、段 ID）で知らせる（TsuijuService が付いてくる人物を動かす）
 -- - 制限時間のある段（表の seigenByo。#399）は、段を調べる間隔ごとに時刻を渡して秒を数える（Dankai.susumu の now）。
 --   時間切れで進んだ段も済んだ段として効果を起こし、sunda で知らせる（記録は JikanGire → Sunda の順）。窓口の SusumeDankai で
---   進めた段は、shippai を渡した時だけ失敗に数え、次の段の秒は次の評価から数え直す
+--   進めた段は、shippai を渡した時だけ失敗に数え、次の段の秒は次の評価から数え直す。今の段の制限時間と番の来た時刻
+--   （workspace:GetServerTimeNow の秒）を workspace の Attribute（Dankai.SEIGEN_BYO_ATTRIBUTE・SEIGEN_HAJIME_ATTRIBUTE。
+--   無い段は 0）に書き、目標の行が残りの秒を出す（#473）
 -- - 策の成功と失敗（#405 の PM判断 2026-12-08 07:15）: 失敗しうる段（制限時間・耐える）の済み方を、workspace の Attribute
 --   （Dankai.SAKU_ATTRIBUTE。「Monomi:Seiko,Yodo:Shippai」）に書き、kekkaOf でも引ける（読む側は、この状態か、下の効果の
 --   受け口で受ける）。条件つきの効果（表の効果の欄 moshi）は、指した段の済み方が合う時だけ起こす（Dankai.kokaOkoruKa。
@@ -252,6 +254,31 @@ end
 -- 予約した「取り返せ！」の合図を送る（下で定める。publish が予約したら次の順番で呼ぶ）
 local kaeOkuru: () -> ()
 
+-- 制限時間の Attribute を最後に書いた時の、段の ID と番の時刻（os.clock）。同じ間は書き直さない（#473）
+local seigenMae: { dan: string?, banAt: number? } = {}
+
+-- 今の段が制限時間のある段（段の欄 seigenByo）なら、制限時間と番の来た時刻を Attribute に書く（#473。目標の行が残りの
+-- 秒を出す）。番の時刻は os.clock で覚えているので、クライアントと同じ時計（workspace:GetServerTimeNow）へ直して書く。
+-- 制限時間の無い段・番の時刻をまだ覚えていない間（窓口の SusumeDankai の後は次の評価まで）・段の無いステージは 0。
+-- 段か番の時刻（SetDankaiNokori で替わる）が替わった時だけ書く（評価のたびに書くと、時計の差で値が揺れて毎回送られる）
+local function seigenKaku()
+	local current = state
+	local dan = if current then Dankai.imaOf(current) else nil
+	local seigenByo = if dan then dan.seigenByo else nil
+	local banAt = if current and seigenByo then current.banAt else nil
+	local id = if dan and banAt then dan.id else nil
+	if seigenMae.dan == id and seigenMae.banAt == banAt then
+		return
+	end
+	seigenMae.dan = id
+	seigenMae.banAt = banAt
+	workspace:SetAttribute(Dankai.SEIGEN_BYO_ATTRIBUTE, if id and seigenByo then seigenByo else 0)
+	workspace:SetAttribute(
+		Dankai.SEIGEN_HAJIME_ATTRIBUTE,
+		if id and banAt then workspace:GetServerTimeNow() - (os.clock() - banAt) else 0
+	)
+end
+
 -- 今の段の ID・目標の文・対象を Attribute に書く。兵器が拠点を待っている間は、文と対象を拠点を取りに行く指示に替える（#300）。
 -- 味方の将が伏兵に囲まれている間は、文と対象を将を救う指示に替える（#339。拠点を取りに行く指示より先）。
 -- 替えていた指示から元の目標へ戻った時は、今の段の指示の送り直しを予約する（modoshiMachi。送るのは torikaesuMinaosu）。
@@ -259,6 +286,8 @@ local kaeOkuru: () -> ()
 -- 間隔を待たない。#314 の PM判断 2026-12-06 13:45「音は目標の文が替わった時に鳴らす」。同じ処理の中で続けて送る段の指示の
 -- 後に届く）
 local function publish()
+	-- 制限時間は目標の文を差し替えている間も数えるので、差し替えより先に書く（#473）
+	seigenKaku()
 	local current = state
 	local dan = if current then Dankai.imaOf(current) else nil
 	local kyuchiBun, kyuchiTaisho = kyuchiOf(dan)
@@ -700,6 +729,8 @@ local function hyoka(kyosei: boolean?, shippai: boolean?)
 	end
 	-- 番の来た耐える段の守る将を留め、番の過ぎた将を放す（#447。評価の間隔を待たない）
 	tomeruMinaosu()
+	-- 段が進まずに番の時刻を覚えた時（窓口の SusumeDankai の後の評価）も、制限時間を書く（#473）
+	seigenKaku()
 	if kekka.owari and not shirase then
 		shirase = true
 		local teigi = Dankai.get(current.stageId) :: Dankai.Teigi
@@ -964,6 +995,8 @@ function DankaiService.start()
 			if not dan or not Dankai.setNokoriByo(current, now, DebugCommand.toNumber(byo, "秒")) then
 				return "NoByo"
 			end
+			-- 目標の行の残りの秒も合わせ直す（#473）
+			seigenKaku()
 			return `{dan.id}:{math.round((Dankai.nokoriByoOf(current, now) or 0) * 10) / 10}`
 		end
 	)

@@ -1469,6 +1469,20 @@ Dankai.MOKUHYO_ATTRIBUTE = "DankaiMokuhyo"
 Dankai.MIKAERI_ATTRIBUTE = "DankaiMikaeri"
 -- 今の段の、目標の指示で示す対象（taishoListOf を taishoText でつないだもの）を、サーバーが workspace に書く Attribute
 Dankai.TAISHO_ATTRIBUTE = "DankaiTaisho"
+-- 制限時間のある段（段の欄 seigenByo。#473）の制限時間（秒）と、番が来た時刻（workspace:GetServerTimeNow の秒）を、
+-- サーバーが workspace に書く Attribute。制限時間の無い段・番の時刻をまだ覚えていない間・段の無いステージは 0。
+-- 目標の行（MokuhyoGyoController）が残りの秒を出す（seigenNokoriOf）
+Dankai.SEIGEN_BYO_ATTRIBUTE = "DankaiSeigenByo"
+Dankai.SEIGEN_HAJIME_ATTRIBUTE = "DankaiSeigenHajime"
+
+-- 制限時間のある段の残り（秒。0 以上。#473）。seigenByo・hajime は上の 2 つの Attribute の値、now は今の時刻
+-- （workspace:GetServerTimeNow）。どちらかが正の数でなければ（制限時間の無い段）nil
+function Dankai.seigenNokoriOf(seigenByo: unknown, hajime: unknown, now: number): number?
+	if type(seigenByo) ~= "number" or type(hajime) ~= "number" or not (seigenByo > 0) or not (hajime > 0) then
+		return nil
+	end
+	return math.max(seigenByo - (now - hajime), 0)
+end
 
 -- 差し替えた目標の文の種類。Torikaese は「<拠点>を取り返せ！」、Otose は「<拠点>を落とせ！」（この出撃でまだ 1 度も
 -- 落としていない拠点が混じる。どちらも Heiki.torikaeseTextOf）、Kyuchi は窮地の「<将>を救え！」（#339）

@@ -16,10 +16,17 @@
 -- - 確かめる用に、行（MokuhyoGyo）の Attribute の Bun に今の文（出していなければ空）を書く。文が替わった時刻（os.clock）を
 --   Players.LocalPlayer の Attribute の MokuhyoBunT に書き、ObiKanri.rireki に「MB」を残す（#314。目標の音の時刻
 --   MokuhyoOtoT・「MO」と同じ時計で比べる）。目標の文の Attribute が替わったらその場で合わせ直す（間隔を待たない）
+-- - 制限時間のある段（#473。段の欄 seigenByo。伊賀4 の策）は、目標の行の右に残りの秒を「m:ss」で出す（workspace の
+--   Attribute の制限時間と番の来た時刻。Dankai.seigenNokoriOf）。見るのは制限時間の有無だけ（段・ステージで分けない）。
+--   残りが Config.Dankai.SeigenKiken 秒以下で色を替える。目標の文は真ん中のまま、秒はその右に置き、右へはみ出す時は
+--   行ごと左へ寄せ、入らなければ字を MOJI_MIN まで縮め、それでも入らない狭い画面では文と秒を合わせて真ん中に置く。
+--   確かめる用に、秒の札（MokuhyoNokori）の Attribute の Nokori に出している秒（出していなければ空）を書く
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local GengoKanri = require(script.Parent.Parent.GengoKanri)
@@ -49,6 +56,12 @@ local MIKAERI_WARIAI = 0.75
 -- 見返りの行の実際の字の下限（タッチの配置で縮んでも。#479 の本人「ちっさすぎる」で目標の行は 18、見返りは 16）
 local MIKAERI_MIN = 16
 local MIKAERI_IRO = Color3.fromRGB(240, 228, 190)
+-- 残りの秒（#473）の札の幅と、目標の文との間（文字の大きさに対する割合。「0:00」が入る幅）、秒を書き直す間隔（秒）
+local NOKORI_HABA = 2.3
+local NOKORI_AIDA = 0.5
+local NOKORI_MIRU = 0.1
+local NOKORI_KIKEN_IRO =
+	Color3.fromRGB(Config.Dankai.SeigenKikenIro[1], Config.Dankai.SeigenKikenIro[2], Config.Dankai.SeigenKikenIro[3])
 
 function MokuhyoGyoController.start()
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -82,6 +95,42 @@ function MokuhyoGyoController.start()
 		Visible = false,
 	})
 	mikaeriLabel.Parent = panel
+	-- 残りの秒（#473）。目標の行の右に置く（位置と大きさは出す時に合わせる）
+	local nokoriLabel = Ui.text({
+		Name = "MokuhyoNokori",
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.new(0.5, 0, 1, AIDA),
+		Size = UDim2.fromOffset(0, MOJI + YOHAKU),
+		Font = Ui.Font.Bold,
+		TextSize = MOJI,
+		TextColor3 = IRO,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextStrokeColor3 = HudIsho.Color.Rinkaku,
+		TextStrokeTransparency = 0.35,
+		Visible = false,
+	})
+	nokoriLabel.Parent = panel
+
+	-- 今の段の制限時間の残り（秒）。制限時間の無い段は nil
+	local function nokoriOf(): number?
+		return Dankai.seigenNokoriOf(
+			workspace:GetAttribute(Dankai.SEIGEN_BYO_ATTRIBUTE),
+			workspace:GetAttribute(Dankai.SEIGEN_HAJIME_ATTRIBUTE),
+			workspace:GetServerTimeNow()
+		)
+	end
+
+	-- 残りの秒の札の文と色を書き直す（出している間だけ。位置と大きさは変えない）
+	local function nokoriKaku()
+		local nokori = nokoriOf()
+		if not nokori or not nokoriLabel.Visible then
+			return
+		end
+		local text = BattleStatus.formatRemaining(nokori)
+		nokoriLabel.Text = text
+		nokoriLabel.TextColor3 = if math.ceil(nokori) <= Config.Dankai.SeigenKiken then NOKORI_KIKEN_IRO else IRO
+		nokoriLabel:SetAttribute("Nokori", text)
+	end
 
 	-- 最後に出た目標の指示（段の無いステージの文に使う）
 	local saigo: { taisho: string, text: string }? = nil
@@ -118,6 +167,8 @@ function MokuhyoGyoController.start()
 			label:SetAttribute("Bun", "")
 			mikaeriLabel.Visible = false
 			mikaeriLabel:SetAttribute("Bun", "")
+			nokoriLabel.Visible = false
+			nokoriLabel:SetAttribute("Nokori", "")
 			Ui.setMokuhyoGyo(0, nil)
 			return
 		end
@@ -132,6 +183,38 @@ function MokuhyoGyoController.start()
 		label.Text = SHIRUSHI .. hyoji
 		label.Visible = true
 		label:SetAttribute("Bun", hyoji)
+		-- 残りの秒（#473）。行の幅（帯の幅。縮める前のピクセル）に、文・間・秒の札が入らなければ字を縮める（実際の字は
+		-- MOJI_MIN より小さくしない。#479）
+		local nokori = nokoriOf() ~= nil
+		local gyoHaba = panel.AbsoluteSize.X / scale
+		local bunHaba = label.TextBounds.X
+		local aida, nokoriHaba = 0, 0
+		if nokori then
+			aida, nokoriHaba = math.ceil(moji * NOKORI_AIDA), math.ceil(moji * NOKORI_HABA)
+			local zentai = bunHaba + aida + nokoriHaba
+			if zentai > gyoHaba then
+				moji = math.max(math.floor(moji * gyoHaba / zentai), math.ceil(MOJI_MIN / scale))
+				label.TextSize = moji
+				label.Size = UDim2.new(1, 0, 0, moji + YOHAKU)
+				bunHaba = label.TextBounds.X
+				aida, nokoriHaba = math.ceil(moji * NOKORI_AIDA), math.ceil(moji * NOKORI_HABA)
+			end
+		end
+		-- 文は真ん中のまま、秒の札が右へはみ出す分だけ行ごと左へ寄せる。縮めても入らない時は、文と秒を合わせて真ん中に
+		-- 置く（帯の左右へ同じだけはみ出す）
+		local yose = if nokori
+			then math.clamp(gyoHaba / 2 + bunHaba / 2 + aida + nokoriHaba - gyoHaba, 0, (aida + nokoriHaba) / 2)
+			else 0
+		label.Position = UDim2.new(0.5, -yose, 1, AIDA)
+		nokoriLabel.Visible = nokori
+		if nokori then
+			nokoriLabel.TextSize = moji
+			nokoriLabel.Size = UDim2.fromOffset(nokoriHaba, moji + YOHAKU)
+			nokoriLabel.Position = UDim2.new(0.5, bunHaba / 2 + aida - yose, 1, AIDA)
+			nokoriKaku()
+		else
+			nokoriLabel:SetAttribute("Nokori", "")
+		end
 		-- 見返りの 1 行（#474）。目標の行の文字の大きさに割合を掛けた大きさで、すぐ下に出す
 		local mikaeri = Dankai.mikaeriBunOf(workspace:GetAttribute(Dankai.MIKAERI_ATTRIBUTE), bun)
 		local mikaeriTakasa = 0
@@ -145,29 +228,44 @@ function MokuhyoGyoController.start()
 		end
 		mikaeriLabel.Visible = mikaeri ~= nil
 		mikaeriLabel:SetAttribute("Bun", mikaeri or "")
-		-- 文字のある幅だけの範囲（行の左右の空きは、ほかの部品を寄せない）。見返りの行を出していれば、2 行を合わせた範囲
-		local position, size = label.AbsolutePosition, label.AbsoluteSize
-		local mojiHaba = label.TextBounds.X
+		-- 文字のある幅だけの範囲（行の左右の空きは、ほかの部品を寄せない）。見返りの行を出していれば、2 行を合わせた範囲。
+		-- 残りの秒を出していれば、その札まで（#473）。幅は縮める前のピクセルで測り、帯の幅で切る
+		local hidari = gyoHaba / 2 - bunHaba / 2 - yose
+		local migi = gyoHaba / 2 + bunHaba / 2 + aida + nokoriHaba - yose
 		if mikaeri then
-			mojiHaba = math.max(mojiHaba, mikaeriLabel.TextBounds.X)
+			local mikaeriHaba = mikaeriLabel.TextBounds.X
+			hidari = math.min(hidari, gyoHaba / 2 - mikaeriHaba / 2)
+			migi = math.max(migi, gyoHaba / 2 + mikaeriHaba / 2)
 		end
-		local haba = math.min(mojiHaba * scale, size.X)
+		hidari, migi = math.max(hidari, 0), math.min(migi, gyoHaba)
+		local position, size = label.AbsolutePosition, label.AbsoluteSize
+		local x = panel.AbsolutePosition.X
 		Ui.setMokuhyoGyo(math.ceil((moji + YOHAKU + AIDA + mikaeriTakasa) * scale), {
-			x = math.floor(position.X + (size.X - haba) / 2),
+			x = math.floor(x + hidari * scale),
 			y = math.floor(position.Y),
-			width = math.ceil(haba),
+			width = math.ceil((migi - hidari) * scale),
 			height = math.ceil(size.Y + mikaeriTakasa * scale),
 		})
 	end
 
 	workspace:GetAttributeChangedSignal(Dankai.MOKUHYO_ATTRIBUTE):Connect(awaseru)
 	workspace:GetAttributeChangedSignal(Dankai.MIKAERI_ATTRIBUTE):Connect(awaseru)
+	-- 制限時間の段に替わった・外れた時も、その場で秒の札を出し入れする（#473）
+	workspace:GetAttributeChangedSignal(Dankai.SEIGEN_BYO_ATTRIBUTE):Connect(awaseru)
+	workspace:GetAttributeChangedSignal(Dankai.SEIGEN_HAJIME_ATTRIBUTE):Connect(awaseru)
 	-- 言語が変わったら、出したままの目標の行の文を引き直す（#392）
 	GengoKanri.onKawatta(awaseru)
 	task.spawn(function()
 		while true do
 			awaseru()
 			task.wait(MIRU)
+		end
+	end)
+	-- 残りの秒は、目標の行を確かめ直す間隔より細かく書き直す（1 秒ごとに揃って減って見えるように。#473）
+	task.spawn(function()
+		while true do
+			nokoriKaku()
+			task.wait(NOKORI_MIRU)
 		end
 	end)
 end
