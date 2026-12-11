@@ -30,7 +30,7 @@ type Bamen = KataEgakuDogu.Bamen
 type Katachi = BentenEnshutsu.Katachi
 
 -- 手元の音の輪の部品の数・太さ・厚み
-local WA_KAZU = 10
+local WA_KAZU = BentenEnshutsu.TE_WA_KAZU
 local WA_FUTOSA = 0.18
 local WA_ATSUSA = 0.18
 -- 弾いた所の粒の大きさと速さ
@@ -40,7 +40,7 @@ local TSUBU_HAYASA = 7
 local NASHI_MAE = 1.2
 local NASHI_UE = 0.6
 -- 乱舞の足元の輪の 1 組の部品の数・太さ・厚み、締めの大きな輪の太さ、光の柱の濃さ、撥の軌跡の秒と幅、渦の音符の字の数と大きさ
-local RANBU_WA_KAZU = 16
+local RANBU_WA_KAZU = BentenEnshutsu.RANBU_WA_KAZU
 local RANBU_WA_FUTOSA = 0.4
 local RANBU_WA_ATSUSA = 0.25
 local SHIME_WA_FUTOSA = 0.8

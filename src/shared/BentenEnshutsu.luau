@@ -31,6 +31,13 @@ BentenEnshutsu.KATACHI = {
 	BentenRanbu = { wa = 0, tomoshi = 1.2, kakinarasu = false, ranbu = true },
 } :: { [string]: Katachi }
 
+-- 描き手が作る部品（dogu.buhin）の数（描き手 KataEgaku/Benten.luau を変えたら合わせる。Studio の実測は workspace.KataOmosa）。
+-- 弾く手元の音の輪の部品、乱舞の足もとの輪 1 組の部品（2 組を使い回す）、地面に広がる輪（dogu.hirogaruWa。KataEnshutsuController
+-- の WA_KAZU）の部品
+BentenEnshutsu.TE_WA_KAZU = 10
+BentenEnshutsu.RANBU_WA_KAZU = 16
+BentenEnshutsu.WA_BUHIN = 24
+
 -- 乱舞の渦（音符の字と光の粒）の、体の真ん中からの半径（判定の半径に対する割合と上限）、舞い上がる高さ（足もとから。下と上）、
 -- 回る速さ（ラジアン/秒）、1 周りで舞い上がる秒
 local UZU_WARIAI = 0.18
@@ -90,6 +97,19 @@ function BentenEnshutsu.kakinarashiOf(t: number, yobi: number): number
 	end
 	local made = math.min(t, yobi - 1e-6)
 	return math.max(math.floor(made / BentenEnshutsu.KAKINARASU), 0)
+end
+
+-- 種類 kind の型 1 回で作る部品のいちばん多い数。弾く型は撥の手の光 1 つ + 当たりごとの手元の輪、乱舞は撥の手の光・渦・
+-- 音符の台の 3 つ + 足もとの輪 2 組 + 締めの広がる輪と光の柱（輪は使い回すので当たりの数で増えない）
+function BentenEnshutsu.buhinKazuOf(kind: string, kazu: number): number
+	local katachi = BentenEnshutsu.KATACHI[kind]
+	if not katachi then
+		return 0
+	end
+	if katachi.ranbu then
+		return 3 + BentenEnshutsu.RANBU_WA_KAZU * 2 + BentenEnshutsu.WA_BUHIN + 1
+	end
+	return 1 + BentenEnshutsu.TE_WA_KAZU * math.max(math.floor(kazu), 1)
 end
 
 -- 乱舞の ban 回目の当たりの輪の色と、使い回す輪の組（1 = 金の Iro、2 = 朱の Iro2。交互）

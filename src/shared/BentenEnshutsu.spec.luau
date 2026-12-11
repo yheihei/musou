@@ -200,3 +200,16 @@ test(
 		expect(chiisai < 4).toBe(true)
 	end
 )
+
+test("弁天の型の見た目の部品は、重さの上限（Config.Omosa.Buhin）まで（#490）", function()
+	for _, kataId in { "BentenBachi", "BentenKaeshi", "BentenTsurune", "BentenGenha", "BentenRanbu" } do
+		local def = BENTEN[kataId]
+		local e = def.Enshutsu :: Config.KataEnshutsuDef
+		local kazu = def.Hits[1].Repeat or 1
+		local buhin = BentenEnshutsu.buhinKazuOf(e.Kind, kazu)
+		expect({ kataId, buhin > 0 and buhin <= Config.Omosa.Buhin } :: { any }).toEqual({ kataId, true } :: { any })
+	end
+	-- 乱舞の輪は使い回すので、当たりの数で増えない
+	expect(BentenEnshutsu.buhinKazuOf("BentenRanbu", 6)).toBe(BentenEnshutsu.buhinKazuOf("BentenRanbu", 12))
+	expect(BentenEnshutsu.buhinKazuOf("Shiranai", 1)).toBe(0)
+end)
