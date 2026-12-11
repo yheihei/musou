@@ -304,6 +304,9 @@ export type Butai = {
 	-- yusen の拠点にとどまるか（配置の yusenTodomaru。#159 の本人の依頼 2026-11-24）。true なら、孤立・撤退・突破を判断せず、
 	-- yusen の拠点が相手の軍の拠点でなくなっても（落とした後も）そこを目指してとどまる（decide）
 	todomaru: boolean?,
+	-- yusen の拠点へ突っ込むか（配置の tokko。#507）。true なら、途中の拠点の持ち主によらず（相手の軍の拠点も通り抜けて）yusen の
+	-- 拠点を目指す。持ち場の次に、兵器・罠・孤立・撤退より先に見る（decide）
+	tokko: boolean?,
 	-- 戦線の攻める先の並び（攻略の部隊だけ。配置の sensen。#243）。書いていない部隊は nil で、今までどおりの選び方
 	sensen: { string }?,
 	-- 戦線の並びの拠点のうち、門が閉じているので今は攻める先にしない拠点（配置の sensenMon の門が閉じている拠点。#268）。
@@ -461,6 +464,7 @@ export type TankiHoshin = {
 	tanto: string,
 	yusen: string?,
 	todomaru: boolean?,
+	tokko: boolean?,
 	sensen: { string }?,
 	sensenTojita: { [string]: boolean }?,
 	mochiba: Point?,
@@ -601,14 +605,16 @@ local function neighborsOf(
 end
 
 -- initial の拠点から始めて、道のりの一番短い拠点を毎回探して確定する（ダイクストラ法。拠点の数は少ない）。
--- gun の拠点からだけ先へ進む。start を渡すと、その拠点は軍に関係なく先へ進める（中にとどまっている拠点）。
+-- gun の拠点からだけ先へ進む。start を渡すと、その拠点は軍に関係なく先へ進める（中にとどまっている拠点）。tooru を渡すと、
+-- どの拠点からも軍に関係なく先へ進める（突っ込む部隊。#507）。
 -- 先へ進むとき、start から出る最初の一歩はその隣の拠点、ほかは最初の一歩を受け継ぐ
 local function search(
 	byId: { [string]: Kyoten },
 	neighbors: { [string]: { { id: string, length: number } } },
 	gun: Gun.Gun,
 	initial: { [string]: Reach },
-	start: string?
+	start: string?,
+	tooru: boolean?
 ): { [string]: Reach }
 	local result: { [string]: Reach } = table.clone(initial)
 	local done: { [string]: boolean } = {}
@@ -626,7 +632,7 @@ local function search(
 		end
 		local id = current :: string
 		done[id] = true
-		if id ~= start and byId[id].gun ~= gun then
+		if id ~= start and byId[id].gun ~= gun and not tooru then
 			continue
 		end
 		for _, neighbor in neighbors[id] or {} do
@@ -643,28 +649,32 @@ end
 
 -- 軍 gun の部隊が拠点 from の中にとどまっているとき、つながりをたどって行ける拠点ごとの、道のりと次の拠点を返す。
 -- from 自身は道のり 0 で次の拠点は nil。from は相手の軍の拠点でも先へ進める。from 以外では gun の拠点からだけ先へ進む
--- （相手の軍と無所属の拠点には入れるが、その先へは進まない）。gun が通れないつながりは通らない
+-- （相手の軍と無所属の拠点には入れるが、その先へは進まない）。gun が通れないつながりは通らない。tooru を渡すと、相手の軍と
+-- 無所属の拠点の先へも進む（突っ込む部隊。#507）
 function Hoshin.reach(
 	kyotenList: { Kyoten },
 	tsunagariList: { Tsunagari },
 	gun: Gun.Gun,
-	from: string
+	from: string,
+	tooru: boolean?
 ): { [string]: Reach }
 	local byId = indexById(kyotenList)
 	if not byId[from] then
 		return {}
 	end
-	return search(byId, neighborsOf(byId, tsunagariList, gun), gun, { [from] = { distance = 0, next = nil } }, from)
+	local initial = { [from] = { distance = 0, next = nil } }
+	return search(byId, neighborsOf(byId, tsunagariList, gun), gun, initial, from, tooru)
 end
 
 -- 軍 gun の部隊が拠点の外（拠点の間）にいるとき、つながりをたどって行ける拠点ごとの、道のりと次の拠点を返す。
 -- sources は、部隊がまっすぐ向かえる拠点と、そこまでの距離。その拠点へ向かってから、gun の拠点からだけ先へ進む。
--- 次の拠点は、最初にまっすぐ向かう拠点
+-- 次の拠点は、最初にまっすぐ向かう拠点。tooru は Hoshin.reach と同じ
 function Hoshin.reachFrom(
 	kyotenList: { Kyoten },
 	tsunagariList: { Tsunagari },
 	gun: Gun.Gun,
-	sources: { [string]: number }
+	sources: { [string]: number },
+	tooru: boolean?
 ): { [string]: Reach }
 	local byId = indexById(kyotenList)
 	local initial: { [string]: Reach } = {}
@@ -673,7 +683,7 @@ function Hoshin.reachFrom(
 			initial[id] = { distance = length, next = id }
 		end
 	end
-	return search(byId, neighborsOf(byId, tsunagariList, gun), gun, initial, nil)
+	return search(byId, neighborsOf(byId, tsunagariList, gun), gun, initial, nil, tooru)
 end
 
 -- たどれる拠点 target を目指す判断。中にとどまっている拠点なら next は nil
@@ -1005,7 +1015,9 @@ local function sourcesOf(
 		local tsunagari = michi.tsunagari
 		local blocked = tsunagari.blocked ~= nil and tsunagari.blocked[butai.gun] == true
 		local nearest = Hoshin.nearestKyoten(kyotenList, butai.position)
+		-- 突っ込む部隊（#507）は、一番近い端が相手の拠点でも両端から測る（相手の拠点の手前で止まらない）
 		local closed = not butai.ryotan
+			and not butai.tokko
 			and nearest ~= nil
 			and (nearest == tsunagari.kyotenA or nearest == tsunagari.kyotenB)
 			and byId[nearest].gun ~= butai.gun
@@ -1042,10 +1054,11 @@ end
 local function reachOf(butai: Butai, kyotenList: { Kyoten }, tsunagariList: { Tsunagari }): { [string]: Reach }
 	local byId = indexById(kyotenList)
 	local sources, start = sourcesOf(butai, byId, kyotenList, tsunagariList)
+	local tooru = butai.tokko == true
 	if start then
-		return Hoshin.reach(kyotenList, tsunagariList, butai.gun, start)
+		return Hoshin.reach(kyotenList, tsunagariList, butai.gun, start, tooru)
 	end
-	return Hoshin.reachFrom(kyotenList, tsunagariList, butai.gun, sources)
+	return Hoshin.reachFrom(kyotenList, tsunagariList, butai.gun, sources, tooru)
 end
 
 -- 救援が要る拠点か。gun の軍の拠点で、耐久が上限の KyuenRate 以下に減り、攻める軍が範囲の中にいるもの。
@@ -1890,6 +1903,15 @@ function Hoshin.decide(
 	if mochiba then
 		return mochiba
 	end
+	-- 突っ込む攻略の部隊（tokko。#507）は、兵器・罠・孤立・撤退を判断せず、途中の拠点を通り抜けて yusen の拠点を目指し、
+	-- 中に入ったらとどまる（next は nil）。たどれない間はその場で待つ
+	local tokko = if butai.hoshin == "Koryaku" and butai.tokko then butai.yusen else nil
+	if tokko and byId[tokko] then
+		if reach[tokko] then
+			return toward(reach, tokko, "Koryaku")
+		end
+		return stay("KeiroNashi")
+	end
 	-- 壊しに行く攻城兵器が出て守られている間は、ほかの判断より先に兵器の場所へ向かう（#244）
 	local heiki = Hoshin.heikiOf(butai)
 	if heiki then
@@ -2531,6 +2553,8 @@ function Hoshin.decideTanki(
 		walker.yusen = hoshin.yusen
 		-- yusen の拠点にとどまる部隊の上忍は、部隊を失ってもとどまる（#159 の本人の依頼 2026-11-24）
 		walker.todomaru = hoshin.todomaru
+		-- yusen の拠点へ突っ込む部隊の上忍は、部隊を失っても途中の拠点を通り抜けて突っ込む（#507）
+		walker.tokko = hoshin.tokko
 		-- 戦線の攻める先の並びのある部隊の上忍は、部隊を失っても同じ戦線の拠点を攻め、同じ拠点で待つ（#243）
 		walker.sensen = hoshin.sensen
 		walker.sensenTojita = hoshin.sensenTojita

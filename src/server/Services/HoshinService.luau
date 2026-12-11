@@ -149,6 +149,8 @@ type Yusen = {
 	kaijo: Hoshin.YusenKaijo?,
 	-- yusen の拠点にとどまる部隊か（配置の yusenTodomaru。#159 の本人の依頼 2026-11-24）
 	todomaru: boolean?,
+	-- yusen の拠点へ突っ込む部隊か（配置の tokko。#507）。拠点の範囲に入るまで交戦を待たせる（decideButai）
+	tokko: boolean?,
 }
 
 -- 持ち場で待つ部隊（配置の mochiba。#367）の持ち場と、動き出したか。再編や増援の合流で作り直した部隊と、部隊を失った上忍は、
@@ -1198,6 +1200,7 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 						tanto = tantoInputOf(entry),
 						yusen = yusenInputOf(entry),
 						todomaru = if entry.yusen then entry.yusen.todomaru else nil,
+						tokko = if entry.yusen then entry.yusen.tokko else nil,
 						sensen = entry.sensen,
 						sensenTojita = sensenTojitaOf(entry),
 						mochiba = mochibaInputOf(entry),
@@ -1304,6 +1307,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		previous = decisions[butai.id],
 		yusen = yusenInputOf(entry),
 		todomaru = if entry.yusen then entry.yusen.todomaru else nil,
+		tokko = if entry.yusen then entry.yusen.tokko else nil,
 		sensen = entry.sensen,
 		sensenTojita = sensenTojitaOf(entry),
 		mochiba = mochibaInputOf(entry),
@@ -1350,6 +1354,12 @@ local function decideButai(
 	)
 	trackTettai(butai, decision)
 	HoshinService.goeiTsukeru(butai, decision, mae)
+	-- 突っ込む部隊（#507）は、yusen の拠点の範囲に入るまで交戦を待つ（途中の相手と組んで足を止めない。道の上の相手の個体とは
+	-- 歩きながら戦う）。入ったら待ちを解き、そこで交戦する
+	local yusen = entry.yusen
+	if yusen and yusen.tokko then
+		ButaiService.setKosenMachi(butai.id, not KyotenService.contains(yusen.kyoten, butai.position))
+	end
 end
 
 -- 方針で動かす部隊の目的地と、部隊を失った上忍の合流先を決め直す
@@ -1816,7 +1826,9 @@ local function onStarted(info: StageService.StartInfo)
 		entries[butai.id] = {
 			hoshin = butai.hoshin,
 			tanto = butai.kyoten,
-			yusen = if butai.yusen then { kyoten = butai.yusen, kaijo = nil, todomaru = butai.yusenTodomaru } else nil,
+			yusen = if butai.yusen
+				then { kyoten = butai.yusen, kaijo = nil, todomaru = butai.yusenTodomaru, tokko = butai.tokko }
+				else nil,
 			sensen = butai.sensen,
 			sensenMon = butai.sensenMon,
 			heiki = butai.heiki,

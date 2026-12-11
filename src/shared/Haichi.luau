@@ -60,6 +60,11 @@ export type Butai = {
 	-- 判断をしない（Hoshin.luau の todomaru）。部隊を失った上忍も同じ。率いる上忍の個体は部隊の位置の周りでだけ戦うので、
 	-- 離れた拠点を攻めているプレイヤーを追って行かない。yusen のある攻略の部隊にだけ書ける。省くと今までどおり
 	yusenTodomaru: boolean?,
+	-- 優先の攻略目標（yusen）へ突っ込む部隊か（#507 の本人の依頼 2026-12-11「兵站無視して祭壇前まで来てて欲しい」「祭壇の拠点まで
+	-- 来て激戦して欲しい」）。書くと、途中の拠点の持ち主によらず（相手の軍の拠点も通り抜けて）yusen の拠点を目指し、途中の拠点を
+	-- 攻めない・取り合わない。yusen の拠点の範囲に入るまでは交戦を始めず（ButaiService.setKosenMachi。道の上の相手の個体とは歩き
+	-- ながら戦う）、入ったら交戦を解いて、そこで陣取って戦う（HoshinService）。yusenTodomaru のある部隊にだけ書ける。省くと今までどおり
+	tokko: boolean?,
 	-- 戦線の攻める先の並び（拠点 ID。#243 の PM判断 2026-12-03 17:10 の do 1。伊賀3 の 3 つの戦線）。攻略の部隊だけに書ける。
 	-- 書くと、道のりが一番近い相手の拠点の代わりに、並びの中でまだ自分の軍の拠点でない最初の拠点を攻める。そこへたどれない間
 	-- （門が閉じている、間に相手の拠点がある）は、並びの中の、たどれる自分の軍の拠点のうち一番先で待つ（本陣へ戻らず、並びに
@@ -1486,7 +1491,8 @@ end
 
 -- 伊賀4 の最後の祈りで祭壇へ押し寄せる鉄砲隊（#505。部隊 ID・将・出る場所（区画の中心から））。祭壇へ来る
 -- 隊（iga4Tomoshibi）と同じ持ち方の待つ部隊で、再起しない。灯が点った時（最後の祈りの始め）に段の効果で、東の沢から祭壇への
--- 道の上（北）に出て、祭壇を攻める（優先の攻略目標 Saidan にとどまる）。鉄砲は射程の内の岩爺を先に狙い、イチヤを倒すと乱れる
+-- 道の上（北）に出て、途中の拠点で止まらず祭壇の拠点の中まで突っ込み、そこで戦う（優先の攻略目標 Saidan。#507 の tokko）。
+-- 鉄砲は射程の内の岩爺を先に狙い、イチヤを倒すと乱れる
 local function iga4IchiyaInori(id: string, jonin: string, x: number, z: number): Butai
 	local chushin = IGA4_TOMOSHIBI_KYOTEN.HigashiSawa
 	return {
@@ -1497,6 +1503,8 @@ local function iga4IchiyaInori(id: string, jonin: string, x: number, z: number):
 		kyoten = "HigashiSawa",
 		yusen = "Saidan",
 		yusenTodomaru = true,
+		-- 途中の拠点（東の沢など）で止まらず、祭壇の拠点の中まで突っ込む（#507）
+		tokko = true,
 		machi = true,
 		saikiNashi = true,
 		deruZure = { x = x - chushin.x, z = z - chushin.z },
@@ -2564,6 +2572,12 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 			table.insert(
 				problems,
 				`部隊 {butai.id} の yusenTodomaru は、優先の攻略目標（yusen）のある攻略の部隊にしか書けない`
+			)
+		end
+		if butai.tokko and not butai.yusenTodomaru then
+			table.insert(
+				problems,
+				`部隊 {butai.id} の tokko は、yusenTodomaru のある部隊にしか書けない`
 			)
 		end
 		if butai.saikiNashi and not butai.jonin then
