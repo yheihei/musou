@@ -1785,7 +1785,8 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 end
 
 -- 個体が追いかける範囲。上忍は戻る位置 home から Kata 節の ChaseRadius の円、首領は本陣の範囲
--- （JoninService.setPosition と同じく範囲の縁へ寄せる。本陣の範囲が分からなければ円）
+-- （JoninService.setPosition と同じく範囲の縁へ寄せる。本陣の範囲が分からなければ円）。籠城の部隊（配置の rojo。#523）を
+-- 率いる上忍は、戻る位置（率いる部隊の位置）が担当の拠点の範囲の中にある間は、円の代わりにその拠点の範囲（外へ追って出ない）
 local function zoneOf(jonin: Jonin.Jonin, home: Kata.Point): Kata.Clamp
 	-- 同行する首領（#159）は、リーダーの近くへ動く範囲（JoninService.setDoko）の中を追う
 	local doko = if jonin.shuryo then JoninService.dokoHaniOf(jonin.id) else nil
@@ -1798,17 +1799,34 @@ local function zoneOf(jonin: Jonin.Jonin, home: Kata.Point): Kata.Clamp
 			return { x = world.X, z = world.Z }
 		end
 	end
-	local haichi = if jonin.shuryo then KyotenService.getHaichi() else nil
-	if haichi then
+	local haichi = KyotenService.getHaichi()
+	local kyotenId: string? = if jonin.shuryo then jonin.kyoten else nil
+	if haichi and not jonin.shuryo then
+		for _, butai in haichi.butai do
+			if butai.jonin == jonin.id and butai.rojo then
+				kyotenId = butai.kyoten
+				break
+			end
+		end
+	end
+	if haichi and kyotenId then
 		for _, kyoten in haichi.kyoten do
-			if kyoten.id == jonin.kyoten then
+			if kyoten.id == kyotenId then
 				local cframe, size = kyoten.cframe, kyoten.size
-				return function(point: Kata.Point): Kata.Point
+				local clamp = function(point: Kata.Point): Kata.Point
 					local offset = cframe:PointToObjectSpace(Vector3.new(point.x, cframe.Position.Y, point.z))
 					local x, z = Hoshin.clampToRange(offset.X, offset.Z, size.X, size.Z)
 					local world = cframe:PointToWorldSpace(Vector3.new(x, 0, z))
 					return { x = world.X, z = world.Z }
 				end
+				if jonin.shuryo then
+					return clamp
+				end
+				local yoseta = clamp(home)
+				if math.abs(yoseta.x - home.x) < 1e-3 and math.abs(yoseta.z - home.z) < 1e-3 then
+					return clamp
+				end
+				break
 			end
 		end
 	end

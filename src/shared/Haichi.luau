@@ -65,6 +65,11 @@ export type Butai = {
 	-- 攻めない・取り合わない。yusen の拠点の範囲に入るまでは交戦を始めず（ButaiService.setKosenMachi。道の上の相手の個体とは歩き
 	-- ながら戦う）、入ったら交戦を解いて、そこで陣取って戦う（HoshinService）。yusenTodomaru のある部隊にだけ書ける。省くと今までどおり
 	tokko: boolean?,
+	-- 担当の拠点（kyoten）の中で守る籠城の部隊か（#523 の本人の要望 2026-12-11「拠点にいるときは拠点防衛に徹して出てこない」）。
+	-- 書くと、迎え撃ちで担当の拠点の範囲の外へ出ず、範囲の中に来た相手の部隊とだけ戦い、いなければ拠点へ戻る（Hoshin.luau の
+	-- rojo）。率いる上忍の個体も、部隊が範囲の中にいる間は範囲の中だけを追う（JoninKotaiService）。部隊を失った上忍も同じ。
+	-- 防衛の部隊にだけ書ける。省くと今までどおり
+	rojo: boolean?,
 	-- 戦線の攻める先の並び（拠点 ID。#243 の PM判断 2026-12-03 17:10 の do 1。伊賀3 の 3 つの戦線）。攻略の部隊だけに書ける。
 	-- 書くと、道のりが一番近い相手の拠点の代わりに、並びの中でまだ自分の軍の拠点でない最初の拠点を攻める。そこへたどれない間
 	-- （門が閉じている、間に相手の拠点がある）は、並びの中の、たどれる自分の軍の拠点のうち一番先で待つ（本陣へ戻らず、並びに
@@ -1646,7 +1651,8 @@ definitions.Iga4 = {
 		-- 久遠は久遠の伏兵の罠の主（#500。Dankai.luau の Iga4 の kyuchi の nushi）。待つ部隊で、3 段の窮地が最初に発動した時に
 		-- 伏兵の場所へ出る（段の効果には書かない）。所属は尾根口の防衛
 		{ id = "TekiKuon", gun = "Tekigun", jonin = "KariKuon", hoshin = "Boei", kyoten = "OneGuchi", machi = true },
-		iga4Boei("TekiSeori", "Tekigun", "KariSeori", "KuraNishi"),
+		-- 瀬織は西の火薬蔵の中で守り、拠点の外へ迎え撃ちに出ない（#523。呪いの釘の範囲へ誘い込む）
+		{ id = "TekiSeori", gun = "Tekigun", jonin = "KariSeori", hoshin = "Boei", kyoten = "KuraNishi", rojo = true },
 		-- 9 段の裏切り（#415）で絵巻蔵に現れる狐白の兵（狐白の陣の狐白とは別の出会いの ID）。8 段が済んだ時に段の効果で出る
 		-- 待つ部隊で、再起しない。絵巻蔵の防衛（追撃が済むと、狐白は幻として消える）
 		{
@@ -2581,6 +2587,9 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 				problems,
 				`部隊 {butai.id} の tokko は、yusenTodomaru のある部隊にしか書けない`
 			)
+		end
+		if butai.rojo and butai.hoshin ~= "Boei" then
+			table.insert(problems, `部隊 {butai.id} の rojo は、防衛の部隊にしか書けない`)
 		end
 		if butai.saikiNashi and not butai.jonin then
 			table.insert(

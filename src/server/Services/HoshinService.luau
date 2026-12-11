@@ -180,6 +180,8 @@ type Entry = {
 	mochiba: Mochiba?,
 	-- 持ち場を行き来する将の部隊（配置の ikiki。#452）の、配置の部隊 ID（IkikiService で今の行き先を引く）。書いていない部隊は nil
 	ikiki: string?,
+	-- 担当の拠点の範囲の中で守る籠城の部隊か（配置の rojo。#523）。再編や増援の合流で作り直した部隊と、部隊を失った上忍も同じ
+	rojo: boolean?,
 }
 
 -- 外から差し替えた目的地。拠点か位置のどちらか。untilTime（os.clock）を過ぎたら方針の判断に戻す。
@@ -445,6 +447,7 @@ function HoshinService.inheritHoshin(butaiId: string, fromId: string): boolean
 		heiki = entry.heiki,
 		mochiba = entry.mochiba,
 		ikiki = entry.ikiki,
+		rojo = entry.rojo,
 	}
 	return true
 end
@@ -609,8 +612,16 @@ local function tsunagariInputs(): { Hoshin.Tsunagari }
 end
 
 -- 迎え撃つ候補の部隊（兵数のある部隊。潜んでいる伏兵部隊は見つけられないので入れない。将へ走る増援の部隊（#181）と、交戦を待つ
--- 付いてくる人物の部隊（#159）は交戦しないので入れない）
+-- 付いてくる人物の部隊（#159）は交戦しないので入れない）。籠城の部隊（配置の rojo。#523）があれば、その担当の拠点のうち
+-- 範囲の中にいる拠点を naka に添える（籠城の部隊は範囲の中の相手だけを迎え撃つ）
 local function tekiInputs(): { Hoshin.Teki }
+	local rojoKyoten: { string } = {}
+	for _, entry in entries do
+		local tanto = if entry.rojo then tantoInputOf(entry) else nil
+		if tanto and not table.find(rojoKyoten, tanto) then
+			table.insert(rojoKyoten, tanto)
+		end
+	end
 	local result = {}
 	for _, butai in ButaiService.list() do
 		if
@@ -619,7 +630,15 @@ local function tekiInputs(): { Hoshin.Teki }
 			and not ButaiService.zoenOf(butai.id)
 			and not ButaiService.kosenMachiOf(butai.id)
 		then
-			table.insert(result, { id = butai.id, gun = butai.gun, position = butai.position })
+			local naka: { [string]: boolean }? = nil
+			for _, kyotenId in rojoKyoten do
+				if KyotenService.contains(kyotenId, butai.position) then
+					local set = naka or {}
+					set[kyotenId] = true
+					naka = set
+				end
+			end
+			table.insert(result, { id = butai.id, gun = butai.gun, position = butai.position, naka = naka })
 		end
 	end
 	return result
@@ -1201,6 +1220,7 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 						yusen = yusenInputOf(entry),
 						todomaru = if entry.yusen then entry.yusen.todomaru else nil,
 						tokko = if entry.yusen then entry.yusen.tokko else nil,
+						rojo = entry.rojo,
 						sensen = entry.sensen,
 						sensenTojita = sensenTojitaOf(entry),
 						mochiba = mochibaInputOf(entry),
@@ -1308,6 +1328,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		yusen = yusenInputOf(entry),
 		todomaru = if entry.yusen then entry.yusen.todomaru else nil,
 		tokko = if entry.yusen then entry.yusen.tokko else nil,
+		rojo = entry.rojo,
 		sensen = entry.sensen,
 		sensenTojita = sensenTojitaOf(entry),
 		mochiba = mochibaInputOf(entry),
@@ -1836,6 +1857,7 @@ local function onStarted(info: StageService.StartInfo)
 				then { kyoten = butai.kyoten, zure = butai.deruZure, ugoita = false, ugoitaAt = nil }
 				else nil,
 			ikiki = if butai.ikiki then butai.id else nil,
+			rojo = butai.rojo,
 		}
 		if butai.jonin then
 			haichiButaiOf[butai.jonin] = butai.id
