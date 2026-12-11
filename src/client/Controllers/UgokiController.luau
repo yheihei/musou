@@ -11,6 +11,8 @@
 -- - 型の動きは全身に書く。付いてくる人物の攻撃は、歩いている間は上半身にだけ書く（足は下で流れている走りのまま）
 -- - 構え（Ugoki.KAMAE）は合図なしで、立って止まっていて、行動のモーションが流れていない間だけくり返す（止まっている速さと
 --   行動の重みの境は Config.luau の Taiki 節と同じ）
+-- - 戦場の個体のほか、TachiKarada の入口で渡された体（イベントシーンの役者。#495）にも同じ決まりで書く。渡された体は
+--   HumanoidRootPart を固定して台本が動かすので、速さは位置の変わりで測り、固定を倒れたとは見ない（TachiKarada.hayasaOf）
 -- - 持ち物を担ぐ人物（Ugoki.KATSUGU。餡音の団子の串。#207）は、構えの姿のうち担ぐ腕の骨だけを、歩いている・走っている間も
 --   書く（走りのモーションのままだと、下げた腕の先で串が地面に潜る）
 -- - のけぞり・ダウンなどの反応のモーション（優先度が Action 以上）が流れている間は、何も書かずに譲る
@@ -32,6 +34,7 @@ local Karada = require(ReplicatedStorage.Shared.Karada)
 local KataHayasa = require(ReplicatedStorage.Shared.KataHayasa)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
+local TachiKarada = require(script.Parent.Parent.TachiKarada)
 
 local UgokiController = {}
 
@@ -86,6 +89,9 @@ type Entry = {
 	utsushi: KataHayasa.Utsushi?,
 	hayasaAtai: any,
 	tobaiAtai: any,
+	-- TachiKarada で渡された体か（#495）と、その体の前のコマの HumanoidRootPart の位置（速さを位置の変わりで測る）
+	yakusha: boolean,
+	mae: Vector3?,
 }
 
 -- 出ている影の輪。dai は透明な台、wa は輪の面、fuchi は外側の縁（付けない設定なら nil）、hajime は出した時刻（os.clock）
@@ -340,6 +346,7 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 			zenshin = true,
 			kisekiTry = 0,
 			furu = false,
+			yakusha = TachiKarada.ka(model),
 		}
 		entries[model] = entry
 	end
@@ -352,14 +359,23 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 	if not bones or not root or not humanoid then
 		return
 	end
-	local velocity = root.AssemblyLinearVelocity
-	local hayasa = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
-	local state = humanoid:GetState()
-	local tatsu = humanoid.Health > 0
-		and not root.Anchored
-		and model:GetAttribute("Taoreta") ~= true
-		and state ~= Enum.HumanoidStateType.Freefall
-		and state ~= Enum.HumanoidStateType.Jumping
+	local hayasa: number, tatsu: boolean
+	if current.yakusha then
+		-- 渡された体は固定のまま台本が動かす（跳ばず落ちない）ので、位置の変わりで速さを測る
+		local ichi = root.Position
+		hayasa = TachiKarada.hayasaOf(current.mae, ichi, dt)
+		current.mae = ichi
+		tatsu = humanoid.Health > 0 and model:GetAttribute("Taoreta") ~= true
+	else
+		local velocity = root.AssemblyLinearVelocity
+		hayasa = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+		local state = humanoid:GetState()
+		tatsu = humanoid.Health > 0
+			and not root.Anchored
+			and model:GetAttribute("Taoreta") ~= true
+			and state ~= Enum.HumanoidStateType.Freefall
+			and state ~= Enum.HumanoidStateType.Jumping
+	end
 	local action = actionNoOmomi(current.animator)
 	local yuzuru = action > Config.Taiki.ActionGendo
 
@@ -457,16 +473,17 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 	end
 end
 
-local function subete(folder: Instance?, serverNow: number, now: number, dt: number)
-	if not folder then
-		return
-	end
-	for _, model in folder:GetChildren() do
+local function subete(models: { Instance }, serverNow: number, now: number, dt: number)
+	for _, model in models do
 		local characterId = model:GetAttribute("CharacterId")
 		if model:IsA("Model") and type(characterId) == "string" and Ugoki.hitoOf(characterId) then
 			step(model, characterId, serverNow, now, dt)
 		end
 	end
+end
+
+local function koOf(folder: Instance?): { Instance }
+	return if folder then folder:GetChildren() else {}
 end
 
 local function katazukeru()
@@ -485,8 +502,9 @@ function UgokiController.start()
 	RunService.PreSimulation:Connect(function(dt: number)
 		local serverNow = workspace:GetServerTimeNow()
 		local now = os.clock()
-		subete(workspace:FindFirstChild(KOTAI_FOLDER), serverNow, now, dt)
-		subete(workspace:FindFirstChild(Tsuiju.FOLDER), serverNow, now, dt)
+		subete(koOf(workspace:FindFirstChild(KOTAI_FOLDER)), serverNow, now, dt)
+		subete(koOf(workspace:FindFirstChild(Tsuiju.FOLDER)), serverNow, now, dt)
+		subete(TachiKarada.list(), serverNow, now, dt)
 		kageWoSusumeru(now)
 		katazukeru()
 	end)

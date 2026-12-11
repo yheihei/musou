@@ -9,6 +9,9 @@
 --   Ninja パックの待機と歩き（Motions.locomotionContentOf）を流す。骨の体は HumanoidRigDescription で R15 のモーションを
 --   骨へ移し、HumanoidRootPart と HipHeight の立つ高さも R15 の体と同じ決まり（Karada.rootLiftOf）で組んであるので、
 --   置き方と歩かせ方は R15 の体と同じ
+-- - 人物ごとの立ち姿（Ugoki の構え・Taiki の待機の姿・武器種の構え）は、写した役者を TachiKarada の入口に渡し、戦場の個体と
+--   同じ決まりで UgokiController・TaikiController・KamaeController が書く（止まっている間は立ち姿、歩く間は上の歩き。#495）。
+--   立ち姿の無い人物と R15 の体は上の待機のまま
 -- - 再生中は、操作（移動・ジャンプ・攻撃・秘計）を止め、HUD を隠し、上下に黒帯を出し、
 --   プレイヤーのキャラクターと名札を自分の画面で隠す。移動とジャンプは、入力を高い優先度で吸い取り、
 --   自分のキャラクターの歩く速さと跳ぶ高さを 0 にして止める（PlayerModule は StarterPlayer の下にあり、
@@ -31,6 +34,7 @@ local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local Dialogue = require(script.Parent.Parent.Dialogue)
 local PartyClient = require(script.Parent.Parent.PartyClient)
+local TachiKarada = require(script.Parent.Parent.TachiKarada)
 local Ui = require(script.Parent.Parent.Ui)
 local HUDController = require(script.Parent.HUDController)
 local InputController = require(script.Parent.InputController)
@@ -270,7 +274,9 @@ local function animationIdOf(model: Model, folderName: string): string?
 	return if animation then animation.AnimationId else nil
 end
 
-local function loadTrack(model: Model, animationId: string?): AnimationTrack?
+-- 待機（Idle）と歩き（Movement）の優先度は、戦場の個体（JoninKotaiService）と同じ。立ち姿は優先度が Action 以上の
+-- モーションの間は譲るので、アセットの優先度のままにしない（#495）
+local function loadTrack(model: Model, animationId: string?, priority: Enum.AnimationPriority): AnimationTrack?
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	if not humanoid or not animationId then
 		return nil
@@ -289,6 +295,7 @@ local function loadTrack(model: Model, animationId: string?): AnimationTrack?
 	if not ok then
 		return nil
 	end
+	track.Priority = priority
 	track.Looped = true
 	return track
 end
@@ -320,6 +327,7 @@ local function createActor(characterId: string): Actor?
 	end
 	root.Anchored = true
 	model.PrimaryPart = root
+	TachiKarada.tsukeru(model)
 	return {
 		model = model,
 		root = root,
@@ -357,8 +365,8 @@ local function appear(playback: Playback, name: string)
 	Ground.placeCharacter(actor.model, position.X, position.Z, position.Y + GROUND_SEARCH)
 	actor.home = actor.root.CFrame
 	if not actor.idle then
-		actor.idle = loadTrack(actor.model, actor.idleId)
-		actor.walk = loadTrack(actor.model, actor.walkId)
+		actor.idle = loadTrack(actor.model, actor.idleId, Enum.AnimationPriority.Idle)
+		actor.walk = loadTrack(actor.model, actor.walkId, Enum.AnimationPriority.Movement)
 	end
 	if actor.idle then
 		actor.idle:Play()

@@ -3,7 +3,10 @@
 -- 走っている間と空中は腕だけの構えを流す。行動のモーションは優先度が上（Action）なので、行動の間は隠れ、終わると構えに戻る。
 -- 刃の向きが逆の構え（金鬼の担ぎと引きずり）は、そのまま合成すると刃が体の前を大回りして床へ入るので、間に中継の姿（Naka）を通す。
 -- 構えの無い武器種と R15 の体には何もしない
+-- TachiKarada の入口で渡された体（イベントシーンの役者。#495）にも同じ決まりで流す。渡された体は HumanoidRootPart を固定して
+-- 台本が動かすので、速さは位置の変わりで測り、空中とは見ない。人物は体の CharacterId だけで選ぶ（自分のキャラクターの ID は借りない）
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,20 +16,23 @@ local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
+local TachiKarada = require(script.Parent.Parent.TachiKarada)
 
 local KamaeController = {}
 
 -- 体の種類が分かるまで待つ秒数
 local BODY_WAIT = 5
 
-local function characterIdOf(character: Model): string
-	for _, source in { character, Players.LocalPlayer } :: { Instance } do
+-- 体 character の人物。渡された体（yakusha）は体の CharacterId だけで選び、無ければ nil
+local function characterIdOf(character: Model, yakusha: boolean): string?
+	local sources: { Instance } = if yakusha then { character } else { character, Players.LocalPlayer }
+	for _, source in sources do
 		local id = source:GetAttribute("CharacterId")
 		if type(id) == "string" and Characters.get(id) then
 			return id
 		end
 	end
-	return Characters.DEFAULT_ID
+	return if yakusha then nil else Characters.DEFAULT_ID
 end
 
 local function trackOf(animator: Animator, content: string): AnimationTrack
@@ -53,7 +59,7 @@ local function waitBoneBody(character: Model): boolean
 	return false
 end
 
-local function watch(character: Model)
+local function watch(character: Model, yakusha: boolean)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	local animator = humanoid and humanoid:WaitForChild("Animator", 10) :: Animator?
 	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
@@ -62,7 +68,10 @@ local function watch(character: Model)
 	end
 	-- 出現と同じ瞬間に流したトラックはすぐ破棄される（Stopped の後に Destroying。2026-11-02 の Studio。1 コマ後からは残る）
 	task.wait()
-	local characterId = characterIdOf(character)
+	local characterId = characterIdOf(character, yakusha)
+	if not characterId then
+		return
+	end
 	local tests = MotionPlayer.tests()
 	local tachi = Motions.kamaeContentOf(tests, characterId, "Tachi")
 	local hashiri = Motions.kamaeContentOf(tests, characterId, "Hashiri")
@@ -85,16 +94,25 @@ local function watch(character: Model)
 		end
 	end
 	tachiTrack:Play(section.FadeTachi)
+	-- 渡された体の前のコマの位置
+	local mae: Vector3? = nil
 	local connection: RBXScriptConnection
-	connection = RunService.Heartbeat:Connect(function()
+	connection = RunService.Heartbeat:Connect(function(dt: number)
 		if not character.Parent or humanoid.Health <= 0 then
 			connection:Disconnect()
 			current:Stop(section.FadeHashiri)
 			return
 		end
-		local velocity = root.AssemblyLinearVelocity
-		local speed = math.sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z)
-		local inAir = humanoid.FloorMaterial == Enum.Material.Air
+		local speed: number, inAir: boolean
+		if yakusha then
+			local ichi = root.Position
+			speed, inAir = TachiKarada.hayasaOf(mae, ichi, dt), false
+			mae = ichi
+		else
+			local velocity = root.AssemblyLinearVelocity
+			speed = math.sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z)
+			inAir = humanoid.FloorMaterial == Enum.Material.Air
+		end
 		local now = inAir or speed > (if moving then section.StopSpeed else section.MoveSpeed)
 		local fade = if now then section.FadeHashiri else section.FadeTachi
 		local target = if now then hashiriTrack else tachiTrack
@@ -115,10 +133,18 @@ end
 
 function KamaeController.start()
 	local player = Players.LocalPlayer
-	player.CharacterAdded:Connect(watch)
+	player.CharacterAdded:Connect(function(character: Model)
+		watch(character, false)
+	end)
 	if player.Character then
-		task.spawn(watch, player.Character)
+		task.spawn(watch, player.Character, false)
 	end
+	-- 渡された体は、workspace に出るたびに見張る（下げると Heartbeat の見張りを外す）
+	CollectionService:GetInstanceAddedSignal(TachiKarada.TAG):Connect(function(instance: Instance)
+		if instance:IsA("Model") then
+			task.spawn(watch, instance, true)
+		end
+	end)
 end
 
 return KamaeController

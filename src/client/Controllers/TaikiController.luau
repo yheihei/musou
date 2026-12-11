@@ -8,6 +8,8 @@
 -- - 手は腕の向きへ伸ばし、武器のある手は武器の向きも合わせる（握りは Buki.luau。切っ先の向きは Taiki 節の Buki）
 -- - 姿の向きは体（HumanoidRootPart）から見た向きで書く。{ 右, 上, 前 }
 -- - 顔を上げる処理（KaradaKaoController）は omomiOf の分だけ弱める（頭の向きは姿に含める）
+-- - TachiKarada の入口で渡された体（イベントシーンの役者。#495）にも同じ決まりで書く。渡された体は HumanoidRootPart を固定して
+--   台本が動かすので、速さは位置の変わりで測り、固定を倒れたとは見ない（TachiKarada.hayasaOf）
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +23,7 @@ local Karada = require(ReplicatedStorage.Shared.Karada)
 local Kusari = require(ReplicatedStorage.Shared.Kusari)
 local Taiki = require(ReplicatedStorage.Shared.Taiki)
 local HoneKaki = require(script.Parent.Parent.HoneKaki)
+local TachiKarada = require(script.Parent.Parent.TachiKarada)
 
 local TaikiController = {}
 
@@ -42,6 +45,9 @@ type Entry = {
 	ashikubi: number,
 	-- 手で握る武器の切っ先の向き（手の骨から見た向き）
 	mae: { [string]: Vector3 },
+	-- TachiKarada で渡された体か（#495）と、その体の前のコマの HumanoidRootPart の位置（速さを位置の変わりで測る）
+	yakusha: boolean,
+	maeIchi: Vector3?,
 }
 
 local entries: { [Model]: Entry } = setmetatable({}, { __mode = "k" }) :: any
@@ -234,7 +240,14 @@ local function step(model: Model, characterId: string, kata: boolean, now: numbe
 	end
 	local entry = entries[model]
 	if not entry then
-		entry = { omomi = 0, nextTry = 0, restAshi = {}, ashikubi = 0, mae = {} }
+		entry = {
+			omomi = 0,
+			nextTry = 0,
+			restAshi = {},
+			ashikubi = 0,
+			mae = {},
+			yakusha = TachiKarada.ka(model),
+		}
 		entries[model] = entry
 	end
 	local current = entry :: Entry
@@ -246,14 +259,24 @@ local function step(model: Model, characterId: string, kata: boolean, now: numbe
 	if not current.bones or not root or not humanoid then
 		return
 	end
-	local velocity = root.AssemblyLinearVelocity
-	local state = humanoid:GetState()
-	local tatsu = humanoid.Health > 0
-		and not root.Anchored
-		and state ~= Enum.HumanoidStateType.Freefall
-		and state ~= Enum.HumanoidStateType.Jumping
+	local hayasa: number, tatsu: boolean
+	if current.yakusha then
+		-- 渡された体は固定のまま台本が動かす（跳ばず落ちない）ので、位置の変わりで速さを測る
+		local ichi = root.Position
+		hayasa = TachiKarada.hayasaOf(current.maeIchi, ichi, dt)
+		current.maeIchi = ichi
+		tatsu = humanoid.Health > 0
+	else
+		local velocity = root.AssemblyLinearVelocity
+		hayasa = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+		local state = humanoid:GetState()
+		tatsu = humanoid.Health > 0
+			and not root.Anchored
+			and state ~= Enum.HumanoidStateType.Freefall
+			and state ~= Enum.HumanoidStateType.Jumping
+	end
 	local mokuhyo = Taiki.mokuhyoOf({
-		hayasa = Vector3.new(velocity.X, 0, velocity.Z).Magnitude,
+		hayasa = hayasa,
 		action = actionNoOmomi(current.animator),
 		kata = kata,
 		tatsu = tatsu,
@@ -289,6 +312,12 @@ function TaikiController.start()
 				if type(characterId) == "string" then
 					step(character, characterId, character:GetAttribute("Action") ~= nil, now, dt)
 				end
+			end
+		end
+		for _, model in TachiKarada.list() do
+			local characterId = model:GetAttribute("CharacterId")
+			if type(characterId) == "string" then
+				step(model, characterId, false, now, dt)
 			end
 		end
 	end)
