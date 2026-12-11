@@ -6,7 +6,7 @@ local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
--- 武勇・知略・堅牢の3つの系統。武勇と堅牢は3枚、知略は2枚
+-- 武勇・知略・堅牢の3つの系統。武勇は3枚、知略は2枚、堅牢は4枚
 local PARAMS: Config.JukurendoSection = {
 	Keito = {
 		Buyu = {
@@ -30,6 +30,7 @@ local PARAMS: Config.JukurendoSection = {
 			Hikei = {
 				{ Id = "Fukuhei", Jukurendo = 0 },
 				{ Id = "Hyoroko", Jukurendo = 50 },
+				{ Id = "Zengunhokyu", Jukurendo = 100 },
 				{ Id = "Bakuhawana", Jukurendo = 150 },
 			},
 			Rate = 1,
@@ -62,7 +63,14 @@ test(
 	"熟練度が覚える値に達した秘計を覚え、覚えた秘計は設計の表の順に並べる",
 	function()
 		local data = dataOf({ Buyu = 50, Kenro = 149 }, {})
-		expect(Jukurendo.learned(data, PARAMS)).toEqual({ "Fukuhei", "Rakuseki", "Hyoroko", "Kishinka", "Daikatsu" })
+		expect(Jukurendo.learned(data, PARAMS)).toEqual({
+			"Fukuhei",
+			"Rakuseki",
+			"Hyoroko",
+			"Kishinka",
+			"Daikatsu",
+			"Zengunhokyu",
+		})
 		local all = dataOf({ Buyu = 150, Chiryaku = 50, Kenro = 150 }, {})
 		expect(Jukurendo.learned(all, PARAMS)).toEqual(Hikei.selectable())
 	end

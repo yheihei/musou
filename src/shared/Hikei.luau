@@ -19,6 +19,7 @@ export type TargetKind =
 	| "RakusekiChiten" -- 近くの落石地点
 	| "DaikakeiChiiki" -- 近くの大火計地域
 	| "OwnKyoten" -- 発動者が中にいる、発動者の軍の拠点
+	| "OwnGun" -- 発動者の軍の、戦場にいて倒れていない将とプレイヤー全員（場所を問わない。#524）
 
 -- 効果を受ける側。Own は発動者の軍のもの、Opponent は相手の軍のもの
 export type Affects = "Own" | "Opponent"
@@ -96,7 +97,17 @@ Hikei.useFailures = {
 } :: { UseFailure }
 
 -- 設計の表の順。選択画面もこの順に並べる
-local ORDER = { "Fukuhei", "Rakuseki", "Daikakei", "Hyoroko", "Bakuhawana", "Chohatsu", "Kishinka", "Daikatsu" }
+local ORDER = {
+	"Fukuhei",
+	"Rakuseki",
+	"Daikakei",
+	"Hyoroko",
+	"Bakuhawana",
+	"Chohatsu",
+	"Kishinka",
+	"Daikatsu",
+	"Zengunhokyu",
+}
 
 local definitions: { [string]: Definition } = {
 	Fukuhei = {
@@ -155,6 +166,14 @@ local definitions: { [string]: Definition } = {
 		target = "Nearby",
 		affects = "Opponent",
 	},
+	-- 即時に体力を戻すだけで、打ち消す効果が残らないので強化の秘計ではない（#524）
+	Zengunhokyu = {
+		id = "Zengunhokyu",
+		displayName = "全軍補給",
+		kyoka = false,
+		target = "OwnGun",
+		affects = "Own",
+	},
 }
 
 Hikei.definitions = definitions
@@ -169,10 +188,14 @@ function Hikei.get(id: string): Definition?
 	return definitions[id]
 end
 
--- 説明の {rate} に入れる Config.luau の割合（秘計ごと）。爆破罠は爆発する耐久の、耐久の上限に対する割合
+-- 説明の {rate} に入れる Config.luau の割合（秘計ごと）。爆破罠は爆発する耐久の、耐久の上限に対する割合、
+-- 全軍補給は戻す体力の、最大体力に対する割合
 local WARIAI: { [string]: () -> number } = {
 	Bakuhawana = function()
 		return Config.Bakuhawana.Rate
+	end,
+	Zengunhokyu = function()
+		return Config.Zengunhokyu.Rate
 	end,
 }
 

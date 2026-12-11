@@ -77,6 +77,11 @@ HikeiNoticeBunrui.HYO = {
 		nai = "予兆は無い（知らせより先に動揺している）",
 		uketa = "Tsuzuku",
 	},
+	Zengunhokyu = {
+		teki = "Nashi",
+		aru = "発動者の軍・対象は発動者の軍の将とプレイヤー（体力を戻すだけ）",
+		nai = "",
+	},
 } :: { [string]: Gyo }
 
 -- 分類に使う知らせの中身（HikeiNotice.Notice と同じ欄）

@@ -12,6 +12,7 @@ local gyo: { { string } } = {
 	{ "Hikei.Chohatsu.Name", "挑発", "Taunt" },
 	{ "Hikei.Kishinka.Name", "鬼神化", "Demon Form" },
 	{ "Hikei.Daikatsu.Name", "大喝", "War Cry" },
+	{ "Hikei.Zengunhokyu.Name", "全軍補給", "Army Resupply" },
 	-- 出撃前の画面の欄の見出し
 	{ "Selection.Tokugi.Title", "特技", "Skills" },
 	-- 秘計の説明（Hikei.describe。出撃前の画面の全文）と短い一文（Hikei.tanbunOf。墨帯のカットインと出撃前の札）。
@@ -98,6 +99,17 @@ local gyo: { { string } } = {
 		"Hikei.Daikatsu.Tanbun",
 		"周りの敵の強化を打ち消し、{seconds}秒動揺させる",
 		"Cancel nearby enemy enhancements; Shaken for {seconds}s",
+	},
+	-- {rate} は Config.luau の Zengunhokyu 節の Rate（#524）
+	{
+		"Hikei.Zengunhokyu.Description",
+		"味方の将と出撃メンバー全員の体力を、最大体力の{rate}回復する",
+		"Restore {rate} of max HP to allied Jonin, Commanders, and all deployed members",
+	},
+	{
+		"Hikei.Zengunhokyu.Tanbun",
+		"味方の将とメンバーの体力を{rate}回復する",
+		"All allies recover {rate} of max HP",
 	},
 	{ "Hikei.Wariai.Bunno", "{n}分の1", "1/{n}" },
 	-- 持ち込む秘計が 0 枚になる理由（Hikei.fusokuTextOf。出撃前の秘計の欄）

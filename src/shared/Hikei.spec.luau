@@ -19,7 +19,7 @@ test(
 	"1枚も選んでいない人には、誰も選んでいない秘計を表の順に1枚ずつ順に配る",
 	function()
 		expect(Hikei.assignMochikomi({ {}, {}, {}, {} })).toEqual({
-			{ "Fukuhei", "Bakuhawana" },
+			{ "Fukuhei", "Bakuhawana", "Zengunhokyu" },
 			{ "Rakuseki", "Chohatsu" },
 			{ "Daikakei", "Kishinka" },
 			{ "Hyoroko", "Daikatsu" },
@@ -39,7 +39,7 @@ test("配る秘計が足りなければ、残りの分だけ配る", function()
 		{},
 		{},
 	})
-	expect(result[3]).toEqual({ "Kishinka" })
+	expect(result[3]).toEqual({ "Kishinka", "Zengunhokyu" })
 	expect(result[4]).toEqual({ "Daikatsu" })
 end)
 

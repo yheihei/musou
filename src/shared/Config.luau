@@ -2325,6 +2325,11 @@ export type DaikatsuSection = {
 	Shiki: number,
 }
 
+-- 秘計の全軍補給（#524）。使った人の軍の将とプレイヤーの体力を、最大体力の割合だけ戻す
+export type ZengunhokyuSection = {
+	Rate: number,
+}
+
 -- 秘計の大火計。大火計地域の中の相手に与えるダメージ
 export type DaikakeiSection = {
 	Power: number,
@@ -3733,6 +3738,7 @@ export type Config = {
 	Fukuhei: FukuheiSection,
 	Kishinka: KishinkaSection,
 	Daikatsu: DaikatsuSection,
+	Zengunhokyu: ZengunhokyuSection,
 	Daikakei: DaikakeiSection,
 	Rakuseki: RakusekiSection,
 	Bakuhawana: BakuhawanaSection,
@@ -13153,6 +13159,12 @@ local Config: Config = {
 		Shiki = 15, -- 動揺した部隊の士気を下げる量（動揺の間だけ）
 	},
 
+	-- 秘計の全軍補給（#524）。使った人の軍の、戦場にいて倒れていない上忍・首領と、倒れていない出撃メンバーのプレイヤーの体力を、
+	-- 最大体力の Rate の割合だけ戻す（上限は最大体力）。即時で効果時間は無い。計算は Zengunhokyu.luau にある
+	Zengunhokyu = {
+		Rate = 0.3, -- 戻す体力の、最大体力に対する割合（本文の既定案。本人が遊んで違えば値だけ変える）
+	},
+
 	-- 秘計の大火計。発動者から Hikei 節の TargetRange.Daikakei 以内で一番近い大火計地域に火を放ち、
 	-- 地域の中の相手の上忍・首領・プレイヤー・下忍にダメージを与え、部隊の兵数を減らす。計算は Daikakei.luau にある
 	Daikakei = {
@@ -13275,11 +13287,13 @@ local Config: Config = {
 				Rate = 10, -- 制圧数1あたりの熟練度
 				Max = 30, -- 1回のステージで足す熟練度の上限（制圧数 3）
 			},
-			-- 堅牢。味方の拠点を守る秘計
+			-- 堅牢。味方の拠点と軍を守る秘計
 			Kenro = {
 				Hikei = {
 					{ Id = "Fukuhei", Jukurendo = 0 },
 					{ Id = "Hyoroko", Jukurendo = 30 },
+					-- 4 枚目に足した（#524）。覚える順は熟練度の小さい順（Jukurendo の確かめ）なので、兵糧庫と爆破罠の間に置く
+					{ Id = "Zengunhokyu", Jukurendo = 60 },
 					{ Id = "Bakuhawana", Jukurendo = 100 },
 				},
 				Rate = 1, -- 救援数1あたりの熟練度
