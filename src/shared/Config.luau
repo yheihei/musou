@@ -2849,6 +2849,7 @@ export type KaiwaTachieSection = {
 	Kado: number,
 	NamaeIro: { [string]: { number } },
 	HonbunIro: { number },
+	Tsukau: { Pc: boolean, Tablet: boolean, Sumaho: boolean },
 }
 
 -- 区画の景色の1つの姿（Keshiki.luau）。色は RGB（0〜255）。Kiri は Atmosphere、Iro は ColorCorrectionEffect、
@@ -14127,6 +14128,9 @@ local Config: Config = {
 		-- 名前の色（軍の色。分からない話者は Ui.Color.Accent）と本文の色
 		NamaeIro = { Mikatagun = { 143, 186, 255 }, Tekigun = { 255, 147, 138 } },
 		HonbunIro = { 255, 255, 255 },
+		-- 端末の種類ごとに、この置き方を使うか。使わない種類は今までの足元の帯（KaiwaObi）。スマホは左手の操作の範囲に
+		-- 立ち絵が重なるので #515 の前の足元の帯に戻す（本人 2026-12-11。#518）。タブレットはスマホ扱いしない
+		Tsukau = { Pc = true, Tablet = true, Sumaho = false },
 	},
 
 	-- 区画の景色（Keshiki.luau。空・光・霧・色・漂う粒）。KeshikiController が出撃した区画の中にいる本人の画面にだけ当てる。

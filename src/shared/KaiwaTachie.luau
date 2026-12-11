@@ -44,7 +44,8 @@ export type Okiba = {
 -- 本文の 1 行の高さの、文字の大きさに対する割合の見積もり（実際の高さは呼ぶ側が測る）
 local GYO_MITSUMORI = 1.25
 
--- 今の画面の置き場所。kao は話者の顔の種類。帯を置けない画面は nil（呼ぶ側は今までの足元の帯 KaiwaObi に落とす）
+-- 今の画面の置き場所。kao は話者の顔の種類。帯を置けない画面と、Tsukau で使わない端末の種類は nil（呼ぶ側は今までの
+-- 足元の帯 KaiwaObi に落とす）
 function KaiwaTachie.okibaOf(
 	input: KaiwaObi.Input,
 	kao: Kao,
@@ -53,6 +54,10 @@ function KaiwaTachie.okibaOf(
 ): Okiba?
 	local p = params or Config.KaiwaTachie
 	local o = obiParams or Config.KaiwaObi
+	-- 使わない端末の種類は置かない（呼ぶ側が足元の帯へ落とす。#518）
+	if input.tanmatsu and not p.Tsukau[input.tanmatsu] then
+		return nil
+	end
 	local h = input.height
 	local moji = math.clamp(math.round(h * o.MojiWariai), o.MojiMin, o.MojiMax)
 	local namae = math.min(math.max(math.round(moji * o.NamaeBai), o.NamaeMin), moji)

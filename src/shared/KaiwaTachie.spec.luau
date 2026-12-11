@@ -25,13 +25,14 @@ O.HabaMin = 400
 O.HabaMax = 900
 O.NakaAida = 10
 
-local function input(width: number, height: number, yokeru: { any }?, lift: number?)
+local function input(width: number, height: number, yokeru: { any }?, lift: number?, tanmatsu: string?)
 	return {
 		width = width,
 		height = height,
 		tairyoku = { x = 20, y = height - 100, width = 400, height = 80 },
 		yokeru = yokeru or {},
 		lift = lift,
+		tanmatsu = tanmatsu,
 	}
 end
 
@@ -82,4 +83,11 @@ test("帯の高さに掛かる右下の部品をよけ、保護の表示の高�
 	expect(o.width).toBe(800 - 6 - 250)
 	expect(o.shita).toBe(864)
 	expect(o.tachieShita).toBe(870)
+end)
+
+test("Tsukau で使わない端末の種類は置かない（スマホは足元の帯へ落ちる。#518）", function()
+	local q = table.clone(P)
+	q.Tsukau = { Pc = true, Tablet = true, Sumaho = false }
+	expect(KaiwaTachie.okibaOf(input(1600, 1000, nil, nil, "Sumaho"), "Tachie", q, O)).toBe(nil)
+	expect(KaiwaTachie.okibaOf(input(1600, 1000, nil, nil, "Tablet"), "Tachie", q, O) ~= nil).toBe(true)
 end)

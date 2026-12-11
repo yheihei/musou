@@ -345,10 +345,22 @@ end
 -- （KaiwaObi.touchInputOf。よける部品は無い）。出していない画面（PC）は、実際の窓と右下の部品。
 -- タッチで遊んでいる人は、操作ボタンを出していない間（決着の演出の勝利の会話）も、戦闘中と同じタッチの配置で決める
 -- （Ui.touchHaichi。PC の置き方で決めると、スマホは右下の部品をよけて幅が足りず、上部の枠＝右上に出る）
+-- 端末の種類（立ち絵の置き方を使うかは KaiwaTachie.okibaOf が Config.KaiwaTachie.Tsukau で決める。#518）
+local function tanmatsuOf(): KaiwaObi.Tanmatsu
+	if Ui.isSumaho() then
+		return "Sumaho"
+	elseif Ui.isTablet() then
+		return "Tablet"
+	end
+	return "Pc"
+end
+
 local function obiInputOf(): KaiwaObi.Input
 	local placement = Ui.touchHaichi()
 	if placement then
-		return KaiwaObi.touchInputOf(placement, Ui.hudLift())
+		local input = KaiwaObi.touchInputOf(placement, Ui.hudLift())
+		input.tanmatsu = tanmatsuOf()
+		return input
 	end
 	local hikeiCount = #Hikei.decodeList(Players.LocalPlayer:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
 	local size = Ui.realSafeAreaSize()
@@ -359,7 +371,14 @@ local function obiInputOf(): KaiwaObi.Input
 			table.insert(yokeru, screens[name])
 		end
 	end
-	return { width = size.X, height = size.Y, tairyoku = screens.Status, yokeru = yokeru, lift = Ui.hudLift() }
+	return {
+		width = size.X,
+		height = size.Y,
+		tairyoku = screens.Status,
+		yokeru = yokeru,
+		lift = Ui.hudLift(),
+		tanmatsu = tanmatsuOf(),
+	}
 end
 
 -- 今の画面の、足元の帯の置き場所。帯にできない狭い画面は nil。PC もタッチの配置も同じ決まり（KaiwaObi.okibaOf）

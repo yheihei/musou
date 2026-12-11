@@ -51,7 +51,12 @@ export type Input = {
 	lift: number?,
 	-- 自キャラの足元が映る高さ（安全な範囲の座標。ashiOf から安全な範囲の上端の高さを引いた値。省くと帯を下げない）
 	ashi: number?,
+	-- 端末の種類（Ui.isSumaho・Ui.isTablet から。KaiwaTachie の立ち絵の置き方を使うかを Config.KaiwaTachie.Tsukau で決める。
+	-- 省くと使う。#518）
+	tanmatsu: Tanmatsu?,
 }
+
+export type Tanmatsu = "Pc" | "Tablet" | "Sumaho"
 
 export type Obi = {
 	-- 帯の左端・幅・下端
