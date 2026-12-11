@@ -592,7 +592,7 @@ local function registerDebugCommands()
 			.. "掛け手が倒れて消えたか kieta、掛かっている呪い noroi（呪いの名前 → 者 → 残りの秒）、"
 			.. "まだ出ていない罠 mada（出る段 dan の前。#278）と今の段 ima、"
 			.. "掛け手 kakete と生きているか ikiteru、記録 kiroku（Kakatta・Hazureta・Modotta・士気、型の当たりの呪い KataNoroi"
-			.. "「将:呪い:プレイヤー」。#414）を JSON で返す",
+			.. "「将:呪い:プレイヤーか味方の将」。#414・#511、将の呪いの一言 NoroiHitokoto「将:台詞 ID」。#511）を JSON で返す",
 		function()
 			local HttpService = game:GetService("HttpService")
 			local now = os.clock()
