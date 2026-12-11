@@ -124,6 +124,20 @@ local function playerKeyOf(player: Player): string
 	return `Player:{player.UserId}`
 end
 
+-- (x, z) から、いちばん近い出撃メンバーの操作キャラまでの平面の距離（体が無ければ math.huge）
+local function sousaKyoriOf(x: number, z: number): number
+	local saitan = math.huge
+	for _, player in StageService.getMembers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local dx, dz = root.Position.X - x, root.Position.Z - z
+			saitan = math.min(saitan, math.sqrt(dx * dx + dz * dz))
+		end
+	end
+	return saitan
+end
+
 -- 呪い name の掛かり・解けを、者 id の能力値へ当てる。操作キャラは歩く速さを今の補正で当て直し（補正そのものは
 -- noroiModifiersOf が毎回返す）、将はキー付きの補正を足すか外す
 local function noroiAteru(name: string, id: string, kakeru: boolean)
@@ -182,11 +196,12 @@ local function noroiWoKakeru(name: string, noroi: Config.WanaNoroi, key: string,
 end
 
 -- 呪い name（行 noroi）を味方の将 joninId へ掛ける（#511。罠の呪いと型の当たりの呪いの将の側の口）。個体の体があれば
--- 操作キャラと同じく光らせ（体が出ていなければ能力値だけ）、一言の表（Wana.NOROI_HITOKOTO）にある将は 1 出撃に 1 回だけ言う
-local function shoNiKakeru(name: string, noroi: Config.WanaNoroi, joninId: string)
+-- 操作キャラと同じく光らせ（体が出ていなければ能力値だけ）、一言の表（Wana.NOROI_HITOKOTO）にある将は 1 出撃に 1 回だけ言う。
+-- iu が false の将は光って遅くなるだけ（1 回の罠で一言は 1 人まで。Wana.noroiIuShoOf）
+local function shoNiKakeru(name: string, noroi: Config.WanaNoroi, joninId: string, iu: boolean)
 	noroiWoKakeru(name, noroi, `Jonin:{joninId}`, JoninKotaiService.modelOf(joninId))
 	local hitokoto = Wana.noroiHitokotoOf(name, joninId)
-	if hitokoto and not noroiItta[joninId] then
+	if iu and hitokoto and not noroiItta[joninId] then
 		if SerifuService.play(joninId, hitokoto.hyojo, hitokoto.id, StageService.getMembers()) then
 			noroiItta[joninId] = true
 			nokosu("NoroiHitokoto", `{joninId}:{hitokoto.id}`)
@@ -419,15 +434,20 @@ local function noroiHatsudo(okimono: Okimono, name: string)
 				end
 			end
 		end
+		local shoKouho: { { id: string, kyori: number } } = {}
 		for _, jonin in JoninService.list() do
 			if
 				jonin.gun == MIKATA
 				and not Jonin.isDefeated(jonin)
 				and chiikiNaka(chiiki, jonin.position.x, jonin.position.z)
 			then
-				shoNiKakeru(name, noroi, jonin.id)
-				table.insert(dare, jonin.id)
+				table.insert(shoKouho, { id = jonin.id, kyori = sousaKyoriOf(jonin.position.x, jonin.position.z) })
 			end
+		end
+		local iuSho = Wana.noroiIuShoOf(name, shoKouho, noroiItta)
+		for _, k in shoKouho do
+			shoNiKakeru(name, noroi, k.id, k.id == iuSho)
+			table.insert(dare, k.id)
 		end
 		nokosu("Noroi", `{id}:{name}:{table.concat(dare, ",")}`)
 		print(`[Wana] 罠 {id} の呪い {name} が {#dare} 人に掛かった`)
@@ -765,7 +785,7 @@ function WanaService.kataNoroiSho(name: string, joninId: string, sho: string?): 
 		nokosu("KataNoroiNashi", `{sho or "-"}:{name}:{joninId}`)
 		return false
 	end
-	shoNiKakeru(name, noroi, joninId)
+	shoNiKakeru(name, noroi, joninId, true)
 	nokosu("KataNoroi", `{sho or "-"}:{name}:{joninId}`)
 	return true
 end

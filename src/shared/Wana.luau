@@ -384,6 +384,20 @@ function Wana.noroiKeyOf(name: string): string
 	return `WanaNoroi:{name}`
 end
 
+-- 1 回の罠で呪いに掛かった将 kouho（id と操作キャラまでの距離）のうち、一言を言う 1 人（#511 PM 2026-12-12 05:10「1 回の罠で
+-- 一言は 1 人まで」）: 表に行があり、この出撃でまだ言っていない（itta に無い）将のうち、操作キャラにいちばん近い将。いなければ nil
+function Wana.noroiIuShoOf(name: string, kouho: { { id: string, kyori: number } }, itta: { [string]: boolean }): string?
+	local iu: string? = nil
+	local chikai = math.huge
+	for _, k in kouho do
+		if Wana.noroiHitokotoOf(name, k.id) and not itta[k.id] and k.kyori < chikai then
+			iu = k.id
+			chikai = k.kyori
+		end
+	end
+	return iu
+end
+
 -- 呪いの行の補正（能力値の名前の順。体力の最大は変えない = 行に書かない。Wana.kensa）
 function Wana.noroiHoseiOf(noroi: Config.WanaNoroi): { Stats.Modifier }
 	local list: { Stats.Modifier } = {}
