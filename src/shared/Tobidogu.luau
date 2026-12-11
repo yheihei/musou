@@ -313,6 +313,55 @@ function Tobidogu.obiNarabe(ox: number, oz: number, mato: { Ten }, shurui: Shuru
 	return result
 end
 
+-- 帯 sen（obiNarabe の並び。k 本目は相手 mato[k] へ、相手の足りない分は開いた向き）の元を、撃ち手の点 moto へ移す（#503。
+-- 何もない所から撃たない）。帯は撃ち手の数まで（1 人に 1 本）。k 本目は、まだ使っていない撃ち手のうち、相手のいる帯は相手に、
+-- 開いた帯は元の帯の元にいちばん近い撃ち手から出し、相手のいる帯は撃ち手から相手へ、開いた帯は元と同じ向きへ、長さ nagasa で
+-- 引き直す。撃ち手がいなければ空
+function Tobidogu.obiNoMoto(sen: { Sen }, mato: { Ten }, moto: { Ten }, nagasa: number): { Sen }
+	local result: { Sen } = {}
+	local tsukatta: { [number]: boolean } = {}
+	for index, item in sen do
+		if #result >= #moto then
+			break
+		end
+		local aite = mato[index]
+		local kx, kz = if aite then aite.x else item.x1, if aite then aite.z else item.z1
+		local erabi: number? = nil
+		local erabiKyori = math.huge
+		for ban, ten in moto do
+			local kyori = (ten.x - kx) ^ 2 + (ten.z - kz) ^ 2
+			if not tsukatta[ban] and kyori < erabiKyori then
+				erabi, erabiKyori = ban, kyori
+			end
+		end
+		if not erabi then
+			break
+		end
+		tsukatta[erabi] = true
+		local ox, oz = moto[erabi].x, moto[erabi].z
+		local dx, dz = item.x2 - item.x1, item.z2 - item.z1
+		if aite then
+			dx, dz = aite.x - ox, aite.z - oz
+		end
+		local nagasaIma = math.sqrt(dx * dx + dz * dz)
+		if nagasaIma < EPSILON then
+			dx, dz, nagasaIma =
+				item.x2 - item.x1, item.z2 - item.z1, math.sqrt((item.x2 - item.x1) ^ 2 + (item.z2 - item.z1) ^ 2)
+		end
+		if nagasaIma < EPSILON then
+			dx, dz, nagasaIma = 0, -1, 1
+		end
+		table.insert(result, {
+			x1 = ox,
+			z1 = oz,
+			x2 = ox + dx / nagasaIma * nagasa,
+			z2 = oz + dz / nagasaIma * nagasa,
+			haba = item.haba,
+		})
+	end
+	return result
+end
+
 -- 帯 sen の中に、位置 (px, pz) の半径 hankei の相手がいるか。帯の長さの向きは両端まで、幅の向きは半径の分だけ広げて測る
 function Tobidogu.obiNoNaka(sen: Sen, px: number, pz: number, hankei: number): boolean
 	local dx, dz = sen.x2 - sen.x1, sen.z2 - sen.z1

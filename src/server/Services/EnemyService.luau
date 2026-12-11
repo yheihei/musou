@@ -3217,6 +3217,26 @@ function EnemyService.setMochibaProvider(provider: ((butaiId: string) -> Mochiba
 	mochibaProvider = provider
 end
 
+-- 部隊 butaiId の撃ち手の体の位置（#503。射線の帯の元にする）。生きていて、持ち場の印が付き、並びの席を待っていない
+-- （mochibaMachi でない）、のけぞりなどの反応の最中でない体。自分の位置に着いて止まっている体があればその体だけ、無ければ
+-- 席へ歩いている体も返す。1 人もいなければ空
+function EnemyService.kamaeOf(butaiId: string): { Vector3 }
+	local tsuita: { Vector3 } = {}
+	local aruki: { Vector3 } = {}
+	for _, enemy in enemies do
+		if
+			enemy.butai == butaiId
+			and enemy.mochiba == butaiId
+			and not enemy.mochibaMachi
+			and enemy.humanoid.Health > 0
+			and Hanno.kindOf(enemy.body) == nil
+		then
+			table.insert(if enemy.mochibaTsuita then tsuita else aruki, enemy.root.Position)
+		end
+	end
+	return if #tsuita > 0 then tsuita else aruki
+end
+
 -- 部隊 butaiId の生きている個体のうち、持ち場の印の付いた数と、自分の位置に着いて止まっている数（#403 の確認用）
 -- 並び（#425。様子の narabi）のある隊は、席をもらった数・列ごとの数と、席に着いて止まっている体の実際の場所（帯の元から見た
 -- 並びの向きへの距離と横の幅・席からの距離の最大）も返す

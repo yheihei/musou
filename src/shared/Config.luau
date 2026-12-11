@@ -3442,6 +3442,8 @@ export type TobidoguSection = {
 	Kankaku: number,
 	ObiMax: number,
 	ObiKyori: number,
+	UteYobu: number,
+	UchiguchiHankei: number,
 	PlayerHankei: number,
 	ShoHankei: number,
 	ButaiHankei: number,
@@ -15183,6 +15185,12 @@ local Config: Config = {
 		-- 隊からこの距離（スタッド）の内に出撃メンバーがいる時だけ、帯を出して枠を使う。誰も見ていない隊は、帯を出さずに
 		-- データの上だけで撃つ（枠を使わない）
 		ObiKyori = 220,
+		-- 撃ち手（#503）: 帯を出す隊は、構えた下忍の体（持ち場の印が付いて席で待っていない、のけぞっていない体）が 1 人以上
+		-- いる時だけ撃ち、帯は 1 本ずつ別の体から出す（帯の数は体の数まで）。体が 1 人もいなければ撃たず、個体の枠の優先
+		-- （ButaiService.setWakuSaki）でこの数まで先に体を出させる
+		UteYobu = 3,
+		-- 建物の撃ち口（配置の飛び道具の欄 uchiguchi）から、この距離（スタッド）の内に構えた体が立っていれば、帯をその口から出す
+		UchiguchiHankei = 5,
 		-- 帯の中かを測る時に、相手の半径として足す長さ（スタッド）。プレイヤーは体の中心が帯から出れば当たらない
 		PlayerHankei = 0,
 		ShoHankei = 2,

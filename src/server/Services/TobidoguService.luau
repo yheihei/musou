@@ -63,6 +63,12 @@
 -- - 銃の帯（#476。種類の行の Juko）は、知らせる帯の 9 つ目の値で銃と知らせる（Tobidogu.obiTextOf）。画面（ShasenController）が
 --   狙う間の銃口のきらめき・撃つ瞬間の火と弾の筋を出す。煙と音は今までどおりここが帯の始め +3 に出す。プレイヤーへの当たりは
 --   遠くからの当たり（Damage.Attack の tooku）として渡し、体力が減れば撃たれた向きの印が出る（DamageService・UtaretaMuki）
+-- - 撃ち手（#503。何もない所から撃たない）: 帯を出す隊（出撃メンバーが ObiKyori の内にいる隊）の帯は、構えた下忍の体
+--   （EnemyService.kamaeOf）から 1 本ずつ出す（Tobidogu.obiNoMoto。帯の数は体の数まで）。配置の欄 uchiguchi（建物の撃ち口。
+--   鉄砲櫓の胸壁の狭間）の点から UchiguchiHankei の内に体が立っていれば、その口の点から出す。構えた体が 1 人もいない隊は
+--   狙い始めず、個体の枠の優先（ButaiService.setWakuSaki。UteYobu 体まで）で体を先に出させる（すでに優先のある部隊は替えない。
+--   体が出たか、誰も近くにいなくなったら外す）。狙っている間に体が全部倒れたら撃たない。撃つ瞬間の遮りと当たりの向き・煙と
+--   音も帯の元（体の位置）から測る。帯を出さない遠くの隊は、今までどおり隊の位置からデータの上だけで撃つ
 -- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu・
 --   SogekiNerau・KarauchiTobidogu
 
@@ -111,6 +117,9 @@ type Setsu = {
 	yane: boolean,
 	shikaku: { Haichi.SekiShikaku }?,
 	shikakuSekai: { HeiKumiNarabi.Shikaku }?,
+	-- 建物の撃ち口（#503。配置の欄。拠点の中心から）と、それを世界の位置へ直した覚え
+	uchiguchi: { Haichi.UchiguchiTen }?,
+	uchiguchiSekai: { Tobidogu.Ten }?,
 }
 
 -- 隊の周期と、狙っている帯
@@ -126,6 +135,8 @@ type Tai = {
 	obi: { Tobidogu.Obi },
 	-- 撃った回数
 	utta: number,
+	-- 狙っている斉射が、帯を出した（撃ち手の体から引いた）斉射か（#503。撃つ瞬間に撃ち手が残っているかを見る）
+	miseta: boolean?,
 	-- 今の様子（狙う・込め直し）が始まった時刻と終わる時刻（workspace:GetServerTimeNow の秒。隊の合図に書く。#403）
 	hajimeS: number,
 	madeS: number,
@@ -224,6 +235,8 @@ local ameShiken = false
 local maeAme: boolean? = nil
 -- 雨が降り出した時の一言を出した回数（確認用）
 local ameSerifuKazu = 0
+-- 撃ち手の体を先に出させている部隊（#503。ButaiService.setWakuSaki をここで書いた部隊）
+local yobuOf: { [string]: boolean } = {}
 -- Attribute を書き換えた回数
 local ban = 0
 -- 隊の合図（#403。Attribute の HeiKumi）を書き換えた回数と、今書いてある中身（番号を除いた文字列）
@@ -249,7 +262,13 @@ local function setsuOfRan(ran: Haichi.Tobidogu?): Setsu | false
 	if not ran or not shurui then
 		return false
 	end
-	return { shuruiId = ran.shurui, shurui = shurui, yane = ran.yane == true, shikaku = ran.shikaku }
+	return {
+		shuruiId = ran.shurui,
+		shurui = shurui,
+		yane = ran.yane == true,
+		shikaku = ran.shikaku,
+		uchiguchi = ran.uchiguchi,
+	}
 end
 
 -- 体の行き先を道の障壁の通れる範囲へ寄せる（EnemyService の michiPoint と同じ寄せ方）
@@ -279,6 +298,55 @@ local function shikakuSekaiOf(setsu: Setsu): { HeiKumiNarabi.Shikaku }?
 		setsu.shikakuSekai = list
 	end
 	return list
+end
+
+-- 設定の建物の撃ち口（#503）の世界の位置（拠点の中心 + 点のずれ）。口が無ければ空。拠点の目印を読めない間は覚えない
+local function uchiguchiSekaiOf(setsu: Setsu): { Tobidogu.Ten }
+	local uchiguchi = setsu.uchiguchi
+	if not uchiguchi or #uchiguchi == 0 then
+		return {}
+	end
+	local oboe = setsu.uchiguchiSekai
+	if oboe then
+		return oboe
+	end
+	local list: { Tobidogu.Ten } = {}
+	for _, item in uchiguchi do
+		local center = ButaiService.kyotenPosition(item.kyoten)
+		if center then
+			table.insert(list, { x = center.x + item.x, z = center.z + item.z })
+		end
+	end
+	if #list == #uchiguchi then
+		setsu.uchiguchiSekai = list
+	end
+	return list
+end
+
+-- 隊 butaiId の撃ち手の点（#503）: 構えた下忍の体（EnemyService.kamaeOf）の位置。建物の撃ち口の点から UchiguchiHankei の内に
+-- 立つ体は、いちばん近い（まだ使っていない）口の点に替える。構えた体がいなければ空
+local function uchiteOf(butaiId: string, setsu: Setsu): { Tobidogu.Ten }
+	local kuchi = uchiguchiSekaiOf(setsu)
+	local hankei = Config.Tobidogu.UchiguchiHankei
+	local tsukatta: { [number]: boolean } = {}
+	local result: { Tobidogu.Ten } = {}
+	for _, position in EnemyService.kamaeOf(butaiId) do
+		local erabi: number? = nil
+		local erabiKyori = hankei * hankei
+		for bango, ten in kuchi do
+			local kyori = (ten.x - position.X) ^ 2 + (ten.z - position.Z) ^ 2
+			if not tsukatta[bango] and kyori <= erabiKyori then
+				erabi, erabiKyori = bango, kyori
+			end
+		end
+		if erabi then
+			tsukatta[erabi] = true
+			table.insert(result, { x = kuchi[erabi].x, z = kuchi[erabi].z })
+		else
+			table.insert(result, { x = position.X, z = position.Z })
+		end
+	end
+	return result
 end
 
 -- 部隊の飛び道具の設定。欄の無い部隊は nil（何もしない）
@@ -466,41 +534,61 @@ local function taiNoObiWoKesu(tai: Tai): boolean
 	return deteita
 end
 
--- 狙い始める。帯を並べ、遮る物と壁の手前で切り、見せる隊ならクライアントへ出す
-local function nerau(butai: Butai.Butai, setsu: Setsu, tai: Tai, mato: { Tobidogu.Ten }, hon: number, miseru: boolean)
+-- 狙い始める。帯を並べ、遮る物と壁の手前で切り、見せる隊ならクライアントへ出す。見せる隊の帯は、撃ち手の点 uchite
+-- （#503。構えた体か建物の撃ち口）から 1 本ずつ引く
+local function nerau(
+	butai: Butai.Butai,
+	setsu: Setsu,
+	tai: Tai,
+	mato: { Tobidogu.Ten },
+	hon: number,
+	miseru: boolean,
+	uchite: { Tobidogu.Ten }
+)
 	local shurui = setsu.shurui
 	local ox, oz = butai.position.x, butai.position.z
 	local mitooshi = mitooshiOf(butai.gun)
-	tai.ox, tai.oz = ox, oz
 	tai.sen = {}
 	tai.moto = {}
 	tai.obi = {}
-	for index, sen in Tobidogu.obiNarabe(ox, oz, mato, shurui, hon) do
-		if index == 1 then
-			-- 1 本目の帯（1 人目の相手）の向きを、持ち場の体が向く向きにする（#403）
-			local mukiX, mukiZ = (sen.x2 - ox) / shurui.Nagasa, (sen.z2 - oz) / shurui.Nagasa
-			tai.mukiX, tai.mukiZ = mukiX, mukiZ
-			-- 組に並べ方の行がある隊は、並びの向きを見直す（#425）
-			local narabi = HeiKumiNarabi.paramsOf(TobidoguService.kumiOf(butai.id))
-			if narabi then
-				tai.retsuX, tai.retsuZ = HeiKumiNarabi.mukiOf(tai.retsuX, tai.retsuZ, mukiX, mukiZ, narabi)
-			end
+	tai.miseta = miseru
+	local narabe = Tobidogu.obiNarabe(ox, oz, mato, shurui, hon)
+	local saisho = narabe[1]
+	if saisho then
+		-- 1 本目の帯（1 人目の相手）の隊の位置からの向きを、持ち場の体が向く向きにする（#403。撃ち手の体から引き直す前の
+		-- 向き。体の位置から測ると、並びの向き → 席 → 体の位置 → 向き、と回って揺れる）
+		local mukiX, mukiZ = (saisho.x2 - ox) / shurui.Nagasa, (saisho.z2 - oz) / shurui.Nagasa
+		tai.mukiX, tai.mukiZ = mukiX, mukiZ
+		-- 組に並べ方の行がある隊は、並びの向きを見直す（#425）
+		local narabi = HeiKumiNarabi.paramsOf(TobidoguService.kumiOf(butai.id))
+		if narabi then
+			tai.retsuX, tai.retsuZ = HeiKumiNarabi.mukiOf(tai.retsuX, tai.retsuZ, mukiX, mukiZ, narabi)
 		end
+	end
+	if miseru then
+		narabe = Tobidogu.obiNoMoto(narabe, mato, uchite, shurui.Nagasa)
+	end
+	tai.ox, tai.oz = ox, oz
+	if narabe[1] then
+		tai.ox, tai.oz = narabe[1].x1, narabe[1].z1
+	end
+	for _, sen in narabe do
 		table.insert(tai.moto, table.clone(sen))
-		local dx, dz = (sen.x2 - ox) / shurui.Nagasa, (sen.z2 - oz) / shurui.Nagasa
-		local made = Tobidogu.hakoMade(hako, ox, oz, dx, dz, shurui.Nagasa)
-		made = Tobidogu.mitooshiMade(mitooshi, ox, oz, dx, dz, made)
-		sen.x2, sen.z2 = ox + dx * made, oz + dz * made
+		local sx, sz = sen.x1, sen.z1
+		local dx, dz = (sen.x2 - sx) / shurui.Nagasa, (sen.z2 - sz) / shurui.Nagasa
+		local made = Tobidogu.hakoMade(hako, sx, sz, dx, dz, shurui.Nagasa)
+		made = Tobidogu.mitooshiMade(mitooshi, sx, sz, dx, dz, made)
+		sen.x2, sen.z2 = sx + dx * made, sz + dz * made
 		table.insert(tai.sen, sen)
 	end
 	if not miseru then
 		return
 	end
 	local utsuAt = workspace:GetServerTimeNow() + (tai.tai.made - os.clock())
-	local oy = jimenOf(ox, oz, 0)
 	for _, sen in tai.sen do
 		-- 切って長さの無くなった帯は出さない
 		if math.abs(sen.x2 - sen.x1) + math.abs(sen.z2 - sen.z1) > 0.5 then
+			local oy = jimenOf(sen.x1, sen.z1, 0)
 			table.insert(tai.obi, {
 				x1 = sen.x1,
 				y1 = oy,
@@ -520,9 +608,9 @@ end
 local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 	local shurui = setsu.shurui
 	local params = Config.Tobidogu
+	-- 煙と音は 1 隊に 1 つ、1 本目の帯の元に出す。遮りと当たりの向きは、帯ごとの元（撃ち手）から測る（#503）
 	local ox, oz = tai.ox, tai.oz
-	local oy = jimenOf(ox, oz, 0)
-	local moto = Vector3.new(ox, oy + 3, oz)
+	local moto = Vector3.new(ox, jimenOf(ox, oz, 0) + 3, oz)
 	local aite = Gun.opponentOf(butai.gun)
 	local mitooshi = mitooshiOf(butai.gun)
 	local kekka: Kekka = {
@@ -536,11 +624,11 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 		sho = 0,
 		heisu = 0,
 	}
-	-- 隊と相手 (x, z) の間が遮られているか（遮る物の箱・花吹雪などの領域・壁と岩）
-	local function saegirareru(x: number, z: number): boolean
-		local saegi = Tobidogu.hakoSaegiru(hako, ox, oz, x, z)
-			or Saegiri.saegiru(ox, oz, x, z)
-			or not mitooshi(ox, oz, x, z)
+	-- 帯の元 (sx, sz) と相手 (x, z) の間が遮られているか（遮る物の箱・花吹雪などの領域・壁と岩）
+	local function saegirareru(sx: number, sz: number, x: number, z: number): boolean
+		local saegi = Tobidogu.hakoSaegiru(hako, sx, sz, x, z)
+			or Saegiri.saegiru(sx, sz, x, z)
+			or not mitooshi(sx, sz, x, z)
 		if saegi then
 			kekka.saegi += 1
 		end
@@ -556,6 +644,8 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 	for index, sen in tai.sen do
 		-- プレイヤーは、切る前の帯の中にいて当たらなかった時も、遮られたと記録する（帯は遮る物の手前で切ってある）
 		local motoSen = tai.moto[index] or sen
+		local sx, sz = sen.x1, sen.z1
+		local senMoto = Vector3.new(sx, jimenOf(sx, sz, 0) + 3, sz)
 		for _, member in members do
 			local position = member.root.Position
 			local name = member.player.Name
@@ -563,12 +653,12 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 				if not Tobidogu.obiNoNaka(sen, position.X, position.Z, params.PlayerHankei) then
 					kekka.saegi += 1
 					kekka.player[name] = "Saegiri"
-				elseif saegirareru(position.X, position.Z) then
+				elseif saegirareru(sx, sz, position.X, position.Z) then
 					kekka.player[name] = "Saegiri"
 				else
 					sumi[member.player] = true
 					local outcome = DamageService.damage(member.player, {
-						origin = moto,
+						origin = senMoto,
 						power = shurui.Iryoku,
 						reaction = shurui.Reaction,
 						guardWaru = shurui.GuardWaru,
@@ -584,10 +674,10 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 			if not sumi[target.ref] and Tobidogu.obiNoNaka(sen, position.X, position.Z, target.radius) then
 				sumi[target.ref] = true
 				if
-					not saegirareru(position.X, position.Z)
+					not saegirareru(sx, sz, position.X, position.Z)
 					and EnemyService.damage(target.ref, amount, nil, {
 						reaction = shurui.Reaction,
-						origin = moto,
+						origin = senMoto,
 						force = 0,
 					})
 				then
@@ -604,10 +694,10 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 				and Tobidogu.obiNoNaka(sen, jonin.position.x, jonin.position.z, params.ShoHankei)
 			then
 				sumi[jonin.id] = true
-				if not saegirareru(jonin.position.x, jonin.position.z) then
+				if not saegirareru(sx, sz, jonin.position.x, jonin.position.z) then
 					local ataeta = JoninService.damage(jonin.id, shurui.Iryoku, nil, {
 						reaction = shurui.Reaction,
-						origin = moto,
+						origin = senMoto,
 						force = 0,
 					}, `Tobidogu:{butai.id}`)
 					if ataeta > 0 then
@@ -623,7 +713,7 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 				and not other.fukuhei
 				and other.heisu > 0
 				and Tobidogu.obiNoNaka(sen, other.position.x, other.position.z, params.ButaiHankei)
-				and not saegirareru(other.position.x, other.position.z)
+				and not saegirareru(sx, sz, other.position.x, other.position.z)
 			then
 				local loss = Tobidogu.heisuSongai(shurui, other.heisu - GeninKotaiService.countOf(other.id))
 				if loss > 0 and ButaiService.changeHeisu(other.id, -loss) then
@@ -1060,13 +1150,25 @@ local function tick()
 			local mato: { Tobidogu.Ten } = {}
 			local hon = 0
 			local miseru = false
+			local uchite: { Tobidogu.Ten } = {}
 			local jotai = tai.tai.jotai
 			if yurusu and (jotai == "Machi" or (jotai == "Komenaoshi" and now >= tai.tai.made)) then
 				local ox, oz = butai.position.x, butai.position.z
 				mato = Tobidogu.matoErabu(ox, oz, kohoOf(butai, mitooshiOf(butai.gun)), shurui.Shatei, shurui.Hon)
 				if #mato > 0 then
 					miseru = miseruKa(ox, oz)
-					hon = if miseru then math.min(shurui.Hon, Tobidogu.wakuOf(dashiteiruKazu())) else shurui.Hon
+					if miseru then
+						-- 見せる隊は、構えた撃ち手の体の数までしか帯を出さない。1 人もいなければ狙わず、体を先に出させる（#503）
+						uchite = uchiteOf(butai.id, setsu)
+						hon = math.min(shurui.Hon, Tobidogu.wakuOf(dashiteiruKazu()), #uchite)
+						if #uchite == 0 and not yobuOf[butai.id] and ButaiService.wakuSakiOf(butai.id) == nil then
+							if ButaiService.setWakuSaki(butai.id, Config.Tobidogu.UteYobu) then
+								yobuOf[butai.id] = true
+							end
+						end
+					else
+						hon = shurui.Hon
+					end
 				end
 			end
 			local susumi = Tobidogu.susumu(
@@ -1082,13 +1184,16 @@ local function tick()
 				local serverNow = workspace:GetServerTimeNow()
 				tai.hajimeS = serverNow
 				tai.madeS = serverNow + (tai.tai.made - now)
-				nerau(butai, setsu, tai, mato, hon, miseru)
+				nerau(butai, setsu, tai, mato, hon, miseru, uchite)
 				kawatta = #tai.obi > 0 or kawatta
 			elseif susumi == "Utsu" then
 				-- 込め直しの始まりは、撃つ時刻（狙う様子の終わる時刻）で書く（端末の撃つ姿が、合図の前後で飛ばない）
 				tai.hajimeS = tai.madeS
 				tai.madeS = workspace:GetServerTimeNow() + (tai.tai.made - now)
-				utsu(butai, setsu, tai)
+				-- 帯を出した斉射は、撃つ瞬間に構えた撃ち手が 1 人もいなければ撃たない（#503。狙う間に全部倒れた）
+				if not tai.miseta or #EnemyService.kamaeOf(butai.id) > 0 then
+					utsu(butai, setsu, tai)
+				end
 				kawatta = taiNoObiWoKesu(tai) or kawatta
 			elseif susumi == "Yameru" then
 				kawatta = taiNoObiWoKesu(tai) or kawatta
@@ -1100,6 +1205,14 @@ local function tick()
 		if not iru[id] then
 			kawatta = #tai.obi > 0 or kawatta
 			taiOf[id] = nil
+		end
+	end
+	-- 撃ち手の体を先に出させていた部隊（#503）は、体が出たか、部隊がいなくなったか、近くに誰もいなくなったら優先を外す
+	for id in yobuOf do
+		local butai = ButaiService.get(id)
+		if not butai or #EnemyService.kamaeOf(id) > 0 or not miseruKa(butai.position.x, butai.position.z) then
+			yobuOf[id] = nil
+			ButaiService.setWakuSaki(id, nil)
 		end
 	end
 	if kawatta then
@@ -1185,6 +1298,7 @@ local function reset(stageId: string?)
 	ameShiken = false
 	maeAme = nil
 	ameSerifuKazu = 0
+	table.clear(yobuOf)
 	hajime = os.clock()
 	haichiNiAru = false
 	Saegiri.kesu()
@@ -1477,6 +1591,8 @@ local function registerDebugCommands()
 			.. "yokoMin〜yokoMax・席に着いていない体の内訳 mada（反応の最中 hanno・席が将の穴か遮る物に掛かっている kakari・"
 			.. "止まったまま着いていない tsumari・歩いている aruki。全員が着いていれば無い）・席をもらえずに後ろで待つ machi・"
 			.. "席の四角（本山の鉄砲櫓の屋根の下）のある隊は四角の中に立つ体の数 shikaku）。"
+			.. "撃ち手（#503）: 構えた体の数 uchite・そのうち建物の撃ち口に立つ数 kuchi・体を先に出させているか yobu・"
+			.. "狙っている帯の元 moto（[x, z] の並び）。"
 			.. "kumi は端末へ知らせている隊の合図の文字列"
 			.. "（個体を出している隊だけ）、obi は出している帯の合計（上限は obiMax）、"
 			.. "bairitsu は込め直しと予兆の倍率とミニマップに出すか、ame は雨か、hako は遮る物の箱の数、en は時間で消える"
@@ -1558,6 +1674,30 @@ local function registerDebugCommands()
 							then { math.round(item.retsuX * 100) / 100, math.round(item.retsuZ * 100) / 100 }
 							else false,
 						kotai = EnemyService.mochibaYosuOf(butai.id),
+						-- 撃ち手（#503）: 構えた体の数 uchite と、そのうち建物の撃ち口に立つ数 kuchi、体を先に出させているか
+						-- yobu、狙っている帯の元 moto（{ x, z } の並び。帯が無ければ空）
+						uchite = #EnemyService.kamaeOf(butai.id),
+						kuchi = (function(): number
+							local kazu = 0
+							local kuchiList = uchiguchiSekaiOf(setsu)
+							for _, ten in uchiteOf(butai.id, setsu) do
+								for _, k in kuchiList do
+									if k.x == ten.x and k.z == ten.z then
+										kazu += 1
+										break
+									end
+								end
+							end
+							return kazu
+						end)(),
+						yobu = yobuOf[butai.id] == true,
+						moto = (function(): { { number } }
+							local list = {}
+							for _, sen in if item then item.sen else {} do
+								table.insert(list, { round1(sen.x1), round1(sen.z1) })
+							end
+							return list
+						end)(),
 					}
 				end
 			end

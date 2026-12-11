@@ -33,6 +33,9 @@
 --
 -- 本山の鉄砲櫓（Yagura）の屋根の下: 屋根付きの鉄砲櫓（TeppoYagura）ごとに、屋根の下の四角を yaneShitaOf が返し、同じ所に
 -- 見えない板（名前 YaneShita）を置く（#407 の屋根の下の印が読める）
+-- 撃ち口（#503）: 屋根付きの鉄砲櫓の胸壁の狭間（TeppoSama）の水平の位置を uchiguchiOf が返す（部品は足さない。配置の部隊の
+-- 飛び道具の欄 uchiguchi へ写す。射線の帯の元になる点）。平野の柵の狭間（SakuSama。地面から 13.4）と雑賀の本陣の大櫓の窓
+-- （20.6）は、兵の体が立てる高さでないので返さない
 --
 -- 本山（KARUI の 4 拠点と、Kido の門 2 つとその壁）は特に軽く作る（#423 の PM判断 2026-12-08。本山の櫓の前の描く数は、敵の
 -- 体だけで伊賀3 の最大を超えている）
@@ -302,6 +305,8 @@ export type YaneShita = {
 	shita: number,
 	ue: number,
 }
+-- 撃ち口（#503。鉄砲櫓の胸壁の狭間の、区画の中心からの水平の位置）
+export type Uchiguchi = { kyoten: string, x: number, z: number }
 
 -- 部品の水平の箱・高さ・数（伊賀2 の表と同じ数え方）
 Iga4Jin.hakoOf = Iga2ShinShiro.hakoOf
@@ -333,6 +338,7 @@ type Ba = {
 	sakeru: { { number } },
 	uchiwake: Uchiwake,
 	yaneShita: { YaneShita },
+	uchiguchi: { Uchiguchi },
 	honoo: number,
 	akari: number,
 	-- 軽く作るまとまりの名前
@@ -543,6 +549,10 @@ local function imidake(w: Waku)
 	end
 end
 
+-- 屋根付きの鉄砲櫓の胸壁と狭間の、枠の中の奥行きの位置（v）と、狭間の並び（幅に対する割合）
+Iga4Jin.SAMA_V = -3.4
+Iga4Jin.SAMA_U = { -0.3, 0, 0.3 }
+
 -- 屋根付きの鉄砲櫓（柱 6 本・外の側の胸壁と狭間・桁・板葺きの屋根・雑賀の横幕。兵の立つ土間は空ける）。幅 nagasa・奥行き 8。
 -- 屋根の下の四角を返す（枠の中の u・v の半分の幅と、下・上の高さ）
 local function teppoYagura(w: Waku, nagasa: number): (number, number, number, number)
@@ -552,9 +562,9 @@ local function teppoYagura(w: Waku, nagasa: number): (number, number, number, nu
 			D.hako(w, "TeppoHashira", u, -Iga4Jin.NE, v, 0.9, 13 + Iga4Jin.NE, 0.9, IRO.KI_KOI, "Wood")
 		end
 	end
-	D.hako(w, "TeppoMune", 0, 0, -3.4, nagasa - 1.2, 4.6, 0.5, ITA, "WoodPlanks")
+	D.hako(w, "TeppoMune", 0, 0, Iga4Jin.SAMA_V, nagasa - 1.2, 4.6, 0.5, ITA, "WoodPlanks")
 	for index = -1, 1 do
-		D.hako(w, "TeppoSama", index * nagasa * 0.3, 2.4, -3.4, 0.8, 1.6, 0.7, IRO.MADO, "SmoothPlastic")
+		D.hako(w, "TeppoSama", index * nagasa * 0.3, 2.4, Iga4Jin.SAMA_V, 0.8, 1.6, 0.7, IRO.MADO, "SmoothPlastic")
 	end
 	for _, v in { -3.4, 3.4 } do
 		D.hako(w, "TeppoKeta", 0, 12, v, nagasa, 1, 1, IRO.KI_KOI, "Wood")
@@ -692,6 +702,15 @@ local TATEMONO: { [string]: Tatemono } = {
 				shita = shita,
 				ue = ue,
 			})
+			-- 胸壁の狭間（#503。枠の中の (u, v) を世界の向きへ。D.hako と同じ回し方）
+			for _, wari in Iga4Jin.SAMA_U do
+				local u, v = wari * 18, Iga4Jin.SAMA_V
+				table.insert(ba.uchiguchi, {
+					kyoten = kyoten,
+					x = marume(w.x + u * w.c + v * w.s),
+					z = marume(w.z - u * w.s + v * w.c),
+				})
+			end
 		end,
 	},
 	Oyagura = { haba = 9.4, soto = 4.3, uchi = 4.3, tooku = true, tsukuru = oyagura },
@@ -1413,7 +1432,7 @@ local function kiteiTakasa(): Takasa
 end
 
 -- 部品の並び・数の内訳・屋根の下の四角を組む
-local function kumu(kosei: Kosei, takasa: Takasa?): ({ Buhin }, Uchiwake, { YaneShita })
+local function kumu(kosei: Kosei, takasa: Takasa?): ({ Buhin }, Uchiwake, { YaneShita }, { Uchiguchi })
 	local k = D.kumiOf(kosei, 423)
 	k.honoo = { Jin = 0, Dogu = 0 }
 	k.akari = {}
@@ -1423,6 +1442,7 @@ local function kumu(kosei: Kosei, takasa: Takasa?): ({ Buhin }, Uchiwake, { Yane
 		sakeru = kosei.sakeru or {},
 		uchiwake = { kyoten = {}, mon = {}, kabe = {} },
 		yaneShita = {},
+		uchiguchi = {},
 		honoo = Iga4Jin.HONOO_MAX,
 		akari = Iga4Jin.AKARI_MAX - Iga4Jin.HONOO_MAX,
 		karui = {},
@@ -1444,7 +1464,7 @@ local function kumu(kosei: Kosei, takasa: Takasa?): ({ Buhin }, Uchiwake, { Yane
 			buhin.material = Iga4Jin.KARUI_ZAIRYO[buhin.material] or buhin.material
 		end
 	end
-	return k.list, ba.uchiwake, ba.yaneShita
+	return k.list, ba.uchiwake, ba.yaneShita, ba.uchiguchi
 end
 
 -- 部品の並びを組む（Roblox に依存しない。同じ構成と同じ地面の高さからは同じ並びを返す）。takasa は地面の高さ（省くと、
@@ -1474,6 +1494,12 @@ function Iga4Jin.yaneShitaOf(kosei: Kosei, takasa: Takasa?): { YaneShita }
 		item.ue = marume(item.ue + jimen)
 	end
 	return yaneShita
+end
+
+-- 撃ち口（#503。屋根付きの鉄砲櫓ごとの胸壁の狭間 3 つの水平の位置。区画の中心から）
+function Iga4Jin.uchiguchiOf(kosei: Kosei, takasa: Takasa?): { Uchiguchi }
+	local _, _, _, uchiguchi = kumu(kosei, takasa)
+	return uchiguchi
 end
 
 -- 配置の構成（Haichi.luau の定義）から、読む形を作る。サーバーが置く物の場所と、その周りを空ける四角は、伊賀3 の表と同じ

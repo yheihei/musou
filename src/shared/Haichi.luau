@@ -130,7 +130,9 @@ export type Butai = {
 	-- 乱れて撃たない）。yane は屋根の下の印（本山の鉄砲櫓。雨でも撃てる）。再編・増援で作り直した部隊も、同じ軍団なら同じ
 	-- 欄（tobidoguOf）。兵数・方針・交戦は変えない。どちらの軍の部隊にも書ける。省くと今までどおり（撃たない）。
 	-- shikaku は席を配る四角（#425。伊賀4 の本山の鉄砲櫓の屋根の下。HeiKumiNarabi.luau）: 書くと、隊の個体の並びの席を
-	-- 帯の元の後ろの列でなく、この四角の中だけに配る（入りきらない体は後ろで待つ）。省くと今までどおりの列
+	-- 帯の元の後ろの列でなく、この四角の中だけに配る（入りきらない体は後ろで待つ）。省くと今までどおりの列。
+	-- uchiguchi は建物の撃ち口（#503。鉄砲櫓の胸壁の狭間。拠点の中心からの点）: 構えた体が点から Config.luau の Tobidogu 節の
+	-- UchiguchiHankei の内に立っていれば、帯をその点から出す（立っていなければ体から）。省くと帯はいつも構えた体から
 	tobidogu: Tobidogu?,
 	-- 率いる上忍が持ち場を行き来する拠点 ID の並び（#452。伊賀4 のイチヤの伝令。決まりは Ikiki.luau、動かすのは IkikiService）。
 	-- 書くと、防衛の部隊の担当の拠点を、並びの拠点の今の行き先に替えて判断する（道・迎え撃ち・交戦は防衛の部隊のまま。行き先の
@@ -142,7 +144,15 @@ export type Butai = {
 }
 
 -- 部隊の飛び道具の欄（上の Butai の tobidogu）
-export type Tobidogu = { shurui: string, yane: boolean?, shikaku: { SekiShikaku }? }
+export type Tobidogu = {
+	shurui: string,
+	yane: boolean?,
+	shikaku: { SekiShikaku }?,
+	uchiguchi: { UchiguchiTen }?,
+}
+
+-- 建物の撃ち口（#503。拠点 kyoten の中心から見た点 (x, z)。X は東、Z は南が +）
+export type UchiguchiTen = { kyoten: string, x: number, z: number }
 
 -- 席を配る四角（#425。拠点 kyoten の中心から見た真ん中 (x, z)（X は東、Z は南が +）と、東西 sizeX・南北 sizeZ の大きさ）
 export type SekiShikaku = { kyoten: string, x: number, z: number, sizeX: number, sizeZ: number }
@@ -1413,10 +1423,11 @@ local function iga4Teppo(
 	kyoten: string,
 	yane: boolean?,
 	shurui: string?,
-	shikaku: { SekiShikaku }?
+	shikaku: { SekiShikaku }?,
+	uchiguchi: { UchiguchiTen }?
 ): Butai
 	local butai = iga4Boei(id, "Tekigun", jonin, kyoten)
-	butai.tobidogu = { shurui = shurui or "Teppo", yane = yane, shikaku = shikaku }
+	butai.tobidogu = { shurui = shurui or "Teppo", yane = yane, shikaku = shikaku, uchiguchi = uchiguchi }
 	return butai
 end
 
@@ -1425,6 +1436,17 @@ end
 local IGA4_YAGURA_YANE: { SekiShikaku } = {
 	{ kyoten = "Yagura", x = -31.5, z = 47, sizeX = 21, sizeZ = 11 },
 	{ kyoten = "Yagura", x = 31.5, z = 47, sizeX = 21, sizeZ = 11 },
+}
+
+-- 本山の鉄砲櫓の胸壁の狭間 6 つ（#503。櫓 2 棟に 3 つずつ。Iga4Jin.uchiguchiOf と同じ点を、拠点の中心から見た位置で書く。
+-- 櫓の建物を組み直したら、道具で uchiguchiOf を読んで写し直す）
+local IGA4_YAGURA_SAMA: { UchiguchiTen } = {
+	{ kyoten = "Yagura", x = -36.9, z = 50.4 },
+	{ kyoten = "Yagura", x = -31.5, z = 50.4 },
+	{ kyoten = "Yagura", x = -26.1, z = 50.4 },
+	{ kyoten = "Yagura", x = 26.1, z = 50.4 },
+	{ kyoten = "Yagura", x = 31.5, z = 50.4 },
+	{ kyoten = "Yagura", x = 36.9, z = 50.4 },
 }
 
 -- 伊賀4 の雨乞いの祭壇の灯を壊しに来る隊（#405。部隊 ID・将・壊しに行く灯・配置の拠点・出る場所（区画の中心から）・
@@ -1610,7 +1632,7 @@ definitions.Iga4 = {
 		iga4Teppo("TekiTeppo3", "KariTeppo3", "SakuHigashi"),
 		iga4Teppo("TekiTeppo4", "KariTeppo4", "OneGuchi"),
 		iga4Teppo("TekiTeppo5", "KariTeppo5", "OneTeppo"),
-		iga4Teppo("TekiTeppo6", "KariTeppo6", "Yagura", true, "TeppoYagura", IGA4_YAGURA_YANE),
+		iga4Teppo("TekiTeppo6", "KariTeppo6", "Yagura", true, "TeppoYagura", IGA4_YAGURA_YANE, IGA4_YAGURA_SAMA),
 		iga4Teppo("TekiTeppo7", "KariTeppo7", "Norito"),
 		iga4Teppo("TekiTeppo8", "KariTeppo8", "KohakuJin"),
 		-- 雨乞いの祭壇の灯を壊しに来る隊（#405。4 段が済んだ時に出る。出る場所は区画の中心から）。影分身は東の沢から
