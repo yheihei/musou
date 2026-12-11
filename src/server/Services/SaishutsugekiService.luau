@@ -10,7 +10,7 @@
 -- - 安全な拠点が無ければ、味方軍の本陣の退避地点の目印（HaichiService.getTaihiChiten）のうち安全で立てる地点、
 --   それも無ければ本陣の退避側（本陣の大きさで決まる）から出し、Config.luau の Stage 節の SaishutsugekiHogo 秒の保護を付ける
 --   （DamageService.protect。攻撃・奥義・秘計をサーバーが受け付けると外れる）。安全な拠点が無いことだけでは負けにしない
--- - 所有・つながり・安全・足場は、出現し直す直前（周りの読み込みを待った後）に選び直す（PlayerService.spawnAtSpot の resolve）
+-- - 所有・つながり・安全・足場は、出現し直す直前に選び直す（PlayerService.spawnAtSpot の resolve）
 -- - 負けの決まり（兵力0、本陣の陥落と首領の撃破による戦闘のフェーズの終わり）を先に見る。退避は味方軍の本陣があるときだけ
 -- - 再出撃のたびに、出した拠点・決め方・外した拠点と退避地点と理由を出力の [Saishutsugeki] の行に書き、窓口の DumpHeiryoku でも返す
 --

@@ -42,10 +42,9 @@ local PartyService = require(script.Parent.PartyService)
 
 local PlayerService = {}
 
--- 出撃などで出現し直す前に、出現位置の周りを読み込ませるのを待つ秒数の上限
-local STREAM_TIMEOUT = 5
--- 出現し直す直前に選び直した位置が、これより離れていたらその周りも読み込ませる（スタッド）
-local RESTREAM_DISTANCE = 30
+-- 出現位置の周りは先に読み込ませない（RequestStreamAroundAsync を使わない）。先に読み込ませた地形は、遠景の粗い形で
+-- 描かれたまま残り、急な山の脇で面が持ち上がって体が埋まって見える（草も出ない。データと当たりは正しい）。体が着いて
+-- から読み込む分は細かく描かれる。着いた所が読み込まれるまでは StreamingIntegrityMode が体を止める
 
 -- 立たせる位置と向き。onGround なら cframe の高さが足場の高さ（再出撃の足場の検査で選んだ面）で、
 -- 地面はその上下 Stage 節の SaishutsugekiAshibaStep の間だけを探す（真上の屋根や柵の上に立たせない）。
@@ -236,16 +235,6 @@ local function endSpawn(player: Player, token: number)
 	end
 end
 
--- 出現位置の周りをクライアントへ読み込ませる。読み込めなくても続ける
-local function streamAround(player: Player, position: Vector3)
-	local streamed, streamError = pcall(function()
-		player:RequestStreamAroundAsync(position, STREAM_TIMEOUT)
-	end)
-	if not streamed then
-		warn(`PlayerService: {player.Name} の出現位置の周りを読み込めなかった: {streamError}`)
-	end
-end
-
 -- spot の地面の高さ。無ければ nil
 local function groundOf(spot: Spot): number?
 	local position = spot.cframe.Position
@@ -276,22 +265,12 @@ local function spawnAtNow(
 	resolve: Resolve?,
 	precheck: boolean
 ): boolean
-	streamAround(player, spot.cframe.Position)
 	if not player.Parent or spawnTokens[player] ~= token then
 		return false
 	end
-	-- 周りを読み込む間に戦場が変わることがあるので、出現し直す直前に位置を選び直す（再出撃の安全の判定）。
-	-- 選び直した位置が離れていれば、その周りも読み込ませ、その間にも変わるので、もう一度だけ選び直す
-	-- （2回目は読み込みを待たない）
+	-- 出現し直す直前に位置を選び直す（再出撃の安全の判定）
 	if resolve then
 		local again = resolve()
-		if again and (again.cframe.Position - spot.cframe.Position).Magnitude > RESTREAM_DISTANCE then
-			streamAround(player, again.cframe.Position)
-			if not player.Parent or spawnTokens[player] ~= token then
-				return false
-			end
-			again = resolve() or again
-		end
 		if again then
 			spot = again
 		end
@@ -360,14 +339,14 @@ end
 
 -- 出現し直して、cframe の位置に cframe の向き（水平の成分）で立たせる。高さは地面（真上から探す）に合わせる。
 -- characterId を渡すと、使うキャラクターをそれに変えてから出現し直す。
--- StreamingEnabled なので、先に出現位置の周りをクライアントへ読み込ませる。出現し直すまで待つ。
+-- 出現し直すまで待つ（周りは先に読み込ませない。ファイルの頭の説明）。
 -- 出現し直して地面に立たせられたら true を返す（地面が無ければ、出現し直していても false）
 function PlayerService.spawnAt(player: Player, cframe: CFrame, characterId: string?): boolean
 	return spawnWith(player, { cframe = cframe }, characterId, nil, false)
 end
 
 -- 再出撃で、spot に立たせる。spawnAt と違い、出現し直す前に地面を確かめ、無ければ出現し直さずに false を返す
--- （倒れたままにして、呼び直しを待つ）。resolve を渡すと、読み込みを待った後、出現し直す直前に呼び、
+-- （倒れたままにして、呼び直しを待つ）。resolve を渡すと、出現し直す直前に呼び、
 -- 返した場所に立たせる（nil ならそのまま）。出現し直して地面に立たせられたら true
 function PlayerService.spawnAtSpot(player: Player, spot: Spot, resolve: Resolve?): boolean
 	return spawnWith(player, spot, nil, resolve, true)
