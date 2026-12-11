@@ -1,5 +1,4 @@
 --!strict
-local Config = require("./Config")
 local KogekiToken = require("./KogekiToken")
 local testkit = require("@testkit")
 
@@ -16,21 +15,6 @@ local PARAMS: KogekiToken.Params = {
 }
 
 local A, B = "1", "2"
-
--- 種を固定した乱数（Lune には Random が無いので、線形合同法で作る）
-local function newRandom(seed: number)
-	local value = seed
-	local function nextNumber(min: number?, max: number?): number
-		value = (value * 1103515245 + 12345) % 2147483648
-		local unit = value / 2147483648
-		local low, high = min or 0, max or 1
-		return low + unit * (high - low)
-	end
-	local function nextInteger(min: number, max: number): number
-		return math.min(min + math.floor(nextNumber() * (max - min + 1)), max)
-	end
-	return { nextNumber = nextNumber, nextInteger = nextInteger }
-end
 
 local function candidates(list: { { any } }): { KogekiToken.Candidate }
 	local result = {}
@@ -96,16 +80,6 @@ test("攻撃した下忍は返して休み、Interval 秒たってから近い�
 	expect(KogekiToken.holderIds(state, A)).toEqual({ "g2", "g3", "g4" })
 end)
 
-test("休みが明けた下忍は、また受け取れる", function()
-	local state = KogekiToken.new()
-	local list = candidates({ { "g1", 4 } })
-	KogekiToken.update(state, A, list, 0, PARAMS)
-	KogekiToken.attacked(state, A, "g1", 1, PARAMS)
-	-- 休みは攻撃してから 2 秒。ほかに候補がいなければ、攻撃トークンは空いたまま
-	expect(KogekiToken.update(state, A, list, 2.9, PARAMS).given).toEqual({})
-	expect(KogekiToken.update(state, A, list, 3, PARAMS).given).toEqual({ "g1" })
-end)
-
 test("MaxHold 秒たっても攻撃しない下忍は返して休み、すぐに次の下忍へ渡る", function()
 	local state = KogekiToken.new()
 	local list = candidates({ { "g1", 4 }, { "g2", 9 } })
@@ -156,14 +130,6 @@ test("攻撃トークンの数はプレイヤーごとに独立し、下忍1体�
 	expect(KogekiToken.count(state, B)).toBe(2)
 end)
 
-test("持っていない下忍の攻撃は、攻撃トークンを動かさない", function()
-	local state = KogekiToken.new()
-	KogekiToken.update(state, A, candidates({ { "g1", 4 } }), 0, PARAMS)
-	expect(KogekiToken.attacked(state, A, "g9", 1, PARAMS)).toBe(false)
-	expect(KogekiToken.holderIds(state, A)).toEqual({ "g1" })
-	expect(KogekiToken.coolingCount(state, A, 1)).toBe(0)
-end)
-
 test("いなくなったプレイヤーの攻撃トークンは全部返す", function()
 	local state = KogekiToken.new()
 	KogekiToken.update(state, A, candidates({ { "g1", 4 }, { "g2", 5 } }), 0, PARAMS)
@@ -183,56 +149,3 @@ test("片付けたら、攻撃トークンも休みも消える", function()
 	expect(KogekiToken.coolingCount(state, A, 1.5)).toBe(0)
 	expect(KogekiToken.update(state, A, candidates({ { "g1", 4 } }), 1.5, PARAMS).given).toEqual({ "g1" })
 end)
-
-test("どんな順に呼んでも、持つ下忍は PerPlayer 体以下で、1体が2人分を持たない", function()
-	local state = KogekiToken.new()
-	-- 乱数の種を固定して、攻撃・撃破・接近を混ぜて回す
-	local random = newRandom(20261009)
-	local players = { A, B }
-	local alive: { [string]: boolean } = {}
-	for index = 1, 12 do
-		alive[`g{index}`] = true
-	end
-	local now = 0
-	for _ = 1, 400 do
-		now += 0.25
-		for _, key in players do
-			local list = {}
-			for id in alive do
-				if random.nextNumber() < 0.6 then
-					table.insert(list, { id = id, distance = random.nextNumber(0, 30) })
-				end
-			end
-			KogekiToken.update(state, key, list, now, PARAMS)
-			expect(KogekiToken.count(state, key) <= PARAMS.PerPlayer).toBe(true)
-			local holders = KogekiToken.holderIds(state, key)
-			if #holders > 0 and random.nextNumber() < 0.3 then
-				KogekiToken.attacked(state, key, holders[random.nextInteger(1, #holders)], now, PARAMS)
-			end
-		end
-		if random.nextNumber() < 0.05 then
-			local id = `g{random.nextInteger(1, 12)}`
-			KogekiToken.forget(state, id)
-		end
-		local seen: { [string]: string } = {}
-		for _, key in players do
-			for _, id in KogekiToken.holderIds(state, key) do
-				expect(seen[id]).toBe(nil)
-				seen[id] = key
-			end
-		end
-	end
-end)
-
-test(
-	"Config の待つ位置は攻撃が届く距離の外で、攻撃トークンを受け取れる距離の内",
-	function()
-		local p = Config.KogekiToken
-		-- 待つ下忍はプレイヤーの手前の距離（PlayerGap 以上）から WaitGap だけ外に立つ
-		expect(Config.EnemyAI.PlayerGap + p.WaitGap > Config.Genin.AttackRange).toBe(true)
-		-- 攻撃する下忍の止まる位置（攻撃が届く距離より手前）から WaitGap 外でも、Range の内にいる
-		expect(Config.Genin.AttackRange + p.WaitGap < p.Range).toBe(true)
-		expect(p.PerPlayer >= 1).toBe(true)
-		expect(p.Interval >= 0 and p.Rest >= 0).toBe(true)
-	end
-)

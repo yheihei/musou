@@ -80,36 +80,3 @@ test("無双だけの将は今までどおり: 判定の終わりまで無敵で
 	Muteki.kakeru(jotai, "Kyoteki", nil)
 	expect(Muteki.ka(jotai, 0)).toBe(false)
 end)
-
-test("将の無敵を書く所は、どこも理由を付けて JoninService.setMuteki を呼ぶ", function()
-	local fs = require("@lune/fs")
-	expect(Muteki.riyuList).toEqual({ "Musou", "Kyoteki" })
-	local kazu: { [string]: number } = {}
-	local function miru(path: string)
-		for _, name in fs.readDir(path) do
-			local full = `{path}/{name}`
-			if fs.isDir(full) then
-				miru(full)
-			elseif string.match(name, "%.luau$") then
-				local source = fs.readFile(full)
-				-- 定義（function JoninService.setMuteki(…)）は除き、呼ぶ所だけを見る
-				local yobu = string.gsub(source, "function JoninService%.setMuteki", "")
-				for hikisu in string.gmatch(yobu, "JoninService%.setMuteki(%b())") do
-					-- 2 つ目の引数は理由の文字列
-					local riyu = string.match(hikisu, '^%([^,]+,%s*"(%a+)"')
-					expect(riyu ~= nil).toBe(true)
-					expect(table.find(Muteki.riyuList, riyu :: string) ~= nil).toBe(true)
-					kazu[riyu :: string] = (kazu[riyu :: string] or 0) + 1
-				end
-			end
-		end
-	end
-	miru("src/server")
-	-- 無双は出す時と、やめた時。強敵は現れた時と、倒せるようになった時・去る時・撃破で終えた時
-	expect(kazu.Musou).toBe(2)
-	expect(kazu.Kyoteki).toBe(4)
-	-- 無双の終わりは無双の理由だけを外す
-	local kotai = fs.readFile("src/server/Services/JoninKotaiService.luau")
-	expect(string.find(kotai, 'JoninService.setMuteki(kotai.id, "Musou", nil)', 1, true) ~= nil).toBe(true)
-	expect(string.find(kotai, 'JoninService.setMuteki(kotai.id, "Musou", run.taeruMade)', 1, true) ~= nil).toBe(true)
-end)

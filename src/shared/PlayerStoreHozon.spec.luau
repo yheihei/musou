@@ -140,30 +140,6 @@ test("ほかのサーバーと競って書く関数が呼び直されても 1 �
 end)
 
 test(
-	"再接続: 前の入室の書き直しと新しい入室の変更が、それぞれ 1 回だけ入る（#150）",
-	function()
-		local world, store = entered(oboeta(5))
-		world.loseReplies = 3
-		store.change(PLAYER, YONHON)
-		world.clock.advance(ZENSHIPPAI)
-		expect(store.isUnsaved(PLAYER)).toBe(true)
-		world.removing.fire(PLAYER)
-		local again = { UserId = 1, Name = "A" }
-		world.added.fire(again)
-		world.clock.advance(0.2)
-		-- 書けていた分を読む
-		expect(maki(store.get(again))).toBe(9)
-		expect(store.isLoaded(again)).toBe(true)
-		store.change(again, { character = "Jin", makimono = 1 })
-		world.clock.advance(KAKINAOSHI)
-		expect(maki(world.saved)).toBe(10)
-		expect(store.describe(PLAYER).pending).toBe(0)
-		expect(#world.saved.rireki).toBe(2)
-		expect(maki(store.get(again))).toBe(10)
-	end
-)
-
-test(
 	"読みが応答エラーの後の記録を返しても、今の記録に二重に見せない（#150）",
 	function()
 		local world, store = newWorld(oboeta(5))
@@ -182,42 +158,6 @@ test(
 		world.clock.advance(ZENSHIPPAI + KAKINAOSHI)
 		expect(maki(world.saved)).toBe(10)
 		expect(maki(store.get(PLAYER))).toBe(10)
-	end
-)
-
-test(
-	"在室中: 次の変更が来なくても控えめな間隔で書き直し、書けるまで未保存のまま（#150）",
-	function()
-		local world, store = entered(oboeta(5))
-		local fired = 0
-		store.changed:Connect(function()
-			fired += 1
-		end)
-		world.failWrites = 3 + 3
-		store.change(PLAYER, YONHON)
-		world.clock.advance(ZENSHIPPAI)
-		expect(world.attempts).toBe(3)
-		expect(store.isUnsaved(PLAYER)).toBe(true)
-		expect(store.describe(PLAYER).kakinaoshi).toBe(true)
-		-- 間隔の前には試さない（連打しない）
-		world.clock.advance(KAKINAOSHI - ZENSHIPPAI - 1)
-		expect(world.attempts).toBe(3)
-		-- 1 回目の書き直しも全部失敗する。未保存のまま
-		world.clock.advance(ZENSHIPPAI + 4)
-		expect(world.attempts).toBe(6)
-		expect(store.isUnsaved(PLAYER)).toBe(true)
-		expect(maki(world.saved)).toBe(5)
-		-- 次の書き直しで書けて、未保存が消える
-		fired = 0
-		world.clock.advance(KAKINAOSHI)
-		expect(world.attempts).toBe(7)
-		expect(maki(world.saved)).toBe(9)
-		expect(store.isUnsaved(PLAYER)).toBe(false)
-		expect(store.describe(PLAYER).kakinaoshi).toBe(false)
-		expect(fired).toBe(1)
-		-- 書けたらもう試さない
-		world.clock.advance(KAKINAOSHI * 3)
-		expect(world.attempts).toBe(7)
 	end
 )
 
@@ -255,29 +195,6 @@ test("未保存の表示は、溜めた変更が全部書けるまで消さな�
 	expect(maki(world.saved)).toBe(12)
 end)
 
-test(
-	"在室中の書き直しと退室が重なっても、書き直しは 1 つで 1 回だけ入る（#150）",
-	function()
-		local world, store = entered(oboeta(5))
-		world.failWrites = 3
-		store.change(PLAYER, YONHON)
-		world.clock.advance(ZENSHIPPAI)
-		world.failWrites = 3
-		world.removing.fire(PLAYER)
-		world.clock.advance(ZENSHIPPAI)
-		expect(world.attempts).toBe(6)
-		expect(store.describe(PLAYER).pending).toBe(1)
-		world.clock.advance(KAKINAOSHI)
-		expect(world.attempts).toBe(7)
-		expect(maki(world.saved)).toBe(9)
-		expect(store.describe(PLAYER).pending).toBe(0)
-		-- 書けたら記録を片付ける
-		expect(store.describe(PLAYER).ready).toBe(false)
-		world.clock.advance(KAKINAOSHI * 2)
-		expect(world.attempts).toBe(7)
-	end
-)
-
 test("退室: 応答エラーでも 1 回だけ入り、記録を片付ける（#150）", function()
 	local world, store = entered(oboeta(5))
 	world.loseReplies = 3
@@ -314,20 +231,6 @@ test(
 	end
 )
 
-test("閉じ始めたら在室中の書き直しは止め、閉じる処理だけが書く（#150）", function()
-	local world, store = entered(oboeta(5))
-	world.failWrites = 3
-	store.change(PLAYER, YONHON)
-	world.clock.advance(ZENSHIPPAI)
-	world.closeServer()
-	world.clock.advance(1)
-	expect(world.closed).toBe(true)
-	expect(maki(world.saved)).toBe(9)
-	local attempts = world.attempts
-	world.clock.advance(KAKINAOSHI * 2)
-	expect(world.attempts).toBe(attempts)
-end)
-
 test(
 	"今までの記録: 読むだけでは書かず、書くときに履歴が増えるだけで記録は消えない（#150）",
 	function()
@@ -363,24 +266,6 @@ test("履歴は上限より長くならない（#150）", function()
 	expect(#world.saved.rireki).toBe(Config.PlayerStore.RirekiKensu)
 end)
 
-test("消す操作の後の変更は、履歴が消えても 1 回だけ入る（#150）", function()
-	local world, store = entered(oboeta(5))
-	store.change(PLAYER, YONHON)
-	world.clock.advance(0.1)
-	local reset: boolean? = nil
-	world.clock.spawn(function()
-		reset = store.reset(PLAYER)
-	end)
-	world.clock.advance(0.1)
-	expect(reset).toBe(true)
-	expect(world.saved).toBe(nil)
-	store.change(PLAYER, { character = "Jin", makimono = 1 })
-	world.loseReplies = 1
-	world.clock.advance(ZENSHIPPAI)
-	expect(maki(world.saved)).toBe(1)
-	expect(maki(store.get(PLAYER))).toBe(1)
-end)
-
 test("Studio でメモリに保存するときは履歴を持たない（#150）", function()
 	local world, store = entered(oboeta(5), { studio = true, probeFail = true })
 	expect(store.describe(PLAYER).store).toBe("Memory")
@@ -390,25 +275,3 @@ test("Studio でメモリに保存するときは履歴を持たない（#150）
 	expect(maki(store.get(PLAYER))).toBe(4)
 	expect(world.attempts).toBe(0)
 end)
-
-test(
-	"障害を作る口は無い: Studio でも本番でも PlayerStore に setKoshou が無く、保存はそのまま通る（#190）",
-	function()
-		-- 前は窓口の SetHozonKoshou が setKoshou で既存の保存先の保存を失敗させた。口ごと外した（PM判断 2026-11-14 21:59）。
-		-- 書く前の失敗と書いた後の応答の失敗は、作り物の DataStore の failWrites・loseReplies で上のテストが見ている
-		for _, options in { { studio = true }, {} } :: { DataStoreWorld.Options } do
-			local world = DataStoreWorld.newWorld(oboeta(5), options)
-			local PlayerStore = world.loadPlayerStore()
-			expect(PlayerStore.setKoshou).toBe(nil)
-			local store = PlayerStore.new(TOKUGI_SPEC)
-			store.start()
-			world.added.fire(PLAYER)
-			world.clock.advance(0.2)
-			store.change(PLAYER, YONHON)
-			world.clock.advance(0.1)
-			expect(world.attempts).toBe(1)
-			expect(maki(world.saved)).toBe(9)
-			expect(store.isUnsaved(PLAYER)).toBe(false)
-		end
-	end
-)

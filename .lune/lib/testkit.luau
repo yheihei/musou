@@ -123,12 +123,6 @@ function testkit.expect(actual: any): Expectation
 	}
 end
 
--- リポジトリの直下からの相対パスで JSON を読む（default.project.json との突き合わせなどに使う）。
--- ファイルの読み込みは .lune/test.luau が差し込む
-function testkit.readJson(_path: string): any
-	error("testkit.readJson は lune run test から実行したときだけ使える")
-end
-
 -- リポジトリの直下からの相対パスでファイルを読み、中身をそのまま返す。無ければ nil。
 -- 画像の大きさの確かめなどに使う。ファイルの読み込みは .lune/test.luau が差し込む
 function testkit.readFile(_path: string): string?

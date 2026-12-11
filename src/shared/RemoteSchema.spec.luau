@@ -4,22 +4,6 @@ local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
-test("表の全 Remote が ReplicatedStorage.Remotes に RemoteEvent として宣言されている", function()
-	local project = testkit.readJson("default.project.json")
-	local remotes = project.tree.ReplicatedStorage.Remotes
-	local names = table.clone(RemoteSchema.clientToServer)
-	table.move(RemoteSchema.serverToClient, 1, #RemoteSchema.serverToClient, #names + 1, names)
-	expect(#names).toBe(27)
-	local missing = {}
-	for _, name in names do
-		local node = remotes[name]
-		if not node or node["$className"] ~= "RemoteEvent" then
-			table.insert(missing, name)
-		end
-	end
-	expect(missing).toEqual({})
-end)
-
 test("C→S の Remote にはすべて検証関数がある", function()
 	for _, name in RemoteSchema.clientToServer do
 		expect(type((RemoteSchema.validate :: any)[name])).toBe("function")

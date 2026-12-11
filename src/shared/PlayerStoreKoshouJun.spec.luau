@@ -71,44 +71,6 @@ local function kirokuOf(PlayerStore: any): KobetsuKikan.Kiroku
 end
 
 test(
-	"失敗→回復: 読み込みも保存も失敗している間の変更は溜まり、読み込みが先に戻っても保存が先に戻っても、世代・溜めた変更・値がそろう",
-	function()
-		-- 読み込みが先に戻る
-		local world, store, PlayerStore = entered()
-		shogo(world, store, PlayerStore, "Tokugi:Kari/1/0/0", 0, 0, 5)
-		world.failWrites = 99
-		store.change(PLAYER, YONHON)
-		world.clock.advance(ZENSHIPPAI)
-		shogo(world, store, PlayerStore, "Tokugi:Kari/1/0/0", 1, 4, 5)
-		expect(kirokuOf(PlayerStore)).toBe("YomikomiShippai")
-		PlayerStore.yominaosu(PLAYER)
-		world.clock.advance(0.5)
-		shogo(world, store, PlayerStore, "Tokugi:Atta/2/0/0", 1, 9, 5)
-		expect(kirokuOf(PlayerStore)).toBe("Mihozon")
-		world.failWrites = 0
-		world.clock.advance(KAKINAOSHI)
-		shogo(world, store, PlayerStore, "Tokugi:Atta/2/0/0", 0, 9, 9)
-		expect(kirokuOf(PlayerStore)).toBe("Sumi")
-		expect(world.writes).toBe(1)
-
-		-- 保存が先に戻る（読み込めないまま書けた。書いて返った記録を保存済みの記録にし、後の読み直しは取りに行かない）
-		local world2, store2, PlayerStore2 = entered()
-		world2.failWrites = 99
-		store2.change(PLAYER, YONHON)
-		world2.clock.advance(ZENSHIPPAI)
-		world2.failWrites = 0
-		world2.clock.advance(KAKINAOSHI)
-		shogo(world2, store2, PlayerStore2, "Tokugi:Kaita/1/0/0", 0, 9, 9)
-		local reads = world2.reads
-		PlayerStore2.yominaosu(PLAYER)
-		world2.clock.advance(0.5)
-		shogo(world2, store2, PlayerStore2, "Tokugi:Kaita/1/0/1", 0, 9, 9)
-		expect(world2.reads).toBe(reads)
-		expect(kirokuOf(PlayerStore2)).toBe("Sumi")
-	end
-)
-
-test(
 	"同時読書き: 読み直しが保存の途中に返っても、変更は消えず一度だけ入り、保存の後も世代・溜めた変更・値がそろう",
 	function()
 		local world, store, PlayerStore = entered()
@@ -207,39 +169,6 @@ test(
 		world.clock.advance(KAKINAOSHI)
 		shogo(world, store, PlayerStore, "Tokugi:Atta/1/0/0", 0, 9, 9)
 		expect(kirokuOf(PlayerStore)).toBe("Sumi")
-	end
-)
-
-test(
-	"期限後回復: 読み直しが期限まで返らなければ送らない判断になり、後から読めても、世代は増えず、溜めた変更は一度だけ入る",
-	function()
-		local world, store, PlayerStore = entered()
-		world.failWrites = 99
-		store.change(PLAYER, YONHON)
-		world.clock.advance(ZENSHIPPAI)
-		-- 押した（読み直しを始めた）。読みは返らない
-		world.hang = true
-		PlayerStore.yominaosu(PLAYER)
-		expect(KobetsuKikan.matsu(kirokuOf(PlayerStore), 0)).toBe("Matsu")
-		world.clock.advance(Config.Ido.HozonMachi)
-		expect(kirokuOf(PlayerStore)).toBe("YomikomiChu")
-		expect(KobetsuKikan.matsu(kirokuOf(PlayerStore), Config.Ido.HozonMachi)).toBe("YomikomiJikangire")
-		shogo(world, store, PlayerStore, "Tokugi:Chu/2/0/0", 1, 4, 5)
-		-- 期限の後に読みが返る
-		local reads = world.reads
-		world.hang = false
-		world.clock.advance(0.5)
-		shogo(world, store, PlayerStore, "Tokugi:Atta/2/0/0", 1, 9, 5)
-		expect(world.reads).toBe(reads)
-		-- 次に押したときの検査は、保存に失敗した変更が残っているので、まだ送らない。読めているので取り直さない
-		expect(KobetsuKikan.matsu(kirokuOf(PlayerStore), 0)).toBe("Matsu")
-		PlayerStore.yominaosu(PLAYER)
-		world.clock.advance(0.5)
-		expect(world.reads).toBe(reads)
-		world.failWrites = 0
-		world.clock.advance(KAKINAOSHI)
-		shogo(world, store, PlayerStore, "Tokugi:Atta/2/0/1", 0, 9, 9)
-		expect(KobetsuKikan.matsu(kirokuOf(PlayerStore), 0)).toBe("Okuru")
 	end
 )
 

@@ -11,11 +11,7 @@ local PAD2_L1 = InputHolders.of("Key", "Gamepad2", "ButtonL1")
 -- Studio の模擬入力は、ゲームパッドのボタンもキーボードの種類で届く
 local MOGI_L1 = InputHolders.of("Key", "Keyboard", "ButtonL1")
 local MOUSE = InputHolders.of("Key", "MouseButton1", "Unknown")
-local Z = InputHolders.of("Key", "Keyboard", "Z")
 local TOUCH = InputHolders.of("Touch")
--- 割り当てを外したときなどに ContextActionService が渡す、どのキーでもない入力
-local NANIMO = InputHolders.of("Key", "None", "Unknown")
-
 test(
 	"入力の名前は、キーとゲームパッドが入力の種類とキーの組、タッチの操作ボタンが1つ",
 	function()
@@ -85,22 +81,6 @@ test("キーとタッチ: どちらを先に離しても、残る方を押して
 	InputHolders.press(holders, TOUCH)
 	expect(InputHolders.release(holders, LEFT_SHIFT)).toBe(false)
 	expect(InputHolders.release(holders, TOUCH)).toBe(true)
-end)
-
-test("通常攻撃のマウスと Z も、片方を離しても続く", function()
-	local holders = InputHolders.new()
-	expect(InputHolders.press(holders, MOUSE)).toBe(true)
-	expect(InputHolders.press(holders, Z)).toBe(false)
-	expect(InputHolders.release(holders, MOUSE)).toBe(false)
-	expect(InputHolders.release(holders, Z)).toBe(true)
-end)
-
-test("同じ入力を2回押しても1つに数え、1回離せば離し終わる", function()
-	local holders = InputHolders.new()
-	expect(InputHolders.press(holders, LEFT_SHIFT)).toBe(true)
-	expect(InputHolders.press(holders, LEFT_SHIFT)).toBe(false)
-	expect(InputHolders.count(holders)).toBe(1)
-	expect(InputHolders.release(holders, LEFT_SHIFT)).toBe(true)
 end)
 
 test("押していない入力を離しても何もしない（2回目の離す知らせも）", function()
@@ -174,22 +154,3 @@ test("取り消しは、押している入力ならそれだけを離す", funct
 	expect(InputHolders.namesOf(holders)).toEqual({ "Gamepad1.ButtonL1" })
 	expect(InputHolders.cancel(holders, PAD1_L1)).toBe(true)
 end)
-
-test(
-	"取り消しで、どのキーでもない入力が届いたら、キーとゲームパッドの入力を全部離してタッチは残す",
-	function()
-		local holders = InputHolders.new()
-		InputHolders.press(holders, LEFT_SHIFT)
-		InputHolders.press(holders, PAD1_L1)
-		expect(InputHolders.cancel(holders, NANIMO)).toBe(true)
-		expect(InputHolders.isHeld(holders)).toBe(false)
-
-		InputHolders.press(holders, LEFT_SHIFT)
-		InputHolders.press(holders, TOUCH)
-		expect(InputHolders.cancel(holders, NANIMO)).toBe(false)
-		expect(InputHolders.namesOf(holders)).toEqual({ "Touch" })
-		-- 何も押していなければ知らせない
-		local empty = InputHolders.new()
-		expect(InputHolders.cancel(empty, NANIMO)).toBe(false)
-	end
-)

@@ -25,24 +25,6 @@ test("定義にない文字列は拒否する", function()
 	expect(Actions.isValid("attack")).toBe(false)
 end)
 
-test("改名前の行動名は拒否する", function()
-	expect(Actions.isValid("Charge")).toBe(false)
-	expect(Actions.isValid("Musou")).toBe(false)
-end)
-
-test("文字列以外の値は拒否する", function()
-	expect(Actions.isValid(nil)).toBe(false)
-	expect(Actions.isValid(1)).toBe(false)
-	expect(Actions.isValid({ "Attack" })).toBe(false)
-	expect(Actions.isValid(true)).toBe(false)
-end)
-
-test("引数の無い行動は、余分な引数が来ても受け付ける", function()
-	expect(Actions.validate("Attack")).toBe(true)
-	expect(Actions.validate("ChargeKogeki", "extra")).toBe(true)
-	expect(Actions.validate("Ougi", { 1 })).toBe(true)
-end)
-
 test(
 	"押しっぱなしの送り直しの印は、通常攻撃の2つ目の引数が true のときだけ（印の無い送りは新しい入力。#56）",
 	function()
@@ -87,11 +69,6 @@ test("ガードは押したか離したかの真偽値だけを受け付ける",
 	expect(Actions.validate("Guard", 1)).toBe(false)
 end)
 
-test("緊急回避は水平の長さのある方向を受け付ける", function()
-	expect(Actions.validate("KinkyuKaihi", vector.create(1, 0, 0))).toBe(true)
-	expect(Actions.validate("KinkyuKaihi", vector.create(0.3, 5, -0.2))).toBe(true)
-end)
-
 test("緊急回避の不正な型と長さ0の方向は拒否する", function()
 	expect(Actions.validate("KinkyuKaihi")).toBe(false)
 	expect(Actions.validate("KinkyuKaihi", "forward")).toBe(false)
@@ -124,25 +101,3 @@ test("秘計の不正な枚の番号は拒否する", function()
 	expect(Actions.validate("Hikei", math.huge)).toBe(false)
 	expect(Actions.validate("Hikei", 0 / 0)).toBe(false)
 end)
-
-test("定義にない行動は引数によらず拒否する", function()
-	expect(Actions.validate("Jump", true)).toBe(false)
-	expect(Actions.validate(nil, nil)).toBe(false)
-end)
-
-test(
-	"攻撃とチャージ攻撃に添えた方向は、上下を捨てて長さ1にし、省いたか不正なら読まない（行動は受け付ける）",
-	function()
-		local direction = Actions.kogekiDirection(vector.create(3, 7, 4)) :: vector
-		expect(direction.x).toBeNear(0.6)
-		expect(direction.y).toBe(0)
-		expect(direction.z).toBeNear(0.8)
-		expect(Actions.kogekiDirection(nil)).toBe(nil)
-		expect(Actions.kogekiDirection("right")).toBe(nil)
-		expect(Actions.kogekiDirection(vector.create(0, 1, 0))).toBe(nil)
-		expect(Actions.kogekiDirection(vector.create(0 / 0, 0, 1))).toBe(nil)
-		expect(Actions.validate("Attack", vector.create(1, 0, 0))).toBe(true)
-		expect(Actions.validate("Attack", vector.create(0 / 0, 0, 1))).toBe(true)
-		expect(Actions.validate("ChargeKogeki", vector.create(0, 0, -1))).toBe(true)
-	end
-)

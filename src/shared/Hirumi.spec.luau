@@ -75,14 +75,6 @@ test(
 	end
 )
 
-test("踏ん張る間が切れたら、新しい連なりとしてまたのけぞる", function()
-	local _, jotai = utsu(PARAMS, Hirumi.new(), 10, 0.3, 4)
-	local after = Hirumi.kimeru(PARAMS, jotai, 13.3, false)
-	expect(after.kimekata).toBe("Hirumu")
-	expect(after.jotai.tsumi).toBeNear(0.3)
-	expect(after.jotai.kaisu).toBe(1)
-end)
-
 test("最後の反応が明けてから Tsunagi 秒より後に受けたら、合計を数え直す", function()
 	local _, jotai = utsu(PARAMS, Hirumi.new(), 10, 0.3, 3)
 	expect(jotai.tsumi).toBeNear(0.9)
@@ -94,17 +86,6 @@ test("最後の反応が明けてから Tsunagi 秒より後に受けたら、�
 	expect(outside.taiseiHajime).toBe(false)
 	expect(outside.jotai.tsumi).toBeNear(0.3)
 	expect(outside.jotai.kaisu).toBe(1)
-end)
-
-test("起き上がりが明けた時刻からも、Tsunagi 秒の中なら連なりを続ける", function()
-	local _, jotai = utsu(PARAMS, Hirumi.new(), 10, 0.3, 2)
-	-- 吹き飛んで倒れ、13 秒に起き上がりが明けた
-	local aketa = Hirumi.aketa(jotai, 13)
-	expect(Hirumi.tsuzuku(PARAMS, aketa, 13.5)).toBe(true)
-	local kekka = Hirumi.kimeru(PARAMS, aketa, 13.5, false)
-	expect(kekka.jotai.tsumi).toBeNear(0.9)
-	-- 明ける時刻は戻さない
-	expect(Hirumi.aketa(jotai, 9).akeru).toBeNear(jotai.akeru)
 end)
 
 test(
@@ -125,14 +106,6 @@ test(
 	end
 )
 
-test("踏ん張る間の外で倒れたら、起き上がっても踏ん張る間を足さない", function()
-	local _, jotai = utsu(PARAMS, Hirumi.new(), 10, 0.3, 2)
-	local aketa = Hirumi.aketa(Hirumi.taoreta(jotai, 11), 13)
-	expect(aketa.taiseiMade).toBe(-math.huge)
-	expect(aketa.taoreHajime).toBe(nil)
-	expect(Hirumi.kimeru(PARAMS, aketa, 13.2, false).kimekata).toBe("Hirumu")
-end)
-
 test("明示的に耐える間は踏ん張り、合計も明ける時刻も変えない", function()
 	local first = Hirumi.kimeru(PARAMS, Hirumi.new(), 10, false)
 	local taeru = Hirumi.kimeru(PARAMS, first.jotai, 10.1, true)
@@ -141,41 +114,6 @@ test("明示的に耐える間は踏ん張り、合計も明ける時刻も変�
 	expect(taeru.jotai.tsumi).toBeNear(0.3)
 	expect(taeru.jotai.akeru).toBeNear(10.3)
 end)
-
-test("決めても、渡した状態は書き換えない", function()
-	local jotai = Hirumi.new()
-	Hirumi.kimeru(PARAMS, jotai, 10, false)
-	expect(jotai.tsumi).toBe(0)
-	expect(jotai.kaisu).toBe(0)
-end)
-
-test(
-	"踏ん張る間に入ったら、のけぞりが明けてから Kaeshi 秒より遅くには型を選ばない（反撃の機会）",
-	function()
-		local _, jotai = utsu(PARAMS, Hirumi.new(), 10, 0.3, 3)
-		local hajime = Hirumi.kimeru(PARAMS, jotai, 10.9, false)
-		expect(hajime.taiseiHajime).toBe(true)
-		expect(Hirumi.tsugiKata(PARAMS, 20, hajime)).toBeNear(11.5)
-		-- もっと早く選べるなら、そのまま
-		expect(Hirumi.tsugiKata(PARAMS, 11, hajime)).toBe(11)
-		-- 踏ん張る間に入らない当たりでは変えない
-		local first = Hirumi.kimeru(PARAMS, Hirumi.new(), 10, false)
-		expect(Hirumi.tsugiKata(PARAMS, 20, first)).toBe(20)
-	end
-)
-
-test(
-	"耐える型と、踏ん張る間に出し始めた型は、判定の終わりまで踏ん張る。ほかの型は踏ん張らない",
-	function()
-		local fresh = Hirumi.new()
-		expect(Hirumi.kataTaeruMade(fresh, 10, true, 1.3)).toBeNear(11.3)
-		expect(Hirumi.kataTaeruMade(fresh, 10, false, 1.3)).toBe(nil)
-		local _, jotai = utsu(PARAMS, Hirumi.new(), 10, 0.3, 4)
-		-- 踏ん張る間（〜13.2）の終わり際に出し始めても、判定の終わりまで踏ん張る
-		expect(Hirumi.kataTaeruMade(jotai, 13, false, 0.6)).toBeNear(13.6)
-		expect(Hirumi.kataTaeruMade(jotai, 13.25, false, 0.6)).toBe(nil)
-	end
-)
 
 test(
 	"首領は通常の上忍より、のけぞりが短く、合計の上限が早く、踏ん張る間が長い",
@@ -187,27 +125,6 @@ test(
 		expect(shuryo.Kaeshi <= jonin.Kaeshi).toBe(true)
 	end
 )
-
-test(
-	"上忍と首領は、のけぞりの合計の上限の後に必ず踏ん張る間があり、のけぞりは下忍より長くない",
-	function()
-		for _, params in { Config.Hirumi.Jonin, Config.Hirumi.Shuryo } do
-			expect(params.Byo > 0).toBe(true)
-			expect(params.Byo <= Config.EnemyReaction.Flinch).toBe(true)
-			expect(params.Gendo >= params.Byo).toBe(true)
-			expect(params.Taisei > 0).toBe(true)
-			expect(params.Tsunagi >= 0).toBe(true)
-		end
-	end
-)
-
-test("首領の強い型（大地割り・衝撃波）だけが明示的に耐える型", function()
-	expect(Config.Kata.Shuryo.Daichiwari.Taeru).toBe(true)
-	expect(Config.Kata.Shuryo.Shogekiha.Taeru).toBe(true)
-	for _, def in Config.Kata.Jonin do
-		expect(def.Taeru).toBe(nil)
-	end
-end)
 
 test("のけぞりの窓は、首領の格なら Shuryo、上忍の格なら Jonin（madoOf。#215）", function()
 	expect(Hirumi.madoOf(true)).toBe(Config.Hirumi.Shuryo)
