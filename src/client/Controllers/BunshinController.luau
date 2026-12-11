@@ -20,7 +20,8 @@
 -- - 影分身の術（#411。凪紗。型の欄 Kagebunshin。ReplicatedStorage.Shared.Kagebunshin）の写しも同じ作り方で描く。個体の Attribute
 --   （Kagebunshin.KATA・KARA・MADE・MIGI・NOKORI。サーバーの KagebunshinService が書く）を見張り、出る時刻から消える時刻まで、
 --   残っている写し（NOKORI が "1" の番）だけを、並べる右の向き（MIGI。出した時の体の右で止めた向き）へずらして並べる。
---   攻撃が届いて消えた写しはその番だけ消す（煙はサーバーが出す）。写しのある間、本体の足元にだけ輪の印（KageShirushi）を出す
+--   攻撃が届いて消えた写しはその番だけ消す（煙はサーバーが出す）。写しのある間、本体の足元にだけ輪の印（KageShirushi）を出す。
+--   写しの出た瞬間（出る時刻から DERU_OKURE 秒の内に見え始めた時だけ）、写しの所に水色の煙を少しだけ出す（#470。部品は写し 1 体に 1 つ）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -69,6 +70,13 @@ type Kage = {
 }
 local kageOf: { [Model]: Kage } = {}
 local SHIRUSHI_NAME = "KageShirushi"
+-- 写しの出た瞬間の煙（#470）。出る時刻からこの秒より後に見え始めた写しには出さない。粒の数・大きさ・残る秒・名前
+local DERU_OKURE = 0.4
+local DERU_KAZU = 6
+local DERU_OKISA = 2.4
+local DERU_NOKORU = 1.2
+local DERU_NAME = "KageDeru"
+local KEMURI = "rbxasset://textures/particles/smoke_main.dds"
 local container: Folder? = nil
 local kaisu = 0
 
@@ -266,6 +274,42 @@ local function shirushiWoTsukuru(model: Model, def: Kagebunshin.Def): BasePart
 	return part
 end
 
+-- 写しの出た瞬間の煙を、並べる右の向き migi の写しの所に出す（#470。粒を 1 回だけ散らし、DERU_NOKORU 秒で片付ける）
+local function deruKemuri(def: Kagebunshin.Def, root: BasePart, migi: Vector3)
+	local here = root.Position
+	local iro = Color3.fromRGB(def.Iro[1] or 255, def.Iro[2] or 255, def.Iro[3] or 255)
+	for index in Kagebunshin.yokoOf(def) do
+		local x, z = Kagebunshin.ichiOf(def, index, here.X, here.Z, migi.X, migi.Z)
+		local part = Instance.new("Part")
+		part.Name = DERU_NAME
+		part.Size = Vector3.new(0.2, 0.2, 0.2)
+		part.Transparency = 1
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Position = Vector3.new(x, here.Y, z)
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Texture = KEMURI
+		emitter.Color = ColorSequence.new(Color3.new(1, 1, 1), iro)
+		emitter.LightEmission = 0.5
+		emitter.LightInfluence = 0
+		emitter.Size = NumberSequence.new(DERU_OKISA * 0.6, DERU_OKISA)
+		emitter.Transparency = NumberSequence.new(0.3, 1)
+		emitter.Lifetime = NumberRange.new(0.5, 0.8)
+		emitter.Speed = NumberRange.new(2, 4)
+		emitter.SpreadAngle = Vector2.new(180, 180)
+		emitter.Rate = 0
+		emitter.Parent = part
+		part.Parent = folderOf()
+		emitter:Emit(DERU_KAZU)
+		task.delay(DERU_NOKORU, function()
+			part:Destroy()
+		end)
+	end
+end
+
 -- 本体の足元（体の下端）に印を置く
 local function shirushiWoOku(kage: Kage, model: Model, root: BasePart)
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -303,6 +347,10 @@ local function kageStep(now: number, folder: Instance)
 			local utsushi: { [number]: Utsushi } = table.clone(list)
 			kage = { made = made, migi = migi, utsushi = utsushi, shirushi = shirushiWoTsukuru(child, def) }
 			kageOf[child] = kage
+			local kara = child:GetAttribute(Kagebunshin.KARA)
+			if type(kara) == "number" and now - kara <= DERU_OKURE then
+				deruKemuri(def, root, migi)
+			end
 		end
 		local ima = kage :: Kage
 		-- 攻撃が届いて消えた写しを消す
