@@ -347,25 +347,25 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4Kaishi2",
-		"今度は伊賀と組んで雑賀を攻めるとは。騙されぬぞ。",
-		"Now you join Iga to attack Saika? I won't be fooled.",
+		"今度は伊賀とツルんで雑賀にカチコミかよ。ナメんじゃねえぞ。",
+		"Now you're teaming up with Iga to raid Saika? Don't mess with me.",
 	},
 	{
 		"Serifu.Iga4Kaishi3",
-		"撃て！ 風魔を一人も山へ上げるな",
-		"Fire! Not one Fuma sets foot on this mountain!",
+		"撃てオラァ！ 風魔なんざ一人も山に上げんじゃねえ！",
+		"Open fire! Don't let a single Fuma punk up this mountain!",
 	},
 
 	-- 伊賀4 の段の行（Dankai.luau の Iga4 の段の効果 Serifu と、段の始めの久遠・弁天の一言。1〜8 段）
 	{
 		"Serifu.Iga4Issei1",
-		"狐白の言ったとおりだ。風魔が絵巻を奪いに来た",
-		"Just as Kohaku said. Fuma came to steal the scroll.",
+		"狐白の言ったとおりじゃねえか。風魔のヤロー、絵巻パクりに来やがった",
+		"Just like Kohaku said. Those Fuma punks came to swipe the scroll.",
 	},
 	{
 		"Serifu.Iga4Issei2",
-		"種子島の弾幕がすごいわ。近づくのは無理ね。",
-		"That matchlock barrage is fierce. No way we can get close.",
+		"種子島の弾幕がすごいわ。城に近づくのは無理ね。",
+		"That matchlock barrage is fierce. No way we can get near the castle.",
 	},
 	{
 		"Serifu.Iga4Issei3",
@@ -400,8 +400,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4FuseKuru",
-		"物見から知らせだ。祭壇で雨を呼ぶ気か。鉄砲を回せ！",
-		"Word from the lookouts. Calling rain at the altar? Send the guns!",
+		"物見から知らせだ。祭壇で雨乞いだぁ？ 上等じゃねえか、鉄砲回せ！",
+		"Word from the lookouts. A rain dance at the altar? Bring it on. Send the guns!",
 	},
 	{
 		"Serifu.Iga4Kuon",
@@ -440,8 +440,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4IchiyaInori",
-		"よう、祈ってる爺さん！ 雨なんか呼ばせねえぜ。鉄砲隊、狙え！",
-		"Hey there, praying old man! No rain for you. Gunners, take aim!",
+		"おーい、じいちゃん！ 悪いね、雨はちょっと勘弁な。イチヤさんの鉄砲隊、狙ってこー！",
+		"Hey there, gramps! Sorry, no rain today, okay? Ichiya's gunners, take aim!",
 	},
 	{ "Serifu.Iga4Inori2", "天よ、雨を…！", "Heaven, send rain...!" },
 	{
@@ -449,7 +449,11 @@ local gyo: { { string } } = {
 		"来たぞ、雨じゃ！ 火縄はもう使えん！",
 		"Here it comes, rain! Their matchcords are useless now!",
 	},
-	{ "Serifu.Iga4AmagoiShippai1", "雑賀の鉄砲、三段撃ち！", "Saika guns, three-rank volley!" },
+	{
+		"Serifu.Iga4AmagoiShippai1",
+		"雨乞いなんざ止めてやったぜ。雑賀の鉄砲、三段撃ちだオラァ！",
+		"Your little rain dance is busted. Saika guns, three-rank volley! Let 'em have it!",
+	},
 	{
 		"Serifu.Iga4AmagoiShippai2",
 		"雨は来ない…。このまま押し通るしかない！",
@@ -457,8 +461,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4Uchu1",
-		"柵は捨てよ。山へ退け！ 尾根と麓で迎え撃つ",
-		"Abandon the fences. Fall back to the mountain! We meet them at the ridge and foothill.",
+		"柵なんざくれてやる。山まで退け！ 尾根と麓でシメてやる",
+		"Forget the fences. Fall back to the mountain! We'll crush 'em at the ridge and foothill.",
 	},
 	{
 		"Serifu.Iga4Uchu2",
@@ -498,8 +502,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4IchiyaSoguu",
-		"よう、伊賀の衆！ 伝令のイチヤ様が、筆一本で相手してやるぜ！",
-		"Hey there, Iga folks! Ichiya the messenger'll take you on with just one brush!",
+		"よっ、伊賀のみんな！ 伝令のイチヤさんだよ。筆一本で相手するけど、恨みっこなしな！",
+		"Hey there, Iga folks! Ichiya the messenger here. Just one brush from me, but no hard feelings, yeah?",
 	},
 	{
 		"Serifu.Iga4NagisaSoguu",
@@ -521,19 +525,28 @@ local gyo: { { string } } = {
 	},
 	-- 伊賀4 の 9 段の裏切り・追撃・10 段の決着（#415）。段の効果の並びと、強敵の行（狐白・孫市）の taoseru
 	{ "Serifu.Iga4KohakuTaoseru", "…そろそろ、か。", "...So, it is time." },
-	{ "Serifu.Iga4Dan9Fukusho", "副将がやっと来たか", "So my second in command finally comes." },
+	{
+		"Serifu.Iga4KohakuKieta",
+		"えっ、狐白が陣から消えたわ！ どこへ行ったの？",
+		"Wait, Kohaku's gone from the camp! Where to?",
+	},
+	{
+		"Serifu.Iga4Dan9Fukusho",
+		"おう狐白、副将さんがやっと本陣に来やがったか",
+		"Well, Kohaku. My second in command finally shows up at HQ.",
+	},
 	{ "Serifu.Iga4Dan9Kuru", "狐白が来るぞ。構えろ！", "Kohaku is coming. Be ready!" },
 	{
 		"Serifu.Iga4Dan9Magoichi",
-		"狐白、何をしている。…あの流言もお前か",
-		"Kohaku, what are you doing? ...Was that rumor yours as well?",
+		"狐白、てめえ何してやがる。…あの流言もてめえの仕業か",
+		"Kohaku, what the hell are you doing? ...Was that rumor your doing too?",
 	},
 	{ "Serifu.Iga4Dan9Ubau", "…雑賀の絵巻、もらった。", "...The Saika scroll. Mine." },
 	{ "Serifu.Iga4TsuigekiSakuya", "…狐白？", "...Kohaku?" },
 	{
 		"Serifu.Iga4Dan10Kessen",
-		"乗せられたのはこちらか。だが、ここで引けば雑賀の名が立たん",
-		"So we were the ones deceived. But if I pull back now, the Saika name falls.",
+		"ハメられたのはこっちかよ。だがな、ここで引いたら雑賀の名がすたるんだよ",
+		"So we're the ones who got played. But if I back down now, the Saika name's done for.",
 	},
 	{
 		"Serifu.Iga4Dan10Atoza",
@@ -543,13 +556,18 @@ local gyo: { { string } } = {
 	-- 伊賀4 の勝利の会話・勝った後のシーン・エンディング（#415。EventScenes.luau の Iga4KachiKaiwa・Iga4Kachi・Iga4Ending）
 	{
 		"Serifu.Iga4KachiKaiwa.K01",
-		"絵巻を取り返すまで、鉄砲を貸す",
-		"Until the scroll is recovered, our guns are yours.",
+		"…どうやら、てめえらの言うことがホントだったみてえだな",
+		"...Looks like you lot were telling the truth after all.",
+	},
+	{
+		"Serifu.Iga4KachiKaiwa.K02",
+		"…チッ、絵巻取り返すまでだ。鉄砲、貸してやるよ",
+		"...Tch. Just till the scroll's back. Our guns are yours.",
 	},
 	{
 		"Serifu.Iga4Kachi.K01",
-		"風魔が攻めてくる、というのは狐白の流言だったか",
-		"So 'Fuma is coming to attack' was Kohaku's rumor.",
+		"風魔が攻めてくるってのは、狐白のガセだったのかよ",
+		"So 'Fuma's coming to attack' was just Kohaku's lie?",
 	},
 	{
 		"Serifu.Iga4Kachi.K02",

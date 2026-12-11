@@ -1181,7 +1181,8 @@ definitions.Iga4 = {
 				{
 					shurui = "Serifu",
 					narabi = {
-						{ speaker = "KariMagoichi", hyojo = "Tsujo", id = "Iga4Dan9Fukusho", at = 3 },
+						{ speaker = "KariRei", hyojo = "Kumon", id = "Iga4KohakuKieta", at = 2 },
+						{ speaker = "KariMagoichi", hyojo = "Tsujo", id = "Iga4Dan9Fukusho", at = 5 },
 						{ speaker = "Hayate", hyojo = "Ikari", id = "Iga4Dan9Kuru", at = 8 },
 					},
 				},
@@ -1190,7 +1191,7 @@ definitions.Iga4 = {
 			},
 		},
 		-- 9 裏切り（#415）: 絵巻蔵に現れた狐白が、20 秒のうちに雑賀の兵を斬り、絵巻を奪う（耐える段の形。狐白は倒せない強敵
-		-- なので倒れず、いつも済む。失敗にならない）→ 絵巻蔵の守備の兵が減り（狐白の兵に斬られる）、孫市と狐白の 2 行
+		-- なので倒れず、いつも済む。失敗にならない）→ 絵巻蔵の守備の兵が減り（狐白の兵に斬られる）、狐白と孫市の 2 行（狐白が先。#513）
 		{
 			id = "Uragiri",
 			mokuhyo = "Iga4Dan9Mokuhyo",
@@ -1200,8 +1201,8 @@ definitions.Iga4 = {
 				{
 					shurui = "Serifu",
 					narabi = {
-						{ speaker = "KariMagoichi", hyojo = "Ikari", id = "Iga4Dan9Magoichi", at = 0 },
-						{ speaker = "KariKohakuUra", hyojo = "Tsujo", id = "Iga4Dan9Ubau", at = 6 },
+						{ speaker = "KariKohakuUra", hyojo = "Tsujo", id = "Iga4Dan9Ubau", at = 0 },
+						{ speaker = "KariMagoichi", hyojo = "Ikari", id = "Iga4Dan9Magoichi", at = 6 },
 					},
 				},
 			},

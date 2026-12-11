@@ -21,7 +21,7 @@
 | 段の済んだ時 | 23 | `Dankai.luau` の `Iga4` の段の効果 `Serifu`。策の成功と失敗で分かれる行は、どちらか一方だけ出る。物見を残した回の孫市の 1 行（#491）は 4 段が済んだ時 |
 | 段の始め | 2 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Dankai`。3 段の始め（2 段が済んだ時）に久遠、6 段の始め（最後の祈りが済んで柵が開いた時。#501）に弁天 |
 | 雑賀の将との出会い（#502） | 5 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Soguu`。久遠・弁天・瀬織・イチヤ・凪紗に初めて近づいた時（`SoguuKyori` 以内）に 1 出撃 1 回 |
-| 9 段・追撃・10 段（#415） | 8 | 8 段が済んだ時の狐白の一言と、9 段・追撃が済んだ時の行（`Dankai.luau` の段の効果 `Serifu`）、追撃が済んだ時の孫市とアトザ（孫市の強敵の行の `taoseru`） |
+| 9 段・追撃・10 段（#415） | 9 | 8 段が済んだ時の狐白の一言と、9 段・追撃が済んだ時の行（`Dankai.luau` の段の効果 `Serifu`）、追撃が済んだ時の孫市とアトザ（孫市の強敵の行の `taoseru`） |
 | 勝利の会話・勝った後・エンディング（#415） | 8 | `EventScenes.luau` の `Iga4KachiKaiwa`（決着の演出の中）・`Iga4Kachi`（勝った後のシーン）・`Iga4Ending`（続けて流すエンディング。最後に暗転） |
 | 一時退避と最終離脱（#484） | 35 | `TaihiSerifu.luau` のステージの組 `Iga4`（味方の将 8 人）と人物の組 `Kuon`。アウンは伊賀1 の組の行 |
 | 窮地（#462） | 12 | `Dankai.luau` の `Iga4` の `kyuchi` の 5 行。罠にかかった将の不覚の台詞（`Kyuchi.luau` の `FUKAKU`）と、救われた時のお礼（`OREI`） |
@@ -36,7 +36,7 @@
 |---|---|
 | ハヤテ（Hayate） | 伊賀1・2 と同じ。落ち着いた命令と断定 |
 | アトザ（Atoza） | 伊賀1・2 と同じ。首領の重さ、短縮形なしの短い言い切り。孫市殿は Lord Magoichi |
-| 孫市（Magoichi） | 雑賀の総大将。疑い深く荒い命令口調。短縮形なし |
+| 孫市（Magoichi） | 雑賀の総大将。ヤンキーの口調（〜じゃねえ・〜やがる・てめえ・オラァ・上等じゃねえか）。英語は荒い俗語、短縮形あり（punks・'em・what the hell）。#509 |
 | 岩爺（Ganzi） | 正気に戻った老人。わし・じゃの重さを I will・must の固さで出す |
 | 令（Rei） | 伊賀2 と同じ。落ち着いた言い方、短縮形は少なめ |
 | 餡音（Anne） | 伊賀2 と同じ軽口。短縮形を使う（gate's・Let's） |
@@ -45,7 +45,7 @@
 | 弁天（Benten） | 雑賀の将。妙齢の花魁。〜かい？・〜だよ・〜おいき、一人称はあたし。余裕のある柔らかい言い方。英語は Well now・dear などのくだけた大人の言い方。狐白殿は Kohaku（殿は訳に出さない） |
 | 狐白（Kohaku） | 伊賀2 と同じ。日本語が「…」で始まる行は `...` で始め、短く冷たく |
 | 瀬織（Seori） | 雑賀の将。オタクで陰キャの女の子。吃る・「ふひっ」・ネットの言い回し（リアルの）。英語は Eek・heh-heh・言いよどみ |
-| イチヤ（Ichiya） | 雑賀の将。明るい兄ちゃん。よう・〜だぜ・〜してやる。英語は短縮形の多い気さくな言い方 |
+| イチヤ（Ichiya） | 雑賀の将。すごく気のいい兄ちゃん。自分を「イチヤさん」と呼ぶ（「イチヤ様」は使わない）。英語は短縮形の多い気さくな言い方。#509 |
 | 凪紗（Nagisa） | 雑賀の将。厨二病。我・闇・影・〜がいい。英語は芝居がかった大げさな言い方（Behold・born of darkness） |
 
 ## 用語
@@ -75,8 +75,8 @@
 | キー | 話者 | 日本語 | 英訳 | 備考 |
 |---|---|---|---|---|
 | `Serifu.Iga4Kaishi1` | アトザ | 孫市殿、狐白という者を止めに来た。雑賀の絵巻が狙われている | Lord Magoichi, we came to stop one called Kohaku. The Saika scroll is the target. | 殿は様と同じ Lord（孫市）。絵巻は scroll。狐白の性別は公式の設定に無いので、代名詞を使わない |
-| `Serifu.Iga4Kaishi2` | 孫市 | 今度は伊賀と組んで雑賀を攻めるとは。騙されぬぞ。 | Now you join Iga to attack Saika? I won't be fooled. | 本人の文（#484。伊賀4 のセリフ一覧 Doc のコメント 2026-12-10）。前は案を 19 字に縮めた「伊賀を攻めた風魔が、今度は伊賀と組むか」。帯に収まらなければ台詞の枠が「。」で分けて順に出す（`KaiwaBunkatsu`） |
-| `Serifu.Iga4Kaishi3` | 孫市 | 撃て！ 風魔を一人も山へ上げるな | Fire! Not one Fuma sets foot on this mountain! |  |
+| `Serifu.Iga4Kaishi2` | 孫市 | 今度は伊賀とツルんで雑賀にカチコミかよ。ナメんじゃねえぞ。 | Now you're teaming up with Iga to raid Saika? Don't mess with me. | #509（口調の直し）。伊賀4 のセリフ一覧 Doc のコメント 2026-12-10）。前は案を 19 字に縮めた「伊賀を攻めた風魔が、今度は伊賀と組むか」。帯に収まらなければ台詞の枠が「。」で分けて順に出す（`KaiwaBunkatsu`） |
+| `Serifu.Iga4Kaishi3` | 孫市 | 撃てオラァ！ 風魔なんざ一人も山に上げんじゃねえ！ | Open fire! Don't let a single Fuma punk up this mountain! | #509（口調の直し） |
 
 ### 段の行（25 行）
 
@@ -84,15 +84,15 @@
 
 | キー | 話者 | 日本語 | 英訳 | 備考 |
 |---|---|---|---|---|
-| `Serifu.Iga4Issei1` | 孫市 | 狐白の言ったとおりだ。風魔が絵巻を奪いに来た | Just as Kohaku said. Fuma came to steal the scroll. | 本人の文 |
-| `Serifu.Iga4Issei2` | 令 | 種子島の弾幕がすごいわ。近づくのは無理ね。 | That matchlock barrage is fierce. No way we can get close. | 本人の文（#484 で直した）。種子島は matchlock |
+| `Serifu.Iga4Issei1` | 孫市 | 狐白の言ったとおりじゃねえか。風魔のヤロー、絵巻パクりに来やがった | Just like Kohaku said. Those Fuma punks came to swipe the scroll. | #509（口調の直し） |
+| `Serifu.Iga4Issei2` | 令 | 種子島の弾幕がすごいわ。城に近づくのは無理ね。 | That matchlock barrage is fierce. No way we can get near the castle. | #509（城に）。種子島は matchlock |
 | `Serifu.Iga4Issei3` | 岩爺 | 火縄は雨で無効化する。雨を呼ぶまで祭壇をまもってくれい。 | Rain will silence their matchlocks. Guard the altar until I call it down. | 本人の文（#484 で直した） |
 | `Serifu.Iga4MonomiMikaeri` | 餡音 | 物見があると祭壇で何やってるかバレバレだね。よーし、物見をこわしちゃえ！ | With those lookouts up, they can see everything we do at the altar. Okay, let's smash them! | 物見の段の始め（1 段が済んだ時の並びの 16 秒）。見返りの行 `Dankai.Iga4Monomi.Mikaeri` と同じ中身（#477） |
 | `Serifu.Iga4YodoMikaeri` | アトザ | 尾根口を取れば、尾根の鉄砲は風魔が引き受ける。祭壇へは行かせん | Take the Ridge Mouth and Fuma will hold the ridge guns. They won't reach the altar. | 陽動の段の始め（2 段が済んだ時の 12 秒。成否の行と久遠の後）。`Dankai.Iga4Yodo.Mikaeri` と同じ中身（#477） |
 | `Serifu.Iga4KayakuMikaeri` | 咲耶 | 火薬蔵を落とせば、鉄砲の込め直しが遅くなるはずだよ！ | Take the powder stores and their reloading should slow down! | 火薬の段の始め（3 段が済んだ時の 8 秒。成否の行の後）。`Dankai.Iga4Kayaku.Mikaeri` と同じ中身（#477） |
 | `Serifu.Iga4MonomiSeiko` | 餡音 | 物見、ぜんぶこわしたよ！ これで祭壇で何してるか、もうバレないね！ | All the lookouts are smashed! Now they can't see what we're up to at the altar! | 物見は lookout（names.md の West Lookout）。#491 で物見の意味を「祭壇の雨乞いを見張る物見」に替えた |
 | `Serifu.Iga4MonomiShippai` | 岩爺 | 物見が残ったか…。これでは雨乞いがバレバレじゃ。祭壇へ兵が来るぞ | A lookout still stands... They'll see the ritual plain as day. Men will come for the altar. | 祭壇は altar（Rain Altar）。雨乞いは ritual（#491） |
-| `Serifu.Iga4FuseKuru` | 孫市 | 物見から知らせだ。祭壇で雨を呼ぶ気か。鉄砲を回せ！ | Word from the lookouts. Calling rain at the altar? Send the guns! | 物見を残した回だけ。4 段が済んで伏せ鉄砲が祭壇へ送られた 3 秒後（#491） |
+| `Serifu.Iga4FuseKuru` | 孫市 | 物見から知らせだ。祭壇で雨乞いだぁ？ 上等じゃねえか、鉄砲回せ！ | Word from the lookouts. A rain dance at the altar? Bring it on. Send the guns! | #509（口調の直し）。物見を残した回だけ。4 段が済んで伏せ鉄砲が祭壇へ送られた 3 秒後（#491） |
 | `Serifu.Iga4Kuon` | 久遠 | ふふん、やはり風魔が先陣か。狐白殿の読みどおりなのじゃ！ | Heh heh, so Fuma leads the charge! Just as Kohaku foretold, it is! | ロリババアの口調（#484）。狐白殿の殿は訳に出さない（性別の設定が無いので Lord・Lady を使わない） |
 | `Serifu.Iga4YodoSeiko` | アトザ | 尾根口は取った。尾根の鉄砲は風魔が引き受ける！ | The Ridge Mouth is ours. Fuma will take on the ridge guns! | 尾根口は Ridge Mouth |
 | `Serifu.Iga4YodoShippai` | アトザ | 尾根を取れなかった…。尾根の鉄砲が祭壇へ向くぞ | We failed to take the ridge... Its guns will turn on the altar. |  |
@@ -100,14 +100,14 @@
 | `Serifu.Iga4KayakuShippai` | 岩爺 | 火薬が残ったか…。灯を守る時が長うなるぞ | Their powder remains... We must guard the lamps longer. | 灯は lamp |
 | `Serifu.Iga4Tomoshibi` | 岩爺 | 四方に灯を点す。灯が点りきるまで、守ってくれ | I will light the four lamps. Guard them until they are lit. |  |
 | `Serifu.Iga4Inori` | 岩爺 | 灯が点れば、もう隠せん。祈りの間、雑賀の鉄砲がわしを狙ってくるぞ。二分、守り抜いてくれい！ | With the lamps lit, we can't hide it now. Saika's guns will come for me as I pray. Hold them off for two minutes! | #505 で孫市の狙撃から、イチヤが率いる鉄砲隊から 2 分守る文へ（本人の表のまま）。頭の一言は #491 |
-| `Serifu.Iga4IchiyaInori` | イチヤ | よう、祈ってる爺さん！ 雨なんか呼ばせねえぜ。鉄砲隊、狙え！ | Hey there, praying old man! No rain for you. Gunners, take aim! | #505。最後の祈りの始めの 4 秒後。話者は祭壇へ来るイチヤ（`KariIchiyaInori`。名前は `Character.KariIchiyaInori.Name`） |
+| `Serifu.Iga4IchiyaInori` | イチヤ | おーい、じいちゃん！ 悪いね、雨はちょっと勘弁な。イチヤさんの鉄砲隊、狙ってこー！ | Hey there, gramps! Sorry, no rain today, okay? Ichiya's gunners, take aim! | #509（口調の直し）。#505。最後の祈りの始めの 4 秒後。話者は祭壇へ来るイチヤ（`KariIchiyaInori`。名前は `Character.KariIchiyaInori.Name`） |
 | `Serifu.Iga4Inori2` | 岩爺 | 天よ、雨を…！ | Heaven, send rain...! |  |
 | `Serifu.Iga4AmagoiSeiko` | 岩爺 | 来たぞ、雨じゃ！ 火縄はもう使えん！ | Here it comes, rain! Their matchcords are useless now! | 火縄は matchcord |
-| `Serifu.Iga4AmagoiShippai1` | 孫市 | 雑賀の鉄砲、三段撃ち！ | Saika guns, three-rank volley! | 本人の文。三段撃ちは three-rank volley |
+| `Serifu.Iga4AmagoiShippai1` | 孫市 | 雨乞いなんざ止めてやったぜ。雑賀の鉄砲、三段撃ちだオラァ！ | Your little rain dance is busted. Saika guns, three-rank volley! Let 'em have it! | #509（口調の直し）。三段撃ちは three-rank volley |
 | `Serifu.Iga4AmagoiShippai2` | 令 | 雨は来ない…。このまま押し通るしかない！ | No rain is coming... We must push through as we are! |  |
 | `Serifu.Iga4BentenKohaku` | 弁天 | 狐白殿の陣は、なんで動かないのかねぇ | Now why won't Kohaku's camp move, I wonder? | 花魁の口調に直した（#502）。#501 で 6 段の始め（最後の祈りが済んで柵が開いた時）へ移した |
 | `Serifu.Iga4Benten` | 令 | 祝詞が止んだわ！ 雑賀の鉄砲が鈍るはずよ | The chanting has stopped! The Saika guns should slow. | 祝詞は chanting |
-| `Serifu.Iga4Uchu1` | 孫市 | 柵は捨てよ。山へ退け！ 尾根と麓で迎え撃つ | Abandon the fences. Fall back to the mountain! We meet them at the ridge and foothill. |  |
+| `Serifu.Iga4Uchu1` | 孫市 | 柵なんざくれてやる。山まで退け！ 尾根と麓でシメてやる | Forget the fences. Fall back to the mountain! We'll crush 'em at the ridge and foothill. | #509（口調の直し） |
 | `Serifu.Iga4Uchu2` | 令 | 柵を抜けたわ！ 尾根の砦と東の麓を落とせば、本山へ登れる | We are through the fences! Take the Ridge Fort and East Foothill, and we can climb the main peak. | Ridge Fort・East Foothill は names.md |
 | `Serifu.Iga4Yamazeme` | 餡音 | 木戸が開いたよ！ 鉄砲櫓まで、一気に登っちゃお！ | The gate's open! Let's race up to the gun tower! | #501 で祝詞の陣をなくし、鉄砲櫓だけにした |
 
@@ -120,7 +120,7 @@
 | `Serifu.Iga4KuonSoguu` | 久遠 | ふふん、来おったな小童！ わしの猫の目には、おぬしの負けが見えておるのじゃ！ | Heh heh, here comes the whelp! My cat's eyes already see your defeat, they do! | 一人称は公式 #033 の「わし」（案は「わらわ」）。猫の目は忍術「猫の目の選択」 |
 | `Serifu.Iga4BentenSoguu` | 弁天 | おや、伊賀のお客さんかい？ この柵を越えたきゃ、あたしの三味線を一曲聴いておいき | Well now, guests from Iga, are we? If you want past this fence, stay and hear a song on my shamisen first. | 武器の三味線（公式 #023） |
 | `Serifu.Iga4SeoriSoguu` | 瀬織 | ひっ…リアルの伊賀忍者…。こ、こっち来ないで…。来たら、釘、打つから…ふひっ | Eek... real Iga ninja... D-don't come over here... If you do, I'm driving in the nail... heh-heh. | 釘は忍術「丑の刻参り」（公式 #032） |
-| `Serifu.Iga4IchiyaSoguu` | イチヤ | よう、伊賀の衆！ 伝令のイチヤ様が、筆一本で相手してやるぜ！ | Hey there, Iga folks! Ichiya the messenger'll take you on with just one brush! | 伝令と筆（公式 #025） |
+| `Serifu.Iga4IchiyaSoguu` | イチヤ | よっ、伊賀のみんな！ 伝令のイチヤさんだよ。筆一本で相手するけど、恨みっこなしな！ | Hey there, Iga folks! Ichiya the messenger here. Just one brush from me, but no hard feelings, yeah? | #509（口調の直し）。伝令と筆（公式 #025） |
 | `Serifu.Iga4NagisaSoguu` | 凪紗 | …ふっ、我が影に気づいたか。闇より出でし影分身、その目に焼き付けるがいい…！ | ...Heh. So you've noticed my shadow. Behold the doubles born of darkness, and burn them into your eyes...! | 影分身（公式 #008） |
 
 ### 何度も出る行（3 行）
@@ -140,12 +140,13 @@
 | キー | 話者 | 日本語 | 英訳 | 備考 |
 |---|---|---|---|---|
 | `Serifu.Iga4KohakuTaoseru` | 狐白 | …そろそろ、か。 | ...So, it is time. | 8 段が済んだ時（狐白が陣を離れる）。強敵の行の taoseru |
-| `Serifu.Iga4Dan9Fukusho` | 孫市 | 副将がやっと来たか | So my second in command finally comes. | 8 段が済んだ時（#415 の本文の文） |
+| `Serifu.Iga4KohakuKieta` | 令 | えっ、狐白が陣から消えたわ！ どこへ行ったの？ | Wait, Kohaku's gone from the camp! Where to? | 8 段が済んだ時（狐白の一言の 2 秒後）。英訳で狐白に代名詞を使わない。#512 |
+| `Serifu.Iga4Dan9Fukusho` | 孫市 | おう狐白、副将さんがやっと本陣に来やがったか | Well, Kohaku. My second in command finally shows up at HQ. | #509（口調の直し）。8 段が済んだ時（#415 の本文の文） |
 | `Serifu.Iga4Dan9Kuru` | ハヤテ | 狐白が来るぞ。構えろ！ | Kohaku is coming. Be ready! | 8 段が済んだ時 |
-| `Serifu.Iga4Dan9Magoichi` | 孫市 | 狐白、何をしている。…あの流言もお前か | Kohaku, what are you doing? ...Was that rumor yours as well? | 9 段が済んだ時（#415 の本文の文）。流言は rumor |
-| `Serifu.Iga4Dan9Ubau` | 狐白 | …雑賀の絵巻、もらった。 | ...The Saika scroll. Mine. | 9 段が済んだ時（絵巻蔵が落ちる） |
+| `Serifu.Iga4Dan9Ubau` | 狐白 | …雑賀の絵巻、もらった。 | ...The Saika scroll. Mine. | 9 段が済んだ時（先に。#513）（絵巻蔵が落ちる） |
+| `Serifu.Iga4Dan9Magoichi` | 孫市 | 狐白、てめえ何してやがる。…あの流言もてめえの仕業か | Kohaku, what the hell are you doing? ...Was that rumor your doing too? | #509（口調の直し）。9 段が済んだ時（#415 の本文の文）。流言は rumor |
 | `Serifu.Iga4TsuigekiSakuya` | 咲耶 | …狐白？ | ...Kohaku? | 追撃が済んだ時（狐白が消える。#415 の本文の文） |
-| `Serifu.Iga4Dan10Kessen` | 孫市 | 乗せられたのはこちらか。だが、ここで引けば雑賀の名が立たん | So we were the ones deceived. But if I pull back now, the Saika name falls. | 追撃が済んだ時（孫市が倒せるようになる。強敵の行の taoseru。#415 の本文の文） |
+| `Serifu.Iga4Dan10Kessen` | 孫市 | ハメられたのはこっちかよ。だがな、ここで引いたら雑賀の名がすたるんだよ | So we're the ones who got played. But if I back down now, the Saika name's done for. | #509（口調の直し）。追撃が済んだ時（孫市が倒せるようになる。強敵の行の taoseru。#415 の本文の文） |
 | `Serifu.Iga4Dan10Atoza` | アトザ | ならば受けて立つ。雑賀の総大将、孫市！ | Then I accept. Face me, Magoichi, commander of Saika! | 追撃が済んだ時（孫市の後） |
 
 ### 勝利の会話・勝った後のシーン・エンディング（8 行。#415）
@@ -154,8 +155,9 @@
 
 | キー | 話者 | 日本語 | 英訳 | 備考 |
 |---|---|---|---|---|
-| `Serifu.Iga4KachiKaiwa.K01` | 孫市 | 絵巻を取り返すまで、鉄砲を貸す | Until the scroll is recovered, our guns are yours. | 勝利の会話（決着の演出の中。#415 の本文の文） |
-| `Serifu.Iga4Kachi.K01` | 孫市 | 風魔が攻めてくる、というのは狐白の流言だったか | So 'Fuma is coming to attack' was Kohaku's rumor. | 勝った後のシーン |
+| `Serifu.Iga4KachiKaiwa.K01` | 孫市 | …どうやら、てめえらの言うことがホントだったみてえだな | ...Looks like you lot were telling the truth after all. | 勝利の会話（決着の演出の中）。#514 |
+| `Serifu.Iga4KachiKaiwa.K02` | 孫市 | …チッ、絵巻取り返すまでだ。鉄砲、貸してやるよ | ...Tch. Just till the scroll's back. Our guns are yours. | 勝利の会話（K01 の後）。#509 |
+| `Serifu.Iga4Kachi.K01` | 孫市 | 風魔が攻めてくるってのは、狐白のガセだったのかよ | So 'Fuma's coming to attack' was just Kohaku's lie? | #509（口調の直し）。勝った後のシーン |
 | `Serifu.Iga4Kachi.K02` | アトザ | 我らは狐白を止めに来ただけだ | We came only to stop Kohaku. | 勝った後のシーン |
 | `Serifu.Iga4Kachi.K03` | 令 | 結…？ 結がいない！ | Yui...? Yui is gone! | 勝った後のシーン（祭壇へ戻る） |
 | `Serifu.Iga4Kachi.K04` | 岩爺 | 狐白め…結を、伊賀の絵巻ごと連れ去ったか | Kohaku... took Yui, and the Iga scroll with her. | 勝った後のシーン。her は結 |
