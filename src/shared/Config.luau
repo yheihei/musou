@@ -13283,6 +13283,9 @@ local Config: Config = {
 				Hikei = {
 					{ Id = "Rakuseki", Jukurendo = 0 },
 					{ Id = "Daikakei", Jukurendo = 30 },
+					-- 3 枚目に足した（#524）。堅牢に 4 枚目として置くと出撃前の画面の秘計の札が全部 4 行の高さに縮むので、2 枚の知略へ
+					-- （PM判断 2026-12-12。熟練度の習得は #151 で止まっていて、系統は札の列を決めるだけ）
+					{ Id = "Zengunhokyu", Jukurendo = 60 },
 				},
 				Rate = 10, -- 制圧数1あたりの熟練度
 				Max = 30, -- 1回のステージで足す熟練度の上限（制圧数 3）
@@ -13292,8 +13295,6 @@ local Config: Config = {
 				Hikei = {
 					{ Id = "Fukuhei", Jukurendo = 0 },
 					{ Id = "Hyoroko", Jukurendo = 30 },
-					-- 4 枚目に足した（#524）。覚える順は熟練度の小さい順（Jukurendo の確かめ）なので、兵糧庫と爆破罠の間に置く
-					{ Id = "Zengunhokyu", Jukurendo = 60 },
 					{ Id = "Bakuhawana", Jukurendo = 100 },
 				},
 				Rate = 1, -- 救援数1あたりの熟練度
