@@ -30,6 +30,8 @@
 --   一定の時間だけ動く見た目ごとに覚える）。フレームの終わりに閉じ、自分の画面の workspace.KataOmosa の子（名前は型 ID の
 --   Configuration）の Attribute（Omosa.attributesOf）に書く。書くのは最大が変わった時と、Config.Omosa.KakuByo 秒ごと。
 --   KataOmosa の Attribute の OmosaKesu を true にすると、型ごとの記録を消す。型 ID・人物 ID の分岐は書かない
+-- - 敵将の技を派手にする共通の層（#506。予兆の光・発動の閃光と輪・当たりの火花・大技の揺れ・重さで変わる音）は KataHadeKaki が
+--   描く。ここは型を出し始めた時に渡し、返った関数を毎フレーム呼ぶだけ（種類・人物によらない。行の無い人物は何も返らない）
 
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -45,6 +47,7 @@ local Kusari = require(ReplicatedStorage.Shared.Kusari)
 local Omosa = require(ReplicatedStorage.Shared.Omosa)
 local KameraYureController = require(script.Parent.KameraYureController)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
+local KataHadeKaki = require(script.Parent.Parent.KataHadeKaki)
 
 local KataEnshutsuController = {}
 
@@ -897,6 +900,14 @@ local function step()
 		if koshin then
 			koshin(t, root, ashimoto)
 		end
+		-- 敵将の技を派手にする共通の層（#506。KataHadeKaki）。KataHade 節に行のある人物の型だけ、種類によらず足す
+		if hajimeta then
+			current.hade = KataHadeKaki.hajime(DOGU, entry.id, entry.def, timeline, hankei, current)
+		end
+		local hade = current.hade
+		if hade then
+			hade(t, current.mae, root, ashimoto)
+		end
 		-- 岩爺の無双の溜めの間は、判定の半径から縮む輪をくり返す（当たりの少し前まで）
 		if def.Kind == "Shikkoku" and t < timeline.Startup - 0.2 then
 			local kai = math.floor(t / CHIJIMU_KANKAKU) + 1
@@ -985,6 +996,8 @@ function KataEnshutsuController.start()
 		omosa:SetAttribute(Omosa.KESU, false)
 	end)
 	RunService.Heartbeat:Connect(step)
+	-- 敵将の技を派手にする層の、サーバーが当てたと決めた当たりの印（#506）
+	KataHadeKaki.start(DOGU)
 end
 
 return KataEnshutsuController

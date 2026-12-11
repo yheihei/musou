@@ -35,6 +35,8 @@ export type Jotai = {
 	-- 続いている見た目を毎回動かす関数（t は型を出し始めてからの秒）と、片付ける関数
 	koshin: ((t: number, root: BasePart, ashimoto: number) -> ())?,
 	kesu: { () -> () },
+	-- 敵将の技を派手にする共通の層（#506。KataHadeKaki.hajime が返す。mae は前のフレームの秒）。描き手は触らない
+	hade: ((t: number, mae: number, root: BasePart, ashimoto: number) -> ())?,
 }
 
 export type Dogu = {

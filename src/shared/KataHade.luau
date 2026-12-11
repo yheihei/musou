@@ -1,0 +1,111 @@
+--!strict
+-- 敵将の技を派手にする共通の層（#506。わいへい 2026-12-11「伊賀4の敵武将の攻撃エフェクト、もっと派手にして。シンプル過ぎる」）の
+-- 決め方。値は Config.luau の KataHade 節。描くのはクライアントの KataHadeKaki.luau、当たりの印を出すのはサーバーの
+-- Combat/KataHadeAtari.luau。Roblox の API は使わない。
+--
+-- - 人物の行は、型 ID から型を持つキャラクター（Kata 節の Kojin・MikataKojin）を引いて、KataHade 節の Jinbutsu から読む。
+--   人物 ID・型 ID の分岐は書かない。行の無い人物の型には何も足さない
+-- - 技の重さは型の欄から決める（MusouHatsudo が乱舞、Charge がチャージ、ほかは通常）
+
+local Config = require("./Config")
+
+local KataHade = {}
+
+-- サーバーが当たりの印（Configuration）を置く workspace の Folder の名前と、印の Attribute・子の名前
+KataHade.FOLDER = "KataHadeAtari"
+KataHade.KATA = "Kata"
+KataHade.ICHI = "Ichi"
+KataHade.MOTO = "Moto"
+KataHade.AITE = "Aite"
+
+export type Dan = "Tsujo" | "Charge" | "Ranbu"
+
+-- 型 ID → キャラクター ID（初めて引いた時に Kata 節から作る）
+local mochinushi: { [string]: string }? = nil
+
+local function mochinushiOf(kataId: string): string?
+	local hyo = mochinushi
+	if not hyo then
+		local made: { [string]: string } = {}
+		for _, kojin in { Config.Kata.Kojin or {}, Config.Kata.MikataKojin or {} } do
+			for characterId, kata in kojin do
+				for id in kata do
+					if not made[id] then
+						made[id] = characterId
+					end
+				end
+			end
+		end
+		mochinushi = made
+		hyo = made
+	end
+	return (hyo :: { [string]: string })[kataId]
+end
+
+-- 型 kataId を持つ人物の行。行の無い人物・人物の型でない型は nil
+function KataHade.jinbutsuOf(kataId: string, section: Config.KataHadeSection?): Config.KataHadeJinbutsuDef?
+	local characterId = mochinushiOf(kataId)
+	if not characterId then
+		return nil
+	end
+	return (section or Config.KataHade).Jinbutsu[characterId]
+end
+
+-- 型 def の技の重さ
+function KataHade.danOf(def: Config.KataDef): Dan
+	if def.MusouHatsudo then
+		return "Ranbu"
+	end
+	return if def.Charge then "Charge" else "Tsujo"
+end
+
+-- 技の重さ dan の値
+function KataHade.danDefOf(dan: Dan, section: Config.KataHadeSection?): Config.KataHadeDanDef
+	return (section or Config.KataHade).Dan[dan]
+end
+
+-- 行 row の ban 番目（1 から）の色（並びを順に回す）
+function KataHade.iroOf(row: Config.KataHadeJinbutsuDef, ban: number): { number }
+	local kazu = #row.Iro
+	return row.Iro[(math.max(math.floor(ban), 1) - 1) % kazu + 1]
+end
+
+-- 予備動作 yobi 秒の型の、出し始めてから t 秒の溜まり具合（0〜1。終わりへ向けて速く増える）。予備動作の無い型は 1
+function KataHade.tamariOf(yobi: number, t: number): number
+	if yobi <= 0 then
+		return 1
+	end
+	local a = math.clamp(t / yobi, 0, 1)
+	return a * a
+end
+
+-- 前のフレームの秒 mae から今の秒 ima の間に、予備動作の明け yobi を越えたか（遅れて見え始めた型は okure 秒まで）
+function KataHade.hatsudoKita(yobi: number, mae: number, ima: number, okure: number): boolean
+	return mae < yobi and yobi <= ima and ima - yobi <= okure
+end
+
+-- 広がる見た目の、出してから t 秒の進み（0〜1。始めが速い）と濃さ（1 から 0 へ）。byo 秒で消える。消えた後は nil
+function KataHade.hirogariOf(t: number, byo: number): (number?, number?)
+	if t < 0 or t > byo or byo <= 0 then
+		return nil, nil
+	end
+	local a = t / byo
+	return 1 - (1 - a) ^ 3, 1 - a
+end
+
+-- 当たりのカメラの揺れの強さ。tsuyosa は技の重さと人物の強さを掛けた値、jibun は自分の体に当たったか、kyori は自分の体から
+-- 当たりまでの距離（自分の体が無ければ nil）。自分に当たったらそのまま、ほかは kyoriMax までで 0 へ落とす
+function KataHade.yureOf(tsuyosa: number, jibun: boolean, kyori: number?, kyoriMax: number): number
+	if tsuyosa <= 0 then
+		return 0
+	end
+	if jibun then
+		return tsuyosa
+	end
+	if not kyori or kyoriMax <= 0 then
+		return 0
+	end
+	return tsuyosa * math.clamp(1 - kyori / kyoriMax, 0, 1)
+end
+
+return KataHade

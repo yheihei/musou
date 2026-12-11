@@ -2144,6 +2144,11 @@ local function applyHit(
 			end
 		end
 	end
+	-- 敵将の技を派手にする層の当たりの印（#506。Config.luau の KataHade 節に行のある人物の型だけ）。このファイルはローカル変数の
+	-- 数が上限に近いので、require をその場に書く
+	if result and result.result == "Hit" then
+		require(script.Parent.Parent.Combat.KataHadeAtari).deru(kotai.model, kataId, ref)
+	end
 	if result then
 		kotai.lastHit = {
 			kata = kataId,

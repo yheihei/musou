@@ -857,6 +857,46 @@ export type KameraYureSection = {
 	Aida: number,
 }
 
+-- 敵将の技を派手にする共通の層（#506）の、技の重さ（通常・チャージ・乱舞）ごとの値。KataHade 節の Dan
+export type KataHadeDanDef = {
+	Aura: number,
+	AuraOkisa: number,
+	Atsume: number,
+	Hikari: number,
+	Tsuzuku: number,
+	Senko: number,
+	Wa: number,
+	Tsuchi: number,
+	Hibana: number,
+	HibanaOkisa: number,
+	Yure: number,
+	Hatsudo: { Sound: string, Volume: number },
+	Atari: { Sound: string, Volume: number },
+}
+
+-- 人物ごとの行。Iro は色の並び（1 つなら単色、いくつもなら当たりごとに順に回し、粒は並びの色を移ろう）、Tsuyosa は大きさと
+-- 粒の数に掛ける倍率
+export type KataHadeJinbutsuDef = {
+	Iro: { { number } },
+	Tsuyosa: number,
+}
+
+export type KataHadeSection = {
+	Dan: { Tsujo: KataHadeDanDef, Charge: KataHadeDanDef, Ranbu: KataHadeDanDef },
+	Jinbutsu: { [string]: KataHadeJinbutsuDef },
+	AtsumeHankei: number,
+	TsuchiIro: { number },
+	SenkoByo: number,
+	WaByo: number,
+	HibanaByo: number,
+	HikariByo: number,
+	HikariToumei: number,
+	YureKyori: number,
+	AtariMax: number,
+	AtariAida: number,
+	OtoAida: number,
+}
+
 -- 派手な見た目でだけ替える弧の決め方（省いた値は今までの見た目の決め方のまま）。Mawashi は弧の面を、弧の中心を通る上の軸の
 -- 周りに回す角度（度。右が正）、Taoshi は横の軸の周りに倒す角度（度。前の縁が上がる向きが正）。前と上の縦の面は後ろのカメラから
 -- 真横に見えて細い柱に潰れる（2026-10-30 の Studio の撮影。6段目と C3 の追い打ち）ので、面を回すか倒して後ろからも弧に見せる
@@ -3607,6 +3647,7 @@ export type Config = {
 	Hitbox: HitboxSection,
 	Hibana: HibanaSection,
 	KameraYure: KameraYureSection,
+	KataHade: KataHadeSection,
 	MutoDoriMitame: MutoDoriMitameSection,
 	KintonMitame: KintonMitameSection,
 	TemaeTomei: TemaeTomeiSection,
@@ -6219,6 +6260,111 @@ local Config: Config = {
 			Ato2 = 0.12,
 			AtoToumei = 0.6,
 		},
+	},
+
+	-- 敵将の技を派手にする共通の層（#506。わいへい 2026-12-11「伊賀4の敵武将の攻撃エフェクト、もっと派手にして。シンプル過ぎる」）。
+	-- 人物ごとの型の見た目（Enshutsu）の上に、Jinbutsu に行のある人物（キャラクター ID。型は Kata 節の Kojin・MikataKojin から引く）の
+	-- 型だけに足す。行の無い人物は今までどおり。計算は KataHade.luau、描くのはクライアントの KataHadeKaki.luau（型の見た目と同じ
+	-- KataEnshutsuController から呼ぶ）、当たりの印はサーバーの Combat/KataHadeAtari.luau。判定・威力・型の秒・人物の型の形は変えない。
+	-- 型の Enshutsu の無い型（狙撃・祝詞など）には出ない。どれも見た目の仮の値で、遊んで確かめた値ではない。
+	-- Dan は技の重さ（型の Charge がチャージ、MusouHatsudo が乱舞、ほかは通常）ごとの値:
+	-- - 予兆（予備動作の間）: Aura は体から昇る光の粒の 1 秒の数、AuraOkisa はその大きさ、Atsume は体へ集まる粒の 1 秒の数（予備動作の
+	--   終わりへ向けて増える）、Hikari は体の明かりの明るさ、Tsuzuku は当たりの間も残す光の粒の割合（0 なら発動で止める）
+	-- - 発動（予備動作の明け）: Senko は体の閃光の玉の直径、Wa は地面に広がる衝撃の輪の、判定の半径に対する割合（判定の外へは
+	--   描かない）、Tsuchi は土煙の粒の数
+	-- - 当たり（サーバーが当てたと決めた当たりだけ）: Hibana は火花の粒の数、HibanaOkisa はその大きさ。当たった体は HikariByo 秒だけ
+	--   人物の色に光る（透明度 HikariToumei）
+	-- - Yure は当たりのカメラの揺れの強さ（スタッド。KameraYure 節と同じ形・OS の「動きを減らす」で止まる）。当たった本人は
+	--   そのまま、近くのプレイヤーは YureKyori までの距離で 0 へ落とす。今の揺れより弱ければ揺らし直さない
+	-- - Hatsudo と Atari は発動と当たりの音（Sounds.luau の登録済みの音。型の Oto の音は今までどおり鳴る）
+	-- AtsumeHankei は集まる粒の出る球の半径、TsuchiIro は土煙の色、SenkoByo・WaByo・HibanaByo は閃光・輪・火花の玉の秒。
+	-- AtariMax・AtariAida は 1 体の将が AtariAida 秒の窓の中で出す当たりの印の上限（群れにまとめて当てても数を増やさない）、
+	-- OtoAida は当たりの音を鳴らし直さない秒
+	KataHade = {
+		Dan = {
+			Tsujo = {
+				Aura = 6,
+				AuraOkisa = 2.4,
+				Atsume = 8,
+				Hikari = 1.5,
+				Tsuzuku = 0,
+				Senko = 4,
+				Wa = 0.6,
+				Tsuchi = 3,
+				Hibana = 5,
+				HibanaOkisa = 1.1,
+				Yure = 0,
+				Hatsudo = { Sound = "KatanaSwing", Volume = 0.35 },
+				Atari = { Sound = "Hit", Volume = 0.45 },
+			},
+			Charge = {
+				Aura = 12,
+				AuraOkisa = 3.4,
+				Atsume = 16,
+				Hikari = 3,
+				Tsuzuku = 0,
+				Senko = 7,
+				Wa = 0.85,
+				Tsuchi = 6,
+				Hibana = 8,
+				HibanaOkisa = 1.6,
+				Yure = 0.25,
+				Hatsudo = { Sound = "ZanbatoChargeKogeki", Volume = 0.6 },
+				Atari = { Sound = "ZanbatoHit", Volume = 0.7 },
+			},
+			Ranbu = {
+				Aura = 18,
+				AuraOkisa = 4.4,
+				Atsume = 24,
+				Hikari = 5,
+				Tsuzuku = 0.4,
+				Senko = 10,
+				Wa = 1,
+				Tsuchi = 9,
+				Hibana = 12,
+				HibanaOkisa = 2,
+				Yure = 0.35,
+				Hatsudo = { Sound = "Ougi", Volume = 0.7 },
+				Atari = { Sound = "ZanbatoHit", Volume = 1 },
+			},
+		},
+		-- 伊賀4 の敵将 6 人（#506 の色）。伊賀1〜3 の将は、行を足すと同じ層が効く
+		Jinbutsu = {
+			-- 孫市の橙
+			KariMagoichi = { Iro = { { 255, 150, 40 }, { 255, 220, 120 } }, Tsuyosa = 1 },
+			-- 弁天の金と朱
+			KariBenten = { Iro = { { 255, 205, 70 }, { 235, 60, 40 } }, Tsuyosa = 1 },
+			-- 久遠の青い鬼火
+			KariKuon = { Iro = { { 80, 150, 255 }, { 170, 220, 255 } }, Tsuyosa = 1 },
+			-- 瀬織の紫
+			KariSeori = { Iro = { { 170, 80, 255 }, { 220, 170, 255 } }, Tsuyosa = 1 },
+			-- イチヤの七色
+			KariIchiya = {
+				Iro = {
+					{ 255, 70, 70 },
+					{ 255, 160, 50 },
+					{ 255, 235, 80 },
+					{ 90, 230, 110 },
+					{ 80, 200, 255 },
+					{ 90, 110, 255 },
+					{ 190, 100, 255 },
+				},
+				Tsuyosa = 1,
+			},
+			-- 凪紗の水色
+			KariNagisa = { Iro = { { 120, 220, 255 }, { 220, 250, 255 } }, Tsuyosa = 1 },
+		},
+		AtsumeHankei = 4.5,
+		TsuchiIro = { 165, 145, 120 },
+		SenkoByo = 0.22,
+		WaByo = 0.45,
+		HibanaByo = 0.16,
+		HikariByo = 0.12,
+		HikariToumei = 0.35,
+		YureKyori = 30,
+		AtariMax = 2,
+		AtariAida = 0.15,
+		OtoAida = 0.08,
 	},
 
 	-- 攻撃を当てたときのカメラの揺れ（#141 の PM判断 2026-11-01 16:07「金鬼は重さ」）。当てた本人の画面だけで、形は

@@ -47,6 +47,19 @@ function KameraYureController.yureru(kyosa: number)
 	end
 end
 
+-- 強さ kyosa で揺らす。ただし今の揺れの残り（KameraYure.zureOf と同じ落ち方）のほうが強ければ揺らし直さない（#506。敵将の技を
+-- 派手にする層の当たりの揺れが、締めの当たりの強い揺れを弱い揺れで上書きしない）
+function KameraYureController.kasaneru(kyosa: number)
+	if bound then
+		local t = os.clock() - hajime
+		local nokori = 1 - math.clamp(t / Config.KameraYure.Nagasa, 0, 1)
+		if tsuyosa * nokori * nokori >= kyosa then
+			return
+		end
+	end
+	KameraYureController.yureru(kyosa)
+end
+
 function KameraYureController.start()
 	local player = Players.LocalPlayer
 	player:GetAttributeChangedSignal("KameraYureKaisu"):Connect(function()
