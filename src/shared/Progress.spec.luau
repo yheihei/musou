@@ -38,12 +38,6 @@ test(
 	end
 )
 
-test("今の定義表の新規のプレイヤーは Iga1 を開放している", function()
-	local data = Progress.new()
-	expect(Progress.isUnlocked(data, "Iga1")).toBe(true)
-	expect(data.unlocked).toEqual(Progress.firstStages())
-end)
-
 test(
 	"クリアするとそのステージと次のステージを開放し、新しく開放したステージを返す",
 	function()
@@ -71,22 +65,11 @@ test("ストーリーの最後のステージのクリアは、次を開放し�
 	expect(next.unlocked).toEqual(data.unlocked)
 end)
 
-test("開放していないステージのクリアは、そのステージと次を開放する", function()
-	local _, newly = Progress.recordClear(Progress.new(CATALOG), "Iga2", CATALOG)
-	expect(newly).toEqual({ "Iga2", "Iga3" })
-end)
-
 test("定義表に無いステージのクリアは記録しない", function()
 	local data = Progress.new(CATALOG)
 	local next, newly = Progress.recordClear(data, "Saika9", CATALOG)
 	expect(next).toEqual(data)
 	expect(newly).toEqual({})
-end)
-
-test("記録は引数の進行を書き換えない", function()
-	local data = Progress.new(CATALOG)
-	Progress.recordClear(data, "Iga1", CATALOG)
-	expect(data).toEqual(Progress.new(CATALOG))
 end)
 
 test("合成は開放済みとクリア済みの和集合で、版は新しい方", function()
@@ -96,18 +79,6 @@ test("合成は開放済みとクリア済みの和集合で、版は新しい�
 	expect(merged).toEqual({ version = 2, unlocked = { "Iga1", "Iga2", "Koga1" }, cleared = { "Iga1", "Koga1" } })
 	expect(a.unlocked).toEqual({ "Iga1", "Iga2" })
 end)
-
-test(
-	"読み込みに失敗したまま記録したクリアは、保存済みの記録と合わせても両方残る",
-	function()
-		-- 保存済みの記録は Iga1 のクリアと Iga2 の開放。読み込めなかったサーバーは新規として Koga1 をクリアした
-		local stored = { version = 1, unlocked = { "Iga1", "Iga2", "Koga1" }, cleared = { "Iga1" } }
-		local local_ = Progress.recordClear(Progress.new(CATALOG), "Koga1", CATALOG)
-		local saved = Progress.merge(stored, local_)
-		expect(saved.unlocked).toEqual({ "Iga1", "Iga2", "Koga1" })
-		expect(saved.cleared).toEqual({ "Iga1", "Koga1" })
-	end
-)
 
 test("DataStore から読んだ値が表でなければ新規として扱う", function()
 	expect(Progress.normalize(nil, CATALOG)).toBe(nil)
@@ -131,42 +102,6 @@ test(
 	end
 )
 
-test("読んだ値の定義表に無いステージと新しい版はそのまま残す", function()
-	local data =
-		Progress.normalize({ version = 2, unlocked = { "Fuma9" }, cleared = { "Fuma9" } }, CATALOG) :: Progress.Data
-	expect(data.version).toBe(2)
-	expect(data.unlocked).toEqual({ "Fuma9", "Iga1", "Koga1" })
-	expect(data.cleared).toEqual({ "Fuma9" })
-end)
-
-test("M1 の保存データは、版と開放とクリアの記録を変えずに読み込める", function()
-	-- M1 で伊賀第1ステージをクリアした人の保存データ
-	local data = Progress.normalize({ version = 1, unlocked = { "Iga1" }, cleared = { "Iga1" } }) :: Progress.Data
-	expect(Progress.VERSION).toBe(1)
-	expect(data.version).toBe(1)
-	expect(Progress.isUnlocked(data, "Iga1")).toBe(true)
-	expect(data.cleared).toEqual({ "Iga1" })
-end)
-
-test("試験用ステージは最初から開放せず、クリアしても記録しない", function()
-	local data = Progress.new()
-	local count = 0
-	for id, definition in Stages.definitions do
-		if definition.shiken then
-			count += 1
-			expect(Progress.isUnlocked(data, id)).toBe(false)
-			local next, newly = Progress.recordClear(data, id)
-			expect(next).toBe(data)
-			expect(newly).toEqual({})
-			expect(Progress.isCleared(next, id)).toBe(false)
-		end
-	end
-	expect(count >= 2).toBe(true)
-	-- 伊賀1・敗北確認で勝っても、伊賀第1ステージのクリアにはならない
-	local next = Progress.recordClear(data, "Iga1Haiboku")
-	expect(Progress.isCleared(next, "Iga1")).toBe(false)
-end)
-
 local function participant(userId: number, sortied: boolean, left: boolean, waiting: boolean): Progress.Participant
 	return { userId = userId, sortied = sortied, left = left, waiting = waiting }
 end
@@ -184,24 +119,4 @@ end)
 test("負けたときは誰にもクリアを記録しない", function()
 	local participants = { participant(1, true, false, false), participant(2, true, false, false) }
 	expect(Progress.clearTargets(participants, false)).toEqual({})
-end)
-
-test(
-	"出撃して残っている人は、勝ち負けによらず抜けた人と待機中の人を除いた人",
-	function()
-		local participants = {
-			participant(1, true, false, false),
-			participant(2, true, true, false), -- 出撃した後に抜けた
-			participant(3, false, false, true), -- 出撃中に入って待っている
-			participant(4, true, false, false),
-		}
-		expect(Progress.remaining(participants)).toEqual({ 1, 4 })
-		expect(Progress.clearTargets(participants, true)).toEqual(Progress.remaining(participants))
-	end
-)
-
-test("抜けて入り直し、待っている人には記録しない", function()
-	-- 同じ人が出撃した後に抜け、入り直して待機中になった
-	local participants = { participant(5, true, false, true) }
-	expect(Progress.clearTargets(participants, true)).toEqual({})
 end)

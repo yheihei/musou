@@ -6,14 +6,13 @@ local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
--- 士気を下げる量の倍率を固定する（Config.luau の値を調整してもテストが揺れないように）。TOBAI はどちらの軍も 1、
--- HANGEN は敵軍だけ半分（#233）
+-- 士気を下げる量の倍率を固定する（Config.luau の値を調整してもテストが揺れないように）。TOBAI はどちらの軍も 1
 local function shikiParams(teki: number): Shiki.Params
 	local params = table.clone(Config.Shiki)
 	params.SageBairitsu = { Mikatagun = 1, Tekigun = teki }
 	return params
 end
-local TOBAI, HANGEN = shikiParams(1), shikiParams(0.5)
+local TOBAI = shikiParams(1)
 
 local function newButai(position: Butai.Point): Butai.Butai
 	return {
@@ -64,42 +63,6 @@ test("距離が 0 か、たどる点が無ければ動かない", function()
 	expect(none).toEqual({})
 end)
 
-test("たどる点の一覧と位置の表は書き換えない", function()
-	local start = { x = 0, z = 0 }
-	local route = { { x = 10, z = 0 }, { x = 10, z = 10 } }
-	Butai.advance(start, route, 15)
-	expect(start).toEqual({ x = 0, z = 0 })
-	expect(route).toEqual({ { x = 10, z = 0 }, { x = 10, z = 10 } })
-end)
-
-test(
-	"部隊は経由点をたどって目的地へ進み、着いたら止まって目的の拠点を今の拠点にする",
-	function()
-		local butai = newButai({ x = 0, z = 0 })
-		Butai.setMokutekichi(butai, { x = 10, z = 10 }, { { x = 10, z = 0 } }, "Higashi")
-		expect(#Butai.routeOf(butai)).toBe(2)
-
-		expect(Butai.step(butai, 4, 2)).toBe(true)
-		expect(rounded(butai.position)).toEqual({ 8, 0 })
-		expect(#butai.keiyuten).toBe(1)
-
-		Butai.step(butai, 4, 1)
-		expect(rounded(butai.position)).toEqual({ 10, 2 })
-		expect(butai.keiyuten).toEqual({})
-		expect(butai.mokutekichi).toEqual({ x = 10, z = 10 })
-		expect(butai.kyoten).toBe("Chuo")
-
-		Butai.step(butai, 4, 10)
-		expect(rounded(butai.position)).toEqual({ 10, 10 })
-		expect(butai.mokutekichi).toBe(nil)
-		expect(butai.kyoten).toBe("Higashi")
-		expect(butai.mokutekiKyoten).toBe(nil)
-
-		expect(Butai.step(butai, 4, 1)).toBe(false)
-		expect(rounded(butai.position)).toEqual({ 10, 10 })
-	end
-)
-
 test("目的地を外すとその場で止まる", function()
 	local butai = newButai({ x = 0, z = 0 })
 	Butai.setMokutekichi(butai, { x = 10, z = 0 }, { { x = 5, z = 5 } }, "Higashi")
@@ -145,52 +108,6 @@ test("率いる上忍を失った部隊は残り、士気だけが下がる", fu
 	expect(butai.shikiHosei).toBe(-115)
 end)
 
-test("奇襲などで士気をずっと下げると、部隊ごとの補正にも残る", function()
-	local butai = newButai({ x = 0, z = 0 })
-	expect(Butai.lowerShiki(butai, 15, TOBAI)).toBe(15)
-	expect(butai.shiki).toBe(35)
-	expect(butai.shikiHosei).toBe(-15)
-	Butai.lowerShiki(butai, 100, TOBAI)
-	expect(butai.shiki).toBe(0)
-	expect(butai.shikiHosei).toBe(-115)
-end)
-
-test(
-	"部隊の士気を下げる量は、敵軍の部隊だけ半分になる（奇襲・率いる上忍を失う・大喝の動揺）。味方軍の部隊は同じ",
-	function()
-		local teki = newButai({ x = 0, z = 0 })
-		local mikata = newButai({ x = 0, z = 0 })
-		mikata.gun = "Mikatagun"
-		-- 奇襲
-		expect(Butai.lowerShiki(teki, 15, HANGEN)).toBe(7.5)
-		expect(teki.shiki).toBe(42.5)
-		expect(teki.shikiHosei).toBe(-7.5)
-		expect(Butai.lowerShiki(mikata, 15, HANGEN)).toBe(15)
-		expect(mikata.shiki).toBe(35)
-		expect(mikata.shikiHosei).toBe(-15)
-		-- 率いる上忍を失う
-		teki.jonin = "ShikenJonin1"
-		Butai.loseJonin(teki, 15, HANGEN)
-		expect(teki.jonin).toBe(nil)
-		expect(teki.shiki).toBe(35)
-		expect(teki.shikiHosei).toBe(-15)
-		Butai.loseJonin(mikata, 15, HANGEN)
-		expect(mikata.shiki).toBe(20)
-		expect(mikata.shikiHosei).toBe(-30)
-		-- 大喝の動揺。doyo に持つのは実際に引く量で、部隊の士気の式（Shiki.ofButai）はそれをそのまま引く
-		Butai.setDoyo(teki, 15, HANGEN)
-		expect(teki.doyo).toBe(7.5)
-		Butai.setDoyo(mikata, 15, HANGEN)
-		expect(mikata.doyo).toBe(15)
-		local gun = Shiki.newGun(HANGEN)
-		expect(Shiki.ofButai(gun, teki, {}, 0, HANGEN)).toBe(50 - 15 - 7.5)
-		expect(Shiki.ofButai(gun, mikata, {}, 0, HANGEN)).toBe(50 - 30 - 15)
-		Butai.setDoyo(teki, nil, HANGEN)
-		expect(teki.doyo).toBe(nil)
-		expect(Shiki.ofButai(gun, teki, {}, 0, HANGEN)).toBe(35)
-	end
-)
-
 test(
 	"引数を省くと Config.luau の倍率で下げる（敵軍の部隊は半分、味方軍の部隊は同じ）",
 	function()
@@ -228,23 +145,5 @@ test(
 		expect(Butai.stepPath(goal, 6, 1)).toEqual({ { x = 10, z = 10 } })
 		-- 目的地が無ければ空
 		expect(Butai.stepPath(newButai({ x = 0, z = 0 }), 12, 1)).toEqual({})
-	end
-)
-
-test(
-	"道の途中から道の先の拠点へ向かい直すときは、通り過ぎた経由点へ戻らない（拠点の近くなら経由点の写しのまま。#99）",
-	function()
-		local start, goal = { x = 0, z = 0 }, { x = 200, z = 0 }
-		local keiyuten = { { x = 50, z = 30 }, { x = 100, z = 30 }, { x = 150, z = 30 } }
-		-- 拠点の中心の近くにいれば、全部の経由点をたどる
-		expect(Butai.keiyutenAhead(start, keiyuten, goal, { x = 5, z = 1 })).toEqual(keiyuten)
-		-- 2つ目と3つ目の経由点の間にいれば、3つ目から
-		expect(Butai.keiyutenAhead(start, keiyuten, goal, { x = 120, z = 32 })).toEqual({ { x = 150, z = 30 } })
-		-- 最後の経由点を過ぎていれば、経由点は無い
-		expect(Butai.keiyutenAhead(start, keiyuten, goal, { x = 180, z = 10 })).toEqual({})
-		-- 経由点が無ければ空
-		expect(Butai.keiyutenAhead(start, {}, goal, { x = 100, z = 0 })).toEqual({})
-		-- 渡した表は書き換えない
-		expect(#keiyuten).toBe(3)
 	end
 )

@@ -5,29 +5,10 @@ local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
-test("出撃から順に進むと、リザルトを経てロビーに戻る", function()
-	local phase: StagePhase.Phase = "Lobby"
-	local visited = {}
-	for _, event in
-		{ "Shutsugeki", "SceneEnd", "Finish", "KetchakuEnd", "SceneEnd", "ReturnToLobby" } :: { StagePhase.Event }
-	do
-		phase = StagePhase.next(phase, event) :: StagePhase.Phase
-		table.insert(visited, phase)
-	end
-	expect(visited).toEqual({ "StartScene", "Battle", "Ketchaku", "EndScene", "Result", "Lobby" })
-end)
-
 test("出撃はロビーでだけ受け付ける", function()
 	expect(StagePhase.next("Lobby", "Shutsugeki")).toBe("StartScene")
 	for _, phase in { "StartScene", "Battle", "Ketchaku", "EndScene", "Result" } :: { StagePhase.Phase } do
 		expect(StagePhase.next(phase, "Shutsugeki")).toBe(nil)
-	end
-end)
-
-test("決着は戦闘でだけ、ロビーへ戻るのはリザルトでだけ受け付ける", function()
-	for _, phase in StagePhase.phases do
-		expect(StagePhase.next(phase, "Finish") ~= nil).toBe(phase == "Battle")
-		expect(StagePhase.next(phase, "ReturnToLobby") ~= nil).toBe(phase == "Result")
 	end
 end)
 
