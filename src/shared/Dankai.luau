@@ -410,6 +410,10 @@ export type Kyuchi = {
 	-- 倒されると、この主を持つ行で囲まれている将は全員自由になり（救えた。理由 Nushi。囲んでいた伏兵の頭は幻として消え、
 	-- 残りの兵は敗走する）、まだ発動していない行は消える（理由 NushiNashi）。何行でも同じ主を書ける。省くと主は無い
 	nushi: string?,
+	-- 罠の主を伏兵の場所に出す（#500 の PM判断。nushi を書いた行だけ。同じ主の行はそろえる）。true なら、主は配置の拠点でなく、
+	-- 最初に発動した行の囲まれる将のそば（Kyuchi.nushiIchiOf。伏兵の頭と同じ向きで頭より先）に出て、この主を持つ行が囲んだ
+	-- 将の部隊と交戦する（主が戦場にいて倒れていない間。伏兵と一緒に戦う）。省くと配置の拠点に出て、交戦は方針のまま
+	nushiSoba: boolean?,
 }
 
 -- 倒せない強敵（#249 の PM判断 2026-12-04 09:25）。jonin の上忍が戦場に出たら（段の効果 Shutsugen）、Config.luau の Kyoteki 節の
@@ -1316,8 +1320,8 @@ definitions.Iga4 = {
 		-- 3 段の久遠の伏兵（伊賀3 の奥曲輪の大伏兵と同じく 3 人同時）。陽動の 3 人（アトザ・アウン・カルマ）に 1 行ずつで、
 		-- 重ねない欄は付けない。地域は 3 行とも、尾根口の拠点と、その南の登り道（連合の本陣から西へ出た角 (-400, 480) の
 		-- 手前まで）を覆う帯（区画の中心から x -460〜-340・z 215〜425）。持ち場（本陣の西）と角は地域の外。体力の減りは
-		-- 将ごとにずらす（アトザが速く、カルマが遅い。救う順を選べる）。罠の主（nushi）は書かない: 久遠は尾根口の防衛で
-		-- 陽動の風魔と戦うが、救うのは伏兵の頭 3 人を倒す（#500）
+		-- 将ごとにずらす（アトザが速く、カルマが遅い。救う順を選べる）。罠の主は久遠（#500 の PM判断。nushi と nushiSoba）:
+		-- 最初の発動で伏兵の場所（囲まれる将のそば）に出て、伏兵と一緒に陽動の風魔と戦う。伏兵の頭か久遠を倒すと救える
 		{
 			id = "KuonAtoza",
 			dan = "Yodo",
@@ -1327,6 +1331,8 @@ definitions.Iga4 = {
 			tsuyosa = "Hayai",
 			shiki = "Futsu",
 			mitame = "Fukuhei",
+			nushi = "TekiKuon",
+			nushiSoba = true,
 		},
 		{
 			id = "KuonAun",
@@ -1337,6 +1343,8 @@ definitions.Iga4 = {
 			tsuyosa = "Naka",
 			shiki = "Futsu",
 			mitame = "Fukuhei",
+			nushi = "TekiKuon",
+			nushiSoba = true,
 		},
 		{
 			id = "KuonKarma",
@@ -1347,6 +1355,8 @@ definitions.Iga4 = {
 			tsuyosa = "Osoi",
 			shiki = "Futsu",
 			mitame = "Fukuhei",
+			nushi = "TekiKuon",
+			nushiSoba = true,
 		},
 	},
 }

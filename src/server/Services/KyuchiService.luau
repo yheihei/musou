@@ -42,6 +42,8 @@
 --   （出す順は段の効果 Shutsugen と同じ）。主の上忍が倒されたら、Kyuchi.susumeru が囲まれている将を救えた（理由 Nushi）で
 --   返すので、囲んでいた伏兵の頭を幻として消し（JoninService.kesu。残りの兵は、頭を倒した時と同じ印で敗走する）、
 --   ほかの救えたと同じに将を放して士気を上げ、お礼の台詞を送る。主ごと・ステージごとの分岐は無い
+--   行の欄 nushiSoba（#500）を書いた主は、配置の拠点でなく伏兵の場所（最初に囲まれる将のそば。Kyuchi.nushiIchiOf）に出て、
+--   この主を持つ行が囲んだ将の部隊と交戦を始める（伏兵と一緒に戦う。主が戦場にいて倒れていない間）
 -- - 済む時に窮地を起こす段（段の欄 kyuchiOkosu。#343）: その段が条件を満たして済んだ時に DankaiService から呼ばれ
 --   （setKyuchiOkosu）、まだ発動していない行をその場で発動させる（Kyuchi.danOwariOkosu。予兆から先は見回りと同じ）。
 --   発動した行は段が進んでも続き、相手のいない行は次の見回りで消える。段は待たない
@@ -185,13 +187,15 @@ local function nushiTaoretaOf(): { [string]: boolean }
 	return taoreta
 end
 
--- 行 teigi の罠の主（#343）を、まだ出していなければ戦場に出す（率いる上忍と一緒に配置の拠点へ。段の効果 Shutsugen と同じ順）
-local function dasuNushi(teigi: Dankai.Kyuchi)
+-- 行 teigi の罠の主（#343）を、まだ出していなければ戦場に出す（率いる上忍と一緒に配置の拠点へ。段の効果 Shutsugen と同じ順）。
+-- 行の欄 nushiSoba（#500）なら、配置の拠点でなく、囲まれる将の位置 ichi のそば（伏兵の場所）へ出す
+local function dasuNushi(teigi: Dankai.Kyuchi, ichi: Kyuchi.Point)
 	local nushi = teigi.nushi
 	if not nushi or nushiDashita[nushi] then
 		return
 	end
-	local butai = ButaiService.dasuMachi(nushi)
+	local deru = if teigi.nushiSoba then Kyuchi.nushiIchiOf(ichi, chushinOf(teigi) or ichi) else nil
+	local butai = ButaiService.dasuMachi(nushi, deru)
 	if not butai then
 		nokosu("NushiShippai", nushi)
 		warn(`[Kyuchi] {teigi.id}: 罠の主の部隊 {nushi} を出せなかった`)
@@ -209,7 +213,7 @@ end
 -- 予兆。将の周りに現れの演出を並べ、将の部隊をその場に止める
 local function yocho(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi)
 	local ichi = d.ichi :: Kyuchi.Point
-	dasuNushi(teigi)
+	dasuNushi(teigi, ichi)
 	-- 部隊は今の位置に止める（将の位置へ寄せない）
 	local butai = if d.butai then ButaiService.get(d.butai) else nil
 	if butai then
@@ -257,6 +261,14 @@ local function kakomu(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi): boolean
 	if d.butai then
 		local kosen = ButaiService.startKosen(d.butai, teigi.fukuhei)
 		nokosu(if kosen then "Kosen" else "KosenMachi", `{d.butai}:{teigi.fukuhei}`)
+		-- 伏兵の場所に出る罠の主（#500）も、囲んだ将の部隊と戦う（戦場にいて倒れていない間。もう組なら何もしない）
+		local nushi = teigi.nushi
+		local nushiId = if nushi and teigi.nushiSoba and nushiDashita[nushi] then nushiJonin[nushi] else nil
+		local nushiSho = if nushiId then JoninService.get(nushiId) else nil
+		if nushi and nushiSho and not Jonin.isDefeated(nushiSho) then
+			local nushiKosen = ButaiService.startKosen(d.butai, nushi)
+			nokosu(if nushiKosen then "NushiKosen" else "NushiKosenNashi", `{d.butai}:{nushi}`)
+		end
 	end
 	JoninService.overrideMokutekichi(shoId, function()
 		return ichi

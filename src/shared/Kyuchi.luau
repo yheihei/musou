@@ -692,15 +692,27 @@ function Kyuchi.yochoTenOf(ichi: Point, params: Params?): { Point }
 	return ten
 end
 
--- 伏兵の頭の部隊を出す場所。将の位置 ichi から、地域の中心 chushin の側へ KashiraZure。将が中心にいれば北（z の -）
-function Kyuchi.kashiraIchiOf(ichi: Point, chushin: Point, params: Params?): Point
-	local p = params or Config.Kyuchi
+-- 将の位置 ichi から、地域の中心 chushin の側へ zure 離れた点。将が中心にいれば北（z の -）
+local function chushinGawaOf(ichi: Point, chushin: Point, zure: number): Point
 	local dx, dz = chushin.x - ichi.x, chushin.z - ichi.z
 	local nagasa = math.sqrt(dx * dx + dz * dz)
 	if nagasa < 1 then
 		dx, dz, nagasa = 0, -1, 1
 	end
-	return { x = ichi.x + dx / nagasa * p.KashiraZure, z = ichi.z + dz / nagasa * p.KashiraZure }
+	return { x = ichi.x + dx / nagasa * zure, z = ichi.z + dz / nagasa * zure }
+end
+
+-- 伏兵の頭の部隊を出す場所。将の位置 ichi から、地域の中心 chushin の側へ KashiraZure
+function Kyuchi.kashiraIchiOf(ichi: Point, chushin: Point, params: Params?): Point
+	local p = params or Config.Kyuchi
+	return chushinGawaOf(ichi, chushin, p.KashiraZure)
+end
+
+-- 伏兵の場所に出る罠の主（行の欄 nushiSoba。#500）の部隊を出す場所。最初に囲まれる将の位置 ichi から、地域の中心 chushin の
+-- 側へ NushiZure（伏兵の頭と同じ向きで、頭より先）
+function Kyuchi.nushiIchiOf(ichi: Point, chushin: Point, params: Params?): Point
+	local p = params or Config.Kyuchi
+	return chushinGawaOf(ichi, chushin, p.NushiZure)
 end
 
 -- 囲んでいる間、囲む部隊に付ける個体の並び方（#356。部隊の省ける欄。KotaiNarabi.luau）。囲まれた将 shoId を中心に、
@@ -924,6 +936,8 @@ function Kyuchi.kensa(
 			elseif (heisuOf(nushi) or 0) <= 0 then
 				table.insert(mondai, `窮地 {id} の罠の主 {nushi} の兵数が Butai 節の Heisu に無い`)
 			end
+		elseif teigi.nushiSoba then
+			table.insert(mondai, `窮地 {id} の nushiSoba は、罠の主 nushi が要る`)
 		end
 		if teigi.aite.kimekata ~= "Saisho" then
 			table.insert(mondai, `窮地 {id} の相手の決め方 {tostring(teigi.aite.kimekata)} は無い`)
@@ -984,6 +998,8 @@ function Kyuchi.kensa(
 			)
 		end
 	end
+	-- 同じ主を持つ行は、主の出る所（nushiSoba）をそろえる（主は最初に発動した行の欄で出るので、ずれると順で変わる）
+	local sobaOf: { [string]: boolean } = {}
 	for _, teigi in list do
 		local nushi = teigi.nushi
 		if nushi ~= nil and fukuhei[nushi] then
@@ -991,6 +1007,17 @@ function Kyuchi.kensa(
 				mondai,
 				`窮地 {teigi.id} の罠の主 {nushi} は、窮地 {fukuhei[nushi]} の伏兵の部隊`
 			)
+		end
+		if nushi ~= nil then
+			local soba = teigi.nushiSoba == true
+			if sobaOf[nushi] == nil then
+				sobaOf[nushi] = soba
+			elseif sobaOf[nushi] ~= soba then
+				table.insert(
+					mondai,
+					`窮地 {teigi.id} の nushiSoba が、同じ罠の主 {nushi} のほかの行とそろっていない`
+				)
+			end
 		end
 	end
 	return mondai

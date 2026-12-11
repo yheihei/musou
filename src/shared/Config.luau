@@ -2618,6 +2618,7 @@ export type KyuchiSection = {
 	YochoKazu: number,
 	YochoHankei: number,
 	KashiraZure: number,
+	NushiZure: number,
 	DojiJogen: number,
 	KasanenaiByo: number,
 	WaHankei: number,
@@ -13646,6 +13647,9 @@ local Config: Config = {
 		YochoKazu = 4, -- 予兆を出す点の数（囲まれる将の周りに等しい角度で並べる）
 		YochoHankei = 9, -- 予兆を出す点の、将からの距離（スタッド。下忍の広がり GeninKotai 節の Spread 10 の内）
 		KashiraZure = 7, -- 伏兵の頭の部隊を出す場所の、将からの距離（スタッド。将から見て地域の中心の側）
+		-- 伏兵の場所に出る罠の主（行の欄 nushiSoba。#500）の部隊を出す場所の、最初に囲まれる将からの距離（スタッド。将から見て
+		-- 地域の中心の側。伏兵の頭の KashiraZure より先で、交戦を始める距離 Kosen 節の StartDistance 30 の内）。仮の値
+		NushiZure = 18,
 		DojiJogen = 3, -- 同時に窮地にできる将の数（本文「3 人まで」。予兆の間の将も数える）
 		-- 行の欄 kasanenai（ほかの窮地と重ねない）を書いた罠が、同じ段のほかの窮地が済んでから発動するまでに空ける秒
 		-- （#339 の PM判断 2026-12-05 17:15「2 段は救えを 1 つずつ見せて覚える所」。仮の値）
