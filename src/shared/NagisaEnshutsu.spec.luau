@@ -255,7 +255,7 @@ test(
 )
 
 test(
-	"当たりの見た目は、型が片付く前（硬直の終わり + 0.5 秒）に消えきる。部品は型ごとに数十まで",
+	"当たりの見た目は、型が片付く前（硬直の終わり + 0.5 秒）に消えきる。部品は重さの上限（Config.Omosa.Buhin）まで",
 	function()
 		for _, kataId in KATA do
 			local e = enshutsuOf(kataId)
@@ -267,7 +267,7 @@ test(
 			expect({ kataId, saigo + KataEnshutsu.nagasaOf(e) <= ActionState.duration(timeline) + 0.5 } :: { any }).toEqual(
 				{ kataId, true } :: { any }
 			)
-			expect(NagisaEnshutsu.buhinKazuOf(e.Kind, e.Kazu) <= 30).toBe(true)
+			expect(NagisaEnshutsu.buhinKazuOf(e.Kind, e.Kazu) <= Config.Omosa.Buhin).toBe(true)
 		end
 	end
 )

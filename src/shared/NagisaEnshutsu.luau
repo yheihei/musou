@@ -238,13 +238,23 @@ function NagisaEnshutsu.togeOf(sen: Sen): Ten
 	}
 end
 
--- 描き手が 1 つの型で作る部品（dogu.buhin）の数。帯の型は 2 枚 × 節の数（乱舞は当たりごと）、影縫いは線と噴き上がる影が
--- 1 本ずつ（描き手 KataEgaku/Nagisa.luau を変えたら合わせる。Studio の実測は workspace.KataOmosa）
+-- 地面に広がる輪（dogu.hirogaruWa）の部品の数（KataEnshutsuController の WA_KAZU）
+NagisaEnshutsu.WA_BUHIN = 24
+
+-- 描き手が 1 つの型の 1 回の当たりで作る部品（dogu.buhin）のいちばん多い数。帯 2 枚 × 節の数、火花・煙を散らす元 1 つ（巻物打ち・
+-- 巻き打ち・影縫い・乱舞の締め）、広がる輪（影縫い・乱舞の締め）。影縫いは帯の代わりに影の線と噴き上がる影が 1 本ずつ
+-- （描き手 KataEgaku/Nagisa.luau を変えたら合わせる。Studio の実測は workspace.KataOmosa）
 function NagisaEnshutsu.buhinKazuOf(kind: string, kazu: number): number
 	if kind == NagisaEnshutsu.KAGENUI then
-		return NagisaEnshutsu.kageKazuOf(kazu) * 2
+		return NagisaEnshutsu.kageKazuOf(kazu) * 2 + 1 + NagisaEnshutsu.WA_BUHIN
 	end
-	return NagisaEnshutsu.fushiOf(kazu) * 2
+	local obi = NagisaEnshutsu.fushiOf(kazu) * 2
+	if kind == NagisaEnshutsu.HARAI then
+		return obi
+	elseif kind == NagisaEnshutsu.RANBU then
+		return obi + 1 + NagisaEnshutsu.WA_BUHIN
+	end
+	return obi + 1
 end
 
 -- 当たりから t 秒の、帯の見えている範囲（0〜1。始めの端から）と濃さ（狐白の弧と同じ）
