@@ -120,6 +120,23 @@ local tachie: { [string]: number } = {
 	KariKohaku = 88946714151111,
 	KariRei = 84410278681255,
 	KariGanzi = 132719831934944,
+	-- 残りの 16 人（伊賀1〜3。同じ日に登録）
+	Jin = 124676426687885,
+	Torika = 92462153105856,
+	Sekishusai = 88910195756520,
+	KanaOni = 110583006812751,
+	Hayate = 77414980549728,
+	Karma = 111715754803424,
+	Aun = 103997758768106,
+	Atoza = 108839663997911,
+	KariYui = 133877840618050,
+	KariAnne = 120418465165754,
+	KariShion = 118608896976044,
+	KariOto = 124812343152369,
+	KariUka = 91529177707508,
+	KariOen = 134433151789086,
+	KariKogaBan2 = 93989860004221,
+	KariKogaBan4 = 104257283637594,
 }
 
 KaoGraphic.genga = genga
