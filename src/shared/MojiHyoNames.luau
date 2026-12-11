@@ -168,9 +168,9 @@ local gyo: { { string } } = {
 	{ "Senjo.Name", "{hyoki} {name}", "{hyoki} {name}" },
 	{ "Senjo.NameBango", "上忍{bango}", "Jonin {bango}" },
 	{ "Senjo.ShuryoBango", "{hyoki}{bango}", "{hyoki} {bango}" },
-	-- 台詞の話者の欄の首領（Characters.washaFugoOf。#393）。日本語は戦場の名前（Senjo.Name）と同じ文、英語は名前だけ
-	{ "Senjo.Washa.Mikatagun.Shuryo", "味方首領 {name}", "{name}" },
-	{ "Senjo.Washa.Tekigun.Shuryo", "敵首領 {name}", "{name}" },
+	-- 台詞の話者の欄の首領（Characters.washaFugoOf。#393）。日本語・英語とも名前だけ（軍は名前の色で分かる。#515）
+	{ "Senjo.Washa.Mikatagun.Shuryo", "{name}", "{name}" },
+	{ "Senjo.Washa.Tekigun.Shuryo", "{name}", "{name}" },
 	-- クランと奥義の名前
 	{ "Clan.Iga.Name", "伊賀", "Iga" },
 	{ "Clan.Koga.Name", "甲賀", "Koga" },

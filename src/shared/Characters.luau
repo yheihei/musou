@@ -1097,7 +1097,7 @@ function Characters.senjoFugoOf(id: string, gun: Gun.Gun, shuryo: boolean): stri
 end
 
 -- 台詞の話者の欄（戦闘中の台詞の枠）に出す名前の符号（#393 の PM判断 2026-12-08）。名前のある首領は話者の行
--- （Senjo.Washa.<軍>.Shuryo。日本語は戦場の名前と同じ「味方首領 ハヤテ」、英語は名前だけの「Hayate」。言語の違いは
+-- （Senjo.Washa.<軍>.Shuryo。日本語・英語とも名前だけの「ハヤテ」。#515。言語の違いは
 -- 表の行にあり、ここでは分けない）、ほか（上忍と、名前の無い試験用の首領）は戦場の名前と同じ符号。
 -- 名札・ミニマップの詳細・知らせは senjoFugoOf のまま
 function Characters.washaFugoOf(id: string, gun: Gun.Gun, shuryo: boolean): string
