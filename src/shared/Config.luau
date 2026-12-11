@@ -3565,6 +3565,9 @@ export type TobidoguSogeki = {
 	Moji: TobidoguMoji?,
 	-- 銃か（#476。部隊の種類の行の Juko と同じ）。省くと出さない
 	Juko: boolean?,
+	-- 狙撃の型（#409）で狙う姿の、撃つ将の銃口の位置（#476。体の真ん中（HumanoidRootPart）から、体の向きの前 Mae・右 Migi・
+	-- 上 Ue。スタッド）。書くと、きらめき・火・弾の筋・煙・音をここから出す。省くと帯の始めから
+	JukoIchi: { Mae: number, Migi: number, Ue: number }?,
 }
 
 -- 銃の帯の見た目（#476。値の説明は下の Tobidogu 節の Juko）
@@ -15498,7 +15501,7 @@ local Config: Config = {
 			},
 		},
 		-- 銃の帯の見た目（#476。種類の行の Juko が true の帯。描くのは ShasenController、部品は client の Juko.luau、計算は
-		-- JukoMitame.luau）。出どころは帯の始め（隊の位置。狙撃は帯の元）で、高さはサーバーの煙と同じ地面 +Takasa。煙と音は
+		-- JukoMitame.luau）。出どころは帯の始め（撃ち手の体か狭間。狙撃の型は行の JukoIchi の銃口）で、高さはサーバーの煙と同じ地面 +Takasa。煙と音は
 		-- 今までどおりサーバー（TobidoguService）が出す。どれも見た目の仮の値
 		Juko = {
 			-- 狙っている間の銃口のきらめき（画面のピクセルの大きさの十字の光。遠くからも同じ大きさで見える）。撃つ時刻まで
@@ -15615,6 +15618,9 @@ local Config: Config = {
 				-- 孫市の狙撃の型（#409）でプレイヤーを狙う時、撃つ前のこの秒は帯を止める（帯が止まったら横へ出て避ける）
 				Kotei = 1,
 				Juko = true, -- 銃（#476。狙う間の銃口のきらめき・撃つ瞬間の火と弾の筋）
+				-- 狙う姿の右の拳銃の銃口（#476）。孫市の動き MagoichiSogeki の 0.4〜3.0 秒の姿を型紙の骨で解いた値。帯の始めは体の
+				-- 真ん中（相手が Nagasa より遠くへ離れると、そこから離れた分だけ相手の側）なので、銃口とは別に持つ
+				JukoIchi = { Mae = 2.5, Migi = 0.35, Ue = 0.2 },
 			},
 			-- 忍びいろは（イチヤ。型は #412）。筆で空に書いた虹色の字が光り、狙う秒の終わりに帯に沿って相手へ飛ぶ。型だけが読み、
 			-- 段の表の狙撃には使わない（Hajime・Kankaku・Kaisu・MatoWariai は段の表の狙撃だけが読む）

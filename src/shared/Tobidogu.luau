@@ -33,12 +33,14 @@ export type Shurui = Config.TobidoguShurui
 export type SogekiShurui = Config.TobidoguSogeki
 
 export type Ten = { x: number, z: number }
+export type Ichi = { x: number, y: number, z: number }
 
 -- 射線の帯。(x1, z1) から (x2, z2) へ延びる幅 haba の長方形
 export type Sen = { x1: number, z1: number, x2: number, z2: number, haba: number }
 
 -- クライアントへ知らせる射線の帯。y1・y2 は両端の地面の高さ、utsuAt は撃つ時刻（workspace:GetServerTimeNow の秒）。
--- juko は銃の帯か（#476。種類の行の Juko。省くと銃でない。画面は出どころ (x1, z1) に銃口のきらめき・火と弾の筋を出す）
+-- juko は銃の帯か（#476。種類の行の Juko。省くと銃でない。画面は出どころに銃口のきらめき・火と弾の筋を出す）。moto は
+-- 出どころの位置（銃口。種類の行の JukoIchi のある狙撃の型だけ）。省くと帯の始め (x1, z1) の地面の上
 export type Obi = {
 	x1: number,
 	y1: number,
@@ -49,6 +51,7 @@ export type Obi = {
 	haba: number,
 	utsuAt: number,
 	juko: boolean?,
+	moto: Ichi?,
 }
 
 -- 遮る物の箱（竹束・土塁の目印）。中心 (x, z)、幅の向き（長さ 1）(ux, uz)、幅の半分 hx、奥行きの半分 hz
@@ -621,6 +624,22 @@ function Tobidogu.sogekiSenOf(shurui: SogekiShurui, kx: number, kz: number, mx: 
 	}
 end
 
+-- 狙う姿の銃口の位置（#476）。体の真ん中 karada から、体の水平の向き (mukiX, mukiZ) の前・右・上へ、種類の行の JukoIchi だけ
+-- ずらす。行に JukoIchi が無いか、向きの長さが無ければ nil（帯の始めから出す）
+function Tobidogu.jukoIchiOf(shurui: SogekiShurui, karada: Ichi, mukiX: number, mukiZ: number): Ichi?
+	local ichi = shurui.JukoIchi
+	local nagasa = math.sqrt(mukiX * mukiX + mukiZ * mukiZ)
+	if not ichi or nagasa < EPSILON then
+		return nil
+	end
+	local fx, fz = mukiX / nagasa, mukiZ / nagasa
+	return {
+		x = karada.x + fx * ichi.Mae - fz * ichi.Migi,
+		y = karada.y + ichi.Ue,
+		z = karada.z + fz * ichi.Mae + fx * ichi.Migi,
+	}
+end
+
 -- 射線に割って入った人（#405）。帯 sen の中にいる人 hito（半径 hankei）のうち、帯の元にいちばん近い人（弾が最初に当たる人）の
 -- 番号。帯の中に誰もいなければ nil。帯の先（狙う将）より奥にいる人と、帯の横に外れた人は数えない
 function Tobidogu.kabauOf(sen: Sen, hito: { Ten }, hankei: number): number?
@@ -653,11 +672,17 @@ function Tobidogu.sogekiDamageOf(shurui: SogekiShurui, maxHealth: number): numbe
 end
 
 -- クライアントへ知らせる文字列。ban は書き換えるたびに増やす番号（同じ中身でも値を変える）。帯は ObiMax 本まで。
--- 1 本は 8 つの値で、銃の帯（juko）だけ 9 つ目に 1 を足す（#476。銃でない帯は前と同じ文字列）
+-- 1 本は 8 つの値で、銃の帯（juko）だけ 9 つ目に 1 を足し、出どころ（moto）があればその x・y・z を続けて足す（#476。銃でない
+-- 帯は前と同じ文字列）
 function Tobidogu.obiTextOf(ban: number, obi: { Obi }, params: Params?): string
 	local kumi: { string } = {}
 	for index = 1, math.min(#obi, paramsOf(params).ObiMax) do
 		local item = obi[index]
+		local moto = item.moto
+		local juko = if item.juko then ",1" else ""
+		if item.juko and moto then
+			juko ..= string.format(",%.1f,%.1f,%.1f", moto.x, moto.y, moto.z)
+		end
 		kumi[index] = string.format(
 			"%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f",
 			item.x1,
@@ -668,13 +693,13 @@ function Tobidogu.obiTextOf(ban: number, obi: { Obi }, params: Params?): string
 			item.z2,
 			item.haba,
 			item.utsuAt
-		) .. (if item.juko then ",1" else "")
+		) .. juko
 	end
 	return string.format("%d|%s", ban, table.concat(kumi, ";"))
 end
 
--- obiTextOf の文字列から帯を読む（8 つか 9 つの値の組。9 つ目が 1 なら銃の帯）。読めない組は飛ばし、ObiMax 本で止める。
--- 文字列でなければ空
+-- obiTextOf の文字列から帯を読む（8 つ・9 つ・12 の値の組。9 つ目が 1 なら銃の帯、後ろの 3 つは出どころ）。読めない組は
+-- 飛ばし、ObiMax 本で止める。文字列でなければ空
 function Tobidogu.obiOf(text: unknown, params: Params?): { Obi }
 	local result: { Obi } = {}
 	if type(text) ~= "string" then
@@ -698,7 +723,7 @@ function Tobidogu.obiOf(text: unknown, params: Params?): { Obi }
 			end
 			table.insert(atai, n)
 		end
-		if #atai == 8 or #atai == 9 then
+		if #atai == 8 or #atai == 9 or #atai == 12 then
 			table.insert(result, {
 				x1 = atai[1],
 				y1 = atai[2],
@@ -709,6 +734,7 @@ function Tobidogu.obiOf(text: unknown, params: Params?): { Obi }
 				haba = atai[7],
 				utsuAt = atai[8],
 				juko = if atai[9] == 1 then true else nil,
+				moto = if #atai == 12 then { x = atai[10], y = atai[11], z = atai[12] } else nil,
 			})
 		end
 	end

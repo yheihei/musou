@@ -65,7 +65,10 @@
 --   捨てる（Yuzutta）
 -- - 銃の帯（#476。種類の行の Juko）は、知らせる帯の 9 つ目の値で銃と知らせる（Tobidogu.obiTextOf）。画面（ShasenController）が
 --   狙う間の銃口のきらめき・撃つ瞬間の火と弾の筋を出す。煙と音は今までどおりここが帯の始め +3 に出す。プレイヤーへの当たりは
---   遠くからの当たり（Damage.Attack の tooku）として渡し、体力が減れば撃たれた向きの印が出る（DamageService・UtaretaMuki）
+--   遠くからの当たり（Damage.Attack の tooku）として渡し、体力が減れば撃たれた向きの印が出る（DamageService・UtaretaMuki）。
+--   種類の行に銃口の位置（JukoIchi）がある狙撃の型は、帯に銃口の位置（Obi の moto）を添え、煙と音もそこから出す（帯の始めは
+--   体の真ん中で、相手が Nagasa より離れると撃つ将からも離れる）。狙撃の当たりの出どころは、撃つ将の体の位置（銃口にすると、
+--   将のすぐ前にいる人には後ろから撃たれた向きになる）
 -- - 撃ち手（#503。何もない所から撃たない）: 帯を出す隊（出撃メンバーが ObiKyori の内にいる隊）の帯は、構えた下忍の体
 --   （EnemyService.kamaeOf）から 1 本ずつ出す（Tobidogu.obiNoMoto。帯の数は体の数まで）。配置の欄 uchiguchi（建物の撃ち口。
 --   鉄砲櫓の胸壁の狭間）の点から UchiguchiHankei の内に体が立っていれば、その口の点から出す。構えた体が 1 人もいない隊は
@@ -210,6 +213,8 @@ type Sogeki = {
 	matoRef: Instance?,
 	-- 狙撃の型で、帯を相手へ合わせ直すのをやめる時刻（os.clock）
 	kotei: number?,
+	-- 狙撃の型で、撃つ将の体の根元（#476。銃口の位置を今の体の向きから出す）
+	iteRoot: BasePart?,
 	-- 狙撃の型の光る字（#412。種類の行の欄 Moji。Combat/SogekiMoji）。撃つ時に飛ばし、撃たずに終わったら消す
 	moji: Model?,
 }
@@ -863,10 +868,16 @@ local function sogekiSenIma(sogeki: Sogeki): Tobidogu.Sen?
 	return Tobidogu.sogekiSenOf(sogeki.shurui, ite.position.x, ite.position.z, mato.position.x, mato.position.z)
 end
 
--- 狙撃の帯 sen を、クライアントへ知らせる帯にする（両端の地面の高さを足す）。utsuAt は撃つ時刻（サーバーの時刻）、juko は
--- 銃の帯か（#476。種類の行の Juko）
-local function sogekiObiOf(sen: Tobidogu.Sen, utsuAt: number, juko: boolean?): Tobidogu.Obi
+-- 狙撃 sogeki の帯 sen を、クライアントへ知らせる帯にする（両端の地面の高さを足す）。utsuAt は撃つ時刻（サーバーの時刻）。
+-- 銃の帯か（#476。種類の行の Juko）と、狙撃の型なら銃口の位置（種類の行の JukoIchi）も添える
+local function sogekiObiOf(sogeki: Sogeki, sen: Tobidogu.Sen, utsuAt: number): Tobidogu.Obi
 	local y2 = jimenOf(sen.x2, sen.z2, 0)
+	local root = sogeki.iteRoot
+	local moto: Tobidogu.Ichi? = nil
+	if root then
+		local ichi, look = root.Position, root.CFrame.LookVector
+		moto = Tobidogu.jukoIchiOf(sogeki.shurui, { x = ichi.X, y = ichi.Y, z = ichi.Z }, look.X, look.Z)
+	end
 	return {
 		x1 = sen.x1,
 		y1 = jimenOf(sen.x1, sen.z1, y2),
@@ -876,7 +887,8 @@ local function sogekiObiOf(sen: Tobidogu.Sen, utsuAt: number, juko: boolean?): T
 		z2 = sen.z2,
 		haba = sen.haba,
 		utsuAt = utsuAt,
-		juko = juko,
+		juko = sogeki.shurui.Juko,
+		moto = moto,
 	}
 end
 
@@ -892,7 +904,7 @@ local function sogekiNerau(sogeki: Sogeki, now: number): boolean
 	sogeki.nerai = {
 		sen = sen,
 		utsuAt = now + nerai,
-		obi = sogekiObiOf(sen, workspace:GetServerTimeNow() + nerai, sogeki.shurui.Juko),
+		obi = sogekiObiOf(sogeki, sen, workspace:GetServerTimeNow() + nerai),
 	}
 	local shirase = sogeki.teigi.shirase
 	local mato = JoninService.get(sogeki.teigi.mato)
@@ -929,7 +941,7 @@ local function sogekiOu(sogeki: Sogeki): boolean
 		return false
 	end
 	nerai.sen = sen
-	nerai.obi = sogekiObiOf(sen, nerai.obi.utsuAt, sogeki.shurui.Juko)
+	nerai.obi = sogekiObiOf(sogeki, sen, nerai.obi.utsuAt)
 	return true
 end
 
@@ -989,7 +1001,11 @@ local function sogekiUtsu(sogeki: Sogeki)
 		sogeki.moji = nil
 		SogekiMoji.tobasu(moji, Vector3.new(sen.x2, nerai.obi.y2, sen.z2), shurui.Moji)
 	end
-	local moto = Vector3.new(sen.x1, nerai.obi.y1 + 3, sen.z1)
+	-- 煙と音は銃口（#476。無ければ帯の始めの上）から
+	local jukoIchi = nerai.obi.moto
+	local moto = if jukoIchi
+		then Vector3.new(jukoIchi.x, jukoIchi.y, jukoIchi.z)
+		else Vector3.new(sen.x1, nerai.obi.y1 + 3, sen.z1)
 	if Sounds.aruKa(shurui.Oto) then
 		SoundPlayer.playAt(shurui.Oto, moto)
 	end
@@ -1009,8 +1025,10 @@ local function sogekiUtsu(sogeki: Sogeki)
 	local index = Tobidogu.kabauOf(sen, hito, Config.Tobidogu.PlayerHankei)
 	if index then
 		local player = members[index].player
+		-- 当たりの出どころは撃つ将の体の位置（#476。撃たれた向きの印が撃つ将を指す）
+		local ite = JoninService.get(sogeki.teigi.ite)
 		local outcome = DamageService.damage(player, {
-			origin = moto,
+			origin = if ite then Vector3.new(ite.position.x, moto.Y, ite.position.z) else moto,
 			power = shurui.Iryoku,
 			reaction = shurui.Reaction,
 			guardWaru = shurui.GuardWaru,
@@ -1481,13 +1499,15 @@ end
 -- Machi（相手を待っている）。飛び道具の無い部隊は nil（#403 の構えて撃つモーションが読む）
 -- 狙撃の型（#409。型の欄 Sogeki）を出し始めた将 iteId に、型の相手 mato（プレイヤーか体）を種類の行 shuruiId で狙わせる。
 -- neraiByo 秒後（型の予備動作の終わり）に撃つ。帯は相手を追い、撃つ前の行の Kotei 秒だけ止まる。戦闘の外・行が無い・
--- 相手がいない時は狙わずに false。同じ将の前の狙いは捨てる（型は 1 つずつしか出さない）
+-- 相手がいない時は狙わずに false。同じ将の前の狙いは捨てる（型は 1 つずつしか出さない）。
+-- iteRoot は撃つ将の体の根元（#476。種類の行に JukoIchi があれば、銃口の位置を体の向きから出す）
 function TobidoguService.kataSogekiNerau(
 	iteId: string,
 	kataId: string,
 	mato: Instance?,
 	shuruiId: string,
-	neraiByo: number
+	neraiByo: number,
+	iteRoot: BasePart
 ): boolean
 	local mae = kataSogekiOf[iteId]
 	if mae then
@@ -1509,6 +1529,7 @@ function TobidoguService.kataSogekiNerau(
 		kiroku = kataSogekiKiroku,
 		matoRef = mato,
 		kotei = now + math.max(neraiByo - (shurui.Kotei or 0), 0),
+		iteRoot = iteRoot,
 	}
 	-- 同じ将の段の表の狙撃の行が狙っている間は狙わない（#409。帯は同時に 1 本まで。行を先にする）
 	if danNoSogekiGaKakaru(iteId, 0) then
@@ -1519,7 +1540,7 @@ function TobidoguService.kataSogekiNerau(
 	if not sen then
 		return false
 	end
-	local obi = sogekiObiOf(sen, workspace:GetServerTimeNow() + neraiByo, shurui.Juko)
+	local obi = sogekiObiOf(sogeki, sen, workspace:GetServerTimeNow() + neraiByo)
 	sogeki.nerai = { sen = sen, utsuAt = now + neraiByo, obi = obi }
 	-- 光る字（#412。種類の行の欄 Moji）: 撃つ将の頭の上に、狙う秒で書いて光らせる
 	local moji = shurui.Moji

@@ -12,7 +12,8 @@
 -- - 銃の帯（#476。帯の juko。種類の行の Juko）は、狙っている間、出どころ（帯の始め (x1, z1) の地面 + Kirameki の Takasa。
 --   サーバーの煙と同じ高さ）に銃口のきらめきを出し、撃った時に出どころの火と、帯の上を先まで走る弾の筋を出す（部品は
 --   client の Juko.luau、値は Config.luau の Tobidogu 節の Juko）。1 隊の斉射は同じ出どころから何本も出るので、きらめきと火は
---   出どころごとに 1 つ（JukoMitame.motoKeyOf）、弾の筋は帯ごとに 1 本。きらめきの瞬きは撃つ時刻までの残りの秒で決める
+--   出どころごとに 1 つ（JukoMitame.motoKeyOf）、弾の筋は帯ごとに 1 本。帯に銃口の位置（moto。狙撃の型）があれば、帯の
+--   始めの代わりにそこから出す。きらめきの瞬きは撃つ時刻までの残りの秒で決める
 --   （狙撃の帯を相手へ合わせ直して出し直しても途切れない）。撃たずに消えた帯（隊が乱れた・雨）は、きらめきを黙って消す
 -- - 確かめるときは workspace.Shasen の子の数（出ている帯）と、workspace.JukoMitame の子の数（きらめき・火・弾の筋）を読む
 
@@ -121,8 +122,12 @@ local function tsukuru(): BasePart
 	return part
 end
 
--- 帯の出どころ（地面 + Kirameki の Takasa）と、帯の先（地面 + 弾の筋の Takasa）
+-- 帯の出どころ（銃口の位置 moto。無ければ帯の始めの地面 + Kirameki の Takasa）と、帯の先（地面 + 弾の筋の Takasa）
 local function motoOf(obi: Tobidogu.Obi): Vector3
+	local moto = obi.moto
+	if moto then
+		return Vector3.new(moto.x, moto.y, moto.z)
+	end
 	return Vector3.new(obi.x1, obi.y1 + Config.Tobidogu.Juko.Kirameki.Takasa, obi.z1)
 end
 
@@ -133,10 +138,11 @@ end
 -- 銃の帯の出どころのきらめきを使い始める（同じ出どころの帯は 1 つを使い回す）
 local function kiramekiWoTsukau(dashita: Dashita)
 	local obi = dashita.obi
-	local key = JukoMitame.motoKeyOf(obi.x1, obi.z1, obi.utsuAt)
+	local moto = motoOf(obi)
+	local key = JukoMitame.motoKeyOf(moto.X, moto.Z, obi.utsuAt)
 	local kirameki = kiramekiOf[key]
 	if not kirameki then
-		kirameki = { juko = Juko.kirameki(Juko.dogu(), motoOf(obi)), kazu = 0, utsuAt = obi.utsuAt }
+		kirameki = { juko = Juko.kirameki(Juko.dogu(), moto), kazu = 0, utsuAt = obi.utsuAt }
 		kiramekiOf[key] = kirameki
 	end
 	kirameki.kazu += 1
@@ -171,10 +177,10 @@ local function jukoWoUtsu(obi: Tobidogu.Obi)
 	end
 	local moto, saki = motoOf(obi), sakiOf(obi)
 	local dogu = Juko.dogu()
-	local key = JukoMitame.motoKeyOf(obi.x1, obi.z1, obi.utsuAt)
+	local key = JukoMitame.motoKeyOf(moto.X, moto.Z, obi.utsuAt)
 	if not utta[key] then
 		utta[key] = now
-		Juko.hi(dogu, moto, Vector3.new(obi.x2 - obi.x1, 0, obi.z2 - obi.z1))
+		Juko.hi(dogu, moto, Vector3.new(obi.x2 - moto.X, 0, obi.z2 - moto.Z))
 	end
 	Juko.tama(dogu, moto, saki)
 end

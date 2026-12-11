@@ -2681,7 +2681,14 @@ local function startRun(
 	-- （段の表の狙撃と同じ行と撃ち方）。このファイルはローカル変数の数が上限に近いので、require をその場に書く
 	local sogeki = entry.def.Sogeki
 	if sogeki then
-		require(script.Parent.TobidoguService).kataSogekiNerau(kotai.id, entry.id, aiteRef, sogeki, yobiDosa)
+		require(script.Parent.TobidoguService).kataSogekiNerau(
+			kotai.id,
+			entry.id,
+			aiteRef,
+			sogeki,
+			yobiDosa,
+			kotai.root
+		)
 	end
 	-- 祝詞の型（#410。弁天）は、型の間、周りの同じ軍の鉄砲隊の頭の上へ光の粒を昇らせる（見た目だけ）
 	local norito = entry.def.Norito
