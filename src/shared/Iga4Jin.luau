@@ -59,7 +59,7 @@ type Waku = Iga2ShinShiro.Waku
 
 local Iga4Jin = {}
 
-Iga4Jin.VERSION = "2026-12-11.1"
+Iga4Jin.VERSION = "2026-12-11.3"
 Iga4Jin.STAGE = "Iga4"
 Iga4Jin.FOLDER = "Jin"
 Iga4Jin.MARK = "Iga4Jin"
@@ -173,20 +173,20 @@ Iga4Jin.JIN = {
 		dogu = { "Tate", "Takataba", "Sakamogi", "Yaridate", "Tawara3", "Kibako" },
 		doguHen = "S",
 	},
-	-- 西の物見台（高い物見櫓）
+	-- 西の物見台（物見の 3 拠点は大物見櫓。#508）
 	MonomiNishi = {
-		tatemono = { { mono = "MonomiTakai", hen = "NE" }, { mono = "Bakusha", hen = "W" } },
+		tatemono = { { mono = "MonomiOyagura", hen = "NE" }, { mono = "Bakusha", hen = "W" } },
 		dogu = { "Tate", "Yaridate", "Maki", "Oke" },
 	},
 	-- 中の林（林の中の陣。逆茂木）
 	NakaHayashi = {
-		tatemono = { { mono = "Bakusha", hen = "N" } },
+		tatemono = { { mono = "MonomiOyagura", hen = "E" }, { mono = "Bakusha", hen = "N" } },
 		dogu = { "Sakamogi", "Sakamogi", "Takataba", "Maki", "Iwa" },
 		doguHen = "S",
 	},
 	-- 東の沢（水場の陣）
 	HigashiSawa = {
-		tatemono = { { mono = "Bakusha", hen = "N" } },
+		tatemono = { { mono = "MonomiOyagura", hen = "E" }, { mono = "Bakusha", hen = "N" } },
 		dogu = { "Ido", "Oke", "Kuruma", "Tawara2", "Iwa" },
 	},
 	-- 柵の拠点 3 つ（鉄砲隊の陣。柵の線へ向く南に竹束と仕寄り）
@@ -597,40 +597,77 @@ local function oyagura(w: Waku)
 end
 
 -- 物見櫓（伊賀2 の城の物見櫓 D.monomi を、拠点の帯に収まる細い井楼にした形。脚 4 本・貫・筋交い・床・手すり・柱・板葺き）。
--- takasa は床の高さ。幅 7.4・奥行き 7.4（屋根は 9.6）
-local function monomi(w: Waku, takasa: number)
+-- takasa は床の高さ。hiro は横の大きさの倍率（1 で幅 7.4・奥行き 7.4、屋根は 9.6）、ashi は脚の太さ、dan は貫の段の数
+-- （省くと 1・0.9・1）
+local function monomi(w: Waku, takasa: number, hiro: number?, ashi: number?, dan: number?)
+	local h = hiro or 1
 	local kado = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }
 	for _, a in kado do
 		D.bo(
 			w,
 			"MonomiAshi",
-			a[1] * 3.3,
+			a[1] * 3.3 * h,
 			0.06 - Iga4Jin.NE,
-			a[2] * 3.3,
-			a[1] * 2.8,
+			a[2] * 3.3 * h,
+			a[1] * 2.8 * h,
 			takasa,
-			a[2] * 2.8,
-			0.9,
+			a[2] * 2.8 * h,
+			ashi or 0.9,
 			IRO.KI,
 			"Wood"
 		)
 	end
-	local ny = takasa * 0.46
-	for _, muki in { -1, 1 } do
-		D.hako(w, "MonomiNuki", 0, ny, muki * 3.05, 6.6, 0.5, 0.5, IRO.KI, "Wood")
-		D.hako(w, "MonomiNuki", muki * 3.05, ny, 0, 0.5, 0.5, 6.6, IRO.KI, "Wood")
+	local danKazu = dan or 1
+	for index = 1, danKazu do
+		-- 1 段なら床の 0.46。段を増やすと床の下を等分する
+		local ny = if danKazu == 1 then takasa * 0.46 else takasa * index / (danKazu + 1)
+		-- 脚は上へ細るので、段を増やした時は貫の長さもその高さの脚の間に合わせる（1 段は今までの寸法のまま）
+		local hon = if danKazu == 1 then 3.3 * h else (3.3 - 0.5 * ny / takasa) * h
+		local naga = if danKazu == 1 then 6.6 * h else hon * 2
+		local soto = if danKazu == 1 then 3.05 * h else hon - 0.25
+		for _, muki in { -1, 1 } do
+			D.hako(w, "MonomiNuki", 0, ny, muki * soto, naga, 0.5, 0.5, IRO.KI, "Wood")
+			D.hako(w, "MonomiNuki", muki * soto, ny, 0, 0.5, 0.5, naga, IRO.KI, "Wood")
+		end
 	end
-	D.bo(w, "MonomiSujikai", -3.2, 0.8, 3.35, 2.9, ny, 3.1, 0.45, IRO.KI, "Wood")
-	D.bo(w, "MonomiSujikai", 3.35, 0.8, 3.2, 3.1, ny, -2.9, 0.45, IRO.KI, "Wood")
-	D.hako(w, "MonomiYuka", 0, takasa, 0, 7.4, 0.7, 7.4, IRO.KI, "WoodPlanks")
+	local ny = takasa * (if danKazu == 1 then 0.46 else 1 / (danKazu + 1))
+	D.bo(w, "MonomiSujikai", -3.2 * h, 0.8, 3.35 * h, 2.9 * h, ny, 3.1 * h, 0.45, IRO.KI, "Wood")
+	D.bo(w, "MonomiSujikai", 3.35 * h, 0.8, 3.2 * h, 3.1 * h, ny, -2.9 * h, 0.45, IRO.KI, "Wood")
+	local yuka, te = 7.4 * h, 3.5 * h
+	D.hako(w, "MonomiYuka", 0, takasa, 0, yuka, 0.7, yuka, IRO.KI, "WoodPlanks")
 	for _, muki in { -1, 1 } do
-		D.hako(w, "MonomiTe", 0, takasa + 0.7, muki * 3.5, 7.4, 2, 0.35, ITA, "WoodPlanks")
-		D.hako(w, "MonomiTe", muki * 3.5, takasa + 0.7, 0, 0.35, 2, 7.4, ITA, "WoodPlanks")
+		D.hako(w, "MonomiTe", 0, takasa + 0.7, muki * te, yuka, 2, 0.35, ITA, "WoodPlanks")
+		D.hako(w, "MonomiTe", muki * te, takasa + 0.7, 0, 0.35, 2, yuka, ITA, "WoodPlanks")
 	end
 	for _, a in kado do
-		D.hako(w, "MonomiBashira", a[1] * 3.3, takasa + 0.7, a[2] * 3.3, 0.45, 5, 0.45, IRO.KI, "Wood")
+		D.hako(w, "MonomiBashira", a[1] * 3.3 * h, takasa + 0.7, a[2] * 3.3 * h, 0.45, 5, 0.45, IRO.KI, "Wood")
 	end
-	itaYane(w, "MonomiYane", takasa + 5.7, 9.6, 9.6, 3.2)
+	itaYane(w, "MonomiYane", takasa + 5.7, 9.6 * h, 9.6 * h, 3.2 * h)
+end
+
+-- 物見の拠点の大物見櫓（#508 の本人の依頼 2026-12-11「目立つように高く作って欲しい」）。床の高さ・横の倍率・脚の太さ・
+-- 貫の段・床の上の篝火と、屋根を抜く幟の形（幟は拠点の所属の軍の色と紋に替わる）
+Iga4Jin.MONOMI_OYAGURA = {
+	takasa = 50,
+	hiro = 1.4,
+	ashi = 1.6,
+	dan = 4,
+	nobori = { takasa = 18, haba = 3.6, nagasa = 10, mon = 3 },
+}
+
+-- 大物見櫓（#508）: 高い物見櫓の床の隅に篝火の籠（炭は Neon、明かりは付けない）、床から屋根を抜く幟 1 本
+local function monomiOyagura(w: Waku, ba: Ba, kyoten: string)
+	local M = Iga4Jin.MONOMI_OYAGURA
+	monomi(w, M.takasa, M.hiro, M.ashi, M.dan)
+	local yuka = M.takasa + 0.7
+	local kago = 2.2 * M.hiro
+	D.tate(w, "MonomiKagaribiAshi", -kago, yuka, -kago, 0.5, 1.6, IRO.KI_KOI, "Wood")
+	D.hako(w, "MonomiKagaribiKago", -kago, yuka + 1.6, -kago, 1.8, 0.9, 1.8, { 40, 36, 34 }, "Metal")
+	D.hako(w, "MonomiKagaribiHi", -kago, yuka + 2.5, -kago, 1.3, 0.6, 1.3, { 255, 140, 50 }, "Neon")
+	local gun = ba.k.kosei.gun[kyoten]
+	local nuno: Nuno = { color = GUN_NUNO[gun] or NUNO_HOKA, kyotenIro = kyoten }
+	local saoW = D.wakuOf(ba.k, w.group, w.x + kago * w.c + kago * w.s, w.z - kago * w.s + kago * w.c, w.yaw, w.tooku)
+	nobori(saoW, 1, M.nobori, nuno, yuka)
 end
 
 -- 建物の型（haba は線に沿う幅、soto・uchi は線から外・内への奥行き。tooku は遠くからも見せる別のまとまり）
@@ -680,6 +717,8 @@ local TATEMONO: { [string]: Tatemono } = {
 			monomi(w, 19)
 		end,
 	},
+	-- 物見の拠点の大物見櫓（#508。床 50。遠くから見えるまとまり）
+	MonomiOyagura = { haba = 11, soto = 5.5, uchi = 5.5, tooku = true, tsukuru = monomiOyagura },
 	TeppoYagura = {
 		haba = 19,
 		soto = 4,

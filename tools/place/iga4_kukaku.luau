@@ -72,7 +72,7 @@ local ColorSequenceKeypoint = if roblox then roblox.ColorSequenceKeypoint else C
 local Iga4Kukaku = {}
 
 Iga4Kukaku.PLACE_ID = 115094692564083
-Iga4Kukaku.VERSION = "2026-12-11.1"
+Iga4Kukaku.VERSION = "2026-12-11.3"
 Iga4Kukaku.STAGE = "Iga4"
 Iga4Kukaku.MARK = "Iga4Kukaku"
 Iga4Kukaku.HOKAN = "Iga4KukakuHokan"
