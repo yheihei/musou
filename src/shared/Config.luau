@@ -10601,11 +10601,27 @@ local Config: Config = {
 			-- ゆっくり追う火の玉を放ち、止まった所の足元に印を出してから落とす。どちらも判定は型に持たず、KataOkiService が型の
 			-- 欄 Oki の Atari で当てる（プレイヤーだけ）。段 3 の伏兵（KariKuonFuse1〜3）は別の人物で、ここでは変えない。
 			-- 人物の動き（Ugoki。UgokiKuon.luau。#463）は型 ID と同じ名前で、秒は動きに合わせて攻撃の速さで割らない（Tosoku。
-			-- 鬼火を放った後の追う秒・止まる秒は飛ぶ物なので前から割らない）。当たりの形・威力・秒は開発の仮の値
+			-- 鬼火を放った後の追う秒・止まる秒は飛ぶ物なので前から割らない）。当たりの形・威力・秒は開発の仮の値。
+			-- 見た目（Enshutsu。#471）は、鬼火の青白い色（Iro。鬼火の火の玉 Oki.Tama.Iro と同じ）と白い芯（Iro2）。猫の爪は箱の中の
+			-- 三本の筋、鬼火払いは扇の内の弧、鬼火爆ぜは足もとへ落ちて爆ぜる鬼火、鬼火の輪は体の周りを巡って外へ弾ける鬼火、乱舞は
+			-- 頭上の鬼火と輪の内へ降る鬼火。描き手は src/client/KataEgaku/Kuon.luau、形の計算は KuonEnshutsu.luau。Kazu は爪の火花・
+			-- 爆ぜの煙の粒の数、払いの弧の節の数、巡る鬼火・頭上の鬼火の数。猫の目と鬼火は判定を持たないので見た目の欄を持たない
+			-- （印・火の玉・落ちた所の炎は KataOkiService）。判定・威力・秒・動きは変えていない
 			KariKuon = {
 				-- 1 段目（猫の爪）。鬼火をまとった手で、踏み込んで引っ掻く。前の箱 8×6 なので、正面から外れて避ける
 				KuonTsume = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "KuonTsume",
+						Iro = { 140, 210, 255 },
+						Iro2 = { 235, 250, 255 },
+						Kazu = 8,
+						Nobi = 0.08,
+						Nokori = 0.18,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 8,
 					Weight = 5,
 					YobiDosa = 0.4,
@@ -10626,6 +10642,17 @@ local Config: Config = {
 				-- 2 段目（鬼火払い）。手の鬼火を左から右へ払う。前の扇（半径 10・120 度）なので、背後へ回って避ける。続きだけで出す
 				KuonHarai = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "KuonHarai",
+						Iro = { 140, 210, 255 },
+						Iro2 = { 235, 250, 255 },
+						Kazu = 10,
+						Nobi = 0.1,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 10,
 					Weight = 0,
 					YobiDosa = 0.35,
@@ -10648,6 +10675,17 @@ local Config: Config = {
 				-- 後隙 0.9 秒が反撃の機会
 				KuonHaze = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "KuonHaze",
+						Iro = { 140, 210, 255 },
+						Iro2 = { 235, 250, 255 },
+						Kazu = 12,
+						Nobi = 0.12,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.15,
+					},
 					Maai = 9,
 					Weight = 0,
 					YobiDosa = 0.6,
@@ -10667,6 +10705,17 @@ local Config: Config = {
 				-- 耐える。円の外へ出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも選ばれる
 				KuonOnibiWa = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "KuonOnibiWa",
+						Iro = { 140, 210, 255 },
+						Iro2 = { 235, 250, 255 },
+						Kazu = 6,
+						Nobi = 0.15,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.2,
+					},
 					Charge = true,
 					Maai = 10,
 					Weight = 3,
@@ -10749,6 +10798,17 @@ local Config: Config = {
 				-- 判定の終わりまで無敵。後隙 2 秒が反撃の機会
 				KuonRanbu = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "KuonRanbu",
+						Iro = { 140, 210, 255 },
+						Iro2 = { 235, 250, 255 },
+						Kazu = 6,
+						Nobi = 0.12,
+						Nokori = 0.15,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.25,
+					},
 					Oto = {
 						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
 						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },

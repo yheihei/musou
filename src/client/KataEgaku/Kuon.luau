@@ -1,0 +1,394 @@
+--!strict
+-- 久遠（KariKuon。武器は鬼火）の通常 3 段・鬼火の輪・乱舞の見た目の描き手（#471）。種類（型の Enshutsu の Kind）→ 描き手の表を
+-- 返す（形と道具は KataEgakuDogu.luau。呼ぶのは KataEnshutsuController で、種類で引くだけ）。描くだけで、判定・ダメージ・
+-- 予兆の印・骨の動きには触らない。位置の計算は ReplicatedStorage.Shared の KuonEnshutsu（判定の形の中に収める決まりは
+-- KuonEnshutsu.spec.luau）。猫の目と鬼火（判定なし）の印・火の玉・炎はサーバーの KataOkiService が出す。
+--
+-- 見分けは「青白い鬼火（Iro）と白い芯（Iro2）」。鬼火は Neon の玉（明かり・炎は足さない。部品と秒を軽く）。
+-- - KuonTsume（猫の爪）: 当たりで、箱の中に右上から左下へ走る三本の爪の筋と、白い火花
+-- - KuonHarai（鬼火払い）: 当たりで、扇の内側を左から右へ走る鬼火の弧と、青白い煙
+-- - KuonHaze（鬼火爆ぜ）: 予備動作の間、手の鬼火が足もとへ落ち、当たりで爆ぜる玉と、判定の半径まで広がる輪と煙
+-- - KuonOnibiWa（鬼火の輪）: 予備動作の間、体の周りを鬼火が巡り、当たりで外へ弾けて、輪と煙。カメラを揺らす
+-- - KuonRanbu（乱舞）: 予備動作から最後の当たりまで頭上で鬼火が巡り、当たりごとに輪の内へ鬼火が降る。締めは輪と煙
+-- 時刻は bamen.timeline（予備動作と判定の時刻）から、届く速さと残る長さは型の Enshutsu の Nobi・Nokori から決める
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ActionState = require(ReplicatedStorage.Shared.ActionState)
+local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
+local KuonEnshutsu = require(ReplicatedStorage.Shared.KuonEnshutsu)
+local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
+
+type Dogu = KataEgakuDogu.Dogu
+type Bamen = KataEgakuDogu.Bamen
+type Ten = KuonEnshutsu.Ten
+
+-- 爪の筋の太さ・いちばん濃いときの透明度
+local TSUME_FUTOSA = 0.22
+local TSUME_TOUMEI = 0.05
+-- 火花の粒の大きさと速さ、煙の粒の大きさと速さ
+local HIBANA_OKISA = 0.5
+local HIBANA_HAYASA = 9
+local KEMURI_OKISA = 1.6
+local KEMURI_HAYASA = 6
+-- 払いの弧の太さ・厚み・透明度
+local HARAI_FUTOSA = 0.35
+local HARAI_ATSUSA = 1
+local HARAI_TOUMEI = 0.1
+-- 鬼火の玉の大きさ（手・巡る・頭上・降る）と透明度
+local TAMA_OKISA = 1.3
+local TAMA_TOUMEI = 0.1
+-- 爆ぜの玉の、いちばん大きいときの大きさ（判定の半径に対する割合）
+local HAZE_OKISA = 0.5
+-- 降る鬼火が着いた後に広がる大きさ（倍）
+local AME_HIROGARI = 2.2
+-- 地面の輪の太さといちばん濃いときの透明度
+local WA_FUTOSA = 0.45
+local WA_TOUMEI = 0.25
+-- カメラから見て操作キャラの手前に重なる部品（dogu.temaeOf。#307）は透かす。重なりきった時の透明度と、重なりを見る幅
+local TEMAE_TOUMEI = 0.9
+local TEMAE_HABA = 2
+
+-- 足もとを原点に、体の向き（水平）を前にした座標
+local function kijunOf(root: BasePart, ashimoto: number): CFrame
+	local look = root.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	local muki = if flat.Magnitude > 0.01 then flat.Unit else Vector3.new(0, 0, -1)
+	local here = root.Position
+	local ashi = Vector3.new(here.X, ashimoto, here.Z)
+	return CFrame.lookAt(ashi, ashi + muki)
+end
+
+local function ichiOf(base: CFrame, ten: Ten): Vector3
+	return base * Vector3.new(ten.migi, ten.takasa, -ten.mae)
+end
+
+-- 鬼火の玉（Neon の球）
+local function tamaWoTsukuru(dogu: Dogu, okisa: number, color: Color3): Part
+	local part = dogu.buhin(Vector3.one * okisa, color, 1)
+	part.Shape = Enum.PartType.Ball
+	return part
+end
+
+-- 操作キャラの手前に重なる部品を透かした透明度
+local function temaeDe(dogu: Dogu, ichi: Vector3, toumei: number): number
+	return toumei + math.max(TEMAE_TOUMEI - toumei, 0) * dogu.temaeOf(ichi, TEMAE_HABA)
+end
+
+-- 猫の爪: 三本の筋が右上から左下へ走って消える
+local function tsume(dogu: Dogu, bamen: Bamen)
+	local def = bamen.def
+	local sujiList = KuonEnshutsu.tsumeOf(bamen.kata)
+	if not sujiList then
+		return
+	end
+	local base = kijunOf(bamen.root, bamen.ashimoto)
+	local iro, iro2 = dogu.iroOf(def.Iro), dogu.iroOf(def.Iro2)
+	local fushi = KuonEnshutsu.TSUME_FUSHI
+	local sujiParts: { { parts: { Part }, a: Vector3, b: Vector3 } } = {}
+	for _, suji in sujiList do
+		local parts: { Part } = {}
+		for index = 1, fushi do
+			-- 真ん中の節は白い芯、端は鬼火の色
+			parts[index] = dogu.buhin(Vector3.new(0.1, 0.1, 1), if index == 2 or index == 3 then iro2 else iro, 1)
+		end
+		table.insert(sujiParts, { parts = parts, a = ichiOf(base, suji.hajime), b = ichiOf(base, suji.owari) })
+	end
+	dogu.tasu({
+		hajime = os.clock(),
+		nagasa = KataEnshutsu.nagasaOf(def),
+		koshin = function(t: number)
+			local _, kosa = KataEnshutsu.hirogariOf(def, t)
+			local miseru = math.clamp(t / def.Nobi, 0, 1)
+			local toumei = dogu.toumeiOf(TSUME_TOUMEI, kosa or 0)
+			for _, item in sujiParts do
+				local nagasa = (item.b - item.a).Magnitude / fushi
+				for index, part in item.parts do
+					local u = (index - 0.5) / fushi
+					if u > miseru then
+						part.Transparency = 1
+						continue
+					end
+					local naka = item.a:Lerp(item.b, u)
+					local futosa = TSUME_FUTOSA * (0.35 + 0.65 * math.sin(math.pi * u))
+					part.Size = Vector3.new(futosa, futosa, nagasa * 1.08)
+					part.CFrame = CFrame.lookAt(naka, item.b)
+					part.Transparency = temaeDe(dogu, naka, toumei)
+				end
+			end
+		end,
+		kesu = function()
+			for _, item in sujiParts do
+				dogu.kesuAll(item.parts)
+			end
+		end,
+	})
+	local naka = sujiList[math.ceil(#sujiList / 2)]
+	local hibana = ichiOf(base, {
+		mae = (naka.hajime.mae + naka.owari.mae) / 2,
+		migi = (naka.hajime.migi + naka.owari.migi) / 2,
+		takasa = (naka.hajime.takasa + naka.owari.takasa) / 2,
+	})
+	dogu.chirasu(hibana, dogu.KIRAMEKI, iro2, def.Kazu, HIBANA_OKISA, HIBANA_HAYASA)
+end
+
+-- 鬼火払い: 扇の内側を左から右へ走る弧
+local function harai(dogu: Dogu, bamen: Bamen)
+	local def = bamen.def
+	local katachi = KuonEnshutsu.haraiOf(bamen.kata)
+	if not katachi then
+		return
+	end
+	local kijun = kijunOf(bamen.root, bamen.ashimoto)
+	-- 弧の部品は右の端から並ぶので、上下を返して左の端から走らせる（左右が入れ替わる）
+	local base = kijun * CFrame.new(0, katachi.takasa, 0) * CFrame.Angles(0, 0, math.pi)
+	local iro = dogu.iroOf(def.Iro)
+	local parts = dogu.waWoTsukuru(math.max(math.floor(def.Kazu), 3), iro)
+	dogu.tasu({
+		hajime = os.clock(),
+		nagasa = KataEnshutsu.nagasaOf(def),
+		koshin = function(t: number)
+			local _, kosa = KataEnshutsu.hirogariOf(def, t)
+			local miseru = math.clamp(t / def.Nobi, 0, 1)
+			dogu.waWoOku(
+				parts,
+				base,
+				katachi.hankei,
+				0,
+				katachi.hiraki,
+				HARAI_FUTOSA,
+				HARAI_ATSUSA,
+				dogu.toumeiOf(HARAI_TOUMEI, kosa or 0),
+				true,
+				miseru
+			)
+		end,
+		kesu = function()
+			dogu.kesuAll(parts)
+		end,
+	})
+	-- 払い終わる右の端に煙
+	local owari = kijun * CFrame.Angles(0, -katachi.hiraki / 2, 0) * Vector3.new(0, katachi.takasa, -katachi.hankei)
+	dogu.chirasu(owari, dogu.KEMURI, iro, 6, KEMURI_OKISA * 0.7, KEMURI_HAYASA)
+end
+
+-- 鬼火爆ぜの予備動作: 手の鬼火が足もとへ落ちる
+local function hazeTameru(dogu: Dogu, bamen: Bamen)
+	local yobi = bamen.timeline.Startup
+	local tama = tamaWoTsukuru(dogu, TAMA_OKISA, dogu.iroOf(bamen.def.Iro))
+	bamen.jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
+		if t >= yobi then
+			tama.Transparency = 1
+			return
+		end
+		local ichi = ichiOf(kijunOf(root, ashimoto), KuonEnshutsu.hazeTamaOf(if yobi > 0 then t / yobi else 1))
+		tama.CFrame = CFrame.new(ichi)
+		tama.Transparency = TAMA_TOUMEI
+	end
+	table.insert(bamen.jotai.kesu, function()
+		tama:Destroy()
+	end)
+end
+
+-- 地面の輪と煙（爆ぜ・輪・乱舞の締め）
+local function hazeru(dogu: Dogu, bamen: Bamen, chushin: Vector3)
+	local def = bamen.def
+	local iro = dogu.iroOf(def.Iro)
+	dogu.hirogaruWa(def, CFrame.new(chushin + Vector3.new(0, 0.2, 0)), bamen.hankei, iro, WA_FUTOSA, WA_TOUMEI)
+	dogu.chirasu(chushin + Vector3.new(0, 1, 0), dogu.KEMURI, iro, def.Kazu, KEMURI_OKISA, KEMURI_HAYASA)
+	dogu.shime(def, bamen.root.Position, bamen.hankei)
+end
+
+-- 鬼火爆ぜの当たり: 落ちた所で白い玉が膨らんで消え、輪と煙
+local function haze(dogu: Dogu, bamen: Bamen)
+	local def = bamen.def
+	local base = kijunOf(bamen.root, bamen.ashimoto)
+	local jimen = ichiOf(base, KuonEnshutsu.hazeTamaOf(1))
+	local tama = tamaWoTsukuru(dogu, 1, dogu.iroOf(def.Iro2))
+	local okisa = bamen.hankei * HAZE_OKISA
+	dogu.tasu({
+		hajime = os.clock(),
+		nagasa = KataEnshutsu.nagasaOf(def),
+		koshin = function(t: number)
+			local hirogari, kosa = KataEnshutsu.hirogariOf(def, t)
+			if hirogari and kosa then
+				tama.Size = Vector3.one * math.max(okisa * hirogari, 0.2)
+				tama.CFrame = CFrame.new(jimen)
+				tama.Transparency = temaeDe(dogu, jimen, dogu.toumeiOf(0.2, kosa))
+			end
+		end,
+		kesu = function()
+			tama:Destroy()
+		end,
+	})
+	hazeru(dogu, bamen, Vector3.new(bamen.root.Position.X, bamen.ashimoto, bamen.root.Position.Z))
+end
+
+-- 鬼火の輪の予備動作: 体の周りを鬼火が巡る（当たりの後は隠す）
+local function waTameru(dogu: Dogu, bamen: Bamen)
+	local def = bamen.def
+	local yobi = bamen.timeline.Startup
+	local kazu = math.max(math.floor(def.Kazu), 1)
+	local hankei = bamen.hankei
+	local iro = dogu.iroOf(def.Iro)
+	local tamaList: { Part } = {}
+	for index = 1, kazu do
+		tamaList[index] = tamaWoTsukuru(dogu, TAMA_OKISA, iro)
+	end
+	bamen.jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
+		local base = kijunOf(root, ashimoto)
+		for index, tama in tamaList do
+			if t >= yobi then
+				tama.Transparency = 1
+				continue
+			end
+			local ichi = ichiOf(base, KuonEnshutsu.wakaOf(hankei, yobi, t, index, kazu))
+			tama.CFrame = CFrame.new(ichi)
+			tama.Transparency = temaeDe(dogu, ichi, TAMA_TOUMEI)
+		end
+	end
+	table.insert(bamen.jotai.kesu, function()
+		dogu.kesuAll(tamaList)
+	end)
+end
+
+-- 鬼火の輪の当たり: 巡っていた鬼火が外へ弾けて、輪と煙
+local function wa(dogu: Dogu, bamen: Bamen)
+	local def = bamen.def
+	local yobi = bamen.timeline.Startup
+	local kazu = math.max(math.floor(def.Kazu), 1)
+	local hankei = bamen.hankei
+	local base = kijunOf(bamen.root, bamen.ashimoto)
+	local iro2 = dogu.iroOf(def.Iro2)
+	local michi: { { tama: Part, a: Vector3, b: Vector3 } } = {}
+	for index = 1, kazu do
+		local moto = KuonEnshutsu.wakaOf(hankei, yobi, yobi, index, kazu)
+		table.insert(michi, {
+			tama = tamaWoTsukuru(dogu, TAMA_OKISA, iro2),
+			a = ichiOf(base, moto),
+			b = ichiOf(base, KuonEnshutsu.tobuOf(moto, hankei)),
+		})
+	end
+	dogu.tasu({
+		hajime = os.clock(),
+		nagasa = KataEnshutsu.nagasaOf(def),
+		koshin = function(t: number)
+			local _, kosa = KataEnshutsu.hirogariOf(def, t)
+			local a = math.clamp(t / def.Nobi, 0, 1)
+			local susumi = 1 - (1 - a) ^ 2
+			for _, item in michi do
+				local ichi = item.a:Lerp(item.b, susumi)
+				item.tama.CFrame = CFrame.new(ichi)
+				item.tama.Transparency = temaeDe(dogu, ichi, dogu.toumeiOf(TAMA_TOUMEI, kosa or 0))
+			end
+		end,
+		kesu = function()
+			for _, item in michi do
+				item.tama:Destroy()
+			end
+		end,
+	})
+	hazeru(dogu, bamen, Vector3.new(bamen.root.Position.X, bamen.ashimoto, bamen.root.Position.Z))
+end
+
+-- 乱舞の予備動作から最後の当たりまで: 頭上で鬼火が巡る
+local function zujo(dogu: Dogu, bamen: Bamen)
+	local def = bamen.def
+	local kazu = math.max(math.floor(def.Kazu), 1)
+	local saigo = bamen.timeline.Startup
+	for _, scheduled in ActionState.hits(bamen.timeline) do
+		saigo = math.max(saigo, scheduled.at)
+	end
+	local iro = dogu.iroOf(def.Iro)
+	local tamaList: { Part } = {}
+	for index = 1, kazu do
+		tamaList[index] = tamaWoTsukuru(dogu, TAMA_OKISA, iro)
+	end
+	bamen.jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
+		local base = kijunOf(root, ashimoto)
+		for index, tama in tamaList do
+			if t >= saigo then
+				tama.Transparency = 1
+				continue
+			end
+			local ichi = ichiOf(base, KuonEnshutsu.zujoOf(t, index, kazu))
+			tama.CFrame = CFrame.new(ichi)
+			tama.Transparency = TAMA_TOUMEI
+		end
+	end
+	table.insert(bamen.jotai.kesu, function()
+		dogu.kesuAll(tamaList)
+	end)
+end
+
+-- 乱舞の当たり: 輪の内の点へ鬼火が降り、着いて広がって消える。締めは輪と煙
+local function ranbu(dogu: Dogu, bamen: Bamen, ban: number, kazu: number)
+	local def = bamen.def
+	local base = kijunOf(bamen.root, bamen.ashimoto)
+	if ban >= kazu then
+		hazeru(dogu, bamen, Vector3.new(bamen.root.Position.X, bamen.ashimoto, bamen.root.Position.Z))
+		return
+	end
+	local iro = dogu.iroOf(def.Iro)
+	local michi: { { tama: Part, a: Vector3, b: Vector3 } } = {}
+	for _, ten in KuonEnshutsu.ameOf(bamen.kata, ban) do
+		local jimen = ichiOf(base, { mae = ten.mae, migi = ten.migi, takasa = 0.4 })
+		table.insert(michi, {
+			tama = tamaWoTsukuru(dogu, TAMA_OKISA, iro),
+			a = jimen + Vector3.new(0, KuonEnshutsu.AME_TAKASA, 0),
+			b = jimen,
+		})
+	end
+	dogu.tasu({
+		hajime = os.clock(),
+		nagasa = KataEnshutsu.nagasaOf(def),
+		koshin = function(t: number)
+			local _, kosa = KataEnshutsu.hirogariOf(def, t)
+			local a = math.clamp(t / def.Nobi, 0, 1)
+			-- 着くまでは落ち、着いた後は広がって薄れる
+			local okisa = if t <= def.Nobi
+				then TAMA_OKISA
+				else TAMA_OKISA * (1 + (AME_HIROGARI - 1) * (1 - (kosa or 0)))
+			for _, item in michi do
+				local ichi = item.a:Lerp(item.b, a * a)
+				item.tama.Size = Vector3.one * okisa
+				item.tama.CFrame = CFrame.new(ichi)
+				item.tama.Transparency = temaeDe(dogu, ichi, dogu.toumeiOf(TAMA_TOUMEI, kosa or 0))
+			end
+		end,
+		kesu = function()
+			for _, item in michi do
+				item.tama:Destroy()
+			end
+		end,
+	})
+end
+
+return {
+	KuonTsume = {
+		atari = function(dogu: Dogu, bamen: Bamen)
+			tsume(dogu, bamen)
+		end,
+	},
+	KuonHarai = {
+		atari = function(dogu: Dogu, bamen: Bamen)
+			harai(dogu, bamen)
+		end,
+	},
+	KuonHaze = {
+		hajime = hazeTameru,
+		atari = function(dogu: Dogu, bamen: Bamen)
+			haze(dogu, bamen)
+		end,
+	},
+	KuonOnibiWa = {
+		hajime = waTameru,
+		atari = function(dogu: Dogu, bamen: Bamen)
+			wa(dogu, bamen)
+		end,
+	},
+	KuonRanbu = {
+		hajime = zujo,
+		atari = ranbu,
+	},
+} :: { [string]: KataEgakuDogu.Egakite }
