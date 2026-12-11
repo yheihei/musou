@@ -459,6 +459,13 @@ local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 			end
 			nokosu("Shutsugen", butaiId)
 		end
+	elseif koka.shurui == "Seiatsu" then
+		-- 拠点を決まった軍に取らせる（#525。伊賀4 の最後の祈りの始めの祭壇。範囲の中の相手の部隊は敗走して消える）。
+		-- もうその軍の拠点なら何もしない
+		local kyotenId, gun = koka.kyoten, koka.gun
+		if kyotenId and gun then
+			nokosu(if KyotenService.seiatsuBy(kyotenId, gun) then "KokaSeiatsu" else "KokaSeiatsuSumi", kyotenId)
+		end
 	elseif koka.shurui == "Hojuu" then
 		-- 上忍が率いる部隊を満員に戻す（#507。伊賀4 の最後の祈りの始めの祭壇の守り）。部隊 ID は軍団 ID（配置の部隊 ID）で、
 		-- 再編で ID が変わった部隊・全滅した部隊・将が倒れた隊も帳簿から引いて戻す（GundanService.manin）

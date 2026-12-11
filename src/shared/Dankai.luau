@@ -188,12 +188,15 @@ export type Koka = {
 		| "TobidoguKae"
 		| "HeikiKae"
 		| "TobidoguKarauchi"
-		| "Hojuu",
+		| "Hojuu"
+		| "Seiatsu",
 	-- この効果を起こす条件（#405。冒頭の「条件つきの効果」）。省くと、段が成功でも失敗でも起こす
 	moshi: Moshi?,
 	-- MonAkeru・MonShimeru: 門 ID
 	mon: string?,
-	-- ShikiAgeru: 士気を上げる軍。ShikiSageru: 士気を下げる軍。SetsudanMenjo: 兵站切断の弱体を掛けない軍
+	-- Seiatsu: 軍 gun に取らせる拠点 ID（#525。範囲の中の相手の軍の部隊は敗走して消える。もう gun の拠点なら何もしない）
+	kyoten: string?,
+	-- ShikiAgeru: 士気を上げる軍。ShikiSageru: 士気を下げる軍。SetsudanMenjo: 兵站切断の弱体を掛けない軍。Seiatsu: 拠点を取らせる軍
 	gun: ("Mikatagun" | "Tekigun")?,
 	-- ShikiAgeru（省くと ShikiAge のその段の値）・ShikiSageru・HeisuSongai: 量の名前（Config.luau の Dankai 節の Ryo の、
 	-- そのステージの行の名前。#405）
@@ -1061,6 +1064,9 @@ definitions.Iga4 = {
 			},
 			joken = { shurui = "HeikiZenin", heikiList = IGA4_TOMOSHIBI },
 			koka = {
+				-- 最後の祈りの始めに、祭壇を味方へ戻す（#525。灯の段は祭壇の持ち主を見ないので、敵に取られたまま祈りに入ると
+				-- 祭壇の守備の隊が岩爺の隊を削り続けた）
+				{ shurui = "Seiatsu", kyoten = "Saidan", gun = "Mikatagun" },
 				-- 最後の祈りの始めに、祭壇を守る岩爺・結の隊を満員に戻す（#507。急ぎ送りでも通しでも、祭壇の中の激戦を毎回起こす）
 				{ shurui = "Hojuu", butai = { "MikataGanzi", "MikataYui" } },
 				-- 最後の祈りの始めに、イチヤが中の柵から消えて、鉄砲隊を率いて祭壇へ押し寄せる（#505）
@@ -2698,6 +2704,16 @@ function Dankai.check(
 					end
 					if koka.shurui == "SetsudanMenjo" and type(koka.on) ~= "boolean" then
 						table.insert(problems, `{stageId} の段 {dan.id} の効果 SetsudanMenjo の on が無い`)
+					end
+				elseif koka.shurui == "Seiatsu" then
+					if koka.gun == nil then
+						table.insert(problems, `{stageId} の段 {dan.id} の効果 Seiatsu の軍が無い`)
+					end
+					if koka.kyoten == nil or (kyoten ~= nil and not kyoten[koka.kyoten]) then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の取らせる拠点 {tostring(koka.kyoten)} が配置に無い`
+						)
 					end
 				elseif koka.shurui == "Hojuu" then
 					if not koka.butai or #koka.butai == 0 then
