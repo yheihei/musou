@@ -960,7 +960,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Serifu.DankaiIga4Yodo` | 目標の行と知らせの並びの今の段の目標（物見の段が済んだ後） | 西の尾根口を取れ！ | Capture the Ridge Mouth! | 訳案 | 拠点は `Kyoten.Iga4.OneGuchi.Name`（名前に「西」は無いので訳さない）。段の条件は制圧 |
 | `Serifu.DankaiIga4Kayaku` | 目標の行と知らせの並びの今の段の目標（陽動の段が済んだ後） | 火薬蔵を 2 つ落とせ！ | Capture 2 Powder Stores! | 訳案 | `Kyoten.Iga4.KuraNishi.Name`・`KuraHigashi` の Powder Store |
 | `Serifu.DankaiIga4Tomoshibi` | 目標の行と知らせの並びの今の段の目標（火薬の段が済んだ後） | 祭壇の灯を 4 つ守り切れ！ | Protect the 4 Altar Lamps! | 訳案 | 灯は glossary.md の lamp。守り切るは伊賀3 の兵器と同じ Protect |
-| `Serifu.DankaiIga4Inori` | 目標の行と知らせの並びの今の段の目標（灯が点った後） | 孫市の狙撃から岩爺を守れ！ | Shield Ganzi from Magoichi! | 訳案 | 岩爺は `Character.KariGanziRen.Name`、孫市は `Character.KariMagoichi.Name`。#478 で「岩爺の祈りを守れ！」（Protect Ganzi's prayer!）から、守る相手が狙撃だと分かる文にした。受けるのは撃たれる瞬間なので Shield。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `Shield Ganzi from Magoichi's shots!` で 303px） |
+| `Serifu.DankaiIga4Inori` | 目標の行と知らせの並びの今の段の目標（灯が点った後） | 鉄砲隊から岩爺を守れ！ | Shield Ganzi from the gunners! | 訳案 | 岩爺は `Character.KariGanziRen.Name`。#505 で孫市の狙撃から、イチヤが率いる鉄砲隊から守る文へ（前は `Shield Ganzi from Magoichi!`）。#478 で「岩爺の祈りを守れ！」（Protect Ganzi's prayer!）から、守る相手が狙撃だと分かる文にした。受けるのは撃たれる瞬間なので Shield。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `Shield Ganzi from Magoichi's shots!` で 303px） |
 | `Serifu.DankaiIga4Uchu` | 目標の行と知らせの並びの今の段の目標（最後の祈りの後） | 平野の柵を 3 つ破れ！ | Break 3 Fences on the plain! | 訳案 | 柵は `Kyoten.Iga4.SakuNishi.Name` などの Fence。段の条件は 3 つの制圧 |
 | `Serifu.DankaiIga4Yamazeme` | 目標の行と知らせの並びの今の段の目標（柵を 3 つ制圧した後） | 尾根の砦と東の麓を落とせ！ | Take Ridge Fort, East Foothill! | 訳案 | `Kyoten.Iga4.OneToride.Name`・`HigashiFumoto`。the を付けると 41 字で長いので付けない。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `Capture Ridge Fort and East Foothill!` で 315px） |
 | `Serifu.DankaiIga4Benten` | 目標の行と知らせの並びの今の段の目標（山攻めの段が済んだ後） | 祝詞の陣の弁天を倒せ！ | Defeat Benten at Norito Camp! | 訳案 | `Character.KariBenten.Name`・`Kyoten.Iga4.Norito.Name`。倒すは撃破の Defeat |
@@ -978,7 +978,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Serifu.DankaiIga4Yodo` | 24 | 158px | 24.0 ／ 24.0 ／ 23.0px | 入る見込み |
 | `Serifu.DankaiIga4Kayaku` | 24 | 162px | 24.0 ／ 23.6 ／ 22.5px | 入る見込み |
 | `Serifu.DankaiIga4Tomoshibi` | 26 | 171px | 24.0 ／ 22.4 ／ 21.3px | 入る見込み |
-| `Serifu.DankaiIga4Inori` | 35 | 226px | 18.2 ／ 16.9 ／ 16.1px | 入る見込み（#478。前の Protect Ganzi's prayer! は 23 字・143px）。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `Shield Ganzi from Magoichi's shots!` で 303px） |
+| `Serifu.DankaiIga4Inori` | 30 | 193px | 21.3 ／ 19.8 ／ 18.9px | 入る見込み（#505 で `Shield Ganzi from the gunners!` へ。上の行と同じ 1 字 約 6.44px で見積もった。#479 の目標の行の 18px（「◆ 」込み 280px 以内）にも入る） |
 | `Serifu.DankaiIga4Uchu` | 28 | 188px | 21.9 ／ 20.3 ／ 19.4px | 入る見込み |
 | `Serifu.DankaiIga4Yamazeme` | 37 | 239px | 17.2 ／ 16.0 ／ 15.2px | 入る見込み。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `Capture Ridge Fort and East Foothill!` で 315px） |
 | `Serifu.DankaiIga4Benten` | 29 | 191px | 21.5 ／ 20.0 ／ 19.1px | 入る見込み |
@@ -1449,7 +1449,7 @@ PM判断（2026-10-22 13:45）で、固定札は拠点の名前・軍・状態�
 | `Jakutai.Shimyaku.Name` | 弱体の名前（上の `{jakutai}`。#372） | 糸脈 | Thread Snare | なし | `src/shared/Config.luau` の `Jakutai.Teigi.Shimyaku.Na`（引くのは `GundanNotice.luau` の `kyuchiKohoOf`） | 訳案 | 開発の訳（#420）。伊賀3 の奥曲輪の大伏兵（おえんの糸）で囲まれた将に掛かる |
 | `GundanNotice.Utareta.TitleFukusu` | 囲まれた将が倒された知らせの見出し（何人かをまとめた名前） | {name}が討たれた… | {name} have fallen... | `{name}` 並べた名前 | `src/shared/GundanNotice.luau` の `titleOf` | 訳案 | 日本語は 1 人の `GundanNotice.Utareta.Title` と同じ文 |
 | `RaishuNotice.Title` | 増援の来襲の知らせの見出し（#330） | {name}から増援が来襲！ | Reinforcements incoming from {name}! | `{name}` 拠点の名前 | `src/shared/RaishuNotice.luau` の `titleOf` | 訳案 | 伊賀2 の新しい配置の無限の追手 |
-| `Tobidogu.Sogeki.Ukero` | 段の表の狙撃が味方の将を狙い始めた時の知らせの見出し（#478。狙撃の行の欄 `shirase`） | 射線に入って受けろ！ | Step into the line! | なし | `src/shared/Dankai.luau` の狙撃の行 `shirase`（出すのは `src/client/Controllers/HikeiNoticeController.luau` の `naibu.showSogeki`） | 訳案 | 伊賀4 の最後の祈りの孫市の狙撃。14px で約 116px |
+| `Tobidogu.Sogeki.Ukero` | 段の表の狙撃が味方の将を狙い始めた時の知らせの見出し（#478。狙撃の行の欄 `shirase`。伊賀4 の行は #505 でやめ、今は使う行が無い） | 射線に入って受けろ！ | Step into the line! | なし | `src/shared/Dankai.luau` の狙撃の行 `shirase`（出すのは `src/client/Controllers/HikeiNoticeController.luau` の `naibu.showSogeki`） | 訳案 | 伊賀4 の最後の祈りの孫市の狙撃。14px で約 116px |
 | `KyotenKiki.TitleOoi` | 拠点の危機の案内（3 つ以上の拠点をまとめた時） | {kyoten}が危ない！ 救援を | {kyoten} are in danger! Send help | `{kyoten}` 並べた拠点の名前（`Namae.Narabi`） | `src/shared/KyotenKiki.luau` の `matomeTitleOf` | 訳案 | 1 つは `KyotenKiki.Title`、2 つは `KyotenKiki.TitleMatome`。日本語は `KyotenKiki.Title` と同じ文 |
 | `Minimap.Shosai.ButaiName.Goei` | ミニマップの詳細の部隊名（付いてくる人物の部隊。#159） | {jonin}の隊 | {jonin}'s Unit | `{jonin}` 人物の名前 | `src/shared/ButaiJotai.luau` の `NAME_KEY` | 訳案 | 「令の隊」／ Rei's Unit |
 | `Label.Kyoten.Detail` | 拠点の名札の 2 行目（ワールドの名札） | {gun} {midashi} {taikyu}/{taikyuMax} | {gun} {midashi} {taikyu}/{taikyuMax} | `{gun}` 軍の名前（`KoteiFuda.Gun.*`）、`{midashi}` 耐久の見出し（`Label.Kyoten.Taikyu`）、`{taikyu}` 今の耐久、`{taikyuMax}` 上限 | `src/shared/LabelSentaku.luau` の `kyotenText` | 訳案 | 並びだけの行（言語で順を替えられるように表に置いた。#392） |

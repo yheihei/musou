@@ -15630,6 +15630,9 @@ do
 		TekiYobi = 20,
 		TekiFuse = 20,
 		TekiBetsu = 30,
+		-- 最後の祈りでイチヤが率いて祭壇へ押し寄せる鉄砲隊 2 つ（#505。倍率の後で 40 ずつ。遊んで決める仮の数）
+		TekiIchiyaInori = 20,
+		TekiIchiyaTeppo = 20,
 		-- 罠（#407）の窮地の伏兵の頭の部隊（段の表の kyuchi の行が、囲む将のそばへ出す待つ部隊）。倍率の後で 伏せ鉄砲・西
 		-- 200・東 400・久遠の伏兵 360 ずつ（#480 の倍率 2）。伊賀3（100）より多いのは、囲まれる味方の隊が 2 倍（餡音 300・咲耶 400 と
 		-- 紫苑 300・アトザ 800・アウン 600・カルマ 400）だから。開始時の士気と兵数で、味方の部隊との交戦（データの計算）
@@ -15729,6 +15732,8 @@ do
 			KariSakuyaRen = "KariSakuya",
 			KariKohakuSai = "KariKohaku",
 			KariKohakuUra = "KariKohaku",
+			-- 最後の祈りで祭壇へ来るイチヤ（KariIchiyaInori。#505）も同じ人物の別の出会い
+			KariIchiyaInori = "KariIchiya",
 		}
 	do
 		kojin[ren] = kojin[moto]

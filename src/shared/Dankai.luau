@@ -838,7 +838,7 @@ local definitions: { [string]: Teigi } = {
 --   | 陽動（Yodo。240 秒） | 尾根の鉄砲隊は祭壇へ来ない | 敵士気 +15、雨乞いの番に尾根の鉄砲隊の別働が祭壇へ出る |
 --   | 火薬（Kayaku。240 秒） | 込め直し 3.5 → 6 秒 | 敵士気 +10、祭壇の灯の守る秒 45 → 60 |
 --   | 四方の灯（Tomoshibi） | 灯 4 つが点って、最後の祈りへ | 壊された灯は 60 秒後に出し直す（制限時間は無い） |
---   | 最後の祈り（Inori。30 秒） | 雨。敵士気 −25・味方 +20 | 岩爺が倒れたら雨乞い失敗: 敵士気 100、三段撃ち（込め直し 1.5 秒） |
+--   | 最後の祈り（Inori。120 秒） | 雨。敵士気 −25・味方 +20 | 岩爺が倒れたら雨乞い失敗: 敵士気 100、三段撃ち（込め直し 1.5 秒） |
 -- - 1 段が済んだ時の「最初の一斉射撃」: 柵の列の鉄砲隊 3 つ（西・中・東の柵）が斉射の音と煙を出し（TobidoguKarauchi。
 --   射線の帯は出さない。#405 の PM判断 2026-12-08 09:10）、関の陣へ出た味方の 4 隊（令・餡音・咲耶・紫苑）の兵をまとめて
 --   減らし、孫市・令・岩爺の 3 行を出す（平野の柵は関の陣から 370 離れていて、鉄砲の射程 80 では届かないので、段の効果で
@@ -851,9 +851,12 @@ local definitions: { [string]: Teigi } = {
 -- - 祭壇の灯（Heiki.luau の Iga4 の 4 行。伊賀3 の攻城兵器の守りと同じ仕組み、見た目は要石）は 5 段の番に出る。灯を壊しに
 --   来る隊（Haichi.luau の Iga4 の待つ部隊）は、4 段が済んだ（か、時間切れで進んだ）時に出す
 -- - 最後の祈りの番の間だけ、岩爺は祭壇の中心から 8 の中に留まる（条件の欄 tomeru。#447）
--- - 最後の祈り（耐える段）: 番が来てから 30 秒、岩爺が倒れなければ雨。番の間に倒れたら、その時に雨乞い失敗。番が来た時に
---   もう倒れていても、その時に雨乞い失敗（秒は進まず、狙撃も飛ばない）。孫市の狙撃
---   （本山から 3 回。射線に割って入って受ける）は、段の表の欄 sogeki（下の MagoichiInori の行）
+-- - 最後の祈り（耐える段）: 番が来てから 120 秒、岩爺が倒れなければ雨。番の間に倒れたら、その時に雨乞い失敗。番が来た時に
+--   もう倒れていても、その時に雨乞い失敗（秒は進まない）。灯が点った時（祈りの始め）に、中の柵のイチヤが消え（段の効果
+--   JoninKieru）、別の出会いのイチヤ（KariIchiyaInori）が鉄砲隊 2 つ（配置の TekiIchiyaInori・TekiIchiyaTeppo）を率いて
+--   東の沢からの道を祭壇へ押し寄せる（#505。鉄砲は射程の内の岩爺を先に狙う。配置の飛び道具の欄 saki。イチヤを倒すと 2 隊とも
+--   乱れる。欄 kashira）。祈りが済むと、倒されていないイチヤは柵の内へ退く（JoninKieru）。中の柵のイチヤは再起しないので、
+--   伝令（援軍の門）は祈りの始めから止まる。孫市の狙撃（#405 の段の表の欄 sogeki）は #505 でやめた（仕組みと孫市の型は残す）
 -- - 門 7 つは 1〜5 段の間は全部閉じたまま。最後の祈りが済む（雨でも雨乞い失敗でも）と平野の柵 3 つが開き、6 段が済むと
 --   両翼の山の門 2 つ、7 段が済むと本山の木戸、8 段が済むと本陣の木戸が開く（#406。開く門は docs/map/iga-4.md の門の表）
 -- - 罠（#407）のうち窮地の 5 行（下の kyuchi。伊賀3 と同じ仕組み）: 2 段の伏せ鉄砲・西と東（鉄砲隊が、物見へ向かう味方の
@@ -1044,16 +1047,20 @@ definitions.Iga4 = {
 			},
 			joken = { shurui = "HeikiZenin", heikiList = IGA4_TOMOSHIBI },
 			koka = {
+				-- 最後の祈りの始めに、イチヤが中の柵から消えて、鉄砲隊を率いて祭壇へ押し寄せる（#505）
+				{ shurui = "JoninKieru", jonin = { "KariIchiya" }, kemuri = "Tojo" },
+				{ shurui = "Shutsugen", butai = { "TekiIchiyaInori", "TekiIchiyaTeppo" } },
 				{
 					shurui = "Serifu",
 					narabi = {
 						{ speaker = "KariGanziRen", hyojo = "Tsujo", id = "Iga4Inori" },
+						{ speaker = "KariIchiyaInori", hyojo = "Tsujo", id = "Iga4IchiyaInori", at = 4 },
 						{ speaker = "KariGanziRen", hyojo = "Tsujo", id = "Iga4Inori2", at = 6 },
 					},
 				},
 			},
 		},
-		-- 5 雨乞いの策（最後の祈り）: 岩爺が 30 秒祈る。倒れなければ雨（敵士気 −25・味方 +20）。番の間に倒れたら（番が来た
+		-- 5 雨乞いの策（最後の祈り）: 岩爺が 120 秒祈る（#505。イチヤが率いる鉄砲隊から守る）。倒れなければ雨（敵士気 −25・味方 +20）。番の間に倒れたら（番が来た
 		-- 時にもう倒れていても）雨乞い失敗（敵士気 100、三段撃ちで込め直し 1.5 秒。やり直しは無い）
 		{
 			id = "Inori",
@@ -1064,9 +1071,11 @@ definitions.Iga4 = {
 				seiko = "Dankai.Iga4Inori.SakuSeiko",
 				shippai = "Dankai.Iga4Inori.SakuShippai",
 			},
-			-- 番の間だけ、岩爺を祭壇の中心から 8 の中に留める（#447。迎え撃ちで祭壇を離れず、狙撃の帯が祭壇の上に収まる）
-			joken = { shurui = "Taeru", jonin = "KariGanziRen", byo = 30, kyoten = "Saidan", tomeru = { hankei = 8 } },
+			-- 番の間だけ、岩爺を祭壇の中心から 8 の中に留める（#447。迎え撃ちで祭壇を離れない）
+			joken = { shurui = "Taeru", jonin = "KariGanziRen", byo = 120, kyoten = "Saidan", tomeru = { hankei = 8 } },
 			koka = {
+				-- 倒されていないイチヤは柵の内へ退く（#505。倒されていれば何もしない）
+				{ shurui = "JoninKieru", jonin = { "KariIchiyaInori" }, kemuri = "Tojo" },
 				-- 雨でも雨乞い失敗でも、平野の柵 3 つを開ける（#406。6 段の雨中の突破。雨なしの決戦も 6 段から先へ進める）
 				{ shurui = "MonAkeru", mon = "SakuMonNishi" },
 				{ shurui = "MonAkeru", mon = "SakuMonNaka" },
@@ -1222,19 +1231,8 @@ definitions.Iga4 = {
 		},
 	},
 	shori = "TekigunShuryoGekiha",
-	-- 最後の祈りの間、孫市が本山から岩爺を 3 回狙撃する（#405。射線に割って入って受ける。秒と威力は Tobidogu 節の Sogeki の
-	-- Ippatsu。孫市の一発必中の型そのものは #409）
-	sogeki = {
-		-- 狙い始めに「射線に入って受けろ！」（#478）
-		{
-			id = "MagoichiInori",
-			dan = "Inori",
-			ite = "KariMagoichi",
-			mato = "KariGanziRen",
-			shurui = "Ippatsu",
-			shirase = "Tobidogu.Sogeki.Ukero",
-		},
-	},
+	-- 最後の祈りの孫市の狙撃（#405 の欄 sogeki の行 MagoichiInori と知らせ Tobidogu.Sogeki.Ukero）は #505 でやめた。祈りの間は、
+	-- イチヤが率いる鉄砲隊が岩爺を狙う（上の Tomoshibi の効果と、配置の TekiIchiyaInori・TekiIchiyaTeppo）
 	-- 狐白の陣が動かない（#406。案の 1〜8 段）: 狐白は狐白の陣の防衛（Haichi.luau の TekiKohaku）のまま攻めて来ない。倒せない
 	-- 強敵として、8 段が済むまで無敵（秒では去らない）。8 段が済んだ時の効果で陣から消える（9 段の裏切り。#415）。
 	-- 出た時の台詞は置かない。開始時からいるので、出た時の士気の下げと「強敵 現る」も出さない（shizukaniDeru。#406 の

@@ -127,7 +127,7 @@ local definitions: { [string]: string } = {
 	-- 伊賀4 の 4 段からの段階の目標（#405。火薬の策・四方の灯・最後の祈り。開発の仮の文）
 	DankaiIga4Kayaku = "火薬蔵を 2 つ落とせ！",
 	DankaiIga4Tomoshibi = "祭壇の灯を 4 つ守り切れ！",
-	DankaiIga4Inori = "孫市の狙撃から岩爺を守れ！",
+	DankaiIga4Inori = "鉄砲隊から岩爺を守れ！",
 	-- 伊賀4 の 6 段からの段階の目標（#406。雨中の突破・山攻め・本山の中腹。開発の仮の文）
 	DankaiIga4Uchu = "平野の柵を 3 つ破れ！",
 	DankaiIga4Yamazeme = "尾根の砦と東の麓を落とせ！",
@@ -164,7 +164,9 @@ local definitions: { [string]: string } = {
 	-- 罠の呪いの釘（#407）にかかった時の、掛け手の瀬織の一言（かかるたびに出るので物語の行でない）
 	Iga4NoroiKugi = "ふひっ…踏んだ。その足、もう動かないよ。呪いの釘、だから…",
 	Iga4Tomoshibi = "四方に灯を点す。灯が点りきるまで、守ってくれ",
-	Iga4Inori = "灯が点れば、もう隠せん。祈りの間、孫市がわしを狙う。射線に入って受けてくれ！",
+	Iga4Inori = "灯が点れば、もう隠せん。祈りの間、雑賀の鉄砲がわしを狙ってくるぞ。二分、守り抜いてくれい！",
+	-- 最後の祈りの始めの 4 秒後に、祭壇へ鉄砲隊を率いて来るイチヤ（#505）
+	Iga4IchiyaInori = "よう、祈ってる爺さん！ 雨なんか呼ばせねえぜ。鉄砲隊、狙え！",
 	Iga4Inori2 = "天よ、雨を…！",
 	Iga4AmagoiSeiko = "来たぞ、雨じゃ！ 火縄はもう使えん！",
 	Iga4AmagoiShippai1 = "雑賀の鉄砲、三段撃ち！",
@@ -545,6 +547,7 @@ local monogatariIds: { [string]: true } = {
 	Iga4KayakuShippai = true,
 	Iga4Tomoshibi = true,
 	Iga4Inori = true,
+	Iga4IchiyaInori = true,
 	Iga4Inori2 = true,
 	Iga4AmagoiSeiko = true,
 	Iga4AmagoiShippai1 = true,

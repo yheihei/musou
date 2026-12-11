@@ -199,6 +199,8 @@ Ugoki.HITO = {
 	-- 伊賀4 の雑賀の敵将（#463）
 	KariNagisa = "Nagisa",
 	KariIchiya = "Ichiya",
+	-- 最後の祈りで祭壇へ来るイチヤ（#505。同じ人物の別の出会い）
+	KariIchiyaInori = "Ichiya",
 	KariKuon = "Kuon",
 	KariMagoichi = "Magoichi",
 	KariBenten = "Benten",

@@ -99,7 +99,8 @@
 | `Serifu.Iga4KayakuSeiko` | 咲耶 | 火薬蔵、落としたよ！ これで鉄砲の込め直し、遅くなるはず！ | Powder stores down! Their reloading should slow now! | 火薬蔵は Powder Store。天真爛漫な言い方（#484） |
 | `Serifu.Iga4KayakuShippai` | 岩爺 | 火薬が残ったか…。灯を守る時が長うなるぞ | Their powder remains... We must guard the lamps longer. | 灯は lamp |
 | `Serifu.Iga4Tomoshibi` | 岩爺 | 四方に灯を点す。灯が点りきるまで、守ってくれ | I will light the four lamps. Guard them until they are lit. |  |
-| `Serifu.Iga4Inori` | 岩爺 | 灯が点れば、もう隠せん。祈りの間、孫市がわしを狙う。射線に入って受けてくれ！ | With the lamps lit, we can't hide it now. Magoichi will aim at me as I pray. Step into the line and take the shot! | 射線は line（line of fire）。頭の一言は #491（物見を落とした回も、灯が点って隠せなくなったので狙撃が来る） |
+| `Serifu.Iga4Inori` | 岩爺 | 灯が点れば、もう隠せん。祈りの間、雑賀の鉄砲がわしを狙ってくるぞ。二分、守り抜いてくれい！ | With the lamps lit, we can't hide it now. Saika's guns will come for me as I pray. Hold them off for two minutes! | #505 で孫市の狙撃から、イチヤが率いる鉄砲隊から 2 分守る文へ（本人の表のまま）。頭の一言は #491 |
+| `Serifu.Iga4IchiyaInori` | イチヤ | よう、祈ってる爺さん！ 雨なんか呼ばせねえぜ。鉄砲隊、狙え！ | Hey there, praying old man! No rain for you. Gunners, take aim! | #505。最後の祈りの始めの 4 秒後。話者は祭壇へ来るイチヤ（`KariIchiyaInori`。名前は `Character.KariIchiyaInori.Name`） |
 | `Serifu.Iga4Inori2` | 岩爺 | 天よ、雨を…！ | Heaven, send rain...! |  |
 | `Serifu.Iga4AmagoiSeiko` | 岩爺 | 来たぞ、雨じゃ！ 火縄はもう使えん！ | Here it comes, rain! Their matchcords are useless now! | 火縄は matchcord |
 | `Serifu.Iga4AmagoiShippai1` | 孫市 | 雑賀の鉄砲、三段撃ち！ | Saika guns, three-rank volley! | 本人の文。三段撃ちは three-rank volley |

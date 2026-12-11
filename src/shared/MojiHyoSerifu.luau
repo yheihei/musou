@@ -435,8 +435,13 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4Inori",
-		"灯が点れば、もう隠せん。祈りの間、孫市がわしを狙う。射線に入って受けてくれ！",
-		"With the lamps lit, we can't hide it now. Magoichi will aim at me as I pray. Step into the line and take the shot!",
+		"灯が点れば、もう隠せん。祈りの間、雑賀の鉄砲がわしを狙ってくるぞ。二分、守り抜いてくれい！",
+		"With the lamps lit, we can't hide it now. Saika's guns will come for me as I pray. Hold them off for two minutes!",
+	},
+	{
+		"Serifu.Iga4IchiyaInori",
+		"よう、祈ってる爺さん！ 雨なんか呼ばせねえぜ。鉄砲隊、狙え！",
+		"Hey there, praying old man! No rain for you. Gunners, take aim!",
 	},
 	{ "Serifu.Iga4Inori2", "天よ、雨を…！", "Heaven, send rain...!" },
 	{

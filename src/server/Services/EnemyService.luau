@@ -3218,7 +3218,7 @@ function EnemyService.setMochibaProvider(provider: ((butaiId: string) -> Mochiba
 end
 
 -- 部隊 butaiId の撃ち手の体の位置（#503。射線の帯の元にする）。生きていて、持ち場の印が付き、並びの席を待っていない
--- （mochibaMachi でない）、のけぞりなどの反応の最中でない体。自分の位置に着いて止まっている体があればその体だけ、無ければ
+-- （mochibaMachi でない）、のけぞりなどの反応の最中でなく、個体戦・斬りかかり・斬りの最中でない体。自分の位置に着いて止まっている体があればその体だけ、無ければ
 -- 席へ歩いている体も返す。1 人もいなければ空
 function EnemyService.kamaeOf(butaiId: string): { Vector3 }
 	local tsuita: { Vector3 } = {}
@@ -3230,6 +3230,9 @@ function EnemyService.kamaeOf(butaiId: string): { Vector3 }
 			and not enemy.mochibaMachi
 			and enemy.humanoid.Health > 0
 			and Hanno.kindOf(enemy.body) == nil
+			and enemy.kirikomi == nil
+			and enemy.seme == nil
+			and not enemy.kiri
 		then
 			table.insert(if enemy.mochibaTsuita then tsuita else aruki, enemy.root.Position)
 		end

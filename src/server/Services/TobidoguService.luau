@@ -69,6 +69,10 @@
 --   狙い始めず、個体の枠の優先（ButaiService.setWakuSaki。UteYobu 体まで）で体を先に出させる（すでに優先のある部隊は替えない。
 --   体が出たか、誰も近くにいなくなったら外す）。狙っている間に体が全部倒れたら撃たない。撃つ瞬間の遮りと当たりの向き・煙と
 --   音も帯の元（体の位置）から測る。帯を出さない遠くの隊は、今までどおり隊の位置からデータの上だけで撃つ
+-- - 先に狙う将（#505。配置の欄 saki）: 射程の内にいれば、プレイヤーより先にその将を狙う（kohoOf の jun 0）。射線に割って
+--   入ったプレイヤー（帯の中の、帯の元にいちばん近い遮られていない人。Tobidogu.kabauOf）より奥の将には当てない（どの隊の
+--   帯でも同じ。プレイヤーは今までどおり受ける。記録の kabau）。率いる将のほかに隊を乱す将（配置の欄 kashira）を倒すと、
+--   その隊も行の Midare 秒乱れる
 -- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu・
 --   SogekiNerau・KarauchiTobidogu
 
@@ -120,6 +124,8 @@ type Setsu = {
 	-- 建物の撃ち口（#503。配置の欄。拠点の中心から）と、それを世界の位置へ直した覚え
 	uchiguchi: { Haichi.UchiguchiTen }?,
 	uchiguchiSekai: { Tobidogu.Ten }?,
+	-- 先に狙う将（#505。配置の欄 saki。キャラクター ID）
+	saki: string?,
 }
 
 -- 隊の周期と、狙っている帯
@@ -164,6 +170,8 @@ type Kekka = {
 	kotai: number,
 	sho: number,
 	heisu: number,
+	-- 帯の中のプレイヤーが前で受けたので当たらなかった将の数（#505）
+	kabau: number,
 }
 
 -- 狙撃（#405）の行の、この出撃の進み
@@ -209,6 +217,8 @@ local setsuCache: { [string]: Setsu | false } = {}
 local kariSetsu: { [string]: Setsu | false } = {}
 -- 将のキャラクター ID → 率いる隊の軍団の ID（軍団の帳簿に無い部隊は部隊 ID）と、乱れる秒
 local kashiraOf: { [string]: { key: string, byo: number } } = {}
+-- 将のキャラクター ID → 率いる隊のほかに、倒されると乱れる隊（#505。配置の欄 kashira）の部隊 ID と乱れる秒
+local kashiraHokaOf: { [string]: { { butai: string, byo: number } } } = {}
 -- 軍団の ID（軍団の帳簿に無い部隊は部隊 ID）→ 乱れが明ける時刻（os.clock）
 local midareMade: { [string]: number } = {}
 -- 策の側が書く状態
@@ -268,6 +278,7 @@ local function setsuOfRan(ran: Haichi.Tobidogu?): Setsu | false
 		yane = ran.yane == true,
 		shikaku = ran.shikaku,
 		uchiguchi = ran.uchiguchi,
+		saki = ran.saki,
 	}
 end
 
@@ -482,8 +493,9 @@ local function jimenOf(x: number, z: number, kawari: number): number
 	return Ground.heightAt(x, z) or kawari
 end
 
--- 隊 butai が狙う相手の候補（相手の軍のプレイヤー・将・部隊。壁と岩の向こうは入れない）
-local function kohoOf(butai: Butai.Butai, mitooshi: Tobidogu.Mitooshi): { Tobidogu.Koho }
+-- 隊 butai が狙う相手の候補（相手の軍のプレイヤー・将・部隊。壁と岩の向こうは入れない）。先に狙う将 saki（#505）は
+-- プレイヤーより先（jun 0）
+local function kohoOf(butai: Butai.Butai, mitooshi: Tobidogu.Mitooshi, saki: string?): { Tobidogu.Koho }
 	local aite = Gun.opponentOf(butai.gun)
 	local ox, oz = butai.position.x, butai.position.z
 	local koho: { Tobidogu.Koho } = {}
@@ -499,7 +511,7 @@ local function kohoOf(butai: Butai.Butai, mitooshi: Tobidogu.Mitooshi): { Tobido
 	end
 	for _, jonin in JoninService.list() do
 		if jonin.gun == aite and not Jonin.isDefeated(jonin) and not JoninService.isKieta(jonin.id) then
-			tasu(jonin.position.x, jonin.position.z, 2)
+			tasu(jonin.position.x, jonin.position.z, if jonin.id == saki then 0 else 2)
 		end
 	end
 	for _, other in ButaiService.list() do
@@ -623,18 +635,26 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 		kotai = 0,
 		sho = 0,
 		heisu = 0,
+		kabau = 0,
 	}
 	-- 帯の元 (sx, sz) と相手 (x, z) の間が遮られているか（遮る物の箱・花吹雪などの領域・壁と岩）
+	local function saegiruKa(sx: number, sz: number, x: number, z: number): boolean
+		return Tobidogu.hakoSaegiru(hako, sx, sz, x, z) or Saegiri.saegiru(sx, sz, x, z) or not mitooshi(sx, sz, x, z)
+	end
+	-- 上と同じで、遮られた数を記録に数える
 	local function saegirareru(sx: number, sz: number, x: number, z: number): boolean
-		local saegi = Tobidogu.hakoSaegiru(hako, sx, sz, x, z)
-			or Saegiri.saegiru(sx, sz, x, z)
-			or not mitooshi(sx, sz, x, z)
+		local saegi = saegiruKa(sx, sz, x, z)
 		if saegi then
 			kekka.saegi += 1
 		end
 		return saegi
 	end
 	local members = if aite == "Mikatagun" then ikiteiruMembers() else {}
+	-- 射線に割って入ったプレイヤー（#505）を探す位置
+	local hito: { Tobidogu.Ten } = {}
+	for _, member in members do
+		table.insert(hito, { x = member.root.Position.X, z = member.root.Position.Z })
+	end
 	local kotai = EnemyService.getTargets(aite)
 	local sho = JoninService.list()
 	local butaiList = ButaiService.list()
@@ -646,6 +666,15 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 		local motoSen = tai.moto[index] or sen
 		local sx, sz = sen.x1, sen.z1
 		local senMoto = Vector3.new(sx, jimenOf(sx, sz, 0) + 3, sz)
+		-- 帯の中の、帯の元にいちばん近いプレイヤー（遮られていない人）より奥の将には当てない（#505。射線に割って入って将を
+		-- 守る。プレイヤーは当たりの決まりどおり受ける）。前で受けた人の、帯の元からの距離
+		local kabauMae = math.huge
+		local senDx, senDz = sen.x2 - sx, sen.z2 - sz
+		local senNagasa = math.sqrt(senDx * senDx + senDz * senDz)
+		local kabau = Tobidogu.kabauOf(sen, hito, params.PlayerHankei)
+		if kabau and senNagasa > 1e-6 and not saegiruKa(sx, sz, hito[kabau].x, hito[kabau].z) then
+			kabauMae = ((hito[kabau].x - sx) * senDx + (hito[kabau].z - sz) * senDz) / senNagasa
+		end
 		for _, member in members do
 			local position = member.root.Position
 			local name = member.player.Name
@@ -694,7 +723,12 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 				and Tobidogu.obiNoNaka(sen, jonin.position.x, jonin.position.z, params.ShoHankei)
 			then
 				sumi[jonin.id] = true
-				if not saegirareru(sx, sz, jonin.position.x, jonin.position.z) then
+				local joninMae = if senNagasa > 1e-6
+					then ((jonin.position.x - sx) * senDx + (jonin.position.z - sz) * senDz) / senNagasa
+					else 0
+				if joninMae > kabauMae then
+					kekka.kabau += 1
+				elseif not saegirareru(sx, sz, jonin.position.x, jonin.position.z) then
 					local ataeta = JoninService.damage(jonin.id, shurui.Iryoku, nil, {
 						reaction = shurui.Reaction,
 						origin = senMoto,
@@ -1154,7 +1188,13 @@ local function tick()
 			local jotai = tai.tai.jotai
 			if yurusu and (jotai == "Machi" or (jotai == "Komenaoshi" and now >= tai.tai.made)) then
 				local ox, oz = butai.position.x, butai.position.z
-				mato = Tobidogu.matoErabu(ox, oz, kohoOf(butai, mitooshiOf(butai.gun)), shurui.Shatei, shurui.Hon)
+				mato = Tobidogu.matoErabu(
+					ox,
+					oz,
+					kohoOf(butai, mitooshiOf(butai.gun), setsu.saki),
+					shurui.Shatei,
+					shurui.Hon
+				)
 				if #mato > 0 then
 					miseru = miseruKa(ox, oz)
 					if miseru then
@@ -1284,6 +1324,7 @@ local function reset(stageId: string?)
 	table.clear(setsuCache)
 	table.clear(kariSetsu)
 	table.clear(kashiraOf)
+	table.clear(kashiraHokaOf)
 	table.clear(midareMade)
 	table.clear(kiroku)
 	table.clear(sogekiList)
@@ -1326,6 +1367,12 @@ local function reset(stageId: string?)
 			end
 			if setsu and ran.jonin then
 				kashiraOf[ran.jonin] = { key = ran.id, byo = setsu.shurui.Midare }
+			end
+			local hoka = if setsu and ran.tobidogu then ran.tobidogu.kashira else nil
+			if setsu and hoka and hoka ~= ran.jonin then
+				local list = kashiraHokaOf[hoka] or {}
+				kashiraHokaOf[hoka] = list
+				table.insert(list, { butai = ran.id, byo = setsu.shurui.Midare })
 			end
 		end
 	else
@@ -1598,7 +1645,7 @@ local function registerDebugCommands()
 			.. "bairitsu は込め直しと予兆の倍率とミニマップに出すか、ame は雨か、hako は遮る物の箱の数、en は時間で消える"
 			.. "遮る領域（花吹雪）の数、kiroku は最近の斉射（部隊・出撃からの秒 t・帯の数 hon・出した帯 obi・プレイヤーごとの"
 			.. "結果 player（Hit・Guard・GuardWare・Invulnerable・Saegiri・Nashi）・遮られた数 saegi・当てた下忍の個体 kotai・"
-			.. "将 sho・減らした兵数 heisu）。sogeki は狙撃の行（#405。段の表の欄 sogeki）ごとの、段 dan・撃つ将 ite・狙う将 mato・"
+			.. "将 sho・減らした兵数 heisu・前のプレイヤーが受けたので当たらなかった将 kabau（#505））。sogeki は狙撃の行（#405。段の表の欄 sogeki）ごとの、段 dan・撃つ将 ite・狙う将 mato・"
 			.. "番が来てからの秒 keika（番の前は無い）・狙い始めた発の数 sunda と回数 kaisu・狙っているか nerai・撃つまでの秒 "
 			.. "nokori・発ごとの結果 kiroku（発の番号 n・出撃からの秒 t・kekka は Kabau（割って入った。player と受け方 uke）・"
 			.. "Mato（狙う将が受けた。体力 mae → ato と上限 max）・Saegiri（遮られた）・Hazure（将が帯の外）・Nashi（撃てなかった））。"
@@ -1721,7 +1768,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SogekiNerau",
 		"<狙撃の行の ID>",
-		"狙撃の行（#405。段の表の欄 sogeki。伊賀4 は MagoichiInori）に、段の番を待たずに 1 発を今から狙わせる（確認用。狙う秒の後に"
+		"狙撃の行（#405。段の表の欄 sogeki。今は使っているステージが無い。#505 で伊賀4 の行をやめた）に、段の番を待たずに 1 発を今から狙わせる（確認用。狙う秒の後に"
 			.. "撃つ。回数には数えない）。狙い始めたら Nerai:<撃つまでの秒>、もう狙っていれば Neratteiru、撃つ将か狙う将が"
 			.. "いなければ Nashi、行が無ければ NoSogeki、戦闘の外は NotBattle を返す",
 		function(id: unknown)
@@ -1889,6 +1936,10 @@ function TobidoguService.start()
 		local kashira = kashiraOf[id]
 		if kashira then
 			midareMade[kashira.key] = os.clock() + kashira.byo
+		end
+		-- 率いる隊のほかに、この将が倒されると乱れる隊（#505。配置の欄 kashira。再編・増援で作り直しても軍団で引く）
+		for _, hoka in kashiraHokaOf[id] or {} do
+			midareMade[keyOf(hoka.butai)] = os.clock() + hoka.byo
 		end
 	end)
 	-- 撃てる間、隊の下忍の個体を持ち場で構えさせる（#403）

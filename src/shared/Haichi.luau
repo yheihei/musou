@@ -132,7 +132,10 @@ export type Butai = {
 	-- shikaku は席を配る四角（#425。伊賀4 の本山の鉄砲櫓の屋根の下。HeiKumiNarabi.luau）: 書くと、隊の個体の並びの席を
 	-- 帯の元の後ろの列でなく、この四角の中だけに配る（入りきらない体は後ろで待つ）。省くと今までどおりの列。
 	-- uchiguchi は建物の撃ち口（#503。鉄砲櫓の胸壁の狭間。拠点の中心からの点）: 構えた体が点から Config.luau の Tobidogu 節の
-	-- UchiguchiHankei の内に立っていれば、帯をその点から出す（立っていなければ体から）。省くと帯はいつも構えた体から
+	-- UchiguchiHankei の内に立っていれば、帯をその点から出す（立っていなければ体から）。省くと帯はいつも構えた体から。
+	-- saki は先に狙う将（#505。キャラクター ID）: 射程の内にいれば、プレイヤーより先にその将を狙う。省くと今までどおり
+	-- （プレイヤー → 将 → 部隊）。kashira は、率いる将のほかにこの隊を乱す将（#505。キャラクター ID）: その将を倒すと、
+	-- この隊も種類の行の Midare 秒乱れる。省くと率いる将だけ
 	tobidogu: Tobidogu?,
 	-- 率いる上忍が持ち場を行き来する拠点 ID の並び（#452。伊賀4 のイチヤの伝令。決まりは Ikiki.luau、動かすのは IkikiService）。
 	-- 書くと、防衛の部隊の担当の拠点を、並びの拠点の今の行き先に替えて判断する（道・迎え撃ち・交戦は防衛の部隊のまま。行き先の
@@ -149,6 +152,8 @@ export type Tobidogu = {
 	yane: boolean?,
 	shikaku: { SekiShikaku }?,
 	uchiguchi: { UchiguchiTen }?,
+	saki: string?,
+	kashira: string?,
 }
 
 -- 建物の撃ち口（#503。拠点 kyoten の中心から見た点 (x, z)。X は東、Z は南が +）
@@ -1408,10 +1413,13 @@ local function iga4Boei(id: string, gun: Gun.Gun, jonin: string?, kyoten: string
 	return { id = id, gun = gun, jonin = jonin, hoshin = "Boei", kyoten = kyoten }
 end
 
--- 伊賀4 の持ち場を行き来する将の部隊（#452。部隊 ID・将・行き来する拠点の並び。配置の拠点は並びの先頭）
+-- 伊賀4 の持ち場を行き来する将の部隊（#452。部隊 ID・将・行き来する拠点の並び。配置の拠点は並びの先頭）。再起しない（#505。
+-- 伝令のイチヤは最後の祈りの始めに柵から消えて、祭壇へ鉄砲隊を率いて来る（別の出会いの KariIchiyaInori）。倒したイチヤは伝令に
+-- 戻らず、消えた後に柵へ再起して 2 人にならない）
 local function iga4Ikiki(id: string, jonin: string, ikiki: { string }): Butai
 	local butai = iga4Boei(id, "Tekigun", jonin, ikiki[1])
 	butai.ikiki = ikiki
+	butai.saikiNashi = true
 	return butai
 end
 
@@ -1474,6 +1482,26 @@ local function iga4Tomoshibi(
 		heiki = heiki,
 		deruZure = { x = x - chushin.x, z = z - chushin.z },
 		tobidogu = if teppo then { shurui = "Teppo" } else nil,
+	}
+end
+
+-- 伊賀4 の最後の祈りで祭壇へ押し寄せる鉄砲隊（#505。部隊 ID・将・出る場所（区画の中心から））。祭壇へ来る
+-- 隊（iga4Tomoshibi）と同じ持ち方の待つ部隊で、再起しない。灯が点った時（最後の祈りの始め）に段の効果で、東の沢から祭壇への
+-- 道の上（北）に出て、祭壇を攻める（優先の攻略目標 Saidan にとどまる）。鉄砲は射程の内の岩爺を先に狙い、イチヤを倒すと乱れる
+local function iga4IchiyaInori(id: string, jonin: string, x: number, z: number): Butai
+	local chushin = IGA4_TOMOSHIBI_KYOTEN.HigashiSawa
+	return {
+		id = id,
+		gun = "Tekigun",
+		jonin = jonin,
+		hoshin = "Koryaku",
+		kyoten = "HigashiSawa",
+		yusen = "Saidan",
+		yusenTodomaru = true,
+		machi = true,
+		saikiNashi = true,
+		deruZure = { x = x - chushin.x, z = z - chushin.z },
+		tobidogu = { shurui = "Teppo", saki = "KariGanziRen", kashira = "KariIchiyaInori" },
 	}
 end
 
@@ -1643,6 +1671,10 @@ definitions.Iga4 = {
 		iga4Tomoshibi("TekiYobi", "KariYobi", "TomoshibiNishi", "SekiJin", 30, 512, true),
 		iga4Tomoshibi("TekiFuse", "KariFuse", "TomoshibiMinami", "HigashiSawa", 152, 377, true),
 		iga4Tomoshibi("TekiBetsu", "KariBetsu", "TomoshibiNishi", "SekiJin", -10, 508, true),
+		-- 最後の祈りでイチヤが率いて祭壇へ押し寄せる鉄砲隊 2 つ（#505。灯が点った時に出る。東の沢から祭壇への道の上、伏せ鉄砲の
+		-- 出る所 (152, 377) より北）
+		iga4IchiyaInori("TekiIchiyaInori", "KariIchiyaInori", 163, 300),
+		iga4IchiyaInori("TekiIchiyaTeppo", "KariYosete", 170, 260),
 		-- 罠（#407）の窮地の伏兵の頭の部隊（段の表の kyuchi の行が出す。段の効果には書かない）。2 段の伏せ鉄砲・西と東
 		-- （鉄砲隊。西の物見台と東の沢の担当）、3 段の久遠の伏兵 3 つ（陽動のアトザ・アウン・カルマを 1 人ずつ囲む。尾根口の担当）
 		iga4Kyuchi("TekiFuseNishi", "KariFuseKusa", "MonomiNishi", true),

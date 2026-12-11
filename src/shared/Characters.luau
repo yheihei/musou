@@ -769,6 +769,18 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "伝",
 	},
+	-- 最後の祈り（#505）で祭壇へ鉄砲隊を率いて来るイチヤ（中の柵のイチヤ KariIchiya とは別の出会いの ID。体・型・動きは同じ表を指す）
+	KariIchiyaInori = {
+		id = "KariIchiyaInori",
+		displayName = "イチヤ",
+		honnin = "KariIchiya",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		teBuki = "Fude",
+		kari = true,
+		initial = "伝",
+	},
 	KariKuon = {
 		id = "KariKuon",
 		displayName = "久遠",
@@ -902,6 +914,17 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "増",
+		yaku = true,
+	},
+	-- 最後の祈り（#505）でイチヤと一緒に祭壇へ押し寄せる鉄砲隊の頭（名の無い雑賀の上忍。体は雑賀の下忍の型紙、型は共通の型）
+	KariYosete = {
+		id = "KariYosete",
+		displayName = "寄手頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "寄",
 		yaku = true,
 	},
 	KariKage1 = {
