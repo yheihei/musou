@@ -9759,9 +9759,23 @@ local Config: Config = {
 				},
 				-- 乱舞（いろは歌）。筆を天へ掲げて溜め（予兆の円 半径 18 が 2 秒）、回りながら七色の字を周りへ書き散らして 0.3 秒
 				-- おきに 6 回当て、最後の一筆で吹き飛ばす（無双の締めは吹き飛ばす決まり）。予兆の 2 秒のうちに円の外へ出る。
-				-- 判定の終わりまで無敵。書き終えた後隙 2 秒が反撃の機会
+				-- 判定の終わりまで無敵。書き終えた後隙 2 秒が反撃の機会。見た目（#470）は当たりごとに周りの宙へ書き散らす七色の
+				-- 「い」「ろ」「は」と、締めの前の大きな字と地面の輪（IchiyaEnshutsu.chirasuOf）
 				IchiyaRanbu = {
 					Tosoku = true,
+					Enshutsu = {
+						Kind = "IchiyaRanbu",
+						Iro = { 30, 24, 36 },
+						Iro2 = { 255, 245, 220 },
+						Kazu = 8,
+						Nobi = 0.12,
+						Nokori = 0.4,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.3,
+						Ji = { "い", "ろ", "は" },
+						IroNami = MOJI_NIJI,
+					},
 					Oto = {
 						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
 						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },

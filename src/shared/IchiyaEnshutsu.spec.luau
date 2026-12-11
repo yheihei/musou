@@ -210,3 +210,51 @@ test(
 		end
 	end
 )
+
+test(
+	"乱舞（#470）は当たりごとに周りの宙へ七色の「い」「ろ」「は」を書き散らし、どの字も判定の輪の中。締めは前に大きな字。当たりは前のまま",
+	function()
+		local def = ICHIYA.IchiyaRanbu
+		local hit = def.Hits[1]
+		local shape = hit.Shape :: any
+		expect({ shape.Kind, shape.Inner, shape.Radius, shape.Height } :: { any }).toEqual(
+			{ "Ring", 0, 18, 8 } :: { any }
+		)
+		expect({ hit.Repeat, hit.Interval, hit.Power, def.YobiDosa, def.Active, def.Recovery } :: { any }).toEqual(
+			{ 6, 0.3, 0.7, 2, 1.8, 2 } :: { any }
+		)
+		local e = enshutsuOf("IchiyaRanbu")
+		expect(e.Kind).toBe("IchiyaRanbu")
+		expect(#(e.IroNami :: { { number } })).toBe(7)
+		-- 書いた字は次の当たりまでに書き終える
+		expect(e.Nobi < hit.Interval :: number).toBe(true)
+		local katachi = IchiyaEnshutsu.KATACHI.IchiyaRanbu
+		expect(katachi.chirasu).toBe(true)
+		local hankei = KataEnshutsu.hankeiOf(def) :: number
+		expect(hankei).toBe(18)
+		local jiList: { string } = {}
+		local kakudo: { number } = {}
+		for ban = 1, 6 do
+			local ji = IchiyaEnshutsu.jiOf(e, ban, def) :: string
+			jiList[ban] = ji
+			local oki = IchiyaEnshutsu.chirasuOf(katachi, hankei, ban, 6)
+			kakudo[ban] = oki.kakudo
+			-- 字の横の広がり（太さ込み）を足しても半径の中
+			local list = IchiyaEnshutsu.kakuOf(katachi, ji) :: { MojiKaku.Kaku }
+			local yoko = 0
+			for _, kaku in list do
+				local ax, _, bx = MojiKaku.hashiOf(kaku, oki.okisa, true)
+				yoko = math.max(yoko, math.abs(ax), math.abs(bx))
+			end
+			yoko += IchiyaEnshutsu.FUTOSA / 2
+			expect(math.sqrt(oki.kyori ^ 2 + yoko ^ 2) <= hankei).toBe(true)
+			expect(oki.kyori > 0).toBe(true)
+		end
+		expect(jiList).toEqual({ "い", "ろ", "は", "い", "ろ", "は" })
+		-- 向きは当たりごとに替わり、締めは前で大きい
+		expect(kakudo[1] ~= kakudo[2] and kakudo[2] ~= kakudo[3]).toBe(true)
+		local shime = IchiyaEnshutsu.chirasuOf(katachi, hankei, 6, 6)
+		chikai(shime.kakudo, 0)
+		expect(shime.okisa > katachi.okisa).toBe(true)
+	end
+)

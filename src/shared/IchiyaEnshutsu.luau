@@ -9,6 +9,8 @@
 -- - 3 段目（一筆書き）は予備動作の間に字の全部の画を書き（kakuMae）、当たりで判定の直線に沿って Speed で前へ走る（hashiru）
 -- - チャージ（大筆の一文字。#487）は予備動作の始めに判定の Ji の字を素早く書き（Kata 節の Moji の KakuHajime・KakuByo）、
 --   当たりで飛ぶ字（判定の Mitame の Moji。NageShurikenController）に替わる（tobu）。書く所と大きさは飛ぶ字と同じ
+-- - 乱舞（いろは歌。#470）は、当たりごとに周りの宙へ七色の字（Ji の「い」「ろ」「は」を順に）を 1 つずつ書き散らす。字は外を向いて
+--   立ち（周りから読める）、置く向きは黄金角ずつずれ、距離は判定の半径の 35〜75%。締めは前に大きな字
 -- - どの画も判定の形の中に収める（箱は幅と前の長さ、扇は半径と開き、直線は幅と長さ。IchiyaEnshutsu.spec.luau）
 
 local Config = require("./Config")
@@ -20,7 +22,7 @@ export type Def = Config.KataEnshutsuDef
 
 -- 型ごとの形（種類 = 型の Enshutsu の Kind → 形）。kaku は書く画の番号（字の表の順。無ければ全部）、okisa は字の大きさ、
 -- mae は字の面の前への距離、takasa は画の真ん中の高さ（足もとから）、kakuMae は予備動作の間に書くか、hashiru は当たりで
--- 判定の直線に沿って前へ走るか、tobu は当たりで飛ぶ字（判定の Mitame の Moji。NageShurikenController）に替わるか
+-- 判定の直線に沿って前へ走るか、chirasu は当たりごとに周りの宙へ字を書き散らすか（乱舞）、tobu は当たりで飛ぶ字（判定の Mitame の Moji。NageShurikenController）に替わるか
 export type Katachi = {
 	kaku: { number }?,
 	okisa: number,
@@ -29,6 +31,7 @@ export type Katachi = {
 	kakuMae: boolean,
 	hashiru: boolean,
 	tobu: boolean?,
+	chirasu: boolean?,
 }
 IchiyaEnshutsu.KATACHI = {
 	IchiyaHarai = { kaku = { 1 }, okisa = 6, mae = 4, takasa = 4.6, kakuMae = false, hashiru = false },
@@ -43,6 +46,8 @@ IchiyaEnshutsu.KATACHI = {
 		hashiru = false,
 		tobu = true,
 	},
+	-- 乱舞（いろは歌。#470）。当たりごとに周りの宙へ字を 1 つずつ書き散らす（chirasuOf）。締めは前に大きな字
+	IchiyaRanbu = { okisa = 3.2, mae = 0, takasa = 4.6, kakuMae = false, hashiru = false, chirasu = true },
 } :: { [string]: Katachi }
 
 -- 画の太さ（スタッド）と、現れた画の透明度
@@ -73,6 +78,30 @@ end
 -- 画 kaku を、形 katachi の字の大きさで、前から読む向きに置く（MojiKaku.okiOf の kagami）。書けた割合 miseru
 function IchiyaEnshutsu.okiOf(katachi: Katachi, kaku: MojiKaku.Kaku, miseru: number?): (number, number, number, number)
 	return MojiKaku.okiOf(kaku, katachi.okisa, true, miseru)
+end
+
+-- 乱舞の字の向きを、当たりごとにずらす角度（黄金角）と、字を置く距離（判定の半径に対する割合の内と外）、締めの字の大きさの
+-- 倍率と距離の割合
+local OUGON = math.rad(137.5)
+local CHIRASU_UCHI = 0.35
+local CHIRASU_SOTO = 0.75
+local SHIME_BAI = 1.6
+local SHIME_KYORI = 0.3
+
+export type Chirasu = { kakudo: number, kyori: number, okisa: number }
+
+-- 乱舞の kazu 回のうち ban 回目に書き散らす字の置き場所。体の向きから右回りの角度 kakudo（ラジアン）、体の真ん中からの
+-- 距離 kyori、字の大きさ okisa。判定の半径 hankei の中。締め（ban == kazu）は前に大きな字
+function IchiyaEnshutsu.chirasuOf(katachi: Katachi, hankei: number, ban: number, kazu: number): Chirasu
+	if ban >= kazu then
+		return { kakudo = 0, kyori = hankei * SHIME_KYORI, okisa = katachi.okisa * SHIME_BAI }
+	end
+	local wariai = ((ban - 1) * 0.618) % 1
+	return {
+		kakudo = ((ban - 1) * OUGON) % (math.pi * 2),
+		kyori = hankei * (CHIRASU_UCHI + (CHIRASU_SOTO - CHIRASU_UCHI) * wariai),
+		okisa = katachi.okisa,
+	}
 end
 
 -- 走る字の、当たりから t 秒の前への距離（字の面の距離）。直線の判定 kata の Speed で進み、端の手前で止まる。

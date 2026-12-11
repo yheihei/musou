@@ -62,8 +62,9 @@ test(
 			"IchiyaHane:IchiyaHane",
 			"IchiyaHarai:IchiyaHarai",
 			"IchiyaHitofude:IchiyaHitofude",
-			-- イチヤのチャージ（#487。書いた字は判定の Mitame の Moji で飛ぶ）
+			-- イチヤのチャージ（#487。書いた字は判定の Mitame の Moji で飛ぶ）と乱舞（#470）
 			"IchiyaOmoji:IchiyaOmoji",
+			"IchiyaRanbu:IchiyaRanbu",
 			"KariGanziJutsu:Genjutsu",
 			"KohakuIai:KohakuIai",
 			"KohakuKesa:KohakuKesa",
