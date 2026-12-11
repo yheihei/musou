@@ -50,6 +50,10 @@ local matomeKaisu = 0
 local miyomikomiKaisu = 0
 local tomeKaisu = 0
 local started = false
+-- 読み込みの試み（#519）。読み直しのループを回している間は true。試みた回数と最後の結果は確認用の Attribute
+-- （KankiYomikomiKaisu・KankiYomikomiJotai。Jotai は AssetFetchStatus の名前か Loaded）
+local yomikomichu = false
+local yomikomiKaisu = 0
 
 -- 今の歓声のアセット ID（確認用に試す音か、登録した素材。無ければ nil）
 local function currentId(): number?
@@ -67,6 +71,41 @@ local function stop()
 	end
 end
 
+local function yometa(target: Sound): boolean
+	return target.IsLoaded and target.TimeLength > 0
+end
+
+-- 歓声の素材を読み込む。読めるまで Config.Kanki.Yomikomi の回数と間で投げ直す（失敗・遅れで 1 回きりにしない。#519）。
+-- 回している間にもう一度呼ばれても重ねない
+local function yomikomu(target: Sound)
+	if yomikomichu or yometa(target) then
+		return
+	end
+	yomikomichu = true
+	task.spawn(function()
+		local p = Config.Kanki.Yomikomi
+		for i = 1, p.Kaisu do
+			yomikomiKaisu += 1
+			script:SetAttribute("KankiYomikomiKaisu", yomikomiKaisu)
+			local jotai = "Error"
+			pcall(function()
+				ContentProvider:PreloadAsync({ target }, function(_, status: Enum.AssetFetchStatus)
+					jotai = status.Name
+				end)
+			end)
+			script:SetAttribute("KankiYomikomiJotai", jotai)
+			if not yometa(target) and i < p.Kaisu then
+				task.wait(p.Aida)
+			end
+			if yometa(target) then
+				script:SetAttribute("KankiYomikomiJotai", "Loaded")
+				break
+			end
+		end
+		yomikomichu = false
+	end)
+end
+
 -- アセット id の歓声を鳴らす Sound。id が替わったら鳴らしている歓声を止めて差し替え、読み込み始める
 local function soundFor(id: number): Sound
 	local soundId = `rbxassetid://{id}`
@@ -82,9 +121,7 @@ local function soundFor(id: number): Sound
 	if result.SoundId ~= soundId then
 		stop()
 		result.SoundId = soundId
-		task.spawn(function()
-			ContentProvider:PreloadAsync({ result })
-		end)
+		yomikomu(result)
 	end
 	return result
 end
@@ -111,6 +148,8 @@ function KankiKanri.narasu(bamen: Kanki.Bamen, naosu: boolean?): boolean
 		miyomikomiKaisu += 1
 		script:SetAttribute("KankiMiyomikomiKaisu", miyomikomiKaisu)
 		kaku(bamen, "Miyomikomi", id, nil)
+		-- 試し終えていても読み直しを始め直す（次の場面で鳴らせるように。#519）
+		yomikomu(target)
 		return false
 	end
 	local now = os.clock()
@@ -167,14 +206,14 @@ function KankiKanri.start()
 		return
 	end
 	started = true
-	local function yomikomu()
+	local function sakiniYomu()
 		local id = currentId()
 		if id then
 			soundFor(id)
 		end
 	end
-	KANKI_MODULE:GetAttributeChangedSignal(Kanki.SHIKEN_ATTRIBUTE):Connect(yomikomu)
-	yomikomu()
+	KANKI_MODULE:GetAttributeChangedSignal(Kanki.SHIKEN_ATTRIBUTE):Connect(sakiniYomu)
+	sakiniYomu()
 end
 
 return KankiKanri

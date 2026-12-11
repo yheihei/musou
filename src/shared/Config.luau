@@ -3035,6 +3035,7 @@ export type KataOtoSection = {
 export type KankiSection = {
 	Id: number?,
 	Bamen: { [string]: KankiBamen },
+	Yomikomi: { Kaisu: number, Aida: number },
 }
 
 export type GekihaEnshutsuSection = {
@@ -14752,6 +14753,9 @@ local Config: Config = {
 			-- 比べる起点で、ほかの場面と同じ区間・フェード・音量を使う。格ごとには分けていない
 			Fushime = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 },
 		},
+		-- 素材の読み込みに失敗・未完の時の読み直し（KankiKanri。#519）。Kaisu 回まで、Aida 秒ごとに PreloadAsync を投げ直す。
+		-- 鳴らす時にまだ読めていなければ、試し終えていても読み直しを始め直す（スマホは回線が遅く、1 回では間に合わないことがある）
+		Yomikomi = { Kaisu = 10, Aida = 3 },
 	},
 
 	-- 撃破の演出（#182）。判断は GekihaEnshutsu.luau、表示はクライアントの GekihaHyoji にある。撃破数の数字はいつも実数を
