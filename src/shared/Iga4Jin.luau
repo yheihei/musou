@@ -37,7 +37,7 @@
 -- 飛び道具の欄 uchiguchi へ写す。射線の帯の元になる点）。平野の柵の狭間（SakuSama。地面から 13.4）と雑賀の本陣の大櫓の窓
 -- （20.6）は、兵の体が立てる高さでないので返さない
 --
--- 本山（KARUI の 4 拠点と、Kido の門 2 つとその壁）は特に軽く作る（#423 の PM判断 2026-12-08。本山の櫓の前の描く数は、敵の
+-- 本山（KARUI の 3 拠点と、Kido の門 2 つとその壁）は特に軽く作る（#423 の PM判断 2026-12-08。本山の櫓の前の描く数は、敵の
 -- 体だけで伊賀3 の最大を超えている）
 -- - 見える部品の材質を KARUI_ZAIRYO で 3 つ（WoodPlanks・Fabric・Cobblestone）にまとめる。色の違いは部品の Color だけで出す
 --   （漆喰の白・瓦の灰も板の材質に塗る）。模様の材質と合わせた組も 3 つだけ（WoodPlanks + Ita・Cobblestone + Ishigaki・
@@ -59,7 +59,7 @@ type Waku = Iga2ShinShiro.Waku
 
 local Iga4Jin = {}
 
-Iga4Jin.VERSION = "2026-12-08.1"
+Iga4Jin.VERSION = "2026-12-11.1"
 Iga4Jin.STAGE = "Iga4"
 Iga4Jin.FOLDER = "Jin"
 Iga4Jin.MARK = "Iga4Jin"
@@ -121,8 +121,8 @@ Iga4Jin.MON = {
 } :: { [string]: string }
 Iga4Jin.MON_KITEI = "Saku"
 
--- 軽く作る拠点（本山の 4 拠点。#423「本山はいま一番重い場所」）と、軽く作る門の構えの種類（本山の木戸 2 つと、その壁）
-Iga4Jin.KARUI = { Norito = true, Yagura = true, Emakigura = true, SaikaHonjin = true } :: { [string]: boolean }
+-- 軽く作る拠点（本山の 3 拠点。#423「本山はいま一番重い場所」）と、軽く作る門の構えの種類（本山の木戸 2 つと、その壁）
+Iga4Jin.KARUI = { Yagura = true, Emakigura = true, SaikaHonjin = true } :: { [string]: boolean }
 Iga4Jin.KARUI_MON = { Kido = true } :: { [string]: boolean }
 Iga4Jin.DOGU_KAZU = { futsu = 5, karui = 2 }
 -- 軽く作る所の、見える部品の材質の替え（元の材質 → 替える材質。無い材質はそのまま）。残るのは WoodPlanks・Fabric・Cobblestone
@@ -134,7 +134,7 @@ Iga4Jin.KARUI_ZAIRYO = {
 	Slate = "WoodPlanks",
 	Neon = "WoodPlanks",
 } :: { [string]: string }
--- 軽く作る所（本山の 4 拠点と木戸 2 つとその壁）の、部品の数と（材質, 色）の種類の数の上限（検査が見張る。減らす時は JIN の
+-- 軽く作る所（本山の 3 拠点と木戸 2 つとその壁）の、部品の数と（材質, 色）の種類の数の上限（検査が見張る。減らす時は JIN の
 -- 行と DOGU_KAZU を変える）
 Iga4Jin.KARUI_MAX = { buhin = 420, shurui = 22 }
 
@@ -230,11 +230,6 @@ Iga4Jin.JIN = {
 	KohakuJin = {
 		tatemono = { { mono = "BakushaShiro", hen = "E" }, { mono = "Monomi", hen = "W" } },
 		dogu = { "Shogi", "Yaridate", "Tate", "Kibako" },
-	},
-	-- 祝詞の陣（弁天の舞台と太鼓）
-	Norito = {
-		tatemono = { { mono = "Butai", hen = "NW" } },
-		dogu = { "Tate", "Kibako" },
 	},
 	-- 本山の鉄砲櫓（屋根付き。木戸へ向く南に 2 棟）
 	Yagura = {

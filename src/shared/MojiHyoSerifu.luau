@@ -467,8 +467,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4Yamazeme",
-		"木戸が開いたよ！ 鉄砲櫓と祝詞の陣まで、一気に登っちゃお！",
-		"The gate's open! Let's race up to the gun tower and Norito Camp!",
+		"木戸が開いたよ！ 鉄砲櫓まで、一気に登っちゃお！",
+		"The gate's open! Let's race up to the gun tower!",
 	},
 	{
 		"Serifu.Iga4BentenKohaku",

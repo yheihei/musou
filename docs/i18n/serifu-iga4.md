@@ -19,7 +19,7 @@
 |---|---|---|
 | 開始 | 3 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Kaishi`。対面（アトザ・孫市）→ 孫市の「撃て！」 |
 | 段の済んだ時 | 23 | `Dankai.luau` の `Iga4` の段の効果 `Serifu`。策の成功と失敗で分かれる行は、どちらか一方だけ出る。物見を残した回の孫市の 1 行（#491）は 4 段が済んだ時 |
-| 段の始め | 2 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Dankai`。3 段の始め（2 段が済んだ時）に久遠、8 段の始め（7 段が済んだ時）に弁天 |
+| 段の始め | 2 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Dankai`。3 段の始め（2 段が済んだ時）に久遠、6 段の始め（最後の祈りが済んで柵が開いた時。#501）に弁天 |
 | 雑賀の将との出会い（#502） | 5 | `SenkyoSerifu.luau` の `Iga4` のきっかけ `Soguu`。久遠・弁天・瀬織・イチヤ・凪紗に初めて近づいた時（`SoguuKyori` 以内）に 1 出撃 1 回 |
 | 9 段・追撃・10 段（#415） | 8 | 8 段が済んだ時の狐白の一言と、9 段・追撃が済んだ時の行（`Dankai.luau` の段の効果 `Serifu`）、追撃が済んだ時の孫市とアトザ（孫市の強敵の行の `taoseru`） |
 | 勝利の会話・勝った後・エンディング（#415） | 8 | `EventScenes.luau` の `Iga4KachiKaiwa`（決着の演出の中）・`Iga4Kachi`（勝った後のシーン）・`Iga4Ending`（続けて流すエンディング。最後に暗転） |
@@ -58,7 +58,7 @@
 | 物見 | lookout | names.md の `Kyoten.Iga4.MonomiNishi.Name`（West Lookout） |
 | 尾根口・尾根の砦・東の麓 | Ridge Mouth・Ridge Fort・East Foothill | names.md の `Kyoten.Iga4.*` |
 | 火薬蔵 | powder store | names.md の `Kyoten.Iga4.KuraNishi.Name`（West Powder Store） |
-| 祝詞の陣 | Norito Camp | names.md の `Kyoten.Iga4.Norito.Name`。台詞の中の祝詞そのものは chanting |
+| 祝詞 | chanting | 弁天の祝詞（台詞の中の祝詞そのもの）。拠点の祝詞の陣（Norito Camp）は #501 でなくした |
 | 鉄砲櫓 | gun tower | names.md の `Kyoten.Iga4.Yagura.Name`（Main Peak Gun Tower） |
 | 祭壇・灯 | altar・lamp | names.md の `Kyoten.Iga4.Saidan.Name`（Rain Altar）。灯は開発の訳（glossary.md に足した） |
 | 射線 | line of fire・line | 開発の訳 |
@@ -105,11 +105,11 @@
 | `Serifu.Iga4AmagoiSeiko` | 岩爺 | 来たぞ、雨じゃ！ 火縄はもう使えん！ | Here it comes, rain! Their matchcords are useless now! | 火縄は matchcord |
 | `Serifu.Iga4AmagoiShippai1` | 孫市 | 雑賀の鉄砲、三段撃ち！ | Saika guns, three-rank volley! | 本人の文。三段撃ちは three-rank volley |
 | `Serifu.Iga4AmagoiShippai2` | 令 | 雨は来ない…。このまま押し通るしかない！ | No rain is coming... We must push through as we are! |  |
+| `Serifu.Iga4BentenKohaku` | 弁天 | 狐白殿の陣は、なんで動かないのかねぇ | Now why won't Kohaku's camp move, I wonder? | 花魁の口調に直した（#502）。#501 で 6 段の始め（最後の祈りが済んで柵が開いた時）へ移した |
+| `Serifu.Iga4Benten` | 令 | 祝詞が止んだわ！ 雑賀の鉄砲が鈍るはずよ | The chanting has stopped! The Saika guns should slow. | 祝詞は chanting |
 | `Serifu.Iga4Uchu1` | 孫市 | 柵は捨てよ。山へ退け！ 尾根と麓で迎え撃つ | Abandon the fences. Fall back to the mountain! We meet them at the ridge and foothill. |  |
 | `Serifu.Iga4Uchu2` | 令 | 柵を抜けたわ！ 尾根の砦と東の麓を落とせば、本山へ登れる | We are through the fences! Take the Ridge Fort and East Foothill, and we can climb the main peak. | Ridge Fort・East Foothill は names.md |
-| `Serifu.Iga4Yamazeme` | 餡音 | 木戸が開いたよ！ 鉄砲櫓と祝詞の陣まで、一気に登っちゃお！ | The gate's open! Let's race up to the gun tower and Norito Camp! | 祝詞の陣は Norito Camp |
-| `Serifu.Iga4BentenKohaku` | 弁天 | 狐白殿の陣は、なんで動かないのかねぇ | Now why won't Kohaku's camp move, I wonder? | 花魁の口調に直した（#502） |
-| `Serifu.Iga4Benten` | 令 | 祝詞が止んだわ！ 雑賀の鉄砲が鈍るはずよ | The chanting has stopped! The Saika guns should slow. | 祝詞は chanting |
+| `Serifu.Iga4Yamazeme` | 餡音 | 木戸が開いたよ！ 鉄砲櫓まで、一気に登っちゃお！ | The gate's open! Let's race up to the gun tower! | #501 で祝詞の陣をなくし、鉄砲櫓だけにした |
 
 ### 雑賀の将との出会い（5 行。#502）
 

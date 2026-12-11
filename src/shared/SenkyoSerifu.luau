@@ -514,7 +514,8 @@ local definitions: { [string]: { Entry } } = {
 	},
 	-- 伊賀4（#416。文は Serifu.luau、原稿は docs/map/iga-4.md の「台詞」）
 	-- - 開始は 3 行（#416 の PM判断 2026-12-09 17:10）: 対面のアトザ → 孫市、続けて孫市の「撃て！」。最初の段の目標が続く
-	-- - 段の始めの一言: 3 段（陽動）の始めに尾根口の久遠、8 段（本山の中腹）の始めに祝詞の陣の弁天（前の段が済んだ時）。
+	-- - 段の始めの一言: 3 段（陽動）の始めに尾根口の久遠、6 段の始め（最後の祈りが済んで柵が開いた時。#501）に中の柵の弁天
+	--   （前の段が済んだ時）。
 	--   段の済んだ時の行は Dankai.luau の段の効果 Serifu
 	-- - 狐白の陣の狐白（#406）は攻めて来ず、倒せない強敵のまま（Dankai.luau の Iga4 の kyoteki）。近づくと一言
 	--   （何度も出る行。狐白の 1 回の出撃につき 1 回、前のこの行から KurikaeshiMachi 秒は出さない）
@@ -524,7 +525,7 @@ local definitions: { [string]: { Entry } } = {
 		{ id = "Iga4Kaishi2", kikkake = "Kaishi", speaker = "KariMagoichi", hyojo = "Ikari" },
 		{ id = "Iga4Kaishi3", kikkake = "Kaishi", speaker = "KariMagoichi", hyojo = "Ikari" },
 		{ id = "Iga4Kuon", kikkake = "Dankai", dan = "Monomi", speaker = "KariKuon", hyojo = "Tsujo" },
-		{ id = "Iga4BentenKohaku", kikkake = "Dankai", dan = "Yamazeme", speaker = "KariBenten", hyojo = "Kumon" },
+		{ id = "Iga4BentenKohaku", kikkake = "Dankai", dan = "Inori", speaker = "KariBenten", hyojo = "Kumon" },
 		{
 			id = "Iga4KohakuSoguu",
 			kikkake = "Soguu",

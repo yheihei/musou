@@ -866,7 +866,7 @@ local definitions: { [string]: Teigi } = {
 -- - 倒せない強敵は狐白（#406。下の kyoteki。#309 の段まで倒せない形）: 狐白の陣の防衛のまま攻めて来ず、8 段の Chufuku が
 --   済むまで倒せない（済んだ時に陣を離れて消え、9 段で絵巻蔵に別の出会いの狐白が現れる。#415）。近づくと「まだその時ではない」
 --   （SenkyoSerifu.luau の Iga4 の遭遇の行）
--- - 弁天の祝詞（#406。下の shikiJonin）・イチヤの伝令（#406。Haichi.luau の Iga4 の中の柵と鉄砲櫓の援軍の門）
+-- - 弁天の祝詞（#406。下の shikiJonin。弁天は中の柵の防衛で、6 段の始めに倒す。#501）・イチヤの伝令（#406。Haichi.luau の Iga4 の中の柵と鉄砲櫓の援軍の門）
 -- - 無限の追手・付いてくる人物はまだ無い
 local IGA4_TOMOSHIBI = { "TomoshibiKita", "TomoshibiHigashi", "TomoshibiMinami", "TomoshibiNishi" }
 definitions.Iga4 = {
@@ -1119,8 +1119,24 @@ definitions.Iga4 = {
 				},
 			},
 		},
-		-- 6 雨中の突破: 平野の柵 3 つ（西・中・東の柵）を落とす（順は問わない。制限時間は無い）→ 雑賀が山へ退く（両翼の山の
-		-- 門 2 つが開いて、7 段の山攻めへ）。柵の門は最後の祈りが済んだ時に開いている
+		-- 6 中の柵の弁天（#501。6 段を 2 つの段に分けて持つ）: 柵が開くと、中の柵の防衛の弁天が立ちはだかる。倒すと、込め直しが
+		-- その時の秒から延びる → 下の平野の柵 3 つ。弁天を先に倒していても、柵を先に落としていても数える（弁天の段を先に置くのは、
+		-- 倒した時にすぐ込め直しを延ばすため）
+		{
+			id = "Benten",
+			mokuhyo = "DankaiIga4Benten",
+			joken = { shurui = "JoninGekiha", jonin = "KariBenten" },
+			gekihaSugu = true,
+			koka = {
+				{ shurui = "TobidoguKae", komenaoshi = "BentenKomenaoshi", kakeru = true },
+				{
+					shurui = "Serifu",
+					narabi = { { speaker = "KariRei", hyojo = "Yorokobi", id = "Iga4Benten", at = 0 } },
+				},
+			},
+		},
+		-- 6 雨中の突破: 平野の柵 3 つ（西・中・東の柵）を落とす（順は問わない。制限時間は無い。弁天より先に落としていても
+		-- 数える）→ 雑賀が山へ退く（両翼の山の門 2 つが開いて、7 段の山攻めへ）。柵の門は最後の祈りが済んだ時に開いている
 		{
 			id = "Uchu",
 			mokuhyo = "DankaiIga4Uchu",
@@ -1151,22 +1167,7 @@ definitions.Iga4 = {
 				},
 			},
 		},
-		-- 8 本山の中腹（2 つの段に分けて持つ）: 祝詞の陣の弁天を倒す（倒すと、込め直しがその時の秒から延びる）→ 祝詞の陣と
-		-- 鉄砲櫓を落とす → 雑賀の本陣の木戸が開く。弁天を先に倒していても、拠点を先に落としていても数える
-		-- （弁天の段を先に置くのは、倒した時にすぐ込め直しを延ばすため）
-		{
-			id = "Benten",
-			mokuhyo = "DankaiIga4Benten",
-			joken = { shurui = "JoninGekiha", jonin = "KariBenten" },
-			gekihaSugu = true,
-			koka = {
-				{ shurui = "TobidoguKae", komenaoshi = "BentenKomenaoshi", kakeru = true },
-				{
-					shurui = "Serifu",
-					narabi = { { speaker = "KariRei", hyojo = "Yorokobi", id = "Iga4Benten", at = 0 } },
-				},
-			},
-		},
+		-- 8 本山の中腹: 本山の鉄砲櫓を落とす → 雑賀の本陣の木戸が開く（#501 で祝詞の陣をなくし、鉄砲櫓だけにした）。
 		-- 8 段が済むと、9 段の裏切り（#415）が始まる: 狐白の陣の狐白が陣を離れ（幻として消える。撃破ではない）、本山の裏の
 		-- 絵巻蔵へ現れる（別の出会いの ID の狐白。下の kyoteki の倒せない強敵で、現れた時に「強敵 現る」と味方の士気 −10）。
 		-- 狐白の陣の狐白は、倒せない段（Chufuku）が済んだ時の一言「…そろそろ、か。」を言ってから消える（KyotekiService が
@@ -1174,7 +1175,7 @@ definitions.Iga4 = {
 		{
 			id = "Chufuku",
 			mokuhyo = "DankaiIga4Chufuku",
-			joken = { shurui = "Seiatsu", kyotenList = { "Norito", "Yagura" } },
+			joken = { shurui = "Seiatsu", kyotenList = { "Yagura" } },
 			koka = {
 				{ shurui = "MonAkeru", mon = "HonjinKido" },
 				{
@@ -1260,8 +1261,8 @@ definitions.Iga4 = {
 			aura = "Kyoteki",
 		},
 	},
-	-- 弁天の祝詞（#406。案の 1〜8 段）: 祝詞の陣の弁天が生きている間、雑賀の士気が少しずつ上がる（上限まで）。倒すと止まり、
-	-- 8 段の効果で込め直しが延びる。量・間隔・上限は Config.luau の Dankai 節の Ryo の Iga4（仮の値）
+	-- 弁天の祝詞（#406。案の 1〜6 段）: 中の柵の弁天（#501）が生きている間、雑賀の士気が少しずつ上がる（上限まで）。倒すと止まり、
+	-- 6 段の弁天の段の効果で込め直しが延びる。量・間隔・上限は Config.luau の Dankai 節の Ryo の Iga4（仮の値）
 	shikiJonin = {
 		{
 			jonin = "KariBenten",

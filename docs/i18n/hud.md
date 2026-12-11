@@ -963,8 +963,8 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Serifu.DankaiIga4Inori` | 目標の行と知らせの並びの今の段の目標（灯が点った後） | 鉄砲隊から岩爺を守れ！ | Shield Ganzi from the gunners! | 訳案 | 岩爺は `Character.KariGanziRen.Name`。#505 で孫市の狙撃から、イチヤが率いる鉄砲隊から守る文へ（前は `Shield Ganzi from Magoichi!`）。#478 で「岩爺の祈りを守れ！」（Protect Ganzi's prayer!）から、守る相手が狙撃だと分かる文にした。受けるのは撃たれる瞬間なので Shield。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `Shield Ganzi from Magoichi's shots!` で 303px） |
 | `Serifu.DankaiIga4Uchu` | 目標の行と知らせの並びの今の段の目標（最後の祈りの後） | 平野の柵を 3 つ破れ！ | Break 3 Fences on the plain! | 訳案 | 柵は `Kyoten.Iga4.SakuNishi.Name` などの Fence。段の条件は 3 つの制圧 |
 | `Serifu.DankaiIga4Yamazeme` | 目標の行と知らせの並びの今の段の目標（柵を 3 つ制圧した後） | 尾根の砦と東の麓を落とせ！ | Take Ridge Fort, East Foothill! | 訳案 | `Kyoten.Iga4.OneToride.Name`・`HigashiFumoto`。the を付けると 41 字で長いので付けない。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `Capture Ridge Fort and East Foothill!` で 315px） |
-| `Serifu.DankaiIga4Benten` | 目標の行と知らせの並びの今の段の目標（山攻めの段が済んだ後） | 祝詞の陣の弁天を倒せ！ | Defeat Benten at Norito Camp! | 訳案 | `Character.KariBenten.Name`・`Kyoten.Iga4.Norito.Name`。倒すは撃破の Defeat |
-| `Serifu.DankaiIga4Chufuku` | 目標の行と知らせの並びの今の段の目標（弁天を倒した後） | 祝詞の陣と鉄砲櫓を落とせ！ | Take Norito Camp, Gun Tower! | 訳案 | 鉄砲櫓は `Kyoten.Iga4.Yagura.Name`（Main Peak Gun Tower）を縮めた Gun Tower。全部の名前だと 44 字で入らない。& は伊賀2 の Forts 9 & 10 と同じ。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `Capture Norito Camp & the Gun Tower!` で 331px） |
+| `Serifu.DankaiIga4Benten` | 目標の行と知らせの並びの今の段の目標（最後の祈りの後。#501） | 中の柵の弁天を倒せ！ | Defeat Benten at Center Fence! | 訳案 | `Character.KariBenten.Name`・`Kyoten.Iga4.SakuNaka.Name`（Center Fence）。倒すは撃破の Defeat。#501 で祝詞の陣から中の柵へ移し、段を柵の段（`DankaiIga4Uchu`）の前に置いた（柵の段の目標は弁天を倒した後に出る）（Issue の案の Middle Fence は、拠点の名前の Center Fence にそろえた。the を付けると 18px で約 293px で入らない） |
+| `Serifu.DankaiIga4Chufuku` | 目標の行と知らせの並びの今の段の目標（山攻めの段が済んだ後。#501） | 本山の鉄砲櫓を落とせ！ | Take Main Peak Gun Tower! | 訳案 | 鉄砲櫓は `Kyoten.Iga4.Yagura.Name`（Main Peak Gun Tower）。#501 で祝詞の陣をなくし、鉄砲櫓だけにした（Issue の案の Take the gun tower on the main peak! は 18px で約 315px で入らないので、拠点の名前にそろえ、伊賀4 の山攻めの段と同じく the を付けない。前は `Take Norito Camp, Gun Tower!`） |
 | `Serifu.Iga4Dan9Mokuhyo` | 目標の行と知らせの並びの今の段の目標（本山の中腹が済んだ後（#415）） | 絵巻蔵へ急げ！ 狐白を止めろ！ | Scroll Storehouse: stop Kohaku! | 訳案 | #416 で、拠点の名前 `Kyoten.Iga4.Emakigura.Name` にそろえた（前は Scroll Vault）。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `To the Scroll Storehouse! Stop Kohaku!` で 329px） |
 | `Serifu.Iga4TsuigekiMokuhyo` | 目標の行と知らせの並びの今の段の目標（9 段が済んだ後（#415）） | 狐白を追え！ | Chase Kohaku! | 訳案 | #415 の文のまま |
 | `Serifu.Iga4Dan10Mokuhyo` | 目標の行と知らせの並びの今の段の目標（追撃が済んだ後（#415）） | 孫市を討て！ | Defeat Magoichi! | 訳案 | #415 の文のまま。倒すと `Result.Reason.TekigunShuryoGekiha` の勝ち |
@@ -981,8 +981,8 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Serifu.DankaiIga4Inori` | 30 | 193px | 21.3 ／ 19.8 ／ 18.9px | 入る見込み（#505 で `Shield Ganzi from the gunners!` へ。上の行と同じ 1 字 約 6.44px で見積もった。#479 の目標の行の 18px（「◆ 」込み 280px 以内）にも入る） |
 | `Serifu.DankaiIga4Uchu` | 28 | 188px | 21.9 ／ 20.3 ／ 19.4px | 入る見込み |
 | `Serifu.DankaiIga4Yamazeme` | 37 | 239px | 17.2 ／ 16.0 ／ 15.2px | 入る見込み。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `Capture Ridge Fort and East Foothill!` で 315px） |
-| `Serifu.DankaiIga4Benten` | 29 | 191px | 21.5 ／ 20.0 ／ 19.1px | 入る見込み |
-| `Serifu.DankaiIga4Chufuku` | 36 | 247px | 16.7 ／ 15.5 ／ 14.7px | 入る見込み。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `Capture Norito Camp & the Gun Tower!` で 331px） |
+| `Serifu.DankaiIga4Benten` | 30 | 199px | 20.7 ／ 19.2 ／ 18.3px | 入る見込み（#501。18px の目標の行で約 261px） |
+| `Serifu.DankaiIga4Chufuku` | 25 | 179px | 23.0 ／ 21.4 ／ 20.4px | 入る見込み（#501。18px の目標の行で約 235px。前は `Take Norito Camp, Gun Tower!`） |
 | `Serifu.Iga4Dan9Mokuhyo` | 38 | 251px | 16.4 ／ 15.2 ／ 14.5px | 入る見込み。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `To the Scroll Storehouse! Stop Kohaku!` で 329px） |
 | `Serifu.Iga4TsuigekiMokuhyo` | 13 | 92px | 24.0 ／ 24.0 ／ 24.0px | 入る見込み |
 | `Serifu.Iga4Dan10Mokuhyo` | 16 | 102px | 24.0 ／ 24.0 ／ 24.0px | 入る見込み |

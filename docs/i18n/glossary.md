@@ -155,7 +155,7 @@ Troops にしたのは、総兵力の Total Troops（軍のすべての軍団の
 | 灯（祭壇の灯） | なし | lamp | lamp | 訳案 |  | 伊賀第4ステージの台詞（`Iga4Tomoshibi`・`Iga4Inori`。[serifu-iga4.md](serifu-iga4.md)）、岩爺が祭壇の四方に点す灯 |
 | 火縄 | なし | matchcord | matchcord | 訳案 |  | 伊賀第4ステージの台詞（`Iga4AmagoiSeiko`・`TobidoguHinawa`）、雨で火縄銃が撃てなくなる |
 | 三段撃ち | なし | three-rank volley | three-rank volley | 訳案 |  | 伊賀第4ステージの孫市の台詞 `Iga4AmagoiShippai1`（Saika guns, three-rank volley!） |
-| 祝詞 | なし | chanting | chanting | 訳案 |  | 伊賀第4ステージの台詞 `Iga4Benten`。拠点の名前の祝詞の陣は Norito Camp（[names.md](names.md)） |
+| 祝詞 | なし | chanting | chanting | 訳案 |  | 伊賀第4ステージの台詞 `Iga4Benten`。拠点の祝詞の陣（Norito Camp）は #501 でなくした |
 
 ## 戦場
 

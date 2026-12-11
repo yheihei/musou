@@ -861,16 +861,6 @@ local definitions: { [string]: Character } = {
 		initial = "櫓",
 		yaku = true,
 	},
-	KariTeppo7 = {
-		id = "KariTeppo7",
-		displayName = "祝詞頭",
-		clan = "Saika",
-		playable = false,
-		buki = "Ninjato",
-		kari = true,
-		initial = "祝",
-		yaku = true,
-	},
 	KariTeppo8 = {
 		id = "KariTeppo8",
 		displayName = "東山頭",

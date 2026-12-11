@@ -72,7 +72,7 @@ local ColorSequenceKeypoint = if roblox then roblox.ColorSequenceKeypoint else C
 local Iga4Kukaku = {}
 
 Iga4Kukaku.PLACE_ID = 115094692564083
-Iga4Kukaku.VERSION = "2026-12-08.2"
+Iga4Kukaku.VERSION = "2026-12-11.1"
 Iga4Kukaku.STAGE = "Iga4"
 Iga4Kukaku.MARK = "Iga4Kukaku"
 Iga4Kukaku.HOKAN = "Iga4KukakuHokan"
@@ -87,7 +87,7 @@ Iga4Kukaku.CHIKEI_MARK = "Iga4KeshikiChikei"
 -- 置き直しのとき、前の区画から新しい区画へ引き継ぐ子（地形と林の道具が置いた林・竹束・沢の水面・見えない壁と、遠景）
 Iga4Kukaku.HIKITSUGU = { "Keshiki", "Enkei" }
 
--- 地図（docs/map/iga-4.md の「縮尺と区画」「拠点（20）」「門（7）」の表）の写し。区画の中心はワールド、拠点・門は区画の
+-- 地図（docs/map/iga-4.md の「縮尺と区画」「拠点（19）」「門（7）」の表）の写し。区画の中心はワールド、拠点・門は区画の
 -- 中心からのスタッド（x は東、z は南が +）。配置の構成（Haichi.luau の Iga4 の shikenMejirushi）と違えば、置かずに止める。
 -- 検査が、この写しが地図の表と同じか確かめる。動かしたら、地図・構成・この写しを一緒に直す
 Iga4Kukaku.ZU = {
@@ -116,7 +116,6 @@ Iga4Kukaku.ZU = {
 		KuraHigashi = { x = 400, z = 20, sizeX = 80, sizeZ = 80 },
 		KohakuJin = { x = 400, z = -140, sizeX = 90, sizeZ = 90 },
 		-- 北の本山
-		Norito = { x = -200, z = -330, sizeX = 80, sizeZ = 80 },
 		Yagura = { x = 0, z = -300, sizeX = 90, sizeZ = 90 },
 		Emakigura = { x = 220, z = -500, sizeX = 80, sizeZ = 80 },
 		SaikaHonjin = { x = 0, z = -500, sizeX = 100, sizeZ = 100 },

@@ -14,8 +14,9 @@
 --   本山の 2 つの木戸は、歩く帯を口のまわりだけにして、その外は高さの留めにする。MON の obi）・持ち場。間の地面は、近い歩く面の
 --   高さを距離の重みでならした面（narasu）
 -- - 段の高さ（DAN_BAIRITSU が 1 のとき）: 平野 4 / 西の尾根は 尾根口 16 → 鉄砲陣 24 → 火薬蔵・尾根の門 31 → 尾根の砦 38 /
---   東の山は 東の麓 18 → 火薬蔵・東の山の門 26 → 狐白の陣 37 / 北の本山は 本山の木戸 40 → 鉄砲櫓 45・祝詞の陣 59 →
---   本陣の木戸 59 → 雑賀の本陣 66・絵巻蔵 95 / 雨乞いの祭壇は小山の上 12
+--   東の山は 東の麓 18 → 火薬蔵・東の山の門 26 → 狐白の陣 37 / 北の本山は 本山の木戸 40 → 鉄砲櫓 45 →
+--   本陣の木戸 59 → 雑賀の本陣 66・絵巻蔵 95 / 雨乞いの祭壇は小山の上 12（2026-12-11.2 で祝詞の陣の台 59 と鉄砲櫓からの道を
+--   なくした。#501）
 --   （2026-12-10.1 で本陣から尾根口への道の脇の山肌を離した。YAMA_HANARE。2026-12-08.2。前の版は本山の木戸 21 → 雑賀の本陣 47・絵巻蔵 58。PM判断 2026-12-08 07:15「本陣から本山を見上げる高さが
 --   無い」。柵の拠点 3 つは柵の線の帯と同じ平野の高さで、台から次の門の線まで 59 しか無い。両翼の砦は柵の拠点から 114 の道で
 --   結ぶので、傾きの上限で 4 + 33 が上限。本山は、中の柵から本山の木戸への道を折れ坂（経由点 3 つ）にして坂を 129 に延ばした）
@@ -42,7 +43,7 @@ local Hayashi = require("./Hayashi")
 
 local Iga4Chikei = {}
 
-Iga4Chikei.VERSION = "2026-12-11.1"
+Iga4Chikei.VERSION = "2026-12-11.2"
 Iga4Chikei.STAGE = "Iga4"
 -- Terrain の Attribute（塗った印。範囲は印 + Chikei.HANI）
 Iga4Chikei.MARK = "Iga4KeshikiChikei"
@@ -111,7 +112,6 @@ Iga4Chikei.KYOTEN = {
 	{ id = "KuraHigashi", x = 400, z = 20, sizeX = 80, sizeZ = 80, takasa = 26 },
 	{ id = "KohakuJin", x = 400, z = -140, sizeX = 90, sizeZ = 90, takasa = 37 },
 	-- 北の本山
-	{ id = "Norito", x = -200, z = -330, sizeX = 80, sizeZ = 80, takasa = 59 },
 	{ id = "Yagura", x = 0, z = -300, sizeX = 90, sizeZ = 90, takasa = 45 },
 	{ id = "Emakigura", x = 220, z = -500, sizeX = 80, sizeZ = 80, takasa = 95 },
 	{ id = "SaikaHonjin", x = 0, z = -500, sizeX = 100, sizeZ = 100, takasa = 66 },
@@ -185,7 +185,6 @@ Iga4Chikei.TSUNAGARI = {
 		},
 		tochu = { { s = 66, takasa = 4 } },
 	},
-	{ a = "Yagura", b = "Norito" },
 	{ a = "Yagura", b = "SaikaHonjin", mon = "HonjinKido" },
 	{ a = "SaikaHonjin", b = "Emakigura" },
 } :: { Tsunagari }
@@ -846,7 +845,7 @@ function Iga4Chikei.yamaHaba(x: number, z: number): number
 	a = math.max(a, 350 * mineKura * nameraka(230, 480, ax) * nameraka(-190, -330, z))
 	-- 本山の背（上の段の北。区画の外の峰へ続く）
 	a = math.max(a, (200 + 25 * math.noise(x / 100, 9.5, 0.4)) * nameraka(-480, -600, z))
-	-- 雑賀の本陣の西の峰（祝詞の陣の北。本陣の木戸の壁は峰に埋まる）
+	-- 雑賀の本陣の西の峰（鉄砲櫓の北西。本陣の木戸の壁は峰に埋まる）
 	a = math.max(a, 300 * maru(x, z, -165, -490, 190))
 	-- 鉄砲櫓の東の峰（本山の木戸と本陣の木戸の間。絵巻蔵の南）
 	a = math.max(a, 240 * maru(x, z, 170, -318, 150))

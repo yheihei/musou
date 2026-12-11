@@ -1337,12 +1337,12 @@ definitions.Iga3 = {
 -- 西の尾根と東の山が両翼で、平野の真ん中を東西に柵の列が横切る:
 --   西の尾根: 尾根口 — 尾根の鉄砲陣 — 西の火薬蔵 —[尾根の門]— 尾根の砦 ┐
 --   平野:     連合の本陣 — 関の陣 ┬ 西の物見台 —[西の柵]— 西の柵 ┤
---                               ├ 中の林     —[中の柵]— 中の柵 ┼[本山の木戸]— 本山の鉄砲櫓 ┬[本陣の木戸]— 雑賀の本陣 — 絵巻蔵
---                               └ 東の沢     —[東の柵]— 東の柵 ┤                           └ 祝詞の陣
+--                               ├ 中の林     —[中の柵]— 中の柵 ┼[本山の木戸]— 本山の鉄砲櫓 —[本陣の木戸]— 雑賀の本陣 — 絵巻蔵
+--                               └ 東の沢     —[東の柵]— 東の柵 ┤
 --   東の山:   東の麓 — 東の火薬蔵 —[東の山の門]— 狐白の陣 ┘
 -- - 縮尺は 1 = 1 スタッド。区画は 1000 × 1200 で、位置は区画の中心から（x は東、z は南が +）。座標の決め方は地図の
 --   「座標の決め方」（案の図の並びを、門の線 3 本に合わせて置いた）
--- - 拠点は 20（連合の側 2・平野 7・西の尾根 4・東の山 3・北の本山 4）。名前は親 Issue（#398）の一覧のとおり。画面に出す
+-- - 拠点は 19（連合の側 2・平野 7・西の尾根 4・東の山 3・北の本山 3。#501 で祝詞の陣をなくした）。名前は親 Issue（#398）の一覧のとおり。画面に出す
 --   名前は 5 字まで（名札と、再出撃の知らせの添える文「<拠点>から ・ 予備兵 6000」の行に入る長さ。LabelSentaku.spec・
 --   GundanNotice.spec）なので、6 字の 3 つは縮めた: 雨乞いの祭壇 →「雨乞の祭壇」、尾根の鉄砲陣 →「尾根鉄砲陣」、
 --   本山の鉄砲櫓 →「本山鉄砲櫓」
@@ -1353,18 +1353,17 @@ definitions.Iga3 = {
 --   （開けるのは後の段。Dankai.luau）
 -- - 柵の線より南（柵の手前）に、1〜4 段で要る拠点が全部ある（関の陣・物見 3 つ・尾根口・火薬蔵 2 つ）。柵の内（北）は
 --   柵の拠点 3 つ・尾根の砦・狐白の陣と本山
--- - 祝詞の陣は、案の図では雑賀の本陣の西隣（同じ並び）。8 段で祝詞の陣と鉄砲櫓を落とすと本陣の木戸が開くので、本陣の
---   木戸の線の外（南）の、鉄砲櫓の西へ置いた。絵巻蔵は木戸の内（本陣の東。本山の裏）
+-- - 絵巻蔵は本陣の木戸の内（本陣の東。本山の裏）。案の図の祝詞の陣は #501 でなくした（弁天は中の柵の防衛）
 -- - 味方の筋: 本陣 = ハヤテ直属（守備。首領ハヤテは本陣にとどまる）、祭壇 = 岩爺・結（祭壇の防衛）、中 = 令・餡音と
 --   東 = 咲耶・紫苑（本陣から攻略で出て関の陣へ。落とした後は戦線の並び sensen の次の拠点へ進み、たどれない間は並びの
 --   一番先の味方軍の拠点で待つ）、西（陽動）= アトザ・アウン・カルマ（開始時から本陣の西の持ち場で待ち、2 段が済んだ時に
 --   動き出して尾根口へ。mochiba と段の効果 Ugokidasu）
 -- - 敵軍（雑賀）: 総大将の孫市は敵軍の首領で、雑賀の本陣にとどまる（Stages.luau の shuryo。部隊は率いない。孫市の兵は
---   将のいない本陣の守備の 2 隊目 TekiMagoichi）。副将の狐白・弁天・凪紗・イチヤ・久遠・瀬織と鉄砲頭 8 人は、名前と拠点
+--   将のいない本陣の守備の 2 隊目 TekiMagoichi）。副将の狐白・弁天・凪紗・イチヤ・久遠・瀬織と鉄砲頭 7 人は、名前と拠点
 --   だけ先に置いた防衛の部隊（拠点にとどまって守り、近づいた相手だけ迎え撃って戻る）。動き方（凪紗の刺客・イチヤの伝令・
 --   久遠の伏兵・動かない狐白）は、後の Issue で足す
--- - 将のいない拠点の守備は敵軍の拠点 18 に 1 隊ずつで、兵数は倍率の後で 45（#388 と同じ引き方。Config.luau の Butai 節）
--- - 鉄砲（#402・#405）: 鉄砲頭 8 人の隊は鉄砲隊（部隊の欄 tobidogu。狙う → 一斉に撃つ → 込め直す。射程の内に来た相手の
+-- - 将のいない拠点の守備は敵軍の拠点 17 に 1 隊ずつで、兵数は倍率の後で 45（#388 と同じ引き方。Config.luau の Butai 節）
+-- - 鉄砲（#402・#405）: 鉄砲頭 7 人の隊は鉄砲隊（部隊の欄 tobidogu。狙う → 一斉に撃つ → 込め直す。射程の内に来た相手の
 --   プレイヤー・将・部隊を撃つ）。本山の鉄砲櫓の隊だけ屋根の下（yane。雨でも撃てる）で、広い射線の種類（TeppoYagura。
 --   罠の「鉄砲櫓の一斉射撃」。#407）。柵の隊（z -100）は柵の線（z -40）の
 --   少し先までしか届かないので、柵の手前で待つ味方（中の林 z 80）には届かない。味方の隊と将が撃たれるのは、尾根口・
@@ -1554,7 +1553,6 @@ definitions.Iga4 = {
 		{ id = "KuraHigashi", honjin = false, gun = "Tekigun", name = "東の火薬蔵" },
 		{ id = "KohakuJin", honjin = false, gun = "Tekigun", name = "狐白の陣" },
 		-- 北の本山
-		{ id = "Norito", honjin = false, gun = "Tekigun", name = "祝詞の陣" },
 		{
 			id = "Yagura",
 			honjin = false,
@@ -1590,7 +1588,6 @@ definitions.Iga4 = {
 		{ kyotenA = "OneToride", kyotenB = "SakuNishi" },
 		{ kyotenA = "KohakuJin", kyotenB = "SakuHigashi" },
 		{ kyotenA = "SakuNaka", kyotenB = "Yagura" },
-		{ kyotenA = "Yagura", kyotenB = "Norito" },
 		{ kyotenA = "Yagura", kyotenB = "SaikaHonjin" },
 		{ kyotenA = "SaikaHonjin", kyotenB = "Emakigura" },
 	},
@@ -1610,7 +1607,7 @@ definitions.Iga4 = {
 		-- 東 = 咲耶・紫苑（東の沢から東の山の麓へ）
 		iga4Mikata("MikataSakuya", "KariSakuyaRen", IGA4_SENSEN_HIGASHI),
 		iga4Mikata("MikataShion", "KariShion", IGA4_SENSEN_HIGASHI),
-		-- 雑賀の拠点の守備（将なし。敵軍の拠点 18 に 1 隊ずつ。倍率の後で 45）
+		-- 雑賀の拠点の守備（将なし。敵軍の拠点 17 に 1 隊ずつ。倍率の後で 45）
 		iga4Boei("TekiSeki", "Tekigun", nil, "SekiJin"),
 		iga4Boei("TekiMonomi", "Tekigun", nil, "MonomiNishi"),
 		iga4Boei("TekiHayashi", "Tekigun", nil, "NakaHayashi"),
@@ -1625,17 +1622,16 @@ definitions.Iga4 = {
 		iga4Boei("TekiFumoto", "Tekigun", nil, "HigashiFumoto"),
 		iga4Boei("TekiKuraHigashi", "Tekigun", nil, "KuraHigashi"),
 		iga4Boei("TekiKohakuJin", "Tekigun", nil, "KohakuJin"),
-		iga4Boei("TekiNorito", "Tekigun", nil, "Norito"),
 		iga4Boei("TekiYagura", "Tekigun", nil, "Yagura"),
 		iga4Boei("TekiEmaki", "Tekigun", nil, "Emakigura"),
 		iga4Boei("TekiHonjin", "Tekigun", nil, "SaikaHonjin"),
 		-- 総大将の孫市は敵軍の首領なので部隊の将に書かない。TekiMagoichi は孫市の兵で、雑賀の本陣の守備の 2 隊目
 		-- （所属の拠点兵は先に書いた TekiHonjin のまま）
 		iga4Boei("TekiMagoichi", "Tekigun", nil, "SaikaHonjin"),
-		-- 名前つきの将 6 人（副将の狐白 = 狐白の陣、弁天 = 祝詞の陣、凪紗 = 東の麓、イチヤ = 中の柵、久遠 = 尾根口（#500。3 段の陽動の的）、
+		-- 名前つきの将 6 人（副将の狐白 = 狐白の陣、弁天 = 中の柵（#501。柵が開くと立ちはだかる）、凪紗 = 東の麓、イチヤ = 中の柵、久遠 = 尾根口（#500。3 段の陽動の的）、
 		-- 瀬織 = 西の火薬蔵）。拠点の防衛
 		iga4Boei("TekiKohaku", "Tekigun", "KariKohakuSai", "KohakuJin"),
-		iga4Boei("TekiBenten", "Tekigun", "KariBenten", "Norito"),
+		iga4Boei("TekiBenten", "Tekigun", "KariBenten", "SakuNaka"),
 		iga4Boei("TekiNagisa", "Tekigun", "KariNagisa", "HigashiFumoto"),
 		-- イチヤは中の柵と本山の鉄砲櫓の間を行き来する伝令（#452。着くたびに援軍の門が 1 回補充する）
 		iga4Ikiki("TekiIchiya", "KariIchiya", { "SakuNaka", "Yagura" }),
@@ -1652,7 +1648,7 @@ definitions.Iga4 = {
 			machi = true,
 			saikiNashi = true,
 		},
-		-- 鉄砲頭 8 人（柵 3・尾根 2 = 尾根口と尾根の鉄砲陣・本山 2 = 鉄砲櫓と祝詞の陣・狐白の陣 1）。拠点の防衛
+		-- 鉄砲頭 7 人（柵 3・尾根 2 = 尾根口と尾根の鉄砲陣・本山 1 = 鉄砲櫓・狐白の陣 1。#501 で祝詞の陣の祝詞頭を外した）。拠点の防衛
 		-- 鉄砲隊（#402 の飛び道具）。本山の鉄砲櫓の隊は屋根の下（雨でも撃てる）で、櫓の上からの広い射線（罠の「鉄砲櫓の
 		-- 一斉射撃」。#407。種類の行 TeppoYagura。本山の木戸が閉じている間は、味方は射程に入れない）
 		iga4Teppo("TekiTeppo1", "KariTeppo1", "SakuNishi"),
@@ -1661,7 +1657,6 @@ definitions.Iga4 = {
 		iga4Teppo("TekiTeppo4", "KariTeppo4", "OneGuchi"),
 		iga4Teppo("TekiTeppo5", "KariTeppo5", "OneTeppo"),
 		iga4Teppo("TekiTeppo6", "KariTeppo6", "Yagura", true, "TeppoYagura", IGA4_YAGURA_YANE, IGA4_YAGURA_SAMA),
-		iga4Teppo("TekiTeppo7", "KariTeppo7", "Norito"),
 		iga4Teppo("TekiTeppo8", "KariTeppo8", "KohakuJin"),
 		-- 雨乞いの祭壇の灯を壊しに来る隊（#405。4 段が済んだ時に出る。出る場所は区画の中心から）。影分身は東の沢から
 		-- 祭壇への道の上、イチヤが呼ぶ鉄砲隊と尾根の鉄砲隊の別働は本陣から祭壇への道の上、伏せ鉄砲は東の沢から祭壇への道の上の
@@ -1713,7 +1708,6 @@ definitions.Iga4 = {
 			HigashiFumoto = { x = 400, z = 150, sizeX = 90, sizeZ = 90 },
 			KuraHigashi = { x = 400, z = 20, sizeX = 80, sizeZ = 80 },
 			KohakuJin = { x = 400, z = -140, sizeX = 90, sizeZ = 90 },
-			Norito = { x = -200, z = -330, sizeX = 80, sizeZ = 80 },
 			Yagura = { x = 0, z = -300, sizeX = 90, sizeZ = 90 },
 			Emakigura = { x = 220, z = -500, sizeX = 80, sizeZ = 80 },
 			SaikaHonjin = { x = 0, z = -500, sizeX = 100, sizeZ = 100 },
@@ -1757,7 +1751,6 @@ definitions.Iga4 = {
 				kyotenB = "Yagura",
 				keiyuten = { { x = -104, z = -152 }, { x = -104, z = -197 }, { x = 0, z = -197 } },
 			},
-			{ kyotenA = "Yagura", kyotenB = "Norito", keiyuten = {} },
 			{ kyotenA = "Yagura", kyotenB = "SaikaHonjin", keiyuten = {} },
 			{ kyotenA = "SaikaHonjin", kyotenB = "Emakigura", keiyuten = {} },
 		},

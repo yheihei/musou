@@ -266,12 +266,8 @@ local gyo: { { string } } = {
 		"尾根の砦と東の麓を落とせ！",
 		"Take Ridge Fort, East Foothill!",
 	},
-	{ "Serifu.DankaiIga4Benten", "祝詞の陣の弁天を倒せ！", "Defeat Benten at Norito Camp!" },
-	{
-		"Serifu.DankaiIga4Chufuku",
-		"祝詞の陣と鉄砲櫓を落とせ！",
-		"Take Norito Camp, Gun Tower!",
-	},
+	{ "Serifu.DankaiIga4Benten", "中の柵の弁天を倒せ！", "Defeat Benten at Center Fence!" },
+	{ "Serifu.DankaiIga4Chufuku", "本山の鉄砲櫓を落とせ！", "Take Main Peak Gun Tower!" },
 	-- 段階の目標の指示（伊賀4 の 9 段・追撃・10 段。#415）。形は上と同じ。開発の仮の文。絵巻蔵は拠点の名前の英語
 	-- （Kyoten.Iga4.Emakigura.Name）にそろえた（#416。前は Scroll Vault）
 	{
