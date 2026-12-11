@@ -25,7 +25,8 @@
 --   伏兵を操る敵の将の率いる待つ部隊。この主を持つ行のどれかが最初に発動した時（予兆）に、主が戦場に出る（動かす側）。主の
 --   上忍が倒されると、この主を持つ行で囲まれている将は全員自由になる（救えた。理由 Nushi。士気と台詞は、ほかの救えたと同じで
 --   1 人ごと）。予兆の間の行は囲まずに消え、まだ発動していない行も消える（理由 NushiNashi。主のいない伏兵は出ない）。
---   欄の無い行は今までどおり
+--   欄の無い行は今までどおり。行の欄 nushiDanOwari（#500）を書いた行は、発動しないまま段が過ぎて消える時（DanOwari）に、
+--   主がまだ出ていなければ動かす側が主を出す（ここでは出来事 Kieta を返すだけ）
 -- - 済む時に窮地を起こす段（段の欄 kyuchiOkosu。Dankai.luau。#343 の PM判断 2026-12-06）: その段が条件を満たして済む時に、
 --   まだ発動していない行を、地域を見ずにその場で発動させる（danOwariOkosu。相手は、行の相手になれて、生きて兵のいる部隊を
 --   率いていて、ほかの罠の相手でない将。行の kouho の順、その次にキャラクター ID の順。場所は将の今の位置）。重ねない欄は
@@ -936,8 +937,13 @@ function Kyuchi.kensa(
 			elseif (heisuOf(nushi) or 0) <= 0 then
 				table.insert(mondai, `窮地 {id} の罠の主 {nushi} の兵数が Butai 節の Heisu に無い`)
 			end
-		elseif teigi.nushiSoba then
-			table.insert(mondai, `窮地 {id} の nushiSoba は、罠の主 nushi が要る`)
+		else
+			if teigi.nushiSoba then
+				table.insert(mondai, `窮地 {id} の nushiSoba は、罠の主 nushi が要る`)
+			end
+			if teigi.nushiDanOwari then
+				table.insert(mondai, `窮地 {id} の nushiDanOwari は、罠の主 nushi が要る`)
+			end
 		end
 		if teigi.aite.kimekata ~= "Saisho" then
 			table.insert(mondai, `窮地 {id} の相手の決め方 {tostring(teigi.aite.kimekata)} は無い`)
@@ -998,8 +1004,10 @@ function Kyuchi.kensa(
 			)
 		end
 	end
-	-- 同じ主を持つ行は、主の出る所（nushiSoba）をそろえる（主は最初に発動した行の欄で出るので、ずれると順で変わる）
+	-- 同じ主を持つ行は、主の出る所（nushiSoba）と、段が過ぎた時に出すか（nushiDanOwari。#500）をそろえる（主は最初に
+	-- 発動した行・最初に消えた行の欄で出るので、ずれると順で変わる）
 	local sobaOf: { [string]: boolean } = {}
+	local danOwariOf: { [string]: boolean } = {}
 	for _, teigi in list do
 		local nushi = teigi.nushi
 		if nushi ~= nil and fukuhei[nushi] then
@@ -1016,6 +1024,15 @@ function Kyuchi.kensa(
 				table.insert(
 					mondai,
 					`窮地 {teigi.id} の nushiSoba が、同じ罠の主 {nushi} のほかの行とそろっていない`
+				)
+			end
+			local danOwari = teigi.nushiDanOwari == true
+			if danOwariOf[nushi] == nil then
+				danOwariOf[nushi] = danOwari
+			elseif danOwariOf[nushi] ~= danOwari then
+				table.insert(
+					mondai,
+					`窮地 {teigi.id} の nushiDanOwari が、同じ罠の主 {nushi} のほかの行とそろっていない`
 				)
 			end
 		end

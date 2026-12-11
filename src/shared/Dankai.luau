@@ -414,6 +414,11 @@ export type Kyuchi = {
 	-- 最初に発動した行の囲まれる将のそば（Kyuchi.nushiIchiOf。伏兵の頭と同じ向きで頭より先）に出て、この主を持つ行が囲んだ
 	-- 将の部隊と交戦する（主が戦場にいて倒れていない間。伏兵と一緒に戦う）。省くと配置の拠点に出て、交戦は方針のまま
 	nushiSoba: boolean?,
+	-- 罠が起きないまま段が過ぎても主を出す（#500 の PM判断 2026-12-11 20:10。nushi を書いた行だけ。同じ主の行はそろえる）。
+	-- true なら、この行が発動しないまま段が進んで消える時（Kieta・DanOwari。時間切れ・条件・窓口の段送りのどれでも）に、
+	-- 主がまだ 1 度も出ていなければ、主を出す。場所は nushiSoba なら罠の地域の中心（伏兵の場所）、無ければ配置の拠点。
+	-- 出た後の戦い方は方針のまま。もう出た主・倒された主には何もしない。省くと出さない（主の出ない回がありうる）
+	nushiDanOwari: boolean?,
 }
 
 -- 倒せない強敵（#249 の PM判断 2026-12-04 09:25）。jonin の上忍が戦場に出たら（段の効果 Shutsugen）、Config.luau の Kyoteki 節の
@@ -1321,7 +1326,8 @@ definitions.Iga4 = {
 		-- 重ねない欄は付けない。地域は 3 行とも、尾根口の拠点と、その南の登り道（連合の本陣から西へ出た角 (-400, 480) の
 		-- 手前まで）を覆う帯（区画の中心から x -460〜-340・z 215〜425）。持ち場（本陣の西）と角は地域の外。体力の減りは
 		-- 将ごとにずらす（アトザが速く、カルマが遅い。救う順を選べる）。罠の主は久遠（#500 の PM判断。nushi と nushiSoba）:
-		-- 最初の発動で伏兵の場所（囲まれる将のそば）に出て、伏兵と一緒に陽動の風魔と戦う。伏兵の頭か久遠を倒すと救える
+		-- 最初の発動で伏兵の場所（囲まれる将のそば）に出て、伏兵と一緒に陽動の風魔と戦う。伏兵の頭か久遠を倒すと救える。
+		-- 1 つも発動しないまま陽動の段が過ぎたら、その時に地域の中心へ出る（nushiDanOwari。久遠が出ない回を作らない）
 		{
 			id = "KuonAtoza",
 			dan = "Yodo",
@@ -1333,6 +1339,7 @@ definitions.Iga4 = {
 			mitame = "Fukuhei",
 			nushi = "TekiKuon",
 			nushiSoba = true,
+			nushiDanOwari = true,
 		},
 		{
 			id = "KuonAun",
@@ -1345,6 +1352,7 @@ definitions.Iga4 = {
 			mitame = "Fukuhei",
 			nushi = "TekiKuon",
 			nushiSoba = true,
+			nushiDanOwari = true,
 		},
 		{
 			id = "KuonKarma",
@@ -1357,6 +1365,7 @@ definitions.Iga4 = {
 			mitame = "Fukuhei",
 			nushi = "TekiKuon",
 			nushiSoba = true,
+			nushiDanOwari = true,
 		},
 	},
 }

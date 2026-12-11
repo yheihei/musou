@@ -44,6 +44,9 @@
 --   ほかの救えたと同じに将を放して士気を上げ、お礼の台詞を送る。主ごと・ステージごとの分岐は無い
 --   行の欄 nushiSoba（#500）を書いた主は、配置の拠点でなく伏兵の場所（最初に囲まれる将のそば。Kyuchi.nushiIchiOf）に出て、
 --   この主を持つ行が囲んだ将の部隊と交戦を始める（伏兵と一緒に戦う。主が戦場にいて倒れていない間）
+--   行の欄 nushiDanOwari（#500）を書いた行が、発動しないまま段が進んで消えた（Kieta・DanOwari）時に、主がまだ 1 度も
+--   出ていなければ出す（nushiSoba なら罠の地域の中心、無ければ配置の拠点。記録は NushiDanOwari）。もう出た主・倒された主には
+--   何もしない（同じ見回りで消えた同じ主の行は、最初の 1 行で出る）
 -- - 済む時に窮地を起こす段（段の欄 kyuchiOkosu。#343）: その段が条件を満たして済んだ時に DankaiService から呼ばれ
 --   （setKyuchiOkosu）、まだ発動していない行をその場で発動させる（Kyuchi.danOwariOkosu。予兆から先は見回りと同じ）。
 --   発動した行は段が進んでも続き、相手のいない行は次の見回りで消える。段は待たない
@@ -187,14 +190,13 @@ local function nushiTaoretaOf(): { [string]: boolean }
 	return taoreta
 end
 
--- 行 teigi の罠の主（#343）を、まだ出していなければ戦場に出す（率いる上忍と一緒に配置の拠点へ。段の効果 Shutsugen と同じ順）。
--- 行の欄 nushiSoba（#500）なら、配置の拠点でなく、囲まれる将の位置 ichi のそば（伏兵の場所）へ出す
-local function dasuNushi(teigi: Dankai.Kyuchi, ichi: Kyuchi.Point)
+-- 行 teigi の罠の主（#343）を、まだ出していなければ戦場に出す（率いる上忍と一緒に。段の効果 Shutsugen と同じ順）。
+-- 場所は deru（nil なら配置の拠点）。記録の名前は kirokuMei
+local function dasuNushi(teigi: Dankai.Kyuchi, deru: Kyuchi.Point?, kirokuMei: string)
 	local nushi = teigi.nushi
 	if not nushi or nushiDashita[nushi] then
 		return
 	end
-	local deru = if teigi.nushiSoba then Kyuchi.nushiIchiOf(ichi, chushinOf(teigi) or ichi) else nil
 	local butai = ButaiService.dasuMachi(nushi, deru)
 	if not butai then
 		nokosu("NushiShippai", nushi)
@@ -206,14 +208,15 @@ local function dasuNushi(teigi: Dankai.Kyuchi, ichi: Kyuchi.Point)
 	if butai.jonin then
 		JoninService.tochaku(butai.jonin)
 	end
-	nokosu("Nushi", `{teigi.id}:{nushi}`)
-	print(`[Kyuchi] {teigi.id}: 罠の主 {nushi} が出た`)
+	nokosu(kirokuMei, `{teigi.id}:{nushi}`)
+	print(`[Kyuchi] {teigi.id}: 罠の主 {nushi} が出た（{kirokuMei}）`)
 end
 
 -- 予兆。将の周りに現れの演出を並べ、将の部隊をその場に止める
 local function yocho(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi)
 	local ichi = d.ichi :: Kyuchi.Point
-	dasuNushi(teigi, ichi)
+	-- 罠の主（#343）。行の欄 nushiSoba（#500）なら、配置の拠点でなく、囲まれる将の位置 ichi のそば（伏兵の場所）へ出す
+	dasuNushi(teigi, if teigi.nushiSoba then Kyuchi.nushiIchiOf(ichi, chushinOf(teigi) or ichi) else nil, "Nushi")
 	-- 部隊は今の位置に止める（将の位置へ寄せない）
 	local butai = if d.butai then ButaiService.get(d.butai) else nil
 	if butai then
@@ -450,6 +453,10 @@ local function okosu(current: Kyuchi.State, list: { Kyuchi.Dekigoto })
 			hazusuRan(teigi)
 			nokosu("Kieta", `{teigi.id}:{tostring(d.riyu)}`)
 			print(`[Kyuchi] {teigi.id}: 消えた（{tostring(d.riyu)}）`)
+			-- 発動しないまま段が過ぎた。行の欄 nushiDanOwari（#500）なら、まだ出ていない主を出す（伏兵の場所 = 地域の中心）
+			if d.riyu == "DanOwari" and teigi.nushiDanOwari then
+				dasuNushi(teigi, if teigi.nushiSoba then chushinOf(teigi) else nil, "NushiDanOwari")
+			end
 		end
 	end
 	jakutaiAwaseru()
