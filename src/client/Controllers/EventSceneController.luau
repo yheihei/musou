@@ -14,6 +14,8 @@
 --   立ち姿の無い人物と R15 の体は上の待機のまま
 -- - カメラを切り替える時刻に出す役者は、切り替えより先に置き、体が見える状態を待ってから切り替える（#521）。待つのは、体の
 --   素材（メッシュ・絵・立ち姿のモーション）の先読みが済むことと、その後に描いたコマの数（Config.luau の EventSceneMachi 節）。
+--   骨の体は workspace に入れてから描かれるまでに約 0.3〜0.4 秒かかる（録画で測った）ので、役者はシーンの始めに全員、
+--   立ち位置の真上の上空に入れて待たせ、出す時は動かすだけにする（machiaseru）。
 --   「描き終えた」を直に言う API は無いので、この 2 つで見る。素材は、シーンの始めに全部のカットの役者と、続けて流すシーン
 --   （tsugi）の役者の分を読み始めておく。同じ時刻のほかの手順（退場・カメラ・台詞）は台本の順のまま、待った後に進める
 -- - 待ちは上限の秒か次の手順の時刻で切り上げて切り替える（描画が止まっていても進む）。手順の時刻は開始時刻から数えるので、
@@ -106,6 +108,10 @@ type Actor = {
 	-- 素材の先読みが済んだか（読めなかった物があっても、読み終えたら true）と、読めなかった物の数
 	yometa: boolean,
 	shippai: number,
+	-- 台本の立ち位置に出ているか（出る前と退場の後は、上空で待たせる。machiaseru）
+	deta: boolean,
+	-- 体を workspace に入れた時刻（os.clock）
+	ireta: number,
 }
 
 type Playback = {
@@ -435,6 +441,8 @@ local function createActor(characterId: string): Actor?
 		nafuda = nafuda,
 		yometa = false,
 		shippai = 0,
+		deta = false,
+		ireta = os.clock(),
 	}
 	sakiyomi(actor, characterId)
 	return actor
@@ -452,18 +460,25 @@ local function liftOf(actor: Actor): number
 	return (if humanoid then humanoid.HipHeight else 2) + actor.root.Size.Y / 2
 end
 
-local function appear(playback: Playback, name: string)
+-- 出番の前の役者 name を、立ち位置の真上の上空（Config.luau の EventSceneMachi 節の Takasa）に置いて待たせる（#521）。骨の体は
+-- workspace に入れてから描かれるまでに約 0.3〜0.4 秒かかり、動かすだけなら描かれたままなので、シーンの始めに入れておく。
+-- 真上なら立ち姿の速さ（TachiKarada.hayasaOf。水平だけ）は、出す時も 0 のまま
+local function machiaseru(playback: Playback, name: string)
 	local actor = playback.actors[name]
 	local setting = playback.setting
 	local mark = if setting then setting.yakusha[name] else nil
 	if not actor or not mark then
 		return
 	end
+	actor.deta = false
 	local position = mark.Position
-	actor.model:PivotTo(CFrame.lookAt(position, position + flatten(mark.LookVector)))
-	actor.model.Parent = playback.folder
-	Ground.placeCharacter(actor.model, position.X, position.Z, position.Y + GROUND_SEARCH)
-	actor.home = actor.root.CFrame
+	actor.model:PivotTo(
+		CFrame.lookAt(position, position + flatten(mark.LookVector)) + Vector3.yAxis * Config.EventSceneMachi.Takasa
+	)
+	if not actor.model.Parent then
+		actor.model.Parent = playback.folder
+		actor.ireta = os.clock()
+	end
 	if not actor.idle then
 		actor.idle = loadTrack(actor.model, actor.idleId, Enum.AnimationPriority.Idle)
 		actor.walk = loadTrack(actor.model, actor.walkId, Enum.AnimationPriority.Movement)
@@ -474,6 +489,20 @@ local function appear(playback: Playback, name: string)
 	end
 end
 
+local function appear(playback: Playback, name: string)
+	local actor = playback.actors[name]
+	local setting = playback.setting
+	local mark = if setting then setting.yakusha[name] else nil
+	if not actor or not mark then
+		return
+	end
+	local position = mark.Position
+	actor.model:PivotTo(CFrame.lookAt(position, position + flatten(mark.LookVector)))
+	Ground.placeCharacter(actor.model, position.X, position.Z, position.Y + GROUND_SEARCH)
+	actor.home = actor.root.CFrame
+	actor.deta = true
+end
+
 local function exit(playback: Playback, name: string)
 	local actor = playback.actors[name]
 	if not actor then
@@ -482,13 +511,13 @@ local function exit(playback: Playback, name: string)
 	if actor.tween then
 		actor.tween:Cancel()
 	end
-	actor.model.Parent = nil
 	nafudaMiseru(actor, false)
+	machiaseru(playback, name)
 end
 
 -- 置いた役者 actors の体が見える状態になるまで待つ。全員の素材を読み終えてから、Config.luau の EventSceneMachi 節の Koma
 -- コマを描き、同じ数だけ物理のコマも進んだら true（立ち姿は物理を進める前に骨へ書かれ、武器種の構えのトラックは出た次の
--- コマから流れる）。jogen 秒が過ぎたか、シーンが終わったら待つのをやめて false。2 つ目は描いたコマの数
+-- コマから流れる）。体を workspace に入れてから Ireru 秒たつのも待つ（骨の体が描かれるまでの秒）。jogen 秒が過ぎたか、シーンが終わったら待つのをやめて false。2 つ目は描いたコマの数
 local function mieruMatsu(playback: Playback, actors: { Actor }, jogen: number): (boolean, number)
 	local koma = Config.EventSceneMachi.Koma
 	local shimekiri = os.clock() + jogen
@@ -502,7 +531,7 @@ local function mieruMatsu(playback: Playback, actors: { Actor }, jogen: number):
 		if not yometa then
 			yometa = true
 			for _, actor in actors do
-				yometa = yometa and actor.yometa
+				yometa = yometa and actor.yometa and os.clock() - actor.ireta >= Config.EventSceneMachi.Ireru
 			end
 			-- 読み終える前に描いたコマは、体が写っているとは限らないので数えない
 			byoga = 0
@@ -523,7 +552,7 @@ end
 -- 役者を、立ち位置から見て右へ x・前へ z スタッドの位置へ time 秒で歩かせる
 local function move(playback: Playback, step: EventScenes.Step)
 	local actor = playback.actors[step.yakusha or ""]
-	if not actor or not actor.model.Parent then
+	if not actor or not actor.deta then
 		return
 	end
 	local from = actor.root.Position
@@ -724,6 +753,7 @@ local function run(playback: Playback)
 			end
 			if actor then
 				playback.actors[name] = actor
+				machiaseru(playback, name)
 			end
 		end
 	end
@@ -757,9 +787,9 @@ local function run(playback: Playback)
 		-- 手順を進める。まだ出ていなかった役者を出したら、その役者を返す
 		local function dasu(step: EventScenes.Step): Actor?
 			local actor = if step.kind == "Appear" then playback.actors[step.yakusha or ""] else nil
-			local hatsu = actor ~= nil and actor.model.Parent == nil
+			local hatsu = actor ~= nil and not actor.deta
 			susumeru(step)
-			return if actor and hatsu and actor.model.Parent then actor else nil
+			return if actor and hatsu and actor.deta then actor else nil
 		end
 		-- カメラを切り替える束では、まだ出ていない役者を先に置き、体が見える状態を待ってから残りを進める（#521）
 		local saki: { [number]: boolean } = {}
@@ -768,7 +798,7 @@ local function run(playback: Playback)
 			for i = index, last do
 				local step = items[i].step
 				local actor = if step.kind == "Appear" then playback.actors[step.yakusha or ""] else nil
-				if actor and not actor.model.Parent then
+				if actor and not actor.deta then
 					saki[i] = true
 					if dasu(step) then
 						table.insert(oita, actor)
@@ -827,7 +857,7 @@ local function run(playback: Playback)
 		for _, actor in nafudaMachi do
 			task.spawn(function()
 				mieruMatsu(playback, { actor }, Config.EventSceneMachi.Jogen)
-				if token == myToken and actor.model.Parent then
+				if token == myToken and actor.deta then
 					nafudaMiseru(actor, true)
 				end
 			end)

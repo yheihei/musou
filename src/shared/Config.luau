@@ -1304,6 +1304,8 @@ export type ShubiChuoSection = {
 export type EventSceneMachiSection = {
 	Jogen: number,
 	Koma: number,
+	Ireru: number,
+	Takasa: number,
 }
 
 export type EventSceneYoriSection = {
@@ -7664,6 +7666,8 @@ local Config: Config = {
 	EventSceneMachi = {
 		Jogen = 0.8, -- 待つ上限の秒。過ぎたら体が見えていなくても切り替える（次の手順の時刻が先なら、そこまで）
 		Koma = 3, -- 体の素材を読み終えてから切り替えるまでに描くコマ数
+		Ireru = 0.5, -- 役者を workspace に入れてから、骨の体が描かれるまでに待つ秒（録画で、0.3 秒では空のコマが残り、0.5 秒では無い）
+		Takasa = 600, -- 出番の前の役者を待たせる、立ち位置からの高さ（スタッド。カメラに写らない上空）
 	},
 
 	-- イベントシーンの寄せたショット（#415 の PM判断 2026-12-09 17:10 の side④。シーンの欄 yori。EventScenes.yoriOf）。
