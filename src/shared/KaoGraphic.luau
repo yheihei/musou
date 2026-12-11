@@ -105,8 +105,26 @@ local definitions: { [string]: { [Hyojo]: number } } = {
 	},
 }
 
+-- 会話の立ち絵（#516。#515 の左下の大きな顔）。公式原画を kao.png より広く（肩・胸まで）正方形に切り抜き、原画の地の色を
+-- 抜いた透過の PNG（assets/faces/<ID の小文字>/tachie.png。作り方と切り抜きの値は assets/faces/prompt.md）。
+-- アセット ID は Studio MCP の upload_image で登録したときに返った値。表に無い人物は nil（呼ぶ側は顔を出さないか kao に落とす）
+local tachie: { [string]: number } = {
+	-- 伊賀4 の 6 人と咲耶・狐白・令・岩爺（2026-12-11 登録。孫市はキセルを消した版から作った）
+	KariMagoichi = 135550470156512,
+	KariBenten = 70844068219917,
+	KariNagisa = 129949869431407,
+	KariIchiya = 105186181988936,
+	KariKuon = 79840157158932,
+	KariSeori = 71168672496066,
+	KariSakuya = 82174162222774,
+	KariKohaku = 88946714151111,
+	KariRei = 84410278681255,
+	KariGanzi = 132719831934944,
+}
+
 KaoGraphic.genga = genga
 KaoGraphic.definitions = definitions
+KaoGraphic.tachie = tachie
 
 -- キャラクターの表情の画像のアセット ID。公式原画を登録していれば表情に関わらずその1枚、無ければ旧の生成画像の
 -- その表情。どちらも無ければ nil。
@@ -129,6 +147,20 @@ end
 function KaoGraphic.imageOf(characterId: string, hyojo: Hyojo): string?
 	local id = KaoGraphic.get(characterId, hyojo)
 	return if id then `rbxassetid://{id}` else nil
+end
+
+-- 会話の立ち絵のアセット ID。七の砦の 2 度目の出会い（…Ato）は、get と同じく最初の出会いの ID の絵を引く。無ければ nil
+function KaoGraphic.tachieOf(characterId: string): number?
+	local id = tachie[characterId]
+	if id then
+		return id
+	end
+	return tachie[Characters.honninOf(characterId)]
+end
+
+-- リポジトリの中の立ち絵の置き場所
+function KaoGraphic.tachiePathOf(characterId: string): string
+	return `assets/faces/{string.lower(characterId)}/tachie.png`
 end
 
 -- リポジトリの中の公式原画の置き場所
