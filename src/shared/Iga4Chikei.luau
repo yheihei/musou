@@ -42,7 +42,7 @@ local Hayashi = require("./Hayashi")
 
 local Iga4Chikei = {}
 
-Iga4Chikei.VERSION = "2026-12-10.1"
+Iga4Chikei.VERSION = "2026-12-11.1"
 Iga4Chikei.STAGE = "Iga4"
 -- Terrain の Attribute（塗った印。範囲は印 + Chikei.HANI）
 Iga4Chikei.MARK = "Iga4KeshikiChikei"
@@ -78,6 +78,9 @@ Iga4Chikei.YAMA_KATAMUKI = 1.5
 -- 端から 8〜10 で 13〜30 も立ち上がり、体とカメラが山に埋まった
 Iga4Chikei.YAMA_HANARE = {
 	{ x0 = -470, x1 = -330, z0 = 250, z1 = 500, hashi = 60, kara = 22, katamuki = 1.2 },
+	-- 本陣から西へ出る東西の区間（#496。道の北 24〜48 で 10 → 41 と立ち上がる山に、描いた地形の面が引き上げられ、体が
+	-- 頭まで埋まって見えた。当たりの面は正しい。テストプレイの中で北の山を削ると描く面が当たりの面へ戻った）
+	{ x0 = -340, x1 = -160, z0 = 440, z1 = 530, hashi = 60, kara = 22, katamuki = 1.2 },
 }
 -- 見えない壁の下と上の端（y）。地形のいちばん高い歩ける所（区画の縁）より上まで
 Iga4Chikei.MIENAI_KABE = { shita = -10, ue = 520 }
