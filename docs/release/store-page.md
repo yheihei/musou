@@ -13,12 +13,12 @@ CryptoNinja: 1000 Slash
 
 ## 2. 説明文
 
-英語 957 字（改行を含む。公式の目安は 1000 字）。1 文目は 137 字（目安は約 160 字まで）。
+英語 942 字（改行を含む。公式の目安は 1000 字。980 字あたりで切れたという古い報告があるので、余らせた）。1 文目は 137 字（目安は約 160 字まで）。
 
 ```text
 CryptoNinja: 1000 Slash is a ninja action game where you cut down hundreds of enemies in one battle, solo or in a co-op party of up to 4.
 
-Every battle is PvE. Your clan and the enemy clan fight over bases across the map, and you join in. Chain attacks into six different charge attacks, block and counter, and fill your gauge to use your ninja's Ougi. Nothing can hurt you while it lasts.
+Every battle is PvE. Two clans fight over bases across the map, and you fight for yours. Combo length decides which of six charge attacks you get. Block, counter, and fill your gauge to use your ninja's Ougi. Nothing can hurt you while it lasts.
 
 Choose your ninja:
 - Jin, shuriken and fire
@@ -32,7 +32,7 @@ Clear 4 story stages. Each win unlocks the next.
 3. Guard the siege weapons and storm Koga Castle
 4. Take on the gunners of Saika Mountain
 
-Bring up to 3 of 9 stratagems. Hide troops for an ambush, block a road with falling rocks, or set fire to an area full of enemies.
+Bring up to 3 of 9 stratagems. Hide troops for an ambush, power up in Demon Form, or restore health to your whole party.
 
 Play on computer, phone, or tablet.
 
@@ -44,7 +44,7 @@ Some 3D models and animations were made with Meshy.
 ```text
 CryptoNinja: 1000 Slash は、1 回の戦いで何百もの敵を斬り倒す忍者アクション。1 人でも、最大 4 人の協力プレイでも遊べる。
 
-戦いはすべて PvE。味方のクランと敵のクランがマップ中の拠点を奪い合う戦場に加わる。攻撃をつないで 6 種類のチャージ攻撃を出し、防いで反撃し、ゲージを溜めて忍者ごとの奥義を放つ。奥義の間は無敵。
+戦いはすべて PvE。2 つのクランがマップ中の拠点を奪い合い、自分のクランのために戦う。コンボの長さで、6 種類のチャージ攻撃のどれが出るかが決まる。防いで、反撃して、ゲージを溜めて忍者ごとの奥義を放つ。奥義の間は無敵。
 
 忍者を選ぶ:
 - 刃。手裏剣と火
@@ -58,7 +58,7 @@ CryptoNinja: 1000 Slash は、1 回の戦いで何百もの敵を斬り倒す忍
 3. 攻城兵器を守り、甲賀の城を攻め落とす
 4. 雑賀の山の鉄砲隊に挑む
 
-秘計は 9 種類から 3 つまで持ち込める。兵を潜ませて奇襲する、落石で道を塞ぐ、敵の群がる一帯を焼く。
+秘計は 9 種類から 3 つまで持ち込める。兵を潜ませて奇襲する、鬼神化で強くなる、パーティー全員の体力を回復する。
 
 パソコン、スマホ、タブレットで遊べる。
 
@@ -69,7 +69,7 @@ CryptoNinja: 1000 Slash は、1 回の戦いで何百もの敵を斬り倒す忍
 
 - Meshy の 1 行は入れる。[設計メモ](../design.md)の「Meshy と fal」が、説明欄かクレジットに書くと決めている。ゲーム内のクレジットは OtoLogic の 1 行だけで、Meshy の表記が無い。fal 経由で作ったモデルは無料プラン（CC BY 4.0、表記が要る）に当たるかがはっきりしない
 - ゲーム内のクレジットに Meshy を足したら、この行は消してよい
-- ゲームパッドは書かない。割り当てはコードにあるが、本物のコントローラーで遊んだ記録が見つからない。試した後は、端末の行を `Play on computer, phone, or tablet. Gamepads work too.` に替える
+- ゲームパッドは書かない。割り当てはコードにあるが、本物のコントローラーで遊んだ記録が見つからない。試した後は、端末の行を `Play on computer, phone, or tablet. Gamepads work too.` に替える（19 字増える）
 - 操作の一覧とハッシュタグは書かない（公式の案内が勧めていない）
 - 英語で遊べるとは書かない。伊賀3 の画面の文字と台詞に日本語が残る（#420・#421）
 
@@ -100,7 +100,7 @@ Creator Hub の Audience > Localization で入れる。
 | 設定 | 案 | 理由 |
 |---|---|---|
 | Source Language | English | 貼る文が英語。既定はアカウントの言語なので、日本語になっていないか先に見る |
-| Experience Information（名前と説明）の自動翻訳 | 入 | 訳が無い言語の人にも説明が読める。ゲーム内の文には触らない |
+| Experience Information（名前と説明）の自動翻訳 | 入 | 英語と日本語以外の人にも説明が読める。ゲーム内の文には触らない。名前と説明は 1 つの設定なので、名前も機械の訳になる。名前を英語のままにしたい言語は、名前だけ手で入れる |
 | 日本語の名前と説明 | 手で入れる | 手入力の訳は自動翻訳より優先される。説明は 2 の日本語訳を貼る。名前は下の「決めること」の 1 |
 | Automatic Text Capture（Capture text from experience UI while users play） | 切 | ゲーム内の文は自前の表（`src/shared/Moji.luau`）が日本語と英語を出し分ける。入れると、画面の文が Roblox の表に溜まり、機械の訳と二重になるおそれがある |
 | Experience Strings & Products の自動翻訳 | 全部の言語で切 | 同上 |
@@ -109,27 +109,27 @@ Creator Hub の Audience > Localization で入れる。
 切っても残ること。
 遊ぶ人が自分の設定で自動翻訳を入れていると、作者が切っていても名前・説明・ゲーム内の文が訳される。
 ゲームの画面は `AutoLocalize` を false にして防いでいる（`src/client/GengoKanri.luau:124`、頭の上の札は `src/shared/MojiFuda.luau:17`）。
-この 2 つを通らない看板やワールドの文字が残っていないかは、見ていない。
+ワールドの札のうち、攻城兵器の名前（`HeikiService.luau`）、罠の札（`WanaService.luau`）、部隊の目印（`ButaiService.luau`）は、この 2 つを通っていない。機械の訳が当たるかは試していない。
 
 ## 確かめた所
 
 「コード」は main を読んだだけ、「Studio」はテストプレイの記録、「実機」は本人が本物の端末で遊んだ記録。
-公開サーバーで確かめたものは 1 つも無い（#78）。
+実機の記録が、どのサーバーでどの版を遊んだものかは書き残していない。公開サーバーでの保存と 2 人以上の移動は未確認（#78）。
 
 | 説明の文 | 根拠 | どこまで |
 |---|---|---|
 | cut down hundreds of enemies in one battle | 伊賀1 の自動の通しで、ソロの撃破が 443 と 533、4 人の合計が 1303（[#134](https://github.com/yheihei/musou/issues/134#issuecomment-6886245691)、2026-11-14）。同時に出る敵味方の下忍は最大 160 体（`Config.luau:7419`） | Studio |
-| co-op party of up to 4 | `Config.luau:3848`（`MaxMembers = 4`）。同じ #134 で 4 クライアントの通し | Studio。本番で 2 人以上が戦場へ移る所は未確認（[checklist.md](checklist.md)、#78・#137） |
+| co-op party of up to 4 | `Config.luau:3848`（`MaxMembers = 4`）。人数の上限は初め 1 人で、リーダーが出撃前の画面で 4 人まで増やす（`src/client/Selection/ZenmenNinzu.luau`、#191）。同じ #134 で 4 クライアントの通し | Studio。本番で 2 人以上が戦場へ移る所は未確認（[checklist.md](checklist.md)、#78・#137） |
 | PvE | プレイヤーの攻撃は敵軍にだけ当たる（`src/server/Services/CombatService.luau` の頭） | コード |
 | fight over bases | `docs/design.md`「拠点・兵站線・支配エリア」、`KyotenService.luau` | Studio |
 | six charge attacks・block and counter・Ougi の間は無敵 | README「遊び方」、`Combo.luau`・`GuardCounter.luau`・`CombatService.luau` | コード |
 | 4 人の忍者と武器 | `Characters.luau:86`〜`:123`（`playable = true` は 4 人だけ）、英名は `MojiHyoNames.luau:7`〜`:10` | コード |
 | 4 story stages・勝つと次が開く | `Stages.luau` の `Iga1`・`Iga2Shin`・`Iga3`・`Iga4`（`order` 1〜4 と `next`）、`Progress.luau` | Studio（伊賀3 の勝利 → 伊賀4 が開く → 伊賀4 の勝利。[#417](https://github.com/yheihei/musou/issues/417)、2026-12-11。段は窓口で送った） |
-| 1 風魔の襲撃 | `Stages.luau` の `Iga1`（風魔襲来） | 実機（スマホ。[#145](https://github.com/yheihei/musou/issues/145#issuecomment-6385502699)） |
+| 1 風魔の襲撃 | `Stages.luau` の `Iga1`（風魔襲来） | Studio（#134 の自動の通しで勝利）。スマホ実機は [#145](https://github.com/yheihei/musou/issues/145#issuecomment-6385502699) で勝つ所まで遊んだが、ステージの名前は書いていない |
 | 2 仲間を救って燃える城から脱出 | `Dankai.luau:510` からの段（`Kyushutsu`・`Dasshutsu`） | Studio（体力を戻しながらの通しで、脱出して勝利。[#159](https://github.com/yheihei/musou/issues/159#issuecomment-7332950789)、2026-12-02） |
 | 3 攻城兵器を守って甲賀の城を攻める | `Dankai.luau:674` からの段（`Kojo`・`Honmaru`）、`Heiki.luau:188`〜`:217` | 実機（スマホ。[#319](https://github.com/yheihei/musou/issues/319)、2026-12-07） |
 | 4 雑賀の山の鉄砲隊 | `Dankai.luau:893` からの段、`Tobidogu.luau` | Studio（#417）。スマホ実機の重さは未確認（#455） |
-| 3 of 9 stratagems と 3 つの例 | `Hikei.luau` の `MOCHIKOMI_MAX`・`ORDER`、最初から全部選べる（`JukurendoService.luau` の `getLearned`）、文は `MojiHyoHikeiTokugi.luau` | コード |
+| 3 of 9 stratagems と 3 つの例 | `Hikei.luau` の `MOCHIKOMI_MAX`・`ORDER`、最初から全部選べる（`JukurendoService.luau` の `getLearned`）、文は `MojiHyoHikeiTokugi.luau`。例は場所を選ばない 3 つ（伏兵・鬼神化・全軍補給）にした。落石は伊賀1・2、大火計は伊賀1 でしか使えない（`Haichi.luau` の `rakusekiChiten`・`daikakeiChiiki`） | コード |
 | computer, phone, or tablet | `TouchControlsController.luau`、[#145](https://github.com/yheihei/musou/issues/145#issuecomment-6385502699)・[#204](https://github.com/yheihei/musou/issues/204#issuecomment-7250313991)・[#15](https://github.com/yheihei/musou/issues/15#issuecomment-7484347784) | 実機（スマホとタブレット）。パソコンは Studio |
 
 README には秘計が 8 種とあるが、2026-12-12 に全軍補給（#524）が入って 9 種になった。説明はコードの数で書いた。
