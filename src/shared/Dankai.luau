@@ -855,9 +855,9 @@ local definitions: { [string]: Teigi } = {
 --   失敗の報いは、条件つきの効果（moshi）で書き分ける。数値は Config.luau の Dankai 節の Ryo の Iga4（量の名前で引く）
 --   | 策（段） | 成功 | 失敗 |
 --   |---|---|---|
---   | 物見（Monomi。180 秒） | 祭壇の雨乞いがばれず、祭壇へ兵が来ない | 敵士気 +10、雨乞いの番に雑賀の側から祭壇へ伏せ鉄砲が 1 隊送られる（孫市の一言） |
---   | 陽動（Yodo。240 秒） | 尾根の鉄砲隊は祭壇へ来ない | 敵士気 +15、雨乞いの番に尾根の鉄砲隊の別働が祭壇へ出る |
---   | 火薬（Kayaku。240 秒） | 込め直し 3.5 → 6 秒 | 敵士気 +10、祭壇の灯の守る秒 45 → 60 |
+--   | 物見（Monomi。180 秒） | 祭壇の雨乞いがばれず、祭壇へ兵が来ない | 敵士気 +5、雨乞いの番に雑賀の側から祭壇へ伏せ鉄砲が 1 隊送られる（孫市の一言） |
+--   | 陽動（Yodo。240 秒） | 尾根の鉄砲隊は祭壇へ来ない | 敵士気 +8、雨乞いの番に尾根の鉄砲隊の別働が祭壇へ出る |
+--   | 火薬（Kayaku。240 秒） | 込め直し 3.5 → 6 秒 | 敵士気 +5、祭壇の灯の守る秒 45 → 60 |
 --   | 四方の灯（Tomoshibi） | 灯 4 つが点って、最後の祈りへ | 壊された灯は 60 秒後に出し直す（制限時間は無い） |
 --   | 最後の祈り（Inori。120 秒） | 雨。敵士気 −25・味方 +20 | 岩爺が倒れたら雨乞い失敗: 敵士気 100、三段撃ち（込め直し 1.5 秒） |
 -- - 1 段が済んだ時の「最初の一斉射撃」: 柵の列の鉄砲隊 3 つ（西・中・東の柵）が斉射の音と煙を出し（TobidoguKarauchi。
@@ -925,7 +925,7 @@ definitions.Iga4 = {
 		},
 		-- 2 物見の策: 祭壇の雨乞いを見張る物見（西の物見台・中の林・東の沢）を 3 つとも落とす（順は問わない。180 秒）→ 西の筋の
 		-- 風魔の 3 隊が動き出す（成功でも失敗でも）。成功の効果は無い（物見が残らず、雨乞いの番に祭壇へ兵が来ない。#491 で
-		-- 前の「予兆が長くなり、射線がミニマップに出る」はやめた）。失敗: 敵士気 +10（雨乞いがばれて送られる伏せ鉄砲は 4 段の
+		-- 前の「予兆が長くなり、射線がミニマップに出る」はやめた）。失敗: 敵士気 +5（雨乞いがばれて送られる伏せ鉄砲は 4 段の
 		-- 効果で出す）
 		{
 			id = "Monomi",
@@ -967,7 +967,7 @@ definitions.Iga4 = {
 				},
 			},
 		},
-		-- 3 陽動の策: 風魔が尾根口を取る（味方軍が尾根口を落とす。240 秒）。失敗: 敵士気 +15（尾根の鉄砲隊の別働は 4 段の
+		-- 3 陽動の策: 風魔が尾根口を取る（味方軍が尾根口を落とす。240 秒）。失敗: 敵士気 +8（尾根の鉄砲隊の別働は 4 段の
 		-- 効果で出す）
 		{
 			id = "Yodo",
@@ -1007,7 +1007,7 @@ definitions.Iga4 = {
 				},
 			},
 		},
-		-- 4 火薬の策: 西の火薬蔵と東の火薬蔵を落とす（順は問わない。240 秒）。成功: 込め直しが遅くなる。失敗: 敵士気 +10、
+		-- 4 火薬の策: 西の火薬蔵と東の火薬蔵を落とす（順は問わない。240 秒）。成功: 込め直しが遅くなる。失敗: 敵士気 +5、
 		-- 祭壇の灯の守る秒が長い組へ。成功でも失敗でも、雨乞いが始まる: 灯を壊しに来る隊（影分身 2 隊・イチヤが呼ぶ
 		-- 鉄砲隊）が出る。物見を落としていれば伏せ鉄砲（雨乞いがばれて送られた隊。祭壇の外の東の沢からの道に出て、南の灯へ
 		-- 歩いて来る。孫市の一言。#491）、陽動を落としていれば尾根の鉄砲隊の別働も出る
@@ -1329,7 +1329,7 @@ definitions.Iga4 = {
 			fukuhei = "TekiFuseNishi",
 			aite = { kimekata = "Saisho", kouho = { "KariAnne" } },
 			tsuyosa = "Osoi",
-			shiki = "Futsu",
+			shiki = "Karui",
 			mitame = "FuseTeppo",
 			kasanenai = true,
 		},
@@ -1340,7 +1340,7 @@ definitions.Iga4 = {
 			fukuhei = "TekiFuseHigashi",
 			aite = { kimekata = "Saisho", kouho = { "KariSakuyaRen", "KariShion" } },
 			tsuyosa = "Osoi",
-			shiki = "Futsu",
+			shiki = "Karui",
 			mitame = "FuseTeppo",
 			kasanenai = true,
 		},
@@ -1357,7 +1357,7 @@ definitions.Iga4 = {
 			fukuhei = "TekiKuonFuse1",
 			aite = { kimekata = "Saisho", kouho = { "Atoza" } },
 			tsuyosa = "Hayai",
-			shiki = "Futsu",
+			shiki = "Karui",
 			mitame = "Fukuhei",
 			nushi = "TekiKuon",
 			nushiSoba = true,
@@ -1370,7 +1370,7 @@ definitions.Iga4 = {
 			fukuhei = "TekiKuonFuse2",
 			aite = { kimekata = "Saisho", kouho = { "Aun" } },
 			tsuyosa = "Naka",
-			shiki = "Futsu",
+			shiki = "Karui",
 			mitame = "Fukuhei",
 			nushi = "TekiKuon",
 			nushiSoba = true,
@@ -1383,7 +1383,7 @@ definitions.Iga4 = {
 			fukuhei = "TekiKuonFuse3",
 			aite = { kimekata = "Saisho", kouho = { "Karma" } },
 			tsuyosa = "Osoi",
-			shiki = "Futsu",
+			shiki = "Karui",
 			mitame = "Fukuhei",
 			nushi = "TekiKuon",
 			nushiSoba = true,
