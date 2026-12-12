@@ -501,6 +501,8 @@ export type MochibaYosu = {
 	yokoMax: number?,
 	-- 並びのある隊で、印が付いて席をもらえずに後ろで待っている体の数（#425）
 	machi: number?,
+	-- 並びのある隊で、席の体が倒れてから空けたままにしている席の数（#532）
+	akete: number?,
 	-- 席の四角（narabi.shikaku）のある隊で、四角の中に立っている生きている体の数（#425。櫓の屋根の下）
 	shikaku: number?,
 }
@@ -715,6 +717,8 @@ local iwaSotoProvider: IwaSotoProvider? = nil
 -- 軍を受け、その軍の体を止める落石の岩の並びを返す関数（RakusekiService が登録する。#114。iwaSotoProvider と同じ理由で、ここからは
 -- RakusekiService を読めない）
 local iwaProvider: ((gun: Gun.Gun) -> { Rakuseki.Narabi })? = nil
+-- 持ち場の並びの席（#425）で個体が倒れた時刻（os.clock。部隊 ID → 席の番号 → 時刻）。SekiMachi 秒のあいだ席を配らない（#532）
+local sekiTaoreta: { [string]: { [number]: number } } = {}
 -- 最後に考えたときに引いた、軍ごとの、その軍の体を止める落石の岩の並び（見通しの mitooshiOf が見る。#114）
 local iwaByGun: { [Gun.Gun]: { Rakuseki.Narabi } } = { Mikatagun = {}, Tekigun = {} }
 -- 交戦中の部隊の敵軍の個体がプレイヤーを狙うか。窓口の SetKosenAggro で切り替える（確認用）
@@ -2301,6 +2305,22 @@ local function michiFukki(enemy: Enemy, now: number)
 	end
 end
 
+-- 持ち場の席（#425）をもらっている個体が倒れたら、倒れた時刻を覚えて席を返す（#532。その席は SekiMachi 秒のあいだ空けたまま）。
+-- 倒れたことの知らせ（onEnemyDied）と席を配る判断（sekiWoKubaru）の、先に気づいたほうから呼ぶ（2 度目は席が無いので何もしない）
+local function sekiDeTaoreru(enemy: Enemy)
+	local butaiId, seki = enemy.butai, enemy.mochibaSeki
+	if not butaiId or not seki then
+		return
+	end
+	local taoreta = sekiTaoreta[butaiId]
+	if not taoreta then
+		taoreta = {}
+		sekiTaoreta[butaiId] = taoreta
+	end
+	taoreta[seki] = os.clock()
+	enemy.mochibaSeki = nil
+end
+
 -- 考える間隔ごとに、敵軍の体ごとに狙うプレイヤーを決め、攻撃トークンを渡し、交戦中の部隊の個体の個体戦の相手を決めてから
 -- 動かす。味方軍の下忍の個体はプレイヤーを狙わず、攻撃トークンの候補にも入らない（部隊について歩くか、交戦中なら個体戦）。
 -- 交戦中の部隊の敵軍の個体は、Zensen 節の AggroRange 以内のプレイヤーだけを狙い、狙っている間は個体戦の相手を持たない。
@@ -2311,7 +2331,8 @@ end
 -- 番号のいちばん小さい席をもらう（HeiKumiNarabi.sekiErabu。列は穴の所で割れて、その左右に並ぶ）。もらった席が後から掛かった
 -- 個体（将が列の中へ来た・並びの向きが替わった）は、掛かったまま AnaMachi 秒が過ぎたら席を返して取り直す。
 -- 倒れた個体・並びの無い（無くなった）隊の個体・動きを止めている間は、席を返す。配る席は sekiKazuOf まで（前の Retsu 列か、
--- 席の四角の中）で、もらえなかった個体は席無しのまま後ろで待ち、次の判断で空いた席をもらう（#425）。
+-- 席の四角の中）で、もらえなかった個体は席無しのまま後ろで待ち、次の判断で空いた席をもらう（#425）。席の個体が倒れた席は、
+-- SekiMachi 秒のあいだ誰にも配らない（#532。sekiTaoreta。HeiKumiNarabi.aketeMatsu）。
 -- mochibaOf は部隊 ID から持ち場の様子を引く関数（判断の中で部隊ごとに 1 回だけ引く表）。登録が無ければ何もしない
 local function sekiWoKubaru(mochibaOf: (butaiId: string?) -> MochibaInfo?, now: number)
 	if not mochibaProvider then
@@ -2321,6 +2342,9 @@ local function sekiWoKubaru(mochibaOf: (butaiId: string?) -> MochibaInfo?, now: 
 	local motoOf: { [string]: HeiKumiNarabi.Point | false } = {}
 	local machi: { Enemy } = {}
 	for _, enemy in enemies do
+		if enemy.humanoid.Health <= 0 then
+			sekiDeTaoreru(enemy)
+		end
 		local butaiId = enemy.butai
 		local mochiba = if butaiId and aiEnabled and enemy.humanoid.Health > 0 then mochibaOf(butaiId) else nil
 		local narabi = if mochiba then mochiba.narabi else nil
@@ -2354,6 +2378,18 @@ local function sekiWoKubaru(mochibaOf: (butaiId: string?) -> MochibaInfo?, now: 
 			enemy.mochibaSeki = nil
 			enemy.mochibaKakari = nil
 			table.insert(machi, enemy)
+		end
+	end
+	-- 席の個体が倒れてから SekiMachi 秒の席は、空けたままにする（#532）
+	for butaiId, hyo in umatta do
+		local taoreta = sekiTaoreta[butaiId]
+		local mochiba = if taoreta then mochibaOf(butaiId) else nil
+		local narabi = if mochiba then mochiba.narabi else nil
+		if taoreta and narabi then
+			HeiKumiNarabi.aketeMatsu(hyo, taoreta, now, narabi.params.SekiMachi)
+			if next(taoreta) == nil then
+				sekiTaoreta[butaiId] = nil
+			end
 		end
 	end
 	-- 配れる席が無くなった隊（この判断の中では、席は埋まるだけなので、もう探さない）
@@ -2721,6 +2757,7 @@ local function onEnemyDied(enemy: Enemy)
 	end
 	enemies[enemy.model] = nil
 	aliveCount -= 1
+	sekiDeTaoreru(enemy)
 	-- 持っていた攻撃トークンは、次に考えるときに近い下忍へ渡る
 	local owner = KogekiToken.ownerOf(tokens, enemy.model.Name)
 	KogekiToken.forget(tokens, enemy.model.Name)
@@ -3254,6 +3291,10 @@ function EnemyService.mochibaYosuOf(butaiId: string): MochibaYosu
 	local function round1(value: number): number
 		return math.round(value * 10) / 10
 	end
+	local taoreta = sekiTaoreta[butaiId]
+	if narabi and taoreta then
+		yosu.akete = HeiKumiNarabi.aketeMatsu({}, table.clone(taoreta), os.clock(), narabi.params.SekiMachi)
+	end
 	for _, enemy in enemies do
 		if enemy.butai == butaiId and enemy.humanoid.Health > 0 then
 			yosu.kotai += 1
@@ -3775,6 +3816,7 @@ local function removeAll()
 		recycle(enemy)
 	end
 	table.clear(corpses)
+	table.clear(sekiTaoreta)
 	aliveCount = 0
 	-- 表に無いものがフォルダに残っていれば消す
 	enemiesFolder:ClearAllChildren()

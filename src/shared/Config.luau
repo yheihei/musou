@@ -3508,6 +3508,9 @@ export type TobidoguKumiNarabi = {
 	HakoYoyu: number,
 	AnaMachi: number,
 	MachiUshiro: number,
+	-- 省くと上限なし
+	KotaiJogen: number?,
+	SekiMachi: number,
 }
 
 -- 兵の組の銃口の火の行（#425。値の説明は下の Tobidogu 節の Kumi の Hi）
@@ -15605,6 +15608,13 @@ local Config: Config = {
 					-- 帯の元から並びの向きの後ろへの距離（スタッド）。円は今までどおり GeninKotai 節の Spread（10）。後ろの列
 					-- （Ushiro + RetsuAida = 9）と円が重ならないよう、9 + 10 より遠く
 					MachiUshiro = 22,
+					-- 1 つの隊が一度に場に出す下忍の個体の数の上限（#532。本人 2026-12-12「一度に出る人数だけ減らせばいいよ」）。構える
+					-- 4（Retsu × Yoko）+ 後ろで待つ 2。隊の兵数は減らさず、空いた個体の枠はほかの部隊へ回る（GeninKotai.luau の「出す数の
+					-- 上限」）。この組の隊すべて（鉄砲櫓・段の効果で出る隊・窮地の伏せ鉄砲・雨で斬りに来る間も）に効く。仮の値
+					KotaiJogen = 6,
+					-- 席の体が倒れてから、その席を空けたままにする秒（#532。本人「弾幕減らせるからおもしろいしょ」）。この間は隊の帯が
+					-- その分だけ減り、過ぎたら後ろで待つ体が歩いて席に入る。倒れた時だけで、部隊へ戻った体・並び直しでは待たない。仮の値
+					SekiMachi = 10,
 				},
 			},
 			-- 組ごとの銃口の火（#425。斉射の瞬間に、持ち物の銃口の Attachment（HeiKumi.JUKO）の先へ端末が出す光る部品。

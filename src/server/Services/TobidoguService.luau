@@ -79,7 +79,9 @@
 --   入ったプレイヤー（帯の中の、帯の元にいちばん近い遮られていない人。Tobidogu.kabauOf）より奥の将には当てない（どの隊の
 --   帯でも同じ。プレイヤーは今までどおり受ける。記録の kabau）。率いる将のほかに隊を乱す将（配置の欄 kashira）を倒すと、
 --   その隊も行の Midare 秒乱れる
--- - 窓口: DumpTobidogu・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu・
+-- - 組の並べ方の行に個体の数の上限（KotaiJogen。#532）がある隊は、一度に出す下忍の個体をその数までにする
+--   （GeninKotaiService.setJogenProvider）。席の体が倒れた席は SekiMachi 秒空けたままで（EnemyService）、その間は帯が減る
+-- - 窓口: DumpTobidogu・SetKumiJogen・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu・
 --   SogekiNerau・KarauchiTobidogu
 
 local HttpService = game:GetService("HttpService")
@@ -1722,6 +1724,7 @@ local function registerDebugCommands()
 			.. "止まったまま着いていない tsumari・歩いている aruki。全員が着いていれば無い）・席をもらえずに後ろで待つ machi・"
 			.. "席の四角（本山の鉄砲櫓の屋根の下）のある隊は四角の中に立つ体の数 shikaku）。"
 			.. "撃ち手（#503）: 構えた体の数 uchite・そのうち建物の撃ち口に立つ数 kuchi・体を先に出させているか yobu・"
+			.. "一度に出す個体の数の上限 jogen（#532）・kotai の中の、倒れて空けて待っている席の数 akete・"
 			.. "狙っている帯の元 moto（[x, z] の並び）。"
 			.. "kumi は端末へ知らせている隊の合図の文字列"
 			.. "（個体を出している隊だけ）、obi は出している帯の合計（上限は obiMax）、"
@@ -1821,6 +1824,8 @@ local function registerDebugCommands()
 							return kazu
 						end)(),
 						yobu = yobuOf[butai.id] == true,
+						-- 一度に出す個体の数の上限（#532。無ければ false）
+						jogen = HeiKumiNarabi.kotaiJogenOf(TobidoguService.kumiOf(butai.id)) or false,
 						moto = (function(): { { number } }
 							local list = {}
 							for _, sen in if item then item.sen else {} do
@@ -1846,6 +1851,27 @@ local function registerDebugCommands()
 				kataSogeki = kataSogeki,
 				hagemashi = hagemashi or false,
 			})
+		end
+	)
+	DebugCommand.register(
+		"SetKumiJogen",
+		"<組の ID> <1 隊の個体の数の上限か off> [席の体が倒れてから空けておく秒]",
+		"兵の組（#403。Teppo）の、1 つの隊が一度に場に出す下忍の個体の数の上限と、席の体が倒れた席を空けておく秒（#532。Config.luau の "
+			.. "Tobidogu 節の Kumi の Narabi の KotaiJogen・SekiMachi）を替える（前と比べるための確認用。off で上限なし、秒を 0 で"
+			.. "すぐ席を埋める = 前の動き。テストプレイを止めれば戻る）。Set:<上限>:<秒> を返す。組が無ければ NoKumi、値が違えば NoValue",
+		function(kumi: unknown, jogen: unknown, machi: unknown)
+			local params = HeiKumiNarabi.paramsOf(kumi)
+			if not params then
+				return "NoKumi"
+			end
+			local kazu = tonumber(jogen)
+			local byo = if machi == nil then params.SekiMachi else tonumber(machi)
+			if (jogen ~= "off" and not (kazu and kazu >= 1)) or not (byo and byo >= 0) then
+				return "NoValue"
+			end
+			params.KotaiJogen = if jogen == "off" then nil else kazu
+			params.SekiMachi = byo
+			return `Set:{if params.KotaiJogen then params.KotaiJogen else "off"}:{byo}`
 		end
 	)
 	DebugCommand.register(
@@ -2027,6 +2053,10 @@ function TobidoguService.start()
 	end)
 	-- 撃てる間、隊の下忍の個体を持ち場で構えさせる（#403）
 	EnemyService.setMochibaProvider(TobidoguService.mochibaOf)
+	-- 組に個体の数の上限のある隊（#532）は、一度に出す下忍の個体をその数までにする
+	GeninKotaiService.setJogenProvider(function(butaiId: string): number?
+		return HeiKumiNarabi.kotaiJogenOf(TobidoguService.kumiOf(butaiId))
+	end)
 	registerDebugCommands()
 	-- 段の効果 TobidoguKarauchi（#405）を受ける: 書いてある隊が、斉射の音と煙だけを出す。記録は「出した数:部隊 ID」
 	DankaiService.setKokaUke("TobidoguKarauchi", function(koka): string?

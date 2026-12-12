@@ -378,6 +378,8 @@ local kyoyoEnabled = true
 local kyoyoOverride: GeninKotai.Kyoyo? = nil
 -- 部隊が奇襲の戦いの間の伏兵部隊かを返す関数（FukuheiService が setKishuProvider で登録する）
 local kishuProvider: ((butaiId: string) -> boolean)? = nil
+-- 部隊が一度に出す個体の数の上限を返す関数（無ければ nil。TobidoguService が setJogenProvider で登録する。#532）
+local jogenProvider: ((butaiId: string) -> number?)? = nil
 -- 部隊 ID から属する軍団の ID を引く関数（GundanService が setGundanProvider で登録する。部隊の兵の体を、再編・増援で作り直した
 -- 部隊にも引き継ぐ。#383 #384）
 local gundanProvider: ((butaiId: string) -> string?)? = nil
@@ -791,6 +793,12 @@ end
 local function kishuOf(butaiId: string): boolean
 	local provider = kishuProvider
 	return kyoyoEnabled and provider ~= nil and provider(butaiId)
+end
+
+-- 部隊が一度に出す個体の数の上限を返す関数を登録する（nil で外す。TobidoguService が登録する。#532。GeninKotai.luau の「出す数の
+-- 上限」）
+function GeninKotaiService.setJogenProvider(provider: ((butaiId: string) -> number?)?)
+	jogenProvider = provider
 end
 
 -- 部隊 ID から属する軍団の ID を引く関数を登録する（nil で外す。GundanService が登録する。部隊の兵の体。#383 #384）
@@ -2317,6 +2325,8 @@ local function tick()
 			kishu = if kishuOf(butai.id) then true else nil,
 			-- 枠の優先のある部隊（#356。部隊の省ける欄）は、その数まで目標と出す順を先にする
 			saki = ButaiService.wakuSakiOf(butai.id),
+			-- 出す数の上限のある部隊（#532。鉄砲の組）は、その数まで
+			jogen = if jogenProvider then jogenProvider(butai.id) else nil,
 		})
 	end
 	-- 拠点ごとの空待ち（視界の中にも出してよい部隊）を決める

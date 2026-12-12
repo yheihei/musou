@@ -21,6 +21,7 @@
 --   体の行き先を寄せる関数（yoseru。道の障壁の通れる範囲へ寄せる MichiShohekiService.clamp）を渡すと、席を寄せた先に置き、
 --   寄せた先が四角の外の席と、前の席と Aida より近くなった席は配らない（伊賀4 の櫓の屋根は、拠点の範囲の縁から 3.5 だけ
 --   はみ出して、後ろの列が前の列の上へ寄る）
+-- - 席の体が倒れたら、その席は SekiMachi 秒のあいだ空けたままにする（aketeMatsu。#532。倒すと隊の帯が減り、しばらく戻らない）
 -- - 席を配る時（sekiErabu）は、将の体の周りの穴（円。半径に AnaYoyu を足す）と遮る物の箱（HakoYoyu 広げる）に掛かる席を
 --   飛ばし、掛からない席を番号の小さい順（= 真ん中から外へ）に使う。列は穴の所で割れて、その左右に並ぶ（穴の縁へ寄せて
 --   重ねない。飛ばした分だけ外側の席を使い、列の数は変わらない）。穴も箱も無ければ、番号の小さい順のまま。
@@ -68,6 +69,34 @@ function HeiKumiNarabi.paramsOf(kumi: unknown, section: Config.TobidoguKumi?): P
 	end
 	local hyo = (section or Config.Tobidogu.Kumi).Narabi
 	return if hyo then hyo[kumi] else nil
+end
+
+-- 組 kumi の隊が一度に場に出す下忍の個体の数の上限（#532。並べ方の行の KotaiJogen）。行が無い・欄が無い・1 より小さければ nil
+-- （上限なし）
+function HeiKumiNarabi.kotaiJogenOf(kumi: unknown, section: Config.TobidoguKumi?): number?
+	local params = HeiKumiNarabi.paramsOf(kumi, section)
+	local jogen = if params then params.KotaiJogen else nil
+	return if jogen and jogen >= 1 then math.floor(jogen) else nil
+end
+
+-- 体が倒れてから machi 秒が過ぎていない席を、席の表 umatta に埋まっている席として書く（#532。その間は誰にも配らない）。taoreta は
+-- 席の番号 → 倒れた時刻で、過ぎた席は消す。空けて待っている席の数を返す
+function HeiKumiNarabi.aketeMatsu(
+	umatta: { [number]: boolean },
+	taoreta: { [number]: number },
+	now: number,
+	machi: number
+): number
+	local kazu = 0
+	for seki, at in taoreta do
+		if now - at < machi then
+			umatta[seki] = true
+			kazu += 1
+		else
+			taoreta[seki] = nil
+		end
+	end
+	return kazu
 end
 
 -- 席 seki（1 から）の、列の番号（1 がいちばん前）と、列の中の横の番号（0 が真ん中寄り、1・2 がその左右…）。席が無ければ nil

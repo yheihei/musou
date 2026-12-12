@@ -119,6 +119,12 @@
 --   個体が倒れ続ける間、その部隊の個体がずっと出ないのを防ぐ。味方軍の目標の分は残すので、空いた枠が味方軍に先に回るのは同じ）
 -- - 欄の無い部隊だけなら、配分・出す順・補充の停止は今までと同じ（sakiOf が空なら、どの計算にも入らない）
 --
+-- 出す数の上限（ButaiState の jogen。#532。付ける側は GeninKotaiService.setJogenProvider。鉄砲の組の KotaiJogen）
+-- - 欄のある部隊の目標は、兵数と上限の小さいほう（daseruOf）まで。配る重みは兵数のまま（上限を重みにすると、大きい部隊の近くで
+--   取り分が 0 になる）。上限で出せない分の枠は、同じまとまりのほかの部隊へ兵数の比で回り、残ればほかのまとまりへ回る
+-- - 需要（mikataHeisu・tekiHeisu・yusenHeisu）と返却の数も、上限までの数で数える。部隊の兵数は変えない
+-- - 先に出す数（saki）より強い（先に出す数が上限より多くても、上限まで）。欄の無い部隊だけなら、今までと同じ配分
+--
 -- 出す位置と空待ち（ringReach・updateKaramachi。#76）
 -- - 出す位置は部隊の位置の周り（Spread の円）から選び、出し入れしてよい位置（canPop）が無ければ、Spread〜WideSpread の輪の
 --   視界の外から選ぶ（出撃メンバーの近くで正面を向いていても、横や後ろから歩いて来る）
@@ -144,7 +150,8 @@ export type Params = {
 
 -- 部隊の今の様子。present は今出している個体の数、zoen は将へ走る増援の部隊か（目標と出す順を先にする。#181）、
 -- kishu は奇襲の戦いの間の伏兵部隊か（増援と同じく先にする。#181・#113）。どちらも味方軍なら共用枠を使える。
--- saki は先に出す数（#356。冒頭の「先に出す数」。省くか 0 以下なら無い）
+-- saki は先に出す数（#356。冒頭の「先に出す数」。省くか 0 以下なら無い）、jogen は出す数の上限（#532。冒頭の「出す数の上限」。
+-- 省くか 1 より小さければ無い）
 export type ButaiState = {
 	id: string,
 	gun: Gun.Gun,
@@ -155,6 +162,7 @@ export type ButaiState = {
 	zoen: boolean?,
 	kishu: boolean?,
 	saki: number?,
+	jogen: number?,
 }
 
 -- まとまりの枠（窓口の確認用の値も含む）
@@ -168,6 +176,7 @@ export type WakuGroup = {
 	-- 共用枠 k = min(kyoyo.waku, floor(c × kyoyo.wariai))
 	kyoyo: number,
 	-- まとまりに数えた出す対象の部隊の兵数の合計（味方軍 A・敵軍 E）と、そのうち増援・奇襲中の伏兵の味方軍の部隊の兵数 Y
+	-- （出す数の上限のある部隊は、上限まで。#532）
 	mikataHeisu: number,
 	tekiHeisu: number,
 	yusenHeisu: number,
@@ -198,6 +207,8 @@ export type WakuPlan = {
 	groupOf: { [string]: number },
 	-- 部隊 ID ごとの兵数（0 以上の整数にしたもの）
 	heisuOf: { [string]: number },
+	-- 部隊 ID ごとの、個体として出せる数（兵数と、出す数の上限の小さいほう。#532）
+	daseruOf: { [string]: number },
 	-- 敵軍の部隊 ID（出す対象でない部隊も含む。渡した順）
 	tekiButai: { string },
 	-- 将へ走る増援の部隊 ID（ButaiState の zoen。#181）と、奇襲の戦いの間の伏兵部隊 ID（kishu）と、そのどちらか（yusen。目標と
@@ -276,22 +287,30 @@ end
 -- 分ける（KotaiHaibun.split と同じ）。どれでも合計は min(total, 兵数の合計)。2つ目の返り値は ids と同じ並びの先取りの数。
 -- sakiOf（先に出す数のある部隊。#356）を渡すと、先取りの次に、その部隊（yusen の部隊を除く）へ合わせて残りまで、その数（兵数まで）を
 -- 先に分け（その部隊どうしは先に出す数の比）、残りを通常の配分で分ける（その部隊は先に分けた分を除いた兵数で数える）。先に分けた
--- 分は 2つ目の返り値（先取り）には入れない（共用枠とはみ出しの数え方を変えない）。ids に sakiOf の部隊が無ければ、渡さない時と同じ
+-- 分は 2つ目の返り値（先取り）には入れない（共用枠とはみ出しの数え方を変えない）。ids に sakiOf の部隊が無ければ、渡さない時と同じ。
+-- どの段でも、重みは兵数 heisuOf、部隊ごとの上限は出せる数 daseruOf（#532。出す数の上限の無い部隊は兵数と同じ）
 local function bunpai(
 	ids: { string },
 	heisuOf: { [string]: number },
+	daseruOf: { [string]: number },
 	yusenOf: { [string]: boolean },
 	total: number,
 	limit: number?,
 	sakiOf: { [string]: number }?
 ): ({ number }, { number })
 	local whole = math.max(math.floor(total), 0)
-	local function splitOf(positions: { number }, weightOf: (number) -> number, amount: number): ({ number }, number)
-		local weights = {}
+	local function splitOf(
+		positions: { number },
+		weightOf: (number) -> number,
+		limitOf: (number) -> number,
+		amount: number
+	): ({ number }, number)
+		local weights, limits = {}, {}
 		for _, position in positions do
 			table.insert(weights, weightOf(position))
+			table.insert(limits, limitOf(position))
 		end
-		local shares = KotaiHaibun.split(weights, weights, amount)
+		local shares = KotaiHaibun.split(weights, limits, amount)
 		local given = 0
 		for _, share in shares do
 			given += share
@@ -301,6 +320,9 @@ local function bunpai(
 	local function heisuAt(position: number): number
 		return heisuOf[ids[position]]
 	end
+	local function daseruAt(position: number): number
+		return daseruOf[ids[position]]
+	end
 	local sakidori: { number } = table.create(#ids, 0)
 	local yusen = {}
 	for position, id in ids do
@@ -309,7 +331,7 @@ local function bunpai(
 		end
 	end
 	local yusenShares, given =
-		splitOf(yusen, heisuAt, if limit then math.min(whole, math.max(math.floor(limit), 0)) else whole)
+		splitOf(yusen, heisuAt, daseruAt, if limit then math.min(whole, math.max(math.floor(limit), 0)) else whole)
 	for index, position in yusen do
 		sakidori[position] = yusenShares[index]
 	end
@@ -326,6 +348,8 @@ local function bunpai(
 		if #sakiPositions > 0 then
 			local shares, sum = splitOf(sakiPositions, function(position: number): number
 				return math.min(heisuAt(position), sakiOf[ids[position]])
+			end, function(position: number): number
+				return math.min(daseruAt(position), sakiOf[ids[position]])
 			end, whole - given)
 			local list: { number } = table.create(#ids, 0)
 			for index, position in sakiPositions do
@@ -338,12 +362,14 @@ local function bunpai(
 		-- 残りは、ほかの部隊と、先取りの後に兵が残る yusen の部隊へ（limit を省けば yusen の部隊は兵数まで取っているか、残りが 0）
 		local rest = {}
 		for position, id in ids do
-			if not yusenOf[id] or heisuAt(position) > sakidori[position] then
+			if not yusenOf[id] or daseruAt(position) > sakidori[position] then
 				table.insert(rest, position)
 			end
 		end
 		local restShares = splitOf(rest, function(position: number): number
 			return heisuAt(position) - sakidori[position]
+		end, function(position: number): number
+			return daseruAt(position) - sakidori[position]
 		end, whole - given)
 		local result: { number } = table.clone(sakidori)
 		for index, position in rest do
@@ -355,12 +381,14 @@ local function bunpai(
 	local sakiList = saki
 	local rest = {}
 	for position, id in ids do
-		if not yusenOf[id] or heisuAt(position) > sakidori[position] then
+		if not yusenOf[id] or daseruAt(position) > sakidori[position] then
 			table.insert(rest, position)
 		end
 	end
 	local restShares = splitOf(rest, function(position: number): number
 		return heisuAt(position) - sakidori[position] - sakiList[position]
+	end, function(position: number): number
+		return daseruAt(position) - sakidori[position] - sakiList[position]
 	end, whole - given - sakiGiven)
 	local result: { number } = table.clone(sakidori)
 	for position in ids do
@@ -501,6 +529,7 @@ function GeninKotai.planWaku(
 	local mikataTargets: { [string]: number } = {}
 	local distances: { [string]: number } = {}
 	local heisuOf: { [string]: number } = {}
+	local daseruOf: { [string]: number } = {}
 	local presentOf: { [string]: number } = {}
 	local gunOf: { [string]: Gun.Gun } = {}
 	local tekiButai: { string } = {}
@@ -512,6 +541,8 @@ function GeninKotai.planWaku(
 	for _, entry in butai do
 		local heisu = math.max(math.floor(entry.heisu), 0)
 		heisuOf[entry.id] = heisu
+		local jogen = entry.jogen
+		daseruOf[entry.id] = if jogen and jogen >= 1 then math.min(heisu, math.floor(jogen)) else heisu
 		presentOf[entry.id] = math.max(math.floor(entry.present), 0)
 		gunOf[entry.id] = entry.gun
 		if entry.zoen then
@@ -585,14 +616,14 @@ function GeninKotai.planWaku(
 		if index then
 			local group = groups[index]
 			if gunOf[entry.id] == "Mikatagun" then
-				group.mikataHeisu += entry.heisu
+				group.mikataHeisu += daseruOf[entry.id]
 				table.insert(group.mikataButai, entry.id)
 				if yusen[entry.id] then
-					group.yusenHeisu += entry.heisu
+					group.yusenHeisu += daseruOf[entry.id]
 					table.insert(group.yusenButai, entry.id)
 				end
 			else
-				group.tekiHeisu += entry.heisu
+				group.tekiHeisu += daseruOf[entry.id]
 				table.insert(group.tekiButai, entry.id)
 			end
 		end
@@ -608,7 +639,7 @@ function GeninKotai.planWaku(
 		-- ときの先取りで数える
 		local juyo = mikataJuyoOf(group)
 		local _, sakidori =
-			bunpai(group.mikataButai, heisuOf, yusen, juyo, if group.kyoyo > 0 then group.kyoyo else nil)
+			bunpai(group.mikataButai, heisuOf, daseruOf, yusen, juyo, if group.kyoyo > 0 then group.kyoyo else nil)
 		local sakidoriMae: { [string]: number } = {}
 		local sakidoriSum = 0
 		for position, id in group.mikataButai do
@@ -631,6 +662,7 @@ function GeninKotai.planWaku(
 		local targets, sakidori = bunpai(
 			group.mikataButai,
 			heisuOf,
+			daseruOf,
 			yusen,
 			group.mikataTarget,
 			if group.kyoyo > 0 then group.kyoyo else nil,
@@ -658,6 +690,7 @@ function GeninKotai.planWaku(
 		distances = distances,
 		groupOf = groupOf,
 		heisuOf = heisuOf,
+		daseruOf = daseruOf,
 		tekiButai = tekiButai,
 		zoen = zoen,
 		kishu = kishu,
@@ -718,7 +751,7 @@ function GeninKotai.tekiTargets(plan: WakuPlan, held: { number }): TekiPlan
 		local quota = group.quota - h
 		heldResult[index] = h
 		quotas[index] = quota
-		local shares = bunpai(group.tekiButai, plan.heisuOf, plan.yusen, quota, nil, plan.sakiOf)
+		local shares = bunpai(group.tekiButai, plan.heisuOf, plan.daseruOf, plan.yusen, quota, nil, plan.sakiOf)
 		for position, id in group.tekiButai do
 			targets[id] = shares[position]
 		end
@@ -1043,16 +1076,17 @@ function GeninKotai.returnCounts(
 	if not group then
 		return 0, 0
 	end
-	local heisuList = {}
+	local heisuList, daseruList = {}, {}
 	local target = 0
 	for _, id in group.tekiButai do
 		table.insert(heisuList, plan.heisuOf[id])
+		table.insert(daseruList, plan.daseruOf[id])
 		target += teki.targets[id] or 0
 	end
 	-- 味方軍が押さえていないときの敵軍の目標の合計（tekiTargets と同じ分け方で、枠 Q をそのまま分けた合計。増援の部隊へ先に
 	-- 分けても合計は同じ）
 	local free = 0
-	for _, share in KotaiHaibun.split(heisuList, heisuList, group.quota) do
+	for _, share in KotaiHaibun.split(heisuList, daseruList, group.quota) do
 		free += share
 	end
 	local alive = present - math.max(dying, 0)
