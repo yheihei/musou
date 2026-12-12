@@ -11,4 +11,4 @@
 
 2026-12-12 に OpenAI の画像生成で制作し、透過 PNG を Roblox に登録した（`rbxassetid://133151735251819`、[#148](https://github.com/yheihei/musou/issues/148)）。[TitleController](../../../src/client/Controllers/TitleController.luau) は読み込み中に同じ名前を文字で表示する。[端末ごとの表示](../../../docs/shots/148/logo/README.md)。
 
-告知用は [刃と大軍の原画](../thumbnail/army.png) とロゴを Studio で組み、ボタンやクレジットを除いて撮影したもの。ゲームページへの掲載はしていない。
+告知用は [刃と大軍の原画](../thumbnail/army.png) とロゴを Studio で組み、ボタンやクレジットを除いて撮影したもの。2026-12-13 に[詳細ページの先頭とホームの候補](../../../docs/release/store-page.md)に登録した。

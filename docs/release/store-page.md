@@ -60,20 +60,26 @@ Some 3D models and animations were made with Meshy.
 
 ## 4. 掲載画像
 
-[詳細ページの画像](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/thumbnails) は保存後に開き直して順番を確認。ホームの出し分けは既存の 2 枚を有効のままにした。日本語のゲームページで 3 枚すべての実表示を確認。次の代替テキストは元の言語の英語で登録し、再読み込み後に照合した。
+2026-12-13、[詳細ページとホームの設定](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/thumbnails) を更新（#443）。日本語のゲームページで 5 枚の読み込みを確認。下記の順番と英語の代替テキストを保存後に照合した。追加した画像はすべて審査済み。
 
 | 用途 | 画像 | アセット ID |
 |---|---|---|
-| アイコン | [刃の顔](../../assets/store/icon/face.png) | [設定画面](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/icon) |
-| 詳細 1・ホーム | [刃と大軍](../../assets/store/thumbnail/army.png) | `138468506957775`。ゲーム内のタイトル背景にも使用 |
-| 詳細 2・ホーム | [刃とカルマ](../../assets/store/thumbnail/warning.png) | `135499131709010` |
-| 詳細 3 | [伊賀3・大手門前](../../assets/store/screens/03-iga3-gate.jpg) | `88923833456243` |
+| [アイコン](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/icon) | [刃の顔](../../assets/store/icon/face.png) | `85528479380894` |
+| 詳細 1 | [ロゴ入りの刃と大軍](../../assets/store/logo/cover-1920x1080.jpg) | `97965870254881` |
+| 詳細 2 | [伊賀1・打ち上げ](../../assets/store/screens/01-iga1-launch.jpg) | `99390702524116` |
+| 詳細 3 | [刃とカルマ](../../assets/store/thumbnail/warning.png) | `135499131709010` |
+| 詳細 4 | [伊賀1・100撃破](../../assets/store/screens/02-iga1-100-kos.jpg) | `117871325403792` |
+| 詳細 5 | [伊賀3・大手門前](../../assets/store/screens/03-iga3-gate.jpg) | `88923833456243` |
 
-1. Jin swings his sword as a ninja army charges through a moonlit bamboo grove.
-2. Jin faces a white-haired ninja. A glowing red circle marks the reach of the next attack.
-3. Jin and his allies fight for a base at the gates of Koga Castle.
+1. Jin sweeps through a ninja army beneath the moon beside the CryptoNinja: 1000 Slash logo.
+2. Jin sends a crowd of purple-clad ninja into the air beside a red torii gate.
+3. Jin faces a white-haired ninja. A glowing red circle marks the reach of the next attack.
+4. A milestone banner stretches across the screen as a burst of golden light fills the mountain pass.
+5. Jin and his allies fight for a base at the gates of Koga Castle.
 
-[伊賀1 の撮り直し 2 枚と伊賀4 の画面](../../assets/store/screens/README.md) は未掲載。伊賀4 を初日から含めるかは #417・#443 で確認する。現状のコードは伊賀3 に勝つと伊賀4 が開く。
+ホームではロゴ入りの刃と大軍（`80040259278220`）と刃とカルマ（`72277983523815`）の 2 枚を有効にした。既存の出し分け設定を更新し、両方の承認と有効状態を確認。非公開中のため、おすすめ欄での実配信は未確認。ロゴなしの旧画像（`105179052457138`）は候補から外して保持。ゲーム内のタイトル背景には引き続き[ロゴなしの原画](../../assets/store/thumbnail/army.png)（`138468506957775`）を使う。
+
+[伊賀4 の画面](../../assets/store/screens/README.md) は未掲載。伊賀4 を初日から含めるかは #417・#443 で確認する。現状のコードは伊賀3 に勝つと伊賀4 が開く。
 
 ### 動画（手元の候補、未掲載）
 
