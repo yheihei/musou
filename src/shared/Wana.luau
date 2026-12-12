@@ -37,6 +37,7 @@
 -- - 罠ごとの専用の処理は書かない。足すときはこの表の行だけ
 
 local Config = require("./Config")
+local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 local Stats = require("./Stats")
 
@@ -169,6 +170,19 @@ Wana.definitions = definitions
 
 function Wana.get(stageId: string?): StageTeigi?
 	return if stageId then definitions[stageId] else nil
+end
+
+-- 罠 teigi（ステージ stageId の行）の名前の符号（文字の表 MojiHyoHud の Wana.<ステージ>.<罠 ID>.Name。#420）。サーバーが置物の札と
+-- 秘計の知らせの発動者の名前で送り、読む画面が今の言語の名前にする。行の name は日本語の名前
+function Wana.nameFugoOf(stageId: string, teigi: Teigi): string
+	return Moji.namaeFugo(`Wana.{stageId}.{teigi.id}.Name`, teigi.name)
+end
+
+-- 置物の札の文の符号。name は罠の名前の符号（nameFugoOf）。掛かっている間は名前と耐久（切り上げ）、外れている間は名前だけ
+function Wana.fudaFugoOf(name: string, jotai: Jotai): string
+	return if jotai.kakatte
+		then Moji.fugo("Wana.Fuda.Taikyu", { name = name, taikyu = math.ceil(jotai.taikyu) })
+		else name
 end
 
 -- 罠 teigi が出ているか（#278）。danJun はステージの段の ID の並び（段階の目標の表の順）、ima は今の段の ID（全部の段が済んだ後と

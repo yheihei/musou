@@ -307,6 +307,27 @@ local gyo: { { string } } = {
 	{ "Heiki.Otose.Hitotsu", "{kyoten}を落とせ！", "Capture {kyoten}!" },
 	{ "Heiki.Otose.Futatsu", "{kyoten1}・{kyoten2}を落とせ！", "Capture both bases!" },
 	{ "Heiki.Otose.Matome", "拠点を落とせ！", "Capture the bases!" },
+	-- 守る兵器の名前（Heiki.nameFugoOf・nameOf。キーは「Heiki.<ステージ>.<兵器 ID>.Name」。#420）。頭上の帯・危機の札の {kyoten}・
+	-- ミニマップの「護衛 → {名前}」に出る。日本語は Heiki.luau の表の name と同じ。衝車は段の指示と同じ Ram。
+	-- ミニマップの 2 行目（内側 184px）に下限の 11px で入る長さにする
+	{ "Heiki.Iga3.Tosekiki.Name", "投石機", "Catapult" },
+	{ "Heiki.Iga3.Shosha.Name", "衝車", "Ram" },
+	{ "Heiki.Iga3.Hiyadai.Name", "火矢台", "Arrow Rack" },
+	{ "Heiki.Iga3.Seiro.Name", "衝車", "Ram" },
+	{ "Heiki.Iga4.TomoshibiKita.Name", "北の灯", "North Lamp" },
+	{ "Heiki.Iga4.TomoshibiHigashi.Name", "東の灯", "East Lamp" },
+	{ "Heiki.Iga4.TomoshibiMinami.Name", "南の灯", "South Lamp" },
+	{ "Heiki.Iga4.TomoshibiNishi.Name", "西の灯", "West Lamp" },
+	-- 守る兵器の頭上の帯の 2 行目（Heiki.nokoriFugoOf）
+	{ "Heiki.Nokori.Mamoru", "あと {seconds} 秒", "{seconds}s left" },
+	{ "Heiki.Nokori.Kowasareta", "再設置まで {seconds} 秒", "Redeploy in {seconds}s" },
+	{ "Heiki.Nokori.Hataraita", "作動", "Activated" },
+	-- 敵の罠の名前（Wana.nameFugoOf。キーは「Wana.<ステージ>.<罠 ID>.Name」。#420）と、置物の札。名前は罠の秘計の知らせの
+	-- {user} にも出る。日本語は Wana.luau の表の name と同じ
+	{ "Wana.Iga4.KayakuTaru.Name", "火薬樽", "Powder Kegs" },
+	{ "Wana.Iga4.NoroiKugi.Name", "呪いの釘", "Cursed Nail" },
+	{ "Wana.Iga4.Rakuseki.Name", "落石", "Rockfall" },
+	{ "Wana.Fuda.Taikyu", "{name} {taikyu}", "{name} {taikyu}" },
 	-- ミニマップの部隊の詳細（ButaiJotai）。部隊の表示名
 	{ "Minimap.Shosai.ButaiName.Fukuhei", "伏兵部隊", "Ambush Unit" },
 	{ "Minimap.Shosai.ButaiName.Shubi", "{kyoten}の守備", "{kyoten} Garrison" },

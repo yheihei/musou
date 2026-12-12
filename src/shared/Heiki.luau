@@ -354,12 +354,18 @@ function Heiki.get(stageId: string?, id: string): Teigi?
 	return nil
 end
 
--- 兵器 id の画面に出す名前（どのステージの表でも。危機の札が、出撃しているステージを知らずに引く）。無ければ nil
+-- 兵器 teigi（ステージ stageId の行）の名前の符号（文字の表 MojiHyoHud の Heiki.<ステージ>.<兵器 ID>.Name。#420）。サーバーが
+-- 頭上の帯とミニマップの「護衛 → {名前}」へ送り、読む画面が今の言語の名前にする。行の name は日本語の名前
+function Heiki.nameFugoOf(stageId: string, teigi: Teigi): string
+	return Moji.namaeFugo(`Heiki.{stageId}.{teigi.id}.Name`, teigi.name)
+end
+
+-- 兵器 id の画面に出す名前（今の言語。どのステージの表でも。危機の札が、出撃しているステージを知らずに引く）。無ければ nil
 function Heiki.nameOf(id: string): string?
-	for _, list in definitions do
+	for stageId, list in definitions do
 		for _, teigi in list do
 			if teigi.id == id then
-				return teigi.name
+				return Moji.toku(Heiki.nameFugoOf(stageId, teigi))
 			end
 		end
 	end
@@ -731,15 +737,15 @@ function Heiki.mamoruKa(teigi: Teigi, sensen: { string }?): boolean
 end
 
 -- 残り秒を画面に出す文（頭上の帯の 2 行目）。守っている間は「あと N 秒」、壊されて待つ間は「再設置まで N 秒」、
--- 働いた後は「作動」。ほかは空
-function Heiki.nokoriTextOf(state: State): string
+-- 働いた後は「作動」。ほかは空。文の符号（文字の表 MojiHyoHud の Heiki.Nokori.*。#420）で返す
+function Heiki.nokoriFugoOf(state: State): string
 	local byo = math.ceil(state.nokori)
 	if state.jotai == "Mamoru" then
-		return `あと {byo} 秒`
+		return Moji.fugo("Heiki.Nokori.Mamoru", { seconds = byo })
 	elseif state.jotai == "Kowasareta" then
-		return `再設置まで {byo} 秒`
+		return Moji.fugo("Heiki.Nokori.Kowasareta", { seconds = byo })
 	elseif state.jotai == "Hataraita" then
-		return "作動"
+		return Moji.fugo("Heiki.Nokori.Hataraita")
 	end
 	return ""
 end

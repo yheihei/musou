@@ -526,7 +526,7 @@ function HikeiService.useByJonin(
 end
 
 -- 持ち込み・使用記録を通さずに、軍 gun の秘計 hikeiId を位置 position で発動する（敵の罠。#270。WanaService）。userId は
--- 効果と知らせの発動者の ID（罠ごとに別）、name は知らせの名前。予兆（敵軍の大火計）・発動の知らせは秘計の入口と同じ。
+-- 効果と知らせの発動者の ID（罠ごとに別）、name は知らせの名前（罠の名前の符号。#420）。予兆（敵軍の大火計）・発動の知らせは秘計の入口と同じ。
 -- 使用記録・士気の「秘計を使った」は付けない（罠の士気は WanaService が決める）。発動できれば true、できなければ false と理由
 function HikeiService.useAt(
 	userId: string,

@@ -159,7 +159,7 @@ export type Params = Config.HoshinSection
 -- 水平の位置。x は東、z は南が +（ワールドの座標）
 export type Point = { x: number, z: number }
 
--- 守る置物（攻城兵器。#346）の場所と、画面に出す名前（部隊の詳細の「護衛 → {名前}」。無ければ理由だけ）
+-- 守る置物（攻城兵器。#346）の場所と、画面に出す名前の符号（Heiki.nameFugoOf。部隊の詳細の「護衛 → {名前}」。無ければ理由だけ）
 export type Okimono = { x: number, z: number, name: string? }
 
 export type Kyoten = {

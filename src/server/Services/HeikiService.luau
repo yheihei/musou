@@ -61,7 +61,7 @@
 --   1 つにつき 1 回）。兵器の欄 yagura の櫓が全部崩れるまで、その兵器は出ない（Heiki.dekiruKa を susumu と mukauKa へ渡す）
 -- - 耐久が減って危ない時（Heiki の Kiki）は、フォルダの Attribute（Heiki.KIKI_ATTRIBUTE）に連番と兵器を書く。クライアント
 --   （HikeiNoticeController）が「<名前>が危ない！ 救援を」の札を出す（守る人物の瀕死と同じ形。新しい Remote は作らない）
--- - 箱の Model の Attribute に、DisplayName・Jotai・Taikyu・MaxTaikyu・Nokori（残り秒の切り上げ）を書く
+-- - 箱の Model の Attribute に、DisplayName（名前の符号。#420）・Jotai・Taikyu・MaxTaikyu・Nokori（残り秒の切り上げ）を書く
 -- - 見た目（#303）: 箱は見えない錨（Transparency 1。頭上の帯の Adornee と PrimaryPart）で、部品の模型と働く動きは
 --   クライアントの描き手（OkimonoEgakuController）が、表の見た目の種類（Heiki.luau の欄 mitame。形は OkimonoMitame.luau）で
 --   描く。サーバーは Model の Attribute に、Mitame（見た目の種類）・Ichi（置く場所。Y は地面の高さ）・Muki（模型の正面を
@@ -100,6 +100,7 @@ local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Heiki = require(ReplicatedStorage.Shared.Heiki)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local MojiFuda = require(ReplicatedStorage.Shared.MojiFuda)
 local OkimonoMitame = require(ReplicatedStorage.Shared.OkimonoMitame)
 local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -139,6 +140,8 @@ local YAGURA_SIZE = Vector3.new(12, 30, 12)
 
 type Okimono = {
 	teigi: Heiki.Teigi,
+	-- 名前の符号（Heiki.nameFugoOf。#420）
+	mei: string,
 	state: Heiki.State,
 	-- 置く場所（ワールド）
 	x: number,
@@ -259,7 +262,7 @@ local function tsukuru(okimono: Okimono): Model
 	local y = Ground.heightAt(okimono.x, okimono.z) or 0
 	local model = Instance.new("Model")
 	model.Name = okimono.teigi.id
-	model:SetAttribute("DisplayName", okimono.teigi.name)
+	model:SetAttribute("DisplayName", okimono.mei)
 	model:SetAttribute("Mitame", okimono.teigi.mitame)
 	model:SetAttribute("Ichi", Vector3.new(okimono.x, y, okimono.z))
 	model:SetAttribute("Muki", okimono.muki)
@@ -303,7 +306,8 @@ local function tsukuru(okimono: Okimono): Model
 	billboard.StudsOffsetWorldSpace = Vector3.new(0, HAKO_SIZE.Y / 2 + OBI_TAKASA, 0)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 400
-	label("Namae", 0, 20, billboard).Text = okimono.teigi.name
+	-- 帯の文は符号で書き、見る画面が今の言語の文にする（#392・#420）
+	MojiFuda.kaku(label("Namae", 0, 20, billboard), okimono.mei)
 	local waku = Instance.new("Frame")
 	waku.Name = "Waku"
 	waku.Position = UDim2.fromOffset(0, 22)
@@ -355,7 +359,7 @@ local function utsusu(okimono: Okimono)
 	end
 	local nokori = if billboard then billboard:FindFirstChild("Nokori") else nil
 	if nokori and nokori:IsA("TextLabel") then
-		nokori.Text = Heiki.nokoriTextOf(state)
+		MojiFuda.kaku(nokori, Heiki.nokoriFugoOf(state))
 	end
 end
 
@@ -897,6 +901,7 @@ local function onStarted(info: StageService.StartInfo)
 		end
 		table.insert(okimonoList, {
 			teigi = teigi,
+			mei = Heiki.nameFugoOf(info.stageId, teigi),
 			state = Heiki.new(teigi.id),
 			x = chushin.X + teigi.x,
 			z = chushin.Z + teigi.z,
@@ -947,7 +952,7 @@ function HeikiService.ichiOf(heikiId: string): Butai.Point?
 	return { x = okimono.x, z = okimono.z }
 end
 
--- 軍 gun の兵器のうち、出て守られている（か、次に進めた時に出る）兵器の、手前の拠点 ID → 兵器の場所（ワールド）と名前
+-- 軍 gun の兵器のうち、出て守られている（か、次に進めた時に出る）兵器の、手前の拠点 ID → 兵器の場所（ワールド）と名前の符号
 -- （部隊の詳細の「護衛 → {名前}」。#346）。兵器を持たない軍と、当てはまる兵器が無い間は nil（守りに来る部隊の判断へ渡す。
 -- HoshinService）。同じ拠点が手前の兵器が 2 つあれば、表の先の兵器
 function HeikiService.machiOf(gun: Gun.Gun): { [string]: Hoshin.Okimono }?
@@ -959,7 +964,7 @@ function HeikiService.machiOf(gun: Gun.Gun): { [string]: Hoshin.Okimono }?
 		local kyoten = okimono.teigi.kyoten
 		if mukauKa(okimono) and not (result and result[kyoten]) then
 			local hyo = result or {}
-			hyo[kyoten] = { x = okimono.x, z = okimono.z, name = okimono.teigi.name }
+			hyo[kyoten] = { x = okimono.x, z = okimono.z, name = okimono.mei }
 			result = hyo
 		end
 	end

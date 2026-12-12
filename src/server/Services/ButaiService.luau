@@ -1826,7 +1826,8 @@ local function describe(butai: Butai.Butai): { [string]: any }
 		speed = speedOf[butai.id],
 		-- 待つか動く理由（Attribute の Riyu）と判断が目指す拠点、撤退で交戦から離れている残りの秒数と離れた相手
 		riyu = riyuOfButai(butai),
-		mokuhyo = mokuhyoOf[butai.id],
+		-- 護衛の判断（#346）は守る兵器の名前の符号なので、日本語の名前にして返す（拠点は ID のまま）
+		mokuhyo = Moji.tokuMoshi(mokuhyoOf[butai.id], Moji.KITEI),
 		ridatsu = if ridatsu then round(ridatsu) else nil,
 		ridatsuAite = ridatsuAite,
 		-- この出撃で、進む一歩が自分の軍を止める落石の岩を横切るので止めた回数（#99。#114 の PM判断 2026-10-24 からどの部隊も

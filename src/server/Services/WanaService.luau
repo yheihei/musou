@@ -38,6 +38,7 @@ local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
+local MojiFuda = require(ReplicatedStorage.Shared.MojiFuda)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Wana = require(ReplicatedStorage.Shared.Wana)
@@ -69,6 +70,8 @@ local KIROKU_MAX = 60
 
 type Okimono = {
 	teigi: Wana.Teigi,
+	-- 名前の符号（Wana.nameFugoOf。#420）
+	mei: string,
 	jotai: Wana.Jotai,
 	chiiki: HaichiService.LoadedDaikakei,
 	ichi: Vector3,
@@ -246,13 +249,15 @@ local function miseru(okimono: Okimono)
 	okimono.hako.Size = if kakatte then HAKO_SIZE else Vector3.new(HAKO_SIZE.X, 1, HAKO_SIZE.Z)
 	local y = okimono.ichi.Y
 	okimono.hako.CFrame = CFrame.new(okimono.ichi.X, y + okimono.hako.Size.Y / 2, okimono.ichi.Z)
-	okimono.fuda.Text = if kakatte then `{okimono.teigi.name} {math.ceil(okimono.jotai.taikyu)}` else okimono.teigi.name
+	-- 札の文は符号で書き、見る画面が今の言語の文にする（#392・#420）
+	MojiFuda.kaku(okimono.fuda, Wana.fudaFugoOf(okimono.mei, okimono.jotai))
 	okimono.fuda.TextTransparency = if kakatte then 0 else 0.5
 end
 
 local function oku(teigi: Wana.Teigi): Okimono?
 	local chiiki = HaichiService.daikakeiChiikiOf(teigi.chiiki)
-	if not chiiki then
+	local stage = stageId
+	if not chiiki or not stage then
 		return nil
 	end
 	local center = chiiki.cframe.Position
@@ -293,6 +298,7 @@ local function oku(teigi: Wana.Teigi): Okimono?
 	model.Parent = folderOf()
 	local okimono: Okimono = {
 		teigi = teigi,
+		mei = Wana.nameFugoOf(stage, teigi),
 		jotai = Wana.shoki(),
 		chiiki = chiiki,
 		ichi = ichi,
@@ -483,8 +489,7 @@ local function okosu(okimono: Okimono, dekigoto: Wana.Dekigoto, haitta: { string
 		local hikeiId, noroi = okimono.teigi.hikei, okimono.teigi.noroi
 		if hikeiId then
 			-- 地域を渡すので、どの秘計も地域の形で効く（予兆は地域の枠の点滅。#275）
-			local ok, failure =
-				HikeiService.useAt(`Wana:{id}`, okimono.teigi.name, TEKI, hikeiId, center, okimono.chiiki.id)
+			local ok, failure = HikeiService.useAt(`Wana:{id}`, okimono.mei, TEKI, hikeiId, center, okimono.chiiki.id)
 			if not ok then
 				nokosu("HatsudoShippai", `{id}:{tostring(failure)}`)
 			end

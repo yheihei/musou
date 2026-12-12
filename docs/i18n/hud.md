@@ -919,7 +919,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 櫓2つ（`Heiki.luau` の櫓の表の「搦手門の櫓」「大手門の櫓」。#311 で場所を外の門の線の内側へ動かして名前を替えた。前は「二の丸の西の櫓」「二の丸の東の櫓」）は、名前を置物の Attribute（`DisplayName`）に書くだけで、名札も知らせも無く画面に出ないので、行にしていない。
 戦況の台詞（`Serifu.luau` の `Iga3*`・`TaihiIga3`・`SaigoKarmaIga3`）は、今までの台詞と同じく表に入れていない（README の「範囲」）。
 出典は `4c590526` の時点の行である。コードを読んで書いた。画面では確かめていない。
-段の指示の 7 行（`Serifu.DankaiIga3*`）は #420 で文の表（`MojiHyoHud.luau`）へ入れた。キーと出し方は「段階の目標（伊賀2）」と同じ（`Serifu.` + 台詞 ID、サーバーは `Serifu.fugoOf` の符号を書く）。英語は一番狭い画面の見出しに下限の 14px で入る見込みの長さで、`src/shared/MojiHyoIga3.spec.luau` が日本語・英語・名前の綴り・幅の見積もりを見張る（前の訳案の長い 2 行は縮めた）。「取り返せ／落とせ」の 6 行（`Heiki.Torikaese.*`・`Heiki.Otose.*`）も #420 で表に入れた（`Heiki.torikaeseFugoOf`。サーバーは拠点の名前の符号で組んだ符号を同じ Attribute に書く）。この節のほかの行（兵器の名前と帯、罠の札）は、まだ表に入れていない（兵器の頭上の帯と罠の札の文字は `TextScaled` で、入らなければ縮む）。
+段の指示の 7 行（`Serifu.DankaiIga3*`）は #420 で文の表（`MojiHyoHud.luau`）へ入れた。キーと出し方は「段階の目標（伊賀2）」と同じ（`Serifu.` + 台詞 ID、サーバーは `Serifu.fugoOf` の符号を書く）。英語は一番狭い画面の見出しに下限の 14px で入る見込みの長さで、`src/shared/MojiHyoIga3.spec.luau` が日本語・英語・名前の綴り・幅の見積もりを見張る（前の訳案の長い 2 行は縮めた）。「取り返せ／落とせ」の 6 行（`Heiki.Torikaese.*`・`Heiki.Otose.*`）も #420 で表に入れた（`Heiki.torikaeseFugoOf`。サーバーは拠点の名前の符号で組んだ符号を同じ Attribute に書く）。兵器の名前と帯の 2 行目・罠の名前と札も #420 で表に入れた。兵器の名前は `Heiki.nameFugoOf`（危機の札とミニマップの「護衛 → {名前}」も同じ名前）、帯の 2 行目は `Heiki.nokoriFugoOf`、罠は `Wana.nameFugoOf`・`Wana.fudaFugoOf` の符号で、帯と札は `MojiFuda.kaku` で書く。帯と札の文字は `TextScaled` なので、欄に入らない英語は字が縮む。兵器の名前の英語は、ミニマップの詳細の 2 行目（`Escorting → {名前}`）に下限の 11px で入る長さにした（`BattleStatus.textWidth` の見積もり。画面では確かめていない）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -930,20 +930,27 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Serifu.DankaiIga3Okukuruwa` | 同じ（3つの曲輪を制圧した後。#343） | 奥曲輪を落とせ！ | Capture the Rear Bailey! | なし | `src/shared/Serifu.luau` の `DankaiIga3Okukuruwa`（表は `MojiHyoHud.luau`） | 訳案 | 開発の訳、奥曲輪は西の馬出し・中の櫓台・東の蔵屋敷の 3 つの拠点（names.md の `Kyoten.Iga3.OkuNishi.Name` など）。奥曲輪そのものの名前は名前の表に無いので Rear Bailey にした（#420） |
 | `Serifu.DankaiIga3Ninomaru` | 同じ（奥曲輪を制圧した後） | 衝車を守り、二の丸の拠点を 2 つ落とせ！ | Guard the Ram, take 2 baileys! | なし | `src/shared/Serifu.luau:101`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、衝車は下の `Heiki.Iga3.Seiro.Name`（#344 で井楼から替えた）、二の丸の拠点は二の丸・二の丸西・二の丸東のどれか2つ（names.md の `Kyoten.Iga3.Ninomaru.Name`・`NinoNishi`・`NinoHigashi`）、用語 拠点、日本語の数の前後の半角の空白は原文のまま。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `Guard the Ram. Take 2 Second Baileys!` で 330px） |
 | `Serifu.DankaiIga3Honmaru` | 同じ（二の丸の拠点を2つ制圧した後） | 本丸の岩爺を撃破せよ！ | Defeat Ganzi in the Inner Bailey! | なし | `src/shared/Serifu.luau:102`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、岩爺は敵軍の首領（names.md の `Character.KariGanziJo.Name`）、本丸は `Kyoten.Iga3.Honmaru.Name`、倒すと `Result.Reason.TekigunShuryoGekiha`（result.md）の勝ち |
-| `Heiki.Iga3.Tosekiki.Name` | 攻城兵器の頭上の帯の1行目と、危機の札の `{kyoten}` | 投石機 | Catapult | なし | `src/shared/Heiki.luau:123`（帯は `src/server/Services/HeikiService.luau:198`、危機の札は `src/client/Controllers/HikeiNoticeController.luau` の `watchHeiki`） | 訳案 | 仮訳、開発確認用、3段の西の手の兵器、働くと搦手門が開き二の丸の櫓2つが崩れる |
-| `Heiki.Iga3.Shosha.Name` | 同じ | 衝車 | Battering Ram | なし | `src/shared/Heiki.luau:136`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、3段の大手の兵器、働くと大手門が開く |
-| `Heiki.Iga3.Hiyadai.Name` | 同じ | 火矢台 | Fire Arrow Rack | なし | `src/shared/Heiki.luau:145`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、3段の東の手の兵器、働くと敵軍の士気が下がり水門が開く |
-| `Heiki.Iga3.Seiro.Name` | 同じ | 衝車 | Battering Ram | なし | `src/shared/Heiki.luau:159`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、6段の頭の兵器（#344 で井楼 Siege Tower から衝車に替えた。キーの Seiro は兵器の ID のまま。二の丸の櫓2つが崩れるまで出ない）、働くと二の丸門が開く |
-| `Heiki.Nokori.Mamoru` | 攻城兵器の頭上の帯の2行目（守っている間） | あと {seconds} 秒 | {seconds}s left | `{seconds}` 働くまでの残りの秒数（切り上げた整数。コードの変数は `byo`） | `src/shared/Heiki.luau:393`（帯は `src/server/Services/HeikiService.luau:256`） | 訳案 | 仮訳、開発確認用、秒の書き方は `Hud.Hogo.Time` の {seconds}s にそろえた |
-| `Heiki.Nokori.Kowasareta` | 攻城兵器の頭上の帯の2行目（壊されて出し直しを待つ間） | 再設置まで {seconds} 秒 | Redeploy in {seconds}s | `{seconds}` 出し直しまでの残りの秒数（切り上げた整数） | `src/shared/Heiki.luau:395`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、同じ場所へ耐久を満たして出し直す |
-| `Heiki.Nokori.Hataraita` | 攻城兵器の頭上の帯の2行目（働いた後） | 作動 | Activated | なし | `src/shared/Heiki.luau:397`（出すのは上と同じ） | 訳案 | 仮訳、開発確認用、働いた兵器はその出撃の間ずっと残る |
+| `Heiki.Iga3.Tosekiki.Name` | 攻城兵器の頭上の帯の1行目・危機の札の `{kyoten}`・ミニマップの詳細の「護衛 → {名前}」 | 投石機 | Catapult | なし | `src/shared/Heiki.luau` の `nameFugoOf`（表は `MojiHyoHud.luau`。帯は `src/server/Services/HeikiService.luau` の `tsukuru`、危機の札は `src/client/Controllers/HikeiNoticeController.luau` の `watchHeiki`、護衛は `HeikiService.machiOf`） | 訳案 | 仮訳、開発確認用、3段の西の手の兵器、働くと搦手門が開き二の丸の櫓2つが崩れる |
+| `Heiki.Iga3.Shosha.Name` | 同じ | 衝車 | Ram | なし | 同じ | 訳案 | 仮訳、開発確認用、3段の大手の兵器、働くと大手門が開く。段の指示（`Serifu.DankaiIga3Ninomaru`）と同じ Ram にそろえた（#420。前の訳案は Battering Ram） |
+| `Heiki.Iga3.Hiyadai.Name` | 同じ | 火矢台 | Arrow Rack | なし | 同じ | 訳案 | 仮訳、開発確認用、3段の東の手の兵器、働くと敵軍の士気が下がり水門が開く。前の訳案 Fire Arrow Rack はミニマップの 2 行目に下限の 11px で入らない見積もり（185px、内側 184px）なので短くした（#420） |
+| `Heiki.Iga3.Seiro.Name` | 同じ | 衝車 | Ram | なし | 同じ | 訳案 | 仮訳、開発確認用、6段の頭の兵器（#344 で井楼 Siege Tower から衝車に替えた。キーの Seiro は兵器の ID のまま。二の丸の櫓2つが崩れるまで出ない）、働くと二の丸門が開く。段の指示（`Serifu.DankaiIga3Ninomaru`）と同じ Ram にそろえた（#420。前の訳案は Battering Ram） |
+| `Heiki.Iga4.TomoshibiKita.Name` | 同じ（伊賀4 の祭壇の灯） | 北の灯 | North Lamp | なし | 同じ | 訳案 | 段の指示の Altar Lamps（`Serifu.DankaiIga4Tomoshibi`）にそろえた（#420） |
+| `Heiki.Iga4.TomoshibiHigashi.Name` | 同じ（伊賀4 の祭壇の灯） | 東の灯 | East Lamp | なし | 同じ | 訳案 | 段の指示の Altar Lamps（`Serifu.DankaiIga4Tomoshibi`）にそろえた（#420） |
+| `Heiki.Iga4.TomoshibiMinami.Name` | 同じ（伊賀4 の祭壇の灯） | 南の灯 | South Lamp | なし | 同じ | 訳案 | 段の指示の Altar Lamps（`Serifu.DankaiIga4Tomoshibi`）にそろえた（#420） |
+| `Heiki.Iga4.TomoshibiNishi.Name` | 同じ（伊賀4 の祭壇の灯） | 西の灯 | West Lamp | なし | 同じ | 訳案 | 段の指示の Altar Lamps（`Serifu.DankaiIga4Tomoshibi`）にそろえた（#420） |
+| `Heiki.Nokori.Mamoru` | 攻城兵器の頭上の帯の2行目（守っている間） | あと {seconds} 秒 | {seconds}s left | `{seconds}` 働くまでの残りの秒数（切り上げた整数。コードの変数は `byo`） | `src/shared/Heiki.luau` の `nokoriFugoOf`（帯は `src/server/Services/HeikiService.luau` の `utsusu`） | 訳案 | 仮訳、開発確認用、秒の書き方は `Hud.Hogo.Time` の {seconds}s にそろえた |
+| `Heiki.Nokori.Kowasareta` | 攻城兵器の頭上の帯の2行目（壊されて出し直しを待つ間） | 再設置まで {seconds} 秒 | Redeploy in {seconds}s | `{seconds}` 出し直しまでの残りの秒数（切り上げた整数） | `src/shared/Heiki.luau` の `nokoriFugoOf`（帯は `src/server/Services/HeikiService.luau` の `utsusu`） | 訳案 | 仮訳、開発確認用、同じ場所へ耐久を満たして出し直す |
+| `Heiki.Nokori.Hataraita` | 攻城兵器の頭上の帯の2行目（働いた後） | 作動 | Activated | なし | `src/shared/Heiki.luau` の `nokoriFugoOf`（帯は `src/server/Services/HeikiService.luau` の `utsusu`） | 訳案 | 仮訳、開発確認用、働いた兵器はその出撃の間ずっと残る |
 | `Heiki.Torikaese.Hitotsu` | 段の目標の文（今の段の番の攻城兵器が、取り返された手前の拠点を待っている間。残す目標の枠・目標の行） | {kyoten}を取り返せ！ | Retake {kyoten}! | `{kyoten}` 兵器の手前の拠点の名前（names.md の `Kyoten.*.Name`） | `src/shared/Heiki.luau` の `torikaeseFugoOf`（表は `MojiHyoHud.luau`。出すのは `src/server/Services/DankaiService.luau` の `publish`） | 訳案 | 仮訳、開発確認用、#300。拠点が味方軍に戻ると元の段の文へ戻る |
 | `Heiki.Torikaese.Futatsu` | 同じ（待たれている拠点が 2 つ） | {kyoten1}・{kyoten2}を取り返せ！ | Retake both bases! | `{kyoten1}`・`{kyoten2}` 拠点の名前（兵器の表の順。英語は使わない） | 同じ（名前を「・」でつなぐ） | 訳案 | 仮訳、開発確認用、英語は名前を並べると一番狭い画面の見出しに 14px で入らない（約 250〜330px）ので名前を書かない（#420。対象は目標の光とミニマップの輪。`Moji.spec.luau` の `KOTONARU`） |
 | `Heiki.Torikaese.Matome` | 同じ（待たれている拠点が 3 つ以上） | 拠点を取り返せ！ | Retake the bases! | なし | 同じ（`TORIKAESE_NARABERU` を超えたら名前を並べない） | 訳案 | 仮訳、開発確認用 |
 | `Heiki.Otose.Hitotsu` | 段の目標の文（待たれている拠点に、この出撃で 1 度も落としていない拠点が混じる間） | {kyoten}を落とせ！ | Capture {kyoten}! | `{kyoten}` 拠点の名前 | 同じ（`ubawareta` が false） | 訳案 | 仮訳、開発確認用、#300。動詞は段の文「前線の陣を落とせ！」の訳にそろえる |
 | `Heiki.Otose.Futatsu` | 同じ（2 つ） | {kyoten1}・{kyoten2}を落とせ！ | Capture both bases! | `{kyoten1}`・`{kyoten2}` 拠点の名前（英語は使わない） | 同じ | 訳案 | 仮訳、開発確認用、英語は上と同じく名前を書かない（#420） |
 | `Heiki.Otose.Matome` | 同じ（3 つ以上） | 拠点を落とせ！ | Capture the bases! | なし | 同じ | 訳案 | 仮訳、開発確認用 |
-| `Wana.Fuda.Taikyu` | 敵の罠の置物の札（罠が掛かっている間） | {name} {taikyu} | {name} {taikyu} | `{name}` 罠の名前（罠の表 `Wana.luau` の行の `name`。今は罠の行を持つステージが無い。#342）、`{taikyu}` 置物の耐久（切り上げた整数） | `src/server/Services/WanaService.luau:90` | 訳案 | 開発確認用、外れている間は名前だけを出す、語順は変えない |
+| `Wana.Fuda.Taikyu` | 敵の罠の置物の札（罠が掛かっている間） | {name} {taikyu} | {name} {taikyu} | `{name}` 罠の名前の符号（下の `Wana.Iga4.*.Name`）、`{taikyu}` 置物の耐久（切り上げた整数） | `src/shared/Wana.luau` の `fudaFugoOf`（書くのは `src/server/Services/WanaService.luau` の `miseru`） | 訳案 | 外れている間は名前だけを出す、語順は変えない |
+| `Wana.Iga4.KayakuTaru.Name` | 敵の罠の置物の札と、罠の秘計の知らせの `{user}` | 火薬樽 | Powder Kegs | なし | `src/shared/Wana.luau` の `nameFugoOf` | 訳案 | 樽の山なので複数形、火薬蔵の Powder Stores と同じ Powder（#420） |
+| `Wana.Iga4.NoroiKugi.Name` | 敵の罠の置物の札 | 呪いの釘 | Cursed Nail | なし | 同じ | 訳案 | 台詞の cursed nail（serifu-iga4.md の `Serifu.Iga4NoroiKugi`）と同じ（#420） |
+| `Wana.Iga4.Rakuseki.Name` | 敵の罠の置物の札と、罠の秘計の知らせの `{user}` | 落石 | Rockfall | なし | 同じ | 訳案 | 秘計の落石（`Hikei.Rakuseki.Name`）と同じ（#420） |
 
 ### 段階の目標（伊賀4）
 
