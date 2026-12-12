@@ -3,7 +3,7 @@
 -- 上忍が無限にわいて来る。1人目の岩爺が倒された後は、1分間に1回咲耶、こはくのどれかが左側の敵拠点から無限に来るように
 -- したい。重複出撃はなし。出撃のときにこはくのセリフで…」）を戦場につなぐ。表は ReplicatedStorage.Shared.Dankai の
 -- oiteMugen、判断は Shared.OiteMugen、数値は Config.luau の OiteMugen 節。ステージ ID では分けない（表のあるステージで動く）。
--- 敵の将は「イベント以外で再出撃しない」（Stages.luau の tekiHojuNashi）ので、その例外のイベント。
+-- 敵の将は「イベント以外で再出撃しない」（Stages.luau の tekiSaikiNashi）ので、その例外のイベント。
 --
 -- - 表のあるステージへ出撃したら（StageService.started）記録を作り、ロビーへ戻ったら手放す
 -- - 始まりの段が済んだら（DankaiService.sunda）数え始め、戦闘のフェーズの間、間隔ごとに 1 回判断する（OiteMugen.susumu）

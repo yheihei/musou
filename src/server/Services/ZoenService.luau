@@ -955,7 +955,7 @@ function ZoenService.step(current: Gundan.State, gundan: Gundan.Gundan, jonin: J
 		addKiroku({ jikoku = round(now - startedAt), gundan = gundan.id, kind = kind })
 		log(message)
 	end
-	local michi = HoshinService.zoenMichiOf(jonin.id, ledId, Config.Zoen.Kyori)
+	local michi = HoshinService.zoenMichiOf(jonin.id, ledId, Config.Zoen.Kyori, true)
 	if not michi then
 		-- 本陣へ戻る道筋が無い。手配を外し、次の間隔で確かめ直す。兵站線ではつながっていて、落石の岩（自軍が落とした岩も）で
 		-- 道が塞がれているだけなら孤立と分ける（IwaMichi。#114 の PM判断 2026-10-24 15:45。増援を岩の向こうに出さないのは同じ）

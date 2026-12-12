@@ -2782,7 +2782,8 @@ end
 -- - 本陣へたどれなければ nil。孤立（#102 の攻略の部隊の孤立と同じ。相手の拠点を通らずに本陣へつながった自分の軍の拠点へたどれない）
 --   のときと、落石の岩（自軍が落とした岩も）で道が塞がれているだけのとき（兵站線はつながっている。zoenIwaDake。#114 の PM判断
 --   2026-10-24 15:45）がある。どちらも増援を岩の向こうに出さない。一覧に軍の本陣が無ければ（孤立を判断しない）、たどれる自分の軍の
---   拠点から選ぶ
+--   拠点から選ぶ。koritsuMinai を渡して、軍の拠点が孤立として扱わない拠点（koritsuNashi。#212）の時も同じ（#536。伊賀2 の敵の将は
+--   閉じた門と味方拠点で本陣から切れているので、一番近い自分の軍の拠点への道から増援を出す。たどれる拠点が無ければ出さない）
 -- - 本陣への道筋が kyori より長ければそれを返す（後方寄り）。将が本陣の近くにいて短ければ、たどれるほかの自分の軍の拠点のうち、
 --   道筋が kyori より長いものの道のりが一番近い拠点、それも無ければ一番長い道筋を返す（足元に湧かせない。決めるのは Zoen.shutsugenOf）
 -- - 点の並びは将の位置から始め、今いる道の上なら道の経由点に沿って端の拠点へ、まっすぐ向かう拠点ならその中心へ、拠点から次の拠点へは
@@ -2792,7 +2793,8 @@ function Hoshin.zoenMichi(
 	walker: Butai,
 	kyotenList: { Kyoten },
 	tsunagariList: { Tsunagari },
-	kyori: number
+	kyori: number,
+	koritsuMinai: boolean?
 ): ZoenMichi?
 	local byId = indexById(kyotenList)
 	local gun = walker.gun
@@ -2807,11 +2809,18 @@ function Hoshin.zoenMichi(
 		return points
 	end
 	local honjin = honjinOf(kyotenList, gun)
-	if honjin then
-		if dist[honjin] == nil then
-			-- 本陣へたどれない（孤立）
+	if honjin and dist[honjin] == nil then
+		-- 本陣へたどれない。孤立として扱わない拠点の軍なら、下でたどれる自分の軍の拠点から選ぶ。ほかは孤立
+		local minai = false
+		if koritsuMinai then
+			for _, kyoten in kyotenList do
+				minai = minai or (kyoten.gun == gun and kyoten.koritsuNashi == true)
+			end
+		end
+		if not minai then
 			return nil
 		end
+	elseif honjin then
 		local points = pathTo(honjin)
 		if lengthOf(points) >= kyori then
 			return { kyoten = honjin, points = points }

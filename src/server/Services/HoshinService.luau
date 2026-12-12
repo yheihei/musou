@@ -1193,7 +1193,7 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 			-- 増援で進軍を続ける上忍は、配置で率いた部隊の方針と担当の拠点のまま（#181 の PM判断 2026-10-23 00:38）
 			local butaiId = haichiButaiOf[jonin.id]
 			local entry = if butaiId then entries[butaiId] else nil
-			-- 敵軍に予備兵を持たせないステージ（Stages.luau の tekiHojuNashi。#159）では、兵が尽きた将は予備兵が無いので突撃に
+			-- 敵軍の将を再出撃させないステージ（Stages.luau の tekiSaikiNashi。#159）では、兵も予備兵も尽きた将は突撃に
 			-- なる。防衛・救援の将（五の砦の岩爺、七の砦の 3 人）が持ち場を離れて攻めに出ないよう、配置の方針と担当の拠点の
 			-- まま判断する（増援で進軍を続ける将と同じ判断。攻略の将は今までどおり突撃）
 			local mode = tanki :: string
@@ -1201,7 +1201,7 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 				mode == "Totsugeki"
 				and entry ~= nil
 				and entry.hoshin ~= "Koryaku"
-				and Stages.tekiHojuNashiKa(StageService.getStage())
+				and Stages.tekiSaikiNashiKa(StageService.getStage())
 			then
 				mode = "Zoen"
 			end
@@ -1542,9 +1542,15 @@ end
 
 -- 増援の道筋（#181 の PM判断 2026-10-23 00:38。Hoshin.zoenMichi）。将の側の入力（shoWalkerOf。率いる部隊があれば部隊、無ければ上忍）
 -- から、相手の拠点を通らずに本陣へ戻る道筋を求める。将の今いる道に、将の軍を止める落石の岩があれば、岩を越えずに向かえる側から
--- 測る（#99 の PM判断 2026-10-23 17:45。増援を岩の向こうに出さない）。kyori は増援を出す道のりの目安。孤立（本陣へたどれない）か、
+-- 測る（#99 の PM判断 2026-10-23 17:45。増援を岩の向こうに出さない）。kyori は増援を出す道のりの目安。koritsuMinai を渡すと、
+-- 孤立として扱わないステージでは本陣へたどれなくても道筋を返す（#536。増援を出す時だけ渡す）。孤立（本陣へたどれない）か、
 -- 上忍も部隊もいないか、戦闘のフェーズでなければ nil
-function HoshinService.zoenMichiOf(joninId: string, butaiId: string?, kyori: number): Hoshin.ZoenMichi?
+function HoshinService.zoenMichiOf(
+	joninId: string,
+	butaiId: string?,
+	kyori: number,
+	koritsuMinai: boolean?
+): Hoshin.ZoenMichi?
 	if StageService.getPhase() ~= "Battle" then
 		return nil
 	end
@@ -1552,7 +1558,7 @@ function HoshinService.zoenMichiOf(joninId: string, butaiId: string?, kyori: num
 	if not walker then
 		return nil
 	end
-	return Hoshin.zoenMichi(walker, kyotenInputs(), tsunagariInputs(), kyori)
+	return Hoshin.zoenMichi(walker, kyotenInputs(), tsunagariInputs(), kyori, koritsuMinai)
 end
 
 -- 増援の道筋（zoenMichiOf）が無いとき、それが孤立でなく、落石の岩（自軍が落とした岩も）で道が塞がれているだけか（Hoshin.zoenIwaDake。

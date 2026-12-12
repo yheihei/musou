@@ -76,11 +76,13 @@ export type Stage = {
 	-- このステージに出る首領の基本の能力値に組の倍率が掛かる（Jonin.entriesOf）。人物でなくステージに書くので、同じ人物の
 	-- ほかのステージの値は変わらない。省いた軍は、敵軍の名前のある首領なら既定の組（Stats 節の TsuyosaKihon。#483）、ほかは 1 倍
 	shuryoTsuyosa: { mikatagun: string?, tekigun: string? }?,
-	-- 敵軍に予備兵を持たせないか（#159 の PM判断 2026-11-21、本人「敵の兵力はかなり多くしつつ、イベント以外で
-	-- 再出撃しない」）。true のステージでは、敵軍の軍団は開始時も段の効果で出たときも予備兵 0（将の再起・増援なし）。
+	-- 敵軍の将を再出撃させないか（#159 の PM判断 2026-11-21、本人「敵の兵力はかなり多くしつつ、イベント以外で
+	-- 再出撃しない」）。true のステージでは、敵軍の上忍の軍団は開始時も段の効果で出たときも、加勢の上忍も、再起させない軍団
+	-- （Haichi.luau の部隊の saikiNashi と同じ）になる。予備兵は持ってよく、増援は来る（#536 の本人の決定 2026-12-13
+	-- 「予備兵で増援」。前は予備兵も 0 だった。倍率は Config.luau の Gundan 節の YobiheiRateStage）。
 	-- 拠点の守備は伊賀1 と同じく無償で補充される（本人 2026-11-21 夜「無限に出てほしい。じゃないと落とせない」）。
-	-- 味方軍は今までどおり。将の兵はそのぶん Config.luau の Butai 節の兵数に厚く置く
-	tekiHojuNashi: boolean?,
+	-- 味方軍は今までどおり
+	tekiSaikiNashi: boolean?,
 	-- 付いてくる人物（Dankai.luau の tsuiju）それぞれに、有限の味方軍の部隊を付けるか（#159 の PM判断 2026-11-21 18:58、
 	-- 本人「レイ、あんね、ゆい、しおんにも兵力」）。部隊は将なし・帳簿の外で、兵数と交戦の範囲は Config.luau の Tsuiju 節の
 	-- Butai。出撃メンバーが近くにいる間だけ交戦し、拠点の攻め手・守り手には数えない（TsuijuService が足して動かす）
@@ -289,9 +291,9 @@ local definitions: { [string]: Stage } = {
 		-- やりにくい」）。拠点の広場とつながりの道の外側に、出撃の間だけ柵と石垣を置く（伊賀1 と同じ仕組み・同じ値）。
 		-- 兵站だけのつながりは道ではないので、通路にならない
 		michiShoheki = true,
-		-- 敵軍の将は予備兵なし（倒したら戻らず、増援も出ない）。拠点の守備は伊賀1 と同じく無償で補充される。
+		-- 敵軍の将は倒したら戻らない（予備兵からの増援は来る。#536）。拠点の守備は伊賀1 と同じく無償で補充される。
 		-- 例外のイベントは、八の砦から出る無限の追手だけ（#212 の本人の依頼 2026-11-29。Dankai.luau の oiteMugen）
-		tekiHojuNashi = true,
+		tekiSaikiNashi = true,
 		-- 首領ハヤテは本陣にとどまらず、リーダーに付いて救出へ行く
 		shuryoDoko = true,
 		-- 同行するハヤテの体力の上限は、付いてくる 4 人（600）より少し上（#228。倍率は Config.luau の Stats 節の TsuyosaKumi）
@@ -645,11 +647,10 @@ function Stages.goeiButaiKa(stageId: string?): boolean
 	return stage ~= nil and stage.goeiButai == true
 end
 
--- ステージ stageId が、敵軍に予備兵と拠点の無償の補充を持たせないステージか（ステージの定義の tekiHojuNashi）。ステージが
--- 無ければ false
-function Stages.tekiHojuNashiKa(stageId: string?): boolean
+-- ステージ stageId が、敵軍の将を再出撃させないステージか（ステージの定義の tekiSaikiNashi）。ステージが無ければ false
+function Stages.tekiSaikiNashiKa(stageId: string?): boolean
 	local stage = if stageId then definitions[stageId] else nil
-	return stage ~= nil and stage.tekiHojuNashi == true
+	return stage ~= nil and stage.tekiSaikiNashi == true
 end
 
 -- ステージ stageId が、プレイヤーに兵站切断を掛けないステージか（ステージの定義の playerSetsudanNashi）。ステージが無ければ

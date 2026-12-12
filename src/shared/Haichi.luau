@@ -107,6 +107,9 @@ export type Butai = {
 	-- 兵数・予備兵・増援・攻め方は変えない）。上忍の部隊にだけ書ける。省くと今までどおり再起する。待つ部隊（machi）にも書ける
 	-- （13:45 の PM判断で、Iga2Shin の五の砦の 3 人にも付けた）
 	saikiNashi: boolean?,
+	-- 軍団に予備兵を持たせない部隊か（#536）。増援も再起も無く、兵は配置の兵数だけ。出るたびに同じ兵数で出し直す無限の追手の枠に
+	-- 書く。上忍の部隊にだけ書ける。省くとステージと軍の倍率（Config.luau の Gundan 節の YobiheiRate・YobiheiRateStage）で持つ
+	yobiheiNashi: boolean?,
 	-- 率いる上忍が再起してよい回数（#366 の本人の依頼 2026-12-06「一回ぐらい再出撃してほしい」）。0 以上の整数。書くと、
 	-- この回数だけ今までどおり再起し（撃破から Config.luau の Gundan 節の SaikiDelay 秒、予備兵から。知らせは「一時退避」→
 	-- 「再出撃」）、使い切った後の撃破は再起させない部隊（saikiNashi）と同じになる（予備兵を敗走の損耗にして退場、
@@ -721,6 +724,7 @@ definitions.Iga2Shin = {
 			hoshin = "Koryaku",
 			kyoten = "Toride8",
 			machi = true,
+			yobiheiNashi = true,
 			tsuyosa = "Oite",
 		},
 		{
@@ -730,6 +734,7 @@ definitions.Iga2Shin = {
 			hoshin = "Koryaku",
 			kyoten = "Toride8",
 			machi = true,
+			yobiheiNashi = true,
 			tsuyosa = "Oite",
 		},
 	},
@@ -2609,6 +2614,12 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 			table.insert(
 				problems,
 				`再起させない部隊 {butai.id} に率いる上忍がいない（再起するのは上忍だけ）`
+			)
+		end
+		if butai.yobiheiNashi and not butai.jonin then
+			table.insert(
+				problems,
+				`予備兵を持たせない部隊 {butai.id} に率いる上忍がいない（上忍の軍団だけ）`
 			)
 		end
 		local saikiKaisu = butai.saikiKaisu

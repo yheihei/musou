@@ -460,9 +460,6 @@ export type State = {
 	-- true の間は、拠点の補充と守備の部隊は予備兵を使わずに無償で出し（kyotenHoju・kyotenShubi）、総兵力・開始時の総兵力・
 	-- 損耗の内訳は上忍の軍団だけを数える（首領と守備の軍団＝拠点の兵は入れない）
 	kyotenMugen: boolean,
-	-- 予備兵を持たない軍（Stages.luau の tekiHojuNashi のステージの敵軍。#159。fromHaichi が入れる。無ければ nil）。
-	-- この軍の軍団は予備兵 0 で作る（将の再起・増援なし）。拠点の兵は今までどおり帳簿から切り離す（無償の補充。本人 2026-11-21 夜）
-	hojuNashi: { [Gun.Gun]: boolean }?,
 	kiroku: Kiroku,
 }
 
@@ -804,16 +801,11 @@ local function mugenMotoOf(state: State, kyotenId: string, gun: Gun.Gun): Gundan
 	return if moto and moto.gun == gun then state.gundan[moto.gundan] else Gundan.shubiOf(state, kyotenId, gun)
 end
 
--- 軍 gun の拠点の兵を、帳簿の予備兵から切り離しているか（state.kyotenMugen）。予備兵を持たない軍（state.hojuNashi）の拠点も
+-- 軍 gun の拠点の兵を、帳簿の予備兵から切り離しているか（state.kyotenMugen）。将を再出撃させないステージの敵軍の拠点も
 -- 切り離す（本人 2026-11-21 夜「拠点は兵数とかないって想定」「無限に出てほしい。じゃないと落とせない」「伊賀1はそうなってた」。
--- 予備兵を持たないのは将の軍団だけで、拠点は伊賀1 と同じく耐久が 0 になるまで無償で兵を出す）
+-- 再出撃しないのは将の軍団だけで、拠点は伊賀1 と同じく耐久が 0 になるまで無償で兵を出す）
 local function mugenKa(state: State, _gun: Gun.Gun): boolean
 	return state.kyotenMugen
-end
-
--- 軍 gun が予備兵を持たない軍か（state.hojuNashi）
-local function nashiKa(state: State, gun: Gun.Gun): boolean
-	return state.hojuNashi ~= nil and state.hojuNashi[gun] == true
 end
 
 -- ステージ stageId の軍 gun の、開始時の予備兵の倍率（#534。YobiheiRateStage の行。無ければ kihon、それも省くと YobiheiRate）
@@ -824,8 +816,10 @@ function Gundan.yobiheiRateOf(stageId: string, gun: Gun.Gun, params: Params?, ki
 	return rate or kihon or p.YobiheiRate
 end
 
--- ステージ stageId の、上忍が率いる配置の部隊 butai（兵数 heisu）の、上忍の軍団の中身。nashi なら予備兵 0（予備兵を持たない軍）
-local function joninSpecOf(stageId: string, butai: Haichi.Butai, heisu: number, p: Params, nashi: boolean?): AddSpec
+-- ステージ stageId の、上忍が率いる配置の部隊 butai（兵数 heisu）の、上忍の軍団の中身。敵軍の将を再出撃させない
+-- ステージ（Stages.luau の tekiSaikiNashi。#159 #536）の敵軍は、どの部隊も再起させない軍団にする。予備兵を持たない部隊
+-- （Haichi.luau の yobiheiNashi）は予備兵 0
+local function joninSpecOf(stageId: string, butai: Haichi.Butai, heisu: number, p: Params): AddSpec
 	-- 加勢の上忍の軍団（#134）の倍率は、ステージの表に行が無ければ Config.luau の KaseiJonin 節の割合
 	local kihon = if Haichi.isKaseiButai(butai.id) then Config.KaseiJonin.YobiheiRate else nil
 	return {
@@ -837,8 +831,8 @@ local function joninSpecOf(stageId: string, butai: Haichi.Butai, heisu: number, 
 		saihenMax = heisu,
 		heisu = { [butai.id] = heisu },
 		butai = butai.id,
-		yobihei = if nashi then 0 else count(heisu * Gundan.yobiheiRateOf(stageId, butai.gun, p, kihon)),
-		saikiNashi = butai.saikiNashi,
+		yobihei = if butai.yobiheiNashi then 0 else count(heisu * Gundan.yobiheiRateOf(stageId, butai.gun, p, kihon)),
+		saikiNashi = butai.saikiNashi or (butai.gun == "Tekigun" and Stages.tekiSaikiNashiKa(stageId)),
 		saikiKaisu = butai.saikiKaisu,
 		saikiSaki = butai.saikiSaki,
 	}
@@ -862,10 +856,7 @@ function Gundan.dasuMachi(
 			if not value or value <= 0 then
 				return `部隊 {butaiId} の兵数が Config.Butai.Heisu に無い`
 			end
-			local _, problem = Gundan.add(
-				state,
-				joninSpecOf(haichi.stageId, butai, count(value), paramsOf(params), nashiKa(state, butai.gun))
-			)
+			local _, problem = Gundan.add(state, joninSpecOf(haichi.stageId, butai, count(value), paramsOf(params)))
 			return problem
 		end
 	end
@@ -884,9 +875,6 @@ function Gundan.fromHaichi(
 	local p = paramsOf(params)
 	local state = Gundan.new()
 	state.kyotenMugen = p.KyotenHojuMugen
-	if Stages.tekiHojuNashiKa(haichi.stageId) then
-		state.hojuNashi = { Tekigun = true }
-	end
 	local problems: { string } = {}
 	local kyotenOf: { [string]: Haichi.Kyoten } = {}
 	for _, kyoten in haichi.kyoten do
@@ -921,7 +909,7 @@ function Gundan.fromHaichi(
 		end
 		local heisu = count(value)
 		if butai.jonin then
-			addOrReport(joninSpecOf(haichi.stageId, butai, heisu, p, nashiKa(state, butai.gun)))
+			addOrReport(joninSpecOf(haichi.stageId, butai, heisu, p))
 		else
 			local honjin = isHonjinOf(butai.kyoten, butai.gun)
 			addOrReport({
@@ -933,9 +921,7 @@ function Gundan.fromHaichi(
 				saihenMax = heisu,
 				heisu = { [butai.id] = heisu },
 				butai = nil,
-				yobihei = if nashiKa(state, butai.gun)
-					then 0
-					else count(heisu * Gundan.yobiheiRateOf(haichi.stageId, butai.gun, p)),
+				yobihei = count(heisu * Gundan.yobiheiRateOf(haichi.stageId, butai.gun, p)),
 			})
 		end
 	end
@@ -954,9 +940,7 @@ function Gundan.fromHaichi(
 			saihenMax = max,
 			heisu = nil,
 			butai = nil,
-			yobihei = if nashiKa(state, kyoten.gun)
-				then 0
-				else count(Haichi.shokiHeiryokuOf(haichi.stageId, kyoten.gun, count(max * (1 + rate)))),
+			yobihei = count(Haichi.shokiHeiryokuOf(haichi.stageId, kyoten.gun, count(max * (1 + rate)))),
 		})
 	end
 	return state, problems

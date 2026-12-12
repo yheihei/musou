@@ -194,6 +194,10 @@ test("配置の兵数が Config に無い部隊は帳簿に入れず、問題と
 	expect(Gundan.yobiheiRateOf("Bai", "Tekigun", PARAMS, 3)).toBe(5)
 	expect(Gundan.yobiheiRateOf("Bai", "Mikatagun", PARAMS, 3)).toBe(3)
 	expect(Gundan.yobiheiRateOf("Nai", "Tekigun", PARAMS)).toBe(2)
+	-- 敵軍の将を再出撃させないステージでは、予備兵を持つ加勢の将も再起させない（#536）
+	local saikiNashi = Gundan.forStage("Iga2Shin", PARAMS, 2) :: Gundan.State
+	local kasei = getOf(saikiNashi, "TekiKasei1")
+	expect({ kasei.yobihei > 0, Gundan.saikiNokoriOf(kasei) == 0 }).toEqual({ true, true })
 end)
 
 -- 補充・出し入れでは総兵力が変わらない

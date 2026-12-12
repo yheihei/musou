@@ -1187,7 +1187,7 @@ end
 -- 守備を補充できない理由（補充に使う帳簿の予備兵が尽きたか。補充できれば nil。#134 の窓口の確認用）。
 -- 拠点が無償で兵を出す間（Gundan 節の KyotenHojuMugen）は、予備兵が尽きても補充できるので、理由は無い
 local function hojuFunoOf(entry: Entry): Kyoten.HojuFuno?
-	-- 敵軍に予備兵を持たせないステージ（Stages.luau の tekiHojuNashi。#159）の敵軍の拠点も無償（本人 2026-11-21 夜「無限に出てほしい」）
+	-- 敵軍の将を再出撃させないステージ（Stages.luau の tekiSaikiNashi。#159）の敵軍の拠点も無償（本人 2026-11-21 夜「無限に出てほしい」）
 	local musho = Config.Gundan.KyotenHojuMugen
 	local yobihei = if musho then nil else (hojuMotoOf(entry))
 	return Kyoten.hojuFunoOf(yobihei)
