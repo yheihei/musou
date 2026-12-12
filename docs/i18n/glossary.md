@@ -153,7 +153,8 @@ Troops にしたのは、総兵力の Total Troops（軍のすべての軍団の
 | 幻術 | なし | illusion jutsu | illusion jutsu | 訳案 |  | 伊賀第2ステージの台詞 `Iga2ShinWana2`（Father's illusion jutsu!。[serifu-iga2.md](serifu-iga2.md)）、岩爺の術、瞳術の eye jutsu と同じ形で jutsu は小文字、開発の訳で PM判断は受けていない（#419） |
 | 変わり身 | なし | substitute | substitute | 訳案 |  | 伊賀第2ステージの狐白の台詞 `TaihiKohaku1`（That was a substitute.）・`SaigoKohaku1`（Out of substitutes.）、変わり身の術で身代わりになった体、術の名前として書く時は substitution jutsu、開発の訳で PM判断は受けていない（#419） |
 | 頭領 | なし | chief | chief | 訳案 |  | 伊賀第3ステージの甲賀の敵将が岩爺を呼ぶ言い方（`Iga3OtoDeru` ほか。[serifu-iga3.md](serifu-iga3.md)）、首領の Commander とは別の語（#421） |
-| クリプト絵巻 | なし | crypto scrolls | crypto scrolls | 訳案 |  | 伊賀第3ステージの台詞 `Iga3KyotekiSaruAtoza`（[serifu-iga3.md](serifu-iga3.md)）、絵巻の scroll と同じく台詞の中は小文字（#421） |
+| 火矢台 | なし | Arrow Rack | Arrow Rack | 決定 | PM #528 | 台詞では arrow rack |
+| クリプト絵巻 | なし | scrolls | scrolls | 決定 | PM #528 | 伊賀第3ステージの台詞 `Iga3KyotekiSaruAtoza`（[serifu-iga3.md](serifu-iga3.md)）、絵巻の scroll と同じく台詞の中は小文字（#421） |
 | 滅びの術 | なし | jutsu of ruin | jutsu of ruin | 訳案 |  | 同じ台詞、伊賀第1ステージの the scroll of ruin に合わせた（#421） |
 | 管狐 | なし | pipe fox | pipe fox | 訳案 |  | 伊賀第3ステージのイズナの台詞（`Iga3IzunaDeru`・`TaihiIzuna1`。[serifu-iga3.md](serifu-iga3.md)。#421） |
 | 灯（祭壇の灯） | なし | lamp | lamp | 訳案 |  | 伊賀第4ステージの台詞（`Iga4Tomoshibi`・`Iga4Inori`。[serifu-iga4.md](serifu-iga4.md)）、岩爺が祭壇の四方に点す灯 |

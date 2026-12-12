@@ -43,7 +43,7 @@
 |---|---|---|
 | 頭領 | chief | 開発の訳案（glossary.md に足した）。甲賀の者が岩爺を呼ぶ言い方。首領の Commander と分けた |
 | 岩爺様 | Lord Ganzi | 「様」は伊賀1 のカルマの Lord と同じ扱い |
-| クリプト絵巻 | crypto scrolls | 開発の訳案（glossary.md に足した）。絵巻は scroll（決定 PM 2026-12-08） |
+| クリプト絵巻 | scrolls | 開発の訳案（glossary.md に足した）。絵巻は scroll（決定 PM 2026-12-08） |
 | 滅びの術 | jutsu of ruin | 開発の訳案（glossary.md に足した）。伊賀1 の the scroll of ruin に合わせた |
 | 巻物 | scroll | 伊賀2 と同じ |
 | 管狐 | pipe foxes | 開発の訳案（glossary.md に足した） |
@@ -52,7 +52,7 @@
 | 分身 | doubles | 伊賀4 の `Iga4NagisaSoguu`（影分身） |
 | 大手門・搦手門・水門 | Front Gate・Back Gate・Water Gate | names.md の「伊賀3」 |
 | 曲輪・奥の曲輪・二の丸・本丸 | bailey・Rear Bailey・Second Bailey・Inner Bailey | names.md の `Kyoten.Iga3.*` と、hud.md の段の目標 |
-| 投石機・衝車・火矢台 | catapult・ram・fire arrow rack | hud.md の `Heiki.Iga3.*`。台詞の中は小文字、衝車は短い形 |
+| 投石機・衝車・火矢台 | catapult・ram・arrow rack | hud.md の `Heiki.Iga3.*`。台詞の中は小文字、衝車は短い形 |
 | 兵糧庫 | granary | 秘計の `Hikei.Hyoroko.Name`（Granary） |
 | 不覚 | careless | 伊賀4 の不覚の台詞と同じ |
 | 甲賀の城 | Koga Castle | names.md の `Stage.Iga3.Name` |
@@ -91,7 +91,7 @@
 |---|---|---|---|---|
 | `Serifu.Iga3DetaTosekiki` | 結 | 投石機を据えたよ！ 撃つまで守って！ | The catapult's set! Protect it until it fires! | 投石機は Catapult（hud.md の `Heiki.Iga3.Tosekiki.Name`）。台詞の中は小文字 |
 | `Serifu.Iga3DetaShosha` | アトザ | 衝車を出す。門に届くまで、指一本触れさせるな！ | The ram moves out. Let none touch it until it hits the gate! | 衝車は ram（hud.md の段の目標の Guard the Ram と同じ短い形） |
-| `Serifu.Iga3DetaHiyadai` | 餡音 | 火矢台、準備おっけー！ ちょっとだけ時間ちょうだい！ | Fire arrow rack's ready! Just give me a little time! | 火矢台は Fire Arrow Rack |
+| `Serifu.Iga3DetaHiyadai` | 餡音 | 火矢台、準備おっけー！ ちょっとだけ時間ちょうだい！ | Arrow rack's ready! Just give me a little time! | 火矢台は Arrow Rack |
 | `Serifu.Iga3HataraitaTosekiki` | カルマ | 投石をうまく当てた。搦手門は崩してやった。 | The stones struck true. The Back Gate is down. | 搦手門は Back Gate。本人の文（#385） |
 | `Serifu.Iga3HataraitaShosha` | アトザ | 大手門、破ったぞ！ 続け！ | The Front Gate is broken! Follow me! |  |
 | `Serifu.Iga3HataraitaHiyadai` | アウン | 火矢台で兵糧庫を燃やしたぜ！ 水門もまかせろ！ | Fire arrows torched the granary! Leave the Water Gate to me! | 兵糧庫は granary（秘計の Granary）。火矢台は fire arrows に縮めた。本人の文（#385） |
@@ -120,7 +120,7 @@
 | `Serifu.Iga3KyotekiDeruKohaku` | 狐白 | …また伊賀。邪魔。どいて。 | ...Iga again. In my way. Move. | 「邪魔。どいて。」は伊賀2 の `Iga2ShinKohakuSoguu` と同じ |
 | `Serifu.Iga3KyotekiDeru` | アトザ | …狐白。いや、違うな。あれには構うな、俺が止める！ | ...Kohaku. No, someone else. Stay back, I will handle this! | 「あれ」は代名詞で受けない（狐白の性別は設定に無い） |
 | `Serifu.Iga3KyotekiSaruKohaku` | 狐白 | …邪魔が入った。でも、いい。甲賀の巻物はもらった。次は、雑賀。 | ...Interrupted. No matter. I have the Koga scroll. Next, Saika. | 巻物は scroll |
-| `Serifu.Iga3KyotekiSaruAtoza` | アトザ | クリプト絵巻をあつめて滅びの術を作動させるつもりか！？ | Gathering the crypto scrolls? To unleash the jutsu of ruin?! | クリプト絵巻は crypto scrolls、滅びの術は jutsu of ruin（伊賀1 の the scroll of ruin に合わせた）。本人の文 |
+| `Serifu.Iga3KyotekiSaruAtoza` | アトザ | クリプト絵巻をあつめて滅びの術を作動させるつもりか！？ | Gathering the scrolls? To unleash the jutsu of ruin?! | クリプト絵巻は scrolls、滅びの術は jutsu of ruin（伊賀1 の the scroll of ruin に合わせた）。本人の文 |
 | `Serifu.Iga3KyotekiSaruHayate` | ハヤテ | 雑賀...しかし まずは岩爺を止めなければ！ | Saika... But first, we must stop Ganzi! | 本人の文 |
 
 ### 窮地（11 行）
@@ -209,7 +209,7 @@
 - 糸の不覚の 7 行は、3 人が続けて言う時だけ 1 本 3 秒（`Kyuchi.serifuByoOf`）で送られる。33〜44 字で約 11〜15 字/秒になり、**この表でいちばん速い**
 - 最後の `Iga3Shori3` は勝敗の表示まで約 3.3 秒（42 字、約 13 字/秒）。前の 3 行（`Iga3GanziTaoreru`・`Iga3Shori1`・`Iga3Shori2`）は、後ろを遅らせないよう 749×388 で 1 つの枠に収まる長さにした
 
-749×388 で分かれる見込みの行。名の無い上忍は、いちばん長い名前（Center Thread Leader）で数えた。
+上の分割数と以下の一覧は #528 の短縮前の見積もりを含む。749×388 で分かれる見込みの行。名の無い上忍は、いちばん長い名前（Center Thread Leader）で数えた。
 
 | 台詞 ID | 日本語の字 | 英語の字 | 出す秒 | 英語の字/秒 | 分けた時の秒 | 分かれ方（見込み） |
 |---|---|---|---|---|---|---|
@@ -226,7 +226,7 @@
 | `Iga3IzunaDeru` | 22 | 56 | 5.7 | 9.8 | 7.6 | I was told to stop you here. / ...Let's go, my pipe foxes. |
 | `Iga3KyotekiDeru` | 25 | 59 | 6.0 | 9.8 | 7.8 | ...Kohaku. No, someone else. / Stay back, I will handle this! |
 | `Iga3KyotekiSaruKohaku` | 31 | 63 | 6.6 | 9.5 | 8.2 | ...Interrupted. No matter. / I have the Koga scroll. Next, Saika. |
-| `Iga3KyotekiSaruAtoza` | 27 | 60 | 6.2 | 9.7 | 7.9 | Gathering the crypto scrolls? / To unleash the jutsu of ruin?! |
+| `Iga3KyotekiSaruAtoza` | 27 | 53 | 6.2 | 8.5 | 未再計測 | Gathering the scrolls? To unleash the jutsu of ruin?!（#528 で短縮。分割は再確認前） |
 | `KyuchiFukakuKitsunebiShion` | 28 | 48 | 6.3 | 7.6 | 7.0 | Eek... foxfire...!? / Careless... I am surrounded! |
 | `KyuchiOreiRei` | 29 | 55 | 6.4 | 8.6 | 7.5 | You saved me... Thank you. / Now, let us hurry to Father. |
 | `TaihiKoga1` | 11 | 34 | 5.5 | 6.2 | 5.8 | I withdraw. / The castle stays ours. |

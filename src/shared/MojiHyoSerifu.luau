@@ -918,7 +918,7 @@ local gyo: { { string } } = {
 	{
 		"Serifu.Iga3DetaHiyadai",
 		"火矢台、準備おっけー！ ちょっとだけ時間ちょうだい！",
-		"Fire arrow rack's ready! Just give me a little time!",
+		"Arrow rack's ready! Just give me a little time!",
 	},
 	{
 		"Serifu.Iga3HataraitaTosekiki",
@@ -983,7 +983,7 @@ local gyo: { { string } } = {
 	{
 		"Serifu.Iga3KyotekiSaruAtoza",
 		"クリプト絵巻をあつめて滅びの術を作動させるつもりか！？",
-		"Gathering the crypto scrolls? To unleash the jutsu of ruin?!",
+		"Gathering the scrolls? To unleash the jutsu of ruin?!",
 	},
 	{
 		"Serifu.Iga3KyotekiSaruHayate",

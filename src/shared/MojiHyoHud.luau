@@ -150,11 +150,11 @@ local gyo: { { string } } = {
 	{ "SeiatsuNotice.Title", "拠点制圧", "Base Captured" },
 	{ "SeiatsuNotice.TitleCount", "拠点制圧 ×{count}", "Base Captured ×{count}" },
 	{ "SeiatsuNotice.Detail", "{kyoten}を制圧した", "Captured {kyoten}" },
-	{ "SeiatsuNotice.DetailNi", "{kyoten1}・{kyoten2}を制圧した", "Captured {kyoten1} and {kyoten2}" },
+	{ "SeiatsuNotice.DetailNi", "{kyoten1}・{kyoten2}を制圧した", "{kyoten1} +1" },
 	{
 		"SeiatsuNotice.DetailHoka",
 		"{kyoten1}・{kyoten2}ほか{count}か所を制圧した",
-		"Captured {kyoten1}, {kyoten2}, and {count} more",
+		"{kyoten1} +{others}",
 	},
 	{ "KyotenKiki.Title", "{kyoten}が危ない！ 救援を", "{kyoten} is in danger! Send help" },
 	{

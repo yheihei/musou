@@ -220,7 +220,7 @@ function DaiEnshutsu.seiatsuTextOf(names: { string }): (string, string)
 		return title,
 			Moji.get(
 				"SeiatsuNotice.DetailHoka",
-				{ kyoten1 = names[1], kyoten2 = names[2], count = count - SEIATSU_NAMES }
+				{ kyoten1 = names[1], kyoten2 = names[2], count = count - SEIATSU_NAMES, others = count - 1 }
 			)
 	elseif count == 2 then
 		return title, Moji.get("SeiatsuNotice.DetailNi", { kyoten1 = names[1], kyoten2 = names[2] })
