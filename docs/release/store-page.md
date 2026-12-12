@@ -132,7 +132,6 @@ Creator Hub の Audience > Localization で入れる。
 | 3 of 9 stratagems と 3 つの例 | `Hikei.luau` の `MOCHIKOMI_MAX`・`ORDER`、最初から全部選べる（`JukurendoService.luau` の `getLearned`）、文は `MojiHyoHikeiTokugi.luau`。例は場所を選ばない 3 つ（伏兵・鬼神化・全軍補給）にした。落石は伊賀1・2、大火計は伊賀1 でしか使えない（`Haichi.luau` の `rakusekiChiten`・`daikakeiChiiki`） | コード |
 | computer, phone, or tablet | `TouchControlsController.luau`、[#145](https://github.com/yheihei/musou/issues/145#issuecomment-6385502699)・[#204](https://github.com/yheihei/musou/issues/204#issuecomment-7250313991)・[#15](https://github.com/yheihei/musou/issues/15#issuecomment-7484347784) | 実機（スマホとタブレット）。パソコンは Studio |
 
-README には秘計が 8 種とあるが、2026-12-12 に全軍補給（#524）が入って 9 種になった。説明はコードの数で書いた。
 まだ遊べないので書かなかったもの。甲賀・風魔・雑賀のストーリー（#157・#160・#161）と、伊賀以外の操作キャラクター（#153）。
 
 貼る前に残っていること。
