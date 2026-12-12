@@ -120,7 +120,7 @@
 | `Serifu.Iga3KyotekiDeruKohaku` | 狐白 | …また伊賀。邪魔。どいて。 | ...Iga again. In my way. Move. | 「邪魔。どいて。」は伊賀2 の `Iga2ShinKohakuSoguu` と同じ |
 | `Serifu.Iga3KyotekiDeru` | アトザ | …狐白。いや、違うな。あれには構うな、俺が止める！ | ...Kohaku. No, someone else. Stay back, I will handle this! | 「あれ」は代名詞で受けない（狐白の性別は設定に無い） |
 | `Serifu.Iga3KyotekiSaruKohaku` | 狐白 | …邪魔が入った。でも、いい。甲賀の巻物はもらった。次は、雑賀。 | ...Interrupted. No matter. I have the Koga scroll. Next, Saika. | 巻物は scroll |
-| `Serifu.Iga3KyotekiSaruAtoza` | アトザ | クリプト絵巻をあつめて滅びの術を作動させるつもりか！？ | Gathering the crypto scrolls to unleash the jutsu of ruin?! | クリプト絵巻は crypto scrolls、滅びの術は jutsu of ruin（伊賀1 の the scroll of ruin に合わせた）。本人の文 |
+| `Serifu.Iga3KyotekiSaruAtoza` | アトザ | クリプト絵巻をあつめて滅びの術を作動させるつもりか！？ | Gathering the crypto scrolls? To unleash the jutsu of ruin?! | クリプト絵巻は crypto scrolls、滅びの術は jutsu of ruin（伊賀1 の the scroll of ruin に合わせた）。本人の文 |
 | `Serifu.Iga3KyotekiSaruHayate` | ハヤテ | 雑賀...しかし まずは岩爺を止めなければ！ | Saika... But first, we must stop Ganzi! | 本人の文 |
 
 ### 窮地（11 行）
@@ -163,7 +163,7 @@
 | `Serifu.TaihiRei1` | 令 | 少し下がるわ…。お父様のところへは、必ず行く | I'll fall back a little... But I will reach Father. | 一時退避。伊賀4 の `TaihiIga4Rei1` と同じ形 |
 | `Serifu.TaihiKoga1` | 甲賀の上忍 | ここは退く。城は渡さぬ | I withdraw. The castle stays ours. | 一時退避 |
 | `Serifu.TaihiKoga2` | 甲賀の上忍 | 立て直して、また来る | I will regroup and return. | 一時退避（戻ると約束する文） |
-| `Serifu.SaigoKoga1` | 甲賀の上忍 | 兵が尽きたか…。甲賀の城へ下がる | My troops are spent... Back to Koga Castle. | 最終離脱。兵が尽きたは伊賀1 の行と同じ |
+| `Serifu.SaigoKoga1` | 甲賀の上忍 | 兵が尽きたか…。甲賀の城へ下がる | My troops are spent... To Koga Castle. | 最終離脱。兵が尽きたは伊賀1 の行と同じ |
 | `Serifu.TaihiOto1` | 於兎 | もう…こんな戦、したくなかったのに | Oh... I never wanted to fight this battle. | 一時退避 |
 | `Serifu.TaihiOto2` | 於兎 | 兎たち、下がって…！ これ以上は無理よ | Rabbits, get back...! We can't take any more. | 一時退避 |
 | `Serifu.SaigoOto1` | 於兎 | 負けたなんて…宇迦には、内緒にしてね | I can't believe I lost... Don't tell Uka, okay? | 最終離脱 |
@@ -226,14 +226,14 @@
 | `Iga3IzunaDeru` | 22 | 56 | 5.7 | 9.8 | 7.6 | I was told to stop you here. / ...Let's go, my pipe foxes. |
 | `Iga3KyotekiDeru` | 25 | 59 | 6.0 | 9.8 | 7.8 | ...Kohaku. No, someone else. / Stay back, I will handle this! |
 | `Iga3KyotekiSaruKohaku` | 31 | 63 | 6.6 | 9.5 | 8.2 | ...Interrupted. No matter. / I have the Koga scroll. Next, Saika. |
-| `Iga3KyotekiSaruAtoza` | 27 | 59 | 6.2 | 9.5 | 7.8 | Gathering the crypto scrolls to / unleash the jutsu of ruin?! |
+| `Iga3KyotekiSaruAtoza` | 27 | 60 | 6.2 | 9.7 | 7.9 | Gathering the crypto scrolls? / To unleash the jutsu of ruin?! |
 | `KyuchiFukakuKitsunebiShion` | 28 | 48 | 6.3 | 7.6 | 7.0 | Eek... foxfire...!? / Careless... I am surrounded! |
 | `KyuchiOreiRei` | 29 | 55 | 6.4 | 8.6 | 7.5 | You saved me... Thank you. / Now, let us hurry to Father. |
 | `TaihiKoga1` | 11 | 34 | 5.5 | 6.2 | 5.8 | I withdraw. / The castle stays ours. |
-| `SaigoKoga1` | 16 | 43 | 5.5 | 7.8 | 8.1 | My troops are spent... / Back to Koga / Castle. |
+| `SaigoKoga1` | 16 | 38 | 5.5 | 6.9 | 6.2 | My troops are spent... / To Koga Castle. |
 | `TaihiKonga1` | 21 | 48 | 5.6 | 8.6 | 7.0 | Ngh... You're good. / Half-hearted fists won't do. |
 
-倒せない強敵が去る時の 3 行は、狐白の行が分かれると次のアトザの行（7 秒後）が約 1 秒待つ（順番は変わらない）。
+倒せない強敵が去る時の 3 行は、狐白とアトザの行が分かれると、アトザの行が約 1 秒、ハヤテの行が約 3 秒遅れて出る（順番は変わらない）。
 
 ## 残したこと
 

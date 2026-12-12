@@ -983,7 +983,7 @@ local gyo: { { string } } = {
 	{
 		"Serifu.Iga3KyotekiSaruAtoza",
 		"クリプト絵巻をあつめて滅びの術を作動させるつもりか！？",
-		"Gathering the crypto scrolls to unleash the jutsu of ruin?!",
+		"Gathering the crypto scrolls? To unleash the jutsu of ruin?!",
 	},
 	{
 		"Serifu.Iga3KyotekiSaruHayate",
@@ -1084,7 +1084,7 @@ local gyo: { { string } } = {
 	{
 		"Serifu.SaigoKoga1",
 		"兵が尽きたか…。甲賀の城へ下がる",
-		"My troops are spent... Back to Koga Castle.",
+		"My troops are spent... To Koga Castle.",
 	},
 	{
 		"Serifu.TaihiOto1",
