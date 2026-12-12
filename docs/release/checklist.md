@@ -16,7 +16,7 @@
 | 項目 | 確かめ方 | 結果 |
 |---|---|---|
 | 開発確認用の欄を出すか（`Stages.SHIKEN_ENTRY`） | サーバーとクライアントの入口が、ほかのモジュールを読む前に `Stages.kimeruShikenEntry(RunService:IsStudio())` を呼ぶ（`src/server/init.server.luau`・`src/client/init.client.luau` の頭）。値は `Stages.shikenEntryOf` で Studio なら true、本番は `Stages.SHIKEN_HONBAN` | コード: 本番は false（`SHIKEN_HONBAN = false`） |
-| 試験用ステージを画面に並べない | 出撃前の画面のステージの欄（`src/client/Selection/ZenmenStage.luau`）は `SHIKEN_ENTRY` の間だけ試験用ステージを並べる | コード: 本番は並ばない。Studio: open（Studio では並ぶのが正しい） |
+| 試験用ステージを画面に並べない | 出撃前の画面のステージの欄（`src/client/Selection/ZenmenStage.luau`）は `SHIKEN_ENTRY` の間だけ試験用ステージを並べる | コード: 本番は並ばない。Studio（2026-12-12）では `SelectStage yhei_hei Test` の後に「はじめる」を押し、[開発確認用・試験用ステージの札](../shots/442/studio-test.jpg)を確認 |
 | 試験用ステージを選べない | `SelectionRules.checkStageId` が `SHIKEN_ENTRY` でなければ試験用ステージを `UnknownStage` で断る。切符で着いた戦闘のサーバーも、同じ選択の口（`IdoService` の `erabu` → `SelectionService.selectStage`）を通る | コード: 本番は断る |
 | 内部の試験用ステージ（`Iga1Gundan`・`Iga1Haiboku`。`naibu`） | `checkStageId` が `naibu` を欄を出している間も断る。出撃できるのは窓口の `Shutsugeki` だけ | コード: 画面と Remote からは出撃できない |
 | 試験用ステージ `Test` | `shiken`。上の 2 行と同じく、本番では並ばず選べない | コード: 本番は選べない |
@@ -27,6 +27,7 @@
 | 項目 | 確かめ方 | 結果 |
 |---|---|---|
 | `ServerStorage.DebugCommand`（BindableFunction） | `default.project.json` で `ServerStorage` に置く。`ServerStorage` はクライアントへ複製されず、BindableFunction はサーバーのコードからしか呼べない。Remote から窓口を呼ぶ道は無い（`DebugCommand.invoke` を呼ぶのは、窓口の中のコマンドと Attribute の入口だけ） | コード: プレイヤーのクライアントからは呼べない |
+| Studio のコマンド一覧 | テストプレイのサーバーで `print(game.ServerStorage.DebugCommand:Invoke("Help"))` | Studio（2026-12-12）で文字列が返った。先頭は `Action`、末尾は `WarpTsuiju`。`Shutsugeki` を含む217,121バイト、改行354個。公開サーバーの権限確認は #78 |
 | Attribute の入口（`Request` → `Response`） | `DebugCommand.start` が `RunService:IsStudio()` の時だけ Attribute の変化をつなぐ | コード: 本番では受け付けない |
 | 開発者コンソールから呼べる人 | 公開サーバーの開発者コンソールの「サーバー」のコマンドで `game.ServerStorage.DebugCommand:Invoke("Help")` を打つ。所有者（グループの体験なら、そのグループで編集できる人）だけが打てる見込み | 公開サーバー: open（所有者で打てること、ほかのアカウントでサーバーのコマンドの欄が出ないこと） |
 | Studio だけで効く窓口 | `SetSento`・`MogiKiroku`・`SetShinkoKari` ほか、Studio の判定で本番では何もしない窓口がある（`RunService:IsStudio()` を見る。返事は `honban=nanimoshinai` など）。判定の無い窓口（`SetShinkoMikakunin` など）も、呼べるのは上の行の人だけ | コード: 本番では何もしない（呼べるのは所有者だけ） |
@@ -49,8 +50,8 @@
 
 | 項目 | 確かめ方 | 結果 |
 |---|---|---|
-| `rojo build` の rbxl の大きさ | `rojo build -o musou.rbxl` の出力の大きさ | コード: 5,588,913 バイト（約 5.3MB。2026-12-10、#441 を入れた後）。マップ（ロビー・区画・地形・建物）はプレースで管理するので含まない |
-| 本物のプレースの大きさ（100MB 未満で Save to Roblox が通るか） | Studio で本物のプレースを開き、ファイル → Roblox に保存（または ファイルに保存 → rbxl の大きさ）が通るかを見る | Studio: open |
+| `rojo build` の rbxl の大きさ | `rojo build -o musou.rbxl` の出力の大きさ | コード: 6,102,060 バイト（約 5.82 MiB、2026-12-12、`2fda31db`）。マップ（ロビー・区画・地形・建物）はプレースで管理するので含まない |
+| マップ込みの実プレースが100MB未満か | Studio の Edit で「ファイル → コピーをダウンロード」。保存した rbxl を `stat -f %z` で測り、Lune で開き直す | Studio（2026-12-12 13:38 JST、placeId 115094692564083、v1206、Rojo 接続中）で **5,986,951バイト**（約5.71 MiB）。Workspace 内の伊賀4と ServerStorage.DebugCommand を確認。Rojo ビルドのスクリプト535本はパスとソースが全て一致。Roblox へのクラウド保存と公開は未実施 |
 
 ## #78 に足す行（公開サーバーでしか見られない）
 
