@@ -5,4 +5,6 @@ NINJAMCP の公式原画（原画は Git に含めない）
 #001 刃 https://cn-lore-mcp.nubonba.workers.dev/images/001.jpg
 #024 カルマ https://cn-lore-mcp.nubonba.workers.dev/images/024.jpg
 
-army は伊賀1で刃が風魔の兵を薙ぎ払う場面。warning はカルマの大技の赤い予兆。warning のみ 2 人の原画を参照した。\n戦場の参考は docs/shots/102/2026-11-15-karma-chikurin.jpg と docs/shots/108/2026-11-03-karma-musou.jpg。\n1672×941 から比率を保って拡大し、中央の 1920×1080 を使用。
+army は伊賀1で刃が風魔の兵を薙ぎ払う場面。warning はカルマの大技の赤い予兆。warning のみ 2 人の原画を参照した。
+戦場の参考は docs/shots/102/2026-11-15-karma-chikurin.jpg と docs/shots/108/2026-11-03-karma-musou.jpg。
+1672×941 から比率を保って拡大し、中央の 1920×1080 を使用。

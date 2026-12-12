@@ -5,4 +5,5 @@ NINJAMCP の公式原画（原画は Git に含めない）
 #001 刃 https://cn-lore-mcp.nubonba.workers.dev/images/001.jpg
 #024 カルマ https://cn-lore-mcp.nubonba.workers.dev/images/024.jpg
 
-face は刃の寄り、sweep は一掃、rivals はカルマとの対決。rivals のみ 2 人の原画を参照した。\n1254×1254 から 512×512 に縮小。compare は左から同じ順で各 150×150。
+face は刃の寄り、sweep は一掃、rivals はカルマとの対決。rivals のみ 2 人の原画を参照した。
+1254×1254 から 512×512 に縮小。compare は左から同じ順で各 150×150。
