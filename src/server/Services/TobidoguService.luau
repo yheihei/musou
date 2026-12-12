@@ -81,7 +81,7 @@
 --   その隊も行の Midare 秒乱れる
 -- - 組の並べ方の行に個体の数の上限（KotaiJogen。#532）がある隊は、一度に出す下忍の個体をその数までにする
 --   （GeninKotaiService.setJogenProvider）。席の体が倒れた席は SekiMachi 秒空けたままで（EnemyService）、その間は帯が減る
--- - 窓口: DumpTobidogu・SetKumiJogen・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu・
+-- - 窓口: DumpTobidogu・SetHeiKumiJogen・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu・
 --   SogekiNerau・KarauchiTobidogu
 
 local HttpService = game:GetService("HttpService")
@@ -1854,7 +1854,7 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
-		"SetKumiJogen",
+		"SetHeiKumiJogen",
 		"<組の ID> <1 隊の個体の数の上限か off> [席の体が倒れてから空けておく秒]",
 		"兵の組（#403。Teppo）の、1 つの隊が一度に場に出す下忍の個体の数の上限と、席の体が倒れた席を空けておく秒（#532。Config.luau の "
 			.. "Tobidogu 節の Kumi の Narabi の KotaiJogen・SekiMachi）を替える（前と比べるための確認用。off で上限なし、秒を 0 で"
