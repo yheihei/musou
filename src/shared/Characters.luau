@@ -917,6 +917,27 @@ local definitions: { [string]: Character } = {
 		initial = "寄",
 		yaku = true,
 	},
+	-- 最後の祈り（#532。本人 2026-12-13「足して」）で、鉄砲隊の前を祭壇へ斬り込む刀の隊 2 つの頭（寄手頭と同じ作り）
+	KariKirikomi = {
+		id = "KariKirikomi",
+		displayName = "切込頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "切",
+		yaku = true,
+	},
+	KariTotsugeki = {
+		id = "KariTotsugeki",
+		displayName = "突撃頭",
+		clan = "Saika",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "突",
+		yaku = true,
+	},
 	KariKage1 = {
 		id = "KariKage1",
 		displayName = "影の壱",

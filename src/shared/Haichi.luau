@@ -1498,8 +1498,8 @@ end
 -- 伊賀4 の最後の祈りで祭壇へ押し寄せる鉄砲隊（#505。部隊 ID・将・出る場所（区画の中心から））。祭壇へ来る
 -- 隊（iga4Tomoshibi）と同じ持ち方の待つ部隊で、再起しない。灯が点った時（最後の祈りの始め）に段の効果で、東の沢から祭壇への
 -- 道の上（北）に出て、途中の拠点で止まらず祭壇の拠点の中まで突っ込み、そこで戦う（優先の攻略目標 Saidan。#507 の tokko）。
--- 鉄砲は射程の内の岩爺を先に狙い、イチヤを倒すと乱れる
-local function iga4IchiyaInori(id: string, jonin: string, x: number, z: number): Butai
+-- 鉄砲は射程の内の岩爺を先に狙い、イチヤを倒すと乱れる。teppo が false なら、同じ動きの刀の隊（#532）
+local function iga4IchiyaInori(id: string, jonin: string, x: number, z: number, teppo: boolean): Butai
 	local chushin = IGA4_TOMOSHIBI_KYOTEN.HigashiSawa
 	return {
 		id = id,
@@ -1514,7 +1514,7 @@ local function iga4IchiyaInori(id: string, jonin: string, x: number, z: number):
 		machi = true,
 		saikiNashi = true,
 		deruZure = { x = x - chushin.x, z = z - chushin.z },
-		tobidogu = { shurui = "Teppo", saki = "KariGanziRen", kashira = "KariIchiyaInori" },
+		tobidogu = if teppo then { shurui = "Teppo", saki = "KariGanziRen", kashira = "KariIchiyaInori" } else nil,
 	}
 end
 
@@ -1685,8 +1685,11 @@ definitions.Iga4 = {
 		iga4Tomoshibi("TekiBetsu", "KariBetsu", "TomoshibiNishi", "SekiJin", -10, 508, true),
 		-- 最後の祈りでイチヤが率いて祭壇へ押し寄せる鉄砲隊 2 つ（#505。灯が点った時に出る。東の沢から祭壇への道の上、伏せ鉄砲の
 		-- 出る所 (152, 377) より北）
-		iga4IchiyaInori("TekiIchiyaInori", "KariIchiyaInori", 163, 300),
-		iga4IchiyaInori("TekiIchiyaTeppo", "KariYosete", 170, 260),
+		iga4IchiyaInori("TekiIchiyaInori", "KariIchiyaInori", 163, 300, true),
+		iga4IchiyaInori("TekiIchiyaTeppo", "KariYosete", 170, 260, true),
+		-- その前（祭壇の側）の道の上に出て、先に祭壇へ斬り込む刀の隊 2 つ（#532）
+		iga4IchiyaInori("TekiKirikomi", "KariKirikomi", 155, 360, false),
+		iga4IchiyaInori("TekiTotsugeki", "KariTotsugeki", 159, 330, false),
 		-- 罠（#407）の窮地の伏兵の頭の部隊（段の表の kyuchi の行が出す。段の効果には書かない）。2 段の伏せ鉄砲・西と東
 		-- （鉄砲隊。西の物見台と東の沢の担当）、3 段の久遠の伏兵 3 つ（陽動のアトザ・アウン・カルマを 1 人ずつ囲む。尾根口の担当）
 		iga4Kyuchi("TekiFuseNishi", "KariFuseKusa", "MonomiNishi", true),

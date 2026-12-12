@@ -479,6 +479,8 @@ local definitions: { [string]: Stage } = {
 			"KariBetsu",
 			"KariYobi",
 			"KariYosete",
+			"KariKirikomi",
+			"KariTotsugeki",
 			"KariKage1",
 			"KariKage2",
 			"KariFuseKusa",

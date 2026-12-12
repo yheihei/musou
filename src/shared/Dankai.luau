@@ -876,7 +876,7 @@ local definitions: { [string]: Teigi } = {
 --   もう倒れていても、その時に雨乞い失敗（秒は進まない）。灯が点った時（祈りの始め）に、中の柵のイチヤが消え（段の効果
 --   JoninKieru）、別の出会いのイチヤ（KariIchiyaInori）が鉄砲隊 2 つ（配置の TekiIchiyaInori・TekiIchiyaTeppo）を率いて
 --   東の沢からの道を祭壇へ押し寄せる（#505。鉄砲は射程の内の岩爺を先に狙う。配置の飛び道具の欄 saki。イチヤを倒すと 2 隊とも
---   乱れる。欄 kashira）。祈りが済むと、倒されていないイチヤは柵の内へ退く（JoninKieru）。中の柵のイチヤは再起しないので、
+--   乱れる。欄 kashira）。同じ時に、刀の隊 2 つ（TekiKirikomi・TekiTotsugeki。#532）が鉄砲隊の前を祭壇へ斬り込む。祈りが済むと、倒されていないイチヤは柵の内へ退く（JoninKieru）。中の柵のイチヤは再起しないので、
 --   伝令（援軍の門）は祈りの始めから止まる。孫市の狙撃（#405 の段の表の欄 sogeki）は #505 でやめた（仕組みと孫市の型は残す）
 -- - 門 7 つは 1〜5 段の間は全部閉じたまま。最後の祈りが済む（雨でも雨乞い失敗でも）と平野の柵 3 つが開き、6 段が済むと
 --   両翼の山の門 2 つ、7 段が済むと本山の木戸、8 段が済むと本陣の木戸が開く（#406。開く門は docs/map/iga-4.md の門の表）
@@ -1083,7 +1083,11 @@ definitions.Iga4 = {
 				{ shurui = "Hojuu", butai = { "MikataGanzi", "MikataYui" } },
 				-- 最後の祈りの始めに、イチヤが中の柵から消えて、鉄砲隊を率いて祭壇へ押し寄せる（#505）
 				{ shurui = "JoninKieru", jonin = { "KariIchiya" }, kemuri = "Tojo" },
-				{ shurui = "Shutsugen", butai = { "TekiIchiyaInori", "TekiIchiyaTeppo" } },
+				-- 刀の隊 2 つ（#532）が、その前を斬り込む
+				{
+					shurui = "Shutsugen",
+					butai = { "TekiIchiyaInori", "TekiIchiyaTeppo", "TekiKirikomi", "TekiTotsugeki" },
+				},
 				{
 					shurui = "Serifu",
 					narabi = {
