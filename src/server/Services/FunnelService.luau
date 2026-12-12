@@ -36,8 +36,6 @@ local FunnelService = {}
 
 -- 送った記録を残す件数（窓口の DumpFunnel 用）
 local KIROKU_MAX = 50
--- 入室の段を送る前に、進行を読み終えるのを待つ上限の秒数（過ぎたら読めた分で決める）
-local SHINKO_MACHI = 15
 
 -- 1 つの出撃（ステージの進みのセッション）
 type Session = {
@@ -51,6 +49,8 @@ type Session = {
 type Hito = {
 	saigo: number,
 	kanryo: boolean,
+	-- 進行が分かる前に起きた段だけを保留。読み終えたら nil にして出撃中の初クリアを区別する。
+	machi: { [Funnel.OnboardingDan]: boolean }?,
 	session: Session?,
 }
 
@@ -65,13 +65,13 @@ local kanryoMushi = false
 
 -- クリア済みのステージがあるか（進行を読み終えていなければ false）
 local function kanryoOf(player: Player): boolean
-	return not kanryoMushi and ProgressService.isReady(player) and Funnel.kanryoOf(ProgressService.getCleared(player))
+	return not kanryoMushi and ProgressService.isLoaded(player) and Funnel.kanryoOf(ProgressService.getCleared(player))
 end
 
 local function hitoOf(player: Player): Hito
 	local found = hito[player]
 	if not found then
-		found = { saigo = 0, kanryo = false, session = nil }
+		found = { saigo = 0, kanryo = false, machi = {}, session = nil }
 		hito[player] = found
 	end
 	return found
@@ -113,12 +113,8 @@ local function okuru(player: Player, kind: string, step: number, name: string, s
 	})
 end
 
--- オンボーディングの段 dan を、まだ送っていなければ送る
-local function onboarding(player: Player, dan: Funnel.OnboardingDan)
-	if not player.Parent then
-		return
-	end
-	local h = hitoOf(player)
+-- 進行が分かっている人の段を一度だけ送る
+local function sendStep(player: Player, h: Hito, dan: Funnel.OnboardingDan)
 	-- 出撃していない間は、クリア済みのステージがあるかを読み直す。出撃の間は出撃の時に覚えた値を使う（決着の時には、この
 	-- 出撃のクリアがもう進行に入っていて、最初のクリアを送れなくなるため）
 	if not h.session and kanryoOf(player) then
@@ -134,6 +130,39 @@ local function onboarding(player: Player, dan: Funnel.OnboardingDan)
 	h.saigo = saigo
 	local _, name = Funnel.onboardingOf(dan)
 	okuru(player, "Onboarding", saigo, name :: string, nil)
+end
+
+-- 進行の読み込み失敗でも isReady は true になる。再読が済むまで新規とは決めない。
+-- 通知と読み込みのどちらが先でも、実際に通った段だけを入室から順に記録する。
+local function flush(player: Player)
+	local h = hito[player]
+	if not h or not h.machi or not player.Parent or not (kanryoMushi or ProgressService.isLoaded(player)) then
+		return
+	end
+	local machi = h.machi
+	h.machi = nil
+	h.kanryo = kanryoOf(player)
+	if h.kanryo then
+		return
+	end
+	for _, step in Funnel.ONBOARDING do
+		if machi[step.dan] then
+			sendStep(player, h, step.dan)
+		end
+	end
+end
+
+local function onboarding(player: Player, dan: Funnel.OnboardingDan)
+	if not player.Parent then
+		return
+	end
+	local h = hitoOf(player)
+	if h.machi then
+		h.machi[dan] = true
+		flush(player)
+	else
+		sendStep(player, h, dan)
+	end
 end
 
 -- ステージの進みの段 dan を、今の出撃でまだ送っていなければ送る
@@ -154,17 +183,6 @@ local function utsuttaOf(player: Player): boolean
 	return ok and type(data) == "table" and data.SourceGameId == game.GameId and game.GameId ~= 0
 end
 
--- 入室の段を、進行を読み終えるのを待ってから送る
-local function nyushitsu(player: Player)
-	task.spawn(function()
-		local hajime = os.clock()
-		while player.Parent and not ProgressService.isReady(player) and os.clock() - hajime < SHINKO_MACHI do
-			task.wait(0.5)
-		end
-		onboarding(player, "Nyushitsu")
-	end)
-end
-
 -- 入室。サーバーを移って着いた人は送らない
 local function onPlayerAdded(player: Player)
 	hitoOf(player)
@@ -178,7 +196,7 @@ local function onPlayerAdded(player: Player)
 	if utsuttaOf(player) then
 		return
 	end
-	nyushitsu(player)
+	onboarding(player, "Nyushitsu")
 end
 
 -- 出撃。出撃した人ごとに新しいセッションを作り、1 段目を送る
@@ -276,10 +294,11 @@ local function registerDebugCommands()
 			for _, h in hito do
 				h.saigo = 0
 				h.kanryo = false
+				h.machi = nil
 			end
 			-- いる人の入室の段を、もう一度送る（入った時はクリア済みで送らなかった人も、ここから最初の段を見られる）
 			for _, player in Players:GetPlayers() do
-				nyushitsu(player)
+				onboarding(player, "Nyushitsu")
 			end
 			return "ok"
 		end
@@ -288,6 +307,7 @@ end
 
 function FunnelService.start()
 	registerDebugCommands()
+	ProgressService.changed:Connect(flush)
 	-- Onboarding は default.project.json に宣言してある。動いている rojo serve は宣言の追加を拾わないので、無ければここで作る
 	-- （BoshuService の TaishutsuKumi と同じ）
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")

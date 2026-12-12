@@ -1,36 +1,22 @@
 # タイトル画面とロビーの文言
 
-タイトル画面（効果音のクレジットを含む）・待機中の表示と、サーバーが満員のときの切断の文と、募集エリアの札の満員の印と、定員で断られた人への満員の案内（#191）と、サーバーを移る間の読み込み表示の文（#187）。
-出典の行は `210076b` の時点のもの（`26e757b` で足した `Title.Credit` は `26e757b` の時点のもの。ずれた行は README の「差分の追跡」）。
+タイトル画面（モデル・モーションと効果音のクレジットを含む）・待機中の表示と、サーバーが満員のときの切断の文と、募集エリアの札の満員の印と、定員で断られた人への満員の案内（#191）と、サーバーを移る間の読み込み表示の文（#187）。
+タイトル画面以外の出典の行は、記載のないものは `210076b` の時点のもの（ずれた行は README の「差分の追跡」）。
 列と状態の意味は [README](README.md) にある。
 
 ## タイトル画面
 
-#138 の `26e757b`（PM判断 2026-10-30）から、祝賀・良報の音に OtoLogic の歓声（CC BY 4.0）を使う間は、はじめるの下にクレジットを1行出す（`Title.creditsOf`）。
-`26e757b` では素材が未登録で、窓口の `SetKankiShiken` で試す間だけ出た。
-`e0bc177` で素材を登録したので、入室したときのタイトル画面にいつも出る（`Config.luau` の Kanki 節の Id を nil に戻すと出さない）。
-`3993f43` から、無双乱舞の発動音の素材（同じ OtoLogic。`Config.luau` の MusouOto 節の Id。`2a43721` で登録した）を入れるか、窓口の `SetMusouOtoShiken` で試す間も同じ1行を出す（歓声の Id が入っているので、出る時は変わらない）。
-`953a11b` で、`2a43721` から鳴らしている棍棒の接地音の素材（`Config.luau` の TatakiOto 節の Id）も同じ OtoLogic の「大砲01-1」（CC BY 4.0）と記録し、README.md の「クレジット」で同じ1行の対象にした。
-出す条件（`TitleController.luau` の `refreshCredit`）は歓声か発動音で、接地音は入っていない。歓声と発動音の Id が入っている今は、いつも出る。
+2026-12-12、#443 で決まった日英共通の名前に変更（#148）。[ゲームページ](../release/store-page.md) と同じ表記。コロンの後で改行し、ロゴの下に開始ボタンとクレジットを並べる。[スマホ・タブレット・PC の表示](../shots/148/1212/README.md)。
 
-| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+| ID | 画面 | 日本語 | 英語 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Title.Name` | タイトル画面の題 | クリプト忍者バトルロイヤル | Crypto Ninja Battle Royale | なし | `src/shared/Title.luau:14,15` | 訳案 | 題は仮（#148）で、正式な英題は決まっていない、英語の題はコードにあり今は副題として出している、誤解のおそれは下の「題の英語（#148）」 |
-| `Title.Hajimeru` | タイトル画面のボタン | はじめる | Start | なし | `src/client/Controllers/TitleController.luau:44,237` | 訳案 | キーボードでは全角空白に続けてキーの表記を出す（はじめる　Enter） |
-| `Title.Credit` | タイトル画面のはじめるの下のクレジット（歓声か無双乱舞の発動音の素材を使う間だけ） | 効果音：OtoLogic（CC BY 4.0）／一部編集 | Sound effects: OtoLogic (CC BY 4.0) / Partially edited | なし | `src/shared/Kanki.luau:46` | 訳案 | `26e757b` で足した、配布元の OtoLogic とライセンスの名前 CC BY 4.0 は訳さない、CC BY 4.0 が求める変更の表示なので Partially edited は省かない、文は `Kanki.CREDIT` で `Title.creditsOf` が返し `TitleController.luau` の `refreshCredit` がタイトル画面を開くたびに書く、18px で折り返す行、英語は約463px、日本語は約365px（README の「足した文言」）、`953a11b`（#138）から棍棒の接地音の素材（OtoLogic「大砲01-1」。`2a43721` で登録）も同じ1行で表記する（文は同じ） |
+| `Title.Name` | 題 | CryptoNinja: 1000 Slash | CryptoNinja: 1000 Slash | なし | `MojiHyoTitleLobby.luau` | 反映 | `Title.midashi`。副題は廃止 |
+| `Title.Hajimeru` | 開始ボタン | はじめる | Start | なし | 同上 | 反映 | タッチではキーを添えない |
+| `Title.HajimeruKey` | キーあり | はじめる　{key} | Start  {key} | `{key}` | 同上 | 反映 | キーボードでは Enter |
+| `Title.Models` | 制作表記 | 一部の3Dモデル・モーション制作にMeshyを使用 | Some 3D assets made with Meshy | なし | 同上 | 反映 | 常時 |
+| `Title.Credit` | 効果音 | 効果音：OtoLogic（CC BY 4.0）／一部編集 | SFX: OtoLogic (CC BY 4.0) / Partially edited | なし | 同上 | 反映 | 配布元、ライセンス、変更の表記を残す |
 
-## 題の英語（#148）
-
-正式な英題は #148 で決める。
-ここでは改題せず、今の英題 `Crypto Ninja Battle Royale` の誤解のおそれを記録する（PM判断 2026-10-18）。
-
-| おそれ | 中身 |
-|---|---|
-| 綴り | 公式の表記は CryptoNinja（1語）で、今の英題の Crypto Ninja（2語）と違う |
-| Battle Royale の意味 | 英語の Battle Royale は、大勢が戦って最後の1人が残る対戦（PvP）を連想させる。本作は最大4人のパーティーが味方軍として敵軍と戦う協力プレイで、中身と食い違う |
-
-日本語の題「クリプト忍者バトルロイヤル」も、バトルロイヤルの語を使っている。
-題が決まったら、`src/shared/Title.luau` の2行と `Title.Name` の行を直す。
+`TitleController.luau` の `refreshCredit` では歓声（#138）、無双乱舞の発動音、棍棒の接地音のどれかに OtoLogic を使うときに 1 行を添える。開くたびに登録済みの ID と試用の値を確認し、言語が変わっても `Title.creditsOf` から読み直す。
 
 ## 待機中の表示
 

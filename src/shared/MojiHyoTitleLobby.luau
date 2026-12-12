@@ -4,15 +4,18 @@
 
 local gyo: { { string } } = {
 	-- タイトル画面
-	{ "Title.Name", "クリプト忍者バトルロイヤル", "CryptoNinja: 1000 Slash" },
-	-- 題の下の副題。題と同じ文になる言語では出さない（Title.fukudai）
-	{ "Title.Subtitle", "CryptoNinja: 1000 Slash", "CryptoNinja: 1000 Slash" },
+	{ "Title.Name", "CryptoNinja: 1000 Slash", "CryptoNinja: 1000 Slash" },
+	{
+		"Title.Models",
+		"一部の3Dモデル・モーション制作にMeshyを使用",
+		"Some 3D assets made with Meshy",
+	},
 	{ "Title.Hajimeru", "はじめる", "Start" },
 	{ "Title.HajimeruKey", "はじめる　{key}", "Start  {key}" },
 	{
 		"Title.Credit",
 		"効果音：OtoLogic（CC BY 4.0）／一部編集",
-		"Sound effects: OtoLogic (CC BY 4.0) / Partially edited",
+		"SFX: OtoLogic (CC BY 4.0) / Partially edited",
 	},
 	-- 待機中の表示
 	{ "Notice.Waiting.Title", "待機中", "Waiting" },

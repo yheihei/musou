@@ -1,7 +1,6 @@
-# ゲームページの文案
+# ゲームページの登録内容
 
-Creator Hub の Publish Settings > Game Details に、上から順に貼る（入れるのは本人。#443）。
-2026-12-12 の main（`eb851289`）の中身と、同じ日の公式ページで書いた（#437）。
+2026-12-12、[Creator Hub](https://create.roblox.com/dashboard/creations/experiences/10768324706/game-details) に保存（[#443](https://github.com/yheihei/musou/issues/443)）。[日本語のゲームページ](https://www.roblox.com/ja/games/115094692564083/CryptoNinja-1000-Slash) でも名前・説明・ジャンル・最大人数を確認した。アクセスは本人と共同制作者のみ。プレースの公開はしていない。
 
 ## 1. 名前
 
@@ -9,104 +8,69 @@ Creator Hub の Publish Settings > Game Details に、上から順に貼る（�
 CryptoNinja: 1000 Slash
 ```
 
-本人の決定（2026-11-26）。変えない。
+ゲーム内のタイトルと英語・日本語のゲームページで同じ名前を使う（#148、#443）。
 
 ## 2. 説明文
 
-英語 942 字（改行を含む。公式の目安は 1000 字。980 字あたりで切れたという古い報告があるので、余らせた）。1 文目は 137 字（目安は約 160 字まで）。
+### 英語（元の言語）
 
 ```text
-CryptoNinja: 1000 Slash is a ninja action game where you cut down hundreds of enemies in one battle, solo or in a co-op party of up to 4.
+Cut through hundreds of enemies in a single battle. Take on a ninja army solo or in a team of up to four in CryptoNinja: 1000 Slash.
 
-Every battle is PvE. Two clans fight over bases across the map, and you fight for yours. Combo length decides which of six charge attacks you get. Block, counter, and fill your gauge to use your ninja's Ougi. Nothing can hurt you while it lasts.
+In this PvE action game, capture bases with your allies, break through enemy lines, and face rival commanders. Block and counter, then vary your combo length to unleash six different charge attacks. Fill your gauge and turn the tide with your ninja's Ougi. You're invincible while it lasts.
 
-Choose your ninja:
-- Jin, shuriken and fire
-- Torika, poison shuriken
-- Sekishusai, katana
-- Kana-Oni, one huge blade
+Choose your ninja
+• Jin wields fire and shuriken.
+• Torika throws poisoned shuriken.
+• Sekishusai fights with a katana.
+• Kana-Oni swings a massive blade.
 
-Clear 4 story stages. Each win unlocks the next.
-1. Drive back a raid by the Fuma clan
-2. Save your friends and escape a burning castle
-3. Guard the siege weapons and storm Koga Castle
-4. Take on the gunners of Saika Mountain
+Repel a raid by the Fuma clan, rescue your friends from a burning castle, and storm Koga Castle. Win each battle to unlock the next stage.
 
-Bring up to 3 of 9 stratagems. Hide troops for an ambush, power up in Demon Form, or restore health to your whole party.
+Bring up to three of nine stratagems. Set an ambush, power up in Demon Form, or heal your whole party.
 
 Play on computer, phone, or tablet.
 
 Some 3D models and animations were made with Meshy.
 ```
 
-日本語訳（本人が読むため。5 の日本語の手入力にも使える）。
+### 日本語（手動翻訳）
 
 ```text
-CryptoNinja: 1000 Slash は、1 回の戦いで何百もの敵を斬り倒す忍者アクション。1 人でも、最大 4 人の協力プレイでも遊べる。
+仲間と力を合わせて忍者の大軍に挑もう！ ひとりでも最大四人のチームでも遊べる忍者アクション。
 
-戦いはすべて PvE。2 つのクランがマップ中の拠点を奪い合い、自分のクランのために戦う。コンボの長さで、6 種類のチャージ攻撃のどれが出るかが決まる。防いで、反撃して、ゲージを溜めて忍者ごとの奥義を放つ。奥義の間は無敵。
+好きな忍者を選んだら、味方と一緒に拠点を取ろう。連続技の長さで六種類のチャージ攻撃を使い分け、ゲージがたまったら奥義で一気に形勢逆転！ 仲間の体力を回復するなど、九種類の秘計から三つまで選んで出撃できます。
 
-忍者を選ぶ:
-- 刃。手裏剣と火
-- 酉花。毒手裏剣
-- 石舟斎。刀
-- 金鬼。巨大な刃 1 本
-
-ストーリーは 4 ステージ。勝つと次が開く。
-1. 風魔のクランの襲撃を退ける
-2. 仲間を救い、燃える城から脱出する
-3. 攻城兵器を守り、甲賀の城を攻め落とす
-4. 雑賀の山の鉄砲隊に挑む
-
-秘計は 9 種類から 3 つまで持ち込める。兵を潜ませて奇襲する、鬼神化で強くなる、パーティー全員の体力を回復する。
-
-パソコン、スマホ、タブレットで遊べる。
-
-3D モデルとモーションの一部は Meshy で作成。
+燃える城から仲間を救い出し、今度はみんなで甲賀の城へ。ステージをクリアするたびに、次の物語が始まります。
 ```
 
-### 入れたもの・入れなかったもの
+日本語の長文案は保存時の審査で差し戻されたため、遊び方と物語に絞った。Meshy は英語の説明とゲーム内の両言語に記載。初回のステージ数は明記せず、勝つと次の面が開くことを伝えた。
 
-- Meshy の 1 行は入れる。[設計メモ](../design.md)の「Meshy と fal」が、説明欄かクレジットに書くと決めている。ゲーム内のクレジットは OtoLogic の 1 行だけで、Meshy の表記が無い。fal 経由で作ったモデルは無料プラン（CC BY 4.0、表記が要る）に当たるかがはっきりしない
-- ゲーム内のクレジットに Meshy を足したら、この行は消してよい
-- ゲームパッドは書かない。割り当てはコードにあるが、本物のコントローラーで遊んだ記録が見つからない。試した後は、端末の行を `Play on computer, phone, or tablet. Gamepads work too.` に替える（19 字増える）
-- 操作の一覧とハッシュタグは書かない（公式の案内が勧めていない）
-- 英語で遊べるとは書かない。伊賀3 の画面と台詞は翻訳済み（#420・#421）。制圧の知らせと護衛表示の収まりを含む英語の通し確認が残る（#528）
+## 3. ゲームの詳細と翻訳
 
-## 3. Promotional Text（ベータ）
+| 欄 | 保存内容・確認範囲 |
+|---|---|
+| Promotional Text | `Solo & Co-op` |
+| ジャンル | Action / Battlegrounds & Fighting（戦場・戦闘）。画面では次の変更は 2027-01-11 以降 |
+| 開始プレース | 115094692564083。最大人数を 50 → 4 に変更（#4）。組の初期人数は従来どおり 1 |
+| 言語 | 元の言語を英語に変更し、日本語の名前と説明を手入力。自動翻訳は利用不可の表示でオフのまま。ゲーム内は引き続き `Moji.luau` で出し分ける |
+| 説明に載せる端末 | PC、スマホ、タブレット。実物のゲームパッド・Console・VR は未確認のため説明には含めていない |
 
-```text
-Solo or 4-Player Co-op
-```
+## 4. 掲載画像
 
-日本語訳は「ソロか 4 人協力」。名前の近くに出る短い補足の欄で、入れなくてもよい。
-更新を出した時は、ステージや新しい忍者の名前に替える。
+[詳細ページの画像](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/thumbnails) は保存後に開き直して順番を確認。ホームの出し分けは既存の 2 枚を有効のままにした。
 
-## 4. ジャンルと対応端末
-
-| 欄 | 案 | 理由 |
+| 用途 | 画像 | アセット ID |
 |---|---|---|
-| Genre | Action | 公式の説明が「体を使う挑戦と素早い反応。ふつうは戦闘を含む」 |
-| Subgenre | Battlegrounds & Fighting | 公式の説明が「2 人以上のキャラクターの戦闘が中心。いろいろな戦闘の仕組みがある」。Action の残り 2 つ（Music & Rhythm、Open World Action）は合わない |
-| 端末 | Computer・Phone・Tablet を入、Console・VR を切 | スマホとタブレットは本人が実機で遊んだ。Console と VR の記録は無い |
+| アイコン | [刃の顔](../../assets/store/icon/face.png) | [設定画面](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/icon) |
+| 詳細 1・ホーム | [刃と大軍](../../assets/store/thumbnail/army.png) | `138468506957775`。ゲーム内のタイトル背景にも使用 |
+| 詳細 2・ホーム | [刃とカルマ](../../assets/store/thumbnail/warning.png) | `135499131709010` |
+| 詳細 3 | [伊賀3・大手門前](../../assets/store/screens/03-iga3-gate.jpg) | `88923833456243` |
 
-RPG の Action RPG は選ばない。能力値や装備の成長が無い。
-ジャンルは 30 日に 1 回しか変えられない。
+[伊賀1 の撮り直し 2 枚と伊賀4 の画面](../../assets/store/screens/README.md) は未掲載。伊賀4 を初日から含めるかは #417・#443 で確認する。現状のコードは伊賀3 に勝つと伊賀4 が開く。
 
-## 5. 自動翻訳
+### 翻訳での注意
 
-Creator Hub の Audience > Localization で入れる。
-
-| 設定 | 案 | 理由 |
-|---|---|---|
-| Source Language | English | 貼る文が英語。既定はアカウントの言語なので、日本語になっていないか先に見る |
-| Experience Information（名前と説明）の自動翻訳 | 入 | 英語と日本語以外の人にも説明が読める。ゲーム内の文には触らない。名前と説明は 1 つの設定なので、名前も機械の訳になる。名前を英語のままにしたい言語は、名前だけ手で入れる |
-| 日本語の名前と説明 | 手で入れる | 手入力の訳は自動翻訳より優先される。説明は 2 の日本語訳を貼る。名前は下の「決めること」の 1 |
-| Automatic Text Capture（Capture text from experience UI while users play） | 切 | ゲーム内の文は自前の表（`src/shared/Moji.luau`）が日本語と英語を出し分ける。入れると、画面の文が Roblox の表に溜まり、機械の訳と二重になるおそれがある |
-| Experience Strings & Products の自動翻訳 | 全部の言語で切 | 同上 |
-| Use Translated Content | 画面で見て決める | 公式は、訳を出すための設定と書いている。切った時に名前と説明の訳まで止まるかは未確認。止まるなら入れる（上の 2 つが切なら、ゲーム内の訳は増えない） |
-
-切っても残ること。
 遊ぶ人が自分の設定で自動翻訳を入れていると、作者が切っていても名前・説明・ゲーム内の文が訳される。
 ゲームの画面は `AutoLocalize` を false にして防いでいる（`src/client/GengoKanri.luau:124`、頭の上の札は `src/shared/MojiFuda.luau:17`）。
 ワールドの札のうち、攻城兵器の名前（`HeikiService.luau`）、罠の札（`WanaService.luau`）、部隊の目印（`ButaiService.luau`）は、この 2 つを通っていない。機械の訳が当たるかは試していない。
@@ -118,29 +82,29 @@ Creator Hub の Audience > Localization で入れる。
 
 | 説明の文 | 根拠 | どこまで |
 |---|---|---|
-| cut down hundreds of enemies in one battle | 伊賀1 の自動の通しで、ソロの撃破が 443 と 533、4 人の合計が 1303（[#134](https://github.com/yheihei/musou/issues/134#issuecomment-6886245691)、2026-11-14）。同時に出る敵味方の下忍は最大 160 体（`Config.luau:7419`） | Studio |
-| co-op party of up to 4 | `Config.luau:3848`（`MaxMembers = 4`）。人数の上限は初め 1 人で、リーダーが出撃前の画面で 4 人まで増やす（`src/client/Selection/ZenmenNinzu.luau`、#191）。同じ #134 で 4 クライアントの通し | Studio。本番で 2 人以上が戦場へ移る所は未確認（[checklist.md](checklist.md)、#78・#137） |
+| Cut through hundreds of enemies | 伊賀1 の自動の通しで、ソロの撃破が 443 と 533、4 人の合計が 1303（[#134](https://github.com/yheihei/musou/issues/134#issuecomment-6886245691)、2026-11-14）。同時に出る敵味方の下忍は最大 160 体（`Config.luau:7419`） | Studio |
+| a team of up to four | `Config.luau:3848`（`MaxMembers = 4`）。人数の上限は初め 1 人で、リーダーが出撃前の画面で 4 人まで増やす（`src/client/Selection/ZenmenNinzu.luau`、#191）。同じ #134 で 4 クライアントの通し | Studio。本番で 2 人以上が戦場へ移る所は未確認（[checklist.md](checklist.md)、#78・#137） |
 | PvE | プレイヤーの攻撃は敵軍にだけ当たる（`src/server/Services/CombatService.luau` の頭） | コード |
-| fight over bases | `docs/design.md`「拠点・兵站線・支配エリア」、`KyotenService.luau` | Studio |
+| capture bases | `docs/design.md`「拠点・兵站線・支配エリア」、`KyotenService.luau` | Studio |
 | six charge attacks・block and counter・Ougi の間は無敵 | README「遊び方」、`Combo.luau`・`GuardCounter.luau`・`CombatService.luau` | コード |
 | 4 人の忍者と武器 | `Characters.luau:86`〜`:123`（`playable = true` は 4 人だけ）、英名は `MojiHyoNames.luau:7`〜`:10` | コード |
-| 4 story stages・勝つと次が開く | `Stages.luau` の `Iga1`・`Iga2Shin`・`Iga3`・`Iga4`（`order` 1〜4 と `next`）、`Progress.luau` | Studio（伊賀3 の勝利 → 伊賀4 が開く → 伊賀4 の勝利。[#417](https://github.com/yheihei/musou/issues/417)、2026-12-11。段は窓口で送った） |
+| 勝つと次が開く | `Stages.luau` の `Iga1`・`Iga2Shin`・`Iga3`・`Iga4`（`order` 1〜4 と `next`）、`Progress.luau` | Studio（伊賀3 の勝利 → 伊賀4 が開く → 伊賀4 の勝利。[#417](https://github.com/yheihei/musou/issues/417)、2026-12-11。段は窓口で送った） |
 | 1 風魔の襲撃 | `Stages.luau` の `Iga1`（風魔襲来） | Studio（#134 の自動の通しで勝利）。スマホ実機は [#145](https://github.com/yheihei/musou/issues/145#issuecomment-6385502699) で勝つ所まで遊んだが、ステージの名前は書いていない |
 | 2 仲間を救って燃える城から脱出 | `Dankai.luau:510` からの段（`Kyushutsu`・`Dasshutsu`） | Studio（体力を戻しながらの通しで、脱出して勝利。[#159](https://github.com/yheihei/musou/issues/159#issuecomment-7332950789)、2026-12-02） |
 | 3 攻城兵器を守って甲賀の城を攻める | `Dankai.luau:674` からの段（`Kojo`・`Honmaru`）、`Heiki.luau:188`〜`:217` | 実機（スマホ。[#319](https://github.com/yheihei/musou/issues/319)、2026-12-07） |
-| 4 雑賀の山の鉄砲隊 | `Dankai.luau:893` からの段、`Tobidogu.luau` | Studio（#417）。スマホ実機の重さは未確認（#455） |
+| 未掲載の伊賀4 | `Dankai.luau:893` からの段、`Tobidogu.luau` | Studio（#417）。スマホ実機の重さは未確認（#455） |
 | 3 of 9 stratagems と 3 つの例 | `Hikei.luau` の `MOCHIKOMI_MAX`・`ORDER`、最初から全部選べる（`JukurendoService.luau` の `getLearned`）、文は `MojiHyoHikeiTokugi.luau`。例は場所を選ばない 3 つ（伏兵・鬼神化・全軍補給）にした。落石は伊賀1・2、大火計は伊賀1 でしか使えない（`Haichi.luau` の `rakusekiChiten`・`daikakeiChiiki`） | コード |
 | computer, phone, or tablet | `TouchControlsController.luau`、[#145](https://github.com/yheihei/musou/issues/145#issuecomment-6385502699)・[#204](https://github.com/yheihei/musou/issues/204#issuecomment-7250313991)・[#15](https://github.com/yheihei/musou/issues/15#issuecomment-7484347784) | 実機（スマホとタブレット）。パソコンは Studio |
 
 まだ遊べないので書かなかったもの。甲賀・風魔・雑賀のストーリー（#157・#160・#161）と、伊賀以外の操作キャラクター（#153）。
 
-貼る前に残っていること。
+## 公開前に残っている確認
 
-- 公開するプレースに 4 ステージの区画が入っているか。無いステージは出撃を断る（`KukakuMissing`）
-- 2 人以上で本番の戦場へ移れるか（#78・#137）。駄目なら、説明の 1 文目と Promotional Text から協力プレイを外す
-- クランの英名（Fuma・Koga・Saika）の確認（#395）。変わったら説明の 1・3・4 も直す
+- 公開する版に対象ステージの区画が入っているか。無いステージは出撃を断る（`KukakuMissing`）
+- 2 人以上で本番の戦場へ移れるか（#78・#137）。駄目なら、日英の説明と Promotional Text から協力プレイを外す
+- クランの英名（Fuma・Koga・Saika）の確認（#395）。変わったら英語の説明も直す
 
-## Roblox の仕様（2026-12-12 に確認）
+## #437 で参照した仕様（2026-12-12）
 
 | 項目 | 今の内容 | 出典 |
 |---|---|---|
@@ -150,15 +114,3 @@ Creator Hub の Audience > Localization で入れる。
 | Promotional Text | 2026-11-03 からベータで、全部の作者が使える。出る場所と見た目は変わることがあり、今は一部の人にだけ見える | https://devforum.roblox.com/t/beta-promotional-text/4973915 |
 | 自動翻訳 | Experience Information は名前と説明、Experience Strings & Products はゲーム内の文。言語ごとに切り替える。文字数 × 言語数で枠を使う。18 言語 | https://create.roblox.com/docs/production/localization/automatic-translations |
 | 元の言語と手入力の訳 | 元の言語の既定はアカウントの言語。手入力の訳がいつも優先される | https://create.roblox.com/docs/production/localization |
-
-確かめられなかったこと。どれも Creator Hub の画面で見れば分かる。
-
-- 説明文の欄が実際に受け付ける上限と、改行の数え方
-- Promotional Text の文字数の上限
-- 対応端末の欄の場所と名前（今の docs に説明が見つからない）
-
-## 決めること
-
-1. 日本語のページの名前。案は英語のまま「CryptoNinja: 1000 Slash」。ゲーム内の日本語の題「クリプト忍者バトルロイヤル」は仮（#148）で、バトルロイヤルと書くと対人戦のゲームに見える
-2. サブジャンルを Battlegrounds & Fighting にするか、空にするか。案は前者。30 日は変えられない
-3. 最初の公開を 4 ステージで出すか（#455 の試遊の後）。伊賀4 を外すなら、説明の `4 story stages` を 3 にして 4 の行を消す
