@@ -12,7 +12,7 @@ CryptoNinja: 1000 Slash
 
 ## 2. 説明文
 
-### 英語（元の言語）
+### 英語（元の言語、914 字）
 
 ```text
 Cut through hundreds of enemies in a single battle. Take on a ninja army solo or in a team of up to four in CryptoNinja: 1000 Slash.
@@ -34,7 +34,7 @@ Play on computer, phone, or tablet.
 Some 3D models and animations were made with Meshy.
 ```
 
-### 日本語（手動翻訳）
+### 日本語（手動翻訳、205 字）
 
 ```text
 仲間と力を合わせて忍者の大軍に挑もう！ ひとりでも最大四人のチームでも遊べる忍者アクション。
@@ -55,10 +55,12 @@ Some 3D models and animations were made with Meshy.
 | 開始プレース | 115094692564083。最大人数を 50 → 4 に変更（#4）。組の初期人数は従来どおり 1 |
 | 言語 | 元の言語を英語に変更し、日本語の名前と説明を手入力。自動翻訳は利用不可の表示でオフのまま。ゲーム内は引き続き `Moji.luau` で出し分ける |
 | 説明に載せる端末 | PC、スマホ、タブレット。実物のゲームパッド・Console・VR は未確認のため説明には含めていない |
+| [詳細設定](https://create.roblox.com/dashboard/creations/experiences/10768324706/advanced-settings) の現状 | デスクトップ、モバイル、タブレット、VR が有効。コンソールは無効。VR は未検証のため、公開前に対象に含めるか確認する |
+| 公開設定の現状 | 全地域、年齢の手動制限なし、無料プレイ。おすすめからの除外とプライベートサーバーはオフ。年齢は[既存の区分と実際の表示](content-rating.md)も確認する |
 
 ## 4. 掲載画像
 
-[詳細ページの画像](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/thumbnails) は保存後に開き直して順番を確認。ホームの出し分けは既存の 2 枚を有効のままにした。
+[詳細ページの画像](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/thumbnails) は保存後に開き直して順番を確認。ホームの出し分けは既存の 2 枚を有効のままにした。日本語のゲームページで 3 枚すべての実表示を確認。次の代替テキストは元の言語の英語で登録し、再読み込み後に照合した。
 
 | 用途 | 画像 | アセット ID |
 |---|---|---|
@@ -67,7 +69,19 @@ Some 3D models and animations were made with Meshy.
 | 詳細 2・ホーム | [刃とカルマ](../../assets/store/thumbnail/warning.png) | `135499131709010` |
 | 詳細 3 | [伊賀3・大手門前](../../assets/store/screens/03-iga3-gate.jpg) | `88923833456243` |
 
+1. Jin swings his sword as a ninja army charges through a moonlit bamboo grove.
+2. Jin faces a white-haired ninja. A glowing red circle marks the reach of the next attack.
+3. Jin and his allies fight for a base at the gates of Koga Castle.
+
 [伊賀1 の撮り直し 2 枚と伊賀4 の画面](../../assets/store/screens/README.md) は未掲載。伊賀4 を初日から含めるかは #417・#443 で確認する。現状のコードは伊賀3 に勝つと伊賀4 が開く。
+
+### 動画（手元の候補、未掲載）
+
+[ビデオの登録画面](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/videos) はバーチャル空間が非公開の間アップロードできない。公開操作・投稿はしていない。
+
+- `CryptoNinja_1000_Slash_Gameplay.mp4`。伊賀3 のプレイ録画 7 カット。元のゲーム音、通常速度、字幕や宣伝文の追加なし。元の画角を保ち、左右に暗い余白を置いた
+- H.264、1280×720、60 fps、1,407 フレーム、AAC 48 kHz、映像・音声とも 23.45 秒。32,708,270 バイト。全編デコード、各カットの両端、音のつなぎを確認
+- ゲームの版や UI が変わった場合は、掲載前に映像と公開版の差を再確認する。[Roblox の動画ガイドライン](https://create.roblox.com/docs/production/publishing/thumbnails#videos)
 
 ### 翻訳での注意
 
@@ -100,7 +114,7 @@ Some 3D models and animations were made with Meshy.
 
 ## 公開前に残っている確認
 
-- 公開する版に対象ステージの区画が入っているか。無いステージは出撃を断る（`KukakuMissing`）
+- 現在の [Studio のコピー](checklist.md#プレースの大きさ) はロビーと伊賀 1〜4 を収録。公開する版を替えたら区画の欠落（`KukakuMissing`）がないか照合し直す
 - 2 人以上で本番の戦場へ移れるか（#78・#137）。駄目なら、日英の説明と Promotional Text から協力プレイを外す
 - クランの英名（Fuma・Koga・Saika）の確認（#395）。変わったら英語の説明も直す
 
