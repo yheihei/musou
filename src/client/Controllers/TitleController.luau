@@ -25,6 +25,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
@@ -53,8 +54,11 @@ local GUARD_ACTION = "TitleHajimeruGuard"
 local GLYPH_SIZE = 28
 -- ゲームページの一枚目。刃の顔と刀を左に残す（assets/store/thumbnail/army.png、#443）。
 local KEY_ART = "rbxassetid://138468506957775"
+-- 日英共通の透過ロゴ（assets/store/logo/cryptoninja-1000-slash.png、#148）。
+local TITLE_LOGO = "rbxassetid://133151735251819"
+local LOGO_ASPECT = 1983 / 793
 -- 中身の幅の上限（ピクセル）
-local CONTENT_WIDTH = 600
+local CONTENT_WIDTH = 720
 -- 中身の行の間隔
 local GAP = 12
 -- はじめるのボタンの大きさ
@@ -92,13 +96,8 @@ function TitleController.isOpen(): boolean
 	return open
 end
 
--- 文字で組み、背景の読み込み中も正式名と操作をすぐに見せる。
-local function buildLogo(): Frame
-	local logo = Ui.create("Frame", {
-		Name = "Logo",
-		LayoutOrder = 1,
-		BackgroundTransparency = 1,
-	}) :: Frame
+-- 読み込み中や画像を取得できないときも、同じ場所に正式名を出す。
+local function buildTextLogo(logo: Frame)
 	local brand = Ui.text({
 		Name = "Brand",
 		Parent = logo,
@@ -131,6 +130,47 @@ local function buildLogo(): Frame
 		Position = UDim2.fromScale(0.5, 0.89),
 		Size = UDim2.fromScale(0.85, 0.033),
 	}, HudIsho.Color.Shu, -2, "Left")
+end
+
+local function buildLogo(): Frame
+	local logo = Ui.create("Frame", {
+		Name = "Logo",
+		LayoutOrder = 1,
+		BackgroundTransparency = 1,
+	}) :: Frame
+	local textLogo = Ui.create("Frame", {
+		Name = "TextLogo",
+		Parent = logo,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+	}) :: Frame
+	buildTextLogo(textLogo)
+	-- 画像を隠して待つと読み込みが始まらない端末がある。文字の側だけ切り替える。
+	local image = Ui.create("ImageLabel", {
+		Name = "Wordmark",
+		Parent = logo,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		Image = TITLE_LOGO,
+	}) :: ImageLabel
+	-- IsLoaded の変更通知が届かず、再表示直後は前の値が残ることもある。タイトルを出す間だけ描画前に見る。
+	local drawing: RBXScriptConnection? = nil
+	local function refresh()
+		local fallback = not image.IsLoaded
+		if textLogo.Visible ~= fallback then
+			textLogo.Visible = fallback
+		end
+	end
+	changedEvent.Event:Connect(function()
+		if open then
+			refresh()
+			drawing = RunService.PreRender:Connect(refresh)
+		elseif drawing then
+			drawing:Disconnect()
+			drawing = nil
+		end
+	end)
 	return logo
 end
 
@@ -265,7 +305,7 @@ local function applyLayout(current: Gui)
 		inner.y + inner.height * (if portrait then 0.64 else 0.5)
 	)
 	current.content.Size = UDim2.fromOffset(width, 0)
-	current.logo.Size = UDim2.fromOffset(width, math.min(width * 0.32, inner.height * 0.32))
+	current.logo.Size = UDim2.fromOffset(width, math.min(width / LOGO_ASPECT, inner.height * 0.46))
 	current.list.Padding = UDim.new(0, if small then SMALL_GAP else GAP)
 	contentLimit = if portrait then inner.height * 0.72 else inner.height
 end
