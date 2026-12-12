@@ -7,13 +7,20 @@
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Bgm = require(ReplicatedStorage.Shared.Bgm)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local PartyClient = require(script.Parent.PartyClient)
+local Ui = require(script.Parent.Ui)
 local Washa = require(ReplicatedStorage.Shared.Washa)
 
 local KaoSakiyomi = {}
+
+-- 読んだ画像を 1 回描く時の透け具合（1 だと描かれず、読みにも行かない）と、描けるのを待つ上限（秒）
+local EGAKU_TOMEI = 0.99
+local EGAKU_MACHI = 10
+local okiba: ScreenGui? = nil
 
 -- 画像ごとの読み込みの様子。失敗した画像は消して、次に要る時に読み直す
 local yosu: { [string]: "Yomichu" | "Yonda" } = {}
@@ -35,15 +42,30 @@ local function owatta(image: string, yonda: boolean)
 	end
 end
 
+-- 画像を 1 ピクセルで描いて、実際に出せるようになるまで待つための置き場。PreloadAsync が Success を返した後も、描き始めてから
+-- 0.3〜0.5 秒かかる画像が混じる（2026-12-12 の実測。10 枚に 1 枚ほど）ので、読んだ画像はここで 1 回描いておく
+local function getOkiba(): ScreenGui
+	local gui = okiba
+	if not gui then
+		local atarashii = Ui.screenGui("KaoSakiyomi", 0)
+		okiba = atarashii
+		return atarashii
+	end
+	return gui
+end
+
 local function yomu(images: { string })
+	local labels: { [string]: ImageLabel } = {}
 	local list: { Instance } = {}
-	local atarashii: { string } = {}
 	for _, image in images do
 		if not yosu[image] then
 			yosu[image] = "Yomichu"
-			table.insert(atarashii, image)
 			local label = Instance.new("ImageLabel")
 			label.Image = image
+			label.BackgroundTransparency = 1
+			label.ImageTransparency = EGAKU_TOMEI
+			label.Size = UDim2.fromOffset(1, 1)
+			labels[image] = label
 			table.insert(list, label)
 		end
 	end
@@ -51,19 +73,24 @@ local function yomu(images: { string })
 		return
 	end
 	task.spawn(function()
-		local kekka: { [string]: boolean } = {}
 		pcall(function()
-			ContentProvider:PreloadAsync(list, function(image: string, status: Enum.AssetFetchStatus)
-				if yosu[image] == "Yomichu" and status == Enum.AssetFetchStatus.Success then
-					kekka[image] = true
-					owatta(image, true)
-				end
-			end)
+			ContentProvider:PreloadAsync(list)
 		end)
-		for _, image in atarashii do
-			if not kekka[image] then
-				owatta(image, false)
+		local gui = getOkiba()
+		for _, label in labels do
+			label.Parent = gui
+		end
+		local kigen = os.clock() + EGAKU_MACHI
+		while next(labels) do
+			for image, label in labels do
+				local dekita = label.IsLoaded
+				if dekita or os.clock() > kigen then
+					labels[image] = nil
+					label:Destroy()
+					owatta(image, dekita)
+				end
 			end
+			RunService.Heartbeat:Wait()
 		end
 	end)
 end
