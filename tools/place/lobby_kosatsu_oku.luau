@@ -49,7 +49,7 @@
 -- 使い方（出る位置が回っていれば、先に lobby_deru_muki.luau の MODE "modosu"。庭を置き直すなら、この道具の後に lobby_teien.luau）
 -- - MODE "check": 何も変えない。3 枚の板の中心と幅、柱の縁から字までの余り、札の枠への掛かり、画面に入る幅を返す
 -- - MODE "place": 分ける前（Kosatsu と絵 4 枚の Kosatsu2）なら、2 枚の写しを ServerStorage.LobbyKosatsuHokan.<時刻> へ控えてから
---   （消さない）分けて置く。分けた後（3 枚）なら、OKU の値の場所へ動かすだけ（控えは増えない）
+--   （消さない）分けて置く。分けた後（3 枚）なら、3 枚を控えてから分けた切り口に木枠を足し、OKU の場所に置く
 -- - MODE "remove": 今の 3 枚を ServerStorage.LobbyKosatsuHokan.<時刻> へ移し（消さない）、分ける前の控え（いちばん新しい回）の
 --   写しをロビーへ戻す。出陣の庭の奥へ下げる前（#422 の前）の高札は ServerStorage.LobbyNiwaHokan に残っている
 -- - 保存せずに試すとき: TAMESHI を true にし、テストプレイのサーバーで流す（止めれば戻る）
@@ -94,7 +94,7 @@ LobbyKosatsuOku.FUDA = { haba = 8, shita = 5.6, ue = 8.6 }
 LobbyKosatsuOku.BOSHU_HEN = 14
 
 LobbyKosatsuOku.PLACE_ID = 115094692564083
-LobbyKosatsuOku.VERSION = "2026-12-08.2"
+LobbyKosatsuOku.VERSION = "2026-12-12.1"
 LobbyKosatsuOku.HOKAN = "LobbyKosatsuHokan"
 LobbyKosatsuOku.HAN = "OkuHan"
 LobbyKosatsuOku.MOTO = "tools/place/lobby_kosatsu_oku.luau (#422)"
@@ -103,8 +103,16 @@ LobbyKosatsuOku.MOTO = "tools/place/lobby_kosatsu_oku.luau (#422)"
 -- （左・右。頭の説明）。moto は、分ける時に写す元の Model（絵 4 枚の 2 枚目）
 LobbyKosatsuOku.FUDA_HYO = {
 	{ name = "Kosatsu", e = { "Hidari", "Migi" }, ma = 1, naka = { 80, 79 }, waku = { 80, 79 } },
-	{ name = "Kosatsu2", e = { "E1", "E2" }, ma = 2, naka = { 98, 100 }, waku = { 98, 25 } },
-	{ name = "Kosatsu3", e = { "E3", "E4" }, ma = 3, naka = { 31, 103 }, waku = { 26, 103 }, moto = "Kosatsu2" },
+	{ name = "Kosatsu2", e = { "E1", "E2" }, ma = 2, kirikuchi = 1, naka = { 98, 100 }, waku = { 98, 25 } },
+	{
+		name = "Kosatsu3",
+		e = { "E3", "E4" },
+		ma = 3,
+		kirikuchi = -1,
+		naka = { 31, 103 },
+		waku = { 26, 103 },
+		moto = "Kosatsu2",
+	},
 } :: { any }
 LobbyKosatsuOku.E_PX = 1024
 -- 高札の作りの寸法（柱は lobby_kosatsu2.luau と同じ）。笠木と屋根が板より左右に出る長さ（前は 3 と 2）
@@ -321,6 +329,14 @@ local function kaku(model: any, list: { Buhin }, h: number)
 	local byName: { [string]: Buhin } = {}
 	for _, b in list do
 		byName[b.name] = b
+		if b.name == "Kirikuchi" and not model:FindFirstChild(b.name) then
+			local waku = model.Nuki:Clone()
+			waku.Name = b.name
+			waku.CanCollide = false
+			waku.CanTouch = false
+			waku.CanQuery = false
+			waku.Parent = model
+		end
 	end
 	for _, child in model:GetChildren() do
 		local b = if child:IsA("BasePart") then byName[child.Name] else nil
@@ -677,6 +693,15 @@ function LobbyKosatsuOku.run(env: Env, mode: string, tameshi: boolean, oku: Oku,
 	local buhin: { { Buhin } } = {}
 	for i, f in hyo do
 		buhin[i] = LobbyKosatsuOku.buhinOf(ita[i], h, #f.e, atsusa, jimenY - LobbyKosatsuOku.UMARU)
+		if f.kirikuchi then
+			-- 元の絵を分けた側だけ。余白は最小 25px。木枠はその中の 20px に収める。
+			local haba = h * 20 / LobbyKosatsuOku.E_PX
+			table.insert(buhin[i], {
+				name = "Kirikuchi",
+				size = Vector3.new(haba, h, haba),
+				cframe = ita[i] * CFrame.new(f.kirikuchi * (h * #f.e - haba) / 2, 0, atsusa / 2),
+			})
+		end
 		local shitteru: { [string]: boolean } = {}
 		for _, b in buhin[i] do
 			shitteru[b.name] = true
@@ -687,14 +712,16 @@ function LobbyKosatsuOku.run(env: Env, mode: string, tameshi: boolean, oku: Oku,
 			end
 		end
 	end
-	if wakeMae then
-		local kai = hokanTsukuru(env, "place")
+	do
+		local kai = hokanTsukuru(env, if wakeMae then "place" else "waku")
 		local kazu = 0
 		for _, f in fuda do
 			f.model:Clone().Parent = kai
 			kazu += 1
 		end
 		table.insert(lines, `copied {kazu} boards to ServerStorage.{LobbyKosatsuOku.HOKAN}.{kai.Name}`)
+	end
+	if wakeMae then
 		-- 写す元の写しを分けた先の高札にし、絵を分ける
 		for i, f in hyo do
 			if f.moto then

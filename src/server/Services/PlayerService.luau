@@ -38,6 +38,7 @@ local Stats = require(ReplicatedStorage.Shared.Stats)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local KaradaService = require(script.Parent.KaradaService)
+local KukakuService = require(script.Parent.KukakuService)
 local PartyService = require(script.Parent.PartyService)
 
 local PlayerService = {}
@@ -215,6 +216,16 @@ local function loadCharacter(player: Player, token: number?): boolean
 	loadingCharacter = false
 	if not ok then
 		error(err, 0)
+	end
+	-- SpawnLocation 内のランダムなずれだけを戻す。高さと向きは体の出現時のまま（庭の柱と高札の間から見る）。
+	if spawnTokens[player] == token and not onField[player] then
+		local lobby = KukakuService.lobbySpawn()
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if lobby and character and root and root:IsA("BasePart") then
+			local delta = lobby.Position - root.Position
+			character:PivotTo(character:GetPivot() + Vector3.new(delta.X, 0, delta.Z))
+		end
 	end
 	return true
 end
