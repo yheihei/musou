@@ -376,6 +376,9 @@ type Enemy = {
 	-- 自分の位置に着いて止まっているか
 	mochiba: string?,
 	mochibaTsuita: boolean?,
+	-- 撃ち手として狙い・撃っている間の様子（#532。本人 2026-12-13「打ち終わるまで移動しないほうが良くて」）。made は撃ち終わる時刻
+	-- （os.clock）、muki は自分の帯の向き。撃っていない・反応（のけぞり・ダウン）で崩れた・放されたら nil
+	uchi: { made: number, mukiX: number, mukiZ: number }?,
 	-- 持ち場の並び（#425。様子の narabi）の中の、自分の席の番号（並んでいなければ nil。sekiWoKubaru）
 	mochibaSeki: number?,
 	-- 体に書いた、席をもらえずに後ろで待つ体の印（#425。HeiKumi.MACHI_ATTRIBUTE。待っていなければ nil）
@@ -478,6 +481,9 @@ export type MochibaInfo = {
 	mukiZ: number?,
 	-- 個体の並び（#425。帯の元の後ろの横の列。HeiKumiNarabi.luau）。無ければ、今までどおり部隊の位置の周りの自分の位置
 	narabi: HeiKumiNarabi.Narabi?,
+	-- 帯を出した斉射の撃ち終わる時刻（os.clock。#532）。この時刻まで、撃ち手でない体（帯の無い体・崩れて取り消された体）は
+	-- 狙う・撃つ姿をせずに待つ
+	isseiMade: number?,
 }
 
 -- 持ち場で構える部隊の個体の数（窓口の確認用。mochibaYosuOf）。kotai は生きている個体、shirushi は持ち場の印の付いた個体、
@@ -1748,6 +1754,17 @@ local function sekiZureOf(enemy: Enemy, mochiba: MochibaInfo?, home: Vector3?): 
 	return if zure then Vector3.new(zure.x, 0, zure.z) else nil
 end
 
+-- 体を向き (mukiX, mukiZ)（水平。長さ 1）へ向ける。差が MukiYurumi の内なら変えない
+local function mukeru(enemy: Enemy, mukiX: number, mukiZ: number)
+	local look = enemy.root.CFrame.LookVector
+	local nagasa = math.sqrt(look.X * look.X + look.Z * look.Z)
+	local cos = if nagasa > 1e-3 then (look.X * mukiX + look.Z * mukiZ) / nagasa else -1
+	if cos < math.cos(math.rad(Config.Tobidogu.Kumi.MukiYurumi)) then
+		local position = enemy.root.Position
+		enemy.root.CFrame = CFrame.lookAt(position, position + Vector3.new(mukiX, 0, mukiZ))
+	end
+end
+
 local function updateEnemy(enemy: Enemy, now: number, aim: Target?, mochiba: MochibaInfo?)
 	enemy.mochibaTsuita = nil
 	updatePoison(enemy, now)
@@ -1769,6 +1786,18 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?, mochiba: Moc
 	-- 斬りの最中（斬る瞬間まで）は歩かない（踏み込みと取り合わない。#99）
 	if enemy.kiri then
 		return
+	end
+	-- 撃ち手（#532）は、狙い始めてから撃ち終わるまで、その場で自分の帯の向きを向いて止まる（並び直し・部隊の移動は撃ち終わって
+	-- から追う）
+	local uchi = enemy.uchi
+	if uchi then
+		if now < uchi.made then
+			enemy.mochibaTsuita = true
+			tomaru(enemy)
+			mukeru(enemy, uchi.mukiX, uchi.mukiZ)
+			return
+		end
+		enemy.uchi = nil
 	end
 	if not aim then
 		-- 交戦中の部隊の個体は、個体戦の相手へ歩いて斬り合う
@@ -1851,13 +1880,7 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?, mochiba: Moc
 			enemy.mochibaTsuita = true
 			local mukiX, mukiZ = mochiba.mukiX, mochiba.mukiZ
 			if mukiX and mukiZ then
-				local look = enemy.root.CFrame.LookVector
-				local nagasa = math.sqrt(look.X * look.X + look.Z * look.Z)
-				local cos = if nagasa > 1e-3 then (look.X * mukiX + look.Z * mukiZ) / nagasa else -1
-				if cos < math.cos(math.rad(Config.Tobidogu.Kumi.MukiYurumi)) then
-					local position = enemy.root.Position
-					enemy.root.CFrame = CFrame.lookAt(position, position + Vector3.new(mukiX, 0, mukiZ))
-				end
+				mukeru(enemy, mukiX, mukiZ)
 			end
 		end
 		return
@@ -2659,7 +2682,12 @@ local function thinkOnce(now: number)
 		shirusuMochiba(
 			enemy,
 			if mochiba then enemy.butai else nil,
-			mochiba ~= nil and HeiKumiNarabi.machiKa(mochiba.narabi, enemy.mochibaSeki)
+			mochiba ~= nil
+				and (
+					HeiKumiNarabi.machiKa(mochiba.narabi, enemy.mochibaSeki) and enemy.uchi == nil
+					-- 斉射の間の、撃ち手でない体（#532）
+					or mochiba.isseiMade ~= nil and now < mochiba.isseiMade and enemy.uchi == nil
+				)
 		)
 		updateEnemy(enemy, now, aim, mochiba)
 	end
@@ -2746,6 +2774,7 @@ local function recycle(enemy: Enemy)
 	end
 	enemy.mochibaSeki = nil
 	enemy.mochibaKakari = nil
+	enemy.uchi = nil
 	CollectionService:RemoveTag(enemy.model, HeitanSetsudan.TAG)
 	putBack(enemy.model)
 end
@@ -3042,6 +3071,8 @@ local function spawnEnemy(
 	body.onStateChanged = function(state, previous)
 		if state then
 			yameKiri(enemy)
+			-- 狙っている撃ち手が崩れたら、撃つのも取り消す（#532。帯は TobidoguService が uchiteKa で見て消す）
+			enemy.uchi = nil
 			-- 反応の最中は歩かない（Hanno が止めた歩く先を、骨の体の歩きの速さを寄せる先に残さない）
 			enemy.ikisaki = nil
 		end
@@ -3257,9 +3288,12 @@ end
 -- 部隊 butaiId の撃ち手の体の位置（#503。射線の帯の元にする）。生きていて、持ち場の印が付き、並びの席を待っていない
 -- （mochibaMachi でない）、のけぞりなどの反応の最中でなく、個体戦・斬りかかり・斬りの最中でない体。自分の位置に着いて止まっている体があればその体だけ、無ければ
 -- 席へ歩いている体も返す。1 人もいなければ空
-function EnemyService.kamaeOf(butaiId: string): { Vector3 }
+-- 2 つ目の返り値は、同じ並びの体（撃ち手にする体。#532）
+function EnemyService.kamaeOf(butaiId: string): ({ Vector3 }, { Model })
 	local tsuita: { Vector3 } = {}
 	local aruki: { Vector3 } = {}
+	local tsuitaKarada: { Model } = {}
+	local arukiKarada: { Model } = {}
 	for _, enemy in enemies do
 		if
 			enemy.butai == butaiId
@@ -3272,9 +3306,46 @@ function EnemyService.kamaeOf(butaiId: string): { Vector3 }
 			and not enemy.kiri
 		then
 			table.insert(if enemy.mochibaTsuita then tsuita else aruki, enemy.root.Position)
+			table.insert(if enemy.mochibaTsuita then tsuitaKarada else arukiKarada, enemy.model)
 		end
 	end
-	return if #tsuita > 0 then tsuita else aruki
+	if #tsuita > 0 then
+		return tsuita, tsuitaKarada
+	end
+	return aruki, arukiKarada
+end
+
+-- 部隊 butaiId の体 model を撃ち手にする（#532）。時刻 made（os.clock）まで、その場で (mukiX, mukiZ) を向いて止まる。今すぐ止める
+-- （次の判断を待つと、その間だけ歩く）。出ていない・別の部隊・倒れた・反応の最中の体なら何もせず false
+function EnemyService.setUchite(model: Model, butaiId: string, mukiX: number, mukiZ: number, made: number): boolean
+	local enemy = enemies[model]
+	if
+		not enemy
+		or enemy.butai ~= butaiId
+		or enemy.humanoid.Health <= 0
+		or Hanno.kindOf(enemy.body) ~= nil
+		or enemy.kiri
+	then
+		return false
+	end
+	enemy.uchi = { made = made, mukiX = mukiX, mukiZ = mukiZ }
+	tomaru(enemy)
+	mukeru(enemy, mukiX, mukiZ)
+	return true
+end
+
+-- 体 model が、部隊 butaiId の撃ち手のままか（#532。倒れた・崩れた・部隊へ戻った・別の部隊へ移ったら false）
+function EnemyService.uchiteKa(model: Model, butaiId: string): boolean
+	local enemy = enemies[model]
+	return enemy ~= nil and enemy.uchi ~= nil and enemy.butai == butaiId and enemy.humanoid.Health > 0
+end
+
+-- 撃ち手の体 model を放す（#532。隊が狙うのをやめた）。撃ち手でなければ何もしない
+function EnemyService.hanasuUchite(model: Model)
+	local enemy = enemies[model]
+	if enemy then
+		enemy.uchi = nil
+	end
 end
 
 -- 部隊 butaiId の生きている個体のうち、持ち場の印の付いた数と、自分の位置に着いて止まっている数（#403 の確認用）

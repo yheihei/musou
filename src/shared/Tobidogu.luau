@@ -348,8 +348,10 @@ end
 -- 何もない所から撃たない）。帯は撃ち手の数まで（1 人に 1 本）。k 本目は、まだ使っていない撃ち手のうち、相手のいる帯は相手に、
 -- 開いた帯は元の帯の元にいちばん近い撃ち手から出し、相手のいる帯は撃ち手から相手へ、開いた帯は元と同じ向きへ、長さ nagasa で
 -- 引き直す。撃ち手がいなければ空
-function Tobidogu.obiNoMoto(sen: { Sen }, mato: { Ten }, moto: { Ten }, nagasa: number): { Sen }
+-- 2 つ目の返り値は、帯と同じ並びの、元に使った点の番号（moto の添字。撃ち手の体を引く）
+function Tobidogu.obiNoMoto(sen: { Sen }, mato: { Ten }, moto: { Ten }, nagasa: number): ({ Sen }, { number })
 	local result: { Sen } = {}
+	local bango: { number } = {}
 	local tsukatta: { [number]: boolean } = {}
 	for index, item in sen do
 		if #result >= #moto then
@@ -369,6 +371,7 @@ function Tobidogu.obiNoMoto(sen: { Sen }, mato: { Ten }, moto: { Ten }, nagasa: 
 			break
 		end
 		tsukatta[erabi] = true
+		table.insert(bango, erabi)
 		local ox, oz = moto[erabi].x, moto[erabi].z
 		local dx, dz = item.x2 - item.x1, item.z2 - item.z1
 		if aite then
@@ -390,7 +393,7 @@ function Tobidogu.obiNoMoto(sen: { Sen }, mato: { Ten }, moto: { Ten }, nagasa: 
 			haba = item.haba,
 		})
 	end
-	return result
+	return result, bango
 end
 
 -- 帯 sen の中に、位置 (px, pz) の半径 hankei の相手がいるか。帯の長さの向きは両端まで、幅の向きは半径の分だけ広げて測る

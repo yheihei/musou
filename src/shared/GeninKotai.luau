@@ -151,7 +151,7 @@ export type Params = {
 -- 部隊の今の様子。present は今出している個体の数、zoen は将へ走る増援の部隊か（目標と出す順を先にする。#181）、
 -- kishu は奇襲の戦いの間の伏兵部隊か（増援と同じく先にする。#181・#113）。どちらも味方軍なら共用枠を使える。
 -- saki は先に出す数（#356。冒頭の「先に出す数」。省くか 0 以下なら無い）、jogen は出す数の上限（#532。冒頭の「出す数の上限」。
--- 省くか 1 より小さければ無い）
+-- 省けば無い）
 export type ButaiState = {
 	id: string,
 	gun: Gun.Gun,
@@ -506,6 +506,22 @@ function GeninKotai.poolOf(
 	return math.ceil(k.Prewarm[gun] * bairitsu - 1e-9), math.ceil(k.MaxIdle[gun] * bairitsu - 1e-9)
 end
 
+-- 出す数の上限 jogen のある部隊へ走る増援と、上限を分ける（#532。合流すると増援の個体はその部隊の個体になるので、合わせて上限まで
+-- にする）。present は部隊の今の個体の数、zoen は増援の部隊ごとの兵数。部隊の空きを、増援へ順に兵数まで渡し、部隊自身の上限は
+-- その分だけ下げる。部隊の上限と、zoen と同じ並びの増援の上限を返す
+function GeninKotai.jogenWakeru(jogen: number, present: number, zoen: { number }): (number, { number })
+	local aki = math.max(jogen - present, 0)
+	local jibun = jogen
+	local result: { number } = {}
+	for index, heisu in zoen do
+		local watasu = math.clamp(heisu, 0, aki)
+		result[index] = watasu
+		aki -= watasu
+		jibun -= watasu
+	end
+	return jibun, result
+end
+
 -- 両軍の部隊の目標を決めるための枠の計画。cap は両軍とパーティー全体の合計の上限、rate はまとまりの取り分のうち
 -- 味方軍に回す割合の上限（0〜1）。共用枠の決まりは params.kyoyo（省くと Config.luau）。敵軍の目標は、味方軍が押さえている数を
 -- 渡して tekiTargets で決める
@@ -542,7 +558,7 @@ function GeninKotai.planWaku(
 		local heisu = math.max(math.floor(entry.heisu), 0)
 		heisuOf[entry.id] = heisu
 		local jogen = entry.jogen
-		daseruOf[entry.id] = if jogen and jogen >= 1 then math.min(heisu, math.floor(jogen)) else heisu
+		daseruOf[entry.id] = if jogen and jogen >= 0 then math.min(heisu, math.floor(jogen)) else heisu
 		presentOf[entry.id] = math.max(math.floor(entry.present), 0)
 		gunOf[entry.id] = entry.gun
 		if entry.zoen then

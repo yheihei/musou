@@ -2329,6 +2329,36 @@ local function tick()
 			jogen = if jogenProvider then jogenProvider(butai.id) else nil,
 		})
 	end
+	-- 上限のある部隊へ走る増援は、合流した後も合わせて上限までにする（#532。GeninKotai.jogenWakeru）
+	if jogenProvider then
+		local stateOf: { [string]: GeninKotai.ButaiState } = {}
+		for _, state in states do
+			stateOf[state.id] = state
+		end
+		local zoenTo: { [string]: { GeninKotai.ButaiState } } = {}
+		for _, state in states do
+			local joninId = ButaiService.zoenOf(state.id)
+			local jonin = if joninId then JoninService.get(joninId) else nil
+			local saki = if jonin and jonin.butai then stateOf[jonin.butai] else nil
+			if saki and saki.jogen then
+				local list = zoenTo[saki.id] or {}
+				zoenTo[saki.id] = list
+				table.insert(list, state)
+			end
+		end
+		for id, list in zoenTo do
+			local saki = stateOf[id]
+			local heisu: { number } = {}
+			for index, state in list do
+				heisu[index] = state.heisu
+			end
+			local jibun, watashi = GeninKotai.jogenWakeru(saki.jogen :: number, saki.present, heisu)
+			saki.jogen = jibun
+			for index, state in list do
+				state.jogen = watashi[index]
+			end
+		end
+	end
 	-- 拠点ごとの空待ち（視界の中にも出してよい部隊）を決める
 	if karamachiEnabled then
 		updateKaramachi(butaiList, points)

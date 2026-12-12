@@ -79,6 +79,9 @@
 --   入ったプレイヤー（帯の中の、帯の元にいちばん近い遮られていない人。Tobidogu.kabauOf）より奥の将には当てない（どの隊の
 --   帯でも同じ。プレイヤーは今までどおり受ける。記録の kabau）。率いる将のほかに隊を乱す将（配置の欄 kashira）を倒すと、
 --   その隊も行の Midare 秒乱れる
+-- - 撃ち手（#532。本人 2026-12-13）: 見せる隊の帯の元の体は、狙い始めてから撃つ姿が終わるまでその場を動かない
+--   （EnemyService.setUchite。並び直しは撃ち終わってから）。撃つ前に倒れた・のけぞった・いなくなった撃ち手の帯は、その場で
+--   消して撃たない（残りの撃ち手は撃つ）。撃ち手でない体は、斉射の間は狙う・撃つ姿をしない
 -- - 組の並べ方の行に個体の数の上限（KotaiJogen。#532）がある隊は、一度に出す下忍の個体をその数までにする
 --   （GeninKotaiService.setJogenProvider）。席の体が倒れた席は SekiMachi 秒空けたままで（EnemyService）、その間は帯が減る
 -- - 窓口: DumpTobidogu・SetHeiKumiJogen・SetTobidogu・SetTobidoguBairitsu・SetTobidoguMinimap・SetTobidoguAme・MidasuTobidogu・SaegiruTobidogu・
@@ -147,8 +150,14 @@ type Tai = {
 	moto: { Tobidogu.Sen },
 	-- クライアントへ出している帯（出していなければ空）
 	obi: { Tobidogu.Obi },
-	-- 撃った回数
+	-- 帯ごとの、撃ち手の体と、クライアントへ出している帯（#532。鍵は sen の中の帯。見せない隊は空）
+	karada: { [Tobidogu.Sen]: Model },
+	obiNo: { [Tobidogu.Sen]: Tobidogu.Obi },
+	-- 帯を出した斉射の撃ち終わる時刻（os.clock。撃つ姿の終わりまで。#532）。狙うのをやめたら nil
+	isseiMade: number?,
+	-- 撃った回数と、撃つ前に撃ち手が倒れた・崩れたので取り消した帯の数（#532）
 	utta: number,
+	torikeshi: number,
 	-- 狙っている斉射が、帯を出した（撃ち手の体から引いた）斉射か（#503。撃つ瞬間に撃ち手が残っているかを見る）
 	miseta: boolean?,
 	-- 今の様子（狙う・込め直し）が始まった時刻と終わる時刻（workspace:GetServerTimeNow の秒。隊の合図に書く。#403）
@@ -173,6 +182,8 @@ type Junbi = {
 	mato: { Tobidogu.Ten },
 	miseru: boolean,
 	uchite: { Tobidogu.Ten },
+	-- uchite と同じ並びの体（#532）
+	karada: { Model },
 	kibo: number,
 	hajimaru: number,
 }
@@ -360,13 +371,14 @@ local function uchiguchiSekaiOf(setsu: Setsu): { Tobidogu.Ten }
 end
 
 -- 隊 butaiId の撃ち手の点（#503）: 構えた下忍の体（EnemyService.kamaeOf）の位置。建物の撃ち口の点から UchiguchiHankei の内に
--- 立つ体は、いちばん近い（まだ使っていない）口の点に替える。構えた体がいなければ空
-local function uchiteOf(butaiId: string, setsu: Setsu): { Tobidogu.Ten }
+-- 立つ体は、いちばん近い（まだ使っていない）口の点に替える。構えた体がいなければ空。2 つ目の返り値は同じ並びの体（#532）
+local function uchiteOf(butaiId: string, setsu: Setsu): ({ Tobidogu.Ten }, { Model })
 	local kuchi = uchiguchiSekaiOf(setsu)
 	local hankei = Config.Tobidogu.UchiguchiHankei
 	local tsukatta: { [number]: boolean } = {}
 	local result: { Tobidogu.Ten } = {}
-	for _, position in EnemyService.kamaeOf(butaiId) do
+	local ichi, karada = EnemyService.kamaeOf(butaiId)
+	for _, position in ichi do
 		local erabi: number? = nil
 		local erabiKyori = hankei * hankei
 		for bango, ten in kuchi do
@@ -382,7 +394,7 @@ local function uchiteOf(butaiId: string, setsu: Setsu): { Tobidogu.Ten }
 			table.insert(result, { x = position.X, z = position.Z })
 		end
 	end
-	return result
+	return result, karada
 end
 
 -- 部隊の飛び道具の設定。欄の無い部隊は nil（何もしない）
@@ -563,16 +575,49 @@ local function miseruKa(ox: number, oz: number): boolean
 	return false
 end
 
-local function taiNoObiWoKesu(tai: Tai): boolean
+-- 隊の帯を消す。hanasu なら撃ち手の体も放す（狙うのをやめた時。撃った時は放さず、撃つ姿の終わりまで止めておく。#532）
+local function taiNoObiWoKesu(tai: Tai, hanasu: boolean): boolean
 	local deteita = #tai.obi > 0
+	if hanasu then
+		for _, karada in tai.karada do
+			EnemyService.hanasuUchite(karada)
+		end
+		tai.isseiMade = nil
+	end
 	tai.sen = {}
 	tai.moto = {}
 	tai.obi = {}
+	tai.karada = {}
+	tai.obiNo = {}
 	return deteita
 end
 
+-- 狙っている隊 butaiId の帯のうち、撃ち手が倒れた・のけぞった・いなくなった帯を取り消す（#532。本人 2026-12-13「打ち終わる前に
+-- いなくなったら普通の武将のチャージ攻撃みたいにキャンセルされないとおかしい」）。出していた帯が減ったら true
+local function kuzuretaObiWoKesu(butaiId: string, tai: Tai): boolean
+	local kawatta = false
+	for index = #tai.sen, 1, -1 do
+		local sen = tai.sen[index]
+		local karada = tai.karada[sen]
+		if karada and not EnemyService.uchiteKa(karada, butaiId) then
+			table.remove(tai.sen, index)
+			table.remove(tai.moto, index)
+			local obi = tai.obiNo[sen]
+			local basho = if obi then table.find(tai.obi, obi) else nil
+			if basho then
+				table.remove(tai.obi, basho)
+				kawatta = true
+			end
+			tai.karada[sen] = nil
+			tai.obiNo[sen] = nil
+			tai.torikeshi += 1
+		end
+	end
+	return kawatta
+end
+
 -- 狙い始める。帯を並べ、遮る物と壁の手前で切り、見せる隊ならクライアントへ出す。見せる隊の帯は、撃ち手の点 uchite
--- （#503。構えた体か建物の撃ち口）から 1 本ずつ引く
+-- （#503。構えた体か建物の撃ち口）から 1 本ずつ引き、その体 karada を撃ち終わるまで止める（#532）
 local function nerau(
 	butai: Butai.Butai,
 	setsu: Setsu,
@@ -580,14 +625,13 @@ local function nerau(
 	mato: { Tobidogu.Ten },
 	hon: number,
 	miseru: boolean,
-	uchite: { Tobidogu.Ten }
+	uchite: { Tobidogu.Ten },
+	karada: { Model }
 )
 	local shurui = setsu.shurui
 	local ox, oz = butai.position.x, butai.position.z
 	local mitooshi = mitooshiOf(butai.gun)
-	tai.sen = {}
-	tai.moto = {}
-	tai.obi = {}
+	taiNoObiWoKesu(tai, true)
 	tai.miseta = miseru
 	local narabe = Tobidogu.obiNarabe(ox, oz, mato, shurui, hon)
 	local saisho = narabe[1]
@@ -602,14 +646,19 @@ local function nerau(
 			tai.retsuX, tai.retsuZ = HeiKumiNarabi.mukiOf(tai.retsuX, tai.retsuZ, mukiX, mukiZ, narabi)
 		end
 	end
+	local bango: { number } = {}
+	-- 撃ち終わる時刻（撃つ時刻 + 撃つ姿の長さ。#532）
+	local isseiMade = 0
 	if miseru then
-		narabe = Tobidogu.obiNoMoto(narabe, mato, uchite, shurui.Nagasa)
+		narabe, bango = Tobidogu.obiNoMoto(narabe, mato, uchite, shurui.Nagasa)
+		isseiMade = tai.tai.made + HeiKumi.nagasaOf(shurui.Kumi or "", HeiKumi.UTSU)
+		tai.isseiMade = isseiMade
 	end
 	tai.ox, tai.oz = ox, oz
 	if narabe[1] then
 		tai.ox, tai.oz = narabe[1].x1, narabe[1].z1
 	end
-	for _, sen in narabe do
+	for index, sen in narabe do
 		table.insert(tai.moto, table.clone(sen))
 		local sx, sz = sen.x1, sen.z1
 		local dx, dz = (sen.x2 - sx) / shurui.Nagasa, (sen.z2 - sz) / shurui.Nagasa
@@ -617,6 +666,11 @@ local function nerau(
 		made = Tobidogu.mitooshiMade(mitooshi, sx, sz, dx, dz, made)
 		sen.x2, sen.z2 = sx + dx * made, sz + dz * made
 		table.insert(tai.sen, sen)
+		local ite = karada[bango[index]]
+		if ite then
+			tai.karada[sen] = ite
+			EnemyService.setUchite(ite, butai.id, dx, dz, isseiMade)
+		end
 	end
 	if not miseru then
 		return
@@ -626,7 +680,7 @@ local function nerau(
 		-- 切って長さの無くなった帯は出さない
 		if math.abs(sen.x2 - sen.x1) + math.abs(sen.z2 - sen.z1) > 0.5 then
 			local oy = jimenOf(sen.x1, sen.z1, 0)
-			table.insert(tai.obi, {
+			local obi: Tobidogu.Obi = {
 				x1 = sen.x1,
 				y1 = oy,
 				z1 = sen.z1,
@@ -636,7 +690,9 @@ local function nerau(
 				haba = sen.haba,
 				utsuAt = utsuAt,
 				juko = shurui.Juko,
-			})
+			}
+			tai.obiNo[sen] = obi
+			table.insert(tai.obi, obi)
 		end
 	end
 end
@@ -646,7 +702,9 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 	local shurui = setsu.shurui
 	local params = Config.Tobidogu
 	-- 煙と音は 1 隊に 1 つ、1 本目の帯の元に出す。遮りと当たりの向きは、帯ごとの元（撃ち手）から測る（#503）
-	local ox, oz = tai.ox, tai.oz
+	-- 1 本目の撃ち手が崩れて取り消されていれば、残った帯のうち最初の帯の元（#532）
+	local nokoriSen = if tai.miseta then tai.sen[1] else nil
+	local ox, oz = if nokoriSen then nokoriSen.x1 else tai.ox, if nokoriSen then nokoriSen.z1 else tai.oz
 	local moto = Vector3.new(ox, jimenOf(ox, oz, 0) + 3, oz)
 	local aite = Gun.opponentOf(butai.gun)
 	local mitooshi = mitooshiOf(butai.gun)
@@ -1179,7 +1237,7 @@ local function tick()
 			if tai.tai.jotai == "Nerai" then
 				tai.tai.jotai = "Machi"
 			end
-			kawatta = taiNoObiWoKesu(tai) or kawatta
+			kawatta = taiNoObiWoKesu(tai, true) or kawatta
 		end
 		if kawatta then
 			publish()
@@ -1216,7 +1274,10 @@ local function tick()
 					sen = {},
 					moto = {},
 					obi = {},
+					karada = {},
+					obiNo = {},
 					utta = 0,
+					torikeshi = 0,
 					hajimeS = 0,
 					madeS = 0,
 				}
@@ -1232,6 +1293,7 @@ local function tick()
 				mato = {},
 				miseru = false,
 				uchite = {},
+				karada = {},
 				kibo = 0,
 				hajimaru = math.huge,
 			}
@@ -1257,7 +1319,7 @@ local function tick()
 				item.hajimaru = tai.tai.made
 			end
 			if item.miseru then
-				item.uchite = uchiteOf(butai.id, setsu)
+				item.uchite, item.karada = uchiteOf(butai.id, setsu)
 				item.kibo = math.min(shurui.Hon, #item.uchite)
 			end
 			table.insert(junbi, item)
@@ -1300,6 +1362,10 @@ local function tick()
 				hon = shurui.Hon
 			end
 		end
+		-- 撃つ前に撃ち手が崩れた帯を取り消してから、周期を進める（#532）
+		if tai.tai.jotai == "Nerai" then
+			kawatta = kuzuretaObiWoKesu(butai.id, tai) or kawatta
+		end
 		local susumi =
 			Tobidogu.susumu(tai.tai, now, item.yurusu, hon > 0, neraiByo, Tobidogu.komenaoshiByoOf(shurui, bairitsu))
 		if susumi == "Nerau" then
@@ -1307,25 +1373,25 @@ local function tick()
 			local serverNow = workspace:GetServerTimeNow()
 			tai.hajimeS = serverNow
 			tai.madeS = serverNow + (tai.tai.made - now)
-			nerau(butai, setsu, tai, item.mato, hon, item.miseru, item.uchite)
+			nerau(butai, setsu, tai, item.mato, hon, item.miseru, item.uchite, item.karada)
 			kawatta = #tai.obi > 0 or kawatta
 		elseif susumi == "Utsu" then
 			-- 込め直しの始まりは、撃つ時刻（狙う様子の終わる時刻）で書く（端末の撃つ姿が、合図の前後で飛ばない）
 			tai.hajimeS = tai.madeS
 			tai.madeS = workspace:GetServerTimeNow() + (tai.tai.made - now)
-			-- 帯を出した斉射は、撃つ瞬間に構えた撃ち手が 1 人もいなければ撃たない（#503。狙う間に全部倒れた）
-			if not tai.miseta or #EnemyService.kamaeOf(butai.id) > 0 then
+			-- 帯を出した斉射は、撃ち手が全部崩れていれば撃たない（#503・#532。崩れた撃ち手の帯は上で取り消した）
+			if not tai.miseta or #tai.sen > 0 then
 				utsu(butai, setsu, tai)
 			end
-			kawatta = taiNoObiWoKesu(tai) or kawatta
+			kawatta = taiNoObiWoKesu(tai, false) or kawatta
 		elseif susumi == "Yameru" then
-			kawatta = taiNoObiWoKesu(tai) or kawatta
+			kawatta = taiNoObiWoKesu(tai, true) or kawatta
 		end
 	end
 	-- いなくなった部隊（撃破・再編）の周期と帯を捨てる
 	for id, tai in taiOf do
 		if not iru[id] then
-			kawatta = #tai.obi > 0 or kawatta
+			kawatta = taiNoObiWoKesu(tai, true) or kawatta
 			taiOf[id] = nil
 		end
 	end
@@ -1661,8 +1727,11 @@ function TobidoguService.mochibaOf(butaiId: string): EnemyService.MochibaInfo?
 		return nil
 	end
 	local tai = taiOf[butaiId]
-	local yosu: EnemyService.MochibaInfo =
-		{ mukiX = if tai then tai.mukiX else nil, mukiZ = if tai then tai.mukiZ else nil }
+	local yosu: EnemyService.MochibaInfo = {
+		mukiX = if tai then tai.mukiX else nil,
+		mukiZ = if tai then tai.mukiZ else nil,
+		isseiMade = if tai then tai.isseiMade else nil,
+	}
 	-- 並びの向きが決まっている隊は、個体の並びを添える（#425。組に並べ方の行がある隊だけが向きを持つ）
 	local retsuX, retsuZ = if tai then tai.retsuX else nil, if tai then tai.retsuZ else nil
 	local narabi = if retsuX and retsuZ then HeiKumiNarabi.paramsOf(TobidoguService.kumiOf(butaiId)) else nil
@@ -1714,7 +1783,8 @@ local function registerDebugCommands()
 		"",
 		"部隊の飛び道具（#402）の様子を JSON で返す。tai は飛び道具のある部隊ごとの種類 shurui・様子 jotai（Machi・Nerai・"
 			.. "Komenaoshi・Midare・Ame）・今の状態の残り秒 nokori・乱れの残り秒 midare・屋根の下か yane・狙っている帯の数 sen・"
-			.. "クライアントへ出している帯の数 obi・撃った回数 utta・隊の位置と、持ち場で構える様子（#403）: モーションの組 kumi・"
+			.. "クライアントへ出している帯の数 obi・撃った回数 utta・撃つ前に撃ち手が"
+			.. "崩れて取り消した帯の数 torikeshi（#532）・隊の位置と、持ち場で構える様子（#403）: モーションの組 kumi・"
 			.. "個体が今流す姿 sugata（Kamae・Nerai・Utsu・Komenaoshi。構えていなければ false）・持ち場で構えているか mochiba"
 			.. "（雨で撃てない間は false = 刀で斬りに来る）・体が向く向き muki・個体の並びの向き narabi（#425。横の列はこの向きと"
 			.. "直角。並びが無ければ false）・個体の数 kotai（生きている kotai・持ち場の印の"
@@ -1788,6 +1858,7 @@ local function registerDebugCommands()
 						sen = if item then #item.sen else 0,
 						obi = if item then #item.obi else 0,
 						utta = if item then item.utta else 0,
+						torikeshi = if item then item.torikeshi else 0,
 						x = round1(butai.position.x),
 						z = round1(butai.position.z),
 						jonin = butai.jonin or false,
@@ -1932,7 +2003,7 @@ local function registerDebugCommands()
 				return "NoButai"
 			end
 			local mae = taiOf[id]
-			if mae and taiNoObiWoKesu(mae) then
+			if mae and taiNoObiWoKesu(mae, true) then
 				publish()
 			end
 			taiOf[id] = nil
