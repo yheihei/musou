@@ -53,7 +53,7 @@ export type Kyoten = {
 local Kyoten = {}
 
 -- 拠点の今の耐久の上限。今の所属の軍で決まる（#134）。出撃したステージ（stageId）と今の軍の上限が Kyoten 節の
--- StageTaikyu（ステージの上書き。伊賀2 の五の砦と、伊賀3 の城内の 7 拠点（#323）、伊賀4 の関の陣（#405））にあればその値、無ければ Taikyu の今の軍の上限（全部のステージで同じ。味方軍の
+-- StageTaikyu（ステージの上書き。伊賀2 の五の砦と、伊賀3 の城内の 7 拠点（#323）、伊賀4 の関の陣（#405）と祭壇（#525））にあればその値、無ければ Taikyu の今の軍の上限（全部のステージで同じ。味方軍の
 -- 通常拠点だけ 60。#134 の PM判断 2026-10-22 15:36・18:41 ごろ）
 function Kyoten.maxTaikyu(kyoten: Kyoten, params: Params?): number
 	local p = params or Config.Kyoten

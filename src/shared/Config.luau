@@ -15968,9 +15968,15 @@ do
 	--   +15 秒ごろに制圧。#405 の DEV 2026-12-08 08:28）から逆算すると、着くのは出撃から約 7 秒 → 出撃から約 90 秒
 	-- - 耐久を 30 増やすと約 10 秒延びる（3 の速さ）。3 の間は、プレイヤーがいても減りの速さは同じ（時間の減りは攻める側の
 	--   数で変わらない）。プレイヤーが縮められるのは 1・2 の約 18 秒だけ
+	--
+	-- 雨乞いの祭壇は、味方軍のものの間だけ 300（#525 の PM判断 2026-12-12。仮の値）。味方軍の既定の 60 だと、四方の灯の番の
+	-- 28 秒・最後の祈りの 22 秒で、鉄砲隊の斉射で倒れた味方の下忍（1 発で 5〜25 人）の分だけ減って落ち、範囲の中の
+	-- 岩爺・結の隊がまとめて敗走した（2026-12-12 の実測）。敵軍が取った後の祭壇は 80 のまま
 	local kyotenTaikyu = Config.Kyoten.Taikyu.Tekigun
+	local mikataTaikyu = Config.Kyoten.Taikyu.Mikatagun
 	Config.Kyoten.StageTaikyu.Iga4 = {
 		Tekigun = { Kyoten = kyotenTaikyu.Kyoten, Honjin = kyotenTaikyu.Honjin, ById = { SekiJin = 330 } },
+		Mikatagun = { Kyoten = mikataTaikyu.Kyoten, Honjin = mikataTaikyu.Honjin, ById = { Saidan = 300 } },
 	}
 	-- 雨乞いまでの策の連鎖（#405。Dankai.luau の Iga4 の段の効果が名前で引く量。Dankai 節の Ryo）。本文の表の値で、
 	-- 強さは本人が遊んで決める
