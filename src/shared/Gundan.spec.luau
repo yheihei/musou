@@ -10,6 +10,7 @@ local test, expect = testkit.test, testkit.expect
 -- Config.luau の値を調整しても変わらないよう、テストでは決まった値を使う
 local PARAMS: Gundan.Params = {
 	YobiheiRate = 2,
+	YobiheiRateStage = { Bai = { Tekigun = 5 } },
 	KyotenHojuMugen = false,
 	SaihenInterval = 5,
 	SaihenHeisu = 5,
@@ -189,6 +190,10 @@ test("配置の兵数が Config に無い部隊は帳簿に入れず、問題と
 	expect(mikata.jonin).toBe("Hayate")
 	expect(mikata.yobihei).toBe(Config.Kyoten.Shubi.Honjin * 3)
 	expect((Gundan.shubiOf(state, "B", "Tekigun") :: Gundan.Gundan).jonin).toBe(nil)
+	-- 予備兵の倍率は、ステージと軍ごとの表に行があればそれ、無ければ渡した基本か共通の値（#534）
+	expect(Gundan.yobiheiRateOf("Bai", "Tekigun", PARAMS, 3)).toBe(5)
+	expect(Gundan.yobiheiRateOf("Bai", "Mikatagun", PARAMS, 3)).toBe(3)
+	expect(Gundan.yobiheiRateOf("Nai", "Tekigun", PARAMS)).toBe(2)
 end)
 
 -- 補充・出し入れでは総兵力が変わらない

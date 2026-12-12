@@ -1944,6 +1944,7 @@ export type HojuTempoSection = {
 -- 軍団の帳簿（#181。全ステージの共通の仕様）。開始時の予備兵の倍率と、上忍の再編・再起の仮の値
 export type GundanSection = {
 	YobiheiRate: number,
+	YobiheiRateStage: { [string]: { [string]: number } },
 	KyotenHojuMugen: boolean,
 	SaihenInterval: number,
 	SaihenHeisu: number,
@@ -3880,7 +3881,8 @@ local Config: Config = {
 		-- ステージ ID ごとの兵数（上の Heisu の代わり）。試験用ステージと伊賀1・敗北確認は、そのステージの上忍の部隊と同じ 30
 		HeisuStage = { Iga1Haiboku = 30, Test = 30 },
 		-- 開始時の予備兵の、上の兵数（倍率を掛けた後）に対する割合。通常の上忍の軍団（Gundan 節の YobiheiRate）と同じ 2 で、
-		-- 伊賀1は 136。加勢の上忍の軍団だけに使う（Gundan.fromHaichi）
+		-- 加勢の上忍の軍団だけに使う（Gundan.fromHaichi）。Gundan 節の YobiheiRateStage に行のあるステージでは、その倍率を使う
+		-- （伊賀1は 5 で 340。#534）
 		YobiheiRate = 2,
 		-- 方針。置いた拠点から攻めに出る（Hoshin.luau の攻略。本人 2026-11-15「加勢も攻めさせる」。前は Boei で、置いた拠点を
 		-- 担当して守った）
@@ -11994,7 +11996,8 @@ local Config: Config = {
 		-- 予備兵（守備の上限 × (1 + YobiheiRate)）にも掛ける（Gundan.fromHaichi）。守備の上限と目標（Kyoten 節の Shubi・
 		-- ShubiMokuhyo）・増援の便（Zoen 節）・敵将・拠点の耐久・再出撃の兵力（PartySize 節の Heiryoku）には掛けない
 		HeisuBairitsu = {
-			-- 伊賀第1ステージの敵軍だけ。開始時の敵軍の帳簿は配置 519・予備 1173 の 1692（上の Heisu に掛けた数と、その 2 倍の予備兵、
+			-- 伊賀第1ステージの敵軍だけ。開始時の敵軍の帳簿は配置 519・予備 1173 の 1692（予備兵の倍率 2 の時の数。
+			-- #534 で倍率 5 になり、合計 3384。上の Heisu に掛けた数と、その 2 倍の予備兵、
 			-- 峠のふもとの部隊の無い守備の予備兵 135）
 			Iga1 = { Tekigun = 1.5 },
 			-- 伊賀3 の敵軍は 2 倍（#321 の本人の依頼 2026-12-05「敵兵力、今の2倍ぐらいにして良い」）。部隊の兵数は 1720 → 3440
@@ -12247,6 +12250,15 @@ local Config: Config = {
 		-- 1 + 倍率を掛ける（上限まで埋める分を足す）。2 は通常版の守備の補充（10 秒に 2）で 5 分減らされ続けた分（60）に当たる。
 		-- ステージの倍率（Butai 節の HeisuBairitsu）は、部隊の開始時の兵数と部隊の無い守備の軍団の予備兵に掛かる
 		YobiheiRate = 2,
+		-- ステージ ID と軍ごとの、上の倍率の代わり（Gundan.yobiheiRateOf。行の無いステージと軍は YobiheiRate。加勢の上忍の軍団も、
+		-- 行があれば KaseiJonin 節の割合の代わりにこれを使う）。戦場の部隊の兵数・定員・増援の間隔と量は変えずに、軍団の残兵力
+		-- だけを変える口（湧き方は変わらない）
+		-- #534 の本人の依頼 2026-12-13「伊賀1,2 の兵力をそれぞれ2倍にしようか。兵士の湧き方は変えないでね」: 現在兵 h の軍団の
+		-- 残兵力は h × (1 + 倍率) なので、2 → 5 で 3h → 6h の 2 倍になる（部隊の無い守備の軍団も同じ）
+		YobiheiRateStage = {
+			Iga1 = { Mikatagun = 5, Tekigun = 5 },
+			Iga2Shin = { Mikatagun = 5 },
+		},
 		-- 拠点の兵を帳簿の予備兵から切り離すか（本人 2026-11-14「そもそも拠点は無限に兵が出て良い」・2026-11-15「拠点は防衛力が0に
 		-- なるまで無限に兵士は出る。補充兵という概念がない」「総兵力は拠点の兵士数を入れない形に」）。true なら、拠点の補充と守備の
 		-- 部隊は予備兵を使わずに無償で出し（Gundan.kyotenHoju・kyotenShubi）、総兵力は上忍の軍団だけを数える（首領と守備の軍団は

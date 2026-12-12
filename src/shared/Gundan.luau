@@ -25,7 +25,8 @@
 --   拠点の補充を受けるときもその軍団の予備兵から出す
 -- - 上忍のいない部隊は、始まる拠点の守備の軍団の部隊。本陣なら首領の軍団（軍団長は首領）
 -- - 上忍のいない部隊が始まらない拠点には、部隊の無い守備の軍団（Shubi<拠点 ID>。本陣なら首領の軍団）を作る
--- - 開始時の予備兵は、部隊の開始時の兵数 × YobiheiRate。部隊の無い守備の軍団は、守備の上限 × (1 + YobiheiRate)
+-- - 開始時の予備兵は、部隊の開始時の兵数 × YobiheiRate。部隊の無い守備の軍団は、守備の上限 × (1 + YobiheiRate)。
+--   ステージと軍ごとの表（YobiheiRateStage。#534）に行があれば、YobiheiRate の代わりにその倍率を使う（yobiheiRateOf）
 -- - ステージと軍の倍率（Config.luau の Butai 節の HeisuBairitsu。#134 の PM判断 2026-10-24 で伊賀1の敵軍だけ 1.5）は、部隊の開始時の
 --   兵数（Haichi.heisuOf。予備兵はその兵数から出し、もう一度掛けない）と、部隊の無い守備の軍団の予備兵に掛ける（四捨五入）。
 --   上忍の軍団の定員（saihenMax。増援が目指す数）は倍率を掛けた部隊の兵数で、部隊の無い守備の軍団の定員は守備の上限のまま
@@ -815,8 +816,18 @@ local function nashiKa(state: State, gun: Gun.Gun): boolean
 	return state.hojuNashi ~= nil and state.hojuNashi[gun] == true
 end
 
--- 上忍が率いる配置の部隊 butai（兵数 heisu）の、上忍の軍団の中身。nashi なら予備兵 0（予備兵を持たない軍）
-local function joninSpecOf(butai: Haichi.Butai, heisu: number, p: Params, nashi: boolean?): AddSpec
+-- ステージ stageId の軍 gun の、開始時の予備兵の倍率（#534。YobiheiRateStage の行。無ければ kihon、それも省くと YobiheiRate）
+function Gundan.yobiheiRateOf(stageId: string, gun: Gun.Gun, params: Params?, kihon: number?): number
+	local p = paramsOf(params)
+	local stage = p.YobiheiRateStage[stageId]
+	local rate = if stage then stage[gun] else nil
+	return rate or kihon or p.YobiheiRate
+end
+
+-- ステージ stageId の、上忍が率いる配置の部隊 butai（兵数 heisu）の、上忍の軍団の中身。nashi なら予備兵 0（予備兵を持たない軍）
+local function joninSpecOf(stageId: string, butai: Haichi.Butai, heisu: number, p: Params, nashi: boolean?): AddSpec
+	-- 加勢の上忍の軍団（#134）の倍率は、ステージの表に行が無ければ Config.luau の KaseiJonin 節の割合
+	local kihon = if Haichi.isKaseiButai(butai.id) then Config.KaseiJonin.YobiheiRate else nil
 	return {
 		id = butai.id,
 		gun = butai.gun,
@@ -826,12 +837,7 @@ local function joninSpecOf(butai: Haichi.Butai, heisu: number, p: Params, nashi:
 		saihenMax = heisu,
 		heisu = { [butai.id] = heisu },
 		butai = butai.id,
-		-- 加勢の上忍の軍団（#134）の予備兵は、Config.luau の KaseiJonin 節の割合で出す
-		yobihei = if nashi
-			then 0
-			else count(
-				heisu * (if Haichi.isKaseiButai(butai.id) then Config.KaseiJonin.YobiheiRate else p.YobiheiRate)
-			),
+		yobihei = if nashi then 0 else count(heisu * Gundan.yobiheiRateOf(stageId, butai.gun, p, kihon)),
 		saikiNashi = butai.saikiNashi,
 		saikiKaisu = butai.saikiKaisu,
 		saikiSaki = butai.saikiSaki,
@@ -856,8 +862,10 @@ function Gundan.dasuMachi(
 			if not value or value <= 0 then
 				return `部隊 {butaiId} の兵数が Config.Butai.Heisu に無い`
 			end
-			local _, problem =
-				Gundan.add(state, joninSpecOf(butai, count(value), paramsOf(params), nashiKa(state, butai.gun)))
+			local _, problem = Gundan.add(
+				state,
+				joninSpecOf(haichi.stageId, butai, count(value), paramsOf(params), nashiKa(state, butai.gun))
+			)
 			return problem
 		end
 	end
@@ -913,7 +921,7 @@ function Gundan.fromHaichi(
 		end
 		local heisu = count(value)
 		if butai.jonin then
-			addOrReport(joninSpecOf(butai, heisu, p, nashiKa(state, butai.gun)))
+			addOrReport(joninSpecOf(haichi.stageId, butai, heisu, p, nashiKa(state, butai.gun)))
 		else
 			local honjin = isHonjinOf(butai.kyoten, butai.gun)
 			addOrReport({
@@ -925,7 +933,9 @@ function Gundan.fromHaichi(
 				saihenMax = heisu,
 				heisu = { [butai.id] = heisu },
 				butai = nil,
-				yobihei = if nashiKa(state, butai.gun) then 0 else count(heisu * p.YobiheiRate),
+				yobihei = if nashiKa(state, butai.gun)
+					then 0
+					else count(heisu * Gundan.yobiheiRateOf(haichi.stageId, butai.gun, p)),
 			})
 		end
 	end
@@ -934,6 +944,7 @@ function Gundan.fromHaichi(
 			continue
 		end
 		local max = Kyoten.shubiMax(kyoten.honjin)
+		local rate = Gundan.yobiheiRateOf(haichi.stageId, kyoten.gun, p)
 		addOrReport({
 			id = `{Gundan.SHUBI_PREFIX}{kyoten.id}`,
 			gun = kyoten.gun,
@@ -945,7 +956,7 @@ function Gundan.fromHaichi(
 			butai = nil,
 			yobihei = if nashiKa(state, kyoten.gun)
 				then 0
-				else count(Haichi.shokiHeiryokuOf(haichi.stageId, kyoten.gun, count(max * (1 + p.YobiheiRate)))),
+				else count(Haichi.shokiHeiryokuOf(haichi.stageId, kyoten.gun, count(max * (1 + rate)))),
 		})
 	end
 	return state, problems
