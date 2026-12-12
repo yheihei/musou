@@ -7224,6 +7224,13 @@ local Config: Config = {
 				KariOen = { Takasa = 0.53, Katamuki = 0 },
 				Konga = { Takasa = 0.73, Katamuki = 0 },
 				Izuna = { Takasa = 0.55, Katamuki = -3 },
+				-- 伊賀4 の敵将（#530）。打ち上げ後の寝姿を横から測定。久遠は後頭部と尾、瀬織は背と足が接地する角度。
+				Magoichi = { Takasa = 0.32, Katamuki = 3 },
+				Benten = { Takasa = 0.29, Katamuki = 0 },
+				Nagisa = { Takasa = 0.46, Katamuki = 2 },
+				Kuon = { Takasa = 0.73, Katamuki = 8 },
+				Seori = { Takasa = 0.81, Katamuki = -6 },
+				Ichiya = { Takasa = 0.43, Katamuki = 3 },
 			},
 		},
 		JoninScale = 0.5, -- 上忍の吹き飛び・打ち上げ・浮かせ直しの初速に掛ける倍率（飛ぶ距離は下忍の 0.25 倍）
