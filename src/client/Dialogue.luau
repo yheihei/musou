@@ -34,6 +34,7 @@ local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local KaiwaMado = require(script.Parent.KaiwaMado)
+local KaoSakiyomi = require(script.Parent.KaoSakiyomi)
 local Ui = require(script.Parent.Ui)
 
 local Dialogue = {}
@@ -43,6 +44,8 @@ local WINDOW_HEIGHT = 168
 local WINDOW_MAX_WIDTH = 920
 local FACE_SIZE = 148
 local PADDING = 12
+-- 顔の枠の黒い地の透け具合（画像を読み終えるまでは出さない。KaoSakiyomi.ji）
+local KAO_JI_TOMEI = 0.5
 local NAME_HEIGHT = 30
 -- 台詞の文字の大きさの上限と下限。収まらなければ上限から2ずつ小さくする
 local TEXT_SIZE_MAX = Ui.TextSize.Large
@@ -72,7 +75,7 @@ local function build(): Gui
 		Position = UDim2.fromOffset(PADDING, (WINDOW_HEIGHT - FACE_SIZE) / 2),
 		Size = UDim2.fromOffset(FACE_SIZE, FACE_SIZE),
 		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.5,
+		BackgroundTransparency = KAO_JI_TOMEI,
 	}, {
 		Ui.create("UICorner", { CornerRadius = UDim.new(0, 8) }),
 	})
@@ -247,6 +250,7 @@ function Dialogue.say(speaker: string, hyojo: RemoteSchema.Hyojo, line: string, 
 		view.window.Visible = true
 		view.name.Text = name
 		view.face.Image = image or ""
+		KaoSakiyomi.ji(view.face, KAO_JI_TOMEI)
 		local windowHeight, faceSize = place(view)
 		layout(view, image ~= nil, windowHeight, faceSize)
 		view.screen:SetAttribute("Ichi", "Shita")

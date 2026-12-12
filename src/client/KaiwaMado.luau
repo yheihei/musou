@@ -59,10 +59,13 @@ local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local HudIsho = require(script.Parent.HudIsho)
+local KaoSakiyomi = require(script.Parent.KaoSakiyomi)
 local Ui = require(script.Parent.Ui)
 
 local KaiwaMado = {}
 
+-- 顔の枠の黒い地の透け具合（画像を読み終えるまでは出さない。KaoSakiyomi.ji）
+local KAO_JI_TOMEI = 0.5
 -- 本文の書体。戦場の上でも読めるよう太い書体にする
 local HONBUN_FONT = Ui.Font.Bold
 -- 名前の書体と、測った幅に足す余裕（ピクセル。測り方の端数で名前の右端が切れないように）
@@ -162,7 +165,7 @@ function KaiwaMado.new(ashimoto: boolean?, tachie: boolean?): Mado
 	local face = Ui.create("ImageLabel", {
 		Name = "Face",
 		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.5,
+		BackgroundTransparency = KAO_JI_TOMEI,
 	}, {
 		Ui.create("UICorner", { CornerRadius = UDim.new(0, HudIsho.Shirase.Corner) }),
 	})
@@ -506,6 +509,7 @@ local function okuObi(mado: Mado, ima: Ima, moji0: number, obi: KaiwaObi.Obi)
 	sugata(mado, true, ima.gun)
 	mado.face.Visible = kaoAri
 	mado.face.Image = if kaoAri then image or "" else ""
+	KaoSakiyomi.ji(mado.face, KAO_JI_TOMEI)
 	mado.face.Position = UDim2.fromOffset(narabi.kaoX, narabi.kaoY)
 	mado.face.Size = UDim2.fromOffset(obi.kao, obi.kao)
 	mado.name.Text = ima.name
@@ -580,6 +584,7 @@ local function okuTachie(mado: Mado, ima: Ima, moji0: number, okiba: KaiwaTachie
 	local kaoAri = okiba.kao > 0 and image ~= nil
 	mado.face.Visible = kaoAri
 	mado.face.Image = if kaoAri then image or "" else ""
+	KaoSakiyomi.ji(mado.face, KAO_JI_TOMEI)
 	mado.face.Position = UDim2.fromOffset(narabi.kaoX, math.floor((takasa - okiba.kao) / 2))
 	mado.face.Size = UDim2.fromOffset(okiba.kao, okiba.kao)
 	mado.name.Text = ima.name
@@ -665,6 +670,7 @@ local function oku(mado: Mado, ima: Ima, moji0: number)
 	local namaeTakasa = KaiwaWaku.namaeTakasaOf(waku)
 	mado.face.Visible = kaoAri
 	mado.face.Image = if kaoAri then image or "" else ""
+	KaoSakiyomi.ji(mado.face, KAO_JI_TOMEI)
 	mado.face.Position = UDim2.fromOffset(waku.yohaku, waku.yohaku)
 	mado.face.Size = UDim2.fromOffset(waku.kao, waku.kao)
 	mado.name.Text = ima.name

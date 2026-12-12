@@ -175,6 +175,22 @@ function KaoGraphic.tachieOf(characterId: string): number?
 	return tachie[Characters.honninOf(characterId)]
 end
 
+-- キャラクターの会話に出うる画像の全部（立ち絵と、四角い顔。先読み用）。旧の生成画像の人物は表情ごとの絵を並べる
+function KaoGraphic.zenbuOf(characterId: string): { string }
+	local result: { string } = {}
+	local tachieId = KaoGraphic.tachieOf(characterId)
+	if tachieId then
+		table.insert(result, `rbxassetid://{tachieId}`)
+	end
+	for _, hyojo in RemoteSchema.hyojo do
+		local image = KaoGraphic.imageOf(characterId, hyojo)
+		if image and not table.find(result, image) then
+			table.insert(result, image)
+		end
+	end
+	return result
+end
+
 -- リポジトリの中の立ち絵の置き場所
 function KaoGraphic.tachiePathOf(characterId: string): string
 	return `assets/faces/{string.lower(characterId)}/tachie.png`

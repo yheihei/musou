@@ -48,9 +48,11 @@ local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local AntenClient = require(script.Parent.Parent.AntenClient)
 local Dialogue = require(script.Parent.Parent.Dialogue)
+local KaoSakiyomi = require(script.Parent.Parent.KaoSakiyomi)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local TachiKarada = require(script.Parent.Parent.TachiKarada)
 local Ui = require(script.Parent.Parent.Ui)
+local Washa = require(ReplicatedStorage.Shared.Washa)
 local HUDController = require(script.Parent.HUDController)
 local InputController = require(script.Parent.InputController)
 
@@ -882,6 +884,8 @@ local function start(sceneId: string, setting: Setting?)
 		warn(`EventSceneController: イベントシーン {sceneId} は EventScenes.luau の表に無い`)
 		return
 	end
+	-- 話者の顔を読み始める（待たない。#527）
+	KaoSakiyomi.yomuWasha(Washa.ofScene(sceneId, if setting then setting.characters else nil))
 	local mae = current
 	-- 前のシーンが暗転の手順（Anten）の黒で終わっていたら、黒のまま次の最初のカットまでつなぐ
 	local kurai = mae ~= nil and getLetterbox().anten.BackgroundTransparency < 1

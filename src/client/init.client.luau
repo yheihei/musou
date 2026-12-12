@@ -26,6 +26,7 @@ do
 	AntenClient.hayai(kippu ~= nil and kippu.shurui == "Shutsugeki")
 end
 local InputLog = require(script:WaitForChild("InputLog"))
+local KaoSakiyomi = require(script:WaitForChild("KaoSakiyomi"))
 local PartyClient = require(script:WaitForChild("PartyClient"))
 local TokugiClient = require(script:WaitForChild("TokugiClient"))
 local JukurendoClient = require(script:WaitForChild("JukurendoClient"))
@@ -231,6 +232,8 @@ KuraSukashiController.start()
 AuraController.start()
 -- 効果音を先に読み込み、最初に鳴らすときの遅れを無くす
 task.spawn(SoundPlayer.preload)
+-- 選んだ・出撃したステージで話す人物の顔と立ち絵を先に読み込む（#527）
+KaoSakiyomi.start()
 -- 倒れるモーションを先に読み込む。読み込む前は、最初に倒したときに約 0.3 秒だけ基本の姿（両腕を広げて立つ姿）が見える（#142）
 task.spawn(function()
 	local animation = Instance.new("Animation")

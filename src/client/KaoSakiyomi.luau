@@ -1,0 +1,114 @@
+--!strict
+-- 会話の顔と立ち絵の先読み（#527）。初めて出す画像は、出すように言ってから描かれるまで約 0.8〜1.0 秒かかる（2026-12-12 の
+-- 実測。読んだ後は約 0.05 秒）ので、話す前に読んでおく。全部の画面（会話窓・戦闘中の台詞・イベントシーン）の共通の口。
+-- - ステージが決まった時（ロビーで選んだ時と出撃した時）に、そのステージの話者（Washa.ofStage）と組の操作キャラクターを読む
+-- - イベントシーンを流す時に、そのシーンと続けて流すシーンの話者を読む（EventSceneController が yomuWasha を呼ぶ）
+-- - 読み終えていない画像の顔の枠は、黒い地を見せない（ji）。台詞は待たせない
+
+local ContentProvider = game:GetService("ContentProvider")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Bgm = require(ReplicatedStorage.Shared.Bgm)
+local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
+local PartyClient = require(script.Parent.PartyClient)
+local Washa = require(ReplicatedStorage.Shared.Washa)
+
+local KaoSakiyomi = {}
+
+-- 画像ごとの読み込みの様子。失敗した画像は消して、次に要る時に読み直す
+local yosu: { [string]: "Yomichu" | "Yonda" } = {}
+-- 画像 → 読み終えたら地を見せる枠と、見せる時の透け具合
+local machi: { [string]: { [ImageLabel]: number } } = {}
+
+local function owatta(image: string, yonda: boolean)
+	yosu[image] = if yonda then "Yonda" else nil
+	local waku = machi[image]
+	machi[image] = nil
+	if not yonda or not waku then
+		return
+	end
+	for label, tomei in waku do
+		-- 待っている間に別の話者へ替わった枠は触らない
+		if label.Image == image then
+			label.BackgroundTransparency = tomei
+		end
+	end
+end
+
+local function yomu(images: { string })
+	local list: { Instance } = {}
+	local atarashii: { string } = {}
+	for _, image in images do
+		if not yosu[image] then
+			yosu[image] = "Yomichu"
+			table.insert(atarashii, image)
+			local label = Instance.new("ImageLabel")
+			label.Image = image
+			table.insert(list, label)
+		end
+	end
+	if #list == 0 then
+		return
+	end
+	task.spawn(function()
+		local kekka: { [string]: boolean } = {}
+		pcall(function()
+			ContentProvider:PreloadAsync(list, function(image: string, status: Enum.AssetFetchStatus)
+				if yosu[image] == "Yomichu" and status == Enum.AssetFetchStatus.Success then
+					kekka[image] = true
+					owatta(image, true)
+				end
+			end)
+		end)
+		for _, image in atarashii do
+			if not kekka[image] then
+				owatta(image, false)
+			end
+		end
+	end)
+end
+
+-- 人物 ids の顔と立ち絵を読み始める（待たない）。登録の無い人物は何もしない
+function KaoSakiyomi.yomuWasha(ids: { string })
+	local images = {}
+	for _, id in ids do
+		for _, image in KaoGraphic.zenbuOf(id) do
+			table.insert(images, image)
+		end
+	end
+	yomu(images)
+end
+
+-- 顔の枠 label の地の透け具合を tomei にする。今の画像を読み終えていなければ、読み終えるまで地を透かす（黒い四角を見せない）
+function KaoSakiyomi.ji(label: ImageLabel, tomei: number)
+	local image = label.Image
+	if image == "" or yosu[image] == "Yonda" then
+		label.BackgroundTransparency = tomei
+		return
+	end
+	label.BackgroundTransparency = 1
+	local waku = machi[image] or {}
+	waku[label] = tomei
+	machi[image] = waku
+	yomu({ image })
+end
+
+function KaoSakiyomi.start()
+	local function refresh()
+		local state = PartyClient.get()
+		local shutsugeki = workspace:GetAttribute(Bgm.STAGE_ATTRIBUTE)
+		local ids =
+			Washa.ofStage(if type(shutsugeki) == "string" then shutsugeki elseif state then state.stage else nil)
+		for _, member in if state then state.members else {} do
+			if member.character then
+				table.insert(ids, member.character)
+			end
+		end
+		KaoSakiyomi.yomuWasha(ids)
+	end
+	PartyClient.changed:Connect(refresh)
+	workspace:GetAttributeChangedSignal(Bgm.STAGE_ATTRIBUTE):Connect(refresh)
+	refresh()
+end
+
+return KaoSakiyomi
