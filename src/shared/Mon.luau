@@ -35,6 +35,7 @@ export type Ichi = {
 	kyotenA: string,
 	kyotenB: string,
 	mitame: string?,
+	zai: string?, -- 門扉の縦材。省くと従来の扉板（Config.Mon.Monpi.Zai）
 }
 -- 水平の四角（中心と、東西・南北の大きさ）
 export type Shikaku = { x: number, z: number, sizeX: number, sizeZ: number }
@@ -206,15 +207,34 @@ function Mon.monpiOf(mon: Ichi, muki: number): Monpi
 	end
 	local takasa = settei.Takasa + settei.Shizumi
 	local omote, ura = deru, deru + atsusa
+	local zai = if mon.zai then monpi.Zai[mon.zai] else nil
+	local byoKazu = if zai then zai.ByoKazu else monpi.ByoKazu
 	for ha = 1, 2 do
 		oku("Ita", ha, 0, han, omote, ura, settei.Takasa - takasa / 2, takasa)
+		if zai and mon.zai then
+			local pitch = han / zai.Kazu
+			local haba = if mon.zai == "Maruta" then atsusa + 2 * zai.Deppari else pitch - zai.Suki
+			for i = 1, zai.Kazu do
+				local u = (i - 0.5) * pitch
+				oku(
+					mon.zai,
+					ha,
+					u - haba / 2,
+					u + haba / 2,
+					omote - zai.Deppari,
+					ura + zai.Deppari,
+					settei.Takasa - takasa / 2,
+					takasa
+				)
+			end
+		end
 		for _, y in monpi.TetsuTakasa do
 			oku("Tetsu", ha, 0, han, omote - monpi.Deppari, ura + monpi.Deppari, y, monpi.TetsuHaba)
 		end
 		oku("Obi", ha, 0, han, omote - monpi.Deppari, ura + monpi.Deppari, monpi.ObiTakasa, monpi.ObiHaba)
 		for _, y in monpi.TetsuTakasa do
-			for bango = 1, monpi.ByoKazu do
-				local u = han * (bango - 0.5) / monpi.ByoKazu
+			for bango = 1, byoKazu do
+				local u = han * (bango - 0.5) / byoKazu
 				oku(
 					"Byo",
 					ha,

@@ -194,7 +194,8 @@ local function nuru(jotai: Jotai)
 		-- 門扉（#371）。閉じた当たりの扉は濃い木の板目の扉板に見せ、開いたら消す（開いた扉板は門扉の部品が描く）
 		tobira.Transparency = if jotai.aki then 1 else 0
 		tobira.Material = Enum.Material.WoodPlanks
-		tobira.Color = colorOf(settei.Monpi.Color)
+		local zai = jotai.ichi.zai
+		tobira.Color = colorOf(if zai then settei.Monpi.Zai[zai].Color else settei.Monpi.Color)
 		monpiWoOku(monpi, jotai.aki)
 		return
 	end
@@ -208,7 +209,9 @@ local function monpiWoKumu(ichi: Mon.Ichi, muki: number, placed: Current): Monpi
 	local settei = Config.Mon
 	local monpi = settei.Monpi
 	local iro: { [string]: { number } } = {
-		Ita = monpi.Color,
+		Ita = if ichi.zai then monpi.Zai[ichi.zai].Color else monpi.Color,
+		Maruta = monpi.Zai.Maruta.Color,
+		Tateita = monpi.Zai.Tateita.Color,
 		Tetsu = monpi.TetsuColor,
 		Obi = settei.TobiraShimeColor,
 		Byo = monpi.ByoColor,
@@ -237,7 +240,11 @@ local function monpiWoKumu(ichi: Mon.Ichi, muki: number, placed: Current): Monpi
 		part.BottomSurface = Enum.SurfaceType.Smooth
 		local ichiV = Vector3.new(placed.chushinX + buhin.x, placed.yuka + buhin.y, placed.chushinZ + buhin.z)
 		local shime: CFrame
-		if buhin.shurui == "Byo" then
+		if buhin.shurui == "Maruta" then
+			part.Shape = Enum.PartType.Cylinder
+			part.Size = Vector3.new(buhin.sizeY, buhin.sizeX, buhin.sizeZ)
+			shime = CFrame.new(ichiV) * CFrame.Angles(0, 0, math.pi / 2)
+		elseif buhin.shurui == "Byo" then
 			-- 乳鋲は扉を貫く円柱（円柱の軸は部品の X なので、Y 軸まわりに 90 度回して Z に向ける）
 			part.Shape = Enum.PartType.Cylinder
 			part.Size = Vector3.new(buhin.sizeZ, buhin.sizeY, buhin.sizeX)
@@ -250,7 +257,7 @@ local function monpiWoKumu(ichi: Mon.Ichi, muki: number, placed: Current): Monpi
 		part.Material = if buhin.shurui == "Ita"
 			then Enum.Material.WoodPlanks
 			elseif buhin.shurui == "Tetsu" or buhin.shurui == "Byo" then Enum.Material.Metal
-			elseif buhin.shurui == "Kannuki" then Enum.Material.Wood
+			elseif buhin.shurui == "Kannuki" or monpi.Zai[buhin.shurui] then Enum.Material.Wood
 			else Enum.Material.SmoothPlastic
 		part.Color = colorOf(iro[buhin.shurui] or monpi.TetsuColor)
 		part:SetAttribute("Buhin", buhin.shurui)

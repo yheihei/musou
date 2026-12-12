@@ -219,6 +219,7 @@ export type MonIchi = {
 	tojiTomeru: { Gun.Gun }?,
 	-- 見た目の種類（#371。Mon.MITAME）。省くと門扉（Config.luau の Mon 節の Monpi の Kitei）。門扉にしない門は "Ita"
 	mitame: string?,
+	zai: string?, -- 門扉の縦材。省くと従来の扉板（Config.Mon.Monpi.Zai）
 }
 -- 飛び道具の射線を遮る物（竹束・土塁。#402。Tobidogu.luau の Hako）。位置 (x, z) に、facing（北から時計回りの度）を
 -- 奥行きの向きにして、幅 sizeX・奥行き sizeZ の箱を置く（facing 0 なら東西に幅、南北に奥行き）
@@ -1785,6 +1786,7 @@ definitions.Iga4 = {
 			-- その北に本山の木戸（z -220）と本陣の木戸（z -410。山の木戸 2）
 			{
 				id = "OneMon",
+				zai = "Tateita",
 				x = -400,
 				z = -40,
 				haba = 40,
@@ -1795,6 +1797,7 @@ definitions.Iga4 = {
 			},
 			{
 				id = "SakuMonNishi",
+				zai = "Maruta",
 				x = -180,
 				z = -40,
 				haba = 40,
@@ -1805,6 +1808,7 @@ definitions.Iga4 = {
 			},
 			{
 				id = "SakuMonNaka",
+				zai = "Maruta",
 				x = 0,
 				z = -40,
 				haba = 40,
@@ -1815,6 +1819,7 @@ definitions.Iga4 = {
 			},
 			{
 				id = "SakuMonHigashi",
+				zai = "Maruta",
 				x = 180,
 				z = -40,
 				haba = 40,
@@ -1825,6 +1830,7 @@ definitions.Iga4 = {
 			},
 			{
 				id = "HigashiMon",
+				zai = "Tateita",
 				x = 400,
 				z = -40,
 				haba = 40,
@@ -1835,6 +1841,7 @@ definitions.Iga4 = {
 			},
 			{
 				id = "HonzanKido",
+				zai = "Tateita",
 				x = 0,
 				z = -220,
 				haba = 40,
@@ -1845,6 +1852,7 @@ definitions.Iga4 = {
 			},
 			{
 				id = "HonjinKido",
+				zai = "Tateita",
 				x = 0,
 				z = -410,
 				haba = 40,
@@ -2175,6 +2183,9 @@ local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, 
 		end
 		if not Mon.MITAME[Mon.mitameOf(mon)] then
 			table.insert(problems, `門 {mon.id} の見た目の種類 {Mon.mitameOf(mon)} は無い`)
+		end
+		if mon.zai and not Config.Mon.Monpi.Zai[mon.zai] then
+			table.insert(problems, `門 {mon.id} の縦材 {mon.zai} は無い`)
 		end
 		for _, gun in mon.tojiTomeru or {} do
 			if not table.find(Gun.list, gun) then
