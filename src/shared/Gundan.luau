@@ -9,7 +9,7 @@
 -- - どの部隊もどれか1つの軍団に属し、2つの軍団には数えない。現在兵は軍団の部隊の兵数の合計で、
 --   個体として姿を現した下忍もその中に数える（個体の出し入れでは帳簿を動かさない）
 -- - 残兵力が減るのは損耗だけ。戦闘（交戦・個体の撃破・秘計）、敗走（拠点の陥落で範囲の中にいた部隊の残り）、
---   陥落（陥落した拠点の守備の軍団の予備兵）、再起（上忍が戻るたびに払う予備兵）の4つの理由で数える
+--   陥落（陥落した拠点の守備の軍団の予備兵）、撃破（上忍が撃破されるたびに失う兵）の4つの理由で数える
 -- - 補充・再編・増援・伏兵の出し入れは、同じ軍団の予備兵と現在兵の間で移すだけで、残兵力は変わらない。
 --   別の軍団の予備兵は使わない（融通しない）。予備兵が 0 なら補充も再編も増援もしない
 -- - 増援（#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）は、予備兵から増援の部隊（zoen）へ移した時から
@@ -81,7 +81,7 @@
 -- - 突撃（Totsugeki）: 率いる兵も予備兵も無い上忍が、補充を待たず、到達できる相手の拠点か相手の部隊へ進んで単騎で戦う
 --   （#181 の PM判断 2026-10-22 18:42「兵力が尽きた生存将は戦い続ける」。前の「上忍だけで拠点を守る防備」を置き換えた）。
 --   部隊を失ったときに予備兵が無い、帰還・帰還不能・再編中断（上忍だけ）の間に予備兵が尽きた、着いたときに予備兵が無い、
---   再起の損耗で予備兵が尽きた、再編中に部隊を失って予備兵も無い、増援の間に予備兵も合流中の増援も尽きた、のどれでも移る。
+--   再編中に部隊を失って予備兵も無い、増援の間に予備兵も合流中の増援も尽きた、のどれでも移る。
 --   再編先は持たない（行き先と戦い方は呼ぶ側。HoshinService と JoninService）。兵を無償で足さず、体力も戻さない。上忍が撃破
 --   されたら、残兵力が 0 なら退場（無料で戻らない）。予備兵が戻れば（伏兵の返却）増援へ（#181 の PM判断 2026-10-23 00:38。
 --   前は帰還へ戻した）
@@ -90,8 +90,11 @@
 --   持ち、再編先を外して、率いる部隊があれば率いたまま、生き残った上忍と残った部隊で新しい再編先へ向かう（呼ぶ側が選び直して
 --   setSaihensaki で渡す。向かえる先が無ければ理由を reason に持って待つ）。着いて安全を確かめた後だけ（tochaku の anzen）、
 --   同じ予備兵から再編を再開する（予備兵を増やさず、自動で健在にしない）。中断の間は兵を移さない（拠点の補充も受けない）
--- - 再起待ち（Saikimachi）: 残兵力のある軍団の上忍が撃破された。SaikiDelay 秒たったら、予備兵から SaikiSonmo
---   （足りなければ残り全部）を損耗にして、上限の SaikiHealth の体力で再起先に戻り、予備兵が残れば増援、尽きたら突撃に移る
+-- - 撃破の損耗（#533。本人 2026-12-13「やっぱ100人固定で減る感じにしよか」）: 上忍が撃破された時に、その軍団から GekihaSonmo
+--   （足りなければ残り全部）を失う。予備兵 → 率いていた部隊 → 合流する前の増援 → ほかの残った部隊の順に引く（gekiha）。
+--   両軍・全ステージ共通で、首領と守備の軍団には無い
+-- - 再起待ち（Saikimachi）: 撃破の損耗の後も残兵力のある軍団の上忍が撃破された。SaikiDelay 秒たったら、
+--   上限の SaikiHealth の体力で再起先に戻り（再起では兵を減らさない。#533）、予備兵が残れば増援、尽きたら突撃に移る
 --   （#181 の PM判断 2026-10-23 20:00。再起先にとどまって再編しない）。予備兵が 0 なら再起しない。
 --   現在兵があって予備兵が 0 のときは、理由を NoYobihei にして待つ（残った部隊は戦い続け、現役の兵を予備兵へ移さない）。
 --   待つ間に残った部隊の補充などで予備兵が尽きたときも NoYobihei にし、伏兵の返却で予備兵が戻ったら外す（画面に「再出撃待ち」と
@@ -134,8 +137,9 @@ export type Jotai =
 	| "Saikimachi"
 	| "Taijo"
 
--- 損耗の理由。戦闘（交戦・個体の撃破・秘計）・敗走（陥落で範囲の中にいた部隊の残り）・陥落（守備の軍団の予備兵）・再起
-export type SonmoReason = "Sento" | "Haiso" | "Kanraku" | "Saiki"
+-- 損耗の理由。戦闘（交戦・個体の撃破・秘計）・敗走（陥落で範囲の中にいた部隊の残り）・陥落（守備の軍団の予備兵）・
+-- 撃破（上忍の撃破で軍団が失う兵。#533）
+export type SonmoReason = "Sento" | "Haiso" | "Kanraku" | "Gekiha"
 
 -- 帰還不能・再編中断・再起できない理由。候補の拠点が無い・候補がどれも危険（再編中断では、再編先の危険が続いた）・
 -- 候補へ通れる道が無い（再編中断では、再編先へ通れる道が切れた）・予備兵が無い・再編先を失った（陥落）・再編先が孤立した
@@ -495,6 +499,9 @@ export type GouryuMove = { butai: string, zoen: string, amount: number, created:
 -- （呼ぶ側が戦場に部隊を作る）、hikiiru は上忍が率いる部隊か（作ったなら将の位置に作って率いさせ、そうでなければ配置の拠点に作る）
 export type ManinMove = { butai: string, amount: number, created: boolean, hikiiru: boolean }
 
+-- 撃破の損耗（#533）で、部隊から引いた兵（gekiha）。呼ぶ側が戦場の部隊の兵数を同じだけ減らす
+export type GekihaHeri = { butai: string, amount: number }
+
 -- 再編先の様子（呼ぶ側が戦場から求める。mitooshi に渡す）
 export type SakiJokyo = {
 	-- 再編先を自分の軍が持っている
@@ -519,7 +526,7 @@ Gundan.jotaiList = {
 	"Saikimachi",
 	"Taijo",
 } :: { Jotai }
-Gundan.sonmoReasonList = { "Sento", "Haiso", "Kanraku", "Saiki" } :: { SonmoReason }
+Gundan.sonmoReasonList = { "Sento", "Haiso", "Kanraku", "Gekiha" } :: { SonmoReason }
 Gundan.reasonList = { "NoCandidate", "Kiken", "NoRoute", "NoYobihei", "Soshitsu", "Koritsu" } :: { Reason }
 -- 再編中断の理由になるもの
 Gundan.chudanReasonList = { "Soshitsu", "Koritsu", "Kiken", "NoRoute" } :: { Reason }
@@ -542,7 +549,7 @@ local function count(value: number): number
 end
 
 local function newSonmo(): { [SonmoReason]: number }
-	return { Sento = 0, Haiso = 0, Kanraku = 0, Saiki = 0 }
+	return { Sento = 0, Haiso = 0, Kanraku = 0, Gekiha = 0 }
 end
 
 local function newKiroku(): Kiroku
@@ -1509,29 +1516,65 @@ function Gundan.modoruMachiKa(gundan: Gundan): boolean
 	return gundan.kind == "Jonin" and gundan.jotai == "Saikimachi" and gundan.yobihei > 0
 end
 
--- 上忍の軍団の上忍が撃破された。残兵力があれば再起待ち（撃破された時刻 now から数える）、0 なら退場にして、状態と、
+-- 撃破の損耗（#533）。軍団 gundan から total（残兵力を超えない）を失わせ、部隊から引いた兵の一覧を返す。引く順は、予備兵 →
+-- 率いていた部隊 led → 合流する前の増援 zoen → ほかの残った部隊（増援と残りは部隊 ID の順）
+local function hikuGekiha(gundan: Gundan, total: number, led: string?, zoen: { [string]: boolean }): { GekihaHeri }
+	local result: { GekihaHeri } = {}
+	local nokori = total
+	local yobihei = math.min(nokori, gundan.yobihei)
+	gundan.yobihei -= yobihei
+	nokori -= yobihei
+	local ids = {}
+	for butaiId in gundan.heisu do
+		table.insert(ids, butaiId)
+	end
+	local function junOf(butaiId: string): number
+		return if butaiId == led then 1 elseif zoen[butaiId] then 2 else 3
+	end
+	table.sort(ids, function(a, b)
+		local junA, junB = junOf(a), junOf(b)
+		if junA ~= junB then
+			return junA < junB
+		end
+		return a < b
+	end)
+	for _, butaiId in ids do
+		local amount = math.min(nokori, gundan.heisu[butaiId])
+		if amount > 0 then
+			gundan.heisu[butaiId] -= amount
+			nokori -= amount
+			table.insert(result, { butai = butaiId, amount = amount })
+		end
+	end
+	addSonmo(gundan, total - nokori, "Gekiha")
+	return result
+end
+
+-- 上忍の軍団の上忍が撃破された。先に GekihaSonmo の兵を撃破の損耗にし（hikuGekiha。#533）、残兵力があれば再起待ち（撃破された時刻 now から数える）、0 なら退場にして、状態と、
 -- 実際の撃破として数えたか（撃破数と士気に数えてよいか）を返す。もう再起させない軍団（saikiNokoriOf が 0。再起させない印
--- saikiNashi #159・再起してよい回数 saikiKaisu を使い切った #366・残った兵が敗走する印 gekihaHaiso #212）は、先に予備兵を
+-- saikiNashi #159・再起してよい回数 saikiKaisu を使い切った #366・残った兵が敗走する印 gekihaHaiso #212）は、残った予備兵を
 -- 敗走の損耗にするので、残った部隊が無ければその場で退場、あれば予備兵なしの再起待ちになる（再起しない）。数えた撃破は
 -- gekihaKaisu に足す（taoretaKotoAru）。率いていた部隊と、合流する前の増援の部隊（増援の印を外す）は、
 -- 上忍なしで同じ軍団に残る（現役の兵を予備兵へ移さない）。予備兵が 0 なら理由を NoYobihei にする（残兵力があるので退場にしない）。
 -- もう再起待ちか退場なら何もせず、数えない（撃破を二重に数えない）。首領と守備の軍団は変えない（首領の撃破は勝敗で決着し、
--- 首領は再起しない。数えるかは呼ぶ側の決まりのまま）。軍団が無ければ nil
-function Gundan.gekiha(state: State, gundanId: string, now: number): (Jotai?, boolean)
+-- 首領は再起しない。数えるかは呼ぶ側の決まりのまま）。軍団が無ければ nil。3 つ目の値は、撃破の損耗で部隊から引いた兵
+-- （呼ぶ側が戦場の部隊を同じだけ減らす。予備兵だけで足りた・数えない撃破なら空）
+function Gundan.gekiha(state: State, gundanId: string, now: number, params: Params?): (Jotai?, boolean, { GekihaHeri })
 	local gundan = state.gundan[gundanId]
 	if not gundan then
-		return nil, false
+		return nil, false, {}
 	end
 	if gundan.kind ~= "Jonin" then
-		return gundan.jotai, true
+		return gundan.jotai, true, {}
 	end
 	if gundan.jotai == "Saikimachi" or gundan.jotai == "Taijo" then
-		return gundan.jotai, false
+		return gundan.jotai, false, {}
 	end
 	local keiro = keiroOf(state, gundan.id)
 	if keiro then
 		closeKeiro(keiro, gundan, "Gekiha", now)
 	end
+	local heri = hikuGekiha(gundan, count(paramsOf(params).GekihaSonmo), gundan.butai, gundan.zoen)
 	gundan.butai = nil
 	gundan.zoen = {}
 	gundan.saihensaki = nil
@@ -1557,7 +1600,7 @@ function Gundan.gekiha(state: State, gundanId: string, now: number): (Jotai?, bo
 			gundan.reason = "NoYobihei"
 		end
 	end
-	return gundan.jotai, true
+	return gundan.jotai, true, heri
 end
 
 -- 上忍の軍団 gundanId に、上忍が撃破されたら残った兵が敗走する印を付けるか外す（#212 の無限の追手）。上忍の軍団でなければ false
@@ -2008,8 +2051,8 @@ function Gundan.isSaikiReady(gundan: Gundan, now: number, params: Params?): bool
 	return gundan.jotai == "Saikimachi" and at ~= nil and now - at >= p.SaikiDelay and gundan.yobihei > 0
 end
 
--- 再起待ちの上忍を、再起先の拠点 kyotenId に戻す。予備兵から SaikiSonmo（1 未満は 1。足りなければ残り全部）を
--- 再起の損耗にし、予備兵が残れば増援（Zoen）、尽きたら突撃に移る（再起先の記録は残す）。
+-- 再起待ちの上忍を、再起先の拠点 kyotenId に戻し、増援（Zoen）に移す（再起先の記録は残す）。兵は減らさない（撃破の時に
+-- gekiha が GekihaSonmo を引いているので、再起の回数は有限のまま。#533。前は再起のたびに予備兵から 10 を引いた）。
 -- #181 の PM判断 2026-10-23 20:00「再起後も自然増援へ統一」で、再起先にとどまって予備兵から部隊を立て直す再編（Saihen）に入れず、
 -- 部隊を失った生存将と同じく、今の方針で進軍・交戦を続けながら、予備兵から出す増援の合流を受ける（toTanki。再編先は持たない）。
 -- 撃破の前に残った部隊と合流する前だった増援は上忍なしで同じ軍団に残り、再起した上忍の率いる兵にも合流中の増援にも数えない
@@ -2040,9 +2083,6 @@ function Gundan.saiki(
 		gundan.reason = reason or "NoCandidate"
 		return nil, "NoDestination"
 	end
-	local cost = math.min(math.max(count(p.SaikiSonmo), 1), gundan.yobihei)
-	gundan.yobihei -= cost
-	addSonmo(gundan, cost, "Saiki")
 	gundan.saikiCount += 1
 	gundan.gekihaAt = nil
 	gundan.reason = nil

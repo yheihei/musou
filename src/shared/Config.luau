@@ -1948,7 +1948,7 @@ export type GundanSection = {
 	SaihenInterval: number,
 	SaihenHeisu: number,
 	SaikiDelay: number,
-	SaikiSonmo: number,
+	GekihaSonmo: number,
 	SaikiHealth: number,
 	ChudanKikenTime: number,
 	IdoKyori: number,
@@ -12259,8 +12259,9 @@ local Config: Config = {
 		SaihenInterval = 5,
 		SaihenHeisu = 5,
 		SaikiDelay = 45, -- 上忍が撃破されてから再起できるまでの秒数（再起待ち）
-		-- 再起のたびに予備兵から失う兵数（損耗。足りなければ残り全部）。1 未満は 1 とみなす（再起の回数を有限にする）
-		SaikiSonmo = 10,
+		-- 上忍が撃破されるたびに軍団が失う兵数（#533。本人 2026-12-13「やっぱ100人固定で減る感じにしよか」。両軍・全ステージ共通。
+		-- 予備兵から先に引き、足りなければ残った部隊から引く。それも足りなければ残り全部で、軍団は退場する）。再起では減らさない
+		GekihaSonmo = 100,
 		-- 再起した上忍の体力。体力の上限に掛ける割合。2026-10-21 20:14 の PM判断（本人の「HP100%で再出撃」）で 0.5 から 1 にした。
 		-- 体力だけで、兵数は満たさない（兵は同じ軍団の予備兵から増援で送る。#181 の PM判断 2026-10-23 20:00）
 		SaikiHealth = 1,

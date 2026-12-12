@@ -837,7 +837,19 @@ local function onDefeated(id: string, attacker: Player?)
 	end
 	-- 合流する前の増援の部隊は、上忍なしの部隊として残す（撃破の前に一覧を取る。帳簿の印は gekiha が外す）
 	local zoen = Gundan.zoenListOf(gundan)
-	local jotai, counted = Gundan.gekiha(current, gundan.id, os.clock())
+	-- 撃破の損耗（#533）を引く前に、まだ帳簿に合わせていない戦場の減りを、今までの理由で数えておく
+	for butaiId in table.clone(gundan.heisu) do
+		local butai = ButaiService.get(butaiId)
+		if butai then
+			sync(current, butai)
+		end
+	end
+	local jotai, counted, heri = Gundan.gekiha(current, gundan.id, os.clock())
+	-- 帳簿が部隊から引いた分を、戦場の部隊からも引く（拠点の耐久には数えない。撃破数にも入らない）。兵が 0 になった部隊は、
+	-- 部隊を進める次の間隔で外れる
+	for _, item in heri do
+		ButaiService.changeHeisu(item.butai, -item.amount, true)
+	end
 	if counted then
 		ZoenService.onGekiha(gundan, zoen, os.clock())
 	end
@@ -1557,7 +1569,7 @@ local function describe(): { [string]: any }
 			Sento = total.Sento,
 			Haiso = total.Haiso,
 			Kanraku = total.Kanraku,
-			Saiki = total.Saiki,
+			Gekiha = total.Gekiha,
 			goukei = goukei,
 		}
 		-- 帳簿の外の部隊（#200）の今の兵と、開始時の兵。開始時の総兵力にも足す（損耗の内訳 sonmo は帳簿の分だけ）
@@ -1707,7 +1719,7 @@ local function registerDebugCommands()
 		"",
 		"軍団の帳簿（#181。帳簿を使うステージ。今は全ステージ）を JSON で返す。決着からロビーまでは決着の時の値のまま"
 			.. "（潜んだまま決着した伏兵部隊の残りは予備兵へ戻らない。帳簿は次の出撃で作り直す）。出撃からの秒数 jikoku、両軍の総兵力 soheiryoku と差 sa、"
-			.. "開始時の総兵力 shoki と総兵力の減りの内訳 sonmo（理由ごとの損耗の合計 Sento・Haiso・Kanraku・Saiki と goukei）、"
+			.. "開始時の総兵力 shoki と総兵力の減りの内訳 sonmo（理由ごとの損耗の合計 Sento・Haiso・Kanraku・Gekiha と goukei）、"
 			.. "軍団ごとの状態 jotai・現在兵 genzaihei・予備兵 yobihei・残兵力 zanheiryoku・開始時の残兵力 shoki・"
 			.. "定員（増援が目指す率いる兵の数）teiin・部隊の内訳 butai・率いる部隊 hikiiru・"
 			.. "再編先 saihensaki・理由 reason・再編中断の理由 chudan・損耗の内訳 sonmo・再起の回数 saikiCount・再起待ちの秒数 saikiMachi・"

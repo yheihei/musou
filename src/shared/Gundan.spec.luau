@@ -14,7 +14,7 @@ local PARAMS: Gundan.Params = {
 	SaihenInterval = 5,
 	SaihenHeisu = 5,
 	SaikiDelay = 45,
-	SaikiSonmo = 10,
+	GekihaSonmo = 10,
 	SaikiHealth = 0.5,
 	ChudanKikenTime = 10,
 	IdoKyori = 2,
@@ -361,14 +361,16 @@ test(
 	function()
 		local state = newState()
 		local gundan = getOf(state, "MJonin")
-		Gundan.gekiha(state, "MJonin", 0)
+		Gundan.gekiha(state, "MJonin", 0, PARAMS)
 		local health, failure = Gundan.saiki(state, "MJonin", nil, 60, "Kiken", PARAMS)
 		expect(health).toBe(nil)
 		expect(failure).toBe("NoDestination")
 		expect(gundan.reason).toBe("Kiken")
-		expect(gundan.yobihei).toBe(60)
+		expect(gundan.yobihei).toBe(50)
 		expect(Gundan.saiki(state, "MJonin", "MHonjin", 62, nil, PARAMS)).toBe(0.5)
 		expect(gundan.reason).toBe(nil)
+		-- 再起では兵を減らさない（#533）
+		expect(gundan.yobihei).toBe(50)
 		-- 戻った拠点は記録に残し、再編先にはしない（増援で進む）
 		expect(gundan.saihensaki).toBe(nil)
 		expect(gundan.jotai).toBe("Zoen")
@@ -379,15 +381,43 @@ test(
 )
 
 test(
-	"撃破を二重に数えない（再起待ちの軍団にもう一度撃破を知らせても、待ちの始まりは変わらない）",
+	"撃破の損耗（#533）: 撃破のたびに決まった数を、予備兵 → 率いていた部隊 → 合流前の増援 → ほかの部隊の順に失う。重ねての知らせでは減らさず、足りなければ残り全部で退場する",
 	function()
-		local state = newState()
-		local gundan = getOf(state, "TJonin")
-		expect(Gundan.gekiha(state, "TJonin", 10)).toBe("Saikimachi")
-		expect(Gundan.gekiha(state, "TJonin", 30)).toBe("Saikimachi")
-		expect(gundan.gekihaAt).toBe(10)
-		expect(Gundan.isSaikiReady(gundan, 55, PARAMS)).toBe(true)
-		expect(Gundan.gekiha(state, "Nai", 0)).toBe(nil)
+		local function gekiha(sonmo: number, saikiNashi: boolean?): (Gundan.State, Gundan.Gundan, { Gundan.GekihaHeri })
+			local state = newState()
+			local gundan = getOf(state, "TJonin")
+			gundan.saikiNashi = saikiNashi
+			-- 部隊 30・増援 10・ほかの部隊 5・予備兵 45（残兵力 90）
+			Gundan.zoen(state, "TJonin", "TZoen", 10)
+			Gundan.addButai(state, "TJonin", "TAmari", 5)
+			local params = table.clone(PARAMS)
+			params.GekihaSonmo = sonmo
+			local _, counted, heri = Gundan.gekiha(state, "TJonin", 10, params)
+			expect(counted).toBe(true)
+			local _, again, nashi = Gundan.gekiha(state, "TJonin", 30, params)
+			expect(again).toBe(false)
+			expect(nashi).toEqual({})
+			expect(gundan.sonmo.Gekiha).toBe(math.min(sonmo, 90))
+			expectKensaOk(state)
+			return state, gundan, heri
+		end
+		-- 予備兵だけで足りる。待ちの始まりは最初の撃破のまま
+		local _, tariru, nashi = gekiha(40)
+		expect({ tariru.yobihei, Gundan.genzaiheiOf(tariru) }).toEqual({ 5, 45 })
+		expect(nashi).toEqual({})
+		expect(tariru.gekihaAt).toBe(10)
+		expect(Gundan.isSaikiReady(tariru, 55, PARAMS)).toBe(true)
+		-- 予備兵で足りず、部隊から順に引く。予備兵が尽きたので再起しない
+		local _, tarinai, heri = gekiha(80)
+		expect(heri).toEqual({ { butai = "TJonin", amount = 30 }, { butai = "TZoen", amount = 5 } })
+		expect(tarinai.reason).toBe("NoYobihei")
+		expect(Gundan.zanheiryokuOf(tarinai)).toBe(10)
+		-- 残兵力より多ければ残り全部で、退場する
+		local _, zenbu = gekiha(100)
+		expect({ zenbu.jotai, Gundan.zanheiryokuOf(zenbu) } :: { any }).toEqual({ "Taijo", 0 } :: { any })
+		-- もう再起させない将は、引いた後に残った予備兵も敗走で失う
+		local _, saikiNashi = gekiha(40, true)
+		expect({ saikiNashi.sonmo.Haiso, saikiNashi.yobihei, Gundan.genzaiheiOf(saikiNashi) }).toEqual({ 5, 0, 45 })
 	end
 )
 
@@ -431,7 +461,7 @@ test(
 		expect(Gundan.zoen(state, "TJonin", "Z3", 100)).toBe(60)
 		expect(Gundan.zoen(state, "TJonin", "Z4", 5)).toBe(0)
 		expect(Gundan.zoen(state, "Nai", "Z5", 5)).toBe(0)
-		expect(Gundan.gekiha(state, "MJonin", 0)).toBe("Saikimachi")
+		expect(Gundan.gekiha(state, "MJonin", 0, PARAMS)).toBe("Saikimachi")
 		expect(Gundan.zoen(state, "MJonin", "Z6", 5)).toBe(0)
 		expect(Gundan.ofButai(state, "Z1")).toBe(nil)
 		expect(Gundan.ofButai(state, "Z6")).toBe(nil)
