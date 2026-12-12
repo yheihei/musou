@@ -11,7 +11,7 @@
 -- | MojiHyoHud | 戦闘中の HUD・ミニマップ・知らせ・名札・決着 | docs/i18n/hud.md |
 -- | MojiHyoResult | リザルト | docs/i18n/result.md |
 -- | MojiHyoNames | キャラクター・クラン・奥義・武器・ステージ・拠点の名前 | docs/i18n/names.md |
--- | MojiHyoSerifu | 台詞（伊賀1 の 48 行 #393、伊賀2 の 35 行 #419、伊賀4 の 30 行 #416） | docs/i18n/serifu-iga1.md・serifu-iga2.md・serifu-iga4.md |
+-- | MojiHyoSerifu | 台詞（伊賀1 の 48 行 #393、伊賀2 の 35 行 #419、伊賀3 の 67 行 #421、伊賀4 の 30 行 #416） | docs/i18n/serifu-iga1.md〜serifu-iga4.md |
 --
 -- - 領域を足す時は、同じ形のファイルを 1 つ足し、下の RYOIKI に 1 行足す
 -- - キーは docs/i18n の「ID（仮）」の形（`画面.部品` か `データ.ID.項目`）。同じキーを 2 つの行に書かない（読み込みで止める）

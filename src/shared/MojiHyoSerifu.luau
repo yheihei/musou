@@ -1,16 +1,17 @@
 --!strict
--- 画面の文字の表の領域: 台詞（docs/i18n/serifu-iga1.md・serifu-iga2.md・serifu-iga4.md）。
+-- 画面の文字の表の領域: 台詞（docs/i18n/serifu-iga1.md〜serifu-iga4.md）。
 -- 1 行は「{ キー, 日本語, 英語 }」。まとめるのは MojiHyo、引くのは Moji（書き方の決まりは MojiHyo の頭）。
 --
 -- - キーは `Serifu.` + 台詞 ID（Serifu.keyOf）。台詞 ID は Serifu.luau の表の ID（`Iga1B25`）か、イベントシーンの台本の行の
 --   「シーン ID.台本の ID」（`Iga1Start.S01`。KaishiKaiwa.serifuIdOf と同じ形）
--- - 日本語の文の元は Serifu.luau と EventScenes.luau（時間の計算・台本の照合はそちらを読む）。ここの日本語は写しで、
---   1 文字でも違えば MojiHyoSerifu.spec が落ちる。英訳を直す時は、この表の 3 つ目と、対訳表（docs/i18n/serifu-iga1.md・
---   serifu-iga2.md・serifu-iga4.md）の同じ行を直す
--- - 行の無い台詞（伊賀3 と伊賀4 の 9 段から、英訳がまだ無い行）は、どの言語でも元の日本語のまま出る（Serifu.hyojiOf）
+-- - 日本語の文の元は Serifu.luau と EventScenes.luau（時間の計算・台本の照合はそちらを読む）。ここの日本語は写しなので、
+--   元を直したらここも直す。英訳を直す時は、この表の 3 つ目と、対訳表（docs/i18n/serifu-iga1.md〜serifu-iga4.md）の同じ行を直す
+-- - 行の無い台詞（試験用ステージの行など）は、どの言語でも元の日本語のまま出る（Serifu.hyojiOf）
 -- - 伊賀1 の 48 行（#393）。口調は、アウンは荒く、カルマは静かで丁寧、アトザは首領の重さ、ハヤテは伊賀の首領の落ち着き
 -- - 伊賀2 の 35 行（#419。docs/i18n/serifu-iga2.md）。伊賀1 と同じ行（名の無い風魔の上忍の退避・討ち取り）は足していない。
 --   段の目標の文（DankaiIga2Shin*）は画面の文字の側（#418）で、ここには無い
+-- - 伊賀3 の 67 行（#421。docs/i18n/serifu-iga3.md）。ほかのステージと同じ行（退避・お礼・討ち取りの 37 行）は足していない。
+--   段の目標の文（DankaiIga3*）は画面の文字の側（#420）で、ここには無い
 -- - 伊賀4 の 30 行（#416。docs/i18n/serifu-iga4.md）。開始・1〜8 段・何度も出る 3 行。伊賀1・2 と同じ行（退避・討ち取り）は
 --   足していない。9 段からの行と狐白が倒せるようになった時の一言は #415 で文が決まってから足す
 -- - 伊賀4 の窮地の 12 行（#462。不覚の台詞 6・お礼 6）。お礼の 5 行は伊賀3 の窮地でも出る
@@ -851,6 +852,301 @@ local gyo: { { string } } = {
 		"ぐぬぬ…今日のところは、勘弁してやるのじゃ…",
 		"Grr... I shall let you off for today, I suppose...",
 	},
+
+	-- ===== 伊賀3「甲賀の城 総攻め」（Iga3。#421。対訳表は docs/i18n/serifu-iga3.md）=====
+	-- 口調は、ハヤテ・アトザ・カルマ・アウン・令・結・餡音・紫苑は伊賀1・2 と同じ。於兎は優しい詫び言（短縮形あり）、宇迦は品のよい
+	-- 言い方（短縮形なし）、おえんは醒めた話し言葉、コンガは短い武骨な言い方、イズナは静かな姉の言い方、岩爺は正気に戻った老人
+	-- 開始（SenkyoSerifu.luau の Iga3 のきっかけ Kaishi）
+	{
+		"Serifu.Iga3Kaishi1",
+		"岩爺を止めて、正気に戻す！ 三手に分かれて攻めるぞ！",
+		"We'll stop Ganzi and free his mind! Attack on three fronts!",
+	},
+	{
+		"Serifu.Iga3Kaishi2",
+		"大手は風魔が受け持つ。伊賀への借りは、ここで返す",
+		"Fuma takes the Front Gate. Here we repay our debt to Iga.",
+	},
+	{ "Serifu.Iga3Kaishi3", "お父様…今、行きます", "Father... I am coming now." },
+	-- 段の進み（前の段が済んだ時。Ninomaru1 は 6 段の衝車が働いた時）
+	{
+		"Serifu.Iga3Kishu",
+		"竹林に伏兵、沢に狐の影…。よく見えている。返り討ちにするぞ。",
+		"Ambush in the bamboo, foxes by the creek... I see it all. We strike back.",
+	},
+	{
+		"Serifu.Iga3Kojo",
+		"兵器を出すぞ！ 門を破るまで、敵を寄せるな！",
+		"Siege weapons, forward! Guard them until the gates fall!",
+	},
+	{
+		"Serifu.Iga3Sannomaru",
+		"門が破れた！ 三つの曲輪へなだれ込め！",
+		"The gates are down! Storm the three baileys!",
+	},
+	{
+		"Serifu.Iga3Okukuruwa",
+		"三つの曲輪は取った！ 奥の曲輪も落とすぞ！",
+		"Three baileys taken! Now the Rear Bailey!",
+	},
+	{
+		"Serifu.Iga3Ninomaru1",
+		"二の丸が開いた…！ お父様は、この奥よ",
+		"The Second Bailey is open...! Father is within.",
+	},
+	{
+		"Serifu.Iga3Ninomaru2",
+		"西と東の門から援軍が来てる…！ 門を落とせば止まるよ",
+		"More foes from the west and east gates...! Take both to stop them!",
+	},
+	{
+		"Serifu.Iga3Honmaru",
+		"本丸の門が開いた。全軍、岩爺のもとへ！",
+		"Inner Bailey is open. All forces, to Ganzi!",
+	},
+	-- 攻城兵器（出た時・働いた時・壊された時。1 出撃 1 回）
+	{
+		"Serifu.Iga3DetaTosekiki",
+		"投石機を据えたよ！ 撃つまで守って！",
+		"The catapult's set! Protect it until it fires!",
+	},
+	{
+		"Serifu.Iga3DetaShosha",
+		"衝車を出す。門に届くまで、指一本触れさせるな！",
+		"The ram moves out. Let none touch it until it hits the gate!",
+	},
+	{
+		"Serifu.Iga3DetaHiyadai",
+		"火矢台、準備おっけー！ ちょっとだけ時間ちょうだい！",
+		"Fire arrow rack's ready! Just give me a little time!",
+	},
+	{
+		"Serifu.Iga3HataraitaTosekiki",
+		"投石をうまく当てた。搦手門は崩してやった。",
+		"The stones struck true. The Back Gate is down.",
+	},
+	{ "Serifu.Iga3HataraitaShosha", "大手門、破ったぞ！ 続け！", "The Front Gate is broken! Follow me!" },
+	{
+		"Serifu.Iga3HataraitaHiyadai",
+		"火矢台で兵糧庫を燃やしたぜ！ 水門もまかせろ！",
+		"Fire arrows torched the granary! Leave the Water Gate to me!",
+	},
+	{
+		"Serifu.Iga3Kowasareta",
+		"兵器をやられたか…。出し直す、次は守り抜け！",
+		"We lost the weapon... I'll send another. Guard it this time!",
+	},
+	-- 敵将の出現（甲賀の敵将 5 人の一言と、岩爺が出た時の令・ハヤテ）
+	{
+		"Serifu.Iga3OtoDeru",
+		"頭領の命だから…ごめんね、ここは通せないの",
+		"It's the chief's order... Sorry, I can't let you pass.",
+	},
+	{
+		"Serifu.Iga3UkaDeru",
+		"岩爺様のご命令…。狐たちに囲ませたくなど、ないのだけれど",
+		"Lord Ganzi's orders... I have no wish to set my foxes on you.",
+	},
+	{
+		"Serifu.Iga3OenDeru",
+		"糸を張れと言われたから張るだけ。恨まないでね",
+		"I was told to string threads, so I do. No hard feelings.",
+	},
+	{
+		"Serifu.Iga3KongaDeru",
+		"頭領の命とあらば拳を振るう。…気は進まんがな",
+		"The chief orders, my fists obey. ...Not gladly, though.",
+	},
+	{
+		"Serifu.Iga3IzunaDeru",
+		"ここで止めろと言われたの。…行くよ、管狐たち",
+		"I was told to stop you here. ...Let's go, my pipe foxes.",
+	},
+	{ "Serifu.Iga3GanziDeru1", "お父様！ 目を覚まして！", "Father! Come to your senses!" },
+	{
+		"Serifu.Iga3GanziDeru2",
+		"目が虚ろなままだ。倒して止めるしかない！",
+		"His eyes are still hollow. Only defeat will stop him!",
+	},
+	-- 倒せない強敵（Dankai.luau の kyoteki の deru・saru）
+	{ "Serifu.Iga3KyotekiDeruKohaku", "…また伊賀。邪魔。どいて。", "...Iga again. In my way. Move." },
+	{
+		"Serifu.Iga3KyotekiDeru",
+		"…狐白。いや、違うな。あれには構うな、俺が止める！",
+		"...Kohaku. No, someone else. Stay back, I will handle this!",
+	},
+	{
+		"Serifu.Iga3KyotekiSaruKohaku",
+		"…邪魔が入った。でも、いい。甲賀の巻物はもらった。次は、雑賀。",
+		"...Interrupted. No matter. I have the Koga scroll. Next, Saika.",
+	},
+	{
+		"Serifu.Iga3KyotekiSaruAtoza",
+		"クリプト絵巻をあつめて滅びの術を作動させるつもりか！？",
+		"Gathering the crypto scrolls to unleash the jutsu of ruin?!",
+	},
+	{
+		"Serifu.Iga3KyotekiSaruHayate",
+		"雑賀...しかし まずは岩爺を止めなければ！",
+		"Saika... But first, we must stop Ganzi!",
+	},
+	-- 窮地（Kyuchi.luau の FUKAKU の伏兵・狐火・糸と、OREI の令・結）。糸の行は 3 人続けて出ると 1 本 3 秒なので短く
+	{
+		"Serifu.KyuchiFukakuFukuheiRei",
+		"くっ、不覚…！ こんな所に兵が潜んでいたなんて",
+		"Ngh, careless...! To think troops hid here!",
+	},
+	{
+		"Serifu.KyuchiFukakuKitsunebiShion",
+		"ひっ…狐火…！？ ふ、不覚です…囲まれてしまいました…！",
+		"Eek... foxfire...!? Careless... I am surrounded!",
+	},
+	{
+		"Serifu.KyuchiFukakuItoRei",
+		"糸…！？ 不覚だわ、足を取られた…！",
+		"Threads...!? My feet... how careless!",
+	},
+	{
+		"Serifu.KyuchiFukakuItoShion",
+		"い、糸が…！ 動けません…不覚です…！",
+		"Th-threads...! Careless... I cannot move!",
+	},
+	{
+		"Serifu.KyuchiFukakuItoKarma",
+		"…糸か。不覚だ、こんな所に張っていたとはな",
+		"...Threads, here? Careless of me.",
+	},
+	{
+		"Serifu.KyuchiFukakuItoYui",
+		"うわっ、糸！？ しまった、こんな所に伏兵がいたなんて…！",
+		"Whoa, threads!? Oh no, an ambush here...!",
+	},
+	{
+		"Serifu.KyuchiFukakuItoAtoza",
+		"ちっ…不覚。糸の罠か、囲まれた",
+		"Tch... careless. A thread trap. Surrounded.",
+	},
+	{
+		"Serifu.KyuchiFukakuItoAun",
+		"くそっ、糸だと！？ こんな所に兵を伏せてやがったか！",
+		"Damn, threads!? They hid troops here!",
+	},
+	{
+		"Serifu.KyuchiFukakuItoAnne",
+		"わわっ、ベタベタの糸！？ ふ、不覚…お団子みたいにくっついちゃった！",
+		"Whoa, sticky threads!? Stuck like dumplings!",
+	},
+	{
+		"Serifu.KyuchiOreiRei",
+		"助かったわ…ありがとう。さあ、お父様のところへ急ぎましょう",
+		"You saved me... Thank you. Now, let us hurry to Father.",
+	},
+	{
+		"Serifu.KyuchiOreiYui",
+		"助かったぁ…ありがとう！ ぐるぐる巻きにされるところだったよ",
+		"Phew... Thank you! I was about to get all wrapped up!",
+	},
+	-- 決着の締め（Ketchaku.luau の stageShime の Iga3。岩爺を倒して勝った時）
+	{
+		"Serifu.Iga3GanziTaoreru",
+		"…ここは…。令、結…わしは...何をしておった...？",
+		"...Where am I... Rei, Yui... What was I doing...?",
+	},
+	{ "Serifu.Iga3Shori1", "お父様…！ よかった…", "Father...! Thank goodness..." },
+	{
+		"Serifu.Iga3Shori2",
+		"すまぬ…。何者かに、心を奪われておった",
+		"Forgive me... Someone had stolen my mind.",
+	},
+	{
+		"Serifu.Iga3Shori3",
+		"狐白の姿をしたあれは、城から消えた。決着をつけに行くぞ",
+		"That false Kohaku is gone. We settle this.",
+	},
+	-- 一時退避と最終離脱（TaihiSerifu.luau。アトザ・カルマ・令の 1 本目と、甲賀の敵将 5 人・名の無い甲賀の上忍）
+	{
+		"Serifu.TaihiAtoza1",
+		"ちっ…一度退く。大手は任せたぞ",
+		"Tch... I withdraw for now. The Front Gate is yours.",
+	},
+	{
+		"Serifu.TaihiKarmaMikata1",
+		"一度下がる。目はまだ、城を見ている",
+		"I will fall back. My eyes are still on the castle.",
+	},
+	{
+		"Serifu.TaihiRei1",
+		"少し下がるわ…。お父様のところへは、必ず行く",
+		"I'll fall back a little... But I will reach Father.",
+	},
+	{ "Serifu.TaihiKoga1", "ここは退く。城は渡さぬ", "I withdraw. The castle stays ours." },
+	{ "Serifu.TaihiKoga2", "立て直して、また来る", "I will regroup and return." },
+	{
+		"Serifu.SaigoKoga1",
+		"兵が尽きたか…。甲賀の城へ下がる",
+		"My troops are spent... Back to Koga Castle.",
+	},
+	{
+		"Serifu.TaihiOto1",
+		"もう…こんな戦、したくなかったのに",
+		"Oh... I never wanted to fight this battle.",
+	},
+	{
+		"Serifu.TaihiOto2",
+		"兎たち、下がって…！ これ以上は無理よ",
+		"Rabbits, get back...! We can't take any more.",
+	},
+	{
+		"Serifu.SaigoOto1",
+		"負けたなんて…宇迦には、内緒にしてね",
+		"I can't believe I lost... Don't tell Uka, okay?",
+	},
+	{ "Serifu.TaihiUka1", "…これで、もう戦わずに済むのね", "...So now I no longer have to fight." },
+	{ "Serifu.TaihiUka2", "狐たち、もういいわ。お下がり", "That is enough, my foxes. Fall back." },
+	{ "Serifu.SaigoUka1", "姉様…あとは、お願いします", "Sister... please take care of the rest." },
+	{
+		"Serifu.TaihiOen1",
+		"糸が切れた…。もう、いいでしょう？",
+		"My threads snapped... Can we stop now?",
+	},
+	{
+		"Serifu.TaihiOen2",
+		"修行に来ただけなのに、こんな戦…聞いてないよ",
+		"I only came to train. No one told me about a war...",
+	},
+	{
+		"Serifu.SaigoOen1",
+		"頭領…あんな目をする人じゃなかったのに",
+		"The chief... His eyes were never like that before.",
+	},
+	{
+		"Serifu.TaihiKonga1",
+		"ぐっ…いい腕だ。気の乗らん拳では、勝てんか",
+		"Ngh... You're good. Half-hearted fists won't do.",
+	},
+	{ "Serifu.TaihiKonga2", "分身も尽きた。…ここは下がる", "My doubles are spent. ...Falling back." },
+	{
+		"Serifu.SaigoKonga1",
+		"教え子たちに、合わせる顔がないな…",
+		"How can I face my students now...",
+	},
+	{
+		"Serifu.SaigoKonga2",
+		"頭領を…頼む。あの人を、止めてやってくれ",
+		"The chief... I beg you. Please, stop him.",
+	},
+	{
+		"Serifu.TaihiIzuna1",
+		"管狐たち、戻って…。もう十分よ",
+		"Pipe foxes, come back... You have done enough.",
+	},
+	{ "Serifu.TaihiIzuna2", "…宇迦は、無事かしら", "...I wonder if Uka is safe." },
+	{
+		"Serifu.SaigoIzuna1",
+		"伊賀の人…頭領を、元に戻して",
+		"You of Iga... Please, bring our chief back.",
+	},
+	{ "Serifu.SaigoIzuna2", "これで、やっと止まれる…", "Now I can finally stop..." },
 }
 
 return gyo
