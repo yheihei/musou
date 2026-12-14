@@ -28,11 +28,16 @@ P.add_argument("--camera", choices=("yoko", "futsu"), default="yoko")
 P.add_argument("--kazu", type=int, default=2, help="1 人に型を出させる回数")
 P.add_argument("--byo", type=float, default=3.8, help="1 回に待つ秒（3 段が終わるまで）")
 P.add_argument("--matsu", type=float, default=8, help="録る前に待つ秒（鉄砲隊の煙などが引くまで）")
+P.add_argument("--zurasu", action="append", default=[], help="立つ所をずらす（CharacterId:x,y,z。壁ぎわでカメラが埋まる将）")
+P.add_argument("--kara", type=int, default=0, help="並べる最初のコマ（型の始まりから）")
+P.add_argument("--tobi", type=int, default=1, help="何コマおきに並べるか")
+P.add_argument("--zentai", action="store_true", help="切り抜かずに画面全体を並べる（乱舞・大技）")
 P.add_argument("hito", nargs="+")
 A_ = P.parse_args()
 HITO = [h.split(":") for h in A_.hito]
 if any(len(h) != 2 for h in HITO):
     P.error("人物は CharacterId:型 ID で渡す")
+ZURASU = dict(z.split(":", 1) for z in A_.zurasu)
 open(os.path.join(QA, "id"), "w").write(A_.studio)
 sys.argv = ["x"]
 exec(open(os.path.join(QA, "common.py")).read())
@@ -69,7 +74,7 @@ end)
 return "ok" """.replace("@CAMERA@", YOKO if A_.camera == "yoko" else FUTSU)
 # 将を始めの場所へ戻し、プレイヤーを正面 7 スタッドに錨で置く
 OKU = """local m for _,k in workspace.JoninKotai:GetChildren() do if k:GetAttribute("CharacterId")=="%s" then m=k end end
-local c=game.Players.%s.Character _G.qaHome=_G.qaHome or m:GetPivot().Position local p=_G.qaHome
+local c=game.Players.%s.Character _G.qaHome=_G.qaHome or m:GetPivot().Position+Vector3.new(%s) local p=_G.qaHome
 c.HumanoidRootPart.Anchored=true c:PivotTo(CFrame.lookAt(p+Vector3.new(0,0,7),p)) m:PivotTo(CFrame.lookAt(p,p+Vector3.new(0,0,1)))
 return string.format("%%.2f,%%.2f,%%.2f",p.X,p.Y,p.Z)"""
 IKARI = 'for _,k in workspace.JoninKotai:GetChildren() do if k:GetAttribute("CharacterId")=="%s" then k.PrimaryPart.Anchored=%s end end return 1'
@@ -99,7 +104,7 @@ def toru(cid, kata):
     W(cid, clua(CAM))
     time.sleep(1)
     for i in range(A_.kazu):
-        p = slua(OKU % (cid, NAME))
+        p = slua(OKU % (cid, NAME, ZURASU.get(cid, "0,0,0")))
         if i == 0:
             clua("_G.qaP=Vector3.new(%s) _G.qaMae=Vector3.new(0,0,1) _G.qaYoko=Vector3.new(-1,0,0) return 1" % p)
             time.sleep(1.2)
@@ -128,10 +133,11 @@ def naraberu(cid):
     hajime = [i for i in range(1, len(ji)) if ji[i] > sakai >= ji[i - 1]] or [0]
     # 歩き回る将は 1 回目が遠いことがあるので、最後の回を並べる
     s = hajime[min(A_.kazu, len(hajime)) - 1]
-    koma = [f"{out}/{i:04d}.png" for i in range(s + 1, s + 41) if os.path.exists(f"{out}/{i:04d}.png")]
+    koma = [f"{out}/{i:04d}.png" for i in range(s + 1 + A_.kara, s + 1 + A_.kara + 40 * A_.tobi, A_.tobi) if os.path.exists(f"{out}/{i:04d}.png")]
     kiri = "700x560+230+80" if A_.camera == "yoko" else "640x520+170+60"
     jpg = f"{QA}/shots/{A_.tag}_{cid}.jpg"
-    subprocess.run(["magick", "montage", *koma, "-crop", kiri, "+repage", "-resize", "280x", "-tile", "10x", "-geometry", "+1+1", jpg], check=True)
+    katachi = ["-resize", "480x", "-tile", "4x"] if A_.zentai else ["-crop", kiri, "+repage", "-resize", "280x", "-tile", "10x"]
+    subprocess.run(["magick", "montage", *koma, *katachi, "-geometry", "+1+1", jpg], check=True)
     return jpg
 
 
