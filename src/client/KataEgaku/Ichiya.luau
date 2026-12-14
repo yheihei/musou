@@ -11,6 +11,8 @@
 -- - チャージ（大筆の一文字。#487）: 予備動作の始めに、飛ぶ字と同じ所（ShurikenMitame.mojiMotoOf）へ判定の Ji の字を素早く書き
 --   （Kata 節の Moji の KakuHajime・KakuByo。体の向きについて回る）、当たりで消す（飛ぶ字は NageShurikenController が同じ所から
 --   飛ばす）。当たりで墨の粒とカメラの小さな揺れ
+-- - 乱舞の文字の嵐（#549。わいへい 2026-12-15「無数の文字の嵐が起きるかんじ」）: 筆で書いたいろは歌の字が、体の周りの三重の竜巻に
+--   なって判定の円いっぱいに巻き上がる（粒の絵と大きな札）。締めで大きく広がって空へ抜ける
 -- - 乱舞（いろは歌。#470）: 当たりごとに周りの宙へ字（い・ろ・は）を 1 つ Nobi 秒で書き散らし、Nokori 秒で薄れる（外を向いて
 --   立てる）。締めは前に大きな字と、地面に広がる輪とカメラの揺れ
 -- - 画の色は IroNami の七色を画ごとに順に回す（書くたびに始めの色をずらす。飛ぶ字に替わるチャージは飛ぶ字と同じ 1 色目から）
@@ -22,6 +24,7 @@ local IchiyaEnshutsu = require(ReplicatedStorage.Shared.IchiyaEnshutsu)
 local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
 local MojiKaku = require(ReplicatedStorage.Shared.MojiKaku)
 local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
+local ArashiDogu = require(script.Parent.Parent.ArashiDogu)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
 
 type Dogu = KataEgakuDogu.Dogu
@@ -174,6 +177,96 @@ local function kakiHajime(dogu: Dogu, bamen: Bamen, katachi: Katachi)
 	end)
 end
 
+-- 乱舞の間の文字の嵐: 体を中心に回る筒（内・中・外）の中へ字の粒を湧かせ、筒ごと回す。大きな字の札が螺旋に昇る
+local function arashi(dogu: Dogu, bamen: Bamen)
+	local def = bamen.def
+	local nami = def.IroNami or { def.Iro2 }
+	local yobi = bamen.timeline.Startup
+	local owari = yobi + bamen.timeline.Active
+	local sou: { { dai: Part, tsubu: { ParticleEmitter }, katachi: IchiyaEnshutsu.Sou } } = {}
+	local fudaList: { ArashiDogu.Fuda } = {}
+	local dai = dogu.buhin(Vector3.one * 0.2, dogu.iroOf(def.Iro2), 1)
+	local shigoto: { () -> () } = {}
+	local iroKazu = 0
+	for _, katachi in IchiyaEnshutsu.ARASHI_SOU do
+		table.insert(shigoto, function()
+			local haba = bamen.hankei * katachi.hankei * 2
+			local oki = dogu.buhin(Vector3.new(haba, katachi.takasa, haba), dogu.iroOf(def.Iro2), 1)
+			local tsubuList: { ParticleEmitter } = {}
+			for ban = 1, katachi.iro do
+				iroKazu += 1
+				tsubuList[ban] = ArashiDogu.tsubu(oki, {
+					Color = ColorSequence.new(dogu.iroOf(nami[(iroKazu - 1) % #nami + 1])),
+					Shape = Enum.ParticleEmitterShape.Cylinder,
+					ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
+					ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward,
+					EmissionDirection = Enum.NormalId.Top,
+					-- 筒と一緒に回る
+					LockedToPart = true,
+					Size = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.5),
+						NumberSequenceKeypoint.new(0.2, katachi.okisa),
+						NumberSequenceKeypoint.new(1, katachi.okisa * 1.2),
+					}),
+					Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.2),
+						NumberSequenceKeypoint.new(0.15, 0),
+						NumberSequenceKeypoint.new(0.75, 0.05),
+						NumberSequenceKeypoint.new(1, 1),
+					}),
+					Lifetime = NumberRange.new(0.6, 1),
+					Speed = NumberRange.new(2, 6),
+					Rotation = NumberRange.new(-20, 20),
+					RotSpeed = NumberRange.new(-40, 40),
+				}, ArashiDogu.IROHA)
+			end
+			table.insert(sou, { dai = oki, tsubu = tsubuList, katachi = katachi })
+		end)
+	end
+	for index = 1, IchiyaEnshutsu.ARASHI_FUDA do
+		table.insert(shigoto, function()
+			fudaList[index] = ArashiDogu.fuda(dai, ArashiDogu.IROHA, index, dogu.iroOf(nami[(index - 1) % #nami + 1]))
+		end)
+	end
+	local kumu = ArashiDogu.kumu(shigoto, yobi * 0.7)
+	local hajimari = yobi - IchiyaEnshutsu.ARASHI_MAE
+	bamen.jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
+		kumu(t)
+		local here = Vector3.new(root.Position.X, ashimoto, root.Position.Z)
+		dai.Position = here
+		for _, item in sou do
+			item.dai.CFrame = CFrame.new(here + Vector3.new(0, 1 + item.katachi.takasa / 2, 0))
+				* CFrame.Angles(0, t * item.katachi.hayasa, 0)
+			for _, tsubu in item.tsubu do
+				-- 溜めの間も字が少し湧く
+				tsubu.Enabled = t > 0.3 and t < owari - 0.1
+				tsubu.Rate = item.katachi.rate * (if t >= hajimari then 1 else IchiyaEnshutsu.ARASHI_TAME)
+			end
+		end
+		for index, fuda in fudaList do
+			local u = IchiyaEnshutsu.arashiFudaOf(t - hajimari, owari - hajimari, index, bamen.hankei)
+			if u then
+				ArashiDogu.fudaWoOku(
+					dogu,
+					fuda,
+					here + Vector3.new(u.x, u.takasa, u.z),
+					u.okisa,
+					u.toumei,
+					math.sin(t * 5 + index * 2) * 14
+				)
+			else
+				fuda.gui.Enabled = false
+			end
+		end
+	end
+	table.insert(bamen.jotai.kesu, function()
+		dai:Destroy()
+		for _, item in sou do
+			item.dai:Destroy()
+		end
+	end)
+end
+
 -- 乱舞の当たり: 周りの宙へ字を 1 つ書き散らす（外を向いて立てる）。締めは前に大きな字と、地面に広がる輪とカメラの揺れ
 local function kakiChirasu(dogu: Dogu, bamen: Bamen, katachi: Katachi, ban: number, kazu: number)
 	local def = bamen.def
@@ -262,6 +355,8 @@ local function egakiteOf(katachi: Katachi): KataEgakuDogu.Egakite
 		hajime = function(dogu: Dogu, bamen: Bamen)
 			if katachi.kakuMae then
 				kakiHajime(dogu, bamen, katachi)
+			elseif katachi.chirasu then
+				arashi(dogu, bamen)
 			end
 		end,
 		atari = function(dogu: Dogu, bamen: Bamen, ban: number, kazu: number)

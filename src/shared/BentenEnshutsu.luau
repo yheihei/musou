@@ -10,7 +10,7 @@
 -- - チャージ（弦波。#489）は、溜めの 1.2 秒の間、撥の手に光を灯したまま、KAKINARASU 秒ごとに手元から粒を散らす（速くかき鳴らす）。
 --   締めの一撥で大きな音の輪と粒、カメラの揺れ。飛ぶ大きな音の波は Mitame の Otonami（直線の幅 8 で大きくなる）
 -- - 乱舞（弁財天の調べ。#490）は、当たり・秒・予兆を変えずに見た目だけを足す。6 回の当たりごとに足元から金と朱の音の輪が
---   交互に判定の半径まで広がり（waIroOf。輪の部品は 2 組を使い回す）、音符の字と光の粒が体の周りを渦を巻いて舞い上がる（uzuOf）。
+--   交互に判定の半径まで広がり（waIroOf。輪の部品は 2 組を使い回す）、音符が四方八方へ飛んで円を埋め尽くす（ARASHI_*・fudaOf。#549）。
 --   撥の手が光って軌跡を残す。締めの一撥で大きな輪と光の柱（hashiraOf）、カメラの揺れ（Enshutsu の Yure）
 
 local Config = require("./Config")
@@ -38,14 +38,21 @@ BentenEnshutsu.TE_WA_KAZU = 10
 BentenEnshutsu.RANBU_WA_KAZU = 16
 BentenEnshutsu.WA_BUHIN = 24
 
--- 乱舞の渦（音符の字と光の粒）の、体の真ん中からの半径（判定の半径に対する割合と上限）、舞い上がる高さ（足もとから。下と上）、
--- 回る速さ（ラジアン/秒）、1 周りで舞い上がる秒
-local UZU_WARIAI = 0.18
-local UZU_SAIDAI = 3.2
-BentenEnshutsu.UZU_SHITA = 1.5
-BentenEnshutsu.UZU_UE = 7.5
-local UZU_HAYASA = math.rad(300)
-local UZU_NOBORI = 1.1
+-- 乱舞の音符の嵐（#549。わいへい 2026-12-15「もっと音符を四方八方に嵐のように出してそれが攻撃範囲を埋め尽くす感じ」）。円いっぱいに
+-- 舞う粒の区画の数・1 区画 1 色の毎秒の数・区画の回る速さ（ラジアン/秒）、弾くたびに噴く数（1 色）、大きな音符の札の数
+BentenEnshutsu.ARASHI_KUKAKU = 8
+BentenEnshutsu.ARASHI_RATE = 13
+BentenEnshutsu.ARASHI_MAWARI = math.rad(70)
+BentenEnshutsu.ARASHI_FUKU = 9
+-- 三味線から絶えず噴く毎秒の数（1 色。弾く間・溜めの間）
+BentenEnshutsu.ARASHI_WAKU = 26
+BentenEnshutsu.ARASHI_TAME = 4
+BentenEnshutsu.ARASHI_FUDA = 18
+-- 大きな音符が体から円の縁まで飛ぶ秒、飛ぶ間に回る角度、大きさ（始め・終わり）、高さ（下・上）
+local FUDA_BYO = 0.8
+local FUDA_MAWARI = math.rad(110)
+local FUDA_OKISA = { 1.4, 4 }
+local FUDA_TAKASA = { 2, 7.5 }
 -- 締めの光の柱の高さと、半径（判定の半径に対する割合と上限）
 local HASHIRA_TAKASA = 18
 local HASHIRA_WARIAI = 0.12
@@ -99,15 +106,15 @@ function BentenEnshutsu.kakinarashiOf(t: number, yobi: number): number
 	return math.max(math.floor(made / BentenEnshutsu.KAKINARASU), 0)
 end
 
--- 種類 kind の型 1 回で作る部品のいちばん多い数。弾く型は撥の手の光 1 つ + 当たりごとの手元の輪、乱舞は撥の手の光・渦・
--- 音符の台の 3 つ + 足もとの輪 2 組 + 締めの広がる輪と光の柱（輪は使い回すので当たりの数で増えない）
+-- 種類 kind の型 1 回で作る部品のいちばん多い数。弾く型は撥の手の光 1 つ + 当たりごとの手元の輪、乱舞は撥の手の光・
+-- 音符の札の台の 2 つ + 音符の舞う区画の台 + 足もとの輪 2 組 + 締めの広がる輪と光の柱（輪は使い回すので当たりの数で増えない）
 function BentenEnshutsu.buhinKazuOf(kind: string, kazu: number): number
 	local katachi = BentenEnshutsu.KATACHI[kind]
 	if not katachi then
 		return 0
 	end
 	if katachi.ranbu then
-		return 3 + BentenEnshutsu.RANBU_WA_KAZU * 2 + BentenEnshutsu.WA_BUHIN + 1
+		return 2 + BentenEnshutsu.ARASHI_KUKAKU + BentenEnshutsu.RANBU_WA_KAZU * 2 + BentenEnshutsu.WA_BUHIN + 1
 	end
 	return 1 + BentenEnshutsu.TE_WA_KAZU * math.max(math.floor(kazu), 1)
 end
@@ -117,19 +124,31 @@ function BentenEnshutsu.waIroOf(ban: number): number
 	return if math.max(math.floor(ban), 1) % 2 == 1 then 1 else 2
 end
 
--- 乱舞の渦の kazu 個のうち index 個目の、型を出し始めてから t 秒の位置（体の真ん中から、前 mae・右 yoko・足もとからの高さ takasa）。
--- 半径 hankei の判定の内で、体の周りを回りながら下から上へ舞い上がり、上に着いたら下から繰り返す
-export type Uzu = { mae: number, yoko: number, takasa: number }
-function BentenEnshutsu.uzuOf(t: number, index: number, kazu: number, hankei: number): Uzu
-	local n = math.max(math.floor(kazu), 1)
-	local zure = (index - 1) / n
-	local nobori = (math.max(t, 0) / UZU_NOBORI + zure) % 1
-	local r = math.min(hankei * UZU_WARIAI, UZU_SAIDAI) * (0.55 + 0.45 * nobori)
-	local kakudo = math.max(t, 0) * UZU_HAYASA + zure * math.pi * 2
+-- 乱舞で四方八方へ飛び交う大きな音符の札 index の、弾き始めてから t 秒の様子（体の真ん中から x・z、足もとからの高さ takasa）。体から
+-- 弧を描いて判定の半径 hankei の縁まで飛び、着いたら体から繰り返す。弾く間 byo を過ぎたら新しく出さない。出ていない時は nil
+export type Fuda = { x: number, z: number, takasa: number, okisa: number, toumei: number }
+function BentenEnshutsu.fudaOf(t: number, byo: number, index: number, hankei: number): Fuda?
+	local zure = (index * 0.618) % 1
+	local kazoe = t / FUDA_BYO - zure
+	if kazoe < 0 then
+		return nil
+	end
+	local kai = math.floor(kazoe)
+	-- 飛び始めた時刻が弾く間を過ぎていたら出さない
+	if (kai + zure) * FUDA_BYO >= byo then
+		return nil
+	end
+	local u = kazoe - kai
+	local susumi = 1 - (1 - u) ^ 1.6
+	local kakudo = (index * 137.5 + kai * 71) * math.pi / 180 + FUDA_MAWARI * u
+	local r = 1.5 + (hankei - 2.5) * susumi
+	local takame = ((index * 0.414) % 1)
 	return {
-		mae = r * math.cos(kakudo),
-		yoko = r * math.sin(kakudo),
-		takasa = BentenEnshutsu.UZU_SHITA + (BentenEnshutsu.UZU_UE - BentenEnshutsu.UZU_SHITA) * nobori,
+		x = r * math.cos(kakudo),
+		z = r * math.sin(kakudo),
+		takasa = 3 + (FUDA_TAKASA[1] + (FUDA_TAKASA[2] - FUDA_TAKASA[1]) * takame - 3) * susumi,
+		okisa = FUDA_OKISA[1] + (FUDA_OKISA[2] - FUDA_OKISA[1]) * susumi,
+		toumei = math.clamp((u - 0.8) / 0.2, 0, 1),
 	}
 end
 

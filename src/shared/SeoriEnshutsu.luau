@@ -9,8 +9,10 @@
 -- - 横薙ぎ（SeoriNagi）: 扇の内側を左から右へ薙ぐ弧（nagiOf。開きは扇の開きの内）
 -- - 呪いの釘（SeoriKugi）: 予備動作の間、胸の前で釘を打つ火花を 3 度（kugiUchiOf）、当たりで釘が判定の輪の内へ飛ぶ（kugiTobuOf）。
 --   呪いの紫（足を鈍らせる見た目）は WanaService のまま
--- - 乱舞（SeoriRanbu）: 当たりごとに判定の輪の内の点へ上から釘が打ち込まれ（ameOf）、締めは体を中心に判定の半径まで衝撃の輪
+-- - 乱舞（SeoriRanbu。#549）: 判定の輪の内いっぱいに、上から大釘が次々と打ち込まれる（ranbuOf が並びと時刻、uchikugiOf が
+--   その時の高さ）。刺さった釘は当たりのたびに沈み、締めは特大の釘と一緒に頭まで叩き込まれる
 
+local Arashi = require("./Arashi")
 local Config = require("./Config")
 
 local SeoriEnshutsu = {}
@@ -61,12 +63,33 @@ SeoriEnshutsu.MUNE = { mae = 1, migi = 0, takasa = 3.6 } :: Ten
 SeoriEnshutsu.KUGI_UCHI = { 0.3, 0.6, 0.9 }
 local KUGI_SOTO = 0.85
 local KUGI_TAKASA = 0.6
--- 降る釘の 1 回の数、落ち始める高さ（足もとから）、落ちる点の外の割合（判定の半径に対する）
-SeoriEnshutsu.AME_KAZU = 3
-SeoriEnshutsu.AME_TAKASA = 10
-local AME_SOTO = 0.85
--- 当たりごとにずらす角度（黄金角）
-local OUGON = math.rad(137.5)
+-- 乱舞の大釘（#549）。当たり 1 回ぶんの数（1 回目で円いっぱいに出し、後は隙間を埋める）、当たりの時刻ちょうどに打つ割合、締めの
+-- 特大の釘の数、長さ（短い方・長い方・特大）、体の周りを空ける半径、円の縁からの控え、傾き
+local RANBU_KAZU = { 22, 13 }
+local RANBU_CHOUDO = 0.45
+local RANBU_SHIME = 5
+local RANBU_NAGASA_MIN = 4.6
+local RANBU_NAGASA_MAX = 7.6
+local RANBU_NAGASA_SHIME = 15
+local RANBU_UCHI = 3.2
+local RANBU_HIKAE = 1
+local RANBU_KATAMUKI = math.rad(9)
+-- 1 回目の釘を頭上に並べ始める、当たりの前の秒。2 回目からの釘が頭上に出る、打つ前の秒。落ちる秒
+SeoriEnshutsu.RANBU_NARABU = 0.75
+local RANBU_DERU = 0.24
+local RANBU_OCHIRU = 0.11
+-- 頭上の、釘の先の高さ
+local RANBU_TAKASA = 7.5
+-- 打ち込んだ時に刺さる深さ（釘の長さに対する割合）、当たりのたびに沈む深さ、沈む秒、締めの後の深さ（頭だけ残る）
+local RANBU_FUKASA = 0.22
+local RANBU_SHIZUMU = 0.09
+local RANBU_SHIZUMU_BYO = 0.06
+local RANBU_FUKASA_SHIME = 0.8
+-- 締めの後に残る秒と、消える秒
+local RANBU_NOKORU = 0.8
+local RANBU_KIERU = 0.45
+-- 土煙と火花の元の数
+SeoriEnshutsu.RANBU_KEMURI = 12
 -- 地面に広がる輪（dogu.hirogaruWa）の部品の数（KataEnshutsuController の WA_KAZU）
 SeoriEnshutsu.WA_BUHIN = 24
 
@@ -183,23 +206,100 @@ function SeoriEnshutsu.kugiTobuOf(kata: Config.KataDef, kazu: number): { Ten }
 	return result
 end
 
--- 乱舞の ban 回目の当たりで釘の打ち込まれる点（地面。判定の輪の半径の AME_SOTO 倍の内に、AME_KAZU 個を黄金角で散らす）。
--- 輪でない型は空
-function SeoriEnshutsu.ameOf(kata: Config.KataDef, ban: number): { Ten }
+-- 乱舞の大釘 1 本。x・z は体の真ん中から（体の向きによらない）、at は打ち込まれる時刻（型を出し始めてからの秒）、ban は何回目の
+-- 当たりの組か、narabu は頭上に出る時刻
+export type Uchikugi = {
+	x: number,
+	z: number,
+	nagasa: number,
+	katamukiX: number,
+	katamukiZ: number,
+	mawari: number,
+	ban: number,
+	at: number,
+	narabu: number,
+}
+
+-- 乱舞で打ち込む大釘の並び。jikoku は判定の時刻。輪でない型は空
+function SeoriEnshutsu.ranbuOf(kata: Config.KataDef, jikoku: { number }): { Uchikugi }
 	local shape = shapeOf(kata)
-	local result: { Ten } = {}
-	if not shape or type(shape.Radius) ~= "number" then
+	local result: { Uchikugi } = {}
+	if not shape or type(shape.Radius) ~= "number" or #jikoku < 2 then
 		return result
 	end
-	local hankei = shape.Radius * AME_SOTO
-	local kazu = SeoriEnshutsu.AME_KAZU
-	for index = 1, kazu do
-		local ichi = (ban - 1) * kazu + index
-		local r = hankei * math.sqrt(((ichi * 0.618) % 1) * 0.85 + 0.15)
-		local kakudo = ichi * OUGON
-		table.insert(result, { mae = r * math.cos(kakudo), migi = r * math.sin(kakudo), takasa = 0 })
+	local hankei = shape.Radius - RANBU_HIKAE
+	for index, ochi in Arashi.ochiOf(jikoku, RANBU_KAZU, RANBU_CHOUDO, RANBU_SHIME) do
+		-- 0〜1 のばらつき（毎回同じ）
+		local a, b, c = (index * 0.618) % 1, (index * 0.414) % 1, (index * 0.732) % 1
+		local tokudai = ochi.ban == #jikoku
+		local x, z = Arashi.tenOf(index, hankei, RANBU_UCHI)
+		if tokudai then
+			-- 特大の釘は、体を囲んで等しく並べる
+			local kakudo = index * math.pi * 2 / RANBU_SHIME
+			x, z = hankei * 0.6 * math.cos(kakudo), hankei * 0.6 * math.sin(kakudo)
+		end
+		table.insert(result, {
+			x = x,
+			z = z,
+			nagasa = if tokudai
+				then RANBU_NAGASA_SHIME
+				else RANBU_NAGASA_MIN + (RANBU_NAGASA_MAX - RANBU_NAGASA_MIN) * a,
+			katamukiX = RANBU_KATAMUKI * (b * 2 - 1),
+			katamukiZ = RANBU_KATAMUKI * (c * 2 - 1),
+			mawari = a * math.pi * 2,
+			ban = ochi.ban,
+			at = ochi.at,
+			narabu = if ochi.ban == 1
+				then jikoku[1] - SeoriEnshutsu.RANBU_NARABU * (1 - 0.5 * b)
+				else ochi.at - RANBU_DERU * (if tokudai then 2 else 1),
+		})
 	end
 	return result
+end
+
+-- 型を出し始めてから t 秒の、大釘の様子。saki は先の高さ（地面から。負は地面の中）、utta は打たれた回数、uttaAt は最後に打たれた
+-- 時刻、ugoku は動いているか。出る前と消えた後は nil
+export type UchikugiJotai = { saki: number, toumei: number, utta: number, uttaAt: number, ugoku: boolean }
+function SeoriEnshutsu.uchikugiOf(kugi: Uchikugi, jikoku: { number }, t: number): UchikugiJotai?
+	local shime = jikoku[#jikoku]
+	if t < kugi.narabu or t >= shime + RANBU_NOKORU + RANBU_KIERU then
+		return nil
+	end
+	local tokudai = kugi.ban == #jikoku
+	if t < kugi.at then
+		-- 頭上で少し振りかぶり（上がり）、最後の RANBU_OCHIRU 秒で一気に落ちる
+		local toumei = 1 - math.clamp((t - kugi.narabu) / 0.1, 0, 1)
+		local u = math.clamp((t - (kugi.at - RANBU_OCHIRU)) / RANBU_OCHIRU, 0, 1)
+		local takame = math.clamp((t - kugi.narabu) / math.max(kugi.at - RANBU_OCHIRU - kugi.narabu, 0.01), 0, 1)
+		local saki = (RANBU_TAKASA + 2 * takame) * (1 - u * u) - kugi.nagasa * RANBU_FUKASA * u * u
+		return { saki = saki, toumei = toumei, utta = 0, uttaAt = 0, ugoku = true }
+	end
+	-- 刺さった後。当たりのたびにもう一段沈む
+	local fukasa = RANBU_FUKASA
+	local utta, uttaAt = 1, kugi.at
+	for ban = kugi.ban + 1, #jikoku do
+		local at = jikoku[ban]
+		if t < at then
+			break
+		end
+		local mokuteki = if ban == #jikoku
+			then RANBU_FUKASA_SHIME
+			else math.min(RANBU_FUKASA + RANBU_SHIZUMU * (ban - kugi.ban), RANBU_FUKASA_SHIME)
+		fukasa += (mokuteki - fukasa) * math.clamp((t - at) / RANBU_SHIZUMU_BYO, 0, 1)
+		utta += 1
+		uttaAt = at
+	end
+	if tokudai then
+		fukasa = RANBU_FUKASA
+	end
+	local kie = math.clamp((t - shime - RANBU_NOKORU) / RANBU_KIERU, 0, 1)
+	return {
+		saki = -kugi.nagasa * fukasa - kugi.nagasa * 0.3 * kie * kie,
+		toumei = kie,
+		utta = utta,
+		uttaAt = uttaAt,
+		ugoku = kie > 0 or t - uttaAt < 0.2,
+	}
 end
 
 -- 描き手が 1 つの型で作る部品（dogu.buhin）の数（型の始めから終わりまでの合計）。粒を散らす元は 1 つ、広がる輪は WA_BUHIN
@@ -218,8 +318,9 @@ function SeoriEnshutsu.buhinKazuOf(kind: string, kazu: number, atariKazu: number
 		-- 打つ火花の元 3 つ・飛ぶ釘
 		return #SeoriEnshutsu.KUGI_UCHI + math.max(math.floor(kazu), 1)
 	elseif kind == SeoriEnshutsu.RANBU then
-		-- 締めの前の当たりごとの降る釘、締めの輪と土煙の元
-		return SeoriEnshutsu.AME_KAZU * math.max(atariKazu - 1, 0) + SeoriEnshutsu.WA_BUHIN + 1
+		-- 大釘、土煙と火花の元、1 回おきの輪と締めの輪、締めの土煙の元
+		local kugi = RANBU_KAZU[1] + RANBU_KAZU[2] * math.max(atariKazu - 2, 0) + RANBU_SHIME
+		return kugi + SeoriEnshutsu.RANBU_KEMURI + SeoriEnshutsu.WA_BUHIN * (math.ceil((atariKazu - 1) / 2) + 1) + 1
 	end
 	return 0
 end

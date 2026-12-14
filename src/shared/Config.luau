@@ -11128,7 +11128,8 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "KuonRanbu",
-						Iro = { 140, 210, 255 },
+						-- 空から降る炎の色（#549。前の 140,210,255 は草の上で白く抜けた）
+						Iro = { 80, 160, 255 },
 						Iro2 = { 235, 250, 255 },
 						Kazu = 6,
 						Nobi = 0.12,

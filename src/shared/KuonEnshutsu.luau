@@ -9,11 +9,12 @@
 -- - 鬼火爆ぜ（KuonHaze）: 予備動作の間に手の鬼火が足もとへ落ち（hazeTamaOf）、当たりで爆ぜて判定の輪まで広がる
 -- - 鬼火の輪（KuonOnibiWa）: 予備動作の間、体の周りを Kazu 個の鬼火が巡り（KataEnshutsu.jinOf の巡り方。wakaOf）、当たりで
 --   判定の半径の内まで外へ弾ける（tobuOf）
--- - 乱舞（KuonRanbu）: 頭上に Kazu 個の鬼火を灯して巡らせ（zujoOf）、当たりごとに判定の輪の内の点へ鬼火が降る（ameOf）。
---   締めは判定の半径まで広がる輪
+-- - 乱舞（KuonRanbu）: 頭上に Kazu 個の鬼火を灯して巡らせ（zujoOf）、空から火の玉が判定の輪の内いっぱいに絶え間なく降り注ぐ
+--   （ameOf。#549）。当たりごとに何本か火柱が立ち（hashiraOf）、締めは一斉に落ちて火柱が並ぶ。判定の半径まで広がる輪
 -- - 猫の目（KuonNekonome）と鬼火（KuonOnibi）は判定を持たない（KataOkiService が欄 Oki で当てる）ので、ここは描かない。
 --   印・火の玉・落ちた所の火柱はサーバーの KataOkiService（Vfx.area・Vfx.onibi・判定の見た目 Hibashira。#544）が出す
 
+local Arashi = require("./Arashi")
 local Config = require("./Config")
 local KataEnshutsu = require("./KataEnshutsu")
 
@@ -63,12 +64,24 @@ local TOBU_SOTO = 0.9
 local ZUJO_HANKEI = 2.2
 local ZUJO_TAKASA = 7.5
 local ZUJO_MAWARI = math.rad(200)
--- 降る鬼火の 1 回の数、落ち始める高さ（足もとから）、落ちる点の外の割合（判定の半径に対する）
-KuonEnshutsu.AME_KAZU = 3
-KuonEnshutsu.AME_TAKASA = 12
-local AME_SOTO = 0.85
--- 当たりごとにずらす角度（黄金角）
-local OUGON = math.rad(137.5)
+-- 乱舞の火の雨（#549）。当たり 1 回ぶんの数、当たりの時刻ちょうどに着く割合、締めに一斉に着く数、落ち始める高さ（足もとから）、
+-- 落ちる秒、落ち始めの横のずれ（斜めに降る）、玉の大きさ、円の縁からの控え
+local AME_KAZU = { 16, 15 }
+local AME_CHOUDO = 0.5
+local AME_SHIME = 24
+KuonEnshutsu.AME_TAKASA = 20
+KuonEnshutsu.AME_OCHIRU = 0.32
+local AME_ZURE = 7
+local AME_OKISA_MIN = 1.2
+local AME_OKISA_MAX = 2.4
+local AME_HIKAE = 1.2
+-- 使い回す玉の数と、着いた所で噴く炎の元の数
+KuonEnshutsu.AME_TAMA = 40
+KuonEnshutsu.AME_HAZE = 24
+-- 当たりごとの火柱の数と 1 本の炎の粒の数、締めの数と粒の数、円の縁からの控え
+local HASHIRA = { kazu = 3, tsubu = 6 }
+local HASHIRA_SHIME = { kazu = 10, tsubu = 9 }
+local HASHIRA_HIKAE = 1.6
 -- 地面に広がる輪（dogu.hirogaruWa）の部品の数（KataEnshutsuController の WA_KAZU）
 KuonEnshutsu.WA_BUHIN = 24
 
@@ -155,29 +168,54 @@ function KuonEnshutsu.zujoOf(t: number, index: number, kazu: number): Ten
 	}
 end
 
--- 乱舞の ban 回目の当たりで鬼火の降る点（地面。判定の輪の半径の AME_SOTO 倍の内に、AME_KAZU 個を黄金角で散らす）。
--- 輪でない型は空
-function KuonEnshutsu.ameOf(kata: Config.KataDef, ban: number): { Ten }
+-- 降る火の玉 1 つ。x・z は着く所（体の真ん中から。体の向きによらない）、zureX・zureZ は落ち始めの横のずれ、at は着く時刻
+export type Ame = { x: number, z: number, zureX: number, zureZ: number, okisa: number, at: number }
+
+-- 乱舞で降る火の玉の並び（着く時刻の順）。jikoku は判定の時刻。輪でない型は空
+function KuonEnshutsu.ameOf(kata: Config.KataDef, jikoku: { number }): { Ame }
 	local shape = shapeOf(kata)
-	local result: { Ten } = {}
+	local result: { Ame } = {}
+	if not shape or type(shape.Radius) ~= "number" or #jikoku < 2 then
+		return result
+	end
+	for index, ochi in Arashi.ochiOf(jikoku, AME_KAZU, AME_CHOUDO, AME_SHIME) do
+		local x, z = Arashi.tenOf(index, shape.Radius - AME_HIKAE, 0)
+		table.insert(result, {
+			x = x,
+			z = z,
+			-- みな同じ向きから、少しばらけて斜めに降る
+			zureX = AME_ZURE * (0.7 + 0.5 * ((index * 0.618) % 1)),
+			zureZ = AME_ZURE * (((index * 0.414) % 1) - 0.5),
+			okisa = AME_OKISA_MIN + (AME_OKISA_MAX - AME_OKISA_MIN) * ((index * 0.732) % 1),
+			at = ochi.at,
+		})
+	end
+	table.sort(result, function(a, b)
+		return a.at < b.at
+	end)
+	return result
+end
+
+export type HashiraTen = { x: number, z: number, kazu: number }
+
+-- 乱舞の ban 回目の当たりで火柱の立つ所（判定の輪の内）と炎の粒の数。締めは多く
+function KuonEnshutsu.hashiraOf(kata: Config.KataDef, ban: number, kazu: number): { HashiraTen }
+	local shape = shapeOf(kata)
+	local result: { HashiraTen } = {}
 	if not shape or type(shape.Radius) ~= "number" then
 		return result
 	end
-	local hankei = shape.Radius * AME_SOTO
-	local kazu = KuonEnshutsu.AME_KAZU
-	for index = 1, kazu do
-		local ichi = (ban - 1) * kazu + index
-		-- 外ほど多く（面積に合わせる）。同じ回の 3 つは向きをそろえない
-		local r = hankei * math.sqrt(((ichi * 0.618) % 1) * 0.85 + 0.15)
-		local kakudo = ichi * OUGON
-		table.insert(result, { mae = r * math.cos(kakudo), migi = r * math.sin(kakudo), takasa = 0 })
+	local def = if ban >= kazu then HASHIRA_SHIME else HASHIRA
+	for index = 1, def.kazu do
+		local x, z = Arashi.tenOf(ban * 7 + index, shape.Radius - HASHIRA_HIKAE, 4)
+		table.insert(result, { x = x, z = z, kazu = def.tsubu })
 	end
 	return result
 end
 
 -- 描き手が 1 つの型で作る部品（dogu.buhin）の数（型の始めから終わりまでの合計）。粒を散らす元は 1 つ、広がる輪は WA_BUHIN
--- （描き手 KataEgaku/Kuon.luau を変えたら合わせる。Studio の実測は workspace.KataOmosa）。atariKazu は判定の回数
-function KuonEnshutsu.buhinKazuOf(kind: string, kazu: number, atariKazu: number): number
+-- （描き手 KataEgaku/Kuon.luau を変えたら合わせる。Studio の実測は workspace.KataOmosa）
+function KuonEnshutsu.buhinKazuOf(kind: string, kazu: number): number
 	local n = math.max(math.floor(kazu), 1)
 	if kind == KuonEnshutsu.TSUME then
 		-- 筋と、火花の元
@@ -192,8 +230,8 @@ function KuonEnshutsu.buhinKazuOf(kind: string, kazu: number, atariKazu: number)
 		-- 巡る鬼火・弾ける鬼火・輪・煙の元
 		return n * 2 + KuonEnshutsu.WA_BUHIN + 1
 	elseif kind == KuonEnshutsu.RANBU then
-		-- 頭上の鬼火、締めの前の当たりごとの降る鬼火、締めの輪と煙の元
-		return n + KuonEnshutsu.AME_KAZU * math.max(atariKazu - 1, 0) + KuonEnshutsu.WA_BUHIN + 1
+		-- 使い回す火の玉と炎の元と空の火の筋の台と巡る鬼火の台、締めの輪と煙の元
+		return KuonEnshutsu.AME_TAMA + KuonEnshutsu.AME_HAZE + 2 + KuonEnshutsu.WA_BUHIN + 1
 	end
 	return 0
 end

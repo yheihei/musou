@@ -104,6 +104,53 @@ function IchiyaEnshutsu.chirasuOf(katachi: Katachi, hankei: number, ban: number,
 	}
 end
 
+-- 乱舞の文字の嵐（#549）。回る筒 1 つの、半径（判定の半径に対する割合）・高さ・回る速さ（ラジアン/秒）・字の大きさ・色の数・1 色の
+-- 毎秒の数。内ほど速く回る
+export type Sou = { hankei: number, takasa: number, hayasa: number, okisa: number, iro: number, rate: number }
+IchiyaEnshutsu.ARASHI_SOU = {
+	{ hankei = 0.4, takasa = 10, hayasa = math.rad(330), okisa = 1.3, iro = 2, rate = 16 },
+	{ hankei = 0.72, takasa = 8, hayasa = math.rad(230), okisa = 1.6, iro = 3, rate = 20 },
+	{ hankei = 0.96, takasa = 6.5, hayasa = math.rad(160), okisa = 1.9, iro = 4, rate = 22 },
+} :: { Sou }
+-- 嵐が起き始める、最初の当たりの前の秒
+IchiyaEnshutsu.ARASHI_MAE = 0.35
+-- 溜めの間に湧く字の割合（嵐の間に対する）
+IchiyaEnshutsu.ARASHI_TAME = 0.12
+-- 螺旋に昇る大きな字の札の数、1 周りで昇る秒、回る速さ（外・内）、高さ（下・上）、大きさ（下・上）、締めで外と上へ抜ける秒
+IchiyaEnshutsu.ARASHI_FUDA = 22
+local FUDA_BYO = 1.1
+local FUDA_HAYASA = { math.rad(200), math.rad(330) }
+local FUDA_TAKASA = { 1.2, 12 }
+local FUDA_OKISA = { 2, 3.4 }
+local FUDA_NUKERU = 0.45
+
+-- 大きな字の札 index の、嵐が起きてから t 秒の様子（体の真ん中から x・z、足もとからの高さ takasa）。嵐の間 byo を過ぎたら、
+-- 円の縁まで広がりながら空へ抜けて消える。消えた後は nil
+export type Fuda = { x: number, z: number, takasa: number, okisa: number, toumei: number }
+function IchiyaEnshutsu.arashiFudaOf(t: number, byo: number, index: number, hankei: number): Fuda?
+	local nukeru = math.clamp((t - byo) / FUDA_NUKERU, 0, 1)
+	if t < 0 or nukeru >= 1 then
+		return nil
+	end
+	local a, b = (index * 0.618) % 1, (index * 0.414) % 1
+	local ima = math.min(t, byo)
+	local u = (ima / FUDA_BYO + a) % 1
+	-- 上ほど広がる竜巻の形
+	local r = hankei * (0.3 + 0.5 * b) * (0.75 + 0.3 * u)
+	r += (hankei * 0.94 - r) * nukeru
+	local kakudo = index * 2.4 + t * (FUDA_HAYASA[2] + (FUDA_HAYASA[1] - FUDA_HAYASA[2]) * b)
+	local okisa = FUDA_OKISA[1] + (FUDA_OKISA[2] - FUDA_OKISA[1]) * u
+	-- 現れる時と昇りきる時は薄い。嵐の起き始めは小さく湧く
+	local toumei = math.max(1 - u / 0.12, (u - 0.85) / 0.15, 0)
+	return {
+		x = r * math.cos(kakudo),
+		z = r * math.sin(kakudo),
+		takasa = FUDA_TAKASA[1] + (FUDA_TAKASA[2] - FUDA_TAKASA[1]) * u + 8 * nukeru * nukeru,
+		okisa = okisa * math.clamp(t / 0.3, 0.2, 1) * (1 + nukeru),
+		toumei = math.clamp(math.max(toumei, nukeru), 0, 1),
+	}
+end
+
 -- 走る字の、当たりから t 秒の前への距離（字の面の距離）。直線の判定 kata の Speed で進み、端の手前で止まる。
 -- 直線でない型は動かない（mae のまま）
 function IchiyaEnshutsu.hashiruOf(katachi: Katachi, kata: Config.KataDef, t: number): number

@@ -49,6 +49,7 @@ local MinimapService = require(Services:WaitForChild("MinimapService"))
 local ShikiService = require(Services:WaitForChild("ShikiService"))
 local SerifuService = require(Services:WaitForChild("SerifuService"))
 local BukiMitameService = require(Services:WaitForChild("BukiMitameService"))
+local KataMeshService = require(Services:WaitForChild("KataMeshService"))
 local KaradaService = require(Services:WaitForChild("KaradaService"))
 local PlayerService = require(Services:WaitForChild("PlayerService"))
 local ActionService = require(Services:WaitForChild("ActionService"))
@@ -133,6 +134,8 @@ KyuchiService.start()
 ChiikiHikeiService.start()
 -- 武器の見た目のメッシュ（#210）。武器を写す前に作り始める（作り終わる前に写した武器は部品のまま）
 BukiMitameService.start()
+-- 型の見た目で使うメッシュ（#549 の瀬織の大釘）の元を置く。描くのはクライアント
+KataMeshService.start()
 -- 骨の体を組み始めてから、入室した人を出す（出現は組み終わるのを待つ）
 KaradaService.start()
 PlayerService.start()

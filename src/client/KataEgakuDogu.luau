@@ -6,7 +6,8 @@
 -- - 描き手は描くだけ。当たり判定・ダメージ・予兆の円には触らない。大きさは bamen.hankei（判定の半径。箱と直線は前へ届く長さ）
 --   と bamen.kata の判定の形から決め、判定の外へ描かない。地面の線は細くして予兆を覆わない。飛ぶ物・弧・光は、周りを囲む
 --   下忍の頭より上（足もと bamen.ashimoto から 3.6〜5.6）に出す
--- - 素材は、部品の色（Neon ほか）と、エンジンの組み込みの粒の絵（dogu.KEMURI・dogu.KIRAMEKI）だけ。画像・メッシュは足さない
+-- - 素材は、部品の色（Neon ほか）と、エンジンの組み込みの粒の絵（dogu.KEMURI・dogu.KIRAMEKI）。画像・メッシュは、わいへいが頼んだ
+--   伊賀4 の乱舞（#549）の 音符と字の粒の絵（ArashiDogu）・大釘のメッシュ（KataMesh）だけ。ほかは足さない
 -- - 部品は dogu.buhin で作る（当たりなし・止めた部品。workspace.KataEnshutsu の下）。一定の時間だけ動く見た目は dogu.tasu に
 --   渡す（koshin は毎フレーム、kesu は終わりに 1 回）。型の間ずっと続く見た目は、hajime の中で bamen.jotai.koshin に毎回動かす
 --   関数を入れ、片付けを bamen.jotai.kesu に足す（型をやめた・終えた時に呼ばれる）
@@ -45,6 +46,8 @@ export type Dogu = {
 	iroOf: (rgb: { number }) -> Color3,
 	-- 当たり判定を持たない、止めた光る部品（Neon）
 	buhin: (size: Vector3, color: Color3, toumei: number) -> Part,
+	-- ReplicatedStorage の KataMesh（#549）のメッシュの部品を 1 つ写す（まだ透明）。届いていない・作れていない時は nil
+	utsusu: (name: string) -> BasePart?,
 	kesuAll: (parts: { Instance }) -> (),
 	-- 輪（弧）の部品を kazu 個作る
 	waWoTsukuru: (kazu: number, color: Color3) -> { Part },

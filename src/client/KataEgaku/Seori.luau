@@ -9,13 +9,18 @@
 --   打った所に広がる衝撃の輪と土煙。祓え打ちは土煙が箱の先へ走る。カメラを揺らす
 -- - SeoriNagi（横薙ぎ）: 当たりで、扇の内側を左から右へ走る弧と、薙ぎ終わりの土煙
 -- - SeoriKugi（呪いの釘）: 予備動作の間、胸の前で釘を打つ火花が 3 度。当たりで釘が輪の内へ飛んで地面に刺さる
--- - SeoriRanbu（乱舞）: 当たりごとに輪の内の点へ上から釘が打ち込まれる。締めは衝撃の輪と土煙
+-- - SeoriRanbu（乱舞。#549。わいへい 2026-12-15「無数のデカい釘」「上からどんどん地面に打ち付けられる感じ。釘は上から打つもんだから」）:
+--   溜めの終わりに頭上へ大釘（Meshy のメッシュ。頭が上、先が下）が並び、当たりに合わせて次々と地面へ打ち込まれる。刺さった釘は
+--   残り、当たりのたびにもう一段叩き込まれる。締めは特大の釘を打ち込み、全部の釘が頭まで沈む。土煙と火花、衝撃の輪
 -- 時刻は bamen.timeline（予備動作と判定の時刻）から、届く速さと残る長さは型の Enshutsu の Nobi・Nokori から決める
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
+local KataMesh = require(ReplicatedStorage.Shared.KataMesh)
 local SeoriEnshutsu = require(ReplicatedStorage.Shared.SeoriEnshutsu)
+local ArashiDogu = require(script.Parent.Parent.ArashiDogu)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
 
 type Dogu = KataEgakuDogu.Dogu
@@ -42,6 +47,8 @@ local KUGI_TOUMEI = 0.05
 -- カメラから見て操作キャラの手前に重なる部品（dogu.temaeOf。#307）は透かす。重なりきった時の透明度と、重なりを見る幅
 local TEMAE_TOUMEI = 0.9
 local TEMAE_HABA = 2
+-- 乱舞の大釘が操作キャラの手前に重なった時の透明度
+local KUGI_TEMAE = 0.88
 
 -- 足もとを原点に、体の向き（水平）を前にした座標
 local function kijunOf(root: BasePart, ashimoto: number): CFrame
@@ -209,38 +216,171 @@ local function kugi(dogu: Dogu, bamen: Bamen)
 	kugiWoTobasu(dogu, def, michi, dogu.iroOf(def.Iro))
 end
 
--- 乱舞の当たり: 輪の内の点へ上から釘が打ち込まれる。締めは衝撃の輪と土煙
+-- メッシュの釘が届いていない時の代わりの釘（鉄の棒）
+local function kariKugi(dogu: Dogu): BasePart
+	local part = dogu.buhin(Vector3.one, Color3.fromRGB(70, 62, 60), 1)
+	part.Material = Enum.Material.Metal
+	return part
+end
+
+-- 乱舞の始め: 大釘を予備動作の間に作っておき、溜めの終わりから頭上に並べ、当たりに合わせて打ち込む
+local function ranbuHajime(dogu: Dogu, bamen: Bamen)
+	local jikoku: { number } = {}
+	for index, hit in ActionState.hits(bamen.timeline) do
+		jikoku[index] = hit.at
+	end
+	local yotei = SeoriEnshutsu.ranbuOf(bamen.kata, jikoku)
+	local moto = Vector3.new(bamen.root.Position.X, bamen.ashimoto, bamen.root.Position.Z)
+	local jimenOf = ArashiDogu.jimenOf(bamen.ashimoto)
+	local list: { { def: SeoriEnshutsu.Uchikugi, part: BasePart, ten: Vector3, muki: CFrame, utta: number, toumei: number } } =
+		{}
+	-- 土煙と火花の元。打ち込んだ釘の所へ順に動かして出す
+	local moKemuri: { { dai: Part, kemuri: ParticleEmitter, hibana: ParticleEmitter } } = {}
+	local shigoto: { () -> () } = {}
+	for _ = 1, SeoriEnshutsu.RANBU_KEMURI do
+		table.insert(shigoto, function()
+			local dai = dogu.buhin(Vector3.new(0.4, 0.4, 0.4), Color3.new(1, 1, 1), 1)
+			table.insert(moKemuri, {
+				dai = dai,
+				kemuri = ArashiDogu.tsubu(dai, {
+					Texture = dogu.KEMURI,
+					Color = ColorSequence.new(Color3.fromRGB(196, 176, 150)),
+					Size = NumberSequence.new(2, 5),
+					Transparency = NumberSequence.new(0.25, 1),
+					Lifetime = NumberRange.new(0.3, 0.55),
+					Speed = NumberRange.new(5, 11),
+					SpreadAngle = Vector2.new(80, 80),
+					Rotation = NumberRange.new(0, 360),
+					EmissionDirection = Enum.NormalId.Top,
+				}),
+				hibana = ArashiDogu.tsubu(dai, {
+					Texture = dogu.KIRAMEKI,
+					Color = ColorSequence.new(Color3.fromRGB(255, 226, 150), Color3.fromRGB(255, 120, 40)),
+					LightEmission = 1,
+					Size = NumberSequence.new(0.9, 0),
+					Lifetime = NumberRange.new(0.2, 0.4),
+					Speed = NumberRange.new(14, 26),
+					SpreadAngle = Vector2.new(70, 70),
+					Acceleration = Vector3.new(0, -50, 0),
+					EmissionDirection = Enum.NormalId.Top,
+				}),
+			})
+		end)
+	end
+	for _, def in yotei do
+		table.insert(shigoto, function()
+			local x, z = moto.X + def.x, moto.Z + def.z
+			local part = dogu.utsusu(KataMesh.KUGI) or kariKugi(dogu)
+			-- メッシュは Y の長さを釘の長さに合わせる（縦横の比は変えない）。代わりの棒は細長くする
+			part.Size = if part:IsA("MeshPart")
+				then part.Size * (def.nagasa / part.Size.Y)
+				else Vector3.new(def.nagasa * 0.13, def.nagasa, def.nagasa * 0.13)
+			table.insert(list, {
+				def = def,
+				part = part,
+				ten = Vector3.new(x, jimenOf(x, z), z),
+				muki = CFrame.Angles(def.katamukiX, 0, def.katamukiZ) * CFrame.Angles(0, def.mawari, 0),
+				utta = 0,
+				toumei = 1,
+			})
+		end)
+	end
+	-- 頭上に並べ始める時刻までに作り終える
+	local kumu = ArashiDogu.kumu(shigoto, math.max(jikoku[1] - SeoriEnshutsu.RANBU_NARABU, 0.1))
+	local ban = 0
+	-- 土煙と火花を出す。tsuyosa は粒の数の倍率
+	local function tatsu(ichi: Vector3, tsuyosa: number)
+		if #moKemuri == 0 then
+			return
+		end
+		ban = ban % #moKemuri + 1
+		local item = moKemuri[ban]
+		local herasu = ArashiDogu.herasu(dogu, ichi, 3)
+		item.dai.CFrame = CFrame.new(ichi + Vector3.new(0, 0.3, 0))
+		item.kemuri:Emit(math.ceil(6 * tsuyosa * herasu))
+		item.hibana:Emit(math.ceil(5 * tsuyosa))
+	end
+	bamen.jotai.koshin = function(t: number, root: BasePart)
+		kumu(t)
+		-- 将の立ち位置が溜めの間にずれたら、判定の円と一緒に並びもずらす（打ち込み始めたら動かさない）
+		if t < jikoku[1] - SeoriEnshutsu.RANBU_NARABU then
+			local zure = Vector3.new(root.Position.X - moto.X, 0, root.Position.Z - moto.Z)
+			if zure.Magnitude > 0.2 then
+				moto += zure
+				for _, item in list do
+					item.ten += zure
+				end
+			end
+		end
+		-- 1 フレームに土煙を出すのは台の数まで
+		local nokori = #moKemuri
+		for _, item in list do
+			local jotai = SeoriEnshutsu.uchikugiOf(item.def, jikoku, t)
+			if not jotai then
+				if item.toumei < 1 then
+					item.toumei = 1
+					item.part.Transparency = 1
+				end
+				continue
+			end
+			local def = item.def
+			-- 刺さって止まっている釘は動かさない
+			if jotai.ugoku or item.toumei >= 1 then
+				item.part.CFrame = CFrame.new(item.ten) * item.muki * CFrame.new(0, def.nagasa / 2 + jotai.saki, 0)
+			end
+			local temae = dogu.temaeOf(item.ten, def.nagasa * 0.17 + 1.2)
+			local toumei = math.max(jotai.toumei, temae * KUGI_TEMAE)
+			if math.abs(toumei - item.toumei) > 0.04 or toumei == 0 and item.toumei ~= 0 then
+				item.toumei = toumei
+				item.part.Transparency = toumei
+			end
+			if jotai.utta > item.utta then
+				-- 打ち込んだ瞬間。2 度目からの叩き込みは、頭に火花だけ
+				local hajimete = item.utta == 0
+				item.utta = jotai.utta
+				if nokori > 0 and t - jotai.uttaAt < 0.2 and (hajimete or def.ban % 4 == jotai.utta % 4) then
+					nokori -= 1
+					tatsu(item.ten, if hajimete then def.nagasa / 6 else 0.6)
+				end
+			end
+		end
+	end
+	table.insert(bamen.jotai.kesu, function()
+		for _, item in list do
+			item.part:Destroy()
+		end
+		for _, item in moKemuri do
+			item.dai:Destroy()
+		end
+	end)
+end
+
+-- 乱舞の当たり: 地面を打つ衝撃の輪。締めは判定の半径まで太い輪と大きな土煙
 local function ranbu(dogu: Dogu, bamen: Bamen, ban: number, kazu: number)
 	local def = bamen.def
-	local kijun = kijunOf(bamen.root, bamen.ashimoto)
-	if ban >= kazu then
-		local chushin = Vector3.new(bamen.root.Position.X, bamen.ashimoto, bamen.root.Position.Z)
+	local chushin = Vector3.new(bamen.root.Position.X, bamen.ashimoto, bamen.root.Position.Z)
+	local shime = ban >= kazu
+	if shime or ban % 2 == 1 then
 		dogu.hirogaruWa(
 			def,
-			CFrame.new(chushin + Vector3.new(0, 0.2, 0)),
+			CFrame.new(chushin + Vector3.new(0, 0.25, 0)),
 			bamen.hankei,
 			dogu.iroOf(def.Iro),
-			WA_FUTOSA,
+			if shime then WA_FUTOSA * 2 else WA_FUTOSA,
 			WA_TOUMEI
 		)
+	end
+	if shime then
 		dogu.chirasu(
 			chushin + Vector3.new(0, 0.6, 0),
 			dogu.KEMURI,
 			dogu.iroOf(def.Iro2),
-			def.Kazu * 2,
-			KEMURI_OKISA,
-			KEMURI_HAYASA
+			def.Kazu * 3,
+			KEMURI_OKISA * 2,
+			KEMURI_HAYASA * 3
 		)
 		dogu.shime(def, bamen.root.Position, bamen.hankei)
-		return
 	end
-	local michi: { { a: Vector3, b: Vector3 } } = {}
-	for _, ten in SeoriEnshutsu.ameOf(bamen.kata, ban) do
-		-- 釘の頭が地面の上に残るよう、先は地面の少し上で止める
-		local jimen = ichiOf(kijun, { mae = ten.mae, migi = ten.migi, takasa = KUGI_NAGASA / 2 })
-		table.insert(michi, { a = jimen + Vector3.new(0, SeoriEnshutsu.AME_TAKASA, 0), b = jimen })
-	end
-	kugiWoTobasu(dogu, def, michi, dogu.iroOf(def.Iro2))
 end
 
 local function furiorosuDake(dogu: Dogu, bamen: Bamen)
@@ -262,5 +402,5 @@ return {
 			kugi(dogu, bamen)
 		end,
 	},
-	SeoriRanbu = { atari = ranbu },
+	SeoriRanbu = { hajime = ranbuHajime, atari = ranbu },
 } :: { [string]: KataEgakuDogu.Egakite }

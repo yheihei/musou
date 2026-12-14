@@ -43,9 +43,11 @@ local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Kata = require(ReplicatedStorage.Shared.Kata)
 local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
+local KataMesh = require(ReplicatedStorage.Shared.KataMesh)
 local Kusari = require(ReplicatedStorage.Shared.Kusari)
 local Omosa = require(ReplicatedStorage.Shared.Omosa)
 local KameraYureController = require(script.Parent.KameraYureController)
+local ArashiDogu = require(script.Parent.Parent.ArashiDogu)
 local Hibashira = require(script.Parent.Parent.Hibashira)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
 local KataHadeKaki = require(script.Parent.Parent.KataHadeKaki)
@@ -196,6 +198,23 @@ local function buhin(size: Vector3, color: Color3, toumei: number): Part
 	return part
 end
 
+-- メッシュの部品の写し（#549。元はサーバーの KataMeshService が ReplicatedStorage に置く）
+local function utsusu(name: string): BasePart?
+	local oki = ReplicatedStorage:FindFirstChild(KataMesh.FOLDER)
+	local moto = if oki then oki:FindFirstChild(name) else nil
+	if not moto or not moto:IsA("BasePart") then
+		return nil
+	end
+	local part = moto:Clone()
+	part.Transparency = 1
+	part.Parent = folderOf()
+	local kata = imaKata
+	if kata then
+		Omosa.tasu(omosaWo(kata), 0, 1)
+	end
+	return part
+end
+
 local function kesuAll(parts: { Instance })
 	for _, part in parts do
 		part:Destroy()
@@ -322,6 +341,7 @@ local DOGU: KataEgakuDogu.Dogu = {
 	KIRAMEKI = KIRAMEKI,
 	iroOf = iroOf,
 	buhin = buhin,
+	utsusu = utsusu,
 	kesuAll = kesuAll,
 	waWoTsukuru = waWoTsukuru,
 	waWoOku = waWoOku,
@@ -1024,6 +1044,8 @@ function KataEnshutsuController.start()
 	blur.Enabled = false
 	blur.Parent = Lighting
 	boke = blur
+	-- 乱舞の粒の絵と釘のメッシュを先に読む（#549）
+	task.spawn(ArashiDogu.yomu)
 	-- 型ごとの重さの記録の置き場（#317。自分の画面だけ）。Attribute の OmosaKesu を true にすると、記録を消して false に戻す
 	local omosa = Instance.new("Folder")
 	omosa.Name = Omosa.FOLDER
