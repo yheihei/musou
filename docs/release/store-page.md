@@ -60,26 +60,34 @@ Some 3D models and animations were made with Meshy.
 
 ## 4. 掲載画像
 
-2026-12-13、[詳細ページとホームの設定](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/thumbnails) を更新（#443）。日本語のゲームページで 5 枚の読み込みを確認。下記の順番と英語の代替テキストを保存後に照合した。追加した画像はすべて審査済み。
+2026-12-14、[詳細ページの画像](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/thumbnails)を差し替えた（本人の指示。#443）。日本語のゲームページで 7 枚の読み込みを確認し、順番と英語の代替テキストを保存後に照合した。2〜6 は[伊賀4 のマルチプレイの録画](../../assets/store/screens/README.md#伊賀4-のマルチプレイの録画から2026-12-14)から切り出した日本語の画面。
 
 | 用途 | 画像 | アセット ID |
 |---|---|---|
 | [アイコン](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/icon) | [刃の顔](../../assets/store/icon/face.png) | `85528479380894` |
-| 詳細 1 | [ロゴ入りの刃と大軍](../../assets/store/logo/cover-1920x1080.jpg) | `97965870254881` |
-| 詳細 2 | [伊賀1・打ち上げ](../../assets/store/screens/01-iga1-launch.jpg) | `99390702524116` |
-| 詳細 3 | [刃とカルマ](../../assets/store/thumbnail/warning.png) | `135499131709010` |
-| 詳細 4 | [伊賀1・100撃破](../../assets/store/screens/02-iga1-100-kos.jpg) | `117871325403792` |
-| 詳細 5 | [伊賀3・大手門前](../../assets/store/screens/03-iga3-gate.jpg) | `88923833456243` |
+| 詳細 1 | [ロゴ入りの表紙](../../assets/store/title/cover-1920x1080.jpg) | `107191160306089` |
+| 詳細 2 | [300撃破](../../assets/store/screens/09-iga4-300-kos.jpg) | `102290792528913` |
+| 詳細 3 | [会話](../../assets/store/screens/05-iga4-kaiwa.jpg) | `118849231591728` |
+| 詳細 4 | [伏兵](../../assets/store/screens/07-iga4-fukuhei.jpg) | `78885643689159` |
+| 詳細 5 | [雨乞いの成功](../../assets/store/screens/08-iga4-ame.jpg) | `137789262790118` |
+| 詳細 6 | [2 人での出撃準備](../../assets/store/screens/06-lobby-party.jpg) | `136831272224987` |
+| 詳細 7 | [刃とカルマ](../../assets/store/thumbnail/warning.png) | `135499131709010` |
 
-1. Jin sweeps through a ninja army beneath the moon beside the CryptoNinja: 1000 Slash logo.
-2. Jin sends a crowd of purple-clad ninja into the air beside a red torii gate.
-3. Jin faces a white-haired ninja. A glowing red circle marks the reach of the next attack.
-4. A milestone banner stretches across the screen as a burst of golden light fills the mountain pass.
-5. Jin and his allies fight for a base at the gates of Koga Castle.
+1. Jin clashes with the horned Atoza as Iga ninja charge in and the fox-masked Kohaku looms before the moon, beside the CryptoNinja 1000 Slash logo.
+2. A 300 KO banner flashes across the screen as Jin's explosions blow away a crowd of enemy ninja.
+3. Ganzi and Rei stand by a shrine light while Atoza speaks in a story scene.
+4. Enemies spring an ambush in tall grass. Karma calls out as Jin and Torika rush to save three allies.
+5. Rain pours over the battlefield after Ganzi's prayer succeeds, and Jin stands before a heap of fallen enemies.
+6. The party screen with two players ready, showing a choice of one to four players, stages, ninja and stratagems.
+7. Jin faces a white-haired ninja. A glowing red circle marks the reach of the next attack.
 
-ホームではロゴ入りの刃と大軍（`80040259278220`）と刃とカルマ（`72277983523815`）の 2 枚を有効にした。既存の出し分け設定を更新し、両方の承認と有効状態を確認。非公開中のため、おすすめ欄での実配信は未確認。ロゴなしの旧画像（`105179052457138`）は候補から外して保持。ゲーム内のタイトル背景は 2026-12-14 に[別の絵](../../assets/store/title/README.md)へ替えた。
+- 詳細ページの画像は Open Use でないと登録できない。1〜6 は本人の了承を得て Open Use にした（元には戻せない）
+- 差し替えは Studio MCP の `open_cloud_invoke` で `PATCH /assets/v1/assets/<プレースの ID>?updateMask=previews`。全部の画像を並べ直して送る。受け付けた後の成否は operation で見る
+- 外した画像は消していない: 刃と大軍 `97965870254881`、打ち上げ `99390702524116`、100撃破 `117871325403792`、伊賀3 `88923833456243`
 
-[伊賀4 の画面](../../assets/store/screens/README.md) は未掲載。伊賀4 を初日から含めるかは #417・#443 で確認する。現状のコードは伊賀3 に勝つと伊賀4 が開く。
+ホームは「:」付きの刃と大軍（`80040259278220`）と刃とカルマ（`72277983523815`）の 2 枚のまま。刃と大軍は新しい表紙へ替える（本人 2026-12-14。未完了）。非公開中のため、おすすめ欄での実配信は未確認。ゲーム内のタイトル背景は[ロゴなしの絵](../../assets/store/title/README.md)を使う。
+
+伊賀4 を初日から含めるかは #417・#445 で確認する。現状のコードは伊賀3 に勝つと伊賀4 が開く。
 
 ### 動画（手元の候補、未掲載）
 
