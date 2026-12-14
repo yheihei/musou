@@ -16062,13 +16062,14 @@ do
 		-- 9 段の裏切り（#415）: 絵巻蔵の守備の雑賀の兵が、狐白の兵に斬られて失う兵数の割合（仮の値）
 		UragiriSongai = 0.9,
 	}
-	-- 祭壇の灯（#405。Heiki.luau の Iga4 の 4 行の値の組。Heiki 節の Kumi）。各 45 秒守ると点り、壊されたら 60 秒後に
-	-- 出し直す。火薬の策を落とすと、守る秒が 60 の組へ替わる（段の効果 HeikiKae）。耐久は攻城兵器（750）より低い 600
+	-- 祭壇の灯（#405。Heiki.luau の Iga4 の 4 行の値の組。Heiki 節の Kumi）。各 90 秒守ると点り、壊されたら 60 秒後に
+	-- 出し直す。火薬の策を落とすと、守る秒が 120 の組へ替わる（段の効果 HeikiKae）。守る秒は #546 の本人の依頼 2026-12-14
+	-- 「2倍ぐらいに」で 45・60 から上げた（仮の値）。耐久は攻城兵器（750）より低い 600
 	-- （#538 の本人の依頼 2026-12-13「もうすこしねばりたい」で 400 から上げた。仮の値）。灯 1 つごとの士気の上下は無い（雨乞いの成否で、最後にまとめて動く）
 	local kumi = Config.Heiki.Kumi :: { [string]: HeikiKumi }
-	kumi.Tomoshibi = { MamoruByo = 45, DashiNaoshiByo = 60, MaxTaikyu = 600, ShikiMamotta = 0, ShikiKowasareta = 0 }
+	kumi.Tomoshibi = { MamoruByo = 90, DashiNaoshiByo = 60, MaxTaikyu = 600, ShikiMamotta = 0, ShikiKowasareta = 0 }
 	kumi.TomoshibiNagai =
-		{ MamoruByo = 60, DashiNaoshiByo = 60, MaxTaikyu = 600, ShikiMamotta = 0, ShikiKowasareta = 0 }
+		{ MamoruByo = 120, DashiNaoshiByo = 60, MaxTaikyu = 600, ShikiMamotta = 0, ShikiKowasareta = 0 }
 	-- 連合軍の岩爺と咲耶（KariGanziRen・KariSakuyaRen）と雑賀の副将の狐白（KariKohakuSai）は、伊賀2・3 と同じ人物なので、
 	-- 人物の型（Kata 節の Kojin）・はめの見張り（Hamari）・試験用の型の役（Kari の Yaku）の同じ表を使う（表は写さない。
 	-- AGENTS.md「キャラの型とモーション」）。試験用の型は、伊賀2・3 と同じく出撃した時から入れておく（Kari の Stage）
