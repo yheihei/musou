@@ -9,7 +9,7 @@
   続けて当たる時刻の並び）
 """
 
-from hito import K, P, Clip
+from hito import DEFAULTS, GROUPS, K, P, Clip
 from hito_clips import furi_no_kagi, furi_no_karada, kamae, mawaru
 
 # 手の向き（指の向き = 銃口の向き, 掌の向く向き）。o 外・u 上・f 前
@@ -39,24 +39,53 @@ def magoichi(h):
     )
 
     # ----- 通常 1 段目（MagoichiJudai。0.8 秒、0.45 で当たる。前の箱 8×7）銃床打ち -----
-    # 肩の銃をくるりと返して銃床を前へ向け、右の外へ引いてひねり、左足を踏み込んで右から左へ横に殴る。左の外へ振り抜く
+    # 走りの勢いを沈んで受け、肩の銃を返して右の高い所へ振りかぶり、左足を上げて大きく踏み込み、腰→胸→腕の順に回して右の上から
+    # 左の下へ殴る。後ろ足は蹴った後に引き付ける（2026-12-14 本人の「硬さがある気がする」の手直し。値の根拠は docs/jinbutsu-ugoki.md）
     jk, ja, jn = furi_no_karada(sugu, 1, "l", fumu=0.24, shizumi=0.1, nobi=0.0)
+    j_ushiro = dict(lo=0.62, lu=-0.5, lf=-0.3, lelb=60, lelbz=0.9)  # 当たりで後ろへ引く左腕
+    j_shita = P(tachi, hpitch=14, hy=-0.12)
     j_kaburi = M(P(
-        jk, ro=0.74, ru=-0.04, rf=0.2, relb=75, relbz=0.5,
-        lo=0.4, lu=-0.8, lf=0.1, lelb=30, lelbz=0.3,
-    ), r=((-0.3, -0.2, -0.93), (0, -1, 0.2)), l=SAGERU)
+        jk, hx=-0.06, hy=-0.08, hz=-0.08, hroll=-5, croll=-9, hdroll=7,
+        ro=0.66, ru=0.34, rf=0.22, relb=75, relbz=0.5,
+        lo=0.5, lu=-0.45, lf=0.35, lelb=60, lelbz=0.3,
+    ), r=((-0.55, 0.15, -0.8), (-0.1, -1, 0.1)), l=SAGERU)
+    j_tame = P(j_kaburi, hy=-0.13, hz=-0.1, hyaw=-34, cyaw=-54, ro=0.68, ru=0.37)
     j_ataru = M(P(
-        ja, ro=-0.06, ru=-0.1, rf=0.96, relb=60, relbz=0.0,
-        lo=0.4, lu=-0.8, lf=0.1, lelb=30, lelbz=0.3,
+        ja, hx=0.07, hy=-0.16, hroll=4, croll=8,
+        ro=-0.06, ru=-0.06, rf=0.96, relb=60, relbz=0.0, **j_ushiro,
     ), r=((-0.95, -0.1, -0.2), (0, -1, 0.1)), l=SAGERU)
     j_nuki = M(P(
-        jn, ro=-0.62, ru=-0.04, rf=0.62, relb=50, relbz=0.0,
-        lo=0.4, lu=-0.8, lf=0.1, lelb=30, lelbz=0.3,
-    ), r=((-0.6, -0.1, -0.8), (0, -1, 0.1)), l=SAGERU)
-    judai = Clip("MagoichiJudai", 0.8, furi_no_kagi(
-        0.8, 0.45, tachi, j_kaburi, j_ataru, j_nuki,
-        tame=dict(ro=0.78, cyaw=-50), nokoshi=dict(ro=-0.66, hpitch=12),
-    ), utsu=0.45, memo="孫市の通常 1 段目（MagoichiJudai）。銃床打ち。肩の銃をくるりと返して銃床を前へ向け、右の外へ引いてひねり、左足を踏み込んで右から左へ横に殴る")
+        jn, hx=0.09, hy=-0.21, croll=10,
+        ro=-0.5, ru=-0.42, rf=0.6, relb=50, relbz=0.0, **j_ushiro,
+    ), r=((-0.6, -0.5, -0.6), (0, -1, 0.1)), l=SAGERU)
+    j_sugi = P(j_nuki, hy=-0.23, hyaw=j_nuki["hyaw"] + 4, cyaw=j_nuki["cyaw"] + 9, ro=-0.56, ru=-0.48)
+
+    def j_aida(a, b, koshi, mune, ude, **over):
+        # 姿 a から b への間の姿。腰・胸・ほか（腕と頭）の進み具合を分けて、腰から先に回す
+        w = {c: (koshi if c in GROUPS["hips"] else mune if c in GROUPS["chest"] else ude) for c in DEFAULTS}
+        va, vb = {**DEFAULTS, **a}, {**DEFAULTS, **b}
+        return P({c: va[c] + (vb[c] - va[c]) * w[c] for c in DEFAULTS}, **over)
+
+    def j_ashi(lf, lu, lp, rf, ru, rp):
+        # 足。前後は始めに立っていた地面からの値（Clip の adv）。左が踏み込む足、右が蹴る足
+        return dict(lgf=lf, lgu=lu, lgp=lp, rgf=rf, rgu=ru, rgp=rp)
+
+    J_FUMU = 0.824  # 踏み込み 1.5 スタッド（Config.luau の Fumikomi）÷ 孫市の脚の長さ 1.82
+    judai = Clip("MagoichiJudai", 0.8, [
+        K(0.0, j_shita, **j_ashi(0.22, 0, 0, -0.2, 0, 16)),
+        K(0.1, j_shita, hy=-0.2, hyaw=-18, cyaw=-16, hpitch=16, **j_ashi(0.22, 0, 0, -0.2, 0, 16)),
+        K(0.23, j_kaburi, **j_ashi(0.22, 0, 10, -0.2, 0, 14)),
+        K(0.335, j_tame, **j_ashi(0.22, 0, 24, -0.2, 0, 20)),
+        K(0.385, j_aida(j_tame, j_ataru, 0.6, 0.42, 0.25, ro=0.58, ru=0.32, rf=0.34), **j_ashi(0.72, 0.13, 8, -0.2, 0, 40)),
+        K(0.42, j_aida(j_tame, j_ataru, 0.92, 0.8, 0.62, ro=0.36, ru=0.14, rf=0.8), **j_ashi(1.06, 0.07, 4, -0.16, 0.03, 54)),
+        K(0.45, j_ataru, **j_ashi(1.2, 0.01, 0, 0.1, 0.08, 56)),
+        K(0.51, j_aida(j_ataru, j_nuki, 0.9, 0.85, 0.85), **j_ashi(1.2, 0, 0, 0.46, 0, 46)),
+        K(0.53, j_nuki, **j_ashi(1.2, 0, 0, 0.46, 0, 46)),
+        K(0.6, j_sugi, **j_ashi(1.2, 0, 0, 0.46, 0, 44)),
+        K(0.7, j_aida(j_sugi, j_shita, 0.45, 0.45, 0.45), **j_ashi(1.2, 0, 0, 0.56, 0.06, 30)),
+        K(0.75, j_aida(j_sugi, j_shita, 0.75, 0.75, 0.75), **j_ashi(1.12, 0.07, 6, 0.624, 0, 22)),
+        K(0.8, j_shita, **j_ashi(1.044, 0, 0, 0.624, 0, 16)),
+    ], utsu=0.45, fps=60, lag=dict(hips=-0.02, chest=-0.01, left=0.03, head=0.02), adv=(0.355, 0.495, J_FUMU), memo="孫市の通常 1 段目（MagoichiJudai）。銃床打ち。沈んで勢いを受け、肩の銃を返して右の高い所へ振りかぶり、左足を上げて大きく踏み込み、腰から先に回して右の上から左の下へ殴り、後ろ足を引き付ける")
 
     # ----- 通常 2 段目（MagoichiNicho。0.85 秒、0.35 と 0.5 で当たる。細い直線 長さ 22・幅 3）二丁撃ち -----
     # 両手の銃を前へそろえて構え、右・左と 1 発ずつ撃つ（撃った腕が反動で跳ね上がり、体が少し後ろへ揺れる）。構えを解く
