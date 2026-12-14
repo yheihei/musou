@@ -1474,7 +1474,9 @@ local IGA4_YAGURA_SAMA: { UchiguchiTen } = {
 
 -- 伊賀4 の雨乞いの祭壇の灯を壊しに来る隊（#405。部隊 ID・将・壊しに行く灯・配置の拠点・出る場所（区画の中心から）・
 -- 鉄砲隊か）。段の効果で出る待つ部隊で、再起しない。配置の拠点は開始時に敵軍の拠点（部隊は自分の軍の拠点から始まる
--- 決まり）で、出る場所は拠点の中心からのずれ（deruZure）に直して持つ
+-- 決まり）で、出る場所は拠点の中心からのずれ（deruZure）に直して持つ。灯が守られている間は担当の灯へ、灯が無い間（点った後・
+-- 出し直し待ち・最後の祈り）は祭壇へ向かってとどまり、岩爺・結の隊と戦う（#545。優先の攻略目標 Saidan。無いと、東の沢や関の陣から
+-- 切れていて孤立の判断になり、近くの伊賀側の拠点へつなぎ直しに去った）
 local IGA4_TOMOSHIBI_KYOTEN = { HigashiSawa = { x = 180, z = 190 }, SekiJin = { x = 0, z = 330 } }
 local function iga4Tomoshibi(
 	id: string,
@@ -1495,6 +1497,8 @@ local function iga4Tomoshibi(
 		machi = true,
 		saikiNashi = true,
 		heiki = heiki,
+		yusen = "Saidan",
+		yusenTodomaru = true,
 		deruZure = { x = x - chushin.x, z = z - chushin.z },
 		tobidogu = if teppo then { shurui = "Teppo" } else nil,
 	}
@@ -2528,12 +2532,8 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 			if not Heiki.get(haichi.stageId, heiki) then
 				table.insert(problems, `部隊 {butai.id} の兵器（heiki）{heiki} が兵器の表に無い`)
 			end
-			if butai.yusenTodomaru then
-				table.insert(
-					problems,
-					`部隊 {butai.id} の yusenTodomaru は、兵器（heiki）のある部隊に書けない`
-				)
-			end
+			-- yusenTodomaru とは両方書ける（#545）。Hoshin.decide は兵器を先に見るので、兵器が出て守られている間は兵器へ、
+			-- 無い間は優先の攻略目標へ向かってとどまる
 		end
 		if butai.deruZure and not butai.machi and not butai.mochiba then
 			table.insert(

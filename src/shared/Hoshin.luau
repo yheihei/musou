@@ -937,6 +937,8 @@ end
 -- まっすぐの距離）。3つ目の値は今いる道（拠点の中にとどまっていれば nil）。
 -- - 今いる道の端のうち、位置に一番近い拠点が自分の軍の拠点でなければ（相手の拠点の中か手前にいる）、道の端はその拠点だけを
 --   入れる（今までどおり。相手の拠点を落とさずに、道の先の拠点へ抜けない）。将へ走る増援（ryotan）は両端とも入れる
+--   優先の攻略目標にとどまる部隊（todomaru）は、その目標（yusen）が今いる道の端なら、一番近い端でなくても入れる（#545。途中に
+--   拠点は無いので、手前の相手の拠点を落とさずに抜けることにはならない。無いと、道の上で経路なしになって立ち止まる）
 -- - 進んでいる道（最後にいた拠点と向かっている拠点の間）が塞がれたら、最後にいた拠点だけ（引き返す）
 -- - 今いる道が塞がれていれば、その道の端は最後にいた拠点だけを入れ、最後にいた拠点との間を塞がれた拠点も入れない
 --   （岩を越えない。引き返している途中で、塞がれた道の先へ向き直らない）
@@ -1030,8 +1032,9 @@ local function sourcesOf(
 			and nearest ~= nil
 			and (nearest == tsunagari.kyotenA or nearest == tsunagari.kyotenB)
 			and byId[nearest].gun ~= butai.gun
+		local todomaruSaki = if butai.todomaru then butai.yusen else nil
 		local function addEnd(id: string, length: number)
-			if (not blocked or id == kyoten) and (not closed or id == nearest) then
+			if (not blocked or id == kyoten) and (not closed or id == nearest or id == todomaruSaki) then
 				add(id, length)
 			end
 		end
