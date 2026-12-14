@@ -3882,7 +3882,7 @@ local Config: Config = {
 		HeisuStage = { Iga1Haiboku = 30, Test = 30 },
 		-- 開始時の予備兵の、上の兵数（倍率を掛けた後）に対する割合。通常の上忍の軍団（Gundan 節の YobiheiRate）と同じ 2 で、
 		-- 加勢の上忍の軍団だけに使う（Gundan.fromHaichi）。Gundan 節の YobiheiRateStage に行のあるステージでは、その倍率を使う
-		-- （伊賀1は 5 で 340。#534）
+		-- （伊賀1 の加勢は敵軍。2 人出撃なら 81 人に倍率 5 で予備 405。#534）
 		YobiheiRate = 2,
 		-- 方針。置いた拠点から攻めに出る（Hoshin.luau の攻略。本人 2026-11-15「加勢も攻めさせる」。前は Boei で、置いた拠点を
 		-- 担当して守った）
@@ -12257,7 +12257,8 @@ local Config: Config = {
 		-- #534 の本人の依頼 2026-12-13「伊賀1,2 の兵力をそれぞれ2倍にしようか。兵士の湧き方は変えないでね」: 現在兵 h の軍団の
 		-- 残兵力は h × (1 + 倍率) なので、2 → 5 で 3h → 6h の 2 倍になる（部隊の無い守備の軍団も同じ）
 		YobiheiRateStage = {
-			Iga1 = { Mikatagun = 5, Tekigun = 5 },
+			-- 伊賀1 の味方軍は 5 → 8 で残兵力をさらに 1.5 倍にする（6h → 9h。#541）
+			Iga1 = { Mikatagun = 8, Tekigun = 5 },
 			-- 伊賀2 の敵軍は、予備兵を開始時の現在兵と同じ数だけ持つ（0 → 1 倍で、残兵力が 2 倍。#536 の本人の決定 2026-12-13
 			-- 「予備兵で増援」）。将は再出撃しない（Stages.luau の tekiSaikiNashi）。無限の追手の枠は持たない（Haichi.luau の
 			-- yobiheiNashi）
@@ -14113,7 +14114,7 @@ local Config: Config = {
 		BubunPerChar = 0.08,
 	},
 
-	-- #515 から戦闘中の台詞は KaiwaTachie 節の立ち絵と細い帯。この帯は勝利の会話と、細い帯を置けない画面だけ（文字の大きさ・
+	-- 戦闘中の台詞（#515）と勝利の会話（#542）で共通。この帯はスマホと KaiwaTachie の細い帯を置けない画面だけ（文字の大きさ・
 	-- 行数・幅の下限と上限・名前と本文の間・知らせの決まりは細い帯も使う）
 	-- 会話の帯（KaiwaObi.luau）。戦闘中の台詞を、自キャラの足元（左下の体力の枠の行のすぐ上、
 	-- 画面の中央）に横長の帯 1 本で出す（#182 の PM判断 2026-11-28。本人「会話が目に付く場所になく、展開がわかりにくい」
@@ -14187,7 +14188,7 @@ local Config: Config = {
 	-- 戦闘中の台詞の、左下の大きな立ち絵（背景抜きの顔）と右下の細い会話帯（KaiwaTachie.luau。#515。本人 2026-12-11
 	-- 「顔が見にくくてキャラが立たない」「会話ウィンドウはもう少し透明度を上げて戦闘のじゃまにならないように」「もう少し会話
 	-- ウィンドウ細くし、顔は少しだけ左に」）。割合は画面（安全な範囲）の高さに対する値。文字の大きさ・行数の上限・帯の幅の下限と
-	-- 上限・名前と本文の間は KaiwaObi 節の値を使う。勝利の会話は今までの足元の帯（KaiwaObi）のまま
+	-- 上限・名前と本文の間は KaiwaObi 節の値を使う。勝利の会話にも同じ Tsukau を使う（#542）
 	KaiwaTachie = {
 		Aida = 6, -- 帯の下端と体力の枠の上端の間（ピクセル）
 		KaoWariai = 0.38, -- 立ち絵の一辺
@@ -14323,14 +14324,14 @@ local Config: Config = {
 			Hajime = {
 				ClockTime = 0.4,
 				GeographicLatitude = 20,
-				Brightness = 1.7,
-				ExposureCompensation = 0.45,
-				Ambient = { 62, 70, 108 },
-				OutdoorAmbient = { 104, 118, 168 },
+				Brightness = 2,
+				ExposureCompensation = 0.6,
+				Ambient = { 74, 82, 120 },
+				OutdoorAmbient = { 118, 132, 182 },
 				EnvironmentDiffuseScale = 0.6,
 				EnvironmentSpecularScale = 0.4,
 				Kiri = {
-					Density = 0.3,
+					Density = 0.27,
 					Offset = 0.12,
 					Color = { 78, 84, 122 },
 					Decay = { 170, 78, 52 },
@@ -14347,8 +14348,8 @@ local Config: Config = {
 			Owari = {
 				ClockTime = 5.3,
 				GeographicLatitude = 20,
-				Brightness = 2,
-				ExposureCompensation = 0.4,
+				Brightness = 2.2,
+				ExposureCompensation = 0.6,
 				Ambient = { 76, 78, 104 },
 				OutdoorAmbient = { 128, 134, 170 },
 				EnvironmentDiffuseScale = 0.7,
@@ -14529,6 +14530,8 @@ local Config: Config = {
 		--   #401 の PM判断 2026-12-09 17:10）で、切れた雲の間から低い日と光の筋が差す
 		-- - 色: 伊賀3（暖かい白 → 橙）と変えて、彩度を落とした青緑の鉄の色（濡れた杉と硝煙）から、雨上がりの淡い金へ
 		Iga4 = {
+			-- 高い草の上でも敵の型の外周を読めるよう、出撃時から縁だけを足す（#535）
+			Yocho = { Kara = 0, Made = 0, Futosa = 1, Akarusa = 1, Fuchi = 1 },
 			-- 朝の重い曇り空。日は雲の向こうで弱く、山は青緑に霞んで重なる
 			Hajime = {
 				ClockTime = 9.2,

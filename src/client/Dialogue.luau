@@ -10,14 +10,13 @@
 -- - 長い台詞は折り返し、枠に収まらなければ文字を小さくする（TEXT_SIZE_MIN まで）
 -- - say を続けて呼ぶと、前の台詞を打ち切って新しい台詞を出す
 -- - ue を渡した say（決着の演出の中の勝利の会話。KetchakuController）は、戦闘画面と通常のカメラのまま流すので、画面の下の窓で
---   なく、戦闘中の台詞と同じ場所に同じ大きさの文字で出す（KaiwaMado。#126 の PM判断 2026-11-10 18:04）。場所は戦闘中の台詞と
---   同じ足元の帯＝下の真ん中（本人 2026-11-30「撃破したとき、右上にも中央下にも情報がでる」「中央下に統一してほしい」。
---   11-10 の「上部の会話の枠」から替えた）。帯にできない PC の狭い窓だけ、今までの上部の会話の枠（上部の戦況の帯の下・
+--   なく、戦闘中の台詞と同じ場所に同じ大きさの文字で出す（KaiwaMado。#126 の PM判断 2026-11-10 18:04）。PC・タブレットは
+--   左下の立ち絵と細い帯、スマホは足元の中央の帯（#542）。帯にできない狭い窓だけ、上部の会話の枠（上部の戦況の帯の下・
 --   ミニマップの左。右上のスキップのボタンに掛かる画面ではその下）。
 --   1文字ずつの表示と表示時間は下の窓と同じ。下の窓は専用のカメラのイベントシーン（EventSceneController）だけが使う。
 --   スマホの小さい枠に収まらず分けた文（KaiwaMado）は、同じ表示時間を部分の文字の数で分け、部分ごとに1文字ずつ出して送る
 --   （台本の秒数は変えない。#125・#126 の PM判断 2026-11-12 17:21）。
---   上の枠と下の窓は同時に出さない。確かめる用に ScreenGui（PlayerGui.Dialogue）の Attribute の Ichi に、出している場所
+--   戦闘中と共通の枠とイベントシーンの窓は同時に出さない。確かめる用に ScreenGui（PlayerGui.Dialogue）の Attribute の Ichi に、出している場所
 --   （Ue・Shita。閉じたら空文字）を書く
 -- - 小さい画面（スマホ横画面。Ui.isSmallScreen）では、窓を安全な範囲の下に幅いっぱいで置き、高さと顔を詰める
 --   （Config.luau の SmallScreen 節の DialogueHeight と DialogueFaceSize。ReplicatedStorage.Shared.SmallScreen の dialogueOf）。
@@ -59,12 +58,12 @@ type Gui = {
 	face: ImageLabel,
 	name: TextLabel,
 	text: TextLabel,
-	-- 画面の上部の会話の枠（ue の say で使う）
+	-- 戦闘中と共通の会話の枠（ue の say で使う）
 	ue: KaiwaMado.Mado,
 }
 
 local gui: Gui? = nil
--- 上部の枠に台詞を出しているか（画面の配置が変わったときに置き直す）
+-- 戦闘中と共通の枠に台詞を出しているか（画面の配置が変わったときに置き直す）
 local ueIma = false
 -- 今出している台詞の番号。say を続けて呼んだら前の台詞を打ち切るのに使う
 local current = 0
@@ -111,11 +110,11 @@ local function build(): Gui
 		name,
 		text,
 	})
-	-- 勝利の会話も、戦闘中の台詞と同じ足元の帯（下の真ん中）に出す（本人 2026-11-30「中央下に統一してほしい」）
-	local ue = KaiwaMado.new(true)
-	local screen = Ui.screenGui("Dialogue", Ui.Layer.Dialogue, { window, ue.panel })
+	-- 戦闘中と同じ端末別の配置。立ち絵は帯の奥に置く（#542）
+	local ue = KaiwaMado.new(true, true)
+	local screen = Ui.screenGui("Dialogue", Ui.Layer.Dialogue, { window, ue.tachie, ue.panel })
 	screen.Enabled = false
-	-- 画面の大きさ・タッチの配置が変わったら、上部の枠に出している台詞を新しい置き場所に置き直す（文字の進み方はそのまま）
+	-- 画面の大きさ・タッチの配置が変わったら、勝利の会話を置き直す（文字の進み方はそのまま）
 	KaiwaMado.onHaichiChanged(function()
 		if ueIma and KaiwaMado.isDashiteiru(ue) then
 			local mieru = ue.text.MaxVisibleGraphemes
@@ -217,7 +216,7 @@ local function nagasu(label: TextLabel, text: string, byo: number, token: number
 end
 
 -- 会話窓に台詞を出し、1文字ずつ表示して、表示時間がたったら戻る（その間は待つ）。
--- 戻った後も窓は残る。閉じるのは close。ue を渡すと、画面の下の窓でなく画面の上部の会話の枠に出す。
+-- 戻った後も窓は残る。閉じるのは close。ue を渡すと、戦闘中と共通の会話の枠に出す。
 -- byo は表示時間（秒）。省くと line の長さで決める（Serifu.lineTime）
 function Dialogue.say(speaker: string, hyojo: RemoteSchema.Hyojo, line: string, ue: boolean?, byo: number?)
 	current += 1

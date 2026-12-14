@@ -33,6 +33,8 @@ YochoMitame.KATACHI_ATTRIBUTE = "YochoKatachi"
 YochoMitame.KATACHI_WA = "Wa"
 YochoMitame.KATACHI_ITA = "Ita"
 YochoMitame.KATACHI_BO = "Bo"
+-- 扇の最初の棒だけに、そこから最後の棒までの角度（度）を持たせる
+YochoMitame.OGI_ATTRIBUTE = "YochoOgi"
 -- 体の手前にも描く予兆か（部品の Attribute。敵軍の型。足す縁も体の手前に描く）
 YochoMitame.TEMAE_ATTRIBUTE = "YochoTemae"
 -- サーバーが予兆の部品に付けた外周の線の SurfaceGui と UIStroke の名前

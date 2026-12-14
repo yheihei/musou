@@ -459,6 +459,7 @@ local function areaNoIta(
 		disc(shape.outer)
 	elseif shape.kind == "Sector" and shape.angle < 360 then
 		spokes(-shape.angle / 2, shape.angle / 2, 0, shape.radius)
+		parts[1]:SetAttribute(YochoMitame.OGI_ATTRIBUTE, shape.angle)
 	else
 		-- 球と、周り全体の扇
 		disc(shape.radius)

@@ -17,12 +17,12 @@
 --   | 棒（扇） | 棒と手前の面の幅 | 色へ縁の色を混ぜる | 足さない（棒が多いので部品を増やさない） |
 --   面（薄い塗り）は変えない（判定が出ている間にサーバーが薄くする Vfx.areaUsuku と取り合わない）。足す縁は予兆 1 つに 1 つで、
 --   光の影響を受けない色と幅で見せる（低い画質でも読める。Neon のにじみに頼らない）。体の手前にも描く予兆（敵軍の型。
---   Attribute の YochoMitame.TEMAE_ATTRIBUTE）は、縁も体の手前に描く（下忍の群れの中でも全周が読める）
+--   Attribute の YochoMitame.TEMAE_ATTRIBUTE）は上の表の縁を YochoTemae の画面の線に替える（扇の弧と両端も描く。#535）
 -- - 1 倍の間は何も書かず、何も足さない（闇も景色の欄も無いステージは今までどおり）。1 倍へ戻る時は、元の値へ書き戻して
 --   足した縁を消す
 -- - 部品の子（線の SurfaceGui と UIStroke）は部品より後に届くことがあるので、届くまで毎フレーム当て直す
 -- - 確かめるときは Lighting の Attribute の YochoFutosa・YochoAkarusa・YochoFuchi（今の倍率）と YochoKazu（見張っている
---   予兆の部品の数）、予兆の部品の子の YochoFuchi（足した縁）を読む
+--   予兆の部品の数）、予兆の部品（敵の型は PlayerGui.YochoTemae）の子の YochoFuchi（足した縁）を読む
 -- - 値を Studio で試すときは、Lighting の Attribute の YochoBairitsuTameshi に Vector3（太さ, 明るさ, 縁 0〜1）を書く。
 --   ある間は景色の行の値の代わりに使う（闇とは大きいほうを取り、上限で切るのは同じ）。nil を書くと行の値へ戻る
 
@@ -34,6 +34,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local YochoMitame = require(ReplicatedStorage.Shared.YochoMitame)
+local YochoTemae = require(script.Parent.Parent.YochoTemae)
 local KeshikiController = require(script.Parent.KeshikiController)
 local YamiController = require(script.Parent.YamiController)
 
@@ -43,7 +44,7 @@ local YochoMitameController = {}
 local FUCHI_NAME = "YochoFuchi"
 -- 輪の縁の面の厚み（スタッド。予兆の面より少し厚くして、同じ高さで面とちらつかせない）
 local FUCHI_ATSUMI = 0.3
--- 体の手前に描く縁の重なりの順（予兆の手前の面より上）
+-- 輪の面より上に描く縁の重なりの順
 local FUCHI_ZINDEX = 2
 
 -- 見張っている予兆の部品 1 つ。元の値は、最初に当てる時に読む（サーバーは作った後、線・幅・色を書き換えない）
@@ -76,6 +77,7 @@ local function fuchiIro(): Color3
 end
 
 local function fuchiWoKesu(kiroku: Kiroku)
+	YochoTemae.kesu(kiroku.part)
 	local fuchi = kiroku.fuchi
 	if fuchi then
 		kiroku.fuchi = nil
@@ -126,7 +128,6 @@ local function waNoFuchi(kiroku: Kiroku, haba: number, toumei: number)
 		-- 予兆の輪の面と同じ向き（円柱の面は Z が軸なので寝かせる）
 		men.CFrame = CFrame.Angles(math.rad(90), 0, 0)
 		men.Color3 = fuchiIro()
-		men.AlwaysOnTop = part:GetAttribute(YochoMitame.TEMAE_ATTRIBUTE) == true
 		men.ZIndex = FUCHI_ZINDEX
 		men.Adornee = part
 		men.Parent = part
@@ -154,7 +155,6 @@ local function itaNoFuchi(kiroku: Kiroku, haba: number, toumei: number, bai: Yoc
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		gui.PixelsPerStud = if moto then moto.PixelsPerStud else 8
 		gui.LightInfluence = 0
-		gui.AlwaysOnTop = part:GetAttribute(YochoMitame.TEMAE_ATTRIBUTE) == true
 		gui.Adornee = part
 		local waku = Instance.new("Frame")
 		waku.Name = "Waku"
@@ -220,15 +220,22 @@ end
 local function ateru(kiroku: Kiroku, bai: YochoMitame.Bai): boolean
 	local part = kiroku.part
 	local katachi = part:GetAttribute(YochoMitame.KATACHI_ATTRIBUTE)
-	if katachi == nil then
+	local temae = part:GetAttribute(YochoMitame.TEMAE_ATTRIBUTE)
+	if katachi == nil or temae == nil then
 		return false
+	end
+	if temae and bai.fuchi > 0 then
+		local haba = YochoMitame.fuchiOf(Config.Kata.YochoMitame, bai)
+		YochoTemae.ateru(part, katachi, fuchiIro(), haba * bai.fuchi)
+	else
+		YochoTemae.kesu(part)
 	end
 	if katachi == YochoMitame.KATACHI_BO then
 		-- 1 倍で、まだ何も書いていない棒には触らない
 		if kiroku.motoSize or not YochoMitame.ichiKa(bai) then
 			boWoAwaseru(kiroku, bai)
 			-- 体の手前にも描く棒の、手前の面がまだ届いていなければ当て直す
-			if part:GetAttribute(YochoMitame.TEMAE_ATTRIBUTE) == true and not kiroku.temae then
+			if temae and not kiroku.temae then
 				return false
 			end
 		end
@@ -243,10 +250,17 @@ local function ateru(kiroku: Kiroku, bai: YochoMitame.Bai): boolean
 		fuchiWoKesu(kiroku)
 		return true
 	end
+	if temae and bai.futosa == 1 and bai.akarusa == 1 then
+		senWoAwaseru(kiroku, bai)
+		return true
+	end
 	if not senWoSagasu(kiroku) then
 		return false
 	end
 	senWoAwaseru(kiroku, bai)
+	if temae then
+		return true
+	end
 	if bai.fuchi <= 0 then
 		fuchiWoKesu(kiroku)
 		return true
