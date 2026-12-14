@@ -147,7 +147,7 @@ Troops にしたのは、総兵力の Total Troops（軍のすべての軍団の
 
 | 用語 | 識別子 | 英訳案 | 文の中 | 状態 | 見直すときの候補 | 備考 |
 |---|---|---|---|---|---|---|
-| クラン | `Clan` | Clan | clan | 訳案 |  | 4つの名前は Iga・Koga・Fuma・Saika（本作の暫定表示で未照合。[names.md](names.md)） |
+| クラン | `Clan` | Clan | clan | 訳案 |  | 4つの名前は Iga・Koga・Fuma・Saika（本人 2026-12-14 が採用 #395。公式の英名とは未照合。[names.md](names.md)） |
 | 絵巻 | なし | scroll | scroll | 決定（PM 2026-12-08） |  | 伊賀第1ステージの台詞の「風魔の絵巻」（the Fuma scroll。[serifu-iga1.md](serifu-iga1.md)）、台詞の中は小文字、成長の巻物（`Makimono` の Scroll）と同じ語になる |
 | 瞳術 | なし | eye jutsu | eye jutsu | 決定（PM 2026-12-08） |  | 伊賀第1ステージの台詞 `Iga1B27`（It's eye jutsu!）、jutsu は小文字 |
 | 幻術 | なし | illusion jutsu | illusion jutsu | 訳案 |  | 伊賀第2ステージの台詞 `Iga2ShinWana2`（Father's illusion jutsu!。[serifu-iga2.md](serifu-iga2.md)）、岩爺の術、瞳術の eye jutsu と同じ形で jutsu は小文字、開発の訳で PM判断は受けていない（#419） |
@@ -167,8 +167,8 @@ Troops にしたのは、総兵力の Total Troops（軍のすべての軍団の
 | 用語 | 識別子 | 英訳案 | 文の中 | 状態 | 見直すときの候補 | 備考 |
 |---|---|---|---|---|---|---|
 | 軍 | `Gun` | Forces（味方軍 Allied Forces、敵軍 Enemy Forces） | forces | 訳案 |  | 士気のゲージの名前は軍を付けず Morale（`c96cc6e` で Allied Morale・Enemy Morale は画面から消えた。hud.md の `BattleStatus.ShikiShort`）、勝敗の理由は味方軍を our、敵軍を enemy と書いた、名札の2行目（hud.md の `Label.Kyoten.Detail.*`）は Forces を省いて Allied・Enemy にした（PM判断 2026-10-19 09:45 で仮採用）、`e8ffeeb` からのミニマップの詳細の拠点の段の3行目の右の所属の軍（hud.md の `Minimap.Shosai.Kyoten.Gun.*`）も、固定札と同じく Forces を省いた Allied・Enemy にした（開発の訳案。`31b71bc` で拠点の段を外したので、今は出ない） |
-| 首領 | `Shuryo` | Commander | commander | 仮採用（PM判断 2026-10-18） | Warlord | Leader はリーダーと重なる、`31b71bc` からミニマップの詳細の首領の段の1行目（names.md の `Senjo.*` の Enemy Commander・Allied Commander Hayate）にも出る |
-| 上忍 | `Jonin` | Jonin | Jonin | 仮採用（PM判断 2026-10-18） | Officer | Officer は `CONTEXT.md` の Avoid にある、複数でも Jonin |
+| 首領 | `Shuryo` | Commander | commander | 採用（本人 2026-12-14 #395。PM判断 2026-10-18 の仮採用から） | Warlord | Leader はリーダーと重なる、`31b71bc` からミニマップの詳細の首領の段の1行目（names.md の `Senjo.*` の Enemy Commander・Allied Commander Hayate）にも出る |
+| 上忍 | `Jonin` | Jonin | Jonin | 採用（本人 2026-12-14 #395。PM判断 2026-10-18 の仮採用から） | Officer | Officer は `CONTEXT.md` の Avoid にある、複数でも Jonin |
 | 下忍 | `Genin` | Genin | Genin | 仮採用（PM判断 2026-10-18） | Grunt | 今の画面には出ない、Soldier は Avoid にある |
 | 軍と役目の表記 | `Characters.SHURYO_HYOKI` | Allied Commander・Enemy Commander | Allied Commander など | 訳案 |  | 戦場の首領の名前の頭の味方首領・敵首領（names.md の `Senjo.Hyoki.*`。`54b5fc5` の `Characters.GUN_HYOKI` から、`14bf37c` で上忍の味方将・敵将の Allied Jonin・Enemy Jonin を外した）、軍は名札の2行目と同じく Forces を省いた、Enemy Commander と Allied Commander Hayate は頭上の名札（160px）を超える見込み（names.md）、試験の上忍の仮の名前は表記でなく上忍の Jonin に番号を続ける（Jonin 1。英語は Jonin と番号の間に空白を入れる。names.md の `Senjo.NameBango`） |
 | 部隊 | `Butai` | Unit | unit | 訳案 |  | Squad は Avoid にある |
