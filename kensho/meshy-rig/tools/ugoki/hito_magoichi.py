@@ -9,8 +9,9 @@
   続けて当たる時刻の並び）
 """
 
-from hito import DEFAULTS, GROUPS, K, P, Clip
-from hito_clips import furi_no_kagi, furi_no_karada, kamae, mawaru
+from hito import K, P, Clip
+from hito_clips import furi_no_karada, kamae, mawaru
+from hito_fumikomi import aida
 
 # 手の向き（指の向き = 銃口の向き, 掌の向く向き）。o 外・u 上・f 前
 NERAU = ((0, 0.05, 1), (-1, 0, 0))  # 前へ構えた銃（銃口は前、掌は内）
@@ -60,12 +61,6 @@ def magoichi(h):
     ), r=((-0.6, -0.5, -0.6), (0, -1, 0.1)), l=SAGERU)
     j_sugi = P(j_nuki, hy=-0.23, hyaw=j_nuki["hyaw"] + 4, cyaw=j_nuki["cyaw"] + 9, ro=-0.56, ru=-0.48)
 
-    def j_aida(a, b, koshi, mune, ude, **over):
-        # 姿 a から b への間の姿。腰・胸・ほか（腕と頭）の進み具合を分けて、腰から先に回す
-        w = {c: (koshi if c in GROUPS["hips"] else mune if c in GROUPS["chest"] else ude) for c in DEFAULTS}
-        va, vb = {**DEFAULTS, **a}, {**DEFAULTS, **b}
-        return P({c: va[c] + (vb[c] - va[c]) * w[c] for c in DEFAULTS}, **over)
-
     def j_ashi(lf, lu, lp, rf, ru, rp):
         # 足。前後は始めに立っていた地面からの値（Clip の adv）。左が踏み込む足、右が蹴る足
         return dict(lgf=lf, lgu=lu, lgp=lp, rgf=rf, rgu=ru, rgp=rp)
@@ -76,34 +71,37 @@ def magoichi(h):
         K(0.1, j_shita, hy=-0.2, hyaw=-18, cyaw=-16, hpitch=16, **j_ashi(0.22, 0, 0, -0.2, 0, 16)),
         K(0.23, j_kaburi, **j_ashi(0.22, 0, 10, -0.2, 0, 14)),
         K(0.335, j_tame, **j_ashi(0.22, 0, 24, -0.2, 0, 20)),
-        K(0.385, j_aida(j_tame, j_ataru, 0.6, 0.42, 0.25, ro=0.58, ru=0.32, rf=0.34), **j_ashi(0.72, 0.13, 8, -0.2, 0, 40)),
-        K(0.42, j_aida(j_tame, j_ataru, 0.92, 0.8, 0.62, ro=0.36, ru=0.14, rf=0.8), **j_ashi(1.06, 0.07, 4, -0.16, 0.03, 54)),
+        K(0.385, aida(j_tame, j_ataru, 0.6, 0.42, 0.25, ro=0.58, ru=0.32, rf=0.34), **j_ashi(0.72, 0.13, 8, -0.2, 0, 40)),
+        K(0.42, aida(j_tame, j_ataru, 0.92, 0.8, 0.62, ro=0.36, ru=0.14, rf=0.8), **j_ashi(1.06, 0.07, 4, -0.16, 0.03, 54)),
         K(0.45, j_ataru, **j_ashi(1.2, 0.01, 0, 0.1, 0.08, 56)),
-        K(0.51, j_aida(j_ataru, j_nuki, 0.9, 0.85, 0.85), **j_ashi(1.2, 0, 0, 0.46, 0, 46)),
+        K(0.51, aida(j_ataru, j_nuki, 0.9, 0.85, 0.85), **j_ashi(1.2, 0, 0, 0.46, 0, 46)),
         K(0.53, j_nuki, **j_ashi(1.2, 0, 0, 0.46, 0, 46)),
         K(0.6, j_sugi, **j_ashi(1.2, 0, 0, 0.46, 0, 44)),
-        K(0.7, j_aida(j_sugi, j_shita, 0.45, 0.45, 0.45), **j_ashi(1.2, 0, 0, 0.56, 0.06, 30)),
-        K(0.75, j_aida(j_sugi, j_shita, 0.75, 0.75, 0.75), **j_ashi(1.12, 0.07, 6, 0.624, 0, 22)),
+        K(0.7, aida(j_sugi, j_shita, 0.45, 0.45, 0.45), **j_ashi(1.2, 0, 0, 0.56, 0.06, 30)),
+        K(0.75, aida(j_sugi, j_shita, 0.75, 0.75, 0.75), **j_ashi(1.12, 0.07, 6, 0.624, 0, 22)),
         K(0.8, j_shita, **j_ashi(1.044, 0, 0, 0.624, 0, 16)),
     ], utsu=0.45, fps=60, lag=dict(hips=-0.02, chest=-0.01, left=0.03, head=0.02), adv=(0.355, 0.495, J_FUMU), memo="孫市の通常 1 段目（MagoichiJudai）。銃床打ち。沈んで勢いを受け、肩の銃を返して右の高い所へ振りかぶり、左足を上げて大きく踏み込み、腰から先に回して右の上から左の下へ殴り、後ろ足を引き付ける")
 
     # ----- 通常 2 段目（MagoichiNicho。0.85 秒、0.35 と 0.5 で当たる。細い直線 長さ 22・幅 3）二丁撃ち -----
     # 両手の銃を前へそろえて構え、右・左と 1 発ずつ撃つ（撃った腕が反動で跳ね上がり、体が少し後ろへ揺れる）。構えを解く
     n_kamae = M(soroe, r=NERAU, l=NERAU)
-    n_migi = M(P(soroe, hz=0.0, cpitch=-5, ru=0.12, rf=0.84), r=HANE, l=NERAU)
-    n_hidari = M(P(soroe, hz=-0.02, cpitch=-6, ru=-0.06, rf=0.88, lu=0.12, lf=0.84), r=NERAU, l=HANE)
+    # 撃った側の肩が後ろへ持っていかれ、膝で受ける
+    n_migi = M(P(soroe, hy=-0.11, hz=-0.02, hyaw=-5, cyaw=-15, croll=-5, cpitch=-6, hdyaw=3, ru=0.2, rf=0.78), r=HANE, l=NERAU)
+    n_hidari = M(P(soroe, hy=-0.12, hz=-0.05, hyaw=5, cyaw=15, croll=5, cpitch=-8, hdyaw=-3, ru=-0.06, rf=0.88, lu=0.2, lf=0.78), r=NERAU, l=HANE)
     nicho = Clip("MagoichiNicho", 0.85, [
-        K(0.0, tachi),
-        K(0.2, n_kamae),
-        K(0.33, n_kamae, hy=-0.09),
-        K(0.35, n_kamae),
-        K(0.4, n_migi),
-        K(0.48, n_kamae, ru=-0.08),
-        K(0.5, n_kamae),
-        K(0.55, n_hidari),
-        K(0.72, n_kamae, hy=-0.06),
-        K(0.85, tachi),
-    ], utsu=[0.35, 0.5], memo="孫市の通常 2 段目（MagoichiNicho）。二丁撃ち。両手の銃を前へそろえて構え、右・左と 1 発ずつ撃つ。撃った腕が反動で跳ね上がる")
+        K(0.0, tachi, hy=-0.1, hpitch=6),
+        K(0.1, aida(tachi, n_kamae, 0.3, 0.4, 0.35), hy=-0.14, lgf=0.16, lgu=0.07),
+        K(0.22, n_kamae, hy=-0.06, cpitch=-5, lgf=0.2),
+        K(0.32, n_kamae, hy=-0.12, hz=0.06, lgf=0.2),
+        K(0.35, n_kamae, hy=-0.12, hz=0.06, lgf=0.2),
+        K(0.395, n_migi, lgf=0.2),
+        K(0.47, n_kamae, hy=-0.1, cyaw=4, ru=-0.1, lgf=0.2),
+        K(0.5, n_kamae, hy=-0.11, cyaw=2, lgf=0.2),
+        K(0.545, n_hidari, lgf=0.2),
+        K(0.65, n_kamae, hy=-0.05, hz=-0.02, cyaw=-3, ru=-0.16, lu=-0.18, lgf=0.2, hdpitch=-6),
+        K(0.76, aida(n_kamae, tachi, 0.55, 0.5, 0.5), hy=-0.09, lgf=0.15, lgu=0.05),
+        K(0.85, tachi, hy=-0.06),
+    ], utsu=[0.35, 0.5], fps=60, memo="孫市の通常 2 段目（MagoichiNicho）。二丁撃ち。両手の銃を前へそろえて構え、右・左と 1 発ずつ撃つ。撃った腕が反動で跳ね上がる")
 
     # ----- 通常 3 段目（MagoichiRensha。1.95 秒、0.6・0.72・0.84・0.96 で当たる。前の扇 半径 14・90 度）乱れ撃ち -----
     # 低く構えて二丁を右・左・右と振りながら撃ち（扇の右・左・右）、締めの 0.96 で二丁を正面にそろえて撃つ（反動で両腕が
@@ -112,27 +110,35 @@ def magoichi(h):
         # muki は銃口を振る向き（+ で体の右、- で左。o の向きで書く）、hane は反動の跳ね
         yubi = (-muki * 0.4, 0.05 + hane, 0.9)
         return M(P(
-            soroe, hy=-0.16, hpitch=8, cyaw=-muki * 20,
+            soroe, hy=-0.16, hz=-0.05 * hane, hx=-0.06 * muki, hroll=-5 * muki, hpitch=8, hyaw=-muki * 8, cyaw=-muki * 22, croll=-muki * 5,
+            lgo=0.04, rgo=0.06,
             ro=-0.1 - muki * 0.3, ru=-0.1 + hane * 0.3, rf=0.86, relb=40, relbz=0.0,
             lo=-0.1 + muki * 0.3, lu=-0.1 + hane * 0.3, lf=0.86, lelb=40, lelbz=0.0,
         ), r=(yubi, (-1, 0, 0)), l=((muki * 0.4, 0.05 + hane, 0.9), (-1, 0, 0)))
 
     r_shime = M(P(soroe, hy=-0.1, hz=-0.06, hpitch=0, cpitch=-10, hdpitch=-8, ru=0.2, lu=0.2, rf=0.8, lf=0.8, rgf=-0.24, rgp=26), r=HANE, l=HANE)
+    # 低く沈んで左右の足へ体重を移しながら撃ち、締めの反動で両足が浮いて半歩下がる
+    r_soru = P(r_shime, hy=-0.02, hz=-0.1, cpitch=-15, ru=0.3, lu=0.3)
     rensha = Clip("MagoichiRensha", 1.95, [
-        K(0.0, tachi),
-        K(0.3, r_utsu(0.0, 0.0)),
-        K(0.55, r_utsu(0.6, 0.0)),
-        K(0.6, r_utsu(0.6, 0.0)),
-        K(0.65, r_utsu(0.3, 0.4)),
-        K(0.72, r_utsu(-0.6, 0.0)),
-        K(0.77, r_utsu(-0.3, 0.4)),
-        K(0.84, r_utsu(0.6, 0.0)),
-        K(0.9, r_utsu(0.2, 0.2)),
-        K(0.96, r_utsu(0.0, 0.0)),
-        K(1.04, r_shime),
-        K(1.6, r_shime, hy=-0.08, ru=0.1, lu=0.1),
-        K(1.8, tachi, hy=-0.05),
-        K(1.95, tachi),
+        K(0.0, tachi, hy=-0.08),
+        K(0.14, tachi, hy=-0.18, hpitch=8, cyaw=-12, lgf=0.12),
+        K(0.24, aida(tachi, r_utsu(0.0, 0.0), 0.5, 0.45, 0.4), lgf=0.16, lgu=0.08, hy=-0.08),
+        K(0.36, r_utsu(0.0, 0.0), hy=-0.18),
+        K(0.54, r_utsu(0.6, 0.0), hy=-0.21),
+        K(0.6, r_utsu(0.6, 0.0), hy=-0.21),
+        K(0.65, r_utsu(0.3, 0.4), hy=-0.13),
+        K(0.72, r_utsu(-0.6, 0.0), hy=-0.2),
+        K(0.77, r_utsu(-0.3, 0.4), hy=-0.13),
+        K(0.84, r_utsu(0.6, 0.0), hy=-0.2),
+        K(0.89, r_utsu(0.2, 0.3), hy=-0.14),
+        K(0.96, r_utsu(0.0, 0.0), hy=-0.2, hz=0.06),
+        K(1.03, r_soru, lgf=0.1, lgu=0.07, rgf=-0.24, rgu=0.06),
+        K(1.12, r_shime, hy=-0.2, hz=-0.1, hpitch=6, cpitch=-4, lgf=0.04, rgf=-0.32, ru=0.14, lu=0.14),
+        K(1.3, r_shime, hy=-0.1, hz=-0.1, cpitch=-9, lgf=0.04, rgf=-0.32, ru=0.2, lu=0.2),
+        K(1.58, r_shime, hy=-0.14, hz=-0.09, cpitch=-6, hdyaw=6, lgf=0.04, rgf=-0.32, ru=0.08, lu=0.06),
+        K(1.7, aida(r_shime, tachi, 0.45, 0.4, 0.35), lgf=0.04, rgf=-0.2, rgu=0.06),
+        K(1.82, aida(r_shime, tachi, 0.8, 0.75, 0.75), hy=-0.1, lgf=0.07, lgu=0.04, rgf=-0.08),
+        K(1.95, tachi, hy=-0.05),
     ], utsu=[0.6, 0.72, 0.84, 0.96], fps=60, memo="孫市の通常 3 段目（MagoichiRensha）。乱れ撃ち。低く構えて二丁を右・左・右と振りながら撃ち、締めに二丁を正面にそろえて撃つ。反動で両腕が大きく跳ねて半歩下がる")
 
     # ----- チャージ（MagoichiKomeuchi。2.4 秒、1.2 で当たる。直線 長さ 30・幅 6）込め撃ち -----

@@ -15,7 +15,8 @@
 import math
 
 from hito import K, P, Clip
-from hito_clips import SOTO_SHITA, furi_no_kagi, furi_no_karada, kamae, ken, mawaru
+from hito_clips import SOTO_SHITA, furi_no_karada, kamae, ken, mawaru
+from hito_fumikomi import aida, fumikomu
 
 # 手の向き（指の向き, 掌の向く向き）。o 外・u 上・f 前
 KUGI = ((-0.3, 0.5, 0.8), (-0.85, 0.1, 0.3))  # 胸の前で釘をつまむ左手（指は内・上・前、掌は内）
@@ -54,27 +55,27 @@ def seori(h):
     sugu = P(tachi, hyaw=0, cyaw=0, hdyaw=0, hdroll=0)
     hiraku = dict(lo=0.6, lu=-0.45, lf=0.15, lelb=40, lelbz=0.6)  # 振る間、外へ開いて釣り合いを取る左腕
 
+    mae_ude = dict(lo=0.4, lu=-0.3, lf=0.6, lelb=45, lelbz=0.2)  # 振りかぶりで前へ出して釣り合いを取る左腕
+    ushiro_ude = dict(lo=0.6, lu=-0.45, lf=-0.25, lelb=60, lelbz=0.9)  # 当たりで後ろへ引く左腕
+    # 踏み込みの距離（Config.luau の Fumikomi）÷ 脚の長さ 2.12。木槌の重さに引かれて、当たった後も大きく沈む
+    f15, f10 = 1.5 / 2.12, 1.0 / 2.12
+    kuse = dict(shizumi=1.2, kaeshi=1.5, takasa=0.12)
+
     # ----- 通常 1 段目（SeoriUchi。0.8 秒、0.45 で当たる。前の箱 7×6）木槌打ち -----
     # 木槌を右の頭の上の後ろへ振り上げ、左足を踏み込んで前へまっすぐ打ち下ろす。頭を前の低い所へ振り抜いて残す
     uk, ua, un = furi_no_karada(sugu, 1, "l", fumu=0.24, shizumi=0.12, nobi=0.02)
-    u_kaburi = M(P(uk, ro=0.25, ru=0.75, rf=0.2, relb=95, relbz=0.2, **hiraku), r=ken((0, 0.3, -0.95), (0, 1, 0.1)), l=SOTO_SHITA)
-    u_ataru = M(P(ua, ro=-0.05, ru=-0.2, rf=0.95, relb=50, relbz=0.0, **hiraku), r=ken((0, -0.5, 0.87), (0, 0.2, 1)), l=SOTO_SHITA)
-    u_nuki = M(P(un, ro=0.05, ru=-0.55, rf=0.7, relb=50, relbz=0.0, **hiraku), r=ken((0, -0.85, 0.5), (0, -0.4, 0.9)), l=SOTO_SHITA)
-    uchi = Clip("SeoriUchi", 0.8, furi_no_kagi(
-        0.8, 0.45, tachi, u_kaburi, u_ataru, u_nuki,
-        tame=dict(ru=0.8, cpitch=-8), nokoshi=dict(ru=-0.6, hpitch=12),
-    ), utsu=0.45, furi=(0.3, 0.56), memo="瀬織の通常 1 段目（SeoriUchi）。木槌打ち。木槌を右の頭の上の後ろへ振り上げ、左足を踏み込んで前へまっすぐ打ち下ろし、前の低い所へ振り抜く")
+    u_kaburi = M(P(uk, ro=0.38, ru=0.74, rf=0.2, relb=95, relbz=0.2, **mae_ude), r=ken((0, 0.3, -0.95), (0, 1, 0.1)), l=SOTO_SHITA)
+    u_ataru = M(P(ua, ro=-0.05, ru=-0.2, rf=0.95, relb=50, relbz=0.0, **ushiro_ude), r=ken((0, -0.5, 0.87), (0, 0.2, 1)), l=SOTO_SHITA)
+    u_nuki = M(P(un, ro=-0.1, ru=-0.6, rf=0.68, relb=50, relbz=0.0, **ushiro_ude), r=ken((0, -0.85, 0.5), (0, -0.4, 0.9)), l=SOTO_SHITA)
+    uchi = fumikomu("SeoriUchi", 0.8, 0.45, tachi, u_kaburi, u_ataru, u_nuki, "l", susumu=f15, kuse=dict(kuse, katamuki=0.6), furi=(0.3, 0.56), memo="瀬織の通常 1 段目（SeoriUchi）。木槌打ち。木槌を右の頭の上の後ろへ振り上げ、左足を踏み込んで前へまっすぐ打ち下ろし、前の低い所へ振り抜く")
 
     # ----- 通常 2 段目（SeoriNagi。0.75 秒、0.35 で当たる。前の扇 半径 9・140 度）横薙ぎ -----
     # 打ち下ろした木槌を返して左の腰の後ろへ引き、右足を踏み込んで左から右へ水平に薙ぐ。右の外へ払い抜いて残す
     nk, na, nn = furi_no_karada(sugu, -1, "r", fumu=0.22, shizumi=0.1, nobi=0.0)
-    n_kaburi = M(P(nk, ro=-0.55, ru=-0.35, rf=0.5, relb=45, relbz=0.0, **hiraku), r=ken((-0.85, 0.05, -0.5), (-0.6, 0, 0.8)), l=SOTO_SHITA)
-    n_ataru = M(P(na, ro=0.0, ru=-0.12, rf=0.98, relb=15, relbz=0.0, **hiraku), r=ken((0.5, 0.05, 0.86), (0, 0.1, 1)), l=SOTO_SHITA)
-    n_nuki = M(P(nn, ro=0.75, ru=-0.08, rf=0.5, relb=50, relbz=0.3, **hiraku), r=ken((0.95, 0.05, -0.25), (0.8, 0, 0.6)), l=SOTO_SHITA)
-    nagi = Clip("SeoriNagi", 0.75, furi_no_kagi(
-        0.75, 0.35, tachi, n_kaburi, n_ataru, n_nuki,
-        tame=dict(ro=-0.6, cyaw=50), nokoshi=dict(ro=0.8),
-    ), utsu=0.35, furi=(0.25, 0.46), memo="瀬織の通常 2 段目（SeoriNagi）。横薙ぎ。木槌を返して左の腰の後ろへ引き、右足を踏み込んで左から右へ水平に薙ぎ、右の外へ払い抜く")
+    n_kaburi = M(P(nk, ro=-0.55, ru=-0.5, rf=0.5, relb=45, relbz=0.0, **mae_ude), r=ken((-0.85, 0.05, -0.5), (-0.6, 0, 0.8)), l=SOTO_SHITA)
+    n_ataru = M(P(na, ro=0.0, ru=-0.12, rf=0.98, relb=15, relbz=0.0, **ushiro_ude), r=ken((0.5, 0.05, 0.86), (0, 0.1, 1)), l=SOTO_SHITA)
+    n_nuki = M(P(nn, ro=0.7, ru=0.26, rf=0.5, relb=50, relbz=0.3, **ushiro_ude), r=ken((0.95, 0.05, -0.25), (0.8, 0, 0.6)), l=SOTO_SHITA)
+    nagi = fumikomu("SeoriNagi", 0.75, 0.35, tachi, n_kaburi, n_ataru, n_nuki, "r", muki=-1, susumu=f10, kuse=kuse, furi=(0.25, 0.46), memo="瀬織の通常 2 段目（SeoriNagi）。横薙ぎ。木槌を返して左の腰の後ろへ引き、右足を踏み込んで左から右へ水平に薙ぎ、右の外へ払い抜く")
 
     # ----- 通常 3 段目（SeoriKuiuchi。1.6 秒、0.6 で当たる。足元の円 半径 8）杭打ち -----
     # 木槌を両手で握って頭の上へ上げ（伸び上がる）、0.6 で腰を深く落として足元の前の地面へ真下に打ち下ろす（杭を打つ）。
@@ -86,16 +87,24 @@ def seori(h):
         sugu, hy=-0.34, hz=0.06, hpitch=22, cpitch=18, hdpitch=14,
         lgf=0.2, rgf=-0.16, lgo=0.1, rgo=0.1, rgp=24, lgy=10, rgy=16, **ko_ude,
     ), r=ko_r, l=ko_l)
+    # 沈んでから木槌を引き上げ、左足を浮かせて伸び上がり、踏み込む足と一緒に打ち下ろす。木槌の跳ね返りに体が持ち上がり、もう一度沈む
+    k_shizumi = P(tachi, hy=-0.2, hpitch=14, cpitch=12, hdpitch=8)
+    k_nobi = P(k_age, hy=0.02, hz=-0.07, hpitch=-7, cpitch=-13, ru=0.8, lu=0.725, lgf=0.14, lgu=0.12, lgo=0.05, lgp=10)
     kuiuchi = Clip("SeoriKuiuchi", 1.6, [
         K(0.0, tachi),
-        K(0.3, k_age),
-        K(0.5, k_age, hy=0.01, ru=0.8, lu=0.725),
+        K(0.14, k_shizumi),
+        K(0.36, k_age, lgf=0.06, lgu=0.04, rgf=-0.12),
+        K(0.49, k_nobi, rgf=-0.16),
+        K(0.555, aida(k_nobi, k_utsu, 0.6, 0.48, 0.6, True), lgf=0.18, lgu=0.07, rgf=-0.16),
         K(0.6, k_utsu),
-        K(0.68, k_utsu, hy=-0.37),
-        K(1.15, k_utsu, hy=-0.35, hdpitch=18),
-        K(1.42, tachi, hy=-0.06),
+        K(0.67, k_utsu, hy=-0.4, hpitch=26, cpitch=21),
+        K(0.79, k_utsu, hy=-0.29, hpitch=16, cpitch=13, hdpitch=10),
+        K(0.94, k_utsu, hy=-0.37, hpitch=23, cpitch=18, hdpitch=16),
+        K(1.18, k_utsu, hy=-0.34, hpitch=21, hdpitch=20, croll=-3),
+        K(1.33, aida(k_utsu, tachi, 0.45, 0.4, 0.35), lgu=0.06, rgf=-0.16),
+        K(1.45, tachi, hy=-0.09, rgf=-0.1, rgu=0.03),
         K(1.6, tachi),
-    ], utsu=0.6, furi=(0.5, 0.68), memo="瀬織の通常 3 段目（SeoriKuiuchi）。杭打ち。木槌を両手で握って頭の上へ上げ、腰を深く落として足元の前の地面へ真下に打ち下ろす。低い姿のまま地面を見て残す")
+    ], utsu=0.6, furi=(0.5, 0.68), fps=60, lag=dict(hips=-0.02, chest=-0.01, head=0.02), memo="瀬織の通常 3 段目（SeoriKuiuchi）。杭打ち。木槌を両手で握って頭の上へ上げ、腰を深く落として足元の前の地面へ真下に打ち下ろす。低い姿のまま地面を見て残す")
 
     # ----- チャージ（SeoriHarae。2.4 秒、1.2 で当たる。前の箱 14×8）祓え打ち -----
     # 木槌を両手で背まで大きく振りかぶって反り（頭は背の後ろへ垂れる）、溜めながら木槌を小さく震わせ、1.2 で左足を大きく

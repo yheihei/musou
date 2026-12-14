@@ -9,7 +9,8 @@
 """
 
 from hito import K, P, Clip
-from hito_clips import KOSHI, SOTO_SHITA, UE_UCHI, furi_no_kagi, furi_no_karada, kamae, mawaru
+from hito_clips import KOSHI, SOTO_SHITA, UE_UCHI, furi_no_karada, kamae, mawaru
+from hito_fumikomi import fumikomu
 
 # 手の向き（指の向き, 掌の向く向き）。o 外・u 上・f 前
 MOTSU = ((-0.1, 0.9, 0.4), (-0.95, 0, 0.2))  # 筆を立てて持つ右手（筆先は上・前、掌は内）
@@ -29,42 +30,41 @@ def ichiya(h):
     sugu = P(tachi, hyaw=0, cyaw=0, hdyaw=0)
     hiraku = dict(lo=0.66, lu=-0.42, lf=0.2, lelb=40, lelbz=0.5)  # 振る間、外へ開いて釣り合いを取る左腕
 
+    mae_ude = dict(lo=0.4, lu=-0.3, lf=0.6, lelb=45, lelbz=0.2)  # 振りかぶりで前へ出して釣り合いを取る左腕
+    ushiro_ude = dict(lo=0.66, lu=-0.36, lf=-0.3, lelb=60, lelbz=0.9)  # 当たりで後ろへ引く左腕
+    # 踏み込みの距離（Config.luau の Fumikomi）÷ 脚の長さ 1.68。筆の勢いで体ごと大きく傾き、軽く高く足を上げる
+    f15, f10 = 1.5 / 1.68, 1.0 / 1.68
+    kuse = dict(katamuki=1.3, kaeshi=1.3, takasa=0.15)
+
     # ----- 通常 1 段目（IchiyaHarai。0.75 秒、0.4 で当たる。前の箱 8×6）筆払い -----
     # 筆を右の頭の横へ高く振りかぶり（入り）、左足を踏み込んで右上から左下へ斜めに大きく払う（送り）。左の腰の下へ払い抜く
     hk, ha, hn = furi_no_karada(sugu, 1, "l", fumu=0.24, shizumi=0.1, nobi=0.0)
     h_kaburi = M(P(
-        hk, ro=0.5, ru=0.56, rf=0.6, relb=75, relbz=0.2, **hiraku,
+        hk, ro=0.5, ru=0.56, rf=0.6, relb=75, relbz=0.2, **mae_ude,
     ), r=((0.3, 0.6, -0.75), (0.95, 0, 0.3)), l=SOTO_SHITA)
     h_ataru = M(P(
-        ha, ro=-0.1, ru=-0.24, rf=0.95, relb=55, relbz=0.0, **hiraku,
+        ha, ro=-0.1, ru=-0.24, rf=0.95, relb=55, relbz=0.0, **ushiro_ude,
     ), r=((-0.3, -0.3, 0.9), (-0.95, 0, -0.3)), l=SOTO_SHITA)
     h_nuki = M(P(
-        hn, ro=-0.56, ru=-0.62, rf=0.46, relb=40, relbz=0.0, **hiraku,
+        hn, ro=-0.56, ru=-0.62, rf=0.46, relb=40, relbz=0.0, **ushiro_ude,
     ), r=((-0.6, -0.7, 0.4), (-0.4, 0, -0.9)), l=SOTO_SHITA)
-    harai = Clip("IchiyaHarai", 0.75, furi_no_kagi(
-        0.75, 0.4, tachi, h_kaburi, h_ataru, h_nuki,
-        tame=dict(ru=0.6, cyaw=-50), nokoshi=dict(ru=-0.66, hpitch=12),
-    ), utsu=0.4, furi=(0.3, 0.5), memo="イチヤの通常 1 段目（IchiyaHarai）。筆払い。筆を右の頭の横へ高く振りかぶり、左足を踏み込んで右上から左下へ斜めに大きく払い、左の腰の下へ払い抜く")
+    harai = fumikomu("IchiyaHarai", 0.75, 0.4, tachi, h_kaburi, h_ataru, h_nuki, "l", susumu=f15, kuse=kuse, furi=(0.3, 0.5), memo="イチヤの通常 1 段目（IchiyaHarai）。筆払い。筆を右の頭の横へ高く振りかぶり、左足を踏み込んで右上から左下へ斜めに大きく払い、左の腰の下へ払い抜く")
 
     # ----- 通常 2 段目（IchiyaHane。0.75 秒、0.35 で当たる。前の扇 半径 10・100 度）撥ね筆 -----
     # 左の腰の下の筆を返して低く沈み、右足を踏み込んで左下から右上へ撥ね上げる（墨が扇に飛ぶ）。つま先で伸び上がって右の上へ抜く
     nk, na, nn = furi_no_karada(sugu, -1, "r", fumu=0.22, shizumi=0.12, nobi=0.0)
     n_kaburi = M(P(
         nk, hy=sugu["hy"] - 0.08, hpitch=8,
-        ro=-0.6, ru=-0.6, rf=0.4, relb=40, relbz=0.0, **hiraku,
+        ro=-0.6, ru=-0.6, rf=0.4, relb=40, relbz=0.0, **mae_ude,
     ), r=((-0.7, -0.5, 0.5), (0, -0.7, -0.7)), l=SOTO_SHITA)
     n_ataru = M(P(
-        na, ro=0.0, ru=-0.1, rf=0.98, relb=55, relbz=0.0, **hiraku,
+        na, ro=0.0, ru=-0.1, rf=0.98, relb=55, relbz=0.0, **ushiro_ude,
     ), r=((0.4, 0.3, 0.86), (0, 0.95, -0.3)), l=SOTO_SHITA)
     n_nuki = M(P(
         nn, hy=sugu["hy"] - 0.02, hpitch=2, cpitch=-6, hdpitch=-8,
-        ro=0.6, ru=0.24, rf=0.66, relb=75, relbz=0.3, **hiraku,
-        rgp=30,
+        ro=0.6, ru=0.4, rf=0.6, relb=75, relbz=0.3, **ushiro_ude,
     ), r=((0.7, 0.6, 0.3), (0.3, 0.1, -0.95)), l=SOTO_SHITA)
-    hane = Clip("IchiyaHane", 0.75, furi_no_kagi(
-        0.75, 0.35, tachi, n_kaburi, n_ataru, n_nuki,
-        tame=dict(ru=-0.64, cyaw=50), nokoshi=dict(ru=0.3),
-    ), utsu=0.35, furi=(0.25, 0.46), memo="イチヤの通常 2 段目（IchiyaHane）。撥ね筆。左の腰の下の筆を返して低く沈み、右足を踏み込んで左下から右上へ撥ね上げ、つま先で伸び上がって右の上へ抜く")
+    hane = fumikomu("IchiyaHane", 0.75, 0.35, tachi, n_kaburi, n_ataru, n_nuki, "r", muki=-1, susumu=f10, kuse=dict(kuse, shizumi=0.7), furi=(0.25, 0.46), memo="イチヤの通常 2 段目（IchiyaHane）。撥ね筆。左の腰の下の筆を返して低く沈み、右足を踏み込んで左下から右上へ撥ね上げ、つま先で伸び上がって右の上へ抜く")
 
     # ----- 通常 3 段目（IchiyaHitofude。1.6 秒、0.6 で当たる。前の直線 長さ 18・幅 4）一筆書き -----
     # 筆を右の後ろへ大きく引いて右へひねり、左足を大きく踏み込んで低く沈み、筆先を地面すれすれに前へまっすぐ走らせる。
@@ -81,16 +81,9 @@ def ichiya(h):
         lgf=0.56, lgy=6, rgf=-0.16, rgp=40,
     ), r=SHITA_MAE, l=SOTO_SHITA)
     f_nuki = M(P(f_ataru, hy=-0.34, hz=0.43, ru=-0.5, rf=0.84), r=((0, -0.4, 0.92), (-1, 0, 0)), l=SOTO_SHITA)
-    hitofude = Clip("IchiyaHitofude", 1.6, [
-        K(0.0, tachi),
-        K(0.22, f_hiku),
-        K(0.48, f_hiku, hy=-0.16, cyaw=-52, ro=0.64),
-        K(0.6, f_ataru),
-        K(0.7, f_nuki),
-        K(1.2, f_nuki, hy=-0.3, hpitch=18),
-        K(1.42, tachi, hy=-0.06),
-        K(1.6, tachi),
-    ], utsu=0.6, furi=(0.48, 0.72), memo="イチヤの通常 3 段目（IchiyaHitofude）。一筆書き。筆を右の後ろへ大きく引いてひねり、左足を大きく踏み込んで低く沈み、筆先を地面すれすれに前へまっすぐ走らせる。伸ばし切った低い姿で見送る")
+    hitofude = fumikomu(
+        "IchiyaHitofude", 1.6, 0.6, tachi, f_hiku, f_ataru, f_nuki, "l", kuse=dict(kuse, mae=0.56, katamuki=0.7, nokoshi=1.12), furi=(0.48, 0.72),
+        memo="イチヤの通常 3 段目（IchiyaHitofude）。一筆書き。筆を右の後ろへ大きく引いてひねり、左足を大きく踏み込んで低く沈み、筆先を地面すれすれに前へまっすぐ走らせる。伸ばし切った低い姿で見送る")
 
     # ----- チャージ（IchiyaOmoji。2.4 秒、1.2 で当たる。前の直線 長さ 28・幅 7）大筆の一文字 -----
     # 前の宙へ大筆で漢字一字（伝）を素早く書き（#487。わいへい 2026-12-10「チャージ攻撃時は素早く漢字を描いてその漢字が

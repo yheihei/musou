@@ -870,6 +870,7 @@ export type KataHadeDanDef = {
 	Hikari: number,
 	Tsuzuku: number,
 	Senko: number,
+	SenkoMae: number,
 	Wa: number,
 	Tsuchi: number,
 	Hibana: number,
@@ -6349,7 +6350,9 @@ local Config: Config = {
 	-- Dan は技の重さ（型の Charge がチャージ、MusouHatsudo が乱舞、ほかは通常）ごとの値:
 	-- - 予兆（予備動作の間）: Aura は体から昇る光の粒の 1 秒の数、AuraOkisa はその大きさ、Atsume は体へ集まる粒の 1 秒の数（予備動作の
 	--   終わりへ向けて増える）、Hikari は体の明かりの明るさ、Tsuzuku は当たりの間も残す光の粒の割合（0 なら発動で止める）
-	-- - 発動（予備動作の明け）: Senko は体の閃光の玉の直径、Wa は地面に広がる衝撃の輪の、判定の半径に対する割合（判定の外へは
+	-- - 発動（予備動作の明け）: Senko は体の閃光の玉の直径、SenkoMae は玉の中心を胸から体の前へずらす距離（負は背中の
+	--   側。通常の型は、当たった瞬間の振りを玉で隠さないよう背中の側で光らせる。2026-12-14 本人の「広げて、光の玉もずらす」。
+	--   相手の側 +3 は、プレイヤーの後ろから見る普段のカメラで胴に重なった）、Wa は地面に広がる衝撃の輪の、判定の半径に対する割合（判定の外へは
 	--   描かない）、Tsuchi は土煙の粒の数
 	-- - 当たり（サーバーが当てたと決めた当たりだけ）: Hibana は火花の粒の数、HibanaOkisa はその大きさ。当たった体は HikariByo 秒だけ
 	--   人物の色に光る（透明度 HikariToumei）
@@ -6369,6 +6372,7 @@ local Config: Config = {
 				Hikari = 1.5,
 				Tsuzuku = 0,
 				Senko = 4,
+				SenkoMae = -2.5,
 				Wa = 0.6,
 				Tsuchi = 3,
 				Hibana = 5,
@@ -6384,6 +6388,7 @@ local Config: Config = {
 				Hikari = 3,
 				Tsuzuku = 0,
 				Senko = 7,
+				SenkoMae = 0,
 				Wa = 0.85,
 				Tsuchi = 6,
 				Hibana = 8,
@@ -6399,6 +6404,7 @@ local Config: Config = {
 				Hikari = 5,
 				Tsuzuku = 0.4,
 				Senko = 10,
+				SenkoMae = 0,
 				Wa = 1,
 				Tsuchi = 9,
 				Hibana = 12,

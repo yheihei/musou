@@ -9,7 +9,8 @@
 """
 
 from hito import K, P, Clip
-from hito_clips import MAE_SHITA, SOTO_SHITA, UE_UCHI, furi_no_kagi, furi_no_karada, kamae, mawaru
+from hito_clips import MAE_SHITA, SOTO_SHITA, UE_UCHI, furi_no_karada, kamae, mawaru
+from hito_fumikomi import fumikomu
 
 # 手の向き（指の向き, 掌の向く向き）。o 外・u 上・f 前
 DAKU = ((-0.2, 0.95, 0.2), (-0.95, -0.2, -0.1))  # 巻物を胸の前に縦に抱える右手（指は上、掌は内）
@@ -29,6 +30,10 @@ def nagisa(h):
     sugu = P(tachi, hyaw=0, cyaw=0, hdyaw=0)  # 半身を抜いた立ち（振る型の土台）
     ushiro = dict(lo=0.6, lu=-0.6, lf=-0.2, lelb=40, lelbz=0.8)  # 振る間、外・後ろへ流す左腕
 
+    # 踏み込みの距離（Config.luau の Fumikomi）÷ 脚の長さ 1.96。しなやかに、深めに行き過ぎる
+    f15, f10 = 1.5 / 1.96, 1.0 / 1.96
+    kuse = dict(kaeshi=1.2)
+
     # ----- 通常 1 段目（NagisaUchi。0.75 秒、0.4 で当たる。前の箱 8×6）巻物打ち -----
     # 巻いたままの巻物を右の腰へ引いて身を縮め、右足を踏み込んで、胸の高さへまっすぐ突き出す。伸び切った姿を残す
     u_hiku = M(P(
@@ -44,33 +49,22 @@ def nagisa(h):
         rgf=0.48, rgy=8, lgf=-0.1, lgp=30,
     ), r=TSUKU, l=SOTO_SHITA)
     u_nuki = M(P(u_ataru, hy=-0.18, hz=0.35, cyaw=34, ru=-0.1, rf=0.96), r=TSUKU, l=SOTO_SHITA)
-    uchi = Clip("NagisaUchi", 0.75, [
-        K(0.0, tachi),
-        K(0.16, u_hiku),
-        K(0.3, u_hiku, hy=-0.14, cyaw=-36, ro=0.36),
-        K(0.4, u_ataru),
-        K(0.48, u_nuki),
-        K(0.64, u_nuki, hy=-0.16, ru=-0.2),
-        K(0.75, tachi),
-    ], utsu=0.4, furi=(0.3, 0.5), memo="凪紗の通常 1 段目（NagisaUchi）。巻物打ち。巻いたままの巻物を右の腰へ引いて身を縮め、右足を踏み込んで胸の高さへまっすぐ突き出す")
+    uchi = fumikomu("NagisaUchi", 0.75, 0.4, tachi, u_hiku, u_ataru, u_nuki, "r", susumu=f15, kuse=dict(kuse, katamuki=0.6), yumi=False, furi=(0.3, 0.5), memo="凪紗の通常 1 段目（NagisaUchi）。巻物打ち。巻いたままの巻物を右の腰へ引いて身を縮め、右足を踏み込んで胸の高さへまっすぐ突き出す")
 
     # ----- 通常 2 段目（NagisaHarai。0.75 秒、0.35 で当たる。前の扇 半径 10・140 度）巻物払い -----
     # 巻物をほどいて右の外へ大きく振りかぶり（左手は胸の前で端を放す）、左足を踏み込んで右から左へ水平に薙ぐ。左の外へ振り抜く
     hk, ha, hn = furi_no_karada(sugu, 1, "l", fumu=0.2, shizumi=0.1, nobi=0.0)
     h_kaburi = M(P(
-        hk, ro=0.72, ru=0.06, rf=0.1, relb=70, relbz=0.6,
+        hk, ro=0.68, ru=0.36, rf=0.14, relb=75, relbz=0.5,
         lo=-0.3, lu=-0.3, lf=0.6, lelb=40, lelbz=0.0,
-    ), r=((0.6, 0.1, -0.78), (0.78, 0, 0.6)), l=((0, 0.6, 0.8), (-1, 0, 0)))
+    ), r=((0.5, 0.4, -0.75), (0.78, 0, 0.6)), l=((0, 0.6, 0.8), (-1, 0, 0)))
     h_ataru = M(P(
         ha, ro=-0.06, ru=-0.12, rf=0.98, relb=60, relbz=0.0, **ushiro,
     ), r=TSUKU, l=SOTO_SHITA)
     h_nuki = M(P(
-        hn, ro=-0.62, ru=-0.04, rf=0.62, relb=50, relbz=0.0, **ushiro,
-    ), r=((-0.8, 0.1, 0.58), (-0.58, 0, -0.8)), l=SOTO_SHITA)
-    harai = Clip("NagisaHarai", 0.75, furi_no_kagi(
-        0.75, 0.35, tachi, h_kaburi, h_ataru, h_nuki,
-        tame=dict(ro=0.76, cyaw=-50), nokoshi=dict(ro=-0.66, hpitch=12),
-    ), utsu=0.35, furi=(0.25, 0.46), memo="凪紗の通常 2 段目（NagisaHarai）。巻物払い。巻物をほどいて右の外へ大きく振りかぶり、左足を踏み込んで右から左へ水平に薙ぎ、左の外へ振り抜く")
+        hn, ro=-0.54, ru=-0.4, rf=0.62, relb=50, relbz=0.0, **ushiro,
+    ), r=((-0.75, -0.3, 0.58), (-0.58, 0, -0.8)), l=SOTO_SHITA)
+    harai = fumikomu("NagisaHarai", 0.75, 0.35, tachi, h_kaburi, h_ataru, h_nuki, "l", susumu=f10, kuse=kuse, furi=(0.25, 0.46), memo="凪紗の通常 2 段目（NagisaHarai）。巻物払い。巻物をほどいて右の外へ大きく振りかぶり、左足を踏み込んで右から左へ水平に薙ぎ、左の外へ振り抜く")
 
     # ----- 通常 3 段目（NagisaMakiuchi。1.6 秒、0.6 で当たる。前の細い箱 13×4）巻き打ち -----
     # 広げた巻物を両手で右の腰へ巻き戻しながら低く沈んで右へひねり、左足を大きく踏み込んで両手で前へまっすぐ打ち出す。
@@ -88,16 +82,9 @@ def nagisa(h):
         lgf=0.56, lgy=6, rgf=-0.16, rgp=36,
     ), r=TSUKU, l=((0, 0.05, 1), (1, 0, 0)))
     m_nuki = M(P(m_ataru, hy=-0.33, hz=0.44, rf=0.95, lf=0.94, ru=-0.12, lu=-0.16))
-    makiuchi = Clip("NagisaMakiuchi", 1.6, [
-        K(0.0, tachi),
-        K(0.2, m_maku),
-        K(0.48, m_maku, hy=-0.26, cyaw=-48, hyaw=-36),
-        K(0.6, m_ataru),
-        K(0.7, m_nuki),
-        K(1.2, m_nuki, hy=-0.3, hpitch=14),
-        K(1.42, tachi, hy=-0.08, hpitch=6, cpitch=10, hdpitch=14),
-        K(1.6, tachi),
-    ], utsu=0.6, furi=(0.48, 0.72), memo="凪紗の通常 3 段目（NagisaMakiuchi）。巻き打ち。広げた巻物を両手で右の腰へ巻き戻しながら低く沈んでひねり、左足を大きく踏み込んで両手で前へまっすぐ打ち出す。伸ばし切った低い姿を残す")
+    makiuchi = fumikomu(
+        "NagisaMakiuchi", 1.6, 0.6, tachi, m_maku, m_ataru, m_nuki, "l", kuse=dict(kuse, mae=0.56, katamuki=0.6, nokoshi=1.12), yumi=False, furi=(0.48, 0.72),
+        memo="凪紗の通常 3 段目（NagisaMakiuchi）。巻き打ち。広げた巻物を両手で右の腰へ巻き戻しながら低く沈んでひねり、左足を大きく踏み込んで両手で前へまっすぐ打ち出す。伸ばし切った低い姿を残す")
 
     # ----- チャージ（NagisaKagenui。2.4 秒、1.2 で当たる。足元の円 半径 12）影縫い -----
     # 片膝をついて巻物を前の地面へ広げ、胸の前で両手の印を結んで顔を伏せて溜め、両の掌を巻物へ打ちつけて影を噴き上げ、

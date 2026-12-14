@@ -88,7 +88,10 @@ local function hatsudo(
 	-- 閃光の玉（白へ寄せた人物の色）と明かり
 	local tama = dogu.buhin(Vector3.one, color:Lerp(WHITE, 0.45), 0.1)
 	tama.Shape = Enum.PartType.Ball
-	tama.Position = mune
+	-- 体の前後へずらして、振り抜きを隠さない（SenkoMae。負は背中の側）
+	local look = root.CFrame.LookVector
+	local mae = Vector3.new(look.X, 0, look.Z)
+	tama.Position = if mae.Magnitude > 0.01 then mune + mae.Unit * dan.SenkoMae else mune
 	local akari = Instance.new("PointLight")
 	akari.Color = color
 	akari.Range = math.min(dan.Senko * tsuyosa * 2.5, 60)
