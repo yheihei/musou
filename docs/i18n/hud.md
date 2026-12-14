@@ -1024,7 +1024,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Dankai.Iga4Yodo.Saku` | 陽動の策の名 | 陽動 | Diversion | 訳案 |
 | `Dankai.Iga4Yodo.SakuSeiko` | 陽動の成功 | 尾根の鉄砲が祭壇へ向かない | No ridge guns at the altar | 訳案 |
 | `Dankai.Iga4Yodo.SakuShippai` | 陽動の失敗 | 尾根の鉄砲隊が祭壇へ来る | Ridge guns head to the altar | 訳案 |
-| `Dankai.Iga4Kayaku.Saku` | 火薬の策の名 | 火薬 | Powder | 訳案 |
+| `Dankai.Iga4Kayaku.Saku` | 火薬の策の名（#548。前は 火薬 ／ Powder で、札が「火薬 成功」と出て変だった） | 火薬蔵攻め | Powder Raid | 訳案 |
 | `Dankai.Iga4Kayaku.SakuSeiko` | 火薬の成功 | 鉄砲の込め直しが遅くなる | Their guns reload slower | 訳案 |
 | `Dankai.Iga4Kayaku.SakuShippai` | 火薬の失敗 | 灯を守る時が長くなる | Lamps take longer to guard | 訳案 |
 | `Dankai.Iga4Tomoshibi.Saku` | 四方の灯の名 | 四方の灯 | Altar Lamps | 訳案 |

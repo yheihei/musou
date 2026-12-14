@@ -239,7 +239,7 @@ local gyo: { { string } } = {
 	{ "Dankai.Iga4Yodo.Saku", "陽動", "Diversion" },
 	{ "Dankai.Iga4Yodo.SakuSeiko", "尾根の鉄砲が祭壇へ向かない", "No ridge guns at the altar" },
 	{ "Dankai.Iga4Yodo.SakuShippai", "尾根の鉄砲隊が祭壇へ来る", "Ridge guns head to the altar" },
-	{ "Dankai.Iga4Kayaku.Saku", "火薬", "Powder" },
+	{ "Dankai.Iga4Kayaku.Saku", "火薬蔵攻め", "Powder Raid" },
 	{ "Dankai.Iga4Kayaku.SakuSeiko", "鉄砲の込め直しが遅くなる", "Their guns reload slower" },
 	{ "Dankai.Iga4Kayaku.SakuShippai", "灯を守る時が長くなる", "Lamps take longer to guard" },
 	{ "Dankai.Iga4Tomoshibi.Saku", "四方の灯", "Altar Lamps" },
