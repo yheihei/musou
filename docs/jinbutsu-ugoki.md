@@ -15,6 +15,8 @@
 
 ## 作り方
 
+攻撃の動きを新しく作る・直すときは、先に Skill `ugoki-motion`（`.agents/skills/ugoki-motion/SKILL.md`）を読む。
+
 キーは `kensho/meshy-rig/tools/ugoki/hito_clips.py`、解き方は同じフォルダの `hito.py`。
 リグは `~/musou-work/characters/<id>/rig.rigged_character_glb.glb`（狐白の体は咲耶の体の写しなので咲耶のリグ）。
 
