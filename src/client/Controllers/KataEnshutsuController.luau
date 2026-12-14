@@ -46,6 +46,7 @@ local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
 local Kusari = require(ReplicatedStorage.Shared.Kusari)
 local Omosa = require(ReplicatedStorage.Shared.Omosa)
 local KameraYureController = require(script.Parent.KameraYureController)
+local Hibashira = require(script.Parent.Parent.Hibashira)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
 local KataHadeKaki = require(script.Parent.Parent.KataHadeKaki)
 
@@ -1040,6 +1041,8 @@ function KataEnshutsuController.start()
 	RunService.Heartbeat:Connect(step)
 	-- 敵将の技を派手にする層の、サーバーが当てたと決めた当たりの印（#506）
 	KataHadeKaki.start(DOGU)
+	-- 当たりの所に立つ火柱の、サーバーの目印（判定の見た目 Hibashira。#544）
+	Hibashira.start(DOGU)
 end
 
 return KataEnshutsuController

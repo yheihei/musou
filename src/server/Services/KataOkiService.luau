@@ -144,7 +144,11 @@ local function ateru(oki: Oki, x: number, gy: number, z: number)
 	local jonin = JoninService.get(oki.id)
 	local shape = shapeOf(oki)
 	local origin = { position = Vector3.new(x, gy, z), look = Vector3.new(0, 0, -1) }
-	Vfx.flame(shape, origin)
+	-- 見た目は型の判定の欄 Mitame（ほかの判定と同じ口）。無いか出せない形なら仮エフェクト
+	local mitame = oki.def.Atari.Mitame
+	if not (mitame and Vfx.mitame(mitame, shape, origin, nil, oki.def.Atari.MitameIro)) then
+		Vfx.flame(shape, origin)
+	end
 	local ateta = {}
 	if jonin and oki.gun ~= "Mikatagun" then
 		local atari = oki.def.Atari

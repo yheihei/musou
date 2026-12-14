@@ -189,6 +189,8 @@ export type ShapeDef = {
 -- （値は Kata 節の Otonami。幅が Kijun の時の大きさで、ほかの幅は幅に比べて大きくする。ShurikenMitame.okisaOf）
 -- Moji は宙に書いた漢字一字（直線だけ。#487。イチヤのチャージ）。狐火と同じ経路で判定の直線に沿って飛び、飛ぶ物が字の画に替わる
 -- （字は判定の欄 Ji、形は MojiKaku.luau の表、大きさ・置き場所・色は Kata 節の Moji。描くのは NageShurikenController）
+-- Hibashira は当たりの所に立つ火柱（内の穴の無い輪と球だけ。#544）。サーバーの Combat/Vfx.hibashira が中心の地面に目印を置き、
+-- クライアントの Hibashira が判定の半径の内に柱を立てる（色は判定の欄 MitameIro、ほかの値は Kata 節の Hibashira）
 export type Mitame =
 	"Shuriken"
 	| "Kiseki"
@@ -200,6 +202,7 @@ export type Mitame =
 	| "Kitsunebi"
 	| "Otonami"
 	| "Moji"
+	| "Hibashira"
 
 -- 技の判定1つ。発生（Startup）から Delay 秒後に出て、Repeat 回を Interval 秒ごとに繰り返す
 export type HitDef = {
@@ -220,6 +223,8 @@ export type HitDef = {
 	Mitame: Mitame?,
 	-- 見た目 Moji（#487）で飛ぶ字（MojiKaku.luau の表の字）。英語の表示でも漢字のまま
 	Ji: string?,
+	-- 見た目 Hibashira（#544）の柱の色（RGB）。省くと Kata 節の Hibashira の Iro
+	MitameIro: { number }?,
 	-- 当てた敵を毒にする（Poison 節。#141 の酉花の C4〜C6）
 	Doku: boolean?,
 	-- のけぞりの攻撃が、のけぞらない間（プレイヤーの Damage 節の FlinchImmunity と、上忍・首領の Hirumi 節の踏ん張る間）を貫く
@@ -1684,6 +1689,24 @@ export type FunshutsuDef = {
 	Toumei: number,
 }
 
+-- 当たりの所に立つ火柱（#544。判定の見た目 Hibashira）。太さ（Futosa 真ん中・MawariFutosa 周り）と周りの柱までの距離 MawariKyori は
+-- 判定の半径に対する割合、高さはスタッド。Kazu は周りの本数、Okure は周りが立ち始めるまでの秒、Nokori は立ってから消えるまでの秒、
+-- Kona は火の粉の数、Mejirushi はサーバーの目印を残す秒
+export type HibashiraDef = {
+	Futosa: number,
+	Takasa: number,
+	Kazu: number,
+	MawariFutosa: number,
+	MawariTakasa: number,
+	MawariKyori: number,
+	Okure: number,
+	Nokori: number,
+	Kona: number,
+	Iro: { number },
+	Shin: { number },
+	Mejirushi: number,
+}
+
 -- 型の間の体の大きさ（#108）。見た目だけで、当たりと判定は変わらない。Bai は大きくなった倍率、Nobi は型の始めから大きくなり切るまでの秒、
 -- Modori は型の終わりの前から元の大きさへ戻す秒
 export type KyojinDef = {
@@ -1771,6 +1794,7 @@ export type KataSection = {
 	-- 足元の予兆を闇と景色で読みやすくする共通の値（#318）
 	YochoMitame: YochoMitameDef,
 	Funshutsu: FunshutsuDef,
+	Hibashira: HibashiraDef,
 	Hanafubuki: HanafubukiDef,
 	-- 狐火の光る玉の見た目（#293）
 	Kitsunebi: KitsunebiDef,
@@ -11047,6 +11071,9 @@ local Config: Config = {
 						Atari = {
 							Shape = { Kind = "Ring", Inner = 0, Radius = 6, Height = 10 },
 							Power = 1.4,
+							-- 着弾の所に青白い火柱（#544。鬼火の玉より青くして、草の上で緑に見えないようにする）
+							Mitame = "Hibashira",
+							MitameIro = { 90, 165, 255 },
 							Reaction = "Knockback",
 							Knockback = 55,
 							Futtobi = true,
@@ -11079,6 +11106,9 @@ local Config: Config = {
 						Atari = {
 							Shape = { Kind = "Ring", Inner = 0, Radius = 6, Height = 10 },
 							Power = 1.2,
+							-- 着弾の所に青白い火柱（#544。鬼火の玉より青くして、草の上で緑に見えないようにする）
+							Mitame = "Hibashira",
+							MitameIro = { 90, 165, 255 },
 							Reaction = "Knockback",
 							Knockback = 55,
 							Futtobi = true,
@@ -11721,6 +11751,21 @@ local Config: Config = {
 			Iro = { 255, 120, 60 },
 			-- 体と周りを隠さない濃さ（#108 の PM判断 2026-11-04 07:34。前の 0.25 は画面を覆った）
 			Toumei = 0.55,
+		},
+		-- 当たりの所に立つ火柱の見た目（#544）。値は見た目の仮で、判定には関係しない。部品は 1 回 12（柱 6 本 × 外と芯）
+		Hibashira = {
+			Futosa = 0.6,
+			Takasa = 12,
+			Kazu = 5,
+			MawariFutosa = 0.34,
+			MawariTakasa = 7.5,
+			MawariKyori = 0.62,
+			Okure = 0.05,
+			Nokori = 0.5,
+			Kona = 16,
+			Iro = { 255, 140, 60 },
+			Shin = { 255, 255, 255 },
+			Mejirushi = 1.5,
 		},
 	},
 

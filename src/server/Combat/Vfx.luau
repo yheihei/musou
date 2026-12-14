@@ -29,6 +29,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local GuardCounterEnshutsu = require(ReplicatedStorage.Shared.GuardCounterEnshutsu)
 local Hibana = require(ReplicatedStorage.Shared.Hibana)
+local HibashiraMitame = require(ReplicatedStorage.Shared.HibashiraMitame)
 local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local YochoMitame = require(ReplicatedStorage.Shared.YochoMitame)
@@ -251,7 +252,14 @@ end
 
 -- 判定の見た目（Config.luau の判定の Mitame。#49）を出す。出したら true。出せなければ false を返し、呼び出し側が仮エフェクト
 -- （Vfx.shape など）を出す（見た目と仮エフェクトを二重に出さない）
-function Vfx.mitame(mitame: Config.Mitame, shape: HitShape.Shape, origin: HitShape.Origin, doku: boolean?): boolean
+-- iro は判定の欄 MitameIro（見た目 Hibashira の色。#544）
+function Vfx.mitame(
+	mitame: Config.Mitame,
+	shape: HitShape.Shape,
+	origin: HitShape.Origin,
+	doku: boolean?,
+	iro: { number }?
+): boolean
 	if mitame == "Shuriken" then
 		return shuriken(shape, origin)
 	end
@@ -280,6 +288,8 @@ function Vfx.mitame(mitame: Config.Mitame, shape: HitShape.Shape, origin: HitSha
 		return Vfx.funshutsu(shape, origin)
 	elseif mitame == "Hanafubuki" then
 		return Vfx.hanafubuki(shape, origin)
+	elseif mitame == "Hibashira" then
+		return Vfx.hibashira(shape, origin, iro)
 	end
 	return false
 end
@@ -1410,6 +1420,35 @@ function Vfx.shogeki(shape: HitShape.Shape, origin: HitShape.Origin): boolean
 		kazoeru("Shogeki")
 	end
 	return shown
+end
+
+-- 当たりの所に立つ火柱（#544。判定の見た目 Hibashira）の目印を、判定の中心の地面に置く。見えない部品にタグと半径・色の Attribute を
+-- 付けるだけで、柱は各クライアントの Hibashira が自分の画面に立てる（操作キャラの手前に重なる柱をその画面だけで透かす。#307）。
+-- 内の穴の無い輪か球でなければ置かず false を返す
+function Vfx.hibashira(shape: HitShape.Shape, origin: HitShape.Origin, iro: { number }?): boolean
+	local hankei: number
+	if shape.kind == "Ring" and shape.inner <= 0 then
+		hankei = shape.outer
+	elseif shape.kind == "Sphere" then
+		hankei = shape.radius
+	else
+		return false
+	end
+	local def = Config.Kata.Hibashira
+	local position: Vector3 = origin.position
+	local part = Instance.new("Part")
+	part.Name = "Hibashira"
+	part.Size = Vector3.one * 0.05
+	part.CFrame = CFrame.new(position.X, jimenOf(position), position.Z)
+	part.Transparency = 1
+	mitameBuhin(part)
+	local rgb = iro or def.Iro
+	part:SetAttribute(HibashiraMitame.HANKEI, hankei)
+	part:SetAttribute(HibashiraMitame.IRO, Color3.fromRGB(rgb[1], rgb[2], rgb[3]))
+	part:AddTag(HibashiraMitame.TAG)
+	part.Parent = workspace
+	Debris:AddItem(part, def.Mejirushi)
+	return true
 end
 
 -- 噴き上がる板1枚の、根元の位置と外の向きと横と奥の幅と遅れの秒

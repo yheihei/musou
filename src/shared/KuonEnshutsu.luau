@@ -12,7 +12,7 @@
 -- - 乱舞（KuonRanbu）: 頭上に Kazu 個の鬼火を灯して巡らせ（zujoOf）、当たりごとに判定の輪の内の点へ鬼火が降る（ameOf）。
 --   締めは判定の半径まで広がる輪
 -- - 猫の目（KuonNekonome）と鬼火（KuonOnibi）は判定を持たない（KataOkiService が欄 Oki で当てる）ので、ここは描かない。
---   印・火の玉・落ちた所の炎はサーバーの KataOkiService（Vfx.area・Vfx.onibi・Vfx.flame）が出す
+--   印・火の玉・落ちた所の火柱はサーバーの KataOkiService（Vfx.area・Vfx.onibi・判定の見た目 Hibashira。#544）が出す
 
 local Config = require("./Config")
 local KataEnshutsu = require("./KataEnshutsu")

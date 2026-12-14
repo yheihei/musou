@@ -18,11 +18,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
+local Hibashira = require(script.Parent.Parent.Hibashira)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
 
 type Dogu = KataEgakuDogu.Dogu
 type Bamen = KataEgakuDogu.Bamen
 type Def = KataEgakuDogu.Def
+type Hashira = Hibashira.Hashira
 
 local UP = Vector3.new(0, 1, 0)
 -- 護符の紙の白と朱の字、火の白い芯
@@ -36,8 +38,6 @@ local FUDA_TAKASA = 4.6
 local FUDA_SAGARI = 0.9
 -- 飛ぶ護符が体から離れて見え始める距離
 local FUDA_DEHAJIME = 1.4
--- 火柱が立ち上がりきる秒
-local TATSU = 0.09
 -- 狐火の札: 札を貼る時刻（予備動作に対する割合。動きの UkaKitsunebi の 0.45 / 0.7）と、札を貼る位置（体の前）
 local HARU = 0.64
 local HARU_MAE = 2.4
@@ -162,76 +162,9 @@ local function fudaWoTobasu(
 	})
 end
 
--- 火柱（外の炎の色の柱と、白い芯）。ichi は地面の位置、futosa は太さ、takasa は高さ、okure は立ち始めるまでの秒
-type Hashira = { ichi: Vector3, futosa: number, takasa: number, okure: number }
-
--- 火柱がカメラと操作キャラの間に立っても、体と足元の予兆が柱ごしに見えるようにする値（#307。前は外の柱が太さいっぱいで
--- 透明度 0.4、芯が太さの 0.4 倍で、柱 1 本が操作キャラの体を隠した）。外の柱は太さを HASHIRA_SOTO 倍に細くして大きく透かし、
--- 明るいのは細い芯だけにする。明かりも弱める。判定には関係しない
-local HASHIRA_SOTO = 0.72
-local HASHIRA_SOTO_TOUMEI = 0.82
-local HASHIRA_SHIN = 0.2
-local HASHIRA_AKARI = 0.8
--- カメラから見て操作キャラの手前に重なる柱（dogu.temaeOf）は、さらに透かす。重なりきった時の外の柱と芯の透明度と、
--- 重なりを見る幅に足す体の幅の半分。締めの火の粉と煙も、手前に重なる時は減らす（HASHIRA_TEMAE_KONA は残す割合）
-local HASHIRA_TEMAE_SOTO = 0.96
-local HASHIRA_TEMAE_SHIN = 0.9
-local HASHIRA_TEMAE_KARADA = 1.6
-local HASHIRA_TEMAE_KONA = 0.15
-
--- 火柱を立てる。TATSU 秒で立ち上がり、揺らぎながら細って Nokori 秒で消える。akari なら芯に明かりを付ける
+-- 火柱（共通の描き方 Hibashira.luau）を、型の色と白い芯で立てる。akari なら芯に明かりを付ける
 local function hibashira(dogu: Dogu, def: Def, list: { Hashira }, akari: boolean)
-	local iro = dogu.iroOf(def.Iro)
-	local items: { { soto: Part, shin: Part, hashira: Hashira } } = {}
-	local saigo = 0
-	for index, hashira in list do
-		local soto = dogu.buhin(Vector3.new(0.2, hashira.futosa * HASHIRA_SOTO, hashira.futosa * HASHIRA_SOTO), iro, 1)
-		soto.Shape = Enum.PartType.Cylinder
-		local shin = dogu.buhin(Vector3.new(0.2, hashira.futosa * HASHIRA_SHIN, hashira.futosa * HASHIRA_SHIN), SHIN, 1)
-		shin.Shape = Enum.PartType.Cylinder
-		if akari then
-			local light = Instance.new("PointLight")
-			light.Color = iro
-			light.Range = 12
-			light.Brightness = HASHIRA_AKARI
-			light.Parent = shin
-		end
-		items[index] = { soto = soto, shin = shin, hashira = hashira }
-		saigo = math.max(saigo, hashira.okure)
-	end
-	dogu.tasu({
-		hajime = os.clock(),
-		nagasa = saigo + TATSU + def.Nokori,
-		koshin = function(t: number)
-			for index, item in items do
-				local u = t - item.hashira.okure
-				if u < 0 then
-					continue
-				end
-				local nobi = math.clamp(u / TATSU, 0, 1)
-				local kosa = 1 - math.clamp((u - TATSU) / def.Nokori, 0, 1)
-				local takasa = math.max(item.hashira.takasa * (1 - (1 - nobi) ^ 2), 0.2)
-				local futosa = item.hashira.futosa * (0.4 + 0.6 * kosa) * (1 + 0.1 * math.sin(u * 42 + index * 2.1))
-				local ichi = item.hashira.ichi
-				item.soto.Size = Vector3.new(takasa, futosa * HASHIRA_SOTO, futosa * HASHIRA_SOTO)
-				item.soto.CFrame = CFrame.new(ichi + Vector3.new(0, takasa / 2, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-				local temae = dogu.temaeOf(ichi, item.hashira.futosa * HASHIRA_SOTO / 2 + HASHIRA_TEMAE_KARADA)
-				local sotoToumei = HASHIRA_SOTO_TOUMEI + (HASHIRA_TEMAE_SOTO - HASHIRA_SOTO_TOUMEI) * temae
-				item.soto.Transparency = dogu.toumeiOf(sotoToumei, kosa)
-				local shinTakasa = takasa * 0.9
-				item.shin.Size = Vector3.new(shinTakasa, futosa * HASHIRA_SHIN, futosa * HASHIRA_SHIN)
-				item.shin.CFrame = CFrame.new(ichi + Vector3.new(0, shinTakasa / 2, 0))
-					* CFrame.Angles(0, 0, math.pi / 2)
-				item.shin.Transparency = dogu.toumeiOf(0.05 + (HASHIRA_TEMAE_SHIN - 0.05) * temae, kosa)
-			end
-		end,
-		kesu = function()
-			for _, item in items do
-				item.soto:Destroy()
-				item.shin:Destroy()
-			end
-		end,
-	})
+	Hibashira.tateru(dogu, dogu.iroOf(def.Iro), SHIN, def.Nokori, list, akari)
 end
 
 -- 前の扇の地面を、体から判定の半径まで走る細い火の弧（扇の角度の内側だけ）
@@ -674,7 +607,7 @@ Uka.UkaKyubi = {
 		if saigo then
 			local naka = jimen + mae * (hankei * 0.55) + Vector3.new(0, 4, 0)
 			-- 締めの火の粉と煙は、操作キャラの手前に重なる時は減らす（体を隠さない。#307）
-			local nokosu = 1 - (1 - HASHIRA_TEMAE_KONA) * dogu.temaeOf(naka, 4.6 / 2 + HASHIRA_TEMAE_KARADA)
+			local nokosu = 1 - (1 - Hibashira.TEMAE_KONA) * dogu.temaeOf(naka, 4.6 / 2 + Hibashira.TEMAE_KARADA)
 			dogu.chirasu(naka, dogu.KIRAMEKI, dogu.iroOf(def.Iro2), math.round(40 * nokosu), 1.2, hankei * 0.7)
 			dogu.chirasu(naka, dogu.KEMURI, iro, math.round(14 * nokosu), 4, hankei * 0.3)
 			dogu.shime(def, here, hankei)

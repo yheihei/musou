@@ -2311,7 +2311,7 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 		not nami
 		and not run.entry.def.Kusari
 		and not run.entry.def.Hitomi
-		and not (mitame and Vfx.mitame(mitame, shape, origin))
+		and not (mitame and Vfx.mitame(mitame, shape, origin, nil, hit.MitameIro))
 		and not run.entry.def.Enshutsu
 	then
 		Vfx.shape(shape, origin, KATA_COLORS[kotai.gun], KATA_TOUMEI)
