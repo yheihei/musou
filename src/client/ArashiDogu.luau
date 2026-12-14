@@ -33,6 +33,9 @@ ArashiDogu.HONOO =
 
 -- 1 フレームに作る部品の数の上限
 local HITOKOMA = 12
+-- 片付けで 1 フレームに消す物の数と、片付け終えるまでの秒の上限
+local KATAZUKE_HITOKOMA = 8
+local KATAZUKE_BYO = 1
 -- 地面を探す、足もとからの上と下。これより離れた面は使わない
 local JIMEN_UE = 5
 local JIMEN_SHITA = 6
@@ -48,6 +51,30 @@ function ArashiDogu.kumu(shigoto: { () -> () }, byo: number): (t: number) -> ()
 			shigoto[sunda]()
 		end
 	end
+end
+
+-- 並び list の物を、数フレームに分けて消す。乱舞の終わりに札や粒の元を一度に消すと、そのフレームだけ 2〜3 ms かかった
+function ArashiDogu.katazukeru(dogu: Dogu, list: { Instance })
+	local tsugi = 1
+	dogu.tasu({
+		hajime = os.clock(),
+		nagasa = KATAZUKE_BYO,
+		koshin = function()
+			for _ = 1, KATAZUKE_HITOKOMA do
+				local instance = list[tsugi]
+				if not instance then
+					return
+				end
+				tsugi += 1
+				instance:Destroy()
+			end
+		end,
+		kesu = function()
+			for index = tsugi, #list do
+				list[index]:Destroy()
+			end
+		end,
+	})
 end
 
 -- 足もとの高さ ashimoto の近くの、点 (x, z) の地面の高さを返す関数
@@ -85,7 +112,16 @@ function ArashiDogu.tsubu(oya: Instance, atai: { [string]: any }, e: E?): Partic
 	return emitter
 end
 
-export type Fuda = { basho: Attachment, gui: BillboardGui, label: ImageLabel }
+-- okisa・katamuki・toumei・mieru は最後に書いた値（同じ値を毎フレーム書き直さない）
+export type Fuda = {
+	basho: Attachment,
+	gui: BillboardGui,
+	label: ImageLabel,
+	okisa: number,
+	katamuki: number,
+	toumei: number,
+	mieru: boolean,
+}
 
 -- 絵 e の ban 番目のコマの札を、台 dai に作る（まだ見せない）
 function ArashiDogu.fuda(dai: BasePart, e: E, ban: number, iro: Color3): Fuda
@@ -106,7 +142,15 @@ function ArashiDogu.fuda(dai: BasePart, e: E, ban: number, iro: Color3): Fuda
 	label.ImageRectOffset = Vector2.new(koma % e.koma, koma // e.koma) * KOMA_PX
 	label.Parent = gui
 	gui.Parent = dai
-	return { basho = basho, gui = gui, label = label }
+	return { basho = basho, gui = gui, label = label, okisa = 0, katamuki = 0, toumei = 0, mieru = false }
+end
+
+-- 札を隠す
+function ArashiDogu.fudaWoKakusu(fuda: Fuda)
+	if fuda.mieru then
+		fuda.mieru = false
+		fuda.gui.Enabled = false
+	end
 end
 
 -- 世界の向き muki の、今の画面での角度（真上から時計回り。度）
@@ -125,15 +169,28 @@ function ArashiDogu.fudaWoOku(dogu: Dogu, fuda: Fuda, ichi: Vector3, okisa: numb
 	local kyori = if camera then (camera.CFrame.Position - ichi).Magnitude else 100
 	-- 近いほど薄くし、札の大きさの 1.5 倍 + 3 より近ければ消す
 	toumei = math.max(toumei, 1 - math.clamp((kyori - okisa * 1.5 - 3) / 4, 0, 1))
-	local mieru = toumei < 0.99
-	fuda.gui.Enabled = mieru
-	if not mieru then
+	if toumei >= 0.99 then
+		ArashiDogu.fudaWoKakusu(fuda)
 		return
 	end
+	if not fuda.mieru then
+		fuda.mieru = true
+		fuda.gui.Enabled = true
+	end
 	fuda.basho.WorldPosition = ichi
-	fuda.gui.Size = UDim2.fromScale(okisa, okisa)
-	fuda.label.Rotation = katamuki
-	fuda.label.ImageTransparency = math.max(toumei, 0.8 * dogu.temaeOf(ichi, okisa / 2 + 1))
+	if math.abs(okisa - fuda.okisa) > 0.03 then
+		fuda.okisa = okisa
+		fuda.gui.Size = UDim2.fromScale(okisa, okisa)
+	end
+	if math.abs(katamuki - fuda.katamuki) > 1 then
+		fuda.katamuki = katamuki
+		fuda.label.Rotation = katamuki
+	end
+	local atarashii = math.max(toumei, 0.8 * dogu.temaeOf(ichi, okisa / 2 + 1))
+	if math.abs(atarashii - fuda.toumei) > 0.03 then
+		fuda.toumei = atarashii
+		fuda.label.ImageTransparency = atarashii
+	end
 end
 
 -- 粒の数を、操作キャラの手前に重なる所と、体のすぐそば（SOBA スタッドまで）では減らす割合（1 が減らさない）

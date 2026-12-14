@@ -346,12 +346,14 @@ local function ranbuHajime(dogu: Dogu, bamen: Bamen)
 		end
 	end
 	table.insert(bamen.jotai.kesu, function()
+		local kesuList: { Instance } = {}
 		for _, item in list do
-			item.part:Destroy()
+			table.insert(kesuList, item.part)
 		end
 		for _, item in moKemuri do
-			item.dai:Destroy()
+			table.insert(kesuList, item.dai)
 		end
+		ArashiDogu.katazukeru(dogu, kesuList)
 	end)
 end
 

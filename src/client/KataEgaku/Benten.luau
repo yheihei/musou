@@ -391,7 +391,7 @@ local function ranbuHajime(dogu: Dogu, bamen: Bamen, katachi: Katachi)
 					math.sin(t * 7 + index) * 18
 				)
 			else
-				fuda.gui.Enabled = false
+				ArashiDogu.fudaWoKakusu(fuda)
 			end
 		end
 	end

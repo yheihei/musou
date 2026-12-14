@@ -255,7 +255,7 @@ local function arashi(dogu: Dogu, bamen: Bamen)
 					math.sin(t * 5 + index * 2) * 14
 				)
 			else
-				fuda.gui.Enabled = false
+				ArashiDogu.fudaWoKakusu(fuda)
 			end
 		end
 	end

@@ -48,6 +48,8 @@ local NAGARE_KOMA = 2
 local NAGARE_MUKI = 42
 local NAGARE_BAI = 2.9
 local SHIRO = Color3.new(1, 1, 1)
+-- 1 フレームに出す着弾の炎の数の上限（締めで 24 発が同時に着くと 2 ms を超えた。残りは次のフレームから）
+local CHAKUDAN_HITOKOMA = 5
 -- 炎の絵に掛ける薄い青（重なっても白く飛ばさない）
 local HONOO_IRO = Color3.fromRGB(165, 208, 255)
 -- 地面の輪の太さといちばん濃いときの透明度
@@ -304,8 +306,11 @@ type Funki = { dai: Part, honoo: ParticleEmitter, hashira: ParticleEmitter, hino
 -- 乱舞を出している個体の見た目 → 噴く炎の元（見た目が消えたら一緒に消える）
 local funkiOf: { [KataEgakuDogu.Jotai]: { Funki } } = setmetatable({}, { __mode = "k" }) :: any
 
--- 降る火の玉 1 つ（流れ星の形の炎の札と、後ろに残す炎の粒の台）
-type Hinotama = { dai: Part, fuda: ArashiDogu.Fuda, honoo: ParticleEmitter, ban: number }
+-- 乱舞を出している個体の見た目 → 当たりごとの火柱の根元の高さ（測った所。番号は ban * 100 + 何本目か）
+local nemotoOf: { [KataEgakuDogu.Jotai]: { [number]: number } } = setmetatable({}, { __mode = "k" }) :: any
+
+-- 降る火の玉 1 つ（流れ星の形の炎の札と、同じ取り付け点から後ろに残す炎の粒）
+type Hinotama = { fuda: ArashiDogu.Fuda, honoo: ParticleEmitter, ban: number }
 
 -- 炎の粒
 local function honooWo(
@@ -331,11 +336,12 @@ local function honooWo(
 	}, ArashiDogu.HONOO)
 end
 
-local function hinotamaWoTsukuru(dogu: Dogu, iro: Color3): Hinotama
-	local dai = dogu.buhin(Vector3.one * 0.4, iro, 1)
-	local honoo = honooWo(dai, NumberSequence.new(2.2, 0.6), NumberRange.new(0.1, 0.18), NumberRange.new(0, 2), 180)
+local function hinotamaWoTsukuru(dai: BasePart): Hinotama
+	local fuda = ArashiDogu.fuda(dai, ArashiDogu.HONOO, NAGARE_KOMA, HONOO_IRO)
+	local honoo =
+		honooWo(fuda.basho, NumberSequence.new(2.2, 0.6), NumberRange.new(0.1, 0.18), NumberRange.new(0, 2), 180)
 	honoo.Rate = 22
-	return { dai = dai, fuda = ArashiDogu.fuda(dai, ArashiDogu.HONOO, NAGARE_KOMA, HONOO_IRO), honoo = honoo, ban = 0 }
+	return { fuda = fuda, honoo = honoo, ban = 0 }
 end
 
 -- 乱舞の予備動作から最後の当たりまで: 頭上で鬼火が巡り、空から火の玉が降り注ぐ
@@ -352,6 +358,9 @@ local function ranbuHajime(dogu: Dogu, bamen: Bamen)
 	local jimenOf = ArashiDogu.jimenOf(bamen.ashimoto)
 	local zujo: { ArashiDogu.Fuda } = {}
 	local zujoDai = dogu.buhin(Vector3.one * 0.2, iro, 1)
+	-- 降る玉の取り付け点を全部載せる台（動かさない）
+	local tamaDai = dogu.buhin(Vector3.one * 0.2, iro, 1)
+	tamaDai.Position = bamen.root.Position
 	local tamaList: { Hinotama } = {}
 	local hazeList: { Funki } = {}
 	-- 着く所（地面の高さ）。当たりの間にまとめて測ると重いので、部品と一緒に予備動作の間に少しずつ測る
@@ -368,7 +377,7 @@ local function ranbuHajime(dogu: Dogu, bamen: Bamen)
 	end
 	for _ = 1, KuonEnshutsu.AME_TAMA do
 		table.insert(shigoto, function()
-			table.insert(tamaList, hinotamaWoTsukuru(dogu, iro))
+			table.insert(tamaList, hinotamaWoTsukuru(tamaDai))
 		end)
 	end
 	for _ = 1, KuonEnshutsu.AME_HAZE do
@@ -422,11 +431,22 @@ local function ranbuHajime(dogu: Dogu, bamen: Bamen)
 			jimen[index] = Vector3.new(x, jimenOf(x, z), z)
 		end)
 	end
+	local nemoto: { [number]: number } = {}
+	for ban = 1, #jikoku do
+		for index, ten in KuonEnshutsu.hashiraOf(bamen.kata, ban, #jikoku) do
+			table.insert(shigoto, function()
+				nemoto[ban * 100 + index] = jimenOf(hajimeNo.X + ten.x, hajimeNo.Z + ten.z)
+			end)
+		end
+	end
+	nemotoOf[bamen.jotai] = nemoto
 	funkiOf[bamen.jotai] = hazeList
 	local kumu = ArashiDogu.kumu(shigoto, bamen.timeline.Startup * 0.7)
 	local moto: Vector3? = nil
 	local tsugi = 1
 	local hazeBan = 0
+	-- 着いて、まだ炎を出していない所
+	local chakudan: { Vector3 } = {}
 	bamen.jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
 		kumu(t)
 		local base = kijunOf(root, ashimoto)
@@ -454,6 +474,15 @@ local function ranbuHajime(dogu: Dogu, bamen: Bamen)
 			item.ban = tsugi
 			tsugi += 1
 		end
+		for _ = 1, math.min(#chakudan, CHAKUDAN_HITOKOMA, #hazeList) do
+			local b = table.remove(chakudan, 1) :: Vector3
+			hazeBan = hazeBan % #hazeList + 1
+			local funki = hazeList[hazeBan]
+			local herasu = ArashiDogu.herasu(dogu, b, 2.5)
+			funki.dai.CFrame = CFrame.new(b + Vector3.new(0, 0.4, 0))
+			funki.honoo:Emit(math.floor(4 * herasu + 0.5))
+			funki.hinoko:Emit(math.floor(5 * herasu + 0.5))
+		end
 		for _, item in tamaList do
 			local ochi = ame[item.ban]
 			if not ochi then
@@ -464,38 +493,43 @@ local function ranbuHajime(dogu: Dogu, bamen: Bamen)
 			if u >= 1 then
 				-- 着いた
 				item.ban = 0
-				item.fuda.gui.Enabled = false
+				ArashiDogu.fudaWoKakusu(item.fuda)
 				item.honoo.Enabled = false
-				if #hazeList > 0 and t - ochi.at < 0.2 then
-					hazeBan = hazeBan % #hazeList + 1
-					local funki = hazeList[hazeBan]
-					local herasu = ArashiDogu.herasu(dogu, b, 2.5)
-					funki.dai.CFrame = CFrame.new(b + Vector3.new(0, 0.4, 0))
-					funki.honoo:Emit(math.floor(4 * herasu + 0.5))
-					funki.hinoko:Emit(math.floor(5 * herasu + 0.5))
+				if t - ochi.at < 0.2 then
+					table.insert(chakudan, b)
 				end
 				continue
 			end
 			local a = b + Vector3.new(ochi.zureX, KuonEnshutsu.AME_TAKASA, ochi.zureZ)
 			local ichi = a:Lerp(b, u * (0.6 + 0.4 * u))
-			item.dai.CFrame = CFrame.new(ichi)
-			item.honoo.Enabled = true
+			if not item.honoo.Enabled then
+				item.honoo.Enabled = true
+			end
 			-- 尾が落ちてきた方を向くように、札を回す
 			local muki = ArashiDogu.gamenKakudoOf(a - b) - NAGARE_MUKI
 			ArashiDogu.fudaWoOku(dogu, item.fuda, ichi, ochi.okisa * NAGARE_BAI, 1 - math.clamp(u / 0.15, 0, 1), muki)
 		end
 	end
 	table.insert(bamen.jotai.kesu, function()
-		zujoDai:Destroy()
+		local kesuList: { Instance } = {}
 		for _, item in tamaList do
-			item.dai:Destroy()
+			ArashiDogu.fudaWoKakusu(item.fuda)
+			item.honoo.Enabled = false
+			table.insert(kesuList, item.fuda.gui)
+			table.insert(kesuList, item.fuda.basho)
 		end
 		for _, item in hazeList do
-			item.dai:Destroy()
+			table.insert(kesuList, item.dai)
 		end
 		if soraDai then
-			soraDai:Destroy()
+			table.insert(kesuList, soraDai)
 		end
+		for _, fuda in zujo do
+			ArashiDogu.fudaWoKakusu(fuda)
+		end
+		table.insert(kesuList, zujoDai)
+		table.insert(kesuList, tamaDai)
+		ArashiDogu.katazukeru(dogu, kesuList)
 	end)
 end
 
@@ -504,10 +538,12 @@ local function ranbu(dogu: Dogu, bamen: Bamen, ban: number, kazu: number)
 	local naka = Vector3.new(bamen.root.Position.X, bamen.ashimoto, bamen.root.Position.Z)
 	-- 着いた所の炎とは、並びの後ろから使って重ならないようにする
 	local funkiList = funkiOf[bamen.jotai] or {}
+	local nemoto = nemotoOf[bamen.jotai] or {}
 	for index, ten in KuonEnshutsu.hashiraOf(bamen.kata, ban, kazu) do
 		local funki = funkiList[#funkiList - index + 1]
 		if funki then
-			local ichi = naka + Vector3.new(ten.x, 0.5, ten.z)
+			local takasa = nemoto[ban * 100 + index] or naka.Y
+			local ichi = Vector3.new(naka.X + ten.x, takasa + 0.5, naka.Z + ten.z)
 			funki.dai.CFrame = CFrame.new(ichi)
 			funki.hashira:Emit(math.floor(ten.kazu * ArashiDogu.herasu(dogu, ichi, 2.5) + 0.5))
 		end

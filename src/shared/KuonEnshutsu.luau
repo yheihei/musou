@@ -230,8 +230,8 @@ function KuonEnshutsu.buhinKazuOf(kind: string, kazu: number): number
 		-- 巡る鬼火・弾ける鬼火・輪・煙の元
 		return n * 2 + KuonEnshutsu.WA_BUHIN + 1
 	elseif kind == KuonEnshutsu.RANBU then
-		-- 使い回す火の玉と炎の元と空の火の筋の台と巡る鬼火の台、締めの輪と煙の元
-		return KuonEnshutsu.AME_TAMA + KuonEnshutsu.AME_HAZE + 2 + KuonEnshutsu.WA_BUHIN + 1
+		-- 着いた所の炎の元と、降る玉・空の火の筋・巡る鬼火の台、締めの輪と煙の元
+		return KuonEnshutsu.AME_HAZE + 3 + KuonEnshutsu.WA_BUHIN + 1
 	end
 	return 0
 end
