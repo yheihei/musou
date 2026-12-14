@@ -8349,8 +8349,8 @@ local Config: Config = {
 				SakuyaUchi = {
 					Tosoku = true,
 					-- 通常 3 段の見た目（#430。描くのは src/client/KataEgaku/Sakuya.luau、計算は SakuyaEnshutsu.luau）。乱舞と同じ桃で、
-					-- 手元の印の閃きと桜の粒（Kazu 個）、飛ぶ手裏剣の後ろの残光の帯。3 段目は手裏剣の届いた所に花びら（Kazu 枚）の輪。
-					-- Nobi は閃きと輪が広がりきる秒、Nokori は消えるまでの秒（帯は Nokori 秒ぶんの長さ）。飛ぶ手裏剣（Mitame）は今のまま
+					-- 手元の桜の粒（Kazu 個）、飛ぶ手裏剣の後ろの残光の帯。3 段目は手裏剣の届いた所に花びら（Kazu 枚）の輪。
+					-- Nobi は輪が広がりきる秒、Nokori は消えるまでの秒（帯は Nokori 秒ぶんの長さ）。飛ぶ手裏剣（Mitame）は今のまま
 					Enshutsu = {
 						Kind = "SakuyaUchi",
 						Iro = { 255, 214, 232 },

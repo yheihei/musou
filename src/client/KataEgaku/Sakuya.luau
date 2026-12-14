@@ -7,23 +7,19 @@
 -- 色は乱舞（KataEnshutsuController の Shuriken）と同じ桃。素材は部品（Neon）と帯（Beam）と、エンジンの組み込みの粒の絵だけ。
 -- 飛ぶ手裏剣そのものは、判定の見た目（Mitame の Shuriken。NageShurikenController）が今までどおり描く。ここは足すだけ。
 --
--- - 3 段に共通: 予備動作の後ろの方で、手裏剣の出る手元（右の手首。NageShurikenController の teOf と同じ関節）に小さな印の
---   閃き（十字の刃）が灯って回る。投げる時、手元で閃きが弾けて桜の粒が少し散り、飛ぶ手裏剣の後ろに桃の残光の帯が伸びる
---   （帯の先は手裏剣の今の所。手裏剣が届いた後、後ろの端が追いついて消える）
--- - SakuyaUchi（1 段目・直打ち）: 閃きは縦に長い十字（上から打ち下ろす）
--- - SakuyaKaeshi（2 段目・返し）: 閃きは横に長い十字（水平に払う）
--- - SakuyaTobi（3 段目・跳んで打ち下ろし）: 閃きは斜めの十字。手裏剣の届いた所に、花びら（Kazu 枚）が輪に散って消える
+-- - 3 段に共通: 投げる時、手裏剣の出る手元（右の手首。NageShurikenController の teOf と同じ関節）で桜の粒が少し散り、飛ぶ
+--   手裏剣の後ろに桃の残光の帯が伸びる（帯の先は手裏剣の今の所。手裏剣が届いた後、後ろの端が追いついて消える）。
+--   手元の十字の閃きは消した（本人の指示 2026-12-14「白いばってんのエフェクトが出るがダサいので辞めて」）
+-- - SakuyaTobi（3 段目・跳んで打ち下ろし）だけ: 手裏剣の届いた所に、花びら（Kazu 枚）が輪に散って消える
 --   （輪は水平で、高さは足もとから 3.6 より下げない）
 --
 -- 飛ぶ道は、本物の手裏剣と同じ（個体の Attribute の KataNage…。投げた手元から、壁で打ち切られた判定の直線の端へ。
 -- ShurikenMitame.kataMichiOf）。見た目は直線の幅と届く長さの中に収め、地面には何も置かない（足元の予兆を覆わない）。
--- 型の秒に合わせる見た目は bamen.timeline の予備動作の割合で決める（秒は書かない）。飛ぶ間の見た目は dogu.tasu に渡し、
--- 続きの型（Tsugi）が始まっても手裏剣が届くまで残す
+-- 飛ぶ間の見た目は dogu.tasu に渡し、続きの型（Tsugi）が始まっても手裏剣が届くまで残す
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
-local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
 local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
 local SakuyaEnshutsu = require(ReplicatedStorage.Shared.SakuyaEnshutsu)
 local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
@@ -32,9 +28,6 @@ local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
 type Dogu = KataEgakuDogu.Dogu
 type Bamen = KataEgakuDogu.Bamen
 
--- 閃きの刃の太さ（印の閃きと、投げた時の閃き）
-local IN_FUTOSA = 0.12
-local SENKO_FUTOSA = 0.18
 -- 残光の帯の、後ろの端の太さと、手裏剣の側の透明度（手裏剣と、手裏剣の短い残光が透けて見える）
 local OBI_ATO = 0.15
 local OBI_TOUMEI = 0.3
@@ -45,7 +38,7 @@ local HANA_SHITA = 3.6
 -- 桜の粒の大きさ
 local TSUBU_OKISA = 0.45
 
--- 型ごとの形（閃きの十字の傾きと、花びらの輪を出すか。SakuyaEnshutsu.KATACHI）
+-- 型ごとの形（花びらの輪を出すか。SakuyaEnshutsu.KATACHI）
 type Katachi = SakuyaEnshutsu.Katachi
 
 -- 関節がまだ届いていない体を探し直す秒
@@ -101,43 +94,7 @@ local function numberAttribute(instance: Instance, name: string): number?
 	return if type(value) == "number" then value else nil
 end
 
--- 十字の刃 2 本（tate が長い刃、yoko が短い刃）を、位置と向き base の面に置く。hanbun は長い刃の半分の長さ
-local function jujiWoOku(tate: Part, yoko: Part, base: CFrame, hanbun: number, futosa: number, toumei: number)
-	tate.Size = Vector3.new(futosa, hanbun * 2, futosa)
-	tate.CFrame = base
-	tate.Transparency = toumei
-	yoko.Size = Vector3.new(hanbun * 2 * SakuyaEnshutsu.SENKO_MIJIKAI, futosa, futosa)
-	yoko.CFrame = base
-	yoko.Transparency = toumei
-end
-
--- 予備動作の間、手元に灯る印の閃き
-local function inWoTomosu(dogu: Dogu, bamen: Bamen, katachi: Katachi)
-	local def = bamen.def
-	local model = bamen.model
-	local haba = SakuyaEnshutsu.habaOf(bamen.kata)
-	local yobi = bamen.timeline.Startup
-	local tate = dogu.buhin(Vector3.new(IN_FUTOSA, IN_FUTOSA, IN_FUTOSA), dogu.iroOf(def.Iro), 1)
-	local yoko = dogu.buhin(Vector3.new(IN_FUTOSA, IN_FUTOSA, IN_FUTOSA), dogu.iroOf(def.Iro2), 1)
-	bamen.jotai.koshin = function(t: number, root: BasePart, _ashimoto: number)
-		local a = SakuyaEnshutsu.inOf(yobi, t)
-		if not a then
-			tate.Transparency = 1
-			yoko.Transparency = 1
-			return
-		end
-		local hanbun, kakudo = SakuyaEnshutsu.inKatachiOf(haba, a)
-		local te = teOf(model, root)
-		local base = CFrame.lookAt(te, te + mukiOf(root)) * CFrame.Angles(0, 0, katachi.katamuki + kakudo)
-		jujiWoOku(tate, yoko, base, hanbun, IN_FUTOSA, dogu.toumeiOf(0.05, 0.35 + 0.65 * a))
-	end
-	table.insert(bamen.jotai.kesu, function()
-		tate:Destroy()
-		yoko:Destroy()
-	end)
-end
-
--- 投げた時。手元の閃きと桜の粒、飛ぶ手裏剣の後ろの残光の帯、（wa の型は）届いた所の花びらの輪
+-- 投げた時。手元の桜の粒、飛ぶ手裏剣の後ろの残光の帯、（wa の型は）届いた所の花びらの輪
 local function nageru(dogu: Dogu, bamen: Bamen, katachi: Katachi)
 	local def = bamen.def
 	local model = bamen.model
@@ -162,24 +119,7 @@ local function nageru(dogu: Dogu, bamen: Bamen, katachi: Katachi)
 	local nageAt = numberAttribute(model, ShurikenMitame.KATA_NAGE_AT)
 	local okure = if nageAt then math.max(workspace:GetServerTimeNow() - nageAt, 0) else 0
 
-	-- 手元の閃き（十字の刃が弾けて消える）と桜の粒
-	local tate = dogu.buhin(Vector3.new(SENKO_FUTOSA, SENKO_FUTOSA, SENKO_FUTOSA), iro, 1)
-	local yoko = dogu.buhin(Vector3.new(SENKO_FUTOSA, SENKO_FUTOSA, SENKO_FUTOSA), iro2, 1)
-	local senkoBase = facing * CFrame.Angles(0, 0, katachi.katamuki)
-	dogu.tasu({
-		hajime = os.clock(),
-		nagasa = KataEnshutsu.nagasaOf(def),
-		koshin = function(t: number)
-			local hanbun, kosa = SakuyaEnshutsu.senkoOf(def, haba, t)
-			if hanbun and kosa then
-				jujiWoOku(tate, yoko, senkoBase, hanbun, SENKO_FUTOSA, dogu.toumeiOf(0, kosa))
-			end
-		end,
-		kesu = function()
-			tate:Destroy()
-			yoko:Destroy()
-		end,
-	})
+	-- 手元の桜の粒
 	dogu.chirasu(te, dogu.KIRAMEKI, iro2, kazu, TSUBU_OKISA, tsubuHayasa)
 	if hayasa <= 0 then
 		return
@@ -256,9 +196,6 @@ end
 
 local function egakiteOf(katachi: Katachi): KataEgakuDogu.Egakite
 	return {
-		hajime = function(dogu: Dogu, bamen: Bamen)
-			inWoTomosu(dogu, bamen, katachi)
-		end,
 		atari = function(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 			nageru(dogu, bamen, katachi)
 		end,
