@@ -1373,6 +1373,8 @@ def luau_of(name, clips, baked):
             lines.append(f"\t\tutsu = {clip.utsu:g},")
         if clip.furi:
             lines.append(f"\t\tfuri = {{ {clip.furi[0]:g}, {clip.furi[1]:g} }},")
+        if clip.tsunagu:
+            lines.append("\t\ttsunagu = true,")
         lines.append("\t\tkoshi = {")
         for i in picked:
             x, y, z = b["hips"][i]

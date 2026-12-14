@@ -86,6 +86,15 @@ Ugoki.IRI = 0.08
 Ugoki.DE = 0.18
 Ugoki.KAMAE_IRI = 0.3
 
+-- 次の段へつなぐ動き（Clip の tsunagu。伊賀4 の敵将の通常の 1・2 段目。2026-12-14 本人の「つなぎも直す」）の見た目。終わりで
+-- 構えへ戻さず、最後の姿のまま次の段を待つ（次の段の動きは、前の段の最後の姿から始まるように作ってある）。MACHI は次の段の合図を
+-- 待つ上限の秒（合図は複製の遅れの分だけ後に届く）、MAZE は次の段へ移る時に前の姿を混ぜながら消す秒（遅れの間に進んだ分で
+-- 跳ばないように）。続きが出なかった時は DE 秒で構えへ戻す。tsunagu の無い動きは今までどおり
+Ugoki.TSUNAGI = {
+	MACHI = 0.25,
+	MAZE = 0.1,
+}
+
 -- 武器の刃の軌跡（#210 の PM判断 2026-11-29「振るたびに刃の軌跡（白い弧）を出し、チャージは円の軌跡にする」）。武器のモデルの
 -- 刃の根元と切っ先の Attachment（Buki.KISEKI_MOTO・KISEKI_SAKI）の間に、動きの furi の間だけ各端末が Trail を引く
 -- （UgokiController）。切っ先の側の Attachment は刃の先より少し外に置き、斬った跡の弧として太く見せる。JUMYO は帯の残る秒、TOUMEI は帯の始めの透明度（先へ行くほど薄れて消える）、HIKARI は光の強さ、
@@ -128,6 +137,7 @@ Ugoki.KATSUGU = {
 -- 動きの表。fps は 1 秒のコマ数、length は秒、loop はくり返すか、utsu は当たる時刻（無い動きは nil）。
 -- 続けて当たる動き（乱舞）は utsu が最初の時刻で、utsuRetsu に全部の時刻を持つ。
 -- furi は武器の刃の軌跡を引く間（始めと終わりの秒。武器を振っている間。無い動きは引かない。#210）。
+-- tsunagu は次の段へつなぐ動きか（終わりで構えへ戻さない。TSUNAGI）。
 -- koshi は 1 コマに 3 つの Hips の位置、koma は 1 コマ 1 行の文字列（回転の値を 2 文字ずつ）
 export type Clip = {
 	fps: number,
@@ -136,6 +146,7 @@ export type Clip = {
 	utsu: number?,
 	utsuRetsu: { number }?,
 	furi: { number }?,
+	tsunagu: boolean?,
 	koshi: { number },
 	koma: { string },
 }
@@ -468,12 +479,37 @@ function Ugoki.kageWaOf(keika: number): (number?, number?, number?)
 	return soto, uchi, toumei
 end
 
--- くり返さない動き clip を始めてから t 秒の重み（0〜1）。IRI 秒で入り、終わりの DE 秒で抜ける。範囲の外は 0
-function Ugoki.omomiOf(clip: Clip, t: number): number
+-- 姿 out に、姿 mae を割合 wari（0〜1）だけ混ぜて out に書く（どちらも yomu の並び。段のつなぎで使う）
+function Ugoki.mazeru(out: { number }, mae: { number }, wari: number)
+	for hone = 0, #Ugoki.BONES - 1 do
+		local i = hone * 4
+		local ax, ay, az, aw = out[i + 1], out[i + 2], out[i + 3], out[i + 4]
+		local bx, by, bz, bw = mae[i + 1], mae[i + 2], mae[i + 3], mae[i + 4]
+		if ax * bx + ay * by + az * bz + aw * bw < 0 then
+			bx, by, bz, bw = -bx, -by, -bz, -bw
+		end
+		local x, y, z, w = ax + (bx - ax) * wari, ay + (by - ay) * wari, az + (bz - az) * wari, aw + (bw - aw) * wari
+		local nagasa = math.sqrt(x * x + y * y + z * z + w * w)
+		if nagasa > 1e-6 then
+			out[i + 1], out[i + 2], out[i + 3], out[i + 4] = x / nagasa, y / nagasa, z / nagasa, w / nagasa
+		end
+	end
+	for i = Ugoki.KAITEN + 1, Ugoki.ATAI do
+		out[i] += (mae[i] - out[i]) * wari
+	end
+end
+
+-- くり返さない動き clip を始めてから t 秒の重み（0〜1）。IRI 秒で入り、終わりの DE 秒で抜ける。範囲の外は 0。
+-- tsuzuki は前の段から続けて始めたか（入りの溶かし込みをしない）。次の段へつなぐ動き（tsunagu）は終わりで抜けず、合図を待つ間
+-- （TSUNAGI.MACHI）も 1 のまま
+function Ugoki.omomiOf(clip: Clip, t: number, tsuzuki: boolean?): number
+	local iri = if tsuzuki then 1 else math.clamp(t / Ugoki.IRI, 0, 1)
+	if clip.tsunagu then
+		return if t < 0 or t > clip.length + Ugoki.TSUNAGI.MACHI then 0 else iri
+	end
 	if t < 0 or t > clip.length then
 		return 0
 	end
-	local iri = math.clamp(t / Ugoki.IRI, 0, 1)
 	local de = math.clamp((clip.length - t) / Ugoki.DE, 0, 1)
 	return math.min(iri, de)
 end

@@ -10,7 +10,7 @@
 
 from hito import K, P, Clip
 from hito_clips import SOTO_SHITA, UE_MAE, furi_no_karada, kamae, mawaru
-from hito_fumikomi import aida, fumikomu
+from hito_fumikomi import aida, fumikaeru, fumikomu, saigo
 
 # 手の向き（指の向き, 掌の向く向き）。o 外・u 上・f 前
 MAEASHI = ((-0.2, -0.45, 0.85), (0, -0.88, -0.45))  # 前足のように丸めた手（指は前・下、掌は下）
@@ -48,7 +48,7 @@ def kuon(h):
     t_nuki = M(P(
         tn, ro=-0.5, ru=-0.6, rf=0.5, relb=40, relbz=0.0, **ushiro,
     ), r=((-0.4, -0.7, 0.6), (-0.3, -0.6, -0.75)), l=SOTO_SHITA)
-    tsume = fumikomu("KuonTsume", 0.75, 0.4, tachi, t_kaburi, t_ataru, t_nuki, "r", susumu=f15, kuse=kuse, memo="久遠の通常 1 段目（KuonTsume）。猫の爪。右の前足を頭の横へ振りかぶって爪を立て、右足を踏み込んで右上から左下へ引っ掻き下ろす")
+    tsume = fumikomu("KuonTsume", 0.75, 0.4, tachi, t_kaburi, t_ataru, t_nuki, "r", susumu=f15, kuse=kuse, memo="久遠の通常 1 段目（KuonTsume）。猫の爪。右の前足を頭の横へ振りかぶって爪を立て、右足を踏み込んで右上から左下へ引っ掻き下ろす", tsunagu=True)
 
     # ----- 通常 2 段目（KuonHarai。0.75 秒、0.35 で当たる。前の扇 半径 10・120 度）鬼火払い -----
     # 右の掌に鬼火を載せて左の胸の前へ引き、左足を踏み込んで左から右へ水平に払う。右手を右の外へ払い抜く（左手は前足のまま）
@@ -65,7 +65,7 @@ def kuon(h):
         nn, ro=0.66, ru=0.3, rf=0.52, relb=70, relbz=0.4,
         lo=0.3, lu=-0.6, lf=0.3, lelb=40, lelbz=0.3,
     ), r=((0.8, 0.4, 0.45), (-0.3, 0.9, 0)), l=MAEASHI)
-    harai = fumikomu("KuonHarai", 0.75, 0.35, tachi, n_kaburi, n_ataru, n_nuki, "l", muki=-1, susumu=f10, kuse=dict(kuse, shizumi=1.0), memo="久遠の通常 2 段目（KuonHarai）。鬼火払い。右の掌に鬼火を載せて左の胸の前へ引き、左足を踏み込んで左から右へ水平に払い、右の外へ払い抜く")
+    harai = fumikomu("KuonHarai", 0.75, 0.35, tachi, n_kaburi, n_ataru, n_nuki, "l", muki=-1, susumu=f10, kuse=dict(kuse, shizumi=1.0), memo="久遠の通常 2 段目（KuonHarai）。鬼火払い。右の掌に鬼火を載せて左の胸の前へ引き、左足を踏み込んで左から右へ水平に払い、右の外へ払い抜く", mae=tsume, tsunagu=True)
 
     # ----- 通常 3 段目（KuonHaze。1.6 秒、0.6 で当たる。足元の円 半径 9）鬼火爆ぜ -----
     # 両手を頭の上へ跳ね上げて鬼火を掲げ、つま先で伸び上がってから、深くしゃがみながら両の掌で足元の地面へ叩き落とす。
@@ -91,10 +91,11 @@ def kuon(h):
     # 沈んで力を溜め、両足で跳び上がり、落ちる勢いで叩く。叩いた後は止めず、弾んでから息を整える
     z_shizumi = P(tachi, hy=-0.28, hpitch=20, cpitch=14, hdpitch=-12, ru=-0.7, lu=-0.74, rf=0.2, lf=0.2)
     z_tobiage = P(z_kakage, hy=0.07, cpitch=-12, ru=0.74, lu=0.74, lgu=0.2, rgu=0.16, lgf=0.16, rgf=-0.06, lgp=34, rgp=40)
+    z_hajime = saigo(harai)
     haze = Clip("KuonHaze", 1.6, [
-        K(0.0, tachi),
-        K(0.15, z_shizumi),
-        K(0.32, z_kakage, hy=0.0),
+        K(0.0, z_hajime),
+        K(0.15, aida(z_hajime, z_shizumi, 0.85, 0.8, 0.8)),
+        K(0.34, z_kakage, hy=-0.05),
         K(0.44, z_tobiage),
         K(0.53, aida(z_tobiage, z_tataku, 0.5, 0.5, 0.25), lgu=0.14, rgu=0.12),
         K(0.6, z_tataku),
@@ -105,7 +106,7 @@ def kuon(h):
         K(1.3, z_tobu),
         K(1.43, tachi, hy=-0.2, hpitch=16),
         K(1.6, tachi),
-    ], utsu=0.6, fps=60, lag=dict(hips=-0.02, chest=-0.01, head=0.02), memo="久遠の通常 3 段目（KuonHaze）。鬼火爆ぜ。両手を頭の上へ跳ね上げて鬼火を掲げ、深くしゃがみながら両の掌で足元の地面へ叩き落とす。四つ足の低い姿で残り、後ろへ軽く跳び退く")
+    ], utsu=0.6, fps=60, lag=dict(hips=-0.02, chest=-0.01, head=0.02), ashi=fumikaeru(z_hajime, P(tachi, lgp=20, rgp=26), 0.34), memo="久遠の通常 3 段目（KuonHaze）。鬼火爆ぜ。両手を頭の上へ跳ね上げて鬼火を掲げ、深くしゃがみながら両の掌で足元の地面へ叩き落とす。四つ足の低い姿で残り、後ろへ軽く跳び退く")
 
     # ----- チャージ（KuonOnibiWa。2.4 秒、1.2 で当たる。足元の円 半径 12）鬼火の輪 -----
     # 両の掌を上へ向けて腰の前で鬼火をすくい、両腕を左右へ広げてつま先でひと回りして鬼火を体の周りに巡らせ、正面で両手を胸の前へ

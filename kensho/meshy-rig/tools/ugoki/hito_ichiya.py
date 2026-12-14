@@ -48,7 +48,7 @@ def ichiya(h):
     h_nuki = M(P(
         hn, ro=-0.56, ru=-0.62, rf=0.46, relb=40, relbz=0.0, **ushiro_ude,
     ), r=((-0.6, -0.7, 0.4), (-0.4, 0, -0.9)), l=SOTO_SHITA)
-    harai = fumikomu("IchiyaHarai", 0.75, 0.4, tachi, h_kaburi, h_ataru, h_nuki, "l", susumu=f15, kuse=kuse, furi=(0.3, 0.5), memo="イチヤの通常 1 段目（IchiyaHarai）。筆払い。筆を右の頭の横へ高く振りかぶり、左足を踏み込んで右上から左下へ斜めに大きく払い、左の腰の下へ払い抜く")
+    harai = fumikomu("IchiyaHarai", 0.75, 0.4, tachi, h_kaburi, h_ataru, h_nuki, "l", susumu=f15, kuse=kuse, furi=(0.3, 0.5), memo="イチヤの通常 1 段目（IchiyaHarai）。筆払い。筆を右の頭の横へ高く振りかぶり、左足を踏み込んで右上から左下へ斜めに大きく払い、左の腰の下へ払い抜く", tsunagu=True)
 
     # ----- 通常 2 段目（IchiyaHane。0.75 秒、0.35 で当たる。前の扇 半径 10・100 度）撥ね筆 -----
     # 左の腰の下の筆を返して低く沈み、右足を踏み込んで左下から右上へ撥ね上げる（墨が扇に飛ぶ）。つま先で伸び上がって右の上へ抜く
@@ -64,7 +64,7 @@ def ichiya(h):
         nn, hy=sugu["hy"] - 0.02, hpitch=2, cpitch=-6, hdpitch=-8,
         ro=0.6, ru=0.4, rf=0.6, relb=75, relbz=0.3, **ushiro_ude,
     ), r=((0.7, 0.6, 0.3), (0.3, 0.1, -0.95)), l=SOTO_SHITA)
-    hane = fumikomu("IchiyaHane", 0.75, 0.35, tachi, n_kaburi, n_ataru, n_nuki, "r", muki=-1, susumu=f10, kuse=dict(kuse, shizumi=0.7), furi=(0.25, 0.46), memo="イチヤの通常 2 段目（IchiyaHane）。撥ね筆。左の腰の下の筆を返して低く沈み、右足を踏み込んで左下から右上へ撥ね上げ、つま先で伸び上がって右の上へ抜く")
+    hane = fumikomu("IchiyaHane", 0.75, 0.35, tachi, n_kaburi, n_ataru, n_nuki, "r", muki=-1, susumu=f10, kuse=dict(kuse, shizumi=0.7), furi=(0.25, 0.46), memo="イチヤの通常 2 段目（IchiyaHane）。撥ね筆。左の腰の下の筆を返して低く沈み、右足を踏み込んで左下から右上へ撥ね上げ、つま先で伸び上がって右の上へ抜く", mae=harai, tsunagu=True)
 
     # ----- 通常 3 段目（IchiyaHitofude。1.6 秒、0.6 で当たる。前の直線 長さ 18・幅 4）一筆書き -----
     # 筆を右の後ろへ大きく引いて右へひねり、左足を大きく踏み込んで低く沈み、筆先を地面すれすれに前へまっすぐ走らせる。
@@ -83,7 +83,7 @@ def ichiya(h):
     f_nuki = M(P(f_ataru, hy=-0.34, hz=0.43, ru=-0.5, rf=0.84), r=((0, -0.4, 0.92), (-1, 0, 0)), l=SOTO_SHITA)
     hitofude = fumikomu(
         "IchiyaHitofude", 1.6, 0.6, tachi, f_hiku, f_ataru, f_nuki, "l", kuse=dict(kuse, mae=0.56, katamuki=0.7, nokoshi=1.12), furi=(0.48, 0.72),
-        memo="イチヤの通常 3 段目（IchiyaHitofude）。一筆書き。筆を右の後ろへ大きく引いてひねり、左足を大きく踏み込んで低く沈み、筆先を地面すれすれに前へまっすぐ走らせる。伸ばし切った低い姿で見送る")
+        memo="イチヤの通常 3 段目（IchiyaHitofude）。一筆書き。筆を右の後ろへ大きく引いてひねり、左足を大きく踏み込んで低く沈み、筆先を地面すれすれに前へまっすぐ走らせる。伸ばし切った低い姿で見送る", mae=hane)
 
     # ----- チャージ（IchiyaOmoji。2.4 秒、1.2 で当たる。前の直線 長さ 28・幅 7）大筆の一文字 -----
     # 前の宙へ大筆で漢字一字（伝）を素早く書き（#487。わいへい 2026-12-10「チャージ攻撃時は素早く漢字を描いてその漢字が

@@ -10,7 +10,7 @@
 
 from hito import K, P, Clip
 from hito_clips import furi_no_karada, kamae
-from hito_fumikomi import aida, fumikomu
+from hito_fumikomi import aida, fumikaeru, fumikomu, saigo
 
 # 手の向き（指の向き, 掌の向く向き）。o 外・u 上・f 前
 BACHI = ((-0.6, -0.4, 0.69), (0, -0.87, -0.5))  # 撥を弦へ当てる右手（指は内・下・前）
@@ -50,7 +50,7 @@ def benten(h):
     b_nuki = M(P(
         bn, hyaw=6, cyaw=14, ro=-0.1, ru=-0.6, rf=0.62, relb=40, relbz=0.0, **sao,
     ), r=((-0.2, -0.9, 0.4), (-0.95, 0.2, 0)), l=SAO)
-    bachi = fumikomu("BentenBachi", 0.75, 0.4, tachi, b_kaburi, b_ataru, b_nuki, "l", susumu=f15, kuse=kuse, furi=(0.3, 0.5), memo="弁天の通常 1 段目（BentenBachi）。撥打ち。撥を右の頭の上へ高く振りかぶり、左足を踏み込んで前へまっすぐ打ち下ろし、前の低い所へ振り抜く")
+    bachi = fumikomu("BentenBachi", 0.75, 0.4, tachi, b_kaburi, b_ataru, b_nuki, "l", susumu=f15, kuse=kuse, furi=(0.3, 0.5), memo="弁天の通常 1 段目（BentenBachi）。撥打ち。撥を右の頭の上へ高く振りかぶり、左足を踏み込んで前へまっすぐ打ち下ろし、前の低い所へ振り抜く", tsunagu=True)
 
     # ----- 通常 2 段目（BentenKaeshi。0.75 秒、0.35 で当たる。前の扇 半径 9・120 度）返し撥 -----
     # 低い所の撥を返して左の腰の前へ引き、右足を踏み込んで左から右へ水平に払う。右の外へ払い抜いて残す
@@ -64,7 +64,7 @@ def benten(h):
     k_nuki = M(P(
         kn, ro=0.64, ru=0.34, rf=0.5, relb=70, relbz=0.4, **sao,
     ), r=((0.75, 0.5, 0.45), (0.4, -0.8, 0)), l=SAO)
-    kaeshi = fumikomu("BentenKaeshi", 0.75, 0.35, tachi, k_kaburi, k_ataru, k_nuki, "r", muki=-1, susumu=f10, kuse=kuse, furi=(0.25, 0.46), memo="弁天の通常 2 段目（BentenKaeshi）。返し撥。撥を返して左の腰の前へ引き、右足を踏み込んで左から右へ水平に払い、右の外へ払い抜く")
+    kaeshi = fumikomu("BentenKaeshi", 0.75, 0.35, tachi, k_kaburi, k_ataru, k_nuki, "r", muki=-1, susumu=f10, kuse=kuse, furi=(0.25, 0.46), memo="弁天の通常 2 段目（BentenKaeshi）。返し撥。撥を返して左の腰の前へ引き、右足を踏み込んで左から右へ水平に払い、右の外へ払い抜く", mae=bachi, tsunagu=True)
 
     # ----- 通常 3 段目（BentenTsurune。1.6 秒、0.6 で当たる。足元の円 半径 9）弦音 -----
     # 三味線を胸の前へ高く構え直し、撥を頭の横へ振り上げて溜め、0.6 で弦へ強く振り下ろして一撥かき鳴らす（腰を落とす）。
@@ -85,10 +85,11 @@ def benten(h):
     t_ukasu = P(t_kamae, hx=-0.05, hy=-0.03, hroll=-4, croll=-8, cyaw=-16, hdroll=6, ru=0.48, lgf=0.12, lgu=0.11, lgp=8)
     t_fumu = P(t_naru, hx=0.04, hroll=3, croll=6, cyaw=10, lgf=0.14, rgp=20)
     t_yoin = P(t_nuki, hx=0.05, hroll=4, croll=9, cyaw=18, hdroll=-6, lgf=0.14, rgp=24)
+    t_hajime = saigo(kaeshi)
     tsurune = Clip("BentenTsurune", 1.6, [
-        K(0.0, tachi),
-        K(0.14, tachi, hy=-0.1, hpitch=6, cyaw=6, ru=-0.56),
-        K(0.34, t_ukasu, lgu=0.07),
+        K(0.0, t_hajime),
+        K(0.14, aida(t_hajime, t_ukasu, 0.45, 0.4, 0.4), hy=-0.12),
+        K(0.36, t_ukasu, lgu=0.0),
         K(0.49, t_ukasu, hy=-0.01, croll=-11, cyaw=-22, ru=0.54),
         K(0.555, aida(t_ukasu, t_fumu, 0.65, 0.5, 0.3), lgu=0.06),
         K(0.6, t_fumu),
@@ -99,7 +100,7 @@ def benten(h):
         K(1.34, aida(t_yoin, tachi, 0.4, 0.4, 0.4), lgu=0.05),
         K(1.46, tachi, hy=-0.07),
         K(1.6, tachi),
-    ], utsu=0.6, fps=60, lag=dict(hips=-0.02, chest=-0.01, head=0.02), memo="弁天の通常 3 段目（BentenTsurune）。弦音。三味線を胸の前へ高く構え直し、撥を頭の横へ振り上げて溜め、弦へ強く振り下ろして一撥かき鳴らす。振り抜いた姿で見送る")
+    ], utsu=0.6, fps=60, lag=dict(hips=-0.02, chest=-0.01, head=0.02), ashi=fumikaeru(t_hajime, P(t_ukasu, lgu=0.0), 0.36), memo="弁天の通常 3 段目（BentenTsurune）。弦音。三味線を胸の前へ高く構え直し、撥を頭の横へ振り上げて溜め、弦へ強く振り下ろして一撥かき鳴らす。振り抜いた姿で見送る")
 
     # ----- チャージ（BentenGenha。2.4 秒、1.2 で当たる。足元の円 半径 12）弦波 -----
     # 片膝をついて三味線を立て、撥で速くかき鳴らし続け（撥が上下に細かく動く）、1.2 の締めの一撥で撥を右の外の上へ大きく

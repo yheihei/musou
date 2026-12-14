@@ -9,6 +9,8 @@
 --   書く）があれば、型を出し始めてからの実時間を、サーバーの判定と同じ写し（KataHayasa.motoOf）で元の表の時間に直して動きを
 --   引く。当たりの瞬間の姿・刃の軌跡の間・影の輪の時刻は、速さ 1 の時と同じ所に来る。人物 ID・ステージ ID では分けない
 -- - 型の動きは全身に書く。付いてくる人物の攻撃は、歩いている間は上半身にだけ書く（足は下で流れている走りのまま）
+-- - 次の段へつなぐ動き（Clip の tsunagu。2026-12-14）は、終わりで構えへ戻さずに最後の姿で次の段を待ち、来たらその姿から
+--   続ける（Ugoki.TSUNAGI）。来なければ構えへ戻す。印の無い動きは今までどおり
 -- - 構え（Ugoki.KAMAE）は合図なしで、立って止まっていて、行動のモーションが流れていない間だけくり返す（止まっている速さと
 --   行動の重みの境は Config.luau の Taiki 節と同じ）。初めて書く体（出たばかりの個体・イベントシーンの役者）は、構えと立ち姿の
 --   度合いを溶かし込まずに目標から始める（#521。Taiki.yoseru）。その後の出入りは今までどおり寄せる
@@ -81,6 +83,11 @@ type Entry = {
 	t: number,
 	dosa: number,
 	zenshin: boolean,
+	-- 段のつなぎ（Ugoki.TSUNAGI）。tsuzuki は今の動きを前の段から続けて始めたか、tsugime は移った時の前の姿、tsugimeOmomi は
+	-- その姿を混ぜる割合（1 から 0 へ減らす）
+	tsuzuki: boolean,
+	tsugime: { number },
+	tsugimeOmomi: number,
 	-- 武器の刃の軌跡（Trail。自分の画面にだけ作る）と、今出しているか。武器がまだ届いていなければ nil（次に探す時刻は kisekiTry）
 	kiseki: { Trail }?,
 	kisekiTry: number,
@@ -344,6 +351,9 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 			t = 0,
 			dosa = 0,
 			zenshin = true,
+			tsuzuki = false,
+			tsugime = {},
+			tsugimeOmomi = 0,
 			kisekiTry = 0,
 			furu = false,
 			yakusha = TachiKarada.ka(model),
@@ -387,6 +397,14 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 	local dosaMokuhyo = 0
 	if clip and type(at) == "number" and type(mei) == "string" then
 		if current.at ~= at then
+			-- 次の段へつなぐ動きの姿のまま次の動きが来たら、その姿から続ける（構えへ戻さない）
+			local maeClip = current.clip
+			local tsuzuki = maeClip ~= nil and maeClip.tsunagu == true and current.dosa > 0.5 and not yuzuru
+			if maeClip and tsuzuki then
+				Ugoki.yomu(maeClip, current.t, current.tsugime)
+			end
+			current.tsuzuki = tsuzuki
+			current.tsugimeOmomi = if tsuzuki then 1 else 0
 			current.at = at
 			current.clip = clip
 			current.zenshin = mei ~= Ugoki.KOGEKI
@@ -399,7 +417,7 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 			current.utsushi = KataHayasa.yomu(model)
 		end
 		current.t = KataHayasa.motoOf(current.utsushi, serverNow - at)
-		dosaMokuhyo = Ugoki.omomiOf(clip, current.t)
+		dosaMokuhyo = Ugoki.omomiOf(clip, current.t, current.tsuzuki)
 	else
 		current.at = nil
 		current.t += dt
@@ -407,7 +425,11 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 	if yuzuru then
 		dosaMokuhyo = 0
 	end
-	current.dosa = Taiki.yoseru(current.dosa, dosaMokuhyo, dt / Ugoki.IRI)
+	-- 次の段へつなぐ動きの続きが出なかった時は、最後の姿から DE 秒で戻す（のけぞりなどへ譲る時は今までどおり速く）
+	local imaClip = current.clip
+	local modosu = imaClip ~= nil and imaClip.tsunagu == true and dosaMokuhyo <= 0 and not yuzuru
+	current.dosa = Taiki.yoseru(current.dosa, dosaMokuhyo, dt / (if modosu then Ugoki.DE else Ugoki.IRI))
+	current.tsugimeOmomi = math.max(current.tsugimeOmomi - dt / Ugoki.TSUNAGI.MAZE, 0)
 	-- 武器の刃の軌跡は、型の動きの振りの間だけ（のけぞりなどへ譲っている間は出さない）
 	kisekiWoAwaseru(
 		current,
@@ -453,6 +475,9 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 	end
 	if dosaClip and dosaOmomi > 0 then
 		Ugoki.yomu(dosaClip, current.t, dosaAtai)
+		if current.tsugimeOmomi > 0 then
+			Ugoki.mazeru(dosaAtai, current.tsugime, current.tsugimeOmomi)
+		end
 	end
 	local scale = current.scale
 	-- 歩いている間の攻撃は、腰と脚を走りのままにする

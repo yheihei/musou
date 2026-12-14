@@ -115,9 +115,11 @@ class Clip:
     lag は組（GROUPS）ごとに遅らせる秒。fps は書き出すコマ数/秒。furi は刃の軌跡を引く間（始めと終わりの秒）。
     adv は踏み込みでサーバーが体を前へ動かす間（始めの秒・終わりの秒・脚の長さを 1 とした距離）。渡した動きだけ、足の前後
     （lgf・rgf）を「始めに立っていた地面から」の値として読み、体が進んだ分を引いて書き出す（地面に着けた足が滑らない）。
-    秒は画面で体が進む時刻（サーバーの時刻より少し遅れて届く）で書く"""
+    秒は画面で体が進む時刻（サーバーの時刻より少し遅れて届く）で書く。
+    tsunagu は次の段へつなぐ動きか（終わりで構えへ戻さない。Ugoki.luau の TSUNAGI）。ashi は始めの足の踏み替え
+    （(秒, 足のチャンネルの値の表) の並び）で、最後の秒までの足のキーをこれに置き換える"""
 
-    def __init__(self, name, length_s, keys, utsu=None, loop=False, lag=None, fps=20, memo="", furi=None, adv=None):
+    def __init__(self, name, length_s, keys, utsu=None, loop=False, lag=None, fps=20, memo="", furi=None, adv=None, tsunagu=False, ashi=None):
         self.name = name
         # 刃の軌跡を引く間（始めと終わりの秒。武器を振っている間。無ければ引かない）
         self.furi = furi
@@ -129,6 +131,8 @@ class Clip:
         self.fps = fps
         self.memo = memo
         self.adv = adv
+        self.tsunagu = tsunagu
+        self.ashi = ashi
 
     def susumi(self, t):
         """秒 t までに体が前へ進んだ長さ（脚の長さを 1 とした比。adv が無ければ 0）"""
@@ -148,6 +152,10 @@ class Clip:
             full.update(values)
             for name, value in full.items():
                 channels.setdefault(name, []).append((t, value))
+        if self.ashi:
+            made = self.ashi[-1][0]
+            for name in GROUPS["feet"]:
+                channels[name] = [(t, v[name]) for t, v in self.ashi] + [k for k in channels[name] if k[0] > made + 1e-6]
         return {name: Curve(sorted(keys, key=lambda k: k[0])) for name, keys in channels.items()}
 
     def channels_at(self, curves, t):
