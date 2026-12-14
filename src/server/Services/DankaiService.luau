@@ -928,8 +928,10 @@ local function registerDebugCommands()
 				-- 働いた攻城兵器（#244。攻城兵器の段の nokori は、まだ働いていない兵器の ID、taisho はその戦線の拠点）
 				heiki = heiki,
 				nokori = Dankai.nokoriOf(current),
-				-- 今の番が制圧の段のとき、あといくつ落とせば済むか（#246。数の欄のある段は nokori の数より少ない。ほかの段は出ない）
-				seiatsuAto = Dankai.seiatsuAtoOf(current),
+				-- 今の番が制圧・攻城兵器の段のとき、あといくつ落とせば・働けば済むか（#246・#547。数の欄のある段は nokori の数より
+				-- 少ない。ほかの段は出ない）
+				seiatsuAto = Dankai.atoOf(current, "Seiatsu"),
+				heikiAto = Dankai.atoOf(current, "HeikiZenin"),
 				-- 今の段が、済む時に、まだ発動していない窮地を発動させる段か（#343。段の欄 kyuchiOkosu）
 				kyuchiOkosu = dan ~= nil and dan.kyuchiOkosu == true,
 				-- 今の段の制限時間の残り（秒。#399。制限時間の無い段は出ない）と、時間切れで進んだ段（記録は JikanGire）

@@ -966,7 +966,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Serifu.DankaiIga4Monomi` | 目標の行と知らせの並びの今の段の目標（関の陣を制圧した後） | 祭壇を見張る物見を 3 つ落とせ！ | Take the 3 altar lookouts! | 訳案 | 物見は西の物見台・中の林・東の沢（`Kyoten.Iga4.MonomiNishi.Name` の Lookout）。#491 で物見の意味を「祭壇の雨乞いを見張る物見」に替えた（前は「物見を 3 つ落とせ！」Capture 3 Lookouts!） |
 | `Serifu.DankaiIga4Yodo` | 目標の行と知らせの並びの今の段の目標（物見の段が済んだ後） | 西の尾根口を取れ！ | Capture the Ridge Mouth! | 訳案 | 拠点は `Kyoten.Iga4.OneGuchi.Name`（名前に「西」は無いので訳さない）。段の条件は制圧 |
 | `Serifu.DankaiIga4Kayaku` | 目標の行と知らせの並びの今の段の目標（陽動の段が済んだ後） | 火薬蔵を 2 つ落とせ！ | Capture 2 Powder Stores! | 訳案 | `Kyoten.Iga4.KuraNishi.Name`・`KuraHigashi` の Powder Store |
-| `Serifu.DankaiIga4Tomoshibi` | 目標の行と知らせの並びの今の段の目標（火薬の段が済んだ後） | 祭壇の灯を 4 つ守り切れ！ | Protect the 4 Altar Lamps! | 訳案 | 灯は glossary.md の lamp。守り切るは伊賀3 の兵器と同じ Protect |
+| `Serifu.DankaiIga4Tomoshibi` | 目標の行と知らせの並びの今の段の目標（火薬の段が済んだ後） | 祭壇の灯を 1 つ守り切れ！ | Protect 1 Altar Lamp! | 訳案 | 灯は glossary.md の lamp。守り切るは伊賀3 の兵器と同じ Protect。#547 で、1 つ守り切れば済む文へ（前は「4 つ」`Protect the 4 Altar Lamps!`） |
 | `Serifu.DankaiIga4Inori` | 目標の行と知らせの並びの今の段の目標（灯が点った後） | 鉄砲隊から岩爺を守れ！ | Shield Ganzi from the gunners! | 訳案 | 岩爺は `Character.KariGanziRen.Name`。#505 で孫市の狙撃から、イチヤが率いる鉄砲隊から守る文へ（前は `Shield Ganzi from Magoichi!`）。#478 で「岩爺の祈りを守れ！」（Protect Ganzi's prayer!）から、守る相手が狙撃だと分かる文にした。受けるのは撃たれる瞬間なので Shield。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `Shield Ganzi from Magoichi's shots!` で 303px） |
 | `Serifu.DankaiIga4Uchu` | 目標の行と知らせの並びの今の段の目標（最後の祈りの後） | 平野の柵を 3 つ破れ！ | Break 3 Fences on the plain! | 訳案 | 柵は `Kyoten.Iga4.SakuNishi.Name` などの Fence。段の条件は 3 つの制圧 |
 | `Serifu.DankaiIga4Yamazeme` | 目標の行と知らせの並びの今の段の目標（柵を 3 つ制圧した後） | 尾根の砦と東の麓を落とせ！ | Take Ridge Fort, East Foothill! | 訳案 | `Kyoten.Iga4.OneToride.Name`・`HigashiFumoto`。the を付けると 41 字で長いので付けない。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `Capture Ridge Fort and East Foothill!` で 315px） |
@@ -984,7 +984,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Serifu.DankaiIga4Monomi` | 39 | 251px | 16.4 ／ 15.2 ／ 14.5px | 入る見込み（#491。前の Capture 3 Lookouts! は 19 字・128px） |
 | `Serifu.DankaiIga4Yodo` | 24 | 158px | 24.0 ／ 24.0 ／ 23.0px | 入る見込み |
 | `Serifu.DankaiIga4Kayaku` | 24 | 162px | 24.0 ／ 23.6 ／ 22.5px | 入る見込み |
-| `Serifu.DankaiIga4Tomoshibi` | 26 | 171px | 24.0 ／ 22.4 ／ 21.3px | 入る見込み |
+| `Serifu.DankaiIga4Tomoshibi` | 21 | 138px | 24.0 ／ 24.0 ／ 24.0px | 入る見込み（#547。前の 26 字・171px から 1 字あたりで見積もった） |
 | `Serifu.DankaiIga4Inori` | 30 | 193px | 21.3 ／ 19.8 ／ 18.9px | 入る見込み（#505 で `Shield Ganzi from the gunners!` へ。上の行と同じ 1 字 約 6.44px で見積もった。#479 の目標の行の 18px（「◆ 」込み 280px 以内）にも入る） |
 | `Serifu.DankaiIga4Uchu` | 28 | 188px | 21.9 ／ 20.3 ／ 19.4px | 入る見込み |
 | `Serifu.DankaiIga4Yamazeme` | 37 | 239px | 17.2 ／ 16.0 ／ 15.2px | 入る見込み。#479 で目標の行の 18px（「◆ 」込み 280px 以内）に合わせて短くした（前は `Capture Ridge Fort and East Foothill!` で 315px） |
