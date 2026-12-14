@@ -54,11 +54,13 @@ NINJAMCP の絵を1枚添付し、「絵柄の参考にだけ使い、別の無�
 
    ```bash
    { echo "画像生成で1枚作り、作業用の場所に front.png として保存する。"; cat "$SKILL/references/view_front.txt"; } > "$WORK/prompt_front.txt"
-   codex exec -m <画像生成を使えるモデル> --skip-git-repo-check -C "$WORK" -s workspace-write \
+   codex exec -m gpt-6.3-astra -c 'model_reasoning_effort="low"' --skip-git-repo-check -C "$WORK" -s workspace-write \
      --add-dir "$HOME/.codex/generated_images" -i "$WORK/source.png" - < "$WORK/prompt_front.txt"
    ```
 
-   - モデル名は `assets/faces/prompt.md` に書いてあるものを使う
+   - モデルは Astra 6.3、推論は `low`（2026-12-14 本人の指示）。ほかのモデルで代えない
+   - `codex` 0.170.0 では「model is not supported」で落ち、0.177.1 で通った。PATH の `codex` が古いときは ChatGPT アプリの中の `/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex` を使う
+   - 画像生成に渡せる参考画像は 1 回 5 枚まで。6 枚以上を添付すると Codex が 2 枚を 1 枚につないで渡し、隣の人物の衣装が混ざることがある（石舟斎に金鬼の毛皮が付いた）。人物が多い絵は、できた絵と直す人物の原画だけを添付して直す
    - 背面は `back.png`、側面は `side.png` として保存させ、`-i "$WORK/front.png" -i "$WORK/source.png"` の順で添付する
 
 2. fal の画像生成（Google の Nano Banana 2.1。Codex が使えないとき）

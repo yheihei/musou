@@ -202,11 +202,11 @@ NINJAMCP の `get_character_image` を `style = 2d` で呼び、キャラクタ�
 下の「通常のプロンプト」を `prompt_tsujo.txt` に書き、Codex の画像生成で作る。
 
 ```bash
-codex exec -m gpt-6-astra --skip-git-repo-check -C "$WORK" -s workspace-write --add-dir "$HOME/.codex/generated_images" -i "$WORK/source.jpg" - < "$WORK/prompt_tsujo.txt"
+codex exec -m gpt-6.3-astra -c 'model_reasoning_effort="low"' --skip-git-repo-check -C "$WORK" -s workspace-write --add-dir "$HOME/.codex/generated_images" -i "$WORK/source.jpg" - < "$WORK/prompt_tsujo.txt"
 ```
 
 - `$WORK` は作業用の場所
-- モデルは ChatGPT のアカウントで画像生成を使えるもの（2026-10-01 は `gpt-6-astra`）を `-m` で指定する
+- モデルは Astra 6.3 の `low`（2026-12-14 本人の指示）。「not supported」で落ちるときは `codex` が古い（Skill meshy-character の 2 節）
 - 生成した画像は `~/.codex/generated_images` に入り、Codex が作業用の場所に `tsujo.png` として写す
 - 目の位置などの構図が規格から外れていたら、Codex に直させる（刃では Codex が自分で目の高さを直した）
 
@@ -215,7 +215,7 @@ codex exec -m gpt-6-astra --skip-git-repo-check -C "$WORK" -s workspace-write --
 通常の画像を土台にして、下の「残りの表情のプロンプト」で4枚を作る。
 
 ```bash
-codex exec -m gpt-6-astra --skip-git-repo-check -C "$WORK" -s workspace-write --add-dir "$HOME/.codex/generated_images" -i "$WORK/tsujo.png" -i "$WORK/source.jpg" - < "$WORK/prompt_others.txt"
+codex exec -m gpt-6.3-astra -c 'model_reasoning_effort="low"' --skip-git-repo-check -C "$WORK" -s workspace-write --add-dir "$HOME/.codex/generated_images" -i "$WORK/tsujo.png" -i "$WORK/source.jpg" - < "$WORK/prompt_others.txt"
 ```
 
 #### 4. 背景を透過にして大きさをそろえる
