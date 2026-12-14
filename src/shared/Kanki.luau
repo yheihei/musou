@@ -8,7 +8,7 @@
 --   PM判断 2026-10-31 09:24）。どの報告がどの場面かは HokokuOto.luau が、節目は GekihaEnshutsu.kankiOf が決める。悪報・
 --   秘計の発動・節目でない撃破の音（加算のまとまり）・画面の決定と取り消し・被弾とガードは歓声にしない
 -- - 素材は OtoLogic の「Cheer-Crowd02-3(Short)」（約 4.885 秒、CC BY 4.0）。2026-10-30 に Roblox に音として登録して Kanki 節の Id に
---   入れた。Id を nil に戻すと、どの場面も今までの音を鳴らし、区間とフェードは使わず、タイトルのクレジットも出さない
+--   入れた。Id を nil に戻すと、どの場面も今までの音を鳴らし、区間とフェードは使わない
 -- - 素材を毎回全部鳴らさず、場面ごとに鳴らし始めの位置（Hajime）から鳴らす長さ（Nagasa）だけ鳴らし、末尾の Fade 秒で音量を
 --   直線で 0 へ下げる
 -- - 鳴らしている歓声がフェードに入る前に次の歓声が来たら、鳴らし直さずにまとめる（歓声を重ねず、戦闘の音を埋めない）。
@@ -19,7 +19,6 @@
 --   ShikenId に書く。Studio のテストプレイで区間とフェードを確かめる用）
 
 local Config = require("./Config")
-local Moji = require("./Moji")
 
 -- 歓声を鳴らす場面
 export type Bamen = "Uchitori" | "Seiatsu" | "Ryoho" | "Fushime"
@@ -46,11 +45,6 @@ Kanki.SOZAI = {
 	license = "CC BY 4.0",
 	licensePage = "https://otologic.jp/free/license.html",
 }
-
--- 歓声を使う間、最初のタイトル画面に出すクレジット
-function Kanki.credit(): string
-	return Moji.get("Title.Credit")
-end
 
 -- 確認用に、登録の前に歓声の代わりに試す音のアセット ID を書く、このモジュールの Attribute
 Kanki.SHIKEN_ATTRIBUTE = "ShikenId"

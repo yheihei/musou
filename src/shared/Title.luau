@@ -1,8 +1,7 @@
 --!strict
--- タイトル画面を出せるかの判断と、タイトル画面に出す題・クレジット。
+-- タイトル画面を出せるかの判断と、タイトル画面に出す題。
 -- Roblox の API は使わない。
 
-local Kanki = require("./Kanki")
 local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 
@@ -20,15 +19,6 @@ Title.REQUEST_ATTRIBUTE = "TitleRequest"
 -- phase は PartyState のフェーズ（届く前は nil）。active は本人が出撃するメンバー（パーティーにいて、待機中でない人）か
 function Title.canShow(phase: RemoteSchema.Phase?, active: boolean): boolean
 	return phase == nil or phase == "Lobby" or not active
-end
-
--- はじめるの下に出すクレジット。モデルの制作表記は音の有無によらず出す。
-function Title.creditsOf(otoLogic: boolean): { string }
-	local lines = { Moji.get("Title.Models") }
-	if otoLogic then
-		table.insert(lines, Kanki.credit())
-	end
-	return lines
 end
 
 return Title

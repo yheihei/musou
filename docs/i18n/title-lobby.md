@@ -10,13 +10,11 @@
 
 | ID | 画面 | 日本語 | 英語 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Title.Name` | 題 | CryptoNinja: 1000 Slash | CryptoNinja: 1000 Slash | なし | `MojiHyoTitleLobby.luau` | 反映 | `Title.midashi`。副題は廃止 |
+| `Title.Name` | 題 | CryptoNinja 1000 Slash | CryptoNinja 1000 Slash | なし | `MojiHyoTitleLobby.luau` | 反映 | `Title.midashi`。副題は廃止 |
 | `Title.Hajimeru` | 開始ボタン | はじめる | Start | なし | 同上 | 反映 | タッチではキーを添えない |
 | `Title.HajimeruKey` | キーあり | はじめる　{key} | Start  {key} | `{key}` | 同上 | 反映 | キーボードでは Enter |
-| `Title.Models` | 制作表記 | 一部の3Dモデル・モーション制作にMeshyを使用 | Some 3D assets made with Meshy | なし | 同上 | 反映 | 常時 |
-| `Title.Credit` | 効果音 | 効果音：OtoLogic（CC BY 4.0）／一部編集 | SFX: OtoLogic (CC BY 4.0) / Partially edited | なし | 同上 | 反映 | 配布元、ライセンス、変更の表記を残す |
 
-`TitleController.luau` の `refreshCredit` では歓声（#138）、無双乱舞の発動音、棍棒の接地音のどれかに OtoLogic を使うときに 1 行を添える。開くたびに登録済みの ID と試用の値を確認し、言語が変わっても `Title.creditsOf` から読み直す。
+制作表記（`Title.Models`・`Title.Credit`）は本人 2026-12-14 の指示で消した。
 
 ## 待機中の表示
 

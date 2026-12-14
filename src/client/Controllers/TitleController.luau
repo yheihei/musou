@@ -16,8 +16,6 @@
 -- - 窓口の ShowTitle が Player の Attribute（Title.REQUEST_ATTRIBUTE）を書き換えたら、もう一度出す（確認用）
 -- - 出撃メンバーとしてステージに出ている間は出さない。出している間に出撃したら、押さずに閉じる（Title.canShow）
 -- - 後ろの画面は幕で覆う。押した音は Confirm
--- - はじめるの下に Meshy と、OtoLogic の素材（歓声・発動音・接地音）を使っている間はその表記を出す。
---   素材の登録と窓口の試用は開くたびに見る
 -- - 小さい画面（スマホ横画面。Ui.isSmallScreen）では、中身を安全な範囲（トップバーとノッチの内側）に置き、
 --   行の間隔を詰める。それでも高さに収まらなければ、文字が読める下限とボタンが押せる大きさを下回らない範囲で縮める（Ui.fitHeight）
 
@@ -27,15 +25,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
-local Kanki = require(ReplicatedStorage.Shared.Kanki)
 local Moji = require(ReplicatedStorage.Shared.Moji)
-local MusouOto = require(ReplicatedStorage.Shared.MusouOto)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
-local TatakiOto = require(ReplicatedStorage.Shared.TatakiOto)
 local Title = require(ReplicatedStorage.Shared.Title)
 local FunnelShirase = require(script.Parent.Parent.FunnelShirase)
 local GengoKanri = require(script.Parent.Parent.GengoKanri)
@@ -52,10 +46,13 @@ local ACTION = "TitleHajimeru"
 local GUARD_ACTION = "TitleHajimeruGuard"
 -- はじめるのボタンの中に出す、ゲームパッドのボタンの絵の大きさ（ピクセル）
 local GLYPH_SIZE = 28
--- ゲームページの一枚目。刃の顔と刀を左に残す（assets/store/thumbnail/army.png、#443）。
-local KEY_ART = "rbxassetid://138468506957775"
+-- 背景の絵（assets/store/title、#148）。横長は人物を左 6 割に、縦長は上 7 割に寄せ、残りにロゴとボタンを置く。
+-- anchor は画面からはみ出す分をどこで切るか（0 で左・上を残す）
+type Art = { image: string, aspect: number, anchor: Vector2 }
+local ART_YOKO: Art = { image = "rbxassetid://72614667191309", aspect = 1672 / 941, anchor = Vector2.new(0, 0.15) }
+local ART_TATE: Art = { image = "rbxassetid://81355808998952", aspect = 941 / 1672, anchor = Vector2.new(0.5, 0) }
 -- 日英共通の透過ロゴ（assets/store/logo/cryptoninja-1000-slash.png、#148）。
-local TITLE_LOGO = "rbxassetid://133151735251819"
+local TITLE_LOGO = "rbxassetid://117733769351972"
 local LOGO_ASPECT = 1983 / 793
 -- 中身の幅の上限（ピクセル）
 local CONTENT_WIDTH = 720
@@ -80,8 +77,6 @@ type Gui = {
 	hajimeru: TextButton,
 	-- はじめるのボタンの右に出す、ゲームパッドの A の絵
 	glyph: ImageLabel,
-	-- はじめるの下のクレジット
-	credit: TextLabel,
 }
 
 local gui: Gui? = nil
@@ -106,7 +101,7 @@ local function buildTextLogo(logo: Frame)
 		TextScaled = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		MojiBun = function(): string
-			return string.match(Title.midashi(), "^.-:") or ""
+			return string.match(Title.midashi(), "^%S+") or ""
 		end,
 	})
 	HudIsho.rinkaku(brand, 2)
@@ -120,7 +115,7 @@ local function buildTextLogo(logo: Frame)
 		TextXAlignment = Enum.TextXAlignment.Center,
 		RichText = true,
 		MojiBun = function(): string
-			local name = string.gsub(Title.midashi(), "^.-:%s*", "")
+			local name = string.gsub(Title.midashi(), "^%S+%s*", "")
 			return `<i>{name}</i>`
 		end,
 	})
@@ -194,17 +189,6 @@ local function buildGui(): Gui
 		Visible = false,
 		Parent = hajimeru,
 	}) :: ImageLabel
-	-- 背景の白い刀に重なっても読めるよう文字に縁を付ける
-	local credit = Ui.text({
-		Name = "Credit",
-		LayoutOrder = 5,
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Visible = false,
-	})
-	HudIsho.rinkaku(credit, 1.5)
 	local list = Ui.create("UIListLayout", {
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
@@ -222,7 +206,6 @@ local function buildGui(): Gui
 		list,
 		logo,
 		hajimeru,
-		credit,
 	})
 	-- 後ろのロビーと HUD を覆う幕。クリックとタッチを後ろへ通さない
 	local backdrop = Ui.create("Frame", {
@@ -236,13 +219,12 @@ local function buildGui(): Gui
 	local art = Ui.create("ImageLabel", {
 		Name = "KeyArt",
 		BackgroundTransparency = 1,
-		Image = KEY_ART,
-		ScaleType = Enum.ScaleType.Crop,
+		ScaleType = Enum.ScaleType.Stretch,
 		ZIndex = 1,
 	}) :: ImageLabel
 	local fade = Ui.create("UIGradient", {
 		Parent = art,
-		Transparency = HudIsho.sequence({ { 0, 0 }, { 0.3, 0.04 }, { 0.59, 0.68 }, { 1, 0.9 } }),
+		Transparency = HudIsho.sequence({ { 0, 0 }, { 0.6, 0 }, { 0.78, 0.25 }, { 1, 0.45 } }),
 	}) :: UIGradient
 	local screen = Ui.screenGui("Title", Ui.Layer.Title, { backdrop, art, content })
 	screen.IgnoreGuiInset = true
@@ -257,32 +239,13 @@ local function buildGui(): Gui
 		list = list :: UIListLayout,
 		hajimeru = hajimeru,
 		glyph = glyph,
-		credit = credit,
 	}
 end
 
--- クレジットの行を、今の効果音の使い方に合わせる
-local function refreshCredit(current: Gui)
-	local kanki = Kanki.idOf(Config.Kanki.Id, ReplicatedStorage.Shared.Kanki:GetAttribute(Kanki.SHIKEN_ATTRIBUTE))
-		~= nil
-	-- 無双乱舞の発動音（#138）も同じ OtoLogic の素材なので、同じ行で表記する
-	local musou = MusouOto.idOf(
-		Config.MusouOto.Id,
-		ReplicatedStorage.Shared.MusouOto:GetAttribute(MusouOto.SHIKEN_ATTRIBUTE)
-	) ~= nil
-	local tataki = TatakiOto.idOf(
-		Config.TatakiOto.Id,
-		ReplicatedStorage.Shared.TatakiOto:GetAttribute(TatakiOto.SHIKEN_ATTRIBUTE)
-	) ~= nil
-	local lines = Title.creditsOf(kanki or musou or tataki)
-	current.credit.Text = table.concat(lines, "\n")
-	current.credit.Visible = #lines > 0
-end
-
--- 安全な範囲の中でロゴと開始ボタン、クレジットを収める高さ
+-- 安全な範囲の中でロゴと開始ボタンを収める高さ
 local contentLimit: number? = nil
 
--- 横画面は刃の右、縦画面は顔の下にロゴを置く。
+-- 横画面は人物の右、縦画面は人物の下にロゴを置く。
 local function applyLayout(current: Gui)
 	local small = Ui.isSmallScreen()
 	Ui.useSafeArea(current.screen, current.backdrop, small)
@@ -290,24 +253,29 @@ local function applyLayout(current: Gui)
 	local inner = SmallScreen.innerOf(size.X, size.Y)
 	local wide = inner.width >= inner.height and inner.width >= 520
 	local portrait = inner.height > inner.width
-	local width = math.min(CONTENT_WIDTH, inner.width * (if wide then 0.54 else 1))
-	-- 幕の余白まで絵を拡大すると、横向きスマホで顔が切れる。絵だけは端末の寸法で配置する。
+	local width = math.min(CONTENT_WIDTH, inner.width * (if wide then 0.39 else 0.92))
+	local contentWidth = math.max(width, BUTTON_WIDTH)
+	-- 絵は安全な範囲ではなく端末の画面いっぱいに敷く。縦横比を保ち、はみ出す分は anchor の側を残して切る。
 	local first, last = GuiService:GetGuiInset()
-	current.art.Position = if small then UDim2.fromOffset(-first.X, -first.Y) else UDim2.new()
-	-- 縦長では原画の左側を見せる。中央を切り取ると刃が画面外に出る。
-	local topBottom = if small then first.Y + last.Y else 0
-	local leftRight = if small then first.X + last.X else 0
-	local extra = if portrait then math.max(0, (size.Y + topBottom) * 1.55 - size.X - leftRight) else 0
-	current.art.Size = UDim2.new(1, leftRight + extra, 1, topBottom)
-	current.fade.Rotation = if wide then 0 else 90
+	local origin = if small then -first else Vector2.zero
+	local full = if small then size + first + last else size
+	local art = if portrait then ART_TATE else ART_YOKO
+	local artSize = Vector2.new(math.max(full.X, full.Y * art.aspect), math.max(full.Y, full.X / art.aspect))
+	local artAt = origin + (full - artSize) * art.anchor
+	current.art.Image = art.image
+	current.art.Position = UDim2.fromOffset(artAt.X, artAt.Y)
+	current.art.Size = UDim2.fromOffset(artSize.X, artSize.Y)
+	current.fade.Rotation = if portrait then 90 else 0
 	current.content.Position = UDim2.fromOffset(
-		inner.x + inner.width * (if wide then 0.71 else 0.5),
-		inner.y + inner.height * (if portrait then 0.64 else 0.5)
+		inner.x + (if wide then math.min(inner.width * 0.795, inner.width - contentWidth / 2) else inner.width / 2),
+		inner.y + inner.height * (if portrait then 0.83 else 0.5)
 	)
-	current.content.Size = UDim2.fromOffset(width, 0)
-	current.logo.Size = UDim2.fromOffset(width, math.min(width / LOGO_ASPECT, inner.height * 0.46))
+	current.content.Size = UDim2.fromOffset(contentWidth, 0)
+	-- 縦画面は人物の下に残る高さに収める。横に広いタブレットの縦でも刃の顔に掛けない
+	local logoHeight = inner.height * (if portrait then 0.17 else 0.46)
+	current.logo.Size = UDim2.fromOffset(width, math.min(width / LOGO_ASPECT, logoHeight))
 	current.list.Padding = UDim.new(0, if small then SMALL_GAP else GAP)
-	contentLimit = if portrait then inner.height * 0.72 else inner.height
+	contentLimit = if portrait then inner.height * 0.34 else inner.height
 end
 
 -- はじめるのボタン表記。キーボードでは Enter を、ゲームパッドでは A の絵（取れなければ A の文字）を添え、タッチでは添えない
@@ -411,7 +379,6 @@ local function openTitle()
 	guardToken += 1
 	ContextActionService:UnbindAction(GUARD_ACTION)
 	refreshLabel(current)
-	refreshCredit(current)
 	current.screen.Enabled = true
 	ContextActionService:BindActionAtPriority(ACTION, function(_, state, input)
 		if state == Enum.UserInputState.Begin then
@@ -453,10 +420,6 @@ function TitleController.start()
 		if open then
 			refreshLabel(current)
 		end
-	end)
-	-- 言語が変わったら、クレジットの行を引き直す（題・表記・はじめるは GengoKanri.kaku が書き直す。#392）
-	GengoKanri.onKawatta(function()
-		refreshCredit(current)
 	end)
 	-- 入室したら、PartyState が届く前でも出す（出撃中に入った待機中の人も）。
 	-- 出撃か帰還でサーバーを移ってきた人には出さない（#187）

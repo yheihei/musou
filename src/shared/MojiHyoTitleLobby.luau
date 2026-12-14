@@ -4,19 +4,9 @@
 
 local gyo: { { string } } = {
 	-- タイトル画面
-	{ "Title.Name", "CryptoNinja: 1000 Slash", "CryptoNinja: 1000 Slash" },
-	{
-		"Title.Models",
-		"一部の3Dモデル・モーション制作にMeshyを使用",
-		"Some 3D assets made with Meshy",
-	},
+	{ "Title.Name", "CryptoNinja 1000 Slash", "CryptoNinja 1000 Slash" },
 	{ "Title.Hajimeru", "はじめる", "Start" },
 	{ "Title.HajimeruKey", "はじめる　{key}", "Start  {key}" },
-	{
-		"Title.Credit",
-		"効果音：OtoLogic（CC BY 4.0）／一部編集",
-		"SFX: OtoLogic (CC BY 4.0) / Partially edited",
-	},
 	-- 待機中の表示
 	{ "Notice.Waiting.Title", "待機中", "Waiting" },
 	{

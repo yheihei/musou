@@ -1,0 +1,64 @@
+===== 横長 1 回目 =====
+Use the built-in image generation (image_gen) to create ONE image and copy it to art.png in this folder. Pass the instructions below as they are, with all attached images as references. Do not post-process. Look at the result and check each face against its reference; if a character is missing, duplicated or clearly off-design, regenerate (at most 3 tries in total, keep earlier ones as art-1.png, art-2.png). Do not write outside this folder.
+
+Create landscape 16:9 title-screen key art for a ninja action game.
+COMPOSITION: all six characters are packed into the LEFT 58% of the frame. The RIGHT 42% is calm dark background (night bamboo forest, distant torchlit camp, mist, rows of tiny enemy soldiers) kept low in contrast, because a logo and a button are placed there. Jin is the largest hero, front left, mid-slash toward the right, face at about 22% of the width. Torika, Sekishusai and Kanaoni charge beside and behind him at smaller scale. Atoza lunges in from the right edge of the group (around 48-55% of the width) with his club raised against Jin's blade. Kohaku's masked head and shoulders tower behind the group at the top (around 35-40% of the width), about twice the size of the others. Keep all faces between 8% and 75% of the height.
+
+Attached images, in order:
+- Image 1: the current title art. STYLE reference only: thick black ink contours, flat cel shading, big chibi heads, richly inked Japanese night background in teal with warm torchlight. Do not copy its composition.
+- Image 2: official art of JIN (Iga, the hero). Dark navy hood with small tied ends, silver forehead plate with exactly three dark diamonds, solid black angry eyes with no pupils, lower face masked, navy tunic with mesh neckline, grey bracers, one katana.
+- Image 3: official art of TORIKA (Iga, girl). Dusty-pink short hair, black headband with silver plate, pink eyes, black short kimono with gold trim and a small gold cross, gold sash, large four-point shuriken.
+- Image 4: official art of SEKISHUSAI (Iga, swordsman). Spiky black topknot with one white streak, amber-orange eyes, cocky open smile, small chin beard, black haori with red flame pattern and white lining, katana.
+- Image 5: official art of KANAONI (Iga). Dark teal hood with red band, full red oni mask with two ivory horns and tusks, brown fur mantle, dark teal tunic, broad rectangular cleaver.
+- Image 6: official art of ATOZA (Fuma warlord, enemy). Red skin, ash-grey hair covering one eye (the eye on the viewer's right is hidden), one glowing red eye, two ivory horns, long red scarf, black tunic with teal flame pattern, spiked gauntlets, huge dark spiked iron club.
+- Image 7: official art of KOHAKU (the boss). White fox mask with red inner ears, closed slit eyes, blue teardrop marks and a black-red grin; the mask ALWAYS covers the face. Black high ponytail with teal ribbon, lavender headband, violet kimono with light-blue sash, grey bracers, slim straight sword.
+
+Keep every official design faithfully: face, hair, costume, colours, weapon, chibi proportions, thick outlines. Exactly these six named characters, each appearing once, every face unobstructed, sharp and recognisable when the picture is shrunk to 480 pixels wide. No merged bodies, no extra limbs, correct hands.
+
+Drama: the Iga ninjas are the heroes charging to battle, Atoza is the rival clashing with Jin, Kohaku is the final boss looming over everyone, much larger than anyone, calm and menacing, wreathed in ghostly blue-violet foxfire, in front of a huge moon. Dynamic diagonals, foreshortening, flying embers, a bright slash of light. Strong depth: crisp warm-lit heroes in front, Atoza in red rim light, Kohaku in cold blue light behind. The look of a premium action-game title screen.
+
+Rules: full bleed, one single picture. No text, letters, numbers, kanji, logos, crests on banners, border, frame or UI. No pipe, tobacco, smoke from a mouth, blood or gore.
+
+===== 横長 2 回目（直し。これを使う） =====
+Use the built-in image generation (image_gen) to edit the first attached image and copy the result to art.png in this folder. No post-processing. Compare the result with the base and the references; if something else changed or a fix is missing, retry (at most 3 tries). Do not write outside this folder.
+
+Image 1 is the finished title art: edit it. Image 2 is the official art of SEKISHUSAI. Image 3 is the official art of ATOZA. Landscape 16:9. Change ONLY these things and keep everything else exactly the same (all faces, poses, colours, the fox-masked boss, the moon, the other ninjas, the background, the line style):
+1. Sekishusai (black topknot with a white streak, centre-left, holding a katana): remove the brown fur on his shoulders. He wears his own black haori with white lining at the collar and red flame pattern, as in Image 2. The brown fur belongs only to the red oni-mask ninja next to him.
+2. Atoza (grey hair, two horns, red scarf, spiked club): his gauntlets have short spikes as in Image 3. Move his whole figure left so that he presses in close against Jin's blade: his outstretched hand ends at about 62% of the image width and his scarf streams up and back, ending at about 66%. Fill the space he leaves with the same dark misty ground.
+The right 34% of the picture stays calm and dark. No text, letters, logos, border or UI. No blood.
+
+===== 縦長 1 回目 =====
+Use the built-in image generation (image_gen) to create ONE image and copy it to art.png in this folder. Pass the instructions below as they are, with all attached images as references. Do not post-process. Look at the result and check each face against its reference; if a character is missing, duplicated or clearly off-design, regenerate (at most 3 tries in total, keep earlier ones as art-1.png, art-2.png). Do not write outside this folder.
+
+Create a PORTRAIT 9:16 title-screen key art for a ninja action game, for phones held upright.
+COMPOSITION: all six characters are packed into the TOP 58% of the frame. The BOTTOM 42% is calm dark ground, dust and mist kept low in contrast, because a logo and a button are placed there. Kohaku's masked head and shoulders tower at the top centre, in front of the moon, about twice the size of the others. Below: Jin in the front centre, the largest hero, mid-slash; Torika and Sekishusai on the left, Kanaoni on the right behind Jin, Atoza lunging in from the right with his club raised against Jin's blade. Keep all faces between 6% and 52% of the height and away from the side edges.
+
+Attached images, in order:
+- Image 1: the current title art. STYLE reference only: thick black ink contours, flat cel shading, big chibi heads, richly inked Japanese night background in teal with warm torchlight. Do not copy its composition.
+- Image 2: official art of JIN (Iga, the hero). Dark navy hood with small tied ends, silver forehead plate with exactly three dark diamonds, solid black angry eyes with no pupils, lower face masked, navy tunic with mesh neckline, grey bracers, one katana.
+- Image 3: official art of TORIKA (Iga, girl). Dusty-pink short hair, black headband with silver plate, pink eyes, black short kimono with gold trim and a small gold cross, gold sash, large four-point shuriken.
+- Image 4: official art of SEKISHUSAI (Iga, swordsman). Spiky black topknot with one white streak, amber-orange eyes, cocky open smile, small chin beard, black haori with red flame pattern and white lining, katana.
+- Image 5: official art of KANAONI (Iga). Dark teal hood with red band, full red oni mask with two ivory horns and tusks, brown fur mantle, dark teal tunic, broad rectangular cleaver.
+- Image 6: official art of ATOZA (Fuma warlord, enemy). Red skin, ash-grey hair covering one eye (the eye on the viewer's right is hidden), one glowing red eye, two ivory horns, long red scarf, black tunic with teal flame pattern, spiked gauntlets, huge dark spiked iron club.
+- Image 7: official art of KOHAKU (the boss). White fox mask with red inner ears, closed slit eyes, blue teardrop marks and a black-red grin; the mask ALWAYS covers the face. Black high ponytail with teal ribbon, lavender headband, violet kimono with light-blue sash, grey bracers, slim straight sword.
+
+Keep every official design faithfully: face, hair, costume, colours, weapon, chibi proportions, thick outlines. Exactly these six named characters, each appearing once, every face unobstructed, sharp and recognisable when the picture is shrunk to 480 pixels wide. No merged bodies, no extra limbs, correct hands.
+
+Drama: the Iga ninjas are the heroes charging to battle, Atoza is the rival clashing with Jin, Kohaku is the final boss looming over everyone, much larger than anyone, calm and menacing, wreathed in ghostly blue-violet foxfire, in front of a huge moon. Dynamic diagonals, foreshortening, flying embers, a bright slash of light. Strong depth: crisp warm-lit heroes in front, Atoza in red rim light, Kohaku in cold blue light behind. The look of a premium action-game title screen.
+
+Rules: full bleed, one single picture. No text, letters, numbers, kanji, logos, crests on banners, border, frame or UI. No pipe, tobacco, smoke from a mouth, blood or gore.
+
+===== 縦長 2 回目（直し。これを使う） =====
+Use the built-in image generation (image_gen) to edit the first attached image and copy the result to art.png in this folder. No post-processing. Compare the result with the base and the reference; if something else changed or a fix is missing, retry (at most 3 tries). Do not write outside this folder.
+
+Image 1 is the finished portrait 9:16 title art: edit it. Image 2 is the official art of ATOZA. Change ONLY Atoza (grey hair, two horns, red scarf, spiked club, on the right) and keep everything else exactly the same (all faces, poses, colours, the boss, the moon, the background, the dark empty bottom, the line style):
+- his belt is a plain grey cloth belt with a small knot, no spikes, and his trousers are plain charcoal black, as in Image 2
+- his gauntlets have short spikes as in Image 2
+No text, letters, logos, border or UI. No blood.
+
+===== ロゴの「:」を消す =====
+source.png is the finished transparent logo "CryptoNinja: 1000 Slash" (1983x793 RGBA). Make logo.png: the same logo WITHOUT the colon after "Ninja", so it reads "CryptoNinja" over "1000 Slash". Same canvas size, still transparent.
+Do this as a local pixel edit (Python/PIL, numpy or ImageMagick), NOT by generating a new image: every letter must stay exactly as it is.
+- Remove both white dots and the navy + gold outline bulge around them. Reshape the right side of the final "a" so the navy outline follows the letter at the same thickness as elsewhere, with the same thin gold line outside it, smooth and antialiased, joining cleanly into the existing outline above "Slash". No notch, no leftover pixels, nothing cut from "a" or from "Slash".
+- Everything outside that area stays pixel-identical.
+Check by compositing over teal, white and black and zooming into the edited area, and fix until it looks drawn that way. Do not write outside this folder.
