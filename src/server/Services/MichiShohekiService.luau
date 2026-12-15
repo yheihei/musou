@@ -152,6 +152,18 @@ local tooranaiProvider: ((gun: Gun.Gun) -> { [string]: boolean })? = nil
 -- プレイヤーを戻す位置 (x, z) と戻す前にいた位置を受け、落石の岩の並びの中なら、戻す前にいた側の岩の外へ寄せた位置を返す関数
 -- （RakusekiService.sotoOfPlayer を RakusekiService が渡す。RakusekiService はこのモジュールを読むので、ここからは読めない）
 local playerSotoProvider: Rakuseki.PlayerSoto? = nil
+-- 個体が (fromX, fromZ) から次に歩く点 (toX, toZ) を受け、障害物の当たりを回り込む点を返す関数（ShogaiService が渡す。
+-- ShogaiService はこのモジュールを読むので、ここからは読めない）。nextPoint・nextPointUkai の結果に掛ける
+local yokeruProvider: ((fromX: number, fromZ: number, toX: number, toZ: number) -> (number, number))? = nil
+
+-- 次に歩く点を、障害物の当たりを回り込む点にする（渡されていなければそのまま）
+local function yokeru(fromX: number, fromZ: number, toX: number, toZ: number): (number, number)
+	local provider = yokeruProvider
+	if not provider then
+		return toX, toZ
+	end
+	return provider(fromX, fromZ, toX, toZ)
+end
 
 local function round(value: number): number
 	return math.round(value * 10) / 10
@@ -534,7 +546,7 @@ end
 
 -- 個体が (fromX, fromZ) から (toX, toZ) へ向かうときに次に歩く点（縁から KotaiFuchi 内側で、壁を回り込む）。
 -- 軍 gun を渡すと、上忍の帰還の歩きの決まり（自分の軍を止める落石の岩の並びを除いた迂回路。迂回路が無ければ今の位置）にする。
--- 障壁を置いていなければ行き先そのまま
+-- 障壁を置いていなければ行き先そのまま。どちらも、障害物の当たり（ShogaiService）があれば回り込む点にする
 function MichiShohekiService.nextPoint(
 	fromX: number,
 	fromZ: number,
@@ -544,9 +556,11 @@ function MichiShohekiService.nextPoint(
 ): (number, number)
 	local placed = current
 	if not placed then
-		return toX, toZ
+		return yokeru(fromX, fromZ, toX, toZ)
 	end
-	return MichiShoheki.nextPoint(placed.hani, fromX, fromZ, toX, toZ, Config.MichiShoheki.KotaiFuchi, kiseiOf(gun))
+	local x, z =
+		MichiShoheki.nextPoint(placed.hani, fromX, fromZ, toX, toZ, Config.MichiShoheki.KotaiFuchi, kiseiOf(gun))
+	return yokeru(fromX, fromZ, x, z)
 end
 
 -- 岩を迂回する歩きの次の点（#334。付いてくる人物と同行する首領。MichiShoheki.nextPointUkai）。今までの次の点
@@ -563,10 +577,10 @@ function MichiShohekiService.nextPointUkai(
 ): (number, number)
 	local placed = current
 	if not placed then
-		return toX, toZ
+		return yokeru(fromX, fromZ, toX, toZ)
 	end
 	local kisei = kiseiOf(gun)
-	return MichiShoheki.nextPointUkai(
+	local x, z = MichiShoheki.nextPointUkai(
 		placed.hani,
 		fromX,
 		fromZ,
@@ -575,6 +589,7 @@ function MichiShohekiService.nextPointUkai(
 		Config.MichiShoheki.KotaiFuchi,
 		if kisei then { fusagi = kisei.fusagi } else nil
 	)
+	return yokeru(fromX, fromZ, x, z)
 end
 
 -- 軍 gun を止める落石の岩の並びの鍵（MichiShoheki.fusagiKagiOf。岩が無ければ空）。岩が落ちた・消えたを、前の鍵と比べて
@@ -702,6 +717,15 @@ end
 
 -- 軍を受け、その軍の個体を止める落石の岩の並び（越えられない四角）を返す関数を登録する（RakusekiService が渡す）。
 -- 個体として出ていない上忍の歩き（aruku）が、岩を越えないのに使う（障壁を置いていない間も）
+function MichiShohekiService.setYokeruProvider(provider: ((
+	fromX: number,
+	fromZ: number,
+	toX: number,
+	toZ: number
+) -> (number, number))?)
+	yokeruProvider = provider
+end
+
 function MichiShohekiService.setFusagiProvider(provider: ((gun: Gun.Gun) -> { MichiShoheki.Shikaku })?)
 	fusagiProvider = provider
 end

@@ -1052,13 +1052,10 @@ local function iwaSoto(
 	return nx, nz
 end
 
--- 道の障壁を置いている間、体が position から (x, z) へ向かうときに歩く点（範囲の中へ寄せ、壁を回り込む次の点）。
--- 置いていなければ (x, z) のまま
+-- 体が position から (x, z) へ向かうときに歩く次の点（MichiShohekiService.nextPoint）。道の障壁を置いている間は範囲の中へ
+-- 寄せて壁を回り込み、障害物の当たり（ShogaiService）があれば幹や陣幕を回り込む。どちらも無ければ (x, z) のまま
 local function michiGoal(position: Vector3, x: number, z: number): (number, number)
-	if MichiShohekiService.isActive() then
-		return MichiShohekiService.nextPoint(position.X, position.Z, x, z)
-	end
-	return x, z
+	return MichiShohekiService.nextPoint(position.X, position.Z, x, z)
 end
 
 -- 道の障壁を置いている間、行き先 point を範囲の中へ寄せた点（置いていなければそのまま）

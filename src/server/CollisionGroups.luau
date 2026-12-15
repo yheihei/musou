@@ -23,6 +23,10 @@ CollisionGroups.PLAYER = "Player"
 CollisionGroups.ENEMY = "Enemy"
 CollisionGroups.MIKATAGUN = "Mikatagun"
 CollisionGroups.RAKUSEKI = "Rakuseki"
+-- 障害物の当たり（ShogaiService）。Shogai はプレイヤーと両軍の個体を、ShogaiPlayer はプレイヤーだけを止める。
+-- どちらも既定のグループ（Default）とはぶつからない（グループを指定しない地面の光線 Ground に当たらない）
+CollisionGroups.SHOGAI = "Shogai"
+CollisionGroups.SHOGAI_PLAYER = "ShogaiPlayer"
 
 local registered = false
 
@@ -38,6 +42,8 @@ function CollisionGroups.setup()
 			CollisionGroups.ENEMY,
 			CollisionGroups.MIKATAGUN,
 			CollisionGroups.RAKUSEKI,
+			CollisionGroups.SHOGAI,
+			CollisionGroups.SHOGAI_PLAYER,
 		}
 	do
 		if not PhysicsService:IsCollisionGroupRegistered(name) then
@@ -53,6 +59,25 @@ function CollisionGroups.setup()
 	-- 落石の岩は、プレイヤーと両軍の個体を止める
 	for _, group in { CollisionGroups.PLAYER, CollisionGroups.ENEMY, CollisionGroups.MIKATAGUN } do
 		PhysicsService:CollisionGroupSetCollidable(CollisionGroups.RAKUSEKI, group, true)
+	end
+	-- 障害物の当たりは、止める相手とだけぶつかる
+	for _, shogai in { CollisionGroups.SHOGAI, CollisionGroups.SHOGAI_PLAYER } do
+		for _, other in
+			{
+				"Default",
+				CollisionGroups.ENEMY,
+				CollisionGroups.MIKATAGUN,
+				CollisionGroups.RAKUSEKI,
+				CollisionGroups.SHOGAI,
+				CollisionGroups.SHOGAI_PLAYER,
+			}
+		do
+			PhysicsService:CollisionGroupSetCollidable(shogai, other, false)
+		end
+		PhysicsService:CollisionGroupSetCollidable(shogai, CollisionGroups.PLAYER, true)
+	end
+	for _, kotai in { CollisionGroups.ENEMY, CollisionGroups.MIKATAGUN } do
+		PhysicsService:CollisionGroupSetCollidable(CollisionGroups.SHOGAI, kotai, true)
 	end
 end
 
