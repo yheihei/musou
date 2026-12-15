@@ -7,6 +7,7 @@
 -- 届く長さ（ShurikenMitame の KATA_NAGE_MUKI・KATA_NAGE_NAGASA。壁で止めた長さ）までにする。
 -- 宇迦（扇を横に払う橙の火）とは、細い一筋を前へ貫く螺旋と、青白い色で分ける
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Arashi = require(ReplicatedStorage.Shared.Arashi)
@@ -20,9 +21,11 @@ type Bamen = KataEgakuDogu.Bamen
 
 local baratsuki = ArashiBuhin.baratsuki
 
--- 飛ぶ高さ（足もとから）と、手元から前へずらす距離
+-- 飛ぶ高さ（足もとから）と、手元から前へずらす距離、操作キャラの周りで炎を噴かず筋を薄くする半径と、薄くする割合
 local TAKASA = 3
 local MAE0 = 1.6
+local AKERU = 3.5
+local AKERU_RATE = 0.2
 -- 1 発に付く管狐の頭の数・螺旋の半径・回る速さ（ラジアン/秒）・頭の間の遅れ（秒）・大きさ
 local ATAMA = 4
 local RASEN = 1.3
@@ -161,8 +164,14 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 	end
 	local tsugi: { number } = table.create(kai, 1)
 	local deteiru: { boolean } = table.create(kai * SUJI, false)
+	local rateList: { number } = table.create(kai * SUJI, SUJI_RATE)
 	ArashiBuhin.hajimeru(ba, function(t: number, naka: Vector3)
 		local mae, migi = mukiOf(bamen.root)
+		local character = Players.LocalPlayer.Character
+		local chara = if character then character:GetPivot().Position else nil
+		local function sobaOf(ichi: Vector3): boolean
+			return chara ~= nil and Vector3.new(ichi.X - chara.X, 0, ichi.Z - chara.Z).Magnitude < AKERU
+		end
 		-- 発射の時に、向きと壁までの長さを決める
 		for ban = 1, kai do
 			if hatsu[ban] == nil and t >= ba.jikoku[ban] then
@@ -249,8 +258,9 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 					break
 				end
 				tsugi[ban] += 1
-				if saki < kyori + 0.25 * hayasa then
-					funki.deru(h.moto + h.muki * kyori + h.migi * item.yoko, if item.saki then 1.5 else 1, true)
+				local ichi = h.moto + h.muki * kyori + h.migi * item.yoko
+				if saki < kyori + 0.25 * hayasa and not sobaOf(ichi) then
+					funki.deru(ichi, if item.saki then 1.5 else 1, true)
 				end
 			end
 		end
@@ -259,6 +269,12 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 			if dasu[index] ~= deteiru[index] then
 				deteiru[index] = dasu[index]
 				item.tsubu.Enabled = dasu[index]
+			end
+			-- 操作キャラのそばを通る間は、筋を薄くする（体を隠さない）
+			local rate = if dasu[index] and sobaOf(item.dai.Position) then SUJI_RATE * AKERU_RATE else SUJI_RATE
+			if rate ~= rateList[index] then
+				rateList[index] = rate
+				item.tsubu.Rate = rate
 			end
 		end
 		funki.susumeru()

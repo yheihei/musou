@@ -3,7 +3,7 @@
 -- 影の拳の連打で埋める。主になる向きは「前へ突き進む」: 当たりの少し前から締めまで、体の前から無数の影の拳が帯の先へ撃ち出され、
 -- 突進の先頭が通った地面は土がめくれて岩が跳ね、土煙が上がる。拳は紫の炎をまとう（影の拳だけでは地面に沈んで見えない）。
 -- 締めは体の前へ巨大な影の拳が叩き込まれ、岩が高く跳ぶ（帯の先はカメラの近くで札が隠れるので、体の前に出す）。
--- 溜めの間は、体の両脇（分身の出る所）で小さな影の拳が空を打つ（予告と絵の先読み）。帯の外（横。避ける所）には描かない。
+-- 溜めの予告は前からある体の両脇の影（Konga.luau）に任せる（小さな影の拳を空打ちさせたが、暗い背景に沈んで見えなかった）。帯の外（横。避ける所）には描かない。
 -- 岩爺（地面から伸び上がる手）とは、水平に飛ぶ拳と土で分ける
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,10 +34,6 @@ local REN_TAKASA = { 1.6, 4.2 }
 -- 連打を始める、1 回目の当たりより前の秒と、締めの後に続ける秒
 local REN_MAE = 0.08
 local REN_ATO = 0.12
--- 溜めの空打ちの拳の数・大きさ・届く距離
-local KARA = 6
-local KARA_OKISA = 1.8
-local KARA_TODOKU = 2.4
 -- 跳ねる岩の数・大きさ・高さ・落ちる重さ・残る秒・沈む秒、締めの岩の数
 local IWA = 18
 local IWA_OKISA = { 1, 2.4 }
@@ -104,9 +100,6 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 		return ({ 1, 3, 4 })[index % 3 + 1]
 	end)
 	local ren = ArashiBuhin.fudaList(ba, ArashiDogu.TE, REN, function(): number
-		return KOBUSHI
-	end)
-	local kara = ArashiBuhin.fudaList(ba, ArashiDogu.TE, KARA, function(): number
 		return KOBUSHI
 	end)
 	local shimeFuda = ArashiBuhin.fudaList(ba, ArashiDogu.TE, 1, function(): number
@@ -197,25 +190,6 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 			return naka + mae * m + migi * s + Vector3.new(0, y, 0)
 		end
 		local kakudo = ArashiDogu.gamenKakudoOf(mae)
-		-- 溜めの空打ち: 体の両脇で小さな拳が前を打つ
-		for index, item in kara do
-			local hayasa = 0.32
-			local u = ((t - utsu * 0.35 - (index - 1) * 0.06) % hayasa) / hayasa
-			if t < utsu * 0.35 or t >= renHajime then
-				ArashiDogu.fudaWoKakusu(item)
-				continue
-			end
-			local s = (if index % 2 == 0 then 1 else -1) * (2.4 + 0.5 * baratsuki(index, 4))
-			local y = 2.2 + 1.2 * baratsuki(index, 5)
-			ArashiDogu.fudaWoOku(
-				dogu,
-				item,
-				ichiOf(0.8 + KARA_TODOKU * math.sin(u * math.pi), s, y),
-				KARA_OKISA,
-				0.25 + 0.75 * u,
-				kakudo
-			)
-		end
 		-- 連打: 拳の札を使い回して、体の前から帯の中へ撃ち出す
 		for index, item in ren do
 			local hajimari = renHajime + (index - 1) * REN_KANKAKU
