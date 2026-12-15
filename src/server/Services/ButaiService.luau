@@ -938,11 +938,17 @@ function ButaiService.changeHeisu(
 end
 
 -- 率いる上忍を失わせる。部隊は残し、士気だけを Config.luau の Butai 節の JoninGekihaShiki 下げる（実際に下がる量は、部隊の軍の
--- 倍率を掛けたもの。Butai.lowerShiki。#233）。部隊がいなければ false
-function ButaiService.loseJonin(id: string): boolean
+-- 倍率を掛けたもの。Butai.lowerShiki。#233）。shikiUgokasu が false（名前の無い役の将。Shiki.gekihaUgokasuKa。#551）なら
+-- 士気は下げず、上忍を外すだけ。部隊がいなければ false
+function ButaiService.loseJonin(id: string, shikiUgokasu: boolean?): boolean
 	local butai = find(id)
 	if not butai then
 		return false
+	end
+	if shikiUgokasu == false then
+		Butai.loseJonin(butai, 0)
+		publish(butai)
+		return true
 	end
 	local mae = butai.shikiHosei
 	Butai.loseJonin(butai, Config.Butai.JoninGekihaShiki)

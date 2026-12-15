@@ -764,7 +764,7 @@ function JoninService.setHealth(id: string, value: number, attacker: Player?, mo
 		kikanOf[jonin.id] = nil
 		tankiAiteOf[jonin.id] = nil
 		if butai then
-			ButaiService.loseJonin(butai)
+			ButaiService.loseJonin(butai, Shiki.gekihaUgokasuKa(jonin.id))
 		end
 	end
 	publish(jonin)

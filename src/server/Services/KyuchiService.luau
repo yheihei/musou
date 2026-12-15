@@ -69,6 +69,7 @@ local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Jakutai = require(ReplicatedStorage.Shared.Jakutai)
 local Kyuchi = require(ReplicatedStorage.Shared.Kyuchi)
+local Shiki = require(ReplicatedStorage.Shared.Shiki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -332,7 +333,9 @@ local function utareta(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi, wana: Kyuchi.Wa
 	local byo = round((wana.owariAt or os.clock()) - (wana.kakomiAt or os.clock()))
 	nokosu("Utareta", `{teigi.id}:{tostring(d.sho)}:byo={byo}`)
 	if shiki then
-		local mikata, teki = Kyuchi.utaretaTashiOf(shiki, Config.Shiki.Dekigoto.JoninGekiha.Gun)
+		-- 共通の撃破の上下は、名前の無い役の将なら出ていない（#551）ので引かない
+		local gekihaGun = if d.sho and Shiki.gekihaUgokasuKa(d.sho) then Config.Shiki.Dekigoto.JoninGekiha.Gun else 0
+		local mikata, teki = Kyuchi.utaretaTashiOf(shiki, gekihaGun)
 		local mae, ato = ShikiService.sageru(MIKATA, mikata, "KyuchiUtareta", d.ichi)
 		nokosu("ShikiSageru", `Mikatagun:{tostring(mae and round(mae))}>{tostring(ato and round(ato))}`)
 		if teki > 0 then
