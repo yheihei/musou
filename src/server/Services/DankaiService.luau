@@ -46,7 +46,8 @@
 --   時間切れで進んだ段も済んだ段として効果を起こし、sunda で知らせる（記録は JikanGire → Sunda の順）。窓口の SusumeDankai で
 --   進めた段は、shippai を渡した時だけ失敗に数え、次の段の秒は次の評価から数え直す。今の段の制限時間と番の来た時刻
 --   （workspace:GetServerTimeNow の秒）を workspace の Attribute（Dankai.SEIGEN_BYO_ATTRIBUTE・SEIGEN_HAJIME_ATTRIBUTE。
---   無い段は 0）に書き、目標の行が残りの秒を出す（#473）
+--   無い段は 0）に書き、目標の行が残りの秒を出す（#473）。目標の文を差し替えている間（将を救え・拠点を取り返せ）は 0 を
+--   書いて秒を出さない（数えるのは続ける。差し替えた文に段の秒が付いて見えた。本人 2026-12-16）
 -- - 策の成功と失敗（#405 の PM判断 2026-12-08 07:15）: 失敗しうる段（制限時間・耐える）の済み方を、workspace の Attribute
 --   （Dankai.SAKU_ATTRIBUTE。「Monomi:Seiko,Yodo:Shippai」）に書き、kekkaOf でも引ける（読む側は、この状態か、下の効果の
 --   受け口で受ける）。条件つきの効果（表の効果の欄 moshi）は、指した段の済み方が合う時だけ起こす（Dankai.kokaOkoruKa。
@@ -255,19 +256,26 @@ end
 -- 予約した「取り返せ！」の合図を送る（下で定める。publish が予約したら次の順番で呼ぶ）
 local kaeOkuru: () -> ()
 
--- 制限時間の Attribute を最後に書いた時の、段の ID と番の時刻（os.clock）。同じ間は書き直さない（#473）
-local seigenMae: { dan: string?, banAt: number? } = {}
+-- 制限時間の Attribute を最後に書いた時の、段の ID と番の時刻（os.clock）。同じ間は書き直さない（#473。差し替えている間は
+-- 段の ID を nil として覚える）
+local seigenMae: { dan: string?, banAt: number?, kae: boolean? } = {}
 
 -- 今の段が制限時間のある段（段の欄 seigenByo）なら、制限時間と番の来た時刻を Attribute に書く（#473。目標の行が残りの
 -- 秒を出す）。番の時刻は os.clock で覚えているので、クライアントと同じ時計（workspace:GetServerTimeNow）へ直して書く。
 -- 制限時間の無い段・番の時刻をまだ覚えていない間（窓口の SusumeDankai の後は次の評価まで）・段の無いステージは 0。
--- 段か番の時刻（SetDankaiNokori で替わる）が替わった時だけ書く（評価のたびに書くと、時計の差で値が揺れて毎回送られる）
-local function seigenKaku()
+-- 段か番の時刻（SetDankaiNokori で替わる）が替わった時だけ書く（評価のたびに書くと、時計の差で値が揺れて毎回送られる）。
+-- kaeteiru は目標の文を差し替えている間か（省くと最後に publish が渡した値）。その間は 0 を書いて、差し替えた文の右に
+-- 段の秒を出さない（段の秒は数え続ける）
+local function seigenKaku(kaeteiru: boolean?)
+	if kaeteiru ~= nil then
+		seigenMae.kae = kaeteiru
+	end
+	kaeteiru = seigenMae.kae == true
 	local current = state
 	local dan = if current then Dankai.imaOf(current) else nil
 	local seigenByo = if dan then dan.seigenByo else nil
 	local banAt = if current and seigenByo then current.banAt else nil
-	local id = if dan and banAt then dan.id else nil
+	local id = if dan and banAt and not kaeteiru then dan.id else nil
 	if seigenMae.dan == id and seigenMae.banAt == banAt then
 		return
 	end
@@ -292,8 +300,6 @@ end
 -- 間隔を待たない。#314 の PM判断 2026-12-06 13:45「音は目標の文が替わった時に鳴らす」。同じ処理の中で続けて送る段の指示の
 -- 後に届く）
 local function publish()
-	-- 制限時間は目標の文を差し替えている間も数えるので、差し替えより先に書く（#473）
-	seigenKaku()
 	local current = state
 	local dan = if current then Dankai.imaOf(current) else nil
 	local kyuchiBun, kyuchiTaisho = kyuchiOf(dan)
@@ -305,6 +311,8 @@ local function publish()
 		bun, ubawareta = torikaesuBunOf(current, torikaesu)
 		shurui = if ubawareta then "Torikaese" else "Otose"
 	end
+	-- 制限時間の Attribute は、差し替えの有無で書き分けてから進む（下の差し替えの枝は途中で戻るので、その前に書く。#473）
+	seigenKaku(bun ~= nil)
 	local mae = torikaesuIma
 	workspace:SetAttribute(IMA_ATTRIBUTE, if dan then dan.id else "")
 	-- 済んだ策の済み方（#405。失敗しうる段の成功・失敗）
