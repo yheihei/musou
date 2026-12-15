@@ -85,7 +85,8 @@ local function hatsudo(
 	dan: Config.KataHadeDanDef,
 	root: BasePart,
 	ashimoto: number,
-	hankei: number
+	hankei: number,
+	oto: boolean
 )
 	local section = Config.KataHade
 	local tsuyosa = row.Tsuyosa
@@ -187,7 +188,9 @@ local function hatsudo(
 			dai:Destroy()
 		end,
 	})
-	SoundPlayer.playAt(dan.Hatsudo.Sound, mune, dan.Hatsudo.Volume)
+	if oto then
+		SoundPlayer.playAt(dan.Hatsudo.Sound, mune, dan.Hatsudo.Volume)
+	end
 end
 
 -- 型を出し始めた時に 1 回（KataEnshutsuController から。型の Enshutsu のある型だけ届く）。行の無い人物の型は nil を返し、
@@ -205,7 +208,9 @@ function KataHadeKaki.hajime(
 		return nil
 	end
 	local section = Config.KataHade
-	local dan = KataHade.danDefOf(KataHade.danOf(kata))
+	local danMei = KataHade.danOf(kata)
+	local dan = KataHade.danDefOf(danMei)
+	local oto = KataHade.otoAru(row, danMei)
 	local tsuyosa = row.Tsuyosa
 	local colors = narabiOf(dogu, row)
 	local color = iroWo(dogu, KataHade.iroOf(row, 1))
@@ -281,7 +286,7 @@ function KataHadeKaki.hajime(
 		end
 		if not deta and KataHade.hatsudoKita(yobi, mae, t, OKURE) then
 			deta = true
-			hatsudo(dogu, row, dan, root, ashimoto, hankei)
+			hatsudo(dogu, row, dan, root, ashimoto, hankei, oto)
 		end
 	end
 end
@@ -327,7 +332,8 @@ local function atari(dogu: KataEgakuDogu.Dogu, shirushi: Instance)
 		return
 	end
 	local section = Config.KataHade
-	local dan = KataHade.danDefOf(KataHade.danOf(entry.def))
+	local danMei = KataHade.danOf(entry.def)
+	local dan = KataHade.danDefOf(danMei)
 	local tsuyosa = row.Tsuyosa
 	atariBan += 1
 	local color = iroWo(dogu, KataHade.iroOf(row, atariBan))
@@ -399,7 +405,7 @@ local function atari(dogu: KataEgakuDogu.Dogu, shirushi: Instance)
 		end
 	end)
 	local now = os.clock()
-	if now - otoAt >= section.OtoAida then
+	if KataHade.otoAru(row, danMei) and now - otoAt >= section.OtoAida then
 		otoAt = now
 		SoundPlayer.playAt(dan.Atari.Sound, basho, dan.Atari.Volume)
 	end

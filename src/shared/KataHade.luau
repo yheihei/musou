@@ -79,6 +79,11 @@ function KataHade.danDefOf(dan: Dan, section: Config.KataHadeSection?): Config.K
 	return (section or Config.KataHade).Dan[dan]
 end
 
+-- 行 row の人物の、技の重さ dan の型で、この層の発動と当たりの音を鳴らすか
+function KataHade.otoAru(row: Config.KataHadeJinbutsuDef, dan: Dan): boolean
+	return not (row.ChargeOtoNashi and dan == "Charge")
+end
+
 -- 行 row の ban 番目（1 から）の色（並びを順に回す）
 function KataHade.iroOf(row: Config.KataHadeJinbutsuDef, ban: number): { number }
 	local kazu = #row.Iro

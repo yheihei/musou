@@ -905,6 +905,8 @@ export type KataHadeJinbutsuDef = {
 	Senko: string?,
 	-- 真なら、乱舞（MusouHatsudo の型）にはこの層を足さない（乱舞の見た目を別に作ってある人物。#557）
 	RanbuNashi: boolean?,
+	-- 真なら、チャージの型ではこの層の発動と当たりの音を鳴らさない（見た目はそのまま。型の Oto・既定の振りの音は今までどおり）
+	ChargeOtoNashi: boolean?,
 }
 
 export type KataHadeSection = {
@@ -6476,19 +6478,22 @@ local Config: Config = {
 			Aun = { Iro = { { 255, 110, 50 }, { 255, 200, 120 } }, Tsuyosa = 1, RanbuNashi = true },
 			-- アトザの青白
 			Atoza = { Iro = { { 150, 200, 255 }, { 235, 245, 255 } }, Tsuyosa = 1, Senko = "HAMON", RanbuNashi = true },
-			-- 咲耶の桜色
+			-- 咲耶の桜色。チャージ（口寄せ）には、この層の重い発動と当たりの音を足さない（わいへい 2026-12-15「コハクとさくやの
+			-- チャージ攻撃、音なしにしてほしいな。あってなかった」）
 			KariSakuya = {
 				Iro = { { 255, 150, 190 }, { 255, 225, 235 } },
 				Tsuyosa = 1,
 				Senko = "HAMON",
 				RanbuNashi = true,
+				ChargeOtoNashi = true,
 			},
-			-- 狐白の青白い刃
+			-- 狐白の青白い刃。チャージ（抜き打ち）の音は咲耶と同じ
 			KariKohaku = {
 				Iro = { { 170, 215, 255 }, { 240, 250, 255 } },
 				Tsuyosa = 1,
 				Senko = "JUKO",
 				RanbuNashi = true,
+				ChargeOtoNashi = true,
 			},
 			-- 岩爺の紫の念
 			KariGanzi = {
