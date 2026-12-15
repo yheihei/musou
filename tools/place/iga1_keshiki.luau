@@ -62,19 +62,39 @@ local function yomu(name: string): any
 end
 
 local MichiShoheki = if roblox then (require :: any)("../../src/shared/MichiShoheki") else yomu("MichiShoheki")
-local Config = if roblox then (require :: any)("../../src/shared/Config") else yomu("Config")
 local Kamon = if roblox then (require :: any)("../../src/shared/Kamon") else yomu("Kamon")
 -- 地形の描き方と林の組み立ての共通の部品（#370。伊賀3 の道具 iga3_keshiki.luau と同じもの）
 local Chikei = if roblox then (require :: any)("../../src/shared/Chikei") else yomu("Chikei")
 local Hayashi = if roblox then (require :: any)("../../src/shared/Hayashi") else yomu("Hayashi")
+-- 拠点の陣（伊賀4 と同じ陣の作り。表は src/shared/Iga1Jin.luau、組み立ては伊賀2〜4 と同じ共通の口）
+local Iga1Jin = if roblox then (require :: any)("../../src/shared/Iga1Jin") else yomu("Iga1Jin")
+local Kumitate = if roblox
+	then (require :: any)("../../src/shared/Iga2ShinShiroKumitate")
+	else yomu("Iga2ShinShiroKumitate")
 
 -- 共通の部品へ渡す Roblox の型
 local API = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3, Enum = Enum, Region3 = Region3 }
+-- 陣の組み立て（Iga2ShinShiroKumitate.kumu）へ渡す Roblox の型（Studio で流すときだけ使う）
+local JIN_API: any = if roblox
+	then nil
+	else {
+		Instance = Instance,
+		Vector3 = Vector3,
+		Vector2 = Vector2,
+		CFrame = CFrame,
+		Color3 = Color3,
+		Enum = Enum,
+		NumberRange = NumberRange,
+		NumberSequence = NumberSequence,
+		NumberSequenceKeypoint = NumberSequenceKeypoint,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	}
 
 local Iga1Keshiki = {}
 
 Iga1Keshiki.PLACE_ID = 115094692564083
-Iga1Keshiki.VERSION = "2026-11-07.1"
+Iga1Keshiki.VERSION = "2026-12-15.1"
 
 local KUKAKU = "Iga1"
 local FOLDER = "Keshiki"
@@ -104,16 +124,23 @@ local CHIKEI = { minX = -1024, maxX = 1024, minZ = -1472, maxZ = 1216, soko = -1
 Iga1Keshiki.CHIKEI = CHIKEI
 Iga1Keshiki.CHIKEI_MARK = CHIKEI_MARK
 Iga1Keshiki.CENTER_X = CENTER_X
--- 通れる範囲・大火計地域の縁から、地形を描かない距離（壁の厚み 4 と、壁を置く高さを探す光線の余裕）
+-- 通れる範囲・大火計地域の縁から、遠くの丘が立ち上がり始める距離（縁の土手・崖の肩の先）
 local CHIKEI_YOYU = 14
+-- 縁の土手・崖の裾（縁からの距離）。通れる範囲の中と、ここまでは平ら（高さ 0）に描く。地形のマスは 4 なので、裾が縁に近いと
+-- 土手の立ち上がりが縁の内へにじむ（裾 2 で、縁から 4 以内が最大 1.18 浮いた。2026-12-15 に実測）。道の障壁の壁（縁から外へ
+-- 厚み 4）の地面を読む光線（壁の真ん中 = 縁から 2）も土手を拾わない
+local DOTE_SUSO = 5
+-- 共通の描き方（Chikei.chunkOf の占有）で描いた地形の面は、渡した高さより 2 高く出る（2026-12-15 に平らな面で測った。
+-- 上のマスの占有 0.5 で面がマスの上の端）。この道具の takasa は実際の面の高さを返し、描くときにだけ引く
+local MEN_ZURE = 2
 -- 地形の高さを通れる範囲からの距離で決めるときの、距離の上限（これより遠い所は同じに扱う）
 local KYORI_MAX = 230
 local KYORI_GRID = 32
 -- 東の川。幅の半分と、水面の高さ（床の上）
 local KAWA_HABA = 24
 local MIZU_Y = 2.4
--- 木の幹を置く、通れる範囲からの最小の距離（枝が壁にかからない）
-local MORI_YOYU = 24
+-- 木の幹を置く、通れる範囲からの最小の距離（土手の肩より先）
+local MORI_YOYU = 14
 -- 林の木の数の上限（スマホの重さを見て決めた仮の値）
 local KI_KAZU = { Sugi = 260, Matsu = 100, Momiji = 55, Take = 60 }
 Iga1Keshiki.KI_KAZU = KI_KAZU
@@ -349,9 +376,21 @@ end
 -- 北の風魔の陣を構える平らな所と、中の丘の祠の所
 local JIN = { x = 10, z = -905, r = 95 }
 
--- 地形の上面の高さと、水面の高さ（川の中だけ）。床の上で 0 以下なら地形は描かない
+-- 縁の土手・崖の形（高さの上限と傾き）。場所のゆるい模様で、低い土の土手（高さ 3.5〜6）と切り立った崖（高さ 10〜18）を
+-- 区間ごとに混ぜる。道は南北に長いので、東西に細かい模様にして、道の両側が同じ形にそろいにくくする
+function Iga1Keshiki.doteOf(x: number, z: number): (number, number)
+	local g = nameraka(0.02, 0.2, math.noise(x / 70, z / 150, 41.7))
+	local takasa = 4.7 + math.noise(x / 37, z / 37, 43.1) * 2.4 + g * (9.5 + math.noise(x / 53, z / 53, 45.3) * 7)
+	return takasa, 1.2 + g * 1.4
+end
+
+-- 地形の実際の面の高さと、水面の高さ（川の中だけ。水面は描き方の値のまま）。通れる範囲の中と縁の裾までは 0
+-- （平らな地面。床の Part と同じ高さ）
 function Iga1Keshiki.takasa(ctx: Ctx, x: number, z: number): (number, number?)
 	local d = Iga1Keshiki.kyori(ctx, x, z)
+	if d <= DOTE_SUSO then
+		return 0, nil
+	end
 	local inside = inYuka(ctx, x, z)
 	local t = d - CHIKEI_YOYU
 	local h = 0
@@ -386,33 +425,88 @@ function Iga1Keshiki.takasa(ctx: Ctx, x: number, z: number): (number, number?)
 	if jin > 0 then
 		h += ((5 + math.noise(x / 40, z / 40, 15.7) * 1.5) - h) * jin
 	end
+	h += MEN_ZURE
+	-- 縁の土手・崖。裾から立ち上がり、肩から先は遠くの丘へつなぐ（肩より急に高くしない）
+	local doteTakasa, doteKatamuki = Iga1Keshiki.doteOf(x, z)
+	local s = d - DOTE_SUSO
+	local dote = math.min(s * doteKatamuki, doteTakasa)
+	h = math.min(h, doteTakasa + math.max(s - doteTakasa / doteKatamuki, 0) * 1.15)
+	h = math.max(h, dote)
 	-- 東の川と土手
 	local mizu: number? = nil
 	if x > 330 then
 		local dr = math.abs(x - kx)
 		if dr < KAWA_HABA then
-			h = if inside then 0 else -4
+			h = -4 + MEN_ZURE
 			mizu = MIZU_Y
 		else
-			h = math.min(h, MIZU_Y + 0.6 + (dr - KAWA_HABA) * 0.5)
+			h = math.min(h, MIZU_Y + MEN_ZURE + 0.6 + (dr - KAWA_HABA) * 0.5)
 		end
 	end
-	-- 通れる範囲の近くは描かず、少し離れても壁より急に高くしない
-	if d < CHIKEI_YOYU then
-		return 0, nil
-	end
-	h = math.min(h, 1 + t * 1.15)
 	-- 床の外は虚空を見せない（川の中は除く）
 	if not inside and mizu == nil then
-		h = math.max(h, 1.5)
+		h = math.max(h, 1.5 + MEN_ZURE)
 	end
 	return h, mizu
 end
 
+-- 点 (x, z) から、いちばん近いつながりの道の真ん中の線までの距離
+function Iga1Keshiki.michiKyori(ctx: Ctx, x: number, z: number): number
+	local best = math.huge
+	for _, route in ctx.routes do
+		for index = 1, #route.points - 1 do
+			local a, b = route.points[index], route.points[index + 1]
+			local dx, dz = b.x - a.x, b.z - a.z
+			local len2 = dx * dx + dz * dz
+			local u = if len2 > 0 then math.clamp(((x - a.x) * dx + (z - a.z) * dz) / len2, 0, 1) else 0
+			local px, pz = a.x + dx * u - x, a.z + dz * u - z
+			local kyori2 = px * px + pz * pz
+			if kyori2 < best then
+				best = kyori2
+			end
+		end
+	end
+	return math.sqrt(best)
+end
+
+-- 通れる範囲の中の地面の材質。戦う面に高い草（Grass）は置かない（技の予兆を隠さない。#535）。
+-- 拠点の広場は踏み固めた土に砂の斑、道は真ん中が土とぬかるみ、脇は落ち葉の草
+function Iga1Keshiki.nakaZairyo(ctx: Ctx, x: number, z: number): string
+	local n = math.noise(x / 23, z / 23, 51.3)
+	local m = math.noise(x / 9, z / 9, 53.9)
+	for _, r in ctx.kyotenRect do
+		if rectDist(r, x, z) <= 0 then
+			if n > 0.24 then
+				return "Sand"
+			end
+			return if n < -0.3 and m > 0.05 then "Mud" else "Ground"
+		end
+	end
+	local r = Iga1Keshiki.michiKyori(ctx, x, z)
+	if r < 6.5 + n * 3 then
+		return if m > 0.3 then "Mud" else "Ground"
+	end
+	if r < 13 + n * 4 then
+		return if m > 0 then "Ground" else "LeafyGrass"
+	end
+	return if n > 0.32 then "Ground" else "LeafyGrass"
+end
+
 -- 地形の上面の材質の名前（Enum.Material の名前）
-function Iga1Keshiki.zairyo(x: number, z: number, h: number, katamuki: number, d: number, mizu: number?): string
+function Iga1Keshiki.zairyo(
+	ctx: Ctx,
+	x: number,
+	z: number,
+	h: number,
+	katamuki: number,
+	d: number,
+	mizu: number?
+): string
 	if mizu then
 		return "Mud"
+	end
+	if d <= DOTE_SUSO + 1 then
+		return Iga1Keshiki.nakaZairyo(ctx, x, z)
 	end
 	if katamuki > 1.05 then
 		return if math.noise(x / 40, z / 40, 31.3) > 0 then "Rock" else "Slate"
@@ -439,6 +533,10 @@ function Iga1Keshiki.zairyo(x: number, z: number, h: number, katamuki: number, d
 	if z < -760 then
 		return if n > 0.05 then "Ground" else "Grass"
 	end
+	-- 縁の土手の斜面は、土と落ち葉をまぜる（肩から先は草）
+	if d < 9 then
+		return if n > 0.1 then "Ground" elseif n < -0.18 then "Mud" else "LeafyGrass"
+	end
 	if d < 30 and n > 0.12 then
 		return "Ground"
 	end
@@ -463,14 +561,6 @@ local function katamukiOf(ctx: Ctx, x: number, z: number): number
 	local ax = jimen(ctx, x + 4, z) - jimen(ctx, x - 4, z)
 	local az = jimen(ctx, x, z + 4) - jimen(ctx, x, z - 4)
 	return math.sqrt(ax * ax + az * az) / 8
-end
-
--- 点 (x, z) から壁の部品の体（長さ nagasa・厚み atsusa の四角）までの距離（MichiShohekiService の突き当たりの見方と同じ）
-local function buhinKyori(q: any, x: number, z: number): number
-	local dx, dz = x - q.x, z - q.z
-	local u = math.abs(dx * q.ux + dz * q.uz) - q.nagasa / 2
-	local v = math.abs(-dx * q.uz + dz * q.ux) - q.atsusa / 2
-	return math.sqrt(math.max(u, 0) ^ 2 + math.max(v, 0) ^ 2)
 end
 
 local function nearKyoten(ctx: Ctx, x: number, z: number, margin: number): boolean
@@ -554,104 +644,11 @@ local function deguchiOf(ctx: Ctx, kyoten: Kyoten): { { x: number, z: number, dx
 end
 
 local function kyotenMono(ctx: Ctx, list: { Mono })
-	local michiHaba = Config.MichiShoheki.MichiHaba
 	for _, kyoten in ctx.kyoten do
 		local deguchi = deguchiOf(ctx, kyoten)
-		-- 陣幕（柵の内の面）
-		for _, piece in ctx.kabe do
-			if piece.kind ~= "Saku" or ctx.shikakuRef[piece.shikaku] ~= kyoten.id or piece.nagasa < 5 then
-				continue
-			end
-			-- 柵は拠点の四角の縁にあるので、内は拠点の中心の側
-			local px, pz = -piece.uz, piece.ux
-			if px * (kyoten.x - piece.x) + pz * (kyoten.z - piece.z) < 0 then
-				px, pz = -px, -pz
-			end
-			local offset = piece.atsusa / 2 + 0.16
-			-- 門の脇の角で縁からはみ出す短い部品には掛けない
-			if not MichiShoheki.contains(ctx.hani, piece.x + px * offset, piece.z + pz * offset, -0.05) then
-				continue
-			end
-			-- 道の岩壁に突き当たる端（門の脇）は、岩壁の厚みの分だけ手前で止める（岩壁の端の面の後ろへ回すと、面とほぼ重なってちらつく）
-			-- 斜めに寄る岩壁の中に布の端が入るときも、外へ出るまで縮める
-			local kiri = { 0, 0 }
-			for index, sign in { -1, 1 } do
-				local ex = piece.x + sign * piece.ux * piece.nagasa / 2
-				local ez = piece.z + sign * piece.uz * piece.nagasa / 2
-				for _, other in ctx.kabe do
-					if other.kind == "Iwakabe" and buhinKyori(other, ex, ez) < 0.3 then
-						kiri[index] = piece.atsusa + 0.3
-						break
-					end
-				end
-				local function iwaNoNaka(): boolean
-					local t = piece.nagasa / 2 - kiri[index] - 0.3
-					local cx = piece.x + px * offset + sign * piece.ux * t
-					local cz = piece.z + pz * offset + sign * piece.uz * t
-					for _, other in ctx.kabe do
-						if other.kind == "Iwakabe" and buhinKyori(other, cx, cz) < 0.6 then
-							return true
-						end
-					end
-					return false
-				end
-				while kiri[index] < 10 and iwaNoNaka() do
-					kiri[index] += 0.5
-				end
-			end
-			local length = piece.nagasa - kiri[1] - kiri[2]
-			local shift = (kiri[1] - kiri[2]) / 2
-			local jx = piece.x + px * offset + piece.ux * shift
-			local jz = piece.z + pz * offset + piece.uz * shift
-			if length < 5 or not MichiShoheki.contains(ctx.hani, jx, jz, -0.05) then
-				continue
-			end
-			local item = add(list, "Jinmaku", jx, jz, 0, math.atan2(pz, px), 1, piece.bango)
-			item.kyoten = kyoten.id
-			item.iga = kyoten.iga
-			item.honjin = kyoten.honjin
-			item.len = length
-		end
-		-- 出入り口の両脇の篝火
+		-- 櫓（出入り口から一番遠い隅の外）。拠点の中の陣幕・篝火・道具・建物・柵は、陣の表（Iga1Jin）が置く
 		local half = kyoten.size / 2 + 2
-		for index, exit in deguchi do
-			local onX = math.abs(kyoten.x + half - exit.x) < 0.01 or math.abs(kyoten.x - half - exit.x) < 0.01
-			local ax, az = if onX then 0 else 1, if onX then 1 else 0
-			local nx, nz =
-				if onX then (if exit.x > kyoten.x then -1 else 1) else 0,
-				if onX then 0 else (if exit.z > kyoten.z then -1 else 1)
-			local cosine = math.abs(exit.dx * nx + exit.dz * nz)
-			local open = (michiHaba / 2) / math.max(cosine, 0.35)
-			for side = -1, 1, 2 do
-				local x = exit.x + ax * side * (open + 2.5) + nx * 3.5
-				local z = exit.z + az * side * (open + 2.5) + nz * 3.5
-				if
-					rectDist(ctx.kyotenRect[kyoten.id], x, z) <= 0
-					and math.abs(x - kyoten.x) < half - 3
-					and math.abs(z - kyoten.z) < half - 3
-				then
-					add(list, "Kagaribi", x, z, jimen(ctx, x, z), 0, 1, index * 2 + side)
-				end
-			end
-		end
-		-- 兵糧（出入り口から離れた 2 隅）と櫓（出入り口から一番遠い隅の外）
 		local corners = { { 1, -1 }, { -1, 1 }, { 1, 1 }, { -1, -1 } }
-		local function farFromExits(x: number, z: number, margin: number): boolean
-			for _, exit in deguchi do
-				if (exit.x - x) ^ 2 + (exit.z - z) ^ 2 < margin * margin then
-					return false
-				end
-			end
-			return true
-		end
-		for index = 1, 2 do
-			local c = corners[index]
-			local inset = kyoten.size / 2 - 12
-			local x, z = kyoten.x + c[1] * inset, kyoten.z + c[2] * inset
-			if farFromExits(x, z, 24) then
-				add(list, "Hyoro", x, z, jimen(ctx, x, z), math.atan2(c[2], c[1]), 1, index)
-			end
-		end
 		local yagura = {}
 		for _, c in corners do
 			local cx = kyoten.x + c[1] * (half + 12)
@@ -689,33 +686,39 @@ local function kyotenMono(ctx: Ctx, list: { Mono })
 			item.iga = kyoten.iga
 			item.honjin = kyoten.honjin
 		end
-		-- 本陣: 紋の幟（内の辺の中ほど）と陣太鼓
-		if kyoten.honjin then
-			local inset = kyoten.size / 2 - 3
-			for index, spot in
-				{
-					{ -0.5, -1 },
-					{ 0.5, -1 },
-					{ 1, -0.5 },
-					{ 1, 0.5 },
-					{ 0.5, 1 },
-					{ -0.5, 1 },
-					{ -1, 0.5 },
-					{ -1, -0.5 },
-				}
-			do
-				local x, z = kyoten.x + spot[1] * inset, kyoten.z + spot[2] * inset
-				if farFromExits(x, z, 26) then
-					local item =
-						add(list, "NoboriMon", x, z, jimen(ctx, x, z), math.atan2(-spot[2], -spot[1]), 1, index)
-					item.iga = kyoten.iga
-				end
-			end
-			local back = if kyoten.iga then 1 else -1
-			local tx, tz = kyoten.x + 18, kyoten.z + back * (kyoten.size / 2 - 9)
-			add(list, "Taiko", tx, tz, jimen(ctx, tx, tz), if kyoten.iga then -math.pi / 2 else math.pi / 2, 1, 1)
-		end
 	end
+end
+
+-- 陣の表（Iga1Jin）へ渡す構成。目印から読んだ拠点・つながり・出撃地点（ローカル座標）と、開始時の軍。sakeru は建物と道具を
+-- 置かない四角（{ x0, x1, z0, z1 }。蔵と出撃地点の周り）
+function Iga1Keshiki.jinKoseiOf(nyuryoku: any, igaOf: { [string]: boolean }, sakeru: { { number } }): any
+	local kyoten = {}
+	local gun = {}
+	local honjin = {}
+	for _, item in nyuryoku.kyoten do
+		kyoten[item.id] = { x = item.x, z = item.z, sizeX = item.sizeX, sizeZ = item.sizeZ }
+		local iga = if igaOf[item.id] ~= nil then igaOf[item.id] else item.z > 0
+		gun[item.id] = if iga then "Mikatagun" else "Tekigun"
+		honjin[item.id] = math.max(item.sizeX, item.sizeZ) >= 100
+	end
+	local shutsugeki = {}
+	local yokeru = table.clone(sakeru)
+	for _, chiten in nyuryoku.shutsugeki do
+		table.insert(shutsugeki, { x = chiten.x, z = chiten.z })
+		table.insert(yokeru, { chiten.x - 6, chiten.x + 6, chiten.z - 6, chiten.z + 6 })
+	end
+	return {
+		kukakuSizeX = 1100,
+		kukakuSizeZ = 1620,
+		kyoten = kyoten,
+		tsunagari = nyuryoku.tsunagari,
+		mon = {},
+		heitanTsunagari = {},
+		shutsugeki = shutsugeki,
+		sakeru = yokeru,
+		gun = gun,
+		honjin = honjin,
+	}
 end
 
 -- 道（つながりの区間の帯）の壁ぎわの幟・灯籠・矢と、伊賀の本陣の前の鳥居
@@ -743,9 +746,8 @@ local function michiMono(ctx: Ctx, list: { Mono })
 				local along = walked + u
 				local nearA = along < total / 2
 				for side = -1, 1, 2 do
-					if not sando and (count + (if side > 0 then 1 else 0)) % 2 == 1 then
-						continue
-					end
+					-- 参道は両側に灯籠。ほかの道は、片側に幟、向かいに灯籠を交互に置く（夜明け前の足元を暖色の明かりで拾う）
+					local toro = sando or (count + (if side > 0 then 1 else 0)) % 2 == 1
 					local x = a.x + ux * u + px * side * 17.5
 					local z = a.z + uz * u + pz * side * 17.5
 					if
@@ -757,7 +759,7 @@ local function michiMono(ctx: Ctx, list: { Mono })
 					then
 						local item = add(
 							list,
-							if sando then "Toro" else "Nobori",
+							if toro then "Toro" else "Nobori",
 							x,
 							z,
 							jimen(ctx, x, z),
@@ -786,7 +788,8 @@ local function michiMono(ctx: Ctx, list: { Mono })
 end
 
 -- 林・竹林と、外の景色（里・五重塔・祠・燃える櫓と家・風魔の陣・松明の列・篝火・霧・煙）
-local TAKE_EN = { x = -440, z = 90, rx = 170, rz = 210 }
+-- 竹林の範囲は、竹林の拠点（-300, 80）へ向かう道の手前から竹が見え始める広さにする
+local TAKE_EN = { x = -400, z = 90, rx = 230, rz = 230 }
 local GOJUNOTO = { x = -210, z = 880 }
 
 local function hokoraOf(ctx: Ctx): Point
@@ -1054,6 +1057,10 @@ local function yaMono(ctx: Ctx, list: { Mono })
 			local x = (gx + rand()) * YA_KANKAKU
 			local z = (gz + rand()) * YA_KANKAKU
 			local p = 0.03 + 0.11 * nameraka(420, 220, z) * nameraka(-620, -380, z)
+			-- 広場と道の真ん中は減らし、柵ぎわと土手ぎわに寄せる（黒い棒が戦う面で目立たないように）
+			if MichiShoheki.contains(ctx.hani, x, z, 9) then
+				p *= 0.4
+			end
 			if
 				rand() < p
 				and MichiShoheki.contains(ctx.hani, x, z, 2.5)
@@ -1431,8 +1438,8 @@ BUILD.Toro = function(kumi, model, m, base)
 	if kumi.effects then
 		local light = Instance.new("PointLight")
 		light.Color = Color3.fromRGB(255, 180, 110)
-		light.Range = 13
-		light.Brightness = 1.3
+		light.Range = 20
+		light.Brightness = 1.5
 		light.Shadows = false
 		light.Parent = hibukuro
 	end
@@ -2058,13 +2065,15 @@ function Iga1Keshiki.chikeiDefOf(ctx: Ctx): any
 		center = { x = CENTER_X, z = 0 },
 		hani = CHIKEI,
 		takasa = function(x: number, z: number): (number, number?)
-			return Iga1Keshiki.takasa(ctx, x, z)
+			local h, mizu = Iga1Keshiki.takasa(ctx, x, z)
+			return h - MEN_ZURE, mizu
 		end,
 		zairyo = function(x: number, z: number, h: number, katamuki: number, mizu: number?): string
-			return Iga1Keshiki.zairyo(x, z, h, katamuki, Iga1Keshiki.kyori(ctx, x, z), mizu)
+			return Iga1Keshiki.zairyo(ctx, x, z, h, katamuki, Iga1Keshiki.kyori(ctx, x, z), mizu)
 		end,
-		yuka = function(x: number, z: number): boolean
-			return inYuka(ctx, x, z)
+		-- 通れる範囲の中も地形で描く（伊賀4 と同じ。床の Part は当たりだけを残して見えなくする）
+		yuka = function(_x: number, _z: number): boolean
+			return false
 		end,
 	}
 end
@@ -2232,6 +2241,75 @@ local function kasaMaker(): (() -> BasePart)?
 	end
 end
 
+-- 通れる範囲の中も地形で描き、拠点の縁は陣（Jin）が見せるので、床の Part（当たりは残す）と、仮版の飾り（KariSenjo の道・広場の板、
+-- 低い柵・旗・箱）を見えなくする。柵は当たり（OkimonoAtariService）が読むので、消さずに見えなくするだけ。門（Mon）は残す。
+-- 元の Transparency は Attribute（YUKA_MAE）に控え、yukaModosu で戻す
+local YUKA_MAE = "Iga1KeshikiMae"
+local YUKA_KAKUSU = { "Michi", "Hiroba", "Saku", "Hata", "Hako" }
+
+local function yukaBuhinOf(kukaku: Instance): { any }
+	local list: { any } = {}
+	local floor = kukaku:FindFirstChild("Floor")
+	if floor and floor:IsA("BasePart") then
+		table.insert(list, floor)
+	end
+	local kari = kukaku:FindFirstChild("KariSenjo")
+	for _, name in YUKA_KAKUSU do
+		local folder = kari and kari:FindFirstChild(name)
+		if folder then
+			for _, d in folder:GetDescendants() do
+				if d:IsA("BasePart") or d:IsA("Decal") then
+					table.insert(list, d)
+				end
+			end
+		end
+	end
+	return list
+end
+
+local function yukaKakusu(kukaku: Instance): number
+	local kazu = 0
+	for _, mono in yukaBuhinOf(kukaku) do
+		if mono:GetAttribute(YUKA_MAE) == nil then
+			mono:SetAttribute(YUKA_MAE, mono.Transparency)
+		end
+		mono.Transparency = 1
+		kazu += 1
+	end
+	return kazu
+end
+
+local function yukaModosu(kukaku: Instance): number
+	local kazu = 0
+	for _, mono in yukaBuhinOf(kukaku) do
+		local mae = mono:GetAttribute(YUKA_MAE)
+		if typeof(mae) == "number" then
+			mono.Transparency = mae
+			mono:SetAttribute(YUKA_MAE, nil)
+			kazu += 1
+		end
+	end
+	return kazu
+end
+
+-- 蔵（Stages.Iga1.Kura の子 1 つが 1 棟）の水平の箱（ローカル座標。{ x0, x1, z0, z1 }）。陣の建物と道具を重ねない
+local function kuraHakoOf(kukaku: Instance): { { number } }
+	local list: { { number } } = {}
+	local kura = kukaku:FindFirstChild("Kura")
+	for _, mune in if kura then kura:GetChildren() else {} do
+		if mune:IsA("Model") then
+			local cframe, size = mune:GetBoundingBox()
+			local right, look = cframe.XVector, cframe.ZVector
+			local hx = (math.abs(right.X) * size.X + math.abs(look.X) * size.Z) / 2 + 1
+			local hz = (math.abs(right.Z) * size.X + math.abs(look.Z) * size.Z) / 2 + 1
+			local x, z = cframe.Position.X - CENTER_X, cframe.Position.Z
+			table.insert(list, { x - hx, x + hx, z - hz, z + hz })
+		end
+	end
+	return list
+end
+
+-- Studio で流す本体。mode は check・place・chikei・buhin・remove、tameshi はテストプレイのサーバーで保存せずに試すとき true
 function Iga1Keshiki.run(mode: string, tameshi: boolean): string
 	local RunService = game:GetService("RunService")
 	local lines = { `[Iga1Keshiki] 版 {Iga1Keshiki.VERSION}、MODE {mode}{if tameshi then "（TAMESHI）" else ""}` }
@@ -2312,6 +2390,20 @@ function Iga1Keshiki.run(mode: string, tameshi: boolean): string
 		`通れる範囲: 四角 {#ctx.hani.shikaku}、壁の部品 {#ctx.kabe}、拠点 {#ctx.kyoten}、つながり {#ctx.routes}`
 	)
 	table.insert(lines, `置く物 {#list}: {table.concat(summary, "、")}`)
+	-- 拠点の陣（伊賀4 と同じ陣の作り。柵の線は、上の通れる範囲と同じ）
+	local jinList =
+		Iga1Jin.buhinOf(Iga1Keshiki.jinKoseiOf(site.nyuryoku, site.igaOf, kuraHakoOf(site.kukaku)), ctx.hani)
+	local jinKazu: { [string]: number } = {}
+	for _, buhin in jinList do
+		local id = string.match(buhin.group, "^Jin_?(%a+)") or buhin.group
+		jinKazu[id] = (jinKazu[id] or 0) + 1
+	end
+	local jinNarabe = {}
+	for id, kazu in jinKazu do
+		table.insert(jinNarabe, `{id} {kazu}`)
+	end
+	table.sort(jinNarabe)
+	table.insert(lines, `陣（版 {Iga1Jin.VERSION}）の部品 {#jinList}: {table.concat(jinNarabe, "、")}`)
 	if #ctx.hani.mondai > 0 then
 		table.insert(lines, `通れる範囲の問題: {table.concat(ctx.hani.mondai, " / ")}`)
 	end
@@ -2333,6 +2425,7 @@ function Iga1Keshiki.run(mode: string, tameshi: boolean): string
 			Chikei.kesuShirushi(terrain, chikeiDef)
 			table.insert(lines, "この道具の描いた範囲の地形を消した")
 		end
+		table.insert(lines, `床と仮の道・広場の板を見えるように戻した: {yukaModosu(site.kukaku)}`)
 		return table.concat(lines, "\n")
 	end
 	-- 置く。重い所は少しずつ進め、Keshiki の Attribute に進み具合を書く
@@ -2374,6 +2467,11 @@ function Iga1Keshiki.run(mode: string, tameshi: boolean): string
 						end
 					end
 				end
+				local jinFolder, jinNaiyo = Kumitate.kumu(JIN_API, Iga1Jin, jinList, CENTER_X, site.floorTop, 0)
+				folder:SetAttribute("Iga1KeshikiJin", jinNaiyo.buhin)
+				folder:SetAttribute("Iga1KeshikiJinHonoo", jinNaiyo.honoo)
+				folder:SetAttribute("Iga1KeshikiJinAkari", jinNaiyo.akari)
+				table.insert(groups, jinFolder)
 				folder:SetAttribute(KAZU, parts)
 				if old then
 					local backup = Instance.new("Folder")
@@ -2410,6 +2508,7 @@ function Iga1Keshiki.run(mode: string, tameshi: boolean): string
 				end
 			end
 			folder:SetAttribute("Iga1KeshikiChikeiRetsu", columns)
+			folder:SetAttribute("Iga1KeshikiYukaKakushita", yukaKakusu(site.kukaku))
 			folder:SetAttribute(JOTAI, "済")
 		end)
 		if not ok then

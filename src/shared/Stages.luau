@@ -100,6 +100,10 @@ export type Stage = {
 	-- 出撃と退避の足場）の外側に岩壁と柵を置き、プレイヤーも両軍の NPC も道の外を横切れなくする。省くと置かない。
 	-- 窓口の SetMichiShoheki で上書きできる。正式な地形（#37）ができたら、地形で通れなくしてこの項目を外す
 	michiShoheki: boolean?,
+	-- 道の障壁の壁を見えなくするか（当たりと範囲の決まりはそのまま）。プレースの区画に、壁の線に沿う土手・崖・低い石積みと
+	-- 拠点の柵を置いた区画で入にする（本人 2026-12-15「伊賀1 を伊賀4 ぐらいのクオリティのマップに。見た目の話」。高さ 17 の
+	-- 石垣が道の両側の景色を隠していた）。落石地点の狭めの岩は見せたまま。省くと今までどおり壁を見せる
+	michiShohekiKakusu: boolean?,
 	-- 拠点の範囲に軍の色の板と、拠点の名前と耐久の名札を出すか（建物の無い区画で、拠点を見て分かるように）。
 	-- 名札は全部をいつも出さず、各自の画面で近くのものと注目しているものを選んで出す（LabelSentaku.luau）
 	kyotenBan: boolean?,
@@ -187,6 +191,9 @@ local definitions: { [string]: Stage } = {
 		-- 閉じ込めや進軍できない場所が出たら切に戻す（窓口の SetMichiShoheki off でも外せる）。同じ区画の
 		-- Iga1Haiboku・Iga1Gundan もそろえる
 		michiShoheki = true,
+		-- 壁は見せず、プレースの土手・崖・石積みと拠点の柵で縁を見せる（tools/place/iga1_keshiki.luau）。同じ区画の
+		-- Iga1Haiboku・Iga1Gundan もそろえる
+		michiShohekiKakusu = true,
 		-- 仮版の区画は平らな床と最小の装飾だけなので、拠点の範囲を板で見せる（建物ができたら外す）
 		kyotenBan = true,
 		gundan = true,
@@ -212,6 +219,7 @@ local definitions: { [string]: Stage } = {
 		shiken = true,
 		naibu = true,
 		michiShoheki = true,
+		michiShohekiKakusu = true,
 		kyotenBan = true,
 		senkyoSerifu = "Iga1",
 		gundan = true,
@@ -237,6 +245,7 @@ local definitions: { [string]: Stage } = {
 		shiken = true,
 		naibu = true,
 		michiShoheki = true,
+		michiShohekiKakusu = true,
 		kyotenBan = true,
 		senkyoSerifu = "Iga1",
 		gundan = true,

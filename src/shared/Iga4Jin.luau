@@ -338,6 +338,27 @@ type Ba = {
 	akari: number,
 	-- 軽く作るまとまりの名前
 	karui: { [string]: boolean },
+	-- 拠点ごとの並びの表と、表に無い拠点の行、軽く作る拠点（伊賀4 は JIN・JIN_KITEI・KARUI。ほかの区画は jinBuhinOf で渡す）
+	hyo: { [string]: Gyo },
+	kitei: Gyo,
+	karuiHyo: { [string]: boolean },
+}
+
+-- ほかの区画が、同じ陣の作り（陣幕・幟・建物・木戸・道具・木の柵）を自分の表で組むときに渡す物（jinBuhinOf）
+export type JinSettei = {
+	-- 拠点ごとの並び（拠点 ID → 行）と、表に無い拠点の行
+	hyo: { [string]: Gyo },
+	kitei: Gyo,
+	-- 軽く作る拠点（省くと無し）
+	karui: { [string]: boolean }?,
+	-- 通れる範囲（MichiShoheki.build の結果）。渡すと、構成から作り直した範囲の代わりに使う（プレースの目印から作った範囲。
+	-- 退避地点の通路で切れた柵の口まで、出撃の間の道の障壁と同じ線になる）
+	hani: any?,
+	-- 炎と明かりの数の上限（省くと伊賀4 の値）
+	honoo: number?,
+	akari: number?,
+	-- 乱数の種（省くと伊賀4 と同じ）
+	tane: number?,
 }
 
 local function marume(value: number): number
@@ -1197,8 +1218,8 @@ end
 local function jin(ba: Ba, id: string)
 	local k = ba.k
 	local kyoten = k.kosei.kyoten[id]
-	local gyo: Gyo = Iga4Jin.JIN[id] or Iga4Jin.JIN_KITEI
-	local karui = Iga4Jin.KARUI[id] == true
+	local gyo: Gyo = ba.hyo[id] or ba.kitei
+	local karui = ba.karuiHyo[id] == true
 	local list = sakuListOf(ba, id)
 	local group = `Jin{id}`
 	ba.karui[group] = karui
@@ -1466,10 +1487,19 @@ local function kiteiTakasa(): Takasa
 end
 
 -- 部品の並び・数の内訳・屋根の下の四角を組む
-local function kumu(kosei: Kosei, takasa: Takasa?): ({ Buhin }, Uchiwake, { YaneShita }, { Uchiguchi })
-	local k = D.kumiOf(kosei, 423)
+local function kumu(
+	kosei: Kosei,
+	takasa: Takasa?,
+	settei: JinSettei?
+): ({ Buhin }, Uchiwake, { YaneShita }, { Uchiguchi })
+	local k = D.kumiOf(kosei, if settei and settei.tane then settei.tane else 423)
 	k.honoo = { Jin = 0, Dogu = 0 }
 	k.akari = {}
+	if settei and settei.hani then
+		k.hani = settei.hani
+	end
+	local honooMax = if settei and settei.honoo then settei.honoo else Iga4Jin.HONOO_MAX
+	local akariMax = if settei and settei.akari then settei.akari else Iga4Jin.AKARI_MAX
 	local ba: Ba = {
 		k = k,
 		takasa = takasa or kiteiTakasa(),
@@ -1477,9 +1507,12 @@ local function kumu(kosei: Kosei, takasa: Takasa?): ({ Buhin }, Uchiwake, { Yane
 		uchiwake = { kyoten = {}, mon = {}, kabe = {} },
 		yaneShita = {},
 		uchiguchi = {},
-		honoo = Iga4Jin.HONOO_MAX,
-		akari = Iga4Jin.AKARI_MAX - Iga4Jin.HONOO_MAX,
+		honoo = honooMax,
+		akari = akariMax - honooMax,
 		karui = {},
+		hyo = if settei then settei.hyo else Iga4Jin.JIN,
+		kitei = if settei then settei.kitei else Iga4Jin.JIN_KITEI,
+		karuiHyo = if settei then settei.karui or {} else Iga4Jin.KARUI,
 	}
 	-- 門は西から東、北から南の順（Mon.senOf）
 	for _, sen in Mon.senOf(k.monList :: any) do
@@ -1505,6 +1538,16 @@ end
 -- 地形の既定の段の倍率の高さ Iga4Chikei.takasaOf(Iga4Chikei.DAN_BAIRITSU)）
 function Iga4Jin.buhinOf(kosei: Kosei, takasa: Takasa?): { Buhin }
 	local list = kumu(kosei, takasa)
+	for _, buhin in list do
+		buhin.materialVariant = Iga3Shiro.moyoOf(buhin)
+	end
+	return list
+end
+
+-- ほかの区画の陣の部品の並びを組む（伊賀1。本人 2026-12-15「伊賀1 を伊賀4 ぐらいのクオリティのマップに」）。伊賀4 と同じ
+-- 陣の作りを、渡した表 settei と地面の高さ takasa で組む（Roblox に依存しない）
+function Iga4Jin.jinBuhinOf(kosei: Kosei, takasa: Takasa, settei: JinSettei): { Buhin }
+	local list = kumu(kosei, takasa, settei)
 	for _, buhin in list do
 		buhin.materialVariant = Iga3Shiro.moyoOf(buhin)
 	end

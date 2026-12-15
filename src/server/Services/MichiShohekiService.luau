@@ -12,6 +12,8 @@
 --   出撃したステージの目印（拠点・つながりの経由点・出撃地点・退避地点・落石地点）から範囲を作り、Workspace.MichiShoheki に
 --   壁を置く。決着（StageService.finished）とロビーのフェーズへの戻りで外す。出撃している間に窓口で切り替えると、すぐ置くか外す
 -- - 壁は当たり判定のある見た目の部品（拠点の縁は柵、道と足場の縁と落石地点の狭めは岩）で、見えない壁は置かない。
+--   プレースの区画が壁の線に土手・崖・石積みと拠点の柵を持つステージ（Stages.luau の michiShohekiKakusu）だけは、壁の板と
+--   丸い頂を見えなくして当たりだけを残す（縁はプレースの物が見せる。フォルダーの Attribute の Kakusu）。
 --   タグ MichiShoheki を付ける。地面の高さの計算（Ground）から外さないので、吹き飛んだ個体（Combat/Hanno）は壁に当たって止まる。
 --   柵と岩壁の部品は、地面から Takasa（岩壁は部品ごとに少し高く）まで切り立った板の上に、同じ太さの円柱の丸い頂（名前の末尾が
 --   Itadaki）を寝かせて載せ、上に平らな足場を残さない（#129 の PM判断 2026-10-22 11:45。上が平らな高さ 13 では、高さ 5 の台の
@@ -289,10 +291,11 @@ local function newPart(name: string, size: Vector3, cframe: CFrame, parent: Inst
 	return part
 end
 
--- 範囲の壁と狭めの岩を、folder に置く。yuka は地面が見つからないときの床の高さ。
+-- 範囲の壁と狭めの岩を、folder に置く。yuka は地面が見つからないときの床の高さ。kakusu が true なら、壁の板と丸い頂を
+-- 見えなくする（当たりは同じ。ステージの定義の michiShohekiKakusu。プレースの土手と柵が縁を見せる区画。狭めの岩は見せる）。
 -- 壁の部品（MichiShoheki.kabeBuhinOf）は、切り立った板の上に、同じ太さの円柱の丸い頂を寝かせて載せる（上に平らな足場を残さない。
 -- #129 の PM判断 2026-10-22 11:45）。板は Shizumi だけ地面の下へ沈め、地面から面の高さまで立てる
-local function placeKabe(hani: MichiShoheki.TsukoHani, folder: Folder, yuka: number): Current
+local function placeKabe(hani: MichiShoheki.TsukoHani, folder: Folder, yuka: number, kakusu: boolean): Current
 	local settei = Config.MichiShoheki
 	-- 地面を読む光線から、門の壁と扉（MonService が出撃のたびに Workspace.Mon へ置く。#159）を外す。門の壁の線に乗った
 	-- 壁の部品が、門の壁の上面（高さ 24）を地面と読んで浮かないように（#154）
@@ -350,6 +353,12 @@ local function placeKabe(hani: MichiShoheki.TsukoHani, folder: Folder, yuka: num
 			part.Color = IWA_COLORS[item.bango % #IWA_COLORS + 1]
 			cap.Material = Enum.Material.LeafyGrass
 			cap.Color = IWA_KUSA_COLORS[(item.bango * 7) % #IWA_KUSA_COLORS + 1]
+		end
+		if kakusu then
+			part.Transparency = 1
+			part.CastShadow = false
+			cap.Transparency = 1
+			cap.CastShadow = false
 		end
 		part:SetAttribute("Shikaku", item.shikaku)
 		cap:SetAttribute("Shikaku", item.shikaku)
@@ -441,7 +450,10 @@ local function build(id: string): string?
 	folder.Name = MichiShohekiService.FOLDER
 	folder:SetAttribute("Stage", id)
 	folder:SetAttribute(MichiShoheki.HAIRENAI_ATTRIBUTE, MichiShoheki.encodeHairenai(hairenaiOf(hani, id)))
-	local placed = placeKabe(hani, folder, yuka)
+	local stage = Stages.get(id)
+	local kakusu = stage ~= nil and stage.michiShohekiKakusu == true
+	folder:SetAttribute("Kakusu", kakusu)
+	local placed = placeKabe(hani, folder, yuka, kakusu)
 	placed.stageId = id
 	folder.Parent = workspace
 	current = placed
@@ -905,6 +917,7 @@ local function describe(): { [string]: any }
 		settei = if uwagaki == true then "on" elseif uwagaki == false then "off" else "default",
 		stage = id,
 		kitei = if stage then stage.michiShoheki == true else nil,
+		kakusu = if placed then placed.folder:GetAttribute("Kakusu") == true else nil,
 		haba = {
 			michi = Config.MichiShoheki.MichiHaba,
 			ashiba = Config.MichiShoheki.AshibaHaba,
