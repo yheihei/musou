@@ -11,8 +11,10 @@
 --   置物が戻った時に地域の中にいた者ではかからない（一度出て入り直せばかかる。#275）
 -- - 地域で使う秘計は地域の形で効く（HikeiService.useAt に地域を渡す。#275）: 大火計は地域を焼く、落石は道を塞がずに地域へ石を
 --   落とす（石のダメージだけ）、爆破罠は地域の中心で爆ぜる。どれも 2 秒の予兆（地域の枠の点滅）と知らせの後に当たる
--- - 置物の近く（KowasuKyori）の味方軍の部隊（兵数 × DamagePerHei）と操作キャラ（人数 × DamagePerPlayer）が置物を削り、
---   耐久が 0 = 外した（味方の士気 +ShikiHazusu）
+-- - 置物は、攻撃が当たった時だけ削れる（#565。親 #559）。耐久が 0 = 外した（味方の士気 +ShikiHazusu）。近くに立つだけでは
+--   減らない。当てるのは壊せる物の的（KowasemonoService。兵器・灯 #564 と同じ口。攻める軍が逆）: 操作キャラのふつうの攻撃の
+--   当たり（威力 × 攻撃 × Config の Wana 節の KogekiBairitsu。撃破数・奥義のゲージは増えない）、壊しに行く味方の部隊の近くの
+--   下忍の個体の斬り、遠くの押す力。WanaService が見回りまでに受けた量を damage で渡す
 -- - 掛け直し: 罠の掛け手（kakete。おえん）が生きている間は、外した・発動した罠の置物が ModoruByo 秒で戻る。掛け手が倒れたら
 --   戻らない（戻る時刻も捨てる）
 -- - 出る段（dan。#278）: 行に段の ID を書いた罠は、その段に入るまで置物も地域の枠も出さない（地域は大火計の的にもならない）。
@@ -90,10 +92,8 @@ export type Dekigoto = "Hazureta" | "Kakatta" | "Modotta" | "Kieta"
 
 export type Nyuryoku = {
 	now: number,
-	dt: number,
-	-- 置物の近くの味方軍の兵数と操作キャラの人数
-	heisu: number,
-	ninzu: number,
+	-- 前の見回りからこの見回りまでに、置物に当たった量（#565。KowasemonoService）
+	damage: number,
 	-- 地域の中にいる味方軍の部隊と操作キャラ（ID の集まり。#275）
 	naka: { [string]: boolean },
 	-- 掛け手が生きているか
@@ -212,7 +212,7 @@ end
 -- 部隊が罠にかかる（罠を起こす）対象か（#301）。zoen は増援の部隊が合流する上忍の ID（ButaiService.zoenOf。増援の部隊で
 -- なければ nil）。増援の小隊は罠を起こさず、かからない（方針で動かず、覚えた罠の置物を先に壊す決まりの外なので、掛け直しの
 -- 直後の罠に兵 5 ほどの小隊がかかって軍の士気が下がっていた）。罠の対象は、方針で動く部隊と操作キャラ。地域の中にいる者の
--- 集まり（Nyuryoku の naka）に入れる前にこれで見る。置物の近くにいる兵数（置物を削る量）には今までどおり数える
+-- 集まり（Nyuryoku の naka）に入れる前にこれで見る
 function Wana.kakaruKa(zoen: string?): boolean
 	return zoen == nil
 end
@@ -275,7 +275,7 @@ function Wana.susumeru(jotai: Jotai, nyuryoku: Nyuryoku, params: Config.WanaSect
 		hazusu()
 		return "Kakatta", haittaIds
 	end
-	local damage = (nyuryoku.heisu * p.DamagePerHei + nyuryoku.ninzu * p.DamagePerPlayer) * nyuryoku.dt
+	local damage = nyuryoku.damage
 	if damage > 0 then
 		jotai.taikyu = math.max(0, jotai.taikyu - damage)
 		if jotai.taikyu <= 0 then

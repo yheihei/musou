@@ -4,8 +4,12 @@
 -- - 出撃したステージに罠の表があれば、罠ごとに置物（見えない錨の箱と札。部品の模型は、クライアントの描き手
 --   OkimonoEgakuController が Model の Attribute の Mitame・Ichi・Jotai から描く。#304）を地域の外に置く。地域は配置の
 --   大火計地域（HaichiService）
--- - Config の Wana 節の間隔（Interval が無いので 0.5 秒）ごとに、置物の近くの味方軍の部隊の兵数と操作キャラの人数、地域の中に
---   いる味方軍の部隊と操作キャラ（ID の集まり。外から入った時だけかかる。#275）を数えて Wana.susumeru に渡す
+-- - Config の Wana 節の間隔（Interval が無いので 0.5 秒）ごとに、置物に当たった量と、地域の中にいる味方軍の部隊と操作キャラ
+--   （ID の集まり。外から入った時だけかかる。#275）を Wana.susumeru に渡す
+-- - 置物は、攻撃が当たった時だけ削れる（#565。近くに立つだけでは減らない）。置物が立っている間、壊せる物の的
+--   （KowasemonoService。ID は Wana:<罠 id>。持ち主は敵軍）に登録する: 操作キャラのふつうの攻撃の当たり（CombatService。
+--   倍率は Config の Wana 節の KogekiBairitsu）、壊しに行くと決めた味方の部隊（#289 の kowashini）の近くの下忍の個体の斬りと
+--   遠くの押す力（見回りごとに KowasemonoService.tooku）。掛け直したら代 sedai を進め、届く前の飛び道具を当てない
 -- - かかった: 敵軍の側で秘計を地域の中心で使う（HikeiService.useAt。大火計は 2 秒の予兆と知らせ。#269）。味方の士気 −ShikiKakaru
 -- - 外した: 味方の士気 +ShikiHazusu
 -- - 掛け手（おえん）が生きている間は ModoruByo 秒で置物が戻る（倒れたら戻らない）
@@ -57,6 +61,7 @@ local PlayerService = require(script.Parent.PlayerService)
 local SerifuService = require(script.Parent.SerifuService)
 local ShikiService = require(script.Parent.ShikiService)
 local HoshinService = require(script.Parent.HoshinService)
+local KowasemonoService = require(script.Parent.KowasemonoService)
 local StageService = require(script.Parent.StageService)
 
 local WanaService = {}
@@ -82,6 +87,9 @@ type Okimono = {
 	hatsudo: boolean?,
 	-- この罠を掛け直す将（行の欄 kakete。無ければステージの掛け手。#407）
 	kakete: string?,
+	-- 前の見回りから当たった量（#565。KowasemonoService の受け口が足し、見回りで渡して 0 に戻す）と、掛け直しの代
+	tashi: number,
+	sedai: number,
 }
 
 local stageId: string? = nil
@@ -228,6 +236,9 @@ local function clear()
 	stageId = nil
 	kakete = nil
 	noroiZenbuTokeru()
+	for _, okimono in list do
+		KowasemonoService.unregister(`Wana:{okimono.teigi.id}`)
+	end
 	table.clear(list)
 	table.clear(machi)
 	table.clear(danJun)
@@ -307,8 +318,38 @@ local function oku(teigi: Wana.Teigi): Okimono?
 		fuda = fuda,
 		hatsudo = if teigi.hatsudo then false else nil,
 		kakete = teigi.kakete or kakete,
+		tashi = 0,
+		sedai = 0,
 	}
 	miseru(okimono)
+	-- 壊せる物の的に登録する（#565。置物が立っている間だけ狙える。攻めるのは味方の軍）
+	KowasemonoService.register({
+		id = `Wana:{teigi.id}`,
+		gun = TEKI,
+		partOf = function(): BasePart?
+			return if okimono.model.Parent then okimono.hako else nil
+		end,
+		hankei = HAKO_SIZE.X / 2,
+		neraeru = function(): boolean
+			return okimono.jotai.kakatte and not okimono.jotai.kieta
+		end,
+		-- 壊しに行くと決めた味方の部隊だけ（#289。通りがかりの兵は斬らない）
+		semeteKa = function(butaiId: string): boolean
+			return kowashini[butaiId] == teigi.id
+		end,
+		ukeru = function(ryo: number)
+			if okimono.jotai.kakatte then
+				okimono.tashi += ryo
+			end
+		end,
+		taikyuOf = function(): number
+			return okimono.jotai.taikyu
+		end,
+		kogekiBairitsu = Config.Wana.KogekiBairitsu,
+		sedaiOf = function(): number
+			return okimono.sedai
+		end,
+	})
 	return okimono
 end
 
@@ -508,6 +549,9 @@ local function okosu(okimono: Okimono, dekigoto: Wana.Dekigoto, haitta: { string
 		nokosu("ShikiAgeru", `{MIKATA}:{if kekka then `{kekka.mae}>{kekka.ato}` else "-"}`)
 		print(`[Wana] 罠 {id} を外した`)
 	elseif dekigoto == "Modotta" then
+		-- 掛け直した置物に、前の攻撃（届く前の飛び道具）を当てない（#565）
+		okimono.sedai += 1
+		okimono.tashi = 0
 		-- 発動の条件のある罠（#407）は、掛け直されたら条件を数え直す
 		if okimono.teigi.hatsudo then
 			okimono.hatsudo = false
@@ -537,11 +581,8 @@ local function susumeru(dt: number)
 		end
 	end
 	local butaiList = ButaiService.list()
-	local kyori = Config.Wana.KowasuKyori
 	for _, okimono in list do
-		local heisu, ninzu = 0, 0
 		local naka: { [string]: boolean } = {}
-		local ichi = okimono.ichi
 		for _, butai in butaiList do
 			if butai.gun ~= MIKATA or butai.heisu <= 0 then
 				continue
@@ -551,25 +592,23 @@ local function susumeru(dt: number)
 			if chiikiNaka(okimono.chiiki, x, z) and Wana.kakaruKa(ButaiService.zoenOf(butai.id)) then
 				naka[butai.id] = true
 			end
-			if (Vector2.new(x, z) - Vector2.new(ichi.X, ichi.Z)).Magnitude <= kyori then
-				heisu += butai.heisu
-			end
 		end
 		for _, item in players do
 			local position = item.position
 			if chiikiNaka(okimono.chiiki, position.X, position.Z) then
 				naka[item.id] = true
 			end
-			if (Vector2.new(position.X, position.Z) - Vector2.new(ichi.X, ichi.Z)).Magnitude <= kyori then
-				ninzu += 1
-			end
 		end
+		-- 近くの斬りと操作キャラの攻撃は当たった時に tashi へ足してある。遠くの押す力はここで足す（#565）
+		if okimono.jotai.kakatte then
+			KowasemonoService.tooku(`Wana:{okimono.teigi.id}`, dt)
+		end
+		local damage = okimono.tashi
+		okimono.tashi = 0
 		local mae = okimono.jotai.taikyu
 		local dekigoto, haitta = Wana.susumeru(okimono.jotai, {
 			now = now,
-			dt = dt,
-			heisu = heisu,
-			ninzu = ninzu,
+			damage = damage,
 			naka = naka,
 			kaketeIkiteru = kaketeIkiteru(okimono.kakete),
 			hatsudo = okimono.hatsudo,
@@ -636,6 +675,8 @@ local function registerDebugCommands()
 					kakete = okimono.kakete,
 					kaketeIkiteru = kaketeIkiteru(okimono.kakete),
 					kieta = okimono.jotai.kieta,
+					-- 壊せる物の的の様子（#565。最後に減った理由 Kogeki・Kiri・Oshi と攻め手、理由ごとの合計。DumpKowasemono と同じ）
+					kowasemono = KowasemonoService.yosu(`Wana:{okimono.teigi.id}`),
 				})
 			end
 			-- まだ出ていない罠（出る段の前。#278）
@@ -683,9 +724,7 @@ local function registerDebugCommands()
 			okimono.jotai.taikyu = 0.001
 			local dekigoto = Wana.susumeru(okimono.jotai, {
 				now = os.clock(),
-				dt = 1,
-				heisu = 0,
-				ninzu = 1,
+				damage = 1,
 				naka = okimono.jotai.naka,
 				kaketeIkiteru = kaketeIkiteru(okimono.kakete),
 			})
@@ -715,9 +754,7 @@ local function registerDebugCommands()
 			end
 			local dekigoto = Wana.susumeru(okimono.jotai, {
 				now = os.clock(),
-				dt = 0,
-				heisu = 0,
-				ninzu = 0,
+				damage = 0,
 				naka = naka,
 				kaketeIkiteru = kaketeIkiteru(okimono.kakete),
 			})

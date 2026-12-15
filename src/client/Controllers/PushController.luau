@@ -12,8 +12,9 @@
 -- - 拘束の速さ（前進）の向きを今の向きに合わせ、横の入力で、1段の合計 Side スタッドまで横の速さを足す。
 --   動かすのは拘束（物理）なので、壁・道の障壁・落石の岩は当たりで止まり、すり抜けない
 -- - 物理を進めた時間で Duration 秒たったら外す（前進の量をそろえる）
--- - 拘束に Attribute の Tomari があれば（武器種の Fumikomi。#141）、毎フレーム、今の向きの前の道にいる一番近い敵軍の体の手前で
---   前進を止め、足元の床の端の手前で前進と横の動きを止める。体どうしはぶつからないので、止めないと相手を通り越す
+-- - 拘束に Attribute の Tomari があれば（武器種の Fumikomi。#141）、毎フレーム、今の向きの前の道にいる一番近い敵軍の体と、立って
+--   いる罠の置物（#565。workspace.Wana の Model の Hako。置物は地域の縁から 7〜15 しか離れていないので、連撃の踏み込みで通り越して
+--   地域へ入らない）の手前で前進を止め、足元の床の端の手前で前進と横の動きを止める。体どうしはぶつからないので、止めないと相手を通り越す
 -- - 段の途中の方向の入力は Humanoid.MoveDirection。Player の Attribute の KogekiHoseiInput（窓口の SetKogekiHoseiInput）が
 --   あればそれを使う（段の始めの向きに使うかはサーバーが決めて Base に書く）
 -- - 段ごとの結果を新しい順に LocalPlayer の Attribute の KogekiHoseiLog に書く（確認用。README「設計メモ」）
@@ -30,6 +31,7 @@ local RunService = game:GetService("RunService")
 
 local KogekiHosei = require(ReplicatedStorage.Shared.KogekiHosei)
 local MusouFuttobi = require(ReplicatedStorage.Shared.MusouFuttobi)
+local Wana = require(ReplicatedStorage.Shared.Wana)
 
 local PushController = {}
 
@@ -137,7 +139,7 @@ local function logResult(
 	)
 end
 
--- 前進を止める相手（敵軍の倒れていない体）の位置と半径
+-- 前進を止める相手（敵軍の倒れていない体と、立っている罠の置物。#565）の位置と半径
 local function aiteOf(): { KogekiHosei.Aite }
 	local list: { KogekiHosei.Aite } = {}
 	for _, name in AITE_FOLDERS do
@@ -154,6 +156,13 @@ local function aiteOf(): { KogekiHosei.Aite }
 			then
 				table.insert(list, { position = part.Position, radius = math.max(part.Size.X, part.Size.Z) / 2 })
 			end
+		end
+	end
+	local wana = workspace:FindFirstChild(Wana.FOLDER)
+	for _, model in if wana then wana:GetChildren() else {} do
+		local hako = model:FindFirstChild("Hako")
+		if model:GetAttribute("Jotai") == Wana.KAKATTE and hako and hako:IsA("BasePart") then
+			table.insert(list, { position = hako.Position, radius = math.max(hako.Size.X, hako.Size.Z) / 2 })
 		end
 	end
 	return list

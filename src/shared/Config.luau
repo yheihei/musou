@@ -2610,9 +2610,7 @@ export type DankaiSection = {
 
 export type WanaSection = {
 	Taikyu: number,
-	KowasuKyori: number,
-	DamagePerHei: number,
-	DamagePerPlayer: number,
+	KogekiBairitsu: number,
 	ModoruByo: number,
 	ShikiHazusu: number,
 	ShikiKakaru: number,
@@ -14133,9 +14131,12 @@ local Config: Config = {
 	-- 敵の罠（#270 の PM判断 2026-12-04 13:20。表は Wana.luau、動かすのは WanaService）。どれも仮の値で、遊んで決める
 	Wana = {
 		Taikyu = 100, -- 罠の置物の耐久。0 で外れる
-		KowasuKyori = 20, -- 置物の中心からこの距離（水平）にいる味方軍の部隊と操作キャラが置物を削る
-		DamagePerHei = 0.05, -- 部隊の兵 1 人の毎秒のダメージ（兵 100 で毎秒 5）
-		DamagePerPlayer = 25, -- 操作キャラ 1 人の毎秒のダメージ（約 4 秒で外せる）
+		-- 操作キャラの攻撃が置物に当たった時の倍率（#565。1 撃 = 判定の威力 × 攻撃 × これ。撃破数・奥義のゲージは増えない）。
+		-- 標準（刃。攻撃 12・速さ 1・手裏剣セット）の通常攻撃を 4 秒続けた威力の合計 17.2（段の CancelFrom ごとにつなぎ、6 段の後は
+		-- 1 段目へ。ActionState.hits で数えた。刀セット 12.15・斬馬刀セット 10.8）から 100 ÷ (17.2 × 12) ≒ 0.48 で、約 4 秒（2 人なら
+		-- 約 2 秒）。部隊の斬り・遠くの押す力は兵器と同じ Heiki 節の値（KowasemonoService）。前の「近くに立つだけで減る」
+		-- KowasuKyori・DamagePerHei・DamagePerPlayer は #565 で消した
+		KogekiBairitsu = 0.48,
 		ModoruByo = 45, -- おえんが生きている間、外した・発動した罠が掛け直されるまでの秒
 		ShikiHazusu = 5, -- 罠を外した時に上がる味方軍の士気
 		ShikiKakaru = 10, -- 罠にかかった時に下がる味方軍の士気

@@ -13,6 +13,10 @@
 --   ButaiService.setMonoSuProvider で交戦の計算にも渡す。同じ押す力を複製しない）。撃てる鉄砲の隊は押さない（斉射だけ）
 -- - 鉄砲（TobidoguService）: 壊しに来る鉄砲の隊は、物を先に狙う的の候補に入れ（teppoMatoOf）、斉射の帯の中の物に 1 斉射で
 --   1 回まで当てる（teppo。Kowasemono.teppoOf）
+-- - 操作キャラの攻撃（#565。CombatService の判定 doHit から kogeki）: 判定の形と向き（HitShape）に入った、相手の軍の物で
+--   kogekiBairitsu のある物（罠の置物）に、威力 × 攻撃 × kogekiBairitsu だけ当てる。HitOnce の技は同じ時刻の判定を 1 つの物に
+--   1 回だけ。飛び道具は届いた時に当て、届くまでに物が掛け直された（sedaiOf が変わった）ら当てない。撃破数・奥義のゲージは
+--   増やさない（hitOne を通さない）。味方の物（兵器・灯）には当てない
 -- - 減った量は、登録した側の ukeru に理由（Kiri・Oshi・Teppo・Kogeki）と攻め手（部隊 ID かプレイヤー名）を添えて渡す
 -- - 窓口: DumpKowasemono
 
@@ -22,8 +26,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Kosen = require(ReplicatedStorage.Shared.Kosen)
 local Kowasemono = require(ReplicatedStorage.Shared.Kowasemono)
+local Stats = require(ReplicatedStorage.Shared.Stats)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -54,6 +60,10 @@ export type Mono = {
 	taikyuOf: () -> number,
 	-- 数える値（省くと Config.Heiki）
 	paramsOf: (() -> Kowasemono.Params)?,
+	-- 操作キャラの攻撃の当たりの倍率（#565。省くと操作キャラの攻撃は当てない）
+	kogekiBairitsu: number?,
+	-- 置き直し・掛け直しの代（変わったら、届く前の飛び道具を当てない。省くと 0）
+	sedaiOf: (() -> number)?,
 }
 
 type Kiroku = {
@@ -237,6 +247,62 @@ function KowasemonoService.teppo(id: string, butai: Butai.Butai): number
 	local ryo = Kowasemono.teppoOf(butai.heisu, paramsOf(mono))
 	ataeru(mono, ryo, "Teppo", butai.id)
 	return ryo
+end
+
+local function sedaiOf(mono: Mono): number
+	local f = mono.sedaiOf
+	return if f then f() else 0
+end
+
+-- 操作キャラ player の攻撃の判定 1 つ（形 shape・原点 origin・威力 power・攻撃 attack）を、軍 aite の物に当てる（#565。
+-- CombatService の doHit が呼ぶ）。once は HitOnce の技の、同じ時刻の判定で当てた物の Model（当てたら入れる）。当てた数を返す
+function KowasemonoService.kogeki(
+	player: Player,
+	aite: Gun.Gun,
+	shape: HitShape.Shape,
+	origin: HitShape.Origin,
+	power: number,
+	attack: number,
+	once: { [Model]: boolean }?
+): number
+	local targets: { HitShape.Target<Mono> } = {}
+	for _, mono in monoList do
+		local part = if mono.gun == aite and mono.kogekiBairitsu then partOf(mono) else nil
+		if part then
+			table.insert(targets, { ref = mono, position = part.Position, radius = mono.hankei })
+		end
+	end
+	if #targets == 0 then
+		return 0
+	end
+	local ateta = 0
+	for _, hit in HitShape.query(shape, origin, targets) do
+		local mono = hit.ref
+		local part = partOf(mono)
+		local model = if part then part.Parent else nil
+		if not part or not model or not model:IsA("Model") then
+			continue
+		end
+		if once then
+			if once[model] then
+				continue
+			end
+			once[model] = true
+		end
+		ateta += 1
+		local sedai = sedaiOf(mono)
+		local function ateru()
+			if partOf(mono) and sedaiOf(mono) == sedai then
+				ataeru(mono, Stats.damage(power, attack, 0) * (mono.kogekiBairitsu or 0), "Kogeki", player.Name)
+			end
+		end
+		if hit.delay > 0 then
+			task.delay(hit.delay, ateru)
+		else
+			ateru()
+		end
+	end
+	return ateta
 end
 
 -- 窓口用の、物ごとの様子
