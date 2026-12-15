@@ -3772,6 +3772,7 @@ export type Config = {
 	HibanaHade: HibanaHadeSection,
 	Hitbox: HitboxSection,
 	Hibana: HibanaSection,
+	MatoYure: { Haba: number, Kaisu: number, Kankaku: number },
 	KameraYure: KameraYureSection,
 	KataHade: KataHadeSection,
 	MutoDoriMitame: MutoDoriMitameSection,
@@ -6161,6 +6162,14 @@ local Config: Config = {
 	Hibana = {
 		Max = 4,
 		Interval = 0.1,
+	},
+
+	-- 壊せる物（#564 の的。兵器・灯・罠の置物）に攻撃が当たった時の揺れ（#568）。描くのは OkimonoEgakuController。当たるたびに
+	-- 模型を Haba スタッドの横ずれで Kaisu 回、Kankaku 秒ごとに揺らして元へ戻す。見た目の値で、遊んで確かめた値ではない
+	MatoYure = {
+		Haba = 0.35,
+		Kaisu = 4,
+		Kankaku = 0.035,
 	},
 
 	-- 骨の体の待機の姿（#143 の PM判断 2026-11-04 07:34。Taiki.luau と TaikiController）。新しいアニメの公開なしで、止まっている間だけ骨を書いて姿を作る。
@@ -14140,8 +14149,10 @@ local Config: Config = {
 		-- 標準（刃。攻撃 12・速さ 1・手裏剣セット）の通常攻撃を 4 秒続けた威力の合計 17.2（段の CancelFrom ごとにつなぎ、6 段の後は
 		-- 1 段目へ。ActionState.hits で数えた。刀セット 12.15・斬馬刀セット 10.8）から 100 ÷ (17.2 × 12) ≒ 0.48 で、約 4 秒（2 人なら
 		-- 約 2 秒）。部隊の斬り・遠くの押す力は兵器と同じ Heiki 節の値（KowasemonoService）。前の「近くに立つだけで減る」
-		-- KowasuKyori・DamagePerHei・DamagePerPlayer は #565 で消した
-		KogekiBairitsu = 0.48,
+		-- KowasuKyori・DamagePerHei・DamagePerPlayer は #565 で消した。
+		-- 0.48 では押しっぱなしの通常で 7.4 秒（Studio で測った値。机上の 4 秒の見積もりより遅い）だったので、PM判断
+		-- 2026-12-16 07:10 で 4 秒前後へ 0.9 に上げた
+		KogekiBairitsu = 0.9,
 		ModoruByo = 45, -- おえんが生きている間、外した・発動した罠が掛け直されるまでの秒
 		ShikiHazusu = 5, -- 罠を外した時に上がる味方軍の士気
 		ShikiKakaru = 10, -- 罠にかかった時に下がる味方軍の士気

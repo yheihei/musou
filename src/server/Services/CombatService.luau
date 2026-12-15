@@ -553,8 +553,21 @@ local function doHit(
 	require(script.Parent.KagebunshinService).utsu(shape, origin)
 	local attack = PlayerService.getStats(player).Attack
 	-- 壊せる物（#565。罠の置物）にも同じ形と向きで当てる（撃破数・奥義のゲージには数えない。HitOnce は once で 1 回）。
-	-- 上の影分身と同じく、このファイルの頭の require を増やさないよう、その場に書く
-	require(script.Parent.KowasemonoService).kogeki(player, AITE_GUN, shape, origin, hit.Power, attack, once)
+	-- 上の影分身と同じく、このファイルの頭の require を増やさないよう、その場に書く。当たった時は、下忍を斬った時と同じ火花と
+	-- 音を出す（#568。揺れは KowasemonoService が Attribute で知らせ、クライアントが描く）
+	require(script.Parent.KowasemonoService).kogeki(
+		player,
+		AITE_GUN,
+		shape,
+		origin,
+		hit.Power,
+		attack,
+		once,
+		function(model: Model)
+			showHibana(player, origin.position, model, hantei)
+			playHitSound(player, model)
+		end
+	)
 	local position: Vector3 = origin.position
 	local targets = EnemyService.getTargets(AITE_GUN)
 	for _, target in JoninKotaiService.getTargets(AITE_GUN) do

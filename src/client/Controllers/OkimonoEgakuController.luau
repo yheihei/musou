@@ -35,6 +35,8 @@
 -- - 粒は組み込みの絵（煙）と Fire・PointLight だけ。画像は足さない。音は Sounds.luau の登録表にある音だけ。土煙の粒は、低い
 --   画質の設定と重い端末で減らす（オーラと同じ見方 Aura.hikuiKa。OkimonoMitame.tsubuKazuOf）。撃ち続ける火矢は、低い画質の
 --   設定と重い端末では炎と明かりを付けず（光る矢と尾だけ）、着いた所の火は 1 本おきにする
+-- - 攻撃が当たった時（#568。サーバーが Model の Attribute の Atari に時刻を書く）は、模型を横へ短く揺らして元へ戻す（Config の
+--   MatoYure 節）。動かす部品は Heartbeat が基の位置から書き直すので、揺れるのは止めた部品だけ
 -- - 確かめる用に、workspace.OkimonoEgaku の Attribute に、足した部品の数（Buhin）・そのうち動かす部品の数（Ugoku）・一度きりの
 --   動きを出した回数（Ichido）・守っている間に放した発の数（Utsu）と着いた発の数（Chakudan）を書く。置物ごとの Model にも
 --   Mitame・Jotai・Buhin・Ugoku を書く
@@ -1021,6 +1023,32 @@ local function hazusu(model: Model)
 	kazoeru()
 end
 
+-- 当たった模型を、横へ短く揺らして元へ戻す（#568）。揺れている間に描き直し・動かしがあれば、そちらに任せて止める
+local yureKaisu = 0
+local function yurasu(okimono: Okimono)
+	local e = okimono.e
+	if not e then
+		return
+	end
+	yureKaisu += 1
+	folderOf():SetAttribute("Yure", yureKaisu)
+	local base = okimono.base
+	local yure = Config.MatoYure
+	task.spawn(function()
+		for i = 1, yure.Kaisu do
+			if okimono.e ~= e or okimono.base ~= base or not e.Parent then
+				return
+			end
+			local haba = yure.Haba * (1 - (i - 1) / yure.Kaisu) * (if i % 2 == 1 then 1 else -1)
+			e:PivotTo(base * CFrame.new(haba, 0, 0))
+			task.wait(yure.Kankaku)
+		end
+		if okimono.e == e and okimono.base == base and e.Parent then
+			e:PivotTo(base)
+		end
+	end)
+end
+
 local function tsukeru(child: Instance)
 	if not child:IsA("Model") or okimonoOf[child] then
 		return
@@ -1066,6 +1094,12 @@ local function tsukeru(child: Instance)
 			end)
 		)
 	end
+	table.insert(
+		okimono.conns,
+		child:GetAttributeChangedSignal("Atari"):Connect(function()
+			yurasu(okimono)
+		end)
+	)
 	-- 兵器が出た時刻（出し直しのたびに変わる。#345）と、撃つ間隔が届いた時は、撃ち続ける動きを始め直す
 	for _, name in { "UtsuAt", "UtsuHajime", "UtsuKankaku" } do
 		table.insert(

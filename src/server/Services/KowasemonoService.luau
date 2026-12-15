@@ -18,6 +18,9 @@
 --   1 回だけ。飛び道具は届いた時に当て、届くまでに物が掛け直された（sedaiOf が変わった）ら当てない。撃破数・奥義のゲージは
 --   増やさない（hitOne を通さない）。味方の物（兵器・灯）には当てない
 -- - 減った量は、登録した側の ukeru に理由（Kiri・Oshi・Teppo・Kogeki）と攻め手（部隊 ID かプレイヤー名）を添えて渡す
+-- - 当たった手応え（#568）: 見える当たり（Kiri・Teppo・Kogeki。遠くの Oshi は除く）のたびに、的の Model の Attribute の
+--   Atari（サーバーの時刻）を書く。クライアント（OkimonoEgakuController）が模型を短く揺らす。操作キャラの攻撃は、当たった時に
+--   CombatService から渡された atatta を呼ぶ（下忍を斬った時と同じ火花と音）
 -- - 窓口: DumpKowasemono
 
 local HttpService = game:GetService("HttpService")
@@ -145,6 +148,13 @@ local function ataeru(mono: Mono, ryo: number, riyu: Riyu, semete: string)
 		kirokuOf[mono.id] = kiroku
 	end
 	kiroku.saigo = { riyu = riyu, semete = semete, ryo = ryo, at = os.clock() }
+	if riyu ~= "Oshi" then
+		local part = partOf(mono)
+		local model = if part then part.Parent else nil
+		if model then
+			model:SetAttribute("Atari", workspace:GetServerTimeNow())
+		end
+	end
 	kiroku.goukei[riyu] = (kiroku.goukei[riyu] or 0) + ryo
 	kiroku.kaisu[riyu] = (kiroku.kaisu[riyu] or 0) + 1
 	local ok, problem = pcall(mono.ukeru, ryo, riyu, semete)
@@ -255,7 +265,8 @@ local function sedaiOf(mono: Mono): number
 end
 
 -- 操作キャラ player の攻撃の判定 1 つ（形 shape・原点 origin・威力 power・攻撃 attack）を、軍 aite の物に当てる（#565。
--- CombatService の doHit が呼ぶ）。once は HitOnce の技の、同じ時刻の判定で当てた物の Model（当てたら入れる）。当てた数を返す
+-- CombatService の doHit が呼ぶ）。once は HitOnce の技の、同じ時刻の判定で当てた物の Model（当てたら入れる）。atatta は
+-- 当たった時に的の Model を渡して呼ぶ（火花と音。#568）。当てた数を返す
 function KowasemonoService.kogeki(
 	player: Player,
 	aite: Gun.Gun,
@@ -263,7 +274,8 @@ function KowasemonoService.kogeki(
 	origin: HitShape.Origin,
 	power: number,
 	attack: number,
-	once: { [Model]: boolean }?
+	once: { [Model]: boolean }?,
+	atatta: ((model: Model) -> ())?
 ): number
 	local targets: { HitShape.Target<Mono> } = {}
 	for _, mono in monoList do
@@ -294,6 +306,12 @@ function KowasemonoService.kogeki(
 		local function ateru()
 			if partOf(mono) and sedaiOf(mono) == sedai then
 				ataeru(mono, Stats.damage(power, attack, 0) * (mono.kogekiBairitsu or 0), "Kogeki", player.Name)
+				if atatta and model.Parent then
+					local ok, problem = pcall(atatta, model)
+					if not ok then
+						warn(`[Kowasemono] {mono.id} の当たりの見た目が失敗した: {problem}`)
+					end
+				end
 			end
 		end
 		if hit.delay > 0 then
