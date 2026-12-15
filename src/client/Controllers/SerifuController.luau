@@ -59,7 +59,8 @@
 --   帯にできない狭い画面は今までどおり（ObiKanri.tsukau）。確認用に、知らせに帯をゆずって待った回数を ScreenGui の Attribute の
 --   ObiYuzutta に書く
 -- - 将を倒した時の帯の順は、札「〜を撃破！」→ 討ち取りの台詞 → 倒された将の本人の台詞（#213 の PM判断 2026-12-01 17:30・
---   2026-12-02 09:55。ObiJun.SHO_GEKIHA_JUN）。待っている撃破の札は、次の台詞が一時退避・最終離脱・討ち取りでも先に出させる。
+--   2026-12-02 09:55。ObiJun.SHO_GEKIHA_JUN）。広い配置（PC・タブレット）は、札が出ている間に討ち取りの台詞を重ねて出し
+--   （札の消えるのを待たない）、狭い配置（スマホ）は後ろに待ちがある時だけ討ち取りを省く（#561。ObiKanri.uchitoriDashikata）。待っている撃破の札は、次の台詞が一時退避・最終離脱・討ち取りでも先に出させる。
 --   札は「1 件だけ先に出す」に数えないので、知らせが消えるのを待った後、もう一度ゆずるかを決め直す（obiWoMatsu）。
 --   討ち取りの台詞が待っている本人の台詞・目標の指示・台本の行を追い越すのは TaihiSerifu.ichi。次の台詞が討ち取りなら、
 --   撃破の札のほかの知らせ（もう帯の待ちに入った目標の指示も）は先に出させない（討ち取りは札の直後。TaihiSerifu.isUchitori）
@@ -219,6 +220,16 @@ function SerifuController.start()
 	-- まだゆずっていなければ（sumi）、今までの決まりで 1 件だけ先に出させる（危機の札は「1 件」に数えず、ゆずった後でも
 	-- 出させる。#372。ObiJun.warikomuOf）。ふつうは 1 回、多くて 3 回（先に出ていた
 	-- 知らせ → 撃破の札、または 撃破の札 → 目標の指示など）。回る数は安全のために止める
+	-- 順番待ちに、倒された将の本人の台詞（一時退避・最終離脱）のほかの台詞が待っているか（#561。討ち取りを省くかの「後ろの待ち」）
+	local function hokaMachi(): boolean
+		for _, line in queue.items do
+			if not TaihiSerifu.isTaihi(line.id) and not TaihiSerifu.isSaigo(line.id) then
+				return true
+			end
+		end
+		return false
+	end
+
 	local function obiWoMatsu(generation: number)
 		local sumi = false
 		for _ = 1, 4 do
@@ -240,6 +251,11 @@ function SerifuController.start()
 			end
 			sumi = sumi or hoka
 			gui.screen:SetAttribute("ObiYuzutta", (gui.screen:GetAttribute("ObiYuzutta") :: number? or 0) + 1)
+			-- 次が討ち取りの台詞で、撃破の札が出ていれば、広い配置は札の消えるのを待たずに重ねて出す（#561。札は切らない）
+			if TaihiSerifu.isUchitori(saki.id) and ObiKanri.uchitoriDashikata(hokaMachi()) == "Kasaneru" then
+				ObiKanri.rireki(`S& {saki.id} {saki.speaker}`)
+				return
+			end
 			local aita = ObiKanri.matsu(function(): boolean
 				return Serifu.isCurrent(queue, generation)
 			end)
@@ -321,6 +337,16 @@ function SerifuController.start()
 			end
 			if not line then
 				break
+			end
+			-- 狭い配置（スマホ）で後ろに待ちがあれば、討ち取りの台詞を省く（#561。札と本人の台詞の 2 件にする）
+			if
+				TaihiSerifu.isUchitori(line.id)
+				and ObiKanri.uchitoriDashikata(hokaMachi()) == "Habuku"
+				and Serifu.isCurrent(queue, generation)
+			then
+				ObiKanri.rireki(`S- {line.id} {line.speaker} Habuku`)
+				addSeiri(1)
+				continue
 			end
 			if Mokuhyo.isMokuhyo(line.id) then
 				-- 目標の指示は会話の枠に出さず、文字を始めさせて、待たずに次へ進む（音は届いた時に鳴らしてある。#314）。

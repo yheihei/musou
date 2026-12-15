@@ -35,6 +35,8 @@
 --   決着・OwariAto 決着の演出の後・Hazure 戦闘の外）/ S+ 台詞が届いた / S> 台詞を帯に出した / S- 台詞を出さずに外した
 --   （Kigen 一時退避の期限・Seiri 順番待ちの整理・Mujun 今の状態と矛盾・Suteru 戦闘のフェーズを離れた。SerifuController）
 --   / S/ 出している台詞を、「先に出す」台詞のために切り上げた（#365。中身は切られた台詞 ID・話者・見せた秒）
+--   / S& 討ち取りの台詞を、撃破の札の消えるのを待たずに札に重ねて出す（#561。直後に同じ台詞の S> が並ぶ）。討ち取りを
+--   省いたのは S- の Habuku
 --   / Y- 狭い配置で予兆つきの知らせのために、出ている急がない知らせを隠した（#316。中身は枠の LayoutOrder。
 --   HikeiNoticeController の naibu.kikenKimeru）/ Y+ 予兆つきの知らせが消えて、隠していた知らせを戻した（中身は LayoutOrder と、
 --   戻して見せておく秒）
@@ -339,6 +341,16 @@ function ObiKanri.yuzuru(yusen: boolean, sumi: boolean, uchitori: boolean, kakus
 		return true, not fuda
 	end
 	return false, false
+end
+
+-- SerifuController だけが呼ぶ。次の討ち取りの台詞をどう出すか（#561。ObiJun.uchitoriDashikataOf）。serifuMachi は、台詞の
+-- 順番待ちに、倒された将の本人の台詞のほかの台詞が待っているか。帯を使わない画面と、戦闘の終わりの撃破の知らせを出して
+-- いる間は今までどおり（Ato）。Kasaneru なら、呼んだ側は札の消えるのを待たずに台詞を出す
+function ObiKanri.uchitoriDashikata(serifuMachi: boolean): ObiJun.UchitoriDashikata
+	if not ObiKanri.tsukau() or owariAt ~= nil then
+		return "Ato"
+	end
+	return ObiJun.uchitoriDashikataOf(Ui.isSumaho(), owariAru(), serifuMachi or #jotai.machi > 0)
 end
 
 -- SerifuController だけが呼ぶ。出ている知らせが消えるまで待つ（切らない）。tsuzukeru が false を返したら（順番待ちを

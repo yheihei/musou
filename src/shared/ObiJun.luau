@@ -36,6 +36,10 @@
 --     ほかの知らせが消えるのを台詞が待った後も、撃破の札が待っていれば次の台詞より先に出す（ほかの知らせはもう出さない）
 --   - 札が出る前に届いた撃破は 1 枚にまとまる（まとめの鍵。制圧と同じ）。出ている札に後から届いた撃破を足すのは
 --     HikeiNoticeController（文は GundanNotice.uchitoriTitleOf）
+--   - 討ち取りの台詞は札の番に重ねる（#561。本人 2026-12-15「中央の情報表示や会話がたまりがち」。uchitoriDashikataOf）。
+--     広い配置（PC・タブレット）は、札が出ている間に討ち取りの台詞を出し（札は台詞の帯の上に積まれる。札は切らない）、
+--     札と討ち取りで 1 つの番、本人の台詞で 1 つの番の 2 件にする。帯を 2 本並べられない狭い配置（スマホ。#302）は今までどおり
+--     札が消えてから出し、後ろに待ち（帯の知らせ・本人の台詞のほかの台詞）がある時だけ討ち取りを省く
 --   - 討ち取りの台詞は札の直後に出す。待っている本人の台詞も、待っている目標の指示・物語の行も追い越す（台詞の順番待ちは
 --     TaihiSerifu.ichi。#184 の PM判断 2026-11-12 17:48 の「追い越さない」を討ち取りだけ外した。2026-12-02 09:55）。
 --     もう帯の待ちに入っている目標の指示（番が来て知らせになった）も、次の台詞が討ち取りなら先に出さない（warikomuOf の
@@ -128,6 +132,20 @@ export type ShoGekiha = "Fuda" | "Uchitori" | "Honnin"
 
 -- 将を倒した時に帯に出す順（先のものから。#213 の PM判断 2026-12-01 17:30・2026-12-02 09:55）
 ObiJun.SHO_GEKIHA_JUN = { "Fuda", "Uchitori", "Honnin" } :: { ShoGekiha }
+
+-- 将を倒した時の討ち取りの台詞の出し方（#561。撃破の後の 3 件を 2 件の番にする）。Kasaneru は札が出ている間に台詞を出す
+-- （札の消えるのを待たない。札は台詞の帯の上に積まれる）、Habuku は出さない、Ato は今までどおり札が消えてから出す
+export type UchitoriDashikata = "Kasaneru" | "Habuku" | "Ato"
+
+-- 討ち取りの台詞をどう出すか。semai は帯を 2 本並べられない狭い配置（スマホの小さい画面。#302「真ん中の帯は 1 本まで」）か、
+-- fuda は撃破の札が出ているか（消えかけも）、machi は後ろに待ちがあるか（帯で待っている知らせか、倒された将の本人の台詞の
+-- ほかの台詞）。広い配置（PC・タブレット）は札に重ね、狭い配置は後ろに待ちがある時だけ省く。ステージ・人物では分けない
+function ObiJun.uchitoriDashikataOf(semai: boolean, fuda: boolean, machi: boolean): UchitoriDashikata
+	if semai then
+		return if machi then "Habuku" else "Ato"
+	end
+	return if fuda then "Kasaneru" else "Ato"
+end
 
 -- 将を倒した時に、saki を ato より先に出すか（SHO_GEKIHA_JUN の順）
 function ObiJun.shoGekihaSakiOf(saki: ShoGekiha, ato: ShoGekiha): boolean
