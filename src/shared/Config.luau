@@ -1863,6 +1863,7 @@ export type KosenSection = {
 	},
 	JoninPower: number,
 	JoninShikiThreshold: number,
+	JoninKataKioku: number,
 }
 
 -- 交戦中の部隊の下忍の個体どうしの戦い（個体戦）。相手を探す距離と続ける距離、相手を替えるまでの秒数、1体の相手を
@@ -12051,6 +12052,10 @@ local Config: Config = {
 		-- 両軍の上忍がいる部隊どうしの交戦では、上忍同士も戦う
 		JoninPower = 0.6, -- 上忍同士の戦いで、1秒あたりに与えるダメージの技の倍率（攻撃を相手の防御で軽減し、士気の差の倍率を掛ける）
 		JoninShikiThreshold = 20, -- 味方軍の上忍が敵の上忍を削れる、部隊の士気の差の下限。敵軍の上忍に条件は無い
+		-- 上忍同士の戦いで、攻める将の個体の型（判定のある型）が同じ相手の将に最後に届いてから、この秒数のあいだは、その組の
+		-- 攻撃をデータの上で数えない（#566。型とデータで二重に数えない。Kosen.joninDataNerai）。型を出し終えてから次の型まで
+		-- （Kata 節の Interval 1.2 + IntervalRandom 0.8）に型の長さを足した間より長くする
+		JoninKataKioku = 5,
 	},
 
 	-- 部隊の交戦で上忍どうしが戦う間の、個体の見た目だけの型（#102 の PM判断 2026-11-12 22:54。決まりは KosenFuri.luau）。

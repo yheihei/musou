@@ -400,6 +400,27 @@ function Kosen.joninNerai(list: { JoninKoho }, joninOf: (butaiId: string) -> str
 	return result
 end
 
+-- 上忍同士の片方向の攻撃 nerai（joninNerai）のうち、データの上で数える組を返す（#566）。kataOf(a, b) は、攻める将 a の個体の
+-- 判定のある型が相手の将 b に最後に届いた時刻（届いていなければ nil）。今 now から JoninKataKioku 秒の内に届いた組は、型で
+-- 戦っているので外す（単騎の将の Tanki.fightsInData と同じ考え。同じ相手への攻撃を型とデータで二重に数えない）。向きごとに
+-- 決める（b が a を攻める組は、b の型が a に届いていなければ残す）。見た目だけの型は届かないので外さない。引数の表は書き換えない
+function Kosen.joninDataNerai(
+	nerai: { Pair },
+	kataOf: (a: string, b: string) -> number?,
+	now: number,
+	params: Params?
+): { Pair }
+	local p = params or Config.Kosen
+	local result: { Pair } = {}
+	for _, pair in nerai do
+		local at = kataOf(pair.a, pair.b)
+		if at == nil or now - at > p.JoninKataKioku then
+			table.insert(result, pair)
+		end
+	end
+	return result
+end
+
 -- 上忍同士の戦いで、片方向の攻撃 nerai（a が b を攻撃する。joninNerai）を dt 秒続けた後の、攻撃された上忍の体力を返す
 -- （キャラクター ID から体力。攻撃されなかった上忍は入らない）。与ダメージは sides の今の体力・攻撃・防御・士気で一度に求め
 -- （攻撃の順で結果が変わらない）、攻撃1つにつき1回だけ数え、同じ上忍への攻撃は足し合わせる。sides に無い上忍の攻撃と、

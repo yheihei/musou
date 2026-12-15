@@ -17,6 +17,7 @@ local PARAMS: Kosen.Params = {
 	GunStrength = { Mikatagun = 0.9, Tekigun = 1 },
 	JoninPower = 0.5,
 	JoninShikiThreshold = 20,
+	JoninKataKioku = 5,
 }
 
 local function side(heisu: number, shiki: number?): Kosen.Side
@@ -245,9 +246,22 @@ test("上忍同士の攻撃: 互いを狙い合う1対1なら joninStep と同�
 	expect(count(health)).toBe(2)
 end)
 
-test("上忍同士の攻撃: 体力は 0 より下がらない", function()
-	local a, b = jonin("Mikatagun", 90), jonin("Tekigun", 50)
-	local health = Kosen.joninSenjoStep({ J3 = a, J1 = b }, { { a = "J1", b = "J3" } }, 10000, PARAMS)
-	expect(health.J3).toBe(0)
-	expect(health.J1).toBe(nil)
-end)
+test(
+	"上忍同士の攻撃: 型が届いて JoninKataKioku 秒の内の組はデータで数えない。体力は 0 より下がらない",
+	function()
+		-- J1 の型が J3 に 5 秒前に届いた（境界の内）。J3 の型は J1 に届いていない。J2 の型は J3 に 5.1 秒前に届いた（外）
+		local kata: { [string]: number } = { ["J1>J3"] = 95, ["J2>J3"] = 94.9 }
+		local function kataOf(x: string, y: string): number?
+			return kata[`{x}>{y}`]
+		end
+		local nerai = { { a = "J1", b = "J3" }, { a = "J3", b = "J1" }, { a = "J2", b = "J3" } }
+		local data = Kosen.joninDataNerai(nerai, kataOf, 100, PARAMS)
+		expect(neraiText(data)).toBe("J3>J1,J2>J3")
+		expect(#nerai).toBe(3)
+		local a, b = jonin("Mikatagun", 90), jonin("Tekigun", 50)
+		local health =
+			Kosen.joninSenjoStep({ J3 = a, J1 = b }, Kosen.joninDataNerai(nerai, kataOf, 100, PARAMS), 10000, PARAMS)
+		expect(health.J1).toBe(0)
+		expect(health.J3).toBe(nil)
+	end
+)
