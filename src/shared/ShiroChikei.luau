@@ -301,7 +301,7 @@ function ShiroChikei.zairyo(ctx: Ctx, x: number, z: number, h: number, katamuki:
 	local michi = r < Iga2ShinShiro.MICHI_HABA / 2 - 1.5 + n * 3
 	local michiWaki = r < Iga2ShinShiro.MICHI_HABA / 2 + 5 + n * 4
 	-- 通れない所（石垣と塀の裏）は、通れる範囲から離れるほど苔と草が混じる
-	local koke = tsuro > 6 and n < -0.12 - 0.2 * (1 - nameraka(6, 30, tsuro))
+	local koke = tsuro > 8 and n < -0.2 - 0.2 * (1 - nameraka(8, 36, tsuro))
 	if obi == "Honmaru" then
 		-- 石畳。道は敷石
 		if koke then

@@ -52,6 +52,11 @@ Iga2ShinKukaku.VERSION = "2026-11-21.2"
 Iga2ShinKukaku.STAGE = "Iga2Shin"
 Iga2ShinKukaku.MARK = "Iga2ShinKukaku"
 Iga2ShinKukaku.HOKAN = "Iga2ShinKukakuHokan"
+-- 置き直すとき、前の区画から新しい区画へ引き継ぐ子（地形と林の道具 iga2shin_keshiki.luau が置いた林。この道具は組まない）
+Iga2ShinKukaku.HIKITSUGU = { "Keshiki" }
+-- 区画の中を地形にした印（Terrain の Attribute。iga2shin_keshiki.luau の NAKA）。印があれば、置き直した区画の床と城の地面の板を
+-- 見えなくする（地形が地面を見せる。見えたままだと、地形の面と板が重なってちらつく）
+Iga2ShinKukaku.NAKA_MARK = "Iga2ShinKeshikiNaka"
 
 -- 灰箱の区画と同じ値（src/server/Services/KukakuService.luau の KARI_…。検査が同じ値か確かめる）
 Iga2ShinKukaku.YUKA_ATSUMI = 4
@@ -74,6 +79,9 @@ export type Env = {
 	addTag: (instance: any, tag: string) -> (),
 	now: () -> string,
 	hook: ((name: string) -> ())?,
+	-- 区画の中を地形にしてある時（Terrain の Attribute NAKA_MARK）に、置いた区画の床と城の地面の板をもう一度見えなくする
+	-- （Shared.ShiroChikei.kakusu）。見えなくした部品の数を返す。省くと何もしない
+	kakusu: ((kukaku: any) -> number)?,
 }
 
 local function rgb(color: { number }): any
@@ -286,7 +294,18 @@ function Iga2ShinKukaku.run(env: Env, mode: string): string
 	local hokan: any = nil
 	local hokanCreated = false
 	local backup: any = nil
+	local hikitsuida: { any } = {}
 	local ok, err = pcall(function()
+		-- 前の区画の林（地形と林の道具が置いた Keshiki）は、新しい区画へ移す
+		if old then
+			for _, name in Iga2ShinKukaku.HIKITSUGU do
+				local child = old:FindFirstChild(name)
+				if child and not kukaku:FindFirstChild(name) then
+					child.Parent = kukaku
+					table.insert(hikitsuida, child)
+				end
+			end
+		end
 		if old then
 			hokan, hokanCreated = hokanOf(env)
 			local moved = Instance.new("Folder")
@@ -305,6 +324,9 @@ function Iga2ShinKukaku.run(env: Env, mode: string): string
 	end)
 	if not ok then
 		kukaku.Parent = nil
+		for _, child in hikitsuida do
+			child.Parent = old
+		end
 		kukaku:Destroy()
 		if old then
 			old.Parent = stages
@@ -320,6 +342,15 @@ function Iga2ShinKukaku.run(env: Env, mode: string): string
 	table.insert(lines, `置いた（Workspace.{names.STAGES}.{Iga2ShinKukaku.STAGE}）`)
 	if old then
 		table.insert(lines, `前の区画は ServerStorage.{Iga2ShinKukaku.HOKAN}.{stamp} へ移した`)
+	end
+	for _, child in hikitsuida do
+		table.insert(lines, `前の区画の {child.Name} は新しい区画へ移した`)
+	end
+	if env.kakusu then
+		table.insert(
+			lines,
+			`区画の中は地形なので、床と城の地面の板 {env.kakusu(kukaku)} を見えなくした`
+		)
 	end
 	return table.concat(lines, "\n")
 end
@@ -343,13 +374,22 @@ function Iga2ShinKukaku.studioEnv(): Env
 	local haichi = yomu("Haichi")
 	local config = yomu("Config")
 	local mejirushi = yomu("Mejirushi")
+	local shiro = yomu("Iga2ShinShiro")
+	local shiroChikei = yomu("ShiroChikei")
+	local kakusu: ((kukaku: any) -> number)? = nil
+	if shiro and shiroChikei and workspace.Terrain:GetAttribute(Iga2ShinKukaku.NAKA_MARK) ~= nil then
+		kakusu = function(kukaku: any): number
+			return shiroChikei.kakusu(kukaku, shiro.FOLDER)
+		end
+	end
 	return {
 		placeId = game.PlaceId,
 		isRunning = RunService:IsRunning(),
 		workspace = workspace,
 		serverStorage = game:GetService("ServerStorage"),
-		shiro = yomu("Iga2ShinShiro"),
+		shiro = shiro,
 		kumitate = yomu("Iga2ShinShiroKumitate"),
+		kakusu = kakusu,
 		haichi = if haichi then haichi.get(Iga2ShinKukaku.STAGE) else nil,
 		mon = if config then config.Mon else nil,
 		mejirushi = mejirushi,

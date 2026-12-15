@@ -305,6 +305,9 @@ local definitions: { [string]: Stage } = {
 		-- やりにくい」）。拠点の広場とつながりの道の外側に、出撃の間だけ柵と石垣を置く（伊賀1 と同じ仕組み・同じ値）。
 		-- 兵站だけのつながりは道ではないので、通路にならない
 		michiShoheki = true,
+		-- 城の外の野（一の門より南と、本丸の北の脱出路）は、岩壁を見せず、区画の地形の土手と林で縁を見せる
+		-- （Iga2ShinChikei.luau の NAKA と同じ帯）
+		michiShohekiKakusuHani = { { minZ = 446, maxZ = 1000 }, { minZ = -1000, maxZ = -474 } },
 		-- 敵軍の将は倒したら戻らない（予備兵からの増援は来る。#536）。拠点の守備は伊賀1 と同じく無償で補充される。
 		-- 例外のイベントは、八の砦から出る無限の追手だけ（#212 の本人の依頼 2026-11-29。Dankai.luau の oiteMugen）
 		tekiSaikiNashi = true,

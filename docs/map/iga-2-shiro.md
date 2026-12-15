@@ -87,6 +87,20 @@
 - 拠点の範囲の軍の色の板（`KyotenService`、Neon）は、このステージだけ透け具合 0.965（`Config.luau` の Kyoten 節の `BanToumei.Stage`。全ステージの値は `BanToumei.Kitei` 0.925）。#154 で 0.85 のままだと床が青と赤で塗ったように見えて 0.93 にし、#389（本人 2026-12-07「今の半分くらいの薄さに」）で全ステージの不透明度を半分にした
 - 炎・火の粉・煙は `ParticleEmitter`、明かりは `PointLight`。どれも見た目だけで、ダメージは無い
 
+## 地形と林（2026-12-15）
+
+本人の依頼「伊賀1 と同じく、伊賀2・3 を伊賀4 ぐらいのクオリティのマップに。見た目の話」。区画の外と中を Terrain で描く。城・門・拠点の配置と当たりは変えない。
+
+- 形は `src/shared/Iga2ShinChikei.luau`、区画の中の地面は伊賀3 と共通の `src/shared/ShiroChikei.luau`。置く道具は `tools/place/iga2shin_keshiki.luau`（版 `2026-12-15.1`）
+- 範囲は区画の中心から x -960〜896・z -1024〜1792（1276 塊）。北の端は伊賀3 の地形から 1068、東の端は伊賀1 の地形から 1080（ADR 0006 の 1024 以上）。北は壁の外 24 までなので、山は描かない
+- 区画の外: 東西に夜の尾根（近い尾根 105〜195、奥 180〜300。北の端へ向けて低くする）、南に丘と峰。林は杉 200・松 70
+- 区画の中: 歩く面は高さ 0 の平ら。城の外の野（一の門より南 z 446〜1000 と、本丸の北の脱出路 z -1000〜-474）は、通れる範囲の外に土手（高さ 7.5 前後）と林 86 本（杉 34・松 30・竹 22）。城の中は本丸が石畳、二の丸が砂と土、三の丸が土と砂の斑
+- 床 `Floor` と城の地面の板（`Shiro.Jimen`・`Shiro.Michi`）は透明にする（当たりは残す。前の値は Attribute `ShiroChikeiMae`）。区画を置き直すと、区画の道具が林 `Keshiki` を新しい区画へ移し、床と板をもう一度透明にする（Terrain の印 `Iga2ShinKeshikiNaka` がある時）
+- 野の帯の岩壁（道の障壁）は見えなくする（`Stages.luau` の Iga2Shin の `michiShohekiKakusuHani`。部品の両端が帯に入る岩壁だけ。当たりは同じ）。木の柵と城の中の岩壁は見せる
+- 道具の `MODE`: `check`（何も変えない）・`place`（林と地形）・`chikei`（地形だけ）・`buhin`（林だけ）・`remove`（林を `ServerStorage.Iga2ShinKeshikiHokan` へ移し、地形を消し、床と板の透明を戻す）。`TAMESHI = true` はテストプレイのサーバーで保存せずに試す
+- 描き終えると Terrain の Attribute `Iga2ShinKeshikiJotai` が `done`。印は `Iga2ShinKeshikiChikei`（版）・`Iga2ShinKeshikiChikeiHani`（範囲）
+- 2026-12-15 19:28 にプレースへ置いた（木 356・透明にした部品 22）
+
 ## 変えていないもの
 
 - 床は平らなまま。拠点・つながり・門・出撃地点の位置と寸法は灰箱と同じ
