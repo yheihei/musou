@@ -209,6 +209,7 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local HeitanHoju = require(ReplicatedStorage.Shared.HeitanHoju)
+local Jittaikaken = require(ReplicatedStorage.Shared.Jittaikaken)
 local KotaiFuka = require(ReplicatedStorage.Shared.KotaiFuka)
 local KotaiHaibun = require(ReplicatedStorage.Shared.KotaiHaibun)
 local KotaiNarabi = require(ReplicatedStorage.Shared.KotaiNarabi)
@@ -516,6 +517,21 @@ end
 -- 部隊の、今出している個体の数（秘計が部隊の兵数を割合で減らすとき、個体として出ていない分だけに掛けるのに使う。両軍）
 function GeninKotaiService.countOf(butaiId: string): number
 	return prune(butaiId)
+end
+
+-- 部隊 butaiId（位置 x, z）に個体が出ているか、出し入れの判断で個体を出せる距離にいるか（#567）。出ていなければ、出す部隊を
+-- 選ぶ決まり（GeninKotai.planWaku。区画の中の倒れていない出撃メンバーとの水平の距離が AppearRadius の内）と同じ。外なら、
+-- この部隊の個体は今は出ない
+function GeninKotaiService.daseruKyoriKa(butaiId: string, x: number, z: number): boolean
+	if prune(butaiId) > 0 then
+		return true
+	end
+	local bounds = battleBounds()
+	if not bounds then
+		return false
+	end
+	local distance = Jittaikaken.nearestDistance({ x = x, z = z }, membersInBounds(bounds))
+	return Jittaikaken.shouldAppear(false, distance)
 end
 
 -- 部隊 butaiId の出ている個体の歩く速さを、増援の部隊なら増援の速さに、ほかの部隊なら下忍の速さにそろえる（#181。変えた個体だけ

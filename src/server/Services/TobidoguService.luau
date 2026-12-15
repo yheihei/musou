@@ -69,7 +69,7 @@
 --   種類の行に銃口の位置（JukoIchi）がある狙撃の型は、帯に銃口の位置（Obi の moto）を添え、煙と音もそこから出す（帯の始めは
 --   体の真ん中で、相手が Nagasa より離れると撃つ将からも離れる）。狙撃の当たりの出どころは、撃つ将の体の位置（銃口にすると、
 --   将のすぐ前にいる人には後ろから撃たれた向きになる）
--- - 撃ち手（#503。何もない所から撃たない）: 帯を出す隊（出撃メンバーが ObiKyori の内にいる隊）の帯は、構えた下忍の体
+-- - 撃ち手（#503。何もない所から撃たない）: 帯を出す隊（出撃メンバーが ObiKyori の内にいて、下忍の個体を出せる距離の隊。#567）の帯は、構えた下忍の体
 --   （EnemyService.kamaeOf）から 1 本ずつ出す（Tobidogu.obiNoMoto。帯の数は体の数まで）。配置の欄 uchiguchi（建物の撃ち口。
 --   鉄砲櫓の胸壁の狭間）の点から UchiguchiHankei の内に体が立っていれば、その口の点から出す。構えた体が 1 人もいない隊は
 --   狙い始めず、個体の枠の優先（ButaiService.setWakuSaki。UteYobu 体まで）で体を先に出させる（すでに優先のある部隊は替えない。
@@ -579,6 +579,15 @@ local function miseruKa(ox: number, oz: number): boolean
 		end
 	end
 	return false
+end
+
+-- 隊 butai が帯を出して見せる隊か（#503 の撃ち手の決まりを使う隊か）。ObiKyori の内に出撃メンバーがいて、かつ、この隊の下忍の
+-- 個体が出ているか、出せる距離（GeninKotaiService.daseruKyoriKa。AppearRadius の内）の時だけ（#567）。
+-- ObiKyori の内でも個体の出ない距離の隊は、構えた撃ち手が出ないので、帯を出さない遠くの隊と同じくデータの上だけで撃つ
+-- （帯・煙・音は出ない。前は撃ち手を待ったまま撃たなかった）
+local function miseruButaiKa(butai: Butai.Butai): boolean
+	local ox, oz = butai.position.x, butai.position.z
+	return miseruKa(ox, oz) and GeninKotaiService.daseruKyoriKa(butai.id, ox, oz)
 end
 
 -- 隊の帯を消す。hanasu なら撃ち手の体も放す（狙うのをやめた時。撃った時は放さず、撃つ姿の終わりまで止めておく。#532）
@@ -1337,11 +1346,11 @@ local function tick()
 					shurui.Hon
 				)
 				if #item.mato > 0 then
-					item.miseru = miseruKa(ox, oz)
+					item.miseru = miseruButaiKa(butai)
 					item.hajimaru = now
 				end
 			elseif yurusu and jotai == "Komenaoshi" and tai.miseta then
-				item.miseru = miseruKa(ox, oz)
+				item.miseru = miseruButaiKa(butai)
 				item.hajimaru = tai.tai.made
 			end
 			if item.miseru then
@@ -1424,7 +1433,7 @@ local function tick()
 	-- 撃ち手の体を先に出させていた部隊（#503）は、体が出たか、部隊がいなくなったか、近くに誰もいなくなったら優先を外す
 	for id in yobuOf do
 		local butai = ButaiService.get(id)
-		if not butai or #EnemyService.kamaeOf(id) > 0 or not miseruKa(butai.position.x, butai.position.z) then
+		if not butai or #EnemyService.kamaeOf(id) > 0 or not miseruButaiKa(butai) then
 			yobuOf[id] = nil
 			ButaiService.setWakuSaki(id, nil)
 		end
