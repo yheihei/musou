@@ -128,9 +128,9 @@ function ShikiService.notify(kind: Shiki.Kind, position: Shiki.Point, gun: Gun.G
 end
 
 -- 途中で着く将が戦場に着いた（TochakuService）。軍 gun の軍全体の士気に倍率を掛け、知らせを出撃メンバー全員に送る。
--- position は着いた将の位置（知らせに載せ、受けた画面が遠ければ帯に出さない。#561。省くと位置なし）。
+-- 知らせに位置を載せない（1 出撃 1 回の本人が頼んだ札なので、遠くでも出す。#561）。
 -- 掛けたら結果を返す。戦闘のフェーズの外と、この出撃で済ませていたら何もせず nil
-function ShikiService.tochakuKobu(gun: Gun.Gun, position: Shiki.Point?): Shiki.Kobu?
+function ShikiService.tochakuKobu(gun: Gun.Gun): Shiki.Kobu?
 	local kobu =
 		Shiki.tochakuKobu(kobuJotai, gunShiki, gun, StageService.getPhase() == "Battle", nil, StageService.getStage())
 	if not kobu then
@@ -141,7 +141,7 @@ function ShikiService.tochakuKobu(gun: Gun.Gun, position: Shiki.Point?): Shiki.K
 	publishGun()
 	local remote = noticeRemote
 	if remote then
-		local notice = ShikiNotice.ofKobu(kobu, position)
+		local notice = ShikiNotice.ofKobu(kobu)
 		for _, member in StageService.getMembers() do
 			remote:FireClient(member, notice)
 		end

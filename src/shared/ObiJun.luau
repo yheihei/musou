@@ -137,7 +137,8 @@ ObiJun.SHO_GEKIHA_JUN = { "Fuda", "Uchitori", "Honnin" } :: { ShoGekiha }
 -- （札の消えるのを待たない。札は台詞の帯の上に積まれる）、Habuku は出さない、Ato は今までどおり札が消えてから出す
 export type UchitoriDashikata = "Kasaneru" | "Habuku" | "Ato"
 
--- 討ち取りの台詞をどう出すか。semai は帯を 2 本並べられない狭い配置（スマホの小さい画面。#302「真ん中の帯は 1 本まで」）か、
+-- 討ち取りの台詞をどう出すか。semai は帯を 2 本並べられない配置（スマホの小さい画面と、足元の中央の帯を使う画面。#302
+-- 「真ん中の帯は 1 本まで」）か、
 -- fuda は撃破の札が出ているか（消えかけも）、machi は後ろに待ちがあるか（帯で待っている知らせか、倒された将の本人の台詞の
 -- ほかの台詞）。広い配置（PC・タブレット）は札に重ね、狭い配置は後ろに待ちがある時だけ省く。ステージ・人物では分けない
 function ObiJun.uchitoriDashikataOf(semai: boolean, fuda: boolean, machi: boolean): UchitoriDashikata

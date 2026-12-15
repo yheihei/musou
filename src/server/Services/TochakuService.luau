@@ -49,7 +49,7 @@ local function tsukaseru(riyu: string): boolean
 	tsuitaRiyu = riyu
 	local jonin = JoninService.get(current.jonin)
 	if jonin then
-		ShikiService.tochakuKobu(jonin.gun, { x = jonin.position.x, z = jonin.position.z })
+		ShikiService.tochakuKobu(jonin.gun)
 	end
 	tochakuEvent:Fire(current.jonin, riyu)
 	return true

@@ -350,7 +350,10 @@ function ObiKanri.uchitoriDashikata(serifuMachi: boolean): ObiJun.UchitoriDashik
 	if not ObiKanri.tsukau() or owariAt ~= nil then
 		return "Ato"
 	end
-	return ObiJun.uchitoriDashikataOf(Ui.isSumaho(), owariAru(), serifuMachi or #jotai.machi > 0)
+	-- 帯を 2 本並べられないのは、スマホの小さい画面と、左下の立ち絵の右の細い帯（#515）を置けずに足元の中央の帯を使う画面
+	-- （#302「真ん中の帯は 1 本まで」。Ui.obiShiraseChuo が nil）
+	local semai = Ui.isSumaho() or Ui.obiShiraseChuo() == nil
+	return ObiJun.uchitoriDashikataOf(semai, owariAru(), serifuMachi or #jotai.machi > 0)
 end
 
 -- SerifuController だけが呼ぶ。出ている知らせが消えるまで待つ（切らない）。tsuzukeru が false を返したら（順番待ちを
