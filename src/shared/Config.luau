@@ -16050,6 +16050,15 @@ do
 			end
 		end
 	end
+	-- 味方の人物の型（MikataKojin。令・結・餡音・紫苑）のチャージの型も同じく入れる。伊賀3 の味方の将として防いだ後に、
+	-- ほかの名前のある将と同じく反撃する（2026-12-15 の本人「コイツラも同じ挙動に」）。付いてくる人物の体は反撃しない（TsuijuService）
+	for _, kata in Config.Kata.MikataKojin or {} do
+		for name, def in kata do
+			if def.Charge then
+				(Config.TekiGuard.Charge :: { [string]: boolean })[name] = true
+			end
+		end
+	end
 end
 
 -- 伊賀4「雑賀の山の決戦」の土台（#398 #399。Stages.luau・Haichi.luau・Dankai.luau の Iga4）。伊賀4 の値はここにまとめて、
