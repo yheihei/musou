@@ -65,6 +65,8 @@ export type Side = {
 	-- Kotaisen.Kotai の kirikomi。#102 の PM判断 2026-10-28 13:45）。単騎の上忍を削る力（Tanki.hidanRate）だけが見て、押す力から
 	-- 除く。部隊どうしの交戦は Kotaisen が兵数から除いてから渡すので見ない。無ければ 0
 	kirikomi: number?,
+	-- この部隊が受ける損害に掛ける倍率（遠くの交戦。Enkei.luau。#563）。無ければ 1
+	songaiBai: number?,
 }
 
 export type SideResult = {
@@ -122,6 +124,8 @@ export type JoninSide = {
 	defense: number,
 	-- 率いる部隊の士気
 	shiki: number,
+	-- この上忍が受ける損害に掛ける倍率（遠くの交戦。Enkei.luau。#563）。無ければ 1
+	songaiBai: number?,
 }
 
 export type JoninResult = {
@@ -199,8 +203,8 @@ function Kosen.step(a: Side, b: Side, dt: number, params: Params?): Result
 			break
 		end
 		-- 損害は両側同時に求める
-		local lossA = fractionA + Kosen.push(sideB, sideA, p) * p.LossRate * h
-		local lossB = fractionB + Kosen.push(sideA, sideB, p) * p.LossRate * h
+		local lossA = fractionA + Kosen.push(sideB, sideA, p) * p.LossRate * h * (sideA.songaiBai or 1)
+		local lossB = fractionB + Kosen.push(sideA, sideB, p) * p.LossRate * h * (sideB.songaiBai or 1)
 		local wholeA = math.min(math.floor(lossA), sideA.heisu)
 		local wholeB = math.min(math.floor(lossB), sideB.heisu)
 		sideA.heisu -= wholeA
@@ -324,7 +328,7 @@ function Kosen.senjoStep(
 		end
 		for _, out in push do
 			for aite, amount in out do
-				loss[aite] += amount * p.LossRate * h
+				loss[aite] += amount * p.LossRate * h * (work[aite].songaiBai or 1)
 			end
 		end
 		for id, value in loss do
@@ -412,7 +416,8 @@ function Kosen.joninSenjoStep(
 	for _, pair in nerai do
 		local attacker, target = sides[pair.a], sides[pair.b]
 		if attacker and target then
-			damage[pair.b] = (damage[pair.b] or 0) + Kosen.joninDamage(attacker, target, p) * elapsed
+			damage[pair.b] = (damage[pair.b] or 0)
+				+ Kosen.joninDamage(attacker, target, p) * elapsed * (target.songaiBai or 1)
 		end
 	end
 	local result: { [string]: number } = {}

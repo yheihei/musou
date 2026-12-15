@@ -149,6 +149,7 @@ local JoninHidame = require(ReplicatedStorage.Shared.JoninHidame)
 local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local Kosen = require(ReplicatedStorage.Shared.Kosen)
 local Moji = require(ReplicatedStorage.Shared.Moji)
+local Enkei = require(ReplicatedStorage.Shared.Enkei)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local Shiki = require(ReplicatedStorage.Shared.Shiki)
@@ -1987,13 +1988,27 @@ local function refreshShihaiArea()
 	end
 end
 
-local function joninSide(jonin: Jonin.Jonin, butai: Butai.Butai): Kosen.JoninSide
+-- 出撃して残っているメンバーの水平の位置（遠くの交戦の倍率 Enkei.baiAt に渡す。#563）
+local function enkeiPoints(): { Enkei.Point }
+	local points = {}
+	for _, member in StageService.getMembers() do
+		local root = member.Character and member.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			table.insert(points, { x = root.Position.X, z = root.Position.Z })
+		end
+	end
+	return points
+end
+
+local function joninSide(jonin: Jonin.Jonin, butai: Butai.Butai, points: { Enkei.Point }?): Kosen.JoninSide
 	return {
 		gun = jonin.gun,
 		health = jonin.health,
 		attack = jonin.stats.Attack,
 		defense = jonin.stats.Defense,
 		shiki = butai.shiki,
+		-- 遠くの交戦の倍率（#563）
+		songaiBai = Enkei.baiAt(jonin.position, points or enkeiPoints()),
 	}
 end
 
@@ -2030,12 +2045,13 @@ local function fightJonin(dt: number)
 	-- 伏兵の奇襲のきっかけの隙の間の上忍は攻撃しない（攻撃を向ける組を外す。攻められる組は残す。#113）
 	local nerai = Atozusari.neraiOf(Kosen.joninNerai(koho, joninOfButai), JoninService.isAtozusari)
 	local sides: { [string]: Kosen.JoninSide } = {}
+	local points = enkeiPoints()
 	for _, pair in nerai do
 		for _, id in { pair.a, pair.b } do
 			local jonin = if sides[id] then nil else find(id)
 			local butai = if jonin and jonin.butai then ButaiService.get(jonin.butai) else nil
 			if jonin and butai then
-				sides[id] = joninSide(jonin, butai)
+				sides[id] = joninSide(jonin, butai, points)
 			end
 		end
 		joninAiteOf[pair.a] = pair.b
@@ -2065,13 +2081,15 @@ local function tankiShikiOf(gun: Gun.Gun): number
 	return Shiki.shokiOf(StageService.getStage(), gun)
 end
 
-local function tankiSide(jonin: Jonin.Jonin): Kosen.JoninSide
+local function tankiSide(jonin: Jonin.Jonin, points: { Enkei.Point }?): Kosen.JoninSide
 	return {
 		gun = jonin.gun,
 		health = jonin.health,
 		attack = jonin.stats.Attack,
 		defense = jonin.stats.Defense,
 		shiki = tankiShikiOf(jonin.gun),
+		-- 遠くの交戦の倍率（#563）
+		songaiBai = Enkei.baiAt(jonin.position, points or enkeiPoints()),
 	}
 end
 
@@ -2168,6 +2186,7 @@ end
 -- （#102 の PM判断 2026-10-28 11:45「同じ部隊の同じ時間分の攻撃能力を複製しない」。TankiSenjo.step）。部隊の押す力は、兵のうち
 -- 個体戦の担当（ButaiService.kirikomiOf）を除いた計算の担当で求める（#102 の PM判断 2026-10-28 13:45。部隊どうしの交戦と同じ）
 local function fightTanki(dt: number)
+	local points = enkeiPoints()
 	table.clear(tankiSaegirareOf)
 	table.clear(tankiKogekishaOf)
 	table.clear(tankiWariaiOf)
@@ -2187,7 +2206,7 @@ local function fightTanki(dt: number)
 		local iwa, kabe = saegiruOf(jonin.gun)
 		table.insert(list, {
 			id = jonin.id,
-			side = tankiSide(jonin),
+			side = tankiSide(jonin, points),
 			position = { x = jonin.position.x, z = jonin.position.z },
 			mae = tankiAiteOf[jonin.id],
 			tomaru = JoninService.isAtozusari(jonin.id),
@@ -2219,6 +2238,8 @@ local function fightTanki(dt: number)
 					setsudan = ButaiService.heitanSetsudanOf(butai),
 					-- ほかの相手と個体どうしで斬り合う兵は、将を削る力に入れない（#102 の PM判断 2026-10-28 13:45）
 					kirikomi = ButaiService.kirikomiOf(butai.id),
+					-- 遠くの交戦の倍率（#563）
+					songaiBai = Enkei.baiAt(butai.position, points),
 				},
 				kosenSu = ButaiService.kosenAiteSuOf(butai.id),
 				oikake = if semeru and oikake then oikake.id else nil,

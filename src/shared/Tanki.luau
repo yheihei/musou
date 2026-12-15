@@ -185,8 +185,9 @@ function Tanki.step(jonin: JoninSide, butai: Kosen.Side, dt: number, params: Par
 		side.heisu = heisu
 		self.health = health
 		-- 損害は両側同時に求める
-		local loss = fraction + Tanki.gekihaRate(self, side, p) * h
-		local damage = Tanki.hidanRate(self, side, wariai) * h
+		-- 遠くの交戦の倍率（#563）は、損害を受ける側の倍率を掛ける
+		local loss = fraction + Tanki.gekihaRate(self, side, p) * h * (side.songaiBai or 1)
+		local damage = Tanki.hidanRate(self, side, wariai) * h * (self.songaiBai or 1)
 		local whole = math.min(math.floor(loss), heisu)
 		heisu -= whole
 		fraction = if heisu == 0 then 0 else loss - whole
@@ -212,7 +213,7 @@ function Tanki.kaseiDamage(jonin: JoninSide, butai: Kosen.Side, dt: number, wari
 	if butai.heisu <= 0 or dt <= 0 then
 		return 0
 	end
-	return math.min(Tanki.hidanRate(jonin, butai, wariai) * dt, health)
+	return math.min(Tanki.hidanRate(jonin, butai, wariai) * dt * (jonin.songaiBai or 1), health)
 end
 
 -- 点 (ax, az) と (bx, bz) の間を隔てるもの。2点を結ぶ線分が落石の岩の並びの一覧 iwa のどれか（縁ちょうどまで。Rakuseki.yokogiru）を

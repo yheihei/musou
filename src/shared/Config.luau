@@ -1343,6 +1343,14 @@ export type EventSceneYoriSection = {
 	JimenYoyu: number,
 }
 
+-- 遠くの交戦の損害の倍率（#563。Enkei.luau）。Bai は遠く（Toi より遠いか出撃メンバーがいない）の倍率、Chikai 以内は 1、
+-- その間は直線でつなぐ
+export type EnkeiSection = {
+	Bai: number,
+	Chikai: number,
+	Toi: number,
+}
+
 export type JittaikakenSection = {
 	AppearRadius: number,
 	DisappearRadius: number,
@@ -3793,6 +3801,7 @@ export type Config = {
 	EventSceneMachi: EventSceneMachiSection,
 	EventSceneYori: EventSceneYoriSection,
 	Jittaikaken: JittaikakenSection,
+	Enkei: EnkeiSection,
 	Kata: KataSection,
 	Kosen: KosenSection,
 	KosenFuri: KosenFuriSection,
@@ -7908,6 +7917,15 @@ local Config: Config = {
 		HomeRadius = 6, -- 個体が戻る位置（率いる部隊の位置、首領は本陣）からこの距離（スタッド）より離れたら歩いて戻る
 		-- 将 3 秒・下忍 2 秒（EnemyAI 節の CorpseLifetime）の差は残す（PM の仮の判断 2026-12-01 #226。理由は未記録、値は変えない）
 		CorpseLifetime = 3, -- 倒れた個体を消すまでの秒数
+	},
+
+	-- 遠くの交戦の損害の倍率（#563。本人 2026-12-15「現状の30%ぐらいの速さで進行しても良い」）。部隊どうしの兵の減り・将どうしの
+	-- 体力の減り・単騎の将と部隊（両向き）の損害に、損害を受ける側の位置といちばん近い出撃メンバーとの距離で掛ける。
+	-- 拠点の耐久・補充・増援・再起・段の時間・兵器・鉄砲・個体どうしの当たり・行軍には掛けない。1 にすると前と同じ
+	Enkei = {
+		Bai = 0.3, -- 遠くの倍率（比べるための値。採るかは本人が遊んで決める）
+		Chikai = 120, -- この距離以内は 1（個体が出る距離 Jittaikaken.AppearRadius）
+		Toi = 160, -- この距離より遠くは Bai（個体が消える距離 Jittaikaken.DisappearRadius）
 	},
 
 	-- 上忍と首領の個体の戦い方（敵軍は出撃メンバー、味方軍は敵軍の下忍を狙う）。狙う相手を選んで間合いまで近づき、型を出す。

@@ -112,6 +112,7 @@ local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
 local Kosen = require(ReplicatedStorage.Shared.Kosen)
 local KosenKumi = require(ReplicatedStorage.Shared.KosenKumi)
 local KotaiNarabi = require(ReplicatedStorage.Shared.KotaiNarabi)
+local Enkei = require(ReplicatedStorage.Shared.Enkei)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local KyotenJufuku = require(ReplicatedStorage.Shared.KyotenJufuku)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
@@ -1476,6 +1477,18 @@ function ButaiService.kosenAiteSuOf(id: string): number
 	return count
 end
 
+-- 出撃して残っているメンバーの水平の位置（遠くの交戦の倍率 Enkei.baiAt に渡す。#563）
+local function enkeiPoints(): { Enkei.Point }
+	local points = {}
+	for _, member in StageService.getMembers() do
+		local root = member.Character and member.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			table.insert(points, { x = root.Position.X, z = root.Position.Z })
+		end
+	end
+	return points
+end
+
 -- 交戦中の全部隊を組でまとめて dt 秒押し合わせ、兵数に反映する（Kotaisen.senjoStep。部隊の押す力は1回だけ求めて相手の兵数の
 -- 比で分け、損害は部隊ごとに1回だけ受ける。#89 の PM判断 2026-10-22 18:41）。個体戦の相手を持つ個体は交戦の計算に入れない
 -- （その個体は個体どうしの攻撃で倒れた分だけ兵数を減らすので、二重に減らさない）。兵数 0 の部隊の組は決着として外し（相手の残る
@@ -1500,6 +1513,14 @@ local function fightAll(dt: number)
 	end
 	if #kumi == 0 then
 		return
+	end
+	-- 遠くの交戦は損害を小さくする（#563。受ける側の部隊の位置で）
+	local points = enkeiPoints()
+	for id, side in sides do
+		local butai = find(id)
+		if butai then
+			side.songaiBai = Enkei.baiAt(butai.position, points)
+		end
 	end
 	local result = Kotaisen.senjoStep(sides, kotai, kumi, dt)
 	-- 部隊の順に反映する。知らせる相手は計算の前の最初の相手（決着で組を外す前に引く）
