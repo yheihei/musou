@@ -7,6 +7,7 @@
 --   - 木（区画の Keshiki.Mori* の子 1 つが 1 本）: 幹の円柱。形は木のメッシュの MeshId ごとの Config の Miki。表に無い
 --     メッシュの木には置かない（mondai に足す）
 --   - 竹束（Keshiki.Takezaba の子 1 つ）: 外箱の水平の形の箱
+--   - 陣（Jin）は、区画の直下か Keshiki の下を読む
 --   - 陣幕・木の柵（Jin の下の名前が Jin で始まる Model の、Maku と SakuNuki）: 部品の水平の形の箱。門の壁の化粧（Kabe*）と
 --     門の構え（Mon*）は MonService の壁と扉が止めるので置かない
 --   - 建物と陣の道具（Config の Tatemono。蔵・櫓・幕舎・井戸・逆茂木・置き盾など）: Jin の下の Model ごとに、地面に立つ部品を
@@ -363,7 +364,8 @@ local function build(id: string): string?
 		end
 	end
 
-	local jin = root:FindFirstChild(JIN)
+	-- 陣は、区画の直下（伊賀4）か、景色の道具が一緒に置く Keshiki の下（伊賀1）
+	local jin = root:FindFirstChild(JIN) or (keshiki and keshiki:FindFirstChild(JIN))
 	if jin then
 		-- 木の柵の貫は 1 区間に 2 本（高さ違い）。水平の形が同じものは 1 つにまとめ、低い方の下の端から立てる
 		local kabeList: { [string]: { kaku: Shogai.Kaku, bottom: number } } = {}

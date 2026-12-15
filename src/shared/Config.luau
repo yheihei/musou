@@ -15603,8 +15603,9 @@ local Config: Config = {
 	Shogai = {
 		Yuko = true, -- 置くか（窓口の SetShogai の上書きが先）
 		-- 置く区画（Workspace.Stages の下の名前）。区画の Keshiki.Mori*（木）・Keshiki.Takezaba（竹束）・Jin の Jin* の
-		-- Maku（陣幕）と SakuNuki（木の柵）・Jin の下の建物（Tatemono）を読む
-		Kukaku = { "Iga4" },
+		-- Maku（陣幕）と SakuNuki（木の柵）・Jin の下の建物（Tatemono）を読む。Jin は区画の直下か Keshiki の下。
+		-- 伊賀1 は 2026-12-15 に足した（本人「当たりを置く」。陣を伊賀4 と同じ作りにしたので、建物をすり抜けないように）
+		Kukaku = { "Iga4", "Iga1" },
 		-- 陣幕・木の柵で両軍の個体も止めるか。false ならプレイヤーだけを止める（木と竹束は両方とも止める）
 		KabeKotai = true,
 		-- 当たりの高さ（スタッド。部品の下の端から。跳んでも、打ち上げられて飛んでも越えない高さ。打ち上げの体の中心は地面から
