@@ -20,6 +20,7 @@ P.add_argument("--stage", required=True)
 P.add_argument("--kazu", type=int, default=3, help="画質ごとに測る回数")
 P.add_argument("--byo", type=float, default=7, help="1 回に待つ秒（型の長さ + 1）")
 P.add_argument("--kesu", type=float, default=2.9, help="途中で将を消す秒")
+P.add_argument("--junbi", default="", help="出撃の後に送る窓口の命令（; 区切り。例: TochakuJonin）")
 P.add_argument("hito", nargs="+")
 A_ = P.parse_args()
 HITO = [h.split(":") for h in A_.hito]
@@ -33,7 +34,7 @@ JOGEN_MS, JOGEN_BUHIN = 2, 120  # Config.luau の Omosa 節と同じ値
 MIRU = """_G.qaLog={} local f=workspace.KataOmosa
 local function ki(k) k.AttributeChanged:Connect(function(n)
  if n~="MsUgoku" and n~="MsTsukuru" then return end
- local at for _,c in workspace.JoninKotai:GetChildren() do if c:GetAttribute("UgokiMei")==k.Name then at=c:GetAttribute("UgokiAt") end end
+ local at for _,c in workspace.JoninKotai:GetChildren() do if c:GetAttribute("KusariKata")==k.Name then at=c:GetAttribute("KusariAt") end end
  table.insert(_G.qaLog,string.format("%s@%s=%.2f",n=="MsUgoku" and "U" or "T",at and string.format("%.2f",workspace:GetServerTimeNow()-at) or "ato",k:GetAttribute(n)))
 end) end
 for _,k in f:GetChildren() do ki(k) end f.ChildAdded:Connect(ki) return 1"""
@@ -71,6 +72,8 @@ try:
     d("SkipEventScene", NAME)
     heal_loop()
     d("SetEnemyAI", False)
+    for meirei in filter(None, A_.junbi.split(";")):
+        d(*meirei.split())
     clua(MIRU)
     for cid, kata in HITO:
         if not yobu(cid):

@@ -31,6 +31,8 @@ P.add_argument("--matsu", type=float, default=8, help="録る前に待つ秒（�
 P.add_argument("--zurasu", action="append", default=[], help="立つ所をずらす（CharacterId:x,y,z。壁ぎわでカメラが埋まる将）")
 P.add_argument("--kara", type=int, default=0, help="並べる最初のコマ（型の始まりから）")
 P.add_argument("--tobi", type=int, default=1, help="何コマおきに並べるか")
+P.add_argument("--junbi", default="", help="出撃の後に送る窓口の命令（; 区切り。例: SetKyotenGun OteKuruwa Mikatagun）")
+P.add_argument("--hiki", type=float, default=12, help="普段のカメラの、プレイヤーからの距離")
 P.add_argument("--zentai", action="store_true", help="切り抜かずに画面全体を並べる（乱舞・大技）")
 P.add_argument("hito", nargs="+")
 A_ = P.parse_args()
@@ -43,7 +45,7 @@ sys.argv = ["x"]
 exec(open(os.path.join(QA, "common.py")).read())
 
 YOKO = """cam.CFrame=CFrame.lookAt(_G.qaP+_G.qaYoko*9+_G.qaMae*1.6+Vector3.new(0,1.2,0),_G.qaP+_G.qaMae*1.6+Vector3.new(0,-0.2,0)) cam.FieldOfView=50"""
-FUTSU = """local h=game.Players.LocalPlayer.Character.PrimaryPart.Position local w=(_G.qaMae+_G.qaYoko*0.3).Unit cam.CFrame=CFrame.lookAt(h+w*12+Vector3.new(0,6,0),h+Vector3.new(0,1.5,0)) cam.FieldOfView=70"""
+FUTSU = """local h=game.Players.LocalPlayer.Character.PrimaryPart.Position local w=(_G.qaMae+_G.qaYoko*0.3).Unit cam.CFrame=CFrame.lookAt(h+w*@H@+Vector3.new(0,@H@/2,0),h+Vector3.new(0,1.5,0)) cam.FieldOfView=70"""
 # カメラを固定し、下忍を自分の画面でだけ隠し、左上に動きの名前と秒を出し、骨の位置を毎コマ書く
 CAM = r"""
 local RS=game:GetService("RunService") local cam=workspace.CurrentCamera
@@ -71,7 +73,7 @@ _G.qaCon=RS.PreRender:Connect(function()
  local function bp(x) return f(B[x].TransformedWorldCFrame.Position) end
  table.insert(_G.qaTr,string.format("%.2f %s %.3f %s %s %s %s %s",at,m:GetAttribute("UgokiMei"),t,f(m.PrimaryPart.Position),bp("LeftToeBase"),bp("RightToeBase"),bp("RightHand"),bp("Head")))
 end)
-return "ok" """.replace("@CAMERA@", YOKO if A_.camera == "yoko" else FUTSU)
+return "ok" """.replace("@CAMERA@", YOKO if A_.camera == "yoko" else FUTSU.replace("@H@", str(A_.hiki)))
 # 将を始めの場所へ戻し、プレイヤーを正面 7 スタッドに錨で置く
 OKU = """local m for _,k in workspace.JoninKotai:GetChildren() do if k:GetAttribute("CharacterId")=="%s" then m=k end end
 local c=game.Players.%s.Character _G.qaHome=_G.qaHome or m:GetPivot().Position+Vector3.new(%s) local p=_G.qaHome
@@ -163,6 +165,8 @@ try:
     d("SkipEventScene", NAME)
     heal_loop()
     d("SetEnemyAI", False)
+    for meirei in filter(None, A_.junbi.split(";")):
+        d(*meirei.split())
     for cid, kata in HITO:
         if toru(cid, kata):
             totta.append(cid)

@@ -1386,6 +1386,8 @@ export type KataEnshutsuDef = {
 	-- IroNami は画の色の並び（画ごとに順に回す）
 	Ji: { string }?,
 	IroNami: { { number } }?,
+	-- 上に重ねる見た目の種類（#552）。Kind の見た目はそのままで、この種類の描き手（KataEgaku）も同じ時刻に呼ぶ
+	Kasane: string?,
 }
 
 export type KataDef = {
@@ -8066,6 +8068,18 @@ local Config: Config = {
 				-- 吹き飛ばしてダウンさせる（Saigo。#108 の PM判断 2026-11-04 07:34。強さは 21:04 に C4 と同じ 55 へ）。回る速さは割った後の判定の間隔（0.275 秒）で 1 周。
 				-- 後隙（割って約 1.83 秒）が大きな反撃の機会
 				KarmaMusou = {
+					-- 円を埋め尽くす見た目（#552。描き手は KataEgaku/KarmaArashi.luau）
+					Enshutsu = {
+						Kind = "KarmaArashi",
+						Iro = { 255, 140, 40 },
+						Iro2 = { 255, 225, 130 },
+						Kazu = 8,
+						Nobi = 0.2,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.3,
+					},
 					Oto = {
 						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
 						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
@@ -8189,6 +8203,18 @@ local Config: Config = {
 				-- はめられたら抜け出すためにも出す（下の Hamari 節）。出撃から 30 秒は選ばず、出したら 45 秒は選ばない。
 				-- 無双の最終段なので、当たったら打ち上げず吹き飛ばす（Futtobi。#108 の PM判断 2026-11-04 21:04。前は Launch 55）
 				AunKyojin = {
+					-- 円を埋め尽くす見た目（#552。描き手は KataEgaku/AunArashi.luau）
+					Enshutsu = {
+						Kind = "AunArashi",
+						Iro = { 168, 142, 112 },
+						Iro2 = { 90, 76, 62 },
+						Kazu = 8,
+						Nobi = 0.14,
+						Nokori = 0.4,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.35,
+					},
 					Settchi = true,
 					Maai = 14,
 					Weight = 1.5,
@@ -8338,6 +8364,18 @@ local Config: Config = {
 				-- 普段は抽選でたまに出し（本人 2026-11-03）、はめられたら抜け出すためにも出す（下の Hamari 節）。出撃から 30 秒は選ばず、出したら 45 秒は選ばない。
 				-- 威力 2.4 は前の 3 段の合計 1.2 の 2 倍。波が届いた時に見通せない相手（岩と道の障壁の壁の向こう）は当たらず、後からも当たらない（Saegirareru）
 				AtozaOmagatoki = {
+					-- 円を埋め尽くす見た目（#552。描き手は KataEgaku/AtozaArashi.luau）
+					Enshutsu = {
+						Kind = "AtozaArashi",
+						Iro = { 210, 30, 30 },
+						Iro2 = { 60, 0, 14 },
+						Kazu = 8,
+						Nobi = 0.2,
+						Nokori = 0.4,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.3,
+					},
 					Settchi = true,
 					Saegirareru = true,
 					Maai = 20,
@@ -8358,7 +8396,7 @@ local Config: Config = {
 							Reaction = "Knockback",
 							Knockback = 55,
 							Futtobi = true,
-							Mitame = "Funshutsu",
+							-- 噴き上がる板（Mitame の Funshutsu）は、円を埋める見た目（#552）に替えた
 							Nami = { Haba = 6 },
 						},
 					},
@@ -8479,6 +8517,7 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "Shuriken",
+						Kasane = "SakuyaArashi",
 						Iro = { 255, 214, 232 },
 						Iro2 = { 255, 120, 170 },
 						Kazu = 8,
@@ -8658,6 +8697,7 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "Zangeki",
+						Kasane = "KohakuArashi",
 						Iro = { 236, 246, 255 },
 						Iro2 = { 110, 190, 255 },
 						Kazu = 220,
@@ -8803,6 +8843,7 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "Shikkoku",
+						Kasane = "GanziArashi",
 						Iro = { 170, 90, 255 },
 						Iro2 = { 36, 16, 60 },
 						Kazu = 5,
@@ -9002,6 +9043,7 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "OtoUsagi",
+						Kasane = "OtoArashi",
 						Iro = { 255, 150, 190 },
 						Iro2 = { 255, 255, 255 },
 						Kazu = 14,
@@ -9032,7 +9074,7 @@ local Config: Config = {
 							Reaction = "Knockback",
 							Knockback = 55,
 							Futtobi = true,
-							Mitame = "Funshutsu",
+							-- 噴き上がる板（Mitame の Funshutsu）は、円を埋める見た目（#552）に替えた
 							Nami = { Haba = 5 },
 						},
 					},
@@ -9396,6 +9438,7 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "OenSensuji",
+						Kasane = "OenArashi",
 						Iro = { 236, 242, 255 },
 						Iro2 = { 255, 220, 140 },
 						Kazu = 14,
@@ -9434,7 +9477,7 @@ local Config: Config = {
 							Oshi = -16,
 							Tsuranuku = true,
 							Knockback = 0,
-							Mitame = "Funshutsu",
+							-- 噴き上がる板（Mitame の Funshutsu）は、円を埋める見た目（#552）に替えた
 							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						},
 					},
@@ -10454,6 +10497,7 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "MagoichiRanbu",
+						Kasane = "MagoichiArashi",
 						Iro = { 255, 190, 90 },
 						Iro2 = { 255, 240, 190 },
 						Kazu = 10,
@@ -10879,6 +10923,7 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "NagisaRanbu",
+						Kasane = "NagisaArashi",
 						Iro = { 240, 248, 255 },
 						Iro2 = { 120, 200, 255 },
 						Kazu = 8,

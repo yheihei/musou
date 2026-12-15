@@ -25,6 +25,7 @@ P.add_argument("--wariai", type=float, default=0.82, help="マスに対する形
 P.add_argument("--fuchi", type=rgb, help="縁の色")
 P.add_argument("--futosa", type=int, default=5, help="縁の太さ（px）")
 P.add_argument("--iro", type=rgb, nargs="+", help="暗い方から明るい方への色")
+P.add_argument("--koku", type=float, default=2.6, help="--iro の濃さ（明るさに掛けて不透明にする。暗い所まで塗る物は 8 くらい）")
 A = P.parse_args()
 if bool(A.fuchi) == bool(A.iro):
     P.error("--fuchi か --iro のどちらか 1 つを渡す")
@@ -55,7 +56,7 @@ else:
     v = np.asarray(sheet).astype(float) / 255
     ten = np.linspace(0, 1, len(A.iro))
     iro = [np.interp(v, ten, [c[k] for c in A.iro]) for k in range(3)]
-    out = Image.fromarray(np.dstack(iro + [np.clip(v * 2.6 - 0.12, 0, 1) * 255]).astype("uint8"), "RGBA")
+    out = Image.fromarray(np.dstack(iro + [np.clip(v * A.koku - 0.12, 0, 1) * 255]).astype("uint8"), "RGBA")
 out.save(A.dasu)
 mihon = Image.new("RGBA", out.size, (110, 90, 70, 255))
 mihon.alpha_composite(out)

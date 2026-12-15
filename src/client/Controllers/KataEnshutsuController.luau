@@ -500,7 +500,8 @@ local function shikkoku(def: Def, root: BasePart, ashimoto: number, hankei: numb
 	local saigo = ban >= kazu
 	hirogaruWa(def, base, hankei, iroOf(def.Iro), if saigo then 1.4 else 0.8, 0.1)
 	local hashira: { { part: Part, ichi: Vector3, futosa: number } } = {}
-	for index, ichi in KataEnshutsu.hashiraOf(def, ban, kazu, hankei) do
+	-- 上に闇の手を重ねる時（Kasane。#552）は、柱を立てない（手と操作キャラを隠す）
+	for index, ichi in if def.Kasane then {} else KataEnshutsu.hashiraOf(def, ban, kazu, hankei) do
 		-- 柱は暗い色だけ（明るい紫の柱は、近くに立つと通常のカメラの視界を塞いだ。2026-11-24 の Studio）
 		local futosa = if saigo then 2 else 1.4
 		local part = buhin(Vector3.new(0.2, futosa, futosa), iroOf(def.Iro2), 0.35)
@@ -943,7 +944,9 @@ local function step()
 		local ashimoto = ashimotoOf(model, root)
 		-- 人物ごとの描き手（#294〜#298）。型を出し始めた時と、判定の時刻ごとに呼ぶ
 		local egakite = egakiteWo(def.Kind)
-		local bamen: KataEgakuDogu.Bamen? = if egakite
+		-- 上に重ねる見た目（#552）。Kind の見た目はそのまま描く
+		local kasane = if def.Kasane then egakiteWo(def.Kasane) else nil
+		local bamen: KataEgakuDogu.Bamen? = if egakite or kasane
 			then {
 				model = model,
 				root = root,
@@ -958,6 +961,21 @@ local function step()
 			else nil
 		if egakite and bamen and hajimeta and egakite.hajime then
 			egakite.hajime(DOGU, bamen)
+		end
+		if kasane and bamen and hajimeta and kasane.hajime then
+			-- 続いている見た目を動かす関数の置き場は 1 つなので、重ねる側の分と続けて呼ぶ
+			local shita = current.koshin
+			current.koshin = nil
+			kasane.hajime(DOGU, bamen)
+			local ue = current.koshin
+			if shita and ue then
+				current.koshin = function(byo: number, ne: BasePart, ashi: number)
+					shita(byo, ne, ashi)
+					ue(byo, ne, ashi)
+				end
+			else
+				current.koshin = shita or ue
+			end
 		end
 		local koshin = current.koshin
 		if koshin then
@@ -994,6 +1012,9 @@ local function step()
 				genjutsu(def, root, ashimoto, hankei)
 			elseif egakite and bamen and egakite.atari then
 				egakite.atari(DOGU, bamen, ban, #times)
+			end
+			if kasane and bamen and kasane.atari then
+				kasane.atari(DOGU, bamen, ban, #times)
 			end
 		end
 		current.mae = t

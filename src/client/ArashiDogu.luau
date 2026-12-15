@@ -33,6 +33,23 @@ ArashiDogu.HONOO =
 
 -- 1 フレームに作る部品の数の上限
 local HITOKOMA = 12
+-- 円で広がる乱舞を持つほかの敵将の絵（#552）。橙・赤黒・紫の炎は青い炎と同じ形。手は闇の手（4 番目が拳）、兎は右向きと左向き、
+-- 花びら（4 番目が桜の花）、斬は左下から右上への刃の光（3 番目が真っ直ぐ）、火花は着弾の閃光（4 番目が輪）
+local function yotsu(id: string): E
+	return { image = `rbxassetid://{id}`, koma = 2, layout = Enum.ParticleFlipbookLayout.Grid2x2 }
+end
+ArashiDogu.HONOO_AKA = yotsu("109850057794542")
+ArashiDogu.HONOO_KUROAKA = yotsu("100144021799640")
+ArashiDogu.HONOO_MURASAKI = yotsu("88668096873262")
+ArashiDogu.TE = yotsu("123379190346447")
+ArashiDogu.USAGI = yotsu("79805085197813")
+ArashiDogu.USAGI_HIDARI = yotsu("83839285929902")
+ArashiDogu.HANABIRA = yotsu("79507511913078")
+ArashiDogu.ZAN = yotsu("117234852647840")
+ArashiDogu.HIBANA = yotsu("100374829909965")
+-- 巻物の帯（Beam の絵。Beam は絵の縦を長さの向きに張るので、帯を縦に置いた絵。上下がつながる）
+ArashiDogu.KAMI = "rbxassetid://108677757096748"
+
 -- 片付けで 1 フレームに消す物の数と、片付け終えるまでの秒の上限
 local KATAZUKE_HITOKOMA = 8
 local KATAZUKE_BYO = 1
@@ -123,6 +140,12 @@ export type Fuda = {
 	mieru: boolean,
 }
 
+-- 札の絵を、絵 e の ban 番目のコマに替える
+function ArashiDogu.komaWoKaeru(label: ImageLabel, e: E, ban: number)
+	local koma = (ban - 1) % (e.koma * e.koma)
+	label.ImageRectOffset = Vector2.new(koma % e.koma, koma // e.koma) * KOMA_PX
+end
+
 -- 絵 e の ban 番目のコマの札を、台 dai に作る（まだ見せない）
 function ArashiDogu.fuda(dai: BasePart, e: E, ban: number, iro: Color3): Fuda
 	local basho = Instance.new("Attachment")
@@ -137,9 +160,8 @@ function ArashiDogu.fuda(dai: BasePart, e: E, ban: number, iro: Color3): Fuda
 	label.Size = UDim2.fromScale(1, 1)
 	label.Image = e.image
 	label.ImageColor3 = iro
-	local koma = (ban - 1) % (e.koma * e.koma)
 	label.ImageRectSize = Vector2.new(KOMA_PX, KOMA_PX)
-	label.ImageRectOffset = Vector2.new(koma % e.koma, koma // e.koma) * KOMA_PX
+	ArashiDogu.komaWoKaeru(label, e, ban)
 	label.Parent = gui
 	gui.Parent = dai
 	return { basho = basho, gui = gui, label = label, okisa = 0, katamuki = 0, toumei = 0, mieru = false }
@@ -164,11 +186,22 @@ function ArashiDogu.gamenKakudoOf(muki: Vector3): number
 end
 
 -- 札を置く。okisa はスタッド。カメラのすぐ前の札は隠す（画面を塞がない）。toumei が 1 なら隠す。操作キャラの手前に重なる札は透かす
-function ArashiDogu.fudaWoOku(dogu: Dogu, fuda: Fuda, ichi: Vector3, okisa: number, toumei: number, katamuki: number)
+-- itsumo が true なら、カメラに近くても隠さない（一瞬だけ画面いっぱいに見せる締めの札）
+function ArashiDogu.fudaWoOku(
+	dogu: Dogu,
+	fuda: Fuda,
+	ichi: Vector3,
+	okisa: number,
+	toumei: number,
+	katamuki: number,
+	itsumo: boolean?
+)
 	local camera = workspace.CurrentCamera
 	local kyori = if camera then (camera.CFrame.Position - ichi).Magnitude else 100
-	-- 近いほど薄くし、札の大きさの 1.5 倍 + 3 より近ければ消す
-	toumei = math.max(toumei, 1 - math.clamp((kyori - okisa * 1.5 - 3) / 4, 0, 1))
+	-- 近いほど薄くし、札の大きさの 0.8 倍 + 4 より近ければ消す
+	if not itsumo then
+		toumei = math.max(toumei, 1 - math.clamp((kyori - okisa * 0.8 - 4) / 4, 0, 1))
+	end
 	if toumei >= 0.99 then
 		ArashiDogu.fudaWoKakusu(fuda)
 		return
@@ -186,7 +219,7 @@ function ArashiDogu.fudaWoOku(dogu: Dogu, fuda: Fuda, ichi: Vector3, okisa: numb
 		fuda.katamuki = katamuki
 		fuda.label.Rotation = katamuki
 	end
-	local atarashii = math.max(toumei, 0.8 * dogu.temaeOf(ichi, okisa / 2 + 1))
+	local atarashii = if itsumo then toumei else math.max(toumei, 0.8 * dogu.temaeOf(ichi, okisa / 2 + 1))
 	if math.abs(atarashii - fuda.toumei) > 0.03 then
 		fuda.toumei = atarashii
 		fuda.label.ImageTransparency = atarashii
@@ -207,12 +240,30 @@ end
 -- 絵とメッシュを先に読む（初めての乱舞の途中まで、粒が出ない・釘が灰色のままになるのを防ぐ）
 function ArashiDogu.yomu()
 	local list: { Instance } = {}
-	for _, e in { ArashiDogu.ONPU, ArashiDogu.IROHA, ArashiDogu.HONOO } do
+	for _, e in
+		{
+			ArashiDogu.ONPU,
+			ArashiDogu.IROHA,
+			ArashiDogu.HONOO,
+			ArashiDogu.HONOO_AKA,
+			ArashiDogu.HONOO_KUROAKA,
+			ArashiDogu.HONOO_MURASAKI,
+			ArashiDogu.TE,
+			ArashiDogu.USAGI,
+			ArashiDogu.USAGI_HIDARI,
+			ArashiDogu.HANABIRA,
+			ArashiDogu.ZAN,
+			ArashiDogu.HIBANA,
+		}
+	do
 		local label = Instance.new("ImageLabel")
 		label.Image = e.image
 		table.insert(list, label)
 		table.insert(list, ArashiDogu.tsubu(label, {}, e))
 	end
+	local kami = Instance.new("ImageLabel")
+	kami.Image = ArashiDogu.KAMI
+	table.insert(list, kami)
 	local oki = ReplicatedStorage:WaitForChild(KataMesh.FOLDER, 30)
 	for name, def in KataMesh.HYO do
 		local label = Instance.new("ImageLabel")
