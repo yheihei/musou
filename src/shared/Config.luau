@@ -9240,6 +9240,7 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "UkaKyubi",
+						Kasane = "UkaArashi",
 						Iro = { 255, 138, 36 },
 						Iro2 = { 255, 222, 120 },
 						Kazu = 9,
@@ -9645,6 +9646,7 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "KongaKagebunshin",
+						Kasane = "KongaArashi",
 						Iro = { 186, 128, 255 },
 						Iro2 = { 70, 42, 128 },
 						Kazu = 3,
@@ -9680,7 +9682,6 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Tsuranuku = true,
 							Knockback = 4,
-							Mitame = "Funshutsu",
 							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						},
 					},
@@ -9839,6 +9840,7 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "IzunaKudagitsune",
+						Kasane = "IzunaArashi",
 						Iro = { 200, 236, 255 },
 						Iro2 = { 70, 150, 255 },
 						Kazu = 3,

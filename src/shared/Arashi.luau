@@ -21,6 +21,21 @@ function Arashi.tenOf(index: number, hankei: number, uchi: number): (number, num
 	return r * math.cos(kakudo), r * math.sin(kakudo)
 end
 
+-- index 番目の点を、前の扇（開き kaku ラジアン・半径 uchi〜hankei）の中に面積でむらなく散らす（#553 の宇迦）。返すのは前 mae・右 migi
+function Arashi.ogiTenOf(index: number, hankei: number, uchi: number, kaku: number): (number, number)
+	local a = (index * KIZAMI_A) % 1
+	local kakudo = ((index * KIZAMI_B) % 1 - 0.5) * kaku
+	local r = math.sqrt(uchi * uchi + (hankei * hankei - uchi * uchi) * a)
+	return r * math.cos(kakudo), r * math.sin(kakudo)
+end
+
+-- index 番目の点を、前の帯（前へ mae0〜nagasa・幅 haba）の中にむらなく散らす（#553 のコンガ・イズナ）。返すのは前 mae・右 migi
+function Arashi.obiTenOf(index: number, mae0: number, nagasa: number, haba: number): (number, number)
+	local a = (index * KIZAMI_A) % 1
+	local b = (index * KIZAMI_B) % 1
+	return mae0 + (nagasa - mae0) * a, (b - 0.5) * haba
+end
+
 export type Ochi = { ban: number, at: number }
 
 -- 判定の時刻 jikoku（型を出し始めてからの秒。最後が締め）に合わせて落ちる物の並び。kazu は締めの前の当たり 1 回ぶんの数の並び

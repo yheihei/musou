@@ -47,6 +47,9 @@ ArashiDogu.USAGI_HIDARI = yotsu("83839285929902")
 ArashiDogu.HANABIRA = yotsu("79507511913078")
 ArashiDogu.ZAN = yotsu("117234852647840")
 ArashiDogu.HIBANA = yotsu("100374829909965")
+-- 円でない乱舞の狐の絵（#553。宇迦は橙、イズナは青白）。1 正面の頭・2 吠える横顔・3 狐火・4 右へ跳ぶ細長い狐
+ArashiDogu.KITSUNE_AKA = yotsu("99075664740137")
+ArashiDogu.KITSUNE_AO = yotsu("91898779676105")
 -- 巻物の帯（Beam の絵。Beam は絵の縦を長さの向きに張るので、帯を縦に置いた絵。上下がつながる）
 ArashiDogu.KAMI = "rbxassetid://108677757096748"
 
@@ -254,6 +257,8 @@ function ArashiDogu.yomu()
 			ArashiDogu.HANABIRA,
 			ArashiDogu.ZAN,
 			ArashiDogu.HIBANA,
+			ArashiDogu.KITSUNE_AKA,
+			ArashiDogu.KITSUNE_AO,
 		}
 	do
 		local label = Instance.new("ImageLabel")
