@@ -50,26 +50,27 @@ type Sugata = {
 -- 通常 3 段: かすれた筆の跡の太めの一閃
 local TSUJO: Sugata = {
 	sotoE = KataKazari.E.KASURE,
-	sotoHaba0 = 0.4,
-	sotoHaba1 = 2,
-	sotoToumei = 0.3,
+	sotoHaba0 = 0.5,
+	sotoHaba1 = 2.6,
+	sotoToumei = 0.2,
 	uchiE = KataKazari.E.KASURE,
-	uchiHaba0 = 0.15,
-	uchiHaba1 = 0.8,
+	uchiHaba0 = 0.2,
+	uchiHaba1 = 1,
 	uchiToumei = 0.05,
 	oi = 1.3,
 }
--- 抜き打ち: 細く鋭い芯と、弦の細い筋 3 本。扇いっぱいに長く走り、速く消える
+-- 抜き打ち: 浅葱の太い筆の一閃に、白い芯。扇いっぱいに長く走る（始めの版は弦の細い筋 3 本と細い芯で、普段のカメラでは
+-- ほとんど見えなかった。前の Neon の板の列と同じくらいの太さにした。#557）
 local IAI: Sugata = {
-	sotoE = KataKazari.E.GEN,
-	sotoHaba0 = 0.4,
-	sotoHaba1 = 1.1,
-	sotoToumei = 0.2,
+	sotoE = KataKazari.E.KASURE,
+	sotoHaba0 = 0.8,
+	sotoHaba1 = 3.4,
+	sotoToumei = 0.1,
 	uchiE = KataKazari.E.KASURE,
-	uchiHaba0 = 0.12,
-	uchiHaba1 = 0.6,
-	uchiToumei = 0.05,
-	oi = 0.6,
+	uchiHaba0 = 0.3,
+	uchiHaba1 = 1.3,
+	uchiToumei = 0,
+	oi = 1,
 }
 -- 外と内の帯の光の足し込み（夜の場面で白く飛ばさない）と、内の帯の色で白い刃の光（Iro）へ浅葱（Iro2）を混ぜる割合
 local SOTO_HIKARI = 0.45
