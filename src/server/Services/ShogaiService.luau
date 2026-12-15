@@ -288,7 +288,7 @@ local function build(id: string): string?
 		ki = ki,
 		takezaba = takezaba,
 		kabe = kabe,
-		sakuin = Shogai.sakuin(tomeru, c.Masu),
+		sakuin = Shogai.sakuin(Shogai.tsunagu(tomeru, c.Tsunagu), c.Masu),
 		mono = tomeru,
 		mondai = mondai,
 	}

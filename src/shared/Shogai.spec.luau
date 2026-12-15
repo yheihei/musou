@@ -25,11 +25,12 @@ test("障害物が無い線は、行き先をそのまま返す", function()
 	expect({ x, z }).toEqual({ 10, 0 })
 end)
 
-test("幹にかかる線は、幹の横へ寄り道する（中心が左なら右へ）", function()
+test("幹にかかる線は、寄り道の円への接線の点へ寄る（中心が左なら右へ）", function()
 	local sakuin = Shogai.sakuin({ maru(10, 0.5, 2) }, MASU)
 	local x, z = Shogai.yokeru(sakuin, 0, 0, 30, 0, HANKEI, YOYU, MAE)
-	expect(close(x, 10)).toBe(true)
-	expect(close(z, 0.5 - 4)).toBe(true)
+	expect(z < 0).toBe(true)
+	expect(math.abs(math.sqrt((x - 10) ^ 2 + (z - 0.5) ^ 2) - 4) < 1e-6).toBe(true)
+	expect(math.abs((x * (x - 10) + z * (z - 0.5))) < 1e-6).toBe(true)
 end)
 
 test("先 mae より遠い障害物は、まだ避けない", function()
@@ -55,12 +56,16 @@ test("幕の口（隙間）を通る線は、そのまま進む", function()
 	expect({ x, z }).toEqual({ 0, 10 })
 end)
 
-test("行き先が障害物の中なら、外の一番近い点へ出す", function()
-	local sakuin = Shogai.sakuin({ kaku(0, 0, 1, 0, 10, 0.5) }, MASU)
-	local x, z = Shogai.yokeru(sakuin, 0, 10, 3, 0.2, HANKEI, YOYU, MAE)
-	expect(close(x, 3)).toBe(true)
-	expect(math.abs(z - 1.5) < 0.05).toBe(true)
-end)
+test(
+	"行き先が障害物の中なら外へ出す（本当の厚みの内なら、来る所から見て向こう側へ）",
+	function()
+		local sakuin = Shogai.sakuin({ kaku(0, 0, 1, 0, 10, 0.5) }, MASU)
+		local x, z = Shogai.soto(sakuin, 3, 1.0, HANKEI, 0, 10)
+		expect({ x, z }).toEqual({ 3, 1.5 })
+		local x2, z2 = Shogai.soto(sakuin, 3, 0.2, HANKEI, 0, 10)
+		expect({ x2, z2 }).toEqual({ 3, -1.5 })
+	end
+)
 
 test("中から外へ向かう線は止めない", function()
 	local sakuin = Shogai.sakuin({ maru(0, 0, 2) }, MASU)
@@ -77,9 +82,25 @@ test("幹の円は、部品の軸に沿って高さに比べた分ずらす", fu
 	expect(hosoi.r).toBe(0.8)
 end)
 
-test("向きの無い部品からは長方形を作らない", function()
-	expect(Shogai.kakuOf("Maku", 0, 0, 0, 0, 10, 0.2, 1)).toBe(nil)
-	local maku = Shogai.kakuOf("Maku", 0, 0, 0, 2, 10, 0.2, 1)
-	expect(maku and maku.uz).toBe(1)
-	expect(maku and maku.hv).toBe(0.5)
+test("ほかの壁の中に入る角の端は回らず、もう一方の端を回る", function()
+	local sakuin = Shogai.sakuin({ kaku(0, 0, 1, 0, 10, 0.5), kaku(11, 3, 0, 1, 7, 0.5) }, MASU)
+	local x, z = Shogai.yokeru(sakuin, 2, -6, 6, 6, HANKEI, YOYU, MAE)
+	expect(close(x, -12)).toBe(true)
+	expect(close(z, -2.5)).toBe(true)
+end)
+
+test("同じ線の上のすき間の狭い幕は 1 枚にまとめ、広い口と円はそのまま", function()
+	local list = Shogai.tsunagu({
+		kaku(-10, 0, 1, 0, 5, 0.5),
+		kaku(1, 0, 1, 0, 5, 0.5),
+		kaku(20, 0, 1, 0, 2, 0.5),
+		maru(0, 30, 2),
+	}, 4)
+	expect(#list).toBe(3)
+	local matome = list[2]
+	expect(matome.kind).toBe("Kaku")
+	if matome.kind == "Kaku" then
+		expect(close(matome.x, -4.5)).toBe(true)
+		expect(close(matome.hu, 10.5)).toBe(true)
+	end
 end)

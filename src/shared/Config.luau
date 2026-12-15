@@ -3465,6 +3465,22 @@ export type OmosaSection = {
 }
 
 -- 置物の当たり（OkimonoAtariService。値の説明は下の OkimonoAtari 節）
+export type ShogaiSection = {
+	Yuko: boolean,
+	Kukaku: { string },
+	KabeKotai: boolean,
+	Takasa: number,
+	Shita: number,
+	AtsusaMin: number,
+	MikiMin: number,
+	Hankei: number,
+	Yoyu: number,
+	Mae: number,
+	Masu: number,
+	Tsunagu: number,
+	Miki: { [string]: { r: number, x: number, z: number } },
+}
+
 export type OkimonoAtariSection = {
 	Yuko: boolean,
 	Hazusu: { string },
@@ -3829,6 +3845,7 @@ export type Config = {
 	SmallScreen: SmallScreenSection,
 	Narukami: NarukamiSection,
 	OkimonoAtari: OkimonoAtariSection,
+	Shogai: ShogaiSection,
 	TairyokuBar: TairyokuBarSection,
 	Omosa: OmosaSection,
 	Tobidogu: TobidoguSection,
@@ -15587,7 +15604,9 @@ local Config: Config = {
 		Kukaku = { "Iga4" },
 		-- 陣幕・木の柵で両軍の個体も止めるか。false ならプレイヤーだけを止める（木と竹束は両方とも止める）
 		KabeKotai = true,
-		Takasa = 14, -- 当たりの高さ（スタッド。部品の下の端から。跳んでも越えない高さ）
+		-- 当たりの高さ（スタッド。部品の下の端から。跳んでも、打ち上げられて飛んでも越えない高さ。打ち上げの体の中心は地面から
+		-- 16 近くまで上がる）
+		Takasa = 20,
 		Shita = 2, -- 当たりを部品の下の端より下へ伸ばす長さ（スタッド。斜面で足もとに隙間を作らない）
 		AtsusaMin = 1, -- 陣幕・柵の当たりの厚みの下限（スタッド。見える幕は 0.2）
 		MikiMin = 0.8, -- 幹の半径の下限（スタッド）
@@ -15595,6 +15614,9 @@ local Config: Config = {
 		Yoyu = 1.5, -- 回り込みの寄り道の点を、太らせた障害物からさらに離す長さ（スタッド）
 		Mae = 24, -- 回り込みで見る、行き先へ向かう線の先の長さ（スタッド）
 		Masu = 32, -- 障害物を入れる水平の升目の一辺（スタッド）
+		-- 回り込みでは、同じ線の上に並ぶ陣幕・柵のうち、すき間がこれ（スタッド）より狭いものを 1 枚にまとめる（体が通れない
+		-- 継ぎ目の角で行き来しない）
+		Tsunagu = 4,
 		-- 木のメッシュ（MeshId の数字）ごとの幹の形。高さ H に対する半径 r と、部品の中心から X・Z の軸へのずれ x・z。
 		-- Meshy の元の GLB（~/musou-work/props/trees）を、地面から体の高さの輪切りで測った値（2026-12-15）。Roblox の部品は
 		-- GLB から Y の軸のまわりに 180° 回っている（松の幹で確かめた）ので、x・z は GLB の値の符号を逆にしてある
@@ -15606,7 +15628,7 @@ local Config: Config = {
 			["96708509511797"] = { r = 0.04, x = 0, z = 0.01 }, -- 紅葉
 			["82368296838638"] = { r = 0.095, x = 0.008, z = 0.007 }, -- 竹（take2）
 			["138557685985590"] = { r = 0.095, x = -0.006, z = -0.004 }, -- 竹（take1）
-		} :: { [string]: { r: number, x: number, z: number } },
+		},
 	},
 
 	-- 見た目を作る重さの上限（#317 の仮の値。計算は Omosa.luau、記録はクライアントの KataEnshutsuController・
