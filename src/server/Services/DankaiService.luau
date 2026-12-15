@@ -667,7 +667,9 @@ local function shikiJoninSusumeru()
 			end
 			local ryo = Dankai.shikiJoninRyoOf(current.stageId, gyo, ShikiService.ofGun(gun))
 			if ryo > 0 then
-				local kekka = ShikiService.ageru(gun, ryo, "ShikiJonin")
+				-- 士気を上げた将の位置を知らせに載せる（受けた画面が遠ければ帯に出さない。#561）
+				local ichi = if jonin then { x = jonin.position.x, z = jonin.position.z } else nil
+				local kekka = ShikiService.ageru(gun, ryo, "ShikiJonin", ichi)
 				nokosu("ShikiJonin", `{gyo.jonin}:{gyo.gun}:{if kekka then kekka.ato else 0}`)
 			else
 				nokosu("ShikiJoninJogen", `{gyo.jonin}:{gyo.gun}`)

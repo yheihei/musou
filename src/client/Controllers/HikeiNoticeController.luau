@@ -3380,6 +3380,47 @@ function naibu.uchitoriMatomeru(notice: GundanNotice.Notice, byo: number?): bool
 	return true
 end
 
+-- 自分のキャラクターの水平の位置（受け手から遠い知らせ。#561。ObiTooku）。キャラクターが無ければ nil（近い扱いで今までどおり出す）
+function naibu.jibunIchi(): { x: number, z: number }?
+	local character = Players.LocalPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root and root:IsA("BasePart") then
+		return { x = root.Position.X, z = root.Position.Z }
+	end
+	return nil
+end
+
+-- まとめの鍵（ObiTooku.kagiOf）ごとの、帯で待っている遠い一時退避・予備兵なしの知らせ（届いた順。#561）
+naibu.tookuMachi = {} :: { [string]: { GundanNotice.Notice } }
+
+-- 遠い一時退避・予備兵なしの知らせ notice を、同じ鍵 kagi の待ちに足し、帯に渡す「出す処理」を返す（#561）。出す処理は、
+-- その時までに待っていた同じ鍵の知らせを 1 枚の札にまとめて出す（GundanNotice.tookuMatomeOf。帯は同じまとめの鍵の知らせを
+-- 一緒に取り出す。ObiJun.matomeOf）。2 件目からの出す処理は、もう出したので枠を出さない（ObiKanri が飛ばす）
+function naibu.tookuIreru(kagi: string, notice: GundanNotice.Notice): () -> ()
+	local machi = naibu.tookuMachi[kagi] or {}
+	naibu.tookuMachi[kagi] = machi
+	table.insert(machi, notice)
+	return function()
+		local matome = naibu.tookuMachi[kagi]
+		naibu.tookuMachi[kagi] = nil
+		if matome and #matome > 0 then
+			local ObiKanri = require(script.Parent.Parent.ObiKanri)
+			naibu.showGundan(GundanNotice.tookuMatomeOf(matome), ObiKanri.owariByo())
+		end
+	end
+end
+
+-- 同じ上忍の、待っている遠い退避の知らせを外す（その上忍の次の知らせが届いた。古い様子を後から出さない。#561）
+function naibu.tookuHazusu(name: string, jonin: string?)
+	for _, machi in naibu.tookuMachi do
+		for index = #machi, 1, -1 do
+			if GundanNotice.onajiJonin(machi[index].jonin, machi[index].name, jonin, name) then
+				table.remove(machi, index)
+			end
+		end
+	end
+end
+
 -- 上忍の軍団の知らせ（一時退避・再出撃・撤退・敵将の撃破）。帯は上忍の軍の色。自分の軍の上忍の一時退避・予備兵なし・撤退は
 -- 危機の知らせ。添える文の無い知らせ（敵将の撃破）は、見出しを枠の高さの真ん中に置く。
 -- byo は出しておく秒数（戦闘の終わりに短く出す敵将の撃破。ObiKanri.owariByo。省くとふだんの秒数）。敵将の撃破の枠には
@@ -4320,6 +4361,10 @@ function HikeiNoticeController.start()
 	nokoshiKimeru()
 	-- 保持している秘計の知らせ（安全な置き場所が無くて出していない知らせ）を、次の場面へ持ち越さない
 	GekihaHyoji.onHazureru(naibu.hojiKesu)
+	-- まとめるために待たせている遠い退避の知らせも持ち越さない（#561）
+	GekihaHyoji.onHazureru(function()
+		table.clear(naibu.tookuMachi)
+	end)
 	-- 戦闘の出撃メンバーの間から外れたら、待っている知らせを捨てる（古い知らせを次の場面へ持ち越さない）。決着で外れた
 	-- ときだけ、待っている敵の将の撃破の知らせを残して、決着の演出が画面を使う前に短く出す（ObiKanri.owari）。上の片付け
 	-- （制圧・目標・保持）が済んだ後に呼ばせるので、ここ（最後）に置く。入り直したら、撃破の知らせをまたふだんどおり出す
@@ -4379,6 +4424,20 @@ function HikeiNoticeController.start()
 		-- 名前（上忍・首領・拠点。名前の符号で届く。#392）は、受けた所で今の言語の名前にする。この後の見出し・まとめの鍵は、
 		-- 解いた名前だけを見る。台詞の話者との照らし（taihiSetsumeiIma）は、名前でなく上忍の ID（jonin）で比べる（#424）
 		local received = GundanNotice.yomu(notice :: GundanNotice.Notice)
+		-- 受け手から遠い知らせ（#561。ObiTooku）: 遠い再出撃は帯に出さない。遠い一時退避・予備兵なしは、同じ種類・同じ軍の
+		-- 待っている知らせと 1 枚にまとめる。ほかは遠くでも今までどおり。同じ上忍の待っている遠い退避の知らせは、この知らせで
+		-- 古くなるので外す
+		local ObiTooku = require(ReplicatedStorage.Shared.ObiTooku)
+		local shori = ObiTooku.gundanOf(received.kind, ObiTooku.tookuKa(received.ichi, naibu.jibunIchi()))
+		if received.jonin then
+			naibu.tookuHazusu(received.name, received.jonin)
+		end
+		if shori == "Dasanai" then
+			-- 持っている同じ上忍の古い退避の知らせも捨てる（出していれば showGundan の頭で捨てていた）
+			naibu.taihiMotsuSuteru(received.name, received.jonin)
+			ObiKanri.rireki(`N- {received.kind} {received.id or "-"} Toi`)
+			return
+		end
 		-- 自分の軍の上忍の一時退避・予備兵なし・撤退は、危機の知らせ（待たせるときも先に出す）。敵の将の撃破（Uchitori）は
 		-- 捨てない知らせ（上限を超えても待ちすぎでも出し、戦闘の終わりにも短く出す。ObiJun.gundanShuruiOf）で、待っている
 		-- 知らせの先頭・次の台詞が何でも先に出す（#213 の PM判断 2026-12-01 17:30。ObiJun.SAKI_JUN・warikomuOf）。
@@ -4393,7 +4452,15 @@ function HikeiNoticeController.start()
 			HokokuOto.gekihaFudaKa(received.kind, received.gun, PLAYER_GUN),
 			received.kind == "Kyoteki"
 		)
-		if not (shurui == "Uchitori" and naibu.uchitoriMatomeru(received, ObiKanri.owariByo())) then
+		if shori == "Matomeru" then
+			local kagi = ObiTooku.kagiOf(received.kind, received.gun)
+			ObiKanri.shirase(
+				shurui,
+				ObiJun.matomeOf(shurui, kagi),
+				naibu.tookuIreru(kagi, received),
+				`Toi{received.kind} {received.id or "-"}`
+			)
+		elseif not (shurui == "Uchitori" and naibu.uchitoriMatomeru(received, ObiKanri.owariByo())) then
 			ObiKanri.shirase(shurui, ObiJun.matomeOf(shurui), function()
 				naibu.showGundan(received, ObiKanri.owariByo())
 			end, `{received.kind} {received.id or "-"}`)
@@ -4406,6 +4473,12 @@ function HikeiNoticeController.start()
 			return
 		end
 		local received = notice :: ShikiNotice.Notice
+		-- 受け手から遠い出来事の士気の上下は帯に出さない（#561。ObiTooku。位置の無い出来事は今までどおり出す）
+		local ObiTooku = require(ReplicatedStorage.Shared.ObiTooku)
+		if ObiTooku.shikiOf(ObiTooku.tookuKa(received.ichi, naibu.jibunIchi())) == "Dasanai" then
+			ObiKanri.rireki(`N- Shiki.{received.kind} Toi`)
+			return
+		end
 		-- 音は札に持たせ、札が見えたコマで鳴る（#381。受けた時には鳴らさない。札が待ちの上限で捨てられたら鳴らない）
 		ObiKanri.shirase("Shiki", nil, function()
 			naibu.showShiki(received)

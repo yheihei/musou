@@ -276,10 +276,17 @@ local function saikisakiOf(current: Gundan.State, gundanId: string): string?
 	return nil
 end
 
--- 上忍の軍団の知らせ（種類 kind、添える拠点 ID saki）を記録に残し、出撃メンバー全員に送って、送った知らせを返す
+-- 上忍の軍団の知らせ（種類 kind、添える拠点 ID saki）を記録に残し、出撃メンバー全員に送って、送った知らせを返す。
+-- 出来事の位置（ichi。#561）は、再出撃なら戻った拠点、ほかは上忍の位置。受けた画面が自分からの距離で、遠い再出撃を出さず、
+-- 遠い一時退避・予備兵なしをまとめる（ObiTooku）
 local function sendNotice(gundan: Gundan.Gundan, kind: GundanNotice.Kind, saki: string?): GundanNotice.Notice
 	local joninId = gundan.jonin
 	local jonin = if joninId then JoninService.get(joninId) else nil
+	local kyotenIchi = if kind == "Saishutsugeki" and saki then KyotenService.positionOf(saki) else nil
+	local ichi = if kyotenIchi
+		then { x = kyotenIchi.X, z = kyotenIchi.Z }
+		elseif jonin then { x = jonin.position.x, z = jonin.position.z }
+		else nil
 	local notice: GundanNotice.Notice = {
 		kind = kind,
 		-- 名前は名前の符号で送り、受けた画面が今の言語の名前にする（#392。下のログと記録は、サーバーの言語の日本語で組まれる）
@@ -290,6 +297,7 @@ local function sendNotice(gundan: Gundan.Gundan, kind: GundanNotice.Kind, saki: 
 		id = gundan.id,
 		-- 上忍のキャラクター ID（台詞の話者の ID と比べる。#424）
 		jonin = joninId,
+		ichi = ichi,
 	}
 	local title, detail = GundanNotice.titleOf(notice), GundanNotice.detailOf(notice)
 	table.insert(shiraseKiroku, {

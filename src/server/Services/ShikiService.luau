@@ -128,8 +128,9 @@ function ShikiService.notify(kind: Shiki.Kind, position: Shiki.Point, gun: Gun.G
 end
 
 -- 途中で着く将が戦場に着いた（TochakuService）。軍 gun の軍全体の士気に倍率を掛け、知らせを出撃メンバー全員に送る。
+-- position は着いた将の位置（知らせに載せ、受けた画面が遠ければ帯に出さない。#561。省くと位置なし）。
 -- 掛けたら結果を返す。戦闘のフェーズの外と、この出撃で済ませていたら何もせず nil
-function ShikiService.tochakuKobu(gun: Gun.Gun): Shiki.Kobu?
+function ShikiService.tochakuKobu(gun: Gun.Gun, position: Shiki.Point?): Shiki.Kobu?
 	local kobu =
 		Shiki.tochakuKobu(kobuJotai, gunShiki, gun, StageService.getPhase() == "Battle", nil, StageService.getStage())
 	if not kobu then
@@ -140,7 +141,7 @@ function ShikiService.tochakuKobu(gun: Gun.Gun): Shiki.Kobu?
 	publishGun()
 	local remote = noticeRemote
 	if remote then
-		local notice = ShikiNotice.ofKobu(kobu)
+		local notice = ShikiNotice.ofKobu(kobu, position)
 		for _, member in StageService.getMembers() do
 			remote:FireClient(member, notice)
 		end
@@ -151,7 +152,8 @@ end
 
 -- 軍 gun の軍全体の士気に ryo を足し（相手の軍は下げない）、知らせを出撃メンバー全員に送る（#202。段の効果 ShikiAgeru）。
 -- 足したら結果を返す。戦闘のフェーズの外では何もせず nil。ageKiroku は最後に足した結果（窓口の DumpShiki 用）。
--- kind・position は記録（#281）の種類と位置（省くと "Ageru" と位置なし）
+-- kind・position は記録（#281）の種類と位置（省くと "Ageru" と位置なし）。position は知らせにも載せ、受けた画面が遠ければ
+-- 帯に出さない（#561。位置の無い段の効果は今までどおり出す）
 function ShikiService.ageru(gun: Gun.Gun, ryo: number, kind: string?, position: Shiki.Point?): Shiki.Kobu?
 	if StageService.getPhase() ~= "Battle" or not Gun.isGun(gun) then
 		return nil
@@ -162,7 +164,7 @@ function ShikiService.ageru(gun: Gun.Gun, ryo: number, kind: string?, position: 
 	publishGun()
 	local remote = noticeRemote
 	if remote then
-		local notice = ShikiNotice.ofKobu(kekka)
+		local notice = ShikiNotice.ofKobu(kekka, position)
 		for _, member in StageService.getMembers() do
 			remote:FireClient(member, notice)
 		end

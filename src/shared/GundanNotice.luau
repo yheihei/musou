@@ -45,6 +45,7 @@
 local Config = require("./Config")
 local Gun = require("./Gun")
 local Moji = require("./Moji")
+local ObiTooku = require("./ObiTooku")
 
 -- 知らせの種類。一時退避・再出撃・予備兵なしの一時退避（Fuka）・撤退（自分の軍の上忍の退場）・補充の帰還（部隊を失って
 -- 再編先へ帰り始めた）・敵将の撃破（Uchitori。相手の軍の上忍の退場）
@@ -91,6 +92,9 @@ export type Notice = {
 	-- 画面には出さない。台詞の話者の ID と比べて「会話の枠がこの上忍の退避を説明しているか」を決め（Dankai.taihiSetsumeiOf）、
 	-- 同じ上忍の知らせかを見分ける（onajiJonin）。name は今の言語に解くので、比べるのには使わない
 	jonin: string?,
+	-- 出来事の水平の位置（#561。一時退避などは将の位置、再出撃は戻った拠点の位置）。受けた画面が自分からの距離で、遠い
+	-- 再出撃を出さず、遠い一時退避・予備兵なしをまとめる（ObiTooku）。分からなければ nil（今までどおり出す）
+	ichi: ObiTooku.Point?,
 }
 
 local GundanNotice = {}
@@ -320,7 +324,10 @@ end
 -- 見出しに添える文。一時退避は再出撃を待つことと予備兵、再出撃は出た拠点と予備兵、予備兵なしの一時退避と撤退は理由、補充の
 -- 帰還は帰る再編先（予備兵の数は書かない。#181 の PM判断 2026-10-22 18:46）。敵将の撃破は添えない（空の文。見出しだけを出す）
 function GundanNotice.detailOf(notice: Notice): string
-	if notice.kind == "Taihi" then
+	-- 何人かをまとめた一時退避（tookuMatomeOf）は、将ごとの予備兵が違うので添えない
+	if notice.kind == "Taihi" and (notice.ninzu or 1) > 1 then
+		return ""
+	elseif notice.kind == "Taihi" then
 		return Moji.get("GundanNotice.Taihi.Detail", { yobihei = heisuText(notice.yobihei) })
 	elseif notice.kind == "Saishutsugeki" then
 		local yobihei = heisuText(notice.yobihei)
@@ -463,7 +470,45 @@ function GundanNotice.isNotice(value: unknown): boolean
 	if notice.jonin ~= nil and type(notice.jonin) ~= "string" then
 		return false
 	end
+	if notice.ichi ~= nil and not ObiTooku.isPoint(notice.ichi) then
+		return false
+	end
 	return notice.saki == nil or type(notice.saki) == "string"
+end
+
+-- 遠い一時退避・予備兵なし（ObiTooku の Matomeru。同じ種類・同じ軍）の知らせ notices（届いた順。名前は今の言語に解いたもの）を、
+-- 1 枚の札の知らせにまとめる（#561）。1 件ならそのまま。同じ将（軍団 ID。無ければ名前）は後のものだけを残す。名前は
+-- 「令・紫苑」と並べ、長ければ「令ら3人」（matomeNameOf）。同じ表示名の別の将は「岩爺ら3人」。上忍の ID は持たない
+-- （1 人の上忍の知らせでない）。予備兵は最後の知らせの値（一時退避は 2 人から添え書きを出さない。detailOf）
+function GundanNotice.tookuMatomeOf(notices: { Notice }): Notice
+	local sho: { Notice } = {}
+	for _, notice in notices do
+		local kagi = notice.id or notice.name
+		for index = #sho, 1, -1 do
+			if (sho[index].id or sho[index].name) == kagi then
+				table.remove(sho, index)
+			end
+		end
+		table.insert(sho, notice)
+	end
+	local ato = sho[#sho]
+	if #sho <= 1 then
+		return ato
+	end
+	local names: { string } = {}
+	for _, notice in sho do
+		if not table.find(names, notice.name) then
+			table.insert(names, notice.name)
+		end
+	end
+	local matome = table.clone(ato)
+	matome.name = if #names < #sho
+		then Moji.get(RA_KEY, { name = names[1], ninzu = #sho })
+		else GundanNotice.matomeNameOf(names)
+	matome.ninzu = #sho
+	matome.id = nil
+	matome.jonin = nil
+	return matome
 end
 
 -- 2 つの知らせが同じ上忍のものか（持っている退避の知らせを、同じ上忍の次の知らせで捨てる。HikeiNoticeController）。

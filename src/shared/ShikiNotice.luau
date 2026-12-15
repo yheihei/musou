@@ -12,6 +12,7 @@
 
 local Gun = require("./Gun")
 local Moji = require("./Moji")
+local ObiTooku = require("./ObiTooku")
 local Shiki = require("./Shiki")
 
 export type Notice = {
@@ -19,15 +20,18 @@ export type Notice = {
 	kind: Shiki.KobuYosu,
 	-- 士気を上げた軍（帯の色）
 	gun: Gun.Gun,
+	-- 士気を動かした出来事の水平の位置（#561。着いた将・士気を上げた将・窮地の場所）。受けた画面は、自分から遠ければ帯に
+	-- 出さない（ObiTooku.shikiOf）。位置の無い出来事（段の効果など）は nil で、今までどおり出す
+	ichi: ObiTooku.Point?,
 }
 
 local ShikiNotice = {}
 
 ShikiNotice.kinds = { "Josho", "Saikocho", "Kawarazu" } :: { Shiki.KobuYosu }
 
--- 途中で着いた将の鼓舞の結果から、知らせを作る
-function ShikiNotice.ofKobu(kobu: Shiki.Kobu): Notice
-	return { kind = kobu.yosu, gun = kobu.gun }
+-- 途中で着いた将の鼓舞・段の効果で士気を足した結果から、知らせを作る。ichi は出来事の位置（無ければ nil）
+function ShikiNotice.ofKobu(kobu: Shiki.Kobu, ichi: ObiTooku.Point?): Notice
+	return { kind = kobu.yosu, gun = kobu.gun, ichi = if ichi then { x = ichi.x, z = ichi.z } else nil }
 end
 
 -- 見出し。軍 playerGun のプレイヤーに出す文
@@ -44,7 +48,9 @@ function ShikiNotice.isNotice(value: unknown): boolean
 		return false
 	end
 	local notice = value :: { [string]: unknown }
-	return table.find(ShikiNotice.kinds, notice.kind :: any) ~= nil and Gun.isGun(notice.gun)
+	return table.find(ShikiNotice.kinds, notice.kind :: any) ~= nil
+		and Gun.isGun(notice.gun)
+		and (notice.ichi == nil or ObiTooku.isPoint(notice.ichi))
 end
 
 return ShikiNotice

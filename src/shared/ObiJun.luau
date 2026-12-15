@@ -137,9 +137,13 @@ function ObiJun.shoGekihaSakiOf(saki: ShoGekiha, ato: ShoGekiha): boolean
 end
 
 -- 種類ごとのまとめの鍵（同じ鍵の待っている知らせは、一緒に取り出して 1 つの知らせにまとめる）。まとめるのは、自分の軍の
--- 拠点の制圧と、敵の将の撃破（#213 の PM判断 2026-12-01 17:30「札が出る前・出ている間に届いた撃破は 1 枚にまとめる」）
-function ObiJun.matomeOf(shurui: Shurui): string?
-	return if shurui == "Seiatsu" or shurui == "Uchitori" then shurui else nil
+-- 拠点の制圧と、敵の将の撃破（#213 の PM判断 2026-12-01 17:30「札が出る前・出ている間に届いた撃破は 1 枚にまとめる」）と、
+-- 受け手から遠い一時退避・予備兵なし（#561。tooku はその鍵 ObiTooku.kagiOf。同じ種類・同じ軍。省くとまとめない）
+function ObiJun.matomeOf(shurui: Shurui, tooku: string?): string?
+	if shurui == "Seiatsu" or shurui == "Uchitori" then
+		return shurui
+	end
+	return tooku
 end
 
 function ObiJun.new(): Jotai
