@@ -1033,6 +1033,12 @@ function Characters.yakuKa(id: string): boolean
 	return character ~= nil and character.yaku == true
 end
 
+-- キャラクター id が名前のある将か（定義表にあり、名前の無い役 yaku でも試験用の NPC shiken でもない）
+function Characters.namaeAriKa(id: string): boolean
+	local character = definitions[id]
+	return character ~= nil and character.yaku ~= true and character.shiken ~= true
+end
+
 -- クランの操作キャラクターを ID の順に返す
 function Characters.playableOf(clan: ClanId): { Character }
 	local result = {}

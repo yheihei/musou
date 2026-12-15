@@ -3,8 +3,9 @@
 -- 構えを出し入れするのは JoninKotaiService で、ここは階級・機会・抽選・構えの時刻・防ぐかの判断だけを決める。
 -- 数値は Config.luau の TekiGuard 節。時刻は引数で受け取り、Roblox の API は使わない。味方軍の NPC と下忍はガードしない。
 --
--- - 階級は名前の文字列で決めない。役目（首領か）と Config の明示の表（Namae）で決める。開始率は一般 < 名前あり = 首領
---   （#108 の PM判断 2026-11-04 22:45、本人「アトザのガード比率が良く、カルマとアウンも同程度に」）
+-- - 階級は名前の文字列で決めない。役目（首領か）と、人物の定義（Characters.namaeAriKa。名前の無い役と試験用の NPC でない）で決める。
+--   開始率は一般 < 名前あり = 首領（#108 の PM判断 2026-11-04 22:45、本人「アトザのガード比率が良く、カルマとアウンも同程度に」。
+--   2026-12-15 の本人「伊賀1,2,3,4 共通の仕様として、ネームドの武将は伊賀1のアトザぐらいしっかりガード」で、表の 3 人から名前のある将の全員へ）
 -- - 抽選は、目視できる攻撃の機会（プレイヤーの攻撃の段の開始）ごとに1回。毎フレームや1命中ごとに引き直さない。届く距離の中で、
 --   相手が自分の正面にいて、相手の攻撃がこちらへ向いているときだけ機会になる。外れたらその機会では構えない
 -- - 当たったら、反応の猶予（Hanno 秒）の後に構え、当たりが来なければ Keizoku 秒で解く。一度構えたら後の段では引かない。防いだら残りを
@@ -16,6 +17,7 @@
 --   移動しても次の当たりは今の位置と向きで測り直す。正面以外は今までどおり被弾する
 -- - 関数は状態を書き換えず、新しい状態を返す
 
+local Characters = require("./Characters")
 local Config = require("./Config")
 local Guard = require("./Guard")
 
@@ -47,11 +49,11 @@ function TekiGuard.new(): Jotai
 end
 
 -- キャラクター id の階級。shuryo は役目（首領か）
-function TekiGuard.kaikyuOf(params: Params, id: string, shuryo: boolean): Kaikyu
+function TekiGuard.kaikyuOf(_params: Params, id: string, shuryo: boolean): Kaikyu
 	if shuryo then
 		return "Shuryo"
 	end
-	return if params.Namae[id] then "Namae" else "Ippan"
+	return if Characters.namaeAriKa(id) then "Namae" else "Ippan"
 end
 
 -- 種類 kogeki（Attack・ChargeKogeki・GuardCounter・Ougi・Hikei）の当たりを防げるか。種類の無い当たり（毒・データの戦い・下忍の斬り）は防がない。
