@@ -10,9 +10,10 @@
 --   もう竹林に着いていた）。近くにほかの味方の部隊がいても断らない。操作キャラ・首領・増援の部隊・部隊を失った将では
 --   発動しない（入力の sho に、率いる部隊を持つ将だけが相手として並ぶ）
 -- - 予兆（Yocho）: 発動から YochoByo 秒、将の周りに土煙と音（見た目の種類で変わる）。将の部隊はその場に止める
--- - 囲む（Kakomi）: 伏兵の頭の部隊が将のそばに出て、将はその場から動けない。将の体力は、囲まれた時の体力が TaoreruByo 秒で
---   尽きる速さで減る（伏兵の兵が減ると緩む。heriOf）。制限時間は無く（本人 2026-12-05 12:03「あと45秒で救えはやめよう。
---   将が倒されなければ良い」）、下限も無い
+-- - 囲む（Kakomi）: 伏兵の頭の部隊が将のそばに出て、将はその場から動けない。将の体力は、伏兵の頭との通常の将どうしの
+--   戦い（JoninService の fightJonin）で減る（#562。本人 2026-12-15「伏兵の固定式での体力減少はまじでやめたい」。固定の秒の
+--   式は持たない）。救う順の差は伏兵の頭の攻撃の倍率（Tsuyosa の組の KogekiBai）で付ける。交戦は「救え」を出してよくなって
+--   から始める（KyuchiService）。制限時間は無く（本人 2026-12-05 12:03「あと45秒で救えはやめよう。将が倒されなければ良い」）
 -- - 救えた（Tasuketa）: 伏兵の頭が倒れるか、囲む兵が尽きる。将が自由になる
 -- - 救えなかった（Utareta）: 囲まれた将が倒される（何に倒されても。今ある一時退避の流れへ）
 -- - 同時に窮地にできる将は DojiJogen 人まで（予兆の間の将も数える）。超える罠は仕掛かったまま待つ
@@ -88,12 +89,9 @@ export type Wana = {
 	serifuByo: number?,
 	-- 知らせ「囲まれた！」を出した時刻（1 回だけ出す印）
 	shiraseAt: number?,
-	-- 囲んだ時の将の体力と、出た時の伏兵の兵数（減りの速さの元）
+	-- 囲んだ時の将の体力（記録用）と、出た時の伏兵の兵数（伏兵が見えたかの印）
 	hajimeHealth: number?,
 	hajimeHeisu: number?,
-	-- 減りの端数の持ち越しと、この罠が減らした体力の合計
-	tame: number,
-	heriGokei: number,
 }
 
 export type State = {
@@ -131,13 +129,12 @@ export type Nyuryoku = {
 	nushiTaoreta: { [string]: boolean }?,
 }
 
-export type Shurui = "Yocho" | "Modosu" | "Kakomu" | "Heri" | "Tasuketa" | "Utareta" | "Kieta" | "Serifu"
+export type Shurui = "Yocho" | "Modosu" | "Kakomu" | "Tasuketa" | "Utareta" | "Kieta" | "Serifu"
 
 -- 見回りで起きたこと。動かす側（KyuchiService）がこの順に起こす
 -- - Yocho: 予兆を出し、将の部隊を止める（sho・butai・ichi）
 -- - Modosu: 予兆の間に将が倒れた。止めた部隊を放す（罠は待ちへ戻る）
 -- - Kakomu: 伏兵を出して囲む（sho・butai・ichi）
--- - Heri: 将の体力を ryo 減らす
 -- - Tasuketa・Utareta・Kieta: 終わり（riyu）
 -- - Serifu: 将 sho が不覚の台詞 serifu（表情と Serifu.luau の ID）を言う（#365。byo は出しておく秒。無ければ今の秒）。
 --   その見回りの状態の移りの後ろに並ぶ（同じ見回りで片付いた行は言わない）
@@ -147,7 +144,6 @@ export type Dekigoto = {
 	sho: string?,
 	butai: string?,
 	ichi: Point?,
-	ryo: number?,
 	riyu: Riyu?,
 	serifu: { hyojo: RemoteSchema.Hyojo, id: string }?,
 	byo: number?,
@@ -305,33 +301,6 @@ function Kyuchi.aiteChuKa(state: State, id: string): boolean
 		end
 	end
 	return false
-end
-
--- 伏兵の強さの組 tsuyosa で、囲んだ時の体力 hajimeHealth の将の体力が 1 秒に減る量。heisu は伏兵の今の兵数、hajimeHeisu は
--- 出た時の兵数（兵が減ると KashiraWari まで緩む。出た時の兵数が分からなければ緩めない）
-function Kyuchi.hayasaOf(
-	hajimeHealth: number,
-	heisu: number,
-	hajimeHeisu: number?,
-	tsuyosa: Config.KyuchiTsuyosa
-): number
-	local wari = if hajimeHeisu and hajimeHeisu > 0 then math.clamp(heisu / hajimeHeisu, 0, 1) else 1
-	local bai = tsuyosa.KashiraWari + (1 - tsuyosa.KashiraWari) * wari
-	return math.max(hajimeHealth, 0) / tsuyosa.TaoreruByo * bai
-end
-
--- dt 秒ぶんの減り。体力は整数で減らし、端数 tame を次へ持ち越す。減らす量と、新しい端数を返す
-function Kyuchi.heriOf(
-	tame: number,
-	dt: number,
-	hajimeHealth: number,
-	heisu: number,
-	hajimeHeisu: number?,
-	tsuyosa: Config.KyuchiTsuyosa
-): (number, number)
-	local gokei = tame + Kyuchi.hayasaOf(hajimeHealth, heisu, hajimeHeisu, tsuyosa) * math.max(dt, 0)
-	local ryo = math.floor(gokei)
-	return ryo, gokei - ryo
 end
 
 -- 罠 wana の主（行の欄 nushi）が倒されているか。欄の無い行は false
@@ -503,7 +472,6 @@ function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Deki
 				wana.kakomiAt = now
 				wana.hajimeHealth = sho.health
 				wana.hajimeHeisu = nil
-				wana.tame = 0
 				table.insert(
 					dekigoto,
 					{ shurui = "Kakomu", wana = id, sho = wana.sho, butai = wana.butai, ichi = wana.ichi }
@@ -529,18 +497,7 @@ function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Deki
 			elseif fukuhei.heisu <= 0 then
 				table.insert(dekigoto, owaru(wana, "Tasuketa", "Zenmetsu", now))
 			else
-				local hajime = math.max(wana.hajimeHeisu or 0, fukuhei.heisu)
-				wana.hajimeHeisu = hajime
-				local tsuyosa = p.Tsuyosa[wana.teigi.tsuyosa]
-				if tsuyosa then
-					local ryo, tame =
-						Kyuchi.heriOf(wana.tame, input.dt, wana.hajimeHealth or 0, fukuhei.heisu, hajime, tsuyosa)
-					wana.tame = tame
-					if ryo > 0 then
-						wana.heriGokei += ryo
-						table.insert(dekigoto, { shurui = "Heri", wana = id, sho = wana.sho, ryo = ryo })
-					end
-				end
+				wana.hajimeHeisu = math.max(wana.hajimeHeisu or 0, fukuhei.heisu)
 			end
 		end
 	end

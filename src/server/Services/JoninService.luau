@@ -238,6 +238,8 @@ local mutekiMade: { [string]: { [string]: number } } = {}
 local nose = { dekiru = false, id = {} :: { [string]: boolean }, gun = {} :: { [string]: Gun.Gun } }
 -- キャラクター ID から引く、差し替えた目的地を返す関数（秘計の挑発で誘い出された上忍など）
 local overrideOf: { [string]: () -> Jonin.Point? } = {}
+-- 目的地を差し替えていても、上忍同士の戦いに加わる上忍（窮地で囲まれた将。#562。overrideMokutekichi の tatakau）
+local tatakauOf: { [string]: boolean } = {}
 -- 差し替えを外した後、率いる部隊へ歩いて戻る途中の上忍のキャラクター ID
 local returningOf: { [string]: boolean } = {}
 -- 持ち場に留めている将（#447。setTomeru）のキャラクター ID から引く、持ち場・動いてよい半径と、目的地の差し替えに渡した関数
@@ -760,6 +762,7 @@ function JoninService.setHealth(id: string, value: number, attacker: Player?, mo
 		jonin.butai = nil
 		poisonOf[jonin.id] = nil
 		overrideOf[jonin.id] = nil
+		tatakauOf[jonin.id] = nil
 		returningOf[jonin.id] = nil
 		kikanOf[jonin.id] = nil
 		tankiAiteOf[jonin.id] = nil
@@ -980,13 +983,16 @@ end
 
 -- 上忍の目的地を差し替える（秘計の挑発）。mokutekichi は今の目的地を返す関数で、nil を返したら今の位置にとどまる。
 -- 差し替えている間は部隊に追従せず、目的地へ歩く。首領と、いないか倒れた上忍は差し替えずに false。
--- 首領に挑発が効かない差は残す（PM の仮の判断 2026-12-01 #226。倒れると負けの将を釣り出させない。Chohatsu.targetsOf も同じ）
-function JoninService.overrideMokutekichi(id: string, mokutekichi: () -> Jonin.Point?): boolean
+-- 首領に挑発が効かない差は残す（PM の仮の判断 2026-12-01 #226。倒れると負けの将を釣り出させない。Chohatsu.targetsOf も同じ）。
+-- tatakau が true なら、差し替えている間も上忍同士の戦いに加わる（部隊から離れた扱いにしない。窮地で囲まれた将をその場に
+-- とどめたまま、通常の将どうしの計算で戦わせる。#562）
+function JoninService.overrideMokutekichi(id: string, mokutekichi: () -> Jonin.Point?, tatakau: boolean?): boolean
 	local jonin = find(id)
 	if not jonin or jonin.shuryo or Jonin.isDefeated(jonin) then
 		return false
 	end
 	overrideOf[id] = mokutekichi
+	tatakauOf[id] = if tatakau then true else nil
 	returningOf[id] = nil
 	-- 部隊へ戻る道を切られていた上忍も、挑発が先に効く（外れたら部隊へ戻る途中にし、また道を確かめる）
 	suteruKirihanashi(id)
@@ -1000,6 +1006,7 @@ function JoninService.releaseMokutekichi(id: string): boolean
 		return false
 	end
 	overrideOf[id] = nil
+	tatakauOf[id] = nil
 	local jonin = find(id)
 	if jonin and jonin.butai and not Jonin.isDefeated(jonin) then
 		returningOf[id] = true
@@ -1116,7 +1123,7 @@ end
 
 -- 部隊から離れているか（目的地を差し替えているか、部隊へ戻る途中か、部隊へ戻る道を切られているか）
 local function isAway(id: string): boolean
-	return overrideOf[id] ~= nil or returningOf[id] == true or kirihanashiOf[id] ~= nil
+	return (overrideOf[id] ~= nil and not tatakauOf[id]) or returningOf[id] == true or kirihanashiOf[id] ~= nil
 end
 
 -- 目的地を差し替えているか（秘計の挑発で誘い出されているか）
@@ -1363,6 +1370,7 @@ function JoninService.saiki(
 	jonin.position = { x = position.x, z = position.z }
 	poisonOf[id] = nil
 	overrideOf[id] = nil
+	tatakauOf[id] = nil
 	returningOf[id] = nil
 	kikanOf[id] = nil
 	strandedAt[id] = { x = position.x, z = position.z }
@@ -1520,6 +1528,7 @@ local function clear()
 	table.clear(poisonOf)
 	table.clear(mutekiMade)
 	table.clear(overrideOf)
+	table.clear(tatakauOf)
 	table.clear(tomeruIchiOf)
 	table.clear(tomeruKirokuOf)
 	table.clear(returningOf)
