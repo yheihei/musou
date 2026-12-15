@@ -72,7 +72,7 @@
 --   撃破または撤退後には再進軍。閉門なら手前で待機。最終拠点を取っても生存敵将がいれば棒立ちにならない」。Tsuiju.shinroOf）。
 --   段ごとの並びの先頭からまだ落としていない拠点、近くに個体として出ている敵軍の将、閉じた門の手前、落とした砦に残った将の
 --   どれかを、見直しのたびに選び直す。助けた後の人物は、敵軍の将の個体へも近づいて攻撃する（威力は Shinro の ShoDamage。
---   攻撃した人を渡さないので、誰の撃破数にも討ち取りにも数えない。助けられる前は将を攻撃しない）。
+--   攻撃した人を渡さないので、誰の撃破数にも討ち取りにも数えない。助けられる前も将を狙う。2026-12-15）。
 --   同行する首領（ハヤテ）も、リーダーを追わずに同じ決まりで進む（dokoSusumeru。とどまる範囲の中心を歩く速さで進める。
 --   個体が出ていない間は、データの位置も歩く速さで進める。直接は移さない）。首領の戦う相手（敵軍の下忍の体だけ）と、
 --   首領が倒れたときの敗北は変えていない
@@ -829,22 +829,21 @@ local function ou(kiroku: Kiroku, karada: Karada, aite: BasePart?, aiteName: str
 	end
 end
 
--- 人物が近づいて攻撃する相手。敵軍の下忍の個体と、独立した軍団として動く人物（jiritsu。助けた後）には敵軍の上忍と首領の
--- 個体（本人の依頼 2026-11-24「途中で交戦可能な敵将がいれば足を止めて戦い」）。sho は将のキャラクター ID（下忍は nil）。
--- 助けられる前の人物は将を攻撃しない（味方拠点で、最初の咲耶と狐白を令と結が自分で倒さない）
+-- 人物が近づいて攻撃する相手。敵軍の下忍の個体と、敵軍の上忍と首領の個体（本人の依頼 2026-11-24「途中で交戦可能な敵将がいれば
+-- 足を止めて戦い」）。sho は将のキャラクター ID（下忍は nil）。助けられる前の人物も、味方軍の将と同じ基準で将を狙う（2026-12-15 の
+-- 本人「普通の軍団と同じ基準でターゲット決めたい」「助ける前も狙わせる」。前は助けた後だけ。将へのとどめは Tsuiju.shoHeDamageOf
+-- で刺さないので、囲んでいる咲耶と狐白を令と結が自分で倒すことはない）
 type Aite = { ref: Model, position: Vector3, radius: number, sho: string? }
 
-local function aiteList(jiritsu: boolean): { Aite }
+local function aiteList(): { Aite }
 	local list: { Aite } = {}
 	for _, target in EnemyService.getTargets("Tekigun") do
 		table.insert(list, { ref = target.ref, position = target.position, radius = target.radius, sho = nil })
 	end
-	if jiritsu then
-		for _, target in JoninKotaiService.getTargets("Tekigun") do
-			local id = JoninKotaiService.idOf(target.ref)
-			if id then
-				table.insert(list, { ref = target.ref, position = target.position, radius = target.radius, sho = id })
-			end
+	for _, target in JoninKotaiService.getTargets("Tekigun") do
+		local id = JoninKotaiService.idOf(target.ref)
+		if id then
+			table.insert(list, { ref = target.ref, position = target.position, radius = target.radius, sho = id })
 		end
 	end
 	return list
@@ -1016,7 +1015,7 @@ function kataGakari.ateru(kiroku: Kiroku, karada: Karada, run: KataRun, hit: Con
 	end
 	local power = hit.Power * Tsuiju.kataKogekiOf(id)
 	local targets: { HitShape.Target<Model> } = {}
-	for _, target in aiteList(kiroku.shinro ~= nil) do
+	for _, target in aiteList() do
 		if not target.sho then
 			table.insert(targets, { ref = target.ref, position = target.position, radius = target.radius })
 		end
@@ -1031,13 +1030,13 @@ function kataGakari.ateru(kiroku: Kiroku, karada: Karada, run: KataRun, hit: Con
 			end
 		end
 	end
-	-- 敵軍の将の個体（助けた後の独立した軍団の人物だけ）。味方軍の将の加勢の型と同じ当て方（JoninKotaiService.shoWoUtsu。
+	-- 敵軍の将の個体。味方軍の将の加勢の型と同じ当て方（JoninKotaiService.shoWoUtsu。
 	-- のけぞらせず押し戻すだけ・白い光・命中の音。#215）で当て、とどめは刺さない。1 つの型で当てる将は、形の中の
 	-- 一番近い 1 人だけ・1 回だけ（#206 の PM判断 2026-11-29 13:10 の線。型の範囲に将が 3 人入ると 3 人に当たり、味方だけの将への
 	-- 合計が単発の攻撃の 1.5 倍を超えた = 2026-11-29 の Studio の罠の段で 60 秒に 164 回。#197「味方の強さは今のまま」）
-	if kiroku.shinro ~= nil and next(run.shoAteta) == nil then
+	if next(run.shoAteta) == nil then
 		local shoTargets: { HitShape.Target<Model> } = {}
-		for _, target in aiteList(true) do
+		for _, target in aiteList() do
 			if target.sho then
 				table.insert(shoTargets, { ref = target.ref, position = target.position, radius = target.radius })
 			end
@@ -1143,7 +1142,7 @@ function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look
 		local owari = os.clock()
 		local position = karada.root.Position
 		local mato: { Tsuiju.Mato } = {}
-		local aiteRetsu = aiteList(kiroku.shinro ~= nil)
+		local aiteRetsu = aiteList()
 		for index, target in aiteRetsu do
 			mato[index] = { x = target.position.X, z = target.position.Z, radius = target.radius }
 		end
@@ -1182,7 +1181,7 @@ function kataGakari.kogeki(kiroku: Kiroku, karada: Karada, now: number)
 	end
 	local id = kiroku.hito.id
 	local here = karada.root.Position
-	local targets = aiteList(kiroku.shinro ~= nil)
+	local targets = aiteList()
 	local mato: { Tsuiju.Mato } = {}
 	for index, target in targets do
 		mato[index] = { x = target.position.X, z = target.position.Z, radius = target.radius }
@@ -1190,7 +1189,7 @@ function kataGakari.kogeki(kiroku: Kiroku, karada: Karada, now: number)
 	local ban, kyori = Tsuiju.kataAiteOf(here.X, here.Z, mato)
 	local saki: Vector3? = if ban then targets[ban].position else nil
 	local aiteRef: Instance? = if ban then targets[ban].ref else nil
-	-- 反撃は、防いだ型を出した敵軍の将へ向ける（独立した軍団でない人物の型は将に当たらず、形の中の下忍に当たる）
+	-- 反撃は、防いだ型を出した敵軍の将へ向ける
 	local shoModel = if hangeki and karada.hangekiSho then JoninKotaiService.modelOf(karada.hangekiSho) else nil
 	local shoRoot = if shoModel then shoModel:FindFirstChild("HumanoidRootPart") else nil
 	if shoModel and shoRoot and shoRoot:IsA("BasePart") then
@@ -1389,7 +1388,7 @@ end
 -- 近くの敵軍の個体を攻撃する（Config.luau の Tsuiju 節の Kogeki。決まりは Tsuiju.luau）。付いてくる前（拠点に立つ間）も
 -- 後も、間隔が空いていれば一番近い個体へ向き、下忍の攻撃のモーションを流して、斬る瞬間にまだ届けばダメージを与える。
 -- 攻撃した人を渡さないので、プレイヤーの撃破数には数えない。歩いている間は向きを変えない（歩く向きのまま振る）。
--- 相手は aiteList（助けた後の独立した軍団の人物は、敵軍の将の個体も）。将への威力は Shinro の ShoDamage で、将の防御で
+-- 相手は aiteList（敵軍の下忍と将の個体）。将への威力は Shinro の ShoDamage で、将の防御で
 -- 軽減する（JoninService.damage）。当たった下忍と将の反応・白い光・命中の音は、上忍と首領の個体と同じ当て方
 -- （JoninKotaiService の hitKarada・shoWoUtsu。#215）。型と同じく、将の残りの体力を 1 より下へ減らさない
 -- （Tsuiju.shoHeDamageOf。とどめはプレイヤーに残す。#214）
@@ -1409,7 +1408,7 @@ local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 		return
 	end
 	local here = karada.root.Position
-	local targets = aiteList(kiroku.shinro ~= nil)
+	local targets = aiteList()
 	local mato: { Tsuiju.Mato } = {}
 	for index, target in targets do
 		mato[index] = { x = target.position.X, z = target.position.Z, radius = target.radius }
@@ -1856,7 +1855,7 @@ local function hitoSusumeru(
 		aiteKyori = math.sqrt(dx * dx + dz * dz)
 	end
 	local jin, jinButai = Tsuiju.jinOf(butaiIchi, hedate, aiteKyori, narabi)
-	-- 近づく相手。独立した軍団として動く人物は、敵軍の将の個体へも近づく（aiteList）。将へ近づくかは、味方軍の上忍と首領の
+	-- 近づく相手。敵軍の下忍と将の個体（aiteList。助けられる前も）。将へ近づくかは、味方軍の上忍と首領の
 	-- 個体と同じ決まり（Engun.handanOf。#361。ほかに戦う相手 = 陣の近くの敵軍の下忍がいなければ、陣からの距離で切らない）。
 	-- 将の的には、前の判断でほかに戦う相手がいなくて向かっていた将か（mukatteiru。その将より近い下忍が出るまで替えない）と、
 	-- 人物から見て閉じた門の壁の線の向こうか・見通せないか（saegi。Tsuiju.shoSaegiOf。見通しは上忍と首領の個体が相手を
@@ -1865,7 +1864,7 @@ local function hitoSusumeru(
 	local shoIdOf: { [number]: string } = {}
 	if StageService.getPhase() == "Battle" then
 		local mitooshi = JoninKotaiService.mitooshiOf(GUN)
-		for index, target in aiteList(mokuhyo ~= nil) do
+		for index, target in aiteList() do
 			local at = target.position
 			local item: Tsuiju.Mato = { x = at.X, z = at.Z, radius = target.radius, sho = target.sho ~= nil }
 			local sho = target.sho
