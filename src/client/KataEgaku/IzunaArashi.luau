@@ -28,7 +28,7 @@ local ATAMA = 4
 local RASEN = 1.3
 local MAWARU = math.rad(900)
 local ATAMA_OKURE = 0.035
-local ATAMA_OKISA = 2.4
+local ATAMA_OKISA = 3
 -- 螺旋の炎の筋の数（1 発あたり）と毎秒の数
 local SUJI = 2
 local SUJI_RATE = 110
@@ -38,7 +38,7 @@ local SHIME = 24
 local SAKI = 6
 -- 溜めの狐火の数・大きさ
 local KITSUNEBI = 7
-local KITSUNEBI_OKISA = 1.6
+local KITSUNEBI_OKISA = 2.4
 -- 締めの大きな頭の大きさ
 local OKII = { 5, 11 }
 

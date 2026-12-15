@@ -1,7 +1,8 @@
 --!strict
 -- コンガの影分身・百烈突進（KongaTosshin。前の帯。#553）に重ねる見た目。溜めの影と体の写し・残像の筋は前のまま、帯の中を
 -- 影の拳の連打で埋める。主になる向きは「前へ突き進む」: 当たりの少し前から締めまで、体の前から無数の影の拳が帯の先へ撃ち出され、
--- 突進の先頭が通った地面は土がめくれて岩が跳ね、土煙が上がる。締めは帯の先に巨大な影の拳が叩き込まれ、岩が高く跳ぶ。
+-- 突進の先頭が通った地面は土がめくれて岩が跳ね、土煙が上がる。拳は紫の炎をまとう（影の拳だけでは地面に沈んで見えない）。
+-- 締めは体の前へ巨大な影の拳が叩き込まれ、岩が高く跳ぶ（帯の先はカメラの近くで札が隠れるので、体の前に出す）。
 -- 溜めの間は、体の両脇（分身の出る所）で小さな影の拳が空を打つ（予告と絵の先読み）。帯の外（横。避ける所）には描かない。
 -- 岩爺（地面から伸び上がる手）とは、水平に飛ぶ拳と土で分ける
 
@@ -26,7 +27,9 @@ local MAE0 = 1.5
 local REN = 26
 local REN_KANKAKU = 0.011
 local REN_BYO = 0.2
-local REN_OKISA = { 2.4, 4.6 }
+local REN_OKISA = { 3.4, 6 }
+-- 拳がまとう炎の、拳に対する大きさ
+local HONOO_BAI = 1.5
 local REN_TAKASA = { 1.6, 4.2 }
 -- 連打を始める、1 回目の当たりより前の秒と、締めの後に続ける秒
 local REN_MAE = 0.08
@@ -46,9 +49,11 @@ local NOKORU = 0.6
 local SHIZUMU = 0.4
 -- 土煙の点の数
 local KEMURI = 26
--- 締めの拳の大きさと秒
-local SHIME_OKISA = { 5, 15 }
+-- 締めの拳の大きさと秒、叩き込む所（体の前）と、締めの岩・土煙が散る範囲（体の前から）
+local SHIME_OKISA = { 5, 13 }
 local SHIME_BYO = 0.75
+local SHIME_MAE = 6
+local SHIME_HANI = { 3, 13 }
 local TSUCHI = Color3.fromRGB(150, 122, 96)
 
 type Iwa = {
@@ -95,6 +100,9 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 	local hashiru = math.max(ba.saigo - utsu, 0.1)
 	local renHajime = utsu - REN_MAE
 	local renOwari = ba.saigo + REN_ATO
+	local renHonoo = ArashiBuhin.fudaList(ba, ArashiDogu.HONOO_MURASAKI, REN, function(index: number): number
+		return ({ 1, 3, 4 })[index % 3 + 1]
+	end)
 	local ren = ArashiBuhin.fudaList(ba, ArashiDogu.TE, REN, function(): number
 		return KOBUSHI
 	end)
@@ -111,7 +119,7 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 		local a, b, c = baratsuki(index, 1), baratsuki(index, 2), baratsuki(index, 3)
 		local mae, migi
 		if shime then
-			mae, migi = Arashi.obiTenOf(index, nagasa - 5, nagasa - 1, haba - 2)
+			mae, migi = Arashi.obiTenOf(index, SHIME_HANI[1], SHIME_HANI[2], haba - 2)
 		else
 			mae = 3 + (nagasa - 4) * (index - 0.5) / IWA
 			migi = (if index % 2 == 0 then 1 else -1) * hashi * (0.55 + 0.45 * a)
@@ -175,7 +183,7 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 		})
 	end
 	for index = 1, 10 do
-		local mae, migi = Arashi.obiTenOf(index + 50, nagasa - 6, nagasa - 1, haba - 1.6)
+		local mae, migi = Arashi.obiTenOf(index + 50, SHIME_HANI[1], SHIME_HANI[2], haba - 1.6)
 		table.insert(kemuriTen, { mae = mae, migi = migi, at = ba.saigo })
 	end
 	table.sort(kemuriTen, function(a, b)
@@ -215,12 +223,17 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 			local kai = math.floor((t - hajimari) / shuki)
 			local deta = hajimari + kai * shuki
 			local u = (t - deta) / REN_BYO
+			local honoo = renHonoo[index]
 			if t < hajimari or u >= 1 or deta > renOwari then
 				ArashiDogu.fudaWoKakusu(item)
+				if honoo then
+					ArashiDogu.fudaWoKakusu(honoo)
+				end
 				continue
 			end
 			local ban = index + kai * REN
-			local saki = MAE0 + 4 + (nagasa - MAE0 - 5) * baratsuki(ban, 1)
+			-- 届く所は体に近い側へ寄せる（帯の先はカメラの近くで札が隠れる）
+			local saki = MAE0 + 3 + (nagasa - MAE0 - 5) * baratsuki(ban, 1) ^ 1.6
 			local s0 = (baratsuki(ban, 2) - 0.5) * 3
 			local s1 = (baratsuki(ban, 3) - 0.5) * 2 * hashi
 			local y = REN_TAKASA[1] + (REN_TAKASA[2] - REN_TAKASA[1]) * baratsuki(ban, 4)
@@ -234,6 +247,17 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 				math.clamp((u - 0.6) / 0.4, 0, 1),
 				kakudo
 			)
+			-- 拳がまとう紫の炎（拳の少し後ろ。尾を引くように後ろへ傾ける）
+			if honoo then
+				ArashiDogu.fudaWoOku(
+					dogu,
+					honoo,
+					ichiOf(MAE0 + (saki - MAE0) * susumi - 0.8, s0 + (s1 - s0) * susumi, y),
+					okisa * HONOO_BAI,
+					0.15 + 0.85 * math.clamp((u - 0.5) / 0.5, 0, 1),
+					kakudo + 180
+				)
+			end
 		end
 		-- 土煙
 		while kemuriTen[tsugi] and t >= kemuriTen[tsugi].at do
@@ -281,7 +305,7 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 				ArashiDogu.fudaWoKakusu(item)
 			else
 				if not shimeNaka then
-					shimeNaka = ichiOf(nagasa - 4, 0, 0)
+					shimeNaka = ichiOf(SHIME_MAE, 0, 0)
 				end
 				local susumi = 1 - (1 - math.min(u / 0.2, 1)) ^ 3
 				local okisa = SHIME_OKISA[1] + (SHIME_OKISA[2] - SHIME_OKISA[1]) * susumi
