@@ -871,6 +871,8 @@ export type KataHadeDanDef = {
 	Tsuzuku: number,
 	Senko: number,
 	SenkoMae: number,
+	-- 閃光と当たりの光を、玉でなく放射の絵の札で出す時の、カメラから見て体の奥へずらすスタッド（#555。無ければ玉）
+	SenkoOku: number?,
 	Wa: number,
 	Tsuchi: number,
 	Hibana: number,
@@ -880,11 +882,27 @@ export type KataHadeDanDef = {
 	Atari: { Sound: string, Volume: number },
 }
 
+-- 武器の軌跡（UgokiController の Trail）の人物ごとの見た目（#555）。E は筋の絵（KataKazari.E の名前。無ければ無地）、Iro・Iro2 は
+-- 帯の始めと終わりの色、Jumyo は帯の残る秒、Nagasa は絵 1 枚ぶんの帯の長さ（スタッド）、Futosa は帯の終わりの太さの割合、
+-- Haba は帯の幅に掛ける倍率（武器の両端の間が狭い木槌・撥・巻物は、そのままだと細い線になる。無ければ 1）
+export type KataHadeKisekiDef = {
+	E: string?,
+	Iro: { number },
+	Iro2: { number },
+	Jumyo: number,
+	Nagasa: number,
+	Futosa: number,
+	Haba: number?,
+}
+
 -- 人物ごとの行。Iro は色の並び（1 つなら単色、いくつもなら当たりごとに順に回し、粒は並びの色を移ろう）、Tsuyosa は大きさと
 -- 粒の数に掛ける倍率
 export type KataHadeJinbutsuDef = {
 	Iro: { { number } },
 	Tsuyosa: number,
+	Kiseki: KataHadeKisekiDef?,
+	-- 体の奥に出す閃光の絵（KataKazari.E の名前。#555。無ければ放射の SHOGEKI）
+	Senko: string?,
 }
 
 export type KataHadeSection = {
@@ -1611,6 +1629,7 @@ export type NoboruHikariDef = {
 -- 宙に書いて飛ばす漢字一字の見た目（#487。判定の Mitame の Moji）。Okisa は字の大きさ、Futosa は画の太さ（スタッド）、
 -- Mae・Ue は字を書く所（体の真ん中から前へ Mae・上へ Ue。飛ぶ字はここから判定の直線に沿って水平に飛ぶ）、KakuHajime・KakuByo は
 -- 型を出し始めてから書き始める秒と、全部の画を書く秒、Tomei は画の透明度、IroNami は画の色の並び（画ごとに順に回す）
+-- Shotai は字の書体（フォントのアセット。飛ぶ字はこの書体の字の札で見せる。色は IroNami を左から右へ並べる。#555）
 export type MojiDef = {
 	Okisa: number,
 	Futosa: number,
@@ -1620,6 +1639,7 @@ export type MojiDef = {
 	KakuByo: number,
 	Tomei: number,
 	IroNami: { { number } },
+	Shotai: string,
 }
 
 export type KitsunebiDef = {
@@ -6393,6 +6413,7 @@ local Config: Config = {
 				Tsuzuku = 0,
 				Senko = 4,
 				SenkoMae = -2.5,
+				SenkoOku = 3,
 				Wa = 0.6,
 				Tsuchi = 3,
 				Hibana = 5,
@@ -6409,6 +6430,7 @@ local Config: Config = {
 				Tsuzuku = 0,
 				Senko = 7,
 				SenkoMae = 0,
+				SenkoOku = 4,
 				Wa = 0.85,
 				Tsuchi = 6,
 				Hibana = 8,
@@ -6434,16 +6456,46 @@ local Config: Config = {
 				Atari = { Sound = "ZanbatoHit", Volume = 1 },
 			},
 		},
-		-- 伊賀4 の敵将 6 人（#506 の色）。伊賀1〜3 の将は、行を足すと同じ層が効く
+		-- 伊賀4 の敵将 6 人（#506 の色）。伊賀1〜3 の将は、行を足すと同じ層が効く。Kiseki は武器の軌跡の見た目（#555。無い人物は
+		-- 白い帯のまま。孫市の短銃は振らず、久遠は武器を持たないので無い）。Senko は体の奥に出す
+		-- 閃光の絵（瀬織と久遠は太い放射、弁天は波紋、イチヤは細かい飛沫、孫市と凪紗は長い十字）
 		Jinbutsu = {
 			-- 孫市の橙
-			KariMagoichi = { Iro = { { 255, 150, 40 }, { 255, 220, 120 } }, Tsuyosa = 1 },
+			KariMagoichi = { Iro = { { 255, 150, 40 }, { 255, 220, 120 } }, Tsuyosa = 1, Senko = "JUKO" },
 			-- 弁天の金と朱
-			KariBenten = { Iro = { { 255, 205, 70 }, { 235, 60, 40 } }, Tsuyosa = 1 },
+			KariBenten = {
+				Iro = { { 255, 205, 70 }, { 235, 60, 40 } },
+				Tsuyosa = 1,
+				Senko = "HAMON",
+				Kiseki = {
+					E = "GEN",
+					Iro = { 255, 240, 190 },
+					Iro2 = { 255, 170, 40 },
+					Jumyo = 0.38,
+					Nagasa = 5,
+					Futosa = 0.8,
+					Haba = 2.4,
+				},
+			},
 			-- 久遠の青い鬼火
-			KariKuon = { Iro = { { 80, 150, 255 }, { 170, 220, 255 } }, Tsuyosa = 1 },
+			KariKuon = {
+				Iro = { { 80, 150, 255 }, { 170, 220, 255 } },
+				Tsuyosa = 1,
+			},
 			-- 瀬織の紫
-			KariSeori = { Iro = { { 170, 80, 255 }, { 220, 170, 255 } }, Tsuyosa = 1 },
+			KariSeori = {
+				Iro = { { 170, 80, 255 }, { 220, 170, 255 } },
+				Tsuyosa = 1,
+				Kiseki = {
+					E = "OMOI",
+					Iro = { 240, 215, 255 },
+					Iro2 = { 150, 50, 240 },
+					Jumyo = 0.42,
+					Nagasa = 7,
+					Futosa = 0.9,
+					Haba = 3,
+				},
+			},
 			-- イチヤの七色
 			KariIchiya = {
 				Iro = {
@@ -6456,9 +6508,31 @@ local Config: Config = {
 					{ 190, 100, 255 },
 				},
 				Tsuyosa = 1,
+				Senko = "SHOGEKI_HOSO",
+				Kiseki = {
+					E = "KASURE",
+					Iro = { 255, 250, 235 },
+					Iro2 = { 255, 120, 200 },
+					Jumyo = 0.42,
+					Nagasa = 6,
+					Futosa = 0.8,
+				},
 			},
 			-- 凪紗の水色
-			KariNagisa = { Iro = { { 120, 220, 255 }, { 220, 250, 255 } }, Tsuyosa = 1 },
+			KariNagisa = {
+				Iro = { { 120, 220, 255 }, { 220, 250, 255 } },
+				Tsuyosa = 1,
+				Senko = "JUKO",
+				Kiseki = {
+					E = "KASURE",
+					Iro = { 215, 245, 255 },
+					Iro2 = { 70, 60, 150 },
+					Jumyo = 0.4,
+					Nagasa = 6,
+					Futosa = 0.7,
+					Haba = 3.6,
+				},
+			},
 		},
 		AtsumeHankei = 4.5,
 		HankeiKitei = 8,
@@ -11812,6 +11886,8 @@ local Config: Config = {
 			KakuByo = 0.53,
 			Tomei = 0.05,
 			IroNami = MOJI_NIJI,
+			-- 明朝体（Roblox の Noto Serif JP。わいへい 2026-12-15「「伝」の時は明朝体にしたほうがいい」）
+			Shotai = "rbxassetid://12187369639",
 		},
 		-- 地面から噴き上がる衝撃の見た目。値は見た目の仮で、判定には関係しない。1回の板は列ごとに Kazu 枚まで（輪は2列まで）
 		Funshutsu = {

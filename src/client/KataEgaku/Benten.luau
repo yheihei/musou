@@ -6,7 +6,7 @@
 -- 色は金（Iro）と朱（Iro2）。素材は部品（Neon）と、エンジンの組み込みの粒の絵だけ。
 --
 -- - 通常 3 段（BentenBachi・BentenKaeshi・BentenTsurune。直線）: 予備動作の間、撥の手に金の光が灯って濃くなる。弾いた瞬間
---   （判定の時刻）、手元から前へ向いた音の輪が広がり、金と朱の粒が散る。飛ぶ音の波そのものは判定の見た目（Mitame の
+--   （判定の時刻）、手元から音の波紋（金と朱の、揺れる輪の絵。#555）が広がり、金と朱の粒が散る。飛ぶ音の波そのものは判定の見た目（Mitame の
 --   Otonami。NageShurikenController）が描く。3 段目は輪と粒を大きくし、カメラを少し揺らす（dogu.shime）
 -- - チャージ（BentenGenha。前への帯。#489）: 溜めの間、撥の手に光を灯したまま、速くかき鳴らすたびに手元から金と朱の粒が散る。
 --   締めの一撥で大きな音の輪と粒、カメラの揺れ。飛ぶ大きな音の波は Mitame の Otonami
@@ -26,15 +26,16 @@ local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
 local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
 local ArashiDogu = require(script.Parent.Parent.ArashiDogu)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
+local KataKazari = require(script.Parent.Parent.KataKazari)
 
 type Dogu = KataEgakuDogu.Dogu
 type Bamen = KataEgakuDogu.Bamen
 type Katachi = BentenEnshutsu.Katachi
 
--- 手元の音の輪の部品の数・太さ・厚み
-local WA_KAZU = BentenEnshutsu.TE_WA_KAZU
-local WA_FUTOSA = 0.18
-local WA_ATSUSA = 0.18
+-- 手元の音の波紋。手から前へ出すスタッド、輪の半径に対する絵の大きさの割合、朱の波紋の遅れ（秒）
+local HAMON_MAE = 0.8
+local HAMON_BAI = 1.5
+local HAMON_OKURE = 0.08
 -- 弾いた所の粒の大きさと速さ
 local TSUBU_OKISA = 0.6
 local TSUBU_HAYASA = 7
@@ -150,34 +151,23 @@ local function hajiku(dogu: Dogu, bamen: Bamen, ban: number, kazu: number)
 	local hankei = BentenEnshutsu.teWaOf(def.Kind, bamen.kata)
 	local te = teOf(bamen.model, root, bamen.ashimoto)
 	local mae = mukiOf(root)
-	-- 輪の面を前へ向ける（水平の円を、前を軸に立てる）
-	local base = CFrame.lookAt(te, te + mae) * CFrame.Angles(-math.pi / 2, 0, 0)
 	if hankei > 0 then
-		local parts = dogu.waWoTsukuru(WA_KAZU, dogu.iroOf(def.Iro))
-		dogu.tasu({
-			hajime = os.clock(),
-			nagasa = KataEnshutsu.nagasaOf(def),
-			koshin = function(t: number)
-				local hirogari, kosa = KataEnshutsu.hirogariOf(def, t)
-				if hirogari and kosa then
-					dogu.waWoOku(
-						parts,
-						base,
-						hankei * hirogari,
-						0,
-						math.pi * 2,
-						WA_FUTOSA,
-						WA_ATSUSA,
-						dogu.toumeiOf(0.1, kosa),
-						false,
-						1
-					)
-				end
-			end,
-			kesu = function()
-				dogu.kesuAll(parts)
-			end,
-		})
+		-- 音の波紋（揺れる三重の輪の絵。#555。前は Neon の部品を並べた輪）。金の後に朱が遅れて広がる
+		local byo = KataEnshutsu.nagasaOf(def)
+		local moto = te + mae * HAMON_MAE
+		local okisa = hankei * 2 * HAMON_BAI
+		KataKazari.hirogaru(dogu, moto, dogu.iroOf(def.Iro), okisa * 0.3, okisa, byo, 0, KataKazari.E.HAMON, 0)
+		KataKazari.hirogaru(
+			dogu,
+			moto,
+			dogu.iroOf(def.Iro2),
+			okisa * 0.2,
+			okisa * 0.75,
+			byo,
+			0,
+			KataKazari.E.HAMON,
+			HAMON_OKURE
+		)
 	end
 	local tsubu = math.max(math.floor(def.Kazu), 1)
 	dogu.chirasu(te, dogu.KIRAMEKI, dogu.iroOf(def.Iro), tsubu, TSUBU_OKISA, TSUBU_HAYASA)

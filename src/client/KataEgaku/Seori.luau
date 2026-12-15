@@ -4,16 +4,14 @@
 -- ダメージ・予兆の印・骨の動き・呪いの紫（WanaService）には触らない。位置の計算は ReplicatedStorage.Shared の SeoriEnshutsu
 -- （判定の形の中に収める決まりは SeoriEnshutsu.spec.luau）。
 --
--- 見分けは「木槌の重い打撃」。振りの弧（Iro）と、打った所の衝撃の輪と土煙（Iro2）。
--- - SeoriUchi（木槌打ち）・SeoriKuiuchi（杭打ち）・SeoriHarae（祓え打ち）: 当たりで、頭上から前の地面へ縦に走る振りの弧と、
---   打った所に広がる衝撃の輪と土煙。祓え打ちは土煙が箱の先へ走る。カメラを揺らす
--- - SeoriNagi（横薙ぎ）: 当たりで、扇の内側を左から右へ走る弧と、薙ぎ終わりの土煙
--- - SeoriKugi（呪いの釘）: 予備動作の間、胸の前で釘を打つ火花が 3 度。当たりで釘が輪の内へ飛んで地面に刺さる
--- - SeoriRanbu（乱舞。#549。わいへい 2026-12-15「無数のデカい釘」「上からどんどん地面に打ち付けられる感じ。釘は上から打つもんだから」）:
---   溜めの終わりに頭上へ大釘（Meshy のメッシュ。頭が上、先が下）が並び、当たりに合わせて次々と地面へ打ち込まれる。刺さった釘は
---   残り、当たりのたびにもう一段叩き込まれる。締めは特大の釘を打ち込み、全部の釘が頭まで沈む。土煙と火花、衝撃の輪
--- 時刻は bamen.timeline（予備動作と判定の時刻）から、届く速さと残る長さは型の Enshutsu の Nobi・Nokori から決める
-
+-- 見分けは「木槌の重い打撃」。打った所の閃光と、そこから走る地割れ（黒い芯に紫の縁の絵の帯）、土煙（Iro2）。木槌の振りは
+-- 武器の軌跡（UgokiController の Trail。瀬織は紫の太いかすれ）が見せる（#555。前は Neon の部品を並べた白い弧と白い輪で、
+-- 棒に見え、地割れの始まりを覆った）。
+-- - SeoriUchi（木槌打ち）: 当たりで、打った所から前へ短い地割れ 3 本と土煙
+-- - SeoriKuiuchi（杭打ち）: 当たりで、足もとから周りへ地割れ 6 本と土煙
+-- - SeoriHarae（祓え打ち。チャージ）: 溜めの間、木槌へ呪符が集まる。当たりで、打った所から箱いっぱいに地割れ 5 本が一斉に
+--   走って光り、割れ目の先に紫の火花、箱の先へ土煙。割れ目は少し残って消える。カメラを揺らす
+-- - SeoriNagi（横薙ぎ）: 当たりで、扇の半ばを左から右へ走る衝撃の帯（かすれた筋の弧）と、薙ぎ終わりの土煙
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ActionState = require(ReplicatedStorage.Shared.ActionState)
@@ -22,15 +20,38 @@ local KataMesh = require(ReplicatedStorage.Shared.KataMesh)
 local SeoriEnshutsu = require(ReplicatedStorage.Shared.SeoriEnshutsu)
 local ArashiDogu = require(script.Parent.Parent.ArashiDogu)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
+local KataKazari = require(script.Parent.Parent.KataKazari)
 
 type Dogu = KataEgakuDogu.Dogu
 type Bamen = KataEgakuDogu.Bamen
 type Ten = SeoriEnshutsu.Ten
 
--- 弧の太さ・厚み・いちばん濃いときの透明度
-local KO_FUTOSA = 0.4
-local KO_ATSUSA = 1.1
-local KO_TOUMEI = 0.15
+-- 横薙ぎの衝撃の帯の幅（始め・終わり）と色、いちばん濃いときの透明度
+local NAGI_HABA0 = 2
+local NAGI_HABA1 = 6
+local NAGI_IRO = Color3.fromRGB(205, 150, 255)
+local NAGI_TOUMEI = 0.05
+-- 帯の真ん中を通す半径（扇の半径に対する割合。帯の幅で、扇の半ばから縁の手前までを覆う）
+local NAGI_HANKEI = 0.62
+-- 地割れの色（縁の光）、地面から浮かす高さ、走る秒・残る秒・消える秒、割れ目に沿う火花の色
+local HIBI_IRO = Color3.fromRGB(205, 130, 255)
+local HIBI_UKI = 0.12
+local HIBI_HASHIRU = 0.07
+local HIBI_NOKORU = 0.35
+local HIBI_KIERU = 0.55
+-- 走った瞬間に割れ目が光っている秒（この間は光を足して描き、後は暗い割れ目と紫の縁に落ち着く）
+local HIBI_HIKARU = 0.28
+local HIBI_HIBANA = Color3.fromRGB(220, 160, 255)
+-- 打った所の閃光。衝撃の半径に対する大きさの割合と下限、消えるまでの秒、カメラから見て奥へずらすスタッド（木槌の後ろ）
+local UCHI_SENKO = 1.3
+local UCHI_SENKO_MIN = 3
+local UCHI_SENKO_BYO = 0.24
+local UCHI_SENKO_OKU = 1.5
+-- 祓え打ちの溜めの呪符。1 秒に出す数（溜めの終わり）・大きさ・集まる球の半径
+local OFUDA: ArashiDogu.E = { image = KataKazari.E.OFUDA, koma = 2, layout = Enum.ParticleFlipbookLayout.Grid2x2 }
+local OFUDA_KAZU = 16
+local OFUDA_OKISA = 1.1
+local OFUDA_HANKEI = 2.6
 -- 衝撃の輪の太さといちばん濃いときの透明度
 local WA_FUTOSA = 0.5
 local WA_TOUMEI = 0.2
@@ -64,64 +85,66 @@ local function ichiOf(base: CFrame, ten: Ten): Vector3
 	return base * Vector3.new(ten.migi, ten.takasa, -ten.mae)
 end
 
--- 弧の部品 parts を、Nobi 秒で始めの端から走らせ、Nokori 秒で消す
-local function koWoHashiraseru(
-	dogu: Dogu,
-	def: KataEgakuDogu.Def,
-	parts: { Part },
-	base: CFrame,
-	hankei: number,
-	naka: number,
-	hiraki: number
-)
+-- 地面の点（足もとの座標 ten）の、世界の位置。高さは地面に合わせる
+local function jimenNoIchi(kijun: CFrame, ten: Ten, jimenOf: (x: number, z: number) -> number): Vector3
+	local ichi = ichiOf(kijun, ten)
+	return Vector3.new(ichi.X, jimenOf(ichi.X, ichi.Z), ichi.Z)
+end
+
+-- 打った所から走る地割れ（SeoriEnshutsu.hibiOf）。一斉に走って少し残り、薄れて消える。割れ目の先に紫の火花
+local function hibiWoHashiraseru(dogu: Dogu, bamen: Bamen, kijun: CFrame)
+	local jimenOf = ArashiDogu.jimenOf(bamen.ashimoto)
+	local obis: { KataKazari.Obi } = {}
+	for index, hibi in SeoriEnshutsu.hibiOf(bamen.kata) do
+		local a = jimenNoIchi(kijun, hibi.a, jimenOf)
+		local b = jimenNoIchi(kijun, hibi.b, jimenOf)
+		local image = if index % 2 == 1 then KataKazari.E.HIBI else KataKazari.E.HIBI2
+		table.insert(obis, KataKazari.jimenObi(dogu, a, b, hibi.haba0, hibi.haba1, HIBI_UKI, image, HIBI_IRO, 0))
+		dogu.chirasu(b + Vector3.new(0, 0.4, 0), dogu.KIRAMEKI, HIBI_HIBANA, 3, HIBANA_OKISA, HIBANA_HAYASA)
+	end
+	if #obis == 0 then
+		return
+	end
 	dogu.tasu({
 		hajime = os.clock(),
-		nagasa = KataEnshutsu.nagasaOf(def),
+		nagasa = HIBI_HASHIRU + HIBI_NOKORU + HIBI_KIERU,
 		koshin = function(t: number)
-			local _, kosa = KataEnshutsu.hirogariOf(def, t)
-			local miseru = math.clamp(t / def.Nobi, 0, 1)
-			dogu.waWoOku(
-				parts,
-				base,
-				hankei,
-				naka,
-				hiraki,
-				KO_FUTOSA,
-				KO_ATSUSA,
-				dogu.toumeiOf(KO_TOUMEI, kosa or 0),
-				true,
-				miseru
-			)
+			local made = math.clamp(t / HIBI_HASHIRU, 0, 1)
+			local toumei = math.clamp((t - HIBI_HASHIRU - HIBI_NOKORU) / HIBI_KIERU, 0, 1)
+			local hikari = 1 - math.clamp(t / HIBI_HIKARU, 0, 1)
+			for _, obi in obis do
+				obi.beam.LightEmission = hikari
+				KataKazari.obiWoMiseru(obi, made, toumei)
+			end
 		end,
 		kesu = function()
-			dogu.kesuAll(parts)
+			for _, obi in obis do
+				obi.dai:Destroy()
+			end
 		end,
 	})
 end
 
--- 頭上から前の地面へ振り下ろす弧と、打った所の衝撃の輪と土煙
+-- 打った所の閃光と、そこから走る地割れと土煙
 local function furiorosu(dogu: Dogu, bamen: Bamen)
 	local def = bamen.def
-	local furi = SeoriEnshutsu.furiOf(bamen.kata)
 	local uchi = SeoriEnshutsu.uchiOf(bamen.kata)
-	if not furi or not uchi then
+	if not uchi then
 		return
 	end
 	local kijun = kijunOf(bamen.root, bamen.ashimoto)
-	-- 縦の円: 弧の部品を並べる面を、体の前と上を通る縦の面へ起こす（部品の並ぶ軸の回りの角度 = 前の水平から下へ）
-	local base = kijun * CFrame.new(0, furi.takasa, 0) * CFrame.Angles(0, 0, math.pi / 2)
-	local parts = dogu.waWoTsukuru(math.max(math.floor(def.Kazu), 3), dogu.iroOf(def.Iro))
-	local hiraki = furi.shita - furi.ue
-	koWoHashiraseru(dogu, def, parts, base, furi.hankei, (furi.ue + furi.shita) / 2, hiraki)
+	hibiWoHashiraseru(dogu, bamen, kijun)
 	local iro2 = dogu.iroOf(def.Iro2)
 	local chushin = ichiOf(kijun, uchi.chushin)
-	dogu.hirogaruWa(
-		def,
-		CFrame.new(chushin + Vector3.new(0, 0.2, 0)),
-		uchi.hankei,
-		dogu.iroOf(def.Iro),
-		WA_FUTOSA,
-		WA_TOUMEI
+	-- 打った所の閃光（木槌の頭と地面の接点。前は白い輪で、地割れの始まりを覆っていた）
+	KataKazari.senko(
+		dogu,
+		chushin + Vector3.new(0, 0.5, 0),
+		HIBI_IRO,
+		math.max(uchi.hankei, UCHI_SENKO_MIN) * UCHI_SENKO,
+		UCHI_SENKO_BYO,
+		UCHI_SENKO_OKU,
+		KataKazari.E.SHOGEKI
 	)
 	dogu.chirasu(chushin + Vector3.new(0, 0.6, 0), dogu.KEMURI, iro2, def.Kazu * 2, KEMURI_OKISA, KEMURI_HAYASA)
 	-- 衝撃が箱の先へ走る土煙（祓え打ち）
@@ -148,13 +171,79 @@ local function nagi(dogu: Dogu, bamen: Bamen)
 	local kijun = kijunOf(bamen.root, bamen.ashimoto)
 	-- 弧の部品は右の端から並ぶので、上下を返して左の端から走らせる（左右が入れ替わる）
 	local base = kijun * CFrame.new(0, katachi.takasa, 0) * CFrame.Angles(0, 0, math.pi)
-	local parts = dogu.waWoTsukuru(math.max(math.floor(def.Kazu), 3), dogu.iroOf(def.Iro))
-	koWoHashiraseru(dogu, def, parts, base, katachi.hankei, 0, katachi.hiraki)
+	-- 左から右へ走る衝撃の帯。Nobi 秒で走り、Nokori 秒で消える
+	local obi = KataKazari.koObi(
+		dogu,
+		base,
+		katachi.hankei * NAGI_HANKEI,
+		0,
+		katachi.hiraki,
+		NAGI_HABA0,
+		NAGI_HABA1,
+		KataKazari.E.OMOI,
+		NAGI_IRO,
+		0.6
+	)
+	dogu.tasu({
+		hajime = os.clock(),
+		nagasa = KataEnshutsu.nagasaOf(def),
+		koshin = function(t: number)
+			local _, kosa = KataEnshutsu.hirogariOf(def, t)
+			KataKazari.obiWoMiseru(obi, math.clamp(t / def.Nobi, 0, 1), dogu.toumeiOf(NAGI_TOUMEI, kosa or 0))
+		end,
+		kesu = function()
+			obi.dai:Destroy()
+		end,
+	})
 	local owari = kijun * CFrame.Angles(0, -katachi.hiraki / 2, 0) * Vector3.new(0, 1, -katachi.hankei)
 	dogu.chirasu(owari, dogu.KEMURI, dogu.iroOf(def.Iro2), 6, KEMURI_OKISA * 0.7, KEMURI_HAYASA)
 end
 
 -- 呪いの釘の予備動作: 胸の前で釘を打つ火花を 3 度
+-- 祓え打ちの溜め。木槌の頭へ呪符が集まる（溜めの終わりへ向けて増える）
+local function haraeTameru(dogu: Dogu, bamen: Bamen)
+	local dai = dogu.buhin(Vector3.one * OFUDA_HANKEI * 2, Color3.new(1, 1, 1), 1)
+	dai.Shape = Enum.PartType.Ball
+	local jumyo = 0.5
+	local fuda = ArashiDogu.tsubu(dai, {
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, OFUDA_OKISA * 0.5),
+			NumberSequenceKeypoint.new(0.3, OFUDA_OKISA),
+			NumberSequenceKeypoint.new(1, OFUDA_OKISA * 0.7),
+		}),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.2, 0),
+			NumberSequenceKeypoint.new(0.85, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Lifetime = NumberRange.new(jumyo),
+		Speed = NumberRange.new(OFUDA_HANKEI / jumyo),
+		Rotation = NumberRange.new(-50, 50),
+		RotSpeed = NumberRange.new(-260, 260),
+		Shape = Enum.ParticleEmitterShape.Sphere,
+		ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward,
+		ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface,
+		Rate = 0,
+		Enabled = true,
+	}, OFUDA)
+	local yobi = bamen.timeline.Startup
+	local model = bamen.model
+	local atama: BasePart? = nil
+	bamen.jotai.koshin = function(t: number, root: BasePart)
+		if not atama then
+			local buki = model:FindFirstChild("Buki")
+			local found = if buki then buki:FindFirstChild("Dou", true) else nil
+			atama = if found and found:IsA("BasePart") then found else nil
+		end
+		dai.Position = if atama then atama.Position else root.Position + Vector3.new(0, 3, 0)
+		fuda.Rate = if t < yobi then OFUDA_KAZU * (0.25 + 0.75 * t / yobi) else 0
+	end
+	table.insert(bamen.jotai.kesu, function()
+		dai:Destroy()
+	end)
+end
+
 local function kugiWoUtsu(dogu: Dogu, bamen: Bamen)
 	local def = bamen.def
 	local jikoku = SeoriEnshutsu.kugiUchiOf(bamen.timeline.Startup)
@@ -392,7 +481,7 @@ end
 return {
 	SeoriUchi = { atari = furiorosuDake },
 	SeoriKuiuchi = { atari = furiorosuDake },
-	SeoriHarae = { atari = furiorosuDake },
+	SeoriHarae = { hajime = haraeTameru, atari = furiorosuDake },
 	SeoriNagi = {
 		atari = function(dogu: Dogu, bamen: Bamen)
 			nagi(dogu, bamen)

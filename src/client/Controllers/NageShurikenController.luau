@@ -38,7 +38,7 @@
 --   型をやめたら消す）を見張り、その時刻に右手の関節の位置から判定の直線の端へ飛ばす（ShurikenMitame.kataMichiOf。壁に遮られる
 --   型は壁の手前の端まで）。手裏剣の Attribute の Waza は「Kata」で、Folder の Attribute の Kata に出した数を書く（Kaisu より前）。
 --   サーバーが投げなかったと知らせたら（KataNageYameta に投げるはずだった時刻）、待っていれば出さず、描いていれば消す（Torikeshi）
--- - 宙に書いた字（Moji。#487。イチヤのチャージ）は、字の画（判定の Ji。形は MojiKaku、値は Kata 節の Moji）を組んで、型の見た目が
+-- - 宙に書いた字（Moji。#487。イチヤのチャージ）は、明朝体の字の札（判定の Ji。MojiSho。値は Kata 節の Moji。#555）を、型の見た目が
 --   字を書いた所（ShurikenMitame.mojiMotoOf）から水平に飛ばす。Model の名前は NageMoji、Folder の Attribute の Moji に出した数
 -- - 飛ぶ物は判定の Mitame で選ぶ（#293。ShurikenMitame.tobuOf）。Shuriken は武器の手裏剣のモデル、Kitsunebi は狐火の光る玉で、
 --   青白い Neon の芯の玉を薄い光の玉で包み、PointLight・尾（Trail）・火の粉（ParticleEmitter）を付けたものをここで部品から組む
@@ -70,6 +70,7 @@ local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local MojiKaku = require(ReplicatedStorage.Shared.MojiKaku)
 local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
+local MojiSho = require(script.Parent.Parent.MojiSho)
 
 local NageShurikenController = {}
 
@@ -86,6 +87,7 @@ local OTONAMI_NAME = "NageOtonami"
 -- 宙に書いた字（#487）の Model の名前と、字の芯（見えない部品。字の真ん中）の名前
 local MOJI_NAME = "NageMoji"
 local MOJI_SHIN = "Shin"
+local MOJI_FUDA = "Fuda"
 local FOLDER_NAME = "ShurikenMitame"
 -- 個体を置くフォルダ（JoninKotaiService.FOLDER）
 local KOTAI_FOLDER = "JoninKotai"
@@ -387,8 +389,8 @@ local function otonamiOf(haba: number): Model
 	return model
 end
 
--- 宙に書いた字 ji の写す元（#487）。字の真ん中の見えない芯に、字の画（光る材質の棒。前から読む向き。形は MojiKaku）を並べる。
--- 型の見た目（KataEgaku/Ichiya.luau）が書いた字と同じ形・大きさ・色。値は Config.luau の Kata 節の Moji。表に無い字は nil
+-- 宙に書いた字 ji の写す元（#487）。字の真ん中の見えない芯に、明朝体の字の札（MojiSho。前からも後ろからも読める。#555）を置く。
+-- 型の見た目（KataEgaku/Ichiya.luau）が書いた字と同じ札・大きさ・色。値は Config.luau の Kata 節の Moji。字の表（MojiKaku）に無い字は nil
 local function mojiOf(ji: string?): Model?
 	local list = MojiKaku.narabeOf(ji)
 	if not ji or not list then
@@ -404,14 +406,11 @@ local function mojiOf(ji: string?): Model?
 	local shin = tamaOf(MOJI_SHIN, 0.2, iroOf(def.IroNami[1]), 1)
 	shin.Shape = Enum.PartType.Block
 	shin.Parent = model
-	for index, kaku in list do
-		local x, y, nagasa, katamuki = MojiKaku.okiOf(kaku, def.Okisa, true)
-		local part = tamaOf(`Kaku{index}`, 1, iroOf(def.IroNami[(index - 1) % #def.IroNami + 1]), def.Tomei)
-		part.Shape = Enum.PartType.Block
-		part.Size = Vector3.new(def.Futosa, nagasa, def.Futosa)
-		part.CFrame = CFrame.new(x, y, 0) * CFrame.Angles(0, 0, katamuki)
-		part.Parent = model
-	end
+	local fuda = tamaOf(MOJI_FUDA, 1, iroOf(def.IroNami[1]), 1)
+	fuda.Shape = Enum.PartType.Block
+	MojiSho.haru(fuda, ji)
+	MojiSho.miseru(fuda, 1, def.Tomei)
+	fuda.Parent = model
 	model.PrimaryPart = shin
 	mojiMoto[ji] = model
 	return model

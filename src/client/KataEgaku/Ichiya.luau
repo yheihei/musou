@@ -8,7 +8,8 @@
 --   Nokori 秒で薄れる。書いた所に墨の粒とひと粒のきらめき
 -- - 3 段目（一筆書き）: 予備動作の間に、体の前の宙へ字の全部の画を順に書き（体の向きについて回る）、当たりで判定の直線に
 --   沿って前へ走り、端の手前で薄れる。型をやめたら書きかけの字は消す
--- - チャージ（大筆の一文字。#487）: 予備動作の始めに、飛ぶ字と同じ所（ShurikenMitame.mojiMotoOf）へ判定の Ji の字を素早く書き
+-- - チャージ（大筆の一文字。#487）: 予備動作の始めに、飛ぶ字と同じ所（ShurikenMitame.mojiMotoOf）へ判定の Ji の字を明朝体の札
+--   （MojiSho。#555。読む人から見た左から右へ現れる）で素早く書き
 --   （Kata 節の Moji の KakuHajime・KakuByo。体の向きについて回る）、当たりで消す（飛ぶ字は NageShurikenController が同じ所から
 --   飛ばす）。当たりで墨の粒とカメラの小さな揺れ
 -- - 乱舞の文字の嵐（#549。わいへい 2026-12-15「無数の文字の嵐が起きるかんじ」）: 筆で書いたいろは歌の字が、体の周りの三重の竜巻に
@@ -26,6 +27,7 @@ local MojiKaku = require(ReplicatedStorage.Shared.MojiKaku)
 local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
 local ArashiDogu = require(script.Parent.Parent.ArashiDogu)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
+local MojiSho = require(script.Parent.Parent.MojiSho)
 
 type Dogu = KataEgakuDogu.Dogu
 type Bamen = KataEgakuDogu.Bamen
@@ -147,11 +149,18 @@ end
 -- 3 段目の予備動作: 体の前の宙へ字の全部の画を順に書く（体の向きについて回る）。書いた字は当たりで走らせる（hashiru）
 local function kakiHajime(dogu: Dogu, bamen: Bamen, katachi: Katachi)
 	local def = bamen.def
-	local list = IchiyaEnshutsu.kakuOf(katachi, IchiyaEnshutsu.jiOf(def, 1, bamen.kata))
+	local ji = IchiyaEnshutsu.jiOf(def, 1, bamen.kata)
+	local list = IchiyaEnshutsu.kakuOf(katachi, ji)
 	if not list then
 		return
 	end
-	local parts = kakuWoTsukuru(dogu, def, #list, katachi.tobu)
+	-- 飛ぶ字に替わる型は、飛ぶ字と同じ明朝体の札 1 枚で書く（MojiSho。#555）。ほかは画の棒
+	local fuda: Part? = nil
+	if katachi.tobu and ji then
+		fuda = dogu.buhin(Vector3.new(SAISHO, SAISHO, SAISHO), dogu.iroOf(def.Iro2), 1)
+		MojiSho.haru(fuda :: Part, ji)
+	end
+	local parts = if fuda then { fuda } else kakuWoTsukuru(dogu, def, #list, katachi.tobu)
 	-- 飛ぶ字に替わる型は、表の秒で素早く書く。ほかは予備動作の KAKU_WARIAI までに書く
 	local moji = Config.Kata.Moji
 	local kakuHajime = if katachi.tobu then moji.KakuHajime else 0
@@ -166,7 +175,12 @@ local function kakiHajime(dogu: Dogu, bamen: Bamen, katachi: Katachi)
 		local men = if katachi.tobu
 			then mojiMenOf(root, muki)
 			else menOf(root, ashimoto, muki, katachi.mae, katachi.takasa)
-		oku(parts, list, katachi, men, t - kakuHajime, kakuByo, tomeiOf(katachi))
+		if fuda then
+			fuda.CFrame = men
+			MojiSho.miseru(fuda, (t - kakuHajime) / math.max(kakuByo, 0.01), tomeiOf(katachi))
+		else
+			oku(parts, list, katachi, men, t - kakuHajime, kakuByo, tomeiOf(katachi))
+		end
 	end
 	-- 型をやめたら書きかけの字を消す（走らせた字は走る見た目が消す）
 	table.insert(jotai.kesu, function()

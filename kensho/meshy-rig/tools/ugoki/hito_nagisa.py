@@ -10,7 +10,7 @@
 
 from hito import K, P, Clip
 from hito_clips import MAE_SHITA, SOTO_SHITA, UE_UCHI, furi_no_karada, kamae, mawaru
-from hito_fumikomi import fumikomu
+from hito_fumikomi import aida, fumikomu
 
 # 手の向き（指の向き, 掌の向く向き）。o 外・u 上・f 前
 DAKU = ((-0.2, 0.95, 0.2), (-0.95, -0.2, -0.1))  # 巻物を胸の前に縦に抱える右手（指は上、掌は内）
@@ -87,45 +87,121 @@ def nagisa(h):
         memo="凪紗の通常 3 段目（NagisaMakiuchi）。巻き打ち。広げた巻物を両手で右の腰へ巻き戻しながら低く沈んでひねり、左足を大きく踏み込んで両手で前へまっすぐ打ち出す。伸ばし切った低い姿を残す", mae=harai)
 
     # ----- チャージ（NagisaKagenui。2.4 秒、1.2 で当たる。足元の円 半径 12）影縫い -----
-    # 片膝をついて巻物を前の地面へ広げ、胸の前で両手の印を結んで顔を伏せて溜め、両の掌を巻物へ打ちつけて影を噴き上げ、
-    # 噴き上がる影と一緒に両腕を左右の上へ払い上げて伸び上がる。払った姿を残して身を縮める
-    k_hirogeru = M(P(
-        sugu, hy=-0.42, hz=0.06, hpitch=24, cpitch=18, hdpitch=14,
-        ro=0.0, ru=-0.82, rf=0.48, relb=40, relbz=0.0,
-        lo=0.0, lu=-0.82, lf=0.48, lelb=40, lelbz=0.0,
-        lgf=0.3, rgf=-0.34, rgp=60, lgy=4, rgy=10,
+    # 身を縮めて右足を上げて後ろへ引き、片膝をついて巻物を前の地面へ置く。右手で巻物を前へ押し広げ（体も前へ伸びる）、0.9 で
+    # 鋭く身を起こして胸の前に両手の印を結ぶ。そのまま頭を伏せて背を丸め、膝へ沈み込んで溜める。1.1 から腰を折り、両手を一度
+    # 顔の前へ上げてから、1.2 に両の掌を巻物へ打ちつける（腰 → 胸 → 腕の順）。肘が潰れて頭と肩が掌の上へ落ち、噴き上がる影に
+    # 引かれるように両手 → 胸 → 頭の順に跳ね上がって反る。腕は外へ開いて下り、片膝のまま沈んで顔だけを相手へ上げて残す。
+    # 巻物を引き寄せ、右足を引き付けて立つ（2026-12-15 の手直し。#554）
+    k_l0, k_ly = tachi["lgf"], tachi["lgy"]
+    k_hiza = -0.56  # 後ろへ引いて膝をついた右足（つま先を立てる）
+
+    def k_ashi(r=k_hiza, ru_=0.0, rp=62, ry=10):
+        # 左足は立ちの所に着けたまま動かさない。右足だけを上げて運ぶ
+        return dict(lgf=k_l0, lgu=0.0, lgp=0.0, lgy=k_ly, rgf=r, rgu=ru_, rgp=rp, rgy=ry)
+
+    # 巻物を前の地面へ置く姿
+    k_oku = M(P(
+        sugu, hy=-0.5, hz=-0.2, hpitch=20, cpitch=16, hdpitch=16,
+        ro=-0.06, ru=-0.8, rf=0.34, relb=40, relbz=0.0,
+        lo=-0.04, lu=-0.8, lf=0.3, lelb=40, lelbz=0.0,
+        **k_ashi(),
     ), r=MAE_SHITA, l=MAE_SHITA)
+    # 右手で巻物を前へ押し広げた姿: 右肩から前へ伸び、左手は手前の端を押さえる
+    k_hirogeru = M(P(
+        k_oku, hyaw=4, cyaw=16, hy=-0.53, hz=-0.1, hpitch=30, cpitch=22, hdpitch=8,
+        ro=-0.04, ru=-0.7, rf=0.66, relb=40,
+        lo=0.0, lu=-0.8, lf=0.28,
+    ), r=MAE_SHITA, l=MAE_SHITA)
+    # 胸の前で印を結んだ姿: 膝の上へ身を起こす
     k_in = M(P(
-        sugu, hy=-0.5, hz=0.02, hpitch=14, cpitch=12, hdpitch=20,
+        k_oku, hy=-0.46, hz=-0.22, hpitch=9, cpitch=6, hdpitch=12,
         ro=-0.4, ru=-0.3, rf=0.5, relb=40, relbz=0.0,
         lo=-0.4, lu=-0.36, lf=0.48, lelb=40, lelbz=0.0,
-        lgf=0.3, rgf=-0.36, rgp=64, lgy=4, rgy=10,
     ), r=UE_UCHI, l=UE_UCHI)
+    # 印のまま頭を伏せ、背を丸めて膝へ沈み込んだ姿
+    k_komoru = P(k_in, hy=-0.535, hz=-0.2, hpitch=17, cpitch=21, hdpitch=31, ru=-0.26, lu=-0.32, rf=0.44, lf=0.42)
+    # 腰を折りながら、両手を顔の前へ上げて掌を開いた姿（胸は一度起きる）
+    k_ageru = P(
+        k_komoru, hy=-0.515, hz=-0.15, hpitch=28, cpitch=5, hdpitch=8,
+        ro=-0.26, ru=-0.02, rf=0.5, relb=70, lo=-0.26, lu=-0.06, lf=0.48, lelb=70,
+        rtw=-25, rwf=-62, rws=8, ltw=-27, lwf=-64, lws=8,
+    )
+    # 両の掌を巻物へ打ちつけた姿
     k_utsu = M(P(
-        sugu, hy=-0.54, hz=0.08, hpitch=30, cpitch=22, hdpitch=10,
-        ro=0.06, ru=-0.86, rf=0.4, relb=50, relbz=0.0,
-        lo=0.06, lu=-0.86, lf=0.4, lelb=50, lelbz=0.0,
-        lgf=0.3, rgf=-0.36, rgp=64, lgy=4, rgy=10,
+        k_oku, hy=-0.56, hz=-0.1, hpitch=33, cpitch=25, hdpitch=10,
+        ro=0.08, ru=-0.84, rf=0.44, relb=50, relbz=0.0,
+        lo=0.08, lu=-0.84, lf=0.44, lelb=50, lelbz=0.0,
     ), r=MAE_SHITA, l=MAE_SHITA)
-    k_harau = M(P(
-        sugu, hy=-0.12, hz=0.04, hpitch=-2, cpitch=-8, hdpitch=-12,
-        ro=0.62, ru=0.5, rf=0.4, relb=70, relbz=0.2,
-        lo=0.62, lu=0.5, lf=0.4, lelb=70, lelbz=0.2,
-        lgf=0.12, rgf=-0.12, lgo=0.08, rgo=0.08, rgp=20, lgy=8, rgy=8,
-    ), r=((0.6, 0.7, 0.4), (0.3, 0.3, -0.9)), l=((0.6, 0.7, 0.4), (0.3, 0.3, -0.9)))
+    # 肘が潰れた姿: 掌は地面に残り、頭と肩が掌の上へ落ちる
+    k_tsubure = P(
+        k_utsu, hy=-0.6, hz=-0.07, hpitch=37, cpitch=31, hdpitch=20,
+        ro=0.14, ru=-0.72, rf=0.4, relb=95, lo=0.14, lu=-0.72, lf=0.4, lelb=95,
+    )
+    # 影に引かれて跳ね上がった姿: 両腕が頭の上の外へ、胸が反って顔が上がる（膝はついたまま腰が浮く）
+    k_hane = P(
+        k_oku, hy=-0.36, hz=-0.24, hpitch=-5, cpitch=-17, hdpitch=-22,
+        ro=0.4, ru=0.84, rf=0.2, relb=70, relbz=0.2, rtw=-30, rwf=-16, rws=0,
+        lo=0.4, lu=0.84, lf=0.2, lelb=70, lelbz=0.2, ltw=-30, lwf=-16, lws=0,
+        **k_ashi(rp=54),
+    )
+    # 腕が外へ開いた姿
+    k_hiraku = P(
+        k_oku, hy=-0.43, hz=-0.22, hpitch=2, cpitch=-9, hdpitch=-14,
+        ro=0.88, ru=0.28, rf=0.06, relb=70, relbz=0.3, rtw=-25, rwf=-4, rws=-10,
+        lo=0.88, lu=0.28, lf=0.06, lelb=70, lelbz=0.3, ltw=-25, lwf=-4, lws=-10,
+    )
+    # 片膝のまま沈み、腕を外の低い所へ下ろして顔だけを相手へ上げた姿
+    k_nokoru = M(P(
+        k_oku, hy=-0.5, hz=-0.2, hpitch=12, cpitch=8, hdpitch=-8,
+        ro=0.66, ru=-0.5, rf=0.14, relb=50, relbz=0.3,
+        lo=0.66, lu=-0.5, lf=0.14, lelb=50, lelbz=0.3,
+    ), r=SOTO_SHITA, l=SOTO_SHITA)
+    k_hikiyoseru = M(P(
+        k_oku, hy=-0.47, hz=-0.16, hpitch=18, cpitch=14, hdpitch=10,
+        ro=-0.08, ru=-0.74, rf=0.46, relb=40,
+        lo=-0.06, lu=-0.72, lf=0.34,
+    ), r=MAE_SHITA, l=MAE_SHITA)
     kagenui = Clip("NagisaKagenui", 2.4, [
         K(0.0, tachi),
-        K(0.3, k_hirogeru),
-        K(0.48, k_hirogeru, hy=-0.46, ru=-0.84, lu=-0.84, rf=0.5, lf=0.5),
-        K(0.7, k_in),
-        K(1.05, k_in, hy=-0.53, hdpitch=26, cpitch=16),
+        # 身を縮めて左脚に乗り、右足を上げて後ろへ引く
+        K(0.1, aida(tachi, k_oku, 0.2, 0.25, 0.1, hx=0.03, hz=-0.02), **k_ashi((tachi["rgf"] + k_hiza) * 0.4, ru_=0.1, rp=24, ry=8)),
+        K(0.2, aida(tachi, k_oku, 0.6, 0.55, 0.35, hx=0.01), **k_ashi(k_hiza, rp=38)),
+        # 膝をつき、巻物を地面へ置く（重さを膝で受けて少し沈む）
+        K(0.34, k_oku, hy=-0.54),
+        K(0.44, k_oku),
+        # 右手で巻物を前へ押し広げる
+        K(0.66, k_hirogeru),
+        K(0.71, k_hirogeru, hy=-0.535, rf=0.67),
+        # 鋭く身を起こして印を結ぶ
+        K(0.79, aida(k_hirogeru, k_in, 0.6, 0.5, 0.35, False)),
+        K(0.87, k_in),
+        K(0.91, k_in, hy=-0.465),
+        # 頭を伏せ、背を丸めて沈み込み、止まる
+        K(1.01, k_komoru),
+        K(1.085, k_komoru, hy=-0.54, hdpitch=32),
+        # 腰を折りながら両手を顔の前へ上げ、打ちつける。腰が先、胸、腕の順
+        K(1.13, k_ageru),
+        K(1.152, aida(k_ageru, k_utsu, 0.5, 0.25, 0.2, False)),
+        K(1.172, aida(k_ageru, k_utsu, 0.78, 0.55, 0.5, False)),
+        K(1.188, aida(k_ageru, k_utsu, 0.94, 0.82, 0.8, False)),
         K(1.2, k_utsu),
-        K(1.3, k_utsu, hy=-0.5),
-        K(1.48, k_harau),
-        K(1.95, k_harau, hy=-0.14, ru=0.46, lu=0.46),
-        K(2.2, tachi, hy=-0.06, cpitch=10, hdpitch=14),
+        # 肘が潰れ、頭と肩が掌の上へ落ちる
+        K(1.27, k_tsubure),
+        # 影に引かれるように、両手 → 胸 → 頭の順に跳ね上がる（手は手首から引かれ、指が遅れて付いて行く）
+        K(1.35, aida(k_tsubure, k_hane, 0.3, 0.3, 0.62), hdpitch=6, rwf=40, lwf=40),
+        K(1.46, k_hane),
+        # 腕が外へ開いて下り、体が膝へ沈む
+        K(1.6, k_hiraku),
+        K(1.77, k_nokoru, hdpitch=14),
+        # 片膝のまま顔だけを相手へ上げて残す
+        K(1.9, k_nokoru, hy=-0.49),
+        K(1.98, k_nokoru, hy=-0.495),
+        # 巻物を引き寄せて胸へ抱え直し、右足を引き付けて立つ
+        K(2.08, k_hikiyoseru),
+        K(2.18, aida(k_hikiyoseru, tachi, 0.45, 0.45, 0.6, hy=-0.3, hz=-0.08, hx=0.03), **k_ashi((tachi["rgf"] + k_hiza) * 0.55, ru_=0.1, rp=24, ry=8)),
+        K(2.29, aida(k_hikiyoseru, tachi, 0.85, 0.85, 0.92, hy=-0.1), **k_ashi(tachi["rgf"], rp=6, ry=tachi["rgy"])),
         K(2.4, tachi),
-    ], utsu=1.2, memo="凪紗のチャージ（NagisaKagenui）。影縫い。片膝をついて巻物を前の地面へ広げ、両手の印を結んで顔を伏せて溜め、両の掌を巻物へ打ちつけて影を噴き上げ、両腕を左右の上へ払い上げて伸び上がる")
+    ], utsu=1.2, furi=(1.27, 1.5), fps=60, lag=dict(hips=-0.02, chest=-0.01, head=0.02), memo="凪紗のチャージ（NagisaKagenui）。影縫い。右足を引いて片膝をつき、巻物を前の地面へ押し広げ、鋭く身を起こして両手の印を結び、頭を伏せて沈み込む。両の掌を巻物へ打ちつけて肘が潰れ、噴き上がる影に引かれて両腕と胸が跳ね上がる。片膝のまま顔だけ上げて残す")
 
     # ----- 影分身の術（NagisaKagebunshin。1.6 秒。判定なし。予備動作の終わりの 1.0 に写しが出る）-----
     # 巻物を口にくわえ（右手を口の前へ）、胸の前で両手の印を結んで身を縮めて念じ、1.0 で足を開いて印を顔の前へ突き上げる

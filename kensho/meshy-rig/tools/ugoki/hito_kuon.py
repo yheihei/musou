@@ -109,47 +109,129 @@ def kuon(h):
     ], utsu=0.6, fps=60, lag=dict(hips=-0.02, chest=-0.01, head=0.02), ashi=fumikaeru(z_hajime, P(tachi, lgp=20, rgp=26), 0.34), memo="久遠の通常 3 段目（KuonHaze）。鬼火爆ぜ。両手を頭の上へ跳ね上げて鬼火を掲げ、深くしゃがみながら両の掌で足元の地面へ叩き落とす。四つ足の低い姿で残り、後ろへ軽く跳び退く")
 
     # ----- チャージ（KuonOnibiWa。2.4 秒、1.2 で当たる。足元の円 半径 12）鬼火の輪 -----
-    # 両の掌を上へ向けて腰の前で鬼火をすくい、両腕を左右へ広げてつま先でひと回りして鬼火を体の周りに巡らせ、正面で両手を胸の前へ
-    # 寄せて縮こまって溜め、1.2 で両腕を左右へ弾き開いて鬼火を外へ弾く。開いた姿を残す
+    # 猫が縮んで弾ける（2026-12-15 の手直し。#554）。右へ体を巻いて鬼火をすくい、左足を体の真下へ寄せて、そのつま先を軸に右足を
+    # 畳んでひと回りする（両腕は回りに遅れてらせんに開く。右手は低くから高く、左手は高くから低く）。右足、左足の順に広く着いて
+    # 両腕を胸に抱え込んで丸くなり、1.1 でもう一段沈んで踵を浮かす。1.2 で踵を踏み鳴らして背を伸ばし、腰 → 胸 → 両腕の順に
+    # 左右へ弾き開く（指は腕より遅れて開く）。反ってから小さく沈み、右の前足を頬の横へ上げて獲物を見下ろし、足を寄せて構える。
+    # 足は上げて運ぶ（前は回る体と一緒に両足が地面を滑っていた。滑り 3.9・2.9）
+    # w_sukuu と w_chijimu は乱舞（KuonRanbu）も使う姿。変えない
     w_sukuu = M(P(
         sugu, hy=-0.16, hpitch=14, cpitch=10, hdpitch=8,
         ro=-0.16, ru=-0.56, rf=0.5, relb=35, relbz=0.0,
         lo=-0.16, lu=-0.56, lf=0.5, lelb=35, lelbz=0.0,
     ), r=UE, l=UE)
-
-    def w_mau(spin, takasa):
-        return M(P(
-            sugu, hy=takasa, hpitch=2, cpitch=-4, hdpitch=-6, spin=spin,
-            ro=0.82, ru=-0.1, rf=0.36, relb=70, relbz=0.2,
-            lo=0.82, lu=-0.1, lf=0.36, lelb=70, lelbz=0.2,
-            lgf=0.04, rgf=-0.04, lgp=26, rgp=26, lgy=8, rgy=8,
-        ), r=((0.9, 0.1, 0.3), (0, 1, 0)), l=((0.9, 0.1, 0.3), (0, 1, 0)))
-
     w_chijimu = M(P(
         sugu, spin=360, hy=-0.3, hpitch=20, cpitch=16, hdpitch=12,
         ro=-0.3, ru=-0.4, rf=0.48, relb=40, relbz=0.0,
         lo=-0.3, lu=-0.44, lf=0.46, lelb=40, lelbz=0.0,
         lgo=0.06, rgo=0.06, rgp=20, lgp=20,
     ), r=MAEASHI, l=MAEASHI)
+
+    # 軸足（左）の親指の付け根を、回る軸（腰の真下）に置く足のずれ。ここに着けた足は、体が回っても地面の上を動かない
+    yasumi = h.rig.rest_pos
+    jiku = (-(yasumi["LeftToeBase"][0] - yasumi["Hips"][0]) / h.leg, -(yasumi["LeftToeBase"][2] - yasumi["Hips"][2]) / h.leg)
+    l_tachi, r_tachi = (0.0, tachi["lgf"]), (0.0, tachi["rgf"])  # 構えの足（外・前）
+    l_hiro, r_hiro = (0.1, 0.12), (0.12, -0.12)  # 縮こまって弾く間の、広く開いた足
+    r_tatamu = (-0.06, -0.02)  # 回る間、軸足の膝の横へ畳む右足
+
+    def w_ashi(l, r, lu=0.0, ru_=0.0, lp=0.0, rp=0.0):
+        return dict(lgo=l[0], lgf=l[1], lgu=lu, lgp=lp, lgy=6, rgo=r[0], rgf=r[1], rgu=ru_, rgp=rp, rgy=14)
+
+    # 右へ体を巻いて、右の腰の横の低い所で鬼火をすくう（回る前の引き）
+    # 手の向きは角度で直に書く（掌を上へ返し切る向きを解くと、前腕のねじりが限界まで行って次の姿との間で裏返る）
+    w_hiki = P(
+        sugu, hy=-0.2, hyaw=-18, cyaw=-22, hpitch=14, cpitch=10, hdpitch=2,
+        ro=0.3, ru=-0.62, rf=0.3, relb=35, relbz=0.2, rtw=70, rwf=20, rws=0,
+        lo=-0.36, lu=-0.5, lf=0.5, lelb=40, lelbz=0.0, ltw=80, lwf=20, lws=0,
+    )
+
+    def w_mau(spin, hy, r, l, hyaw=0.0, cyaw=0.0, tw=70.0, **over):
+        # 両腕を外へ伸ばし、掌を前・上へ向けて鬼火を巡らせる。肘は下・後ろ
+        return P(
+            P(sugu, hpitch=2, cpitch=-4, hdpitch=-6), spin=spin, hy=hy, hyaw=hyaw, cyaw=cyaw,
+            ro=r[0], ru=r[1], rf=r[2], relb=30, relbz=0.4, rtw=tw, rwf=-10, rws=0,
+            lo=l[0], lu=l[1], lf=l[2], lelb=30, lelbz=0.4, ltw=tw, lwf=-10, lws=0, **over,
+        )
+
+    w_tomaru = w_mau(360, -0.14, (0.3, 0.26, 0.56), (0.34, -0.26, 0.5), hyaw=10, cyaw=18, tw=20.0, hpitch=8, cpitch=4, hdpitch=0)
+    # 両腕を胸に抱え込んで丸くなる（右手が上、左手が下で重ねる）
+    w_kakae = M(P(
+        sugu, spin=360, hy=-0.3, hyaw=-6, cyaw=4, hpitch=22, cpitch=18, hdpitch=10, hdroll=6,
+        ro=-0.4, ru=-0.3, rf=0.42, relb=40, relbz=0.0,
+        lo=-0.42, lu=-0.44, lf=0.4, lelb=40, lelbz=0.0,
+    ), r=MAEASHI, l=MAEASHI)
+    # もう一段沈んで踵を浮かす。顔だけ上げて獲物を見る
+    w_tame = P(w_kakae, hy=-0.4, hpitch=27, cpitch=23, hdpitch=-4, hdroll=0, ru=-0.27, rf=0.36, lu=-0.4, lf=0.35)
+    # 踵を踏み鳴らして背を伸ばし、両腕を左右へ弾き開く（右を高く、左を低く）
     w_hajiku = M(P(
-        sugu, spin=360, hy=-0.14, hz=0.02, hpitch=0, cpitch=-8, hdpitch=-10,
-        ro=0.86, ru=0.06, rf=0.3, relb=60, relbz=0.4,
-        lo=0.86, lu=0.06, lf=0.3, lelb=60, lelbz=0.4,
-        lgo=0.14, rgo=0.14, lgy=12, rgy=12,
+        sugu, spin=360, hy=-0.1, hz=0.02, hyaw=4, cyaw=-4, hpitch=-3, cpitch=-13, croll=6, hdpitch=-12,
+        ro=0.86, ru=0.26, rf=0.14, relb=65, relbz=0.4,
+        lo=0.9, lu=-0.06, lf=0.18, lelb=65, lelbz=0.4,
     ), r=HIRAKU, l=HIRAKU)
+    w_soru = P(w_hajiku, hy=-0.05, hpitch=-6, cpitch=-19, hdpitch=-18, ru=0.34, rf=-0.04, lu=0.02, lf=0.0)
+    w_ukeru = M(P(
+        sugu, spin=360, hy=-0.22, hyaw=2, cyaw=-2, hpitch=8, cpitch=0, croll=2, hdpitch=-2,
+        ro=0.76, ru=-0.16, rf=0.2, relb=50, relbz=0.3,
+        lo=0.74, lu=-0.36, lf=0.2, lelb=45, lelbz=0.3,
+    ), r=HIRAKU, l=SOTO_SHITA)
+    # 左脚に乗って右の肩を上げ、右の前足を頬の横へ上げて、首をかしげて獲物を見下ろす
+    w_miorosu = M(P(
+        sugu, spin=360, hx=0.05, hy=-0.14, hyaw=-10, cyaw=-6, hroll=-4, hpitch=6, cpitch=4, croll=-8, hdpitch=10, hdroll=-12, hdyaw=-6,
+        ro=0.06, ru=0.06, rf=0.5, relb=60, relbz=0.0,
+        lo=0.3, lu=-0.74, lf=0.24, lelb=40, lelbz=0.2,
+    ), r=MAEASHI, l=SOTO_SHITA)
+    w_owari = mawaru(tachi, 360)
+
+    def w_te(a, b, w):
+        # 手の向き（ねじりと手首）だけを、姿 a から b へ w だけ進めた値。指は腕より遅れて開く
+        return {c: a[c] + (b[c] - a[c]) * w for c in ("rtw", "rwf", "rws", "ltw", "lwf", "lws")}
+
     onibiwa = Clip("KuonOnibiWa", 2.4, [
         K(0.0, tachi),
-        K(0.22, w_sukuu),
-        K(0.42, w_mau(90, -0.06)),
-        K(0.62, w_mau(210, -0.04)),
-        K(0.82, w_mau(330, -0.06)),
-        K(0.95, w_chijimu),
-        K(1.12, w_chijimu, hy=-0.34, cpitch=20),
-        K(1.2, w_hajiku),
-        K(1.32, w_hajiku, hy=-0.16, ru=0.1, lu=0.1),
-        K(1.95, w_hajiku, hy=-0.14, ru=-0.1, lu=-0.1),
-        K(2.4, mawaru(tachi, 360)),
-    ], utsu=1.2, memo="久遠のチャージ（KuonOnibiWa）。鬼火の輪。両の掌で腰の前の鬼火をすくい、両腕を広げてつま先でひと回りして巡らせ、正面で縮こまって溜め、両腕を左右へ弾き開いて鬼火を外へ弾く")
+        # 右へ巻いてすくいながら、左足を上げて体の真下（回る軸）へ寄せる
+        K(0.04, aida(tachi, w_hiki, 0.3, 0.2, 0.1), **w_ashi(l_tachi, r_tachi, lu=0.09, rp=20)),
+        K(0.12, aida(tachi, w_hiki, 0.8, 0.7, 0.6), **w_ashi(jiku, r_tachi, lu=0.09, lp=10, rp=24)),
+        K(0.16, w_hiki, **w_ashi(jiku, r_tachi, lp=14, rp=34)),
+        # 右足で蹴って浮かせ、左のつま先を軸に回る。腰が先に回り、両腕は遅れて開く
+        K(0.2, P(w_hiki, hy=-0.16, hyaw=-8, cyaw=-18), **w_ashi(jiku, r_tachi, ru_=0.06, lp=24, rp=44)),
+        K(0.3, w_mau(60, -0.08, (0.74, -0.42, 0.0), (0.5, 0.1, 0.56), hyaw=10, cyaw=-4), **w_ashi(jiku, r_tatamu, ru_=0.2, lp=32, rp=40)),
+        K(0.4, w_mau(165, -0.03, (0.88, -0.2, 0.04), (0.84, 0.24, 0.4), hyaw=6), **w_ashi(jiku, r_tatamu, ru_=0.24, lp=36, rp=40)),
+        K(0.5, w_mau(270, -0.04, (0.88, 0.08, 0.1), (0.86, 0.1, 0.34)), **w_ashi(jiku, r_tatamu, ru_=0.2, lp=34, rp=40)),
+        K(0.6, w_mau(345, -0.09, (0.64, 0.3, 0.42), (0.66, -0.12, 0.42), hyaw=6, cyaw=10), **w_ashi(jiku, r_hiro, ru_=0.08, lp=26, rp=30)),
+        # 右足を広く着いて回りを止める。上体は勢いで行き過ぎ、左足を上げて広く開く
+        K(0.66, w_tomaru, **w_ashi(jiku, r_hiro, ru_=0.06, lp=18, rp=20)),
+        K(0.7, aida(w_tomaru, w_kakae, 0.2, 0.1, 0.25, hyaw=14, cyaw=25), **w_ashi(jiku, r_hiro, lp=14, rp=10)),
+        K(0.74, aida(w_tomaru, w_kakae, 0.4, 0.3, 0.45, hx=-0.03), **w_ashi(jiku, r_hiro, lu=0.09, lp=10, rp=6)),
+        K(0.8, aida(w_tomaru, w_kakae, 0.7, 0.6, 0.75, hx=-0.03), **w_ashi(l_hiro, r_hiro, lu=0.09, lp=8, rp=8)),
+        K(0.84, aida(w_tomaru, w_kakae, 0.85, 0.8, 0.9), **w_ashi(l_hiro, r_hiro, lp=4, rp=10)),
+        # 抱え込んで丸くなり、ひと息吸ってから、もう一段沈んで踵を浮かす
+        K(0.92, w_kakae, **w_ashi(l_hiro, r_hiro, lp=6, rp=12)),
+        K(1.02, w_kakae, hy=-0.27, cpitch=14, hdpitch=4, ru=-0.27, lu=-0.41, **w_ashi(l_hiro, r_hiro, lp=10, rp=14)),
+        K(1.075, w_tame, **w_ashi(l_hiro, r_hiro, lp=32, rp=36)),
+        K(1.105, w_tame, hy=-0.415, hdpitch=-7, **w_ashi(l_hiro, r_hiro, lp=34, rp=38)),
+        # 踵を踏み鳴らして弾ける。腰 → 胸 → 両腕の順
+        K(1.12, aida(w_tame, w_hajiku, 0.22, 0.04, 0.02), **w_ashi(l_hiro, r_hiro, lp=34, rp=38)),
+        K(1.14, aida(w_tame, w_hajiku, 0.5, 0.14, 0.1), **w_ashi(l_hiro, r_hiro, lp=30, rp=34)),
+        K(1.16, aida(w_tame, w_hajiku, 0.8, 0.4, 0.3), **w_te(w_tame, w_hajiku, 0.05), **w_ashi(l_hiro, r_hiro, lp=12, rp=14)),
+        K(1.18, aida(w_tame, w_hajiku, 0.96, 0.74, 0.62), **w_te(w_tame, w_hajiku, 0.2), **w_ashi(l_hiro, r_hiro)),
+        K(1.2, aida(w_tame, w_hajiku, 1.0, 0.95, 0.9), **w_te(w_tame, w_hajiku, 0.45), **w_ashi(l_hiro, r_hiro)),
+        K(1.22, w_hajiku, **w_te(w_tame, w_hajiku, 0.75), **w_ashi(l_hiro, r_hiro)),
+        # 反り切ってから小さく沈み、開いた腕が遅れて下りる
+        K(1.28, w_soru, **w_ashi(l_hiro, r_hiro)),
+        K(1.42, w_soru, hy=-0.065, cpitch=-17, hdpitch=-15, ru=0.31, lu=-0.01, **w_ashi(l_hiro, r_hiro)),
+        K(1.54, w_ukeru, **w_ashi(l_hiro, r_hiro, rp=6)),
+        # 右の前足を上げて獲物を見下ろす
+        K(1.7, w_miorosu, **w_ashi(l_hiro, r_hiro, rp=16)),
+        K(1.9, w_miorosu, hy=-0.16, hdroll=-15, hdpitch=12, ru=0.09, **w_ashi(l_hiro, r_hiro, rp=18)),
+        # 右足、左足の順に軽く寄せて構える
+        K(1.98, aida(w_miorosu, w_owari, 0.15, 0.15, 0.1), **w_ashi(l_hiro, r_hiro, ru_=0.09, rp=24)),
+        K(2.06, aida(w_miorosu, w_owari, 0.35, 0.35, 0.3), **w_ashi(l_hiro, r_tachi, ru_=0.09, rp=24)),
+        K(2.1, aida(w_miorosu, w_owari, 0.45, 0.45, 0.4), **w_ashi(l_hiro, r_tachi, rp=20)),
+        K(2.14, aida(w_miorosu, w_owari, 0.55, 0.55, 0.5), **w_ashi(l_hiro, r_tachi, lu=0.09, rp=20)),
+        K(2.22, aida(w_miorosu, w_owari, 0.78, 0.78, 0.75), **w_ashi(l_tachi, r_tachi, lu=0.09, rp=20)),
+        K(2.26, aida(w_miorosu, w_owari, 0.86, 0.86, 0.85), **w_ashi(l_tachi, r_tachi, rp=20)),
+        K(2.4, w_owari),
+    ], utsu=1.2, fps=60, lag=dict(hips=-0.02, feet=-0.02, chest=-0.01, head=0.02), memo="久遠のチャージ（KuonOnibiWa）。鬼火の輪。右へ体を巻いて鬼火をすくい、左のつま先を軸に右足を畳んでひと回りして巡らせ、広く着いて両腕を胸に抱え込み、もう一段沈んで踵を浮かす。踵を踏み鳴らして背を伸ばし、両腕を左右へ弾き開く。反ってから小さく沈み、右の前足を上げて獲物を見下ろす")
 
     # ----- 猫の目の選択（KuonNekonome。2.1 秒。判定なし。予備動作 1.2 の終わりに鬼火の柱が立つ）-----
     # 右手の指で輪を作って右目の前へ寄せ、首をかしげて目を細め、相手の行く末を覗く（体を少し左右へ揺らして読む）。

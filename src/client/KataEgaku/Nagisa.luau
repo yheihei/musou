@@ -10,7 +10,8 @@
 -- - NagisaMakiuchi（通常 3 段目。巻き打ち）: 当たりで、体の前から箱の先へ波打って伸びる平たい巻物の帯（紙の色）。先で火花と
 --   カメラの小さな揺れ
 -- - NagisaKagenui（チャージ。影縫い）: 予備動作の間、足元から外へ影の細い線が伸びる（地面の細い線。予兆の円を覆わない）。
---   判定の時刻に、線の上に影が噴き上がり、影の煙と水色の輪が判定の半径まで広がる。カメラを揺らす
+--   判定の時刻に、線の上に影が噴き上がり、線に沿って縫い目（絵の帯。#555）が一斉に走り、影の煙と水色の輪が判定の半径まで
+--   広がる。カメラを揺らす
 -- - NagisaRanbu（乱舞）: 当たりごとに体の周りを薙ぐ帯（回るたびに向きを替える）。締めは頭の上から前の地面へ叩き付ける縦の帯と、
 --   判定の半径まで広がる水色の輪。カメラを揺らす（分身は BunshinController が並べる）
 -- 帯と線の形は NagisaEnshutsu.luau が決める（判定の形の中に収める。NagisaEnshutsu.spec.luau）。時刻は bamen.timeline
@@ -23,6 +24,7 @@ local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
 local KohakuZan = require(ReplicatedStorage.Shared.KohakuZan)
 local NagisaEnshutsu = require(ReplicatedStorage.Shared.NagisaEnshutsu)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
+local KataKazari = require(script.Parent.Parent.KataKazari)
 
 type Dogu = KataEgakuDogu.Dogu
 type Bamen = KataEgakuDogu.Bamen
@@ -47,6 +49,12 @@ local WA_FUTOSA = 0.5
 local WA_TOUMEI = 0.2
 
 -- 足もとを原点に、体の向き（水平）を前にした座標
+-- 影縫いの縫い目の帯の幅と、縫い目が線の先まで走る秒
+local NUIME_HABA = 1.5
+local NUIME_HASHIRU = 0.08
+-- 1 コマに作る縫い目の帯の数
+local NUIME_KOMA = 3
+
 local function kijunOf(root: BasePart, ashimoto: number): CFrame
 	local look = root.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
@@ -246,10 +254,54 @@ egakite[NagisaEnshutsu.KAGENUI] = {
 		local iro, iro2 = dogu.iroOf(def.Iro), dogu.iroOf(def.Iro2)
 		local toge: { Part } = {}
 		local ichi: { Vector3 } = {}
+		-- 影の線を地面へ縫い止める縫い目（絵の帯。#555）。縫った瞬間に一斉に走り、影と一緒に薄れる
+		-- 帯は当たりのコマに重ねず、次のコマから NUIME_KOMA 本ずつ作る（当たりのコマの重さを上限に収める）
+		local nuime: { { obi: KataKazari.Obi, kara: number } } = {}
+		local nuiSen: { { a: Vector3, b: Vector3 } } = {}
+		local nuiKoma = 0
 		for index, one in senList do
 			toge[index] = dogu.buhin(Vector3.new(0.1, 0.1, 0.1), iro, 1)
 			ichi[index] = ichiOf(base, NagisaEnshutsu.togeOf(one), 0)
+			nuiSen[index] = { a = ichiOf(base, one.moto, 0), b = ichiOf(base, one.saki, 0) }
 		end
+		dogu.tasu({
+			hajime = os.clock(),
+			nagasa = KataEnshutsu.nagasaOf(def),
+			koshin = function(t: number)
+				nuiKoma += 1
+				if nuiKoma >= 2 then
+					for _ = 1, NUIME_KOMA do
+						local one = nuiSen[#nuime + 1]
+						if not one then
+							break
+						end
+						table.insert(nuime, {
+							obi = KataKazari.jimenObi(
+								dogu,
+								one.a,
+								one.b,
+								NUIME_HABA,
+								NUIME_HABA,
+								JI_UKI + 0.04,
+								KataKazari.E.NUIME,
+								iro2,
+								0
+							),
+							kara = t,
+						})
+					end
+				end
+				local toumei = dogu.toumeiOf(0, NagisaEnshutsu.kosaOf(def, t))
+				for _, nui in nuime do
+					KataKazari.obiWoMiseru(nui.obi, math.clamp((t - nui.kara) / NUIME_HASHIRU, 0, 1), toumei)
+				end
+			end,
+			kesu = function()
+				for _, nui in nuime do
+					nui.obi.dai:Destroy()
+				end
+			end,
+		})
 		local futosa = NagisaEnshutsu.TOGE_FUTOSA
 		dogu.tasu({
 			hajime = os.clock(),

@@ -166,6 +166,60 @@ function SeoriEnshutsu.hashiruOf(kata: Config.KataDef): { Ten }
 	return result
 end
 
+-- 地割れ（#555）。打った所から走る割れ目（a が太い始め、b が細い先。haba0・haba1 は a・b の側の幅）。箱の型は前へ走り
+-- （長い箱の祓え打ちは 5 本が箱いっぱいに、短い箱の木槌打ちは 3 本が短く）、輪の型（杭打ち）は足もとから周りへ 6 本
+export type Hibi = { a: Ten, b: Ten, haba0: number, haba1: number }
+local HIBI_NAGAI = 10
+function SeoriEnshutsu.hibiOf(kata: Config.KataDef): { Hibi }
+	local shape = shapeOf(kata)
+	local uchi = SeoriEnshutsu.uchiOf(kata)
+	local result: { Hibi } = {}
+	if not shape or not uchi then
+		return result
+	end
+	if shape.Kind == "Ring" then
+		for index = 1, 6 do
+			local kakudo = math.rad(60 * index + 20)
+			local s, c = math.sin(kakudo), math.cos(kakudo)
+			local saki = uchi.hankei * (if index % 2 == 0 then 0.9 else 0.72)
+			table.insert(result, {
+				a = { mae = c * 0.9, migi = s * 0.9, takasa = 0 },
+				b = { mae = c * saki, migi = s * saki, takasa = 0 },
+				haba0 = 3,
+				haba1 = 1.6,
+			})
+		end
+	elseif shape.Kind == "Box" and type(shape.Range) == "number" and type(shape.Width) == "number" then
+		local mae = uchi.chushin.mae
+		if shape.Range >= HIBI_NAGAI then
+			for index = -2, 2 do
+				table.insert(result, {
+					a = { mae = mae, migi = index * 0.25, takasa = 0 },
+					b = {
+						mae = shape.Range * 0.98 - math.abs(index) * 0.7,
+						migi = index * shape.Width * 0.2,
+						takasa = 0,
+					},
+					haba0 = 4.4,
+					haba1 = 2.4,
+				})
+			end
+		else
+			local nagasa = math.max(math.min(shape.Range - mae, 3.4), 1)
+			for index = -1, 1 do
+				local kakudo = math.rad(38 * index)
+				table.insert(result, {
+					a = { mae = mae, migi = 0, takasa = 0 },
+					b = { mae = mae + math.cos(kakudo) * nagasa, migi = math.sin(kakudo) * nagasa, takasa = 0 },
+					haba0 = 2.2,
+					haba1 = 1.2,
+				})
+			end
+		end
+	end
+	return result
+end
+
 export type Nagi = { hankei: number, hiraki: number, takasa: number }
 
 -- 横薙ぎの弧（体の真ん中を中心に、前を真ん中にした水平の弧）。扇（Radius・Angle）の中。扇でない型は nil

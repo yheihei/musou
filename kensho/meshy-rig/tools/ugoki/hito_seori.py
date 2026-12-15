@@ -16,7 +16,7 @@ import math
 
 from hito import K, P, Clip
 from hito_clips import SOTO_SHITA, furi_no_karada, kamae, ken, mawaru
-from hito_fumikomi import aida, fumikaeru, fumikomu, saigo
+from hito_fumikomi import SUSUMI, aida, fumikaeru, fumikomu, saigo
 
 # 手の向き（指の向き, 掌の向く向き）。o 外・u 上・f 前
 KUGI = ((-0.3, 0.5, 0.8), (-0.85, 0.1, 0.3))  # 胸の前で釘をつまむ左手（指は内・上・前、掌は内）
@@ -108,32 +108,77 @@ def seori(h):
         K(1.6, tachi),
     ], utsu=0.6, furi=(0.5, 0.68), fps=60, lag=dict(hips=-0.02, chest=-0.01, head=0.02), ashi=fumikaeru(k_hajime, k_hiku, 0.36), memo="瀬織の通常 3 段目（SeoriKuiuchi）。杭打ち。木槌を両手で握って頭の上へ上げ、腰を深く落として足元の前の地面へ真下に打ち下ろす。低い姿のまま地面を見て残す")
 
-    # ----- チャージ（SeoriHarae。2.4 秒、1.2 で当たる。前の箱 14×8）祓え打ち -----
-    # 木槌を両手で背まで大きく振りかぶって反り（頭は背の後ろへ垂れる）、溜めながら木槌を小さく震わせ、1.2 で左足を大きく
-    # 踏み込んで前の地面へ叩きつける。前へ倒れ込んだ姿を残して、木槌を担ぎ直して立つ
+    # ----- チャージ（SeoriHarae。2.4 秒、1.2 で当たる。前の箱 14×8。踏み込み 2）祓え打ち -----
+    # 沈んで右足を後ろへ引き、木槌を両手で背まで担いで右脚に乗る（胸を反らし、木槌を小さく震わせて溜める）。1.1 で左足を上げて
+    # 大きく踏み込み、腰 → 胸 → 両腕の順に落として前の地面へ叩きつける。頭と肩が木槌を追い越して沈み、膝で受けて、地面の木槌に
+    # 体を預けたまま相手を見上げて残す。木槌を引き剥がして担ぎ直す（2026-12-15 の手直し。#554）
     ha_ude, ha_r, ha_l = ryote((-0.28, 0.68, -0.05), (0, -0.5, -0.85), (0, 1, -0.2), relb=90)
     h_kaburi = M(P(
-        sugu, hy=-0.05, hz=-0.06, hpitch=-8, cpitch=-14, hdpitch=-10,
-        lgf=0.12, rgf=-0.14, lgp=10, rgp=16, rgy=18, **ha_ude,
+        sugu, hy=-0.07, hz=-0.06, hyaw=-10, cyaw=-8, hpitch=-8, cpitch=-14, hdpitch=-10,
+        lgp=10, rgp=14, rgy=18, **ha_ude,
     ), r=ha_r, l=ha_l)
     hu_ude, hu_r, hu_l = ryote((-0.3, -0.45, 0.8), (0, -0.7, 0.7), (0, -0.3, 0.95), relb=65)
     h_utsu = M(P(
-        sugu, hy=-0.3, hz=0.25, hpitch=24, cpitch=18, hdpitch=8,
-        lgf=0.45, rgf=-0.22, rgp=30, lgy=6, rgy=16, **hu_ude,
+        sugu, hy=-0.3, hz=0.25, hyaw=5, cyaw=7, hpitch=24, cpitch=18, hdpitch=8,
+        rgp=30, lgy=6, rgy=16, **hu_ude,
     ), r=hu_r, l=hu_l)
-    h_keys = [K(0.0, tachi), K(0.4, h_kaburi)]
-    # 0.55 から 1.05 まで、反りを深めながら木槌を小さく震わせて溜める
-    for i in range(6):
-        h_keys.append(K(0.55 + 0.1 * i, h_kaburi, cpitch=-14 - 1.2 * i, ru=0.68 + (0.03 if i % 2 == 0 else -0.03), lu=0.68 + 0.125 + (0.03 if i % 2 == 0 else -0.03)))
-    h_keys += [
-        K(1.1, h_kaburi, cpitch=-22, hz=-0.08, hy=-0.07),
-        K(1.2, h_utsu),
-        K(1.28, h_utsu, hy=-0.33),
-        K(1.9, h_utsu, hy=-0.3, hdpitch=14),
-        K(2.2, tachi, hy=-0.06),
-        K(2.4, tachi),
+    f20 = 2.0 / 2.12  # 踏み込みの距離（Config の Fumikomi 2）÷ 脚の長さ
+    l0, r0 = tachi["lgf"], tachi["rgf"]
+    r_hiku = -0.24  # 溜めで後ろへ引いた右足
+    l_fumu = 0.4 + f20  # 踏み込んだ左足の着く所（始めに立っていた地面から）
+    r_nokoru = -0.36 + f20  # 当たった後に右足を引き付ける所
+
+    def h_ashi(l, r, lu=0.0, ru_=0.0, lp=0.0, rp=0.0):
+        return dict(lgf=l, rgf=r, lgu=lu, rgu=ru_, lgp=lp, rgp=rp)
+
+    def h_te(d):
+        # 両手を同じだけ上下させる（木槌の震え・地面に預ける高さ）
+        return dict(ru=ha_ude["ru"] + d, lu=ha_ude["lu"] + d)
+
+    def h_shita(d):
+        return dict(ru=hu_ude["ru"] + d, lu=hu_ude["lu"] + d)
+
+    h_fukai = P(h_kaburi, hy=-0.13, hz=-0.13, hyaw=-14, cyaw=-12, hpitch=-11, cpitch=-21, hdpitch=-3)
+    h_keys = [
+        K(0.0, tachi),
+        # 沈んで勢いを作る
+        K(0.22, aida(tachi, h_kaburi, 0.0, 0.0, 0.2, hy=-0.17, hpitch=13, cpitch=10, hdpitch=8), **h_ashi(l0, r0, rp=10)),
+        # 右足を引きながら木槌を担ぎ上げる
+        K(0.38, aida(tachi, h_kaburi, 0.55, 0.45, 0.6, hy=-0.1), **h_ashi(l0, (r0 + r_hiku) / 2, ru_=0.08, rp=24)),
+        K(0.55, h_kaburi, **h_ashi(l0, r_hiku, lp=6, rp=10)),
+        # 右脚に乗って反りを深める
+        K(0.9, h_fukai, **h_ashi(l0, r_hiku, lp=16, rp=6)),
     ]
-    harae = Clip("SeoriHarae", 2.4, h_keys, utsu=1.2, furi=(1.1, 1.3), memo="瀬織のチャージ（SeoriHarae）。祓え打ち。木槌を両手で背まで大きく振りかぶって反り、溜めながら震わせ、左足を大きく踏み込んで前の地面へ叩きつける")
+    # 0.94 から 1.08 まで、木槌を小さく震わせながらもう一段反る（震えは次第に大きく）
+    for i, t in enumerate((0.94, 0.975, 1.01, 1.045, 1.08)):
+        d = (0.016 + 0.006 * i) * (1 if i % 2 == 0 else -1)
+        h_keys.append(K(t, h_fukai, cpitch=-21 - 0.8 * (i + 1), hy=-0.13 - 0.006 * (i + 1), **h_te(d), **h_ashi(l0, r_hiku, lp=16 + 2 * i, rp=6)))
+    h_tame = P(h_fukai, cpitch=-25, hy=-0.16, hz=-0.14)
+    h_nuki = P(h_utsu, hy=-0.39, hz=0.28, hpitch=31, cpitch=26, hdpitch=0, **h_shita(0.09))
+    h_keys += [
+        # 左足を上げて踏み込む。腰が先、胸、腕の順。右足も蹴って付いて行く（2 スタッドの飛び込み）
+        K(1.105, aida(h_tame, h_utsu, 0.3, 0.14, 0.1), **h_ashi(l0 + 0.2, r_hiku, lu=0.15, lp=4, rp=28)),
+        K(1.15, aida(h_tame, h_utsu, 0.72, 0.52, 0.42), **h_ashi(l0 + (l_fumu - l0) * 0.62, r_hiku + (r_nokoru - r_hiku) * 0.12, lu=0.12, ru_=0.03, rp=44)),
+        K(1.185, aida(h_tame, h_utsu, 0.95, 0.86, 0.8), **h_ashi(l_fumu, r_hiku + (r_nokoru - r_hiku) * 0.42, lu=0.02, ru_=0.07, rp=50)),
+        K(1.2, h_utsu, **h_ashi(l_fumu, r_hiku + (r_nokoru - r_hiku) * 0.68, ru_=0.08, rp=52)),
+        # 頭と肩が木槌を追い越して沈む
+        K(1.27, h_nuki, **h_ashi(l_fumu, r_nokoru, rp=44)),
+        # 膝で受けて少し起き、木槌に体を預けてもう一度沈む
+        K(1.5, h_utsu, hy=-0.29, hpitch=20, cpitch=14, hdpitch=10, **h_shita(0.02), **h_ashi(l_fumu, r_nokoru, rp=40)),
+        K(1.72, h_utsu, hy=-0.35, hpitch=25, cpitch=20, hdpitch=16, croll=-3, **h_shita(0.05), **h_ashi(l_fumu, r_nokoru, rp=42)),
+        # 低いまま顔だけ上げて相手を見る
+        K(1.95, h_utsu, hy=-0.32, hpitch=22, cpitch=15, hdpitch=-10, hdyaw=4, croll=-2, **h_shita(0.03), **h_ashi(l_fumu, r_nokoru, rp=40)),
+        # 木槌を引き剥がして担ぎ直す。右足を引き付けてから左足を引く
+        K(2.1, aida(h_utsu, tachi, 0.35, 0.3, 0.4, hy=-0.24), **h_ashi(l_fumu, (r_nokoru + r0 + f20) / 2, ru_=0.08, rp=30)),
+        K(2.2, aida(h_utsu, tachi, 0.6, 0.6, 0.7, hy=-0.15), **h_ashi(l_fumu, r0 + f20, rp=14)),
+        K(2.3, aida(h_utsu, tachi, 0.85, 0.85, 0.9, hy=-0.08), **h_ashi((l_fumu + l0 + f20) / 2, r0 + f20, lu=0.08, lp=8)),
+        K(2.4, tachi, **h_ashi(l0 + f20, r0 + f20)),
+    ]
+    harae = Clip(
+        "SeoriHarae", 2.4, h_keys, utsu=1.2, furi=(1.1, 1.32), fps=60,
+        lag=dict(hips=-0.02, chest=-0.01, head=0.02), adv=(1.2 + SUSUMI[0], 1.2 + SUSUMI[1], f20),
+        memo="瀬織のチャージ（SeoriHarae）。祓え打ち。沈んで右足を引き、木槌を両手で背まで担いで反り、震わせて溜め、左足を大きく踏み込んで前の地面へ叩きつける。木槌に体を預けて残す",
+    )
 
     # ----- 呪いの釘（SeoriKugi。2.6 秒、1.5 で当たる。足元の円 半径 11）-----
     # 片膝をついて左手で前の地面の釘を押さえ、木槌で小さく 2 度打ち（0.65・1.0）、1.5 の 3 度目は高く振り上げて強く打ち込む。

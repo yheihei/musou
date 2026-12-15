@@ -38,6 +38,7 @@ local KataHayasa = require(ReplicatedStorage.Shared.KataHayasa)
 local Taiki = require(ReplicatedStorage.Shared.Taiki)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
+local KataKazari = require(script.Parent.Parent.KataKazari)
 local TachiKarada = require(script.Parent.Parent.TachiKarada)
 
 local UgokiController = {}
@@ -195,7 +196,9 @@ end
 
 -- 体 model の武器（右手の Buki と左手の BukiHidari）の、刃の根元と切っ先の Attachment の組ごとに Trail を作る。
 -- 軌跡を引く武器が無ければ空の表、武器がまだ届いていなければ nil
-local function kisekiWoTsukuru(model: Model): { Trail }?
+local function kisekiWoTsukuru(model: Model, characterId: string): { Trail }?
+	-- 人物ごとの見た目（#555。Config の KataHade 節の Jinbutsu の Kiseki。無い人物は白い帯のまま）
+	local hito = KataKazari.kisekiOf(characterId)
 	local list: { Trail } = {}
 	local atta = false
 	for _, name in { "Buki", Buki.HIDARI } do
@@ -235,6 +238,25 @@ local function kisekiWoTsukuru(model: Model): { Trail }?
 				NumberSequenceKeypoint.new(1, 1),
 			})
 			trail.WidthScale = NumberSequence.new(1, 0.55)
+			if hito then
+				trail.Lifetime = hito.Jumyo
+				trail.Color = ColorSequence.new(
+					Color3.fromRGB(hito.Iro[1], hito.Iro[2], hito.Iro[3]),
+					Color3.fromRGB(hito.Iro2[1], hito.Iro2[2], hito.Iro2[3])
+				)
+				local haba = hito.Haba or 1
+				trail.WidthScale = NumberSequence.new(haba, haba * hito.Futosa)
+				-- 幅を広げた帯は面で見せる（細い線をカメラへ向ける決まりは、広げない帯だけ）
+				if haba > 1 then
+					trail.FaceCamera = true
+				end
+				local e = if hito.E then KataKazari.eOf(hito.E) else nil
+				if e then
+					trail.Texture = e
+					trail.TextureMode = Enum.TextureMode.Wrap
+					trail.TextureLength = hito.Nagasa
+				end
+			end
 			trail.Enabled = false
 			trail.Parent = moto.Parent
 			table.insert(list, trail)
@@ -250,7 +272,7 @@ local function kisekiWoAwaseru(entry: Entry, model: Model, characterId: string, 
 			return
 		end
 		entry.kisekiTry = now + SAGASU_KANKAKU
-		entry.kiseki = kisekiWoTsukuru(model)
+		entry.kiseki = kisekiWoTsukuru(model, characterId)
 		if not entry.kiseki then
 			return
 		end

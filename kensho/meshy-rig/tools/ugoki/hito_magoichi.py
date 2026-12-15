@@ -143,36 +143,129 @@ def magoichi(h):
     ], utsu=[0.6, 0.72, 0.84, 0.96], fps=60, ashi=fumikaeru(r_hajime, r_utsu(0.0, 0.0), 0.3), memo="孫市の通常 3 段目（MagoichiRensha）。乱れ撃ち。低く構えて二丁を右・左・右と振りながら撃ち、締めに二丁を正面にそろえて撃つ。反動で両腕が大きく跳ねて半歩下がる")
 
     # ----- チャージ（MagoichiKomeuchi。2.4 秒、1.2 で当たる。直線 長さ 30・幅 6）込め撃ち -----
-    # 二丁を胸の前で交差して低く沈んで溜め（銃口は上）、1.2 で両腕を前へ突き出して銃口をそろえて太い 1 発。大きな反動で両腕が
-    # 頭の上まで跳ね、のけぞって半歩下がる。体を起こして担ぎ直す
+    # 肩の銃を下ろしながら右足を半歩引いて沈み、二丁を胸の前で交差する（銃口は上。弾を込める）。0.85 まで後ろの右脚へ乗って息を
+    # 吸い（胸が開き、交差した銃が上がり、前の左足は踵が浮く）、1.05 まで息を止めて動かない。1.1 で左足を上げて踏み鳴らし、
+    # 腰 → 胸 → 両腕の順に前へ突き出して、銃口をそろえて太い 1 発。反動は手首 → 肘 → 肩 → 胸の順に跳ね、右足を上げて半歩引いて
+    # 膝で受ける。体を起こして左足を引き付け、左の銃は相手へ向けたまま、右の銃だけ高く残して相手を見る。左の銃を下げてから右の
+    # 銃を肩へ担ぎ直す（2026-12-15 の手直し。#554。その場の技なので adv は無い。足は全部 c_fumi に書き、動かす時は上げて運ぶ）
+    KOSA = ((-0.35, 0.8, 0.5), (-0.9, -0.2, -0.3))  # 胸の前で交差した銃（銃口は上・少し前、掌は内。前へ倒すだけで狙う向きになる）
+    HIDARI = ("lo", "lu", "lf", "lelb", "lelbz", "ltw", "lwf", "lws")
+
+    def c_aida(a, b, koshi, mune, migi, hidari, **over):
+        # 姿 a から b への間の姿。腰・胸・右腕（と頭）・左腕の進み具合を分ける。手は真っすぐ動かす
+        h = aida(a, b, koshi, mune, hidari, False)
+        return P(aida(a, b, koshi, mune, migi, False), **{c: h[c] for c in HIDARI}, **over)
+
+    def c_ue(y, f):
+        # 反動で跳ねた銃（銃口の上と前の向き、掌は内）
+        return ((0, y, f), (-1, 0, 0))
+
     c_kosa = M(P(
-        sugu, hy=-0.2, hpitch=10, cpitch=6, hdpitch=4,
-        ro=-0.4, ru=-0.3, rf=0.5, relb=50, relbz=0.0,
-        lo=-0.4, lu=-0.24, lf=0.52, lelb=50, lelbz=0.0,
-        lgo=0.1, rgo=0.1, lgf=0.12, rgf=-0.12, lgy=12, rgy=16,
-    ), r=((-0.3, 0.9, 0.3), (-0.3, -0.3, 0.9)), l=((-0.3, 0.9, 0.3), (-0.3, -0.3, 0.9)))
+        sugu, hy=-0.24, hz=-0.02, hyaw=-10, cyaw=-4, hpitch=13, cpitch=9, hdpitch=10, hdyaw=2,
+        ro=-0.46, ru=-0.4, rf=0.46, relb=50, relbz=0.0,
+        lo=-0.46, lu=-0.34, lf=0.48, lelb=50, lelbz=0.0,
+    ), r=KOSA, l=KOSA)
+    # 後ろの右脚に乗って息を吸う。胸が開き、交差した銃が上がる
+    c_tame = M(P(
+        c_kosa, hx=-0.04, hy=-0.11, hz=-0.12, hyaw=-26, cyaw=-8, hpitch=-1, cpitch=-11, hdpitch=-3, hdyaw=4,
+        ro=-0.42, ru=-0.1, rf=0.42, lo=-0.42, lu=-0.04, lf=0.44,
+    ), r=KOSA, l=KOSA)
+    c_tomeru = P(c_tame, hy=-0.125, hyaw=-27, cpitch=-12, ru=-0.095, lu=-0.035)
+    # 撃つ直前に、もう一段沈んで肘を引く
+    c_hiki = M(P(
+        c_tame, hy=-0.21, hz=-0.12, hyaw=-29, cyaw=-10, hpitch=5, cpitch=-2, hdpitch=0,
+        ro=-0.36, ru=-0.2, rf=0.38, lo=-0.36, lu=-0.14, lf=0.4,
+    ), r=KOSA, l=KOSA)
     c_utsu = M(P(
-        soroe, hy=-0.22, hz=0.1, hpitch=12, cpitch=0,
-        ro=-0.12, ru=-0.08, rf=0.92, lo=-0.12, lu=-0.08, lf=0.92,
-        lgf=0.3, rgf=-0.2, rgp=24,
+        sugu, hy=-0.23, hz=0.1, hyaw=-3, cyaw=1, hpitch=12, cpitch=1, hdpitch=1,
+        ro=-0.12, ru=-0.06, rf=0.95, relb=40, relbz=0.0,
+        lo=-0.12, lu=-0.06, lf=0.95, lelb=40, lelbz=0.0,
     ), r=NERAU, l=NERAU)
-    c_hane = M(P(
-        sugu, hy=-0.14, hz=-0.12, hpitch=-6, cpitch=-14, hdpitch=-12,
-        ro=0.0, ru=0.36, rf=0.78, relb=50, relbz=0.0,
-        lo=0.0, lu=0.36, lf=0.78, lelb=50, lelbz=0.0,
-        lgf=0.22, rgf=-0.3, rgp=30,
-    ), r=((0, 0.85, 0.5), (-1, 0, 0)), l=((0, 0.85, 0.5), (-1, 0, 0)))
+    # 反動の頂点。両肩が後ろへ持っていかれて胸が反る（右の銃のほうが高く跳ね、右肩が余計に引かれる）
+    c_hane = P(
+        sugu, hx=-0.02, hy=-0.15, hz=-0.09, hyaw=-8, cyaw=-8, hpitch=-7, cpitch=-22, croll=-3, hdpitch=-14, hdyaw=2,
+        ro=0.04, ru=0.5, rf=0.6, relb=55, relbz=0.0,
+        lo=0.02, lu=0.34, lf=0.72, lelb=50, lelbz=0.0,
+    )
+    # 引いた右脚の膝で受ける
+    c_uke = M(P(
+        c_hane, hy=-0.3, hz=-0.15, hyaw=-10, cyaw=-6, hpitch=4, cpitch=-9, croll=0, hdpitch=-3,
+        ro=0.08, ru=0.42, rf=0.56, lu=0.14, lf=0.8,
+    ), r=c_ue(0.97, 0.24), l=c_ue(0.45, 0.89))
+    # 残心。体を起こし、左の銃は相手へ向けたまま、右の銃だけ頭の横に高く残す
+    c_zan = M(P(
+        sugu, hx=-0.02, hy=-0.1, hz=-0.15, hyaw=-14, cyaw=-6, hpitch=-3, cpitch=-8, hdpitch=-4, hdyaw=6,
+        ro=0.26, ru=0.38, rf=0.34, relb=65, relbz=0.0,
+        lo=0.0, lu=-0.24, lf=0.84, lelb=40, lelbz=0.0,
+    ), r=TEN, l=((0, -0.12, 1), (-1, 0, 0)))
+    c_zan2 = P(c_zan, hy=-0.095, cpitch=-8.5, ru=0.35, lu=-0.34, lf=0.78, hdyaw=3, hdpitch=-5)
+
+    # 足（体からの値。位置を変えるのは上げている間だけ）。右足を引く → 左足を踏み鳴らす → 反動で右足を引く → 左足を引き付ける
+    # → 右足を戻す
+    c_fumi, c_ima = [], {c: tachi.get(c, 0.0) for c in ("lgo", "lgf", "lgu", "lgy", "lgp", "rgo", "rgf", "rgu", "rgy", "rgp")}
+    for c_t, c_kae in (
+        (0.0, {}),
+        (0.1, dict(rgp=12)),
+        (0.17, dict(rgf=-0.11, rgu=0.07, rgp=16, rgo=0.07, rgy=22)),
+        (0.27, dict(rgf=-0.23, rgu=0.06, rgp=8, rgo=0.09, rgy=28)),
+        (0.34, dict(rgf=-0.26, rgu=0.0, rgp=0, rgo=0.1, rgy=30)),
+        (0.45, {}),
+        (0.85, dict(lgp=14)),
+        (1.05, dict(lgp=16)),
+        (1.09, dict(lgp=20)),
+        (1.125, dict(lgf=0.15, lgu=0.09, lgp=6)),
+        (1.165, dict(lgf=0.27, lgu=0.06, lgp=0, rgp=14)),
+        (1.19, dict(lgf=0.3, lgu=0.0, rgp=24)),
+        (1.225, dict(rgp=30)),
+        (1.26, dict(rgf=-0.3, rgu=0.07, rgp=20)),
+        (1.31, dict(rgf=-0.39, rgu=0.05, rgp=8)),
+        (1.35, dict(rgf=-0.42, rgu=0.0, rgp=0)),
+        (1.45, dict(lgp=10)),
+        (1.49, dict(lgf=0.26, lgu=0.07, lgp=8)),
+        (1.55, dict(lgf=0.13, lgu=0.05, lgp=4)),
+        (1.59, dict(lgf=0.1, lgu=0.0, lgp=0)),
+        (2.02, dict(rgp=16)),
+        (2.07, dict(rgf=-0.37, rgu=0.08, rgp=14, rgo=0.09, rgy=28)),
+        (2.17, dict(rgf=-0.12, rgu=0.06, rgp=4, rgo=0.065, rgy=21)),
+        (2.23, dict(rgf=-0.08, rgu=0.0, rgp=0, rgo=0.06, rgy=20)),
+        (2.4, {}),
+    ):
+        c_ima = dict(c_ima, **c_kae)
+        c_fumi.append((c_t, c_ima))
+
     komeuchi = Clip("MagoichiKomeuchi", 2.4, [
         K(0.0, tachi),
-        K(0.35, c_kosa),
-        K(1.05, c_kosa, hy=-0.24, cpitch=8),
-        K(1.16, c_utsu, hy=-0.2),
+        # 胸を張って息を入れてから、肩の銃を下ろす。右腕が先、左腕が後
+        K(0.12, tachi, hy=-0.012, cpitch=-8, ru=-0.08, lu=-0.8, lf=0.2),
+        K(0.22, c_aida(tachi, c_kosa, 0.5, 0.4, 0.6, 0.3)),
+        K(0.33, c_aida(tachi, c_kosa, 0.92, 0.85, 1.0, 0.75)),
+        K(0.42, c_kosa),
+        # 銃を打ち合わせて込める
+        K(0.5, c_kosa, hy=-0.25, ru=-0.42, lu=-0.36, hdpitch=11),
+        # 後ろ脚へ乗って息を吸い、止める
+        K(0.85, c_tame),
+        K(1.05, c_tomeru),
+        K(1.11, c_hiki),
+        # 腰 → 胸 → 両腕の順に突き出す（腰が先に開く間、胸は残す）
+        K(1.135, c_aida(c_hiki, c_utsu, 0.4, 0.12, 0.05, 0.05, cyaw=-18)),
+        K(1.165, c_aida(c_hiki, c_utsu, 0.8, 0.5, 0.36, 0.36)),
+        K(1.188, c_aida(c_hiki, c_utsu, 0.97, 0.9, 0.82, 0.82)),
         K(1.2, c_utsu),
-        K(1.3, c_hane),
-        K(1.9, c_hane, hy=-0.1, ru=0.26, lu=0.26),
-        K(2.2, tachi, hy=-0.05),
+        # 反動。手首 → 肘 → 肩 → 胸の順に跳ね、体はまだ前へ押している
+        K(1.222, M(P(c_utsu, hy=-0.24, hz=0.115, ru=-0.03, lu=-0.035), r=c_ue(0.4, 0.92), l=c_ue(0.4, 0.92))),
+        K(1.25, M(c_aida(c_utsu, c_hane, 0.08, 0.15, 0.42, 0.38, hy=-0.235), r=c_ue(0.72, 0.7), l=c_ue(0.68, 0.73))),
+        K(1.29, M(c_aida(c_utsu, c_hane, 0.4, 0.6, 0.85, 0.8), r=c_ue(0.86, 0.5), l=c_ue(0.82, 0.57))),
+        K(1.34, M(c_hane, r=c_ue(0.93, 0.36), l=c_ue(0.88, 0.47))),
+        K(1.42, c_uke),
+        K(1.58, c_zan),
+        K(1.78, c_zan, hy=-0.115, cpitch=-6.5, ru=0.36, lu=-0.3, lf=0.81, hdyaw=4),
+        K(1.95, c_zan2),
+        # 左の銃を下げてから、右の銃を肩へ担ぎ直す
+        K(2.08, c_aida(c_zan2, tachi, 0.3, 0.3, 0.12, 0.55)),
+        K(2.2, c_aida(c_zan2, tachi, 0.75, 0.7, 0.5, 0.95)),
+        K(2.31, c_aida(c_zan2, tachi, 0.96, 0.95, 0.92, 1.0, hy=-0.045, hdyaw=tachi["hdyaw"], hdpitch=tachi["hdpitch"])),
         K(2.4, tachi),
-    ], utsu=1.2, memo="孫市のチャージ（MagoichiKomeuchi）。込め撃ち。二丁を胸の前で交差して低く沈んで溜め、両腕を前へ突き出して銃口をそろえて太い 1 発。反動で両腕が跳ね上がり、のけぞって半歩下がる")
+    ], utsu=1.2, fps=60, lag=dict(head=0.02), ashi=c_fumi, memo="孫市のチャージ（MagoichiKomeuchi）。込め撃ち。右足を引いて沈み、二丁を胸の前で交差して後ろ脚に乗って溜め、息を止めてから左足を踏み鳴らして両腕を前へ突き出し、銃口をそろえて太い 1 発。反動で手首から順に跳ね上がって半歩下がり、右の銃だけ高く残して相手を見る")
 
     # ----- 一発必中の狙撃（MagoichiSogeki。4.1 秒。判定なし。予備動作 3.0 の終わりに撃つ）-----
     # 左の銃を腰へ下げ、右足を引いた半身で右腕を前へ伸ばし切り、左手を右の手首に添えて狙う。狙う間は息を止めてほとんど動かず、

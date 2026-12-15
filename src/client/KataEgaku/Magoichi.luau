@@ -6,7 +6,7 @@
 -- （dogu.buhin・dogu.tasu）を渡して作る（型の重さの記録 #317 に入る）。
 --
 -- - 銃を撃つ型（二丁撃ち・乱れ撃ち・込め撃ち・乱舞）: 当たりごとに、撃つ手（MagoichiEnshutsu.teOf）の銃口（手の骨の局所の
---   Y の上。MagoichiEnshutsu.jukoYOf）に火と煙の粒、銃口から判定の形の中を走る弾の筋
+--   Y の上。MagoichiEnshutsu.jukoYOf）に火と煙の粒と、長い十字の閃き（絵の札。#555）、銃口から判定の形の中を走る弾の筋
 -- - 込め撃ちと乱舞は、予備動作（溜め）の間、両手の銃口にきらめきを灯す（撃つ時刻に近いほど速く瞬く）
 -- - 乱れ撃ちの締めは両手で扇の両端へ撃ち、込め撃ちは太い弾の筋。締めはカメラを少し揺らす（dogu.shime）
 -- - 乱舞の締め（天へ撃った弾が降り注ぐ）は、判定の輪の内の点へ上から弾の筋が落ち、真ん中に火花、地面に輪が広がる
@@ -21,6 +21,7 @@ local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
 local MagoichiEnshutsu = require(ReplicatedStorage.Shared.MagoichiEnshutsu)
 local Juko = require(script.Parent.Parent.Juko)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
+local KataKazari = require(script.Parent.Parent.KataKazari)
 
 type Dogu = KataEgakuDogu.Dogu
 type Bamen = KataEgakuDogu.Bamen
@@ -55,6 +56,11 @@ local SAGASU_KANKAKU = 1
 local teNoHone: { [Model]: { [Te]: { joint: Instance?, tsugi: number } } } = setmetatable({}, { __mode = "k" }) :: any
 
 -- 体の向き（水平）
+-- 銃口の閃きの絵。銃口から前へ出すスタッド、大きさ（形の ookisa が 1 の時の幅の半分ほど）、消えるまでの秒
+local HIRAMEKI_MAE = 0.5
+local HIRAMEKI_OKISA = 3.2
+local HIRAMEKI_BYO = 0.16
+
 local function mukiOf(root: BasePart): Vector3
 	local look = root.CFrame.LookVector
 	local muki = Vector3.new(look.X, 0, look.Z)
@@ -185,6 +191,16 @@ local function utsu(dogu: Dogu, bamen: Bamen, katachi: Katachi, ban: number, kaz
 		local ichi = jukoOf(model, root, tama.te)
 		local saki = Vector3.new(root.Position.X, ichi.Y, root.Position.Z) + mawasu(mae, tama.kakudo) * tama.nagasa
 		Juko.hi(jdogu, ichi, saki - ichi, katachi.ookisa, iro, byo)
+		-- 銃口の閃き（長い十字の絵。#555）。込め撃ちは大きい
+		KataKazari.senko(
+			dogu,
+			ichi + (saki - ichi).Unit * HIRAMEKI_MAE,
+			iro2,
+			HIRAMEKI_OKISA * (0.6 + katachi.ookisa),
+			HIRAMEKI_BYO,
+			0,
+			KataKazari.E.JUKO
+		)
 		Juko.tama(jdogu, ichi, saki, hayasa, nil, katachi.futosa, iro2)
 		dogu.chirasu(ichi, dogu.KEMURI, KEMURI_IRO, def.Kazu, KEMURI_OKISA, KEMURI_HAYASA)
 	end

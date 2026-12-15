@@ -24,6 +24,7 @@ local KataHade = require(ReplicatedStorage.Shared.KataHade)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local KameraYureController = require(script.Parent.Controllers.KameraYureController)
 local KataEgakuDogu = require(script.Parent.KataEgakuDogu)
+local KataKazari = require(script.Parent.KataKazari)
 
 local KataHadeKaki = {}
 
@@ -36,6 +37,11 @@ local WA_UKI = 0.18
 local WA_ATSUSA = 0.12
 -- 発動の明かりが消えるまでの秒
 local AKARI_KIERU = 0.3
+
+-- 放射の絵の札（SenkoOku のある段）の、玉の直径に対する針の先までの幅の倍率（発動・当たり）と、玉の秒に対する札の秒の倍率
+local SENKO_E_BAI = 2
+local ATARI_E_BAI = 4
+local SENKO_E_NOBI = 1.3
 
 local WHITE = Color3.new(1, 1, 1)
 
@@ -85,13 +91,27 @@ local function hatsudo(
 	local tsuyosa = row.Tsuyosa
 	local color = iroWo(dogu, KataHade.iroOf(row, 1))
 	local mune = root.Position
-	-- 閃光の玉（白へ寄せた人物の色）と明かり
-	local tama = dogu.buhin(Vector3.one, color:Lerp(WHITE, 0.45), 0.1)
-	tama.Shape = Enum.PartType.Ball
 	-- 体の前後へずらして、振り抜きを隠さない（SenkoMae。負は背中の側）
 	local look = root.CFrame.LookVector
 	local mae = Vector3.new(look.X, 0, look.Z)
-	tama.Position = if mae.Magnitude > 0.01 then mune + mae.Unit * dan.SenkoMae else mune
+	local senkoIchi = if mae.Magnitude > 0.01 then mune + mae.Unit * dan.SenkoMae else mune
+	-- 閃光の玉（白へ寄せた人物の色）と明かり。SenkoOku のある段（通常・チャージ。#555）は、玉を見せずに放射の絵の札を体の奥へ
+	-- 出す（玉は当たりの 0.2 秒の間、体と振りをまるごと隠していた）。玉は明かりの台として残す
+	local eDe = dan.SenkoOku ~= nil
+	local tama = dogu.buhin(Vector3.one, color:Lerp(WHITE, 0.45), if eDe then 1 else 0.1)
+	tama.Shape = Enum.PartType.Ball
+	tama.Position = senkoIchi
+	if dan.SenkoOku then
+		KataKazari.senko(
+			dogu,
+			senkoIchi,
+			color,
+			dan.Senko * tsuyosa * SENKO_E_BAI,
+			section.SenkoByo * SENKO_E_NOBI,
+			dan.SenkoOku,
+			(if row.Senko then KataKazari.eOf(row.Senko) else nil) or KataKazari.E.SHOGEKI
+		)
+	end
 	local akari = Instance.new("PointLight")
 	akari.Color = color
 	akari.Range = math.min(dan.Senko * tsuyosa * 2.5, 60)
@@ -103,7 +123,8 @@ local function hatsudo(
 		nagasa = math.max(section.SenkoByo, AKARI_KIERU),
 		koshin = function(t: number)
 			local susumi, kosa = KataHade.hirogariOf(t, section.SenkoByo)
-			if susumi and kosa then
+			-- 札で見せる段（eDe）は、玉を透明のままにする
+			if susumi and kosa and not eDe then
 				local okisa = senko * (0.3 + 0.7 * susumi)
 				tama.Size = Vector3.new(okisa, okisa, okisa)
 				tama.Transparency = 1 - 0.9 * kosa
@@ -319,9 +340,22 @@ local function atari(dogu: KataEgakuDogu.Dogu, shirushi: Instance)
 		end
 	end
 	local okisa = dan.HibanaOkisa * tsuyosa
-	local tama = dogu.buhin(Vector3.one, color:Lerp(WHITE, 0.5), 0.1)
+	-- 当たりの光。SenkoOku のある段は、玉を見せずに細かい放射の絵の札を出す（火花の粒の台として玉は残す）
+	local eDe = dan.SenkoOku ~= nil
+	local tama = dogu.buhin(Vector3.one, color:Lerp(WHITE, 0.5), if eDe then 1 else 0.1)
 	tama.Shape = Enum.PartType.Ball
 	tama.Position = basho
+	if eDe then
+		KataKazari.senko(
+			dogu,
+			basho,
+			color,
+			okisa * ATARI_E_BAI,
+			section.HibanaByo * SENKO_E_NOBI,
+			0,
+			KataKazari.E.SHOGEKI_HOSO
+		)
+	end
 	local hibana = tsubu(dogu.KIRAMEKI, narabiOf(dogu, row), tama)
 	hibana.SpreadAngle = Vector2.new(180, 180)
 	hibana.Speed = NumberRange.new(12, 22)
@@ -336,7 +370,8 @@ local function atari(dogu: KataEgakuDogu.Dogu, shirushi: Instance)
 		nagasa = 0.5,
 		koshin = function(t: number)
 			local susumi, kosa = KataHade.hirogariOf(t, section.HibanaByo)
-			if susumi and kosa then
+			-- 札で見せる段（eDe）は、玉を透明のままにする
+			if susumi and kosa and not eDe then
 				local ookisa = okisa * (0.6 + 1.4 * susumi)
 				tama.Size = Vector3.new(ookisa, ookisa, ookisa)
 				tama.Transparency = 1 - 0.9 * kosa

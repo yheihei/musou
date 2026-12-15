@@ -102,36 +102,112 @@ def benten(h):
         K(1.6, tachi),
     ], utsu=0.6, fps=60, lag=dict(hips=-0.02, chest=-0.01, head=0.02), ashi=fumikaeru(t_hajime, P(t_ukasu, lgu=0.0), 0.36), memo="弁天の通常 3 段目（BentenTsurune）。弦音。三味線を胸の前へ高く構え直し、撥を頭の横へ振り上げて溜め、弦へ強く振り下ろして一撥かき鳴らす。振り抜いた姿で見送る")
 
-    # ----- チャージ（BentenGenha。2.4 秒、1.2 で当たる。足元の円 半径 12）弦波 -----
-    # 片膝をついて三味線を立て、撥で速くかき鳴らし続け（撥が上下に細かく動く）、1.2 の締めの一撥で撥を右の外の上へ大きく
-    # 振り抜く（音の輪が弾ける）。振り抜いた姿を残して立つ
-    def g_hiku(ue):
-        return M(P(
-            sugu, hy=-0.5, hz=0.04, hpitch=14, cpitch=-2, hdpitch=6,
-            ro=-0.02, ru=-0.42 + ue, rf=0.52, relb=40, relbz=0.2,
-            lo=0.24, lu=-0.1, lf=0.64, lelb=40, lelbz=0.0,
-            lgf=0.3, rgf=-0.34, rgp=60, lgy=4, rgy=10,
-        ), r=BACHI, l=SAO)
+    # ----- チャージ（BentenGenha。2.4 秒、1.2 で当たる。前へ飛ぶ直線の音の波 長さ 26・幅 8・速さ 65）弦波 -----
+    # 右足を上げて後ろへ引き、片膝をついて三味線を抱え込む。撥で弦をかき鳴らし（0.15 秒ごとに弾き下ろす。Enshutsu の粒と同じ間）、
+    # 撥の振れと頭の拍を次第に大きくしながら背を起こしていく。0.9 の一撥の後、撥を右の腰の後ろへ引いて右肩を大きく引き、棹を
+    # 相手へ突き出して 1.05 で止める（さらに少し絞る）。1.12 から腰 → 胸 → 腕の順にひねり戻し、撥が腰の横の弦をすくい上げて、
+    # 1.2 に体の前で音の波を放つ（左脚に乗って腰が浮く）。撥は右の斜め上へ抜け、棹は逆に胸へ引きつける。右腕が背の側へ流れて
+    # 体が沈み、掲げた撥を下ろしながら音を見送って残す。顔を先に相手へ戻し、右足を引き付けて立つ（2026-12-15 の手直し。#554）
+    g_l0, g_ly = tachi["lgf"], tachi["lgy"]
+    g_hiza = -0.5  # 後ろへ引いて膝をついた右足（つま先を立てる）
 
-    g_nuku = M(P(
-        sugu, hy=-0.46, hz=0.04, hpitch=6, cpitch=-10, hdpitch=-12,
-        ro=0.78, ru=0.36, rf=0.3, relb=75, relbz=0.4,
+    def g_ashi(r=g_hiza, ru_=0.0, rp=60, ry=10):
+        # 左足は立ちの所に着けたまま動かさない。右足だけを上げて運ぶ
+        return dict(lgf=g_l0, lgu=0.0, lgp=0.0, lgy=g_ly, rgf=r, rgu=ru_, rgp=rp, rgy=ry)
+
+    # かき鳴らす姿: 膝をついて背を丸め、目を伏せて三味線を抱え込む
+    g_hiku = M(P(
+        sugu, hyaw=-10, cyaw=-6, hy=-0.5, hz=-0.16, hpitch=14, cpitch=5, hdpitch=13, hdyaw=6, hdroll=-3,
+        ro=-0.02, ru=-0.42, rf=0.52, relb=40, relbz=0.2,
         lo=0.24, lu=-0.1, lf=0.64, lelb=40, lelbz=0.0,
-        lgf=0.3, rgf=-0.34, rgp=60, lgy=4, rgy=10,
-    ), r=((0.8, 0.5, 0.3), (0, 0.5, -0.86)), l=SAO)
-    g_keys = [K(0.0, tachi), K(0.3, g_hiku(0.0))]
-    # 0.4 から 1.05 まで、撥を 0.1 秒ごとに上下させて速くかき鳴らす
-    for i in range(7):
-        g_keys.append(K(0.4 + 0.1 * i, g_hiku(0.12 if i % 2 == 0 else -0.08)))
+        **g_ashi(),
+    ), r=BACHI, l=SAO)
+
+    def g_naru(w, d, sao_=0.0):
+        # w は溜めの進み（0〜1。背を起こし、顔を上げていく）、d は撥の上下（- が弾き下ろし）、sao_ は棹の上を滑らせる左手。
+        # 弾き下ろすたびに右肩が落ちて頭が拍を打つ（進むほど大きく）
+        shita = d < 0
+        nori = (1.0 if shita else -0.6) * (0.3 + 0.7 * w)
+        return P(
+            g_hiku, hy=-0.5 + 0.06 * w, hz=-0.16 - 0.03 * w, hpitch=14 - 4 * w, cpitch=5 - 11 * w + 2.0 * nori,
+            cyaw=-6 + 3.0 * nori, croll=3.0 * nori, hdpitch=13 - 12 * w + 4.0 * nori, hdroll=-3 - 2.0 * nori,
+            ru=-0.42 + d, rf=0.52 + 0.25 * abs(d), rwf=g_hiku["rwf"] + 110 * -d,
+            lo=0.24 + 0.5 * sao_, lu=-0.1 + sao_, lf=0.64 - 0.2 * sao_,
+        )
+
+    # 撥を右の腰の後ろへ引いた姿: 右膝の側へ乗って低く絞り、右肩を引いて棹を相手へ突き出す。顔は相手へ上げる
+    g_hiki = M(P(
+        g_hiku, hyaw=-24, cyaw=-36, hy=-0.53, hz=-0.21, hx=-0.03, hpitch=17, cpitch=2, croll=-4, hdpitch=2, hdyaw=0, hdroll=5,
+        ro=0.6, ru=-0.42, rf=-0.5, relb=88, relbz=0.3, rtw=-10, rwf=8, rws=0,
+        lo=0.14, lu=-0.1, lf=0.74,
+    ), l=SAO)
+    g_tame = P(g_hiki, hyaw=-25, cyaw=-38, hy=-0.538, ru=-0.41, rf=-0.515)
+    # 撥が腰の横の弦を通る姿（すくい上げる弧の底）
+    g_soko = M(P(
+        g_hiku, hyaw=0, cyaw=-10, hy=-0.52, hz=-0.15, hpitch=15, cpitch=3, croll=-2, hdpitch=0, hdyaw=0, hdroll=2,
+        ro=0.08, ru=-0.7, rf=0.2, relb=80, relbz=0.5, rtw=10, rwf=10, rws=0,
+        lo=0.18, lu=-0.08, lf=0.66,
+    ), l=SAO)
+    # 音の波を放つ姿: 左脚に乗って腰が浮き、撥は体の前を斜め上へ抜けていく。棹は胸へ引きつける
+    g_hanatsu = M(P(
+        g_hiku, hyaw=8, cyaw=16, hy=-0.45, hz=-0.07, hx=0.02, hpitch=8, cpitch=-5, croll=4, hdpitch=-3, hdyaw=0, hdroll=0,
+        ro=-0.02, ru=-0.1, rf=0.9, relb=40, relbz=0.0,
+        lo=0.2, lu=-0.04, lf=0.52,
+    ), r=((0, 0.35, 0.94), (-0.85, 0.45, 0.2)), l=SAO)
+    # 撥が右の斜め上へ抜けた姿: 胸が開いて顔が上がる
+    g_nuki = M(P(
+        g_hiku, hyaw=13, cyaw=32, hy=-0.35, hz=-0.04, hx=0.03, hpitch=2, cpitch=-16, croll=7, hdpitch=-14, hdyaw=-6, hdroll=-3,
+        ro=0.5, ru=0.7, rf=0.36, relb=70, relbz=0.3,
+        lo=0.18, lu=-0.06, lf=0.46,
+    ), r=((0.3, 0.85, 0.4), (-0.9, 0.3, 0.2)), l=SAO)
+    # 右腕が背の側へ流れた姿: 腕に引かれて胸が右へ戻り、膝へ沈む
+    g_nagare = M(P(
+        g_hiku, hyaw=6, cyaw=6, hy=-0.47, hz=-0.1, hx=0.0, hpitch=8, cpitch=-9, croll=-3, hdpitch=-8, hdyaw=-4, hdroll=4,
+        ro=0.84, ru=0.42, rf=-0.14, relb=60, relbz=0.5, rtw=105, rwf=0, rws=10,
+        lo=0.22, lu=-0.08, lf=0.56,
+    ), l=SAO)
+    g_keys = [
+        K(0.0, tachi),
+        # 左脚に乗り、右足を上げて後ろへ引く
+        K(0.1, aida(tachi, g_hiku, 0.22, 0.2, 0.3, hx=0.03, hz=-0.02), **g_ashi((tachi["rgf"] + g_hiza) * 0.4, ru_=0.09, rp=24, ry=12)),
+        K(0.2, aida(tachi, g_hiku, 0.62, 0.55, 0.7, hx=0.01), **g_ashi(g_hiza, ru_=0.0, rp=36)),
+        # 膝をつく（重さを膝で受けて少し沈み、戻る）。撥が弦に触れる
+        K(0.3, g_naru(0.0, -0.05), hy=-0.53),
+        K(0.375, g_naru(0.0, 0.05)),
+    ]
+    # 0.45 から 0.9 まで 0.15 秒ごとに弾き下ろす。振れを次第に大きくし、左手は棹の上を滑らせる
+    for i, sao_ in enumerate((0.0, 0.05, -0.03, 0.06)):
+        t, w = 0.45 + 0.15 * i, (i + 1) / 4
+        g_keys.append(K(t, g_naru(w, -0.06 - 0.015 * i, sao_)))
+        if i < 3:
+            g_keys.append(K(t + 0.075, g_naru(w + 0.1, 0.07 + 0.02 * i, sao_)))
     g_keys += [
-        K(1.12, g_hiku(0.18)),
-        K(1.2, g_nuku),
-        K(1.3, g_nuku, ru=0.42),
-        K(1.9, g_nuku, hy=-0.44, ru=0.3),
-        K(2.2, tachi, hy=-0.08),
+        # 弾き下ろした撥をそのまま右の腰の後ろへ引き、止める
+        K(0.98, aida(g_naru(1.0, -0.105, 0.06), g_hiki, 0.6, 0.5, 0.55)),
+        K(1.05, g_hiki),
+        K(1.1, g_tame),
+        # 腰が先、胸、腕の順にひねり戻す。撥は弦をすくって前へ
+        K(1.13, aida(g_tame, g_soko, 0.5, 0.2, 0.08)),
+        K(1.16, aida(g_tame, g_soko, 1.0, 0.8, 0.75)),
+        K(1.18, aida(g_soko, g_hanatsu, 0.6, 0.5, 0.4)),
+        K(1.2, g_hanatsu),
+        K(1.27, g_nuki),
+        # 右腕が背の側へ流れ、腕に引かれて体が膝へ沈む。沈み切ってから少し起き、掲げた撥を下ろしながら音を見送る
+        K(1.45, g_nagare),
+        K(1.57, g_nagare, hy=-0.505, hx=-0.02, cpitch=-6, croll=-6, cyaw=2, hdroll=7, hdpitch=-3, ro=0.86, ru=0.37, rf=-0.2),
+        K(1.74, g_nagare, hy=-0.475, hx=-0.01, cpitch=-8, croll=-4, cyaw=3, hdroll=7, hdpitch=0, ro=0.84, ru=0.33, rf=-0.15),
+        # 顔を先に相手へ戻す
+        K(1.9, g_nagare, hy=-0.47, hx=0.0, cpitch=-6, croll=-1, cyaw=4, hdroll=0, hdyaw=4, hdpitch=4, ro=0.8, ru=0.24, rf=-0.06),
+        # 左脚で立ち上がり、右足を引き付ける。撥は弦へ戻す
+        K(2.04, aida(g_nagare, tachi, 0.3, 0.3, 0.45, hy=-0.36, hz=-0.08, hx=0.03), **g_ashi(g_hiza, rp=44)),
+        K(2.16, aida(g_nagare, tachi, 0.62, 0.62, 0.8, hy=-0.2, hz=-0.03, hx=0.03), **g_ashi((tachi["rgf"] + g_hiza) * 0.55, ru_=0.09, rp=22, ry=12)),
+        K(2.28, aida(g_nagare, tachi, 0.9, 0.9, 0.95, hy=-0.08), **g_ashi(tachi["rgf"], rp=6, ry=tachi["rgy"])),
         K(2.4, tachi),
     ]
-    genha = Clip("BentenGenha", 2.4, g_keys, utsu=1.2, memo="弁天のチャージ（BentenGenha）。弦波。片膝をついて三味線を立て、撥で速くかき鳴らし続け、締めの一撥で撥を右の外の上へ大きく振り抜く")
+    genha = Clip(
+        "BentenGenha", 2.4, g_keys, utsu=1.2, furi=(1.1, 1.36), fps=60, lag=dict(hips=-0.02, chest=-0.01, head=0.02),
+        memo="弁天のチャージ（BentenGenha）。弦波。右足を引いて片膝をつき、三味線を抱え込んでかき鳴らしながら背を起こす。撥を右の腰の後ろへ引いて止め、腰からひねり戻して弦をすくい上げ、体の前で音の波を放って右の斜め上へ振り抜く。掲げた撥を下ろしながら残す",
+    )
 
     # ----- 祝詞（BentenNorito。2.6 秒。判定なし。予備動作 2.0 の間に唱える）-----
     # 三味線をゆったり弾きながら顔を上げて祝詞を唱える（撥は大きくゆっくり、体は左右へ小さく揺れる）。唱え終えた 2.0 で撥を

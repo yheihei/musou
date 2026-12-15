@@ -10,7 +10,7 @@
 
 from hito import K, P, Clip
 from hito_clips import KOSHI, SOTO_SHITA, UE_UCHI, furi_no_karada, kamae, mawaru
-from hito_fumikomi import fumikomu
+from hito_fumikomi import aida, fumikomu
 
 # 手の向き（指の向き, 掌の向く向き）。o 外・u 上・f 前
 MOTSU = ((-0.1, 0.9, 0.4), (-0.95, 0, 0.2))  # 筆を立てて持つ右手（筆先は上・前、掌は内）
@@ -88,8 +88,7 @@ def ichiya(h):
     # ----- チャージ（IchiyaOmoji。2.4 秒、1.2 で当たる。前の直線 長さ 28・幅 7）大筆の一文字 -----
     # 前の宙へ大筆で漢字一字（伝）を素早く書き（#487。わいへい 2026-12-10「チャージ攻撃時は素早く漢字を描いてその漢字が
     # ぶっとんでくる」。0.12〜0.65 の間に 7 画。字は前から読む向きなので、書く本人から見て裏返し: 亻は右、云は真ん中寄り。腕が体の真ん中を越えると前腕が返るので越えない）、
-    # 筆を両手で頭の上へ掲げて墨を溜め（伸び上がってつま先立ち）、左足を大きく踏み込んで深く沈みながら、両手の筆を頭の上から
-    # 前の地面へ振り下ろし、書いた字を前へ打ち出す。両手を前の地面へ伸ばした姿を残す
+    # 筆を両手で頭の上へ掲げて墨を溜め（つま先立ち）、前の地面へ書き下ろして、書いた字を前へ打ち出す。体と足の運びは下の節
     def o_kaku(ro, ru, rf, yubi):
         return M(P(
             sugu, hyaw=-6, cyaw=-4, hy=-0.03, hz=0.06, hpitch=2, cpitch=-2, hdpitch=-8,
@@ -101,44 +100,99 @@ def ichiya(h):
     # 書く間は手首を決めた 1 つの姿のまま、腕の先の位置だけを動かす（キーごとに手の向きを解くと、前腕のねじりが別の解へ跳ぶ）
     o_kaki = o_kaku(0.3, 0.4, 0.78, (0.2, 0.7, 0.7))
 
+    # 全身を使った大書（2026-12-15 の手直し。#554）。書く手の秒と形（0.12〜0.65 の 7 画）は前のまま、その下で体を運ぶ: 亻は右脚に
+    # 乗って縦の画で沈み、云は伸び上がって左脚へ移り、点でもう一度沈む。書き終えたら右足を上げて後ろへ引き、筆を両手で頭の上へ
+    # 掲げてつま先立ちになり、1.06 で反って筆先を背の後ろへ倒す。左足を上げて半歩踏み出し、踵を落として腰を折り、腰 → 胸 → 両腕の
+    # 順に前の地面へ書き下ろす（筆先は手元より遅れて走る）。筆は左手を離れて地面すれすれを左へ流れ、低い姿のまま飛んだ字を見届けて、
+    # 筆を立てて戻す。足は上げて運ぶ（前は踏み込む左足を地面に着けたまま前へ滑らせていた。滑り 1.7）
+    l0, r0 = tachi["lgf"], tachi["rgf"]
+    r_hiku = -0.34  # 掲げる間に後ろへ引いた右足
+    l_fumu = 0.34  # 書き下ろしで半歩踏み出した左足
+
+    def o_ashi(l, r, lu=0.0, ru_=0.0, lp=0.0, rp=0.0):
+        return dict(lgf=l, rgf=r, lgu=lu, rgu=ru_, lgp=lp, rgp=rp)
+
+    def o_karada(hx, hy, cyaw, croll, hdpitch, hidari):
+        # 書く間の体（腰の左右と上下・胸のひねりと傾き・筆先を追う顔）と、釣り合いを取る左腕の高さ
+        return dict(hx=hx, hy=hy, hroll=croll * 0.4, cyaw=cyaw, croll=croll, hdyaw=cyaw * 0.5, hdpitch=hdpitch, lu=hidari)
+
+    o_modosu = M(P(sugu, hx=0.04, hy=-0.08, hz=0.03, ro=0.1, ru=0.2, rf=0.6, relb=70, relbz=0.2, lo=0.6, lu=-0.44, lf=0.24, lelb=40, lelbz=0.5), r=MOTSU, l=SOTO_SHITA)
+    # 筆を両手で頭の上へ掲げて、つま先立ちで伸び上がる（筆先は上）
     o_kakage = M(P(
-        sugu, hy=-0.01, hz=-0.06, hpitch=-4, cpitch=-10, hdpitch=-12,
-        ro=0.2, ru=0.7, rf=0.62, relb=70, relbz=0.0,
-        lo=0.06, lu=0.66, lf=0.68, lelb=70, lelbz=0.0,
-        lgp=24, rgp=24,
-    ), r=((0, 0.6, -0.8), (-0.95, -0.2, -0.2)), l=((0, 0.6, -0.8), (0.95, -0.2, -0.2)))
-    o_tame = M(P(
-        o_kakage, hy=-0.03, cpitch=-14, hdpitch=-16, ru=0.74, lu=0.7, rf=0.58, lf=0.64,
-    ), r=((0, 0.3, -0.95), (-0.95, -0.2, -0.1)), l=((0, 0.3, -0.95), (0.95, -0.2, -0.1)))
+        sugu, hy=-0.05, hz=-0.12, hpitch=-3, cpitch=-8, hdpitch=-12,
+        ro=0.2, ru=0.88, rf=0.36, relb=70, relbz=0.0,
+        lo=0.06, lu=0.84, lf=0.42, lelb=70, lelbz=0.0,
+    ), r=((0, 0.9, -0.44), (-0.95, -0.2, -0.2)), l=((0, 0.9, -0.44), (0.95, -0.2, -0.2)))
+    # 反って右脚に乗り、筆先を背の後ろへ倒す
+    o_tare = M(P(
+        sugu, hy=-0.05, hz=-0.15, hyaw=-6, cyaw=-6, hpitch=-8, cpitch=-19, hdpitch=-8,
+        ro=0.2, ru=0.86, rf=0.14, relb=70, relbz=0.0,
+        lo=0.06, lu=0.82, lf=0.2, lelb=70, lelbz=0.0,
+    ), r=((0, 0.1, -1.0), (-0.95, -0.2, -0.1)), l=((0, 0.1, -1.0), (0.95, -0.2, -0.1)))
+    # 踵を落として腰を折り、両手の筆を前の地面へ書き下ろす
     o_utsu = M(P(
-        sugu, hy=-0.4, hz=0.42, hpitch=30, cpitch=18, hdpitch=-12,
-        ro=-0.1, ru=-0.66, rf=0.7, relb=50, relbz=0.0,
-        lo=-0.16, lu=-0.6, lf=0.74, lelb=50, lelbz=0.0,
-        lgf=0.58, lgy=6, rgf=-0.2, rgp=44,
+        sugu, hy=-0.34, hz=0.1, hyaw=4, cyaw=6, hpitch=33, cpitch=21, hdpitch=-14,
+        ro=-0.1, ru=-0.68, rf=0.68, relb=50, relbz=0.0,
+        lo=-0.16, lu=-0.62, lf=0.72, lelb=50, lelbz=0.0,
+        lgy=6,
     ), r=SHITA_MAE, l=((0, -0.6, 0.8), (1, 0, 0)))
+    o_shizumu = P(o_utsu, hy=-0.41, hz=0.12, hpitch=38, cpitch=27, hdpitch=-8, ru=-0.62, lu=-0.56)
+    # 筆が左手を離れて、地面すれすれを左へ流れる。左腕は後ろへ開いて釣り合いを取る
+    o_nagare = M(P(
+        sugu, hx=0.03, hy=-0.37, hz=0.1, hyaw=10, cyaw=28, hpitch=29, cpitch=17, croll=5, hdpitch=-12,
+        ro=-0.6, ru=-0.62, rf=0.38, relb=40, relbz=0.0, **ushiro_ude,
+        lgy=6,
+    ), r=((-0.6, -0.7, 0.4), (-0.4, 0, -0.9)), l=SOTO_SHITA)
+    # 低い姿のまま顔を上げて、飛んだ字を見届ける
+    o_miru = P(o_nagare, hy=-0.31, hpitch=22, cpitch=11, cyaw=22, croll=3, hdpitch=-16, hdroll=5, ro=-0.52, ru=-0.56, rf=0.42)
+
+    def o_te(a, b, w):
+        # 手の向き（ねじりと手首）だけを、姿 a から b へ w だけ進めた値。筆先は手元より遅れて走る
+        return {c: a[c] + (b[c] - a[c]) * w for c in ("rtw", "rwf", "rws", "ltw", "lwf", "lws")}
+
     omoji = Clip("IchiyaOmoji", 2.4, [
         K(0.0, tachi),
-        # 亻: 払い（右上から外の下へ）・縦
-        K(0.12, o_kaki, ro=0.4, ru=0.5, rf=0.7),
-        K(0.2, o_kaki, ro=0.5, ru=0.32, rf=0.7),
-        K(0.28, o_kaki, ro=0.38, ru=0.42, rf=0.74),
-        K(0.36, o_kaki, ro=0.38, ru=0.14, rf=0.82),
-        # 云: 横 2 本（右から左へ）・ムの折れと底・点
-        K(0.44, o_kaki, ro=0.24, ru=0.5, rf=0.76),
-        K(0.5, o_kaki, ro=0.02, ru=0.46, rf=0.8),
-        K(0.58, o_kaki, ro=0.14, ru=0.28, rf=0.84),
-        K(0.65, o_kaki, ro=0.0, ru=0.14, rf=0.84),
-        # 書き終えた筆を、立てて持つ手に戻してから両手で掲げる（前腕のねじりを一気に返さない）
-        K(0.75, M(P(sugu, hy=-0.02, ro=0.1, ru=0.2, rf=0.6, relb=70, relbz=0.2), r=MOTSU, l=SOTO_SHITA)),
-        K(0.92, o_kakage),
-        K(1.02, o_tame),
-        K(1.08, o_tame, hy=-0.02, cpitch=-16),
-        K(1.2, o_utsu),
-        K(1.32, o_utsu, hy=-0.43, hz=0.45, rf=0.74, lf=0.76),
-        K(2.0, o_utsu, hy=-0.38, hpitch=26),
-        K(2.24, tachi, hy=-0.08),
+        # 亻: 払い（右上から外の下へ）・縦。右脚に乗り、縦の画で沈む
+        K(0.12, o_kaki, ro=0.4, ru=0.5, rf=0.7, **o_karada(-0.06, 0.0, -12, -4, -12, -0.42), **o_ashi(l0, r0, lp=6, rp=24)),
+        K(0.2, o_kaki, ro=0.5, ru=0.32, rf=0.7, **o_karada(-0.07, -0.05, -14, -6, -6, -0.4), **o_ashi(l0, r0, lp=4, rp=20)),
+        K(0.28, o_kaki, ro=0.38, ru=0.42, rf=0.74, **o_karada(-0.06, -0.03, -12, -4, -10, -0.44), **o_ashi(l0, r0, lp=6, rp=22)),
+        K(0.36, o_kaki, ro=0.38, ru=0.14, rf=0.82, **o_karada(-0.04, -0.13, -8, -3, 0, -0.52), **o_ashi(l0, r0, lp=2, rp=14)),
+        # 云: 横 2 本（右から左へ）・ムの折れと底・点。伸び上がって左脚へ移り、点でもう一度沈む
+        K(0.44, o_kaki, ro=0.24, ru=0.5, rf=0.76, **o_karada(-0.01, -0.01, -4, 0, -12, -0.4), **o_ashi(l0, r0, lp=12, rp=22)),
+        K(0.5, o_kaki, ro=0.02, ru=0.46, rf=0.8, **o_karada(0.04, -0.04, 4, 4, -10, -0.44), **o_ashi(l0, r0, lp=14, rp=18)),
+        K(0.58, o_kaki, ro=0.14, ru=0.28, rf=0.84, **o_karada(0.06, -0.09, 6, 5, -4, -0.5), **o_ashi(l0, r0, lp=10, rp=14)),
+        K(0.65, o_kaki, ro=0.0, ru=0.14, rf=0.84, **o_karada(0.07, -0.15, 8, 6, 2, -0.56), **o_ashi(l0, r0, lp=6, rp=10)),
+        # 書き終えた筆を、立てて持つ手に戻してから両手で掲げる（前腕のねじりを一気に返さない）。右足を上げて後ろへ引く
+        K(0.75, o_modosu, **o_ashi(l0, r0, ru_=0.1, lp=4, rp=30)),
+        K(0.81, aida(o_modosu, o_kakage, 0.45, 0.4, 0.35), **o_ashi(l0, r_hiku, ru_=0.1, lp=8, rp=30)),
+        K(0.85, aida(o_modosu, o_kakage, 0.7, 0.65, 0.65), **o_ashi(l0, r_hiku, lp=14, rp=30)),
+        # つま先立ちで掲げ、反って筆先を背の後ろへ倒す
+        K(0.93, o_kakage, **o_ashi(l0, r_hiku, lp=26, rp=30)),
+        K(1.0, o_kakage, hy=-0.035, hz=-0.13, cpitch=-11, ru=0.9, lu=0.86, **o_te(o_kakage, o_tare, 0.2), **o_ashi(l0, r_hiku, lp=30, rp=32)),
+        K(1.06, o_tare, **o_ashi(l0, r_hiku, lp=26, rp=22)),
+        K(1.1, o_tare, hy=-0.06, cpitch=-21, **o_ashi(l0, r_hiku, lp=24, rp=20)),
+        # 左足を上げて半歩踏み出し、踵を落として書き下ろす。腰 → 胸 → 両腕の順
+        K(1.125, aida(o_tare, o_utsu, 0.28, 0.1, 0.15), **o_te(o_tare, o_utsu, 0.0), **o_ashi(l0 + 0.06, r_hiku, lu=0.1, lp=10, rp=30)),
+        K(1.155, aida(o_tare, o_utsu, 0.66, 0.42, 0.44), **o_te(o_tare, o_utsu, 0.08), **o_ashi(l_fumu - 0.04, r_hiku, lu=0.1, lp=4, rp=40)),
+        K(1.18, aida(o_tare, o_utsu, 0.92, 0.78, 0.71), **o_te(o_tare, o_utsu, 0.3), **o_ashi(l_fumu, r_hiku, lu=0.01, rp=46)),
+        K(1.2, aida(o_tare, o_utsu, 1.0, 0.96, 0.9), **o_te(o_tare, o_utsu, 0.6), **o_ashi(l_fumu, r_hiku, rp=48)),
+        K(1.225, o_utsu, **o_te(o_tare, o_utsu, 0.9), **o_ashi(l_fumu, r_hiku, rp=48)),
+        # 頭と肩が筆を追って沈み、筆は左へ流れる
+        K(1.28, o_shizumu, **o_ashi(l_fumu, r_hiku, rp=44)),
+        K(1.38, aida(o_shizumu, o_nagare, 0.5, 0.45, 0.55), **o_ashi(l_fumu, r_hiku, rp=42)),
+        K(1.5, o_nagare, **o_ashi(l_fumu, r_hiku, rp=40)),
+        # 低いまま字を見届ける
+        K(1.68, o_miru, **o_ashi(l_fumu, r_hiku, rp=38)),
+        K(1.9, o_miru, hy=-0.33, hpitch=24, hdpitch=-18, hdroll=7, ru=-0.58, **o_ashi(l_fumu, r_hiku, rp=40)),
+        # 筆を立てて戻す。左足を引いてから、右足を寄せる
+        K(1.98, aida(o_miru, tachi, 0.12, 0.15, 0.12, False), **o_ashi(l_fumu, r_hiku, lu=0.1, lp=6, rp=40)),
+        K(2.06, aida(o_miru, tachi, 0.32, 0.35, 0.34, False), **o_ashi(l0, r_hiku, lu=0.1, lp=6, rp=34)),
+        K(2.1, aida(o_miru, tachi, 0.42, 0.45, 0.45, False), **o_ashi(l0, r_hiku, rp=32)),
+        K(2.16, aida(o_miru, tachi, 0.58, 0.6, 0.62, False), **o_ashi(l0, r_hiku, ru_=0.1, rp=30)),
+        K(2.24, aida(o_miru, tachi, 0.78, 0.8, 0.82, False), **o_ashi(l0, r0, ru_=0.1, rp=24)),
+        K(2.28, aida(o_miru, tachi, 0.87, 0.88, 0.9, False), **o_ashi(l0, r0, rp=18)),
         K(2.4, tachi),
-    ], utsu=1.2, furi=(1.08, 1.34), memo="イチヤのチャージ（IchiyaOmoji）。大筆の一文字。前の宙へ漢字一字を素早く書き、筆を両手で頭の上へ大きく掲げてつま先立ちで墨を溜め、左足を大きく踏み込んで深く沈みながら前の地面へ振り下ろし、書いた字を打ち出す")
+    ], utsu=1.2, furi=(1.1, 1.5), fps=60, lag=dict(hips=-0.02, chest=-0.01, head=0.02), memo="イチヤのチャージ（IchiyaOmoji）。大筆の一文字。体ごと沈んでは伸びて前の宙へ漢字一字を素早く書き、右足を引いて筆を両手で頭の上へ掲げ、つま先立ちで反って筆先を背の後ろへ倒す。左足を半歩踏み出して踵を落とし、腰を折って前の地面へ書き下ろし、書いた字を打ち出す。筆は地面すれすれを左へ流れ、低い姿で字を見届ける")
 
     # ----- 忍びいろは（IchiyaIroha。2.7 秒。判定なし。予備動作 1.8 の終わりに字が飛ぶ）-----
     # 筆を頭の上の宙へ掲げ、横・縦・払いの 3 画を宙に書き（1 画ずつ光る）、書き終えた 1.8 に左足を踏み込んで筆先で相手を指し、
