@@ -94,7 +94,7 @@ local JIN_API: any = if roblox
 local Iga1Keshiki = {}
 
 Iga1Keshiki.PLACE_ID = 115094692564083
-Iga1Keshiki.VERSION = "2026-12-15.1"
+Iga1Keshiki.VERSION = "2026-12-15.2"
 
 local KUKAKU = "Iga1"
 local FOLDER = "Keshiki"
@@ -2242,7 +2242,8 @@ local function kasaMaker(): (() -> BasePart)?
 end
 
 -- 通れる範囲の中も地形で描き、拠点の縁は陣（Jin）が見せるので、床の Part（当たりは残す）と、仮版の飾り（KariSenjo の道・広場の板、
--- 低い柵・旗・箱）を見えなくする。柵は当たり（OkimonoAtariService）が読むので、消さずに見えなくするだけ。門（Mon）は残す。
+-- 低い柵・旗・箱）を見えなくする。柵は当たり（OkimonoAtariService）が読むので、消さずに見えなくし、同じ場所に木の柵を描く
+-- （kariSakuKazari）。門（Mon）は残す。
 -- 元の Transparency は Attribute（YUKA_MAE）に控え、yukaModosu で戻す
 local YUKA_MAE = "Iga1KeshikiMae"
 local YUKA_KAKUSU = { "Michi", "Hiroba", "Saku", "Hata", "Hako" }
@@ -2290,6 +2291,69 @@ local function yukaModosu(kukaku: Instance): number
 		end
 	end
 	return kazu
+end
+
+-- 仮版の低い柵（KariSenjo.Saku。厚み 0.8・高さ 3 の板）を、同じ場所・同じ長さ・同じ高さの木の柵（柱と横木 3 本）で描き直す。
+-- 出撃の間の当たり（OkimonoAtariService）は元の部品から作られ、道の口（幅 40）の中へ門の脇の柵が出ている（口は幅 20）。
+-- 元の部品は見えなくするので、見える柵と当たりが同じ線になるよう、形と場所は元の部品から読む
+local KARI_SAKU = {
+	hashira = 0.7, -- 柱の太さ
+	kankaku = 3.5, -- 柱の間隔の目安
+	nuki = { 0.3, 0.58, 0.86 }, -- 横木の高さ（柵の高さに対する割合）
+	nukiFutosa = 0.36,
+	ki = { 104, 74, 46 },
+	kiKoi = { 78, 54, 34 },
+}
+
+local function kariSakuKazari(kukaku: Instance): (Model, number)
+	local model = Instance.new("Model")
+	model.Name = "KariSaku"
+	local kazu = 0
+	local function oku(name: string, cframe: CFrame, size: Vector3, color: { number })
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.CastShadow = false
+		part.Material = Enum.Material.Wood
+		part.Color = Color3.fromRGB(color[1], color[2], color[3])
+		part.Size = size
+		part.CFrame = cframe
+		part.Parent = model
+		kazu += 1
+	end
+	local kari = kukaku:FindFirstChild("KariSenjo")
+	local saku = kari and kari:FindFirstChild("Saku")
+	for _, moto in if saku then saku:GetChildren() else {} do
+		if moto:IsA("BasePart") then
+			-- 長さの向きを局所の X にそろえる
+			local nagaiZ = moto.Size.Z > moto.Size.X
+			local waku = if nagaiZ then moto.CFrame * CFrame.Angles(0, math.pi / 2, 0) else moto.CFrame
+			local nagasa = if nagaiZ then moto.Size.Z else moto.Size.X
+			local takasa = moto.Size.Y
+			for _, wari in KARI_SAKU.nuki do
+				oku(
+					"Nuki",
+					waku * CFrame.new(0, -takasa / 2 + takasa * wari, 0),
+					Vector3.new(nagasa, KARI_SAKU.nukiFutosa, KARI_SAKU.nukiFutosa),
+					KARI_SAKU.ki
+				)
+			end
+			local hon = math.max(2, math.ceil(nagasa / KARI_SAKU.kankaku) + 1)
+			for index = 0, hon - 1 do
+				local u = -nagasa / 2 + KARI_SAKU.hashira / 2 + (nagasa - KARI_SAKU.hashira) * index / (hon - 1)
+				oku(
+					"Hashira",
+					waku * CFrame.new(u, 0.15, 0),
+					Vector3.new(KARI_SAKU.hashira, takasa + 0.3, KARI_SAKU.hashira),
+					KARI_SAKU.kiKoi
+				)
+			end
+		end
+	end
+	return model, kazu
 end
 
 -- 蔵（Stages.Iga1.Kura の子 1 つが 1 棟）の水平の箱（ローカル座標。{ x0, x1, z0, z1 }）。陣の建物と道具を重ねない
@@ -2472,6 +2536,9 @@ function Iga1Keshiki.run(mode: string, tameshi: boolean): string
 				folder:SetAttribute("Iga1KeshikiJinHonoo", jinNaiyo.honoo)
 				folder:SetAttribute("Iga1KeshikiJinAkari", jinNaiyo.akari)
 				table.insert(groups, jinFolder)
+				local kariSaku, kariSakuKazu = kariSakuKazari(site.kukaku)
+				folder:SetAttribute("Iga1KeshikiKariSaku", kariSakuKazu)
+				table.insert(groups, kariSaku)
 				folder:SetAttribute(KAZU, parts)
 				if old then
 					local backup = Instance.new("Folder")
