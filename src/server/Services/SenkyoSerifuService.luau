@@ -149,6 +149,14 @@ local taihi: TaihiSerifu.State = TaihiSerifu.new()
 -- 出した危機の行（接近）の見回りの記録。解けた行は workspace の Attribute（SerifuMujun.TOKETA_ATTRIBUTE）に書き、クライアントが
 -- 待っている古い危機の行を捨てる（#184 の PM判断 2026-11-13）
 local kiki: SerifuMujun.KikiState = SerifuMujun.newKiki()
+-- 送った後に将が倒れた登場の台詞（#560）。workspace の Attribute（SerifuMujun.TAORETA_ATTRIBUTE）に書き、クライアントが
+-- 待っている行を捨てる
+local taoreta: { [string]: boolean } = {}
+
+local function taoretaWoKesu()
+	table.clear(taoreta)
+	workspace:SetAttribute(SerifuMujun.TAORETA_ATTRIBUTE, nil)
+end
 local taihiKiroku: { { at: number, jonin: string, mae: string, ima: string, id: string } } = {}
 local TAIHI_KIROKU_MAX = 20
 local taihiRandom = Random.new()
@@ -507,6 +515,7 @@ local function begin()
 	taihi = TaihiSerifu.new()
 	kiki = SerifuMujun.newKiki()
 	workspace:SetAttribute(SerifuMujun.TOKETA_ATTRIBUTE, nil)
+	taoretaWoKesu()
 	table.clear(taihiKiroku)
 	table.clear(habukuJonin)
 	table.clear(habuitaKiroku)
@@ -601,6 +610,17 @@ end
 local function onDefeated(id: string, player: Player?)
 	-- 倒れた将（幻として消えた・退いた将も）には、次の出撃でまた、繰り返し出す行を 1 回出せる（#232）
 	KurikaeshiSerifu.taoreta(kurikaeshi, id)
+	-- 送ってあったこの将の登場の台詞は、まだ出ていなければ捨てさせる（#560。一時退避・幻で消えたのも倒れたうちに入れる）
+	local kaita = false
+	for _, entry in entries do
+		if played[entry.id] and not taoreta[entry.id] and SenkyoSerifu.toujoJoninOf(entry.id) == id then
+			taoreta[entry.id] = true
+			kaita = true
+		end
+	end
+	if kaita then
+		workspace:SetAttribute(SerifuMujun.TAORETA_ATTRIBUTE, SerifuMujun.toketaText(taoreta))
+	end
 	local jonin = JoninService.get(id)
 	-- 幻として消えた上忍（JoninService.kesu。#159）は撃破ではないので、撃破の台詞を出さない
 	if not jonin or JoninService.isKieta(id) then
@@ -911,6 +931,7 @@ local function registerDebugCommands()
 				entries = list,
 				koritsu = isolated,
 				toketa = toketa,
+				taoreta = SerifuMujun.toketaText(taoreta),
 				remaining = if lastRemaining then math.round(lastRemaining) else nil,
 				heiryoku = lastHeiryoku,
 			})
@@ -957,6 +978,7 @@ local function registerDebugCommands()
 			taihi = TaihiSerifu.new()
 			kiki = SerifuMujun.newKiki()
 			workspace:SetAttribute(SerifuMujun.TOKETA_ATTRIBUTE, nil)
+			taoretaWoKesu()
 			table.clear(habukuJonin)
 			return `出した台詞の記録 {count} 本を空にした`
 		end

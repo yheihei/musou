@@ -64,6 +64,7 @@ local GundanNotice = require("./GundanNotice")
 local Mokuhyo = require("./Mokuhyo")
 local ObiJun = require("./ObiJun")
 local RemoteSchema = require("./RemoteSchema")
+local SenkyoSerifu = require("./SenkyoSerifu")
 local Serifu = require("./Serifu")
 
 -- 台詞の1本
@@ -580,17 +581,23 @@ end
 -- 待っている知らせを先に割り込ませない台詞か（足元の帯の順番 ObiJun.warikomuOf の yusen）。最終離脱・討ち取りに加えて、
 -- 一時退避の台詞も入れる（#182 の PM判断 2026-11-29 13:10 の do 4。2026-11-29 の Studio で、長い台詞の後に秘計の知らせが
 -- 割り込み、後ろの一時退避の台詞が期限（Taihi 節の Kigen）切れで出ずに捨てられた）。順番待ちの前へ入れる台詞（sakiOf）は変えない。
--- 「先に出す」台詞（Serifu.isSakidashi。#365）も入れる
+-- 「先に出す」台詞（Serifu.isSakidashi。#365）と、敵将の登場の台詞（isToujo。#560）も入れる
 function TaihiSerifu.warikomasenai(id: string): boolean
-	return mamoru(id) or TAIHI_IDS[id] == true or Serifu.isSakidashi(id)
+	return mamoru(id) or TAIHI_IDS[id] == true or Serifu.isSakidashi(id) or TaihiSerifu.isToujo(id)
+end
+
+-- 台詞 ID が敵将の登場の台詞か（発火の表の toujo。#560。SenkyoSerifu.toujoJoninOf）
+function TaihiSerifu.isToujo(id: string): boolean
+	return SenkyoSerifu.toujoJoninOf(id) ~= nil
 end
 
 -- 次の台詞の前に帯へ出してよい知らせが、敵の将の撃破の札だけの台詞か（足元の帯の順番 ObiJun.warikomuOf の uchitori。
 -- 待っている目標の指示も先に出させない）。討ち取りの台詞（札の直後に出す。isUchitori）と、「先に出す」台詞（#365。
 -- 段を進めた直後は目標の指示が帯で待っていて、先に出させると不覚の台詞が「救え」より後になる）と、策の見返りの一言
--- （#477。成否の台詞の直後に出す。待っている制圧・危機の札はその後）
+-- （#477。成否の台詞の直後に出す。待っている制圧・危機の札はその後）と、敵将の登場の台詞（#560。先に出すのは強敵の知らせと
+-- 撃破の札だけで、ほかの知らせはその後）
 function TaihiSerifu.fudaDake(id: string): boolean
-	return id == UCHITORI_ID or Serifu.isSakidashi(id) or Serifu.sakuOf(id) == "Mikaeri"
+	return id == UCHITORI_ID or Serifu.isSakidashi(id) or Serifu.sakuOf(id) == "Mikaeri" or TaihiSerifu.isToujo(id)
 end
 
 -- 台詞 ID が討ち取りの台詞か（足元の帯の順番 ObiJun.warikomuOf の uchitori。討ち取りの前に出す知らせは撃破の札だけ）
@@ -643,6 +650,17 @@ end
 -- 台詞が待っていなければ nil（末尾）
 function TaihiSerifu.ichi<T>(items: { T }, item: T): number?
 	local atarashii = (item :: any).id
+	-- 敵将の登場の台詞（#560）は、待っている最終離脱・討ち取り・「先に出す」台詞・ほかの登場の台詞の次（一般の台詞より前）
+	if TaihiSerifu.isToujo(atarashii) then
+		local ushiro = 0
+		for index, waiting in items do
+			local id = (waiting :: any).id
+			if mamoru(id) or Serifu.isSakidashi(id) or TaihiSerifu.isToujo(id) then
+				ushiro = index
+			end
+		end
+		return if ushiro < #items then ushiro + 1 else nil
+	end
 	if Serifu.isSakidashi(atarashii) then
 		local ushiro = 0
 		for index, waiting in items do

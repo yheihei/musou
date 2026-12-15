@@ -9,6 +9,8 @@
 --   近づいた部隊を率いる上忍（butaiJonin）と、きっかけの将（jonin。出現・到着・遭遇・秘計・奇襲・押され方・体力）。
 --   一時退避の文は話者
 -- - Kiki: 拠点の危機の行（きっかけ Sekkin）の危機が解けた（サーバーが見回って Attribute に書く。下）
+-- - Taoreta: 敵将の登場の台詞（発火の表の toujo。#560）を送った後に、その将が倒れた（一時退避・予備兵なし・最終離脱の
+--   どれでも）。サーバーが倒れた時に、送ってあった登場の台詞の ID を TAORETA_ATTRIBUTE に書く。1 出撃 1 回のまま言い直さない
 --
 -- 捨てない行
 -- - 最終離脱が前提の行。倒れた本人の最終離脱の文（TaihiSerifu の saigo）、きっかけが Saigo・Gekiha の行のその将、
@@ -34,7 +36,7 @@ local SenkyoSerifu = require("./SenkyoSerifu")
 local TaihiSerifu = require("./TaihiSerifu")
 
 -- 捨てる理由（Taijo は前提にする将の最終離脱、Kiki は危機が解けた）
-export type Riyu = "Taijo" | "Kiki"
+export type Riyu = "Taijo" | "Kiki" | "Taoreta"
 
 -- クライアントが見る今の状態
 export type Jotai = {
@@ -42,6 +44,8 @@ export type Jotai = {
 	taijo: { [string]: boolean },
 	-- 危機が解けた行の台詞 ID
 	toketa: { [string]: boolean },
+	-- 送った後に将が倒れた登場の台詞の ID（#560）
+	taoreta: { [string]: boolean },
 }
 
 -- 発火の表の行が依存する状態
@@ -64,6 +68,8 @@ local SerifuMujun = {}
 
 -- 危機が解けた行の台詞 ID を「,」でつないで書く workspace の Attribute の名前
 SerifuMujun.TOKETA_ATTRIBUTE = "SerifuToketa"
+-- 送った後に将が倒れた登場の台詞の ID を「,」でつないで書く workspace の Attribute の名前（#560）
+SerifuMujun.TAORETA_ATTRIBUTE = "SerifuTaoreta"
 
 -- その将の離脱（倒れたこと）が前提のきっかけ
 local ZENTEI_KIKKAKE: { [string]: boolean } = { Saigo = true, Gekiha = true }
@@ -120,9 +126,10 @@ function SerifuMujun.izonOf(id: string): Izon?
 	return IZON[id]
 end
 
--- Attribute の値から今の状態を読む（owari は Mokuhyo.OWARI_ATTRIBUTE、toketa は TOKETA_ATTRIBUTE の値）
-function SerifuMujun.jotaiOf(owari: unknown, toketa: unknown): Jotai
-	return { taijo = Mokuhyo.owariOf(owari), toketa = Mokuhyo.owariOf(toketa) }
+-- Attribute の値から今の状態を読む（owari は Mokuhyo.OWARI_ATTRIBUTE、toketa は TOKETA_ATTRIBUTE、taoreta は
+-- TAORETA_ATTRIBUTE の値）
+function SerifuMujun.jotaiOf(owari: unknown, toketa: unknown, taoreta: unknown?): Jotai
+	return { taijo = Mokuhyo.owariOf(owari), toketa = Mokuhyo.owariOf(toketa), taoreta = Mokuhyo.owariOf(taoreta) }
 end
 
 -- 解けた危機の行の集合を、Attribute に書く文字列にする（ID の順。無ければ nil）
@@ -132,6 +139,9 @@ end
 
 -- まだ出していない台詞 id（話者 speaker）が今の状態 jotai と矛盾するなら、捨てる理由。矛盾しなければ nil
 function SerifuMujun.riyuOf(id: string, speaker: string, jotai: Jotai): Riyu?
+	if jotai.taoreta[id] then
+		return "Taoreta"
+	end
 	if TaihiSerifu.isSaigo(id) then
 		return nil
 	end

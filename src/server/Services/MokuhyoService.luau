@@ -220,7 +220,7 @@ function MokuhyoService.taijo()
 		nokosu(tochakuNoNa(record.jonin), "Taijo", "Haki", "Taijo", nil, "Machi")
 	end
 	-- 後へ回して待たせている行の前提の将が最終離脱した（離脱済みの人物の行を後で送らない）
-	local jotai: SerifuMujun.Jotai = { taijo = taijo, toketa = {} }
+	local jotai: SerifuMujun.Jotai = { taijo = taijo, toketa = {}, taoreta = {} }
 	local suteta = Mokuhyo.atomawashiSuteru(state, function(line: Mokuhyo.TochakuGyo): boolean
 		return SerifuMujun.riyuOf(line.id, line.speaker, jotai) ~= nil
 	end)

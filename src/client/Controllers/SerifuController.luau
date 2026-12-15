@@ -177,7 +177,8 @@ function SerifuController.start()
 		end
 		local jotai = SerifuMujun.jotaiOf(
 			workspace:GetAttribute(Mokuhyo.OWARI_ATTRIBUTE),
-			workspace:GetAttribute(SerifuMujun.TOKETA_ATTRIBUTE)
+			workspace:GetAttribute(SerifuMujun.TOKETA_ATTRIBUTE),
+			workspace:GetAttribute(SerifuMujun.TAORETA_ATTRIBUTE)
 		)
 		return SerifuMujun.riyuOf(line.id, line.speaker, jotai) ~= nil
 	end

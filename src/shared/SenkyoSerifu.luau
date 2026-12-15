@@ -138,6 +138,8 @@ export type Entry = {
 	shoGaDeruToki: boolean?,
 	-- true なら、本人の台本（docs/story）にまだ無い仮の行（本人未承認の案。台本との照合から外す）
 	kari: boolean?,
+	-- true なら、敵将 jonin の登場の台詞（#560。きっかけは Shutsugen か Soguu）。順番待ちの先頭寄りへ入り（TaihiSerifu.ichi）、
+	-- 出る前にその将が倒れたら（一時退避も）捨てる（SerifuMujun の Taoreta）
 	-- true なら、開始の会話の途中（開始の行を送り終える前）に発火したとき、開始の行を送り終えた後へ回す行（人物紹介・
 	-- 交戦会話。#184 の PM判断 2026-11-13 09:42。atoHeMawasu）。発火（1回だけの記録）は遅らせず、送るのだけを待たせる
 	kaishiGo: boolean?,
@@ -534,11 +536,46 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "KariKohakuSai",
 			hyojo = "Tsujo",
 		},
-		{ id = "Iga4KuonSoguu", kikkake = "Soguu", jonin = "KariKuon", speaker = "KariKuon", hyojo = "Tsujo" },
-		{ id = "Iga4BentenSoguu", kikkake = "Soguu", jonin = "KariBenten", speaker = "KariBenten", hyojo = "Tsujo" },
-		{ id = "Iga4SeoriSoguu", kikkake = "Soguu", jonin = "KariSeori", speaker = "KariSeori", hyojo = "Tsujo" },
-		{ id = "Iga4IchiyaSoguu", kikkake = "Soguu", jonin = "KariIchiya", speaker = "KariIchiya", hyojo = "Tsujo" },
-		{ id = "Iga4NagisaSoguu", kikkake = "Soguu", jonin = "KariNagisa", speaker = "KariNagisa", hyojo = "Tsujo" },
+		{
+			id = "Iga4KuonSoguu",
+			toujo = true,
+			kikkake = "Soguu",
+			jonin = "KariKuon",
+			speaker = "KariKuon",
+			hyojo = "Tsujo",
+		},
+		{
+			id = "Iga4BentenSoguu",
+			toujo = true,
+			kikkake = "Soguu",
+			jonin = "KariBenten",
+			speaker = "KariBenten",
+			hyojo = "Tsujo",
+		},
+		{
+			id = "Iga4SeoriSoguu",
+			toujo = true,
+			kikkake = "Soguu",
+			jonin = "KariSeori",
+			speaker = "KariSeori",
+			hyojo = "Tsujo",
+		},
+		{
+			id = "Iga4IchiyaSoguu",
+			toujo = true,
+			kikkake = "Soguu",
+			jonin = "KariIchiya",
+			speaker = "KariIchiya",
+			hyojo = "Tsujo",
+		},
+		{
+			id = "Iga4NagisaSoguu",
+			toujo = true,
+			kikkake = "Soguu",
+			jonin = "KariNagisa",
+			speaker = "KariNagisa",
+			hyojo = "Tsujo",
+		},
 	},
 	-- 試験用ステージ。どのきっかけも1本ずつ確かめられるよう、伊賀第1ステージの台本のきっかけを試験用の上忍と首領に置き換えた。
 	-- 味方軍は首領ハヤテと上忍3（西の Mikata1）、敵軍は首領と上忍1（中央の Teki1）・上忍2（東の Teki2）
@@ -650,6 +687,7 @@ local definitions: { [string]: { Entry } } = {
 		-- コンガ、二丸番 KariKogaBan4 はイズナ。出し直しでまた出ても 1 回だけ）
 		{
 			id = "Iga3OtoDeru",
+			toujo = true,
 			kikkake = "Shutsugen",
 			jonin = "KariOto",
 			speaker = "KariOto",
@@ -657,6 +695,7 @@ local definitions: { [string]: { Entry } } = {
 		},
 		{
 			id = "Iga3UkaDeru",
+			toujo = true,
 			kikkake = "Shutsugen",
 			jonin = "KariUka",
 			speaker = "KariUka",
@@ -665,6 +704,7 @@ local definitions: { [string]: { Entry } } = {
 		},
 		{
 			id = "Iga3OenDeru",
+			toujo = true,
 			kikkake = "Shutsugen",
 			jonin = "KariOen",
 			speaker = "KariOen",
@@ -673,6 +713,7 @@ local definitions: { [string]: { Entry } } = {
 		},
 		{
 			id = "Iga3KongaDeru",
+			toujo = true,
 			kikkake = "Shutsugen",
 			jonin = "KariKogaBan2",
 			speaker = "KariKogaBan2",
@@ -681,6 +722,7 @@ local definitions: { [string]: { Entry } } = {
 		},
 		{
 			id = "Iga3IzunaDeru",
+			toujo = true,
 			kikkake = "Shutsugen",
 			jonin = "KariKogaBan4",
 			speaker = "KariKogaBan4",
@@ -689,6 +731,7 @@ local definitions: { [string]: { Entry } } = {
 		},
 		{
 			id = "Iga3GanziDeru1",
+			toujo = true,
 			kikkake = "Shutsugen",
 			jonin = "KariGanziJo",
 			speaker = "KariRei",
@@ -697,6 +740,7 @@ local definitions: { [string]: { Entry } } = {
 		},
 		{
 			id = "Iga3GanziDeru2",
+			toujo = true,
 			kikkake = "Shutsugen",
 			jonin = "KariGanziJo",
 			speaker = "Hayate",
@@ -819,6 +863,21 @@ local definitions: { [string]: { Entry } } = {
 }
 
 SenkyoSerifu.definitions = definitions
+
+-- 登場の台詞（toujo。#560）の台詞 ID から、登場する将のキャラクター ID を引く表
+local TOUJO: { [string]: string } = {}
+for _, list in definitions do
+	for _, entry in list do
+		if entry.toujo and entry.jonin then
+			TOUJO[entry.id] = entry.jonin
+		end
+	end
+end
+
+-- 台詞 id が敵将の登場の台詞（toujo）なら、登場する将のキャラクター ID。ほかは nil
+function SenkyoSerifu.toujoJoninOf(id: string): string?
+	return TOUJO[id]
+end
 
 -- ステージの発火の表。ステージの定義に senkyoSerifu があれば、そのステージの表を引く。表の無いステージは空
 function SenkyoSerifu.entriesOf(stageId: string?): { Entry }
@@ -1191,6 +1250,15 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 			table.insert(
 				problems,
 				`{where} の強さの組 {entry.tsuyosa} で出る部隊が、このステージに無い（Haichi.luau の部隊か Dankai.luau の oiteMugen の tsuyosa）`
+			)
+		end
+		if
+			entry.toujo
+			and (entry.jonin == nil or entry.kurikaeshi or (entry.kikkake ~= "Shutsugen" and entry.kikkake ~= "Soguu"))
+		then
+			table.insert(
+				problems,
+				`{where} の toujo（登場の台詞）は、jonin のある 1 回だけの出現（Shutsugen）か遭遇（Soguu）の行にしか書けない`
 			)
 		end
 		if entry.kurikaeshi and Serifu.isMonogatari(entry.id) then
