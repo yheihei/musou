@@ -376,6 +376,34 @@ function KataKazari.eOf(name: string): string?
 	return (KataKazari.E :: { [string]: string })[name]
 end
 
+-- 絵を貼った見えない帯を、消さずに持っておく。取っておいただけの絵は、帯（Beam）に初めて貼ってから約 0.3 秒のあいだ絵にならず、
+-- 地面の帯が色の板に見えた（コンガの地割れ。#557）
+local function motsu()
+	local dai = Instance.new("Part")
+	dai.Name = "KataKazariE"
+	dai.Anchored = true
+	dai.CanCollide = false
+	dai.CanQuery = false
+	dai.CanTouch = false
+	dai.Transparency = 1
+	dai.Size = Vector3.new(0.2, 0.2, 0.2)
+	local moto = Instance.new("Attachment")
+	moto.Parent = dai
+	local saki = Instance.new("Attachment")
+	saki.Position = Vector3.new(0, 0, -1)
+	saki.Parent = dai
+	for _, image in KataKazari.E :: { [string]: string } do
+		local beam = Instance.new("Beam")
+		beam.Attachment0 = moto
+		beam.Attachment1 = saki
+		beam.Segments = 1
+		beam.Texture = image
+		beam.Transparency = NumberSequence.new(1)
+		beam.Parent = dai
+	end
+	dai.Parent = workspace
+end
+
 -- 絵を先に読む（初めて出す時に、灰色やぼやけた絵で出るのを防ぐ）
 function KataKazari.yomu()
 	local list: { Instance } = {}
@@ -388,6 +416,7 @@ function KataKazari.yomu()
 	for _, instance in list do
 		instance:Destroy()
 	end
+	motsu()
 end
 
 return KataKazari

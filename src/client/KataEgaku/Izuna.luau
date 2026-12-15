@@ -4,14 +4,17 @@
 --
 -- 飯綱の法 = 管狐（竹筒に入る細長い小さな狐の使い魔）と狐火を使う術。見た目は「白く細長い管狐」と「青白い狐火」の 2 つだけで
 -- 組み、冷たい青白〜水色の光にそろえる（妹の宇迦の橙・朱・金の九尾と火柱、於兎の白い兎と紙、おえんの糸の網、コンガの墨と土と
--- 色と形で分ける）。素材は部品（Neon）と、エンジンの組み込みの粒の絵だけ。
+-- 色と形で分ける）。素材は部品（Neon）と、エンジンの組み込みの粒の絵と、通常・チャージの飾りの絵（KataKazari。#557。前は
+-- Neon の部品を並べた白い輪と光の玉で、仮の部品に見えた）。乱舞（IzunaKudagitsune）は前のまま
 --
--- - IzunaKami（通常 1・前の箱）: 当たりの時、袖の高さから管狐 1 匹が身をくねらせて箱の先まで伸び、先で噛む（上下の牙の線が閉じる）
--- - IzunaNihiki（通常 2・前の扇）: 当たりの時、管狐 2 匹が体の前から左右へ弧を描いて扇の端まで走る
--- - IzunaKitsunebi（通常 3・直線）: 溜めの間、右の掌の上に狐火が灯って大きくなる。投げる時、手元に発射の輪。飛ぶ玉そのものは
---   判定の見た目（Mitame の Kitsunebi。NageShurikenController）が描く
--- - IzunaMadoibi（チャージ・自分の周りの円）: 溜めの間、尾を引く狐火が体の周りをだんだん速く外へ巡る。当たりで外へ弾け、
---   円の縁の内で爆ぜる（広がる輪と、狐火ごとの光の玉と粒）
+-- - IzunaKami（通常 1・前の箱）: 当たりの時、袖の高さから管狐 1 匹が身をくねらせて箱の先まで伸び、先で噛む（牙の跡の絵の帯と
+--   細かい閃光）
+-- - IzunaNihiki（通常 2・前の扇）: 当たりの時、管狐 2 匹が体の前から左右へ弧を描いて扇の端まで走り、着いた所に細かい閃光
+-- - IzunaKitsunebi（通常 3・直線）: 溜めの間、右の掌の上に狐火が灯って大きくなる。投げる時、手元に波紋（揺れる三重の輪の絵）が
+--   青白、遅れて青の順に広がる。飛ぶ玉そのものは判定の見た目（Mitame の Kitsunebi。NageShurikenController）が描く
+-- - IzunaMadoibi（チャージ・自分の周りの円）: 溜めの間、かすれた尾を引く狐火が体の周りをだんだん速く外へ巡り、溜めの終わりに
+--   頭上へ集まって渦を巻く。当たりで全周へ尾を引いて弾け、地面にかすれた筆の輪と波紋が判定の半径まで広がり、狐火ごとに縁の内で
+--   細かい閃光が爆ぜる
 -- - IzunaKudagitsune（乱舞・直線）: 溜めの間、管狐が頭上を輪になって回る（尾を追う）。判定（発射）のたびに 1 匹が頭上から手元へ
 --   身を伸ばして飛び込み、狐火の玉に変わる閃きと発射の輪を出す。頭上の管狐は 1 匹ずつ減る。締めは大きな閃きとカメラの揺れ
 --
@@ -24,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
+local KataKazari = require(script.Parent.Parent.KataKazari)
 
 type Dogu = KataEgakuDogu.Dogu
 type Bamen = KataEgakuDogu.Bamen
@@ -57,6 +61,52 @@ local MADOI_SOTO = 0.62
 local MADOI_SAKI = 0.86
 -- 乱舞の管狐が頭上から手元へ飛び込む秒
 local TOBIKOMI = 0.14
+-- 惑い火の巡り始めの高さ（足もとから）。頭上へ集まり始める時刻と集まりきる時刻（予備動作に対する割合。両腕を天へ掲げる所）、
+-- 集まった時の頭上の高さと輪の半径
+local MADOI_SHITA = 3.6
+local MADOI_ATSUMARU_KARA = 0.7
+local MADOI_ATSUMARU_MADE = 0.89
+local MADOI_ZUJO = 7
+local MADOI_ZUJO_HANKEI = 1.2
+-- 惑い火の芯と外の玉の大きさ、外の玉の透明度
+local MADOI_SHIN = 0.9
+local MADOI_SOTO_OKISA = 1.4
+local MADOI_SOTO_TOUMEI = 0.7
+-- 惑い火の尾（かすれた筆の跡の残光）。幅・残る秒・光の足し込み・根元の透明度
+local O_HABA = 0.9
+local O_BYO = 0.18
+local O_HIKARI = 0.6
+local O_TOUMEI = 0.1
+-- 惑い火の当たりの、地面に広がる筆の輪（かすれた筋の弧 WA_KO 本で円にする）。帯の幅・光の足し込み・いちばん濃いときの透明度・
+-- 地面からの高さ
+local WA_KO = 4
+local WA_HABA = 1.6
+local WA_HIKARI = 0.6
+local WA_TOUMEI = 0.1
+local WA_UKI = 0.22
+-- 地面に寝かせた波紋（揺れる三重の輪の絵の板）。絵の外の輪の直径（絵の 1 辺に対する割合）、絵のピクセル、板の厚み、明るさ、
+-- いちばん濃いときの透明度、筆の輪に対する大きさ、出すまでの秒
+local HAMON_FUCHI = 0.88
+local HAMON_PX = 512
+local HAMON_ATSUSA = 0.05
+local HAMON_AKARUSA = 2
+local HAMON_TOUMEI = 0.1
+local HAMON_UCHI = 0.72
+local HAMON_OKURE = 0.06
+-- 惑い火が縁の内で爆ぜる細かい閃光の秒と、1 フレームに爆ぜさせる数
+local HAZE_BYO = 0.22
+local HAZE_KOMA = 3
+-- 狐火を投げる時の手元の波紋。輪の半径に対する絵の大きさ、2 つ目（青）の大きさと出すまでの秒
+local HASSHA_BAI = 2 / HAMON_FUCHI
+local HASSHA_NIBAN = 0.7
+local HASSHA_OKURE = 0.07
+-- 管狐が噛む牙の跡（爪痕の絵の帯）の幅と高さ、閉じる秒、光の足し込み。管狐が着いた所の細かい閃光の大きさと秒
+local KIBA_HABA = 1.5
+local KIBA_TAKASA = 1.8
+local KIBA_BYO = 0.07
+local KIBA_HIKARI = 0.6
+local CHAKU_SENKO = 2.2
+local CHAKU_BYO = 0.16
 
 type Kitsune = { atama: Part, hana: Part, mimi: { Part }, dou: { Part }, o: Part, subete: { Part } }
 
@@ -240,6 +290,194 @@ local function madoiKakudoOf(yobi: number, t: number): number
 	return keika * (MADOI_HAJIME + (MADOI_OWARI - MADOI_HAJIME) * a / 2) + math.max(t - yobi, 0) * MADOI_ATO
 end
 
+-- 惑い火の、型を出し始めてから t 秒の位置（体の真ん中からの半径・足もとからの高さ・上下の揺れの割合）。体の周りを外へ広がりながら
+-- 昇り、溜めの終わりに頭上へ集まり、当たり（予備動作 yobi 秒）から nobi 秒で判定の半径 hankei の縁の内へ弾ける
+local function madoiMichiOf(yobi: number, nobi: number, hankei: number, t: number): (number, number, number)
+	local a = if yobi > 0 then math.clamp(t / yobi, 0, 1) else 1
+	local hiraku = math.clamp(a / MADOI_ATSUMARU_KARA, 0, 1)
+	local yoru = math.clamp((a - MADOI_ATSUMARU_KARA) / (MADOI_ATSUMARU_MADE - MADOI_ATSUMARU_KARA), 0, 1)
+	local atsumaru = yoru * yoru * (3 - 2 * yoru)
+	local tobu = 1 - (1 - math.clamp((t - yobi) / math.max(nobi, 0.01), 0, 1)) ^ 2
+	local r = hankei * (MADOI_UCHI + (MADOI_SOTO - MADOI_UCHI) * hiraku * hiraku)
+	r += (MADOI_ZUJO_HANKEI - r) * atsumaru
+	r += (hankei * MADOI_SAKI - r) * tobu
+	local takasa = MADOI_SHITA + (MADOI_TAKASA - MADOI_SHITA) * hiraku
+	takasa += (MADOI_ZUJO - takasa) * atsumaru
+	takasa += (MADOI_TAKASA - takasa) * tobu
+	return r, takasa, (1 - atsumaru) * (1 - tobu)
+end
+
+-- 惑い火の芯 part に、かすれた筆の跡の尾を付ける（まだ止めてある。部品を置いてから Enabled を立てる）
+local function oWoTsukeru(part: Part, iro: Color3, iro2: Color3): Trail
+	local shita = Instance.new("Attachment")
+	shita.Position = Vector3.new(0, -O_HABA / 2, 0)
+	shita.Parent = part
+	local ue = Instance.new("Attachment")
+	ue.Position = Vector3.new(0, O_HABA / 2, 0)
+	ue.Parent = part
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = shita
+	trail.Attachment1 = ue
+	trail.Enabled = false
+	trail.FaceCamera = true
+	trail.Texture = KataKazari.E.KASURE
+	trail.TextureMode = Enum.TextureMode.Stretch
+	trail.TextureLength = 1
+	trail.LightEmission = O_HIKARI
+	trail.LightInfluence = 0
+	trail.Lifetime = O_BYO
+	trail.MinLength = 0.05
+	trail.Color = ColorSequence.new(iro, iro2)
+	trail.Transparency =
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, O_TOUMEI), NumberSequenceKeypoint.new(1, 1) })
+	trail.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.3) })
+	trail.Parent = part
+	return trail
+end
+
+-- 地面に広がる筆の輪（かすれた筋の弧 WA_KO 本で円にする。前は Neon の部品を並べた白い輪）。中心 chushin から、Nobi 秒で
+-- 半径 hankei（帯の外の縁）まで広がり、Nokori 秒で消える
+local function fudeNoWa(dogu: Dogu, def: KataEgakuDogu.Def, chushin: Vector3, hankei: number, color: Color3)
+	local dai = dogu.buhin(Vector3.new(0.2, 0.2, 0.2), color, 1)
+	dai.CFrame = CFrame.new(chushin)
+	local ko: { { moto: Attachment, saki: Attachment, beam: Beam } } = {}
+	for index = 1, WA_KO do
+		local moto = Instance.new("Attachment")
+		moto.Parent = dai
+		local saki = Instance.new("Attachment")
+		saki.Parent = dai
+		local beam = Instance.new("Beam")
+		beam.Attachment0 = moto
+		beam.Attachment1 = saki
+		beam.FaceCamera = false
+		beam.Segments = 8
+		beam.Width0 = WA_HABA
+		beam.Width1 = WA_HABA
+		beam.Texture = KataKazari.E.KASURE
+		beam.TextureMode = Enum.TextureMode.Stretch
+		beam.TextureLength = 1
+		beam.TextureSpeed = 0
+		beam.Color = ColorSequence.new(color)
+		beam.LightEmission = WA_HIKARI
+		beam.LightInfluence = 0
+		beam.Transparency = NumberSequence.new(1)
+		beam.Parent = dai
+		ko[index] = { moto = moto, saki = saki, beam = beam }
+	end
+	local hiraki = math.pi * 2 / WA_KO
+	-- 円弧に近い曲線になる、端から制御点までの長さ（半径 1 のとき）
+	local magari = 4 / 3 * math.tan(hiraki / 4)
+	local soto = math.max(hankei - WA_HABA / 2, 0.5)
+	local maeToumei = 1
+	dogu.tasu({
+		hajime = os.clock(),
+		nagasa = KataEnshutsu.nagasaOf(def),
+		koshin = function(t: number)
+			local hirogari, kosa = KataEnshutsu.hirogariOf(def, t)
+			if not hirogari or not kosa then
+				return
+			end
+			local toumei = dogu.toumeiOf(WA_TOUMEI, kosa)
+			local kawatta = math.abs(toumei - maeToumei) > 0.01
+			if kawatta then
+				maeToumei = toumei
+			end
+			-- 広がりきった後は、濃さだけを書く
+			local ugoku = t <= def.Nobi + 0.05
+			local r = soto * hirogari
+			for index, item in ko do
+				if ugoku then
+					-- 円の上の点で、X 軸を進む向き（接線）、Y 軸を上にする（KataKazari.koObi と同じ）
+					local kara = CFrame.Angles(0, (index - 1) * hiraki, 0) * CFrame.new(0, 0, -r)
+					local made = CFrame.Angles(0, index * hiraki, 0) * CFrame.new(0, 0, -r)
+					item.moto.CFrame = kara * CFrame.Angles(0, math.pi, 0)
+					item.saki.CFrame = made * CFrame.Angles(0, math.pi, 0)
+					item.beam.CurveSize0 = magari * r
+					item.beam.CurveSize1 = magari * r
+				end
+				if kawatta then
+					item.beam.Transparency = NumberSequence.new(toumei)
+				end
+			end
+		end,
+		kesu = function()
+			dai:Destroy()
+		end,
+	})
+end
+
+-- 地面に寝かせた波紋（揺れる三重の輪の絵を、平らな板の上の面に貼る）。okure 秒後から、中心 chushin で、絵の外の輪が半径
+-- hankei0 から hankei1 まで nobi 秒で広がり、nokori 秒で消える
+local function jimenHamon(
+	dogu: Dogu,
+	chushin: Vector3,
+	color: Color3,
+	hankei0: number,
+	hankei1: number,
+	nobi: number,
+	nokori: number,
+	okure: number
+)
+	local okisa0 = hankei0 * 2 / HAMON_FUCHI
+	local okisa1 = hankei1 * 2 / HAMON_FUCHI
+	local ita = dogu.buhin(Vector3.new(okisa0, HAMON_ATSUSA, okisa0), color, 1)
+	ita.Position = chushin
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize = Vector2.new(HAMON_PX, HAMON_PX)
+	gui.LightInfluence = 0
+	gui.Brightness = HAMON_AKARUSA
+	gui.Parent = ita
+	local label = Instance.new("ImageLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Image = KataKazari.E.HAMON
+	label.ImageColor3 = color
+	label.ImageTransparency = 1
+	label.Parent = gui
+	local byo = math.max(nobi, 0.01)
+	dogu.tasu({
+		hajime = os.clock(),
+		nagasa = okure + nobi + nokori,
+		koshin = function(t: number)
+			local u = t - okure
+			if u < 0 then
+				return
+			end
+			-- 広がりきった後は、濃さだけを書く
+			if u <= byo + 0.05 then
+				local a = math.clamp(u / byo, 0, 1)
+				local okisa = okisa0 + (okisa1 - okisa0) * (1 - (1 - a) ^ 2)
+				ita.Size = Vector3.new(okisa, HAMON_ATSUSA, okisa)
+			end
+			label.ImageTransparency =
+				dogu.toumeiOf(HAMON_TOUMEI, 1 - math.clamp((u - byo) / math.max(nokori, 0.01), 0, 1))
+		end,
+		kesu = function()
+			ita:Destroy()
+		end,
+	})
+end
+
+-- 狐火を投げる時の手元の波紋（揺れる三重の輪の絵の札。前は Neon の部品を並べた白い輪）。青白の後に青が遅れて広がる
+local function hasshaHamon(dogu: Dogu, def: KataEgakuDogu.Def, ichi: Vector3, hankei: number)
+	local byo = KataEnshutsu.nagasaOf(def)
+	local okisa = hankei * HASSHA_BAI
+	KataKazari.hirogaru(dogu, ichi, dogu.iroOf(def.Iro), okisa * 0.3, okisa, byo, 0, KataKazari.E.HAMON, 0)
+	KataKazari.hirogaru(
+		dogu,
+		ichi,
+		dogu.iroOf(def.Iro2),
+		okisa * 0.2,
+		okisa * HASSHA_NIBAN,
+		byo,
+		0,
+		KataKazari.E.HAMON,
+		HASSHA_OKURE
+	)
+end
+
 local hyo: { [string]: KataEgakuDogu.Egakite } = {}
 
 -- 通常 1・管狐噛み。袖の高さから管狐 1 匹が身をくねらせて箱の先まで伸び、先で噛む
@@ -265,12 +503,9 @@ hyo.IzunaKami = {
 		local kitsune = kitsuneWoTsukuru(dogu, shiro, ao)
 		kitsuneWoOku(kitsune, michi, 1.2, 0.6, FUTOSA, 1)
 		zankoWoTsukeru(kitsune.atama, shiro, ao, 0.5, 0.18)
-		-- 噛む牙（上下の細い線が先で閉じる）
-		local kiba =
-			{ dogu.buhin(Vector3.new(1.5, 0.16, 0.16), shiro, 1), dogu.buhin(Vector3.new(1.5, 0.16, 0.16), shiro, 1) }
+		-- 噛む牙の跡（爪痕の絵の帯が、先で上から下へ閉じる。前は Neon の白い棒 2 本）。帯は噛む時に作る（当たりのコマに重ねない）
 		local sakiIchi = michi(todoku) + muki * 0.6
-		local sakiCf = CFrame.lookAt(sakiIchi, sakiIchi + muki)
-		local kanda = false
+		local kiba: KataKazari.Obi? = nil
 		dogu.tasu({
 			hajime = os.clock(),
 			nagasa = KataEnshutsu.nagasaOf(def),
@@ -286,20 +521,32 @@ hyo.IzunaKami = {
 				if t < def.Nobi then
 					return
 				end
-				if not kanda then
-					kanda = true
+				local obi = kiba
+				if not obi then
+					-- 真上から真下へ張ると帯の向きが定まらないので、下の端を少し前へずらす
+					local made = KataKazari.obi(
+						dogu,
+						sakiIchi + Vector3.new(0, KIBA_TAKASA / 2, 0),
+						sakiIchi - Vector3.new(0, KIBA_TAKASA / 2, 0) + muki * 0.1,
+						KIBA_HABA,
+						KIBA_HABA * 0.7,
+						KataKazari.E.TSUME,
+						shiro:Lerp(ao, 0.4),
+						KIBA_HIKARI
+					)
+					kiba = made
+					obi = made
 					dogu.chirasu(sakiIchi, dogu.KIRAMEKI, ao, 10, 0.7, 7)
+					KataKazari.senko(dogu, sakiIchi, ao, CHAKU_SENKO, CHAKU_BYO, 0, KataKazari.E.SHOGEKI_HOSO)
 				end
-				local tojiru = math.clamp((t - def.Nobi) / 0.07, 0, 1)
-				for index, part in kiba do
-					local muke = if index == 1 then 1 else -1
-					part.CFrame = sakiCf * CFrame.new(0, muke * (0.12 + 0.7 * (1 - tojiru)), 0)
-					part.Transparency = dogu.toumeiOf(0, kosa)
-				end
+				local tojiru = math.clamp((t - def.Nobi) / KIBA_BYO, 0, 1)
+				KataKazari.obiWoMiseru(obi, tojiru, dogu.toumeiOf(0.05, kosa))
 			end,
 			kesu = function()
 				dogu.kesuAll(kitsune.subete)
-				dogu.kesuAll(kiba)
+				if kiba then
+					kiba.dai:Destroy()
+				end
 			end,
 		})
 	end,
@@ -320,8 +567,10 @@ hyo.IzunaNihiki = {
 		local moto = Vector3.new(here.X, bamen.ashimoto + SODE_TAKASA, here.Z)
 		local base = CFrame.lookAt(moto, moto + muki)
 		local hajimeKaku = math.rad(16)
+		local hiki = math.max(math.floor(def.Kazu), 1)
 		local items: { { kitsune: Kitsune, michi: (s: number) -> Vector3 } } = {}
-		for index = 1, math.max(math.floor(def.Kazu), 1) do
+		-- index 匹目の管狐を作る。当たりのコマには 1 匹だけ作り、2 匹目からは次のコマから 1 匹ずつ（1 匹が部品 10 個ほど）
+		local function tsukuru(index: number)
 			local muke = if index % 2 == 1 then 1 else -1
 			-- 3 匹目からは内側の弧
 			local saki = hiraki / math.ceil(index / 2)
@@ -341,11 +590,18 @@ hyo.IzunaNihiki = {
 			zankoWoTsukeru(kitsune.atama, shiro, ao, 0.5, 0.2)
 			items[index] = { kitsune = kitsune, michi = michi }
 		end
+		tsukuru(1)
 		local chitta = false
+		-- この見た目を動かした回数（1 回目は、当たりと同じコマのことがある）
+		local yobareta = 0
 		dogu.tasu({
 			hajime = os.clock(),
 			nagasa = KataEnshutsu.nagasaOf(def),
 			koshin = function(t: number)
+				yobareta += 1
+				if yobareta >= 2 and #items < hiki then
+					tsukuru(#items + 1)
+				end
 				local hirogari, kosa = KataEnshutsu.hirogariOf(def, t)
 				if not hirogari or not kosa then
 					return
@@ -358,7 +614,9 @@ hyo.IzunaNihiki = {
 				if t >= def.Nobi and not chitta then
 					chitta = true
 					for _, item in items do
-						dogu.chirasu(item.michi(todoku), dogu.KIRAMEKI, ao, 8, 0.7, 6)
+						local chaku = item.michi(todoku)
+						dogu.chirasu(chaku, dogu.KIRAMEKI, ao, 8, 0.7, 6)
+						KataKazari.senko(dogu, chaku, ao, CHAKU_SENKO, CHAKU_BYO, 0, KataKazari.E.SHOGEKI_HOSO)
 					end
 				end
 			end,
@@ -429,75 +687,93 @@ hyo.IzunaKitsunebi = {
 		local def = bamen.def
 		local muki = mukiOf(bamen.root)
 		local ichi = hasshaOf(migiteOf(bamen.model), bamen.root, bamen.ashimoto)
-		hasshaWa(dogu, def, ichi, muki, hasshaHankeiOf(habaOf(bamen)), 2)
+		hasshaHamon(dogu, def, ichi + muki * 0.6, hasshaHankeiOf(habaOf(bamen)))
 		dogu.chirasu(ichi, dogu.KIRAMEKI, dogu.iroOf(def.Iro2), 12, 0.8, 9)
 	end,
 }
 
--- チャージ・飯綱・惑い火。溜めの間、尾を引く狐火（Kazu 個）が体の周りをだんだん速く外へ巡る。当たりで外へ弾けて爆ぜる
+-- チャージ・飯綱・惑い火。溜めの間、かすれた尾を引く狐火（Kazu 個）が体の周りをだんだん速く外へ巡り、溜めの終わりに頭上へ
+-- 集まって渦を巻く。当たりで全周へ弾けて、縁の内で爆ぜる
 hyo.IzunaMadoibi = {
 	hajime = function(dogu: Dogu, bamen: Bamen)
 		local def = bamen.def
 		local hankei = bamen.hankei
 		local iro, iro2 = dogu.iroOf(def.Iro), dogu.iroOf(def.Iro2)
 		local kazu = math.max(math.floor(def.Kazu), 1)
-		local hi: { { shin: Part, soto: Part, akari: PointLight, o: { Part } } } = {}
+		local yobi = bamen.timeline.Startup
+		local hi: { { shin: Part, soto: Part, akari: PointLight, o: Trail } } = {}
 		local subete: { Part } = {}
+		-- 尾が原点から引かれないよう、巡り始めの所へ置いてから尾を付ける
+		local here0 = bamen.root.Position
+		local r0, takasa0 = madoiMichiOf(yobi, def.Nobi, hankei, 0)
 		for index = 1, kazu do
-			local shin = dogu.buhin(Vector3.new(0.9, 0.9, 0.9), iro, 1)
+			local k = (index - 1) * math.pi * 2 / kazu
+			local ichi = Vector3.new(here0.X + math.cos(k) * r0, bamen.ashimoto + takasa0, here0.Z + math.sin(k) * r0)
+			local shin = dogu.buhin(Vector3.new(MADOI_SHIN, MADOI_SHIN, MADOI_SHIN), iro, 1)
 			shin.Shape = Enum.PartType.Ball
-			local soto = dogu.buhin(Vector3.new(1.6, 1.6, 1.6), iro2, 1)
+			shin.Position = ichi
+			local soto = dogu.buhin(Vector3.new(MADOI_SOTO_OKISA, MADOI_SOTO_OKISA, MADOI_SOTO_OKISA), iro2, 1)
 			soto.Shape = Enum.PartType.Ball
+			soto.Position = ichi
 			local akari = Instance.new("PointLight")
 			akari.Color = iro2
 			akari.Range = 8
 			akari.Brightness = 0
 			akari.Parent = shin
-			local o: { Part } = {}
-			for j = 1, 3 do
-				local part = dogu.buhin(Vector3.new(0.5, 0.5, 0.5), iro2, 1)
-				part.Shape = Enum.PartType.Ball
-				o[j] = part
-				table.insert(subete, part)
-			end
 			table.insert(subete, shin)
 			table.insert(subete, soto)
-			hi[index] = { shin = shin, soto = soto, akari = akari, o = o }
+			hi[index] = { shin = shin, soto = soto, akari = akari, o = oWoTsukeru(shin, iro, iro2) }
 		end
-		local yobi = bamen.timeline.Startup
+		-- 変わった時だけ書く値（玉の大きさ・濃さ）と、尾の出し止め（0 は灯る前、1 は出ている、2 は縁へ届いて止めた）
+		local maeOkisa, maeKosa = -1, -1
+		local oJotai = 0
 		bamen.jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
 			local here = root.Position
-			local a = if yobi > 0 then math.clamp(t / yobi, 0, 1) else 1
 			local ato = math.max(t - yobi, 0)
 			-- 始めに灯り、弾けて縁の内へ届いた後に消える
 			local deru = math.clamp((t - 0.1) / 0.25, 0, 1)
 			local kosa = deru * (1 - math.clamp((ato - def.Nobi) / def.Nokori, 0, 1))
-			local tobu = 1 - (1 - math.clamp(ato / def.Nobi, 0, 1)) ^ 2
-			local wariai = MADOI_UCHI + (MADOI_SOTO - MADOI_UCHI) * a * a
-			local r = hankei * (wariai + (MADOI_SAKI - wariai) * tobu)
+			local tobu = math.clamp(ato / math.max(def.Nobi, 0.01), 0, 1)
+			local r, takasa, yure = madoiMichiOf(yobi, def.Nobi, hankei, t)
 			local kakudo = madoiKakudoOf(yobi, t)
-			-- 尾は巡る向きの後ろへ（速いほど長く）、弾ける時は内へ伸びる
-			local oKankaku = (0.45 + 0.75 * a) * (1 - tobu) / math.max(r, 0.5)
 			local okisa = (0.5 + 0.5 * deru) * (1 + 0.4 * tobu)
+			local okisaKawatta = math.abs(okisa - maeOkisa) > 0.01
+			if okisaKawatta then
+				maeOkisa = okisa
+			end
+			local kosaKawatta = math.abs(kosa - maeKosa) > 0.01 or (kosa <= 0 and maeKosa > 0)
+			if kosaKawatta then
+				maeKosa = kosa
+			end
+			-- 尾は灯ってから出し、縁の内へ届いたら止める（残りは O_BYO 秒で消える）
+			local oKaeru: boolean? = nil
+			if oJotai == 0 and deru > 0 then
+				oJotai = 1
+				oKaeru = true
+			elseif oJotai == 1 and ato >= def.Nobi then
+				oJotai = 2
+				oKaeru = false
+			end
 			for index, item in hi do
 				local k = kakudo + (index - 1) * math.pi * 2 / kazu
-				local takasa = ashimoto + MADOI_TAKASA + math.sin(t * 5 + index * 1.7) * 0.45
-				local ichi = Vector3.new(here.X + math.cos(k) * r, takasa, here.Z + math.sin(k) * r)
-				item.shin.Size = Vector3.new(0.9, 0.9, 0.9) * okisa
+				local ichi = Vector3.new(
+					here.X + math.cos(k) * r,
+					ashimoto + takasa + math.sin(t * 5 + index * 1.7) * 0.45 * yure,
+					here.Z + math.sin(k) * r
+				)
 				item.shin.Position = ichi
-				item.shin.Transparency = dogu.toumeiOf(0, kosa)
-				item.soto.Size = Vector3.new(1.6, 1.6, 1.6) * okisa
 				item.soto.Position = ichi
-				item.soto.Transparency = dogu.toumeiOf(0.6, kosa)
-				item.akari.Brightness = 1.2 * kosa
-				for j, part in item.o do
-					local kj = k - j * oKankaku
-					local rj = r - j * 0.8 * tobu
-					local size = (0.66 - 0.15 * j) * okisa
-					part.Size = Vector3.new(size, size, size)
-					part.Position =
-						Vector3.new(here.X + math.cos(kj) * rj, takasa - j * 0.07, here.Z + math.sin(kj) * rj)
-					part.Transparency = dogu.toumeiOf(0.1 + 0.18 * j, kosa)
+				if okisaKawatta then
+					item.shin.Size = Vector3.new(MADOI_SHIN, MADOI_SHIN, MADOI_SHIN) * okisa
+					item.soto.Size = Vector3.new(MADOI_SOTO_OKISA, MADOI_SOTO_OKISA, MADOI_SOTO_OKISA) * okisa
+				end
+				if kosaKawatta then
+					item.shin.Transparency = dogu.toumeiOf(0, kosa)
+					item.soto.Transparency = dogu.toumeiOf(MADOI_SOTO_TOUMEI, kosa)
+					item.akari.Brightness = 1.2 * kosa
+				end
+				if oKaeru ~= nil then
+					item.o.Enabled = oKaeru
 				end
 			end
 		end
@@ -511,55 +787,39 @@ hyo.IzunaMadoibi = {
 		local here = bamen.root.Position
 		local ashimoto = bamen.ashimoto
 		local iro, iro2 = dogu.iroOf(def.Iro), dogu.iroOf(def.Iro2)
-		dogu.hirogaruWa(def, CFrame.new(here.X, ashimoto + 0.22, here.Z), hankei, iro, 0.9, 0.1)
-		-- 狐火が届いた所（縁の内）で爆ぜる光の玉。玉の端が判定の半径を越えない大きさ
+		-- 地面に、かすれた筆の輪が判定の半径まで広がり、その内を波紋が遅れて追う
+		local jimen = Vector3.new(here.X, ashimoto + WA_UKI, here.Z)
+		fudeNoWa(dogu, def, jimen, hankei, iro)
+		jimenHamon(dogu, jimen, iro2, hankei * 0.2, hankei * HAMON_UCHI, def.Nobi, def.Nokori, HAMON_OKURE)
+		-- 狐火が届いた所（縁の内）で爆ぜる細かい閃光。閃光の端が判定の半径を越えない大きさ。1 フレームに HAZE_KOMA 個ずつ
 		local yobi = bamen.timeline.Startup
 		local kazu = math.max(math.floor(def.Kazu), 1)
 		local kakudo = madoiKakudoOf(yobi, yobi + def.Nobi)
 		local okisa = hankei * (1 - MADOI_SAKI) * 2 * 0.95
-		local tama: { { part: Part, ichi: Vector3 } } = {}
-		for index = 1, kazu do
-			local k = kakudo + (index - 1) * math.pi * 2 / kazu
-			local part = dogu.buhin(Vector3.new(0.5, 0.5, 0.5), iro2, 1)
-			part.Shape = Enum.PartType.Ball
-			tama[index] = {
-				part = part,
-				ichi = Vector3.new(
-					here.X + math.cos(k) * hankei * MADOI_SAKI,
-					ashimoto + MADOI_TAKASA,
-					here.Z + math.sin(k) * hankei * MADOI_SAKI
-				),
-			}
-		end
-		local hazeta = false
+		local hazeta = 0
 		dogu.tasu({
 			hajime = os.clock(),
 			nagasa = def.Nobi + def.Nokori,
 			koshin = function(t: number)
-				local ato = t - def.Nobi * 0.8
-				if ato < 0 then
+				if t < def.Nobi * 0.8 then
 					return
 				end
-				if not hazeta then
-					hazeta = true
-					for _, item in tama do
-						dogu.chirasu(item.ichi, dogu.KIRAMEKI, iro, 7, 0.8, 8)
+				for _ = 1, HAZE_KOMA do
+					if hazeta >= kazu then
+						return
 					end
-				end
-				local hirogaru = 1 - (1 - math.clamp(ato / 0.12, 0, 1)) ^ 2
-				local kosa = 1 - math.clamp((ato - 0.06) / math.max(def.Nokori, 0.05), 0, 1)
-				local size = math.max(okisa * hirogaru, 0.3)
-				for _, item in tama do
-					item.part.Size = Vector3.new(size, size, size)
-					item.part.Position = item.ichi
-					item.part.Transparency = dogu.toumeiOf(0.45, kosa)
-				end
-			end,
-			kesu = function()
-				for _, item in tama do
-					item.part:Destroy()
+					local k = kakudo + hazeta * math.pi * 2 / kazu
+					hazeta += 1
+					local ichi = Vector3.new(
+						here.X + math.cos(k) * hankei * MADOI_SAKI,
+						ashimoto + MADOI_TAKASA,
+						here.Z + math.sin(k) * hankei * MADOI_SAKI
+					)
+					dogu.chirasu(ichi, dogu.KIRAMEKI, iro, 7, 0.8, 8)
+					KataKazari.senko(dogu, ichi, iro2, okisa, HAZE_BYO, 0, KataKazari.E.SHOGEKI_HOSO)
 				end
 			end,
+			kesu = function() end,
 		})
 		dogu.shime(def, here, hankei)
 	end,

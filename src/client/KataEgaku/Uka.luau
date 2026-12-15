@@ -2,13 +2,14 @@
 -- 宇迦（甲賀・護符・九尾の焔。NINJAMCP #015）の型の見た目の描き手（#295）。種類（型の Enshutsu の Kind）→ 描き手の表を返す。
 -- 形と道具は KataEgakuDogu.luau、呼ぶのは KataEnshutsuController（種類で引くだけ）。描くだけで、判定・ダメージ・予兆の印には触らない。
 --
--- 色は橙・朱・金と白い芯（姉のイズナの青白い狐火と分ける）。素材は部品（Neon）と組み込みの粒の絵だけ。
--- - UkaFuda（札打ち）: 判定の時刻に、白地に朱の護符 1 枚が直線の上を判定の速さで飛ぶ（朱の残光）。届く時刻 = 当たる時刻
+-- 色は橙・朱・金と白い芯（姉のイズナの青白い狐火と分ける）。通常とチャージの素材は、呪符の絵と筆の筋の絵（KataKazari。#557。
+-- 前は白い Neon の板の護符と、Neon の線・円柱で、仮の部品に見えた）と組み込みの粒の絵。乱舞（UkaKyubi）は前のまま
+-- - UkaFuda（札打ち）: 判定の時刻に、呪符 1 枚が直線の上を判定の速さで飛ぶ（朱の残光）。届く時刻 = 当たる時刻。届いた所に細かい閃光
 -- - UkaNimai（二枚返し）: 判定 1 つにつき 1 枚（判定の Yaw の向きへ）。左右へ開いた 2 枚になる
--- - UkaKitsunebi（狐火の札）: 溜めの後半、前の地面に貼った札から細い朱の筋が帯の先まで伸びる。当たりで筋の上を手前から奥へ
---   火柱が走る
--- - UkaHomuraOgi（焔札・扇）: 溜めの間、頭の上に 5 枚の護符が扇に並び、前の扇の地面に細い火の線が 5 本伸びる。当たりで札が
---   線に沿って飛び、線の上に火が燃え上がる
+-- - UkaKitsunebi（狐火の札）: 溜めの後半、前の地面に貼った札から朱のかすれた筋が帯の先まで伸びる。当たりで筋の上を手前から奥へ
+--   炎の尾（立ち上がって揺らぐ絵の帯）が走る
+-- - UkaHomuraOgi（焔札・扇）: 溜めの間、頭の上に 5 枚の護符が扇に並び、前の扇の地面に朱のかすれた筋が 5 本伸びる。当たりで札が
+--   筋に沿って飛び、筋が燃えて、筋の上に炎の尾が手前から奥へ立ち上がる
 -- - UkaKyubi（九尾の焔）: 溜めの間、背に狐火の色の尾が 1 本ずつ開いて 9 本になる（体に付いて動く）。当たりのたびに 3 本が前へ
 --   振り下ろされて消え、扇の中に火柱が立つ（回ごとに位置を替える）。締めは大きな火柱と粒、カメラの揺れ
 -- 大きさは判定の形（bamen.hankei と判定の Shape）から決め、火の線・火柱・飛ぶ札は判定の扇・帯・直線の外へ出さない。
@@ -20,6 +21,7 @@ local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
 local Hibashira = require(script.Parent.Parent.Hibashira)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
+local KataKazari = require(script.Parent.Parent.KataKazari)
 
 type Dogu = KataEgakuDogu.Dogu
 type Bamen = KataEgakuDogu.Bamen
@@ -56,6 +58,54 @@ local O_AKI = 0.42
 local O_NOBIRU = 0.16
 local O_FURU_MAE = 0.14
 local O_FURU = 0.2
+-- 護符の絵（KataKazari.E.OFUDA。2×2 の格子に 4 種）。1 コマのピクセル、コマの中の札の幅と長さ（コマに対する割合）、コマごとの
+-- 格子の位置と絵の中の札の傾き（度。同じだけ回して、板にまっすぐ貼る）
+local FUDA_E_PX = 256
+local FUDA_E_HABA = 0.34
+local FUDA_E_NAGASA = 0.8
+local FUDA_KOMA = {
+	{ x = 0, y = 0, kaku = -3.6 },
+	{ x = 1, y = 0, kaku = -12.7 },
+	{ x = 0, y = 1, kaku = -4 },
+	{ x = 1, y = 1, kaku = -12.7 },
+}
+-- 護符の板の長さと厚み（幅は絵の札の縦横の比から決まる）、絵の縦のピクセル、絵を板の縁より内へ縮める割合、明るさ
+local FUDA_NAGASA = 2
+local FUDA_ATSUSA = 0.05
+local FUDA_PX = 200
+local FUDA_UCHI = 0.97
+local FUDA_AKARUSA = 1.2
+-- 板の置き方（呼ぶ側は「長さが前後・面が上下」の向きで渡す。絵は板の前と後ろの面に貼るので、長さを板の縦に合わせる）
+local FUDA_MUKI = CFrame.Angles(math.pi / 2, 0, 0)
+-- 札打ち・二枚返しの護符が届いた所の細かい閃光の大きさと秒
+local FUDA_HAJIKE = 2.6
+local FUDA_HAJIKE_BYO = 0.18
+-- 地面の朱の筋（かすれた筆の跡の帯）。幅（手前・先は SUJI_SAKI 倍）、色を型の色へ混ぜる割合、光の足し込み、いちばん濃いときの透明度
+local SUJI_HABA = 1.1
+local SUJI_SAKI = 0.6
+local SUJI_MAZE = 0.35
+local SUJI_HIKARI = 0.6
+local SUJI_TOUMEI = 0.05
+-- 焔札・扇の筋が当たりで燃える時の幅の倍率と、燃えて消えるまでの秒
+local MOERU_HABA = 2
+local MOERU_BYO = 0.3
+-- 炎の尾（立ち上がる絵の帯）。立ち上がりきる秒、根元の幅（柱の太さに対する倍率）と先の幅（根元に対する割合）、根元の色を白い芯へ
+-- 混ぜる割合、光の足し込み、いちばん濃いときの透明度、先の揺れる幅と速さ、絵の流れる速さ、1 フレームに作る本数
+local HONOO_TATSU = 0.12
+local HONOO_HABA = 1.6
+local HONOO_SAKI = 0.25
+local HONOO_SHIN = 0.3
+local HONOO_HIKARI = 0.6
+local HONOO_TOUMEI = 0.08
+local HONOO_YURE = 0.45
+local HONOO_YURE_HAYASA = 15
+local HONOO_NAGARE = 2
+local HONOO_KOMA = 5
+-- カメラから見て操作キャラの手前に重なる炎の尾（dogu.temaeOf。#307）は透かす。重なりきった時の透明度
+local HONOO_TEMAE = 0.9
+-- 焔札・扇の炎の尾: 筋 1 本に立てる所（判定の半径に対する割合）と、柱の太さ
+local OGI_DAN = { 0.32, 0.6, 0.88 }
+local OGI_HONOO = 1.2
 
 -- 体の向き（水平）
 local function mukiOf(root: BasePart): Vector3
@@ -74,36 +124,73 @@ local function mawasu(muki: Vector3, yaw: number): Vector3
 	return muki * math.cos(kaku) + migi * math.sin(kaku)
 end
 
--- 護符（白い紙の板と、真ん中の朱の字の帯）
-type Fuda = { kami: Part, ji: Part }
+-- 護符（透明の板の前と後ろの面に、呪符の絵の 1 コマを貼る）。toumei は今の絵の透明度、zanko は付けた残光
+type Fuda = { ita: Part, men: { ImageLabel }, toumei: number, zanko: Trail? }
 
-local function fudaWoTsukuru(dogu: Dogu, kami: Color3, shu: Color3, okisa: number): Fuda
-	return {
-		kami = dogu.buhin(Vector3.new(0.9 * okisa, 0.1, 2 * okisa), kami, 1),
-		ji = dogu.buhin(Vector3.new(0.28 * okisa, 0.15, 1.5 * okisa), shu, 1),
-	}
+-- 焔札・扇の溜めで頭の上に並べた護符（型の見た目 → 並びの番号 → 護符。当たりで飛ぶ見た目へ渡したら消す。型が捨てられたら一緒に捨てる）
+local ogiFuda: { [KataEgakuDogu.Jotai]: { [number]: Fuda } } = setmetatable({}, { __mode = "k" }) :: any
+
+-- 護符を 1 枚作る（まだ見せない）。okisa は大きさの倍率、ban は絵のコマを選ぶ番号（1 から。4 種を順に回す）
+local function fudaWoTsukuru(dogu: Dogu, okisa: number, ban: number): Fuda
+	local koma = FUDA_KOMA[(ban - 1) % #FUDA_KOMA + 1]
+	local nagasa = FUDA_NAGASA * okisa
+	local ita = dogu.buhin(Vector3.new(nagasa * FUDA_E_HABA / FUDA_E_NAGASA, nagasa, FUDA_ATSUSA), KAMI, 1)
+	local men: { ImageLabel } = {}
+	local e = FUDA_PX / FUDA_E_NAGASA * FUDA_UCHI
+	for index, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		gui.CanvasSize = Vector2.new(FUDA_PX * FUDA_E_HABA / FUDA_E_NAGASA, FUDA_PX)
+		gui.LightInfluence = 0
+		gui.Brightness = FUDA_AKARUSA
+		gui.Parent = ita
+		local label = Instance.new("ImageLabel")
+		label.BackgroundTransparency = 1
+		label.AnchorPoint = Vector2.new(0.5, 0.5)
+		label.Position = UDim2.fromScale(0.5, 0.5)
+		label.Size = UDim2.fromOffset(e, e)
+		label.Image = KataKazari.E.OFUDA
+		label.ImageRectOffset = Vector2.new(koma.x * FUDA_E_PX, koma.y * FUDA_E_PX)
+		label.ImageRectSize = Vector2.new(FUDA_E_PX, FUDA_E_PX)
+		label.Rotation = koma.kaku
+		label.ImageTransparency = 1
+		label.Parent = gui
+		men[index] = label
+	end
+	return { ita = ita, men = men, toumei = 1, zanko = nil }
 end
 
+-- 護符を置く。cframe は「長さが前後（Z）・面が上下（Y）」の向き。透明度は変わった時だけ書く
 local function fudaWoOku(fuda: Fuda, cframe: CFrame, toumei: number)
-	fuda.kami.CFrame = cframe
-	fuda.ji.CFrame = cframe
-	fuda.kami.Transparency = toumei
-	fuda.ji.Transparency = toumei
+	fuda.ita.CFrame = cframe * FUDA_MUKI
+	if math.abs(toumei - fuda.toumei) > 0.01 or (toumei <= 0 and fuda.toumei > 0) then
+		fuda.toumei = toumei
+		for _, label in fuda.men do
+			label.ImageTransparency = toumei
+		end
+	end
+end
+
+-- 護符の絵に色を掛ける（燃える色へ染める）
+local function fudaWoSomeru(fuda: Fuda, color: Color3)
+	for _, label in fuda.men do
+		label.ImageColor3 = color
+	end
 end
 
 local function fudaWoKesu(fuda: Fuda)
-	fuda.kami:Destroy()
-	fuda.ji:Destroy()
+	fuda.ita:Destroy()
 end
 
 -- 護符に朱から橙へ薄れる残光を付ける（置いた後に付ける。置く前に付けると、原点からの残光が 1 本引かれる）
-local function zankoWoTsukeru(fuda: Fuda, shu: Color3, hi: Color3, jumyo: number)
+local function zankoWoTsukeru(fuda: Fuda, shu: Color3, hi: Color3, jumyo: number): Trail
 	local hidari = Instance.new("Attachment")
 	hidari.Position = Vector3.new(-0.5, 0, 0)
-	hidari.Parent = fuda.kami
+	hidari.Parent = fuda.ita
 	local migi = Instance.new("Attachment")
 	migi.Position = Vector3.new(0.5, 0, 0)
-	migi.Parent = fuda.kami
+	migi.Parent = fuda.ita
 	local trail = Instance.new("Trail")
 	trail.Attachment0 = hidari
 	trail.Attachment1 = migi
@@ -115,12 +202,15 @@ local function zankoWoTsukeru(fuda: Fuda, shu: Color3, hi: Color3, jumyo: number
 	trail.Color = ColorSequence.new(shu, hi)
 	trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
 	trail.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.15) })
-	trail.Parent = fuda.kami
+	trail.Parent = fuda.ita
+	fuda.zanko = trail
+	return trail
 end
 
 -- 護符 1 枚を、moto から向き muki へ、距離 kara から made まで速さ hayasa（スタッド/秒）でまっすぐ飛ばす。くるくる回りながら
 -- sagari だけ下がり、着いた所で火の粉になって Nokori 秒で消える。直線の判定は kara 0・hayasa を判定の速さにする
--- （当たるのは護符が届いた時）
+-- （当たるのは護符が届いた時）。aru は溜めの間に並べておいた護符（あればそれを飛ばす。無ければ作る）、ban は絵のコマを選ぶ番号、
+-- hajike は着いた所の細かい閃光の大きさ（0 なら出さない）
 local function fudaWoTobasu(
 	dogu: Dogu,
 	def: Def,
@@ -130,16 +220,21 @@ local function fudaWoTobasu(
 	made: number,
 	hayasa: number,
 	sagari: number,
-	kami: Color3,
 	shu: Color3,
-	hi: Color3
+	hi: Color3,
+	aru: Fuda?,
+	ban: number,
+	hajike: number
 )
-	local fuda = fudaWoTsukuru(dogu, kami, shu, 1)
+	local fuda = aru or fudaWoTsukuru(dogu, 1, ban)
 	local saisho = math.max(kara, FUDA_DEHAJIME)
 	local owari = math.max(made, saisho + 0.1)
-	local hajimeIchi = moto + muki * saisho
-	fudaWoOku(fuda, CFrame.lookAt(hajimeIchi, hajimeIchi + muki), 0)
-	zankoWoTsukeru(fuda, shu, hi, 0.24)
+	if not aru then
+		local hajimeIchi = moto + muki * saisho
+		fudaWoOku(fuda, CFrame.lookAt(hajimeIchi, hajimeIchi + muki), 0)
+	end
+	local zanko = fuda.zanko or zankoWoTsukeru(fuda, shu, hi, 0.24)
+	zanko.Enabled = true
 	local tobu = (owari - kara) / math.max(hayasa, 1)
 	local hajiketa = false
 	dogu.tasu({
@@ -154,10 +249,116 @@ local function fudaWoTobasu(
 			if t >= tobu and not hajiketa then
 				hajiketa = true
 				dogu.chirasu(ichi, dogu.KIRAMEKI, hi, 8, 0.7, 5)
+				if hajike > 0 then
+					KataKazari.senko(dogu, ichi, hi, hajike, FUDA_HAJIKE_BYO, 0, KataKazari.E.SHOGEKI_HOSO)
+				end
 			end
 		end,
 		kesu = function()
 			fudaWoKesu(fuda)
+		end,
+	})
+end
+
+-- 地面の朱の筋（かすれた筆の跡の帯）を、moto から向き muki へ長さ nagasa だけ張る（まだ透明）。moto は足もとの高さの点
+local function sujiWoHaru(dogu: Dogu, moto: Vector3, muki: Vector3, nagasa: number, color: Color3): KataKazari.Obi
+	return KataKazari.jimenObi(
+		dogu,
+		moto,
+		moto + muki * nagasa,
+		SUJI_HABA,
+		SUJI_HABA * SUJI_SAKI,
+		UKI,
+		KataKazari.E.KASURE,
+		color,
+		SUJI_HIKARI
+	)
+end
+
+-- 張った筋を、体の動きに合わせて置き直す
+local function sujiWoOku(suji: KataKazari.Obi, moto: Vector3, muki: Vector3)
+	local ne = moto + Vector3.new(0, UKI, 0)
+	suji.dai.CFrame = CFrame.lookAt(ne, ne + muki)
+end
+
+-- 炎の尾を立てる（Hibashira の柱と同じ並びの表）。柱ごとに、okure 秒後に根元から立ち上がり、先を揺らしながら nokori 秒で
+-- 薄れて消える絵の帯（根元が太く先が細い。カメラへ向く）。帯は立ち始める時に作る（1 フレームに HONOO_KOMA 本まで）。
+-- akari なら真ん中の 1 本に明かりを付ける
+local function honooWoTateru(dogu: Dogu, iro: Color3, nokori: number, list: { Hashira }, akari: boolean)
+	local items: { { obi: KataKazari.Obi?, saki: Attachment?, hashira: Hashira } } = {}
+	local saigo = 0
+	for index, hashira in list do
+		items[index] = { obi = nil, saki = nil, hashira = hashira }
+		saigo = math.max(saigo, hashira.okure)
+	end
+	local iroNami = ColorSequence.new(iro:Lerp(SHIN, HONOO_SHIN), SHU)
+	local akariBan = math.ceil(#list / 2)
+	dogu.tasu({
+		hajime = os.clock(),
+		nagasa = saigo + HONOO_TATSU + nokori,
+		koshin = function(t: number)
+			local tsukutta = 0
+			for index, item in items do
+				local hashira = item.hashira
+				local u = t - hashira.okure
+				if u < 0 then
+					continue
+				end
+				local ne = hashira.ichi + Vector3.new(0, UKI, 0)
+				local ue = ne + Vector3.new(0, hashira.takasa, 0)
+				if not item.obi then
+					if tsukutta >= HONOO_KOMA then
+						continue
+					end
+					tsukutta += 1
+					local haba = hashira.futosa * HONOO_HABA
+					-- 先は少し横へずらして張る（真上へ張ると台の向きが定まらない。先は下で毎フレーム置き直す）
+					local made = KataKazari.obi(
+						dogu,
+						ne,
+						ue + Vector3.new(0.1, 0, 0),
+						haba,
+						haba * HONOO_SAKI,
+						KataKazari.E.OMOI,
+						iro,
+						HONOO_HIKARI
+					)
+					made.beam.Color = iroNami
+					made.beam.TextureSpeed = HONOO_NAGARE
+					if akari and index == akariBan then
+						local light = Instance.new("PointLight")
+						light.Color = iro
+						light.Range = 12
+						light.Brightness = 0.8
+						light.Parent = made.dai
+					end
+					item.obi = made
+					item.saki = made.beam.Attachment1
+				end
+				local obi = item.obi :: KataKazari.Obi
+				local nobi = math.clamp(u / HONOO_TATSU, 0, 1)
+				local kosa = 1 - math.clamp((u - HONOO_TATSU) / nokori, 0, 1)
+				local saki = item.saki
+				if saki then
+					local yure = HONOO_YURE * nobi
+					saki.WorldPosition = ue
+						+ Vector3.new(
+							math.sin(u * HONOO_YURE_HAYASA + index * 2.1) * yure,
+							0,
+							math.cos(u * HONOO_YURE_HAYASA * 0.8 + index * 1.3) * yure
+						)
+				end
+				local temae = dogu.temaeOf(hashira.ichi, hashira.futosa * HONOO_HABA / 2 + Hibashira.TEMAE_KARADA)
+				local toumei = dogu.toumeiOf(HONOO_TOUMEI + (HONOO_TEMAE - HONOO_TOUMEI) * temae, kosa)
+				KataKazari.obiWoMiseru(obi, 1 - (1 - nobi) ^ 2, toumei)
+			end
+		end,
+		kesu = function()
+			for _, item in items do
+				if item.obi then
+					item.obi.dai:Destroy()
+				end
+			end
 		end,
 	})
 end
@@ -204,23 +405,6 @@ local function ogiNoNami(
 	})
 end
 
--- 地面の細い線を、moto から向き muki へ、距離 kara から made まで置く
-local function senWoOku(
-	sen: Part,
-	moto: Vector3,
-	muki: Vector3,
-	kara: number,
-	made: number,
-	futosa: number,
-	toumei: number
-)
-	local nagasa = math.max(made - kara, 0.05)
-	local naka = moto + muki * (kara + nagasa / 2)
-	sen.Size = Vector3.new(futosa, 0.1, nagasa)
-	sen.CFrame = CFrame.lookAt(naka, naka + muki)
-	sen.Transparency = toumei
-end
-
 -- 判定の形の扇の角度（度。扇でなければ 90）
 local function ogiKakuOf(bamen: Bamen): number
 	local hit = bamen.kata.Hits[1]
@@ -251,7 +435,7 @@ local function fudaUchi(dogu: Dogu, bamen: Bamen, ban: number)
 	local hayasa = hit.Shape.Speed or 60
 	local hi = Color3.fromRGB(255, 150, 40)
 	dogu.chirasu(moto + muki * FUDA_DEHAJIME, dogu.KIRAMEKI, dogu.iroOf(def.Iro2), 5, 0.6, 4)
-	fudaWoTobasu(dogu, def, moto, muki, 0, nagasa, hayasa, FUDA_SAGARI, dogu.iroOf(def.Iro), dogu.iroOf(def.Iro2), hi)
+	fudaWoTobasu(dogu, def, moto, muki, 0, nagasa, hayasa, FUDA_SAGARI, dogu.iroOf(def.Iro2), hi, nil, ban, FUDA_HAJIKE)
 end
 
 local Uka: { [string]: KataEgakuDogu.Egakite } = {}
@@ -269,45 +453,64 @@ Uka.UkaNimai = {
 }
 
 Uka.UkaKitsunebi = {
-	-- 溜めの後半（札を地面に貼ってから）: 貼った札と、札から帯の先まで伸びる細い朱の筋、筋の先を走る狐火の種
+	-- 溜めの後半（札を地面に貼ってから）: 貼った札と、札から帯の先まで伸びる朱のかすれた筋、筋の先を走る狐火の種
 	hajime = function(dogu: Dogu, bamen: Bamen)
 		local def = bamen.def
 		local yobi = bamen.timeline.Startup
 		local haru = yobi * HARU
 		local todoku = bamen.hankei
 		local iro = dogu.iroOf(def.Iro)
-		local fuda = fudaWoTsukuru(dogu, KAMI, SHU, 1.15)
-		local sen = dogu.buhin(Vector3.new(0.24, 0.1, 0.1), SHU, 1)
+		local kara = HARU_MAE + 1.2
+		local nagasa = math.max(todoku - 0.4 - kara, 0.1)
 		local tane = dogu.buhin(Vector3.new(0.7, 0.7, 0.7), iro, 1)
 		tane.Shape = Enum.PartType.Ball
+		-- 札と筋は、貼る時に作る
+		local fuda: Fuda? = nil
+		local suji: KataKazari.Obi? = nil
+		local sujiMade, sujiToumei = -1, -1
+		local somari = 0
 		bamen.jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
 			if t < haru then
 				return
 			end
 			local here = root.Position
 			local muki = mukiOf(root)
-			local moto = Vector3.new(here.X, ashimoto + UKI, here.Z)
+			local jimen = Vector3.new(here.X, ashimoto, here.Z)
 			-- 当たりの後は、札が燃えて消え、筋も薄れる
 			local ato = math.max(t - yobi, 0)
 			local kosa = 1 - math.clamp(ato / def.Nokori, 0, 1)
-			local fudaIchi = moto + muki * HARU_MAE
-			fuda.kami.Color = KAMI:Lerp(iro, math.clamp(ato / 0.12, 0, 1))
-			fudaWoOku(fuda, CFrame.lookAt(fudaIchi, fudaIchi + muki), dogu.toumeiOf(0, kosa))
+			local fudaIchi = jimen + muki * HARU_MAE + Vector3.new(0, UKI, 0)
+			local hatta = fuda or fudaWoTsukuru(dogu, 1.15, 1)
+			fuda = hatta
+			local someru = math.clamp(ato / 0.12, 0, 1)
+			if someru ~= somari then
+				somari = someru
+				fudaWoSomeru(hatta, Color3.new(1, 1, 1):Lerp(iro, someru))
+			end
+			fudaWoOku(hatta, CFrame.lookAt(fudaIchi, fudaIchi + muki), dogu.toumeiOf(0, kosa))
 			local nobi = math.clamp((t - haru) / math.max(yobi - haru, 0.01), 0, 1)
-			local kara = HARU_MAE + 1.2
-			local saki = kara + math.max(todoku - 0.4 - kara, 0) * nobi
-			local matataki = 0.75 + 0.25 * math.sin(t * 34)
-			senWoOku(sen, moto, muki, kara, saki, 0.24, dogu.toumeiOf(0.15, kosa * matataki))
-			tane.Position = moto + muki * saki + Vector3.new(0, 0.4, 0)
-			tane.Transparency = if ato > 0 then 1 else dogu.toumeiOf(0.05, matataki)
+			local hatteiru = suji or sujiWoHaru(dogu, jimen + muki * kara, muki, nagasa, SHU:Lerp(iro, SUJI_MAZE))
+			suji = hatteiru
+			sujiWoOku(hatteiru, jimen + muki * kara, muki)
+			local toumei = dogu.toumeiOf(SUJI_TOUMEI, kosa)
+			if math.abs(nobi - sujiMade) > 0.005 or math.abs(toumei - sujiToumei) > 0.005 then
+				sujiMade, sujiToumei = nobi, toumei
+				KataKazari.obiWoMiseru(hatteiru, nobi, toumei)
+			end
+			tane.Position = jimen + muki * (kara + nagasa * nobi) + Vector3.new(0, UKI + 0.4, 0)
+			tane.Transparency = if ato > 0 then 1 else dogu.toumeiOf(0.05, 0.75 + 0.25 * math.sin(t * 34))
 		end
 		table.insert(bamen.jotai.kesu, function()
-			fudaWoKesu(fuda)
-			sen:Destroy()
+			if fuda then
+				fudaWoKesu(fuda)
+			end
+			if suji then
+				suji.dai:Destroy()
+			end
 			tane:Destroy()
 		end)
 	end,
-	-- 当たり: 筋の上を、手前から奥へ火柱が走る（Nobi 秒で帯の先まで）
+	-- 当たり: 筋の上を、手前から奥へ炎の尾が走る（Nobi 秒で帯の先まで）
 	atari = function(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 		local def = bamen.def
 		local here = bamen.root.Position
@@ -327,7 +530,7 @@ Uka.UkaKitsunebi = {
 				okure = def.Nobi * a,
 			}
 		end
-		hibashira(dogu, def, list, true)
+		honooWoTateru(dogu, dogu.iroOf(def.Iro), def.Nokori, list, true)
 		dogu.chirasu(
 			moto + muki * (todoku * 0.55) + Vector3.new(0, 3, 0),
 			dogu.KIRAMEKI,
@@ -341,68 +544,113 @@ Uka.UkaKitsunebi = {
 }
 
 Uka.UkaHomuraOgi = {
-	-- 溜めの間: 頭の上に Kazu 枚の護符が扇に並び、前の扇の地面に細い火の線が Kazu 本、体から判定の半径まで伸びる
+	-- 溜めの間: 頭の上に Kazu 枚の護符が扇に並び、前の扇の地面に朱のかすれた筋が Kazu 本、体から判定の半径まで伸びる。
+	-- 当たりの後は、筋が燃えて消える（護符は atari が受け取って飛ばす）。護符と筋は、1 枚ずつ出る時に作る
 	hajime = function(dogu: Dogu, bamen: Bamen)
 		local def = bamen.def
+		local jotai = bamen.jotai
 		local yobi = bamen.timeline.Startup
 		local hankei = bamen.hankei
 		local kaku = ogiKakuOf(bamen)
 		local mai = math.clamp(math.floor(def.Kazu), 1, 9)
-		local items: { { fuda: Fuda, sen: Part, yaw: number, deru: number } } = {}
+		local iro = dogu.iroOf(def.Iro)
+		local sujiIro = SHU:Lerp(iro, SUJI_MAZE)
+		local sujiNagasa = math.max(hankei * 0.96 - OGI_KYORI, 0.1)
+		local items: { { suji: KataKazari.Obi?, yaw: number, deru: number, made: number, toumei: number } } = {}
 		for index = 1, mai do
 			items[index] = {
-				fuda = fudaWoTsukuru(dogu, dogu.iroOf(def.Iro2), SHU, 0.9),
-				sen = dogu.buhin(Vector3.new(0.22, 0.1, 0.1), SHU, 1),
+				suji = nil,
 				yaw = ogiNoYaw(kaku, mai, index),
 				-- 1 枚ずつ、扇を広げる向き（右から左）へ出す
 				deru = yobi * (0.28 + 0.24 * (if mai > 1 then (mai - index) / (mai - 1) else 0)),
+				made = -1,
+				toumei = -1,
 			}
 		end
+		local fudaList: { [number]: Fuda } = {}
+		ogiFuda[jotai] = fudaList
+		local maeHere: Vector3? = nil
+		local maeMuki: Vector3? = nil
+		local moeta = false
 		bamen.jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
 			local here = root.Position
 			local mae = mukiOf(root)
+			local ugoita = here ~= maeHere or mae ~= maeMuki
+			maeHere, maeMuki = here, mae
 			local ato = math.max(t - yobi, 0)
-			-- 当たりの後、線は 0.2 秒で薄れる（火は atari が線の上に立てる）
-			local kosa = 1 - math.clamp(ato / 0.2, 0, 1)
-			local matataki = 0.8 + 0.2 * math.sin(t * 30)
+			-- 当たりで筋が太く燃え、MOERU_BYO 秒で薄れる（炎の尾は atari が筋の上に立てる）
+			local kosa = 1 - math.clamp(ato / MOERU_BYO, 0, 1)
+			local moeru = ato > 0 and not moeta
+			moeta = moeta or moeru
+			-- 当たりの前の護符は、ここが頭の上に並べる
+			local narabu = ato <= 0 and ogiFuda[jotai] == fudaList
+			local jimen = Vector3.new(here.X, ashimoto, here.Z)
 			for index, item in items do
 				local u = t - item.deru
 				if u < 0 then
 					continue
 				end
 				local muki = mawasu(mae, item.yaw)
-				-- 護符は頭の上へ浮き上がって並ぶ（面を前へ向けて立てる）。当たりで飛ぶ札と入れ替わる
-				local agari = 1 - (1 - math.clamp(u / 0.15, 0, 1)) ^ 2
-				local takasa = ashimoto + OGI_TAKASA - 1.4 * (1 - agari) + 0.12 * math.sin(t * 5 + index)
-				local ichi = Vector3.new(here.X, takasa, here.Z) + muki * OGI_KYORI
-				fudaWoOku(
-					item.fuda,
-					CFrame.fromMatrix(ichi, muki:Cross(UP), muki, UP),
-					if ato > 0 then 1 else dogu.toumeiOf(0, agari)
-				)
+				if narabu then
+					-- 護符は頭の上へ浮き上がって並ぶ（面を前へ向けて立てる）
+					local agari = 1 - (1 - math.clamp(u / 0.15, 0, 1)) ^ 2
+					local takasa = ashimoto + OGI_TAKASA - 1.4 * (1 - agari) + 0.12 * math.sin(t * 5 + index)
+					local ichi = Vector3.new(here.X, takasa, here.Z) + muki * OGI_KYORI
+					local cframe = CFrame.fromMatrix(ichi, muki:Cross(UP), muki, UP)
+					local fuda = fudaList[index]
+					if fuda then
+						fudaWoOku(fuda, cframe, dogu.toumeiOf(0, agari))
+					else
+						local made = fudaWoTsukuru(dogu, 0.9, index)
+						fudaList[index] = made
+						fudaWoOku(made, cframe, dogu.toumeiOf(0, agari))
+						-- 残光は置いてから付け、飛ぶ時まで止めておく
+						zankoWoTsukeru(made, SHU, iro, 0.24).Enabled = false
+					end
+				end
+				local moto = jimen + muki * OGI_KYORI
+				if not item.suji then
+					if ato > 0 then
+						continue
+					end
+					item.suji = sujiWoHaru(dogu, moto, muki, sujiNagasa, sujiIro)
+				elseif ugoita then
+					sujiWoOku(item.suji, moto, muki)
+				end
+				local suji = item.suji :: KataKazari.Obi
+				if moeru then
+					suji.beam.Width0 = SUJI_HABA * MOERU_HABA
+					suji.beam.Width1 = SUJI_HABA * MOERU_HABA * SUJI_SAKI
+					suji.beam.Color = ColorSequence.new(iro)
+				end
 				local nobi = math.clamp(u / math.max(yobi * 0.4, 0.01), 0, 1)
-				local saki = OGI_KYORI + (hankei * 0.96 - OGI_KYORI) * (1 - (1 - nobi) ^ 2)
-				senWoOku(
-					item.sen,
-					Vector3.new(here.X, ashimoto + UKI, here.Z),
-					muki,
-					OGI_KYORI,
-					saki,
-					0.22,
-					dogu.toumeiOf(0.2, kosa * matataki)
-				)
+				local made = 1 - (1 - nobi) ^ 2
+				local toumei = dogu.toumeiOf(SUJI_TOUMEI, kosa)
+				if math.abs(made - item.made) > 0.005 or math.abs(toumei - item.toumei) > 0.005 then
+					item.made, item.toumei = made, toumei
+					KataKazari.obiWoMiseru(suji, made, toumei)
+				end
 			end
 		end
 		table.insert(bamen.jotai.kesu, function()
 			for _, item in items do
-				fudaWoKesu(item.fuda)
-				item.sen:Destroy()
+				if item.suji then
+					item.suji.dai:Destroy()
+				end
+			end
+			-- 飛ばす前にやめた時は、並べた護符も消す（飛ばした護符は飛ぶ見た目が消す）
+			if ogiFuda[jotai] == fudaList then
+				ogiFuda[jotai] = nil
+				for _, fuda in fudaList do
+					fudaWoKesu(fuda)
+				end
 			end
 		end)
 	end,
-	-- 当たり: 護符が線に沿って判定の半径まで飛び（Nobi 秒）、通った線の上に火が燃え上がる。扇の地面を火の弧が走る
+	-- 当たり: 並べた護符が筋に沿って判定の半径まで飛び（Nobi 秒）、通った筋の上に炎の尾が手前から奥へ立ち上がる
 	atari = function(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 		local def = bamen.def
+		local jotai = bamen.jotai
 		local here = bamen.root.Position
 		local mae = mukiOf(bamen.root)
 		local hankei = bamen.hankei
@@ -413,22 +661,24 @@ Uka.UkaHomuraOgi = {
 		local jimen = Vector3.new(here.X, bamen.ashimoto, here.Z)
 		local made = hankei * 0.96
 		local hayasa = (made - OGI_KYORI) / math.max(def.Nobi, 0.01)
+		-- 溜めの間に並べた護符を受け取る（並べる前に当たりが来た分は、飛ばす時に作る）
+		local narabeta = ogiFuda[jotai]
+		ogiFuda[jotai] = nil
 		local list: { Hashira } = {}
 		for index = 1, mai do
 			local muki = mawasu(mae, ogiNoYaw(kaku, mai, index))
-			fudaWoTobasu(dogu, def, moto, muki, OGI_KYORI, made, hayasa, 1.4, dogu.iroOf(def.Iro2), SHU, iro)
-			for dan, wariai in { 0.32, 0.6, 0.88 } do
+			local aru = if narabeta then narabeta[index] else nil
+			fudaWoTobasu(dogu, def, moto, muki, OGI_KYORI, made, hayasa, 1.4, SHU, iro, aru, index, 0)
+			for dan, wariai in OGI_DAN do
 				table.insert(list, {
 					ichi = jimen + muki * (hankei * wariai),
-					futosa = 1.3,
+					futosa = OGI_HONOO,
 					takasa = 4 + 1.6 * dan,
 					okure = def.Nobi * wariai,
 				})
 			end
 		end
-		hibashira(dogu, def, list, false)
-		local base = CFrame.lookAt(jimen + Vector3.new(0, UKI, 0), jimen + Vector3.new(0, UKI, 0) + mae)
-		ogiNoNami(dogu, def, base, hankei, math.rad(kaku), iro, 0.5)
+		honooWoTateru(dogu, iro, def.Nokori, list, false)
 		dogu.chirasu(jimen + mae * (hankei * 0.5) + Vector3.new(0, 3.5, 0), dogu.KIRAMEKI, iro, 30, 1, hankei * 0.7)
 		dogu.shime(def, here, hankei)
 	end,

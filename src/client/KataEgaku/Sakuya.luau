@@ -4,11 +4,13 @@
 -- （形と道具は KataEgakuDogu.luau。呼ぶのは KataEnshutsuController）。大きさと位置の計算は ReplicatedStorage.Shared の
 -- SakuyaEnshutsu（判定の直線の中に収める決まりは SakuyaEnshutsu.spec.luau）。
 --
--- 色は乱舞（KataEnshutsuController の Shuriken）と同じ桃。素材は部品（Neon）と帯（Beam）と、エンジンの組み込みの粒の絵だけ。
+-- 色は乱舞（KataEnshutsuController の Shuriken）と同じ桃。素材は部品（Neon）と帯（Beam。絵は KataKazari のかすれた筆の跡）と、
+-- エンジンの組み込みの粒の絵。ここの関数は乱舞（SakuyaRanbu。KataEnshutsuController と SakuyaArashi.luau）からは呼ばれない。
 -- 飛ぶ手裏剣そのものは、判定の見た目（Mitame の Shuriken。NageShurikenController）が今までどおり描く。ここは足すだけ。
 --
 -- - 3 段に共通: 投げる時、手裏剣の出る手元（右の手首。NageShurikenController の teOf と同じ関節）で桜の粒が少し散り、飛ぶ
 --   手裏剣の後ろに桃の残光の帯が伸びる（帯の先は手裏剣の今の所。手裏剣が届いた後、後ろの端が追いついて消える）。
+--   帯は、かすれた筆の跡の絵を桃で出す（#557。前は絵の無い帯を光らせていて、白い三角の板に見えた）。
 --   手元の十字の閃きは消した（本人の指示 2026-12-14「白いばってんのエフェクトが出るがダサいので辞めて」）
 -- - SakuyaTobi（3 段目・跳んで打ち下ろし）だけ: 手裏剣の届いた所に、花びら（Kazu 枚）が輪に散って消える
 --   （輪は水平で、高さは足もとから 3.6 より下げない）
@@ -24,13 +26,17 @@ local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
 local SakuyaEnshutsu = require(ReplicatedStorage.Shared.SakuyaEnshutsu)
 local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
+local KataKazari = require(script.Parent.Parent.KataKazari)
 
 type Dogu = KataEgakuDogu.Dogu
 type Bamen = KataEgakuDogu.Bamen
 
--- 残光の帯の、後ろの端の太さと、手裏剣の側の透明度（手裏剣と、手裏剣の短い残光が透けて見える）
+-- 残光の帯の、後ろの端の太さと、手裏剣の側の透明度（手裏剣と、手裏剣の短い残光が透けて見える）、光の足し込み（白く
+-- 飛ばさない）、手裏剣の側の色で淡い桃（Iro）へ濃い桃（Iro2）を混ぜる割合
 local OBI_ATO = 0.15
-local OBI_TOUMEI = 0.3
+local OBI_TOUMEI = 0.2
+local OBI_HIKARI = 0.5
+local OBI_MAZE = 0.5
 -- 花びらの厚みと、外の先を持ち上げる角度、輪の高さの下限（足もとから。周りを囲む下忍の頭より上）
 local HANA_ATSUSA = 0.08
 local HANA_AGE = math.rad(22)
@@ -139,9 +145,13 @@ local function nageru(dogu: Dogu, bamen: Bamen, katachi: Katachi)
 	obi.Segments = 1
 	obi.Width0 = SakuyaEnshutsu.obiFutosaOf(haba)
 	obi.Width1 = OBI_ATO
-	obi.Color = ColorSequence.new(iro, iro2)
+	obi.Texture = KataKazari.E.KASURE
+	obi.TextureMode = Enum.TextureMode.Stretch
+	obi.TextureLength = 1
+	obi.TextureSpeed = 0
+	obi.Color = ColorSequence.new(iro:Lerp(iro2, OBI_MAZE), iro2)
 	obi.Transparency = NumberSequence.new(OBI_TOUMEI, 1)
-	obi.LightEmission = 1
+	obi.LightEmission = OBI_HIKARI
 	obi.LightInfluence = 0
 	obi.Parent = dai
 
