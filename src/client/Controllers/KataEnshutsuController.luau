@@ -65,6 +65,16 @@ local OKURE = 0.3
 -- 輪を作る部品の数と、地面からの高さ
 local WA_KAZU = 24
 local WA_UKI = 0.22
+-- 岩爺の術（Genjutsu）の陣と当たりの絵の帯（#557）。陣の外の輪・内の輪・間の筋の幅、当たりで広がる輪の幅、光の足し込み、
+-- 当たりの波紋の消えるまでの秒・カメラから見て奥へずらすスタッド・2 つ目の遅れ
+local GEN_JIN_SOTO = 1.5
+local GEN_JIN_UCHI = 1
+local GEN_JIN_SEN = 0.7
+local GEN_WA_HABA = 3
+local GEN_HIKARI = 0.6
+local GEN_HAMON_BYO = 0.55
+local GEN_HAMON_OKU = 3
+local GEN_HAMON_OKURE = 0.1
 -- 溜めの間の縮む輪を出す間隔（秒）と、縮みきるまでの秒数
 local CHIJIMU_KANKAKU = 0.55
 local CHIJIMU_BYO = 0.5
@@ -544,26 +554,46 @@ end
 local function genjutsu(def: Def, root: BasePart, ashimoto: number, hankei: number)
 	local here = root.Position
 	local base = CFrame.new(here.X, ashimoto + WA_UKI, here.Z)
-	hirogaruWa(def, base, hankei, iroOf(def.Iro), 1.6, 0.05)
-	local tama = buhin(Vector3.new(1, 1, 1), iroOf(def.Iro), 0.5)
-	tama.Shape = Enum.PartType.Ball
-	local chushin = Vector3.new(here.X, ashimoto + 1, here.Z)
+	-- 地面を広がる筆の輪（前は Neon の部品の輪と、判定の円をまるごと覆う半透明の玉。玉は体と周りを隠した。#557）
+	local wa = KataKazari.wa(DOGU, GEN_WA_HABA, KataKazari.E.KASURE, iroOf(def.Iro), GEN_HIKARI)
 	tasu({
 		hajime = os.clock(),
 		nagasa = KataEnshutsu.nagasaOf(def),
 		koshin = function(t: number)
 			local hirogari, kosa = KataEnshutsu.hirogariOf(def, t)
 			if hirogari and kosa then
-				local okisa = hankei * 2 * hirogari
-				tama.Size = Vector3.new(okisa, okisa, okisa)
-				tama.Position = chushin
-				tama.Transparency = toumeiOf(0.55, kosa)
+				KataKazari.waWoOku(wa, base, hankei * hirogari)
+				KataKazari.waWoMiseru(wa, toumeiOf(0.05, kosa))
 			end
 		end,
 		kesu = function()
-			tama:Destroy()
+			wa.dai:Destroy()
 		end,
 	})
+	-- 体の奥で広がる念の波紋（二重。遅れて 2 つ目）
+	local mune = Vector3.new(here.X, ashimoto + 3, here.Z)
+	KataKazari.hirogaru(
+		DOGU,
+		mune,
+		iroOf(def.Iro),
+		hankei * 0.5,
+		hankei * 1.7,
+		GEN_HAMON_BYO,
+		GEN_HAMON_OKU,
+		KataKazari.E.HAMON,
+		0
+	)
+	KataKazari.hirogaru(
+		DOGU,
+		mune,
+		iroOf(def.Iro2),
+		hankei * 0.3,
+		hankei * 1.2,
+		GEN_HAMON_BYO,
+		GEN_HAMON_OKU,
+		KataKazari.E.HAMON,
+		GEN_HAMON_OKURE
+	)
 	chirasu(Vector3.new(here.X, ashimoto + 3, here.Z), KIRAMEKI, iroOf(def.Iro), 40, 1.3, hankei * 2.4)
 	shime(def, here, hankei)
 end
@@ -662,11 +692,22 @@ end
 
 -- 岩爺の術: 足もとの陣（外と内の輪と放射の線）と、巡る鬼火（溜めの間）
 local function jin(def: Def, jotai: Jotai, timeline: ActionState.Timeline, hankei: number)
-	local soto = waWoTsukuru(WA_KAZU, iroOf(def.Iro))
-	local uchi = waWoTsukuru(16, iroOf(def.Iro2))
-	local sen: { Part } = {}
+	-- 陣は筆の輪（外）と弦の筋の輪（内）と、間をつなぐ 6 本の弦の筋（前は Neon の部品の輪と棒。#557）
+	local soto = KataKazari.wa(DOGU, GEN_JIN_SOTO, KataKazari.E.KASURE, iroOf(def.Iro), GEN_HIKARI)
+	local uchi = KataKazari.wa(DOGU, GEN_JIN_UCHI, KataKazari.E.GEN, iroOf(def.Iro2), GEN_HIKARI)
+	local sen: { KataKazari.Obi } = {}
 	for index = 1, 6 do
-		sen[index] = buhin(Vector3.new(0.3, 0.12, 1), iroOf(def.Iro2), 1)
+		sen[index] = KataKazari.jimenObi(
+			DOGU,
+			Vector3.zero,
+			Vector3.new(0, 0, -1),
+			GEN_JIN_SEN,
+			GEN_JIN_SEN,
+			0,
+			KataKazari.E.GEN,
+			iroOf(def.Iro2),
+			GEN_HIKARI
+		)
 	end
 	local onibi: { Part } = {}
 	for index = 1, math.max(math.floor(def.Kazu), 1) do
@@ -697,37 +738,20 @@ local function jin(def: Def, jotai: Jotai, timeline: ActionState.Timeline, hanke
 		-- 当たりの後は、弾けた鬼火が判定の半径まで飛び、陣は薄れて消える
 		local ato = math.max(t - yobi, 0)
 		local kosa = 1 - math.clamp(ato / def.Nokori, 0, 1)
-		local r = hankei * state.wa
-		waWoOku(
-			soto,
-			base * CFrame.Angles(0, state.kakudo, 0),
-			r,
-			0,
-			math.pi * 2,
-			0.5,
-			0.12,
-			toumeiOf(0.15, kosa),
-			false,
-			1
-		)
-		waWoOku(
-			uchi,
-			base * CFrame.Angles(0, -state.kakudo * 1.6, 0),
-			r * 0.55,
-			0,
-			math.pi * 2,
-			0.4,
-			0.12,
-			toumeiOf(0.25, kosa),
-			false,
-			1
-		)
-		for index, part in sen do
-			local kakudo = state.kakudo + (index - 1) * math.pi / 3
-			local nagasa = math.max(r * 0.45, 0.1)
-			part.Size = Vector3.new(0.3, 0.12, nagasa)
-			part.CFrame = base * CFrame.Angles(0, kakudo, 0) * CFrame.new(0, 0, -r * 0.775)
-			part.Transparency = toumeiOf(0.3, kosa)
+		local r = math.max(hankei * state.wa, 0.1)
+		KataKazari.waWoOku(soto, base * CFrame.Angles(0, state.kakudo, 0), r)
+		KataKazari.waWoMiseru(soto, toumeiOf(0.1, kosa))
+		KataKazari.waWoOku(uchi, base * CFrame.Angles(0, -state.kakudo * 1.6, 0), r * 0.55)
+		KataKazari.waWoMiseru(uchi, toumeiOf(0.15, kosa))
+		for index, obi in sen do
+			-- 内の輪から外の輪まで（台は内の端で外を向く。先の Attachment は台の前へ長さぶん）
+			local muki = base * CFrame.Angles(0, state.kakudo + (index - 1) * math.pi / 3, 0)
+			obi.dai.CFrame = muki * CFrame.new(0, 0, -r * 0.55)
+			local saki = obi.beam.Attachment1
+			if saki then
+				saki.Position = Vector3.new(0, 0, -r * 0.45)
+			end
+			KataKazari.obiWoMiseru(obi, 1, toumeiOf(0.2, kosa))
 		end
 		local tobu = math.clamp(ato / def.Nobi, 0, 1)
 		local wariai = state.onibi + (0.96 - state.onibi) * tobu
@@ -743,9 +767,11 @@ local function jin(def: Def, jotai: Jotai, timeline: ActionState.Timeline, hanke
 		end
 	end
 	table.insert(jotai.kesu, function()
-		kesuAll(soto)
-		kesuAll(uchi)
-		kesuAll(sen)
+		soto.dai:Destroy()
+		uchi.dai:Destroy()
+		for _, obi in sen do
+			obi.dai:Destroy()
+		end
 		kesuAll(onibi)
 	end)
 end

@@ -11,6 +11,7 @@
 
 from hito import Clip, K, P
 from hito_clips import MAE_SHITA, SOTO_SHITA, furi_no_karada
+from hito_fumikomi import aida
 
 # 握った左の拳を腰に当てる（肘を外へ張る）
 KOSHI_KOBUSHI = ((-0.5, -0.5, 0.7), (-1, 0, -0.2))
@@ -131,8 +132,11 @@ def oto(h):
     ], utsu=0.7, fps=30, memo="於兎の通常 3 段目（OtoKorogashi）。転がし巻。左膝を高く上げて巻物を右の頭上へ振りかぶり、左足を大きく踏み込んで低く沈み、下手から前の地面へ投げ転がす。伸ばし切った低い姿で見送って跳ね起きる")
 
     # ----- チャージ（OtoHaneUsagi。2.3 秒、1.1 で当たる）。口寄せ・跳ね兎 -----
-    # 巻物を胸の前で両手に取り、左右へ大きく引き開いて、開いた面を足もとへ向けながら深くしゃがんで溜める（足もとに陣）。
-    # 溜め切ったら真上へ跳ね、右手の巻物で前を指して兎を跳ばす。着地して指したまま胸を張り、ひと跳ねして戻る
+    # 兎の二段跳び（2026-12-15 の手直し。#556）。右足、左足の順に上げて外へ開きながら、巻物を胸の前で両手に取って左右へ引き開く。
+    # 開いた面を足もとへ向けて深くしゃがみ（足もとに陣）、踵が浮くまでもう一段縮む。腰 → 胸の順に伸びて真上へ跳ね、巻物は右の腰へ
+    # 引き付けたまま体に遅れ、頂点（1.1）で前へ突き出す（行き過ぎてから戻す）。空中で足を前後に開いて着地し、膝を潰して受け、
+    # 小さく跳ね返って、巻物で前を指したまま前傾で残す。左足を上げて引き付けて構える。
+    # その場の技なので adv は無い。足は全部 c_fumi に書き、位置を変えるのは上げている間だけ（前は開く・しゃがむ・着地で地面を滑っていた）
     c_toru = M(P(
         sugu, hy=-0.05, hdpitch=8, cpitch=4,
         ro=-0.3, ru=-0.22, rf=0.62, relb=45, relbz=0.0,
@@ -163,20 +167,104 @@ def oto(h):
         lo=0.46, lu=-0.56, lf=0.0, lelb=85, lelbz=0.7,
         lgf=0.36, rgf=-0.14, rgp=30, rgy=26, lgy=4,
     ), r=((0, 0.12, 1), (-1, 0, 0)), l=KOSHI_KOBUSHI)
+    # 跳ねる間、巻物を右の腰の横へ引き付ける（胸はまだ丸めたまま右へひねる。左の拳は腰へ）
+    c_hiki = M(P(
+        c_haneru, hyaw=0, cyaw=-14, hy=-0.1, hz=0.04, hpitch=2, cpitch=22, hdpitch=-12,
+        ro=0.5, ru=-0.66, rf=0.12, relb=60, relbz=0.4,
+    ), r=((0.4, -0.25, 0.88), (-0.9, 0, 0.4)), l=KOSHI_KOBUSHI)
+    # 踵が浮くまで縮む。顔だけ上げて前を見る
+    c_tame = P(c_shagamu, hy=-0.6, hpitch=31, cpitch=16, hdpitch=-4, ru=-0.56, lu=-0.56)
+    # 頂点で突き出した巻物が行き過ぎる
+    c_koeru = P(c_haneru, hy=0.27, cyaw=31, cpitch=-11, hdpitch=-10, ro=-0.02, ru=0.37, rf=0.9)
+    # 着地で膝を潰す
+    c_tsubusu = P(c_sasu, hy=-0.36, hz=0.17, hpitch=18, cpitch=8, hdpitch=-2, ru=0.0, rf=0.96)
+    # 前傾で残す（跳ね返りの後。前の左足を少し引いた足幅）
+    c_zan = P(c_sasu, hy=-0.21, hz=0.14, hpitch=15, cpitch=5, hdpitch=-10, ru=0.1)
+
+    # 足（体からの値。位置を変えるのは上げている間だけ）。右足を開く → 左足を開く → つま先立ち → しゃがんで踵が浮く → 跳ねる
+    # → 前後に開いて着地 → 小さく跳ね返る → 左足を引き付ける
+    c_fumi, c_ima = [], {c: tachi.get(c, 0.0) for c in ("lgo", "lgf", "lgu", "lgy", "lgp", "rgo", "rgf", "rgu", "rgy", "rgp")}
+    for c_t, c_kae in (
+        (0.0, {}),
+        (0.04, dict(rgp=14)),
+        (0.1, dict(rgo=0.08, rgf=-0.07, rgu=0.1, rgp=16)),
+        (0.16, dict(rgo=0.12, rgf=-0.06, rgu=0.0, rgp=0)),
+        (0.2, dict(lgp=14)),
+        (0.26, dict(lgo=0.07, lgu=0.1, lgy=14)),
+        (0.32, dict(lgo=0.12, lgu=0.0, lgp=0, lgy=24)),
+        (0.4, dict(lgp=22, rgp=22)),
+        (0.47, dict(lgp=28, rgp=28)),
+        (0.64, dict(lgp=20, rgp=28)),
+        (0.94, dict(lgp=34, rgp=44)),
+        (0.99, dict(lgp=36, rgp=46)),
+        (1.03, dict(lgp=58, rgp=62)),
+        (1.045, dict(lgu=0.03, rgu=0.02)),
+        (1.1, dict(lgo=0.03, lgf=0.1, lgu=0.4, lgp=44, lgy=4, rgo=0.05, rgf=-0.16, rgu=0.3, rgp=50, rgy=16)),
+        (1.14, dict(lgf=0.16, lgu=0.42)),
+        (1.2, dict(lgo=0.0, lgf=0.33, lgu=0.14, lgp=24, rgo=0.03, rgf=-0.14, rgu=0.1, rgp=44, rgy=26)),
+        (1.235, dict(lgf=0.36, lgu=0.0, lgp=14, rgu=0.0, rgp=40)),
+        (1.3, dict(lgp=0, rgp=30)),
+        (1.37, dict(lgp=8, rgp=40)),
+        (1.41, dict(lgp=30, rgp=52)),
+        (1.47, dict(lgf=0.33, lgu=0.16, rgf=-0.11, rgu=0.14, rgp=44)),
+        (1.53, dict(lgf=0.3, lgu=0.0, lgp=12, rgf=-0.08, rgu=0.0, rgp=32, rgy=30)),
+        (1.6, dict(lgp=0, rgp=24)),
+        (2.0, {}),
+        (2.04, dict(lgp=16)),
+        (2.1, dict(lgf=0.22, lgu=0.1, lgp=14, rgp=12)),
+        (2.17, dict(lgf=0.12, lgu=0.06, lgp=6, rgp=4)),
+        (2.2, dict(lgf=0.1, lgu=0.0, lgp=0, rgp=0)),
+        (2.3, {}),
+    ):
+        c_ima = dict(c_ima, **c_kae)
+        c_fumi.append((c_t, c_ima))
+
+    c_hiraki = P(c_hiraku, hy=-0.01, cpitch=-9, hdpitch=-9, ro=0.8, lo=0.8, rf=0.46, lf=0.46)
     haneusagi = Clip("OtoHaneUsagi", 2.3, [
         K(0.0, tachi),
+        # 巻物を胸の前で両手に取り、ひと息引き付けてから左右へ引き開く（つま先で伸び、開き切って少し行き過ぎる）
+        K(0.08, aida(tachi, c_toru, 0.55, 0.5, 0.4)),
         K(0.18, c_toru),
-        K(0.4, c_hiraku),
-        K(0.62, c_shagamu),
-        K(0.92, c_shagamu, hy=-0.58, hpitch=30, hdpitch=10),
-        K(1.03, c_haneru, hy=0.2, ru=0.5, rf=0.6),
-        K(1.1, c_haneru),
-        K(1.26, c_sasu),
-        K(1.62, c_sasu, hy=-0.1, hpitch=4, cpitch=-2),
-        K(1.8, c_sasu, hy=0.08, lgu=0.1, rgu=0.12, lgp=30, rgp=40, ru=0.3, rf=0.9),
-        K(1.98, c_sasu, hy=-0.08, hpitch=4),
+        K(0.24, c_toru, hy=-0.085, cpitch=7, hdpitch=10, ro=-0.34, lo=-0.34),
+        K(0.31, aida(c_toru, c_hiraku, 0.75, 0.6, 0.45, hy=-0.04)),
+        K(0.4, c_hiraku, hy=-0.02),
+        K(0.47, c_hiraki),
+        # 腰から落ちてしゃがみ、開いた面を足もとへ向ける。重さで沈み過ぎて戻り、踵が浮くまでもう一段縮む
+        K(0.56, aida(c_hiraki, c_shagamu, 0.7, 0.55, 0.4)),
+        K(0.64, c_shagamu),
+        K(0.7, c_shagamu, hy=-0.565, hpitch=28),
+        K(0.8, c_shagamu, hy=-0.535, hpitch=27, hdpitch=4),
+        K(0.94, c_tame),
+        K(0.985, c_tame, hy=-0.615),
+        # 腰 → 胸の順に伸びて跳ねる。巻物は右の腰へ引き付けたまま体に遅れる
+        K(1.0, aida(c_tame, c_hiki, 0.18, 0.3, 0.3)),
+        K(1.03, aida(c_tame, c_hiki, 0.75, 0.9, 0.85)),
+        K(1.045, c_hiki),
+        # 頂点で突き出す。胸が先にひねり戻り、腕が後から伸びる
+        K(1.06, aida(c_hiki, c_haneru, 0.45, 0.25, 0.16, False)),
+        K(1.075, aida(c_hiki, c_haneru, 0.72, 0.6, 0.46, False)),
+        K(1.09, aida(c_hiki, c_haneru, 0.9, 0.9, 0.78, False)),
+        K(1.1, aida(c_hiki, c_haneru, 0.97, 1.0, 0.93, False)),
+        K(1.115, c_haneru),
+        K(1.145, c_koeru),
+        # 落ちて着地し、膝を潰して受ける。巻物は前を指したまま少し下がる
+        K(1.19, aida(c_koeru, c_sasu, 0.4, 0.5, 0.6, hy=0.12)),
+        K(1.235, c_sasu, hy=-0.05, hpitch=4),
+        K(1.3, c_tsubusu),
+        # 小さく跳ね返る
+        K(1.37, c_tsubusu, hy=-0.2, hpitch=10, cpitch=4),
+        K(1.41, c_sasu, hy=-0.06, hpitch=4, cpitch=0),
+        K(1.47, c_sasu, hy=0.09, hz=0.15, hpitch=2, cpitch=-3, ru=0.22, rf=0.95),
+        K(1.53, c_zan, hy=-0.1, hpitch=6, ru=0.16),
+        K(1.6, c_zan, hy=-0.26, hpitch=18, cpitch=7, ru=0.05),
+        # 前傾で残す
+        K(1.7, c_zan),
+        K(2.0, c_zan, hy=-0.2, ru=0.11),
+        # 左足を引き付けて構える
+        K(2.1, aida(c_zan, tachi, 0.35, 0.3, 0.25)),
+        K(2.2, aida(c_zan, tachi, 0.8, 0.75, 0.7)),
         K(2.3, tachi),
-    ], utsu=1.1, fps=30, memo="於兎のチャージ（OtoHaneUsagi）。口寄せ・跳ね兎。巻物を両手で左右へ大きく引き開き、開いた面を足もとへ向けて深くしゃがんで溜め、真上へ跳ねて右手の巻物で前を指す。着地して指したまま胸を張る")
+    ], utsu=1.1, fps=60, lag=dict(hips=-0.02, feet=-0.02, chest=-0.01, head=0.02), ashi=c_fumi, memo="於兎のチャージ（OtoHaneUsagi）。口寄せ・跳ね兎。足を左右へ開きながら巻物を両手で引き開き、開いた面を足もとへ向けて踵が浮くまで深く縮む。真上へ跳ね、頂点で右手の巻物を前へ突き出す。着地で膝を潰し、小さく跳ね返って、前を指したまま前傾で残す")
 
     # ----- 乱舞（OtoUsagi。3.4 秒、1.0 で兎の群れが走り出る）。口寄せ・百兎走 -----
     # 巻物を両手で頭の上へ高く掲げて大きく開き（宙に紙の輪）、つま先で伸び上がって溜め、高く跳ねて、両の掌を足もとの陣へ

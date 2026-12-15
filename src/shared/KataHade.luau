@@ -3,8 +3,9 @@
 -- 決め方。値は Config.luau の KataHade 節。描くのはクライアントの KataHadeKaki.luau、当たりの印を出すのはサーバーの
 -- Combat/KataHadeAtari.luau。Roblox の API は使わない。
 --
--- - 人物の行は、型 ID から型を持つキャラクター（Kata 節の Kojin・MikataKojin）を引いて、KataHade 節の Jinbutsu から読む。
---   人物 ID・型 ID の分岐は書かない。行の無い人物の型には何も足さない
+-- - 人物の行は、型 ID から型を持つキャラクター（Kata 節の Kojin・MikataKojin と、試験用の型の Kari）を引いて、KataHade 節の
+--   Jinbutsu から読む。人物 ID・型 ID の分岐は書かない。行の無い人物の型には何も足さない。行の RanbuNashi が真の人物は、
+--   乱舞の型に何も足さない（#557）
 -- - 技の重さは型の欄から決める（MusouHatsudo が乱舞、Charge がチャージ、ほかは通常）
 
 local Config = require("./Config")
@@ -36,11 +37,21 @@ local function hyoWo(section: Config.KataHadeSection): { [string]: Config.KataHa
 	end
 	table.sort(ids)
 	local made: { [string]: Config.KataHadeJinbutsuDef } = {}
+	local kari = Config.Kata.Kari
 	for _, characterId in ids do
 		local row = section.Jinbutsu[characterId]
-		for _, kojin in { Config.Kata.Kojin or {}, Config.Kata.MikataKojin or {} } do
-			for id in kojin[characterId] or {} do
-				if not made[id] then
+		local hyo: { { [string]: Config.KataDef }? } = {
+			(Config.Kata.Kojin or {})[characterId],
+			(Config.Kata.MikataKojin or {})[characterId],
+		}
+		-- 試験用の型（咲耶の口寄せ・岩爺の術など。Kari の Yaku で人物から役を引く）
+		local yaku = if kari then kari.Yaku[characterId] else nil
+		if kari and yaku then
+			table.insert(hyo, kari.Kata[yaku])
+		end
+		for _, kata in hyo do
+			for id, def in kata or {} do
+				if not made[id] and not (row.RanbuNashi and def.MusouHatsudo) then
 					made[id] = row
 				end
 			end

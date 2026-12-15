@@ -903,6 +903,8 @@ export type KataHadeJinbutsuDef = {
 	Kiseki: KataHadeKisekiDef?,
 	-- 体の奥に出す閃光の絵（KataKazari.E の名前。#555。無ければ放射の SHOGEKI）
 	Senko: string?,
+	-- 真なら、乱舞（MusouHatsudo の型）にはこの層を足さない（乱舞の見た目を別に作ってある人物。#557）
+	RanbuNashi: boolean?,
 }
 
 export type KataHadeSection = {
@@ -6460,6 +6462,83 @@ local Config: Config = {
 		-- 白い帯のまま。孫市の短銃は振らず、久遠は武器を持たないので無い）。Senko は体の奥に出す
 		-- 閃光の絵（瀬織と久遠は太い放射、弁天は波紋、イチヤは細かい飛沫、孫市と凪紗は長い十字）
 		Jinbutsu = {
+			-- 伊賀1〜3 の敵将 11 人（#557。わいへい 2026-12-15「1〜3 にも広げる」）。乱舞は #549・#552・#553 で作った見た目のまま
+			-- （RanbuNashi）。同じ人物の別の出会い（Ato・Jo・Gen・Ren・Sai・Ura）は型の表が同じなので、行は最初の出会いの ID に
+			-- だけ書く。咲耶の閃光は十字にしない（本人「白いばってん…ダサい」）
+			-- カルマの紫
+			Karma = {
+				Iro = { { 190, 90, 255 }, { 240, 190, 255 } },
+				Tsuyosa = 1,
+				Senko = "SHOGEKI_HOSO",
+				RanbuNashi = true,
+			},
+			-- アウンの赤橙
+			Aun = { Iro = { { 255, 110, 50 }, { 255, 200, 120 } }, Tsuyosa = 1, RanbuNashi = true },
+			-- アトザの青白
+			Atoza = { Iro = { { 150, 200, 255 }, { 235, 245, 255 } }, Tsuyosa = 1, Senko = "HAMON", RanbuNashi = true },
+			-- 咲耶の桜色
+			KariSakuya = {
+				Iro = { { 255, 150, 190 }, { 255, 225, 235 } },
+				Tsuyosa = 1,
+				Senko = "HAMON",
+				RanbuNashi = true,
+			},
+			-- 狐白の青白い刃
+			KariKohaku = {
+				Iro = { { 170, 215, 255 }, { 240, 250, 255 } },
+				Tsuyosa = 1,
+				Senko = "JUKO",
+				RanbuNashi = true,
+			},
+			-- 岩爺の紫の念
+			KariGanzi = {
+				Iro = { { 160, 90, 230 }, { 215, 180, 255 } },
+				Tsuyosa = 1,
+				Senko = "SHOGEKI_HOSO",
+				RanbuNashi = true,
+			},
+			-- 於兎の桃色
+			KariOto = {
+				Iro = { { 240, 110, 155 }, { 255, 235, 215 } },
+				Tsuyosa = 1,
+				Senko = "SHOGEKI_HOSO",
+				RanbuNashi = true,
+				Kiseki = {
+					E = "KASURE",
+					Iro = { 255, 240, 225 },
+					Iro2 = { 235, 105, 150 },
+					Jumyo = 0.4,
+					Nagasa = 6,
+					Futosa = 0.8,
+					Haba = 2.4,
+				},
+			},
+			-- 宇迦の狐火の橙と朱
+			KariUka = { Iro = { { 255, 150, 40 }, { 236, 70, 34 } }, Tsuyosa = 1, RanbuNashi = true },
+			-- おえんの糸の白金
+			KariOen = {
+				Iro = { { 255, 225, 150 }, { 255, 250, 235 } },
+				Tsuyosa = 1,
+				Senko = "HAMON",
+				RanbuNashi = true,
+				Kiseki = {
+					E = "GEN",
+					Iro = { 255, 252, 240 },
+					Iro2 = { 255, 215, 130 },
+					Jumyo = 0.38,
+					Nagasa = 5,
+					Futosa = 0.8,
+				},
+			},
+			-- コンガの土の橙
+			KariKogaBan2 = { Iro = { { 240, 150, 70 }, { 255, 215, 150 } }, Tsuyosa = 1, RanbuNashi = true },
+			-- イズナの青い狐火
+			KariKogaBan4 = {
+				Iro = { { 90, 170, 255 }, { 190, 230, 255 } },
+				Tsuyosa = 1,
+				Senko = "HAMON",
+				RanbuNashi = true,
+			},
 			-- 孫市の橙
 			KariMagoichi = { Iro = { { 255, 150, 40 }, { 255, 220, 120 } }, Tsuyosa = 1, Senko = "JUKO" },
 			-- 弁天の金と朱
@@ -11628,6 +11707,18 @@ local Config: Config = {
 					-- 前は 0.4 秒で避ける間が無かった）。後隙は、立ち上がる途中で切って 0.87 秒（前は 1.133 秒。旋風は 0.8 秒）。Motions.luau
 					KariSakuyaKuchiyose = {
 						Tosoku = true,
+						-- 足もとから舞い上がる桜の花びらと、当たりで広がる筆の輪（#557。描き手は KataEgaku/SakuyaKuchiyose.luau）
+						Enshutsu = {
+							Kind = "SakuyaKuchiyose",
+							Iro = { 255, 170, 205 },
+							Iro2 = { 255, 215, 230 },
+							Kazu = 0,
+							Nobi = 0.2,
+							Nokori = 0.5,
+							Gamen = 0,
+							GamenByo = 0,
+							Yure = 0,
+						},
 						Charge = true,
 						Maai = 6,
 						Weight = 2,

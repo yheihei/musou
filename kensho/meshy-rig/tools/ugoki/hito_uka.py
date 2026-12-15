@@ -9,6 +9,7 @@ src/shared/Ugoki.spec.luau が確かめる）。動きの名前は型 ID と同�
 
 from hito import K, P, Clip
 from hito_clips import MAE_SHITA, SOTO_SHITA, UE_MAE, UE_UCHI, furi_no_kagi, furi_no_karada, kamae
+from hito_fumikomi import aida
 
 # 札を立てて面を斜め前へ見せる右手（構え）
 FUDA_TATE = ((0, 1, 0.1), (-0.6, 0, 0.8))
@@ -122,38 +123,113 @@ def uka(h):
     ], utsu=0.7, fps=30, memo="宇迦の通常 3 段目（UkaKitsunebi）。狐火の札。伸び上がって護符を頭の上へ掲げ、片膝をついて前の地面へ叩きつけて貼り、左手で顔の前へ片手の印を切り上げる。地面に手をついたまま印を残す")
 
     # ----- チャージ（UkaHomuraOgi。2.3 秒、1.1 で放つ）。焔札・扇 -----
-    # 両手を胸の前で合わせて護符を扇に広げ、右手を外から頭の上へ大きく回して掲げ（札の面を相手へ）、左手は胸の前の片手拝みで後ろ足へ乗って溜める。
-    # 左足を大きく踏み込んで、右上から前を通って左へ、前の扇を払うように大きく振り抜いて放つ。腕を左へ伸ばして低く沈んだ姿を残す（残心）
+    # 扇を払う踏み替え（2026-12-15 の手直し。#556）。両手を胸の前で合わせながら、左足を上げて引き寄せてつま先だけ着き、後ろの右足へ
+    # 沈む。左手の片手拝みを胸の前に残したまま、右手を外から頭の上へ回して護符を掲げ（札の面を相手へ）、右へ巻いて溜める。
+    # 左足を上げて左の横へ置き、腰 → 胸 → 腕の順に、右上から前を通って左へ扇の形に払って放つ（右足は母指球で回る。左手は腰の
+    # 後ろへ引く）。右手は当たりで止めず、左の膝の外まで低く抜けて沈む。袖を返すように掌を上へ返しながら静かに起き、左足を
+    # 上げて引き付けて構える。
+    # その場の技なので adv は無い。足は全部 h_fumi に書き、位置を変えるのは上げている間だけ（前は左足が前へ 1.4 滑っていた）
     hk, ha, hn = furi_no_karada(tachi, 1, "l", fumu=0.34, shizumi=0.2, nobi=0.04)
     h_awase = M(P(
         tachi, hyaw=-6, cyaw=6, hx=0.0, hy=-0.1, hpitch=6, hroll=0, hdroll=0, hdyaw=0, hdpitch=8,
         ro=-0.34, ru=-0.2, rf=0.58, relb=45, relbz=0.0,
         lo=-0.34, lu=-0.3, lf=0.52, lelb=45, lelbz=0.0,
     ), r=UE_UCHI, l=UE_UCHI)
+    # 後ろの右足へ沈む
+    h_shizumu = P(h_awase, hyaw=-10, hx=-0.05, hy=-0.14, hz=-0.04, hroll=-2, hpitch=8, hdpitch=10)
     h_hiroge = M(P(
-        tachi, hyaw=-22, cyaw=-24, hx=0.0, hy=-0.06, hroll=0, hdroll=0, hdyaw=12,
+        tachi, hyaw=-22, cyaw=-22, hx=-0.055, hy=-0.13, hz=-0.06, hroll=-3, hdroll=0, hdyaw=12,
         ro=0.86, ru=0.22, rf=0.36, relb=70, relbz=0.2,
-        lo=-0.1, lu=-0.14, lf=0.8, lelb=40, lelbz=0.0,
-    ), r=((0.5, 0.85, 0.1), (0.1, -0.1, 1)), l=MAE_SHITA)
+        lo=-0.38, lu=-0.25, lf=0.52, lelb=42, lelbz=0.0,
+    ), r=((0.5, 0.85, 0.1), (0.1, -0.1, 1)), l=UE_UCHI)
     h_kakage = M(P(
-        hk, cyaw=-28, ro=0.72, ru=0.58, rf=-0.06, relb=80, relbz=0.3, rgp=22,
+        hk, cyaw=-28, hx=-0.06, hy=-0.14, hroll=-3, ro=0.72, ru=0.58, rf=-0.06, relb=80, relbz=0.3,
         lo=-0.4, lu=-0.22, lf=0.52, lelb=40, lelbz=0.0,
     ), r=((0.2, 0.95, -0.2), (0.1, 0.2, 0.97)), l=UE_UCHI)
-    h_ataru = M(P(ha, ro=-0.08, ru=-0.06, rf=0.97, relb=60, relbz=0.0, **hiku), r=((-0.2, 0.1, 1), (0, -1, 0.1)))
-    h_nuki = M(P(hn, ro=-0.62, ru=-0.1, rf=0.7, relb=55, relbz=0.0, **hiku), r=((-0.8, 0, 0.6), (0, -1, 0)))
+    # 右へ巻き切って溜める
+    h_tame = P(h_kakage, cyaw=-36, hy=-0.17, ru=0.61, lu=-0.18)
+    h_ataru = M(P(
+        ha, hx=0.08, hy=-0.25, hz=0.08, hroll=3, ro=-0.08, ru=-0.06, rf=0.97, relb=60, relbz=0.0, **hiku
+    ), r=((-0.2, 0.1, 1), (0, -1, 0.1)))
+    h_nuki = M(P(
+        hn, hx=0.12, hy=-0.28, hz=0.1, hroll=4, ro=-0.62, ru=-0.1, rf=0.7, relb=55, relbz=0.0, **hiku
+    ), r=((-0.8, 0, 0.6), (0, -1, 0)))
+    # 右手が左の膝の外まで抜けて、深く沈む
+    h_hiza = M(P(
+        h_nuki, hyaw=18, cyaw=62, hx=0.14, hy=-0.4, hpitch=18, cpitch=10, hdpitch=2, hdroll=-6,
+        ro=-0.6, ru=-0.75, rf=0.25, relb=50, relbz=0.0,
+    ), r=((-0.6, -0.6, 0.5), (0, -0.7, -0.7)))
+    # 袖を返す（前腕を一度だけ外へ返して掌を上・前へ向けながら、体の左の前へ手を上げ始める）。手の向きは角度で直に書く
+    # （掌を上へ返し切る向きを解くと、前腕のねじりが 110 度を超えて、次の姿との間ですぐ逆へ戻る）
+    h_kaesu = P(
+        h_hiza, hyaw=12, cyaw=44, hx=0.11, hy=-0.33, hpitch=13, cpitch=6, hdpitch=0, hdroll=-2,
+        ro=-0.5, ru=-0.44, rf=0.6, relb=45, relbz=0.0, rtw=42, rwf=2, rws=2,
+    )
+    # 起きながら護符を胸の前へ立てる（返した手のねじりを、構えの向きへゆっくり戻す）
+    h_okiru = P(M(P(
+        tachi, hyaw=-4, cyaw=10, hx=0.05, hy=-0.16, hz=0.05, hpitch=5, hroll=0, hdroll=2, hdyaw=0,
+        ro=0.06, ru=-0.14, rf=0.66, relb=45, relbz=0.1,
+        lo=0.36, lu=-0.6, lf=0.06, lelb=60, lelbz=0.6,
+    ), l=MAE_SHITA), rtw=30, rwf=-18, rws=18)
+
+    # 足（体からの値。位置を変えるのは上げている間だけ）。左足を引き寄せてつま先だけ着く → 左足を上げて左の横へ置く（右足は母指球で回る）
+    # → 左足を引き付ける
+    h_fumi, h_ima = [], {c: tachi.get(c, 0.0) for c in ("lgo", "lgf", "lgu", "lgy", "lgp", "rgo", "rgf", "rgu", "rgy", "rgp")}
+    for h_t, h_kae in (
+        (0.0, {}),
+        (0.08, dict(lgp=14)),
+        (0.16, dict(lgo=-0.01, lgf=0.07, lgu=0.1, lgp=22, rgp=4)),
+        (0.26, dict(lgo=-0.02, lgf=0.02, lgu=0.0, lgp=30, rgp=0)),
+        (0.68, dict(lgp=32)),
+        (0.96, dict(lgp=36)),
+        (1.0, dict(lgp=40)),
+        (1.045, dict(lgo=0.14, lgf=0.1, lgu=0.14, lgp=16, lgy=16, rgp=6)),
+        (1.09, dict(lgo=0.3, lgf=0.18, lgu=0.0, lgp=0, lgy=30, rgp=18, rgy=18)),
+        (1.2, dict(rgp=34, rgy=8)),
+        (1.3, dict(rgp=38, rgy=6)),
+        (1.62, {}),
+        (1.78, dict(rgp=30, rgy=10)),
+        (1.94, dict(lgp=12, rgp=20, rgy=18)),
+        (2.02, dict(lgo=0.16, lgf=0.16, lgu=0.12, lgp=10, lgy=16, rgp=12, rgy=24)),
+        (2.1, dict(lgo=0.0, lgf=0.12, lgu=0.0, lgp=0, lgy=4, rgp=8, rgy=26)),
+        (2.3, {}),
+    ):
+        h_ima = dict(h_ima, **h_kae)
+        h_fumi.append((h_t, h_ima))
+
+    h_shiboru = P(h_tame, hy=-0.2, hx=-0.07, cyaw=-38, ru=0.6)
     homuraogi = Clip("UkaHomuraOgi", 2.3, [
         K(0.0, tachi),
-        K(0.22, h_awase),
-        K(0.34, h_awase, hy=-0.12),
+        # 両手を胸の前で合わせながら、後ろの右足へ沈む
+        K(0.1, aida(tachi, h_awase, 0.5, 0.45, 0.35)),
+        K(0.22, h_awase, hx=-0.03),
+        K(0.32, h_shizumu),
+        # 左手の拝みを残して、右手を外から頭の上へ回して掲げる
+        K(0.42, aida(h_shizumu, h_hiroge, 0.6, 0.5, 0.45)),
         K(0.52, h_hiroge),
-        K(0.7, h_kakage),
-        K(0.98, h_kakage, ru=0.61, cyaw=-36, hy=hk["hy"], lu=-0.18),
-        K(1.1, h_ataru),
+        K(0.6, aida(h_hiroge, h_kakage, 0.6, 0.55, 0.5)),
+        K(0.68, h_kakage),
+        K(0.76, h_kakage, ru=0.63, cyaw=-32, hy=-0.15),
+        K(0.96, h_tame),
+        K(1.0, h_shiboru),
+        # 左足を横へ置きながら、腰 → 胸 → 腕の順に払う
+        K(1.03, aida(h_shiboru, h_ataru, 0.25, 0.08, 0.03)),
+        K(1.06, aida(h_shiboru, h_ataru, 0.6, 0.3, 0.16)),
+        K(1.085, aida(h_shiboru, h_ataru, 0.9, 0.7, 0.5)),
+        K(1.1, aida(h_shiboru, h_ataru, 1.0, 0.95, 0.82)),
+        K(1.12, aida(h_ataru, h_nuki, 0.2, 0.15, 0.08)),
+        K(1.16, aida(h_ataru, h_nuki, 0.75, 0.65, 0.55)),
         K(1.2, h_nuki),
-        K(1.75, h_nuki, hy=hn["hy"] + 0.03, ru=-0.16, hpitch=13),
-        K(2.05, tachi, hy=-0.1, ro=0.1, ru=-0.4, rf=0.6, relb=45),
+        # 止めずに左の膝の外まで抜けて沈み、残す
+        K(1.28, h_hiza),
+        K(1.38, h_hiza, hy=-0.42, ro=-0.58, ru=-0.77, rf=0.24, cyaw=64),
+        K(1.62, h_hiza, hy=-0.41, hdroll=-8),
+        # 袖を返して静かに起きる
+        K(1.78, h_kaesu),
+        K(1.95, h_okiru),
+        K(2.12, aida(h_okiru, tachi, 0.75, 0.75, 0.7)),
         K(2.3, tachi),
-    ], utsu=1.1, fps=30, memo="宇迦のチャージ（UkaHomuraOgi）。焔札・扇。両手を胸の前で合わせて護符を扇に広げ、右手を外から頭の上へ回して掲げ、左手は片手拝みで溜める。左足を大きく踏み込んで右上から前を通って左へ大きく払って放ち、腕を左へ伸ばして低く沈んだ姿を残す")
+    ], utsu=1.1, fps=60, lag=dict(hips=-0.02, feet=-0.02, chest=-0.01, head=0.02), ashi=h_fumi, memo="宇迦のチャージ（UkaHomuraOgi）。焔札・扇。両手を胸の前で合わせて後ろの右足へ沈み、左手の片手拝みを残して右手の護符を右上へ掲げて溜める。左足を上げて左の横へ置き、腰から右上・前・左へ扇の形に払って放つ。右手は左の膝の外まで抜け、袖を返すように静かに起きる")
 
     # ----- 乱舞（UkaKyubi。4.1 秒。1.4 から 0.35 秒おきに 3 回）。九尾の焔 -----
     # 両手で印を結んで深く沈み（尾を呼ぶ）、伸び上がりながら両腕を下から左右へ大きく開いて頭の上へ掲げる（背の尾が開く）。

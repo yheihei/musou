@@ -229,34 +229,113 @@ def sakuya(h):
         K(2.1, tachi),
     ], utsu=0.62, memo="咲耶の投げ（KariSakuyaNage）。右手を左肩の前へ引いて左手で狙い、胸を返して水平に打つ横打ち。打った手を返して決める")
 
-    # 口寄せ（KariSakuyaKuchiyose。1.87 秒、0.9 で自分の周りの円）。両手で印を結んで溜め、右手を掲げ、片膝をついて地面に手をつく
+    # 口寄せ（KariSakuyaKuchiyose。1.87 秒、0.9 で自分の周りの円）片膝の口寄せ（2026-12-15 の手直し。#556）
+    # 胸の前に両手の印を結んで沈み、息を止める。左のつま先へ伸び上がりながら右の掌を高く掲げ、右膝を引き上げて止める。腰から
+    # 一気に落ち、右足を後ろへ着いて片膝をつき、胸、腕の順に続いて、0.9 に右の掌を地面へ打ちつける。掌は地面に残したまま肘が
+    # 潰れて胸が沈み、顔だけを上げて術の先を見て残す。掌を離し、右足を上げて前へ戻して立つ。左足は初めから終わりまで動かさない。
+    # 前は立ちから印・片膝へ両足が地面を滑り（滑り 1.1・1.5）、右膝が地面の下へ出て、掌は地面の上 0.3 に浮いていた
+    # in_ は乱舞（SakuyaRanbu）も使う姿。変えない
     in_ = M(P(
         tachi, hyaw=0, cyaw=0, hx=0.0, hy=-0.05, hroll=0, hdroll=0, hdpitch=10,
         ro=-0.4, ru=-0.2, rf=0.56, relb=45, relbz=0.0,
         lo=-0.4, lu=-0.28, lf=0.5, lelb=45, lelbz=0.0,
         lgf=0.06, rgf=-0.03, rgy=14, lgy=8,
     ), r=UE_UCHI, l=UE_UCHI)
-    kakage = M(P(in_, hy=0.0, hdpitch=-6, cpitch=-4, ro=0.3, ru=0.92, rf=0.3, relb=70), r=UE_MAE)
-    tsuku = M(P(
-        in_, hy=-0.8, hz=0.1, hpitch=42, cpitch=22, hdpitch=8,
-        ro=-0.1, ru=-0.97, rf=0.2, relb=60,
-        lo=-0.3, lu=-0.36, lf=0.46,
-        lgf=0.3, rgf=-0.42, rgp=62, rgy=4,
-    ), r=MAE_SHITA, l=UE_UCHI)
-    # 掲げた手は、体の前を弧で振り下ろす（肩のそばを通すと肘が 1 コマで回る）
-    furu = M(P(kakage, hy=-0.3, hz=0.05, hpitch=16, cpitch=8, hdpitch=2, ro=0.05, ru=0.1, rf=0.92, relb=60), r=MAE_SHITA)
-    tatsu = M(P(in_, hy=-0.2, hdpitch=0, ro=0.2, ru=-0.6, rf=0.3), r=((0, -1, 0.3), (-1, 0, 0)))
+    import math
+
+    from hito import DEFAULTS
+    from hito_fumikomi import aida
+
+    ku_l, ku_r0 = (0.0, tachi["lgf"]), (0.0, tachi["rgf"])  # 構えの足（外・前）
+    ku_hiza = (0.02, -0.63)  # 後ろへ引いて膝をついた右足（つま先を立てる）
+
+    def ku_ashi(r, ru_=0.0, rp=0.0, ry=28.0, lp=0.0):
+        # 左足は構えの所に着けたまま動かさない（踵だけ浮かす）。右足だけを上げて運ぶ
+        return dict(lgo=ku_l[0], lgf=ku_l[1], lgu=0.0, lgp=lp, lgy=4, rgo=r[0], rgf=r[1], rgu=ru_, rgp=rp, rgy=ry)
+
+    # 足だけの並び（Clip の ashi。動きの終わりまで書くので、足は下のキーでなくここで決まる）
+    ku_fumi = [
+        (0.0, ku_ashi(ku_r0)),
+        (0.5, ku_ashi(ku_r0)),
+        # 左のつま先へ乗り、右膝を引き上げる
+        (0.54, ku_ashi(ku_r0, rp=22, lp=4)),
+        (0.58, ku_ashi((0.0, -0.05), ru_=0.07, rp=32, ry=22, lp=10)),
+        (0.65, ku_ashi((0.0, 0.03), ru_=0.24, rp=40, ry=14, lp=22)),
+        (0.72, ku_ashi((0.0, 0.05), ru_=0.3, rp=40, ry=12, lp=26)),
+        # 後ろへ落として片膝をつく
+        (0.78, ku_ashi((0.01, -0.2), ru_=0.26, rp=50, ry=10, lp=14)),
+        (0.84, ku_ashi((0.02, -0.6), ru_=0.08, rp=60, ry=10, lp=2)),
+        (0.87, ku_ashi(ku_hiza, rp=62, ry=10)),
+        (1.42, ku_ashi(ku_hiza, rp=62, ry=10)),
+        # 右足を上げて前へ戻す
+        (1.47, ku_ashi((0.02, -0.61), ru_=0.07, rp=52, ry=12)),
+        (1.55, ku_ashi((0.01, -0.34), ru_=0.11, rp=32, ry=20)),
+        (1.62, ku_ashi((0.0, -0.09), ru_=0.05, rp=14, ry=26)),
+        (1.66, ku_ashi(ku_r0, rp=4)),
+        (1.87, ku_ashi(ku_r0)),
+    ]
+
+    def ku_oku(pose, ten):
+        # 姿 pose の右の手首を、世界の点 ten（脚の長さの比。左・上・前）に置く ro・ru・rf を解いた値の表
+        out = dict(pose)
+        for _ in range(8):
+            ima = h.pose({**DEFAULTS, **out})[1]["RightHand"]
+            d = [(t * h.leg - p) / h.arm["Right"] for t, p in zip(ten, ima)]
+            out["ro"], out["ru"], out["rf"] = out["ro"] - d[0], out["ru"] + d[1], out["rf"] + d[2]
+        if max(abs(x) for x in d) > 0.005:
+            raise ValueError(f"ku_oku: 手が {ten} に届かない（残り {d}）")
+        return out
+
+    def ku_ko(kaku):
+        # 振り下ろす右手の所（肩から見上げる角度 kaku 度。体の前の弧の上）
+        r = math.radians(kaku)
+        return dict(ro=0.2, ru=0.96 * math.sin(r), rf=0.96 * math.cos(r))
+
+    ku_te = (-0.32, 0.08, 0.58)  # 掌を着く所（右膝の前の外）
+    # 印を結んで沈んだ姿（両手は in_ のまま。足は構えの所）
+    ku_in = P(in_, hy=-0.1, hdpitch=15, cpitch=4)
+    # 右の掌を高く掲げた姿: 左のつま先へ伸び上がり、右肩を引いて胸を反らす
+    ku_kakage = M(P(
+        in_, hy=0.03, hx=0.04, hyaw=-8, cyaw=-12, hpitch=-3, cpitch=-8, croll=-3, hdpitch=-8,
+        ro=0.28, ru=0.93, rf=0.16, relb=70,
+    ), r=UE_MAE)
+    # 掌を地面へ打ちつけた姿: 右の踵に腰を落とした片膝。腕は伸びている
+    ku_tsuku = ku_oku(M(P(
+        in_, hy=-0.8, hz=-0.34, hx=0.0, hyaw=4, cyaw=10, hpitch=52, cpitch=34, hdpitch=32,
+        ro=0.0, ru=-0.9, rf=0.3, relb=70,
+        lo=-0.26, lu=-0.3, lf=0.5,
+    ), r=MAE_SHITA, l=UE_UCHI), ku_te)
+    # 肘が潰れた姿: 掌は地面に残り、胸と頭が掌の上へ沈む
+    ku_tsubure = ku_oku(P(ku_tsuku, hy=-0.82, hz=-0.33, hpitch=58, cpitch=40, hdpitch=42, relb=88), ku_te)
+    # 顔だけを上げて術の先を見る姿
+    ku_miru = ku_oku(P(ku_tsuku, hy=-0.8, hz=-0.34, hpitch=52, cpitch=30, hdpitch=8, relb=80), ku_te)
     kuchiyose = Clip("Kuchiyose", 1.87, [
         K(0.0, tachi),
-        K(0.2, in_),
-        K(0.52, in_, hy=-0.1, hdpitch=16, cpitch=4),
-        K(0.72, kakage),
-        K(0.82, furu),
-        K(0.9, tsuku),
-        K(1.3, tsuku, hy=-0.78, hdpitch=4),
-        K(1.6, tatsu),
+        # 両手を胸の前へ打ち合わせて印を結び、沈んで止まる
+        K(0.08, aida(tachi, in_, 0.5, 0.4, 0.35)),
+        K(0.16, in_),
+        K(0.24, ku_in, hy=-0.12),
+        K(0.3, ku_in),
+        K(0.46, ku_in, hy=-0.105, hdpitch=16),
+        # 小さく沈んでから、左のつま先へ伸び上がって右の掌を掲げる
+        K(0.52, ku_in, hy=-0.14, hpitch=4, ru=-0.24),
+        K(0.6, aida(ku_in, ku_kakage, 0.6, 0.45, 0.4)),
+        K(0.68, ku_kakage),
+        K(0.74, ku_kakage, hy=0.035, cpitch=-10, ru=0.93, rf=0.12),
+        # 腰から一気に落ちる。胸、腕の順に続く。掲げた手は体の前を弧で振り下ろす（肩のそばを通すと肘が 1 コマで回る）
+        K(0.78, aida(ku_kakage, ku_tsuku, 0.28, 0.14, 0.05), **ku_ko(64)),
+        K(0.83, aida(ku_kakage, ku_tsuku, 0.66, 0.52, 0.3), **ku_ko(20)),
+        K(0.87, aida(ku_kakage, ku_tsuku, 0.94, 0.88, 0.7), **ku_ko(-36)),
+        K(0.9, ku_tsuku),
+        # 掌を残したまま肘が潰れて胸が沈み、顔だけを上げる
+        K(0.97, ku_tsubure),
+        K(1.1, ku_miru),
+        K(1.38, ku_miru, hdpitch=6),
+        # 掌を離して立つ
+        K(1.5, aida(ku_miru, tachi, 0.35, 0.3, 0.3, hx=0.03)),
+        K(1.66, aida(ku_miru, tachi, 0.85, 0.85, 0.85)),
         K(1.87, tachi),
-    ], utsu=0.9, memo="咲耶の口寄せ（KariSakuyaKuchiyose）。両手で印を結んで溜め、右手を掲げ、片膝をついて地面に手をつく")
+    ], utsu=0.9, fps=60, lag=dict(head=0.02), ashi=ku_fumi, memo="咲耶の口寄せ（KariSakuyaKuchiyose）。片膝の口寄せ。両手で印を結んで沈み、左のつま先へ伸び上がって右の掌を高く掲げ、右膝を引き上げて止める。腰から一気に片膝へ落ち、右の掌を地面へ打ちつける。掌を残したまま胸が沈み、顔だけ上げて術の先を見る")
     # ----- 通常の連撃・乱舞（#194 の本人の試遊 2026-11-24「通常攻撃とチャージが既製品のまま」「無双乱舞を撃ってこない」）-----
     # 1 段目（SakuyaUchi。0.75 秒、0.4 で右手を離す）。直打ち: 右手を頭の横へ振りかぶり、左手で狙って、上から前へ打ち下ろす
     u_kaburi = M(P(
@@ -512,33 +591,116 @@ def kohaku(h):
         K(1.6, tachi),
     ], utsu=0.6, fps=30, memo="狐白の通常 3 段目（KohakuOroshi）。伸び上がって頭の上へ刀を掲げ、大きく踏み込んで真っ向から斬り下ろす。低く残す")
 
-    # チャージ（KohakuIai。2.2 秒、0.95 で当たる）。刀を左の腰へ納めて低く沈み、溜めてから、左から右へ大きく抜き打つ。残心
+    # チャージ（KohakuIai。2.2 秒、0.95 で当たる。前の扇 半径 12・160 度）腰を切る居合（2026-12-15 の手直し。#556）
+    # 左足を上げて後ろへ引き、刀を左の腰へ納めて腰を低く畳む（左の踵を浮かせた居合腰。鞘口の光は刀の根元に付くので、抜く直前まで
+    # 刀は左の腰）。息を止めて溜め、0.7 からもう一段絞って右足を浮かす。右足をわずかに開いて踏み出し、腰が先に切れた直後に
+    # 胸、腕の順で左から右へ抜き打つ（左手は鞘を後ろへ引く）。右腕は背の側まで抜けて行き過ぎ、戻って低いまま残心。左手は鞘を
+    # 引いたまま動かさない。切っ先をゆっくり右の下段へ下ろし、左足、右足の順に上げて運んで構えへ戻る。
+    # 前は立ちから納めた姿へ両足が地面を滑って入れ替わり（滑り 1.1・1.7）、納めた姿のまま 0.54 秒止まっていた。顔は体と逆へ
+    # 振れていた（頭の向きは体でなく正面からの角度）ので、相手へ向け直した
+    from hito_fumikomi import aida
+
+    ia_l0, ia_r0 = (0.0, tachi["lgf"]), (tachi["rgo"], tachi["rgf"])  # 構えの足（外・前）
+    ia_lu, ia_rm = (0.03, -0.36), (0.12, 0.2)  # 後ろへ引いた左足、わずかに開いて踏み出した右足
+
+    def ia_ashi(l, r, lu=0.0, ru_=0.0, lp=0.0, rp=0.0, ly=0.0, ry=38.0):
+        return dict(lgo=l[0], lgf=l[1], lgu=lu, lgp=lp, lgy=ly, rgo=r[0], rgf=r[1], rgu=ru_, rgp=rp, rgy=ry)
+
+    def ia_naka(a, b, w):
+        return (a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w)
+
+    # 足だけの並び（Clip の ashi。動きの終わりまで書くので、足は下のキーでなくここで決まる）。運ぶ足は先に上げ、着く所の上で下ろす
+    ia_fumi = [
+        (0.0, ia_ashi(ia_l0, ia_r0)),
+        # 左足を上げて後ろへ引き、つま先で着く。右足はつま先を前へ向け直す
+        (0.04, ia_ashi(ia_l0, ia_r0, lp=16)),
+        (0.09, ia_ashi(ia_naka(ia_l0, ia_lu, 0.1), ia_r0, lu=0.07, lp=24, ly=6)),
+        (0.17, ia_ashi(ia_naka(ia_l0, ia_lu, 0.6), ia_r0, lu=0.11, lp=34, ly=18, ry=32)),
+        (0.24, ia_ashi(ia_naka(ia_l0, ia_lu, 0.95), ia_r0, lu=0.05, lp=44, ly=28, ry=24)),
+        (0.28, ia_ashi(ia_lu, ia_r0, lp=46, ly=30, ry=18)),
+        (0.4, ia_ashi(ia_lu, ia_r0, lp=50, ly=30, ry=12)),
+        (0.7, ia_ashi(ia_lu, ia_r0, lp=50, ly=30, ry=12)),
+        # 右足を浮かせ、わずかに開いて踏み出す（当たりの直前に着く）
+        (0.82, ia_ashi(ia_lu, ia_r0, lp=54, ly=30, rp=18, ry=12)),
+        (0.85, ia_ashi(ia_lu, ia_naka(ia_r0, ia_rm, 0.1), ru_=0.07, lp=54, ly=30, rp=20, ry=14)),
+        (0.885, ia_ashi(ia_lu, ia_naka(ia_r0, ia_rm, 0.6), ru_=0.1, lp=54, ly=30, rp=8, ry=20)),
+        (0.915, ia_ashi(ia_lu, ia_naka(ia_r0, ia_rm, 0.96), ru_=0.04, lp=56, ly=30, rp=-4, ry=24)),
+        (0.935, ia_ashi(ia_lu, ia_rm, lp=58, ly=30, ry=26)),
+        (1.5, ia_ashi(ia_lu, ia_rm, lp=56, ly=30, ry=26)),
+        # 左足を上げて前へ戻す
+        (1.54, ia_ashi(ia_naka(ia_lu, ia_l0, 0.06), ia_rm, lu=0.07, lp=40, ly=26, ry=26)),
+        (1.63, ia_ashi(ia_naka(ia_lu, ia_l0, 0.55), ia_rm, lu=0.11, lp=24, ly=12, ry=26)),
+        (1.72, ia_ashi(ia_naka(ia_lu, ia_l0, 0.95), ia_rm, lu=0.05, lp=8, ly=2, ry=26)),
+        (1.77, ia_ashi(ia_l0, ia_rm, ry=26)),
+        # 右足を上げて後ろへ引く
+        (1.84, ia_ashi(ia_l0, ia_rm, rp=14, ry=26)),
+        (1.88, ia_ashi(ia_l0, ia_naka(ia_rm, ia_r0, 0.06), ru_=0.07, rp=20, ry=28)),
+        (1.97, ia_ashi(ia_l0, ia_naka(ia_rm, ia_r0, 0.55), ru_=0.1, rp=24, ry=32)),
+        (2.07, ia_ashi(ia_l0, ia_naka(ia_rm, ia_r0, 0.95), ru_=0.05, rp=18, ry=36)),
+        (2.13, ia_ashi(ia_l0, ia_r0, rp=6)),
+        (2.2, ia_ashi(ia_l0, ia_r0)),
+    ]
+
+    # 刀を左の腰へ納めて腰を低く畳んだ姿（右手は左の腰の柄、左手は鞘口。顔は相手へ向けたまま顎を引く）
     ia_osame = M(P(
-        tachi, hyaw=34, cyaw=14, hy=-0.28, hz=-0.04, hpitch=16, cpitch=6, hdyaw=-34, hdpitch=4,
+        tachi, hyaw=30, cyaw=12, hy=-0.34, hz=-0.2, hpitch=16, cpitch=6, hdyaw=-4, hdpitch=8,
         ro=-0.58, ru=-0.5, rf=0.3, relb=40, relbz=0.0,
         lo=0.12, lu=-0.62, lf=0.14, lelb=70, lelbz=0.6,
-        lgf=-0.22, rgf=0.28, lgp=40, lgy=30, rgy=10,
     ), r=ken((-0.4, -0.2, -0.9), (-0.7, -0.6, 0.3)), l=((0, -0.6, 0.8), (-1, 0, 0)))
+    # もう一段絞った姿: 腰と胸をさらに左へ巻き、後ろの左脚へ乗って沈む。目だけ上げる
+    ia_shibori = P(ia_osame, hyaw=37, cyaw=20, hy=-0.41, hz=-0.23, hx=0.02, hpitch=20, cpitch=9, hdyaw=-2, hdpitch=3, ro=-0.62, ru=-0.47, rf=0.26, lf=0.18)
+    # 当たりの姿: 腰が切れ、刀は体の前を水平に通る。左手は鞘を後ろへ引く
     ia_ataru = M(P(
-        tachi, hyaw=-18, cyaw=-30, hy=-0.24, hz=0.16, hpitch=10, hdyaw=10,
+        tachi, hyaw=-18, cyaw=-24, hy=-0.28, hz=0.0, hx=-0.02, hpitch=10, cpitch=2, croll=-3, hdyaw=-6, hdpitch=0,
         ro=0.56, ru=0.02, rf=0.76, relb=70, relbz=0.0,
-        lo=0.2, lu=-0.66, lf=-0.3, lelb=70, lelbz=1.0,
-        lgf=-0.26, rgf=0.4, lgp=50, lgy=30, rgy=6,
+        lo=0.3, lu=-0.66, lf=-0.36, lelb=70, lelbz=1.0,
     ), r=ken((-0.1, 0.08, 1), (0.9, 0, 0.4)), l=((0, -0.6, 0.8), (-1, 0, 0)))
+    # 抜き切った姿（残心）: 右腕は右の真横、胸は右へ開く
     ia_nuki = M(P(
-        ia_ataru, hyaw=-30, cyaw=-62, hdyaw=24,
-        ro=0.84, ru=0.08, rf=0.14, relb=75, relbz=0.5,
+        ia_ataru, hyaw=-27, cyaw=-42, hy=-0.31, hz=0.03, hpitch=9, cpitch=0, croll=-2, hdyaw=-14, hdpitch=1,
+        ro=0.84, ru=0.08, rf=0.14, relb=45, relbz=0.5,
+        lf=-0.42,
     ), r=ken((0.7, 0.2, 0.7), (0.9, 0.1, -0.4)))
+    # 行き過ぎた姿: 右腕が背の側まで抜け、腕に引かれて胸がさらに開く。踏み出した右脚へ沈む
+    ia_sugi = P(
+        ia_nuki, hyaw=-33, cyaw=-54, hy=-0.36, hz=0.05, hpitch=12, cpitch=-3, croll=-5, hdyaw=-24, hdpitch=2,
+        ro=0.8, ru=0.14, rf=-0.22, relb=35, relbz=0.3, rwf=ia_nuki["rwf"] + 10,
+        lf=-0.46,
+    )
+    # 切っ先を右の下段へ下ろした姿
+    ia_sageru = M(P(
+        ia_nuki, hyaw=-28, cyaw=-22, hy=-0.22, hz=0.06, hpitch=7, cpitch=2, croll=0, hdyaw=-4, hdpitch=4,
+        ro=0.62, ru=-0.6, rf=0.22, relb=50, relbz=0.5,
+        lo=0.2, lu=-0.74, lf=-0.1, lelb=50, lelbz=0.6,
+    ), r=ken((0.5, -0.75, 0.45), (0.6, -0.6, 0.1)))
     iai = Clip("Iai", 2.2, [
         K(0.0, tachi),
-        K(0.28, ia_osame),
-        K(0.82, ia_osame, hy=-0.34, cyaw=22, hpitch=20),
+        # 右脚に乗って左足を引きながら、腰から先に巻いて刀を左の腰へ運ぶ
+        K(0.1, aida(tachi, ia_osame, 0.3, 0.2, 0.12, hx=-0.04)),
+        K(0.2, aida(tachi, ia_osame, 0.66, 0.56, 0.48, hx=-0.03)),
+        K(0.32, aida(tachi, ia_osame, 0.94, 0.9, 0.88)),
+        # 納めて沈み（重さを受けて少し沈み過ぎ、戻る）、息を止める
+        K(0.4, ia_osame, hy=-0.37),
+        K(0.49, ia_osame),
+        K(0.7, ia_osame, hy=-0.345, cyaw=13),
+        # もう一段絞る
+        K(0.81, ia_shibori),
+        K(0.85, ia_shibori, hy=-0.415, hyaw=36),
+        # 腰が先に切れ、胸、腕の順で抜く
+        K(0.88, aida(ia_shibori, ia_ataru, 0.34, 0.1, 0.03)),
+        K(0.905, aida(ia_shibori, ia_ataru, 0.66, 0.34, 0.18)),
+        K(0.93, aida(ia_shibori, ia_ataru, 0.92, 0.72, 0.54)),
         K(0.95, ia_ataru),
-        K(1.06, ia_nuki),
-        K(1.6, ia_nuki, hy=-0.22, ru=0.04),
-        K(1.9, tachi, hy=-0.1, ro=0.6, ru=-0.56, rf=0.2, relb=50, relbz=0.5),
+        K(0.985, ia_nuki, hy=-0.3),
+        # 右腕が背の側まで抜けて行き過ぎ、戻って残心
+        K(1.05, ia_sugi),
+        K(1.24, ia_nuki, hdyaw=-12),
+        K(1.48, ia_nuki, hy=-0.3, hdyaw=-10, ru=0.06),
+        # 切っ先をゆっくり下ろしながら、左足、右足の順に戻す
+        K(1.8, ia_sageru),
+        K(2.04, aida(ia_sageru, tachi, 0.62, 0.62, 0.66)),
         K(2.2, tachi),
-    ], utsu=0.95, fps=30, memo="狐白のチャージ（KohakuIai）。刀を左の腰へ納めて低く沈み、溜めてから、左から右へ大きく抜き打つ。残心")
+    ], utsu=0.95, fps=60, lag=dict(hips=-0.02, chest=-0.01, head=0.02), ashi=ia_fumi, memo="狐白のチャージ（KohakuIai）。腰を切る居合。左足を引いて刀を左の腰へ納め、腰を低く畳んで溜める。もう一段絞って右足をわずかに開いて踏み出し、腰が先に切れた直後に左から右へ抜き打つ。右腕が背の側まで抜けて行き過ぎ、左手は鞘を引いたまま低く残心。切っ先をゆっくり下ろして構えへ戻る")
 
     # 乱舞（KohakuRanbu。5.8 秒。2.1 から 0.3 秒おきに 6 回）。左手で片手の印を結び、刀を脇へ引いて低く沈んで溜め、
     # 刀を水平に伸ばして回りながら斬り続け（半回りごとに 1 回）、最後に頭の上から斬り下ろす。刀を下げて片膝で息を整える
@@ -604,30 +766,112 @@ def ganzi(h):
         ro=-0.2, ru=-0.8, rf=-0.3, relb=75, relbz=1.2,
         lgy=14, rgy=14,
     ), l=UE_UCHI, r=((-1, -0.3, 0), (0, 0, -1)))
-    # 術（KariGanziJutsu。2.7 秒、1.87 で自分の周りの円）。両手を合わせて数珠を擦りながら念じ、顔を上げて、両腕を左右へ払って広げる
+    # 術（KariGanziJutsu。2.7 秒、1.87 で自分の周りの円）念を解き放つ踏ん張り（2026-12-15 の手直し。#556）
+    # 背の右手を前へ回して合掌し、腰を落として数珠を擦りながら念じる（0.1 秒ごとに両手を互い違いに上下）。擦りながら、左足、
+    # 右足の順に上げて外へ踏み開き（着くたびに体が沈む）、頭を垂れて背を丸めていく。1.4 で擦る手を止め、合掌を顔の前へ上げ
+    # ながら顔を上げて胸いっぱいに吸い、止める。1.74 から腰を落として腹を突き出し、胸、腕の順に両の掌を左右へ押し開く。
+    # 開き切ってからさらに反って止まり、重い息とともに腕を下ろして背を丸める。左足、右足の順に上げて寄せ、片手拝みへ戻る。
+    # 老人なので、足は小さく低く運び、速く動くのは押し開く所だけ。前は足が一度も地面を離れず、合掌から広げるまでが一息だった
+    # gassho と hira は乱舞（GanziShikkoku）も使う。変えない
     gassho = M(P(
         tachi, hy=-0.03, hdpitch=18, cpitch=4,
         ro=-0.47, ru=-0.34, rf=0.5, relb=40, relbz=0.0,
         lo=-0.47, lu=-0.34, lf=0.5,
     ), r=UE_UCHI, l=UE_UCHI)
-    keys = [K(0.0, tachi), K(0.45, gassho)]
-    # 数珠を擦る（両手を互い違いに上下）
-    for i in range(11):
-        t = 0.5 + 0.1 * i
-        zure = 0.035 if i % 2 == 0 else -0.035
-        fukasa = i / 10.0
-        keys.append(K(t, gassho, ru=-0.34 + zure, lu=-0.34 - zure, hy=-0.03 - 0.04 * fukasa, hdpitch=18 + 8 * fukasa))
-    ageru = P(gassho, hy=0.0, hdpitch=-2, cpitch=-3, ro=-0.47, ru=-0.12, rf=0.66, lo=-0.47, lu=-0.12, lf=0.66)
     hira = ((1, -0.1, 0.3), (0, -0.5, 0.85))
-    hirogeru = M(P(
-        tachi, hy=-0.09, hdpitch=-5, cpitch=8, hz=0.03,
-        ro=0.8, ru=-0.3, rf=0.42, relb=20, relbz=0.8,
-        lo=0.8, lu=-0.3, lf=0.42, lelb=20, lelbz=0.8,
-        lgo=0.06, rgo=0.06,
+    import math
+
+    from hito_fumikomi import aida
+
+    ju_soto = 0.12  # 外へ踏み開く幅（脚の長さの比）
+
+    def ju_ashi(l=0.0, r=0.0, lu=0.0, ru_=0.0, lp=0.0, rp=0.0):
+        # 足は外へ開く幅だけを書く（前後は構えのまま）。開くほどつま先も外へ向ける
+        return dict(lgo=l, lgf=0.0, lgu=lu, lgp=lp, lgy=14 + 70 * l, rgo=r, rgf=0.0, rgu=ru_, rgp=rp, rgy=14 + 70 * r)
+
+    def ju_fumu(t0, t1, l, r, hidari):
+        # t0 に離れて t1 に着く一歩（足 hidari が True なら左）。l・r は (前の幅, 後の幅)。先に上げ、着く所の上で下ろす
+        out = []
+        for w, u, p, t in ((0.0, 0.0, 10, t0), (0.08, 0.07, 14, t0 + 0.04), (0.55, 0.13, 10, (t0 + t1) / 2), (0.96, 0.06, 2, t1 - 0.04), (1.0, 0.0, 0, t1)):
+            lw, rw = l[0] + (l[1] - l[0]) * w, r[0] + (r[1] - r[0]) * w
+            out.append((round(t, 3), ju_ashi(lw, rw, lu=u, lp=p) if hidari else ju_ashi(lw, rw, ru_=u, rp=p)))
+        return out
+
+    # 足だけの並び（Clip の ashi。動きの終わりまで書くので、足は下のキーでなくここで決まる）
+    ju_fumi = (
+        [(0.0, ju_ashi()), (0.6, ju_ashi())]
+        + ju_fumu(0.64, 0.86, (0.0, ju_soto), (0.0, 0.0), True)
+        + [(1.0, ju_ashi(ju_soto, 0.0))]
+        + ju_fumu(1.04, 1.26, (ju_soto, ju_soto), (0.0, ju_soto), False)
+        + [(2.28, ju_ashi(ju_soto, ju_soto))]
+        + ju_fumu(2.32, 2.49, (ju_soto, 0.0), (ju_soto, ju_soto), True)
+        + ju_fumu(2.5, 2.67, (0.0, 0.0), (ju_soto, 0.0), False)
+        + [(2.7, ju_ashi())]
+    )
+
+    def ju_nen(t):
+        # 数珠を擦る間（0.45〜1.4）の体。次第に沈んで頭を垂れ、上げた足の逆の脚へ乗り、着いた所で沈む
+        w = (t - 0.45) / 0.95
+        yoko = 0.0
+        for a, b, muki in ((0.56, 0.9, -1.0), (0.96, 1.3, 1.0)):
+            if a < t < b:
+                yoko = muki * 0.06 * math.sin(math.pi * (t - a) / (b - a))
+        shizumi = 0.035 if abs(t - 0.9) < 0.01 or abs(t - 1.3) < 0.01 else 0.0
+        return dict(
+            hy=-0.05 - 0.1 * w - shizumi, hx=yoko, hroll=-40 * yoko, croll=30 * yoko, hpitch=2 + 5 * w,
+            cpitch=4 + 8 * w, hdpitch=18 + 12 * w,
+        )
+
+    keys = [
+        K(0.0, tachi),
+        # 背の右手は、右の腰の外を回して前へ出す（真っすぐ運ぶと腹を突き抜ける）
+        K(0.12, aida(tachi, gassho, 0.3, 0.25, 0.25), ro=0.34, ru=-0.74, rf=-0.1, relb=70, relbz=0.9),
+        K(0.24, aida(tachi, gassho, 0.62, 0.55, 0.6), ro=0.24, ru=-0.6, rf=0.4, relb=55, relbz=0.3),
+        K(0.34, aida(tachi, gassho, 0.9, 0.85, 0.88), ro=-0.2, ru=-0.42, rf=0.56, relb=45, relbz=0.1),
+        K(0.42, gassho, **ju_nen(0.45)),
+        K(0.47, gassho, **ju_nen(0.45)),
+    ]
+    # 数珠を擦る（0.5 から 0.1 秒ごとに両手を互い違いに上下）
+    for i in range(10):
+        t = 0.5 + 0.1 * i
+        zure = 0.045 if i % 2 == 0 else -0.045
+        keys.append(K(t, gassho, ru=-0.34 + zure, lu=-0.34 - zure, **ju_nen(t)))
+    ju_owari = P(gassho, **ju_nen(1.4))
+    # 胸いっぱいに吸った姿: 合掌を顔の前へ上げ、顔を上げて胸を張る
+    ju_suu = P(
+        gassho, hy=-0.07, hpitch=0, cpitch=-6, hdpitch=-9,
+        ro=-0.47, ru=-0.1, rf=0.62, lo=-0.47, lu=-0.1, lf=0.62,
+    )
+    # 両の掌を左右へ押し開いた姿: 腰を落として腹を突き出し、胸を反らす
+    ju_hiraku = M(P(
+        tachi, hy=-0.15, hz=0.07, hpitch=-8, cpitch=-12, hdpitch=-10,
+        ro=0.82, ru=-0.24, rf=0.36, relb=20, relbz=0.8,
+        lo=0.82, lu=-0.24, lf=0.36, lelb=20, lelbz=0.8,
     ), r=hira, l=hira)
-    orosu = P(hirogeru, ro=0.72, ru=-0.5, rf=0.3, lo=0.72, lu=-0.5, lf=0.3, hy=-0.06, hdpitch=0)
-    keys += [K(1.68, ageru), K(1.87, hirogeru), K(2.25, orosu), K(2.7, tachi)]
-    jutsu = Clip("Jutsu", 2.7, keys, utsu=1.87, memo="岩爺の術（KariGanziJutsu）。両手を合わせて数珠を擦りながら念じ、顔を上げて、両腕を左右へ払って広げる")
+    # 開き切ってからさらに反った姿
+    ju_soru = P(ju_hiraku, hy=-0.165, hz=0.085, hpitch=-10, cpitch=-15, hdpitch=-15, ro=0.87, ru=-0.18, rf=0.2, lo=0.87, lu=-0.18, lf=0.2)
+    # 重い息とともに腕を下ろした姿: 背を丸めて頭が下がる
+    ju_orosu = P(ju_hiraku, hy=-0.12, hz=0.03, hpitch=5, cpitch=10, hdpitch=8, ro=0.72, ru=-0.52, rf=0.3, lo=0.72, lu=-0.52, lf=0.3)
+    keys += [
+        # 擦る手を止め、合掌を上げながら顔を上げて吸う
+        K(1.5, aida(ju_owari, ju_suu, 0.45, 0.4, 0.3)),
+        K(1.62, ju_suu),
+        K(1.74, ju_suu, hy=-0.065, cpitch=-7.5, hdpitch=-11, ru=-0.09, lu=-0.09),
+        # 腰を落として腹を突き出し、胸、腕の順に押し開く
+        K(1.78, aida(ju_suu, ju_hiraku, 0.4, 0.16, 0.1)),
+        K(1.815, aida(ju_suu, ju_hiraku, 0.78, 0.5, 0.36)),
+        K(1.845, aida(ju_suu, ju_hiraku, 0.95, 0.85, 0.72)),
+        K(1.87, ju_hiraku),
+        # さらに反って止まる
+        K(1.97, ju_soru),
+        K(2.16, ju_soru, hy=-0.16, hdpitch=-13, ru=-0.2, lu=-0.2),
+        # 重い息とともに下ろす
+        K(2.34, ju_orosu),
+        K(2.44, ju_orosu, hy=-0.11, cpitch=8, ru=-0.55, lu=-0.55),
+        K(2.58, aida(ju_orosu, tachi, 0.6, 0.6, 0.6)),
+        K(2.7, tachi),
+    ]
+    jutsu = Clip("Jutsu", 2.7, keys, utsu=1.87, fps=60, lag=dict(hips=-0.02, chest=-0.01, head=0.02), ashi=ju_fumi, memo="岩爺の術（KariGanziJutsu）。念を解き放つ踏ん張り。合掌して腰を落とし、数珠を擦りながら左足、右足の順に上げて外へ踏み開き、頭を垂れていく。顔を上げて胸いっぱいに吸って止め、腹を突き出して反りながら両の掌を左右へ押し開く。反ったまま止まり、重い息とともに腕を下ろして片手拝みへ戻る")
     # ----- 通常の連撃・乱舞（#194 の本人の試遊 2026-11-24「通常攻撃とチャージが既製品のまま」「無双乱舞を撃ってこない」）-----
     # 数珠は右手に下げて打つ。左手は片手拝みのまま動かさない（動じない老人）
     # 1 段目（GanziHarai。0.9 秒、0.55 で当たる）。背の右手を外へ大きく引き、数珠を右から左へ水平に払う

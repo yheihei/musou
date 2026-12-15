@@ -8,8 +8,9 @@
 - 秒は Config.luau の Kata 節の Kojin の KariKogaBan2 に合わせる（src/shared/Ugoki.spec.luau が確かめる）
 """
 
-from hito import K, P, Clip
+from hito import DEFAULTS, K, P, Clip
 from hito_clips import furi_no_karada, furi_no_kagi, kamae
+from hito_fumikomi import aida
 
 # 手の向き（指の向き, 掌の向く向き）。o 外・u 上・f 前
 SAGE = ((0, -1, 0.25), (0, -0.25, -1))  # 下げた拳（指は下、甲を前へ。ゴリラの立ち姿）
@@ -18,6 +19,7 @@ TATAKU = ((0, -1, 0.2), (-1, 0, 0))  # 地面へ叩きつける拳（指は下�
 KAKAGE = ((0.2, 1, 0), (0, 0, 1))  # 掲げた拳（指は上、掌を前へ）
 KAGI = ((-0.8, 0, 0.6), (0, -1, 0))  # 横から振る拳（指は内と前、甲を上へ）
 JIMEN = ((0, -1, 0.15), (0, -0.15, -1))  # 地面についた拳（指は下、甲を前へ）
+J_ROLL = -8.0  # 地響きで右足を上げる間の、腰の傾き（度。- で腰の右が上がり、背が左脚の上へ寄る）
 
 
 def massugu(o, u, f):
@@ -137,57 +139,126 @@ def konga(h):
     ], utsu=0.7, fps=30, memo="コンガの通常 3 段目（KongaTatakiwari）。両の拳を頭の上で組んで伸び上がり、踏み込んで前の地面へ叩きつける。拳を地面についたまま残る")
 
     # ----- チャージ（KongaJihibiki。2.8 秒、1.3 で当たる。波は 1.7 まで）。地響き -----
-    # 胸を張って吼え、両の拳で胸を交互に叩き（ドラミング）、両の拳を前から頭の上へ掲げて反って溜め、足元の地面を両の拳で叩く。
-    # 拳を地面についたまま波を見送り、ゆっくり立つ
+    # 全体重を地面へ落とす（2026-12-15 の手直し。#556）。胸を張って吼え、両の拳で胸を交互に 6 回叩く（叩く側へ体を揺らす）。
+    # 最後の一拍から左脚に乗り、右足を外へ高く上げながら両の拳を前から頭の上へ掲げて反って溜める（四股）。1.2 から腰 → 胸 → 腕の
+    # 順に落とし、1.25 に右足を踏み鳴らして、1.3 に両の拳で足元の地面を叩く。拳は地面に着けたまま動かさず、肩と背だけがさらに
+    # 沈み、波が走る間にゆっくり押し戻して顔を上げる。拳を離して立ち、右足を上げて寄せる。
+    # 左足は始めから終わりまで立ちの所に着けたまま（踵とつま先の向きだけ動かす）。前は両足が開きながら地面を滑っていた
+    j_r0 = (tachi["rgo"], 0.0)  # 立ちの右足（外・前）
+    j_r1 = (0.35, 0.04)  # 踏み鳴らした右足
+
+    def j_ashi(t, r, ru_=0.0, rp=0.0, ry=tachi["rgy"], lp=0.0, ly=tachi["lgy"]):
+        # 足のキー（Clip の ashi。体のキーとは別の秒で書く）。上げてから運び、運んでから下ろす
+        return (t, dict(lgo=tachi["lgo"], lgf=0.0, lgu=0.0, lgp=lp, lgy=ly, rgo=r[0], rgf=r[1], rgu=ru_, rgp=rp, rgy=ry))
+
+    def j_oku(pose, ichi):
+        # 姿 pose の両の手首を、世界の点 ichi（右・左。リグの長さ）に置いた値の表。体が沈んでも地面についた拳を動かさない
+        c = {**DEFAULTS, **pose}
+        for _ in range(8):
+            pos = h.pose(c)[1]
+            for pre, side, sign, saki in (("r", "Right", -1.0, ichi[0]), ("l", "Left", 1.0, ichi[1])):
+                ima = pos[side + "Hand"]
+                c[pre + "o"] += sign * (saki[0] - ima[0]) / h.arm[side]
+                c[pre + "u"] += (saki[1] - ima[1]) / h.arm[side]
+                c[pre + "f"] += (saki[2] - ima[2]) / h.arm[side]
+        pos = h.pose(c)[1]
+        zure = max(abs(a - b) for side, saki in (("Right", ichi[0]), ("Left", ichi[1])) for a, b in zip(pos[side + "Hand"], saki))
+        if zure > 0.01 * h.arm["Right"]:
+            raise ValueError(f"j_oku: 拳が地面に届かない（ずれ {zure / h.arm['Right']:.2f}）")
+        return P(pose, **{pre + k: round(c[pre + k], 4) for pre in "rl" for k in "ouf"})
+
     j_haru = M(P(
         tachi, hy=-0.02, hpitch=-4, cpitch=-10, hdpitch=-14,
         ro=0.0, ru=-0.1, rf=0.62, relb=85, relbz=0.2, rtw=60, rwf=15, rws=0,
         lo=0.0, lu=-0.1, lf=0.62, lelb=85, lelbz=0.2, ltw=60, lwf=15, lws=0,
-        lgo=0.2, rgo=0.2,
     ))
-    j_keys = [K(0.0, tachi), K(0.22, j_haru)]
-    # 0.3 から 0.1 秒おきに、右・左・右・左・右・左と胸を叩く（叩く手は胸へ、もう片方は前へ離す）
+    j_keys = [K(0.0, tachi), K(0.1, P(tachi, hy=-0.15, hpitch=14, cpitch=12, hdpitch=2)), K(0.22, j_haru)]
+    # 0.3 から 0.1 秒おきに、右・左・右・左・右・左と胸を叩く（叩く手は胸へ、もう片方は前へ離す）。叩く側の肩が落ちる。
+    # 終わりの 2 拍で左脚へ乗り始める
     for i in range(6):
         t = 0.3 + 0.1 * i
         migi = i % 2 == 0
         utsu_te = dict(ro=-0.36, ru=-0.24, rf=0.34) if migi else dict(lo=-0.36, lu=-0.24, lf=0.34)
-        j_keys.append(K(t, j_haru, cyaw=(-7 if migi else 7), hy=-0.02 + 0.012 * (i % 2), hdpitch=-14 - i, **utsu_te))
+        j_keys.append(K(
+            t, j_haru, cyaw=(-7 if migi else 7), croll=(2.5 if migi else -2.5), hy=-0.02 + 0.012 * (i % 2), hdpitch=-14 - i,
+            hx=0.04 * max(0, i - 3), **utsu_te,
+        ))
+    # 左脚に乗り、右足を外へ高く上げる（腰の右が上がり、胸は左へ傾いて釣り合う）
+    j_noru = dict(hx=0.17, hroll=J_ROLL, croll=-J_ROLL * 0.6)
     j_mae = M(P(
         j_haru, hy=-0.04, hpitch=0, cpitch=-4, hdpitch=-14,
         ro=0.2, ru=0.4, rf=0.72, relb=80, relbz=0.0, rtw=0, rwf=-10, rws=0,
         lo=0.2, lu=0.4, lf=0.72, lelb=80, lelbz=0.0, ltw=0, lwf=-10, lws=0,
     ))
     j_kakage = M(P(
-        tachi, hy=0.0, hz=-0.04, hpitch=-8, cpitch=-14, hdpitch=-18,
+        tachi, hy=-0.02, hz=-0.04, hpitch=-8, cpitch=-14, hdpitch=-18,
         ro=0.36, ru=0.9, rf=-0.04, relb=85, relbz=0.2,
-        lo=0.36, lu=0.9, lf=-0.04, lelb=85, lelbz=0.2,
-        lgo=0.16, rgo=0.16, lgp=20, rgp=20,
+        lo=0.36, lu=0.9, lf=-0.04, lelb=85, lelbz=0.2, **j_noru,
     ), r=KAKAGE, l=KAKAGE)
+    j_tame = P(j_kakage, hx=0.19, hy=0.0, cpitch=-21, hpitch=-10, hdpitch=-22, ru=0.92, lu=0.92, ro=0.3, lo=0.3)
+    # 落ちる途中の姿: 腰はもう折れて沈み、拳は前の高い所
     j_furi = M(P(
-        tachi, hy=-0.2, hz=0.04, hpitch=16, cpitch=10, hdpitch=-6,
-        ro=0.1, ru=0.2, rf=0.9, relb=70, relbz=0.0,
-        lo=0.1, lu=0.2, lf=0.9, lelb=70, lelbz=0.0,
-        lgo=0.24, rgo=0.24, lgy=26, rgy=26,
+        tachi, hx=0.04, hy=-0.3, hz=0.06, hpitch=30, cpitch=10, hdpitch=-6,
+        ro=0.1, ru=0.3, rf=0.88, relb=70, relbz=0.0,
+        lo=0.1, lu=0.3, lf=0.88, lelb=70, lelbz=0.0,
     ), r=((0, 0.2, 1), (-1, 0, 0)), l=((0, 0.2, 1), (-1, 0, 0)))
+    # 両の拳で地面を叩いた姿（当たり）。腰は踏み鳴らした右足の側へ落ちる
     j_ataru = M(P(
-        tachi, hy=-0.58, hz=0.1, hpitch=46, cpitch=40, hdpitch=6,
+        tachi, hx=-0.1, hy=-0.58, hz=0.1, hpitch=46, cpitch=40, hdpitch=6,
         ro=0.02, ru=-0.9, rf=0.28, relb=50, relbz=0.0,
         lo=0.02, lu=-0.9, lf=0.28, lelb=50, lelbz=0.0,
-        lgo=0.3, rgo=0.3, lgy=30, rgy=30,
     ), r=JIMEN, l=JIMEN)
+    j_pos = h.pose({**DEFAULTS, **j_ataru})[1]
+    j_jimen = (j_pos["RightHand"], j_pos["LeftHand"])  # 地面についた両の手首の所
+
+    def j_tsuku(**over):
+        return j_oku(P(j_ataru, **over), j_jimen)
+
     j_keys += [
-        K(0.88, j_haru, hdpitch=-18),
-        K(0.94, j_mae),
-        K(1.02, j_kakage),
-        K(1.18, j_kakage, hy=0.02, cpitch=-20, hpitch=-10, ru=0.92, lu=0.92, ro=0.3, lo=0.3),
-        K(1.24, j_furi),
+        K(0.88, j_haru, hdpitch=-18, hx=0.12, hroll=J_ROLL * 0.4, croll=-J_ROLL * 0.2),
+        K(0.95, j_mae, hx=0.15, hroll=J_ROLL * 0.7, croll=-J_ROLL * 0.4),
+        K(1.04, j_kakage),
+        K(1.17, j_tame),
+        # 腰が先、胸、腕の順に落とす。拳は前を回って地面へ
+        K(1.2, aida(j_tame, j_furi, 0.35, 0.15, 0.05)),
+        K(1.235, aida(j_tame, j_furi, 0.9, 0.6, 0.45)),
+        K(1.265, aida(j_furi, j_ataru, 0.5, 0.3, 0.12)),
+        K(1.285, aida(j_furi, j_ataru, 0.88, 0.72, 0.55)),
         K(1.3, j_ataru),
-        K(1.4, j_ataru, hy=-0.61, hpitch=48),
-        K(1.75, j_ataru, hy=-0.57, hpitch=44, cpitch=36, hdpitch=-8),
-        K(2.3, j_ataru, hy=-0.5, hpitch=38, cpitch=30, hdpitch=-8),
+        # 拳は地面のまま、肩と背がさらに沈む
+        K(1.345, j_tsuku(hy=-0.65, hpitch=49, cpitch=46, hdpitch=12, relb=62, lelb=62)),
+        K(1.4, j_tsuku(hy=-0.7, hpitch=51, cpitch=50, hdpitch=16, relb=72, lelb=72)),
+        K(1.5, j_tsuku(hy=-0.71, hpitch=51, cpitch=51, hdpitch=18, relb=74, lelb=74)),
+        # 波が走る間にゆっくり押し戻し、顔を上げて見送る（腕が伸び切る所まで）
+        K(1.64, j_tsuku(hy=-0.655, hpitch=48.5, cpitch=45.5, hdpitch=6, relb=62, lelb=62)),
+        K(1.78, j_tsuku(hy=-0.6, hpitch=46, cpitch=41, hdpitch=-8)),
+        K(2.2, j_tsuku(hy=-0.59, hpitch=46, cpitch=40, hdpitch=-10)),
+        # 拳を離して立ち、右足を寄せる
+        K(2.34, aida(j_ataru, tachi, 0.3, 0.3, 0.3, hdpitch=-6)),
+        K(2.5, aida(j_ataru, tachi, 0.68, 0.68, 0.72)),
+        K(2.64, aida(j_ataru, tachi, 0.93, 0.93, 0.95)),
         K(2.8, tachi),
     ]
-    jihibiki = Clip("KongaJihibiki", 2.8, j_keys, utsu=1.3, fps=30, memo="コンガのチャージ（KongaJihibiki）。胸を張って両の拳で胸を交互に叩き、両の拳を頭の上へ掲げて溜め、足元の地面を叩く。拳を地面についたまま残る")
+    jihibiki = Clip("KongaJihibiki", 2.8, j_keys, utsu=1.3, fps=60, lag=dict(head=0.02), ashi=[
+        j_ashi(0.0, j_r0),
+        j_ashi(0.72, j_r0),
+        # 最後の一拍で踵を浮かせ、上げてから外へ運ぶ
+        j_ashi(0.8, j_r0, rp=28),
+        j_ashi(0.86, j_r0, ru_=0.09, rp=30),
+        j_ashi(0.96, (0.3, 0.03), ru_=0.38, rp=20, ry=34, lp=8),
+        j_ashi(1.06, (0.42, 0.05), ru_=0.55, rp=10, ry=42, lp=18),
+        j_ashi(1.17, (0.43, 0.05), ru_=0.58, rp=10, ry=42, lp=24),
+        # 踏み鳴らす
+        j_ashi(1.215, (0.38, 0.04), ru_=0.3, rp=4, ry=40, lp=10),
+        j_ashi(1.24, j_r1, ru_=0.05, ry=38, ly=24),
+        j_ashi(1.25, j_r1, ry=38, ly=26),
+        j_ashi(2.34, j_r1, ry=38, ly=26),
+        j_ashi(2.38, j_r1, ru_=0.08, rp=16, ry=36, ly=24),
+        j_ashi(2.46, ((j_r0[0] + j_r1[0]) / 2, 0.02), ru_=0.12, rp=12, ry=28, ly=20),
+        j_ashi(2.54, j_r0, ru_=0.07, rp=6),
+        j_ashi(2.58, j_r0),
+        j_ashi(2.8, j_r0),
+    ], memo="コンガのチャージ（KongaJihibiki）。胸を張って両の拳で胸を交互に叩き、最後の一拍から左脚に乗って右足を高く上げ、両の拳を頭の上へ掲げて溜める。右足を踏み鳴らしながら腰から落として足元の地面を両の拳で叩く。拳は地面に着けたまま肩と背がさらに沈み、ゆっくり押し戻して残す")
 
     # ----- 乱舞（KongaTosshin。3.3 秒。1.2・1.35・1.5 で当たる。体はサーバーが 1 回ごとに 6 スタッド前へ運ぶ）。影分身・百烈突進 -----
     # 左の拳を地面について低く構え（ナックルウォークの前傾）、右の拳を脇へ引いて溜める。前傾のまま右・左と突き出して走り、

@@ -7,11 +7,13 @@
 --   （前は体の所に白い玉を出していて、当たりの 0.2 秒の間、体がまるごと隠れた）。粒でなく札なので、画質の設定が低くても出る
 -- - jimenObi: 地面に寝かせた絵の帯（Beam）。地割れ・縫い目・爪痕など、a から b へ走って残り、薄れて消える
 -- - obi・koObi: 宙の絵の帯（カメラへ向く真っすぐな帯と、円弧の帯）。hirogaru: 広がる絵の札（波紋）
+-- - wa: 輪の絵の帯（地面に広がる輪・回る陣。半径と向きを毎フレーム書ける）
 -- - kisekiOf: 武器の軌跡（Trail）の人物ごとの見た目（Config.luau の KataHade 節の Jinbutsu の Kiseki）
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KataEgakuDogu = require(script.Parent.KataEgakuDogu)
 
@@ -263,6 +265,86 @@ function KataKazari.koObi(
 	return { dai = dai, beam = beam }
 end
 
+export type Wa = {
+	-- 輪の台（輪の中心に置く見えない部品）。消す時はこれを Destroy する
+	dai: Part,
+	tsuke: { Attachment },
+	beams: { Beam },
+	hankei: number,
+	toumei: number,
+}
+
+-- 輪を何本の弧でつなぐか（3 本なら、1 本が 120 度の弧で、ほぼ真円になる）
+local WA_BUN = 3
+
+-- 輪の絵の帯を作る（まだ透明で、置いていない）。弧 3 本をつないだ輪で、置く所・半径は waWoOku、濃さは waWoMiseru で毎フレーム
+-- 書ける。広がる輪・回る陣に使う（前は Neon の部品を並べた輪で、角ばった白い棒に見えた。#557）。haba は帯の幅。
+-- 絵は弧 1 本に 1 枚（輪 1 周に 3 枚）
+function KataKazari.wa(dogu: Dogu, haba: number, image: string, color: Color3, hikari: number): Wa
+	local dai = dogu.buhin(Vector3.new(0.2, 0.2, 0.2), color, 1)
+	local tsuke: { Attachment } = {}
+	for index = 1, WA_BUN do
+		local attachment = Instance.new("Attachment")
+		attachment.Parent = dai
+		tsuke[index] = attachment
+	end
+	local beams: { Beam } = {}
+	for index = 1, WA_BUN do
+		local beam = Instance.new("Beam")
+		beam.Attachment0 = tsuke[index]
+		beam.Attachment1 = tsuke[index % WA_BUN + 1]
+		beam.FaceCamera = false
+		beam.Segments = 12
+		beam.Width0 = haba
+		beam.Width1 = haba
+		beam.Texture = image
+		beam.TextureMode = Enum.TextureMode.Stretch
+		beam.TextureLength = 1
+		beam.TextureSpeed = 0
+		beam.Color = ColorSequence.new(color)
+		beam.LightEmission = hikari
+		beam.LightInfluence = 0
+		beam.Transparency = NumberSequence.new(1)
+		beam.Parent = dai
+		beams[index] = beam
+	end
+	return { dai = dai, tsuke = tsuke, beams = beams, hankei = -1, toumei = 1 }
+end
+
+-- 輪 wa を、中心と向き base の面の上に、半径 hankei で置く（base を回せば輪の絵も回る）
+function KataKazari.waWoOku(wa: Wa, base: CFrame, hankei: number)
+	wa.dai.CFrame = base
+	if math.abs(hankei - wa.hankei) < 0.01 then
+		return
+	end
+	wa.hankei = hankei
+	local hiraki = math.pi * 2 / WA_BUN
+	-- 円弧に近い曲線になる、端から制御点までの長さ
+	local magari = 4 / 3 * math.tan(hiraki / 4) * hankei
+	for index, attachment in wa.tsuke do
+		-- 円の上の点で、X 軸を進む向き（接線）、Y 軸を円の面の向きにする（koObi と同じ）
+		attachment.CFrame = CFrame.Angles(0, hiraki * (index - 1), 0)
+			* CFrame.new(0, 0, -hankei)
+			* CFrame.Angles(0, math.pi, 0)
+	end
+	for _, beam in wa.beams do
+		beam.CurveSize0 = magari
+		beam.CurveSize1 = magari
+	end
+end
+
+-- 輪 wa の透明度を書く（同じ値は書き直さない）
+function KataKazari.waWoMiseru(wa: Wa, toumei: number)
+	if math.abs(toumei - wa.toumei) < 0.005 then
+		return
+	end
+	wa.toumei = toumei
+	local narabi = NumberSequence.new(math.clamp(toumei, 0, 1))
+	for _, beam in wa.beams do
+		beam.Transparency = narabi
+	end
+end
+
 -- 帯の濃さを書く。made（0〜1）は a の側から見せる所まで（走って伸びる）、toumei は見せる所の透明度
 function KataKazari.obiWoMiseru(obi: Obi, made: number, toumei: number)
 	if made >= 0.999 then
@@ -282,9 +364,10 @@ function KataKazari.obiWoMiseru(obi: Obi, made: number, toumei: number)
 	})
 end
 
--- 人物 characterId の武器の軌跡の見た目（Config の KataHade 節の Jinbutsu の Kiseki）。行か欄が無ければ nil（白い帯のまま）
+-- 人物 characterId の武器の軌跡の見た目（Config の KataHade 節の Jinbutsu の Kiseki）。行か欄が無ければ nil（白い帯のまま）。
+-- 同じ人物の別の出会いの ID は、最初の出会いの行を読む（Characters.honninOf）
 function KataKazari.kisekiOf(characterId: string): Config.KataHadeKisekiDef?
-	local row = Config.KataHade.Jinbutsu[characterId]
+	local row = Config.KataHade.Jinbutsu[Characters.honninOf(characterId)]
 	return if row then row.Kiseki else nil
 end
 
