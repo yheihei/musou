@@ -192,7 +192,8 @@
 --   （JoninService.setMuteki。当たりは踏ん張りの波紋で見せる）飛ばされず、後隙は反撃の機会なので無敵にしない
 -- - 敵のガード（#108 の PM判断 2026-11-04 20:48、本人「敵もガード」「上忍 < 名前あり武将 < 首領」。決まりは ReplicatedStorage.Shared.TekiGuard、値は
 --   Config.luau の TekiGuard 節。構えの動きは将の体の共通の部品 Combat/Kamae で、伊賀2 の味方の人物の体も同じ部品で構える）。
---   個体では敵軍の上忍と首領だけ。プレイヤーの攻撃の段の開始（ActionService.started）ごとに、届く距離の中で相手が正面にいて
+--   敵軍の上忍と首領は、プレイヤーの攻撃の段の開始（ActionService.started）ごとに引く。味方軍の名前のある将は、敵軍の将が型を
+--   出し始めたときに同じ決まりで引く（mikataKamaeWoHiku。2026-12-15 の本人の依頼。率は Ritsu の Mikata）。敵軍の将は、届く距離の中で相手が正面にいて
 --   攻撃がこちらへ向いていて間に壁と岩が無ければ1回引く（毎フレームや1命中ごとに引き直さない）。型の最中・後隙・のけぞり・ダウン・はめの用意・無敵・
 --   隙の後ずさり・撤退・飛んでいる間は引かず、構えもしない（kamaerarenaiRiyu。型や反応をキャンセルしない）。AI を止めている間も引かない。
 --   当たったら反応の猶予の後に構える。一度構えたら後の段では引き直さず、防ぐたびに残りを延ばし、上限で打ち切る（#108 の PM判断 2026-11-04 22:45）。解いた時に 1 回でも防いでいたら
@@ -919,7 +920,7 @@ JoninKotaiService.shoAite = {
 		power: number,
 		hit: Config.HitDef,
 		sho: string?,
-		_kataId: string?
+		kataId: string?
 	): HitResult?
 		local id = if ref:IsA("Model") then idOfModel[ref] else nil
 		local mikata = if id then kotaiOf[id] else nil
@@ -927,6 +928,8 @@ JoninKotaiService.shoAite = {
 			return nil
 		end
 		local Engun = require(ReplicatedStorage.Shared.Engun)
+		-- 当たりの種類（通常とチャージの型は Kata、無双は Musou）を付けて、名前のある味方の将の構えで防げるようにする
+		local entry = if kataId then Kata.get(kataId) else nil
 		local amount, taoreta, fuseida = JoninService.damage(id, Engun.iryokuOf(power), nil, {
 			reaction = hit.Reaction,
 			origin = origin,
@@ -934,6 +937,7 @@ JoninKotaiService.shoAite = {
 			oshi = hit.Oshi,
 			tsuranuku = hit.Tsuranuku,
 			futtobi = hit.Futtobi,
+			kogeki = Kata.kogekiOf(if entry then entry.def else nil),
 		}, "Jonin:" .. (sho or "?"))
 		if fuseida then
 			return { result = "Guard", amount = 0, health = mikata.humanoid.Health }
@@ -1752,10 +1756,10 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		machi = Kata.machiOf(Kata.listOf(jonin.shuryo, nil, id), now, id),
 		hamari = if hamariOf(id) then Hamari.new() else nil,
 		hannoPlayer = false,
-		-- 味方軍の将はガードしないままにする（#217 の PM判断 2026-11-30（本人 2026-11-30「おすすめですすめていいよ」）。
-		-- 理由は「プレイヤーが主役」。#108 の PM判断 2026-11-04 20:48「個体では敵軍の上忍と首領だけ」。付いてくる人物の
-		-- ガードは別の決まり）
-		tekiGuard = if jonin.gun == "Tekigun" then TekiGuard.new() else nil,
+		-- 味方軍の将は、名前のある将だけが構える（2026-12-15 の本人「ガードして反撃行動取ってほしい」「味方の将はガード率50%」。
+		-- 前は #217 の PM判断 2026-11-30 でガードしなかった）。機会は敵軍の将が型を出し始めたとき（mikataKamaeWoHiku）で、
+		-- 率は TekiGuard 節の Ritsu の Mikata。名前の無い役の味方の将は構えない
+		tekiGuard = if jonin.gun == "Tekigun" or Characters.namaeAriKa(id) then TekiGuard.new() else nil,
 		kamaeTrack = nil,
 		kamaeHikari = nil,
 		kamaeBan = 0,
@@ -2118,6 +2122,39 @@ end
 
 -- 付いてくる人物の体（TsuijuService）も、ガードの機会を同じ見通しで決める（#215。モジュールの表に持つ）
 JoninKotaiService.mitooshiOf = mitooshiOf
+
+-- 敵軍の将の個体 teki が型 entry（タイムライン timeline）を出し始めたら、届く距離で向き合っている構えを持つ味方軍の将の個体が
+-- ガードを 1 回引く（2026-12-15 の本人の依頼。付いてくる人物の onTekiKata と同じ決まり）。防げない種類の型（無双）と、上忍どうしの
+-- 見た目だけの型（#102）は機会にしない。率は Kamae.ritsuOf の味方の率。ローカルの上限のため、モジュールの表に持つ
+function JoninKotaiService.mikataKamaeWoHiku(
+	teki: Kotai,
+	entry: Kata.Entry,
+	timeline: Config.ActionTimeline,
+	now: number
+)
+	if
+		not aiEnabled
+		or teki.gun ~= "Tekigun"
+		or StageService.getPhase() ~= "Battle"
+		or not jissenNoKata(teki)
+		or not TekiGuard.fusegeru(Config.TekiGuard, Kata.kogekiOf(entry.def))
+	then
+		return
+	end
+	local aite = teki.root.Position
+	local muki = teki.root.CFrame.LookVector
+	for id, kotai in kotaiOf do
+		local jonin = JoninService.get(id)
+		if kotai.gun ~= "Mikatagun" or not kotai.tekiGuard or not jonin or kotai.dying then
+			continue
+		end
+		if not Kamae.kikaiKa(kotai, timeline, aite, muki, mitooshiOf(kotai.gun)) then
+			continue
+		end
+		local roll = if kamaerarenaiRiyu(kotai, now) then 0 else random:NextNumber()
+		Kamae.hiku(kamaeYado, kotai, now, Kamae.ritsuOf(id, jonin.shuryo == true, true), roll)
+	end
+end
 
 -- 相手 ref に型の判定を当て、結果を覚える（確認用）
 local function applyHit(
@@ -2741,6 +2778,7 @@ local function startRun(
 		task.delay(scheduled.at, fireHit, kotai, run, scheduled.hit, aite)
 	end
 	kataStartedEvent:Fire(kotai.id, entry.id)
+	JoninKotaiService.mikataKamaeWoHiku(kotai, entry, timeline, now)
 end
 
 -- 続きを出すのは、次の型を選ぶときと同じ条件を満たすときだけ。部隊が撤退か突破で動いていない、相手が戦う相手の一覧にまだいて
@@ -3857,7 +3895,7 @@ local function onKogekiKikai(player: Player, action: string)
 	for id, kotai in kotaiOf do
 		local jotai = kotai.tekiGuard
 		local jonin = JoninService.get(id)
-		if not jotai or not jonin or kotai.dying then
+		if not jotai or not jonin or kotai.dying or kotai.gun ~= "Tekigun" then
 			continue
 		end
 		-- 届く距離で向き合っていて、壁や岩の向こうでない相手だけが機会（Kamae.kikaiKa。付いてくる人物の体と同じ決まり）
@@ -4530,7 +4568,7 @@ local function registerDebugCommands()
 					table.insert(list, {
 						id = id,
 						kaikyu = TekiGuard.kaikyuOf(Config.TekiGuard, id, jonin.shuryo == true),
-						ritsu = Kamae.ritsuOf(id, jonin.shuryo == true),
+						ritsu = Kamae.ritsuOf(id, jonin.shuryo == true, kotai.gun == "Mikatagun"),
 						yotei = jotai.yoteiAt ~= nil,
 						kamae = if TekiGuard.kamaeChu(jotai, now)
 							then math.round(((jotai.kamaeMade :: number) - now) * 100) / 100

@@ -139,10 +139,15 @@ function Kamae.kazuOf(id: string): Kazu
 	return kazu
 end
 
--- キャラクター id の今の開始率（窓口の上書きがあればそれ）。shuryo は役目（首領か）
-function Kamae.ritsuOf(id: string, shuryo: boolean): number
+-- キャラクター id の今の開始率（窓口の上書きがあればそれ）。shuryo は役目（首領か）。mikata が true なら味方の将と付いてくる
+-- 人物の率（Ritsu の Mikata。2026-12-15 の本人「味方の将はガード率50%」）
+function Kamae.ritsuOf(id: string, shuryo: boolean, mikata: boolean?): number
 	local params = Config.TekiGuard
-	return Kamae.ritsu[id] or Kamae.ritsu.all or params.Ritsu[TekiGuard.kaikyuOf(params, id, shuryo)]
+	local kaita = Kamae.ritsu[id] or Kamae.ritsu.all
+	if kaita then
+		return kaita
+	end
+	return if mikata then params.Ritsu.Mikata else params.Ritsu[TekiGuard.kaikyuOf(params, id, shuryo)]
 end
 
 -- 体 mi が今、構えられない理由。構えられるなら nil（型・反応・飛んでいる間をキャンセルしない）。kataChu は型を出している最中か、

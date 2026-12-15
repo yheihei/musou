@@ -1133,8 +1133,8 @@ export type HirumiSection = {
 -- 敵軍の上忍と首領の個体のガード（#108 の PM判断 2026-11-04 20:48）。決め方は TekiGuard.luau
 export type TekiGuardSection = {
 	-- 目視できる攻撃の機会ごとの開始率（階級ごと）
-	-- Namae は名前のある将（Characters.namaeAriKa）、Ippan は名前の無い役と試験用の NPC
-	Ritsu: { Ippan: number, Namae: number, Shuryo: number },
+	-- Namae は名前のある将（Characters.namaeAriKa）、Ippan は名前の無い役と試験用の NPC。Mikata は味方軍の名前のある将と付いてくる人物
+	Ritsu: { Ippan: number, Namae: number, Shuryo: number, Mikata: number },
 	-- 当たってから構えるまでの反応の猶予（秒）、当たりが来ないまま解くまでの秒、解いてから次に引けるまでの間隔（秒）
 	Hanno: number,
 	Keizoku: number,
@@ -7364,10 +7364,11 @@ local Config: Config = {
 	-- 人物の定義（Characters.namaeAriKa）と役目（首領か）で決める。Fusegu は防げる当たりの種類で、奥義と秘計は防がない（爽快感の軸の案。可逆なのでここで切り替える）。
 	-- 反撃（GuardCounter）も防がない（防いだときの反応の間隔 CombatService の joninHanno を数え直していない）
 	TekiGuard = {
-		-- 名前のある将は、敵でも味方の人物でも、伊賀1 の首領のアトザと同じ率（2026-12-15 の本人「伊賀1,2,3,4 共通の仕様として、
+		-- 敵軍の名前のある将は、伊賀1 の首領のアトザと同じ率（2026-12-15 の本人「伊賀1,2,3,4 共通の仕様として、
 		-- ネームドの武将は伊賀1のアトザぐらいしっかりガード」。前はカルマ・アウン・アトザの表だけで、ほかの人物は Ippan）。
-		-- 味方の人物は、敵軍の将が型を出し始めたときに引く。Ippan は名前の無い役（護衛・追手・頭など）と試験用の NPC
-		Ritsu = { Ippan = 0.15, Namae = 0.65, Shuryo = 0.65 },
+		-- Ippan は名前の無い役（護衛・追手・頭など）と試験用の NPC。
+		-- Mikata は味方軍の名前のある将と付いてくる人物の率で、敵軍の将が型を出し始めたときに引く（2026-12-15 の本人「味方の将はガード率50%」）
+		Ritsu = { Ippan = 0.15, Namae = 0.65, Shuryo = 0.65, Mikata = 0.5 },
 		Hanno = 0.1,
 		Keizoku = 1.2,
 		Kankaku = 0.6,
@@ -16069,8 +16070,8 @@ do
 			end
 		end
 	end
-	-- 味方の人物の型（MikataKojin。令・結・餡音・紫苑）のチャージの型も同じく入れる。伊賀3 の味方の将として防いだ後に、
-	-- ほかの名前のある将と同じく反撃する（2026-12-15 の本人「コイツラも同じ挙動に」）。付いてくる人物の体は反撃しない（TsuijuService）
+	-- 味方の人物の型（MikataKojin。令・結・餡音・紫苑）のチャージの型も同じく入れる。防いだ後に、ほかの名前のある将と同じく
+	-- 反撃する（2026-12-15 の本人「コイツラも同じ挙動に」「ガードして反撃行動取ってほしい」）
 	for _, kata in Config.Kata.MikataKojin or {} do
 		for name, def in kata do
 			if def.Charge then

@@ -34,7 +34,9 @@
 --     モーションを流す。飛ばされて奈落へ落ちた体は消して出し直す
 --   - ガード（Combat/Kamae。onTekiKata）: 敵軍の将の個体が型を出し始めたとき、届く距離にいて将の方を向いている人物が 1 回引き
 --     （壁や岩の向こうの将には引かない。Kamae.kikaiKa。#215）、当たったら構えて、正面の型の当たりを被ダメージ 0・反応なしで
---     防ぐ（率と秒は TekiGuard 節。無双は防げない。Kata.kogekiOf）。構えの間は歩かず型も出さない。防いだ後の反撃は出さない
+--     防ぐ（率は TekiGuard 節の Ritsu の Mikata、秒も TekiGuard 節。無双は防げない。Kata.kogekiOf）。構えの間は歩かず型も出さない。
+--     1 回でも防いで解いたら、次の判断で型の間隔を待たずにチャージの型（TekiGuard 節の Charge）で反撃する（kataGakari.kogeki。
+--     2026-12-15 の本人「ガードして反撃行動取ってほしい」。前は 2026-12-02 の本人の判断で反撃しなかった）
 --   - 自分の攻撃が当たった相手の見え方も、上忍と首領の個体と同じ当て方へ通す（#215。JoninKotaiService の hitKarada・
 --     shoWoUtsu）。下忍の体は判定の反応と白い光と命中の音、敵軍の将の個体はのけぞらせず押し戻すだけと白い光と命中の音。
 --     与えるダメージ・間隔・とどめを刺さない決まり（Tsuiju.shoHeDamageOf。#214）は変えない
@@ -174,13 +176,15 @@ type Karada = {
 	humanoid: Humanoid,
 	root: BasePart,
 	radius: number,
-	-- ガードの状態と、構えのモーション・光・連番、防いだときの押し戻しの状態（上忍の個体と同じ欄。hangeki は使わない）
+	-- ガードの状態と、構えのモーション・光・連番、防いだときの押し戻しの状態、反撃するか（上忍の個体と同じ欄）
 	tekiGuard: TekiGuard.Jotai?,
 	kamaeTrack: AnimationTrack?,
 	kamaeHikari: Instance?,
 	kamaeBan: number,
 	guardOshi: GuardOshi.Jotai,
 	hangeki: boolean?,
+	-- 最後にガードを引かせた敵軍の将の個体の ID（反撃をその将へ向ける。onTekiKata）
+	hangekiSho: string?,
 	-- 骨の体か（待機と走りを流し、歩きを寄せる）
 	hone: boolean,
 	-- 攻撃を受けた反応の入れ物（のけぞり・吹き飛び・ダウン・起き上がり。将の体の共通の作り Combat/ShoUke）と、骨の体が
@@ -671,6 +675,7 @@ local function dasu(kiroku: Kiroku, aite: BasePart?, now: number)
 		kamaeBan = 0,
 		guardOshi = GuardOshi.new(),
 		hangeki = nil,
+		hangekiSho = nil,
 		hone = hone ~= nil,
 		-- 攻撃を受けた反応は、上忍の個体と同じ入れ物（のけぞりの窓・吹き飛び・ダウン・起き上がり。Combat/ShoUke）。
 		-- 首領の格か（のけぞりの窓が首領の窓か上忍の窓か）は、人物の欄（キャラクターの定義表の shuryoKaku）から決める（Tsuiju.shuryoKakuKa。#215）
@@ -1162,13 +1167,16 @@ function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look
 end
 
 function kataGakari.kogeki(kiroku: Kiroku, karada: Karada, now: number)
+	-- 防いで構えを解く判断の後（Kamae の hangeki）は、構えのままでも型の間隔を待たずに反撃を選ぶ（上忍の個体の fight と同じ）
+	-- 印は読んだらすぐ消す（のけぞり・倒れた・型の最中で出せなければ、その反撃は無くなる。上忍の個体と同じ）
+	local hangeki = karada.hangeki == true
+	karada.hangeki = nil
 	if
 		kiroku.taoreta
 		or kiroku.kata
-		or now < kiroku.kataTsugiAt
+		or (not hangeki and (now < kiroku.kataTsugiAt or kamaeChu(karada)))
 		or StageService.getPhase() ~= "Battle"
 		or Hanno.busy(karada.body, now)
-		or kamaeChu(karada)
 	then
 		return
 	end
@@ -1180,7 +1188,21 @@ function kataGakari.kogeki(kiroku: Kiroku, karada: Karada, now: number)
 		mato[index] = { x = target.position.X, z = target.position.Z, radius = target.radius }
 	end
 	local ban, kyori = Tsuiju.kataAiteOf(here.X, here.Z, mato)
-	if not ban then
+	local saki: Vector3? = if ban then targets[ban].position else nil
+	local aiteRef: Instance? = if ban then targets[ban].ref else nil
+	-- 反撃は、防いだ型を出した敵軍の将へ向ける（独立した軍団でない人物の型は将に当たらず、形の中の下忍に当たる）
+	local shoModel = if hangeki and karada.hangekiSho then JoninKotaiService.modelOf(karada.hangekiSho) else nil
+	local shoRoot = if shoModel then shoModel:FindFirstChild("HumanoidRootPart") else nil
+	if shoModel and shoRoot and shoRoot:IsA("BasePart") then
+		saki = shoRoot.Position
+		aiteRef = shoModel
+		-- 将の体の幅は人物の体と同じ程度とみなして、体の縁までの距離にする（kataAiteOf と同じ測り方）
+		kyori = math.max(
+			Vector3.new(shoRoot.Position.X - here.X, 0, shoRoot.Position.Z - here.Z).Magnitude - KARADA_RADIUS,
+			0
+		)
+	end
+	if not saki then
 		return
 	end
 	local entries = Tsuiju.kataListOf(id)
@@ -1190,7 +1212,24 @@ function kataGakari.kogeki(kiroku: Kiroku, karada: Karada, now: number)
 		machi = Kata.machiOf(entries, now, id)
 		kiroku.kataMachi = machi
 	end
-	local kataId = Kata.choose(entries, kyori, math.random(), machi, now)
+	-- 反撃は届くチャージの型から選ぶ（型ごとの待ちは縮めない）。届く型が無ければ、ふだんの決まりのまま下で選ぶ
+	local kataId = if hangeki
+		then Kata.choose(TekiGuard.chargeOf(Config.TekiGuard, entries), kyori, math.random(), machi, now)
+		else nil
+	local kazu = Kamae.kazuOf(id)
+	if hangeki then
+		kazu.saigoHangeki = kataId or "Nashi"
+		if kataId then
+			kazu.hangeki[kataId] = (kazu.hangeki[kataId] or 0) + 1
+			Kamae.yameru(karada, now)
+		else
+			kazu.hangekiNashi += 1
+			if now < kiroku.kataTsugiAt or kamaeChu(karada) then
+				return
+			end
+		end
+	end
+	kataId = kataId or Kata.choose(entries, kyori, math.random(), machi, now)
 	local entry: Kata.Entry? = nil
 	for _, kouho in entries do
 		if kouho.id == kataId then
@@ -1200,16 +1239,20 @@ function kataGakari.kogeki(kiroku: Kiroku, karada: Karada, now: number)
 	if not entry then
 		return
 	end
-	local item = mato[ban]
-	local muki = Vector3.new(item.x - here.X, 0, item.z - here.Z)
+	local muki = Vector3.new(saki.X - here.X, 0, saki.Z - here.Z)
 	kataGakari.dasu(
 		kiroku,
 		karada,
 		entry,
 		if muki.Magnitude > 0.1 then muki.Unit else karada.root.CFrame.LookVector,
 		now,
-		targets[ban].ref
+		aiteRef
 	)
+	-- 反撃の型は判定の終わりまで通常の当たりでのけぞらない（上忍の個体の反撃と同じ）
+	local run = kiroku.kata
+	if hangeki and run and run.entry == entry then
+		run.taeruMade = run.startedAt + Kata.hanteiOwariOf(entry.def, run.timeline, Tsuiju.kataHayasaOf(id))
+	end
 end
 
 -- 体 karada の持ち主の記録（出し直した後の古い体と、片付けた後は nil）
@@ -1224,8 +1267,8 @@ end
 
 -- ガードの構えの動き（Combat/Kamae。上忍の個体と同じ部品）に渡す、人物の体の側の決まり。型を出している間と倒れた後は
 -- 構えない（型をキャンセルして構えない。上忍の個体と同じ）。
--- 防いだ後の反撃は出さない。残す（本人 2026-12-02）: 人物の型の選び方（Tsuiju.kataTsugiOf と kataGakari）が上忍の個体の抽選と
--- 別で、反撃の型（TekiGuard 節の Charge・固有の無双）を選ぶ入口が無い
+-- 1 回でも防いで解いたら反撃する（2026-12-15 の本人の依頼。前は 2026-12-02 の判断で出さなかった）。選ぶのは kataGakari.kogeki で、
+-- TekiGuard 節の Charge の型だけ（はめの見張りの固有の無双は無い）。型で戦わない人物は、ふだんの単発の攻撃のまま
 local kamaeYado: Kamae.Yado = {
 	iru = function(mi: Kamae.Mi): boolean
 		local kiroku = kirokuOf(mi :: any)
@@ -1242,8 +1285,10 @@ local kamaeYado: Kamae.Yado = {
 	trackOf = function(mi: Kamae.Mi, content: string): AnimationTrack
 		return trackOf(mi :: any, content)
 	end,
-	hangekiSuru = function(_mi: Kamae.Mi): boolean
-		return false
+	-- 反撃を出すのは型で戦う骨の体だけ（kataGakari.kogeki が印を読む。ほかの体は解く前の Tsunagi も待たない）
+	hangekiSuru = function(mi: Kamae.Mi): boolean
+		local karada = mi :: any
+		return karada.hone == true and kataGakari.surukaOf(karada.id)
 	end,
 	fuseida = nil,
 }
@@ -1299,7 +1344,8 @@ local function onTekiKata(shoId: string, kataId: string)
 		end
 		-- 届く距離で向き合っていて、壁や岩の向こうでない将だけが機会（Kamae.kikaiKa。見通しは味方軍の将の個体と同じ。#215）
 		if Kamae.kikaiKa(karada, timeline, aite, muki, mitooshi) then
-			Kamae.hiku(kamaeYado, karada, now, Kamae.ritsuOf(karada.id, false), math.random())
+			karada.hangekiSho = shoId
+			Kamae.hiku(kamaeYado, karada, now, Kamae.ritsuOf(karada.id, false, true), math.random())
 		end
 	end
 end
