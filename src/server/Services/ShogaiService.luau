@@ -9,6 +9,8 @@
 --   - 竹束（Keshiki.Takezaba の子 1 つ）: 外箱の水平の形の箱
 --   - 陣幕・木の柵（Jin の下の名前が Jin で始まる Model の、Maku と SakuNuki）: 部品の水平の形の箱。門の壁の化粧（Kabe*）と
 --     門の構え（Mon*）は MonService の壁と扉が止めるので置かない
+--   - 建物と陣の道具（Config の Tatemono。蔵・櫓・幕舎・井戸・逆茂木・置き盾など）: Jin の下の Model ごとに、地面に立つ部品を
+--     近いものどうしでまとめ、角を囲む 1 つの箱（向きは一番大きい部品）。屋根・軒は入れない
 -- - 当たりの高さは部品の下の端から Takasa（跳んでも越えない）。下へ Shita 伸ばす。梢・屋根の高さまでは作らない
 -- - 衝突のグループは Shogai（プレイヤーと両軍の個体）。陣幕・柵は Config の KabeKotai が false なら ShogaiPlayer
 --   （プレイヤーだけ）。どちらも Default とぶつからないので、グループを指定しない地面の光線（Ground）には当たらない。
@@ -43,6 +45,10 @@ local KESHIKI = "Keshiki"
 local MORI = "Mori"
 local TAKEZABA = "Takezaba"
 local JIN = "Jin"
+-- 建物の当たりを置かない、門の壁の化粧と門の構えの Model の名前の頭（物見の大櫓 Monomi* は置く）
+local KABE = "Kabe"
+local MON = "Mon"
+local MONOMI = "Monomi"
 -- 陣幕・木の柵として当たりにする部品の名前（末尾の数字を除いた名前）
 local KABE_BUHIN = { Maku = true, SakuNuki = true }
 -- まっすぐ立っているとみなす、部品の上向きの軸の上下の成分の下限
@@ -58,6 +64,7 @@ type Current = {
 	ki: number,
 	takezaba: number,
 	kabe: number,
+	tatemono: number,
 	-- 個体を止める当たり（回り込む相手）
 	sakuin: Shogai.Sakuin,
 	mono: { Shogai.Mono },
@@ -140,6 +147,135 @@ local function takasaOf(bottom: number): (number, number)
 	return bottom - Config.Shogai.Shita, bottom + Config.Shogai.Takasa
 end
 
+-- 部品の 8 つの角（ワールド）
+local function kadoOf(part: BasePart): { Vector3 }
+	local cf, h = part.CFrame, part.Size / 2
+	local list: { Vector3 } = {}
+	for _, sx in { -1, 1 } do
+		for _, sy in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				table.insert(list, cf:PointToWorldSpace(Vector3.new(sx * h.X, sy * h.Y, sz * h.Z)))
+			end
+		end
+	end
+	return list
+end
+
+-- 部品の並びを、水平の外箱どうしのすき間が chikasa 以下のものの組に分ける
+local function kumiwake(parts: { BasePart }, chikasa: number): { { BasePart } }
+	local hako: { { number } } = {}
+	for _, part in parts do
+		local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
+		for _, p in kadoOf(part) do
+			x0, z0, x1, z1 = math.min(x0, p.X), math.min(z0, p.Z), math.max(x1, p.X), math.max(z1, p.Z)
+		end
+		table.insert(hako, { x0, z0, x1, z1 })
+	end
+	local oya: { number } = {}
+	for index in parts do
+		oya[index] = index
+	end
+	local function ne(index: number): number
+		while oya[index] ~= index do
+			index = oya[index]
+		end
+		return index
+	end
+	for i = 1, #parts do
+		for j = i + 1, #parts do
+			local a, b = hako[i], hako[j]
+			if
+				a[1] - chikasa <= b[3]
+				and b[1] - chikasa <= a[3]
+				and a[2] - chikasa <= b[4]
+				and b[2] - chikasa <= a[4]
+			then
+				oya[ne(i)] = ne(j)
+			end
+		end
+	end
+	local kumi: { [number]: { BasePart } } = {}
+	local junban: { number } = {}
+	for index, part in parts do
+		local root = ne(index)
+		if not kumi[root] then
+			kumi[root] = {}
+			table.insert(junban, root)
+		end
+		table.insert(kumi[root], part)
+	end
+	local result: { { BasePart } } = {}
+	for _, root in junban do
+		table.insert(result, kumi[root])
+	end
+	return result
+end
+
+-- 区画の Jin の下の建物と陣の道具（Config の Tatemono）に当たりを置き、個体を止める当たりを tomeru に足す。置いた数を返す
+local function tatemonoOku(jin: Instance, folder: Folder, tomeru: { Shogai.Mono }): number
+	local c = Config.Shogai
+	local shuOf: { [string]: number } = {}
+	for index, names in c.Tatemono do
+		for _, name in names do
+			shuOf[name] = index
+		end
+	end
+	local kazu = 0
+	for _, group in jin:GetChildren() do
+		local name = group.Name
+		if
+			string.sub(name, 1, #KABE) == KABE
+			or (string.sub(name, 1, #MON) == MON and string.sub(name, 1, #MONOMI) ~= MONOMI)
+		then
+			continue
+		end
+		local byShu: { [number]: { BasePart } } = {}
+		local shuJun: { number } = {}
+		for _, part in group:GetDescendants() do
+			if part:IsA("BasePart") then
+				local shu = shuOf[baseName(part.Name)]
+				if shu then
+					if not byShu[shu] then
+						byShu[shu] = {}
+						table.insert(shuJun, shu)
+					end
+					table.insert(byShu[shu], part)
+				end
+			end
+		end
+		for _, shu in shuJun do
+			for _, kumi in kumiwake(byShu[shu], c.TatemonoChikasa) do
+				local ookii = kumi[1]
+				for _, part in kumi do
+					if part.Size.X * part.Size.Z > ookii.Size.X * ookii.Size.Z then
+						ookii = part
+					end
+				end
+				local muki = ookii.CFrame.XVector
+				if math.abs(muki.Y) > 0.7 then
+					muki = ookii.CFrame.ZVector
+				end
+				local ten: { { number } } = {}
+				local bottom = math.huge
+				for _, part in kumi do
+					for _, p in kadoOf(part) do
+						table.insert(ten, { p.X, p.Z })
+						bottom = math.min(bottom, p.Y)
+					end
+				end
+				local kaku = Shogai.kakou(`{name}.{ookii.Name}`, ten, muki.X, muki.Z, c.AtsusaMin)
+				if kaku then
+					local y0, y1 = takasaOf(bottom)
+					newPart(kaku, y0, y1, CollisionGroups.SHOGAI, folder)
+					table.insert(tomeru, kaku)
+					kazu += 1
+				end
+			end
+		end
+	end
+	return kazu
+end
+
 local function build(id: string): string?
 	remove()
 	local kukaku = kukakuOf(id)
@@ -156,7 +292,7 @@ local function build(id: string): string?
 	CollectionService:AddTag(folder, Ground.IGNORE_TAG)
 	local mondai: { string } = {}
 	local tomeru: { Shogai.Mono } = {}
-	local ki, takezaba, kabe = 0, 0, 0
+	local ki, takezaba, kabe, tatemono = 0, 0, 0, 0
 	local kabeGroup = if c.KabeKotai then CollisionGroups.SHOGAI else CollisionGroups.SHOGAI_PLAYER
 
 	local keshiki = root:FindFirstChild(KESHIKI)
@@ -280,6 +416,10 @@ local function build(id: string): string?
 		end
 	end
 
+	if jin then
+		tatemono = tatemonoOku(jin, folder, tomeru)
+	end
+
 	folder.Parent = workspace
 	current = {
 		stageId = id,
@@ -288,6 +428,7 @@ local function build(id: string): string?
 		ki = ki,
 		takezaba = takezaba,
 		kabe = kabe,
+		tatemono = tatemono,
 		sakuin = Shogai.sakuin(Shogai.tsunagu(tomeru, c.Tsunagu), c.Masu),
 		mono = tomeru,
 		mondai = mondai,
@@ -310,7 +451,7 @@ local function apply(): string
 		return `置かなかった（{failed}）`
 	end
 	local placed = current :: Current
-	return `ステージ {id} に当たりを置いた（木 {placed.ki}・竹束 {placed.takezaba}・陣幕と柵 {placed.kabe}）`
+	return `ステージ {id} に当たりを置いた（木 {placed.ki}・竹束 {placed.takezaba}・陣幕と柵 {placed.kabe}・建物 {placed.tatemono}）`
 end
 
 local function naosu()
@@ -373,7 +514,13 @@ local function describe(): { [string]: any }
 		return result
 	end
 	result.kukaku = placed.kukaku
-	result.kazu = { ki = placed.ki, takezaba = placed.takezaba, kabe = placed.kabe, tomeru = #placed.mono }
+	result.kazu = {
+		ki = placed.ki,
+		takezaba = placed.takezaba,
+		kabe = placed.kabe,
+		tatemono = placed.tatemono,
+		tomeru = #placed.mono,
+	}
 	local member = {}
 	for _, player in StageService.getMembers() do
 		local character = player.Character
@@ -399,7 +546,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetShogai",
 		"<on|off|default>",
-		"障害物の当たり（木の幹・竹束・陣幕・木の柵。プレイヤーと個体を止める見えない当たり）を使うかを上書きする。default で "
+		"障害物の当たり（木の幹・竹束・陣幕・木の柵・建物。プレイヤーと個体を止める見えない当たり）を使うかを上書きする。default で "
 			.. "Config.luau の Shogai 節の Yuko に戻す。出撃している間に打つとすぐ置くか外す。テストプレイを止めれば消える",
 		function(value)
 			local text = string.lower(tostring(value or ""))
@@ -436,7 +583,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpShogai",
 		"",
-		"障害物の当たりを置いているか・設定・区画・数（木 ki・竹束 takezaba・陣幕と柵 kabe・個体を止めて回り込む相手 tomeru）・"
+		"障害物の当たりを置いているか・設定・区画・数（木 ki・竹束 takezaba・陣幕と柵 kabe・建物と陣の道具 tatemono・"
+			.. "個体を止めて回り込む相手 tomeru）・"
 			.. "出撃メンバーの位置と一番近い当たりまでの水平の距離（member）・作るときの問題（mondai）を返す",
 		function()
 			return HttpService:JSONEncode(describe())

@@ -285,6 +285,32 @@ function Shogai.yokeru(
 	return kadoOf(hashi, sf)
 end
 
+-- 点の並び（水平の (x, z)）を、長さの向き (ux, uz) の長方形で囲む。厚み・長さは atsusaMin より薄くしない。点が無いか
+-- 向きの長さが 0 なら nil（建物の地面に立つ部品の角をまとめて 1 つの当たりにする）
+function Shogai.kakou(name: string, ten: { { number } }, ux: number, uz: number, atsusaMin: number): Kaku?
+	local l = math.sqrt(ux * ux + uz * uz)
+	if #ten == 0 or l < 1e-6 then
+		return nil
+	end
+	ux, uz = ux / l, uz / l
+	local u0, u1, v0, v1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, p in ten do
+		local u, v = p[1] * ux + p[2] * uz, -p[1] * uz + p[2] * ux
+		u0, u1, v0, v1 = math.min(u0, u), math.max(u1, u), math.min(v0, v), math.max(v1, v)
+	end
+	local um, vm = (u0 + u1) / 2, (v0 + v1) / 2
+	return {
+		kind = "Kaku",
+		name = name,
+		x = um * ux - vm * uz,
+		z = um * uz + vm * ux,
+		ux = ux,
+		uz = uz,
+		hu = math.max(u1 - u0, atsusaMin) / 2,
+		hv = math.max(v1 - v0, atsusaMin) / 2,
+	}
+end
+
 -- 同じ線の上に並ぶ長方形（向きが平行で、厚みの向きの中心のずれが厚みより小さい）のうち、長さの向きのすき間が sukima より
 -- 狭いものを 1 つにまとめる（回り込みで、体の通れない継ぎ目の角を選ばないため）。円はそのまま
 function Shogai.tsunagu(list: { Mono }, sukima: number): { Mono }

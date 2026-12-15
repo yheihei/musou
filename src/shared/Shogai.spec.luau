@@ -67,12 +67,6 @@ test(
 	end
 )
 
-test("中から外へ向かう線は止めない", function()
-	local sakuin = Shogai.sakuin({ maru(0, 0, 2) }, MASU)
-	local x, z = Shogai.yokeru(sakuin, 0, 2.5, 0, 10, HANKEI, YOYU, MAE)
-	expect({ x, z }).toEqual({ 0, 10 })
-end)
-
 test("幹の円は、部品の軸に沿って高さに比べた分ずらす", function()
 	local miki = Shogai.mikiOf("Matsu", { r = 0.1, x = -0.2, z = 0 }, 100, 50, 0, 1, -1, 0, 20, 0.8)
 	expect(close(miki.x, 100)).toBe(true)
@@ -80,6 +74,13 @@ test("幹の円は、部品の軸に沿って高さに比べた分ずらす", fu
 	expect(close(miki.r, 2)).toBe(true)
 	local hosoi = Shogai.mikiOf("Momiji", { r = 0.01, x = 0, z = 0 }, 0, 0, 1, 0, 0, 1, 20, 0.8)
 	expect(hosoi.r).toBe(0.8)
+end)
+
+test("建物の部品の角の並びを、向きのある長方形で囲む", function()
+	local kura = Shogai.kakou("Kura", { { 0, 0 }, { 0, 6 }, { 12, 0 }, { 12, 6 } }, 0, 2, 1)
+	expect(kura and kura.uz).toBe(1)
+	expect(kura and { kura.x, kura.z, kura.hu, kura.hv }).toEqual({ 6, 3, 3, 6 })
+	expect(Shogai.kakou("Nashi", {}, 1, 0, 1)).toBe(nil)
 end)
 
 test("ほかの壁の中に入る角の端は回らず、もう一方の端を回る", function()

@@ -3478,6 +3478,8 @@ export type ShogaiSection = {
 	Mae: number,
 	Masu: number,
 	Tsunagu: number,
+	Tatemono: { { string } },
+	TatemonoChikasa: number,
 	Miki: { [string]: { r: number, x: number, z: number } },
 }
 
@@ -15600,7 +15602,7 @@ local Config: Config = {
 	Shogai = {
 		Yuko = true, -- 置くか（窓口の SetShogai の上書きが先）
 		-- 置く区画（Workspace.Stages の下の名前）。区画の Keshiki.Mori*（木）・Keshiki.Takezaba（竹束）・Jin の Jin* の
-		-- Maku（陣幕）と SakuNuki（木の柵）を読む
+		-- Maku（陣幕）と SakuNuki（木の柵）・Jin の下の建物（Tatemono）を読む
 		Kukaku = { "Iga4" },
 		-- 陣幕・木の柵で両軍の個体も止めるか。false ならプレイヤーだけを止める（木と竹束は両方とも止める）
 		KabeKotai = true,
@@ -15617,6 +15619,23 @@ local Config: Config = {
 		-- 回り込みでは、同じ線の上に並ぶ陣幕・柵のうち、すき間がこれ（スタッド）より狭いものを 1 枚にまとめる（体が通れない
 		-- 継ぎ目の角で行き来しない）
 		Tsunagu = 4,
+		-- 建物と陣の道具（本人 2026-12-15「建物にも付けて」）。1 行が 1 つの種類で、地面に立つ部品の名前（末尾の数字を除く）を
+		-- 並べる。区画の Jin の下の Model（門の壁の化粧 Kabe*・門の構え Mon* を除く）ごとに、同じ種類の部品のうち近いものを
+		-- まとめて、角を囲む 1 つの箱にする。屋根・軒・欄干は入れない（見える壁より外へ見えない壁が出る）。祭壇・鳥居は
+		-- 通れるまま（祭壇の灯へ寄る・鳥居をくぐる）。俵・木箱・桶などの小さな道具も通れるまま
+		Tatemono = {
+			{ "KuraDai", "KuraKoshi", "KuraKabe", "KuraTo" }, -- 蔵
+			{ "HozoDai", "HozoNamako", "HozoKabe", "HozoTo" }, -- 絵巻蔵
+			{ "OyaguraDai", "OyaguraKoshi", "OyaguraIkkai" }, -- 大櫓
+			{ "BakuOku", "BakuWaki" }, -- 幕舎
+			{ "TeppoHashira", "TeppoMune" }, -- 鉄砲櫓
+			{ "MonomiAshi" }, -- 物見櫓（足の囲み）
+			{ "IdoIzutsu" }, -- 井戸
+			{ "SakaKui" }, -- 逆茂木
+			{ "TateIta" }, -- 置き盾
+			{ "TabaTake" }, -- 陣の竹束
+		},
+		TatemonoChikasa = 1.5, -- 同じ建物とみなす、部品の外箱どうしの水平のすき間の上限（スタッド）
 		-- 木のメッシュ（MeshId の数字）ごとの幹の形。高さ H に対する半径 r と、部品の中心から X・Z の軸へのずれ x・z。
 		-- Meshy の元の GLB（~/musou-work/props/trees）を、地面から体の高さの輪切りで測った値（2026-12-15）。Roblox の部品は
 		-- GLB から Y の軸のまわりに 180° 回っている（松の幹で確かめた）ので、x・z は GLB の値の符号を逆にしてある
