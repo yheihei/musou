@@ -2341,7 +2341,6 @@ export type ShikiSection = {
 	Duration: number,
 	Dekigoto: {
 		JoninGekiha: DekigotoShiki,
-		KyotenKanraku: DekigotoShiki,
 		Hikei: DekigotoShiki,
 	},
 	TochakuBairitsu: number,
@@ -13416,7 +13415,6 @@ local Config: Config = {
 		-- 出来事の種類ごとの上下の量
 		Dekigoto = {
 			JoninGekiha = { Gun = 5, Butai = 15 }, -- 上忍の撃破。得をするのは倒した側の軍
-			KyotenKanraku = { Gun = 5, Butai = 15 }, -- 拠点の陥落。得をするのは制圧した側の軍
 			Hikei = { Gun = 2, Butai = 10 }, -- 秘計の発動。得をするのは使った側の軍
 		},
 		-- 途中で着く将（#184。伊賀1はアトザ）が戦場に着いたとき、その将の軍全体の士気に1回だけ掛ける倍率（本人の指定 2026-11-10）。

@@ -1,6 +1,6 @@
 --!strict
 -- 士気の計算。軍全体の士気を軍ごとに1本持ち、部隊の士気はそれを基準に近くの出来事で上下させる。
--- 出来事は上忍の撃破・拠点の陥落・秘計の発動の3種類で、種類・位置・得をする軍・起きた時刻を持つ。
+-- 出来事は上忍の撃破・秘計の発動の2種類で（拠点の制圧では士気を動かさない。#550、本人 2026-12-15）、種類・位置・得をする軍・起きた時刻を持つ。
 --
 -- - 出来事が起きると、軍全体の士気は得をする軍が上がり、相手の軍が下がる（applyToGun）
 -- - 部隊の士気 = 軍全体の士気 + 部隊ごとの補正（率いる上忍を失ったときの下げ幅）+ 出来事の補正の和
@@ -20,18 +20,19 @@
 -- - 途中で着く将（#184。伊賀1はアトザ）が戦場に着くと、その将の軍全体の士気に、その時点の値へ TochakuBairitsu を1回だけ掛ける
 --   （tochakuKobu。#184 の PM判断追記 2026-11-10）。掛けた後も Min から Max までに収め、Max を超えた分は切り捨てる。
 --   掛けるのは軍全体の値だけで、部隊の士気は上の式のまま追従する（部隊の値には掛けない）。相手の軍の士気は変えない。
---   到着を起こした出来事（拠点の陥落・上忍の撃破）の applyToGun を先に済ませてから掛ける（順はサーバーが守る）。
+--   到着を起こした出来事（上忍の撃破）の applyToGun を先に済ませてから掛ける（順はサーバーが守る）。
 --   戦闘の間に、出撃ごとに1回だけ（KobuJotai）
 --
 -- 上下の量・距離・時間は Config.luau の Shiki 節にある。時刻は引数で受け取る。Roblox の API は使わない。
 
+local Characters = require("./Characters")
 local Config = require("./Config")
 local Gun = require("./Gun")
 
 export type Params = Config.ShikiSection
 
--- 出来事の種類。上忍の撃破、拠点の陥落、秘計の発動
-export type Kind = "JoninGekiha" | "KyotenKanraku" | "Hikei"
+-- 出来事の種類。上忍の撃破、秘計の発動
+export type Kind = "JoninGekiha" | "Hikei"
 
 -- 水平の位置。x は東、z は南が +（ワールドの座標）
 export type Point = { x: number, z: number }
@@ -69,7 +70,14 @@ export type KobuJotai = { zumi: boolean }
 
 local Shiki = {}
 
-Shiki.kinds = { "JoninGekiha", "KyotenKanraku", "Hikei" } :: { Kind }
+Shiki.kinds = { "JoninGekiha", "Hikei" } :: { Kind }
+
+-- 人物 id の将が倒れた時に士気を動かすか（#551。本人 2026-12-15「非ネームドの武将が倒されても士気の増減なし。敵味方ともに」）。
+-- 名前の無い役（Characters の yaku）は動かさない。軍全体・近くの部隊の出来事（JoninGekiha）と、率いていた部隊の下げ
+-- （Butai.loseJonin）と、窮地の倒された時の合計（Kyuchi.utaretaTashiOf に渡す共通の上下）のどれもがこの関数で決める
+function Shiki.gekihaUgokasuKa(id: string): boolean
+	return not Characters.yakuKa(id)
+end
 
 function Shiki.isKind(value: unknown): boolean
 	return table.find(Shiki.kinds, value :: any) ~= nil

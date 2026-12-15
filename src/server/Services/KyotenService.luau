@@ -34,7 +34,7 @@
 --   いない減り・近方の将の攻撃・守備が 0 になった時刻）は範囲の中の合計で見る
 -- - 耐久が 0 になったら相手の軍が制圧する。範囲の中にいた元の軍の部隊は敗走して消え、耐久は制圧直後の値
 --   （制圧した軍の上限 × Kyoten 節の SeiatsuRate。1 で上限いっぱい。#134 の PM判断 2026-10-22 15:36）になる。
---   制圧は拠点の陥落の出来事として、拠点の中心で、制圧した軍が得をする形で士気に知らせる（ShikiService.notify）
+--   制圧では士気を動かさない（#550。本人 2026-12-15「拠点を落としても敵味方ともに特に士気を変えない」）
 -- - 戦闘のフェーズの間、所属の拠点兵の兵数（データ）が Config.luau の Kyoten 節の ShubiMokuhyo（目標 10）を下回ったら、
 --   HojuMachi 秒待って、目標までの不足分をまとめて補充する（#134 の PM判断 2026-10-24 JST「1人欠けた時点から速やかに不足分を
 --   補充」。前は 2026-10-21 15:52 の「守備が 0 になってから最大 6 兵」。目標以上の間は足さない。交戦の様子・首領の有無・本陣かで
@@ -164,7 +164,6 @@ local HaichiService = require(script.Parent.HaichiService)
 local JoninService = require(script.Parent.JoninService)
 local KukakuService = require(script.Parent.KukakuService)
 local PlayerService = require(script.Parent.PlayerService)
-local ShikiService = require(script.Parent.ShikiService)
 local StageService = require(script.Parent.StageService)
 
 -- 補充と守備の部隊を作る量を決める関数。拠点 ID・拠点の軍・補充を受ける部隊 ID（作るときは作る部隊の ID）・
@@ -1234,7 +1233,7 @@ local function seiatsuShozokuOf(entry: Entry): string?
 end
 
 -- 制圧した後の片付け。範囲の中にいた元の軍の部隊を敗走させて（消して）、補充をやり直し、
--- 味方軍の制圧なら範囲の中にいた出撃メンバーの制圧数を足して、拠点の陥落を士気と seiatsu で知らせる。
+-- 味方軍の制圧なら範囲の中にいた出撃メンバーの制圧数を足して、seiatsu で知らせる（士気は動かさない。#550）。
 -- 補充を受ける部隊は、取り返した元の防衛の部隊が担当を続けていればその部隊に戻し（範囲の外にいれば戻るまで補充しない）、
 -- ほかは外す（0.5 秒で守備の部隊を作る）
 local function afterSeiatsu(entry: Entry, previous: Gun.Gun)
@@ -1269,8 +1268,6 @@ local function afterSeiatsu(entry: Entry, previous: Gun.Gun)
 			PlayerService.addSeiatsusu(member)
 		end
 	end
-	local center = entry.cframe.Position
-	ShikiService.notify("KyotenKanraku", { x = center.X, z = center.Z }, entry.state.gun)
 	seiatsuEvent:Fire(entry.state.id, entry.state.gun, previous)
 end
 

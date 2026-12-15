@@ -10,12 +10,12 @@
 --   下がる側の軍の量には、軍ごとの倍率（Config.Shiki.SageBairitsu。#233）が計算の中（Shiki.sageRyo）で掛かる。ここでは掛けない。
 --   上がる側の軍の量には、出撃しているステージと軍の倍率（Config.Shiki.StageAgeBairitsu。#517）が計算の中（Shiki.ageRyo）で
 --   掛かる。ここではステージ（StageService.getStage）を渡すだけで、倍率は掛けない。
---   上忍の撃破は JoninService.defeated を受けてここで知らせる。拠点の陥落（#86・#90）と秘計（#93）は各処理が notify を呼ぶ
+--   上忍の撃破は JoninService.defeated を受けてここで知らせる。秘計（#93）は各処理が notify を呼ぶ。拠点の制圧では動かさない（#550）
 -- - 軍全体の士気は ReplicatedStorage.Shiki（Configuration）の Attribute の Mikatagun・Tekigun でクライアントへ複製する。
 --   部隊の士気は ButaiService が部隊の Attribute の Shiki で複製する
 -- - 途中で着く将（#184。伊賀1はアトザ）が戦場に着いたら、TochakuService が tochakuKobu を呼ぶ（#184 の PM判断追記 2026-11-10）。
 --   その将の軍全体の士気に Config.Shiki.TochakuBairitsu を、戦闘の間に出撃ごとに1回だけ掛け、知らせ（Remotes.NotifyShiki。
---   文は ReplicatedStorage.Shared.ShikiNotice）を出撃メンバー全員に1回送る。到着を起こした拠点の陥落・上忍の撃破の士気の上下は
+--   文は ReplicatedStorage.Shared.ShikiNotice）を出撃メンバー全員に1回送る。到着を起こした上忍の撃破の士気の上下は
 --   先に済んでいる（陥落は KyotenService が notify の後に制圧を知らせ、最終離脱は TochakuService が撃破の知らせを全員が受けた
 --   後の順番へ送ってから着かせる）。イベントの接続の順に頼らないよう、TochakuService から直接呼ばれる
 
@@ -202,8 +202,8 @@ end
 -- 上忍か首領が倒れたら、倒れた位置で、倒した側の軍が得をする出来事として知らせる
 local function onJoninDefeated(id: string)
 	local jonin = JoninService.get(id)
-	-- 幻として消えた上忍（JoninService.kesu。#159）は撃破ではないので、士気を動かさない
-	if jonin and not JoninService.isKieta(id) then
+	-- 幻として消えた上忍（JoninService.kesu。#159）は撃破ではないので、士気を動かさない。名前の無い役の将も動かさない（#551）
+	if jonin and not JoninService.isKieta(id) and Shiki.gekihaUgokasuKa(id) then
 		ShikiService.notify("JoninGekiha", jonin.position, Gun.opponentOf(jonin.gun))
 	end
 end

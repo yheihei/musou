@@ -121,8 +121,8 @@ test(
 		expect(Shiki.ageRyo("Mikatagun", -4, "Iga4", params)).toBe(-4)
 		-- 出来事では得をする軍の上がりにだけ掛かり、相手の軍の下がり（sageRyo）は変わらない
 		local gunShiki = { Mikatagun = 50, Tekigun = 50 }
-		Shiki.applyToGun(gunShiki, "KyotenKanraku", "Mikatagun", params, "Iga4")
-		local amount = params.Dekigoto.KyotenKanraku.Gun
+		Shiki.applyToGun(gunShiki, "JoninGekiha", "Mikatagun", params, "Iga4")
+		local amount = params.Dekigoto.JoninGekiha.Gun
 		expect(gunShiki.Mikatagun).toBe(50 + amount * 0.5)
 		expect(gunShiki.Tekigun).toBe(50 - amount * 0.5)
 	end

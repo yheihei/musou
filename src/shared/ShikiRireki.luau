@@ -55,7 +55,7 @@ function ShikiRireki.sumOf(rireki: Rireki, gun: string): number
 	return total
 end
 
--- 種類ごとの合計を 1 行の文字にする（量の小さい順 = 大きく下げたものが先）。例 "Wana:Kakatta x3 -9.0, KyotenKanraku x1 -10.0"
+-- 種類ごとの合計を 1 行の文字にする（量の小さい順 = 大きく下げたものが先）。例 "Wana:Kakatta x3 -9.0, JoninGekiha x1 -10.0"
 function ShikiRireki.gyoOf(rireki: Rireki, gun: string): string
 	local items = {}
 	for kind, v in rireki.goukei[gun] or {} do
