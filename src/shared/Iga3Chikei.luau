@@ -20,10 +20,14 @@
 local Chikei = require("./Chikei")
 local Hayashi = require("./Hayashi")
 local Iga3Enkei = require("./Iga3Enkei")
+local ShiroChikei = require("./ShiroChikei")
 
 local Iga3Chikei = {}
 
-Iga3Chikei.VERSION = "2026-12-06.1"
+-- 2026-12-15.1: 区画の中も地形で描く（本人 2026-12-15「伊賀1の作業と同じく、伊賀2,3 を 伊賀4ぐらいのクオリティのマップに」。
+-- 高さと材質は ShiroChikei.luau。下の NAKA・defOf・nakaMoriDefOf）。区画の外は、縁のすぐ外（FUCHI）を中と同じ高さの平らに
+-- したほかは 2026-12-06.1 と同じ
+Iga3Chikei.VERSION = "2026-12-15.1"
 Iga3Chikei.STAGE = "Iga3"
 -- Terrain の Attribute（塗った印。範囲は印 + Chikei.HANI）
 Iga3Chikei.MARK = "Iga3KeshikiChikei"
@@ -377,16 +381,77 @@ Iga3Chikei.MIRU = {
 	{ name = "Iga2Kita", x = 0, z = 2490, yaw = 0 },
 }
 
--- 共通の部品（Chikei）へ渡す形
-function Iga3Chikei.defOf(): any
+-- 区画の中の地形の決め方（ShiroChikei.Settei）。野は、外の門の線（z 65）と堀（z 78〜104）より南。ここだけ道の障壁の岩壁を
+-- 見えなくして（Stages.luau の Iga3 の michiShohekiKakusuHani。同じ帯）、低い土手と林で縁を見せる
+Iga3Chikei.NAKA = { no = { { minZ = 120, maxZ = 500 } }, noHashi = 24, tane = 1 }
+-- 区画の縁のすぐ外を、中と同じ高さの平らにする幅（地形のマスは 4 なので、外の道と丘の立ち上がりが縁の内へにじまない）
+Iga3Chikei.FUCHI = 5
+-- 区画の中の林の木の数の上限（外の林 390 と合わせて、道具の上限 475 以下）
+Iga3Chikei.NAKA_KI_KAZU = { Take = 34, Matsu = 24, Momiji = 10, Sugi = 12 }
+-- 本陣から天守への見通しの線（1 番の出撃地点の近くから天守。Iga3Shiro.luau の「天守の見え方」）と、木を置かない幅
+Iga3Chikei.MITOSHI = { ax = 0, az = 445, bx = 114, bz = -410, haba = 34 }
+
+-- 区画の中の地形を決める元。kosei は Iga3Shiro.koseiOf、buhin は Iga3Shiro.buhinOf（道具が渡す。ここは城の表を読まない）
+function Iga3Chikei.ctxOf(kosei: any, buhin: { any }): ShiroChikei.Ctx
+	return ShiroChikei.ctxOf(kosei, buhin, Iga3Chikei.NAKA)
+end
+
+-- 共通の部品（Chikei）へ渡す形。ctx（ctxOf）を渡すと、区画の中も描く（歩く面は高さ 0 の平ら。床の Part は道具が見えなく
+-- する）。渡さなければ、区画の外だけ（2026-12-06.1 と同じ）
+function Iga3Chikei.defOf(ctx: ShiroChikei.Ctx?): any
+	if not ctx then
+		return {
+			mark = Iga3Chikei.MARK,
+			center = Iga3Chikei.CENTER,
+			hani = Iga3Chikei.HANI,
+			takasa = Iga3Chikei.takasa,
+			zairyo = Iga3Chikei.zairyo,
+			yuka = Iga3Chikei.yuka,
+		}
+	end
+	local zure = ShiroChikei.MEN_ZURE
 	return {
 		mark = Iga3Chikei.MARK,
 		center = Iga3Chikei.CENTER,
 		hani = Iga3Chikei.HANI,
-		takasa = Iga3Chikei.takasa,
-		zairyo = Iga3Chikei.zairyo,
-		yuka = Iga3Chikei.yuka,
+		takasa = function(x: number, z: number): (number, number?)
+			if Iga3Chikei.yuka(x, z) then
+				return ShiroChikei.takasa(ctx, x, z) - zure, nil
+			end
+			if Iga3Chikei.kyori(x, z) < Iga3Chikei.FUCHI then
+				return -zure, nil
+			end
+			return Iga3Chikei.takasa(x, z)
+		end,
+		zairyo = function(x: number, z: number, h: number, katamuki: number, mizu: number?): string
+			if Iga3Chikei.yuka(x, z) then
+				return ShiroChikei.zairyo(ctx, x, z, h + zure, katamuki)
+			end
+			return Iga3Chikei.zairyo(x, z, h, katamuki, mizu)
+		end,
+		-- 区画の中も床の下から詰める
+		yuka = function(_x: number, _z: number): boolean
+			return false
+		end,
 	}
+end
+
+-- 区画の中だけを描き直すときの塊（左上のローカル座標の並び）。区画と、縁のすぐ外の平らな帯にかかる塊
+function Iga3Chikei.nakaChunkListOf(): { { number } }
+	local hanX, hanZ = hanOf()
+	local list = {}
+	for _, chunk in Chikei.chunkListOf(Iga3Chikei.HANI) do
+		local x0, z0 = chunk[1], chunk[2]
+		if
+			x0 < hanX + Iga3Chikei.FUCHI + 4
+			and x0 + Chikei.CHUNK > -hanX - Iga3Chikei.FUCHI - 4
+			and z0 < hanZ + Iga3Chikei.FUCHI + 4
+			and z0 + Chikei.CHUNK > -hanZ - Iga3Chikei.FUCHI - 4
+		then
+			table.insert(list, chunk)
+		end
+	end
+	return list
 end
 
 -- 木の種類の決め方。北と南の山は杉が主で松が混じる、東西の里山と壁の近くの丘は松が主。升ごとの塊の濃さ（cluster）で林と
@@ -438,6 +503,46 @@ function Iga3Chikei.moriDefOf(): any
 			return d + 600 * m.seed / 1e6
 		end,
 	}
+end
+
+-- 区画の中の林（野の帯だけ）。西の竹林の側は竹、東の沢の側は紅葉と松、真ん中は松をまばらに、区画の縁の近くは杉。
+-- 本陣から天守への見通しの線の上には置かない
+local function nakaErabu(x: number, z: number, _d: number, roll: number): string?
+	local hanX = hanOf()
+	local cluster = 0.35 + 1.3 * nameraka(-0.2, 0.3, math.noise(x / 60, z / 60, 61.9))
+	if math.abs(x) > hanX - 70 then
+		if roll < 0.3 * cluster then
+			return "Sugi"
+		end
+		return if roll < 0.42 * cluster then "Matsu" else nil
+	end
+	if x < -110 then
+		if roll < 0.5 * cluster then
+			return "Take"
+		end
+		return if roll < 0.6 * cluster then "Matsu" else nil
+	elseif x > 110 then
+		if roll < 0.2 * cluster then
+			return "Momiji"
+		elseif roll < 0.42 * cluster then
+			return "Matsu"
+		end
+		return if roll < 0.52 * cluster then "Take" else nil
+	end
+	return if roll < 0.2 * cluster then "Matsu" else nil
+end
+
+local function mitoshiNaka(x: number, z: number): boolean
+	local m = Iga3Chikei.MITOSHI
+	local dx, dz = m.bx - m.ax, m.bz - m.az
+	local t = math.clamp(((x - m.ax) * dx + (z - m.az) * dz) / (dx * dx + dz * dz), 0, 1)
+	local px, pz = m.ax + dx * t - x, m.az + dz * t - z
+	return px * px + pz * pz < m.haba * m.haba
+end
+
+-- 区画の中の林を、共通の部品（Hayashi.moriOf）へ渡す形
+function Iga3Chikei.nakaMoriDefOf(ctx: ShiroChikei.Ctx): any
+	return ShiroChikei.moriDefOf(ctx, Iga3Chikei.NAKA_KI_KAZU, nakaErabu, mitoshiNaka)
 end
 
 return Iga3Chikei

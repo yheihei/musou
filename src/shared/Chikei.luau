@@ -41,6 +41,8 @@ Chikei.IRO = {
 	Slate = { 92, 90, 86 },
 	Mud = { 70, 58, 46 },
 	Sand = { 126, 118, 104 },
+	-- 城の本丸の石畳（区画の中の地形。ShiroChikei.luau。城の地面の板の色 Iga2ShinShiro の ISHIDATAMI と同じ）
+	Cobblestone = { 128, 128, 134 },
 } :: { [string]: { number } }
 Chikei.MIZU = { Color = { 38, 66, 74 }, Transparency = 0.55, Reflectance = 0.6, WaveSize = 0.12, WaveSpeed = 6 }
 

@@ -293,9 +293,17 @@ end
 
 -- 範囲の壁と狭めの岩を、folder に置く。yuka は地面が見つからないときの床の高さ。kakusu が true なら、壁の板と丸い頂を
 -- 見えなくする（当たりは同じ。ステージの定義の michiShohekiKakusu。プレースの土手と柵が縁を見せる区画。狭めの岩は見せる）。
+-- kakusuZ は、岩壁だけを見えなくする帯（ワールドの z。ステージの定義の michiShohekiKakusuHani）。部品の両端が帯に入る岩壁を
+-- 見えなくし、木の柵と帯の外の岩壁は見せる。
 -- 壁の部品（MichiShoheki.kabeBuhinOf）は、切り立った板の上に、同じ太さの円柱の丸い頂を寝かせて載せる（上に平らな足場を残さない。
 -- #129 の PM判断 2026-10-22 11:45）。板は Shizumi だけ地面の下へ沈め、地面から面の高さまで立てる
-local function placeKabe(hani: MichiShoheki.TsukoHani, folder: Folder, yuka: number, kakusu: boolean): Current
+local function placeKabe(
+	hani: MichiShoheki.TsukoHani,
+	folder: Folder,
+	yuka: number,
+	kakusu: boolean,
+	kakusuZ: { { minZ: number, maxZ: number } }
+): Current
 	local settei = Config.MichiShoheki
 	-- 地面を読む光線から、門の壁と扉（MonService が出撃のたびに Workspace.Mon へ置く。#159）を外す。門の壁の線に乗った
 	-- 壁の部品が、門の壁の上面（高さ 24）を地面と読んで浮かないように（#154）
@@ -354,7 +362,17 @@ local function placeKabe(hani: MichiShoheki.TsukoHani, folder: Folder, yuka: num
 			cap.Material = Enum.Material.LeafyGrass
 			cap.Color = IWA_KUSA_COLORS[(item.bango * 7) % #IWA_KUSA_COLORS + 1]
 		end
-		if kakusu then
+		local kakusuBuhin = kakusu
+		if not kakusuBuhin and item.kind ~= "Saku" then
+			local za, zb = z - item.uz * length / 2, z + item.uz * length / 2
+			for _, obi in kakusuZ do
+				if math.min(za, zb) >= obi.minZ and math.max(za, zb) <= obi.maxZ then
+					kakusuBuhin = true
+					break
+				end
+			end
+		end
+		if kakusuBuhin then
 			part.Transparency = 1
 			part.CastShadow = false
 			cap.Transparency = 1
@@ -453,7 +471,14 @@ local function build(id: string): string?
 	local stage = Stages.get(id)
 	local kakusu = stage ~= nil and stage.michiShohekiKakusu == true
 	folder:SetAttribute("Kakusu", kakusu)
-	local placed = placeKabe(hani, folder, yuka, kakusu)
+	local kakusuZ: { { minZ: number, maxZ: number } } = {}
+	local bounds = if stage then KukakuService.bounds(stage.kukaku) else nil
+	if stage and stage.michiShohekiKakusuHani and bounds then
+		for _, obi in stage.michiShohekiKakusuHani do
+			table.insert(kakusuZ, { minZ = bounds.Position.Z + obi.minZ, maxZ = bounds.Position.Z + obi.maxZ })
+		end
+	end
+	local placed = placeKabe(hani, folder, yuka, kakusu, kakusuZ)
 	placed.stageId = id
 	folder.Parent = workspace
 	current = placed

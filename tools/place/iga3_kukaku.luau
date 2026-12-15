@@ -82,6 +82,9 @@ Iga3Kukaku.HANARE_MIN = 1024
 Iga3Kukaku.CHIKEI_MARK = "Iga3KeshikiChikei"
 -- 置き直すとき、前の区画から新しい区画へ引き継ぐ子（地形と林の道具が置いた林。この道具は組まない）
 Iga3Kukaku.HIKITSUGU = { "Keshiki" }
+-- 区画の中を地形にした印（Terrain の Attribute。iga3_keshiki.luau の NAKA）。印があれば、置き直した区画の床と城の地面の板を
+-- 見えなくする（地形が地面を見せる。見えたままだと、地形の面と板が重なってちらつく）
+Iga3Kukaku.NAKA_MARK = "Iga3KeshikiNaka"
 -- 遠景の読み込み方（頭の「Enkei」）と、省いた時の値
 Iga3Kukaku.ENKEI_STREAMING = { Persistent = true, LevelOfDetail = true, Atomic = true } :: { [string]: boolean }
 Iga3Kukaku.ENKEI_KITEI = "Persistent"
@@ -144,6 +147,9 @@ export type Env = {
 	-- 分からない印の名前。省くと地形は見ない
 	chikeiHani: { { name: string, x0: number, x1: number, z0: number, z1: number } }?,
 	chikeiFumei: { string }?,
+	-- 区画の中を地形にしてある時（Terrain の Attribute NAKA_MARK。地形と林の道具の MODE naka）に、置いた区画の床と城の地面の板を
+	-- もう一度見えなくする（Shared.ShiroChikei.kakusu）。見えなくした部品の数を返す。省くと何もしない
+	kakusu: ((kukaku: any) -> number)?,
 }
 
 local function rgb(color: { number }): any
@@ -617,6 +623,12 @@ function Iga3Kukaku.run(env: Env, mode: string, enkeiStreaming: string?): string
 	for _, child in hikitsuida do
 		table.insert(lines, `前の区画の {child.Name} は新しい区画へ移した`)
 	end
+	if env.kakusu then
+		table.insert(
+			lines,
+			`区画の中は地形なので、床と城の地面の板 {env.kakusu(kukaku)} を見えなくした`
+		)
+	end
 	return table.concat(lines, "\n")
 end
 
@@ -645,14 +657,23 @@ function Iga3Kukaku.studioEnv(): Env
 	if chikei then
 		chikeiHani, chikeiFumei = chikei.haniListOf(workspace.Terrain:GetAttributes())
 	end
+	local shiro = yomu("Iga3Shiro")
+	local shiroChikei = yomu("ShiroChikei")
+	local kakusu: ((kukaku: any) -> number)? = nil
+	if shiro and shiroChikei and workspace.Terrain:GetAttribute(Iga3Kukaku.NAKA_MARK) ~= nil then
+		kakusu = function(kukaku: any): number
+			return shiroChikei.kakusu(kukaku, shiro.FOLDER)
+		end
+	end
 	return {
 		placeId = game.PlaceId,
 		isRunning = RunService:IsRunning(),
 		workspace = workspace,
 		serverStorage = game:GetService("ServerStorage"),
-		shiro = yomu("Iga3Shiro"),
+		shiro = shiro,
 		kumitate = yomu("Iga2ShinShiroKumitate"),
 		enkei = yomu("Iga3Enkei"),
+		kakusu = kakusu,
 		chikeiHani = chikeiHani,
 		chikeiFumei = chikeiFumei,
 		haichi = if haichi then haichi.get(Iga3Kukaku.STAGE) else nil,

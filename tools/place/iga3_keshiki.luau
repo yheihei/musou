@@ -22,11 +22,26 @@
 -- - MODE "place": 確かめが通ったときだけ置く。林と遠景はすぐ置き換え、地形は少しずつ描く。Terrain の Attribute の
 --   Iga3KeshikiJotai が "done" になれば済み（途中は "chikei i/N"、失敗は "fail: ..."）
 -- - MODE "chikei": 地形だけを描き直す。"buhin": 林と遠景だけを置き直す
--- - MODE "remove": 林を控えへ移し、この道具の描いた範囲の地形を消して印を外し、控えにある前の遠景を戻す
+-- - MODE "naka": 林を置き直し、区画の中と縁のすぐ外の塊（Iga3Chikei.nakaChunkListOf）だけを描く（外の山は消さず、描き直さ
+--   ない。区画の外だけを描いた 2026-12-06.1 の地形の上から、中を足すときに使う）
+-- - MODE "remove": 林を控えへ移し、この道具の描いた範囲の地形を消して印を外し、控えにある前の遠景を戻す。見えなくした床と
+--   城の地面の板も戻す
 -- - ほかの区画とロビーの物・ほかの区画の地形（印の範囲）には触れない。返す文字と Attribute の値は ASCII だけ
+--
+-- 区画の中の地形（2026-12-15。本人「伊賀1の作業と同じく、伊賀2,3 を 伊賀4ぐらいのクオリティのマップに」。伊賀1 の
+-- iga1_keshiki.luau と同じ考え方）
+-- - 区画の中も Terrain で描く（高さと材質は src/shared/ShiroChikei.luau。歩く面は高さ 0 の平らなまま。城の外の野だけ、
+--   通れる範囲と城の部品から離れた所が低い土手になる）。通れる範囲と城の部品の足元は、城の部品の表（Iga3Shiro.luau）から読む
+-- - 描き終えたら、床（Floor）と城の地面の板（Shiro の Jimen・Michi）を見えなくする（当たりはそのまま。前の Transparency は
+--   Attribute の ShiroChikeiMae に控える）。Terrain の Attribute の Iga3KeshikiNaka に版を書く（区画の道具 iga3_kukaku.luau が、
+--   置き直した新しい床と板をもう一度見えなくするのに読む）
+-- - 野の林（竹・松・紅葉・杉。Iga3Chikei.nakaMoriDefOf）は、外の林と同じ Keshiki の下に置く。幹は通れる範囲の外
+-- - TAMESHI を true にすると、テストプレイのサーバーで保存せずに試せる（止めれば消える。編集中に true のままだと止まる）
 
 -- 流す人が変える値
-local MODE: "check" | "place" | "remove" | "chikei" | "buhin" = "check"
+local MODE: "check" | "place" | "remove" | "chikei" | "buhin" | "naka" = "check"
+-- テストプレイのサーバーで保存せずに試すときだけ true にする
+local TAMESHI = false
 
 -- Lune の検査から読むときは game が無いので、Roblox の型と Instance を @lune/roblox から借りる
 local roblox = if game == nil then (require :: any)("@lune/roblox") else nil
@@ -40,7 +55,7 @@ local Region3 = if roblox then roblox.Region3 else Region3
 local Iga3Keshiki = {}
 
 Iga3Keshiki.PLACE_ID = 115094692564083
-Iga3Keshiki.VERSION = "2026-12-06.1"
+Iga3Keshiki.VERSION = "2026-12-15.1"
 Iga3Keshiki.STAGE = "Iga3"
 -- 林のフォルダ（区画の道具 iga3_kukaku.luau が置き直しのときに引き継ぐ）と、その印
 Iga3Keshiki.FOLDER = "Keshiki"
@@ -50,6 +65,9 @@ Iga3Keshiki.HOKAN = "Iga3KeshikiHokan"
 Iga3Keshiki.JOTAI = "Iga3KeshikiJotai"
 Iga3Keshiki.RETSU = "Iga3KeshikiRetsu"
 Iga3Keshiki.CELLS = "Iga3KeshikiCells"
+-- 区画の中を描いた印（地形の版。区画の道具が読む）と、見えなくした板の数
+Iga3Keshiki.NAKA = "Iga3KeshikiNaka"
+Iga3Keshiki.KAKUSHITA = "Iga3KeshikiKakushita"
 -- 区画の道具の印（iga3_kukaku.luau の MARK）
 Iga3Keshiki.KUKAKU_MARK = "Iga3Kukaku"
 -- ほかの区画（範囲の目印）・ロビー・ほかの区画の地形との間の下限（ADR 0006）
@@ -83,6 +101,11 @@ export type Env = {
 	hayashi: any,
 	iga3Chikei: any,
 	enkei: any,
+	-- 城の部品の表（Shared.Iga3Shiro）と、区画の中の地形（Shared.ShiroChikei）
+	iga3Shiro: any,
+	shiroChikei: any,
+	-- テストプレイのサーバーで保存せずに試すか
+	tameshi: boolean?,
 	haichi: any,
 	mejirushi: { STAGES: string, FOLDER: string, BOUNDS: string, LOBBY: string }?,
 	now: () -> string,
@@ -210,20 +233,31 @@ function Iga3Keshiki.run(env: Env, mode: string): string
 		table.insert(lines, `STOP: {message}`)
 		return table.concat(lines, "\n")
 	end
-	if mode ~= "check" and mode ~= "place" and mode ~= "remove" and mode ~= "chikei" and mode ~= "buhin" then
-		return stop(`MODE is {mode} (check, place, remove, chikei or buhin)`)
+	if
+		mode ~= "check"
+		and mode ~= "place"
+		and mode ~= "remove"
+		and mode ~= "chikei"
+		and mode ~= "buhin"
+		and mode ~= "naka"
+	then
+		return stop(`MODE is {mode} (check, place, remove, chikei, buhin or naka)`)
 	end
 	if env.placeId ~= Iga3Keshiki.PLACE_ID then
 		return stop(`place id is {env.placeId} (expected {Iga3Keshiki.PLACE_ID})`)
 	end
-	if env.isRunning then
-		return stop("a playtest is running. run this in Edit")
+	if env.isRunning and not env.tameshi then
+		return stop("a playtest is running. run this in Edit (or set TAMESHI to try without saving)")
+	end
+	if env.tameshi and not env.isRunning then
+		return stop("TAMESHI is true in Edit. set it to false (TAMESHI is for a playtest server)")
 	end
 	local Chikei, Hayashi, Iga3Chikei, Enkei = env.chikei, env.hayashi, env.iga3Chikei, env.enkei
+	local Iga3Shiro, ShiroChikei = env.iga3Shiro, env.shiroChikei
 	local names = env.mejirushi
-	if not (Chikei and Hayashi and Iga3Chikei and Enkei and names) then
+	if not (Chikei and Hayashi and Iga3Chikei and Enkei and Iga3Shiro and ShiroChikei and names) then
 		return stop(
-			"Shared.Chikei / Hayashi / Iga3Chikei / Iga3Enkei / Mejirushi are not readable (sync src with Rojo first)"
+			"Shared.Chikei / Hayashi / Iga3Chikei / Iga3Enkei / Iga3Shiro / ShiroChikei / Mejirushi are not readable (sync src with Rojo first)"
 		)
 	end
 	local mejirushi = env.haichi and env.haichi.shikenMejirushi
@@ -259,7 +293,13 @@ function Iga3Keshiki.run(env: Env, mode: string): string
 		return stop(`terrain has {cells} cells and no mark (...{Chikei.SHIRUSHI}) at all`)
 	end
 	local painted = terrain:GetAttribute(Iga3Chikei.MARK)
-	local def = Iga3Chikei.defOf()
+	-- 区画の中の地形を決める元（通れる範囲と城の部品の足元）
+	local kosei = Iga3Shiro.koseiOf(env.haichi)
+	if not kosei then
+		return stop("Iga3Shiro.koseiOf returned nil (Haichi Iga3 has no shikenMejirushi)")
+	end
+	local ctx = Iga3Chikei.ctxOf(kosei, Iga3Shiro.buhinOf(kosei))
+	local def = Iga3Chikei.defOf(ctx)
 	local jibun = Chikei.haniOf(def)
 	local tonari, aida = Chikei.tonariOf(jibun, Iga3Keshiki.hakoListOf(env, haniList))
 	if tonari and aida < Iga3Keshiki.HANARE_MIN then
@@ -284,6 +324,12 @@ function Iga3Keshiki.run(env: Env, mode: string): string
 			terrain:SetAttribute(Iga3Keshiki.JOTAI, nil)
 			table.insert(lines, "cleared the terrain in this range and removed the mark")
 		end
+		terrain:SetAttribute(Iga3Keshiki.NAKA, nil)
+		terrain:SetAttribute(Iga3Keshiki.KAKUSHITA, nil)
+		table.insert(
+			lines,
+			`showed the floor and the castle ground boards again: {ShiroChikei.modosu(kukaku, Iga3Shiro.FOLDER)}`
+		)
 		-- 控えにある前の遠景（いちばん新しい控え）を戻す
 		local hokan = env.serverStorage:FindFirstChild(Iga3Keshiki.HOKAN)
 		local maeNoEnkei: any = nil
@@ -311,6 +357,11 @@ function Iga3Keshiki.run(env: Env, mode: string): string
 		return stop(`terrain top {kazu.ue} reaches the clear height {Chikei.UE}`)
 	end
 	local ki = Hayashi.moriOf(Iga3Chikei.moriDefOf())
+	local sotoKazu = #ki
+	-- 区画の中の野の林（外の林の並びは変えず、後ろへ足す）
+	for _, m in Hayashi.moriOf(Iga3Chikei.nakaMoriDefOf(ctx)) do
+		table.insert(ki, m)
+	end
 	local shurui: { [string]: number } = {}
 	for _, m in ki do
 		shurui[m.kind] = (shurui[m.kind] or 0) + 1
@@ -331,7 +382,12 @@ function Iga3Keshiki.run(env: Env, mode: string): string
 	)
 	table.insert(
 		lines,
-		`trees {#ki} ({table.concat(kinds, ", ")}), parts {moriParts}, trees without shadow (top above the shadow cap) {kagenashi}`
+		`trees {#ki} (outside {sotoKazu}, inside {#ki - sotoKazu}; {table.concat(kinds, ", ")}), parts {moriParts}, trees without shadow (top above the shadow cap) {kagenashi}`
+	)
+	local nakaChunks = Iga3Chikei.nakaChunkListOf()
+	table.insert(
+		lines,
+		`inside: passable boxes {#ctx.kumi.hani.shikaku}, castle ground bands {#ctx.obi}, moat boards {#ctx.mizu}, chunks for MODE naka {#nakaChunks}`
 	)
 	local kaeru = oldEnkei == nil or oldEnkei:GetAttribute(Enkei.MARK) ~= Enkei.VERSION
 	local oldParts = 0
@@ -398,7 +454,7 @@ function Iga3Keshiki.run(env: Env, mode: string): string
 	end
 
 	-- 林と遠景を置き換える
-	if mode == "place" or mode == "buhin" then
+	if mode == "place" or mode == "buhin" or mode == "naka" then
 		if old then
 			old.Parent = hokanOf(env, stamp)
 			table.insert(lines, `moved the old {Iga3Keshiki.FOLDER} to ServerStorage.{Iga3Keshiki.HOKAN}.{stamp}`)
@@ -421,17 +477,23 @@ function Iga3Keshiki.run(env: Env, mode: string): string
 		return table.concat(lines, "\n")
 	end
 
-	-- 地形を描く（少しずつ。Terrain の Attribute に進み具合を書く）
+	-- 地形を描く（少しずつ。Terrain の Attribute に進み具合を書く）。MODE naka は、消さずに区画の中の塊だけを描く
+	local nakaDake = mode == "naka"
+	if nakaDake and painted == nil then
+		return stop("MODE naka needs the outside terrain already drawn (use place or chikei first)")
+	end
 	terrain:SetAttribute(Iga3Keshiki.JOTAI, "start")
 	env.hajimeru(function()
 		local ok, err = pcall(function()
-			Chikei.kesu(Iga3Keshiki.API, terrain, def, function(i: number, total: number)
-				terrain:SetAttribute(Iga3Keshiki.JOTAI, `clear {i}/{total}`)
-				env.yasumu()
-			end)
+			if not nakaDake then
+				Chikei.kesu(Iga3Keshiki.API, terrain, def, function(i: number, total: number)
+					terrain:SetAttribute(Iga3Keshiki.JOTAI, `clear {i}/{total}`)
+					env.yasumu()
+				end)
+			end
 			Chikei.nuru(Iga3Keshiki.API, terrain)
 			Chikei.shirusu(terrain, def, Iga3Chikei.VERSION)
-			local chunks = Chikei.chunkListOf(def.hani)
+			local chunks = if nakaDake then nakaChunks else Chikei.chunkListOf(def.hani)
 			local retsu, masu = 0, 0
 			for index, chunk in chunks do
 				local r, c = Chikei.kaku(Iga3Keshiki.API, terrain, def, chunk[1], chunk[2])
@@ -444,6 +506,9 @@ function Iga3Keshiki.run(env: Env, mode: string): string
 			end
 			terrain:SetAttribute(Iga3Keshiki.RETSU, retsu)
 			terrain:SetAttribute(Iga3Keshiki.CELLS, masu)
+			-- 床と城の地面の板を見えなくする（地形を描き終えてから。途中で失敗したら床は見えたまま）
+			terrain:SetAttribute(Iga3Keshiki.NAKA, Iga3Chikei.VERSION)
+			terrain:SetAttribute(Iga3Keshiki.KAKUSHITA, ShiroChikei.kakusu(kukaku, Iga3Shiro.FOLDER))
 			terrain:SetAttribute(Iga3Keshiki.JOTAI, "done")
 		end)
 		if not ok then
@@ -503,6 +568,9 @@ function Iga3Keshiki.studioEnv(): Env
 		hayashi = yomu("Hayashi"),
 		iga3Chikei = yomu("Iga3Chikei"),
 		enkei = yomu("Iga3Enkei"),
+		iga3Shiro = yomu("Iga3Shiro"),
+		shiroChikei = yomu("ShiroChikei"),
+		tameshi = TAMESHI,
 		haichi = if haichi then haichi.get(Iga3Keshiki.STAGE) else nil,
 		mejirushi = yomu("Mejirushi"),
 		now = function(): string
