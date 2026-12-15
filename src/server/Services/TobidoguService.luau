@@ -117,6 +117,7 @@ local EnemyService = require(script.Parent.EnemyService)
 local GeninKotaiService = require(script.Parent.GeninKotaiService)
 local GundanService = require(script.Parent.GundanService)
 local JoninService = require(script.Parent.JoninService)
+local KowasemonoService = require(script.Parent.KowasemonoService)
 local KukakuService = require(script.Parent.KukakuService)
 local KyotenService = require(script.Parent.KyotenService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
@@ -204,8 +205,10 @@ type Kekka = {
 	kotai: number,
 	sho: number,
 	heisu: number,
-	-- 帯の中のプレイヤーが前で受けたので当たらなかった将の数（#505）
+	-- 帯の中のプレイヤーが前で受けたので当たらなかった将と壊せる物の数（#505・#564）
 	kabau: number,
+	-- 当てた壊せる物（兵器・灯。#564）の ID と減らした量
+	mono: { [string]: number },
 }
 
 -- 狙撃（#405）の行の、この出撃の進み
@@ -530,8 +533,8 @@ local function jimenOf(x: number, z: number, kawari: number): number
 	return Ground.heightAt(x, z) or kawari
 end
 
--- 隊 butai が狙う相手の候補（相手の軍のプレイヤー・将・部隊。壁と岩の向こうは入れない）。先に狙う将 saki（#505）は
--- プレイヤーより先（jun 0）
+-- 隊 butai が狙う相手の候補（相手の軍のプレイヤー・将・部隊。壁と岩の向こうは入れない）。先に狙う将 saki（#505）と、この隊が
+-- 壊しに来た壊せる物（#564。配置の欄 heiki の兵器・灯。KowasemonoService.teppoMatoOf）は、プレイヤーより先（jun 0）
 local function kohoOf(butai: Butai.Butai, mitooshi: Tobidogu.Mitooshi, saki: string?): { Tobidogu.Koho }
 	local aite = Gun.opponentOf(butai.gun)
 	local ox, oz = butai.position.x, butai.position.z
@@ -555,6 +558,9 @@ local function kohoOf(butai: Butai.Butai, mitooshi: Tobidogu.Mitooshi, saki: str
 		if other.gun == aite and not other.fukuhei and other.heisu > 0 then
 			tasu(other.position.x, other.position.z, 3)
 		end
+	end
+	for _, mono in KowasemonoService.teppoMatoOf(butai) do
+		tasu(mono.x, mono.z, 0)
 	end
 	return koho
 end
@@ -719,6 +725,7 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 		sho = 0,
 		heisu = 0,
 		kabau = 0,
+		mono = {},
 	}
 	-- 帯の元 (sx, sz) と相手 (x, z) の間が遮られているか（遮る物の箱・花吹雪などの領域・壁と岩）
 	local function saegiruKa(sx: number, sz: number, x: number, z: number): boolean
@@ -741,6 +748,8 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 	local kotai = EnemyService.getTargets(aite)
 	local sho = JoninService.list()
 	local butaiList = ButaiService.list()
+	-- この隊が壊しに来た壊せる物（#564。1 斉射に 1 回まで）
+	local monoList = KowasemonoService.teppoMatoOf(butai)
 	local amount = Stats.damage(1, shurui.Iryoku, 0)
 	-- 1 回の斉射で同じ相手に 2 度は当てない（重なった帯）
 	local sumi: { [any]: boolean } = {}
@@ -821,6 +830,23 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 					}, `Tobidogu:{butai.id}`)
 					if ataeta > 0 then
 						kekka.sho += 1
+					end
+				end
+			end
+		end
+		-- 壊せる物（#564）。将と同じく、射線に割って入ったプレイヤーより奥には当てない
+		for _, mono in monoList do
+			if not sumi[mono.id] and Tobidogu.obiNoNaka(sen, mono.x, mono.z, mono.hankei) then
+				sumi[mono.id] = true
+				local monoMae = if senNagasa > 1e-6
+					then ((mono.x - sx) * senDx + (mono.z - sz) * senDz) / senNagasa
+					else 0
+				if monoMae > kabauMae then
+					kekka.kabau += 1
+				elseif not saegirareru(sx, sz, mono.x, mono.z) then
+					local ryo = KowasemonoService.teppo(mono.id, butai)
+					if ryo > 0 then
+						kekka.mono[mono.id] = math.round(ryo * 10) / 10
 					end
 				end
 			end
@@ -2095,6 +2121,11 @@ local function registerDebugCommands()
 end
 
 function TobidoguService.start()
+	-- 撃てる隊（構えて斉射する。雨で撃てない間は刀の隊）は、壊せる物を遠くの押す力で削らない（#564）
+	KowasemonoService.setUteruProvider(function(butaiId: string): boolean
+		local jotai = TobidoguService.jotaiOf(butaiId)
+		return jotai ~= nil and jotai ~= "Ame"
+	end)
 	local created = Instance.new("Folder")
 	created.Name = Tobidogu.FOLDER
 	created.Parent = ReplicatedStorage

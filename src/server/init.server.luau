@@ -36,6 +36,7 @@ local TochakuService = require(Services:WaitForChild("TochakuService"))
 local ShohaiService = require(Services:WaitForChild("ShohaiService"))
 local DankaiService = require(Services:WaitForChild("DankaiService"))
 local TsuijuService = require(Services:WaitForChild("TsuijuService"))
+local KowasemonoService = require(Services:WaitForChild("KowasemonoService"))
 local HeikiService = require(Services:WaitForChild("HeikiService"))
 local IkikiService = require(Services:WaitForChild("IkikiService"))
 local EngunMonService = require(Services:WaitForChild("EngunMonService"))
@@ -123,6 +124,8 @@ SerifuService.start()
 DankaiService.start()
 -- 助けた後にリーダーへ付いてくる人物（#159）。済んだ段を DankaiService から受けるので、その後に始める
 TsuijuService.start()
+-- 壊せる物を攻撃の的にする口（#564。兵器・灯・罠の置物が登録する）
+KowasemonoService.start()
 -- 攻城兵器（#244）。段の番を DankaiService から読み、働いたら段へ知らせるので、その後に始める
 HeikiService.start()
 -- 持ち場を行き来する将（#452）。着いた時の知らせを援軍の門が受ける

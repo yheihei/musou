@@ -121,6 +121,8 @@ export type SemeKotai = {
 	machi: number,
 	tsuigeki: string?,
 	kosen: boolean?,
+	-- 個体の部隊 ID（的の eraberu に渡す。#564）
+	butai: string?,
 }
 
 -- 斬りかかられる単騎の上忍の個体（semeOf）。id はキャラクター ID
@@ -132,6 +134,8 @@ export type SemeMato = {
 	-- この上忍へ同時に斬りかかる数の上限（省くと Kogekisha。Kogekisha より多くはしない）。部隊を率いる敵軍の将への
 	-- 近くの味方の加勢（#102。Engun 節の HeiWaku）に使う
 	waku: number?,
+	-- この的へ斬りかかってよい個体か（個体の部隊 ID を受ける。#564 の壊せる物は、壊しに来る隊の個体だけ）。省くと誰でも
+	eraberu: ((butai: string?) -> boolean)?,
 }
 
 local Tanki = {}
@@ -327,6 +331,7 @@ end
 -- - 部隊が将を追っている個体戦の相手を持つ個体（kosen。#113）は、ほかの続ける個体まで入れた後の、追う将の枠の空きにだけ入る
 --   （選べる距離・見通しはほかの個体と同じ。近い順）。ほかの将の枠には入らない（選ばれなければ今の個体戦を続ける）
 -- - 的に waku があれば、その上忍へ斬りかかる数の上限は Kogekisha の代わりに waku（Kogekisha を超えない。#102 の近くの味方の加勢）
+-- - 的に eraberu があれば、それが true を返す部隊の個体だけがその的を選ぶ・続ける・追う（#564 の壊せる物）
 -- - ほかの個体は、相手の軍の上忍のうち SearchRange 以内で見通せて、斬りかかる数が Kogekisha 未満の上忍を選ぶ。上忍に近い個体
 --   から順に（同じ距離なら個体の名前、上忍の ID の順）。続けられなかった個体は、その上忍を外して選ぶ（GiveUp で替える）
 -- - 見通せるのは、mitooshi（道の障壁の壁が無いか）に加えて、iwa（軍ごとの、その軍を止める落石の岩の並び）を渡せば、個体の軍の
@@ -391,6 +396,9 @@ function Tanki.semeOf(
 			continue
 		end
 		local target = matoById[ima]
+		if target and target.eraberu and not target.eraberu(item.butai) then
+			target = nil
+		end
 		local there = if target and target.gun ~= item.gun then { x = target.x, z = target.z } else nil
 		if target and Kotaisen.tsuzukeru({ x = item.x, z = item.z }, there, item.machi, mitooshiOf(item.gun), z) then
 			table.insert(tsuzuke, { kotai = item, mato = target, distance = distanceOf(item, target) })
@@ -414,6 +422,9 @@ function Tanki.semeOf(
 	for _, item in kotai do
 		local saki = item.tsuigeki
 		local target = if saki then matoById[saki] else nil
+		if target and target.eraberu and not target.eraberu(item.butai) then
+			target = nil
+		end
 		if not target or target.gun == item.gun or (not item.kosen and item.ima == saki) or nozoku[item.id] == saki then
 			continue
 		end
@@ -456,7 +467,11 @@ function Tanki.semeOf(
 			continue
 		end
 		for _, target in mato do
-			if target.gun == item.gun or nozoku[item.id] == target.id then
+			if
+				target.gun == item.gun
+				or nozoku[item.id] == target.id
+				or (target.eraberu ~= nil and not target.eraberu(item.butai))
+			then
 				continue
 			end
 			local distance = distanceOf(item, target)

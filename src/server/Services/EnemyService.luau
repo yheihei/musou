@@ -463,6 +463,12 @@ export type TankiMato = {
 	ataru: (butaiId: string, origin: Vector3, model: Model) -> boolean,
 	-- この的へ同時に斬りかかる数の上限（省くと Tanki 節の Kogekisha。部隊を率いる敵軍の将への加勢は Engun 節の HeiWaku。#102）
 	waku: number?,
+	-- 的の外側までの水平の半径（#564 の壊せる物。大きいので、立ち位置と斬りの届く距離を中心でなく外側から測る）。省くと 0
+	-- （将と守る人物は今までどおり中心で測る）
+	haba: number?,
+	-- この的へ斬りかかってよい個体か（個体の部隊 ID を受ける。#564 の壊せる物は、壊しに来る隊の個体だけ。Tanki.semeOf）。
+	-- 省くと誰でも
+	eraberu: ((butaiId: string?) -> boolean)?,
 }
 
 -- 追跡を絞る部隊の様子（setTsuisekiProvider で登録した関数が返す。#134 の比べる設定）
@@ -709,9 +715,10 @@ local zoenProvider: ((butaiId: string) -> boolean)? = nil
 local mochibaProvider: ((butaiId: string) -> MochibaInfo?)? = nil
 -- 斬りかかられる単騎の上忍の個体の一覧を返す関数（JoninKotaiService が登録する。#102）
 local tankiProvider: (() -> { TankiMato })? = nil
--- 斬りかかられる守る人物（付いてくる人物）の体の一覧を返す関数（TsuijuService が登録する。#159 の PM判断 2026-11-21）。
--- 単騎の上忍の個体と同じ的（TankiMato）として、同じ決まり（Tanki.semeOf）で斬りかかる
-local goeiProvider: (() -> { TankiMato })? = nil
+-- 単騎の上忍の個体のほかに斬りかかられる的の一覧を返す関数（名前ごとに何本でも。#564）。守る人物（付いてくる人物）の体
+-- （名前 Goei。TsuijuService が登録する。#159 の PM判断 2026-11-21）と、壊せる物（名前 Kowasemono。KowasemonoService が
+-- 登録する。#564）。単騎の上忍の個体と同じ的（TankiMato）として、同じ決まり（Tanki.semeOf）で斬りかかる
+local matoProviders: { [string]: () -> { TankiMato } } = {}
 -- 部隊 ID から、その部隊が追っている相手の軍の将のキャラクター ID を引く関数（きっかけの敵将を追う伏兵部隊。FukuheiService が
 -- 登録する。#113）。追っていなければ nil を返す
 local tsuigekiProvider: ((butaiId: string) -> string?)? = nil
@@ -1663,7 +1670,8 @@ local function semeru(enemy: Enemy, seme: Seme, mato: TankiMato, now: number)
 	local target = root.Position
 	local here = { x = position.X, z = position.Z }
 	local center = { x = target.X, z = target.Z }
-	local range = enemy.def.AttackRange
+	-- 大きい的（#564 の壊せる物）は、外側の半径 haba の分だけ遠くから届く
+	local range = enemy.def.AttackRange + (mato.haba or 0)
 	local standOff = range - STAND_OFF_MARGIN - ARRIVAL_GAP
 	local goal =
 		EnemySpacing.goal(here, enemy.radius, center, standOff, neighborsOf(enemy, false, nil, root.Parent), enemy.spin)
@@ -1703,17 +1711,8 @@ local function semeru(enemy: Enemy, seme: Seme, mato: TankiMato, now: number)
 		local jibun = { x = origin.X, z = origin.Z }
 		local aitePoint = { x = there.X, z = there.Z }
 		if
-			not Kotaisen.todoku(jibun, aitePoint, def.AttackRange, mitooshiOf(enemy.gun))
-			or not Fumikomi.todoku(
-				origin.X,
-				origin.Z,
-				look.X,
-				look.Z,
-				there.X,
-				there.Z,
-				def.AttackRange,
-				def.KiruKakudo
-			)
+			not Kotaisen.todoku(jibun, aitePoint, range, mitooshiOf(enemy.gun))
+			or not Fumikomi.todoku(origin.X, origin.Z, look.X, look.Z, there.X, there.Z, range, def.KiruKakudo)
 		then
 			return false
 		end
@@ -2233,6 +2232,7 @@ local function assignSeme(
 			machi = if seme and not kosen then now - seme.since else 0,
 			tsuigeki = tsuigeki,
 			kosen = if kosen then true else nil,
+			butai = enemy.butai,
 		})
 		byName[enemy.model.Name] = enemy
 	end
@@ -2242,7 +2242,10 @@ local function assignSeme(
 	local semeMato: { Tanki.SemeMato } = {}
 	for _, mato in matos do
 		local q = mato.root.Position
-		table.insert(semeMato, { id = mato.id, gun = mato.gun, x = q.X, z = q.Z, waku = mato.waku })
+		table.insert(
+			semeMato,
+			{ id = mato.id, gun = mato.gun, x = q.X, z = q.Z, waku = mato.waku, eraberu = mato.eraberu }
+		)
 	end
 	-- 見通しは道の障壁の壁と、個体の軍を止める落石の岩（#114）
 	local kekka = Tanki.semeOf(list, semeMato, shohekiMitooshi(), nil, nil, iwaByGun)
@@ -2535,12 +2538,20 @@ local function thinkOnce(now: number)
 			matos = result
 		end
 	end
-	-- 守る人物の体（#159）も同じ的に足す（表は写して、登録した側の表を書き換えない）
-	local goei = goeiProvider
-	if goei then
-		local ok, result = pcall(goei)
+	-- 守る人物の体（#159）と壊せる物（#564）も同じ的に足す（表は写して、登録した側の表を書き換えない。名前の順）
+	local namae: { string } = {}
+	for name in matoProviders do
+		table.insert(namae, name)
+	end
+	table.sort(namae)
+	local utsushita = false
+	for _, name in namae do
+		local ok, result = pcall(matoProviders[name])
 		if ok and type(result) == "table" and #result > 0 then
-			matos = table.clone(matos)
+			if not utsushita then
+				matos = table.clone(matos)
+				utsushita = true
+			end
 			for _, mato in result do
 				table.insert(matos, mato)
 			end
@@ -2552,10 +2563,10 @@ local function thinkOnce(now: number)
 	end
 	-- 位置 position から SearchRange 以内で見通せる（道の障壁の壁と、軍 gun を止める落石の岩の向こうでない）、軍 gun の相手の軍の
 	-- 単騎の上忍の個体がいるか
-	local function matoChikaku(gun: Gun.Gun, position: Vector3): boolean
+	local function matoChikaku(gun: Gun.Gun, position: Vector3, butaiId: string?): boolean
 		local mitooshi = mitooshiOf(gun)
 		for _, mato in matos do
-			if mato.gun ~= gun then
+			if mato.gun ~= gun and (not mato.eraberu or mato.eraberu(butaiId)) then
 				local q = mato.root.Position
 				if
 					horizontalDistance(position, q) <= Config.Zensen.SearchRange
@@ -2627,7 +2638,9 @@ local function thinkOnce(now: number)
 				-- （窓口の SetKosenAggro false の間は、交戦中の部隊の個体は狙わない）
 				local range = Config.EnemyAI.AggroRange
 				local kosen = kosenOf(enemy.butai) ~= nil
-				local chikaku = not kosen and enemy.butai ~= nil and matoChikaku(enemy.gun, enemy.root.Position)
+				local chikaku = not kosen
+					and enemy.butai ~= nil
+					and matoChikaku(enemy.gun, enemy.root.Position, enemy.butai)
 				if kosen then
 					range = if kosenAggro then Config.Zensen.AggroRange else 0
 				elseif chikaku then
@@ -3436,7 +3449,13 @@ end
 -- 斬りかかられる守る人物の体の一覧を返す関数を登録する（nil で外す。TsuijuService が登録する。#159）。単騎の上忍の個体と
 -- 同じく、相手の軍の部隊の下忍の個体のうち、個体戦の相手もプレイヤーも持たない個体が、近くの体へ Tanki 節の Kogekisha 体まで斬りかかる
 function EnemyService.setGoeiProvider(provider: (() -> { TankiMato })?)
-	goeiProvider = provider
+	EnemyService.setMatoProvider("Goei", provider)
+end
+
+-- 単騎の上忍の個体のほかに斬りかかられる的の一覧を返す関数を、名前 name で登録する（nil で外す。#564。何本でも）。
+-- 守る人物の体（Goei）と壊せる物（Kowasemono）が使う
+function EnemyService.setMatoProvider(name: string, provider: (() -> { TankiMato })?)
+	matoProviders[name] = provider
 end
 
 -- 斬りかかられる単騎の上忍の個体の一覧を返す関数を登録する（nil で外す。JoninKotaiService が登録する。#102）。相手の軍の部隊の

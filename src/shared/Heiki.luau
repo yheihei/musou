@@ -18,13 +18,9 @@
 --   #244 の PM判断 2026-12-03 20:15）。兵器を守っている間、手前の拠点で待つ代わりに兵器のそばで護衛する（#346。Hoshin.luau の
 --   「兵器を守る」「護衛」。離れた所で交戦していても切り上げて兵器へ向かい、そばにとどまって、兵器に近づいた相手と戦う）
 -- - 両軍が兵器へ向かうのは、守っている間と、次に進めた時に出る間（mukauKa）
--- - ダメージ（damageOf）は、壊しに来る部隊のうち、兵器から KogekiKyori スタッド以内にいる部隊の兵数で決める
---   （兵 1 人あたり毎秒 DamagePerHei）。相手の部隊と交戦していても同じ（#244 の PM判断 2026-12-03 20:15。前は交戦している隊を
---   0 倍にしていて、放っておいても壊されなかった）。プレイヤーや味方の部隊が、壊しに来る隊の兵を減らせば減りが遅くなる。
---   隊が全滅していれば MamoruByo 秒で働く。部隊を失った上忍だけでは壊せない
--- - 壊しに来る隊が、その兵器を護衛している隊（守りに来る隊のうち護衛の判断で動いている隊）と交戦している間だけ、その隊の
---   ダメージに GoeiChuBairitsu を掛ける（欄 goeiChu。#346 の PM判断 2026-12-05 17:15「護衛が着いて戦っても放置と同じ秒で
---   壊れ、護衛が見た目だけ」）。護衛が着く前・護衛のいない兵器・護衛でない隊との交戦は今までどおり。兵器・人物・ステージで分けない
+-- - ダメージは、敵に狙われて攻撃が当たった時だけ（#564。親 #559）。兵器を守っている間、壊しに来る部隊の近くの下忍の個体の斬り・
+--   鉄砲の斉射・遠くの押す力で減る（決まりと計算は Kowasemono.luau、当てるのは KowasemonoService、渡すのは HeikiService）。
+--   隊がいなければ・斬っていなければ減らない。隊が全滅していれば MamoruByo 秒で働く。部隊を失った上忍だけでは壊せない
 -- - 耐久が上限の KikiRate 以下になったら、出るたびに 1 回だけ危機を知らせる（Kiki。画面は「<名前>が危ない！ 救援を」の札）
 -- - 働き（hataraki。並べた順に起こす）
 --   | shurui | 起きること |
@@ -155,9 +151,9 @@ export type Nyuryoku = {
 -- Deta は出た（出し直しも）、Hataraita は働いた、Kowasareta は壊された、Kiki は耐久が減って危ない、Owari は片付けた
 export type Dekigoto = "Deta" | "Hataraita" | "Kowasareta" | "Kiki" | "Owari"
 
--- 壊しに来る部隊 1 つ。heisu は兵数、kyori は兵器までの水平の距離。id（部隊 ID）・kosen（相手の部隊と交戦しているか）・
--- aite（交戦の相手の部隊 ID を「,」でつないだもの。#346）・goei（この兵器を護衛する判断で動いているか。守りに来る部隊だけ）は
--- 窓口に出すための欄で、ダメージの計算は見ない（HeikiService は、守りに来る部隊も同じ形で窓口に出す）
+-- 兵器に関わる部隊 1 つ（窓口に出すための形。HeikiService は、守りに来る部隊も同じ形で出す）。heisu は兵数、kyori は兵器までの
+-- 水平の距離、id は部隊 ID・kosen は相手の部隊と交戦しているか・aite は交戦の相手の部隊 ID を「,」でつないだもの（#346）・
+-- goei はこの兵器を護衛する判断で動いているか（守りに来る部隊だけ）
 export type Kogekite = {
 	heisu: number,
 	kyori: number,
@@ -165,8 +161,6 @@ export type Kogekite = {
 	kosen: boolean?,
 	aite: string?,
 	goei: boolean?,
-	-- 壊しに来る部隊が、この兵器を護衛している隊と交戦しているか（damageOf が倍率を掛ける。#346）
-	goeiChu: boolean?,
 }
 
 local Heiki = {}
@@ -494,19 +488,6 @@ function Heiki.setNokori(state: State, value: number): boolean
 	return true
 end
 
--- 壊しに来る部隊の一覧 list が、dt 秒の間に兵器へ与えるダメージ（範囲の中の隊の兵数に比例。交戦していても同じ）。
--- 兵器を護衛している隊と交戦している隊（goeiChu）の分だけ、GoeiChuBairitsu を掛ける（#346）
-function Heiki.damageOf(list: { Kogekite }, dt: number, params: Params?): number
-	local p = params or Config.Heiki
-	local heisu = 0
-	for _, kogekite in list do
-		if kogekite.kyori <= p.KogekiKyori and kogekite.heisu > 0 then
-			heisu += if kogekite.goeiChu then kogekite.heisu * p.GoeiChuBairitsu else kogekite.heisu
-		end
-	end
-	return heisu * p.DamagePerHei * dt
-end
-
 -- 着弾 (x, z) で倒す体（#345。候補の並び mato の番号を、着弾に近い順に utsu.kazu 個まで）。倒すのは、兵器を持つ軍 mochinushi の
 -- 相手の軍の、下忍の個体（shurui が Genin）で、着弾から utsu.hankei 以内の体だけ。味方の軍の体・将の体・遠い体は選ばない
 function Heiki.ataruOf(utsu: Utsu, x: number, z: number, mato: { Mato }, mochinushi: string): { number }
@@ -596,16 +577,6 @@ function Heiki.yoseOf(
 		return erabi.x, erabi.z, #kouho
 	end
 	return erabiX, erabiZ, #kouho
-end
-
--- 壊しに来る部隊の交戦の相手の部隊 ID の一覧 aiteList に、この兵器を護衛している隊（goeiIds の ID）がいるか
-function Heiki.goeiChuKa(aiteList: { string }, goeiIds: { [string]: boolean }): boolean
-	for _, id in aiteList do
-		if goeiIds[id] then
-			return true
-		end
-	end
-	return false
 end
 
 -- 兵器を出し直した時に、壊しに来る隊を出し直す兵数（#267）。moto は配置の兵数、kaisu はその兵器が壊された回数（1 回目の

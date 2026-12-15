@@ -217,6 +217,8 @@ local kosenLostListeners: { KosenLostListener } = {}
 local kotaiProvider: ((butaiId: string) -> Kotaisen.Kotai)? = nil
 -- 部隊 ID から、最後の間隔にその部隊が削った単騎の上忍の数を引く関数（JoninService が登録する。#102）。無ければ 0
 local tankiSuProvider: ((butaiId: string) -> number)? = nil
+-- 部隊 ID から、その部隊が遠くの計算で押す力を向けている壊せる物の数を引く関数（KowasemonoService が登録する。#564）。無ければ 0
+local monoSuProvider: ((butaiId: string) -> number)? = nil
 -- 部隊を外す前に呼ぶ関数（軍団の帳簿を使う間だけ GundanService が登録する）
 local removeHook: RemoveHook? = nil
 -- 部隊 ID から引く表示名。部隊を外しても残し（迎え撃ちの行き先がしばらく名前で引く）、片付けで消す。
@@ -873,6 +875,12 @@ function ButaiService.setTankiSuProvider(provider: (butaiId: string) -> number)
 	tankiSuProvider = provider
 end
 
+-- 部隊 ID から、その部隊が遠くの計算で押す力を向けている壊せる物（兵器・灯・罠の置物）の数を引く関数を登録する
+-- （KowasemonoService が登録する。#564）。交戦の計算は、押す力を相手の部隊・将・物の数で等しく分ける（物も将と同じ 1 つに数える）
+function ButaiService.setMonoSuProvider(provider: ((butaiId: string) -> number)?)
+	monoSuProvider = provider
+end
+
 -- 交戦の計算の損害を、出ていない兵で受けきれずに出ている個体が受けるときに呼ぶ関数を登録する。部隊 ID・軍・個体が受ける数・
 -- 交戦の最初の相手の部隊 ID（計算の前の）を受け取る。個体の撃破・秘計・changeHeisu の減少では呼ばない。決着した交戦の最後の
 -- 損害でも呼ぶ（相手が1つも残らなければ aiteOf は nil で、兵数 0 の部隊もまだ消していない）。
@@ -1421,9 +1429,26 @@ local function tankiSuOf(id: string): number
 	return 0
 end
 
+-- 部隊が遠くの計算で押す力を向けている壊せる物の数（関数が無いか、失敗したら 0。#564）
+function ButaiService.monoSuOf(id: string): number
+	local provider = monoSuProvider
+	if provider then
+		local ok, result = pcall(provider, id)
+		if ok and type(result) == "number" then
+			return result
+		end
+	end
+	return 0
+end
+
+-- 部隊が最後の間隔に削った単騎の上忍の数（#102。KowasemonoService が、押す力のうち物へ向ける割合を決めるのに使う。#564）
+function ButaiService.tankiSuOf(id: string): number
+	return tankiSuOf(id)
+end
+
 -- 交戦の計算に渡す部隊の片側の様子。軍の強さは交戦の計算の倍率（Kosen 節の GunStrength。味方軍 0.9）で、近くで斬り合う
 -- 個体どうしの1撃の倍率（Zensen 節の GunStrength。GeninKotaiService）とは別。tankiSu は、押す力のうち単騎の上忍へ向けた分を
--- 除くための、その部隊が削った将の数（#102）
+-- 除くための、その部隊が削った将の数（#102）に、遠くの計算で押す力を向けている壊せる物の数を足したもの（#564。物も 1 つに数える）
 local function sideOf(butai: Butai.Butai, fraction: number): Kosen.Side
 	return {
 		heisu = butai.heisu,
@@ -1432,7 +1457,7 @@ local function sideOf(butai: Butai.Butai, fraction: number): Kosen.Side
 		strength = Config.Kosen.GunStrength[butai.gun],
 		shihaiArea = ButaiService.shihaiAreaOf(butai),
 		setsudan = ButaiService.heitanSetsudanOf(butai),
-		tankiSu = tankiSuOf(butai.id),
+		tankiSu = tankiSuOf(butai.id) + ButaiService.monoSuOf(butai.id),
 	}
 end
 
@@ -1461,7 +1486,8 @@ end
 
 -- 部隊が今の部隊どうしの交戦で押す力を向けている相手の部隊の数。自分と相手の計算の担当（個体戦の相手を持つ個体を除いた兵。
 -- Kotaisen.tantoOf）がどちらも 1 以上の相手（Kosen.senjoPush が押す力を分ける相手）。交戦していないか、自分の計算の担当が 0 なら 0。
--- JoninService が、部隊の押す力のうち単騎の上忍へ向ける割合を決めるのに使う（#102 の PM判断 2026-10-28 11:45。Kosen.wariaiOf）
+-- JoninService が、部隊の押す力のうち単騎の上忍へ向ける割合を決めるのに使う（#102 の PM判断 2026-10-28 11:45。Kosen.wariaiOf）。
+-- 遠くの計算で押す力を向けている壊せる物（#564。monoSuOf）も、相手の 1 つに数えて足す（将へ向ける分が物の分だけ減る）
 function ButaiService.kosenAiteSuOf(id: string): number
 	local butai = find(id)
 	if not butai or Kotaisen.tantoOf(butai.heisu, kotaiOf(id)) < 1 then
@@ -1474,7 +1500,7 @@ function ButaiService.kosenAiteSuOf(id: string): number
 			count += 1
 		end
 	end
-	return count
+	return count + ButaiService.monoSuOf(id)
 end
 
 -- 出撃して残っているメンバーの水平の位置（遠くの交戦の倍率 Enkei.baiAt に渡す。#563）
