@@ -106,6 +106,7 @@ local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Tobidogu = require(ReplicatedStorage.Shared.Tobidogu)
+local Enkei = require(ReplicatedStorage.Shared.Enkei)
 local Saegiri = require(script.Parent.Parent.Combat.Saegiri)
 local SogekiMoji = require(script.Parent.Parent.Combat.SogekiMoji)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
@@ -294,6 +295,8 @@ local kumiNakami = ""
 -- 出撃した時刻（os.clock）と、斉射の記録
 local hajime = 0
 local kiroku: { Kekka } = {}
+-- 部隊ごとに、遠くの倍率を掛けた鉄砲の兵の損害の持ち越した端数（#569）
+local heisuHasuOf: { [string]: number } = {}
 
 -- 天気が雨か（#404）。天気の状態（TenkiService。雨へ切り替わって降り出した後）を読む。読む口はここだけで、雨で撃てるかの
 -- 決まりは Tobidogu.uteru。窓口の SetTobidoguAme が true の間も雨として扱う
@@ -504,6 +507,18 @@ local function publishMinimap()
 	if target then
 		target:SetAttribute(Tobidogu.MINIMAP_ATTRIBUTE, bairitsu.minimap)
 	end
+end
+
+-- 出撃して残っているメンバーの水平の位置（遠くの倍率 Enkei.baiAt に渡す。#569。JoninService・ButaiService と同じ）
+local function enkeiPoints(): { Enkei.Point }
+	local points = {}
+	for _, member in StageService.getMembers() do
+		local root = member.Character and member.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			table.insert(points, { x = root.Position.X, z = root.Position.Z })
+		end
+	end
+	return points
 end
 
 -- 倒れていない出撃メンバーと、その体の根元
@@ -764,6 +779,8 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 	local sumi: { [any]: boolean } = {}
 	-- 出ていない兵へまだ与えられる損害。見せない隊のデータの斉射は合計 DataSongai まで（#504。帯の本数で強さが変わらない）
 	local songaiNokori = if tai.miseta then math.huge else shurui.DataSongai
+	-- 遠くの将と部隊への損害の倍率（#569。受ける側の位置。個体の出る距離は 1）
+	local points = enkeiPoints()
 	for index, sen in tai.sen do
 		-- プレイヤーは、切る前の帯の中にいて当たらなかった時も、遮られたと記録する（帯は遮る物の手前で切ってある）
 		local motoSen = tai.moto[index] or sen
@@ -836,6 +853,7 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 						reaction = shurui.Reaction,
 						origin = senMoto,
 						force = 0,
+						songaiBai = Enkei.baiAt(jonin.position, points),
 					}, `Tobidogu:{butai.id}`)
 					if ataeta > 0 then
 						kekka.sho += 1
@@ -869,11 +887,17 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 				and Tobidogu.obiNoNaka(sen, other.position.x, other.position.z, params.ButaiHankei)
 				and not saegirareru(sx, sz, other.position.x, other.position.z)
 			then
-				local loss =
+				-- 斉射の上限は掛ける前の量で数え、減らす兵は遠くの倍率を掛けて端数を部隊ごとに持ち越す（#569）
+				local songai =
 					Tobidogu.heisuSongai(shurui, other.heisu - GeninKotaiService.countOf(other.id), songaiNokori)
-				if loss > 0 and ButaiService.changeHeisu(other.id, -loss) then
-					kekka.heisu += loss
-					songaiNokori -= loss
+				if songai > 0 then
+					songaiNokori -= songai
+					local loss
+					loss, heisuHasuOf[other.id] =
+						Enkei.heisuOf(songai, Enkei.baiAt(other.position, points), heisuHasuOf[other.id])
+					if loss > 0 and ButaiService.changeHeisu(other.id, -loss) then
+						kekka.heisu += loss
+					end
 				end
 			end
 		end
@@ -1152,7 +1176,8 @@ local function sogekiUtsu(sogeki: Sogeki)
 		return
 	end
 	local mae = mato.health
-	local damage = Tobidogu.sogekiDamageOf(shurui, mato.stats.MaxHealth)
+	-- 遠くの将への損害の倍率（#569）
+	local damage = Tobidogu.sogekiDamageOf(shurui, mato.stats.MaxHealth) * Enkei.baiAt(mato.position, enkeiPoints())
 	JoninService.setHealth(mato.id, mae - damage, nil, `Sogeki:{sogeki.teigi.id}`)
 	sogekiNokosu(sogeki, {
 		kekka = "Mato",
@@ -1510,6 +1535,7 @@ local function reset(stageId: string?)
 	table.clear(kashiraHokaOf)
 	table.clear(midareMade)
 	table.clear(kiroku)
+	table.clear(heisuHasuOf)
 	table.clear(sogekiList)
 	for _, sogeki in kataSogekiOf do
 		SogekiMoji.kesu(sogeki.moji)

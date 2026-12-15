@@ -185,6 +185,8 @@ export type Hit = {
 	-- 当たりの種類（Attack・ChargeKogeki・GuardCounter・Ougi・Hikei）。敵のガードで防げるかを決める（Config.luau の TekiGuard 節の Fusegu。#108）。
 	-- 省くと防がない
 	kogeki: string?,
+	-- 防御で軽くした後の量に掛ける倍率（遠くの飛び道具の当たり。Enkei.baiAt。#569）。省くと 1
+	songaiBai: number?,
 }
 
 -- 毒の中身
@@ -821,7 +823,7 @@ function JoninService.damage(
 	if hit and fusegu and fusegu(id, hit, attacker) then
 		return 0, false, true
 	end
-	local amount = Jonin.damageOf(jonin, power)
+	local amount = Jonin.damageOf(jonin, power) * math.clamp(if hit and hit.songaiBai then hit.songaiBai else 1, 0, 1)
 	JoninService.setHealth(id, jonin.health - amount, attacker, moto)
 	damagedEvent:Fire(id, amount, hit, attacker)
 	return amount, Jonin.isDefeated(jonin)

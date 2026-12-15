@@ -24,6 +24,19 @@ test("Bai 1 なら距離によらず 1。範囲の外の Bai と逆さの距離�
 	expect(Enkei.baiOf(0 / 0, P)).toBeNear(0.3, 1e-9)
 end)
 
+test("整数の損害は端数を持ち越して倍率どおりに減らす", function()
+	local hasu, total = 0, 0
+	for _ = 1, 10 do
+		local whole
+		whole, hasu = Enkei.heisuOf(2, 0.25, hasu)
+		total += whole
+	end
+	expect(total).toBe(5)
+	expect(hasu).toBe(0)
+	expect(Enkei.heisuOf(2, 1, 0.9)).toBe(2)
+	expect(Enkei.heisuOf(0, 0.3, 0.5)).toBe(0)
+end)
+
 test("いちばん近いメンバーで決める", function()
 	local points = { { x = 300, z = 0 }, { x = 0, z = 130 } }
 	expect(Enkei.baiAt({ x = 0, z = 0 }, points, P)).toBeNear(1 + (0.3 - 1) * 0.25, 1e-9)
