@@ -21,10 +21,12 @@ local YOHAKU = 10
 local JI_OKISA = 100
 local ATSUSA = 0.05
 -- 字の太さ、字の縁（白い光の縁）の太さと透明度、明るさ（SurfaceGui の Brightness）
-local FUTOSA = Enum.FontWeight.Bold
-local FUCHI = 2
-local FUCHI_TOUMEI = 0.4
-local AKARUSA = 2
+local FUTOSA = Enum.FontWeight.Heavy
+local FUCHI = 3
+local FUCHI_TOUMEI = 0.25
+local AKARUSA = 2.5
+-- 札の 1 辺の、字の大きさ（Okisa）に対する倍率（字は余白のぶん札より小さく写るので、棒の画の字と同じ大きさに見える値）
+local FUDA_BAI = 1.4
 -- 窓・字・縁の名前
 local MADO = "Mado"
 local JI = "Ji"
@@ -96,7 +98,7 @@ end
 
 -- 部品 part を字 ji の札にする（大きさは Kata 節の Moji の Okisa。まだ見せない）
 function MojiSho.haru(part: BasePart, ji: string)
-	local okisa = Config.Kata.Moji.Okisa
+	local okisa = Config.Kata.Moji.Okisa * FUDA_BAI
 	part.Size = Vector3.new(okisa, okisa, ATSUSA)
 	part.Transparency = 1
 	menOf[part] = {
