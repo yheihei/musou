@@ -128,8 +128,9 @@ end
 
 -- 地面で噴く粒。katachi は粒の元の値の並び（絵と、1 回に出す数）。出した所は deru で並べ、susumeru を毎フレーム呼ぶ
 export type Katachi = { atai: { [string]: any }, e: ArashiDogu.E?, kazu: number }
+-- deru の sokuchi が true なら、ichi の高さを出す時に地面で測り直す（測る数も 1 フレームに HITOKOMA まで。#553）
 export type Funki = {
-	deru: (ichi: Vector3, bai: number?) -> (),
+	deru: (ichi: Vector3, bai: number?, sokuchi: boolean?) -> (),
 	susumeru: () -> (),
 }
 function ArashiBuhin.funki(ba: Ba, daiKazu: number, katachi: { Katachi }): Funki
@@ -144,15 +145,19 @@ function ArashiBuhin.funki(ba: Ba, daiKazu: number, katachi: { Katachi }): Funki
 			table.insert(daiList, { dai = dai, tsubu = tsubu })
 		end)
 	end
-	local machi: { { ichi: Vector3, bai: number } } = {}
+	local machi: { { ichi: Vector3, bai: number, sokuchi: boolean } } = {}
 	local ban = 0
 	return {
-		deru = function(ichi: Vector3, bai: number?)
-			table.insert(machi, { ichi = ichi, bai = bai or 1 })
+		deru = function(ichi: Vector3, bai: number?, sokuchi: boolean?)
+			table.insert(machi, { ichi = ichi, bai = bai or 1, sokuchi = sokuchi == true })
 		end,
 		susumeru = function()
 			for _ = 1, math.min(#machi, HITOKOMA, #daiList) do
-				local tsugi = table.remove(machi, 1) :: { ichi: Vector3, bai: number }
+				local tsugi = table.remove(machi, 1) :: { ichi: Vector3, bai: number, sokuchi: boolean }
+				if tsugi.sokuchi then
+					local x, z = tsugi.ichi.X, tsugi.ichi.Z
+					tsugi.ichi = Vector3.new(x, ba.jimen(x, z), z)
+				end
 				ban = ban % #daiList + 1
 				local item = daiList[ban]
 				item.dai.CFrame = CFrame.new(tsugi.ichi + Vector3.new(0, 0.3, 0))

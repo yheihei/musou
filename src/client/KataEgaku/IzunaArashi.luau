@@ -3,13 +3,14 @@
 -- （Mitame の Kitsunebi）は前のまま、直線の中を青白い管狐の群れで埋める。主になる向きは「螺旋を描いて貫く」: 発射のたびに、
 -- 狐火の玉と同じ速さで管狐の頭の群れが螺旋に巻きながら直線を走り、通った跡に青い炎が噴き、先で弾ける。
 -- 締めは巨大な管狐の頭が直線を駆け抜け、直線の全体が一斉に燃える。溜めの間は、直線の上に狐火が灯って並ぶ（予告と絵の先読み）。
--- 直線の外（横。避ける所）には描かない。判定は壁で止まるので（Saegirareru）、見た目も手元から壁までにする。
+-- 直線の外（横。避ける所）には描かない。判定は壁で止まるので（Saegirareru）、見た目も、サーバーが投げる玉のために書く向きと
+-- 届く長さ（ShurikenMitame の KATA_NAGE_MUKI・KATA_NAGE_NAGASA。壁で止めた長さ）までにする。
 -- 宇迦（扇を横に払う橙の火）とは、細い一筋を前へ貫く螺旋と、青白い色で分ける
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Arashi = require(ReplicatedStorage.Shared.Arashi)
-local Ground = require(ReplicatedStorage.Shared.Ground)
+local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
 local ArashiBuhin = require(script.Parent.Parent.ArashiBuhin)
 local ArashiDogu = require(script.Parent.Parent.ArashiDogu)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
@@ -159,16 +160,24 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 		tenList[ban] = list
 	end
 	local tsugi: { number } = table.create(kai, 1)
-	local nozoku = Ground.excludedOf({ bamen.model })
+	local deteiru: { boolean } = table.create(kai * SUJI, false)
 	ArashiBuhin.hajimeru(ba, function(t: number, naka: Vector3)
 		local mae, migi = mukiOf(bamen.root)
 		-- 発射の時に、向きと壁までの長さを決める
 		for ban = 1, kai do
 			if hatsu[ban] == nil and t >= ba.jikoku[ban] then
-				local moto = naka + mae * MAE0 + Vector3.new(0, TAKASA, 0)
-				local hit = Ground.raycast(moto, mae * (ba.hankei - MAE0), nozoku, true)
-				local nagasa = if hit then math.max((hit.Position - moto).Magnitude - 0.5, 1) else ba.hankei - MAE0
-				hatsu[ban] = { at = ba.jikoku[ban], moto = moto, muki = mae, migi = migi, nagasa = nagasa }
+				local muki = bamen.model:GetAttribute(ShurikenMitame.KATA_NAGE_MUKI)
+				local todoku = bamen.model:GetAttribute(ShurikenMitame.KATA_NAGE_NAGASA)
+				local m = if typeof(muki) == "Vector3" and muki.Magnitude > 1e-3 then muki.Unit else mae
+				local moto = naka + m * MAE0 + Vector3.new(0, TAKASA, 0)
+				local nagasa = math.max((if type(todoku) == "number" then todoku else ba.hankei) - MAE0, 1)
+				hatsu[ban] = {
+					at = ba.jikoku[ban],
+					moto = moto,
+					muki = m,
+					migi = m:Cross(Vector3.new(0, 1, 0)),
+					nagasa = nagasa,
+				}
 			end
 		end
 		-- 溜めの狐火: 直線の上に手前から順に灯り、1 発目で消える
@@ -186,14 +195,9 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 				+ Vector3.new(0, TAKASA - 0.6 + 0.4 * math.sin(t * 4 + index * 2.1), 0)
 			ArashiDogu.fudaWoOku(dogu, item, ichi, KITSUNEBI_OKISA, 1 - 0.8 * deru, 0)
 		end
+		local dasu: { boolean } = table.create(kai * SUJI, false)
 		for ban = 1, kai do
 			local h = hatsu[ban]
-			for jun = 1, SUJI do
-				local item = suji[(ban - 1) * SUJI + jun]
-				if item then
-					item.tsubu.Enabled = false
-				end
-			end
 			if not h then
 				for _, item in atama[ban] do
 					ArashiDogu.fudaWoKakusu(item)
@@ -232,7 +236,7 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 					local item = suji[(ban - 1) * SUJI + jun]
 					if item then
 						item.dai.Position = rasenOf(math.max(saki, 0.1), keika * MAWARU + jun * math.pi)
-						item.tsubu.Enabled = true
+						dasu[(ban - 1) * SUJI + jun] = true
 					end
 				end
 			end
@@ -246,9 +250,15 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 				end
 				tsugi[ban] += 1
 				if saki < kyori + 0.25 * hayasa then
-					local x = h.moto + h.muki * kyori + h.migi * item.yoko
-					funki.deru(Vector3.new(x.X, ba.jimen(x.X, x.Z) + 0.3, x.Z), if item.saki then 1.5 else 1)
+					funki.deru(h.moto + h.muki * kyori + h.migi * item.yoko, if item.saki then 1.5 else 1, true)
 				end
+			end
+		end
+		-- 螺旋の筋の粒は、出す・止めるが変わった時だけ書く
+		for index, item in suji do
+			if dasu[index] ~= deteiru[index] then
+				deteiru[index] = dasu[index]
+				item.tsubu.Enabled = dasu[index]
 			end
 		end
 		funki.susumeru()

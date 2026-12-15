@@ -150,8 +150,7 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 			local item = tenList[tsugi]
 			tsugi += 1
 			if t < item.at + 0.25 then
-				local x = ichiOf(item.mae, 0, item.migi)
-				funki.deru(Vector3.new(x.X, ba.jimen(x.X, x.Z) + 0.3, x.Z))
+				funki.deru(ichiOf(item.mae, 0, item.migi), 1, true)
 			end
 		end
 		funki.susumeru()

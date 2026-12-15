@@ -240,8 +240,7 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 			local item = kemuriTen[tsugi]
 			tsugi += 1
 			if t < item.at + 0.25 then
-				local x = ichiOf(item.mae, item.migi, 0)
-				kemuri.deru(Vector3.new(x.X, ba.jimen(x.X, x.Z) + 0.3, x.Z))
+				kemuri.deru(ichiOf(item.mae, item.migi, 0), 1, true)
 			end
 		end
 		kemuri.susumeru()
