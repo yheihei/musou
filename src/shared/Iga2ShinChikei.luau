@@ -29,7 +29,7 @@ Iga2ShinChikei.KUKAKU = { sizeX = 800, sizeZ = 2000 }
 -- 東の端（x 896）は伊賀1 の地形の西の端（x 1976）から 1080
 Iga2ShinChikei.HANI = { minX = -960, maxX = 896, minZ = -1024, maxZ = 1792, soko = -12 }
 -- 区画の外の林の木の数の上限と、区画の縁から木を置かない距離、木を置く高さの上限
-Iga2ShinChikei.KI_KAZU = { Sugi = 200, Matsu = 70 }
+Iga2ShinChikei.KI_KAZU = { Sugi = 280, Matsu = 100 }
 Iga2ShinChikei.MORI_YOYU = 20
 Iga2ShinChikei.KI_TAKASA_MAX = 260
 -- 区画の中の地形の決め方（ShiroChikei.Settei）。野は、一の門（z 440）より南と、本丸の曲輪の北の端（z -468）より北の脱出路。

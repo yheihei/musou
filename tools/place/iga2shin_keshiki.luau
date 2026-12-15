@@ -33,7 +33,7 @@ local TAMESHI = false
 local Iga2ShinKeshiki = {}
 
 Iga2ShinKeshiki.PLACE_ID = 115094692564083
-Iga2ShinKeshiki.VERSION = "2026-12-15.1"
+Iga2ShinKeshiki.VERSION = "2026-12-15.2"
 Iga2ShinKeshiki.STAGE = "Iga2Shin"
 -- 林のフォルダ（区画の道具 iga2shin_kukaku.luau が置き直しのときに引き継ぐ）と、その印
 Iga2ShinKeshiki.FOLDER = "Keshiki"

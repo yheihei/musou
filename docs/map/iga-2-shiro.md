@@ -91,15 +91,15 @@
 
 本人の依頼「伊賀1 と同じく、伊賀2・3 を伊賀4 ぐらいのクオリティのマップに。見た目の話」。区画の外と中を Terrain で描く。城・門・拠点の配置と当たりは変えない。
 
-- 形は `src/shared/Iga2ShinChikei.luau`、区画の中の地面は伊賀3 と共通の `src/shared/ShiroChikei.luau`。置く道具は `tools/place/iga2shin_keshiki.luau`（版 `2026-12-15.1`）
+- 形は `src/shared/Iga2ShinChikei.luau`、区画の中の地面は伊賀3 と共通の `src/shared/ShiroChikei.luau`。置く道具は `tools/place/iga2shin_keshiki.luau`（版 `2026-12-15.2`）
 - 範囲は区画の中心から x -960〜896・z -1024〜1792（1276 塊）。北の端は伊賀3 の地形から 1068、東の端は伊賀1 の地形から 1080（ADR 0006 の 1024 以上）。北は壁の外 24 までなので、山は描かない
-- 区画の外: 東西に夜の尾根（近い尾根 105〜195、奥 180〜300。北の端へ向けて低くする）、南に丘と峰。林は杉 200・松 70
+- 区画の外: 東西に夜の尾根（近い尾根 105〜195、奥 180〜300。北の端へ向けて低くする）、南に丘と峰。林は杉 280・松 100（Codex の助言「塀越しに見える木を増やす」で 270 本から 380 本へ。木の数の上限は 475）
 - 区画の中: 歩く面は高さ 0 の平ら。城の外の野（一の門より南 z 446〜1000 と、本丸の北の脱出路 z -1000〜-474）は、通れる範囲の外に土手（高さ 7.5 前後）と林 86 本（杉 34・松 30・竹 22）。城の中は本丸が石畳、二の丸が砂と土、三の丸が土と砂の斑
 - 床 `Floor` と城の地面の板（`Shiro.Jimen`・`Shiro.Michi`）は透明にする（当たりは残す。前の値は Attribute `ShiroChikeiMae`）。区画を置き直すと、区画の道具が林 `Keshiki` を新しい区画へ移し、床と板をもう一度透明にする（Terrain の印 `Iga2ShinKeshikiNaka` がある時）
 - 野の帯の岩壁（道の障壁）は見えなくする（`Stages.luau` の Iga2Shin の `michiShohekiKakusuHani`。部品の両端が帯に入る岩壁だけ。当たりは同じ）。木の柵と城の中の岩壁は見せる
 - 道具の `MODE`: `check`（何も変えない）・`place`（林と地形）・`chikei`（地形だけ）・`buhin`（林だけ）・`remove`（林を `ServerStorage.Iga2ShinKeshikiHokan` へ移し、地形を消し、床と板の透明を戻す）。`TAMESHI = true` はテストプレイのサーバーで保存せずに試す
 - 描き終えると Terrain の Attribute `Iga2ShinKeshikiJotai` が `done`。印は `Iga2ShinKeshikiChikei`（版）・`Iga2ShinKeshikiChikeiHani`（範囲）
-- 2026-12-15 19:28 にプレースへ置いた（木 356・透明にした部品 22）
+- 2026-12-15 19:28 にプレースへ置いた（木 356・透明にした部品 22）。23:59 に林だけ置き直した（`MODE buhin`。木 466。前の林の控えは `ServerStorage.Iga2ShinKeshikiHokan.20261215-235901`）
 
 ## 変えていないもの
 
