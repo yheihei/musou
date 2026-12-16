@@ -58,8 +58,8 @@ export type Katachi = {
 	fudaPaddingX: number,
 }
 
--- 状態の札の種類（孤立・兵糧庫）と、札に書く文
-export type JotaiKind = "Koritsu" | "Hyoroko"
+-- 状態の札の種類（閉じた拠点・孤立・兵糧庫）と、札に書く文
+export type JotaiKind = "Tojita" | "Koritsu" | "Hyoroko"
 export type Jotai = {
 	kind: JotaiKind,
 	moji: string,
@@ -145,10 +145,14 @@ KoteiFuda.NAME_MIN = 28
 KoteiFuda.GAUGE_HEIGHT = 5
 KoteiFuda.GAUGE_MIN = 40
 
--- 拠点の状態の札。孤立していれば孤立、兵糧庫（兵站線が切れても孤立しない拠点）なら兵糧庫を、この順に返す。
+-- 拠点の状態の札。閉じていれば閉（配置の tojiru）、孤立していれば孤立、兵糧庫（兵站線が切れても孤立しない拠点）なら兵糧庫を、
+-- この順に返す。
 -- 文は名札の2行目の「孤立」（LabelSentaku.kyotenDetailParts）と、秘計の兵糧庫の名前（Hikei.luau）をそのまま使う
 function KoteiFuda.jotaiOf(parts: LabelSentaku.KyotenDetailParts, hyoroko: boolean): { Jotai }
 	local list: { Jotai } = {}
+	if parts.tojita then
+		table.insert(list, { kind = "Tojita", moji = parts.tojitaMoji })
+	end
 	if parts.koritsu then
 		table.insert(list, { kind = "Koritsu", moji = parts.koritsuMoji })
 	end

@@ -163,6 +163,8 @@ type Mochiba = {
 	ugoita: boolean,
 	-- 動き出した時刻（os.clock。窓口用）
 	ugoitaAt: number?,
+	-- 待つ間、拠点 kyoten の範囲に入った相手も迎え撃つか（配置の mochibaKyoten。本人 2026-12-16）
+	hani: boolean?,
 }
 
 -- 方針で動かす部隊の、配置で決めた方針と担当の拠点
@@ -411,13 +413,21 @@ end
 -- 戦線の並びの拠点のうち、配置の sensenMon の門が今閉じている拠点（#268）。門の無いステージ（isAki が nil）は開いているとみなす
 local function sensenTojitaOf(entry: Entry): { [string]: boolean }?
 	local sensenMon = entry.sensenMon
-	if not sensenMon then
+	local sensen = entry.sensen
+	if not sensenMon and not sensen then
 		return nil
 	end
 	local tojita: { [string]: boolean } = {}
 	local aru = false
-	for kyoten, mon in sensenMon do
+	for kyoten, mon in sensenMon or {} do
 		if MonService.isAki(mon) == false then
+			tojita[kyoten] = true
+			aru = true
+		end
+	end
+	-- 閉じた拠点（配置の tojiru。本人 2026-12-16）も、開くまで攻めずに並びの手前の拠点で待つ
+	for _, kyoten in sensen or {} do
+		if KyotenService.isTojita(kyoten) then
 			tojita[kyoten] = true
 			aru = true
 		end
@@ -472,6 +482,15 @@ local function mochibaInputOf(entry: Entry?): Butai.Point?
 	end
 	local zure = mochiba.zure
 	return { x = center.x + (if zure then zure.x else 0), z = center.z + (if zure then zure.z else 0) }
+end
+
+-- 判断に渡す、範囲に入った相手も迎え撃つ拠点（配置の mochibaKyoten。本人 2026-12-16。持ち場で待つ間だけ。ほかは nil）
+local function mochibaKyotenInputOf(entry: Entry?): string?
+	local mochiba = if entry then entry.mochiba else nil
+	if not mochiba or mochiba.ugoita or not mochiba.hani then
+		return nil
+	end
+	return mochiba.kyoten
 end
 
 -- 持ち場で待つ部隊 butaiId（配置の mochiba。#367）を動き出させる（段の効果 Ugokidasu。DankaiService）。次の判断から、配置の
@@ -613,13 +632,18 @@ end
 
 -- 迎え撃つ候補の部隊（兵数のある部隊。潜んでいる伏兵部隊は見つけられないので入れない。将へ走る増援の部隊（#181）と、交戦を待つ
 -- 付いてくる人物の部隊（#159）は交戦しないので入れない）。籠城の部隊（配置の rojo。#523）があれば、その担当の拠点のうち
--- 範囲の中にいる拠点を naka に添える（籠城の部隊は範囲の中の相手だけを迎え撃つ）
+-- 範囲の中にいる拠点を naka に添える（籠城の部隊は範囲の中の相手だけを迎え撃つ）。持ち場で待つ間に拠点の範囲の相手も
+-- 迎え撃つ部隊（配置の mochibaKyoten）の拠点も同じく添える
 local function tekiInputs(): { Hoshin.Teki }
 	local rojoKyoten: { string } = {}
 	for _, entry in entries do
 		local tanto = if entry.rojo then tantoInputOf(entry) else nil
 		if tanto and not table.find(rojoKyoten, tanto) then
 			table.insert(rojoKyoten, tanto)
+		end
+		local mochibaKyoten = mochibaKyotenInputOf(entry)
+		if mochibaKyoten and not table.find(rojoKyoten, mochibaKyoten) then
+			table.insert(rojoKyoten, mochibaKyoten)
 		end
 	end
 	local result = {}
@@ -1224,6 +1248,7 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 						sensen = entry.sensen,
 						sensenTojita = sensenTojitaOf(entry),
 						mochiba = mochibaInputOf(entry),
+						mochibaKyoten = mochibaKyotenInputOf(entry),
 					}
 					else nil
 			)
@@ -1332,6 +1357,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		sensen = entry.sensen,
 		sensenTojita = sensenTojitaOf(entry),
 		mochiba = mochibaInputOf(entry),
+		mochibaKyoten = mochibaKyotenInputOf(entry),
 		heiki = if entry.heiki and heikiProvider then heikiProvider(entry.heiki) else nil,
 		heikiMachi = if entry.sensen and heikiMachiProvider then heikiMachiProvider(butai.gun) else nil,
 		shoMokuhyo = if entry.sensen then shoMokuhyoOf(butai.gun) else nil,
@@ -1860,7 +1886,13 @@ local function onStarted(info: StageService.StartInfo)
 			sensenMon = butai.sensenMon,
 			heiki = butai.heiki,
 			mochiba = if butai.mochiba
-				then { kyoten = butai.kyoten, zure = butai.deruZure, ugoita = false, ugoitaAt = nil }
+				then {
+					kyoten = butai.kyoten,
+					zure = butai.deruZure,
+					ugoita = false,
+					ugoitaAt = nil,
+					hani = butai.mochibaKyoten,
+				}
 				else nil,
 			ikiki = if butai.ikiki then butai.id else nil,
 			rojo = butai.rojo,
@@ -2358,6 +2390,12 @@ function HoshinService.start()
 	-- 撤退か突破で行き先へ歩く単騎の上忍も、プレイヤーを狙わずに歩く先へ下がる（#102 の PM判断 2026-10-28 09:45 の2）
 	JoninKotaiService.setTettaiProvider(function(joninId: string): boolean
 		return HoshinService.isJoninTettaiIdo(joninId)
+	end)
+	-- 持ち場で待つ間に拠点の範囲の相手も迎え撃つ部隊（配置の mochibaKyoten）を率いる上忍の個体は、その拠点の範囲の中の相手も
+	-- 距離によらず狙う（本人 2026-12-16「中の櫓台に入った時点で敵対してほしい」）
+	JoninKotaiService.setMochibaKyotenProvider(function(joninId: string): string?
+		local butaiId = haichiButaiOf[joninId]
+		return if butaiId then mochibaKyotenInputOf(entries[butaiId]) else nil
 	end)
 	-- 撤退か突破で行き先へ動いている部隊と上忍は、拠点の攻める軍に数えない（時間に比例した減り・攻めている拠点の補充 B・救援が
 	-- 要るか。#134 の PM判断 2026-10-29 13:45）

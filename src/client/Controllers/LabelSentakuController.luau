@@ -110,6 +110,8 @@ local KOTEI_FUDA_CORNER = 2
 local JOTAI_IRO: { [KoteiFuda.JotaiKind]: { moji: Color3, fuchi: Color3 } } = {
 	Koritsu = { moji = HudIsho.Color.KoritsuMoji, fuchi = Color3.fromRGB(224, 65, 46) },
 	Hyoroko = { moji = HudIsho.Color.UsuKin, fuchi = HudIsho.Color.Kin },
+	-- 閉じた拠点（配置の tojiru）は、灰の文字と灰の縁
+	Tojita = { moji = Color3.fromRGB(215, 215, 215), fuchi = Color3.fromRGB(140, 140, 140) },
 }
 -- 名札と固定札の枠の左端の、軍の色（秘計の地点は旗の布と枠の色）の帯の幅（ピクセル）。文の行に重ねないよう、内側の左の余白
 -- （名札は PADDING、固定札は KoteiFuda の通常の形と省スペース版の paddingX の小さいほう）を超えない。
@@ -315,6 +317,7 @@ local function newKotei(): Kotei
 	local title = koteiText("Title", Enum.TextXAlignment.Left)
 	title.TextTruncate = Enum.TextTruncate.AtEnd
 	local fuda = {
+		Tojita = newJotaiFuda("Tojita"),
 		Koritsu = newJotaiFuda("Koritsu"),
 		Hyoroko = newJotaiFuda("Hyoroko"),
 	}
@@ -341,7 +344,7 @@ local function newKotei(): Kotei
 	local panel = HudIsho.shirase({
 		Name = "Panel",
 		Size = UDim2.fromOffset(KoteiFuda.TSUJO.width, KoteiFuda.TSUJO.height),
-	}, { stripe, scaler, title, fuda.Koritsu, fuda.Hyoroko, detail, gauge, suuji })
+	}, { stripe, scaler, title, fuda.Tojita, fuda.Koritsu, fuda.Hyoroko, detail, gauge, suuji })
 	local screen = Ui.screenGui("KoteiFuda", Ui.Layer.KoteiFuda, { panel })
 	screen.Enabled = false
 	return {
@@ -827,6 +830,7 @@ local function update()
 				taikyu = taikyu,
 				maxTaikyu = maxTaikyu,
 				koritsu = config:GetAttribute("Koritsu") == true,
+				tojita = config:GetAttribute("Tojita") == true,
 			}
 			local title, detail = LabelSentaku.kyotenText(info, showId)
 			local color = Colors.Gun[gun :: Gun.Gun]

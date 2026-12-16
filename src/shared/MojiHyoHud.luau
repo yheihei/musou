@@ -416,6 +416,7 @@ local gyo: { { string } } = {
 	{ "KoteiFuda.Gun.Mikatagun", "味方軍", "Allied" },
 	{ "KoteiFuda.Gun.Tekigun", "敵軍", "Enemy" },
 	{ "KoteiFuda.Jotai.Koritsu", "孤立", "Isolated" },
+	{ "KoteiFuda.Jotai.Tojita", "閉", "Closed" },
 	{ "KoteiFuda.Midashi", "{gun} {midashi}", "{gun} {midashi}" },
 	{ "KoteiFuda.CompactDetail", "{midashi} {suuji}", "{gun} {suuji}" },
 	-- サーバーが作る戦場の札（MojiFuda）

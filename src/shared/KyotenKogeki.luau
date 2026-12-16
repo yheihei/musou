@@ -51,11 +51,14 @@ export type Mato = {
 	shubi: number,
 	-- 将が範囲の中にいるか（データの位置）
 	naka: boolean,
+	-- 閉じた拠点か（配置の tojiru。開くまで耐久が減らない）。省くと開いている
+	tojita: boolean?,
 }
 
 -- 拠点を攻撃できない理由。Taoreta 倒れた・Shuryo 首領・Butai 部隊を率いる・Chohatsu 挑発で誘い出されている・
--- Ikisaki ほかの拠点へ向かっている・Gun 将の相手の軍の拠点でない（取った・取り返された）・Shubi 守備がいる・Soto 範囲の外
-export type Fuka = "Taoreta" | "Shuryo" | "Butai" | "Chohatsu" | "Ikisaki" | "Gun" | "Shubi" | "Soto"
+-- Ikisaki ほかの拠点へ向かっている・Gun 将の相手の軍の拠点でない（取った・取り返された）・Tojita 閉じた拠点・Shubi 守備がいる・
+-- Soto 範囲の外
+export type Fuka = "Taoreta" | "Shuryo" | "Butai" | "Chohatsu" | "Ikisaki" | "Gun" | "Tojita" | "Shubi" | "Soto"
 
 -- 拠点の中心へ寄る間の、近づいているかの記録。kyori は最後に近づいた（か離れて数え直した）ときの中心までの距離、at はその時刻
 export type Yori = { kyori: number, at: number }
@@ -90,6 +93,9 @@ function KyotenKogeki.fukaOf(shogun: Shogun, mato: Mato): Fuka?
 	end
 	if mato.gun ~= Gun.opponentOf(shogun.gun) then
 		return "Gun"
+	end
+	if mato.tojita then
+		return "Tojita"
 	end
 	if mato.shubi > 0 then
 		return "Shubi"

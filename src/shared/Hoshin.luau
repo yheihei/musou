@@ -324,6 +324,9 @@ export type Butai = {
 	-- 間は、配置の方針・兵器・罠の置物・戦線のどの判断より先に、持ち場にとどまって守る（mochibaOf）。渡さない間は nil で、
 	-- 今までどおりの判断
 	mochiba: Point?,
+	-- 持ち場で待つ間、範囲に入った相手も迎え撃つ拠点 ID（配置の mochibaKyoten。本人 2026-12-16）。mochiba と一緒に渡す。
+	-- 相手の部隊の naka にこの拠点があれば、MochibaGeigeki の外でも迎え撃つ。省くと今までどおり
+	mochibaKyoten: string?,
 	-- 守られている攻城兵器の、手前の拠点 ID → 兵器の場所と名前（兵器を持つ軍の部隊にだけ渡す。#244）。戦線の拠点で待つ部隊は、
 	-- 待つ拠点がこの表にあれば兵器のそばで護衛する（#346）。渡さない間と、表に無い拠点で待つ間は、今までどおりの選び方
 	heikiMachi: { [string]: Okimono }?,
@@ -477,6 +480,7 @@ export type TankiHoshin = {
 	sensen: { string }?,
 	sensenTojita: { [string]: boolean }?,
 	mochiba: Point?,
+	mochibaKyoten: string?,
 }
 
 -- 戦線の攻める先（sensenOf）。saki は並びの中で、まだ部隊の軍の拠点でない最初の拠点（全部が部隊の軍の拠点なら nil）、
@@ -1707,7 +1711,8 @@ end
 
 -- 持ち場で待つ部隊（配置の mochiba。#367 の本人の依頼 2026-12-06「伏兵とかで出てくるやつ以外は、最初から戦場にいてもいい」）の
 -- 判断。持ち場の場所（butai.mochiba）を渡されていない部隊は nil（今までどおりの判断）。渡されていれば、方針によらず:
--- - 持ち場から MochibaGeigeki の内に来た相手の部隊のうち、持ち場にいちばん近い部隊を迎え撃つ（相手の今の位置へまっすぐ
+-- - 持ち場から MochibaGeigeki の内に来た相手の部隊（mochibaKyoten を渡されていれば、その拠点の範囲の中の相手の部隊も）の
+--   うち、持ち場にいちばん近い部隊を迎え撃つ（相手の今の位置へまっすぐ
 --   向かう。理由 Geigeki。まっすぐ向かう道筋が自分の軍を止める落石の岩の並びを横切る相手は除く。防衛の迎え撃ちと同じ）
 -- - 相手がいなければ、持ち場へまっすぐ戻ってとどまる（理由 Shubi。着いた後も同じ判断を返す。兵器へ向かう判断と同じ形）
 -- 拠点は目指さない（担当の拠点が相手の軍に取られても取り返しに行かず、攻めにも出ない）。交戦を始める距離の内に来た相手との
@@ -1724,7 +1729,10 @@ function Hoshin.mochibaOf(butai: Butai, tekiList: { Teki }, params: Params?): De
 	for _, teki in tekiList do
 		if teki.gun == opponent then
 			local gap = distance(mochiba.x, mochiba.z, teki.position.x, teki.position.z)
-			if gap <= p.MochibaGeigeki and gap < bestDistance and not yokogiruOf(butai, teki.position) then
+			local naka = teki.naka
+			local hani = gap <= p.MochibaGeigeki
+				or (butai.mochibaKyoten ~= nil and naka ~= nil and naka[butai.mochibaKyoten] == true)
+			if hani and gap < bestDistance and not yokogiruOf(butai, teki.position) then
 				best = teki
 				bestDistance = gap
 			end
@@ -2564,6 +2572,7 @@ function Hoshin.decideTanki(
 	if hoshin and hoshin.mochiba then
 		walker.tanto = hoshin.tanto
 		walker.mochiba = hoshin.mochiba
+		walker.mochibaKyoten = hoshin.mochibaKyoten
 		local machi = Hoshin.mochibaOf(walker, tekiList, p)
 		if machi then
 			return geigekiTanki(walker, machi)

@@ -655,6 +655,8 @@ local hikeiDecider: ((situation: Situation) -> ())? = nil
 local geigekiProvider: ((id: string) -> boolean)? = nil
 -- 上忍の率いる部隊が撤退か突破で行き先へ動いているか（相手を狙わずに部隊へ戻る）を返す関数（HoshinService が登録する。#102）
 local tettaiProvider: ((id: string) -> boolean)? = nil
+-- 持ち場で待つ間に拠点の範囲の相手も迎え撃つ上忍の、その拠点 ID を返す関数（HoshinService が登録する。配置の mochibaKyoten）
+local mochibaKyotenProvider: ((id: string) -> string?)? = nil
 -- はめの見張りの出来事（窓口 DumpHamari。調整の前に、発動の理由・動けなかった秒・動けた秒・待ちの残りを読む。#108）
 local hamariKiroku: { { [string]: any } } = {}
 -- 敵のガードの数（窓口 DumpTekiGuard）と、窓口 SetTekiGuard で上書きした開始率・SetTekiGuardByo で上書きした構えの秒と間隔。
@@ -1012,6 +1014,23 @@ local function isGeigeki(id: string): boolean
 	end
 	local ok, result = pcall(provider, id)
 	return ok and result == true
+end
+
+-- 持ち場で待つ間に拠点の範囲の相手も迎え撃つ上忍（配置の mochibaKyoten。本人 2026-12-16）の、その拠点 ID を返す関数を
+-- 登録する（nil で外す）。拠点 ID が返る上忍の個体は、その拠点の範囲と戻る位置の円を合わせた広さを追いかける範囲にして、
+-- その中の相手を AggroRange より遠くても狙う（首領の迎え撃ちと同じ uchi）
+function JoninKotaiService.setMochibaKyotenProvider(provider: ((id: string) -> string?)?)
+	mochibaKyotenProvider = provider
+end
+
+-- 上忍 id の、持ち場で待つ間に範囲の相手も迎え撃つ拠点 ID（無ければ nil）
+local function mochibaKyotenOf(id: string): string?
+	local provider = mochibaKyotenProvider
+	if not provider then
+		return nil
+	end
+	local ok, result = pcall(provider, id)
+	return if ok and type(result) == "string" then result else nil
 end
 
 -- 上忍の率いる部隊が撤退か突破で行き先へ動いているかを返す関数を登録する（nil で外す）。true の上忍の個体は相手を狙わず、
@@ -1793,6 +1812,36 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 	syncHealth(kotai, jonin)
 	JoninService.setKotai(id, true)
 	return kotai
+end
+
+-- 拠点 kyotenId の範囲の縁へ寄せる関数（配置の拠点の目印が読めなければ nil）
+local function kyotenClampOf(kyotenId: string): Kata.Clamp?
+	local haichi = KyotenService.getHaichi()
+	if not haichi then
+		return nil
+	end
+	for _, kyoten in haichi.kyoten do
+		if kyoten.id == kyotenId then
+			local cframe, size = kyoten.cframe, kyoten.size
+			return function(point: Kata.Point): Kata.Point
+				local offset = cframe:PointToObjectSpace(Vector3.new(point.x, cframe.Position.Y, point.z))
+				local x, z = Hoshin.clampToRange(offset.X, offset.Z, size.X, size.Z)
+				local world = cframe:PointToWorldSpace(Vector3.new(x, 0, z))
+				return { x = world.X, z = world.Z }
+			end
+		end
+	end
+	return nil
+end
+
+-- 2 つの範囲を合わせた広さの縁へ寄せる関数（それぞれへ寄せた点のうち、元の点に近い方。中にいればそのまま）
+local function awaseruClamp(a: Kata.Clamp, b: Kata.Clamp): Kata.Clamp
+	return function(point: Kata.Point): Kata.Point
+		local pa, pb = a(point), b(point)
+		local da = (pa.x - point.x) ^ 2 + (pa.z - point.z) ^ 2
+		local db = (pb.x - point.x) ^ 2 + (pb.z - point.z) ^ 2
+		return if da <= db then pa else pb
+	end
 end
 
 -- 個体が追いかける範囲。上忍は戻る位置 home から Kata 節の ChaseRadius の円、首領は本陣の範囲
@@ -3236,6 +3285,13 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	-- 円の外の相手へは近づかず、円の中で迎え撃つ。単騎でも同じ）
 	local tomeru = JoninService.tomeruOf(kotai.id)
 	local zone = if tomeru then Kata.tomeruHaniOf(tomeru, tomeru.hankei) else zoneOf(jonin, home)
+	-- 持ち場で待つ間に拠点の範囲の相手も迎え撃つ上忍（配置の mochibaKyoten。伊賀3 のイズナ）は、拠点の範囲も追いかける範囲に
+	-- 足し、その中の相手を距離によらず狙う（本人 2026-12-16「中の櫓台に入った時点で敵対してほしい」）
+	local mochibaKyoten = if tomeru then nil else mochibaKyotenOf(kotai.id)
+	local mochibaClamp = if mochibaKyoten then kyotenClampOf(mochibaKyoten) else nil
+	if mochibaClamp then
+		zone = awaseruClamp(zone, mochibaClamp)
+	end
 	-- 単騎で戦う上忍は、下忍の体を個体の今の位置の周りで狙う（#102。戻る位置が部隊を失った位置のままでも、目の前の兵と戦う）
 	local karadaZone = if not tomeru and JoninService.isTanki(kotai.id)
 		then Kata.circle(here, Config.Kata.ChaseRadius)
@@ -3290,7 +3346,7 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	end
 	-- 迎え撃ちの間は、追いかける範囲の中の相手を距離によらず狙う（範囲の外へは追わない）
 	local geigeki = isGeigeki(jonin.id)
-	local uchi = if geigeki then math.huge else nil
+	local uchi = if geigeki or mochibaClamp then math.huge else nil
 	-- 味方軍の個体は、敵軍の将の個体も相手の候補にする（#102・#361。決まりは Engun.neraiOf）。ほかに戦う相手（狙える敵軍の
 	-- 下忍の体 = 上の候補のうち、今までの決まり Kata.canTarget で狙える相手）がいる間は、今までの加勢の候補と枠のまま（道中）。
 	-- いなければ、枠を数えず、AiteNashiHani 以内の敵軍の将を狙う。見通しと追いかける範囲は下忍の体と同じ決まりで効く

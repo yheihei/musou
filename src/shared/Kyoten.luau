@@ -306,4 +306,16 @@ function Kyoten.banToumeiOf(stageId: string?, params: Params?): number
 	return (if stageId then hyo.Stage[stageId] else nil) or hyo.Kitei
 end
 
+-- 閉じた拠点（配置の tojiru）が開くか。閉じた拠点の今の軍 gun の相手の軍が、開く拠点 tojiru をすべて持っていれば true。
+-- gunOf は拠点 ID から今の軍を引く（無い拠点は nil で、開かない）。tojiru が空なら true
+function Kyoten.hirakuKa(gun: Gun.Gun, tojiru: { string }, gunOf: (id: string) -> Gun.Gun?): boolean
+	local aite = Gun.opponentOf(gun)
+	for _, id in tojiru do
+		if gunOf(id) ~= aite then
+			return false
+		end
+	end
+	return true
+end
+
 return Kyoten

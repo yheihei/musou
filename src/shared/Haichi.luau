@@ -32,6 +32,11 @@ export type Kyoten = {
 	-- 相手の軍がこの拠点を取ると止まり、取り返されたら戻る。省くと何もしない。jonin（配置の部隊の上忍。#406 の伊賀4 の
 	-- イチヤの伝令）を書くと、その将が戦場にいて倒れていない間だけ足す（省くと将を見ない）
 	engunMon: { dan: string, saki: string, jonin: string? }?,
+	-- 閉じた拠点（本人 2026-12-16「中の櫓台は最初閉じていて、その左右の拠点を落としたら開くようにしたい」）。開始時は閉じていて、
+	-- 並べた拠点がすべて相手の軍（開始時の軍 gun の相手）のものになると開く。開いたら閉じない。閉じている間は耐久が減らず
+	-- （KyotenService.damage）、相手の軍の戦線の部隊は攻めずに手前の拠点で待つ（HoshinService の sensenTojita）。拠点の名札に
+	-- 「閉」の札を出す。省くと開始時から開いている
+	tojiru: { string }?,
 }
 
 export type Tsunagari = {
@@ -97,6 +102,11 @@ export type Butai = {
 	-- 上忍も持ち場にとどまる）。動き出した後は、配置の方針のとおり。兵数・帳簿・再起の決まりは開始時からいる部隊と同じ。
 	-- 上忍の部隊にだけ書け、待つ部隊（machi）とは両方書けない。省くと今までどおり
 	mochiba: boolean?,
+	-- 持ち場で待つ間、配置の拠点 kyoten の範囲に入った相手も迎え撃つ部隊か（本人 2026-12-16「中の櫓台に入った時点で敵対して
+	-- ほしい」。伊賀3 のイズナ）。書くと、持ち場から MochibaGeigeki の内の相手に加えて、拠点の範囲の中の相手の部隊も迎え撃ち
+	-- （Hoshin.luau の mochibaOf）、率いる上忍の個体は、拠点の範囲と持ち場の円を合わせた広さの中の相手を距離によらず狙う
+	-- （JoninKotaiService）。動き出した後は今までどおり。持ち場で待つ部隊（mochiba）にだけ書ける。省くと今までどおり
+	mochibaKyoten: boolean?,
 	-- 待つ部隊（machi）が出る場所か、持ち場で待つ部隊（mochiba。#367）の持ち場の、配置の拠点 kyoten の中心からのずれ
 	-- （スタッド。x は東、z は南が +。#244 の PM判断
 	-- 2026-12-03 20:15「出る場所を門の口の側へ移してよい」）。書くと、拠点の中心でなくこの場所に出る（率いる上忍も。同じ拠点に
@@ -908,7 +918,15 @@ definitions.Iga3 = {
 		{ id = "HigashiKuruwa", honjin = false, gun = "Tekigun", name = "東曲輪" },
 		-- 奥曲輪の 3 拠点（#340。名前は仮）
 		{ id = "OkuNishi", honjin = false, gun = "Tekigun", name = "西の馬出し" },
-		{ id = "OkuNaka", honjin = false, gun = "Tekigun", name = "中の櫓台" },
+		-- 中の櫓台は、両脇の西の馬出し・東の蔵屋敷を落とすまで閉じている（本人 2026-12-16。先に落とすと両脇が孤立して弱り、
+		-- 味方だけで撃退できてしまう）
+		{
+			id = "OkuNaka",
+			honjin = false,
+			gun = "Tekigun",
+			name = "中の櫓台",
+			tojiru = { "OkuNishi", "OkuHigashi" },
+		},
 		{ id = "OkuHigashi", honjin = false, gun = "Tekigun", name = "東の蔵屋敷" },
 		{ id = "Ninomaru", honjin = false, gun = "Tekigun", name = "二の丸" },
 		-- 二の丸西・二の丸東は援軍の門（#247）。敵軍のものの間、6 段（二の丸）の番から二の丸の守備へ兵が足される
@@ -1149,6 +1167,8 @@ definitions.Iga3 = {
 			saikiSaki = { "OkuNaka", "Ninomaru" },
 			heiki = "Seiro",
 			deruZure = { x = 0, z = -47 },
+			-- 持ち場は中の櫓台の北の縁の外なので、中の櫓台に入った相手も迎え撃つ（本人 2026-12-16）
+			mochibaKyoten = true,
 			-- 兵はイズナの使い魔の管狐（#384。型紙を組めていない間は甲賀の下忍）
 			heiKarada = "Kudagitsune",
 		},
@@ -2420,6 +2440,13 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 			table.insert(problems, `{gun} の本陣が {count} 個ある（1個にする）`)
 		end
 	end
+	for _, kyoten in haichi.kyoten do
+		for _, id in kyoten.tojiru or {} do
+			if not byId[id] or id == kyoten.id then
+				table.insert(problems, `閉じた拠点 {kyoten.id} を開く拠点 {id} が無い`)
+			end
+		end
+	end
 
 	local seenPairs: { [string]: boolean } = {}
 	for _, tsunagari in haichi.tsunagari do
@@ -2555,6 +2582,12 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 					`部隊 {butai.id} に待つ部隊（machi）と持ち場で待つ部隊（mochiba）の両方がある`
 				)
 			end
+		end
+		if butai.mochibaKyoten and not butai.mochiba then
+			table.insert(
+				problems,
+				`部隊 {butai.id} の mochibaKyoten は、持ち場で待つ部隊（mochiba）にしか書けない`
+			)
 		end
 		if butai.machi and not butai.jonin then
 			table.insert(

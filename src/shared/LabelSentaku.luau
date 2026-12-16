@@ -132,6 +132,8 @@ export type KyotenInfo = {
 	taikyu: number,
 	maxTaikyu: number,
 	koritsu: boolean,
+	-- 閉じた拠点か（配置の tojiru。拠点の Attribute の Tojita）。省くと開いている
+	tojita: boolean?,
 }
 
 -- 固定札の候補。拠点の板を出している間の拠点ごとに1つ
@@ -612,6 +614,8 @@ export type KyotenDetailParts = {
 	maxTaikyu: string,
 	koritsu: boolean,
 	koritsuMoji: string,
+	tojita: boolean,
+	tojitaMoji: string,
 }
 
 function LabelSentaku.kyotenDetailParts(info: KyotenInfo): KyotenDetailParts
@@ -622,6 +626,8 @@ function LabelSentaku.kyotenDetailParts(info: KyotenInfo): KyotenDetailParts
 		maxTaikyu = tostring(info.maxTaikyu),
 		koritsu = info.koritsu,
 		koritsuMoji = Moji.get("KoteiFuda.Jotai.Koritsu"),
+		tojita = info.tojita == true,
+		tojitaMoji = Moji.get("KoteiFuda.Jotai.Tojita"),
 	}
 end
 

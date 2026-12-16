@@ -209,6 +209,8 @@ type Entry = {
 	name: string?,
 	-- 同じ名前の符号（Haichi.kyotenFugoOf。#392）。Attribute の DisplayName に書き、読む画面が今の言語の名前にする
 	fugo: string?,
+	-- 閉じている間の、開く拠点の並び（配置の tojiru。本人 2026-12-16）。開いたら nil
+	tojiru: { string }?,
 }
 
 local KyotenService = {}
@@ -535,6 +537,7 @@ local function publish(entry: Entry)
 	local koritsu, neverIsolated = koritsuOf(state.id)
 	config:SetAttribute("Koritsu", koritsu)
 	config:SetAttribute("NeverIsolated", neverIsolated)
+	config:SetAttribute("Tojita", entry.tojiru ~= nil)
 	if markerFolder then
 		updateMarker(entry)
 	end
@@ -1104,6 +1107,7 @@ local function kogekiFukaOf(entry: Entry, jonin: Jonin.Jonin): KyotenKogeki.Fuka
 		gun = entry.state.gun,
 		shubi = shubiHeisuOf(entry),
 		naka = contains(entry, jonin.position.x, jonin.position.z),
+		tojita = entry.tojiru ~= nil,
 	})
 end
 
@@ -1236,6 +1240,29 @@ end
 -- 味方軍の制圧なら範囲の中にいた出撃メンバーの制圧数を足して、seiatsu で知らせる（士気は動かさない。#550）。
 -- 補充を受ける部隊は、取り返した元の防衛の部隊が担当を続けていればその部隊に戻し（範囲の外にいれば戻るまで補充しない）、
 -- ほかは外す（0.5 秒で守備の部隊を作る）
+-- 閉じた拠点（配置の tojiru。本人 2026-12-16）のうち、開く拠点がすべて相手の軍のものになった拠点を開く（開いたら閉じない）。
+-- 制圧の知らせより先に呼び、知らせを受けた判断（HoshinService の sensenTojita）が開いた後の様子を読めるようにする
+local function hirakuTojita()
+	local gunOf = function(id: string): Gun.Gun?
+		local other = find(id)
+		return if other then other.state.gun else nil
+	end
+	for _, entry in entries do
+		local tojiru = entry.tojiru
+		if tojiru and Kyoten.hirakuKa(entry.state.gun, tojiru, gunOf) then
+			entry.tojiru = nil
+			publish(entry)
+			print(`[Kyoten] 閉じていた {entry.state.id} が開いた`)
+		end
+	end
+end
+
+-- 拠点 id が閉じているか（配置の tojiru。開くまで耐久が減らず、相手の軍の戦線の部隊は攻めない）
+function KyotenService.isTojita(id: string): boolean
+	local entry = find(id)
+	return entry ~= nil and entry.tojiru ~= nil
+end
+
 local function afterSeiatsu(entry: Entry, previous: Gun.Gun)
 	local haiso = {}
 	for _, butai in ButaiService.list() do
@@ -1268,12 +1295,17 @@ local function afterSeiatsu(entry: Entry, previous: Gun.Gun)
 			PlayerService.addSeiatsusu(member)
 		end
 	end
+	hirakuTojita()
 	seiatsuEvent:Fire(entry.state.id, entry.state.gun, previous)
 end
 
 -- 耐久を書き換えた後に、複製し直して知らせる。制圧していれば、制圧の時刻・守備が 0 になってからの秒・理由 riyu
 -- （窓口で書き換えたら nil）を記録して片付ける
 local function afterChange(entry: Entry, previous: Gun.Gun, captured: boolean, riyu: GenshoRiyu?)
+	-- 閉じた拠点が閉じたまま持ち主を変えたら（窓口・段の効果の制圧）、開いたものとする（閉じたまま残すと、もう開かない）
+	if captured then
+		entry.tojiru = nil
+	end
 	publish(entry)
 	taikyuChangedEvent:Fire(entry.state.id, entry.state.taikyu)
 	if captured then
@@ -1311,7 +1343,8 @@ end
 -- 拠点が無いか、amount が 0 以下なら何もしない。riyu を渡したら、減った耐久をその理由の記録に足す（#134）
 function KyotenService.damage(id: string, amount: number, riyu: GenshoRiyu?): boolean
 	local entry = find(id)
-	if not entry or amount <= 0 then
+	-- 閉じた拠点（配置の tojiru）は、開くまで耐久が減らない（本人 2026-12-16）
+	if not entry or amount <= 0 or entry.tojiru then
 		return false
 	end
 	beforeChange(entry, math.max(entry.state.taikyu - amount, 0))
@@ -1638,7 +1671,11 @@ local function onStarted(info: StageService.StartInfo)
 	end
 	local names: { [string]: string } = {}
 	local fugo: { [string]: string } = {}
+	local tojiru: { [string]: { string } } = {}
 	for _, kyoten in (Haichi.get(info.stageId) :: Haichi.Haichi).kyoten do
+		if kyoten.tojiru then
+			tojiru[kyoten.id] = table.clone(kyoten.tojiru)
+		end
 		if kyoten.name then
 			names[kyoten.id] = kyoten.name
 			fugo[kyoten.id] = Haichi.kyotenFugoOf(kyoten)
@@ -1651,6 +1688,7 @@ local function onStarted(info: StageService.StartInfo)
 			size = kyoten.size,
 			name = names[kyoten.id],
 			fugo = fugo[kyoten.id],
+			tojiru = tojiru[kyoten.id],
 		}
 		table.insert(entries, entry)
 		hojuElapsed[kyoten.id] = 0
@@ -1833,6 +1871,8 @@ local function describe(entry: Entry): { [string]: any }
 		-- 拠点の軍から見て救援が要る拠点か（味方軍の拠点なら、中で倒した敵はプレイヤーの救援数に数える）
 		kyuen = needsKyuen(entry),
 		koritsu = koritsu,
+		-- 閉じた拠点の、開く拠点の並び（配置の tojiru。開いたら無し）
+		tojiru = entry.tojiru,
 		-- この出撃で耐久が減った理由ごとの合計（#134。DumpGensho と同じ）
 		gensho = describeGensho(kirokuOf(state.id)).gensho,
 	}
