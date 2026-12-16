@@ -585,12 +585,12 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4Kachi.K02",
-		"我らは狐白を止めに来ただけだ",
-		"We came only to stop Kohaku.",
+		"そうだ。我らも狐白…いや、狐白に扮した何者かに絵巻を奪われたのだ",
+		"Yes. We too were robbed of our scroll by Kohaku... no, by someone disguised as Kohaku.",
 	},
 	{
 		"Serifu.Iga4Kachi.K03",
-		"結…？ 結がいない！",
+		"結…？ 結がいないわ！",
 		"Yui...? Yui is gone!",
 	},
 	{
@@ -600,18 +600,23 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4Kachi.K05",
-		"連合を雑賀へ呼べば、結も付いてくる。…初めから、それが狙いか",
-		"Lure the alliance to Saika, and Yui follows. ...That was the aim from the start.",
+		"連合を雑賀へ呼べば、絵巻を持った結も付いてくる。…初めから、それが狙いか",
+		"Lure the alliance to Saika, and Yui follows with the scroll. ...That was the aim from the start.",
 	},
 	{
 		"Serifu.Iga4Ending.N01",
-		"…風魔、甲賀、雑賀、伊賀。四つ、そろった。",
-		"...Fuma, Koga, Saika, Iga. All four, gathered.",
+		"…風魔、甲賀、雑賀、伊賀。四つの絵巻がそろった。これで滅びの術を使うことができる",
+		"...Fuma, Koga, Saika, Iga. All four scrolls, gathered. Now the jutsu of ruin is ours to use.",
 	},
 	{
 		"Serifu.Iga4Ending.N02",
-		"結…",
-		"Yui...",
+		"鬼道衆の天下というわけだ…",
+		"The realm belongs to the Kidoshu...",
+	},
+	{
+		"Serifu.Iga4Ending.N03",
+		"結…狐白…",
+		"Yui... Kohaku...",
 	}, -- 伊賀4 の窮地（#407。#462）。罠にかかった将の不覚の台詞（2 段の伏せ鉄砲は餡音・咲耶・紫苑、3 段の久遠の伏兵はアトザ・
 	-- アウン・カルマ）と、救われた将のお礼の台詞。お礼は伊賀3 の窮地と同じ行（伊賀3 で足し直さない。同じキーは表の読み込みで止まる）
 	{

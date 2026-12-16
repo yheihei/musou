@@ -161,12 +161,13 @@
 | `Serifu.Iga4KachiKaiwa.K01` | 孫市 | …どうやら、てめえらの言うことがホントだったみてえだな | ...Looks like you lot were telling the truth after all. | 勝利の会話（決着の演出の中）。#514 |
 | `Serifu.Iga4KachiKaiwa.K02` | 孫市 | …チッ、絵巻取り返すまでだ。鉄砲、貸してやるよ | ...Tch. Just till the scroll's back. Our guns are yours. | 勝利の会話（K01 の後）。#509 |
 | `Serifu.Iga4Kachi.K01` | 孫市 | 風魔が攻めてくるってのは、狐白のガセだったのかよ | So 'Fuma's coming to attack' was just Kohaku's lie? | #509（口調の直し）。勝った後のシーン |
-| `Serifu.Iga4Kachi.K02` | アトザ | 我らは狐白を止めに来ただけだ | We came only to stop Kohaku. | 勝った後のシーン |
-| `Serifu.Iga4Kachi.K03` | 令 | 結…？ 結がいない！ | Yui...? Yui is gone! | 勝った後のシーン（祭壇へ戻る） |
+| `Serifu.Iga4Kachi.K02` | アトザ | そうだ。我らも狐白…いや、狐白に扮した何者かに絵巻を奪われたのだ | Yes. We too were robbed of our scroll by Kohaku... no, by someone disguised as Kohaku. | 勝った後のシーン |
+| `Serifu.Iga4Kachi.K03` | 令 | 結…？ 結がいないわ！ | Yui...? Yui is gone! | 勝った後のシーン（祭壇へ戻る） |
 | `Serifu.Iga4Kachi.K04` | 岩爺 | 狐白め…結を、伊賀の絵巻ごと連れ去ったか | Kohaku... took Yui, and the Iga scroll with her. | 勝った後のシーン。her は結 |
-| `Serifu.Iga4Kachi.K05` | アトザ | 連合を雑賀へ呼べば、結も付いてくる。…初めから、それが狙いか | Lure the alliance to Saika, and Yui follows. ...That was the aim from the start. | 勝った後のシーン |
-| `Serifu.Iga4Ending.N01` | 狐白 | …風魔、甲賀、雑賀、伊賀。四つ、そろった。 | ...Fuma, Koga, Saika, Iga. All four, gathered. | エンディング |
-| `Serifu.Iga4Ending.N02` | 岩爺 | 結… | Yui... | エンディング（#415 の本文の文）。この後に暗転 |
+| `Serifu.Iga4Kachi.K05` | アトザ | 連合を雑賀へ呼べば、絵巻を持った結も付いてくる。…初めから、それが狙いか | Lure the alliance to Saika, and Yui follows with the scroll. ...That was the aim from the start. | 勝った後のシーン |
+| `Serifu.Iga4Ending.N01` | 狐白 | …風魔、甲賀、雑賀、伊賀。四つの絵巻がそろった。これで滅びの術を使うことができる | ...Fuma, Koga, Saika, Iga. All four scrolls, gathered. Now the jutsu of ruin is ours to use. | エンディング |
+| `Serifu.Iga4Ending.N02` | 狐白 | 鬼道衆の天下というわけだ… | The realm belongs to the Kidoshu... | エンディング |
+| `Serifu.Iga4Ending.N03` | 岩爺 | 結…狐白… | Yui... Kohaku... | エンディング（#415 の本文の文）。この後に暗転 |
 
 ### 窮地（12 行。#462）
 
