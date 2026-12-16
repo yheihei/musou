@@ -4004,9 +4004,9 @@ local Config: Config = {
 		Characters = {
 			Jin = { MaxHealth = 300, Attack = 12, Defense = 10, WalkSpeed = 24, AttackSpeed = 1 },
 			Torika = { MaxHealth = 270, Attack = 11, Defense = 8, WalkSpeed = 26, AttackSpeed = 1.1 },
-			Sekishusai = { MaxHealth = 320, Attack = 13, Defense = 12, WalkSpeed = 23, AttackSpeed = 1 },
+			Sekishusai = { MaxHealth = 320, Attack = 13, Defense = 12, WalkSpeed = 23, AttackSpeed = 1.1 },
 			-- 金鬼は重く遅い。攻撃の速さを落とし、威力を上げる
-			KanaOni = { MaxHealth = 360, Attack = 16, Defense = 14, WalkSpeed = 22, AttackSpeed = 0.8 },
+			KanaOni = { MaxHealth = 360, Attack = 16, Defense = 14, WalkSpeed = 22, AttackSpeed = 0.96 },
 		},
 		-- 上忍と首領（NPC）の基本の能力値。役目で決める
 		Jonin = { MaxHealth = 600, Attack = 14, Defense = 12, WalkSpeed = 14, AttackSpeed = 1 },
@@ -4663,7 +4663,7 @@ local Config: Config = {
 					Active = 0.08,
 					Recovery = 0.22,
 					CancelFrom = 0.42,
-					Advance = 2,
+					Advance = 2.2,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 9, Height = 16 },
@@ -4681,7 +4681,7 @@ local Config: Config = {
 					Active = 0.08,
 					Recovery = 0.22,
 					CancelFrom = 0.4,
-					Advance = 2,
+					Advance = 2.2,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 10 },
@@ -4699,7 +4699,7 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.22,
 					CancelFrom = 0.42,
-					Advance = 1.5,
+					Advance = 1.65,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 11, Angle = 140 },
@@ -4717,7 +4717,7 @@ local Config: Config = {
 					Active = 0.08,
 					Recovery = 0.24,
 					CancelFrom = 0.46,
-					Advance = 3,
+					Advance = 3.3,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 13, Width = 4 },
@@ -4735,7 +4735,7 @@ local Config: Config = {
 					Active = 0.14,
 					Recovery = 0.24,
 					CancelFrom = 0.5,
-					Advance = 1.5,
+					Advance = 1.65,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 11, Angle = 360 },
@@ -4753,7 +4753,7 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.5,
 					CancelFrom = 0.92,
-					Advance = 2.5,
+					Advance = 2.75,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 11, Height = 16 },
@@ -4772,7 +4772,7 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.45,
 					CancelFrom = 0.93,
-					Advance = 4,
+					Advance = 4.4,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 140 },
@@ -4789,7 +4789,7 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.5,
 					CancelFrom = 0.88,
-					Advance = 2,
+					Advance = 2.2,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 11, Angle = 100, Height = 20 },
@@ -4806,7 +4806,7 @@ local Config: Config = {
 					Active = 0.66,
 					Recovery = 0.4,
 					CancelFrom = 1.3,
-					Advance = 2,
+					Advance = 2.2,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 9 },
@@ -4865,7 +4865,7 @@ local Config: Config = {
 					Active = 0.8,
 					Recovery = 0.4,
 					CancelFrom = 1.4,
-					Advance = 2,
+					Advance = 2.2,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 10 },
@@ -4923,7 +4923,7 @@ local Config: Config = {
 					Active = 0.2,
 					Recovery = 0.6,
 					CancelFrom = 1.32,
-					Advance = 3,
+					Advance = 3.3,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 13, Width = 12, Height = 24 },
@@ -4945,7 +4945,7 @@ local Config: Config = {
 			},
 		},
 		-- 斬馬刀セット（金鬼。#141 の PM判断 2026-11-01 16:07）。とても広い間合いで群れをまとめて払う。発生は刀より少し長く、
-		-- 受付は刀より少し後（金鬼の攻撃の速さ 0.8 でさらに 1.25 倍）。倍率は刀と同じ程度（金鬼は攻撃力が高い）。
+		-- 受付は刀より少し後（金鬼の攻撃の速さ 0.96 でさらに約 1.04 倍）。倍率は刀と同じ程度（金鬼は攻撃力が高い）。
 		-- 判定は牛刀の切っ先（体から約 9 スタッド）と、その先の弧の届く所に合わせた。
 		-- 前進（#141 の PM判断 2026-11-02 13:31）は構えの間は止まり、踏み出す足に合わせて打つ所へ一気に出る（AdvanceFrom）。
 		-- 連撃を通した秒あたりの前進が刃と刀と同じくらいになるよう、1歩を 2〜5 スタッドにした。C4 の一周だけその場。遊んで確かめた値ではない。
