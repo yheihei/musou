@@ -36,6 +36,8 @@ local AGE_HABA1 = 4
 local JIWARI_SENKO = 4.5
 local JIWARI_SENKO_OKU = 2.5
 local WA_HABA = 1.6
+-- 輪と足もとの土煙を作るまでの秒（当たりの次のフレーム）
+local OKURASU = 0.02
 -- 衝撃の、地割れを追って走る土煙の数
 local SHOGEKI_KEMURI = 6
 
@@ -135,21 +137,32 @@ local function jiwari(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 		def.Nokori,
 		KataEnshutsu.nagasaOf(def)
 	)
-	-- 判定の半径まで地面を広がる輪（かすれの帯）。割れ目と同じ秒で縁へ届き、残りの秒で薄れる
-	local wa = KataKazari.wa(dogu, WA_HABA, KataKazari.E.KASURE, akarui, KataWare.HIKARI)
+	-- 判定の半径まで地面を広がる輪（かすれの帯）。割れ目と同じ秒で縁へ届き、残りの秒で薄れる。輪と足もとの土煙は、当たりの
+	-- フレームに重ねず次のフレームで作る（重さの山が当たりのフレームで、低画質で 2 ms を超えた回があったため）
+	local wa: KataKazari.Wa? = nil
 	local waBase = CFrame.new(ashi + Vector3.new(0, KataWare.JIMEN_UKI, 0))
 	local hiroge = math.max(def.Nobi, 0.01)
 	dogu.tasu({
 		hajime = os.clock(),
 		nagasa = def.Nobi + def.Nokori,
 		koshin = function(t: number)
+			if not wa then
+				if t < OKURASU then
+					return
+				end
+				wa = KataKazari.wa(dogu, WA_HABA, KataKazari.E.KASURE, akarui, KataWare.HIKARI)
+				dogu.chirasu(ashi + Vector3.new(0, KataWare.JIMEN_UKI + 1, 0), dogu.KEMURI, tsuchi, 16, 2.6, 9)
+			end
+			local made = wa :: KataKazari.Wa
 			local a = math.clamp(t / hiroge, 0, 1)
-			KataKazari.waWoOku(wa, waBase, hankei * (0.12 + 0.86 * (1 - (1 - a) ^ 3)))
+			KataKazari.waWoOku(made, waBase, hankei * (0.12 + 0.86 * (1 - (1 - a) ^ 3)))
 			local kieru = math.clamp((t - def.Nobi) / math.max(def.Nokori, 0.01), 0, 1)
-			KataKazari.waWoMiseru(wa, dogu.toumeiOf(KataWare.TOUMEI, 1 - kieru))
+			KataKazari.waWoMiseru(made, dogu.toumeiOf(KataWare.TOUMEI, 1 - kieru))
 		end,
 		kesu = function()
-			wa.dai:Destroy()
+			if wa then
+				wa.dai:Destroy()
+			end
 		end,
 	})
 	KataKazari.senko(
@@ -161,7 +174,6 @@ local function jiwari(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 		JIWARI_SENKO_OKU,
 		KataKazari.E.SHOGEKI
 	)
-	dogu.chirasu(ashi + Vector3.new(0, KataWare.JIMEN_UKI + 1, 0), dogu.KEMURI, tsuchi, 16, 2.6, 9)
 	dogu.shime(def, here, hankei)
 end
 
