@@ -23,8 +23,11 @@
 -- - 人物と根拠（公式の設定と、解釈の資料）は docs/jinbutsu-ugoki.md
 
 local UgokiAnne = require("./UgokiAnne")
+local UgokiAtoza = require("./UgokiAtoza")
+local UgokiAun = require("./UgokiAun")
 local UgokiBenten = require("./UgokiBenten")
 local UgokiGanzi = require("./UgokiGanzi")
+local UgokiHayate = require("./UgokiHayate")
 local UgokiIchiya = require("./UgokiIchiya")
 local UgokiIzuna = require("./UgokiIzuna")
 local UgokiKohaku = require("./UgokiKohaku")
@@ -46,6 +49,9 @@ local Ugoki = {}
 -- 動きの名前と始めた時刻（workspace:GetServerTimeNow()）を書く個体の Attribute
 Ugoki.MEI = "UgokiMei"
 Ugoki.AT = "UgokiAt"
+-- 攻撃の速さで秒を割る型（Tosoku でない型。伊賀1 の人物の型など）の、攻撃の速さ（等倍なら書かない）。動きの表は割る前の秒で
+-- 書き、UgokiController が実時間にこの値を掛けて表の時間にする（サーバーの判定と同じ秒で当たる）
+Ugoki.BAI = "UgokiBai"
 
 -- 付いてくる人物の攻撃と、止まっている間の構えの動きの名前
 Ugoki.KOGEKI = "Kogeki"
@@ -173,6 +179,10 @@ Ugoki.HYO = {
 	Magoichi = UgokiMagoichi,
 	Benten = UgokiBenten,
 	Seori = UgokiSeori,
+	-- 伊賀1 の将（#572。チャージだけ。通常・乱舞・待機は公開したクリップのまま。型は攻撃の速さで秒を割るので Ugoki.BAI で直す）
+	Aun = UgokiAun,
+	Atoza = UgokiAtoza,
+	Hayate = UgokiHayate,
 } :: { [string]: { [string]: Clip } }
 
 -- キャラクター ID から人物へ。上忍の仮の役は前と後の 2 つの ID が同じ人物
@@ -216,6 +226,10 @@ Ugoki.HITO = {
 	KariMagoichi = "Magoichi",
 	KariBenten = "Benten",
 	KariSeori = "Seori",
+	-- 伊賀1 の将（#572。伊賀3・4 の味方も同じ ID）
+	Aun = "Aun",
+	Atoza = "Atoza",
+	Hayate = "Hayate",
 } :: { [string]: string }
 
 -- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞
@@ -316,6 +330,14 @@ Ugoki.KATA = {
 	SeoriHarae = "SeoriHarae",
 	SeoriKugi = "SeoriKugi",
 	SeoriRanbu = "SeoriRanbu",
+	-- 伊賀1 の将のチャージ（#572）
+	AunSenpu = "AunSenpu",
+	AtozaJiwari = "AtozaJiwari",
+	AtozaShogeki = "AtozaShogeki",
+	-- ハヤテは上忍・首領の共通の型を出す。共通の型 ID でも、動きを持つ人物（HYO に同じ名前の動きのある人物）にだけ効く
+	Senpu = "Senpu",
+	Daichiwari = "Daichiwari",
+	Shogekiha = "Shogekiha",
 } :: { [string]: string }
 
 -- 文字から値へ（0〜61）。hito_clips.py の ALPHA と同じ並び
@@ -358,12 +380,14 @@ local function kaku(model: any, mei: string, now: number)
 	model:SetAttribute(Ugoki.AT, now)
 end
 
--- 型 kataId の動きがあれば個体に書いて true（JoninKotaiService が型の始めに呼ぶ）。無ければ何も書かず false
-function Ugoki.kataWo(model: any, characterId: string, kataId: string, now: number): boolean
+-- 型 kataId の動きがあれば個体に書いて true（JoninKotaiService・TsuijuService が型の始めに呼ぶ）。無ければ何も書かず false。
+-- bai は型の秒を割った攻撃の速さ（割らない型は nil。Ugoki.BAI）
+function Ugoki.kataWo(model: any, characterId: string, kataId: string, now: number, bai: number?): boolean
 	local mei = Ugoki.kataMeiOf(characterId, kataId)
 	if not mei then
 		return false
 	end
+	model:SetAttribute(Ugoki.BAI, if bai and bai ~= 1 then bai else nil)
 	kaku(model, mei, now)
 	return true
 end
@@ -373,6 +397,7 @@ function Ugoki.kogekiWo(model: any, characterId: string, now: number): boolean
 	if not Ugoki.clipOf(characterId, Ugoki.KOGEKI) then
 		return false
 	end
+	model:SetAttribute(Ugoki.BAI, nil)
 	kaku(model, Ugoki.KOGEKI, now)
 	return true
 end

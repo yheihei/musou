@@ -34,6 +34,7 @@ P.add_argument("--tobi", type=int, default=1, help="何コマおきに並べる�
 P.add_argument("--junbi", default="", help="出撃の後に送る窓口の命令（; 区切り。例: SetKyotenGun OteKuruwa Mikatagun）")
 P.add_argument("--hiki", type=float, default=12, help="普段のカメラの、プレイヤーからの距離")
 P.add_argument("--zentai", action="store_true", help="切り抜かずに画面全体を並べる（乱舞・大技）")
+P.add_argument("--aite", default="", help="UseKata の相手の名前（省くとプレイヤー。味方軍の将は - で一番近い敵。例 ハヤテ）")
 P.add_argument("hito", nargs="+")
 A_ = P.parse_args()
 HITO = [h.split(":") for h in A_.hito]
@@ -115,7 +116,7 @@ def toru(cid, kata):
         slua(IKARI % (cid, "true"))
         time.sleep(0.8)
         slua(IKARI % (cid, "false"))
-        W("型", A(d("UseKata", cid, kata, NAME), 90))
+        W("型", A(d("UseKata", cid, kata, A_.aite or NAME), 90))
         time.sleep(A_.byo)
     shutil.copy(json.loads(rokuga(False))["artifacts"]["video"], f"{QA}/{A_.tag}_{cid}.mp4")
     open(f"{QA}/logs/tr-{A_.tag}-{cid}.txt", "w").write(clua('return table.concat(_G.qaTr,"\\n")'))

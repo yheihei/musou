@@ -1114,7 +1114,7 @@ end
 -- 動きの無い型（上忍の共通の型など）は何も書かず、書かなかった型として数える（個体の UgokiMei は前の値のまま残る）。
 -- 獣の体（#383 #384。狐火頭）は、型の印で選んだ噛みつき・飛びかかり・尻尾振り（Kemono.kataMeiOf）を、決めの姿が判定の時刻
 -- （utsu。型を出し始めてからの秒）に来るよう体に書く（KemonoController が描く）
-function JoninKotaiService.ugokiWo(model: Model, characterId: string, kataId: string, utsu: number?)
+function JoninKotaiService.ugokiWo(model: Model, characterId: string, kataId: string, utsu: number?, bai: number?)
 	local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
 	local Kemono = require(ReplicatedStorage.Shared.Kemono)
 	if Kemono.idOf(model) then
@@ -1127,7 +1127,7 @@ function JoninKotaiService.ugokiWo(model: Model, characterId: string, kataId: st
 			utsu
 		)
 	end
-	local kaita = Ugoki.kataWo(model, characterId, kataId, workspace:GetServerTimeNow())
+	local kaita = Ugoki.kataWo(model, characterId, kataId, workspace:GetServerTimeNow(), bai)
 	require(ReplicatedStorage.Shared.KataKazoe).kazoeru(
 		JoninKotaiService.kataKazoe,
 		characterId,
@@ -1950,6 +1950,11 @@ local function playMotion(
 ): AnimationTrack?
 	-- 獣の体（#383 #384）はアニメーションを流さない（型の動きは ugokiWo が書く）
 	if require(ReplicatedStorage.Shared.Kemono).idOf(kotai.model) then
+		return nil
+	end
+	-- 人物ごとの骨の動き（Ugoki.luau）のある型は、公開したクリップを流さない（ugokiWo が書く。流すと UgokiController が
+	-- 譲って骨の動きが出ない。共通の型 ID（ハヤテの Senpu など）は武器種のクリップへ落ちるため、項目を消すだけでは止まらない。#572）
+	if require(ReplicatedStorage.Shared.Ugoki).kataMeiOf(kotai.id, kataId) then
 		return nil
 	end
 	local body = Appearance.motionBodyOf(kotai.model)
@@ -2823,7 +2828,13 @@ local function startRun(
 	run.track = playMotion(kotai, entry.id, duration, timeline)
 	-- 人物ごとの動きのある型（#194。伊賀2 の咲耶・狐白・岩爺の型）は、公開したクリップを流さず（playMotion は何も流さない）、
 	-- 動きの名前と始めた時刻を個体に書いて、全員の画面の UgokiController が骨に書く。秒・予兆・当たりは変えない
-	JoninKotaiService.ugokiWo(kotai.model, kotai.id, entry.id, timeline.Startup)
+	JoninKotaiService.ugokiWo(
+		kotai.model,
+		kotai.id,
+		entry.id,
+		timeline.Startup,
+		if entry.def.Tosoku then nil else jonin.stats.AttackSpeed
+	)
 	local furiTimes = KogekiYotei.timesOf(timeline)
 	for index, at in furiTimes do
 		task.delay(at, swing, kotai, run, index == #furiTimes)
@@ -2939,7 +2950,13 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 		kusariWo(kotai, entry, jonin.stats.AttackSpeed, timeline, true)
 	end
 	run.track = playMotion(kotai, entry.id, duration, timeline)
-	JoninKotaiService.ugokiWo(kotai.model, kotai.id, entry.id, timeline.Startup)
+	JoninKotaiService.ugokiWo(
+		kotai.model,
+		kotai.id,
+		entry.id,
+		timeline.Startup,
+		if entry.def.Tosoku then nil else jonin.stats.AttackSpeed
+	)
 	local times = KogekiYotei.timesOf(timeline)
 	for _, at in times do
 		task.delay(at, swing, kotai, run)

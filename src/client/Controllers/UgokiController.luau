@@ -438,7 +438,9 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 			current.hayasaAtai, current.tobaiAtai = hayasaAtai, tobaiAtai
 			current.utsushi = KataHayasa.yomu(model)
 		end
-		current.t = KataHayasa.motoOf(current.utsushi, serverNow - at)
+		-- 攻撃の速さで秒を割る型（Ugoki.BAI）は、割る前の秒で書いた表の時間へ直す
+		local bai = model:GetAttribute(Ugoki.BAI)
+		current.t = KataHayasa.motoOf(current.utsushi, serverNow - at) * (if type(bai) == "number" then bai else 1)
 		dosaMokuhyo = Ugoki.omomiOf(clip, current.t, current.tsuzuki)
 	else
 		current.at = nil

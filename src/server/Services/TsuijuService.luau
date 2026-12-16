@@ -1111,7 +1111,10 @@ function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look
 	-- どちらも無い型は、人物の攻撃の動き（Ugoki の Kogeki）で代える
 	local content, source = Motions.chooseKata(MotionPlayer.tests(), id, entry.id, "Bone")
 	local ima = workspace:GetServerTimeNow()
-	if Ugoki.kataWo(karada.model, id, entry.id, ima) or (not content and Ugoki.kogekiWo(karada.model, id, ima)) then
+	local bai = if def.Tosoku then nil else Tsuiju.kataHayasaOf(id)
+	if
+		Ugoki.kataWo(karada.model, id, entry.id, ima, bai) or (not content and Ugoki.kogekiWo(karada.model, id, ima))
+	then
 		content = nil
 	end
 	if content then
