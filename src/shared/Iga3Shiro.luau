@@ -98,7 +98,7 @@ local IRO = D.IRO
 
 local Iga3Shiro = {}
 
-Iga3Shiro.VERSION = "2026-12-07.1"
+Iga3Shiro.VERSION = "2026-12-16.1"
 Iga3Shiro.STAGE = "Iga3"
 Iga3Shiro.FOLDER = "Shiro"
 Iga3Shiro.MARK = "Iga3Shiro"

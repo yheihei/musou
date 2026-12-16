@@ -120,6 +120,9 @@ function Iga2ShinShiroKumitate.kumu(
 			part.MaterialVariant = buhin.materialVariant
 		end
 		part.Transparency = transparency
+		if buhin.reflectance then
+			part.Reflectance = buhin.reflectance
+		end
 		part.TopSurface = api.Enum.SurfaceType.Smooth
 		part.BottomSurface = api.Enum.SurfaceType.Smooth
 		local honoo, akari = buhin.honoo, buhin.akari

@@ -20,6 +20,7 @@
 local Chikei = require("./Chikei")
 local Hayashi = require("./Hayashi")
 local Iga3Enkei = require("./Iga3Enkei")
+local Iga3Komono = require("./Iga3Komono")
 local ShiroChikei = require("./ShiroChikei")
 
 local Iga3Chikei = {}
@@ -27,7 +28,7 @@ local Iga3Chikei = {}
 -- 2026-12-15.1: 区画の中も地形で描く（本人 2026-12-15「伊賀1の作業と同じく、伊賀2,3 を 伊賀4ぐらいのクオリティのマップに」。
 -- 高さと材質は ShiroChikei.luau。下の NAKA・defOf・nakaMoriDefOf）。区画の外は、縁のすぐ外（FUCHI）を中と同じ高さの平らに
 -- したほかは 2026-12-06.1 と同じ
-Iga3Chikei.VERSION = "2026-12-15.1"
+Iga3Chikei.VERSION = "2026-12-16.1"
 Iga3Chikei.STAGE = "Iga3"
 -- Terrain の Attribute（塗った印。範囲は印 + Chikei.HANI）
 Iga3Chikei.MARK = "Iga3KeshikiChikei"
@@ -383,7 +384,27 @@ Iga3Chikei.MIRU = {
 
 -- 区画の中の地形の決め方（ShiroChikei.Settei）。野は、外の門の線（z 65）と堀（z 78〜104）より南。ここだけ道の障壁の岩壁を
 -- 見えなくして（Stages.luau の Iga3 の michiShohekiKakusuHani。同じ帯）、低い土手と林で縁を見せる
-Iga3Chikei.NAKA = { no = { { minZ = 120, maxZ = 500 } }, noHashi = 24, tane = 1 }
+-- 東の沢（本人 2026-12-16「東の沢の拠点の近くの水色の川っぽいのを、伊賀4クオリティでもう少しリアルにして」。Codex と相談した
+-- 値）: 小物の表の流れの点（Iga3Komono.SAWA.NAGARE）に沿って、土手を割る谷を掘る。水面の幅は小物の表の HABA と同じ
+-- 点ごとの幅（直線 12、曲がり 15〜17、滝つぼの近く 18）、底は -2（岸から 4 で底）、岸から 12 で元の土手へ戻す。滝つぼは滝の
+-- 西の面の前に半径 8・深さ 3。通れる範囲から 2 以内は底 -0.8 の浅瀬（道を渡る 2 か所と東の沢の拠点の縁。当たりは見えない
+-- 床のままで歩ける）。通れる範囲の外の岸は水際から 4 で 1.5 盛り、13 で戻す（水面を岸より低く見せる）
+Iga3Chikei.NAKA = {
+	no = { { minZ = 120, maxZ = 500 } },
+	noHashi = 24,
+	tane = 1,
+	sawa = {
+		ten = Iga3Komono.SAWA.NAGARE,
+		kishi = Iga3Komono.SAWA.HABA / 2,
+		soko = 3,
+		fukasa = 2,
+		hirogari = 12,
+		yure = 1.5,
+		asase = { kara = 2, made = 10, fukasa = 0.8 },
+		tsubo = Iga3Komono.SAWA.TSUBO,
+		mori = { takasa = 1.5, kara = 0.5, made = 4, modori = 13, hanare = 6 },
+	},
+}
 -- 区画の縁のすぐ外を、中と同じ高さの平らにする幅（地形のマスは 4 なので、外の道と丘の立ち上がりが縁の内へにじまない）
 Iga3Chikei.FUCHI = 5
 -- 区画の中の林の木の数の上限（外の林 390 と合わせて、道具の上限 475 以下）

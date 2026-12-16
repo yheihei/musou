@@ -86,8 +86,11 @@ local IWA_KOKE = { 84, 104, 72 } -- 苔の岩
 local IDO_MIZU = { 28, 44, 52 }
 local KAN = { { 112, 148, 74 }, { 100, 138, 70 }, { 124, 156, 82 } } -- 竹の稈
 local SASA = { { 104, 150, 66 }, { 122, 164, 74 }, { 92, 136, 62 }, { 132, 168, 84 } } -- 竹の葉
-local SAWA_MIZU = { 86, 132, 140 } -- 沢の水（堀より浅く明るい）
-local TAKI = { 186, 216, 224 } -- 滝
+-- 沢の水と滝つぼ（本人 2026-12-16「伊賀4クオリティでもう少しリアルにして」。暗い青緑で川底の砂を透かし、空をほとんど
+-- 映さない。滝つぼは深く暗い。Codex と 2 回相談した値）
+local SAWA_MIZU = { 32, 72, 68 }
+local TSUBO_MIZU = { 25, 57, 56 }
+local TAKI = { 150, 192, 200 } -- 滝
 local AWA = { 232, 240, 240 } -- 滝の白い泡
 
 -- 道具の型。枠の原点は足もとの真ん中で、u（幅 haba）は柵・道に沿い、v（奥行き oku）は + が手前（拠点の内・道の中心の側）。
@@ -616,20 +619,43 @@ Iga3Komono.TAKE = {
 Iga3Komono.SAWA = {
 	IWABA = { x = 378, z = 198, sizeX = 24, sizeZ = 46, takasa = 42 },
 	TAKI_HABA = 7,
+	-- haba は水面の幅（直線 12、曲がり 15〜17、滝つぼの近く 18。点の間は直線でつなぐ。地形の窪みも同じ幅）。始まりは
+	-- 滝つぼの縁の少し内（水面の板を滝つぼの板と重ねすぎない）
 	NAGARE = {
-		{ x = 361, z = 198 },
-		{ x = 361, z = 250 },
-		{ x = 340, z = 262 },
-		{ x = 276, z = 262 },
-		{ x = 252, z = 292 },
-		{ x = 226, z = 340 },
-		{ x = 206, z = 404 },
-		{ x = 200, z = 494 },
+		{ x = 361, z = 204, haba = 18 },
+		{ x = 361, z = 250, haba = 16 },
+		{ x = 340, z = 262, haba = 15 },
+		{ x = 276, z = 262, haba = 15 },
+		{ x = 252, z = 292, haba = 16 },
+		{ x = 226, z = 340, haba = 15 },
+		{ x = 206, z = 404, haba = 13 },
+		{ x = 200, z = 494, haba = 12 },
 	},
-	HABA = 10,
-	-- 水の板の上の面の高さ（平たい物の上の面の限り 0.19 の内で、渡る道の帯の面より上。継ぎ目の円い板がこの高さで、区間は
-	-- 0.004 ずつ下げて、重なりがちらつかないようにする）
-	MIZU_UE = 0.186,
+	-- 点の haba を省いた時の幅
+	HABA = 14,
+	-- 水の板の厚み・透明・反射と、滝つぼの透明・反射
+	ATSUMI = 0.4,
+	TOUMEI = 0.4,
+	HANSHA = 0.02,
+	TSUBO_TOUMEI = 0.3,
+	TSUBO_HANSHA = 0.02,
+	-- 水面の板の幅（どの区間も同じ。点の haba のいちばん広い所より広い。水面は岸より低いので、見える川の幅は地形の岸が
+	-- 決め、はみ出した所は地形に隠れる。幅が同じなので、区間は四角 1 つと両端の直角三角形で組める）
+	MIZU_HABA = 19,
+	-- 滝つぼ（滝の西の面の前。水面の半径・深さ。地形の窪みは Iga3Chikei.NAKA の sawa が同じ値で掘る）
+	TSUBO = { x = 358, z = 198, hankei = 8, fukasa = 3 },
+	-- 岸の岩（流れの区間ごとに、左右交互に岸へ半分沈めて置く。曲がりの外の岸にも置く。通れる範囲の近くには置かない）
+	KISHI_IWA = { TANE = 1216, KAZU = 1, OOKISA = { 2.6, 5.2 }, MAGARI = { 3.2, 6 } },
+	-- 滝の岩場の輪郭を崩す岩（岩場の枠の u・高さ y・v・大きさ・向き。u は西の面の側が負）
+	TAKI_IWA = {
+		{ u = -11, y = 0, v = -8.5, sx = 7, sy = 10, sz = 6, yaw = 20, roll = 8 },
+		{ u = -11, y = 0, v = 9, sx = 8, sy = 12, sz = 7, yaw = -15, pitch = 6 },
+		{ u = -9.5, y = 18, v = -9.5, sx = 6, sy = 6, sz = 5, yaw = 35, pitch = 10 },
+		{ u = -9.5, y = 20, v = 9.5, sx = 5, sy = 5, sz = 6, yaw = -25, roll = 12 },
+	},
+	-- 水面の上の面の高さ（歩く面 0 より少し下。岸より低く見せる。浅瀬を渡る人の足は水面の少し上に見える）。滝つぼの板は
+	-- 0.01 下げて、重なりがちらつかないようにする
+	MIZU_UE = -0.15,
 	-- 浅瀬の岩（道の端）
 	ISHI = {
 		{ x = 289.5, z = 254 },
@@ -1189,50 +1215,259 @@ function Iga3Komono.narabe(k: Kumi, sakeru: { { number } }): Uchiwake
 		D.hako(w, "Iwaba", hx - 4, 0, -hz + 5, 7, t * 0.3, 8, IWA_A, "Slate", { yaw = -12 })
 		-- 滝（西の面を落ちる水と、落ち口・滝つぼの白い泡）
 		local taki = t * 0.78
-		D.hako(w, "Taki", -hx + 0.75, 0.2, 0, 0.5, taki - 0.2, S.TAKI_HABA, TAKI, "Glass", { transparency = 0.2 })
+		D.hako(w, "Taki", -hx + 0.75, 0.2, 0, 0.5, taki - 0.2, S.TAKI_HABA, TAKI, "Glass", { transparency = 0.35 })
 		D.hako(w, "TakiAwa", -hx + 1.6, taki - 0.3, 0, 2.6, 0.6, S.TAKI_HABA + 0.6, AWA, "SmoothPlastic", {
 			transparency = 0.1,
 		})
-		D.hako(w, "TakiAwa", -hx + 0.4, 0.2, 0, 2.4, 1.2, S.TAKI_HABA + 1.6, AWA, "SmoothPlastic", {
-			transparency = 0.25,
-		})
+		-- 滝つぼの白い泡（平たい円い板を、落ちる所から流れの側へずらして重ねる。外ほど薄い）
+		for index, awa in { { -3, 0, 9, 0.45 }, { -6, 1.2, 6.5, 0.62 } } do
+			D.hako(
+				w,
+				"TakiAwa",
+				-hx + awa[1],
+				-- 枠の高さは部品の下の端で数えるが、立てた円い板は立てる前の大きさ（直径）の半分を足されるので引く
+				S.MIZU_UE - 0.06 + 0.02 * index - awa[3] / 2,
+				awa[2],
+				0.2,
+				awa[3],
+				awa[3],
+				AWA,
+				"SmoothPlastic",
+				{
+					shape = "Cylinder",
+					roll = 90,
+					transparency = awa[4],
+				}
+			)
+		end
+		-- 岩場の輪郭を崩す岩（滝の左右と、段の上）
+		for index, iwa in S.TAKI_IWA do
+			D.hako(
+				w,
+				"Iwaba",
+				-hx + iwa.u + 11,
+				iwa.y,
+				iwa.v,
+				iwa.sx,
+				iwa.sy,
+				iwa.sz,
+				if index % 3 == 0 then IWA_KOKE elseif index % 2 == 0 then IWA_A else IWA_B,
+				"Slate",
+				{ yaw = iwa.yaw, pitch = iwa.pitch, roll = iwa.roll }
+			)
+		end
 		kazoeru("Soto", "Iwaba")
 	end
-	-- 流れ（平たい水の板。点から点へ。継ぎ目は円い板）
-	for index = 1, #S.NAGARE - 1 do
-		local a, b = S.NAGARE[index], S.NAGARE[index + 1]
+	-- 滝つぼ（平たい円い水の板。流れの板より上の面を少し下げて、重なりをちらつかせない）
+	local tsubo = S.TSUBO
+	D.oku(
+		k,
+		"Sawa",
+		"Tsubo",
+		tsubo.x,
+		S.MIZU_UE - 0.010 - S.ATSUMI / 2,
+		tsubo.z,
+		S.ATSUMI,
+		tsubo.hankei * 2,
+		tsubo.hankei * 2,
+		TSUBO_MIZU,
+		"SmoothPlastic",
+		{ shape = "Cylinder", roll = 90, transparency = S.TSUBO_TOUMEI, reflectance = S.TSUBO_HANSHA }
+	)
+	-- 流れ（地形の谷に沈めた平たい水の面。川底の砂を透かす）。区間ごとに、曲がりの継ぎ目の線（前後の区間の二等分の向き）で
+	-- 切った台形にし、四角 1 つと両端の直角三角形（くさび形の部品）で組む。隣の区間と重ならない（半透明が重なって濃い斑に
+	-- ならない）
+	local mizu = { transparency = S.TOUMEI, reflectance = S.HANSHA }
+	local nagareTen = S.NAGARE
+	local hidariTen: { { number } } = {}
+	local migiTen: { { number } } = {}
+	local hw = S.MIZU_HABA / 2
+	-- 区間の左手の向き（進む向きを 90 度回した向き）
+	local function hidariOf(a: any, b: any): (number, number)
 		local dx, dz = b.x - a.x, b.z - a.z
 		local nagasa = math.sqrt(dx * dx + dz * dz)
-		local ue = S.MIZU_UE - 0.004 * ((index - 1) % 3 + 1)
+		return -dz / nagasa, dx / nagasa
+	end
+	for index, p in nagareTen do
+		local nx, nz, bai = 0, 0, 1
+		if index == 1 then
+			nx, nz = hidariOf(p, nagareTen[2])
+		elseif index == #nagareTen then
+			nx, nz = hidariOf(nagareTen[index - 1], p)
+		else
+			local ax, az = hidariOf(nagareTen[index - 1], p)
+			local bx, bz = hidariOf(p, nagareTen[index + 1])
+			local mx, mz = ax + bx, az + bz
+			local m = math.sqrt(mx * mx + mz * mz)
+			nx, nz = mx / m, mz / m
+			bai = 1 / (nx * ax + nz * az)
+		end
+		hidariTen[index] = { p.x + nx * hw * bai, p.z + nz * hw * bai }
+		migiTen[index] = { p.x - nx * hw * bai, p.z - nz * hw * bai }
+	end
+	-- 直角三角形 1 つ（直角の点 f、辺の先 p と r）をくさび形の部品 1 つで置く。くさびの厚みの向き（ローカルの X）を上へ
+	-- 向け（roll ±90）、ローカルの -Z を f → p、+Y を f → r に合わせる
+	local function chokkaku(f: { number }, p: { number }, r: { number })
+		local zx, zz = f[1] - p[1], f[2] - p[2]
+		local d = math.sqrt(zx * zx + zz * zz)
+		local yx, yz = r[1] - f[1], r[2] - f[2]
+		local h = math.sqrt(yx * yx + yz * yz)
+		if d < 0.05 or h < 0.05 then
+			return
+		end
+		local yaw = math.atan2(zx / d, zz / d)
+		-- roll 90 なら +Y は (-cos yaw, sin yaw)、roll -90 なら逆
+		local roll = if (yx / h) * -math.cos(yaw) + (yz / h) * math.sin(yaw) > 0 then 90 else -90
 		D.oku(
 			k,
 			"Sawa",
 			"Nagare",
-			(a.x + b.x) / 2,
-			ue - 0.1,
-			(a.z + b.z) / 2,
-			nagasa,
-			0.2,
-			S.HABA,
+			(p[1] + r[1]) / 2,
+			S.MIZU_UE - S.ATSUMI / 2,
+			(p[2] + r[2]) / 2,
+			S.ATSUMI,
+			h,
+			d,
 			SAWA_MIZU,
-			"Glass",
+			"SmoothPlastic",
 			{
-				yaw = math.deg(math.atan2(-dz, dx)),
+				shape = "Wedge",
+				yaw = math.deg(yaw),
+				roll = roll,
+				transparency = mizu.transparency,
+				reflectance = mizu.reflectance,
 			}
 		)
-		-- 継ぎ目（平たい円柱。軸はローカルの X なので roll 90 で立てる）
-		D.oku(k, "Sawa", "NagareMagari", b.x, S.MIZU_UE - 0.1, b.z, 0.2, S.HABA, S.HABA, SAWA_MIZU, "Glass", {
-			shape = "Cylinder",
-			roll = 90,
-		})
-		local x0, x1 = math.min(a.x, b.x) - S.HABA / 2, math.max(a.x, b.x) + S.HABA / 2
-		local z0, z1 = math.min(a.z, b.z) - S.HABA / 2, math.max(a.z, b.z) + S.HABA / 2
+	end
+	for index = 1, #nagareTen - 1 do
+		local a, b = nagareTen[index], nagareTen[index + 1]
+		local ux, uz = b.x - a.x, b.z - a.z
+		local nagasa = math.sqrt(ux * ux + uz * uz)
+		ux, uz = ux / nagasa, uz / nagasa
+		local nx, nz = -uz, ux
+		-- 区間に沿った位置（a から）と、左右の縁の点
+		local function sOf(t: { number }): number
+			return (t[1] - a.x) * ux + (t[2] - a.z) * uz
+		end
+		local function heri(s0: number, hidari: boolean): { number }
+			local h = if hidari then hw else -hw
+			return { a.x + ux * s0 + nx * h, a.z + uz * s0 + nz * h }
+		end
+		local l0, r0, l1, r1 = hidariTen[index], migiTen[index], hidariTen[index + 1], migiTen[index + 1]
+		local sl0, sr0, sl1, sr1 = sOf(l0), sOf(r0), sOf(l1), sOf(r1)
+		local s0, s1 = math.max(sl0, sr0), math.min(sl1, sr1)
+		-- 真ん中の四角
+		D.oku(
+			k,
+			"Sawa",
+			"Nagare",
+			a.x + ux * (s0 + s1) / 2,
+			S.MIZU_UE - S.ATSUMI / 2,
+			a.z + uz * (s0 + s1) / 2,
+			s1 - s0,
+			S.ATSUMI,
+			S.MIZU_HABA,
+			SAWA_MIZU,
+			"SmoothPlastic",
+			{
+				yaw = math.deg(math.atan2(-uz, ux)),
+				transparency = mizu.transparency,
+				reflectance = mizu.reflectance,
+			}
+		)
+		-- 始まりと終わりの斜めの切り口の三角（直角は、遠い方の角から区間に直角に引いた線が反対の縁と交わる点）
+		if math.abs(sl0 - sr0) > 0.05 then
+			if sl0 > sr0 then
+				chokkaku(heri(sl0, false), r0, l0)
+			else
+				chokkaku(heri(sr0, true), l0, r0)
+			end
+		end
+		if math.abs(sl1 - sr1) > 0.05 then
+			if sl1 < sr1 then
+				chokkaku(heri(sl1, false), r1, l1)
+			else
+				chokkaku(heri(sr1, true), l1, r1)
+			end
+		end
+		local dx, dz = b.x - a.x, b.z - a.z
+		local haba = math.max(a.haba or S.HABA, b.haba or S.HABA)
+		local x0, x1 = math.min(a.x, b.x) - haba / 2, math.max(a.x, b.x) + haba / 2
+		local z0, z1 = math.min(a.z, b.z) - haba / 2, math.max(a.z, b.z) + haba / 2
 		if math.abs(dx) < 0.01 or math.abs(dz) < 0.01 then
 			-- 軸に沿う区間の上には、後から竹を置かない
 			jamaTasu(x0, x1, z0, z1, 0, 3)
 		end
 	end
 	kazoeru("Soto", "Nagare")
+	-- 岸の岩（区間ごとに KAZU 個、左右交互に岸へ半分沈める。苔の岩を混ぜる）
+	local kiRand = ransu(S.KISHI_IWA.TANE)
+	local hidari = true
+	for index = 1, #S.NAGARE - 1 do
+		local a, b = S.NAGARE[index], S.NAGARE[index + 1]
+		local dx, dz = b.x - a.x, b.z - a.z
+		local nagasa = math.sqrt(dx * dx + dz * dz)
+		local ux, uz = dx / nagasa, dz / nagasa
+		for n = 1, S.KISHI_IWA.KAZU do
+			local t = (n - 0.5 + (kiRand() - 0.5) * 0.5) / S.KISHI_IWA.KAZU
+			local hou = if hidari then 1 else -1
+			hidari = not hidari
+			local lo, hi = S.KISHI_IWA.OOKISA[1], S.KISHI_IWA.OOKISA[2]
+			local ookisa = lo + (hi - lo) * kiRand()
+			local haba = (a.haba or S.HABA) + ((b.haba or S.HABA) - (a.haba or S.HABA)) * t
+			local yoko = haba / 2 + ookisa * 0.15
+			local x = a.x + dx * t - uz * hou * yoko
+			local z = a.z + dz * t + ux * hou * yoko
+			local yaw = kiRand() * 360
+			local sx, sz = ookisa * (0.9 + kiRand() * 0.5), ookisa * (0.7 + kiRand() * 0.4)
+			local sy = ookisa * (0.55 + kiRand() * 0.3)
+			if sotoOkeru(x, z, sx, sz, yaw, sy) then
+				local iro = if kiRand() < 0.35 then IWA_KOKE elseif kiRand() < 0.5 then IWA_A else IWA_B
+				D.oku(k, "Sawa", "KishiIwa", x, sy * 0.3, z, sx, sy, sz, iro, "Slate", {
+					yaw = yaw,
+					pitch = (kiRand() - 0.5) * 16,
+					roll = (kiRand() - 0.5) * 16,
+				})
+				kazoeru("Soto", "KishiIwa")
+			end
+		end
+	end
+	-- 曲がりの外の岸の岩（流れが当たる側。大きめ）
+	for index = 2, #S.NAGARE - 1 do
+		local a, p, b = S.NAGARE[index - 1], S.NAGARE[index], S.NAGARE[index + 1]
+		-- 曲がる向き（外積が正なら左へ曲がるので、外は右 = 右手の点の側）
+		local kosa = (p.x - a.x) * (b.z - p.z) - (p.z - a.z) * (b.x - p.x)
+		local soto = if kosa > 0 then migiTen[index] else hidariTen[index]
+		local vx, vz = soto[1] - p.x, soto[2] - p.z
+		local v = math.sqrt(vx * vx + vz * vz)
+		local lo, hi = S.KISHI_IWA.MAGARI[1], S.KISHI_IWA.MAGARI[2]
+		local ookisa = lo + (hi - lo) * kiRand()
+		local x, z = soto[1] + vx / v * ookisa * 0.25, soto[2] + vz / v * ookisa * 0.25
+		local yaw = kiRand() * 360
+		local sx, sz = ookisa * (0.9 + kiRand() * 0.4), ookisa * (0.7 + kiRand() * 0.3)
+		local sy = ookisa * (0.6 + kiRand() * 0.3)
+		if sotoOkeru(x, z, sx, sz, yaw, sy) then
+			D.oku(
+				k,
+				"Sawa",
+				"KishiIwa",
+				x,
+				sy * 0.3,
+				z,
+				sx,
+				sy,
+				sz,
+				if index % 2 == 0 then IWA_KOKE else IWA_A,
+				"Slate",
+				{
+					yaw = yaw,
+					pitch = (kiRand() - 0.5) * 14,
+					roll = (kiRand() - 0.5) * 14,
+				}
+			)
+			kazoeru("Soto", "KishiIwa")
+		end
+	end
 	-- 浅瀬の岩（道の端。岩の面は道の中心を向く）
 	for _, ishi in S.ISHI do
 		local dogu = DOGU.Iwa

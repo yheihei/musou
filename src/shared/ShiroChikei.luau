@@ -48,9 +48,36 @@ ShiroChikei.ITA = { "Jimen", "Michi" }
 -- 野の帯（区画の中心からの z）
 export type No = { minZ: number, maxZ: number }
 
+-- 野を流れる沢（伊賀3 の東の沢。本人 2026-12-16「伊賀4クオリティでもう少しリアルにして」）。流れの折れ線 ten に沿って
+-- 地形を窪ませ、底は砂・岸は石と泥にする。水面は小物の表が置く見た目だけの板（Terrain の Water は使わない）。
+-- 通れる範囲の近く（asase）は窪ませない（道を渡る所は今までどおり歩ける浅瀬）。値は区画の中心からの x・z と高さ
+export type Sawa = {
+	-- 流れの点。haba は水面の幅（省くと kishi の 2 倍。点の間は直線でつなぐ）
+	ten: { { x: number, z: number, haba: number? } },
+	-- 水面の端（岸）までの半分の幅（点の haba を省いた時）と、岸から底の平らな所までの幅を決める値（kishi - soko）
+	kishi: number,
+	soko: number,
+	-- 底の深さ（歩く面 0 から下へ）
+	fukasa: number,
+	-- 岸から元の地面（土手）へ戻るまでの幅
+	hirogari: number,
+	-- 岸の線を揺らす幅（同じ幅の水路に見せない）
+	yure: number,
+	-- 通れる範囲までの距離。kara より近く（道を渡る浅瀬）は深さ fukasa までにし、made で深さいっぱい。浅瀬の当たりは見えない
+	-- 床（高さ 0）のままなので、歩く面は変わらず、足首まで水に入って渡る見た目になる
+	asase: { kara: number, made: number, fukasa: number },
+	-- 滝つぼ（真ん中・水面の半径・深さ）
+	tsubo: { x: number, z: number, hankei: number, fukasa: number }?,
+	-- 岸の盛り（通れる範囲の外だけ。水際から kara〜made で takasa まで上げ、modori で元へ戻す。通れる範囲から hanare で
+	-- 盛りいっぱい）。水面を岸より低く見せる
+	mori: { takasa: number, kara: number, made: number, modori: number, hanare: number }?,
+}
+
 export type Settei = {
 	-- 野の帯（省くと野は無い。全部が平ら）
 	no: { No }?,
+	-- 野を流れる沢（省くと無い）
+	sawa: Sawa?,
 	-- 野の帯の端で土手を寝かせる幅
 	noHashi: number?,
 	-- 乱数の種（通れる範囲の作り方は種に依らない）
@@ -235,17 +262,76 @@ function ShiroChikei.doteOf(x: number, z: number): (number, number)
 	return takasa, 1.5 + 0.6 * nameraka(-0.2, 0.3, math.noise(x / 70, z / 70, 41.7))
 end
 
--- 区画の中の地形の実際の面の高さ。野の土手のほかは 0
+-- 点 (x, z) から沢の水面の端までの距離（水の上は負）と、その深さ（底の深さ。滝つぼなら滝つぼの深さ）。沢が無ければ nil
+function ShiroChikei.sawaOf(ctx: Ctx, x: number, z: number): (number?, number)
+	local sawa = ctx.settei.sawa
+	if not sawa then
+		return nil, 0
+	end
+	-- 区間ごとの、点から水面の端までの距離（幅は点の haba を直線でつなぐ）のいちばん小さい値
+	local best = math.huge
+	local ten = sawa.ten
+	for index = 1, #ten - 1 do
+		local a, b = ten[index], ten[index + 1]
+		local dx, dz = b.x - a.x, b.z - a.z
+		local nagasa2 = dx * dx + dz * dz
+		local t = if nagasa2 > 0 then math.clamp(((x - a.x) * dx + (z - a.z) * dz) / nagasa2, 0, 1) else 0
+		local px, pz = a.x + dx * t - x, a.z + dz * t - z
+		local ha = (a.haba or sawa.kishi * 2) / 2
+		local hb = (b.haba or sawa.kishi * 2) / 2
+		best = math.min(best, math.sqrt(px * px + pz * pz) - (ha + (hb - ha) * t))
+	end
+	local e = best + math.noise(x / 17, z / 17, 61.3) * sawa.yure
+	local fukasa = sawa.fukasa
+	local tsubo = sawa.tsubo
+	if tsubo then
+		local dx, dz = x - tsubo.x, z - tsubo.z
+		local et = math.sqrt(dx * dx + dz * dz) - tsubo.hankei + math.noise(x / 9, z / 9, 63.7) * sawa.yure
+		if et < e then
+			e, fukasa = et, tsubo.fukasa
+		end
+	end
+	return e, fukasa
+end
+
+-- 沢で窪ませた後の高さ。h は窪ませる前の面の高さ（0 以上）
+local function sawaDeKezuru(ctx: Ctx, x: number, z: number, h: number): number
+	local sawa = ctx.settei.sawa
+	local e, fukasa = ShiroChikei.sawaOf(ctx, x, z)
+	if not sawa or not e or e >= sawa.hirogari then
+		return h
+	end
+	-- 岸から外は、元の地面へなだらかに戻す（土手を割る谷）。通れる範囲の外の岸は少し盛る
+	if e >= 0 then
+		local mori = sawa.mori
+		local moru = 0
+		if mori then
+			moru = mori.takasa
+				* (1 + 0.3 * math.noise(x / 21, z / 21, 65.9))
+				* nameraka(mori.kara, mori.made, e)
+				* (1 - nameraka(mori.made + 1, mori.modori, e))
+				* nameraka(0, mori.hanare, ShiroChikei.tsuroOf(ctx, x, z))
+		end
+		return math.max(h * nameraka(0, sawa.hirogari, e), moru)
+	end
+	-- 水の下は、岸の 0 から底の深さへ。通れる範囲の近く（浅瀬）は浅い
+	local asase = sawa.asase
+	local w = nameraka(asase.kara, asase.made, ShiroChikei.tsuroOf(ctx, x, z))
+	local soko = math.min(asase.fukasa, fukasa) + (fukasa - math.min(asase.fukasa, fukasa)) * w
+	return -soko * nameraka(0, sawa.kishi - sawa.soko, -e)
+end
+
+-- 区画の中の地形の実際の面の高さ。野の土手と沢のほかは 0
 function ShiroChikei.takasa(ctx: Ctx, x: number, z: number): number
 	local no, hashi = ShiroChikei.noOf(ctx, z)
 	if not no then
-		return 0
+		return sawaDeKezuru(ctx, x, z, 0)
 	end
 	local d = ShiroChikei.tsuroOf(ctx, x, z)
 	-- 土手の立ち上がりの線は、通れる範囲の縁から DOTE_SUSO〜DOTE_SUSO + 4 の間でゆらす（縁とまっすぐ平行な土手にしない）
 	local s = d - ShiroChikei.DOTE_SUSO - 4 * nameraka(-0.3, 0.45, math.noise(x / 29, z / 29, 45.5))
 	if s <= 0 then
-		return 0
+		return sawaDeKezuru(ctx, x, z, 0)
 	end
 	local takasa, katamuki = ShiroChikei.doteOf(x, z)
 	local h = math.min(s * katamuki, takasa)
@@ -256,7 +342,7 @@ function ShiroChikei.takasa(ctx: Ctx, x: number, z: number): number
 	h *= nameraka(0, ctx.settei.noHashi or 24, hashi)
 	-- 城の部品の足元のまわりは、ゆるい窪み
 	h *= nameraka(ShiroChikei.MONO_SUSO, ShiroChikei.MONO_SUSO + ShiroChikei.MONO_HABA, ShiroChikei.monoOf(ctx, x, z))
-	return math.max(h, 0)
+	return sawaDeKezuru(ctx, x, z, math.max(h, 0))
 end
 
 local function hakoKyori(h: Hako, x: number, z: number): number
@@ -279,6 +365,19 @@ end
 function ShiroChikei.zairyo(ctx: Ctx, x: number, z: number, h: number, katamuki: number): string
 	local n = math.noise(x / 23, z / 23, 51.3)
 	local m = math.noise(x / 9, z / 9, 53.9)
+	-- 沢の底は砂、岸は石と泥（岸の外の際は、通れる範囲の近くなら道の材質のまま）
+	local sawa = ctx.settei.sawa
+	local e = ShiroChikei.sawaOf(ctx, x, z)
+	if sawa and e and (e < 0 or (e < 3 and ShiroChikei.tsuroOf(ctx, x, z) >= sawa.asase.kara)) then
+		if e < -(sawa.kishi - sawa.soko) * 0.6 then
+			return if m > 0.45 then "Ground" else "Sand"
+		end
+		return if m > 0 then "Rock" else "Mud"
+	end
+	-- 沢の盛った岸は、通れる範囲の近くでは背の高い草（Grass の飾り）を出さない（戦う面の際。#535）
+	if sawa and sawa.mori and e and e < sawa.mori.modori and h > 0.6 and ShiroChikei.tsuroOf(ctx, x, z) < 10 then
+		return if katamuki > 0.95 and m > 0.25 then "Rock" else "LeafyGrass"
+	end
 	-- 堀の下と岸
 	for _, hako in ctx.mizu do
 		local d = hakoKyori(hako, x, z)
@@ -395,6 +494,11 @@ function ShiroChikei.moriDefOf(
 		katamukiMax = 2.2,
 		okenai = function(x: number, z: number): boolean
 			if not ShiroChikei.naka(ctx, x, z) or not ShiroChikei.noOf(ctx, z) then
+				return true
+			end
+			-- 沢の水の上と岸の際には置かない
+			local e = ShiroChikei.sawaOf(ctx, x, z)
+			if e and e < 2 then
 				return true
 			end
 			return okenai ~= nil and okenai(x, z)

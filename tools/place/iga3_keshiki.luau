@@ -55,7 +55,7 @@ local Region3 = if roblox then roblox.Region3 else Region3
 local Iga3Keshiki = {}
 
 Iga3Keshiki.PLACE_ID = 115094692564083
-Iga3Keshiki.VERSION = "2026-12-15.1"
+Iga3Keshiki.VERSION = "2026-12-16.1"
 Iga3Keshiki.STAGE = "Iga3"
 -- 林のフォルダ（区画の道具 iga3_kukaku.luau が置き直しのときに引き継ぐ）と、その印
 Iga3Keshiki.FOLDER = "Keshiki"

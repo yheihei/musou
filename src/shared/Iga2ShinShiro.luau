@@ -183,6 +183,8 @@ export type Buhin = {
 	pitch: number?,
 	roll: number?,
 	transparency: number?,
+	-- 反射（水面。省くと 0）
+	reflectance: number?,
 	akari: Akari?,
 	honoo: Honoo?,
 	-- 遠くからも見せるまとまりか（まとまりの Model を Persistent にする）
@@ -333,6 +335,7 @@ type Opt = {
 	roll: number?,
 	shape: string?,
 	transparency: number?,
+	reflectance: number?,
 	akari: Akari?,
 	honoo: Honoo?,
 	tooku: boolean?,
@@ -495,6 +498,7 @@ local function oku(
 		pitch = if o.pitch and o.pitch ~= 0 then round(o.pitch) else nil,
 		roll = if o.roll and o.roll ~= 0 then round(o.roll) else nil,
 		transparency = o.transparency,
+		reflectance = o.reflectance,
 		akari = o.akari,
 		honoo = o.honoo,
 		tooku = o.tooku,
@@ -544,6 +548,7 @@ local function hako(
 		roll = o.roll,
 		shape = o.shape,
 		transparency = o.transparency,
+		reflectance = o.reflectance,
 		akari = o.akari,
 		honoo = o.honoo,
 		tooku = if w.tooku then true else nil,
