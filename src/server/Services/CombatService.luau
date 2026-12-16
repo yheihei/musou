@@ -251,7 +251,7 @@ local function counterBukishuOf(player: Player): string
 end
 
 -- C4 参考案の効果（#56 の PM判断 2026-11-10）を、判定を出す体 root の前に出す。武器種ごとの煙玉の炸裂か地面の衝撃の輪を、判定の扇に
--- 内接する円の中に出し（GuardCounterEnshutsu.kokaEnOf）、後ろと横へ広げない。現行の案と、効果の無い武器種は何も出さない。
+-- 内接する円の中に出し（GuardCounterEnshutsu.kokaEnOf）、後ろと横へ広げない（周り一周の判定は体を中心に判定の半径）。現行の案と、効果の無い武器種は何も出さない。
 -- 閃きの案は、丸い効果の代わりに、刃の正面の爪痕（Vfx.tsumeato。#428）か前への鋭い炸裂（Vfx.sakuretsu）か金鬼の地面の短い破片
 -- （Vfx.hahen）を判定の扇の中に出す。判定を出す時に呼ぶので、空振りでも出る
 local function counterKoka(player: Player, root: BasePart, kekka: CounterKekka)

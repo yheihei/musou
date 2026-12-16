@@ -124,8 +124,12 @@ function GuardCounterEnshutsu.kokaOf(bukishu: string, enshutsu: Enshutsu): strin
 	return nil
 end
 
--- 効果を出す円（判定の扇 hankei・kakudo に内接する円の Wariai 倍）の、原点から中心までの距離と半径
+-- 効果を出す円（判定の扇 hankei・kakudo に内接する円の Wariai 倍）の、原点から中心までの距離と半径。周り一周（360 度）の判定は、
+-- 原点を中心に判定と同じ半径
 function GuardCounterEnshutsu.kokaEnOf(hankei: number, kakudo: number): (number, number)
+	if hankei > 0 and kakudo >= 360 then
+		return 0, hankei
+	end
 	local oku, en = GuardCounterEnshutsu.naisetsuOf(hankei, kakudo)
 	return oku, en * Config.GuardCounter.C4.Wariai
 end

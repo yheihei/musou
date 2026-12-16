@@ -5635,8 +5635,11 @@ local Config: Config = {
 		-- 形に重ね、無い武器種は共通の形のまま。手裏剣セット（刃）だけ半径 12（刃のチャージ攻撃の扇 11〜13 と同じくらい）で、開きは
 		-- ガードの正面の 140 度のまま。判定・敵のガードの機会・返しの弧・前へ出す効果は、GuardCounterJikan.hanteiOf と timelineOf
 		-- から同じ形を引く
+		-- 石舟斎と金鬼はチャージ4（回転斬り）と同じ周り一周（刀 13・斬馬刀 15。本人 2026-12-17「チャージ4と同じぐらいに」）
 		Hantei = {
 			Shuriken = { Radius = 12 },
+			Katana = { Radius = 13, Angle = 360 },
+			Zanbato = { Radius = 15, Angle = 360 },
 		},
 		-- 短縮案（#56 の PM判断 2026-11-09 の比較用。動作全体で約 1 秒）。Timeline の時間だけを替える。窓口の SetGuardCounterAn で選ぶ
 		Tanshuku = {
@@ -5657,7 +5660,7 @@ local Config: Config = {
 			OtoMae = 0.1,
 			MeichuOnryo = 0.7,
 			-- 刃は煙玉の炸裂、酉花は毒の煙、金鬼は地面の衝撃の輪。石舟斎は斬撃の弧だけ
-			Koka = { Shuriken = "Kemuri", Doku = "Kemuri", Zanbato = "Shogeki" },
+			Koka = { Shuriken = "Kemuri", Doku = "Kemuri", Katana = "Shogeki", Zanbato = "Shogeki" },
 			-- 最初に当てた1体で鳴らす低い打撃（空振りでは鳴らさない）。金鬼は命中の音が同じ素材なので重ねない
 			MeichuOto = { Shuriken = "ZanbatoHit", Doku = "ZanbatoHit", Katana = "ZanbatoHit" },
 			Ko = {
@@ -5838,8 +5841,9 @@ local Config: Config = {
 				},
 			},
 			-- 刃は正面の爪痕（#428 の PM判断 2026-12-08。本人「地味なので正面に爪痕みたいなエフェクトが武器を振った時にばんって出て」。
-			-- 前への鋭い炸裂 Sakuretsu から置き換えた。Sakuretsu は選べる種類として残す）、金鬼は地面の短い破片。酉花と石舟斎は弧だけ
-			Koka = { Shuriken = "Tsumeato", Zanbato = "Hahen" },
+			-- 前への鋭い炸裂 Sakuretsu から置き換えた。Sakuretsu は選べる種類として残す）。石舟斎と金鬼は周り一周の判定に合わせた地面の
+			-- 衝撃の輪（2026-12-17。金鬼の地面の破片 Hahen から置き換えた）。酉花は弧だけ
+			Koka = { Shuriken = "Tsumeato", Katana = "Shogeki", Zanbato = "Shogeki" },
 			Sakuretsu = {
 				Kazu = 5,
 				Hirogari = 0.7,
