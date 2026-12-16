@@ -40,6 +40,7 @@ local KowasemonoService = require(Services:WaitForChild("KowasemonoService"))
 local HeikiService = require(Services:WaitForChild("HeikiService"))
 local IkikiService = require(Services:WaitForChild("IkikiService"))
 local EngunMonService = require(Services:WaitForChild("EngunMonService"))
+local TojiKidoService = require(Services:WaitForChild("TojiKidoService"))
 local KyotekiService = require(Services:WaitForChild("KyotekiService"))
 local WanaService = require(Services:WaitForChild("WanaService"))
 local KyuchiService = require(Services:WaitForChild("KyuchiService"))
@@ -131,6 +132,8 @@ HeikiService.start()
 -- 持ち場を行き来する将（#452）。着いた時の知らせを援軍の門が受ける
 IkikiService.start()
 EngunMonService.start()
+-- 閉じた拠点の木戸の扉（本人 2026-12-16）。拠点ができた知らせと制圧の知らせを KyotenService から受ける
+TojiKidoService.start()
 KyotekiService.start()
 WanaService.start()
 -- 窮地（#339。味方の将を伏兵が囲む罠）。段・部隊・上忍・士気・軍団の後
