@@ -32,7 +32,7 @@
 | 岩爺（Ganzi） | 倒れて正気に戻った老人。戸惑いと詫び |
 | 於兎（Oto） | 甲賀の敵将。優しい詫び言、短縮形を使う（Sorry・okay?） |
 | 宇迦（Uka） | 甲賀の敵将。品のよい言い方、短縮形なし。姉のイズナは Sister |
-| おえん（Oen） | 甲賀の敵将。醒めた話し言葉（No hard feelings） |
+| おえん（Oen） | 甲賀の敵将。ドジっ子猫娘（はにゃー、語尾にゃ。Nyah, nya~） |
 | コンガ（Konga） | 甲賀の敵将。くのいちの指導役の武骨で短い言い方 |
 | イズナ（Izuna） | 甲賀の敵将。静かな姉の言い方 |
 | 名の無い甲賀の上忍 | 硬く短い言い切り（伊賀1 の名の無い伊賀の上忍と同じ硬さ） |
@@ -105,7 +105,7 @@
 |---|---|---|---|---|
 | `Serifu.Iga3OtoDeru` | 於兎 | 頭領の命だから…ごめんね、ここは通せないの | It's the chief's order... Sorry, I can't let you pass. | 頭領は chief。本人の文（#385） |
 | `Serifu.Iga3UkaDeru` | 宇迦 | 岩爺様のご命令…。狐たちに囲ませたくなど、ないのだけれど | Lord Ganzi's orders... I have no wish to set my foxes on you. | 岩爺様は Lord Ganzi（伊賀1 の様と同じ） |
-| `Serifu.Iga3OenDeru` | おえん | 糸を張れと言われたから張るだけ。恨まないでね | I was told to string threads, so I do. No hard feelings. | 糸は threads（お礼の行 `KyuchiOreiKarma` と同じ） |
+| `Serifu.Iga3OenDeru` | おえん | はにゃっ！糸を張れって言われたから張っただけにゃ！恨まないでほしいにゃ〜 | Nyah! They told me to string threads, so I did! Don't be mad, nya~ | 糸は threads（お礼の行 `KyuchiOreiKarma` と同じ） |
 | `Serifu.Iga3KongaDeru` | コンガ | 頭領の命とあらば拳を振るう。…気は進まんがな | The chief orders, my fists obey. ...Not gladly, though. |  |
 | `Serifu.Iga3IzunaDeru` | イズナ | ここで止めろと言われたの。…行くよ、管狐たち | I was told to stop you here. ...Let's go, my pipe foxes. | 管狐は pipe fox |
 | `Serifu.Iga3GanziDeru1` | 令 | お父様！ 目を覚まして！ | Father! Come to your senses! |  |
@@ -170,9 +170,9 @@
 | `Serifu.TaihiUka1` | 宇迦 | …これで、もう戦わずに済むのね | ...So now I no longer have to fight. | 一時退避 |
 | `Serifu.TaihiUka2` | 宇迦 | 狐たち、もういいわ。お下がり | That is enough, my foxes. Fall back. | 一時退避 |
 | `Serifu.SaigoUka1` | 宇迦 | 姉様…あとは、お願いします | Sister... please take care of the rest. | 最終離脱。姉様はイズナ |
-| `Serifu.TaihiOen1` | おえん | 糸が切れた…。もう、いいでしょう？ | My threads snapped... Can we stop now? | 一時退避 |
-| `Serifu.TaihiOen2` | おえん | 修行に来ただけなのに、こんな戦…聞いてないよ | I only came to train. No one told me about a war... | 一時退避 |
-| `Serifu.SaigoOen1` | おえん | 頭領…あんな目をする人じゃなかったのに | The chief... His eyes were never like that before. | 最終離脱 |
+| `Serifu.TaihiOen1` | おえん | はにゃー！自分の糸に絡まっちゃったにゃ…今日はもうおしまいにゃ | Nyaaah! I got tangled in my own threads... I'm done for today, nya. | 一時退避 |
+| `Serifu.TaihiOen2` | おえん | 修行に来ただけなのに、こんな戦、聞いてないにゃ〜！ | I just came to train! Nobody said anything about a war, nyaa~! | 一時退避 |
+| `Serifu.SaigoOen1` | おえん | はにゃ…頭領、あんな怖い目をする人じゃなかったのに… | Nya... The chief never used to look so scary... | 最終離脱 |
 | `Serifu.TaihiKonga1` | コンガ | ぐっ…いい腕だ。気の乗らん拳では、勝てんか | Ngh... You're good. Half-hearted fists won't do. | 一時退避 |
 | `Serifu.TaihiKonga2` | コンガ | 分身も尽きた。…ここは下がる | My doubles are spent. ...Falling back. | 一時退避。分身は doubles（伊賀4 の凪紗の影分身と同じ） |
 | `Serifu.SaigoKonga1` | コンガ | 教え子たちに、合わせる顔がないな… | How can I face my students now... | 最終離脱 |

@@ -855,7 +855,7 @@ local gyo: { { string } } = {
 
 	-- ===== 伊賀3「甲賀の城 総攻め」（Iga3。#421。対訳表は docs/i18n/serifu-iga3.md）=====
 	-- 口調は、ハヤテ・アトザ・カルマ・アウン・令・結・餡音・紫苑は伊賀1・2 と同じ。於兎は優しい詫び言（短縮形あり）、宇迦は品のよい
-	-- 言い方（短縮形なし）、おえんは醒めた話し言葉、コンガは短い武骨な言い方、イズナは静かな姉の言い方、岩爺は正気に戻った老人
+	-- 言い方（短縮形なし）、おえんはドジっ子猫娘（はにゃー、語尾にゃ）、コンガは短い武骨な言い方、イズナは静かな姉の言い方、岩爺は正気に戻った老人
 	-- 開始（SenkyoSerifu.luau の Iga3 のきっかけ Kaishi）
 	{
 		"Serifu.Iga3Kaishi1",
@@ -949,8 +949,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga3OenDeru",
-		"糸を張れと言われたから張るだけ。恨まないでね",
-		"I was told to string threads, so I do. No hard feelings.",
+		"はにゃっ！糸を張れって言われたから張っただけにゃ！恨まないでほしいにゃ〜",
+		"Nyah! They told me to string threads, so I did! Don't be mad, nya~",
 	},
 	{
 		"Serifu.Iga3KongaDeru",
@@ -1106,18 +1106,18 @@ local gyo: { { string } } = {
 	{ "Serifu.SaigoUka1", "姉様…あとは、お願いします", "Sister... please take care of the rest." },
 	{
 		"Serifu.TaihiOen1",
-		"糸が切れた…。もう、いいでしょう？",
-		"My threads snapped... Can we stop now?",
+		"はにゃー！自分の糸に絡まっちゃったにゃ…今日はもうおしまいにゃ",
+		"Nyaaah! I got tangled in my own threads... I'm done for today, nya.",
 	},
 	{
 		"Serifu.TaihiOen2",
-		"修行に来ただけなのに、こんな戦…聞いてないよ",
-		"I only came to train. No one told me about a war...",
+		"修行に来ただけなのに、こんな戦、聞いてないにゃ〜！",
+		"I just came to train! Nobody said anything about a war, nyaa~!",
 	},
 	{
 		"Serifu.SaigoOen1",
-		"頭領…あんな目をする人じゃなかったのに",
-		"The chief... His eyes were never like that before.",
+		"はにゃ…頭領、あんな怖い目をする人じゃなかったのに…",
+		"Nya... The chief never used to look so scary...",
 	},
 	{
 		"Serifu.TaihiKonga1",
