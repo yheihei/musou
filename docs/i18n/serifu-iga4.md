@@ -166,7 +166,7 @@
 | `Serifu.Iga4Kachi.K04` | 岩爺 | 狐白め…結を、伊賀の絵巻ごと連れ去ったか | Kohaku... took Yui, and the Iga scroll with her. | 勝った後のシーン。her は結 |
 | `Serifu.Iga4Kachi.K05` | アトザ | 連合を雑賀へ呼べば、絵巻を持った結も付いてくる。…初めから、それが狙いか | Lure the alliance to Saika, and Yui follows with the scroll. ...That was the aim from the start. | 勝った後のシーン |
 | `Serifu.Iga4Ending.N01` | 狐白 | …風魔、甲賀、雑賀、伊賀。四つの絵巻がそろった。これで滅びの術を使うことができる | ...Fuma, Koga, Saika, Iga. All four scrolls, gathered. Now the jutsu of ruin is ours to use. | エンディング |
-| `Serifu.Iga4Ending.N02` | 狐白 | 鬼道衆の天下というわけだ… | The realm belongs to the Kidoshu... | エンディング |
+| `Serifu.Iga4Ending.N02` | 狐白 | これで根の国の天下というわけだ… | The realm now belongs to Ne-no-Kuni... | エンディング |
 | `Serifu.Iga4Ending.N03` | 岩爺 | 結…狐白… | Yui... Kohaku... | エンディング（#415 の本文の文）。この後に暗転 |
 
 ### 窮地（12 行。#462）

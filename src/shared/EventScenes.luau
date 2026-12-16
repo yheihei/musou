@@ -379,7 +379,7 @@ local definitions: { [string]: EventScene } = {
 				id = "N02",
 				speaker = "KariKohakuSai",
 				hyojo = "Tsujo",
-				text = "鬼道衆の天下というわけだ…",
+				text = "これで根の国の天下というわけだ…",
 			},
 			{ kind = "Wait", time = 2 },
 			{ kind = "Exit", yakusha = "KariKohakuSai" },

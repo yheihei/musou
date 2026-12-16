@@ -610,8 +610,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4Ending.N02",
-		"鬼道衆の天下というわけだ…",
-		"The realm belongs to the Kidoshu...",
+		"これで根の国の天下というわけだ…",
+		"The realm now belongs to Ne-no-Kuni...",
 	},
 	{
 		"Serifu.Iga4Ending.N03",
