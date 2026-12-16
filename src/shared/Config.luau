@@ -8120,6 +8120,18 @@ local Config: Config = {
 			Karma = {
 				-- 1段目。左手の鎌で引っ掛ける。素早く前だけ
 				KarmaKama = {
+					-- 見た目（#573。KataEgaku の描き手。鎌の爪痕 3 本）
+					Enshutsu = {
+						Kind = "KarmaKama",
+						Iro = { 190, 90, 255 },
+						Iro2 = { 90, 40, 140 },
+						Kazu = 3,
+						Nobi = 0.12,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Oto = {
 						Furi = { Sound = "KatanaSwing", Volume = 0.4 },
 						Atari = { Sound = "KatanaHit", Volume = 0.45 },
@@ -8145,6 +8157,18 @@ local Config: Config = {
 				-- 1段目ののけぞりの後の FlinchImmunity を貫いて、当たったらのけぞらせる（Tsuranuku。#108 の PM判断 2026-11-04 07:34）。
 				-- 3段目の薙ぎは Knockback なので、もともとのけぞらない間に関わらず飛ぶ
 				KarmaKeri = {
+					-- 見た目（#573。KataEgaku の描き手。蹴りの衝撃の筋）
+					Enshutsu = {
+						Kind = "KarmaKeri",
+						Iro = { 190, 90, 255 },
+						Iro2 = { 90, 40, 140 },
+						Kazu = 1,
+						Nobi = 0.12,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Oto = { Furi = { Sound = "Swing", Volume = 0.4 }, Atari = { Sound = "Hit", Volume = 0.5 } },
 					Maai = 9,
 					Weight = 0,
@@ -8319,6 +8343,18 @@ local Config: Config = {
 			Aun = {
 				-- 1段目。右から左へ大きく払う
 				AunHarai = {
+					-- 見た目（#573。KataEgaku の描き手。右から左への弧（開き 120 度まで））
+					Enshutsu = {
+						Kind = "AunHarai",
+						Iro = { 255, 120, 60 },
+						Iro2 = { 150, 96, 52 },
+						Kazu = 120,
+						Nobi = 0.12,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 8,
 					Weight = 5,
 					YobiDosa = 0.6,
@@ -8338,6 +8374,18 @@ local Config: Config = {
 				},
 				-- 2段目。流れた棍棒を引き戻して左から右へ返す。続きだけで出す（Weight 0）
 				AunKaeshi = {
+					-- 見た目（#573。KataEgaku の描き手。左から右への弧）
+					Enshutsu = {
+						Kind = "AunKaeshi",
+						Iro = { 255, 120, 60 },
+						Iro2 = { 150, 96, 52 },
+						Kazu = 120,
+						Nobi = 0.12,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 10,
 					Weight = 0,
 					YobiDosa = 0.45,
@@ -8359,6 +8407,18 @@ local Config: Config = {
 				-- 3段目。担ぎ上げて前の地面へ叩きつけ、吹き飛ばす。少し離れた相手へも単独で出す（MaaiUchi より遠いとき）。
 				-- 細長い範囲なので、横へ歩いて避ける。後隙 1 秒の間に近づいて反撃できる
 				AunTataki = {
+					-- 見た目（#573。KataEgaku の描き手。前へ走る地割れ 3 本）
+					Enshutsu = {
+						Kind = "AunTataki",
+						Iro = { 255, 120, 60 },
+						Iro2 = { 150, 96, 52 },
+						Kazu = 3,
+						Nobi = 0.16,
+						Nokori = 0.45,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.2,
+					},
 					Settchi = true,
 					Maai = 12,
 					MaaiUchi = 6,
@@ -8381,6 +8441,18 @@ local Config: Config = {
 				-- C1。大きく捻って一周し、周りを吹き飛ばす。予備動作 0.95 秒は、間合い 5 スタッドの相手が見てから円の外（半径 11）へ歩いて出られる長さ。
 				-- 後隙 1.2 秒が反撃の機会。10 秒に1回まで
 				AunSenpu = {
+					-- 見た目（#573。KataEgaku の描き手。一周する弧 3 本と縁の土煙）
+					Enshutsu = {
+						Kind = "AunSenpu",
+						Iro = { 255, 120, 60 },
+						Iro2 = { 150, 96, 52 },
+						Kazu = 3,
+						Nobi = 0.24,
+						Nokori = 0.4,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.25,
+					},
 					Charge = true,
 					Maai = 8,
 					Weight = 3,
@@ -8449,6 +8521,18 @@ local Config: Config = {
 			Atoza = {
 				-- 1段目。深く引き絞って、踏み込んで払う
 				AtozaHarai = {
+					-- 見た目（#573。KataEgaku の描き手。右から左への弧）
+					Enshutsu = {
+						Kind = "AtozaHarai",
+						Iro = { 160, 205, 255 },
+						Iro2 = { 150, 96, 52 },
+						Kazu = 120,
+						Nobi = 0.12,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 9,
 					Weight = 5,
 					YobiDosa = 0.7,
@@ -8468,6 +8552,18 @@ local Config: Config = {
 				},
 				-- 2段目。屈んで床から真上へ振り上げる。続きだけで出す（Weight 0）
 				AtozaKachiage = {
+					-- 見た目（#573。KataEgaku の描き手。下から上への縦の弧）
+					Enshutsu = {
+						Kind = "AtozaKachiage",
+						Iro = { 160, 205, 255 },
+						Iro2 = { 150, 96, 52 },
+						Kazu = 1,
+						Nobi = 0.12,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
 					Maai = 11,
 					Weight = 0,
 					YobiDosa = 0.5,
@@ -8489,6 +8585,18 @@ local Config: Config = {
 				-- 3段目。跳んで前の地面へ叩き下ろす。地面から衝撃が噴き上がって吹き飛ばす。少し離れた相手へも単独で出す（MaaiUchi より遠いとき）。
 				-- 幅 9 の細長い範囲なので、横へ歩いて避ける。後隙 1.1 秒の間に近づいて反撃できる
 				AtozaTataki = {
+					-- 見た目（#573。KataEgaku の描き手。前へ走る地割れ 3 本）
+					Enshutsu = {
+						Kind = "AtozaTataki",
+						Iro = { 160, 205, 255 },
+						Iro2 = { 150, 96, 52 },
+						Kazu = 3,
+						Nobi = 0.16,
+						Nokori = 0.45,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.25,
+					},
 					Settchi = true,
 					Maai = 13,
 					MaaiUchi = 6,
@@ -8505,13 +8613,24 @@ local Config: Config = {
 							Reaction = "Knockback",
 							Knockback = 55,
 							Futtobi = true,
-							Mitame = "Funshutsu",
 						},
 					},
 				},
 				-- C1。地割り。頭の上へ担いで地面を叩き、周りをまとめて打ち上げる。予備動作 1.2 秒は、間合い 5 スタッドの相手が見てから円の外（半径 14）へ
 				-- 歩いて出られる長さ。後隙 1.2 秒が反撃の機会。9 秒に1回まで
 				AtozaJiwari = {
+					-- 見た目（#573。KataEgaku の描き手。放射の地割れ 8 本と広がる輪）
+					Enshutsu = {
+						Kind = "AtozaJiwari",
+						Iro = { 160, 205, 255 },
+						Iro2 = { 150, 96, 52 },
+						Kazu = 8,
+						Nobi = 0.3,
+						Nokori = 0.5,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.35,
+					},
 					Charge = true,
 					Settchi = true,
 					Maai = 9,
@@ -8530,13 +8649,24 @@ local Config: Config = {
 							Reaction = "Knockback",
 							Knockback = 55,
 							Futtobi = true,
-							Mitame = "Funshutsu",
 						},
 					},
 				},
 				-- 離れた相手へ、前へ遠く届く衝撃で吹き飛ばす。岩と道の障壁の壁の向こうの相手には当たらない（#91 の PM判断 2026-10-29 朝）。
 				-- 幅 6 なので、横へ歩いて避ける。予備動作 1 秒、後隙 1.1 秒
 				AtozaShogeki = {
+					-- 見た目（#573。KataEgaku の描き手。前へ走る地割れ 3 本と追う土煙）
+					Enshutsu = {
+						Kind = "AtozaShogeki",
+						Iro = { 160, 205, 255 },
+						Iro2 = { 150, 96, 52 },
+						Kazu = 3,
+						Nobi = 0.3,
+						Nokori = 0.5,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.3,
+					},
 					Charge = true,
 					Settchi = true,
 					Maai = 20,
@@ -8556,7 +8686,6 @@ local Config: Config = {
 							Reaction = "Knockback",
 							Knockback = 55,
 							Futtobi = true,
-							Mitame = "Funshutsu",
 						},
 					},
 				},
