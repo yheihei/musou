@@ -135,12 +135,13 @@ end
 -- victory は最後に届いた StageResult の勝敗（届いていなければ nil）。
 -- サーバーはリザルトのフェーズの PartyState を StageResult より先に送るので、
 -- 勝敗が届くまでは前の曲（終了のイベントシーンか戦闘の曲）を続ける。
--- kaiwa は決着の演出の中の会話の間に流す場面（Ketchaku.kaiwaBgmSceneOf。#126 の PM判断 2026-11-10 10:58）。無ければ決着の演出は無音
+-- kaiwa は決着の演出の中の会話の間に流す場面（Ketchaku.kaiwaBgmSceneOf。#126 の PM判断 2026-11-10 10:58）。無ければ決着の演出は無音。
+-- イベントシーンのフェーズでも、kaiwa があればイベントシーンの曲の代わりに流す（sentoBgm のシーン。伊賀4 の孫市を倒した後）
 function Bgm.sceneFor(phase: RemoteSchema.Phase?, waiting: boolean, victory: boolean?, kaiwa: Scene?): SceneOrSilence?
 	if waiting or phase == nil or phase == "Lobby" then
 		return "Lobby"
 	elseif phase == "EventScene" then
-		return "EventScene"
+		return kaiwa or "EventScene"
 	elseif phase == "Battle" then
 		return "Battle"
 	elseif phase == "Ketchaku" then

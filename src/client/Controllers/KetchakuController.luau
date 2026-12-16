@@ -59,6 +59,11 @@ local kiroku: { string } = {}
 local kaiwaStartedEvent = Instance.new("BindableEvent")
 -- 決着の演出の中の会話を流し始めたときに発火する
 KetchakuController.kaiwaStarted = kaiwaStartedEvent.Event
+-- 勝利の演出で、会話（kaiwa）の無いまま締め台詞と続ける行を出している間（演出が届いてから勝敗の帯を出すまで）か
+local shimeChu = false
+local shimeChangedEvent = Instance.new("BindableEvent")
+-- shimeChu が変わったときに発火する（BgmController が戦闘の曲を小さく続ける。伊賀2・伊賀3 の勝利の後の会話）
+KetchakuController.shimeChanged = shimeChangedEvent.Event
 local kaiwaStoppedEvent = Instance.new("BindableEvent")
 -- 決着の演出の中の会話を終えた（流しきった・全員がスキップした・演出を抜けた）ときに発火する
 KetchakuController.kaiwaStopped = kaiwaStoppedEvent.Event
@@ -66,6 +71,19 @@ KetchakuController.kaiwaStopped = kaiwaStoppedEvent.Event
 -- 決着の演出の中の会話を流しているか
 function KetchakuController.isKaiwaChu(): boolean
 	return kaiwaChu
+end
+
+-- 勝利の締め台詞を出している間か
+function KetchakuController.isShimeChu(): boolean
+	return shimeChu
+end
+
+local function setShimeChu(value: boolean)
+	if shimeChu == value then
+		return
+	end
+	shimeChu = value
+	shimeChangedEvent:Fire()
 end
 
 local function shirusu(id: string)
@@ -171,6 +189,7 @@ local function finish()
 	playing = false
 	generation += 1
 	stopKaiwa()
+	setShimeChu(false)
 	obi.Visible = false
 	for _, jingle in jingles do
 		fadeOut(jingle)
@@ -197,9 +216,11 @@ local function onEnshutsu(value: unknown)
 	if enshutsu.kaiwa then
 		startKaiwa(enshutsu)
 	end
+	setShimeChu(enshutsu.victory and not enshutsu.kaiwa)
 	task.delay(enshutsu.serifuSeconds, function()
 		if run == generation then
 			stopKaiwa()
+			setShimeChu(false)
 			-- 戦闘の終わりの撃破の知らせを出し切るのを待ち、残っていれば消してから勝敗の帯を出す（無ければ待たない）
 			ObiKanri.owariMatsu(function(): boolean
 				return run == generation

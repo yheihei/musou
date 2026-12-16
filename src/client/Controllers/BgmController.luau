@@ -13,7 +13,9 @@
 -- - 覚えた勝敗は、PartyState が届いたときに最新のフェーズがリザルトでなければ忘れる
 -- - 決着の演出の間は曲を止める。その中の会話（勝利の会話。KetchakuController）の間だけは、案（ReplicatedStorage.Shared.Ketchaku の
 --   kaiwaBgmSceneOf。戦闘の曲を小さく続ける Sento・イベントシーンの曲 Scene・無音 Muon。窓口の SetKetchakuKaiwa Bgm で聞き比べる）の
---   曲を流し、会話を終えたら下げて止める（#126 の PM判断 2026-11-10 10:58。ジングルは KetchakuController）
+--   曲を流し、会話を終えたら下げて止める（#126 の PM判断 2026-11-10 10:58。ジングルは KetchakuController）。
+--   会話の無い勝利で締め台詞と続ける行を出している間（伊賀2・伊賀3。KetchakuController.isShimeChu）も同じ案で流す
+-- - イベントシーンのうち sentoBgm のシーン（EventScenes.luau。伊賀4 の孫市を倒した後）は、同じ案で戦闘の曲を小さく続ける
 -- - 流している場面を Bgm フォルダの Attribute の Scene に、向かっている音量を Volume に書く（テストプレイでの確認用）
 -- - 場面が変わったら、環境音（#338。Sounds.luau の kankyo。ロビーの庭の水・鳥・鹿威し）も同じ場面のものに切り替える
 --   （SoundPlayer.setKankyo。場面の判断は BGM と同じ 1 つ）
@@ -28,6 +30,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local PartyClient = require(script.Parent.Parent.PartyClient)
+local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
+local EventSceneController = require(script.Parent.EventSceneController)
 local KetchakuController = require(script.Parent.KetchakuController)
 
 local BgmController = {}
@@ -51,6 +55,8 @@ local current: Bgm.SceneOrSilence? = nil
 local currentRate = 1
 -- 最後に届いた StageResult の勝敗。届いていないか忘れた後は nil
 local victory: boolean? = nil
+-- 流しているイベントシーンの ID。流していなければ nil
+local eventSceneId: string? = nil
 -- 戦闘の曲の Sound。アセット ID ごと（登録表の Battle と、ステージごとの曲）
 local battleSounds: { [number]: Sound } = {}
 
@@ -134,10 +140,12 @@ local function refresh()
 	-- PartyState が届く前とパーティーにいないときも、待機中の人と同じくロビーの曲にする
 	local waiting = me == nil or me.waiting
 	local phase = if state then state.phase else nil
-	-- 決着の演出の中の会話の間に流す場面（案が無音か、会話を流していなければ nil）
+	-- 決着の演出の中の会話・勝利の締め台詞と、sentoBgm のイベントシーンの間に流す場面（案が無音か、どれも流していなければ nil）
+	local scene_ = EventScenes.get(eventSceneId)
 	local kaiwa = Ketchaku.kaiwaBgmSceneOf(
 		workspace:GetAttribute(Ketchaku.KAIWA_BGM_ATTRIBUTE),
-		phase == "Ketchaku" and KetchakuController.isKaiwaChu()
+		(phase == "Ketchaku" and (KetchakuController.isKaiwaChu() or KetchakuController.isShimeChu()))
+			or (phase == "EventScene" and scene_ ~= nil and scene_.sentoBgm == true)
 	)
 	local scene = Bgm.sceneFor(phase, waiting, victory, kaiwa)
 	if scene then
@@ -218,6 +226,15 @@ function BgmController.start()
 	end)
 	KetchakuController.kaiwaStarted:Connect(refresh)
 	KetchakuController.kaiwaStopped:Connect(refresh)
+	KetchakuController.shimeChanged:Connect(refresh)
+	EventSceneController.started:Connect(function(sceneId: string)
+		eventSceneId = sceneId
+		refresh()
+	end)
+	EventSceneController.stopped:Connect(function()
+		eventSceneId = nil
+		refresh()
+	end)
 	workspace:GetAttributeChangedSignal(Ketchaku.KAIWA_BGM_ATTRIBUTE):Connect(refresh)
 	workspace:GetAttributeChangedSignal(Bgm.STAGE_ATTRIBUTE):Connect(refresh)
 	refresh()

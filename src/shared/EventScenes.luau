@@ -93,6 +93,9 @@ export type EventScene = {
 	tsugi: string?,
 	-- 目印の無いショットで、役者が画の高さに占める割合（0 より大きく 1 より小さい。#415 の side④）。省くと寄せない
 	yori: number?,
+	-- 流す間、戦闘の曲を小さく続けるか（決着の演出の中の会話と同じ。Config.luau の Ketchaku 節の KaiwaBgm・KaiwaBgmRate）。
+	-- 省くとイベントシーンの曲
+	sentoBgm: boolean?,
 }
 
 -- 寄せたショット（yoriOf）の、役者の立ち位置の中心からのカメラの水平の距離と、足元からのカメラの高さ・見る先の高さ・
@@ -300,6 +303,8 @@ local definitions: { [string]: EventScene } = {
 			KariRei = "Saidan",
 		},
 		tsugi = "Iga4Ending",
+		-- 孫市を倒した後の会話は、伊賀1 の勝利の会話と同じく戦闘の曲を小さく続ける（本人 2026-12-17。エンディングはそのまま）
+		sentoBgm = true,
 		-- 役者が画の高さの約 3 分の 1 に写るまで寄せる（#415 の side④）
 		yori = 1 / 3,
 		steps = {
