@@ -10,8 +10,8 @@ local gyo: { { string } } = {
 	{ "Hikei.Hyoroko.Name", "兵糧庫", "Granary" },
 	{ "Hikei.Bakuhawana.Name", "爆破罠", "Blast Trap" },
 	{ "Hikei.Chohatsu.Name", "挑発", "Taunt" },
-	{ "Hikei.Kishinka.Name", "鬼神化", "Demon Form" },
-	{ "Hikei.Daikatsu.Name", "大喝", "War Cry" },
+	{ "Hikei.Kishinka.Name", "修羅化", "Demon Form" },
+	{ "Hikei.Daikatsu.Name", "一喝", "War Cry" },
 	{ "Hikei.Zengunhokyu.Name", "全軍補給", "Resupply" },
 	-- 出撃前の画面の欄の見出し
 	{ "Selection.Tokugi.Title", "特技", "Skills" },
@@ -92,7 +92,7 @@ local gyo: { { string } } = {
 	},
 	{
 		"Hikei.Daikatsu.Description",
-		"敵の強化の秘計を打ち消し、周りの敵を{seconds}秒動揺させる",
+		"敵の強化の忍計を打ち消し、周りの敵を{seconds}秒動揺させる",
 		"Cancel enemy enhancement stratagems and leave nearby enemies Shaken for {seconds}s",
 	},
 	{
@@ -115,12 +115,12 @@ local gyo: { { string } } = {
 	-- 持ち込む秘計が 0 枚になる理由（Hikei.fusokuTextOf。出撃前の秘計の欄）
 	{
 		"Selection.Hikei.Fusoku.Nokori",
-		"覚えた秘計がほかのメンバーに渡り、秘計なしで出撃します。選び直すと調整できます",
+		"覚えた忍計がほかのメンバーに渡り、忍計なしで出撃します。選び直すと調整できます",
 		"Your stratagems go to other members, so you deploy without one. Change picks to adjust",
 	},
 	{
 		"Selection.Hikei.Fusoku.Oboe",
-		"覚えた秘計がないので、秘計なしで出撃します",
+		"覚えた忍計がないので、忍計なしで出撃します",
 		"You have no learned stratagems, so you deploy without one",
 	},
 	-- 系統の名前・熟練度を上げる戦い方・その数の名前（Jukurendo.names・sourceNames・countNames）と、系統の見出し・熟練度の行

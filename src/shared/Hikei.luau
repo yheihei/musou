@@ -154,14 +154,14 @@ local definitions: { [string]: Definition } = {
 	},
 	Kishinka = {
 		id = "Kishinka",
-		displayName = "鬼神化",
+		displayName = "修羅化",
 		kyoka = true,
 		target = "Self",
 		affects = "Own",
 	},
 	Daikatsu = {
 		id = "Daikatsu",
-		displayName = "大喝",
+		displayName = "一喝",
 		kyoka = false,
 		target = "Nearby",
 		affects = "Opponent",

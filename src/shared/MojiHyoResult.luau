@@ -17,9 +17,9 @@ local gyo: { { string } } = {
 	{ "Result.Reason.TimeUp", "時間切れ", "Time's up" },
 	{ "Result.Section.Gekihasu", "撃破数", "KOs" },
 	{ "Result.Section.Makimono", "得た巻物", "Scrolls Earned" },
-	{ "Result.Section.Jukurendo", "秘計の熟練度", "Stratagem Mastery" },
+	{ "Result.Section.Jukurendo", "忍計の熟練度", "Stratagem Mastery" },
 	{ "Result.Section.Unsaved", "{title}（未保存）", "{title} (Unsaved)" },
-	{ "Result.Section.NewlyLearned", "新しく覚えた秘計", "Newly Learned Stratagems" },
+	{ "Result.Section.NewlyLearned", "新しく覚えた忍計", "Newly Learned Stratagems" },
 	{ "Result.Section.NewlyUnlocked", "新しく開放したステージ", "Newly Unlocked Stages" },
 	{ "Result.Section.UnlockedMikakunin", "開放したステージ（未確認）", "Unlocked Stages (Unconfirmed)" },
 	{

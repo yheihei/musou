@@ -857,7 +857,7 @@ end
 Saishutsugeki.HOGO_ATTRIBUTE = "HogoUntil"
 
 -- 保護の表示に添える、外れる条件（サーバーが攻撃・奥義・秘計を受け付けた時点で外す）
-Saishutsugeki.HOGO_KAIJO_TEXT = "攻撃・奥義・秘計を使うと解除"
+Saishutsugeki.HOGO_KAIJO_TEXT = "攻撃・奥義・忍計を使うと解除"
 
 -- 同じ文を今の言語で引く（画面に出す時に呼ぶ）
 function Saishutsugeki.hogoKaijoText(): string

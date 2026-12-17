@@ -15,13 +15,13 @@ local gyo: { { string } } = {
 	-- タブ（小さい画面）。3 つ目は選んだ秘計の数を添える
 	{ "SelectionV2.Tab.NinzuStage", "人数・ステージ", "Party & Stage" },
 	{ "SelectionV2.Tab.Character", "キャラクター", "Character" },
-	{ "SelectionV2.Tab.Hikei", "秘計 {n}/{max}", "Stratagems {n}/{max}" },
+	{ "SelectionV2.Tab.Hikei", "忍計 {n}/{max}", "Stratagems {n}/{max}" },
 	-- 人数の欄
 	{ "Selection.Ninzu.Title", "人数", "Party Size" },
 	{ "SelectionV2.Ninzu.LeaderFuda", "リーダー", "Leader" },
 	{ "Selection.Shutsugeki.Waiting", "待機中", "Waiting" },
-	{ "SelectionV2.Ninzu.Soe", "{character}　秘計 {n}", "{character}  Stratagems {n}" },
-	{ "Selection.Shutsugeki.HikeiNashi", "秘計なし", "No stratagem" },
+	{ "SelectionV2.Ninzu.Soe", "{character}　忍計 {n}", "{character}  Stratagems {n}" },
+	{ "Selection.Shutsugeki.HikeiNashi", "忍計なし", "No stratagem" },
 	-- ストーリーとステージの欄
 	{ "Selection.Stage.Title", "ストーリーとステージ", "Story & Stage" },
 	{ "Selection.Stage.Closed.StoryNotReady", "準備中", "Coming soon" },
@@ -49,12 +49,12 @@ local gyo: { { string } } = {
 	{ "Selection.Character.Reason.NotPlayable", "選べない", "Unavailable" },
 	{ "Selection.Character.Reason.UnknownCharacter", "選べない", "Unavailable" },
 	-- 秘計の欄の見出し
-	{ "Selection.Hikei.Title", "秘計", "Stratagems" },
+	{ "Selection.Hikei.Title", "忍計", "Stratagems" },
 	-- 下の帯
 	{ "SelectionV2.Obi.Cancel", "キャンセル", "Cancel" },
 	{ "Selection.Shutsugeki.Button", "出撃", "Deploy" },
 	{ "SelectionV2.Obi.NinzuChip", "{n}人", "Party {n}" },
-	{ "SelectionV2.Obi.HikeiChip", "秘計 {n}", "Stratagems {n}" },
+	{ "SelectionV2.Obi.HikeiChip", "忍計 {n}", "Stratagems {n}" },
 	{ "Selection.Shutsugeki.WaitLeader", "リーダーの出撃を待つ", "Waiting for the leader to deploy" },
 	{ "Selection.Shutsugeki.SoroiMachi", "あと{n}人を待っています", "Waiting for {n} more" },
 	-- 拒否の理由（RemoteSchema.RejectReason → RejectMessage.of。キーは Reject.<理由>）
@@ -102,16 +102,16 @@ local gyo: { { string } } = {
 	},
 	{ "Reject.Shuryo", "首領は選べません", "You can't choose the commander" },
 	{ "Reject.CharacterTaken", "ほかのメンバーが選んでいます", "Another member has already chosen this" },
-	{ "Reject.UnknownHikei", "その秘計はありません", "That stratagem doesn't exist" },
-	{ "Reject.HikeiDuplicate", "同じ秘計は2枚持ち込めません", "You can't bring the same stratagem twice" },
+	{ "Reject.UnknownHikei", "その忍計はありません", "That stratagem doesn't exist" },
+	{ "Reject.HikeiDuplicate", "同じ忍計は2枚持ち込めません", "You can't bring the same stratagem twice" },
 	{ "Reject.HikeiTaken", "ほかのメンバーが選んでいます", "Another member has already chosen this" },
-	{ "Reject.HikeiLimit", "秘計は {max} 枚まで持ち込めます", "You can bring up to {max} stratagems" },
+	{ "Reject.HikeiLimit", "忍計は {max} 枚まで持ち込めます", "You can bring up to {max} stratagems" },
 	{
 		"Reject.HikeiNotLoaded",
-		"秘計の記録を読み込んでいます。少し待ってください",
+		"忍計の記録を読み込んでいます。少し待ってください",
 		"Loading your stratagem records. Please wait a moment",
 	},
-	{ "Reject.HikeiNotLearned", "まだ覚えていない秘計です", "You haven't learned this stratagem yet" },
+	{ "Reject.HikeiNotLearned", "まだ覚えていない忍計です", "You haven't learned this stratagem yet" },
 	{
 		"Reject.MembersNotReady",
 		"キャラクターを選んでいないメンバーがいます",

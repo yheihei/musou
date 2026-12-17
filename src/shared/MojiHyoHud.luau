@@ -10,7 +10,7 @@ local gyo: { { string } } = {
 	{ "Hud.Hogo.Time", "再出撃保護中 {seconds}秒", "Respawn Protection {seconds}s" },
 	{ "Hud.Hogo.TimeTan", "保護中 {seconds}秒", "Protected {seconds}s" },
 	-- 英語は体力の枠の上の欄（268px・14px で折り返さない）に収まる長さ（#459。前の訳は約 335px で欄を超えた）
-	{ "Hud.Hogo.Kaijo", "攻撃・奥義・秘計を使うと解除", "Ends on attack, Ougi, or stratagem" },
+	{ "Hud.Hogo.Kaijo", "攻撃・奥義・忍計を使うと解除", "Ends on attack, Ougi, or stratagem" },
 	{ "Hud.Gekiha.Fushime", "{value}撃破", "{value} KOs" },
 	-- 最大の格の節目（1000 ごと）。数の書き方が言語で違う（日本語は漢数字の「二千」、英語は数字の「2000」）ので、両方の差込
 	-- （kanji・value）を渡し、言語の文が使うほうを出す（GekihaEnshutsu.fushimeText。Moji.spec の「言語が差込を選ぶ行」）
@@ -77,7 +77,7 @@ local gyo: { { string } } = {
 	{ "Namae.Narabi", "{mae}・{ato}", "{mae}, {ato}" },
 	{ "Namae.Ra", "{name}ら{ninzu}人", "{name} & co. ({ninzu})" },
 	-- 秘計の知らせ（「|」は狭い知らせで折り返してよい場所の印。取ると全文。HikeiNotice）
-	{ "HikeiNotice.TitleFallback", "秘計", "Stratagem" },
+	{ "HikeiNotice.TitleFallback", "忍計", "Stratagem" },
 	{ "HikeiNotice.DetailFallback", "使えません", "Can't use" },
 	{ "HikeiNotice.Hatsudo", "{user}が|発動", "{user} |activated it" },
 	{ "HikeiNotice.Uchikeshi", "{user}の|効果が|打ち消された", "{user}'s effect |was dispelled" },
@@ -85,13 +85,13 @@ local gyo: { { string } } = {
 	{ "HikeiNotice.Uketa", "{user}から|受けた", "Hit by |{user}" },
 	{
 		"HikeiNotice.Failure.NoSlot",
-		"その番号の|秘計は|持ち込んで|いません",
+		"その番号の|忍計は|持ち込んで|いません",
 		"No stratagem |in that slot",
 	},
 	{ "HikeiNotice.Failure.Used", "この戦いで|使用済みです", "Already used |in this battle" },
 	{ "HikeiNotice.Failure.NotBattle", "戦闘中だけ|使えます", "Only usable |during battle" },
 	{ "HikeiNotice.Failure.Down", "倒れている間は|使えません", "Can't use |while down" },
-	{ "HikeiNotice.Failure.NotReady", "この秘計は|まだ|使えません", "This stratagem |can't be used yet" },
+	{ "HikeiNotice.Failure.NotReady", "この忍計は|まだ|使えません", "This stratagem |can't be used yet" },
 	{ "HikeiNotice.Failure.NoTarget", "近くに|対象が|ありません", "There is no |target nearby" },
 	{ "HikeiNotice.Failure.AlreadyActive", "すでに|効果が|出ています", "It is already |in effect" },
 	{
