@@ -4061,6 +4061,7 @@ local Config: Config = {
 			KariIchiya = { Dan = "Futsu" }, -- イチヤ
 			KariKuon = { Dan = "Futsu" }, -- 久遠
 			KariSeori = { Dan = "Futsu" }, -- 瀬織
+			KariGanzi = { Dan = "Hayai" }, -- 岩爺
 		},
 		-- 同じ人物の別の出会いの ID。元の ID の段を使う（新しい出会いの ID を作ったらここに足す）
 		HitoHayasaOnaji = {
@@ -4068,6 +4069,12 @@ local Config: Config = {
 			KariSakuyaJo = "KariSakuya",
 			KariSakuyaRen = "KariSakuya",
 			KariIchiyaInori = "KariIchiya",
+			KariGanziAto = "KariGanzi",
+			KariGanziGen1 = "KariGanzi",
+			KariGanziGen2 = "KariGanzi",
+			KariGanziGen3 = "KariGanzi",
+			KariGanziJo = "KariGanzi",
+			KariGanziRen = "KariGanzi",
 		},
 		-- キャラクターごとの、項目ごとの倍率（NpcBairitsu の後に、書いた項目にだけ掛ける。攻撃・移動・攻撃の速さは変えない）。
 		-- 伊賀2 の十一の砦の罠の岩爺 3 人（#202 の本人の依頼 2026-11-27「ガンジー自体もやたら強い（無双乱舞を結構撃ってくるとか、
