@@ -91,5 +91,5 @@ test("上限を超える秘計は選べず、選んだ秘計はそのまま", fu
 end)
 
 test("キャラクターを選んでいないメンバーがいると出撃できない", function()
-	expect(SelectionRules.checkShutsugeki(LEADER, "Test", {}, false)).toBe("MembersNotReady")
+	expect(SelectionRules.checkShutsugeki(LEADER, "Iga1", { "Iga1" }, false)).toBe("MembersNotReady")
 end)

@@ -7,7 +7,7 @@
 --   ステージがまだ無いストーリーは準備中として選べない
 -- - ステージはリーダーだけが、リーダーの開放済みのステージから選べる。拠点と部隊の配置がまだ無いステージ
 --   （Haichi.isReady。出撃しても空の戦場になる）は準備中として選べず、出撃もできない（#117）
--- - 試験用ステージは、出撃前の画面に開発確認用の欄を出している間（Stages.SHIKEN_ENTRY）、開放を問わずリーダーが選べる
+-- - 試験用ステージは選べない（2026-12-17。出撃は窓口の Shutsugeki から）
 -- - キャラクターはステージを選んだ後に、そのストーリーのクランの操作キャラクターから選べる。
 --   そのステージの首領と NPC、パーティーの他のメンバーが選んだキャラクターは選べない
 -- - 秘計は1枚ずつ選ぶか外す。本人が覚えた秘計から、持ち込みの上限まで、パーティーの他のメンバーと重ならずに選べる。
@@ -124,10 +124,9 @@ function SelectionRules.checkStageId(stageId: string, unlocked: { string }): Rej
 	if stage.naibu then
 		return "UnknownStage"
 	end
+	-- 試験用ステージは出撃前の画面では選べない（本人 2026-12-17。窓口の Shutsugeki はここを通らない）
 	if stage.shiken then
-		if not Stages.SHIKEN_ENTRY then
-			return "UnknownStage"
-		end
+		return "UnknownStage"
 	elseif not table.find(unlocked, stageId) then
 		return "StageLocked"
 	end
